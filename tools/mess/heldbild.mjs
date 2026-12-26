@@ -1,6 +1,7 @@
 /**
  * Gestalten so, wie das Spiel sie zeigt: Loader, `legeGestaltAn` und Clipbank wie in `RegionsSzene`, ohne Welt.
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
+ * Heisst ein Modell `mass-…`, trägt es menschliche Maße und Haltung (D1400, sonst `?koerper=1`); Mann oder Frau sagt der Dateiname.
  * `haar` darf eine Farbe tragen (`Long:#3a2c24`). Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, hand (rechte Hand von Nahem), brust, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -20,6 +21,7 @@ const { outputFiles } = await build({
     import { haengeAgxLookEin } from '../../src/scenes/tonwert.ts';
     import { legeGestaltAn, STANDARD_HELD } from '../../src/spieler/held.ts';
     import { bewohnerClips } from '../../src/spieler/bewohnerclips.ts';
+    import { haltungFuer, menschlicheMasse } from '../../src/spieler/koerpermass.ts';
     haengeAgxLookEin();
     const r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = T.CustomToneMapping; r.toneMappingExposure = 2 ** .55;
@@ -37,12 +39,12 @@ const { outputFiles } = await build({
       szene.add(l, l.target);
     }
     let figur, bank, clips, mixer;
-    window.lade = async (pfad, haar) => {
+    window.lade = async (pfad, haar, koerper) => {
       bank ??= (await lader.loadAsync('/clips.glb')).animations;
       if (figur) szene.remove(figur);
-      const modell = await lader.loadAsync(pfad); figur = modell.scene; clips = bewohnerClips(bank, modell.animations);
+      const modell = await lader.loadAsync(pfad); figur = modell.scene; const mass = pfad.startsWith('/mass-'); if (mass) menschlicheMasse(figur, koerper); clips = bewohnerClips(haltungFuer(bank, figur, koerper, mass), modell.animations);
       const [art, farbe, haut] = haar.split(':');
-      legeGestaltAn(figur, { ...STANDARD_HELD, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
+      legeGestaltAn(figur, { ...STANDARD_HELD, koerper, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
       szene.add(figur); mixer = new T.AnimationMixer(figur);
     };
     const SICHT = {
@@ -51,6 +53,7 @@ const { outputFiles } = await build({
       foto: [[0, 1.63, 0], [1.468, .05, -1.108], .40, 672, 848], links: [[0, 1.63, 0], [-1.468, .05, -1.108], .40, 672, 848], oben: [[0, 1.63, 0], [0, 1.5, -.9], .40, 672, 848], // foto: Schrägsicht wie die Profilvorlagen (53 Grad)
       hinten: [[0, 1.60, -.02], [0, .02, 1.65], .40, 672, 848], hals: [[0, 1.3, 0], [0, .35, -1.6], .26, 900, 700], halsl: [[0, 1.3, 0], [-1, .3, -1.2], .26, 900, 700], halsr: [[0, 1.3, 0], [1, .3, -1.2], .26, 900, 700], // Halsausschnitt, 16 cm unter dem Kopf (D1227)
       ruecken: [[0, .90, 0], [0, .1, 5], 1.95, 640, 1100], seite: [[0, .90, 0], [5, .1, 0], 1.95, 640, 1100],
+      ganz: [[0, .90, 0], [-3, .1, -4], 1.95, 640, 1100], // schräg von vorn, ganze Figur (D1351)
       halb: [[0, 1.25, 0], [-1.4, .2, -2.4], 1.0, 800, 800], schuh: [[0, .18, 0], [-.8, .35, -1.3], .5, 800, 600],
       hand: [[0, .8, 0], [-.45, .25, -1], .30, 800, 700], brust: [[0, 1.36, 0], [-.5, .1, -1.9], .62, 800, 800],
       spiel: [[0, 1.15, 0], [.6, .9, 3.4], 2.2, 1000, 700],
@@ -91,8 +94,8 @@ try {
   });
   await s.goto('http://localhost/');
   await s.addScriptTag({ content: outputFiles[0].text });
-  for (const [name] of liste) {
-    await s.evaluate(([p, h]) => window.lade(p, h), ['/' + name + '.glb', haar]);
+  for (const [name, datei] of liste) {
+    await s.evaluate(([p, h, k]) => window.lade(p, h, k), ['/' + name + '.glb', haar, /\/m-[^/]*$/.test(datei) ? 'm' : 'w']);
     for (const a of ansichten.split(',')) {
       const [sicht, wann = 'Idle:0.5'] = a.split('@'), [clip, zeit, lid] = wann.split(':');
       const [bild, dreiecke, aufrufe] = await s.evaluate(p => window.bild(...p), [sicht, clip, Number(zeit), Number(lid ?? 0)]);

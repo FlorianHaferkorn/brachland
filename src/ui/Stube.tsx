@@ -12,6 +12,7 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
+import { haltungFuer } from '../spieler/koerpermass.js';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -20,7 +21,7 @@ import type { Ort } from '../data/schema.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
 import { baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
-import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, legeGestaltAn } from '../spieler/held.js';
+import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett, legeGestaltAn } from '../spieler/held.js';
 
 const S = PALETTE.stube;
 
@@ -33,6 +34,8 @@ function fensterLicht(tageszeit: number): { farbe: THREE.Color; staerke: number 
 }
 
 type Bewohnerbild = { ortId: string; figur: string; blick: number; farben?: Ort['farben'] };
+
+const nahPfad = (b: Bewohnerbild | null): string | null => { const w = b && bewohnerWahl(b.figur, b.blick, b.farben, b.ortId); return w ? bewohnerNahPfad(w) ?? null : null; };
 
 function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
   spindOffen?: boolean;
@@ -51,7 +54,9 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
   const { camera, size } = useThree();
   // Am Tresen bleibt der Blick in der Tür, der Gesprächspartner links neben dem Dialog.
   const amTresen = id === 'dorf-wirt';
-  const nahAmTresen = amTresen && size.width >= 880 && size.width >= 1.2 * size.height;
+  // D1353, D1354: Die feinen Fassungen von Förster und Schmiedin (nur `?dorfneu=1`) stehen im Gespräch so nah wie der Wirt; sonst verdeckte das Fenster den Förster.
+  const fein = amTresen || (id === 'dorf-foerster' || id === 'dorf-schmied') && !!nahPfad(bewohner);
+  const nahAmTresen = fein && size.width >= 880 && size.width >= 1.2 * size.height;
   const ziel = useMemo<[number, number, number]>(() => nahAmTresen
     ? [bau.figur.ort[0], 1.13, bau.figur.ort[2]] : bau.kamera.ziel, [bau, nahAmTresen]);
 
@@ -90,11 +95,11 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
                  color={licht.farbe} intensity={licht.staerke * 6} castShadow
                  shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
       <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={1.8} castShadow />
-      <hemisphereLight args={[S.fensterTag, S.erde, amTresen ? .85 : .45]} />
+      <hemisphereLight args={[S.fensterTag, S.erde, fein ? .85 : .45]} />
       {/* Streulicht aus der offenen Tür, an die gleiche Tageszeit wie das Fenster gebunden. */}
-      {amTresen && (
-        <pointLight position={[-.25, 2.15, 2.4]} color={licht.farbe}
-                    intensity={licht.staerke * 10} distance={8} decay={1.6} />
+      {fein && (
+        <pointLight position={amTresen ? [-.25, 2.15, 2.4] : [bau.kamera.ort[0] * .6 + bau.figur.ort[0] * .4 - .5, 2.05, bau.kamera.ort[2] * .6 + bau.figur.ort[2] * .4]} color={licht.farbe}
+                    intensity={(amTresen ? licht.staerke : Math.max(licht.staerke, 1.1)) * 10} distance={8} decay={1.6} />
       )}
       {spindOffen !== undefined && (
         <pointLight position={[-0.3, 1.8, 1.75]} color={licht.farbe} intensity={licht.staerke * 4.5} distance={5} />
@@ -118,7 +123,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   const g1 = useGLTF(wahl ? bewohnerNahPfad(wahl) ?? bewohnerPfad(wahl) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(wahl ? HELD_CLIPS : `/figuren/${figur}.glb`);
   useBilderBereit(g1.scene);
-  const scene = useMemo(() => klonSkelett(g1.scene), [g1.scene]);
+  const scene = useMemo(() => { const k = klonSkelett(g1.scene); return wahl ? bereiteSkelett(k, wahl.koerper) : k; }, [g1.scene, wahl]);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
   const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
   useEffect(() => {
@@ -133,11 +138,11 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   }, [scene, wahl, ortId]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   useEffect(() => {
-    const clips = wahl ? g2.animations : g1.animations;
+    const clips = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
     const c = clips.find(a => a.name === (wahl ? 'Idle_Ruhig' : 'Idle_Neutral')) ?? clips.find(a => a.name === 'Idle') ?? clips[0];
     if (c) mixer.clipAction(c).play();
     return () => { mixer.stopAllAction(); };
-  }, [mixer, g1.animations, g2.animations, wahl]);
+  }, [mixer, scene, g1.animations, g2.animations, wahl]);
   useFrame((_, dt) => { mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1)); });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;

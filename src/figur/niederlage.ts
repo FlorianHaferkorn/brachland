@@ -49,11 +49,15 @@ function hautpunkte(netz: THREE.SkinnedMesh): Map<string, THREE.Vector3[]> {
   const schon = gemessen.get(netz.geometry);
   if (schon) return schon;
   const { position, skinIndex, skinWeight } = netz.geometry.attributes, { bones, boneInverses } = netz.skeleton;
+  // D1351: Die Zwischenknochen des Unterarms (`unterarm.ts`) zählen zum Unterarm.
+  const haupt = bones.map((b, i) => { const n = b.name.replace(/^unterarm_(?:mitte|ende)_/, 'lowerarm_'); return n === b.name ? i : bones.findIndex(e => e.name === n); });
   const lokal = bones.map((b, i) => (TRAGEND.has(b.name) ? new THREE.Matrix4().multiplyMatrices(boneInverses[i]!, netz.bindMatrix) : null));
   const rand = new Map<number, { weit: number; punkt: THREE.Vector3 }[]>(), p = new THREE.Vector3();
   if (position && skinIndex && skinWeight) for (let i = 0; i < position.count; i++) for (let k = 0; k < 4; k++) {
-    const b = skinIndex.getComponent(i, k), m = lokal[b];
-    if (!m || skinWeight.getComponent(i, k) <= 0.5) continue;
+    const b = haupt[skinIndex.getComponent(i, k)]!, m = lokal[b];
+    if (!m) continue;
+    let last = 0; for (let e = 0; e < 4; e++) if (haupt[skinIndex.getComponent(i, e)] === b) last += skinWeight.getComponent(i, e);
+    if (last <= 0.5) continue;
     p.fromBufferAttribute(position, i).applyMatrix4(m);
     let r = rand.get(b);
     if (!r) rand.set(b, r = RICHTUNGEN.map(() => ({ weit: -Infinity, punkt: new THREE.Vector3() })));

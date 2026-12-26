@@ -4,13 +4,31 @@
  * Spitze, bis seine Haut den Stiel berührt; zuletzt legt sich der Daumen gegenüber um den Stiel. Gerechnet an der Haut der Figurdatei
  * (Ecken, Kantenmitten, Flächenmitten), nicht an gedachten Fingerstärken. Schreibt `src/kampf/griffe.json`; gesetzt wird in `griff.ts`.
  */
-import { writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { NodeIO, type Node } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import * as T from 'three';
 import { WAFFE_AN_HELD_HAND } from '../src/kampf/waffenhand.js';
+import { MASSE, MIT_MASS } from '../src/spieler/koerpermass.js';
 
+/** Dateien unter `public/figuren/held`; der Name ist zugleich der Schlüssel in `griffe.json` (D1348). `w-bauer` zuerst, an ihr misst sich das Richten. */
+const DATEIEN = ['w-bauer', 'w-waldlaeufer', 'w-waldlaeufer-fein', 'm-waldlaeufer', 'm-waldlaeufer-fein', 'm-bauer'];
+/** D1400: jede Figur noch einmal mit der Hand nach menschlichem Mass; am gleich dicken Stiel schliesst sich die kleinere Hand anders. */
+const FIGUREN = [...DATEIEN, ...DATEIEN.map(f => f + MIT_MASS)];
+/** Reihenfolge der Fingerknochen in `finger`. */
+const REIHE = ['index', 'middle', 'ring', 'pinky', 'thumb'].flatMap(f => [1, 2, 3].map(g => `${f}_0${g}`));
+// Ohne Angabe: alle Figuren, drei zugleich, jede in einem eigenen Prozess. Geschrieben wird erst, wenn alle fertig sind.
+if (!process.argv.slice(2).length) {
+  const ordner = mkdtempSync(join(tmpdir(), 'griffe-')), rest = [...FIGUREN], lauf = promisify(execFile);
+  await Promise.all([0, 1, 2].map(async () => { for (let f = rest.shift(); f; f = rest.shift()) { const { stdout } = await lauf(process.execPath, ['--import', 'tsx', 'tools/griffe.ts', f, `--teil=${join(ordner, f)}`], { maxBuffer: 1e8 }); console.log(stdout.split('\n').filter(z => z.startsWith(`${f} `)).join('\n')); } }));
+  const teile = FIGUREN.map(f => [f, JSON.parse(readFileSync(join(ordner, f), 'utf8'))] as const), nimm = (k: 'gelenke' | 'aus') => Object.fromEntries(teile.flatMap(([f, t]) => (t[k][f] ? [[f, t[k][f]]] : [])));
+  writeFileSync('src/kampf/griffe.json', JSON.stringify({ reihe: REIHE, gelenke: nimm('gelenke'), griffe: nimm('aus') }).replace(/("[wm]-)/g, '\n$1') + '\n'); rmSync(ordner, { recursive: true }); process.exit(0);
+}
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 await MeshoptDecoder.ready;
 /** Halbe Stärke des Griffs an der Hand, Meter: quer zur Schneide und längs dazu (gemessen an den Modellen in `fein/`). `links`: zweite Hand. */
@@ -19,18 +37,16 @@ export const STAERKE: Record<string, { rechts: [number, number]; links?: [number
   axt: { rechts: [.015, .011], links: [.018, .014] }, einsatzaxt: { rechts: [.0165, .0135], links: [.0165, .0135] },
   speer: { rechts: [.019, .019], links: [.0185, .0185] }, jagdspiess: { rechts: [.017, .017], links: [.0165, .0165] },
 };
-/** Dateien unter `public/figuren/held`; der Name ist zugleich der Schlüssel in `griffe.json` (D1348). `w-bauer` zuerst, an ihr misst sich das Richten. */
-const FIGUREN = ['w-bauer', 'w-waldlaeufer', 'w-waldlaeufer-fein', 'm-waldlaeufer', 'm-waldlaeufer-fein', 'm-bauer'];
 /** Diese Modelle sind auf ihr Skelett gebaut (`koerperwechsel.mjs`): Knochen und Hautknick liegen höchstens 1,1 cm auseinander, wie bei der Frau. */
-const PASST = (f: string) => f[0] === 'w' || f.endsWith('-fein');
+const PASST = (f: string) => f[0] === 'w' || f.replace(MIT_MASS, '').endsWith('-fein');
 const FINGER = ['index', 'middle', 'ring', 'pinky'] as const;
 /** Höchste Beugung der drei Fingergelenke, Grad (Grundgelenk 90, Mittelgelenk 105, Endgelenk 70). */
 const GRENZE = [90, 105, 70];
-const TIEF = .0008, GRAD = Math.PI / 180;
+const GRAD = Math.PI / 180;
 
 interface Punkt { b: number[]; w: number[]; o: T.Vector3[]; haupt: string }
 async function ladeHand(datei: string, s: 'l' | 'r') {
-  const d = await io.read(`public/figuren/held/${datei}.glb`), hand = d.getRoot().listNodes().find(n => n.getName() === `hand_${s}`)!;
+  const gross = datei.endsWith(MIT_MASS) ? MASSE[datei[0] as 'm' | 'w'].hand : 1, d = await io.read(`public/figuren/held/${datei.replace(MIT_MASS, '')}.glb`), hand = d.getRoot().listNodes().find(n => n.getName() === `hand_${s}`)!;
   const namen: string[] = [], eltern: number[] = [], lage: T.Matrix4[] = [], ruhe: T.Quaternion[] = [], ort: T.Vector3[] = [];
   const sammle = (n: Node, e: number) => {
     const i = namen.length; namen.push(n.getName()); eltern.push(e); lage.push(new T.Matrix4());
@@ -38,9 +54,9 @@ async function ladeHand(datei: string, s: 'l' | 'r') {
     for (const c of n.listChildren()) sammle(c, i);
   };
   sammle(hand, -1); ruhe[0].identity(); ort[0].set(0, 0, 0);
-  const punkte: Punkt[] = [];
+  const punkte: Punkt[] = [], dreiecke: Punkt[][] = [];
   for (const n of d.getRoot().listNodes()) {
-    const m = n.getMesh(), sk = n.getSkin(); if (!m || !sk) continue;
+    const m = n.getMesh(), sk = n.getSkin(); if (!m || !sk || /Schatten/.test(n.getName())) continue;
     const J = sk.listJoints(), I = J.map((_, i) => new T.Matrix4().fromArray(sk.getInverseBindMatrices()!.getElement(i, [])));
     for (const p of m.listPrimitives()) {
       const a = p.getAttribute('POSITION')!, ji = p.getAttribute('JOINTS_0'), wi = p.getAttribute('WEIGHTS_0'), ix = p.getIndices()!.getArray()!;
@@ -54,10 +70,11 @@ async function ladeHand(datei: string, s: 'l' | 'r') {
         punkte.push({ b: e.map(q => namen.indexOf(J[q.k].getName())), w: e.map(q => q.w), o: e.map(q => v.clone().applyMatrix4(I[q.k])), haupt: J[h.k].getName() });
       };
       const ok = new Set<number>(); for (let i = 0; i < a.getCount(); i++) if (inHand(i)) ok.add(i);
-      for (const i of ok) mische([i]);
-      for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (!t.every(q => ok.has(q))) continue; mische(t); mische([t[0], t[1]]); mische([t[1], t[2]]); mische([t[2], t[0]]); }
+      const ecke = new Map<number, Punkt>(); for (const i of ok) { mische([i]); ecke.set(i, punkte.at(-1)!); }
+      for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (!t.every(q => ok.has(q))) continue; if (!/Schatten/.test(n.getName())) dreiecke.push(t.map(q => ecke.get(q)!)); mische(t); mische([t[0], t[1]]); mische([t[1], t[2]]); mische([t[2], t[0]]); }
     }
   }
+  if (gross !== 1) { for (const o of ort) o.multiplyScalar(gross); for (const p of punkte) for (const o of p.o) o.multiplyScalar(gross); }
   const q = ruhe.map(r => r.clone());
   /**
    * Gelenkstellen aus der Haut: Mitte der Punkte, die sich zwei Glieder teilen, im Raum der Hand. Die Männerkleidung hängt an einem fremden
@@ -74,11 +91,12 @@ async function ladeHand(datei: string, s: 'l' | 'r') {
   const haut = (p: Punkt, v: T.Vector3) => { v.set(0, 0, 0); for (let i = 0; i < p.b.length; i++) v.addScaledVector(_t.copy(p.o[i]).applyMatrix4(lage[p.b[i]]), p.w[i]); return v; };
   const wo = (n: string) => new T.Vector3().setFromMatrixPosition(lage[namen.indexOf(n)]);
   rechne();
-  return { namen, ruhe, q, punkte, rechne, haut, wo, s, ringe, richte, ort };
+  return { namen, ruhe, q, punkte, dreiecke, rechne, haut, wo, s, ringe, richte, ort };
 }
 const _t = new T.Vector3(), _v = new T.Vector3(), X = new T.Vector3(1, 0, 0), Z = new T.Vector3(0, 0, 1), Y = new T.Vector3(0, 1, 0);
 type Hand = Awaited<ReturnType<typeof ladeHand>>;
-const beuge = (h: Hand, n: string, x: number, z = 0, y = 0) => { const i = h.namen.indexOf(n); h.q[i].copy(h.ruhe[i]); if (z) h.q[i].multiply(new T.Quaternion().setFromAxisAngle(Z, z * GRAD)); h.q[i].multiply(new T.Quaternion().setFromAxisAngle(X, x * GRAD)); if (y) h.q[i].multiply(new T.Quaternion().setFromAxisAngle(Y, y * GRAD)); };
+/** `x` beugt, `z` spreizt, `y` dreht das Glied um sich selbst, `e` neigt die Beugeebene (Grad): Gebeugte Finger laufen zur Daumenwurzel zusammen. */
+const beuge = (h: Hand, n: string, x: number, z = 0, y = 0, e = 0) => { const i = h.namen.indexOf(n); h.q[i].copy(h.ruhe[i]); if (e) h.q[i].multiply(new T.Quaternion().setFromAxisAngle(Y, e * GRAD)); if (z) h.q[i].multiply(new T.Quaternion().setFromAxisAngle(Z, z * GRAD)); h.q[i].multiply(new T.Quaternion().setFromAxisAngle(X, x * GRAD)); if (y) h.q[i].multiply(new T.Quaternion().setFromAxisAngle(Y, y * GRAD)); };
 /** Achsen der Hand: Fingerrichtung, Handteller (wohin sich die Finger beugen), Zeigefingerseite. */
 function achsen(h: Hand) {
   const F = h.wo(`middle_01_${h.s}`).normalize(), i = h.wo(`index_01_${h.s}`).sub(h.wo(`pinky_01_${h.s}`)); i.addScaledVector(F, -i.dot(F)).normalize();
@@ -87,69 +105,108 @@ function achsen(h: Hand) {
   return { F, P, I: i };
 }
 
+/** So weit gibt die Haut nach, Meter: Ballen und Fingerkuppen legen sich an den Stiel, statt ihn nur zu berühren. */
+const WEICH = .0015;
+/** D1351: Der Stiel läuft schräg durch die Faust, entlang der Knöchel von Zeige- zu Kleinfinger und noch etwas steiler. Quer dazu stand er wie in einer Zange. */
+const SCHRAEG = 6;
+/** Der flachste Griff, Grad: fast quer zur Hand, wie am Hammer. Zwischen beiden blendet `griff.ts` je nach Lage des Unterarms. */
+const QUER = 4;
+/** Winkel der Kuppe um den Stiel, Grad: 0 vor dem Fingeransatz, 90 gegenüber dem Handteller, 180 am Daumenballen. */
+const UMSCHLUSS = 130;
+const strecke = (v: T.Vector3, A: T.Vector3, B: T.Vector3) => { const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, t = Math.max(0, Math.min(1, ((v.x - A.x) * dx + (v.y - A.y) * dy + (v.z - A.z) * dz) / (dx * dx + dy * dy + dz * dz))); return Math.hypot(v.x - A.x - dx * t, v.y - A.y - dy * t, v.z - A.z - dz * t); };
+
 function schliesse(h: Hand, [rx, rz]: [number, number], vorn: T.Vector3, quer: T.Vector3) {
   const { s } = h; for (let i = 1; i < h.namen.length; i++) h.q[i].copy(h.ruhe[i]); h.rechne();
   const { F, P } = achsen(h), tief3 = new T.Vector3().crossVectors(vorn, quer).normalize(), c = new T.Vector3();
   /** Abstand der Haut zum Stiel, Meter (negativ = steckt darin). */
-  const ab = (v: T.Vector3) => { _t.subVectors(v, c); const x = _t.dot(quer), z = _t.dot(tief3), k = Math.hypot(x / rx, z / rz); return k < 1e-6 ? -rx : Math.hypot(x, z) * (1 - 1 / k); };
-  const nah = (f: (p: Punkt) => boolean) => { let m = 9; for (const p of h.punkte) if (f(p)) { h.haut(p, _v); m = Math.min(m, ab(_v)); } return m; };
-  // 1. Stiel an den Handteller: 9 mm hinter dem Fingeransatz, bis die Haut anliegt.
-  const ansatz = h.wo(`middle_01_${s}`), teller = h.punkte.filter(p => p.haupt === `hand_${s}` || /^(index|middle|ring|pinky)_01/.test(p.haupt));
-  const pn = P.clone().addScaledVector(vorn, -P.dot(vorn)).normalize();
-  for (let u = .06; u > 0; u -= .0005) { c.copy(ansatz).addScaledVector(F, -.009).addScaledVector(pn, u); let m = 9; for (const p of teller) { h.haut(p, _v); if (_v.dot(F) > ansatz.dot(F) - .004) continue; m = Math.min(m, ab(_v)); } if (m < .0005) break; }
-  // 2. Finger: Glied für Glied bis zur Berührung.
-  const winkel: Record<string, number[]> = {};
-  for (const f of FINGER) {
-    /** Schliesst den Finger; `nach`: um so viel Grad bleibt das Grundgelenk hinter der Berührung zurück. Rückgabe: Winkel und Restabstand. */
-    const beugeFinger = (nach: number) => {
-      const w3: number[] = []; let rest = 0;
-      for (let g = 1; g <= 3; g++) { beuge(h, `${f}_0${g}_${s}`, 0); } h.rechne();
-      for (let g = 1; g <= 3; g++) {
-        const n = `${f}_0${g}_${s}`, eigen = (p: Punkt) => p.haupt === n || (g === 3 && p.haupt.startsWith(`${f}_04`)); let w = 0;
-        for (; w < GRENZE[g - 1]; w += 1) { beuge(h, n, w); h.rechne(); if (nah(eigen) < -TIEF && w > (g === 1 ? 25 : 14)) { w -= 1; break; } }
-        if (g === 1) w -= nach;
-        beuge(h, n, w); h.rechne(); w3.push(Math.round(w)); rest += Math.abs(nah(eigen)) * (g === 1 ? .5 : 1);
-      }
-      return { w3, rest };
+  const ab = (v: T.Vector3) => { const X0 = v.x - c.x, Y0 = v.y - c.y, Z0 = v.z - c.z, x = X0 * quer.x + Y0 * quer.y + Z0 * quer.z, z = X0 * tief3.x + Y0 * tief3.y + Z0 * tief3.z, k = Math.hypot(x / rx, z / rz); return k < 1e-6 ? -rx : Math.hypot(x, z) * (1 - 1 / k); };
+  const ansatz = h.wo(`middle_01_${s}`), pn = P.clone().addScaledVector(vorn, -P.dot(vorn)).normalize(), quF = F.clone().addScaledVector(vorn, -F.dot(vorn)).normalize();
+  const teller = h.punkte.filter(p => p.haupt === `hand_${s}` || /^(index|middle|ring|pinky)_01/.test(p.haupt)).map(p => h.haut(p, new T.Vector3())).filter(v => v.dot(F) < ansatz.dot(F) + .004);
+  const glied = Object.fromEntries(FINGER.map(f => [f, [1, 2, 3].map(g => h.punkte.filter(p => p.haupt === `${f}_0${g}_${s}` || (g === 3 && p.haupt.startsWith(`${f}_04`))))]));
+  /** Halbe Breite jedes Fingers (quer zur Beugung, nicht seine Dicke), gemessen an der Haut des Mittelglieds: So weit stehen Nachbarn auseinander, wenn sie sich berühren. */
+  const dick = Object.fromEntries(FINGER.map(f => { const A = h.wo(`${f}_02_${s}`), l0 = h.wo(`${f}_03_${s}`).sub(A).normalize(), I = achsen(h).I, seit = I.clone().addScaledVector(l0, -I.dot(l0)).normalize(), l = glied[f][1].map(p => h.haut(p, new T.Vector3()).sub(A).dot(seit)).sort((x, y) => x - y); return [f, (l[Math.floor(l.length * .95)] - l[Math.floor(l.length * .05)]) / 2 || .007]; }));
+  const reihe = ['middle', 'index', 'ring', 'pinky'] as const, nachbar: Record<string, string | null> = { middle: null, index: 'middle', ring: 'middle', pinky: 'ring' };
+  const achse = (f: string) => [2, 3].map(g => h.wo(`${f}_0${g}_${s}`)).concat(h.wo(`${f}_04_leaf_${s}`));
+  const stelle = (f: string, p: number[]) => { beuge(h, `${f}_01_${s}`, p[0], p[1], 0, p[4]); beuge(h, `${f}_02_${s}`, p[2]); beuge(h, `${f}_03_${s}`, p[3]); h.rechne(); };
+  /** Ein Finger: alle drei Glieder zugleich, so wie eine Sehne sie zieht. Berühren, nicht stecken, am Nachbarfinger anliegen. */
+  const finger = (f: string, start: number[]) => {
+    const n = nachbar[f], N = n ? achse(n) : null, soll = n ? (dick[f] + dick[n]) * .96 : 0;
+    const kosten = (p: number[]) => {
+      stelle(f, p); let k = 0;
+      for (let g = 0; g < 3; g++) { let m = 9, tief = 0; for (const q of glied[f][g]) { const d = ab(h.haut(q, _v)); if (d < m) m = d; if (d < -WEICH) tief = Math.max(tief, -d - WEICH); } k += (tief * 1000) ** 2 * 4 + (Math.max(0, m + WEICH * .5) * 1000) ** 2 * [.12, .5, .8][g]; }
+      if (N) { const A = achse(f); for (const [i, a] of A.entries()) { const d = Math.min(strecke(a, N[0], N[1]), strecke(a, N[1], N[2])); k += ((d - soll) * 1000) ** 2 * (d < soll ? 1.2 : .5) * (i ? 1 : .8); } }
+      // Umschluss: Die Kuppe soll dem Handteller gegenüber liegen, nicht an der Seite stehenbleiben.
+      { const e = h.wo(`${f}_04_leaf_${s}`).sub(c), w = Math.atan2(e.dot(pn), e.dot(quF)) / GRAD; k += (Math.max(0, UMSCHLUSS - (w < -90 ? w + 360 : w)) / 10) ** 2 * .6; }
+      k += ((p[3] - .62 * p[2]) / 10) ** 2 * .8 + (p[1] / 10) ** 2 * .8 + (p[4] / 10) ** 2 * .3;
+      GRENZE.forEach((g, i) => { const w = p[[0, 2, 3][i]]; k += Math.max(0, w - g) ** 2 + Math.max(0, 5 - w) ** 2; }); k += Math.max(0, Math.abs(p[1]) - 12) ** 2 + Math.max(0, Math.abs(p[4]) - 20) ** 2;
+      return k;
     };
-    // Der kürzere kleine Finger käme sonst mit dem Mittelglied zu früh an und bliebe offen.
-    let gut = 0, wenig = 9; for (let nach = 0; nach <= 30; nach += 3) { const { rest } = beugeFinger(nach); if (rest + nach * .00005 < wenig) { wenig = rest + nach * .00005; gut = nach; } }
-    winkel[f] = beugeFinger(gut).w3;
+    let p = start.slice(), k = kosten(p);
+    for (const q of [[70, 0, 80, 50, 0], [45, 0, 95, 60, 0], [60, 0, 60, 40, 0]]) { const e = kosten(q); if (e < k) { k = e; p = q; } }
+    for (let w = 12; w > .4; w *= .55) for (let r = 0; r < 4; r++) { let besser = false; for (const v of [[1, 0, 0, 0, 0], [0, 1, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 1, 0], [0, 0, 0, 0, 1], [1, 0, -1, 0, 0], [0, 0, 1, .6, 0], [1, 0, 1, .6, 0]]) for (const d of [w, -w]) { const e = p.map((x, i) => x + d * v[i]), kn = kosten(e); if (kn < k) { k = kn; p = e; besser = true; } } if (!besser) break; }
+    stelle(f, p); return { p, k };
+  };
+  // 1. Stiel an den Handteller, dann schliesst sich die Faust. Wie weit hinter dem Fingeransatz er liegt, entscheidet, wo sie am dichtesten anliegt.
+  let beste = { k: 1e9, u: 0, w: {} as Record<string, number[]>, c: new T.Vector3() };
+  for (const u of [.004, .009, .014, .019, .024]) {
+    for (const f of FINGER) stelle(f, [0, 0, 0, 0, 0]);
+    for (let t = .06; t > 0; t -= .0005) { c.copy(ansatz).addScaledVector(quF, -u).addScaledVector(pn, t); let m = 9; for (const v of teller) m = Math.min(m, ab(v)); if (m < -WEICH) break; }
+    let k = 0; const w: Record<string, number[]> = {};
+    for (const f of reihe) { const e = finger(f, nachbar[f] ? w[nachbar[f]!] : [60, 0, 80, 50, 0]); w[f] = e.p; k += e.k; }
+    if (k < beste.k) beste = { k, u, w, c: c.clone() };
   }
-  // 3. Daumen: legt sich dem Handteller gegenüber um den Stiel, auf oder neben die Finger, ohne in ihnen zu stecken.
-  const fingerhaut = h.punkte.filter(p => /^(index|middle)_0[234]/.test(p.haupt)).map(p => h.haut(p, new T.Vector3()));
-  const glieder = h.punkte.filter(p => p.haupt.startsWith('thumb_0') && !p.haupt.startsWith('thumb_01'));
-  const mitteF = fingerhaut.reduce((a, v) => a.add(v), new T.Vector3()).multiplyScalar(1 / fingerhaut.length);
-  const kosten = (p: number[]) => {
+  c.copy(beste.c); for (const f of FINGER) stelle(f, beste.w[f]);
+  // 2. Daumen: legt sich dem Handteller gegenüber um den Stiel, auf das Mittelglied von Zeige- und Mittelfinger, ohne in ihnen zu stecken.
+  const zeige = achse('index'), mittel = achse('middle'), daumen = h.punkte.filter(p => p.haupt.startsWith('thumb_0') && !p.haupt.startsWith('thumb_01')), dickD = .0095;
+  // Die Kuppe gehört aussen auf das Endgelenk des Mittelfingers, am Zeigefinger vorbei.
+  const ziel = mittel[1].clone().lerp(zeige[1], .3); { const a = ziel.clone().sub(c); a.addScaledVector(vorn, -a.dot(vorn)).normalize(); ziel.addScaledVector(a, dickD + dick.middle * .8); }
+  const kostenD = (p: number[]) => {
     beuge(h, `thumb_01_${s}`, p[0], p[1], p[2]); beuge(h, `thumb_02_${s}`, p[3]); beuge(h, `thumb_03_${s}`, p[4]); h.rechne();
-    let k = 0, naechst = 9, inFinger = 0; const a = h.wo(`thumb_02_${s}`), b = h.wo(`thumb_03_${s}`), e = h.wo(`thumb_04_leaf_${s}`);
-    for (const q of glieder) { h.haut(q, _v); const x = ab(_v); if (x < 0) k += (x * 1000) ** 2 * .6; if (/0[34]/.test(q.haupt)) naechst = Math.min(naechst, x); }
-    const strecke = (v: T.Vector3, A: T.Vector3, B: T.Vector3) => { const d = B.clone().sub(A), t = Math.max(0, Math.min(1, v.clone().sub(A).dot(d) / d.lengthSq())); return v.distanceTo(A.clone().addScaledVector(d, t)); };
-    for (const v of fingerhaut) { const d = Math.min(strecke(v, a, b), strecke(v, b, e)); if (d < .0085) inFinger += ((.0085 - d) * 1000) ** 2; }
-    k += inFinger * .25 + (Math.max(0, naechst) * 1000) ** 2 * .5;
-    // Die Kuppe gehört auf die dem Handteller abgewandte Seite, dicht an die Mittelglieder von Zeige- und Mittelfinger.
-    const zuKuppe = e.clone().sub(c); zuKuppe.addScaledVector(vorn, -zuKuppe.dot(vorn)).normalize(); k += (1 - zuKuppe.dot(pn)) * 60;
-    k += (e.distanceTo(mitteF) * 100) ** 2 * 1.5;
-    k += (p[2] / 25) ** 2 * 3 + (Math.max(0, -p[3]) + Math.max(0, -p[4])) ** 2 + (Math.max(0, p[3] - 60) + Math.max(0, p[4] - 75) + Math.max(0, Math.abs(p[0]) - 45) + Math.max(0, Math.abs(p[1]) - 45)) ** 2;
+    let k = 0, naechst = 9, tief = 0; const A = [2, 3].map(g => h.wo(`thumb_0${g}_${s}`)).concat(h.wo(`thumb_04_leaf_${s}`));
+    for (const q of daumen) { const x = ab(h.haut(q, _v)); if (x < -WEICH) tief = Math.max(tief, -x - WEICH); if (/0[34]/.test(q.haupt)) naechst = Math.min(naechst, x); }
+    k += (tief * 1000) ** 2 * 4;
+    // Auf den Fingern liegen: nächster Abstand der Achsen gleich der Dicke beider.
+    let nahF = 9; for (const [N, d0] of [[zeige, dick.index], [mittel, dick.middle]] as const) for (let i = 0; i <= 8; i++) for (const [a, b] of [[A[0], A[1]], [A[1], A[2]]]) { _w.copy(a).lerp(b, i / 8); for (const [e, g] of [[N[0], N[1]], [N[1], N[2]]]) { const d = strecke(_w, e, g) - (dickD + d0) * .93; nahF = Math.min(nahF, d); if (d < 0) k += (d * 1000) ** 2 * .5; } }
+    k += (Math.max(0, Math.min(nahF, naechst)) * 1000) ** 2 * .6 + (Math.max(0, naechst - .012) * 1000) ** 2 * .2;
+    k += (A[2].distanceTo(ziel) * 100) ** 2 * 4;
+    const zuKuppe = A[2].clone().sub(c); zuKuppe.addScaledVector(vorn, -zuKuppe.dot(vorn)).normalize(); k += (1 - zuKuppe.dot(pn)) * 25;
+    k += (p[2] / 25) ** 2 * 3 + (Math.max(0, 5 - p[3]) + Math.max(0, 5 - p[4])) ** 2 + (Math.max(0, p[3] - 55) + Math.max(0, p[4] - 70) + Math.max(0, Math.abs(p[0]) - 50) + Math.max(0, Math.abs(p[1]) - 50)) ** 2;
     return k;
   };
-  let beste = { k: 1e9, p: [0, 0, 0, 25, 25] };
-  for (const x of [-30, 0, 30]) for (const z of [-30, 0, 30]) for (const y of [-20, 0, 20]) {
-    let p = [x, z, y, 25, 25], k = kosten(p);
-    for (let schritt = 16; schritt > .6; schritt *= .55) for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) for (const d of [schritt, -schritt]) { const n = p.slice(); n[i] += d; const kn = kosten(n); if (kn < k) { k = kn; p = n; } }
-    if (k < beste.k) beste = { k, p };
+  let bD = { k: 1e9, p: [0, 0, 0, 25, 25] };
+  for (const x of [-30, 0, 30]) for (const z of [-30, 0, 30]) for (const y of [-15, 15]) {
+    let p = [x, z, y, 25, 25], k = kostenD(p);
+    for (let w = 16; w > .6; w *= .55) for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) for (const d of [w, -w]) { const n = p.slice(); n[i] += d; const kn = kostenD(n); if (kn < k) { k = kn; p = n; } }
+    if (k < bD.k) bD = { k, p };
   }
-  kosten(beste.p);
-  const glied: Record<string, number> = {}; for (const p of h.punkte) { h.haut(p, _v); const k = p.haupt.slice(0, -2); glied[k] = Math.min(glied[k] ?? 9, ab(_v)); }
-  return { c: c.clone(), winkel, daumen: beste.p.map(Math.round), kosten: beste.k, glied };
+  kostenD(bD.p);
+  const naehe: Record<string, number> = {}; for (const p of h.punkte) { const k = p.haupt.slice(0, -2); naehe[k] = Math.min(naehe[k] ?? 9, ab(h.haut(p, _v))); }
+  const eng = reihe.slice(1).map(f => { const A = achse(f), N = achse(nachbar[f]!); return `${f[0]} ${A.map(a => ((Math.min(strecke(a, N[0], N[1]), strecke(a, N[1], N[2])) - dick[f] - dick[nachbar[f]!]) * 1000).toFixed(0)).join('/')}`; }).join(' '), um = FINGER.map(f => { const e = h.wo(`${f}_04_leaf_${s}`).sub(c), w = Math.atan2(e.dot(pn), e.dot(quF)) / GRAD; return Math.round(w < -90 ? w + 360 : w); }).join('/');
+  return { eng: `${FINGER.map(f => (dick[f] * 2000).toFixed(0)).join('/')} breit, ${eng}`, zielD: h.wo(`thumb_04_leaf_${s}`).distanceTo(ziel) * 1000, um, c: c.clone(), winkel: beste.w, daumen: bD.p.map(Math.round), kosten: beste.k, kostenD: bD.k, tiefe: beste.u, glied: naehe };
+}
+const _w = new T.Vector3();
+
+/** Prüfbild ohne Grafikkarte: die Hand am Stiel aus vier Blicken (Kuppen, Handrücken, Daumen, den Stiel entlang). Farbe je Fingerglied hell bis dunkel, Stiel gelb. */
+function zeichne(h: Hand, c: T.Vector3, vorn: T.Vector3, quer: T.Vector3, [rx, rz]: [number, number]) {
+  const B = 330, tief3 = new T.Vector3().crossVectors(vorn, quer).normalize(), { F, P } = { F: Y, P: c.clone().addScaledVector(Y, -c.y).normalize() }, bild = Buffer.alloc(B * B * 4 * 3), W = new T.Vector3();
+  const netz: { v: T.Vector3[]; f: number[] }[] = h.dreiecke.map(t => ({ v: t.map(p => h.haut(p, new T.Vector3())), f: /thumb/.test(t[0].haupt) ? [235, 170, 140] : /index|ring/.test(t[0].haupt) ? [225, 185, 160] : /middle|pinky/.test(t[0].haupt) ? [205, 160, 135] : [215, 172, 148] }));
+  const ring = (w: number, y: number) => c.clone().addScaledVector(quer, Math.cos(w) * rx).addScaledVector(tief3, Math.sin(w) * rz).addScaledVector(vorn, y);
+  for (let i = 0; i < 40; i++) { const a = i * Math.PI / 20, b = a + Math.PI / 20; for (let y = -.12; y < .12; y += .02) { const q = [ring(a, y), ring(b, y), ring(b, y + .02), ring(a, y + .02)], f = Math.round(y / .02) % 2 ? [190, 150, 40] : [215, 175, 60]; netz.push({ v: [q[0], q[1], q[2]], f }, { v: [q[0], q[2], q[3]], f }); } }
+  const mitte = c.clone().lerp(h.wo(`middle_01_${h.s}`), .4), blicke: [T.Vector3, T.Vector3][] = [[P.clone().addScaledVector(F, .25), vorn], [P.clone().negate(), vorn], [P.clone().multiplyScalar(.7).addScaledVector(F, -.5).addScaledVector(vorn, .7), vorn], [vorn, P]];
+  blicke.forEach(([d0, oben], n) => {
+    const d = d0.clone().normalize(), r = new T.Vector3().crossVectors(oben, d).normalize(), o = new T.Vector3().crossVectors(d, r), Zp = new Float32Array(B * B).fill(-9), L = d.clone().addScaledVector(o, .6).addScaledVector(r, -.4).normalize();
+    for (const { v, f } of netz) { const q = v.map(p => { W.copy(p).sub(mitte); return [W.dot(r) * 1500 + B / 2, B / 2 - W.dot(o) * 1500, W.dot(d)]; }), nn = new T.Vector3().crossVectors(v[1].clone().sub(v[0]), v[2].clone().sub(v[0])).normalize(), l = .35 + .65 * Math.abs(nn.dot(L)), D = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]); if (Math.abs(D) < 1e-9) continue;
+      for (let y = Math.max(0, Math.ceil(Math.min(q[0][1], q[1][1], q[2][1]))); y <= Math.min(B - 1, Math.max(q[0][1], q[1][1], q[2][1])); y++) for (let x = Math.max(0, Math.ceil(Math.min(q[0][0], q[1][0], q[2][0]))); x <= Math.min(B - 1, Math.max(q[0][0], q[1][0], q[2][0])); x++) { const a = ((x - q[0][0]) * (q[2][1] - q[0][1]) - (y - q[0][1]) * (q[2][0] - q[0][0])) / D, b = ((q[1][0] - q[0][0]) * (y - q[0][1]) - (q[1][1] - q[0][1]) * (x - q[0][0])) / D; if (a < 0 || b < 0 || a + b > 1) continue; const z = q[0][2] + a * (q[1][2] - q[0][2]) + b * (q[2][2] - q[0][2]); if (z <= Zp[y * B + x]) continue; Zp[y * B + x] = z; const i = (y * B * 4 + n * B + x) * 3; for (let k = 0; k < 3; k++) bild[i + k] = f[k] * l; } }
+  });
+  return { bild, b: B * 4, h: B };
 }
 
-const nurF = process.argv[2], nurW = process.argv[3], aus: Record<string, Record<string, Record<string, { ort: number[]; vorn: number[]; finger: number[][] }>>> = {};
+const teilAn = process.argv.find(a => a.startsWith('--teil='))?.slice(7);
+const [nurF, nurW] = process.argv.slice(2).filter(a => !a.startsWith('--')), bildAn = process.argv.find(a => a.startsWith('--bild='))?.slice(7), stuecke: { bild: Buffer; b: number; h: number }[] = [], aus: Record<string, Record<string, Record<string, { ort: number[]; vorn: number[]; finger: number[][]; quer?: { ort: number[]; vorn: number[]; finger: number[][] } }>>> = {};
 const rund = (l: number[], n = 4) => l.map(v => +v.toFixed(n));
 const gelenke: Record<string, Record<string, number[][]>> = {}, mass = new Map<string, { ring: T.Vector3; ort: T.Vector3 }>();
-/** Reihenfolge der Fingerknochen in `finger`. */
-const REIHE = ['index', 'middle', 'ring', 'pinky', 'thumb'].flatMap(f => [1, 2, 3].map(g => `${f}_0${g}`));
 for (const figur of FIGUREN) {
+  if (nurF && nurF !== figur && (PASST(nurF) || figur !== 'w-bauer')) continue;
   const r = await ladeHand(figur, 'r'), l = await ladeHand(figur, 'l');
   // Wie weit der Ring um das Gelenk vom Knochen weg liegt, zeigt die Frau, deren Skelett zur Haut passt; danach wird der Mann gerichtet.
   for (const h of [r, l]) {
@@ -171,17 +228,21 @@ for (const figur of FIGUREN) {
     h.richte(neu); (gelenke[figur] ??= {})[h.s] = REIHE.map(n => rund(h.ort[h.namen.indexOf(`${n}_${h.s}`)].toArray(), 5));
   }
   const aR = achsen(r), aL = achsen(l); aus[figur] = {};
-  const vornR = new T.Vector3(0, -1, 0).applyQuaternion(WAFFE_AN_HELD_HAND.drehung), querR = new T.Vector3(1, 0, 0).applyQuaternion(WAFFE_AN_HELD_HAND.drehung);
+  const vorn0 = new T.Vector3(0, -1, 0).applyQuaternion(WAFFE_AN_HELD_HAND.drehung), quer0 = new T.Vector3(1, 0, 0).applyQuaternion(WAFFE_AN_HELD_HAND.drehung);
+  const knoechel = Math.atan2(r.wo('index_01_r').sub(r.wo('pinky_01_r')).dot(aR.F), r.wo('index_01_r').sub(r.wo('pinky_01_r')).dot(aR.I)) + SCHRAEG * GRAD; console.log(figur, 'Stiel schräg in der Faust', QUER, 'bis', (knoechel / GRAD).toFixed(0), 'Grad');
+  const achseR = (w: number) => { const n = new T.Quaternion().setFromUnitVectors(vorn0, vorn0.clone().multiplyScalar(Math.cos(w)).addScaledVector(aR.F, Math.sin(w)).normalize()); return [vorn0.clone().applyQuaternion(n), quer0.clone().applyQuaternion(n)] as const; };
   const spiegele = (v: T.Vector3) => new T.Vector3().addScaledVector(aL.F, v.dot(aR.F)).addScaledVector(aL.P, v.dot(aR.P)).addScaledVector(aL.I, v.dot(aR.I)).normalize();
   for (const [waffe, st] of Object.entries(STAERKE)) {
     if ((nurW && nurW !== waffe) || (nurF && nurF !== figur)) continue;
     aus[figur][waffe] = {};
-    for (const [h, m, vorn, quer] of [[r, st.rechts, vornR, querR], [l, st.links, spiegele(vornR), spiegele(querR)]] as const) {
+    for (const [h, m] of [[r, st.rechts], [l, st.links]] as const) for (const w of [QUER * GRAD, knoechel]) {
       if (!m) continue;
-      const e = schliesse(h, m, vorn, quer);
-      aus[figur][waffe][h.s] = { ort: rund(e.c.toArray(), 5), vorn: rund(vorn.toArray()), finger: REIHE.map(n => rund(h.q[h.namen.indexOf(`${n}_${h.s}`)].toArray())) };
-      console.log(figur, waffe, h.s, 'Ort', rund(e.c.toArray().map(v => v * 100), 1).join(' '), 'vorn', rund(vorn.toArray(), 2).join(' '), '|', FINGER.map(f => e.winkel[f].join('/')).join('  '), '| Daumen', e.daumen.join('/'), `K ${e.kosten.toFixed(0)}`, '| mm', Object.entries(e.glied).filter(([k]) => !/leaf/.test(k)).map(([k, v]) => `${k.replace('_0', '')} ${(v * 1000).toFixed(1)}`).join(' '));
+      const [vR, qR] = achseR(w), vorn = h === r ? vR : spiegele(vR), quer = h === r ? qR : spiegele(qR), e = schliesse(h, m, vorn, quer), flach = aus[figur][waffe][h.s];
+      aus[figur][waffe][h.s] = { ort: rund(e.c.toArray(), 5), vorn: rund(vorn.toArray()), finger: REIHE.map(n => rund(h.q[h.namen.indexOf(`${n}_${h.s}`)].toArray())), ...(flach && { quer: flach }) };
+      if (bildAn) stuecke.push(zeichne(h, e.c, vorn, quer, m));
+      console.log(figur, waffe, h.s, 'Ort', rund(e.c.toArray().map(v => v * 100), 1).join(' '), 'vorn', rund(vorn.toArray(), 2).join(' '), '|', `hinter Ansatz ${e.tiefe * 1000} mm |`, FINGER.map(f => e.winkel[f].map(Math.round).join('/')).join('  '), '| Daumen', e.daumen.join('/'), `K ${e.kosten.toFixed(0)} D ${e.kostenD.toFixed(0)} | Lücken mm ${e.eng} | Umschluss ${e.um} | Daumen am Ziel bis auf ${e.zielD.toFixed(0)} mm`, '| mm', Object.entries(e.glied).filter(([k]) => !/leaf/.test(k)).map(([k, v]) => `${k.replace('_0', '')} ${(v * 1000).toFixed(1)}`).join(' '));
     }
   }
 }
-if (!nurF && !nurW) writeFileSync('src/kampf/griffe.json', JSON.stringify({ reihe: REIHE, gelenke, griffe: aus }).replace(/("[wm]-)/g, '\n$1') + '\n');
+if (bildAn) { const { default: sharp } = await import('sharp'); await sharp({ create: { width: stuecke[0].b, height: stuecke.length * stuecke[0].h, channels: 3, background: '#111' } }).composite(stuecke.map((q, i) => ({ input: q.bild, raw: { width: q.b, height: q.h, channels: 3 as const }, left: 0, top: i * q.h }))).jpeg({ quality: 88 }).toFile(bildAn); }
+if (teilAn) writeFileSync(teilAn, JSON.stringify({ gelenke, aus }));
