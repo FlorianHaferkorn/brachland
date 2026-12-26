@@ -4,6 +4,38 @@ shelf-life-days: 60
 ---
 # Häuser und Wasser im Spielstand (A-62)
 
+## Nachbesserung am 26.12.2026 · D1496 bis D1500
+
+`?hauszugang=1` schaltet die Nachbesserung ein. Ohne diesen Zusatz bleibt der Hausbau von `144f30b0` aktiv. Die [Geometrieprüfung](../tools/geometrie.ts) vergleicht auf demselben Zweig den ausgeschalteten und eingeschalteten Stand. Die beiden Bildpaare liegen lokal unter `.cache/bilder/haeuser/`.
+
+| Prüffall | Œntal aus → an | Fahlmoos aus → an |
+|---|---:|---:|
+| Geprüfte Türen und Tore | 2.183 → 2.183 | 593 → 593 |
+| Gebaute Zugänge, Plattenpaar als ein Zugang | 78 → 229 | 9 → 29 |
+| Zugang ohne passende Tür | 0 → 0 | 0 → 0 |
+| Zugang ohne Einbindung ins Gelände | 0 → 0 | 0 → 0 |
+| Zugang ohne Steinwerkstoff | 0 → 0 | 0 → 0 |
+| Fensterbrüstungen ohne Prüfung der Fassadenseite | 37.150 → 0 | 9.414 → 0 |
+| Fußzugang breiter als 1,20 m | 68 → 0 | 9 → 0 |
+| Ausgänge über 35° oder 0,25 m ohne ebenes Podest oder Treppenantritt | 163 → 0 | 21 → 0 |
+| Hohe Gräser / Blüten neben dem Antritt von 1871 bei gleicher Saat | 9 / 2 → 9 / 2 | Bergwiese im Moor aus |
+
+**Graue Fläche, haus-a Mitte.** Der [Strahltest](../tests/hauszugang.test.ts) setzt die Figur wie das Spiel mit 0,35 m Schulterabstand vor die Wand. Bei 60° Blickrichtung, 0,32 rad Neigung, 55° Bildwinkel und dem Mindestarm von 1,30 m steht die Kamera im Nachbarhaus 1103. Links unten trifft der Strahl die nach oben gerichtete Fensterbrüstung auf 24,015 m Höhe, 1,13 m über Gelände. Weder 1057 noch 1103 baut dort einen Zugang. Die einseitige Wand selbst verdeckt die Brüstung von innen nicht. Der [Hausshader](../src/world/hausmaterial.ts) übernimmt für die vier Laibungsflächen die Sichtseite der Wand. Der Vergleich zählt fehlende Seitenprüfungen, keine Bilder mit sichtbarem Fehler. Das ist eine Darstellungsregel für die nicht ausgebauten Innenräume. Kamera, Außenansicht der Öffnung und Schattengitter bleiben geometrisch unverändert.
+
+**Wiese, haus-a unten.** Die lokale Git-Historie zeigt unterschiedliche Vorgaben in [echt.ts](../src/world/echt.ts). Auf `codex/spiel` verlangt die Bergwiese `bergwiese=1` wie schon vor `144f30b0`. Auf `leitung/gemeinsam` ist sie durch `2d49e152` eingeschaltet. Der Haus-Commit ändert keine Pflanzensperre. Der Zugang erhält keine zusätzliche Rodungszone. Das [Tor](../tools/hauszugang.ts) prüft in beiden Regionen die tatsächlich belegte Breite der Fußzugänge. Zusätzlich zählt es an 1871 die Wurzeln im vorderen Halbkreis von 8 m neben dem 1,20-m-Streifen mit Weg-, Wasser- und Wandprüfung vor der Entfernungsauswahl. Der Radius ist eine Prüfsetzung. Die Zahlen beziehen sich auf die Saat, die Breiten auf den Steinbau. Sie belegen keine gerenderten Pflanzen.
+
+**Böschung, haus-b Mitte.** Vor Fahlmoos 434 liegen die ersten Schritte etwa 0,10 m unter der Schwelle. Weiter draußen ergeben sich 0,466 m Höhenunterschied und 37,9° größte Neigung. Hier entsteht ein 1,20 × 0,90 m großes Steinpodest. Vor Œntal 1871 steigt das Gelände wieder an. Die alte Treppe führte in den Hang. Die angepasste Schwelle mit Podest endet auf der Gehlinie 0,02 m über dem Boden.
+
+**Prüfgrundlage und Grenzen.** [Vorgaben und Setzungen](../content/hauszugang.json) nach Flo vom 26.12.2026. Die [Vorfeldprobe](../src/world/freitreppe.ts) reicht 2,50 m weit, damit sie hinter den 2,20 m breiten Rand des Hausplanums kommt. Fünf Spuren im Abstand von 0,30 m, längs höchstens 0,20 m je Probe. Die Neigung ergibt sich aus Längs- und Quergefälle auf der gezeichneten Nahfläche, einschließlich der vorhandenen Höhenüberhöhung 1,15 aus `MASSSTAB`. Kleine Spitzen zwischen den Proben können entgehen. Bergseitig folgt die Schwelle dem Podest mit 0,02 m Zugabe wie am Türblatt. D740 liefert 0,90 m Podest, 0,29 m Auftritt, höchstens 0,17 m Steigung und 1:4 für Rampen. Ist kein gerader Lauf mit bis zu 14 Steigungen möglich, bleibt das Podest, etwa am talseitigen Tennentor 1747. Es gibt keine neue Wegführung oder Änderung der Spielerkollision. Die Prüfung belegt den geometrischen Aufstand, keine durchgehende Begehbarkeit und keine Tragfähigkeit des Untergrunds.
+
+Die Wangen reichen 0,15 m unter die tiefsten Schnitte mit den Geländedreiecken der Stufen 0–3. Die Sohle folgt dem Gefälle. Der Prüfer liest die Eckpunkte und die vorhandene Sockelrolle 3 der Steinstufen und Hofplatten. Prüfsetzungen sind 1 mm Rechentoleranz, 5 cm für Mittenversatz und Wandanschluss sowie 2,5 cm für den Höhenanschluss der Schwelle. Für die Hofplatten gelten bis 0,60 m Abstand zur Wand und das Vorfeld von 1,65 m aus D307. Schlupftür und Tor können denselben Zugang nutzen. Eine geneigte Rampe allein zählt nicht als ebener Antritt. Ein durch ein Hofmodell ersetztes Gebäude im Œntal bleibt wie in W1 außerhalb des prozeduralen Hausbaus.
+
+**Spielprobe der Leitung.** Mit W/A/S/D gehen und mit der Maus umsehen. Für den Vergleich jeweils nur `&hauszugang=1` entfernen. Bei 1057 auch seitlich von der Nachbarwand wegtreten.
+
+- `?region=oental&absetzen=1486,-702,60&zeit=.45&hauszugang=1`
+- `?region=oental&absetzen=362,-485,-71&zeit=.45&bergwiese=1&hauszugang=1`
+- `?region=fahlmoos&absetzen=1953,1880,161&zeit=.45&hauszugang=1`
+
 ## Nachzählung am 26.12.2026 · D1496 bis D1500
 
 Das unveränderte [Geometrie-Tor](../tools/geometrie.ts) fand auf Stand `3a31286` in beiden Regionen **keine offenen Häuser ohne Verfall und keine umgedrehten Flächen**. Die älteren 17 und 13 bzw. 8 und 2 aus D893 waren bereits mit D1082 bearbeitet. Der ursprüngliche Befund steht unten als Zeitvergleich. Die zusätzlichen Prüfungen decken kleinere Fehler auf.

@@ -2911,6 +2911,15 @@ export const Bewegung = z.object({
 }).strict().refine(b => b.schleichen.tempo < b.laufen.gehen, 'Geducktes Gehen muss langsamer sein als der Laufschritt');
 export type Bewegung = z.infer<typeof Bewegung>;
 
+export const HauszugangDaten = z.object({
+  breite: z.number().positive(),
+  vorfeld: z.number().positive(),
+  absturz: z.number().positive(),
+  hangGrad: z.number().positive().lt(90),
+  einbindung: z.number().positive(),
+  quelle: z.string().min(1),
+}).strict();
+
 /** D1506: Die abgetastete Kugelhülle muss ins vorhandene Wandraster passen (0,35 m). */
 export const KamerafahrtDaten = z.object({
   radius: z.number().positive().max(0.31),

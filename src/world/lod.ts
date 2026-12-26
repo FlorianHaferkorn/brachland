@@ -545,7 +545,7 @@ const SCHUERZE_BIS_LOD = 3;
  * Es genügen daher die Enden und die Schnitte mit X-, Z- und Nebendiagonalen
  * (X + Z). Auch das feinere Relief teilt diese Dreiecke ganzzahlig.
  */
-function tiefsteWand(feld: HoehenFeld, ax: number, az: number, bx: number, bz: number) {
+function tiefsteWand(feld: HoehenFeld, ax: number, az: number, bx: number, bz: number, hub = 0) {
   const dx = bx - ax, dz = bz - az, x = ax + feld.breiteMeter / 2, z = az + feld.tiefeMeter / 2;
   const mx = ax + dx / 2, mz = az + dz / 2, radius = Math.hypot(dx, dz) / 2 + LOD_STUFEN[0].schritt;
   const teilung = feld.feinrelief?.umfasst(mx, mz, radius) ? RELIEF_TEILE
@@ -555,7 +555,8 @@ function tiefsteWand(feld: HoehenFeld, ax: number, az: number, bx: number, bz: n
   for (let lod = 0; lod <= SCHUERZE_BIS_LOD; lod++) {
     const schritt = LOD_STUFEN[lod].schritt, raster = lod ? schritt : schritt / teilung;
     const pruefe = (t: number) => {
-      min = Math.min(min, hoeheAufFlaeche(feld, ax + t * dx, az + t * dz, schritt));
+      // Bei geneigtem Fundament den Höhenversatz der Unterkante abziehen.
+      min = Math.min(min, hoeheAufFlaeche(feld, ax + t * dx, az + t * dz, schritt) - t * hub);
     };
     const schneide = (a: number, d: number) => {
       const bis = Math.max(a, a + d);
@@ -573,7 +574,7 @@ export function aufsatzboden(feld: HoehenFeld, spiegel = false): Aufsatzboden {
     tiefeMeter: feld.tiefeMeter,
     hausplatz: feld.hausplanum?.platz,
     oberflaeche: (x, z) => hoeheAufFlaeche(feld, x, z),
-    tiefsteWand: (ax, az, bx, bz) => tiefsteWand(feld, ax, az, bx, bz),
+    tiefsteWand: (ax, az, bx, bz, hub) => tiefsteWand(feld, ax, az, bx, bz, hub),
     hoeheAn: spiegel
       ? (x, z) => feld.hoehe(x, z) + feld.wasserTiefe(x, z)
       : (x, z) => feld.hoehe(x, z),

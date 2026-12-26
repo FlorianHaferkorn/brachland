@@ -557,7 +557,7 @@ owns: *.ts, *.tsx
 | `ui/benutzeKleintier.ts` | D901 · Anschluss der Kleintiere an die Szene: sammelt nahe Tiere, misst das Tempo der Figur, führt den Griff. |
 | `ui/benutzeKraeuter.ts` | D907 · Anschluss der Kräuter: meldet die Sammelstelle in Griffweite, zählt die Wirkung nach dem Schluck herunter und heilt außerhalb des Kampfs nach. |
 | `world/hausplanum.ts` | D740 · Bauplätze: Gelände und Fußbodenhöhe jedes Hauses gemeinsam, Wege und Gewässer unberührt. |
-| `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. |
+| `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. D1498 · `?hauszugang=1` prüft das Vorfeld und gründet Podeste, Stufen und Rampen im Geländenetz. |
 | `world/haussitz.ts` | D712 · Antritt auf festen, trockenen Boden und vorhandenes Fundament begrenzen. |
 | `world/haustuerstandort.ts` | D712 · Prüft den Antritt an alternativen Eingangswänden. |
 | `world/zwischenland.ts` | D712 · Geländerelief zwischen Nahkacheln und Fernring. |

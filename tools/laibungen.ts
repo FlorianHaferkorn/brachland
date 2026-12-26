@@ -1,21 +1,22 @@
 /** Laibungen an der gebauten Hülle, einschließlich der Türen aller LoD2-Teilkörper. */
 import { Ray, Vector3, type BufferGeometry } from 'three';
-import { AUFNAHME, type Hausmass, type Oeffnung } from '../src/world/hausaufnahme.js';
+import { AUFNAHME, type Zugang, type Hausmass, type Oeffnung } from '../src/world/hausaufnahme.js';
 
 type Oeffnungen = { fenster: Oeffnung[]; tueren?: Oeffnung[]; tuer?: Oeffnung };
 
 /** Wie nimmOeffnungen, aber das Netz bleibt für das Tor erhalten. Der Altbau braucht nur die letzte Tür. */
 export function mitOeffnungen(bau: () => BufferGeometry | null) {
   const fenster: Oeffnung[] = [], tueren: Oeffnung[] = [];
+  const zugaenge: Zugang[] = [];
   const vorher = AUFNAHME.laeuft;
   const aufnahme: NonNullable<typeof AUFNAHME.laeuft> = {
-    fenster, set tuer(t: Oeffnung | undefined) { if (t) tueren.push(t); },
+    fenster, zugaenge, set tuer(t: Oeffnung | undefined) { if (t) tueren.push(t); },
   };
   AUFNAHME.laeuft = aufnahme;
   try {
     const geo = bau();
     const hausmass: Hausmass | undefined = aufnahme.hausmass && { ...aufnahme.hausmass, fenster, tuer: tueren.at(-1) };
-    return { geo, oeffnungen: { fenster, tueren }, hausmass };
+    return { geo, zugaenge, oeffnungen: { fenster, tueren }, hausmass };
   }
   finally { AUFNAHME.laeuft = vorher; }
 }
@@ -30,6 +31,8 @@ export function pruefeLaibungen(geo: BufferGeometry, oeffnungen: Oeffnungen) {
   const anzahl = index?.count ?? pos.count;
   const fein = new Set<number>(geo.userData.feinteile);
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), treffer = new Vector3();
+  const ebene = geo.getAttribute('laibung');
+  let rueckseitig = 0;
   const fehlt = (o: Oeffnung, tuer: boolean) => {
     const halb = o.breite / 2, hoch = (o.oben - o.unten) / 2;
     const mitte = new Vector3(o.x - .07 * o.nx, o.unten + hoch, o.z - .07 * o.nz);
@@ -52,7 +55,16 @@ export function pruefeLaibungen(geo: BufferGeometry, oeffnungen: Oeffnungen) {
         if (!(offen & (1 << j)) || !strahlen[j].intersectTriangle(a, b, c, true, treffer)) continue;
         const abstand = treffer.distanceTo(mitte) - (j < 2 ? halb : hoch);
         // Türanschlag bis 4 cm nach innen, 1 mm Toleranz für Float32-Weltkoordinaten.
-        if (abstand >= (tuer ? -.041 : -.001) && abstand <= ausbruch) offen &= ~(1 << j);
+        if (abstand >= (tuer ? -.041 : -.001) && abstand <= ausbruch) {
+          offen &= ~(1 << j);
+          // Auch von innen würde eine waagerechte Brüstung nach oben zeigen.
+          // Alle drei Ecken müssen dieselbe Sichtseite wie die Fassade haben.
+          if (j === 3 && [i,i+1,i+2].some(k => {
+            const e = index ? index.getX(k) : k;
+            return !ebene || Math.abs(ebene.getX(e)-o.nx) > .001 || Math.abs(ebene.getY(e)-o.nz) > .001
+              || Math.abs(ebene.getZ(e) - (o.x*o.nx + o.z*o.nz)) > .001;
+          })) rueckseitig++;
+        }
       }
     }
     return !!offen;
@@ -60,5 +72,5 @@ export function pruefeLaibungen(geo: BufferGeometry, oeffnungen: Oeffnungen) {
   const tueren = oeffnungen.tueren ?? (oeffnungen.tuer ? [oeffnungen.tuer] : []);
   return { fenster: oeffnungen.fenster.length, tueren: tueren.length,
     fensterOhne: oeffnungen.fenster.filter(o => fehlt(o, false)).length,
-    tuerenOhne: tueren.filter(o => fehlt(o, true)).length };
+    tuerenOhne: tueren.filter(o => fehlt(o, true)).length, rueckseitig };
 }

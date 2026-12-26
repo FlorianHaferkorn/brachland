@@ -51,16 +51,20 @@ import type * as THREE from 'three';
 import type { Weltdaten } from '../src/world/osm.js';
 import { dachanschluss, innen, kantenbilanz, lochprobe, STRAHLEN } from './hausmessung.js';
 import { mitOeffnungen, pruefeLaibungen } from './laibungen.js';
+import { pruefeHangwiese, pruefeZugaenge } from './hauszugang.js';
 import { antrittshoehen } from '../src/world/haussitz.js';
 import { ladeSpielwelt } from './spielwelt.js';
 
 const ARGS = process.argv.slice(2);
 // Der reguläre Prüflauf umfasst beide bewohnten Regionen. Optionen ohne Region gelten weiter fürs Œntal.
-if (!ARGS.length) {
+const zugang = ARGS.includes('--hauszugang');
+if (!ARGS.length || (zugang && ARGS.length === 1)) {
   let fehler = false;
   for (const id of ['oental', 'fahlmoos']) {
-    const lauf = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), id], { stdio: 'inherit' });
-    if (lauf.status !== 0) fehler = true;
+    for (const schalter of zugang ? [['--hauszugang']] : [[], ['--hauszugang']]) {
+      const lauf = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), id, ...schalter], { stdio: 'inherit' });
+      if (lauf.status !== 0) fehler = true;
+    }
   }
   process.exit(fehler ? 1 : 0);
 }
@@ -98,7 +102,7 @@ const WASSER_TOLERANZ = 0.20;
 const MARKE_RAND = 15;
 
 // Erst die Adresse, dann die Weltmodule: Ihre Schalter sind Konstanten.
-const spiel = await ladeSpielwelt(REGION, REFERENZ ? 'weltverfall=0&hausheil=1' : '');
+const spiel = await ladeSpielwelt(REGION, [REFERENZ && 'weltverfall=0&hausheil=1', zugang && 'hauszugang=1'].filter(Boolean).join('&'));
 const { welt, feld, boden, nachWelt } = spiel;
 const { spiegelAufFlaeche } = await import('../src/world/lod.js');
 const { abstandZumRing } = await import('../src/world/hausplanum.js');
@@ -163,7 +167,9 @@ function gegenBestand(klasse: string, name: string, befunde: readonly Befund[], 
 function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], geo: THREE.BufferGeometry) => void) {
   const befunde = { wandluft: [] as number[], tuerTief: [] as number[], fensterTief: [] as number[],
     ohneTreppe: [] as number[], fensterOhne: [] as number[], tuerenOhne: [] as number[] };
-  let fenster = 0, tueren = 0, sitze = 0;
+  const anschluss = { verwaist: [] as number[], ohneBoden: [] as number[], ohneStein: [] as number[],
+    zuBreit: [] as number[], ohnePodest: [] as number[], rueckseitig: [] as number[] };
+  let fenster = 0, tueren = 0, sitze = 0, anzahl = 0;
   const luecken: number[] = [], senkungen: number[] = [], ueberstaende: number[] = [];
   const schlimmste: { i: number; art: string; ecken: number; luecke: number; senkung: number; ueberstand: number; hoehe: number; x: number; z: number }[] = [];
   const luft: number[] = [];
@@ -173,11 +179,15 @@ function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], ge
   for (const [i, g] of welt.gebaeude.entries()) {
     if (spiel.ersetzt.has(i)) { ersetzt++; continue; }
     HAUSSITZPROBE.liste = [];
-    const { geo, oeffnungen } = mitOeffnungen(() => spiel.baueHaus(i));
+    const { geo, oeffnungen, zugaenge } = mitOeffnungen(() => spiel.baueHaus(i));
     const sitzproben = HAUSSITZPROBE.liste;
     HAUSSITZPROBE.liste = null;
     if (!geo) { ohneGeometrie++; continue; }
     const laibung = pruefeLaibungen(geo, oeffnungen);
+    anzahl += zugaenge.length;
+    const antritt = { ...pruefeZugaenge(geo, oeffnungen.tueren, zugaenge, boden.oberflaeche!), rueckseitig: laibung.rueckseitig };
+    for (const art of Object.keys(anschluss) as (keyof typeof anschluss)[])
+      for (let j = 0; j < antritt[art]; j++) anschluss[art].push(i);
     fenster += laibung.fenster; tueren += laibung.tueren;
     for (let j = 0; j < laibung.fensterOhne; j++) befunde.fensterOhne.push(i);
     for (let j = 0; j < laibung.tuerenOhne; j++) befunde.tuerenOhne.push(i);
@@ -286,6 +296,16 @@ function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], ge
     if (liste.length) blocker++;
     zeile(`  ${liste.length ? '✗' : '✓'} ${name}: ${liste.length}${liste.length ? ' · Häuser ' + [...new Set(liste)].slice(0,TOP).join(', ') : ''}`);
   }
+  zeile(`  · ${anzahl} gebaute Zugänge · ${zugang ? 'hauszugang=1' : 'Vergleich ohne Schalter'}`);
+  for (const [art, name] of Object.entries({
+    rueckseitig: 'Fensterbrüstungen ohne Sichtseite', verwaist: 'Zugänge ohne passende Tür',
+    ohneBoden: 'Zugänge ohne Einbindung', ohneStein: 'Zugänge ohne Steinrolle',
+    zuBreit: 'Fußzugänge über 1,20 m im Wiesenstreifen', ohnePodest: 'Ausgänge am Hang oder über 25 cm ohne Podest oder Stufen',
+  })) {
+    const liste = anschluss[art as keyof typeof anschluss];
+    if (zugang && liste.length) blocker++;
+    zeile(`  ${!zugang ? '·' : liste.length ? '✗' : '✓'} ${name}: ${liste.length}${liste.length ? ' · Häuser ' + [...new Set(liste)].slice(0,TOP).join(', ') : ''}`);
+  }
   if (ersetzt) zeile(`  · ${ersetzt} durch ein Hof-Modell ersetzt`);
   if (ohneGeometrie) zeile(`  · ${ohneGeometrie} ohne Geometrie (zu klein, wird nicht gebaut)`);
   zeile(`  Sockeltiefe unter tiefstem Boden (m):  p50 ${p(luecken, .5).toFixed(2)} m · p90 ${p(luecken, .9).toFixed(2)} m · max ${groesster(luecken).toFixed(2)} m`);
@@ -315,7 +335,7 @@ function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], ge
     for (const s of schlimmste.sort((a, b) => b.senkung - a.senkung).slice(0, 12))
       zeile(`      ${s.art.padEnd(8)} bei ${s.x.toFixed(0)},${s.z.toFixed(0)} — ${s.senkung.toFixed(2)} m unter Grat`);
   }
-  return befunde;
+  return { ...befunde, ...anschluss };
 }
 
 // --------------------------------------------- W3: geschlossene Körper, Umlauf
@@ -326,7 +346,7 @@ type Haus = { i: number; art: string; x: number; z: number; offen: number | null
 function ohneVerfall(nummern: readonly number[]): Promise<Record<string, Vergleich>> {
   if (!nummern.length) return Promise.resolve({});
   return new Promise((ok, fehler) => {
-    const kind = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), REGION, '--referenz', nummern.join(',')],
+    const kind = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), REGION, ...(zugang ? ['--hauszugang'] : []), '--referenz', nummern.join(',')],
       { stdio: ['ignore', 'pipe', 'inherit'] });
     let text = '';
     kind.stdout.on('data', stueck => { text += stueck; });
@@ -500,6 +520,13 @@ zeile('\nGeometrie-Tor — ADR-0005 W1/W3/W4/W5');
 zeile(`Region ${REGION} im Spielstand: ${welt.gebaeude.length} Gebäude · ${feld.breiteMeter.toFixed(0)}×${feld.tiefeMeter.toFixed(0)} m`);
 const koerper = koerperpruefung();
 const haussitz = pruefeGebaeude(koerper.miss);
+if (REGION === 'oental') {
+  const { gras, blueten } = await pruefeHangwiese(spiel);
+  // Vergleichsbestand im 8-m-Halbkreis neben dem Zugang, Zweigstand vor der Nachbesserung.
+  const fehlt = gras < 9 || blueten < 2;
+  if (fehlt) blocker++;
+  zeile(`  ${fehlt ? '✗' : '✓'} Bergwiesenprobe 1871 neben dem Zugang: ${gras} hohe Gräser, ${blueten} Blüten`);
+}
 const liste = await koerper.berichte();
 const wasser = pruefeWasser();
 if (liste) writeFileSync(ARGS[ARGS.indexOf('--liste') + 1], JSON.stringify({ ...liste, haussitz, wasser }, null, 1) + '\n');

@@ -22,7 +22,8 @@ export interface Hausmass {
   tuer?: Oeffnung;
 }
 
-interface Aufnahme { fenster: Oeffnung[]; tuer?: Oeffnung; hausmass?: Hausmass; altbau?: boolean }
+export interface Zugang { ab: number; bis: number; art: 'platten' | 'treppe' | 'rampe' | 'podest' }
+interface Aufnahme { zugaenge?: Zugang[]; fenster: Oeffnung[]; tuer?: Oeffnung; hausmass?: Hausmass; altbau?: boolean }
 /** Gesetzt nur während `nimmHausAuf`; sonst kosten die Meldungen im Hausgenerator einen Vergleich. */
 export const AUFNAHME: { laeuft: Aufnahme | null } = { laeuft: null };
 

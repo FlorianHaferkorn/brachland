@@ -395,6 +395,7 @@ owns: *.test.ts
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
 | `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
+| `hauszugang.test.ts` | D1500 · Sichtseite an Haus 1103, Wiese an 1871, Hanggrenzen und manipulierte Zugänge. |
 | `hausanschluss.test.ts` | D1500 · Walmschnitt, Wandanschluss, offene Dachränder und Strahlursprung hinter der Laibung. |
 | `hausmessung.test.ts` | D893: Umgedrehte Flächen fallen auf, sich berührende Körper nicht; die Lochprobe sieht fehlende Wände und Dächer. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |

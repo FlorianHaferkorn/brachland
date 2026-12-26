@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
 import { AUSBAU_FARBE, AUSBAU_RAUSCHEN } from './hausausbau.js';
+import { HAUSZUGANG_AN } from './echt.js';
 import { HAUSAUSBAU_AN, BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
 import { bueschelTextur } from './laubkarten.js';
 import { HAUSFRONT_PARS, HAUSFRONT_FARBE } from './hausfront.js';
@@ -906,6 +907,12 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
   const scanPars = pom ? SCAN_PARS.replace('varying vec3 vHausPos;', 'varying vec3 vHausPos;' + pomPars(HOF_AN, HOF_ZIEL_AN))
     : SCAN_PARS;
   material.onBeforeCompile = (shader) => {
+    // Hinter der Wand sieht man sonst die Brüstung von innen, obwohl die Fassade
+    // selbst einseitig ist. Alle drei Ecken teilen die Ebene in Weltmetern.
+    if (HAUSZUGANG_AN) shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 laibung;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        if (dot(cameraPosition.xz, laibung.xy) < laibung.z) gl_Position = vec4(2.,2.,2.,1.);`);
     shader.uniforms.uGlut = glut;
     if (scans) {
       shader.uniforms.uScanFarbe = { value: scans.farbe };
@@ -1142,7 +1149,7 @@ ${HOF_ZIELTREUE_AN ? /* glsl */ `
   totalEmissiveRadiance += uGlutFarbe * (vGlut * uGlut);
 `);
   };
-  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (HAUSAUSBAU_AN ? '-ausbau2' : '') + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
+  material.customProgramCacheKey = () => 'brachland-haus-glut-v2' + (HAUSZUGANG_AN ? '-laibung' : '') + (HAUSAUSBAU_AN ? '-ausbau2' : '') + (moor ? '-moor' : '') + (abfluss ? '-rohr' : '') + (scans ? '-scans' : '') + (pom && scans ? '-pom' : nahrelief ? '-nahrelief' : '') + (BAUWELT_AN ? '-verfall' : '') + (WELTVERFALL_AN ? '-weltverfall' : '') + (HAUSFRONT_AN ? '-hausfront' : '') + (HOF_AN ? '-scanhof' : '') + (HAUS_SHADER_SPAR_AN ? '-spar' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_VERFALL_AN ? '-hofverfall' : '') + (HOF_ZIEL_AN ? '-hofziel' : '') + (HOF_DACHBRUCH_AN ? '-hofdachbruch' : '') + (HOF_LICHT_AN ? '-hoflicht' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? '-ortsalterung' : '') + (WESTVERFALL_AN ? '-westverfall' : '') + (WESTDETAIL_AN ? '-westdetail' : '') + (WESTFASSADE_AN ? '-westfassade' : '') + (WESTANSCHLUSS_AN ? '-westanschluss' : '');
   if (milbinger) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-milbingerdetail' + (substrat ? '-substrat' : '');

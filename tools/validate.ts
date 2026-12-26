@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { KampfprobeDaten, AktionsblickDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
+import { KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -284,6 +284,12 @@ console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
     if (ohne.length) { console.log(`  ✗ figurgegner.json: kein Ansageprofil für ${ohne.join(', ')}`); fehler++; }
     else console.log(`  ✓ figurgegner.json: ${profile.length} Ansageprofile, Vierbeiner, Taumeln, Schütteln, Abgang, Sturz`);
   }
+}
+
+{
+  const r = HauszugangDaten.safeParse(JSON.parse(readFileSync('content/hauszugang.json', 'utf8')));
+  if (r.success) { console.log('  ✓ hauszugang.json'); ok++; }
+  else { console.log('  ✗ hauszugang.json', r.error.issues); fehler++; }
 }
 
 {

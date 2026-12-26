@@ -1,7 +1,8 @@
 import { hebungAmHaussitz, trockenerHausrand, ueberdeckung } from './haussitz.js';
 import { baueKollision } from '../spieler/kollision.js';
 import { baueWasserfeld } from './wasserfeld.js';
-import { baueFreitreppe } from './freitreppe.js';
+import { HAUSZUGANG_AN } from './echt.js';
+import { baueFreitreppe, baueSteinzugang, vorfeld } from './freitreppe.js';
 import type { Hausplanum } from './hausplanum.js';
 import { bessererTuereingang } from './haustuerstandort.js';
 /**
@@ -24,7 +25,7 @@ import { baueTraufspur, type Traufmaske } from './traufspur.js';
 import { baueHausfluegel, wandprofil, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss } from './winkeldach.js';
 import type { Winkeldach } from './winkeldach.js';
 import { baueWinkeldetails } from './winkeldetail.js';
-import { AUFNAHME, meldeDach } from './hausaufnahme.js';
+import { AUFNAHME, meldeDach, type Oeffnung, type Zugang } from './hausaufnahme.js';
 import { baueKirche, kirchendaten, plausiblesDach } from './kirche.js';
 import { baueSchieberhaus, schieberhausKoerper, SCHIEBERHAUS_BETON, BRUCHBETON } from './schieberhaus.js';
 import { baueHochrunst, istHochrunst, hochrunstTraufe, HOCHRUNST_MATERIAL } from './hochrunst.js';
@@ -124,7 +125,7 @@ export interface Aufsatzboden {
   tiefsteFlaeche: (x: number, z: number) => number;
   /** Gezeichnete Nahfläche und tiefster Schnitt einer Wand mit den Geländedreiecken (m). */
   oberflaeche?: (x: number, z: number) => number;
-  tiefsteWand?: (ax: number, az: number, bx: number, bz: number) => number;
+  tiefsteWand?: (ax: number, az: number, bx: number, bz: number, hub?: number) => number;
   /** D740: geformter Bauplatz zu diesem Grundriss. Ohne Eintrag gilt der tiefste Punkt der Wandlinie. */
   hausplatz?: Hausplanum['platz'];
 }
@@ -528,6 +529,11 @@ export function baueGebaeude(
 
   /** D759: Faschen und Sprossen. Die Szene zeichnet diese nur in der Nähe (`trenneFeinteile`). Laibungen gehören zur dauerhaften Hülle. */
   let feinteil = false;
+  const meldeZugang = (ab: number, art: Zugang['art']) => {
+    if (positionen.length > ab) AUFNAHME.laeuft?.zugaenge?.push({ ab: ab/3, bis: positionen.length/3, art });
+  };
+  // Je Laibung eine gemeinsame Fassadenebene. Von innen ist auch die Wand selbst unsichtbar.
+  const laibungen = HAUSZUGANG_AN ? [] as { ab: number; bis: number; nx: number; nz: number; d: number }[] : null;
   const feinteile: number[] = [];
   /** Ein Dreieck mit Farbe. */
   const tri = (
@@ -1511,6 +1517,10 @@ export function baueGebaeude(
         const deckung = ueberdeckung({ art: 'tuer', x: eingangX, z: eingangZ, nx: wx, nz: wz, halb: tuerBreite / 2, y: eingangBoden + .02 }, nahboden);
         if (deckung > .25 && eingangBoden + deckung + tuerHoehe <= oben - .30) eingangBoden += deckung;
       }
+      const antritt = HAUSZUGANG_AN && hatTuer ? vorfeld({ x: eingangX, z: eingangZ, nx: wx, nz: wz,
+        unten: eingangBoden + .02, oben, breite: tuerBreite }, nahboden ?? terrain.hoeheAn) : undefined;
+      if (antritt?.noetig && !betontor && !referenzHaus && !lokaleSchwelle)
+        eingangBoden = Math.max(eingangBoden, Math.min(antritt.schwelle - .02, oben - .30 - tuerHoehe));
       // Das Spiel hat echte Öffnungen. Die historischen Vergleichsstufen ohne Weltlook
       // (D111, D341) und das Aufmaß der Altbauten behalten ihre bisherigen Achsen.
       const tuerEingelassen = WELTLOOK_AN || FENSTERTIEFE_AN || tuerAusgebaut;
@@ -1559,6 +1569,12 @@ export function baueGebaeude(
       const tennentor = stallWand && lochLaenge >= 5 && traufseitig
         ? { u0: lochLaenge/2 - 1.8, u1: lochLaenge/2 + 1.8, y0: boden, y1: Math.min(boden + 3.4, oben - .10) }
         : undefined;
+      const torprobe = HAUSZUGANG_AN && tennentor && !hatTuer ? vorfeld({ x: (x1+x2)/2, z: (z1+z2)/2,
+        nx: wx, nz: wz, unten: boden, oben, breite: 3.6 }, nahboden ?? terrain.hoeheAn) : undefined;
+      if (tennentor && torprobe?.noetig) {
+        tennentor.y0 = torprobe.schwelle;
+        tennentor.y1 = Math.min(tennentor.y0 + 3.4, oben - .10);
+      }
       const zugang = tennentor ?? tuerLoch;
       if (zugang) wandLoch.push(zugang);
       // Kapillarfeuchte löst Kalkschollen unter der Fensterbank. Das Mauerwerk sitzt
@@ -1912,12 +1928,23 @@ export function baueGebaeude(
         if (!tuer) streifen(-a,a,unten,y0);
         streifen(-a,a,y1,oben);
         feinteil = false;
+        const ab = positionen.length;
         quadNach(P(-a,y0,hinten),P(-a,y0,vorne),P(-a,y1,vorne),P(-a,y1,hinten),ton,[dx,0,dz]);
         quadNach(P(a,y0,vorne),P(a,y0,hinten),P(a,y1,hinten),P(a,y1,vorne),ton,[-dx,0,-dz]);
         quadNach(P(-a,y0,vorne),P(-a,y0,hinten),P(a,y0,hinten),P(a,y0,vorne),ton,[0,1,0]);
         quadNach(P(-a,y1,hinten),P(-a,y1,vorne),P(a,y1,vorne),P(a,y1,hinten),ton,[0,-1,0]);
+        laibungen?.push({ ab, bis: positionen.length, nx: wx, nz: wz, d: wx*x + wz*z });
       };
 
+      // Podest und Schlupftür im Tennentor teilen denselben Antritt.
+      const steinzugang = (tuer: Oeffnung, zufahrt: boolean, probe: ReturnType<typeof vorfeld>) => {
+        const hoehe = nahboden ?? terrain.hoeheAn;
+        const ab = positionen.length;
+        const zahl = baueSteinzugang(quadNach, tuer, probe, terrain.tiefsteWand ??
+          ((ax,az,bx,bz,hub = 0) => Math.min(hoehe(ax,az), hoehe(bx,bz)-hub)), SOCKEL, zufahrt);
+        meldeZugang(ab, zahl === 1 ? 'podest' : zufahrt ? 'rampe' : 'treppe');
+        return zahl;
+      };
       // Haustür
       if (hatTuer) {
         const t = eingangU/wandLaenge;
@@ -1925,7 +1952,20 @@ export function baueGebaeude(
         const ex = (x2 - x1) / wandLaenge * tuerBreite / 2;
         const ez = (z2 - z1) / wandLaenge * tuerBreite / 2;
         const o = tuerEingelassen ? -.14 : .06, y0 = eingangBoden + 0.02, y1 = Math.min(eingangBoden+tuerHoehe,boden+h-0.3);
-        if (AUFNAHME.laeuft) AUFNAHME.laeuft.tuer = { x: cx, z: cz, nx: wx, nz: wz, breite: tuerBreite, unten: y0, oben: y1 };
+        const tuer = { x: cx, z: cz, nx: wx, nz: wz, breite: tuerBreite, unten: y0, oben: y1 };
+        if (AUFNAHME.laeuft) AUFNAHME.laeuft.tuer = tuer;
+        const altTreppe = platz && !lokaleSchwelle && !(reparatur && tuerAusgebaut);
+        // Auch die niedrigen D740-Stufen erhalten dieselbe Gründung.
+        const podest = antritt && (antritt.noetig || (altTreppe &&
+          [-1,0,1].some(s => [.12,.72].some(v => y0-antritt.grund(s*(tuerBreite/2 + (garage ? 0 : .22)),v) > .20))))
+          ? steinzugang(tuer, garage, antritt) : 0;
+        const platten = (ort: readonly number[]) => {
+          if (podest) return;
+          const ab = positionen.length;
+          baueHoftrittplatten(quadNach, HAUSZUGANG_AN ? [cx,cz] : ort, [wx,wz],
+            HAUSZUGANG_AN && nahboden ? nahboden : terrain.hoeheAn, Math.floor(glutHash(cx,y0,cz)*4294967295), SOCKEL);
+          meldeZugang(ab, 'platten');
+        };
         if (!tuerAusgebaut) quad(
           [cx - ex + wx * o, y0, cz - ez + wz * o],
           [cx + ex + wx * o, y0, cz + ez + wz * o],
@@ -1961,8 +2001,7 @@ export function baueGebaeude(
             terrain.hoeheAn(cx+(x2-x1)/wandLaenge*u+wx*v,cz+(z2-z1)/wandLaenge*u+wz*v))))-.12;
           if (lokaleSchwelle) K(-a-.17,a+.17,lokaleSchwelle.grund,y0+.015,-.14,.50,FELDSTEIN);
           else K(-a-.18,a+.18,Math.min(grund,y0-.06),y0+.015,-.14,.38,SOCKEL);
-          if (HOF_BODEN_AN && hausReferenz?.eingang) baueHoftrittplatten(quadNach,
-            [hausReferenz.eingang[0],hausReferenz.eingang[1]], [wx,wz], terrain.hoeheAn, Math.floor(glutHash(cx,y0,cz)*4294967295), SOCKEL);
+          if (HOF_BODEN_AN && hausReferenz?.eingang) platten(hausReferenz.eingang);
         }
         if (reparatur && (!fassadenbaukasten || !tuerAusgebaut)) {
           const K = fassadenKasten(quadNach, [cx,cz], [wandRichtung[0], wandRichtung[1]], [wx,wz]);
@@ -1974,15 +2013,15 @@ export function baueGebaeude(
           K(-a+.06,a-.06,y1-.38,y1-.27,.061,.092,TUERLACK);
           K(a-.22,a-.10,y0+1.0,y0+1.06,.072,.125,RINNE);
           K(-a-.15,a+.15,Math.min(terrain.hoeheAn(cx+wx*.40,cz+wz*.40)-.17,y0-.06),y0+.045,.015,.425,SOCKEL);
-          baueHoftrittplatten(quadNach, [cx,cz], [wx,wz], terrain.hoeheAn,
-            Math.floor(glutHash(cx,y0,cz)*4294967295), SOCKEL);
+          platten([cx,cz]);
         }
-        if (reparatur && tuerAusgebaut && !referenzHaus) baueHoftrittplatten(quadNach, [cx,cz], [wx,wz],
-          terrain.hoeheAn, Math.floor(glutHash(cx,y0,cz)*4294967295), SOCKEL);
+        if (reparatur && tuerAusgebaut && !referenzHaus) platten([cx,cz]);
         // D740: Freitreppe, wo das Gelände vor der Schwelle tiefer liegt (meist an der Straßenseite, die unverändert bleibt).
-        const stufen = platz && !lokaleSchwelle && !(reparatur && tuerAusgebaut)
+        const abTreppe = positionen.length;
+        const stufen = podest || (!HAUSZUGANG_AN && altTreppe
           ? baueFreitreppe(quadNach, [cx, cz], [wandRichtung[0], wandRichtung[1]],
-            [wx, wz], tuerBreite / 2 + (garage ? 0 : .22), y0, nahboden ?? terrain.hoeheAn, SOCKEL, garage) : 0;
+            [wx, wz], tuerBreite / 2 + (garage ? 0 : .22), y0, nahboden ?? terrain.hoeheAn, SOCKEL, garage) : 0);
+        meldeZugang(abTreppe, garage ? 'rampe' : 'treppe');
         HAUSSITZPROBE.liste?.push({ haus: g, art: 'tuer', x: cx, z: cz, nx: wx, nz: wz, halb: tuerBreite / 2, y: y0, stufen });
         /**
          * Vordach über der Haustür — ein kleines Pultdach auf zwei Kopfbändern.
@@ -2024,8 +2063,9 @@ export function baueGebaeude(
       const nx = wx, nz = wz;
       if (tennentor) {
         const { y0, y1 } = tennentor, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
-        if (AUFNAHME.laeuft && !AUFNAHME.laeuft.altbau)
-          AUFNAHME.laeuft.tuer = { x: cx, z: cz, nx, nz, breite: 3.6, unten: y0, oben: y1 };
+        const tor = { x: cx, z: cz, nx, nz, breite: 3.6, unten: y0, oben: y1 };
+        if (AUFNAHME.laeuft && !AUFNAHME.laeuft.altbau) AUFNAHME.laeuft.tuer = tor;
+        if (torprobe?.noetig) steinzugang(tor, false, torprobe);
         // Zwei Flügel mit Schlagleiste. 10 cm Rücksprung als Setzung zwischen Wand und Türblatt (14 cm).
         const feld = (a: number, v: number, ton: THREE.Color) => wandFeld(cx+nz*a,cz-nx*a,cx-nz*a,cz+nx*a,
           y0,y1,ton,v,tuerLoch ? [tuerLoch] : []);
@@ -3472,6 +3512,13 @@ export function baueGebaeude(
     }
   }
   geo.setAttribute('normal', new THREE.BufferAttribute(normalen, 3));
+  if (laibungen) {
+    const ebenen = new Float32Array(positionen.length);
+    for (const { ab, bis, nx, nz, d } of laibungen) for (let j = ab; j < bis; j += 3) {
+      ebenen[j] = nx; ebenen[j+1] = nz; ebenen[j+2] = d;
+    }
+    geo.setAttribute('laibung', new THREE.BufferAttribute(ebenen, 3));
+  }
   if (feinteile.length) geo.userData.feinteile = feinteile;
   return geo;
 }
