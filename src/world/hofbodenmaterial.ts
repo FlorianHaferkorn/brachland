@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { ladeBild } from './bildspeicher.js';
 import { ECKE, GIEBELWAND, TRAUFWAND } from './wirtshof.js';
 
+/** Benannte Abweichung (D398): hebt die Spiegelung über Fresnel an, wie am Torfstadel. Ein Bildschirm zeigt den Unterschied zwischen Himmel und Lehm sonst nicht. */
+const ZUGABE = 2.6;
 export function hofbodenmaterial(boden: number, traufe: number): THREE.MeshStandardMaterial {
   const bild = (name: string, farbig: boolean) => { const t = ladeBild(`/material/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (farbig) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const m = new THREE.MeshStandardMaterial({ map: bild('dorf-erde', true), normalMap: bild('dorf-erde-relief', false), roughness: .96, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -28,10 +30,12 @@ float hofWasser = 0., hofNass = 0.;`)
     // Tritt verdichtet und dunkelt, am Rand bleibt loser Staub.
     diffuseColor.rgb *= mix(1.45, 1.12, smoothstep(.4, 1., vErde.x));
     float ufer = vErde.y + (.5 - hoehe) * .11 + (.5 - breit) * .08;
-    hofNass = smoothstep(-.42, -.02, ufer);
-    hofWasser = smoothstep(-.012, .012, ufer);
-    diffuseColor.rgb *= mix(vec3(1.), vec3(.40, .36, .32), hofNass);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .60, .56) + vec3(.006, .005, .003), hofWasser);
+    // Lehm saugt nur einen schmalen Saum voll; der Rand des Wassers bleibt scharf.
+    hofNass = smoothstep(-.17, -.01, ufer);
+    hofWasser = smoothstep(-.005, .005, ufer);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.52, .48, .44), hofNass);
+    // Aufgewühlter Lehm trübt das Wasser: Nach wenigen Zentimetern sieht man statt des Grunds eine blasse Brühe.
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.088, .070, .050), diffuseColor.rgb * vec3(.80, .76, .70), exp(-9. * max(ufer, 0.))), hofWasser);
   }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .55, hofNass * (1. - hofWasser));')
       .replace('#include <normal_fragment_maps>', /* glsl */`
@@ -43,9 +47,9 @@ float hofWasser = 0., hofNass = 0.;`)
   if (hofWasser > 0.) {
     vec3 d = normalize(vHofPos - cameraPosition);
     // Leichter Wind: Das Bild im Wasser steht nie ganz still und bricht zum Ufer hin.
-    vec2 kraeusel = (texture2D(normalMap, vMapUv * .9).xy + texture2D(normalMap, vMapUv * .31 + .4).xy - 1.) * .05;
+    vec2 kraeusel = (texture2D(normalMap, vMapUv * .9).xy + texture2D(normalMap, vMapUv * .31 + .4).xy - 1.) * .03;
     vec3 r = normalize(vec3(d.x + kraeusel.x, -d.y, d.z + kraeusel.y));
-    float spiegel = .02 + .98 * pow(1. - clamp(-d.y, 0., 1.), 5.);
+    float spiegel = min(1., ${ZUGABE.toFixed(2)} * (.02 + .98 * pow(1. - clamp(-d.y, 0., 1.), 5.)));
     vec2 a = uAchsen.xy, b = uAchsen.zw, p = vHofPos.xz - uEcke.xy;
     float pa = dot(p, a), pb = dot(p, b), ra = dot(r.xz, a), rb = dot(r.xz, b);
     float tTraufe = rb < -1e-4 ? -pb / rb : 1e6, tGiebel = ra < -1e-4 ? -pa / ra : 1e6;
@@ -82,9 +86,9 @@ float hofWasser = 0., hofNass = 0.;`)
       if (anTraufe) bild += vec3(.20, .10, .032) * fenster * exp(-9. * ((lauf - 8.4) * (lauf - 8.4) + (y - 1.55) * (y - 1.55)));
     }
     reflectedLight.directSpecular *= 1. - hofWasser;
-    reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, bild * spiegel * smoothstep(-.01, .10, vErde.y + .03), hofWasser);
+    reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, bild * spiegel, hofWasser);
   }`);
   };
-  m.customProgramCacheKey = () => 'hofboden-1410';
+  m.customProgramCacheKey = () => 'hofboden-1414';
   return m;
 }

@@ -1,4 +1,4 @@
-/** D1430: Torfstadel am Filzenrand bei Dämmerung (`?torfstadel=1`): Bretterstadel, Laterne, Pfützen, Horste. Der Hausgenerator lässt das Haus dafür aus. */
+/** D1430: Torfstadel am Filzenrand bei Dämmerung (`?torfstadel=0` schaltet ihn ab): Bretterstadel, Laterne, Pfützen, Horste. Der Hausgenerator lässt das Haus dafür aus. */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';

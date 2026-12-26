@@ -281,6 +281,7 @@ owns: *.test.ts
 | `hausausbau.test.ts` | D759: Läden sitzen beidseits des Fensters und klappen nach außen, Umlaufsinn, Flügeltiefe, Dachfarben ohne Violett. Trennung der Feinteile ohne Verlust. |
 | `altbau.test.ts` | D1410: Altbau-Baukasten am Wirtshaus und an einem zweiten Haus, Hofwände auf dem Umriss, Hofboden, Pfütze und Hindernisse; Plane und Handtuch liegen auf und nichts sticht durch (D1413). |
 | `torfstadel.test.ts` | D1430: Torfstadel auf dem Aufmaß, Wasser nur in Senken, Gelände daneben unverändert, Netze, freie Wege, Stunden von Laterne, Nebel und Abend; Dachbewuchs folgt der Moosrechnung, Sicht vom Ankunftsweg und von der Bank. |
+| `hofzufahrt.test.ts` | D1420: Radspuren, Decke ohne Stufe, Bewuchs neben Fahrbahn und Häusern, Pfad zur Tür, Aufmaß des Putzhauses gegen LoD2, freie Fenster. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |

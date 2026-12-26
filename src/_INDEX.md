@@ -464,12 +464,16 @@ owns: *.ts, *.tsx
 | `world/hofsachen.ts` | D1410: Bierbank, Holzstapel mit Plane, Fass, Eimer und Hofboden. |
 | `world/hoftuch.json` | D1413: gerechnete Endlage von Plane und Handtuch, erzeugt von `tools/hoftuch.ts`; nicht von Hand ändern. |
 | `world/hofbodenmaterial.ts` | D1410: festgetretene Erde und Pfütze, die Hauswand und Himmel rechnerisch spiegelt. |
-| `scenes/Torfstadel.tsx` | D1430: Torfstadel am Filzenrand bei Dämmerung samt Laterne, Pfützen und Horsten (Vorgabe aus, `?torfstadel=1`). |
+| `scenes/Torfstadel.tsx` | D1430: Torfstadel am Filzenrand bei Dämmerung samt Laterne, Pfützen und Horsten (Vorgabe an, `?torfstadel=0` aus). |
 | `world/torfstadel.ts` | D1430: Lagen am Torfstadel: Torwand, Tor, Laterne, Torfstapel, Bank, Werkzeug, Kerben, frischer Torf, Mulden mit Wasserstand, blanker Torf, Horste, Gehölz, Hindernisse, Stunden. |
 | `world/torfstadelbau.ts` | D1430: Netze dazu: Bretterwände mit Fugen, Brettertor, Legschindeldach, Torfsoden, Laterne, Torfboden, Horste. |
 | `world/torfstadelmaterial.ts` | D1430: Materialien dazu: Bretter und Torf mit Laternenschein und Moos, nasser Torfboden mit gerechneter Spiegelung, Laternenglas. |
 | `world/dachbewuchs.ts` | D1434: Moosrechnung für Dächer, danach gestreute Moospolster und Grasbüschel; bisher nur am Torfstadel. |
 | `world/moornebel.ts` | D1430: Bodennebel mit Laternenschein als Strahlgang im Volumennebel von `Kontur.tsx`. |
+| `scenes/Hofzufahrt.tsx` | D1420: Hofzufahrt an der oberen Milbinger Straße mit Decke, Bewuchs, Steinen und Putzhaus (Vorgabe aus, `?milbingerhof=1`). |
+| `world/hofzufahrt.ts` | D1420: Lagen dazu: Radspuren, Kies, Mittelstreifen, Blütengruppen, Steine, Laub, Pfad zur Haustür, Graswuchs, Aufmaß des Putzhauses, Efeu. |
+| `world/hofzufahrtbau.ts` | D1420: Netze dazu: Decke mit Radspuren, Gräser und Blüten, Steine, Laub, Fensterläden und Vordach. |
+| `world/hofzufahrtmaterial.ts` | D1420: Decke aus altem Asphalt mit Rissen, Kies über feuchter Erde und Kanaldeckel. |
 | `world/moorabend.ts` | D1430: Dämmerlicht nur für diesen Ort und die Stärke der Laterne. |
 | `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 140 Fenster samt Läden bis 32 m als drei `InstancedMesh`. |
 | `world/margeriten.ts` | D755: Margeriten und Schafgarbe in der Felsmulde (`?muldenstoff=1`). |

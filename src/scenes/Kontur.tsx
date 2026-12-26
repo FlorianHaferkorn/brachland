@@ -46,7 +46,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { zeichneNachSpiegel } from '../world/spiegelbild.js';
 import { useFrame, useThree } from '@react-three/fiber';
-import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN } from '../world/echt.js';
+import { MSAA, ABGLEICH_AN, AO_RUHIG, TAA_AN, KUWAHARA_AN, BLATTVERLAUF_AN, AFRAME_AN, AO_EBENE_AN } from '../world/echt.js';
 import { AO_LICHT_AN, KRONENLICHT_AN, SCHATTENBLICK_AN } from '../world/echt.js';
 import { SCHATTENBLICK, Schattenblick } from './schattenblick.js';
 import { ANKUNFTSBLENDE } from './ankunftsblende.js';
@@ -194,9 +194,10 @@ const AO_FRAGMENT = /* glsl */`
   varying vec2 vUv;
 
   // Sichtraumposition: uv → Sichtstrahl mal Tiefe. z zeigt nach hinten (negativ).
+  vec3 strahl(vec2 uv, float z) { return vec3((uv * 2.0 - 1.0) * uTanHalb * z, -z); }
   vec3 sicht(vec2 uv) {
-    float z = meter(uv);
-    return vec3((uv * 2.0 - 1.0) * uTanHalb * z, -z);
+    __AO_RASTER__
+    return strahl(uv, meter(uv));
   }
 
   __AO_FLAECHE__
@@ -210,6 +211,7 @@ const AO_FRAGMENT = /* glsl */`
     if (-P.z >= 350.0) { gl_FragColor = vec4(1.0); return; }
     // Halbkugel um N: Basis aus einem je Pixel gedrehten Zufallsvektor
     float w = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    __AO_STREUUNG__
     // D263 (\`?echt=1\`): statt weissem Rauschen ein 4×4-Bayer-Muster. Jede Drehung kommt in jedem
     // 4×4-Block genau einmal vor, und die 16-Proben-Weichzeichnung im Zielbild hebt es restlos auf.
     // Mit weissem Rauschen blieb nach den vier Proben ein Korn, das in Bewegung flimmerte.
@@ -240,6 +242,7 @@ const AO_FRAGMENT = /* glsl */`
       float zs = __AO_PROBE__;
       float dz = (-S.z) - zs;                       // > 0: Szene liegt vor der Probe → verdeckt
       float reichweite = smoothstep(0.0, 1.0, uRadius / max(1e-3, abs(-P.z - zs)));
+      __AO_EBENE__
       verdeckt += (dz > 0.03 ? 1.0 : 0.0) * reichweite;
     }
     float ao = 1.0 - verdeckt / 12.0;
@@ -696,6 +699,17 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         .replace('__AO_NORMALE__', BLATTVERLAUF_AN
           ? 'vec4 flaeche = aoFlaeche(vUv, P, uAOTexel); if (flaeche.a == 0.0) { gl_FragColor = vec4(1.0); return; } vec3 N = flaeche.xyz;'
           : 'vec3 N = normalize(cross(dFdx(P), dFdy(P)));')
+        // D1414: Die Karte ist halb so groß wie die Tiefe, ihre Bildpunkte liegen genau zwischen zwei Tiefenwerten. Mal kam der linke, mal der
+        // rechte zurück, der Ort dazu blieb derselbe: Auf schräg gesehenen Wänden kippte die Normale spaltenweise und die Wand verdeckte sich selbst.
+        .replace('__AO_RASTER__', AO_EBENE_AN ? 'vec2 g = vec2(textureSize(tTiefe, 0)); uv = (floor(uv * g + 0.01) + 0.5) / g;' : '')
+        // Je 2×2 Bildpunkte bekommt jedes Viertel des Kreises genau eine Drehung; die vier Proben im Schlussbild mitteln das aus. Reines Rauschen blieb als Flecken auf glattem Putz stehen.
+        .replace('__AO_STREUUNG__', AO_EBENE_AN ? 'vec2 viertel = mod(floor(gl_FragCoord.xy), 2.0); w = (mod(2.0 * viertel.x + 3.0 * viertel.y, 4.0) + w) * 0.25;' : '')
+        // Was nicht über der eigenen Fläche liegt, kann ihr keinen Himmel nehmen. Der Zuschlag wächst mit dem Abstand der Probe (rund 1°).
+        .replace('__AO_EBENE__', AO_EBENE_AN ? /* glsl */`{
+        vec2 g = vec2(textureSize(${aoTiefe > 1 ? 'tGrob' : 'tTiefe'}, 0));
+        vec3 q = strahl((floor(suv * g) + 0.5) / g, zs) - P;
+        if (dot(q, N) < 0.03 + 0.02 * length(q)) continue;
+      }` : '')
         .replace('__AO_PROBE__', aoTiefe > 1 ? 'texture2D(tGrob, suv).x' : 'meter(suv)')
         .replace('__AO_GUELTIGKEIT__', BLATTVERLAUF_AN ? 'ao = mix(1.0, ao, flaeche.a);' : ''),
       uniforms: {

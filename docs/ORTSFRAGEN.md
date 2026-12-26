@@ -28,7 +28,7 @@ shelf-life-days: 180
 
 ## Beispiel Torfstadel am Filzenrand (am gebauten Ort, 26.12.2026)
 
-Geprüft an `?region=fahlmoos&torfstadel=1&zeit=.8` (D1430 bis D1435, Vorgabe aus) und am [Ortstext](../content/orte/torfstadel.json). Kein Blindvergleich.
+Geprüft an `?region=fahlmoos&torfstadel=1&zeit=.8` (D1430 bis D1435) und am [Ortstext](../content/orte/torfstadel.json). Kein Blindvergleich.
 
 1. Vom Torfweg aus die Laterne am Tor, danach ihr Spiegelbild in der Pfütze davor.
 2. Der [beschriebene Ankunftsweg](../content/orte/torfstadel/ankunft.json) kommt von Osten. Von dort sieht man nur eine dunkle Bretterwand; Laterne, Tor und Torfstapel zeigen sich erst an der Stadelecke. Geprüft in `tests/torfstadel.test.ts`.

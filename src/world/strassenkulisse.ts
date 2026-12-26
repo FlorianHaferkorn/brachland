@@ -3,6 +3,7 @@ import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { nachMetern, ORTE, REGIONEN } from '../data/inhalte.js';
 import type { Strassenalterung, Strassenkulisse } from '../data/schema.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
+import { aufDecke, ohneAlteEinfahrt } from './hofzufahrt.js';
 import { baueStrassenbewuchs } from './strassenbewuchs.js';
 import { baueQuerschnittMaterial } from './bandmaterial.js';
 import { baueStrassenmobiliar } from './strassenmobiliar.js';
@@ -74,6 +75,8 @@ export function baueStrassenkulissen(
       const alterung = hofzufahrt && alt ? { ...alt, farbreste: [] } : alt;
       if (vermessen) {
         const geometrie = baueStrassenquerschnitt(punkte, boden, vermessen, fahrbahnbreite(weg), verwitterung, schotterspuren, bodenraster, randverfall, !!alterung, hofzufahrt);
+        const alt = geometrie.getIndex();
+        if (alt) { const ort = geometrie.getAttribute('position'), neu = ohneAlteEinfahrt(alt.array, i => [ort.getX(i), ort.getZ(i)]); if (neu) geometrie.setIndex(neu); }
         if (wuchs && verwitterung && KOLLAPS_AN) {
           const ort = geometrie.getAttribute('position');
           const aufgabe = Float32Array.from({ length: ort.count }, (_, i) => wuchs.aufgabeFuer(osmWeg, ort.getX(i), ort.getZ(i)));
@@ -134,7 +137,7 @@ export function baueStrassenkulissen(
     const lokal = grundrisse.filter(g =>
       g.maxX >= grenzen.min.x && g.minX <= grenzen.max.x && g.maxZ >= grenzen.min.z && g.minZ <= grenzen.max.z);
     const frei = (x: number, z: number) =>
-      feld.wasserTiefe(x, z) < .04 && !lokal.some(g =>
+      feld.wasserTiefe(x, z) < .04 && !aufDecke(x, z) && !lokal.some(g =>
         x >= g.minX && x <= g.maxX && z >= g.minZ && z <= g.maxZ && imPolygon([x, z], g.ring));
     const bewuchs = baueStrassenbewuchs(wege, boden, frei);
     const strassenRelikte = KOLLAPS_AN ? objekte.map(o => ({

@@ -1,5 +1,5 @@
 /**
- * Torfstadel am Filzenrand nach Zielbild (D1430, `?torfstadel=1`): Lagen, Mulden, Bewuchs und Abendanteil. Kein three.js.
+ * Torfstadel am Filzenrand nach Zielbild (D1430): Lagen, Mulden, Bewuchs und Abendanteil. Kein three.js.
  *
  * `content/orte/torfstadel.json` geht vor: „ein Stadel aus grauen Brettern, in dem noch Torf trocknet“. Standort, Grundriss
  * und Traufe stehen im Aufmaß des Hausgenerators. Wandsystem der Torseite: `s` läuft auf der Wand von Nordwest nach
