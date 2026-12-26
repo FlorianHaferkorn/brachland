@@ -33,9 +33,11 @@ export function Torfstadel({ mass, hoehe }: { mass: Hausmass; hoehe: (x: number,
     const halme = krautMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), wind), o = new THREE.Object3D(), horste = moorhorste(hoehe); weg.push(halme);
     // Halme sind dünn und durchscheinend: Beide Seiten bekommen das Licht von oben, sonst sind die Rückseiten schwarz.
     const vorher = halme.onBeforeCompile;
-    halme.onBeforeCompile = (s, r) => { vorher.call(halme, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);'); };
-    halme.customProgramCacheKey = () => 'moorhalm-1430';
-    for (const art of ['pfeifengras', 'wollgras', 'heide'] as Horstart[]) for (let v = 0; v < 2; v++) {
+    halme.onBeforeCompile = (s, r) => { vorher.call(halme, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);');
+      // Ein Halm bleibt mindestens gut einen Bildpunkt breit, sonst zerfällt er ab acht Metern in Punkte.
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 quer;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n  float fehlt = max(0., .00075 * distance(cameraPosition, instanceMatrix[3].xyz) - quer.z);\n  transformed.xz += quer.xy * fehlt; transformed.y += sign(quer.x) * fehlt * .8;\n#endif'); };
+    halme.customProgramCacheKey = () => 'moorhalm-1436';
+    for (const art of ['pfeifengras', 'segge', 'wollgras', 'heide', 'duerr'] as Horstart[]) for (let v = 0; v < 2; v++) {
       const l = horste.filter((h, i) => h.art === art && i % 2 === v); if (!l.length) continue;
       const g = horstgeometrie(art, 31 + v * 7), n = new THREE.InstancedMesh(g, halme, l.length); n.receiveShadow = true;
       l.forEach((h, i) => { o.position.set(h.x, hoehe(h.x, h.z) - .01, h.z); o.rotation.set(0, h.dreh, 0); o.scale.setScalar(h.mass); o.updateMatrix(); n.setMatrixAt(i, o.matrix); });

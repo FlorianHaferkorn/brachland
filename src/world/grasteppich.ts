@@ -32,7 +32,7 @@ import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
 import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { hofwuchs } from './wirtshof.js';
-import { torfwuchs } from './torfstadel.js';
+import { torfboden, torfwuchs } from './torfstadel.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
 import { LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
@@ -1076,7 +1076,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         d = Math.max(d, .82);
         wuchshoehe = Math.max(wuchshoehe, .30);
       }
-      const imHof = hofwuchs(x, z) ?? torfwuchs(x, z) ?? einfahrtwuchs(x, z);
+      const imHof = hofwuchs(x, z) ?? einfahrtwuchs(x, z);
       if (imHof) { d = imHof.dichte; wuchshoehe = imHof.hoehe; }
       let trocken = 0, nass = 0, mooranteil = 0, freiWachsend = 1;
       const uebergang = LICHTUNGSGRAS_AN && d > 0 ? wiesenanteil(x, z) : 1;
@@ -1237,6 +1237,9 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         else if (wiesenbild ? nass > .12 : feld.wasserTiefe(x + 2, z) > 0.02 || feld.wasserTiefe(x - 2, z) > 0.02
           || feld.wasserTiefe(x, z + 2) > 0.02 || feld.wasserTiefe(x, z - 2) > 0.02) hf = 0.7;
       }
+      // D1436: Am Torfstadel gilt allein sein Bestand. In den Spuren zieht der Höhenfaktor die Halme unter den Boden, das 1-m-Raster trennt sie sonst nicht.
+      const torf = torfwuchs(x, z);
+      if (torf) { d = torf.dichte; wuchshoehe = torf.hoehe; hf = torfboden(x, z) > .32 ? -.7 : 1; }
       datenNeu[k] = h; datenNeu[k + 1] = d; datenNeu[k + 2] = wuchshoehe; datenNeu[k + 3] = hf;
       if (foto) continue;
       feld.bodenfarbe(x, z, farbe);

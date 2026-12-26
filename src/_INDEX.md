@@ -467,6 +467,7 @@ owns: *.ts, *.tsx
 | `scenes/Torfstadel.tsx` | D1430: Torfstadel am Filzenrand bei Dämmerung samt Laterne, Pfützen und Horsten (Vorgabe an, `?torfstadel=0` aus). |
 | `world/torfstadel.ts` | D1430: Lagen am Torfstadel: Torwand, Tor, Laterne, Torfstapel, Bank, Werkzeug, Kerben, frischer Torf, Mulden mit Wasserstand, blanker Torf, Horste, Gehölz, Hindernisse, Stunden. |
 | `world/torfstadelbau.ts` | D1430: Netze dazu: Bretterwände mit Fugen, Brettertor, Legschindeldach, Torfsoden, Laterne, Torfboden, Horste. |
+| `world/trittboden.ts` | D1436: Kachel mit Schuhtritten und Fasern (Neigung, Höhe, Fasern) für weichen Boden an Torfstadel und Wirtshaus; renderfrei, aus fester Saat. |
 | `world/torfstadelmaterial.ts` | D1430: Materialien dazu: Bretter und Torf mit Laternenschein und Moos, nasser Torfboden mit gerechneter Spiegelung, Laternenglas. |
 | `world/dachbewuchs.ts` | D1434: Moosrechnung für Dächer, danach gestreute Moospolster und Grasbüschel; bisher nur am Torfstadel. |
 | `world/moornebel.ts` | D1430: Bodennebel mit Laternenschein als Strahlgang im Volumennebel von `Kontur.tsx`. |

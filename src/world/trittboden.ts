@@ -1,0 +1,57 @@
+/**
+ * Getretener Boden als Kachel (D1436): Höhe, Neigung und Fasern von weichem, betretenem Torf. Kein three.js.
+ *
+ * Eine Kachel misst 2,4 m, damit ein Schuhabdruck seine wirkliche Größe behält. Das Material schichtet sie zweimal
+ * gegeneinander verdreht, sonst wäre die Wiederholung auf dem Weg zu sehen.
+ */
+import { mulberry } from './wandschaden.js';
+
+/** Kantenlänge in Metern und Höhenspanne der Kachel: 0 bis 255 stehen für −`SPANNE`/2 bis +`SPANNE`/2. */
+export const KACHEL = 2.4, SPANNE = .06;
+/** Schuh der Größe 43: Sohle 29,5 cm lang, Ballen 10,4 cm, Absatz 7,2 cm breit. */
+export const SCHUH = { lang: .295, ballen: .104, absatz: .072 };
+
+const stufe = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Tiefe eines Abdrucks an der Stelle (l längs, q quer, in Metern): Absatz und Ballen drücken tiefer als das Gewölbe, am Rand quillt der Boden auf. */
+export function abdruck(l: number, q: number): number {
+  if (Math.abs(l) > .2 || Math.abs(q) > .1) return 0;
+  // Abstand zum Umriss aus zwei Ellipsen, dazwischen ein schmaler Steg; weicher Torf rutscht an den Kanten nach.
+  const e = (m: number, a: number, b: number, v: number) => { const x = (l - m) / a, y = (q - v) / b, r = Math.hypot(x, y); return (r - 1) * Math.min(a, b); };
+  const absatz = e(-.103, .046, SCHUH.absatz / 2, 0), ballen = e(.058, .092, SCHUH.ballen / 2, .004), steg = Math.max(Math.abs(l + .035) - .05, Math.abs(q + .008) - .026);
+  const d = Math.min(absatz, ballen, steg), druck = absatz < 0 ? 1 : ballen < 0 ? .85 : .5;
+  return -druck * (1 - stufe(-.017, .007, d)) + .26 * stufe(.000, .010, d) * (1 - stufe(.012, .040, d));
+}
+
+/** Kachel mit `n`² Bildpunkten: Rot und Grün tragen die Neigung, Blau die Höhe, Alpha die Fasern. Läuft an allen Kanten nahtlos weiter. */
+export function trittkachel(n = 512, saat = 1436): Uint8Array {
+  const wurf = mulberry(saat), h = new Float32Array(n * n), faser = new Float32Array(n * n), px = KACHEL / n;
+  // Krume: gitterförmiges Rauschen, dessen Zellen in der Kachel aufgehen.
+  for (const [zellen, hub] of [[5, .011], [13, .008], [37, .0055], [97, .0032]] as const) {
+    const g = Float32Array.from({ length: zellen * zellen }, () => wurf() - .5);
+    for (let j = 0; j < n; j++) { const v = j / n * zellen, b = Math.floor(v), fb = v - b, sb = fb * fb * (3 - 2 * fb), r0 = b % zellen * zellen, r1 = (b + 1) % zellen * zellen;
+      for (let i = 0; i < n; i++) { const u = i / n * zellen, a = Math.floor(u), fa = u - a, sa = fa * fa * (3 - 2 * fa), c = a % zellen, d = (a + 1) % zellen;
+        h[j * n + i] += 2 * hub * ((g[r0 + c] * (1 - sa) + g[r0 + d] * sa) * (1 - sb) + (g[r1 + c] * (1 - sa) + g[r1 + d] * sa) * sb); } }
+  }
+  const um = (x: number, z: number, r: number, tu: (k: number, dx: number, dz: number) => void) => {
+    const i0 = Math.floor((x - r) / px), i1 = Math.ceil((x + r) / px), j0 = Math.floor((z - r) / px), j1 = Math.ceil((z + r) / px);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) tu(((j % n + n) % n) * n + (i % n + n) % n, i * px - x, j * px - z);
+  };
+  // Vier Gänge von Kante zu Kante, abwechselnd links und rechts, 68 cm Schritt; ältere Abdrücke sind flacher.
+  for (const [x0, z0, w, frisch] of [[.3, .2, 1.35, .45], [1.6, .4, 1.75, .6], [.9, 1.9, -1.2, .8], [2.1, 1.3, 1.52, 1]] as const) for (let s = 0; s < 4; s++) {
+    const seite = s % 2 ? 1 : -1, l = s * .68 + .06 * wurf(), a = w + .14 * (wurf() - .5) + seite * .1, x = x0 + Math.cos(w) * l - Math.sin(w) * seite * .085, z = z0 + Math.sin(w) * l + Math.cos(w) * seite * .085, C = Math.cos(a), S = Math.sin(a), tief = .019 * frisch * (.8 + .4 * wurf());
+    um(x, z, .20, (k, dx, dz) => { const d = abdruck(dx * C + dz * S, (dz * C - dx * S) * seite); if (d) h[k] = h[k] * (d < 0 ? 1 + .35 * d : 1) + tief * d; });
+  }
+  // Fasern und Halmstücke, 3 bis 13 cm lang, obenauf oder halb eingetreten.
+  for (let f = 0; f < 300; f++) {
+    const x = wurf() * KACHEL, z = wurf() * KACHEL, a = wurf() * 3.1416, C = Math.cos(a), S = Math.sin(a), lang = .015 + .05 * wurf() ** 2, dick = .0024 + .0018 * wurf(), krumm = (wurf() - .5) * 9, hell = .35 + .65 * wurf();
+    um(x, z, lang + .01, (k, dx, dz) => { const l = dx * C + dz * S, q = dz * C - dx * S - krumm * l * l; if (Math.abs(l) > lang) return; const m = (1 - stufe(dick * .5, dick + px * .7, Math.abs(q))) * hell; if (m > faser[k]) { faser[k] = m; h[k] += .0022 * m; } });
+  }
+  const aus = new Uint8Array(n * n * 4), byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i, dx = (h[j * n + (i + 1) % n] - h[j * n + (i + n - 1) % n]) / (2 * px), dz = (h[(j + 1) % n * n + i] - h[(j + n - 1) % n * n + i]) / (2 * px);
+    // Neigung bis ±1,25 (51°).
+    aus.set([byte(127.5 - dx * 102), byte(127.5 - dz * 102), byte((h[k] / SPANNE + .5) * 255), byte(faser[k] * 255)], k * 4);
+  }
+  return aus;
+}
