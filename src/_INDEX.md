@@ -443,6 +443,7 @@ owns: *.ts, *.tsx
 | `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
 | `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe aus, `?wirtshof=1`). |
 | `world/bachplatz.ts` | D1081: Bett, Stufen und Schöpfbecken des Bachs am Unterstand, renderfrei (`?stueck=1`). |
 | `world/bachplatzbau.ts` | D1081: Lagen von Stufenblöcken, Kies, Kniesteinen, Durchlass, Zaunrest und Bewuchs, renderfrei. |
 | `scenes/Bachplatz.tsx` | D1081: zeichnet diese Lagen, Platten sind Trittfläche. |
@@ -454,6 +455,14 @@ owns: *.ts, *.tsx
 | `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
+| `world/hausaufnahme.ts` | D1410: Aufmaß eines Hauses (Umriss, Dach, Fenster, Tür), gemeldet vom Hausgenerator in `terrain.ts`. |
+| `world/altbau.ts` | D1410: Altbau-Baukasten für jedes aufgemessene Haus: Wände mit Öffnungen, Fenster, Tür, Pfannendach, Rinne, Fallrohr. |
+| `world/altbaumaterial.ts` | D1410: Materialien dazu: Kalkputz über Grobputz und Bruchstein, Fensterglas mit Raum dahinter, Pfannen mit Moos, Holz, Stein, Blech, Tuch. |
+| `world/wandschaden.ts` | D1410: Schadenskarte je Haus (Abbrüche, Wasserrand, Läufer) und fester Zufall ohne three.js. |
+| `world/netzbau.ts` | D1410: Flächen, Kästen und Rohre für ein Netz sammeln, mit UV in Metern und Farbe je Punkt. |
+| `world/wirtshof.ts` | D1410: Lagen im Hof des Dorfwirtshauses: Erde, Pfütze, Graswuchs, Kraut, Hindernisse, Abbrüche. |
+| `world/hofsachen.ts` | D1410: Bierbank, Holzstapel mit Plane, Fass, Eimer und Hofboden. |
+| `world/hofbodenmaterial.ts` | D1410: festgetretene Erde und Pfütze, die Hauswand und Himmel rechnerisch spiegelt. |
 | `scenes/Hausnahschicht.tsx` | D759: zeichnet die nächsten 140 Fenster samt Läden bis 32 m als drei `InstancedMesh`. |
 | `world/margeriten.ts` | D755: Margeriten und Schafgarbe in der Felsmulde (`?muldenstoff=1`). |
 | `world/feldblumen.ts` | D1085: sechs Wiesenblumen in wirklichem Maß statt der Kegelblumen, je Art eine nahe und eine ferne Stufe (`?feldblumen=1`). |

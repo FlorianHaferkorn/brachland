@@ -24,6 +24,7 @@ import { baueTraufspur, type Traufmaske } from './traufspur.js';
 import { baueWinkeldach, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss } from './winkeldach.js';
 import type { Winkeldach } from './winkeldach.js';
 import { baueWinkeldetails } from './winkeldetail.js';
+import { AUFNAHME, meldeDach } from './hausaufnahme.js';
 import { baueKirche, kirchendaten, plausiblesDach } from './kirche.js';
 import { baueSchieberhaus, schieberhausKoerper, SCHIEBERHAUS_BETON, BRUCHBETON } from './schieberhaus.js';
 import { baueHochrunst, istHochrunst, hochrunstTraufe, HOCHRUNST_MATERIAL } from './hochrunst.js';
@@ -1859,6 +1860,7 @@ export function baueGebaeude(
         const ez = (z2 - z1) / wandLaenge * tuerBreite / 2;
         HAUSSITZPROBE.liste?.push({ haus: g, art: 'tuer', x: cx, z: cz, nx: wx, nz: wz, halb: tuerBreite / 2, y: eingangBoden + .02 });
         const o = tuerVertieft ? -0.14 : 0.06, y0 = eingangBoden + 0.02, y1 = Math.min(eingangBoden+tuerHoehe,boden+h-0.3);
+        if (AUFNAHME.laeuft) AUFNAHME.laeuft.tuer = { x: cx, z: cz, nx: wx, nz: wz, breite: tuerBreite, unten: y0, oben: y1 };
         if (!tuerVertieft) quad(
           [cx - ex + wx * o, y0, cz - ez + wz * o],
           [cx + ex + wx * o, y0, cz + ez + wz * o],
@@ -1982,6 +1984,7 @@ export function baueGebaeude(
           if (fensterEntfaellt(ebene,laenge*t)) continue;
           const cx = x1 + (x2 - x1) * t, cz = z1 + (z2 - z1) * t;
           if (ebene === 0) HAUSSITZPROBE.liste?.push({ haus: g, art: 'fenster', x: cx, z: cz, nx, nz, halb: breiteF / 2, y: yUnten });
+          AUFNAHME.laeuft?.fenster.push({ x: cx, z: cz, nx, nz, breite: breiteF, unten: yUnten, oben: yUnten + hoeheF });
           const zerbrochen = (einsturz && !zielHaus && ebene === 0 && t < .4)
             || (dachruine && strassenWand > .36 && fensterVertieft && glutHash(cx,yUnten,cz) < .64)
             || (durchfeuchtet && fensterVertieft && glutHash(cx + 13.6, yUnten, cz) < (kollapsHaus ? .91 : .62))
@@ -2302,6 +2305,7 @@ export function baueGebaeude(
           const dachform: Winkeldach = { traufe, first: firstH, ueber, ueberGiebel, dick: .22,
             neigung: s => echt2 ? gemessen : 2 * (s <= 14 ? steil : s >= 34 ? .11 : steil + (.11 - steil) * (s - 14) / 20),
             flach: !!echt2 && (echt2.d === 1000 || echt2.d === 2100), walm: !!echt2 && (echt2.d === 3200 || echt2.d === 3300) };
+          meldeDach({ umriss: p, boden, fuss, dach: dachform, fluegel, ring, welt: wand.welt });
           const hoeheAuf = baueWinkeldach(ring, fluegel, dachform, wand.welt, quadNach, { deckung: dachFarbe, untersicht: SCHALUNG_TOENE[1], stirn: HAUSAUSBAU_AN ? SPARREN : TUER, wand: Number.isFinite(holzAb) ? SCHALUNG : WAND });
           const wohnwinkel = !NUTZBAU.has(g.art) && spanne <= 16 && ebenen <= 3;
           if (WINKELDETAIL_AN && !garage && spanne >= 4) baueWinkeldetails(ring, fluegel, dachform, wand.welt, quadNach, {
@@ -2347,6 +2351,11 @@ export function baueGebaeude(
       { u0: aU0, u1: dachfuge, traufe: boden + ersterTeil[6], first: boden + ersterTeil[7] },
       { u0: dachfuge, u1: aU1, traufe: boden + zweiterTeil[6], first: boden + zweiterTeil[7] },
     ] : [{ u0: aU0, u1: aU1, traufe, first: firstH }];
+    if (AUFNAHME.laeuft && dachfelder.length === 1) meldeDach({ umriss: p, boden, fuss, welt: hu.welt,
+      ring: p.map(([x, z]): [number, number] => [x * hu.cos + z * hu.sin, -x * hu.sin + z * hu.cos]),
+      fluegel: [{ u0: minU, u1: maxU, v0: minV, v1: maxV, laengsU: true, innenA: false, innenB: false }],
+      dach: { traufe, first: firstH, ueber, ueberGiebel, dick: .22, neigung: () => (firstH - traufe) / ((maxV - minV) / 2 + ueber),
+        flach: !!echt2 && (echt2.d === 1000 || echt2.d === 2100), walm: !!echt2 && (echt2.d === 3200 || echt2.d === 3300) } });
     const dachfeld = (u: number) => dachfuge !== undefined && u >= dachfuge ? dachfelder[1] : dachfelder[0];
     // Der geschädigte Ortgang zieht sich zur vorderen Traufe ein. Dieselbe
     // Verjüngung tragen Dachhaut, Ortgangbrett und Pfettenköpfe.

@@ -278,6 +278,7 @@ owns: *.test.ts
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
 | `hausausbau.test.ts` | D759: Läden sitzen beidseits des Fensters und klappen nach außen, Umlaufsinn, Flügeltiefe, Dachfarben ohne Violett. Trennung der Feinteile ohne Verlust. |
+| `altbau.test.ts` | D1410: Altbau-Baukasten am Wirtshaus und an einem zweiten Haus, Hofwände auf dem Umriss, Hofboden, Pfütze und Hindernisse. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |

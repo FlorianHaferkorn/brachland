@@ -75,6 +75,7 @@ import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
 import { mitTorfhuettenGrundrissen } from '../world/torfhuette.js';
 import { baueMilbingerBeete, baueMilbingerSandkasten, istMilbingerRegion } from '../world/milbingersubstanz.js';
 import { ersetzteGebaeude, hofbauLagen, ladeHofbauten, mitHofterrassen, type HofbauLage } from '../world/hofbau.js';
+import { AKTIVE_REGION } from '../spiel/region.js';
 import { ORTE, FASSADEN, FRAGMENTE, REGIONEN, nachMetern } from '../data/inhalte.js';
 import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessung, leseBeckenSpielmodus,
          waehleBeckenstufen, naheAmBecken, beckenNachRast, istRegulaeresBecken, beckenPropHoehe,
@@ -89,6 +90,9 @@ import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Hofkraut } from './Hofkraut.js';
+import { Wirtshof } from './Wirtshof.js';
+import { nimmHausAuf } from '../world/hausaufnahme.js';
+import { WIRTSHAUS } from '../world/wirtshof.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
@@ -151,7 +155,7 @@ import { baueMargeriten } from '../world/margeriten.js';
 import { himmelslicht } from '../world/sonnenlauf.js';
 import { baueFeldblumenmaterial, feldblumeGeometrie } from '../world/feldblumen.js';
 import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, SONNENLAUF_AN, MITTAG_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
-import { HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
+import { WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { setzeStammfuss } from '../world/stammfuss.js';
@@ -1251,13 +1255,21 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
   const hofbauRegion = useMemo(() => HOFBAU_AN
     ? [...REGIONEN.values()].find(r => r.bbox.every((wert, i) => wert === welt.bbox[i]))?.id : undefined, [welt]);
   const hofbauErsetzt = useMemo(() => hofbauRegion ? ersetzteGebaeude(hofbauRegion) : new Set<number>(), [hofbauRegion]);
+  // D1410: Das Dorfwirtshaus kommt aus dem Altbau-Baukasten; der Generator liefert dafür nur das Aufmaß.
+  const wirtshaus = useMemo(() => WIRTSHOF_AN && AKTIVE_REGION === 'oental' ? welt.gebaeude.findIndex(g => imPolygon([WIRTSHAUS.x, WIRTSHAUS.z],
+    g.punkte.map(p => nachMetern(p, welt.bbox)))) : -1, [welt]);
+  const wirtshausmass = useMemo(() => {
+    if (wirtshaus < 0) return null;
+    const g = welt.gebaeude[wirtshaus];
+    return nimmHausAuf(() => baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[wirtshaus] } : g], bewohnt, undefined, moor));
+  }, [wirtshaus, welt, boden, bewohnt, moor, lod2]);
   const hausKachel = useMemo(() => (
     _feld: HoehenFeld, s: Bandsatz, k: Kachel, _lod: number,
   ) => {
     if (istAus('haeuser')) return null;
     const alle = s.gebaeude.get(`${k.ix}:${k.iz}`);
     // D363: Gebäude mit Hof-Baukasten-Modell baut das Spiel nicht selbst.
-    const indizes = hofbauErsetzt.size ? alle?.filter(i => !hofbauErsetzt.has(i)) : alle;
+    const indizes = hofbauErsetzt.size || wirtshausmass ? alle?.filter(i => !hofbauErsetzt.has(i) && !(wirtshausmass && i === wirtshaus)) : alle;
     if (!indizes?.length) return null;
     // D290: LoD2-Silhouette je Gebäude (gleiche Reihenfolge wie `welt.gebaeude`; nur für die Region, zu der die Datei passt).
     const karten: EfeuKarte[] = [];
@@ -1288,7 +1300,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
       } else if (efeuKarten.current.je.delete(feld)) efeuKarten.current.stand++;
     }
     return geb;
-  }, [welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, moor, lod2]);
+  }, [welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, moor, lod2]);
 
   /** Wasser mit gesunkenem Pegel (D241); der Zustand steht im Cache-Schlüssel. */
   const wasserKachel = useMemo(() => (
@@ -1446,7 +1458,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     wehrwasser?.zeige(stand?.baender, stand?.faelle);
   }, [teile, wehrwasser, wehrwasserAusgaben]);
   useLayoutEffect(() => () => wehrwasser?.zeige(undefined), [wehrwasser]);
-  return <FesteNetze>
+  return <><FesteNetze>
     {teile.weg.map((g, i) => <mesh key={`w${i}`} geometry={g} material={wegMaterial} receiveShadow />)}
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
@@ -1455,7 +1467,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     ))}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
-  </FesteNetze>;
+  </FesteNetze>{wirtshausmass && !istAus('haeuser') && <Suspense fallback={null}><Wirtshof mass={wirtshausmass} hoehe={boden.hoeheAn} /></Suspense>}</>;
 }
 
 /** D363: Höfe aus dem Hof-Baukasten (`content/hofbauten.json`) an ihren Grundrissen. */

@@ -51,6 +51,8 @@ export const WINKELDACH_AN = suche.get('winkeldach') !== '0';
 export const WINKELDETAIL_AN = suche.get('winkeldetail') === '1' || suche.get('hausausbau') === '1';
 /** D759: Dachfarbe, Putz, Läden, Fenstertiefe und Nahschicht der Dorfhäuser. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?hausausbau=1` zeigt es. */
 export const HAUSAUSBAU_AN = suche.get('hausausbau') === '1';
+/** D1410: Hof des Dorfwirtshauses nach Zielbild, Haus aus dem Altbau-Baukasten. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?wirtshof=1` zeigt es. */
+export const WIRTSHOF_AN = suche.get('wirtshof') === '1';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */
 export const DACHFARBE_AN = HAUSAUSBAU_AN || suche.get('dachfarbe') !== '0';
 /** D1093: Wiesengras auf Lichtungen und Wiesen, die im Geländeraster als Wald oder Gebüsch stehen, und im Dorf. Vorgabe aus. */

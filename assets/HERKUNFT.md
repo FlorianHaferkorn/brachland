@@ -410,6 +410,11 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 - **Nutzungsrecht (ADR-0013 Punkt 5):** Laut Googles Nutzungsbedingungen (Fassung vom 30.07.2026, gelesen am 22.12.2026) beansprucht Google kein Eigentum an erzeugten Inhalten; eine Sperre für gewerbliche Nutzung steht dort nicht. Verboten sind, sie als von Menschen gemacht auszugeben und damit KI-Modelle zu entwickeln. Beides geschieht hier nicht: Diese Zeilen nennen die Herkunft, gelöst wird nur eine Kopfform. Die Richtlinie für generative KI ändert sich zum 05.01.2027 und ist dann neu zu lesen. Das ist eine eigene Lesart, keine Rechtsberatung.
 - **Keine wirkliche Person:** Der Auftrag an die Bild-KI verlangte eine frei erfundene Frau, die niemandem ähnelt. Eine Suche nach ähnlichen Gesichtern wurde nicht gemacht.
 
+## Dorfwirtshaus: Zielbild und Baustoffe (D1410, Stand 26.12.2026)
+
+- **Zielbild** `docs/bilder/zielbild/d1410-wirtshaus.jpg`: laut Auftrag der Leitung ein Bild von ChatGPT, erzeugt nach einem Spielbild derselben Kamera und am 26.12.2026 von Flo freigegeben. Verkleinert auf 1024 Pixel Breite. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zehn Kacheln** unter `public/material/`: dorf-putz.webp, dorf-mauer.webp, dorf-mauer-relief.webp, dorf-dach.webp, dorf-dach-relief.webp, dorf-holz.webp, dorf-holz-relief.webp, dorf-blech.webp, dorf-erde.webp, dorf-erde-relief.webp. BRACHLAND-Eigenbau, vollständig gerechnet mit `tools/dorftexturen.py`, keine fremde Vorlage.
+
 ## Schrift „Linie“ (D830)
 
 | Datei unter `public/` | Rolle | Urheber | Lizenz | Quelle |

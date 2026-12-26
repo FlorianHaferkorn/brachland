@@ -169,7 +169,7 @@ export function dachteile(fluegel: readonly Fluegel[], d: Winkeldach): Dachteil[
 }
 
 /** Höhe der Dachunterseite über einem Punkt, ohne Dach die Traufe. */
-function dachhoehe(teile: readonly Dachteil[], traufe: number, u: number, v: number): number {
+export function dachhoehe(teile: readonly Dachteil[], traufe: number, u: number, v: number): number {
   let h = traufe;
   for (const t of teile) {
     const a = t.f.laengsU ? u : v, q = t.f.laengsU ? v : u;
