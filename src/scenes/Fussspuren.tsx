@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, type Re
 import type { Object3D } from 'three';
 import ROH from '../../content/fussspuren.json';
 import { Fussspuren } from '../data/schema.js';
-import { eindruck, spurfeuchte, type Auftritt, type Spurauflage } from '../spiel/fussspuren.js';
+import { eindruck, schuhwechsel, spurfeuchte, spurstreuung, type Auftritt, type Spurauflage } from '../spiel/fussspuren.js';
 import { aufSteg } from '../world/bachsteg.js';
 import { wegoberflaeche } from '../world/baender.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
@@ -15,7 +15,8 @@ import { useSpielbild } from './spielbild.js';
 
 export function baueSpuren(welt: Weltdaten, feld: HoehenFeld, wasser: HoehenFeld, ziel: RefObject<Object3D | null>) {
   const w = Fussspuren.parse(ROH), bild = baueSpurnetz(w), decken = new Set<Spurauflage>();
-  const hart = wegTest({ ...welt, wege: welt.wege.filter(weg => wegoberflaeche(weg).franse < .3) }, feld, false);
+  const hart = wegTest({ ...welt, wege: welt.wege.filter(weg =>
+    weg.quelle?.oberflaeche === 'grass' || wegoberflaeche(weg).franse < .3) }, feld, false);
   const tritt = trittflaeche(feld).hoehe;
   const grund = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
   function fuer(id: string): Auftritt | undefined {
@@ -43,10 +44,11 @@ export function baueSpuren(welt: Weltdaten, feld: HoehenFeld, wasser: HoehenFeld
       const nass = spurfeuchte(w, boden);
       if (!nass) return;
       const { tiefe, dauer } = eindruck(w, art, skala, nass);
-      bild.setze(x, y, z, dx, dz, kurs, seite, art.form, lang, tiefe, dauer);
+      const streuung = spurstreuung(w, x, z);
+      bild.setze(x, y, z, dx, dz, kurs + streuung.winkel, seite, art.form, lang, tiefe * streuung.tiefe, dauer, nass);
     };
   }
-  return { ...bild, decken, fuer, arten: w.arten };
+  return { ...bild, decken, fuer, arten: w.arten, wechsel: () => schuhwechsel(w) };
 }
 
 type Spuren = ReturnType<typeof baueSpuren>;

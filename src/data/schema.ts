@@ -2140,6 +2140,15 @@ export const Fussspuren = z.object({
   wattiefeM: z.number().nonnegative(), hangMax: z.number().positive(),
   trockenS: z.number().positive(), nassS: z.number().positive(),
   bezugKg: z.number().positive(), tiefeM: z.number().positive(),
+  schritt: z.object({
+    hubM: z.number().positive(), spaltM: z.number().positive(),
+    entlastet: z.number().positive().max(1), traegt: z.number().positive().max(1),
+  }).strict().refine(s => s.entlastet < s.traegt && s.spaltM < s.hubM, 'Schwung und Auflage trennen'),
+  relief: z.object({
+    saat: z.number().int(), streuung: z.number().nonnegative().lt(1), drehungGrad: z.number().nonnegative().max(15),
+    wulstBreiteM: z.number().positive(), wulstAnteil: z.number().positive().max(1), profilabstandM: z.number().positive(),
+    verdeckung: z.number().nonnegative(), feuchteanteil: z.number().nonnegative(),
+  }).strict().refine(r => r.verdeckung + r.feuchteanteil < 1, 'Auch im Nassen bleibt Bodenfarbe erhalten'),
   pfote: z.array(z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()])).min(1),
   arten: z.record(Kennung, Spurmass),
 }).strict().refine(w => w.nassS < w.trockenS, 'Nasse Tritte laufen schneller zu')

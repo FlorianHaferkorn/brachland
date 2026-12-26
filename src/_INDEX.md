@@ -147,7 +147,7 @@ owns: *.ts, *.tsx
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |
 | `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. D858: ein Skelett je Tier. D1310: Schwimmen. |
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
-| `world/spurnetz.ts` | D1450 · Gemeinsamer Atlas, InstancedMesh und zeitliches Verblassen der Abdrücke. |
+| `world/spurnetz.ts` | D1450 · Reliefkarten und InstancedMesh der Abdrücke, Bodenfarbe nach Neigung und Sonnenrichtung, zeitliches Verblassen. |
 | `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. D859: Läufe behalten beim Überblenden ihre Länge. |
 | `world/haarzug.ts` | D859, D972, D1046 · Licht im Pelz (`streulicht`, nur wenn das Material es nennt); Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`) und vor allem anderen gezeichnet; `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |
 | `world/fellschmutz.ts` | D1052 · Schlamm an Pfoten und Schnauze des befallenen Tiers als Faktor auf die Fellfarbe, nach Höhe in der Bindehaltung; geht beim Reinigen mit dem Befall ; D1056: nasses Fell um die Wunde (`beschmutze`, `schmutzAn`, `naesseAn`) |
@@ -166,7 +166,7 @@ owns: *.ts, *.tsx
 | `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. Im Spiel erst mit dem Patch und `?kleidung=1` |
 | `spiel/kraeuter.ts` | D907: Sammelstellen, pflücken und nachwachsen. Die Beigabe selbst steht in `spiel/sudflasche.ts` (`gibBei`, `krautwirkung`). Vorgabe seit D1363 |
 | `spiel/dauersude.ts` | D908: Dauersude der Alten (`sudeBei`, `koche`), Teile aus besiegten und gereinigten Verhärteten und Regenten, `vitalwerte`. Vorgabe seit D1363 |
-| `spiel/fussspuren.ts` | D1450 · Weicher Boden, Druck, Lebensdauer, Kontaktwechsel und Aufsetzpunkte der Tiere ohne Skelett. |
+| `spiel/fussspuren.ts` | D1450 · Boden, Druck, Streuung, Sonnenanteil, Lebensdauer, Lastwechsel und Aufsetzpunkte der Tiere ohne Skelett. |
 | `spiel/schleichen.ts` | D1441 · Ducken, Deckung an Halmspitzen, Wind und Spur des Wolfs vor der Begegnung (`?schleichen=1`). |
 | `spiel/techniken.ts` | D909: Einsicht (folgt aus dem Stand), Lernen an der Rast, Fährte und Sammlerblick als reine Regeln. `?techniken=1`; Anschluss an die Anzeige in `ui/benutzeTechniken.ts` |
 | `spiel/buendel.ts` | D911: loses Material bleibt beim Tod am Ort (`falle`, `hebeAuf`, `vomTraeger`). `?buendel=1`; Knopf über `ui/benutzeNaehe.ts`, Wegweiser über `ui/benutzeTechniken.ts` |

@@ -2,6 +2,12 @@
   "grenze": 384, "umkreisM": 32, "uferAb": 0.18, "moorfeuchte": 0.48,
   "wattiefeM": 0.035, "hangMax": 0.7, "trockenS": 110, "nassS": 28,
   "bezugKg": 90, "tiefeM": 0.019,
+  "schritt": { "hubM": 0.03, "entlastet": 0.8, "traegt": 0.95, "spaltM": 0.012 },
+  "relief": {
+    "saat": 1450, "streuung": 0.14, "drehungGrad": 3,
+    "wulstBreiteM": 0.012, "wulstAnteil": 0.18, "profilabstandM": 0.032,
+    "verdeckung": 0.09, "feuchteanteil": 0.09
+  },
   "pfote": [[0, -0.02, 0.036, 0.03], [-0.034, 0.028, 0.014, 0.02], [-0.013, 0.048, 0.014, 0.021], [0.013, 0.048, 0.014, 0.021], [0.034, 0.028, 0.014, 0.02]],
   "arten": {
     "spieler":       { "form": "schuh",  "kg": 90,  "langM": 0.295, "beine": 2 },

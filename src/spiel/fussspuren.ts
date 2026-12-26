@@ -1,5 +1,6 @@
 /** D1450: Ein Aufsetzen ergibt höchstens einen Abdruck. Weltmeter, +Y oben, bei Kurs 0 vorwärts nach −Z. */
 import type { Fussspuren } from '../data/schema.js';
+import { wertrauschen } from '../world/wandschaden.js';
 import type { Biom } from '../world/osm.js';
 
 export type Spurmass = Fussspuren['arten'][string];
@@ -17,6 +18,8 @@ export interface Spurgrund {
 /** Das Feuchtefeld misst den Abstand zum Wasser. Moor bleibt auch abseits des Ufers weich. */
 export function spurfeuchte(w: Fussspuren, g: Spurgrund): number {
   if (g.befestigt || g.biom === 'fels' || g.steigung > w.hangMax || g.wasser > w.wattiefeM) return 0;
+  // Eine eigene Torf- oder Schlammdecke ersetzt den Bewuchs des groben Biomrasters.
+  if (!g.schlamm && (g.biom === 'wiese' || g.biom === 'wald' || g.biom === 'gebuesch')) return 0;
   if (g.wasser > 0) return 1;
   if (g.schlamm || g.biom === 'moor') return Math.max(w.moorfeuchte, g.nass);
   return g.nass >= w.uferAb ? g.nass : 0;
@@ -30,6 +33,43 @@ export function eindruck(w: Fussspuren, art: Spurmass, skala: number, nass: numb
   return {
     tiefe: w.tiefeM * Math.sqrt(druck * nass),
     dauer: w.trockenS + (w.nassS - w.trockenS) * nass,
+  };
+}
+
+/** Der Mond, das bedeckte Ortslicht und der Westhimmel am Moor liefern nur Streulicht.
+ * Den örtlichen Übergang mit derselben Gewichtung wie in der Szene mischen. */
+export function spursonne(tag: boolean, scheibe: number, wolken: number, ort: number, ortssonne: boolean) {
+  if (!tag || scheibe <= 0) return 0;
+  const frei = 1 - wolken;
+  return frei * (1 - ort) + (ortssonne ? ort : 0);
+}
+
+/** Ortsfeste Streuung. Andere Tiere, Bildfolge und Wiederbelegung ändern den Wurf nicht. */
+export function spurstreuung(w: Fussspuren, x: number, z: number) {
+  const r = w.relief, wurf = (saat: number) => 2 * wertrauschen(x / w.arten.spieler.langM, z / w.arten.spieler.langM, saat) - 1;
+  return { tiefe: 1 + r.streuung * wurf(r.saat), winkel: r.drehungGrad * Math.PI / 180 * wurf(r.saat + 1) };
+}
+
+/** Bei flachem Schwung kann das Lastminimum zwischen zwei Bildern liegen. Erst
+ * bei voller Last und nach der Sohlenkorrektur den nächsten Tritt verbrauchen. */
+export function schuhwechsel(w: Fussspuren) {
+  const wechsel = fusswechsel(), s = w.schritt;
+  let zuletzt = -1;
+  return {
+    loese() { zuletzt = -1; wechsel.loese(); },
+    abgehoben() { zuletzt = -1; wechsel.abgehoben(); },
+    auflage(i: number, hub: number, last: number) {
+      if (last <= .01 || (hub > s.hubM && last < s.entlastet)) return wechsel.aufgesetzt(i, false);
+      return last >= s.traegt && wechsel.aufgesetzt(i, true);
+    },
+    // Beim Abrollen kann der gleiche Stiefel vorn nochmals Last aufnehmen.
+    // Auf dem Weg zählt erst der andere Fuß, bei der Landung zählen beide.
+    aufgesetzt(i: number, spalt: number, gang: boolean) {
+      if (spalt > s.spaltM) return wechsel.aufgesetzt(i, false);
+      if (gang && i === zuletzt) return false;
+      zuletzt = gang ? i : -1;
+      return true;
+    },
   };
 }
 

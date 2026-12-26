@@ -5,7 +5,7 @@
  * gegeneinander verdreht, sonst wäre die Wiederholung auf dem Weg zu sehen.
  */
 import type { Fussspuren } from '../data/schema.js';
-import { mulberry } from './wandschaden.js';
+import { mulberry, wertrauschen } from './wandschaden.js';
 
 /** Kantenlänge in Metern und Höhenspanne der Kachel: 0 bis 255 stehen für −`SPANNE`/2 bis +`SPANNE`/2. */
 export const KACHEL = 2.4, SPANNE = .06;
@@ -57,9 +57,30 @@ export function trittkachel(n = 512, saat = 1436): Uint8Array {
   return aus;
 }
 
+/** Nur für frische Tritte. Maße aus D1436, Stollen und Krume als Formsetzung.
+ * Positiv ist die Tiefe. Hinten an den beiden Lastflächen schiebt sich Torf hoch. */
+function stiefel(r: Fussspuren['relief'], q: number, l: number) {
+  const x = Math.abs(q) - SCHUH.absatz / 2 + .019, y = Math.abs(l + .107) - .040 + .019;
+  const absatz = Math.hypot(Math.max(0, x), Math.max(0, y)) + Math.min(0, Math.max(x, y)) - .019;
+  const ballen = (Math.hypot((q - .004) / (SCHUH.ballen / 2), (l - .060) / .088) - 1) * SCHUH.ballen / 2;
+  const hinten = absatz < ballen;
+  const korn = wertrauschen(q / .013, l / .013, r.saat);
+  const d = Math.min(absatz, ballen) + (korn - .5) * .006;
+  const steg = (1 - stufe(.016, .027, Math.abs(q + .007))) * (1 - stufe(.020, .034, Math.abs(l + .047)));
+  // Versetzte Querstege mit schrägen Rillen, unter dem Gewölbe kaum Druck.
+  const reihe = (l + .103 - .39 * Math.abs(q)) / r.profilabstandM;
+  const stollen = 1 - stufe(.25, .42, Math.abs(reihe - Math.round(reihe)));
+  const druck = (hinten ? 1 : .86) * (.48 + .52 * stollen) * (1 - stufe(-.010, .001, d));
+  const breite = r.wulstBreiteM * (.65 + .35 * korn);
+  const hintenAmFuss = 1 - stufe(-.6, .35, hinten ? (l + .107) / .040 : (l - .060) / .088);
+  const wulst = r.wulstAnteil * stufe(.33, .71, korn) * (.18 + .82 * hintenAmFuss)
+    * stufe(0, .4 * breite, d) * (1 - stufe(.4 * breite, breite, d));
+  return Math.max(.10 * steg, druck) - wulst;
+}
+
 /** Koordinaten in Fußlängen, vorn positiv. Schuh aus D1436, Pfote aus dem Schlammfleck in „Der Eimer“. */
 export function profil(w: Fussspuren, form: Fussspuren['arten'][string]['form'], q: number, l: number): number {
-  if (form === 'schuh') return -abdruck(l * SCHUH.lang, q * SCHUH.lang);
+  if (form === 'schuh') return stiefel(w.relief, q * SCHUH.lang, l * SCHUH.lang);
   const ei = (x: number, z: number, b: number, h: number) =>
     stufe(-.12, .25, 1 - Math.hypot((q-x)/b, (l-z)/h));
   let druck = 0;
