@@ -40,10 +40,43 @@ export function selbstschatten({ pos, nor, idx }, gilt = () => true) {
   for (let i = 0; i < z; i++) {
     const p = [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], l = Math.hypot(nor[3 * i], nor[3 * i + 1], nor[3 * i + 2]) || 1, n = [nor[3 * i] / l, nor[3 * i + 1] / l, nor[3 * i + 2] / l];
     if (!gilt(p)) { frei.set([...n, -1], 4 * i); continue; }
-    const o = p.map((v, k) => v + n[k] * .0012), b = [0, 0, 0]; let zahl = 0;
-    for (const r of R) if (r[0] * n[0] + r[1] * n[1] + r[2] * n[2] > 0 && !zu(o, r)) { zahl++; for (let k = 0; k < 3; k++) b[k] += r[k]; }
-    const m = Math.hypot(...b), c = 1 - 2 * zahl / STRAHLEN;
+    const o = p.map((v, k) => v + n[k] * .0012), b = [0, 0, 0]; let offen = 0;
+    for (const r of R) if (r[0] * n[0] + r[1] * n[1] + r[2] * n[2] > 0 && !zu(o, r)) { offen++; for (let k = 0; k < 3; k++) b[k] += r[k]; }
+    const m = Math.hypot(...b), c = 1 - 2 * offen / STRAHLEN;
     frei.set([...(m > 1e-6 ? b.map(v => v / m) : n), Math.max(-1, c - .3 * stufe(.08, .01, c))], 4 * i); // Fast offene Ecken ganz öffnen, sonst dunkelte die Stirn vor der Schattengrenze.
   }
   return frei;
+}
+
+/**
+ * D1239: Das Haar kommt oben nicht vor. Stand die Sonne hinter der Figur, lief die Schattengrenze deshalb über Schläfe und Haaransatz, und das Rot des Streulichts
+ * blieb als Linie auf der Haut stehen. In Wirklichkeit liegt dort der Schatten des Haars: Eine Kante der Höhe h verdeckt im Abstand d alles Licht, das flacher als
+ * h/√(h²+d²) einfällt, bei 6 mm Haar und 7 Grad also rund 5 cm weit. So weit öffnet sich die Kappe höchstens. Mehr als `HAARSAUM` schliesst sie nicht, sonst dunkelte
+ * die Haut zwischen den Strähnen, und ab `WEITAB` bleibt alles, wie es war. Vereinfacht ist, dass die Kappe rundum gleich schliesst, auch auf der haarfreien Seite.
+ */
+const HAARSAUM = .2, HAARHOEHE = .006, WEITAB = .06;
+export function haarschatten(pos, haar, frei) {
+  const gitter = new Map(), key = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + c + 512, f = v => Math.floor(v / WEITAB), neu = Float32Array.from(frei); let zahl = 0;
+  for (let i = 0; i < haar.length; i += 3) { const q = key(f(haar[i]), f(haar[i + 1]), f(haar[i + 2])); (gitter.get(q) ?? gitter.set(q, []).get(q)).push(haar[i], haar[i + 1], haar[i + 2]); }
+  for (let i = 0; i < pos.length / 3; i++) {
+    const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2]; let q = WEITAB * WEITAB;
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const h = gitter.get(key(f(x) + a, f(y) + b, f(z) + c)); if (h) for (let j = 0; j < h.length; j += 3) q = Math.min(q, (h[j] - x) ** 2 + (h[j + 1] - y) ** 2 + (h[j + 2] - z) ** 2); }
+    const d = Math.sqrt(q), w = frei[4 * i + 3], soll = w + (Math.min(HAARSAUM, HAARHOEHE / Math.hypot(HAARHOEHE, d)) - w) * stufe(WEITAB, .045, d); if (soll > w + 1e-3) { neu[4 * i + 3] = soll; zahl++; }
+  }
+  return { frei: neu, zahl };
+}
+
+/**
+ * D1344: Wo Hals- und Brusthaut des Burschen und des Wirts übereinander liegen, kippten die Normalen der Halskante nach unten, und die Kante verdeckte sich selbst: Quer unter dem
+ * Kehlkopf stand eine gezackte dunkle Linie. Die Haut darunter ist aber eine Fläche. Normalen und freie Richtung werden dort über beide Lagen gemittelt, nur aus Ecken, die von aussen zu sehen sind.
+ * `band` = [unten, oben] in Metern, `feld` = Werte je Ecke (`breite` je Ecke, die ersten drei eine Richtung).
+ */
+export function glaetteNaht({ pos, idx }, band, felder) {
+  const zu = verdecker(pos, idx), Z = .012, S = .007, drin = [], gitter = new Map(), key = p => p.map(v => Math.floor(v / Z)).join();
+  for (let i = 0; i < pos.length / 3; i++) { const p = [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]]; if (p[1] < band[0] - .02 || p[1] > band[1] + .02 || Math.abs(p[0]) > .1 || p[2] > .035) continue; const l = Math.hypot(p[0], p[2] - .034) || 1; drin.push({ i, p, offen: !zu(p, [p[0] / l, 0, (p[2] - .034) / l]) }); }
+  for (const e of drin) if (e.offen) { const k = key(e.p); (gitter.get(k) ?? gitter.set(k, []).get(k)).push(e); }
+  const neu = drin.map(({ p }) => { const a = stufe(band[0] - .012, band[0], p[1]) * (1 - stufe(band[1], band[1] + .012, p[1])); if (!a) return null; const g = p.map(v => Math.floor(v / Z)), m = felder.map(f => new Array(f.breite).fill(0)); let w = 0;
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) for (const e of gitter.get([g[0] + x, g[1] + y, g[2] + z].join()) ?? []) { const q = Math.exp(-((Math.hypot(e.p[0] - p[0], e.p[1] - p[1], e.p[2] - p[2]) / S) ** 2)); w += q; felder.forEach((f, j) => { for (let k = 0; k < f.breite; k++) m[j][k] += q * f.werte[f.breite * e.i + k]; }); }
+    return w > .5 ? { a, m: m.map(v => v.map(x => x / w)) } : null; });
+  let zahl = 0; drin.forEach(({ i }, j) => { const n = neu[j]; if (!n) return; zahl++; felder.forEach((f, q) => { const o = f.breite * i; for (let k = 0; k < f.breite; k++) f.werte[o + k] += n.a * (n.m[q][k] - f.werte[o + k]); const l = Math.hypot(f.werte[o], f.werte[o + 1], f.werte[o + 2]) || 1; for (let k = 0; k < 3; k++) f.werte[o + k] /= l; }); }); return zahl;
 }

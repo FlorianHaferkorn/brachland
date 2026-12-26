@@ -70,7 +70,7 @@ import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreat
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { baueWindMaterial } from '../world/windmaterial.js';
 import { haengeAnHand, baueSpeer, gleiteAmStiel } from './waffenhand.js';
-import { GREIFT, GRIFF_AN, baueGriff } from './griff.js';
+import { GREIFT, GRIFF_AN, baueGriff, griffgestalt } from './griff.js';
 import { WAFFENFEIN, bereiteFein, fasseAn, feinePfad } from './waffenfein.js';
 import { kameraZustand, kampfUhr, ZEITLUPE } from './kamerazustand.js';
 import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
@@ -670,7 +670,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     waffe.userData.griff_links = (v.waffe.userData as { griff_links?: number }).griff_links;
     haengeAnHand(obj, waffe);
     // D1327: gerechneter Griff; ohne ihn die Waffe wie seit D1320 in die Faust der Clips
-    const griff = GRIFF_AN && v.wahl ? baueGriff(obj, waffe, GEGNERGRIFF[v.waffe.name] ?? '', `${v.wahl.koerper}-${v.wahl.kleid}`) : null;
+    const griff = GRIFF_AN && v.wahl ? baueGriff(obj, waffe, GEGNERGRIFF[v.waffe.name] ?? '', griffgestalt(gestaltPfad(v.wahl))) : null;
     if (WAFFENFEIN && !griff) fasseAn(waffe);
     const mixer = new THREE.AnimationMixer(obj);
     const cache = new Map<string, THREE.AnimationAction | null>();

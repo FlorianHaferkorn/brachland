@@ -171,7 +171,7 @@ import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429, merkeHalter, haengeWiederAn } from '../kampf/waffenhand.js';
 import { legeFein, WAFFENFEIN } from '../kampf/waffenfein.js';
-import { GREIFT, GRIFF_AN, baueGriff, type Griff } from '../kampf/griff.js';
+import { GREIFT, GRIFF_AN, baueGriff, griffgestalt, type Griff } from '../kampf/griff.js';
 import { Waffenlicht } from '../kampf/Waffenlicht.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
@@ -5996,7 +5996,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D1320/D1323: feine Waffen (`?waffenfein=0` schaltet sie ab), eigene Datei je Stufe — nach den einfachen Modellen, deren Sichtbarkeit sie übernehmen.
     if (!waffenGeladen) return undefined;
     const axt = { hand: held ? 0 : AXT_URSPRUNG_VOR_D429, koerper: AXT_URSPRUNG_VOR_D429 };
-    const eigene = held && GRIFF_AN ? (['klinge', 'axt', 'speer'] as const).flatMap(a => baueGriff(scene, waffen[a], a, `${wahl!.koerper}-${wahl!.kleid}`) ?? []) : [];
+    const eigene = held && GRIFF_AN ? (['klinge', 'axt', 'speer'] as const).flatMap(a => baueGriff(scene, waffen[a], a, griffgestalt(gestaltPfad(wahl!))) ?? []) : [];
     griffe.current = eigene;
     const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a], a === 'axt' ? axt : undefined));
     return () => { griffe.current = []; for (const g of eigene) g.weg(); for (const w of weg) w(); };

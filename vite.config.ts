@@ -107,7 +107,9 @@ export default defineConfig({
         }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/figuren/held/'),
           handler: 'CacheFirst',
-          options: { cacheName: 'brachland-held', expiration: { maxEntries: 8 } },
+          // D1346: 8 → 24. Seit die feinen Figuren Vorgabe sind, braucht ein Spielstand bis zu 19 Dateien (Spielfigur, vier Bewohner nah und fern, Strähnen, Clips, vier leichte Gestalten);
+          // bei 8 flogen sie reihum hinaus, und ohne Netz fehlten Köpfe. Der ganze Ordner hat 26 MB.
+          options: { cacheName: 'brachland-held', expiration: { maxEntries: 24 } },
         }],
         // 8 → 16 MiB (ADR-0006, Stufe 2): Ein Baum-Prop oder eine Kreatur bleibt weit darunter;
         // die Grenze faengt nur ab, was versehentlich in den Precache rutscht.

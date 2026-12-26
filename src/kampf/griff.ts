@@ -67,6 +67,9 @@ const _q = new THREE.Quaternion(), _qe = new THREE.Quaternion(), _qz = new THREE
 
 export interface Griff { /** Vor dem Mixer: gibt die Bewegung des Clips zurück. */ loese(): void; /** Nach Mixer und Gleiten. Rückgabe: wie fest die linke Hand liegt, 0..1. */ schritt(): number; /** Stellt die Waffe zurück. */ weg(): void }
 
+/** D1348: Schlüssel in `griffe.json` ist der Dateiname der Figur. Die feine Fassung hat andere Hände als die alte gleicher Gestalt. */
+export const griffgestalt = (pfad: string): string => pfad.replace(/^.*\/|\.glb$/g, '');
+
 /** `waffe` hängt an `hand_r`; ihre Achse ist +Y zum Ende hin. `null`, wenn es für Figur oder Waffe keinen gerechneten Griff gibt. */
 export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: string, gestalt: string): Griff | null {
   const g = GRIFFE[gestalt]?.[art], handR = figur.getObjectByName('hand_r'), handL = figur.getObjectByName('hand_l');

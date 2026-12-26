@@ -71,7 +71,29 @@ export function laufeAus(grund, kopf, ansatz) {
  * sonst 1 bis 2 cm Kappe als glattes Band frei. `ruhig` = so viel des Helligkeits- und Wölbungsunterschieds zwischen den Karten fällt weg: Voll lesen sie sich in der Sonne als Tonwülste. `ohr` = so viele Grad reicht das
  * Haar zwischen Schläfe und Ohr tiefer als die Kappe der Studie, sonst steht dort nackte Haut. `wickel` = Karten um den Knoten, `faden` = feine lose Strähnen je Seite, vor und hinter dem Ohr (D937).
  * `licht` gesetzt = dünnes Haar am Ansatz: helle Wurzeln, helle Haut darunter. `zacken` = so viele Grad weicht die Haarlinie unregelmässig zurück. */
-const FRISUR = { stapel: 1, hub: 1, voll: 1, welle: 1, je: 25, grau: 0, scheitel: -11, luft: 0, ab: 0, lang: 1, kraus: 0, wurzel: 0, ruhig: 0, ohr: 0, saum: 0, schlaefe: 72, nacken: 1, wickel: 96, faden: 0, vorohr: 3, licht: 0, zacken: 0 };
+export const FRISUR = { stapel: 1, hub: 1, voll: 1, welle: 1, je: 25, grau: 0, scheitel: -11, luft: 0, ab: 0, lang: 1, kraus: 0, wurzel: 0, ruhig: 0, ohr: 0, saum: 0, knotenton: 1 /* Helligkeit des Knotens, 1 = wie der Kopf (D1229: im Foto der Magd ist er das dunkelste Haar) */, schlaefe: 72, schlaefbis: 88 /* Seitenwinkel, bis zu dem sie stehen; 108 bricht auch die Kante über dem Ohr (D1229) */, nacken: 1, wickel: 96, faden: 0, vorohr: 3, licht: 0, zacken: 0 };
+/**
+ * D1229: Strähnenrichtung (Wurzel → Spitze) je Ecke für das Glanzband in `held.ts`, Werte −1 … 1. Aus den Bildableitungen war sie je Dreieck eine andere, das Band sprang an jeder Karte und
+ * einzelne Kartenstücke leuchteten als Rechtecke auf. Hier folgt sie aus Netz und Bildspur und mischt sich zu `anteil` mit den Nachbarn im Umkreis `weit`, gewichtet nach Abstand und Lage.
+ */
+export function strichfeld({ pos, nor, uv, idx }, { weit = .014, anteil = .85 } = {}) {
+  const n = pos.length / 3, roh = new Float32Array(3 * n), aus = new Float32Array(4 * n);
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]], u1 = uv[2 * b] - uv[2 * a], u2 = uv[2 * c] - uv[2 * a], v1 = uv[2 * b + 1] - uv[2 * a + 1], v2 = uv[2 * c + 1] - uv[2 * a + 1], det = u1 * v2 - u2 * v1; if (Math.abs(det) < 1e-12) continue;
+    const t = [0, 1, 2].map(k => (u1 * (pos[3 * c + k] - pos[3 * a + k]) - u2 * (pos[3 * b + k] - pos[3 * a + k])) * Math.sign(det)), l = Math.hypot(...t) || 1; for (const e of [a, b, c]) for (let k = 0; k < 3; k++) roh[3 * e + k] += t[k] / l;
+  }
+  for (let i = 0; i < n; i++) { const o = 3 * i, l = Math.hypot(roh[o], roh[o + 1], roh[o + 2]) || 1; for (let q = 0; q < 3; q++) roh[o + q] /= l; }
+  const zelle = i => [0, 1, 2].map(k => Math.floor(pos[3 * i + k] / weit)), schl = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512, faecher = new Map(); for (let i = 0; i < n; i++) { const s = schl(...zelle(i)); (faecher.get(s) ?? faecher.set(s, []).get(s)).push(i); }
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = zelle(i), o = 3 * i, m = [0, 0, 0], flaeche = [0, 0, 0]; let w = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const j of faecher.get(schl(x + a, y + b, z + c)) ?? []) {
+      const q = 3 * j, d2 = ((pos[q] - pos[o]) ** 2 + (pos[q + 1] - pos[o + 1]) ** 2 + (pos[q + 2] - pos[o + 2]) ** 2) / weit ** 2; if (d2 >= 1) continue; const lage = nor[q] * nor[o] + nor[q + 1] * nor[o + 1] + nor[q + 2] * nor[o + 2]; if (lage < .3) continue;
+      const k = roh[q] * roh[o] + roh[q + 1] * roh[o + 1] + roh[q + 2] * roh[o + 2], g = (1 - d2) ** 2 * lage * k; /* Vorzeichen und Gewicht: Quer Laufendes zählt kaum. */ w += Math.abs(g); for (let e = 0; e < 3; e++) { m[e] += g * roh[q + e]; flaeche[e] += (1 - d2) ** 2 * lage * nor[q + e]; }
+    }
+    const f = eins(flaeche); let t = [0, 1, 2].map(k => (1 - anteil) * roh[o + k] + (w ? anteil * m[k] / w : 0)); const aufF = dot(t, f); t = t.map((v, k) => v - aufF * f[k]); const l = Math.hypot(...t); /* Gegen die gemittelte Fläche gerichtet: Die Neigung der einzelnen Karte stünde sonst wieder im Glanz. */ if (l > 1e-6) for (let k = 0; k < 3; k++) aus[4 * i + k] = t[k] / l;
+  }
+  return aus;
+}
 /** Kopfhaut als Abstand je Richtung (`haut`) und Haarlinie als Höhenwinkel je Seitenwinkel (`linie`), aus Kopf und Unterhaar. */
 export function kopfhaut(kopf, grund, art) {
   // Kopfhaut als Abstand je Richtung (3°-Raster, danach geglättet), aus Kopf und Unterhaar.
@@ -99,17 +121,17 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
   const aus = { pos: [], nor: [], uv: [], far: [], art: [], idx: [] };
   /** Karte entlang einer Bahn. `ein` blendet sie auf diesem Anteil ihrer Länge ein (D932): Mit übersprungenem Bildanfang (`v0`) setzte sie sonst als gerader Schnitt ein. `halb(s)` halbe Breite, `roll` kippt sie um die Bahn, `quer` ersetzt die Querrichtung. */
   let nr = 0; const grau = p => { const x = Math.sin(++nr * 91.7 + saat) * 43758.5453; return art.grau && x - Math.floor(x) < art.grau * (.4 + 1.8 * weich(.02, -.06, p[2] - MITTE[2])) ? 1.7 - .45 * art.ruhig : 1; }; // Grau kommt zuerst an Ansatz und Schläfen, hinten bleibt das Haar dunkel.
-  const karte = (bahn, muster, halb, ton, { roll = 0, quer, kopfform = .62, v0 = 0, v1 = 1, ein = 0 } = {}) => {
+  const karte = (bahn, muster, halb, ton, { roll = 0, quer, kopfform = .62, v0 = 0, v1 = 1, ein = 0, dunkel = 1 } = {}) => {
     // Karten zum Knoten begannen bis zu 4 cm unter der Haarkappe und hingen als dunkle Strähne frei hinter dem Hals (D932).
     if (art.hell) { const ab = bahn.findIndex(p => p[1] > tiefstes + .002); if (ab < 0 || bahn.length - ab < 4) return; bahn = bahn.slice(ab); }
-    ton = .74 + (ton - .74) * (1 - art.ruhig); const weiss = grau(bahn[0]), farbe = weiss > 1 ? [1, 1.13, 1.28] : [1, 1, 1]; ton *= weiss; const ab = aus.pos.length / 3, n = bahn.length, merk = bahnen && { p: [], q: [], h: [], ton }; if (merk) bahnen.push(merk);
+    ton = (.74 + (ton - .74) * (1 - art.ruhig)) * dunkel; let weiss = grau(bahn[0]); const ergraut = weiss > 1; if (art.foto) { if (weiss > 1) muster = art.ergraut[muster]; weiss = 1; } /* D1228: Grau je Haar im Strähnenbild statt je Karte */ const farbe = weiss > 1 ? [1, 1.13, 1.28] : [1, 1, 1]; ton *= weiss; const ab = aus.pos.length / 3, n = bahn.length, merk = bahnen && { p: [], q: [], h: [], ton, grau: ergraut }; if (merk) bahnen.push(merk);
     bahn.forEach((p, i) => {
       const s = i / (n - 1), t = eins(sub(bahn[Math.min(n - 1, i + 1)], bahn[Math.max(0, i - 1)])), a = eins(sub(p, MITTE)), l = eins([a[0], Math.max(-.12, a[1]), a[2]]); // Unter dem Kopf zeigte die Wölbung zum Boden, helles Nackenhaar stand schwarz in der Sonne (D932).
       let q = quer ? quer(i, t) : eins(kreuz(t, a)); if (roll) { const b = kreuz(t, q); q = eins(q.map((v, k) => v * Math.cos(roll) + b[k] * Math.sin(roll))); }
       let m = eins(kreuz(q, t)); if (dot(m, a) < 0) m = m.map(v => -v); const h = halb(s) * (weiss > 1 && art.licht ? .75 : 1); /* Graue Haare stehen einzeln; breit lagen sie als helle Streifen auf dem Kopf (D938). */ if (merk) { merk.p.push(p); merk.q.push(q); merk.h.push(h); }
       for (const v of [-1, 1]) {
         aus.pos.push(...plus(p, q, v * h)); aus.nor.push(...eins(m.map((x, k) => (1 - kopfform) * x + kopfform * l[k] + v * .28 * (1 - .8 * art.ruhig) * q[k])));
-        aus.uv.push((muster + .5 + v * .48) / FELDER, v0 + (v1 - v0) * (.005 + .99 * s)); aus.far.push(...farbe.map(f => f * ton * wurzelton(s))); aus.art.push(ein ? weich(-.15 * ein, ein, s) : 1);
+        aus.uv.push((muster + .5 + v * .48) / FELDER, v0 + (v1 - v0) * (.005 + .99 * s)); { const bild = art.farbton?.(p); aus.far.push(...farbe.map((f, k) => f * ton * wurzelton(s) * (bild ? bild[k] : 1))); } aus.art.push(ein ? weich(-.15 * ein, ein, s) : 1);
       }
       if (i) { // Vorderseite dorthin, wohin die Normale zeigt: Beidseitiges Material dreht sie sonst um, das Haar wird schwarz oder silbern.
         const e = ab + 2 * i, vorn = dot(kreuz(q, t), m) > 0; aus.idx.push(...(vorn ? [e - 2, e - 1, e, e, e - 1, e + 1] : [e - 2, e, e - 1, e, e + 1, e - 1])); }
@@ -141,14 +163,14 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
     const rand = i % 5 < 3; let az, el, seite;
     if (rand) { az = -150 + 300 * ((i * .618034) % 1); seite = az < SCHEITEL ? -1 : 1; el = linie(az) + buchtig(az) + (l ? 9 * zufall() * l : 1.2 * zufall()) + art.luft * weich(100, 60, Math.abs(az)); }
     else { seite = i % 2 ? 1 : -1; const lauf = zufall(); el = linie(0) + 1 + (144 - linie(0)) * lauf; az = SCHEITEL * (1 - lauf) + seite * (1 + (3 + 30 * weich(.35, 1, lauf)) * zufall()); if (el > 90) { el = 180 - el; az = 180 - az; if (az > 180) az -= 360; } }
-    karte(zug(az, el, seite, hoch + .0025 * zufall(), st, { welle: wel, locker: l / 2, dicht: l === 2 ? 1.2 : 1 }), l === 2 ? 3 + i % 2 : i % 3, s => breit * (.75 + .25 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .35 * weich(.7, 1, s)), (i % 6 === 0 ? .92 : .58 + .1 * l) + um(.08) + zu(az, el).hell * l / 2, { v0: rand ? art.wurzel * weich(110, 70, Math.abs(az)) : 0, ein: rand && Math.abs(az) < 110 ? .05 + .07 * zufall2() : 0, roll: um(l ? .08 + .24 * weich(25, 75, Math.abs(az)) : .06) });
+    karte(zug(az, el, seite, hoch + .0025 * zufall(), st, { welle: wel, locker: l / 2, dicht: l === 2 ? 1.2 : 1 }), l === 2 ? 3 + i % 2 : i % 3, s => breit * (.75 + .25 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .35 * weich(.7, 1, s)), (i % 6 === 0 ? .92 : .58 + .1 * l) + um(.08) + zu(az, el).hell * l / 2, { v0: rand ? art.wurzel * weich(110, 70, Math.abs(az)) : 0, ein: rand && Math.abs(az) < 110 ? .05 + .07 * zufall2() : art.foto ? .14 + .05 * (i % 4) : 0, roll: um(l ? .08 + .24 * weich(25, 75, Math.abs(az)) : .06) });
   }
   // Hinterkopf: vom Wirbel gerade hinab zum Knoten, sonst liegt dort die Kappe frei. Winkel über 90° beginnen vor dem Wirbel und schliessen den Scheitel.
-  for (let i = 0; i < 46; i++) { const az = 180 + um(62), seite = az < 180 ? 1 : -1; karte(zug(az > 180 ? az - 360 : az, 48 + 66 * zufall(), seite, .003 + .006 * zufall(), 12, { welle: .003, voll: .8 }), i % 5, s => .0082 * (.6 + .4 * weich(0, .2, s)), (i % 6 === 0 ? .95 : .66) + um(.1), { roll: um(.2) }); }
+  for (let i = 0; i < 46; i++) { const az = 180 + um(62), seite = az < 180 ? 1 : -1; karte(zug(az > 180 ? az - 360 : az, 48 + 66 * zufall(), seite, .003 + .006 * zufall(), 12, { welle: .003, voll: .8 }), i % 5, s => .0082 * (.6 + .4 * weich(0, .2, s)), (i % 6 === 0 ? .95 : .66) + um(.1), { roll: um(.2), ein: art.foto ? .16 + .05 * (i % 4) : 0 }); }
   // Am Scheitel beginnen die Haare knapp jenseits der Linie und fallen zur eigenen Seite: Das schliesst die Linie wie bei echtem Haar, frei lag dort die Kappe als Streifen (D776).
   for (let i = 0; i < 34; i++) {
     const seite = i % 2 ? 1 : -1, lauf = (((i >> 1) + zufall()) / 17) ** 1.7, el0 = linie(SCHEITEL) + .4 + (134 - linie(SCHEITEL)) * lauf, ueber = SCHEITEL * (1 - lauf) - seite * (1.5 + 3.5 * zufall()); let az = ueber, el = el0; if (el > 90) { el = 180 - el; az = 180 - az; if (az > 180) az -= 360; }
-    karte(zug(az, el, seite, (.0042 + .0028 * zufall()) * (1 - .5 * art.ruhig), 14, { welle: .0066, voll: .85, dicht: 1.1 }), i % 4 ? i % 3 : 3 + (i >> 2) % 2, s => .0084 * (.7 + .3 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .3 * weich(.75, 1, s)), .74 + um(.14), { roll: um(.12) });
+    karte(zug(az, el, seite, (.0042 + .0028 * zufall()) * (1 - .5 * art.ruhig), 14, { welle: .0066, voll: .85, dicht: 1.1 }), i % 4 ? i % 3 : 3 + (i >> 2) % 2, s => .0084 * (.7 + .3 * zufall()) * (.7 + .3 * weich(0, .2, s)) * (1 - .3 * weich(.75, 1, s)), .74 + um(.14), { roll: um(.12), ein: art.foto ? .12 + .04 * (i % 4) : 0 });
   }
   zaehle('Zug');
   // Ansatz: dünne, lockere Karten knapp vor der Haargrenze, damit sie ausläuft statt als Kante zu stehen.
@@ -156,13 +178,13 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
   // Dichte, anliegende Wurzeln über der Kante der Kappe (`saum` = Zahl). Unter weissem Haar stand ihr Schatten als dunkler Strich auf der Stirn (D929).
   for (let i = 0; i < art.saum; i++) { const az = -112 + 224 * ((i + zufall()) / art.saum), seite = az < SCHEITEL ? -1 : 1; karte(zug(az, linie(az) - 2.6 + 2 * zufall(), seite, .0002 + .0008 * zufall(), 8, { welle: .0012, voll: .7, ende: .3 + .2 * zufall() }), i % 3, s => .0052 * (.7 + .3 * weich(0, .3, s)), .9 + um(.12), { v0: .1, ein: .25, roll: um(.12) }); }
   // D938: Über dem Ohr schien zwischen den dünnen Strähnen die Haut durch. Dort liegt eine dichte Lage flach darunter.
-  if (art.licht) for (let i = 0; i < 28; i++) { const seite = i % 2 ? 1 : -1, az = seite * (62 + 34 * ((i >> 1) + zufall2()) / 14); karte(zug(az, linie(az) + 1.5 + 13 * ((i >> 1) % 4 + zufall2()) / 4, seite, .0022, 9, { welle: .0012, voll: .5, ende: .42 }), i % 3, s => .0088 * (.75 + .25 * weich(0, .2, s)), .62 + .14 * (zufall2() - .5), { v0: .12, ein: .12 }); }
+  if (art.licht) for (let i = 0; i < 28; i++) { const seite = i % 2 ? 1 : -1, az = seite * (62 + 34 * ((i >> 1) + zufall2()) / 14); karte(zug(az, linie(az) + 1.5 + 13 * ((i >> 1) % 4 + zufall2()) / 4, seite, .0022, 9, { welle: .0012, voll: .5, ende: .42 }), art.foto ? 3 + i % 2 : i % 3, s => .0088 * (.75 + .25 * weich(0, .2, s)), .62 + .14 * (zufall2() - .5), { v0: .12, ein: .12 }); }
   zaehle('Ansatz');
   // D932: Kurzes Haar vor dem Ohr. Von der Schläfenspitze zum Ohr endete das Haar als gerade Unterkante auf nackter Haut.
   for (let i = 0; i < art.schlaefe; i++) {
-    const seite = i % 2 ? 1 : -1, w = seite * (58 + 30 * ((i >> 1) + zufall2()) / (art.schlaefe / 2)), e0 = linie(w) + 2.5 - 5 * zufall2(), lang = 5 + 7 * zufall2(), bahn = [];
+    const seite = i % 2 ? 1 : -1, w = seite * (58 + (art.schlaefbis - 58) * ((i >> 1) + zufall2()) / (art.schlaefe / 2)), e0 = linie(w) + 2.5 - 5 * zufall2(), lang = 5 + 7 * zufall2(), bahn = [];
     for (let j = 0; j < 6; j++) { const u = j / 5, d = richtung(w + seite * lang * .75 * u, e0 - lang * .8 * u * (1 - .35 * u)); bahn.push(plus(MITTE, d, haut(d) + .0008 + .0012 * u)); }
-    karte(bahn, i % 3 ? 5 + (i >> 1) % 2 : 3, s => .0042 * (1 - .4 * s), .84 + .24 * (zufall2() - .5), { ein: .35, kopfform: .85 });
+    karte(bahn, i % 3 || art.foto ? 5 + (i >> 1) % 2 : 3, s => .0042 * (1 - .4 * s), .84 + .24 * (zufall2() - .5), { ein: .35, kopfform: .85 });
   }
   zaehle('Schläfe');
   // Knoten: Karten, die ihn umwickeln.
@@ -172,7 +194,7 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
     const aussen = i >= art.wickel * 2 / 3, bog = (aussen ? 1.3 : 1.9) + 1.1 * zufall(), lage = .001 + (aussen ? .004 : .002) * zufall(), ph = 6.28 * zufall(), hoehe = -.35 + 2 * zufall(), w0 = 6.28 * zufall(), k = eins([um(.4), um(.4), 1]), e1 = eins(kreuz(k, [.1, 1, .3])), e2 = kreuz(k, e1);
     const bahn = []; for (let j = 0; j < 11; j++) { const w = w0 + bog * j / 10, u = eins(plus(plus(k.map(v => v * hoehe), e1, Math.cos(w)), e2, Math.sin(w))); bahn.push(plus(kn, u, kr(u) + lage + .0015 * Math.sin(ph + 1.7 * j) + (aussen ? .006 * (j / 10) ** 3 : 0))); }
     for (let r = 0; r < 2; r++) for (let j = 1; j < 10; j++) bahn[j] = bahn[j].map((v, q) => .5 * v + .25 * (bahn[j - 1][q] + bahn[j + 1][q]));
-    karte(bahn, aussen ? 4 + i % 3 : i % 5, s => (aussen ? .0045 : .0072) * (1 - .4 * Math.abs(2 * s - 1)), .82 + um(.18), { quer: (j, t) => eins(kreuz(t, eins(sub(bahn[j], kn)))), kopfform: .15 });
+    karte(bahn, aussen ? 4 + i % 3 : i % 5, s => (aussen ? .0045 : .0072) * (1 - .4 * Math.abs(2 * s - 1)), .82 + um(.18), { dunkel: art.knotenton, quer: (j, t) => eins(kreuz(t, eins(sub(bahn[j], kn)))), kopfform: .15 });
   }
   zaehle('Knoten');
   // Lose Strähnen rund um den Kopf, je Seite gleichmässig von der Schläfe bis in den Nacken verteilt. Sie bestehen aus
@@ -190,7 +212,7 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
     // Wo die Kopfhaut die Bahn hinausschiebt, entstünde ein Knick.
     for (let k = 0; k < 2; k++) for (let j = 1; j < n - 1; j++) bahn[j] = bahn[j].map((v, q) => .5 * v + .25 * (bahn[j - 1][q] + bahn[j + 1][q]));
     // Zwei gekreuzte Karten mit fester Querrichtung, die zweite schmaler. Drehten sie sich mit der Welle, sähen sie wie geflochten aus.
-    for (const dreh of i % 2 ? [0, 1] : [0]) karte(bahn, dreh || i % 5 > 2 ? 5 + (i >> 1) % 2 : 3 + (i >> 1) % 2, s => (dreh ? .0046 : .0068) * (.6 + .6 * (i % 5) / 4) * (.7 + .3 * weich(0, .2, s)) * (1 - .45 * s), .95 + um(.14), { quer: (j, t) => { const q = eins(sub(seitl, t.map(v => v * dot(seitl, t)))); return dreh ? eins(kreuz(t, q)) : q; }, kopfform: .7 });
+    for (const dreh of i % 2 && !art.foto ? [0, 1] : [0]) karte(bahn, dreh || i % 5 > 2 || art.foto ? 5 + (i >> 1) % 2 : 3 + (i >> 1) % 2, s => (dreh ? .0046 : art.foto ? .0042 : .0068) * (.6 + .6 * (i % 5) / 4) * (.7 + .3 * weich(0, .2, s)) * (1 - .45 * s), .95 + um(.14), { quer: (j, t) => { const q = eins(sub(seitl, t.map(v => v * dot(seitl, t)))); return dreh ? eins(kreuz(t, q)) : q; }, kopfform: .7, ein: art.foto ? .15 : 0 });
   }
   // D937: Feine lose Strähnen, die sich aus dem Zopf gelöst haben: wenige vor dem Ohr, die meisten dahinter bis unter den Kiefer. Sie hängen, folgen der Haut und schwingen am Ende leicht aus.
   for (let i = 0; i < 2 * art.faden; i++) {
@@ -213,7 +235,7 @@ export function baueHaar(kopf, grund, knoten, { saat = 7, bahnen, ...eigene } = 
       // Der Hals weicht unter der Haargrenze zurück: höchstens so weit nach innen, bis die Haut erreicht ist.
       for (let k = 0; k < 14; k++) { const d = sub(plus(frei, quer, -.001 * (k + 1)), MITTE); if (Math.hypot(...d) < haut(eins(d)) + .003 + .004 * u * (i % 4) / 3) break; ein = .001 * (k + 1); } bahn.push(plus(frei, quer, -Math.min(ein, .5 * lang * u))); }
     if (wurzel[1] < tiefstes + .004) continue; // Wurzel unter der Haargrenze: Der Strahl lief am Hals entlang.
-    karte(bahn, i % 3 ? 5 + (i >> 2) % 2 : 3, s => .0062 * (1 - .35 * s), .82 + um(.14), { roll: um(.35) });
+    karte(bahn, i % 3 || art.foto ? 5 + (i >> 2) % 2 : 3, s => .0062 * (1 - (art.foto ? .8 : .35) * s) /* Kurze Karten stauchen das Strähnenbild, dicht belegt endeten sie stumpf (D1228) */, .82 + um(.14), { roll: um(art.foto ? .12 : .35), ein: art.foto ? .3 : 0, kopfform: art.foto ? .85 : .62 });
   }
   zaehle('Nacken');
   // Flaum: einzelne Haare, die sich über den ganzen Umriss heben, dazu kurze am Ansatz.

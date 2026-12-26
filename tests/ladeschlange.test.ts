@@ -12,11 +12,11 @@ assert.deepEqual(folge, ['bursche', 'wirt', 'alte', 'magd'], 'die nächste zuers
 { let lief = false; await new Promise<void>(r => s.stell(() => 1, async () => { lief = true; r(); })); assert(lief, 'Schlange läuft nach einer Pause wieder an'); }
 
 const bild = (name: string) => { const t = new THREE.Texture(); t.name = name; let weg = 0; t.addEventListener('dispose', () => { weg++; }); return { t, weg: () => weg }; };
-const [ha, hb, ka, kb] = [bild('Haarkarte'), bild('Haarkarte'), bild('Kopf Farbe'), bild('Kopf Farbe')], m = (h: THREE.Texture) => new THREE.MeshStandardMaterial({ map: h }), [a, b, c, d] = [m(ha.t), m(hb.t), m(ka.t), m(kb.t)];
+const [ha, hb, ka, kb] = [bild('Haarfoto'), bild('Haarfoto'), bild('Kopf Farbe'), bild('Kopf Farbe')], m = (h: THREE.Texture) => new THREE.MeshStandardMaterial({ map: h }), [a, b, c, d] = [m(ha.t), m(hb.t), m(ka.t), m(kb.t)];
 for (const x of [a, b, c, d]) teileBilder(x);
-assert.equal(b.map, a.map, 'Haarkarte geteilt'); assert.equal(hb.weg(), 1); assert.notEqual(c.map, d.map, 'jedes Gesicht behält sein Bild');
+assert.equal(b.map, a.map, 'Haarfoto geteilt'); assert.equal(hb.weg(), 1); assert.notEqual(c.map, d.map, 'jedes Gesicht behält sein Bild');
 gibBilderFrei(a); assert.equal(ha.weg(), 0, 'die zweite Figur braucht sie noch'); gibBilderFrei(b); assert.equal(ha.weg(), 1, 'mit der letzten Figur frei'); gibBilderFrei(c); assert.equal(ka.weg(), 1); assert.equal(kb.weg(), 0);
-const neu = bild('Haarkarte'), e = m(neu.t); teileBilder(e); assert.equal(e.map, neu.t, 'nach dem Freigeben beginnt es von vorn');
+const neu = bild('Haarfoto'), e = m(neu.t); teileBilder(e); assert.equal(e.map, neu.t, 'nach dem Freigeben beginnt es von vorn');
 
 // D930
 { // Übersetzt wird für das Ziel der Hauptkamera, nicht für das des Spiegelbilds; danach steht alles wieder wie vorher.
@@ -27,4 +27,4 @@ const neu = bild('Haarkarte'), e = m(neu.t); teileBilder(e); assert.equal(e.map,
   await uebersetze(gl, new THREE.Object3D(), kamera, szene, haupt); assert.equal(uebersetztFuer, haupt); assert.equal(ziel, null);
   assert.equal(await zeichenziel(szene, kamera, async () => true), null, 'zeichnet nichts, wartet es nicht ewig'); assert.equal(await zeichenziel(szene, kamera, async () => false), undefined, 'Abbau'); assert.equal(szene.onBeforeRender, vorher);
 }
-console.log('✓ Ladeschlange: nacheinander, die nächste zuerst; Haarkarte einmal auf der Karte; Programme für das richtige Ziel');
+console.log('✓ Ladeschlange: nacheinander, die nächste zuerst; Haarfoto einmal auf der Karte; Programme für das richtige Ziel');

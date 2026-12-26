@@ -8,8 +8,8 @@ const GELENK = ['POSITION', 'NORMAL', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'];
 const skelett = (bilder: boolean, ...mehr: string[]): GlbKopf => ({ skins: [{}], animations: [{}], ...(bilder ? { images: [{}] } : {}), meshes: [teil(...GELENK, ...mehr)] });
 
 // Held: nur die geführte Datei darf über 1.300 KB, und nie über ihren Deckel.
-assert.equal(heldGrenze('w-waldlaeufer-fein.glb'), 2810);
-for (const f of ['w-waldlaeufer.glb', 'm-waldlaeufer-fein.glb', 'w-bauer-fein.glb', 'w-waldlaeufer-fein2.glb']) assert.equal(heldGrenze(f), 1300, f);
+assert.equal(heldGrenze('w-waldlaeufer-fein.glb'), 2550); assert.equal(heldGrenze('m-waldlaeufer-fein.glb'), 2500, 'D1343: eigener Deckel des Brachgängers');
+for (const f of ['w-waldlaeufer.glb', 'm-waldlaeufer-fein2.glb', 'w-bauer-fein.glb', 'w-waldlaeufer-fein2.glb']) assert.equal(heldGrenze(f), 1300, f);
 assert.equal(heldGrenze('m-bauer-leicht.glb'), 650); assert.equal(heldGrenze('held-clips.glb'), 1400); assert.equal(heldGrenze('w-magd-fern.glb'), 250); assert.equal(heldGrenze('w-bauer-fein.glb'), 1300, 'D920: Der eigene Deckel gilt nur für die Datei der Magd');
 // D929: je ein eigener Deckel für genau drei Dateien, keine allgemeine Anhebung.
 for (const f of ['m-bursche-fein.glb', 'm-wirt-fein.glb', 'w-alte-fein.glb']) assert(heldGrenze(f) <= 2700 && heldGrenze(f) > 1300, f);

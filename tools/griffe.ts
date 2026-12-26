@@ -19,7 +19,10 @@ export const STAERKE: Record<string, { rechts: [number, number]; links?: [number
   axt: { rechts: [.015, .011], links: [.018, .014] }, einsatzaxt: { rechts: [.0165, .0135], links: [.0165, .0135] },
   speer: { rechts: [.019, .019], links: [.0185, .0185] }, jagdspiess: { rechts: [.017, .017], links: [.0165, .0165] },
 };
-const FIGUREN: Record<string, string> = { 'w-bauer': 'w-bauer', 'w-waldlaeufer': 'w-waldlaeufer-fein', 'm-waldlaeufer': 'm-waldlaeufer', 'm-bauer': 'm-bauer' };
+/** Dateien unter `public/figuren/held`; der Name ist zugleich der Schlüssel in `griffe.json` (D1348). `w-bauer` zuerst, an ihr misst sich das Richten. */
+const FIGUREN = ['w-bauer', 'w-waldlaeufer', 'w-waldlaeufer-fein', 'm-waldlaeufer', 'm-waldlaeufer-fein', 'm-bauer'];
+/** Diese Modelle sind auf ihr Skelett gebaut (`koerperwechsel.mjs`): Knochen und Hautknick liegen höchstens 1,1 cm auseinander, wie bei der Frau. */
+const PASST = (f: string) => f[0] === 'w' || f.endsWith('-fein');
 const FINGER = ['index', 'middle', 'ring', 'pinky'] as const;
 /** Höchste Beugung der drei Fingergelenke, Grad (Grundgelenk 90, Mittelgelenk 105, Endgelenk 70). */
 const GRENZE = [90, 105, 70];
@@ -146,12 +149,12 @@ const rund = (l: number[], n = 4) => l.map(v => +v.toFixed(n));
 const gelenke: Record<string, Record<string, number[][]>> = {}, mass = new Map<string, { ring: T.Vector3; ort: T.Vector3 }>();
 /** Reihenfolge der Fingerknochen in `finger`. */
 const REIHE = ['index', 'middle', 'ring', 'pinky', 'thumb'].flatMap(f => [1, 2, 3].map(g => `${f}_0${g}`));
-for (const [figur, datei] of Object.entries(FIGUREN)) {
-  const r = await ladeHand(datei, 'r'), l = await ladeHand(datei, 'l');
+for (const figur of FIGUREN) {
+  const r = await ladeHand(figur, 'r'), l = await ladeHand(figur, 'l');
   // Wie weit der Ring um das Gelenk vom Knochen weg liegt, zeigt die Frau, deren Skelett zur Haut passt; danach wird der Mann gerichtet.
   for (const h of [r, l]) {
     const ringe = h.ringe();
-    if (figur[0] === 'w') { if (figur === 'w-bauer') h.namen.forEach((n, i) => { if (ringe[i]) mass.set(n, { ring: ringe[i]!, ort: h.wo(n) }); }); continue; }
+    if (PASST(figur)) { if (figur === 'w-bauer') h.namen.forEach((n, i) => { if (ringe[i]) mass.set(n, { ring: ringe[i]!, ort: h.wo(n) }); }); continue; }
     // Einzelne Ringe haben nur wenige Punkte. Gemeinsam eingepasst (Lage und Grösse, kleinste Quadrate) trägt das Gerüst der Frauenhand.
     const paare = h.namen.flatMap((n, i) => (ringe[i] && mass.has(n) ? [[mass.get(n)!.ring, ringe[i]!] as const] : [])), a0 = new T.Vector3(), b0 = new T.Vector3();
     for (const [a, b] of paare) { a0.addScaledVector(a, 1 / paare.length); b0.addScaledVector(b, 1 / paare.length); }

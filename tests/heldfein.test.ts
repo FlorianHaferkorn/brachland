@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { gestaltPfad, legeGestaltAn, nutzeSchattenhuelle, STANDARD_HELD } from '../src/spieler/held.js';
+import { frisuren, gestaltPfad, gezeigteFrisur, HAARE, legeGestaltAn, nutzeSchattenhuelle, STANDARD_HELD } from '../src/spieler/held.js';
 import { baueKleiderfall } from '../src/spieler/kleiderfall.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
 import { baueLidschlag, lidform } from '../src/spieler/lidschlag.js';
@@ -14,15 +14,16 @@ const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 lader.register(parser => { parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'Netzprobe' }; });
 const lade = (p: string) => lader.parseAsync(Uint8Array.from(readFileSync('public' + p)).buffer, '');
 
-// Die Studie ist nicht die Vorgabe, solange Haar und Brauen beim Verringern zerfallen (`?heldfein=1`).
-assert.equal(gestaltPfad(STANDARD_HELD), '/figuren/held/w-waldlaeufer.glb');
+// D1346: Die feinen Figuren sind Vorgabe, sie und er; das Landvolk-Kleid hat noch kein feines Modell. `?heldfein=0` zeigt die alten.
+assert.equal(gestaltPfad(STANDARD_HELD), '/figuren/held/w-waldlaeufer-fein.glb');
 const STUDIE = '/figuren/held/w-waldlaeufer-fein.glb';
-assert.equal(gestaltPfad({ koerper: 'm', kleid: 'waldlaeufer' }), '/figuren/held/m-waldlaeufer.glb');
+assert.equal(gestaltPfad({ koerper: 'm', kleid: 'waldlaeufer' }), '/figuren/held/m-waldlaeufer-fein.glb');
+assert.equal(gestaltPfad({ koerper: 'w', kleid: 'bauer' }), '/figuren/held/w-bauer.glb'); assert.deepEqual(frisuren(STANDARD_HELD), ['Long']); assert.deepEqual(frisuren({ koerper: 'w', kleid: 'bauer' }), HAARE);
 const { scene } = await lade(STUDIE), { animations } = await lade('/figuren/held/held-clips.glb');
 legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
 const netze: THREE.SkinnedMesh[] = [];
 scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) netze.push(o); });
-const sichtbar = netze.filter(o => o.visible);
+const sichtbar = netze.filter(o => o.visible && o.name !== 'Wimpern'); // Die Wimpern (D1237, rund 1.700 Dreiecke, nur bis 5 m) entstehen erst im Spiel; `straehnen.test.ts` zählt sie mit.
 const dreiecke = sichtbar.reduce((s, o) => s + o.geometry.index!.count / 3, 0);
 assert.equal(new Set(netze.map(o => o.skeleton)).size, 1, 'eine Knochenpalette');
 assert(sichtbar.length <= 5, 'Zeichenaufrufe ' + sichtbar.length);
@@ -37,10 +38,13 @@ for (const o of netze) {
   for (const o of sichtbar) { if (o.name.startsWith('Haar_') || o.name === 'Kopf') continue; const pos = o.geometry.getAttribute('position'); for (let i = 0; i < pos.count; i++) { o.getVertexPosition(i, p).applyMatrix4(o.matrixWorld); if (p.y < 1 || p.y > 1.5 || p.z < .1 || Math.abs(p.x * .9 - (p.y - 1.22) * .42) > .02) continue; nah++; if (p.z > tief - .018) vor++; } }
   assert(nah > 40, 'Rücken unter dem Stiel fehlt: ' + nah); assert.equal(vor, 0, `${vor} Ecken stecken im Axtstiel`);
 }
-// Jede Frisur der Auswahl ist vorhanden und schliesst die anderen aus.
-for (const haar of ['Buzzed', 'BuzzedFemale', 'SimpleParted', 'Long', 'Buns'] as const) {
-  legeGestaltAn(scene, { ...STANDARD_HELD, haar }, 'oberflaeche');
-  assert.deepEqual(netze.filter(o => o.visible && o.name.startsWith('Haar_')).map(o => o.name), ['Haar_' + haar]);
+// D1340: Auf dem feinen Kopf sitzt nur das zurückgebundene Haar. Ein Spielstand mit alter Frisur oder Bart zeigt es, seine Wahl bleibt darin stehen; auf den alten Modellen gilt sie weiter.
+for (const haar of HAARE) for (const bart of [false, true]) {
+  const stand = { ...STANDARD_HELD, haar, bart }, vorher = JSON.stringify(stand);
+  legeGestaltAn(scene, stand, 'oberflaeche');
+  assert.deepEqual(netze.filter(o => o.visible && o.name.startsWith('Haar_')).map(o => o.name), ['Haar_Long']);
+  assert.equal(JSON.stringify(stand), vorher, 'Der Spielstand wurde verändert');
+  assert.deepEqual(gezeigteFrisur(stand, false), { haar, bart });
 }
 legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
 
@@ -117,11 +121,11 @@ assert.equal(lidform(0), 0); assert.equal(lidform(.1), 1); assert.equal(lidform(
 const lid = baueLidschlag(scene, () => 0)!;
 assert(lid, 'Lidschluss fehlt');
 const traeger = netze.filter(o => o.morphTargetDictionary?.Lidschluss !== undefined);
-assert.deepEqual(traeger.map(o => o.name), ['Kopf']);
+assert.deepEqual(traeger.map(o => o.name).sort(), ['Kopf', 'Wimpern']);
 let zu = 0, schlaege = 0, war = false;
 for (let i = 0; i < 60 * 30; i++) {
   lid.schritt(1 / 60);
-  const w = traeger.map(o => o.morphTargetInfluences![0]);
+  const w = traeger.map(o => o.morphTargetInfluences![0]); assert.equal(w[0], w[1], 'Wimpern folgen dem Lid');
   zu = Math.max(zu, w[0]);
   if (w[0] > .5 && !war) schlaege++;
   war = w[0] > .5;
@@ -192,3 +196,16 @@ for (const [name, unten] of [['Idle', .03], ['Walk', .08], ['Run', .3], ['Koerpe
   assert(readFileSync('src/ui/Menue.tsx', 'utf8').includes('creativecommons.org/licenses/by/4.0'));
 }
 console.log(`✓ Brachgängerin: ${dreiecke} Dreiecke, ${sichtbar.length} Netze, eine Palette, ${schlaege} Lidschläge in 30 s`);
+
+// D1343: Der Brachgänger trägt das Skelett seiner bisherigen Gestalt, damit jede Bewegung und jede Waffe sitzt, und hält dieselben Grenzen.
+{
+  const er = await lade('/figuren/held/m-waldlaeufer-fein.glb'), alt = await lade('/figuren/held/m-waldlaeufer.glb'), wahl = { ...STANDARD_HELD, geschlecht: 'm' as const, koerper: 'm' as const };
+  legeGestaltAn(er.scene, wahl, 'oberflaeche'); const teile: THREE.SkinnedMesh[] = []; er.scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) teile.push(o); });
+  const zu = teile.filter(o => o.visible && o.name !== 'Wimpern'), summe = zu.reduce((s, o) => s + o.geometry.index!.count / 3, 0), huelle = teile.find(o => o.name.startsWith('Schattenhuelle'))!;
+  assert.deepEqual(zu.map(o => o.name.replace(/_\d+$/, '')).sort(), sichtbar.map(o => o.name.replace(/_\d+$/, '')).sort(), 'dieselben Teile wie bei ihr');
+  assert(summe > 50_000 && summe <= 76_000, `Brachgänger ${summe} Dreiecke`); assert(huelle.geometry.index!.count / 3 <= 4000); assert.equal(new Set(teile.map(o => o.skeleton)).size, 1);
+  er.scene.updateMatrixWorld(true); alt.scene.updateMatrixWorld(true); const a = new THREE.Vector3(), b = new THREE.Vector3(); let knochen = 0;
+  for (const k of teile[0]!.skeleton.bones) { const g = alt.scene.getObjectByName(k.name); assert(g, `Knochen ${k.name} fehlt im bisherigen Mann`); knochen++; assert(k.getWorldPosition(a).distanceTo(g.getWorldPosition(b)) < .001, `Knochen ${k.name} liegt anders`); }
+  for (const o of teile) { const g = o.geometry.getAttribute('skinWeight'); for (let i = 0; i < g.count; i += 7) assert(Math.abs(g.getX(i) + g.getY(i) + g.getZ(i) + g.getW(i) - 1) < .02, `${o.name}: Gewichte`); }
+  assert.equal(gezeigteFrisur({ ...wahl, haar: 'Buzzed' }, true).haar, 'Long', 'auch er zeigt nur die Frisur, die sitzt'); console.log(`✓ Brachgänger: ${summe} Dreiecke, ${knochen} Knochen am alten Ort`);
+}
