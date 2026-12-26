@@ -9,6 +9,7 @@
  * Körper frei, und das Spiel spricht die Figur ohne Pronomen an. Männlich/weiblich setzen nur die
  * Vorgabe für den Körper — umstellen darf man ihn trotzdem.
  */
+import { drehtMit } from './unterarm.js';
 import { faerbeOberteil, lagenShader } from './lagenstoff.js';
 import { webShader } from './webstoff.js';
 import * as THREE from 'three';
@@ -629,8 +630,11 @@ export function legeGestaltAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail
   obj.traverse(o => {
     if (o instanceof THREE.SkinnedMesh && /^Eyebrows(?:_\d+)?$/.test(o.name)) o.geometry = schmalereBrauen(o.geometry);
   });
+  if (UNTERARM_DREHT) drehtMit(obj); // vor dem Zusammenlegen der Skelette
   legeWahlAn(obj, w, mitKleiderdetail);
 }
+/** D1351: `?unterarm=0` zeigt den starren Unterarm zum Vergleich. */
+const UNTERARM_DREHT = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('unterarm') === '0');
 
 /**
  * D932: Haarkarten enden hart an ihrer Deckschwelle und stehen ohne Kantenglättung als Treppen da. Ein zweiter Durchgang

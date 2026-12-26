@@ -45,10 +45,15 @@ function faltenton(k, ruhe) {
 }
 const matt = (c, saat) => p => c.map(v => v * (.85 + .3 * krume(p, .04, saat)));
 
+/**
+ * D1351: Der Ärmel endete auf der Handwurzel (x = 0,643 m, das Gelenk liegt bei 0,641), das Bündchen erst 1,6 cm dahinter auf dem Handballen: Der Daumenballen
+ * stach durch die Wolle, die Hand sass ohne Handgelenk im Ärmel. Jetzt endet der Ärmel 2,6 cm davor, das Bündchen 1 cm davor an der schmalsten Stelle. Unter dem Ärmel reicht es nur 3 cm weit, länger stach es beim Drehen durch.
+ */
+const KURZ = .026, kuerze = n => { for (let i = 0; i < n.pos.length; i += 3) { const a = Math.abs(n.pos[i]); if (a > .5 && n.pos[i + 1] > 1.2) n.pos[i] -= Math.sign(n.pos[i]) * KURZ * stufe(.5, .64, a); } };
 /** Schlauch aus Ringen um das Handgelenk: geripptes Bündchen, das unter dem Ärmel hervorschaut. */
 function buendchen(t, s) {
-  const arm = t.P.filter(p => p[0] * s > .56 && p[0] * s < .672 && p[1] > 1.25), R = [], B = 28;
-  for (const [x, d] of [[.575, .004], [.61, .005], [.632, .0062], [.646, .0068], [.655, .0055], [.657, .003], [.652, .0012], [.64, .0008]]) {
+  const arm = t.P.filter(p => p[0] * s > .53 && p[0] * s < .645 && p[1] > 1.25), R = [], B = 28;
+  for (const [x, d] of [[.592, .001], [.599, .003], [.609, .0048], [.619, .0052], [.628, .0044], [.63, .0026], [.625, .0012], [.613, .0008]]) {
     const nah = arm.filter(p => Math.abs(p[0] * s - x) < .014), m = [0, 1, 2].map(k => nah.reduce((a, p) => a + p[k], 0) / nah.length);
     R.push(Array.from({ length: B }, (_, j) => { const w = j / B * 2 * Math.PI, e = [Math.cos(w), Math.sin(w)]; let r = 0, g = 0; for (const p of nah) { const u = [p[1] - m[1], p[2] - m[2]], l = Math.hypot(...u), c = (u[0] * e[0] + u[1] * e[1]) / l, q = Math.max(0, c) ** 24; r += l * q; g += q; } r = r / g + d; return [x * s, m[1] + e[0] * r, m[2] + e[1] * r]; }));
   }
@@ -134,6 +139,7 @@ export async function gaengerkleid(ordner = 'assets/kleid/brachgaengerin') {
   const F = t.F.filter(q => { const m = [0, 1, 2].map(k => q.reduce((x, i) => x + t.P[i][k], 0) / 4); return m[1] > .9 && m[1] < 1.43 && Math.abs(m[0]) < .13 && m[2] < .02; }), v = verdichte(F, t.P), pull = glatterRand({ P: v.P.map((p, i) => plus(p, t.N[v.von[i]], .007)), F: v.F, G: v.von.map(i => t.G[i]), karte: v.F.map(q => q.map(i => [v.P[i][0], v.P[i][1]])) }, 10), ps = saum(pull, .003, .008);
   const drunter = (g, abstand, wo) => { const steh = hin(g); return her({ ...steh, P: steh.P.map(p => { const w = wo(p); if (!w) return p; const e = lageZu([Js], p); return e && e.d > -abstand ? plus(p, e.n, -w * (e.d + abstand)) : p; }) }); };
   const pu = drunter(ps, .005, () => 1); lege('Pullover', pu, pu.G, 1, matt(WOLLE, 6));
+  teile.forEach(kuerze);
   const B = verbinde([-1, 1].map(v => buendchen(t, v))); lege('Buendchen', B, gewichteVon(B.P, t), 2, matt(WOLLE.map(v => v * 1.35), 8));
   const Hb = drunter(schoss(t), .006, p => stufe(SAUMHOEHE - .005, SAUMHOEHE + .02, p[1])), hs = saum(Hb, .0016, .006); lege('Hemdschoss', hs, hs.G, 3, p => mischeFarbe(matt(HEMD, 4)(p), ERDE, .4 * stufe(.95, .86, p[1])));
   // ---- Umhängetasche: Riemen von der rechten Schulter zur linken Hüfte, straff über Schultertuch, Jacke und Pullover. Gerechnet in der Standhaltung.
