@@ -59,6 +59,8 @@ export class PosenTraegheit {
   private dtVor = 0;
   private offen = -1;
   private hart: ReadonlySet<string> | null = null;
+  /** D1333: Diese Knochen wechseln langsamer (Hieb aus dem Lauf: Der Arm schlägt sofort, das Bein braucht einen Schritt). */
+  private beine: { knochen: ReadonlySet<string>; dauer: number } | null = null;
   private bereit = false;
 
   constructor(knochen: THREE.Object3D[]) {
@@ -74,7 +76,9 @@ export class PosenTraegheit {
    * (nach Namen), die **ohne** Versatz wechseln — beim Wenden im Stand springt die Wurzel im Raum der Figur um den
    * Winkel, um den die Figurgruppe gegenläufig springt; ein abklingender Versatz liesse den Körper sichtbar kreiseln.
    */
-  wechsel(dauer: number, hart?: ReadonlySet<string>): void { this.offen = Math.max(this.offen, dauer); if (hart) this.hart = hart; }
+  wechsel(dauer: number, hart?: ReadonlySet<string>, beine?: { knochen: ReadonlySet<string>; dauer: number }): void {
+    this.offen = Math.max(this.offen, dauer); if (hart) this.hart = hart; this.beine = beine ?? null;
+  }
 
   /** Klingt gerade etwas ab? */
   get laeuft(): boolean { return this.z.laeuft; }
@@ -100,10 +104,11 @@ export class PosenTraegheit {
       } else { lroh[l] = p.x; lroh[l + 1] = p.y; lroh[l + 2] = p.z; }
     }
     if (this.offen >= 0 && this.bereit) {
-      starteUebergang(this.z, this.vorher, this.davor, roh, this.dtVor, this.offen, this.lvorher, this.ldavor, lroh);
+      starteUebergang(this.z, this.vorher, this.davor, roh, this.dtVor, this.offen, this.lvorher, this.ldavor, lroh,
+        this.beine ? i => this.beine!.knochen.has(knochen[i].name) ? Math.max(this.offen, this.beine!.dauer) : this.offen : undefined);
       if (this.hart) for (let i = 0; i < n; i++) if (this.hart.has(knochen[i].name)) loescheVersatz(this.z, i);
     }
-    this.offen = -1; this.hart = null;
+    this.offen = -1; this.hart = null; this.beine = null;
     // Gezeigte Pose = Rohpose + Versatz. `vorher` wird zum Arbeitsfeld für dieses Bild.
     const t = this.davor; this.davor = this.vorher; this.vorher = t;
     const lt = this.ldavor; this.ldavor = this.lvorher; this.lvorher = lt;
@@ -299,6 +304,12 @@ export interface FeinEingabe {
    * Standrichtung, Rumpf und Kopf drehen zum Blick; `undefined` = die Hüfte folgt dem Blick wie bisher.
    */
   standAbstand?: number;
+  /**
+   * D1333, Schritte mit Blick auf ein Ziel (`schrittRichtung`): Drehung der Hüfte gegen den Blick, und der Winkel, um den
+   * die Füsse zusätzlich quer gesetzt werden (rad). Schultern und Kopf bleiben beim Ziel.
+   */
+  schrittHuefte?: number;
+  schrittQuer?: number;
 }
 
 export interface FeinAusgabe {
@@ -337,7 +348,9 @@ export class Koerperfein {
   private blickG: Feder = neueFeder(); private blickN: Feder = neueFeder();
   private stehen: Feder = neueFeder(); private straff: Feder = neueFeder(); private weite: Feder = neueFeder(1);
   private gierVor = 0; private tempoGlatt: Feder = neueFeder(); private begonnen = false;
-  private becken = 0; private an = 0; private hangFeder = neueFeder(); private hoehe = { y: 0, v: 0, da: false };
+  private becken = 0; private an = 0; private hangFeder = neueFeder();
+  private hueftWeg = neueFeder(); private querWeg = neueFeder();
+  private readonly gehend: Standdrehung = { abstand: 0, koerper: 0, blickMax: 0, rumpfAnteil: 0 }; private hoehe = { y: 0, v: 0, da: false };
   private schulter = 0; private kopfDreh = 0;
   private aus: FeinAusgabe = { huefte: 0, rollen: 0, nicken: 0 };
   private versaetze: number[] = [];
@@ -460,6 +473,12 @@ export class Koerperfein {
       stand.koerper = kg;
     }
     this.standVor = !!stand;
+    if (!stand && e.schrittHuefte !== undefined) {
+      const w = FIGUR.schrittrichtung;
+      stand = this.gehend; stand.abstand = -federSchritt(this.hueftWeg, e.schrittHuefte, w.halbwert, d);
+      stand.blickMax = (w.huefteMaxGrad + 20) * GRAD; stand.rumpfAnteil = w.rumpfAnteil;
+    } else { this.hueftWeg.x = this.hueftWeg.v = 0; }
+    federSchritt(this.querWeg, e.schrittHuefte === undefined ? 0 : e.schrittQuer ?? 0, FIGUR.schrittrichtung.halbwert, d);
     const k = drehSchritt(this.kette, gier, d, this.drehen, straff, stand);
     if ((e.huefteAufBahn || begrenzt) && !stand) {
       // Die Stützphase folgt der Bahnrichtung. Ein zweites Nachfedern der
@@ -468,7 +487,7 @@ export class Koerperfein {
       k.huefte = this.kette.huefte.x = this.kette.ziel;
       this.kette.huefte.v = 0;
     }
-    if (stand) this.koerperVor = k.huefte + stand.koerper;
+    if (stand && this.standVor) this.koerperVor = k.huefte + stand.koerper;
     // Drehrate und Beschleunigung aus dem, was die Regel tut; geglättet, weil beides von Bild zu Bild springt.
     let dg = gier - this.gierVor;
     dg -= Math.round(dg / (2 * Math.PI)) * 2 * Math.PI;
@@ -665,10 +684,13 @@ export class Koerperfein {
     const mehr = federSchritt(this.weite, e.weite, 0.1, dt) - 1, g = this.aus.huefte, vx = -Math.sin(g), vz = -Math.cos(g);
     beine.forEach((b, i) => {
       b.fuss.getWorldPosition(_v);
-      if (Math.abs(mehr) > 0.01) {
+      const quer = this.querWeg.x;
+      if (Math.abs(mehr) > 0.01 || Math.abs(quer) > 0.01) {
         b.ober.getWorldPosition(_ziel);
-        const lang = ((_v.x - _ziel.x) * vx + (_v.z - _ziel.z) * vz) * mehr;
-        b.wx = vx * lang; b.wz = vz * lang;
+        const vorn = (_v.x - _ziel.x) * vx + (_v.z - _ziel.z) * vz, lang = vorn * (1 + mehr);
+        // D1333: Der Weg des Fusses vor und hinter der Hüfte dreht um `quer` in die Laufrichtung.
+        const c = Math.cos(g + quer), s = Math.sin(g + quer);
+        b.wx = -s * lang - vx * vorn; b.wz = -c * lang - vz * vorn;
       } else { b.wx = 0; b.wz = 0; }
       let x = _v.x + b.wx, z = _v.z + b.wz, hub = _v.y - grundY - b.ruhe;
       if (b.ballen) {

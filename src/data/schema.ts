@@ -1585,6 +1585,8 @@ export const Figurlaufzeit = z.object({
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
   uebergang: z.object({
+    /** D1333, nur `?aufnahmen=1`: Beine beim Hieb aus dem Lauf, ein kurzer Schritt statt eines Rucks. */
+    laufHiebBeine: sek(0.4),
     standard: sek(0.5), gang: sek(0.5), hutHieb: sek(0.3), kette: sek(0.3), hiebHut: sek(0.5), abbruch: sek(0.3),
     rolle: sek(0.3), rolleEnde: sek(0.5), treffer: sek(0.3), trefferEnde: sek(0.5), block: sek(0.3), fall: sek(0.5),
     luft: sek(0.3),
@@ -1657,6 +1659,11 @@ export const Figurlaufzeit = z.object({
     clipAb: z.string().min(1), clipFlug: z.string().min(1),
     fallAb: sek(1).describe('s in der Luft ohne Absprung, bevor die Flughaltung kommt'),
     warum: z.string().min(1),
+  }).strict(),
+  /** D1333: Beine in Laufrichtung, Schultern und Blick beim Ziel (`schrittRichtung`). */
+  schrittrichtung: z.object({
+    huefteMaxGrad: z.number().min(20).max(80), rueckAbGrad: z.number().min(91).max(150), spielGrad: z.number().min(0).max(14),
+    rumpfAnteil: z.number().min(0).max(1), halbwert: z.number().positive().max(.4), warum: z.string().min(1),
   }).strict(),
   /** D461: Wenden im freien Stand (`src/figur/wende.ts`) — nur wohin der Körper zeigt; der Blick bleibt die Regel. */
   wenden: z.object({

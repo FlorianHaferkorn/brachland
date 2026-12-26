@@ -219,6 +219,23 @@ export function schubNeigung(a: number, w: Figurlaufzeit['neigen']): number {
 
 // ---- Drehkette ----------------------------------------------------------------------------------------------
 
+/** D1333: Richtung der Beine gegen den Blick, solange die Figur ein Ziel ansieht. */
+export interface Schrittrichtung { rueck: boolean; huefte: number; rest: number }
+export const neueSchrittrichtung = (): Schrittrichtung => ({ rueck: false, huefte: 0, rest: 0 });
+
+/**
+ * `abstand`: Laufrichtung − Blickrichtung (rad, beliebig gewickelt). Seitwärts dreht die Hüfte bis `huefteMaxGrad` in die
+ * Laufrichtung, den `rest` setzen die Füsse quer; hinter `rueckAbGrad` läuft die Figur rückwärts, der Schritt also
+ * umgekehrt. `spielGrad` hält die Entscheidung fest, sonst flackerte sie beim reinen Seitschritt.
+ */
+export function schrittRichtung(s: Schrittrichtung, abstand: number, w: Figurlaufzeit['schrittrichtung']): Schrittrichtung {
+  const a = falte(abstand), ab = (w.rueckAbGrad + (s.rueck ? -w.spielGrad : w.spielGrad)) * GRAD;
+  s.rueck = Math.abs(a) > ab;
+  const r = s.rueck ? falte(a + Math.PI) : a, max = w.huefteMaxGrad * GRAD;
+  s.huefte = klemme(r, -max, max); s.rest = r - s.huefte;
+  return s;
+}
+
 export interface Drehkette {
   ziel: number; kopf: Feder; schulter: Feder; huefte: Feder; begonnen: boolean;
   /** D461: Spielraum über `maxGrad` hinaus, rad — nach dem freien Stand steht die Hüfte weiter weg; er schrumpft, wie sie aufholt. */

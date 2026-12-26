@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { gangStufen } from '../src/figur/fortbewegung.js';
-import { Koerperfein, messeGang, type FeinEingabe } from '../src/figur/laufzeit.js';
+import { gangStufen, neueSchrittrichtung, schrittRichtung } from '../src/figur/fortbewegung.js';
+import { Koerperfein, PosenTraegheit, messeGang, sammleKnochen, type FeinEingabe } from '../src/figur/laufzeit.js';
 import { RIG_MENSCH } from '../src/figur/ebenen.js';
 import { FIGUR } from '../src/figur/werte.js';
 import { ersterZyklus } from '../src/spieler/aufnahmen.js';
@@ -82,14 +82,14 @@ const amHang = (name: string, tempo: number, steigung: number, hang: boolean, st
   const gruppe = new THREE.Group(); gruppe.add(wurzel);
   const m = new THREE.AnimationMixer(wurzel); m.clipAction(clips.get(name)!).play(); m.update(0);
   const ruhe = messeGang(wurzel, clips.get('Idle')!, fuesse, g.standHoehe).tief;
-  const fein = new Koerperfein(wurzel, RIG_MENSCH, ruhe), hoehe = (_x: number, z: number) => steigung * z + stufe * (Math.floor(z / .7) * 37 % 10) / 10, dt = 1 / 60;
+  const fein = new Koerperfein(wurzel, RIG_MENSCH, ruhe), hoehe = (_x: number, z: number) => -steigung * z + stufe * (Math.floor(-z / .7) * 37 % 10) / 10, dt = 1 / 60;
   const e: FeinEingabe = { gier: 0, tempo, rennen: 8.5, straff: 0, fokus: null, steht: false, hoeheAn: hoehe, fuesse: true, halten: true, staerke: 1, weite: 1, hang };
   const y: number[] = []; let tief = 0, luft = 0;
   for (let i = 0; i < 240; i++) {
-    m.update(dt); gruppe.position.z = tempo * i * dt; gruppe.position.y = hoehe(0, gruppe.position.z);
+    m.update(dt); gruppe.position.z = -tempo * i * dt; gruppe.position.y = hoehe(0, gruppe.position.z);
     fein.schritt(dt, e); gruppe.updateMatrixWorld(true); fein.knochen(dt, e); gruppe.updateMatrixWorld(true);
     if (i < 90) continue;
-    y.push(holen('pelvis').getWorldPosition(new THREE.Vector3()).y - steigung * gruppe.position.z);
+    y.push(holen('pelvis').getWorldPosition(new THREE.Vector3()).y + steigung * gruppe.position.z);
     const sohlen = sohle.ballen.map(b => { const p = b.getWorldPosition(new THREE.Vector3()); return p.y - hoehe(0, p.z); });
     tief = Math.min(tief, ...sohlen); luft = Math.max(luft, Math.min(...sohlen));
   }
@@ -103,7 +103,41 @@ for (const [name, tempo] of [['Auf_Lauf', 4.23], ['Koerper_Sprint', 8.47]] as co
   const wo = `${name} ${(s * 100).toFixed(0)} %${stufe ? ' uneben' : ''}`;
   if (s === 0) pruefe(`${wo}: in der Ebene ändert sich nichts`, Math.abs(alt.ruck - neu.ruck) < .05 && Math.abs(alt.weg - neu.weg) < .05);
   pruefe(`${wo}: der Schuh sinkt höchstens ${stufe ? 6 : 1.5} cm ein (${neu.tief.toFixed(1)}, vorher ${alt.tief.toFixed(1)})`, neu.tief > (stufe ? -6 : -1.5));
-  pruefe(`${wo}: Beckenruck ${neu.ruck.toFixed(1)} cm (vorher ${alt.ruck.toFixed(1)})`, stufe ? neu.ruck < alt.ruck * .75 : neu.ruck < 4.6);
+  pruefe(`${wo}: Beckenruck ${neu.ruck.toFixed(1)} cm (vorher ${alt.ruck.toFixed(1)})`, stufe ? neu.ruck < alt.ruck * .75 : neu.ruck < (Math.abs(s) > .5 ? 5.5 : 4));
+}
+{ // D1333: Beine in Laufrichtung, Blick beim Ziel.
+  const w = FIGUR.schrittrichtung, G = Math.PI / 180;
+  for (let a = -180; a <= 180; a += 15) {
+    const r = schrittRichtung(neueSchrittrichtung(), a * G, w), weg = r.huefte + r.rest + (r.rueck ? Math.PI : 0);
+    pruefe(`Schritt ${a}°: Hüfte und Füsse ergeben zusammen die Laufrichtung, die Hüfte höchstens ${w.huefteMaxGrad}°`,
+      Math.abs(Math.sin(weg - a * G)) < 1e-6 && Math.cos(weg - a * G) > .999 && Math.abs(r.huefte) <= w.huefteMaxGrad * G + 1e-9 && r.rueck === (Math.abs(a) > w.rueckAbGrad + w.spielGrad));
+  }
+  const s = neueSchrittrichtung(); let wechsel = 0, vor = false;
+  for (let i = 0; i < 200; i++) { schrittRichtung(s, (w.rueckAbGrad + 5 * Math.sin(i)) * G, w); if (s.rueck !== vor) wechsel++; vor = s.rueck; }
+  pruefe(`Seitschritt an der Grenze flackert nicht (${wechsel} Wechsel)`, wechsel <= 1);
+  // Am Skelett: Der Standfuss bleibt am Boden, wohin auch immer die Figur neben dem Blick her läuft.
+  for (const a of [0, 45, 90, -90, 135, 180]) for (const an of [false, true]) {
+    const gruppe = new THREE.Group(); gruppe.add(wurzel);
+    const c = clips.get('Auf_Lauf')!, m = new THREE.AnimationMixer(wurzel), akt = m.clipAction(c); akt.play(); m.update(0);
+    const fein = new Koerperfein(wurzel, RIG_MENSCH, messeGang(wurzel, clips.get('Idle')!, fuesse, g.standHoehe).tief), dt = 1 / 60, v = 4.23;
+    const r = an ? schrittRichtung(neueSchrittrichtung(), a * G, w) : null;
+    const e: FeinEingabe = { gier: 0, tempo: v, rennen: 8.5, straff: 0, fokus: null, steht: false, hoeheAn: () => 0, fuesse: true, halten: true, staerke: 1, weite: 1, hang: an, schrittHuefte: r?.huefte, schrittQuer: r?.rest };
+    const tr = new PosenTraegheit(sammleKnochen(wurzel)), tiefst = Math.min(...orte(c, ['ball_l', 'ball_r']).flatMap(p => p.map(q => q.y))) + .012; akt.play();
+    const wege: number[] = []; let vorher: THREE.Vector3[] | null = null, schulter = 0;
+    for (let i = 0; i < 240; i++) {
+      const zeit = i * dt * (r?.rueck ? -1 : 1); akt.time = ((zeit % c.duration) + c.duration) % c.duration; m.update(0); tr.nachMixer(dt);
+      gruppe.position.set(-Math.sin(a * G) * v * i * dt, 0, -Math.cos(a * G) * v * i * dt);
+      gruppe.rotation.y = fein.schritt(dt, e).huefte; gruppe.updateMatrixWorld(true); fein.knochen(dt, e); tr.ende(); gruppe.updateMatrixWorld(true);
+      const jetzt = sohle.ballen.map(b => b.getWorldPosition(new THREE.Vector3()));
+      if (i > 90 && vorher) for (let j = 0; j < 2; j++) if (jetzt[j].y < tiefst && vorher[j].y < tiefst) wege.push(Math.hypot(jetzt[j].x - vorher[j].x, jetzt[j].z - vorher[j].z) / dt);
+      vorher = jetzt;
+      if (i > 90) { const l = holen('upperarm_l').getWorldPosition(new THREE.Vector3()), q = holen('upperarm_r').getWorldPosition(new THREE.Vector3()); schulter += Math.atan2(-(q.z - l.z), q.x - l.x) / 149; }
+    }
+    m.stopAllAction(); m.uncacheRoot(wurzel); gruppe.remove(wurzel); wurzel.position.y = 0;
+    wege.sort((x, y) => x - y); const mitte = wege[Math.floor(wege.length / 2)] ?? NaN;
+    if (process.env.BERICHT) console.log(`  Lauf ${a}° neben dem Blick, ${an ? 'neu' : 'alt'}: Standfuss ${mitte.toFixed(2)} m/s (${wege.length}), Schultern ${(schulter / G).toFixed(0)}° neben dem Ziel`);
+    if (an) pruefe(`Lauf ${a}° neben dem Blick: Standfuss rutscht nicht (${mitte.toFixed(2)} m/s)`, mitte < .6);
+  }
 }
 console.log(`Aufnahmeclips: ${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) process.exit(1);

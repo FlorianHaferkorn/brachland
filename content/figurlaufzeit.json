@@ -4,6 +4,7 @@
     "standard": 0.2,
     "gang": 0.25,
     "hutHieb": 0.1,
+    "laufHiebBeine": 0.24,
     "kette": 0.12,
     "hiebHut": 0.25,
     "abbruch": 0.12,
@@ -121,6 +122,14 @@
     "clipFlug": "Koerper_Sprung_Flug",
     "fallAb": 0.15,
     "warum": "D461. Nach dem Absprung der Regel einmal der Abdruck (0,33 s), dann die Flughaltung bis zum Aufsetzen; danach die Landung (landung). fallAb: Über eine Kante ohne Absprung kommt die Flughaltung erst nach 0,15 s in der Luft (11 cm Fall) — ein Absatz ist kein Flug. Benannte Abweichung (D398): Die Regel hebt im Bild des Tastendrucks ab, der Abdruck läuft, während die Figur schon steigt; ein echtes Beugen und Strecken am Boden (0,2–0,3 s) hiesse den Sprung verzögern (Spielwert). Übergang: uebergang.luft."
+  },
+  "schrittrichtung": {
+    "huefteMaxGrad": 65,
+    "rueckAbGrad": 105,
+    "spielGrad": 8,
+    "rumpfAnteil": 0.85,
+    "halbwert": 0.07,
+    "warum": "D1333, nur ?aufnahmen=1 mit Blick auf ein Ziel. Seitwaerts dreht ein Mensch bei Lauftempo die Huefte in die Laufrichtung und haelt Schultern und Blick beim Gegner; den Rest setzen die Fuesse quer. Rueckwaerts laeuft der Schritt umgekehrt. 4,2 m/s rueckwaerts sind fuer Trainierte moeglich, das Tempo ist ein bestehender Spielwert."
   },
   "wenden": {
     "an": true,
