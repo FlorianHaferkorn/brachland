@@ -1057,7 +1057,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         || (biom !== 'wasser' && grastiefe(x, z) <= 0.02 && (rain !== undefined || !aufWeg(x, z))));
       // D285: Mit Foto-Büscheln (`?gras=3`) tragen Siedlungen Hausgärten und Rasen statt kahlem Grund (Dorf-Prüfbild).
       let d = (foto && biom === 'siedlung') ? (nurWiesenbereich ? .86 : .75) : DICHTE[biom] ?? 0;
-      let wuchshoehe = HOEHE[biom] ?? 0, hofduerre = 0;
+      let wuchshoehe = HOEHE[biom] ?? 0, hofduerre = 0, lichter = 0, bewachsen = 1;
       if (HOFNARBE_AN && wiesenbild && biom === 'siedlung') {
         // D743: Seit dem Zusammenbruch mäht hier niemand. Gepflegt bleibt nur der Umkreis bewohnter Orte.
         const aufgabe = strassenwuchs?.aufgabeFuer(undefined, x, z) ?? 1;
@@ -1146,7 +1146,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
           // Auf der Fahrbahn wurzeln Horste nur im aufgebrochenen Rand. Hinter dem
           // Bankett geht die standortgebundene Belegung in das vorhandene Biom über.
           const kante = 1 - THREE.MathUtils.smoothstep(saum.rand, .75, 4.5);
-          d = THREE.MathUtils.lerp(d, saum.gras, kante);
+          d = THREE.MathUtils.lerp(d, saum.gras, kante); bewachsen *= THREE.MathUtils.lerp(1, saum.gras, kante);
           wuchshoehe = THREE.MathUtils.lerp(wuchshoehe, .12 + .38 * saum.gras, kante);
         }
         const boeschung = ufer ? 1 - THREE.MathUtils.smoothstep(uferAbstand, kern2, 1) : 0;
@@ -1154,7 +1154,8 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         // und steile Rutschflächen behalten ihren bisherigen Auslauf.
         const wiesenhang = wiesenfaecher && (biom === 'wiese' || biom === 'gebuesch' || biom === 'wald') ? .68 : 0;
         const hang = Math.max(boeschung, wiesenhang);
-        d *= 1 - THREE.MathUtils.smoothstep(steigung, 0.6 + .22 * hang, 0.9 + .32 * hang);
+        const halt = 1 - THREE.MathUtils.smoothstep(steigung, 0.6 + .22 * hang, 0.9 + .32 * hang);
+        d *= halt; bewachsen *= halt;
         if (uferwiese) d = Math.min(1, d * (1 + .85 * boeschung));
       }
       if (wiesenbild && d > 0) {
@@ -1181,7 +1182,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
             trocken = THREE.MathUtils.clamp((.62 * trocken + .44 * sonnhang) * (1 - nass), 0, 1);
             const narbe = .25 + .47 * bestand + .21 * nass - .11 * trocken;
             wuchshoehe = THREE.MathUtils.lerp(.17 + .14 * bestand, narbe, freiWachsend);
-            d *= .90 + .10 * bestand - .18 * sonnhang * trocken;
+            d *= .90 + .10 * bestand - .18 * sonnhang * trocken; lichter = .12 * sonnhang * trocken;
           }
         }
       }
@@ -1218,6 +1219,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
           const senke = THREE.MathUtils.smoothstep(-hub, .015, .22) * freiAmRand;
           const torf = biom === 'moor';
           const guenstig = torf ? ruecken : senke, karg = torf ? senke : ruecken;
+          lichter += .07 * karg;
           d = Math.min(1, d * (1 + .26 * guenstig - (torf ? .53 : .16) * karg));
           wuchshoehe += guenstig * .55 * ((torf ? .73 : .83) - wuchshoehe)
             - karg * (torf ? .65 : .41) * wuchshoehe;
@@ -1245,7 +1247,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
           const siedlung = brache * (rain.kies ? .71 : 1)
             * (.075 + .90 * insel + zwischen * (.69 - .68 * insel));
           const aufwuchs = THREE.MathUtils.lerp(siedlung, 1, aussen);
-          d *= aufwuchs;
+          d *= aufwuchs; bewachsen *= aufwuchs;
           wuchshoehe = THREE.MathUtils.lerp(.11 + .63 * siedlung * (.72 + .28 * narbe), wuchshoehe, aussen);
           hf = .45 + .55 * aufwuchs;
         } else if (saum && saum.rand <= 1.5) hf = (.42 + .48 * saum.gras) * (WEGSAUM_AN ? .62 + .50 * Math.max(saum.aufgabe, THREE.MathUtils.smoothstep(saum.rand, .1, .9)) : 1);
@@ -1255,9 +1257,9 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
           || feld.wasserTiefe(x, z + 2) > 0.02 || feld.wasserTiefe(x, z - 2) > 0.02) hf = 0.7;
       }
       if (berg && d > 0 && biom === 'wiese' && !imHof) {
-        // Ungemäht steht die Narbe geschlossen; hoch und niedrig wechseln in Zügen quer zum Hang.
-        d = Math.max(d, .94);
-        wuchshoehe = Math.min(.92, (wuchshoehe + .10) * (.90 + .75 * wuchszug(x, z)));
+        // Ungemäht steht die Narbe geschlossen, auf trockenen Rücken und Südhängen etwas lichter; Radspuren, Steilhänge und Straßenränder behalten ihre Lücken. Hoch und niedrig wechseln in Zügen quer zum Hang.
+        d = Math.max(d, (.94 - lichter) * bewachsen);
+        wuchshoehe = THREE.MathUtils.lerp(wuchshoehe, Math.min(.92, (wuchshoehe + .10) * (.90 + .75 * wuchszug(x, z))), bewachsen);
       }
       // D1436: Am Torfstadel gilt allein sein Bestand. In den Spuren zieht der Höhenfaktor die Halme unter den Boden, das 1-m-Raster trennt sie sonst nicht.
       const torf = torfwuchs(x, z);
