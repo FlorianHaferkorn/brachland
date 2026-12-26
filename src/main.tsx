@@ -922,7 +922,8 @@ function App() {
    */
   const ortsmarken = useMemo(
     () => (welt
-      ? [...HIESIGE_ORTE, ...figurOrte, ...(ENDORT ? [ENDORT] : [])].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends }))
+      ? [...HIESIGE_ORTE, ...figurOrte, ...(ENDORT ? [ENDORT] : [])].map(o => ({ id: o.id, art: o.art, ort: nachMetern(o.ort, welt.bbox), figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends,
+        abendweg: o.abendweg?.map(p => nachMetern(p, welt.bbox)) }))
       : []),
     [welt, figurOrte],
   );

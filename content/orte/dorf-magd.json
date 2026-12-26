@@ -14,5 +14,11 @@
     "hose": "#6a7a6a"
   },
   "textAbend": "Sie hat den ganzen Tag geschmeckt, ob das Wasser anders ist. Jetzt trinkt sie etwas anderes. Gegenüber vom Wirtshaus führt die Zufahrt zum Saal. Dort am Pfahl mit dem Querholz können Sie rasten.",
-  "abends": "dorf-wirt"
+  "abends": "dorf-wirt",
+  "abendweg": [
+    [47.7383787, 12.0897658],
+    [47.7384326, 12.0898727],
+    [47.7389536, 12.0906473],
+    [47.7389536, 12.0907007]
+  ]
 }

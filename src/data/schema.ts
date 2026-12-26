@@ -433,6 +433,8 @@ export const Ort = z.object({
    * gehen nur die, die nah genug wohnen. `validate` prüft Ziel, Region und Weglänge.
    */
   abends: z.string().optional(),
+  /** Zwischenpunkte zum Abendziel (Breite, Länge), auch auf dem Rückweg. */
+  abendweg: z.array(z.tuple([z.number(), z.number()])).optional(),
 });
 export type Ort = z.infer<typeof Ort>;
 
@@ -609,6 +611,8 @@ export const Geleit = z.object({
   abschied: Satz, ruf: Satz, abbruch: Satz,
   /** Erst nach diesem Merker im eigenen Gedächtnis (D870). Ohne ihn: sobald der Auftrag des Stücks angenommen und nichts entschieden ist. */
   nachMerker: z.string().optional(),
+  /** Bis zu diesem Wegmeter bleibt der Vorausgehende auf der Spur, etwa über einen Steg. */
+  einspurigBis: z.number().nonnegative().optional(),
   /**
    * Auf gleicher Höhe neben dem Spieler statt voraus (D870), `abstand` Meter seitlich. Nach `beiMeter` hält sie sich auf
    * der Seite, die von `meidet` abgewandt ist; davor auf der ihm zugewandten.
@@ -653,6 +657,8 @@ export const Stueck = z.object({
    * Quelle für Orte (D866). `text`: was er dort vor der Entscheidung sagt; wer ein Gespräch hat, braucht keinen.
    */
   plaetze: z.record(z.string(), z.object({ platz: z.string(), text: z.string().max(400).optional(),
+    /** Meter beim Herantreten in Blickrichtung. Am Ufer bleibt der Schritt kurz. */
+    tritt: z.number().nonnegative(),
     /** D868: Platz am Tag, an dem der Gereinigte nachgekommen ist. Von dort tritt er bis auf `vertraut` an den Wolf heran. */
     beimWolf: z.string().optional(),
     /** D878: Ab `ab` geht er zu diesem Platz und ist dort im Haus, ab `bis` kommt er zurück. Anteile des Tages. */

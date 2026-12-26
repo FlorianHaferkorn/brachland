@@ -49,12 +49,12 @@
       "blick": 130
     },
     "schuppen": {
-      "wo": "Vor dem Unterstand am Talweg",
+      "wo": "Am Unterstand, neben dem Gartenzaun",
       "ort": [
-        47.732272,
-        12.081412
+        47.73224,
+        12.0814786
       ],
-      "blick": 180
+      "blick": 90
     },
     "drueben": {
       "wo": "am Bach, auf der Seite zur Mulde",
@@ -92,11 +92,11 @@
       "punkte": [
         [
           47.732805,
-          12.080716
+          12.0807166
         ],
         [
-          47.732763,
-          12.080732
+          47.7327633,
+          12.0807329
         ],
         [
           47.732744,
@@ -133,6 +133,24 @@
           12.080378
         ]
       ]
+    },
+    {
+      "von": "bach",
+      "nach": "drueben",
+      "punkte": [
+        [
+          47.732805,
+          12.0807166
+        ],
+        [
+          47.7327633,
+          12.0807329
+        ],
+        [
+          47.7327624,
+          12.0806759
+        ]
+      ]
     }
   ],
   "ablaeufe": [
@@ -163,7 +181,7 @@
           ]
         },
         {
-          "ab": 0.32,
+          "ab": 0.44,
           "stationen": [
             {
               "platz": "schuppen",
@@ -172,7 +190,7 @@
           ]
         },
         {
-          "ab": 0.76,
+          "ab": 0.64,
           "stationen": [
             {
               "platz": "oberhalb",

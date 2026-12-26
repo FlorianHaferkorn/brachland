@@ -6,6 +6,7 @@
  * Waffe gezogen ist; gelesen wird beim Ansprechen und einmal je Sekunde für Bemerkungen. Ohne three.js und React.
  */
 import type { Bewohner, Taetigkeit } from '../data/schema.js';
+import type { Platzwechsel } from './nachlauf.js';
 import { zuTagesbeginn, type Augenblick } from './bedingungen.js';
 import { ablaufVon, aufenthalt, baueFahrplan, gehtHeim, type Aufenthalt, type Fahrplan, type Punkt } from './tageslauf.js';
 import { TAG_SEKUNDEN, type Spieluhr } from './uhr.js';
@@ -36,6 +37,7 @@ export interface Gang {
   jetzt(jetztMs: number): Aufenthalt;
   /** Geht er gerade ins Haus oder ist schon darin (D876)? */
   heim?(jetztMs: number): boolean;
+  wechsel?: Platzwechsel;
 }
 
 export class Tagesgang implements Gang {

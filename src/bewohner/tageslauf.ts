@@ -17,7 +17,7 @@ interface Abschnitt {
   /** Platz, an dem er steht, oder zu dem er geht. */
   platz: string;
   blick?: number;
-  strecke?: { punkte: readonly Punkt[]; meter: readonly number[] };
+  strecke?: Strecke;
 }
 export interface Fahrplan { ablauf: string; abschnitte: readonly Abschnitt[] }
 export interface Aufenthalt {
@@ -34,6 +34,28 @@ export interface Aufenthalt {
 }
 
 const abstand = (a: Punkt, b: Punkt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+export interface Strecke { punkte: readonly Punkt[]; meter: readonly number[] }
+
+/** Weglänge in der Laufebene, wie die Schrittweite in tagesfigur.ts. */
+export function fussweg(punkte: readonly Punkt[]): Strecke {
+  const meter = [0];
+  for (let i = 1; i < punkte.length; i++) meter.push(meter[i - 1] + abstand(punkte[i - 1], punkte[i]));
+  return { punkte, meter };
+}
+
+/** D177. Die Gäste stehen vor dem Wirt im Halbkreis. Auch der Rückweg folgt allen Knicken. */
+export function zumWirt(heim: Punkt, knicke: readonly Punkt[], wirt: Punkt, blick: number, gast: number, anzahl: number): Strecke {
+  const w = blick * Math.PI / 180 + (gast - (anzahl - 1) / 2) * .55;
+  return fussweg([heim, ...knicke, [wirt[0] - Math.sin(w) * 3.2, wirt[1] - Math.cos(w) * 3.2]]);
+}
+
+export function aufStrecke({ punkte, meter: m }: Strecke, weit: number) {
+  let i = 1;
+  while (i < m.length - 1 && m[i] < weit) i++;
+  const [ax, az] = punkte[i - 1], [bx, bz] = punkte[i], t = (weit - m[i - 1]) / (m[i] - m[i - 1] || 1);
+  return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, drehung: Math.atan2(-(bx - ax), -(bz - az)) };
+}
 
 export const ablaufVon = (b: Bewohner, a: Augenblick) => b.ablaeufe.find(x => alleGelten(x.wenn, a)) ?? b.ablaeufe.at(-1)!;
 
@@ -83,12 +105,11 @@ export function baueFahrplan(b: Bewohner, ablauf: Bewohner['ablaeufe'][number], 
     const stationen = bloecke[block].stationen, st = stationen[nr % stationen.length];
     nr++;
     if (st.platz !== platz) {
-      const punkte = wegZwischen(b, platz, st.platz, meter), wege = [0];
-      for (let i = 1; i < punkte.length; i++) wege.push(wege[i - 1] + abstand(punkte[i - 1], punkte[i]));
-      const dauer = wege.at(-1)! / (last === 'voll' ? b.tempo.beladen : b.tempo.leer);
+      const strecke = fussweg(wegZwischen(b, platz, st.platz, meter));
+      const dauer = strecke.meter.at(-1)! / (last === 'voll' ? b.tempo.beladen : b.tempo.leer);
       // Kein Gang mehr, der erst nach dem Ende des Blocks ankäme: Sie bleibt, wo sie ist.
       if (nr > 1 && dauer > bisBlockende()) { steh('stehen', last, Math.max(1e-3, bisBlockende())); continue; }
-      roh.push({ von: s, bis: s + dauer, tut: 'gehen', last, platz: st.platz, strecke: { punkte, meter: wege } });
+      roh.push({ von: s, bis: s + dauer, tut: 'gehen', last, platz: st.platz, strecke });
       s += dauer; platz = st.platz;
     }
     const dauer = stationen.length === 1 ? bisBlockende() : st.dauer ?? 10;
@@ -119,11 +140,7 @@ export function aufenthalt(b: Bewohner, f: Fahrplan, sekunde: number, meter: (ll
     const [x, z] = meter(b.plaetze[a.platz].ort);
     return { x, z, drehung: (a.blick ?? 0) * BLICK, tut: a.tut, last: a.last, platz: a.platz, tempo: 0 };
   }
-  const { punkte, meter: m } = a.strecke, gesamt = m.at(-1)!;
+  const gesamt = a.strecke.meter.at(-1)!;
   const weit = Math.min(gesamt, (s - a.von) / (a.bis - a.von) * gesamt);
-  let i = 1;
-  while (i < m.length - 1 && m[i] < weit) i++;
-  const [ax, az] = punkte[i - 1], [bx, bz] = punkte[i], t = (weit - m[i - 1]) / (m[i] - m[i - 1] || 1);
-  return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, drehung: Math.atan2(-(bx - ax), -(bz - az)),
-    tut: 'gehen', last: a.last, platz: a.platz, tempo: gesamt / (a.bis - a.von) };
+  return { ...aufStrecke(a.strecke, weit), tut: 'gehen', last: a.last, platz: a.platz, tempo: gesamt / (a.bis - a.von) };
 }

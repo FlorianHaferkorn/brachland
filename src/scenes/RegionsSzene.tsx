@@ -31,8 +31,8 @@ import { uferlicht } from '../world/uferlicht.js';
 import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
 import { baueSpuren, Spurkontext, Spurzeichnung } from './Fussspuren.js';
 import { fusslagen, modelltritte, spursonne } from '../spiel/fussspuren.js';
-import { Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
-import { aufSteg } from '../world/bachsteg.js';
+import { Bachsteg, Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
+import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
 import { offenerFund } from '../spiel/fundstelle.js';
@@ -61,6 +61,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
          hoeheAufFlaeche, spiegelAufFlaeche, aufsatzboden, type HoehenFeld, type Kachel } from '../world/lod.js';
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
+import { aufStrecke, zumWirt, type Strecke } from '../bewohner/tageslauf.js';
 import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
 import { Gespraechsbild } from './Gespraechsbild.js';
 import { Gespraechskamera, GESPRAECHSNAH_AN } from './Gespraechskamera.js';
@@ -3057,8 +3058,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   tag?: Bewohnergang;
   /** Meldet die Weltlage der Figur (D178) — für das Ansprechen. */
   melde?: (x: number, z: number) => void;
-  /** Tagesroutine (D177): Weltpunkt, zu dem der Bewohner geht, solange `unterwegs`. */
-  ausflug?: [number, number];
+  /** Tagesroutine (D177): Fußweg zum Wirt, solange `unterwegs`. */
+  ausflug?: Strecke;
   unterwegs?: boolean;
   /** Die Sprechtafel wandert mit der Figur und bleibt zur Kamera gewandt. */
   marke: THREE.SpriteMaterial;
@@ -3185,31 +3186,36 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
       if (d > WINK_AB * 2) gewinkt.current = false;
 
-      // Tagesroutine (D177): Anteil des Weges zum Ausflugsziel, 0 = zu Hause, 1 = dort.
+      // Tagesroutine (D177): zurückgelegte Meter auf dem Weg zum Wirt.
       const aus = ausflugRef.current;
       if (ausflug && g.parent) {
         const heim = g.parent.getWorldPosition(new THREE.Vector3());
-        const dx = ausflug[0] - heim.x, dz = ausflug[1] - heim.z, weite = Math.hypot(dx, dz) || 1;
-        const soll = unterwegs ? 1 : 0;
-        if (aus.t !== soll) {
+        const weite = ausflug.meter.at(-1)!;
+        const soll = unterwegs ? weite : 0;
+        if (aus.t !== soll && w.t === 0) {
           const alt = aus.t;
-          aus.t += Math.sign(soll - aus.t) * Math.min(Math.abs(soll - aus.t), MENSCH_TEMPO * EILE * dt / weite);
+          aus.t += Math.sign(soll - aus.t) * Math.min(Math.abs(soll - aus.t), MENSCH_TEMPO * EILE * dt);
           if (!w.winkt && clips.aktiv !== clips.walk) wechsle(clips.walk, 0.3);
           if (wurzelY.current === null) wurzelY.current = heim.y;
-          const x = dx * aus.t, z = dz * aus.t;
-          g.position.set(x, hoeheAn(heim.x + x, heim.z + z) - wurzelY.current, z);
-          g.rotation.y = Math.atan2(-(dx * Math.sign(aus.t - alt)), -(dz * Math.sign(aus.t - alt)));
+          const p = aufStrecke(ausflug, aus.t);
+          g.position.set(p.x - heim.x, hoeheAn(p.x, p.z) - wurzelY.current, p.z - heim.z);
+          g.rotation.y = p.drehung + (aus.t < alt ? Math.PI : 0);
           if (aus.t === soll && !w.winkt) {
             wechsle(clips.idle, 0.4);
             if (soll === 0) g.rotation.y = THREE.MathUtils.degToRad(blick);
           }
-        } else if (aus.t === 1 && !w.winkt) {
+        } else if (aus.t === weite && !w.winkt) {
           // Dort angekommen: zum Wirt gedreht, ruhig stehen.
           if (clips.aktiv === clips.walk) wechsle(clips.ruhig, 0.4);
         }
       }
       // Wegstück: stehen (Pause) → gehen → stehen, das Winken hält an.
-      if (!w.winkt && aus.t === 0) {
+      // Vor dem Aufbruch vom kurzen Gang zurück zum Start, sonst springt die Figur quer zum Abendweg.
+      if (ausflug && unterwegs && w.t > 0 && !w.winkt) {
+        w.richtung = -1; w.pause = 0;
+        if (clips.aktiv !== clips.walk) wechsle(clips.walk, 0.3);
+      }
+      if (!w.winkt && aus.t === 0 && !(ausflug && unterwegs && w.t === 0)) {
         if (w.pause > 0) {
           w.pause -= dt;
           if (w.pause <= 0 && gang > 0) wechsle(clips.walk, 0.3);
@@ -3294,6 +3300,7 @@ export interface Ortsmarke {
   farben?: Partial<Record<RollenSlot, string>>;
   /** Tagesroutine (D177/D375): ID des Orts, zu dem der Bewohner abends geht. */
   abends?: string;
+  abendweg?: [number, number][];
 }
 
 /**
@@ -4178,18 +4185,16 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf }: {
   const lage = useRef(new Map<string, [number, number]>());
   // D177, Tagesroutine: Abends (Abendrot bis vor der Dämmerung) gehen Bewohner ins Wirtshaus und
   // stehen im Halbkreis vor dem Tresen; morgens gehen sie zurück. Wer geht und wohin, steht seit
-  // D375 im Ort (`abends`) statt im Namen — die Enklave liegt über die Terrasse verteilt, und der
-  // Weg ist eine Gerade: Die Wache am Abstieg und der Förster bleiben, wo sie sind.
+  // D375 im Ort (`abends`), seit D1494 mit dem Fußweg um die Häuser.
   const abends = tageszeit >= 0.74 || tageszeit < 0.2;
-  const abendZiel = (o: Ortsmarke): [number, number] | undefined => {
+  const abendZiel = (o: Ortsmarke): Strecke | undefined => {
     const wirt = o.abends ? orte.find(z => z.id === o.abends) : undefined;
     if (!wirt) return undefined;
     const gaeste = orte.filter(g => g.abends === wirt.id && g.figur);
     const i = gaeste.indexOf(o);
     if (i < 0) return undefined;
-    const w = THREE.MathUtils.degToRad(wirt.blick ?? 0) + (i - (gaeste.length - 1) / 2) * 0.55;
-    // Vor dem Wirt, 3 m in seiner Blickrichtung, im Bogen verteilt.
-    return [wirt.position[0] - Math.sin(w) * 3.2, wirt.position[2] - Math.cos(w) * 3.2];
+    return zumWirt([o.position[0], o.position[2]], o.abendweg ?? [],
+      [wirt.position[0], wirt.position[2]], wirt.blick ?? 0, i, gaeste.length);
   };
 
   useSpielbild(() => {
@@ -7224,7 +7229,7 @@ export interface RegionsSzeneProps {
   onFund?: (id: string) => void;
   /** Zufluchten und Bewohner in Weltkoordinaten (x, z). */
   orte?: { id: string; art: OrtsArt; ort: [number, number]; figur?: string; blick?: number;
-           gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string; tag?: Bewohnergang }[];
+           gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string; abendweg?: [number, number][]; tag?: Bewohnergang }[];
   /** ID des nächsten Ortes in Reichweite, oder null. Nur bei Wechsel gerufen. */
   onOrtNah?: (id: string | null) => void;
   /** Persistierter, nach erfolgreicher Rast veröffentlichter Wert. Nur die Spielprobe liest ihn. */
@@ -7672,7 +7677,7 @@ export function RegionsSzene({
 
   const ortsmarken = useMemo<Ortsmarke[]>(
     () => (orte ?? []).map(o => ({
-      id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends, tag: o.tag,
+      id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends, abendweg: o.abendweg, tag: o.tag,
       position: [o.ort[0], hoeheAufFlaeche(feld, o.ort[0], o.ort[1]), o.ort[1]],
     })),
     [orte, feld],
@@ -7801,6 +7806,7 @@ export function RegionsSzene({
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden
             ? freieKampfBewegung.current : null} />
       )}
+      {stegAmUnterstand(regionsinhalt?.id, BEWOHNER_AN) && <Bachsteg feld={feld} />}
       {eimer && <Suspense fallback={null}><Stuecksachen feld={feld} orte={funde} /></Suspense>}
       {bachplatz && <Suspense fallback={null}><Bachplatz feld={feld} platz={bachplatz} ziel={ref} /></Suspense>}
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}

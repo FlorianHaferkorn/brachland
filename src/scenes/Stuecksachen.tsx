@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ladeBild } from '../world/bildspeicher.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
-import { bohle, flachstein, legeSteg, stegLagen, steingrau } from '../world/bachsteg.js';
+import { legeSteg, stegTeile, steingrau } from '../world/bachsteg.js';
 import { Spurkontext, useSpurauflage } from './Fussspuren.js';
 import SPUREN from '../../content/fussspuren.json';
 import { indiziere, trittflaeche, trittnetz } from '../world/trittflaeche.js';
@@ -32,7 +32,7 @@ const SCHUH = [[0, .055, .042, .075], [0, -.085, .032, .04]];
 export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly Fundort[] }) {
   const { scene: hase } = useGLTF('/creatures/firnhase.glb');
   const mitSpuren = !!useContext(Spurkontext);
-  const { gruppe, tritt, entsorge, probe } = useMemo(() => {
+  const { gruppe, entsorge, probe } = useMemo(() => {
     let probe;
     const gruppe = new THREE.Group(), weg: { dispose(): void }[] = [];
     const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
@@ -122,37 +122,45 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
       lege(ring, [[spur.x + s * .9 + c * .4, spur.z + c * .9 - s * .4, 0], [spur.x + s * .86 - c * .4, spur.z + c * .86 + s * .4, 0]]);
       weg.push(nass);
     }
-    // D1080: Bohlen über den Bach auf dem Weg der Magd zum Schuppen.
-    const tritt: THREE.BufferGeometry[] = [];
-    if (am) {
-      const stoff = (name: string, farbe: string, relief: number) => {
-        const [map, normalMap] = ['farbe', 'normal'].map(art => {
-          const t = ladeBild(`/material/${name}-${art}.webp`);
-          t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-          if (art === 'farbe') t.colorSpace = THREE.SRGBColorSpace;
-          weg.push(t);
-          return t;
-        });
-        const m = new THREE.MeshStandardMaterial({ map, normalMap, color: farbe, vertexColors: true, roughness: .9 });
-        m.normalScale.setScalar(relief);
-        weg.push(m);
-        return m;
-      };
-      const holz = stoff('moderholz', '#e2d3bd', .45), stein = steingrau(stoff('fels', '#c8c2b5', 1)), lagen = stegLagen(boden);
-      const lege = (g: THREE.BufferGeometry, m: THREE.Material, lage: THREE.Matrix4) => {
-        const netz = new THREE.Mesh(g, m);
-        netz.matrixAutoUpdate = false; netz.matrix.copy(lage);
-        netz.castShadow = netz.receiveShadow = true;
-        gruppe.add(netz); weg.push(g);
-        const flaeche = trittnetz(g, lage);
-        tritt.push(flaeche); weg.push(flaeche);
-      };
-      lagen.bohlen.forEach((l, i) => lege(bohle(1080 + i), holz, l));
-      lagen.steine.forEach((l, i) => lege(flachstein(1090 + i, .92, .46, .30), stein, l));
-    }
-    return { gruppe, tritt, probe, entsorge: () => { for (const w of weg) w.dispose(); } };
+    return { gruppe, probe, entsorge: () => { for (const w of weg) w.dispose(); } };
   }, [feld, orte, hase, mitSpuren]);
   useSpurauflage(probe);
+  useEffect(() => entsorge, [entsorge]);
+  return <primitive object={gruppe} />;
+}
+
+/** Die Trittfläche ist unabhängig von Fundstellen und vom Laden der Hasen. */
+export function Bachsteg({ feld }: { feld: HoehenFeld }) {
+  const { gruppe, tritt, entsorge } = useMemo(() => {
+    const gruppe = new THREE.Group(), weg: { dispose(): void }[] = [];
+    const tritt: THREE.BufferGeometry[] = [];
+    const stoff = (name: string, farbe: string, relief: number) => {
+      const [map, normalMap] = ['farbe', 'normal'].map(art => {
+        const t = ladeBild(`/material/${name}-${art}.webp`);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+        if (art === 'farbe') t.colorSpace = THREE.SRGBColorSpace;
+        weg.push(t);
+        return t;
+      });
+      const m = new THREE.MeshStandardMaterial({ map, normalMap, color: farbe, vertexColors: true, roughness: .9 });
+      m.normalScale.setScalar(relief);
+      weg.push(m);
+      return m;
+    };
+    const holz = stoff('moderholz', '#e2d3bd', .45), stein = steingrau(stoff('fels', '#c8c2b5', 1));
+    const lege = (g: THREE.BufferGeometry, m: THREE.Material, lage: THREE.Matrix4) => {
+      const netz = new THREE.Mesh(g, m);
+      netz.matrixAutoUpdate = false; netz.matrix.copy(lage);
+      netz.castShadow = netz.receiveShadow = true;
+      gruppe.add(netz); weg.push(g);
+      const flaeche = trittnetz(g, lage);
+      tritt.push(flaeche); weg.push(flaeche);
+    };
+    for (const teil of stegTeile((x, z) => hoeheAufFlaeche(feld, x, z))) {
+      lege(teil.netz, teil.holz ? holz : stein, teil.lage);
+    }
+    return { gruppe, tritt, entsorge: () => { for (const w of weg) w.dispose(); } };
+  }, [feld]);
   // Füße, Wolf und Eimer stehen auf den Bohlen, nicht im Bach.
   useLayoutEffect(() => {
     if (!tritt.length) return;

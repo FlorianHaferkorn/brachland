@@ -466,7 +466,7 @@ owns: *.ts, *.tsx
 | `world/bachplatz.ts` | D1081: Bett, Stufen und Schöpfbecken des Bachs am Unterstand, renderfrei (`?stueck=1`). |
 | `world/bachplatzbau.ts` | D1081: Lagen von Stufenblöcken, Kies, Kniesteinen, Durchlass, Zaunrest und Bewuchs, renderfrei. |
 | `scenes/Bachplatz.tsx` | D1081: zeichnet diese Lagen, Platten sind Trittfläche. |
-| `world/bachsteg.ts` | D1080: zwei Bohlen auf Flachsteinen über den Bach, Maße, Lage und Netze (`?stueck=1`). |
+| `world/bachsteg.ts` | D1080: zwei Bohlen auf Flachsteinen über den Bach, Maße, Lage und Netze (`?stueck=1`, seit D1494 auch `?bewohner=1`). |
 | `scenes/Stuecksachen.tsx` | D756: großer Eimer am Becken, drei Hasen und Spuren im Schlamm für „Der Eimer“, statt der Fundsäulen (`?stueck=1`). |
 | `world/lichtung.ts` | D756: Lichtung um den Wolfsposten: Altbäume weichen, Jungwuchs und liegendes Holz bleiben (`?stueck=1`). |
 | `world/kronenzweig.ts` | D755: Laub der dichten Felsmuldenkronen: gewölbtes Licht, Durchlicht, Wind, Schatten (`?kronendicht=1`). |

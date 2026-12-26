@@ -70,12 +70,12 @@ FUNDTEXTE.set(protokoll.id, protokoll);
 export const ORTE = lade(ortRoh, Ort, 'Ort');
 /** D862: Tageslauf, Gespräch und Bemerkungen je Bewohner. Die ID ist die des Orts. */
 export const BEWOHNER = lade(bewohnerRoh, Bewohner, 'Bewohner');
-for (const [id, { platz, text }] of Object.entries(STUECK?.plaetze ?? {})) {
+for (const [id, { platz, text, tritt }] of Object.entries(STUECK?.plaetze ?? {})) {
   // Draußen am Bach gibt es weder Stube noch Wirtshausabend. Derselbe Ort zieht um, niemand steht doppelt (D866).
   const { innen: _innen, abends: _abends, textAbend: _textAbend, ...ort } = ORTE.get(id)!;
   const p = BEWOHNER.get(id)?.plaetze[platz];
   if (!p) throw new Error(`Stück '${STUECK!.id}': Platz '${platz}' fehlt bei '${id}'.`);
-  ORTE.set(id, { ...ort, ort: p.ort, blick: p.blick, ...(text && { text }), gang: 1 });
+  ORTE.set(id, { ...ort, ort: p.ort, blick: p.blick, ...(text && { text }), gang: tritt });
   // Im Stück gelten seine Plätze am Bach, nicht der Tageslauf im Dorf (D1100).
   BEWOHNER.set(id, { ...BEWOHNER.get(id)!, ablaeufe: [] });
 }

@@ -13,5 +13,9 @@
     "oberteil": "#7c6f8c"
   },
   "textAbend": "Sie sitzt am Ofen und zählt die Hasen noch einmal nach, diesmal an den Fingern. „Sechzehn“, sagt sie. „Das kann nicht sein.“",
-  "abends": "dorf-wirt"
+  "abends": "dorf-wirt",
+  "abendweg": [
+    [47.7392411, 12.0910213],
+    [47.7390255, 12.0908076]
+  ]
 }
