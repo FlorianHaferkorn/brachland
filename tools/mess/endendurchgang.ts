@@ -143,7 +143,7 @@ async function oeffne(s: Spielstand | null): Promise<Seite> {
   seite.on('pageerror', (e: Error) => { fehler.push(e.message); melde('SEITENFEHLER ' + e.message); });
   await seite.goto(adresse, { waitUntil: 'domcontentloaded' });
   if (!s) await seite.getByRole('button', { name: 'Aufbrechen', exact: true }).click();
-  await seite.waitForSelector('.weltanzeige [role=meter]', { timeout: 150_000 });
+  await seite.waitForSelector('[aria-label="Zustand der Spielfigur"] [role=meter]', { state: 'attached', timeout: 150_000 });
   return seite;
 }
 const stand = async (seite: Seite): Promise<Spielstand> => (await liesFassungen(seite, [schluessel(1, 'aktuell')]))[0]?.spiel;

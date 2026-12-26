@@ -509,6 +509,9 @@ owns: *.ts, *.tsx
 | `ui/Spielmenue.css` | Gemeinsamer Hintergrund für Feldbuch, Orts-, Reise-, Regenten- und Aufwachdialoge. |
 | `ui/Untertitel.tsx` | D821: die eine Untertitelzeile, nur bei Einstellung `untertitel`. |
 | `ui/Weltoberflaeche.css` | D820: Knöpfe, Tafeln und Meldungen über der Welt in den Farben des Feldbuchs (`brach-*`). |
+| `ui/SchlankeAnzeige.css` | D1440 · Zwei schmale Striche ohne Kasten. |
+| `ui/SchlankeAnzeige.tsx` | D1440 · Schlanke Anzeige für Leben und Ausdauer, Vorgabe (`?schlank=0` zeigt den alten Kasten). |
+| `ui/schlankeSicht.ts` | D1440 · Wann die schlanke Anzeige zu sehen ist. |
 | `ui/Spielerwerte.css` | D712 · Gemeinsame Anzeige für Leben, Ausdauer, Sprint und Beutel. |
 | `ui/Spielerwerte.tsx` | D712 · Leben und Ausdauer in der Welt und im Echtzeitkampf. |
 | `ui/MenueBeutel.tsx` | D712 · Beutelauswahl und Gegenstandswirkung. |

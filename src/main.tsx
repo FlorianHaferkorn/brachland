@@ -20,6 +20,8 @@ import { WEITE_WEIT } from './scenes/sichtweiten.js';
 import { Witterung } from './ui/Witterung.js';
 import { Spielerwerte } from './ui/Spielerwerte.js';
 import './ui/Spielerwerte.css';
+import { SchlankeAnzeige } from './ui/SchlankeAnzeige.js';
+import { SCHLANK } from './ui/schlankeSicht.js';
 import './ui/Weltoberflaeche.css';
 import { Untertitel } from './ui/Untertitel.js';
 import { taktUmwelt } from './ton/umwelt.js';
@@ -2324,7 +2326,11 @@ function App() {
 
           <Witterung naehe={naehe} spur={TECHNIKEN_AN || BUENDEL_AN || FUNDWAFFEN_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
-          {!menuepause && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
+          {!menuepause && SCHLANK && <SchlankeAnzeige weltleben={weltleben} ausdauer={ausdauer} kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}>
+            {FLASCHE_AN && !KAMPFPLATZ && <Sudflasche inhalt={flascheninhalt(stand)} taste={menueWeltFrei || weltKampf ? tastenVon('trinken')[0]?.replace(/^Key/, '') : undefined}
+              onTrinken={menueWeltFrei ? () => trinkeRef.current() : undefined} />}
+          </SchlankeAnzeige>}
+          {!menuepause && !SCHLANK && <Spielerwerte weltleben={weltleben} ausdauer={ausdauer} sprintAktiv={sprintAktiv}
             kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
             beutel={menueWeltFrei ? stand.beutel : undefined} gegenstaende={GEGENSTAENDE}>
             {FLASCHE_AN && !KAMPFPLATZ && <Sudflasche inhalt={flascheninhalt(stand)} taste={menueWeltFrei || weltKampf ? tastenVon('trinken')[0]?.replace(/^Key/, '') : undefined}
