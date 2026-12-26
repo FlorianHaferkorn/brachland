@@ -15,9 +15,10 @@ import { bindeHeldEditor } from './heldEditorEingabe.js';
 import { heldVorschauKamera, type HeldAnsicht } from './heldVorschauKamera.js';
 import { fokussiereSpielfeld } from './menueSchalter.js';
 import {
-  HAARNAMEN, bartMoeglich, frisuren, gezeigteFrisur, HAARFARBEN, KLEIDNAMEN, STANDARD_HELD, gestaltPfad, HELD_CLIPS, legeGestaltAn,
+  haarname, bartMoeglich, frisuren, gezeigteFrisur, HAARFARBEN, KLEIDNAMEN, STANDARD_HELD, gestaltPfad, HELD_CLIPS, legeGestaltAn, bereiteSkelett,
   type HeldWahl, type Geschlecht, type Kleid, type Haar,
 } from '../spieler/held.js';
+import { haltungFuer } from '../spieler/koerpermass.js';
 
 function VorschauKamera({ ansicht }: { ansicht: HeldAnsicht }) {
   const zuletzt = useRef<{ ansicht: HeldAnsicht; aspekt: number }>(null);
@@ -39,8 +40,9 @@ function VorschauKamera({ ansicht }: { ansicht: HeldAnsicht }) {
 function Vorschau({ wahl, dreh }: { wahl: HeldWahl; dreh: React.RefObject<number> }) {
   const { scene } = useGLTF(gestaltPfad(wahl));
   useBilderBereit(scene);
-  const { animations } = useGLTF(HELD_CLIPS);
-  const figur = useMemo(() => klonSkelett(scene), [scene]);
+  const bank = useGLTF(HELD_CLIPS).animations;
+  const figur = useMemo(() => bereiteSkelett(klonSkelett(scene), wahl.koerper), [scene, wahl.koerper]);
+  const animations = useMemo(() => haltungFuer(bank, figur, wahl.koerper), [bank, figur, wahl.koerper]);
   const mixer = useMemo(() => new THREE.AnimationMixer(figur), [figur]);
   useEffect(() => {
     // D176, Posenblick: `?held=editor&clip=Klinge_U_A&t=0.25` hält einen Clip an einer Stelle an —
@@ -69,6 +71,8 @@ const knopf = (an: boolean): React.CSSProperties => ({
 });
 const zeile: React.CSSProperties = { display: 'grid', gap: 6, alignItems: 'center' };
 const HAUT_SCHRITT = 0.01;
+/** D1355: Die Stoffe der feinen Figuren sind dunkler als die alten, bei 1 stand die Figur schwarz vor dem Hintergrund. */
+const BELICHTUNG = 2.4;
 const titel: React.CSSProperties = { font: '11px system-ui, sans-serif', letterSpacing: 1, color: '#9b937f', textTransform: 'uppercase', marginTop: 10 };
 
 export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | null; onFertig: (w: HeldWahl) => void;
@@ -130,7 +134,7 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
         onPointerUp={() => { ziehen.current = null; }}
         onPointerLeave={() => { ziehen.current = null; }}
       >
-        <Canvas dpr={[1, 2]} shadows>
+        <Canvas dpr={[1, 2]} shadows gl={{ toneMappingExposure: BELICHTUNG }}>
           <VorschauKamera ansicht={ansicht} />
           <color attach="background" args={['#202622']} />
           <hemisphereLight args={['#e3e5e3', '#77716a', 1.05]} />
@@ -180,7 +184,7 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
         <div style={titel}>Frisur</div>
         <div style={zeile}>
           {frisuren(w).map(h => (
-            <button key={h} aria-pressed={traegt.haar === h} style={knopf(traegt.haar === h)} onClick={() => setze('haar', h as Haar)}>{HAARNAMEN[h]}</button>))}
+            <button key={h} aria-pressed={traegt.haar === h} style={knopf(traegt.haar === h)} onClick={() => setze('haar', h as Haar)}>{haarname(h, w)}</button>))}
           {bartMoeglich(w) && <button aria-pressed={w.bart} style={knopf(w.bart)} onClick={() => setze('bart', !w.bart)}>Bart</button>}
         </div>
         <div style={titel}>Haarfarbe</div>

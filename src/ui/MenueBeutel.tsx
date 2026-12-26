@@ -30,23 +30,18 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
   const schmiede = ' Auch bei der Schmiedin für Waffenaufwertungen.';
   switch (w.art) {
     case 'heilung': return {
-      wirkung: `Heilt bis zu ${prozent(w.anteil)} der maximalen KP.`,
-      kontext: 'Im Rundenkampf für den aktiven, verletzten Gefährten. Kostet einen Zug.'
-        + (g.id === 'harzverband' ? schmiede : ''),
+      wirkung: `Heilt bis zu ${prozent(w.anteil)} des vollen Lebens.`,
+      kontext: 'Für Sie, außerhalb des Kampfs.' + (g.id === 'kraeutersud' ? ' Ist die Sudflasche leer, trinken Sie ihn auch im Kampf.' : g.id === 'harzverband' ? schmiede : ''),
     };
     case 'wiederbelebung': return g.id === 'herzfunke'
       ? { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' }
       : { wirkung: 'Rückholmittel.' };
     case 'reinigung': return {
-      wirkung: 'Entfernt Befall im Rundenkampf.',
-      kontext: 'Für den aktiven, befallenen Gefährten.'
-        + (g.id === 'reinkultur' ? ' Auch Voraussetzung für den Markengriff an Verhärteten.' : ''),
+      wirkung: 'Verdrängt den Befall.',
+      kontext: g.id === 'reinkultur' ? 'Voraussetzung für den Markengriff an Verhärteten.' : undefined,
     };
-    case 'fanghilfe': return {
-      wirkung: `Erhöht die Fangchance um bis zu ${zahlenFormat.format(w.bonus * 100)} Prozentpunkte.`,
-      kontext: 'Beim Fangen während der Regentenvorbereitung.',
-    };
-    case 'fokus': return { wirkung: `Füllt bis zu ${w.punkte} Fokus auf.`, kontext: 'Im Rundenkampf für den aktiven Gefährten mit fehlendem Fokus.' };
+    // Fanghilfen und Fokus wirkten nur im Rundenkampf (D1363, G-205).
+    case 'fanghilfe': case 'fokus': return { wirkung: 'Zurzeit ohne Verwendung.' };
     case 'komponente': return { wirkung: 'Teil eines Reinkultursatzes.', kontext: 'Am zugehörigen Regentenort' };
     // Stufe 4 (Kernschlacke) nimmt die Schmiedin noch nicht.
     case 'material': return w.stufe < 4
@@ -105,10 +100,10 @@ function passeDetailzeilenAn(detail: HTMLElement, rahmen: HTMLDivElement) {
   detail.scrollTop = amEnde ? detail.scrollHeight : scroll;
 }
 
-/** D902: Heilmittel direkt aus dem Beutel, `?flasche=1`. */
+/** D902: Heilmittel direkt aus dem Beutel, `?flasche=0` schaltet ab. */
 export interface Heilmittelgriff { /** Anteil am vollen Leben, 0…1. */ leben: number; nimm: (id: string) => void }
 
-/** D907: ein Kraut in die volle Flasche geben, `?flasche=1`. `lage` ist `null`, wo es nichts zu tun gibt. */
+/** D907: ein Kraut in die volle Flasche geben, `?flasche=0` schaltet ab. `lage` ist `null`, wo es nichts zu tun gibt. */
 export interface Krautgriff { lage: (id: string) => 'geht' | 'drin' | 'belegt' | 'angetrunken' | 'fehlt' | null; wirkung: (id: string) => string | undefined; gib: (id: string) => void }
 const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'Kein Platz mehr für ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
 
@@ -217,7 +212,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
         <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
         <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>
         {info.kontext && <p className="feldbuch-kontext">
-          {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : heilmittel && aktiv.g.wirkung.art === 'heilung' ? `Für Sie, außerhalb des Kampfs. ${info.kontext}` : info.kontext}</p>}
+          {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : info.kontext}</p>}
         {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
           <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
             {heilmittel.leben >= 1 ? 'Sie sind unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}

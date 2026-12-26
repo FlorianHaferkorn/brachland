@@ -73,10 +73,12 @@ const fuellung: React.CSSProperties = { height: '100%', width: '100%' };
 /** D189: In der Galerie trägt die Leiste die Bedienung — die Tastenzeile wäre doppelt. */
 const OHNE_HILFE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('galerie');
 
-export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
+export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true }: {
   stand: React.RefObject<KampfStand | null>; eigenesLeben?: boolean;
   /** D909 „Wundblick“: Anteil am vollen Leben, ab dem die Marke greifen kann. */
   wundAb?: number;
+  /** Lässt sich der Gegner mit der Marke reinigen? Beim Regenten nicht. */
+  greift?: boolean;
 }) {
   const wundstrich = useRef<HTMLDivElement>(null);
   const eigen = useRef<HTMLDivElement>(null);
@@ -173,7 +175,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
         }
         if (hilfe.current && hilfe.current.dataset.art !== eingabeart()) {
           hilfe.current.dataset.art = eingabeart();
-          hilfe.current.textContent = kampfhinweis(eingabeart());
+          hilfe.current.textContent = kampfhinweis(eingabeart(), greift);
         }
         if (zaehler.current) zaehler.current.textContent = `${s.gegnerUebrig}/${s.gegnerGesamt} · ${s.waffe}`;
         // Meldungszeit kommt aus der Canvas-Uhr, die Anzeige hat ihre eigene —
@@ -190,7 +192,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
     };
     const id = requestAnimationFrame(schritt);
     return () => { laeuft = false; cancelAnimationFrame(id); };
-  }, [stand, wundAb]);
+  }, [stand, wundAb, greift]);
 
   const text: React.CSSProperties = {
     font: '11px/1.2 system-ui, sans-serif', color: '#c9bfae', letterSpacing: 0.3,
@@ -259,7 +261,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb }: {
         {/* D188: Kernfunke — voll heisst: der nächste schwere Schlag (I) entlädt ihn */}
         <div ref={funkeRahmen} title="Wasserfunke — voll: I entlädt ihn" style={{ ...balken(132, 4), display: 'none' }}><div ref={funke} style={{ ...fuellung, background: '#3f86b8' }} /></div>
         <div style={{ ...text, opacity: 0.7, display: OHNE_HILFE ? 'none' : undefined }}>
-          <span ref={hilfe}>{kampfhinweis('tasten')}</span> · <span ref={zaehler} />
+          <span ref={hilfe}>{kampfhinweis('tasten', greift)}</span> · <span ref={zaehler} />
         </div>
       </div>
     </div>

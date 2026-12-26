@@ -15,6 +15,8 @@
  * Achsen: glTF ist Y-oben. Blender (X, Y, Z) wird zu (X, Z, −Y); der Terrainexport hat das Gelaende
  * als (x, −z, y) geschrieben — also ist das GLB im Weltraster, sobald es am Ursprung (x, h0, z) steht.
  */
+import { HOFKREISE } from './wirtshof.js';
+import { TORFKREISE, torfsperre } from './torfstadel.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { z } from 'zod';
 import REGISTER from '../../public/bauten/register.json';
@@ -99,7 +101,7 @@ const Kreis = z.tuple([z.number(), z.number(), z.number().positive()]);
 const STAEMME_JE_SZENE = z.record(z.array(Kreis)).parse(STAEMME);
 // Die Körper der Zielbild-Szene (D448) stehen in `SZENEN_KOERPER` (D944).
 const staemmeVonBau = (b: Bauwerk) => (b.ordner === 'bauten' ? STAEMME_JE_SZENE[b.name] ?? [] : []);
-export const SZENEN_STAEMME: readonly (readonly [number, number, number])[] = BAUWERKE.flatMap(staemmeVonBau);
+export const SZENEN_STAEMME: readonly (readonly [number, number, number])[] = [...BAUWERKE.flatMap(staemmeVonBau), ...HOFKREISE, ...TORFKREISE];
 /**
  * D944: Mauern, Felsen und Stämme der Zielbild-Szenen als `[x, z, oben]` in Weltmetern, geschnitten von `tools/szenenkoerper.ts`.
  * Bis dahin gingen Figur und Wolf in der Felsmulde durch jede Mauer.
@@ -148,7 +150,7 @@ export function gesperrt(x: number, z: number, art: 'props' | 'streu' | 'haeuser
     if (r > 0 && (x - f.x) * (x - f.x) + (z - f.z) * (z - f.z) < r * r) return true;
   }
   // D756: der Schlammfleck mit den zwei Spuren, nur im Stück „Der Eimer“.
-  return STUECK_AN && art !== 'haeuser' && Math.hypot(x + 206, z - 166) < 2.5;
+  return STUECK_AN && art !== 'haeuser' && Math.hypot(x + 206, z - 166) < 2.5 || art === 'streu' && torfsperre(x, z) > 0;
 }
 
 /**

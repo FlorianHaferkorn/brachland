@@ -11,7 +11,7 @@ import { MITTE } from './haarmitte.js';
 
 /** Strähnendatei je feiner Figur, Schlüssel wie im Dateinamen. `hals` = so viele Meter liegt ihr Kopf tiefer (`KURZHALS` in `tools/heldfein.mjs`), `tief` = so viele weiter hinten (`MANNKOPF`). */
 export interface Straehnendatei { datei: string; hals: number; tief?: number }
-export const STRAEHNEN_DATEI: Readonly<Record<string, Straehnendatei>> = { 'w-waldlaeufer': { datei: '/figuren/held/w-waldlaeufer-straehnen.bin', hals: 0 }, 'm-waldlaeufer': { datei: '/figuren/held/m-waldlaeufer-straehnen.bin', hals: -.0502, tief: .0065 }, 'w-magd': { datei: '/figuren/held/w-magd-straehnen.bin', hals: .022 } };
+export const STRAEHNEN_DATEI: Readonly<Record<string, Straehnendatei>> = { 'w-waldlaeufer': { datei: '/figuren/held/w-waldlaeufer-straehnen.bin', hals: 0 }, 'm-waldlaeufer': { datei: '/figuren/held/m-waldlaeufer-straehnen.bin', hals: -.0502, tief: .0065 }, 'w-magd': { datei: '/figuren/held/w-magd-straehnen.bin', hals: .022 }, 'w-schmiedin': { datei: '/figuren/held/w-schmiedin-straehnen.bin', hals: .02 } };
 export const straehnenGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('straehnen') !== '0';
 /** Ohne Browser (Tests) gibt es keine Adresse, von der die Datei käme. */
 export const STRAEHNEN_AN = typeof location !== 'undefined' && straehnenGewaehlt(location.search);

@@ -30,7 +30,7 @@ import { BAUWERKE } from './bauwerke.js';
 import { baueStaubecken, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
 import beckenplan from '../../content/staubecken.json';
 import oental from '../../content/regions/oental.json';
-import { WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, FLUT_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -92,7 +92,7 @@ export interface HoehenFeld {
   /** `folge` (D1081) liefert feinere Teilstücke für ein Bandstück; leer heißt verrohrt. */
   bachbett?: ReturnType<typeof baueBachbett> & { folge?(ax: number, az: number, bx: number, bz: number): Bachstueck[] | undefined };
   wehrbett?: Omit<NonNullable<ReturnType<typeof baueWehrbett>>, 'profil'> & { profil(x: number, z: number): Wehrprofil | undefined };
-  /** D1028 (`?staubecken=1`): gestautes Becken zwischen den Bacharmen; `hoehe`, `wasserTiefe`, `nass` und `wehrbett` enthalten es schon. */
+  /** D1028 (`?staubecken=0` schaltet es aus): gestautes Becken zwischen den Bacharmen; `hoehe`, `wasserTiefe`, `nass` und `wehrbett` enthalten es schon. */
   staubecken?: Staubecken & { /** Das Feld ohne Becken, wie es beim Einhängen stand. */ ohne: HoehenFeld };
   uferVersatz?: (x: number, z: number) => number;
   /** D740: Bauplätze, die `hoehe` schon enthält — liefert dem Hausbau die Fussbodenhöhe. */
@@ -346,7 +346,7 @@ export function baueHoehenfeld(
   }
   if (STAUBECKEN_AN && feld.wehrbett) {
     const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
-    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross) } as unknown as Beckenplan, flut, feld.hoehe, bett.profil), ohne: { ...feld } };
+    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(FLUT_AN && beckenplan.flut) } as unknown as Beckenplan, FLUT_AN ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil), ohne: { ...feld } };
     feld.hoehe = becken.hoehe;
     feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
     feld.wasserTiefe = (x, z) => {

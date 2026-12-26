@@ -35,12 +35,13 @@ export function padTaste(aktion: string): string {
   return code ? PADWORT[code] ?? code.slice(4) : '';
 }
 
-export function kampfhinweis(art: Eingabeart): string {
-  if (art === 'tasten') return 'J leicht · I schwer · Shift+J im Lauf · K Rolle · U/RMT Block · F Reinigen · Pfeile/Maus Linie · L Ziel · V nah · C Ansicht · Q/E · 1/2/3 Waffe';
+/** `greift` falsch: Regenten nehmen die Marke im Kampf nicht an (D905), dann fehlt der Griff in der Zeile. */
+export function kampfhinweis(art: Eingabeart, greift = true): string {
+  if (art === 'tasten') return `J leicht · I schwer · Shift+J im Lauf · K Rolle · U/RMT Block${greift ? ' · F Reinigen' : ''} · Pfeile/Maus Linie · L Ziel · V nah · C Ansicht · Q/E · 1/2/3 Waffe`;
   const t = padTaste;
   // Nahkamera und Abstand haben am Pad keine Taste und stehen darum nicht da.
   return `${t('angriff_leicht')} leicht · ${t('angriff_schwer')} schwer · L3 + ${t('angriff_leicht')} im Lauf · ${t('rolle')} Rolle · ${t('block')} Block · ${t('block')} + rechter Stick Linie`
-    + ` · ${t('reinigen')} Reinigen · ${t('zielen')} Ziel · rechter Stick Zielwechsel · ${t('waffe_tausch')} Waffe`;
+    + `${greift ? ` · ${t('reinigen')} Reinigen` : ''} · ${t('zielen')} Ziel · rechter Stick Zielwechsel · ${t('waffe_tausch')} Waffe`;
 }
 
 export function markenhinweis(stufe: string, art: Eingabeart): string {

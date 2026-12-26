@@ -31,6 +31,8 @@ import { gesperrt, wiesenanteil } from './bauwerke.js';
 import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
 import { PALETTE } from './palette.js';
 import { naechsteKrone, type BaumRaster } from './streukarten.js';
+import { hofwuchs } from './wirtshof.js';
+import { torfwuchs } from './torfstadel.js';
 import { LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
@@ -1073,6 +1075,8 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         d = Math.max(d, .82);
         wuchshoehe = Math.max(wuchshoehe, .30);
       }
+      const imHof = hofwuchs(x, z) ?? torfwuchs(x, z);
+      if (imHof) { d = imHof.dichte; wuchshoehe = imHof.hoehe; }
       let trocken = 0, nass = 0, mooranteil = 0, freiWachsend = 1;
       const uebergang = LICHTUNGSGRAS_AN && d > 0 ? wiesenanteil(x, z) : 1;
       if (uebergang < 1) {

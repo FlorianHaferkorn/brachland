@@ -1,10 +1,12 @@
 /**
  * BRACHLAND — Hände an der Waffe, nah, im Spiel (D1348): alter und neuer Griff bei gleicher Haltung und gleicher Kamera.
  *   [MANN=1] node tools/mess/griffbild.mjs <ziel.jpg> "<name>=<zusatz>[;…]" "<Clip>,<Anteil>,<waffe>,<r|l>[,<Seite>][;…]"
- * Seite: `finger` (Vorgabe, Blick auf die Fingerkuppen), `daumen`, `spitze` (den Stiel entlang). Die Haltung stellt `?pose=`, hier je Bild umgesetzt; die Kamera hängt
- * am Handknochen und nicht an den Fingern, steht also in allen Zeilen gleich. Zusatz `fremd` rechnet mit dem Griff des alten Modells.
+ * Seite: `finger` (Vorgabe, Blick auf die Fingerkuppen), `daumen`, `spitze` (den Stiel entlang), `gelenk` (Handrücken, Handgelenk und Unterarm), `innen` (dasselbe von der Handfläche), `kante` (von der Daumenseite). Die Haltung stellt `?pose=`, hier je Bild umgesetzt; die Kamera hängt
+ * am Handknochen und nicht an den Fingern, steht also in allen Zeilen gleich. Zusatz `fremd` rechnet mit dem Griff des alten Modells,
+ * `vorher` mit dem früheren Stand aus `.cache/vorher/griff.ts` und `griffe.json` (Importe dort auf `/src/…` stellen) und den Figurdateien daneben, falls vorhanden; dazu `&unterarm=0` für den starren Unterarm.
  * Ausgabe: eine Tafel, Zeile je Stand, Spalte je Haltung. Echte GPU, über die Messsperre starten.
  */
+import { existsSync } from 'node:fs';
 import sharp from 'sharp';
 import { createServer } from 'vite';
 import { playwright } from './pw.mjs';
@@ -23,7 +25,9 @@ for (const [zeile, [name, zusatz]] of S.entries()) {
   if (process.env.MANN) await aendere('**/src/spieler/held.ts*', t => t.replace(/(name:\s*["']Wanderin["'],\s*geschlecht:\s*)["']w["'](,\s*koerper:\s*)["']w["']/, '$1"m"$2"m"'));
   await aendere('**/src/scenes/RegionsSzene.tsx*', t => t.replace(/= POSE_PROBE;/, '= window.__pose ?? POSE_PROBE;'));
   if (/fremd/.test(zusatz)) await aendere('**/src/kampf/griff.ts*', t => t.replace("/^.*\\/|\\.glb$/g", "/^.*\\/|(-fein)?\\.glb$/g"));
-  await seite.goto(`http://127.0.0.1:${PORT}/?kampf=wegelagerer&zeit=.42&pose=${H[0].slice(0, 3).join(',')}${zusatz.replace('fremd', '')}`, { waitUntil: 'domcontentloaded' });
+  if (/vorher/.test(zusatz)) await seite.route('**/src/kampf/griff.ts*', async r => r.fulfill({ response: await r.fetch({ url: `http://127.0.0.1:${PORT}/.cache/vorher/griff.ts` }) }));
+  if (/vorher/.test(zusatz)) await seite.route('**/figuren/held/*-waldlaeufer-fein.glb*', async r => { const d = '.cache/vorher/' + new URL(r.request().url()).pathname.split('/').pop(); return existsSync(d) ? r.fulfill({ path: d, contentType: 'model/gltf-binary' }) : r.continue(); });
+  await seite.goto(`http://127.0.0.1:${PORT}/?kampf=wegelagerer&zeit=.42&pose=${H[0].slice(0, 3).join(',')}${zusatz.replace(/fremd|vorher/, '')}`, { waitUntil: 'domcontentloaded' });
   await seite.waitForFunction(() => { let n = 0; window.__szene?.traverse(o => { if (o.name.startsWith('Koerper_')) n++; }); return n >= 2; }, null, { timeout: 90000 });
   await seite.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)){visibility:hidden!important}' }); await seite.waitForTimeout(6000);
   await seite.evaluate(() => {
@@ -35,8 +39,8 @@ for (const [zeile, [name, zusatz]] of S.entries()) {
         const h = figur.getObjectByName(`hand_${b.hand}`); h.updateWorldMatrix(true, false); const m = h.matrixWorld.elements, v = b.hand === 'r' ? -1 : 1;
         // Handknochen: +Y zu den Fingern, +Z zum Zeigefinger, ±X zum Handteller.
         const T = new V(m[0], m[1], m[2]).normalize().multiplyScalar(v), F = new V(m[4], m[5], m[6]).normalize(), Z = new V(m[8], m[9], m[10]).normalize();
-        const w = { finger: [1, -.25, .25], daumen: [.75, -.55, .7], spitze: [.35, .1, 1] }[b.seite], p = h.getWorldPosition(new V()).addScaledVector(F, .09).addScaledVector(T, .03);
-        c.position.copy(p).addScaledVector(T.clone().multiplyScalar(w[0]).addScaledVector(F, w[1]).addScaledVector(Z, w[2]).normalize(), .42); c.up.copy(Z); if (b.seite === 'spitze') c.up.copy(T); c.lookAt(p); c.fov = 32; c.near = .31; /* schneidet Rumpf und Ärmel vor der Hand weg */ c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+        const w = { finger: [1, -.25, .25], daumen: [.75, -.55, .7], spitze: [.35, .1, 1], gelenk: [-1, -.1, .25], innen: [1, -.35, .3], kante: [.1, -.1, 1] }[b.seite], arm = /gelenk|innen|kante/.test(b.seite), p = h.getWorldPosition(new V()).addScaledVector(F, arm ? 0 : .09).addScaledVector(T, arm ? .01 : .03);
+        c.position.copy(p).addScaledVector(T.clone().multiplyScalar(w[0]).addScaledVector(F, w[1]).addScaledVector(Z, w[2]).normalize(), arm ? .62 : .42); c.up.copy(Z); if (b.seite === 'spitze' || b.seite === 'kante') c.up.copy(T); c.lookAt(p); c.fov = 32; c.near = arm ? .38 : .31; /* schneidet Rumpf und Ärmel vor der Hand weg */ c.updateProjectionMatrix(); c.updateMatrixWorld(true);
       }
       alt?.call(this, r, s, c, ...rest);
     };

@@ -54,6 +54,7 @@ owns: *.test.ts
 | Flussvater, feine Fassung (D1020–D1024, D1311, D1312) | `flussvaterfein.test.ts` | Barteln (Dicke, Verlauf), Kinnbarteln, Wurzelvorhang, ausgehöhlte Arme, Atmung, Signalpunkte, Glanz im Programm, Trägheit, Sichthülle, Schaumsaum, Schaumfeld und Gischt (D1312); Kampfbewegungen gegen die Schlagdaten des Regentenkampfs (D905). |
 | Lage des Flussvaters im Bach (D843) | `wehrlager.test.ts` | Längs im Bett, nahe der Mitte, Kopf gegen die Strömung, in sechs Richtungen. |
 | Staubecken des Flussvaters (D1028) | `staubecken.test.ts` | Pegel aus der Flutlinie und überall gleich hoch, Ufer dicht, der Bach läuft unterhalb weiter, Wege, Zähler und Regentenort unverändert, das Lager liegt in der Rinne neben dem Wendekolk, Klinge und Wehrschlag reichen und treffen in der Kampfrechnung, auf dem Grund träfe keiner, nichts steht im tiefen Wasser. |
+| Überschwemmung am Wehr (D1366) | `ueberschwemmung.test.ts` | Mit `?flut=1` steht der Talboden unter Wasser, der Flussvater steckt als Pfropf im Verhau, Fundstück und Wege bleiben erreichbar, das Wasser ist überall trüb. |
 | Grosser Flussvater im Staubecken (D1313–D1316, D1360, D1361) | `grosserwels.test.ts` | Der 15-m-Wels liegt frei in der Rinne, der Schwanzbogen steht aus dem Wasser, Trefferkörper und Reichweiten passen zum Mass, die Figur kommt an ihn heran und kann jedem Schlag ausweichen; trübes Wasser nur im Becken, Tiefenfläche unter dem Spiegel, Deckel nur unter undurchsichtigem Wasser, Fundstück trocken und erreichbar, Vorgabe und Vorratsspeicher einig. |
 | Zurückweichen vor einer Person (D844) | `zurueckweichen.test.ts` | Genau drei Schritte mit Halt dazwischen, Blick bleibt auf ihr, schräger Ausweg, ohne Platz geducktes Stehen. |
 | Brachgängerin, Spielfassung (D760) | `heldfein.test.ts` | Netze, Skelett, Frisuren, Haarbänder ohne Platten, Schattenhülle und Lidschluss der verringerten Hauptfigur. |
@@ -61,6 +62,7 @@ owns: *.test.ts
 | Bewegungen der Bewohner (D921) | `bewohnerclips.test.ts` | Lockere Hände ohne Waffe, Tragen mit Eimern, Eimer an der Hand beim Schöpfen; die gemeinsame Clipbank bleibt unverändert. |
 | Magd nah und fern (D920) | `magdfein.test.ts` | Netze, Skelett, Gewichte, Bewegungen, Lippen und Lider der feinen Magd; ihr Fernmodell trägt dieselben Knochen, der Wechsel verschiebt nichts. |
 | Bursche, Wirt und Alte nah und fern (D929) | `bewohnerfein.test.ts` | Netze, Skelett, Gewichte, Kleidung und Haut an den richtigen Stellen, Hosenbeine nur am eigenen Bein, Bewegungen und Fernmodell der drei. Mit `FIGUREN=<ordner>` auf Proben. D1342: Fernmodell und Schattierer rechnen dieselben Stoffwerte |
+| Schalter für Förster und Schmiedin (D1353, D1354) | `dorfneu-an.ts` | Kein Test: setzt `?dorfneu=1` für `bewohnerfein.test.ts`, der beide Figuren mitprüft |
 | Ladeschlange der feinen Figuren (D929) | `ladeschlange.test.ts` | Nie zwei zugleich, die nächste zuerst, ein Ladefehler hält die übrigen nicht auf; das gemeinsame Strähnenbild `Haarfoto` liegt einmal auf der Karte und wird mit der letzten Figur frei; übersetzt wird für das Ziel der Hauptkamera (D930) |
 | Aufwachen ferner Leute (D930) | `aufwachen.test.ts` | Feine Bewohner nach der Ruhe ferner Leute (D735): Kleidung und Haar springen im ersten Bild nicht und decken sich mit einem Zwilling, der nie ruhte; die Sichtkugel fasst jede Ecke. |
 | Trage-Haltung (D924) | `tragehaltung.test.ts` | Nur die gewählte Seite trägt, der freie Arm schwingt weiter, nach dem Lösen steht genau die laufende Bewegung. |
@@ -259,10 +261,13 @@ owns: *.test.ts
 | `freieaktionen.test.ts` | D712 · Freier Kampf und Waffenwahl. |
 | `lebensvorrat.test.ts` | D780 · Lebensvorrat über Begegnungen, Sturz und Rast. |
 | `waffenhand.test.ts` | D785 · Waffen bleiben unter React StrictMode in der Hand, keine doppelte Körperkopie. |
+| `unterarm.test.ts` | D1351 · Zwischenknochen im Unterarm: Ruhelage unverändert, 50 bis 130° Handdrehung schnüren den Ärmel nicht ein, kein Umschlag, Klone folgen der eigenen Hand. |
+| `koerpermass.test.ts` | D1400 · Gelenkabstände auf den Zielmaßen, Ecken folgen ihren Knochen, Sohlen am Boden, Knie unter 22°, Hände offen; zweimal anlegen und Klone ändern nichts, Waffenclips bleiben. |
 | `griff.test.ts` | D1327 · Griffdaten vollständig und menschlich, linke Faust auf dem Stiel, gelöst ist alles wie im Clip, Haut bleibt in Ruhe unverändert. |
 | `flamme.test.ts` | D1381: Farbton der Flamme weit weg vom Befall, Glut kühlt ab, Massstab und Freigang des Abflammgeräts. |
 | `pausenuhr.test.ts` | D788 · Das übrige Bild nach dem Anhalten dauert 1 ms; kein Kamera- und Figurensprung bei Menü, Fundstück oder Kampfwechsel. |
 | `tuersturz.test.ts` | D789 · Über der Tür der Hochrunst-Hütte ist für die Kamera Wand; darunter bleibt der Weg frei. |
+| `schlankeanzeige.test.ts` | D1440 · Wann die schlanke Lebens- und Ausdaueranzeige sichtbar ist. |
 | `spielerwerte.test.ts` | D712 · Leben, Erschöpfung und ungültige Werte. |
 | `hausplanum.test.ts` | D740 · Bauplatz am Hang, Böschung unter 1 : 1, Wege unverändert, Stufenmaß; D750 · Traufstreifen nur an der Wand. |
 | `kirche.test.ts` | D751 · Kirchendaten passen zum Grundriss, Turmspitze auf amtlicher Höhe, kein Dach steiler als 50°. |
@@ -281,6 +286,8 @@ owns: *.test.ts
 | `uferlicht.test.ts` | D757: Die Kaustik verteilt Sonnenlicht nur um, der Mittelwert bleibt. |
 | `sonnenlauf.test.ts` | D758: Sonne läuft von Ost über Süd nach West, trifft das freigegebene Tageslicht um 0,39, Licht springt nur im Dunkeln. |
 | `hausausbau.test.ts` | D759: Läden sitzen beidseits des Fensters und klappen nach außen, Umlaufsinn, Flügeltiefe, Dachfarben ohne Violett. Trennung der Feinteile ohne Verlust. |
+| `altbau.test.ts` | D1410: Altbau-Baukasten am Wirtshaus und an einem zweiten Haus, Hofwände auf dem Umriss, Hofboden, Pfütze und Hindernisse; Plane und Handtuch liegen auf und nichts sticht durch (D1413). |
+| `torfstadel.test.ts` | D1430: Torfstadel auf dem Aufmaß, Wasser nur in Senken, Gelände daneben unverändert, Netze, freie Wege, Stunden von Laterne, Nebel und Abend; Dachbewuchs folgt der Moosrechnung, Sicht vom Ankunftsweg und von der Bank. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
 | `laubstreu.test.ts` | D742 · Falllaub behält Mitte, Länge und Lage, Oberseite nach oben, geknickt. |
 | `durchlicht.test.ts` | D741 · Durchlicht greift in three.js, Rückwurf plus Durchlass bleibt unter dem einfallenden Licht. |
@@ -346,6 +353,7 @@ owns: *.test.ts
 | `verhaertete.test.ts` | D898: Plätze im Tal frei und zu Fuß erreichbar, Marke greift nur mit Reinkultur, Härtling nur vom Getöteten, Speicherrunde. |
 | `tausch.test.ts` | D899: Preise genau, einmal je Rast auch nach dem Laden, kein endloses Vermehren, ruhiges Revier zahlt einmal, Reinkulturen reichen für die Verhärteten im Tal. |
 | `sudflasche.test.ts` | D900: Heilung je Schluck, voll nach der Rast und nicht nach dem Laden, loser Sud springt ein, Ausbau wie die Überschlagsrechnung, unsinnige Zahlen bleiben in den Grenzen. |
+| `nur-echtzeitkampf.test.ts` | D1363: Vorgaben an, jedes Auftragstier hat einen Echtzeitgegner oder ist ein Kleintier, am Regenten keine Vorbereitung und kein Griff mit der Marke, der Beutel nennt keinen Rundenkampf; D1364: `?pixel=` |
 | `kleintiere.test.ts` | D901: herangehen, greifen, stillhalten, aufschrecken, abbrechen; Buchung wie nach einem Kampf und nur einmal; am echten Bestand bleiben nur Biber und Otter ohne Handlung. D904: Verscheuchen erfüllt den Jagdauftrag, zählt nicht als Tötung und übersteht das Speichern. |
 | `parade.test.ts` | D1111: Der Paradenbot rechnet ohne Vorschlag mit der Spielregel, bleibt nicht an der Zeitgrenze hängen und schlägt erst nach seiner Reaktionszeit zurück; mit 0,7 s lohnt sich die Parade gegen den Wolf, und feste Körper kosten keinen Sieg. |
 | `regentenkampf.test.ts` | D905: keine Phase wird übersprungen, der Flussvater wendet nicht, die anderen bleiben an der Leine, Wahl nach Winkel, Abstand und Wasser, gleiche Saat gleicher Kampf; Fairness je Regent mit und ohne Flasche. → `../src/spiel/regentenkampf.ts`, `../tools/regentsim.ts` |

@@ -21,7 +21,8 @@ import { baueKoerper, gelenkorte } from './koerperbau.mjs';
 import { teile } from './menschkopf.mjs';
 
 /** Körper der Magd: 45 Jahre liegen auf MPFBs Reihe zwischen jung (25) und alt (90) bei 0,31. Ein Viertel kräftiger als der Durchschnitt. */
-export const koerperform = (ALT, FUELLE, art = 'female') => ({ formen: [['young', 1 - ALT], ['old', ALT]].flatMap(([a, t]) => [[`macrodetails/caucasian-${art}-${a}`, t], [`macrodetails/universal-${art}-${a}-averagemuscle-averageweight`, t * (1 - FUELLE)], [`macrodetails/universal-${art}-${a}-averagemuscle-maxweight`, t * FUELLE]]) });
+/** `KRAFT` 0–1 geht zur stärksten Muskelform (D1354, Schmiedin). */
+export const koerperform = (ALT, FUELLE, art = 'female', KRAFT = 0) => ({ formen: [['young', 1 - ALT], ['old', ALT]].flatMap(([a, t]) => [[`macrodetails/caucasian-${art}-${a}`, t], [`macrodetails/universal-${art}-${a}-averagemuscle-averageweight`, t * (1 - FUELLE - KRAFT)], [`macrodetails/universal-${art}-${a}-averagemuscle-maxweight`, t * FUELLE], ...(KRAFT ? [[`macrodetails/universal-${art}-${a}-maxmuscle-averageweight`, t * KRAFT]] : [])]) });
 export const MAGDKOERPER = koerperform(.31, .25), GAENGERKOERPER = koerperform(.16, .08); // Brachgängerin: Mitte dreissig, drahtig
 export const TAILLE = 1.085, BILDER = 24;
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -165,5 +166,12 @@ if (process.argv[1]?.endsWith('kleidbau.mjs')) (async () => { // Nicht am Module
       for (let r = 0; r < 4; r++) { const [w, c] = hier(o, 1)[0], tief = o.reduce((s, v, k) => s + (v - t.P[c][k]) * t.N[c][k], 0); if (w < .05 && tief < .005) o = o.map((v, k) => v + t.N[c][k] * (.005 - tief)); } return o.map(v => Math.round(v * 1e5) / 1e5); });
     // Bildkarte wie in `beinkleid`: Rumpf um 0, linkes Bein um 5, rechtes um 3.
     writeFileSync(join(wohin, teil + '.json.gz'), gzipSync(JSON.stringify({ P, F: h.F.map(f => [...f].reverse()), G: h.G.map(g => g.map(([n, w]) => [seite(n), w])), karte: h.karte.map(f => [...f].reverse().map(([u, v]) => [Math.abs(u) > 2 ? 8 - u : -u, v])) }), { level: 9 })); console.log(teil, 'von', von, P.length, 'Ecken');
-  } else throw new Error('vor, nach oder uebertrage');
+  } else if (art === 'steif') { // D1354: `steif <teil> <ziel>`: Dickes Leder fällt kaum. Die angepasste Ausgangsform bleibt, dazu wenige flache Falten zum Saum hin; danach rückt das Teil vor Hemd und Hose, die schon im Ziel liegen.
+    const [, , , teil, wohin] = process.argv, k = teileliste[teil], b = await import('./bewohnerschnitt.mjs'), oben = b.SCHURZ.taille;
+    const unter = ['hemd', 'hose'].map(n => JSON.parse(gunzipSync(readFileSync(join(wohin, n + '.json.gz'))))).map(h => ({ P: h.P, N: normalen(h.F, h.P), nah: raster(h.P) }));
+    const falten = p => { const s = stufe(oben - .06, oben - .62, p[1]), x = p[0] + .02 * Math.sin(p[1] * 5.1), w = .5 + .5 * Math.sin(x * 34 + 1.3 + 1.1 * Math.sin(x * 11)); return s * (.004 + .013 * w * (.55 + .45 * Math.sin(x * 9 + .7))); };
+    let ruhe = k.start.map(p => { const r = Math.hypot(p[0], p[2] - .018) || 1, f = falten(p); let o = [p[0] + p[0] / r * f, p[1], p[2] + (p[2] - .018) / r * f];
+      for (let n = 0; n < 5; n++) for (const u of unter) { if (!u.P.some(q => Math.hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) < .06)) continue; const [d, c] = u.nah(o, 1)[0], h = o.reduce((s, v, i) => s + (v - u.P[c][i]) * u.N[c][i], 0); if (d < .06 && h < .007) o = o.map((v, i) => v + (i === 1 ? 0 : u.N[c][i]) * (.007 - h)); } return o; });
+    Object.assign(k, verfeinere(k, ruhe, true)); writeFileSync(join(wohin, teil + '.json.gz'), gzipSync(JSON.stringify({ P: k.P.map(p => p.map(v => Math.round(v * 1e5) / 1e5)), F: k.F, G: k.G.map(g => g.map(([n, w]) => [n, Math.round(w * 1e4) / 1e4])), karte: k.karte.map(q => q.map(e => e.map(v => Math.round(v * 1e4) / 1e4))) }), { level: 9 })); console.log(teil, 'steif', k.P.length, 'Ecken');
+  } else throw new Error('vor, nach, uebertrage oder steif');
 })();

@@ -24,6 +24,7 @@
  * wirthaar  Haar des Wirts draussen (D1226): Portraits rundum in der Sonne und ohne sie, Gesprächsabstand, nah gegen fern; wirtstube: am Tresen; wirtfilm: Kopfdrehung und Wechsel nah/fern, wirtgang: Gehen als Film; wirtzeit: Bildzeit am Kopf; wirtfarbe: Haar gegen Haut je Farbkanal. `--wirt=<pfad ohne -fein.glb>` ist die frühere Fassung
  * ortzeit   Bildzeit mit und ohne Einzelsträhnen an langsamen Orten; uebergang prüft das Haar beim Näherkommen auf Sprünge (D1233)
  * neutral   Kopf wie im Foto: weisses Licht, grauer Grund, gleiche Blickrichtung, Augen offen, zum Farbvergleich (D1236)
+ * dorfneu   Förster und Schmiedin (`--wer=foerster|schmied --mehr=dorfneu=1`): Portraits, ganze Figur, Spielkamera, Gespräch als Film; dorfneuzeit: Bildzeit mit und ohne `?dorfneu=1` (D1353, D1354)
  * netz      welche Dateien ohne und mit `?straehnen=1` geladen werden (D1233)
  * bildzeit  Brachgängerin, Magd und feiner Wolf zusammen im Bild, ohne Bildschirmtakt: ohne, mit, mit, ohne feine Magd. „Ohne“ sperrt nur ihre Datei
  */
@@ -78,7 +79,7 @@ async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promi
   await kontext.addInitScript('globalThis.__name = f => f');
   // Jeder Grafikaufruf über 5 ms: Name, Größe, Dauer, Zeitpunkt.
   await kontext.addInitScript(() => { const w = window as any, P = WebGL2RenderingContext.prototype as any; w.__zaeh = []; for (const n of ['texSubImage2D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'getProgramInfoLog', 'getProgramParameter', 'linkProgram', 'bufferData', 'drawElements', 'getParameter']) { const alt = P[n]; P[n] = function (...a: any[]) { const t = performance.now(), r = alt.apply(this, a), d = performance.now() - t; if (d > 5) { const q = a[a.length - 1]; w.__zaeh.push([Math.round(t), n, +d.toFixed(1), q?.width ? `${q.constructor.name} ${q.width}x${q.height}` : q?.byteLength ? `${q.byteLength} Byte` : a.filter(x => typeof x === 'number').slice(0, 5).join('/')]); } return r; }; } });
-  const seite = await kontext.newPage(); seite.on('pageerror', (e: Error) => melde('SEITENFEHLER', e.message));
+  const seite = await kontext.newPage(); seite.on('pageerror', (e: Error) => melde('SEITENFEHLER', String(e.stack ?? e.message).split('\n').slice(0, 6).join(' < ')));
   seite.on('request', (r: any) => (globalThis as any).__netz?.push(r.url())); let geladen = 0; seite.on('response', (r: any) => { if (r.url().includes(FEIN)) geladen++; }); seite.geladen = () => geladen;
   if (ersatz) { const pfad = ersatz; await kontext.route('**/w-waldlaeufer-fein.glb', (r: any) => r.fulfill({ path: pfad, contentType: 'model/gltf-binary' })); }
   if (magdalt) await kontext.route('**/w-magd-fein.glb', (r: any) => r.fulfill({ path: MAGDALT!, contentType: 'model/gltf-binary' }));
@@ -171,6 +172,12 @@ async function beimWirt(b: any, unterwegs = false): Promise<Page> {
   const { plaetze, wege } = JSON.parse(readFileSync('content/bewohner/dorf-wirt.json', 'utf8')), o = meter(unterwegs ? wege[0].punkte[1] : plaetze.tuer.ort), s = await lade(b, stand(unterwegs ? .088 : .45, [o[0] + 4, o[1] - 6]), false, unterwegs ? '&belichtung=9' : '&stimmung=klartag'); // `stimmung` hält die Bewohner am Vormittag fest. Unterwegs ist er nur in der Früh, da ist es noch dunkel.
   if (unterwegs) { await s.waitForTimeout(4000); melde('Wirt', (await s.evaluate(() => { const e = (window as any).__figur('wirt').matrixWorld.elements; return [e[12], e[14]]; })).map((v: number, i: number) => +(v - o[i]!).toFixed(1)), 'm neben dem Wegpunkt'); }
   await s.waitForFunction(() => (window as any).__figur('wirt')?.getObjectByName('Nahfigur')?.visible, undefined, { timeout: 25_000 }); await s.waitForTimeout(1500); return s;
+}
+/** Stellt die Spielfigur `ab` Meter vor einen Bewohner an seinen Platz bei klarem Tag (D1353). Erst ein Ladegang, um zu sehen, wo er wirklich steht. */
+async function vorDerTuer(b: any, wer: string, ab: number, zusatz = '', platz?: [number, number]): Promise<{ s: Page; platz: [number, number] }> {
+  const { plaetze } = JSON.parse(readFileSync(`content/bewohner/dorf-${wer}.json`, 'utf8')), o = meter((plaetze.haus ?? plaetze.werkstatt).ort), da = async (s: Page) => { await s.waitForFunction((wer: string) => (window as any).__figur(wer), wer, { timeout: 25_000 }); await s.waitForTimeout(3500); };
+  if (!platz) { const s = await lade(b, stand(.45, [o[0] + 3, o[1] + 3]), false, '&stimmung=klartag' + zusatz); await da(s); platz = await s.evaluate(([wer, ab]: [string, number]) => { const e = (window as any).__figur(wer).matrixWorld.elements; return [e[12] - e[8] * ab, e[14] - e[10] * ab]; }, [wer, ab]) as [number, number]; await s.context().close(); }
+  const s = await lade(b, stand(.45, platz), false, '&stimmung=klartag' + zusatz); await da(s); return { s, platz };
 }
 /** Hält den Wirt an und dreht ihn um `grad` neben die Sonne; alles andere verschwindet samt Schatten. So steht er wie auf freiem Feld. */
 const freiInDerSonne = (s: Page, grad = 35, wer = 'wirt') => s.evaluate(([grad, wer]: [number, string]) => new Promise<void>(ok => {
@@ -639,6 +646,31 @@ const FAELLE: Record<string, () => Promise<void>> = {
     const p = await s.evaluate(() => { const o = (window as any).__szene.children.find((k: any) => k.type === 'Object3D' && k.visible && Number.isFinite(k.children[0]?.rotation.y)); return { x: o.position.x, z: o.position.z, gier: o.children[0].rotation.y }; });
     await film(s, `spiel-stehen-${ALS}`, 3); const fern = [wolf[0] - 3, wolf[1] + 3.4], l = Math.hypot(fern[0]! - p.x, fern[1]! - p.z), k = Math.min(1, 16 / l), ziel2 = [p.x + (fern[0]! - p.x) * k, p.z + (fern[1]! - p.z) * k];
     const weg = laufeBrowserSpielweg(s, { blick: p.gier, punkte: [[p.x, p.z], ziel2, [p.x, p.z]] } as any, { zeitlimitMs: 30_000 } as any).then((x: any) => x.fehler ?? 'angekommen', (e: Error) => e.message); await s.waitForTimeout(400); await film(s, `spiel-laufen-${ALS}`, 9); melde('Lauf', String(await weg).slice(0, 160)); await b.close();
+  },
+  /**
+   * D1353, D1354: Förster und Schmiedin vor ihrer Tür (`--wer=foerster` oder `schmied`, `--mehr=dorfneu=1`, `--als=` benennt den Stand): Köpfe wie in der Vorlage von vorn, schräg und im Profil,
+   * ganze Figur, Spielkamera, Gespräch mit naher Kamera als Bild und Film.
+   */
+  async dorfneu() {
+    for (const wer of WER) {
+      const b = await starte(false), ort = await vorDerTuer(b, wer, 2.6); let s = ort.s;
+      await s.screenshot({ path: `${ziel}/${ALS}-${wer}-spielkamera.png` }); melde(wer, 'Einzelsträhnen', await s.evaluate((wer: string) => { let n = 0; (window as any).__figur(wer).traverse((o: any) => { if (o.name === 'Straehnen') n++; }); return n; }, wer));
+      await leinwand(s); await freiInDerSonne(s, 30, wer);
+      for (const [n, weg, ab, fov] of [['vorn', [0, 0, 1], 1.8, 11.5], ['schraeg', [.62, .04, .78], 1.8, 11.5], ['profil', [.91, 0, .42], 1.8, 11.5], ['hinten', [-.5, .1, -.85], 1.8, 11.5]] as const) { await blicke(s, { wer, kopf: true, weg, ab, fov }); await s.waitForTimeout(400); await s.screenshot({ path: `${ziel}/${ALS}-${wer}-${n}.png`, clip: { x: 270, y: 0, width: 900, height: 900 } }); }
+      for (const [n, weg] of [['ganz', [0, .05, 1]], ['ganzschraeg', [.6, .05, .8]]] as const) { await blicke(s, { wer, weg, hoch: .92, ab: 5.2, fov: 21 }); await s.waitForTimeout(400); await s.screenshot({ path: `${ziel}/${ALS}-${wer}-${n}.png`, clip: { x: 420, y: 0, width: 600, height: 900 } }); }
+      await s.context().close(); s = (await vorDerTuer(b, wer, 1.35, '&gespraechsnah=1')).s; await s.keyboard.press('KeyF'); await s.waitForTimeout(6000); await s.screenshot({ path: `${ziel}/${ALS}-${wer}-gespraech.png` }); const f = film(s, `${ALS}-${wer}-gespraech`, 8, true); // Beide sprechen im Ortsfenster mit Stube, deren Leinwand ist die letzte und liegt ohne Schleier im Film.
+      melde(wer, 'Fenster', await s.evaluate(() => !!document.querySelector('[role="dialog"]'))); await f; await b.close();
+    }
+  },
+  /** Bildzeit dazu ohne Bildschirmtakt: mit, ohne, ohne, mit `?dorfneu=1`, je vor der Figur in der Spielkamera und im nahen Gespräch. Eine Figur je Aufruf. */
+  async dorfneuzeit() {
+    const wer = WER[0]!; let platz: [number, number] | undefined;
+    for (const an of [1, 0, 0, 1]) {
+      const b = await starte(true), o = await vorDerTuer(b, wer, 1.35, `&dorfneu=${an}&gespraechsnah=1`, platz), s = o.s; platz ??= o.platz; await s.waitForTimeout(5000);
+      const miss = () => s.evaluate(() => new Promise<number[]>(ok => { const t: number[] = []; let v = performance.now(); const f = (n: number) => { t.push(n - v); v = n; if (t.length < 400) requestAnimationFrame(f); else ok(t.slice(1).sort((x, y) => x - y)); }; requestAnimationFrame(f); })), zeig = (z: number[]) => [z[z.length >> 1]!, z[Math.floor(z.length * .95)]!].map(v => +v.toFixed(1));
+      const spiel = zeig(await miss()), last = await bildlast(s); await s.keyboard.press('KeyF'); await s.waitForTimeout(6000); const offen = await s.evaluate(() => !!document.querySelector('[role="dialog"]'));
+      melde('Bildzeit', wer, an ? 'neu' : 'bisher', 'Spielkamera', spiel, offen ? 'Gespräch' : 'FENSTER ZU', zeig(await miss()), 'ms (Median, 95 %), Bild gesamt', last); await b.close();
+    }
   },
   /** Am Tresen: Bild der Gesprächskamera, danach Kopf halb schräg. */
   async wirtstube() {

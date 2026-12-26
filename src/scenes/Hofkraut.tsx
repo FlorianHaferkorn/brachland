@@ -11,7 +11,7 @@ const PFAD = '/props/kraut_scan_hof.glb?v=747';
 /** So viele Meter Weg bis zur neuen Auswahl; der Vorrat reicht entsprechend weiter. */
 const NEU_AB = 4, PLATZ = 640;
 
-function krautMaterial(basis: THREE.MeshStandardMaterial, zeit: { value: number }): THREE.MeshStandardMaterial {
+export function krautMaterial(basis: THREE.MeshStandardMaterial, zeit: { value: number }): THREE.MeshStandardMaterial {
   const m = basis.clone();
   m.side = THREE.DoubleSide; m.transparent = false; m.depthWrite = true; m.alphaTest = .5;
   m.onBeforeCompile = sh => {

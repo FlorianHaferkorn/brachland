@@ -9,6 +9,7 @@
 export const HELD_NAH: ReadonlyMap<string, number> = new Map([
   ['w-waldlaeufer-fein.glb', 2550], ['m-waldlaeufer-fein.glb', 2500], ['w-magd-fein.glb', 2580],
   ['m-bursche-fein.glb', 2460], ['m-wirt-fein.glb', 2460], ['w-alte-fein.glb', 2490],
+  ['m-foerster-fein.glb', 2700], ['w-schmiedin-fein.glb', 2560], // D1353, D1354: Grenze wie zu Beginn bei Bursche, Wirt und Alter, wird auf den Messwert gesenkt
 ]);
 /**
  * D1231 (Flo, 25.12.2026): eigene Grenzen für die Brachgängerin mit Einzelsträhnen (Vorgabe seit D1346, `?straehnen=0` ohne). `kb` gilt für Modell und Strähnen zusammen,
@@ -20,6 +21,8 @@ export const HELD_STRAEHNEN: ReadonlyMap<string, { figur: string; kb: number; na
   ['m-waldlaeufer-straehnen.bin', { figur: 'm-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
   // D1233: Ausnahme nur für die Magd, technische Entscheidung der Leitung vom 25.12.2026; seit D1346 (Auftrag der Leitung) auch als Vorgabe.
   ['w-magd-straehnen.bin', { figur: 'w-magd-fein.glb', kb: 3700, nah: 350_000, spiel: 155_000 }],
+  // D1354: Die Leitung nennt für die Schmiedin die Grenzen der Magd (26.12.2026). Nur hinter `?dorfneu=1`.
+  ['w-schmiedin-straehnen.bin', { figur: 'w-schmiedin-fein.glb', kb: 3700, nah: 350_000, spiel: 155_000 }],
 ]);
 /** Verstösse einer Strähnendatei, Grössen in KB. Nicht geführte Dateien fallen durch. */
 export function straehnenVerstoesse(f: string, kb: number, figurKb: number): string[] {

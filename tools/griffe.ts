@@ -14,9 +14,12 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import * as T from 'three';
 import { WAFFE_AN_HELD_HAND } from '../src/kampf/waffenhand.js';
+import { MASSE, MIT_MASS } from '../src/spieler/koerpermass.js';
 
 /** Dateien unter `public/figuren/held`; der Name ist zugleich der Schlüssel in `griffe.json` (D1348). `w-bauer` zuerst, an ihr misst sich das Richten. */
-const FIGUREN = ['w-bauer', 'w-waldlaeufer', 'w-waldlaeufer-fein', 'm-waldlaeufer', 'm-waldlaeufer-fein', 'm-bauer'];
+const DATEIEN = ['w-bauer', 'w-waldlaeufer', 'w-waldlaeufer-fein', 'm-waldlaeufer', 'm-waldlaeufer-fein', 'm-bauer'];
+/** D1400: jede Figur noch einmal mit der Hand nach menschlichem Mass; am gleich dicken Stiel schliesst sich die kleinere Hand anders. */
+const FIGUREN = [...DATEIEN, ...DATEIEN.map(f => f + MIT_MASS)];
 /** Reihenfolge der Fingerknochen in `finger`. */
 const REIHE = ['index', 'middle', 'ring', 'pinky', 'thumb'].flatMap(f => [1, 2, 3].map(g => `${f}_0${g}`));
 // Ohne Angabe: alle Figuren, drei zugleich, jede in einem eigenen Prozess. Geschrieben wird erst, wenn alle fertig sind.
@@ -35,7 +38,7 @@ export const STAERKE: Record<string, { rechts: [number, number]; links?: [number
   speer: { rechts: [.019, .019], links: [.0185, .0185] }, jagdspiess: { rechts: [.017, .017], links: [.0165, .0165] },
 };
 /** Diese Modelle sind auf ihr Skelett gebaut (`koerperwechsel.mjs`): Knochen und Hautknick liegen höchstens 1,1 cm auseinander, wie bei der Frau. */
-const PASST = (f: string) => f[0] === 'w' || f.endsWith('-fein');
+const PASST = (f: string) => f[0] === 'w' || f.replace(MIT_MASS, '').endsWith('-fein');
 const FINGER = ['index', 'middle', 'ring', 'pinky'] as const;
 /** Höchste Beugung der drei Fingergelenke, Grad (Grundgelenk 90, Mittelgelenk 105, Endgelenk 70). */
 const GRENZE = [90, 105, 70];
@@ -43,7 +46,7 @@ const GRAD = Math.PI / 180;
 
 interface Punkt { b: number[]; w: number[]; o: T.Vector3[]; haupt: string }
 async function ladeHand(datei: string, s: 'l' | 'r') {
-  const d = await io.read(`public/figuren/held/${datei}.glb`), hand = d.getRoot().listNodes().find(n => n.getName() === `hand_${s}`)!;
+  const gross = datei.endsWith(MIT_MASS) ? MASSE[datei[0] as 'm' | 'w'].hand : 1, d = await io.read(`public/figuren/held/${datei.replace(MIT_MASS, '')}.glb`), hand = d.getRoot().listNodes().find(n => n.getName() === `hand_${s}`)!;
   const namen: string[] = [], eltern: number[] = [], lage: T.Matrix4[] = [], ruhe: T.Quaternion[] = [], ort: T.Vector3[] = [];
   const sammle = (n: Node, e: number) => {
     const i = namen.length; namen.push(n.getName()); eltern.push(e); lage.push(new T.Matrix4());
@@ -71,6 +74,7 @@ async function ladeHand(datei: string, s: 'l' | 'r') {
       for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (!t.every(q => ok.has(q))) continue; if (!/Schatten/.test(n.getName())) dreiecke.push(t.map(q => ecke.get(q)!)); mische(t); mische([t[0], t[1]]); mische([t[1], t[2]]); mische([t[2], t[0]]); }
     }
   }
+  if (gross !== 1) { for (const o of ort) o.multiplyScalar(gross); for (const p of punkte) for (const o of p.o) o.multiplyScalar(gross); }
   const q = ruhe.map(r => r.clone());
   /**
    * Gelenkstellen aus der Haut: Mitte der Punkte, die sich zwei Glieder teilen, im Raum der Hand. Die Männerkleidung hängt an einem fremden

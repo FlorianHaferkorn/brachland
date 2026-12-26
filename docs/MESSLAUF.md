@@ -4578,6 +4578,19 @@ eine vom Hang an 3 Bildpunkten um 2 bis 5.
 | im Kampf | 36,1 / 36,8 / 37,0 | 35,5 / 35,6 / 36,3 |
 | frei hinter der Figur | 38,0 / 38,4 / 38,1 | 39,1 / 39,0 / 38,6 |
 
+**Nachgemessen am 60-W-Netzteil** (26.12.2026, D1365, neue Vorgabe gegen `?staubecken=0&tierfein=0`, je zwei Läufe im Wechsel; der erste Lauf der neuen Vorgabe lief bei Last 15,6 an und ist deshalb zu hoch):
+
+| Kamera | alte Fassung | neue Vorgabe |
+|---|---:|---:|
+| von vorn | 36,7 / 36,9 | 38,9 / 36,1 |
+| Spielkamera an der Figur | 37,2 / 37,9 | 39,0 / 36,8 |
+| nah am Ufer | 34,2 / 34,6 | 33,5 / 31,8 |
+| Südarm | 35,7 / 35,8 | 39,3 / 36,2 |
+| im Kampf | 32,3 / 34,0 | 33,7 / 32,1 |
+| frei hinter der Figur | 39,5 / 38,8 | 43,5 / 39,5 |
+
+Das sind 25 bis 31 B/s in beiden Fassungen, das stärkere Netzteil ändert daran nichts. Auf der Messstrecke `wehr` (145 m, einfache Dichte) sind es 89,3 B/s neu gegen 88,5 alt.
+
 **Verworfen:** Blattkarten nach allen dichten Flächen zeichnen (−0,4 und +0,5 ms), Boden zuletzt (0,3 und 0,9 ms, wie D738), Deckel bis 0,4 m Tiefe (nur 4 % mehr Fläche, der Grund schiene bis 6 % durch).
 
 **Nur mit sichtbarem Unterschied** (nichts davon umgesetzt; 20 W, zwei Läufe, beide Schalter samt Umbau; Auflösung 1.5x am 26.12.2026 am zusammengeführten Stand mit 25,7 / 25,6 / 22,4 / 25,8 ms wiederholt):
@@ -4590,3 +4603,16 @@ eine vom Hang an 3 Bildpunkten um 2 bis 5.
 | Auflösung 1.5x (2160 × 1350, Knopf im Menü) | 26,2 | 25,6 | 22,4 | 26,4 |
 
 20 ms (50 B/s) erreicht an diesem Ort keine einzelne Stufe.
+
+**Zweite Runde, 26.12.2026 (D1364):** 20-W-Netzteil, 2880 × 1800, `?staubecken=1&tierfein=1`, Fremdlast 3 bis 11. ms je Bild, zwei Läufe (die 2880er Spalte des zweiten mit dem frühen Ende von unten, das nichts ändert):
+
+| Kamera | 2880 × 1800 | 2560 × 1600 (`?pixel=1.78`) |
+|---|---:|---:|
+| von vorn | 37,0 / 37,0 | 31,8 / 30,3 |
+| Spielkamera | 37,4 / 36,6 | 31,0 / 30,8 |
+| nah am Ufer | 32,5 / 32,0 | 26,8 / 26,5 |
+| Südarm | 37,5 / 40,3 | 30,1 / 30,2 |
+| im Kampf | 33,8 / 35,6 | 29,3 / 28,3 |
+
+Frühes Ende leerer Laubpunkte (`discard; return;`, 138 Programme, in derselben Seite umgeschaltet, sechs bis acht Wechsel je Kamera): von vorn −0,6, Spielkamera 0,1, nah 0,0, Südarm −0,5, im Wald −0,1 und 0,1 ms
+gespart. Vier Bildpaare bei angehaltener Uhr ohne jede Abweichung. Kein Gewinn, wieder ausgebaut. Lehre: Seitenläufe nacheinander streuen hier um 3 ms, kleine Ersparnisse nur gepaart in einer Seite messen.

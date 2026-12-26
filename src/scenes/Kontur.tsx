@@ -55,6 +55,7 @@ import { ortsnaehe } from '../world/ortlicht.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
 import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
+import { MOORNEBEL_FRAGMENT, type Moornebel } from '../world/moornebel.js';
 import { HOCH_AUSGABE, SCHAERFE, HOCHSKALIERUNG_AN, HOCH_FRAGMENT, SKALA, versatzfolge, versetzeKamera } from '../world/hochskalierung.js';
 
 import { deckeKarten, KANTEN, ladeSmaa } from '../world/kantenglaettung.js';
@@ -64,7 +65,7 @@ const VERLAUF_AN = TAA_AN || HOCHSKALIERUNG_AN;
 const VERSATZFOLGE = HOCHSKALIERUNG_AN ? versatzfolge(SKALA) : 8;
 
 /** D560: Kasten des Volumennebels in Weltmetern (Mitte x/z, halbe Kante, Unter- und Oberkante y). */
-export interface NebelKasten { x: number; z: number; halb: number; unten: number; oben: number; farbe: readonly [number, number, number] }
+export interface NebelKasten { x: number; z: number; halb: number; unten: number; oben: number; farbe: readonly [number, number, number]; /** D1430: Bodennebel mit eigenem Strahlgang statt des Hofdunsts. */ moor?: Moornebel }
 
 const KONTUR_ADRESSE: boolean | null = (() => {
   if (typeof location === 'undefined') return null;
@@ -724,13 +725,13 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       depthTest: false, depthWrite: false,
     });
     const nebelMaterial = new THREE.ShaderMaterial({
-      vertexShader: SCHEITEL, fragmentShader: VOLUMENNEBEL_FRAGMENT.replace('__TIEFE__', TIEFE_GLSL),
+      vertexShader: SCHEITEL, fragmentShader: (nebel?.moor ? MOORNEBEL_FRAGMENT : VOLUMENNEBEL_FRAGMENT).replace('__TIEFE__', TIEFE_GLSL),
       uniforms: {
         tTiefe: { value: null }, uNah: { value: 0.2 }, uFern: { value: 1000 },
         uTanHalb: { value: new THREE.Vector2(1, 1) }, uKameraWelt: { value: new THREE.Matrix4() },
         tSchatten: { value: null }, uSchattenMatrix: { value: new THREE.Matrix4() }, uSchattenAn: { value: 0 },
         uZurSonne: { value: new THREE.Vector3(0, 1, 0) }, uKasten: { value: new THREE.Vector3() },
-        uHoehe: { value: new THREE.Vector2() }, uFrame: { value: 0 },
+        uHoehe: { value: new THREE.Vector2() }, uFrame: { value: 0 }, ...nebel?.moor?.uniforms,
       },
       depthTest: false, depthWrite: false,
     });
@@ -965,7 +966,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     }
     // D560: Volumennebel — Strahl je Pixel (halbe Auflösung) mit der Schattenkarte der Sonne
     let nebelFarbe: THREE.Color | null = null;
-    if (nebel) {
+    if (nebel && (!nebel.moor || nebel.moor.stelle(scene))) {
       if (!hilf.licht || !hilf.licht.parent) {
         hilf.licht = null;
         scene.traverse(o => { if (!hilf.licht && o instanceof THREE.DirectionalLight && o.castShadow) hilf.licht = o; });
@@ -978,6 +979,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         un.uZurSonne.value.copy(licht.position).sub(licht.target.position).normalize();
         nebelFarbe = quad.material.uniforms.uNebel.value.copy(licht.color).multiplyScalar(licht.intensity)
           .multiply(hilf.farbe.setRGB(nebel.farbe[0], nebel.farbe[1], nebel.farbe[2]));
+        if (nebel.moor) nebelFarbe?.setRGB(1, 1, 1); // Der Bodennebel liefert fertige Strahldichten.
         un.tTiefe.value = ziel.rt.depthTexture; un.uNah.value = k.near; un.uFern.value = k.far;
         const th = Math.tan(k.fov * Math.PI / 360);
         un.uTanHalb.value.set(th * k.aspect, th);
