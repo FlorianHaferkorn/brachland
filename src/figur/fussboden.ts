@@ -46,19 +46,19 @@ export function fuehreStandfuss(s: Standfuss, fx: number, fz: number, hub: numbe
 }
 
 /** Flächennormale des Geländes bei (x, z) aus vier Höhen im Abstand `weite` (Einheitsvektor, y > 0). */
-export function bodenNormale(hoeheAn: (x: number, z: number) => number, x: number, z: number, weite = 0.12): [number, number, number] {
+export function bodenNormale(hoeheAn: (x: number, z: number) => number, x: number, z: number, weite = 0.12, aus: [number, number, number] = [0, 0, 0]): [number, number, number] {
   const dx = (hoeheAn(x + weite, z) - hoeheAn(x - weite, z)) / (2 * weite);
   const dz = (hoeheAn(x, z + weite) - hoeheAn(x, z - weite)) / (2 * weite);
   const l = Math.hypot(dx, 1, dz);
-  return [-dx / l, 1 / l, -dz / l];
+  aus[0] = -dx / l; aus[1] = 1 / l; aus[2] = -dz / l; return aus;
 }
 
 /** Normale so weit zur Senkrechten zurückdrehen, dass sie höchstens `maxRad` kippt. */
-export function begrenzeNormale(n: readonly [number, number, number], maxRad: number): [number, number, number] {
+export function begrenzeNormale(n: readonly [number, number, number], maxRad: number, aus: [number, number, number] = [0, 0, 0]): [number, number, number] {
   const kipp = Math.acos(Math.max(-1, Math.min(1, n[1])));
-  if (kipp <= maxRad) return [n[0], n[1], n[2]];
+  if (kipp <= maxRad) { aus[0] = n[0]; aus[1] = n[1]; aus[2] = n[2]; return aus; }
   const quer = Math.hypot(n[0], n[2]) || 1, s = Math.sin(maxRad) / quer;
-  return [n[0] * s, Math.cos(maxRad), n[2] * s];
+  aus[0] = n[0] * s; aus[1] = Math.cos(maxRad); aus[2] = n[2] * s; return aus;
 }
 
 /** Um wie viel das Becken sinkt: der tiefste Fussversatz, nur abwärts, höchstens `max` (m, ≤ 0). */

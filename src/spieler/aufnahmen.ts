@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnimationClip } from 'three';
-import { leereHaende } from './leerehaende.js';
+import { kimodoHaende, leereHaende } from './leerehaende.js';
 
 /** Nur die ausdrücklich gewählte Probe lädt die zusätzliche Bank. Die
  * Aufnahmen für Stand und Sprint bleiben dabei an, D1335–1337 bleiben aus. */
@@ -32,11 +32,16 @@ export function mitWegtabelle({ animations, parser }: Clipdatei): AnimationClip[
   return animations;
 }
 
+/** Gemeinsamer Ladeweg für den Spiel- und Skelettlauf. */
+export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei) {
+  return kimodoHaende([...bestand, ...mitWegtabelle(datei)], STANDCLIP);
+}
+
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */
 export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AUFNAHMEN ? vorgabe => vorgabe
   : KIMODO ? vorgabe => {
     const aufnahmen = useGLTF(AUFNAHMEN_HELD).animations, kimodo = useGLTF(KIMODO_HELD) as unknown as Clipdatei;
-    return useMemo(() => [...vorgabe, ...aufnahmen, ...mitWegtabelle(kimodo)], [vorgabe, aufnahmen, kimodo]);
+    return useMemo(() => kimodoBank([...vorgabe, ...aufnahmen], kimodo), [vorgabe, aufnahmen, kimodo]);
   }
   : vorgabe => { const neu = useGLTF(AUFNAHMEN_HELD).animations; return useMemo(() => ohneWaffe([...vorgabe, ...neu]), [vorgabe, neu]); };
 

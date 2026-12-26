@@ -1,14 +1,19 @@
 /** D1338/1339 · Ein Schlüssel pro Aufnahmebild. Der Weg ist nach dem
  * Schrittlängenausgleich monoton, auch bei der Rückkehr einer Wende. */
-import { GEHEN } from '../spieler/tempo.js';
+import { GEHEN, RENNEN } from '../spieler/tempo.js';
 import { kimodoGrenze, kimodoKraft, kimodoNeigung } from '../spieler/kimodokraft.js';
-import { falte, klemme } from './feder.js';
+import { falte, klemme, federSchritt, neueFeder } from './feder.js';
+import type { Bewegungsart } from './kette.js';
 import { FIGUR, GRAD } from './werte.js';
 
 type Marke = [meter: number, phase: number, kontakt: number, drehung: number, lot: number];
 type Bahn = readonly Marke[];
 type Clip = 'Kim_Anlauf' | 'Kim_Lauf' | 'Kim_Auslauf' | 'Kim_AuslaufR' | 'Kim_Links' | 'Kim_Rechts';
 type Aktion = { getClip(): { userData: Record<string, unknown> } };
+const auslauf = ['Kim_Auslauf', 'Kim_AuslaufR'] as const;
+function bahn(bank: (name: Clip) => Aktion | null, n: Clip): Bahn {
+  return bank(n)!.getClip().userData.bahn as Bahn;
+}
 const ende = (b: Bahn) => b[b.length - 1][0];
 
 /** Bruchteil eines Bilds aus Weg oder Phase, beide Achsen steigen streng. */
@@ -36,14 +41,27 @@ function einstieg(b: Bahn, phase: number, ziel: number, rest: number): number {
   return Math.max(0, weg);
 }
 
+/** Die Aktion beginnt nach ihrer Regel. Nur beim Zurückkehren in den
+ * freien Schritt hat das belastete Bein Zeit für den ganzen Gangwechsel. */
+export function kimodoRueckkehr(von: Bewegungsart, dauer: number): number {
+  return von === 'luft' || von === 'rolle' || von === 'block' || von === 'hieb' ? FIGUR.uebergang.gang : dauer;
+}
+
 export class Kimodoschritt {
   clip: Clip | null = null;
   zeit = 0;
   phase = 0;
   kontakt = 0;
+  readonly hub = [0, 0];
   neigung = 0;
   rollen = 0;
   blick = 0;
+  richtung = 0;
+  steigung = 0;
+  sprintZeit = 0;
+  sprintAnteil = 0;
+  private schritt = neueFeder(1);
+  get weite() { return this.schritt.x; }
   private weg = 0;
   private dt = 0;
   private ax = 0;
@@ -63,6 +81,7 @@ export class Kimodoschritt {
     this.bremse = kimodoGrenze(true, nass, lose);
     this.dt = dt;
     kimodoKraft(lauf, vx, vz, dt, nass, lose);
+    if (lauf.x || lauf.z) this.richtung = Math.atan2(-lauf.x, -lauf.z);
     this.ax = dt ? (lauf.x - x) / dt : 0;
     this.az = dt ? (lauf.z - z) / dt : 0;
   }
@@ -70,24 +89,44 @@ export class Kimodoschritt {
   /** Nach der Kollision. tempo = wirklicher Weg / dt, einschließlich Zeitlupe.
    * Beim Gegenkurs bleibt die Ausrichtung bis zum Scheitel in der Aufnahme.
    * In genau einem Bild ohne Weg am Scheitel bleibt auch die Pose stehen. */
-  pose<T extends Aktion>(bank: (name: Clip) => T | null, frei: boolean, tempo: number, blick: number, bremst: boolean, gangphase = 0) {
+  pose<T extends Aktion>(bank: (name: Clip) => T | null, frei: boolean, tempo: number, blick: number, bremst: boolean, gangphase = 0,
+    sprint?: { mitte: number; tempo: number; dauer: number }) {
+    this.sprintAnteil = 0;
     const wendet = this.clip === 'Kim_Links' || this.clip === 'Kim_Rechts';
-    if (!frei || tempo > GEHEN + 1e-6 || (!tempo && (!wendet || bremst))) {
+    if (!frei || (!sprint && tempo > GEHEN + 1e-6) || (!tempo && (!wendet || bremst))) {
       this.clip = null;
       this.phase = gangphase;
       return null;
     }
-    const bahn = (n: Clip) => bank(n)?.getClip().userData.bahn as Bahn;
-    const ds = tempo * this.dt;
+    // Waagerechte Projektion des Schritts. Bergauf zusätzlich die
+    // Verkürzung aus D1335, ohne dessen zufällige Schrittstreuung.
+    const hang = klemme(this.steigung, -.6, .6), w = FIGUR.nachschwung.schritt;
+    federSchritt(this.schritt, Math.max(w.min, (1 - w.bergauf * Math.max(0, hang)) / Math.hypot(1, hang)), w.halbwert, this.dt);
+    let ds = tempo * this.dt / this.weite;
+    const losgelassen = bremst;
+    if (sprint && tempo > GEHEN + 1e-6) {
+      // Erst unterhalb des Lauftempos in die Bremsschritte wechseln.
+      // Der Weg je Doppelschritt ändert sich stetig mit dem
+      // Sprintanteil, auch beim Loslassen von Shift.
+      bremst = false;
+      const lauf = bahn(bank, 'Kim_Lauf'), laenge = ende(lauf);
+      if (this.clip !== 'Kim_Lauf') {
+        // Shift kann schon mitten im Anlauf gedrückt sein.
+        this.clip = 'Kim_Lauf';
+        this.weg = einstieg(lauf, this.phase, laenge, 0);
+      }
+      const a = this.sprintAnteil = klemme((tempo - GEHEN) / (RENNEN - GEHEN), 0, 1);
+      ds *= laenge / (laenge + a * (sprint.tempo * sprint.dauer - laenge));
+    }
     // Endgeschwindigkeit je Bild wie in Spieler. Das letzte halbe Rechteck
     // der kontinuierlichen Bremsparabel entfällt.
-    const rest = Math.max(0, tempo * tempo / (2 * this.bremse) - ds / 2);
+    const rest = Math.max(0, tempo * tempo / (2 * this.bremse * this.weite) - ds / 2);
     const alt = this.clip;
-    const rueck = !bremst && Math.abs(this.gegen) >= FIGUR.kimodo.wendeGrad * GRAD;
+    const rueck = !losgelassen && Math.abs(this.gegen) + 1e-8 >= FIGUR.kimodo.wendeGrad * GRAD;
     if (rueck && !wendet) {
       // Bei exakt entgegengesetztem Wunsch entscheidet der Stützfuß.
       const links = Math.abs(this.gegen) > Math.PI - 1e-6 ? this.phase % 1 < .5 : this.gegen > 0;
-      const name = links ? 'Kim_Links' : 'Kim_Rechts', b = bahn(name);
+      const name = links ? 'Kim_Links' : 'Kim_Rechts', b = bahn(bank, name);
       this.scheitel = Number(bank(name)!.getClip().userData.scheitel);
       const einstiegWeg = einstieg(b, this.phase, this.scheitel, rest + ds);
       if (rest <= this.scheitel - einstiegWeg) {
@@ -98,8 +137,9 @@ export class Kimodoschritt {
     if (bremst && alt !== 'Kim_Auslauf' && alt !== 'Kim_AuslaufR') {
       this.bremsweg = rest + ds;
       let fehler = Infinity;
-      for (const name of ['Kim_Auslauf', 'Kim_AuslaufR'] as const) {
-        const b = bahn(name), w = einstieg(b, this.phase, ende(b), rest + ds);
+      for (let i = 0; i < auslauf.length; i++) {
+        const name = auslauf[i];
+        const b = bahn(bank, name), w = einstieg(b, this.phase, ende(b), rest + ds);
         const delta = Math.abs(ende(b) - w - rest - ds);
         if (delta < fehler) { this.clip = name; this.weg = w; fehler = delta; }
       }
@@ -107,14 +147,15 @@ export class Kimodoschritt {
       this.clip = 'Kim_Anlauf'; this.weg = 0;
     } else if (!bremst && (!this.clip || this.clip === 'Kim_Auslauf' || this.clip === 'Kim_AuslaufR')) {
       this.clip = 'Kim_Lauf';
-      this.weg = einstieg(bahn(this.clip), this.phase, ende(bahn(this.clip)), 0);
+      const lauf = bahn(bank, this.clip);
+      this.weg = einstieg(lauf, this.phase, ende(lauf), 0);
     }
     if (!this.clip) return null;
-    let b = bahn(this.clip);
+    let b = bahn(bank, this.clip);
     if (this.clip === 'Kim_Links' || this.clip === 'Kim_Rechts') {
       if (!tempo || this.weg >= this.scheitel) this.kehrt = true;
       if (!this.kehrt && !rueck) {
-        this.clip = 'Kim_Lauf'; b = bahn(this.clip);
+        this.clip = 'Kim_Lauf'; b = bahn(bank, this.clip);
         this.weg = einstieg(b, this.phase, ende(b), 0);
       }
     }
@@ -132,14 +173,49 @@ export class Kimodoschritt {
     if (!bremst && this.weg >= ende(b)) {
       const ueber = this.weg - ende(b);
       this.clip = 'Kim_Lauf';
-      const lauf = bahn(this.clip);
+      const lauf = bahn(bank, this.clip);
       this.weg = (einstieg(lauf, b[b.length-1][1], ende(lauf), ende(lauf)) + ueber) % ende(lauf);
       b = lauf;
     }
     const t = bild(b, this.weg, 0);
     this.zeit = t / 30;
     this.phase = lies(b, t, 1);
-    this.kontakt = b[Math.round(t)][2];
+    if (sprint && this.clip === 'Kim_Lauf') {
+      // Die Mitte der linken Stützphase liegt in Kim_Lauf bei Bild
+      // 18,5 (Ballen 17–20), im Sprint liest messeGang sie am Stiefel.
+      const phase = (this.weg - lies(b, 18.5, 0)) / ende(b);
+      this.sprintZeit = ((1 + sprint.mitte + phase) % 1) * sprint.dauer;
+    }
+    const nr = Math.round(t);
+    this.kontakt = b[nr][2];
+    // Kontakt beginnt zwischen zwei Aufnahmeschlüsseln. Am Rand
+    // zunächst nur den Ballen festhalten, damit die Ferse abrollen kann.
+    if (!dreht) {
+      this.kontakt |= 10 & (b[Math.floor(t)][2] | b[Math.ceil(t)][2]);
+      if (this.clip === 'Kim_Lauf') {
+        // Der Ballen bleibt beim Abdrücken noch unten, wenn sich die
+        // Ferse schon vom Boden gelöst hat.
+        this.kontakt |= 10 & b[Math.max(0, nr - 1)][2];
+      }
+    }
+    this.hub[0] = this.hub[1] = 0;
+    if (dreht && this.clip !== 'Kim_Lauf') {
+      // Während der Drehung hebt die Ferse ab. Die Kontaktmarken der
+      // Aufnahme verlieren dabei den tragenden Ballen (u.a. Bilder 38–46).
+      const folge = FIGUR.kimodo.wendeBallen;
+      for (let i = 0; i < folge.length; i++) {
+        const m = folge[i];
+        const bit = this.clip === 'Kim_Links' ? m[2] : 10 - m[2];
+        if (nr >= m[0] && nr <= m[1]) this.kontakt |= bit;
+        // Die Aufnahme streift im Umsetzen den Boden. Über den freien
+        // Teil des Schritts das Knie anziehen, an beiden Enden mit Ruhe.
+        const weiter = folge[i + 2];
+        if (weiter && t > m[1] && t < weiter[0]) {
+          const u = (t - m[1]) / (weiter[0] - m[1]);
+          this.hub[bit === 2 ? 0 : 1] = FIGUR.kimodo.wendefreiheit * Math.sin(Math.PI * u) ** 2;
+        }
+      }
+    }
     this.blick = dreht && this.clip !== 'Kim_Lauf' ? this.anfahrt + lies(b, t, 3) * this.kehrwinkel / Math.PI : blick;
     const s = Math.sin(this.blick), c = Math.cos(this.blick);
     const vor = -this.ax * s - this.az * c;
@@ -148,8 +224,9 @@ export class Kimodoschritt {
     // die natürliche Rumpfvorlage und die Schwingung um das Lot erhalten.
     // Nur ein Anteil davon kippt den Körper: Den Rest leistet beim Menschen der
     // Fuß, der beim Bremsen vor und beim Antritt hinter dem Schwerpunkt aufsetzt.
-    const kipp = kimodoNeigung(vor) - lies(b, t, 4);
+    const kipp = kimodoNeigung(vor) - lies(b, t, 4) * (1 - this.sprintAnteil);
     this.neigung = kipp * (kipp < 0 ? FIGUR.kimodo.kippZurueck : FIGUR.kimodo.kippVor);
+    this.neigung += Math.max(0, hang) * FIGUR.nachschwung.neigung.hang * Math.min(1, tempo / 3);
     return bank(this.clip);
   }
 }

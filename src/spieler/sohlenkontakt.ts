@@ -5,7 +5,7 @@ import { federSchritt, neueFeder } from '../figur/feder.js';
 
 type Bindepunkt = { knochen: THREE.Object3D; x: number; y: number; z: number; gewicht: number };
 
-export function baueSohlenkontakt(figur: THREE.Object3D) {
+export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
   const proben: Bindepunkt[][][] = [[], []];
   const knochen = new Set<THREE.Object3D>();
   figur.traverse(m => {
@@ -43,6 +43,17 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
         if (v.y < (raster.get(fach)?.y ?? Infinity)) raster.set(fach, v);
       }
       for (const v of raster.values()) gewaehlt.add(v.i);
+      if (kimodo) {
+        // Auch die Biegelinie unter den Zehen abtasten. Ihre tiefste
+        // Stelle verschiebt sich beim Abrollen nach innen.
+        raster.clear();
+        for (const v of punkte) {
+          if (v.y > box.min.y + .05) continue;
+          const fach = Math.floor((v.x-box.min.x)/.02) + 32*Math.floor((v.z-box.min.z)/.015);
+          if (v.y < (raster.get(fach)?.y ?? Infinity)) raster.set(fach, v);
+        }
+        for (const v of raster.values()) gewaehlt.add(v.i);
+      }
       for (const i of gewaehlt) {
         const probe: Bindepunkt[] = [];
         for (let j = 0; j < 4; j++) {
@@ -168,7 +179,28 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
       werte[i] = tief;
     }
   };
+  // D1338: Dieselben Hautproben am Ziel des Knöchels auswerten. Nur Fuß und
+  // Ballen tragen die Sohle. So genügt eine IK, auch wenn die Zehen abrollen.
+  function knoechelhoehe(i: number, x: number, z: number, q: THREE.Quaternion, ballen: THREE.Object3D,
+    hoehe: (x: number, z: number) => number): number {
+    let hoch = -Infinity;
+    const fuss = proben[i];
+    for (let j = 0; j < fuss.length; j++) {
+      const probe = fuss[j];
+      ziel.set(0, 0, 0);
+      for (let k = 0; k < probe.length; k++) {
+        const p = probe[k];
+        aufstand.set(p.x, p.y, p.z);
+        if (p.knochen === ballen) aufstand.applyQuaternion(ballen.quaternion).add(ballen.position);
+        ziel.addScaledVector(aufstand, p.gewicht);
+      }
+      ziel.applyQuaternion(q);
+      hoch = Math.max(hoch, hoehe(x + ziel.x, z + ziel.z) - ziel.y);
+    }
+    return hoch;
+  }
   return {
+    knoechelhoehe,
     /** Vor der Gelände-IK lesen. So kann eine hohe Bordkante den Schwungfuß nicht zum Standbein erklären. */
     liesSchritt() { messen(clip); },
     loeseStand,

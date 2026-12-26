@@ -55,9 +55,19 @@ const winkel = (u: THREE.Vector3, v: THREE.Vector3) => Math.acos(THREE.MathUtils
  * dann das ganze Bein zum Ziel drehen. `vorne` ist die Blickrichtung der Figur — die Kniebeuge-
  * Achse, falls das Bein ganz gestreckt ist und sich keine Ebene ergibt.
  */
-export function zweiKnochen(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Object3D, ziel: THREE.Vector3, vorne: THREE.Vector3, geradeAb = 1e-8): void {
-  a.getWorldPosition(va); b.getWorldPosition(vb); c.getWorldPosition(vc);
-  c.getWorldQuaternion(qf);
+export function zweiKnochen(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Object3D, ziel: THREE.Vector3, vorne: THREE.Vector3, geradeAb = 1e-8,
+  fusslage?: THREE.Quaternion): void {
+  if (fusslage) {
+    // D1338: Die Kette liegt bereits vor. Das Ziel ist um die gemeinsame
+    // Beckensenkung zurückversetzt, die Fußlage enthält schon die Hangneigung.
+    va.setFromMatrixPosition(a.matrixWorld); vb.setFromMatrixPosition(b.matrixWorld); vc.setFromMatrixPosition(c.matrixWorld);
+    qa.setFromRotationMatrix(a.matrixWorld).normalize(); qb.setFromRotationMatrix(b.matrixWorld).normalize();
+    qf.copy(fusslage);
+  } else {
+    a.getWorldPosition(va); b.getWorldPosition(vb); c.getWorldPosition(vc);
+    c.getWorldQuaternion(qf);
+    a.getWorldQuaternion(qa); b.getWorldQuaternion(qb);
+  }
   const lab = vb.distanceTo(va), lcb = vc.distanceTo(vb);
   const lat = THREE.MathUtils.clamp(ziel.distanceTo(va), 0.01, lab + lcb - 0.001);
   ab.subVectors(vb, va).normalize(); ac.subVectors(vc, va).normalize(); at.subVectors(ziel, va).normalize();
@@ -74,18 +84,30 @@ export function zweiKnochen(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Objec
   const mitDrehung = achse1.lengthSq() > 1e-10;
   if (mitDrehung) achse1.normalize();
 
-  a.getWorldQuaternion(qa); b.getWorldQuaternion(qb);
   // Oberschenkel: Kniewinkel, dann zum Ziel.
-  lokal.copy(achse0).applyQuaternion(qa.clone().invert());
-  a.quaternion.multiply(dreh.setFromAxisAngle(lokal, acab1 - acab0));
+  if (!fusslage) {
+    lokal.copy(achse0).applyQuaternion(qp.copy(qa).invert());
+    a.quaternion.multiply(dreh.setFromAxisAngle(lokal, acab1 - acab0));
+  }
   if (mitDrehung) {
-    lokal.copy(achse1).applyQuaternion(qa.clone().invert());
+    lokal.copy(achse1).applyQuaternion(qp.copy(qa).invert());
     a.quaternion.multiply(dreh.setFromAxisAngle(lokal, acat0));
   }
+  if (fusslage) {
+    // Die Beugung liegt noch in der alten Ebene. Rechts multipliziert
+    // wirkt sie zuerst, dann schwenkt das ganze Bein zum Ziel.
+    lokal.copy(achse0).applyQuaternion(qp.copy(qa).invert());
+    a.quaternion.multiply(dreh.setFromAxisAngle(lokal, acab1 - acab0));
+  }
   // Unterschenkel: Kniewinkel.
-  lokal.copy(achse0).applyQuaternion(qb.clone().invert());
+  lokal.copy(achse0).applyQuaternion(qp.copy(qb).invert());
   b.quaternion.multiply(dreh.setFromAxisAngle(lokal, babc1 - babc0));
   // Fuss: Weltdrehung des Clips behalten.
+  if (fusslage) {
+    qp.setFromRotationMatrix(a.parent!.matrixWorld).normalize().multiply(a.quaternion).multiply(b.quaternion);
+    c.quaternion.copy(qp.invert().multiply(qf));
+    return;
+  }
   a.updateMatrixWorld(true);
   c.parent!.getWorldQuaternion(qp);
   c.quaternion.copy(qp.invert().multiply(qf));

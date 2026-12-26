@@ -38,3 +38,30 @@ export function leereHaende(clip: AnimationClip, spiegelarm = false, laufhand = 
   }
   return new AnimationClip(clip.name, clip.duration, [...spuren.values()]);
 }
+
+/** D1338: Kimodo hat keine Fingerkanäle. Aus der entspannten linken
+ * Standhand zwei symmetrische Haltungen für den Mixer gewinnen. */
+export function kimodoHaende(clips: AnimationClip[], stand: string): AnimationClip[] {
+  const basis = clips.find(c => c.name === stand)!;
+  const finger = /^(index|middle|ring|pinky|thumb)_/;
+  function haltung(lauf: boolean) {
+    const spuren = leereHaende(basis, false, lauf).tracks.filter(t => finger.test(t.name) && !t.name.startsWith('thumb'));
+    for (const t of basis.tracks) {
+      if (!/^thumb_0[123]_l\.quaternion$/.test(t.name)) continue;
+      const q = new Quaternion().fromArray(t.values, 0);
+      // Etwas Platz für die eingerollte Zeigefingerspitze lassen.
+      if (lauf && t.name.startsWith('thumb_01')) q.multiply(new Quaternion().setFromAxisAngle(X, -3 * GRAD));
+      spuren.push(new QuaternionKeyframeTrack(t.name, [0], q.toArray()),
+        new QuaternionKeyframeTrack(t.name.replace('_l.', '_r.'), [0], spiegle(q).toArray()));
+    }
+    return spuren;
+  }
+  const locker = haltung(false), geschlossen = haltung(true);
+  return clips.map(c => {
+    if (c.name !== stand && c.name !== 'Koerper_Sprint' && !c.name.startsWith('Kim_')) return c;
+    const neu = new AnimationClip(c.name, c.duration, [...c.tracks.filter(t => !finger.test(t.name)),
+      ...(c.name === stand ? locker : geschlossen)]);
+    neu.userData = c.userData;
+    return neu;
+  });
+}

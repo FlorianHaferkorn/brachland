@@ -210,7 +210,7 @@ import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
 import { STEIGUNG_MAX, wandVoraus } from '../spieler/klettern.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
-import { Kimodoschritt } from '../figur/kimodo.js';
+import { Kimodoschritt, kimodoRueckkehr } from '../figur/kimodo.js';
 import { kimodoLose } from '../spieler/kimodokraft.js';
 import { ARMKNOCHEN, AUFNAHMEN, KIMODO, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
 import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
@@ -5202,7 +5202,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
       sw.kurve = lauf.aktiv && (Math.abs(lauf.x * vz - lauf.z * vx) > .001 || lauf.x * vx + lauf.z * vz < 0);
       if (KIMODO) {
         const steg = aufSteg(feld, p.x, p.z);
-        (sw.kimodo ??= new Kimodoschritt()).lenke(lauf, vx, vz, dt, tiefe > 0 || (!steg && feld.nass(p.x, p.z) > 0),
+        sw.kimodo!.lenke(lauf, vx, vz, dt, tiefe > 0 || (!steg && feld.nass(p.x, p.z) > 0),
           !steg && kimodoLose(feld, p.x, p.z));
       } else lenkeSprint(lauf, vx, vz, dt, auslaufen, auslaufen ? sw.bremse : trab ? BEWEGUNG.laufen.laufAntritt : undefined);
       lauf.aktiv = Math.hypot(lauf.x, lauf.z) > .001;
@@ -5227,6 +5227,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     // ---- Was liegt voraus? -------------------------------------------------
     const vorausBoden = trittflaeche(feld).hoehe(p.x + richtX * TAST_WEITE, p.z + richtZ * TAST_WEITE);
     const steigung = (vorausBoden - bodenAlt) / TAST_WEITE;
+    if (KIMODO && sw.kimodo) sw.kimodo.steigung = steigung;
     const stufe = vorausBoden - p.y;
 
     // Wasser am Standort. Ein Reittier ist hoch genug, dass ein 85-cm-Bach es
@@ -5961,6 +5962,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     return {
       traegheit: new PosenTraegheit(sammleKnochen(scene)), fein,
       gaenge, stufen, teil,
+      sprint: KIMODO && auf ? { ...gaenge[2], mitte: mess[2].standMitte ?? 0 } : undefined,
       wende: neueWende(), richtung: neueSchrittrichtung(), wahl: neueSchrittwahl(), mitte, wendeDauern, wendeDa: wendeDauern.wenden > 0 && wendeDauern.kehrt > 0 && !!standClip, unterKnochen,
       phase: 0, zyklus: 0, gangLage: 0, schluessel: '', art: 'stand' as Bewegungsart, ausKette: false, an: null as boolean | null,
       aktiv: new Set<THREE.AnimationAction>(), sollA: [] as THREE.AnimationAction[], sollW: [] as number[],
@@ -5973,6 +5975,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
    */
   const aktionen = useMemo(() => {
     const cache = new Map<string, THREE.AnimationAction | null>();
+    if (KIMODO) for (const c of animations) {
+      if (c.name.startsWith('Kim_')) cache.set(c.name, mixer.clipAction(c).setLoop(THREE.LoopOnce, 1));
+      if (c.name === 'Koerper_Sprint') cache.set(c.name, mixer.clipAction(c));
+    }
     return (name: string, einmal = true): THREE.AnimationAction | null => {
       if (cache.has(name)) return cache.get(name)!;
       const c = waffenClips.find(x => x.name === name) ?? animations.find(x => x.name === name);
@@ -6134,7 +6140,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   }, [mixer, clips]);
   // Die Beinknochen fuer die Sitzpose (D145). GLTFLoader streicht den Punkt aus
   // den Namen (`UpperLeg.L` → `UpperLegL`); beide Schreibweisen werden gesucht.
-  const sohle = useMemo(() => held ? baueSohlenkontakt(scene) : null, [scene, held]);
+  const sohle = useMemo(() => held ? baueSohlenkontakt(scene, KIMODO) : null, [scene, held]);
   const beine = useMemo(() => {
     const k = (n: string) => scene.getObjectByName(n.replace('.', '')) ?? scene.getObjectByName(n) ?? null;
     if (scene.getObjectByName('pelvis')) {
@@ -6374,7 +6380,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     const kimodo = KIMODO ? schritt.current.kimodo : undefined;
     const probe = kimodo?.pose(aktionen, fein && !!schritt.current.sprintbahn && !k && !reittier && !landOben
       && fusskontaktErlaubt && (!geraet.current || GERAETEBILD.stand === 'gurt') && !schritt.current.haende.traegt && (art === 'gang' || art === 'stand'),
-      tempo, laufblick, schritt.current.bremst, lz?.phase);
+      tempo, laufblick, schritt.current.bremst, lz?.phase, lz?.sprint);
     if (probe) { ziel = probe; art = 'gang'; }
     // ---- D461: Wenden im freien Stand (`figur/wende.ts`). Die Hüfte hält ihre Richtung, bis der Blick ihr um `abGrad`
     // davongelaufen ist; dann tritt die Figur mit einem Wendeclip um genau dessen Winkel um. Nur wo nichts anderes die
@@ -6464,8 +6470,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       else if (art === 'gang' && k && k.phase === 'bereit') oben = L.teil(k.haltung)?.ober ?? null;
       const obenNeu = landNeu && !!oben && oben.getClip().name.startsWith(landOben ?? '\u0000');
       let schluessel: string;
+      const sprint = probe && kimodo!.clip === 'Kim_Lauf' && L.sprint ? aktionen('Koerper_Sprint', false) : null;
       if (probe) {
-        sollA.push(probe); sollW.push(1); schluessel = probe.getClip().name;
+        const anteil = sprint ? kimodo!.sprintAnteil : 0;
+        sollA.push(probe); sollW.push(1 - anteil); schluessel = probe.getClip().name;
+        if (sprint) { sollA.push(sprint); sollW.push(anteil); }
       } else if (art === 'gang' || oben) {
         st.forEach((s, i) => { sollA.push(s.unter); sollW.push(gewicht(i)); });
         if (oben) { sollA.push(oben); sollW.push(1); schluessel = `gang+${oben.getClip().name}`; }
@@ -6478,7 +6487,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       if (schluessel !== L.schluessel || neu || obenNeu) {
         // D461, Wende: Der Clip beginnt um seinen Winkel zurückgedreht, die Hüfte springt gegenläufig (unten) — in der
         // Welt steht das Bild. Wurzel, Becken und Beine wechseln deshalb hart; nur der Oberkörper klingt aus.
-        L.traegheit.wechsel(obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang), wendeWinkel !== 0 ? L.unterKnochen : undefined,
+        const dauer = obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang);
+        L.traegheit.wechsel(probe ? kimodoRueckkehr(L.art, dauer) : dauer, wendeWinkel !== 0 ? L.unterKnochen : undefined,
           KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine }
             : LEBENDIG && !k && art === 'stand' && L.art === 'gang' ? { knochen: ARMKNOCHEN, dauer: FIGUR.nachschwung.arme.auspendeln } : undefined);
         for (const a of L.aktiv) if (!sollA.includes(a)) { a.stop(); L.aktiv.delete(a); }
@@ -6507,7 +6517,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       for (let i = 0; i < sollA.length; i++) { const a = sollA[i]; if (!a.isScheduled()) a.play(); a.enabled = true; a.weight = sollW[i]; }
       if (oben && art === 'block') oben.timeScale = 2;
       // Gang: Die Phase folgt der Strecke (kein Gleiten), beide Clips stehen an derselben Stelle des Schritts.
-      L.eingabe.weite = probe ? 1 : art === 'gang' || oben ? gm.weite : 1;
+      L.eingabe.weite = probe ? kimodo!.weite : art === 'gang' || oben ? gm.weite : 1;
       const mm = L.messung;
       mm.rate = gm.rate; mm.weite = gm.weite; mm.gleiten = gm.gleiten; mm.stufe = gm.stufe; mm.anteil = gm.rennen;
       // Abspielrate gegen den Clip, der gerade am meisten trägt (1 = wie gebaut).
@@ -6524,6 +6534,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         ziel.time = hiebClipzeit(k.phase, k.zeit, k, m, L.ausKette, KOMBO_AB);
       }
       clips.aktiv = ziel;
+      if (sprint) { sprint.timeScale = 0; sprint.time = kimodo!.sprintZeit; }
       if (probe) { probe.timeScale = 0; probe.time = Math.min(kimodo!.zeit, probe.getClip().duration - 1e-7); }
       if (art === 'bremsen') { ziel.timeScale = 0; ziel.time = bremsZeit; }
       mixer.update(dtK);
@@ -6549,7 +6560,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D214: Füsse auf den Boden, nach Clip und Sitzpose. `?fuesse=0` zum Vergleich.
     const bodenkontakt = FUESSE_AN && fusskontaktErlaubt && hoeheAn && !reittier && sitz.current < .01 && !luft?.current.inLuft
       && (!k || k.phase === 'bereit');
-    if (bodenkontakt) sohle?.liesSchritt();
+    if (bodenkontakt && !probe) sohle?.liesSchritt();
     if (fein) {
       // D457: Körper über den Clips — Drehkette, Neigen, Blick, Atem, Trefferantwort, Füsse (`figur/laufzeit.ts`).
       const L = lz!, t0 = performance.now();
@@ -6559,7 +6570,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         scene.position.y = 0;
       } else {
         const e = L.eingabe;
-        if (KIMODO) e.kimodo = probe ? kimodo : undefined;
+        if (KIMODO) { e.kimodo = probe ? kimodo : undefined; e.knoechelhoehe = probe ? sohle?.knoechelhoehe : undefined; }
         e.gier = probe ? kimodo!.blick : k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
         e.hang = (k ? KAMPFSCHRITTE : AUFNAHMEN) && !reittier && art !== 'rolle' && art !== 'fall' && art !== 'treffer';
         e.schrittHuefte = beinweg?.huefte; e.schrittQuer = beinweg?.rest;
@@ -6603,7 +6614,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       m.ms += performance.now() - t0; m.bilder++;
       if (m.bilder >= 120) { m.msMittel = m.ms / m.bilder; m.ms = 0; m.bilder = 0; }
     } else if (fusskontaktErlaubt && hoeheAn && FUESSE_AN) setzeFuesse(beine, scene, hoeheAn, fuss.current, dt, held && sitz.current < 0.01);
-    if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && !probe && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0);
+    if (!probe && bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && !probe && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0);
     else sohle?.loeseStand();
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).
     if (waffen.haende.length) {
@@ -7301,6 +7312,7 @@ export function RegionsSzene({
   const schritt = useRef<Laufschritt>({
     phase: 0, tempo: 0, laufwinkel: 0, bremst: false, kurve: false, wasser: trockeneWasserbewegung(), haende: freieHaende(),
   });
+  if (KIMODO && !schritt.current.kimodo) schritt.current.kimodo = new Kimodoschritt();
   /** D458: Landezustand — `Spieler` schreibt beim Aufsetzen, `SpielerFigur` spielt den Clip. */
   const landung = useRef<Landung>(neueLandung());
   /** D461: Luftzustand — `Spieler` schreibt je Bild, `SpielerFigur` spielt Abdruck und Flughaltung. */
