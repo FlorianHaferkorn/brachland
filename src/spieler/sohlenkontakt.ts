@@ -176,13 +176,13 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
     loeseStand,
     /** D1450: Erst nach der Korrektur und nur beim Lastwechsel die ganze Sohle verorten.
      * Die tiefste Ecke allein würde beim Abrollen den Abdruck um eine halbe Schuhlänge verschieben. */
-    tritte(wechsel: ReturnType<typeof schuhwechsel>, tritt: Auftritt, kurs: number, hoehe: (x: number, z: number) => number, gang = true) {
+    tritte(wechsel: ReturnType<typeof schuhwechsel>, tritt: Auftritt, kurs: number, hoehe: (x: number, z: number) => number, gang = true, zyklus?: number) {
       let gelesen = false;
       for (let i = 0; i < 2; i++) {
         if (!wechsel.auflage(i, clip[i], last[i])) continue;
         if (!gelesen) { messen(spalt, hoehe, aktuell); gelesen = true; }
         // Die Cliplast steigt häufig schon vor dem Kontakt. Erst die aufgelegte Sohle verbraucht den Schritt.
-        if (!wechsel.aufgesetzt(i, spalt[i], gang)) continue;
+        if (!wechsel.aufgesetzt(i, spalt[i], gang, zyklus)) continue;
         let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
         const o = aktuell[i];
         for (let k = 0; k < o.length; k += 3) {

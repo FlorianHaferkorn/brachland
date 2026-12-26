@@ -289,7 +289,7 @@ owns: *.test.ts
 | `altbau.test.ts` | D1410: Altbau-Baukasten am Wirtshaus und an einem zweiten Haus, Hofwände auf dem Umriss, Hofboden, Pfütze und Hindernisse; Plane und Handtuch liegen auf und nichts sticht durch (D1413). |
 | `torfstadel.test.ts` | D1430: Torfstadel auf dem Aufmaß, Wasser nur in Senken, Gelände daneben unverändert, Netze, freie Wege, Stunden von Laterne, Nebel und Abend; Dachbewuchs folgt der Moosrechnung, Sicht vom Ankunftsweg und von der Bank. |
 | `hofzufahrt.test.ts` | D1420: Radspuren, Decke ohne Stufe, Bewuchs neben Fahrbahn und Häusern, Pfad zur Tür, Aufmaß des Putzhauses gegen LoD2, freie Fenster. |
-| `fussspuren.test.ts` | D1450 · Bodenfilter, Last, Nässe, feste Plätze, Sohlenprofil, Lichtwechsel und Helligkeitsgrenze, Pfoten und Schalen, Schrittzahl beider Figuren auf dem Torfweg. |
+| `fussspuren.test.ts` | D1450 · Bodenfilter, Last, Nässe, feste Plätze, Sohlenprofil, GLSL-Lichtfunktion am Schuhrelief, Kontrast, Eigenschatten und Lichtwechsel, Pfoten und Schalen, Seitenfolge und Auflage beider Figuren bei Gang, Lauf, Sprint und Mischgang am Torfweg. |
 | `schleichen.test.ts` | D1441 · Belegung, Ducken, Grasgrenze, Entdeckungsabstände, Nachsehen auf der letzten Spur und Auslösung der Begegnung in der Spielszene. |
 | `bergwiese.test.ts` | D1461: gleicher Bestand bei jedem Besuch, freie Wege und Wälder, Blüten in Gruppen, Maße und Dreiecke der Netze. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |

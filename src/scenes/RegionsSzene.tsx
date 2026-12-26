@@ -4714,7 +4714,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     }
     if (spuren) {
       const sichtbar = spursonne(tag, s.scheibe, s.wolken ?? WOLKEN_VORGABE, ort, !amMoor && (!!amHof || !wolkendecke));
-      spuren.licht(l, halbkugel.current?.intensity ?? fuelllicht, sichtbar);
+      spuren.licht(l, halbkugel.current?.intensity ?? fuelllicht, sichtbar, halbkugel.current?.color);
     }
   });
 
@@ -6667,7 +6667,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       if (luft?.current.inLuft) wechsel.abgehoben();
       else if (bodenkontakt && hoeheAn && (art === 'gang' || art === 'bremsen' || art === 'landung' || art === 'wende')) {
         const kurs = art === 'wende' ? laufblick : schritt.current.bahn ?? laufblick;
-        sohle?.tritte(wechsel, schuh, kurs, hoeheAn, art === 'gang');
+        sohle?.tritte(wechsel, schuh, kurs, hoeheAn, art === 'gang', fein ? lz.zyklus + lz.phase : undefined);
       } else wechsel.loese();
     }
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).

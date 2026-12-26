@@ -59,7 +59,7 @@ export function trittkachel(n = 512, saat = 1436): Uint8Array {
 
 /** Nur für frische Tritte. Maße aus D1436, Stollen und Krume als Formsetzung.
  * Positiv ist die Tiefe. Hinten an den beiden Lastflächen schiebt sich Torf hoch. */
-function stiefel(r: Fussspuren['relief'], q: number, l: number) {
+function stiefel(r: Fussspuren['relief'], q: number, l: number, wand: number) {
   const x = Math.abs(q) - SCHUH.absatz / 2 + .019, y = Math.abs(l + .107) - .040 + .019;
   const absatz = Math.hypot(Math.max(0, x), Math.max(0, y)) + Math.min(0, Math.max(x, y)) - .019;
   const ballen = (Math.hypot((q - .004) / (SCHUH.ballen / 2), (l - .060) / .088) - 1) * SCHUH.ballen / 2;
@@ -70,7 +70,7 @@ function stiefel(r: Fussspuren['relief'], q: number, l: number) {
   // Versetzte Querstege mit schrägen Rillen, unter dem Gewölbe kaum Druck.
   const reihe = (l + .103 - .39 * Math.abs(q)) / r.profilabstandM;
   const stollen = 1 - stufe(.25, .42, Math.abs(reihe - Math.round(reihe)));
-  const druck = (hinten ? 1 : .86) * (.48 + .52 * stollen) * (1 - stufe(-.010, .001, d));
+  const druck = (hinten ? 1 : .86) * (.48 + .52 * stollen) * (1 - stufe(.001 - wand, .001, d));
   const breite = r.wulstBreiteM * (.65 + .35 * korn);
   const hintenAmFuss = 1 - stufe(-.6, .35, hinten ? (l + .107) / .040 : (l - .060) / .088);
   const wulst = r.wulstAnteil * stufe(.33, .71, korn) * (.18 + .82 * hintenAmFuss)
@@ -79,8 +79,9 @@ function stiefel(r: Fussspuren['relief'], q: number, l: number) {
 }
 
 /** Koordinaten in Fußlängen, vorn positiv. Schuh aus D1436, Pfote aus dem Schlammfleck in „Der Eimer“. */
-export function profil(w: Fussspuren, form: Fussspuren['arten'][string]['form'], q: number, l: number): number {
-  if (form === 'schuh') return stiefel(w.relief, q * SCHUH.lang, l * SCHUH.lang);
+export function profil(w: Fussspuren, form: Fussspuren['arten'][string]['form'], q: number, l: number,
+  wand = w.relief.wandTrockenM): number {
+  if (form === 'schuh') return stiefel(w.relief, q * SCHUH.lang, l * SCHUH.lang, wand);
   const ei = (x: number, z: number, b: number, h: number) =>
     stufe(-.12, .25, 1 - Math.hypot((q-x)/b, (l-z)/h));
   let druck = 0;

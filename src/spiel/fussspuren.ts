@@ -54,20 +54,27 @@ export function spurstreuung(w: Fussspuren, x: number, z: number) {
  * bei voller Last und nach der Sohlenkorrektur den nächsten Tritt verbrauchen. */
 export function schuhwechsel(w: Fussspuren) {
   const wechsel = fusswechsel(), s = w.schritt;
-  let zuletzt = -1;
+  let zuletzt = -1, letzterTritt: number | undefined;
   return {
     loese() { zuletzt = -1; wechsel.loese(); },
     abgehoben() { zuletzt = -1; wechsel.abgehoben(); },
     auflage(i: number, hub: number, last: number) {
-      if (last <= .01 || (hub > s.hubM && last < s.entlastet)) return wechsel.aufgesetzt(i, false);
+      // Bei gemischtem Gang kann ein Stiefel sehr flach schwingen und Restlast
+      // behalten. Trug zuletzt der andere, genügt die Entlastung als Nachweis.
+      if (last <= .01 || ((hub > s.hubM || zuletzt === 1 - i) && last < s.entlastet)) return wechsel.aufgesetzt(i, false);
       return last >= s.traegt && wechsel.aufgesetzt(i, true);
     },
     // Beim Abrollen kann der gleiche Stiefel vorn nochmals Last aufnehmen.
     // Auf dem Weg zählt erst der andere Fuß, bei der Landung zählen beide.
-    aufgesetzt(i: number, spalt: number, gang: boolean) {
+    aufgesetzt(i: number, spalt: number, gang: boolean, zyklus?: number) {
       if (spalt > s.spaltM) return wechsel.aufgesetzt(i, false);
       if (gang && i === zuletzt) return false;
+      // Beim Mischen der Clips kann das hintere Bein vor seinem Schwung kurz
+      // Last zurückbekommen. Bis zur halben Schrittdauer den Kontakt offen halten.
+      if (gang && zuletzt >= 0 && zyklus !== undefined && letzterTritt !== undefined
+        && Math.abs(zyklus - letzterTritt) < s.abstandZyklen) return wechsel.aufgesetzt(i, false);
       zuletzt = gang ? i : -1;
+      letzterTritt = zyklus;
       return true;
     },
   };
