@@ -4,6 +4,7 @@
     "standard": 0.2,
     "gang": 0.25,
     "hutHieb": 0.1,
+    "laufHiebBeine": 0.24,
     "kette": 0.12,
     "hiebHut": 0.25,
     "abbruch": 0.12,
@@ -37,6 +38,23 @@
         "tempo": 8.49
       }
     ],
+    "aufnahmen": [
+      {
+        "clip": "Auf_Gang",
+        "tempo": 0.74,
+        "zyklen": 3
+      },
+      {
+        "clip": "Auf_Lauf",
+        "tempo": 4.24,
+        "zyklen": 2
+      },
+      {
+        "clip": "Koerper_Sprint",
+        "tempo": 8.49,
+        "zyklen": 1
+      }
+    ],
     "sohle": {
       "ferseVor": -0.0167,
       "ferseHoch": -0.0928,
@@ -51,7 +69,18 @@
     "standHoehe": 0.05,
     "haltMax": 0.1,
     "loesen": 0.07,
-    "neigungMaxGrad": 22
+    "neigungMaxGrad": 22,
+    "hang": { "fuss": 0.015, "traegtBis": 0.12, "becken": 0.05, "koerper": 0.06, "federMax": 0.2, "warum": "D1332, Vorgabe, ?aufnahmen=0 schaltet ab. Ein Bein in der Luft traegt nicht: ab 12 cm ueber dem Boden zieht es das Becken nicht mehr hinab. fuss, becken und koerper sind Halbwertszeiten in s; der Koerper federt Unebenheiten bis 20 cm ab, die Fuesse stehen genau auf dem Boden." }
+  },
+  "nachschwung": {
+    "ruecken": { "hz": 2.8, "daempfung": 0.28, "querGrad": 6, "tiefGrad": 2.5, "hubHz": 4.6, "hubDaempfung": 0.35, "hubMax": 0.018 },
+    "guertel": { "hz": 1.9, "daempfung": 0.3, "querGrad": 2.5, "tiefGrad": 9, "hubHz": 4.6, "hubDaempfung": 0.4, "hubMax": 0.01 },
+    "hand": { "hz": 3.4, "daempfung": 0.45, "maxGrad": 16, "finger": 0.6 },
+    "neigung": { "schub": 0.7, "vorGrad": 14, "zurueckGrad": 8, "imLaufGrad": 0, "halbwert": 0.07, "ausklang": 0.16, "hang": 0.12, "kopf": 0.6, "bremsTief": 0.05 },
+    "laufhaltung": { "vorGrad": 11, "imSprint": 0.4, "ab": 1.2, "voll": 3.2, "kopf": 0.65 },
+    "schritt": { "streuung": 0.02, "streuungUneben": 0.08, "unebenAb": 0.08, "bergauf": 0.3, "min": 0.8, "halbwert": 0.07 },
+    "arme": { "immer": 0.1, "antritt": 0.35, "schulterVorGrad": 14, "abspreizGrad": 24, "einwaertsGrad": 24, "daumenGrad": 45, "vorGrad": 12, "unterarm": 0.7, "stand": 0.25, "imSprint": 0.5, "halbwert": 0.12, "auspendeln": 0.55 },
+    "warum": "D1335, nur ?lebendig=1, nur Darstellung. Masse folgt dem Koerper an einer Feder: ruecken (Speer, Axt), guertel (Klinge), hand (freie Haende). hz und daempfung sind Arbeitswerte fuer Last im Riemen; tief begrenzt das Kippen in den Koerper. neigung: Anteil von atan(a/g); bei 10 m/s2 verlangt die Physik 45 Grad, gezeigt werden hoechstens 14, weil die Figur das Tempo in 0,42 s erreicht (benannte Abweichung). Zurueckgelehnt wird nur zum Stehen hin; wer weiterlaeuft, bleibt mindestens aufrecht (imLaufGrad). laufhaltung: Flo, 26.12.2026, der Oberkoerper sei beim langsamen Laufen zu weit nach hinten geneigt. Der Laufclip biegt den oberen Ruecken gegen den unteren zurueck; der obere kommt um vorGrad nach vorn, der Kopf bleibt aufgerichtet. arme: Flo, 26.12.2026, die Schultern laegen zu eng an und seien zu weit zurueckgezogen. Schluesselbein nach vorn, Oberarm vom Koerper ab und nach vorn (dazu die Laufhaltung, sonst zoege der geneigte Rumpf die Ellbogen nach hinten), der Unterarm gibt anteilig nach; auspendeln: beim Stehenbleiben fielen beide Arme in 0,2 s herunter, jetzt sinken sie in dieser Zeit; Mass sind sechs Laeuferinnen von vorn (Fotos, von Hand abgemessen, etwa 5 Grad genau): Oberarm im Mittel 22 Grad nach aussen, Ellbogenabstand 1,5-mal Schulterabstand; einwaerts fuehrt die Haende wieder vor den Koerper, daumen dreht die Handflaeche zum Koerper. schritt: Laenge und Schrittzahl gleichen sich aus, das Tempo bleibt; bergauf kuerzer und schneller, uneben ungleicher. arme: Anteil der Sprintarme im Lauf und zusaetzlich beim Antritt."
   },
   "neigen": {
     "kurve": 0.4,
@@ -103,6 +132,14 @@
     "clipFlug": "Koerper_Sprung_Flug",
     "fallAb": 0.15,
     "warum": "D461. Nach dem Absprung der Regel einmal der Abdruck (0,33 s), dann die Flughaltung bis zum Aufsetzen; danach die Landung (landung). fallAb: Über eine Kante ohne Absprung kommt die Flughaltung erst nach 0,15 s in der Luft (11 cm Fall) — ein Absatz ist kein Flug. Benannte Abweichung (D398): Die Regel hebt im Bild des Tastendrucks ab, der Abdruck läuft, während die Figur schon steigt; ein echtes Beugen und Strecken am Boden (0,2–0,3 s) hiesse den Sprung verzögern (Spielwert). Übergang: uebergang.luft."
+  },
+  "schrittrichtung": {
+    "huefteMaxGrad": 65,
+    "rueckAbGrad": 105,
+    "spielGrad": 8,
+    "rumpfAnteil": 0.85,
+    "halbwert": 0.07,
+    "warum": "D1333, nur ?kampfschritte=1 mit Blick auf ein Ziel. Seitwaerts dreht ein Mensch bei Lauftempo die Huefte in die Laufrichtung und haelt Schultern und Blick beim Gegner; den Rest setzen die Fuesse quer. Rueckwaerts laeuft der Schritt umgekehrt. 4,2 m/s rueckwaerts sind fuer Trainierte moeglich, das Tempo ist ein bestehender Spielwert."
   },
   "wenden": {
     "an": true,

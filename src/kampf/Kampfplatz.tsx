@@ -37,7 +37,7 @@ import {
   SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
   WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
-  type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG,
+  type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
@@ -75,6 +75,10 @@ import { KOERPER_AN, MIT_MASS } from '../spieler/koerpermass.js';
 import { WAFFENFEIN, bereiteFein, fasseAn, feinePfad } from './waffenfein.js';
 import { kameraZustand, kampfUhr, ZEITLUPE } from './kamerazustand.js';
 import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
+import { GERAETE_AN } from './flammenlicht.js';
+import { GERAETEBILD, geraeteRuhe } from './abflammgeraet.js';
+import GERAETE_ROH from '../../content/geraete.json';
+import { Geraete } from '../data/schema.js';
 import { schadenFaktor } from '../spiel/schmiede.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
@@ -378,6 +382,10 @@ interface Puppe {
   kranz: THREE.Group;
   /** Wann zuletzt getroffen — für das Aufblitzen. */
   blitz: number;
+  /** D1381: Dieser Treffer war Feuer; das Licht kommt dann von der Flamme, nicht aus dem Körper. */
+  feuer?: number;
+  /** D1381: Rumpfknochen, an denen es nachbrennt, und ihre Orte in der Welt; einmal gesucht, sobald er brennt. */
+  brandstellen?: { knochen: THREE.Object3D[]; orte: THREE.Vector3[] };
   /** Von welcher Seite der letzte Treffer kam (D173) — wählt `Idle_HitReact_Left`/`_Right`. */
   seite: 'Left' | 'Right';
   /** D940: Wohin ein Treffer den Kopf reisst: +1 nach seiner Linken, −1 nach seiner Rechten. */
@@ -796,7 +804,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
   const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
   const absicht = useRef({ schlag: null as 'leicht' | 'schwer' | null, rolle: false, zielen: false, wechsel: 0 as -1 | 0 | 1,
-                           waffe: null as WaffenArt | 'tausch' | null, linie: null as Linie | null, reinigen: false, trinken: false });
+                           waffe: null as WaffenArt | 'tausch' | null, linie: null as Linie | null, reinigen: false, trinken: false, geraet: false });
   /** D417: Fassung für die Anzeige (abgeleitet im Spielstand, `spiel/marke.ts`). */
   const fassung = marke?.fassung ?? neueMarke().ladung;
   /** D906/D907: was Kleidung und Kraut gerade zur Verwundbarkeit im Griff beitragen. Ein Schluck mitten im Kampf ändert es. */
@@ -874,6 +882,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     })();
     return () => { lebt = false; };
   }, [freiInWelt]);
+  useEffect(() => () => geraeteRuhe(), []);
   useEffect(() => {
     // D415: Aktionen statt fester Tasten (`spieler/eingabe.ts`); die Standardbelegung ist die bisherige
     // (J/I/K/L/U, Pfeile, Q/E, 1/2/3, Tab, rechte Maustaste). Gamepad-Knöpfe kommen als `Pad:…`-Codes.
@@ -900,6 +909,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         if (!freiInWelt && aktion === 'reinigen') a.reinigen = true;
         // D903: H / Steuerkreuz hoch. In der Welt trinkt `main.tsx` ohne Regel, hier gilt die aus `echtzeit.ts`.
         if (!freiInWelt && aktion === 'trinken') a.trinken = true;
+        if (GERAETE_AN && aktion === 'geraet') a.geraet = true;   // D1380: R / LT
         // Umschalten (Einstellung `blocken-modus`): der Kampf ist der einzige Besitzer des Blocks.
         if (aktion === 'block' && einstellungen().wert('blocken-modus') === 'umschalten') {
           umgeschaltet.blocken = halteZustand('umschalten', umgeschaltet.blocken, true, true);
@@ -1100,7 +1110,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       umgeschaltet.blocken = false;
       const a = absicht.current;
       a.schlag = null; a.rolle = false; a.waffe = null; a.linie = null;
-      a.zielen = false; a.wechsel = 0; a.reinigen = false;
+      a.zielen = false; a.wechsel = 0; a.reinigen = false; a.geraet = false;
       const bisher = welt.current;
       if (freiInWelt) {
         if (bisher) unterbrichFreieAktion(bisher);
@@ -1280,6 +1290,15 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       if (antwort) melde(antwort);
     }
 
+    // D1380: das Gerät am Gurt. In der Welt bleibt der Füllstand von Kampf zu Kampf, der Übungsplatz beginnt voll.
+    if (GERAETE_AN && !w.geraet) { w.geraet = !freiInWelt && !onEnde ? vollesGeraet() : (GURT ??= vollesGeraet()); w.geraet.bezahlt = undefined; }
+    if (a.geraet) {
+      a.geraet = false;
+      const antwort = GERAET_MELDUNG[setzeGeraetAn(w)];
+      if (antwort) melde(antwort);
+    }
+    const gasVorher = w.geraet?.fuellung;
+
     // ---- Zielaufschaltung zieht den Blick
     const zielK = w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
     if (zielK) {
@@ -1317,7 +1336,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
       if (!reicht(s.ausdauer, kosten)) { melde('zu erschöpft'); s.puffer = null; }
     }
-    if (freiInWelt && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'block')) gezogen.current = true;
+    if (w.geraet && w.geraet.fuellung !== gasVorher) melde(`Gas ${w.geraet.fuellung} von ${w.geraet.geraet.betriebsstoff.jeFuellung}${w.geraet.fuellung ? '' : `, noch ${w.geraet.vorrat} Kartuschen`}`);
+    if (freiInWelt && !s.schlag.geraet && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'block')) gezogen.current = true;
     p.x = s.x; p.z = s.z;
     gesperrt.current = !frei(s) || s.phase === 'gefallen';
     // D417: Was die Marke getan hat — lesen und leeren (die Liste gehört der Szene, `echtzeit.ts`).
@@ -1361,6 +1381,14 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         else if (e.gebrochen) melde('Haltung gebrochen');
       } else {
         const i = w.gegner.findIndex(g => g.id === e.auf);
+        if (e.brand) {
+          // D1380: Flamme und Nachbrennen haben eigenes Bild und eigenen Ton; kein Stahl, kein Kamerastoss.
+          const g = w.gegner[i];
+          if (e.brand === 'flamme' && g) { const dx = s.x - g.x, dz = s.z - g.z, d = Math.hypot(dx, dz) || 1; GERAETEBILD.treffer = new THREE.Vector3(g.x + dx / d * g.werte.radius, g.y + g.werte.hoehe * 0.6, g.z + dz / d * g.werte.radius); }
+          if (i >= 0 && e.brand === 'flamme') zeichnung.puppen[i].blitz = zeichnung.puppen[i].feuer = jetzt;
+          if (e.toedlich) melde('besiegt'); else if (e.gebrochen) melde('er taumelt'); else if (e.wirkung) melde(e.wirkung === 'stark' ? 'Feuer, sehr wirksam' : 'Feuer, kaum wirksam');
+          continue;
+        }
         if (e.element) {
           const name = e.element === 'stein' ? 'Bruchschlag' : 'Flutstoss';
           melde(e.wirkung === 'stark' ? `${name} — sehr wirksam` : e.wirkung === 'schwach' ? `${name} — kaum wirksam` : name);
@@ -1399,7 +1427,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
 
     // D427: Schwung hörbar, sobald er aktiv wird; Rolle mit Fussaufsatz gegen Ende.
     const tz = tonZustand.current;
-    if (s.phase === 'aktiv' && s.schwung !== tz.schwung) {
+    if (s.phase === 'aktiv' && s.schwung !== tz.schwung && !s.schlag.geraet) {
       tz.schwung = s.schwung;
       spieleKampfton({ art: 'schwung', waffe: eigeneWaffe, schwer: istSchwer(s.schlag),
         wucht: schlagWucht(s.schlag, WAFFEN[eigeneWaffe].leicht[0]) });
@@ -1533,6 +1561,19 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       }
     }
 
+    if (GERAETE_AN) {
+      const G = GERAETEBILD, sl = s.schlag, dran = !!sl.geraet && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'erholung');
+      G.stand = !dran ? 'gurt' : sl.geraet!.wechsel ? 'tausch' : s.phase === 'vorlauf' ? 'vorlauf' : s.phase === 'aktiv' ? 'stoss' : 'nach';
+      G.dauer = sl.geraet?.wechsel ? sl.vorlauf : s.phase === 'vorlauf' ? sl.vorlauf : s.phase === 'aktiv' ? sl.aktiv : sl.erholung;
+      G.anteil = sl.geraet?.wechsel && s.phase === 'erholung' ? 1 : Math.min(1, s.zeit / Math.max(0.01, G.dauer)); G.blick = s.blick; G.boden = s.y;
+      G.ziel = null; G.brennt.length = 0;
+      let nah = 3.2;
+      for (const [i, g] of w.gegner.entries()) {
+        if (g.brand) G.brennt.push({ stellen: zeichnung?.puppen[i] && brandstellen(zeichnung.puppen[i]), x: g.x, y: g.y, z: g.z, hoehe: g.werte.hoehe, radius: g.werte.radius, halbLaenge: g.werte.halbLaenge ?? 0, blick: g.blick, staerke: Math.min(1, g.brand.rest / 1.5) });
+        const d = Math.hypot(g.x - s.x, g.z - s.z), [fx, fz] = vorwaerts(s.blick);
+        if (dran && g.phase !== 'gefallen' && d < nah && ((g.x - s.x) * fx + (g.z - s.z) * fz) / (d || 1) > 0.88) { nah = d; G.ziel = { x: g.x, y: g.y + g.werte.hoehe * 0.6, z: g.z, radius: g.werte.radius }; }
+      }
+    }
     if (waffeWeg?.current && freiInWelt && frei(s)) { gezogen.current = false; waffeWeg.current = false; }
     if (figur && freiInWelt && frei(s) && !gezogen.current) figur.current = null;
     else if (figur) {
@@ -1542,7 +1583,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const sw = s.werte, sl = s.schlag, waffe = WAFFEN[s.waffe ?? 'klinge'];
       figur.current = {
         freiBereit: freiInWelt && frei(s),
-        waffeVerstaut: freiInWelt && !gezogen.current,
+        // D1380: Der Speer braucht beide Hände und muss für das Gerät weg.
+        waffeVerstaut: (freiInWelt && !gezogen.current) || (!!s.schlag.geraet && s.waffe === 'speer' && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'erholung')),
         phase: s.phase, schwung: s.schwung, rollen: z.rollen, getroffen: z.getroffen,
         element: s.element, ladung: s.ladung ?? 0,
         schlagDauer: sl.vorlauf + sl.aktiv + sl.erholung,
@@ -1616,6 +1658,23 @@ function abgangWarten(pu: Puppe, g: Kaempfer, fein: boolean): number {
 }
 
 const balkenOrt = new THREE.Vector3();
+
+/** D1381: Wo der Körper jetzt wirklich ist. Ohne Knochen (einfache Tiere) `undefined`, dann gilt die Kapsel. */
+function brandstellen(pu: Puppe): THREE.Vector3[] | undefined {
+  if (!pu.brandstellen) {
+    const knochen: THREE.Object3D[] = []; pu.leib.traverse(o => { if ((o as THREE.Bone).isBone && /^(Torso\d?|Neck1|(Back|Front)Shoulder[._]?[LR]|spine_0[1-3]|clavicle_[lr]|upperarm_[lr]|thigh_[lr])$/.test(o.name)) knochen.push(o); });
+    pu.brandstellen = { knochen, orte: knochen.map(() => new THREE.Vector3()) };
+  }
+  const { knochen, orte } = pu.brandstellen;
+  knochen.forEach((k, i) => k.getWorldPosition(orte[i])); return orte.length ? orte : undefined;
+}
+
+/** D1380: Abflammgerät mit Breitbrenner, eine Kartusche drin, der Rest der Traglast in der Tasche. */
+let GURT: Kampfgeraet | null = null;
+function vollesGeraet(): Kampfgeraet {
+  const geraet = Geraete.parse(GERAETE_ROH).find(g => g.id === 'abflammgeraet')!, stoff = geraet.betriebsstoff;
+  return { geraet, aufsatz: geraet.aufsaetze.find(x => x.id === 'breitbrenner')!, fuellung: stoff.jeFuellung, vorrat: 2 };
+}
 
 /** D957: Wer aufgibt, hält die Hände auch auf dem Knie oben; `Koerper_Aufgabe` allein breitet die Arme aus. */
 const haendeHoch = (F: PuppeFein): THREE.AnimationAction | null => (KAMPFBILD && F.teil(ERGEBEN, true)?.ober) || null;
@@ -1914,7 +1973,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
   // Aufblitzen beim Treffer — 120 ms, über allem anderen.
   if (pu.rig?.stufe) m.emissive.multiplyScalar(IM_FELL.glut);
-  if (jetzt - pu.blitz < 120) m.emissive.copy(FARBE.treffer).multiplyScalar(pu.rig?.stufe ? IM_FELL.blitz : KAMPFBILD && pu.rig?.waffe ? (m.emissiveMap ? TREFFERHELL.stoff : TREFFERHELL.glatt) : 0.9);
+  if (jetzt - pu.blitz < 120 && pu.feuer !== pu.blitz) m.emissive.copy(FARBE.treffer).multiplyScalar(pu.rig?.stufe ? IM_FELL.blitz : KAMPFBILD && pu.rig?.waffe ? (m.emissiveMap ? TREFFERHELL.stoff : TREFFERHELL.glatt) : 0.9);
   if (pu.rig) {
     if (mitRig) spieleRigFein(pu, g, v, wegX, wegZ, jetzt, dt, hoeheAn, sp);
     else {

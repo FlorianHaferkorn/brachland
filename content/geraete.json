@@ -15,6 +15,7 @@
     "risiko": "Zündet trockenes Gras und Laub: Die Fläche brennt weiter und trifft auch den Träger. Ein verbranntes Revier wird nie ruhig. Wer damit tötet, tötet.",
     "erwerb": "Geräteschuppen eines Hofs in der Flutzone, hinter einem verplombten Spind (Plombenzange)",
     "masse": 1.6,
+    "handhabung": { "wechselSek": 2.2, "zweihandVorlauf": 2 },
     "aufsaetze": [
       {
         "id": "breitbrenner",
@@ -26,7 +27,8 @@
         "zustand": "brennt",
         "dauerSek": 4,
         "verbrauch": 1,
-        "wirkung": "Breiter Flammenkegel. Was getroffen ist, brennt nach."
+        "wirkung": "Breiter Flammenkegel. Was getroffen ist, brennt nach.",
+        "einsatz": { "vorlauf": 0.4, "stoss": 0.9, "erholung": 0.4, "halbwinkelGrad": 24, "ausdauer": 10, "nachbrand": 0.5 }
       },
       {
         "id": "stichflamme",

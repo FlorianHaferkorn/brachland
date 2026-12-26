@@ -1,4 +1,5 @@
 import { ORTSPARAMETER } from '../spiel/zielort.js';
+import { FLAMMENLICHT, FLAMMENLICHT_GLSL, GERAETE_AN } from '../kampf/flammenlicht.js';
 import { PROGRAMMVORLAUF_AN, WEHR_PROGRAMMVORLAUF_AN, gelaendeGeladen, ladezeit, meldeFertig } from './ladezeit.js';
 /**
  * BRACHLAND — Nachbearbeitung: Kontur (dunkle Linie an jeder Tiefenkante) und AO (Stufe 2)
@@ -337,6 +338,7 @@ const FRAGMENT = /* glsl */`
   uniform float uAbgleich;
   uniform float uRuhig;
   uniform float uKuwahara;
+  ${GERAETE_AN ? FLAMMENLICHT_GLSL.kopf : ''}
   uniform float uAFrame;   // D433: 0 = aus, sonst Bildbreite / 1280 (Strichgrösse folgt der Auflösung)
   varying vec2 vUv;
 
@@ -439,6 +441,7 @@ const FRAGMENT = /* glsl */`
     // Flächen liegen klar über dem Schattenlicht; dort läuft die Verdeckung aus. Nur im Raum eines Ortslichts: In Milbing traf die Schwelle auch blasse Wände im Schatten.
     ao = mix(ao, 1.0, uAOLicht * smoothstep(0.05, 0.24, dot(farbe.rgb, vec3(0.2126, 0.7152, 0.0722))));` : ''}
     vec3 rgb = farbe.rgb * ao * (1.0 - uStaerke * kante);
+    ${GERAETE_AN ? FLAMMENLICHT_GLSL.rumpf : ''}
     if (uBloom > 0.0) rgb += texture2D(tBloom, vUv).rgb * uBloom;
     rgb += texture2D(tSchacht, vUv).r * uSchacht;
     // D560: Sonnenlicht, das der Dunst zur Kamera streut (halbe Auflösung, linear hochgezogen)
@@ -611,6 +614,7 @@ export function meldeGruenVorlauf(szene: THREE.Scene, name: string, teil: THREE.
   if (offen?.has(name)) offen.set(name, teil);
 }
 
+const flammenort = new THREE.Vector3();
 export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 0.03, ao = 1.4, aoRadius = 8,
   bloom = 0, schacht = 0, sonne, sonnenFarbe = '#ffffff', nebel, figur, gier, klarheit = 0, hoeheAn }: {
   an: boolean; felsAtmosphaere?: boolean; staerke?: number; schwelle?: number;
@@ -687,6 +691,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         uBloom: { value: 0 }, uSchacht: { value: new THREE.Color(0, 0, 0) },
         uAbgleich: { value: ABGLEICH_AN ? 1 : 0 }, uRuhig: { value: AO_RUHIG ? 1 : 0 },
         uKuwahara: { value: KUWAHARA_AN ? Math.max(1, dpr) : 0 }, uAFrame: { value: 0 },
+        ...(GERAETE_AN ? { uFlamme: { value: new THREE.Vector4() }, uFlammeFarbe: { value: FLAMMENLICHT.farbe }, uTanHalb: { value: new THREE.Vector2() } } : {}),
       },
       depthTest: false, depthWrite: false,
     });
@@ -1019,6 +1024,10 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
     u.uAFrame.value = AFRAME_AN ? ziel.rt.width / 1280 : 0;
     u.uTexelAO.value.set(1 / ziel.aoZiel.width, 1 / ziel.aoZiel.height);
     u.uNah.value = k.near; u.uFern.value = k.far;
+    if (GERAETE_AN) {   // D1381: Licht der Gasflamme, im Raum der Kamera
+      const p = flammenort.copy(FLAMMENLICHT.ort).applyMatrix4(k.matrixWorldInverse), th = Math.tan(k.fov * Math.PI / 360);
+      u.uFlamme.value.set(p.x, p.y, p.z, FLAMMENLICHT.staerke); u.uTanHalb.value.set(th * k.aspect, th);
+    }
     gl.render(quad.bild, quad.kam);
     if (taaAn && quad.taaMaterial && quad.ausgabeMaterial) {
       // Zeitauflösung: Komposition + Vorbild → neues Verlaufsbild; das geht mit Tone Mapping auf den Schirm.

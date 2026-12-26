@@ -24,6 +24,7 @@
  * das könnte ein langsames Bild (100 ms) das aktive Fenster eines Schlags (120 ms) überspringen,
  * und ob ein Treffer zählt, hinge an der Bildrate statt am Spiel.
  */
+import { brenne, elementFaktor, entzuende, geraetSchlag, type Aufsatz, type Brand, type Geraet } from './geraete.js';
 import { schadensfaktor, GegnerDaten, WaffenDaten, ReinigenDaten, type Element as ElementName, type SchlagDaten } from '../data/schema.js';
 import REINIGEN_ROH from '../../content/reinigen.json';
 import KLINGE_ROH from '../../content/waffen/klinge.json';
@@ -103,6 +104,8 @@ export interface Schlag {
   linie?: Linie;
   /** Geht durch jeden Block (ADR-0009 Stufe 1, D173) — der Rammstoss des Keilers. Nur ausweichen hilft. */
   durch?: boolean;
+  /** D1380: Kein Hieb, sondern ein Gerät (`geraete.ts`): Element, Nachbrand gesamt und Sekunden; `wechsel` = Kartusche tauschen, trifft nichts. */
+  geraet?: { element: ElementName; nachbrand: number; dauer: number; wechsel?: boolean };
 }
 
 /** Die Ausweichrolle. */
@@ -593,6 +596,8 @@ export interface Kaempfer {
   aufgegeben?: number;
   /** D944: Umgeht gerade ein Hindernis: Seite, Meter bis zum Seitenwechsel, Länge dieses Versuchs, Kurs (rad). */
   umweg?: { seite: 1 | -1; rest: number; weg: number; kurs: number };
+  /** D1380: Es brennt noch `rest` s; `offen` ist der Schaden, der seit dem letzten Puls aufgelaufen ist. */
+  brand?: Brand;
 }
 
 export function neuerKaempfer(id: string, werte: KampfWerte, x: number, z: number, blick = 0, y = 0): Kaempfer {
@@ -664,7 +669,7 @@ export function andereLinie(l: Linie | undefined, nicht?: Linie): Linie {
 
 function beginneSchlag(k: Kaempfer, s: Schlag): void {
   if (s.kosten > 0) k.ausdauer = verbrauche(k.ausdauer, s.kosten);
-  k.schlagLinie = linieFuer(k, s);
+  k.schlagLinie = s.geraet ? undefined : linieFuer(k, s);
   k.schlag = s;
   k.phase = 'vorlauf'; k.zeit = 0; k.schwung++; k.erreicht = new Set(); k.seitSchlag = 0;
 }
@@ -813,6 +818,8 @@ export interface Treffer {
   wirkung?: 'stark' | 'schwach';
   /** In die gedeckte Linie eines Menschen geschlagen (D174): kein Schaden, der Angreifer zahlt Ausdauer. */
   gedeckt?: boolean;
+  /** D1380: aus der Flamme eines Geräts oder vom Nachbrennen. Kein Trefferstopp, kein Waffenton. */
+  brand?: 'flamme' | 'nach';
   /** Block in der falschen Linie (D174): halber Schaden. */
   falscheLinie?: boolean;
   /** Linie des Schlags. */
@@ -834,7 +841,7 @@ const IMPULS: Partial<Record<WaffenArt, number>> = {};
 export function trefferstoppVon(neu: readonly Treffer[]): number {
   let s = 0;
   for (const e of neu) {
-    if (e.schaden <= 0) continue;
+    if (e.schaden <= 0 || e.brand) continue;
     if (!e.waffe) { s = Math.max(s, TREFFERSTOPP); continue; }
     const j = (IMPULS[e.waffe] ??= trefferImpuls(e.waffe)) * (e.wucht ?? 1);
     s = Math.max(s, trefferstopp(j, e));
@@ -850,7 +857,7 @@ export function trefferstoppVon(neu: readonly Treffer[]): number {
  * eine Rolle, die exakt richtig liegt, im nächsten Teilschritt doch noch getroffen.
  */
 export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[] {
-  if (a.phase !== 'aktiv') return [];
+  if (a.phase !== 'aktiv' || a.schlag.geraet?.wechsel) return [];
   const raus: Treffer[] = [];
   for (const z of ziele) {
     if (z === a || z.phase === 'gefallen' || a.erreicht.has(z.id)) continue;
@@ -898,7 +905,9 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     }
     const ef = flut && a.element ? funkenFaktor(a.element, z.werte) : 1;
     const stein = flut && a.element === 'stein', wasser = flut && a.element === 'wasser';
-    const f = (linieFalsch && blocktFrontal(z, a) && !s.durch ? 0.5 : 1) * (a.schadenFaktor ?? 1)
+    // D1380: Ein Gerät wirkt nach dem Elementkreis; Schmiedestufe, Funke und Technik gehören der Waffe.
+    const gf = s.geraet ? elementFaktor(s.geraet.element, z.werte.elemente) : 0;
+    const f = gf || (linieFalsch && blocktFrontal(z, a) && !s.durch ? 0.5 : 1) * (a.schadenFaktor ?? 1)
       * (wasser ? FLUT.schaden * ef : stein ? BRUCH.schaden * ef : 1);
     const schaden = s.schaden * f;
     z.leben = Math.max(0, z.leben - schaden);
@@ -907,7 +916,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     // D795: Und nur, wenn die Spielerin vorher von ihr abgelassen hat (`ablassen`) — blindes Weiterhämmern tötete sie
     // sonst 0,1–1,3 s nach dem Aufstehen, das war keine Entscheidung.
     if (z.werte.wache && (!z.hinkt || z.seitTreffer < z.werte.wache.ablassen)) z.leben = Math.max(1, z.leben);
-    const nachgesetzt = (a.nachsatz ?? 0) > 0 && !istSchwer(s);
+    const nachgesetzt = (a.nachsatz ?? 0) > 0 && !istSchwer(s) && !gf;
     z.haltung -= s.haltungsschaden * f * (stein ? BRUCH.haltung : 1) * (nachgesetzt ? a.technik?.haltungNachParade ?? 1 : 1);
     if (nachgesetzt) a.nachsatz = 0;
     if (stein && z.werte.mensch) { z.deckung = undefined; z.gelesen = []; }
@@ -919,7 +928,8 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     z.seitTreffer = 0;
     let gebrochen = false;
     const toedlich = z.leben <= 0;
-    if (a.element && !flut) a.ladung = Math.min(1, (a.ladung ?? 0) + LADUNG.treffer);
+    if (a.element && !flut && !gf) a.ladung = Math.min(1, (a.ladung ?? 0) + LADUNG.treffer);
+    if (gf && !toedlich && z.aufgegeben === undefined) z.brand = entzuende(s.geraet!, gf);
     if (toedlich) { z.phase = 'gefallen'; z.zeit = 0; }
     else if (z.werte.wache && z.bricht && !z.hinkt) {
       // D795: Sie liegt schon oder kommt gerade hoch — weitere Hiebe beginnen den Zusammenbruch nicht neu.
@@ -945,8 +955,8 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       if (wasser && !gebrochen) betaeube(z, (z.werte.mensch ? FLUT.betaeubtMensch : FLUT.betaeubt) * ef);
     }
     raus.push({ von: a.id, auf: z.id, schaden, gebrochen, toedlich, ausgewichen: false,
-      ...(a.waffe ? { waffe: a.waffe, wucht: schlagWucht(s, WAFFEN[a.waffe].leicht[0]) } : {}),
-      ...(f < 1 ? { falscheLinie: true } : {}), ...(flut ? { element: a.element, wirkung: ef > 1.05 ? 'stark' as const : ef < 0.95 ? 'schwach' as const : undefined } : {}), linie });
+      ...(gf ? { brand: 'flamme' as const, wirkung: gf > 1.05 ? 'stark' as const : gf < 0.95 ? 'schwach' as const : undefined } : a.waffe ? { waffe: a.waffe, wucht: schlagWucht(s, WAFFEN[a.waffe].leicht[0]) } : {}),
+      ...(f < 1 && !gf ? { falscheLinie: true } : {}), ...(flut ? { element: a.element, wirkung: ef > 1.05 ? 'stark' as const : ef < 0.95 ? 'schwach' as const : undefined } : {}), linie });
   }
   return raus;
 }
@@ -1376,6 +1386,8 @@ export interface Kampfwelt {
   aufgabe?: boolean;
   /** D903: Die Sudflasche. Ohne sie gibt es die Handlung nicht, und der Kampf rechnet wie zuvor. */
   flasche?: Kampfflasche;
+  /** D1380: Gerät am Gurt. Ohne es rechnet der Kampf wie vorher. */
+  geraet?: Kampfgeraet;
 }
 
 // ------------------------------------------------------------------ Trinken (D903)
@@ -1449,6 +1461,59 @@ function schrittTrinken(s: Kaempfer, f: Kampfflasche, dt: number): void {
     }
   }
   if (s.phase !== 'trinken') f.unten = null;
+}
+
+// ------------------------------------------------------------------ Geräte (D1380)
+
+/**
+ * Das Gerät am Gurt (D409–D411, Baukasten §18): Ein Druck ist ein Stoss und kostet Betriebsstoff. Es läuft als Schlag durch
+ * dieselben Phasen; deshalb kann ein Treffer es unterbrechen, und die Rolle bricht nur die Erholung ab. Bezahlt wird erst, wenn die Flamme
+ * steht. Ist die Füllung leer, tauscht derselbe Druck die Kartusche; wer dabei getroffen wird, hat sie nicht getauscht.
+ */
+export interface Kampfgeraet {
+  geraet: Geraet; aufsatz: Aufsatz;
+  /** Einheiten in der eingesetzten Kartusche, volle Kartuschen in der Tasche. */
+  fuellung: number; vorrat: number;
+  /** Der Schwung, der schon bezahlt ist. */
+  bezahlt?: number;
+}
+export type Geraetantwort = 'begonnen' | 'tauscht' | 'kein-geraet' | 'leer' | 'beschaeftigt' | 'erschoepft';
+export const GERAET_MELDUNG: Record<Geraetantwort, string> = { begonnen: '', tauscht: 'Kartusche wechseln', 'kein-geraet': '', leer: 'keine Kartusche', beschaeftigt: '', erschoepft: 'zu erschöpft' };
+
+/** Zweihändig geführt wird der Speer; Klinge und Axt bleiben in der rechten Hand (§18). */
+const ZWEIHAND: Partial<Record<WaffenArt, true>> = { speer: true };
+
+/** Die eine Eingabe. Aus dem Stand oder der abbrechbaren Erholung. */
+export function setzeGeraetAn(w: Kampfwelt): Geraetantwort {
+  const g = w.geraet, s = w.spielerin;
+  if (!g || !g.aufsatz.einsatz) return 'kein-geraet';
+  const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * KOMBO_AB;
+  if (s.phase !== 'bereit' && !abbrechbar) return 'beschaeftigt';
+  const leer = g.fuellung < g.aufsatz.verbrauch;
+  if (leer && g.vorrat < 1) return 'leer';
+  const schlag = geraetSchlag(g.geraet, g.aufsatz, WAFFEN.klinge.leicht[0], !!ZWEIHAND[s.waffe ?? 'klinge'], leer);
+  if (schlag.kosten > 0 && !reicht(s.ausdauer, schlag.kosten)) return 'erschoepft';
+  beginneSchlag(s, schlag);
+  s.folge = []; s.puffer = null; s.komboOffen = 0; s.kombo = WAFFEN[s.waffe ?? 'klinge'].leicht.length - 1;   // Danach beginnt die Kette vorn.
+  return leer ? 'tauscht' : 'begonnen';
+}
+
+function schrittGeraet(s: Kaempfer, g: Kampfgeraet): void {
+  if (!s.schlag.geraet || g.bezahlt === s.schwung || (s.phase !== 'aktiv' && s.phase !== 'erholung')) return;
+  g.bezahlt = s.schwung;
+  if (s.schlag.geraet.wechsel) { g.vorrat--; g.fuellung = g.geraet.betriebsstoff.jeFuellung; } else g.fuellung -= g.aufsatz.verbrauch;
+}
+
+/** Nachbrennen eines Getroffenen: Schaden in Pulsen, damit Anzeige und Bild ihn zeigen können. Eine Wachlinie stirbt nicht daran (D793), sie bleibt bei 1. */
+function schrittBrand(z: Kaempfer, von: string, dt: number): Treffer[] {
+  if (z.phase === 'gefallen') { z.brand = undefined; return []; }
+  const schaden = brenne(z.brand!, dt);
+  if (z.brand!.rest <= 0) z.brand = undefined;
+  if (schaden <= 0) return [];
+  z.leben = Math.max(z.werte.wache ? Math.min(1, z.leben) : 0, z.leben - schaden);
+  const toedlich = z.leben <= 0;
+  if (toedlich) { z.phase = 'gefallen'; z.zeit = 0; z.brand = undefined; }
+  return [{ von, auf: z.id, schaden, gebrochen: false, toedlich, ausgewichen: false, brand: 'nach' }];
 }
 
 // ------------------------------------------------------------------ Reinigen (D376)
@@ -1711,7 +1776,7 @@ export function imKampf(k: Kaempfer): boolean {
 
 /** Aufgeben: keine Kette, keine Deckung, kein Lesen mehr. Die Betäubung aus dem Bruch läuft weiter. */
 export function gibAuf(k: Kaempfer): void {
-  k.aufgegeben = 0; k.folge = []; k.deckung = undefined; k.gelesen = []; k.puffer = null;
+  k.aufgegeben = 0; k.brand = undefined; k.folge = []; k.deckung = undefined; k.gelesen = []; k.puffer = null;
 }
 
 /**
@@ -1795,11 +1860,13 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
       if (!w.friedlich) denkeGegner(g, w.spielerin, h, schiebe, darf, plaetze?.get(g.id));
     }
     schrittKaempfer(w.spielerin, h, schiebe);
+    if (w.geraet) schrittGeraet(w.spielerin, w.geraet);
     for (const g of w.gegner) schrittKaempfer(g, h, schiebe);
     for (const g of w.gegner) trenneKoerper(w.spielerin, g, h, schiebe);
     const neu = loeseTreffer(w.spielerin, w.gegner);
     const kanal = !!w.marke && w.spielerin.phase === 'reinigen';
     for (const g of w.gegner) neu.push(...loeseTreffer(g, [w.spielerin]));
+    for (const g of w.gegner) if (g.brand) neu.push(...schrittBrand(g, w.spielerin.id, h));
     // D426: Menschen geben beim ersten Haltungsbruch auf; wer aufgab und nicht getötet wird, geht nach der Frist.
     if (w.aufgabe !== false) schrittAufgabe(w, neu, h);
     if (w.marke) {

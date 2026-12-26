@@ -99,10 +99,13 @@ type Zahlen = ArrayLike<number>;
 export function starteUebergang(
   z: Traegheit, vorher: Zahlen, davor: Zahlen, ziel: Zahlen, dt: number, dauer: number,
   lv?: Zahlen, ld?: Zahlen, lz?: Zahlen,
+  /** D1333: eigene Dauer je Knochen (Index), sonst `dauer`. */
+  dauerJe?: (i: number) => number,
 ): void {
-  const mitTempo = dt > 1e-4;
+  const mitTempo = dt > 1e-4, standard = dauer;
   let ende = 0;
   for (let i = 0; i < z.n; i++) {
+    dauer = dauerJe ? dauerJe(i) : standard;
     const o = i * 4, p = i * 3;
     // Versatz q = vorher ⊗ ziel⁻¹ (ziel⁻¹ = Konjugierte), so dass q ⊗ ziel = vorher.
     const ax = vorher[o], ay = vorher[o + 1], az = vorher[o + 2], aw = vorher[o + 3];

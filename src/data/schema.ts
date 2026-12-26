@@ -1574,6 +1574,12 @@ export const Clipmarken = z.object({
 });
 export type Clipmarken = z.infer<typeof Clipmarken>;
 
+/** D1335: Feder einer getragenen Last; Winkelgrenzen quer zum Körper und in ihn hinein, Hub im Riemen in m. */
+const Traglastwerte = z.object({
+  hz: z.number().positive().max(12), daempfung: z.number().positive().max(2), querGrad: z.number().positive().max(20), tiefGrad: z.number().positive().max(20),
+  hubHz: z.number().positive().max(12), hubDaempfung: z.number().positive().max(2), hubMax: z.number().min(0).max(.05),
+}).strict();
+
 /**
  * D457: Laufzeit der Bewegung (`content/figurlaufzeit.json`, gelesen von `src/figur/werte.ts`) — **nur Darstellung**:
  * Dauern der Übergänge je Art (Inertialisierung), Kopplung des Gangs ans Tempo, Fuss am Boden, Neigen, Drehkette,
@@ -1585,6 +1591,8 @@ export const Figurlaufzeit = z.object({
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
   uebergang: z.object({
+    /** D1333, nur `?kampfschritte=1`: Beine beim Hieb aus dem Lauf, ein kurzer Schritt statt eines Rucks. */
+    laufHiebBeine: sek(0.4),
     standard: sek(0.5), gang: sek(0.5), hutHieb: sek(0.3), kette: sek(0.3), hiebHut: sek(0.5), abbruch: sek(0.3),
     rolle: sek(0.3), rolleEnde: sek(0.5), treffer: sek(0.3), trefferEnde: sek(0.5), block: sek(0.3), fall: sek(0.5),
     luft: sek(0.3),
@@ -1601,6 +1609,12 @@ export const Figurlaufzeit = z.object({
       clip: z.string().min(1),
       tempo: z.number().positive().max(12).describe('m/s bei Rate 1, Rückfall, wenn die Messung am Clip nichts ergibt'),
     }).strict()).min(2).max(4).refine(s => s.every((x, i) => i === 0 || x.tempo > s[i - 1].tempo), 'Gangarten aufsteigend nach Tempo'),
+    /** D1331: dieselben Gangarten aus echten Aufnahmen (Vorgabe seit D1334). Ein Clip trägt mehrere, verschiedene Doppelschritte. */
+    aufnahmen: z.array(z.object({
+      clip: z.string().min(1),
+      tempo: z.number().positive().max(12).describe('m/s bei Rate 1, Rückfall, wenn die Messung am Clip nichts ergibt'),
+      zyklen: z.number().int().min(1).max(8).describe('Doppelschritte im Clip'),
+    }).strict()).min(2).max(4).refine(s => s.every((x, i) => i === 0 || x.tempo > s[i - 1].tempo), 'Gangarten aufsteigend nach Tempo'),
     /** D461: Sohle der Hauptfigur im Rahmen Knöchel → Ballen (vor) und senkrecht dazu (hoch), für die Messung am Aufstandspunkt. */
     sohle: z.object({
       ferseVor: z.number().min(-0.2).max(0.2), ferseHoch: z.number().min(-0.2).max(0),
@@ -1613,6 +1627,18 @@ export const Figurlaufzeit = z.object({
   fuss: z.object({
     standHoehe: z.number().positive().max(0.2), haltMax: z.number().positive().max(0.3),
     loesen: z.number().positive().max(0.5), neigungMaxGrad: grad(45),
+    /** D1332: Füsse und Becken am Hang (`FeinEingabe.hang`); Halbwertszeiten in s, `traegtBis` in m über dem Boden. */
+    hang: z.object({ fuss: z.number().positive().max(.2), traegtBis: z.number().positive().max(.5), becken: z.number().positive().max(.3), koerper: z.number().positive().max(.3), federMax: z.number().positive().max(.35), warum: z.string().min(1) }).strict(),
+  }).strict(),
+  /** D1335, nur `?lebendig=1`: Was Masse hat, folgt dem Körper verzögert (`src/figur/nachschwung.ts`). */
+  nachschwung: z.object({
+    ruecken: Traglastwerte, guertel: Traglastwerte,
+    hand: z.object({ hz: z.number().positive().max(12), daempfung: z.number().positive().max(2), maxGrad: grad(40), finger: z.number().min(0).max(1) }).strict(),
+    neigung: z.object({ schub: z.number().min(0).max(1), vorGrad: grad(30), zurueckGrad: grad(20), imLaufGrad: z.number().min(0).max(20), halbwert: sek(.5), ausklang: sek(.5), hang: z.number().min(0).max(.5), kopf: z.number().min(0).max(1), bremsTief: z.number().min(0).max(.12) }).strict(),
+    laufhaltung: z.object({ vorGrad: grad(25), imSprint: z.number().min(0).max(1), ab: z.number().positive().max(9), voll: z.number().positive().max(9), kopf: z.number().min(0).max(1) }).strict(),
+    schritt: z.object({ streuung: z.number().min(0).max(.1), streuungUneben: z.number().min(0).max(.2), unebenAb: z.number().positive().max(.5), bergauf: z.number().min(0).max(1), min: z.number().min(.6).max(1), halbwert: sek(.5) }).strict(),
+    arme: z.object({ immer: z.number().min(0).max(1), antritt: z.number().min(0).max(1), schulterVorGrad: grad(30), abspreizGrad: grad(35), einwaertsGrad: grad(45), daumenGrad: grad(80), vorGrad: grad(30), unterarm: z.number().min(0).max(1), stand: z.number().min(0).max(1), imSprint: z.number().min(0).max(1), halbwert: sek(.5), auspendeln: sek(1.5) }).strict(),
+    warum: z.string().min(1),
   }).strict(),
   neigen: z.object({
     kurve: z.number().min(0).max(1).describe('Anteil der physikalischen Kurvenlage atan(v·ω/g)'),
@@ -1649,6 +1675,11 @@ export const Figurlaufzeit = z.object({
     clipAb: z.string().min(1), clipFlug: z.string().min(1),
     fallAb: sek(1).describe('s in der Luft ohne Absprung, bevor die Flughaltung kommt'),
     warum: z.string().min(1),
+  }).strict(),
+  /** D1333: Beine in Laufrichtung, Schultern und Blick beim Ziel (`schrittRichtung`). */
+  schrittrichtung: z.object({
+    huefteMaxGrad: z.number().min(20).max(80), rueckAbGrad: z.number().min(91).max(150), spielGrad: z.number().min(0).max(14),
+    rumpfAnteil: z.number().min(0).max(1), halbwert: z.number().positive().max(.4), warum: z.string().min(1),
   }).strict(),
   /** D461: Wenden im freien Stand (`src/figur/wende.ts`) — nur wohin der Körper zeigt; der Blick bleibt die Regel. */
   wenden: z.object({
@@ -1814,6 +1845,8 @@ export const Geraete = z.array(z.object({
   risiko: z.string().max(260),
   erwerb: z.string().max(200),
   masse: z.number().positive().max(15).describe('Kilogramm, betriebsbereit'),
+  /** D1380: Kartusche tauschen (Sekunden) und Faktor auf den Vorlauf, wenn erst eine zweihändige Waffe weg muss (§18). */
+  handhabung: z.object({ wechselSek: z.number().min(0.5).max(6), zweihandVorlauf: z.number().min(1).max(4) }).strict().optional(),
   aufsaetze: z.array(z.object({
     id: Kennung, name: z.string().max(40),
     form: z.enum(['kegel', 'stoss', 'flaeche', 'beruehrung', 'linie']),
@@ -1825,6 +1858,9 @@ export const Geraete = z.array(z.object({
     dauerSek: z.number().min(0).max(20),
     verbrauch: z.number().int().min(1).max(10),
     wirkung: z.string().max(200),
+    /** D1380: Zeiten und Kegel für den Kampf, Sekunden und Grad. Fehlt der Block, ist der Aufsatz noch nicht gebaut. `nachbrand`: Anteil des Schadens, der erst über `dauerSek` anfällt. */
+    einsatz: z.object({ vorlauf: z.number().min(0.1).max(2), stoss: z.number().min(0.1).max(3), erholung: z.number().min(0.1).max(2),
+      halbwinkelGrad: z.number().min(3).max(60), ausdauer: z.number().min(0).max(60), nachbrand: z.number().min(0).max(1) }).strict().optional(),
   }).strict().refine(a => !!a.zustand === a.dauerSek > 0, 'Zustand ⇔ Dauer')).min(2).max(3),
   clips: z.object({ vorhanden: z.array(z.string()), fehlen: z.array(z.string()) }),
   messung: z.string().max(200),
@@ -2729,6 +2765,10 @@ export const Bewegung = z.object({
     rennen: Tempo,
     sprintAntritt: Tempo,
     sprintBremsen: Tempo,
+    /** D1331: Antritt und Auslaufen des Laufschritts, m/s², Vorgabe, `?aufnahmen=0` schaltet ab. */
+    laufAntritt: Tempo, laufBremsen: Tempo,
+    /** D1331: grösste Drehung des Körpers in die Laufrichtung, Grad/s. */
+    laufDrehen: z.number().min(120).max(720), laufWarum: z.string().min(1),
     /** Werte, die `?renntempo=` am M1 zulässt; der Standard muss darunter sein. */
     rennenProbe: z.array(Tempo).min(1),
     ...Benannt,

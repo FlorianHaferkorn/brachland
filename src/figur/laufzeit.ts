@@ -38,7 +38,7 @@ import {
 } from './fortbewegung.js';
 import { federSchritt, klemme, neueFeder, type Feder } from './feder.js';
 import { neueTrefferantwort, stosseFigur, stosseGrad, trefferSchritt, type Trefferantwort } from './trefferantwort.js';
-import { FIGUR, GRAD } from './werte.js';
+import { FIGUR, G, GRAD } from './werte.js';
 import { zweiKnochen } from '../spieler/fussik.js';
 
 // ---- Trägheit am Skelett ---------------------------------------------------------------------------------------
@@ -59,6 +59,8 @@ export class PosenTraegheit {
   private dtVor = 0;
   private offen = -1;
   private hart: ReadonlySet<string> | null = null;
+  /** D1333: Diese Knochen wechseln langsamer (Hieb aus dem Lauf: Der Arm schlägt sofort, das Bein braucht einen Schritt). */
+  private beine: { knochen: ReadonlySet<string>; dauer: number } | null = null;
   private bereit = false;
 
   constructor(knochen: THREE.Object3D[]) {
@@ -74,7 +76,9 @@ export class PosenTraegheit {
    * (nach Namen), die **ohne** Versatz wechseln — beim Wenden im Stand springt die Wurzel im Raum der Figur um den
    * Winkel, um den die Figurgruppe gegenläufig springt; ein abklingender Versatz liesse den Körper sichtbar kreiseln.
    */
-  wechsel(dauer: number, hart?: ReadonlySet<string>): void { this.offen = Math.max(this.offen, dauer); if (hart) this.hart = hart; }
+  wechsel(dauer: number, hart?: ReadonlySet<string>, beine?: { knochen: ReadonlySet<string>; dauer: number }): void {
+    this.offen = Math.max(this.offen, dauer); if (hart) this.hart = hart; this.beine = beine ?? null;
+  }
 
   /** Klingt gerade etwas ab? */
   get laeuft(): boolean { return this.z.laeuft; }
@@ -100,10 +104,11 @@ export class PosenTraegheit {
       } else { lroh[l] = p.x; lroh[l + 1] = p.y; lroh[l + 2] = p.z; }
     }
     if (this.offen >= 0 && this.bereit) {
-      starteUebergang(this.z, this.vorher, this.davor, roh, this.dtVor, this.offen, this.lvorher, this.ldavor, lroh);
+      starteUebergang(this.z, this.vorher, this.davor, roh, this.dtVor, this.offen, this.lvorher, this.ldavor, lroh,
+        this.beine ? i => this.beine!.knochen.has(knochen[i].name) ? Math.max(this.offen, this.beine!.dauer) : this.offen : undefined);
       if (this.hart) for (let i = 0; i < n; i++) if (this.hart.has(knochen[i].name)) loescheVersatz(this.z, i);
     }
-    this.offen = -1; this.hart = null;
+    this.offen = -1; this.hart = null; this.beine = null;
     // Gezeigte Pose = Rohpose + Versatz. `vorher` wird zum Arbeitsfeld für dieses Bild.
     const t = this.davor; this.davor = this.vorher; this.vorher = t;
     const lt = this.ldavor; this.ldavor = this.lvorher; this.lvorher = lt;
@@ -283,6 +288,11 @@ export interface FeinEingabe {
   halten: boolean;
   /** D957: So viel tiefer (m) steht das Becken, die Füsse bleiben: gebeugte Knie, Gewicht unten. Ohne Angabe wie der Clip. */
   tiefer?: number;
+  /**
+   * D1332: Am Hang trägt nur ein Fuss nahe am Boden das Becken, und die Füsse folgen dem Gelände ohne Nachlauf. Ohne
+   * Angabe wie bisher: Auch das Bein in der Luft zieht das Becken auf seinen tieferen Boden, der Körper stösst je Schritt.
+   */
+  hang?: boolean;
   /** 0…1 — Einstellung für Bewegungsempfindliche skaliert Neigen und Wanken. */
   staerke: number;
   /** Schrittweite gegen den Clip (`gangMischung().weite`), 1 ausserhalb des Gangs. */
@@ -294,6 +304,16 @@ export interface FeinEingabe {
    * Standrichtung, Rumpf und Kopf drehen zum Blick; `undefined` = die Hüfte folgt dem Blick wie bisher.
    */
   standAbstand?: number;
+  /** D1335: Neigung nach Antritt und Bremsen; `steigung` des Wegs (Höhe je Meter, bergauf positiv). */
+  lebendig?: boolean; steigung?: number;
+  /** D1336: Beide Arme sind frei (Gehen, Laufen, Stehen ohne Last und ohne eigene Armbewegung). */
+  armeFrei?: boolean;
+  /**
+   * D1333, Schritte mit Blick auf ein Ziel (`schrittRichtung`): Drehung der Hüfte gegen den Blick, und der Winkel, um den
+   * die Füsse zusätzlich quer gesetzt werden (rad). Schultern und Kopf bleiben beim Ziel.
+   */
+  schrittHuefte?: number;
+  schrittQuer?: number;
 }
 
 export interface FeinAusgabe {
@@ -332,7 +352,10 @@ export class Koerperfein {
   private blickG: Feder = neueFeder(); private blickN: Feder = neueFeder();
   private stehen: Feder = neueFeder(); private straff: Feder = neueFeder(); private weite: Feder = neueFeder(1);
   private gierVor = 0; private tempoGlatt: Feder = neueFeder(); private begonnen = false;
-  private becken = 0; private an = 0;
+  private becken = 0; private an = 0; private hangFeder = neueFeder();
+  private haltung = neueFeder(); private freieArme = neueFeder(); private arme: { seite: number; schluessel: THREE.Object3D; ober: THREE.Object3D; unter: THREE.Object3D; hand: THREE.Object3D }[] = []; private kopfHalt = 0; private bremsTief = 0;
+  private hueftWeg = neueFeder(); private querWeg = neueFeder();
+  private readonly gehend: Standdrehung = { abstand: 0, koerper: 0, blickMax: 0, rumpfAnteil: 0 }; private hoehe = { y: 0, v: 0, da: false };
   private schulter = 0; private kopfDreh = 0;
   private aus: FeinAusgabe = { huefte: 0, rollen: 0, nicken: 0 };
   private versaetze: number[] = [];
@@ -375,6 +398,10 @@ export class Koerperfein {
         lang: po.distanceTo(pu) + pu.distanceTo(ende.getWorldPosition(new THREE.Vector3())), zx: 0, zy: 0, zz: 0, pfote, sohle: pfote ? pfote.worldToLocal(pf.clone()) : new THREE.Vector3(), pq: new THREE.Quaternion(), ab: new THREE.Vector3(), ende,
         eng: pfote ? Math.abs(po.distanceTo(pu) - pu.distanceTo(ende.getWorldPosition(new THREE.Vector3()))) + ENGE : 0 });
     });
+    for (const [s, seite] of [['l', -1], ['r', 1]] as const) {
+      const [schluessel, ober, unter, hand] = ['clavicle_', 'upperarm_', 'lowerarm_', 'hand_'].map(n => wurzel.getObjectByName(n + s));
+      if (schluessel && ober && unter && hand) this.arme.push({ seite, schluessel, ober, unter, hand });
+    }
     this.versaetze = this.beine.map(() => 0);
     // Rumpflage je Beinpaar nur, wenn beide Paare da sind — sonst der Weg des Menschen.
     this.paarV = this.beine.filter(b => b.paar === 'vorn').map(() => 0);
@@ -411,13 +438,15 @@ export class Koerperfein {
   }
 
   /** D458: geglättete Rumpflage des Vierbeiners (rad, m) — für Messung und Bildprüfung. */
+  /** D1335: Wie stark sie gerade antritt, 0…1. */
+  get antritt(): number { return klemme(this.nicken.x / (FIGUR.nachschwung.neigung.vorGrad * GRAD), 0, 1); }
   get rumpf(): { nick: number; roll: number; hub: number } { return { nick: this.nickVier, roll: this.rollVier, hub: this.becken }; }
 
   /** Alles auf Ruhe (Schalter aus, Figur versetzt). */
   ruhe(): void {
     this.begonnen = false; this.kette = neueDrehkette(); this.treffer = neueTrefferantwort();
-    this.rollen = neueFeder(); this.nicken = neueFeder(); this.blickG = neueFeder(); this.blickN = neueFeder();
-    this.becken = 0; this.an = 0; this.nickVier = 0; this.rollVier = 0; this.standVor = false;
+    this.freieArme = neueFeder(); this.rollen = neueFeder(); this.nicken = neueFeder(); this.blickG = neueFeder(); this.blickN = neueFeder();
+    this.becken = 0; this.an = 0; this.hangFeder = neueFeder(); this.hoehe.da = false; this.nickVier = 0; this.rollVier = 0; this.standVor = false;
     this.wurzel.position.copy(this.grundP); this.wurzel.quaternion.copy(this.grundQ);
     for (const b of this.beine) { b.halt = neuerStandfuss(); b.versatz = 0; }
   }
@@ -455,6 +484,12 @@ export class Koerperfein {
       stand.koerper = kg;
     }
     this.standVor = !!stand;
+    if (!stand && e.schrittHuefte !== undefined) {
+      const w = FIGUR.schrittrichtung;
+      stand = this.gehend; stand.abstand = -federSchritt(this.hueftWeg, e.schrittHuefte, w.halbwert, d);
+      stand.blickMax = (w.huefteMaxGrad + 20) * GRAD; stand.rumpfAnteil = w.rumpfAnteil;
+    } else { this.hueftWeg.x = this.hueftWeg.v = 0; }
+    federSchritt(this.querWeg, e.schrittHuefte === undefined ? 0 : e.schrittQuer ?? 0, FIGUR.schrittrichtung.halbwert, d);
     const k = drehSchritt(this.kette, gier, d, this.drehen, straff, stand);
     if ((e.huefteAufBahn || begrenzt) && !stand) {
       // Die Stützphase folgt der Bahnrichtung. Ein zweites Nachfedern der
@@ -463,7 +498,7 @@ export class Koerperfein {
       k.huefte = this.kette.huefte.x = this.kette.ziel;
       this.kette.huefte.v = 0;
     }
-    if (stand) this.koerperVor = k.huefte + stand.koerper;
+    if (stand && this.standVor) this.koerperVor = k.huefte + stand.koerper;
     // Drehrate und Beschleunigung aus dem, was die Regel tut; geglättet, weil beides von Bild zu Bild springt.
     let dg = gier - this.gierVor;
     dg -= Math.round(dg / (2 * Math.PI)) * 2 * Math.PI;
@@ -474,7 +509,20 @@ export class Koerperfein {
     this.gierVor = gier;
     const n = FIGUR.neigen, frei = e.staerke * (1 - straff);
     federSchritt(this.rollen, kurvenNeigung(e.tempo, rate, n) * frei, n.halbwert, d);
-    federSchritt(this.nicken, schubNeigung(a, n) * frei, n.halbwert, d);
+    // D1335: Beim Antritt legt sich der Körper nach vorn, beim Bremsen setzt er sich zurück und geht tiefer in die Knie.
+    const lw = e.lebendig ? FIGUR.nachschwung.neigung : null;
+    if (lw) {
+      const vor = Math.atan(a / G) * lw.schub + klemme(e.steigung ?? 0, -.6, .6) * lw.hang * Math.min(1, e.tempo / 3);
+      const h = FIGUR.nachschwung.laufhaltung, lauf = klemme((this.tempoGlatt.x - h.ab) / (h.voll - h.ab), 0, 1), zurueck = lw.zurueckGrad + (lw.imLaufGrad - lw.zurueckGrad) * lauf;
+      const soll = klemme(vor, -zurueck * GRAD, lw.vorGrad * GRAD) * frei;
+      // D1336: Im Lauf richtet sie sich langsamer auf, als sie sich hineinlegt; sonst ruckt das Becken nach dem Antritt zurück.
+      federSchritt(this.nicken, soll, this.nicken.x > soll && lauf > .5 ? lw.ausklang : lw.halbwert, d);
+      // Der obere Rücken kommt im Lauf nach vorn; im Sprint bringt der Clip schon mehr mit.
+      const schnell = klemme((this.tempoGlatt.x - 4.3) / 4, 0, 1);
+      federSchritt(this.haltung, h.vorGrad * GRAD * lauf * (1 + (h.imSprint - 1) * schnell) * e.staerke, 0.1, d);
+    } else { federSchritt(this.haltung, 0, 0.1, d); federSchritt(this.nicken, schubNeigung(a, n) * frei, n.halbwert, d); }
+    this.kopfHalt = lw ? this.nicken.x * lw.kopf + this.haltung.x * FIGUR.nachschwung.laufhaltung.kopf : 0;
+    this.bremsTief = lw ? klemme(-this.nicken.x / (lw.zurueckGrad * GRAD), 0, 1) * lw.bremsTief : 0;
     federSchritt(this.stehen, e.steht ? 1 : 0, 0.25, d);
     this.aus.huefte = k.huefte; this.aus.rollen = this.rollen.x; this.aus.nicken = -this.nicken.x;
     this.schulter = k.schulter; this.kopfDreh = k.kopf;
@@ -508,21 +556,24 @@ export class Koerperfein {
     const zu = e.zusatz ?? KEIN_ZUSATZ, vier = this.vier;
     const wRueck = vier ? 0 : rueck + zu.rumpfNick, wSeit = vier ? 0 : seit - zu.rumpfRoll;
     const kipp = nw === 3 ? [0.5, 0.3, 0.2] : w.map(() => 1 / Math.max(1, nw));
+    // D1335: Laufhaltung, oben stärker als unten: unten steht der Clip schon weit genug vorn.
+    const vor = vier ? 0 : this.haltung.x, oben = nw === 3 ? [0.15, 0.4, 0.45] : kipp;
     for (let i = 0; i < nw; i++) {
       dreheWelt(w[i], 0, 1, 0, (this.schulter + zu.rumpfGier) / nw + (i === nw - 1 ? bg * b.brust : 0));
       // Atem: beim Menschen hebt sich die Brust (zweiter Wirbel). Beim Vierbeiner hängen die Vorderläufe am zweiten —
       // dort schwängen sie mit jedem Atemzug über den Boden; er atmet deshalb am letzten Wirbel (Widerrist und Hals).
-      const nick = wRueck * kipp[i] + (i === nw - 1 ? bn * b.brust : 0) + (i === (vier ? nw - 1 : Math.min(1, nw - 1)) ? hub : 0);
+      const nick = wRueck * kipp[i] - vor * oben[i] + (i === nw - 1 ? bn * b.brust : 0) + (i === (vier ? nw - 1 : Math.min(1, nw - 1)) ? hub : 0);
       dreheWelt(w[i], rx, 0, rz, nick);
       dreheWelt(w[i], hx, 0, hz, -wSeit * kipp[i]);
     }
     // Kopf senken (positiv): Zusatz, und beim Vierbeiner der Ausgleich des Rumpfnickens — der Kopf bleibt waagerecht.
-    const tief = zu.kopfNick + (vier ? this.nickVier * this.an * vier.kopfAusgleich : 0);
+    const tief = zu.kopfNick - this.kopfHalt + (vier ? this.nickVier * this.an * vier.kopfAusgleich : 0);
     const nh = this.hals.length;
     for (let i = 0; i < nh; i++) {
       dreheWelt(this.hals[i], 0, 1, 0, (this.kopfDreh * 0.4 + bg * b.hals + zu.kopfGier * 0.5) / nh);
       dreheWelt(this.hals[i], rx, 0, rz, (bn * b.hals - hub * 0.5 - tief * 0.5) / nh);
     }
+    if (!vier) this.stelleArme(d, e);
     if (this.kopf) {
       dreheWelt(this.kopf, 0, 1, 0, this.kopfDreh * 0.6 + bg * b.kopf + zu.kopfGier * 0.5);
       // Der Kopf bleibt beim Wanken ein Stück zurück (halbe Gegenkippung) — er ist das Schwerste am Hals.
@@ -531,6 +582,31 @@ export class Koerperfein {
     }
     if (vier) this.fuesseVier(d, e, vier, zu, seit, rueck);
     else if (e.hoeheAn) this.fuesse(d, e, e.hoeheAn);
+  }
+
+  /**
+   * D1336: Schultern nach vorn, Oberarme vom Körper ab und nach vorn. Die Aufnahmen kommen von schwereren Figuren; am schmalen
+   * Skelett liegen dieselben Winkel eng an. Achsen des Brustkorbs: Hüfte samt Verdrehung der Schultern.
+   */
+  private stelleArme(d: number, e: FeinEingabe): void {
+    const a = FIGUR.nachschwung.arme, h = FIGUR.nachschwung.laufhaltung;
+    const f = federSchritt(this.freieArme, e.lebendig && e.armeFrei ? e.staerke : 0, a.halbwert, d);
+    if (f < 1e-3) return;
+    const lauf = klemme((this.tempoGlatt.x - h.ab) / (h.voll - h.ab), 0, 1), schnell = klemme((this.tempoGlatt.x - 4.3) / 4, 0, 1);
+    const m = f * (a.stand + (1 - a.stand) * lauf) * (1 + (a.imSprint - 1) * schnell), g = this.aus.huefte + this.schulter;
+    const rx = Math.cos(g), rz = -Math.sin(g), hx = Math.sin(g), hz = Math.cos(g), vor = a.vorGrad * GRAD * m * lauf + this.haltung.x * f;
+    for (const { seite, schluessel, ober, unter, hand } of this.arme) {
+      dreheWelt(schluessel, 0, 1, 0, seite * a.schulterVorGrad * GRAD * m);
+      dreheWelt(ober, 0, 1, 0, -seite * a.schulterVorGrad * GRAD * m); // der Arm selbst dreht nicht mit ein
+      dreheWelt(ober, hx, 0, hz, seite * a.abspreizGrad * GRAD * m);
+      dreheWelt(ober, rx, 0, rz, vor); dreheWelt(unter, rx, 0, rz, -vor * a.unterarm);
+      // Der Oberarm dreht sich um die eigene Achse nach innen: Ellbogen aussen, Hände wieder vor dem Körper.
+      _v.copy(unter.position).applyQuaternion(ober.getWorldQuaternion(_qp)).normalize();
+      dreheWelt(ober, _v.x, _v.y, _v.z, -seite * a.einwaertsGrad * GRAD * m);
+      // Handfläche zum Körper, Daumen oben: Drehung um den Unterarm, nur im Lauf.
+      _v.copy(hand.position).applyQuaternion(unter.getWorldQuaternion(_qp)).normalize();
+      dreheWelt(hand, _v.x, _v.y, _v.z, seite * a.daumenGrad * GRAD * m * lauf);
+    }
   }
 
   /**
@@ -653,17 +729,20 @@ export class Koerperfein {
     const grundY = _v.y, mitte = hoeheAn(_v.x, _v.z);
     const amBoden = e.fuesse && Math.abs(grundY - mitte) < 0.18;
     this.an += ((amBoden ? 1 : 0) - this.an) * Math.min(1, dt * 6);
-    if (this.an < 0.01) { this.an = 0; this.becken = 0; for (const b of beine) { b.versatz = 0; b.halt.fest = false; b.halt.ox = b.halt.oz = 0; } return; }
+    if (this.an < 0.01) { this.an = 0; this.becken = 0; this.hangFeder.x = this.hangFeder.v = 0; this.hoehe.da = false; for (const b of beine) { b.versatz = 0; b.halt.fest = false; b.halt.ox = b.halt.oz = 0; } return; }
     const glatt = Math.min(1, dt * 12), fw = FIGUR.fuss;
     // Schrittweite: Der Fuss wird in Laufrichtung um den Faktor weiter (oder kürzer) von seiner Hüfte weggesetzt, als
     // der Clip es tut — längere Schritte bei höherem Tempo, ohne die Beine schneller zu wirbeln (`gangMischung`).
     const mehr = federSchritt(this.weite, e.weite, 0.1, dt) - 1, g = this.aus.huefte, vx = -Math.sin(g), vz = -Math.cos(g);
     beine.forEach((b, i) => {
       b.fuss.getWorldPosition(_v);
-      if (Math.abs(mehr) > 0.01) {
+      const quer = this.querWeg.x;
+      if (Math.abs(mehr) > 0.01 || Math.abs(quer) > 0.01) {
         b.ober.getWorldPosition(_ziel);
-        const lang = ((_v.x - _ziel.x) * vx + (_v.z - _ziel.z) * vz) * mehr;
-        b.wx = vx * lang; b.wz = vz * lang;
+        const vorn = (_v.x - _ziel.x) * vx + (_v.z - _ziel.z) * vz, lang = vorn * (1 + mehr);
+        // D1333: Der Weg des Fusses vor und hinter der Hüfte dreht um `quer` in die Laufrichtung.
+        const c = Math.cos(g + quer), s = Math.sin(g + quer);
+        b.wx = -s * lang - vx * vorn; b.wz = -c * lang - vz * vorn;
       } else { b.wx = 0; b.wz = 0; }
       let x = _v.x + b.wx, z = _v.z + b.wz, hub = _v.y - grundY - b.ruhe;
       if (b.ballen) {
@@ -682,11 +761,24 @@ export class Koerperfein {
       }
       fuehreStandfuss(b.halt, x, z, hub, dt, fw, amBoden && e.halten);
       const zielV = klemme(hoeheAn(_v.x + b.wx + b.halt.ox, _v.z + b.wz + b.halt.oz) - mitte, -0.6, 0.6);
-      b.versatz += (zielV - b.versatz) * glatt;
-      this.versaetze[i] = b.versatz;
+      b.versatz += (zielV - b.versatz) * (e.hang ? 1 - 2 ** (-dt / fw.hang.fuss) : glatt);
+      this.versaetze[i] = e.hang ? b.versatz * klemme(1 - hub / fw.hang.traegtBis, 0, 1) : b.versatz;
     });
-    this.becken += (beckenSenkung(this.versaetze, 0.35) - this.becken) * glatt;
-    const senk = (this.becken - (e.tiefer ?? 0)) * this.an;
+    const senkZiel = beckenSenkung(this.versaetze, 0.35);
+    if (e.hang) this.becken = federSchritt(this.hangFeder, senkZiel, fw.hang.becken, dt);
+    else { this.becken += (senkZiel - this.becken) * glatt; this.hangFeder.x = this.becken; this.hangFeder.v = 0; }
+    // Unebenheiten federt der Körper ab, eine gleichmässige Steigung nimmt er ohne Rückstand mit (Höhe und Steigrate).
+    let federn = 0;
+    if (e.hang && amBoden && dt > 0) {
+      const h = this.hoehe, k = 2 ** (-dt / fw.hang.koerper);
+      if (!h.da) { h.y = grundY; h.v = 0; h.da = true; }
+      h.y += h.v * dt;
+      const rest = grundY - h.y;
+      h.y += rest * (1 - k * k); h.v += rest * (1 - k) ** 2 / dt;
+      h.y = klemme(h.y, grundY - fw.hang.federMax, grundY + fw.hang.federMax);
+      federn = h.y - grundY;
+    } else this.hoehe.da = false;
+    const senk = (this.becken - (e.tiefer ?? 0) - this.bremsTief + federn) * this.an;
     figur.position.y = senk;
     figur.updateMatrixWorld(true);
     _vor.set(0, 0, 1).applyQuaternion(figur.getWorldQuaternion(_q));
