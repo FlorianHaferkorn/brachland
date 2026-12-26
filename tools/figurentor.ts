@@ -18,8 +18,8 @@ export const SKELETT: ReadonlyMap<string, { kb: number; bilder: boolean; haar?: 
   ['spuerfuchs-endwirt.glb', { kb: 1450, bilder: false }],   // 1.380 KB
   ['spuerfuchs-marionette.glb', { kb: 1450, bilder: true }], // 1.379 KB, D840, lädt nur hinter `?tierfein=1`
   ['k7-wolf-fein.glb', { kb: 1380, bilder: true, haar: true }], // 1.286 KB, D1050, wie oben
-  ['myzelmolch-fein.glb', { kb: 930, bilder: true }],        // 866 KB, D842, wie oben
-  ['flussvater-fein.glb', { kb: 1280, bilder: true }],       // 1.206 KB, D843, wie oben
+  ['myzelmolch-fein.glb', { kb: 930, bilder: true }],        // 920 KB, D842, D1308, wie oben
+  ['flussvater-fein.glb', { kb: 1280, bilder: true }],       // 1.279 KB, D843, D1313, wie oben
   ['flussvater-wehr.glb', { kb: 1430, bilder: true }],       // 1.356 KB
   ['myzelmolch-gelenk.glb', { kb: 600, bilder: false }],     //   562 KB
   ['k7-wolf-gelenk.glb', { kb: 1110, bilder: false }],       // 1.051 KB

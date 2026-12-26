@@ -5,6 +5,7 @@ import type { Bandsatz } from './baender.js';
 import { uferlage } from './bachbett.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
+import { riegelholz } from './riegelholz.js';
 
 type Gruppe = {
   fuss: THREE.Vector3;
@@ -106,6 +107,7 @@ export function uferholzLagen(feld: HoehenFeld, baeche: Bandsatz['baeche']) {
     }
     gruppen.push({fuss,wurzel,teile});
   }
+  gruppen.push(...riegelholz(feld));
   return gruppen;
 }
 

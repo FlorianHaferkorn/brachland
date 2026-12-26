@@ -21,13 +21,13 @@ export function waben2(u, v, nu, nv, saat = 0) {
   for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const X = X0 + i, Y = Y0 + j, s = ((X % nu) + nu) % nu * 73 + ((Y % nv) + nv) % nv * 179 + saat * 311, d = Math.hypot(X + .1 + .8 * streu(s, 3, 1) - x, Y + .1 + .8 * streu(s, 5, 2) - y); if (d < a) { b = a; a = d; nr = streu(s, 11, 4); } else if (d < b) b = d; }
   return { mitte: a, grat: klemme(1 - (b - a) * 2.6), nr };
 }
-/** `aus` zeigt vom Tier weg, `kipp` rollt die Ansatzlinie, `steil` hebt den Saum. D1047: `kraus` (m) wellt den Saum auf und ab, `riss` (0 bis 1) zieht Kerben hinein. */
+/** `aus` zeigt vom Tier weg, `kipp` rollt die Ansatzlinie, `steil` hebt den Saum. D1047: `kraus` (m) wellt den Saum auf und ab, `riss` (0 bis 1) zieht Kerben hinein. D1303: Dicke Platten (über 28 mm) wellen sich weiter und ohne Zähne. */
 export function platte(net, m, aus, breit, lang, g, saat, { kipp = 0, steil = .2, haengt = .25, dicke = .02, U = 20, lappig = .30, voll = .55, meter = .42, beid = false, kraus = 0, riss = 0 } = {}) {
   const A = einheit(aus), q0 = einheit(quer([0, 1, 0], A)), h0 = quer(A, q0), c = Math.cos(kipp), s = Math.sin(kipp), Q = q0.map((v, i) => v * c + h0[i] * s), H = quer(A, Q), ab = net.pos.length / 3, zufall = (saat * .37) % 1;
   const REIHEN = [[0, 1], [.3, 1], [.58, 1], [.8, 1], [.95, .85], [1, .1], [1, -.1], [.94, -.85], [.65, -1], [.25, -1.6]];
-  const falte = w => rau3(w * breit * 21 + 3, saat * 1.9, 2) + .55 * rau3(w * breit * 47, saat * 2.3, 5), kerbe = w => klemme((rau3(w * breit * 16 + 9, saat * 4.1, 7) - .28) / .3);
+  const falte = w => rau3(w * breit * (dicke > .028 ? 13 : 21) + 3, saat * 1.9, 2) + (.55 - .35 * (dicke > .028)) * rau3(w * breit * 47, saat * 2.3, 5), kerbe = w => klemme((rau3(w * breit * 16 + 9, saat * 4.1, 7) - .28) / .3);
   REIHEN.forEach(([t, seite]) => { for (let i = 0; i <= U; i++) {
-    const w = i / U * 2 - 1, lappen = 1 + lappig * rau3(w * 1.9, saat * 3.7, 1) + .08 * rau3(w * breit * 15, saat * 1.3, 4) + .07 * (Math.abs(Math.sin(w * breit * 44 + saat * 9 + 1.4 * rau3(w * 4, saat, 6))) - .6), bogen = Math.max(0, 1 - Math.abs(w) ** 2.4) ** voll, l = lang * t * bogen * lappen * (1 - riss * .34 * kerbe(w) * t * t);
+    const w = i / U * 2 - 1, lappen = 1 + lappig * rau3(w * 1.9, saat * 3.7, 1) + .08 * rau3(w * breit * 15, saat * 1.3, 4) + (dicke > .028 ? .035 : .07) * (Math.abs(Math.sin(w * breit * 44 + saat * 9 + 1.4 * rau3(w * 4, saat, 6))) - .6), bogen = Math.max(0, 1 - Math.abs(w) ** 2.4) ** voll, l = lang * t * bogen * lappen * (1 - riss * .34 * kerbe(w) * t * t);
     const welle = breit * (.17 * rau3(w * 1.5, saat * 2.1, t * .8) * t + .035 * rau3(w * breit * 13, saat, t * 2) * t), knolle = .004 * rau3(w * breit * 26, t * 3, saat * 5), d = dicke * misch(1.25, .95, t) * (.45 + .55 * bogen) * (1 + .3 * rau3(w * breit * 30, t * 3, saat + 2));
     const y = steil * l - haengt * l * t * t + welle + (seite > 0 ? knolle : 0) + seite * d * .5 + kraus * falte(w) * t ** 2.5 * bogen ** .5;
     eckeUV(net, [0, 1, 2].map(k => m[k] + A[k] * l + Q[k] * w * breit * (1 - .12 * t) + H[k] * y), [0, 1, 0], [1, seite < 0 && !beid ? 1 : 0, zufall], g, [w * breit * misch(.8, 1, t) / meter + zufall * 3, 1 - (1 - klemme(t * bogen ** .3)) * Math.min(1, lang / .15)]);

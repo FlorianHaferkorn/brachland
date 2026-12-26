@@ -52,7 +52,7 @@ const antritt = json('./oental-antritt-punkte.json').punkte;
 const wehrAb = antritt.findIndex(([x, z]) => x === 1040 && z === 820);
 /** Punkte in Weltmetern (x, z). Gehen mit W, Blick folgt dem Weg über denselben Mauspfad wie im Spiel. */
 export const STRECKEN = {
-  wehr: { region: 'oental', punkte: [...antritt.slice(wehrAb, wehrAb + 3), [1076, 880], [1076, 908], [1084, 920], [1104, 944]] },
+  wehr: { region: 'oental', punkte: [...antritt.slice(wehrAb, wehrAb + 2), [1072, 868], [1076, 880], [1076, 908], [1084, 920], [1104, 944]] },
   hof: { region: 'oental', punkte: messroute('hofwest').punkte },
   talweg: { region: 'oental', punkte: antritt.slice(0, 7) },
   // Bis 23.12.2026 ab −814/597,2; dort steht seit D945 fester Fels.

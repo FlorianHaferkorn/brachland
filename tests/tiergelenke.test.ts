@@ -83,7 +83,7 @@ for (const fein of [false, true]) test(`K7-Wolf${fein ? ', feine Fassung' : ''}:
   const { WOLF_K7, WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), art = fein ? WOLF_K7_FEIN : WOLF_K7;
   const modell = await lade(fein ? 'k7-wolf-fein' : 'k7-wolf-gelenk'), alle = netze(modell.scene);
   const dreiecke = (fern: boolean) => alle.filter(n => n.name.endsWith('_fern') === fern).reduce((s, n) => s + n.geometry.index!.count / 3, 0);
-  assert(dreiecke(false) < (fein ? 52000 : 40000), String(dreiecke(false))); assert(dreiecke(true) < 5000, String(dreiecke(true)));
+  assert(dreiecke(false) < (fein ? 58000 : 40000), String(dreiecke(false))); assert(dreiecke(true) < 5000, String(dreiecke(true)));
   for (const c of modell.animations) {
     const p = stelle(modell.scene, modell.animations, c.name);
     for (let i = 0; i <= 8; i++) { p.bei(p.dauer * i / 8 * .999); const u = huelle(alle.filter(n => n.name === 'Fell'), 5).min.y; assert(u > -.09, `${c.name} ${i}: tiefster Punkt ${u.toFixed(3)} m`); }
@@ -138,7 +138,8 @@ for (const fein of [false, true]) test(`Flussvater${fein ? ', feine Fassung' : '
       p.bei(p.dauer * i / 6 * .999);
       const h = huelle(alle, 9), g = h.getSize(new Vector3());
       // D843: 8,8 m ohne Barteln, so gross wie neben dem Mann in der Studie; die alte Fassung misst rund 6 m.
-      assert((fein ? g.z > 8 && g.z < 9.4 : g.z > 5 && g.z < 7.5) && g.y < 4.2 && g.x < 5.5, `${name}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
+      // D1313: Die Bögen der feinen Fassung sind höher und breiter, wie in Studie 02.
+      assert(fein ? g.z > 8 && g.z < 9.4 && g.y < 4.6 && g.x < 6.6 : g.z > 5 && g.z < 7.5 && g.y < 4.2 && g.x < 5.5, `${name}: ${g.toArray().map(x => x.toFixed(2)).join(' × ')} m`);
       // Der Ursprung liegt 1,1 m über dem Bett (`REGENT_WASSERHOEHE` in der Szene).
       assert(h.min.y > -1.1, `${name}: ${h.min.y.toFixed(2)} m, unter dem Flussbett`);
       // D843: Der Bach ist 0,85 m tief. Ein Wels liegt darin auf, er schwebt nicht darüber.
@@ -518,10 +519,11 @@ test('D859: Haarwurzeln kommen als dieselben Karten aus der Datei zurück, gerec
 
 test('K7-Wolf, D859: Was der Browser aus der Datei an Haaren baut, bleibt gedeckelt', async () => {
   // Das Figurentor sieht nur die Dateigrösse. Hier zählt, was gezeichnet wird: Deckel höchstens 8 % über dem Messwert, wie dort.
+  // D1301: mehr und schmalere Karten nach D716 (Bildqualität vor Bildrate); vorher 19.000 Haardreiecke, 52.000 nah. Im Kampf mit drei Wölfen nicht messbar.
   const { scene } = await lade('k7-wolf-fein'), je = new Map(netze(scene).map(n => [n.name, n.geometry]));
   const mass = (g: BufferGeometry) => ({ dreiecke: g.index!.count / 3, ecken: g.attributes.position.count, bytes: [...new Set(Object.values(g.attributes).map(a => a.array.buffer))].reduce((s, b) => s + b.byteLength, g.index!.array.byteLength) });
   const haare = mass(je.get('Haare')!), nah = [...je].filter(([n]) => !n.endsWith('_fern')).map(([, g]) => mass(g)), summe = (k: 'dreiecke' | 'ecken') => nah.reduce((s, m) => s + m[k], 0);
-  for (const [name, wert, deckel] of [['Haardreiecke', haare.dreiecke, 19000], ['Haarecken', haare.ecken, 32500], ['Haarspeicher', haare.bytes, 1_090_000], ['Dreiecke nah', summe('dreiecke'), 52000], ['Ecken nah', summe('ecken'), 60000]] as const) {
+  for (const [name, wert, deckel] of [['Haardreiecke', haare.dreiecke, 23500], ['Haarecken', haare.ecken, 40000], ['Haarspeicher', haare.bytes, 1_340_000], ['Dreiecke nah', summe('dreiecke'), 58000], ['Ecken nah', summe('ecken'), 67000]] as const) {
     assert(wert <= deckel, `${name}: ${wert} über ${deckel}`); assert(deckel <= wert * 1.08, `${name}: Deckel ${deckel} zu locker für ${wert}`);
   }
 });
@@ -665,4 +667,33 @@ test('K7-Wolf, D1051: Die Vorderpfote ist schmal', async () => {
   const P = ((await lade('k7-wolf-fein')).scene.getObjectByName('Fell') as SkinnedMesh).geometry.attributes.position; let l = -9, r = 9;
   for (let i = 0; i < P.count; i++) if (P.getZ(i) < -.64 && P.getZ(i) > -.68 && P.getY(i) < .06 && P.getX(i) > .05) { l = Math.max(l, P.getX(i)); r = Math.min(r, P.getX(i)); }
   assert(l - r < .118, `Vorderpfote ${((l - r) * 100).toFixed(1)} cm breit (vorher 12,9)`);
+});
+
+test('K7-Wolf, D1301: Das Rumpffell steht in Locken mit eigenem Ton, nicht als gleichmässiger Flaum', async () => {
+  const g = ((await lade('k7-wolf-fein')).scene.getObjectByName('Haare') as SkinnedMesh).geometry, P = g.attributes.position, C = g.attributes.color, karten: { m: number[]; l: number }[] = [];
+  for (const { ecken } of teileVon(g)) {   // gesunde Flanke
+    const m = [0, 1, 2].map(k => ecken.reduce((s, i) => s + P.getComponent(i, k), 0) / ecken.length); if (m[0] < .05 || m[1] < .56 || m[1] > .86 || m[2] < -.60 || m[2] > .18) continue;
+    karten.push({ m, l: Math.log(ecken.reduce((s, i) => s + .3 * C.getX(i) + .5 * C.getY(i) + .2 * C.getZ(i), 0) / ecken.length + .003) });
+  }
+  // Unterschied zweier Karten im Abstand einer Locke gegen den zweier Nachbarn in derselben Locke (Logarithmus der Helligkeit).
+  let nah = 0, zahlNah = 0, fern = 0, zahlFern = 0; karten.forEach((a, i) => { for (const b of karten.slice(i + 1)) { const d = Math.hypot(...a.m.map((v, k) => v - b.m[k])); if (d < .018) { nah += (a.l - b.l) ** 2; zahlNah++; } else if (d > .06 && d < .09) { fern += (a.l - b.l) ** 2; zahlFern++; } } });
+  const [n, f] = [Math.sqrt(nah / zahlNah), Math.sqrt(fern / zahlFern)]; assert(karten.length > 420, `${karten.length} Karten (vorher 310)`); assert(f > .75, `von Locke zu Locke ${f.toFixed(2)} (vorher 0,58)`); assert(f > 1.25 * n, `innerhalb einer Locke ${n.toFixed(2)}`);
+});
+
+test('K7-Wolf, D1302: Die offene Wunde ist im Stoff wärmer als vorher, damit sie sich im Spiellicht vom Fell abhebt', async () => {
+  const { default: sharp } = await import('sharp'), roh = await readFile(new URL('../public/creatures/k7-wolf-fein.glb', import.meta.url)), n = roh.readUInt32LE(12), kopf = JSON.parse(roh.subarray(20, 20 + n).toString('utf8'));
+  const sicht = kopf.bufferViews[kopf.images.find((b: { name?: string }) => b.name === 'Befall_farbe').bufferView], ab = 28 + n + (sicht.byteOffset ?? 0), { data, info } = await sharp(roh.subarray(ab, ab + sicht.byteLength)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { position: P, uv, color: C } = ((await lade('k7-wolf-fein')).scene.getObjectByName('Befall') as SkinnedMesh).geometry.attributes, linear = (v: number) => (v / 255 <= .04045 ? v / 255 / 12.92 : ((v / 255 + .055) / 1.055) ** 2.4), s = [0, 0, 0]; let zahl = 0;
+  for (let i = 0; i < P.count; i++) {
+    if (P.getX(i) > -.1 || P.getY(i) < .62 || P.getY(i) > .84 || P.getZ(i) < -.56 || P.getZ(i) > -.27) continue;
+    const x = ((Math.round(uv.getX(i) * info.width) % info.width) + info.width) % info.width, y = Math.min(info.height - 1, Math.max(0, Math.round(uv.getY(i) * info.height))), o = (y * info.width + x) * 4; if (data[o + 3] < 128) continue;
+    for (let k = 0; k < 3; k++) s[k] += linear(data[o + k]) * C.getComponent(i, k); zahl++;
+  }
+  assert(zahl > 600); assert(s[0] / s[2] > 1.18 && s[0] / s[2] < 1.45, `Rot zu Blau ${(s[0] / s[2]).toFixed(2)} (vorher 1,08)`);
+});
+
+test('K7-Wolf, D1303: Dicke Pilzdächer haben einen weichen Saum ohne Zähne', async () => {
+  const pfad = '../tools/tiere/befallbau.mjs', { platte } = await import(pfad) as { platte: (...a: unknown[]) => void }, U = 64;
+  const zaehne = (mehr: object) => { const net = { pos: [], nor: [], col: [], jo: [], we: [], uv: [], idx: [] } as Record<string, number[]>; platte(net, [0, 0, 0], [-1, 0, 0], .32, .25, [[0, 0, 0, 0], [1, 0, 0, 0]], 7, { U, voll: .4, ...mehr }); const z = Array.from({ length: U + 1 }, (_, i) => net.pos[(5 * (U + 1) + i) * 3]); let s = 0; for (let i = 3; i < z.length - 3; i++) s += Math.abs(z[i] - (z[i - 3] + z[i + 3]) / 2); return s / (z.length - 6) * 1000; };
+  const alt = zaehne({ dicke: .024, lappig: .30, kraus: .017, riss: .9 }), neu = zaehne({ dicke: .036, lappig: .34, kraus: .015, riss: .15 }); assert(neu < .75 * alt, `Zähne ${neu.toFixed(1)} mm, vorher ${alt.toFixed(1)} mm`);
 });

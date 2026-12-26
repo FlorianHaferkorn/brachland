@@ -4515,3 +4515,78 @@ Folgen, 1.000 Kämpfe je Zelle, gleiche Saaten, Klinge, Axt und Speer, allein un
 - Mit Bett steht die Kamera 0,7 m tiefer. Auf gleicher Höhe bleibt der Unterschied (14,4 gegen 12,8), der Blick ist also nicht die Ursache.
 - Geändert ist nichts: Die Kosten gehören zu dem, was man dort jetzt sieht.
 - Nebenbei geprüft: Alle 17 Figurendateien tragen nach `legeGestaltAn` ein einziges Skelett (`teileKnochenpalette`, D494).
+
+## D1362 — Bildzeit am Staubecken
+
+25.12.2026, M1, Fenster 1440 × 900 bei doppelter Dichte. Gezeichnet wird in **2880 × 1800**, ohne Mehrfachabtastung; eine automatische Auflösung gibt es im Spiel nicht,
+für die Messung war nichts zusätzlich festgesetzt. Stand am Wehr, `stimmung=klartag` (Vorgabe seit D754), Echtzeitkampf an. Ungedeckelt im Playwright-Chromium, 50 Bilder verworfen, zweimal 90 gezählt.
+Die Zahlen sind deshalb nicht mit der Messvorschrift D1061 (Google Chrome im Bildschirmtakt) zu verrechnen.
+
+**Drei Fassungen vor dem Umbau** (`4947dfe`, **60-W-Netzteil**, drei Läufe mit wechselnder Reihenfolge, Mittel in ms):
+
+| Kamera | heutiges Spiel | nur `?staubecken=1` | dazu `?tierfein=1` |
+|---|---:|---:|---:|
+| von vorn | 36,7 | 38,6 | 38,1 |
+| Spielkamera an der Figur | 37,6 | 40,1 | 38,5 |
+| nah am Ufer | 35,6 | 38,5 | 35,9 |
+| Südarm | 36,6 | 39,2 | 39,1 |
+| frei hinter der Figur | 38,3 | 40,8 | 40,2 |
+
+Schon das heutige Spiel liegt an diesem Ort bei 26 bis 28 B/s. Becken und Tier zusammen kosteten 0,3 bis 2,5 ms.
+
+**Je Durchgang** (beide Schalter, 60 W, jeder Posten viermal im Wechsel weggelassen, Ersparnis in ms; zwei gleiche Bilder streuen um 1 bis 3 ms):
+
+| Weggelassen | Südarm | Spielkamera |
+|---|---:|---:|
+| Boden | 10,9 | 13,9 |
+| Wald (davon nahe Laubkarten 3,6, Laubbäume mittlerer Stufe 2,4 bis 3,1) | 10,2 | 9,0 |
+| Nachbearbeitung ohne Komposition (Verdeckung 1,7 bis 1,9, Lichter und Schacht rund 1) | 3,1 | 3,7 |
+| Wasserfläche | 2,6 | 3,0 |
+| Komposition | 2,5 | 2,6 |
+| Wiese | 0,5 | −0,4 |
+| Schatten | −0,2 | 0,6 |
+| Volumennebel | 0,0 | −0,2 |
+| Tier samt Wasser am Tier | 0,2 | 0,2 |
+
+Das Tier kostet im Saldo nichts, weil es Boden und Wald verdeckt. Gar nichts zu zeichnen spart 39 ms: Es ist allein die Grafikkarte.
+
+**Umbau ohne sichtbaren Unterschied (D1360):** Durch das trübe Wasser sieht man den Grund ab 0,6 m Tiefe nicht mehr, gerechnet wurde er trotzdem. Jetzt liegt darunter ein einfarbiger Deckel
+([`baender.ts`](../src/world/baender.ts) `baueBeckendeckel`, [`bandmaterial.ts`](../src/world/bandmaterial.ts) `baueDeckelMaterial`), und der Flussvater wird vor dem Boden gezeichnet. Der Deckel bleibt im Bild genau unter
+der Wasserfläche und rückt nur in der Tiefe 0,4 m zurück, damit die Wellentäler am Tier frei bleiben. Knapp über dem Spiegel (Auge unter 0,4 m) und von unten ist er nicht da. `?beckendeckel=0` zeigt den alten Weg.
+Alt gegen neu im direkten Wechsel, je drei Läufe, **bei 20-W-Netzteil**; der Deckel reichte dabei erst ab 0,8 m Tiefe (45 statt 50 % des Beckens):
+
+| Kamera | beide Schalter vorher | nachher | heutiges Spiel, gleiche Läufe |
+|---|---:|---:|---:|
+| von vorn | 38,4 / 38,7 / 38,1 | 35,5 / 36,3 / 35,6 | 36,1 / 36,2 |
+| Spielkamera an der Figur | 38,5 / 39,0 / 38,1 | 35,9 / 36,2 / 36,1 | 37,0 / 36,9 |
+| nah am Ufer | 36,0 / 36,2 / 35,9 | 31,2 / 32,4 / 31,6 | 34,2 / 34,1 |
+| Südarm | 39,5 / 39,2 / 39,4 | 36,3 / 36,9 / 36,2 | 35,9 / 35,6 |
+| im Kampf | 38,7 / 38,6 / 38,6 | 37,5 / 36,0 / 35,6 | 36,0 / 36,0 |
+| frei hinter der Figur | 40,2 / 42,0 / 40,0 | 40,5 / 38,6 / 39,2 | 38,6 / 37,8 |
+
+Gleiches Bild: Uhr angehalten, 32 Ansichten mit und ohne Umbau (Tag, Kampf, nach der Heilung, flach über dem Wasser, unter Wasser, vom Hang, alte Fassung). 30 davon weichen höchstens 1 von 255 ab, eine an 28 Bildpunkten um 2,
+eine vom Hang an 3 Bildpunkten um 2 bis 5.
+
+**Mit umgedrehter Vorgabe** (D1361, 26.12.2026, zusammengeführt mit `1b0e4f5`, keine Tier-Schalter in der Adresse, Deckel ab 0,6 m; **20-W-Netzteil**, je drei Läufe im Wechsel):
+
+| Kamera | heutiges Spiel | neue Vorgabe |
+|---|---:|---:|
+| von vorn | 36,9 / 37,7 / 36,3 | 35,1 / 35,5 / 35,6 |
+| Spielkamera an der Figur | 36,8 / 37,8 / 36,9 | 35,8 / 36,2 / 36,8 |
+| nah am Ufer | 33,9 / 34,7 / 34,1 | 31,3 / 31,3 / 31,4 |
+| Südarm | 35,8 / 35,7 / 35,9 | 36,3 / 36,2 / 36,1 |
+| im Kampf | 36,1 / 36,8 / 37,0 | 35,5 / 35,6 / 36,3 |
+| frei hinter der Figur | 38,0 / 38,4 / 38,1 | 39,1 / 39,0 / 38,6 |
+
+**Verworfen:** Blattkarten nach allen dichten Flächen zeichnen (−0,4 und +0,5 ms), Boden zuletzt (0,3 und 0,9 ms, wie D738), Deckel bis 0,4 m Tiefe (nur 4 % mehr Fläche, der Grund schiene bis 6 % durch).
+
+**Nur mit sichtbarem Unterschied** (nichts davon umgesetzt; 20 W, zwei Läufe, beide Schalter samt Umbau; Auflösung 1.5x am 26.12.2026 am zusammengeführten Stand mit 25,7 / 25,6 / 22,4 / 25,8 ms wiederholt):
+
+| Stufe | von vorn | Spielkamera | nah am Ufer | Südarm |
+|---|---:|---:|---:|---:|
+| heute, 2880 × 1800 | 35,8 | 36,1 | 31,7 | 36,5 |
+| `?skala=0.7` (2016 × 1260, hochgerechnet) | 34,1 | 32,9 | 27,5 | 34,0 |
+| `?skala=0.5` (1440 × 900, hochgerechnet) | 29,0 | 27,5 | 22,3 | 28,3 |
+| Auflösung 1.5x (2160 × 1350, Knopf im Menü) | 26,2 | 25,6 | 22,4 | 26,4 |
+
+20 ms (50 B/s) erreicht an diesem Ort keine einzelne Stufe.

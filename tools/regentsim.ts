@@ -22,7 +22,7 @@ export const ladeRegent = (id: string) => ({ regent: Regent.parse(lies(`content/
 const GEHEN = 4.5, TRINKDAUER = 1;
 export interface Regentenergebnis { sieg: boolean; zeit: number; phase: number; erlitten: number; schluecke: number; rest: number; einschlaege: Record<string, number>; ansagen: Record<string, number> }
 
-export function regentenkampf(id: string, waffe: WaffenArt, p: Profil, saat: number, schluecke = 0, geladen = ladeRegent(id)): Regentenergebnis {
+export function regentenkampf(id: string, waffe: WaffenArt, p: Profil, saat: number, schluecke = 0, geladen = ladeRegent(id), /** Wo er im Wasser steht; ohne Angabe der Bach: rund vier Meter breit, der Regent liegt der Länge nach darin (Achse 0 = −z). */ imWasser: (x: number, z: number) => boolean = x => Math.abs(x) < 2.1): Regentenergebnis {
   let a = (saat * 7919) >>> 0;
   const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const normal = (s: number) => s * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
@@ -30,8 +30,6 @@ export function regentenkampf(id: string, waffe: WaffenArt, p: Profil, saat: num
     { x: -Math.sin(winkel) * 12, z: -Math.cos(winkel) * 12, blick: 0 }, saat);
   const s = w.spielerin, g = w.gegner[0];
   ruesteAus(s, waffe);
-  // Der Bach ist rund vier Meter breit, der Regent liegt der Länge nach darin (Achse 0 = −z).
-  const imWasser = (x: number) => Math.abs(x) < 2.1;
   const zaehle = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
   const einschlaege: Record<string, number> = {}, ansagen: Record<string, number> = {};
   let t = 0, rolleUm = Infinity, blockUm = Infinity, gesehenUm = Infinity, flieht = false, erlitten = 0, trinkt = 0, uebrig = schluecke, seite = 1;

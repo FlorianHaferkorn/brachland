@@ -18,7 +18,7 @@
  */
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { BACHPLATZ_AN, BODENLICHT_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
 import { ladeBild } from './bildspeicher.js';
@@ -517,7 +517,7 @@ ${BACHPLATZ_AN ? `#ifdef BACHKIES
   scanGewicht.yz += anschnitt * vec2(.35, .65); scanGewicht.w -= anschnitt;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.205, .150, .094) * (.72 + .56 * fein), anschnitt);
 #endif` : ''}
-  scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),geschiebe);
+  ${STAUBECKEN_AN ? '// D1314: Kies hält nur bis zum Schüttwinkel. An der steilen Kante der Rinne zog der von oben gelegte Scan lange Streifen; dort liest die Wand von der Seite.\n  float kieslage = geschiebe * (1. - steil); scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),kieslage);' : 'scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),geschiebe);'}
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);
 ${BACHPLATZ_AN ? `#ifdef BACHKIES
   // Nasser Kies schluckt gut ein Drittel mehr Licht als trockener.

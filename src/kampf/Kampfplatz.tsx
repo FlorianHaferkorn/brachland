@@ -55,7 +55,7 @@ import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
-import { amKoerper, baueRegentenkampf, simuliereRegent, type Regentenlauf } from '../spiel/regentenkampf.js';
+import { amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
@@ -64,6 +64,7 @@ import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
 import type { Kollisionsfeld } from '../spieler/kollision.js';
 import type { HoehenFeld } from '../world/lod.js';
 import { trittflaeche } from '../world/trittflaeche.js';
+import { bauchhoehe, type Tiefgang } from '../world/wehrlager.js';
 import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreaturgestalt.js';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -755,9 +756,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
 }
 
 /** D905. `phase` (1, 2) beginnt kurz vor dieser Schwelle, zum Ansehen. */
-export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
-/** Was `Regentenort` vom Kampf wissen muss. */
-export interface Regentenbild { x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number }
+export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; /** D1313: Tiefgang des Modells im Wasser, sonst der des kleinen. */ tiefgang?: Tiefgang; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
 /** So weit (m, über `wach` hinaus) und so lange (s) entfernt gilt der Kampf als verlassen. */
 const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
 const REGENT_WASSER = 0.15;
@@ -1468,11 +1467,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         if (rl && (g.phase === 'vorlauf' || g.phase === 'aktiv')) g.blick = rl.ziel;
         zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
         if (!rl) return;
+        // D1028: Der Regent im Wasser hängt am Spiegel; getroffen wird er dort, wo man ihn sieht.
+        if (rl.daten.fest) g.y = bauchhoehe(g.y, feld.wasserTiefe(g.x, g.z), regent.tiefgang);
         zeichnung.puppen[i].leib.visible = false;
         g.blick = achse;
-        regent.bild.current = { x: g.x, z: g.z, achse, ziel: rl.ziel, phase: g.phase,
-          // D1244: Mit dem Zeichen geht ein Ruck durch den Leib, bei jedem Schlag gleich lange vor dem Treffer.
-          anteil: g.phase === 'vorlauf' ? REGENTENZEICHEN ? zeichenSpannung(g.zeit, g.schlag.vorlauf, GEGNERBILD.zeichen) : Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0 };
+        // D1244: Mit dem Zeichen geht ein Ruck durch den Leib, bei jedem Schlag gleich lange vor dem Treffer.
+        regent.bild.current = regentenbild(rl, g, g.phase === 'vorlauf' ? REGENTENZEICHEN ? zeichenSpannung(g.zeit, g.schlag.vorlauf, GEGNERBILD.zeichen) : Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0);
       });
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
@@ -1698,7 +1698,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
   if (stumm && !einstellungen().wert(SCHLAGFLAECHE)) pu.bogen.material.opacity = 0;
   pu.bogen.visible = pu.bogen.material.opacity > 0;
-  if (pu.bogen.visible) legeFaecher(pu.bogen.geometry, s, g, g.blick, hoeheAn);
+  // D1028: Im tiefen Becken läge die Warnung auf dem Grund. Dort schwimmt sie auf dem Spiegel.
+  if (pu.bogen.visible) legeFaecher(pu.bogen.geometry, s, g, g.blick, feld.staubecken ? (x, z) => hoeheAn(x, z) + feld.wasserTiefe(x, z) : hoeheAn);
   const kp = RIG[pu.art]?.linien ? g : satzZeit(g.phase, g.zeit, s);
   if (kp.phase === 'vorlauf') {
     const t = Math.min(1, kp.zeit / s.vorlauf);

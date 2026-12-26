@@ -10,6 +10,7 @@ import { ziehHaareSanft } from '../world/haarzug.js';
 import { baueZurueckweichen, WOLF_WEICHT } from '../world/zurueckweichen.js';
 import { MOLCH } from '../world/molch-bewegung.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
+import type { Spiegel } from '../world/tierwasser.js';
 import { mitVideoclips } from '../spieler/videoclips.js';
 
 /** Arten, die in der Welt mit Gelenken laufen. */
@@ -51,12 +52,14 @@ export function useGelenktier(art: Gelenkart, aktiv: boolean, hoeheAn: Boden, be
  * `weichtVor` (D844) liefert je Bild die Person, vor der das Tier zurückweicht, oder `null`. `blick` (D845) liefert, wohin es schaut,
  * auch im Gehen, `steht` den Clip, in dem ein gesundes Tier steht (`AmWasser`). Ohne Angabe bleibt alles wie bisher.
  */
-export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor, weichtUnter, frei, blick, steht, children }: {
+export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor, weichtUnter, frei, blick, steht, wasser, children }: {
   art: Gelenkart; lauf: Readonly<Tierlage>; hoeheAn: Boden; befallen: boolean; skalierung: number; children: ReactNode;
   /** Meter, ab denen es weicht; ohne Angabe gilt die Art (D868). */
   weichtUnter?: number;
   weichtVor?: () => { x: number; z: number } | null; frei?: (x: number, z: number) => boolean;
   blick?: () => { x: number; y?: number; z: number } | null; steht?: () => string | null;
+  /** D1310: Höhe des Wassers, an Land `undefined`; darin schwimmt, wer es kann. */
+  wasser?: Spiegel;
 }) {
   const pose = useGelenktier(art, true, hoeheAn, befallen);
   const scheu = useRef<{ von: Readonly<Tierlage>; lage: Tierlage; x: number; z: number; rueck: ReturnType<typeof baueZurueckweichen>['rueck'] } | null>(null);
@@ -64,6 +67,7 @@ export function Gelenktier({ art, lauf, hoeheAn, befallen, skalierung, weichtVor
     if (!pose) return;
     pose.setzeAbstand(camera.position.distanceTo(pose.objekt.position));
     const takt = Math.min(.1, dt);
+    pose.setzeWasser(wasser ?? null);
     if (blick) pose.setzeBlick(blick()); if (steht) pose.setzeStand(steht());
     if (!weichtVor) { scheu.current = null; pose.zeichne(lauf, takt, undefined, 0, skalierung); return; }
     // Eigene Lage neben dem Lauf: Was das Tier gewichen ist, bleibt; geht es selbst weiter, geht der Versatz mit.

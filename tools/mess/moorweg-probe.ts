@@ -59,6 +59,7 @@ async function baueMoorweg() {
   const { trittflaeche } = await import('../../src/world/trittflaeche.js');
   const { baueKollision } = await import('../../src/spieler/kollision.js');
   const { verteileKreaturen } = await import('../../src/world/vorkommen.js');
+  const { berichtigeHeimatplaetze } = await import('../../src/world/heimatplatz.js');
   const { regionaleVorkommen, vorkommenSaatId } = await import('../../src/world/vorkommen-id.js');
   const { wildZustand } = await import('../../src/spiel/heilung.js');
   const { wildbegegnungsArt } = await import('../../src/kampf/gegnerregister.js');
@@ -117,9 +118,9 @@ async function baueMoorweg() {
   const kreaturen = readdirSync(new URL('content/creatures/', wurzel)).filter(n => n.endsWith('.json')).sort()
     .map(n => Kreatur.parse(lies('content/creatures/' + n))).filter(k => region.kreaturen.includes(k.id));
   const raster = welt.aufloesung - 1;
-  const vorkommen = regionaleVorkommen(verteileKreaturen(welt, kreaturen,
+  const vorkommen = regionaleVorkommen(berichtigeHeimatplaetze(verteileKreaturen(welt, kreaturen,
     (i, j) => [(j / raster - .5) * feld.breiteMeter, (i / raster - .5) * feld.tiefeMeter],
-    (x, z) => hoeheAufFlaeche(feld, x, z), feld.breiteMeter, feld.tiefeMeter), region.id);
+    (x, z) => hoeheAufFlaeche(feld, x, z), feld.breiteMeter, feld.tiefeMeter), welt, feld), region.id);
   const molche = vorkommen.filter(v => v.kreatur === 'myzelmolch'
     && wildbegegnungsArt(v.kreatur, region.id,
       wildZustand(vorkommenSaatId(v.id), regent.befall, false) === 'befallen', false, false) === 'myzelmolch')

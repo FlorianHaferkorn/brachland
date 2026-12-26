@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 const region = process.argv[2] ?? 'oental';
 const wehr = region === 'stauwehr';
 Object.defineProperty(globalThis,'location',{value:new URL('http://localhost/?'+
-  (wehr ? 'ziel=stauwehr' : 'weltlook=1&region='+region))});
+  (wehr ? 'ziel=stauwehr' : 'weltlook=1&region='+region)+'&staubecken=0')});
 const {entpackeWelt} = await import('../src/world/osm.js');
 const {baueHoehenfeld,hoeheAufFlaeche} = await import('../src/world/lod.js');
 const {zerlegeBaender} = await import('../src/world/baender.js');

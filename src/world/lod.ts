@@ -27,7 +27,10 @@ import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
 import { baueBachbett, type Bachstueck } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
 import { BAUWERKE } from './bauwerke.js';
-import { WELTLOOK_AN, HOFFERNE_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { baueStaubecken, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
+import beckenplan from '../../content/staubecken.json';
+import oental from '../../content/regions/oental.json';
+import { WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -88,7 +91,9 @@ export interface HoehenFeld {
   wiesenrelief?: (x: number, z: number) => number;
   /** `folge` (D1081) liefert feinere Teilstücke für ein Bandstück; leer heißt verrohrt. */
   bachbett?: ReturnType<typeof baueBachbett> & { folge?(ax: number, az: number, bx: number, bz: number): Bachstueck[] | undefined };
-  wehrbett?: ReturnType<typeof baueWehrbett>;
+  wehrbett?: Omit<NonNullable<ReturnType<typeof baueWehrbett>>, 'profil'> & { profil(x: number, z: number): Wehrprofil | undefined };
+  /** D1028 (`?staubecken=1`): gestautes Becken zwischen den Bacharmen; `hoehe`, `wasserTiefe`, `nass` und `wehrbett` enthalten es schon. */
+  staubecken?: Staubecken & { /** Das Feld ohne Becken, wie es beim Einhängen stand. */ ohne: HoehenFeld };
   uferVersatz?: (x: number, z: number) => number;
   /** D740: Bauplätze, die `hoehe` schon enthält — liefert dem Hausbau die Fussbodenhöhe. */
   hausplanum?: Hausplanum;
@@ -338,6 +343,22 @@ export function baueHoehenfeld(
         return (1-p.einfluss)*wasser.nasseAn(x,z)+p.einfluss*(1-glaetten(Math.min(1,Math.max(0,p.rand)/1.32)));
       };
     }
+  }
+  if (STAUBECKEN_AN && feld.wehrbett) {
+    const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
+    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross) } as unknown as Beckenplan, flut, feld.hoehe, bett.profil), ohne: { ...feld } };
+    feld.hoehe = becken.hoehe;
+    feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
+    feld.wasserTiefe = (x, z) => {
+      const p = becken.umfasst(x, z, 0) ? becken.profil(x, z) : undefined;
+      if (!p) return tiefe(x, z);
+      const d = Math.max(0, p.pegel - (p.becken ? becken.hoehe(x, z) : p.boden));
+      return p.becken || p.gewicht === 1 ? d : d * p.gewicht + tiefe(x, z) * (1 - p.gewicht);
+    };
+    feld.nass = (x, z) => {
+      const p = becken.umfasst(x, z, 0) ? becken.profil(x, z) : undefined;
+      return p ? (1 - p.einfluss) * nass(x, z) + p.einfluss * (1 - glaetten(Math.min(1, Math.max(0, p.rand) / 1.32))) : nass(x, z);
+    };
   }
   if (WELTLOOK_AN && (typeof location==='undefined'||new URLSearchParams(location.search).get('bachbett')!=='0')) {
     const grund = feld.hoehe, tiefe = feld.wasserTiefe, nass = feld.nass;
