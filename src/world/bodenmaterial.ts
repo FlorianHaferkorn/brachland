@@ -18,7 +18,9 @@
  */
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { BERGWIESE_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { BERGWIESE_AN, GRASFERN_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { WIESE_UNVERAENDERT } from './bergwiese.js';
+import { BLATT_GLSL, BLATTFREI, WIESENBILD_GLSL } from './grasfluss.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
 import { ladeBild } from './bildspeicher.js';
@@ -484,6 +486,53 @@ ${BODEN_POM_PARS}
 ${FELS_POM_PARS}
 `;
 
+/** Dieselbe Uhr in Sekunden wie die Halmringe. */
+export const grasZeit = { value: 0 };
+export const grasMitte = { value: new THREE.Vector2() };
+
+// D1538. Wiesenmaske vor dem Licht, nach den Bodenscans. Nur bewachsener
+// Grund geht in die Spitzenfarbe über. Wege, Kies und Nässe behalten ihr Material.
+const fernwiese = (trittweg: boolean) => /* glsl */ `
+  float grasLicht = 0.;
+  {
+    float weit = distance(vWeltPos.xz, uGrasMitte);
+    // Offene Wiese über 30 m, am Hof bleibt die Freigabe aus Runde 3.
+    float uebergang = smoothstep(${WIESE_UNVERAENDERT}., 34., weit);
+    #ifdef USE_COLOR
+      uebergang = mix(smoothstep(${WIESE_UNVERAENDERT}., 42., weit), uebergang,
+        smoothstep(.80, .92, vColor.r / max(.001, vColor.g)));
+    #endif
+    float anteil = smoothstep(.35, .91, vWiesenstand.x) * scanGewicht.x
+      * (1. - smoothstep(.55, .91, vNass)) * uebergang;
+    ${HOF_AN ? 'anteil *= 1. - smoothstep(0., .05, hofBodenAnteil);' : ''}
+    ${trittweg ? 'anteil *= 1. - smoothstep(-1., 0., spur);' : ''}
+    // Nur die Ableitung muss vor der Verzweigung stehen. Keine feinen
+    // Striche unter dichten Karten oder unterhalb der Pixelauflösung.
+    vec3 pixel = fwidth(vWeltPos);
+    vec2 fuss = pixel.xz;
+    if (anteil > 0.) {
+      // D1461: 0,34 rad/m, 1,4 rad/s, Phasengeschwindigkeit 4,12 m/s.
+      vec2 wind = vec2(.8,.6);
+      float boe = sin(dot(vWeltPos.xz,wind) * .34 - uGrasZeit * 1.4) * wiesenFilter(dot(fuss,wind) / 18.48);
+      // Gesperrte Ecken tragen Gewicht null und dunkeln keine Nachbarn ab.
+      vec3 ton = vWiesenton / vWiesenstand.x * wiesenBild(vWeltPos.xz, scanBasis.xz, fuss, weit, boe);
+      // Zwei ortsfeste Strichrichtungen, mit dem Gefälle gewichtet.
+      // 24 cm quer zum Büschel, 1,20 m längs, höchstens 45 cm Höhenhub
+      // (Setzungen). Tiefenverkürzung nur in der jeweiligen Achse filtern.
+      vec2 hang2 = scanBasis.xz * scanBasis.xz + .002;
+      vec2 zug = hang2 / (hang2.x + hang2.y);
+      vec2 fein = max(fuss.yx / .24, fuss / 1.20 + pixel.y / .45);
+      vec2 sichtbar = zug * (1. - smoothstep(vec2(.25), vec2(.50), fein));
+      float strich = 0.;
+      if (sichtbar.x > 0.) strich += sichtbar.x * (bodenRauschen(vec2(vWeltPos.z / .24, vWeltPos.x / 1.20 + vWeltPos.y / .45)) - .5);
+      if (sichtbar.y > 0.) strich += sichtbar.y * (bodenRauschen(vec2(vWeltPos.x / .24, vWeltPos.z / 1.20 + vWeltPos.y / .45)) - .5);
+      ton *= 1. + .22 * strich * (.6 + .4 * vWiesenstand.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, ton, anteil);
+      grasLicht = anteil;
+    }
+  }
+`;
+
 /** Weltmasse der Scans in Metern (Poly Haven `dimensions`), Fels zweifach gestreckt: Hänge sind gross. */
 const scanGlsl = (alleLagen: string) => /* glsl */ `
   vec2 uvWiese = vWeltPos.xz / 2.0;
@@ -883,6 +932,7 @@ const SCANLAGEN_AN = ORTSPARAMETER.get('scanlagen') !== '0';
 const LOCH_UEBERALL = ORTSPARAMETER.get('bodenloch') === 'alle';
 
 export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false, loch = false): THREE.MeshStandardMaterial {
+  const grasfern = GRASFERN_AN && !moor;
   const wiesenScan = GRASNARBE_AN ? 'grasnarbe' : 'wiese';
   const milbinger = MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
@@ -980,6 +1030,35 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
       // D563: Eigenschatten im Relief greift nur ins direkte Sonnenlicht, nicht ins Himmelslicht.
       .replace('#include <lights_fragment_begin>', !BODEN_POM_SCHATTEN_AN ? '#include <lights_fragment_begin>' : THREE.ShaderChunk.lights_fragment_begin.replace(
         'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n' + BODEN_POM_LICHT_GLSL));
+    if (grasfern) {
+      shader.uniforms.uGrasZeit = grasZeit;
+      shader.uniforms.uGrasMitte = grasMitte;
+      shader.vertexShader = 'attribute vec3 wiesenstand, wiesenton; varying vec3 vWiesenstand, vWiesenton;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWiesenstand = wiesenstand; vWiesenton = wiesenton;');
+      shader.fragmentShader = 'varying vec3 vWiesenstand, vWiesenton; uniform float uGrasZeit; uniform vec2 uGrasMitte;\n' +
+        shader.fragmentShader
+          .replace(BODENRAUSCHEN_GLSL, BODENRAUSCHEN_GLSL + WIESENBILD_GLSL + BLATT_GLSL)
+          .replace('#include <roughnessmap_fragment>', fernwiese(!!trittweg) + '#include <roughnessmap_fragment>')
+          .replace('#include <lights_physical_fragment>', /* glsl */ `
+        // Wo die Blattdecke sichtbar ist, beleuchtet die Sonne die Halme.
+        // Die Normalkarte der Erde darunter bleibt an Lücken und Wegen.
+        if (grasLicht > 0.) {
+          vec2 hang = blattHang(scanBasis.xz / max(.001, scanBasis.y));
+          vec3 blatt = normalize(mat3(viewMatrix) * vec3(hang.x, 1., hang.y));
+          normal = normalize(mix(normal, blatt, grasLicht));
+        }
+        #include <lights_physical_fragment>`)
+          .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+        // Gleiche diffuse Streuung wie bei den letzten Karten.
+        reflectedLight.indirectDiffuse *= mix(1., .92, grasLicht);
+        reflectedLight.indirectSpecular *= mix(1., .19, grasLicht);
+        #if NUM_DIR_LIGHTS > 0
+        {
+          float gegen = max(0., dot(-normalize(vViewPosition), directionalLights[0].direction));
+          reflectedLight.directDiffuse *= mix(1., .90 + .75 * gegen * gegen * ${BLATTFREI}, grasLicht);
+        }
+        #endif`);
+    }
     if (moor) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
         '#include <common>\nuniform vec3 uMoor;\nuniform vec3 uTorf;\nuniform vec3 uTorfmoos;');
@@ -1052,6 +1131,10 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   if (FELS_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, FELSPOM: '' };
   material.customProgramCacheKey = () => 'brachland-boden-v8' + (feldweghub ? '-radrelief' : '') + (BOESCHUNG_AN ? '-boeschung' : '') + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
 
+  if (grasfern) {
+    const basis = material.customProgramCacheKey;
+    material.customProgramCacheKey = () => basis() + '-grasfern';
+  }
   if (loch) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-loch';

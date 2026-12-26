@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Krautstandort } from '../src/world/hofkraut.js';
-import { bestandsanteil, WIESE_WEIT, WIESENARTEN, wieseInZelle, type Wiesenpflanze } from '../src/world/bergwiese.js';
-import { wiesennetz } from '../src/world/bergwiesenbau.js';
+import { bestandsanteil, SAMMELWEG, sammleWiese, WIESE_WEIT, WIESENARTEN, wieseInZelle, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, type Wiesenpflanze } from '../src/world/bergwiese.js';
+import * as THREE from 'three';
+import { wiesenmaterial, wiesennetz } from '../src/world/bergwiesenbau.js';
 
 const wiese: Krautstandort = { hoehe: () => 5, biom: () => 'wiese', aufgabe: () => 1, wandabstand: () => 99, belegt: () => false };
 const feld = (ort: Krautstandort, r = 40): Wiesenpflanze[] => { const l: Wiesenpflanze[] = []; for (let i = -r; i < r; i++) for (let j = -r; j < r; j++) { const p = wieseInZelle(i, j, ort); if (p) l.push(p); } return l; };
@@ -35,4 +36,79 @@ test('Pflanzen haben natürliches Maß, das ferne Netz ist leichter', () => {
 test('Der Bestand lichtet sich zum Rand hin stetig', () => {
   let vor = 1; for (let r = 0; r <= WIESE_WEIT; r++) { const a = bestandsanteil(r); assert.ok(a <= vor && vor - a < .08); vor = a; }
   assert.equal(bestandsanteil(5), 1); assert.ok(bestandsanteil(WIESE_WEIT) < .25);
+});
+
+test('Bis 12 m bleiben D1461-Los, Maßstab und Kamera-Netzwahl auch für Blüten erhalten', () => {
+  for (let i = 0; i <= 120; i++) {
+    const d = i / 10;
+    for (let k = 0; k <= 100; k++) assert.equal(wiesenmass(d, k / 100), Number(k / 100 <= bestandsanteil(d)));
+    for (const kamera of [0, 8, 10.999, 11, 12, 16]) assert.equal(nahanteil(d, kamera), Number(kamera < 11));
+  }
+  for (const kamera of [0, 8, 10, 10.999, 11, 16]) {
+    let vor = nahanteil(12, kamera);
+    for (let i = 121; i <= 340; i++) {
+      const nah = nahanteil(i / 10, kamera);
+      assert.ok(nah >= 0 && nah <= vor);
+      if (i >= 160 || kamera >= 11) assert.equal(nah, 0);
+      vor = nah;
+    }
+  }
+  assert.ok(nahanteil(14, 8) === .5);
+});
+
+test('Grasfluss lässt hinter 12 m alle verbleibenden Überständer stetig auslaufen', () => {
+  for (let k = 0; k <= 100; k++) {
+    const los = k / 100;
+    let vor = wiesenmass(12, los);
+    for (let i = 121; i <= 340; i++) {
+      const mass = wiesenmass(i / 10, los);
+      assert.ok(mass <= vor && vor - mass <= .006001);
+      assert.ok(vor ** 2 - mass ** 2 <= .012001);
+      vor = mass;
+    }
+    assert.equal(vor, 0);
+    if (los > bestandsanteil(12)) continue;
+    const endet = WIESE_WEIT - 3 * los;
+    assert.ok(Math.abs(wiesenmass((12 + endet) / 2, los) - .5) < 1e-8);
+    assert.equal(wiesenmass(endet, los), 0);
+  }
+  assert.ok(wiesenmass(25, .02) > wiesenmass(25, .96));
+});
+
+test('Der Bestand stellt vor dem Nachziehen aus jeder Richtung alle Wurzeln bis 34 m bereit', () => {
+  const x = -.001, z = .619;
+  const sichtbar = (p: Wiesenpflanze) => Math.hypot(p.x - x, p.z - z) < WIESE_WEIT;
+  const soll = feld(wiese, 65).filter(sichtbar), cache = new Map<number, Wiesenpflanze | null>();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    const bestand = sammleWiese(x + SAMMELWEG * Math.cos(a), z + SAMMELWEG * Math.sin(a), wiese, cache, true);
+    assert.deepEqual(bestand.filter(sichtbar), soll);
+  }
+  for (const r of [WIESE_WEIT, WIESE_UEBERGABE]) {
+    const anzahl = soll.filter(p => Math.hypot(p.x - x, p.z - z) < r).length;
+    assert.ok(anzahl <= wiesenplatz(r));
+  }
+});
+
+test('D1461-Netze ohne Fernton, gleiche Windrechnung und Bandbreite vor der Verkleinerung', () => {
+  const dreiecke = [[388,80], [960,180], [456,108], [234,90], [348,144], [248,108], [152,80]];
+  for (const [i, art] of WIESENARTEN.entries()) {
+    for (const leicht of [false, true]) {
+      const netz = wiesennetz(art, 1461 + i, leicht);
+      assert.equal(netz.hasAttribute('fernton'), false);
+      assert.equal(netz.index!.count / 3, dreiecke[i][Number(leicht)]);
+      netz.dispose();
+    }
+  }
+  const shader = (fluss: boolean) => {
+    const material = wiesenmaterial({ value: 0 }, fluss);
+    const s = { ...THREE.ShaderLib.standard, uniforms: {} };
+    material.onBeforeCompile(s as never, {} as THREE.WebGLRenderer);
+    material.dispose();
+    return s;
+  };
+  const vorher = shader(false), nachher = shader(true);
+  assert.match(nachher.vertexShader, /transformed \*= auslauf;/);
+  assert.equal(nachher.vertexShader.replace('\nattribute float auslauf;', '').replace('  transformed *= auslauf;\n', ''), vorher.vertexShader);
+  assert.equal(nachher.fragmentShader, vorher.fragmentShader);
 });

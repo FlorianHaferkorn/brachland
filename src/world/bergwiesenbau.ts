@@ -72,11 +72,12 @@ export function wiesennetz(art: Wiesenart, saat: number, leicht: boolean): THREE
 }
 
 /** Wind als dieselbe Welle wie im Halmteppich; Halme bleiben in der Ferne einen Bildpunkt breit und lassen Gegenlicht durch. */
-export function wiesenmaterial(zeit: { value: number }): THREE.MeshStandardMaterial {
+export function wiesenmaterial(zeit: { value: number }, fluss = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
     s.uniforms.uZeit = zeit;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 quer;\nuniform float uZeit;').replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
+    const auslauf = fluss ? '\nattribute float auslauf;' : '';
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 quer;\nuniform float uZeit;' + auslauf).replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
 #ifdef USE_INSTANCING
   vec3 fuss = instanceMatrix[3].xyz; float mass2 = dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
   float boe = .5 + .5 * sin(dot(fuss.xz, vec2(.8, .6) * .34) - uZeit * 1.4);
@@ -88,7 +89,7 @@ export function wiesenmaterial(zeit: { value: number }): THREE.MeshStandardMater
     float halb = sign(quer.w) * max(abs(quer.w) * sqrt(mass2), .00062 * length(blick));
     transformed += (seite * mat3(instanceMatrix)) * halb / mass2;
   }
-#endif`);
+${fluss ? '  transformed *= auslauf;\n' : ''}#endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);').replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
   reflectedLight.directSpecular *= .2; reflectedLight.indirectSpecular *= .3;
   #if NUM_DIR_LIGHTS > 0
@@ -96,6 +97,6 @@ export function wiesenmaterial(zeit: { value: number }): THREE.MeshStandardMater
     reflectedLight.directDiffuse *= 1. + .8 * gegen * gegen;
   #endif`);
   };
-  m.customProgramCacheKey = () => 'bergwiese-1461'; return m;
+  m.customProgramCacheKey = () => fluss ? 'bergwiese-1536' : 'bergwiese-1461'; return m;
 }
 

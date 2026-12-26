@@ -30,7 +30,9 @@ import { BAUWERKE } from './bauwerke.js';
 import { baueStaubecken, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
 import beckenplan from '../../content/staubecken.json';
 import oental from '../../content/regions/oental.json';
-import { WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, FLUT_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
+import { krautaufgabe, krautbestand, offeneErde } from './hofkraut.js';
+import { grasflaeche, halmmittel, grundduerre, talduerre, reliefduerre } from './grasfluss.js';
+import { HOFKRAUT_AN, HOFNARBE_AN, WELTLOOK_AN, HOFFERNE_AN, STAUBECKEN_AN, GROSSER_WELS, FLUT_AN, WEHRBETT_AN, HAUSPLANUM_AN, UFER_GRUEN, BETT_QUER, FLUR_GRUEN } from './echt.js';
 
 /** Kachelkantenlänge in Metern. */
 export const KACHEL = 64;
@@ -89,6 +91,10 @@ export interface HoehenFeld {
   bestandshoehe?: (x: number, z: number) => number;
   /** Zusatzhöhe an den Geländeecken, für den flächengenauen Halmkontakt der Wiese. */
   wiesenrelief?: (x: number, z: number) => number;
+  /** Talflur wie bei der Horstwahl im Grasteppich. */
+  wiesenTal?: boolean;
+  /** Nur für das Fernbild der Wiese. -1 gesperrt, 0 gemäht, 1 aufgegeben. */
+  wiesenNutzung?: (x: number, z: number) => number;
   /** `folge` (D1081) liefert feinere Teilstücke für ein Bandstück; leer heißt verrohrt. */
   bachbett?: ReturnType<typeof baueBachbett> & { folge?(ax: number, az: number, bx: number, bz: number): Bachstueck[] | undefined };
   wehrbett?: Omit<NonNullable<ReturnType<typeof baueWehrbett>>, 'profil'> & { profil(x: number, z: number): Wehrprofil | undefined };
@@ -628,7 +634,7 @@ export function baueKachelGeometrie(
     versatz: (x:number,z:number) => bodenVersatz(feld,x,z),
   } : lod === 0 && feld.feldwegrelief?.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL)
     ? feld.feldwegrelief : undefined;
-  if ((relief || feldweg) && !indexiert) {
+  if ((relief || feldweg || feld.wiesenNutzung) && !indexiert) {
     const netz = baueKachelGeometrie(feld, kachel, lod, schuerzeTiefeFest, true, boeschung);
     const flach = netz.toNonIndexed();
     netz.dispose();
@@ -820,6 +826,49 @@ export function baueKachelGeometrie(
   g.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normalen, 3));
   g.setAttribute('nass', new THREE.Float32BufferAttribute(nass, 1));
+  if (feld.wiesenNutzung) {
+    // Je drei Bytes für Standort und mittlere Blattfarbe. Auf
+    // dem Rücken trocknet die Narbe aus, in der Senke sammelt sich Wasser.
+    // ±22 cm bis zum vollen Ausschlag wie beim Halmteppich (Setzung).
+    const stand = new Uint8Array(positionen.length);
+    const ton = new Uint8Array(positionen.length), mittel = new Float32Array(3);
+    for (let i = 0; i < stand.length; i += 3) {
+      const x = positionen[i], z = positionen[i + 2];
+      const biom = feld.biom(x, z);
+      if (!grasflaeche(biom) || feld.wasserTiefe(x, z) > .02) continue;
+      const aufgabe = feld.wiesenNutzung(x, z);
+      if (aufgabe < 0) continue;
+      stand[i] = 255;
+      stand[i + 1] = Math.round(255 * aufgabe);
+      const hub = feld.wiesenrelief?.(x, z) ?? 0;
+      stand[i + 2] = Math.round(255 * THREE.MathUtils.smoothstep(-hub, -.22, .22));
+      // Die Geländestufe liefert die mittlere Neigung, ohne weitere
+      // Höhenproben. Dichte hier als Näherung für offene bzw. volle Narbe.
+      const tal = !!feld.wiesenTal, hof = biom === 'siedlung';
+      const gx = normalen[i] / normalen[i+1], gz = normalen[i+2] / normalen[i+1];
+      const feuchte = nass[i/3], wuchs = THREE.MathUtils.clamp(.53 + 1.75 * mikrorelief(x * 3.2 + 157, z * 3.2 - 421), 0, 1);
+      let duerre = 0;
+      if (hof && HOFNARBE_AN && HOFKRAUT_AN) {
+        const wand = feld.hausplanum?.wandabstand(x, z) ?? Infinity;
+        const kraut = krautbestand(x, z, wand) * krautaufgabe(aufgabe, wand);
+        const erde = offeneErde(x, z) * aufgabe * (1 - kraut);
+        duerre = aufgabe * (.45 + .45 * erde) * (1 - .8 * kraut);
+      }
+      let trocken = grundduerre(wuchs, duerre, feuchte);
+      if (tal && !hof) {
+        trocken = talduerre(trocken, THREE.MathUtils.smoothstep(gz, .06, .48), feuchte);
+        if (feld.bestandshoehe) trocken = reliefduerre(trocken,
+          aufgabe * THREE.MathUtils.smoothstep(-hub, .015, .22),
+          aufgabe * THREE.MathUtils.smoothstep(hub, .015, .24), feuchte);
+      }
+      farbe.setRGB(farben[i], farben[i+1], farben[i+2]);
+      halmmittel(mittel, 0, farbe, feuchte > .22 ? -feuchte : trocken,
+        hof ? (HOFNARBE_AN ? .70 + .22 * aufgabe : .4) : .94, Math.hypot(gx, gz), tal);
+      for (let j = 0; j < 3; j++) ton[i+j] = Math.min(255, Math.round(mittel[j] * 255));
+    }
+    g.setAttribute('wiesenton', new THREE.BufferAttribute(ton, 3, true));
+    g.setAttribute('wiesenstand', new THREE.BufferAttribute(stand, 3, true));
+  }
   if (feld.bachbett) {
     const kies = new Float32Array(positionen.length/3);
     if (feld.bachbett.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL/2)) {

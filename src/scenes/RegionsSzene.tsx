@@ -65,10 +65,12 @@ import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spiel
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
+import { grasflaeche } from '../world/grasfluss.js';
+import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js';
+import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -93,13 +95,13 @@ import { Hofkraut } from './Hofkraut.js';
 import { Bergwiese } from './Bergwiese.js';
 import { Wirtshof } from './Wirtshof.js';
 import { Hofzufahrt } from './Hofzufahrt.js';
-import { aufDecke, PUTZHAUS, putzhausmass } from '../world/hofzufahrt.js';
+import { aufDecke, einfahrtwuchs, PUTZHAUS, putzhausmass } from '../world/hofzufahrt.js';
 import { laternenort, Torfstadel } from './Torfstadel.js';
 import { abendnaehe, abendstunde, istMoorgehoelz, mitMoorgehoelz, STADEL, torfrelief, torfsperre, TORWAND } from '../world/torfstadel.js';
 import { MOORABEND } from '../world/moorabend.js';
 import { baueMoornebel, MOORSTAND } from '../world/moornebel.js';
 import { nimmHausAuf, nimmOeffnungen } from '../world/hausaufnahme.js';
-import { WIRTSHAUS } from '../world/wirtshof.js';
+import { WIRTSHAUS, hofwuchs } from '../world/wirtshof.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
@@ -703,6 +705,16 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   const puffer = useRef<Kachelpuffer>(new Map());
   const [stufen, setStufen] = useState<THREE.BufferGeometry[]>([]);
   const nahJeAusgabe = useMemo(() => new WeakMap<THREE.BufferGeometry[], Kachel[]>(), []);
+  // D1535. Streifen erst zusammen mit ihrer tatsächlichen Unterlage zeigen.
+  const spitzenJeAusgabe = useMemo(() => feld.wiesenNutzung && !istAus('ferngras') && !istAus('gras')
+    ? new WeakMap<THREE.BufferGeometry[], THREE.BufferGeometry[]>() : null, [feld]);
+  const gesperrt = useMemo(() => (x: number, z: number) => !grasflaeche(feld.biom(x, z))
+    || feld.wasserTiefe(x, z) > .02 || (feld.wiesenNutzung?.(x, z) ?? -1) < 0, [feld]);
+  const spitzen = useMemo(() => {
+    const teile = spitzenJeAusgabe?.get(stufen);
+    return teile && baueGrasspitzen(teile, gesperrt);
+  }, [stufen, spitzenJeAusgabe, gesperrt]);
+  useEffect(() => spitzen?.entsorge, [spitzen]);
   // Erst beim gemeinsamen Commit umschalten, nie bei einer abgebrochenen Vorladung.
   useLayoutEffect(() => zwischen?.uebernehme(nahJeAusgabe.get(stufen) ?? []), [zwischen, nahJeAusgabe, stufen]);
   const angezeigt = useRef(stufen);
@@ -753,6 +765,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     // nächsten Bild nachgezogen; bis dahin fehlt am Rand ein Stück, das im Nebel liegt.
     let budget = 12;
     const nah: Kachel[] = [];
+    const spitzenteile: THREE.BufferGeometry[] | null = spitzenJeAusgabe ? [] : null;
     const hang = HANGSICHT ? new Hangprofil(BODEN_LOCH.value) : undefined;
     const jeStufe = new Map<number, THREE.BufferGeometry[]>();
     const kachelgruppen: Kachelsammlung = new Map();
@@ -767,8 +780,10 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
         if (!gestaffelt && budget-- <= 0) continue;
         g = baueKachelGeometrie(feld, k, lod, undefined, HOF_BILDFLUSS_AN || FELS_BILDTAKT_AN || WEHR_INDEX, BOESCHUNG_AN);
         cache.current.set(schluessel, g);
+        if (spitzenteile) vorbereiteGrasspitzen(g, gesperrt);
         if (gestaffelt) yield;
       }
+      spitzenteile?.push(g);
       nah.push(k);
       if (hang && lod===0) hang.ergaenze(g,k.mitte[0]-32,k.mitte[1]-32);
       if (KACHELPUFFER_AN || BODEN_TEILKACHELN_AN) sammleKachel(kachelgruppen, k, g, String(lod));
@@ -789,6 +804,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
         : aktualisiereKachelpuffer(puffer.current, kachelgruppen, sichtgrenzen);
       const geometrien = geometrienAusKachelpuffern(neu);
       nahJeAusgabe.set(geometrien, nah);
+      if (spitzenteile) spitzenJeAusgabe?.set(geometrien, spitzenteile);
       if (hang) profile.set(geometrien,hang);
       if (beckenVollstaendig) beckenFreigaben?.add(geometrien);
       if (beckenTeile) beckenTeileJeAusgabe?.set(geometrien, beckenTeile);
@@ -809,6 +825,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
       if (m) zusammengefasst.push(m);
     }
     nahJeAusgabe.set(zusammengefasst, nah);
+    if (spitzenteile) spitzenJeAusgabe?.set(zusammengefasst, spitzenteile);
     if (beckenVollstaendig) beckenFreigaben?.add(zusammengefasst);
     if (beckenTeile) beckenTeileJeAusgabe?.set(zusammengefasst, beckenTeile);
     return () => {
@@ -821,9 +838,14 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
 
   useEffect(() => () => meldeAufbau('boden', false), []);
   useFrame(({ clock }) => {
+    if (GRASFERN_AN) {
+      grasZeit.value = clock.elapsedTime;
+      if (spitzen) spitzen.bildhoehe.value = gl.domElement.height;
+    }
     if (abfluss) abflussUhr.value = clock.elapsedTime;
     const p = ziel.current?.position;
     if (!p) return;
+    if (GRASFERN_AN) grasMitte.value.set(p.x, p.z);
     const nah = sichtbareBauwerke(p.x, p.z)
       .sort((a, b) => Math.hypot(a.ursprung.x - p.x, a.ursprung.z - p.z) - Math.hypot(b.ursprung.x - p.x, b.ursprung.z - p.z))[0];
     setzeBodenHimmel(nah?.name ?? null);
@@ -867,6 +889,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   });
 
   return <>
+    {spitzen && <primitive object={spitzen.mesh} />}
     <FesteNetze trocken>{stufen.map((g, i) => (
       <mesh ref={TEILSICHT_AN || BODEN_TEILKACHELN_AN ? nutzeKachelbereiche : undefined} key={i} geometry={g} material={beruehrtBodenloch(g) ? lochmaterial : material} renderOrder={BODEN_RANG} receiveShadow castShadow />
     ))}{becken && beckenTeileJeAusgabe?.get(stufen)?.map(k =>
@@ -988,6 +1011,13 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     if (MILBINGERHOF_AN) return (x: number, z: number) => aufDecke(x, z) ? 1 : frei(x, z);
     return TORFSTADEL_AN && moor ? (x: number, z: number) => Math.max(frei(x, z), torfsperre(x, z)) : frei;
   }, [aufWeg, feld, moor]);
+  const bodenfeld = useMemo(() => {
+    if (!GRASFERN_AN || moor) return feld;
+    const wiesenNutzung = (x: number, z: number) =>
+      aufWeg(x, z) || bauplatzGesperrt(x, z, 'streu') || hofwuchs(x, z) || einfahrtwuchs(x, z)
+      || (feld.hausplanum?.wandabstand(x, z) ?? Infinity) < 1 ? -1 : grasfeld?.aufgabeFuer(undefined, x, z) ?? 1;
+    return { ...feld, wiesenNutzung, wiesenTal: talflur };
+  }, [feld, moor, grasfeld, aufWeg, talflur]);
   const streuStandort = useMemo(() => {
     if ((!moor && !talflur) || !aufWeg.zurWegkante) return undefined;
     return wegstreuStandort(aufWeg.zurWegkante, feld.wasserTiefe, talflur ? wiesenbereich?.rahmen : undefined);
@@ -1115,7 +1145,7 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       {HOF_FICHTENVORLAUF_AN && <Suspense fallback={null}><HofFichtenVorlauf material={baumWindNadel.material} /></Suspense>}
       {WELTPROGRAMME_AN && <WeltProgrammVorlauf wind={wind.material} farnWind={farnWind.material} baumWind={baumWind.material}
         baumTiefe={baumWind.tiefe} baumWindNadel={baumWindNadel.material} baumTiefeNadel={baumWindNadel.tiefe} />}
-      <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={feld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
+      <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={bodenfeld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
                   wiesenbereich={wiesenbereich} beckenLod0={beckenLod0} becken={becken} beckenMaterial={wasserMaterial} beckenLive={beckenLive} />
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
       {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
