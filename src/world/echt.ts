@@ -58,6 +58,8 @@ export const TORFSTADEL_AN = suche.get('torfstadel') === '1';
 export const TORFNEBEL_AN = TORFSTADEL_AN && suche.get('torfnebel') !== '0';
 export const TORFPFUETZEN_AN = TORFSTADEL_AN && suche.get('torfpfuetzen') !== '0';
 export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
+/** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
+export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */
 export const DACHFARBE_AN = HAUSAUSBAU_AN || suche.get('dachfarbe') !== '0';
 /** D1093: Wiesengras auf Lichtungen und Wiesen, die im Geländeraster als Wald oder Gebüsch stehen, und im Dorf. Vorgabe aus. */

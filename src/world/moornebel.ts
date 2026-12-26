@@ -17,7 +17,7 @@ export const sichtweite = (dichte: number = MOORNEBEL.dichte): number => 3.912 /
 export interface Moornebel { uniforms: Record<string, { value: unknown }>; stelle(szene: THREE.Scene): boolean; entsorge(): void }
 
 /** Tageszeit und Nebel für den Stadel. Als Ablage statt Eigenschaft: Sonst zeichnete React bei jeder Uhrzeit das ganze Gelände neu. */
-export const MOORSTAND: { zeit: number; nebel?: Moornebel } = { zeit: .39 };
+export const MOORSTAND: { zeit: number; geheilt?: boolean; nebel?: Moornebel } = { zeit: .39 };
 
 export function baueMoornebel(hoehe: (x: number, z: number) => number, x: number, z: number, laterne: THREE.Vector3, wand: { nx: number; nz: number }, licht: THREE.Color): Moornebel {
   const n = MOORNEBEL.raster, daten = new Float32Array(n * n), grob = new Float32Array(n * n), schritt = 2 * MOORNEBEL.halb / (n - 1);

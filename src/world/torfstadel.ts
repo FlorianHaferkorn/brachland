@@ -31,6 +31,16 @@ export const TORFLAGEN = [
   { s0: .18, s1: 1.72, t0: .10, t1: .74, lagen: 8, rost: false }, { s0: -1.35, s1: .75, t0: 1.45, t1: 2.35, lagen: 4, rost: true },
 ] as const;
 
+/** Sitzbrett auf zwei Klötzen am Südgiebel, von dort gehen Torfweg und Pfad nach Norden ab. `s` läuft von der Torecke nach rechts. */
+export const SITZBANK = { s0: .45, s1: 1.95, t: .27, breit: .27, hoch: .45 };
+export const vorGiebel = (s: number, t: number): [number, number] => vorTor(TORWAND.lang + t, -s);
+/** Stecheisen und Schaufel lehnen zwischen Stapel und Laterne. */
+export const WERKZEUG = { eisen: 1.98, schaufel: 2.28 };
+/** Kerben über dem Stapel, eine je Fuhre; nach der Heilung kommt eine dazu. */
+export const KERBEN = { s: .42, y: 1.26, zahl: 23 };
+/** Frisch gestochene Soden rechts vom Tor, erst nach der Heilung des Moors: luftig gesetzt, damit der Wind durchgeht. */
+export const FRISCHTORF = { s0: 4.75, s1: 6.55, t0: .16, t1: .80, lagen: 4 };
+
 const stufe = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const aktiv = TORFSTADEL_AN && AKTIVE_REGION === 'fahlmoos';
 
@@ -129,15 +139,19 @@ export function torfwuchs(x: number, z: number): { dichte: number; hoehe: number
   const [s, t] = inTorwand(x, z);
   if (s > -.05 && s < TORWAND.lang + .05 && t < .06 && t > -TORWAND.tief - .05) return { dichte: 0, hoehe: 0 };
   if (muldenversatz(x, z) < -.03) return { dichte: 0, hoehe: 0 };
+  if (amSitz(s, t)) return { dichte: .12, hoehe: .06 };
   const blank = torfboden(x, z), horst = wertrauschen(x * .9, z * .9, 31);
   return { dichte: (1 - stufe(.2, .6, blank)) * (.72 + .28 * horst), hoehe: (.20 + .34 * horst) * (1 - .6 * blank) };
 }
+
+/** Der Boden vor der Bank ist zertreten. */
+const amSitz = (s: number, t: number) => s > TORWAND.lang - .1 && s < TORWAND.lang + .85 && -t > SITZBANK.s0 - .15 && -t < SITZBANK.s1 + .15;
 
 /** 1, wo kein Bodendecker und keine Streu liegt: nasser Torf, Pfützen, Stadel und Stapel. */
 export function torfsperre(x: number, z: number): 0 | 1 {
   if (!aktiv || Math.hypot(x + 538, z - 577) > 27) return 0;
   const [s, t] = inTorwand(x, z);
-  return torfboden(x, z) > .2 || muldenversatz(x, z) < -.008 || (s > -.2 && s < TORWAND.lang + .2 && t < .2 && t > -TORWAND.tief - .2) || TORFLAGEN.some(l => s > l.s0 && s < l.s1 && t > l.t0 && t < l.t1) ? 1 : 0;
+  return torfboden(x, z) > .2 || muldenversatz(x, z) < -.008 || (s > -.2 && s < TORWAND.lang + .2 && t < .2 && t > -TORWAND.tief - .2) || TORFLAGEN.some(l => s > l.s0 && s < l.s1 && t > l.t0 && t < l.t1) || amSitz(s, t) ? 1 : 0;
 }
 
 export type Horstart = 'pfeifengras' | 'wollgras' | 'heide';
@@ -145,7 +159,7 @@ export interface Horst { x: number; z: number; art: Horstart; mass: number; dreh
 /** Einzelne Horste nach Standort: Wollgras in nassen Senken, Pfeifengras am Wegrand, Heide auf trockenen Buckeln. */
 export function moorhorste(hoehe: (x: number, z: number) => number, saat = 1430): Horst[] {
   const wurf = mulberry(saat), aus: Horst[] = [], nass = fuellePfuetzen(hoehe);
-  const frei = (x: number, z: number) => { const [s, t] = inTorwand(x, z); return torfboden(x, z) < .25 && wasserAn(nass, x, z).tiefe < -.05 && !(s > -.5 && s < TORWAND.lang + .5 && t < .35 && t > -TORWAND.tief - .4) && !TORFLAGEN.some(l => s > l.s0 - .3 && s < l.s1 + .3 && t > l.t0 - .3 && t < l.t1 + .3); };
+  const frei = (x: number, z: number) => { const [s, t] = inTorwand(x, z); return torfboden(x, z) < .25 && wasserAn(nass, x, z).tiefe < -.05 && !(s > -.5 && s < TORWAND.lang + .5 && t < .35 && t > -TORWAND.tief - .4) && !amSitz(s, t) && !TORFLAGEN.some(l => s > l.s0 - .3 && s < l.s1 + .3 && t > l.t0 - .3 && t < l.t1 + .3); };
   const buckel = (x: number, z: number) => hoehe(x, z) - (hoehe(x - 1.6, z) + hoehe(x + 1.6, z) + hoehe(x, z - 1.6) + hoehe(x, z + 1.6)) / 4;
   for (let k = 0; k < 4200 && aus.length < 330; k++) {
     const x = -538 + (wurf() - .5) * 38, z = 577 + (wurf() - .5) * 32, b = buckel(x, z), w = wurf();
@@ -176,10 +190,10 @@ export function mitMoorgehoelz(props: PropInstanz[], hoehe: (x: number, z: numbe
 }
 /** Das junge Gehölz wirft noch keine Laubdecke. */
 export const istMoorgehoelz = (p: PropInstanz): boolean => GEHOELZ.some(g => g.x === p.position[0] && g.z === p.position[2]);
-/** Hindernisse der Torfstapel, `[x, z, r]`. */
-export const TORFKREISE: readonly (readonly [number, number, number])[] = aktiv ? TORFLAGEN.flatMap(l => {
+/** Hindernisse der Torfstapel und der Bank, `[x, z, r]`. */
+export const TORFKREISE: readonly (readonly [number, number, number])[] = aktiv ? [...TORFLAGEN.flatMap(l => {
   const n = Math.round((l.s1 - l.s0) / .6); return Array.from({ length: n }, (_, i) => [...vorTor(l.s0 + (i + .5) * (l.s1 - l.s0) / n, (l.t0 + l.t1) / 2), .42] as const);
-}) : [];
+}), ...[.8, 1.6].map(s => [...vorGiebel(s, SITZBANK.t), .22] as const)] : [];
 
 /** Abendlicht am Ort: volle Wirkung bis 38 m um den Stadel, aus bei 90 m; im Tageslauf von .765 bis .86. */
 export const abendstunde = (zeit: number): number => stufe(.755, .79, zeit) * (1 - stufe(.83, .87, zeit));

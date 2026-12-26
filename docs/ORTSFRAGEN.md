@@ -26,20 +26,20 @@ shelf-life-days: 180
 | 9 | **Was findet nur, wer genau hinsieht?** | Mindestens eine Sache, die man verpassen darf, ohne dass etwas fehlt. | [S] |
 | 10 | **Was ändert sich, wenn man wiederkommt?** Tageszeit, Wetter, Folge einer eigenen Tat. | Morgens und abends hingehen, dazu vor und nach dem Auftrag, falls es einen gibt. | [T] |
 
-## Beispiel Torfstadel am Filzenrand (nach dem Zielbild vom 26.12.2026)
+## Beispiel Torfstadel am Filzenrand (am gebauten Ort, 26.12.2026)
 
-Beantwortet am [Ortstext](../content/orte/torfstadel.json) und am Zielbild, noch **nicht** am gebauten Ort.
+Geprüft an `?region=fahlmoos&torfstadel=1&zeit=.8` (D1430 bis D1435, Vorgabe aus) und am [Ortstext](../content/orte/torfstadel.json). Kein Blindvergleich.
 
-1. Die Laterne am Tor, danach die Spiegelung in den Pfützen auf dem Weg dorthin.
-2. **Offen.** Vom Aufnahmepunkt sieht man alles auf einmal. Fichten oder Nebel könnten den Stapel und Hinterauer zuerst verdecken.
-3. Niedriges, langes Dach vor hohem Wald, dazu Hinterauer, die Torfstecherin. Abends das Licht.
-4. Hier wird noch gearbeitet: gestapelte Soden, nasse Fahrspuren, brennende Laterne.
-5. Hinterauer. Es fehlen ihr Werkzeug und ein Sitzplatz.
+1. Vom Torfweg aus die Laterne am Tor, danach ihr Spiegelbild in der Pfütze davor.
+2. Der [beschriebene Ankunftsweg](../content/orte/torfstadel/ankunft.json) kommt von Osten. Von dort sieht man nur eine dunkle Bretterwand; Laterne, Tor und Torfstapel zeigen sich erst an der Stadelecke. Geprüft in `tests/torfstadel.test.ts`.
+3. Niedriges, langes Dach vor hohem Wald, abends das Licht. **Schwach:** Aus 100 m ist der Umriss klein, und es ist niemand da.
+4. Hier wird gearbeitet: Der Stapel ist oben angebrochen, Stecheisen und Schaufel lehnen am Tor, vor der Bank ist der Boden zertreten.
+5. Jemand, der Torf sticht und davon heizt oder tauscht. Hinterauer ist es laut Ortstext nicht sicher: Sie sitzt vor der Torfhütte, rund 1,5 km weiter nordöstlich.
 6. Licht heißt Zuflucht. Das gilt nur, wenn an gefährlichen Orten nicht dieselbe Laterne hängt.
-7. Ungeschützt auf der Wiese, geborgen am Tor. **Offen:** ob man von dort den Weg nach Norden zur Torfhütte sieht.
+7. Ungeschützt auf der Wiese, geborgen auf der Bank am Südgiebel: Wand im Rücken, Blick auf den Ankunftsweg und den Abzweig nach Norden.
 8. Erleichterung.
-9. **Offen.**
-10. Abends Laterne und Nebel, tagsüber trocknender Torf. Folge einer Tat: **offen**.
+9. Kerben im Holz über dem Torfstapel, eine je Fuhre.
+10. Abends Laterne und Nebel, tagsüber keines von beiden. Nach der Heilung des Moors liegt frisch gestochener Torf rechts vom Tor, und eine Kerbe kommt dazu.
 
 ## Quellen
 

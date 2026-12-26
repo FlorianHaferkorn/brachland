@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { ladeBild } from './bildspeicher.js';
+import { MOOSDECKUNG } from './dachbewuchs.js';
 import { DIELE, TORWAND } from './torfstadel.js';
 import { DACH } from './torfstadelbau.js';
 
@@ -27,15 +28,18 @@ vec3 laterneWand(vec3 p, vec3 n) {
   return uLaternenlicht * (frei * max(dot(n, l), 0.) * (1. - imKegel) / d2);
 }`;
 
+/** Reliefkarte des Holzes; nach ihr verteilt sich das Moos auf Brettern und Dach. */
+export const holzrelief = () => bild('dorf-holz-relief');
+
 /** Bretter und Torf: Ton je Punkt, Moos als Zusatzwert. */
-export function moorstoff(stoff: 'holz' | 'torf', w: Laternenwerte): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map: bild(stoff === 'holz' ? 'dorf-holz' : 'dorf-putz'), normalMap: bild(stoff === 'holz' ? 'dorf-holz-relief' : 'dorf-erde-relief'), vertexColors: true, roughness: .92 });
+export function moorstoff(stoff: 'holz' | 'torf', w: Laternenwerte, nass = false): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map: bild(stoff === 'holz' ? 'dorf-holz' : 'dorf-putz'), normalMap: bild(stoff === 'holz' ? 'dorf-holz-relief' : 'dorf-erde-relief'), vertexColors: true, roughness: nass ? .55 : .92 });
   m.normalScale.setScalar(stoff === 'holz' ? 1.1 : 1.6); m.color.setScalar(2);
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uLaterne: w.ort, uLaternenlicht: w.licht, uTorwand: w.wand });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float moos;\nvarying float vMoos;\nvarying vec3 vMoorPos, vMoorN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMoos = moos; vMoorPos = position; vMoorN = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMoos;\nvarying vec3 vMoorPos, vMoorN;\nfloat moorMoos = 0.;' + LATERNE_KOPF)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMoos;\nvarying vec3 vMoorPos, vMoorN;\nfloat moorMoos = 0.;' + MOOSDECKUNG + LATERNE_KOPF)
       .replace('#include <map_fragment>', stoff === 'holz' ? /* glsl */`#include <map_fragment>
   // Alte Bretter reißen längs auf; die Maserung trägt mehr Tiefe als auf gehobeltem Holz.
   diffuseColor.rgb *= .62 + .76 * smoothstep(.25, .62, texture2D(map, vMapUv * vec2(2.3, .7) + .31).r);` : /* glsl */`
@@ -45,7 +49,7 @@ export function moorstoff(stoff: 'holz' | 'torf', w: Laternenwerte): THREE.MeshS
     // An der Wand läuft das Muster mit der Wandlänge, auf dem Dach mit dem Grundriss.
     vec2 ort = abs(vMoorN.y) > .5 ? vMoorPos.xz : vec2(vMoorPos.z * vMoorN.x - vMoorPos.x * vMoorN.z, vMoorPos.y);
     float korn = texture2D(normalMap, ort * 1.3).b, polster = texture2D(normalMap, ort * .41 + .3, 1.5).b;
-    moorMoos = smoothstep(.40, .74, vMoos + (korn - .5) * 1.1 + (polster - .5) * 1.5) * smoothstep(0., .12, vMoos);
+    moorMoos = moosdeckung(vMoos, korn, polster);
     vec3 moos = mix(vec3(.018, .022, .008), vec3(.066, .074, .022), clamp(korn * 1.5 - .25, 0., 1.));
     diffuseColor.rgb = mix(diffuseColor.rgb, moos, moorMoos * .9);
   }`)

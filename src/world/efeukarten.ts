@@ -10,6 +10,7 @@
  * Die Kartengrösse bleibt nahe 1 m, weil sie die Blattgrösse festlegt: 0,6–1,1 m ergibt 4–13 cm Blattlänge.
  */
 import * as THREE from 'three';
+import { ladeBild } from './bildspeicher.js';
 import { HAUSEFEU_AN } from './echt.js';
 
 export interface EfeuKarte {
@@ -76,7 +77,8 @@ export function kachelGeometrie(kachel: number): THREE.PlaneGeometry {
  */
 export function kartenMaterial(art: string, tief: number, dämpfen = false): THREE.MeshStandardMaterial {
   const lade = (name: string, farbe: boolean) => {
-    const t = new THREE.TextureLoader().load(`/material/${art}-karten-${name}.webp`, undefined, undefined,
+    // Geteilt, damit Bodenpflanzen und Dachbewuchs dieselbe Textur auf der Karte benutzen (D1434).
+    const t = ladeBild(`/material/${art}-karten-${name}.webp`, undefined,
       () => { t.userData.ladenFehlgeschlagen = true; });
     t.colorSpace = farbe ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = 8;

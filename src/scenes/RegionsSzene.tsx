@@ -7282,7 +7282,7 @@ export function RegionsSzene({
   // D1430: Bodennebel am Torfstadel, im selben Durchgang wie der Hofdunst.
   const moornebel = useMemo(() => TORFNEBEL_AN && moor ? baueMoornebel(feld.hoehe, STADEL.x, STADEL.z, laternenort(), TORWAND, new THREE.Color(0)) : undefined, [feld, moor]);
   useEffect(() => () => moornebel?.entsorge(), [moornebel]);
-  useLayoutEffect(() => { MOORSTAND.zeit = tageszeit; MOORSTAND.nebel = moornebel; }, [tageszeit, moornebel]);
+  useLayoutEffect(() => { MOORSTAND.zeit = tageszeit; MOORSTAND.geheilt = geheilt || GEHEILT_ANSICHT; MOORSTAND.nebel = moornebel; }, [tageszeit, geheilt, moornebel]);
   const nebelkasten = useMemo<NebelKasten | null>(() => moornebel ? { x: STADEL.x, z: STADEL.z, halb: 0, unten: 0, oben: 0, farbe: [1, 1, 1], moor: moornebel } : felsNebel, [moornebel, felsNebel]);
   const strassen = STRASSENVERFALL_AN ? regionsinhalt?.strassenkulisse : undefined;
   const bewohnt = useMemo(() => [...ORTE.values()]

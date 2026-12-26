@@ -4,12 +4,13 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Hausmass } from '../world/hausaufnahme.js';
 import { bauteilmaterial } from '../world/altbaumaterial.js';
-import { TORFLATERNE_AN, TORFPFUETZEN_AN } from '../world/echt.js';
+import { baueDachbewuchs, BEWUCHS_WEIT } from '../world/dachbewuchs.js';
+import { DACHBEWUCHS_AN, TORFLATERNE_AN, TORFPFUETZEN_AN } from '../world/echt.js';
 import { laternenstaerke, LATERNENFARBE } from '../world/moorabend.js';
 import { MOORSTAND } from '../world/moornebel.js';
 import { DIELE, fuellePfuetzen, LATERNE, laterneBrennt, moorhorste, nebelstunde, STADEL, TORWAND, vorTor, type Horstart } from '../world/torfstadel.js';
 import { baueTorfboden, baueTorfstadel, horstgeometrie } from '../world/torfstadelbau.js';
-import { KEGEL, laternenglas, moorstoff, torfbodenmaterial, type Laternenwerte } from '../world/torfstadelmaterial.js';
+import { holzrelief, KEGEL, laternenglas, moorstoff, torfbodenmaterial, type Laternenwerte } from '../world/torfstadelmaterial.js';
 import { krautMaterial } from './Hofkraut.js';
 import { useSpielbild } from './spielbild.js';
 
@@ -21,9 +22,12 @@ export function Torfstadel({ mass, hoehe }: { mass: Hausmass; hoehe: (x: number,
     const haus = new THREE.Group(), nah = new THREE.Group(), weg: { dispose(): void }[] = [], ort = laternenort(), wind = { value: 0 };
     const werte: Laternenwerte = { ort: { value: ort }, licht: { value: new THREE.Color(0) }, wand: { value: new THREE.Vector2(TORWAND.nx, TORWAND.nz) }, zeit: wind };
     const netz = (in_: THREE.Group, g: THREE.BufferGeometry, m: THREE.Material, wirft: boolean, faengt = true) => { const n = new THREE.Mesh(g, m); n.castShadow = wirft; n.receiveShadow = faengt; n.matrixAutoUpdate = false; in_.add(n); weg.push(g, m); return n; };
-    const b = baueTorfstadel(mass, hoehe), eisen = bauteilmaterial('blech');
+    const { netze: b, dach } = baueTorfstadel(mass, hoehe), eisen = bauteilmaterial('blech');
     netz(haus, b.holz, moorstoff('holz', werte), false); netz(haus, b.torf, moorstoff('torf', werte), true);
     netz(haus, b.schatten, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), true, false);
+    const frisch = netz(haus, b.frisch, moorstoff('torf', werte, true), true);
+    const bewuchs = DACHBEWUCHS_AN ? baueDachbewuchs(dach, 1434, holzrelief()) : null;
+    if (bewuchs) { bewuchs.gruppe.name = 'Dachbewuchs'; haus.add(bewuchs.gruppe); weg.push({ dispose: bewuchs.entsorge }); }
     netz(nah, b.eisen, eisen, false); netz(nah, b.glas, laternenglas(werte), false, false);
     netz(nah, baueTorfboden(hoehe, TORFPFUETZEN_AN ? fuellePfuetzen(hoehe) : []), torfbodenmaterial(werte), false).name = 'Torfboden';
     const halme = krautMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), wind), o = new THREE.Object3D(), horste = moorhorste(hoehe); weg.push(halme);
@@ -42,7 +46,7 @@ export function Torfstadel({ mass, hoehe }: { mass: Hausmass; hoehe: (x: number,
     if (lampe) { lampe.position.copy(ort); lampe.target.position.set(ort.x + TORWAND.nx, ort.y, ort.z + TORWAND.nz); lampe.updateMatrixWorld(); lampe.target.updateMatrixWorld(); }
     // Griff für die Einzelmessung der Kosten: Nebel, Boden mit Pfützen und Laterne lassen sich im laufenden Spiel abschalten.
     nah.name = 'Torfstadel nah'; nah.userData.stand = MOORSTAND;
-    return { haus, nah, lampe, werte, wind, entsorge: () => { for (const w of weg) w.dispose(); lampe?.dispose(); } };
+    return { haus, nah, frisch, bewuchs, lampe, werte, wind, entsorge: () => { for (const w of weg) w.dispose(); lampe?.dispose(); } };
   }, [mass, hoehe]);
   useEffect(() => bau.entsorge, [bau]);
   const stelle = (zeit: number, nebel = MOORSTAND.nebel) => {
@@ -55,6 +59,9 @@ export function Torfstadel({ mass, hoehe }: { mass: Hausmass; hoehe: (x: number,
     stelle(MOORSTAND.zeit);
     const d = Math.hypot(camera.position.x - STADEL.x, camera.position.z - STADEL.z);
     bau.haus.visible = d < HAUS_WEIT; bau.nah.visible = d < NAH_WEIT;
+    // Erst wenn das Moor geheilt ist, wird wieder gestochen.
+    bau.frisch.visible = MOORSTAND.geheilt === true;
+    if (bau.bewuchs) bau.bewuchs.gruppe.visible = d < BEWUCHS_WEIT[1] + 6;
   });
   // In einer Spielpause stehen Wind, Wellen und Schwaden.
   useSpielbild((_, dt) => { bau.wind.value += dt; if (MOORSTAND.nebel) MOORSTAND.nebel.uniforms.uWehen.value = bau.wind.value; });
