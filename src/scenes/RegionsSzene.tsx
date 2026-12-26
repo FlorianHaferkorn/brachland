@@ -213,7 +213,7 @@ import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
 import { Kimodoschritt, kimodoRueckkehr } from '../figur/kimodo.js';
 import { kimodoLose } from '../spieler/kimodokraft.js';
 import { ARMKNOCHEN, AUFNAHMEN, KIMODO, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
-import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
+import { DECKUNGSCLIP, VIDEO_HELD, VIDEOCLIPS } from '../spieler/videoclips.js';
 import { haltungFuer, KOERPER_AN, MIT_MASS } from '../spieler/koerpermass.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, bereiteSkelett, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
@@ -5126,6 +5126,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
       schritt.current.bremst = false;
       schritt.current.kurve = false;
       schritt.current.wasser.versetzung++;
+      if (KIMODO) schritt.current.kimodo!.rollenschritt(sprint.current, p, 0, false, VIDEOCLIPS);
       sprint.current.aktiv = false; sprint.current.x = 0; sprint.current.z = 0;
       if (sb !== undefined) gier.current = sb;
       p.set(sx, trittflaeche(feld).hoehe(sx, sz), sz);
@@ -5185,6 +5186,15 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     let laenge = Math.hypot(rohX, rohZ);
     const freierSprint = !imKampf && !reitet.current && amBoden && tiefe < WATEN_AB
       && !klettert.current && !e.springen && !sperre && !zielt;
+    if (KIMODO) {
+      const aktion = kampfFigur?.current;
+      const rollzeit = !imKampf && aktion?.phase === 'rolle' && aktion.rolleBlick !== null && (e0.vor || e0.seit)
+        ? Math.min(dt * ZEITLUPE, aktion.rolleDauer - aktion.zeit) : 0;
+      // Roll in held-clips-video setzt links vor, der ältere Clip rechts.
+      if (sw.kimodo!.rollenschritt(lauf, p, rollzeit, freierSprint && laenge > 0, VIDEOCLIPS)) {
+        sw.laufwinkel = Math.atan2(-lauf.x, -lauf.z) - g;
+      }
+    }
     const auslaufen = lauf.aktiv && laenge === 0;
     sw.kurve = false;
     // D1331: Auch der Laufschritt läuft an und aus, und der Körper dreht in die Laufrichtung.

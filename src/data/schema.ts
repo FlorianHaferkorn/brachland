@@ -1600,6 +1600,12 @@ export const Figurlaufzeit = z.object({
   kimodo: z.object({
     schrittFaktor: z.number().min(1).max(1.4),
     wendeGrad: z.number().min(90).max(180),
+    vorschau: z.number().positive().max(.5), beckenHalbwert: z.number().positive().max(.5),
+    beckenTempo: z.number().positive().max(.75), beckenBeschleunigung: z.number().positive().max(30),
+    winkelTempo: z.number().positive().max(4*Math.PI), winkelBeschleunigung: z.number().positive().max(150),
+    kniereserve: z.number().positive().max(.1), abdruckWeite: z.number().positive().max(.6),
+    abrollenMax: z.number().positive().max(Math.PI/2), trittAb: z.number().positive().max(1),
+    beckenWarum: z.string().min(1),
     wendefreiheit: z.number().positive().max(.1),
     wendeBallen: z.array(z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative(),
       z.union([z.literal(2), z.literal(8)])]).refine(([von, bis]) => von <= bis)),

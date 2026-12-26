@@ -53,6 +53,10 @@ export class Kimodoschritt {
   phase = 0;
   kontakt = 0;
   readonly hub = [0, 0];
+  // Weg und Winkel zum nächsten Aufsatz bzw. bis zum Abdruck. Die
+  // Knöchellage im Aufsatzbild liest die Laufzeit am jeweiligen Rig.
+  readonly tritt = [0,1].map(() => ({ bild: -1, weg: 0, winkel: 0, stuetzweg: 0 }));
+  spuren?: ReadonlyMap<string, ArrayLike<number>>;
   neigung = 0;
   rollen = 0;
   blick = 0;
@@ -73,10 +77,41 @@ export class Kimodoschritt {
   private scheitel = 0;
   private bremsweg = 0;
   private kehrt = false;
+  private rollBallen = 0;
+  private rollweg = { x: 0, z: 0, sekunden: 0 };
+
+  /** Spieler läuft vor Kampfplatz. Erst beim nächsten Aufruf ist der
+   * tatsächliche Rollweg bekannt. Bei 30 Hz belegt die Rolle nur die
+   * Hälfte des letzten Bilds. Nur unmittelbar danach Schwung übernehmen. */
+  rollenschritt(lauf: {x: number; z: number}, ort: {x: number; z: number},
+    rollzeit: number, weiter: boolean, linksVorn: boolean): boolean {
+    const w = this.rollweg;
+    this.rollBallen = 0;
+    if (weiter && w.sekunden > 0) this.ausRolle(lauf, (ort.x - w.x) / w.sekunden, (ort.z - w.z) / w.sekunden, linksVorn);
+    w.sekunden = rollzeit;
+    if (rollzeit > 0) { w.x = ort.x; w.z = ort.z; }
+    return !!this.rollBallen;
+  }
+
+  /** Nur beim Übergang in einen gehaltenen, freien Schritt. Die Rolle liefert
+   * die tatsächliche Geschwindigkeit nach Kollision (m/s). Beim Abfangen
+   * mit dem vorderen Bein bleibt höchstens Lauftempo erhalten. */
+  ausRolle(lauf: {x: number; z: number}, vx: number, vz: number, linksVorn: boolean) {
+    const tempo = Math.hypot(vx, vz);
+    if (!tempo) return;
+    const anteil = Math.min(1, GEHEN / tempo);
+    lauf.x = vx * anteil; lauf.z = vz * anteil;
+    this.rollBallen = linksVorn ? 2 : 8;
+  }
 
   /** Vor der Kollision. Kraft und gewünschte Richtung gehören zur selben Eingabe. */
   lenke(lauf: {x: number; z: number}, vx: number, vz: number, dt: number, nass: boolean, lose: boolean) {
     const {x, z} = lauf;
+    // Auch mit Shift erst im nächsten Schritt über Lauftempo beschleunigen.
+    if (this.rollBallen) {
+      const f = GEHEN / Math.max(GEHEN, Math.hypot(vx, vz));
+      vx *= f; vz *= f;
+    }
     this.gegen = x || z ? falte(Math.atan2(-vx, -vz) - Math.atan2(-x, -z)) : 0;
     this.bremse = kimodoGrenze(true, nass, lose);
     this.dt = dt;
@@ -92,6 +127,8 @@ export class Kimodoschritt {
   pose<T extends Aktion>(bank: (name: Clip) => T | null, frei: boolean, tempo: number, blick: number, bremst: boolean, gangphase = 0,
     sprint?: { mitte: number; tempo: number; dauer: number }) {
     this.sprintAnteil = 0;
+    const ballen = this.rollBallen;
+    this.rollBallen = 0;
     const wendet = this.clip === 'Kim_Links' || this.clip === 'Kim_Rechts';
     if (!frei || (!sprint && tempo > GEHEN + 1e-6) || (!tempo && (!wendet || bremst))) {
       this.clip = null;
@@ -103,6 +140,14 @@ export class Kimodoschritt {
     const hang = klemme(this.steigung, -.6, .6), w = FIGUR.nachschwung.schritt;
     federSchritt(this.schritt, Math.max(w.min, (1 - w.bergauf * Math.max(0, hang)) / Math.hypot(1, hang)), w.halbwert, this.dt);
     let ds = tempo * this.dt / this.weite;
+    if (ballen) {
+      // Aufsetzen des vorderen Fußes in der Wegtabelle suchen. Dieser
+      // erste Schritt hat seinen Weg ds schon zurückgelegt.
+      this.clip = 'Kim_Lauf';
+      const auftritt = bahn(bank, this.clip).find(m => m[2] & ballen)!;
+      this.weg = auftritt[0] - ds;
+      this.phase = auftritt[1];
+    }
     const losgelassen = bremst;
     if (sprint && tempo > GEHEN + 1e-6) {
       // Erst unterhalb des Lauftempos in die Bremsschritte wechseln.
@@ -217,6 +262,31 @@ export class Kimodoschritt {
       }
     }
     this.blick = dreht && this.clip !== 'Kim_Lauf' ? this.anfahrt + lies(b, t, 3) * this.kehrwinkel / Math.PI : blick;
+    this.spuren = bank(this.clip)!.getClip().userData.beinspuren as typeof this.spuren;
+    for (let i = 0; i < 2; i++) {
+      const m = this.tritt[i], bit = 2 << (2*i), steht = !!(this.kontakt & bit);
+      m.bild = -1; m.stuetzweg = 0;
+      // Am vorderen Rand greift der Ballen bereits zwischen den
+      // Schlüsseln. Von der ersten belasteten Marke aus weitersuchen.
+      let j = steht && !dreht ? Math.ceil(t) : nr;
+      for (; j < b.length; j++) {
+        let trifft = !!(b[j][2] & bit);
+        if (dreht) for (const [von,bis,fuss] of FIGUR.kimodo.wendeBallen) {
+          if (j >= von && j <= bis && bit === (this.clip === 'Kim_Links' ? fuss : 10-fuss)) trifft = true;
+        }
+        if (trifft !== steht) break;
+      }
+      if (!steht && j === b.length) continue;
+      m.bild = Math.min(j,b.length-1);
+      const bis = steht && this.clip === 'Kim_Lauf' ? lies(b,Math.min(j+.5,b.length-1),0) : b[m.bild][0];
+      const faktor = ds ? tempo*this.dt/ds : this.weite;
+      m.weg = Math.max(0,bis-this.weg)*faktor;
+      if (!steht && this.clip === 'Kim_Lauf') {
+        while (j < b.length && b[j][2] & bit) j++;
+        m.stuetzweg = (lies(b, Math.min(j+.5,b.length-1),0)-bis)*faktor;
+      }
+      m.winkel = dreht ? this.anfahrt + b[m.bild][3]*this.kehrwinkel/Math.PI : blick;
+    }
     const s = Math.sin(this.blick), c = Math.cos(this.blick);
     const vor = -this.ax * s - this.az * c;
     this.rollen = kimodoNeigung(-this.ax * c + this.az * s);

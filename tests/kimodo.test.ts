@@ -11,8 +11,9 @@ import { Kimodoschritt } from '../src/figur/kimodo.js';
 import { Koerperfein, PosenTraegheit } from '../src/figur/laufzeit.js';
 import { FIGUR } from '../src/figur/werte.js';
 import { Figurlaufzeit } from '../src/data/schema.js';
+import { neuerKaempfer, setzeRolleAn, simuliere, SPIELERIN } from '../src/kampf/echtzeit.js';
 import { aufnahmewahl, AUFNAHMEN, KIMODO, LEBENDIG, mitWegtabelle, STANDCLIP } from '../src/spieler/aufnahmen.js';
-import { GEHEN } from '../src/spieler/tempo.js';
+import { GEHEN, RENNEN } from '../src/spieler/tempo.js';
 
 Figurlaufzeit.parse(FIGUR);
 assert.ok(AUFNAHMEN && !KIMODO && !LEBENDIG && STANDCLIP === 'Auf_Stand');
@@ -28,7 +29,7 @@ const an = aufnahmewahl('?lebendig=1&kimodo=1');
 assert.ok(an.KIMODO && an.AUFNAHMEN && !an.LEBENDIG);
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 async function lade(name: string) {
-  const b = readFileSync('public/figuren/held/held-clips-' + name + '.glb');
+  const b = readFileSync('public/figuren/held/held-clips' + (name ? '-' + name : '') + '.glb');
   return lader.parseAsync(Uint8Array.from(b).buffer, '');
 }
 const datei = await lade('kimodo'), scene = datei.scene, animations = mitWegtabelle(datei as unknown as Parameters<typeof mitWegtabelle>[0]);
@@ -182,3 +183,53 @@ for (let i = 0; i < 100; i++) {
   else assert.equal(a?.getClip().name, 'Kim_Lauf');
 }
 assert.equal(wechsel.pose(bank, false, GEHEN, 0, false), null);
+
+// Ausweichrolle wie im freien Spiel. Die Regel verschiebt die Figur nach
+// der Laufsteuerung, auch im halben Schlussbild bei 30 Hz.
+const rolle = SPIELERIN.rolle;
+assert.deepEqual(rolle, {dauer: .55, strecke: 3.8, kosten: 24, unverwundbarVon: .05, unverwundbarBis: .35});
+for (const links of [true, false]) {
+  const datei = await lade(links ? 'video' : '');
+  const roll = datei.animations.find(c => c.name === 'Roll')!;
+  const mx = new T.AnimationMixer(datei.scene), aktion = mx.clipAction(roll).play();
+  aktion.time = roll.duration * rolle.dauer / (rolle.dauer + .2);
+  mx.update(0);
+  const vor = (s: string) => -datei.scene.getObjectByName('ball_' + s)!.getWorldPosition(new T.Vector3()).z;
+  assert.equal(vor('l') > vor('r'), links, 'Vorderfuß der jeweiligen Rollaufnahme');
+  for (const hz of [30, 60]) for (const ziel of [0, GEHEN, RENNEN]) {
+    const dt = 1/hz, k = new Kimodoschritt(), v = { x: 0, z: 0 };
+    const s = neuerKaempfer('Test', SPIELERIN, 0, 0), welt = { spielerin: s, gegner: [], ziel: null };
+    s.ausdauerFremd = true;
+    const vorher = s.ausdauer.wert;
+    assert.ok(setzeRolleAn(s,.6,-.8));
+    for (let i=0; i<Math.ceil(rolle.dauer*hz); i++) {
+      assert.equal(s.phase, 'rolle');
+      k.rollenschritt(v,s,Math.min(dt,rolle.dauer-s.zeit),false,links);
+      assert.equal(k.pose(bank,false,0,0,false,.3), null);
+      simuliere(welt,dt);
+      assert.equal(Math.hypot(v.x,v.z), 0);
+    }
+    assert.equal(s.phase, 'bereit');
+    assert.ok(Math.abs(Math.hypot(s.x,s.z) - rolle.strecke) < 1e-9);
+    assert.equal(vorher-s.ausdauer.wert, rolle.kosten);
+    assert.equal(k.rollenschritt(v,s,0,!!ziel,links), !!ziel);
+    k.lenke(v,.6*ziel,-.8*ziel,dt,false,false);
+    const tempo = Math.hypot(v.x,v.z);
+    assert.ok(Math.abs(tempo - Math.min(GEHEN,ziel)) < 1e-9);
+    assert.ok(Math.abs(v.x - tempo*.6) + Math.abs(v.z + tempo*.8) < 1e-9);
+    const a = k.pose(bank,true,tempo,Math.atan2(-v.x,-v.z),!ziel);
+    if (ziel) {
+      assert.equal(a?.getClip().name,'Kim_Lauf');
+      assert.equal(k.kontakt & 10, links ? 2 : 8);
+    } else assert.equal(a,null);
+    assert.ok(!k.rollenschritt(v,s,0,true,links), 'Kein gespeicherter Schub');
+  }
+}
+
+// Eine Wand nimmt den Schwung. Erst die Haftkraft setzt den Körper
+// wieder in Bewegung, selbst wenn die Richtungstaste gehalten bleibt.
+const wand = new Kimodoschritt(), v = { x: 0, z: 0 }, ortWand = { x: 0, z: 0 };
+wand.rollenschritt(v,ortWand,1/60,false,true);
+assert.ok(!wand.rollenschritt(v,ortWand,0,true,true));
+wand.lenke(v,0,-GEHEN,1/60,false,false);
+assert.equal(wand.pose(bank,true,-v.z,0,false)?.getClip().name, 'Kim_Anlauf');

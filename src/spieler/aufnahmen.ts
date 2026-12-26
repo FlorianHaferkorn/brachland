@@ -28,7 +28,11 @@ const ohneWaffe = (clips: AnimationClip[]): AnimationClip[] => !LEBENDIG ? clips
 type Clipdatei = { animations: AnimationClip[]; parser: { json: { animations?: { extras?: Record<string, unknown> }[] } } };
 /** D1338: Der Lader des Spiels (three-stdlib in drei) lässt die `extras` der Clips fallen; Weg und Fußphase kommen darum aus dem JSON der Datei. */
 export function mitWegtabelle({ animations, parser }: Clipdatei): AnimationClip[] {
-  animations.forEach((clip, i) => Object.assign(clip.userData, parser.json.animations?.[i]?.extras));
+  animations.forEach((clip, i) => {
+    Object.assign(clip.userData, parser.json.animations?.[i]?.extras);
+    // Ein Schlüssel je Wegmarke (tools/kimodoclips.mjs).
+    clip.userData.beinspuren = new Map(clip.tracks.filter(t => /^(pelvis|thigh_|calf_)/.test(t.name)).map(t => [t.name,t.values]));
+  });
   return animations;
 }
 

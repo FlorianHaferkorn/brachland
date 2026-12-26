@@ -1,4 +1,4 @@
-/** D1338/1339 · Filmprotokoll (60 Hz, jedes zweite Bild) am Spielmodell einschließlich Stiefel. */
+/** D1338/1339 · Filmprotokoll bei 30 und 60 Hz am Spielmodell einschließlich Stiefel. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from 'three';
@@ -75,8 +75,11 @@ function spalt(boden: (x: number,z: number)=>number) {
 const welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json','utf8')).welt);
 const feld = baueHoehenfeld(welt);
 const filmBoden = trittflaeche({...feld, feldwegrelief: baueFeldwegrelief(welt,feld,new Set(),false)}).hoehe;
-function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0) {
-  gruppe.position.set(1020,0,-1460); gruppe.rotation.y = 0; neigung.rotation.set(0,0,0); figur.position.y = 0;
+function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, filmHang = false) {
+  const dt = 1/hz, richtung = filmHang ? Math.PI : 0;
+  if (filmHang) gruppe.position.set(1056,0,1525);
+  else gruppe.position.set(1020,0,-1460);
+  gruppe.rotation.y = richtung; neigung.rotation.set(0,0,0); figur.position.y = 0;
   const mixer = new T.AnimationMixer(figur);
   const bank = (n: string) => mixer.clipAction(clip(n));
   const k = new Kimodoschritt(), v = { x: 0, z: 0 }, boden = !hang && !quer ? filmBoden : (x: number,z: number) => (x-1020)*Math.tan(quer*GRAD)-(z+1460)*Math.tan(hang*GRAD);
@@ -88,10 +91,13 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0) {
   const sohle = baueSohlenkontakt(figur, true)!;
   assert.ok(sohle);
   const bilder: T.Vector3[][] = [];
-  let a = bank(STANDCLIP).play(), blick = 0;
+  let a = bank(STANDCLIP).play(), blick = richtung;
   let neigungSumme = 0, halt = 0;
-  for (let i = -30; i < 300; i++) {
-    const t = i*dt, ziel = t < (grad ? .4 : .6) || t >= bis ? 0 : GEHEN, winkel = t >= ab ? grad*GRAD : 0;
+  const pelvis = kn('pelvis'), bahn: T.Vector3[] = [], dreh: T.Quaternion[] = [];
+  let kontakt = 0, gleiten = 0, anker = 0, voraus = false;
+  const altBallen = ballen.map(()=>new T.Vector3());
+  for (let i = -hz/2; i < (bis+2)*hz; i++) {
+    const t = i*dt, ziel = t < (filmHang ? .2 : grad ? .4 : .6) || t >= bis ? 0 : GEHEN, winkel = richtung + (t >= ab ? grad*GRAD : 0);
     const p = gruppe.position, x = p.x, z = p.z;
     k.lenke(v,-ziel*Math.sin(winkel),-ziel*Math.cos(winkel),dt,feld.nass(x,z)>0,kimodoLose(feld,x,z));
     p.x += v.x*dt; p.z += v.z*dt; v.x = (p.x-x)/dt; v.z = (p.z-z)/dt;
@@ -130,28 +136,73 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0) {
       assert.ok(Math.abs(flaeche.dot(lot)) < .001, 'Zehen folgen dem Hang');
       halt++;
     }
-    if (i < 0 || !(i%2)) continue;
-    if (probe && (hang || quer || grad === 180)) {
+    if (i < 0) continue;
+    const ort = pelvis.getWorldPosition(new T.Vector3());
+    ort.y -= boden(ort.x,ort.z);
+    ort.x -= p.x; ort.z -= p.z;
+    bahn.push(ort);
+    dreh.push(pelvis.getWorldQuaternion(new T.Quaternion()).normalize());
+    // Doppelstütze am Scheitel der Filmwende. Der Körper muss bereits
+    // im Schwung nachgeben. Ein Kappen erst beim Auftritt reicht nicht.
+    if (k.clip === 'Kim_Links' && kontakt === 2 && k.kontakt === 10 && k.zeit*30 >= 45) {
+      const vor = bahn.slice(i-hz/5,i).map(p=>p.y);
+      voraus = Math.max(...vor)-Math.min(...vor.slice(-hz/10)) > .01;
+    }
+    if (probe) {
+      ballen.forEach((b,j)=>{
+        const neu = b.getWorldPosition(new T.Vector3()), alt = altBallen[j];
+        if (kontakt & k.kontakt & (2 << (2*j))) {
+          anker++;
+          gleiten = Math.max(gleiten,Math.hypot(neu.x-alt.x,neu.z-alt.z)*hz);
+        }
+        alt.copy(neu);
+      });
       spalt(boden).forEach((h,j) => {
         tief = Math.min(tief,h);
         if (k.kontakt & (3 << (2*j))) spaltMax = Math.max(spaltMax,h);
       });
     }
+    kontakt = probe ? k.kontakt : 0;
+    if (i % (hz/30) !== hz/30-1 || i >= 5*hz) continue;
     const bild = ballen.map(b => b.getWorldPosition(new T.Vector3()).multiplyScalar(1e4).round().multiplyScalar(1e-4));
-    if (process.env.BERICHT && i>105) console.log(Math.floor(i/2),k.clip,Math.round(k.zeit*30),k.kontakt,
+    if (process.env.BERICHT && i>105) console.log(Math.floor(i*30/hz),k.clip,Math.round(k.zeit*30),k.kontakt,
       ...bild.flatMap((b,j) => [Math.round(b.y*1000),Math.round(3000*b.clone().sub(bilder.at(-1)![j]).setY(0).length())]));
     bilder.push(bild);
   }
   mixer.stopAllAction();
+  if (grad === 180 && ab === 2) assert.ok(voraus, 'Senkung vor dem zweiten Aufsatz fehlt');
+  assert.ok(anker > hz && gleiten < .03, 'Ballen im Kontakt in m/s ' + gleiten);
+  // Weltachsen abzüglich der Bahn der Spielergruppe. Für die Drehung
+  // Differenz der Weltquaternionen, inklusive Wechsel der Drehachse.
+  // Geschwindigkeit in m/s und °/s, Beschleunigung in m/s² und °/s².
+  // Jeder native Schritt muss die Schranke erfüllen, auch bei 60 Hz.
+  // Setzungen zur Prüfung der Differenzen einschließlich Standwechsel.
+  const namen = ['Hub', 'Hubbeschleunigung', 'Versatz', 'Querbeschleunigung', 'Drehung', 'Winkelbeschleunigung'];
+  const grenzen = [.75, 13, .75, 18, 580, 5500];
+  const spitzen = grenzen.map(()=>0), stelle = spitzen.slice();
+  let vAlt = new T.Vector3(), w = new T.Quaternion();
+  for (let i = 1; i < bahn.length; i++) {
+    const u = bahn[i].clone().sub(bahn[i-1]).multiplyScalar(hz);
+    const q = dreh[i].clone().multiply(dreh[i-1].clone().invert());
+    const a = u.clone().sub(vAlt).multiplyScalar(hz);
+    const werte = [Math.abs(u.y), Math.abs(a.y), Math.hypot(u.x,u.z), Math.hypot(a.x,a.z),
+      dreh[i].angleTo(dreh[i-1])/GRAD*hz, q.angleTo(w)/GRAD*hz*hz];
+    werte.forEach((x,j)=>{
+      assert.ok(x <= grenzen[j], `${hz} Hz, ${grad}° ab ${ab}, Hang ${hang}/${quer}, Bild ${i}, ${namen[j]}: ${x} > ${grenzen[j]}`);
+      if (x>spitzen[j]) { spitzen[j]=x; stelle[j]=i; }
+    });
+    vAlt = u; w = q;
+  }
+  console.log('Spitzen',hz,grad,ab,hang,quer,filmHang,spitzen.map((x,j)=>x.toFixed(2)+'@'+stelle[j]).join(' '),'Ballen cm/s',gleiten*100,'Sohle',tief,spaltMax);
   assert.ok(lauf > 0 && (!grad || kehrt));
-  assert.ok(sprung < 6, 'Finger springen ' + sprung);
+  assert.ok(sprung * hz < 6 * 60, 'Finger springen ' + sprung);
   assert.ok(tief > -.001 && spaltMax < .001, 'Sohle in m ' + [tief,spaltMax]);
   if (hang) assert.ok(k.weite < 1);
   if (hang || quer) assert.ok(halt > 10);
   if (hang > 0) assert.ok(neigungSumme / lauf > 0);
   if (hang < 0) assert.ok(neigungSumme / lauf > -GRAD);
   if (hang || quer) console.log('Hang längs/quer',hang,quer,'Sohle mm',tief*1000,spaltMax*1000);
-  if (hang || quer) return;
+  if (hang || quer || filmHang) return;
   const schlupf: number[] = [], wende: number[] = [];
   for (let i = 1; i < bilder.length; i++) {
     const grund = Math.min(...bilder.slice(Math.max(0,i-9),i+10).flat().map(b=>b.y));
@@ -167,18 +218,21 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0) {
   schlupf.sort((a,b)=>a-b);
   wende.sort((a,b)=>a-b);
   for (const serie of [schlupf, wende]) {
-    assert.ok(serie.length >= 20 && serie[Math.floor(.9*serie.length)] < 10, 'Ballen rutscht ' + grad + ' ' + serie.length + ' ' + serie[Math.floor(.9*serie.length)]);
+    assert.ok(serie.length >= 20 && serie[Math.floor(.9*serie.length)] < 3, 'Ballen rutscht ' + grad + ' ' + serie.length + ' ' + serie[Math.floor(.9*serie.length)]);
   }
   console.log(grad, 'Grad ab', ab, 's, p90 cm/s gesamt und ab Wechsel', schlupf[Math.floor(.9*schlupf.length)],wende[Math.floor(.9*wende.length)]);
 }
-for (const grad of [180,90,135,-135,-90]) film(grad);
-film(0,2,3);
-film(180,1.6);
-film(180,1);
-for (const grad of [8,12,15]) {
-  film(0,2,3,grad);
-  film(0,2,3,-grad);
-  film(0,2,3,0,grad);
+for (const hz of [60,30]) {
+  for (const grad of [180,90,135,-135,-90]) film(grad,2,4.6,0,0,hz);
+  film(0,2,3,0,0,hz);
+  film(180,1.6,4.6,0,0,hz);
+  film(180,1,4.6,0,0,hz);
+  film(180,1.6,4.9,0,0,hz,true);
+  for (const grad of [8,12,15]) {
+    film(0,2,3,grad,0,hz);
+    film(0,2,3,-grad,0,hz);
+    film(0,2,3,0,grad,hz);
+  }
 }
 
 const gaenge = g.aufnahmen.map((a,i)=>({tempo: mess[i].tempo ?? a.tempo, dauer: clip(a.clip).duration/a.zyklen}));
@@ -210,6 +264,8 @@ function wechsel(an: boolean, start: number, aus: string, aktion: Aktion) {
     const ziel = bremst ? 0 : rennt ? RENNEN : GEHEN, vz = aus === 'Wende' && t >= 1.6 ? ziel : -ziel;
     const vorher = tempo, anteil = k.sprintAnteil;
     if (frei) {
+      // Die Rolle in dieser Folge zeigt immer nach −Z, auch bei S als Folgewunsch.
+      if (an && art === 'rolle') k.ausRolle(v,0,-GEHEN,false);
       if (an) k.lenke(v,0,vz,dt,false,false);
       else lenkeSprint(v,0,vz,dt,bremst,bremst ? BEWEGUNG.laufen.laufBremsen : rennt ? undefined : BEWEGUNG.laufen.laufAntritt);
       const winkel = v.z > 0 ? Math.PI : 0, max = BEWEGUNG.laufen.laufDrehen*GRAD*dt;
