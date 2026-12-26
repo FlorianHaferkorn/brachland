@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useSpielbild } from './spielbild.js';
+import { flutversuche, Spiegelholz } from '../world/flutspiegel.js';
 import { FLUTPEGEL, zieheFlutpegel } from '../world/flutpegel.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { meldeSpiegelflaeche, type Spiegelflaeche } from '../world/spiegelbild.js';
@@ -18,9 +19,11 @@ const FEST = typeof location === 'undefined' ? null : new URLSearchParams(locati
 /** Spiegelbild der Flut in halber Kantenlänge; `?flutspiegel=1` rechnet es voll, `0` lässt es weg (zum Messen). */
 const SPIEGELTEILER = typeof location === 'undefined' ? 2 : Number(new URLSearchParams(location.search).get('flutspiegel') ?? 2);
 
+const VERSUCHE = typeof location === 'undefined' ? undefined : flutversuche(new URLSearchParams(location.search));
+
 export function Flutgang({ feld, offen }: { feld: HoehenFeld; offen: boolean }) {
   const plan = feld.staubecken!.plan, S = feld.staubecken!.spiegel, stand = useRef({ t: 0, seit: 0 });
-  const spiegel = useMemo<Spiegelflaeche>(() => { const xs = plan.umriss.map(p => p[0]), zs = plan.umriss.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); return { teiler: SPIEGELTEILER || 1, x: (x0 + x1) / 2, z: (z0 + z1) / 2, hoehe: S, radius: Math.hypot(x1 - x0, z1 - z0) / 2 }; }, [plan, S]);
+  const spiegel = useMemo<Spiegelflaeche>(() => { const xs = plan.umriss.map(p => p[0]), zs = plan.umriss.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); return { flut: VERSUCHE, teiler: SPIEGELTEILER || 1, x: (x0 + x1) / 2, z: (z0 + z1) / 2, hoehe: S, radius: Math.hypot(x1 - x0, z1 - z0) / 2 }; }, [plan, S]);
   useEffect(() => { FLUTPEGEL[0] = S; const ab = SPIEGELTEILER ? meldeSpiegelflaeche(spiegel) : () => {}; return () => { ab(); FLUTPEGEL.fill(0); }; }, [S, spiegel]);
   useSpielbild((_, dt) => {
     const st = stand.current; st.seit += dt;
@@ -46,11 +49,14 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
       netz.count = teile.length; netz.castShadow = art === 'bruch' || art === 'moder' || art === 'wurzel'; netz.receiveShadow = true; netz.frustumCulled = false; netz.name = `Flutholz ${art}`;
       // Kein Baum gleicht dem anderen: Entrindetes ist grau, frisch Gerissenes warm.
       const ton = new THREE.Color(); teile.forEach((h, i) => { const k = (h.rolle * 7.3) % 1; netz.setColorAt(i, ton.setRGB(.82 + .3 * k, .80 + .25 * k, .78 + .2 * k)); });
-      geos.push(geo); gruppe.add(netz); return { art, teile, netz, fall: null as null | { grund: [number, number]; senkbar: [number, number] }[] };
+      geos.push(geo); gruppe.add(netz);
+      const spiegel = VERSUCHE?.holz && SPIEGELTEILER && teile.length ? new Spiegelholz(netz) : undefined;
+      if (spiegel) gruppe.add(spiegel.auswahl);
+      return { art, teile, netz, spiegel, fall: null as null | { grund: [number, number]; senkbar: [number, number] }[] };
     });
     return { gruppe, netze, geos };
   }, [holz, formen]);
-  useEffect(() => () => { satz.geos.forEach(g => g.dispose()); satz.netze.forEach(n => n.netz.dispose()); }, [satz]);
+  useEffect(() => () => { satz.geos.forEach(g => g.dispose()); satz.netze.forEach(n => { n.netz.dispose(); n.spiegel?.auswahl.dispose(); }); }, [satz]);
   const lage = useRef({ uhr: 0, gelegt: -1, erstes: true });
   useEffect(() => { lage.current.erstes = true; }, [satz]);
   const hilf = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), d: new THREE.Quaternion(), m: new THREE.Matrix4(), s: new THREE.Vector3() }), []);

@@ -137,6 +137,12 @@ for (const f of karten.mesh.children) {
   assert.equal(f.count, lod, 'nach Kameradrehung sind die Karten im Schattenbild');
   f.onAfterShadow(zeichner, szene, farbkamera, sonne, f.geometry, tiefe, gruppe);
   farbpass(); assert.equal(f.count, lod); farbende();
+  farbkamera.userData.flutlaub = true;
+  farbpass();
+  assert.equal(f.count, Math.max(1, Math.round(.25 * lod)), 'Ferne Karten im Flutspiegel');
+  farbende();
+  delete farbkamera.userData.flutlaub;
+  assert.equal(f.count, lod, 'Das Hauptbild behält die volle Entfernungsstufe');
   geprueft += voll;
 }
 assert.equal(geprueft, karten.anzahl);

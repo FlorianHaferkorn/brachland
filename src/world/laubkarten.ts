@@ -737,6 +737,14 @@ export function baueLaubkarten(
       aktualisiereStufe(kamera);
       if (verbund && klein && kamera === geprueft && kamera === farbkamera) passAnzahl = klein.instanceCount;
       else begrenze(kamera);
+      // D1472: Nur die Karten des Spiegelpasses ausdünnen. Die zufällige Reihenfolge
+      // bleibt erhalten. Setzung: bis 8 m volle Dichte, ab einer Feldbreite ein Viertel.
+      if (kamera.userData.flutlaub && passAnzahl > 0) {
+        const d = grenzen().distanceToPoint(kamera.position);
+        const t = THREE.MathUtils.smoothstep(d, 8, FELD_METER);
+        const anzahl = klein ? klein.instanceCount : feld.count;
+        if (anzahl > 0) setzeAnzahl(Math.max(1, Math.round(anzahl * (1 - .75 * t))));
+      }
       geprueft = undefined;
     };
     feld.onBeforeShadow = (_gl, _objekt, _kamera, sonne) => {
