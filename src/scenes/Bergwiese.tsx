@@ -2,6 +2,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
 import { bestandsanteil, WIESE_NAH, WIESE_WEIT, WIESENARTEN, WIESENZELLE, wieseInZelle, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
@@ -16,6 +17,7 @@ export function Bergwiese({ ort, ziel }: { ort: Krautstandort; ziel: React.RefOb
     const zeit = { value: 0 }, gruppe = new THREE.Group(), stoff = wiesenmaterial(zeit); gruppe.name = 'Bergwiese';
     const netze = (['nah', 'fern'] as const).map(stufe => WIESENARTEN.map((art, i) => {
       const n = new THREE.InstancedMesh(wiesennetz(art, 1461 + i, stufe === 'fern'), stoff, PLATZ[stufe]);
+      if (stufe === 'fern') n.renderOrder = ZEICHENFOLGE.fernkraut;
       n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.count = 0; n.frustumCulled = false; n.receiveShadow = true; gruppe.add(n); return n;
     }));
     return { zeit, gruppe, netze, entsorge: () => { stoff.dispose(); for (const n of netze.flat()) { n.geometry.dispose(); n.dispose(); } } };

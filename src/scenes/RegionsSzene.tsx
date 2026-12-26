@@ -68,7 +68,7 @@ import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STRE
 import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { BERGWIESE_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -626,7 +626,8 @@ const BODEN_TEILKACHELN_AN = ORTSPARAMETER.get('bodenkacheln') === '1';
 const BODEN_SPAET = ORTSPARAMETER.get('bodenspaet');
 /** D1062: höchstens so viele Bilder vor der Grafikkarte warten lassen, 0 = keine Grenze. */
 const BILDSTAPEL = liesStapel(ORTSPARAMETER.get('stapel'));
-const BODEN_RANG = BODEN_SPAET === '1' || BODEN_SPAET === '2' ? 500 : 0;
+// D738 bleibt separat vergleichbar. D1480 ordnet auch den Straßensaum ein (strassenkulisse.ts).
+const BODEN_RANG = BODEN_SPAET === '1' || BODEN_SPAET === '2' ? 500 : BODEN_ENDE;
 // Am Wehr umschloss ein einziges Haus- und Gartenbündel den ganzen Sichtkreis.
 // Die Teilung betrifft nur das Zeichnen. Auswahl, Bauhöhe und LOD bleiben gleich.
 const WEHR_ZELLEN = WEHRUFER_AN && ORTSPARAMETER.get('wehrzellen') !== '0';
@@ -874,7 +875,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     {tiefenmaterial && stufen.map((g, i) => !beruehrtBodenloch(g) &&
       <mesh key={`tiefe${i}`} name="Boden-Tiefe" geometry={g} material={tiefenmaterial} renderOrder={-10} receiveShadow raycast={() => null} />)}
     {/* D724: Das ausgeschnittene Programm beim Laden übersetzen, nicht erst auf dem Weg zur Felsmulde. */}
-    {WELTPROGRAMME_AN && BODENLOCH_MOEGLICH && lochOffen && stufen[0] && <mesh name="Bodenloch-Materialvorlauf" geometry={stufen[0]} material={lochmaterial}
+    {WELTPROGRAMME_AN && BODENLOCH_MOEGLICH && lochOffen && stufen[0] && <mesh name="Bodenloch-Materialvorlauf" renderOrder={BODEN_ENDE} geometry={stufen[0]} material={lochmaterial}
       frustumCulled={false} receiveShadow onAfterRender={(_gl, szene, blick) => {
         if (blick === kamera && !szene.overrideMaterial) queueMicrotask(() => setzeLochOffen(false));
       }} />}
@@ -1497,7 +1498,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
     {teile.haus.map((g, i) => (
-      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow={!g.userData.ohneSchatten} receiveShadow />
+      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />
     ))}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
@@ -3772,8 +3773,8 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
   useFrame(() => {
     if (letzte.current.distanceToSquared(camera.position) < 1) return;
     letzte.current.copy(camera.position);
-    // D464: Überdeckung sparen — Pflanzen nach Mauern und Boden zeichnen (renderOrder), Felder von nah nach fern, und in
-    // den vollen Nahfeldern die Lagen von vorn nach hinten. Verdeckte Pixel fallen dann am Tiefentest, vor dem Shader.
+    // D464: Pflanzenfelder ab Rang 1 von nah nach fern, in den vollen Nahfeldern
+    // auch die Lagen von vorn nach hinten. Seit D1480 folgt der Boden erst danach.
     // Beim ersten Bild ist die Ortsgruppe noch nicht durch den Renderer aktualisiert.
     // Sonst bleiben selbst nahe Uferpflanzen bis zur ersten Bewegung in der Fernstufe.
     objekt.updateWorldMatrix(true, false);
@@ -4594,9 +4595,6 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     // Die Himmelskugel wandert mit der Kamera. Der Shader zwingt sie ohnehin auf die
     // ferne Ebene; sie muss die Kamera nur umschliessen, damit sie das Bild fuellt.
     himmel.position.copy(camera.position);
-    // Die Himmelskugel hat z = w und schreibt keine Tiefe. Hinter den
-    // deckenden Kronen können Haupt- und Spiegelkamera die Wolken überspringen.
-    if (WEHRUFER_AN && ORTSPARAMETER.get('himmelspaet') !== '0') himmel.renderOrder = 1000;
 
     const p = ziel.current?.position;
     const l = sonne.current;
@@ -4668,9 +4666,9 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 
   return (
     <>
-      {/* Der Himmel hängt an der Kamera: keine Ausdehnung im Spielraum, kein Nebel,
-          kein Schatten. Er ist Hintergrund, kein Objekt. */}
-      {!takramBereit && <primitive object={himmel} />}
+      {/* Der Himmel folgt der Kamera auf z = w und schreibt keine Tiefe.
+          Bei spätem Rang können verdeckte Wolken am Tiefentest scheitern. */}
+      {!takramBereit && <primitive object={himmel} renderOrder={ZEICHENFOLGE.himmel} />}
       {takramAn && <Suspense fallback={null}><TakramProbe sonnenstand={s.sonnenstand} meldeBereit={setzeTakramBereit} /></Suspense>}
       <hemisphereLight ref={halbkugel} args={[s.umgebung, bodenfarbe, fuelllicht]} />
       {HDRI_AN && <HdriLicht />}
@@ -7649,11 +7647,11 @@ export function RegionsSzene({
       <Beleuchtung s={s} tallicht={tallicht} moorzeit={TORFSTADEL_AN && moor ? tageszeit : undefined} ziel={ref} wiesenbereich={wiesenbereich}
         hofgiebel={!HIMMEL_PHYSIK_AN && !STIMMUNG_MESSLAUF ? hoflagen.find(h => h.modell === 'hof-708') : undefined} fernMaterial={fernMaterial} geheilt={!!geheilt || GEHEILT_ANSICHT} />
       {!istAus('kulisse') && fernGeo && (
-        <mesh geometry={fernGeo} material={fernMaterial} frustumCulled={false} renderOrder={-500} />
+        <mesh geometry={fernGeo} material={fernMaterial} frustumCulled={false} renderOrder={ZEICHENFOLGE.fernland} />
       )}
       {siedlungsreste.length > 0 && <Siedlungsreste orte={siedlungsreste} />}
       {zwischen && fernGeo && (
-        <mesh name="Zwischenland" geometry={zwischen.geo} material={fernMaterial} frustumCulled={false} renderOrder={-499} />
+        <mesh name="Zwischenland" geometry={zwischen.geo} material={fernMaterial} frustumCulled={false} renderOrder={ZEICHENFOLGE.zwischenland} />
       )}
       {beckentiefe && <primitive object={beckentiefe} />}
       {beckendeckel && <primitive object={beckendeckel} />}

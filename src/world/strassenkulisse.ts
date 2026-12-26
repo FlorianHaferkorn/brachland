@@ -14,7 +14,7 @@ import { fahrbahnbreite, imPolygon } from './osm.js';
 import type { Weltdaten } from './osm.js';
 import {
   MILBINGERBELAG_AN, MILBINGERDETAIL_AN, MILBINGERFINALE_AN, MILBINGEROBEN_AN, MILBINGERMASSE_AN, MILBINGERRAND_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN,
-  KOLLAPS_AN, WESTANSCHLUSS_AN, WOHNWEGQUERSCHNITT_AN, WELTMOBILIAR_AN,
+  BODEN_ENDE, KOLLAPS_AN, WESTANSCHLUSS_AN, WOHNWEGQUERSCHNITT_AN, WELTMOBILIAR_AN,
 } from './echt.js';
 import { baueStrassenquerschnitt, querschnittGrenzen } from './strassenquerschnitt.js';
 
@@ -159,7 +159,8 @@ export function baueStrassenkulissen(
       mesh.receiveShadow = true;
       // Saumpixel mischen sich mit der Wiese. Ihr Farbwert muss bereits im
       // Ziel stehen; spätere transparente Objekte brauchen die Tiefe der Straße.
-      if (alterung) mesh.renderOrder = 1;
+      // CustomBlending ohne transparent bleibt in der undurchsichtigen Liste.
+      if (alterung) mesh.renderOrder = material.blending === THREE.CustomBlending ? BODEN_ENDE + 1 : 1;
       gruppe.add(mesh);
     }
     gruppe.userData.strassen = { wege: wege.length, objekte: objekte.length, querschnitte: querschnitte.length };

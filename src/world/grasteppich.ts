@@ -35,7 +35,7 @@ import { hofwuchs } from './wirtshof.js';
 import { torfboden, torfwuchs } from './torfstadel.js';
 import { wuchszug } from './bergwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
-import { BERGWIESE_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
+import { ZEICHENFOLGE, BERGWIESE_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
@@ -264,6 +264,9 @@ export function baueGrasteppich(
   // ganzzahligen Rasterkoordinaten, die Shader-Saat und Halme bleiben gleich.
   const fernfenster = WEHRUFER_AN && innen > 0 && grasfensterweit && !nurWiesenbereich
     && parameter.get('fernfenster') !== '0';
+  // D1491: Nur die Netze einstufen. Ein Rang auf der Gruppe würde auch den
+  // Gruppenrang ändern und die Halme hinter Boden und Straße verschieben.
+  const rang = innen > 0 ? ZEICHENFOLGE.ferngras : halb < TEPPICH_HALB ? 0 : ZEICHENFOLGE.teppich;
   const kachelZellen = kachelnAn ? Math.ceil((fernfenster ? 16 : 8) / zelle) : n;
 
   let daten = new Float32Array(FELD_TEXEL * FELD_TEXEL * 4);
@@ -844,6 +847,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
       geo.instanceCount = breite * tiefe;
       if (kachelnAn) geo.boundingSphere = new THREE.Sphere();
       const teil = new THREE.Mesh(geo, material);
+      teil.renderOrder = rang;
       const kachel = { mesh: teil, x: x - n / 2, z: z - n / 2, breite, tiefe, bewachsen: false, halmRadius: halmRand,
         wuchs: grasfensterweit ? new THREE.Box2(new THREE.Vector2(), new THREE.Vector2(breite, tiefe)) : undefined };
       teil.frustumCulled = kachelnAn;
