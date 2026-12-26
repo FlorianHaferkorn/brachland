@@ -17,6 +17,7 @@
  * Krone als getrennte Meshes zu führen und die Instanzzahl zu verdoppeln.
  */
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 import { LAUBHIMMEL_AN } from './echt.js';
 
@@ -849,6 +850,7 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + RAND_GLSL + DURCHLASS_GLSL);
   };
   material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.trittTakt ? '-tritte' : '') + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '');
+  if ((w.loecher ?? 0) > 0 || w.triebkarte) mitKameralaub(material, 'laubmaske');
   if (w.rinde === true || w.rinde === 'ganz') ladeRinde();
 
   // Tiefenmaterial mit denselben Loechern: sonst wirft eine Krone den Schatten eines vollen Klumpens

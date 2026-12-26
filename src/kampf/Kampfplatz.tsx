@@ -63,6 +63,7 @@ import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
 import { PALETTE } from '../world/palette.js';
 import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
+import { KAMERAFREI_AN } from '../spieler/kamerafrei.js';
 import type { Kollisionsfeld } from '../spieler/kollision.js';
 import type { HoehenFeld } from '../world/lod.js';
 import { trittflaeche } from '../world/trittflaeche.js';
@@ -324,7 +325,7 @@ export interface KampfFigur {
   /** Wie viele Gegner noch stehen (D796: Zweikampfkamera nur gegen einen). */
   gegner?: number;
   /** Das aufgeschaltete Ziel (Brusthöhe), oder null. Die Kamera rahmt danach. */
-  fokus: { x: number; y: number; z: number } | null;
+  fokus: { x: number; y: number; z: number; fuss?: number; kopf?: number } | null;
   /** Sekunden in der aktuellen Phase und die Phasen des laufenden Schlags — die Figur legt den Clip darauf (D168). */
   zeit: number;
   vorlauf: number; aktiv: number; erholung: number;
@@ -1596,7 +1597,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         rolleBlick: s.rolleX !== 0 || s.rolleZ !== 0 ? Math.atan2(-s.rolleX, -s.rolleZ) : null,
         gegner: w.gegner.reduce((n, g) => n + (g.phase === 'gefallen' ? 0 : 1), 0),
         // Gefallen gibt es nichts mehr zu rahmen — die Kamera geht zurück hinter die Figur.
-        fokus: zk && s.phase !== 'gefallen' ? { x: zk.x, y: zk.y + zk.werte.hoehe * 0.7, z: zk.z } : null,
+        fokus: zk && s.phase !== 'gefallen' ? KAMERAFREI_AN
+          ? { x: zk.x, y: zk.y + zk.werte.hoehe * 0.7, z: zk.z, fuss: zk.y, kopf: zk.y + zk.werte.hoehe }
+          : { x: zk.x, y: zk.y + zk.werte.hoehe * 0.7, z: zk.z } : null,
         zeit: s.zeit,
         vorlauf: sl.vorlauf, aktiv: sl.aktiv, erholung: sl.erholung,
         waffe: s.waffe ?? 'klinge',

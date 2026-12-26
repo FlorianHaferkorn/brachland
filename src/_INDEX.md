@@ -552,6 +552,9 @@ owns: *.ts, *.tsx
 | `world/zwischenland.ts` | D712 · Geländerelief zwischen Nahkacheln und Fernring. |
 | `spieler/steuerung.ts` | Eingabe für Bewegung, Blick und **Sprung** (Leertaste, Tippen unter 12 px auf der rechten Hälfte). Touch **und** Tastatur/Maus. Zustand im Ref statt im State — 60 Re-Renders je Sekunde wären sinnlos. **Seit D89 zwei Ratenstöcke statt Wischen** (nur für Touch — die Maus zieht weiter, sie hat unbegrenzten Weg): Der Ausschlag setzt `drehRate`/`neigRate`, also dieselben Felder wie die Tastatur; vorher lief der Blick über die zurückgelegte **Strecke**, und eine halbe Drehung brauchte bei 320 px/rad drei bis vier volle Wischer. `touch-action: none` und `pointermove`/`up` am `window` statt `setPointerCapture` am Element — das war die Ursache dafür, dass zwei Finger nicht gleichzeitig ankamen |
 | `spieler/figur.ts` | Spielerfigur, 1,8 m: eine **Wanderin** mit Kapuze, Jacke, Halstuch (der eine Akzent), Rucksack mit Rolle, Hose und Stiefeln, acht Töne aus `PALETTE.figur`, unter 700 Dreiecke (D126). Teile Rumpf/Bein/Arm mit Drehpunkt im Gelenk, damit die Szene sie gehen lässt |
+| `spieler/kamerafrei.ts` | D1506–D1510 · `?kamerafrei=1` prüft den Kameraarm und die Fahrt als Kugel, hält den Ausweg an Kanten und rahmt beide Kämpfer. |
+| `spieler/kameradach.ts` | D1508 · Dreiecke aus den Hauskacheln, Kugel gegen Traufe und Vordach. |
+| `world/kameralaub.ts` | D1509 · Sicht auf Figur und Ziel durch gerastertes Laub, Halme und gekennzeichnete Zweige im Farbbild. |
 | `spieler/kollision.ts` | Kollision über ein Raster: Kreise für Stämme, Findlinge, Totholz; Rechtecke für Gebäudegrundrisse. Büsche und Gras bleiben durchlässig |
 | `spieler/pausenuhr.ts` | D788 · Das übrige Bild nach dem Anhalten dauert 1 ms statt Stunden, kein Kamera- und Figurensprung. |
 

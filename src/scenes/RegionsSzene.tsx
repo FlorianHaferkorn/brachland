@@ -41,6 +41,9 @@ import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
 import { stelleRuecklicht, useOrtlicht } from '../world/ortlicht.js';
 import { mitWeidensicht } from '../world/weidensicht.js';
+import { Kameradach } from '../spieler/kameradach.js';
+import { KAMERAFREI_AN, Kamerafahrt, nahgrenze } from '../spieler/kamerafrei.js';
+import { mitKameralaub, setzeKameralaub } from '../world/kameralaub.js';
 import { gibKampfsicht, mitKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } from '../world/kampfsicht.js';
 import { betteWehrblockEin } from '../world/wehrblock.js';
 import { useGLTF } from '@react-three/drei';
@@ -902,7 +905,8 @@ const LOD2_DATEN = import.meta.glob<LaenderDachmasse>('../../public/world/*-lod2
 
 // Die Probe braucht die hohen Pflanzen auch ohne den übrigen Bergwiesen-Look.
 const HOHE_WIESE = BERGWIESE_AN || (SCHLEICHEN_AN && ORTSPARAMETER.get('bergwiese') !== '0');
-const Terrain = memo(function Terrain({ gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+  kameradach?: Kameradach;
   gras?: Grasbestand;
   zwischen?: ReturnType<typeof baueZwischenland>;
   wehrwasser?: Wehrwasser;
@@ -1051,7 +1055,10 @@ const Terrain = memo(function Terrain({ gras, zwischen, region, klause, welt, te
     baumWindNadel.setzeRand(new THREE.Color(rand.farbe), rand.staerke * 0.2);
   }, [wind, baumWind, baumWindNadel, baumWindTanne, rand]);
   // D943: Auch Streubäume, Sträucher und Farn geben im Kampf die Sicht frei; Schatten und Fernbilder bleiben.
-  useMemo(() => { if (KAMPFSICHT_AN) for (const m of [wind, farnWind, baumWind, baumWindNadel, baumWindTanne]) mitKampfsicht(m.material); },
+  useMemo(() => {
+    if (KAMPFSICHT_AN) for (const m of [wind, farnWind, baumWind, baumWindNadel, baumWindTanne]) mitKampfsicht(m.material);
+    if (KAMERAFREI_AN) { mitKameralaub(wind.material, 'wind'); mitKameralaub(farnWind.material); }
+  },
     [wind, farnWind, baumWind, baumWindNadel, baumWindTanne]);
 
   // Die Strömung braucht eine Uhr. Ein Uniform je Bild ist der billigste Weg — die
@@ -1131,7 +1138,7 @@ const Terrain = memo(function Terrain({ gras, zwischen, region, klause, welt, te
 
       {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
       {wiesenort && <Bergwiese gras={gras} ort={wiesenort} ziel={ziel} />}
-      <LodBaender gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
+      <LodBaender kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
                   fallMaterial={fallMaterial} hausMaterial={hausMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
@@ -1231,8 +1238,9 @@ function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
  * auf einmal neu zu bauen kostet einen sichtbaren Ruckler, fehlende werden im
  * nächsten Bild nachgezogen.
  */
-function LodBaender({ gras, welt, feld, satz, kacheln, ziel, boden,
+function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
                      wegMaterial, wasserMaterial, fallMaterial, hausMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
+  kameradach?: Kameradach;
   gras?: Grasbestand;
   wehrwasser?: Wehrwasser;
   beckenLod0?: ReadonlySet<Kachel>;
@@ -1344,8 +1352,9 @@ function LodBaender({ gras, welt, feld, satz, kacheln, ziel, boden,
         efeuKarten.current.stand++;
       } else if (efeuKarten.current.je.delete(feld)) efeuKarten.current.stand++;
     }
+    kameradach?.erfasse(geb, k.ix, k.iz);
     return geb;
-  }, [welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, moor, lod2]);
+  }, [kameradach, welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, moor, lod2]);
 
   /** Wasser mit gesunkenem Pegel (D241); der Zustand steht im Cache-Schlüssel. */
   const wasserKachel = useMemo(() => (
@@ -3682,6 +3691,7 @@ function BauwerkBaeume({ bauwerk, teil, hoehe }: { bauwerk: Bauwerk; teil: 'bues
       }
     });
     for (const m of kopien.values()) ortlicht?.(m, m.alphaTest > 0 ? 'krone' : 'fest');
+    if (KAMERAFREI_AN) for (const m of kopien.values()) if (m.alphaTest > 0) mitKameralaub(m);
     gibKampfsicht(klon);
     return { objekt: klon, tiefen, kopien };
   }, [scene, teil, bueschel, ortlicht, bauwerk]);
@@ -3809,6 +3819,7 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
       const blueten = baueMargeriten(boden, bauwerk.ursprung, m);
       kopien.set(m, m); gruppe.add(blueten);
     }
+    if (KAMERAFREI_AN) for (const m of kopien.values()) mitKameralaub(m);
     gibKampfsicht(gruppe, m => !m.name.startsWith('Efeu'));
     return { objekt: gruppe, felder, nachAbstand: [...felder], kopien };
   }, [scene, ortlicht]);
@@ -4015,6 +4026,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
       if (NORMAL_MESSLAUF !== null && w.material.normalMap) w.material.normalScale.setScalar(NORMAL_MESSLAUF);
       if (teil === 'bauten' && bauwerk.name === 'stauwehr') mitRegionslicht(w.material, himmel ? .55 : 1);
       else if (teil === 'bauten') ortlicht?.(w.material);
+      if (KAMERAFREI_AN && o.name === 'Schilf') mitKameralaub(w.material);
       if (wehrweide) mitWeidensicht(w.material, hauptkamera, ziel);
       o.material = w.material; materialien.push({ w, anteil });
       if (WEIDENKARTEN_AN && teil === 'gruen') {
@@ -6757,6 +6769,8 @@ useGLTF.preload('/figuren/wanderin.glb');
 const KAMERA_MIN = 1.3;
 /** Abstand, den die Kamera vor einem Hindernis hält. */
 const SICHT_PUFFER = 0.35;
+const STOSS_GESETZT = { staerke: 0.035, abklingen: 0.12, richtung: null, anteil: 0 };
+const STOSS_ERLITTEN = { staerke: 0.09, abklingen: 0.12, richtung: null, anteil: 0 };
 
 /**
  * Kamera bei Zielaufschaltung (D167): über die rechte Schulter statt genau dahinter.
@@ -6777,7 +6791,8 @@ function Pausenuhr() {
   return null;
 }
 
-function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
+function Kamera({ ziel, gier, neigung, feld, kollision, kampf, kameradach }: {
+  kameradach?: Kameradach;
   /** Kampfzustand; `fokus` ist das aufgeschaltete Ziel (D167). */
   kampf?: React.RefObject<KampfFigur | null>;
   ziel: React.RefObject<THREE.Object3D | null>;
@@ -6787,6 +6802,16 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
   kollision: Kollisionsfeld;
 }) {
   const { camera } = useThree();
+  const raum = useMemo(() => {
+    if (!kameradach) return null;
+    const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
+    return {
+      fahrt: new Kamerafahrt(kollision, boden, kameradach),
+      brust: new THREE.Vector3(), wunsch: new THREE.Vector3(), nullpunkt: new THREE.Vector3(),
+      hang: { x: 0, z: 0, blickY: 0, gier: 0, neigung: 0, weit: 0, max: NEIGUNG_MAX, boden },
+      nah: camera.near,
+    };
+  }, [kameradach, kollision, feld, camera]);
   // Abstände in echten Metern — der Spieler ist 1,8 m hoch und soll auch so wirken.
   /** D786: nur der Drehpunkt folgt weich; `gierVor`/`nachlauf` ziehen Blicksprünge nach. */
   const folge = useRef(new THREE.Vector3());
@@ -6864,8 +6889,16 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     window.addEventListener('wheel', rad, { passive: true });
     return () => { window.removeEventListener('keydown', taste); window.removeEventListener('wheel', rad); };
   }, []);
+  const ausschlag = useRef<[number, number, number]>([0, 0, 0]);
+  const wackle = useCallback(() => {
+    const v = stossVersatz(ruck.current.stoss, ausschlag.current);
+    if (v[0] === 0 && v[1] === 0 && v[2] === 0) return;
+    // Kameraraum → Welt nach lookAt. Den Trefferstoß an festen Körpern begrenzen.
+    versatz.current.set(v[0], v[1], -v[2]).applyQuaternion(camera.quaternion);
+    if (!raum || raum.fahrt.stossFrei(raum.wunsch.copy(camera.position).add(versatz.current))) camera.position.add(versatz.current);
+  }, [camera, raum]);
   useSpielbild((_, dt) => {
-    const p = ziel.current?.position ?? new THREE.Vector3();
+    const p = ziel.current?.position ?? raum?.nullpunkt ?? new THREE.Vector3();
     const fokus = kampf?.current?.fokus ?? null;
     const kf = kampf?.current ?? null, rk = ruck.current;
     if (kf) {
@@ -6874,20 +6907,12 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
       // `kampf/gewicht.ts`), der eigene in Schlagrichtung; ohne Angabe die festen Werte von D171.
       const faktor = Number(einstellungen().wert('kamerawackeln')) / 100;
       if (rk.getroffen >= 0 && kf.getroffen > rk.getroffen)
-        stosse(rk.stoss, kf.stossErlitten ?? { staerke: 0.09, abklingen: 0.12, richtung: null, anteil: 0 }, faktor);
+        stosse(rk.stoss, kf.stossErlitten ?? STOSS_ERLITTEN, faktor);
       if (rk.gesetzt >= 0 && kf.gesetzt > rk.gesetzt)
-        stosse(rk.stoss, kf.stossGesetzt ?? { staerke: 0.035, abklingen: 0.12, richtung: null, anteil: 0 }, faktor);
+        stosse(rk.stoss, kf.stossGesetzt ?? STOSS_GESETZT, faktor);
       rk.getroffen = kf.getroffen; rk.gesetzt = kf.gesetzt;
     }
     klingeAb(rk.stoss, ZEITLUPE === 1 ? dt : Math.min(dt, 0.1) * ZEITLUPE);
-    const wackle = () => {
-      const [x, y, z] = stossVersatz(rk.stoss);
-      if (x === 0 && y === 0 && z === 0) return;
-      // Kameraraum → Welt: x rechts, y oben, z vor (three.js schaut entlang −Z). Nach `lookAt`, damit die
-      // Ausrichtung des Bildes gilt; der Blick selbst dreht nicht mit, nur die Kamera rückt.
-      versatz.current.set(x, y, -z).applyQuaternion(camera.quaternion);
-      camera.position.add(versatz.current);
-    };
     schulter.current += ((fokus ? 1 : 0) - schulter.current) * Math.min(1, dt / SCHULTER.blende);
     if (fokus) blickZiel.current.set(fokus.x, fokus.y, fokus.z);
     if (KAMPFSICHT_AN && !KAMERA_MESSLAUF) {
@@ -6910,7 +6935,7 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const nahSoll = KAMPFKAMERA_NAH ? zweikampfAnteil(fokus && Math.hypot(fokus.x - p.x, fokus.z - p.z), kf?.gegner ?? 0) : 0;
     zweikampf.current += (nahSoll - zweikampf.current) * Math.min(1, dt * ZWEIKAMPF.zug);
     const nah = zweikampf.current;
-    if (KAMPFKAMERA_NAH && !KAMERA_MESSLAUF) {
+    if (KAMPFKAMERA_NAH && !KAMERA_MESSLAUF && !raum) {
       const pc = camera as THREE.PerspectiveCamera;
       grundwinkel.current ??= pc.fov;
       const winkel = nah < 0.001 ? grundwinkel.current : grundwinkel.current + (ZWEIKAMPF.winkel - grundwinkel.current) * nah;
@@ -6918,7 +6943,11 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     }
     const weit = GROESSE.kameraAbstand * zoom.current * (1 - (1 - ZWEIKAMPF.arm) * nah);
     // D781: Steigt das Gelände hinter der Figur, schaut die Kamera von weiter oben, statt an sie heranzufahren.
-    const hangSoll = hangHebung({
+    if (raum) {
+      const h = raum.hang;
+      h.x = p.x; h.z = p.z; h.blickY = blickY; h.gier = g; h.neigung = neigung.current.winkel; h.weit = weit;
+    }
+    const hangSoll = hangHebung(raum?.hang ?? {
       x: p.x, z: p.z, blickY, gier: g, neigung: neigung.current.winkel, weit, max: NEIGUNG_MAX,
       boden: (x, z) => hoeheAufFlaeche(feld, x, z),
     });
@@ -6927,6 +6956,45 @@ function Kamera({ ziel, gier, neigung, feld, kollision, kampf }: {
     const rx = Math.sin(g) * Math.cos(n);
     const ry = Math.sin(n);
     const rz = Math.cos(g) * Math.cos(n);
+
+    if (raum) {
+      const { fahrt, brust, wunsch } = raum, pc = camera as THREE.PerspectiveCamera;
+      grundwinkel.current ??= pc.fov;
+      const normal = grundwinkel.current + (ZWEIKAMPF.winkel - grundwinkel.current) * nah;
+      let winkel = normal;
+      brust.set(p.x, blickY, p.z);
+      if (!gesetzt.current) { folge.current.copy(brust); gesetzt.current = true; }
+      folge.current.lerp(brust, Math.min(1, dt * KAMERA_NACHZUG));
+      if (gegnerSicht.current && fokus) {
+        // D186: bewusst nur der Gegner in der vierten Umschauansicht.
+        const w = Math.atan2(p.x - fokus.x, p.z - fokus.z) + 0.45;
+        wunsch.set(fokus.x + Math.sin(w) * 3.2, fokus.y + 0.35, fokus.z + Math.cos(w) * 3.2);
+        camera.position.copy(fahrt.schritt(fokus, wunsch, dt, KAMERA_MIN));
+        camera.lookAt(fokus.x, fokus.y - 0.1, fokus.z);
+      } else {
+        const m = schulter.current;
+        wunsch.set(folge.current.x + rx * weit, folge.current.y + ry * weit, folge.current.z + rz * weit);
+        const voll = brust.distanceTo(wunsch);
+        const frei = KAMPFBILD ? SCHULTER_KLAR.frei : SCHULTER_FREI, breit = KAMPFBILD ? SCHULTER_KLAR.breit : SCHULTER_BREIT;
+        const soll = fokus ? schulterSeite(Math.hypot(fokus.x - p.x, fokus.z - p.z), voll,
+          frei + (ZWEIKAMPF.frei - frei) * nah, breit + (ZWEIKAMPF.breit - breit) * nah) : SCHULTER_NAH;
+        seite.current += (soll - seite.current) * Math.min(1, dt * 4);
+        wunsch.y += SCHULTER.hoch * m;
+        camera.position.copy(fahrt.schritt(brust, wunsch, dt, KAMERA_MIN, fokus, Math.cos(g) * seite.current * m, -Math.sin(g) * seite.current * m));
+        const blick = fokus ? fahrt.rahmeKampf(brust, p.y, p.y + GROESSE.spieler, fokus, normal, SCHULTER.zumZiel * m, pc.aspect) : brust;
+        if (fokus) winkel = fahrt.bildwinkel;
+        camera.lookAt(blick.x, blick.y, blick.z);
+      }
+      // D796: Zurück zum engeren Winkel mit demselben Zug wie bei der Zweikampfkamera.
+      if (pc.fov > winkel + 0.01) winkel += (pc.fov - winkel) * (1 - Math.min(1, dt * ZWEIKAMPF.zug));
+      const grenze = Math.min(raum.nah, nahgrenze(winkel, pc.aspect));
+      if (pc.near !== grenze || pc.fov !== winkel) {
+        pc.near = grenze; pc.fov = winkel; pc.updateProjectionMatrix();
+      }
+      wackle();
+      setzeKameralaub(p.x, p.y + KAMPFSICHT.figur, p.z, camera, fokus);
+      return;
+    }
 
     /**
      * Die Kamera zieht ein, wenn zwischen ihr und der Figur etwas steht.
@@ -7563,6 +7631,7 @@ export function RegionsSzene({
   }, [welt, terrain, basisfeld, feld, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
   const flutholz = useMemo(() => treibholz(feld), [feld]);
+  const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
   const { kollision, siedlungsreste } = useMemo(() => {
     const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe));
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
@@ -7749,7 +7818,7 @@ export function RegionsSzene({
       )}
       {beckentiefe && <primitive object={beckentiefe} />}
       {beckendeckel && <primitive object={beckendeckel} />}
-      <Terrain gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
+      <Terrain kameradach={kameradach} gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
                strassen={strassen} strassenmaske={strassenmaske} strassenwuchs={strassenwuchs} bewohnt={bewohnt} wiesenbereich={wiesenbereich}
                becken={beckenStufe} beckenLod0={beckenLod0 || undefined} beckenLive={beckenLive}
                beckenBewuchs={beckenSpielstufen?.bewuchs} wehrwasser={wehrwasser}
@@ -7840,7 +7909,7 @@ export function RegionsSzene({
                    rand={randlicht}
                    hoeheAn={trittflaeche(feld).hoehe} tiefeAn={feld.wasserTiefe} wasser={tierwasser(feld)} kollision={kollision} /></>
       )}
-      <Kamera ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
+      <Kamera kameradach={kameradach} ziel={ref} gier={gier} neigung={neigung} feld={feld} kollision={kollision} kampf={kampfFigur} />
       {WAFFENFEIN && <Waffenlicht />}
       {GESPRAECHSNAH_AN && !KAMERA_MESSLAUF && <Gespraechskamera spieler={ref} versperrt={() => kameraVersperrt(kollision, (x, z) => hoeheAufFlaeche(feld, x, z))} />}
       <EzBaumProbe ziel={ref} lokal={HOF_GRUEN_AN} milbinger={MILBINGERLICHT_AN && !!wiesenbereich} />

@@ -8,6 +8,7 @@
  * nichts selbstleuchtend. Der Schattenpass bleibt unveraendert.
  */
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 
 /** Deckungswechsel um die Blatt-Schwelle zentrieren, damit der Rand nicht mit der Ableitung schrumpft. */
@@ -97,6 +98,7 @@ export function ergaenzeEzLaublicht(material: THREE.Material, matt = false, kuli
     `);
   };
   material.customProgramCacheKey = () => `${programm()}:ez-laublicht-v3${matt ? ':matt' : ''}${kulisse ? ':kulisse' : ''}${kronentiefe ? ':tiefe' : ''}`;
+  mitKameralaub(material);
   material.needsUpdate = true;
 }
 

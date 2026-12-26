@@ -1,0 +1,11 @@
+{
+  "radius": 0.30,
+  "einzug": 15,
+  "rueckkehr": 2.5,
+  "haltezeit": 0.18,
+  "vorsprung": 0.45,
+  "tempo": 12,
+  "schwenk": 0.60,
+  "weitwinkel": 100,
+  "quelle": "Setzungen D1506–D1510 für eine virtuelle Kamera. Radius in m umschließt die Ecken der Nahebene bei 0,2 m, 55° und 16:9 (RegionsSzene). Einzug und Rückkehr in 1/s, Rückkehr aus D781. Haltezeit in s und Vorsprung in m gegen Kantenflattern. Höchsttempo in m/s, Ausweichwinkel in rad. Senkrechter Bildwinkel im Engpass auf 100 Grad begrenzt, um die perspektivische Streckung am Rand zu begrenzen."
+}

@@ -2,6 +2,7 @@
  * Die Halme stehen in Gruppen entlang der Böschung. Die Mitte der Kiesbank
  * bleibt an den stärker ausgespülten Stellen offen. */
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import { uferauswahl } from './ufersicht.js';
 import { mulberry } from './props.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
@@ -77,6 +78,7 @@ export function baueWehrsaum(feld: HoehenFeld, baeche: Bandsatz['baeche'], lod =
   const nahMat = mat.clone();
   wind(mat,false);
   wind(nahMat,true);
+  mitKameralaub(lod ? nahMat : mat);
   const halme: number[][] = [];
   for (const liste of baeche.values()) for (const b of liste) {
     if (!bett.profil(b.ax,b.az)) continue;

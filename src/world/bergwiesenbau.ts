@@ -1,5 +1,6 @@
 /** Netze der Bergwiese (D1461): Rispengras, umgelegtes Altgras und fünf Wiesenblumen in natürlichem Maß. `quer` trägt Richtung und halbe Breite des Halms, damit er als Band zum Blick steht und fern einen Bildpunkt breit bleibt. */
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import { WINDRICHTUNG, type Wiesenart } from './bergwiese.js';
 import { mal, ton, type P3, type Ton } from './netzbau.js';
 import { mulberry } from './wandschaden.js';
@@ -96,6 +97,8 @@ export function wiesenmaterial(zeit: { value: number }): THREE.MeshStandardMater
     reflectedLight.directDiffuse *= 1. + .8 * gegen * gegen;
   #endif`);
   };
-  m.customProgramCacheKey = () => 'bergwiese-1461'; return m;
+  m.customProgramCacheKey = () => 'bergwiese-1461';
+  mitKameralaub(m);
+  return m;
 }
 

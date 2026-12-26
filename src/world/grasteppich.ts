@@ -17,6 +17,7 @@
  *   Streuschicht und Grasbüschel-Props.
  */
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import { hausTest, type WegTest } from './props.js';
 import { istHochrunst } from './hochrunst.js';
 import { torfhuettenKoerper } from './torfhuette.js';
@@ -794,6 +795,8 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   }
 
   if (berg) { const basis = material.customProgramCacheKey; material.customProgramCacheKey = () => basis() + '-bergwiese'; }
+
+  mitKameralaub(material);
 
   // D272: Halmkarten mit Alpha-Test; mit MSAA (Kontur) weiche Kanten über alphaToCoverage.
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }

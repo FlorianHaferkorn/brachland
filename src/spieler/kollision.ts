@@ -55,6 +55,8 @@ export interface Kollisionsfeld {
    * niedrige Mauer. Die Kamera übergeht sie mit `Infinity`: In der Mulde stehen sie so eng, dass ihr Arm sonst springt.
    */
   schiebeRaus(x: number, z: number, fuss?: number): [number, number];
+  /** D1506: Kugel gegen die festen Körper, r bis SPIELER_RADIUS. Bodenhöhe für den Türsturz. */
+  trifftKugel(x: number, y: number, z: number, r: number, boden: number): boolean;
   anzahl: number;
   gebaeude: number;
   /** D789: Lichte Höhe, falls (x, z) unter einem Türsturz liegt — darüber steht Wand. Nur die Kamera fragt. */
@@ -127,6 +129,21 @@ function vonWandAbruecken(x: number, z: number, g: Grundriss): [number, number] 
   return [randX + nx * schub, randZ + nz * schub];
 }
 
+/** Kreis gegen Polygon, Randabstand und Innenlage im selben Umlauf, ohne Ergebnistupel. */
+function trifftWand(x: number, z: number, r2: number, g: Grundriss): boolean {
+  if (x < g.x0 || x > g.x1 || z < g.z0 || z > g.z1) return false;
+  let innen = false;
+  for (let i = 0, j = g.ring.length - 1; i < g.ring.length; j = i++) {
+    const a = g.ring[j], b = g.ring[i], dx = b[0] - a[0], dz = b[1] - a[1];
+    const px = x - a[0], pz = z - a[1], l2 = dx * dx + dz * dz;
+    if (!l2) continue;
+    if ((a[1] > z) !== (b[1] > z) && px < pz * dx / dz) innen = !innen;
+    const t = Math.max(0, Math.min(1, (px * dx + pz * dz) / l2));
+    if ((px - t * dx) ** 2 + (pz - t * dz) ** 2 <= r2) return true;
+  }
+  return innen;
+}
+
 export function baueKollision(
   props: readonly PropInstanz[],
   welt?: Weltdaten, breiteMeter = 0, tiefeMeter = 0,
@@ -193,6 +210,34 @@ export function baueKollision(
     ergaenze,
     get anzahl() { return anzahl; },
     gebaeude: grundrisse.anzahl,
+    trifftKugel(x, y, z, r, boden) {
+      const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
+      const waende = bauten.get(schluessel(ix, iz));
+      if (waende) for (let i = 0; i < waende.length; i++)
+        if (trifftWand(x, z, r * r, waende[i])) return true;
+      for (let i = 0; i < grundrisse.stuerze.length; i++) {
+        const s = grundrisse.stuerze[i], dy = Math.max(0, boden + s.hoehe - y);
+        if (dy <= r && trifftWand(x, z, r * r - dy * dy, s.g)) return true;
+      }
+      for (let j = iz - 1; j <= iz + 1; j++) for (let i = ix - 1; i <= ix + 1; i++) {
+        const liste = raster.get(schluessel(i, j));
+        if (!liste) continue;
+        for (let n = 0; n < liste.length; n++) {
+          const h = liste[n];
+          let dx = x - h.x, dz = z - h.z;
+          if (h.schaft) {
+            const s = h.schaft, t = Math.max(-s.halb, Math.min(s.halb, dx * s.dx + dz * s.dz));
+            dx -= t * s.dx; dz -= t * s.dz;
+          }
+          // Zylinder mit ebener Deckfläche. Über der Kante zählt der räumliche Abstand.
+          const dy = h.oben === undefined ? 0 : Math.max(0, y - h.oben);
+          if (dy > r || Math.abs(dx) > r + h.r || Math.abs(dz) > r + h.r) continue;
+          const reichweite = h.r + (dy === 0 ? r : Math.sqrt(r * r - dy * dy));
+          if (dx * dx + dz * dz <= reichweite * reichweite) return true;
+        }
+      }
+      return false;
+    },
     sturzHoehe(x, z) {
       return grundrisse.stuerze.find(s => vonWandAbruecken(x, z, s.g))?.hoehe ?? null;
     },

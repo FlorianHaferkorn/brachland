@@ -2886,3 +2886,16 @@ export const Bewegung = z.object({
     .refine(t => t.masse.min * t.traglastAnteil >= t.reiterLast - 1e-9, 'das leichteste Tier trägt den Reiter nicht'),
 }).strict().refine(b => b.schleichen.tempo < b.laufen.gehen, 'Geducktes Gehen muss langsamer sein als der Laufschritt');
 export type Bewegung = z.infer<typeof Bewegung>;
+
+/** D1506: Die abgetastete Kugelhülle muss ins vorhandene Wandraster passen (0,35 m). */
+export const KamerafahrtDaten = z.object({
+  radius: z.number().positive().max(0.31),
+  einzug: z.number().positive(),
+  rueckkehr: z.number().positive(),
+  haltezeit: z.number().nonnegative(),
+  vorsprung: z.number().nonnegative(),
+  tempo: z.number().positive(),
+  schwenk: z.number().positive().lt(Math.PI / 2),
+  weitwinkel: z.number().min(55).lt(180),
+  quelle: z.string().min(1),
+}).strict().refine(k => k.einzug > k.rueckkehr, 'Einzug muss schneller als Rückkehr sein');

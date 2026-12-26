@@ -1,6 +1,7 @@
 /** D569. Die Pflanzorte stammen aus dem gebackenen Schilf. Dessen senkrechte
  * Bänder werden durch Halme mit wechselständigen Blättern und Rispen ersetzt. */
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import type { Bauwerk } from './bauwerke.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
@@ -69,6 +70,7 @@ export function baueRoehricht(alt: THREE.Mesh, bau: Bauwerk, feld: HoehenFeld) {
       gl_Position = projectionMatrix * mvPosition;`);
   };
   tiefe.customProgramCacheKey = mat.customProgramCacheKey = ()=>'uferrohr-1';
+  mitKameralaub(mat);
   const typen = new Map<number,THREE.Matrix4[]>();
   const formen = [schilfhalm(false),schilfhalm(true)];
   const halm = new THREE.Object3D();
