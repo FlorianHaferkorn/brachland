@@ -99,6 +99,7 @@ owns: *.ts, *.tsx
 | `ui/ortsEingabe.ts` | D606 · Ortsfenster mit Tastatur und Controller öffnen, bedienen und den Fokus zurückgeben. |
 | `ui/eingabeart.ts` | D831 · Zuletzt benutztes Gerät; Kampfhinweise in Pad- oder Tastaturnamen. |
 | `ui/schrift.ts` | D830 · Schaltet die Schriftprobe `?schrift=linie` ein. |
+| `spiel/lernbogen.ts` | D1544–D1546 · Vorübungen und Gegner an den Stationen, feste Plätze je Tier, ausgeführte Aktionen für die schlanke Anzeige. Nur im Œntal mit `?lernbogen=1`. |
 | `spiel/lehrstrecke.ts` | D604 · Start am Talweg und erster Satz der Magd aus den geprüften Streckendaten. |
 | `spiel/fahlmoos-einstieg.ts` | D611 · Weg zum Torfstadel nach bestätigter Ankunft. |
 | `spiel/fahlmoos-heilweg.ts` | D613 · Hinterauer und Gelege, alter Siegschlüssel bei der Abholung. |
@@ -132,7 +133,7 @@ owns: *.ts, *.tsx
 | `ui/kartenwissen.ts` | D916: Flurkarte und Pegelbuch zeichnen Almweg und Wasserstände in die Karte |
 | `ui/karte.ts` | Zeichnet die Region auf ein Canvas: Biomraster als Grund, Höhenlinien alle 100 m, Wege nach Klasse, Bäche, Gebäude als Punkthaufen. **Biome statt Schummerung**, weil eine Schummerung auf 300 px Handybreite ein grauer Fleck ist. Eingezeichnet wird nur, was der Spieler selbst gefunden hat — besuchte Orte (`spielstand.orte`), gelesene Fundstücke, das verfolgte Auftragsziel |
 | `spiel/team.ts` | `verschiebe(liste, von, nach)` — Teamreihenfolge; `zustandsAnzeige(zustand, narbe)` — Befall/Narbe als Text fürs Menü und die Teamzeile (D244). Eigene Datei für sechs Zeilen, weil die Reihenfolge an **zwei** Stellen steht (Team und `erfahrungRef`, weil die Engine keinen Fortschritt kennt) und beide dieselbe Bewegung machen müssen. Getrennt bewegt, trägt die falsche Kreatur die falsche Erfahrung, und man sieht es erst beim nächsten Stufenaufstieg |
-| `data/schema.ts` | Zod-Schemas für Kreatur, Move, Region, Waffe (`WaffenDaten`, D191), Gegner (`GegnerDaten`, D194), Lehrstrecke (`Strecke`, `LEKTIONEN`, D390 — nur Datum, kein Lader) **plus Elementmatrix** — der Drift-Schutz. `npm run validate` prüft alle Inhalte dagegen **D460:** `Clipmarke.bildrate` (eigene Bildrate gerechneter Clips, Beginn bei 0 s) |
+| `data/schema.ts` | Zod-Schemas für Kreatur, Move, Region, Waffe (`WaffenDaten`, D191), Gegner (`GegnerDaten`, D194), Lehrstrecke (`Strecke`, `LEKTIONEN`, D390, Ergänzung `LernbogenDaten` ab D1544) **plus Elementmatrix** — der Drift-Schutz. `npm run validate` prüft alle Inhalte dagegen **D460:** `Clipmarke.bildrate` (eigene Bildrate gerechneter Clips, Beginn bei 0 s) |
 | `data/inhalte.ts` | Lädt `content/` ins Spiel und macht aus Kreatur + Stufe einen `Kaempfer` der Engine. Prüft die Daten auch im Browser |
 | `spiel/rastschreibung.ts` | D605 · Serialisiert Folgeaufträge hinter einer Rast. Der bestätigte Zustand bleibt bei verspätet eintreffenden Positionssicherungen erhalten. |
 | `spiel/talwandel.ts` | D605 · Bestimmt den einmaligen Rastwechsel nach dem Sieg über den Flussvater. Die Wasserfläche ist davon getrennt. |

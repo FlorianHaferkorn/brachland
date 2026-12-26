@@ -2,7 +2,9 @@
 last-reviewed: 2026-12-26
 shelf-life-days: 180
 ---
-# Was der Weg lehrt (D1525–D1527)
+# Was der Weg lehrt (D1525–D1527, D1544–D1546)
+
+Mit `?lernbogen=1` erhalten fünf der sieben Regeln eine frühere Übung. Die [Gegenüberstellung](#vorübungen-auf-dem-weg-nach-brannburg) enthält die Aufstellungen und die Tasten. Der folgende Befund beschreibt die Vorgabe mit ausgeschaltetem Lernbogen.
 
 **Am Steig kommt die Ausnahme vor der Regel.** Der Keiler durchbricht jede Deckung. Erst an der Furt soll man am Doppelbiss des Wolfs Block und Parade lernen. Auch die erste Rolle und der erste Markengriff stehen im Plan schon unter Angriff. Beim Rasten ist die Folge klarer. Was in der Remise die Marke füllt, verändert nach dem Flussvater das Tal.
 
@@ -58,10 +60,37 @@ Aufträge werden als mögliche Fortsetzungen nach der Lehrstrecke geprüft. Stat
 
 Der [Test](../tests/lernbogen.test.ts) meldet am 26.12.2026 sieben bekannte Fälle. Fünf Lektionen fallen mit der ersten Belastung zusammen (Ausdauer, Rolle, Griff, Block, Parade). Haltung folgt erst am Tor, Schwimmen fehlt. Die Gegenproben verändern nur Kopien im Arbeitsspeicher.
 
-## Drei Vorschläge, nichts davon umgesetzt
+## Drei Vorschläge aus D1525–D1527
 
 Vorrang haben die ersten Kämpfe vor Brannburg. Sie liegen auf dem empfohlenen Weg, während der Wassergang vom Zeitpunkt der Nordprobe abhängt.
 
 1. **Rolle und Reserve vor dem Keiler.** Auf dem freien Talweg einen leichten Hieb und eine seitliche Rolle ausprobieren, an den Höfen beim Fuchs noch genug Kraft für die Rolle lassen. Am Steig zeigt der Rammstoß, wozu die Reserve gut ist.
 2. **Erst die Deckung, dann ihre Grenze.** Das einzelne Schnappen des Fuchses an den Höfen für Block und Parade von unten nutzen. Am Steig versagt die Deckung erstmals. An der Furt muss sie nach dem ersten Biss noch für den zweiten reichen.
 3. **Die Marke zuerst am Kleintier.** Einen befallenen Sporenhahn aus `oental-steig` am Talweg für langsames Nähern und stilles Auflegen nutzen. Am zweiten Keiler kommt das Warten auf die Wunde dazu. Die Remise zeigt, wie die Ladung zurückkommt.
+
+## Vorübungen auf dem Weg nach Brannburg
+
+Stand 26.12.2026, D1544–D1546. [Daten](../content/strecken/weg-nach-brannburg/lernbogen.json) und [Regeln](../src/spiel/lernbogen.ts) ergänzen die acht Stationen nur mit `?lernbogen=1`. Die Vorübungen sind freiwillig. Der [Reihenfolgetest](../tests/lernbogen.test.ts) zählt sie erst nach den Gefahren der jeweiligen Station. „Geschlossen“ bedeutet, dass es vorher einen passenden Versuch gibt. Man kann daran vorbeigehen.
+
+| Regel | Vorher | Mit Schalter |
+|---|---|---|
+| Ausdauer | Erste Lektion am angreifenden Hoffuchs | Geschlossen. Hieb und Rolle am Talweg, Kerbe an der Rollreserve auch am Hof. |
+| Rolle | Erst beim nicht blockbaren Rammstoß am Steig | Geschlossen. Seitlich rollen auf dem freien Talweg. |
+| Block | Erst beim Doppelbiss an der Furt | Geschlossen. Am Talweg die Deckung heben, am Hof ein einzelnes Schnappen von unten abfangen. |
+| Parade | Erst beim Doppelbiss | Geschlossen. Am Hof die Deckung erst kurz vor demselben einzelnen Biss heben. Ein Fehler kann dort Schaden kosten. |
+| Markengriff | Erste Lektion unter Angriff am Steigfuß | Geschlossen. Am Talweg einen befallenen Sporenhahn in Ruhe reinigen. Der zweite Keiler bleibt die erste Lektion zur Wunde im Kampf, die Remise die erste Laderast. |
+| Haltung | Steig vor Tor | Offen. Der Rammstoß kostet weiterhin 36 von 60 Haltungspunkten. Keine der drei Vorübungen stellt einen Haltungsbruch vor. |
+| Schwimmen | Vor der Nordprobe fehlt die Einführung | Offen. Bei hohem Pegel verlangt der Weg zur Tafel Schwimmen. Die drei Vorschläge betreffen den Landweg, die Furt bleibt eine Abwehrstation. |
+
+**Im Spiel.** Mit einem neuen Spielplatz im [lokalen Build auf Port 4189](http://127.0.0.1:4189/?lernbogen=1) beginnen. Ein geladener Stand behält seinen Ort. Am Talweg J für den leichten Hieb, A oder D zusammen mit K für die Rolle, U für die Deckung. Die Tastensymbole verschwinden nach der Ausführung für diesen Durchlauf. In Startblickrichtung ohne Sprint zum Hahn, nahe heran, F drücken und stillhalten. Am Hof dem Fuchs zuwenden und beim Wechsel in den Kampf ↓ und U neu drücken. Für die Parade U erst kurz vor dem Treffer drücken. Am Steig seitlich ausweichen, am Steigfuß beim greifbaren Keiler F drücken. In der Remise rasten. Die frühere freiwillige Reinigung am Kleintier ergänzt D381, die Folge der Kämpfe bleibt erhalten. Ohne Schalter bleiben bereits gespeicherte Taten und Ladung im gewählten Spielstand erhalten.
+
+**Aufstellung.** Die [Probe](../tests/lernbogen-aufstellung.test.ts) nutzt den ausgelieferten Œntal-Bestand und den Nahbereichscode der Szene. Sie prüft die Meldung am Ort, den Wechsel über die Spielaufrufer und die Platzierung in der Kampfwelt. Ohne die Ergänzung meldet der Grundbestand an den sechs Stationsmitten keinen passenden Angriff. Mit Schalter stehen dort der Hoffuchs, je ein Keiler am Steig und am Steigfuß, zwei Füchse an der Halle, der Wolf an der Furt und das Grathorn vor dem ersten Haus. Beide Füchse behalten eigene Kennungen, auch bei einer Niederlage. Gereinigte Tiere bleiben friedlich, getötete kehren nicht zurück. Der Wolf zählt gemäß D396 nicht für „Die Runde“. Der Test prüft Stationen und den ersten Fahrweg, keinen durchgehenden Spielweg oder Sichtkontakt.
+
+**Abstände und Grenzen.** 14 m vom Start in Blickrichtung für den Hahn, 24 m Umkreis für die Übungshinweise, 3 m zwischen den Füchsen und Stufe 1 für die Weltmodelle sind Setzungen. Die Tiere warten an ihren Plätzen, damit die Strecke trotz des freien Wildlaufs verlässlich bleibt. Das Grathorn am Tor unterhalb seines üblichen Höhenbands folgt D390/D396. Die Plätze beziehen ihre Höhe aus der Bodenfläche und bestehen die Prüfung auf Gebäude, Wasser und Hangneigung. Die Rolle behält die bestehende Spielregel mit fester Strecke von 3,8 m in 0,55 s und 24 Ausdauerpunkten ([SPIELERIN](../src/kampf/echtzeit.ts)). Der Test vergleicht den Weg ohne Hindernis mit dieser Vorgabe. Die gleichförmige Bewegung während der Rolle und ihr kurzes Schutzfenster sind bestehende Vereinfachungen für das Ausweichen im Kampf. Es gibt keine neue Bewegungsphysik. Der Griff am Hahn kostet eine der vier anfänglichen Ladungen und dauert 2 s ([Marke](../content/reinigen.json), [Kleintiere](../content/kleintiere.json)). Bild, Bildzeit und Spielgefühl wurden nicht geprüft.
+
+### Geänderte Dateien
+
+- Der Zusatz in `content/strecken/weg-nach-brannburg/lernbogen.json` nutzt `src/data/schema.ts` und `tools/validate.ts`. Die Grundstrecke bleibt unverändert.
+- `src/spiel/lehrstrecke.ts`, `src/spieler/controller.ts` und `src/spiel/lernbogen.ts` liefern Start, Übungen und Plätze. `src/main.tsx`, `src/scenes/RegionsSzene.tsx`, `src/kampf/Kampfplatz.tsx`, `src/kampf/gegnerregister.ts` und `src/spiel/begegnungen.ts` verbinden sie mit der Welt und dem Spielstand. Die Tastensymbole und die Kerbe stehen in `src/ui/SchlankeAnzeige.tsx`.
+- `tests/lernbogen.test.ts` und `tests/lernbogen-aufstellung.test.ts` prüfen Reihenfolge und Ausführung. In `tests/fahlmoos-nordhang-eiprobe.test.ts` und `tests/fahlmoos-ressourcen.test.ts` erhält der eingebundene Spielcode den ausgeschalteten Lernbogen und den verbrauchten Bestand. Die Prüfungen bleiben bestehen.
+- Register in `content/_INDEX.md`, `content/strecken/_INDEX.md`, `src/_INDEX.md`, `tests/_INDEX.md`, `package.json` und `docs/_INDEX.md`. Dieser Bericht steht in `docs/LERNBOGEN.md`.

@@ -3,6 +3,7 @@ import { deepStrictEqual, ok } from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Auftrag, Fragment, GegnerDaten, Ort, Strecke, type Lektion } from '../src/data/schema.js';
+import { baueLernbogen, type Lernbogen } from '../src/spiel/lernbogen.js';
 import { SPIELERIN } from '../src/kampf/echtzeit.js';
 import { talwandelBeiRast } from '../src/spiel/talwandel.js';
 
@@ -13,7 +14,7 @@ const auftraege = readdirSync(new URL('../content/auftraege/', import.meta.url))
 
 type Regel = Lektion | 'fund' | 'schwimmen';
 
-function luecken(stationen: Strecke['stationen']): string[] {
+function luecken(stationen: Strecke['stationen'], vorlauf?: Lernbogen['vorlauf']): string[] {
   const gelernt = new Map<Regel, string>();
   const ersteProbe = new Map<Regel, string>();
   const meldungen: string[] = [];
@@ -37,7 +38,7 @@ function luecken(stationen: Strecke['stationen']): string[] {
       // Ein reinigbares Tier allein verlangt noch keinen Griff.
       if (gegner.reinigen && s.lehrt.includes('reinigen')) pruefe('reinigen', s.id);
     }
-    for (const regel of s.lehrt) {
+    for (const regel of [...s.lehrt, ...(vorlauf?.get(s.id) ?? [])]) {
       if (regel === 'rast' && (!s.zuflucht || Ort.parse(lies('orte/' + s.zuflucht)).art !== 'zuflucht')) continue;
       if (!gelernt.has(regel)) gelernt.set(regel, s.id);
     }
@@ -85,6 +86,23 @@ test('Nur die bekannten Prüfungen ohne frühere Einführung bleiben übrig', ()
   const gefunden = luecken(weg.stationen);
   for (const fall of gefunden) console.log(fall, bekannt[fall] ?? 'NEU – Einführung fehlt oder kommt zu spät.');
   deepStrictEqual(gefunden, Object.keys(bekannt).sort(), 'Neue oder entfallene Lücke im Lernbogen');
+});
+
+test('?lernbogen=1 gibt fünf Regeln Vorlauf, Haltung und Schwimmen bleiben offen', () => {
+  // Hier zählen nur Stations-IDs. Die Ortsumrechnung prüft lernbogen-aufstellung.test.ts.
+  const plan = baueLernbogen(weg.region, ort => ort, '?lernbogen=1');
+  ok(plan);
+  const funde = luecken(weg.stationen, plan.vorlauf);
+  for (const fall of Object.keys(bekannt)) {
+    const [probe] = fall.split(' → ');
+    const [regel] = probe.split(' @ ');
+    const orte = weg.stationen.filter(s => plan.vorlauf.get(s.id)?.some(l => l === regel)).map(s => s.id);
+    console.log('?lernbogen=1', probe, funde.includes(fall) ? 'offen – ' + bekannt[fall] : 'geschlossen durch ' + orte.join(', '));
+  }
+  deepStrictEqual(funde, ['haltung @ steig → tor', 'schwimmen @ was-der-tresen-weiss → fehlt']);
+  const ohneHof = new Map(plan.vorlauf);
+  ohneHof.delete('hof-am-fahrweg');
+  ok(luecken(weg.stationen, ohneHof).includes('parade @ furt → gleichzeitig'));
 });
 
 test('Eine frühere Rolle hilft, eine vorgezogene Schlagfolge fällt auf', () => {

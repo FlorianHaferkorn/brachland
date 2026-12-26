@@ -983,6 +983,18 @@ export const Strecke = z.object({
   .refine(s => new Set(s.stationen.map(x => x.id)).size === s.stationen.length, 'Stations-IDs sind eindeutig');
 export type Strecke = z.infer<typeof Strecke>;
 
+/** D1544: Ergänzungen zum Weg, keine zweite Liste der Kampfgegner. Abstände in Metern. */
+const Voruebung = z.object({ station: z.string().min(1), voruebungen: z.array(Lektion).nonempty() }).strict();
+export const LernbogenDaten = z.object({
+  talweg: Voruebung,
+  hof: Voruebung,
+  ohneAuftrag: z.array(z.string().min(1)),
+  kleintier: z.object({ kreatur: z.string().min(1), vorlaufM: z.number().positive() }).strict(),
+  stufe: z.number().int().min(1).max(40),
+  rudelabstandM: z.number().positive(),
+  uebungsradiusM: z.number().positive(),
+}).strict();
+
 // ------------------------------------------------------------ Gegenstände
 
 /**

@@ -192,6 +192,7 @@ import { baueWeiher } from '../world/weiher.js';
 import { istAus } from './abschalter.js';
 import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
+import type { Lernbogen } from '../spiel/lernbogen.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
@@ -7389,6 +7390,8 @@ export interface RegionsSzeneProps {
   /** D905: Der Regent dieser Region kämpft in Echtzeit (Vorgabe seit D1363). */
   regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
   wildtierOrt?: readonly [number, number];
+  wildplaetze?: readonly { id: string; x: number; z: number }[];
+  beobachteProbe?: Lernbogen['beobachte'];
   /** Begegnung in der Welt (D175): Ausgang melden statt neu aufstellen; seit D417 mit Bericht je Gegner. */
   kampfEnde?: (sieg: boolean, bericht: Kampfbericht) => void;
   kampfAbschluss?: Kampfabschluss;
@@ -7419,7 +7422,7 @@ export function RegionsSzene({
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, beobachteProbe, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
@@ -7902,7 +7905,7 @@ export function RegionsSzene({
       {kampfplatz ? (
         // Unter `Suspense`: Der Keiler lädt sein Modell. Ohne Grenze hielte das die ganze Szene an.
         <Suspense fallback={null}>
-          <Kampfplatz ziel={ref} gier={gier} feld={feld} kollision={kollision}
+          <Kampfplatz wildplaetze={wildplaetze} beobachteProbe={beobachteProbe} ziel={ref} gier={gier} feld={feld} kollision={kollision}
                       ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
                       waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
                       zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} regent={regentengegner} kleidung={kleidung} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
@@ -7911,7 +7914,7 @@ export function RegionsSzene({
                       key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
         </Suspense>
       ) : (
-        <FreieSpieleraktionen lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
+        <FreieSpieleraktionen beobachteProbe={beobachteProbe} lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
           ausdauer={kraft} gesperrt={kampfSperre} figur={kampfFigur} waffenwahl={waffenwahl} waffeWeg={eimer?.waffeWeg} rollenzustand={rollenzustand}
           waffenStufen={waffenStufen} richtung={kampfRichtung}
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden

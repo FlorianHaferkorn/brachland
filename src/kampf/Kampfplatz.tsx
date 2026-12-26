@@ -61,6 +61,7 @@ import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereReg
 import { KAMPFPROBE } from '../spiel/region.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
+import type { Lernbogen } from '../spiel/lernbogen.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
 import { PALETTE } from '../world/palette.js';
 import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
@@ -459,6 +460,8 @@ type PlatzProps = {
   aufstellung?: readonly GegnerArt[];
   /** Aktuelle Position des einzelnen freilaufenden Tieres beim Übergang in den Kampf. */
   wildtierOrt?: readonly [number, number];
+  wildplaetze?: readonly { id: string; x: number; z: number }[];
+  beobachteProbe?: Lernbogen['beobachte'];
   marionette?: boolean;
   /** D898: Der erste Gegner ist ein Verhärteter mit diesen Faktoren. */
   verhaertet?: Pick<Verhaerteter, 'leben' | 'schaden'>;
@@ -502,7 +505,7 @@ type FreieEingabe = () => { vor: number; seit: number; rennen: boolean } | null;
 
 /** Gleiche Spieleraktionen ohne Aufstellung, Ziel, Marke oder Abschluss. */
 export function FreieSpieleraktionen(props: Pick<PlatzProps,
-  'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'waffeWeg' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
+  'beobachteProbe' | 'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'waffeWeg' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
   & { freieEingabe: FreieEingabe }) {
   return <KampfplatzKern {...props} aufstellung={KEINE_GEGNER} leiber={KEINE_LEIBER} rigs={KEINE_RIGS} />;
 }
@@ -779,7 +782,7 @@ const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
 const fuelle = (f: { schlucke: number; staerke: number; nachheilung?: { anteil: number; dauerS: number; schlucke: number } }) =>
   ({ ...neueFlasche(f.schlucke, f.staerke), ...(f.nachheilung ? { nachheilung: { ...f.nachheilung, offen: 0 } } : {}) });
 
-function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, marionette, verhaertet, regent, kleidung, leiber, rigs, onEnde, abschluss,
+function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, wildplaetze, beobachteProbe, marionette, verhaertet, regent, kleidung, leiber, rigs, onEnde, abschluss,
   rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, flasche, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
@@ -1106,7 +1109,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const dt = Math.min(rohDt, 0.1) * ZEITLUPE;
     const jetzt = kampfUhr(dt);
     const stelleGegner = () => {
-      const w = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette);
+      const w = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette, wildplaetze);
       if (ZEICHEN) for (const g of w.gegner) g.werte = mitParadeLohn(mitFolgeAnsage(g.werte), GEGNERBILD.zeichen.paradeOffen);
       if (KAMPFPROBE) for (const g of w.gegner) g.werte = { ...g.werte, kontaktAngriff: true };
       return KAMPFBILD ? mitFestenKoerpern(w) : w;
@@ -1306,6 +1309,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         else if (rl.laufend?.daten.nurImWasser) melde(`${regent.name(e.move)}: raus aus dem Wasser`);
       }
     } else if (los.current) ereignisse = simuliere(w, dt, schiebe);
+    beobachteProbe?.(s, ereignisse);
     if (!warRolle && s.phase === 'rolle') rollen?.verbrauche(rollendruck.current);
     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
     // lässt sie `Spieler` (`ausdauerFremd`).

@@ -336,7 +336,8 @@ owns: *.test.ts
 | `oental-saal.test.ts` | D606 · Wegbeschreibung, Zugang von der Zufahrt und Auftrag vor und nach der Rast prüfen. |
 | `wasserhimmel.test.ts` | D643 · Alle sechs Ansichten und alle Filterstufen mit aktuellem Licht, stabilen Ressourcen und Aufräumen. |
 | `wasserlot.test.ts` | D606 · Uferlinie, Sohlen- und Wattiefe in zwei Armen des Wehrbachs aus der Referenzgeometrie prüfen. |
-| `lernbogen.test.ts` | D1527 · Erste Belastung je Regel gegen die frühere Lektion auf dem Weg nach Brannburg und die anschließenden Aufträge. Bekannte Lücken mit Gründen und Gegenprobe. |
+| `lernbogen-aufstellung.test.ts` | D1546 · Œntal mit `?lernbogen=1`, Fahrweg, Gelände, Nahmeldungen aus der Szene, Spielaufrufer, sechs Aufstellungen, Kosten und Abwehr, getrennte Ausgänge der Füchse und Ausnahme für den Furtwolf. |
+| `lernbogen.test.ts` | D1527 · Erste Belastung je Regel gegen die frühere Lektion auf dem Weg nach Brannburg und die anschließenden Aufträge. Bekannte Lücken mit Gründen und Gegenprobe. D1546 vergleicht Vorgabe und `?lernbogen=1`. |
 | `strecken.test.ts` | 26 Prüfungen (D390). Schema `Strecke`: fünf bis acht Stationen, erste kampffrei, Bild oder Fundstück je Station, Werkzeugweg nennt sein Werkzeug, unbekannte Lektion/Feld abgelehnt; über die echten Dateien: jede Lektion kommt vor, Reihenfolge aus D381 (erster Kampf → Reinigen → Rast → Kampf am Tor), jeder Gegner hat eine Datei in `content/gegner` |
 | `fuehrung.test.ts` | D868–D870 · Platz des Wolfs am Bach und Auslöser der Magd, wer an ihn herantritt, Bursche und Magd gehen wirklich mit. D871–D873: Platzwechsel beim Verlassen der Mulde, Warten auf den Wolf, sein letztes Wegstück. |
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |

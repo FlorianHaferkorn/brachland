@@ -1,19 +1,19 @@
 /** D1511–D1513. Die bestehende Standardbelegung bleibt ohne Schalter erhalten. */
 export const CONTROLLER = typeof location !== 'undefined' && new URLSearchParams(location.search).get('controller') === '1';
 
-/** Beim Neubeginn nur die Bedienhilfen behalten, keine Reise- oder Messadresse. */
+/** Beim Neubeginn Bedienhilfen und Lernbogen behalten, keine Reise- oder Messadresse. */
 export function spielstartAdresse(suche = typeof location === 'undefined' ? '' : location.search): string {
   const alt = new URLSearchParams(suche);
   const neu = new URLSearchParams();
-  for (const name of ['controller', 'aktionsblick']) if (alt.get(name) === '1') neu.set(name, '1');
+  for (const name of ['controller', 'aktionsblick', 'lernbogen']) if (alt.get(name) === '1') neu.set(name, '1');
   return neu.size ? '/?' + neu : '/';
 }
 
-/** Auch mit Bedienhilfen bleibt der Einstieg ein regulärer Spielstart. */
+/** Auch mit Bedienhilfen und Lernbogen bleibt der Einstieg ein regulärer Spielstart. */
 export function istStartsuche(suche: string): boolean {
   if (suche === '' || suche === '?held=editor') return true;
   const p = new URLSearchParams(suche);
   if (!p.size || '?' + p !== suche) return false;
   return [...p].every(([k, v]) => p.getAll(k).length === 1 &&
-    (k === 'held' ? v === 'editor' : (k === 'controller' || k === 'aktionsblick') && v === '1'));
+    (k === 'held' ? v === 'editor' : (k === 'controller' || k === 'aktionsblick' || k === 'lernbogen') && v === '1'));
 }

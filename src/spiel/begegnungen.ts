@@ -37,6 +37,8 @@ export interface Begegnungsrahmen {
   begegnung: string;
   /** Stabile ID eines einzelnen Wildtiers; Lager können nach einer Rast neu besetzt sein. */
   vorkommen?: string;
+  /** Feste Tiere im Rudel, in derselben Reihenfolge wie im Kampfbericht. */
+  plaetze?: readonly { id: string }[];
   region: string;
   zeit: number;
 }
@@ -68,7 +70,7 @@ export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegn
   let nTot = 0, nRein = 0, nSchon = 0;
   for (const g of b.gegner) {
     if (g.ausgang === 'steht') continue;
-    const id = r.vorkommen ?? `${g.kreatur}:${r.begegnung}:${g.platz}:${r.zeit}`;
+    const id = r.plaetze?.[g.platz - 1]?.id ?? r.vorkommen ?? `${g.kreatur}:${r.begegnung}:${g.platz}:${r.zeit}`;
     if (g.ausgang === 'gereinigt') {
       gereinigt.push(id); nRein++;
       // D898: Einen Verhärteten reinigt nur eine Reinkultur, und die ist danach verbraucht.

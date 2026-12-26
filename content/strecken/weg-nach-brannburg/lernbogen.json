@@ -1,0 +1,9 @@
+{
+  "talweg": { "station": "aufbruch", "voruebungen": ["leichter-angriff", "ausdauer", "rolle", "block", "reinigen"] },
+  "hof": { "station": "hof-am-fahrweg", "voruebungen": ["block", "parade"] },
+  "ohneAuftrag": ["furt"],
+  "kleintier": { "kreatur": "sporenhahn", "vorlaufM": 14 },
+  "stufe": 1,
+  "rudelabstandM": 3,
+  "uebungsradiusM": 24
+}

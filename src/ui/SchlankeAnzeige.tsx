@@ -10,13 +10,19 @@ import { schlankeSicht } from './schlankeSicht.js';
 import { vorratProzent, type Vorrat } from './Spielerwerte.js';
 import './SchlankeAnzeige.css';
 
-export function SchlankeAnzeige({ ausdauer, kampf, weltleben, children }: {
+export function SchlankeAnzeige({ ausdauer, kampf, weltleben, lernhilfe, children }: {
+  /** Nur D1544. Leere Zeichenfolge lässt die Kerbe für eine Rolle stehen. */
+  lernhilfe?: { zeichen: () => string | undefined; reserve: number };
   ausdauer: React.RefObject<Ausdauer>;
   kampf?: React.RefObject<KampfStand | null>;
   weltleben?: React.RefObject<Vorrat | null>;
   /** Die Sudflasche. */
   children?: React.ReactNode;
 }) {
+  const hilfe = useRef(lernhilfe);
+  hilfe.current = lernhilfe;
+  const tasten = useRef<HTMLSpanElement>(null);
+  const kerbe = useRef<HTMLSpanElement>(null);
   const huelle = useRef<HTMLElement>(null);
   const leben = useRef<HTMLDivElement>(null);
   const kraft = useRef<HTMLDivElement>(null);
@@ -54,8 +60,15 @@ export function SchlankeAnzeige({ ausdauer, kampf, weltleben, children }: {
         setze(kraft.current, s, s, `${Math.round(s * 100)} Prozent${a.erschoepft ? ', erschöpft' : ''}`);
         kraft.current.dataset.knapp = String(a.erschoepft);
       }
+      const zeichen = hilfe.current?.zeichen();
+      if (tasten.current && kerbe.current && hilfe.current) {
+        if (tasten.current.textContent !== (zeichen ?? '')) tasten.current.textContent = zeichen ?? '';
+        tasten.current.hidden = !zeichen;
+        kerbe.current.hidden = zeichen === undefined || hoechstens <= 0;
+        if (!kerbe.current.hidden) kerbe.current.style.left = (100 * hilfe.current.reserve / hoechstens) + '%';
+      }
       if (huelle.current) {
-        const sicht = schlankeSicht({ leben: l, ausdauer: s, kampf: !!kampf, ruhe });
+        const sicht = zeichen ? 1 : schlankeSicht({ leben: l, ausdauer: s, kampf: !!kampf, ruhe });
         huelle.current.style.opacity = String(sicht);
         huelle.current.dataset.fort = String(sicht === 0);
       }
@@ -67,8 +80,11 @@ export function SchlankeAnzeige({ ausdauer, kampf, weltleben, children }: {
 
   return (
     <section ref={huelle} aria-label="Zustand der Spielfigur" className="schlankwerte">
+      {lernhilfe && <span hidden ref={tasten} />}
       <div ref={leben} role="meter" aria-label="Leben" aria-valuemin={0} aria-valuemax={100} className="schlankwerte-leben"><i /><b /></div>
-      <div ref={kraft} role="meter" aria-label="Ausdauer" aria-valuemin={0} aria-valuemax={100} className="schlankwerte-kraft"><i /><b /></div>
+      <div ref={kraft} role="meter" aria-label="Ausdauer" aria-valuemin={0} aria-valuemax={100} className="schlankwerte-kraft"><i /><b />
+        {lernhilfe && <span hidden ref={kerbe} style={{ width: 1, top: -2, bottom: -2, background: 'currentColor' }} />}
+      </div>
       {children}
     </section>
   );
