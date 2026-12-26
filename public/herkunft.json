@@ -147,6 +147,13 @@
   "quelle": "docs/design/BRACHLAND_Waffenbewegungen_v1.md §11"
  },
  {
+  "datei": "held/held-clips-aufnahmen.glb (D1331, nur ?aufnahmen=1)",
+  "rolle": "Stand, Gang und Lauf der Spielfigur nach echten Aufnahmen, auf dem Skelett von held-clips.glb",
+  "autor": "100STYLE: Ian Mason, Sebastian Starke, Taku Komura (Stand, Gang); Carnegie Mellon University Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, BVH-Fassung von Bruce Hahne (Lauf)",
+  "lizenz": "CC BY 4.0 (100STYLE, bearbeitet); CMU: frei für alle Zwecke, auch in verkauften Produkten, Daten nicht einzeln weiterverkaufen",
+  "quelle": "doi.org/10.1145/3522618, zenodo.org/records/8127870 (Neutral_ID, Neutral_FW); CMU 16_45, 16_46; umgerechnet mit tools/aufnahmeclips.mjs"
+ },
+ {
   "datei": "held/m-waldlaeufer-leicht.glb, held/m-bauer-leicht.glb, held/w-waldlaeufer-leicht.glb, held/w-bauer-leicht.glb",
   "rolle": "Leichte Gestalten für Bewohner (D176)",
   "autor": "Quaternius",

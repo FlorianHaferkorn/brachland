@@ -283,6 +283,11 @@ export interface FeinEingabe {
   halten: boolean;
   /** D957: So viel tiefer (m) steht das Becken, die Füsse bleiben: gebeugte Knie, Gewicht unten. Ohne Angabe wie der Clip. */
   tiefer?: number;
+  /**
+   * D1332: Am Hang trägt nur ein Fuss nahe am Boden das Becken, und die Füsse folgen dem Gelände ohne Nachlauf. Ohne
+   * Angabe wie bisher: Auch das Bein in der Luft zieht das Becken auf seinen tieferen Boden, der Körper stösst je Schritt.
+   */
+  hang?: boolean;
   /** 0…1 — Einstellung für Bewegungsempfindliche skaliert Neigen und Wanken. */
   staerke: number;
   /** Schrittweite gegen den Clip (`gangMischung().weite`), 1 ausserhalb des Gangs. */
@@ -332,7 +337,7 @@ export class Koerperfein {
   private blickG: Feder = neueFeder(); private blickN: Feder = neueFeder();
   private stehen: Feder = neueFeder(); private straff: Feder = neueFeder(); private weite: Feder = neueFeder(1);
   private gierVor = 0; private tempoGlatt: Feder = neueFeder(); private begonnen = false;
-  private becken = 0; private an = 0;
+  private becken = 0; private an = 0; private hangFeder = neueFeder(); private hoehe = { y: 0, v: 0, da: false };
   private schulter = 0; private kopfDreh = 0;
   private aus: FeinAusgabe = { huefte: 0, rollen: 0, nicken: 0 };
   private versaetze: number[] = [];
@@ -417,7 +422,7 @@ export class Koerperfein {
   ruhe(): void {
     this.begonnen = false; this.kette = neueDrehkette(); this.treffer = neueTrefferantwort();
     this.rollen = neueFeder(); this.nicken = neueFeder(); this.blickG = neueFeder(); this.blickN = neueFeder();
-    this.becken = 0; this.an = 0; this.nickVier = 0; this.rollVier = 0; this.standVor = false;
+    this.becken = 0; this.an = 0; this.hangFeder = neueFeder(); this.hoehe.da = false; this.nickVier = 0; this.rollVier = 0; this.standVor = false;
     this.wurzel.position.copy(this.grundP); this.wurzel.quaternion.copy(this.grundQ);
     for (const b of this.beine) { b.halt = neuerStandfuss(); b.versatz = 0; }
   }
@@ -653,7 +658,7 @@ export class Koerperfein {
     const grundY = _v.y, mitte = hoeheAn(_v.x, _v.z);
     const amBoden = e.fuesse && Math.abs(grundY - mitte) < 0.18;
     this.an += ((amBoden ? 1 : 0) - this.an) * Math.min(1, dt * 6);
-    if (this.an < 0.01) { this.an = 0; this.becken = 0; for (const b of beine) { b.versatz = 0; b.halt.fest = false; b.halt.ox = b.halt.oz = 0; } return; }
+    if (this.an < 0.01) { this.an = 0; this.becken = 0; this.hangFeder.x = this.hangFeder.v = 0; this.hoehe.da = false; for (const b of beine) { b.versatz = 0; b.halt.fest = false; b.halt.ox = b.halt.oz = 0; } return; }
     const glatt = Math.min(1, dt * 12), fw = FIGUR.fuss;
     // Schrittweite: Der Fuss wird in Laufrichtung um den Faktor weiter (oder kürzer) von seiner Hüfte weggesetzt, als
     // der Clip es tut — längere Schritte bei höherem Tempo, ohne die Beine schneller zu wirbeln (`gangMischung`).
@@ -682,11 +687,24 @@ export class Koerperfein {
       }
       fuehreStandfuss(b.halt, x, z, hub, dt, fw, amBoden && e.halten);
       const zielV = klemme(hoeheAn(_v.x + b.wx + b.halt.ox, _v.z + b.wz + b.halt.oz) - mitte, -0.6, 0.6);
-      b.versatz += (zielV - b.versatz) * glatt;
-      this.versaetze[i] = b.versatz;
+      b.versatz += (zielV - b.versatz) * (e.hang ? 1 - 2 ** (-dt / fw.hang.fuss) : glatt);
+      this.versaetze[i] = e.hang ? b.versatz * klemme(1 - hub / fw.hang.traegtBis, 0, 1) : b.versatz;
     });
-    this.becken += (beckenSenkung(this.versaetze, 0.35) - this.becken) * glatt;
-    const senk = (this.becken - (e.tiefer ?? 0)) * this.an;
+    const senkZiel = beckenSenkung(this.versaetze, 0.35);
+    if (e.hang) this.becken = federSchritt(this.hangFeder, senkZiel, fw.hang.becken, dt);
+    else { this.becken += (senkZiel - this.becken) * glatt; this.hangFeder.x = this.becken; this.hangFeder.v = 0; }
+    // Unebenheiten federt der Körper ab, eine gleichmässige Steigung nimmt er ohne Rückstand mit (Höhe und Steigrate).
+    let federn = 0;
+    if (e.hang && amBoden && dt > 0) {
+      const h = this.hoehe, k = 2 ** (-dt / fw.hang.koerper);
+      if (!h.da) { h.y = grundY; h.v = 0; h.da = true; }
+      h.y += h.v * dt;
+      const rest = grundY - h.y;
+      h.y += rest * (1 - k * k); h.v += rest * (1 - k) ** 2 / dt;
+      h.y = klemme(h.y, grundY - fw.hang.federMax, grundY + fw.hang.federMax);
+      federn = h.y - grundY;
+    } else this.hoehe.da = false;
+    const senk = (this.becken - (e.tiefer ?? 0) + federn) * this.an;
     figur.position.y = senk;
     figur.updateMatrixWorld(true);
     _vor.set(0, 0, 1).applyQuaternion(figur.getWorldQuaternion(_q));

@@ -185,6 +185,16 @@ for (const hz of [30, 60, 120]) {
   pruefe(`Halt ohne Rücklauf bei ${hz} Hz`, v.x === 0 && v.z === 0);
 }
 
+// D1331: Laufschritt läuft an und aus (nur `?aufnahmen=1`), ohne über das Ziel hinaus.
+for (const hz of [30, 60, 120]) {
+  const l = BEWEGUNG.laufen, v = { x: 0, z: 0 }; let an = 0, aus2 = 0, weg = 0;
+  while (v.z < GEHEN && an < hz) { lenkeSprint(v, 0, GEHEN, 1 / hz, false, l.laufAntritt); an++; }
+  const spitze = v.z;
+  while (v.z > 0 && aus2 < hz) { lenkeSprint(v, 0, 0, 1 / hz, true, l.laufBremsen); weg += v.z / hz; aus2++; }
+  pruefe(`Laufschritt läuft an und aus bei ${hz} Hz`, spitze === GEHEN && v.z === 0 && an / hz < .5 && aus2 / hz < .42 && weg < .85,
+    `${(an / hz).toFixed(2)} s, ${(aus2 / hz).toFixed(2)} s, ${weg.toFixed(2)} m`);
+}
+
 // D942: Umkreisen eines aufgeschalteten Ziels.
 {
   const u = BEWEGUNG.umkreisen, dt = 1 / 60, G = Math.PI / 180;

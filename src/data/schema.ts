@@ -1601,6 +1601,12 @@ export const Figurlaufzeit = z.object({
       clip: z.string().min(1),
       tempo: z.number().positive().max(12).describe('m/s bei Rate 1, Rückfall, wenn die Messung am Clip nichts ergibt'),
     }).strict()).min(2).max(4).refine(s => s.every((x, i) => i === 0 || x.tempo > s[i - 1].tempo), 'Gangarten aufsteigend nach Tempo'),
+    /** D1331: dieselben Gangarten aus echten Aufnahmen (`?aufnahmen=1`). Ein Clip trägt mehrere, verschiedene Doppelschritte. */
+    aufnahmen: z.array(z.object({
+      clip: z.string().min(1),
+      tempo: z.number().positive().max(12).describe('m/s bei Rate 1, Rückfall, wenn die Messung am Clip nichts ergibt'),
+      zyklen: z.number().int().min(1).max(8).describe('Doppelschritte im Clip'),
+    }).strict()).min(2).max(4).refine(s => s.every((x, i) => i === 0 || x.tempo > s[i - 1].tempo), 'Gangarten aufsteigend nach Tempo'),
     /** D461: Sohle der Hauptfigur im Rahmen Knöchel → Ballen (vor) und senkrecht dazu (hoch), für die Messung am Aufstandspunkt. */
     sohle: z.object({
       ferseVor: z.number().min(-0.2).max(0.2), ferseHoch: z.number().min(-0.2).max(0),
@@ -1613,6 +1619,8 @@ export const Figurlaufzeit = z.object({
   fuss: z.object({
     standHoehe: z.number().positive().max(0.2), haltMax: z.number().positive().max(0.3),
     loesen: z.number().positive().max(0.5), neigungMaxGrad: grad(45),
+    /** D1332: Füsse und Becken am Hang (`FeinEingabe.hang`); Halbwertszeiten in s, `traegtBis` in m über dem Boden. */
+    hang: z.object({ fuss: z.number().positive().max(.2), traegtBis: z.number().positive().max(.5), becken: z.number().positive().max(.3), koerper: z.number().positive().max(.3), federMax: z.number().positive().max(.35), warum: z.string().min(1) }).strict(),
   }).strict(),
   neigen: z.object({
     kurve: z.number().min(0).max(1).describe('Anteil der physikalischen Kurvenlage atan(v·ω/g)'),
@@ -2734,6 +2742,10 @@ export const Bewegung = z.object({
     rennen: Tempo,
     sprintAntritt: Tempo,
     sprintBremsen: Tempo,
+    /** D1331: Antritt und Auslaufen des Laufschritts, m/s², nur `?aufnahmen=1`. */
+    laufAntritt: Tempo, laufBremsen: Tempo,
+    /** D1331: grösste Drehung des Körpers in die Laufrichtung, Grad/s. */
+    laufDrehen: z.number().min(120).max(720), laufWarum: z.string().min(1),
     /** Werte, die `?renntempo=` am M1 zulässt; der Standard muss darunter sein. */
     rennenProbe: z.array(Tempo).min(1),
     ...Benannt,
