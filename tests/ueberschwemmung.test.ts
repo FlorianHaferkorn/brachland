@@ -1,10 +1,10 @@
-/** D1366: Die Überschwemmung am Wehr (`?flut=1`, Rohfassung): Fläche, Tier als Pfropf im Verhau, erreichbares Ufer, freie Wege, trübes Wasser. */
+/** D1366, D1367: Die Überschwemmung am Wehr (`?flut=1`): Fläche, Tier als Pfropf im Verhau, erreichbares Ufer, freie Wege, trübes Wasser, Treibholz, Auslauf nach dem Sieg. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1'), configurable: true });
-const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { riegelholz } = await import('../src/world/riegelholz.js');
+const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { treibholz, treibholzSperren, beimTier, endhoehe } = await import('../src/world/treibholz.js'), { FLUTPEGEL, zieheFlutpegel } = await import('../src/world/flutpegel.js');
 const { wehrlager, wehrhoehe, TIEFGANG, WELSGROESSE } = await import('../src/world/wehrlager.js'), { GEHEN_MAX_GRAD } = await import('../src/spieler/klettern.js'), { FLUT_AN } = await import('../src/world/echt.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, plan = becken.plan, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
@@ -24,10 +24,31 @@ test('Der Flussvater schwimmt und steckt als Pfropf vor dem Riegel', () => {
   const [hx] = am(0, 6); assert(Math.abs(hx - plan.damm.linie[0][0]) < 7, `Heck ${Math.abs(hx - plan.damm.linie[0][0]).toFixed(1)} m vor dem Riegel`);
 });
 
-test('Verhau: überragt das Wasser, lässt den Platz des Tiers frei', () => {
-  const g = riegelholz(feld), hoch = g.flatMap(q => q.teile.map(t => t.matrix.elements)).filter(e => Math.abs(e[12] - plan.damm.linie[0][0]) < 6).map(e => e[13] - S);
-  assert(hoch.filter(y => y > 1).length > 60, 'zu wenig Holz über dem Wasser'); assert(Math.max(...hoch) < 6);
-  for (const q of g) for (const { matrix: { elements: e } } of q.teile) { const dx = e[12] - lager.x, dz = e[14] - lager.z, a = dx * cs - dz * sn, l = dx * sn + dz * cs; assert(!(Math.abs(a) < 1.2 && l > -6 && l < 2 && e[13] > S - .3), `Holz im Tier bei ${a.toFixed(1)}/${l.toFixed(1)}`); }
+const holz = treibholz(feld), sperren = treibholzSperren(feld, holz);
+test('Verhau: ganze Stämme mit Wurzeltellern überragen das Wasser und lassen den Platz des Tiers frei', () => {
+  const vorn = plan.damm.linie[0][0], stamm = holz.filter(h => h.art === 'bruch' || h.art === 'moder');
+  assert(stamm.filter(h => Math.abs((h.a[0] + h.b[0]) / 2 - vorn) < 6 && Math.max(h.a[1], h.b[1]) > S + 1).length > 25, 'zu wenig Holz über dem Wasser');
+  assert(holz.filter(h => h.art === 'wurzel').length > 15); assert(Math.max(...holz.map(h => Math.max(h.a[1], h.b[1]))) < S + 6);
+  for (const h of holz.filter(h => !h.weg)) for (const t of [0, .25, .5, .75, 1]) {
+    const x = h.a[0] + (h.b[0] - h.a[0]) * t, z = h.a[2] + (h.b[2] - h.a[2]) * t, dx = x - lager.x, dz = z - lager.z, a = dx * cs - dz * sn, l = dx * sn + dz * cs;
+    assert(!(Math.abs(a) < 1.2 && l > -6 && l < 2), `Holz im Tier bei ${x.toFixed(1)}/${z.toFixed(1)}`);
+  }
+});
+
+test('Treibende Stämme haben auf ihrem Weg Wasser unter sich und meiden das Tier', () => {
+  const wandert = holz.filter(h => h.weg && h.art !== 'wurzel' && h.art !== 'ast'); assert(wandert.length >= 8, `${wandert.length} treiben`);
+  for (const { weg } of wandert) for (let t = 0; t <= 1; t += .05) { const x = weg!.nach[0] + (weg!.von[0] - weg!.nach[0]) * t, z = weg!.nach[1] + (weg!.von[1] - weg!.nach[1]) * t; assert((becken.tiefe(x, z) ?? 0) > .4, `trocken bei ${x.toFixed(0)}/${z.toFixed(0)}`); assert(!beimTier(feld, x, z, .4)); }
+});
+
+test('Nach dem Sieg fällt das Wasser, der alte Bach bleibt, das Holz kommt auf Grund', () => {
+  const nass = () => { let n = 0; for (let x = 930; x < 1087; x += 2) for (let z = 806; z < 985; z += 2) if (feld.wasserTiefe(x, z) > .05) n++; return n * 4; }, voll = nass(), { tiefe } = plan.auslauf!, st = { t: 0 };
+  const [fx, fz] = [lager.x, lager.z], vorher = feld.wasserTiefe(fx, fz);
+  FLUTPEGEL[0] = S; let schritte = 0; while (zieheFlutpegel(st, .1, true, tiefe, plan.auslauf!.dauer)) schritte++;
+  assert(Math.abs(schritte * .1 - plan.auslauf!.dauer) < 1); assert(Math.abs(FLUTPEGEL[1] - tiefe) < 1e-5);
+  const leer = nass(); assert(leer < voll * .4, `${voll} → ${leer} m²`); assert(Math.abs(vorher - feld.wasserTiefe(fx, fz) - tiefe) < .3); assert(feld.wasserTiefe(fx, fz) > 1, 'das Tier läge trocken');
+  let bach = 0; for (let x = 940; x < 1080; x++) for (let z = 806; z < 985; z++) if (feld.wasserTiefe(x, z) > .1) bach++; assert(bach > 200, `Bach ${bach} m²`);
+  for (const h of holz) for (const [p, r] of [[h.a, h.ruht[0]], [h.b, h.ruht[1]]] as const) { const g = boden(p[0], p[2]), y = endhoehe(p[1], becken.gefallen(p[0], p[2]), g, r); assert(y <= p[1] + 1e-6 && (y >= g - .35 || y === p[1] || h.art === 'wurzel'), `Holz unter dem Grund ${(y - g).toFixed(2)}`); }
+  FLUTPEGEL.fill(0); assert.equal(nass(), voll, 'ohne Sieg steht das Wasser wieder');
 });
 
 test('Ufer und Wege: Fundstück trocken, an das Tier und auf beide Seiten kommt man zu Fuss', () => {
@@ -35,9 +56,11 @@ test('Ufer und Wege: Fundstück trocken, an das Tier und auf beide Seiten kommt 
   const X = 900, Z = 760, NX = 300, NZ = 260, h = new Float32Array(NX * NZ), t = new Float32Array(NX * NZ), M = Math.tan(GEHEN_MAX_GRAD * Math.PI / 180), nr = (x: number, z: number) => Math.round(z - Z) * NX + Math.round(x - X);
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { h[j * NX + i] = boden(X + i, Z + j); t[j * NX + i] = feld.wasserTiefe(X + i, Z + j); }
   const da = new Uint8Array(NX * NZ), q = [nr(1140, 884)]; da[q[0]] = 1;
+  // D1367: Verkeilte Stämme sperren; die Figur misst 0,35 m Halbmesser.
+  for (const [x, z, r] of sperren) for (let i = Math.floor(x - r - .35); i <= x + r + .35; i++) for (let j = Math.floor(z - r - .35); j <= z + r + .35; j++) if (Math.hypot(i - x, j - z) < r + .35) da[nr(i, j)] = 2;
   for (let k = 0; k < q.length; k++) { const c = q[k], i = c % NX, j = (c - i) / NX; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, n = v * NX + u; if (u < 0 || v < 0 || u >= NX || v >= NZ || da[n] || t[n] > 1.2 || h[n] - h[c] > M) continue; da[n] = 1; q.push(n); } }
-  for (const [name, x, z] of [['Fund', fx, fz], ['Weg Süd', 1038, 908], ['Weg West', 930, 940], ['Wiese Nord', 1040, 800], ['Schuppen', 1105, 815]] as const) assert(da[nr(x, z)], `${name} nicht erreichbar`);
-  let nah = Infinity; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (da[j * NX + i]) for (let l = -6; l <= 2; l++) { const [a, b] = am(0, l); nah = Math.min(nah, Math.hypot(X + i - a, Z + j - b)); }
+  for (const [name, x, z] of [['Fund', fx, fz], ['Weg Süd', 1038, 908], ['Weg West', 930, 940], ['Wiese Nord', 1040, 800], ['Schuppen', 1105, 815]] as const) assert(da[nr(x, z)] === 1, `${name} nicht erreichbar`);
+  let nah = Infinity; for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) if (da[j * NX + i] === 1) for (let l = -6; l <= 2; l++) { const [a, b] = am(0, l); nah = Math.min(nah, Math.hypot(X + i - a, Z + j - b)); }
   assert(nah < 4.5, `nächster Stand ${nah.toFixed(1)} m neben dem Rumpf`);
 });
 

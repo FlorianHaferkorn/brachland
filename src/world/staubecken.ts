@@ -11,6 +11,7 @@
  * `flutlinie` in `content/regions/oental.json`. Kein three.js.
  */
 import type { baueWehrbett } from './wehrbett.js';
+import { FLUTPEGEL } from './flutpegel.js';
 
 type Ort = readonly [x: number, z: number];
 export interface Beckenplan {
@@ -19,6 +20,8 @@ export interface Beckenplan {
   /** Bis zu diesem x fliesst der Arm mit seinem eigenen Pegel zu. */
   zulauf: { sued: number; nord: number };
   /** D1366: Verhau über dem Riegel und Treibgut auf der Flut. `hoch` über dem Spiegel, `tief` gegen den Strom, beides Meter; `lagen` Stämme je 2,2 m, `treiber` schwimmende Stämme, `saum` Anteil der Uferzellen mit Schwemmgut. */
+  /** D1367: So weit fällt das Wasser nach dem Sieg, in so vielen Sekunden. */
+  auslauf?: { tiefe: number; dauer: number };
   verhau?: { hoch: number; tief: number; lagen: number; treiber: number; saum: number };
   /** D1366: Woher das Wasser kommt, wenn kein Arm mehr sichtbar einläuft; dorthin zeigt der Kopf. */
   einlass?: Ort;
@@ -45,7 +48,7 @@ const EINLAUF = 3;
 export type Wehrprofil = NonNullable<ReturnType<NonNullable<ReturnType<typeof baueWehrbett>>['profil']>> & { becken?: boolean; sturz?: number };
 
 /** `spiegel`: Höhe des gestauten Wassers in Spielmetern; `grund` und `arm`: das Feld und die Bacharme ohne Becken. */
-export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: number, z: number) => number, arm: (x: number, z: number) => Wehrprofil | undefined) {
+export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: number, z: number) => number, arm: (x: number, z: number) => Wehrprofil | undefined, /** D1367: Wassertiefe ohne Becken. */ altTiefe?: (x: number, z: number) => number) {
   const S = spiegel, U = plan.umriss, D = plan.damm, R = plan.rinne, B = plan.bank, W = plan.wende;
   const alle = [...U, ...D.linie], rahmen = [0, 1].map(i => [Math.floor(Math.min(...alle.map(p => p[i]))) - 5, Math.ceil(Math.max(...alle.map(p => p[i]))) + 5]);
 
@@ -171,7 +174,17 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
     return naehe[j * nx + i] > -r - 1.2;
   }
 
+  /** D1367: So viele Meter kann das Wasser hier fallen, bis der alte Bach es wieder trägt; hinter dem Riegel, bis der Überlauf versiegt. */
+  function senkbar(x: number, z: number): number {
+    if (!inRahmen(x, z)) return 0;
+    if (innen(x, z) > 0) { const t = altTiefe?.(x, z) ?? 0; return t > .02 ? Math.max(0, S - grund(x, z) - t) : 99; }
+    const p = arm(x, z); return p ? Math.max(0, armspiegel(x, z, p).pegel - p.pegel) : 0;
+  }
+
   return {
+    senkbar,
+    /** D1367: Um so viel liegt das Wasser hier unter seinem Stand vor dem Sieg. */
+    gefallen: (x: number, z: number) => (plan.auslauf && FLUTPEGEL[1] > 0 ? Math.min(FLUTPEGEL[1], senkbar(x, z)) : 0),
     spiegel: S, plan, hoehe, profil, innen, lokal, riegel, umfasst,
     /** Mündung des Südarms: von dort kommt das Wasser, dorthin zeigt der Kopf. */
     einlass,
@@ -185,20 +198,24 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
      * Die Wasserfläche als Zellen: je Ecke x, z, Tiefe, Drift und Weg längs der Rinne (für die Wellen). Der Zug geht von den Zuläufen zu den Scharten,
      * in der Mitte steht das Wasser fast.
      */
-    zellen(x0: number, z0: number, x1: number, z1: number, schritt: number, boden: (x: number, z: number) => number, schreibe: (x: number, z: number, tiefe: number, vx: number, vz: number, laengs: number, trueb: number) => void) {
+    zellen(x0: number, z0: number, x1: number, z1: number, schritt: number, boden: (x: number, z: number) => number, schreibe: (x: number, z: number, tiefe: number, vx: number, vz: number, laengs: number, trueb: number, stau: number) => void) {
       const a0 = rahmen[0][0], b0 = rahmen[1][0], iA = Math.max(0, Math.floor((x0 - a0) / schritt)), iB = Math.ceil((Math.min(x1, rahmen[0][1]) - a0) / schritt), jA = Math.max(0, Math.floor((z0 - b0) / schritt)), jB = Math.ceil((Math.min(z1, rahmen[1][1]) - b0) / schritt);
       const merke = new Map<number, number>(), t = (i: number, j: number) => { const k = j * 4096 + i; let w = merke.get(k); if (w === undefined) merke.set(k, w = S - boden(a0 + i * schritt, b0 + j * schritt)); return w; };
       for (let j = jA; j < jB; j++) for (let i = iA; i < iB; i++) {
         const cx = a0 + (i + .5) * schritt, cz = b0 + (j + .5) * schritt;
         if (cx < x0 || cx >= x1 || cz < z0 || cz >= z1 || innen(cx, cz) <= 0) continue;
         if (Math.max(t(i, j), t(i + 1, j), t(i, j + 1), t(i + 1, j + 1)) <= 0) continue;
-        for (const [u, v] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { const x = a0 + (i + u) * schritt, z = b0 + (j + v) * schritt, [vx, vz] = drift(x, z); schreibe(x, z, Math.max(.005, t(i + u, j + v)), vx, vz, x * tx + z * tz, trueb(x, z)); }
+        for (const [u, v] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { const x = a0 + (i + u) * schritt, z = b0 + (j + v) * schritt, [vx, vz] = drift(x, z); schreibe(x, z, Math.max(.005, t(i + u, j + v)), vx, vz, x * tx + z * tz, trueb(x, z), stau(x, z)); }
       }
     },
   };
 
   /** D1314: Er wühlt den Grund auf. Klar ist nur, was gerade aus den Armen einläuft; über sechs Meter mischt es sich ein. */
   function trueb(x: number, z: number): number { return plan.einlass ? 1 : Math.min(...[einlass, einlassNord].map(e => weich(.5, 6.5, Math.hypot(x - e[0], z - e[1])))); }
+
+  /** D1367: Vor dem Verhau staut sich, was das Wasser trägt: Schaum, Laub, Rinde. */
+  function stau(x: number, z: number): number { const r = plan.verhau && riegelnah(x, z); return r === undefined ? 0 : weich(-(plan.verhau!.tief + 5), -(plan.verhau!.tief - 1.5), r); }
+  function riegelnah(x: number, z: number): number | undefined { const [a, b] = D.linie, dx = b[0] - a[0], dz = b[1] - a[1]; return ((x - a[0]) * -dz + (z - a[1]) * dx) / Math.hypot(dx, dz); }
 
   function drift(x: number, z: number): Ort {
     let vx = .045, vz = -.02;

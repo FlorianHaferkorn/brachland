@@ -175,6 +175,9 @@ export function lichtungswuchs(dichte: number, hoehe: number, rand: number, hors
  * Grasteppich bauen. `faktor` ist die Qualitätsstufe (`Qualitaet.gras`): Bei 0,5 ist die Zelle
  * √2-mal so gross, also halb so viele Halme.
  */
+/** D1367: Wassertiefe in Metern, bis zu der Halme der überfluteten Wiese über den Spiegel reichen. */
+const FLUTGRAS = .5;
+
 export function baueGrasteppich(
   feld: HoehenFeld, aufWeg: WegTest, faktor = 1,
   halb = TEPPICH_HALB, grundZelle = GRAS_FEIN ? TEPPICH_ZELLE_FEIN : GRAS_ECHT ? TEPPICH_ZELLE_ECHT : TEPPICH_ZELLE,
@@ -194,6 +197,9 @@ export function baueGrasteppich(
   /** D1093: Kronen des Bestands; ohne Raster bleibt die Dichte je Biom. */
   kronen?: BaumRaster | null,
 ): Grasteppich {
+  /** D1367: Die Flut steht auf der Wiese. Bis `FLUTGRAS` Meter ragt das Gras heraus; im alten Bach wuchs vorher schon keines. */
+  const flutwiese = feld.staubecken?.plan.auslauf ? feld.staubecken : undefined;
+  const grastiefe = (x: number, z: number) => { const t = feld.wasserTiefe(x, z); return flutwiese && t > .02 && t < FLUTGRAS && flutwiese.umfasst(x, z, 0) && flutwiese.ohne.wasserTiefe(x, z) <= .02 ? 0 : t; };
   const foto = GRAS_FEIN || nurWiesenbereich;
   const wildwiese = MILBINGERDETAIL_AN && nurWiesenbereich;
   const kontakt = wildwiese ? wiesenbereich?.kontakt : undefined;
@@ -1036,7 +1042,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         ? hoeheAufFlaeche(bodenOhneWeg, x, z) : feld.hoehe(x, z);
       const schutzmaske = ufer || wiesenbild;
       const frei = (!saum || saum.gras > 0) && (!schutzmaske
-        || (biom !== 'wasser' && feld.wasserTiefe(x, z) <= 0.02 && (rain !== undefined || !aufWeg(x, z))));
+        || (biom !== 'wasser' && grastiefe(x, z) <= 0.02 && (rain !== undefined || !aufWeg(x, z))));
       // D285: Mit Foto-Büscheln (`?gras=3`) tragen Siedlungen Hausgärten und Rasen statt kahlem Grund (Dorf-Prüfbild).
       let d = (foto && biom === 'siedlung') ? (nurWiesenbereich ? .86 : .75) : DICHTE[biom] ?? 0;
       let wuchshoehe = HOEHE[biom] ?? 0, hofduerre = 0;
@@ -1081,7 +1087,9 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
         const voll = THREE.MathUtils.smoothstep(uebergang + .5 * (horst - .5), .1, .8);
         d *= voll; wuchshoehe *= .5 + .5 * voll;
       }
-      if (d > 0 && (!frei || (uebergang < 1 ? uebergang <= 0 : gesperrt(x, z, 'streu')) || (!schutzmaske && (feld.wasserTiefe(x, z) > 0.02 || aufWeg(x, z))))) d = 0;
+      if (d > 0 && (!frei || (uebergang < 1 ? uebergang <= 0 : gesperrt(x, z, 'streu')) || (!schutzmaske && (grastiefe(x, z) > 0.02 || aufWeg(x, z))))) d = 0;
+      // D1367: Je tiefer es steht, desto weniger Halme erreichen die Luft.
+      if (flutwiese && d > 0) { const t = feld.wasserTiefe(x, z); if (t > .02) d *= 1 - .75 * THREE.MathUtils.smoothstep(t, .12, FLUTGRAS); }
       let hangsaum = 0, wegabstand = 15, sonnhang = 0;
       if (d > 0) {
         // Hang: ab ~40° kein Halt mehr (wie die Grasbüschel-Props).

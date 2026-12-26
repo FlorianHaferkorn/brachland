@@ -346,18 +346,21 @@ export function baueHoehenfeld(
   }
   if (STAUBECKEN_AN && feld.wehrbett) {
     const bett = feld.wehrbett, tiefe = feld.wasserTiefe, nass = feld.nass, flut = (oental.flutlinie - welt.hoeheMin) * MASSSTAB.ueberhoehung / MASSSTAB.stauchung;
-    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(FLUT_AN && beckenplan.flut) } as unknown as Beckenplan, FLUT_AN ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil), ohne: { ...feld } };
+    const becken = feld.staubecken = { ...baueStaubecken({ ...beckenplan, ...(GROSSER_WELS && beckenplan.gross), ...(FLUT_AN && beckenplan.flut) } as unknown as Beckenplan, FLUT_AN ? beckenplan.flut.spiegel : flut, feld.hoehe, bett.profil, tiefe), ohne: { ...feld } };
     feld.hoehe = becken.hoehe;
     feld.wehrbett = { ...bett, profil: becken.profil, umfasst: (x, z, r) => becken.umfasst(x, z, r) || bett.umfasst(x, z, r) };
     feld.wasserTiefe = (x, z) => {
       const p = becken.umfasst(x, z, 0) ? becken.profil(x, z) : undefined;
       if (!p) return tiefe(x, z);
-      const d = Math.max(0, p.pegel - (p.becken ? becken.hoehe(x, z) : p.boden));
+      const d = Math.max(0, p.pegel - becken.gefallen(x, z) - (p.becken ? becken.hoehe(x, z) : p.boden));
       return p.becken || p.gewicht === 1 ? d : d * p.gewicht + tiefe(x, z) * (1 - p.gewicht);
     };
     feld.nass = (x, z) => {
       const p = becken.umfasst(x, z, 0) ? becken.profil(x, z) : undefined;
-      return p ? (1 - p.einfluss) * nass(x, z) + p.einfluss * (1 - glaetten(Math.min(1, Math.max(0, p.rand) / 1.32))) : nass(x, z);
+      if (!p) return nass(x, z);
+      const saum = 1 - glaetten(Math.min(1, Math.max(0, p.rand) / 1.32));
+      // D1367: Die Flut steht auf der Wiese, nicht im Kiesbett. Der nasse Boden wird nur feucht dunkel; Schlamm und Schmutzlinie zeichnet `nebel.ts`.
+      return FLUT_AN ? Math.max(nass(x, z), .22 * p.einfluss * saum) : (1 - p.einfluss) * nass(x, z) + p.einfluss * saum;
     };
   }
   if (WELTLOOK_AN && (typeof location==='undefined'||new URLSearchParams(location.search).get('bachbett')!=='0')) {

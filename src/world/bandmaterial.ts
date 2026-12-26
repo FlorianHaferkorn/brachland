@@ -13,7 +13,8 @@
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
 import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
-import { WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import { FLUTPEGEL } from './flutpegel.js';
+import { FLUT_AN, WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
@@ -132,6 +133,27 @@ vec3 felswasser(vec3 welt, vec4 block, vec3 lauf, float uhr) {
  * Bei Bächen folgen die kurzen Wellen den Stationen der kartierten Lauflinie.
  * Die Pixelgrundfläche blendet zu feine Wellen vor der Nyquist-Grenze aus.
  */
+/**
+ * D1367: Hochwasser zieht. Die Kräuselung wandert als Ganzes mit dem Strom: Hätte jeder Ort seine eigene Drift, zerrisse das Muster mit der Zeit.
+ * Dazwischen liegen glatte Quellkuppen und lange Fäden.
+ */
+const FLUTZUG = 'vec2(.17,-.075)';
+/** D1367: `bandHash` wiederholt sich alle 50 Gitterpunkte; im feinen Schaum stand das als Kachelmuster auf dem Wasser. */
+const FLUTRAUSCHEN = `float flutHash(vec2 p) { vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float flutRauschen(vec2 p) { p = mat2(.79,.613,-.613,.79)*p; vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(flutHash(i),flutHash(i+vec2(1.,0.)),f.x),mix(flutHash(i+vec2(0.,1.)),flutHash(i+vec2(1.,1.)),f.x),f.y); }
+`;
+/** D1367: Beckenwasser trägt in `uv.x`, wie weit es hier fallen kann, bis der Bach wieder trägt. Hinter dem Riegel versiegt der Überlauf auf den Bachpegel. */
+const FLUTFALL = `  float flutFall = 0.;
+  if (flutPegel[1] > 0.) flutFall = wasserlauf.w < -1.99 ? min(flutPegel[1], uv.x) : wasserlauf.w < -.5 && position.x > 1086. && position.x < 1100. && position.y < flutPegel[0]+.1 ? min(flutPegel[1], max(0., position.y - (position.z < 858. ? 43.24 : 42.42))) : 0.;
+  transformed.y -= flutFall;
+`;
+const FLUTWELLEN = `
+        vec2 mit = wp - ${FLUTZUG}*zeit, zug = normalize(${FLUTZUG}), qzug = vec2(-zug.y,zug.x);
+        float kuppe = smoothstep(.35,.75,bandRauschen(mit*.31+vec2(3.7,1.9)));
+        neigung = (bandGefaelle(mit*.55)*.062 + bandGefaelle(mit*1.9+vec2(5.1,0.))*.062)*gross*(.25+.75*kuppe) + bandGefaelle(mit*5.2-vec2(.3,.2)*zeit)*.044*fein*(.3+.7*kuppe)
+          + qzug*(bandRauschen(vec2(dot(mit,zug)*.22, dot(mit,qzug)*1.7))-.5)*.065*gross;`;
+
 const GEWAESSER_WELLEN = /* glsl */ `
   vec2 wp = vWasserPos.xz;
   float pixel = max(length(dFdx(wp)),length(dFdy(wp)));
@@ -174,7 +196,7 @@ const GEWAESSER_WELLEN = /* glsl */ `
       ${STAUBECKEN_AN ? `// D1314: Im gestauten Wasser gibt es keinen Lauf. Die Flusswellen standen dort als gerade Streifen quer über der Kiesbank; hier kräuselt es sich ohne Richtung.
       if (trueb > .01) {
         vec2 still = bandGefaelle(wp*.85+vec2(.11,.07)*zeit)*.032*gross + bandGefaelle(wp*2.7-vec2(.21,-.17)*zeit)*.0374*fein;
-        neigung = steht ? still : mix(neigung,still,clamp(trueb,0.,1.));
+        neigung = steht ? still : mix(neigung,still,clamp(trueb,0.,1.));${FLUT_AN ? FLUTWELLEN : ''}
       }` : ''}
   } else {
     float windfeld = smoothstep(.27,.75,paket)*(.25+.75*smoothstep(.03,.93,ufer));
@@ -300,6 +322,7 @@ export function baueWasserMaterial(
   const WELLE_X = form === 'weiher' ? '(vWasserPos.z * 0.8 - vWasserPos.x * 0.3)' : 'vBand.x';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.zeit = zeit;
+    if (FLUT_AN) { shader.uniforms.flutPegel = { value: FLUTPEGEL }; shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  vFlut.z = 0.;\n#endif'); }
     // Fallendes Wasser läuft schneller. Derselbe Shader, ein anderer Faktor.
     shader.uniforms.uTempo = { value: fallend ? 4.5 : 1 };
     shader.uniforms.uBodenHimmel = BODEN_HIMMEL.karte;
@@ -318,14 +341,14 @@ export function baueWasserMaterial(
     // interpolieren dieses Attribut im bedeckten Teil des Pixels.
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vBand;\nvarying vec3 vWasserPos;'
-        + (mitFlussachse ? '\nattribute vec4 wasserlauf; centroid varying vec4 vWasserlauf;' : '')
+        + (mitFlussachse ? '\nattribute vec4 wasserlauf; centroid varying vec4 vWasserlauf;' + (FLUT_AN ? ' uniform float flutPegel[2];' : '') : '')
         + (stromschnelle ? '\nattribute float fallsaum; varying float vFallsaum;' : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBand = uv;\n  vWasserPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-        + (mitFlussachse ? '\n vWasserlauf = wasserlauf;' : '')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (FLUT_AN && mitFlussachse ? FLUTFALL : '') + '  vBand = uv;\n  vWasserPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+        + (mitFlussachse ? `\n vWasserlauf = wasserlauf;${FLUT_AN ? ' vWasserlauf.z = max(.0, vWasserlauf.z - flutFall);' : ''}` : '')
         + (stromschnelle ? '\n vFallsaum = fallsaum;' : ''));
 
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (felsaufrufe ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
+      .replace('#include <common>', '#include <common>\n' + (FLUT_AN ? FLUTRAUSCHEN : '') + 'uniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (felsaufrufe ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
 uniform samplerCube uWehrReflex;
 uniform vec3 uWehrMitte;
 uniform float uWehrBereit;
@@ -376,6 +399,7 @@ float wehrAnteil(vec3 p) {
   float torfgraben = step(1.5,gewaesser.w);
   bool kiesarm = gewaesser.w < -.5;
   ${STAUBECKEN_AN ? 'float trueb = clamp(-1.-gewaesser.w,0.,1.); bool steht = trueb > .995;' : ''}
+  ${FLUT_AN ? 'float gewaesserW = gewaesser.w, flutdecke = 0.;' : ''}
   gewaesser.w = clamp(gewaesser.w,0.,1.);
   float tempoWasser = length(gewaesser.xy);` : ''}
   // Dichte .6 aus der Blender-Quelle; die Bandmitte ist nur eine Tiefennaeherung.
@@ -390,7 +414,7 @@ float wehrAnteil(vec3 p) {
     diffuseColor.rgb = mix(vec3(.069,.065,.044),vec3(.014,.045,.041),smoothstep(.07,.82,dicke));
     ${STAUBECKEN_AN ? `// D1314: Aufgewühlter Schluff streut graugrün zurück, der Grund verschwindet nach gut einem halben Meter. In Schlieren zieht klareres Wasser durch.
     trueb *= .78 + .44 * bandRauschen(vWasserPos.xz * .55 + gewaesser.xy * zeit * .3);
-    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.078,.098,.084),clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
+    diffuseColor.rgb = mix(diffuseColor.rgb,${FLUT_AN ? 'mix(vec3(.060,.046,.027),vec3(.034,.027,.017),smoothstep(.2,1.8,dicke))' : 'vec3(.078,.098,.084)'},clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
   }
   diffuseColor.rgb *= mix(vec3(1.0),vec3(1.65,.83,.50),gewaesser.w);
   // Huminsäuren tönen den unteren Durchblick. Am flachen Rand scheint der Torf durch.
@@ -400,6 +424,22 @@ float wehrAnteil(vec3 p) {
   float schaum = smoothstep(.51,.81,wirbel) * smoothstep(.08,.58,ufer) * smoothstep(0.0,1.0,vFallsaum);
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.39,.43,.42),schaum*.63);` : ''}
   diffuseColor.a *= smoothstep(0.0, 0.28, ufer);
+  ${FLUT_AN && mitFlussachse ? `// D1367: Schaumfäden ziehen mit dem Strom. Am Verhau steht der Schaum, voll Laub und Rinde; \`wasserlauf.w\` unter −2 trägt diesen Anteil.
+  if (steht) {
+    vec2 wp = vWasserPos.xz, mit = wp - ${FLUTZUG}*zeit, zug = normalize(${FLUTZUG}), qzug = vec2(-zug.y,zug.x); float stau = clamp(-2.-gewaesserW,0.,1.);
+    // Schlieren: verzogene Züge, in Flocken zerrissen. Am Verhau dreht sich der Schaum in Placken.
+    float zieht = flutRauschen(vec2(dot(mit,zug)*.13, dot(mit,qzug)*1.15 + 2.4*flutRauschen(mit*.21))), nahsicht = 1.-smoothstep(.012,.05,length(fwidth(wp))), flocken = flutRauschen(mit*13.)*.5 + mix(.5,flutRauschen(mit*41.),nahsicht)*.5;
+    float faden = smoothstep(.72,.94,zieht)*smoothstep(.40,.68,flocken)*.50;
+    vec2 dreh = wp + .5*vec2(sin(wp.y*.9+zeit*.11),cos(wp.x*.8-zeit*.09));
+    float placken = flutRauschen(dreh*.62)*.52 + flutRauschen(dreh*2.1)*.28 + flutRauschen(dreh*9.)*.20;
+    float flutschaum = max(faden, smoothstep(.78-.50*stau,.90-.42*stau,placken)*smoothstep(.02,.30,stau)*(.50+.50*mix(.5,flutRauschen(wp*47.),nahsicht))*.80)*smoothstep(.01,.12,dicke);
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.165,.138,.098)*(.85+.3*flutRauschen(wp*2.3)),flutschaum*.85);
+    // Laub und Rindenstücke, fingerlang; einzeln in den Schlieren, dicht im Schaum.
+    float blatt = flutRauschen(mix(mit,wp,step(.3,stau))*vec2(43.,25.)), dichte = max(.55*smoothstep(.58,.82,zieht), smoothstep(.25,.85,stau)*smoothstep(.35,.62,placken));
+    float laub = smoothstep(.94-.20*dichte,.98-.20*dichte,blatt)*step(.02,dichte)*nahsicht;
+    diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.030,.020,.010),vec3(.085,.050,.018),flutRauschen(wp*5.)),laub*.9);
+    flutdecke = clamp(max(flutschaum,laub)*smoothstep(.0,.05,dicke),0.,1.);
+  }` : ''}
   ${mitFlussachse ? `// D1081: Schaum unter den Stufen; so schnell fließt nur stürzendes Wasser.
   if (kiesarm && tempoWasser > 2.4) {
     vec2 lauf = gewaesser.xy / tempoWasser, ort = vec2(dot(vWasserPos.xz, lauf) * 3.1 - zeit * 2.6, dot(vWasserPos.xz, vec2(-lauf.y, lauf.x)) * 8.5);
@@ -513,10 +553,10 @@ ${BACH_ECHT ? `  // D274: Spitzen der Spiegelung weich begrenzen (Reinhard auf d
     float spitze = max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
 ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himmel; dort darf er spiegeln, sonst liest er sich als trockener Kies.
     float amPlatz = step(abs(vWasserPos.x+85.),36.)*step(abs(vWasserPos.z-22.),9.);
-    outgoingLight /= 1.+mix(6.2,1.5,amPlatz)*max(0.,spitze-.075);` : '    outgoingLight /= 1.+6.2*max(0.,spitze-.075);'}
+    outgoingLight /= 1.+mix(6.2,1.5,amPlatz)*max(0.,spitze-.075);` : FLUT_AN ? '    outgoingLight /= 1.+mix(6.2,1.1,trueb)*max(0.,spitze-.075-.15*trueb);' : '    outgoingLight /= 1.+6.2*max(0.,spitze-.075);'}
     float streuung = 1.0-exp(-1.18*dicke);
-    outgoingLight += reflectedLight.indirectDiffuse * streuung * .8;
-    deckung = 1.-(1.-reflexion)*exp(-${STAUBECKEN_AN ? '(.90+8.5*trueb)' : '.90'}*dicke);
+    outgoingLight += reflectedLight.indirectDiffuse * streuung * ${FLUT_AN ? 'mix(.8,.34,trueb)' : '.8'};
+    deckung = 1.-(1.-reflexion)*exp(-${STAUBECKEN_AN ? FLUT_AN ? '(.90+3.6*trueb)' : '(.90+8.5*trueb)' : '.90'}*dicke);${FLUT_AN ? ' deckung = max(deckung, flutdecke*.9);' : ''}
   }` : ''}
   outgoingLight /= max(deckung, 0.0001);
   diffuseColor.a *= ${wehrFall ? 'mix(deckung, 0.79, gischt)' : 'deckung'};
@@ -533,6 +573,14 @@ ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himme
   return material;
 }
 
+/** D1367: Eine Fläche auf dem Beckenspiegel (Attribut `senkbar`) fällt mit dem Wasser. Ohne `?flut=1` bleibt das Material, wie es ist. */
+export function flutfallMaterial<T extends THREE.Material>(m: T): T {
+  if (!FLUT_AN) return m;
+  m.customProgramCacheKey = () => 'flutfall';
+  m.onBeforeCompile = sh => { sh.uniforms.flutPegel = { value: FLUTPEGEL }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float flutPegel[2]; attribute float senkbar;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y -= min(flutPegel[1], senkbar);'); };
+  return m;
+}
+
 /** D1360: So viele Meter unter dem Spiegel liegt der Deckel. Tiefer als das tiefste Wellental am Flussvater (0,27 m), sonst stünde er in der Mulde. */
 export const DECKEL_SINKT = .4;
 /** D1360: Näher am Spiegel schneidet die Nahebene (0,2 m) das Wasser vor dem Auge auf; dann ruht der Deckel, sonst stünde er als dunkle Fläche im Bild. */
@@ -544,9 +592,10 @@ export const DECKEL_AUGE = .4;
  * vom Auge weg, bis er 0,4 m unter dem Spiegel liegt. Einfach abgesenkt sähe man ihn bei flachem Blick durch das klare Wasser am Rand. Von unten ist er nicht da.
  */
 export function baueDeckelMaterial(): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ color: '#232821', fog: false });
+  const m = new THREE.MeshBasicMaterial({ color: FLUT_AN ? '#241c12' : '#232821', fog: false });
   m.customProgramCacheKey = () => 'beckendeckel';
-  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  flutfallMaterial(m); const davor = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, gl) => { davor.call(m, sh, gl); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   float augenhoehe = cameraPosition.y - (modelMatrix * vec4(transformed, 1.)).y;
   gl_Position = augenhoehe < ${DECKEL_AUGE.toFixed(2)} ? vec4(0., 0., 2., 1.) : projectionMatrix * vec4(mvPosition.xyz * (1. + ${DECKEL_SINKT.toFixed(2)} / augenhoehe), 1.);`); };
   return m;

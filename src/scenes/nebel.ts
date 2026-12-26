@@ -19,6 +19,8 @@
  *
  * `?nebel=alt` stellt das alte `smoothstep` zum Vergleich her.
  */
+import { FLUT_AN } from '../world/echt.js';
+import { FLUTPEGEL } from '../world/flutpegel.js';
 import * as THREE from 'three';
 
 /** Höchster Nebelanteil, auch im Unendlichen (vorher 1,0). */
@@ -44,28 +46,54 @@ export function nebelAnteil(tiefe: number, nah: number, fern: number, ueberKamer
 
 let eingehaengt = false;
 
+/** D1367: Weltort für den Flutsaum. Figuren und Tiere (Skelettnetze) bekommen keinen: Sie kommen erst nach der Flut. */
+const FLUTORT = /* glsl */ `
+  vFlut = vec3( ( inverse( viewMatrix ) * mvPosition ).xz, 1.0 );
+  #ifdef USE_SKINNING
+    vFlut.z = 0.0;
+  #endif
+`;
+/**
+ * D1367: Was im Becken steht, trägt den Pegel als Rand: Stamm, Stein, Gras und Boden in gleicher Höhe. Dicht über dem Wasser ist alles nass,
+ * eine Handbreit höher sitzt die dunkle Schmutzlinie vom höchsten Stand. Fällt das Wasser, bleibt darunter der Schlamm stehen.
+ */
+const FLUTRAND = /* glsl */ `
+  if ( vFlut.z > .5 && flutPegel[0] > 0. && vFlut.x > 915. && vFlut.x < 1088. && vFlut.y > 800. && vFlut.y < 990. ) {
+    float flutHoch = vNebelWeltY - flutPegel[0];
+    if ( flutHoch < .5 ) {
+      float flutKante = .21 + .05 * sin( vFlut.x * 1.7 + vFlut.y * .9 ) + .035 * sin( vFlut.x * 5.3 - vFlut.y * 4.1 ), flutKorn = .5 + .25 * sin( vFlut.x * 11. + vNebelWeltY * 17. ) + .25 * sin( vFlut.y * 13. - vNebelWeltY * 9. );
+      float flutSchmutz = 1. - smoothstep( flutKante - .07, flutKante, flutHoch ), flutNass = 1. - smoothstep( .05, .15, flutHoch + flutPegel[1] );
+      float flutLinie = flutSchmutz * smoothstep( flutKante - .17, flutKante - .06, flutHoch ), flutTon = dot( gl_FragColor.rgb, vec3( .3, .59, .11 ) );
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, flutTon * vec3( 1.16, .95, .66 ), flutSchmutz * ( .55 + .25 * flutKorn ) );
+      gl_FragColor.rgb *= 1. - .26 * flutNass - .30 * flutLinie * ( 1. - flutNass );
+    }
+  }
+`;
+
 /** Einmal vor dem ersten Übersetzen eines Materials aufrufen (wie `haengeAgxLookEin`). */
 export function haengeNebelEin(): void {
   if (eingehaengt || ALT) return;
   eingehaengt = true;
   const k = K.toFixed(6);
+  // Das Feld selbst wandert in jedes Material (three.js kopiert nur eigene Objekte und einfache Listen), der Stand steht damit überall zugleich.
+  if (FLUT_AN) for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.flutPegel = { value: FLUTPEGEL };
   THREE.ShaderChunk.fog_pars_vertex = /* glsl */ `
 #ifdef USE_FOG
   varying float vFogDepth;
-  varying float vNebelWeltY;
+  varying float vNebelWeltY;${FLUT_AN ? '\n  varying vec3 vFlut;' : ''}
 #endif
 `;
   THREE.ShaderChunk.fog_vertex = /* glsl */ `
 #ifdef USE_FOG
   vFogDepth = - mvPosition.z;
   vNebelWeltY = ( inverse( viewMatrix ) * mvPosition ).y;
-#endif
+${FLUT_AN ? FLUTORT : ''}#endif
 `;
   THREE.ShaderChunk.fog_pars_fragment = /* glsl */ `
 #ifdef USE_FOG
   uniform vec3 fogColor;
   varying float vFogDepth;
-  varying float vNebelWeltY;
+  varying float vNebelWeltY;${FLUT_AN ? '\n  varying vec3 vFlut;\n  uniform float flutPegel[2];' : ''}
   #ifdef FOG_EXP2
     uniform float fogDensity;
   #else
@@ -84,7 +112,7 @@ export function haengeNebelEin(): void {
     float nebelUeber = max( vNebelWeltY - cameraPosition.y - 8.0, 0.0 );
     fogFactor *= mix( ${OBEN_REST.toFixed(3)}, 1.0, exp( - nebelUeber / ${OBEN_SKALA.toFixed(1)} ) );
   #endif
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+${FLUT_AN ? FLUTRAND : ''}  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif
 `;
 }

@@ -1186,9 +1186,9 @@ export function baueWasserKachel(
   // D1028: ein Spiegel für das ganze Becken, die wirkliche Tiefe je Ecke wie im Wehrbett (`-1`).
   if (becken) {
     const [mx, mz] = kachel.mitte, h = KACHEL / 2;
-    becken.zellen(mx - h, mz - h, mx + h, mz + h, lod === 0 ? .5 : 2, (x, z) => hoeheAufFlaeche(feld, x, z), (x, z, tiefe, vx, vz, laengs, trueb) => {
+    becken.zellen(mx - h, mz - h, mx + h, mz + h, lod === 0 ? .5 : 2, (x, z) => hoeheAufFlaeche(feld, x, z), (x, z, tiefe, vx, vz, laengs, trueb, stau) => {
       // −1 klares Wasser über Kies, −2 trüb (D1314).
-      positionen.push(x, becken.spiegel, z); uvs.push(0, laengs); wasserlauf.push(vx, vz, tiefe, -1 - trueb);
+      positionen.push(x, becken.spiegel, z); uvs.push(becken.plan.auslauf ? becken.senkbar(x, z) : 0, laengs); wasserlauf.push(vx, vz, tiefe, -1 - trueb - stau);
     });
   }
   const netz = fertig(positionen, uvs);
@@ -1205,18 +1205,18 @@ export function baueBeckentiefe(feld: HoehenFeld): THREE.BufferGeometry | null {
 /** D1360: Ab dieser Tiefe und Trübung lässt das Beckenwasser im Mittel 0,4 %, in der klarsten Schliere 1,3 % durch (Deckkraft in `bandmaterial.ts`). Flacher sähe man den Grund, der Gewinn wäre klein. */
 export const DECKEL = { ab: .6, trueb: .95 } as const;
 /** D1360: Der Teil der Wasserfläche, durch den man den Grund nicht sieht. Darunter muss weder Boden noch Fischleib gerechnet werden, siehe `baueDeckelMaterial`. */
-export function baueBeckendeckel(feld: HoehenFeld): THREE.BufferGeometry | null { return beckenflaeche(feld, (tiefe, trueb) => tiefe > DECKEL.ab && trueb > DECKEL.trueb); }
+export function baueBeckendeckel(feld: HoehenFeld, /** D1367 */ ausgelaufen = false): THREE.BufferGeometry | null { const sinkt = ausgelaufen ? feld.staubecken?.plan.auslauf?.tiefe ?? 0 : 0; return beckenflaeche(feld, (tiefe, trueb, senkbar) => tiefe - Math.min(sinkt, senkbar) > DECKEL.ab && trueb > DECKEL.trueb); }
 
 /** Dreiecke auf dem Beckenspiegel, deren drei Ecken `gilt` erfüllen. */
-function beckenflaeche(feld: HoehenFeld, gilt: (tiefe: number, trueb: number) => boolean): THREE.BufferGeometry | null {
+function beckenflaeche(feld: HoehenFeld, gilt: (tiefe: number, trueb: number, senkbar: number) => boolean): THREE.BufferGeometry | null {
   const becken = feld.staubecken; if (!becken) return null;
-  const x = becken.plan.umriss.map(p => p[0]), z = becken.plan.umriss.map(p => p[1]), ecken: number[] = []; let zug: number[] = [], deckt = true;
+  const x = becken.plan.umriss.map(p => p[0]), z = becken.plan.umriss.map(p => p[1]), ecken: number[] = [], senken: number[] = [], faellt = !!becken.plan.auslauf; let zug: number[] = [], mit: number[] = [], deckt = true;
   becken.zellen(Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z), .5, (a, b) => hoeheAufFlaeche(feld, a, b), (a, b, tiefe, _vx, _vz, _laengs, trueb) => {
-    zug.push(a, becken.spiegel, b); deckt &&= gilt(tiefe, trueb);
-    if (zug.length === 9) { if (deckt) ecken.push(...zug); zug = []; deckt = true; }
+    const senkbar = faellt ? becken.senkbar(a, b) : 0; zug.push(a, becken.spiegel, b); mit.push(senkbar); deckt &&= gilt(tiefe, trueb, senkbar);
+    if (zug.length === 9) { if (deckt) { ecken.push(...zug); senken.push(...mit); } zug = []; mit = []; deckt = true; }
   });
   if (!ecken.length) return null;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ecken, 3)); g.computeBoundingSphere(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ecken, 3)); if (faellt) g.setAttribute('senkbar', new THREE.Float32BufferAttribute(senken, 1)); g.computeBoundingSphere(); return g;
 }
 
 /**
