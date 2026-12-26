@@ -10,16 +10,16 @@
  *
  * Abweichung von der Wirklichkeit (D398): Ein Sud schließt keine Wunde in einer Sekunde. Er tut es dem Spiel zuliebe.
  *
- * Im Spiel erst mit `?flasche=1`. Ohne three.js und React.
+ * Vorgabe seit D1363, `?flasche=0` schaltet sie ab. Ohne three.js und React.
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { reicht, ziehe } from './oekonomie.js';
-import { schalterAn } from './region.js';
+import { vorgabeAn } from './region.js';
 import type { Spielstand } from './spielstand.js';
 import type { Tauschzeile } from './tausch.js';
 import { beigabePlaetze } from './techniken.js';
 
-export const FLASCHE_AN = schalterAn('flasche');
+export const FLASCHE_AN = vorgabeAn('flasche');
 /** Lose Schlucke im Beutel: Belohnung vieler Aufträge. */
 export const LOSER_SUD = 'kraeutersud';
 

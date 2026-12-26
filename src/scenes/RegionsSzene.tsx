@@ -7086,7 +7086,7 @@ export interface RegionsSzeneProps {
   kampfAufstellung?: readonly GegnerArt[];
   marionettenkampf?: boolean;
   kampfVerhaertet?: { leben: number; schaden: number };
-  /** D905: Der Regent dieser Region kämpft in Echtzeit (`?regenten=1`). */
+  /** D905: Der Regent dieser Region kämpft in Echtzeit (Vorgabe seit D1363). */
   regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
   wildtierOrt?: readonly [number, number];
   /** Begegnung in der Welt (D175): Ausgang melden statt neu aufstellen; seit D417 mit Bericht je Gegner. */

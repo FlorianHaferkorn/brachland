@@ -10,7 +10,7 @@ Für einen eigenen Build mit installierten Abhängigkeiten `npm run build` ausf�
 
 1. Figur wählen und am Talweg dem Fahrweg an den Höfen vorbei folgen. An der Halle über die Furt zur Magd. Abends ist sie beim Wirtshaus gegenüber der Saalzufahrt.
 2. Am Pfahl mit dem Querholz auf der Terrasse beim Saal rasten. Bei den Bewohnern Aufträge annehmen und nach dem Fund zur Abgabe zurückkehren. Die Karte im Menü zeigt den jeweils nächsten Weg.
-3. Am Westufer südwärts zum Stauwehr. Wer den Flussvater direkt reinigen will, braucht die drei Reinkulturen von der Magd, dem Wart und dem Wirt. Für den Kampf über „Stellen“ lässt sich vor Ort ein Team vorbereiten. Nach einem Sieg bleibt die spätere Reinigung möglich.
+3. Am Westufer südwärts zum Stauwehr. Wer den Flussvater direkt reinigen will, braucht die drei Reinkulturen von der Magd, dem Wart und dem Wirt. „Stellen“ beginnt den Kampf in Echtzeit: Er liegt im Wasser, seine Schläge kündigen sich am Boden an. Getrunken wird mit H. Nach einem Sieg bleibt die spätere Reinigung möglich.
 4. Zum Saal zurückkehren und rasten, damit sich der Wasserstand ändert. Bei einem Speicherfehler auf die Meldung achten und die Rast wiederholen. Zum nächsten Auftrag am Werkstor weitergehen.
 5. Über die Kirche am Nordhang zum Nordrand. „Hinüber ins Fahlmoos“ wählen und die Reise bestätigen. Im Moor über die Straße auf den Wirtschaftsweg nach Norden. An der Gabel den nördlichen Ast zum Torfstadel nehmen.
 6. Bei Hinterauer mit „Die Karte hinter Glas“ beginnen. Für die Eiprobe zwei befallene Myzelmolche mit der Marke reinigen und am Leben lassen. Bei leerer Marke rasten. Die Karte hilft bei knappem Bestand. Sind alle Quellen verloren, kann die Eiprobe unerreichbar sein.
@@ -30,24 +30,7 @@ Für einen eigenen Build mit installierten Abhängigkeiten `npm run build` ausf�
 | Ziel erfassen, Ziel wechseln | L, dann Q oder E |
 | Klinge, Axt, Speer | 1, 2, 3 |
 
-Angriff, Deckung und Rolle funktionieren auch ohne Gegner auf festem Boden. Dieselbe Waffentaste steckt die Waffe wieder weg. Im Menü, beim Schwimmen und beim Reiten bleiben freie Angriffe gesperrt. Auf ebenem Boden verbraucht Sprint keine Ausdauer. Leben gehört zum jeweiligen Echtzeitzustand. Die KP der Mannschaft und der Kräutersud im Rundenkampf sind davon getrennt.
-
-### Optionaler Kampftipp
-
-<details>
-<summary>Die Brutmutter mit der Mannschaft vom Wehr besiegen</summary>
-
-Erprobte Ausgangslage nach der Rast in dieser Reihenfolge
-
-| Kämpfer | Stufe | KP |
-| --- | ---: | ---: |
-| Grathorn | 3 | 135 |
-| Witterfuchs | 26 | 154 |
-| Dickichtbrecher | 20 | 200 |
-
-Zuerst auf Dickichtbrecher wechseln, danach auf Witterfuchs. Viermal Sensorsprung einsetzen. Zurück auf Grathorn wechseln und zweimal Plattenstoß wählen. Nach den automatischen Wechseln mit Sensorsprung und Dickichtsturm abschließen. Für andere Stufen, Reihenfolgen oder verletzte Teams kann der Kampf anders verlaufen.
-
-</details>
+Angriff, Deckung und Rolle funktionieren auch ohne Gegner auf festem Boden. Dieselbe Waffentaste steckt die Waffe wieder weg. Im Menü, beim Schwimmen und beim Reiten bleiben freie Angriffe gesperrt. Auf ebenem Boden verbraucht Sprint keine Ausdauer. Gekämpft wird nur in Echtzeit, auch gegen Regenten. Wunden bleiben bis zur nächsten Rast; unterwegs heilt die Sudflasche mit H, drei Schlucke je Rast. Kleine Tiere kämpfen nicht: ruhig herangehen und mit F die Marke auflegen.
 
 Die Tests und die Grenzen der einzelnen Spielläufe stehen im [Messprotokoll](MESSLAUF.md). Die beiden spielbaren Regionen enthalten provisorische Darstellungen. Weitere Kapitel sind in Arbeit.
 

@@ -1,4 +1,4 @@
-/** Anschluss der Kräuter an die Welt (D907, `?flasche=1`): meldet die Stelle in Griffweite und lässt den Schluck wirken. */
+/** Anschluss der Kräuter an die Welt (D907, Vorgabe seit D1363): meldet die Stelle in Griffweite und lässt den Schluck wirken. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { naechsteStelle, type Stelle } from '../spiel/kraeuter.js';
 import { krautwirkung, type Krautwirkung } from '../spiel/sudflasche.js';

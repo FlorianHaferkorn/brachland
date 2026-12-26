@@ -1,4 +1,4 @@
-/** Anschluss der Kleintiere an die Szene (D901, `?kleintiere=1`): sammelt, was sie als nah meldet, und führt den Griff. */
+/** Anschluss der Kleintiere an die Szene (D901, Vorgabe seit D1363): sammelt, was sie als nah meldet, und führt den Griff. */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { KEINE_ANNAEHERUNG, naehere, type Annaeherung, type Nahtier } from '../spiel/kleintiere.js';
 

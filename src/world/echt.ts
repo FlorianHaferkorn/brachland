@@ -90,17 +90,19 @@ export const HANGWIESE_AN = (WELTLOOK_AN || WEHRUFER_AN) && suche.get('hangwiese
 export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.get('kollaps') !== '0');
 export const WEHRBETT_AN = (WEHRUFER_AN || WELTLOOK_AN) && suche.get('wehrbett') !== '0';
 /**
- * D1361: Der grosse Flussvater im Staubecken als Vorgabe. Noch aus, bis die Leitung die Bildzeit freigibt. Umdrehen heisst: hier `true` und in `vite.config.ts` die
- * Datei `flussvater-fein` aus der Ausnahme des Vorratsspeichers nehmen (`tests/grosserwels.test.ts` prüft beides zusammen). Danach zeigen `?staubecken=0` und
- * `?tierfein=0` den alten Stand. Wolf, Spürfuchs und Molch hängen weiter allein an `?tierfein=1`.
+ * D1361, D1365: Der grosse Flussvater im Staubecken ist Vorgabe (Flo, 26.12.2026). `?staubecken=0` zeigt den alten Bach mit dem alten Tier, `?tierfein=0`
+ * das alte Tier im Becken. In `vite.config.ts` steht die Datei `flussvater-fein` deshalb im Vorratsspeicher (`tests/grosserwels.test.ts` prüft beides zusammen).
+ * Wolf, Spürfuchs und Molch hängen weiter allein an `?tierfein=1`.
  */
-export const WELSVORGABE = false as boolean;
+export const WELSVORGABE = true as boolean;
 /** D1028: Der Flussvater staut beide Bacharme. */
 export const STAUBECKEN_AN = WEHRBETT_AN && (an('staubecken') || WELSVORGABE && suche.get('staubecken') !== '0');
 /** D1361: Feine Fassung des Flussvaters. Ohne Staubecken kommt sie nur mit `?tierfein=1`, im alten Bach bliebe sie sonst zu gross für das Wasser. */
 export const WELSFEIN = an('tierfein') || STAUBECKEN_AN && WELSVORGABE && suche.get('tierfein') !== '0';
 /** D1313: Die feine Fassung im Staubecken ist 15 m lang, Rinne und Kolk sind für sie gegraben. */
 export const GROSSER_WELS = STAUBECKEN_AN && WELSFEIN;
+/** D1366 (`?flut=1`, Rohfassung): Der Flussvater staut nicht einen Teich, sondern den Talboden am Wehr (Flo, 26.12.2026: „alles ist überschwemmt“). */
+export const FLUT_AN = GROSSER_WELS && an('flut');
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
 export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 

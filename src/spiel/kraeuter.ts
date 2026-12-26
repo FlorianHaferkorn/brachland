@@ -9,7 +9,7 @@
  * Abweichung von der Wirklichkeit (D398): Fichtenspitzen gibt es nur im Mai und Juni, und keine Pflanze ist nach zwei
  * Rasten wieder da. Beides zugunsten des Spiels.
  *
- * Im Spiel erst mit `?flasche=1`. Ohne three.js und React.
+ * Vorgabe seit D1363, `?flasche=0` schaltet ab. Ohne three.js und React.
  */
 import SAMMELSTELLEN_ROH from '../../content/sammelstellen.json';
 import { Sammelstellen, type Gegenstand } from '../data/schema.js';

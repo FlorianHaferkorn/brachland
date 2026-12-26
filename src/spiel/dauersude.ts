@@ -8,7 +8,7 @@
  * Mark und Abwurf liegen nicht im Beutel. Sie folgen aus dem Spielstand (wer besiegt, gereinigt, geheilt ist), so gehen
  * sie nicht verloren und zählen auch für Kämpfe von früher. Gespeichert wird nur, was gekocht ist.
  *
- * Abweichung von der Wirklichkeit (D398): Kein Sud macht dauerhaft zäher. Im Spiel erst mit `?flasche=1`.
+ * Abweichung von der Wirklichkeit (D398): Kein Sud macht dauerhaft zäher. Vorgabe seit D1363, `?flasche=0` schaltet ab.
  * Ohne three.js und React.
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
