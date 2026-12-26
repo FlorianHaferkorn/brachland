@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&staubecken=1'), configurable: true });
+Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&staubecken=1&tierfein=0'), configurable: true });
 const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche, baueKachelraster, KACHEL } = await import('../src/world/lod.js');
 const { zerlegeBaender, baueWasserKachel, senkePegel } = await import('../src/world/baender.js'), { wehrlager, wehrhoehe, bauchhoehe, TIEFGANG } = await import('../src/world/wehrlager.js');
 const { uferholzLagen } = await import('../src/world/uferholz.js'), { wehrBaeume, propsWieSzene } = await import('../src/world/szenenprops.js'), { baueTerrain } = await import('../src/world/terrain.js');

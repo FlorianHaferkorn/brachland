@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-Object.defineProperty(globalThis, 'location', { value: new URL(process.argv.includes('--welt') ? 'http://localhost/?weltlook=1' : 'http://localhost/?ziel=stauwehr'), configurable: true });
+Object.defineProperty(globalThis, 'location', { value: new URL(process.argv.includes('--welt') ? 'http://localhost/?weltlook=1&staubecken=0' : 'http://localhost/?ziel=stauwehr&staubecken=0'), configurable: true });
 const { pruefeWehr } = await import('../tools/wehrwald.js');
 const { entpackeWelt } = await import('../src/world/osm.js');
 const { baueHoehenfeld } = await import('../src/world/lod.js');

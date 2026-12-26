@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // `--becken` prüft dieselben Arme mit dem Staubecken dazwischen (D1028).
-Object.defineProperty(globalThis,'location',{value:new URL((process.argv.includes('--welt') ? 'http://localhost/?weltlook=1' : 'http://localhost/?ziel=stauwehr') + (process.argv.includes('--becken') ? '&staubecken=1' : '')),configurable:true});
+Object.defineProperty(globalThis,'location',{value:new URL((process.argv.includes('--welt') ? 'http://localhost/?weltlook=1' : 'http://localhost/?ziel=stauwehr') + (process.argv.includes('--becken') ? '&staubecken=1' : '&staubecken=0')),configurable:true});
 const {entpackeWelt} = await import('../src/world/osm.js');
 const {baueHoehenfeld,baueKachelraster,baueKachelGeometrie,hoeheAufFlaeche} = await import('../src/world/lod.js');
 const {zerlegeBaender,baueWasserKachel,baueWegKachel} = await import('../src/world/baender.js');

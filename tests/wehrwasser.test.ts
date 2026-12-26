@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 
 Object.defineProperty(globalThis, 'location', {
-  value: new URL('http://localhost/?region=oental&weltlook=1'), configurable: true,
+  value: new URL('http://localhost/?region=oental&weltlook=1&staubecken=0'), configurable: true,
 });
 const { Region } = await import('../src/data/schema.js');
 const { entpackeWelt, imPolygon } = await import('../src/world/osm.js');

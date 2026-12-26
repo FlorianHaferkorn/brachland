@@ -4567,9 +4567,20 @@ Alt gegen neu im direkten Wechsel, je drei Läufe, **bei 20-W-Netzteil**; der De
 Gleiches Bild: Uhr angehalten, 32 Ansichten mit und ohne Umbau (Tag, Kampf, nach der Heilung, flach über dem Wasser, unter Wasser, vom Hang, alte Fassung). 30 davon weichen höchstens 1 von 255 ab, eine an 28 Bildpunkten um 2,
 eine vom Hang an 3 Bildpunkten um 2 bis 5.
 
+**Mit umgedrehter Vorgabe** (D1361, 26.12.2026, zusammengeführt mit `1b0e4f5`, keine Tier-Schalter in der Adresse, Deckel ab 0,6 m; **20-W-Netzteil**, je drei Läufe im Wechsel):
+
+| Kamera | heutiges Spiel | neue Vorgabe |
+|---|---:|---:|
+| von vorn | 36,9 / 37,7 / 36,3 | 35,1 / 35,5 / 35,6 |
+| Spielkamera an der Figur | 36,8 / 37,8 / 36,9 | 35,8 / 36,2 / 36,8 |
+| nah am Ufer | 33,9 / 34,7 / 34,1 | 31,3 / 31,3 / 31,4 |
+| Südarm | 35,8 / 35,7 / 35,9 | 36,3 / 36,2 / 36,1 |
+| im Kampf | 36,1 / 36,8 / 37,0 | 35,5 / 35,6 / 36,3 |
+| frei hinter der Figur | 38,0 / 38,4 / 38,1 | 39,1 / 39,0 / 38,6 |
+
 **Verworfen:** Blattkarten nach allen dichten Flächen zeichnen (−0,4 und +0,5 ms), Boden zuletzt (0,3 und 0,9 ms, wie D738), Deckel bis 0,4 m Tiefe (nur 4 % mehr Fläche, der Grund schiene bis 6 % durch).
 
-**Nur mit sichtbarem Unterschied** (nichts davon umgesetzt; 20 W, zwei Läufe, beide Schalter samt Umbau; Auflösung 1.5x nur ein Lauf):
+**Nur mit sichtbarem Unterschied** (nichts davon umgesetzt; 20 W, zwei Läufe, beide Schalter samt Umbau; Auflösung 1.5x am 26.12.2026 am zusammengeführten Stand mit 25,7 / 25,6 / 22,4 / 25,8 ms wiederholt):
 
 | Stufe | von vorn | Spielkamera | nah am Ufer | Südarm |
 |---|---:|---:|---:|---:|
