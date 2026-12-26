@@ -91,7 +91,7 @@ export function legeAnHeldHand(waffe: THREE.Object3D): void {
  * Gemessen wird wie in den Clips: das linke Handgelenk gegen das rechte, im Raum des Modells (Achse +Y = zum Ende).
  * Liegt die linke Hand nicht am Stiel (Rolle, Gang, Treffer) — mehr als `GLEITEN.los` quer zur Achse oder vor der
  * rechten —, bleibt die Waffe, wo die rechte Hand sie hält; dazwischen wird weich übergeblendet. Rückgabe: Verschiebung
- * in Metern des Modells (≤ 0; 0 = rechte Hand an der vorderen Griffstelle).
+ * in Metern des Modells (≤ 0; 0 = rechte Hand an der vorderen Griffstelle). `weite`: andere Grenzen für „gefasst“ (D1327, `GREIFT`).
  */
 /**
  * D429: Bis D429 lag der Ursprung der Axt 8 cm vor dem Stielende (rechte Hand am Ende, Hände vertauscht), seither an
@@ -108,7 +108,7 @@ export const GLEITEN = {
   faeuste: 0.08,
 };
 const _r = new THREE.Vector3(), _l = new THREE.Vector3(), _d = new THREE.Vector3();
-export function gleiteAmStiel(waffe: THREE.Object3D, handR: THREE.Object3D, handL: THREE.Object3D, griffLinks: number): number {
+export function gleiteAmStiel(waffe: THREE.Object3D, handR: THREE.Object3D, handL: THREE.Object3D, griffLinks: number, weite: { fest: number; los: number } = GLEITEN): number {
   const basis = (waffe.userData.gleitBasis ??= waffe.position.clone()) as THREE.Vector3;
   waffe.position.copy(basis);
   handL.updateWorldMatrix(true, false);
@@ -116,7 +116,7 @@ export function gleiteAmStiel(waffe: THREE.Object3D, handR: THREE.Object3D, hand
   waffe.worldToLocal(handR.getWorldPosition(_r));
   waffe.worldToLocal(handL.getWorldPosition(_l));
   const entlang = _l.y - _r.y, quer = Math.hypot(_l.x - _r.x, _l.z - _r.z);
-  const gefasst = Math.min(1, Math.max(0, (GLEITEN.los - quer) / (GLEITEN.los - GLEITEN.fest)))
+  const gefasst = Math.min(1, Math.max(0, (weite.los - quer) / (weite.los - weite.fest)))
     * Math.min(1, Math.max(0, (entlang - GLEITEN.faeuste / 2) / (GLEITEN.faeuste / 2)));
   const t = gefasst * Math.max(GLEITEN.faeuste - griffLinks, Math.min(0, entlang - griffLinks));
   if (t !== 0) {

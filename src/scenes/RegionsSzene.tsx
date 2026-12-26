@@ -170,6 +170,7 @@ import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
 import { WAFFE_AN_HAND, legeAnHeldHand, baueSpeer, gleiteAmStiel, AXT_URSPRUNG_VOR_D429, merkeHalter, haengeWiederAn } from '../kampf/waffenhand.js';
 import { legeFein, WAFFENFEIN } from '../kampf/waffenfein.js';
+import { GREIFT, GRIFF_AN, baueGriff, type Griff } from '../kampf/griff.js';
 import { Waffenlicht } from '../kampf/Waffenlicht.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
@@ -5953,9 +5954,12 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     const r = scene.getObjectByName(HELD_KNOCHEN.hand), l = scene.getObjectByName(HELD_KNOCHEN.handL);
     return r && l ? { r, l } : null;
   }, [scene]);
+  const griffe = useRef<Griff[]>([]);   // D1327: Hände am Stiel, je Waffe
   const gleiteAxt = () => {
+    for (const g of griffe.current) g.loese();
     const links = waffen.axt.userData.griffLinks as number | undefined;
-    if (held && stielHaende && waffen.axt.visible && typeof links === 'number') gleiteAmStiel(waffen.axt, stielHaende.r, stielHaende.l, links);
+    if (held && stielHaende && waffen.axt.visible && typeof links === 'number') gleiteAmStiel(waffen.axt, stielHaende.r, stielHaende.l, links, griffe.current.length ? GREIFT : undefined);
+    for (const g of griffe.current) g.schritt();
   };
   // D178: Aussehen nach Schmiedestufe. Stufe 1/2: Stahl heller und glänzender (geschliffen, gehärtet),
   // Stufe 3: das meisterliche Modell statt des einfachen.
@@ -5982,9 +5986,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D1320/D1323: feine Waffen (`?waffenfein=0` schaltet sie ab), eigene Datei je Stufe — nach den einfachen Modellen, deren Sichtbarkeit sie übernehmen.
     if (!waffenGeladen) return undefined;
     const axt = { hand: held ? 0 : AXT_URSPRUNG_VOR_D429, koerper: AXT_URSPRUNG_VOR_D429 };
+    const eigene = held && GRIFF_AN ? (['klinge', 'axt', 'speer'] as const).flatMap(a => baueGriff(scene, waffen[a], a, `${wahl!.koerper}-${wahl!.kleid}`) ?? []) : [];
+    griffe.current = eigene;
     const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a], a === 'axt' ? axt : undefined));
-    return () => { for (const w of weg) w(); };
-  }, [waffen, waffenStufen, waffenGeladen, held]);
+    return () => { griffe.current = []; for (const g of eigene) g.weg(); for (const w of weg) w(); };
+  }, [waffen, waffenStufen, waffenGeladen, held, scene, wahl]);
   useEffect(() => {
     // D785: nach dem Probe-Abhängen von StrictMode wieder einhängen (`waffenhand.ts`).
     haengeWiederAn(waffen.halter, scene);
@@ -6058,6 +6064,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // Die vorige Wasserpose darf weder den Mixer noch die Inertialisierung im Landpfad beeinflussen.
     schwimmclip?.loesen();
     trage?.loese();
+    for (const g of griffe.current) g.loese();
     if (wasserGruppe.current && wasserHaltung.current.gewicht > 0) {
       wasserGruppe.current.position.set(0, 0, 0);
       wasserGruppe.current.rotation.set(0, 0, 0, 'YXZ');

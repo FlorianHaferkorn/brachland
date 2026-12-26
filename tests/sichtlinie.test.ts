@@ -155,7 +155,8 @@ pruefe('freie Sicht: Gelände bleibt hart', kuerzungSchritt(0, 3, 1 / 60, undefi
   pruefe('nah am Bildrand zählt auch, wenn die Linie zum Ziel frei ist',
     sichtFrei(seite(1), ziel, stamm(1.75, 3, 0.5), ZIEL_RAND) && !klareSicht(seite(1), ziel, stamm(1.75, 3, 0.5)));
   const a = lauf(() => leer, 3); pruefe('freies Feld: bleibt über der rechten Schulter', a.wechsel === 0 && a.zug === 1);
-  const b = lauf(() => rechts, 3); pruefe('Stamm rechts: andere Schulter, ein Wechsel', b.spur.at(-1) === -1 && b.wechsel === 1 && b.zug < -0.98, b.zug.toFixed(3));
+  const b = lauf(() => rechts, 3); pruefe('Stamm rechts: andere Schulter, ein Wechsel', b.spur.at(-1) === W.lagen[1] && b.wechsel === 1 && b.zug < W.lagen[1] + 0.02, b.zug.toFixed(3));
+  pruefe('D1328: links weiter aussen als rechts, der Speer auf dem Rücken bleibt neben dem Gegner', W.lagen[1] <= -1.25);
   pruefe('Wechsel weich', b.sprung <= W.tempo * dt + 1e-9, b.sprung.toFixed(4));
   const c = lauf(() => beide, 3); pruefe('Stämme beiderseits: genau dahinter oder dazwischen', Math.abs(c.spur.at(-1)!) < 1 && c.wechsel === 1, String(c.spur.at(-1)));
   const d = lauf(() => wand, 3); pruefe('nichts frei: bleibt, wo sie ist', d.wechsel === 0 && d.zug === 1);
