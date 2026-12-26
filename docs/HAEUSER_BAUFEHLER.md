@@ -1,20 +1,147 @@
 ---
-last-reviewed: 2026-12-23
+last-reviewed: 2026-12-26
 shelf-life-days: 60
 ---
-# Häuser und Wasser mit Baufehlern (D893, A-62)
+# Häuser und Wasser im Spielstand (A-62)
+
+## Nachzählung am 26.12.2026 · D1496 bis D1500
+
+Das unveränderte [Geometrie-Tor](../tools/geometrie.ts) fand auf Stand `3a31286` in beiden Regionen **keine offenen Häuser ohne Verfall und keine umgedrehten Flächen**. Die älteren 17 und 13 bzw. 8 und 2 aus D893 waren bereits mit D1082 bearbeitet. Der ursprüngliche Befund steht unten als Zeitvergleich. Die zusätzlichen Prüfungen decken kleinere Fehler auf.
+
+| Fehlerart oder Kontrollgröße | Œntal vorher → nachher | Fahlmoos vorher → nachher |
+|---|---:|---:|
+| Gebaute Häuser im Tor | 2.020 → 2.020 | 561 → 561 |
+| Offen ohne Verfall, D893 über 2 % | 0 → 0 | 0 → 0 |
+| Umgedrehte Flächen, Häuser mit Gleichlauf | 0 → 0 | 0 → 0 |
+| Häuser mit offenen Kanten an der Dachuntersicht | 439 → 0 | 137 → 0 |
+| Einzelne offene Kanten dieser Untersichten | 1.187 → 0 | 386 → 0 |
+| Wandspalt zum Dach über 1 mm, Häuser | 751 → 0 | 199 → 0 |
+| Wandprobe ohne Dach darüber, Häuser | 11 → 0 | 4 → 0 |
+| Gebäude schwebend oder bergseitig unter 1,5 m Überstand, D893 | 0 → 0 | 0 → 0 |
+| Häuser mit Luft unter der Wand über 1 mm | 551 → 0 | 96 → 0 |
+| Türen über 0,25 m verschüttet | 11 → 0 | 1 → 0 |
+| Verschüttete EG-Fenster über 0,25 m | 13 in 5 Häusern → 0 | 0 → 0 |
+| Eingänge über 0,45 m über Gelände, einschließlich Treppen und Rampen | 10 → 4 | 0 → 0 |
+| Davon ohne Treppe oder Rampe | 0 → 0 | 0 → 0 |
+| Fenster ohne Laibung | 33.041 von 38.027 → 0 von 37.150 | 8.459 von 9.655 → 0 von 9.414 |
+| Türen und Tore ohne Laibung | 2.155 von 2.183 → 0 von 2.183 | 587 von 593 → 0 von 593 |
+| Nur durch Verfall offen, über 2 %, gleicher korrigierter Prüfpunkt | 326 → 326 | 99 → 99 |
+| Wasserstellen über 0,20 m über Spiegel | 25 → 25 | 51 → 51 |
+
+### Prüfgrundlage und Entscheidungen
+
+- **D1496** · [Lochprobe](../tools/hausmessung.ts) mit 240 Strahlen. Die erste Zählung mit dem alten Startpunkt ergab 327 und 98 Verfallshäuser. Der Schwerpunkt lag bei Garage 1815 nur 0,047 m hinter der Fassadenebene, also in der neuen Fensterlaibung. Bei unter 0,25 m Abstand sucht das Tor weiter innen einen Punkt (Setzung für intaktes Glas bis 0,23 m, D335). Damit wechselt 1815 im Œntal unter und 275 im Fahlmoos über die Schwelle. Auf beiden Bauständen mit demselben Verfahren sind die Hausnummern je Region identisch.
+- **D1497** · [Walm und Flügel](../src/world/winkeldach.ts) bis an die Unterseite schließen. Die Höhen folgen den Ebenen von Traufe, Grat, Kehle und First. Die innere Stirn reicht bei schrägen Wänden bis zur Wandlinie. Der Dachüberstand allein konnte die Strahlen abfangen. Die senkrechte Zusatzprobe prüft im heilen Netz 2.007 und 558 Häuser mit Dachaufmaß, längs der Wände höchstens alle 0,25 m. Größter vorheriger Spalt 3,57 m und 1,95 m. Die Kantenbilanz zählt fehlende Gegenkanten an der Untersicht. Frei endende Leisten und Blätter gehören nicht zur Hülle. Alle Werte der Tabelle sind getrennte Befunde und können dasselbe Haus betreffen. Darunter fällt bei Haus 508 ein verbliebener Dachbruch nur im alten Vergleichslauf. Im Spiel bleibt der Bruch.
+- **D1498** · [Fundament](../src/world/lod.ts) bis zum tiefsten Schnitt der Wand mit den Geländedreiecken der Stufen 0–3. Fußboden und Traufe werden dafür nicht angehoben. Die zusätzliche Sitzprobe erfasst 1.868 und 512 Häuser mit gemeldeten Aufständen. Die größte lokale Luft betrug 0,202 m und 0,041 m. Eingänge erhalten bevorzugt eine freie Wand, sonst eine örtlich angepasste Schwelle. Die verbleibenden hohen Eingänge haben Rampen (285, 685) oder Treppen (1819, 1871). Grenzen für Überdeckung und Antritt nach D740. Das prüft geometrische Auflage, weder Tragfähigkeit des Baugrunds noch Begehbarkeit.
+- **D1499** · [Öffnungen](../src/world/terrain.ts) mit durchgehenden Laibungen in der dauerhaften Hülle. Glas üblicherweise 0,18 m (D296), Türblatt 0,14 m wie im Detailbau, Tennentor 0,10 m zurück (Setzung für die Schlupftür). Der [Prüfer](../tools/laibungen.ts) schneidet die Laibungen 0,07 m hinter der Wand. Die Vorherzählung enthält auch die vormals aufgesetzten 310 und 81 Tennentore. Verdeckte Fensterachsen im Türblatt, ungeeignete Achsabstände und erdberührte Fensterstellen entfallen. Grundrisse, Hausmaße und Materialpalette bleiben vorgegeben. Die Aufmaße von Wirtshaus 1716, Putzhaus 507 an der Hofzufahrt und Torfstadel 2 sind im JSON-Vergleich unverändert.
+- **D1500** · `npm run geometrie` prüft beide Regionen mit und ohne Verfall. Ab einem freien Strahl im heilen Standardhaus, einer offenen Untersichtkante, falschem Umlauf oder fehlender Laibung blockiert das Tor. Für Sonderformen ohne Dachaufmaß gilt die bisherige Strahlgrenze, etwa für den offenen Durchgang Hochrunst. Prüfsetzungen sind 1 mm Anschlusstoleranz und 0,2 mm an Float32-Dreieckskanten. `npm run geometrie -- fahlmoos --liste .cache/fahlmoos.json` schreibt auch die Gruppen `verfall`, `verfallBisZweiProzent` und `wasser`. Nur Wasser hat einen [Bestand](../tools/geometrie-bestand.json). Keine Aussage zu Bildwirkung oder Bildzeit.
+
+### Fünf Stellen im Spiel
+
+Adresse an die lokale Spieladresse anhängen. Die Standorte sind aus Türmitte und Außennormale berechnet und auf ganze Meter bzw. Grad gerundet. Die Blickrichtung folgt der Spielsteuerung. Mit W/A/S/D gehen und mit der Maus umsehen. Der vorhandene Zusatz `&weltverfall=0&hausheil=1` zeigt den heilen Vergleich.
+
+| Region und Haus | Tür x, z in m | Adresse mit Standpunkt und Blickwinkel | Prüfpunkt |
+|---|---|---|---|
+| Œntal 1835 | 1804, −853 | `?region=oental&absetzen=1800,-857,-133` | Walmdach und Stirnwand, vormals bis 3,57 m Spalt |
+| Œntal 1057 | 1480, −705 | `?region=oental&absetzen=1486,-702,60` | Inneres Flügelende und schräge Wand |
+| Œntal 1871 | 367, −487 | `?region=oental&absetzen=362,-485,-71` | Tür am Hang, Stufen und Sockel |
+| Fahlmoos 45 | 1440, −1340 | `?region=fahlmoos&absetzen=1446,-1341,99` | Walm, Laibungen und Glas |
+| Fahlmoos 434 | 1951, 1886 | `?region=fahlmoos&absetzen=1953,1880,161` | Zuvor verschüttete Schwelle |
+
+### Wasserstellen, unverändert
+
+W4 gruppiert Bachpunkte in 40-m-Rasterzellen. Die Liste nennt je Zelle den höchsten Befund, Lage auf ganze Meter gerundet. W4 prüft den Abstand zum Spiegel und belegt keine Berührung mit einer Hauswand. Im Œntal fehlt schon vor der Arbeit eine der 26 Bestandsstellen, Zelle `27:21:bach` um 1080/840 m mit früher 0,2765 m. Sie bleibt im Bestand. Im Fahlmoos sind alle 51 vorhanden.
+
+| Region | Raster x/z | x, z in m | Über Spiegel in m |
+|---|---|---|---:|
+| Œntal | 17/30 | 668, 1210 | 0,5053 |
+| Œntal | 15/37 | 593, 1480 | 0,3635 |
+| Œntal | 37/22 | 1483, 874 | 0,3563 |
+| Œntal | 45/-12 | 1819, -476 | 0,3555 |
+| Œntal | 26/22 | 1026, 894 | 0,3543 |
+| Œntal | 49/24 | 1953, 968 | 0,3504 |
+| Œntal | -41/24 | -1652, 959 | 0,3425 |
+| Œntal | -42/17 | -1694, 695 | 0,3065 |
+| Œntal | 26/-2 | 1037, -99 | 0,3016 |
+| Œntal | 40/-8 | 1611, -330 | 0,2777 |
+| Œntal | 44/24 | 1776, 979 | 0,2765 |
+| Œntal | 5/-34 | 192, -1365 | 0,2695 |
+| Œntal | 19/28 | 748, 1115 | 0,2555 |
+| Œntal | 21/-4 | 859, -142 | 0,2541 |
+| Œntal | 23/25 | 917, 988 | 0,2518 |
+| Œntal | 35/-5 | 1393, -193 | 0,2476 |
+| Œntal | 41/-9 | 1642, -349 | 0,2474 |
+| Œntal | 45/24 | 1807, 968 | 0,2471 |
+| Œntal | 22/-4 | 861, -142 | 0,2469 |
+| Œntal | 14/-43 | 544, -1732 | 0,2407 |
+| Œntal | 35/21 | 1393, 852 | 0,2378 |
+| Œntal | 15/-37 | 596, -1490 | 0,2242 |
+| Œntal | -43/5 | -1724, 193 | 0,2192 |
+| Œntal | 39/-7 | 1561, -298 | 0,2164 |
+| Œntal | 41/5 | 1647, 217 | 0,2015 |
+| Fahlmoos | -11/-8 | -456, -330 | 0,4007 |
+| Fahlmoos | 35/43 | 1382, 1700 | 0,3548 |
+| Fahlmoos | 47/39 | 1868, 1543 | 0,3362 |
+| Fahlmoos | 1/-27 | 26, -1084 | 0,3222 |
+| Fahlmoos | -3/-34 | -130, -1366 | 0,3184 |
+| Fahlmoos | -12/0 | -462, -4 | 0,3141 |
+| Fahlmoos | 27/12 | 1072, 496 | 0,3050 |
+| Fahlmoos | 42/36 | 1662, 1439 | 0,2843 |
+| Fahlmoos | -7/-44 | -284, -1764 | 0,2843 |
+| Fahlmoos | 45/38 | 1808, 1522 | 0,2791 |
+| Fahlmoos | -11/-7 | -454, -276 | 0,2759 |
+| Fahlmoos | 14/-21 | 541, -834 | 0,2664 |
+| Fahlmoos | 35/42 | 1383, 1700 | 0,2655 |
+| Fahlmoos | -17/-8 | -687, -337 | 0,2636 |
+| Fahlmoos | 38/-31 | 1516, -1240 | 0,2584 |
+| Fahlmoos | 12/21 | 472, 832 | 0,2544 |
+| Fahlmoos | 21/15 | 843, 580 | 0,2537 |
+| Fahlmoos | -4/-32 | -171, -1282 | 0,2519 |
+| Fahlmoos | 40/39 | 1610, 1574 | 0,2490 |
+| Fahlmoos | -3/-30 | -107, -1198 | 0,2442 |
+| Fahlmoos | 25/13 | 1000, 506 | 0,2295 |
+| Fahlmoos | -12/-9 | -494, -341 | 0,2271 |
+| Fahlmoos | 45/8 | 1795, 328 | 0,2251 |
+| Fahlmoos | -4/-34 | -160, -1344 | 0,2246 |
+| Fahlmoos | 46/42 | 1858, 1696 | 0,2232 |
+| Fahlmoos | 37/42 | 1477, 1678 | 0,2216 |
+| Fahlmoos | 22/46 | 887, 1836 | 0,2181 |
+| Fahlmoos | 21/14 | 843, 580 | 0,2175 |
+| Fahlmoos | 9/22 | 345, 875 | 0,2171 |
+| Fahlmoos | 47/9 | 1867, 350 | 0,2154 |
+| Fahlmoos | -13/-25 | -522, -1019 | 0,2130 |
+| Fahlmoos | -36/7 | -1422, 299 | 0,2122 |
+| Fahlmoos | 41/8 | 1650, 308 | 0,2117 |
+| Fahlmoos | 17/16 | 696, 632 | 0,2115 |
+| Fahlmoos | 22/14 | 889, 560 | 0,2109 |
+| Fahlmoos | 41/38 | 1630, 1504 | 0,2108 |
+| Fahlmoos | -35/5 | -1415, 199 | 0,2106 |
+| Fahlmoos | 24/45 | 967, 1809 | 0,2101 |
+| Fahlmoos | -49/-7 | -1952, -288 | 0,2091 |
+| Fahlmoos | -7/-45 | -277, -1795 | 0,2076 |
+| Fahlmoos | 44/-28 | 1756, -1105 | 0,2074 |
+| Fahlmoos | -5/-39 | -212, -1574 | 0,2067 |
+| Fahlmoos | 13/-21 | 540, -834 | 0,2065 |
+| Fahlmoos | 23/14 | 916, 541 | 0,2062 |
+| Fahlmoos | 36/43 | 1422, 1701 | 0,2053 |
+| Fahlmoos | 43/35 | 1712, 1408 | 0,2047 |
+| Fahlmoos | -1/-29 | -31, -1157 | 0,2042 |
+| Fahlmoos | 42/8 | 1662, 318 | 0,2037 |
+| Fahlmoos | 39/8 | 1570, 330 | 0,2020 |
+| Fahlmoos | -36/9 | -1444, 350 | 0,2012 |
+| Fahlmoos | 20/15 | 808, 580 | 0,2010 |
+
+## Historischer Erstbefund D893
 
 Gemessen am 23.12.2026 am Spielstand (`npm run geometrie -- <region>`), Stand 5cf18d3. Nummer = Stelle in `welt.gebaeude`,
 Lage in Spielmetern. „Ohne Verfall“ ist dasselbe Haus mit `weltverfall=0`: Ist es auch dort offen, liegt es nicht am Verfall.
 Verfallene Häuser stehen hier nicht. Alle auffälligen Häuser samt Verfall schreibt `npm run geometrie -- oental --liste datei.json`.
 
-Wer einen Fehler behebt, trägt ihn mit `npm run geometrie -- <region> --bestand` aus.
-
-## Œntal
+### Œntal
 
 Offen über 2 %: 327 Häuser, davon 310 nur durch Verfall.
 
-### Loch auch ohne Verfall (17)
+#### Loch auch ohne Verfall (17)
 
 | Haus | Art | Lage | offen im Spiel | offen ohne Verfall |
 |---|---|---|---|---|
@@ -36,23 +163,23 @@ Offen über 2 %: 327 Häuser, davon 310 nur durch Verfall.
 | 981 | yes | 1739, -453 | 2,1 % | 2,1 % |
 | 1314 | yes | 1862, -644 | 2,1 % | 2,1 % |
 
-### Umgedrehte Flächen (13)
+#### Umgedrehte Flächen (13)
 
 1069 (yes, 1615/-748, 1 Kanten), 987 (yes, 1671/-514, 4 Kanten), 1523 (yes, 1881/-1404, 8 Kanten), 390 (yes, 646/-426, 4 Kanten), 1290 (house, 1936/-771, 4 Kanten), 1791 (yes, 1175/413, 4 Kanten), 102 (church, -284/-1784, 6 Kanten), 359 (yes, 918/-679, 1 Kanten), 506 (yes, 1368/390, 8 Kanten), 512 (yes, 1403/464, 1 Kanten), 954 (yes, 1512/-436, 4 Kanten), 1223 (yes, 1532/-949, 1 Kanten), 1293 (apartments, 1858/-833, 4 Kanten).
 
-### Sockel mehr als 0,3 m neben dem Boden
+#### Sockel mehr als 0,3 m neben dem Boden
 
 Haus 444: 0.38 m.
 
-### Wasser mehr als 0,2 m über seinem Spiegel (26 Stellen)
+#### Wasser mehr als 0,2 m über seinem Spiegel (26 Stellen)
 
 Die zehn höchsten, Lage auf 40 m genau: 680/1200 (0.51 m), 600/1480 (0.36 m), 1480/880 (0.36 m), 1800/-480 (0.36 m), 1040/880 (0.35 m), 1960/960 (0.35 m), -1640/960 (0.34 m), -1680/680 (0.31 m), 1040/-80 (0.30 m), 1600/-320 (0.28 m). Ob das gewollte Strömung oder ein Fehler ist, ist nicht geklärt.
 
-## Fahlmoos
+### Fahlmoos
 
 Offen über 2 %: 98 Häuser, davon 90 nur durch Verfall.
 
-### Loch auch ohne Verfall (8)
+#### Loch auch ohne Verfall (8)
 
 | Haus | Art | Lage | offen im Spiel | offen ohne Verfall |
 |---|---|---|---|---|
@@ -65,10 +192,10 @@ Offen über 2 %: 98 Häuser, davon 90 nur durch Verfall.
 | 164 | yes | 1549, -245 | 2,1 % | 2,1 % |
 | 365 | yes | -1908, 1270 | 2,1 % | 2,1 % |
 
-### Umgedrehte Flächen (2)
+#### Umgedrehte Flächen (2)
 
 453 (cabin, 90/-1081, 4 Kanten), 228 (yes, 1803/-579, 4 Kanten).
 
-### Wasser mehr als 0,2 m über seinem Spiegel (51 Stellen)
+#### Wasser mehr als 0,2 m über seinem Spiegel (51 Stellen)
 
 Die zehn höchsten, Lage auf 40 m genau: -440/-320 (0.40 m), 1400/1720 (0.35 m), 1880/1560 (0.34 m), 40/-1080 (0.32 m), -120/-1360 (0.32 m), -480/0 (0.31 m), 1080/480 (0.30 m), -280/-1760 (0.28 m), 1680/1440 (0.28 m), 1800/1520 (0.28 m). Ob das gewollte Strömung oder ein Fehler ist, ist nicht geklärt.

@@ -183,10 +183,113 @@ export function dachhoehe(teile: readonly Dachteil[], traufe: number, u: number,
   return h;
 }
 
-export function baueWinkeldach(ring: readonly Lage[], fluegel: readonly Fluegel[], d: Winkeldach,
+/** Schnitt der Wand mit den Dachflächen. Die Neigung wechselt am First und
+ * an den Graten. Bei mehreren Flügeln zählt an jeder Stelle das höchste Dach.
+ * An der Stirn kann die Höhe springen, deshalb je Teilstück nur die dort
+ * vorhandenen Flügel auf die beiden Endpunkte fortsetzen. */
+export function wandprofil(teile: readonly Dachteil[], a: Lage, b: Lage, traufe: number) {
+  const schnitte = [0, 1];
+  const teileBei = (von: number, bis: number, wert: number) => {
+    const s = (wert - von) / (bis - von);
+    if (s > 0 && s < 1) schnitte.push(s);
+  };
+  const ebenen = teile.map(t => {
+    const [u, v] = t.f.laengsU ? [0, 1] : [1, 0];
+    for (const w of [t.a0, t.a1]) teileBei(a[u], b[u], w);
+    for (const w of [t.q0, t.m, t.q1]) teileBei(a[v], b[v], w);
+    const halb = t.m - t.q0;
+    for (const [rand, einzug] of [[t.a0, t.e0], [t.a1, -t.e1]]) {
+      if (!einzug) continue;
+      for (const q of [t.q0, t.q1]) {
+        const seite = (p: Lage) => (p[u] - rand) * (t.m - q) - (p[v] - q) * einzug;
+        teileBei(seite(a), seite(b), 0);
+      }
+    }
+    const ort = (i: number, s: number) => a[i] + (b[i] - a[i]) * s;
+    return {
+      trifft: (s: number) => ort(u,s) >= t.a0 && ort(u,s) <= t.a1 && ort(v,s) >= t.q0 && ort(v,s) <= t.q1,
+      hoehe: (s: number) => traufe + t.steigung * Math.max(0, Math.min(halb - Math.abs(ort(v,s)-t.m),
+        t.e0 ? (ort(u,s)-t.a0)*halb/t.e0 : Infinity, t.e1 ? (t.a1-ort(u,s))*halb/t.e1 : Infinity)),
+    };
+  });
+  schnitte.sort((x, y) => x - y);
+  const felder: { von: number; bis: number; h0: number; h1: number }[] = [];
+  for (let i = 1; i < schnitte.length; i++) {
+    const von = schnitte[i-1], bis = schnitte[i];
+    if (bis - von < 1e-9) continue;
+    const aktiv = ebenen.filter(e => e.trifft((von+bis)/2));
+    // Zwischen zwei Schnitten ist jede Dachfläche eben. An der Kehle die
+    // Schnittgerade zweier Flügel einfügen, sonst ragt die Wand übers Dach.
+    const grenzen = [von, bis];
+    for (let j = 0; j < aktiv.length; j++) for (let k = 0; k < j; k++) {
+      const differenz = (s: number) => aktiv[j].hoehe(s) - aktiv[k].hoehe(s);
+      const l = differenz(von), r = differenz(bis);
+      if (l*r < 0) grenzen.push(von + (bis-von)*l/(l-r));
+    }
+    grenzen.sort((x, y) => x - y);
+    const hoch = (s: number) => Math.max(traufe, ...aktiv.map(e => e.hoehe(s)));
+    for (let j = 1; j < grenzen.length; j++) {
+      const s = grenzen[j-1], e = grenzen[j];
+      if (e-s > 1e-9) felder.push({ von: s, bis: e, h0: hoch(s), h1: hoch(e) });
+    }
+  }
+  return felder;
+}
+
+/** Ein schräger Vorsprung kann wenige Zentimeter über das gerasterte
+ * innere Flügelende hinausreichen. Nur bis zur tatsächlichen Wand ergänzen. */
+function bisZurWand(teile: Dachteil[], ring: readonly Lage[], traufe: number) {
+  const profile = ring.slice(1).map((b, i) => wandprofil(teile, ring[i], b, traufe));
+  let geaendert = false;
+  for (let k = 1; k < ring.length; k++) {
+    const a = ring[k-1], b = ring[k];
+    for (const { von, bis, h0, h1 } of profile[k-1]) {
+      if (h0 > traufe || h1 > traufe) continue;
+      const ort = (i: number, s: number) => a[i] + (b[i]-a[i])*s;
+      let naechster = Infinity, ende: Dachteil | undefined, links = false;
+      for (const t of teile) {
+        const [u,v] = t.f.laengsU ? [0,1] : [1,0];
+        const q = ort(v,(von+bis)/2), x = ort(u,(von+bis)/2);
+        if (q < t.q0 || q > t.q1) continue;
+        const l = x < t.a0;
+        if (!(l ? t.f.innenA : t.f.innenB && x > t.a1)) continue;
+        const d = l ? t.a0-x : x-t.a1;
+        if (d < naechster) { naechster = d; ende = t; links = l; }
+      }
+      if (!ende || naechster > VORSPRUNG) continue;
+      geaendert = true;
+      const u = ende.f.laengsU ? 0 : 1;
+      if (links) ende.a0 = Math.min(ende.a0, ort(u,von), ort(u,bis));
+      else ende.a1 = Math.max(ende.a1, ort(u,von), ort(u,bis));
+    }
+  }
+  return geaendert ? ring.slice(1).map((b, i) => wandprofil(teile, ring[i], b, traufe)) : profile;
+}
+
+export function baueHausfluegel(ring: readonly Lage[], fluegel: readonly Fluegel[], d: Winkeldach,
   welt: (u: number, v: number) => [number, number], quad: HausQuad,
   f: { deckung: Color; untersicht: Color; stirn: Color; wand: Color }): (u: number, v: number) => number {
   const teile = dachteile(fluegel, d);
+  const profile = bisZurWand(teile, ring, d.traufe);
+  dachschalen(teile, ring, d, welt, quad, f, f.stirn);
+  for (let k = 1; k < ring.length; k++) {
+    const a = ring[k-1], b = ring[k], du = b[0]-a[0], dv = b[1]-a[1];
+    const o = welt(0, 0), p = welt(dv, -du);
+    const n: Punkt = [p[0]-o[0], 0, p[1]-o[1]];
+    const P = (s: number, y: number): Punkt => { const [x,z] = welt(a[0]+du*s, a[1]+dv*s); return [x,y,z]; };
+    for (const { von, bis, h0, h1 } of profile[k-1]) {
+      if (Math.max(h0,h1) <= d.traufe + 1e-6) continue;
+      const A = P(von,d.traufe), B = P(bis,d.traufe), C = P(bis,h1), D = P(von,h0);
+      if (h1 <= d.traufe + 1e-6) quad(A,B,D,A,f.wand,n);
+      else quad(A,B,C,h0 <= d.traufe + 1e-6 ? A : D,f.wand,n);
+    }
+  }
+  return (u, v) => dachhoehe(teile, d.traufe, u, v) + d.dick;
+}
+
+function dachschalen(teile: Dachteil[], ring: readonly Lage[], d: Winkeldach,
+  welt: (u: number, v: number) => [number, number], quad: HausQuad,
+  f: { deckung: Color; untersicht: Color; stirn: Color; wand: Color }, innenstirn?: Color) {
   const richtung = (laengs: boolean, a: number, y: number, q: number): Punkt => {
     const o = welt(0, 0), p = laengs ? welt(a, q) : welt(q, a);
     return [p[0] - o[0], y, p[1] - o[1]];
@@ -206,6 +309,8 @@ export function baueWinkeldach(ring: readonly Lage[], fluegel: readonly Fluegel[
     for (const [a, innen, e, s] of [[t.a0, t.f.innenA, t.e0, -1], [t.a1, t.f.innenB, t.e1, 1]] as const) {
       if (e) quad(P(a, t.q0, d.traufe), P(a, t.q1, d.traufe), P(a, t.q1, d.traufe + d.dick), P(a, t.q0, d.traufe + d.dick), f.stirn, N(s, 0, 0));
       else if (innen) {
+        if (innenstirn) for (const q of [t.q0,t.q1])
+          quad(P(a,q,d.traufe), P(a,t.m,t.first), P(a,t.m,t.first+d.dick), P(a,q,d.traufe+d.dick), innenstirn, N(s,0,0));
         // Überragt der Flügel den Nachbarn, schließt eine Wand das Dach dahinter.
         // 4 cm hinter der Dachkante, damit zwei Flügel, die sich in der Mitte treffen, keine deckungsgleichen Wände bauen.
         const e = a - s * .04, A = P(e, t.q0, d.traufe + d.dick);
@@ -223,6 +328,14 @@ export function baueWinkeldach(ring: readonly Lage[], fluegel: readonly Fluegel[
       }
     }
   }
+}
+
+/** Bestehender Altbau-Baukasten mit seinem eigenen Wandaufmaß (D1410). */
+export function baueWinkeldach(ring: readonly Lage[], fluegel: readonly Fluegel[], d: Winkeldach,
+  welt: (u: number, v: number) => [number, number], quad: HausQuad,
+  f: { deckung: Color; untersicht: Color; stirn: Color; wand: Color }): (u: number, v: number) => number {
+  const teile = dachteile(fluegel, d);
+  dachschalen(teile, ring, d, welt, quad, f);
   // Wandfelder von der Traufe bis zur Dachunterseite. Geteilt wird, wo ein Dach beginnt, endet oder seinen First hat.
   const umlauf = Math.sign(ring.slice(1).reduce((s, b, k) => s + ring[k][0] * b[1] - b[0] * ring[k][1], 0));
   for (let k = 0; k < ring.length - 1; k++) {

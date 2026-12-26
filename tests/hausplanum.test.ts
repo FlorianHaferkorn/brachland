@@ -8,12 +8,21 @@ import type { HoehenFeld } from '../src/world/lod.js';
 Object.defineProperty(globalThis, 'location', { value: { search: '?hofferne=1' }, configurable: true });
 const { abstandZumRing, baueHausplanum, baueWegabstand } = await import('../src/world/hausplanum.js');
 const { AUFTRITT, STEIGUNG, baueFreitreppe, stufenzahl } = await import('../src/world/freitreppe.js');
-const { baueKachelGeometrie } = await import('../src/world/lod.js');
+const { aufsatzboden, baueKachelGeometrie } = await import('../src/world/lod.js');
 
 const haus = (x: number, z: number, b = 10, t = 8): Ring => [[x, z], [x + b, z], [x + b, z + t], [x, z + t], [x, z]];
 const eintrag = (ring: Ring) => ({ ring, punkte: ring as [number, number][] });
 const hang = (x: number) => x * .3;
 const frei = () => 1;
+
+test('ein Fundament erreicht auch die Mulde auf der Dreiecksdiagonale zwischen zwei Wandproben', () => {
+  // Rasterursprung (-3, -3), tiefster Punkt der Wand auf x+z=-4, also x=-2,3 m.
+  const feld = { breiteMeter: 6, tiefeMeter: 6,
+    hoehe: (x: number, z: number) => Math.abs(x + z + 4) } as HoehenFeld;
+  const b = aufsatzboden(feld);
+  assert.ok(b.tiefsteFlaeche(-2.8, -1.7) > .49 && b.tiefsteFlaeche(-1.5, -1.7) > .79);
+  for (const [a, z] of [[-2.8, -1.5], [-1.5, -2.8]]) assert.ok(Math.abs(b.tiefsteWand!(a, -1.7, z, -1.7)) < 1e-9);
+});
 
 test('am Hang liegt der Streifen um das Haus eben, Abtrag und Auftrag gleichen sich aus', () => {
   const ring = eintrag(haus(0, 0)), p = baueHausplanum([ring], hang, frei);
