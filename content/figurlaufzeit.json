@@ -1,5 +1,16 @@
 {
   "stand": "D457, 23.11.2026 — Laufzeit der Bewegung, nur Darstellung, kein Kampfwert. Arbeitswerte aus der Rechnung; am M1 in Bewegung noch nicht gesehen (ADR-0005). D461, 23.11.2026: drei Gangarten der Spielfigur, Messung am Aufstandspunkt, Sprung, Lande-Rolle, Wenden im Stand.",
+  "gelenke": {
+    "herkunft": "D1485–D1489. Setzungen zur Verformung, keine anatomischen Messwerte. Nahgrenze in m nach D920. Halbe Länge der Beugezone und Spitzenschub in m, Zuwachs der Dicke bei 180 Grad als Anteil. Gelenkorte und Achsen aus der Bindepose jedes Modells. Prüfwinkel nach Auftrag, Flächenreserve als Anteil der Ausgangsfläche für schmale Dreiecke.",
+    "nah": 18,
+    "pruefGrad": 130,
+    "flaechenreserve": 0.15,
+    "ellbogen": { "zone": 0.145, "spitze": 0.006, "zuwachs": 0.105 },
+    "knie": { "zone": 0.205, "spitze": 0.009, "zuwachs": 0.105 },
+    "schulter": { "zuwachs": 0.12 },
+    "huefte": { "zuwachs": 0.09 },
+    "hand": { "zuwachs": 0.04 }
+  },
   "uebergang": {
     "standard": 0.2,
     "gang": 0.25,

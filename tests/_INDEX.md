@@ -261,6 +261,7 @@ owns: *.test.ts
 | `freieaktionen.test.ts` | D712 · Freier Kampf und Waffenwahl. |
 | `lebensvorrat.test.ts` | D780 · Lebensvorrat über Begegnungen, Sturz und Rast. |
 | `waffenhand.test.ts` | D785 · Waffen bleiben unter React StrictMode in der Hand, keine doppelte Körperkopie. |
+| `gelenke.test.ts` | D1485–D1489 · Umfang, Volumen, Orientierung, Ruhe, Nähte und Kleidungsabstand bei Beugung. |
 | `unterarm.test.ts` | D1351 · Zwischenknochen im Unterarm: Ruhelage unverändert, 50 bis 130° Handdrehung schnüren den Ärmel nicht ein, kein Umschlag, Klone folgen der eigenen Hand. |
 | `koerpermass.test.ts` | D1400 · Gelenkabstände auf den Zielmaßen, Ecken folgen ihren Knochen, Sohlen am Boden, Knie unter 22°, Hände offen; zweimal anlegen und Klone ändern nichts, Waffenclips bleiben. |
 | `griff.test.ts` | D1327 · Griffdaten vollständig und menschlich, linke Faust auf dem Stiel, gelöst ist alles wie im Clip, Haut bleibt in Ruhe unverändert. |

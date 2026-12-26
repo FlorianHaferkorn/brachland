@@ -1587,7 +1587,14 @@ const Traglastwerte = z.object({
  */
 const sek = (max: number) => z.number().min(0).max(max);
 const grad = (max: number) => z.number().min(0).max(max);
+const gelenkform = z.object({ zuwachs: z.number().min(0).max(.3) }).strict();
+const scharnier = gelenkform.extend({ zone: z.number().positive().max(.25), spitze: z.number().min(0).max(.02) });
 export const Figurlaufzeit = z.object({
+  gelenke: z.object({
+    herkunft: z.string().min(1), nah: z.number().positive().max(30),
+    pruefGrad: z.number().positive().max(150), flaechenreserve: z.number().positive().max(.5),
+    ellbogen: scharnier, knie: scharnier, schulter: gelenkform, huefte: gelenkform, hand: gelenkform,
+  }).strict(),
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
   uebergang: z.object({

@@ -28,6 +28,8 @@
  * daraus, erholen lässt ihn nur `Spieler` (`ausdauerFremd`). Würde die Kampfsimulation ihre Erholung
  * zurückschreiben, erholte sich die Ausdauer doppelt so schnell, sobald ein Gegner in der Nähe steht.
  */
+import { GELENKE_AN } from '../figur/gelenke.js';
+import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { SPIELPAUSE, useSpielbild } from '../scenes/spielbild.js';
 import { useGLTF } from '@react-three/drei';
@@ -688,6 +690,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
       return cache.get(name)!;
     } };
     if (v.wahl) rig.stoff = baueKleiderfall(obj);
+    if (GELENKE_AN && v.wahl) bereiteGelenke(obj);
     rig.liegende = findeLiegende(obj) ?? undefined;
     // D429: Der Axtmann führt die Fällaxt wie die Spielerin — linke Hand am Stielende (`griff_links` aus dem Modell).
     const griffLinks = (waffe.userData as { griff_links?: number }).griff_links;
@@ -1990,6 +1993,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     if (pu.rig.stufe) pu.rig.stufe(kamera.distanceTo(pu.gruppe.position), g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'betaeubt', g.ausgang !== 'gereinigt');
     else if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
     pu.rig.stoff?.schritt(dt, pu.gruppe.position, pu.gruppe.rotation.y + pu.leib.rotation.y);
+    if (GELENKE_AN && pu.rig.waffe) stelleGelenke(pu.rig.mixer.getRoot() as THREE.Object3D, kamera);
   }
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };

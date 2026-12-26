@@ -5,6 +5,8 @@
  * Geschlecht und Körper sind getrennt (`spieler/held.ts`): männlich/weiblich setzen den Körper vor,
  * neutral lässt ihn frei und das Spiel verzichtet auf Pronomen.
  */
+import { GELENKE_AN } from '../figur/gelenke.js';
+import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
@@ -56,10 +58,14 @@ function Vorschau({ wahl, dreh }: { wahl: HeldWahl; dreh: React.RefObject<number
     }
     return () => { mixer.stopAllAction(); };
   }, [mixer, animations]);
-  useEffect(() => { legeGestaltAn(figur, wahl, wahl.kleid === 'waldlaeufer' ? 'oberflaeche' : false); }, [figur, wahl]);
+  useEffect(() => {
+    legeGestaltAn(figur, wahl, wahl.kleid === 'waldlaeufer' ? 'oberflaeche' : false);
+    if (GELENKE_AN) bereiteGelenke(figur);
+  }, [figur, wahl]);
   const gruppe = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     mixer.update(Math.min(dt, 0.1));
+    if (GELENKE_AN) stelleGelenke(figur, _.camera.position);
     if (gruppe.current) gruppe.current.rotation.y = dreh.current ?? 0;
   });
   return <group ref={gruppe}><primitive object={figur} /></group>;

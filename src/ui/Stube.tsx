@@ -9,6 +9,8 @@
  * Die Welt steht still, solange der Raum offen ist (`angehalten`) — zwei Canvas gleichzeitig
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
+import { GELENKE_AN } from '../figur/gelenke.js';
+import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
@@ -128,6 +130,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
   useEffect(() => {
     if (wahl) legeGestaltAn(scene, wahl);
+    if (GELENKE_AN && wahl) bereiteGelenke(scene);
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
@@ -143,7 +146,10 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     if (c) mixer.clipAction(c).play();
     return () => { mixer.stopAllAction(); };
   }, [mixer, scene, g1.animations, g2.animations, wahl]);
-  useFrame((_, dt) => { mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1)); });
+  useFrame((_, dt) => {
+    mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
+    if (GELENKE_AN) stelleGelenke(scene, _.camera.position);
+  });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }

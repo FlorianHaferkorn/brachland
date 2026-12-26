@@ -1,4 +1,6 @@
 import { Marionette } from './Marionette.js';
+import { GELENKE_AN } from '../figur/gelenke.js';
+import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { mitFreigabe } from '../world/bildspeicher.js';
 import { ORTSFREIGABE_AN, Ortsfreigabe } from '../world/ortsfreigabe.js';
 import { baueBrutgelege } from '../world/brutgelege.js';
@@ -3094,6 +3096,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     if (hg) {
       legeGestaltAn(scene, hg);
       stoff.current = baueKleiderfall(scene);
+      if (GELENKE_AN) bereiteGelenke(scene);
       if (ortId === 'dorf-wirt') schuerze.current = baueWirtSchuerze(scene);
       const loeseGrenze = TEILSICHT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
         ? begrenzeBewohner(scene) : undefined;
@@ -3255,6 +3258,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
+    if (GELENKE_AN && hg) stelleGelenke(scene, kamera.position);
     if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.
@@ -5845,7 +5849,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const wahl = useHeldWahl();
   const held = !!wahl && !ALTE_FIGUR;
   const { scene: vorlage, animations: eigeneClips } = useGLTF(held ? gestaltPfad(wahl!) : '/figuren/wanderin.glb');
-  const scene = useMemo(() => held ? bereiteSkelett(vorlage, wahl!.koerper) : vorlage, [held, vorlage, wahl?.koerper]);
+  const scene = useMemo(() => held ? bereiteSkelett(GELENKE_AN ? klonSkelett(vorlage) : vorlage, wahl!.koerper) : vorlage, [held, vorlage, wahl?.koerper]);
   const heldBank = nutzeVideoclips(useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations, VIDEO_HELD);
   const heldHaltung = useMemo(() => held ? haltungFuer(heldBank, scene, wahl!.koerper) : heldBank, [held, heldBank, scene, wahl?.koerper]); // D1400
   const heldClips = nutzeAufnahmen(heldHaltung); // D1331: nach der Haltung, die Aufnahmen bringen ihre eigene mit
@@ -5873,6 +5877,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   useEffect(() => {
     if (held) {
       legeGestaltAn(scene, wahl!, wahl!.kleid === 'waldlaeufer' ? 'oberflaeche' : MILBINGERLICHT_AN);
+      if (GELENKE_AN) bereiteGelenke(scene);
       nutzeSchattenhuelle(scene, SCHATTENHUELLEN_EBENE);
       return;
     }
@@ -6240,6 +6245,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         gleiteAxt();
       }
       if (gruppe.current) gruppe.current.rotation.y = gier.current;
+      if (GELENKE_AN && held) stelleGelenke(scene, _.camera.position);
       return;
     }
     const waffenpose = reittier ? null : kampf?.current ?? null;
@@ -6706,6 +6712,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     waffen.speertragepose?.stelle(anteil);
     if (rollgruppe && hoeheAn && anteil > 0) waffen.speertragepose?.stuetze(rollgruppe, hoeheAn, anteil);
     for (const l of waffen.lasten) l.schritt(Math.min(dt, 0.1) * ZEITLUPE, art === 'rolle' ? 0 : 1);
+    if (GELENKE_AN && held) stelleGelenke(scene, _.camera.position);
   });
 
   return (
