@@ -1591,10 +1591,12 @@ const gelenkform = z.object({ zuwachs: z.number().min(0).max(.3) }).strict();
 const scharnier = gelenkform.extend({ zone: z.number().positive().max(.25), spitze: z.number().min(0).max(.02) });
 export const Figurlaufzeit = z.object({
   gelenke: z.object({
-    herkunft: z.string().min(1), nah: z.number().positive().max(30),
+    herkunft: z.string().min(1), nah: z.number().positive().max(30), ausblenden: z.number().positive(),
     pruefGrad: z.number().positive().max(150), flaechenreserve: z.number().positive().max(.5),
-    ellbogen: scharnier, knie: scharnier, schulter: gelenkform, huefte: gelenkform, hand: gelenkform,
-  }).strict(),
+    ellbogen: scharnier, knie: scharnier.extend({ verjuengung: z.number().min(0).max(.3), rundung: z.number().positive() })
+      .refine(k => k.rundung <= k.zone, 'Rundung reicht über die Kniezone hinaus'),
+    schulter: gelenkform, huefte: gelenkform, hand: gelenkform,
+  }).strict().refine(g => g.ausblenden <= g.nah, 'Ausblendstrecke länger als Nahbereich'),
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
   uebergang: z.object({

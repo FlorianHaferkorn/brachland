@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { FORM, gelenkeGewaehlt } from '../src/figur/gelenke.js';
+import { FORM, gelenkeGewaehlt, mischeLast, nahanteil, ordneWechsel } from '../src/figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../src/spieler/gelenkbindung.js';
 import { menschlicheMasse } from '../src/spieler/koerpermass.js';
 import { baueKleiderfall } from '../src/spieler/kleiderfall.js';
@@ -14,7 +14,11 @@ import { FIGUR, GRAD } from '../src/figur/werte.js';
 
 assert(!gelenkeGewaehlt('') && !gelenkeGewaehlt('?gelenke=0') && gelenkeGewaehlt('?gelenke=1'));
 Figurlaufzeit.parse(FIGUR);
-const winkel = [0, 45, 90, 130], nah = new T.Vector3(), fern = new T.Vector3(0, 0, FORM.nah + 1);
+assert.equal(FORM.nah, 18);
+assert.equal(nahanteil(FORM.nah - FORM.ausblenden), 1);
+assert.equal(nahanteil(FORM.nah - FORM.ausblenden / 2), .5);
+assert.equal(nahanteil(FORM.nah), 0);
+const winkel = [0, 45, 60, 75, 90, 100, 110, 130], nah = new T.Vector3(), fern = new T.Vector3(0, 0, FORM.nah + 1);
 const punkt = (m: T.SkinnedMesh, i: number) => m.getVertexPosition(i, new T.Vector3()).applyMatrix4(m.matrixWorld);
 const punkte = (m: T.SkinnedMesh) => Array.from({ length: m.geometry.attributes.position.count }, (_, i) => punkt(m, i));
 
@@ -55,10 +59,13 @@ function probe(art: 'ellbogen' | 'knie', neu: boolean) {
     const p = punkte(haut), kleid = punkte(stoff);
     const mitte = Array.from({ length: L + 1 }, (_, i) => p[index(i, 0)].clone().lerp(p[index(i, N / 2)], .5));
     let umfang = 0, volumen = 0, innen = 0, aussen = 0;
+    const teile = [0, 0];
     const tetraeder = (a: T.Vector3, b: T.Vector3, c: T.Vector3) => a.dot(b.clone().cross(c)) / 6;
     // Beide Dreiecke jedes Feldes einzeln gegen das Innere prüfen, auch an der Naht.
     function mantel(a: number, b: number, c: number, i: number) {
-      volumen += tetraeder(p[a], p[b], p[c]);
+      const v = tetraeder(p[a], p[b], p[c]);
+      volumen += v;
+      teile[Math.min(a, b, c) < index(L / 2, 0) ? 0 : 1] += v;
       if (!neu) return;
       const normale = T.Triangle.getNormal(p[a], p[b], p[c], new T.Vector3());
       assert(normale.dot(p[a].clone().sub(mitte[i])) > 0, art + ' umgestülpt bei ' + grad + '°, Ring ' + i);
@@ -79,8 +86,32 @@ function probe(art: 'ellbogen' | 'knie', neu: boolean) {
     for (let j = 0; j < N; j++) {
       volumen += tetraeder(mitte[0], p[j], p[j + 1]);
       volumen += tetraeder(mitte[L], p[index(L, j + 1)], p[index(L, j)]);
+      // Beide Hälften an der gemeinsamen Schnittfläche gegensinnig schliessen.
+      const m = index(L / 2, j), schnitt = tetraeder(mitte[L / 2], p[m], p[m + 1]);
+      teile[0] += tetraeder(mitte[0], p[j], p[j + 1]) - schnitt;
+      teile[1] += tetraeder(mitte[L], p[index(L, j + 1)], p[index(L, j)]) + schnitt;
     }
-    return { umfang, volumen, innen, aussen };
+    // Projektion auf die Streckseite der Winkelhalbierenden, bezogen auf
+    // den ursprünglichen Gelenkort. Die Querachse bleibt bei dieser Beugung X.
+    const halb = grad * GRAD / 2;
+    const vorn = new T.Vector3(0, Math.sin(halb), -Math.cos(halb));
+    function form(ringe: T.Vector3[]) {
+      const ring = ringe.slice(index(L / 2, 0), index(L / 2, N));
+      const x = ring.map(q => q.x);
+      if (neu && !arm && (grad === 90 || grad === 130)) {
+        // Der Stoff flacht zur Spitze hin auf beiden Seiten ab.
+        const profil = (i: number) => ringe[index(L / 2 + i, 3 * N / 4)].dot(vorn);
+        for (const i of [-1, 1]) {
+          const abfall = profil(0) - profil(i);
+          assert(abfall > 0 && abfall < profil(i) - profil(2 * i), 'Rundung an der Kniescheibe');
+        }
+      }
+      return {
+        quer: Math.max(...x) - Math.min(...x),
+        spitze: Math.max(...ring.map(q => q.clone().sub(unten.position).dot(vorn))),
+      };
+    }
+    return { umfang, volumen, teile, innen, aussen, haut: form(p), stoff: form(kleid) };
   };
 }
 for (const art of ['ellbogen', 'knie'] as const) {
@@ -94,6 +125,43 @@ for (const art of ['ellbogen', 'knie'] as const) {
       assert(fehler(b) < .07 && (grad === 0 || fehler(b) < fehler(a)), art + ' ' + k + ' ' + grad);
     }
     if (grad) assert(b.innen < ruhe.innen && b.aussen > ruhe.aussen);
+    if (art === 'knie') {
+      assert(b.teile.every((v, i) => Math.abs(v / ruhe.teile[i] - 1) < .07), 'Volumen Oberschenkel und Wade ' + grad);
+    }
+    for (const lage of ['haut', 'stoff'] as const) {
+      if (art === 'knie' && (grad === 90 || grad === 130)) {
+        assert(b[lage].quer <= 1.1 * ruhe[lage].quer, 'Breitengrenze der Leitung');
+        assert(b[lage].quer < ruhe[lage].quer && b[lage].spitze > ruhe[lage].spitze, 'Knie quer verjüngt, Spitze vorn');
+      }
+      if (art === 'ellbogen' && grad >= 60 && grad <= 110) {
+        // Setzung am Prüfkörper: ab 60° wenigstens 2,5 mm über dem Ruheradius.
+        assert(b[lage].spitze >= ruhe[lage].spitze + .0025, 'Ellbogenspitze ' + lage + ' ' + grad);
+      }
+    }
+  }
+}
+
+// Ungünstigster Fall der Blende: zwei vollständig verschiedene Vierergruppen.
+// Beidseits jedes Platzwechsels muss die Last je Knochen stetig bleiben.
+{
+  const feld = (start: number) => ({
+    nummern: Uint16Array.of(start, start + 1, start + 2, start + 3),
+    werte: Float32Array.of(.4, .3, .2, .1),
+  });
+  const a = feld(0), b = feld(4), ziel = feld(0);
+  ordneWechsel(a, b, 0);
+  const last = (t: number) => {
+    mischeLast(a, b, ziel, Uint32Array.of(0), t);
+    const w = Array<number>(8).fill(0);
+    ziel.nummern.forEach((nr, j) => { w[nr] += ziel.werte[j]; });
+    assert(w.every(x => x >= 0) && Math.abs(w.reduce((s, x) => s + x, 0) - 1) < 1e-6);
+    return w;
+  };
+  assert.deepEqual(last(0).slice(0, 4), [...feld(0).werte]);
+  assert.deepEqual(last(1).slice(4), [...feld(4).werte]);
+  for (const t of [.2, .4, .6, .8]) {
+    const vor = last(t - 1e-7), nach = last(t + 1e-7);
+    assert(vor.every((w, j) => Math.abs(w - nach[j]) < 1e-5));
   }
 }
 
@@ -181,11 +249,29 @@ for (const art of ['w', 'm'] as const) {
       if (t.every(k => Math.abs(vorher[k].y) < zone && stoff.skeleton.bones[skinIndex.getX(k)].name.endsWith('_' + seite))) felder.push(t);
     }
     assert(felder.length > 700);
+    // Dieselben Hosenecken beidseits der Gelenkmitte verfolgen (Band ±2 cm,
+    // Setzung). Die lokale X-Achse dreht sich mit der Figur.
+    const band = [...new Set(felder.flat())].filter(i => Math.abs(vorher[i].y) <= .02);
+    const breite = (p: T.Vector3[]) => {
+      const quer = band.map(i => p[i].x);
+      return Math.max(...quer) - Math.min(...quer);
+    };
     const ruhe = b.quaternion.clone();
     return {
       beuge(grad: number) { b.quaternion.copy(ruhe); b.rotateX(grad * GRAD); },
       pruefe(grad: number, drall = 0) {
         const nachher = punkte(stoff).map(p => p.applyMatrix4(inv));
+        if (name === 'calf' && (grad === 90 || grad === 130)) {
+          assert(band.length && breite(vorher) > 0);
+          assert(breite(nachher) <= 1.1 * breite(vorher), datei + ' Kniebreite ' + seite + ' ' + grad);
+        }
+        if (name === 'lowerarm' && grad >= 60 && grad <= 110 && !drall) {
+          // Am Ärmel im selben Band mindestens 1,5 mm über der Ruheform
+          // (Setzung, Abstand der äussersten Stoffecke zur Gelenkachse).
+          const spitze = (p: T.Vector3[], w: number) => Math.max(...band.map(i => p[i].y * Math.sin(w) - p[i].z * Math.cos(w)));
+          const ruhe = spitze(vorher, 0), gebeugt = spitze(nachher, grad * GRAD / 2);
+          assert(gebeugt >= ruhe + .0015, datei + ' Ärmel ' + seite + ' ' + grad + ' ' + ruhe + ' → ' + gebeugt);
+        }
         for (const [i, j, k] of felder) {
           const normal = (p: T.Vector3[]) => T.Triangle.getNormal(p[i], p[j], p[k], new T.Vector3());
           const s = (vorher[i].y + vorher[j].y + vorher[k].y) / 3;
@@ -238,6 +324,29 @@ for (const art of ['w', 'm'] as const) {
     stelleGelenke(scene, nah);
     assert(Math.abs(bone('beuge_' + gelenk + '_l').quaternion.angleTo(new T.Quaternion()) - 45 * GRAD) < 1e-5);
     b.quaternion.copy(q);
+  }
+  // Gleiche gebeugte Pose auf beiden Wegen. Die Grenze muss auch dann
+  // halten, wenn das Netz wie bei Bewohnern an einem anderen Träger sitzt.
+  const traeger = new T.Group();
+  traeger.position.z = 3;
+  const ausAbstand = (d: number) => {
+    stelleGelenke(scene, new T.Vector3(0, 0, traeger.position.z + d), traeger);
+    scene.updateMatrixWorld(true);
+    return [haut, stoff].flatMap(punkte);
+  };
+  const innen: number = FORM.nah - FORM.ausblenden;
+  const voll = ausAbstand(innen), original = ausAbstand(FORM.nah);
+  const gleich = (a: T.Vector3[], b: T.Vector3[]) => a.every((p, i) => p.distanceTo(b[i]) < .0001);
+  assert(!gleich(voll, original));
+  for (const weg of [1, -1]) {
+    const rand: number[] = [innen, innen + .01, (innen + FORM.nah) / 2, FORM.nah - .01, FORM.nah, FORM.nah + .01];
+    for (const d of weg > 0 ? rand : rand.reverse()) {
+      const pose = ausAbstand(d);
+      if (d <= innen + .01) assert(gleich(pose, voll), datei + ' Sprung bei ' + innen);
+      else if (d >= FORM.nah - .01) assert(gleich(pose, original), datei + ' Sprung bei ' + FORM.nah);
+      else assert(!gleich(pose, voll) && !gleich(pose, original));
+      for (const [m, i, j] of naehte) assert(punkt(m, i).distanceTo(punkt(m, j)) < .0001, datei + ' Naht bei ' + d);
+    }
   }
   stelleGelenke(scene, fern);
   for (const { m, g, sk } of alt) { assert.equal(m.geometry, g); assert.equal(m.skeleton, sk); }

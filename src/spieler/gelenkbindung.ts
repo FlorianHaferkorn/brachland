@@ -1,6 +1,9 @@
 /** D1485–D1489 · Anschluss der Gelenkform an die gemeinsame Knochenpalette der Menschen. */
 import * as T from 'three';
-import { FORM, dicke, halbeDrehung, pruefeEcke, schub, sichereFlaechen, type Ecke, verteileLast, vierGewichte, type Gelenk, type Verbindung } from '../figur/gelenke.js';
+import {
+  FORM, breite, dicke, halbeDrehung, mischeLast, nahanteil, ordneWechsel, pruefeEcke, schub,
+  sichereFlaechen, verteileLast, vierGewichte, type Ecke, type Gelenk, type Lastfeld, type Verbindung,
+} from '../figur/gelenke.js';
 
 interface Hilfe extends Verbindung {
   eltern: T.Bone;
@@ -10,15 +13,17 @@ interface Hilfe extends Verbindung {
   ort: T.Vector3;
   achse: T.Vector3;
   ruheInvers: T.Quaternion;
+  knierahmen?: { hin: T.Matrix4; zurueck: T.Matrix4 };
 }
 interface Wechsel {
   netz: T.SkinnedMesh;
   alt: T.BufferGeometry;
   neu: T.BufferGeometry;
+  blende?: (anteil: number) => void;
   fern: T.Skeleton;
   nah: T.Skeleton;
 }
-interface Satz { hilfen: Hilfe[]; wechsel: Wechsel[]; aktiv: boolean }
+interface Satz { hilfen: Hilfe[]; wechsel: Wechsel[]; anteil: number }
 const saetze = new WeakMap<T.Object3D, Satz>();
 
 function ergaenze(sk: T.Skeleton): { nah: T.Skeleton; hilfen: Hilfe[] } {
@@ -37,13 +42,17 @@ function ergaenze(sk: T.Skeleton): { nah: T.Skeleton; hilfen: Hilfe[] } {
       const k = new T.Bone(), hilfe = knochen.length;
       k.name = 'beuge_' + art + seite;
       k.position.copy(ort);
+      ruhe.normalize();
+      const rahmen = art === 'knie' ? new T.Matrix4().makeRotationFromQuaternion(ruhe) : undefined;
+      if (rahmen) k.matrixAutoUpdate = false;
       knochen.push(k);
       invers.push(new T.Matrix4().makeTranslation(-ort.x, -ort.y, -ort.z).multiply(invers[oben]));
       const hand = art === 'hand' && ende >= 0;
       hilfen.push({
         art, oben: hand ? ende : oben, unten, hilfe, drall: art === 'ellbogen' ? [mitte, ende].filter(i => i >= 0) : [],
         eltern, kind, knochen: k, ende: hand ? sk.bones[ende] : undefined,
-        ort, achse: new T.Vector3(0, 1, 0).applyQuaternion(ruhe), ruheInvers: ruhe.normalize().invert(),
+        knierahmen: rahmen && { hin: rahmen, zurueck: rahmen.clone().transpose() },
+        ort, achse: new T.Vector3(0, 1, 0).applyQuaternion(ruhe), ruheInvers: ruhe.invert(),
       });
     };
     setze('ellbogen', 'lowerarm'); setze('knie', 'calf');
@@ -94,8 +103,10 @@ function sichereNetz(g: T.BufferGeometry, h: Hilfe, lokal: T.Matrix4, zone: numb
   }
 }
 
+interface Bindung { fern: Lastfeld; nah: Lastfeld; stellen: Uint32Array }
+
 /** Einmal je Netz. Das Original gehört auch dem Fernmodell und anderen Kopien. */
-function binde(netz: T.SkinnedMesh, hilfen: Hilfe[]): T.BufferGeometry | null {
+function binde(netz: T.SkinnedMesh, hilfen: Hilfe[]): Bindung | null {
   const g = netz.geometry, { position, skinWeight, skinIndex } = g.attributes;
   if (!position || !skinWeight || !skinIndex) return null;
   const n = position.count, nummern = new Uint16Array(n * 4), werte = new Float32Array(n * 4);
@@ -103,27 +114,57 @@ function binde(netz: T.SkinnedMesh, hilfen: Hilfe[]): T.BufferGeometry | null {
   const plaene = hilfen.map(h => ({
     h, lokal: netz.skeleton.boneInverses[h.unten].clone().multiply(netz.bindMatrix),
   }));
-  let geaendert = false;
+  const stellen: number[] = [];
   for (let i = 0; i < n; i++) {
     last.clear();
     for (let j = 0; j < 4; j++) {
       const b = skinIndex.getComponent(i, j), w = skinWeight.getComponent(i, j);
       if (w > 0) last.set(b, (last.get(b) ?? 0) + w);
     }
+    let geaendert = false;
     for (const { h, lokal } of plaene) {
       if (!last.has(h.oben) && !last.has(h.unten) && !h.drall.some(b => last.has(b))) continue;
       const s = 'zone' in FORM[h.art] ? punkt.fromBufferAttribute(position, i).applyMatrix4(lokal).y : 0;
       verteileLast(last, h, s);
       if (last.has(h.hilfe)) geaendert = true;
     }
+    if (geaendert) stellen.push(i * 4);
     vierGewichte(last, nummern, werte, i * 4);
   }
-  if (!geaendert) return null;
+  if (!stellen.length) return null;
   for (const { h, lokal } of plaene) {
     const form = FORM[h.art];
     if ('zone' in form && g.index) sichereNetz(g, h, lokal, form.zone, nummern, werte);
   }
-  // Nur die beiden Gewichtsfelder sind neu. Auch die Saumformen bleiben geteilt.
+  const nah = { nummern, werte };
+  const fern = { nummern: new Uint16Array(n * 4), werte: new Float32Array(n * 4) };
+  for (const start of stellen) {
+    for (let j = 0; j < 4; j++) {
+      fern.nummern[start + j] = skinIndex.getComponent(start / 4, j);
+      fern.werte[start + j] = skinWeight.getComponent(start / 4, j);
+    }
+    ordneWechsel(fern, nah, start);
+  }
+  return { fern, nah, stellen: Uint32Array.from(stellen) };
+}
+
+function gibMitVorlageFrei(g: T.BufferGeometry, neu: T.BufferGeometry): void {
+  // Das Original kann länger leben als seine Kopien. Beim Freigeben auch
+  // die gerade ausgeblendete Geometrie erreichen, ohne sie festzuhalten.
+  const kopie = new WeakRef(neu);
+  const freigeben = () => {
+    g.removeEventListener('dispose', freigeben);
+    netze.delete(g);
+    kopie.deref()?.dispose();
+  };
+  g.addEventListener('dispose', freigeben);
+}
+
+/** Nur die beiden Gewichtsfelder gehören der einzelnen Figur, da Kopien
+ * verschieden weit weg stehen können. Auch die Saumformen bleiben geteilt. */
+function uebergang(g: T.BufferGeometry, bindung: Bindung) {
+  const { fern, nah, stellen } = bindung;
+  const ziel = { nummern: nah.nummern.slice(), werte: nah.werte.slice() };
   const neu = new T.BufferGeometry();
   neu.index = g.index;
   neu.attributes = { ...g.attributes };
@@ -133,19 +174,26 @@ function binde(netz: T.SkinnedMesh, hilfen: Hilfe[]): T.BufferGeometry | null {
   neu.boundingBox = g.boundingBox;
   neu.boundingSphere = g.boundingSphere;
   neu.drawRange = g.drawRange;
-  neu.setAttribute('skinIndex', new T.BufferAttribute(nummern, 4));
-  neu.setAttribute('skinWeight', new T.BufferAttribute(werte, 4));
-  return neu;
+  const index = new T.BufferAttribute(ziel.nummern, 4).setUsage(T.DynamicDrawUsage);
+  const last = new T.BufferAttribute(ziel.werte, 4).setUsage(T.DynamicDrawUsage);
+  neu.setAttribute('skinIndex', index);
+  neu.setAttribute('skinWeight', last);
+  gibMitVorlageFrei(g, neu);
+  const blende = (anteil: number) => {
+    if (mischeLast(fern, nah, ziel, stellen, anteil)) index.needsUpdate = true;
+    last.needsUpdate = true;
+  };
+  return { neu, blende };
 }
 
 // Kopien derselben Vorlage (D1351/D1400) haben dieselbe Belegung und Bindung.
-const netze = new WeakMap<T.BufferGeometry, T.BufferGeometry>();
+const netze = new WeakMap<T.BufferGeometry, Bindung | null>();
 
 /** Nach dem Zusammenlegen der Paletten. Keine Hilfen im Clipbaum der Posen-Trägheit. */
 export function bereiteGelenke(figur: T.Object3D): void {
   if (saetze.has(figur)) return;
   const paletten = new Map<T.Skeleton, ReturnType<typeof ergaenze>>();
-  const s: Satz = { hilfen: [], wechsel: [], aktiv: false };
+  const s: Satz = { hilfen: [], wechsel: [], anteil: 0 };
   figur.traverse(netz => {
     if (!(netz instanceof T.SkinnedMesh)) return;
     const fern = netz.skeleton;
@@ -157,13 +205,10 @@ export function bereiteGelenke(figur: T.Object3D): void {
     }
     if (!p.hilfen.length) return;
     const alt: T.BufferGeometry = netz.geometry;
-    const bekannt = netze.get(alt);
-    const neu = bekannt ?? binde(netz, p.hilfen) ?? alt;
-    if (!bekannt) {
-      netze.set(alt, neu);
-      if (neu !== alt) alt.addEventListener('dispose', () => { neu.dispose(); netze.delete(alt); });
-    }
-    s.wechsel.push({ netz, alt, neu, fern, nah: p.nah });
+    if (!netze.has(alt)) netze.set(alt, binde(netz, p.hilfen));
+    const bindung = netze.get(alt);
+    const wechsel = bindung ? uebergang(alt, bindung) : { neu: alt };
+    s.wechsel.push({ netz, alt, ...wechsel, fern, nah: p.nah });
   });
   saetze.set(figur, s);
 }
@@ -174,8 +219,9 @@ const eins = new T.Quaternion(), delta = new T.Quaternion(), richtung = new T.Ve
 export function stelleGelenke(figur: T.Object3D, kamera: T.Vector3, traeger = figur): void {
   const s = saetze.get(figur);
   if (!s) return;
-  const nah = traeger.getWorldPosition(ort).distanceToSquared(kamera) < FORM.nah ** 2;
-  if (s.aktiv !== nah) {
+  const anteil = nahanteil(traeger.getWorldPosition(ort).distanceTo(kamera));
+  const nah = anteil > 0;
+  if ((s.anteil > 0) !== nah) {
     for (const w of s.wechsel) {
       w.netz.geometry = nah ? w.neu : w.alt;
       w.netz.skeleton = nah ? w.nah : w.fern;
@@ -184,7 +230,10 @@ export function stelleGelenke(figur: T.Object3D, kamera: T.Vector3, traeger = fi
       if (nah) h.eltern.add(h.knochen);
       else h.knochen.removeFromParent();
     }
-    s.aktiv = nah;
+  }
+  if (anteil !== s.anteil) {
+    if (nah) for (const w of s.wechsel) w.blende?.(anteil);
+    s.anteil = anteil;
   }
   if (!nah) return;
   for (const h of s.hilfen) {
@@ -198,6 +247,14 @@ export function stelleGelenke(figur: T.Object3D, kamera: T.Vector3, traeger = fi
       // Differenz der beiden Längsachsen zeigt zur Beugeseite. Der Haken steht gegenüber.
       richtung.copy(h.achse).applyQuaternion(delta).sub(h.achse);
       k.position.addScaledVector(richtung, schub(h.art, beugung));
+    }
+    if (h.knierahmen) {
+      // X liegt im Binderaum des Schienbeins quer, auch bei schrägem
+      // Oberschenkel. Erst dort skalieren, dann um den halben Winkel drehen.
+      k.scale.x = breite(h.art, beugung);
+      k.matrix.makeRotationFromQuaternion(k.quaternion).multiply(h.knierahmen.hin).scale(k.scale)
+        .multiply(h.knierahmen.zurueck).setPosition(k.position);
+      k.matrixWorldNeedsUpdate = true;
     }
   }
 }

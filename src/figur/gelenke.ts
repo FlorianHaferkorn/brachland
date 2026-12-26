@@ -17,7 +17,7 @@ export interface Verbindung {
 
 /**
  * Scharnier: Auf der Mittellinie trägt die Winkelhalbierende den ganzen Querschnitt.
- * Bis zum Zonenrand übernimmt das jeweilige Glied linear. Damit liegen auch zwei
+ * Nach der Rundung übernimmt das jeweilige Glied bis zum Zonenrand linear. Damit liegen auch zwei
  * verschieden gewichtete Stofflagen auf demselben Bogen. Gemalt bleibt die Summe
  * des Paares, z.B. neben der freien Bahn eines Rocksaums am anderen Bein.
  * An Schulter, Hüfte und Hand bestimmt die gemalte Falte selbst die Mitte:
@@ -30,8 +30,14 @@ export function verteileLast(last: Map<number, number>, v: Verbindung, laengs: n
   for (const i of drall) b += last.get(i) ?? 0;
   if (!a && !b) return;
   if ('zone' in form) {
-    const t = laengs / form.zone;
+    let t = laengs / form.zone;
     if (Math.abs(t) >= 1) return;
+    if ('rundung' in form && Math.abs(laengs) < form.rundung) {
+      // Die lineare Rampe hätte an der Kniescheibe einen Knick. Die Kubik
+      // beginnt flach und trifft die Rampe mit gleicher Steigung wieder.
+      const u = Math.abs(laengs) / form.rundung;
+      t *= u * (2 - u);
+    }
     const summe = a + b;
     last.set(oben, summe * Math.max(0, -t));
     const rest = summe * Math.max(0, t);
@@ -58,6 +64,66 @@ export function vierGewichte(last: Map<number, number>, nummern: Uint16Array, we
   }
 }
 
+/** An beiden Enden mit waagrechter Tangente in die feste Bindung übergehen. */
+export function nahanteil(abstand: number): number {
+  const t = Math.max(0, Math.min(1, (FORM.nah - abstand) / FORM.ausblenden));
+  return t * t * (3 - 2 * t);
+}
+
+export interface Lastfeld { nummern: Uint16Array; werte: Float32Array }
+
+/** Einmal beim Binden. Gemeinsame Knochen auf denselben Platz setzen, die
+ * übrigen von beiden Enden her, stärkste zuerst. So teilen sich nur bei
+ * mehr als vier verschiedenen Knochen zwei der schwächeren einen Platz. */
+export function ordneWechsel(fern: Lastfeld, nah: Lastfeld, start: number): void {
+  const rest = new Map<number, number>();
+  for (let k = start; k < start + 4; k++) {
+    const b = fern.nummern[k], w = fern.werte[k];
+    if (w) rest.set(b, (rest.get(b) ?? 0) + w);
+  }
+  // vierGewichte hat die Nahbindung schon nach absteigender Last geordnet.
+  for (let k = start; k < start + 4; k++) {
+    const b = nah.nummern[k];
+    fern.nummern[k] = b;
+    fern.werte[k] = nah.werte[k] ? rest.get(b) ?? 0 : 0;
+    if (nah.werte[k]) rest.delete(b);
+  }
+  let k = start + 3;
+  for (const [b, w] of [...rest].sort(([i, x], [j, y]) => y - x || i - j)) {
+    while (fern.werte[k]) k--;
+    fern.nummern[k] = b;
+    fern.werte[k] = w;
+    if (!nah.werte[k]) nah.nummern[k] = b;
+    k--;
+  }
+}
+
+/** Ein Knochen darf seinen Platz erst mit Gewicht null abgeben. Bei vier
+ * belegten Plätzen ohne gemeinsamen Knochen die Wechsel zeitlich versetzen,
+ * damit immer ein tragender Anteil bleibt. */
+export function mischeLast(fern: Lastfeld, nah: Lastfeld, ziel: Lastfeld, stellen: Uint32Array, t: number): boolean {
+  let wechsel = false;
+  for (const start of stellen) {
+    let summe = 0;
+    for (let j = 0; j < 4; j++) {
+      const k = start + j, a = fern.nummern[k], b = nah.nummern[k];
+      let w = (1 - t) * fern.werte[k] + t * nah.werte[k];
+      let nr = a;
+      if (a !== b) {
+        const grenze = (j + 1) / 5;
+        w = t < grenze ? fern.werte[k] * (1 - t / grenze) : nah.werte[k] * ((t - grenze) / (1 - grenze));
+        if (t >= grenze) nr = b;
+      }
+      if (ziel.nummern[k] !== nr) wechsel = true;
+      ziel.nummern[k] = nr;
+      ziel.werte[k] = w;
+      summe += w;
+    }
+    for (let k = start; k < start + 4; k++) ziel.werte[k] /= summe;
+  }
+  return wechsel;
+}
+
 interface Drehung { x: number; y: number; z: number; w: number }
 
 /**
@@ -81,10 +147,19 @@ export function dicke(art: Gelenk, beugung: number): number {
   return 1 + FORM[art].zuwachs * beugung;
 }
 
+/** Die Kniescheibe steht nach vorn. Quer zur Beugeebene verjüngt sich der
+ * Querschnitt zur Gelenkmitte hin, am Zonenrand trägt wieder das Glied allein. */
+export function breite(art: Gelenk, beugung: number): number {
+  return art === 'knie' ? 1 - FORM.knie.verjuengung * beugung : dicke(art, beugung);
+}
+
 /** Schub entgegen der Differenz beider Längsachsen, bei reiner Drehung null. */
 export function schub(art: Gelenk, beugung: number): number {
   const form = FORM[art];
-  return 'spitze' in form ? -.5 * form.spitze * beugung : 0;
+  // Am Ellbogen schon im mittleren Winkelbereich greifen lassen:
+  // 1 − cos⁴(Winkel/2) statt 1 − cos(Winkel/2).
+  const anteil = art === 'ellbogen' ? 1 - (1 - beugung) ** 4 : beugung;
+  return 'spitze' in form ? -.5 * form.spitze * anteil : 0;
 }
 
 type Ort = { x: number; y: number; z: number };
@@ -111,7 +186,7 @@ function rolle(p: Ort, w: number): Ort {
 export function pruefeEcke(art: Gelenk, ruhe: Ort, last: number, mitte: number, ende: number): Ecke {
   const halb = drehe(ruhe, pruefung / 2), beugung = 1 - Math.cos(pruefung / 2);
   const d = dicke(art, beugung), s = schub(art, beugung);
-  const ziel = { x: halb.x * d, y: halb.y * d + s * (Math.cos(pruefung) - 1), z: halb.z * d + s * Math.sin(pruefung) };
+  const ziel = { x: halb.x * breite(art, beugung), y: halb.y * d + s * (Math.cos(pruefung) - 1), z: halb.z * d + s * Math.sin(pruefung) };
   function probe(w: number): Probe {
     const p = { ...ruhe };
     if (w) {
