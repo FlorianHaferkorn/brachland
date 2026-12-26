@@ -1637,7 +1637,7 @@ export const Figurlaufzeit = z.object({
     neigung: z.object({ schub: z.number().min(0).max(1), vorGrad: grad(30), zurueckGrad: grad(20), imLaufGrad: z.number().min(0).max(20), halbwert: sek(.5), ausklang: sek(.5), hang: z.number().min(0).max(.5), kopf: z.number().min(0).max(1), bremsTief: z.number().min(0).max(.12) }).strict(),
     laufhaltung: z.object({ vorGrad: grad(25), imSprint: z.number().min(0).max(1), ab: z.number().positive().max(9), voll: z.number().positive().max(9), kopf: z.number().min(0).max(1) }).strict(),
     schritt: z.object({ streuung: z.number().min(0).max(.1), streuungUneben: z.number().min(0).max(.2), unebenAb: z.number().positive().max(.5), bergauf: z.number().min(0).max(1), min: z.number().min(.6).max(1), halbwert: sek(.5) }).strict(),
-    arme: z.object({ immer: z.number().min(0).max(1), antritt: z.number().min(0).max(1), schulterVorGrad: grad(30), abspreizGrad: grad(25), vorGrad: grad(30), unterarm: z.number().min(0).max(1), stand: z.number().min(0).max(1), imSprint: z.number().min(0).max(1), halbwert: sek(.5), auspendeln: sek(1.5) }).strict(),
+    arme: z.object({ immer: z.number().min(0).max(1), antritt: z.number().min(0).max(1), schulterVorGrad: grad(30), abspreizGrad: grad(35), einwaertsGrad: grad(45), daumenGrad: grad(80), vorGrad: grad(30), unterarm: z.number().min(0).max(1), stand: z.number().min(0).max(1), imSprint: z.number().min(0).max(1), halbwert: sek(.5), auspendeln: sek(1.5) }).strict(),
     warum: z.string().min(1),
   }).strict(),
   neigen: z.object({

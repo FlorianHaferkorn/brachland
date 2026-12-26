@@ -17,7 +17,7 @@ export const STANDCLIP = AUFNAHMEN ? 'Auf_Stand' : 'Idle';
 
 /** D1335: In Stand und Gang ohne Waffe sind die Hände locker; der Sprint bekommt einen gespiegelten rechten Arm. */
 const ohneWaffe = (clips: AnimationClip[]): AnimationClip[] => !LEBENDIG ? clips
-  : clips.map(c => c.name === 'Koerper_Sprint' ? leereHaende(c, true) : /^Auf_(Stand|Gang|Lauf)/.test(c.name) ? leereHaende(c) : c);
+  : clips.map(c => c.name === 'Koerper_Sprint' ? leereHaende(c, true, LEBENDIG) : /^Auf_(Stand|Gang|Lauf)/.test(c.name) ? leereHaende(c, false, LEBENDIG && c.name.startsWith('Auf_Lauf')) : c);
 
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */
 export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AUFNAHMEN ? vorgabe => vorgabe

@@ -353,7 +353,7 @@ export class Koerperfein {
   private stehen: Feder = neueFeder(); private straff: Feder = neueFeder(); private weite: Feder = neueFeder(1);
   private gierVor = 0; private tempoGlatt: Feder = neueFeder(); private begonnen = false;
   private becken = 0; private an = 0; private hangFeder = neueFeder();
-  private haltung = neueFeder(); private freieArme = neueFeder(); private arme: { seite: number; schluessel: THREE.Object3D; ober: THREE.Object3D; unter: THREE.Object3D }[] = []; private kopfHalt = 0; private bremsTief = 0;
+  private haltung = neueFeder(); private freieArme = neueFeder(); private arme: { seite: number; schluessel: THREE.Object3D; ober: THREE.Object3D; unter: THREE.Object3D; hand: THREE.Object3D }[] = []; private kopfHalt = 0; private bremsTief = 0;
   private hueftWeg = neueFeder(); private querWeg = neueFeder();
   private readonly gehend: Standdrehung = { abstand: 0, koerper: 0, blickMax: 0, rumpfAnteil: 0 }; private hoehe = { y: 0, v: 0, da: false };
   private schulter = 0; private kopfDreh = 0;
@@ -399,8 +399,8 @@ export class Koerperfein {
         eng: pfote ? Math.abs(po.distanceTo(pu) - pu.distanceTo(ende.getWorldPosition(new THREE.Vector3()))) + ENGE : 0 });
     });
     for (const [s, seite] of [['l', -1], ['r', 1]] as const) {
-      const [schluessel, ober, unter] = ['clavicle_', 'upperarm_', 'lowerarm_'].map(n => wurzel.getObjectByName(n + s));
-      if (schluessel && ober && unter) this.arme.push({ seite, schluessel, ober, unter });
+      const [schluessel, ober, unter, hand] = ['clavicle_', 'upperarm_', 'lowerarm_', 'hand_'].map(n => wurzel.getObjectByName(n + s));
+      if (schluessel && ober && unter && hand) this.arme.push({ seite, schluessel, ober, unter, hand });
     }
     this.versaetze = this.beine.map(() => 0);
     // Rumpflage je Beinpaar nur, wenn beide Paare da sind — sonst der Weg des Menschen.
@@ -595,11 +595,17 @@ export class Koerperfein {
     const lauf = klemme((this.tempoGlatt.x - h.ab) / (h.voll - h.ab), 0, 1), schnell = klemme((this.tempoGlatt.x - 4.3) / 4, 0, 1);
     const m = f * (a.stand + (1 - a.stand) * lauf) * (1 + (a.imSprint - 1) * schnell), g = this.aus.huefte + this.schulter;
     const rx = Math.cos(g), rz = -Math.sin(g), hx = Math.sin(g), hz = Math.cos(g), vor = a.vorGrad * GRAD * m * lauf + this.haltung.x * f;
-    for (const { seite, schluessel, ober, unter } of this.arme) {
+    for (const { seite, schluessel, ober, unter, hand } of this.arme) {
       dreheWelt(schluessel, 0, 1, 0, seite * a.schulterVorGrad * GRAD * m);
       dreheWelt(ober, 0, 1, 0, -seite * a.schulterVorGrad * GRAD * m); // der Arm selbst dreht nicht mit ein
       dreheWelt(ober, hx, 0, hz, seite * a.abspreizGrad * GRAD * m);
       dreheWelt(ober, rx, 0, rz, vor); dreheWelt(unter, rx, 0, rz, -vor * a.unterarm);
+      // Der Oberarm dreht sich um die eigene Achse nach innen: Ellbogen aussen, Hände wieder vor dem Körper.
+      _v.copy(unter.position).applyQuaternion(ober.getWorldQuaternion(_qp)).normalize();
+      dreheWelt(ober, _v.x, _v.y, _v.z, -seite * a.einwaertsGrad * GRAD * m);
+      // Handfläche zum Körper, Daumen oben: Drehung um den Unterarm, nur im Lauf.
+      _v.copy(hand.position).applyQuaternion(unter.getWorldQuaternion(_qp)).normalize();
+      dreheWelt(hand, _v.x, _v.y, _v.z, seite * a.daumenGrad * GRAD * m * lauf);
     }
   }
 

@@ -57,7 +57,7 @@ const q0 = last.quaternion.clone(), p0 = last.position.clone(), t = new Traglast
     for (let i = 0; i < 90; i++) { q.forEach(b => b.quaternion.identity()); f.w.getObjectByName('spine_03')!.quaternion.identity(); fein.schritt(1 / 60, ein); f.w.updateMatrixWorld(true); fein.knochen(1 / 60, ein); f.w.updateMatrixWorld(true); }
     return (['l', 'r'] as const).map(s => { const p = (b: THREE.Object3D) => b.getWorldPosition(new THREE.Vector3()), o = p(f[s].o), r = p(f[s].u).sub(o).normalize(), v = s === 'l' ? -1 : 1; return { ab: Math.asin(r.x * v) / GRAD, vor: Math.atan2(-r.z, -r.y) / GRAD, schulter: -o.z * 100, hand: p(f[s].h).x * v }; }); };
   const [l, r] = lage({ lebendig: true, armeFrei: true }), [aus] = lage({ lebendig: true, armeFrei: false }), [alt] = lage({ lebendig: false, armeFrei: true });
-  pruefe(l.ab > 6 && l.ab < 14 && l.vor - aus.vor > 12 && l.schulter - aus.schulter > 2 && l.hand > aus.hand + .02, `Oberarm ${l.ab.toFixed(0)}° ab, ${(l.vor - aus.vor).toFixed(0)}° und Schulter ${(l.schulter - aus.schulter).toFixed(1)} cm weiter vorn`);
+  pruefe(l.ab > 18 && l.ab < 28 && l.vor - aus.vor > 12 && l.schulter - aus.schulter > 2 && l.hand > aus.hand && l.hand < aus.hand + .08, `Oberarm ${l.ab.toFixed(0)}° ab, ${(l.vor - aus.vor).toFixed(0)}° und Schulter ${(l.schulter - aus.schulter).toFixed(1)} cm weiter vorn`);
   pruefe((['ab', 'vor', 'schulter', 'hand'] as const).every(n => Math.abs(l[n] - r[n]) < 1e-3), 'links wie rechts');
   pruefe(Math.abs(aus.ab) < 1 && Math.abs(alt.ab) < 1e-6, 'mit Last und ohne Schalter bleibt der Arm des Clips');
 }
