@@ -1,0 +1,36 @@
+/* D1440: zwei Striche unten links, ohne Kasten. Der dunkle Rand hält sie auch auf heller Wiese lesbar. */
+.schlankwerte {
+  position: fixed;
+  left: max(22px, env(safe-area-inset-left, 0px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  z-index: 10;
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  color: #eee7d8;
+  font: .75rem/1.3 system-ui, sans-serif;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+  transition: opacity 350ms ease;
+}
+.schlankwerte > [role='meter'] {
+  position: relative;
+  width: min(15rem, 42vw);
+  height: 5px;
+  background: #0b0f0db3;
+  box-shadow: 0 0 0 1px #0b0f0dcc;
+}
+.schlankwerte > .schlankwerte-kraft { width: min(10rem, 28vw); height: 3px; }
+.schlankwerte > [role='meter'] > * { position: absolute; inset: 0; transform-origin: 0 50%; }
+.schlankwerte-leben > i { background: #e6d3b0; }
+.schlankwerte-leben > b { background: #a8452f; }
+.schlankwerte-leben[data-knapp='true'] > b { background: #d0563a; }
+.schlankwerte-kraft > b { background: #b3c2a0; }
+.schlankwerte-kraft[data-knapp='true'] > b { background: #8a7a5a; }
+.schlankwerte .weltanzeige-flasche { width: auto; gap: .5rem; min-height: 0; padding: .125rem 0; text-shadow: inherit; }
+.schlankwerte[data-fort='true'] .weltanzeige-flasche { visibility: hidden; }
+
+@media (max-width: 29rem) {
+  .schlankwerte { bottom: calc(env(safe-area-inset-bottom, 0px) + 4.375rem); }
+}
+@media (prefers-reduced-motion: reduce) { .schlankwerte { transition: none; } }
