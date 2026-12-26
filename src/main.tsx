@@ -115,7 +115,7 @@ import { ergaenzeOentalProben } from './spiel/oental-probenstand.js';
 import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
 import { oentalWegtext } from './spiel/oental-wegtext.js';
-import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn } from './spiel/region.js';
+import { AKTIVE_REGION, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -313,8 +313,8 @@ interface Umweltniederlage {
 /** D898: Verhärtete an festen Plätzen, nur mit `?verhaertete=1`. */
 const VERHAERTETE = schalterAn('verhaertete') ? verhaerteteIn(AKTIVE_REGION) : [];
 
-/** D905: Regenten im Echtzeitkampf statt im Rundenkampf, nur mit `?regenten=1`. Das Tierteam entfällt dort. */
-const REGENTEN_ECHTZEIT = schalterAn('regenten');
+/** D905: Regenten im Echtzeitkampf, ohne Tierteam. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf. */
+const REGENTEN_ECHTZEIT = vorgabeAn('regenten');
 const offeneRegentenaktionen = (...a: Parameters<typeof regentenAktionen>) => regentenAktionen(...a).filter(x => !REGENTEN_ECHTZEIT || x !== 'vorbereiten');
 
 interface Weltkampf {
@@ -361,7 +361,9 @@ function App() {
   // `?weite=1|1.6|2` (D247): Sichtweite für den Vergleich am M1 vorwählen, ohne das Messmenü.
   const [qualitaet, setQualitaet] = useState<Qualitaet>(() => {
     const w = Number(new URLSearchParams(location.search).get('weite'));
-    return w > 0 ? { ...QUALITAET_STANDARD, weite: w } : QUALITAET_STANDARD;
+    // `?pixel=1.78`: Bildpunkte je Bildschirmpunkt, 1 bis 2 (D1364). Vorgabe bleibt 2.
+    const p = Number(new URLSearchParams(location.search).get('pixel'));
+    return { ...QUALITAET_STANDARD, ...(w > 0 && { weite: w }), ...(p >= 1 && p <= 2 && { dpr: p }) };
   });
   const [schalterOffen, setSchalterOffen] = useState(false);
   // Läuft immer — auch im Kampf, wenn die Szene steht. Der Vergleich beider Zahlen
@@ -1843,7 +1845,7 @@ function App() {
     sichere({}, team);
   }, [stand, team, sichere]);
 
-  /** D905: „Stellen“ beginnt mit `?regenten=1` den Echtzeitkampf. Alles andere läuft über `waehleRegentenaktion`. */
+  /** D905: „Stellen“ beginnt den Echtzeitkampf. Alles andere läuft über `waehleRegentenaktion`. */
   const amRegenten = (aktion: Regentenaktion, auswahl: RegentenAuswahl | null = null) => {
     const r = REGENTEN.get(REGENT_ID), st = standRef.current;
     if (!REGENTEN_ECHTZEIT || aktion !== 'stellen') { waehleRegentenaktion(aktion, auswahl); return; }
@@ -2333,7 +2335,7 @@ function App() {
           {hatTauchzeug && ortHudFrei && !menuepause && (
             <Tauchanzeige luft={tauchluft} lage={tauchlage} rast={ortAngebot?.art === 'zuflucht'} />
           )}
-          {(KAMPFPLATZ || weltKampf) && <Kampfanzeige stand={kampfStand} eigenesLeben={false} wundAb={TECHNIKEN_AN && kann('wundblick', stand) ? REINIGEN_ROH.wundAb : undefined} />}
+          {(KAMPFPLATZ || weltKampf) && <Kampfanzeige stand={kampfStand} eigenesLeben={false} greift={!weltKampf?.regent} wundAb={TECHNIKEN_AN && kann('wundblick', stand) ? REINIGEN_ROH.wundAb : undefined} />}
 
           {/* Gleitflug. Nur sichtbar, solange er läuft — eine Anzeige, die immer
               da ist, erklärt nichts über einen Zustand, den man ohnehin spürt.

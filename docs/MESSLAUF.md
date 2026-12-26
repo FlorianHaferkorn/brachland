@@ -4590,3 +4590,16 @@ eine vom Hang an 3 Bildpunkten um 2 bis 5.
 | Auflösung 1.5x (2160 × 1350, Knopf im Menü) | 26,2 | 25,6 | 22,4 | 26,4 |
 
 20 ms (50 B/s) erreicht an diesem Ort keine einzelne Stufe.
+
+**Zweite Runde, 26.12.2026 (D1364):** 20-W-Netzteil, 2880 × 1800, `?staubecken=1&tierfein=1`, Fremdlast 3 bis 11. ms je Bild, zwei Läufe (die 2880er Spalte des zweiten mit dem frühen Ende von unten, das nichts ändert):
+
+| Kamera | 2880 × 1800 | 2560 × 1600 (`?pixel=1.78`) |
+|---|---:|---:|
+| von vorn | 37,0 / 37,0 | 31,8 / 30,3 |
+| Spielkamera | 37,4 / 36,6 | 31,0 / 30,8 |
+| nah am Ufer | 32,5 / 32,0 | 26,8 / 26,5 |
+| Südarm | 37,5 / 40,3 | 30,1 / 30,2 |
+| im Kampf | 33,8 / 35,6 | 29,3 / 28,3 |
+
+Frühes Ende leerer Laubpunkte (`discard; return;`, 138 Programme, in derselben Seite umgeschaltet, sechs bis acht Wechsel je Kamera): von vorn −0,6, Spielkamera 0,1, nah 0,0, Südarm −0,5, im Wald −0,1 und 0,1 ms
+gespart. Vier Bildpaare bei angehaltener Uhr ohne jede Abweichung. Kein Gewinn, wieder ausgebaut. Lehre: Seitenläufe nacheinander streuen hier um 3 ms, kleine Ersparnisse nur gepaart in einer Seite messen.

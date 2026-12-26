@@ -1030,7 +1030,7 @@ test('Im echten Beutel bleiben Auswahl und Detail per Tastatur, Maus und Bestand
   await ui.taste('Enter');
   assert.equal(vorrat().querySelectorAll('button').length, 3);
   assert.match(knopf('Kräutersud').textContent, /×2/);
-  assert.match(details().textContent, /35.*maximalen KP.*Im Rundenkampf/);
+  assert.match(details().textContent, /35.*vollen Lebens.*Sudflasche leer/);
   for (let i = 0; i < 10 && !ui.fokus()?.startsWith('Tauchzeug'); i++) await ui.taste('Tab');
   assert.match(ui.fokus() ?? '', /^Tauchzeug/);
   await ui.taste('Enter');
@@ -1114,7 +1114,7 @@ for (const fund of [tuerImSchlamm, dienstvorschrift]) {
     const sud = () => panel.querySelectorAll('button').find(knopf => knopf.textContent.startsWith('Kräutersud'))!;
     assert.notEqual(sud().getAttribute('aria-pressed'), 'true');
     await ui.klick(sud());
-    assert.match(panel.querySelector('[aria-label="Ausgewählter Gegenstand"]')!.textContent, /35.*Im Rundenkampf/);
+    assert.match(panel.querySelector('[aria-label="Ausgewählter Gegenstand"]')!.textContent, /35.*Sudflasche leer/);
     await druck(5); // RB → Heft
     assert.equal(ui.fokus(), 'Heft');
     const eintrag = panel.querySelectorAll('summary').find(knoten => knoten.textContent === fund.titel);
