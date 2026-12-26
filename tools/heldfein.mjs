@@ -120,6 +120,18 @@ function verringere(n, dreiecke) {
     merk, b, [.35, .35, .35, .6, .6, .25, .25, .25, .5, .5, .5], null, dreiecke * 3, .05, []);
   return { ...n, idx: [...idx], fehler };
 }
+/**
+ * D1350: Beim Ausdünnen klappen an eng gerafften Stellen einzelne Dreiecke um und zeigen ihre dunkle Innenseite, das sah am Hosenbein aus wie ein Loch. Liefert ihre Ecken.
+ * Massstab ist die Richtung der Umgebung, zwei Kanten weit und nach Fläche gewichtet. (Die Ecken zu verschieben hilft nicht: Der Stoff verzog sich dabei bis zu 36 mm.)
+ */
+function umgeklappt(n) {
+  const nr = new Map(), von = [], D = [], ecke = [], nach = [], aus = new Set(), p = i => n.pos.slice(3 * i, 3 * i + 3), plus = (a, b) => { for (let k = 0; k < 3; k++) a[k] += b[k]; return a; };
+  for (let i = 0; i < n.pos.length / 3; i++) { const s = p(i).map(v => Math.round(v * 2e4)).join(); if (!nr.has(s)) { nr.set(s, nr.size); ecke.push([0, 0, 0]); nach.push(new Set()); } von.push(nr.get(s)); }
+  for (let t = 0; t < n.idx.length; t += 3) { const e = n.idx.slice(t, t + 3), [a, b, c] = e.map(p), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; D.push([e, f]); for (const i of e) { plus(ecke[von[i]], f); for (const j of e) nach[von[i]].add(von[j]); } }
+  const weit = nach.map(l => { const s = [0, 0, 0]; for (const j of l) plus(s, ecke[j]); const g = Math.hypot(...s) || 1; return s.map(v => v / g); });
+  for (const [e, f] of D) { const r = e.reduce((s, i) => plus(s, weit[von[i]]), [0, 0, 0]); if (f[0] * r[0] + f[1] * r[1] + f[2] * r[2] < 0) for (const i of e) aus.add(i); }
+  return aus;
+}
 /** Unbenutzte Ecken fallen weg. */
 function raeume(n) {
   const neu = new Map(), aus = leer();
@@ -847,7 +859,7 @@ const LG = 512, kleid = leer(), stapel = { farbe: [], normale: [], rau: [] }; kl
 // `_saum` (D923): 1 = Jacke, .98 = liegt auf oder unter ihr und schwingt mit, 0 = Hose, Stiefel, Hände, Kragen. `src/spieler/kleiderfall.ts` bewegt damit den Saum im gemeinsamen Netz.
 const saume = (wert) => { if (NEU) { kleid.saum ??= []; while (kleid.saum.length < kleid.pos.length / 3) kleid.saum.push(wert); } };
 if (DORF) { for (const [art] of DORF) for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); for (const k of magdhand.teile.keys()) dazu(kleid, teil(k).n); }
-else if (MAGD) { LAGEN.forEach(([art]) => { for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); }); for (const k of magdhand.teile.keys()) { const { n } = teil(k); dazu(kleid, k === 'Hose' ? { ...n, lage: n.lage.map(l => l + .3) } : k === 'Jacke' ? { ...n, lage: n.lage.map((l, i) => l + .3 * stufe(1.03, .97, n.pos[3 * i + 1])) } : n); } } // Bruchteil: Tiefenversatz hinter die Schürze, siehe `lagenstoff.ts`. Der Bund der Jacke stach beim Hocken 4 cm weit an der Hüfte hindurch (D928).
+else if (MAGD) { LAGEN.forEach(([art]) => { for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe }))) stapel[k].push(b); }); for (const k of magdhand.teile.keys()) { const { n } = teil(k); const falsch = k === 'Hose' && umgeklappt(n); dazu(kleid, falsch ? { ...n, lage: n.lage.map((l, i) => l + (falsch.has(i) ? .36 : .3)) } : k === 'Jacke' ? { ...n, lage: n.lage.map((l, i) => l + .3 * stufe(1.03, .97, n.pos[3 * i + 1])) } : n); } } // Bruchteil: Tiefenversatz hinter die Schürze, siehe `lagenstoff.ts`. Der Bund der Jacke stach beim Hocken 4 cm weit an der Hüfte hindurch (D928).
 if (NEU) { for (const [art] of GAENGERLAGEN) for (const [k, b] of Object.entries(magdstoff(art, LG, { wolken, gewebe: (b, f) => gewebe(b, f, .45) }))) stapel[k].push(b); for (const k of magdhand.teile.keys()) { dazu(kleid, teil(k).n); saume(k === 'Feldjacke' ? 1 : k === 'Haende' ? 0 : .98); } }
 if (!MAGD) for (const [schluessel, ...namen] of [['Köper', 'Female_Ranger_Legs', 'BL_Taschenklappe/Brachland · Wollköper', 'Innenkapuze'], ['Fettleder', 'Female_Ranger_Feet', 'BL_Taschenklappe/Brachland · gewalktes Leder'], ['Leinen', 'Kragen'], ['Ranger', 'Female_Ranger_Arms/MI_Ranger'], ['Holz', 'BL_Faltmass'], ['Messing', 'BL_Taschenklappe/Brachland · mattes Messing']].filter(([k]) => !NEU || k !== 'Ranger')) {
   const lage = stapel.farbe.length; let mat;

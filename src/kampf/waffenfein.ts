@@ -124,7 +124,7 @@ export function legeFein(art: string, stufe: number, hand: THREE.Object3D, koerp
       for (const c of g.children) if (c.visible) { c.visible = false; verdeckt.push(c); }
       const k = modell.clone(); k.position.y += y; g.add(k); eigene.push(k);
     }
-    zurueck = fasseAn(hand);
+    if (!hand.userData.griff) zurueck = fasseAn(hand);   // D1327: mit gerechnetem Griff liegt der Stiel schon im Handteller
   }).catch(() => { /* ohne Datei bleibt das einfache Modell */ });
   return () => { lebt = false; zurueck(); for (const k of eigene) k.removeFromParent(); for (const c of verdeckt) c.visible = true; };
 }

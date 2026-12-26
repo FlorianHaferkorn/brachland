@@ -55,7 +55,7 @@ import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
 import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
-import { amKoerper, baueRegentenkampf, simuliereRegent, type Regentenlauf } from '../spiel/regentenkampf.js';
+import { amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
@@ -64,11 +64,13 @@ import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
 import type { Kollisionsfeld } from '../spieler/kollision.js';
 import type { HoehenFeld } from '../world/lod.js';
 import { trittflaeche } from '../world/trittflaeche.js';
+import { bauchhoehe, type Tiefgang } from '../world/wehrlager.js';
 import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { kreaturGeometrie, baueAnbau, saatAusId, wolfFell } from '../world/kreaturgestalt.js';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { baueWindMaterial } from '../world/windmaterial.js';
 import { haengeAnHand, baueSpeer, gleiteAmStiel } from './waffenhand.js';
+import { GREIFT, GRIFF_AN, baueGriff, griffgestalt } from './griff.js';
 import { WAFFENFEIN, bereiteFein, fasseAn, feinePfad } from './waffenfein.js';
 import { kameraZustand, kampfUhr, ZEITLUPE } from './kamerazustand.js';
 import { baueSpritzer, SPRITZER_FARBE } from './spritzer.js';
@@ -211,6 +213,8 @@ interface Rig {
   treffer: number;
   /** D429: Die Fällaxt gleitet durch die rechte Hand, die linke hält das Stielende — nach jedem Mixer-Schritt. */
   gleite?: () => void;
+  /** D1327: gibt vor dem Mixer die Bewegung des Clips an Fingern und linkem Arm zurück. */
+  loese?: () => void;
   /** D951: Auflagepunkte des Menschen, wenn er tot am Boden liegt. */
   liegende?: Liegende;
   /** D457: Inertialisierung der Clipwechsel (menschliche Gegner), beim ersten Bild angelegt. */
@@ -522,6 +526,8 @@ function KampfplatzMitMolch(props: PlatzProps & { aufstellung: readonly GegnerAr
 }
 
 /** D1324: Jeder trägt sein eigenes Stück (`mensch.waffe` in `content/gegner/`); mit `?waffenfein=0` die gemeinsame Datei, die ohnehin geladen ist. */
+/** Knoten der Gegnerwaffe → Griff in `griffe.json`. */
+const GEGNERGRIFF: Record<string, string> = { Klinge: 'gatterblatt', Axt: 'einsatzaxt', Speer: 'jagdspiess' };
 const GEGNERWAFFEN = WAFFENFEIN ? ([[WEGELAGERER, 'klinge'], [AXTMANN, 'axt'], [SPEERMANN, 'speer']] as const).map(([g, sonst]) => feinePfad(g.mensch?.waffe?.modell ?? sonst, 0)) : ['/figuren/kampf/waffen.glb'];
 
 /** Die vorhandenen Rig-Modelle und ihre Rückfälle laden gemeinsam. */
@@ -663,7 +669,9 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     waffe.add(v.waffe.clone());
     waffe.userData.griff_links = (v.waffe.userData as { griff_links?: number }).griff_links;
     haengeAnHand(obj, waffe);
-    if (WAFFENFEIN) fasseAn(waffe);   // D1320: Griff in die Faust
+    // D1327: gerechneter Griff; ohne ihn die Waffe wie seit D1320 in die Faust der Clips
+    const griff = GRIFF_AN && v.wahl ? baueGriff(obj, waffe, GEGNERGRIFF[v.waffe.name] ?? '', griffgestalt(gestaltPfad(v.wahl))) : null;
+    if (WAFFENFEIN && !griff) fasseAn(waffe);
     const mixer = new THREE.AnimationMixer(obj);
     const cache = new Map<string, THREE.AnimationAction | null>();
     const rig: Rig = { mixer, aktiv: null, schwung: -1, treffer: -1, aktion(name) {
@@ -676,8 +684,9 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     const griffLinks = (waffe.userData as { griff_links?: number }).griff_links;
     const handR = obj.getObjectByName('hand_r'), handL = obj.getObjectByName('hand_l');
     if (typeof griffLinks === 'number' && handR && handL && waffe.parent === handR) {
-      rig.gleite = () => { gleiteAmStiel(waffe, handR, handL, griffLinks); };
+      rig.gleite = () => { gleiteAmStiel(waffe, handR, handL, griffLinks, griff ? GREIFT : undefined); };
     }
+    if (griff) { const gleite = rig.gleite; rig.loese = griff.loese; rig.gleite = () => { griff.loese(); gleite?.(); griff.schritt(); }; }
     if (waffe.parent) rig.waffe = { obj: waffe, heim: waffe.parent, pos: waffe.position.clone(), quat: waffe.quaternion.clone(), skal: waffe.scale.clone(), liegt: false, stahl: KAMPFBILD ? eigenerStahl(waffe) : [] };
     return { obj, koerper: koerper as THREE.SkinnedMesh | null, material: material!, rig, setzeZeit: (_t: number) => {} };
   }
@@ -747,9 +756,7 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
 }
 
 /** D905. `phase` (1, 2) beginnt kurz vor dieser Schwelle, zum Ansehen. */
-export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
-/** Was `Regentenort` vom Kampf wissen muss. */
-export interface Regentenbild { x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number }
+export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; /** D1313: Tiefgang des Modells im Wasser, sonst der des kleinen. */ tiefgang?: Tiefgang; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
 /** So weit (m, über `wach` hinaus) und so lange (s) entfernt gilt der Kampf als verlassen. */
 const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
 const REGENT_WASSER = 0.15;
@@ -1460,11 +1467,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         if (rl && (g.phase === 'vorlauf' || g.phase === 'aktiv')) g.blick = rl.ziel;
         zeichnePuppe(zeichnung.puppen[i], g, feld, hoeheAn, jetzt, dt, s, r3f.camera.position);
         if (!rl) return;
+        // D1028: Der Regent im Wasser hängt am Spiegel; getroffen wird er dort, wo man ihn sieht.
+        if (rl.daten.fest) g.y = bauchhoehe(g.y, feld.wasserTiefe(g.x, g.z), regent.tiefgang);
         zeichnung.puppen[i].leib.visible = false;
         g.blick = achse;
-        regent.bild.current = { x: g.x, z: g.z, achse, ziel: rl.ziel, phase: g.phase,
-          // D1244: Mit dem Zeichen geht ein Ruck durch den Leib, bei jedem Schlag gleich lange vor dem Treffer.
-          anteil: g.phase === 'vorlauf' ? REGENTENZEICHEN ? zeichenSpannung(g.zeit, g.schlag.vorlauf, GEGNERBILD.zeichen) : Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0 };
+        // D1244: Mit dem Zeichen geht ein Ruck durch den Leib, bei jedem Schlag gleich lange vor dem Treffer.
+        regent.bild.current = regentenbild(rl, g, g.phase === 'vorlauf' ? REGENTENZEICHEN ? zeichenSpannung(g.zeit, g.schlag.vorlauf, GEGNERBILD.zeichen) : Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0);
       });
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
@@ -1690,7 +1698,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
   if (stumm && !einstellungen().wert(SCHLAGFLAECHE)) pu.bogen.material.opacity = 0;
   pu.bogen.visible = pu.bogen.material.opacity > 0;
-  if (pu.bogen.visible) legeFaecher(pu.bogen.geometry, s, g, g.blick, hoeheAn);
+  // D1028: Im tiefen Becken läge die Warnung auf dem Grund. Dort schwimmt sie auf dem Spiegel.
+  if (pu.bogen.visible) legeFaecher(pu.bogen.geometry, s, g, g.blick, feld.staubecken ? (x, z) => hoeheAn(x, z) + feld.wasserTiefe(x, z) : hoeheAn);
   const kp = RIG[pu.art]?.linien ? g : satzZeit(g.phase, g.zeit, s);
   if (kp.phase === 'vorlauf') {
     const t = Math.min(1, kp.zeit / s.vorlauf);
@@ -1997,6 +2006,7 @@ function spieleRig(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: number)
     r.aktiv = ziel;
   }
   if (zeit !== null) { ziel.timeScale = 0; ziel.time = zeit; }
+  r.loese?.();
   r.mixer.update(Math.min(dt, 0.1));
   if (fein) { r.traegheit!.nachMixer(Math.min(dt, 0.1)); r.traegheit!.ende(); }
   r.gleite?.();
@@ -2168,6 +2178,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
   if (oben) oben.timeScale = 1;
   if (zeit !== null) { unten.timeScale = 0; unten.time = zeit; }
   r.aktiv = unten;
+  r.loese?.();
   r.mixer.update(dtK);
   F.traegheit.nachMixer(dtK);
 

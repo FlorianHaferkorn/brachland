@@ -175,6 +175,7 @@ export function armMitSicht(o: {
  * D1325: Welche Schulter? `armMitSicht` kürzt nur den Arm; stand ein Stamm neben der Figur, blieb die Kamera mit vollem
  * Seitenversatz dahinter, und er verdeckte das halbe Bild samt Gegner. Darum wird zuerst die Seite gewählt, dann der Arm:
  * dieselbe Schulter, solange sie sieht; sonst die andere; sonst halber, sonst kein Versatz.
+ * D1328: Über der linken Schulter steht die Kamera 1,3-mal so weit aussen, sonst ragt der Speer auf dem Rücken vor den Gegner.
  */
 export const SCHULTERWAHL = {
   /** So lange (s) muss die jetzige Lage verdeckt sein, bevor gewechselt wird — ein Stamm, der vorbeizieht, zählt nicht. */
@@ -187,10 +188,12 @@ export const SCHULTERWAHL = {
   winkel: 0.17, nah: 3,
   /** Kürzer als dieser Anteil des Arms gilt eine Lage nicht als gut: lieber die andere Schulter als an den Rücken gedrückt. */
   arm: 0.6,
-  /** Tempo des Wechsels: höchstens so viele Anteile je Sekunde, am Ende weich (rechts nach links rund 0,7 s). */
+  /** Tempo des Wechsels: höchstens so viele Anteile je Sekunde, am Ende weich (rechts nach links rund 0,8 s). */
   tempo: 3.5, weich: 8,
+  /** Lagen in der Reihenfolge, in der sie versucht werden: rechts, links, halb rechts, genau dahinter. */
+  lagen: [1, -1.3, 0.5, 0],
 } as const;
-/** Anteil des Seitenversatzes: 1 = rechte Schulter (Vorgabe), −1 = linke, 0 = genau dahinter. */
+/** Anteil des Seitenversatzes: 1 = rechte Schulter (Vorgabe), negativ = linke, 0 = genau dahinter. */
 export interface Schulterlage { anteil: number; verdeckt: number; seit: number; rechtsFrei: number }
 export const neueSchulterlage = (): Schulterlage => ({ anteil: 1, verdeckt: 0, seit: SCHULTERWAHL.halten, rechtsFrei: 0 });
 
@@ -219,7 +222,7 @@ export function schulterSchritt(lage: Schulterlage, sieht: (anteil: number) => b
   lage.verdeckt = gut ? 0 : lage.verdeckt + dt;
   if (lage.seit < W.halten) return lage.anteil;
   let neu: number | undefined;
-  if (!gut) { if (lage.verdeckt >= W.verdeckt) neu = (lage.anteil < 0 ? [1, -0.5, 0] : [-1, 0.5, 0]).find(a => a !== lage.anteil && sieht(a)); }
+  if (!gut) { if (lage.verdeckt >= W.verdeckt) neu = W.lagen.find(a => a !== lage.anteil && sieht(a)); }
   else if (lage.anteil !== 1 && lage.rechtsFrei >= W.zurueck) neu = 1;
   if (neu !== undefined) { lage.anteil = neu; lage.seit = 0; lage.verdeckt = 0; }
   return lage.anteil;

@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-Object.defineProperty(globalThis,'location',{value:new URL(process.argv.includes('--welt') ? 'http://localhost/?weltlook=1' : 'http://localhost/?ziel=stauwehr'),configurable:true});
+// `--becken` prüft dieselben Arme mit dem Staubecken dazwischen (D1028).
+Object.defineProperty(globalThis,'location',{value:new URL((process.argv.includes('--welt') ? 'http://localhost/?weltlook=1' : 'http://localhost/?ziel=stauwehr') + (process.argv.includes('--becken') ? '&staubecken=1' : '&staubecken=0')),configurable:true});
 const {entpackeWelt} = await import('../src/world/osm.js');
 const {baueHoehenfeld,baueKachelraster,baueKachelGeometrie,hoeheAufFlaeche} = await import('../src/world/lod.js');
 const {zerlegeBaender,baueWasserKachel,baueWegKachel} = await import('../src/world/baender.js');
@@ -69,6 +70,8 @@ for (const gruppe of satz.baeche.values()) for (const st of gruppe) {
     if (x<1077 || x>1157) continue;
     const p: Uferprofil = bett.profil(x,z);
     if (!p || Math.abs(p.u)>.001) continue;
+    // Auf dem Riegel des Staubeckens gibt es kein Bachufer (D1028).
+    if (feld.staubecken?.riegel(x,z)) continue;
     assert(p.pegel>p.boden);
     const arm = arme[Number(p.nord)];
     for (const seite of [-1,1]) {
@@ -133,7 +136,8 @@ for (const gruppe of satz.baeche.values()) for (const st of gruppe) {
   if (a && b && a.einfluss===1 && b.einfluss===1) {
     assert.equal(a.nord,b.nord);
     assert(a.pegel>=b.pegel);
-    assert(feld.wasserTiefe(st.ax,st.az)>.15);
+    // Im Staubecken quert die alte Achse die Kiesbank; dessen Tiefen prüft staubecken.test.ts.
+    assert(a.becken || feld.wasserTiefe(st.ax,st.az)>.15);
   }
 }
 assert(nord>500 && sued>500 && grund>1000);

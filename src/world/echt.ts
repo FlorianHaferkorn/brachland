@@ -89,6 +89,18 @@ export const WEHRUFER_AN = zielort?.id === 'stauwehr' && suche.get('wehrufer') !
 export const HANGWIESE_AN = (WELTLOOK_AN || WEHRUFER_AN) && suche.get('hangwiese') !== '0';
 export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.get('kollaps') !== '0');
 export const WEHRBETT_AN = (WEHRUFER_AN || WELTLOOK_AN) && suche.get('wehrbett') !== '0';
+/**
+ * D1361: Der grosse Flussvater im Staubecken als Vorgabe. Noch aus, bis die Leitung die Bildzeit freigibt. Umdrehen heisst: hier `true` und in `vite.config.ts` die
+ * Datei `flussvater-fein` aus der Ausnahme des Vorratsspeichers nehmen (`tests/grosserwels.test.ts` prüft beides zusammen). Danach zeigen `?staubecken=0` und
+ * `?tierfein=0` den alten Stand. Wolf, Spürfuchs und Molch hängen weiter allein an `?tierfein=1`.
+ */
+export const WELSVORGABE = false as boolean;
+/** D1028: Der Flussvater staut beide Bacharme. */
+export const STAUBECKEN_AN = WEHRBETT_AN && (an('staubecken') || WELSVORGABE && suche.get('staubecken') !== '0');
+/** D1361: Feine Fassung des Flussvaters. Ohne Staubecken kommt sie nur mit `?tierfein=1`, im alten Bach bliebe sie sonst zu gross für das Wasser. */
+export const WELSFEIN = an('tierfein') || STAUBECKEN_AN && WELSVORGABE && suche.get('tierfein') !== '0';
+/** D1313: Die feine Fassung im Staubecken ist 15 m lang, Rinne und Kolk sind für sie gegraben. */
+export const GROSSER_WELS = STAUBECKEN_AN && WELSFEIN;
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
 export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 

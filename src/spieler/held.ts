@@ -158,7 +158,10 @@ export const HAUT_AUSGLEICH = [1, 1.28, 1.42] as const;
 /** Wie weit Licht in der Haut hinter die Schattengrenze läuft, je Farbe, als Anteil des Krümmungsradius (D925). Rot streut am weitesten, einige Millimeter; auf Wange und
  * Stirn mit gut 3 cm Radius sind das rund 0,1. Die Werte sind am Bild eingestellt, eine Messquelle liegt nicht vor. Vorher stand Rot auf 0,34: So weit reicht es höchstens an der
  * Nasenspitze, und die halbe Wange glühte rot, sobald der Streifen nicht mehr abgeschnitten war. */
-const STREUWEITE = [.12, .045, .022];
+const STREUWEITE = [.1, .062, .045];
+/** D1349: Was in der Haut streut, verwischt ihr Relief, Rot am stärksten. Anteil der glatten Fläche (ohne Normalenkarte) je Farbe. Vorher las auch das Rot jede Pore, und der Saum
+ * an der Schattengrenze zerfiel in rote Flecken. Am Bild eingestellt. */
+const GLATT = [.85, .7, .6];
 /** So viel ihrer Farbigkeit behält Haut im Umgebungslicht (D928). Die Tonwertkurve steigert dunkle Farben: Auf der verschatteten Wange der Magd standen Rot zu Grün 5,2 zu 1, auf der Vorlage 3,0, bei gleichem
  * Haarton in Sonne und Schatten. Das ist ein Ausgleich fürs Bild, in der Haut selbst passiert es nicht. */
 const SCHATTENFARBE = .72;
@@ -328,7 +331,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   const haut = !!ton;
   /** D1226: Nur das Strähnenbild `Haarfoto` läuft auf jeder Karte von der Wurzel zur Spitze (`tools/haarfoto.mjs`), dort glänzt das Haar entlang der Strähne. */
   const strich = haar && !!mat.alphaTest && !!mat.map?.name.startsWith('Haarfoto');
-  const schluessel = haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v9' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v10' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
   mat.onBeforeCompile = sh => {
@@ -428,6 +431,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       // Nur Richtungslicht mit seinem Schlagschatten; Umgebungslicht bleibt das des Standardmaterials, sonst hellte der Schatten auf (D343).
       f = f.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         varying vec4 vFrei;
+        vec3 hautglatt;
         void hautlicht(const in IncidentLight quelle, const in vec3 ort, const in vec3 n, const in vec3 blick, const in vec3 lack, const in PhysicalMaterial stoff, inout ReflectedLight aus) {
           IncidentLight licht = quelle;
           // D1221: Was Nase, Braue oder Kinn verdecken, erreicht diese Quelle nicht. Ohne das Eckfeld (Länge null) bleibt alles offen.
@@ -437,8 +441,9 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
           if (vColor.a > .75) {
             const vec3 WEITE = vec3(${STREUWEITE.join(', ')});
             float nl = dot(n, licht.direction);
+            vec3 grenze = mix(vec3(nl), vec3(dot(hautglatt, licht.direction)), vec3(${GLATT.join(', ')}));
             // Durch (1 + Weite) geteilt bleibt die Lichtmenge über die Kugel gleich: Die Lichtseite verliert, was die Grenze gewinnt.
-            vec3 weich = clamp((nl + WEITE) / ((1. + WEITE) * (1. + WEITE)), 0., 1.) - clamp(nl, 0., 1.);
+            vec3 weich = clamp((grenze + WEITE) / ((1. + WEITE) * (1. + WEITE)), 0., 1.) - clamp(nl, 0., 1.);
             aus.directDiffuse = max(aus.directDiffuse + licht.color * weich * BRDF_Lambert(stoff.diffuseContribution), vec3(0.));
           }
         }
@@ -446,7 +451,7 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
         #define RE_Direct hautlicht`);
       // `kuerzeSonnenlicht` lässt Flächen aus, die von der Sonne wegzeigen. Das Rot läuft aber gerade dort aus: Ohne diesen Streifen
       // brach es an der Schattengrenze ab und stand als gezackter, orangeroter Saum auf Wange und Nase.
-      f = f.replace('#include <lights_fragment_begin>', () => THREE.ShaderChunk.lights_fragment_begin.replace(SONNENSEITE, `dot(geometryNormal, directLight.direction) > (vColor.a > .75 ? -${STREUWEITE[0]} : 0.0)`));
+      f = f.replace('#include <lights_fragment_begin>', () => 'hautglatt = normalize(nonPerturbedNormal);\n' + THREE.ShaderChunk.lights_fragment_begin.replace(SONNENSEITE, `(vColor.a > .75 ? max(dot(geometryNormal, directLight.direction), dot(hautglatt, directLight.direction)) > -${STREUWEITE[0]} : dot(geometryNormal, directLight.direction) > 0.0)`));
     }
     if (brauenton) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       if (vColor.a > .25) reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.2126, .7152, .0722))), reflectedLight.indirectDiffuse, ${SCHATTENFARBE});

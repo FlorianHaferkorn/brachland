@@ -17,7 +17,7 @@
  * haardiag  Hinterkopf je `--wer=` mit Sonne im Rücken, Varianten des Haarmaterials über `--shader=`; flimmern misst seine Unruhe bei kleinen Kameraschritten, spielkamera filmt die Brachgängerin von hinten; `--als=` benennt einen früheren Stand (D1229)
  * tafel     alle fünf Figuren ganz, vorn und im Profil, gleiche Kamera, `klartag`; der Wirt in seiner Stube (D932)
  * vergleich alle fünf Köpfe für die Entscheidung über den Schalter (D1239): Gesprächsabstand und Spielkamera, je Aufruf eine Seite, erst `--als=ohne --mehr=heldfein=0&straehnen=0&tierfein=0`, dann `--als=mit --mehr=straehnen=1&tierfein=0` mit denselben Kameras; vergleichfilm: Kopfdrehung, Lidschlag, Gang; schalterzeit: Bildzeit, Ladezeit, Downloads, ein Paar je Aufruf (`--als=mit` beginnt mit dem Schalter); anteile: Bildzeit in der langsamsten Richtung am Waldrand, je Bauteil der Figuren einmal ohne (D1345); frisuren: die übrigen Frisuren der Spielfigur; `--mann` nimmt in jedem Fall den Brachgänger als Spielfigur (D1343)
- * ansatz    Haaransatz je `--wer=` mit der Sonne schräg hinter der Figur, `--shader=` wie bei haardiag (D1239)
+ * ansatz    Haaransatz je `--wer=` mit der Sonne schräg hinter der Figur, `--shader=` wie bei haardiag (D1239); mit `--seitlich` steht sie seitlich, für die Schattengrenze auf der Haut (D1349)
  * lider     Augen offen, halb und zu je `--wer=`, dazu der Lidschlag als Film (D1238)
  * mimik     jede Gesichtsform einzeln bei Magd, Alter, Bursche und Wirt (D934)
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
@@ -612,7 +612,7 @@ const FAELLE: Record<string, () => Promise<void>> = {
   },
   /** D1239: Haaransatz mit der Sonne schräg hinter der Figur, dort läuft die Schattengrenze über die Stirn. `--shader=` wie oben. */
   async ansatz() {
-    const b = await starte(false), wege = [150, 180, 210];
+    const b = await starte(false), wege = process.argv.includes('--seitlich') ? [60, 90, 120] : [150, 180, 210];
     for (const v of ['jetzt', ...(process.argv.find(a => a.startsWith('--shader='))?.slice(9).split('¦') ?? [])]) {
       const i = v.indexOf(':'), name = i < 0 ? v : v.slice(0, i); tausch = i < 0 ? [] : v.slice(i + 1).split('&&').map(t => t.split('=>') as [string, string]);
       const nimm = async (s: Page, wer: string) => { for (const grad of wege) { await freiInDerSonne(s, grad, wer); await blicke(s, { wer, kopf: true, weg: [0, .25, 1], ab: 1.2, fov: 13 }); await s.waitForTimeout(300); await s.screenshot({ path: `${ziel}/${ALS}-${name}-${wer}-${grad}.png`, clip: { x: 270, y: 0, width: 900, height: 700 } }); await s.evaluate(() => { const w = window as any; w.__starr = null; }); await s.waitForTimeout(120); } };

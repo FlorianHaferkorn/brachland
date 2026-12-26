@@ -87,15 +87,20 @@ const gestreut = new WeakSet<Material>(), LICHTENDE = '#include <lights_fragment
  * D1046: Licht im Pelz. Zwischen den Haaren streut das Licht weiter, deshalb ist Fell in der Sonne matter und im Schatten heller als eine
  * feste Fläche derselben Farbe. Das Modell nennt die beiden Gewichte (Sonne, Umgebung) in `streulicht` seines Materials; ohne sie ändert sich nichts.
  * Klone erben das Licht: `Material.clone` nimmt `onBeforeCompile` nicht mit.
+ * D1304: `himmelsglanz` spiegelt den Himmel auf nassen Stoffen. Das Umgebungslicht des Spiels ist ein Halbkugellicht und gibt in three nur Streulicht;
+ * nasses Schwarz bliebe im Schatten stumpf. Der Glanz liest dieselben beiden Farben in der Spiegelrichtung ab, wie am Molch (D1008).
  */
 export function streulicht(m: Material): void {
-  const w = m.userData.streulicht as readonly [number, number] | undefined; if (!w || gestreut.has(m)) return;
+  const w = m.userData.streulicht as readonly [number, number] | undefined, g = m.userData.himmelsglanz as number | undefined; if ((!w && !g) || gestreut.has(m)) return;
   gestreut.add(m); const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey(), klone = m.clone;
   m.onBeforeCompile = function (shader, renderer) {
     vorher.call(this, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace(LICHTENDE, `${LICHTENDE}\n  reflectedLight.directDiffuse *= ${w[0].toFixed(3)}; reflectedLight.indirectDiffuse *= ${w[1].toFixed(3)};`);
+    const himmel = g ? `#if NUM_HEMI_LIGHTS > 0
+  radiance += ${(g / Math.PI).toFixed(4)} * mix( hemisphereLights[ 0 ].groundColor, hemisphereLights[ 0 ].skyColor, smoothstep( - .3, .4, dot( reflect( - geometryViewDir, geometryNormal ), hemisphereLights[ 0 ].direction ) ) );
+#endif\n` : '', streu = w ? `\n  reflectedLight.directDiffuse *= ${w[0].toFixed(3)}; reflectedLight.indirectDiffuse *= ${w[1].toFixed(3)};` : '';
+    shader.fragmentShader = shader.fragmentShader.replace(LICHTENDE, himmel + LICHTENDE + streu);
   };
-  m.customProgramCacheKey = () => `${schluessel}-streulicht-${w.join('-')}`;
+  m.customProgramCacheKey = () => `${schluessel}${w ? `-streulicht-${w.join('-')}` : ''}${g ? `-himmel-${g}` : ''}`;
   m.clone = function (this: Material) { const k = klone.call(this); streulicht(k); return k; } as typeof m.clone;
 }
 

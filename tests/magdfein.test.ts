@@ -46,6 +46,8 @@ for (const x of [-1, 1]) for (const [weit, y] of [[.02, 1.452], [.066, 1.432]] a
 
 { // Hose und Jackenbund liegen in der Tiefe hinter der Schürze, sonst stechen sie beim Hocken hindurch.
   const k = sichtbar.find(o => o.name === 'Magd_Kleid_Feet')!.geometry, l = k.getAttribute('_lage'), o = k.getAttribute('position'); let bund = 0; for (let i = 0; i < l.count; i++) if (Math.floor(l.getX(i) + .5) < 2 && o.getY(i) < .96) { bund++; assert(l.getX(i) % 1 > .25, `Jackenbund ohne Versatz bei ${o.getY(i)}`); } assert(bund > 100, 'Jackenbund fehlt');
+  // D1350: Der umgeschlagene Schürzensaum stach als dunkler Riss durch das Tuch. Er rückt nach hinten, die Vorderseite bleibt vorn.
+  let vorn = 0, saum = 0; for (let i = 0; i < l.count; i++) if (Math.floor(l.getX(i) + .5) === 2 && o.getY(i) < .5) { const t = l.getX(i) - 2; assert(Math.abs(t) < .001 || Math.abs(t - .03) < .001, `Schürze mit Versatz ${t}`); t > .01 ? saum++ : vorn++; } assert(saum > 40 && vorn > 40, `Schürzensaum ${saum}, Tuch ${vorn}`);
 }
 
 // Bewegung: keine Ecke verlässt den Körper, die Stiefel stehen auf dem Boden.

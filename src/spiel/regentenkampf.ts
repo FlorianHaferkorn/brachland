@@ -23,7 +23,7 @@ type Hieb = Regentenkampf['schlaege'][number];
 export interface Regentenschlag { daten: Hieb; schlag: Schlag; kette: Schlag[] }
 
 export interface Regentenlauf {
-  daten: Regentenkampf;
+  daten: Kampffassung;
   schlaege: Regentenschlag[];
   schwellen: number[];
   elemente: Regent['phasen'][number]['elemente'][];
@@ -44,8 +44,21 @@ export type Regentenereignis = { art: 'phase'; phase: number } | { art: 'ansage'
 const schlagAus = ({ halbwinkelGrad, ...s }: Omit<Regentenkampf['schlaege'][number], 'move' | 'winkel' | 'phasen' | 'kette' | 'abstand' | 'nurImWasser'>, name: string): Schlag =>
   ({ ...s, name, halbwinkel: halbwinkelGrad * GRAD, kosten: 0 });
 
+/** Kampfdaten mit dem Takt des Modells: `takt`-mal so lang wie die Bewegungen in der Modelldatei. */
+export type Kampffassung = Regentenkampf & { takt?: number };
+/**
+ * D1313: Kampfdaten für das grosse Modell; ohne `gross` unverändert. D1318: Bei `m`-facher Länge fällt ein Arm √m-mal so lange (Froude). Alle Dauern wachsen
+ * deshalb um `takt`, auch das Trefferfenster; das Nachdrehen wird um denselben Faktor langsamer, damit der Schlag gleich weit mitgeht.
+ */
+export function grosseFassung(d: Regentenkampf): Kampffassung {
+  if (!d.gross) return d;
+  const { koerper, reichweiten, takt, schaden, pausen } = d.gross;
+  return { ...d, koerper, takt, pausen, betaeubt: d.betaeubt * takt, umschalten: d.umschalten * takt,
+    schlaege: d.schlaege.map(s => ({ ...s, reichweite: reichweiten[s.move], vorlauf: s.vorlauf * takt, aktiv: s.aktiv * takt, erholung: s.erholung * takt, nachdrehen: s.nachdrehen / takt, schaden: Math.round(s.schaden * schaden) })) };
+}
+
 /** Kampfwelt und Lauf für einen Regenten an seinem Ort. `name` liefert den Anzeigenamen eines Moves. */
-export function baueRegentenkampf(d: Regentenkampf, r: Pick<Regent, 'phasen'>, ort: { x: number; z: number; achse: number },
+export function baueRegentenkampf(d: Kampffassung, r: Pick<Regent, 'phasen'>, ort: { x: number; z: number; achse: number },
   figur: { x: number; z: number; blick: number }, saat = 1, name: (move: string) => string = m => m): { welt: Kampfwelt; lauf: Regentenlauf } {
   const schlaege = d.schlaege.map(daten => {
     const { move, winkel: _w, phasen: _p, kette, abstand: _a, nurImWasser: _n, ...s } = daten;
@@ -71,6 +84,14 @@ function wuerfle(l: Regentenlauf): number {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+
+/**
+ * Was die Darstellung vom Kampf wissen muss. D1311: `move`, `zeit` seit Beginn der Phase und `dauer` einer Betäubung kommen aus dem Kampf selbst,
+ * damit eine Bewegung auf den Punkt trifft, auch nach einem Trefferstopp. D1318: Beide stehen im Takt des Modells, nicht in Sekunden des Kampfs.
+ */
+export interface Regentenbild { x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number; move: string; zeit: number; dauer?: number }
+export const regentenbild = (l: Regentenlauf, g: Kaempfer, anteil: number): Regentenbild =>
+  ({ x: g.x, z: g.z, achse: l.achse, ziel: l.ziel, phase: g.phase, anteil, move: l.laufend?.daten.move ?? '', zeit: g.zeit / (l.daten.takt ?? 1), dauer: g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) / (l.daten.takt ?? 1) : undefined });
 
 /** Abstand vom Körperrand und nächster Punkt der Körperachse. */
 export function amKoerper(l: Regentenlauf, g: Pick<Kaempfer, 'x' | 'z'>, x: number, z: number): { rand: number; px: number; pz: number } {

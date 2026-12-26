@@ -13,7 +13,7 @@
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
 import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
-import { WEGSAUM_AN, BACHPLATZ_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import { WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
@@ -43,6 +43,12 @@ float bandRauschen(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(bandHash(i), bandHash(i + vec2(1.0, 0.0)), f.x),
              mix(bandHash(i + vec2(0.0, 1.0)), bandHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+/** Gefälle von bandRauschen, aus denselben vier Werten gerechnet statt aus drei Abfragen (D1314). */
+vec2 bandGefaelle(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), d = 6.0 * f * (1.0 - f);
+  float a = bandHash(i), b = bandHash(i + vec2(1.0, 0.0)), c = bandHash(i + vec2(0.0, 1.0)), e = bandHash(i + vec2(1.0, 1.0));
+  return d * vec2(mix(b - a, e - c, u.y), mix(c - a, e - b, u.x));
 }
 `;
 
@@ -152,7 +158,7 @@ const GEWAESSER_WELLEN = /* glsl */ `
       + quer * sin(vBand.y*2.7 + vBand.x*3.4 - zeit*1.6)*.024*riffle*gross;
     neigung *= clamp(tempoWasser*1.7,.32,1.5);${BACHPLATZ_AN ? `
     neigung *= 1. + .9 * step(abs(wp.x+85.),36.)*step(abs(wp.y-22.),9.);` : ''}
-    if (kiesarm) {
+    if (kiesarm${STAUBECKEN_AN ? ' && !steht' : ''}) {
       vec2 fluss = vec2(vBand.y,vBand.x*1.95+querlauf);
       float zug = bandRauschen(fluss*vec2(.89,2.4)-vec2(zeit*.64,0.));
       // Bruch der Querwellen in versetzten kurzen Zügen. Die feinen
@@ -165,6 +171,11 @@ const GEWAESSER_WELLEN = /* glsl */ `
       neigung = (.50+.62*zug)*neigung + (strom*.062+quer*.034)*kamm*gross*riffle;
       neigung *= smoothstep(.015,.24,dicke);
     }
+      ${STAUBECKEN_AN ? `// D1314: Im gestauten Wasser gibt es keinen Lauf. Die Flusswellen standen dort als gerade Streifen quer über der Kiesbank; hier kräuselt es sich ohne Richtung.
+      if (trueb > .01) {
+        vec2 still = bandGefaelle(wp*.85+vec2(.11,.07)*zeit)*.032*gross + bandGefaelle(wp*2.7-vec2(.21,-.17)*zeit)*.0374*fein;
+        neigung = steht ? still : mix(neigung,still,clamp(trueb,0.,1.));
+      }` : ''}
   } else {
     float windfeld = smoothstep(.27,.75,paket)*(.25+.75*smoothstep(.03,.93,ufer));
     float l = dot(wp,wind), q = dot(wp,querwind);
@@ -364,6 +375,7 @@ float wehrAnteil(vec3 p) {
   ${standort ? `vec4 gewaesser = ${mitFlussachse ? 'vWasserlauf' : 'vec4(0.0,0.0,2.4,0.0)'};
   float torfgraben = step(1.5,gewaesser.w);
   bool kiesarm = gewaesser.w < -.5;
+  ${STAUBECKEN_AN ? 'float trueb = clamp(-1.-gewaesser.w,0.,1.); bool steht = trueb > .995;' : ''}
   gewaesser.w = clamp(gewaesser.w,0.,1.);
   float tempoWasser = length(gewaesser.xy);` : ''}
   // Dichte .6 aus der Blender-Quelle; die Bandmitte ist nur eine Tiefennaeherung.
@@ -376,6 +388,9 @@ float wehrAnteil(vec3 p) {
     // Flache Kiesinseln bleiben sichtbar. Kein dunkler Saum an der Uferkante.
     ufer = smoothstep(.005,.31,dicke);
     diffuseColor.rgb = mix(vec3(.069,.065,.044),vec3(.014,.045,.041),smoothstep(.07,.82,dicke));
+    ${STAUBECKEN_AN ? `// D1314: Aufgewühlter Schluff streut graugrün zurück, der Grund verschwindet nach gut einem halben Meter. In Schlieren zieht klareres Wasser durch.
+    trueb *= .78 + .44 * bandRauschen(vWasserPos.xz * .55 + gewaesser.xy * zeit * .3);
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.078,.098,.084),clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
   }
   diffuseColor.rgb *= mix(vec3(1.0),vec3(1.65,.83,.50),gewaesser.w);
   // Huminsäuren tönen den unteren Durchblick. Am flachen Rand scheint der Torf durch.
@@ -501,7 +516,7 @@ ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himme
     outgoingLight /= 1.+mix(6.2,1.5,amPlatz)*max(0.,spitze-.075);` : '    outgoingLight /= 1.+6.2*max(0.,spitze-.075);'}
     float streuung = 1.0-exp(-1.18*dicke);
     outgoingLight += reflectedLight.indirectDiffuse * streuung * .8;
-    deckung = 1.-(1.-reflexion)*exp(-.90*dicke);
+    deckung = 1.-(1.-reflexion)*exp(-${STAUBECKEN_AN ? '(.90+8.5*trueb)' : '.90'}*dicke);
   }` : ''}
   outgoingLight /= max(deckung, 0.0001);
   diffuseColor.a *= ${wehrFall ? 'mix(deckung, 0.79, gischt)' : 'deckung'};
@@ -516,6 +531,25 @@ ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himme
   };
   material.customProgramCacheKey = () => `${standort ? 'standort-' : ''}brachland-wasser-v9${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
   return material;
+}
+
+/** D1360: So viele Meter unter dem Spiegel liegt der Deckel. Tiefer als das tiefste Wellental am Flussvater (0,27 m), sonst stünde er in der Mulde. */
+export const DECKEL_SINKT = .4;
+/** D1360: Näher am Spiegel schneidet die Nahebene (0,2 m) das Wasser vor dem Auge auf; dann ruht der Deckel, sonst stünde er als dunkle Fläche im Bild. */
+export const DECKEL_AUGE = .4;
+/**
+ * D1360: Deckel unter dem trüben Beckenwasser. Er ist fast umsonst und verdeckt den teuren Boden, den man durch das Wasser nicht sieht.
+ *
+ * Er bleibt im Bild genau dort, wo die undurchsichtige Wasserfläche liegt, und rückt nur in der Tiefe zurück: Jeder Punkt wandert auf seinem Sehstrahl
+ * vom Auge weg, bis er 0,4 m unter dem Spiegel liegt. Einfach abgesenkt sähe man ihn bei flachem Blick durch das klare Wasser am Rand. Von unten ist er nicht da.
+ */
+export function baueDeckelMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color: '#232821', fog: false });
+  m.customProgramCacheKey = () => 'beckendeckel';
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  float augenhoehe = cameraPosition.y - (modelMatrix * vec4(transformed, 1.)).y;
+  gl_Position = augenhoehe < ${DECKEL_AUGE.toFixed(2)} ? vec4(0., 0., 2., 1.) : projectionMatrix * vec4(mvPosition.xyz * (1. + ${DECKEL_SINKT.toFixed(2)} / augenhoehe), 1.);`); };
+  return m;
 }
 
 /**
