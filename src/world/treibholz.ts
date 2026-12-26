@@ -1,0 +1,91 @@
+/**
+ * BRACHLAND — Treibholz der Überschwemmung (D1367, `?flut=1`)
+ *
+ * Ganze Stämme mit Rinde, Wurzelteller und Bruch. Am Riegel haben sie sich zum Verhau verkeilt, davor liegen andere im Wasser an, weitere
+ * treiben mit dem Strom herunter und stauen sich dort. Jeder Stamm ist ein Stab aus zwei Enden: Beide sinken mit dem Pegel, bis sie auf Grund
+ * oder auf dem Holz darunter liegen. Kein three.js; gezeichnet wird in `scenes/Flutholz.tsx`, die Kreise für die Kollision kommen von hier.
+ */
+import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
+import { mulberry } from './props.js';
+
+export type Punkt3 = [x: number, y: number, z: number];
+/** `bruch` und `moder`: Stamm; `wurzel`: Wurzelteller am dicken Ende `a`; `ast`: Geäst; `stab`: dünner Zweig. */
+export type Holzart = 'bruch' | 'moder' | 'wurzel' | 'ast' | 'stab';
+export interface Treibstamm {
+  art: Holzart; /** Dickes Ende. */ a: Punkt3; b: Punkt3; r: number; /** Drehung um die Längsachse. */ rolle: number;
+  /** So hoch über dem Grund kommen die Enden zu liegen, wenn das Wasser weg ist. */ ruht: [number, number];
+  /** Er liegt im Wasser und wiegt sich. */ schwimmt: boolean;
+  /** Er treibt von `von` hierher, liegt dann an, bis ihn der Sog unter den Verhau zieht. */ weg?: { von: [number, number]; nach: [number, number]; dauer: number; versatz: number };
+}
+/** Länge und Halbmesser der Modelle im Grundmass, in Metern. */
+export const HOLZMASS: Record<Exclude<Holzart, 'stab'>, { lang: number; r: number }> = { bruch: { lang: 4.13, r: .22 }, moder: { lang: 3.14, r: .14 }, wurzel: { lang: 1.2, r: 1.05 }, ast: { lang: 1.9, r: .14 } };
+
+/** Abstand, ab dem ein Ort nicht mehr dem Tier gehört: Rinne samt Heck und Kolk. */
+export function beimTier(feld: HoehenFeld, x: number, z: number, luft: number): boolean {
+  const { rinne, wende } = feld.staubecken!.plan, ux = rinne.bis[0] - rinne.von[0], uz = rinne.bis[1] - rinne.von[1], t = Math.max(-.25, Math.min(1, ((x - rinne.von[0]) * ux + (z - rinne.von[1]) * uz) / (ux * ux + uz * uz)));
+  return Math.hypot(x - rinne.von[0] - ux * t, z - rinne.von[1] - uz * t) < 3.1 + luft || Math.hypot(x - wende.ort[0], z - wende.ort[1]) < wende.radius * .62 + luft;
+}
+
+export function treibholz(feld: HoehenFeld): Treibstamm[] {
+  const becken = feld.staubecken, V = becken?.plan.verhau; if (!becken || !V) return [];
+  const S = becken.spiegel, { damm: { linie }, umriss } = becken.plan, zuf = mulberry(136_701), aus: Treibstamm[] = [], boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
+  const auf = (a: Punkt3, b: Punkt3, t: number): Punkt3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  /** Ein Stamm mit Ästen, auf Wunsch mit Wurzelteller. `hub`: So viel davon liegt auf anderem Holz auf und bleibt nach dem Auslaufen stehen. */
+  const baum = (a: Punkt3, b: Punkt3, r: number, wurzel: boolean, schwimmt: boolean, weg?: Treibstamm['weg']) => {
+    const ruht: [number, number] = [r * .8 + Math.max(0, a[1] - S) * .7, r * .6 + Math.max(0, b[1] - S) * .7], teil = { schwimmt, ...(weg && { weg }) }, l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    aus.push({ art: zuf() < .62 ? 'bruch' : 'moder', a, b, r, rolle: zuf() * 6.28, ruht, ...teil });
+    if (wurzel) { const k = r * 3.1 / HOLZMASS.wurzel.r, t = k * .35 / l; aus.push({ art: 'wurzel', a: auf(a, b, -t), b: auf(a, b, t), r: k * HOLZMASS.wurzel.r, rolle: zuf() * 6.28, ruht: [ruht[0], ruht[0]], ...teil }); }
+    // Zum dünnen Ende hin sitzt noch Geäst, meist unter dem Stamm gebrochen, oben ragt es heraus.
+    if (zuf() < .6) { const t = .55 + .35 * zuf(), m = auf(a, b, t), w = zuf() * 6.28, q = 1.1 + 1.3 * zuf(), e: Punkt3 = [m[0] + Math.cos(w) * q, m[1] + .35 + .6 * zuf(), m[2] + Math.sin(w) * q]; aus.push({ art: 'ast', a: m, b: e, r: .1 + .05 * zuf(), rolle: zuf() * 6.28, ruht: [ruht[0], ruht[0] + e[1] - m[1]], ...teil }); }
+  };
+  const [ax, az] = linie[0], [bx, bz] = linie[1], lang = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / lang, tz = (bz - az) / lang, frei = (a: Punkt3, b: Punkt3, luft: number) => ![0, .2, .4, .6, .8, 1].some(t => { const q = auf(a, b, t); return beimTier(feld, q[0], q[2], luft); });
+  // Der Verhau: hinten hoch, zum Wasser hin flach; jeder Stamm liegt auf denen darunter.
+  for (let s0 = 0; s0 < lang; s0 += 2.2) {
+    const mx = ax + tx * (s0 + 1.1), mz = az + tz * (s0 + 1.1), rand = Math.min(1, Math.min(s0, lang - s0) / 9 + .25);
+    if (!((becken.riegel(mx, mz)?.hoch ?? -9) > boden(mx, mz) - .06)) continue;
+    for (let k = 0; k < V.lagen; k++) {
+      const u = (k + zuf() * .7) / V.lagen, ab = .7 - (V.tief + .7) * u ** 1.4, y = S + V.hoch * (1 - u) ** 1.3 * (.65 + .5 * zuf()) * rand, r = .17 + .21 * zuf() ** 1.6, l = 4.6 + 13 * (r - .17) + 3 * zuf(), steil = zuf() < .22;
+      const w = (zuf() - .5) * (steil ? 2.4 : 1.1) + (zuf() < .5 ? Math.PI : 0), dx = tx * Math.cos(w) - tz * Math.sin(w), dz = tz * Math.cos(w) + tx * Math.sin(w), px = mx - tz * ab, pz = mz + tx * ab, nick = steil ? .3 + .35 * zuf() : (zuf() - .5) * .16;
+      const a: Punkt3 = [px - dx * l / 2, Math.max(S - r * .5, y - l / 2 * nick), pz - dz * l / 2], b: Punkt3 = [px + dx * l / 2, Math.max(S - r * .6, y + l / 2 * nick), pz + dz * l / 2];
+      if (frei(a, b, .3)) baum(a, b, r, zuf() < .3, false);
+      // Zweige klemmen dazwischen.
+      for (let i = 0; i < 12; i++) { const w1 = zuf() * 6.28, l1 = .6 + 2.2 * zuf() ** 1.4, q = ab + (zuf() - .5) * 1.6, sx = mx - tz * q + tx * (zuf() - .5) * 2.2, sz = mz + tx * q + tz * (zuf() - .5) * 2.2, y1 = Math.max(S, y - .3 * zuf()), c: Punkt3 = [sx, y1, sz], d: Punkt3 = [sx + Math.cos(w1) * l1, y1 + (zuf() - .3) * .9, sz + Math.sin(w1) * l1]; if (frei(c, d, .2)) aus.push({ art: 'stab', a: c, b: d, r: .012 + .035 * zuf() ** 2, rolle: 0, ruht: [.05 + (y1 - S) * .7, .05 + Math.max(0, d[1] - S) * .7], schwimmt: false }); }
+    }
+  }
+  // Im Wasser davor: Die meisten liegen schon an, der Rest kommt noch den Strom herunter.
+  const x0 = Math.min(...umriss.map(p => p[0])), z0 = Math.min(...umriss.map(p => p[1])), z1 = Math.max(...umriss.map(p => p[1]));
+  const tief = (x: number, z: number, soll: number, luft: number) => (becken.tiefe(x, z) ?? 0) >= soll && !beimTier(feld, x, z, luft);
+  for (let versuch = 0, n = 0; versuch < V.treiber * 60 && n < V.treiber; versuch++) {
+    const wandert = n % 3 === 0, vorn = ax - V.tief - 1, x = wandert ? vorn - 5 * zuf() : ax - (ax - x0) * zuf() ** 2.6 - 2, z = z0 + (z1 - z0) * zuf(), r = .13 + .2 * zuf() ** 1.5, l = 3.4 + 14 * (r - .13) + 2.5 * zuf(), w = wandert ? Math.PI / 2 + (zuf() - .5) * 1.2 : zuf() * 6.28, dx = Math.cos(w) * l / 2, dz = Math.sin(w) * l / 2;
+    if ([-1, -.5, 0, .5, 1].some(t => !tief(x + dx * t, z + dz * t, .5, 1.4))) continue;
+    let weg: Treibstamm['weg'];
+    if (wandert) {
+      // Der Weg herunter braucht auf ganzer Länge Wasser unter dem Stamm und führt nicht über das Tier.
+      for (let k = 0; k < 30 && !weg; k++) { const f = 45 + 35 * zuf(), q = 2.6 + .5 * zuf(), vx = x + Math.cos(q) * f, vz = z + Math.sin(q) * f; let gut = true; for (let t = 0; t <= 1 && gut; t += .025) gut = tief(x + (vx - x) * t, z + (vz - z) * t, .45, l / 2 + .4); if (gut) weg = { von: [vx, vz], nach: [x, z], dauer: f / .19, versatz: zuf() }; }
+      if (!weg) continue;
+    }
+    n++;
+    // Holz schwimmt mit gut zwei Dritteln unter Wasser; das Wurzelende liegt tiefer.
+    baum([x - dx, S - r * .34, z - dz], [x + dx, S - r * .16, z + dz], r, zuf() < .42, true, weg);
+  }
+  return aus;
+}
+
+/** Höhe eines Endes, wenn das Wasser hier um `gefallen` Meter tiefer steht. */
+export const endhoehe = (y: number, gefallen: number, grund: number, ruht: number): number => (gefallen > 0 ? Math.max(y - gefallen, Math.min(y, grund + ruht)) : y);
+
+/** Kreise für die Kollision: alles, was fest verkeilt liegt und dem Körper im Weg ist. Was treibt, gibt nach. */
+export function treibholzSperren(feld: HoehenFeld, holz: readonly Treibstamm[]): [x: number, z: number, r: number][] {
+  const S = feld.staubecken?.spiegel ?? 0, aus: [number, number, number][] = [], belegt = new Set<string>();
+  for (const h of holz) {
+    if (h.weg || h.art === 'stab' || h.art === 'ast') continue;
+    const l = Math.hypot(h.b[0] - h.a[0], h.b[2] - h.a[2]), n = Math.max(1, Math.ceil(l / .45));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = h.a[0] + (h.b[0] - h.a[0]) * t, y = h.a[1] + (h.b[1] - h.a[1]) * t, z = h.a[2] + (h.b[2] - h.a[2]) * t, k = `${Math.round(x / .35)}:${Math.round(z / .35)}`;
+      // Über Kopf hindert ein Stamm niemanden: gerechnet von dem, worauf die Figur steht oder schwimmt.
+      if (belegt.has(k) || y - h.r > Math.max(hoeheAufFlaeche(feld, x, z), S - 1.2) + 1.8) continue;
+      belegt.add(k); aus.push([x, z, h.art === 'wurzel' ? h.r * .7 : Math.max(.24, h.r)]);
+    }
+  }
+  return aus;
+}

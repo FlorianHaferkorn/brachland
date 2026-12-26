@@ -34,7 +34,10 @@
     },
     "einlass": [1040, 884],
     "verhau": { "hoch": 2.6, "tief": 5.5, "lagen": 6, "treiber": 46, "saum": 0.3 },
-    "rinne": { "von": [1069.5, 868.8], "bis": [1084.5, 861.9], "tiefe": 4.4, "sohle": 1.9, "hang": 4.6, "kante": 2.3, "welle": 0.16 },
+    "auslauf": { "grundlage": "D1367. Nach dem Sieg: von 46,5 auf 43,6 m, den Pegel des Südarms am Lager (43,3 bis 43,5 m).", "tiefe": 2.9, "dauer": 45 },
+    "rinne": { "von": [1069.5, 868.8], "bis": [1084.5, 861.9], "tiefe": 4.4, "sohle": 1.9, "hang": 6.4, "kante": 4.5, "welle": 0.3 },
+    "bank": { "grundlage": "D1368. Anlandung an der Flanke des Tiers: kniehoch überspült, Böschung 1 : 2 statt einer Wand.", "seite": 1, "breit": 4.8, "tief": 0.42, "flach": 0, "vor": 0, "hinter": -2.6, "boesch": 1.8 },
+    "schlick": 0.15,
     "wende": { "ort": [1078.0, 860.6], "radius": 5.1, "tiefe": 3.9, "saum": 3 },
     "fund": [1074, 881.5]
   }

@@ -114,6 +114,9 @@ import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
 import { baueSteinsaum } from '../world/lesesteine.js';
 import { baueUferholz } from '../world/uferholz.js';
+import { treibholz, treibholzSperren, type Treibstamm } from '../world/treibholz.js';
+import { FLUTPEGEL } from '../world/flutpegel.js';
+import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
 import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js';
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
@@ -121,7 +124,7 @@ import { findeKlippen, baueKlippenGeometrie, KLIPPEN_VARIANTEN, type Klippe } fr
 import { setzeFenstersammler, type Fensterplatz } from '../world/hausausbau.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
-import { baueDeckelMaterial, baueWasserMaterial, baueWegMaterial, type WasserReflexProbe } from '../world/bandmaterial.js';
+import { baueDeckelMaterial, flutfallMaterial, baueWasserMaterial, baueWegMaterial, type WasserReflexProbe } from '../world/bandmaterial.js';
 import { baueStrassenkulissen } from '../world/strassenkulisse.js';
 import { restHindernisse, verteileSiedlungsreste, type Siedlungsrest } from '../world/siedlungsreste.js';
 import { baueRestkacheln } from '../world/restmodelle.js';
@@ -4211,6 +4214,22 @@ function Wehrsaum({feld,baeche}: { feld: HoehenFeld; baeche: Bandsatz['baeche'] 
   return <primitive object={saum.gruppe} />;
 }
 
+/** D1367: Die Totholz-Scans des Waldes als Treibholz der Flut. */
+const FLUTHOLZ_FORM = (['bruchstamm', 'moderholz', 'wurzelstock', 'ast'] as const).map(t => VARIANTEN.totholz.findIndex(v => v.textur === t));
+/** Treibholz liegt in der Sonne und bleicht; im Waldton des Totholzes stand es schwarz auf dem Wasser. */
+const FLUTHOLZ_STOFF = new Map<string, THREE.MeshStandardMaterial>();
+const flutholzStoff = (textur: string) => { let m = FLUTHOLZ_STOFF.get(textur); if (!m) { m = scanBasis(textur, 'totholz', false); m.color.multiply(new THREE.Color(2.1, 1.95, 1.75)); FLUTHOLZ_STOFF.set(textur, m); } return m; };
+function FlutholzScans({ feld, holz }: { feld: HoehenFeld; holz: readonly Treibstamm[] }) {
+  const bruch = useNormiertesPropMesh('totholz', FLUTHOLZ_FORM[0]).normalisiert, moder = useNormiertesPropMesh('totholz', FLUTHOLZ_FORM[1]).normalisiert, wurzel = useNormiertesPropMesh('totholz', FLUTHOLZ_FORM[2]).normalisiert, ast = useNormiertesPropMesh('totholz', FLUTHOLZ_FORM[3]).normalisiert;
+  const stab = useMemo(() => new THREE.CylinderGeometry(.6, 1, 1, 5), []);
+  useEffect(() => () => stab.dispose(), [stab]);
+  const formen = useMemo(() => ({
+    bruch: { geometrie: bruch(), material: flutholzStoff('bruchstamm') }, moder: { geometrie: moder(), material: flutholzStoff('moderholz') },
+    wurzel: { geometrie: wurzel(), material: flutholzStoff('wurzelstock') }, ast: { geometrie: ast(), material: flutholzStoff('ast') }, stab: { geometrie: stab, material: flutholzStoff('ast') },
+  }), [bruch, moder, wurzel, ast, stab]);
+  return <Flutholz feld={feld} holz={holz} formen={formen} />;
+}
+
 function Uferholz({feld,baeche}: { feld: HoehenFeld; baeche: Bandsatz['baeche'] }) {
   const holz = useMemo(()=>baueUferholz(feld,baeche),[feld,baeche]);
   useEffect(()=>()=>holz.entsorge(),[holz]);
@@ -4364,7 +4383,7 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lager, taucht = 0, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
@@ -4372,6 +4391,8 @@ function Regentenort({ ort, lager, taucht = 0, vor = 0, groesse = 1, kreatur, ge
   lager?: number;
   /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
   taucht?: number;
+  /** D1367: So viel tiefer liegt er, während die Flut ausläuft. */
+  faellt?: () => number;
   /** D1313: So weit liegt die Körpermitte des Kampfs vor dem Ursprung des Modells. */
   vor?: number;
   /** D1313: Massstab der feinen Fassung. */
@@ -4414,7 +4435,7 @@ function Regentenort({ ort, lager, taucht = 0, vor = 0, groesse = 1, kreatur, ge
       const soll = 1 - Math.min(1, Math.max(0, (abstand - REGENT_AB) / (REGENT_BLICK - REGENT_AB)));
       tauchen.current += (soll - tauchen.current) * Math.min(1, dt * 0.6);
       // D843: Die feine Fassung des Welses liegt auf dem Bett, abgetaucht steckte sie im Kies.
-      gruppe.current.position.y = bodenliegend || lager !== undefined ? darstellung[1] - (geheilt ? 0 : (1 - tauchen.current) * taucht)
+      gruppe.current.position.y = bodenliegend || lager !== undefined ? darstellung[1] - (geheilt ? 0 : (1 - tauchen.current) * taucht) + (faellt?.() ?? 0)
         : ort[1] - (1 - tauchen.current) * REGENT_TAUCHTIEFE + Math.sin(uhr.current * 0.5) * 0.22;
       // Zuwenden: Innerhalb der Blickweite dreht er den Kopf (−Z) zum Spieler, aber schräg —
       // drei Viertel, damit die Flanke mit den Rohren im Bild bleibt. Schwer und langsam.
@@ -5061,7 +5082,9 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     // dagegen noch eine Quellkachel, bleibt ihr Zustand unbekannt.
     if (!wehrwasser || (beckenStufe && beckenRahmen && x >= beckenRahmen[0] && z >= beckenRahmen[1]
       && x <= beckenRahmen[2] && z <= beckenRahmen[3])) return null;
-    return wehrwasser.messe(x, z, boden);
+    const lot = wehrwasser.messe(x, z, boden), tiefer = feld.staubecken?.gefallen(x, z) ?? 0;
+    // D1367: Das Lot misst die gebaute Fläche; gezeichnet liegt sie nach dem Sieg tiefer.
+    return lot && tiefer > 0 ? { ...lot, pegelY: lot.pegelY === undefined ? undefined : lot.pegelY - tiefer, watTiefe: Math.max(0, lot.watTiefe - tiefer) } : lot;
   }
 
   function lotAn(x: number, z: number, sohle: number, tiefe: number, pegelY?: number) {
@@ -7432,14 +7455,17 @@ export function RegionsSzene({
       return !(Math.abs(u)<3.05 && v>0 && v<8.5);
     });
   }, [welt, terrain, basisfeld, feld, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
+  /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
+  const flutholz = useMemo(() => treibholz(feld), [feld]);
   const { kollision, siedlungsreste } = useMemo(() => {
     const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe));
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
+    if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, flutholz));
     return { kollision: feldtest, siedlungsreste: orte };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld]);
 
 
   // Ohne Startposition steht der Spieler im Ursprung (y = 0) — im Œntal sind das
@@ -7478,9 +7504,11 @@ export function RegionsSzene({
   const gelenkarten = useMemo(() => gelenktiere.split(',').filter(Boolean).map(k => GELENKARTEN[k]), [gelenktiere]);
 
   const senke = useMemo<Pegelsenke | null>(
-    () => (regent && (geheilt || GEHEILT_ANSICHT) ? { x: regent.ort[0], z: regent.ort[1], ...HEIL_PEGEL, kern: feld.staubecken ? 32 : 0 } : null),
-    [regent, geheilt],
+    () => (regent && (geheilt || GEHEILT_ANSICHT) && !flutholz.length ? { x: regent.ort[0], z: regent.ort[1], ...HEIL_PEGEL, kern: feld.staubecken ? 32 : 0 } : null),
+    [regent, geheilt, flutholz],
   );
+  /** D1367: Geheilt oder besiegt, der Pfropf ist weg und das Wasser läuft ab. Der Deckel deckt dann nur noch, was auch danach tief genug bleibt. */
+  const ausgelaufen = !!flutholz.length && (!!geheilt || GEHEILT_ANSICHT || regent?.gestalt === null);
   const brutgelege = useMemo(() => baueBrutgelege(regionsinhalt?.id, regent?.kreatur, regent?.ort,
     !!geheilt, (x, z) => hoeheAufFlaeche(feld, x, z)), [regionsinhalt?.id, regent, geheilt, feld]);
   useEffect(() => () => brutgelege?.entsorge(), [brutgelege]);
@@ -7489,16 +7517,16 @@ export function RegionsSzene({
   /** D1314: unsichtbare Oberfläche des trüben Beckens, nur für die Bildtiefe; zuletzt gezeichnet, von unten nicht da. */
   const beckentiefe = useMemo(() => {
     const g = baueBeckentiefe(feld); if (!g) return null;
-    const netz = new THREE.Mesh(senke ? senkePegel(g, senke) : g, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true }));
+    const netz = new THREE.Mesh(senke ? senkePegel(g, senke) : g, flutfallMaterial(new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true })));
     netz.name = 'Beckentiefe'; netz.renderOrder = 6; netz.raycast = () => {}; return netz;
   }, [feld, senke]);
   useEffect(() => () => { beckentiefe?.geometry.dispose(); beckentiefe?.material.dispose(); }, [beckentiefe]);
   /** D1360: Deckel unter dem undurchsichtigen Wasser, vor allem Übrigen gezeichnet; `?beckendeckel=0` rechnet den Boden darunter wie zuvor. */
   const beckendeckel = useMemo(() => {
-    const g = ORTSPARAMETER.get('beckendeckel') === '0' ? null : baueBeckendeckel(feld); if (!g) return null;
+    const g = ORTSPARAMETER.get('beckendeckel') === '0' ? null : baueBeckendeckel(feld, ausgelaufen); if (!g) return null;
     const netz = new THREE.Mesh(senke ? senkePegel(g, senke) : g, baueDeckelMaterial());
     netz.name = 'Beckendeckel'; netz.renderOrder = -600; netz.raycast = () => {}; return netz;
-  }, [feld, senke]);
+  }, [feld, senke, ausgelaufen]);
   useEffect(() => () => { beckendeckel?.geometry.dispose(); beckendeckel?.material.dispose(); }, [beckendeckel]);
   const grosserWels = GROSSER_WELS && !!feld.staubecken && regent?.kreatur === 'flussvater';
   // D1028: Im Staubecken liegt auch die alte Fassung in der Rinne; sie steht sonst auf der Kiesbank.
@@ -7508,10 +7536,10 @@ export function RegionsSzene({
   const regentWasser = useMemo(() => {
     if (!regentLager) return null;
     const bett = hoeheAufFlaeche(feld, regentLager.x, regentLager.z), t = TIEFGANG[grosserWels ? 'gross' : WELSFEIN ? 'fein' : 'alt'];
-    const spiegel = (feld.staubecken?.spiegel ?? bett + feld.wasserTiefe(regentLager.x, regentLager.z)) - (geheilt || GEHEILT_ANSICHT ? HEIL_PEGEL.tiefe : 0);
+    const spiegel = (feld.staubecken?.spiegel ?? bett + feld.wasserTiefe(regentLager.x, regentLager.z)) - (!flutholz.length && (geheilt || GEHEILT_ANSICHT) ? HEIL_PEGEL.tiefe : 0);
     const y = wehrhoehe(bett, spiegel, t);
-    return { y, taucht: y - wehrhoehe(bett, spiegel, t, .6) };
-  }, [regentLager, feld, geheilt, grosserWels]);
+    return { y, /** D1367: Er sinkt mit dem Wasser. */ faellt: flutholz.length ? () => wehrhoehe(bett, spiegel - FLUTPEGEL[1], t) - y : undefined, taucht: y - wehrhoehe(bett, spiegel, t, .6) };
+  }, [regentLager, feld, geheilt, grosserWels, flutholz]);
   const regentOrt = useMemo<[number, number, number] | null>(
     () => (regentLager
       ? [regentLager.x, regentWasser!.y, regentLager.z]
@@ -7688,8 +7716,10 @@ export function RegionsSzene({
                       hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
+      {flutholz.length > 0 && <Flutgang feld={feld} offen={ausgelaufen} />}
+      {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lager={regentLager?.drehung} taucht={regentWasser?.taucht} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />

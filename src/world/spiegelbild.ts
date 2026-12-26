@@ -53,7 +53,9 @@ export const SPIEGELBILD = {
 export const WEHR_SPIEGEL = { hoehenband: 0.86, normalenversatz: 0.045 } as const;
 const STANDARD_SPIEGEL = { hoehenband: 0.6, normalenversatz: 0.03 };
 
-export interface Spiegelflaeche { x: number; z: number; hoehe: number; radius: number }
+export interface Spiegelflaeche { x: number; z: number; hoehe: number; radius: number;
+  /** D1367: Trübes, bewegtes Wasser braucht kein scharfes Spiegelbild. 2 = halbe Kantenlänge; ohne Angabe volle Auflösung (D281). */
+  teiler?: number }
 const flaechen = new Set<Spiegelflaeche>();
 
 /** Ein Stillgewässer anmelden; gibt die Abmeldung zurück. */
@@ -460,7 +462,7 @@ export class Spiegelbild {
     // D281 hält das Spiegelziel in voller Auflösung.
     gl.getDrawingBufferSize(this.groesse);
     // D721: „volle Auflösung“ heisst die der Szene, die das Spiegelbild liest.
-    const b = Math.max(2, Math.round(this.groesse.x * SKALA)), hh = Math.max(2, Math.round(this.groesse.y * SKALA));
+    const fein = SKALA / (beste.teiler ?? 1), b = Math.max(2, Math.round(this.groesse.x * fein)), hh = Math.max(2, Math.round(this.groesse.y * fein));
     if (this.ziel.width !== b || this.ziel.height !== hh) this.ziel.setSize(b, hh);
 
     // Gespiegelte Kamera an der Ebene y = h (nach three.js `Reflector`).
