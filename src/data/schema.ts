@@ -1597,6 +1597,15 @@ export const Figurlaufzeit = z.object({
     rolle: sek(0.3), rolleEnde: sek(0.5), treffer: sek(0.3), trefferEnde: sek(0.5), block: sek(0.3), fall: sek(0.5),
     luft: sek(0.3),
   }).strict(),
+  kimodo: z.object({
+    schrittFaktor: z.number().min(1).max(1.4),
+    wendeGrad: z.number().min(90).max(180),
+    halbwert: sek(0.5),
+    segmente: z.array(z.tuple([z.string(), z.string(), z.number().positive()])).refine(
+      teile => Math.abs(1 - teile.reduce((m, [a, , f]) => m + f * (a.endsWith('_') ? 2 : 1), 0)) < 1e-6,
+      'Massenanteile müssen zusammen eins ergeben'),
+    warum: z.string().min(1),
+  }).strict(),
   gang: z.object({
     gehen: z.number().positive().max(4).describe('m/s des Geh-Clips bei Rate 1, Rückfall, wenn die Messung am Clip nichts ergibt'),
     rennen: z.number().positive().max(12).describe('m/s des Lauf-Clips bei Rate 1, Rückfall'),
@@ -2769,6 +2778,12 @@ export const Bewegung = z.object({
     laufAntritt: Tempo, laufBremsen: Tempo,
     /** D1331: grösste Drehung des Körpers in die Laufrichtung, Grad/s. */
     laufDrehen: z.number().min(120).max(720), laufWarum: z.string().min(1),
+    /** D1339: Beträge in m/s² und dimensionslose Haftbeiwerte im freien Lauf. */
+    kimodo: z.object({
+      antritt: Tempo, bremsen: Tempo,
+      muTrocken: z.number().positive(), muNass: z.number().positive(), muLose: z.number().positive(),
+      loseBiome: z.array(z.string().min(1)), quelle: z.string().min(1),
+    }).strict().refine(k => Math.max(k.muNass, k.muLose) < k.muTrocken, 'Auf nassem oder losem Boden sinkt die Haftung'),
     /** Werte, die `?renntempo=` am M1 zulässt; der Standard muss darunter sein. */
     rennenProbe: z.array(Tempo).min(1),
     ...Benannt,

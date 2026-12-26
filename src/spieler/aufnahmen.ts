@@ -3,14 +3,20 @@ import { useGLTF } from '@react-three/drei';
 import { AnimationClip } from 'three';
 import { leereHaende } from './leerehaende.js';
 
-const adresse = (name: string): string | null => typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(name);
+/** Nur die ausdrücklich gewählte Probe lädt die zusätzliche Bank. Die
+ * Aufnahmen für Stand und Sprint bleiben dabei an, D1335–1337 bleiben aus. */
+export function aufnahmewahl(suche: string) {
+  const adresse = new URLSearchParams(suche);
+  const kimodo = adresse.get('kimodo') === '1', aufnahmen = kimodo || adresse.get('aufnahmen') !== '0';
+  return {
+    KIMODO: kimodo, AUFNAHMEN: aufnahmen,
+    LEBENDIG: aufnahmen && !kimodo && adresse.get('lebendig') === '1',
+    KAMPFSCHRITTE: aufnahmen && adresse.get('kampfschritte') === '1',
+  };
+}
 
-/** D1331: Bewegungen aus echten Aufnahmen (100STYLE), umgerechnet mit `tools/aufnahmeclips.mjs`. Vorgabe seit D1334, `?aufnahmen=0` zeigt den alten Stand. */
-export const AUFNAHMEN = adresse('aufnahmen') !== '0';
-/** D1335: Nachschwung von Waffen und Händen, Neigung nach Antritt und Bremsen, ungleiche Schritte. Vorgabe aus, `?lebendig=1` schaltet ein. */
-export const LEBENDIG = AUFNAHMEN && adresse('lebendig') === '1';
-/** D1333: Schritte im Kampf in Laufrichtung, Blick beim Ziel. Vorgabe aus, `?kampfschritte=1` schaltet sie ein. */
-export const KAMPFSCHRITTE = AUFNAHMEN && adresse('kampfschritte') === '1';
+export const { KIMODO, AUFNAHMEN, LEBENDIG, KAMPFSCHRITTE } = aufnahmewahl(typeof location === 'undefined' ? '' : location.search);
+export const KIMODO_HELD = '/figuren/held/held-clips-kimodo.glb';
 export const AUFNAHMEN_HELD = '/figuren/held/held-clips-aufnahmen.glb';
 /** Name des ruhigen Stands der Spielfigur. */
 export const STANDCLIP = AUFNAHMEN ? 'Auf_Stand' : 'Idle';
@@ -21,6 +27,10 @@ const ohneWaffe = (clips: AnimationClip[]): AnimationClip[] => !LEBENDIG ? clips
 
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */
 export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AUFNAHMEN ? vorgabe => vorgabe
+  : KIMODO ? vorgabe => {
+    const aufnahmen = useGLTF(AUFNAHMEN_HELD).animations, kimodo = useGLTF(KIMODO_HELD).animations;
+    return useMemo(() => [...vorgabe, ...aufnahmen, ...kimodo], [vorgabe, aufnahmen, kimodo]);
+  }
   : vorgabe => { const neu = useGLTF(AUFNAHMEN_HELD).animations; return useMemo(() => ohneWaffe([...vorgabe, ...neu]), [vorgabe, neu]); };
 
 /** Der erste Doppelschritt eines Gangclips, zum Vermessen. Bei einem einzigen Schritt der Clip selbst. */
