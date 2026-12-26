@@ -1,9 +1,11 @@
 /**
- * D1327 — Hände greifen die Waffe wirklich: Je Figur und Waffe liegt der Stiel im Handteller, und jedes Fingerglied berührt ihn
+ * D1327, D1329 — Hände greifen die Waffe wirklich: Je Figur und Waffe liegt der Stiel im Handteller, und jedes Fingerglied berührt ihn
  * (`griffe.json`, gerechnet an der Haut mit `tools/griffe.ts`). Bis dahin hielt jede Hand dieselbe Faust aus zwei fremden Clips: Der Stiel ging
  * durch die Finger, der Daumen stand daneben, und an der Axt schloss sich die linke Hand 7 cm neben dem Stiel.
  * Die linke Hand folgt dem Clip: Liegt ihr Handgelenk dort am Stiel, wird sie über Ellbogen und Schulter ganz herangeführt; löst der Clip
- * sie (Rolle, Gang), bleibt sie frei. Richtung und Reichweite der Waffe ändern sich nicht. `?griff=0` zeigt den alten Stand.
+ * sie (Rolle, Gang), bleibt sie frei. `?griff=0` zeigt den alten Stand.
+ * D1329, nach Fotos je Waffe (`docs/design/BRACHLAND_Waffenbewegungen_v1.md` §4.6): Beide Arme richten sich nach der Waffe, nicht umgekehrt. Sie behält
+ * ihre Richtung; nur der Speer rückt bis 16 cm quer vor den Körper, damit die Fäuste schulterbreit greifen. Treffer rechnen die Kampfregeln, nicht das Modell.
  */
 import * as THREE from 'three';
 import DATEN from './griffe.json';
@@ -11,7 +13,9 @@ import { zweiKnochen } from '../spieler/fussik.js';
 import { WAFFENFEIN } from './waffenfein.js';
 
 interface Hand { ort: number[]; vorn: number[]; finger: number[][] }
-const GRIFFE = DATEN.griffe as Record<string, Record<string, { r?: Hand; l?: Hand }>>;
+/** Zwei Lagen je Hand: Stiel schräg entlang der Knöchel und (`quer`) quer durch die Faust. */
+interface Lagen extends Hand { quer?: Hand }
+const GRIFFE = DATEN.griffe as Record<string, Record<string, { r?: Lagen; l?: Lagen }>>;
 const GELENKE = DATEN.gelenke as Record<string, { r: number[][]; l: number[][] }>;
 export const GRIFF_AN = WAFFENFEIN && !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('griff') === '0');
 
@@ -22,10 +26,26 @@ export const GRIFF_AN = WAFFENFEIN && !(typeof location !== 'undefined' && new U
 export const GREIFT = { fest: 0.24, los: 0.34 };
 /** Wo die linke Faust am Stiel sitzt, vom Griffpunkt der rechten aus (+ = zum Stielende). Hinten die Axt, vorn der Speer; nie näher als eine Faustbreite an der rechten. */
 const LINKS: Record<string, { hinten: boolean; ende: number }> = { axt: { hinten: true, ende: 0.58 }, einsatzaxt: { hinten: true, ende: 0.58 }, speer: { hinten: false, ende: -0.9 }, jagdspiess: { hinten: false, ende: -0.9 } };
-/** Breite einer Faust am Stiel; so weit bringt die rechte Hand den Stiel höchstens entgegen; so stark hält die Seite der linken Hand (alles Meter). */
-const FAUSTBREITE = 0.105, ENTGEGEN = 0.2, SEITE_HAELT = 0.12;
-/** Der Stiel liegt im Handteller, nicht in der Achse des Unterarms: Um so viel (rad) steht die Hand gegen die Ellbogenseite verdreht, damit das Gelenk gerade bleibt. */
-const BALLEN = -0.44;
+/** Breite einer Faust am Stiel; so weit bringt die rechte Hand den Stiel höchstens entgegen (Meter). */
+const FAUSTBREITE = 0.105, ENTGEGEN = 0.2;
+/** Abstand der Fäuste am Speer, Meter: auf den Fotos gut schulterbreit, der vordere Arm fast gestreckt. */
+const ABSTAND = 0.55;
+/** So weit rückt der Speer dafür vor den Körper, Meter: Auf den Fotos liegt die hintere Hand an der Hüfte und der Schaft vor dem Bauch, im Clip lag er eine Armlänge neben der linken Schulter. */
+const HEREIN = 0.16;
+/** Näher kommt ein Handgelenk der Schulter nicht, Meter: Ellbogen ganz gebeugt, rund 140°. */
+const ENG = 0.17;
+/**
+ * D1329, nach Fotos je Waffe: wie schräg der Stiel im Handteller liegt, wenn der Arm es erlaubt (0 quer, 1 = 34° zum Ballen), und wie fest die rechte Hand
+ * ihn gegen Rollen hält. Am Lenker sitzt der Handschutz vor den Knöcheln, dort rollt nichts; ein runder Schaft dreht sich in der Faust.
+ */
+const HALTUNG: Record<string, { schraeg: number; rollt: number }> = {
+  klinge: { schraeg: 0.8, rollt: 6 }, gatterblatt: { schraeg: 0.8, rollt: 6 }, axt: { schraeg: 0.6, rollt: 0.12 }, einsatzaxt: { schraeg: 0.6, rollt: 0.12 }, speer: { schraeg: 0.6, rollt: 0.03 }, jagdspiess: { schraeg: 0.6, rollt: 0.03 },
+};
+/**
+ * Was ein Handgelenk mitmacht, rad: zur Daumenseite, zur Kleinfingerseite, Beugen und Strecken, Drehen des Unterarms aus der Mitte. Bis hierher bequem, darüber teuer.
+ * Anatomische Endlagen: 20°, 35–40°, 70–80°, 80–90°.
+ */
+const BEQUEM = { daumen: 0.2, klein: 0.42, beugen: 0.6, drehen: 1.3 };
 
 const gerichtet = new WeakSet<THREE.Skeleton>();
 /**
@@ -62,8 +82,110 @@ export function richteGelenke(figur: THREE.Object3D, gestalt: string): void {
   }
 }
 
-const _r = new THREE.Vector3(), _l = new THREE.Vector3(), _h = new THREE.Vector3(), _z = new THREE.Vector3(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _w = new THREE.Vector3();
-const _q = new THREE.Quaternion(), _qe = new THREE.Quaternion(), _qz = new THREE.Quaternion(), _m = new THREE.Matrix4(), HINTEN = new THREE.Vector3(0, 0, -1), UNTEN = new THREE.Vector3(0, -1, 0);
+const _r = new THREE.Vector3(), _l = new THREE.Vector3(), _h = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3(), _e = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _qe = new THREE.Quaternion(), _qw = new THREE.Quaternion(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), HINTEN = new THREE.Vector3(0, 0, -1), UNTEN = new THREE.Vector3(0, -1, 0);
+const ueber = (v: number, g: number) => Math.max(0, v - g);
+
+/**
+ * Eine Hand am Stiel. Gesucht sind drei Winkel, die ein Mensch wirklich frei hat: wo die Hand um den Stiel sitzt (`roll`), wie schräg er im Handteller liegt
+ * (`schraeg`) und wo der Ellbogen steht (`arm`). Die Waffe bleibt dabei stehen. Gewählt wird, was Handgelenk und Unterarm am wenigsten verdreht.
+ */
+class Halt {
+  roll = 0; schraeg = 0.5; arm = 0; neu = true;
+  /** Verschiebung der Faust am Stiel gegen den Clip, Meter (+ = zum Ende), und ihre Grenzen. */
+  y = 0; yVon = 0; yBis = 0; yZiel = 0;
+  readonly ober: THREE.Object3D; readonly unter: THREE.Object3D; readonly hand: THREE.Object3D;
+  /** Ergebnis der letzten Rechnung: Drehung und Ort der Hand (Welt), Abstand zur Schulter, Reichweite. */
+  readonly q = new THREE.Quaternion(); readonly p = new THREE.Vector3(); weit = 0; reicht = 0;
+  /** Stiel (Welt): Ort der Faust, Drehung der Waffe; Schulter, Ellbogen des Clips, Massstab. */
+  readonly faust = new THREE.Vector3(); readonly qWaffe = new THREE.Quaternion(); readonly schulter = new THREE.Vector3(); readonly ellbogen = new THREE.Vector3(); m = 1;
+  private readonly rahmen: THREE.Quaternion[]; private readonly orte: THREE.Vector3[]; private readonly F: THREE.Vector3; private readonly I: THREE.Vector3; private readonly P: THREE.Vector3;
+  private readonly rollt: number; private readonly soll: number;
+  constructor(figur: THREE.Object3D, s: 'r' | 'l', lagen: Hand[], haltung: { schraeg: number; rollt: number }, fest: boolean) {
+    this.ober = figur.getObjectByName(`upperarm_${s}`)!; this.unter = figur.getObjectByName(`lowerarm_${s}`)!; this.hand = figur.getObjectByName(`hand_${s}`)!;
+    this.rollt = fest ? haltung.rollt : 0.02; this.soll = haltung.schraeg;
+    this.orte = lagen.map(l => new THREE.Vector3().fromArray(l.ort));
+    this.rahmen = lagen.map((l, i) => { const v = new THREE.Vector3().fromArray(l.vorn).normalize(), x = this.orte[i].clone().negate(); x.addScaledVector(v, -x.dot(v)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, v, new THREE.Vector3().crossVectors(x, v))).invert(); });
+    // Achsen der Hand: Mittelhand, Zeigefingerseite, Handteller.
+    const [a, b] = lagen.map(l => new THREE.Vector3().fromArray(l.vorn).normalize()), grund = this.orte[0].clone();
+    this.P = new THREE.Vector3().crossVectors(a, b).normalize(); if (this.P.dot(grund) < 0) this.P.negate();
+    this.F = MITTELHAND.clone().addScaledVector(this.P, -MITTELHAND.dot(this.P)).normalize(); this.I = a.clone().addScaledVector(this.F, -a.dot(this.F)).normalize();
+  }
+  /** Rollwinkel, bei dem das Handgelenk auf dieser Seite des Stiels liegt (Richtung im Raum der Waffe). */
+  static winkel(x: number, z: number) { return Math.atan2(z, x); }
+  /** Stellt Hand und Arm für drei Winkel; Rückgabe: Kosten. `ruhe` ist der Rollwinkel, den der Griff behalten will. */
+  stelle(roll: number, schraeg: number, arm: number, y: number, ruhe: number): number {
+    const { q, p, F, I, P, schulter: S } = this;
+    _m.makeBasis(_x.set(Math.cos(roll), 0, Math.sin(roll)), UNTEN, _y.crossVectors(_x, UNTEN));
+    q.setFromRotationMatrix(_m).multiply(_q.slerpQuaternions(this.rahmen[0], this.rahmen[1], schraeg)).premultiply(this.qWaffe);
+    p.lerpVectors(this.orte[0], this.orte[1], schraeg).multiplyScalar(-this.m).applyQuaternion(q).add(this.faust).addScaledVector(_x.set(0, 1, 0).applyQuaternion(this.qWaffe), y);
+    const l1 = this.m * this.unter.position.length(), l2 = this.m * this.hand.position.length();
+    _u.subVectors(p, S); this.weit = _u.length(); this.reicht = 0.985 * (l1 + l2);
+    const d = Math.min(Math.max(this.weit, 0.05), l1 + l2 - 0.001); _u.multiplyScalar(1 / this.weit);
+    // Ellbogen: auf dem Kreis um Schulter–Hand, auf der Seite des Clips, um `arm` gedreht.
+    const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    _e.subVectors(this.ellbogen, S); _e.addScaledVector(_u, -_e.dot(_u)).normalize().applyAxisAngle(_u, arm);
+    const zuE = this.zuE.copy(_e); _e.multiplyScalar(h).addScaledVector(_u, a);                 // Ellbogen von der Schulter aus
+    _y.copy(_u).multiplyScalar(d).sub(_e).normalize();                                     // Unterarm
+    // Zur Schulter hin, quer zum Unterarm: Dorthin zeigt der Daumen bei unverdrehtem Unterarm.
+    _s.copy(_e).negate(); _s.addScaledVector(_y, -_s.dot(_y)); if (_s.lengthSq() < 1e-8) _s.copy(zuE).negate(); _s.normalize();
+    _qe.copy(q).invert(); _y.applyQuaternion(_qe); _s.applyQuaternion(_qe);
+    const seit = Math.asin(Math.max(-1, Math.min(1, _y.dot(I)))), beuge = Math.atan2(_y.dot(P), _y.dot(F));   // + = Hand knickt zur Kleinfingerseite / vom Handteller weg
+    _x.copy(I).addScaledVector(_y, -I.dot(_y)).normalize(); const dreh = Math.acos(Math.max(-1, Math.min(1, _x.dot(_s))));
+    this.masse[0] = seit; this.masse[1] = beuge; this.masse[2] = dreh;
+    const frei = Math.min(1, h / (0.3 * l1));   // Bei gestrecktem Arm dreht der Oberarm mit.
+    let r = roll - ruhe; r -= Math.round(r / (2 * Math.PI)) * 2 * Math.PI;
+    return 12 * (ueber(seit, BEQUEM.klein) ** 2 + ueber(-seit, BEQUEM.daumen) ** 2 + ueber(Math.abs(beuge), BEQUEM.beugen) ** 2) + 5 * frei * ueber(dreh, BEQUEM.drehen) ** 2
+      + 1.2 * seit * seit + 0.6 * beuge * beuge + 0.12 * frei * dreh * dreh + this.rollt * r * r + 0.25 * (schraeg - this.soll) ** 2 + 0.1 * arm * arm + 1.5 * (y - this.yZiel) ** 2 + 400 * ueber(this.weit, this.reicht) ** 2;
+  }
+  readonly masse = [0, 0, 0]; private readonly zuE = new THREE.Vector3();
+  /** Sucht von der vorigen Lage aus weiter; höchstens `SCHNELL` je Bild, damit die Hand nicht springt. */
+  suche(ruhe: number): void {
+    const x = this.x; x[0] = this.roll; x[1] = this.schraeg; x[2] = this.arm; x[3] = this.y = Math.min(this.yBis, Math.max(this.yVon, this.y));
+    if (this.neu) {
+      let kGut = Infinity; const gut = [ruhe, this.soll, 0, 0];
+      for (const r of [0, 0.8, -0.8, 1.6, -1.6, 2.6]) { x[0] = ruhe + r; x[1] = this.soll; x[2] = 0; x[3] = Math.min(this.yBis, Math.max(this.yVon, 0)); let k = Infinity; for (let n = 0; n < 5; n++) k = this.lauf(this.stelle(x[0], x[1], x[2], x[3], ruhe), 0.4, ruhe); if (k < kGut) { kGut = k; for (let i = 0; i < 4; i++) gut[i] = x[i]; } }
+      [this.roll, this.schraeg, this.arm, this.y] = gut; this.neu = false;
+    } else {
+      const hier = this.stelle(x[0], x[1], x[2], x[3], ruhe), dort = this.lauf(hier, 0.24, ruhe);
+      // Steht das Handgelenk weit über seine Grenze, fasst die Hand schneller nach.
+      const zu = (a: number, b: number, g: number) => a + Math.min(g, Math.max(-g, b - a)), v = SCHNELL * (1 + Math.min(1.5, Math.max(0, hier - dort - 1)));
+      this.roll = zu(this.roll, x[0], v); this.schraeg = zu(this.schraeg, x[1], v); this.arm = zu(this.arm, x[2], v); this.y = zu(this.y, x[3], 0.03);
+    }
+    this.stelle(this.roll, this.schraeg, this.arm, this.y, ruhe);
+  }
+  private readonly x = [0, 0, 0, 0];
+  private lauf(k: number, erst: number, ruhe: number): number {
+    const x = this.x, n = this.yBis > this.yVon ? 4 : 3;
+    for (let schritt = erst; schritt > 0.03; schritt *= 0.5) for (let i = 0; i < n; i++) for (let v = 1; v >= -1; v -= 2) {
+      const alt = x[i], neu = alt + v * schritt * (i === 3 ? 0.3 : 1);
+      x[i] = i === 0 ? neu : i === 1 ? Math.min(1, Math.max(0, neu)) : i === 2 ? Math.min(1.2, Math.max(-1.2, neu)) : Math.min(this.yBis, Math.max(this.yVon, neu));
+      const kn = this.stelle(x[0], x[1], x[2], x[3], ruhe); if (kn < k - 1e-7) { k = kn; break; } x[i] = alt;
+    }
+    return k;
+  }
+  /** Bringt Arm und Hand an die gerechnete Stelle; `w` mischt mit dem Clip. */
+  setze(w: number): void {
+    const { ober, unter, hand } = this;
+    const p = _p.copy(this.p), q = _qw.copy(this.q);
+    if (w < 1) { p.lerp(hand.getWorldPosition(_v), 1 - w); q.slerp(hand.getWorldQuaternion(_qe), 1 - w); }
+    // Zweimal: Bei grossen Wegen trifft der erste Durchgang bis zu 3 cm daneben.
+    zweiKnochen(ober, unter, hand, p, HINTEN); ober.updateWorldMatrix(true, true); zweiKnochen(ober, unter, hand, p, HINTEN);
+    // `zweiKnochen` streckt und zielt nur; der Ellbogen kommt um die Linie Schulter–Hand auf die gerechnete Seite.
+    ober.updateWorldMatrix(true, true); ober.getWorldPosition(_v); _u.subVectors(p, _v).normalize();
+    unter.getWorldPosition(_e).sub(_v); _e.addScaledVector(_u, -_e.dot(_u)); _s.copy(this.zuE).addScaledVector(_u, -this.zuE.dot(_u));
+    if (_e.lengthSq() > 1e-8) { const w0 = Math.atan2(_x.crossVectors(_e, _s).dot(_u), _e.dot(_s)); ober.getWorldQuaternion(_q).invert(); ober.quaternion.multiply(_q.setFromAxisAngle(_u.applyQuaternion(_q), w0 * w)); }
+    // Der Unterarm dreht sich in sich, nicht das Handgelenk: Die Hälfte der Drehung gegen die Ruhelage übernimmt sein Knochen, sonst schnürt die Haut am Gelenk ein.
+    unter.updateWorldMatrix(true, false); hand.quaternion.copy(unter.getWorldQuaternion(_q).invert()).multiply(q);
+    // Mit den Zwischenknochen aus `spieler/unterarm.ts` verteilt sich die Drehung dort über den ganzen Unterarm.
+    if (unter.children.some(c => c.name === 'unterarm_ende_r' || c.name === 'unterarm_ende_l')) return;
+    _u.copy(hand.position).normalize(); _qe.copy(hand.quaternion); if (_qe.w < 0) _qe.set(-_qe.x, -_qe.y, -_qe.z, -_qe.w);
+    const drall = 2 * Math.atan2(_qe.x * _u.x + _qe.y * _u.y + _qe.z * _u.z, _qe.w); _qe.setFromAxisAngle(_u, drall / 2);
+    unter.quaternion.multiply(_qe); hand.quaternion.premultiply(_qe.invert());
+  }
+}
+/** Mittelhand im Raum der Hand (vom Handgelenk zum Mittelfingeransatz) und grösster Schritt der Winkel je Bild, rad. */
+const MITTELHAND = new THREE.Vector3(0, 1, 0), SCHNELL = 0.24;
 
 export interface Griff { /** Vor dem Mixer: gibt die Bewegung des Clips zurück. */ loese(): void; /** Nach Mixer und Gleiten. Rückgabe: wie fest die linke Hand liegt, 0..1. */ schritt(): number; /** Stellt die Waffe zurück. */ weg(): void }
 
@@ -72,63 +194,82 @@ export const griffgestalt = (pfad: string): string => pfad.replace(/^.*\/|\.glb$
 
 /** `waffe` hängt an `hand_r`; ihre Achse ist +Y zum Ende hin. `null`, wenn es für Figur oder Waffe keinen gerechneten Griff gibt. */
 export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: string, gestalt: string): Griff | null {
-  const g = GRIFFE[gestalt]?.[art], handR = figur.getObjectByName('hand_r'), handL = figur.getObjectByName('hand_l');
-  const ober = figur.getObjectByName('upperarm_l'), unter = figur.getObjectByName('lowerarm_l'), oberR = figur.getObjectByName('upperarm_r'), unterR = figur.getObjectByName('lowerarm_r');
-  if (!g?.r || !handR || !handL || !ober || !unter || waffe.parent !== handR) return null;
+  const beide = (h?: Lagen) => h && [h.quer ?? h, h], roh = GRIFFE[gestalt]?.[art], g = { r: beide(roh?.r), l: beide(roh?.l) }, handR = figur.getObjectByName('hand_r');
+  if (!g.r || !handR || ['hand_l', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r'].some(n => !figur.getObjectByName(n)) || waffe.parent !== handR) return null;
   richteGelenke(figur, gestalt);
   // Der Stiel rückt quer zu seiner Achse in den Handteller; Richtung und Griffstelle bleiben.
-  const achse = new THREE.Vector3(0, 1, 0).applyQuaternion(waffe.quaternion), quer = new THREE.Vector3().fromArray(g.r.ort).sub((waffe.userData.gleitBasis as THREE.Vector3 | undefined) ?? waffe.position);
+  const achse = new THREE.Vector3(0, 1, 0).applyQuaternion(waffe.quaternion), quer = new THREE.Vector3().fromArray(g.r[0].ort).sub((waffe.userData.gleitBasis as THREE.Vector3 | undefined) ?? waffe.position);
   quer.addScaledVector(achse, -quer.dot(achse));
   const rueck = (f: number) => { waffe.position.addScaledVector(quer, f); (waffe.userData.gleitBasis as THREE.Vector3 | undefined)?.addScaledVector(quer, f); };
   rueck(1); waffe.userData.griff = true;
 
-  const teil = (k: THREE.Object3D, soll?: number[]) => ({ q: k.quaternion, soll: new THREE.Quaternion().fromArray(soll ?? [0, 0, 0, 1]).normalize(), frei: k.quaternion.clone(), gesetzt: new THREE.Quaternion(NaN, NaN, NaN, NaN) });
-  const finger = (s: 'r' | 'l', h?: Hand) => (h ? DATEN.reihe.flatMap((n, i) => { const k = figur.getObjectByName(`${n}_${s}`); return k ? [teil(k, h.finger[i])] : []; }) : []);
-  const rechts = finger('r', g.r), links = finger('l', g.l), arm = [teil(ober), teil(unter), teil(handL)], armR = oberR && unterR ? [teil(oberR), teil(unterR), teil(handR)] : [], alle = [...rechts, ...links, ...arm, ...armR], sitz = LINKS[art];
-  const ortL = new THREE.Vector3().fromArray(g.l?.ort ?? [0, 0, 0]), vornL = new THREE.Vector3().fromArray(g.l?.vorn ?? [0, 0, 1]);
-  // Rahmen der Hand: vom Stiel zum Handgelenk, Stiel zur Spitze, quer dazu.
-  const handrahmen = (() => { const x = ortL.clone().negate(); x.addScaledVector(vornL, -x.dot(vornL)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, vornL, new THREE.Vector3().crossVectors(x, vornL))).invert(); })();
-  const seite = new THREE.Vector3();
-  const lege = (t: (typeof alle)[number], w: number) => { if (w >= 1) t.q.copy(t.soll); else t.q.slerpQuaternions(t.frei, t.soll, w); t.gesetzt.copy(t.q); };
+  const R = new Halt(figur, 'r', g.r, HALTUNG[art], true), L = g.l && LINKS[art] ? new Halt(figur, 'l', g.l, HALTUNG[art], false) : null, sitz = LINKS[art];
+  const teil = (k: THREE.Object3D, lagen: number[][] = []) => ({ q: k.quaternion, soll: lagen.map(l => new THREE.Quaternion().fromArray(l).normalize()), frei: k.quaternion.clone(), gesetzt: new THREE.Quaternion(NaN, NaN, NaN, NaN) });
+  const finger = (s: 'r' | 'l', h?: Hand[]) => (h ? DATEN.reihe.flatMap((n, i) => { const k = figur.getObjectByName(`${n}_${s}`); return k ? [teil(k, h.map(l => l.finger[i]))] : []; }) : []);
+  const rechts = finger('r', g.r), links = finger('l', g.l), armR = [R.ober, R.unter, R.hand].map(k => teil(k)), arm = L ? [L.ober, L.unter, L.hand].map(k => teil(k)) : [], alle = [...rechts, ...links, ...arm, ...armR];
+  const lege = (t: (typeof alle)[number], schraeg: number, w: number) => { _q.slerpQuaternions(t.soll[0], t.soll[1], schraeg); if (w >= 1) t.q.copy(_q); else t.q.slerpQuaternions(t.frei, _q, w); t.gesetzt.copy(t.q); };
+  // Lage der Waffe an der Hand des Clips; `gesetzt` erkennt, ob sie seither jemand anders gelegt hat.
+  const lage = { p: new THREE.Vector3(), q: new THREE.Quaternion(), pg: new THREE.Vector3(NaN, 0, 0), qg: new THREE.Quaternion() };
+  const zurueck = () => { if (waffe.position.equals(lage.pg) && waffe.quaternion.equals(lage.qg)) { waffe.position.copy(lage.p); waffe.quaternion.copy(lage.q); } lage.pg.x = NaN; };
+  /** Rollwinkel der rechten Hand, wie die Waffe im Clip an ihr hängt. */
+  const ruheR = (() => { const o = new THREE.Vector3().fromArray(g.r[0].ort).negate().applyQuaternion(waffe.quaternion.clone().invert()); return Halt.winkel(o.x, o.z); })();
+  const lies = (H: Halt) => { H.ober.getWorldPosition(H.schulter); H.unter.getWorldPosition(H.ellbogen); H.m = H.hand.getWorldScale(_s).x; H.qWaffe.copy(_qW); };
+  const _qW = new THREE.Quaternion(), pW = new THREE.Vector3(), schub = new THREE.Vector3();
 
   return {
-    loese() { for (const t of alle) if (t.q.equals(t.gesetzt)) t.q.copy(t.frei); },
+    loese() { for (const t of alle) if (t.q.equals(t.gesetzt)) t.q.copy(t.frei); zurueck(); },
     schritt() {
-      if (!waffe.visible || waffe.parent !== handR) return 0;
+      if (!waffe.visible || waffe.parent !== handR) { R.neu = true; if (L) L.neu = true; return 0; }
       for (const t of alle) t.frei.copy(t.q);
-      for (const t of rechts) lege(t, 1);
-      if (!g.l || !sitz) return 0;
-      handL.updateWorldMatrix(true, false); waffe.updateWorldMatrix(true, false);
-      waffe.worldToLocal(handR.getWorldPosition(_r)); waffe.worldToLocal(handL.getWorldPosition(_l));
-      const w0 = Math.min(1, Math.max(0, (GREIFT.los - Math.hypot(_l.x - _r.x, _l.z - _r.z)) / (GREIFT.los - GREIFT.fest))), w = w0 * w0 * (3 - 2 * w0);
-      if (w <= 0) return 0;
-      for (const t of links) lege(t, w);
-      // Hand so drehen, dass der Stiel durch die Faust läuft, Zeigefinger zur Spitze, Handgelenk auf der Seite des Ellbogens: So bleibt es fast gerade.
-      // Zeigt der Ellbogen beinahe längs zum Stiel, hält die vorige Seite, sonst schlüge die Hand in einem Bild herum.
-      waffe.worldToLocal(unter.getWorldPosition(_s)); _s.y = 0; _s.addScaledVector(seite, SEITE_HAELT);
-      const n = _s.length(); if (n > 1e-4) seite.copy(_s).multiplyScalar(1 / n); else return 0;
-      _s.copy(seite).applyAxisAngle(UNTEN, BALLEN);
-      _m.makeBasis(_s, UNTEN, _v.crossVectors(_s, UNTEN)); _qz.setFromRotationMatrix(_m).multiply(handrahmen).premultiply(waffe.getWorldQuaternion(_q)); handL.getWorldQuaternion(_qe);
-      // Ziel des Handgelenks. Reicht der Arm nicht, rutscht die Hand am Stiel bis zu 12 cm zur rechten hin.
-      const m = handL.getWorldScale(_s).x, schulter = ober.getWorldPosition(_w), reicht = 0.985 * m * (unter.position.length() + handL.position.length());
-      const nah = _r.y + (sitz.hinten ? FAUSTBREITE : -FAUSTBREITE), y0 = sitz.hinten ? Math.max(nah, Math.min(_l.y, sitz.ende)) : Math.min(nah, Math.max(_l.y, sitz.ende));
-      const weit = (y: number) => _z.copy(ortL).multiplyScalar(-m).applyQuaternion(_qz).add(waffe.localToWorld(_h.set(0, y, 0))).distanceTo(schulter);
-      const rutsch = (i: number) => (sitz.hinten ? Math.max(nah, y0 - i * 0.02) : Math.min(nah, y0 + i * 0.02));
-      let d = weit(y0);
-      for (let i = 1; i <= 6 && d > reicht; i++) { const e = weit(rutsch(i)); if (e <= reicht) { weit(rutsch(i - 1 + (d - reicht) / (d - e))); d = reicht; } else d = e; }
-      // Fehlt dann noch etwas, bringt die rechte Hand den Stiel entgegen: Der Mann hat breitere Schultern als die Frau, für die die Clips gemacht sind.
-      if (d > reicht + 1e-4 && oberR && unterR) {
-        const alt = handR.getWorldPosition(_v).clone();
-        _s.subVectors(schulter, _z).setLength(Math.min(d - reicht, ENTGEGEN) * w).add(alt);
-        zweiKnochen(oberR, unterR, handR, _s, HINTEN);
-        for (const t of armR) t.gesetzt.copy(t.q);
-        _z.add(handR.getWorldPosition(_v)).sub(alt);
+      lage.p.copy(waffe.position); lage.q.copy(waffe.quaternion);
+      handR.updateWorldMatrix(true, false); waffe.updateWorldMatrix(true, false); waffe.getWorldQuaternion(_qW); waffe.getWorldPosition(pW); schub.set(0, 0, 0);
+      // Griffstelle der rechten Hand am Stiel, wie im Clip.
+      waffe.worldToLocal(_r.fromArray(g.r![0].ort).applyMatrix4(handR.matrixWorld)); const yR = _r.y;
+      let w = 0;
+      if (L) {
+        L.hand.updateWorldMatrix(true, false);
+        waffe.worldToLocal(handR.getWorldPosition(_h)); waffe.worldToLocal(L.hand.getWorldPosition(_l));
+        const w0 = Math.min(1, Math.max(0, (GREIFT.los - Math.hypot(_l.x - _h.x, _l.z - _h.z)) / (GREIFT.los - GREIFT.fest))); w = w0 * w0 * (3 - 2 * w0);
+        if (w <= 0) L.neu = true;
+        else {
+          lies(L); waffe.worldToLocal(_w.copy(L.ellbogen)); const ruhe = Halt.winkel(_w.x, _w.z);
+          // Reicht der Arm nicht, rutscht die Hand am Stiel bis zu 12 cm zur rechten hin.
+          const nah = yR + (sitz.hinten ? FAUSTBREITE : -FAUSTBREITE), y0 = sitz.hinten ? Math.max(nah, Math.min(_l.y, sitz.ende)) : Math.min(nah, Math.max(_l.y, sitz.ende));
+          const setzeY = (y: number) => waffe.localToWorld(L.faust.set(0, y, 0)).add(schub), rutsch = (i: number) => (sitz.hinten ? Math.max(nah, y0 - i * 0.02) : Math.min(nah, y0 + i * 0.02));
+          if (!sitz.hinten) {
+            // Schaft zur linken Schulter hin, quer zu sich selbst, bis die vordere Hand schulterbreit vor der hinteren greifen kann.
+            schub.subVectors(L.schulter, setzeY(yR - ABSTAND)); _w.set(0, 1, 0).applyQuaternion(_qW); const laengs = schub.dot(_w); schub.addScaledVector(_w, -laengs);
+            const quer = schub.length(), darf = Math.sqrt(Math.max(0, (0.93 * L.m * (L.unter.position.length() + L.hand.position.length())) ** 2 - laengs * laengs));
+            schub.setLength(Math.min(HEREIN, Math.max(0, quer - darf)) * w);
+          }
+          setzeY(y0);
+          // Vorn am Speer gleitet die Hand frei, bis der Arm fast gestreckt am Schaft liegt; an der Axt bleibt sie am Stielende.
+          L.yVon = sitz.hinten ? 0 : Math.min(0, sitz.ende - y0); L.yBis = sitz.hinten ? 0 : nah - y0; L.yZiel = sitz.hinten ? 0 : yR - ABSTAND - y0; L.suche(ruhe);
+          const weit = (y: number) => { setzeY(y); L.stelle(L.roll, L.schraeg, L.arm, L.y, ruhe); return L.weit; };
+          let d = L.weit;
+          for (let i = 1; i <= 6 && d > L.reicht; i++) { const e = weit(rutsch(i)); if (e <= L.reicht) { d = weit(rutsch(i - 1 + (d - L.reicht) / (d - e))); break; } d = e; }
+          // Fehlt dann noch etwas, bringt die rechte Hand den Stiel entgegen: Der Mann hat breitere Schultern als die Frau, für die die Clips gemacht sind.
+          if (d > L.reicht + 1e-4) { _w.subVectors(L.schulter, L.p).setLength(Math.min(d - L.reicht, ENTGEGEN) * w); schub.add(_w); L.p.add(_w); }
+        }
       }
-      _z.lerp(handL.getWorldPosition(_v), 1 - w); _qz.slerp(_qe, 1 - w);
-      zweiKnochen(ober, unter, handL, _z, HINTEN);
-      unter.updateWorldMatrix(true, false); unter.getWorldQuaternion(_q);
-      handL.quaternion.copy(_q.invert()).multiply(_qz);
-      for (const t of arm) t.gesetzt.copy(t.q);
+      lies(R); waffe.localToWorld(R.faust.set(0, yR, 0)).add(schub); R.suche(ruheR);
+      // Kommt die rechte Hand dafür nicht mehr mit oder stiesse sie an die Schulter, rückt die Waffe zurück; die linke folgt mit.
+      const fehlt = Math.min(R.weit, R.reicht) - R.weit || Math.max(R.weit, ENG * R.m) - R.weit;
+      if (Math.abs(fehlt) > 1e-4) { _w.subVectors(R.p, R.schulter).setLength(1).multiplyScalar(Math.sign(fehlt) * Math.min(Math.abs(fehlt), Math.max(0.08, schub.length()))); schub.add(_w); R.p.add(_w); if (L) L.p.add(_w); }
+      // Hat das die linke Hand vom Stiel gezogen, rutscht sie an ihm nach, zur rechten hin.
+      if (L && w > 0 && L.p.distanceTo(L.schulter) > L.reicht) {
+        waffe.localToWorld(_h.set(0, yR, 0)).add(schub); waffe.localToWorld(_l.set(0, 0, 0)); waffe.localToWorld(_w.set(0, sitz.hinten ? -0.01 : 0.01, 0)).sub(_l);
+        const platz = Math.floor((Math.abs(L.faust.distanceTo(_h)) - FAUSTBREITE) / 0.01);
+        for (let i = 0; i < Math.min(20, platz) && L.p.distanceTo(L.schulter) > L.reicht; i++) L.p.add(_w);
+      }
+      R.setze(1);
+      for (const t of armR) t.gesetzt.copy(t.q);
+      for (const t of rechts) lege(t, R.schraeg, 1);
+      // Die Waffe bleibt in der Welt, wo der Clip sie führt; nur ihre Lage an der Hand ist neu.
+      handR.updateWorldMatrix(true, false); _m.copy(handR.matrixWorld).invert();
+      waffe.position.copy(pW).add(schub).applyMatrix4(_m); waffe.quaternion.copy(handR.getWorldQuaternion(_q).invert()).multiply(_qW);
+      lage.pg.copy(waffe.position); lage.qg.copy(waffe.quaternion); waffe.updateMatrixWorld(true);
+      if (L && w > 0) { L.setze(w); for (const t of arm) t.gesetzt.copy(t.q); for (const t of links) lege(t, L.schraeg, w); }
       return w;
     },
     weg() { this.loese(); rueck(-1); delete waffe.userData.griff; },

@@ -279,6 +279,27 @@ belegt** an einer geprüften Quelle.
 Einhändig wie Lecküchners Messer, kürzer — die Klingenclips (D414) passen dazu. **Räucherkanne:** Werkzeug, keine
 Waffe; keine Fechtquelle (Haltung aus der Imkerei, D414).
 
+### 4.6 Griff nach Fotos (D1329, 26.12.2026)
+
+Anlass: Flo zum Griff D1327: „nein noch nicht...hole dir Referenzen je Waffe“. Angesehen im Browser auf Wikimedia Commons, nichts heruntergeladen,
+nichts im Repo (ADR-0013 Punkt 5). Übernommen sind nur Mass und Haltung, keine Gestaltung.
+
+| Waffe | Quelle | Was dort zu sehen ist |
+|---|---|---|
+| Klinge (Lenker) | [Cane knife](https://commons.wikimedia.org/wiki/File:Cane_knife.jpg), Kguirnela, 2008, CC BY 3.0 | Griff schräg durch den Handteller, Klinge nur rund 30° gegen den Unterarm, Finger dicht und gestaffelt, Daumen schliesst über dem Zeigefinger |
+| Axt (Spalthammer) | [Man chopping wood](https://commons.wikimedia.org/wiki/File:Man_chopping_wood_with_an_axe_in_a_rural_outdoor_setting.jpg), Shixart1985, 2025, CC BY 2.0 | hintere Hand am Stielende, beide Daumen umgreifen, Handgelenke fast gerade |
+| Axt (Spalthammer) | [Renovations start with a bang](https://commons.wikimedia.org/wiki/File:Renovations_start_with_a_bang_at_Croughton_community_center_(7389368).jpg), U.S. Air Force, Senior Airman Jennifer Zima, gemeinfrei | Hände gut zwei Fäuste auseinander, Handgelenke gerade, Stiel schräg zum Unterarm |
+| Axt (Spalthammer) | USDA Forest Service, *An Ax to Grind*, Abb. 76–79 (§4.3) | linke Hand bleibt am Ende, rechte gleitet |
+| Speer (Fanggabel) | [Hōzōin-ryū Takada-ha Sōjutsu 5](https://commons.wikimedia.org/wiki/File:H%C5%8Dz%C5%8Din-ry%C5%AB_Takada-ha_S%C5%8Djutsu_5.jpg) und 3, Dushan Hanuska, 2016, CC BY-SA 2.0 | hintere Hand an der Hüfte mit geradem Handgelenk, vorderer Arm fast gestreckt, Daumen vorn oben am Schaft |
+| Speer (Fanggabel) | [Wikinger-Festival Trzcinica](https://commons.wikimedia.org/wiki/File:02015_Das_Wikinger_Festival_in_Trzcinica_-_Die_Schlachten_der_Seekrieger_002.jpg), Silar, 2015, CC BY-SA 4.0 | Hände gut schulterbreit auseinander, vordere vor dem Bauch |
+
+**Regeln daraus** (`src/kampf/griff.ts`, `tools/griffe.ts`):
+1. Der Stiel liegt zwischen quer und schräg entlang der Knöchel; wie schräg, richtet sich nach dem Unterarm.
+2. Finger dicht an dicht, der Daumen schliesst über ihnen.
+3. Die Waffe behält Richtung und Bahn; Hand, Unterarm und Ellbogen richten sich nach ihr. Grenzen des Handgelenks: Beugen und Strecken 70–80°,
+   zur Kleinfingerseite 35–40°, zur Daumenseite 20°.
+4. Speer: Fäuste rund 60 cm auseinander. Dafür rückt der Schaft bis 16 cm quer vor den Körper. Kampfwerte und Trefferrechnung hängen nicht am Modell und bleiben.
+
 ## 5. Abgleich: unsere Clips gegen Fechtbuch und Handwerk
 
 Gemessen mit `tools/ual2probe.py` (`BESTAND=…`) an der ausgelieferten Figur, Bilder
