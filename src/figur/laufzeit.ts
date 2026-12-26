@@ -38,7 +38,7 @@ import {
 } from './fortbewegung.js';
 import { federSchritt, klemme, neueFeder, type Feder } from './feder.js';
 import { neueTrefferantwort, stosseFigur, stosseGrad, trefferSchritt, type Trefferantwort } from './trefferantwort.js';
-import { FIGUR, GRAD } from './werte.js';
+import { FIGUR, G, GRAD } from './werte.js';
 import { zweiKnochen } from '../spieler/fussik.js';
 
 // ---- Trägheit am Skelett ---------------------------------------------------------------------------------------
@@ -304,6 +304,8 @@ export interface FeinEingabe {
    * Standrichtung, Rumpf und Kopf drehen zum Blick; `undefined` = die Hüfte folgt dem Blick wie bisher.
    */
   standAbstand?: number;
+  /** D1335: Neigung nach Antritt und Bremsen; `steigung` des Wegs (Höhe je Meter, bergauf positiv). */
+  lebendig?: boolean; steigung?: number;
   /**
    * D1333, Schritte mit Blick auf ein Ziel (`schrittRichtung`): Drehung der Hüfte gegen den Blick, und der Winkel, um den
    * die Füsse zusätzlich quer gesetzt werden (rad). Schultern und Kopf bleiben beim Ziel.
@@ -349,6 +351,7 @@ export class Koerperfein {
   private stehen: Feder = neueFeder(); private straff: Feder = neueFeder(); private weite: Feder = neueFeder(1);
   private gierVor = 0; private tempoGlatt: Feder = neueFeder(); private begonnen = false;
   private becken = 0; private an = 0; private hangFeder = neueFeder();
+  private haltung = neueFeder(); private kopfHalt = 0; private bremsTief = 0;
   private hueftWeg = neueFeder(); private querWeg = neueFeder();
   private readonly gehend: Standdrehung = { abstand: 0, koerper: 0, blickMax: 0, rumpfAnteil: 0 }; private hoehe = { y: 0, v: 0, da: false };
   private schulter = 0; private kopfDreh = 0;
@@ -429,6 +432,8 @@ export class Koerperfein {
   }
 
   /** D458: geglättete Rumpflage des Vierbeiners (rad, m) — für Messung und Bildprüfung. */
+  /** D1335: Wie stark sie gerade antritt, 0…1. */
+  get antritt(): number { return klemme(this.nicken.x / (FIGUR.nachschwung.neigung.vorGrad * GRAD), 0, 1); }
   get rumpf(): { nick: number; roll: number; hub: number } { return { nick: this.nickVier, roll: this.rollVier, hub: this.becken }; }
 
   /** Alles auf Ruhe (Schalter aus, Figur versetzt). */
@@ -498,7 +503,18 @@ export class Koerperfein {
     this.gierVor = gier;
     const n = FIGUR.neigen, frei = e.staerke * (1 - straff);
     federSchritt(this.rollen, kurvenNeigung(e.tempo, rate, n) * frei, n.halbwert, d);
-    federSchritt(this.nicken, schubNeigung(a, n) * frei, n.halbwert, d);
+    // D1335: Beim Antritt legt sich der Körper nach vorn, beim Bremsen setzt er sich zurück und geht tiefer in die Knie.
+    const lw = e.lebendig ? FIGUR.nachschwung.neigung : null;
+    if (lw) {
+      const vor = Math.atan(a / G) * lw.schub + klemme(e.steigung ?? 0, -.6, .6) * lw.hang * Math.min(1, e.tempo / 3);
+      const h = FIGUR.nachschwung.laufhaltung, lauf = klemme((this.tempoGlatt.x - h.ab) / (h.voll - h.ab), 0, 1), zurueck = lw.zurueckGrad + (lw.imLaufGrad - lw.zurueckGrad) * lauf;
+      federSchritt(this.nicken, klemme(vor, -zurueck * GRAD, lw.vorGrad * GRAD) * frei, lw.halbwert, d);
+      // Der obere Rücken kommt im Lauf nach vorn; im Sprint bringt der Clip schon mehr mit.
+      const schnell = klemme((this.tempoGlatt.x - 4.3) / 4, 0, 1);
+      federSchritt(this.haltung, h.vorGrad * GRAD * lauf * (1 + (h.imSprint - 1) * schnell) * e.staerke, 0.1, d);
+    } else { federSchritt(this.haltung, 0, 0.1, d); federSchritt(this.nicken, schubNeigung(a, n) * frei, n.halbwert, d); }
+    this.kopfHalt = lw ? this.nicken.x * lw.kopf + this.haltung.x * FIGUR.nachschwung.laufhaltung.kopf : 0;
+    this.bremsTief = lw ? klemme(-this.nicken.x / (lw.zurueckGrad * GRAD), 0, 1) * lw.bremsTief : 0;
     federSchritt(this.stehen, e.steht ? 1 : 0, 0.25, d);
     this.aus.huefte = k.huefte; this.aus.rollen = this.rollen.x; this.aus.nicken = -this.nicken.x;
     this.schulter = k.schulter; this.kopfDreh = k.kopf;
@@ -532,16 +548,18 @@ export class Koerperfein {
     const zu = e.zusatz ?? KEIN_ZUSATZ, vier = this.vier;
     const wRueck = vier ? 0 : rueck + zu.rumpfNick, wSeit = vier ? 0 : seit - zu.rumpfRoll;
     const kipp = nw === 3 ? [0.5, 0.3, 0.2] : w.map(() => 1 / Math.max(1, nw));
+    // D1335: Laufhaltung, oben stärker als unten: unten steht der Clip schon weit genug vorn.
+    const vor = vier ? 0 : this.haltung.x, oben = nw === 3 ? [0.15, 0.4, 0.45] : kipp;
     for (let i = 0; i < nw; i++) {
       dreheWelt(w[i], 0, 1, 0, (this.schulter + zu.rumpfGier) / nw + (i === nw - 1 ? bg * b.brust : 0));
       // Atem: beim Menschen hebt sich die Brust (zweiter Wirbel). Beim Vierbeiner hängen die Vorderläufe am zweiten —
       // dort schwängen sie mit jedem Atemzug über den Boden; er atmet deshalb am letzten Wirbel (Widerrist und Hals).
-      const nick = wRueck * kipp[i] + (i === nw - 1 ? bn * b.brust : 0) + (i === (vier ? nw - 1 : Math.min(1, nw - 1)) ? hub : 0);
+      const nick = wRueck * kipp[i] - vor * oben[i] + (i === nw - 1 ? bn * b.brust : 0) + (i === (vier ? nw - 1 : Math.min(1, nw - 1)) ? hub : 0);
       dreheWelt(w[i], rx, 0, rz, nick);
       dreheWelt(w[i], hx, 0, hz, -wSeit * kipp[i]);
     }
     // Kopf senken (positiv): Zusatz, und beim Vierbeiner der Ausgleich des Rumpfnickens — der Kopf bleibt waagerecht.
-    const tief = zu.kopfNick + (vier ? this.nickVier * this.an * vier.kopfAusgleich : 0);
+    const tief = zu.kopfNick - this.kopfHalt + (vier ? this.nickVier * this.an * vier.kopfAusgleich : 0);
     const nh = this.hals.length;
     for (let i = 0; i < nh; i++) {
       dreheWelt(this.hals[i], 0, 1, 0, (this.kopfDreh * 0.4 + bg * b.hals + zu.kopfGier * 0.5) / nh);
@@ -726,7 +744,7 @@ export class Koerperfein {
       h.y = klemme(h.y, grundY - fw.hang.federMax, grundY + fw.hang.federMax);
       federn = h.y - grundY;
     } else this.hoehe.da = false;
-    const senk = (this.becken - (e.tiefer ?? 0) + federn) * this.an;
+    const senk = (this.becken - (e.tiefer ?? 0) - this.bremsTief + federn) * this.an;
     figur.position.y = senk;
     figur.updateMatrixWorld(true);
     _vor.set(0, 0, 1).applyQuaternion(figur.getWorldQuaternion(_q));

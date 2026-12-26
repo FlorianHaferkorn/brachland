@@ -1574,6 +1574,12 @@ export const Clipmarken = z.object({
 });
 export type Clipmarken = z.infer<typeof Clipmarken>;
 
+/** D1335: Feder einer getragenen Last; Winkelgrenzen quer zum Körper und in ihn hinein, Hub im Riemen in m. */
+const Traglastwerte = z.object({
+  hz: z.number().positive().max(12), daempfung: z.number().positive().max(2), querGrad: z.number().positive().max(20), tiefGrad: z.number().positive().max(20),
+  hubHz: z.number().positive().max(12), hubDaempfung: z.number().positive().max(2), hubMax: z.number().min(0).max(.05),
+}).strict();
+
 /**
  * D457: Laufzeit der Bewegung (`content/figurlaufzeit.json`, gelesen von `src/figur/werte.ts`) — **nur Darstellung**:
  * Dauern der Übergänge je Art (Inertialisierung), Kopplung des Gangs ans Tempo, Fuss am Boden, Neigen, Drehkette,
@@ -1623,6 +1629,16 @@ export const Figurlaufzeit = z.object({
     loesen: z.number().positive().max(0.5), neigungMaxGrad: grad(45),
     /** D1332: Füsse und Becken am Hang (`FeinEingabe.hang`); Halbwertszeiten in s, `traegtBis` in m über dem Boden. */
     hang: z.object({ fuss: z.number().positive().max(.2), traegtBis: z.number().positive().max(.5), becken: z.number().positive().max(.3), koerper: z.number().positive().max(.3), federMax: z.number().positive().max(.35), warum: z.string().min(1) }).strict(),
+  }).strict(),
+  /** D1335, nur `?lebendig=1`: Was Masse hat, folgt dem Körper verzögert (`src/figur/nachschwung.ts`). */
+  nachschwung: z.object({
+    ruecken: Traglastwerte, guertel: Traglastwerte,
+    hand: z.object({ hz: z.number().positive().max(12), daempfung: z.number().positive().max(2), maxGrad: grad(40), finger: z.number().min(0).max(1) }).strict(),
+    neigung: z.object({ schub: z.number().min(0).max(1), vorGrad: grad(30), zurueckGrad: grad(20), imLaufGrad: z.number().min(0).max(20), halbwert: sek(.5), hang: z.number().min(0).max(.5), kopf: z.number().min(0).max(1), bremsTief: z.number().min(0).max(.12) }).strict(),
+    laufhaltung: z.object({ vorGrad: grad(25), imSprint: z.number().min(0).max(1), ab: z.number().positive().max(9), voll: z.number().positive().max(9), kopf: z.number().min(0).max(1) }).strict(),
+    schritt: z.object({ streuung: z.number().min(0).max(.1), streuungUneben: z.number().min(0).max(.2), unebenAb: z.number().positive().max(.5), bergauf: z.number().min(0).max(1), min: z.number().min(.6).max(1), halbwert: sek(.5) }).strict(),
+    arme: z.object({ immer: z.number().min(0).max(1), antritt: z.number().min(0).max(1) }).strict(),
+    warum: z.string().min(1),
   }).strict(),
   neigen: z.object({
     kurve: z.number().min(0).max(1).describe('Anteil der physikalischen Kurvenlage atan(v·ω/g)'),

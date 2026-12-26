@@ -72,6 +72,16 @@
     "neigungMaxGrad": 22,
     "hang": { "fuss": 0.015, "traegtBis": 0.12, "becken": 0.05, "koerper": 0.06, "federMax": 0.2, "warum": "D1332, Vorgabe, ?aufnahmen=0 schaltet ab. Ein Bein in der Luft traegt nicht: ab 12 cm ueber dem Boden zieht es das Becken nicht mehr hinab. fuss, becken und koerper sind Halbwertszeiten in s; der Koerper federt Unebenheiten bis 20 cm ab, die Fuesse stehen genau auf dem Boden." }
   },
+  "nachschwung": {
+    "ruecken": { "hz": 2.8, "daempfung": 0.28, "querGrad": 6, "tiefGrad": 2.5, "hubHz": 4.6, "hubDaempfung": 0.35, "hubMax": 0.018 },
+    "guertel": { "hz": 1.9, "daempfung": 0.3, "querGrad": 2.5, "tiefGrad": 9, "hubHz": 4.6, "hubDaempfung": 0.4, "hubMax": 0.01 },
+    "hand": { "hz": 3.4, "daempfung": 0.45, "maxGrad": 16, "finger": 0.6 },
+    "neigung": { "schub": 0.7, "vorGrad": 14, "zurueckGrad": 8, "imLaufGrad": 0, "halbwert": 0.07, "hang": 0.12, "kopf": 0.6, "bremsTief": 0.05 },
+    "laufhaltung": { "vorGrad": 11, "imSprint": 0.4, "ab": 1.2, "voll": 3.2, "kopf": 0.65 },
+    "schritt": { "streuung": 0.02, "streuungUneben": 0.08, "unebenAb": 0.08, "bergauf": 0.3, "min": 0.8, "halbwert": 0.07 },
+    "arme": { "immer": 0.1, "antritt": 0.35 },
+    "warum": "D1335, nur ?lebendig=1, nur Darstellung. Masse folgt dem Koerper an einer Feder: ruecken (Speer, Axt), guertel (Klinge), hand (freie Haende). hz und daempfung sind Arbeitswerte fuer Last im Riemen; tief begrenzt das Kippen in den Koerper. neigung: Anteil von atan(a/g); bei 10 m/s2 verlangt die Physik 45 Grad, gezeigt werden hoechstens 14, weil die Figur das Tempo in 0,42 s erreicht (benannte Abweichung). Zurueckgelehnt wird nur zum Stehen hin; wer weiterlaeuft, bleibt mindestens aufrecht (imLaufGrad). laufhaltung: Flo, 26.12.2026, der Oberkoerper sei beim langsamen Laufen zu weit nach hinten geneigt. Der Laufclip biegt den oberen Ruecken gegen den unteren zurueck; der obere kommt um vorGrad nach vorn, der Kopf bleibt aufgerichtet. schritt: Laenge und Schrittzahl gleichen sich aus, das Tempo bleibt; bergauf kuerzer und schneller, uneben ungleicher. arme: Anteil der Sprintarme im Lauf und zusaetzlich beim Antritt."
+  },
   "neigen": {
     "kurve": 0.4,
     "kurveMaxGrad": 10,
