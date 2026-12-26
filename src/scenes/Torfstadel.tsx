@@ -2,6 +2,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import type { Grasbestand } from '../spiel/schleichen.js';
 import type { Hausmass } from '../world/hausaufnahme.js';
 import { bauteilmaterial } from '../world/altbaumaterial.js';
 import { baueDachbewuchs, BEWUCHS_WEIT } from '../world/dachbewuchs.js';
@@ -17,7 +18,7 @@ import { useSpielbild } from './spielbild.js';
 const HAUS_WEIT = 1100, NAH_WEIT = 75;
 export const laternenort = (): THREE.Vector3 => { const [x, z] = vorTor(LATERNE.s, LATERNE.t); return new THREE.Vector3(x, DIELE + LATERNE.y, z); };
 
-export function Torfstadel({ mass, hoehe }: { mass: Hausmass; hoehe: (x: number, z: number) => number }) {
+export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Hausmass; hoehe: (x: number, z: number) => number }) {
   const bau = useMemo(() => {
     const haus = new THREE.Group(), nah = new THREE.Group(), weg: { dispose(): void }[] = [], ort = laternenort(), wind = { value: 0 };
     const werte: Laternenwerte = { ort: { value: ort }, licht: { value: new THREE.Color(0) }, wand: { value: new THREE.Vector2(TORWAND.nx, TORWAND.nz) }, zeit: wind };
@@ -37,10 +38,16 @@ export function Torfstadel({ mass, hoehe }: { mass: Hausmass; hoehe: (x: number,
       // Ein Halm bleibt mindestens gut einen Bildpunkt breit, sonst zerfällt er ab acht Metern in Punkte.
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 quer;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n  float fehlt = max(0., .00075 * distance(cameraPosition, instanceMatrix[3].xyz) - quer.z);\n  transformed.xz += quer.xy * fehlt; transformed.y += sign(quer.x) * fehlt * .8;\n#endif'); };
     halme.customProgramCacheKey = () => 'moorhalm-1436';
+    const spitzen = gras && new Array<{ x: number; y: number; z: number; hoch: number }>();
     for (const art of ['pfeifengras', 'segge', 'wollgras', 'heide', 'duerr'] as Horstart[]) for (let v = 0; v < 2; v++) {
       const l = horste.filter((h, i) => h.art === art && i % 2 === v); if (!l.length) continue;
       const g = horstgeometrie(art, 31 + v * 7), n = new THREE.InstancedMesh(g, halme, l.length); n.receiveShadow = true;
-      l.forEach((h, i) => { o.position.set(h.x, hoehe(h.x, h.z) - .01, h.z); o.rotation.set(0, h.dreh, 0); o.scale.setScalar(h.mass); o.updateMatrix(); n.setMatrixAt(i, o.matrix); });
+      if (spitzen && art !== 'heide') g.computeBoundingBox();
+      l.forEach((h, i) => {
+        const y = hoehe(h.x, h.z), einsatz = .01;
+        o.position.set(h.x, y - einsatz, h.z); o.rotation.set(0, h.dreh, 0); o.scale.setScalar(h.mass); o.updateMatrix(); n.setMatrixAt(i, o.matrix);
+        if (spitzen && g.boundingBox) spitzen.push({ x: h.x, y, z: h.z, hoch: g.boundingBox.max.y * h.mass - einsatz });
+      });
       n.computeBoundingSphere(); nah.add(n); weg.push(g, n);
     }
     // Die Lichtquelle bleibt immer in der Szene; käme sie erst in der Nähe dazu, übersetzte three.js alle Programme neu.
@@ -48,8 +55,13 @@ export function Torfstadel({ mass, hoehe }: { mass: Hausmass; hoehe: (x: number,
     if (lampe) { lampe.position.copy(ort); lampe.target.position.set(ort.x + TORWAND.nx, ort.y, ort.z + TORWAND.nz); lampe.updateMatrixWorld(); lampe.target.updateMatrixWorld(); }
     // Griff für die Einzelmessung der Kosten: Nebel, Boden mit Pfützen und Laterne lassen sich im laufenden Spiel abschalten.
     nah.name = 'Torfstadel nah'; nah.userData.stand = MOORSTAND;
-    return { haus, nah, frisch, bewuchs, lampe, werte, wind, entsorge: () => { for (const w of weg) w.dispose(); lampe?.dispose(); } };
-  }, [mass, hoehe]);
+    return { spitzen, haus, nah, frisch, bewuchs, lampe, werte, wind, entsorge: () => { for (const w of weg) w.dispose(); lampe?.dispose(); } };
+  }, [mass, hoehe, gras]);
+  useEffect(() => {
+    if (!gras || !bau.spitzen) return;
+    for (const h of bau.spitzen) gras.setze(h.x, h.y, h.z, h.hoch);
+    return () => gras.leere();
+  }, [bau, gras]);
   useEffect(() => bau.entsorge, [bau]);
   const stelle = (zeit: number, nebel = MOORSTAND.nebel) => {
     const an = TORFLATERNE_AN ? laternenstaerke() * laterneBrennt(zeit) : 0;

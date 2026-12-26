@@ -1,6 +1,6 @@
 /** Netze der Bergwiese (D1461): Rispengras, umgelegtes Altgras und fünf Wiesenblumen in natürlichem Maß. `quer` trägt Richtung und halbe Breite des Halms, damit er als Band zum Blick steht und fern einen Bildpunkt breit bleibt. */
 import * as THREE from 'three';
-import type { Wiesenart } from './bergwiese.js';
+import { WINDRICHTUNG, type Wiesenart } from './bergwiese.js';
 import { mal, ton, type P3, type Ton } from './netzbau.js';
 import { mulberry } from './wandschaden.js';
 
@@ -79,8 +79,8 @@ export function wiesenmaterial(zeit: { value: number }): THREE.MeshStandardMater
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 quer;\nuniform float uZeit;').replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
 #ifdef USE_INSTANCING
   vec3 fuss = instanceMatrix[3].xyz; float mass2 = dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
-  float boe = .5 + .5 * sin(dot(fuss.xz, vec2(.8, .6) * .34) - uZeit * 1.4);
-  vec3 weht = vec3(.8, 0., .6) * (.02 + .20 * boe) * position.y * position.y * 1.6 + vec3(0., 0., .006) * sin(uZeit * 5. + fuss.x * 3.) * position.y;
+  float boe = .5 + .5 * sin(dot(fuss.xz, vec2(${WINDRICHTUNG[0]}, ${WINDRICHTUNG[1]}) * .34) - uZeit * 1.4);
+  vec3 weht = vec3(${WINDRICHTUNG[0]}, 0., ${WINDRICHTUNG[1]}) * (.02 + .20 * boe) * position.y * position.y * 1.6 + vec3(0., 0., .006) * sin(uZeit * 5. + fuss.x * 3.) * position.y;
   transformed += vec3(dot(weht, instanceMatrix[0].xyz), 0., dot(weht, instanceMatrix[2].xyz)) / mass2;
   if (quer.w != 0.) {
     vec3 blick = cameraPosition - (instanceMatrix * vec4(transformed, 1.)).xyz;

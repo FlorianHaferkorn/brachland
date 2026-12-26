@@ -33,7 +33,7 @@ import { PALETTE } from './palette.js';
 import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { hofwuchs } from './wirtshof.js';
 import { torfboden, torfwuchs } from './torfstadel.js';
-import { wuchszug } from './bergwiese.js';
+import { WINDRICHTUNG, wuchszug } from './bergwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
 import { BERGWIESE_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
 import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
@@ -601,11 +601,11 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   ${wiesenbild ? `
   // Benachbarte Halme folgen derselben Wellenfront, ohne einzeln zu zittern.
   float y = position.y;
-  vec2 windRichtung = vec2(.8, .6);
+  vec2 windRichtung = vec2(${WINDRICHTUNG[0]}, ${WINDRICHTUNG[1]});
   float boe = .5 + .5 * sin(dot(ort, windRichtung) * .34 - uZeit * 1.4);
   vec2 biege = (vor * (${wiesenfaecher ? 'mix(.20, .58, h2) + .43 * position.z' : 'mix(.16, .63, h2)'}) + windRichtung * (.07 + .24 * boe)) * y * y;` : `
   // Wind: eine Welle, die über das Feld läuft, plus Böen aus Rauschen, plus Eigenzittern.
-  vec2 windRichtung = normalize(vec2(0.8, 0.6));
+  vec2 windRichtung = normalize(vec2(${WINDRICHTUNG[0]}, ${WINDRICHTUNG[1]}));
   float welle = sin(dot(ort, windRichtung) * 0.35 - uZeit * 1.6) * 0.5 + 0.5;
   float boe = halmRauschen(ort * 0.05 - windRichtung * uZeit * 0.4);
   float zittern = sin(uZeit * 3.1 + h2 * 20.0) * 0.08;

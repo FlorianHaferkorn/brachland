@@ -10,6 +10,7 @@
     { "id": "blick_heben", "name": "Blick heben", "kontext": "immer", "tasten": ["KeyT"], "pad": [], "verdrahtet": true },
     { "id": "blick_senken", "name": "Blick senken", "kontext": "immer", "tasten": ["KeyG"], "pad": [], "verdrahtet": true },
     { "id": "rennen", "name": "Rennen", "kontext": "immer", "tasten": ["ShiftLeft", "ShiftRight"], "pad": ["Pad:L3", "Pad:B:halten"], "verdrahtet": true },
+    { "id": "ducken", "name": "Ducken (halten)", "kontext": "welt", "tasten": ["KeyB"], "pad": ["Pad:View"], "verdrahtet": true },
     { "id": "springen", "name": "Springen", "kontext": "immer", "tasten": ["Space"], "pad": ["Pad:A"], "verdrahtet": true },
     { "id": "rolle", "name": "Rolle", "kontext": "immer", "tasten": ["KeyK"], "pad": ["Pad:B:tippen"], "verdrahtet": true },
     { "id": "angriff_leicht", "name": "Leichter Angriff", "kontext": "immer", "tasten": ["KeyJ"], "pad": ["Pad:RB"], "verdrahtet": true },

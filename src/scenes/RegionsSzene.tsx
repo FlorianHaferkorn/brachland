@@ -194,6 +194,8 @@ import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
+import { neuerZusatz } from '../figur/ansage.js';
+import { duckanteil, folgeSpur, Grasbestand, SCHLEICHEN_AN, wahrnehmung, wolfsreiz, type Wolfsspur } from '../spiel/schleichen.js';
 import { bogenFrei, fluchtanteil, kursNach, rest } from '../world/tierkurs.js';
 import { tierwasser, type Spiegel } from '../world/tierwasser.js';
 import { ProgrammwacheAmBild } from './Programmwache.js';
@@ -893,7 +895,10 @@ function Beckenboden({ kachel, feld, material }: { kachel: Kachel; feld: HoehenF
 type LaenderDachmasse = readonly (NonNullable<Weltdaten['gebaeude'][number]['lod2']> | null)[];
 const LOD2_DATEN = import.meta.glob<LaenderDachmasse>('../../public/world/*-lod2.json', { eager: true, import: 'default' });
 
-const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+// Die Probe braucht die hohen Pflanzen auch ohne den übrigen Bergwiesen-Look.
+const HOHE_WIESE = BERGWIESE_AN || (SCHLEICHEN_AN && ORTSPARAMETER.get('bergwiese') !== '0');
+const Terrain = memo(function Terrain({ gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+  gras?: Grasbestand;
   zwischen?: ReturnType<typeof baueZwischenland>;
   wehrwasser?: Wehrwasser;
   beckenLive?: boolean;
@@ -1071,12 +1076,12 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
     baumWindTanne.setzeZeit(uhr.current);
   });
   /** D747: Kraut nur dort, wo der Grasteppich die Hofbrache kennt. */
-  const pflanzort = useMemo(() => (HOFKRAUT_AN || BERGWIESE_AN) && grasfeld && dichte > 0 && !istAus('gras') ? {
+  const pflanzort = useMemo(() => (HOFKRAUT_AN || HOHE_WIESE) && grasfeld && dichte > 0 && !istAus('gras') ? {
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02 || bauplatzGesperrt(x, z, 'streu'),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
-  const krautort = HOFKRAUT_AN ? pflanzort : null, wiesenort = BERGWIESE_AN && !moor ? pflanzort : null;
+  const krautort = HOFKRAUT_AN ? pflanzort : null, wiesenort = HOHE_WIESE && !moor ? pflanzort : null;
   /**
    * Bänder einmal zerlegen, dann je Kachel bauen.
    *
@@ -1120,8 +1125,8 @@ const Terrain = memo(function Terrain({ zwischen, region, klause, welt, terrain,
       {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
       {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
-      {wiesenort && <Bergwiese ort={wiesenort} ziel={ziel} />}
-      <LodBaender welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
+      {wiesenort && <Bergwiese gras={gras} ort={wiesenort} ziel={ziel} />}
+      <LodBaender gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
                   fallMaterial={fallMaterial} hausMaterial={hausMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
@@ -1221,8 +1226,9 @@ function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
  * auf einmal neu zu bauen kostet einen sichtbaren Ruckler, fehlende werden im
  * nächsten Bild nachgezogen.
  */
-function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
+function LodBaender({ gras, welt, feld, satz, kacheln, ziel, boden,
                      wegMaterial, wasserMaterial, fallMaterial, hausMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
+  gras?: Grasbestand;
   wehrwasser?: Wehrwasser;
   beckenLod0?: ReadonlySet<Kachel>;
   bewohnt: readonly [number, number][];
@@ -1502,7 +1508,7 @@ function LodBaender({ welt, feld, satz, kacheln, ziel, boden,
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
   </FesteNetze>{wirtshausmass && !istAus('haeuser') && <Suspense fallback={null}>{stadel < 0 ? <Wirtshof mass={wirtshausmass} hoehe={boden.hoeheAn} />
-    : <Torfstadel mass={wirtshausmass} hoehe={gezeichnet} />}</Suspense>}
+    : <Torfstadel gras={gras} mass={wirtshausmass} hoehe={gezeichnet} />}</Suspense>}
     {putzmass && !istAus('haeuser') && <Hofzufahrt mass={putzmass} hoehe={gezeichnet} />}</>;
 }
 
@@ -2587,6 +2593,7 @@ const SPERRE_BIS = 14;
  * das, was `nah` als State vermeiden soll.
  */
 interface Lauf {
+  spur?: Wolfsspur;
   x: number; y: number; z: number;
   /** Blickrichtung um die Hochachse; das Modell schaut nach −Z. */
   kurs: number;
@@ -2597,7 +2604,7 @@ interface Lauf {
   gang: number;
   /** Zeitpunkt (Uhr der Szene), an dem der aktuelle Zustand endet. */
   bis: number;
-  /** Spawn — weiter als `LAUF_RADIUS` entfernt sich das Tier nicht. */
+  /** Ausgangspunkt des üblichen Rundgangs und der Suche. */
   x0: number; z0: number;
 }
 /** Umkreis um den Spawn, in dem ein Tier umhergeht. */
@@ -2605,7 +2612,7 @@ const LAUF_RADIUS = 10;
 /** Schrittgeschwindigkeit in m/s — ein Tier, das aest, nicht eines, das flieht. */
 const LAUF_TEMPO = 0.5;
 /** Naeher als das steht das Tier still und sieht her: Es hat den Spieler bemerkt. */
-const LAUF_AUFMERKEN = 9;
+const LAUF_AUFMERKEN = BEWEGUNG.schleichen.aufmerken;
 /** Arten, die an ihrem Ort bleiben — der Biber im Bach. */
 const BLEIBT_STEHEN = new Set(['kiemenbiber']);
 /** Deterministischer Wuerfel je Kreatur, damit Laeufe reproduzierbar sind. */
@@ -2626,7 +2633,10 @@ export interface Begleitauftrag {
 }
 const _sicht = new THREE.Vector3();
 
-function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, wasser, kollision, begleiter }: {
+function Kreaturen({ gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, wasser, kollision, begleiter }: {
+  gras?: Grasbestand;
+  schritt: React.RefObject<Laufschritt>;
+  leiserTritt?: boolean;
   begleiter?: Begleitauftrag;
   /** D1310: Höhe des gezeichneten Wassers, an Land `undefined`. */
   wasser: Spiegel;
@@ -2696,6 +2706,8 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
      */
     const t = state.clock.elapsedTime;
     const schritt = Math.min(dt, 0.1);
+    const reiz = gras && wahrnehmung(gras.hoeheBei(p), laufschritt.current.ducken === 1,
+      laufschritt.current.tempo, !!leiserTritt);
     for (const v of nahAktuell) {
       const l = laufVon(v);
       const w = wuerfel.current.get(v.id)!;
@@ -2732,8 +2744,17 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         l.y = hoeheAn(l.x, l.z); l.tempo = 1; l.gang += (1 - l.gang) * Math.min(1, schritt * 8);
         continue;
       }
+      if (reiz && v.kreatur === 'k7-wolf' && !v.ruht) {
+        const art = folgeSpur(l, p, wolfsreiz(reiz, l, p), schritt, umfeld);
+        if (art !== 'ruhig') {
+          l.amOrt = false; l.tempo = art === 'sucht' ? 1 : 0; l.bis = t;
+          l.y = hoeheAn(l.x, l.z);
+          l.gang += (l.tempo - l.gang) * Math.min(1, schritt * 3);
+          continue;
+        }
+      }
       if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
-      else if (dSpieler < LAUF_AUFMERKEN) {
+      else if (dSpieler < (reiz?.sicht ?? LAUF_AUFMERKEN)) {
         l.tempo = 0; l.amOrt = false;
         l.kurs = kursNach(v.kreatur, 'merkt', l.kurs, Math.atan2(-(p.x - l.x), -(p.z - l.z)), schritt);
         l.bis = t + 2;
@@ -2820,7 +2841,10 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
     for (const v of nahAktuell) {
       const l = laeufe.current.get(v.id);
       const d = l ? Math.hypot(l.x - p.x, l.z - p.z) : Math.hypot(v.position[0] - p.x, v.position[2] - p.z);
-      if (d > BEGEGNUNG_AB || !onBegegnung(v, l?.x ?? v.position[0], l?.z ?? v.position[2])) continue;
+      if (d > BEGEGNUNG_AB) continue;
+      // Auch nach dem letzten Schritt neu prüfen. Rascheln allein löst nie eine Begegnung aus.
+      if (reiz && l && (v.kreatur === 'k7-wolf' ? wolfsreiz(reiz, l, p) !== 'entdeckt' : d > reiz.sicht)) continue;
+      if (!onBegegnung(v, l?.x ?? v.position[0], l?.z ?? v.position[2])) continue;
       sperre.current = p.clone();
       break;
     }
@@ -2840,6 +2864,7 @@ function Kreaturen({ vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegn
         // D868: Der Gereinigte am Bach weicht vor der Magd. Es bleibt beim Ankommen dasselbe Tier (D857); den Versatz löst `Gelenktier` mit dem Lauf.
         const scheu = v.ruht ? LAGE.scheu.get(v.id) : undefined;
         if (art) return <Gelenktier key={v.id} art={art} lauf={lauf} hoeheAn={hoeheAn} befallen={krank} skalierung={skala}
+          blick={gras && v.kreatur === 'k7-wolf' && !v.ruht && v.id !== begleiter?.id ? () => lauf.spur ?? null : undefined}
           weichtVor={scheu?.wen} weichtUnter={scheu?.unter} steht={v.ruht ? () => art.sitz?.clip ?? null : undefined} wasser={wasser}>{bestand}</Gelenktier>;
         return v.id === fadenwirt ? <Marionette key={v.id} lauf={lauf} hoeheAn={hoeheAn}>{bestand}</Marionette> : bestand;
       })}
@@ -4999,6 +5024,7 @@ export { NEIGUNG_START } from '../spieler/blickneigung.js';
 type FreieKampfBewegung = { vor: number; seit: number; rennen: boolean; boden: boolean };
 
 type Laufschritt = {
+  ducken?: number;
   wasser: Wasserbewegung;
   phase: number;
   tempo: number;
@@ -5182,18 +5208,19 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     let laenge = Math.hypot(rohX, rohZ);
     const freierSprint = !imKampf && !reitet.current && amBoden && tiefe < WATEN_AB
       && !klettert.current && !e.springen && !sperre && !zielt;
+    const ducken = SCHLEICHEN_AN && freierSprint && !!e.ducken;
     const auslaufen = lauf.aktiv && laenge === 0;
     sw.kurve = false;
     // D1331: Auch der Laufschritt läuft an und aus, und der Körper dreht in die Laufrichtung.
     const trab = AUFNAHMEN && !e.rennen && lauf.x ** 2 + lauf.z ** 2 <= (GEHEN + .02) ** 2;
-    sw.sprintbahn = freierSprint && (((AUFNAHMEN || e.rennen) && laenge > 0) || auslaufen);
+    sw.sprintbahn = freierSprint && (((AUFNAHMEN || e.rennen || ducken) && laenge > 0) || auslaufen);
     sw.bremst = freierSprint && auslaufen;
     // Beim Auslaufen gilt eine Bremsung bis zum Stand, sonst passt der Bremsschritt nicht zum Weg.
     if (!auslaufen) sw.bremse = trab ? BEWEGUNG.laufen.laufBremsen : BEWEGUNG.laufen.sprintBremsen;
     if (sw.sprintbahn) {
       // Beschleunigung in der Weltebene begrenzen: Vortrieb abbauen und quer
       // aufbauen, bevor die nächste Stützphase das volle Sprinttempo trägt.
-      const faktor = (AUFNAHMEN && !e.rennen ? GEHEN : RENNEN) / Math.max(1, laenge);
+      const faktor = (ducken ? BEWEGUNG.schleichen.tempo : AUFNAHMEN && !e.rennen ? GEHEN : RENNEN) / Math.max(1, laenge);
       const vx = rohX * faktor, vz = rohZ * faktor;
       // Auch eine gerade Kehrtwende braucht den Standfuß. Ihre Querkomponente ist null.
       sw.kurve = lauf.aktiv && (Math.abs(lauf.x * vz - lauf.z * vx) > .001 || lauf.x * vx + lauf.z * vz < 0);
@@ -5268,7 +5295,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
       // drücken. Steuern heißt hier drehen, nicht schieben.
       : gleitet ? GLEIT_TEMPO
       : reitet.current ? (e.rennen ? REITEN_RENNEN : REITEN_GEHEN)
-      : e.rennen || auslaufen || (AUFNAHMEN && sw.sprintbahn) ? RENNEN : GEHEN;
+      : e.rennen || auslaufen || ((AUFNAHMEN || ducken) && sw.sprintbahn) ? RENNEN : GEHEN;
     // Am Gleiter trägt es einen auch ohne Eingabe nach vorn — ein Gleiter, der
     // stehenbleibt, wenn man den Finger hebt, ist ein Fallschirm. Gesteuert wird
     // über den Blick; deshalb die Blickrichtung als Rückfall, nicht null.
@@ -5452,6 +5479,10 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     sw.haende.tat = klettert.current ? 'klettern' : schwimmt ? 'schwimmen' : gleitet ? 'gleiten' : reitet.current ? 'reiten' : null;
     kampfbewegung.boden = !inLuft && !abgesprungen && !schwimmt && !sw.wasser.untergetaucht
       && !klettert.current && !gleitet && !reitet.current && bodenkontakt(p.y, boden, steigen.current);
+    if (SCHLEICHEN_AN) {
+      sw.ducken = kampfbewegung.boden && tiefeHier < WATEN_AB && !imKampf && !sperre
+        ? duckanteil(sw.ducken ?? 0, ducken, dt) : 0;
+    }
     if (sprintAktiv) sprintAktiv.current = istBodensprint(
       freierSprint && lauf.aktiv && !auslaufen && (!AUFNAHMEN || e.rennen), kampfbewegung.boden && tiefeHier < WATEN_AB, sw.tempo,
     );
@@ -6534,6 +6565,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D214: Füsse auf den Boden, nach Clip und Sitzpose. `?fuesse=0` zum Vergleich.
     const bodenkontakt = FUESSE_AN && fusskontaktErlaubt && hoeheAn && !reittier && sitz.current < .01 && !luft?.current.inLuft
       && (!k || k.phase === 'bereit');
+    const duckung = SCHLEICHEN_AN && !k && !reittier ? schritt.current.ducken ?? 0 : 0;
     if (bodenkontakt) sohle?.liesSchritt();
     if (fein) {
       // D457: Körper über den Clips — Drehkette, Neigen, Blick, Atem, Trefferantwort, Füsse (`figur/laufzeit.ts`).
@@ -6549,6 +6581,13 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         e.schrittHuefte = beinweg?.huefte; e.schrittQuer = beinweg?.rest;
         e.sanfteBahn = !k && !!schritt.current.sprintbahn && (art === 'gang' || art === 'bremsen');
         e.huefteAufBahn = !k && !reittier && (art === 'gang' || art === 'bremsen') && Math.abs(schritt.current.laufwinkel) > .001;
+        if (SCHLEICHEN_AN) {
+          const zusatz = e.zusatz ??= neuerZusatz();
+          e.tiefer = duckung * BEWEGUNG.schleichen.beckenTiefer;
+          zusatz.rumpfNick = -duckung * BEWEGUNG.schleichen.vorGrad * Math.PI / 180;
+          // Der Kopf gleicht ein Viertel bereits selbst aus (Koerperfein.knochen).
+          zusatz.kopfNick = .75 * zusatz.rumpfNick;
+        }
         e.tempo = tempo; e.lebendig = LEBENDIG && !k && art !== 'treffer' && art !== 'fall' && art !== 'rolle';
         e.armeFrei = !reittier && !schritt.current.haende.traegt && (art === 'stand' || art === 'gang' || art === 'bremsen');
         // Im Schlag, in der Rolle und im Fall zeigt die Figur genau dorthin, wohin die Regel zeigt.
@@ -6586,7 +6625,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       const m = L.messung;
       m.ms += performance.now() - t0; m.bilder++;
       if (m.bilder >= 120) { m.msMittel = m.ms / m.bilder; m.ms = 0; m.bilder = 0; }
-    } else if (fusskontaktErlaubt && hoeheAn && FUESSE_AN) setzeFuesse(beine, scene, hoeheAn, fuss.current, dt, held && sitz.current < 0.01);
+    } else if (fusskontaktErlaubt && hoeheAn && FUESSE_AN) {
+      setzeFuesse(beine, scene, hoeheAn, fuss.current, dt, (held || duckung > 0) && sitz.current < 0.01,
+        duckung * BEWEGUNG.schleichen.beckenTiefer);
+    }
     if (bodenkontakt && hoeheAn) sohle?.setze(hoeheAn, dt, art === 'bremsen' || (standFrei && art === 'stand'), art === 'gang' && schritt.current.kurve, (k ? KAMPFSCHRITTE : AUFNAHMEN) ? FIGUR.fuss.hang.becken : 0);
     else sohle?.loeseStand();
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).
@@ -7101,6 +7143,7 @@ export interface RegionsSzeneProps {
   zuwanderer?: readonly ZuwanderndesVorkommen[];
   /** D809: einzelne Tiere an festem Platz, die nicht aus der Spawn-Regel kommen. */
   einzeltiere?: readonly Einzeltier[];
+  leiserTritt?: boolean;
   /** D797: der volle Eimer. D798: wer der Spielfigur nachgeht. */
   eimer?: Eimeranschluss;
   begleiter?: Begleitauftrag;
@@ -7245,7 +7288,7 @@ export interface RegionsSzeneProps {
 
 export function RegionsSzene({
   welt: rohWelt, tageszeit = 0.26, spielerRef, onMessung,
-  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
+  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
   fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
@@ -7282,6 +7325,7 @@ export function RegionsSzene({
     return tallicht ? mitTallicht(atmosphaere) : atmosphaere;
   }, [tageszeit, geheilt, tallicht]);
   const neigung = useRef(neuerBlick());
+  const gras = useMemo(() => SCHLEICHEN_AN ? new Grasbestand() : undefined, [rohWelt]);
   const schritt = useRef<Laufschritt>({
     phase: 0, tempo: 0, laufwinkel: 0, bremst: false, kurve: false, wasser: trockeneWasserbewegung(), haende: freieHaende(),
   });
@@ -7657,7 +7701,7 @@ export function RegionsSzene({
       )}
       {beckentiefe && <primitive object={beckentiefe} />}
       {beckendeckel && <primitive object={beckendeckel} />}
-      <Terrain zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
+      <Terrain gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
                strassen={strassen} strassenmaske={strassenmaske} strassenwuchs={strassenwuchs} bewohnt={bewohnt} wiesenbereich={wiesenbereich}
                becken={beckenStufe} beckenLod0={beckenLod0 || undefined} beckenLive={beckenLive}
                beckenBewuchs={beckenSpielstufen?.bewuchs} wehrwasser={wehrwasser}
@@ -7742,6 +7786,7 @@ export function RegionsSzene({
       {vorkommen.length > 0 && (
         <>{BAUVORLAUF_AN && <Tiervorlauf arten={gelenkarten} />}
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
+                   gras={gras} schritt={schritt} leiserTritt={leiserTritt}
                    naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
                    rand={randlicht}
                    hoeheAn={trittflaeche(feld).hoehe} tiefeAn={feld.wasserTiefe} wasser={tierwasser(feld)} kollision={kollision} /></>

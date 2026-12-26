@@ -2775,6 +2775,16 @@ export const Bewegung = z.object({
   }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
     .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
+  schleichen: z.object({
+    tempo: Tempo, duckenS: z.number().positive(), hoehe: z.number().positive(),
+    beckenTiefer: z.number().positive(), vorGrad: z.number().positive().lt(90),
+    halmAbstand: z.number().positive(), aufmerken: z.number().positive(), sichtGedeckt: z.number().positive(),
+    leiserTritt: z.number().positive().lt(1), geruch: z.number().positive(), windanteil: z.number().positive().lt(1),
+    rascheln: z.number().positive(), hinsehenS: z.number().positive(), losgehenGrad: z.number().positive().max(90),
+    spurS: z.number().positive(),
+    nachsehenTempo: Tempo, suchradius: z.number().positive(), ...Benannt,
+  }).strict().refine(s => s.sichtGedeckt < s.aufmerken && s.geruch * (1 + s.windanteil) < s.aufmerken
+    && s.hinsehenS < s.spurS, 'Deckung muss helfen und die Spur das Hinsehen überdauern'),
   /** D942: Wie schnell die Figur ein aufgeschaltetes Ziel höchstens umrundet; darunter gilt `mindest` in m/s. */
   umkreisen: z.object({ gradJeSekunde: z.number().positive().max(360), mindest: Tempo, ...Benannt }).strict(),
   reiten: z.object({ gehen: Tempo, rennen: Tempo, ...Benannt }).strict()
@@ -2828,5 +2838,5 @@ export const Bewegung = z.object({
     .refine(t => t.masse.min <= t.masse.max, 'masse.min über masse.max')
     // Physik (D398): Das leichteste Tier dieser Art muss den Reiter beim Traglastanteil tragen.
     .refine(t => t.masse.min * t.traglastAnteil >= t.reiterLast - 1e-9, 'das leichteste Tier trägt den Reiter nicht'),
-}).strict();
+}).strict().refine(b => b.schleichen.tempo < b.laufen.gehen, 'Geducktes Gehen muss langsamer sein als der Laufschritt');
 export type Bewegung = z.infer<typeof Bewegung>;

@@ -30,6 +30,7 @@ export interface Eingabe {
   rennen: boolean;
   /** Tatsächlich gehaltene Renntaste, unabhängig vom eingestellten Umschaltmodus. */
   renntaste: boolean;
+  ducken?: boolean;
   /** Einmaliger Sprungwunsch. Wird beim Verbrauchen zurückgesetzt. */
   springen: boolean;
   /**
@@ -91,6 +92,7 @@ export function benutzeSteuerung(
       e.drehRate = (t('drehen_links') - t('drehen_rechts')) * TASTEN_DREHRATE;
       e.neigRate = (t('blick_heben') - t('blick_senken')) * TASTEN_NEIGRATE;
       e.renntaste = aktiv('rennen', tasten);
+      e.ducken = aktiv('ducken', tasten);
       e.rennen = rennModus() === 'umschalten' ? umgeschaltet.rennen : e.renntaste;
     };
 

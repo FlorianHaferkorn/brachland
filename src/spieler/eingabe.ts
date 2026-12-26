@@ -17,8 +17,11 @@
  */
 import BELEGUNG_ROH from '../../content/belegung.json';
 import { Belegung as BelegungSchema, EINGABE_KONTEXTE } from '../data/schema.js';
+import { SCHLEICHEN_AN } from '../spiel/schleichen.js';
 
-export const BELEGUNG_DATEN = BelegungSchema.parse(BELEGUNG_ROH);
+export const BELEGUNG_DATEN = BelegungSchema.parse(SCHLEICHEN_AN ? BELEGUNG_ROH : {
+  ...BELEGUNG_ROH, aktionen: BELEGUNG_ROH.aktionen.filter(a => a.id !== 'ducken'),
+});
 export type Aktion = string;
 export type Kontext = typeof EINGABE_KONTEXTE[number];
 export type Spielzustand = 'welt' | 'kampf_frei' | 'kampf_ziel';

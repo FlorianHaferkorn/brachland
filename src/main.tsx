@@ -2210,6 +2210,7 @@ function App() {
         eimer={eimer.anschluss} begleiter={begleiter}
         verbraucht={verbraucht} flieht={flieht}
         befallen={istBefallen}
+        leiserTritt={TECHNIKEN_AN && !!stand && kann('leiser-tritt', stand)}
         fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
         marionettenkampf={weltKampf?.marionette}
         kampfVerhaertet={weltKampf?.verhaertet}

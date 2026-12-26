@@ -27,13 +27,20 @@ export const fluchtanteil = (kurs: number, weg: number) => Math.max(0, Math.cos(
 
 export interface Umfeld { hoeheAn(x: number, z: number): number; tiefeAn(x: number, z: number): number; schiebeRaus(x: number, z: number): readonly [number, number] }
 
+/** Gemeinsame Schrittprüfung für den Bogen beim Aufbruch und die Suche im Gras. */
+export function tiertrittFrei(u: Umfeld, x: number, z: number, nass: boolean, hub: number, tempo: number, dt: number): boolean {
+  const [fx, fz] = u.schiebeRaus(x, z), b = TIERGANG.bogen;
+  if (fx !== x || fz !== z || (!nass && u.tiefeAn(x, z) > b.wasserM)) return false;
+  return Math.abs(hub) <= b.steigung * tempo * dt + .02;
+}
+
 /** Ist der ganze Bogen vom Losgehen bis kurz hinter das Ende der Drehung begehbar? Geprüft alle 5 cm bis 12 cm, einmal je Aufbruch. */
 export function bogenFrei(kreatur: string, x: number, z: number, kurs: number, ziel: number, tempo: number, u: Umfeld): boolean {
   const B = TIERGANG.bogen, nass = TIERGANG.imWasser.includes(kreatur), DT = Math.min(.24, .12 / tempo); let gang = 0, y = u.hoeheAn(x, z), danach = 0;
   for (let i = 0; i < 60 && danach < B.voraus; i++) {
     gang += (1 - gang) * Math.min(1, DT * 3); kurs = kursNach(kreatur, 'ruhig', kurs, ziel, DT, gang);
-    const nx = x - Math.sin(kurs) * tempo * DT, nz = z - Math.cos(kurs) * tempo * DT, ny = u.hoeheAn(nx, nz), [fx, fz] = u.schiebeRaus(nx, nz);
-    if (fx !== nx || fz !== nz || (!nass && u.tiefeAn(nx, nz) > B.wasserM) || !(Math.abs(ny - y) <= B.steigung * tempo * DT + .02)) return false;
+    const nx = x - Math.sin(kurs) * tempo * DT, nz = z - Math.cos(kurs) * tempo * DT, ny = u.hoeheAn(nx, nz);
+    if (!tiertrittFrei(u, nx, nz, nass, ny - y, tempo, DT)) return false;
     if (Math.abs(rest(kurs, ziel)) < .1) danach += tempo * DT;
     x = nx; z = nz; y = ny;
   }
