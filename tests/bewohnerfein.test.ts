@@ -1,5 +1,4 @@
 /** D929: Bursche, Wirt und die Alte (seit D1346 Vorgabe): nah und fern gegen Skelett, Namen, Kleidung und Bewegungen, die das Spiel erwartet. Die Magd prüft `magdfein.test.ts`. */
-import './dorfneu-an.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

@@ -21,7 +21,7 @@ export const HELD_STRAEHNEN: ReadonlyMap<string, { figur: string; kb: number; na
   ['m-waldlaeufer-straehnen.bin', { figur: 'm-waldlaeufer-fein.glb', kb: 3700, nah: 330_000, spiel: 150_000 }],
   // D1233: Ausnahme nur für die Magd, technische Entscheidung der Leitung vom 25.12.2026; seit D1346 (Auftrag der Leitung) auch als Vorgabe.
   ['w-magd-straehnen.bin', { figur: 'w-magd-fein.glb', kb: 3700, nah: 350_000, spiel: 155_000 }],
-  // D1354: Die Leitung nennt für die Schmiedin die Grenzen der Magd (26.12.2026). Nur hinter `?dorfneu=1`.
+  // D1354: Die Leitung nennt für die Schmiedin die Grenzen der Magd (26.12.2026).
   ['w-schmiedin-straehnen.bin', { figur: 'w-schmiedin-fein.glb', kb: 3700, nah: 350_000, spiel: 155_000 }],
 ]);
 /** Verstösse einer Strähnendatei, Grössen in KB. Nicht geführte Dateien fallen durch. */

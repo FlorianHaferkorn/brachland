@@ -52,5 +52,5 @@ for (const [name, pfad] of Object.entries(STRAEHNEN_DATEI).map(([n, d]) => [n, d
 }
 assert.equal(straehnenVerstoesse('w-waldlaeufer-straehnen.bin', 1100, 2660).length, 1); assert.equal(straehnenVerstoesse('w-alte-straehnen.bin', 1, 1).length, 1, 'andere Figuren sind nicht freigegeben');
 
-assert.equal(bewohnerNahPfad(bewohnerWahl('foerster', 0, undefined, 'dorf-foerster')), null, 'D1353: ohne `?dorfneu=1` kein neuer Förster'); assert.equal(bewohnerNahPfad(bewohnerWahl('werkfrau', 0, undefined, 'dorf-schmied')), null, 'D1354: ohne `?dorfneu=1` keine neue Schmiedin');
+assert.match(bewohnerNahPfad(bewohnerWahl('foerster', 0, undefined, 'dorf-foerster')) ?? '', /m-foerster-fein/, 'D1353: Förster ist Vorgabe'); assert.match(bewohnerNahPfad(bewohnerWahl('werkfrau', 0, undefined, 'dorf-schmied')) ?? '', /w-schmiedin-fein/, 'D1354: Schmiedin ist Vorgabe');
 assert.equal(straehnenAnteil(.5), 1); assert.equal(straehnenAnteil(100), .12); assert(straehnenAnteil(4) < straehnenAnteil(2)); assert.equal(straehnenAnteil(1.25), 1, 'im Gespräch alle Strähnen');

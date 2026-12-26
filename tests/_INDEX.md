@@ -61,7 +61,6 @@ owns: *.test.ts
 | Bewegungen der Bewohner (D921) | `bewohnerclips.test.ts` | Lockere Hände ohne Waffe, Tragen mit Eimern, Eimer an der Hand beim Schöpfen; die gemeinsame Clipbank bleibt unverändert. |
 | Magd nah und fern (D920) | `magdfein.test.ts` | Netze, Skelett, Gewichte, Bewegungen, Lippen und Lider der feinen Magd; ihr Fernmodell trägt dieselben Knochen, der Wechsel verschiebt nichts. |
 | Bursche, Wirt und Alte nah und fern (D929) | `bewohnerfein.test.ts` | Netze, Skelett, Gewichte, Kleidung und Haut an den richtigen Stellen, Hosenbeine nur am eigenen Bein, Bewegungen und Fernmodell der drei. Mit `FIGUREN=<ordner>` auf Proben. D1342: Fernmodell und Schattierer rechnen dieselben Stoffwerte |
-| Schalter für Förster und Schmiedin (D1353, D1354) | `dorfneu-an.ts` | Kein Test: setzt `?dorfneu=1` für `bewohnerfein.test.ts`, der beide Figuren mitprüft |
 | Ladeschlange der feinen Figuren (D929) | `ladeschlange.test.ts` | Nie zwei zugleich, die nächste zuerst, ein Ladefehler hält die übrigen nicht auf; das gemeinsame Strähnenbild `Haarfoto` liegt einmal auf der Karte und wird mit der letzten Figur frei; übersetzt wird für das Ziel der Hauptkamera (D930) |
 | Aufwachen ferner Leute (D930) | `aufwachen.test.ts` | Feine Bewohner nach der Ruhe ferner Leute (D735): Kleidung und Haar springen im ersten Bild nicht und decken sich mit einem Zwilling, der nie ruhte; die Sichtkugel fasst jede Ecke. |
 | Trage-Haltung (D924) | `tragehaltung.test.ts` | Nur die gewählte Seite trägt, der freie Arm schwingt weiter, nach dem Lösen steht genau die laufende Bewegung. |
