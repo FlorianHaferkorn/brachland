@@ -1,4 +1,4 @@
-/** Bestand der Bergwiese (D1461, `?bergwiese=1`): welche Pflanze in welcher Zelle steht. Renderfrei, aus fester Saat; derselbe Fleck trägt bei jedem Besuch dieselben Pflanzen. */
+/** Bestand der Bergwiese (D1461, `?bergwiese=0` schaltet sie ab): welche Pflanze in welcher Zelle steht. Renderfrei, aus fester Saat; derselbe Fleck trägt bei jedem Besuch dieselben Pflanzen. */
 import type { Krautstandort } from './hofkraut.js';
 import { wertrauschen } from './wandschaden.js';
 

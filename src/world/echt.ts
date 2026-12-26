@@ -62,8 +62,8 @@ export const TORFPFUETZEN_AN = TORFSTADEL_AN && suche.get('torfpfuetzen') !== '0
 export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
 /** D1420: Hofzufahrt an der oberen Milbinger Straße nach Zielbild. Vorgabe aus, bis Flo den Vergleich gesehen hat; `?milbingerhof=1` zeigt sie. */
 export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
-/** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe aus, bis Flo den Vergleich gesehen hat; `?bergwiese=1` zeigt sie. */
-export const BERGWIESE_AN = suche.get('bergwiese') === '1';
+/** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe an seit der Freigabe vom 26.12.2026; `?bergwiese=0` zeigt den Stand davor. */
+export const BERGWIESE_AN = suche.get('bergwiese') !== '0';
 /** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
 export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */

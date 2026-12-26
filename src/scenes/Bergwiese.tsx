@@ -1,4 +1,4 @@
-/** Überständer der Bergwiese um die Spielfigur (D1461, `?bergwiese=1`): Rispen, Altgras und Blüten in Gruppen, nah und fern als eigene Netze. */
+/** Überständer der Bergwiese um die Spielfigur (D1461, `?bergwiese=0` schaltet sie ab): Rispen, Altgras und Blüten in Gruppen, nah und fern als eigene Netze. */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
