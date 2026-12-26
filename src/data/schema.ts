@@ -2655,6 +2655,7 @@ export const Belegung = z.object({
     kontext: z.enum(EINGABE_KONTEXTE),
     tasten: z.array(z.string().min(1)).max(4).describe('Tastatur und Maus, Standardbelegung'),
     pad: z.array(z.string().regex(/^Pad:/)).max(2).describe('Gamepad-Grundbelegung, fest (A-29 (5))'),
+    controller: z.array(z.string().regex(/^Pad:/)).max(2).optional().describe('Zusätzliche Knöpfe nur bei controller=1'),
     fest: z.boolean().optional().describe('nicht frei belegbar (Esc löst im Browser ohnehin den Zeiger)'),
     verdrahtet: z.boolean().describe('liest der Code die Aktion schon? Sonst nur vorgesehen'),
   }).strict()).min(1),
@@ -2899,3 +2900,15 @@ export const KamerafahrtDaten = z.object({
   weitwinkel: z.number().min(55).lt(180),
   quelle: z.string().min(1),
 }).strict().refine(k => k.einzug > k.rueckkehr, 'Einzug muss schneller als Rückkehr sein');
+
+/** D1514: Die Auswahl bleibt vor der Figur oder Kamera, auch beim Halten eines Angebots. */
+export const AktionsblickDaten = z.object({
+  halbwinkelGrad: z.number().positive().lt(90),
+  wechselGrad: z.number().nonnegative(),
+  augenhoehe: z.number().positive(),
+  zielhoehe: z.number().positive(),
+  tuerhoehe: z.number().positive(),
+  bodenfund: z.number().positive(),
+  probenradius: z.number().min(0.005).max(0.03),
+  quelle: z.string().min(1),
+}).strict().refine(b => b.wechselGrad < b.halbwinkelGrad, 'Der Blickwechsel muss im Blickfeld möglich bleiben');

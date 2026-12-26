@@ -234,6 +234,10 @@ owns: *.test.ts
 | `heldeditor-eingabe.test.ts` | D691 · Frühes Standardpad, Fokus und Regler im Figureneditor. |
 | `fahlmoos-rueckkehr-wegtext.test.ts` | D692 · Rückweg ab Stadel und Ankunft mit früherer Kirchenrast. |
 | `fahlmoos-ressourcen.test.ts` | D695 · Fänge, Reinigungen, Vorrat und Abschluss der Brutmutter ab Hinterauer. |
+| `standardpad.ts` | D1511 · Gemeinsame Testhilfe für ein Standard-Gamepad mit Bildschritten, Gerätewechsel und kleinem DOM. |
+| `controller.test.ts` | D1511/D1513 · Sticks, Totzone, Bewegung, Kampf und Zielwechsel, Abstecken, Pause, Tod und Rückkehr. |
+| `controller-menues.test.ts` | D1512 · Standardpad in den React-Menüs, Dialogen, Figurenwahl und Rundenkampf. |
+| `aktionsblick.test.ts` | D1514 · Zielwechsel, Reichweite, Wand, Tür, Funde und Rastmarken. |
 | `gamepad-wechsel.test.ts` | D699 · Standardpad vor dem Szenenstart, gehaltene Tasten beim Gerätewechsel. |
 | `moorfang.test.ts` | D700 · Fünf Begegnungen auf dem Rundweg ab dem Gelege. |
 | `spiegelland-anschluss.test.ts` | D701 · Getrennte Höhenmessung an den Fugen der Achbrücke. |

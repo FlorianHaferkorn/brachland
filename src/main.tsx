@@ -29,8 +29,9 @@ import './ui/Spielmenue.css';
 import { Kampfanzeige, type KampfStand } from './ui/Kampfanzeige.js';
 import { Stockanzeige } from './ui/Stockanzeige.js';
 import { FundtextEingabe } from './ui/fundtextEingabe.js';
+import { AKTIONSBLICK_AN, type NaheAktion } from './spieler/aktionsblick.js';
 import { abgeschaltet } from './scenes/abschalter.js';
-import type { Stoecke } from './spieler/steuerung.js';
+import { bindeReitprobe, type Stoecke } from './spieler/steuerung.js';
 import { AUSDAUER_MAX, neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
 import type { Vorkommen } from './world/vorkommen.js';
 import { KREATUREN, REGENTEN, REGENTENKAEMPFE, MOVES, GEGENSTAENDE, BEWOHNER, FRAGMENTE, FUNDTEXTE, ORTE, AUFTRAEGE, STREUNENDE, REGIONEN, WANDERFIGUREN, ENDEN, STUECK,
@@ -100,6 +101,10 @@ import { beigabelage, beigabenIn, gibBei, krautwirkung, ausbauBei, baueAus, FLAS
 import { Sudflasche } from './ui/Sudflasche.js';
 import { istKleintier, KLEINTIERE, KLEINTIERE_AN, reinigeKleintier, vertreibeKleintier } from './spiel/kleintiere.js';
 import { benutzeKleintier } from './ui/benutzeKleintier.js';
+import { CONTROLLER, spielstartAdresse } from './spieler/controller.js';
+import { usePadHinweise } from './ui/padHinweise.js';
+import { bindePadListe } from './ui/padListe.js';
+import { padTaste } from './ui/eingabeart.js';
 import { aktionenVon, tastenVon } from './spieler/eingabe.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { istVerhaertet, verhaerteteIn, verhaerteterZu } from './spiel/verhaertete.js';
@@ -334,6 +339,13 @@ interface Weltkampf {
 }
 
 function App() {
+  const pad = usePadHinweise();
+  const ausweg = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!CONTROLLER || !ausweg.current) return;
+    starteAufwachPad(window);
+    return bindePadListe(window, ausweg.current);
+  });
   const [welt, setWelt] = useState<Weltdaten | null>(null);
   /** Kulisse jenseits der Region. `null` heisst „nicht da" und ist kein Fehler. */
   const [fernland, setFernland] = useState<Fernland | null>(null);
@@ -398,8 +410,15 @@ function App() {
   const [begegnung, setBegegnung] = useState<{ v: Vorkommen; gegner: Kaempfer } | null>(null);
   const [regentKampf, setRegentKampf] = useState<Kaempfer | null>(null);
   const [regentNah, setRegentNah] = useState(false);
-  /** ID des Ortes, an dem man gerade steht — Zuflucht oder Bewohner. */
-  const [ortNah, setOrtNah] = useState<string | null>(null);
+  /** D1514: Ein Angebot für Ort oder Fund. Während eines ausstehenden Commits darf
+   * der alte Knopf weder mit der Maus noch über die Aktionstaste auslösen. */
+  const [nah, setNah] = useState<NaheAktion>(null);
+  const letzteWahl = useRef<{ ziel: NaheAktion; marke?: [number, number, number] }>({ ziel: null });
+  const meldeWahl = useCallback((ziel: NaheAktion, marke?: [number, number, number]) => {
+    letzteWahl.current = { ziel, marke };
+    setNah(ziel);
+  }, []);
+  const ortNah = typeof nah === 'string' ? nah : null;
   /** Offenes Ortsfenster. Getrennt von `ortNah`: Nähe ist kein Grund, etwas aufzumachen. */
   // `?stube=<ortId>` öffnet das Ortsfenster samt Raum gleich beim Start (D242) — zum Ansehen.
   const [ortOffen, setOrtOffen] = useState<string | null>(() => new URLSearchParams(location.search).get('stube'));
@@ -524,7 +543,7 @@ function App() {
     }
     const vorher = document.activeElement;
     const weiter = fundWeiter.current;
-    weiter?.focus({ preventScroll: true });
+    weiter?.focus({ preventScroll: !CONTROLLER });
     const abbrechen = fundtasten.nachSichtbaremBild(fragment, window);
     return () => {
       abbrechen();
@@ -762,13 +781,14 @@ function App() {
         return;
       }
     } catch { /* Der Verlauf kann auch bei gesperrtem Sitzungsspeicher bereinigt werden. */ }
+    const start = spielstartAdresse(location.search);
     try {
-      history.replaceState(history.state, '', '/');
+      history.replaceState(history.state, '', start);
     } catch {
       // Sind Sitzung und Verlaufsänderung gesperrt, darf der normale Link
       // die noch einlösbare Zieladresse nicht als Zurück-Eintrag zurücklassen.
       try {
-        location.replace('/');
+        location.replace(start);
         return false;
       } catch { /* Als letzte Möglichkeit bleibt der reguläre Link. */ }
     }
@@ -1967,6 +1987,12 @@ function App() {
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
   }, []);
+  useEffect(() => {
+    if (!CONTROLLER || !REITPROBE || !reittierKandidat) return;
+    return bindeReitprobe(window,
+      () => menueFrei.current() && !menueSchalter.aktiv() && !gleitet && tauchlage.current === 'land',
+      () => setImSattel(v => !v));
+  }, [reittierKandidat, menueSchalter, gleitet]);
   const ortHudFrei = !aufwachziel && !imKampf && !weltKampf && !KAMPFPLATZ && !menueOffen && !heldEditorSichtbar && !fragment;
   const innenOrt = ortHudFrei ? ortVon(ortOffen) : undefined;
   const spindImSpiel = !MESSADRESSE && !ORTSPARAMETER.has('stube');
@@ -1976,7 +2002,10 @@ function App() {
     const position = spielerRef.current?.position;
     if (!aktuell || !innenOrt || !welt || !position || ortNah !== innenOrt.id || !spindImSpiel
       || !orttasten.bereit() || rastSchreibt.current || !seitennavigation.darfSchreibauftragAnnehmen()) return;
-    const [x, z] = nachMetern(innenOrt.ort, welt.bbox);
+    // Mit Aktionsblick liegt die Rastmarke am Eingang, die Kartenkoordinate oft im Gebäude.
+    const { ziel, marke } = letzteWahl.current;
+    if (AKTIONSBLICK_AN && (ziel !== innenOrt.id || !marke)) return;
+    const [x, z] = marke ? [marke[0], marke[2]] : nachMetern(innenOrt.ort, welt.bbox);
     if (Math.hypot(position.x - x, position.z - z) >= ORT_AB) return;
     const entnommen = entnimmTauchzeug(innenOrt.id, aktuell);
     if (entnommen === aktuell) return;
@@ -1987,7 +2016,9 @@ function App() {
     setHinweis(null);
     setQuittung({ text: TAUCHZEUG_ENTNOMMEN });
   };
-  const ortAngebot = ortHudFrei && !ortOffen ? ortVon(ortNah) : undefined;
+  const ortAngebot = ortHudFrei && !ortOffen
+    ? nah && typeof nah !== 'string' && !gelesen.has(nah.id) ? { art: 'fund' as const, id: nah.id } : ortVon(ortNah)
+    : undefined;
   // D901: Vögel und Kleintiere nehmen die Marke ohne Kampf an. D904: Will ein Auftrag sie los sein, genügt Losrennen.
   const kleintier = benutzeKleintier(KLEINTIERE_AN, {
     spieler: spielerRef,
@@ -2073,9 +2104,11 @@ function App() {
     : undefined;
   const aufwachAnkunftFehler = ankunftFehler && new URLSearchParams(location.search).has('aufwachen');
   const aufwachdialogSichtbar = aufwachAnkunftFehler || (!ankunftFehler && !!aufwachziel && aufwachFehler);
-  const menueGrundFrei = !!(REGION && welt && stand && !fehler && !ankunftOffen && !ankunftFehler
+  const menueMoeglich = !!(REGION && welt && stand && !fehler && !ankunftOffen && !ankunftFehler
     && !aufwachziel && !reist && !heldEditorSichtbar && !fragment && !ortVon(ortOffen)
-    && !reiseanfrage && !regentenwahl && !imKampf && !KAMPFPLATZ);
+    && !reiseanfrage && !regentenwahl && !imKampf);
+  const menueGrundFrei = menueMoeglich && !KAMPFPLATZ;
+  const pauseMoeglich = menueGrundFrei || (CONTROLLER && menueMoeglich && KAMPFPLATZ);
   const menueWeltFrei = menueGrundFrei && !weltKampf;
   // D1282: Im Echtzeitkampf gibt das Menü nur Pause und Einstellungen (`pauseFrei`). Alles Übrige bleibt an `menueWeltFrei`.
   useLayoutEffect(() => {
@@ -2083,10 +2116,10 @@ function App() {
       && !reisetasten.aktiv() && !regententasten.aktiv() && !aufwachdialog.current
       && !kampfLaeuftRef.current && !weltKampfRef.current
       && !ausstehendeUmweltniederlage.current && !aufwachSperre.current;
-    pauseFrei.current = () => menueGrundFrei && !fundtasten.istAktiv() && !orttasten.aktiv()
+    pauseFrei.current = () => pauseMoeglich && !fundtasten.istAktiv() && !orttasten.aktiv()
       && !reisetasten.aktiv() && !regententasten.aktiv() && !aufwachdialog.current
       && !ausstehendeUmweltniederlage.current && !aufwachSperre.current;
-    if (menueOffen && !menueGrundFrei) setMenueOffen(false);
+    if (menueOffen && !pauseMoeglich) setMenueOffen(false);
   });
   useLayoutEffect(() => {
     if (menueSchalter.nachCommit(menueOffen) && pauseFrei.current()) {
@@ -2133,12 +2166,12 @@ function App() {
   if (!REGION) return <Hinweis text={`Eine Region „${AKTIVE_REGION}“ gibt es nicht — bekannt: ${[...REGIONEN.keys()].join(', ')}.`} />;
   if (!MESSADRESSE && !ORTSPARAMETER.has('stube') && !ankunftOffen && !ankunftFehler
     && stand && stand.region !== AKTIVE_REGION && andererStand) {
-    return <div role="alert" style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
+    return <div ref={ausweg} role="alert" style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
       <p>Der letzte gesicherte Ort liegt in einem anderen Gebiet.</p>
-      <a style={{ color: '#61e2b1' }} href="/">Am gespeicherten Ort fortsetzen</a>
+      <a style={{ color: '#61e2b1' }} href={spielstartAdresse()}>Am gespeicherten Ort fortsetzen</a>
     </div>;
   }
-  if (fehler && !ankunftOffen && !ankunftFehler) return <div role="alert"
+  if (fehler && !ankunftOffen && !ankunftFehler) return <div ref={ausweg} role="alert"
     style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
     <p>{REGION.name} konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.</p>
     <button type="button" onClick={() => location.reload()} style={{
@@ -2158,11 +2191,11 @@ function App() {
     onErneut={() => location.reload()}
     vorFortsetzen={verwerfeOffeneReise}
   />;
-  if (ankunftFehler) return <div role="alert" style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
+  if (ankunftFehler) return <div ref={ausweg} role="alert" style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
     <p>Die Ankunft konnte nicht bestätigt werden. Der letzte gesicherte Ort bleibt erhalten.</p>
     <a style={{ color: '#61e2b1' }} onClick={e => {
       if (verwerfeOffeneReise() === false) e.preventDefault();
-    }} href="/">Am letzten gesicherten Ort fortsetzen</a>
+    }} href={spielstartAdresse()}>Am letzten gesicherten Ort fortsetzen</a>
   </div>;
   if (aufwachziel && aufwachFehler) return <Aufwachdialog
     ref={aufwachdialog}
@@ -2229,7 +2262,7 @@ function App() {
         gelesen={gelesen}
         onFund={findeFragment}
         orte={marken}
-        onOrtNah={setOrtNah}
+        onOrtNah={AKTIONSBLICK_AN ? meldeWahl : setNah}
         startPosition={ABSETZEN?.ort ?? (stand.region === AKTIVE_REGION ? stand.position
           : ankunft(REGION, stand.region, regionsMasse(welt.bbox).breite, regionsMasse(welt.bbox).tiefe))}
         startBlick={ABSETZEN?.blick ?? lehrblick}
@@ -2352,7 +2385,7 @@ function App() {
               sich abschätzen lässt, ob der nächste Grat noch zu erreichen ist. */}
           {gleitet && (
             <div className="brach-tafel brach-meldung" style={{ top: 12, pointerEvents: 'none' }}>
-              Gleitflug · {GLEIT_VERHAELTNIS}:1 · tippen zum Einklappen
+              Gleitflug · {GLEIT_VERHAELTNIS}:1 · {pad ? 'A einklappen' : 'tippen zum Einklappen'}
             </div>
           )}
 
@@ -2361,7 +2394,7 @@ function App() {
             <button className={imSattel ? 'brach-knopf haupt' : 'brach-knopf'} onClick={() => setImSattel(v => !v)} style={{
               position: 'fixed', right: 8, bottom: 'calc(env(safe-area-inset-bottom, 8px) + 34px)', zIndex: 12,
             }}>
-              {imSattel ? 'absitzen' : `${reittierKandidat.name} reiten`}
+              {pad && '↓ '}{imSattel ? 'absitzen' : `${reittierKandidat.name} reiten`}
             </button>
           )}
 
@@ -2387,7 +2420,7 @@ function App() {
                   Nach dem Lesen finden Sie Kampf, Sprint und Kamera im Feldbuch unter „Steuerung“.
                 </p>}
                 <div className="brach-matt" style={{ fontSize: 12, marginTop: 14, textAlign: 'right' }}>
-                  {fundtext && `${gelesen.size} von ${FUNDTEXTE.size} Fundstücken · Eingabe / Esc / Pad A`}{' '}
+                  {fundtext && `${gelesen.size} von ${FUNDTEXTE.size} Fundstücken · ${pad ? 'A weiter · LT / RT blättern' : 'Eingabe / Esc / Pad A'}`}{' '}
                   <button ref={fundWeiter} type="button" className="brach-knopf haupt" style={{ marginLeft: 8 }}>Weiter</button>
                 </div>
               </div>
@@ -2397,7 +2430,7 @@ function App() {
               Knopf, den man beim Loslaufen trifft, wäre schlimmer als keiner.
               Oben wischt der Daumen nicht. */}
           {!menueOffen && (
-            <button ref={menueKnopf} disabled={!menueGrundFrei} type="button"
+            <button ref={menueKnopf} disabled={!pauseMoeglich} type="button"
               aria-label="Menü" aria-keyshortcuts="Escape" onKeyDown={e => {
                 // Gehaltenes Enter vom Schließen darf den wieder fokussierten Knopf nicht betätigen.
                 if (e.repeat && e.key === 'Enter') e.preventDefault();
@@ -2421,7 +2454,7 @@ function App() {
             </button>
           )}
 
-          {GALERIE && <GalerieLeiste />}
+          {GALERIE && <GalerieLeiste pausiert={menueOffen} />}
           {stand && heldEditorSichtbar && (
             <HeldEditor start={stand.held} onFertig={w => {
               setzeHeldWahl(w);
@@ -2430,14 +2463,17 @@ function App() {
             }} onGalerie={w => {
               // D187: Wahl sichern, dann in die Galerie (Übungsplatz, friedlich, führt sich selbst vor).
               setzeHeldWahl(w);
-              void speichereStand({ ...stand, held: w }).then(() => { location.search = '?kampf=wegelagerer&galerie=1&zoom=0.55&zeit=0.42'; });
+              void speichereStand({ ...stand, held: w }).then(() => {
+                const schalter = spielstartAdresse().slice(2);
+                location.search = '?kampf=wegelagerer&galerie=1&zoom=0.55&zeit=0.42' + (schalter ? '&' + schalter : '');
+              });
             }} />
           )}
 
-          {menueOffen && menueGrundFrei && (
+          {menueOffen && pauseMoeglich && (
             <Menue
               schalterImSpiel
-              nurPause={!!weltKampf}
+              nurPause={!!weltKampf || KAMPFPLATZ}
               onPlatzFortsetzen={MESSADRESSE || ORTSPARAMETER.has('stube') ? undefined : platz =>
                 mitGesicherterQuelle(() => wechsleSpielplatz(platz, () => letzteSchreibung, id => REGIONEN.has(id)))}
               onLeerenPlatzStarten={MESSADRESSE || ORTSPARAMETER.has('stube') ? undefined : platz =>
@@ -2480,14 +2516,14 @@ function App() {
                 bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
               }}>
               {EIMERWORT[eimer.angebot]}
-              <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
+              <span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
             </button>
           )}
           {buendelangebot && (
             <button ref={buendelknopf} type="button" onClick={inGriffweite === 'waffe' ? nimmFundwaffe : hebeBuendelAuf} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
-            }}>{inGriffweite === 'waffe' ? 'Mitnehmen' : 'Bündel aufheben'}<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></button>
+            }}>{inGriffweite === 'waffe' ? 'Mitnehmen' : 'Bündel aufheben'}<span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span></button>
           )}
           {krautstelle && (
             <button ref={krautknopf} type="button" disabled={!krautpasst} onClick={pflueckeHier}
@@ -2496,7 +2532,7 @@ function App() {
                 bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
               }}>
               {GEGENSTAENDE.get(krautstelle.gegenstand)?.name} {krautpasst
-                ? <>pflücken<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></> : '· Beutel voll'}
+                ? <>pflücken<span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span></> : '· Beutel voll'}
             </button>
           )}
           {kleintierangebot && (
@@ -2505,7 +2541,7 @@ function App() {
                 position: 'fixed', left: '50%', transform: 'translateX(-50%)',
                 bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
               }}>
-              {kleintier.anzeige.lage === 'bereit' ? <>Marke auflegen<span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span></>
+              {kleintier.anzeige.lage === 'bereit' ? <>Marke auflegen<span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span></>
                 : kleintier.anzeige.lage === 'haelt' ? 'Stillhalten'
                   : kleintier.anzeige.lage === 'jagbar' ? 'Losrennen verscheucht es'
                   : kleintier.anzeige.lage === 'leer' ? 'Die Marke ist leer' : 'Aufgeschreckt. Kurz warten'}
@@ -2514,7 +2550,9 @@ function App() {
           {/* Ort in Reichweite. Ein Knopf, kein Automatismus — siehe `Orte` in der Szene. */}
           {ortAngebot && (
             <button ref={ortknopf} data-ort={ortAngebot.id} type="button" onClick={() => {
-              if (fundtasten.istAktiv() || kampfLaeuftRef.current || !orttasten.beginne()) return;
+              if (fundtasten.istAktiv() || kampfLaeuftRef.current || (AKTIONSBLICK_AN && nah !== letzteWahl.current.ziel)) return;
+              if (ortAngebot.art === 'fund') { findeFragment(ortAngebot.id); return; }
+              if (!orttasten.beginne()) return;
               ortRueckkehr.current = ortAngebot.id;
               oeffneOrt(ortAngebot.id);
               bewohner.sprichAn(ortAngebot.id);
@@ -2522,8 +2560,9 @@ function App() {
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
             }}>
-              {ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
-              <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
+              {AKTIONSBLICK_AN && ortAngebot.art === 'bewohner' && ortAngebot.name + ' · '}
+              {ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
+              <span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
             </button>
           )}
 
@@ -2595,7 +2634,7 @@ function App() {
                 )}
                 {lage === 'bereit' && (
                   <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} className="brach-knopf">
-                    Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
+                    Aktion wählen<span aria-hidden="true"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
                   </button>
                 )}
                 {!MESSADRESSE && protokoll !== 'verschlossen' && (
@@ -2606,7 +2645,7 @@ function App() {
                   }} className="brach-knopf">
                     {protokoll === 'gelesen' ? 'Protokoll erneut lesen'
                       : amWehrGeblieben ? 'Flussvater ansprechen' : 'Protokoll am Wehr lesen'}
-                    <span aria-hidden="true"> · {ortsTastenhinweis()}</span>
+                    <span aria-hidden="true"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
                   </button>
                 )}
               </div>
@@ -2635,7 +2674,7 @@ function App() {
                 onClick={() => amRegenten('vorbereiten')}>Regentenkampf vorbereiten</button>}
               <button type="button" ref={regentAktiv && !regentendialog ? regentenwahlknopf : undefined}
                 onClick={oeffneRegentenwahl} className="brach-knopf">
-                Aktion wählen<span aria-hidden="true"> · {ortsTastenhinweis()}</span>
+                Aktion wählen<span aria-hidden="true"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
               </button>
             </div>
           )}
@@ -2676,7 +2715,7 @@ function App() {
                   setReiseanfrage(reiseangebot);
                 }} className="brach-knopf haupt" style={{ display: 'block', margin: '6px auto 0' }}>
                   Hinüber ins {REGIONEN.get(reiseangebot.nach)?.name ?? reiseangebot.nach}
-                  <span aria-hidden="true" className="brach-taste"> · {ortsTastenhinweis()}</span>
+                  <span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
                 </button>
               )}
             </div>
@@ -2738,7 +2777,7 @@ function App() {
             textAlign: 'center', pointerEvents: 'none', zIndex: 10,
             color: '#5c6b64', fontSize: 11, letterSpacing: 0.2,
           }}>
-            {matchMedia('(pointer: coarse)').matches
+            {pad ? null : matchMedia('(pointer: coarse)').matches
               ? 'links halten = gehen · rechts halten = umsehen · rechts tippen = springen · dem Pfeil folgen'
               : diagnose ? 'F3 · Messwerte ausblenden' : null}
           </div>
@@ -2753,13 +2792,19 @@ const Hinweis = ({ text }: { text: string }) => (
                 textAlign: 'center', color: '#7d8b85', fontSize: 14 }}>{text}</div>
 );
 
+if (CONTROLLER) document.documentElement.dataset.controller = '';
 createRoot(document.getElementById('app')!).render(<StrictMode><App /></StrictMode>);
 
 /**
  * D188: Leiste der Galerie — Waffe wählen, Ansicht schalten, Vorführung an/aus, zurück ins Spiel.
  * Die Knöpfe drücken dieselben Tasten wie die Tastatur (ein Weg, keine Sonderlogik im Kampf).
  */
-function GalerieLeiste() {
+function GalerieLeiste({ pausiert }: { pausiert: boolean }) {
+  const leiste = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!CONTROLLER || pausiert || !leiste.current) return;
+    return bindePadListe(window, leiste.current);
+  }, [pausiert]);
   const [auto, setAuto] = useState(galerieAuto.an);
   const taste = (code: string) => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
@@ -2770,7 +2815,8 @@ function GalerieLeiste() {
     background: aktiv ? '#5a4a2c' : 'rgba(20,24,22,0.8)', color: '#e8e2d2', border: '1px solid #6d6552',
   });
   return (
-    <div style={{ position: 'fixed', right: 12, top: 70, zIndex: 30, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div ref={leiste} role={CONTROLLER ? 'dialog' : undefined} aria-label={CONTROLLER ? 'Galerie' : undefined}
+      style={{ position: 'fixed', right: 12, top: 70, zIndex: 30, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ color: '#e8e2d2', font: '600 13px system-ui', textShadow: '0 1px 2px #000' }}>Galerie</div>
       {([['Digit1', 'Klinge'], ['Digit2', 'Axt'], ['Digit3', 'Speer']] as const).map(([c, t]) => (
         <button key={c} style={k()} onClick={() => { galerieAuto.an = false; setAuto(false); taste(c); }}>{t}</button>))}
@@ -2779,7 +2825,7 @@ function GalerieLeiste() {
       <button style={k()} onClick={() => taste('KeyC')}>Ansicht wechseln</button>
       <button style={k(auto)} onClick={() => { galerieAuto.an = !galerieAuto.an; setAuto(galerieAuto.an); }}>
         Vorführung {auto ? 'an' : 'aus'}</button>
-      <button style={k()} onClick={() => { location.search = ''; }}>Zurück ins Spiel</button>
+      <button style={k()} data-zurueck={CONTROLLER ? '' : undefined} onClick={() => { location.search = spielstartAdresse().slice(1); }}>Zurück ins Spiel</button>
     </div>
   );
 }

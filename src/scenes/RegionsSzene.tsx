@@ -35,7 +35,8 @@ import { Bachsteg, Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
 import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
-import { offenerFund } from '../spiel/fundstelle.js';
+import { offenerFund, type Fundstelle } from '../spiel/fundstelle.js';
+import { AKTIONSBLICK_AN, freieMarke, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
@@ -152,7 +153,7 @@ import { KAMPFBILD } from '../kampf/kampfbild.js';
 import { armMitSicht, klareSicht, neueSchulterlage, schulterSchritt, schulterZug, SCHULTERWAHL, freieLaenge, hangHebung, kuerzungSchritt, sichtFrei, ZIEL_RAND, gierNachlauf, KAMERA_NACHZUG, kameraVersperrt, schulterSeite, SCHULTER_BREIT, SCHULTER_KLAR, SCHULTER_FREI, SCHULTER_NAH, ZWEIKAMPF, zweikampfAnteil, blickMitFuessen } from '../kampf/sichtlinie.js';
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
-import { baueKollision, type Kollisionsfeld } from '../spieler/kollision.js';
+import { baueKollision, SPIELER_RADIUS, type Kollisionsfeld } from '../spieler/kollision.js';
 import { propsWieSzene } from '../world/szenenprops.js';
 import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad, propTon,
          VARIANTEN, type PropArt, type PropChunk, type PropInstanz, blenderBaum, wegTest } from '../world/props.js';
@@ -4155,15 +4156,23 @@ function Beckenspiegel({ becken, objekt, tageszeit }: {
   return null;
 }
 
-function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf }: {
+function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
+  blick?: {
+    kollision: Kollisionsfeld;
+    gier: React.RefObject<number>;
+    schritt: React.RefObject<Laufschritt>;
+    reitet: boolean;
+    funde: readonly Fundstelle[];
+    gelesen: ReadonlySet<string>;
+  };
   /** D864: für die Frage, ob eine Waffe gezogen ist. */
   kampf?: React.RefObject<KampfFigur | null>;
   orte: Ortsmarke[];
   /** Für die Tagesroutine der Dorfbewohner (D177). */
   tageszeit?: number;
   ziel: React.RefObject<THREE.Object3D | null>;
-  /** Der nächste Ort in Reichweite, oder null. Wird nur bei Wechsel gerufen. */
-  onNah?: (id: string | null) => void;
+  /** D1514: Mit Aktionsblick teilen sich Orte und Fundstellen einen Knopf. */
+  onNah?: (ziel: NaheAktion, marke?: [number, number, number]) => void;
   hoeheAn: (x: number, z: number) => number;
 }) {
   const pfahl = useMemo(() => {
@@ -4192,7 +4201,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf }: {
   const bewohnerzeichen = useMemo(() => baueBewohnerzeichen(), []);
   useEffect(() => () => bewohnerzeichen.entsorge(), [bewohnerzeichen]);
 
-  const gemeldet = useRef<string | null>(null);
+  const gemeldet = useRef<NaheAktion>(null);
   /** Wo die Bewohner gerade stehen (D178) — Ansprechen folgt der Figur, auch ins Wirtshaus. */
   const lage = useRef(new Map<string, [number, number]>());
   // D177, Tagesroutine: Abends (Abendrot bis vor der Dämmerung) gehen Bewohner ins Wirtshaus und
@@ -4209,10 +4218,30 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf }: {
       [wirt.position[0], wirt.position[2]], wirt.blick ?? 0, i, gaeste.length);
   };
 
-  useSpielbild(() => {
+  useSpielbild(({ camera }) => {
     const p = ziel.current?.position;
     if (BEWOHNER_AN) LAGE.waffe = !!kampf?.current && !kampf.current.waffeVerstaut;
     if (!p || !onNah) return;
+    if (blick) {
+      // Die dritte Spalte zeigt entgegen der Blickrichtung der Kamera.
+      const m = camera.matrixWorld.elements;
+      const k = kampf?.current;
+      const lauf = blick.schritt.current;
+      const figurblick = k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick
+        : blick.gier.current + (blick.reitet || k && !k.freiBereit ? 0 : lauf.laufwinkel);
+      const wahl = landschaftSteht() && !ANKUNFTSBLENDE.zu ? waehleAktion({
+        spieler: p, augenTiefer: (lauf.ducken ?? 0) * BEWEGUNG.schleichen.beckenTiefer,
+        kamera: camera.position, figurblick, kamerablick: Math.atan2(m[8], m[10]),
+        kollision: blick.kollision, boden: hoeheAn, orte, ortAb: ORT_AB,
+        figuren: LAGE.figuren, unterwegs: lage.current,
+        funde: blick.funde, bodensachen: STUECKSACHEN, gelesen: blick.gelesen,
+      }, gemeldet.current) : null;
+      if (wahl !== gemeldet.current) {
+        gemeldet.current = wahl;
+        onNah(wahl, typeof wahl === 'string' ? orte.find(o => o.id === wahl)?.position : undefined);
+      }
+      return;
+    }
     let naechster: string | null = null, beste = ORT_AB;
     for (const o of orte) {
       const f = o.tag && LAGE.figuren.get(o.id);
@@ -7298,8 +7327,8 @@ export interface RegionsSzeneProps {
   /** Zufluchten und Bewohner in Weltkoordinaten (x, z). */
   orte?: { id: string; art: OrtsArt; ort: [number, number]; figur?: string; blick?: number;
            gang?: number; farben?: Partial<Record<RollenSlot, string>>; abends?: string; abendweg?: [number, number][]; tag?: Bewohnergang }[];
-  /** ID des nächsten Ortes in Reichweite, oder null. Nur bei Wechsel gerufen. */
-  onOrtNah?: (id: string | null) => void;
+  /** Nächster Ort, mit Aktionsblick auch eine Fundstelle. Nur bei Wechsel gerufen. */
+  onOrtNah?: (ziel: NaheAktion, marke?: [number, number, number]) => void;
   /** Persistierter, nach erfolgreicher Rast veröffentlichter Wert. Nur die Spielprobe liest ihn. */
   talwandelBestaetigt?: boolean;
   /** Startposition; ohne Angabe die Regionsmitte. Der Spielstand setzt sie. */
@@ -7739,17 +7768,42 @@ export function RegionsSzene({
     () => (fundstellen ?? []).map(f => {
       // D1315: Mit dem Staubecken läge die Marke am Stauwehr mitten im Wasser vor dem Flussvater. Sie steht dann am Ufer.
       const [x, z] = f.id === 'stauwehr' && feld.staubecken ? feld.staubecken.plan.fund : f.ort;
-      return { id: f.id, leseabstandAmBauwerk: moor ? f.leseabstandAmBauwerk : undefined, position: [x, hoeheAufFlaeche(feld, x, z), z] as [number, number, number] };
+      const leseabstandAmBauwerk = moor ? f.leseabstandAmBauwerk : undefined;
+      // Am Türblatt und bei den Sachen des Stücks zählt die wirkliche Lage, kein Ersatzstein.
+      const position: [number, number, number] = AKTIONSBLICK_AN && leseabstandAmBauwerk === undefined && !STUECKSACHEN.has(f.id)
+        ? freieMarke(x, z, (u, v) => hoeheAufFlaeche(feld, u, v), kollision, SPIELER_RADIUS)
+        : [x, hoeheAufFlaeche(feld, x, z), z];
+      // Höhe des Türblatts über den Dielen, unabhängig vom Gelände vor der Schwelle.
+      if (AKTIONSBLICK_AN && leseabstandAmBauwerk !== undefined && hochrunstBoden)
+        position[1] = hochrunstBoden.getAttribute('position').getY(0);
+      return { id: f.id, leseabstandAmBauwerk, position };
     }),
-    [fundstellen, feld, moor],
+    [fundstellen, feld, moor, kollision, hochrunstBoden],
   );
+
+  // D1514: Nur beim Weltaufbau. Türlage wie beim Putzhaus aus dem Hausgenerator lesen.
+  const rastmarken = useMemo(() => {
+    if (!AKTIONSBLICK_AN) return;
+    const marken = new Map<string, [number, number, number]>();
+    const boden = aufsatzboden(feld);
+    for (const o of ORTE.values()) {
+      if (o.region !== regionsinhalt?.id || o.art !== 'zuflucht') continue;
+      const [x, z] = nachMetern(o.ort, welt.bbox);
+      const i = welt.gebaeude.findIndex(g => imPolygon(o.ort, g.punkte));
+      const g = welt.gebaeude[i];
+      const tuer = g && nimmOeffnungen(() => baueGebaeude(welt, boden,
+        [lod2 ? { ...g, lod2: lod2[i] } : g], bewohnt, undefined, moor)).tuer;
+      marken.set(o.id, freieMarke(x, z, (u, v) => hoeheAufFlaeche(feld, u, v), kollision, SPIELER_RADIUS, tuer));
+    }
+    return marken;
+  }, [welt, feld, regionsinhalt, lod2, bewohnt, moor, kollision]);
 
   const ortsmarken = useMemo<Ortsmarke[]>(
     () => (orte ?? []).map(o => ({
       id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends, abendweg: o.abendweg, tag: o.tag,
-      position: [o.ort[0], hoeheAufFlaeche(feld, o.ort[0], o.ort[1]), o.ort[1]],
+      position: rastmarken?.get(o.id) ?? [o.ort[0], hoeheAufFlaeche(feld, o.ort[0], o.ort[1]), o.ort[1]],
     })),
-    [orte, feld],
+    [orte, feld, rastmarken],
   );
 
   const start = useMemo<[number, number, number]>(() => {
@@ -7881,10 +7935,11 @@ export function RegionsSzene({
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
         hoeheAn={trittflaeche(feld).hoehe} />}
       {funde.length > 0 && (
-        <Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={onFund} />
+        <Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={AKTIONSBLICK_AN ? undefined : onFund} />
       )}
-      {ortsmarken.length > 0 && (
+      {(ortsmarken.length > 0 || AKTIONSBLICK_AN) && (
         <Orte orte={ortsmarken} ziel={ref} onNah={onOrtNah}
+              blick={AKTIONSBLICK_AN ? { kollision, gier, schritt, reitet: !!reittier, funde, gelesen: gelesen ?? LEER } : undefined}
               tageszeit={tageszeit} kampf={kampfFigur}
               hoeheAn={trittflaeche(feld).hoehe} />
       )}

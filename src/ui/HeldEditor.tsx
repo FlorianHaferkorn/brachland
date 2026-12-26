@@ -5,6 +5,8 @@
  * Geschlecht und Körper sind getrennt (`spieler/held.ts`): männlich/weiblich setzen den Körper vor,
  * neutral lässt ihn frei und das Spiel verzichtet auf Pronomen.
  */
+import { CONTROLLER } from '../spieler/controller.js';
+import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -76,6 +78,7 @@ const knopf = (an: boolean): React.CSSProperties => ({
   background: an ? '#3b3325' : '#141a17', color: '#e6ddc9', font: '13px system-ui, sans-serif', cursor: 'pointer',
 });
 const zeile: React.CSSProperties = { display: 'grid', gap: 6, alignItems: 'center' };
+const ZEICHEN = 'abcdefghijklmnopqrstuvwxyzäöüß -';
 const HAUT_SCHRITT = 0.01;
 /** D1355: Die Stoffe der feinen Figuren sind dunkler als die alten, bei 1 stand die Figur schwarz vor dem Hintergrund. */
 const BELICHTUNG = 2.4;
@@ -92,12 +95,31 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
   });
   const rahmen = useRef<HTMLDivElement>(null);
   const titelId = useId();
+  const pad = usePadHinweise();
+  const [zeichen, setZeichen] = useState(0);
+  const ausgewaehlt = useRef(0);
   useLayoutEffect(() => {
     const editor = rahmen.current;
     if (!editor) return;
     const loese = bindeHeldEditor(window, editor, schritt => setW(alt => ({
       ...alt, haut: Math.round(Math.max(0, Math.min(1, alt.haut + schritt * HAUT_SCHRITT)) * 100) / 100,
-    })));
+    })), {
+      // Acht feste Blickwinkel für die Vorschau, keine Bewegung der Spielfigur.
+      drehe: schritt => { dreh.current += schritt * Math.PI / 4; },
+      name: art => {
+        if (art === 'vor' || art === 'zurueck') {
+          ausgewaehlt.current = (ausgewaehlt.current + ZEICHEN.length + (art === 'vor' ? 1 : -1)) % ZEICHEN.length;
+          setZeichen(ausgewaehlt.current);
+          return;
+        }
+        const zeichen = ZEICHEN[ausgewaehlt.current];
+        setW(alt => {
+          if (art === 'tilge') return { ...alt, name: Array.from(alt.name).slice(0, -1).join('') };
+          const neu = alt.name + (!alt.name || /[ -]$/.test(alt.name) ? zeichen.toUpperCase() : zeichen);
+          return neu.length <= 24 ? { ...alt, name: neu } : alt;
+        });
+      },
+    });
     const anfang = editor.querySelector<HTMLElement>('[data-held-geschlecht][aria-pressed="true"]')
       ?? editor.querySelector<HTMLElement>('[data-held-geschlecht]');
     anfang?.focus();
@@ -152,19 +174,22 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
           <Suspense fallback={null}><Vorschau wahl={w} dreh={dreh} /></Suspense>
         </Canvas>
         <div style={{ position: 'absolute', bottom: 10, width: '100%', textAlign: 'center', font: '11px system-ui', color: '#8d8674' }}>
-          ziehen zum Drehen
+          {pad ? 'LB / RB drehen' : 'ziehen zum Drehen'}
         </div>
       </div>
       <div style={{ minHeight: 0, minWidth: 0, overflowY: 'auto', padding: '18px 18px 24px', scrollPaddingBlock: 12 }}>
         <div id={titelId} style={{ font: '600 20px Georgia, serif', letterSpacing: 0.5 }}>Wer geht ins Œntal?</div>
         <div style={{ font: '11px system-ui, sans-serif', color: '#b3aa95', marginTop: 6 }}>
-          Tab / Steuerkreuz wählen · Eingabe / A bestätigen · Haut mit ←/→
+          {pad ? PAD_WAHL + ' · B zum Aufbruch' : 'Tab / Steuerkreuz wählen · Eingabe / A bestätigen · Haut mit ←/→'}
         </div>
         <div style={titel}>Name</div>
         <input aria-label="Name" value={w.name} maxLength={24} onChange={e => setze('name', e.target.value)} style={{
           width: '100%', padding: '8px 10px', background: '#141a17', color: '#e6ddc9',
           border: '1px solid #3a4640', borderRadius: 6, font: '15px system-ui', boxSizing: 'border-box',
         }} />
+        {pad && <div style={{ fontSize: 12, marginTop: 6 }}>
+          ← {ZEICHEN[zeichen] === ' ' ? 'Leerzeichen' : ZEICHEN[zeichen]} → · A schreiben · X löschen · ↓ weiter
+        </div>}
         <div style={titel}>Geschlecht</div>
         <div style={zeile}>
           {([['w', 'weiblich'], ['m', 'männlich'], ['n', 'neutral']] as const).map(([g, t]) => (
@@ -201,10 +226,10 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
               border: `2px solid ${w.haarfarbe === f ? '#e6ddc9' : '#3a4640'}`,
             }} />))}
         </div>
-        <div style={titel}>Haut</div>
+        <div style={titel}>{pad ? 'Haut · ← →' : 'Haut'}</div>
         <input type="range" aria-label="Haut" min={0} max={1} step={HAUT_SCHRITT} value={w.haut} onChange={e => setze('haut', Number(e.target.value))}
                style={{ width: '100%' }} />
-        <button onClick={() => onFertig({ ...w, name: w.name.trim() || STANDARD_HELD.name })} style={{
+        <button data-aufbrechen={CONTROLLER ? '' : undefined} onClick={() => onFertig({ ...w, name: w.name.trim() || STANDARD_HELD.name })} style={{
           ...knopf(true), marginTop: 22, width: '100%', padding: '12px', font: '600 15px system-ui',
           background: '#5a4a2c',
         }}>Aufbrechen</button>

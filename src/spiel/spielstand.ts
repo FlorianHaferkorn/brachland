@@ -17,6 +17,7 @@ import { AKTUELLE_VERSION, ALTER_SCHLUESSEL, beginneNeu, erkenneVersion, exporti
          listeSicherungen, schluessel, schreibePlatz, verpacke, type Ablage, type Einfuhr, type Platz,
          type Huelle, type PlatzKopf, type Schreibung } from './speicherformat.js';
 import type { Zustand } from '../engine/battle.js';
+import { spielstartAdresse } from '../spieler/controller.js';
 import type { HeldWahl } from '../spieler/held.js';
 import type { WaffenStufen } from './schmiede.js';
 import { LEERER_REVIERSTAND, type Begegnung, type Revierstand } from './reviere.js';
@@ -379,9 +380,9 @@ const spielplatz = neueSpielplatzbindung({
     seitennavigation.brichReiseAb();
     return undefined;
   },
-  neuStarten: adresse => {
+  neuStarten: () => {
     if (!seitennavigation.darfSchreiben()) throw Error('Das Dokument kann nicht wechseln');
-    location.replace(adresse);
+    location.replace(spielstartAdresse(location.search));
   },
 });
 

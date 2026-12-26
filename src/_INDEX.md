@@ -177,6 +177,11 @@ owns: *.ts, *.tsx
 | `spiel/qualitaetsvorschlag.ts` | D415: Qualitätsstufe aus übergebenen Geräte-Kennwerten (`schlageStufeVor`: Renderer-Name, WebGPU-Pfad, Kerne, Handy) und nach dem p95 der Bildzeit (`passeNachBildzeit`); Regeln als Arbeitswerte in `../content/einstellungen.json` `automatik`, ohne Messlauf. `leseGeraet` liest im Browser, unverdrahtet |
 | `spiel/spielphase.ts` | D415: Spielphasen `laedt`/`spielt`/`pausiert`/`menue` mit Pausengründen (Spieler, Tab verborgen, Kontextverlust, Gamepad, Zeiger), `naechste`, `simulationLaeuft`, `tonStumm`, `sollSichern` (nie im Kampf). Rein (`../tests/spielphase.test.ts`); verdrahtet nur Sichern beim Verbergen und die Kontextmeldung in `main.tsx` |
 | `spieler/eingabe.ts` | D415: **Aktionen statt Tasten** aus `../content/belegung.json` — Kontexte (`frei`/`ziel`/`welt`/`kampf`/`immer`) als Spielzustände, `kollisionen`, `belege` (freie Belegung mit Kollisionsmeldung, Sperrliste, feste Aktionen), `aktionenVon`/`aktiv`/`tastenVon` für die Aufrufer, `halteZustand` + `umgeschaltet` (Halten/Umschalten für Rennen und Block), Belegung in `localStorage` `brachland.belegung`. Rein (`../tests/eingabe.test.ts`) |
+| `spieler/controller.ts` | D1511 · Schalter für die Controllerbedienung und Erhalt der Bedienhilfen beim Spielstart. |
+| `kampf/kampfeingabe.ts` | D1511 · Knöpfe und Tasten in Absichten für Echtzeitkampf und freie Aktionen übersetzen. |
+| `ui/padHinweise.ts` | D1512 · Geräteabhängige Hinweise für Dialoge und Feldbuch. |
+| `ui/padListe.ts` | D1512 · Knopfwahl und Rückweg für Galerie und Ladefehler. |
+| `spieler/aktionsblick.ts` | D1514 · Orte und Funde nach Reichweite, Blick und freier Sicht auswählen. |
 | `spieler/gamepad.ts` | D415: Gamepad API (Standardzuordnung): Knöpfe als `Pad:…`-Tastenereignisse am `window` (derselbe Weg wie Galerie und Touch-Knöpfe), Sticks über `padAchsen()`; radiale `totzone`, `Doppelknopf` (B tippen = Rolle, halten = Rennen), `ruck` (Stickruck = Zielwechsel). Schleife nur bei verbundenem Pad. Nicht an echten Geräten erprobt |
 | `spiel/zielort.ts` | Wählt die spielbare Ortsprobe und ergänzt ihre Parameter. `?ziel=<ort>` startet den Gang, `&zielkamera=1` die eingemessene Ansicht. Kamera und Abnahme verwenden dieselbe Ortsakte. |
 | `spiel/ortsakten.ts` | Vite-Katalog aller Ortsakten aus `tools/ort/` für den Offlinebetrieb. |

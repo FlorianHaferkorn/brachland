@@ -5,6 +5,8 @@
  * links im Bild etwas geschieht (D868). Eine Replik nach der anderen, am Ende die Antworten. Tastatur, Maus
  * und Pad laufen über `ortsEingabe.ts`, wie bei jedem Ortsfenster. Kursiv ist, was man sieht.
  */
+import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
+import { CONTROLLER } from '../spieler/controller.js';
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
 import type { Gespraechsantwort, Replik } from '../data/schema.js';
 import { LAGE } from '../bewohner/gang.js';
@@ -25,13 +27,14 @@ export function Gespraech({ ref, gespraech, onAntwort, onSchliessen }: {
   onAntwort: (a: Gespraechsantwort) => void;
   onSchliessen: () => void;
 }) {
+  const pad = usePadHinweise();
   const { name, lauf, rechts } = gespraech;
   const [stelle, setStelle] = useState({ lauf, i: 0 });
   // Neuer Knoten: wieder bei der ersten Replik. Im selben Durchgang, damit kein altes Bild aufblitzt.
   const i = stelle.lauf === lauf ? stelle.i : 0;
   const letzte = i >= lauf.fassung.zeilen.length - 1;
   const knoepfe = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { knoepfe.current?.querySelector('button')?.focus({ preventScroll: true }); }, [lauf, i]);
+  useLayoutEffect(() => { knoepfe.current?.querySelector('button')?.focus({ preventScroll: !CONTROLLER }); }, [lauf, i]);
   useLayoutEffect(() => { const sagt = lauf.fassung.zeilen[i]?.sagt; LAGE.satz = sagt ? { text: sagt } : null; return () => { LAGE.satz = null; }; }, [lauf, i]);
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: rechts ? 'end' : 'end start', boxSizing: 'border-box',
@@ -51,8 +54,8 @@ export function Gespraech({ ref, gespraech, onAntwort, onSchliessen }: {
             ))}
         </div>
         <div className="brach-matt" style={{ fontSize: 12, marginTop: 12, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-          <span>Pfeile / Steuerkreuz wählen · Eingabe / Pad A</span>
-          <button type="button" tabIndex={-1} onClick={onSchliessen} style={{ all: 'unset', cursor: 'pointer' }}>Weggehen · Esc / Start</button>
+          <span>{pad ? PAD_WAHL : 'Pfeile / Steuerkreuz wählen · Eingabe / Pad A'}</span>
+          <button type="button" tabIndex={-1} onClick={onSchliessen} style={{ all: 'unset', cursor: 'pointer' }}>{pad ? 'B weggehen' : 'Weggehen · Esc / Start'}</button>
         </div>
       </div>
     </div>

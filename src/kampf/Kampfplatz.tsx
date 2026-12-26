@@ -37,8 +37,8 @@ import * as THREE from 'three';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
   SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
-  puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
-  WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
+  puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
+  WAFFEN, ruesteAus, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
@@ -88,7 +88,9 @@ import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
 import { LEBENSBALKEN } from '../ui/balkenlauf.js';
 import { deckungsart, VIDEOCLIPS, VIDEO_HELD, VIDEO_WOLF, type Deckungsart } from '../spieler/videoclips.js';
 import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
-import { aktionenVon, aktiv, halteZustand, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
+import { kampfdruck, neueKampfabsicht, zielEingabe } from './kampfeingabe.js';
+import { CONTROLLER } from '../spieler/controller.js';
+import { aktionenVon, aktiv, tastenVon, umgeschaltet, type Haltemodus } from '../spieler/eingabe.js';
 import { gleicheAb, merke, type Abgleich } from './lebensvorrat.js';
 import { freieWaffenwahl, kampfEntschieden, neuerKampfdruck, naechsteWaffe, rollrichtung, unterbrichFreieAktion } from './freieaktionen.js';
 import type { Rollenzustand } from './rollenvorrang.js';
@@ -807,8 +809,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const ende = useRef<number | null>(null);
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
   const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
-  const absicht = useRef({ schlag: null as 'leicht' | 'schwer' | null, rolle: false, zielen: false, wechsel: 0 as -1 | 0 | 1,
-                           waffe: null as WaffenArt | 'tausch' | null, linie: null as Linie | null, reinigen: false, trinken: false, geraet: false });
+  const absicht = useRef(neueKampfabsicht());
   /** D417: Fassung für die Anzeige (abgeleitet im Spielstand, `spiel/marke.ts`). */
   const fassung = marke?.fassung ?? neueMarke().ladung;
   /** D906/D907: was Kleidung und Kraut gerade zur Verwundbarkeit im Griff beitragen. Ein Schluck mitten im Kampf ändert es. */
@@ -893,32 +894,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Zielwechsel liegt auf Q/E wie Drehen — der Wechsel wirkt nur mit Ziel, das Drehen nur ohne.
     const druck = (code: string, ev?: Event) => {
       los.current = true;
-      const a = absicht.current;
-      const aktionen = aktionenVon(code);
-      for (const aktion of aktionen) {
-        if (aktion === 'angriff_leicht') a.schlag = 'leicht';
-        if (aktion === 'angriff_schwer') a.schlag = 'schwer';
-        if (aktion === 'rolle') a.rolle = true;
-        if (!freiInWelt && aktion === 'zielen') a.zielen = true;
-        // D174: Pfeiltasten wählen die Linie für Angriff und Block (ADR-0009 Stufe 2).
-        const linie = ({ linie_oben: 'oben', linie_unten: 'unten', linie_links: 'links', linie_rechts: 'rechts' } as const)[aktion as 'linie_oben'];
-        if (linie) { a.linie = linie; if (!freiInWelt) ev?.preventDefault(); }
-        if (!freiInWelt && aktion === 'zielwechsel_links') a.wechsel = -1;
-        if (!freiInWelt && aktion === 'zielwechsel_rechts') a.wechsel = 1;
-        if (aktion === 'waffe_klinge') a.waffe = 'klinge';
-        if (aktion === 'waffe_axt') a.waffe = 'axt';
-        if (aktion === 'waffe_speer') a.waffe = 'speer';
-        if (aktion === 'waffe_tausch') { a.waffe = 'tausch'; if (!freiInWelt) ev?.preventDefault(); }
-        // D417: F / Gamepad X. Dieselbe Taste heisst in der Welt „Ansprechen“ — im Kampf gilt nur Reinigen.
-        if (!freiInWelt && aktion === 'reinigen') a.reinigen = true;
-        // D903: H / Steuerkreuz hoch. In der Welt trinkt `main.tsx` ohne Regel, hier gilt die aus `echtzeit.ts`.
-        if (!freiInWelt && aktion === 'trinken') a.trinken = true;
-        if (GERAETE_AN && aktion === 'geraet') a.geraet = true;   // D1380: R / LT
-        // Umschalten (Einstellung `blocken-modus`): der Kampf ist der einzige Besitzer des Blocks.
-        if (aktion === 'block' && einstellungen().wert('blocken-modus') === 'umschalten') {
-          umgeschaltet.blocken = halteZustand('umschalten', umgeschaltet.blocken, true, true);
-        }
-      }
+      if (kampfdruck(absicht.current, code, freiInWelt, GERAETE_AN)) ev?.preventDefault();
     };
     // D1282: Was in der Pause gedrückt oder gezogen wird, gehört dem Menü und schlägt nicht danach zu.
     const freiErlaubt = () => !SPIELPAUSE.an && document.hasFocus() && (!freiInWelt || !!aktiveFreieEingabe.current?.());
@@ -976,6 +952,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     window.addEventListener('keydown', runter);
     window.addEventListener('keyup', hoch);
     window.addEventListener('blur', weg);
+    if (CONTROLLER) window.addEventListener('padverlust', weg);
     window.addEventListener('focus', beiFokus);
     window.addEventListener('pointerdown', beruehrt);
     window.addEventListener('pointerup', losgelassen);
@@ -990,6 +967,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       window.removeEventListener('keydown', runter);
       window.removeEventListener('keyup', hoch);
       window.removeEventListener('blur', weg);
+      if (CONTROLLER) window.removeEventListener('padverlust', weg);
       window.removeEventListener('focus', beiFokus);
     };
   }, [freiInWelt, rollenzustand]);
@@ -1115,6 +1093,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const a = absicht.current;
       a.schlag = null; a.rolle = false; a.waffe = null; a.linie = null;
       a.zielen = false; a.wechsel = 0; a.reinigen = false; a.geraet = false;
+      if (CONTROLLER) a.trinken = false;
       const bisher = welt.current;
       if (freiInWelt) {
         if (bisher) unterbrichFreieAktion(bisher);
@@ -1211,15 +1190,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
 
     // ---- Absichten
     const a = absicht.current;
-    if (a.zielen) {
-      a.zielen = false;
-      w.ziel = w.ziel ? null : (waehleZiel(s, w.gegner, w.recht ?? null)?.id ?? null);
-      if (!w.ziel) melde('kein Ziel');
-    }
-    if (a.wechsel !== 0) {
-      if (w.ziel) w.ziel = wechsleZiel(s, w.gegner, w.ziel, a.wechsel)?.id ?? w.ziel;
-      a.wechsel = 0;
-    }
+    if ((a.zielen || a.wechsel !== 0) && zielEingabe(w, a)) melde('kein Ziel');
     if (a.waffe) {
       const bisher = s.waffe ?? 'klinge';
       const wahl = a.waffe;
@@ -1628,7 +1599,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         protokoll: w.gegner.map(g => `${g.id === w.recht ? '*' : ''}${g.phase}`
           + `${g.phase === 'vorlauf' || g.phase === 'aktiv' ? `:${g.schlag.name ?? ''}` : ''}`
           + `@${Math.hypot(g.x - s.x, g.z - s.z).toFixed(1)}`).join(' '),
-        meldung: los.current ? meldung.current.text : 'eine Taste — die Übung beginnt',
+        meldung: los.current ? meldung.current.text : CONTROLLER ? 'Zum Üben angreifen' : 'eine Taste — die Übung beginnt',
         meldungSeit: los.current ? meldung.current.seit : 0,
         waffe: WAFFEN[s.waffe ?? 'klinge'].name, ladung: s.element ? s.ladung ?? 0 : null,
         marke: lage ? { ladung: lage.ladung, fassung: Math.max(fassung, Math.ceil(lage.ladung)), stufe: lage.stufe, fortschritt: lage.fortschritt } : null,
