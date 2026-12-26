@@ -14,9 +14,9 @@ const pendel = (x, h) => { const r = Math.abs(x) % (2 * h); return r > h ? 2 * h
 
 /**
  * Hängt die Brust an das Kopfnetz `n` und gibt die Nummer der ersten neuen Ecke zurück.
- * `weg` = Versatz des Körpers gegen den Kopf, `namen` = Gelenke der Haut in ihrer Reihenfolge, `unten` = Tiefe des Ausschnitts.
+ * `weg` = Versatz des Körpers gegen den Kopf, `namen` = Gelenke der Haut in ihrer Reihenfolge, `unten` = Tiefe des Ausschnitts, `weit` = bis unter den Stoff reichen (D1227, der Aufrufer legt die Haut dort darunter).
  */
-export function brustbein(n, t, weg, namen, unten = 1.31) {
+export function brustbein(n, t, weg, namen, unten = 1.31, weit = false) {
   const vor = n.pos.length / 3, eck = i => n.pos.slice(3 * i, 3 * i + 3), D = [], ring = [];
   for (let q = 0; q < n.idx.length; q += 3) {
     const I = n.idx.slice(q, q + 3), [a, b, c] = I.map(eck); if (Math.min(a[1], b[1], c[1]) > 1.56) continue; ring.push([a, b, c]);
@@ -33,7 +33,7 @@ export function brustbein(n, t, weg, namen, unten = 1.31) {
   const hals = (w, y) => { const j = Math.min(FELD - 1.001, Math.max(0, (w / 2.2 + 1) / 2 * (FELD - 1))), i = Math.floor(j), f = j - i, k = weite[i].kante + f * (weite[i + 1].kante - weite[i].kante), h = Math.min(weite[0].r.length - 1, Math.max(0, Math.round((Math.max(y, k + .004) - 1.4) / .002))); return { kante: k, r: weite[i].r[h] + f * (weite[i + 1].r[h] - weite[i].r[h]) }; };
   // Vorderseite des Körpers, einmal feiner geteilt: Die Bildkarte braucht am Umkehrpunkt kurze Kanten.
   const W = t.P.map(p => p.map((v, k) => v - weg[k])), G = [...t.G], E = [], mitte = new Map(), halb = (a, b) => { const k = Math.min(a, b) + ',' + Math.max(a, b); if (!mitte.has(k)) { const g = new Map(); for (const i of [a, b]) for (const [m, w] of G[i]) g.set(m, (g.get(m) ?? 0) + w / 2); mitte.set(k, W.length); W.push(W[a].map((v, e) => (v + W[b][e]) / 2)); G.push([...g].sort((x, y) => y[1] - x[1]).slice(0, 4)); } return mitte.get(k); };
-  const drin = q => q.every(i => { const [x, y, z] = W[i]; return y > unten && y < OBEN && Math.abs(x) < Math.min(BREIT, .045 + (y - unten) * .8) && z < .03; }); // unten nur so breit wie der Ausschnitt, mit 2 cm Rand
+  const drin = q => q.every(i => { const [x, y, z] = W[i]; return y > unten && y < OBEN && Math.abs(x) < (weit && y > 1.4 ? .14 : Math.min(BREIT, .045 + (y - unten) * .8)) && z < .03; }); // unten nur so breit wie der Ausschnitt, mit 2 cm Rand
   for (const q of t.F) { if (!drin(q)) continue; const [a, b, c, d] = q, ab = halb(a, b), bc = halb(b, c), cd = halb(c, d), da = halb(d, a), m = W.length; W.push([0, 1, 2].map(e => (W[a][e] + W[b][e] + W[c][e] + W[d][e]) / 4)); G.push(G[ab]); E.push([a, ab, m, da], [ab, b, bc, m], [m, bc, c, cd], [da, m, cd, d]); }
   // An den Hals: waagrecht zur Achse hin, nach unten auslaufend, danach über das Netz geglättet.
   const neu = new Map(), F = E.map(q => q.map(i => neu.get(i) ?? (neu.set(i, neu.size), neu.size - 1))), alt = [...neu.keys()], nachbar = alt.map(() => new Set()); for (const q of F) q.forEach((a, j) => { nachbar[a].add(q[(j + 1) % 4]); nachbar[q[(j + 1) % 4]].add(a); });
@@ -51,6 +51,7 @@ export function brustbein(n, t, weg, namen, unten = 1.31) {
     const g = G[alt[i]], s = g.reduce((a, e) => a + e[1], 0); for (let e = 0; e < 4; e++) { n.gel.push(g[e] ? namen.indexOf(g[e][0]) : 0); n.gew.push(g[e] ? g[e][1] / s : 0); }
     for (const feld of ['lid', 'lidn', 'mimik', 'mimikn']) if (n[feld]?.length) n[feld].push(...new Array(n[feld].length / (vor + i)).fill(0));
   });
-  for (const q of F) { const [a, b, c, d] = q.map(i => vor + i); aussen > 0 ? n.idx.push(a, b, c, a, c, d) : n.idx.push(a, c, b, a, d, c); }
+  const tiefDrin = weit ? X.map(p => p[1] > hals(Math.atan2(p[0], ACHSE - p[2]), 0).kante + .014) : []; // steckt ganz im Hals (D1227)
+  for (const q of F) { if (weit && q.every(i => tiefDrin[i])) continue; const [a, b, c, d] = q.map(i => vor + i); aussen > 0 ? n.idx.push(a, b, c, a, c, d) : n.idx.push(a, c, b, a, d, c); }
   console.log('Brustbein', X.length, 'Ecken,', 2 * F.length, 'Dreiecke, Halskante Mitte', kante(0)?.toFixed(3)); return vor;
 }

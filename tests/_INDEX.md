@@ -60,8 +60,8 @@ owns: *.test.ts
 | Figuren im Qualitätstor (D715) | `figurentor.test.ts` | Gegenprobe: Ausnahmen für Grösse, UV, Bilder und Haarwurzeln gelten nur für geführte Dateien; Nahstufe steht nicht im Precache. |
 | Bewegungen der Bewohner (D921) | `bewohnerclips.test.ts` | Lockere Hände ohne Waffe, Tragen mit Eimern, Eimer an der Hand beim Schöpfen; die gemeinsame Clipbank bleibt unverändert. |
 | Magd nah und fern (D920) | `magdfein.test.ts` | Netze, Skelett, Gewichte, Bewegungen, Lippen und Lider der feinen Magd; ihr Fernmodell trägt dieselben Knochen, der Wechsel verschiebt nichts. |
-| Bursche, Wirt und Alte nah und fern (D929) | `bewohnerfein.test.ts` | Netze, Skelett, Gewichte, Kleidung und Haut an den richtigen Stellen, Hosenbeine nur am eigenen Bein, Bewegungen und Fernmodell der drei. Kommt mit den Modellen in die Testkette, vorher mit `FIGUREN=<ordner>` auf Proben |
-| Ladeschlange der feinen Figuren (D929) | `ladeschlange.test.ts` | Nie zwei zugleich, die nächste zuerst, ein Ladefehler hält die übrigen nicht auf; die gemeinsame Haarkarte liegt einmal auf der Karte und wird mit der letzten Figur frei; übersetzt wird für das Ziel der Hauptkamera (D930) |
+| Bursche, Wirt und Alte nah und fern (D929) | `bewohnerfein.test.ts` | Netze, Skelett, Gewichte, Kleidung und Haut an den richtigen Stellen, Hosenbeine nur am eigenen Bein, Bewegungen und Fernmodell der drei. Mit `FIGUREN=<ordner>` auf Proben. D1342: Fernmodell und Schattierer rechnen dieselben Stoffwerte |
+| Ladeschlange der feinen Figuren (D929) | `ladeschlange.test.ts` | Nie zwei zugleich, die nächste zuerst, ein Ladefehler hält die übrigen nicht auf; das gemeinsame Strähnenbild `Haarfoto` liegt einmal auf der Karte und wird mit der letzten Figur frei; übersetzt wird für das Ziel der Hauptkamera (D930) |
 | Aufwachen ferner Leute (D930) | `aufwachen.test.ts` | Feine Bewohner nach der Ruhe ferner Leute (D735): Kleidung und Haar springen im ersten Bild nicht und decken sich mit einem Zwilling, der nie ruhte; die Sichtkugel fasst jede Ecke. |
 | Trage-Haltung (D924) | `tragehaltung.test.ts` | Nur die gewählte Seite trägt, der freie Arm schwingt weiter, nach dem Lösen steht genau die laufende Bewegung. |
 | Figuren im Qualitätstor (D715) | `figurentor.test.ts` | Gegenprobe: Ausnahmen für Grösse, UV und Bilder gelten nur für geführte Dateien; Nahstufe steht nicht im Precache. |
@@ -378,7 +378,10 @@ owns: *.test.ts
 | `gespraechskamera.test.ts` | D933 · Die nahe Gesprächskamera findet einen freien Platz neben der eigenen Schulter und fährt nicht durch die eigene Figur. |
 | `sprechen.test.ts` | D934 · Mundbewegung aus dem Satz: Tempo, geschlossene Lippen bei M, B und P, Pausen, Ende. |
 | `mimik.test.ts` | D934 · Jeder Ausdruck der fünf feinen Köpfe verschiebt wirklich Ecken, gemessen am Modell. |
-| `selbstschatten.test.ts` | D1221 · Eingebackener Selbstschatten der Köpfe: freie Richtung und Öffnung an einer Wand, Eckfeld in allen fünf Modellen. |
+| `selbstschatten.test.ts` | D1221 · Eingebackener Selbstschatten der Köpfe: freie Richtung und Öffnung an einer Wand, Eckfeld in allen fünf Modellen. D1229: geglättete Strähnenrichtung `_STRICH` ebenso. D1239: Schatten des Haars auf der Haut daneben. |
+| `straehnen.test.ts` | D1230 · Einzelsträhnen der feinen Köpfe: Vorgabe an (D1346), Lage am Kopf, passt zum Haarnetz im Modell, Karten bleiben Unterlage, Anteil nach Abstand. D1231: eigene Grenzen, andere Figuren fallen durch. D1232: prüft jede eingetragene Strähnendatei, seit D1233 auch die der Magd. |
+| `wimpern.test.ts` | D1237 · Wimpern der fünf feinen Köpfe: sitzen am Oberlid, wandern mit dem Lidschlag, ersetzen die alten Bänder ganz, fester Saatwert; ab 5 m kein Zeichenaufruf (D1238) |
+| `lidhaut.test.ts` | D1238 · Oberlid der fünf feinen Köpfe trägt Hautton: Helligkeit im Hautbild gegen die Haut ringsum zwischen 0,6 und 1,15 |
 | `torfanlauf.test.mjs` | D633 · Ortsfenster, Zeitbezug und Kontrollläufe auf Weg 40. |
 | `talwandel-rast.test.ts` | D605 · Abbruch und Wiederholung der Rast, Autosave während des Schreibens, Altstand und Fehlerfälle. |
 | `wiederaufnahme.test.ts` | D603 und D608 · Veraltete Verläufe, Dokumentwechsel, Reiseabsicht, Region vor dem Spielimport, Editor, Altstand, Rast, Lesefehler, Adressvorrang und Vorladen beim Leerstart. |

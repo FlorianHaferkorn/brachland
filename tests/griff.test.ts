@@ -5,7 +5,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import * as THREE from 'three';
 import DATEN from '../src/kampf/griffe.json';
-import { GREIFT, baueGriff, richteGelenke } from '../src/kampf/griff.js';
+import { GREIFT, baueGriff, griffgestalt, richteGelenke } from '../src/kampf/griff.js';
 import { gleiteAmStiel, legeAnHeldHand } from '../src/kampf/waffenhand.js';
 
 let gut = 0, schlecht = 0;
@@ -13,8 +13,9 @@ const pruefe = (name: string, ok: boolean, mehr = '') => { if (ok) gut++; else {
 type Hand = { ort: number[]; vorn: number[]; finger: number[][] };
 const griffe = DATEN.griffe as unknown as Record<string, Record<string, { r?: Hand; l?: Hand }>>;
 
+// Beim Brachgänger liegt der Fingeransatz 11,5 cm vor dem Handgelenk (Frau 8,6): Sein Skelett hat eine lange Mittelhand (D1348).
 // Daten: jede Figur, die im Kampf eine Waffe trägt, hat für jede Waffe einen Griff.
-for (const f of ['w-waldlaeufer', 'm-waldlaeufer', 'w-bauer', 'm-bauer']) for (const w of ['klinge', 'gatterblatt', 'axt', 'einsatzaxt', 'speer', 'jagdspiess']) {
+for (const f of ['w-waldlaeufer', 'w-waldlaeufer-fein', 'm-waldlaeufer', 'm-waldlaeufer-fein', 'w-bauer', 'm-bauer']) for (const w of ['klinge', 'gatterblatt', 'axt', 'einsatzaxt', 'speer', 'jagdspiess']) {
   const g = griffe[f]?.[w], zwei = !/klinge|gatter/.test(w);
   pruefe(`${f} ${w} vorhanden`, !!g?.r && !!g.l === zwei);
   for (const h of [g?.r, g?.l]) if (h) {
@@ -22,7 +23,7 @@ for (const f of ['w-waldlaeufer', 'm-waldlaeufer', 'w-bauer', 'm-bauer']) for (c
     // Mittel- und Endgelenk beugen nur, und nicht weiter, als ein Mensch kann.
     const zuWeit = DATEN.reihe.filter((n, i) => /^(index|middle|ring|pinky)_0[23]/.test(n) && (h.finger[i][0] < 0 || 2 * Math.asin(h.finger[i][0]) > 106 * Math.PI / 180));
     pruefe(`${f} ${w} Beugung`, zuWeit.length === 0, zuWeit.join(' '));
-    pruefe(`${f} ${w} Stiel im Handteller`, h.ort[1] > 0.06 && h.ort[1] < 0.1 && Math.abs(h.ort[0]) > 0.02 && Math.abs(h.ort[0]) < 0.055, h.ort.join(' '));
+    pruefe(`${f} ${w} Stiel im Handteller`, h.ort[1] > 0.06 && h.ort[1] < (f === 'm-waldlaeufer-fein' ? 0.115 : 0.1) && Math.abs(h.ort[0]) > 0.02 && Math.abs(h.ort[0]) < 0.055, h.ort.join(' '));
   }
 }
 
@@ -61,6 +62,11 @@ const punkt = (k: THREE.Bone) => new THREE.Vector3(0.21, 1.3, 0.1).applyMatrix4(
 const alt = b.map(punkt); richteGelenke(m, 'm-bauer'); m.updateMatrixWorld(true);
 pruefe('Haut bleibt in Ruhe', b.every((k, i) => punkt(k).distanceTo(alt[i]) < 1e-4));
 pruefe('Drehpunkt verschoben', m.getObjectByName('middle_01_r')!.position.distanceTo(new THREE.Vector3(0, 0.086, 0)) > 0.003);
+// D1348: Die feinen Figuren sind auf ihr Skelett gebaut. Ein Ausgleich verschöbe dort richtige Gelenke um 2 bis 4 cm.
+{
+  const p = figur(), stelle = p.getObjectByName('middle_01_r')!.position.clone(); richteGelenke(p, griffgestalt('/figuren/held/m-waldlaeufer-fein.glb'));
+  pruefe('feiner Brachgänger: Gelenke bleiben', p.getObjectByName('middle_01_r')!.position.equals(stelle) && !!griffe['m-waldlaeufer-fein'] && !('m-waldlaeufer-fein' in DATEN.gelenke));
+}
 pruefe('Einbau: Spielfigur und Gegner', /baueGriff\(scene/.test(readFileSync('src/scenes/RegionsSzene.tsx', 'utf8')) && /baueGriff\(obj/.test(readFileSync('src/kampf/Kampfplatz.tsx', 'utf8')));
 
 // Alle Axt- und Speerclips an beiden Spielfiguren: Die linke Faust bleibt auf dem Stiel, das Handgelenk in den ruhigen Haltungen gerade.
@@ -68,7 +74,7 @@ pruefe('Einbau: Spielfigur und Gegner', /baueGriff\(scene/.test(readFileSync('sr
   await MeshoptDecoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
   const clips = (await io.read('public/figuren/held/held-clips.glb')).getRoot().listAnimations();
-  for (const [datei, gestalt] of [['w-waldlaeufer-fein', 'w-waldlaeufer'], ['m-waldlaeufer', 'm-waldlaeufer']]) {
+  for (const [datei, gestalt] of [['w-waldlaeufer-fein', 'w-waldlaeufer-fein'], ['m-waldlaeufer-fein', 'm-waldlaeufer-fein'], ['m-waldlaeufer', 'm-waldlaeufer']]) {
     const k = new Map<string, THREE.Object3D>();
     const baue = (n: Node): THREE.Object3D => { const o = new THREE.Object3D(); o.name = n.getName(); o.position.fromArray(n.getTranslation()); o.quaternion.fromArray(n.getRotation()); k.set(o.name, o); for (const c of n.listChildren()) o.add(baue(c)); return o; };
     const p = baue((await io.read(`public/figuren/held/${datei}.glb`)).getRoot().listNodes().find(n => n.getName() === 'pelvis')!), hand = k.get('hand_l')!;
