@@ -121,14 +121,14 @@ export function kronenHoehe(y: number, form: Kronenform): number {
 }
 
 // Der Schaft strebt nach oben zum Licht, ein tieferer Seitenast füllt die Gegenrichtung.
-function kronenVersatz(y: number, form: Kronenform): number {
+export function kronenVersatz(y: number, form: Kronenform): number {
   const t = y / form.hoehe;
   const gabel = Math.max(0, 1 - Math.abs(t - .53) / .33);
   return form.hoehe * THREE.MathUtils.smoothstep(t, .52, .75)
     * (THREE.MathUtils.smoothstep(t, .14, .94) - gabel * gabel * form.gegenast * .82);
 }
 
-function kronenBreite(y: number, form: Kronenform): number {
+export function kronenBreite(y: number, form: Kronenform): number {
   const t = y / form.hoehe;
   const ansatz = THREE.MathUtils.smoothstep(t, form.astAnsatz - .06, form.astAnsatz + .13);
   const auslauf = 1 - .30 * THREE.MathUtils.smoothstep(t, .67, 1);

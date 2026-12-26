@@ -4,7 +4,8 @@
  * Bis D367 war die Fernstufe der Blender-Bäume dieselbe Krone, auf 25 % (Buche) bzw. 60 % (Fichte) dezimiert:
  * 500–1.250 Dreiecke je Baum, und die Dezimierung frass die Kronenmassen zu Ballons. Jetzt backt
  * `tools/baumbau.py` je Baum acht orthografische Ansichten (alle 45° um die Hochachse) vom **Nahbaum** — Farbe +
- * Deckung und Modell-Normale — in einen Atlas, und die Ferne zeichnet zwei Dreiecke je Baum:
+ * Deckung und Modell-Normale — in einen Atlas, und die Ferne zeichnet standardmäßig zwei Dreiecke je Baum.
+ * D1475: `?fernumriss=1` ersetzt das Quad durch einen Fächer um die belegte Fläche.
  *
  * - **Quad um die Hochachse zur Kamera gedreht** (zylindrisch, der Baum kippt nicht mit dem Blick).
  * - **Ansicht** aus dem Winkel Kamera ↔ Baumdrehung; zwischen den zwei nächsten Ansichten wird überblendet.
@@ -17,7 +18,8 @@
  */
 import * as THREE from 'three';
 import { UEBERBLEND_GLSL } from './windmaterial.js';
-import { kronenHoehe, type Kronenform } from './baum.js';
+import { kartenUmriss, kartenZeilen, rechteck, zeilenEcken, type Ecke, type Karte } from './kartenumriss.js';
+import { kronenBreite, kronenHoehe, kronenVersatz, type Kronenform } from './baum.js';
 
 /** D367: Breite des Übergabebandes Mittelstufe → Impostor in Metern, vor `ATTRAPPE_AB · weite`. */
 export const UEBERBLEND_BAND = 24;
@@ -52,18 +54,147 @@ export function impostorAnsicht(dx: number, dz: number, drehung: number, ansicht
   return { a, b: (a + 1) % ansichten, misch: w - Math.floor(w) };
 }
 
-/** Ein Quad, Ursprung unten Mitte, x = rechts (Kamera), y = oben; uv 0…1. */
+/** Derselbe Rahmen für Netz, Zuschnitt und inverse Projektion. */
 function rahmenbreite(r: ImpostorRahmen, form: Kronenform) {
   return r.breite * form.breite + 2.6 * form.hoehe * Math.hypot(...form.licht);
 }
 
-export function impostorGeometrie(r: ImpostorRahmen, form?: Kronenform): THREE.BufferGeometry {
+function kartenRahmen(r: ImpostorRahmen, form?: Kronenform) {
   const unten = form ? kronenHoehe(r.unten, form) : r.unten;
   const oben = form ? kronenHoehe(r.unten + r.hoehe, form) : r.unten + r.hoehe;
-  const g = new THREE.PlaneGeometry(form ? rahmenbreite(r, form) : r.breite, oben - unten);
-  g.translate(0, (unten + oben) / 2, 0);
+  return { unten, oben, hoehe: oben - unten, breite: form ? rahmenbreite(r, form) : r.breite };
+}
+
+/** D1475. Ein Fächer, auch bei weniger Ecken dieselben Indizes für alle Instanzen.
+ * Bis die Karte gelesen ist, bilden die ersten zwei Dreiecke den ganzen Rahmen. */
+export function impostorGeometrie(r: ImpostorRahmen, form?: Kronenform, zuschnitt = false): THREE.BufferGeometry {
+  const { unten, oben, hoehe, breite } = kartenRahmen(r, form);
+  if (!zuschnitt) {
+    const g = new THREE.PlaneGeometry(breite, hoehe);
+    g.translate(0, (unten + oben) / 2, 0);
+    return g;
+  }
+  const g = new THREE.BufferGeometry();
+  const uv = rechteck();
+  while (uv.length < 8) uv.push(uv.at(-1)!);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv.flat(), 2));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(uv.flatMap(([x,y]) => [(x-.5)*breite, unten+y*hoehe, 0]), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(uv.flatMap(() => [0,0,1]), 3));
+  g.setIndex([0,1,2, 0,2,3, 0,3,4, 0,4,5, 0,5,6, 0,6,7]);
   return g;
 }
+
+/** Die ganze Zeile einschließlich des Lichttriebs in beiden Richtungen einschließen.
+ * Höhengrenzen sind monoton. Für die Breite gilt |dB/dt| < 4, für den Trieb
+ * |dT/dt| < 19 (t = y/H, smoothstep-Steigung ≤ 1,5 / Intervall, weltKronenform).
+ * Daher genügt der Wert in Zeilenmitte plus die Schranke für eine halbe Zeile. */
+function kronenEcken(zeilen: Ecke[], r: ImpostorRahmen, form: Kronenform): Ecke[] {
+  const rahmen = kartenRahmen(r, form);
+  const licht = Math.hypot(...form.licht), dy = r.hoehe / zeilen.length;
+  const reserve = (.5 * 4 * r.breite / form.hoehe + 19 * licht) * dy / 2;
+  const v = (y: number) => (kronenHoehe(y, form) - rahmen.unten) / rahmen.hoehe;
+  const punkte: Ecke[] = [];
+  zeilen.forEach(([linksUV, rechtsUV], i) => {
+    if (linksUV >= rechtsUV) return;
+    const y = r.unten + i * dy, mitte = y + dy / 2;
+    const drift = Math.abs(kronenVersatz(mitte, form)) * licht + reserve;
+    const breite = kronenBreite(mitte, form) * r.breite;
+    const links = Math.max(0, .5 + ((linksUV - .5) * breite - drift) / rahmen.breite);
+    const rechts = Math.min(1, .5 + ((rechtsUV - .5) * breite + drift) / rahmen.breite);
+    const unten = v(y), oben = v(y + dy);
+    punkte.push([links, unten], [rechts, unten], [links, oben], [rechts, oben]);
+  });
+  return punkte;
+}
+
+/** Je Blicksektor genau eine gemeinsame Hülle beider überblendeten Atlaszellen. */
+export function impostorUmrisse(bild: Karte, r: ImpostorRahmen, form: Kronenform | undefined, rand: number): Ecke[][] {
+  const [b, h] = r.zelle;
+  const ansichten = Array.from({ length: r.ansichten }, (_, i) => {
+    const zeilen = kartenZeilen(bild, { x: i * b, y: 0, b, h }, rand);
+    return form ? kronenEcken(zeilen, r, form) : zeilenEcken(zeilen);
+  });
+  return ansichten.map((punkte, i) => kartenUmriss(punkte.concat(ansichten[(i + 1) % r.ansichten])));
+}
+
+/** Setzung: vier Texel Reserve je Texel der geschätzten Filterbreite
+ * (nächstgröbere Mipstufe, bilineare Nachbarn und anisotrope Filterung). */
+export const FILTER_RAENDER = [24, 64] as const;
+
+function leseUmrisse(bild: HTMLImageElement, r: ImpostorRahmen, form: Kronenform | undefined, ziel: Float32Array) {
+  if (bild.width !== r.ansichten * r.zelle[0] || bild.height !== r.zelle[1]) return false;
+  const canvas = document.createElement('canvas');
+  canvas.width = bild.width; canvas.height = bild.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+  ctx.drawImage(bild, 0, 0);
+  const karte = { breite: bild.width, rgba: ctx.getImageData(0, 0, bild.width, bild.height).data };
+  FILTER_RAENDER.forEach((rand, stufe) => {
+    impostorUmrisse(karte, r, form, rand).forEach((ecken, i) => {
+      for (let j = 0; j < 8; j++) ziel.set(ecken[Math.min(j, ecken.length - 1)], (i * 8 + j) * 4 + stufe * 2);
+    });
+  });
+  return true;
+}
+
+/** Abschätzung der Texel je Modellmeter für die inverse Abbildung im Fragment.
+ * Größte Änderung der horizontalen UV an beiden Rändern, über alle Zeilen.
+ * 10 % Zuschlag (Setzung) für Steigungswechsel zwischen den Stützstellen. */
+function filterMass(r: ImpostorRahmen, form?: Kronenform) {
+  const [b, h] = r.zelle;
+  const x = b / r.breite, y = h / r.hoehe;
+  if (!form) return new THREE.Vector4(x, 0, y, 0);
+  const dy = r.hoehe / h, licht = Math.hypot(...form.licht);
+  let quer = 0, hoch = 0;
+  for (let i = 0; i < h; i++) {
+    const a = r.unten + dy * i, z = a + dy;
+    const dh = kronenHoehe(z, form) - kronenHoehe(a, form);
+    const drift = licht * Math.abs(kronenVersatz(z, form) - kronenVersatz(a, form));
+    const wuchs = .5 * r.breite * Math.abs(kronenBreite(z, form) - kronenBreite(a, form));
+    quer = Math.max(quer, x * (drift + wuchs) / dh);
+    hoch = Math.max(hoch, 1 / dh);
+  }
+  return new THREE.Vector4(x, 1.1 * quer, 1.1 * hoch, 0);
+}
+
+function umrissUniforms(m: THREE.Material, farbe: THREE.Texture, r: ImpostorRahmen, form?: Kronenform) {
+  const rahmen = kartenRahmen(r, form), filter = filterMass(r, form);
+  const ecken = new Float32Array(4 * 8 * r.ansichten);
+  const fenster = new THREE.Vector4();
+  let gelesen = false, bereit = false;
+  m.onBeforeRender = (renderer, _szene, kamera) => {
+    // Einmal aus demselben Bild wie die Farbtextur, auch bei mehreren Bündeln.
+    if (!gelesen && farbe.image && farbe.image instanceof HTMLImageElement) {
+      gelesen = true;
+      try {
+        bereit = leseUmrisse(farbe.image, r, form, ecken);
+      } catch {
+        console.warn('Fernbaumkarte nicht lesbar, der volle Rahmen bleibt erhalten.');
+      }
+    }
+    const p = kamera.projectionMatrix.elements;
+    renderer.getCurrentViewport(fenster);
+    const brennweite = .5 * Math.min(fenster.z * Math.abs(p[0]), fenster.w * Math.abs(p[5]));
+    filter.w = bereit && p[11] === -1 && brennweite > 0 ? 1 / brennweite : 0;
+  };
+  return {
+    uImpEcken: { value: ecken }, uImpFilter: { value: filter },
+    uImpRahmen: { value: new THREE.Vector3(rahmen.breite, rahmen.hoehe, rahmen.unten) },
+  };
+}
+
+const UMRISS_VERTEX = /* glsl */ `
+  // Entfernung bis zum fernsten Kartenrand und Verkürzung bei steilem Blick.
+  float radius = length(vec2(.5*uImpRahmen.x*impSkala,
+    max(abs(uImpRahmen.z), abs(uImpRahmen.z+uImpRahmen.y))*impHoehe));
+  float meter = uImpFilter.w * pow(length(zuKam) + radius, 2.) / max(.0001, length(zuKam.xz));
+  float filterbreite = meter * max(length(uImpFilter.xy / vec2(impSkala, impHoehe)), uImpFilter.z / impHoehe);
+  if (uImpFilter.w > 0. && ia >= 0. && ia < uAnsichten && filterbreite <= ${FILTER_RAENDER[1] / 4}.0) {
+    vec4 ecken = uImpEcken[int(ia) * 8 + gl_VertexID];
+    impUV = filterbreite <= ${FILTER_RAENDER[0] / 4}.0 ? ecken.xy : ecken.zw;
+    transformed.xy = (impUV - vec2(.5, 0.)) * uImpRahmen.xy + vec2(0., uImpRahmen.z);
+  }
+`;
 
 const IMPOSTOR_PARS_VERTEX = /* glsl */ `
 uniform float uAnsichten;
@@ -80,8 +211,26 @@ varying vec2 vImpRechts;
 #endif
 `;
 
-/** Ersetzt `project_vertex`: Quad um die Hochachse zur Kamera drehen, Ansicht wählen. */
-const IMPOSTOR_PROJEKTION = /* glsl */ `
+const IMPOSTOR_WINKEL = /* glsl */ `  // Kamera in Modellrichtung: R^T · d (Instanzdrehung ist reine Drehung um y)
+  vec3 dm = transpose(impR) * vec3(d.x, 0.0, d.y);
+  float w = atan(-dm.z, dm.x) / 6.28318530718 * uAnsichten;
+  w = mod(w, uAnsichten);
+  float ia = floor(w);
+  vMisch = w - ia;
+  float ib = mod(ia + 1.0, uAnsichten);
+`;
+const IMPOSTOR_LAGE = /* glsl */ `  vec3 welt = impMitte + rechts * (transformed.x * impSkala) + vec3(0.0, transformed.y * impHoehe, 0.0);
+  vec4 mvPosition = viewMatrix * vec4(welt, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+`;
+
+/** Nur beim Zuschnitt muss der Blicksektor vor der Projektion feststehen. */
+function impostorProjektion(zuschnitt: boolean) {
+  const uv = zuschnitt ? 'impUV' : 'uv';
+  const projektion = zuschnitt
+    ? IMPOSTOR_WINKEL + '  vec2 impUV = uv;\n' + UMRISS_VERTEX + IMPOSTOR_LAGE
+    : IMPOSTOR_LAGE + IMPOSTOR_WINKEL;
+  return /* glsl */ `
   mat4 impM = modelMatrix * instanceMatrix;
   vec3 impMitte = impM[3].xyz;
   float impSkala = length(instanceMatrix[0].xyz);
@@ -91,27 +240,18 @@ const IMPOSTOR_PROJEKTION = /* glsl */ `
   vec3 zuKam = cameraPosition - impMitte;
   vec2 d = normalize(zuKam.xz + vec2(1e-5, 0.0));
   vec3 rechts = vec3(d.y, 0.0, -d.x);
-  vec3 welt = impMitte + rechts * (transformed.x * impSkala) + vec3(0.0, transformed.y * impHoehe, 0.0);
-  vec4 mvPosition = viewMatrix * vec4(welt, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
-  // Kamera in Modellrichtung: R^T · d (Instanzdrehung ist reine Drehung um y)
-  vec3 dm = transpose(impR) * vec3(d.x, 0.0, d.y);
-  float w = atan(-dm.z, dm.x) / 6.28318530718 * uAnsichten;
-  w = mod(w, uAnsichten);
-  float ia = floor(w);
-  vMisch = w - ia;
-  float ib = mod(ia + 1.0, uAnsichten);
-  vUvA = vec2((ia + uv.x) / uAnsichten, uv.y);
-  vUvB = vec2((ib + uv.x) / uAnsichten, uv.y);
+${projektion}  vUvA = vec2((ia + ${uv}.x) / uAnsichten, ${uv}.y);
+  vUvB = vec2((ib + ${uv}.x) / uAnsichten, ${uv}.y);
   vImpZuSicht = mat3(viewMatrix) * mat3(modelMatrix) * impR;
   vImpZuSicht[1] *= impSkala / impHoehe;
   vImpBand = aUeberblend;
   vImpD = length(zuKam);
   #ifdef KRONENFORM
-  vImpUV = uv;
+  vImpUV = ${uv};
   vImpRechts = (transpose(impR) * rechts).xz;
   #endif
 `;
+}
 
 const IMPOSTOR_PARS_FRAGMENT = /* glsl */ `
 uniform sampler2D uImpFarbe;
@@ -140,7 +280,7 @@ varying vec2 vImpRechts;
 const IMPOSTOR_FARBE = /* glsl */ `
   vec2 impUvA = vUvA, impUvB = vUvB;
   #ifdef KRONENFORM
-  // Inverse der Kronenverformung des Netzes. Derselbe Atlas, weiter zwei Dreiecke pro Baum.
+  // Inverse der Kronenverformung des Netzes. UV bleiben im ursprünglichen Rahmen.
   float impAltY = (vImpUV.y * uKroneRahmen.z + uKroneRahmen.w) / uKroneForm.x;
   float wa = uWuchsetagen.x, wb = uWuchsetagen.y, wc = uWuchsetagen.z;
   float stufenMass = 1.0;
@@ -240,15 +380,23 @@ function karte(datei: string, farbe: boolean): THREE.Texture {
  */
 const MATERIALIEN = new Map<string, THREE.MeshStandardMaterial>();
 export function impostorMaterial(
-  datei: string, rahmen: ImpostorRahmen, ueberblend: { value: THREE.Vector2 }, form?: Kronenform,
+  datei: string, rahmen: ImpostorRahmen, ueberblend: { value: THREE.Vector2 }, form?: Kronenform, zuschnitt = false,
 ): THREE.MeshStandardMaterial {
-  const schluessel = form ? `${datei}:weltkrone` : datei;
+  const schluessel = datei + (form ? ':weltkrone' : '') + (zuschnitt ? ':umriss' : '');
   let m = MATERIALIEN.get(schluessel);
   if (m) return m;
   m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   if (form) m.defines = { ...m.defines, KRONENFORM: 1 };
   const farbe = karte(`${datei}-farbe`, true), normal = karte(`${datei}-normal`, false);
+  const umriss = zuschnitt ? umrissUniforms(m, farbe, rahmen, form) : undefined;
   m.onBeforeCompile = (shader) => {
+    if (umriss) {
+      Object.assign(shader.uniforms, umriss);
+      shader.vertexShader = `uniform vec4 uImpEcken[${rahmen.ansichten * 8}];
+uniform vec4 uImpFilter;
+uniform vec3 uImpRahmen;
+` + shader.vertexShader;
+    }
     shader.uniforms.uImpFarbe = { value: farbe };
     shader.uniforms.uImpNormal = { value: normal };
     shader.uniforms.uAnsichten = { value: rahmen.ansichten };
@@ -264,7 +412,7 @@ export function impostorMaterial(
     }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + IMPOSTOR_PARS_VERTEX)
-      .replace('#include <project_vertex>', '#ifdef USE_INSTANCING\n' + IMPOSTOR_PROJEKTION + '\n#else\n#include <project_vertex>\n#endif')
+      .replace('#include <project_vertex>', '#ifdef USE_INSTANCING\n' + impostorProjektion(zuschnitt) + '\n#else\n#include <project_vertex>\n#endif')
       // Schatten/Nebel/Weltlage lesen danach `mvPosition`; `worldpos_vertex` nimmt sonst die ungedrehte Lage.
       .replace('#include <worldpos_vertex>', '#ifdef USE_INSTANCING\nvec4 worldPosition = vec4(welt, 1.0);\n#else\n#include <worldpos_vertex>\n#endif');
     shader.fragmentShader = shader.fragmentShader
@@ -272,7 +420,8 @@ export function impostorMaterial(
       .replace('#include <map_fragment>', '#include <map_fragment>' + IMPOSTOR_FARBE)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + IMPOSTOR_NORMALE);
   };
-  m.customProgramCacheKey = () => form ? 'brachland-impostor-weltkrone' : 'brachland-impostor-v1';
+  m.customProgramCacheKey = () => (form ? 'brachland-impostor-weltkrone' : 'brachland-impostor-v1')
+    + (zuschnitt ? `-umriss-${rahmen.ansichten}` : '');
   MATERIALIEN.set(schluessel, m);
   return m;
 }
