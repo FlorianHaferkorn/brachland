@@ -178,6 +178,7 @@ import { baueWeiher } from '../world/weiher.js';
 import { istAus } from './abschalter.js';
 import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
+import { haengtAmKoerper } from '../kampf/freieaktionen.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
@@ -5772,7 +5773,9 @@ function baueWaffen(): Record<'klinge' | 'axt' | 'speer', THREE.Group> {
  * Reiten (D93, D145): Im Sattel spielt die Figur Idle, wird um den Widerrist
  * angehoben und bekommt die Sitzpose ueber drei Winkel je Bein (`sitzpose`).
  */
-function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeheAn, landung, luft }: {
+function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waffenwahl, hoeheAn, landung, luft }: {
+  /** D1543: gewählte Waffe, auch vor dem ersten Kampfzustand. */
+  waffenwahl?: React.RefObject<WaffenArt | undefined>;
   rand: { farbe: string; staerke: number };
   gier: React.RefObject<number>;
   /** D461: Luftzustand aus der Bewegung (`Spieler` schreibt ihn je Bild) — Absprung, Flughaltung. */
@@ -6071,6 +6074,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   // D178: Aussehen nach Schmiedestufe. Stufe 1/2: Stahl heller und glänzender (geschliffen, gehärtet),
   // Stufe 3: das meisterliche Modell statt des einfachen.
   const [waffenGeladen, setWaffenGeladen] = useState(false);
+  /** D1543: zuletzt gemeldete Waffe der Spielerin; gilt weiter, wenn gerade kein Kampfzustand anliegt. */
+  const ausgeruestet = useRef<WaffenArt>(waffenwahl?.current ?? 'klinge');
   const leuchtendeWaffe = useRef<THREE.Group | null>(null);
   useEffect(() => {
     for (const [art, gruppe] of [['klinge', waffen.klinge], ['axt', waffen.axt], ['speer', waffen.speer]] as const) {
@@ -6227,10 +6232,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         m.emissiveIntensity = staerke;
       });
     }
-    // D184: Was nicht in der Hand ist, hängt am Körper — Speer und Axt über Kreuz am Rücken, Klinge am Gürtel.
+    // D184/D1543: Nur die ausgerüstete Waffe ist zu sehen — in der Hand, sonst an ihrem Platz: Speer oder Axt am Rücken, Klinge am Gürtel.
+    if (waffenpose?.waffe) ausgeruestet.current = waffenpose.waffe;
     for (const art of ['klinge', 'axt', 'speer'] as const) {
       const r = waffen.ruecken[art];
-      if (r) r.visible = !reittier && handwaffe !== art && !waffenStufen?.fehlt?.includes(art);
+      if (r) r.visible = haengtAmKoerper(art, ausgeruestet.current, handwaffe, !!reittier, waffenStufen?.fehlt);
     }
     const { phase, tempo, wasser } = schritt.current;
     const wasserpose = wasserHaltung.current;
@@ -7678,7 +7684,7 @@ export function RegionsSzene({
             Baum samt allen `useMemo` (Klippen, Baender, Kacheln) und rechnet ihn nach
             jedem geladenen Modell neu. */}
         <Suspense fallback={null}>
-          <SpielerFigur gier={gier} schritt={schritt} reittier={reittier} kampf={kampfFigur} waffenStufen={waffenStufen}
+          <SpielerFigur gier={gier} schritt={schritt} reittier={reittier} kampf={kampfFigur} waffenStufen={waffenStufen} waffenwahl={waffenwahl}
                         hoeheAn={trittflaeche(feld).hoehe} landung={landung} luft={luft}
                         rand={randlicht} />
         </Suspense>
