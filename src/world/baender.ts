@@ -22,6 +22,7 @@ import dorf from '../../content/dorfheute.json';
  */
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { REGENBILD_AN } from '../spiel/region.js';
+import { BACHFEIN } from '../spiel/bachfein.js';
 import { wildbachband } from './wildbach.js';
 import { fliessTempo } from '../engine/wasserphysik.js';
 import * as THREE from 'three';
@@ -1221,10 +1222,12 @@ export function baueWasserKachel(
   const positionen: number[] = [], uvs: number[] = [];
   const wasserlauf: number[] = [];
   const wirbel: number[] | undefined = feld.wildbach ? [] : undefined;
+  const gang: number[] | undefined = wirbel && (BACHFEIN.pegel || BACHFEIN.schaum) ? [] : undefined;
+  const flaeche: number[] | undefined = gang && BACHFEIN.pegel ? [] : undefined;
   if (stuecke) {
     const bach=feld.wildbach;
     if (lod===0 && bach && stuecke.some(st=>Math.hypot(st.bx-bach.ende.x,st.bz-bach.ende.z)<.001))
-      wildbachband(bach,positionen,uvs,wasserlauf,wirbel!);
+      wildbachband(bach,positionen,uvs,wasserlauf,wirbel!,gang,flaeche);
     liegendesBand(feld, stuecke, lod, WASSER_UEBER_GRUND, spiegelAufFlaeche, true,
       positionen, uvs, undefined, undefined, undefined, wasserlauf);
   }
@@ -1250,6 +1253,12 @@ export function baueWasserKachel(
     const werte = new Float32Array(wasserlauf.length);
     werte.set(wirbel);
     netz.setAttribute('bachwirbel', new THREE.BufferAttribute(werte, 4));
+    for (const [name, quelle] of [['bachgang',gang],['bachprofil',flaeche]] as const) {
+      if (!quelle) continue;
+      const antrieb = new Float32Array(wasserlauf.length);
+      antrieb.set(quelle);
+      netz.setAttribute(name, new THREE.BufferAttribute(antrieb, 4));
+    }
   }
   return netz;
 }

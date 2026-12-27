@@ -5,6 +5,8 @@
  * das Mischen läuft im Audiofaden.
  */
 import { WETTER } from '../spiel/wetter.js';
+import { BACHFEIN, bachstand } from '../spiel/bachfein.js';
+import { BACHWERTE } from '../engine/bachfein.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { audiogeraet } from './audiogeraet.js';
 import type { Wildbach } from '../world/wildbach.js';
@@ -18,6 +20,7 @@ import { meldeUntertitel } from './untertitel.js';
 interface Graph {
   bus: GainNode;
   schicht: Record<'wind' | 'blaetter' | 'wasser', GainNode>;
+  bach?: { fall: GainNode; lauf: GainNode };
   rauschen: AudioBuffer;
   /** D824: Hall der Felsmulde. */
   wand: GainNode;
@@ -39,6 +42,32 @@ export function fallrauschen(bach: Wildbach, p: { x:number; z:number }) {
   }
   return anteil;
 }
+
+/** D1708. Schallleistung als fester Anteil der Fallleistung ρ g Q h,
+ * bezogen auf die höchste Stufe bei Grundabfluss. Der helle Nahklang
+ * des nächsten flachen Abschnitts wird am Aufprall überdeckt.
+ * Setzung für diese Maskierung ist der stärkste einzelne Fall am Hörort. */
+export function bachklang(bach: Wildbach, p: { x: number; z: number }, faktor: number) {
+  if (!bach.umfasst(p.x, p.z, WASSER_WEITE)) return { fall: 0, lauf: 0 };
+  const { bezugMeter } = bach.plan.fein.ton;
+  const druck = (d: number) => schallpegel(d, bezugMeter) * Math.max(0, 1 - d / WASSER_WEITE);
+  const hub = bach.faelle.reduce((h, k) => Math.max(h, k.krone - k.ziel), 0);
+  let leistung = 0, deckung = 0, abstand = Infinity;
+  for (const [i, k] of bach.faelle.entries()) {
+    const ort = bach.aufprall[i];
+    const anteil = druck(Math.hypot(p.x - ort.x, p.z - ort.z)) ** 2 * (k.krone - k.ziel) / hub;
+    leistung += anteil;
+    deckung = Math.max(deckung, anteil);
+  }
+  for (const ort of bach.reihe) {
+    if (!ort.flug) abstand = Math.min(abstand, (p.x - ort.x) ** 2 + (p.z - ort.z) ** 2);
+  }
+  return {
+    fall: Math.sqrt(faktor * leistung),
+    lauf: druck(Math.sqrt(abstand)) * Math.sqrt(faktor * (1 - deckung)),
+  };
+}
+
 export function meldeWildbach(bach: Wildbach) {
   wildbach=bach;
   return () => { if (wildbach===bach) wildbach=undefined; };
@@ -61,8 +90,15 @@ function baue(ctx: AudioContext): Graph {
     quelle.connect(f).connect(g).connect(bus);
     return g;
   };
+  const { fallHz, laufHz } = BACHWERTE.fein.ton;
   return {
     bus, rauschen, wand: echo(ctx, bus),
+    // Beide Filter nutzen die vorhandene Rauschschleife. Regen und
+    // übrige Gewässer behalten ihren eigenen Zweig.
+    bach: BACHFEIN.ton ? {
+      fall: zweig('lowpass', fallHz, 0.8, 0.11, 0.2),
+      lauf: zweig('bandpass', laufHz, 0.7, 1.7, 0.2),
+    } : undefined,
     schicht: {
       wind: zweig('lowpass', 420, 0.8, 0.11, 0.45),
       blaetter: zweig('bandpass', 3200, 0.7, 0.23, 0.25),
@@ -154,10 +190,24 @@ export function taktUmwelt(s: Umweltstand): void {
   g.bus.gain.setTargetAtTime(pegel * (s.still ? 0.35 : 1), t, 0.4);
   const p = s.position;
   if (!p || pegel === 0) return;
+  // Die Nahzone ist in wenigen Schritten durchquert. Die zwei Zweige
+  // folgen dem 60-ms-Takt, die übrigen Zweige wechseln alle 0,5 s.
+  let bachDruck = 0;
+  if (g.bach) {
+    const klang = wildbach && s.region === wildbach.plan.region
+      ? bachklang(wildbach, p, bachstand().faktor) : undefined;
+    const fall = klang?.fall ?? 0, lauf = klang?.lauf ?? 0;
+    bachDruck = Math.hypot(fall, lauf);
+    // Bei weißem Rauschen steigt der Effektivdruck mit der Wurzel der
+    // Bandbreite. Näherung relativ zum bisherigen Wasserfilter (850 Hz, Q 0,5).
+    const { fallHz, laufHz, gleitSekunden } = BACHWERTE.fein.ton;
+    g.bach.fall.gain.setTargetAtTime(fall * 0.28 * Math.sqrt(1700 / fallHz), t, gleitSekunden);
+    g.bach.lauf.gain.setTargetAtTime(lauf * 0.28 * Math.sqrt(1700 * 0.7 / laufHz), t, gleitSekunden);
+  }
   if (t - lagezeit > 0.5) {
     lagezeit = t;
     lage = klanglage(s.raster, p.x, p.z, s.tageszeit, WETTER.aktuell);
-    if (wildbach && s.region===wildbach.plan.region) {
+    if (!g.bach && wildbach && s.region === wildbach.plan.region) {
       const anteil=fallrauschen(wildbach,p);
       if (anteil>0) lage.wasser=Math.sqrt(lage.wasser**2+anteil);
     }
@@ -167,6 +217,8 @@ export function taktUmwelt(s: Umweltstand): void {
     g.schicht.wind.gain.setTargetAtTime(lage.wind * 0.22, t, 1.5);
     g.schicht.blaetter.gain.setTargetAtTime(lage.blaetter * 0.045, t, 1.5);
     g.schicht.wasser.gain.setTargetAtTime(lage.wasser * 0.28, t, 0.8);
+    // Für den Untertitel zählen alle drei Wasserzweige zusammen.
+    if (bachDruck > 0) lage.wasser = Math.hypot(lage.wasser, bachDruck);
     const zeile = !s.still && (mulde > 0.6 ? 'Wasser tropft vom Fels' : WETTER.aktuell?.schutzSuchen ? 'Regen rauscht' : klangbeschreibung(lage));
     if (zeile) meldeUntertitel(zeile, 90);
   }

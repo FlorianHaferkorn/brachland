@@ -15,6 +15,7 @@
  * an Flusslauf, Kamm und Terrasse, nicht an Bodenwellen.
  */
 import { boeschungsmaske } from './boeschung.js';
+import { BACHFEIN } from '../spiel/bachfein.js';
 import * as THREE from 'three';
 import type { Weltdaten, Biom } from './osm.js';
 import type { Nahhoehen } from '../data/schema.js';
@@ -916,14 +917,22 @@ export function baueKachelGeometrie(
   }
   if (feld.bachbett) {
     const kies = new Float32Array(positionen.length/3);
+    // Zwei Bytes je Ecke. Gleiche Attribute in allen Kacheln des Sammelpuffers.
+    // ±0,5 m über dem Grundpegel (knapp 4 mm je Schritt), Anteil am Pegelhub.
+    const saum = BACHFEIN.rand ? new Uint8Array(2 * kies.length) : undefined;
     if (feld.bachbett.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL/2)) {
       for (let i=0; i<kies.length; i++) {
         const profil = feld.bachbett.profil(positionen[i*3],positionen[i*3+2]);
         // Negatives Vorzeichen markiert nur das örtliche Wildbachbett.
         if (profil) kies[i] = feld.wildbach && lod === 0 && 'watpegel' in profil ? -profil.gewicht : profil.gewicht;
+        if (saum && kies[i] < 0 && profil && 'anteil' in profil && typeof profil.anteil === 'number') {
+          saum[2*i] = Math.round(255 * THREE.MathUtils.clamp(.5 + profil.pegel - positionen[i*3+1], 0, 1));
+          saum[2*i+1] = Math.round(255 * profil.anteil);
+        }
       }
     }
     g.setAttribute('bachkies', new THREE.BufferAttribute(kies,1));
+    if (saum) g.setAttribute('bachsaum', new THREE.BufferAttribute(saum, 2, true));
   }
   if (boeschung) g.setAttribute('aBoeschung', new THREE.Float32BufferAttribute(hang, 4));
   if (indexiert) g.setIndex(indizes);

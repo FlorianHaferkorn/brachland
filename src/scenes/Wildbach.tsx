@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { PHYSIK } from '../engine/physik.js';
+import { BACHWERTE } from '../engine/bachfein.js';
+import { BACHFEIN, bachstand } from '../spiel/bachfein.js';
 import { meldeWildbach } from '../ton/umwelt.js';
+import { mitBachrand } from '../world/bodenmaterial.js';
 import { felsoberflaeche } from '../world/felsoberflaeche.js';
 import { seggenbult } from '../world/moorgraben.js';
 import { krautMaterial } from './Hofkraut.js';
@@ -107,27 +110,34 @@ function spritzer(lagen: Lagen, zeit: Uhr) {
   g.setAttribute('impuls', new THREE.Float32BufferAttribute(impuls, 4));
   g.setAttribute('flugdauer', new THREE.Float32BufferAttribute(dauer, 1));
   g.computeBoundingSphere(); g.boundingSphere!.radius += 1;
+  const [klein, gross] = BACHWERTE.fein.gischtMm;
   const m = new THREE.PointsMaterial({
-    size: .008, transparent: true, depthWrite: false,
+    size: BACHFEIN.schaum ? .001 : .008, transparent: true, depthWrite: false,
     opacity: .90, color: PALETTE.wasser.durchsicht
   });
   m.onBeforeCompile = sh => {
     sh.uniforms.uZeit = zeit;
-    // Ein Teil der Punkte vertritt lockere Gruppen kleiner Tröpfchen.
-    // Die Projektion rechnet ihren Durchmesser in m in Bildpunkte um.
+    // Alle Aufprallpunkte liegen zwischen den Anschlussrampen. Start und
+    // Landung steigen gemeinsam, die Flugzeit bleibt unverändert.
+    if (BACHFEIN.pegel) sh.uniforms.uBachHub = { get value() { return bachstand().hub; } };
+    // In der Feinrunde ein Tropfen pro Bahn. Die Phase ist je Bahn
+    // fest, der Durchmesser bleibt während des ganzen Flugs konstant.
+    const mass = BACHFEIN.schaum
+      ? `mix(${klein.toFixed(5)},${gross.toFixed(5)},fract(impuls.w*137.))`
+      : 'mix(1.,18.,vSchleier)';
     const anteil = 'varying float vSchleier, vFrei;\n';
-    sh.vertexShader = anteil + 'uniform float uZeit; attribute vec4 impuls; attribute float flugdauer;\n' + sh.vertexShader
+    sh.vertexShader = (BACHFEIN.pegel ? 'uniform float uBachHub;\n' : '') + anteil + 'uniform float uZeit; attribute vec4 impuls; attribute float flugdauer;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', `
         float g = ${PHYSIK.schwerkraft.toFixed(4)};
         float t = fract(uZeit/flugdauer+impuls.w)*flugdauer;
         vec3 transformed = position + impuls.xyz*t;
         transformed.y -= .5*g*t*t;
-        vSchleier = step(.36,fract(impuls.w*17.));
+        vSchleier = ${BACHFEIN.schaum ? '0.' : 'step(.36,fract(impuls.w*17.))'};
         // Beim Austritt aus der Walze ist nur der obere Teil der
         // Sprühgruppe frei. Das verhindert Sprünge bei der Rückkehr.
-        vFrei = smoothstep(0.,.032,transformed.y-position.y);`)
+        vFrei = smoothstep(0.,.032,transformed.y-position.y);${BACHFEIN.pegel ? '\n        transformed.y += uBachHub;' : ''}`)
       .replace('#include <fog_vertex>', `
-        gl_PointSize *= projectionMatrix[1][1]*mix(1.,18.,vSchleier);
+        gl_PointSize *= projectionMatrix[1][1]*${mass};
         vFrei *= min(1.,gl_PointSize*gl_PointSize);
         #include <fog_vertex>`);
     sh.fragmentShader = anteil + sh.fragmentShader.replace('#include <opaque_fragment>', `
@@ -136,7 +146,7 @@ function spritzer(lagen: Lagen, zeit: Uhr) {
       diffuseColor.a *= vFrei*mix(1.-smoothstep(.01,.25,r2),.34*exp(-18.*r2),vSchleier);
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'wildbach-gischt';
+  m.customProgramCacheKey = () => 'wildbach-gischt' + (BACHFEIN.pegel ? '-pegel' : '') + (BACHFEIN.schaum ? '-fein' : '');
   return new THREE.Points(g, m);
 }
 
@@ -158,25 +168,44 @@ function Ufer({ feld, bach }: { feld: HoehenFeld; bach: Lauf }) {
     fels.normalScale.setScalar(.87);
     fels.onBeforeCompile = sh => {
       sh.uniforms.moosfarbe = { value: new THREE.Color(PALETTE.boden.moos) };
-      sh.vertexShader = 'attribute vec2 bachstein; varying vec2 vBachstein;\n' + sh.vertexShader
+      if (BACHFEIN.rand) mitBachrand(sh);
+      const typ = BACHFEIN.rand ? 'vec3' : 'vec2';
+      sh.vertexShader = `attribute ${typ} bachstein; varying ${typ} vBachstein;\n` + sh.vertexShader
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           float oben = inverseTransformDirection(transformedNormal,viewMatrix).y;
-          vBachstein = vec2(bachstein.x + position.y*instanceMatrix[1].y, bachstein.y*smoothstep(.22,.80,oben));`);
-      sh.fragmentShader = 'varying vec2 vBachstein; uniform vec3 moosfarbe;\n' + sh.fragmentShader
+          vBachstein = ${typ}(bachstein.x + position.y*instanceMatrix[1].y, bachstein.y*smoothstep(.22,.80,oben)${BACHFEIN.rand ? ',bachstein.z' : ''});`);
+      sh.fragmentShader = `varying ${typ} vBachstein; uniform vec3 moosfarbe;\n` + sh.fragmentShader
         .replace('#include <map_fragment>', `
           vec3 aufnahme = texture2D(map,vMapUv).rgb;
           float poren = dot(aufnahme,vec3(.30,.54,.16));
-          float trocken = smoothstep(.015,.18,vBachstein.x+.10*(poren-.5));
-          float polster = trocken*smoothstep(.12,.48,vBachstein.y)*
+          // Bewuchs folgt dem langjährigen Spritzbereich. Ein Schauer ändert nur den Wasserfilm.
+          float wuchs = smoothstep(.015,.18,vBachstein.x+.10*(poren-.5));
+          float trocken = ${BACHFEIN.rand ? 'bachTrocken(vBachstein.x,vBachstein.z,poren)' : 'wuchs'};
+          float polster = wuchs*smoothstep(.12,.48,vBachstein.y)*
             smoothstep(.22,.59,poren+2.6*(aufnahme.g-aufnahme.r));
           diffuseColor.rgb *= (.05+.94*poren)*mix(.46,1.,trocken);
-          diffuseColor.rgb = mix(diffuseColor.rgb,moosfarbe*(.23+poren),polster*.95);`)
+          diffuseColor.rgb = mix(diffuseColor.rgb,moosfarbe*(.23+poren)${BACHFEIN.rand ? '*mix(.46,1.,trocken)' : ''},polster*.95);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           roughnessFactor = mix(.36,.93,trocken);`);
     };
-    fels.customProgramCacheKey = () => 'wildbach-findling';
+    fels.customProgramCacheKey = () => BACHFEIN.rand ? 'wildbach-findling-rand' : 'wildbach-findling';
     // Die ganze Gruppe geht gemeinsam mit den Tritten aus dem Nahfeld.
     const kies = felsoberflaeche('lesestein', false);
+    if (BACHFEIN.rand) {
+      kies.customProgramCacheKey = () => 'wildbach-kies-rand';
+      kies.onBeforeCompile = sh => {
+        mitBachrand(sh);
+        sh.vertexShader = 'attribute vec2 bachstein; varying vec2 vKies;\n' + sh.vertexShader
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            vKies = vec2(bachstein.x + position.y*instanceMatrix[1].y, bachstein.y);`);
+        sh.fragmentShader = 'varying vec2 vKies;\n' + sh.fragmentShader
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            float trocken = bachTrocken(vKies.x,vKies.y,diffuseColor.g);
+            diffuseColor.rgb *= mix(.46,1.,trocken);`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+            roughnessFactor = mix(.36,.93,trocken);`);
+      };
+    }
     const instanzen: THREE.InstancedMesh[] = [];
     const steine = (liste: Stein[], klein: boolean, variante = 0) => {
       const scan = !klein && variante < 3;
@@ -186,7 +215,8 @@ function Ufer({ feld, bach }: { feld: HoehenFeld; bach: Lauf }) {
         const farben = new Float32Array(form.getAttribute('position').count * 3).fill(1);
         form.setAttribute('color', new THREE.BufferAttribute(farben, 3));
       }
-      const kontakt = scan ? new THREE.InstancedBufferAttribute(new Float32Array(liste.length * 2), 2) : null;
+      const teile = scan && BACHFEIN.rand ? 3 : 2;
+      const kontakt = scan || BACHFEIN.rand ? new THREE.InstancedBufferAttribute(new Float32Array(liste.length * teile), teile) : null;
       if (kontakt) form.setAttribute('bachstein', kontakt);
       const netz = new THREE.InstancedMesh(form, scan ? fels : kies, liste.length);
       liste.forEach((p, i) => {
@@ -195,13 +225,19 @@ function Ufer({ feld, bach }: { feld: HoehenFeld; bach: Lauf }) {
         netz.setMatrixAt(i, o.matrix);
         netz.setColorAt(i, farbe.setScalar((klein ? .72 : .96) + .21 * Math.sin(i * 2.4)));
         if (kontakt) {
-          const pegel = bach.profil(p.x, p.z)?.pegel ?? p.y;
-          // Wuchsschatten durch höhere Nachbarblöcke, Farnwedel oder Hang.
-          const schutz = (lagen.fels.some(f => f.y > p.y+.06 &&
-            Math.hypot(f.x-p.x,f.z-p.z) < .68*(f.breit+p.breit))
-            || lagen.farn.some(f => f.y+.35*f.mass > p.y && Math.hypot(f.x-p.x,f.z-p.z) < .45*f.mass)
-            || hoeheAufFlaeche(feld,p.x-.72,p.z+.72) > p.y+.18);
-          kontakt.setXY(i, p.y - pegel, schutz ? p.moos : 0);
+          const profil = bach.profil(p.x, p.z, BACHFEIN.rand ? bach.reichweiteBank : undefined);
+          const pegel = profil?.pegel ?? p.y;
+          if (!scan) {
+            kontakt.setXY(i, p.y - pegel, profil?.anteil ?? 0);
+          } else {
+            // Wuchsschatten durch höhere Nachbarblöcke, Farnwedel oder Hang.
+            const schutz = (lagen.fels.some(f => f.y > p.y+.06 &&
+              Math.hypot(f.x-p.x,f.z-p.z) < .68*(f.breit+p.breit))
+              || lagen.farn.some(f => f.y+.35*f.mass > p.y && Math.hypot(f.x-p.x,f.z-p.z) < .45*f.mass)
+              || hoeheAufFlaeche(feld,p.x-.72,p.z+.72) > p.y+.18);
+            kontakt.setXY(i, p.y - pegel, schutz ? p.moos : 0);
+            if (BACHFEIN.rand) kontakt.setZ(i, profil?.anteil ?? 0);
+          }
         }
         if (!klein) tritt.push(trittnetz(form, o.matrix));
       });

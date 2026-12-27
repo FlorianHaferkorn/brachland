@@ -8,6 +8,100 @@ Arbeitsrezept ab D156, erweitert in D157. Fachlicher Ausgangsstand: Ledger in `_
 Qualitätsmaßstab: ADR-0006. Offene Befunde und Entscheidungen werden ausschließlich
 im Ledger gepflegt. Alle Befehle laufen aus dem Repo-Root.
 
+## D1705 bis D1708 · Wildbach bei Regen
+
+**Prüfweg am M1.** `?region=oental&absetzen=907,672,0&bachfein=1&zeit=0.4` am ersten
+Kalendertag öffnet den Landregen. Zum Vergleich dieselbe Adresse ohne `bachfein=1` verwenden.
+`wildbach=0` entfernt auch die Kaskade. Bei festem Lehrwetter und mit `wetter=0` bleibt der Grundabfluss.
+Für die Zeitfolge am Tag 0 nacheinander `zeit=0.25`, `0.4`, `0.5`, `0.58333` und `0.8` laden.
+Die Messadresse hält die Tageszeit an. Spätere Spieltage haben eine andere Regenfolge.
+
+Mit WASD zur Furt, am Stamm vorbei und zum unteren Lauf gehen, mit Q/E drehen und T/G neigen.
+Mit W gegen den Hang aussteigen und am trockenen Ufer mit Leertaste springen. Jeweils dieselbe
+Kamera und Ladezeit wie in D1645 nehmen. Kies bei flachem Blick, Spiegelung im Regen und in der
+Dämmerung, abreißende Schaumspuren, beide Ufer, Tritt auf Holz und Stein und den Wechsel in die
+Ferne prüfen. Rauschen beim Annähern an die Stufen und Plätschern am Auslauf vergleichen.
+Ziel sind höchstens 1 ms zusätzlich pro Bild für alle sechs Gruppen zusammen.
+Für Runde 2 gilt außerdem die Grenze von 0,5 ms gegenüber Runde 1 mit demselben
+`bachfein=1` und gleicher Kamerafahrt. Zeichenaufrufe beider Stände vergleichen.
+Die beiden unteren Ausschnitte aus `.cache/bilder/bach/r7/zoom.jpg` zeigen die Prüfstellen
+für den ruhigen Saum, die Steinschultern und den Aufprall. Mit `&regenbild=0` die Ringe
+bei weiterhin aktivem Wetterkalender gegenprüfen.
+
+| Zusatz zu `bachfein=1` | Ausgeschalteter Teil |
+|---|---|
+| `&bachlicht=0` | RGB-Dämpfung, Streufarbe, Regenhimmel, kurze Wellen und Regenringe |
+| `&bachschaum=0` | Schaum aus Scharten und Kämmen, Randfilm und feine Spritzer |
+| `&bachrand=0` | Wellenabhängiger Nässefilm auf Ufer, Kies und Fels |
+| `&bachpegel=0` | Gebietsabfluss und alle Änderungen durch Hochwasser |
+| `&bachufer=0` | Schwemmsand, Moosübergang und zusätzliche Seggen |
+| `&bachton=0` | Getrennte Klanganteile für Stufen und flachen Lauf |
+
+**D1705 · Licht.** Die Werte in `content/wildbach.json` sind Setzungen für einen klaren Gebirgsbach,
+keine Messwerte des Œntals. Beer-Lambert mit Absorption RGB 0,34 / 0,065 / 0,025 m⁻¹ und
+gemeinsamer Streuung aus dem Lichtweg von 0,14 m⁻¹. Schluff erhöht die Extinktion um bis zu
+1,65 m⁻¹, proportional zum zusätzlichen Abfluss. Bei 1 cm Tiefe und senkrechtem Hin- und Rückweg
+bleiben ohne Schaum und Reflexion rund 99,0 / 99,6 / 99,7 % des Grundlichts, bei 50 cm rund
+61,9 / 81,5 / 84,8 %. Der Hinweg ist senkrecht angesetzt, der Rückweg nach Snellius mit
+n = 1,333 wie D1645. Der Freistrahl wird einmal durchquert. Das Grundbild bleibt ortsfest.
+Ein zusätzlicher Zeichenschritt multipliziert das Grundbild nur im Nahband mit dem relativen
+Farbverlust. Der gemeinsame Anteil bleibt in der Deckkraft. Das setzt lineare Farbmischung voraus.
+Die gefilterte Himmelskarte folgt der Tageszeit. Bei Regen gehen Horizont und Zenit aus D1666
+mit dem Bedeckungsgrad ein. Das nähert den Himmelsverlauf ohne neue Aufnahme der Wolken an.
+
+**D1705 · Beckenwellen, Runde 2 vom 28.12.2026.** Drei Wellenzüge mit 35 / 14,5 / 6,8 cm
+Länge, 8 / 4,8 / 2,4 mm Höhe von Tal bis Kamm und 14 / −31 / 43° zur Strömung sind
+Setzungen aus `content/wildbach.json`. Selbst bei gleichgerichteten Ausschlägen beträgt die
+Summe der Höhen 15,2 mm. Kreisfrequenz im bewegten Wasser nach ω² = g k + σ k³/ρ,
+k = 2π/λ. g und ρ aus `content/physik.json`, σ = 0,073 N/m als Setzung wie D1666.
+Tiefwassernäherung im Becken, am flachen Rand gedämpft. Bezugsbreite und mittleres
+Manning-Tempo bei Grundabfluss halten die Phase bei Pegelwechsel stetig. An Engstellen
+verzerrt sich der Maßstab. Die Wellen ändern nur die Normale für Licht und Fresnel,
+damit Pegel und Wasserlot übereinstimmen. Regenringe aus D1666 laufen mit der örtlichen
+Reisezeit. Die Front breitet sich mit 0,26 m/s relativ zum Wasser aus.
+
+**D1706 · Schaum und Ufer, Runde 2.** Die feste Sammellinie bei 81 % der halben Breite
+und die direkte Aufhellung durch die glatte Bugmaske entfallen. Der feste Uferkeil hat
+an beiden Seiten die gleiche Querkoordinate. Seine Fracht ist null. Die vorzeichenbehaftete
+Tiefe nach Pegelhub blendet die Deckkraft über die ersten 5,5 cm ein. Der vorhandene
+Nässefilm auf der Bank bleibt davon unabhängig. Die Schaumfracht beginnt an den Scharten
+entsprechend Strahlanteil und Fallgeschwindigkeit. Am Stein speisen brechende Kämme die
+beiden Spuren. Die Flocken reisen mit der Beckenströmung und zerfallen auf 1/e in 1,72 s
+wie D1645. Hinter dem Stein reißen dünne Verbindungen zuerst, nach 1,75 m endet sein Beitrag.
+
+Als Setzung schwankt die Länge der Aufprallzone zwischen 20 und 60 cm. Ihr Antrieb folgt
+dem senkrechten Impulsstrom ρ Q √(2 g h), normiert auf Grundabfluss und 1 m Fallhöhe,
+bei 1 begrenzt. Das gemeinsame Rauschfeld hat bei Bezugsströmung 1 cm Rasterweite.
+Es beschreibt Blasengruppen ohne Rückwirkung auf den Abfluss. Das vorhandene Punktnetz
+trägt Tropfen mit 1,5 bis 5 mm Durchmesser auf den bisherigen kurzen Wurfbahnen.
+Diese vernachlässigen weiterhin Luftwiderstand und Winddrift. Der Spritzbereich am Ufer
+verwendet unverändert die größere Wellenhöhe H von 3,5 bis 6 cm je nach Abfluss.
+Der dunkle Film geht von H/2 bis etwa 2H über dem lokalen Pegel in trockenes Gestein über.
+Poren verändern die Grenze, der Pegelbezug eines Steins liegt in seiner Mitte. Für die Bank
+gelten 3,8 zusätzliche Pflanzversuche je Meter. Die Wurzeln bleiben bei steigendem Pegel fest.
+
+**D1707 · Wasserstand.** Das Gebiet von 1,9 km² und K = 1,8 mm·h sind Setzungen.
+Effektivregen R = 30 % des Kalenderregens mit 1,5 h Verzögerung aus D1596.
+Für den Speicher S in mm gilt dS/dt = R − S²/K. Der quadratische Ausfluss lässt den
+trockenen Ast langsam auslaufen. Kalenderfeste Achtelstunden mit konstanter mittlerer Rate
+am Intervallmittelpunkt, Rückblick 72 h, älterer Rest vernachlässigt. Der Grundabfluss
+beträgt 1,15 m³/s. Manning aus D1530 mit n = 0,045 s/m⅓, I = 0,004 und 3,82 m Bezugsbreite
+liefert den Hub. Die Grenze von **+0,08 m** entspricht **1,4941 m³/s**. Überschuss entfällt
+zugunsten der Erreichbarkeit von Furt und Aufgaben. Die Enden blenden auf die festen Kartenanschlüsse aus.
+
+Im Becken gilt v = Q/A mit den beiden dreieckigen Uferkeilen. Die zusätzliche Reisezeit bei
+gegebenem Q folgt aus dem zusätzlichen Volumen geteilt durch Q. Die Rechnung ist quasistationär.
+Die Flugbahnen und Aufprallorte bleiben zur Deckung mit den festen Felsschwellen erhalten.
+Bei höherem Abfluss wächst die Strahldicke, der kritische Abwurf wird nur bei Grundabfluss gelöst.
+Unter dem freien Strahl bestimmt weiterhin der Kolk das Waten. Das Dreieckslot zieht für den
+Wasserstand über einem Tritt die höhere Fläche aus Terrain und Tritt ab. Die Spielphysik für
+Schwimmdrift bleibt wie bisher separat mit `physik=1` schaltbar.
+
+**D1708 · Ton.** Die vorhandene Rauschschleife speist Tiefpass bei 330 Hz und Bandpass
+bei 2 400 Hz. Der Schalldruck folgt näherungsweise der Wurzel aus der Fallleistung ρgQΔh
+mit Entfernungsabfall. 1,4 m Bezugsabstand, 0,12 s Glättung und Verdeckung des hellen
+Laufs durch die stärkste nahe Stufe sind Setzungen. Keine zusätzlichen Tondateien.
+
 ## D1636 bis D1645 · Wildbach
 
 ### Abgleich mit Runde 4 am 27.12.2026

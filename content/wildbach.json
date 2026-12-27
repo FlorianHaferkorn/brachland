@@ -47,5 +47,23 @@
   "wurzelJeMeter": 0.72,
   "totholz": [3, 5, 9],
   "nah": 48,
-  "tonBezug": 6
+  "tonBezug": 6,
+  "fein": {
+    "absorptionProM": [0.34, 0.065, 0.025],
+    "streuungProM": 0.14,
+    "schluffProM": 1.65,
+    "gebietKm2": 1.9,
+    "speicherMmH": 1.8,
+    "hubMaxM": 0.08,
+    "welleM": 0.035,
+    "welleMaxM": 0.06,
+    "filmM": 0.055,
+    "nachlaufM": 1.75,
+    "aufprallM": [0.20, 0.60],
+    "gischtMm": [1.5, 5],
+    "spannungNProM": 0.073,
+    "wellen": [[0.35, 0.008, 14], [0.145, 0.0048, -31], [0.068, 0.0024, 43]],
+    "seggenJeMeter": 3.8,
+    "ton": { "fallHz": 330, "laufHz": 2400, "bezugMeter": 1.4, "gleitSekunden": 0.12 }
+  }
 }

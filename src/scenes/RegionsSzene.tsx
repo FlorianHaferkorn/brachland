@@ -30,6 +30,8 @@ import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
 import { fahrbahnbreite, imPolygon } from '../world/osm.js';
 import { baueTerrain, baueGebaeude, GROESSE, MASSSTAB, type TerrainErgebnis } from '../world/terrain.js';
+import { bachfilter } from '../world/bachlicht.js';
+import { BACHFEIN } from '../spiel/bachfein.js';
 import { mitWildbach } from '../world/wildbach.js';
 import { WILDBACH_AN } from '../world/echt.js';
 import { Wildbach } from './Wildbach.js';
@@ -652,6 +654,12 @@ function fülleKachelbau(arbeit: Kachelbau, frist: number, vorgeladen?: readonly
 function entsorgeErsetzteKacheln(vorher: readonly THREE.BufferGeometry[], nachher: readonly THREE.BufferGeometry[]): void {
   const erhalten = new Set(nachher);
   for (const g of vorher) if (!erhalten.has(g)) g.dispose();
+}
+
+function Bachfilter({ band }: { band: THREE.BufferGeometry }) {
+  const netz = useMemo(() => bachfilter(band), [band]);
+  useEffect(() => () => { netz?.geometry.dispose(); netz?.material.dispose(); }, [netz]);
+  return netz ? <primitive object={netz} /> : null;
 }
 
 function FesteNetze({ children, trocken = false }: { children: React.ReactNode; trocken?: boolean }) {
@@ -1610,6 +1618,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
   useLayoutEffect(() => () => wehrwasser?.zeige(undefined), [wehrwasser]);
   return <><FesteNetze>
     {teile.weg.map((g, i) => <mesh key={`w${i}`} geometry={g} material={wegMaterial} receiveShadow />)}
+    {wasserMaterial.userData.bachlicht && teile.wasser.map((g, i) => <Bachfilter key={i} band={g} />)}
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
     {teile.haus.map((g, i) => (
@@ -5393,6 +5402,10 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     // Bewegungsrichtung in der Ebene, normiert. Getastet wird dorthin, wohin man
     // geht — beim Seitwärtsgehen an einer Wand entlang ist das nicht der Blick.
     const wasserfeld = beckenStufe?.feld ?? feld;
+    // D1707. Ortswetter vor dem ersten Lot festlegen, damit beide Lote
+    // und das nachfolgende Bild auch beim Wetterwechsel zusammenpassen.
+    const bachwetter = BACHFEIN.pegel && WETTER_AN
+      ? WETTER.amOrt(p.x, p.z, p.y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung) : undefined;
     const wasserAmStart = nahwasser(p.x, p.z, bodenAlt);
     const sw = schritt.current;
     const imTauchgang = tauchgang.current.modus !== 'oberflaeche';
@@ -5413,7 +5426,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     const freierSprint = !imKampf && !reitet.current && amBoden && tiefe < WATEN_AB
       && !klettert.current && !e.springen && !sperre && !zielt;
     // Nur an Land. Gebundenes Wasser wiegt auch im abgelegten Stück mit.
-    const wetter = WETTER_AN ? WETTER.amOrt(p.x, p.z, p.y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung) : undefined;
+    const wetter = BACHFEIN.pegel ? bachwetter : WETTER_AN ? WETTER.amOrt(p.x, p.z, p.y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung) : undefined;
     const tritt = wetter && freierSprint ? trittBeiNaesse(wetter.bodennaesse, feld.biom(p.x, p.z)) : undefined;
     const gepaeck = naesse ? lastKg + naesse.kg : lastKg;
     const schrittweite = (stoff?.schritt ?? 1) * (tritt?.tempo ?? 1);

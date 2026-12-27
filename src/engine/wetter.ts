@@ -35,7 +35,7 @@ function wechsel(h: number, n: number): number {
   return x * x * (3 - 2 * x);
 }
 
-function regen(saat: number, h: number): number {
+export function regen(saat: number, h: number): number {
   const n = Math.floor(h / werte.abschnittH);
   return mische(werte.lagen[lage(saat, n - 1)].regenMmH, werte.lagen[lage(saat, n)].regenMmH, wechsel(h, n));
 }
