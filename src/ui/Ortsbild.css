@@ -159,6 +159,7 @@
   color: var(--zink);
 }
 .oberflaeche [data-stube] .stuben-wahl:disabled { cursor: default; }
+.oberflaeche [data-stube] .stuben-fuss button[aria-disabled=true] { color: var(--zink); cursor: default; }
 .oberflaeche .stuben-wahl[aria-pressed=true] > span:first-child {
   background: var(--klebeband);
   color: var(--anthrazit);
