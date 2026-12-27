@@ -352,6 +352,52 @@ export const Hofbau = z.object({
 export const Hofbauten = z.object({ hofbauten: z.array(Hofbau) });
 export type Hofbau = z.infer<typeof Hofbau>;
 
+/** D1621. Längen in m, Anteile im geschlossenen Einheitsintervall. */
+const anteilDorf = z.number().min(0).max(1);
+const massDorf = z.number().positive();
+const spanneDorf = z.tuple([massDorf, massDorf]).refine(([a,b]) => a <= b);
+const epocheDorf = z.object({
+  putz: Hex, rahmen: Hex, pfanne: Hex, fenster: massDorf.max(2), sockel: massDorf.max(.9),
+  balkon: anteilDorf, solar: anteilDorf, schuessel: anteilDorf,
+}).strict();
+const fotoname = z.string().regex(/^[a-z0-9_]+$/);
+export const Dorfheute = z.object({
+  muster: z.object({
+    haus: z.literal(1684), block: z.literal(1709), wrack: z.tuple([z.number(),z.number()]),
+    pfuetze: z.tuple([z.number(),z.number()]), strassen: z.tuple([z.number().int(),z.number().int()]),
+    birke: z.tuple([z.number(),z.number()]),
+    strassenRadiusM: massDorf.max(30), nahM: massDorf.min(25), saat: z.number().int(),
+    wiese: z.object({
+      mitte: z.tuple([z.number(),z.number()]), radienM: z.tuple([massDorf,massDorf]),
+      halmM: z.tuple([massDorf,massDorf]).refine(([ab,bis])=>ab<bis),
+      torweg: z.array(z.tuple([z.number(),z.number()])).min(2),
+    }).strict(),
+    leuchte: z.object({ hoeheM: massDorf.min(1.25).max(2.45), staerkeCd: massDorf, reichweiteM: massDorf }).strict(),
+    verdeckung: z.object({ putz: anteilDorf, unterputz: anteilDorf, beton: anteilDorf,
+      pfanne: anteilDorf, blech: anteilDorf, tor: anteilDorf }).strict(),
+    fotos: z.object({ putz: fotoname, unterputz: fotoname, beton: fotoname,
+      pfanne: fotoname, blech: fotoname, tor: fotoname }).strict(),
+  }).strict(),
+  quelle: z.string().min(1),
+  strasse: z.object({ radiusM: massDorf, fahrspurAnteil: anteilDorf, fugenbreiteM: massDorf }).strict(),
+  typwahl: z.object({
+    hof: anteilDorf, hofNeigungGrad: massDorf.max(90), blockAbM: massDorf, flachSiebziger: anteilDorf,
+    blockSiebziger: anteilDorf, steilAbGrad: massDorf.max(90), steilUnterM2: massDorf, steilNachkrieg: anteilDorf,
+    nachkriegBis: anteilDorf, siebzigerBis: anteilDorf,
+  }).strict().refine(w => w.nachkriegBis < w.siebzigerBis && w.hofNeigungGrad < w.steilAbGrad),
+  pfanne: z.object({ breiteM: massDorf.min(.2), schrittM: massDorf.min(.25), uebergriffM: massDorf.max(.10) }).strict(),
+  materiallager: z.object({ zugangAbM: massDorf, einzugM: massDorf, abstandM: massDorf }).strict(),
+  wohnblock: z.object({ flaecheAbM2: massDorf, abstandAbM: massDorf, wandAbM: massDorf }).strict(),
+  werkstatt: z.object({ breiteAbM: massDorf, tiefeAbM: massDorf, laibungM: massDorf.min(.20).max(.30) }).strict(),
+  brennholz: anteilDorf,
+  randAbM: massDorf, aufgabeAmRand: anteilDorf, verlassen: anteilDorf, dachbruch: anteilDorf,
+  scheibenverlust: z.tuple([z.literal(0), anteilDorf, anteilDorf]), bretter: anteilDorf, flicken: anteilDorf,
+  epochen: z.object({ hof: epocheDorf, nachkrieg: epocheDorf, siebziger: epocheDorf, neu: epocheDorf }).strict(),
+  wuchs: z.object({ feuchteMin: anteilDorf, weinblatt: spanneDorf, balkonHoehe: spanneDorf, dachHoehe: spanneDorf }).strict(),
+  zubehoer: z.object({ modulBreite: massDorf, modulLaenge: massDorf, spiegel: massDorf, fassHoehe: massDorf,
+    fassDurchmesser: massDorf, beetBreite: massDorf, beetTiefe: massDorf }).strict(),
+}).strict().refine(d => d.randAbM < d.strasse.radiusM);
+
 export const Fassade = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   region: z.string(),

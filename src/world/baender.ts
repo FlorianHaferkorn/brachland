@@ -1,3 +1,5 @@
+import { DORFHEUTE_AN } from './dorfheute.js';
+import dorf from '../../content/dorfheute.json';
 /**
  * BRACHLAND — Wege und Gewässer als Bänder auf den Kacheln
  *
@@ -108,6 +110,8 @@ export interface Wegbelag {
   erdpfad?: boolean;
   /** Kartierter Asphalt oder gebundene Straßenklasse ohne genauere Belagsangabe. */
   asphalt?: boolean;
+  /** Nur die Darstellung. Breite Zufahrt ohne Angabe zum Belag. */
+  alteZufahrt?: boolean;
   /** Halbe Wegbreite und freie Endstationen in Metern, -1 an angeschlossenen Enden. */
   pfadprofil?: [number, number, number];
 }
@@ -175,6 +179,11 @@ export function wegoberflaeche(weg: Weltdaten['wege'][number], zustand?: Strasse
   const belag = zustand ? { ...basis, verfall: zustand.verfall, bodensaum: zustand.bodensaum }
     : belagNachQuelle(basis, oberflaeche);
   const asphalt = oberflaeche ? oberflaeche === 'asphalt' : basis.franse < .3;
+  // Wie wegTest in props.ts ab 3,8 m eine befestigte Zufahrt annehmen.
+  // Die Quelle und die Abfrage für den geometrischen Asphaltbruch bleiben unverändert.
+  if (DORFHEUTE_AN && !zustand && !oberflaeche && weg.art === 'service' && fahrbahnbreite(weg) >= 3.8) {
+    return { ...belag, asphalt, alteZufahrt: true };
+  }
   return { ...belag, asphalt };
 }
 
@@ -922,7 +931,7 @@ function liegendesBand(
   /** Nur für Wege: Farbe und Oberfläche je Vertex. */
   farben?: number[], belaege?: number[],
   erdpfadKachel?: Kachel, wasserlauf?: number[],
-  aufgabe?: { werte: number[]; schichten: number[]; lies: (osmWeg: number | undefined, x: number, z: number) => number },
+  aufgabe?: { werte: number[]; schichten: number[]; hof?: number[]; lies: (osmWeg: number | undefined, x: number, z: number, asphaltfarbe?: boolean) => number },
   pfadprofile?: number[], feldweghub?: number[], radnormalen?: number[],
 ): void {
   const s = LOD_STUFEN[Math.min(lod, LOD_STUFEN.length - 1)].schritt;
@@ -1041,10 +1050,12 @@ function liegendesBand(
     }
     const bodensaum = belag?.bodensaum === true;
     const asphalt = st.weltbelag?.asphalt ?? false;
+    const altdecke = asphalt || !!st.weltbelag?.alteZufahrt;
+    const deckfarbe = st.weltbelag?.alteZufahrt ? WEGBELAG.residential : belag;
     const bruch = aufgabe && asphalt && !geschmiegt && !bodensaum && !konkav && lod < 2
       ? schneideAsphaltbruch(st, feld, s, positionen, uvs, aufgabe.lies) : undefined;
     const ecken = bodensaum ? schliesseWegsaum(feld, s, positionen, uvs) : geschmiegt || (bruch?.length ?? 6);
-    if (farben && belaege) belagSchreiben(belag, ecken, farben, belaege);
+    if (farben && belaege) belagSchreiben(deckfarbe, ecken, farben, belaege);
 
     // Schürze nur gegen die Naht zur nächstgröberen Kachel. Innerhalb der eigenen
     // Kachel gibt es nichts zu decken — dort ist die Abweichung null.
@@ -1064,11 +1075,18 @@ function liegendesBand(
         px, y1 - s1, pz,  qx, y2 - s2, qz,  qx, y2, qz,
       );
       uvs.push(u, st.v1,  u, st.v1,  u, st.v2,   u, st.v1,  u, st.v2,  u, st.v2);
-      if (farben && belaege) belagSchreiben(belag, 6, farben, belaege);
+      if (farben && belaege) belagSchreiben(deckfarbe, 6, farben, belaege);
+    }
+    // Der Hofradius schneidet eine dritte Zufahrt. Nur die beiden in
+    // den Ortsdaten benannten Asphaltbänder erhalten die örtliche Schicht.
+    if (aufgabe?.hof && altdecke && dorf.muster.strassen.includes(st.osmWeg ?? 0)) {
+      aufgabe.hof.push(anfang / 3, positionen.length / 3);
     }
     if (aufgabe) for (let j = anfang; j < positionen.length; j += 3) {
-      aufgabe.werte.push(belag && belag.franse < .85 ? aufgabe.lies(st.osmWeg, positionen[j], positionen[j+2]) : 0);
-      aufgabe.schichten.push(bruch?.[(j - anfang) / 3] ?? (asphalt ? 0 : -1));
+      // D1621: Die Pflege der Deckschicht ändert keine Trittfläche.
+      // schneideAsphaltbruch oben behält dafür den bisherigen Abfragewert.
+      aufgabe.werte.push(belag && belag.franse < .85 ? aufgabe.lies(st.osmWeg, positionen[j], positionen[j+2], altdecke) : 0);
+      aufgabe.schichten.push(bruch?.[(j - anfang) / 3] ?? (altdecke ? 0 : -1));
     }
     if (pfadprofile) for (let j = anfang; j < positionen.length; j += 3) pfadprofile.push(0, -1, -1);
     if (wasserlauf) {
@@ -1136,7 +1154,7 @@ function fertig(positionen: number[], uvs: number[]): THREE.BufferGeometry | nul
 
 export function baueWegKachel(
   feld: HoehenFeld, satz: Bandsatz, kachel: Kachel, lod: number, erdpfadeAmBoden = true,
-  aufgabeFuer?: (osmWeg: number | undefined, x: number, z: number) => number,
+  aufgabeFuer?: (osmWeg: number | undefined, x: number, z: number, asphaltfarbe?: boolean) => number,
 ): THREE.BufferGeometry | null {
   const k = schluessel(kachel.ix, kachel.iz);
   const eigene = satz.wege.get(k);
@@ -1148,7 +1166,8 @@ export function baueWegKachel(
   const radnormalen = lod === 0 && feld.feldwegrelief ? [] as number[] : undefined;
   const feldweghub = feld.feldwegrelief ? [] as number[] : undefined;
   const pfadprofile = satz.pfadsaum ? [] as number[] : undefined;
-  const aufgabe = aufgabeFuer && { werte: [] as number[], schichten: [] as number[], lies: aufgabeFuer };
+  const aufgabe = aufgabeFuer && { werte: [] as number[], schichten: [] as number[],
+    hof: DORFHEUTE_AN ? [] as number[] : undefined, lies: aufgabeFuer };
   liegendesBand(feld, WOHNWEGQUERSCHNITT_AN ? stuecke.filter(s => !s.querschnitt) : stuecke,
                 lod, WEG_UEBER_GRUND, hoeheAufFlaeche, false,
                 positionen, uvs, farben, belaege, erdpfadeAmBoden ? kachel : undefined, undefined, aufgabe, pfadprofile, feldweghub, radnormalen);
@@ -1169,6 +1188,11 @@ export function baueWegKachel(
   if (aufgabe) {
     g.setAttribute('aufgabe', new THREE.Float32BufferAttribute(aufgabe.werte, 1));
     g.setAttribute('bruchschicht', new THREE.Int8BufferAttribute(aufgabe.schichten, 1));
+    if (aufgabe.hof) {
+      const hof = new Uint8Array(positionen.length / 3);
+      for (let i=0; i<aufgabe.hof.length; i+=2) hof.fill(1,aufgabe.hof[i],aufgabe.hof[i+1]);
+      g.setAttribute('hofweg', new THREE.BufferAttribute(hof, 1));
+    }
   }
   return g;
 }
@@ -1819,7 +1843,7 @@ export function baueGartenKachel(
   g.setAttribute('zustand', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3 * 2), 2));
   // D1500: Dieselbe Fassadenebene wie im Hauspuffer. Bei (0,0,0) wird nie eine Ecke ausgeblendet.
   g.setAttribute('laibung', new THREE.BufferAttribute(new Float32Array(positionen.length), 3));
-  if (HAUSFRONT_AN) g.setAttribute('raumUv', new THREE.Float32BufferAttribute(new Float32Array(positionen.length), 3));
+  if (HAUSFRONT_AN || DORFHEUTE_AN) g.setAttribute('raumUv', new THREE.Float32BufferAttribute(new Float32Array(positionen.length), 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;

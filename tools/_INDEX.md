@@ -93,6 +93,11 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `fichtentriebe.py` | `python3 tools/fichtentriebe.py public/material/wald-fichtentrieb.webp` erzeugt 16 eigene Fichtentriebe für Blatt-UV und Fernbake. |
 | `baumkarten_pack.py` | D364/D367: `python3 tools/baumkarten_pack.py .cache/cc0/rinde <bildordner> public/material` — Rinden-Scans (Poly Haven) als `rinde-<art>-farbe/-normal.webp` (Albedo+Höhe, Normale+Rauheit) und die Impostor-PNG aus `baumbau.py` als WebP |
 | `propbau.ts` | `npm run props:bau` — **baut die 36 Attrappen prozedural** (D120): Findlinge aus facettierter Ikosphäre, Büsche aus Knollen mit Ober-/Unterseitenton, Totholz aus gebogenen Rohren mit Stirnholz, Gras und Blumen aus Halmen mit Verlauf, Pilze als Drehkörper; Saat aus dem Dateinamen, Farben aus `PALETTE`, quantisiert (KHR_mesh_quantization), Höhe aus `VARIANTEN`. Median 219 Dreiecke, 328 KB. Bis 07.09.2026 baute es die GLB aus dem Kenney Nature Kit (CC0): Kenneys Palette raus, Projektfarbe je Materialrolle als Vertexfarbe rein, alle Primitive zu einem verschmolzen, Höhe aus `VARIANTEN` in echte Meter gerechnet. Braucht das Kit unter `.cache/kenney/natur` und sagt sonst, wie man es holt |
+| `mustermaterial.mjs` | D1635 · Lokale Poly-Haven-Karten in verkleinerte WebP für die Halle umwandeln. |
+| `mustermodelle.mjs` | Die verwendeten Modellteile vereinfachen und mit WebP als GLB bündeln. |
+| `musterprobe.ts` | Halle 1684 mit Spielaufmaß, Geländehöhen und den gepackten Modellen in Node laden. |
+| `musterexport.ts` | Die Nahfassung mit Instanzmatrizen und Karten nach `.cache/muster/<lauf>/halle.glb` ausgeben. |
+| `musterblick.py` | Drei Cycles-Nahbilder und ein Seitenblick auf den Holzstoß aus dem Export. Aufruf in `../docs/DORFHEUTE.md`. |
 | `hoehenbild.mjs` | `node hoehenbild.mjs <a.json> <b.json> <raus.png> [ausschnitt]` — zwei Weltstände als Schummerung nebeneinander. Weil „mittlere Stufe 3,08 gegen 2,09 m" die richtige Zahl ist und trotzdem niemand ihr ansieht, ob ein Hang terrassiert wirkt |
 | `pipeline.sh` | `npm run assets` — Roh-GLB → remeshed → geriggt → entkleidet → nachbereitet, in einem Durchlauf. `VERFAHREN=voxel` (Vorgabe) oder `dezimieren` schaltet Schritt 1 um |
 

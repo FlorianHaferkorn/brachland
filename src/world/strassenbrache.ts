@@ -1,9 +1,32 @@
+import { DORFHEUTE_AN, DORFSTRASSE } from './dorfheute.js';
+
+/** Stellwinkel des Kombis relativ zur Senkrechten auf die Zufahrt.
+ * Setzung in rad. Der Vorbau zeigt zur Straße. */
+export const KOMBI_SCHRAEGE = -.38;
+
+/** Aufstand des achslosen CC0-Pkw an zwei gegenüberliegenden
+ * Schwellerecken. Abmessungen in m am Modell, Neigung wie die
+ * Instanz (YXZ). Die höhere tragende Diagonale setzt zuerst auf.
+ * Überstehende Erde bedeckt das Blech wie bisher um weitere 25 mm. */
+export function schwellerauflage(x: number, z: number, gier: number, nick: number, roll: number,
+  boden: (x: number, z: number) => number) {
+  const sitz = (u: number, v: number) => {
+    const quer = u*Math.cos(roll), hoch = u*Math.sin(roll);
+    const laengs = hoch*Math.sin(nick) + v*Math.cos(nick);
+    return boden(x + quer*Math.cos(gier) + laengs*Math.sin(gier),
+      z - quer*Math.sin(gier) + laengs*Math.cos(gier)) - hoch*Math.cos(nick) + v*Math.sin(nick);
+  };
+  return Math.max(Math.min(sitz(.873,.805), sitz(-.875,-.810)),
+    Math.min(sitz(-.873,.805), sitz(.875,-.810)));
+}
+
 /** ADR-0017: Nutzung hält Zugänge und die Straßen ihrer unmittelbaren Umgebung frei. */
-export function strassenpflege(bewohnt: readonly (readonly [number, number])[]) {
+export function strassenpflege(bewohnt: readonly (readonly [number, number])[], radiusM = 55) {
+  const ende = radiusM + 19;
   return (x: number, z: number) => {
-    let abstandQ = 74 ** 2;
+    let abstandQ = ende ** 2;
     for (const [bx, bz] of bewohnt) abstandQ = Math.min(abstandQ, (x - bx) ** 2 + (z - bz) ** 2);
-    return 1 - weich(55, 74, Math.sqrt(abstandQ));
+    return 1 - weich(radiusM, ende, Math.sqrt(abstandQ));
   };
 }
 
@@ -38,10 +61,12 @@ export function feldwegNarbe(x: number, z: number): number {
   return weich(.29, .71, .72 * altgras + .28 * nest);
 }
 
+const buchtBei = (x: number, z: number) => rauschen(f32(f32(f32(x) * f32(.23)) + f32(31.7)), f32(f32(f32(z) * f32(.23)) - f32(19.3)));
+const scholleBei = (x: number, z: number) => rauschen(f32(f32(f32(x) * f32(.91)) + f32(7.3)), f32(f32(f32(z) * f32(.91)) + f32(13.1)));
+
 /** Die Wuchsmaske nutzt dieselben aufgebrochenen Buchten wie der Belag. */
 export function strassenaufbruch(x: number, z: number, quer: number): number {
-  const bucht = rauschen(f32(f32(f32(x) * f32(.23)) + f32(31.7)), f32(f32(f32(z) * f32(.23)) - f32(19.3)));
-  const scholle = rauschen(f32(f32(f32(x) * f32(.91)) + f32(7.3)), f32(f32(f32(z) * f32(.91)) + f32(13.1)));
+  const bucht = buchtBei(x,z), scholle = scholleBei(x,z);
   return weich(.48, .85, quer * .64 + bucht * .36 + scholle * .17);
 }
 
@@ -49,7 +74,73 @@ export function strassenrandWaechst(x: number, z: number, quer: number, pflege: 
   return quer > .46 && strassenaufbruch(x, z, quer) * (1 - pflege) > .47;
 }
 
+/** Schollen aus ortsfesten Keimen. Die Mittelsenkrechte
+ * der zwei nächsten Keime ergibt den örtlichen Fugenabstand in m.
+ * Dieselbe Näherung im Shader. Nur der nah gezeichnete Bruchrand
+ * splittert um einige Millimeter, ohne die Halmwurzeln zu versetzen. */
+export function fugenabstand(x: number, z: number, bucht = buchtBei(x,z), scholle = scholleBei(x,z)): number {
+  // Meterbreite Tafeln, von zusammenhängenden Setzungsrissen ausgelenkt.
+  return abstandImRaster(x + .47 * bucht + .19 * scholle, z - .29 * bucht + .26 * scholle);
+}
+
+/** Die Fahrspur ist stark verdichtet. Nur wo sich Wasser sammelt
+ * oder Wurzeln vom Rand vordringen, bricht die Naht wieder auf.
+ * Gleiche Ortsproben und Schwellen wie im Hofabschnitt des Shaders. */
+export function offeneHoffuge(x: number, z: number, quer: number): number {
+  const rand = weich(DORFSTRASSE.fahrspurAnteil, .83, quer);
+  return weich(.42,.64,.52*scholleBei(x,z) + .36*buchtBei(x,z) + .21*rand);
+}
+
+function abstandImRaster(x: number, z: number): number {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  let a = Infinity, b = Infinity, ax = 0, az = 0, bx = 0, bz = 0;
+  for (let i = ix-1; i <= ix+1; i++) for (let j = iz-1; j <= iz+1; j++) {
+    const saat = bandHash(i,j);
+    const u = i + .16 + .68*saat - x, v = j + .16 + .68*bruchteil(saat*17) - z;
+    const d = u*u + v*v;
+    if (d < a) {
+      b = a; bx = ax; bz = az;
+      a = d; ax = u; az = v;
+    } else if (d < b) {
+      b = d; bx = u; bz = v;
+    }
+  }
+  return (b-a) / (2 * Math.hypot(ax-bx, az-bz));
+}
+
+/** In der Enklave bleibt der Kern kurz, außerhalb wurzelt auch
+ * zwischen den Radläufen Gras. Gehölze bleiben auf ihren alten Plätzen. */
+export function fugengras(x: number, z: number, quer: number, aufgabe: number): number {
+  const rand = weich(DORFSTRASSE.fahrspurAnteil, .83, quer);
+  const ruhe = misch(rand, 1, aufgabe);
+  if (!ruhe) return 0;
+  const bucht = buchtBei(x,z), scholle = scholleBei(x,z);
+  const ausbruch = weich(.48, .85, quer * .64 + bucht * .36 + scholle * .17);
+  const breite = DORFSTRASSE.fugenbreiteM * (.68 + ausbruch);
+  const fuge = 1 - weich(.2*breite, breite, fugenabstand(x,z,bucht,scholle));
+  return ruhe * Math.max(fuge, weich(.20, .73, ausbruch) * (.6 + .4 * bucht));
+}
+
+const SCHOLLEN_GLSL = /* glsl */ `
+// Abstand, Alterston der nächsten Scholle und Normale quer zur Fuge.
+vec4 schollenfuge(vec2 ort) {
+  vec2 raster = floor(ort), a = vec2(0.), b = vec2(0.);
+  float da = 12., db = 12., ton = 0.;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+    vec2 k = raster + vec2(float(i),float(j));
+    float saat = bandHash(k);
+    vec2 p = (k - ort) + .16 + .68 * vec2(saat, fract(17.*saat));
+    float d = dot(p,p);
+    if (d < da) { b = a; db = da; a = p; da = d; ton = saat; }
+    else if (d < db) { b = p; db = d; }
+  }
+  float l = length(a-b);
+  return vec4((db-da)*.5/l, ton, (a-b)/l);
+}
+`;
+
 export const STRASSENBRACHE_GLSL = /* glsl */ `
+${DORFHEUTE_AN ? SCHOLLEN_GLSL : ''}
 // Linear zwischen den drei unregelmäßigen Eckwerten interpolieren. Die
 // Bruchlinie wechselt an Dreieckskanten die Richtung. Der langsame Versatz
 // verzieht das Raster, seine Kanten werden selbst nie eingefärbt.
@@ -63,9 +154,12 @@ vec3 bruchFacette(vec2 p) {
 }
 // x = freier Zuschlag, y = optisches Relief in Metern, z = feuchte Feinanteile.
 vec3 altereStrassenbelag(inout vec4 farbe, vec3 welt, float quer, float aufgabe,
-                          float deckungsAbtrag, vec3 kiesScan, bool offenesBankett) {
+                          float deckungsAbtrag, vec3 kiesScan, bool offenesBankett${DORFHEUTE_AN ? ', bool asphaltdecke, float hofweg' : ''}) {
   vec2 ort = welt.xz;
   float pixel = length(fwidth(ort));
+${DORFHEUTE_AN ? `  float ruhe = mix(smoothstep(${DORFSTRASSE.fahrspurAnteil}, .83, quer), 1., aufgabe);
+  // Auch eine gekehrte Spur hat Frostschäden, nur die Fugen bleiben frei.
+  if (asphaltdecke) aufgabe = .52 + .48*ruhe;` : ''}
   if (aufgabe <= .005) return vec3(0.);
   float bucht = bandRauschen(ort * .23 + vec2(31.7, -19.3));
   float scholle = bandRauschen(ort * .91 + vec2(7.3, 13.1));
@@ -156,6 +250,36 @@ vec3 altereStrassenbelag(inout vec4 farbe, vec3 welt, float quer, float aufgabe,
     relief += anlandung * (.013 + .019 * kiesel);
     freigelegt = max(freigelegt, anlandung);
   }
+${DORFHEUTE_AN ? `  if (asphaltdecke && pixel < 1.4) {
+    vec4 f = schollenfuge(ort + vec2(.47,-.29)*bucht + vec2(.19,.26)*scholle);
+    // Bei flachem Blick nur quer zur Fuge filtern. Die lange Pixelachse
+    // entlang eines Risses darf ihn im Mittelgrund nicht auslöschen.
+    float raster = max(.003, .5*(abs(dot(dx,f.zw)) + abs(dot(dy,f.zw))));
+    float sichtbar = 1.-smoothstep(.42,1.4,pixel);
+    float breite = ${DORFSTRASSE.fugenbreiteM} * (.68 + aufbruch);
+    float abstand = f.x + .042*(brocken-.5);
+    // Vor der Halle schließen Feinanteile einen Teil der Risse wieder.
+    // Längere offene Nähte bleiben dort, wo Wasser und Wurzeln eindringen.
+    float offen = mix(1., smoothstep(.42,.64, .52*scholle+.36*bucht+.21*ruhe), hofweg);
+    float kern = breite * (.42+.35*ruhe) * mix(1., .14+.63*offen, hofweg);
+    abstand += hofweg * (.026*(brocken-.5) + .025*kornwert);
+    float fuge = (1.-smoothstep(kern-raster,kern+raster,abstand))
+      * min(1.,kern/raster) * sichtbar;
+    float kante = (1.-smoothstep(.012,.065+raster,abs(abstand-kern)))
+      * min(1.,.07/raster) * sichtbar;
+    // Bei verfüllten Abschnitten auch Relief und Farbsprung auslaufen
+    // lassen. Ein Restgrat entlang jeder Zelle ergäbe ein Pflastermuster.
+    fuge *= offen;
+    kante *= offen;
+    float moos = ruhe * max(fuge, smoothstep(.20,.73,aufbruch)*(.6+.4*bucht));
+    vec3 nasseErde = mix(vec3(.026,.019,.012), vec3(.011,.010,.008), feucht);
+    vec3 bodengruen = mix(vec3(.091,.090,.034), vec3(.042,.057,.024), bucht);
+    farbe.rgb *= 1. + (1.-hofweg)*(.42*(f.y-.5) + .28*kante)*sichtbar*(1.-freigelegt);
+    farbe.rgb = mix(farbe.rgb, nasseErde, .96*fuge*(.38+.62*offen));
+    farbe.rgb = mix(farbe.rgb, bodengruen*(.47+brocken), moos*.85);
+    relief += (.009*kante - .043*fuge) * (.22+.78*offen);
+    feucht = max(feucht, fuge*bucht);
+  }` : ''}
   return vec3(freigelegt, relief, feucht) * aufgabe;
 }
 `;

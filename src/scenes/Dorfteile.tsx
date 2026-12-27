@@ -1,0 +1,111 @@
+/** D1621. Die Hauskachel liefert ganze Baugruppen, gezeichnet in Instanzpuffern. */
+import { baueBlockhaut } from './Dorfblock.js';
+import { TERRAIN_SICHT } from './sichtweiten.js';
+import { blendeFerne, pfannensatz } from './Dorfpfannen.js';
+import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import type { Dorfgruppe, Dorfteil } from '../world/dorfteil.js';
+
+type Quelle = React.RefObject<{ je: Map<string, Dorfgruppe[]>; stand: number }>;
+type Form = Dorfteil['form'];
+
+function puffersatz(licht: (m: THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial) {
+  const netz = (geo: THREE.BufferGeometry, max: number, beidseitig = false) => {
+    const m = licht(new THREE.MeshStandardMaterial({ roughness: .86, side: beidseitig ? THREE.DoubleSide : THREE.FrontSide }));
+    blendeFerne(m,62,82);
+    const n = new THREE.InstancedMesh(geo, m, max);
+    n.count = 0;
+    n.visible = false;
+    n.receiveShadow = true;
+    return n;
+  };
+  const blatt = new THREE.BufferGeometry();
+  blatt.setAttribute('position', new THREE.Float32BufferAttribute([0,-.5,0, .5,-.14,0, 0,.5,0, -.5,-.14,0], 3));
+  blatt.setIndex([0,1,2, 0,2,3]);
+  blatt.computeVertexNormals();
+  // Rotationskörper mit Boden, drei Sicken, umgelegtem Rand und
+  // freier Mündung. Radien und Höhen relativ zu Durchmesser und Höhe.
+  const fass = new THREE.LatheGeometry([
+    [0,-.5],[.49,-.5],[.5,-.485],
+    ...[-.21,.18,.475].flatMap(y=>[[.5,y-.018],[.52,y-.012],[.52,y+.012],[.5,y+.018]]),
+    [.5,.5],[.49,.5],[.49,-.49],[0,-.49],
+  ].map(([r,y])=>new THREE.Vector2(r,y)),24);
+  return {
+    fass: netz(fass,64),
+    blatt: netz(blatt, 16000, true),
+    quader: netz(new THREE.BoxGeometry(), 3200),
+    rohr: netz(new THREE.CylinderGeometry(.5,.5,1,6), 5200),
+    kugel: netz(new THREE.IcosahedronGeometry(.5), 600),
+  };
+}
+
+export function Dorfteile({ quelle, licht }: { quelle: Quelle; licht: Parameters<typeof puffersatz>[0] }) {
+  const s = useMemo(() => {
+    const netze = puffersatz(licht), pfannen = pfannensatz(licht);
+    return { netze, pfannen, block:new THREE.Group(), ansicht:undefined as ReturnType<typeof baueBlockhaut>|undefined, alle: [...Object.values(netze),pfannen.netz], matrix: new THREE.Matrix4(), farbe: new THREE.Color(),
+      stand: -1, wandstand: -1, ort: new THREE.Vector3(Infinity,0,0), zeit: -Infinity };
+  }, [licht]);
+  useEffect(() => () => {
+    s.ansicht?.freigeben();
+    s.ansicht=undefined;
+    s.stand=s.wandstand=-1;
+    for (const n of s.alle) { n.geometry.dispose(); (n.material as THREE.Material).dispose(); n.dispose(); }
+  }, [s]);
+  useFrame(({ camera, clock }) => {
+    const q = quelle.current;
+    if (!q) return;
+    // Neue Wandfelder sofort mit dem Rohbau zeigen. Die übrigen
+    // Instanzlisten behalten beim Nachladen ihren bisherigen 5-Hz-Takt.
+    if (q.stand!==s.wandstand) {
+      s.wandstand=q.stand;
+      let block: Dorfgruppe | undefined;
+      for (const gruppen of q.je.values()) {
+        block=gruppen.find(g=>g.block);
+        if (block) break;
+      }
+      if (s.ansicht?.haut!==block?.block) {
+        s.ansicht?.freigeben();
+        s.ansicht=block?.block ? baueBlockhaut(block.block,licht) : undefined;
+        if (s.ansicht) s.block.add(s.ansicht.gruppe);
+      }
+    }
+    if (clock.elapsedTime-s.zeit<.2 || (q.stand===s.stand && camera.position.distanceToSquared(s.ort)<9)) return;
+    s.zeit = clock.elapsedTime; s.stand = q.stand; s.ort.copy(camera.position);
+    const distanz = (g: Dorfgruppe) => Math.max(0, Math.hypot(g.x-s.ort.x,g.z-s.ort.z) - (g.radius ?? 0));
+    const nah: Dorfgruppe[] = [];
+    for (const gruppen of q.je.values()) for (const g of gruppen) {
+      const d=distanz(g);
+      if(g.block) s.block.visible=d<=TERRAIN_SICHT;
+      if(d<=90) nah.push(g);
+    }
+    nah.sort((a,b) => distanz(a) - distanz(b) || a.x-b.x || a.z-b.z);
+    for (const n of s.alle) n.count = 0;
+    // 1709 bleibt auch bei Annäherung in der Mittelfassung.
+    s.pfannen.setze(nah.filter(g=>!g.block),s.ort);
+    const bedarf: Record<Form, number> = { quader: 0, rohr: 0, fass: 0, blatt: 0, kugel: 0 };
+    for (const { teile } of nah) {
+      bedarf.quader = bedarf.fass = bedarf.rohr = bedarf.blatt = bedarf.kugel = 0;
+      if (teile.some(({ form }) => ++bedarf[form] + s.netze[form].count > s.netze[form].instanceMatrix.count)) continue;
+      for (const { form, ort, x, y, z, farbe } of teile) {
+        const n = s.netze[form], m = s.matrix;
+        m.set(x[0],y[0],z[0],ort[0], x[1],y[1],z[1],ort[1], x[2],y[2],z[2],ort[2], 0,0,0,1);
+        // Spiegelsymmetrische Grundkörper, aber InstancedMesh braucht positive Determinanten.
+        if (m.determinant() < 0) for (let i=0; i<3; i++) m.elements[i] *= -1;
+        n.setMatrixAt(n.count, m);
+        n.setColorAt(n.count++, s.farbe.set(farbe));
+      }
+    }
+    for (const n of s.alle) {
+      n.visible = n.count > 0;
+      if (!n.visible) continue;
+      for(const puffer of [n.instanceMatrix,n.instanceColor]) if(puffer) {
+        puffer.clearUpdateRanges();
+        puffer.addUpdateRange(0,n.count*puffer.itemSize);
+        puffer.needsUpdate=true;
+      }
+      n.computeBoundingSphere();
+    }
+  });
+  return <><primitive object={s.block}/>{s.alle.map(n => <primitive key={n.uuid} object={n} />)}</>;
+}

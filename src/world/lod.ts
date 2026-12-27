@@ -23,6 +23,7 @@ import type { Aufsatzboden } from './terrain.js';
 import { TERRASSEN, terrassiere, gesperrt, type Terrasse } from './bauwerke.js';
 import { baueWasserfeld } from './wasserfeld.js';
 import { baueWiesenrelief } from './wiesenrelief.js';
+import { DORFWIESE_AN, dorfwiesenAnteil } from './dorfwiese.js';
 import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
 import { baueBachbett, type Bachstueck } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
@@ -325,6 +326,17 @@ export function baueHoehenfeld(
   const feld: HoehenFeld = {
     hoehe, biom, bodenfarbe, breiteMeter, tiefeMeter, wiesenrelief, bestandshoehe,
     wasserTiefe: wasser.tiefeAn, nass: wasser.nasseAn, teiche: wasser.teiche,
+  };
+  // D1635. Der Grünanteil aktiviert im vorhandenen Bodenmaterial die
+  // D1461-Streu über dem dunklen Erdscan. Das Biom bleibt Siedlung.
+  if (DORFWIESE_AN) feld.bodenfarbe = (x, z, ziel) => {
+    bodenfarbe(x, z, ziel);
+    const anteil = dorfwiesenAnteil(x, z);
+    if (anteil && biom(x, z) === 'siedlung') {
+      const frei = THREE.MathUtils.smoothstep(feld.hausplanum?.wandabstand(x, z) ?? Infinity, .7, 2.2);
+      ziel.lerp(BIOM_TON.wiese, anteil * frei);
+    }
+    return ziel;
   };
   for (const teich of feld.teiche) {
     teich.spiegel = Math.min(...teich.punkte.map(([x,z]) => spiegelAufFlaeche(feld,x,z)));

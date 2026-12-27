@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRASFLUSS_AN, ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
-import { bestandsanteil, WIESE_NAH, WIESE_WEIT, WIESENARTEN, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
+import { bestandsanteil, WIESE_NAH, WIESE_WEIT, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
+import { DORFWIESE, WIESENNETZE } from '../world/dorfwiese.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { BEWEGUNG } from '../spieler/tempo.js';
 import type { Grasbestand } from '../spiel/schleichen.js';
@@ -16,8 +17,10 @@ const WIND = Math.atan2(-WINDRICHTUNG[1], WINDRICHTUNG[0]);
 export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null> }) {
   const bau = useMemo(() => {
     const zeit = { value: 0 }, gruppe = new THREE.Group(), stoff = wiesenmaterial(zeit, GRASFLUSS_AN); gruppe.name = 'Bergwiese';
-    const netze = (['nah', 'fern'] as const).map(stufe => WIESENARTEN.map((art, i) => {
-      const platz = GRASFLUSS_AN ? wiesenplatz(stufe === 'nah' ? WIESE_UEBERGABE : WIESE_WEIT) : PLATZ[stufe];
+    const netze = (['nah', 'fern'] as const).map(stufe => WIESENNETZE.map((art, i) => {
+      const reichweite = stufe === 'nah' ? WIESE_UEBERGABE : WIESE_WEIT;
+      const platz = GRASFLUSS_AN ? wiesenplatz(art === 'wildeMoehre' && DORFWIESE
+        ? Math.min(reichweite, DORFWIESE.radius) : reichweite) : PLATZ[stufe];
       const n = new THREE.InstancedMesh(wiesennetz(art, 1461 + i, stufe === 'fern'), stoff, platz);
       if (GRASFLUSS_AN) n.geometry.setAttribute('auslauf', new THREE.InstancedBufferAttribute(new Float32Array(platz), 1).setUsage(THREE.DynamicDrawUsage));
       if (stufe === 'fern') n.renderOrder = ZEICHENFOLGE.fernkraut;
@@ -27,7 +30,7 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
   }, []);
   useEffect(() => bau.entsorge, [bau]);
   const spitzen = useMemo(() => gras && bau.netze[0].map((n, i) => {
-    if (WIESENARTEN[i] !== 'rispe' && WIESENARTEN[i] !== 'altgras') return 0;
+    if (WIESENNETZE[i] !== 'rispe' && WIESENNETZE[i] !== 'altgras') return 0;
     n.geometry.computeBoundingBox();
     return n.geometry.boundingBox!.max.y;
   }), [gras, bau]);
@@ -43,12 +46,12 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
     if (!SPIELPAUSE.an) bau.zeit.value += dt;
     const mitte = ziel.current?.position, l = lauf.current; if (!mitte) return;
     if (l.ort !== ort || Math.hypot(l.x - mitte.x, l.z - mitte.z) >= SAMMELWEG) {
-      const pflanzen = sammleWiese(mitte.x, mitte.z, ort, zellen, GRASFLUSS_AN);
+      const pflanzen = sammleWiese(mitte.x, mitte.z, ort, zellen, GRASFLUSS_AN, DORFWIESE);
       l.x = mitte.x; l.z = mitte.z; l.ort = ort; l.pflanzen = pflanzen;
       if (gras && spitzen) {
         gras.leere();
         for (const p of l.pflanzen) {
-          if (spitzen[p.art] && Math.hypot(p.x - l.x, p.z - l.z) <= SAMMELWEG + BEWEGUNG.schleichen.halmAbstand)
+          if (!p.nurBild && spitzen[p.art] && Math.hypot(p.x - l.x, p.z - l.z) <= SAMMELWEG + BEWEGUNG.schleichen.halmAbstand)
             gras.setze(p.x, p.y, p.z, spitzen[p.art] * p.mass - EINSATZ);
         }
       }

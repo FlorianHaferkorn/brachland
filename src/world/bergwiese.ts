@@ -1,9 +1,10 @@
 /** Bestand der Bergwiese (D1461, `?bergwiese=0` schaltet sie ab): welche Pflanze in welcher Zelle steht. Renderfrei, aus fester Saat; derselbe Fleck trägt bei jedem Besuch dieselben Pflanzen. */
 import type { Krautstandort } from './hofkraut.js';
 import { wertrauschen } from './wandschaden.js';
+import type { DORFWIESE } from './dorfwiese.js';
 
 export const WIESENARTEN = ['rispe', 'altgras', 'schafgarbe', 'salbei', 'klee', 'margerite', 'hahnenfuss'] as const;
-export type Wiesenart = (typeof WIESENARTEN)[number];
+export type Wiesenart = (typeof WIESENARTEN)[number] | 'wildeMoehre';
 /** Kantenlänge der Pflanzzelle in Metern; je Zelle steht höchstens eine Pflanze. */
 export const WIESENZELLE = .62;
 /** Bis hier stehen die Pflanzen; ab `WIESE_NAH` das leichte Netz. */
@@ -14,7 +15,7 @@ export { WINDRICHTUNG } from '../engine/windphysik.js';
 /** Welcher Anteil der Pflanzen in dieser Entfernung noch steht: Zum Rand hin lichtet sich der Bestand, statt als Kante zu enden. */
 export const bestandsanteil = (weit: number) => 1 - .82 * weich(9, WIESE_WEIT, weit);
 
-export interface Wiesenpflanze { /** Los für das Ausdünnen, 0 bis 1. */ los: number; art: number; x: number; y: number; z: number; dreh: number; mass: number }
+export interface Wiesenpflanze { /** Los für das Ausdünnen, 0 bis 1. */ los: number; art: number; x: number; y: number; z: number; dreh: number; mass: number; nurBild?: boolean }
 
 const zufall = (x: number, z: number, k: number) => { const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
 const weich = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -68,8 +69,25 @@ export const wiesenplatz = (radius: number) => Math.ceil(Math.PI * (radius / WIE
 /** Höhe der Halme in Zügen quer zum Hang, 0 (kurz) bis 1 (hoch). Hohe Züge tragen Rispen und Altgras. */
 export const wuchszug = (x: number, z: number) => weich(.30, .72, .62 * wertrauschen(x * .13 + z * .05, z * .19 - x * .04, 61) + .38 * wertrauschen(x * .47, z * .47, 62));
 
-export function wieseInZelle(ix: number, iz: number, ort: Krautstandort): Wiesenpflanze | null {
+export function wieseInZelle(ix: number, iz: number, ort: Krautstandort, dorf?: typeof DORFWIESE): Wiesenpflanze | null {
   const x = (ix + zufall(ix, iz, 1)) * WIESENZELLE, z = (iz + zufall(ix, iz, 2)) * WIESENZELLE, los = zufall(ix, iz, 3), zug = wuchszug(x, z);
+  if (dorf) {
+    const anteil = dorf.anteil(x, z);
+    if (anteil && ort.biom(x, z) === 'siedlung') {
+      // D1635. Durch Tritt lückig, Wildkräuter in Gruppen. Niedrige Horste
+      // und die meisten Halme trägt weiterhin das gemeinsame Grasraster.
+      const horst = dorf.zug(x, z, zug);
+      if (los >= anteil * (.17 + .17 * horst) || ort.wandabstand(x, z) < 1.35 || !platzFrei(ort, x, z, .55)) return null;
+      const gruppe = wertrauschen(x * .46, z * .46, 1635), wurf = zufall(ix, iz, 4);
+      // In den Lücken bekommt der Klee Licht. Die Dolden stehen
+      // truppweise über der Narbe, Rispen vor allem in hohen Zügen.
+      const art = gruppe < .19 || (gruppe > .63 && wurf < .72) ? WIESENARTEN.length :
+        gruppe < .44 - .17 * horst && wurf < .82 ? WIESENARTEN.indexOf('klee') : WIESENARTEN.indexOf('rispe');
+      const grundmass = art === 0 ? .43 + .19 * horst : art === WIESENARTEN.length ? .89 : .78;
+      return { x, y: ort.hoehe(x, z), z, art, los: zufall(ix, iz, 7), nurBild: true,
+        mass: grundmass + .28 * zufall(ix, iz, 6), dreh: (zufall(ix, iz, 5) - .5) * (art === 0 ? 1.5 : 6.283) };
+    }
+  }
   // Blüten wachsen in Gruppen: Je Art ein eigenes Fleckmuster von zwei bis fünf Metern, dazwischen stehen nur einzelne.
   let art = -1, best = 0;
   BLUETEN.forEach((_, k) => { const f = weich(.68, .82, wertrauschen(x * .31 + k * 37.3, z * .31 - k * 19.1, 70 + k)); if (f > best) { best = f; art = k + 2; } });
@@ -82,17 +100,21 @@ export function wieseInZelle(ix: number, iz: number, ort: Krautstandort): Wiesen
   if (ort.biom(x, z) !== 'wiese' || ort.wandabstand(x, z) < .5) return null;
   // Am Pfad knickt der Tritt alles Hohe.
   const r = WIESENARTEN[art] === 'klee' ? .15 : .55;
-  if (ort.belegt(x, z) || ort.belegt(x + r, z) || ort.belegt(x - r, z) || ort.belegt(x, z + r) || ort.belegt(x, z - r)) return null;
+  if (!platzFrei(ort, x, z, r)) return null;
   // Gemähte Wiesen tragen kaum Überständer.
   const aufgabe = ort.aufgabe(x, z);
   if (zufall(ix, iz, 4) > .35 + .65 * aufgabe) return null;
   return { los: zufall(ix, iz, 7), art, x, y: ort.hoehe(x, z), z, dreh: (zufall(ix, iz, 5) - .5) * (art < 2 ? 1.5 : 6.283), mass: (.72 + .5 * zufall(ix, iz, 6)) * (art < 2 ? .82 + .3 * zug : 1) };
 }
 
+function platzFrei(ort: Krautstandort, x: number, z: number, r: number) {
+  return !(ort.belegt(x, z) || ort.belegt(x + r, z) || ort.belegt(x - r, z) || ort.belegt(x, z + r) || ort.belegt(x, z - r));
+}
+
 /** Weg in m zwischen zwei Bestandswechseln (D1461). Die Übergabe erfolgt
  * erst mit der fertigen Liste, der vorige Bestand bleibt bis dahin gültig. */
 export const SAMMELWEG = 3;
-export function sammleWiese(x: number, z: number, ort: Krautstandort, zellen: Map<number, Wiesenpflanze | null>, fluss: boolean): Wiesenpflanze[] {
+export function sammleWiese(x: number, z: number, ort: Krautstandort, zellen: Map<number, Wiesenpflanze | null>, fluss: boolean, dorf?: typeof DORFWIESE): Wiesenpflanze[] {
   // Auch bei entgegengesetzten Ecklagen von Mitte und Wurzel darf
   // zwischen zwei Sammlungen keine wirksame Pflanze verloren gehen.
   const pflanzen: Wiesenpflanze[] = [], gesehen = new Set<number>();
@@ -101,7 +123,7 @@ export function sammleWiese(x: number, z: number, ort: Krautstandort, zellen: Ma
   for (let ix = cx - r; ix <= cx + r; ix++) for (let iz = cz - r; iz <= cz + r; iz++) {
     if (Math.hypot(ix - cx, iz - cz) > r) continue;
     const s = (ix + 65536) * 131072 + iz + 65536; gesehen.add(s);
-    let p = zellen.get(s); if (p === undefined) { p = wieseInZelle(ix, iz, ort); zellen.set(s, p); }
+    let p = zellen.get(s); if (p === undefined) { p = wieseInZelle(ix, iz, ort, dorf); zellen.set(s, p); }
     if (p) pflanzen.push(p);
   }
   for (const k of zellen.keys()) if (!gesehen.has(k)) zellen.delete(k);

@@ -1,0 +1,149 @@
+/** D1635 · CPU-Probe der Halle. Tatsächliche WebP-Kanäle, keine GPU- oder Bildmessung. */
+import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import * as T from 'three';
+import { agxMitLook } from '../src/scenes/tonwert.js';
+import { musterprobe } from '../tools/musterprobe.js';
+
+const {teile,haus}=await musterprobe();
+const material=(name:string)=>teile.find(t=>t.name===name)!.mat;
+const linear=Array.from({length:256},(_,i)=>new T.Color(i/255,0,0).convertSRGBToLinear().r);
+const hell=(a:number[])=>.2126*a[0]+.7152*a[1]+.0722*a[2];
+const runde=(v:number[])=>v.map(x=>+x.toFixed(4));
+const bilder=new Map<T.Texture,Uint8Array>();
+async function karte(t:T.Texture) {
+  if(!bilder.has(t)) {
+    const {daten}=t.image as {daten:Uint8Array};
+    bilder.set(t,await sharp(daten).removeAlpha().resize(512,512).raw().toBuffer());
+  }
+  return bilder.get(t)!;
+}
+
+// Wandfeld zwischen Topffenster und Brettern. Gleiche Punkte in Metern
+// unabhängig von der Kamera, vor Tonwertkurve und unter rein diffusem Licht.
+async function wandprobe() {
+  const {geo,mat}=teile.find(t=>t.name==='Oberputz')!;
+  assert.ok(mat.vertexColors && mat.emissive.getHex()===0);
+  assert.equal(mat.map!.colorSpace,T.SRGBColorSpace);
+  assert.equal(mat.aoMap!.colorSpace,T.NoColorSpace);
+  assert.ok(mat.aoMap===mat.metalnessMap && mat.aoMap===mat.roughnessMap);
+  const bild=await karte(mat.map!),arm=await karte(mat.aoMap!);
+  const flaeche=new T.Mesh(geo,mat);
+  const strahl=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));
+  const albedo=[0,0,0], diffus=[0,0,0];
+  let n=0;
+  for(let i=0;i<32;i++) for(let j=0;j<40;j++) {
+    strahl.ray.origin.set(-3.48+i*.025,1.35+j*.025,1);
+    const punkt=strahl.intersectObject(flaeche)[0];
+    assert.ok(punkt?.face && punkt.uv && punkt.barycoord);
+    const {a,b,c}=punkt.face;
+    const {x,y,z}=punkt.barycoord;
+    const pixel=(v:number)=>Math.floor(512*(v-Math.floor(v)));
+    const k=3*(pixel(punkt.uv.x)+512*pixel(1-punkt.uv.y));
+    const ao=1+mat.aoMapIntensity*(arm[k]/255-1);
+    const lack=1-mat.metalness*arm[k+2]/255;
+    for(let kanal=0;kanal<3;kanal++){
+      const wert=(i:number)=>geo.attributes.color.getComponent(i,kanal);
+      const farbe=mat.color.toArray()[kanal]*linear[bild[k+kanal]]*(x*wert(a)+y*wert(b)+z*wert(c));
+      albedo[kanal]+=farbe;
+      diffus[kanal]+=farbe*ao*lack;
+    }
+    n++;
+  }
+  return {albedo:albedo.map(x=>x/n),diffus:diffus.map(x=>x/n)};
+}
+
+// Gleichbleibende Orientierung der Meterprojektion, auch an dünnen
+// Dreiecken der Ausbrüche. Auf der Front zusätzlich den Flächenmaßstab prüfen.
+for(const [seite,{geo}] of teile.filter(t=>t.name==='Oberputz').entries()) {
+  const {uv,position}=geo.attributes;
+  for(let i=0;i<uv.count;i+=3) {
+    const flaeche=(p:typeof uv)=>(p.getX(i+1)-p.getX(i))*(p.getY(i+2)-p.getY(i))
+      -(p.getY(i+1)-p.getY(i))*(p.getX(i+2)-p.getX(i));
+    const projektion=flaeche(uv);
+    assert.ok(projektion>=-1e-10,'Gespiegelter Putz an Wand '+seite);
+    if(seite===0 && flaeche(position)>2e-8){
+      const faktor=projektion*3.2**2/flaeche(position);
+      assert.ok(faktor>=.25 && faktor<=2,'Verzerrte Putzkarte an der Torwand');
+    }
+  }
+}
+
+const {albedo,diffus}=await wandprobe();
+console.log('Putz linear',runde(albedo),'Y',hell(albedo).toFixed(4),'diffus mit ARM',runde(diffus));
+assert.ok(hell(albedo)>=.5 && hell(albedo)<=.7,'Kalkputz außerhalb der Vorgabe');
+assert.ok(hell(diffus)>.77*hell(albedo) && hell(diffus)<hell(albedo),'Verdeckung am Putz prüfen');
+
+// Vergleichswert aus demselben Raster in Runde 3. Unter der Annahme gleich
+// bleibender Bestrahlung die gemittelten Spielwerte der Leitung zurückrechnen.
+// AgX ist nicht linear. Diese Näherung ersetzt kein gerendertes Bild.
+type RGB=[number,number,number];
+const vorher=[.2076,.1797,.1280];
+const kurve=(rgb:RGB)=>new T.Color(...agxMitLook(rgb,1)).convertLinearToSRGB().toArray();
+function prognose(mittel:RGB) {
+  const licht:RGB=[.02,.02,.02];
+  for(let i=0;i<24;i++) {
+    const farbe=kurve(licht);
+    for(let k=0;k<3;k++) licht[k]*=mittel[k]/(255*farbe[k]);
+  }
+  kurve(licht).forEach((v,k)=>assert.ok(Math.abs(255*v-mittel[k])<.1));
+  for(let k=0;k<3;k++) licht[k]*=diffus[k]/vorher[k];
+  return kurve(licht).map(x=>Math.round(x*255));
+}
+console.log('AgX-Näherung ort-0',prognose([35,29,19]),'Nahbild',prognose([54,47,35]));
+// Untergrenzen als Setzung gegen die nahezu schwarzen Karten der Runde 3.
+for(const [name,minimum] of Object.entries({Torlamellen:.32,Spritzwasser:.2,Bruchkante:.22,
+  Dachpfanne:.13,Nagelbrett:.16,Flickblech:.16})){
+  const m=material(name),bild=await karte(m.map!);
+  const mittel=[0,0,0],ton=m.color.toArray();
+  for(let i=0;i<bild.length;i++) mittel[i%3]+=linear[bild[i]]*ton[i%3]*3/bild.length;
+  console.log(name,'Karte × Farbton',runde(mittel));
+  if(name==='Nagelbrett') {
+    const {deckkraft}=m.userData;
+    const anstrich=mittel.map((v,k)=>T.MathUtils.lerp(v,[.68,.65,.59][k]*ton[k],deckkraft));
+    console.log('Nagelbrett mit Anstrich',runde(anstrich));
+    assert.ok(hell(anstrich)>.21 && m.bumpMap===m.map && m.bumpScale>0);
+    const lack={...T.ShaderLib.standard};
+    m.onBeforeCompile(lack as Parameters<typeof m.onBeforeCompile>[0],{} as T.WebGLRenderer);
+    assert.ok(lack.fragmentShader.includes('mix(holz, vec3(.68,.65,.59), '+deckkraft.toFixed(3)+')'));
+  }
+  assert.ok(hell(mittel)>minimum && m.emissive.getHex()===0,name);
+  if(name==='Torlamellen'||name==='Bruchkante') assert.ok(Math.max(...mittel)<1.17*Math.min(...mittel),name);
+}
+
+// Die Wetterseite hat unten geringere Rückstrahlung als am trockenen Absatz.
+const sockel=teile.find(t=>t.name==='Spritzwasser')!.geo.attributes;
+const band=(y:number)=>{
+  let summe=0,anzahl=0;
+  for(let i=0;i<sockel.position.count;i++) if(Math.abs(sockel.position.getY(i)-y)<.001){
+    summe+=sockel.color.getY(i);
+    anzahl++;
+  }
+  return summe/anzahl;
+};
+assert.ok(band(.521)>.75 && band(.05)<band(.521));
+const glas=material('Glasscheibe');
+assert.ok(glas.alphaMap && glas.transparent && !glas.depthWrite && glas.emissive.getHex()===0);
+const shader={...T.ShaderLib.standard};
+glas.onBeforeCompile(shader as Parameters<typeof glas.onBeforeCompile>[0],{} as T.WebGLRenderer);
+assert.match(shader.fragmentShader,/reflect\(-geometryViewDir/);
+assert.match(shader.fragmentShader,/texture2D\(alphaMap,uvKrone\)/);
+assert.ok(!shader.fragmentShader.includes('#include <alphamap_fragment>'));
+assert.match(shader.fragmentShader,/vAlphaMapUv.y/);
+
+// Direkt unter der Leuchte auf der Platte, unverschattet und senkrecht.
+// Three.js lights_pars_begin.glsl.js, getDistanceAttenuation. Die Modell-
+// Lichtstärke in cd liefert mit Abstand in m die angenäherte Beleuchtung in lx.
+const lampe=haus.getObjectByName('Arbeitslicht');
+assert.ok(lampe instanceof T.PointLight && lampe.decay===2);
+const platte=teile.find(t=>t.name==='Arbeitsplatte')!;
+const hoehe=new T.Box3().setFromBufferAttribute(platte.geo.getAttribute('position') as T.BufferAttribute)
+  .applyMatrix4(platte.matrix).max.y;
+const lux=(cd:number,y:number,grenze:number)=>{
+  const d=y-hoehe;
+  assert.ok(d>.1 && d<grenze);
+  return cd/d**2*(1-(d/grenze)**4)**2;
+};
+const alt=lux(4.8,1.033,1.62),neu=lux(lampe.intensity,lampe.position.y,lampe.distance);
+console.log('Werkbank direkt unter der Lichtquelle, lx',runde([alt,neu]));
+assert.ok(neu>9 && neu<alt*.16,'Licht auf der Platte außerhalb der gesetzten Spanne');

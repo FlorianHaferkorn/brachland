@@ -7,7 +7,7 @@ import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Physik, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Physik, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Dorfheute, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -62,6 +62,9 @@ pruefe<any>('content/fassaden', Fassade);
     if (!existsSync(`public/bauten/${b.modell}.glb`)) { console.log(`  ✗ hofbauten: public/bauten/${b.modell}.glb fehlt`); fehler++; }
     else ok++;
   }
+  const dorf = Dorfheute.safeParse(JSON.parse(readFileSync('content/dorfheute.json', 'utf8')));
+  if (!dorf.success) { console.log('  ✗ content/dorfheute.json', JSON.stringify(dorf.error.issues)); fehler++; }
+  else ok++;
   const r = Massstab.safeParse(JSON.parse(readFileSync('content/massstab.json', 'utf8')));
   if (!r.success) { console.log('  ✗ content/massstab.json', JSON.stringify(r.error.issues)); fehler++; }
   else ok++;

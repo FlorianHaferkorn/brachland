@@ -1,0 +1,342 @@
+---
+last-reviewed: 2026-12-27
+shelf-life-days: 90
+---
+# D1621–D1635 · Werkstatthof und Wohnblock
+
+## Spielrunde 7 · Vergleich mit Runde 6
+
+Ausgangsbilder aus `.cache/bilder/dorf/r6/` und [Zielbild](bilder/zielbild/d1621-dorf.png). Je Nahbild fünf Befunde vor der Arbeit. Der Auftrag nach Runde 5 begrenzt die Änderungen.
+
+| Bild | Stelle in Runde 6 | Bearbeitung |
+|---|---|---|
+| nah-block | B1 · Im Schatten verliert der Putz unter den Balkonen fast jede Zeichnung. | **Teilweise**. Kalkanteil vor der Beleuchtung erhöht und Abdunklung an den Abläufen gemildert. |
+| | B2 · Die leeren Fenster sind gleichförmige schwarze Rechtecke. | **Teilweise**. Die Mittelfassung enthält Rahmen und einzelne Fensterpfosten. Das Glas fehlt weiterhin. |
+| | B3 · Die Brüstung zieht sich als helles Band durch den rechten Flügel. | **Teilweise**. 36 cm Beton, darauf Pfostenschuhe, zwei Stahlholme und Rostabläufe. |
+| | B4 · Grüne Streifen auf glatter Dachfläche, rechteckiger Einbruch. | **Teilweise**. Die Dachflächen tragen Pfannenfarbe und Normalen mit dem Deckmaß der Halle. Die vorhandenen Öffnungen und Sparren bleiben. |
+| | B5 · Isolierte senkrechte Weinstreifen und Strauchkugeln vor kahlem Saum. | **Teilweise**. Wein folgt den Holmen und der Traufe, hängt herab und verzweigt sich auf den Pfannen. Strauchgruppen vor der Tropflinie. |
+| nah-tor | T1 · Gleichmäßig aufrechte Lauchreihe. | **Teilweise**. Je Lauchpflanze knicken vier äußere Blätter ab. Innere Blätter stehen aufrechter. |
+| | T2 · Offene Erde zwischen den Reihen. | **Teilweise**. Breitere Kohlblätter und ausladende Unterpflanzung. Die Anschlussprobe kontrolliert Erde und Draht. |
+| | T3 · Rechts der Schiene zeichnen sich einzelne lange, kahle Efeuäste ab. | **Teilweise**. Verzweigung in die Tiefe mit Blattpaaren vor der ersten Lage. |
+| | T4 · Gleichförmige Horste am Weg. | **Teilweise**. Höhen und Dichte der Bergwiese wechseln in Gruppen. Die Horste direkt an der Schwelle bleiben. |
+| | T5 · Unter der Werkbank versinkt die Kiste im Dunkel. | **Offen**. Die angenommene Werkstattbeleuchtung bleibt erhalten. |
+| nah-fenster | F1 · Zwischen den Fenstern stehen Zweige wie auf einer Leiter. | **Behoben** für die einseitige Verzweigung. Die Seiten wechseln jetzt je Seitentrieb. In Runde 6 wuchsen alle nach rechts. |
+| | F2 · Die Blätter liegen in einer dünnen Schicht auf der Wand. | **Teilweise**. 180 der 762 Blattansätze liegen mehr als 15 cm vor der Wand. Die Haftwurzeln reichen bis zum Putz. |
+| | F3 · Am linken Rand läuft der Tonnenmantel fast schwarz zu. | **Teilweise**. Die Bleichung folgt der Höhe am Mantel, am Fuß bleibt er erdig. |
+| | F4 · Zwei nahezu identische Pflanzen hinter Glas. | **Offen**. Fenster und Einrichtung sind von den Feinheiten ausgenommen. |
+| | F5 · Dünne, stellenweise unterbrochene Risslinien über den Öffnungen. | **Offen**. Der abgenommene Putz bleibt erhalten. |
+| nah-dach | D1 · Gleichmäßige Roststriche entlang der Schrauben. | **Teilweise**. Auslauf und Breite variieren je Verschraubung. In den Wellentälern hält sich Wasser länger. |
+| | D2 · Heller unterer Blechrand ohne durchgehenden Rostsaum. | **Teilweise**. Stärkerer Rost an Schnittkanten, auslaufend über den unteren Blechsaum. |
+| | D3 · Der Modulrahmen liegt im schrägen Blick von ort-0 sehr nahe am First. | **Behoben** für die Kameraprobe. Die Anlage sitzt 63 cm weiter zur Traufe. Strahlen treffen beide Gläser auch nahe den Ecken. |
+| | D4 · Holzstoß am linken Bildrand abgeschnitten, in ort-0 dunkle kleine Stirnflächen. | **Teilweise**. Helleres Splintholz mit Jahrringen. Zwei Sichtstrahlen aus ort-0 treffen Schnittflächen. Die feste Dachkamera bleibt unverändert. |
+| | D5 · Dunkler, wenig gegliederter Fassmantel. | **Teilweise**. Hellerer ausgekreideter Mantel wie F3. Ein Sichtstrahl aus ort-0 erreicht das Fass. |
+
+
+### Einordnung der fünf Arbeitspunkte
+
+1. **Wohnblock 1709 · teilweise.** Die [Ortsprobe](../tests/dorfmuster.test.ts) zählt 55.785 Dreiecke einschließlich Bewuchs, zuvor 46.665. Wand und Dach teilen ein Netz, die Laubkarten ein zweites. Der Baukörper nutzt weiterhin die Hauspuffer. Die beiden Durchbrüche bleiben frei. Die Dachkarte deckt 16 × 13 Pfannen ab. Aus [den Deckmaßen](../content/dorfheute.json) folgen 4,80 × 4,42 m. Wie in D1088 dient ein erhöhter indirekter Lichtanteil als Näherung für Licht, das die Blätter von hinten durchdringt. Die Laubkarten sind starr.
+2. **Wiese · teilweise.** In der [Feldprobe](../tests/dorfwiese.test.ts) beginnt der Saum außerhalb des Hausgrundrisses. Unter dem Dachüberstand bleiben die Büschel kürzer und trockener. Dolden, Klee und Rispen stehen in Gruppen. Die Regelhöhe bleibt bei 27 bis 55 cm. Die Graskarte hat bereits dunkle Blattfüße. Im Nah- und Mittelring dämpfte der Shader die Wurzel zusätzlich auf den Faktor 0,66 und den indirekten diffusen Anteil auf 0,92. Innerhalb der Wiesenellipse steigt der erste Faktor bis auf 0,66 × 1,29, der zweite bis auf 1. Diese Setzung berücksichtigt mehr Lichteinfall zwischen lückigen Horsten. Die Grashalme haben keine eigene Verdeckungskarte. Sonnenflecken folgen den vorhandenen Schatten. Das Weltlicht und die spielwirksame Deckung bleiben unverändert.
+3. **Zufahrt und Wrack · teilweise.** Nur die Wege 33288843 und 1421212162 am Hof erhalten unterbrochene Nähte. Verfüllte Fugen verlieren Relief und Farbsprung. Gras wurzelt in offenen Fugen. Die [Straßenprobe](../tests/dorfstrasse.test.ts) prüft 164 Horste am Wrack, 803 am Asphalt und 425 Blätter. Die Birke links bleibt am bisherigen Standort. Das 4,68 m lange Gerippe aus der verlängerten Kleinwagenschale steht jetzt bei (683,42 / −677,25) m, um 22° gegen die Normale der Zufahrt gedreht. Die Projektion seines Dachholms bleibt bei 4, 5 und 6 m Kameraarm seitlich frei von der Birke. Risse und Pfütze sind Materialeffekte. Die begehbare Straße und das durchquerbare Teilelager behalten die Kollision aus Runde 6, damit Wege und Kampf unverändert bleiben.
+4. **Halle 1684 · teilweise.** Die [Kontaktprobe](../tests/musterhaus.test.ts) gleicht 6.637 Teile mit den Zeichenpuffern ab, prüft Dreieckskontakt bis zum Gelände mit 1 mm Toleranz und kontrolliert 52 Sichtstrahlen an der Halle. Jeder der 49 Scheite liegt auf dem Lagerholz oder auf zwei tieferen Nachbarn. Die Probe erfasst weder lose Flächen innerhalb eines einzelnen Scans noch die Verdeckung durch andere Objekte der Welt. Alle Anschlüsse sind statische Näherungen. Blattbiegung und Rostverlauf sind gesetzte Formen, ohne dynamische Last- oder Wassersimulation. Der [Materialtest](../tests/musterlicht.test.ts) ergibt für die Rückstrahlung am unveränderten Kalkputz 0,5462 wie in Runde 6.
+5. **Aufwand · teilweise.** Die Halle hat 246.887 statt 249.235 Dreiecke, 58 statt 71 Netze, davon 13 statt 26 Schattenwerfer. Die 16 Fotoausschnitte teilen drei instanzierte Profile. Die Wulsthöhen weichen dadurch höchstens 1 mm ab. Farbe, Normale und ARM folgen dem gleichen Versatz je Instanz. Geschlossene Stabenden benötigen je zwei Dreiecke weniger bei gleichem Umriss. Das sind Modellzahlen. Die zusätzlichen Aufrufe, Dreiecke und Millisekunden pro Spielbild lassen sich daraus nicht ableiten.
+
+Alle neuen Maße, Standort- und Farbwerte sind lokale Setzungen. Die Zustandsanteile aus dem [Bestandstest](../tests/dorfheute.test.ts) entsprechen weiterhin der Tabelle unten. Die Runde ergänzt keine Talregel und verwendet die vorhandenen CC0-Dateien. Die [Kameras und Tasten](#im-spiel-prüfen) bleiben gleich. Für die Abnahme durch die Leitung fehlen der Bildvergleich einschließlich Wiesenmittel, die Fahrt mit Schatten und Nachladen sowie der Vergleich an/aus gegen die Vorgaben von höchstens 120 zusätzlichen Aufrufen und 2 ms. Kein Browser-, GPU- oder Blenderlauf in dieser Runde.
+
+**Prüflauf vom 27.12.2026.** TypeScript und 21 Testdateien bestanden. Der lokale GLB-Prüfexport unter `.cache/muster/dorf-r7-uvprobe/` enthält 1.582 Pfannen und alle 16 Fotolagen. Für den Test der Siedlungsreste lief Vite ohne WebSocket mit Cache im Arbeitsordner. Die Tests selbst blieben bei diesem Aufruf unverändert. Strenge Indexprüfung mit 0 harten Befunden und 29 Warnungen, keine doppelten Ledger-Nummern.
+
+**Geänderte Dateien in Runde 7**
+
+- Wohnblock in `src/scenes/Dorfblock.ts` und `src/world/{dorfwand,dorfwuchs,terrain}.ts`.
+- Wiese in `src/world/{bergwiese,dorfwiese,grasteppich}.ts`.
+- Straße in `src/world/{baender,bandmaterial,siedlungsreste,strassenbewuchs,strassenbrache}.ts` und `content/dorfheute.json`.
+- Halle in `src/scenes/{Musterbau,Musterdach,Mustergarten,Musterwerkstatt}.ts` und `tools/musterexport.ts`. Materialnachweis in `assets/HERKUNFT.md`.
+- Tests in `tests/{dorfmuster,dorfwiese,dorfstrasse,musterhaus}.test.ts`, Register in `tests/_INDEX.md` und `docs/_INDEX.md`, dieser Bericht.
+
+## Spielrunde 6 · Ausschnitt ort-0
+
+Ausgangspunkt sind die vier Nahbilder und ort-0 aus `.cache/bilder/dorf/r5/` und [Flos Vorlage](bilder/zielbild/d1621-dorf.png). Die Vorgabe nach Runde 5 hat Vorrang. Putz, Helligkeit, Dachdeckung und Tor von 1684 sind abgenommen. Die folgenden fünf Befunde je Bild beschreiben den Ausgangsstand. „Behoben“ bezeichnet eine im Test nachgewiesene Eigenschaft. Die Bildabnahme erfolgt separat im Spiel.
+
+| Aufnahme | Befund in Runde 5 | Stand nach dem Umbau |
+|---|---|---|
+| nah-block | B1 · Helle, glatte Front | **Teilweise**. Kalk- und Unterputzkarten der Halle, Abfluss an Traufe, Bänken und Sockel. Der Block behält bis zum Laden des Materials einen graubeigen Grundton. |
+| | B2 · Wechsel aus schwarzen und blaugrauen Rechtecken | **Behoben**. Alle Fenster von 1709 haben freie Öffnungen. Strahlen treffen dahinter die Innenflächen. |
+| | B3 · Durchgehendes glattes Brüstungsband | **Teilweise**. 51 cm Beton, darauf Stahlpfosten, Zwischenholm und Handlauf mit Rostton. |
+| | B4 · Scharf ausgeschnittene Dachlücke | **Teilweise**. Haupt- und Nebenflügel haben je einen Durchbruch bis durch die Schalung und freiliegende Sparren. |
+| | B5 · Dünne Ranken und freier Sockel | **Teilweise**. Sträucher vor der Tropflinie, Efeu und Wein am Tragwerk, bis auf die Deckung. Die Laubkarten stammen auch für Wein und Holunder aus dem Efeuatlas. |
+| nah-tor | T1 · Spärliche Gemüsereihen | **Teilweise**. Größere Kohlblätter und breiterer Lauch. Die Blätter setzen in der Erde an und bleiben vom Draht frei. |
+| | T2 · Zwei schmale Efeuzüge rechts | **Teilweise**. Drei gestaffelte Haupttriebe rechts, dichter verzweigt. |
+| | T3 · Kahle Beetoberfläche | **Teilweise**. 18 kleine Rosetten in den Zwischenräumen. |
+| | T4 · Einzelne gleichförmige Grasbüschel neben der Spur | **Teilweise**. Längere Wuchszüge bis zum trockenen Haussaum. Direkt am Anlauf bleibt die Trittspur frei. |
+| | T5 · Fast schwarzer Raum unter der Bank | **Offen**. Die abgenommene Werkstattbeleuchtung bleibt unverändert. |
+| nah-fenster | F1 · Große Efeublätter | **Behoben**. Längen im Referenzbereich von 4 bis 12 cm aus [massstab.json](../content/massstab.json), Breite höchstens 7 cm. |
+| | F2 · Viel freie Fläche zwischen zwei Seitenzweigen | **Teilweise**. Sechs Haupttriebe an der Front, mindestens 650 Blätter mit geprüftem Anschluss. |
+| | F3 · Fast schwarzer Fassrand links | **Teilweise**. Aufgehellter Kunststoff und weniger Verdeckung auf der Außenseite. Die Innenseite bleibt dunkel. |
+| | F4 · Zwei sehr ähnliche Topfpflanzen | **Offen**. Außerhalb der freigegebenen Feinheiten. |
+| | F5 · Dunkle Scheiben mit wenig Raumtiefe | **Offen**. Die vorhandene Verglasung und die Fensternischen bleiben erhalten. |
+| nah-dach | D1 · Blasser Rost an den Schrauben | **Teilweise**. Breitere Korrosion am Schraubloch und kräftigere Färbung an den Schnittkanten. |
+| | D2 · Wenig Rostabfluss auf den Wellen | **Teilweise**. Längere, auslaufende Spuren unter den Verschraubungen in Fallrichtung. |
+| | D3 · Module rechts, in ort-0 angeschnitten | **Behoben** für die geometrische Kameraprobe. Die Halter sitzen drei Sparrenfelder weiter links. Beide Rahmen liegen bei 4, 5 und 6 m Kameradistanz im Sichtfeld. Sichtstrahlen zur Verglasung sind am Haus frei. |
+| | D4 · Holzstapel am linken Bildrand im Schwarz | **Teilweise**. Helleres Splintholz am Schnitt mit getrennter Rinde und Rissen. |
+| | D5 · Dunkles Fass daneben | **Teilweise**. Ausgekreidete Oberfläche wie F3, ohne Selbstleuchten. |
+
+### Umfang und Grenzen
+
+1. **Wohnblock 1709**. Die [Ortsprobe](../tests/dorfmuster.test.ts) zählt 46.665 Dreiecke einschließlich Laub und Sträuchern. Zwei eigene Netze für Putz und Laub, gemeinsame Puffer für Rohbau und Kleinzeug. Beide Putzkarten kommen aus dem Bildspeicher der Halle. Die Laubkarten fassen die Blattlagen in der Mittelfassung zusammen.
+2. **Wiese**. Die [Standortprobe](../tests/dorfwiese.test.ts) findet Siedlung und Pflegewert 0. Die Grundregel lieferte 12 cm und keine Überständer der Bergwiese. Unter der lückigen Narbe fehlte der Grünlandanteil für die Streuschicht. Im Wiesenfeld gelten jetzt 27 bis 55 cm Regelhöhe, dazwischen Rispen, Klee und weiße Doppeldolden. Standort, Halmlängen und Torweg sind [Setzungen](../content/dorfheute.json). Die zusätzlichen Pflanzen nutzen den vorhandenen Wind und geben keinen neuen Schleichschutz. Die Birke links hat zwei Stämmlinge am selben Stock. Ihre Zweige und der Efeu an der Halle sind starr. Die Grasbeleuchtung behält die Dämpfung des indirekten diffusen Lichts auf 92 % im matten Wiesenmaterial. Sonnenflecken folgen den vorhandenen Schlagschatten. Wie viel Himmelslicht und Verdeckung zum dunklen Bild beitragen, lässt sich aus dem Standort allein nicht ableiten.
+3. **Zufahrt und Wrack**. [Straßenprobe](../tests/dorfstrasse.test.ts) mit Fahrspur, Fugen, Laub und bewachsenem Rand. Streu und Gras erhalten zwei Instanznetze. Der Pfützenrest nähert eine 57 mm tiefe Mulde und eine horizontale Wasserfläche 30 mm unter der ursprünglichen Mitte an. Der Shader nutzt das indirekte Licht für den Spiegelanteil. Der Fahrbelag und das durchquerbare Teilelager behalten die bisherige Kollision. Nur das Wrack bei (680,05 / −677,73) m verwendet die verlängerte 4,68-m-Schale aus dem vorhandenen CC0-Kleinwagen. Das sind Setzungen für die Darstellung.
+4. **Halle 1684**. Die [Kontaktprobe](../tests/musterhaus.test.ts) vergleicht 6.535 Bauteile mit den Zeichenpuffern und verfolgt die Kontaktketten bis zum Geländenetz. Die [Materialprobe](../tests/musterlicht.test.ts) liefert unverändert 0,5462 lineare Rückstrahlung am Kalk. Die Solaranlage ist als Ganzes um 2,26 m verschoben. Die Projektion setzt 55° vertikalen Bildwinkel und die Startneigung voraus. Sie berücksichtigt weder Hindernisse außerhalb der Halle noch den tatsächlichen Kameraeinzug.
+5. **Aufwand**. Die Halle hat 249.235 statt 246.784 Dreiecke und 71 statt 138 Netze. 26 Netze werfen Sonnenschatten. Gleichartige Materialien teilen ihre Puffer, Farbvarianten liegen in Instanz- oder Eckfarben. Sehr dünne Stängel haben vereinfachte Querschnitte, die kleinen Teile empfangen weiterhin Schatten. Das spart Arbeit auf Kosten feiner Schlagschatten. Der Außenbereich lädt nur belegte Bereiche der Instanzpuffer nach. Die Netzzahl beschreibt den Modellaufbau. Sie belegt keine Bildzeit.
+
+**Abnahme durch die Leitung.** Für Runde 5 meldete die Leitung rund +3 ms, +287 Aufrufe und +1,47 Mio. Dreiecke. Für Runde 6 gelten höchstens +120 Aufrufe und +2 ms gegenüber ausgeschaltetem Schalter. [Kameras und Tasten](#im-spiel-prüfen) wie in Runde 5. Wiesenmittel in Zielbild und ort-0 mit derselben Maske ohne Figur, Weg und Gebäude vergleichen. Zusätzlich Bildpaare, Nachladen, Schatten und Bewegung am M1 prüfen. In Runde 6 gab es hier weder Browserlauf noch Bildmessung.
+
+Geändert in Runde 6 unter `src/scenes/` sind `RegionsSzene`, `Bergwiese`, `Dorfblock`, `Dorfteile` und `Musterbau`, `Musterdach`, `Mustergarten`, `Musterhalle`, `Musterwerkstatt`. Unter `src/world/` sind es `terrain`, `dorfteil`, `dorfwand`, `dorfwuchs`, `winkeldach`, `dorfwiese`, `bergwiese`, `bergwiesenbau`, `grasteppich`, `lod`, `bandmaterial`, `strassenbrache`, `strassenbewuchs`, `siedlungsreste` und `restmodelle`. Dazu kommen Dorfdatensatz, Schema, Tests, Testaufruf und Register. Keine neuen Fremddateien.
+
+## Spielrunde 5 · nur Halle 1684
+
+Vor dem Umbau am 27.12.2026 verglichen mit z1 bis z3 aus `.cache/bilder/dorf/r1/`. Die Nahbilder stammen aus `.cache/bilder/dorf/r4/`. Die Einordnung gilt für die technische Änderung. Die Bildprüfung aus Runde 5 ist oben in den Befunden der Runde 6 berücksichtigt.
+
+| Aufnahme | Befund in Runde 4 | Stand |
+|---|---|---|
+| nah-tor | T1 · Gleichförmige feine Torstreifen ohne Druckstellen, anders als die breiten Blechfelder in z3. | **behoben** · Sechs Blechfelder über 1 m. Je eine Fotofuge am Falz, eingedrückte Vorder- und Rückseite, 1,5 mm Blechstärke und Niete im Profil. |
+| | T2 · Das Arbeitslicht überstrahlt die Werkzeuge. Der Bereich rechts davon bleibt fast schwarz. | **teilweise** · Leuchte 35,7 cm höher, Beleuchtung der Bank rechnerisch gesenkt. Die zusätzliche Abdunklung des Regals ist entfallen. Sicht auf beide Kisten geprüft. |
+| | T3 · Dunkle, scharf umrandete Insel über dem Sturz, weit vom Rinnenschaden entfernt. | **teilweise** · Ausbruch bis dicht an den linken Sturz und zur Traufe über dem Sparren. Wärmerer Unterputz, hellere Bruchflanke und 19 mm Vertiefung. Die Schadstelle ist gesetzt. |
+| | T4 · Hohe, gerade Stufe vor einer glatten braunen Trittfläche. | **teilweise** · Zum Gelände abfallender Beton mit mittigem Abrieb. Die Spur verengt sich nach der Schwelle, Kies beginnt außerhalb des Anlaufs. Vorne bleiben rund 3 cm Absatz. |
+| | T5 · Die Pflanzen im Beet haben fast dieselbe Größe und gleichmäßige Abstände. | **behoben** · Vier Kohlrosetten und sechs Lauchpflanzen in zwei versetzten Reihen. Äußere Blätter hängen über, innere stehen steiler. Alle 100 Blätter berühren die Erde. |
+| nah-fenster | F1 · Scheiben mit schwachem Reflex und kaum erkennbarem Raum. | **teilweise** · Zweite, versetzte Kronenreihe, weniger Staub in der Scheibenmitte, Trocknungsrand am Kitt, hellere Nische. Die Reflexion nutzt den Spielhimmel und angenäherte Baumstandorte. |
+| | F2 · Glatte einfarbige Rahmen, wenig Zeichnung an Bank und Falz. | **behoben** · Flügel mit teildeckendem Anstrich, Glasleisten, Bändern und geneigtem Wetterschenkel. Seitliche Aufkantungen schließen die Bank ab. |
+| | F3 · Dunkle Bretter mit lang gezogener Maserung und identischen Nagelpaaren. | **behoben** · Fasermaß 1 m je Kachel, ausgebleichter Anstrich, 19 unterschiedlich tief eingeschlagene Nägel mit Rost am Kopf. Alle treffen Anschlagholz und Brett. |
+| | F4 · Mehrfach dieselbe Y-Verzweigung über den Öffnungen. | **teilweise** · Astansatz, Richtung, Länge und Anzahl der Verzweigungen variieren aus der Saat. Der Riss selbst bleibt ein schmales Oberflächenprofil. |
+| | F5 · Dünne Leiter aus eckigen Blättern zwischen den Fenstern. | **behoben** · 320 gestielte, gelappte Efeublätter an unterschiedlich langen Seitentrieben und Hauptranken. Kontakt und Abstand zu Putz und Öffnungen geprüft. |
+| nah-dach | D1 · Auffällige gleichförmige Streifen in den Pfannen rechts. | **teilweise** · Die 16 Fotoausschnitte meiden die fotografierten Fugen. Getrennte Seitennormalen, Unterseite bis zur Tropfnase und 6 mm seitlicher Übergriff. Fernwirkung offen. |
+| | D2 · Schmale Moosflecken ohne zusammenhängenden Saum. | **teilweise** · Längere Polster auf den Pfannen, gehäuft am Blech und auf der Nordostseite. Die Form bleibt vereinfacht. |
+| | D3 · Sehr feine regelmäßige Wellen und punktförmige Ränder am Blech. | **behoben** · Rund 10 cm Wellenabstand, Rost an Schnittkanten und Schrauben direkt auf dem Profil. Separate Rostflächen entfernt. |
+| | D4 · Beide Module sind fast gleich dunkel, das staubige zweite Feld von z2 fehlt. | **teilweise** · Rechtes Modul mit rauer Staubschicht und Ablagerung vor der unteren Rahmenkante. Haken beider Tragschienen greifen in Sparren. |
+| | D5 · Dunkles Band entlang der Traufe, kaum Materialtrennung an Haltern und Rinne. | **teilweise** · Zink, Wulstrand und Halter mit getrennten Materialwerten. Überlappender Stoß mit Rost an der tiefsten Stelle seines Querschnitts. Zeichnung im Schatten offen. |
+
+### Technischer Vergleich am Tor
+
+| CPU-Probe | Runde 4 | Runde 5 |
+|---|---:|---:|
+| Rückstrahlung des Kalks, linear Y | 0,5442 | 0,5462 |
+| Diffuser Anteil mit ARM, linear RGB | 0,5071 / 0,4530 / 0,3394 | 0,5089 / 0,4546 / 0,3406 |
+| ort-0 aus der R3-Messung mit AgX angenähert, Ziel 77 / 68 / 50 | 77 / 69 / 53 | 78 / 70 / 54 |
+| Nahbild aus der R3-Messung mit AgX angenähert | 105 / 97 / 82 | 105 / 98 / 82 |
+| Direkt unter der Lampe, idealisiert in lx | 103,8 | 11,4 |
+| Dreiecke im Modell | 243.542 | 246.784 |
+| Netze einschließlich Instanzpuffer | 143 | 138 |
+| Bauteile einschließlich Scannetze | 6.087 | 5.888 |
+
+Die [Materialprobe](../tests/musterlicht.test.ts) verwendet dasselbe Feld wie in der [Lichtrechnung](#lichtrechnung-für-das-musterhaus). Die Zahlen für die beiden Kameras sind Rechenwerte unter unverändertem Lichteinfall. Die sehr dunklen Werte 35 / 29 / 19 und 54 / 47 / 35 stammen aus Runde 3. Bereits Runde 4 lag im Sollbereich 0,5–0,7. In Runde 5 ist der Helligkeitsverlauf auf trockenem Putz ruhiger angelegt. Verdeckung aus ARM-R weiterhin einmal mit 0,32 gewichtet. Kein Selbstleuchten am Putz, keine Änderung an Himmel oder Regionslicht. Der Einfluss des Eigenschattens und die tatsächlichen RGB-Werte sind im Spiel zu prüfen.
+
+**Setzungen für die Darstellung.** Die schwache Arbeitsleuchte hängt 1,39 m über dem Boden, 0,572 m über der Platte. 3,8 cd als Annahme für eine kleine Notleuchte. Gerechnet mit 1/r² und der Reichweitenbegrenzung von Three.js auf 1,78 m, ohne Verdeckung, Tageslicht und Reflexionen. Die reale Verteilung eines Lampenschirms fehlt. Die Scheiben nutzen zwei angenäherte Baumreihen. Beim undichten Rinnenstoß mit rund 1 m Dachüberstand trifft Wasser bei Windstille vor dem Haus auf. Die Wandspur darunter setzt Schlagregen voraus. Über dem Sturz ist Sickerwasser entlang des Sparrens angenommen. Keine Strömungs- oder Traglastsimulation. Der Beton am Tor ist ein optischer Übergang. Der gesperrte Zugang, die Kollision, das Gelände und die Wege bleiben erhalten.
+
+**Prüfumfang.** Die [Montageprobe](../tests/musterhaus.test.ts) gleicht alle Dreiecke mit den sichtbaren Puffern ab. Jedes Bauteil hat bei 1 mm Toleranz eine Kontaktkette bis zum Gelände. Hinzu kommen direkte Auflager, Putzflanken, Durchdringungsprüfungen für Efeu und Gemüse und 13 erste Strahltreffer aus den drei Kamerapositionen. Die Probe erfasst weder lose Teilflächen innerhalb eines Scannetzes noch Verdeckung durch andere Objekte der Welt. Netze und Dreiecke sind Modellzahlen. Die tatsächlichen Zeichenaufrufe und Bildzeiten bleiben offen. Ziel höchstens 2 ms mehr.
+
+**Abnahme.** [Spielkameras und Tasten](#im-spiel-prüfen). Vorherbilder unter `.cache/bilder/D1635/1684/spiel-r5/`. Prüfexport mit Fotokarten und Anstrich unter `.cache/muster/spiel-r5-halle/halle.glb`, nach dem Schreiben wieder eingelesen. 246.784 Dreiecke, 58 eingebettete Karten. Glasreflexion und das feine Holzrelief aus dem Shader sind spielseitig. Die [bereits belegten CC0-Quellen](../assets/HERKUNFT.md#halle-1684--werkstatt-und-entwässerung-d1635-27122026) bleiben unverändert. Die 18 Fotokarten im Spiel belegen 4.022.008 Byte, das Modellpaket 1.938.248 Byte. Kein Blender- oder Browserstart gemäß Auftrag. Nachherbilder, Bewegung, Schatten und Freigabe durch die Leitung stehen aus.
+
+**Dateien dieser Runde.** `src/scenes/Musterbau.ts`, `Musterdach.ts`, `Mustergarten.ts`, `Musterwand.ts` und `Musterwerkstatt.ts`, `content/dorfheute.json`, `src/data/schema.ts`, `tools/musterexport.ts`, `tests/musterhaus.test.ts`, `tests/musterlicht.test.ts`, Register in content, tests und docs sowie dieser Bericht. TypeScript, beide Mustertests, `dorfmuster` und `dorfheute` bestanden. Für diese Runde blieb die bestehende Fernfassung erhalten. Die früheren Arbeitsstände folgen zur Einordnung.
+
+## Spielrunde 4 · Befunde vor dem Umbau
+
+Vergleich der drei Aufnahmen unter `.cache/bilder/dorf/r3/` mit z1 bis z3 unter `.cache/bilder/dorf/r1/`. Nur Halle 1684. Die Bewertung bezieht sich auf den jeweiligen technischen Befund. Nachherbilder und Freigabe im Spiel liegen bei der Leitung.
+
+| Bild | Stelle im Spielbild der Runde 3 | Stand |
+|---|---|---|
+| nah-tor | T1 · Der Kalkputz neben dem Sturz versinkt im Schatten. | **behoben** · Mittlere Rückstrahlung im Prüffeld von 0,353 auf 0,544 angehoben. Die Karte für Verdeckung hat weniger Gewicht. |
+| | T2 · Das Tor ist fast schwarzblau. Die Sicken gehen in den dunklen Querstreifen unter. | **behoben** · Blaufilter entfernt. Der ausgekreidete Lack hat vor Beleuchtung im Mittel 0,424 / 0,406 / 0,373. Sicken, Rost und Nieten bleiben. |
+| | T3 · Über dem Tor sitzt ein heller brauner Fleck mit sägezahnförmigem Rand. | **teilweise** · Neutraler Unterputz, 19 mm Vertiefung und eine 20 mm breite Schattenzone. Der große Ausbruch bleibt eine gesetzte Kontur. |
+| | T4 · Der Sockel wirkt wie ein grünschwarzes Band. | **behoben** · Graubrauner Zement mit hellem Absatz. Die Algenfärbung hängt vom Spritzwasser und der Höhe über dem Gelände ab. |
+| | T5 · Vor der Schwelle bleibt eine breite nackte Fläche mit scharfem Rand. | **teilweise** · Schmalere Trittspur mit auslaufendem Rand, Kies, Wegerich, Gras und Laub. Der Übergang zum bestehenden Gelände braucht den Spielvergleich. |
+| nah-fenster | F1 · Zwischen den Flügeln fehlen Himmel und Baumkronen im Glas. | **teilweise** · Die Scheiben nutzen die Himmelskarte des Spiels und die Silhouetten der Fernbuche. Die Baumpositionen im Spiegel sind angenähert. |
+| | F2 · Die Töpfe stehen vor schwarzem Grund ohne lesbare Raumtiefe. | **teilweise** · Hellerer Nischenputz, Wandbord, Konsolen und Dosen hinter den Scheiben. Kein vollständiger Innenraum. |
+| | F3 · Die fünf Bohlen verschmelzen zu einem dunklen Block. | **behoben** · Hellere Holzfarben und fünf verschiedene Brettbreiten mit Zwischenräumen. Alle Nägel treffen Brett und Anschlagholz. |
+| | F4 · Bank, Laibung und die beiden Wasserspuren sind kaum zu trennen. | **teilweise** · Hellerer Zement und Laibungsputz. Die Ablaufspuren bleiben an den beiden Bankenden. Ihr Kontrast ist im Spiel zu prüfen. |
+| | F5 · Der Ablauf links und die Schellen verschwinden vor dem dunklen Rand. | **teilweise** · Hellere Bögen, Muffen und Schellenbänder. Das gerade Rohr behält sein Scanmaterial. |
+| nah-dach | D1 · Die Pfannen liegen im Baumschatten fast schwarz. | **behoben** · Die Pfannenkarte und die Glasur sind neu abgestimmt. Die Verdeckung des Fotomaterials wirkt schwächer. |
+| | D2 · Die unteren Reihen enden wie mit dem Lineal gezogen. | **teilweise** · Einzelne Pfannen in den inneren Reihen sind um 14 bis 26 mm zur Rinne gerutscht. Die Traufreihe bleibt durchgehend unterstützt. |
+| | D3 · Das Moos wirkt wie verstreute Punkte. | **teilweise** · Längere Polster an den Wasserkehlen und quer an den Überdeckungen. Die Einzelpolster sind vereinfacht. |
+| | D4 · Auf dem Flicken dominieren parallele Roststreifen. | **teilweise** · Hellere Blechkarte und kürzere, verschieden lange Rostspuren ab den Schrauben. Die Wellung bleibt regelmäßig. |
+| | D5 · Unter der Deckung fallen Rinne und Traufbohle zu einem schwarzen Strich zusammen. | **teilweise** · Helleres Zink, Holz und Halter. Die tatsächliche Trennung im Traufschatten ist offen. |
+
+### Lichtrechnung für das Musterhaus
+
+Die Werte der Leitung vom 27.12.2026 für den Putz links vom Tor liefern den Ausgangspunkt. Die Berechnung in [musterlicht.test.ts](../tests/musterlicht.test.ts) verwendet ein 32 × 40 Punkte großes Feld zwischen den beiden linken Öffnungen. Punkte im Abstand von 25 mm ab x = −3,48 m und y = 1,35 m relativ zur Schwelle. Der Test liest UVs, Eckfarben sowie die auf 512 px abgetasteten WebP-Karten. Die Rückstrahlung ist der mit 0,2126 / 0,7152 / 0,0722 gewichtete Mittelwert des linearen RGB im Prüffeld. Die Vorgabe von 0,5 bis 0,7 für hellen Kalk stammt von Flo.
+
+| Putz | Spielrunde 3 | Spielrunde 4 |
+|---|---:|---:|
+| Rückstrahlung im Feld | 0,353 | 0,544 |
+| Diffuser Anteil mit Verdeckung und Metallanteil, linear RGB | 0,208 / 0,180 / 0,128 | 0,507 / 0,453 / 0,339 |
+| ort-0, Ziel 77 / 68 / 50 | 35 / 29 / 19 im Spiel | ca. 77 / 69 / 53 errechnet |
+| Nahbild | 54 / 47 / 35 im Spiel | ca. 105 / 97 / 82 errechnet |
+
+Die bisherige Farbkarte allein kam auf rund 0,40. Die Farbe an den Wandpunkten senkte den Wert im Prüffeld weiter. ARM-R lag über die Karte gemittelt bei 0,513. Three.js multipliziert das indirekte diffuse Licht einmal mit diesem Faktor. Die drei Œntaler Felder aus [register.json](../public/ortlicht/register.json) und den zugehörigen Binärköpfen liegen außerhalb der Halle. Das Himmelslicht bleibt unverändert. Die Rolle des Eigenschattens lässt sich ohne Spielaufnahme nicht isolieren. Die Prognose rechnet die Mittelwerte der Leitung mit der [AgX-Kurve](../src/scenes/tonwert.ts) zurück, skaliert jeden linearen Kanal mit dem Verhältnis der diffusen Anteile und wendet die Kurve erneut an. Sie setzt gleiches einfallendes Licht voraus und vernachlässigt Glanz, Streuung innerhalb des Ausschnitts und Änderungen der Schatten. Es gibt keine zusätzliche Lichtquelle und kein Selbstleuchten der Oberflächen.
+
+Die Gewichtung der Verdeckung von 0,32 für Kalk, die übrigen Werte in [dorfheute.json](../content/dorfheute.json), die Farbkorrektur im [Konverter](../tools/mustermaterial.mjs) und die Profilmaße sind Setzungen. Die Reflexion folgt dem Blickwinkel mit einem angenommenen Brechungsindex von 1,5 und zwei Glasflächen. Die Kronenmaske spart einen weiteren Szenendurchlauf. Sie ersetzt die Positionen der echten Bäume im Spiegel. Auf der Front hatten 43 Dreiecke umgekehrte Texturkoordinaten. Ein weicher Übergang zur ebenen Projektion am Ausbruch reduziert den Befund auf null.
+
+### Umfang und Nachprüfung
+
+| Statischer Aufbau der Halle | Spielrunde 3 | Spielrunde 4 |
+|---|---:|---:|
+| Dreiecke | 245.549 | 243.542 |
+| Netze einschließlich Instanzpuffer | 137 | 143 |
+| Bauteile einschließlich Scans | 6.732 | 6.087 |
+| 18 Fotokarten | 3.707.854 Byte | 4.022.008 Byte |
+| Zubehörpaket | 1.938.248 Byte | 1.938.248 Byte |
+
+[Montageprüfung](../tests/musterhaus.test.ts) mit echtem Grundriss und Gelände, Eckpunkten und Schwerpunkten der Dreiecke in den sichtbaren Puffern, Kontaktketten bis zum Boden mit 1 mm Toleranz und direkten Anschlüssen. Die mittlere Werkbankbohle erhielt zwei Querriegel, das Holzlagerdach zwei Pfetten. Der Test prüft keine Traglast, keine Verdeckung pro Pixel und keine losen Teilflächen innerhalb eines einzelnen Scannetzes.
+
+Vorherbilder liegen unter `.cache/bilder/D1635/1684/spiel-r4/`, der Prüfexport unter `.cache/muster/spiel-r4-fassade/halle.glb`. Der GLB enthält den Aufbau und die Karten. Die dynamische Glasreflexion läuft nur im Spiel. Blender blieb auf Anweisung aus. Für die Abnahme gelten die [Spielkameras](#im-spiel-prüfen) von ort-0, nah-tor, nah-fenster und nah-dach. Nachherbilder, Bewegung, tatsächliche Zeichenaufrufe und Bildzeiten am M1 sind offen. Die Vorgabe bleibt höchstens 2 ms mehr Bildzeit.
+
+Geändert in Spielrunde 4 wurden die sechs Dateien für Bau, Halle, Wand, Dach, Werkstatt und Garten unter `src/scenes/Muster*`, die sechs Diffuse-Karten unter `public/material/dorf-1684-*`, `content/dorfheute.json`, `src/data/schema.ts`, `tools/mustermaterial.mjs`, `tools/musterexport.ts`, beide Mustertests, `package.json`, die Register in tests und docs sowie die Herkunft. Straßen, Nachbarhäuser, Fernfassung und Spielregeln bleiben auf dem Stand der Spielrunde 3.
+
+## Vorheriger Stand · Spielrunde 2 bis Cycles 7
+
+Am 27.12.2026 betrifft der neue Stand ausschließlich die Halle im Œntal. [Zum Haus](http://127.0.0.1:4200/?region=oental&absetzen=696.3,-656.8,0&zeit=.4&dorfheute=1). Die drei festen Kameras stehen unten unter „Im Spiel prüfen“. Die Leitung entscheidet über das Spielbild und die Freigabe. Die folgenden Bewertungen beziehen sich auf den jeweiligen Fehler im Vergleich der Spielbilder aus Runde 2 mit dem Cycles-Modell aus Runde 7. Licht, Gelände und Hintergrund sind nur angenähert. Die drei Spielbilder für den direkten Vergleich in der Engine stehen noch aus.
+
+## Fünf Stellen je Nahbild
+
+Ausgangsbilder unter `.cache/bilder/dorf/r2/`, Zielausschnitte z1 bis z3 unter `.cache/bilder/dorf/r1/`. Lokale Bildpaare unter `.cache/bilder/D1635/1684/`. Die Dateinamen unterscheiden die Renderer.
+
+| Bild | Stelle in Runde 2 | Befund in Cycles, Runde 7 |
+|---|---|---|
+| nah-tor | T1 · Glatte Streifen, Rost hängt als weicher Balken im Metall. | **teilweise** · Sicken und durchgehende Endleiste sind lesbar. Rost an Nieten und Schnittkanten ist bei 900 px schwach. |
+| | T2 · Der dicke dunkle Rahmen verschluckt Schiene, Sturz und Schwelle. | **behoben** · Sturz, zurückgesetzte Führung und abgesetzte Schwelle sind getrennt erkennbar. |
+| | T3 · Die Bank leuchtet als ganzer Block, der Werkzeugplatz bleibt leer. | **teilweise** · Die Lampe beleuchtet die Arbeitsplatte, im Regal stehen Kisten. Die Werkzeuge sind aus der Frontansicht schwer auseinanderzuhalten. |
+| | T4 · Am Sturz erscheint ein runder Fleck ohne Bruchkante, der Riss steht für sich. | **teilweise** · Risse setzen an Ecken an, die Ausbruchkante wirft Schatten. Der große Ausbruch links bleibt zu gezackt. |
+| | T5 · Die Wiese endet scharf an der Wand. Weg und Beet wirken unbenutzt. | **teilweise** · Spur mit Kies, Sockelgras, Draht und zwei Blattformen sind sichtbar. Das Beet bleibt regelmäßig, der Geländevergleich ist auf den Prüfboden begrenzt. |
+| nah-fenster | F1 · Breiter flacher Rahmen ohne Griff und Dichtprofil. | **behoben** · Flügel, schmaler dunkler Falz, Griff und zurückgesetzte Scheiben sind zu unterscheiden. |
+| | F2 · Graues Glas mit einem schwebend wirkenden Querbalken dahinter. | **teilweise** · Zwei bepflanzte Töpfe stehen auf der Innenbank. Die Scheiben spiegeln nur schwach. |
+| | F3 · Fensterbank und Wand bleiben auch an den Abtropfpunkten sauber. | **behoben** · Gesetztes Gefälle nach außen, Schatten unter der Kante und dunkler Ablauf an der rechten Ecke. |
+| | F4 · Fünf parallele Bretter zeigen senkrechte Maserung und keine Befestigung. | **behoben** · Die Bretter liegen unterschiedlich schräg. Fasern laufen längs, Nägel sitzen vor den Anschlaghölzern. |
+| | F5 · Kantiges Fallrohr, kaum Wasserspuren an den Schellen und am Sockel. | **teilweise** · Im Seitenbild mündet der Bogen im Fass. Feuchte an der Wand ist ausgeprägter als an den einzelnen Schellen. |
+| nah-dach | D1 · Gleichfarbiges Pfannenraster mit schwarzen Linien. | **teilweise** · Unterschiedliche Pfannen, Überdeckung und Flechtenfarbe in den Fugen. Die Reihen bleiben regelmäßig. |
+| | D2 · Am First und seitlichen Rand fehlt ein lesbarer Abschluss. | **teilweise** · Firstkappen, Klammern und Ortgang sind vorhanden, frontal bleibt der Abschluss schmal. |
+| | D3 · Das helle Blech hat orange Streifen und keine sichtbaren Schrauben. | **teilweise** · Zwei überdeckte Bahnen mit Rost ab Schraublöchern. Einzelne Köpfe sind im Dachbild kaum auflösbar. |
+| | D4 · Die zwei Module wirken aufgelegt, ein Anschluss fehlt. | **teilweise** · Rahmen und Abstand zum Dach sind zu sehen. Das Kabel unter dem Rahmen ist in dieser Ansicht verdeckt. |
+| | D5 · Unter der Rinne liegt ein schwarzer Streifen ohne erkennbare Tragkonstruktion. | **behoben** · Das zusätzliche Seitenbild zeigt Sparrenköpfe, Rinne, Halter und den Anschluss des Fallrohrs. |
+
+## Bildprüfung und Korrekturen
+
+Ein Aufruf je Runde nach dem Export, keine parallelen Blender-Prozesse. Der erste Start in der Sandbox brach nach `ArchWarn: ARCH_CACHE_LINE_SIZE != Arch_ObtainCacheLineSize()` mit `Writing: …/blender.crash.txt` ab. Die Ursache ist daraus nicht ableitbar. Der freigegebene lokale Offline-Lauf funktionierte. Blender 5.2.0, Cycles auf der CPU, 900 × 600, vier Samples, Entrauschung, Zeitlimit 65 s je Bild. Die drei Kameras aus `.cache/dorfbild.mjs` verwenden den vertikalen Spielwinkel 55°. Beleuchtung als Setzung mit warmem Sonnenlicht und kühlem Himmelslicht. Keine Nachbarhäuser oder Bäume im Export.
+
+| Lauf unter `.cache/muster/` | Fünf auffällige Punkte und Folgeänderung |
+|---|---|
+| r3 | Wiederholte Putzausbrüche, braunes Tor, dunkle Bank, milchiges Fenster, glattes Flickblech. Grundputz gemischt, Stahlton und Lampe geändert, Glas dünner getönt und Befestigungen ergänzt. Der Hof fehlte noch. |
+| r4 | Dunkle paarige Putzflecken, zu blaues Metall, schwarze Brettzwischenräume, senkrechte Einzelranken, Schatten unter der Wegspur auf der ebenen Prüfplatte. Neue Bruchkonturen, neutralerer Stahl, Brettlage und Seitentriebe, Geländeprobe aus der Spielwelt. |
+| r5 | Gerade Kante des großen Schadens, ähnliche Schäden auf beiden Seiten, schwache Bankabläufe, helle Moospunkte, Holzstoß abgeschnitten. Veränderte Bruchränder, eine Leckspur, geänderte Feuchte und Moosfarbe, zusätzliche Kamera schräg von links. |
+| r6 | Glatte Holzscheiben, fehlender Rindensaum, fehlende Trocknungsrisse, freier Streifen am Lager, wenig Farbwechsel im Stirnholz. Ringprofil, dunkler Rand, Riss, einzelne Grasbüschel und vier Holzfarbtöne ergänzt. |
+| r7 | Priorität für die Spielprüfung haben der gezackte Putzrand, schwache Reflexe, der dunkle Werkraum, gleichmäßige Pfannenreihen und der Übergang vom Beet zum Gelände. Details je Stelle oben. |
+
+```sh
+node --import tsx tools/musterexport.ts neuer-lauf
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --offline-mode -P tools/musterblick.py -- neuer-lauf
+```
+
+Der Export enthält das Haus mit den gepackten Modellen, Texturen in PNG und Instanzlagen. Die Lichtquelle und der Ausschnitt des tatsächlichen Höhenfeldes kommen für Blender getrennt aus `licht.json` und `boden.json`. Das Spiel lädt nur die WebP-Karten und das gepackte Zubehör. Der 53-MB-Prüfexport bleibt in `.cache/muster/r7/halle.glb`.
+
+## Bau, Grenzen und Prüfung
+
+Der Hausgenerator liefert die Torachse, Schwelle und unveränderte Fernfassung. Die örtlichen Maße der zehn Fenster und des Wandrings stammen aus dem Aufmaß von 1684. Die schiefe Achse des Deckfeldes wich um 4,65° von der Torwand ab. Die neue Dachachse verläuft parallel zur Wand, mit gerundet 5,64 m Firsthöhe über der Schwelle, 5,735 m Lauf und 1,76 m Fall. Sonstige Profilmaße, Verwitterung, Werkstatt und Pflanzen sind Setzungen. Für Putz, Unterputz und Sockel gelten 3,2 / 2,1 / 2,8 m pro Karte mit großräumig verschobenen UVs und ortsabhängiger Abdunklung. Quellen und Lizenzen in [HERKUNFT](../assets/HERKUNFT.md).
+
+Die Rinne fällt mit 3 mm/m zum Ablauf. Das Fass hat 86 mm Freibord, das Beet 1,80 × 0,65 m. Der Holzstoß nutzt die Berührungskreise der benachbarten Scheite. Die kantige Rinde greift stellenweise in den Nachbarn. Wasser, Feuchte, Pflanzen und Stapel sind statisch. Es gibt keine Berechnung von Abfluss, Traglast oder Wuchs. Das Licht an der Werkbank ist als Punktlicht mit 4,8 cd und 1,62 m Reichweite angesetzt. Es wirft im Spiel aus Kostengründen keine eigenen Schatten. Das Tor bleibt im Spiel gesperrt. Hofteile sind Sichtgeometrie, damit die vorhandenen Kollisionen und Wege unverändert bleiben.
+
+Die Nahfassung wird bei Annäherung ab 66 m geladen und bei 42 m eingeschaltet. Beim Weggehen wechselt sie bei 45 m auf den bisherigen Grundkörper zurück. Das ist ein harter Wechsel. Nur das Œntal mit `dorfheute=1` erreicht diese Auswahl. Die bisherigen Talanteile aus Runde 2 bleiben gleich.
+
+| Statische Prüfung | Runde 2 | Runde 7 |
+|---|---:|---:|
+| Dreiecke des isolierten Hauses in Tornähe | 56.498 | 245.549 |
+| Netze für diesen Aufbau vor Sichtprüfung und Schattenpässen | 6 einschließlich gemeinsamer Instanzpuffer | 137 |
+| Fotokarten neu | – | 3.707.854 Byte |
+| Modellpaket neu | – | 1.938.248 Byte |
+
+Runde 2 errechnet aus der Hauskachel mit 2.334 Dreiecken, 1.606 Pfannen zu 32 Dreiecken und 2.772 Dreiecken der vier Zubehörformen. Runde 7 aus [musterhaus.test.ts](../tests/musterhaus.test.ts). Der Test lädt das Modell nach derselben Meshopt-Kompression wie der Produktionsbau. Er gleicht alle Dreiecksschwerpunkte samt Instanzmatrizen der 6.732 Teile mit den sichtbaren Puffern ab und prüft Kontaktketten über Dreiecke zum Gelände mit 1 mm Toleranz. Er erkennt keine Verdeckung einzelner Pixel und keine losen Teilflächen innerhalb eines zusammengefassten Scannetzes. Zeichenaufrufe und Bildzeiten vorher und nachher, Kamerafahrt, Sicht im Kampf und die Abnahme des Spielbilds bleiben bei der Leitung. Zielwert für diese Runde ist höchstens 2 ms mehr Bildzeit.
+
+Geändert wurden `src/scenes/Muster*`, `RegionsSzene.tsx`, `content/dorfheute.json`, `src/data/schema.ts`, `tools/muster*`, `tests/musterhaus.test.ts`, `package.json`, `vite.config.ts`, die Register, Herkunft, Fotokarten und das Modellpaket. Keine neue Änderung an Straßen oder anderen Häusern.
+
+Die Halle verwendet im Nahbereich 1.582 Pfannen, 38 Firstkappen, 38 Sparren, zwei überlappende Reparaturbleche, 42 Blechschrauben und 49 unterschiedlich dicke Holzabschnitte. Der gemessene Rohrquerschnitt des Scans wurde auf die Halle skaliert. Rinnenschale und Bögen sind passend zum Gefälle gebaut. Die offenen Bereiche am Fenster und hinter dem Tor sind Nischen. Das Haus hat keinen vollständig begehbaren Innenraum.
+
+## Archiv der zweiten Runde
+
+## Die zehn größten Abweichungen vor dem Umbau
+
+Vergleich von `.cache/bilder/dorf/r1/ort-0.png` mit [Flos Zielbild](bilder/zielbild/d1621-dorf.png) und den Ausschnitten z1 bis z5.
+
+| Nr. | Bildbefund am 27.12.2026 | Stand |
+|---|---|---|
+| 1 | Die Hallenwand zeigt wiederkehrende Steinlagen und dunkle Flecken. Im Ziel liegen wenige Ausbesserungen und Risse auf ruhigem Putz. | **teilweise** · Neuer Putz ohne Steinfarbe und Steinrelief, Schmutz an Sockel und Rohr, Risse am Sturz. Häufigkeit der Flecken im Bild offen. |
+| 2 | Der Dachrand ist eine gerade Platte. Gewölbte, überdeckte Pfannen und Moosfugen fehlen im Umriss. | **behoben** · Zwei Deckfelder an 1684. Die erste Reihe greift über die nächste. Moos nur als Färbung am Falz. |
+| 3 | Auf der vorderen Dachhälfte fehlen der rostige Wellblechflicken und zwei gerahmte Solarmodule. | **behoben** · Der Test findet das gewellte Rostblech und beide Module auf der Torseite. Tragleisten ersetzen dort die Pfannen. |
+| 4 | An der Traufe fehlen Rinne, Halter, gekröpftes Rohr und blaues Fass. | **behoben** · Halbrinne, Bandeisen und Rohr. Rohrmündung am Testhaus innerhalb des Fassrandes. |
+| 5 | Im schwarzen Fenster fehlen Laibung, breite Flügel, Reflex und Innenraum. Daneben fehlt das vernagelte Fenster. | **teilweise** · Flügel, Bank und Scheibe in 21 cm Tiefe, zweite Öffnung mit Brettern. Der Raum hinter Glas und der Himmel sind angenähert. |
+| 6 | Das Tor verschwindet im Schatten. Die Werkbank steht im Schwarz, Boden, Rückwand, Regal und Arbeitslicht fehlen. | **teilweise** · Halb geöffnetes Sektionaltor mit Schienen, eingerichtete Raumnische mit Boden, Rückwand und Leuchte. Beleuchtung am M1 offen. |
+| 7 | Die Halle steht ohne Holzstoß und eingefasstes Gemüsebeet auf kahlem Boden. | **behoben** · Der Test findet 57 Scheite und das Beet trotz Straßen- und Gebäudeprüfung. |
+| 8 | Der helle Wohnblock gegenüber hat weder Balkone noch sichtbaren Dachbruch oder überhängende Ranken. | **teilweise** · Balkone, Dachloch, Schüssel und 3.599 Blattinstanzen an 1709. Farbe und Deckung aus der Spielkamera offen. |
+| 9 | Links fehlt das ausgeschlachtete Auto. Die Fahrbahn wirkt zusammenhängend und die Ränder sind kahl. | **teilweise** · Wrack an der Zufahrt, Schollen und bewachsene Fugen. Die Straßenoberfläche behält ihre Trittfläche. |
+| 10 | Vom linken Dach zieht ein dunkler Balken quer durch den Himmel. | **behoben** · Acht Prüfstrahlen sind frei, der Kontrollstrahl trifft die Untersicht. Der Kamerabogen ist angenähert. |
+
+**Behoben** bezeichnet den im Generator oder am konkreten Haus geprüften Fehler. Die visuelle Abnahme aller zehn Punkte einschließlich des Vergleichs mit z1 steht aus. Die bereitgestellten Bilder zeigen ausschließlich den Stand vor dieser Runde.
+
+## Ursachen vor der Änderung
+
+Der Test `tests/dorfmuster.test.ts` lief zuerst gegen Runde 1 mit denselben Welt- und Straßendaten. Die Toröffnung von Garage 1684 liegt bei (703,156 / −666,378) m. Die Garage und der Wohnblock 1709 liegen im bisherigen 90-m-Radius. Der Schalter erreicht den Generator. Der Test fiel mit **0 statt 2 Modulen** durch. Mit Straßenprobe gab es kein Fass und kein Beet. Ohne Straßenprobe lag das Fass an der Rückwand. Die Auswahl bewertete den Torzugang nicht. Der Solarwurf 0,26056 lag knapp über 0,26, der Flickenwurf 0,92797 über 0,64. Holz und Beet verlangten ein Wohnhaus. Der Torraum benutzte die abgedunkelte Ruinenfarbe. Der normale Weltstart hatte den Parallaxenraum hinter den Scheiben ausgeschaltet. Auf Putz wirkten immer noch Steinrelief und Ausbruchmaske.
+
+Haus 1709 lag trotz seiner Größe vollständig in der Pflegestufe 0. Der Test fand 0 Blätter. Balkone waren nur an der Türwand gegenüber möglich. Die Winkelbauweise übersprang den Dachbruch. Am linken Haus 1716 traf der rechnerische Strahlschnitt die Unterseite der Winkelrinne, 14 cm unter der Traufe.
+
+Die Zufahrt war für Autowracks gesperrt. Zudem schloss der alte Abstand von 30 m zu allen Orten das Materiallager aus. Am Asphalt verschwanden feine Risse mit wachsender Pixelfläche. Der neue Filter hält auch breitere erdige Fugen vor. Die Proben betreffen die OSM-Wege 33288843 und 1421212162.
+
+## Umsetzung und Annahmen
+
+Die Maße sind Setzungen für die Darstellung, soweit sie nicht aus dem Grundriss, LoD2, [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md), [Bauwelt](design/BRACHLAND_Bauwelt_v1.md) oder den [Maßreferenzen](../content/massstab.json) stammen. Auswahl und Werte stehen in [dorfheute.json](../content/dorfheute.json). Die Hausnummern sind Indizes für die Tests. Die Spielregeln verwenden Hausdaten und Seed.
+
+**A · Werkstatt.** Genutzte moderne Einzelgaragen ab 9 × 5 m erhalten Vorrang für die Ausstattung. Die vorhandene Torachse bestimmt die Hofseite. Die Halle behält ihr 2,60 m breites Tor. Wo Platz bleibt, kommt neben dem Fenster eine vernagelte Öffnung hinzu. Die äußere Flügelkante liegt mindestens 13,2 cm hinter der Wand. Die Werkstatt ist eine 1,42 m tiefe Nische. Der Lauf durch das Tor bleibt gesperrt. Licht an Bank und Wand ist eine Materialnäherung für indirektes Licht, mit Kontaktabdunklung an Boden, Traufe und Bank. Die Leuchte wirft keinen dynamischen Schatten. Die Reflexion nähert den Himmel an, hinter intaktem Glas liegt der vorhandene Parallaxenraum mit Leinen und Möbeln. Hinter fehlendem Glas sitzen räumliche Wände.
+
+Die Betonpfannen haben rund 30 cm Deckbreite, 34 cm Reihenschritt und 6,2 cm Übergriff. Das Blech liegt auf drei Leisten über der Schalung. Zwei Schienen mit Haken tragen die Module. Die Rinne hat 7,5 cm Radius. Das blaue Fass ist oben offen, das Rohr endet 5 cm unter dem Rand. Das Gefälle innerhalb der Rinne, Wassertransport und Traglasten werden nicht simuliert. Fass, Holzunterstand und Beet benutzen Geländeproben. Bei zu großer Neigung oder belegter Stellfläche entfällt eine Gruppe. Das ist eine statische Aufstellprobe. Die Tests decken einzelne Anschlüsse und Standorte ab, keine lückenlose Prüfung aller Kontaktflächen.
+
+**B · Wohnblock und Wuchs.** Als Ausnahme zur Pflegezone gelten unbesetzte Mehrgeschosser ab 780 m² und 25 m Abstand zu Bewohnern, sofern Typ und Nutzung passen. Das ist eine Annahme aus z4. Am Winkelbau öffnet der Generator Dachhaut und Untersicht im selben Feld. Restholz setzt am Tragwerk an. An langen Südwänden sitzen 1,08 m auskragende Balkone. Efeu und Wein laufen über Stängel mit einzelnen Blättern. Jungwuchs aus Birke, Esche und Holunder erhält Halt im Boden oder in einer Humustasche. Feuchte, Lichtplatz und Wuchshöhen sind Näherungen. Der Test für 1057 sucht Laub an der Türwand, der für 1709 prüft auch den freien Dachbruch.
+
+**C · Straße und Wrack.** Die Fahrspur bleibt im 150-m-Bereich frei, außerhalb nehmen Aufbruch und Bewuchs zu. Eine Zufahrt ohne Belagsangabe ab 3,8 m Breite gilt für die Darstellung als ehemals gebunden. Fugen und Schollen ändern die Oberfläche optisch. Die vorhandenen Pkw nutzen das Kleinwagenmodell aus dem Bestand. Bei der Werkstatt liegt das zusätzliche Gerippe ungefähr bei (680,05 / −677,73) m neben der Straße. Annahme für ausgeschlachtete Teileträger an Zufahrten sind mindestens zwei Nutzungsorte im Umkreis von 38 m, 12 m Mindestabstand zu diesen Orten zuzüglich Fahrzeugradius und 52 m zum nächsten Wagen. Die Schweller folgen dem Gelände. Damit die bisherigen Kollisionskreise und Wege erhalten bleiben, ist das zusätzliche Gerippe durchquerbar. Die vorhandenen massiven Wagen behalten ihre Sperren.
+
+**D · Tal.** Der Generator schätzt die Epoche aus OSM-Art, Abmessungen, Dach und Seed. Die Steckbriefe haben Vorrang. Von 115 bis 150 m werden mit 36 % Wahrscheinlichkeit weitere Häuser aufgegeben. Außerhalb entfallen vor der Ruinenprüfung 22 % auf verlassen und 78 % auf verfallen. Sondermodelle, Kirchen und eigene Fassadenprofile behalten Ausnahmen. Einzelpfannen sind auf geeignete ebene Felder begrenzt. Komplexe amtliche Dächer, Walm- und Flachdächer erhalten keinen pauschalen Pfannenüberzug. Pfannen blenden über 21–34 m, instanziertes Zubehör und Pflanzen über 62–82 m aus. Die Fensterprofile nutzen die Nahstufen der Hauskacheln. Bei erschöpften Instanzpuffern können Gruppen entfallen. Sichtbare Übergänge, Kampfsicht und Bewegung müssen im Spiel geprüft werden.
+
+## Bestand und Prüfgrenzen
+
+[Bestandstest](../tests/dorfheute.test.ts) im Œntal, je 2.019 gezeichnete Hauptkörper. Anteile sind gerundet. Die mittlere Spalte stammt aus dem ersten Arbeitsstand.
+
+| Zustand | Schalter aus | Runde 1 an | Runde 2 an |
+|---|---:|---:|---:|
+| 0 gepflegt | 25 (1,24 %) | 205 (10,15 %) | 203 (10,05 %) |
+| 1 verlassen | 766 (37,94 %) | 412 (20,41 %) | 411 (20,36 %) |
+| 2 verfallen | 1.081 (53,54 %) | 1.265 (62,65 %) | 1.268 (62,80 %) |
+| 3 Ruine | 147 (7,28 %) | 137 (6,79 %) | 137 (6,79 %) |
+
+Alle zuvor erfassten Tür- und Toröffnungen stimmen mit Schalter in Position, Ausrichtung, Breite, Schwelle und Sturz überein. Haus 509 nutzte für die Füllungen seiner ausgebauten Tür noch das dunkle Referenzholz. [Ortsprobe](../tests/dorfmuster.test.ts) für 1057, 1103, 509 und 1871 prüft Türblatt, Putzfarben vor Beleuchtung und Laibungen. Talweit prüft der Bestandstest bei den generierten Dorfhäusern Dach-, Wand- und Sockelfarben vor der Beleuchtung. 1.873 Häuser haben auswertbare Putzflächen. Keine Überschreitung der gesetzten Schwellen in linearem RGB. Für Blau gilt B > 1,12 R und B > 1,10 G, für Rosa R > 1,35 G und B > 1,10 G. Für Grün gilt G > 0,15 und G > 1,22 R und G > 1,2 B. Der Türtest im Tal sucht je Haus mit Eingang mindestens ein Türblatt oder Tor. Die frühere grüne Dachkante wird im Material begrenzt. Ob Blau, Rosa, leuchtende Bänder und schwarze Durchgänge in jeder Ansicht verschwunden sind, bleibt **offen**.
+
+| M1 bei gleicher Kamera und Ladezeit | Aus | An |
+|---|---|---|
+| Bildzeit in ms | nicht gemessen | damals nicht gemessen, aktuelle Grenze siehe Runde 6 |
+| Dreiecke pro Bild | nicht gemessen | nicht gemessen |
+| Zeichenaufrufe pro Bild | nicht gemessen | nicht gemessen |
+
+Kein Browser- oder GPU-Lauf in dieser Arbeitskopie. Bildpaare, Bewegungsprüfung und Messung liegen bei der Leitung. Ohne Schalter bleiben die bisherigen Generatorpfade aktiv. Bildgleichheit und Laufzeit ohne Schalter sind nicht gemessen.
+
+## Im Spiel prüfen
+
+[ort-0 mit Musterhaus](http://127.0.0.1:4200/?region=oental&absetzen=696.3,-656.8,0&zeit=.4&dorfheute=1) bei 1536 × 1024, jeweils fünf Sekunden nach Anzeige der Ladezeit. Für die Gegenprobe `&dorfheute=1` weglassen und neu laden. Weitere Werte für `absetzen` sind `1486,-702,60` (ort-1), `1346.55,420.43,-65.6` (ort-2) und `362,-485,-71` (ort-3). WASD zum Gehen, Q/E zum Drehen, T/G für die Blickhöhe, F3 für Messwerte.
+
+| Nahprobe | Zusatz zur Adresse von ort-0 |
+|---|---|
+| Tor | `&kamera=699.4,60.9,-662.3,703.2,60.4,-666.4` |
+| Fenster | `&kamera=698.4,60.9,-666,700.8,60.8,-668.55` |
+| Dach | `&kamera=697.7,63.4,-660.5,704.2,62.9,-667.5` |
+| Wohnblock | `&kamera=688,60.8,-680,684,61.5,-705` |
+
+## Technische Prüfungen
+
+TypeScript mit `npx tsc --noEmit`, die fünf Dorftests, `winkeldach`, `hausfront`, `hauszugang`, `hausausbau`, `hausindex`, `hauskacheln`, `haustuerstandort`, `hausspar`, `strassenwuchs`, `strassenquerschnitt` und `siedlungsreste`. Beim letzten Test lag der Vite-Cache im Arbeitsordner. Die Sandbox blockierte Vites WebSocket auf Port 24678. Die lokalen Modell- und Standortprüfungen liefen für alle drei Regionen durch. Der Hausshader wurde mit Platzhaltertexturen als Quelltext zusammengesetzt, die GPU-Kompilierung ist offen. Der strenge Indexlauf meldet 0 harte Befunde und 29 Warnungen zu Aktualität, Navigation und Routing. Das Ledger enthält keine doppelten IDs.
+
+## Geänderte Bereiche des gemeinsamen Arbeitsstands
+
+- Daten und Prüfung in `content/dorfheute.json`, `src/data/schema.ts`, `tools/validate.ts` und `tools/spielwelt.ts`.
+- Hausbau in `src/world/terrain.ts`, `hausmaterial.ts`, `winkeldach.ts`, `winkeldetail.ts`, `dorfheute.ts`, `dorfteil.ts`, `dorfdeckung.ts`, `dorfwand.ts`, `dorfwuchs.ts` und `dorfzubehoer.ts`. Darstellung in `src/scenes/RegionsSzene.tsx`, `Dorfteile.tsx` und `Dorfpfannen.ts`.
+- Straße in `src/world/baender.ts`, `bandmaterial.ts`, `strassenbrache.ts`, `strassenbewuchs.ts`, `strassenwuchs.ts`, `strassenfahrzeug.ts`, `strassenkulisse.ts`, `siedlungsreste.ts` und `restmodelle.ts`.
+- Fünf Dorftests und `tests/winkeldach.test.ts`, `package.json`, Register in content, src, tests und docs sowie die gemeinsame Ledgerzeile D1635.

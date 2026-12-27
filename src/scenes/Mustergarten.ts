@@ -1,0 +1,385 @@
+/** D1635 · Werkstatthof ab Torachse. Maße in Metern, Abstände und Arten als Setzung. */
+import * as T from 'three';
+import daten from '../../content/dorfheute.json';
+import { mulberry } from '../world/wandschaden.js';
+import type { Musterbau, Punkt } from './Musterbau.js';
+
+const {sin,cos,PI}=Math;
+const lage=(p:Punkt,mass:Punkt,y=0,z=0,x=0)=>new T.Matrix4().compose(new T.Vector3(...p),
+  new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ')),new T.Vector3(...mass));
+
+/** Dunkler Rindensaum und radialer Trockenriss an der Schnittfläche.
+ * Nur die inneren Ringe schwanken, der Außenrand folgt dem Stammprofil. */
+function stirnholz() {
+  const pos:number[]=[.11,-.04,0], uv:number[]=[.35,.35], ton:number[]=[.72,.59,.43], index:number[]=[];
+  let start=0;
+  for(const [r,f] of [[.53,.94],[.88,1],[.94,.24],[1,.12]]) {
+    const k=pos.length/3;
+    for(let i=0;i<10;i++){
+      const a=i*PI/5+PI/2, d=r+(1-r)*.09*sin(7*a+.3);
+      pos.push(d*cos(a),d*sin(a),0);
+      uv.push(.36+.245*d*cos(a),.51+.16*d*sin(a));
+      const licht=f*(.94+.06*sin(i*13.47));
+      ton.push(licht,licht,licht);
+      const j=(i+1)%10;
+      if(start===0) index.push(0,k+i,k+j);
+      else index.push(start+i,k+i,k+j,start+i,k+j,start+j);
+    }
+    start=k;
+  }
+  const k=pos.length/3;
+  pos.push(.11,-.04,0,.54,.24,.0007,.52,.31,.0007,.72,.48,0);
+  uv.push(.35,.35,.47,.41,.47,.4,.52,.45);
+  for(let i=0;i<4;i++)ton.push(.09,.07,.05);
+  index.push(k,k+1,k+2,k+1,k+3,k+2);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setAttribute('color',new T.Float32BufferAttribute(ton,3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Der nächste Stamm berührt die beiden darunter. Schnittpunkt der Kreise
+ * um beide Mittelpunkte mit der Summe der jeweiligen Radien. */
+function holzstoss(b:Musterbau,w:()=>number) {
+  const x=-7.20,z=-.17;
+  const holz=b.material('holz','#ccab82');
+  const y=Math.min(...[-1,0,1].flatMap(a=>[-.27,.27].map(v=>b.boden(x+a,z+v))));
+  b.brett('Lagerholz',[x,y+.055,z],[1.94,.115,.59],holz,.007);
+  for(const a of [-1,1]){
+    const u=a*.91, unten=1.427+u*Math.tan(.142)-.0345/cos(.142);
+    // Die Pfette überbrückt die beiden Stützen und trägt alle sechs Dachbretter.
+    b.brett('Lagerpfette',[x+u,y+unten-.041,z],[.092,.084,.752],holz,.006,[0,0,.142]);
+    const h=unten-.192;
+    for(const v of [-1,1]){
+      b.brett('Holzstütze',[x+u,y+.11+h/2,z+v*.25],[.085,h,.084],holz,.007);
+      b.stab('Kopfband',[x+u,y+unten-.34,z+v*.25],[x+a*.61,y+unten-.043*a,z+v*.25],.036,'#604633');
+    }
+  }
+  for(let i=0;i<6;i++) b.brett('Schutzdach',[x,y+1.427,z+(i-2.5)*.136],
+    [2.088,.069,.136],b.material('holz',i%2?'#8f7455':'#756047'),.006,[0,0,.142]);
+  const rinde=new T.CylinderGeometry(1,1,1,10,1,true).rotateX(PI/2);
+  const schnitt=stirnholz();
+  const palette=['#ffedc5','#f8d59b','#fff7db','#f0c992'].map(farbe=>{
+    // Helles Splintholz am frischen Schnitt. Die dunkle Längsfaser der
+    // Holzkarte nur schwach einmischen. Rinde und Risse bleiben Eckfarben.
+    const m=b.material('holz',farbe).clone();
+    m.customProgramCacheKey=()=>'Hirnholz1684';
+    m.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        vec3 holz = texture2D(map,vMapUv).rgb;
+        // Das Splintholz am frischen Schnitt ist heller als die Rinde.
+        vec2 radial = (vMapUv-vec2(.36,.51))/vec2(.245,.16);
+        float ring = length(radial) * 55. + 2. * holz.r;
+        float spaetholz = smoothstep(.57,1.,sin(ring)) * (1.-smoothstep(.4,2.,fwidth(ring)));
+        diffuseColor.rgb *= mix(vec3(.86,.82,.74),holz,.15) * (1.-.23*spaetholz);
+      `);
+    };
+    m.vertexColors=true;
+    return m;
+  });
+  let reihe:{u:number;v:number;r:number}[]=[];
+  for(let i=0;i<10;i++){
+    const r=.076+w()*.019;
+    const a=reihe.at(-1);
+    reihe.push({u:a?a.u+a.r+r:-.866+r,v:.112+r,r});
+  }
+  for(let j=0;j<7;j++){
+    for(const {u,v,r} of reihe) {
+      // Der Inkreis jedes kantigen Scheits liegt auf seinen Nachbarn.
+      const radius=r/cos(PI/10);
+      const t=.43+.075*w(),winkel=w()*PI;
+      const ort:Punkt=[x+u,y+v,z+.016];
+      b.teil('Scheitrinde',rinde,b.material('holz',w()<.5?'#6c5034':'#584226'),lage(ort,[radius,radius,t],0,winkel));
+      for(const s of [-1,1]) {
+        const ende:Punkt=[x+u,y+v,ort[2]+s*t/2];
+        b.teil('Stirnholz',schnitt,palette[Math.floor(4*w())],lage(ende,[radius,radius,1],s<0?PI:0,s*winkel));
+      }
+    }
+    reihe=reihe.slice(1).map((a,i)=>{
+      const l=reihe[i],r=.073+w()*.023,dx=a.u-l.u,dy=a.v-l.v,d=Math.hypot(dx,dy);
+      const q=((r+l.r)**2-(r+a.r)**2+d*d)/(2*d),h=Math.sqrt((r+l.r)**2-q*q);
+      return {u:l.u+(dx*q-dy*h)/d,v:l.v+(dy*q+dx*h)/d,r};
+    });
+  }
+}
+
+/** Außenblätter hängen über, der hellere Mittelnerv bleibt aufgerichtet. */
+function blattform(schmal:boolean) {
+  const g=new T.BufferGeometry(),werte:number[]=[],index:number[]=[],ton:number[]=[];
+  const n=schmal?4:9;
+  for(let i=0;i<=n;i++){
+    const t=i/n,h=t*(2.18-1.34*t),r=.017+.5*Math.pow(sin(PI*t),schmal?.53:.74);
+    for(const s of [-1,0,1]){
+      const rand=schmal?1:1+.16*sin(4*i+s);
+      werte.push(s*r*rand,h-(schmal?.014:.14)*Math.abs(s)*r,t*t+.054*r*s);
+      const f=(.28+.72*Math.sqrt(t))*(s===0?1.26:rand*.86);
+      ton.push(f,f,f*.87);
+    }
+    const k=i*3;
+    if(i>0) for(const j of [k,k+1])index.push(j-3,j,j-2,j,j+1,j-2);
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(werte,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(ton,3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+const mitte=(z:number)=>-.23*z*z;
+const halbeSpur=(z:number)=>1.28-.107*z+.083*sin(4*z)-.37*T.MathUtils.smoothstep(z,.35,1.52);
+
+/** Abrieb in der Tormitte, humoser Rand. Höhen folgen dem Dreiecksnetz des Geländes. */
+function spur(b:Musterbau,w:()=>number){
+  const pos:number[]=[],farbe:number[]=[],uv:number[]=[],index:number[]=[];
+  for(let j=0;j<=36;j++) for(let i=0;i<=24;i++) {
+    const z=.106+.094*j,u=(i-12)/12;
+    const x=mitte(z)+u*halbeSpur(z)+.032*(w()-.5);
+    // Nach dem breiten Vortritt zwei ineinanderlaufende Schrittfolgen.
+    const versatz=x-mitte(z)-.083*sin(5*z);
+    const tritt=Math.exp(-((Math.abs(versatz)-.147)**2)/.074);
+    const rand=Math.min(1,(1-Math.abs(u))*(1.7+w()),(36-j)*.16);
+    const ton=.48+.68*tritt+.16*w()+.13*sin(5*x+z*2);
+    pos.push(x,b.boden(x,z)+.005-(1-rand)**3*.008,z);
+    uv.push(x/1.12+.05*sin(3*z),z/1.18+.04*cos(3*x));
+    farbe.push(ton,ton*(.82+.08*tritt),ton*(.62+.19*tritt),rand);
+    const k=j*25+i;
+    if(i*j)index.push(k-26,k-1,k,k-26,k,k-25);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setAttribute('color',new T.Float32BufferAttribute(farbe,4));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const erde=b.material('beton','#f5e6cf').clone();
+  erde.vertexColors=true;erde.transparent=true;erde.depthWrite=false;
+  b.teil('Torspur',geo,erde);
+  // Angeschwemmte Erde am Fuß des Putzes. Die Außenkante taucht ins Gelände ein.
+  for(const [von,bis] of [[-6.07,-1.31],[1.31,6.07]]) {
+    const pos:number[]=[],uv:number[]=[],farbe:number[]=[],index:number[]=[];
+    for(let i=0;i<=80;i++) {
+      const x=von+(bis-von)*i/80, breite=.16+.045*sin(x*5)+.036*cos(x*14);
+      const rand=Math.min(1,i*.5,(80-i)*.5);
+      const ende=Math.min(.257,.074+breite*rand,.093+Math.abs(x+5.584)**2);
+      for(const [j,z] of [.03,.069,ende].entries()) {
+        const ton=.49+j*.23;
+        pos.push(x,b.boden(x,z)+[.026,.018,-.015][j]*(.8+.2*sin(x*17)),z);
+        uv.push(x/1.63,z/1.8);
+        farbe.push(ton,ton*.73,ton*.51,j===2?0:rand);
+        const k=i*3+j;
+        if(i*j)index.push(k-4,k-3,k,k-4,k,k-1);
+      }
+    }
+    const rand=new T.BufferGeometry();
+    rand.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    rand.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    rand.setAttribute('color',new T.Float32BufferAttribute(farbe,4));
+    rand.setIndex(index);
+    rand.computeVertexNormals();
+    b.teil('Erdrand',rand,erde);
+  }
+  // Schuhe drücken die Mitte fest und schieben groben Kies an den Wegrand.
+  const kies=new T.DodecahedronGeometry(1);
+  const splitter=new T.OctahedronGeometry(1);
+  for(let i=0;i<390;i++){
+    const z=.36+w()*2.99,u=(i%2?1:-1)*1.21*Math.sqrt(w());
+    const x=mitte(z)+u*halbeSpur(z),r=.012+(.015+.034*Math.abs(u))*w()**3;
+    b.teil('Kies',r>.045?kies:splitter,w()<.5?'#baaa8d':'#8c7c63',
+      lage([x,b.boden(x,z)-.001,z],[r,.005+r*(.29+.28*w()),r*(.5+.34*w())],w()*6,.22*w()));
+  }
+}
+
+/** Sieben bogige Halme oder sechs breit ausladende Blätter einer Wegerichrosette.
+ * Jeder Horst teilt einen Wurzelpunkt. Dunkle Blattscheiden im Schatten der Spitze. */
+function horst(w:()=>number,kraut:boolean) {
+  const pos:number[]=[],ton:number[]=[],index:number[]=[];
+  for(let j=0;j<(kraut?6:7);j++){
+    const a=2.4*j+w()*.74, hoch=.52+.53*w(), weit=1.27-hoch*.89;
+    const k=pos.length/3, breite=(kraut?.184:.062)*(.72+.6*w());
+    // Die unterirdische Blattscheide läuft in einen Punkt aus.
+    for(const [t,r] of [[0,0],[.42,kraut?.72:1],[.77,kraut?1:.52],[1,0]]) {
+      const z=weit*t*t,y=hoch*t*(1.78-.9*t);
+      for(const s of r ? [-1,1] : [0]) {
+        const x=s*breite*r, f=.28+.73*t;
+        pos.push(cos(a)*x+sin(a)*z,y+.013*s*r,cos(a)*z-sin(a)*x);
+        ton.push(f*(.82+.24*t),f,.88*f);
+      }
+    }
+    index.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4,k+3,k+5,k+4);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(ton,3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+function saum(b:Musterbau,w:()=>number,laub:T.MeshStandardMaterial[]) {
+  const gruen=new T.MeshStandardMaterial({color:'#a9ad53',vertexColors:true,side:T.DoubleSide});
+  const kraut=gruen.clone();
+  kraut.color.set('#93a64e');
+  const formen=[horst(w,false),horst(w,false),horst(w,true)];
+  const blatt=new T.BufferGeometry();
+  // Gefaltete Spreite. Der Blattstiel steckt im Boden, die Spitze folgt dem Hang.
+  blatt.setAttribute('position',new T.Float32BufferAttribute([
+    0,0,0,-.47,.65,.43,0,.24,.49,.5,.82,.39,.07,.61,1,
+  ],3));
+  blatt.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
+  blatt.computeVertexNormals();
+  const {beetBreite,beetTiefe}=daten.zubehoer;
+  for(let i=0;i<1120;i++) {
+    // Dichte Nester an der Wand und zwischen den Tritten am Rand des Zugangs.
+    const wand=i<435,weg=i>=835;
+    const u=w()*12-6, z=wand?.065+.57*w()**2:.24+w()*2.9;
+    const x=weg?mitte(z)+(i%2?1:-1)*(halbeSpur(z)+.62*w()**2-.15):u;
+    const abstandBeet=Math.max(1.95-x,x-1.95-beetBreite,.28-z,z-.28-beetTiefe);
+    const frei=Math.min(abstandBeet,Math.hypot(x+5.584,z-.399)-.29,z-.04);
+    if(frei<.032)continue;
+    const rand=Math.abs(x-mitte(z))-halbeSpur(z);
+    if(rand<-.17 || (z<.42 && Math.abs(x)<1.4))continue;
+    const y=b.boden(x,z), nest=.5+.24*sin(x*4.77+z*3)+.26*sin(x*2.7-z*6);
+    if(y>.26 || !wand&&!weg&&nest<w()*.7) continue;
+    const art=w()<(weg?.29:.12)?2:i%2;
+    const h=(.088+.21*nest*w()+.13*Math.max(0,1-2*z)*w())*(rand<.09?.48:1);
+    const ausladung=Math.min(.8*h,frei);
+    b.teil(art===2?'Wegerich':'Sockelgras',formen[art],art===2?kraut:gruen,
+      lage([x,y-.009,z],[ausladung,art===2?h*.46:h,ausladung],w()*PI*2));
+    if(w()>.55) continue;
+    const a=w()*PI*2,l=Math.min(.052+.065*w(),frei);
+    const dy=b.boden(x+sin(a)*l,z+cos(a)*l)-y;
+    b.teil('Falllaub',blatt,laub[4+(i%2)],lage([x,y-.003,z],[l*.68,.017,l],a,0,-Math.atan2(dy,l)));
+  }
+}
+
+/** Fünflappiges Efeublatt. Der Stiel beginnt am Spross, die Blattfläche
+ * wölbt sich nach außen. Helle Adern laufen vom Stiel in die Lappen. */
+function efeu() {
+  const pos:number[]=[0,.47,.23,-.025,0,0,.025,0,0],ton:number[]=[1.43,1.26,.96,.53,.48,.31,.53,.48,.31];
+  const index:number[]=[1,2,3];
+  const rand=[[0,.18],[-.18,.08],[-.42,.09],[-.32,.32],[-.55,.55],[-.21,.56],
+    [-.16,.75],[.04,1],[.18,.71],[.21,.55],[.54,.48],[.32,.32],[.38,.11],[.17,.085]];
+  for(const [i,[x,y]] of rand.entries()) {
+    pos.push(x,y,.18+y*.12-Math.abs(x)*.25);
+    const f=i%2?.72:1.04;
+    ton.push(f,f,f*.87);
+    index.push(0,3+(i+1)%rand.length,3+i);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(ton,3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+export function mustergarten(b:Musterbau) {
+  const w=mulberry(daten.muster.saat+12);
+  holzstoss(b,w);
+  spur(b,w);
+  const blatt=blattform(false),halm=blattform(true);
+  // Ältere äußere Lauchblätter knicken unter ihrem eigenen Gewicht ab.
+  const bogen=halm.clone(), spitze=bogen.attributes.position;
+  for(let i=0;i<spitze.count;i++) {
+    const t=Math.floor(i/3)/4;
+    spitze.setY(i,spitze.getY(i)-.49*t**3);
+  }
+  bogen.computeVertexNormals();
+  const laub=['#687634','#829549','#9ca556','#677f3e','#746033','#ad8a4c'].map((color,i)=>
+    new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:.82,vertexColors:i<4}));
+  const {beetBreite:l,beetTiefe:t}=daten.zubehoer,x=1.95+l/2,z=.28+t/2;
+  const y=Math.min(...[-1,1].flatMap(a=>[-1,1].map(s=>b.boden(x+a*l/2,z+s*t/2))));
+  const holz=b.material('holz','#ddbf9a');
+  b.brett('Gartenerde',[x,y+.115,z],[l-.07,.23,t-.07],'#443221',.009);
+  for(const s of [-1,1]){
+    for(const h of [.066,.2]){
+      b.brett('Beetwand',[x,y+h,z+s*(t/2-.02)],[l,.134,.04],holz,.006);
+      b.brett('Beetende',[x+s*(l/2-.02),y+h,z],[t-.08,.134,.04],holz,.006,[0,PI/2,0]);
+    }
+    const a=x+s*(l/2-.062);
+    for(const v of [-1,1]) {
+      const p=z+v*(t/2-.062);
+      b.brett('Pflock',[a,y+.315,p],[.049,.68,.049],holz,.005);
+      for(const h of [.06,.2]) b.stab('Beetnagel',[a,y+h,p],[a,y+h,p+v*.067],.007,'#524233');
+    }
+    for(let i=0;i<6;i++) b.stab('Spanndraht',[a,y+.279+i*.063,z-.267],[a,y+.279+i*.063,z+.267],.0024,'#615543',4);
+    for(let j=-4;j<=4;j++) b.stab('Draht',[a,y+.25,z+.06*j],[a,y+.594,z+.06*j],.002,'#72694f',4);
+  }
+  // Zwei Reihen, links breite Kohlrosetten, rechts Lauch. Die älteren
+  // Außenblätter gehen mehr in die Breite, das Herz wächst nach oben.
+  for(let i=0;i<10;i++){
+    const breit=i<4, groesse=.93+.39*w(), winkel=w()*PI;
+    const ort:Punkt=[x-.63+Math.floor(i/2)*.323+.084*(w()-.5),y+.221,z+(i%2?.127:-.127)+.051*(w()-.5)];
+    for(let k=0;k<10;k++) {
+      const t=k/10,r=groesse*(.9+.2*w());
+      const mass:Punkt=breit?[.206-.114*t,.218+.18*t,.155-.115*t]:[.042,.28+.22*t,.164-.115*t];
+      b.teil('Gemüse',breit?blatt:k<4?bogen:halm,laub[breit?(t<.51?0:2):(w()<.55?1:3)],
+        lage(ort,[mass[0]*r,mass[1]*r,mass[2]*r],winkel+k*2.39+w()*.32));
+    }
+  }
+  // Kleine Rosetten in den Lücken, mit demselben Wurzelpunkt wie das
+  // Gemüse knapp unter der Oberfläche. Eigene Saat erhält die Trittspur.
+  const nachsaat=mulberry(daten.muster.saat+13);
+  const rosette=horst(nachsaat,true);
+  for(let i=0;i<18;i++) {
+    const u=x-.74+i*.087, v=z+.104*(nachsaat()-.5), r=.086+nachsaat()*.066;
+    b.teil('Beetkraut',rosette,laub[i%3],lage([u,y+.223,v],[r,r*.97,r],nachsaat()*PI*2));
+  }
+  saum(b,w,laub);
+  const bueschel=horst(w,false);
+  for(let i=0;i<80;i++){
+    const x=-8.14+w()*2.13,z=.16+.18*w();
+    b.teil('Lagergras',bueschel,laub[i%2],lage([x,b.boden(x,z)-.009,z],[.096,.092+.135*w(),.096],w()*6));
+  }
+  const efeublatt=efeu();
+  const efeugruen=['#55672e','#778b3b','#8b9a46'].map(color=>
+    new T.MeshStandardMaterial({color,vertexColors:true,side:T.DoubleSide,roughness:.65}));
+  const trieb=mulberry(daten.muster.saat+14);
+  function austrieb(p:Punkt,s:number,laenge:number) {
+    // Blattstiele weisen von der Mauer weg, ältere Blätter hängen herab.
+    const winkel=-s*(.53+w()*1.97),farbe=efeugruen[Math.floor(w()*3)];
+    const mass=new T.Vector3(Math.min(.063,laenge*(.73+.16*w())),laenge,laenge);
+    // Erst vom Putz abheben, dann in der Wandebene drehen.
+    const drehung=new T.Euler(.21+.53*w(),s*(w()-.5)*.54,winkel,'ZYX');
+    b.teil('Rankenblatt',efeublatt,farbe,new T.Matrix4().compose(
+      new T.Vector3(...p),new T.Quaternion().setFromEuler(drehung),mass));
+  }
+  for(const [x,h] of [[-2.94,1.94],[-3.13,1.49],[2.54,2.4],[2.82,1.63],[2.18,1.09],[-4.92,.86]]) {
+    let a:Punkt=[x,b.boden(x,.14)-.02,.14];
+    for(let i=0;i<24;i++) {
+      const q=(i+.48*w())/24;
+      const z=Math.max(h*q<.56?.052:.024,.058+.026*sin(i*.35));
+      const p:Punkt=[x+(.17*sin(i*.36+x)+.038*sin(i*.89))*q,h*q,z];
+      b.stab('Ranke',a,p,.012-.008*q,'#524a22',4);
+      const s=i%2?1:-1;
+      austrieb(p,s,.059+.036*w());
+      if(i%2===1){
+        // Der Austrieb sitzt an jedem zweiten Knoten. Die Seite muss
+        // pro Austrieb wechseln, sonst wachsen alle Zweige nach rechts.
+        const richtungX=(i%4===1?1:-1)*(x>0?1:-1);
+        b.stab('Haftwurzel',p,[p[0],p[1],-.022],.005,'#453a1f',3);
+        let f=p;
+        const laenge=3+Math.floor(4*w()),richtung=.12+w()*.99;
+        for(let l=0;l<laenge;l++){
+          const d=.039+w()*.028;
+          const ende:Punkt=[f[0]+richtungX*d*cos(richtung),f[1]+d*sin(richtung)+.024*(w()-.5),f[2]+.006+w()*.03];
+          b.stab('Seitentrieb',f,ende,.005-.002*l/laenge,'#514622',3);
+          austrieb(ende,l%2?s:-s,.064+.037*w()-.012*l/laenge);
+          if(l>0) austrieb(ende,l%2?-s:s,.055+.033*w());
+          // Kurze, vom Putz abstehende Triebe tragen eine zweite Blattlage.
+          // In Bodennähe bleiben Sockel, Beet und Tonne frei.
+          if(l===1 && ende[1]>.61) {
+            const spitze:Punkt=[ende[0]-.048*richtungX,ende[1]+.025+.05*trieb(),ende[2]+.038+.051*trieb()];
+            b.stab('Seitentrieb',ende,spitze,.0035,'#514622',3);
+            for(const seite of [-1,1]) austrieb(spitze,seite,.064+.027*trieb());
+          }
+          f=ende;
+        }
+      }
+      a=p;
+    }
+  }
+}

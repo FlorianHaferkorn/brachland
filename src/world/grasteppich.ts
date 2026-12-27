@@ -37,6 +37,7 @@ import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { hofwuchs } from './wirtshof.js';
 import { torfboden, torfwuchs } from './torfstadel.js';
 import { WIESE_UNVERAENDERT, WINDRICHTUNG, wuchszug } from './bergwiese.js';
+import { DORFWIESE_AN, DORFWIESEN_RAND_GLSL, dorfhalm, dorfsaum, dorfwiesenAnteil, dorfwiesenzug } from './dorfwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
 import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
@@ -232,6 +233,7 @@ export function baueGrasteppich(
   const fluss = GRASFLUSS_AN && berg && halb >= TEPPICH_HALB ? grasring(halb, innen) : null;
   const mittelbild = berg && (GRASFLUSS_AN || GRASFERN_AN) && halb >= TEPPICH_HALB;
   const fernbild = mittelbild && innen > 0;
+  const dorfwiese = DORFWIESE_AN && berg && !fernbild;
   const feinufer = fernbild && talsaum && texel === 3;
   const uferFrei = (x: number, z: number) => feld.biom(x, z) === 'wiese' && grastiefe(x, z) <= .02
     && !aufWeg(x, z) && !gesperrt(x, z, 'streu') && (strassenwuchs?.probe(x, z)?.gras ?? 1) > 0;
@@ -341,7 +343,7 @@ export function baueGrasteppich(
 ${halmfilter || wiesengras ? 'centroid varying vec3 vUntergrund;' : ''}
 centroid varying float vHalmY;
 centroid varying float vQ;
-centroid varying vec2 vKartenUv;`;
+centroid varying vec2 vKartenUv;${dorfwiese ? '\ncentroid varying float vDorfwiese;' : ''}`;
   material.onBeforeCompile = (shader) => {
     mitWindfeld(shader);
     Object.assign(shader.uniforms, uniforms, feld.trittweg?.uniforms);
@@ -527,6 +529,10 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
 
   ${foto && innen === 0 && !sparsam ? 'da *= fernmaske;' : ''}
   ${schneideAb('da == 0.0')}
+  ${dorfwiese ? `${DORFWIESEN_RAND_GLSL}
+  // Am kurzen, trockenen Rand stehen Büschel statt geschlossener
+  // Blattdecken. Die Teilung folgt den Horsten im Meterfeld.
+  float lichterHof = vDorfwiese * (1. - smoothstep(.27, .50, boden.b));` : ''}
   ${wiesenbild ? `
   float lang = smoothstep(${wiesenfaecher ? '.26, .95' : '.34, .94'}, h4);
   float hoehe = boden.b * (${wiesenhorste ? '.54 + .84' : wiesenfaecher ? '.42 + .96' : '.28 + .88'} * lang) * da * freiesUfer;
@@ -550,6 +556,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   float luecke = 1.0 - smoothstep(.18, .88, dicht);
   float jungtrieb = step(fract(h1 * 5.31 + h4 * 17.71), .07 + (.68 + .18 * position.z) * luecke);
   breite = hoehe * mix(.70, .92, h5);
+  ${dorfwiese ? 'breite *= 1. - .32 * lichterHof;' : ''}
   hoehe *= mix(1., mix(.58, .86, h2), jungtrieb * position.z);
   ${fluss ? 'hoehe *= rand; breite *= kartenbreite;' : ''}` : ''}
   ${foto ? `
@@ -745,6 +752,9 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   vUntergrund = mix(bodenTon, gruen, .31);
   ${berg ? `// D1461: Die Böe legt die Halme und zeigt ihre helle Unterseite, so läuft die Welle sichtbar über den Hang.
   float wehen = (1. + .42 * (boe - .5) * smoothstep(.12, .8, y)) * mix(.66, 1.12, smoothstep(.02, .7, y));
+  ${dorfwiese ? `// Der Atlas bringt schon dunkle Blattfüße mit. Auf offeneren
+  // Stellen fällt die zusätzliche Verdeckung durch Nachbarhalme geringer aus.
+  wehen *= 1. + (.09 * vDorfwiese + .20 * lichterHof) * (1. - smoothstep(.02, .70, y));` : ''}
   vHalmFarbe *= wehen; vUntergrund *= wehen;` : ''}
   vQ = smoothstep(${berg ? '2., 15.' : '4., 25.'}, abst);
   ${mittelbild ? `// Nur der Hof behält das stärkere Wurzellicht der Nahprobe.
@@ -841,7 +851,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
     float gegenlicht = max(0., dot(-normalize(vViewPosition), directionalLights[0].direction));
     reflectedLight.directDiffuse *= .90 + ${berg ? '.75' : '.16'} * gegenlicht * gegenlicht * (1. - ${fernbild ? 'max(0., vHalmY)' : 'vHalmY'});
   #endif` : 'reflectedLight.directDiffuse *= .88;'}
-  reflectedLight.indirectDiffuse *= .92;` : echt && !wiesenbild ? `#include <lights_fragment_end>
+  reflectedLight.indirectDiffuse *= ${dorfwiese ? 'mix(.92, 1., vDorfwiese)' : '.92'};` : echt && !wiesenbild ? `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
   {
     vec3 sonne = directionalLights[ 0 ].direction;
@@ -856,7 +866,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
     material.customProgramCacheKey = () => basis() + (talsaum ? '-talflur' : moorsaum ? '-moorsaum' : '-moorhalme') + (wegsohle ? '-wegsohle' : '');
   }
 
-  if (berg) { const basis = material.customProgramCacheKey; material.customProgramCacheKey = () => basis() + '-bergwiese' + (fluss ? '-fluss3' : mittelbild ? '-nahmittel' : ''); }
+  if (berg) { const basis = material.customProgramCacheKey; material.customProgramCacheKey = () => basis() + '-bergwiese' + (fluss ? '-fluss3' : mittelbild ? '-nahmittel' : '') + (dorfwiese ? '-dorfwiese' : ''); }
 
   mitKameralaub(material);
 
@@ -1328,6 +1338,20 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
         // Ungemäht steht die Narbe geschlossen, auf trockenen Rücken und Südhängen etwas lichter; Radspuren, Steilhänge und Straßenränder behalten ihre Lücken. Hoch und niedrig wechseln in Zügen quer zum Hang.
         d = Math.max(d, (.94 - lichter) * bewachsen);
         wuchshoehe = THREE.MathUtils.lerp(wuchshoehe, Math.min(.92, (wuchshoehe + .10) * (.90 + .75 * wuchszug(x, z))), bewachsen);
+      }
+      if (DORFWIESE_AN && berg && d > 0 && biom === 'siedlung' && !imHof && !rain && (!saum || saum.rand > 1.5)) {
+        const anteil = dorfwiesenAnteil(x, z);
+        if (anteil > 0) {
+          // Dieselben Wuchszüge wie die Rispen. Wegränder und der trockene Traufsaum bleiben kurz.
+          const zug = dorfwiesenzug(x, z, wuchszug(x, z));
+          const frei = dorfsaum(feld.hausplanum?.wandabstand(x, z) ?? Infinity, zug);
+          const gewicht = anteil * frei * bewachsen;
+          d = THREE.MathUtils.lerp(d, .78 + .19 * zug, gewicht);
+          wuchshoehe = THREE.MathUtils.lerp(wuchshoehe, dorfhalm(zug), gewicht);
+          // Vorjährige trockene Blätter überdauern unter dem Überstand
+          // und auf kurzen, trockenen Kuppen. Nasse Stellen bleiben grün.
+          trocken = Math.max(trocken, anteil * (1 - nass) * (.82 - .68 * frei * zug));
+        }
       }
       // D1436: Am Torfstadel gilt allein sein Bestand. In den Spuren zieht der Höhenfaktor die Halme unter den Boden, das 1-m-Raster trennt sie sonst nicht.
       const torf = torfwuchs(x, z);

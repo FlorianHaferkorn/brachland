@@ -5,6 +5,7 @@ import type { Strassenalterung, Strassenkulisse } from '../data/schema.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { aufDecke, ohneAlteEinfahrt } from './hofzufahrt.js';
 import { baueStrassenbewuchs } from './strassenbewuchs.js';
+import { DORFHEUTE_AN } from './dorfheute.js';
 import { baueQuerschnittMaterial } from './bandmaterial.js';
 import { baueStrassenmobiliar } from './strassenmobiliar.js';
 import type { Strassenmobiliar } from './strassenmobiliar.js';
@@ -72,14 +73,14 @@ export function baueStrassenkulissen(
       const alt = MILBINGERFINALE_AN && randverfall ? vermessen?.alterung : undefined;
       const hofzufahrt = !!alt && hofzufahrtAktiv;
       // Die fünf früher gestalteten Baustellenstreifen haben keinen Luftbildbeleg.
-      const alterung = hofzufahrt && alt ? { ...alt, farbreste: [] } : alt;
+      const alterung = (hofzufahrt || DORFHEUTE_AN) && alt ? { ...alt, farbreste: [] } : alt;
       if (vermessen) {
         const geometrie = baueStrassenquerschnitt(punkte, boden, vermessen, fahrbahnbreite(weg), verwitterung, schotterspuren, bodenraster, randverfall, !!alterung, hofzufahrt);
         const alt = geometrie.getIndex();
         if (alt) { const ort = geometrie.getAttribute('position'), neu = ohneAlteEinfahrt(alt.array, i => [ort.getX(i), ort.getZ(i)]); if (neu) geometrie.setIndex(neu); }
         if (wuchs && verwitterung && KOLLAPS_AN) {
           const ort = geometrie.getAttribute('position');
-          const aufgabe = Float32Array.from({ length: ort.count }, (_, i) => wuchs.aufgabeFuer(osmWeg, ort.getX(i), ort.getZ(i)));
+          const aufgabe = Float32Array.from({ length: ort.count }, (_, i) => wuchs.aufgabeFuer(osmWeg, ort.getX(i), ort.getZ(i), true));
           geometrie.setAttribute('aufgabe', new THREE.BufferAttribute(aufgabe, 1));
         }
         querschnitte.push({ geometrie, verwittert: !!verwitterung, alterung });
@@ -99,7 +100,7 @@ export function baueStrassenkulissen(
         bodenpassend: !!bodenraster,
         wohnwegZugaenge: WESTANSCHLUSS_AN && wohnwegrand ? wohnwegZugaenge : undefined,
         fahrbahnprofil: STRASSENPROFIL_AN,
-        markierungen: STRASSENPROFIL_AN ? profil?.markierungen : undefined,
+        markierungen: STRASSENPROFIL_AN && !DORFHEUTE_AN ? profil?.markierungen : undefined,
         gebundenerBelag: belag === 'asphalt' || belag === 'concrete',
       }];
     });

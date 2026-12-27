@@ -398,6 +398,14 @@ owns: *.test.ts
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
 | `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
+| `musterlicht.test.ts` | D1635 · Rückstrahlung und Verdeckung an Halle 1684 aus den WebP-Karten, AgX-Näherung, Glasreflex, Anstrich und Licht auf der Werkbank. |
+| `musterhaus.test.ts` | D1635 · Halle 1684 mit Scans und Fotomaterial. Zeichenpuffer, Dreieckgrenze, Kontaktketten bis zum Geländenetz und 52 Sichtstrahlen von den Nahkameras und aus ort-0. Pfannenatlas und beidseitige Auflage am Holzstoß. |
+| `dorfmuster.test.ts` | D1621 · Ortsprobe mit Torwand 1684 und Wohnblock 1709. |
+| `dorfheute.test.ts` | D1621–D1635 · Bauzeit, Pflege, Daten und Türen aller generierten Häuser des Œntals mit und ohne Schalter. |
+| `dorfstrasse.test.ts` | Schollen, Fahrspur, begehbare Flächen und Zusammenhalt des Rostgerippes. |
+| `dorfwiese.test.ts` | D1635 · Lokale Bergwiese und freier Zugang am Werkstatthof. |
+| `dorfwuchs.test.ts` | Triebe und Blätter mit Halt, Öffnungen und Wuchshöhe. |
+| `dorfzubehoer.test.ts` | Auflage, Neigung und Freihaltung an Dach und Boden. |
 | `hauskacheln.test.ts` | D1500 · Haus- und Gartenkacheln beider Regionen im gemeinsamen Zeichenpuffer, Attribute und Wandfläche je Haus mit und ohne Hauszugang, Modellhof gesondert. |
 | `hauszugang.test.ts` | D1500 · Sichtseite an Haus 1103, Wiese an 1871, Hanggrenzen und manipulierte Zugänge. |
 | `hausanschluss.test.ts` | D1500 · Walmschnitt, Wandanschluss, offene Dachränder und Strahlursprung hinter der Laibung. |

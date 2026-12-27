@@ -1,11 +1,35 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Color } from 'three';
+import { Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector2 } from 'three';
+import { ladeSpielwelt } from '../tools/spielwelt.js';
 import { baueWinkeldach, DACH_REICHWEITE, ueberhang, zerlegeGrundriss } from '../src/world/winkeldach.js';
 import { baueWinkeldetails } from '../src/world/winkeldetail.js';
 
 const L: [number, number][] = [[0, 0], [30, 0], [30, 10], [10, 10], [10, 28], [0, 28], [0, 0]];
 const wand = new Color(), deckung = new Color(), untersicht = new Color(), stirn = new Color();
+
+test('D1621: Haus 1716 hat eine Untersicht ohne freihängenden Rinnenbalken über ort-0', async () => {
+  const spiel = await ladeSpielwelt('oental', 'dorfheute=1&absetzen=696.3,-656.8,0&zeit=.4');
+  const geo = spiel.baueHauskachel([1716], undefined, { gruppen: [] });
+  assert.ok(geo);
+  const haus = new Mesh(geo, new MeshBasicMaterial());
+  // Näherung des eingezogenen Kameraarms in ort-0. Die Strahlen trafen in Runde 1
+  // die Unterseite der Rinne 0,14 m unter der Traufe, vor der eigentlichen Dachkante.
+  const kamera = new PerspectiveCamera(55, 1.5, .04, 500);
+  const x = 696.3, z = -656.8, y = spiel.boden.hoeheAn(x, z) + 1.5;
+  kamera.position.set(x, y + 4.2 * Math.sin(.32), z + 4.2 * Math.cos(.32));
+  kamera.lookAt(x, y, z);
+  kamera.updateMatrixWorld();
+  const strahl = new Raycaster();
+  const trifft = (u: number, v: number) => {
+    strahl.setFromCamera(new Vector2(u / 768 - 1, 1 - v / 512), kamera);
+    return strahl.intersectObject(haus).length > 0;
+  };
+  assert.ok(trifft(200, 60), 'Der Dachüberstand bleibt erhalten');
+  for (let i = 3; i <= 10; i++) assert.ok(!trifft(100 * i, 187 - 17 * i), 'Balken am Bildpunkt ' + 100 * i);
+  haus.material.dispose();
+  geo.dispose();
+});
 
 test('D752: ein Winkelhaus zerfällt in zwei Flügel, ein Rechteck bleibt eines', () => {
   assert.equal(zerlegeGrundriss([[0, 0], [20, 0], [20, 9], [0, 9], [0, 0]]).length, 1);

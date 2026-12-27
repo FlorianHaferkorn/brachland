@@ -1,0 +1,382 @@
+/** D1635. Echte Puffer und Modellnetze von 1684, ohne WebGL und ohne Laufzeitmessung. */
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { statSync } from 'node:fs';
+import { getroffenerTeil, bildpfade, werkstattDatei } from '../src/scenes/Musterbau.js';
+import { NEIGUNG_START } from '../src/spieler/blickneigung.js';
+import { musterprobe } from '../tools/musterprobe.js';
+
+const {haus,teile,b,tor,geo,oeffnungen,spiel}=await musterprobe();
+assert.ok(geo);
+assert.ok(statSync('public'+werkstattDatei).size<=8_000_000);
+const fotos=bildpfade.filter(p=>p.startsWith('/material/dorf-1684-'));
+assert.equal(new Set(fotos).size,18);
+assert.ok(fotos.reduce((n,p)=>n+statSync('public'+p).size,0)<=12_000_000);
+assert.equal(oeffnungen.fenster.length,10);
+assert.ok(Math.hypot(tor.x-703.156,tor.z+666.378)<.001);
+assert.equal(tor.breite,2.60);
+assert.ok(Math.abs(tor.oben-tor.unten-2.28)<1e-6);
+const lokal=haus.matrixWorld.clone().invert();
+const bauteile=teile.map(t=>({name:t.name,geo:t.geo,matrix:t.matrix}));
+// Schwerpunkt UND Eckpunkte aus dem gebundenen Index und der Instanzmatrix.
+// Ein verzogener Balken kann trotz gleichem Schwerpunkt in den Himmel ragen.
+// 0,1-mm-Raster mit Nachbarzelle für Float32-Rundung.
+const gezeichnet=new Map<number,number>();
+const eckenImPuffer=new Map<number,number>();
+function pruefePunkt(p:T.Vector3,puffer:Map<number,number>,abgleich?:string) {
+  const x=Math.round(p.x*10000),y=Math.round(p.y*10000),z=Math.round(p.z*10000);
+  let id=x*4e10+y*2e5+z;
+  if(!abgleich) {
+    puffer.set(id,(puffer.get(id)??0)+1);
+    return;
+  }
+  if(!puffer.has(id)) {
+    suche: for(const a of [-1,0,1]) for(const b of [-1,0,1]) for(const c of [-1,0,1]) {
+      const nachbar=id+a*4e10+b*2e5+c;
+      if(puffer.has(nachbar)) { id=nachbar; break suche; }
+    }
+  }
+  const n=puffer.get(id);
+  assert.ok(n,abgleich+' fehlt im Zeichenpuffer');
+  if(n===1) puffer.delete(id); else puffer.set(id,n-1);
+}
+function pruefePuffer(g:T.BufferGeometry,m:T.Matrix4,abgleich?:string) {
+  const pos=g.attributes.position, wert=new T.Vector3(), mitte=new T.Vector3();
+  const anzahl=g.index?.count??pos.count;
+  for(let i=0;i<anzahl;i+=3) {
+    mitte.set(0,0,0);
+    for(let k=i;k<i+3;k++) {
+      wert.fromBufferAttribute(pos,g.index?.getX(k)??k).applyMatrix4(m);
+      mitte.add(wert);
+      pruefePunkt(wert,eckenImPuffer,abgleich);
+    }
+    pruefePunkt(mitte.divideScalar(3),gezeichnet,abgleich);
+  }
+}
+let dreiecke=0,netze=0,instanzen=0,schatten=0;
+haus.traverse(o=>{
+  assert.ok(o.visible,o.name+' ausgeblendet');
+  if(!(o instanceof T.Mesh)) return;
+  assert.ok(o.material.visible && o.material.colorWrite && o.material.opacity>0 && o.layers.isEnabled(0),o.name);
+  const anzahl=o instanceof T.InstancedMesh?o.count:1;
+  const ecken=o.geometry.index?.count??o.geometry.attributes.position.count;
+  assert.ok(anzahl>0 && ecken>0 && o.geometry.drawRange.start===0 && o.geometry.drawRange.count>=ecken,o.name);
+  dreiecke+=anzahl*ecken/3;
+  instanzen+=anzahl;
+  netze++;
+  if(o.castShadow) schatten++;
+  const matrix=lokal.clone().multiply(o.matrixWorld);
+  const lage=new T.Matrix4();
+  for(let i=0;i<anzahl;i++){
+    if(o instanceof T.InstancedMesh) o.getMatrixAt(i,lage);
+    pruefePuffer(o.geometry,matrix.clone().multiply(lage));
+  }
+  if(o.parent!==haus) {
+    let gruppe:T.Object3D=o;
+    while(gruppe.parent!==haus && gruppe.parent) gruppe=gruppe.parent;
+    bauteile.push({name:gruppe.name,geo:o.geometry,matrix});
+  }
+});
+console.log('1684',dreiecke,'Dreiecke,',netze,'Netze,',instanzen,'Einträge,',bauteile.length,'Bauteile');
+assert.ok(dreiecke<=250000);
+// Nur das Modell, ohne Sichtprüfung oder Mehrfachpässe der Engine.
+// 20 von 120 als Reserve für die übrige Szene (Setzung).
+assert.ok(netze+schatten<=100);
+console.log('Davon',schatten,'Schattenwerfer');
+// Runde 7 reserviert weitere 25 Netze bzw. Schattenwerfer für das Umfeld.
+assert.ok(netze+schatten<=75);
+const pfannen=haus.children.filter(o=>o.name==='Dachpfanne');
+assert.equal(pfannen.length,3);
+const atlas=new Set<string>();
+let anzahlPfannen=0;
+for(const mesh of pfannen) {
+  assert.ok(mesh instanceof T.InstancedMesh && mesh.castShadow);
+  const kachel=mesh.geometry.getAttribute('kachel');
+  assert.ok(kachel instanceof T.InstancedBufferAttribute && kachel.count===mesh.count);
+  const {uv}=mesh.geometry.attributes;
+  for(let i=0;i<mesh.count;i++) {
+    const u:number=kachel.getX(i),v:number=kachel.getY(i);
+    atlas.add(u+','+v);
+    for(let j=0;j<uv.count;j++) {
+      const x:number=u+uv.getX(j),y:number=v+uv.getY(j);
+      assert.ok(x>=0 && x<=1 && y>=0 && y<=1,'Pfanne außerhalb der Fotokarte');
+    }
+  }
+  anzahlPfannen+=mesh.count;
+  const shader={...T.ShaderLib.standard};
+  mesh.material.onBeforeCompile(shader,{} as T.WebGLRenderer);
+  for(const name of ['Map','NormalMap','AoMap','RoughnessMap','MetalnessMap'])
+    assert.ok(shader.vertexShader.includes('v'+name+'Uv += kachel;'),name+' ohne Versatz');
+}
+assert.equal(atlas.size,16);
+assert.equal(anzahlPfannen,teile.filter(t=>t.name==='Dachpfanne').length);
+// Gegen den früheren einseitigen Wuchs und eine flache Blattschicht.
+const triebe=teile.filter(t=>t.name==='Seitentrieb');
+for(const s of [-1,1]) assert.ok(triebe.filter(t=>s*t.matrix.elements[4]>.01).length>100);
+assert.ok(teile.filter(t=>t.name==='Rankenblatt' && t.matrix.elements[14]>.15).length>120);
+
+assert.ok(teile.filter(t=>t.name==='Rankenblatt').length>=650);
+for(const t of teile.filter(t=>t.name==='Rankenblatt')) {
+  const mass=new T.Vector3().setFromMatrixScale(t.matrix);
+  assert.ok(mass.y>=.04 && mass.y<=.12 && mass.x*1.09<=.07);
+}
+for(const t of bauteile) pruefePuffer(t.geo,t.matrix,t.name);
+assert.equal(gezeichnet.size,0);
+assert.equal(eckenImPuffer.size,0);
+for(const name of ['Oberputz','Bruchkante','Spritzwasser','Sturzriss','Sturz','Torlaibung','Glasdichtung',
+  'Blendrahmen','Flügel','Tropfkante','Glasscheibe','Fenstergriff','Topfblatt','Nagelbrett','Nagel',
+  'Dachpfanne','Ortgang','Firstpfanne','Sparrenkopf','Traufbohle','Rinneneisen','Dachrinne','Fallrohrbogen',
+  'Flickblech','Blechschraube','Modulkabel','Kabeldurchführung','Torlamellen','Schwelle','Arbeitsplatte',
+  'modular_metal_gutter_section','modular_metal_gutter_outlet','modular_metal_gutter_bracing',
+  'rollershutter_door','wooden_crate_01','plastic_crate_02','metal_toolbox','handsaw_wood','adjustable_wrench',
+  'cross_pein_hammer','industrial_wall_lamp','Shelf_01','Barrel_02','Regenwasser','Scheitrinde','Schutzdach',
+  'Gemüse','Spanndraht','Sockelgras','Falllaub','Torspur']) {
+  assert.ok(bauteile.some(t=>t.name===name),'Fehlt: '+name);
+}
+assert.equal(bauteile.filter(t=>t.name==='Solarglas').length,2);
+assert.equal(bauteile.filter(t=>t.name==='Glasscheibe').length,18);
+assert.equal(bauteile.filter(t=>t.name==='Nagelbrett').length,5);
+assert.ok(haus.getObjectByName('Arbeitslicht')?.visible);
+
+assert.equal(dreiecke,bauteile.reduce((n,t)=>n+(t.geo.index?.count??t.geo.attributes.position.count)/3,0));
+
+// Alle zehn Bänke sitzen an den vorher gemeldeten Öffnungen. Die lokale
+// Z-Achse der Bank zeigt nach draußen und fällt ab, die Laibung bleibt frei.
+for(const f of oeffnungen.fenster) {
+  const tiefe=(p:T.Vector3)=>(p.x-f.x)*f.nx+(p.z-f.z)*f.nz;
+  const bauteil=(name:string)=>teile.filter(t=>{
+    if(t.name!==name) return false;
+    const p=new T.Vector3().setFromMatrixPosition(t.matrix).applyMatrix4(haus.matrixWorld);
+    return Math.hypot(p.x-f.x,p.z-f.z)<.75 && Math.abs(tiefe(p))<.32;
+  });
+  const bank=bauteil('Fensterbank');
+  assert.equal(bank.length,1);
+  const aussen=new T.Vector3(0,0,1).transformDirection(bank[0].matrix).transformDirection(haus.matrixWorld);
+  assert.ok(aussen.y<0 && aussen.x*f.nx+aussen.z*f.nz>.98);
+  const glas=bauteil('Glasscheibe');
+  assert.equal(glas.length,bauteil('Nagelbrett').length ? 0 : 2);
+  for(const t of glas) {
+    const p=new T.Vector3().setFromMatrixPosition(t.matrix).applyMatrix4(haus.matrixWorld);
+    assert.ok(tiefe(p)<-.20 && p.y>f.unten && p.y<f.oben);
+  }
+}
+
+// Anschlüsse als durchgehende Kette von Dreieckskontakten bis zum echten Gelände.
+// Toleranz 1 mm für die Aufstellung der Scans. Ein Schnitt der Hüllboxen genügt nicht.
+const tol=.001, identitaet=new T.Matrix4();
+const objekte=bauteile.map(t=>{
+  const g=t.geo.clone().applyMatrix4(t.matrix);
+  const position=g.attributes.position;
+  let unten=Infinity;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+    assert.ok(Number.isFinite(x+y+z) && x>-8.3 && x<7.1 && y<6.5 && y>-.75 && z>-11 && z<6,t.name+' außerhalb der Halle');
+    if(y<.3) unten=Math.min(unten,y-b.boden(x,z));
+  }
+  g.computeBoundingBox();
+  g.boundsTree=new MeshBVH(g);
+  return {name:t.name,g,box:g.boundingBox!.clone().expandByScalar(tol),steht:unten<=tol};
+});
+// Der tiefste Punkt des Bogens entwässert nach unten in die offene Wasserfläche.
+const wasser=objekte.find(t=>t.name==='Regenwasser')!.box;
+const auslauf=objekte.find(t=>t.name==='modular_metal_gutter_outlet')!.g.attributes.position;
+const mund=new T.Vector3(0,Infinity,0);
+for(let i=0;i<auslauf.count;i++) if(auslauf.getY(i)<mund.y) mund.fromBufferAttribute(auslauf,i);
+const mitte=wasser.getCenter(new T.Vector3());
+assert.ok(mund.y>wasser.max.y && Math.hypot(mund.x-mitte.x,mund.z-mitte.z)<wasser.max.x-mitte.x-tol);
+// Auch das eingesteckte Endstück muss vollständig in die lichte Öffnung
+// (Radius 169 mm am Scan) führen, oberhalb des ruhenden Wasserspiegels.
+const rohr=objekte.find(t=>t.name==='Ausguss')!.g.attributes.position;
+let tief=Infinity;
+for(let i=0;i<rohr.count;i++){
+  const p=new T.Vector3().fromBufferAttribute(rohr,i);
+  tief=Math.min(tief,p.y);
+  if(p.y<mitte.y+.44) assert.ok(Math.hypot(p.x-mitte.x,p.z-mitte.z)<.169);
+}
+assert.ok(tief>wasser.max.y && tief<wasser.max.y+.086);
+type Bauteil=(typeof objekte)[number];
+function beruehrt(a:Bauteil,e:Bauteil) {
+  if(!a.box.intersectsBox(e.box)) return false;
+  const baum=a.g.boundsTree!;
+  if(baum.intersectsGeometry(e.g,identitaet)) return true;
+  const treffer=baum.closestPointToGeometry(e.g,identitaet,undefined,undefined,tol,tol);
+  return !!treffer && treffer.distance<=tol;
+}
+const kette=objekte.filter(t=>t.steht);
+const frei=new Set(objekte.filter(t=>!t.steht));
+for(const a of kette) for(const e of frei) {
+  if(!beruehrt(a,e)) continue;
+  kette.push(e); frei.delete(e);
+}
+if(frei.size) {
+  const fehler=new Map<string,number>();
+  for(const t of frei) {
+    if(!fehler.has(t.name)) console.log(t.name,t.box.getCenter(new T.Vector3()).toArray());
+    fehler.set(t.name,(fehler.get(t.name)??0)+1);
+  }
+  console.log(fehler);
+}
+assert.equal(frei.size,0,'Bauteile ohne Verbindung zum Boden');
+
+// Eine Kontaktkette allein reicht nicht. Eine lose Platte kann z. B. über
+// den darauf stehenden Werkzeugkasten mit dem Nachbarbrett verbunden sein.
+function alle(name:string) {
+  const auswahl=objekte.filter(t=>t.name===name);
+  assert.ok(auswahl.length,'Fehlt: '+name);
+  return auswahl;
+}
+function anschluss(name:string,...traeger:string[]) {
+  const lager=traeger.flatMap(alle);
+  for(const teil of alle(name)) assert.ok(lager.some(t=>beruehrt(teil,t)),
+    name+' bei '+teil.box.getCenter(new T.Vector3()).toArray()+' ohne Anschluss an '+traeger.join(' oder '));
+}
+anschluss('Dachpfanne','Schalung');
+anschluss('Sparrenkopf','Schalung');
+anschluss('Fugenmoos','Dachpfanne');
+anschluss('Firstpfanne','Firstklammer');
+anschluss('Blechschraube','Tragleiste');
+anschluss('Blechschraube','Flickblech');
+anschluss('Solarglas','Modulrahmen');
+anschluss('Modulrahmen','Montageschiene');
+anschluss('Dachhaken','Schalung');
+anschluss('Modulkabel','Kabeldurchführung');
+anschluss('Modulkabel','Modulrahmen');
+anschluss('Rinneneisen','Traufbohle');
+anschluss('Dachrinne','Halterhaken');
+anschluss('modular_metal_gutter_bracing','Oberputz');
+anschluss('modular_metal_gutter_section','Schellenband');
+anschluss('modular_metal_gutter_outlet','Ausguss');
+anschluss('Fensterbank','Laibung');
+anschluss('Tropfkante','Fensterbank');
+anschluss('Glasscheibe','Glasdichtung');
+anschluss('Tontopf','Innenbank');
+anschluss('Wandbord','Fensternische');
+anschluss('Bordkonsole','Wandbord');
+anschluss('Vorratsdose','Wandbord');
+anschluss('Dosendeckel','Vorratsdose');
+anschluss('Nagel','Anschlagholz');
+anschluss('Nagel','Nagelbrett');
+anschluss('Nagelbrett','Nagel');
+anschluss('Torlamellen','rollershutter_door');
+anschluss('Schiene','Torwinkel');
+anschluss('Arbeitsplatte','Querriegel');
+anschluss('Querriegel','Bankbein');
+for(const name of ['metal_toolbox','handsaw_wood','cross_pein_hammer','adjustable_wrench']) anschluss(name,'Arbeitsplatte');
+anschluss('Shelf_01','Werkstattboden');
+anschluss('plastic_crate_02','Shelf_01');
+anschluss('wooden_crate_01','Werkstattboden','Shelf_01');
+assert.ok(alle('industrial_wall_lamp').some(t=>beruehrt(t,alle('Lampenkonsole')[0])),'Leuchte ohne Wandhalter');
+anschluss('Schutzdach','Lagerpfette');
+anschluss('Lagerpfette','Holzstütze');
+anschluss('Haftwurzel','Oberputz','Bruchkante','Spritzwasser');
+anschluss('Regenwasser','Barrel_02');
+for(const name of ['Barrel_02','Lagerholz','Pflock','Erdrand','Torspur','Kies','Falllaub','Sockelgras','Wegerich','Lagergras'])
+  assert.ok(alle(name).every(t=>t.steht),name+' ohne Bodenkontakt');
+for(const name of ['wooden_crate_01','plastic_crate_02','modular_metal_gutter_bracing']) assert.equal(alle(name).length,2,name);
+const inhalt=alle('Regenwasser')[0];
+for(const name of ['Sockelgras','Lagergras','Wegerich']) assert.ok(alle(name).every(t=>!beruehrt(t,inhalt)),
+  name+' wächst durch den Fassboden');
+
+// Runde 5. Direktkontakt unabhängig von anderen Teilen im Zeichenpuffer.
+anschluss('Rinnenstoß','Dachrinne');
+anschluss('Rost am Stoß','Rinnenstoß');
+anschluss('Staubrand','Solarglas');
+anschluss('Rost am Schraubloch','Flickblech');
+anschluss('Dachhaken','Sparrenkopf');
+anschluss('Montageschiene','Dachhaken');
+anschluss('Rankenblatt','Seitentrieb','Ranke');
+anschluss('Gemüse','Gartenerde');
+anschluss('Beetkraut','Gartenerde');
+anschluss('Stirnholz','Scheitrinde');
+// Das Gewicht geht über das Lagerholz oder zwei tiefer liegende
+// Nachbarn in den Boden. Kontakt nur mit der seitlichen Stütze reicht nicht.
+const scheite=alle('Scheitrinde'), lagerholz=alle('Lagerholz')[0];
+for(const scheit of scheite) {
+  if(beruehrt(scheit,lagerholz)) continue;
+  const mitte=scheit.box.getCenter(new T.Vector3());
+  for(const s of [-1,1]) assert.ok(scheite.some(nachbar=>{
+    const p=nachbar.box.getCenter(new T.Vector3());
+    return p.y<mitte.y && (p.x-mitte.x)*s>0 && beruehrt(scheit,nachbar);
+  }),'Scheit ohne beidseitige Auflage bei '+mitte.toArray());
+}
+anschluss('Anlauf','Schwelle');
+anschluss('Endniet','Torlamellen');
+anschluss('Panzer innen','rollershutter_door');
+anschluss('Nagelrost','Nagelbrett');
+anschluss('Glasleiste','Flügel');
+anschluss('Fensterband','Flügel');
+anschluss('Wetterschenkel','Flügelriegel');
+anschluss('Bankabschluss','Fensterbank');
+anschluss('Lampenkonsole','Rückwand');
+anschluss('Lampenleitung','Anschluss');
+anschluss('Anschluss','Lampenkonsole');
+assert.ok(alle('Anlauf')[0].steht);
+for(const t of [...alle('Rankenblatt'),...alle('Gemüse'),...alle('Beetkraut')]) {
+  for(const name of ['Oberputz','Spritzwasser','Beetwand','Nagelbrett','Fensterbank','Spanndraht','Pflock'])
+    assert.ok(!alle(name).some(e=>beruehrt(t,e)),t.name+' durchstößt '+name);
+}
+
+// Offene Ränder oder umgeklappte Dreiecke am Ausbruch fallen beim
+// Kontakt des Gesamtbauteils nicht auf. Die Flanken zeigen nach außen.
+for(const name of ['Bruchkante','Oberputz','Spritzwasser']) {
+  for(const [seite,t] of teile.filter(t=>t.name===name).entries()) {
+    const {normal}=t.geo.attributes;
+    for(let i=0;i<normal.count;i+=3) {
+      const n=new T.Vector3().fromBufferAttribute(normal,i);
+      assert.ok(n.lengthSq()>.99,name+' ohne Fläche');
+      if(name!=='Spritzwasser') assert.ok(n.getComponent(seite%2?0:2)*(seite<2?1:-1)>0,
+        name+' nach innen geklappt');
+    }
+  }
+}
+
+// Strahlen von den Aufnahmepunkten aus .cache/dorfbild.mjs in den
+// montierten Zeichenpuffer. Nur die Halle, ohne Geländemaske und Nachbarn.
+type Ort=[number,number,number];
+const amTor:Ort=[699.4,60.9,-662.3], amFenster:Ort=[698.4,60.9,-666], amDach:Ort=[697.7,63.4,-660.5];
+function sichtbar(kamera:Ort,ziel:Ort,erwartet:string) {
+  const von=new T.Vector3(...kamera);
+  const richtung=new T.Vector3(...ziel).applyMatrix4(haus.matrixWorld).sub(von).normalize();
+  const treffer=new T.Raycaster(von,richtung).intersectObject(haus,true)[0];
+  assert.equal(treffer && getroffenerTeil(treffer),erwartet,'Verdeckt bei '+ziel.join(', '));
+  return treffer.point.applyMatrix4(lokal);
+}
+assert.ok(sichtbar(amTor,[0,1.71,-.32],'Torlamellen').z<-.30,'Delle fehlt');
+assert.ok(Math.abs(sichtbar(amTor,[-.5,3.2,-.019],'Bruchkante').z+.019)<1e-5);
+sichtbar(amTor,[-.61,.14,-1],'wooden_crate_01_Teil');
+sichtbar(amTor,[.89,.48,-1.47],'plastic_crate_02_Teil');
+sichtbar(amTor,[0,-.045,.23],'Anlauf');
+sichtbar(amFenster,[-4.25,1.63,-.23],'Glasscheibe');
+sichtbar(amFenster,[-4.27,1,.086],'Fensterbank');
+sichtbar(amFenster,[-2.05,1.58,.04],'Nagelbrett');
+sichtbar(amFenster,[-3.90,1.09,-.17],'Wetterschenkel');
+sichtbar(amDach,[0,4.7,-1.55],'Dachpfanne');
+sichtbar(amDach,[-3.22,4.37,-.5],'Flickblech');
+for(const x of [-.72,.35]) sichtbar(amDach,[x,5.4,-3.45],'Solarglas');
+
+// Ort-0 bei 1536 × 1024, freie und durch einen Rückraum bis auf 4 m
+// verkürzte Kamerafahrt (Setzung). Keine Aussage über die Sicht durch Bäume.
+const kamera=new T.PerspectiveCamera(55,1536/1024,.2,1200);
+const brust=new T.Vector3(696.3,spiel.boden.oberflaeche!(696.3,-656.8)+1.5,-656.8);
+for(const arm of [4,5,6]) {
+  kamera.position.copy(brust).addScaledVector(new T.Vector3(0,Math.sin(NEIGUNG_START),Math.cos(NEIGUNG_START)),arm);
+  kamera.lookAt(brust);
+  kamera.updateMatrixWorld(true);
+  for(const t of teile.filter(t=>t.name==='Modulrahmen')) {
+    const pos=t.geo.attributes.position;
+    for(let i=0;i<pos.count;i++) {
+      const p=new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(t.matrix).applyMatrix4(haus.matrixWorld).project(kamera);
+      assert.ok(Math.abs(p.x)<.96 && Math.abs(p.y)<.96 && Math.abs(p.z)<1,'Modulrahmen am Bildrand');
+    }
+  }
+  for(const x of [-.72,.35]) sichtbar(kamera.position.toArray(),[x,5.4,-3.45],'Solarglas');
+  // Auch alle vier Randbereiche je Modul, nicht nur der alte Mittelpunkt.
+  for(const t of teile.filter(t=>t.name==='Solarglas')) for(const x of [-.47,.47]) for(const z of [-.79,.79]){
+    const p=new T.Vector3(x,.003,z).applyMatrix4(t.matrix);
+    sichtbar(kamera.position.toArray(),p.toArray(),'Solarglas');
+  }
+  sichtbar(kamera.position.toArray(),[-7.5,.57,.07],'Stirnholz');
+  sichtbar(kamera.position.toArray(),[-7.21,.68,.07],'Stirnholz');
+  sichtbar(kamera.position.toArray(),[-5.58,.41,.4],'Barrel_02_Teil');
+}

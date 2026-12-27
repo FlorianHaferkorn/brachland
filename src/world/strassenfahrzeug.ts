@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { BAND_RAUSCHEN_GLSL } from './bandmaterial.js';
+import { DORFHEUTE_AN } from './dorfheute.js';
+import { rostblech, verformeWagenwrack } from './restmodelle.js';
+import { schwellerauflage } from './strassenbrache.js';
 
 const KLEINWAGEN = '/bauten/milbinger-kleinwagen.glb';
 // Achsmittelpunkte der CC0-Vorlage in Modellmetern, +Z nach vorn.
@@ -86,7 +89,7 @@ export function ladeKleinwagen(ort: Parkplatz, boden: Bodenhoehe, ziel: THREE.Gr
   const stand = kleinwagenStand(ort, boden);
   stand.name = 'Abgestellter Kleinwagen';
   let freigegeben = false;
-  let modell: THREE.Group | undefined;
+  let modell: THREE.Object3D | undefined;
   const entsorge = () => {
     const geos = new Set<THREE.BufferGeometry>(), materialien = new Set<THREE.MeshStandardMaterial>();
     modell?.traverse(o => {
@@ -109,7 +112,15 @@ export function ladeKleinwagen(ort: Parkplatz, boden: Bodenhoehe, ziel: THREE.Gr
   void new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(KLEINWAGEN).then(({ scene }) => {
     modell = scene;
     if (freigegeben) { entsorge(); return; }
-    verwittereKleinwagen(modell, stand.position, ort.verfall ?? .9);
+    if (DORFHEUTE_AN) {
+      // Gleiche Hülle wie in den Instanzkacheln. Ohne Räder bestimmt
+      // der aufliegende Schweller die Höhe anstelle der Radaufstände.
+      const wrack = new THREE.Mesh(verformeWagenwrack(scene), rostblech());
+      const { x, y, z } = stand.rotation;
+      stand.position.y = schwellerauflage(ort.x,ort.z,y,x,z,boden) - .025;
+      wrack.receiveShadow = wrack.castShadow = true;
+      modell = wrack;
+    } else verwittereKleinwagen(modell, stand.position, ort.verfall ?? .9);
     stand.add(modell);
     ziel.add(stand);
   }).catch((fehler: unknown) => { if (!freigegeben) console.warn('Kleinwagen konnte nicht geladen werden.', fehler); });

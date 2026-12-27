@@ -7,6 +7,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import type { Dorfaufnahme } from '../src/world/dorfteil.js';
 import type { Weltdaten } from '../src/world/osm.js';
 
 type Haus = Weltdaten['gebaeude'][number];
@@ -83,11 +84,11 @@ export async function ladeSpielwelt(id: string, schalter = '') {
   const nutzungen = WESTVERFALL_AN ? region.hausnutzung : undefined;
   const ersetzt = HOFBAU_AN ? ersetzteGebaeude(id) : new Set<number>();
   /** Wie hausKachel in der Szene, mit den Eckbereichen der einzelnen Häuser für die Pufferprüfung. */
-  const baueHauskachel = (indizes: number[], hausanfaenge?: number[]) => baueGebaeude(welt, boden, indizes.map(i => {
+  const baueHauskachel = (indizes: number[], hausanfaenge?: number[], aufnahme?: Dorfaufnahme) => baueGebaeude(welt, boden, indizes.map(i => {
     const g = welt.gebaeude[i];
     return { ...g, lod2: daecher ? daecher[i] ?? undefined : g.lod2,
       fassade: fassaden.find(f => imPolygon(f.ort, g.punkte)) ?? null, hausnutzung: nutzungen?.find(n => imPolygon(n.ort, g.punkte)) };
-  }), bewohnt, undefined, moor, hausanfaenge);
+  }), bewohnt, undefined, moor, hausanfaenge, aufnahme);
   const baueHaus = (i: number) => ersetzt.has(i) ? null : baueHauskachel([i]);
   const baender = () => zerlegeBaender(welt, feld, strassen && new Map(wegdaten.map(w => [w.osmWeg, w] as const)), bewohnt, moor, talwege);
   /** Grundrisse, auf denen Haus `i` wirklich steht: die Teilkörper aus LoD2, wo es sie gibt, sonst der Umriss aus OSM. */

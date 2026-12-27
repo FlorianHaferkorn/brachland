@@ -5,6 +5,7 @@
  * Boden, im Extrem 34 m weit. Hier wird der Grundriss in Rechtecke zerlegt; jeder Flügel trägt sein eigenes Dach mit
  * gleicher Traufe und Neigung und läuft bis zur Mitte des Nachbarflügels. Die Kehlen entstehen aus der Durchdringung.
  */
+import { offeneDeckung, type Dachloch } from './dorfdeckung.js';
 import type { Color } from 'three';
 import type { HausQuad } from './hausbauteil.js';
 
@@ -151,6 +152,8 @@ export function wandrichtung(ring: readonly Lage[], wunsch: number): number {
 }
 
 export interface Winkeldach {
+  schaden?: Dachloch;
+  nebenschaden?: Dachloch;
   traufe: number; first: number; neigung: (spannweite: number) => number; ueber: number; ueberGiebel: number; dick: number; walm: boolean; flach: boolean;
 }
 
@@ -300,7 +303,12 @@ function dachschalen(teile: Dachteil[], ring: readonly Lage[], d: Winkeldach,
     const f0 = t.a0 + t.e0, f1 = t.a1 - t.e1;
     for (const [hub, farbe, y] of [[d.dick, f.deckung, 1], [0, f.untersicht, -1]] as const) {
       const T = d.traufe + hub, F = t.first + hub;
-      for (const q of [t.q0, t.q1]) quad(P(t.a0, q, T), P(t.a1, q, T), P(f1, t.m, F), P(f0, t.m, F), farbe, [0, y, 0]);
+      for (const q of [t.q0, t.q1]) {
+        const bruch = t===teile[0] ? d.schaden : t===teile[1] ? d.nebenschaden : undefined;
+        if (bruch && q===bruch.rand) {
+          offeneDeckung(bruch,t.a0,t.a1,t.m,(a,v)=>P(a,v,T+Math.abs(v-q)*t.steigung),quad,farbe,y);
+        } else quad(P(t.a0, q, T), P(t.a1, q, T), P(f1, t.m, F), P(f0, t.m, F), farbe, [0,y,0]);
+      }
       for (const [a, spitze, e] of [[t.a0, f0, t.e0], [t.a1, f1, t.e1]] as const)
         if (e) { const A = P(a, t.q0, T); quad(A, P(a, t.q1, T), P(spitze, t.m, F), A, farbe, [0, y, 0]); }
     }

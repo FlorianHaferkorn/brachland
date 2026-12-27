@@ -105,6 +105,7 @@ import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Hofkraut } from './Hofkraut.js';
+import { baueDorfrand } from '../world/strassenbewuchs.js';
 import { Bergwiese } from './Bergwiese.js';
 import { Wirtshof } from './Wirtshof.js';
 import { Hofzufahrt } from './Hofzufahrt.js';
@@ -113,7 +114,7 @@ import { laternenort, Torfstadel } from './Torfstadel.js';
 import { abendnaehe, abendstunde, istMoorgehoelz, mitMoorgehoelz, STADEL, torfrelief, torfsperre, TORWAND } from '../world/torfstadel.js';
 import { MOORABEND } from '../world/moorabend.js';
 import { baueMoornebel, MOORSTAND } from '../world/moornebel.js';
-import { nimmHausAuf, nimmOeffnungen } from '../world/hausaufnahme.js';
+import { AUFNAHME, nimmHausAuf, nimmOeffnungen } from '../world/hausaufnahme.js';
 import { WIRTSHAUS, hofwuchs } from '../world/wirtshof.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
@@ -140,6 +141,12 @@ import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js'
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
 import { findeKlippen, baueKlippenGeometrie, KLIPPEN_VARIANTEN, type Klippe } from '../world/klippen.js';
 import { setzeFenstersammler, type Fensterplatz } from '../world/hausausbau.js';
+import { Musterhalle } from './Musterhalle.js';
+import dorfheute from '../../content/dorfheute.json';
+import { hofbirke } from '../world/dorfwuchs.js';
+import { Dorfteile } from './Dorfteile.js';
+import { DORFHEUTE_AN } from '../world/dorfheute.js';
+import type { Dorfgruppe } from '../world/dorfteil.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
 import { baueDeckelMaterial, flutfallMaterial, baueWasserMaterial, baueWegMaterial, type WasserReflexProbe } from '../world/bandmaterial.js';
@@ -162,7 +169,7 @@ import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, SPIELER_RADIUS, type Kollisionsfeld } from '../spieler/kollision.js';
 import { propsWieSzene } from '../world/szenenprops.js';
 import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad, propTon,
-         VARIANTEN, type PropArt, type PropChunk, type PropInstanz, blenderBaum, wegTest } from '../world/props.js';
+         VARIANTEN, type PropArt, type PropChunk, type PropInstanz, blenderBaum, hausTest, wegTest } from '../world/props.js';
 import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
 import { richteHofPropEin } from '../world/hofmaterial.js';
 import { indexiereHausGeometrie, trenneFeinteile } from '../world/hausindex.js';
@@ -979,7 +986,8 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
     return wegstreuStandort(aufWeg.zurWegkante, feld.wasserTiefe, talflur ? wiesenbereich?.rahmen : undefined);
   }, [moor, talflur, aufWeg, feld, wiesenbereich]);
   const talwege = talflur && ORTSPARAMETER.get('erdwege') !== '0';
-  const wegMaterial = useMemo(() => baueWegMaterial(moor, talwege, !!feld.feldwegrelief), [moor, talwege, feld.feldwegrelief]);
+  const wegMaterial = useMemo(() => baueWegMaterial(moor, talwege, !!feld.feldwegrelief,
+    DORFHEUTE_AN && region === 'oental'), [moor, talwege, feld.feldwegrelief, region]);
   useEffect(() => () => wegMaterial.dispose(), [wegMaterial]);
   const wind = useMemo(() => baueWindMaterial({
     amplitude: 0.55, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke,
@@ -1111,6 +1119,8 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
       {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
       {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
+      {DORFHEUTE_AN && region === 'oental' && strassenwuchs &&
+        <Dorfrand feld={feld} satz={satz} wuchs={strassenwuchs} />}
       {wiesenort && <Bergwiese gras={gras} ort={wiesenort} ziel={ziel} />}
       <LodBaender kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
@@ -1179,6 +1189,13 @@ const Siedlungsreste = memo(function Siedlungsreste({ orte }: { orte: readonly S
   return <FesteNetze>{netze.kacheln.map(({ gruppe }) => <primitive key={gruppe.uuid} object={gruppe} />)}</FesteNetze>;
 });
 
+function Dorfrand({feld, satz, wuchs}: {feld: HoehenFeld; satz: Bandsatz; wuchs: Strassenwuchsfeld}) {
+  const rand = useMemo(() => baueDorfrand(feld, satz, wuchs), [feld, satz, wuchs]);
+  useEffect(() => () => rand.entsorge(), [rand]);
+  useFrame(({camera}) => { rand.gruppe.visible = rand.sichtbar(camera.position.x, camera.position.z); });
+  return <primitive object={rand.gruppe} />;
+}
+
 function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
   region: string; welt: Weltdaten; feld: HoehenFeld; bewohnt: readonly [number, number][];
   abschnitte?: readonly Strassenkulisse[];
@@ -1234,6 +1251,7 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
   const hausPuffer = useRef<Kachelpuffer>(new Map());
   /** D358: Efeukarten je Hauskachel; `stand` zählt Änderungen, die Schicht baut danach neu. */
+  const dorfteile = useRef({ je: new Map<string, Dorfgruppe[]>(), stand: 0 });
   const fensterplaetze = useRef({ je: new Map<string, Fensterplatz[]>(), stand: 0 });
   const efeuKarten = useRef({ je: new Map<string, EfeuKarte[]>(), stand: 0 });
   const bandPuffer = useRef(new Map<string, { quellen: THREE.BufferGeometry[]; geometrien: THREE.BufferGeometry[] }>());
@@ -1290,19 +1308,45 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     const g = welt.gebaeude[putzhaus], o = nimmOeffnungen(() => baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[putzhaus] } : g], bewohnt, undefined, moor));
     return o.tuer ? putzhausmass(o, o.tuer.unten) : null;
   }, [putzhaus, welt, boden, bewohnt, moor, lod2]);
+  // D1635. Nur die Zeichnung der Halle tauschen. Der gemeinsame Grundriss
+  // für Kollision, Wege, Nachbarabstände und Boden bleibt erhalten.
+  const muster = useMemo(() => {
+    if (!DORFHEUTE_AN || AKTIVE_REGION !== 'oental' || istAus('haeuser')) return null;
+    const i = dorfheute.muster.haus, g = welt.gebaeude[i];
+    if (!g || g.art !== 'garage') return null;
+    const vorher = AUFNAHME.laeuft;
+    const aufmass: NonNullable<typeof AUFNAHME.laeuft> = { fenster: [] };
+    AUFNAHME.laeuft = aufmass;
+    try {
+      const fern = baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[i] } : g], bewohnt);
+      const tor = aufmass.tuer;
+      if (fern && tor && tor.breite === 2.6 && aufmass.fenster.length === 10) return { fern, tor };
+      fern?.dispose();
+      return null;
+    } finally { AUFNAHME.laeuft = vorher; }
+  }, [welt, boden, lod2, bewohnt]);
+  useEffect(() => {
+    if (!muster) return;
+    const quelle = dorfteile.current;
+    quelle.je.set('hofbirke', [hofbirke(gezeichnet)]);
+    quelle.stand++;
+    return () => { quelle.je.delete('hofbirke'); quelle.stand++; };
+  }, [muster, gezeichnet]);
+  const imGebaeude = useMemo(() => DORFHEUTE_AN ? hausTest(welt,boden) : undefined,[welt,boden]);
   const hausKachel = useMemo(() => (
     _feld: HoehenFeld, s: Bandsatz, k: Kachel, _lod: number,
   ) => {
     if (istAus('haeuser')) return null;
     const alle = s.gebaeude.get(`${k.ix}:${k.iz}`);
     // D363: Gebäude mit Hof-Baukasten-Modell baut das Spiel nicht selbst.
-    const indizes = hofbauErsetzt.size || wirtshausmass || putzmass ? alle?.filter(i => !hofbauErsetzt.has(i) && !(putzmass && i === putzhaus) && !(wirtshausmass && i === wirtshaus)) : alle;
+    const indizes = hofbauErsetzt.size || wirtshausmass || putzmass || muster ? alle?.filter(i => !(muster && i === dorfheute.muster.haus) && !hofbauErsetzt.has(i) && !(putzmass && i === putzhaus) && !(wirtshausmass && i === wirtshaus)) : alle;
     if (!indizes?.length) return null;
     // D290: LoD2-Silhouette je Gebäude (gleiche Reihenfolge wie `welt.gebaeude`; nur für die Region, zu der die Datei passt).
     const karten: EfeuKarte[] = [];
     if (EFEUKARTEN_AN) setzeEfeuSammler(kk => { karten.push(kk); });
     const fenster: Fensterplatz[] = [];
     if (HAUSAUSBAU_AN) setzeFenstersammler(f => { fenster.push(f); });
+    const gruppen: Dorfgruppe[] | undefined = DORFHEUTE_AN ? [] : undefined;
     const geb = baueGebaeude(welt, boden, indizes.map(i => {
       const g = welt.gebaeude[i];
       // D291: Fassaden-Steckbrief, dessen Punkt im Grundriss liegt.
@@ -1312,7 +1356,12 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     }), bewohnt, hofHaeuser ?? (REFERENZHAUS_AN && HOF_UNIFORM.bereit.value ? {
       mitte: HOF_UNIFORM.mitte.value.toArray(),
       vorne: [-HOF_UNIFORM.achse.value.y, HOF_UNIFORM.achse.value.x],
-    } : undefined), moor);
+    } : undefined), moor, undefined, gruppen && { gruppen, blockputz: true,
+      amWeg: (x,z) => !!imGebaeude?.(x,z) || (strassenwuchs?.probe(x,z,true)?.rand ?? Infinity) < .75 });
+    if (gruppen) {
+      dorfteile.current.je.set(`${k.ix}:${k.iz}`, gruppen);
+      dorfteile.current.stand++;
+    }
     if (HAUSAUSBAU_AN) {
       setzeFenstersammler(null);
       fensterplaetze.current.je.set(`${k.ix}:${k.iz}`, fenster);
@@ -1329,7 +1378,7 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     if (geb) geb.name = `Haus ${indizes.join(',')} (Kachel ${k.ix}:${k.iz})`;
     kameradach?.erfasse(geb, k.ix, k.iz);
     return geb;
-  }, [kameradach, welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, moor, lod2]);
+  }, [kameradach, welt, boden, bewohnt, imGebaeude, strassenwuchs, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, muster, moor, lod2]);
 
   /** Wasser mit gesunkenem Pegel (D241); der Zustand steht im Cache-Schlüssel. */
   const wasserKachel = useMemo(() => (
@@ -1393,7 +1442,7 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
           if (!gestaffelt && budget-- <= 0) continue;
           g = bauen(feld, satz, k, lod);
           if (g && art === 'garten') g.name = `Garten (Kachel ${id})`;
-          if (g && art === 'haus' && HAUSAUSBAU_AN && HAUS_PUFFER) {
+          if (g && art === 'haus' && (HAUSAUSBAU_AN || DORFHEUTE_AN) && HAUS_PUFFER) {
             const roh = g, { koerper, fein } = trenneFeinteile(roh);
             g = koerper;
             if (fein) { g.userData.fein = HAUS_KOMPAKT_AN || WEHR_ZELLEN ? indexiereHausGeometrie(fein) : fein; roh.dispose(); }
@@ -1496,9 +1545,12 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     {teile.haus.map((g, i) => (
       <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />
     ))}
+    {DORFHEUTE_AN && <Dorfteile quelle={dorfteile} licht={mitRegionslicht} />}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
-  </FesteNetze>{wirtshausmass && !istAus('haeuser') && <Suspense fallback={null}>{stadel < 0 ? <Wirtshof mass={wirtshausmass} hoehe={boden.hoeheAn} />
+  </FesteNetze>
+    {muster && <Musterhalle mass={muster} hoehe={gezeichnet} material={hausMaterial} />}
+    {wirtshausmass && !istAus('haeuser') && <Suspense fallback={null}>{stadel < 0 ? <Wirtshof mass={wirtshausmass} hoehe={boden.hoeheAn} />
     : <Torfstadel gras={gras} mass={wirtshausmass} hoehe={gezeichnet} />}</Suspense>}
     {putzmass && !istAus('haeuser') && <Hofzufahrt mass={putzmass} hoehe={gezeichnet} />}</>;
 }

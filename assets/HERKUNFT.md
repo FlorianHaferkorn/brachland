@@ -433,3 +433,40 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 | Datei unter `public/` | Rolle | Urheber | Lizenz | Quelle |
 | --- | --- | --- | --- | --- |
 | `schrift/jost.woff2` | Schrift der Oberfläche hinter `?schrift=linie` | The Jost Project Authors (Owen Earl) | SIL OFL 1.1, Text in `schrift/jost-OFL.txt` | Google Fonts [`ofl/jost`](https://github.com/google/fonts/tree/main/ofl/jost), `Jost[wght].ttf`, nach WOFF2 gewandelt, 23.12.2026 |
+
+## Halle 1684 · Werkstatt und Entwässerung (D1635, 27.12.2026)
+
+In `public/props/muster/werkstatt.glb` liegen die folgenden Modelle mit ihren verkleinerten WebP-Karten. Flo hat die lokalen Poly-Haven-Dateien am 27.12.2026 freigegeben. `tools/mustermodelle.mjs` beschränkt die Auswahl auf die verwendeten Teile, vereinfacht die Geometrie, dämpft die Farben und legt den Ursprung auf die Standfläche.
+
+| Modell und Quelle | Verwendung | Lizenz |
+| --- | --- | --- |
+| [Poly Haven · rollershutter_door](https://polyhaven.com/a/rollershutter_door) | Saubere Fassung ohne Graffiti, Schienen und Kasten an die Toröffnung angepasst, Endleiste hochgezogen und flacher Panzer durch profilierte Lamellen ersetzt | CC0 |
+| [Poly Haven · Barrel_02](https://polyhaven.com/a/Barrel_02) | Wasserfass mit ausgeschnittenem Deckel | CC0 |
+| [Poly Haven · Shelf_01](https://polyhaven.com/a/Shelf_01) | Regal mit tieferen Böden für die Kisten | CC0 |
+| [Poly Haven · industrial_wall_lamp](https://polyhaven.com/a/industrial_wall_lamp) | Werkbankleuchte mit warmem Glas | CC0 |
+| [Poly Haven · wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) | Holzkiste unter der Bank und verkleinerte Kiste im Regal | CC0 |
+| [Poly Haven · plastic_crate_02](https://polyhaven.com/a/plastic_crate_02) | Zwei Stapelkisten im Regal | CC0 |
+| [Poly Haven · metal_toolbox](https://polyhaven.com/a/metal_toolbox) | Offener Werkzeugkasten | CC0 |
+| [Poly Haven · cross_pein_hammer](https://polyhaven.com/a/cross_pein_hammer) | Schlosserhammer | CC0 |
+| [Poly Haven · adjustable_wrench](https://polyhaven.com/a/adjustable_wrench) | Rollgabelschlüssel | CC0 |
+| [Poly Haven · handsaw_wood](https://polyhaven.com/a/handsaw_wood) | Fuchsschwanz | CC0 |
+| [Poly Haven · modular_metal_gutter](https://polyhaven.com/a/modular_metal_gutter) | Fallrohr, Schelle und Auslauf | CC0 |
+
+### Fotokarten für Halle 1684
+
+Wohnblock 1709 verwendet aus denselben Dateien Farbe und Normale des gemischten Grundputzes, die Farbe von `grey_plaster_02` für Fehlstellen und Feuchte sowie Farbe und Normale von `roof_tiles_14` für die Dachflächen. Die Mittelfassung lädt dafür keine weiteren Bilddateien.
+
+Alle Ausgangsdateien lokal von Flo am 27.12.2026 freigegeben. `tools/mustermaterial.mjs` erzeugt je Zeile unter `public/material/` die drei Varianten `dorf-1684-<Name>-Diffuse.webp`, `-nor_gl.webp` (je 1280 px) und `-arm.webp` (768 px, R Verdeckung, G Rauheit, B Metall). Farbe in sRGB, Datenkarten linear. Holz aus dem vorhandenen Eigenbau `dorf-holz.webp`. Spielrunde 4 gleicht die sechs Farbkarten in linearem RGB ab und begrenzt helle Körner weich. Die Glasreflexion nutzt zusätzlich die vorhandene Alphamaske aus `baum-buche-0-fern-farbe.webp` (eigene Fernbuche, D367) und den Spielhimmel.
+
+| Name und Quelle | Einsatz | Lizenz |
+|---|---|---|
+| [white_rough_plaster](https://polyhaven.com/a/white_rough_plaster) mit [plaster_grey_04](https://polyhaven.com/a/plaster_grey_04) | Grundputz, 10 % des ersten und 90 % des zweiten Satzes, Farbe aufgehellt | Poly Haven, beide CC0 |
+| [grey_plaster_02](https://polyhaven.com/a/grey_plaster_02) | Unterputz, Riss und Laibung | Poly Haven, CC0 |
+| [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008) | Sockel, Fensterbank, Werkstatt und Abrieb | Poly Haven, CC0 |
+| [roof_tiles_14](https://polyhaven.com/a/roof_tiles_14) | Ausschnitte je Dachpfanne | Poly Haven, CC0 |
+| [corrugated_iron_02](https://polyhaven.com/a/corrugated_iron_02) | Flickblech | Poly Haven, CC0 |
+| [rusty_metal_shutter](https://polyhaven.com/a/rusty_metal_shutter) | Rolltorpanzer | Poly Haven, CC0 |
+
+Dateien: dorf-1684-concrete_wall_008-Diffuse.webp, dorf-1684-concrete_wall_008-arm.webp, dorf-1684-concrete_wall_008-nor_gl.webp, dorf-1684-corrugated_iron_02-Diffuse.webp, dorf-1684-corrugated_iron_02-arm.webp, dorf-1684-corrugated_iron_02-nor_gl.webp, dorf-1684-grey_plaster_02-Diffuse.webp, dorf-1684-grey_plaster_02-arm.webp, dorf-1684-grey_plaster_02-nor_gl.webp, dorf-1684-roof_tiles_14-Diffuse.webp, dorf-1684-roof_tiles_14-arm.webp, dorf-1684-roof_tiles_14-nor_gl.webp, dorf-1684-rusty_metal_shutter-Diffuse.webp, dorf-1684-rusty_metal_shutter-arm.webp, dorf-1684-rusty_metal_shutter-nor_gl.webp, dorf-1684-white_rough_plaster-Diffuse.webp, dorf-1684-white_rough_plaster-arm.webp, dorf-1684-white_rough_plaster-nor_gl.webp.
+
+Urheber bei Poly Haven: Rob Tuytel (white_rough_plaster, grey_plaster_02, plaster_grey_04, roof_tiles_14), Dario Barresi und Charlotte Baglioni (concrete_wall_008), Jenelle van Heerden und Sergej Majboroda (corrugated_iron_02), Charlotte Baglioni (rusty_metal_shutter).

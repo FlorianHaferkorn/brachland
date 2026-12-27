@@ -1,0 +1,42 @@
+{
+  "quelle": "D1621–D1635, ADR-0017 (150 m, rund 50 Jahre), Bauwelt v1. Übrige Maße in m, Farben, Anteile und Schwellen sind Gestaltungsannahmen.",
+  "muster": {
+    "haus": 1684, "block": 1709, "wrack": [683.42,-677.25], "strassenRadiusM": 25, "nahM": 42, "saat": 987907969,
+    "pfuetze": [691.56,-672.1], "strassen": [33288843,1421212162], "birke": [687.7,-663.6],
+    "wiese": {
+      "mitte": [695,-661], "radienM": [12,11], "halmM": [0.27,0.55],
+      "torweg": [[703.16,-666.38],[701.5,-665.53],[698.55,-665.73],[688,-666.5]]
+    },
+    "leuchte": { "hoeheM": 1.39, "staerkeCd": 3.8, "reichweiteM": 1.78 },
+    "verdeckung": { "putz": 0.32, "unterputz": 0.62, "beton": 0.8, "pfanne": 0.48, "blech": 0.65, "tor": 0.6 },
+    "fotos": {
+      "putz": "white_rough_plaster", "unterputz": "grey_plaster_02", "beton": "concrete_wall_008",
+      "pfanne": "roof_tiles_14", "blech": "corrugated_iron_02", "tor": "rusty_metal_shutter"
+    }
+  },
+  "strasse": { "radiusM": 150, "fahrspurAnteil": 0.46, "fugenbreiteM": 0.08 },
+  "typwahl": {
+    "hof": 0.68, "hofNeigungGrad": 28, "blockAbM": 8, "flachSiebziger": 0.43, "blockSiebziger": 0.65,
+    "steilAbGrad": 32, "steilUnterM2": 250, "steilNachkrieg": 0.72, "nachkriegBis": 0.24, "siebzigerBis": 0.61
+  },
+  "pfanne": { "breiteM": 0.30, "schrittM": 0.34, "uebergriffM": 0.062 },
+  "materiallager": { "zugangAbM": 12, "einzugM": 38, "abstandM": 52 },
+  "wohnblock": { "flaecheAbM2": 780, "abstandAbM": 25, "wandAbM": 14 },
+  "werkstatt": { "breiteAbM": 9, "tiefeAbM": 5, "laibungM": 0.21 },
+  "brennholz": 0.78,
+  "randAbM": 115,
+  "aufgabeAmRand": 0.36,
+  "verlassen": 0.22,
+  "dachbruch": 0.73,
+  "scheibenverlust": [0, 0.28, 0.74],
+  "bretter": 0.17,
+  "flicken": 0.64,
+  "epochen": {
+    "hof": { "putz": "#d3c6ae", "rahmen": "#89745b", "pfanne": "#735443", "fenster": 0.9, "sockel": 0.34, "balkon": 0, "solar": 0.07, "schuessel": 0.11 },
+    "nachkrieg": { "putz": "#d1c6b0", "rahmen": "#bfb09a", "pfanne": "#805e4d", "fenster": 1.03, "sockel": 0.48, "balkon": 0.27, "solar": 0.14, "schuessel": 0.34 },
+    "siebziger": { "putz": "#cec8b9", "rahmen": "#d4cfc1", "pfanne": "#655c50", "fenster": 1.36, "sockel": 0.55, "balkon": 0.68, "solar": 0.26, "schuessel": 0.46 },
+    "neu": { "putz": "#e0ddd1", "rahmen": "#a5a49d", "pfanne": "#545350", "fenster": 1.54, "sockel": 0.31, "balkon": 0.56, "solar": 0.53, "schuessel": 0.21 }
+  },
+  "wuchs": { "feuchteMin": 0.42, "weinblatt": [0.08,0.16], "balkonHoehe": [0.65,1.42], "dachHoehe": [1.25,2.7] },
+  "zubehoer": { "modulBreite":1.04, "modulLaenge":1.72, "spiegel":0.72, "fassHoehe":0.9, "fassDurchmesser":0.58, "beetBreite":1.8, "beetTiefe":0.65 }
+}

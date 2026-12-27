@@ -15,6 +15,8 @@ shelf-life-days: 90
 
 ## Register
 
+Halle 1684 bleibt vom Vorladen ausgenommen. `?dorfheute=1` lädt in ihrer Nähe `props/muster/werkstatt.glb` und die 18 Karten `material/dorf-1684-*.webp`. [Quellen und Lizenzen](../assets/HERKUNFT.md#halle-1684--werkstatt-und-entwässerung-d1635-27122026).
+
 | Pfad | Inhalt |
 |---|---|
 | `creatures/spuerfuchs-endwirt.glb` | Eigene Spürfuchs-Marionette, 12 Materialgruppen und fünf Clips. Aufbau unter `tools/tiere/`. |

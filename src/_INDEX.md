@@ -485,6 +485,22 @@ owns: *.ts, *.tsx
 | `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
 | `world/tageslicht.ts` | D1532 · Tageslauf nach Uhr, mit `?sonnenstand=1` nach Sonnenhöhe, Dämmerungssaum und Mondlicht. |
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
+| `world/dorfdeckung.ts` | D1621 · Dachfelder, überdeckte Pfannen und Rinnenquerschnitt in Metern. |
+| `world/dorfheute.ts` | D1621–D1635 · Schalter, Bauzeit und Pflegezone nach ADR-0017. |
+| `world/dorfteil.ts` | Instanzachsen in Weltmetern und Aufnahme je Haus. |
+| `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
+| `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. |
+| `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |
+| `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. |
+| `scenes/Musterhalle.tsx` | D1635 · Nur Œntal 1684 bei `?dorfheute=1`. Bestand als Fernfassung, laden in Tornähe. |
+| `scenes/Musterhaus.ts` | Fügt die Teile im lokalen System der Toröffnung zusammen. |
+| `scenes/Musterbau.ts` | Geteilte Formen, Fasen, Materialkarten, Instanzlisten und Zusammenführung. |
+| `scenes/Musterwand.ts` | Wandraster mit echten Öffnungen, Putzbruch, Fensterprofilen und Rissen. |
+| `scenes/Musterdach.ts` | Deckung, Reparaturblech, Solaranlage und Entwässerung. |
+| `scenes/Musterwerkstatt.ts` | Rolltor, eingerichtete Werkstatt, Arbeitslicht und Wassertonne. |
+| `scenes/Mustergarten.ts` | Brennholz, Beet, Kräuter, Ranken und Trittspur am Tor. |
+| `scenes/Dorfblock.ts` | D1635 · Altputz, Wein und Sträucher am Wohnblock 1709. |
+| `scenes/Dorfteile.tsx` | D1621 · Instanzpuffer für vollständige Hausgruppen und Wohnblock 1709, nur mit `?dorfheute=1`. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
 | `world/hausaufnahme.ts` | D1410: Aufmaß eines Hauses (Umriss, Dach, Fenster, Tür), gemeldet vom Hausgenerator in `terrain.ts`. |
 | `world/altbau.ts` | D1410: Altbau-Baukasten für jedes aufgemessene Haus: Wände mit Öffnungen, Fenster, Tür, Pfannendach, Rinne, Fallrohr. |
@@ -498,6 +514,7 @@ owns: *.ts, *.tsx
 | `scenes/Torfstadel.tsx` | D1430: Torfstadel am Filzenrand bei Dämmerung samt Laterne, Pfützen und Horsten (Vorgabe an, `?torfstadel=0` aus). |
 | `world/torfstadel.ts` | D1430: Lagen am Torfstadel: Torwand, Tor, Laterne, Torfstapel, Bank, Werkzeug, Kerben, frischer Torf, Mulden mit Wasserstand, blanker Torf, Horste, Gehölz, Hindernisse, Stunden. |
 | `world/torfstadelbau.ts` | D1430: Netze dazu: Bretterwände mit Fugen, Brettertor, Legschindeldach, Torfsoden, Laterne, Torfboden, Horste. |
+| `world/dorfwiese.ts` | D1635 · Standort und Trittspur für die Bergwiese vor Halle 1684. |
 | `world/bergwiese.ts` | D1461: Bestand der Bergwiese je Zelle (Rispen, Altgras, fünf Blumen in Gruppen, Höhenzüge); renderfrei. |
 | `world/bergwiesenbau.ts` | D1461: Netze dazu, nah und fern, und das Material mit der Windwelle des Halmteppichs. |
 | `world/trittboden.ts` | D1436: Kachel mit Schuhtritten und Fasern (Neigung, Höhe, Fasern) für weichen Boden an Torfstadel und Wirtshaus; renderfrei, aus fester Saat. |

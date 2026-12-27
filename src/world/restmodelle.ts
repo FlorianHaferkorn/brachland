@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { BAND_RAUSCHEN_GLSL } from './bandmaterial.js';
+import { DORFHEUTE_AN } from './dorfheute.js';
 import type { RestArt, Siedlungsrest } from './siedlungsreste.js';
 
 type Punkt = [number, number, number];
@@ -211,7 +212,46 @@ function scheibenreste(glas: THREE.BufferGeometry) {
   return geo;
 }
 
-export function verformeWagenwrack(scene: THREE.Object3D) {
+/** ADR-0017. Die CC0-Karosserie hat eine zusammenhängende Außenhaut.
+ * Im Türfeld nur Blech zwischen Schweller und Fenster ausbauen, die
+ * B-Säule bei z = −0,49 m durchgehen lassen (Maße am Modell in m). */
+function schlachteAus(g: THREE.BufferGeometry) {
+  const p = g.getAttribute('position'), ecken: number[] = [];
+  for (let i = 0; i < p.count; i += 3) {
+    const x = (p.getX(i) + p.getX(i+1) + p.getX(i+2)) / 3;
+    const y = (p.getY(i) + p.getY(i+1) + p.getY(i+2)) / 3;
+    const z = (p.getZ(i) + p.getZ(i+1) + p.getZ(i+2)) / 3;
+    if (Math.abs(x) > .72 && y > .36 && y < 1.01 && ((z > -.99 && z < -.59) || (z > -.39 && z < .47))) continue;
+    for (let j = i; j < i+3; j++) ecken.push(p.getX(j), p.getY(j), p.getZ(j));
+  }
+  const rest = new THREE.BufferGeometry();
+  rest.setAttribute('position', new THREE.Float32BufferAttribute(ecken, 3));
+  return rest;
+}
+
+/** Außen wie innen Rost. Laufspuren an senkrechtem Blech, tiefer
+ * Lochfraß an den länger feuchten, im Gras stehenden Schwellern. */
+export function rostblech() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, side: THREE.DoubleSide });
+  m.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBlech;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBlech = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBlech;\n' + BAND_RAUSCHEN_GLSL)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 ort = vec2(vBlech.x*.69 + vBlech.z, vBlech.y + .31*vBlech.x);
+        float fleck = bandRauschen(ort*6.);
+        float lauf = bandRauschen(ort*vec2(53.,6.));
+        float nass = 1.-smoothstep(.0,.55,vBlech.y);
+        float rost = smoothstep(.19,.74,.72*fleck+.28*lauf+.22*nass);
+        diffuseColor.rgb *= mix(vec3(1.13,1.26,1.49), vec3(.52,.32,.21), rost)*(.72+.56*lauf);
+        if (!gl_FrontFacing) diffuseColor.rgb *= .41;`);
+  };
+  return m;
+}
+
+export function verformeWagenwrack(scene: THREE.Object3D, gerippe = DORFHEUTE_AN) {
   scene.updateMatrixWorld(true);
   const teile: THREE.BufferGeometry[] = [],
     materialien = new Set<THREE.MeshStandardMaterial>(),
@@ -221,6 +261,9 @@ export function verformeWagenwrack(scene: THREE.Object3D) {
     const m = o.material;
     materialien.add(m);
     quellen.add(o.geometry);
+    // Nur die tragende Schale bleibt. Spiegel, Spoiler, Innenraum, Räder,
+    // Glas und Kunststoff sind eigene, getrennte Teile des CC0-Modells.
+    if (gerippe && m.name !== 'lack-ao') return;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     // KHR_mesh_quantization liefert Int16 im Intervall [-1,1]. Die Knotenskalierung
     // ergibt 4,10 m Wagenlänge und muss in einem Float-Attribut Platz haben.
@@ -232,6 +275,11 @@ export function verformeWagenwrack(scene: THREE.Object3D) {
       g.setAttribute(art, meter);
     }
     g.applyMatrix4(o.matrixWorld);
+    if (gerippe) {
+      const schale = schlachteAus(g);
+      g.dispose();
+      g = schale;
+    }
     if (m.name === 'glas') {
       const scherbennetz = scheibenreste(g);
       g.dispose();
@@ -259,7 +307,8 @@ export function verformeWagenwrack(scene: THREE.Object3D) {
         p.setX(i, x + Math.sign(x) * 0.037 * last);
         p.setZ(i, z + (z - 1.22) * 0.28 * last);
       }
-      p.setY(i, h);
+      // Nach dem Ausbau der Achsen liegt der tiefste Schweller im Boden.
+      p.setY(i, gerippe ? y - .265 - .46 * beule : h);
       if (alt) ton.fromBufferAttribute(alt, i);
       else ton.copy(weiss);
       ton.multiply(m.color);
@@ -268,6 +317,7 @@ export function verformeWagenwrack(scene: THREE.Object3D) {
         ton.lerp(kreidelack, 0.31);
         ton.lerp(rost, 0.41 + 0.25 * Math.sin(z * 9 + y * 7 + x * 3));
       }
+      if (gerippe) ton.copy(rost);
       ton.toArray(farben, i * 3);
     }
     g.setAttribute('color', new THREE.BufferAttribute(farben, 3));
@@ -293,6 +343,36 @@ export function verformeWagenwrack(scene: THREE.Object3D) {
   return result;
 }
 
+/** D1635. Einmalige Ableitung aus der zusammenhängenden CC0-Schale.
+ * +Z ist vorn. Schweller und Radausschnitte behalten ihre Auflage bzw.
+ * ihren Radius. Verlängert werden Radstand, Gepäckraum und Vorbau (m).
+ * Den Dachholm weiter zum Heck führen, die D-Säule steiler stellen. */
+export function kombiAusSchale(schale: THREE.BufferGeometry) {
+  const kombi = schale.clone();
+  const p = kombi.getAttribute('position'), farbe = kombi.getAttribute('color');
+  const s = THREE.MathUtils.smoothstep;
+  for (let i=0; i<p.count; i++) {
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    const heck = s(-z, .82, 1.06);
+    const laenge = .12*s(z, .81, .92) + .08*s(z, 1.59, 2.05)
+      - .10*heck - .28*s(-z, 1.74, 2.05);
+    // Die eingedrückte Dachmitte bleibt erhalten. Der Holm ist
+    // am Ende des Laderaums nur wenige cm tiefer als an der B-Säule.
+    const holm = s(y, .57, 1.03);
+    const aufbau = holm * s(-z, .63, 1.44);
+    const rueckversatz = .43 * aufbau * (1-s(-z, 1.70, 2.05));
+    p.setXYZ(i, x, y + .068*holm + .18*aufbau*s(-z,1.04,1.85), z + laenge - rueckversatz);
+    // Mattes Lackblech über der Gürtellinie, Erde am Schweller.
+    const klar = s(y, .04, .52);
+    const rest = (.55 + .45*Math.sin(5.3*z + 8.6*y + 2.3*x)) * klar;
+    farbe.setXYZ(i, .21+.17*klar+.09*rest, .091+.079*klar+.082*rest, .041+.033*klar+.086*rest);
+  }
+  kombi.computeVertexNormals();
+  kombi.computeBoundingBox();
+  kombi.computeBoundingSphere();
+  return kombi;
+}
+
 export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 });
   material.onBeforeCompile = (s) => {
@@ -312,8 +392,8 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.061,.070,.031),bio*.60);`,
       );
   };
-  const wagenmaterial = material.clone();
-  wagenmaterial.onBeforeCompile = (s, r) => {
+  const wagenmaterial = DORFHEUTE_AN ? rostblech() : material.clone();
+  if (!DORFHEUTE_AN) wagenmaterial.onBeforeCompile = (s, r) => {
     material.onBeforeCompile(s, r);
     s.vertexShader = s.vertexShader
       .replace('varying vec3 vRest;', 'varying vec3 vRest; attribute float tuerblech; varying float vTuerblech;')
@@ -356,7 +436,7 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
       k = { x, z, gruppe: new THREE.Group(), stapel: new Map() };
       gruppen.set(key, k);
     }
-    const form = o.art + (o.art === 'wagen' ? 0 : o.variante),
+    const form = o.kombi ? 'kombi' : o.art + (o.art === 'wagen' ? 0 : o.variante),
       stapel = k.stapel.get(form);
     if (stapel) stapel.push(o);
     else k.stapel.set(form, [o]);
@@ -369,13 +449,13 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
       pose = new THREE.Object3D();
     for (let i = 0; i < orte.length; i++) {
       const o = orte[i]!;
-      pose.position.set(o.x, o.y - (o.art === 'wagen' ? 0.025 : 0.02), o.z);
+      pose.position.set(o.x, (o.schweller ?? o.y) - (o.art === 'wagen' ? 0.025 : 0.02), o.z);
       pose.rotation.set(o.nick, o.winkel, o.roll, 'YXZ');
       pose.updateMatrix();
       mesh.setMatrixAt(i, pose.matrix);
       if (o.art === 'wagen') mesh.setColorAt(i, new THREE.Color(['#edf4ea', '#f7e7d0', '#e7e8df'][o.variante]));
     }
-    mesh.name = 'Siedlungsrest ' + orte[0]!.art;
+    mesh.name = 'Siedlungsrest ' + (orte[0]!.kombi ? 'Kombi' : orte[0]!.art);
     mesh.receiveShadow = mesh.castShadow = true;
     gruppe.add(mesh);
     netze.push(mesh);
@@ -400,7 +480,14 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
           return;
         }
         geometrien.set('wagen', geo);
-        for (const w of wagen) eintragen(geo, w.orte, w.gruppe);
+        for (const w of wagen) {
+          if (!w.orte[0].kombi) eintragen(geo, w.orte, w.gruppe);
+          else {
+            const kombi = geometrien.get('kombi') ?? kombiAusSchale(geo);
+            geometrien.set('kombi', kombi);
+            eintragen(kombi, w.orte, w.gruppe);
+          }
+        }
       })
       .catch((e: unknown) => console.warn('Wagenwrack konnte nicht geladen werden.', e));
   return {

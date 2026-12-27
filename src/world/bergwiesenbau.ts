@@ -53,6 +53,28 @@ export function wiesennetz(art: Wiesenart, saat: number, leicht: boolean): THREE
   } else if (art === 'altgras') {
     // Altgras: Der Schopf steigt auf und fließt in Windrichtung über, die Spitzen hängen.
     for (let i = 0; i < (leicht ? 30 : 80); i++) { const w = wurf(); halm(.42 + .40 * wurf(), leicht ? .008 : .0050, .15 + .60 * wurf(), .34 + .40 * wurf(), .10, mische(FUSS, GRUEN, .35), mische(HELL, STROH, .15 + .85 * w * w), leicht ? 3 : 6); }
+  } else if (art === 'wildeMoehre') {
+    // D1635. Grundrosette aus gefiederten Blättern, darüber die
+    // Doppeldolde. Jeder Seitenstrahl beginnt an der Spitze des Stängels.
+    const wurzel: P3 = [0, 0, 0], elfenbein = ton('#e1decb');
+    for (let i = 0; i < (leicht ? 4 : 7); i++) {
+      const a = i * 2.4, c = Math.cos(a), s = Math.sin(a), h = .46 + .55 * wurf();
+      const l = .17 + .11 * wurf(), laub = mische(GRUEN, HELL, wurf());
+      raute(wurzel, [c, h, s], [-s, 0, c], l, leicht ? .035 : .006, FUSS, laub);
+      if (!leicht) for (const t of [.38, .56, .74]) for (const seite of [-1, 1]) {
+        const q: P3 = [c * t * l, h * t * l, s * t * l];
+        raute(q, [c - s * seite, h * .38, s + c * seite], [-s, .12, c], .052 - .025 * t, .013, GRUEN, laub);
+      }
+    }
+    const { p } = halm(.57, .005, .17, .08, 0, FUSS, GRUEN, leicht ? 2 : 4, .45);
+    const n = leicht ? 7 : 16;
+    for (let i = 0; i < n; i++) {
+      const a = 2.4 * i, c = Math.cos(a), s = Math.sin(a), f = Math.sqrt((i + .5) / n);
+      const r: P3 = [.06 * f * c, .066 - .022 * f * f, .06 * f * s];
+      raute(p, r, [-s, 0, c], 1, .0016, GRUEN, HELL);
+      const q: P3 = [p[0] + r[0], p[1] + r[1], p[2] + r[2]];
+      kranz(q, leicht ? 3 : 5, leicht ? .027 : .017, leicht ? .014 : .009, .35, mal(elfenbein, .75), elfenbein);
+    }
   } else if (art === 'schafgarbe') {
     laub(12, .20, .010, .8);
     for (let i = 0; i < 4; i++) { const { p } = halm(.52 + .24 * wurf(), .0045, .22 * wurf(), .06, .05, FUSS, GRUEN, leicht ? 2 : 3, .2), r = .036 + .018 * wurf(), weiss = ton('#d9d5c4'); for (let k = 0; k < (leicht ? 5 : 15); k++) { const a = k * 2.4, q = r * Math.sqrt((k + .5) / (leicht ? 5 : 15)); kranz([p[0] + Math.cos(a) * q, p[1] + .010 - q * q * 5, p[2] + Math.sin(a) * q], leicht ? 2 : 3, leicht ? .020 : .009, leicht ? .011 : .0045, .1, mal(weiss, .8), weiss); } }

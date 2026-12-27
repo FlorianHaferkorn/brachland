@@ -1,0 +1,243 @@
+/** D1621. Die Häuser aus ort-0, einschließlich der Freihaltung aus RegionsSzene. */
+import assert from 'node:assert/strict';
+import { ImageLoader, ShaderLib, type WebGLRenderer, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { ladeSpielwelt } from '../tools/spielwelt.js';
+import { mitOeffnungen, pruefeLaibungen } from '../tools/laibungen.js';
+import type { Dorfgruppe } from '../src/world/dorfteil.js';
+
+const spiel = await ladeSpielwelt('oental','dorfheute=1&absetzen=696.3,-656.8,0&zeit=.4');
+const { baueStrassenwuchsfeld } = await import('../src/world/strassenwuchs.js');
+const feld = baueStrassenwuchsfeld(spiel.welt,spiel.region.strassenkulisse,spiel.bewohnt);
+const {hausTest}=await import('../src/world/props.js');
+const imHaus=hausTest(spiel.welt,spiel.boden);
+const amWeg = (x:number,z:number) => imHaus(x,z) || (feld.probe(x,z,true)?.rand ?? Infinity) < .75;
+function haus(i:number) {
+  assert.ok(!spiel.ersetzt.has(i));
+  const gruppen:Dorfgruppe[] = [], stufen:number[] = [];
+  const {geo,oeffnungen} = mitOeffnungen(() => spiel.baueHauskachel([i],undefined,{
+    gruppen,amWeg,blockputz:true,zustand:s=>stufen.push(s),
+  }));
+  assert.ok(geo);
+  const pruefung=pruefeLaibungen(geo,oeffnungen);
+  assert.equal(pruefung.fensterOhne+pruefung.tuerenOhne+pruefung.rueckseitig,0,'Laibungen '+i);
+  assert.equal(gruppen.length,1);
+  const [g] = gruppen;
+  const [x,z]=i===1057 || i===1103 ? [1486,-702] : i===509 ? [1346.55,420.43] : i===1871 ? [362,-485] : [696.3,-656.8];
+  assert.ok(Math.hypot(g.x-x,g.z-z)<90);
+  return {geo,oeffnungen,teile:g.teile,stufe:stufen[0],g};
+}
+
+const halle = haus(1684), block = haus(1709);
+const {hofbirke}=await import('../src/world/dorfwuchs.js');
+const birke=hofbirke(spiel.boden.oberflaeche!);
+assert.ok(!amWeg(birke.x,birke.z),'Birke auf dem freien Wiesenrand');
+const stamm=birke.teile[0];
+assert.ok(stamm.ort[1]-.5*stamm.y[1]<spiel.boden.oberflaeche!(birke.x,birke.z));
+const [tor] = halle.oeffnungen.tueren;
+assert.ok(Math.hypot(tor.x-703.156,tor.z+666.378)<.001 && tor.breite===2.6);
+assert.equal(halle.stufe,0);
+const vor = ([x,,z]:number[]) => (x-tor.x)*tor.nx+(z-tor.z)*tor.nz;
+const module = halle.teile.filter(t=>Math.abs(Math.hypot(...t.z)-1.72)<1e-6);
+const fass = halle.teile.find(t=>t.farbe==='#344f65');
+console.log('1684 Module, Fass vor Torwand, Beet, 1709 Stufe und Blätter',
+  module.length,fass && vor(fass.ort),halle.teile.some(t=>t.farbe==='#423123'),
+  block.stufe,block.teile.filter(t=>t.form==='blatt').length);
+assert.equal(module.length,2);
+assert.ok(fass && Math.abs(vor(fass.ort)-.4)<.02);
+assert.ok(halle.teile.some(t=>t.farbe==='#423123'));
+const { deckeFeld } = await import('../src/world/dorfdeckung.js');
+assert.equal(halle.g.deckung?.length,2);
+const front=halle.g.deckung!.find(f=>f.seite*(-f.uz*tor.nx+f.ux*tor.nz)>.95)!;
+const pfannen=deckeFeld(front);
+assert.ok(pfannen.length>600);
+const flicken=front.luecke;
+assert.ok(flicken && flicken.fern>front.lauf,'Ersatzblech an der Torseite bis zur Rinne');
+for(const t of pfannen) {
+  const x:number=t.ort[0]-front.first[0], z:number=t.ort[2]-front.first[2];
+  const u:number=x*front.ux+z*front.uz, v:number=z*front.ux-x*front.uz;
+  assert.ok(u<flicken.von || u>flicken.bis || v<flicken.nah,'Keine Pfannen in den Tragleisten');
+}
+const [a,b]=pfannen;
+const schritt=Math.hypot(...a.ort.map((x,i)=>x-b.ort[i]));
+assert.ok(Math.hypot(...a.z)>schritt && Math.hypot(...b.z)>schritt,'Überdeckung längs des Gefälles');
+for (const m of module) {
+  const d=m.ort.map((v,i)=>v-front.first[i]);
+  const abstand=d.reduce((sum,v,i)=>sum+v*a.y[i],0);
+  assert.ok(abstand>.13 && abstand<.16 && m.y[2]>0,'Rahmen oberhalb der Pfannenköpfe auf der Südseite');
+}
+const {position,rolle,raumUv}=halle.geo.attributes;
+assert.equal(raumUv.count,position.count);
+for(const wert of [4.11,4.22,4.33,4.44,3.72]) assert.ok(rolle.array.some(r=>Math.abs(r-wert)<.001),'Werkstattrolle '+wert);
+const frontglas:number[]=[];
+let muendung=false, rost=0;
+for(let i=0;i<position.count;i++) {
+  const ort=[position.getX(i),position.getY(i),position.getZ(i)];
+  if(Math.abs(rolle.getX(i)-4.44)<.001) {
+    const x=ort[0]-front.first[0], z=ort[2]-front.first[2], v=z*front.ux-x*front.uz;
+    assert.ok(v>0 && ort[1]-front.first[1]+v*front.fall/front.lauf>.070,'Rostblech oberhalb der Torseite');
+    rost++;
+  }
+  if(rolle.getX(i)===5 && Math.abs(vor(ort))<.4) frontglas.push(vor(ort));
+  const [x,y,z]=fass.ort;
+  if(Math.hypot(ort[0]-x,ort[2]-z)<.18 && ort[1]-y>.35 && ort[1]-y<.45) muendung=true;
+}
+assert.ok(rost>36);
+assert.ok(raumUv.array.some((v,i)=>i%3===2 && v===4),'Ablaufspur');
+assert.ok(frontglas.length>=6 && frontglas.every(v=>v<-.20));
+assert.ok(muendung,'Rohrende innerhalb des oberen Fassrandes');
+assert.equal(halle.teile.filter(t=>t.form==='rohr' && Math.abs(t.y[1])<.001 && Math.hypot(...t.y)>.42).length,57);
+console.log('1684 · Auflage, Überdeckung, Rohrmündung, Holzstoß, Werkraum und Glastiefe geprüft.');
+assert.ok(block.teile.some(t=>t.form==='blatt'));
+assert.equal(block.stufe,2);
+assert.ok(block.teile.some(t=>t.farbe==='#35291c'),'Humus auf der Balkonplatte');
+const offen=block.g.deckung?.find(d=>d.luecke);
+assert.ok(offen?.luecke,'Geöffneter Dachflügel');
+const loch=offen.luecke;
+for(const t of deckeFeld(offen)) {
+  const x:number=t.ort[0]-offen.first[0], z=t.ort[2]-offen.first[2];
+  const a:number=x*offen.ux+z*offen.uz, q=Math.abs(x*offen.uz-z*offen.ux);
+  assert.ok(a<loch.von || a>loch.bis || q<loch.nah || q>loch.fern,'Keine Pfanne über dem Dachbruch');
+}
+// Die Mittelfassung enthält keine Instanzpfannen. Die geschlossenen Wandfelder
+// müssen nach dem Auslagern mitsamt sämtlichen Öffnungen erhalten bleiben.
+const haut=block.g.block;
+assert.ok(haut && !halle.g.block);
+const fallback=spiel.baueHauskachel([1709]);
+assert.ok(fallback);
+assert.equal(block.geo.attributes.position.count+haut.position.length/3,fallback.attributes.position.count);
+fallback.dispose();
+assert.equal(haut.nass.length*3,haut.position.length);
+assert.equal(haut.uv.length,2*haut.nass.length);
+assert.ok(haut.nass.some(n=>n>.7) && haut.nass.some(n=>n<.2));
+assert.ok(!block.geo.attributes.rolle.array.includes(5),'1709 · keine spiegelnden Scheiben');
+const putz=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(haut.position,3));
+// Dasselbe Netz trägt jetzt den Dachbelag. Auf dem Dach entsprechen
+// UV-Abstände den echten Schräglängen, auch beidseits der Einbrüche.
+putz.computeVertexNormals();
+let dachflaechen=0;
+for(let i=0;i<haut.nass.length;i+=3) {
+  const normal=putz.attributes.normal.getY(i);
+  if(Math.abs(normal)<.01) continue;
+  assert.ok(normal>.65,'Pfannen weisen nach oben und sind im Shader als Dach erkennbar');
+  dachflaechen++;
+  for(let j=1;j<=2;j++) {
+    const strecke=Math.hypot(...[0,1,2].map(k=>haut.position[i*3+k]-haut.position[(i+j)*3+k]));
+    const uv=Math.hypot(...[0,1].map(k=>haut.uv[i*2+k]-haut.uv[(i+j)*2+k]));
+    assert.ok(Math.abs(strecke-uv)<1e-6,'Deckmaß in Metern ohne Stauchung');
+  }
+}
+assert.ok(dachflaechen>=2*4*2,'Vier Felder um jedes der beiden Dachlöcher');
+const m=new MeshBasicMaterial();
+const wand=new Mesh(putz,m), rohbau=new Mesh(block.geo,m);
+for(const o of block.oeffnungen.fenster) {
+  const blick=new Raycaster(new Vector3(o.x+o.nx*.06,(o.unten+o.oben)/2,o.z+o.nz*.06),new Vector3(-o.nx,0,-o.nz),0,1.3);
+  assert.equal(blick.intersectObject(wand).length,0,'Kein Putz in der Öffnung');
+  const [innen]=blick.intersectObject(rohbau);
+  assert.ok(innen && innen.distance>.4,'Rückwand in der Fensterhöhle');
+}
+const loecher=block.g.deckung!.filter(f=>f.luecke);
+assert.equal(loecher.length,2);
+for(const f of loecher) {
+  const l=f.luecke!;
+  const probe=(t:number)=>{
+    const u=l.von+t*(l.bis-l.von), v=l.nah+.18*(l.fern-l.nah);
+    const [x,y,z]=f.first;
+    const oben=new Vector3(x+u*f.ux-v*f.uz*f.seite,y-v*f.fall/f.lauf+.5,z+u*f.uz+v*f.ux*f.seite);
+    const strahl=new Raycaster(oben,new Vector3(0,-1,0),0,1.1);
+    assert.equal(strahl.intersectObject(wand).length,0,'Auch im Putznetz bleibt der Bruch offen');
+    return strahl.intersectObject(rohbau);
+  };
+  assert.equal(probe(.0625).length,0,'Dachhaut und Schalung müssen gemeinsam offen sein');
+  assert.ok(probe(.125).length,'Sparren im offenen Feld');
+}
+const strauch=block.teile.filter(t=>t.farbe==='#604533');
+assert.ok(strauch.length>0);
+const wurzeln=new Set<string>();
+for(const t of strauch) {
+  const [x,y,z]=t.ort.map((w,i)=>w-.5*t.y[i]);
+  wurzeln.add([x,z].map(w=>w.toFixed(3)).join(','));
+  assert.ok(!amWeg(x,z) && Math.abs(y-spiel.boden.oberflaeche!(x,z)+.06)<1e-5,'Bodenschluss vor der Tropflinie');
+}
+assert.ok(wurzeln.size>=12,'Sträucher in Gruppen vor den Balkonfeldern');
+assert.ok(haut.polster.some(p=>p.herbst>.8) && haut.polster.some(p=>p.normal[1]===1),'Wein und Dachbewuchs');
+const dachlaub=haut.polster.filter(p=>p.normal[1]===1);
+for(const p of dachlaub) {
+  const strahl=new Raycaster(new Vector3(...p.ort),new Vector3(0,-1,0),0,.22);
+  const [treffer]=strahl.intersectObject(wand);
+  assert.ok(treffer && treffer.face && treffer.face.normal.dot(new Vector3(...p.normal).normalize())>.99,
+    'Die Deckung trägt das Dachlaub und gibt die Neigung vor');
+}
+for(const p of haut.polster) assert.ok(p.kante>=.6 && p.kante<=1.1 && p.ort.every(Number.isFinite));
+const kosten={rohr:24,blatt:2,quader:12,kugel:20,fass:864};
+const dreiecke=block.geo.attributes.position.count/3+haut.position.length/9+haut.polster.length*2+
+  block.teile.reduce((summe,t)=>summe+kosten[t.form],0);
+assert.ok(dreiecke<=60000);
+console.log('1709 · Mittelfassung einschließlich Putz, Ranken und Sträuchern',dreiecke,'Dreiecke');
+putz.dispose(); m.dispose();
+
+// Dieselben beiden Netze wie in der Szene. Nur die Bildauslieferung
+// ersetzen, damit auch der Zustand während des Nachladens prüfbar ist.
+const {baueBlockhaut}=await import('../src/scenes/Dorfblock.js');
+const original=ImageLoader.prototype.load;
+const abholen=new Map<string,()=>void>();
+ImageLoader.prototype.load=function(pfad,fertig){
+  const bild={} as HTMLImageElement;
+  abholen.set(pfad,()=>fertig?.(bild));
+  return bild;
+};
+try {
+  const ansicht=baueBlockhaut(haut,m=>m);
+  assert.equal(ansicht.gruppe.children.length,2);
+  const [wand,laub]=ansicht.gruppe.children;
+  assert.ok(wand instanceof Mesh && laub instanceof Mesh);
+  assert.equal(laub.geometry.attributes.atlas.count,haut.polster.length);
+  const shader={...ShaderLib.standard,uniforms:{}} as Parameters<typeof m.onBeforeCompile>[0];
+  wand.material.onBeforeCompile(shader,{} as WebGLRenderer);
+  assert.ok(shader.fragmentShader.includes('uPutzBereit') && shader.vertexShader.includes('vNass=nass'));
+  assert.equal(shader.uniforms.uPutzBereit.value,false);
+  for(const [pfad,fertig] of abholen) if(pfad.includes('dorf-1684-') && !pfad.includes('roof_tiles')) fertig();
+  assert.equal(shader.uniforms.uPutzBereit.value,true);
+  assert.equal(shader.uniforms.uDachBereit.value,false);
+  for(const [pfad,fertig] of abholen) if(pfad.includes('roof_tiles')) fertig();
+  assert.equal(shader.uniforms.uDachBereit.value,true);
+  assert.ok(shader.fragmentShader.includes('uWulst') && shader.fragmentShader.includes('uPfanne'));
+  assert.ok(wand.material.normalScale.x>0);
+  ansicht.freigeben();
+} finally {
+  ImageLoader.prototype.load=original;
+}
+const rankhaus=haus(1057), tuer=rankhaus.oeffnungen.tueren[0];
+assert.ok(rankhaus.teile.some(t=>t.form==='blatt' && Math.abs((t.ort[0]-tuer.x)*tuer.nx+(t.ort[2]-tuer.z)*tuer.nz)<.3),
+  'Bewuchs an der Türwand von ort-1');
+
+// Der Spielpfad setzt den Schrott erst nach den massiven Straßenresten.
+const {baueKollision}=await import('../src/spieler/kollision.js');
+const {verteileSiedlungsreste,restHindernisse}=await import('../src/world/siedlungsreste.js');
+const {propsWieSzene}=await import('../src/world/szenenprops.js');
+const {baueTerrain}=await import('../src/world/terrain.js');
+const props=propsWieSzene(spiel.welt,baueTerrain(spiel.welt),spiel.feld,undefined,undefined,[],feld);
+const kollision=baueKollision(props,spiel.welt,spiel.feld.breiteMeter,spiel.feld.tiefeMeter);
+const reste=verteileSiedlungsreste('oental',spiel.welt,spiel.feld,kollision);
+const wrack=reste.find(o=>o.ausgeschlachtet && o.art==='wagen' && Math.hypot(o.x-680,o.z+678)<5);
+assert.ok(wrack && wrack.schweller!==undefined && Math.abs(wrack.schweller-wrack.y)<.05);
+assert.deepEqual(reste.filter(o=>o.kombi),[wrack],'Nur der Teileträger am Hof wird zum Kombi');
+assert.deepEqual(restHindernisse(reste),restHindernisse(reste.filter(o=>!o.ausgeschlachtet)));
+for(const u of [-1,0,1]) for(const v of [-2,0,2]) {
+  const x:number=wrack.x+Math.cos(wrack.winkel)*u+Math.sin(wrack.winkel)*v;
+  const z:number=wrack.z-Math.sin(wrack.winkel)*u+Math.cos(wrack.winkel)*v;
+  assert.ok(!amWeg(x,z),'Fahrbahn und Bankett frei');
+}
+
+// Material vor Beleuchtung und der Fensterraum im normalen Weltstart.
+for(const i of [1057,1103,509,1871]) {
+  const {geo}=haus(i);
+  const {rolle,color,raumUv}=geo.attributes;
+  assert.equal(raumUv.count,rolle.count);
+  assert.ok(rolle.array.some(r=>Math.abs(r-4.05)<.001),'Türblatt '+i);
+  for(let j=0;j<rolle.count;j++) {
+    if(rolle.getX(j)!==0) continue;
+    const r=color.getX(j),g=color.getY(j),b=color.getZ(j);
+    assert.ok(b<=r*1.12 && r<=g*1.35 && b<=g*1.2,'Putz '+i);
+  }
+  geo.dispose();
+}
