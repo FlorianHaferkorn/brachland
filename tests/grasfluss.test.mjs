@@ -12,7 +12,7 @@ import { BLATTSICHT, BLATT_GLSL, UFER_GLSL, ufermaske, BLATTHANG, BLATTFREI, MIT
 
 const modus = process.argv[2] ?? '';
 const fluss = modus === 'fluss' || modus === 'beide', fern = modus === 'fern' || modus === 'beide';
-const adresse = new URL('http://localhost/?weltlook=1');
+const adresse = new URL('http://localhost/?dorfheute=0&weltlook=1');
 if (!fluss) adresse.searchParams.set('grasfluss', '0');
 if (!fern) adresse.searchParams.set('grasfern', '0');
 Object.defineProperty(globalThis, 'location', { value: adresse, configurable: true });

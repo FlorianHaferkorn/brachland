@@ -312,7 +312,8 @@ const reste=verteileSiedlungsreste('oental',spiel.welt,spiel.feld,kollision);
 const wrack=reste.find(o=>o.ausgeschlachtet && o.art==='wagen' && Math.hypot(o.x-680,o.z+678)<5);
 assert.ok(wrack && wrack.schweller!==undefined && Math.abs(wrack.schweller-wrack.y)<.05);
 assert.deepEqual(reste.filter(o=>o.kombi),[wrack],'Nur der Teileträger am Hof wird zum Kombi');
-assert.deepEqual(restHindernisse(reste),restHindernisse(reste.filter(o=>!o.ausgeschlachtet)));
+// Auch ein ausgeschlachteter Wagen ist Blech, durch das niemand läuft.
+assert.ok(restHindernisse([wrack]).length>3,'Wrack ohne Kollision');
 for(const u of [-1,0,1]) for(const v of [-2,0,2]) {
   const x:number=wrack.x+Math.cos(wrack.winkel)*u+Math.sin(wrack.winkel)*v;
   const z:number=wrack.z-Math.sin(wrack.winkel)*u+Math.cos(wrack.winkel)*v;

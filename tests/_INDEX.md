@@ -205,6 +205,7 @@ owns: *.test.ts
 | `ladestand.test.ts` | D1067: Die Ladeanzeige nennt nur gezählte Teile. |
 | `bildpunkte.test.ts` | D1480 und D1490–D1492 · Vorgabe, Rückschalter und Einzelversuche für Horizont, Grasringe und Hauskacheln. Prüft die Grasnetze und den mischenden Straßenkörper im Œntal ohne Grafikkarte. |
 | `bodenloch.test.ts` | D722: Nur Bodenblöcke am gebackenen Zielboden tragen das Programm mit `discard`; Blockwahl am Lochrand. |
+| `ohne-dorf.ts` | D1635: Hilfsdatei, setzt `dorfheute=0`, bevor die Hausmodule laden. Für Tests am früheren Ort. |
 | `wandlage.test.ts` | D387 („Putzkorn“): rechnet mit 32-Bit-Zahlen nach, wie weit die Wandkoordinate springt, wenn die Wandnormale aus Bildschirm-Ableitungen der Weltlage kommt (2 m: über 1 m, 10 m: Dezimeter, 40 m: mehr als ein Pixel), und sperrt den Rückfall in `hausmaterial.ts`/`hauspom.ts` (Normale aus dem Eckenattribut, Flächenart gerundet, Verfallsrauschen bandbegrenzt). |
 | `fenstertiefe.test.ts` | D296: erzeugte Hausgeometrie bei 0°/37°, Fenster an allen vier Fassaden; Frontstrahlen passieren die Fassadenebene und treffen Scheiben 18 cm dahinter, schräge Strahlen die nach innen gerichtete Laibung; vollständige Attribute, endliche Normalen, keine entarteten Dreiecke, Glut nur auf Scheiben |
 | `staemme.test.ts` | G-136: Jede Blender-Szene hat Stämme im Kollisionsfeld (≥ 100, alle im Freihalte-Radius, also richtige Achsenlage), der Stauwehr-Stamm aus dem Lock-On-Video ist bekannt und verdeckt die Sicht, `public/bauten/staemme.json` passt zu den GLB |

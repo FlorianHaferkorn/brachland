@@ -188,7 +188,6 @@ export function verteileSiedlungsreste(region: string, welt: Weltdaten, feld: Ho
 export function restHindernisse(liste: readonly Siedlungsrest[]) {
   const aus: [number, number, number][] = [];
   for (const o of liste) {
-    if (o.ausgeschlachtet) continue;
     const c = Math.cos(o.winkel),
       s = Math.sin(o.winkel);
     const kreis = (x: number, z: number, r: number) => aus.push([o.x + x * c + z * s, o.z - x * s + z * c, r]);

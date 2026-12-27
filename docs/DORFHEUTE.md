@@ -6,7 +6,7 @@ shelf-life-days: 90
 
 ## Spielrunde 17 · Putz, Öffnungen und Rasen im Dorf
 
-27.12.2026, Œntal. `dorfheute=1` bleibt freiwillig. Wetter, Regen und Wildbach behalten ihre Vorgaben. Maßstab für die Übertragung ist der von Flo abgenommene Stand der Runde 16. Die älteren Abschnitte dokumentieren frühere Versuche und Messvorgaben.
+27.12.2026, Œntal. Seit Flos Ja am 27.12.2026 ist das Dorf Vorgabe, `dorfheute=0` zeigt den früheren Ort. Ältere Angaben zu `dorfheute=1` in diesem Bericht bleiben gültig, der Zusatz ist nur nicht mehr nötig. Wetter, Regen und Wildbach behalten ihre Vorgaben. Maßstab für die Übertragung ist der von Flo abgenommene Stand der Runde 16. Die älteren Abschnitte dokumentieren frühere Versuche und Messvorgaben.
 
 ### Nachstellung der Leitung am Spielbild
 
@@ -16,13 +16,19 @@ shelf-life-days: 90
 - **Muster:** Ab 5 m tritt die Zeichnung zurück, bei 22 m bleiben 28 %. Große Wände zeigten sonst die gereihte Kachel.
 - **Rasen:** Gehwege und befestigte Zufahrten sind über die vorhandene Straßenmaske ausgespart. Vorher standen Horste mitten im Belag.
 
+- **Wracks:** Ausgeschlachtete Wagen hatten keine Kollision, die Figur lief hindurch. Sie sperren jetzt wie alle anderen Fahrzeuge. Straßen und Fußwege bleiben frei (`tests/siedlungsreste.test.mjs`).
+
+- **Prüfungen:** Die Messroute umgeht das Wrack am Werkstatthof über 684/−684. `tools/quality.ts` misst den Umlaufsinn nur noch in der Wandflucht (0,42 % nach innen) und erlaubt je Haus 17.000 statt 1.500 Dreiecke (Median 2.839, Höchstwert 16.454 im Aschefeld). Der höhere Deckel kostet Bildzeit, siehe Tempo.
+
+Fahlmoos und Aschefeld am 27.12.2026 mit eingeschaltetem Dorf je an einer Stelle angesehen, keine Fehlermeldung. Im Fahlmoos ist fast nichts anders, im Aschefeld wirken Putz und Ranken.
+
 **Tempo** (M1, 1536 × 864, trocken, 27.12.2026; Mitte / p95): Werkstatthof ohne Dorf 10,8 / 12,3 ms, mit Dorf 15,1–15,2 / 16,3–17,5 ms. Straße bei 506/508 ohne Dorf 15,9 / 17,4–30,6 ms, mit Dorf 18,0–18,8 / 35,4–36,4 ms. Dort reißt das Ziel p95 < 20 ms; einzelne Ausreißer gibt es schon ohne Dorf. Einzeln abgeschaltet sparen `gras` und `putzpom` je rund 1,5 ms, `ranken` 0,6 ms; `dach` und `kleinteile` sind dort nicht gemessen.
 
 Dorfbilder ab jetzt mit `&wetter=0`, da `zeit=.4` bei eingeschaltetem Wetter Landregen zeigt.
 
 ### Sechs Stellen für die Spielprüfung
 
-Jeweils neu laden, bei gleicher Kamera und nach gleicher Ladezeit mit Runde 16 vergleichen. WASD bewegt die Figur, Q/E dreht den Blick, T/G ändert die Blickhöhe. F3 zeigt die Messwerte. Für den Vergleich ohne Dorf den Parameter `dorfheute=1` entfernen.
+Jeweils neu laden, bei gleicher Kamera und nach gleicher Ladezeit mit Runde 16 vergleichen. WASD bewegt die Figur, Q/E dreht den Blick, T/G ändert die Blickhöhe. F3 zeigt die Messwerte. Für den Vergleich ohne Dorf `dorfheute=0` setzen.
 
 | Adresse | Was hier zu prüfen ist |
 |---|---|

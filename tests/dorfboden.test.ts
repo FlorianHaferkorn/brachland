@@ -6,7 +6,7 @@ import daten from '../content/dorfheute.json';
 
 const an = process.argv[2] !== 'aus';
 if (an) execFileSync(process.execPath,['--import','tsx',process.argv[1],'aus'],{stdio:'inherit'});
-Object.defineProperty(globalThis,'location',{value:new URL('http://localhost/?weltlook=1'+(an?'&dorfheute=1':''))});
+Object.defineProperty(globalThis,'location',{value:new URL('http://localhost/?weltlook=1'+'&dorfheute='+Number(an))});
 const { baueBodenMaterial } = await import('../src/world/bodenmaterial.js');
 
 // Drei verschiedene Materialkarten. Nur die Bildgrenze simulieren, die

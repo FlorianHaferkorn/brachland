@@ -5,7 +5,7 @@ import type { Aufsatzboden } from '../src/world/terrain.js';
 import { mitOeffnungen, pruefeLaibungen } from '../tools/laibungen.js';
 
 // Die Schalter werden beim Modulimport gelesen; kein DOM/keine Texturlader im Geometrietest.
-Object.defineProperty(globalThis, 'location', { value: { search: '?fenstertiefe=1&bau=1' }, configurable: true });
+Object.defineProperty(globalThis, 'location', { value: { search: '?dorfheute=0&fenstertiefe=1&bau=1' }, configurable: true });
 const { baueGebaeude } = await import('../src/world/terrain.js');
 let ok = 0, fehler = 0;
 function pruefe(name: string, gut: boolean, info = '') {

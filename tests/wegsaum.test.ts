@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-(globalThis as { location?: unknown }).location = { search: '?weltlook=1&wegsaum=1' };
+(globalThis as { location?: unknown }).location = { search: '?dorfheute=0&weltlook=1&wegsaum=1' };
 const { entpackeWelt } = await import('../src/world/osm.js');
 const { baueStrassenwuchsfeld } = await import('../src/world/strassenwuchs.js');
 const { WEGSAUM_AN, FELDBLUMEN_AN, RUECKSTRAHL_AN } = await import('../src/world/echt.js');

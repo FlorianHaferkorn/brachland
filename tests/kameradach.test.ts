@@ -1,3 +1,4 @@
+import './ohne-dorf.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Kameradach } from '../src/spieler/kameradach.js';

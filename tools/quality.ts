@@ -525,7 +525,9 @@ if (propDateien.length) {
  * Häuser werden **gesampelt** (jedes zehnte), sonst kostet das Tor 30 s mehr.
  */
 const KORRIDOR: Record<string, { min: number; max: number }> = {
-  'Haus':            { min: 600, max: 1500 },
+  // D1635: Öffnungen, Ausbrüche und Balkone sind im Dorf von heute Geometrie. Gemessen am 27.12.2026 im Aschefeld:
+  // Median 2839, größtes Haus 16454. Bildzeiten dazu in docs/DORFHEUTE.md.
+  'Haus':            { min: 600, max: 17000 },
   'Prop':            { min: 150, max: 800 },
   // Untergrenze 100: die Fernstufe (`baum_fern`, 120–340). Deckel 4.500 → 6.000 (D155): Blattmassen mit
   // 80 statt 20 Dreiecken, weil 20-Dreieck-Ikosaeder als facettierte Baelle am Waldrand standen; ein
@@ -604,8 +606,12 @@ const KORRIDOR: Record<string, { min: number; max: number }> = {
      * muss der Punkt 0,25 m in Normalenrichtung **ausserhalb** des Grundrisses
      * liegen. Ein paar Prozent sind erlaubt — an einer einspringenden Ecke
      * trifft der Prüfpunkt die Nachbarwand.
+     *
+     * D1635: Gemessen wird nur in der Wandflucht. Das Dorf von heute hat echte Öffnungen: Rahmenrückseiten und
+     * Laibungen liegen 3 bis 25 cm im Mauerwerk und schauen zu Recht nach innen.
      */
     {
+      const WANDFLUCHT_M = .03;
       const [sued, west, nord, ost] = welt.bbox;
       let aussen = 0, innen = 0;
       stichprobe.forEach((g, i) => {
@@ -627,7 +633,7 @@ const KORRIDOR: Record<string, { min: number; max: number }> = {
             const [x1, z1] = p[k], [x2, z2] = p[k + 1];
             const l2 = (x2 - x1) ** 2 + (z2 - z1) ** 2; if (l2 < 1e-6) continue;
             const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / l2));
-            if (Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t) < 0.5) return true;
+            if (Math.hypot(x - x1 - (x2 - x1) * t, z - z1 - (z2 - z1) * t) < WANDFLUCHT_M) return true;
           }
           return false;
         };

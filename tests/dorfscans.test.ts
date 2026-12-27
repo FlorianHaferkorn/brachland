@@ -25,7 +25,7 @@ for(const [i,name] of ['damaged_plaster','worn_plaster_wall','red_brick_plaster_
   }
 }
 
-Object.defineProperty(globalThis,'location',{value:new URL('http://localhost/?region=oental&weltlook=1')});
+Object.defineProperty(globalThis,'location',{value:new URL('http://localhost/?region=oental&weltlook=1&dorfheute=0')});
 const abrufe:string[]=[];
 globalThis.fetch=async url=>{abrufe.push(String(url)); throw Error(String(url));};
 T.ImageLoader.prototype.load=url=>{abrufe.push(url); throw Error(url);};

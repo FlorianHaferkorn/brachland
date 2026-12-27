@@ -11,7 +11,7 @@ import { Dorfheute } from '../src/data/schema.js';
 import dorf from '../content/dorfheute.json';
 
 async function bestand(an: boolean) {
-  const spiel = await ladeSpielwelt('oental',an ? 'dorfheute=1' : '');
+  const spiel = await ladeSpielwelt('oental','dorfheute='+Number(an));
   const { DORFHEUTE_AN } = await import('../src/world/dorfheute.js');
   assert.equal(DORFHEUTE_AN, an);
   const {baueKollision}=await import('../src/spieler/kollision.js');
@@ -201,7 +201,7 @@ if (process.argv.includes('--vorher')) {
   const { bauzeit,dorfstufe,dorfmessAus } = await import('../src/world/dorfheute.js');
   const gruppen=['gras','putzpom','ranken','dach','block','halle','kleinteile'] as const;
   for(const name of gruppen) for(const aus of [...gruppen,'','unbekannt']) {
-    assert.equal(dorfmessAus(name,new URLSearchParams('dorfmess='+aus)),false);
+    assert.equal(dorfmessAus(name,new URLSearchParams('dorfmess='+aus)),name===aus,'Dorf ist Vorgabe');
     assert.equal(dorfmessAus(name,new URLSearchParams('dorfheute=0&dorfmess='+aus)),false);
     assert.equal(dorfmessAus(name,new URLSearchParams('dorfheute=1&dorfmess='+aus)),name===aus);
   }

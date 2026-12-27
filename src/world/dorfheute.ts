@@ -2,12 +2,14 @@
 import type { Weltdaten } from './osm.js';
 import dorf from '../../content/dorfheute.json';
 const parameter = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
-export const DORFHEUTE_AN = parameter.get('dorfheute') === '1';
+/** Vorgabe an seit 27.12.2026 (Flos Ja). `dorfheute=0` zeigt den früheren Ort. */
+export const dorfheuteAn = (suche: URLSearchParams) => suche.get('dorfheute') !== '0';
+export const DORFHEUTE_AN = dorfheuteAn(parameter);
 
 type Messgruppe = 'gras' | 'putzpom' | 'ranken' | 'dach' | 'block' | 'halle' | 'kleinteile';
 /** Nur die benannte Gruppe für den Gegenlauf weglassen. Ohne Dorf bleibt jede Angabe wirkungslos. */
 export function dorfmessAus(gruppe: Messgruppe, suche = parameter): boolean {
-  return suche.get('dorfheute') === '1' && suche.get('dorfmess') === gruppe;
+  return dorfheuteAn(suche) && suche.get('dorfmess') === gruppe;
 }
 export const DORFSTRASSE = dorf.strasse;
 export type Bauzeit = keyof typeof dorf.epochen;

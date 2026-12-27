@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { Box3, Frustum, InstancedMesh, Matrix4, PerspectiveCamera, Plane, Vector3 } from 'three';
 const ort = process.argv[2] ?? 'milbinger';
-Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?ziel=' + ort) });
+Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?dorfheute=0&ziel=' + ort) });
 const { baueGrasteppich } = await import('../src/world/grasteppich.ts');
 
 if (ort === 'stauwehr') {

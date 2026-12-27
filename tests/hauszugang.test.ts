@@ -7,7 +7,7 @@ import { mitOeffnungen, pruefeLaibungen } from '../tools/laibungen.js';
 import { pruefeHangwiese, pruefeZugaenge } from '../tools/hauszugang.js';
 import { vorfeld, PODEST, STEIGUNG } from '../src/world/freitreppe.js';
 
-const spiel = await ladeSpielwelt('oental', 'hauszugang=1&bergwiese=1');
+const spiel = await ladeSpielwelt('oental', 'dorfheute=0&hauszugang=1&bergwiese=1');
 const { baueKollision } = await import('../src/spieler/kollision.js');
 const { GROESSE } = await import('../src/world/terrain.js');
 const { NEIGUNG_START } = await import('../src/spieler/blickneigung.js');

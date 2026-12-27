@@ -292,11 +292,11 @@ test('Saal und Wehr verbinden beide Laufrichtungen mit denselben bestehenden St�
   const saal = hin.punkte.at(-1);
   assert(saal);
   const rueck = await wehrweg({ zurZuflucht: false, position: saal, blick: 1 });
-  assert.equal(hin.punkte.length, 47);
+  assert.equal(hin.punkte.length, 48);
   assert.deepEqual(hin.punkte.slice().reverse(), rueck.punkte);
   assert.deepEqual(hin.punkte[1], [1072, 872]);
-  assert.equal(hin.halte[46].id, 'terrasse-saal');
-  assert.equal(rueck.halte[46].id, 'flussvater');
+  assert.equal(hin.halte[47].id, 'terrasse-saal');
+  assert.equal(rueck.halte[47].id, 'flussvater');
   await assert.rejects(wehrweg({ zurZuflucht: true, position: [1078, 880], blick: 0 }), /Ausgangspunkt/);
 });
 
@@ -319,7 +319,7 @@ test('Wehr–Saal: beide Richtungen mit lokalen Trittflächen, Wasser und Kollis
         maxHangKorridor: Math.atan(Math.max(...korridor.map(m => m.steil))) * 180 / Math.PI,
       }));
     }
-    const saal = welt.pruefeOrtsradius('terrasse-saal', weg.punkte[46]);
-    assert(saal && saal.maxTagsueber + .9 < weg.halte[46].aktionsradius);
+    const saal = welt.pruefeOrtsradius('terrasse-saal', weg.punkte[47]);
+    assert(saal && saal.maxTagsueber + .9 < weg.halte[47].aktionsradius);
   } finally { netz.entsorge(); }
 });

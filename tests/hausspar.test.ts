@@ -27,9 +27,9 @@ if (process.argv[2] === 'shaderkind') {
   type Probe = { kompakt: boolean; spar: boolean; schluessel: string; fragment: string; vertex: string; uniforms: string[] };
   const basis = '?hofgruen=1&hofhaeuser=1&mips=0&laub=0';
   const capture = (extra: string): Probe => JSON.parse(execFileSync(process.execPath,
-    ['--import', 'tsx', fileURLToPath(import.meta.url), 'shaderkind', basis + extra], { encoding: 'utf8' }));
+    ['--import', 'tsx', fileURLToPath(import.meta.url), 'shaderkind', basis + (extra.includes('dorfheute=') ? '' : '&dorfheute=0') + extra], { encoding: 'utf8' }));
   const stand=execFileSync(process.execPath,['--import','tsx',fileURLToPath(import.meta.url),
-    'shaderkind','?weltlook=1&mips=0&laub=0&waldwuchs=0']);
+    'shaderkind','?dorfheute=0&weltlook=1&mips=0&laub=0&waldwuchs=0']);
   assert.equal(createHash('sha256').update(stand).digest('hex'),'aa74eb33e2223c8ae8f031788046a1d500bb624d776ea0d88b5d6caa1acafa4b','Hausshader R16 ohne Dorf');
   const alt = capture('&hauskompakt=0'), neu = capture('&hauskompakt=1'), nurIndex = capture('&hauskompakt=1&hausshader=0');
   let anzahl = 0;

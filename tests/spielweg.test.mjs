@@ -108,10 +108,10 @@ test('meldet Kursabweichung und versucht nicht, einen Routenpunkt zu überspring
 const antritt = spielwegAusAbschnitten(JSON.parse(readFileSync(
   new URL('../tools/mess/oental-antritt-punkte.json', import.meta.url), 'utf8',
 )));
-const werkstor = antritt.halte[122];
+const werkstor = antritt.halte[123];
 const werkstorweg = {
   blick: Math.atan2(-20, -24),
-  punkte: antritt.punkte.slice(121, 124),
+  punkte: antritt.punkte.slice(122, 125),
   halte: { 1: werkstor },
 };
 
