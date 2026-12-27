@@ -5,19 +5,23 @@ import { einstellungen } from '../spiel/einstellungen.js';
 
 export function neueKampfabsicht() {
   return {
-    schlag: null as 'leicht' | 'schwer' | null, rolle: false, zielen: false, wechsel: 0 as -1 | 0 | 1,
+    schlag: null as 'leicht' | 'schwer' | null, danach: null as 'leicht' | 'schwer' | null,
+    blockTipp: false, rolle: false, zielen: false, wechsel: 0 as -1 | 0 | 1,
     waffe: null as WaffenArt | 'tausch' | null, linie: null as Linie | null,
     reinigen: false, trinken: false, geraet: false,
   };
 }
 
 /** Rückgabe: Die Eingabe gehört dem Kampf (Pfeile, Tab), kein Scrollen oder Fokuswechsel. */
-export function kampfdruck(a: ReturnType<typeof neueKampfabsicht>, code: string, freiInWelt: boolean, geraete: boolean): boolean {
+export function kampfdruck(a: ReturnType<typeof neueKampfabsicht>, code: string, freiInWelt: boolean, geraete: boolean, kampffluss = false): boolean {
   let verbraucht = false;
   const aktionen = aktionenVon(code);
   for (const aktion of aktionen) {
-    if (aktion === 'angriff_leicht') a.schlag = 'leicht';
-    if (aktion === 'angriff_schwer') a.schlag = 'schwer';
+    if (aktion === 'angriff_leicht' || aktion === 'angriff_schwer') {
+      const art = aktion === 'angriff_leicht' ? 'leicht' : 'schwer';
+      if (kampffluss && a.schlag) a.danach = art;
+      else a.schlag = art;
+    }
     if (aktion === 'rolle') a.rolle = true;
     if (!freiInWelt && aktion === 'zielen') a.zielen = true;
     // D174: Pfeiltasten wählen die Linie für Angriff und Block (ADR-0009 Stufe 2).
@@ -37,7 +41,7 @@ export function kampfdruck(a: ReturnType<typeof neueKampfabsicht>, code: string,
     // Umschalten (Einstellung `blocken-modus`): der Kampf ist der einzige Besitzer des Blocks.
     if (aktion === 'block' && einstellungen().wert('blocken-modus') === 'umschalten') {
       umgeschaltet.blocken = halteZustand('umschalten', umgeschaltet.blocken, true, true);
-    }
+    } else if (kampffluss && aktion === 'block') a.blockTipp = true;
   }
   return verbraucht;
 }

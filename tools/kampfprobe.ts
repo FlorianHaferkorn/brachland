@@ -1,4 +1,4 @@
-/** D1515–D1519 · Einzelduelle mit der Echtzeitregel. npm run kampfprobe [-- Anzahl] */
+/** D1515–D1519 · Einzelduelle mit der Echtzeitregel. npm run kampfprobe [-- [kampffluss=1] Anzahl] */
 import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import roh from '../content/kampfprobe.json';
@@ -9,7 +9,7 @@ import { kampfEntschieden } from '../src/kampf/freieaktionen.js';
 import { GEGNER_WERTE } from '../src/kampf/gegnerregister.js';
 import { mitFolgeAnsage, mitParadeLohn } from '../src/kampf/kampfbild.js';
 import {
-  PARADE, SCHRITT, SPIELERIN, WAFFEN, ZIELEN, andereLinie, blickAuf, drehe, frei,
+  PARADE, SCHRITT, SPIELERIN, WAFFEN, ZIELEN, aktiviereKampffluss, andereLinie, blickAuf, drehe, frei,
   istLahm, kannRollen, loeseBlock, setzeBlockAn, naechsterSchlag, naechtlich, neuerKaempfer, puffere, ruesteAus, simuliere,
   type KampfWerte, type Kampfwelt, type Schieber, type Schlag, type Waffe, type WaffenArt,
 } from '../src/kampf/echtzeit.js';
@@ -100,7 +100,7 @@ export function zuKurz(g: Gegner, reaktion: number): string[] {
   }).map(h => h.id);
 }
 
-export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number, buch = protokoll(), ort?: Umgebung, gegnersinn = false, bau?: Waffe) {
+export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number, buch = protokoll(), ort?: Umgebung, gegnersinn = false, bau?: Waffe, kampffluss = false) {
   const z = zufall(Math.imul(saat, 7919)), winkel = z.r() * 2 * Math.PI;
   const abstand = 'boss' in gegner ? DATEN.regentenstart : DATEN.start;
   const figur = ort?.figur ?? { x: -Math.sin(winkel) * abstand, z: -Math.cos(winkel) * abstand, blick: winkel + Math.PI };
@@ -115,6 +115,7 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
   const u = ort ?? { imWasser: bach }, s = welt.spielerin, g = welt.gegner[0];
   if (bau) s.werkstatt = { [waffe]: bau };
   ruesteAus(s, waffe);
+  if (kampffluss) aktiviereKampffluss(welt);
   if (ort) s.ausdauerFremd = true;
   const ende = Math.round((lauf ? DATEN.regentengrenze : DATEN.grenze) / SCHRITT);
   let i = 0, takt = 0, treffer = 0, erkannt = Infinity, abwehr = Infinity, seite = 1, angriff = '';
@@ -220,12 +221,12 @@ export function wilson(siege: number, n: number): [number, number] {
   return [Math.max(0, mitte - halb), Math.min(1, mitte + halb)];
 }
 
-export function zeile(g: Gegner, waffe: WaffenArt, p: Profil, n = DATEN.laeufe, gegnersinn = false) {
+export function zeile(g: Gegner, waffe: WaffenArt, p: Profil, n = DATEN.laeufe, gegnersinn = false, kampffluss = false) {
   if (!Number.isSafeInteger(n) || n < 1 || n + DATEN.saat > 2 ** 32) throw new RangeError('Ungültige Laufzahl');
   const buch = protokoll(), w = WAFFEN[waffe];
   let siege = 0, zeit = 0, treffer = 0, patt = 0;
   for (let i = 0; i < n; i++) {
-    const e = duell(g, waffe, p, DATEN.saat + i, buch, undefined, gegnersinn);
+    const e = duell(g, waffe, p, DATEN.saat + i, buch, undefined, gegnersinn, undefined, kampffluss);
     if (e.ausgang === 'Sieg') siege++;
     if (e.ausgang === 'Zeitgrenze') patt++;
     zeit += e.zeit;
@@ -287,7 +288,10 @@ function vergleicheGegnersinn(n: number, auswahl: string[]) {
 function hauptprogramm() {
   if (process.argv[2] === 'gegnersinn') return vergleicheGegnersinn(Number(process.argv[3] ?? DATEN.laeufe), process.argv.slice(4));
   const vergleich = process.argv[2] === 'reserve';
-  const n = Number(process.argv[vergleich ? 3 : 2] ?? DATEN.laeufe);
+  const argumente = process.argv.slice(vergleich ? 3 : 2);
+  const kampffluss = argumente.includes('kampffluss=1');
+  const n = Number(argumente.find(a => a !== 'kampffluss=1' && a !== 'kampffluss=0') ?? DATEN.laeufe);
+  if (kampffluss) console.log('## Einzelduelle mit kampffluss=1\n');
   console.log('| Gegner | Waffe | Profil | Siege | % | 95 % in % | Ø s | Ø Treffer erlitten | Häufigster Tod | Gegner nie | Waffe nie | Treffer ohne Rollfenster | Zeitgrenze |');
   console.log('|' + '---|'.repeat(13));
   if (vergleich) {
@@ -295,11 +299,11 @@ function hauptprogramm() {
       const gegner = GEGNER.find(g => g.id === v.gegner);
       if (!gegner) throw new Error('Unbekannter Gegner ' + v.gegner);
       const profil = DATEN.profile.find(p => p.name === v.profil)!;
-      const e = zeile(gegner, v.waffe, { ...profil, reserve: v.reserve }, n);
+      const e = zeile(gegner, v.waffe, { ...profil, reserve: v.reserve }, n, false, kampffluss);
       console.log(tabelle(e, e.profil + ' (' + v.reserve * SPIELERIN.rolle.kosten + ' Reserve)'));
     }
   } else {
-    for (const g of GEGNER) for (const w of WAFFENARTEN) for (const p of DATEN.profile) console.log(tabelle(zeile(g, w, p, n)));
+    for (const g of GEGNER) for (const w of WAFFENARTEN) for (const p of DATEN.profile) console.log(tabelle(zeile(g, w, p, n, false, kampffluss)));
     console.log('\n## Zu kurze Ansage für Rollschutz beim ersten Kontakt (frei, ohne Streuung)\n');
     console.log(fenstertabelle());
   }

@@ -47,7 +47,8 @@ import TRINKEN_ROH from '../../content/trinken.json';
 import { AufgabeDaten, TrinkenDaten } from '../data/schema.js';
 import { neueAusdauer, reicht, schritt as ausdauerSchritt, verbrauche, type Ausdauer } from '../spieler/ausdauer.js';
 // D427: Trefferstopp nach Wucht. `gewicht.ts` nimmt aus diesem Modul nur Typen — kein Kreis zur Laufzeit.
-import { schlagWucht, trefferImpuls, trefferstopp } from './gewicht.js';
+import { gleiteNach, waffentreffer, type Kampffluss, type Einschlag } from './kampffluss.js';
+import { schlagWucht, trefferImpuls, trefferstopp, type Waffenkoerper } from './gewicht.js';
 
 export type Phase = 'bereit' | 'vorlauf' | 'aktiv' | 'erholung' | 'rolle' | 'block' | 'betaeubt' | 'zucken' | 'gefallen'
   /** D376: Die Spielerin kanalisiert die Marke auf einen gebundenen Gegner — nur mit `Kampfwelt.marke`. */
@@ -284,6 +285,8 @@ export function istSchwer(s: Schlag): boolean {
  * `schlag` ist der erste der leichten Kette und bleibt, was die älteren Prüfungen meinen.
  */
 export interface Waffe {
+  /** D1594: Masse und Geometrie des tatsächlichen Werkstücks. */
+  koerper?: Waffenkoerper;
   name: string;
   schlag: Schlag;
   leicht: Schlag[];
@@ -514,6 +517,9 @@ export const SCHRITT = 1 / 120;
 
 export interface Kaempfer {
   jagd?: Jagd;
+  kampffluss?: Kampffluss;
+  /** D1594: Geschwindigkeit aus Waffenkontakten in m/s, zusätzlich zum eigenen Schritt. */
+  gleiten?: { x: number; z: number };
   id: string;
   werte: KampfWerte;
   x: number; y: number; z: number;
@@ -554,7 +560,7 @@ export interface Kaempfer {
   kombo: number;
   komboOffen: number;
   /** Gepufferte Eingabe (D171) mit Restzeit. */
-  puffer: { art: 'leicht' | 'schwer' | 'rolle'; rest: number; rx: number; rz: number } | null;
+  puffer: { art: 'leicht' | 'schwer' | 'rolle'; rest: number; rx: number; rz: number; danach?: 'leicht' | 'schwer' } | null;
   /** Rennt die Spielerin gerade? Dann wird aus dem leichten Schlag der Laufangriff. Setzt die Szene. */
   rennt?: boolean;
   /**
@@ -685,6 +691,7 @@ function beginneSchlag(k: Kaempfer, s: Schlag): void {
   if (s.kosten > 0) k.ausdauer = verbrauche(k.ausdauer, s.kosten);
   k.schlagLinie = s.geraet ? undefined : linieFuer(k, s);
   k.schlag = s;
+  if (k.kampffluss) k.kampffluss.kontakt = undefined;
   k.phase = 'vorlauf'; k.zeit = 0; k.schwung++; k.erreicht = new Set(); k.seitSchlag = 0;
 }
 
@@ -694,6 +701,13 @@ function beginneSchlag(k: Kaempfer, s: Schlag): void {
  * kam. Das ist der Unterschied zwischen „reagiert nicht" und „flüssig".
  */
 export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle', rx = 0, rz = 0): void {
+  if (k.kampffluss) {
+    // Bis zur ersten Regelauswertung können zwei echte Druckereignisse ankommen.
+    // Nur ein Folgewunsch. Die Rolle ersetzt beide und behält ihre Richtung.
+    if (art === 'rolle') k.kampffluss.wechsel = undefined;
+    else if (k.puffer?.art === 'rolle') return;
+    else if (k.puffer?.rest === PUFFER && k.phase === 'bereit') { k.puffer.danach = art; return; }
+  }
   k.puffer = { art, rest: PUFFER, rx, rz };
 }
 
@@ -704,30 +718,65 @@ export function gefuehrteWaffe(k: Kaempfer, art = k.waffe ?? 'klinge'): Waffe {
 /** Welcher Schlag käme jetzt bei `art`? Kette, Laufangriff, schwer — aus der Waffe. */
 export function naechsterSchlag(k: Kaempfer, art: 'leicht' | 'schwer'): { schlag: Schlag; kombo: number } {
   const waffe = gefuehrteWaffe(k);
-  if (art === 'schwer') return { schlag: waffe.schwer, kombo: 0 };
+  if (art === 'schwer') return { schlag: waffe.schwer, kombo: k.kampffluss ? -1 : 0 };
   const inKette = k.phase === 'erholung' || k.komboOffen > 0;
-  if (!inKette && k.rennt) return { schlag: waffe.lauf, kombo: 0 };
+  if (!inKette && k.rennt) return { schlag: waffe.lauf, kombo: k.kampffluss ? -1 : 0 };
   const i = inKette ? (k.kombo + 1) % waffe.leicht.length : 0;
   return { schlag: waffe.leicht[i], kombo: i };
+}
+
+/** D1591–D1595: Nur der jeweilige Kampf trägt die Erweiterung, auch in der Probe. */
+export function aktiviereKampffluss(w: Kampfwelt): void {
+  for (const k of [w.spielerin, ...w.gegner]) k.kampffluss ??= {};
+}
+
+/** Der Besitz wird wie bei der Sofortwahl vor dem Vormerken geprüft. */
+export function merkeWechsel(k: Kaempfer, art: WaffenArt, faktor: number): void {
+  if (!k.kampffluss) return;
+  k.kampffluss.wechsel = art === k.waffe || k.puffer?.art === 'rolle' ? undefined : { art, rest: PUFFER, faktor };
+}
+
+function pruefeAbsichten(k: Kaempfer, f: Kampffluss): void {
+  // Ein vollständiger Tipp zwischen zwei Bildabfragen bekommt genau einen Regelschritt.
+  const block = f.block || f.blockTipp;
+  f.blockTipp = false;
+  if (!block && f.block === false) loeseBlock(k);
+  if (f.wechsel && ruesteAus(k, f.wechsel.art)) {
+    k.schadenFaktor = f.wechsel.faktor;
+    f.wechsel = undefined;
+  }
+  // Ein Rollendruck kommt vor der gehaltenen Deckung. Ohne bezahlbare Rolle bleibt sie oben.
+  if (block && k.phase !== 'block' && !(k.puffer?.art === 'rolle' && kannRollen(k))) setzeBlockAn(k);
+}
+
+// D1591: Der Grenzschritt zählt noch. 36 Schritte des Axthiebs ergeben gerundet etwas mehr als 300 ms.
+function pufferVerfallen(k: Kaempfer, rest: number): boolean {
+  return k.kampffluss ? rest < -1e-9 : rest <= 0;
 }
 
 /** Die gepufferte Eingabe ausführen, wenn es geht. `true`, wenn etwas begann. */
 export function verarbeitePuffer(k: Kaempfer): boolean {
   const p = k.puffer;
-  if (!p || p.rest <= 0) { k.puffer = null; return false; }
+  if (!p || pufferVerfallen(k, p.rest)) { k.puffer = null; return false; }
   if (p.art === 'rolle') {
     if (!setzeRolleAn(k, p.rx, p.rz)) return false;
     k.puffer = null; k.kombo = 0; k.komboOffen = 0;
     return true;
   }
+  if (k.kampffluss?.wechsel) return false;
+  const konter = k.phase === 'block' && (k.kampffluss?.konter ?? 0) > 0;
   const abbrechbar = k.phase === 'erholung' && k.zeit >= k.schlag.erholung * KOMBO_AB;
-  if (k.phase !== 'bereit' && !abbrechbar) return false;
+  if (k.phase !== 'bereit' && !abbrechbar && !konter) return false;
   const { schlag, kombo } = naechsterSchlag(k, p.art);
   if (schlag.kosten > 0 && !reicht(k.ausdauer, schlag.kosten)) return false;
   beginneSchlag(k, schlag);
   k.folge = [];
   k.kombo = kombo; k.komboOffen = 0;
   k.puffer = null;
+  if (k.kampffluss) {
+    k.kampffluss.konter = undefined;
+    if (p.danach) puffere(k, p.danach);
+  }
   return true;
 }
 
@@ -737,7 +786,7 @@ export function verarbeitePuffer(k: Kaempfer): boolean {
  * ausholt, hat sich festgelegt.
  */
 export function kannRollen(k: Kaempfer): boolean {
-  if (k.phase !== 'bereit' && k.phase !== 'erholung' && !setztAb(k)) return false;
+  if (k.phase !== 'bereit' && k.phase !== 'erholung' && !setztAb(k) && !(k.kampffluss && k.phase === 'block')) return false;
   if (k.werte.rolle.dauer <= 0) return false;
   return reicht(k.ausdauer, k.werte.rolle.kosten);
 }
@@ -761,6 +810,7 @@ export function kannBlocken(k: Kaempfer): boolean {
 export function setzeBlockAn(k: Kaempfer): boolean {
   if (!kannBlocken(k)) return false;
   k.phase = 'block'; k.zeit = 0; k.puffer = null; k.kombo = 0; k.komboOffen = 0;
+  if (k.kampffluss) k.kampffluss.konter = undefined;
   return true;
 }
 export function loeseBlock(k: Kaempfer): void {
@@ -844,6 +894,8 @@ export interface Treffer {
   linie?: Linie;
   /** D427: Waffe der Spielerin, die getroffen hat (Gegner führen keine). */
   waffe?: WaffenArt;
+  /** D1594: Richtung in der Welt und übertragener Impuls in N·s. */
+  einschlag?: Einschlag;
   /** D427: Wucht des Schlags gegen den ersten leichten derselben Waffe (`gewicht.ts` `schlagWucht`). */
   wucht?: number;
 }
@@ -897,8 +949,9 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     if (!flut && z.deckung && linie === z.deckung && !s.durch && z.phase !== 'betaeubt' && blocktFrontal(z, a)) {
       const kosten = s.schaden * DECKUNG_KOSTEN;
       a.ausdauer = reicht(a.ausdauer, kosten) ? verbrauche(a.ausdauer, kosten) : { ...a.ausdauer, wert: 0, seitZehrung: 0, erschoepft: true };
+      const einschlag = a.kampffluss ? waffentreffer(a, z, istSchwer(s)) : undefined;
       raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: false, toedlich: false, ausgewichen: false,
-        geblockt: true, gedeckt: true, linie });
+        geblockt: true, gedeckt: true, linie, ...(einschlag ? { einschlag } : {}) });
       continue;
     }
     if (z.phase === 'block' && !s.durch && !linieFalsch && blocktFrontal(z, a)) {
@@ -907,6 +960,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
         // D791: Die Wachlinie lebt vom Takt — pariert hakt sie, und die Marke findet sie offen.
         betaeube(a, a.werte.wache?.haken ?? a.werte.paradeOffen ?? PARADE_BETAEUBT);
         if (a.werte.wache) a.gestellt = true;
+        if (z.kampffluss) z.kampffluss.konter = a.betaeubtFuer;
         if (z.technik?.haltungNachParade) z.nachsatz = z.technik.nachParadeS ?? 2;
         if (z.element) z.ladung = Math.min(1, (z.ladung ?? 0) + LADUNG.parade / (z.funkeLadezeit ?? 1));
         raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: false, toedlich: false, ausgewichen: false,
@@ -917,8 +971,10 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       const haelt = reicht(z.ausdauer, kosten);
       z.ausdauer = haelt ? verbrauche(z.ausdauer, kosten) : { ...z.ausdauer, wert: 0, seitZehrung: 0, erschoepft: true };
       if (!haelt) betaeube(z);
-      z.stoss = { x: dx / d * (s.rueckstoss ?? 0.2) * BLOCK.rueckstoss, z: dz / d * (s.rueckstoss ?? 0.2) * BLOCK.rueckstoss, rest: STOSS_DAUER };
-      raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: !haelt, toedlich: false, ausgewichen: false, geblockt: true, linie });
+      const einschlag = a.kampffluss ? waffentreffer(a, z, istSchwer(s)) : undefined;
+      if (!einschlag) z.stoss = { x: dx / d * (s.rueckstoss ?? 0.2) * BLOCK.rueckstoss, z: dz / d * (s.rueckstoss ?? 0.2) * BLOCK.rueckstoss, rest: STOSS_DAUER };
+      raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: !haelt, toedlich: false, ausgewichen: false,
+        geblockt: true, linie, ...(einschlag ? { einschlag } : {}) });
       continue;
     }
     const ef = flut && a.element ? funkenFaktor(a.element, z.werte) : 1;
@@ -965,7 +1021,9 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       // D170: Der Treffer reisst aus der Handlung — ein Schlag im Vorlauf ist verloren.
       z.phase = 'zucken'; z.zeit = 0; z.folge = []; z.puffer = null;
     }
-    if (!toedlich) {
+    // Die Flut ist ein eigener Spielimpuls. Ein normaler Waffenkontakt ersetzt den festen Weg vollständig.
+    const einschlag = a.kampffluss && !wasser ? waffentreffer(a, z, istSchwer(s)) : undefined;
+    if (!toedlich && !einschlag) {
       // Rückstoss (D171): weg vom Angreifer. Ein Treffer, der nichts bewegt, sieht aus wie Durchfassen.
       const dx = z.x - a.x, dz = z.z - a.z, d = Math.hypot(dx, dz) || 1;
       const r = (s.rueckstoss ?? 0.2) * (wasser ? FLUT.stoss : 1);
@@ -973,6 +1031,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
       if (wasser && !gebrochen) betaeube(z, (z.werte.mensch ? FLUT.betaeubtMensch : FLUT.betaeubt) * ef);
     }
     raus.push({ von: a.id, auf: z.id, schaden, gebrochen, toedlich, ausgewichen: false,
+      ...(einschlag ? { einschlag } : {}),
       ...(gf ? { brand: 'flamme' as const, wirkung: gf > 1.05 ? 'stark' as const : gf < 0.95 ? 'schwach' as const : undefined } : a.waffe ? { waffe: a.waffe, wucht: schlagWucht(s, WAFFEN[a.waffe].leicht[0]) } : {}),
       ...(f < 1 && !gf ? { falscheLinie: true } : {}), ...(flut ? { element: a.element, wirkung: ef > 1.05 ? 'stark' as const : ef < 0.95 ? 'schwach' as const : undefined } : {}), linie });
   }
@@ -1045,7 +1104,21 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   // im Bild gefunden): Bei der Axt lagen 0,77 s zwischen Druck und Abbruchpunkt — ein Druck im
   // Durchzug verfiel, bevor er dran war. Wer beim Ausholen hämmert, verliert ihn weiter.
   const haelt = k.phase === 'aktiv' || (k.phase === 'erholung' && k.zeit < k.schlag.erholung * KOMBO_AB);
-  if (k.puffer && !haelt) { k.puffer.rest -= dt; if (k.puffer.rest <= 0) k.puffer = null; }
+  if (k.kampffluss) {
+    const f = k.kampffluss;
+    if (f.konter) f.konter = k.phase === 'block' && f.konter > dt + 1e-9 ? f.konter - dt : undefined;
+    // Ein Wechsel wartet bis zur Freigabe. Kein Übertrag durch Treffer oder Tod.
+    if (k.phase === 'gefallen' || k.phase === 'zucken' || k.phase === 'betaeubt') f.wechsel = undefined;
+    if (f.wechsel && k.phase !== 'aktiv' && k.phase !== 'erholung') {
+      f.wechsel.rest -= dt;
+      if (pufferVerfallen(k, f.wechsel.rest)) f.wechsel = undefined;
+    }
+    if (k.gleiten) gleiteNach(k, dt, schiebe);
+  }
+  if (k.puffer && !haelt && !(k.kampffluss?.wechsel && k.phase === 'erholung')) {
+    k.puffer.rest -= dt;
+    if (pufferVerfallen(k, k.puffer.rest)) k.puffer = null;
+  }
   if (k.komboOffen > 0) k.komboOffen = Math.max(0, k.komboOffen - dt);
   if (!k.ausdauerFremd) k.ausdauer = ausdauerSchritt(k.ausdauer, dt, 0);
   // Rückstoss: der Rest gleichmässig über die Restzeit, durch Kollision und Gelände.
@@ -1098,6 +1171,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
       const s = k.folge.shift()!;
       // Linie vor dem Zählen, wie in `beginneSchlag` — sonst schlüge die Kette aus derselben Linie.
       k.schlagLinie = linieFuer(k, s);
+      if (k.kampffluss) k.kampffluss.kontakt = undefined;
       k.schlag = s; k.phase = 'vorlauf'; k.zeit = rest; k.schwung++; k.erreicht = new Set();
       continue;
     }
@@ -1896,6 +1970,7 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
     w.uebrig -= h;
     // Trefferstopp (D171): Die Welt hält kurz an — der Treffer hat Gewicht, bevor es weitergeht.
     if ((w.stopp ?? 0) > 1e-9) { w.stopp = Math.max(0, (w.stopp ?? 0) - h); continue; }
+    if (w.spielerin.kampffluss) pruefeAbsichten(w.spielerin, w.spielerin.kampffluss);
     verarbeitePuffer(w.spielerin);
     const dran = w.gegner.some(g => g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung');
     if (w.warDran && !dran && w.gegner.filter(imKampf).length > 1) w.atem = GEGNER_KI.atempause;

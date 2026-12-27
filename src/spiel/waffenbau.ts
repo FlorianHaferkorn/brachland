@@ -1,5 +1,6 @@
 /** D1581–D1585 · Die Schmiedin bewahrt bezahlte Einsätze auf. Nur Kennungen und Stufen
  * bleiben im Stand. Menü und Kampf leiten aus demselben Werkstück dieselben Schläge ab. */
+import { KAMPFFLUSS } from './region.js';
 import roh from '../../content/waffenteile.json';
 import { schwerkraft } from '../../content/physik.json';
 import { Waffenbaukasten, type Werkstueck } from '../data/schema.js';
@@ -59,6 +60,8 @@ export function fuehrung(art: Familie, bau: Werkstueck, k = baukasten()) {
     zeit, drehZeit, energie, impuls, kosten, schaden: energie * (b.schneide / r.schneide),
     haltungsschaden: impuls, nachdrehen: 1 / drehZeit, reichweite: b.spitze - r.spitze,
   }, f.bewegung === 'stoss'));
+  if (KAMPFFLUSS) waffe.koerper = { ...waffenkoerper(art, GEWICHT, k),
+    masse: b.masse, traegheit: b.traegheit, kopfAbstand: koerper(k, art, bau).kopfAbstand, spitze: b.spitze };
   return { ...b, waffe };
 }
 

@@ -2499,6 +2499,15 @@ export const GegnersinnDaten = z.object({
 }).strict();
 export type GegnersinnDaten = z.infer<typeof GegnersinnDaten>;
 
+/** D1594 · Gleitreibung und Richtung beim Waffenkontakt. */
+export const KampfflussDaten = z.object({
+  herkunft: z.string().min(1),
+  reibung: z.number().positive().max(1),
+  seitlichGrad: z.number().positive().lt(90),
+  abwaertsGrad: z.number().positive().lt(90),
+  gegnerwaffen: z.record(Kennung, z.enum(['klinge', 'axt', 'speer'])),
+}).strict();
+
 /** D1515 · Ausschließlich für die renderfreie Kampfprobe. Zeiten in s, Längen in m. */
 const Spielweise = z.object({
   reaktion: z.number().positive(), streuung: z.number().nonnegative(),

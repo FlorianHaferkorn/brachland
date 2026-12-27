@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { GegnersinnDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
+import { GegnersinnDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -308,6 +308,12 @@ console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
   const r = GegnersinnDaten.safeParse(JSON.parse(readFileSync('content/gegnersinn.json', 'utf8')));
   if (r.success) { console.log('  ✓ gegnersinn.json'); ok++; }
   else { console.log('  ✗ gegnersinn.json', r.error.issues); fehler++; }
+}
+
+{
+  const r = KampfflussDaten.safeParse(JSON.parse(readFileSync('content/kampffluss.json', 'utf8')));
+  if (r.success) { console.log('  ✓ kampffluss.json'); ok++; }
+  else { console.log('  ✗ kampffluss.json', r.error.issues); fehler++; }
 }
 
 {

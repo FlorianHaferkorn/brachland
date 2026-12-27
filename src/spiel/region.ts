@@ -47,6 +47,7 @@ export const schalterAn = (schalter: string, suche: string = typeof location ===
 export const WAFFENBAU_AN = schalterAn('waffenbau');
 export const AUSRUESTUNG_AN = schalterAn('ausruestung');
 export const GEGNERSINN = schalterAn('gegnersinn');
+export const KAMPFFLUSS = schalterAn('kampffluss');
 export const KAMPFPROBE = schalterAn('kampfprobe');
 
 /** Gegenstück für Vorgaben: an, solange die Adresse den Schalter nicht auf 0 stellt (D1363). */

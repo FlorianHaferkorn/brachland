@@ -37,11 +37,11 @@ import * as THREE from 'three';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
   SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
-  puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
+  aktiviereKampffluss, merkeWechsel, puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
   WAFFEN, gefuehrteWaffe, ruesteAus, type Waffe, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
-import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
+import { kameraErlitten, reaktion, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
 import { neuerStueckKampf, taktStueckKlang } from '../ton/stueckton.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './markengriff.js';
@@ -58,7 +58,7 @@ import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
 import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
-import { AUSRUESTUNG_AN, WAFFENBAU_AN, GEGNERSINN, KAMPFPROBE } from '../spiel/region.js';
+import { AUSRUESTUNG_AN, WAFFENBAU_AN, GEGNERSINN, KAMPFPROBE, KAMPFFLUSS } from '../spiel/region.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
@@ -413,7 +413,7 @@ interface Puppe {
    * und Versatz vom Angreifer weg, Taumeln nach Haltungsbruch. Nur die Zeichnung; die Kapsel bewegt der
    * Rückstoss der Regel.
    */
-  reaktion?: { neigung: number; versatz: number; dauer: number; taumel: number; seit: number; vonX: number; vonZ: number };
+  reaktion?: { neigung: number; versatz: number; dauer: number; taumel: number; seit: number; vonX: number; vonZ: number; einschlag?: Treffer['einschlag'] };
   /** D458: Laufzeit der Bewegung (nur mit Skelett) und die Körpersprache dieses Bilds (`figur/ansage.ts`). */
   fein?: PuppeFein;
   zusatz: Zusatz;
@@ -898,7 +898,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Zielwechsel liegt auf Q/E wie Drehen — der Wechsel wirkt nur mit Ziel, das Drehen nur ohne.
     const druck = (code: string, ev?: Event) => {
       los.current = true;
-      if (kampfdruck(absicht.current, code, freiInWelt, GERAETE_AN)) ev?.preventDefault();
+      if (kampfdruck(absicht.current, code, freiInWelt, GERAETE_AN, KAMPFFLUSS)) ev?.preventDefault();
     };
     // D1282: Was in der Pause gedrückt oder gezogen wird, gehört dem Menü und schlägt nicht danach zu.
     const freiErlaubt = () => !SPIELPAUSE.an && document.hasFocus() && (!freiInWelt || !!aktiveFreieEingabe.current?.());
@@ -1095,10 +1095,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       tasten.current.clear();
       umgeschaltet.blocken = false;
       const a = absicht.current;
-      a.schlag = null; a.rolle = false; a.waffe = null; a.linie = null;
+      a.schlag = a.danach = null; a.blockTipp = false; a.rolle = false; a.waffe = null; a.linie = null;
       a.zielen = false; a.wechsel = 0; a.reinigen = false; a.geraet = false;
       if (CONTROLLER) a.trinken = false;
       const bisher = welt.current;
+      if (bisher?.spielerin.kampffluss) bisher.spielerin.kampffluss = {};
       if (freiInWelt) {
         if (bisher) unterbrichFreieAktion(bisher);
         gesperrt.current = false;
@@ -1119,6 +1120,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (!welt.current) {
       welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
+      if (KAMPFFLUSS) aktiviereKampffluss(welt.current);
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
       // D417: Die Marke ist im echten Kampf an — ohne Druck auf F rechnet der Kampf wie vorher
@@ -1212,11 +1214,17 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const wahl = a.waffe;
       a.waffe = null;
       if (freiInWelt && frei(s)) {
+        if (s.kampffluss) s.kampffluss.wechsel = undefined;
         const neu = freieWaffenwahl(bisher, gezogen.current, wahl, waffenStufen?.fehlt);
         if (neu.waffe === bisher || ruesteAus(s, neu.waffe)) {
           gezogen.current = neu.gezogen;
           waffeWahl.current = neu.waffe;
           if (waffenwahl) waffenwahl.current = neu.waffe;
+        }
+      } else if (s.kampffluss) {
+        const art = wahl === 'tausch' ? naechsteWaffe(s.kampffluss.wechsel?.art ?? bisher, waffenStufen?.fehlt) : wahl;
+        if (!waffenStufen?.fehlt?.includes(art)) {
+          merkeWechsel(s, art, s.werkstatt ? 1 : schadenFaktor(waffenStufen?.[art] ?? 0));
         }
       } else if (!freiInWelt) {
         const art = wahl === 'tausch' ? naechsteWaffe(bisher, waffenStufen?.fehlt) : wahl;
@@ -1247,10 +1255,17 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     s.schadenFaktor = s.werkstatt ? 1 : schadenFaktor(waffenStufen?.[s.waffe ?? 'klinge'] ?? 0);
     s.element = waffenStufen?.funke ?? FUNKE_PROBE;
     if (s.element) s.funkeLadezeit = kleidung?.funkeLadezeit;
-    if (a.schlag) { puffere(s, a.schlag); a.schlag = null; }
+    if (a.schlag) {
+      puffere(s, a.schlag);
+      if (a.danach) puffere(s, a.danach);
+      a.schlag = a.danach = null;
+    }
     // Block (ADR-0009 Stufe 1, D173): U halten. Heben im ersten Moment vor dem Treffer pariert.
     const blockt = einstellungen().wert('blocken-modus') === 'umschalten' ? umgeschaltet.blocken : aktiv('block', t);
-    if (blockt) { if (s.phase !== 'block') setzeBlockAn(s); } else loeseBlock(s);
+    if (s.kampffluss) {
+      s.kampffluss.block = blockt;
+      if (a.blockTipp) { s.kampffluss.blockTipp = true; a.blockTipp = false; }
+    } else if (blockt) { if (s.phase !== 'block') setzeBlockAn(s); } else loeseBlock(s);
     const rollen = rollenzustand?.current;
     if (rollen?.landung) {
       a.rolle = false;
@@ -1321,6 +1336,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       if (lernbogen && wildplaetze?.[0]?.id === lernbogen.fuchs.id) w.friedlich = GALERIE || lernbogen.wartet(w);
       ereignisse = simuliere(w, dt, schiebe);
     }
+    if (s.kampffluss && s.waffe && s.waffe !== waffeWahl.current) {
+      waffeWahl.current = s.waffe;
+      if (waffenwahl) waffenwahl.current = s.waffe;
+      if (freiInWelt) gezogen.current = true;
+      else melde(WAFFEN[s.waffe].name);
+    }
     lernbogen?.beobachte(w, ereignisse);
     if (!warRolle && s.phase === 'rolle') rollen?.verbrauche(rollendruck.current);
     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
@@ -1328,9 +1349,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     ausdauer.current = s.ausdauer;
     if (lebensvorrat) lebensvorrat.current = merke(vorratAbgleich.current, s);
     // Eine Eingabe, die im Stand nicht ausgeführt wurde, scheitert an der Ausdauer.
-    if (s.puffer && s.phase === 'bereit') {
+    if (s.puffer && s.phase === 'bereit' && !s.kampffluss?.wechsel) {
       const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
-      if (!reicht(s.ausdauer, kosten)) { melde('zu erschöpft'); s.puffer = null; }
+      if (!reicht(s.ausdauer, kosten)) { melde('zu erschöpft'); if (!s.kampffluss) s.puffer = null; }
     }
     if (w.geraet && w.geraet.fuellung !== gasVorher) melde(`Gas ${w.geraet.fuellung} von ${w.geraet.geraet.betriebsstoff.jeFuellung}${w.geraet.fuellung ? '' : `, noch ${w.geraet.vorrat} Kartuschen`}`);
     if (freiInWelt && !s.schlag.geraet && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'block')) gezogen.current = true;
@@ -1364,7 +1385,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
           zaehler.current.getroffen++;
           stossErlitten = staerker(stossErlitten, kameraErlitten(e.schaden));
           const von = w.gegner.find(g => g.id === e.von);
-          if (von && (!trefferVon || e.schaden > trefferVon.schaden)) trefferVon = { x: von.x, z: von.z, schaden: e.schaden };
+          if (von && (!trefferVon || e.schaden > trefferVon.schaden)) trefferVon = e.einschlag
+            ? { x: s.x - e.einschlag.x, z: s.z - e.einschlag.z, schaden: e.schaden }
+            : { x: von.x, z: von.z, schaden: e.schaden };
           spieleKampfton({ art: 'erlitten', schaden: e.schaden });
         }
         if (e.pariert) spieleKampfton({ art: 'parade', waffe: eigeneWaffe });
@@ -1399,15 +1422,17 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
           pu.blitz = jetzt;
           // Seite des Angreifers im Blick des Getroffenen: rechts ist (−vz, vx) zur Vorwärtsrichtung.
           const g = w.gegner[i], [fx, fz] = vorwaerts(g.blick);
-          pu.seite = (s.x - g.x) * -fz + (s.z - g.z) * fx > 0 ? 'Right' : 'Left';
+          const seite = e.einschlag ? e.einschlag.x * fz - e.einschlag.z * fx : (s.x - g.x) * -fz + (s.z - g.z) * fx;
+          pu.seite = seite > 0 ? 'Right' : 'Left';
           // D940: weg von der Seite, auf der die Klinge ankommt; ein Hieb von oben oder unten weg von der Spielerin.
-          pu.zuckSeite = -seitenZeichen(e.linie) || (pu.seite === 'Right' ? 1 : -1);
+          pu.zuckSeite = -seitenZeichen(e.einschlag?.linie ?? e.linie) || (pu.seite === 'Right' ? 1 : -1);
           if (e.von === 'spielerin' && (e.schaden > 0 || e.geblockt)) {
             // D427: Bild des Treffers nach Wucht — Reaktion des Leibs, Kamerastoss, Ton.
             const ziel = bauplan(pu.art);
-            const bild = trefferBild({ waffe: e.waffe ?? eigeneWaffe, wucht: e.wucht, ziel, linie: e.linie,
+            const bild = trefferBild({ waffe: e.waffe ?? eigeneWaffe, wucht: e.wucht, ziel, linie: e.einschlag?.linie ?? e.linie,
               gebrochen: e.gebrochen, toedlich: e.toedlich, geblockt: e.geblockt });
-            pu.reaktion = { ...bild.reaktion, seit: jetzt, vonX: s.x, vonZ: s.z };
+            const antwort = e.einschlag ? reaktion(e.einschlag.impuls, g.werte.gegnerart ?? ziel, e.gebrochen) : bild.reaktion;
+            pu.reaktion = { ...antwort, seit: jetzt, vonX: s.x, vonZ: s.z, einschlag: e.einschlag };
             if (e.schaden > 0) {
               stossGesetzt = staerker(stossGesetzt, bild.kamera);
               spieleKampfton({ art: 'treffer', waffe: e.waffe ?? eigeneWaffe, wucht: e.wucht, ziel });
@@ -1472,6 +1497,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (!onEnde && ende.current !== null && jetzt - ende.current > NEUSTART * 1000) {
       welt.current = stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
+      if (KAMPFFLUSS) aktiviereKampffluss(welt.current);
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
       setzeMarke(welt.current);
@@ -1621,7 +1647,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         protokoll: w.gegner.map(g => `${g.id === w.recht ? '*' : ''}${g.phase}`
           + `${g.phase === 'vorlauf' || g.phase === 'aktiv' ? `:${g.schlag.name ?? ''}` : ''}`
           + `@${Math.hypot(g.x - s.x, g.z - s.z).toFixed(1)}`).join(' '),
-        meldung: los.current ? meldung.current.text : CONTROLLER ? 'Zum Üben angreifen' : 'eine Taste — die Übung beginnt',
+        meldung: los.current ? (s.kampffluss?.konter && meldung.current.text === 'pariert'
+          ? 'pariert · Konter frei' : meldung.current.text) : CONTROLLER ? 'Zum Üben angreifen' : 'eine Taste — die Übung beginnt',
         meldungSeit: los.current ? meldung.current.seit : 0,
         waffe: WAFFEN[s.waffe ?? 'klinge'].name, ladung: s.element ? s.ladung ?? 0 : null,
         marke: lage ? { ladung: lage.ladung, fassung: Math.max(fassung, Math.ceil(lage.ladung)), stufe: lage.stufe, fortschritt: lage.fortschritt } : null,
@@ -1942,7 +1969,7 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   const re = pu.reaktion;
   if (re && g.phase !== 'gefallen') {
     const k = reaktionsVerlauf((jetzt - re.seit) / 1000 / re.dauer);
-    const [lx, lz] = wegVomAngreifer(g.x - re.vonX, g.z - re.vonZ, g.blick);
+    const [lx, lz] = wegVomAngreifer(re.einschlag?.x ?? g.x - re.vonX, re.einschlag?.z ?? g.z - re.vonZ, g.blick);
     if (mitRig) {
       // D458: über die Laufzeit geführt — die Kippung ist ein Stoss in die Feder (einmal je Treffer; sie schwingt
       // aus, statt nach 0,22 s abzubrechen) und geht beim Menschen in die Wirbelsäule, beim Tier in den Rumpf über
