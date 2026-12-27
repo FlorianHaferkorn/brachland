@@ -17,6 +17,36 @@
     "luft": 0.1
   },
   "kimodo": {
+    "rolle": {
+      "marken": [
+        [0, 0, 14, -11, 0, 0, 0.92, -0.06, 0.1],
+        [4, 4, 43, 52, 5, 8, 0.78, 0.1, 0.26],
+        [7, 6, 89, 116, 14, 24, 0.65, 0.23, 0.39],
+        [10, 10, 142, 201, 52, 48, 0.5, 0.32, 0.5],
+        [13, 16, 196, 265, 40, 46, 0.42, 0.3, 0.45],
+        [15, 19, 217, 283, 15, 37, 0.32, 0.25, 0.35],
+        [16, 20, 223, 289, 6, 35, 0.29, 0.2, 0.3],
+        [17, 21, 229, 295, -2, 34, 0.24, 0.1, 0.2],
+        [19, 24, 248, 316, -16, 30, 0.16, -0.25, -0.13],
+        [22, 27, 298, 358, -12, 23, 0.22, -0.22, 0.04],
+        [25, 30, 336, 385, -4, 9, 0.38, -0.08, 0.23],
+        [29, 35, 366, 393, 0, 3, 0.6, 0.05, 0.35],
+        [33, 40, 380, 372, 0, 0, 0.8, -0.17, 0.23],
+        [39, 43, 378, 354, 0, 0, 0.91, -0.12, 0.13],
+        [45, 45, 374, 349, 0, 0, 0.92, -0.06, 0.1]
+      ],
+      "arm": [[0,0,0],[5,0,0],[7,0,-12],[8,-15,-23],[9,-7,-13],[10,0,0],[45,0,0]],
+      "hubMax": 0.059, "huefteGrad": 118, "knieGrad": 139, "beinAbGrad": 14, "beinAusGrad": 12,
+      "sohle": 0.08, "spur": 0.14, "abdruck": 0.32, "auftritt": 0.14,
+      "warum": "D1338. Gesetzte Stützposen für den vorhandenen Clip, keine Aufnahme. Je Marke Bild und Quellbild bei 60 Hz, Becken- und Brustdrehung vorwärts, Querneigung und zusätzliche Kopfbeugung in Grad, Zielhöhe der Hocke und beide Knöchel hinter der Wurzel in m. Hubgrenze in m je 1/60 s. Arm je Bild mit Zusatzwinkeln von Unterarm und Hand in Grad. Hüft- und Kniebeugung, Abspreizen und Ausdrehen der Beine in Grad. Höhe des Knöchels, halbe Spur, Abstand bei Abdruck und Auftritt in m. Stützfuß nach Spielweg, Höhe nach verformter Haut beim Laden."
+    },
+    "stand": {
+      "breite": 0.25, "ausGrad": 11, "versatz": 0.043, "senken": 0.009, "kippenGrad": 3,
+      "schulterGrad": 8, "abGrad": 8, "armGrad": -6, "elleGrad": 20, "ferseGrad": 6,
+      "warten": [8, 15], "wechsel": [1, 1.5], "schwanken": 0.002, "schwankzeit": [1.4, 3.8],
+      "atemGrad": 1.9, "erholung": 6.7,
+      "warum": "D1338/1339. Setzungen für den freien Stand am Spielrig. Knöchelabstand, Beckenversatz, Senkung und langsame Unruhe in m. Winkel in Grad, Ferse um den Ballen. Zeit zwischen Beginn zweier Wechsel, Dauer und ungleiche Schwankzeiten in s, Seed aus der Laufhaltung. Atemhub der Brust in Grad, an den Schlüsselbeinen anteilig. Zeitkonstante der Erholung in s (nach 20 s rund 5 % Rest), Takt und Anstieg wie atem. Rennen kostet keine Ausdauer, deshalb zählen Sprintanteil und fehlende Ausdauer."
+    },
     "kopf": { "halt": 0.75, "hals": 0.5, "vorGrad": 10, "halbwert": 0.12, "warum": "D1338. Setzungen nach Flos Urteil vom 27.12.2026 (Wackeldackel). halt: Anteil, um den Hals und Kopf die Drehung gegen die Laufrichtung ausgleichen, der Rest bleibt aus der Aufnahme. hals: Anteil des Ausgleichs im Hals. vorGrad: Vorlage des Kopfknochens bei waagerechtem Blick, am Bild abgelesen (Stand 23 Grad, schaut dort nach unten). halbwert in s." },
     "sprint": {
       "stand": 0.088, "anheben": 0.024, "ballenVor": 0.024, "spur": 0.05, "binden": 0.1667, "abheben": 0.5,

@@ -286,6 +286,8 @@ owns: *.ts, *.tsx
 | `spieler/nutzeVideoclips.ts` | D953 · legt die Clips nach Aufnahmen über die alten; Vorgabe seit D1246, `?videoclips=0` lässt sie weg |
 | `spieler/aufnahmen.ts` | D1331 · Stand, Gang und Lauf nach echten Aufnahmen, Vorgabe seit D1334, `?aufnahmen=0` schaltet ab; `?kampfschritte=1` für D1333; hängt die Clips an, ersetzt keinen |
 | `spieler/kimodokraft.ts` | D1339 · Beschleunigungsvektor und Haftgrenze im freien Lauf, nur `?kimodo=1`. |
+| `spieler/kimodorolle.ts` | D1338 · Schulterrolle aus Koerper_Rolle, beim Laden auf der verformten Haut aufgebaut, im Spiel entlang der Hangfläche. |
+| `spieler/kimodostand.ts` | D1338/1339 · Freier Stand aus Auf_Stand am Spielrig, Standbeinwechsel um den Ballen und Atem nach Belastung. |
 | `spieler/leerehaende.ts` | D1335 · Lockere Hände ohne Waffe und gespiegelter Sprintarm bei `?lebendig=1`. D1338 · Fingerhaltung für Stand und Lauf bei `?kimodo=1`. |
 | `figur/nachschwung.ts` | D1335 · Feder für alles mit Masse: Speer und Axt am Rücken, Klinge am Gürtel, freie Hände; dazu ungleiche Schritte bei `?lebendig=1`. D1338 verwendet die Lasten parallel zu Rücken und Hüfte sowie die Handfeder bei `?kimodo=1`. |
 | `spieler/kimodosprint.ts` | D1338 · Sprintpose aus beiden Doppelschritten von Auf_Lauf mit zeitversetzten Wirbeln, Armschwung und Schwungbein. D1339 · Stütze und Flug in `figur/kimodo.ts`. |

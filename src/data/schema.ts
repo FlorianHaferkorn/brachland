@@ -1598,6 +1598,26 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    rolle: z.object({
+      marken: z.array(z.tuple([grad(45),grad(45),grad(410),z.number().min(-30).max(410),
+        z.number().min(-60).max(60),grad(70),z.number().positive().max(1),z.number().min(-1).max(1),z.number().min(-1).max(1)])).min(2)
+        .refine(a=>a[0][0]===0 && a.at(-1)![0]===45 && a.every(([t,b],i)=>!i || t>a[i-1][0] && b>=a[i-1][1])),
+      arm: z.array(z.tuple([grad(45),z.number().min(-70).max(70),z.number().min(-70).max(70)])).min(2)
+        .refine(a=>a[0][0]===0 && a.at(-1)![0]===45 && a.every(([t],i)=>!i || t>a[i-1][0])),
+      hubMax: z.number().positive().max(.06), huefteGrad: grad(135), knieGrad: grad(155), beinAbGrad: grad(35), beinAusGrad: grad(35),
+      sohle: z.number().positive().max(.15), spur: z.number().positive().max(.25),
+      abdruck: z.number().positive().max(.5), auftritt: z.number().positive().max(.4), warum: z.string().min(1),
+    }).strict(),
+    stand: z.object({
+      breite: z.number().min(.2).max(.32), ausGrad: grad(20), versatz: z.number().min(.02).max(.055),
+      senken: z.number().positive().max(.04), kippenGrad: grad(5), schulterGrad: grad(18), abGrad: grad(15),
+      armGrad: z.number().min(-15).max(10), elleGrad: z.number().min(15).max(25), ferseGrad: grad(12),
+      warten: z.tuple([z.number().min(8),z.number().max(15)]).refine(([a,b])=>a<=b),
+      wechsel: z.tuple([z.number().min(1),z.number().max(1.5)]).refine(([a,b])=>a<=b),
+      schwanken: z.number().min(0).max(.004),
+      schwankzeit: z.tuple([z.number().min(1),z.number().max(6)]).refine(([a,b])=>a<=b),
+      atemGrad: grad(4), erholung: z.number().min(5).max(8), warum: z.string().min(1),
+    }).strict(),
     sprint: z.object({
       stand: z.number().min(.07).max(.12), anheben: z.number().min(0).max(.05),
       ballenVor: z.number().min(-.05).max(.1), spur: z.number().min(0).max(.12),

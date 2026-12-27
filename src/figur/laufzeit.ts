@@ -83,6 +83,19 @@ export class PosenTraegheit {
     this.offen = Math.max(this.offen, dauer); if (hart) this.hart = hart; this.beine = beine ?? null;
   }
 
+  /** D1338: Beim Eintauchen in die Rolle zählt die erreichte Höhe
+   * nach Bein-IK am Hang. Das Spielrig führt die Höhe auf lokal Z.
+   * Der neue Clip misst sie senkrecht zur Auflagefläche. */
+  rollbeginn(gruppe: THREE.Object3D, boden: Bodenprobe): void {
+    if (!this.bereit) return;
+    const i = this.knochen.findIndex(b => b.name === 'pelvis');
+    if (i < 0) return;
+    const ort = gruppe.getWorldPosition(_v), j = i*3+2;
+    const hoehe = this.lschluss[j]*bodenNormale(boden,ort.x,ort.z)[1];
+    this.ldavor[j] += hoehe-this.lvorher[j];
+    this.lvorher[j] = hoehe;
+  }
+
   /** Klingt gerade etwas ab? */
   get laeuft(): boolean { return this.z.laeuft; }
 
@@ -309,6 +322,9 @@ export interface FeinEingabe {
    * Standrichtung, Rumpf und Kopf drehen zum Blick; `undefined` = die Hüfte folgt dem Blick wie bisher.
    */
   standAbstand?: number;
+  /** D1338: Atemhub in rad, nur im freien Kimodo-Stand. */
+  standAtem?: number;
+  schulterrolle?: boolean;
   /** D1338: Kontaktbits (Ferse, Ballen je Seite) und Restneigung in rad. */
   knoechelhoehe?: NonNullable<ReturnType<typeof baueSohlenkontakt>>['knoechelhoehe'];
   kimodo?: Pick<Kimodoschritt, 'cmu' | 'beckenhub' | 'stuetze' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
@@ -738,7 +754,19 @@ export class Koerperfein {
    */
   schritt(dt: number, e: FeinEingabe): FeinAusgabe {
     const d = Math.min(Math.max(dt, 0), 0.1);
+    if (e.schulterrolle) {
+      // Die Rolle führt Richtung und Auflage selbst. Keine gespannte
+      // Blick- oder Hangfeder in die kopfüber gedrehte Pose mitnehmen.
+      if (this.begonnen) this.ruhe();
+      this.blickruhe.x = this.blickruhe.v = 0;
+      const rest = e.gier - this.aus.huefte;
+      const schritt = Math.PI*d/FIGUR.uebergang.rolle;
+      this.aus.huefte += klemme(Math.atan2(Math.sin(rest),Math.cos(rest)),-schritt,schritt);
+      this.aus.nicken = this.aus.rollen = 0;
+      return this.aus;
+    }
     const erstmals = !this.begonnen;
+    if (erstmals && e.standAtem !== undefined) this.blickruhe.x = 1;
     if (erstmals) { this.begonnen = true; this.gierVor = e.gier; this.tempoGlatt.x = e.tempo; }
     // Eine Kehrtwende bekommt mindestens die Zeit des vorhandenen Gangübergangs.
     // Auf einer stetigen Sprintbahn bleibt die Korrektur kleiner als dieser Grenzwert.
@@ -825,12 +853,18 @@ export class Koerperfein {
    * Füsse. Rechnet auf der gezeigten Clip-Pose (`PosenTraegheit.nachMixer` lief davor).
    */
   knochen(dt: number, e: FeinEingabe): void {
+    if (e.schulterrolle) return;
     const d = Math.min(Math.max(dt, 0), 0.1), g = this.aus.huefte;
     // Achsen der Figur in der Welt: rechts (lokal +X) und hinten (lokal +Z) bei Hüftrichtung g.
     const rx = Math.cos(g), rz = -Math.sin(g), hx = Math.sin(g), hz = Math.cos(g);
     const w = this.wirbel, nw = w.length;
     const [seit, rueck] = trefferSchritt(this.treffer, d, FIGUR.treffer);
-    const hub = atemSchritt(this.atem, e.rennen > 0 ? e.tempo / e.rennen : 0, d, FIGUR.atem) * this.stehen.x * e.staerke;
+    const atem = atemSchritt(this.atem, e.rennen > 0 ? e.tempo / e.rennen : 0, d, FIGUR.atem);
+    const hub = (e.standAtem ?? atem) * this.stehen.x * e.staerke;
+    if (e.standAtem !== undefined) for (const {seite,schluessel,ober} of this.arme) {
+      dreheWelt(schluessel,hx,0,hz,seite*hub);
+      dreheWelt(ober,hx,0,hz,-seite*hub);
+    }
     // Blick: gegen die Richtung der Schultern (Hüfte + Verdrehung), geglättet; ohne Ziel zurück auf 0.
     const b = FIGUR.blick;
     let zg = 0, zn = 0;
@@ -886,7 +920,9 @@ export class Koerperfein {
    * (beim Menschen Augen- und Halsreflexe). Ein Rest der Aufnahme bleibt. `gier` und `nick`: gewollter Blick, rad.
    */
   private halteBlick(d: number, e: FeinEingabe, gier: number, nick: number): void {
-    const h = FIGUR.kimodo.kopf, f = federSchritt(this.blickruhe, e.kimodo ? h.halt * e.staerke : 0, h.halbwert, d);
+    const h = FIGUR.kimodo.kopf, stand = e.standAtem !== undefined;
+    if (stand) gier += this.schulter + this.kopfDreh;
+    const f = federSchritt(this.blickruhe, stand ? 1 : e.kimodo ? h.halt * e.staerke : 0, h.halbwert, d);
     if (!this.kopf || f < 1e-3) return;
     // Der Kopfknochen schaut entlang seiner z-Achse, die Figur läuft nach −z; `vorGrad` ist seine Vorlage bei waagerechtem Blick.
     _blick.setFromAxisAngle(_a.set(0, 1, 0), this.aus.huefte + gier + Math.PI)
