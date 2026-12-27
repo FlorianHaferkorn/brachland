@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GRASFLUSS_AN, ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
 import { bestandsanteil, WIESE_NAH, WIESE_WEIT, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
-import { DORFWIESE, WIESENNETZE } from '../world/dorfwiese.js';
+import { DORFWIESE, WIESENNETZE, hofnarbe, NARBENARTEN } from '../world/dorfwiese.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { BEWEGUNG } from '../spieler/tempo.js';
 import type { Grasbestand } from '../spiel/schleichen.js';
@@ -29,6 +29,31 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
     return { zeit, gruppe, netze, alle: netze.flat(), entsorge: () => { stoff.dispose(); for (const n of netze.flat()) { n.geometry.dispose(); n.dispose(); } } };
   }, []);
   useEffect(() => bau.entsorge, [bau]);
+  // Die Narbe ist ortsfest. Wind und Übergabe an die vorhandenen Graskarten
+  // laufen auf der GPU, die Matrizen bleiben auch beim Gehen unberührt.
+  const narbe = useMemo(() => {
+    if (!DORFWIESE) return;
+    const bestand = hofnarbe(ort), material = wiesenmaterial(bau.zeit,false,true);
+    const gruppe = new THREE.Group(), matrix = new THREE.Matrix4(), skala = new THREE.Vector3();
+    const netze = NARBENARTEN.map((art,i) => {
+      const zellen = bestand.filter(p=>p.art===art);
+      const n = new THREE.InstancedMesh(wiesennetz(art,1635+i,false),material,zellen.length);
+      n.name = art;
+      n.receiveShadow = true;
+      zellen.forEach(({x,y,z,mass,dreh},j) => {
+        matrix.makeRotationY(dreh).scale(skala.setScalar(mass)).setPosition(x,y-.003,z);
+        n.setMatrixAt(j,matrix);
+      });
+      n.computeBoundingSphere();
+      gruppe.add(n);
+      return n;
+    });
+    return { gruppe, netze, entsorge() {
+      for (const n of netze) { n.geometry.dispose(); n.dispose(); }
+      material.dispose();
+    }};
+  },[ort,bau]);
+  useEffect(() => narbe?.entsorge,[narbe]);
   const spitzen = useMemo(() => gras && bau.netze[0].map((n, i) => {
     if (WIESENNETZE[i] !== 'rispe' && WIESENNETZE[i] !== 'altgras') return 0;
     n.geometry.computeBoundingBox();
@@ -44,6 +69,10 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
   const h = useMemo(() => ({ sicht: new THREE.Frustum(), pv: new THREE.Matrix4(), kugel: new THREE.Sphere(new THREE.Vector3(), .9), m: new THREE.Matrix4() }), []);
   useFrame(({ camera }, dt) => {
     if (!SPIELPAUSE.an) bau.zeit.value += dt;
+    if (narbe) for (const n of narbe.netze) {
+      const {center,radius} = n.boundingSphere!;
+      n.visible = (camera.position.x-center.x)**2 + (camera.position.z-center.z)**2 < (16+radius)**2;
+    }
     const mitte = ziel.current?.position, l = lauf.current; if (!mitte) return;
     if (l.ort !== ort || Math.hypot(l.x - mitte.x, l.z - mitte.z) >= SAMMELWEG) {
       const pflanzen = sammleWiese(mitte.x, mitte.z, ort, zellen, GRASFLUSS_AN, DORFWIESE);
@@ -89,7 +118,7 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
       }
     }
   });
-  return <primitive object={bau.gruppe} />;
+  return <><primitive object={bau.gruppe} />{narbe && <primitive object={narbe.gruppe} />}</>;
 }
 const SKALA = new THREE.Vector3();
 

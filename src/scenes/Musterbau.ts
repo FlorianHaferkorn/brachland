@@ -1,4 +1,5 @@
 import dorf from '../../content/dorfheute.json';
+import { mulberry } from '../world/wandschaden.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -28,6 +29,81 @@ export const karten = (art:Belag) => art==='holz' ? ['/material/dorf-holz.webp']
 const krone='/material/baum-buche-0-fern-farbe.webp';
 export const bildpfade = [...Object.keys(dorf.muster.fotos),'holz'].flatMap(a=>karten(a as Belag)).concat(krone);
 export interface Vorrat { bilder:Map<string,THREE.Texture>; modelle:THREE.Group }
+
+/** Abgesplittertes Stirnholz. Setzung: Ausrisse bis 38 mm längs der
+ * Faser, bis 6 mm Versatz zwischen Vorder- und Rückseite. Die beiden
+ * Nagelpaare gehören zum Schnitt, damit Rost nur am eigenen Brett läuft. */
+export function nagelbrett(b:Musterbau,x:number,y:number,breite:number,hoehe:number,winkel:number,
+  stoff:THREE.MeshStandardMaterial,naegel:THREE.Vector2[]) {
+  const zufall=mulberry(dorf.muster.saat+Math.round(y*1000));
+  const pos:number[]=[], uv:number[]=[];
+  const h=hoehe/2, z=.019, fase=.006;
+  const reihen=[-h,-h+fase,...Array.from({length:7},(_,i)=>
+    h*((i+1+(zufall()-.5)*.8)/4-1)),h-fase,h];
+  const schnitt=reihen.map((v,i)=>{
+    const ende=(s:number)=>{
+      const kerbe=.003+zufall()*.006+(i%2===0 ? .010+.019*zufall() : 0);
+      const t=z-(Math.abs(v)===h ? fase : 0);
+      const u=s*(breite/2-kerbe);
+      return [[u,v,t],[u+(zufall()-.5)*.012,v,-t]];
+    };
+    return [...ende(-1).reverse(),...ende(1)];
+  });
+  function flaeche(a:number[],b:number[],c:number[],d:number[],seite:number) {
+    for(const p of [a,b,c,a,c,d]) {
+      pos.push(...p);
+      const stirn=seite===0 || seite===2;
+      uv.push((seite===4 ? p[2] : p[1])+y, (stirn ? p[2] : p[0])+breite*9);
+    }
+  }
+  // Umlauf hinten links, vorn links, vorn rechts, hinten rechts.
+  for(let i=1;i<schnitt.length;i++) {
+    const a=schnitt[i-1], c=schnitt[i];
+    for(let k=0;k<4;k++) {
+      const j=(k+1)%4;
+      flaeche(a[k],a[j],c[j],c[k],k);
+    }
+  }
+  const unten=schnitt[0], oben=schnitt[schnitt.length-1];
+  flaeche(unten[3],unten[2],unten[1],unten[0],4);
+  flaeche(oben[0],oben[1],oben[2],oben[3],4);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();
+  for(let i=0;i<2;i++) {
+    const paar=new THREE.BufferAttribute(new Float32Array(pos.length/3*4),4);
+    const a=naegel[2*i], c=naegel[2*i+1]??a;
+    for(let j=0;j<paar.count;j++) paar.setXYZW(j,a.x,a.y,c.x,c.y);
+    geo.setAttribute('nagel'+i,paar);
+  }
+  // montiere() fasst die fünf Bretter in Hallenkoordinaten zusammen.
+  // Regen läuft auch beim schiefen Brett in Richtung der Schwerkraft.
+  const vorher=stoff.onBeforeCompile, schluessel=stoff.customProgramCacheKey();
+  stoff.customProgramCacheKey=()=>schluessel+'-Nagelrost';
+  stoff.onBeforeCompile=(sh,renderer)=>{
+    vorher.call(stoff,sh,renderer);
+    const lage='varying vec4 vNagel0, vNagel1; varying vec3 vBrett;\n';
+    sh.vertexShader=lage+'attribute vec4 nagel0, nagel1;\n'+sh.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n vBrett=position; vNagel0=nagel0; vNagel1=nagel1;');
+    sh.fragmentShader=lage+`
+      float rostspur(vec2 nagel) {
+        float fallweg=nagel.y-vBrett.y;
+        float quer=abs(nagel.x-vBrett.x+.0015*sin(230.*fallweg));
+        float breite=mix(.013,.003,smoothstep(.0,.08,fallweg));
+        return step(0.,fallweg)*(1.-smoothstep(.008,.102,fallweg))*(1.-smoothstep(0.,breite,quer));
+      }
+    `+sh.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(vBrett.z>.037) {
+        float rost=max(max(rostspur(vNagel0.xy),rostspur(vNagel0.zw)),
+                       max(rostspur(vNagel1.xy),rostspur(vNagel1.zw)));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.43,.24),rost);
+      }
+    `);
+  };
+  b.teil('Nagelbrett',geo,stoff,new THREE.Matrix4().makeRotationZ(winkel).setPosition(x,y,z));
+}
 
 /** Sechs Flächen, zwölf Schrägen und acht Dreiecke an den Ecken. */
 function faseBauen(mass:Punkt,f:number,holz:boolean) {

@@ -58,7 +58,7 @@ owns: *.json
 | `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
 | `staubecken.json` | D1028: Masse des Staubeckens am Stauwehr in Spielmetern: Umriss, Zuläufe, Riegel mit Scharten, Rinne, Kiesbank und Wendekolk. Der Pegel steht nicht hier, er kommt aus `flutlinie` in `regions/oental.json`; nur die Überschwemmung (`flut`, D1366) hat ihren eigenen. `flut.auslauf` (D1367) sagt, wie tief und wie schnell er nach dem Sieg fällt. |
 | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |
-| `dorfheute.json` | D1621–D1635 · Annahmen für Epochen, Pflege und Verfall, Bewuchs, Ausrüstung und Asphalt. `muster` benennt Halle 1684, Saat, Nahabstand, Werkbankleuchte und Fotokarten. Schema `Dorfheute`. |
+| `dorfheute.json` | D1621–D1635 · Annahmen für Epochen, Pflege und Verfall, Bewuchs, Ausrüstung und Asphalt. `muster` benennt Halle 1684, Saat, Nahabstand, Werkbankleuchte, Fotokarten, Putzaufbau und Wiesenmaße. Schema `Dorfheute`. |
 | `massstab.json` | D352: reale Referenzmaße mit Quelle (Efeublatt, Figur, Bordhöhe, Baumhöhen), Schema `MassReferenz`; `../tools/massstab.ts` prüft die gebaute Geometrie dagegen, `../src/world/hausbewuchs.ts` liest die Efeugrösse daraus. Neue Zeile: Spanne, Quelle, `belegt`. |
 | `gegnersinn.json` | D1556–D1560 · Kraft, Reibung, Abstand und Reaktion je Jagdweise mit `?gegnersinn=1`. Massen aus `fussspuren.json`. |
 | `kampfprobe.json` | D1515 · Reaktion, Streuung, Fehlerquote und Ausdauerreserve für drei Botprofile, Saat, Abstände und Zeitgrenzen. Nur für den renderfreien Durchlauf. |

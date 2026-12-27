@@ -4,12 +4,17 @@
     "haus": 1684, "block": 1709, "kombiLaengeM": 4.5, "wrack": [683.42,-677.25], "strassenRadiusM": 25, "nahM": 42, "saat": 987907969,
     "pfuetze": [691.56,-672.1], "strassen": [33288843,1421212162], "birke": [688.1,-663.6],
     "altputz": { "haeuser": [1719,88,1655], "ton": "#a89b88" },
+    "putzaufbau": { "oberM": 0.006, "unterM": 0.013, "anstrichM": 0.00045,
+      "hubM": [0.003,0.015], "rissM": [0.001,0.008], "ziegelRasterM": [0.25,0.083],
+      "fugeM": 0.011, "restanteil": 0.065 },
     "himmelsanteil": 1.56,
     "detailM": [10,23], "beetM": [2.55,1.08],
     "blocksaum": { "mitte": [684,-701], "radienM": [29,16], "winkelGrad": 36,
       "horstabstandM": 0.51, "nesselBisM": 4.2, "halmM": [0.39,0.73] },
     "wiese": {
       "mitte": [695,-661], "radienM": [12,11], "halmM": [0.27,0.55],
+      "kurzhalmM": [0.04,0.12], "doldeM": [0.06,0.10], "anteile": [0.60,0.30,0.10],
+      "narbenrasterM": 0.26, "saumbreiteM": 1.25,
       "torweg": [[703.16,-666.38],[701.5,-665.53],[698.55,-665.73],[688,-666.5]]
     },
     "leuchte": { "hoeheM": 1.39, "staerkeCd": 3.8, "reichweiteM": 1.78 },

@@ -3,9 +3,11 @@
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
 import { mulberry } from '../world/wandschaden.js';
-import type { Musterbau, Punkt } from './Musterbau.js';
+import { nagelbrett, type Musterbau, type Punkt } from './Musterbau.js';
 
-type Feld = [number, number, number, number];
+import { ausbruch, schutt, aufbau, LAGE, type Feld, type Flaeche } from '../world/putzbruch.js';
+import { putzkarte, putzrelief } from './Putzrelief.js';
+
 const tiefe = 9.5777403, halb = 6.07648344, schub = -.00267266;
 const bank = 1.03, sturz = 2.18, sockel = .53;
 const sin = Math.sin, cos = Math.cos;
@@ -49,14 +51,18 @@ export function musterwand(b: Musterbau) {
   const glas=fensterglas(b.kronen);
   const schatten:number[]=[];
   const zufall = mulberry(daten.muster.saat);
-  const putz = b.material('putz').clone(), kern = b.material('unterputz').clone(), beton = b.material('beton').clone();
-  for (const m of [putz,kern,beton]) m.vertexColors = true;
+  const putz=b.material('putz').clone(), kern=b.material('unterputz'), karte=putzkarte();
+  putz.vertexColors=true;
+  // Das montierte Material ist ein Klon. Die Karte mit der gemeinsam genutzten Putztextur freigeben.
+  putz.map!.addEventListener('dispose',()=>karte.dispose());
   // Näherung für diffuses Tageslicht von der offenen Hofseite. Nur der
   // Außenputz der Torwand erhält mehr Himmelslicht. Direktlicht und
   // Schattentest, Verdeckung an der Traufe und Materialkarten bleiben.
-  for(const m of [putz,kern]) {
+  {
+    const m=putz;
     m.customProgramCacheKey=()=>'hofhimmel-1684';
     m.onBeforeCompile=sh=>{
+      putzrelief(sh,karte,kern.map!);
       sh.uniforms.uHofhimmel={value:daten.muster.himmelsanteil};
       sh.vertexShader='varying float vHofwand;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vHofwand = step(-.04,position.z) * step(.5,normal.z);`);
@@ -134,10 +140,10 @@ export function musterwand(b: Musterbau) {
     // Die vierte Zahl begrenzt die Färbung des trocknenden Putzes.
     if(vorn) spuren.push([-.758,4.134,1.67,.41],[-.65,4.134,1.08,.26],[-5.635,1.25,1.03],[-5.53,2.95,1.33],[-5.584,2.95,1.51],
       [2.27,3.68,1.62,.65],[2.14,3.61,1.25,.51],[2.36,3.66,1.2,.43],[1.456,2.38,.67],[-1.457,2.38,.59]);
-    const grauwert=(x:number,y:number,material:T.MeshStandardMaterial)=>{
+    const grauwert=(x:number,y:number,lage:number)=>{
       let ton=.935+.038*sin(2.2*x+y)+.025*sin(1.6*y-x*4.8);
       ton-=.50*Math.exp(-Math.abs(traufe(x)-y)*3.1);
-      if(material!==beton) ton-=.20*Math.exp(-Math.abs(sockel-y)*7);
+      if(lage!==LAGE.sockel) ton-=.20*Math.exp(-Math.abs(sockel-y)*7);
       let feuchte=0;
       for(const [u,oben,lang,menge=.79] of spuren) {
         const d=oben-y;
@@ -151,7 +157,7 @@ export function musterwand(b: Musterbau) {
       }
       for(const u of fenster) if(y<=bank && Math.abs(x-u)<a+.06) ton-=.50*Math.exp((y-bank)*12);
       ton=Math.max(.08,ton*(1-.86*feuchte));
-      if(material===beton) {
+      if(lage===LAGE.sockel) {
         const nass=Math.min(1,Math.max(0,(b.boden(p(x,0)[0],p(x,0)[2])+.40+.034*sin(17*x)-y)*3.5));
         // Trockener Zement bleibt graubraun. Nur die feuchte Basis
         // bekommt Algen, besonders am Ablauf und unter den Bankenden.
@@ -159,39 +165,51 @@ export function musterwand(b: Musterbau) {
         ton*=.98-.36*nass;
         return [ton*(1-.29*algen),ton*.97,ton*(.97-.32*algen)];
       }
-      if(material===kern) return [ton*1.17,ton*1.10,ton*.99];
+      if(lage===LAGE.sand) return [ton*1.17,ton*1.10,ton*.99];
       return [ton*1.15,ton*(1.04-.14*feuchte),ton*(.90-.32*feuchte)];
     };
     // Durchgehende Meter-UVs, auf der Wand großräumig verschoben.
-    function haut(name:string, material:T.MeshStandardMaterial, meter:number) {
+    function haut(name:string, art:number) {
+      const stufen:number[]=[], meter=3.2;
       const pos:number[]=[], uv:number[]=[], rgb:number[]=[];
-      const ecke=([x,y,z]:Punkt,licht:number)=>{
+      const ecke=([x,y,z]:Punkt,licht:number,lage=art,abstand=0)=>{
+        stufen.push(x,y,lage,abstand);
         pos.push(...p(x,y,z));
         // An der Bruchkante wären die langen, schmalen Dreiecke bei
         // nichtlinearer Verschiebung teils gespiegelt. Im Ausschnitt bleibt
         // die Projektion eben, der Versatz wächst erst außerhalb auf 100 %.
         let maske=1;
-        if(material===putz) for(const [l,r,lo,hi] of schaden) {
+        if(art===LAGE.kalk || art===LAGE.riss) for(const [l,r,lo,hi] of schaden) {
           const abstand=Math.hypot(Math.max(l-x,0,x-r),Math.max(lo-y,0,y-hi));
           maske=Math.min(maske,T.MathUtils.smoothstep(abstand,0,1.1));
         }
         uv.push(x/meter+seite*.66+maske*.075*sin(y*.94+x*1.6),
           y/meter+seite*.19+maske*.071*sin(x*1.34-y*.7));
-        const [r,g,b]=grauwert(x,y,material); rgb.push(r*licht,g*licht,b*licht);
+        const [r,g,b]=grauwert(x,y,lage); rgb.push(r*licht,g*licht,b*licht);
       };
       return {
         dreieck(l:Punkt,r:Punkt,o:Punkt,f=1,g=f,k=f) { ecke(l,f);ecke(r,g);ecke(o,k); },
+        flaeche({a,b,c,lage,licht}:Flaeche) {
+          for(const ort of [a,b,c]) ecke(ort,licht,lage);
+        },
+        spalt(l:Punkt,r:Punkt,L:Punkt,R:Punkt,h:number,k:number) {
+          for(const q of [l,r,R,l,R,L])
+            ecke(q,1,LAGE.riss+(q===l||q===r?h:k),q===l||q===L?-.018:.018);
+        },
         fertig(){
+          if(!pos.length) return;
           const geo=new T.BufferGeometry();
           geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
           geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
           geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+          geo.setAttribute('putz',new T.Float32BufferAttribute(stufen,4));
           geo.computeVertexNormals();
-          b.teil(name,geo,material);
+          b.teil(name,geo,putz);
         },
       };
     }
-    const wand=haut('Oberputz',putz,3.2), bruch=haut('Bruchkante',kern,2.1), grund=haut('Spritzwasser',beton,2.8);
+    const wand=haut('Oberputz',LAGE.kalk), bruch=haut('Bruchkante',LAGE.sand), grund=haut('Spritzwasser',LAGE.sockel);
+    const hohl=haut('Unterschnitt',LAGE.sand);
     const raster=(punkte:number[],schritt:number)=>{
       // Öffnungskante und Schadensrand bei −1,60 m unterscheiden
       // sich nur im letzten Bit. Im Float32-Puffer wären sie identisch.
@@ -200,8 +218,8 @@ export function musterwand(b: Musterbau) {
       return werte.flatMap((x,i)=>i===0 ? [x] : Array.from({length:Math.ceil((x-werte[i-1])/schritt)},(_,k)=>x-k*(x-werte[i-1])/Math.ceil((x-werte[i-1])/schritt)).reverse());
     };
     const felder=[...frei,...schaden];
-    const xs=raster([-h,0,h,...felder.flatMap(([l,r])=>[l,r]),...spuren.flatMap(([u])=>[u-.115,u-.043,u,u+.043,u+.115])],vorn?.28:.36);
-    const ys=raster([sockel,.62,.75,.9,.97,1.25,2.38,2.95,3.94,4.134,...felder.flatMap(([,,l,r])=>[l,r]).filter(y=>y>sockel)],.31);
+    const xs=raster([-h,0,h,...felder.flatMap(([l,r])=>[l,r]),...spuren.flatMap(([u])=>[u-.115,u-.043,u,u+.043,u+.115])],vorn?.32:.51);
+    const ys=raster([sockel,.62,.75,.9,.97,1.25,2.38,2.95,3.94,4.134,...felder.flatMap(([,,l,r])=>[l,r]).filter(y=>y>sockel)],vorn?.36:.49);
     // In der Wand bleiben echte Aussparungen, auch für den freigelegten Unterputz.
     for(let i=1;i<xs.length;i++) {
       const l=xs[i-1],r=xs[i],x=(l+r)/2;
@@ -224,77 +242,65 @@ export function musterwand(b: Musterbau) {
         grund.dreieck(A,B,C);grund.dreieck(A,C,D);
       }
     }
-    for(const [l,r,lo,hi] of schaden) {
-      const u=(l+r)/2,y=(lo+hi)/2;
-      const a=zufall()*4;
-      // Jeder Randpunkt übernimmt UV und Licht vom angrenzenden Wandraster.
+    for(const [nr,feld] of schaden.entries()) {
+      const [l,r,lo,hi]=feld;
+      const saat=daten.muster.saat+seite*389+nr;
+      const teil=ausbruch(feld,saat,vorn && (nr===5 || nr===1 || nr===6),
+        Math.round(21+18*(r-l+hi-lo)));
       const ueber=xs.filter(x=>x>=l-1e-8&&x<=r+1e-8), hoch=ys.filter(y=>y>lo&&y<hi);
       const rand=[...ueber.map(x=>new T.Vector2(x,lo)),...hoch.map(y=>new T.Vector2(r,y)),
         ...ueber.reverse().map(x=>new T.Vector2(x,hi)),...hoch.reverse().map(y=>new T.Vector2(l,y))];
-      const m=rand.length;
-      const n=Math.floor(34+(r-l+hi-lo)*37);
-      const ring=Array.from({length:n},(_,i)=>{
-        const t=i*Math.PI*2/n;
-        // Der breite Ausbruch erreicht den Sturz am linken Auflager.
-        // Zur Traufe zieht er in Richtung des feuchten Sparrens.
-        const schraeg=(r-l>1.3 ? .225 : .116)*sin(2*t+a*.11);
-        const schroffe=schraeg+.102*sin(t*3+a)+.082*cos(8*t+a)+.031*sin(21*t);
-        const rad=(.659+.283*Math.tanh(schroffe*4)+.051*(zufall()-.5))
-          / Math.hypot(cos(t)**3,sin(t)**3)**(1/3);
-        // Nur radial verlängern, sonst überschlagen sich die Flanken
-        // zwischen benachbarten Punkten der gezackten Bruchlinie.
-        let reichweite=rad;
-        if(r-l>1.3 && Math.abs(sin(t))>Math.abs(cos(t))) {
-          const rand=1/Math.abs(sin(t));
-          const ziel=u+cos(t)*(r-u)*rand;
-          const nahe=Math.exp(-(((ziel+(sin(t)>0?.758:1.04))/.39)**2));
-          reichweite+=(rand-rad)*nahe*.97;
-        }
-        return new T.Vector2(u+cos(t)*(r-u)*reichweite,y+sin(t)*(hi-y)*reichweite);
-      });
-      const kontur=[...rand,...ring];
-      const punkt=(i:number):Punkt=>[kontur[i].x,kontur[i].y,i<m ? 0 : .002+zufall()*.004];
-      const ecken=kontur.map((_,i)=>punkt(i));
-      for(const [i,j,k] of T.ShapeUtils.triangulateShape(rand,[ring])) wand.dreieck(ecken[i],ecken[j],ecken[k],i<m?1:.87,j<m?1:.87,k<m?1:.87);
-      // 19 mm Putzschicht, ausgebrochene Flanke und schmaler
-      // Kontaktschatten auf dem freiliegenden grauen Unterputz.
-      const innen=(abstand:number,grenze:number)=>ring.map((p):Punkt=>{
-        const f=Math.min(grenze,abstand/Math.hypot(p.x-u,p.y-y));
-        return [p.x+(u-p.x)*f,p.y+(y-p.y)*f,-.019];
-      });
-      const fuss=innen(.011,.20), licht=innen(.030,.40);
-      for(let i=0;i<n;i++) {
-        const j=(i+1)%n;
-        bruch.dreieck(ecken[i+m],ecken[j+m],fuss[j],1.54,1.54,.56);
-        bruch.dreieck(ecken[i+m],fuss[j],fuss[i],1.54,.56,.56);
-        bruch.dreieck(fuss[i],fuss[j],licht[j],.56,.56,1.06);
-        bruch.dreieck(fuss[i],licht[j],licht[i],.56,1.06,1.06);
-        bruch.dreieck(licht[i],licht[j],[u,y,-.019],1.06);
+      const ring=teil.rand.map(([x,y])=>new T.Vector2(x,y));
+      const ecken=[...rand.map(({x,y}):Punkt=>[x,y,0]),...teil.rand];
+      for(const [i,j,k] of T.ShapeUtils.triangulateShape(rand,[ring]))
+        wand.dreieck(ecken[i],ecken[j],ecken[k]);
+      teil.haut.forEach(bruch.flaeche);
+      teil.fugen.forEach(hohl.flaeche);
+      teil.ruecksprung.forEach(hohl.flaeche);
+      for(const stueck of teil.schollen) {
+        const scholle=haut('Putzscholle',LAGE.kalk);
+        stueck.forEach(scholle.flaeche);
+        scholle.fertig();
+        // Die gemeinsame Schattenhülle erfasst den abstehenden Teil.
+        const {a,b}=stueck[0], {a:e,b:f}=stueck[4];
+        schatten.push(...p(...a),...p(...b),...p(...f),...p(...a),...p(...f),...p(...e));
+      }
+      const fuss=(x:number,d:number)=>{
+        const [u,,z]=p(x,0,d);
+        return b.boden(u,z);
+      };
+      // Unter dem Sturz reicht die Betonrampe 33 cm in den Hof.
+      const abstand=vorn && l<1.3 && r>-1.3?.34:0;
+      const teile=schutt(feld,teil.fehltM3,saat,fuss,abstand);
+      for(const stueck of teile) {
+        const rest=haut('Putzschutt',LAGE.brocken);
+        stueck.forEach(rest.flaeche);
+        rest.fertig();
       }
     }
-    wand.fertig();bruch.fertig();grund.fertig();
+    wand.fertig();bruch.fertig();grund.fertig();hohl.fertig();
     if(vorn) {
       balken('Sturz',0,2.365,-.115,[2.91,.17,.27],b.material('beton','#e1d6c6'),.011);
       for(const s of [-1,1]) balken('Torlaibung',s*1.347,1.14,-.120,[.094,2.28,.254],b.material('unterputz','#ccc0b0'));
     }
     // Risse setzen an der Ecke an und laufen mit abnehmender Breite aus.
     const verzweigung=mulberry(daten.muster.saat+seite+67);
-    const risse=haut('Sturzriss',kern,2.1);
+    const risse=haut('Sturzriss',LAGE.riss);
     function riss(x:number,y:number,dx:number,dy:number,w:number,zweig=true) {
-      let links:Punkt=[x-w,y,-.0002],spalt:Punkt=[x,y,.0013],rechts:Punkt=[x+w,y,-.0002];
+      const breite=(v:number)=>Math.max(aufbau.rissM[0],Math.min(aufbau.rissM[1],v))*.5;
+      let links:Punkt=[x-.018,y,.0008],rechts:Punkt=[x+.018,y,.0008];
       const gabel=4+Math.floor(verzweigung()*12);
       const zweiterAst=verzweigung()<.32 ? 16+Math.floor(verzweigung()*4) : -1;
       for(let i=1;i<=21;i++) {
         x+=dx/21+dy*(zufall()-.48)*.086;
         y+=dy/21*(.45+1.1*zufall());
         const d=w*(1-i/22);
-        const l:Punkt=[x-d,y,-.0002],m:Punkt=[x,y,.0013],r:Punkt=[x+d,y,-.0002];
-        risse.dreieck(links,spalt,m,.21);risse.dreieck(links,m,l,.21);
-        risse.dreieck(spalt,rechts,r,.10);risse.dreieck(spalt,r,m,.10);
+        const l:Punkt=[x-.018,y,.0008],r:Punkt=[x+.018,y,.0008];
+        risse.spalt(links,rechts,l,r,breite(d+w/22),breite(d));
         if(zweig && (i===gabel || i===zweiterAst)) {
           riss(x,y,-dx*(.19+verzweigung()*.58),dy*(.14+verzweigung()*.29),d*.58,false);
         }
-        links=l;spalt=m;rechts=r;
+        links=l;rechts=r;
       }
     }
     if(vorn) {
@@ -348,13 +354,16 @@ export function musterwand(b: Musterbau) {
           const breite=.998+zufall()*.087;
           const x=u+(zufall()-.5)*.06;
           const stoff=anstrich(['#efdbbd','#ddc6a9','#f4e3c9','#e5ccb1','#cbb397'][i],.31);
-          b.brett('Nagelbrett',[x,y,.019],[breite,[.145,.181,.126,.136,.171][i]+.009*zufall(),.038],stoff,.006,[0,0,winkel]);
+          const hoehe=[.145,.181,.126,.136,.171][i]+.009*zufall();
+          const naegel:T.Vector2[]=[];
           for(const s of [-1,1]) for(const h of [-.040,.041]) {
             if(i===2 && s===-1 && h>0) continue;
             const nx=u+s*(.386+.035*(zufall()-.5)), ny=y+h+.016*(zufall()-.5)+Math.tan(winkel)*(nx-x);
+            naegel.push(new T.Vector2(nx,ny));
             b.stab('Nagelrost',[nx,ny,.036],[nx,ny,.039],.009+.006*zufall(),'#6b432a',8);
             b.stab('Nagel',[nx,ny,-.045],[nx,ny,.042+.004*zufall()],.006,'#302c26',8);
           }
+          nagelbrett(b,x,y,breite,hoehe,winkel,stoff,naegel);
         }
         continue;
       }

@@ -40,54 +40,63 @@ export function blendeFerne(material:THREE.MeshStandardMaterial,von:number,bis:n
   };
 }
 
-/** Nur am Werkstatthof. Das gemeinsame Netz kann hinter der Kamera
- * weiterlaufen. Je 16 benachbarte Pfannen konservativ testen, die
- * Reihenfolge und die Kapazitätsentscheidung vom Aufbau beibehalten.
- * Keine Schattenwerfer, die außerhalb des Bilds weiter nötig wären. */
-function hofauswahl(netz:THREE.InstancedMesh) {
+/** Nur am Werkstatthof und nur für Netze ohne Schattenwurf.
+ * Je 16 benachbarte Teile konservativ testen. Die Kapazitätsentscheidung
+ * für ganze Häuser und die Reihenfolge der Instanzen bleiben erhalten. */
+export function hofauswahl(netz:THREE.InstancedMesh,weite:number) {
   const block=16, voll=netz.instanceMatrix.count;
   const matrizen=new Float32Array(voll*16),farben=new Float32Array(voll*3);
   const grenzen=Array.from({length:Math.ceil(voll/block)},()=>new THREE.Box3());
   const sichtbar=new Uint8Array(grenzen.length), ort=new THREE.Vector3();
-  const sicht=new THREE.Frustum(), pv=new THREE.Matrix4();
+  const sicht=new THREE.Frustum(), pv=new THREE.Matrix4(), zuletzt=new THREE.Matrix4();
+  const gesamt=new THREE.Box3();
+  netz.geometry.computeBoundingBox();
+  const {min,max}=netz.geometry.boundingBox!;
+  const x=Math.max(-min.x,max.x), y=Math.max(-min.y,max.y), z=Math.max(-min.z,max.z);
   let anzahl=0,neu=false;
   function merke() {
     anzahl=netz.count;
+    netz.visible=anzahl>0;
     neu=true;
+    gesamt.makeEmpty();
     matrizen.set(netz.instanceMatrix.array.subarray(0,anzahl*16));
     if(netz.instanceColor) farben.set(netz.instanceColor.array.subarray(0,anzahl*3));
     for(let i=0;i<anzahl;i+=block) {
       const box=grenzen[i/block].makeEmpty();
-      let radius=0;
+      let radius=1; // Reserve bei der Drehung in m wie bei den Pfannen
       for(let j=i;j<Math.min(i+block,anzahl);j++) {
         const k=j*16;
         box.expandByPoint(ort.fromArray(matrizen,k+12));
-        // Halbe Spannweiten in X und Z plus Profilhöhe in Y.
-        radius=Math.max(radius,.5*(ort.fromArray(matrizen,k).length()+
-          ort.fromArray(matrizen,k+8).length())+.08);
+        // Halbmaße der gedrehten Hüllbox, auch für geneigte und gescherte Achsen.
+        for(let l=k;l<k+3;l++) radius=Math.max(radius,
+          x*Math.abs(matrizen[l])+y*Math.abs(matrizen[l+4])+z*Math.abs(matrizen[l+8]));
       }
-      // Mindestens ein Meter Reserve bei der Drehung, auch für die
-      // umschließende Kugel der unskalierten Pfanne.
-      box.expandByScalar(Math.max(1,radius));
+      gesamt.union(box.expandByScalar(radius));
     }
+    // Eine Kugel für alle Blickrichtungen. Den zweiten Durchgang über
+    // jede einzelne Matrix in InstancedMesh.computeBoundingSphere sparen.
+    gesamt.getBoundingSphere(netz.boundingSphere??=new THREE.Sphere());
   }
   function sichte(kamera:THREE.Camera) {
     if(!anzahl) return;
-    kamera.updateMatrixWorld();
     pv.multiplyMatrices(kamera.projectionMatrix,kamera.matrixWorldInverse);
+    if(!neu && zuletzt.equals(pv)) return;
+    zuletzt.copy(pv);
     sicht.setFromProjectionMatrix(pv);
-    let geaendert=neu;
+    let ab=neu ? 0 : anzahl, anfang=0;
     for(let i=0;i<anzahl;i+=block) {
       const j=i/block, box=grenzen[j];
-      // Ab 34 m verwirft der Shader die gesamte Pfanne.
-      const an=Number(sicht.intersectsBox(box) && box.distanceToPoint(kamera.position)<=34);
-      if(an!==sichtbar[j]) geaendert=true;
+      // Jenseits der Ausblendung verwirft der Shader das ganze Teil.
+      const an=Number(sicht.intersectsBox(box) && box.distanceToPoint(kamera.position)<=weite);
+      if(an!==sichtbar[j] && ab===anzahl) ab=i;
       sichtbar[j]=an;
+      if(i<ab && an) anfang+=block;
     }
-    if(!geaendert) return;
+    if(ab===anzahl) return;
     neu=false;
-    netz.count=0;
-    for(let i=0;i<anzahl;) {
+    // Bei Drehung den unveränderten Anfang im GPU-Puffer belassen.
+    netz.count=anfang;
+    for(let i=ab;i<anzahl;) {
       if(!sichtbar[i/block]) { i+=block; continue; }
       const von=i;
       do { i+=block; } while(i<anzahl && sichtbar[i/block]);
@@ -97,9 +106,11 @@ function hofauswahl(netz:THREE.InstancedMesh) {
       netz.count+=bis-von;
     }
     netz.visible=netz.count>0;
-    if(netz.visible) for(const p of [netz.instanceMatrix,netz.instanceColor!]) {
+    if(netz.count>anfang) for(const p of [netz.instanceMatrix,netz.instanceColor!]) {
+      // Bei verdecktem Netz kann der vorherige Upload noch ausstehen.
+      const start=Math.min(anfang*p.itemSize,p.updateRanges[0]?.start??Infinity);
       p.clearUpdateRanges();
-      p.addUpdateRange(0,netz.count*p.itemSize);
+      p.addUpdateRange(start,netz.count*p.itemSize-start);
       p.needsUpdate=true;
     }
   }
@@ -129,7 +140,7 @@ export function pfannensatz(licht:(m:THREE.MeshStandardMaterial)=>THREE.MeshStan
       }
     }
     imHof=ortsprobe;
-    if(imHof) (hof??=hofauswahl(netz)).merke();
+    if(imHof) (hof??=hofauswahl(netz,34)).merke();
   }
-  return {netz,setze,sichte(kamera:THREE.Camera) { if(imHof) hof!.sichte(kamera); }};
+  return {netz,setze,sichte(kamera:THREE.Camera) { if(imHof) { kamera.updateMatrixWorld(); hof!.sichte(kamera); } }};
 }

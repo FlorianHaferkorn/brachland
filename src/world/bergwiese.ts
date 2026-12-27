@@ -2,6 +2,7 @@
 import type { Krautstandort } from './hofkraut.js';
 import { wertrauschen } from './wandschaden.js';
 import type { DORFWIESE } from './dorfwiese.js';
+import daten from '../../content/dorfheute.json';
 
 export const WIESENARTEN = ['rispe', 'altgras', 'schafgarbe', 'salbei', 'klee', 'margerite', 'hahnenfuss'] as const;
 export type Wiesenart = (typeof WIESENARTEN)[number] | 'wildeMoehre';
@@ -87,10 +88,14 @@ export function wieseInZelle(ix: number, iz: number, ort: Krautstandort, dorf?: 
       // über die Narbe, der Klee steht im Licht der niedrigeren Stellen.
       const lager = dorf.lagergras(x, z, anteil);
       if (art === 0 && lager > .7 && wurf > .5) return null;
-      const grundmass = art === 0 ? .43 + .19 * horst - .12 * lager :
-        art === WIESENARTEN.length ? .89 + .12 * lager : .78 + .16 * lager;
+      const [klein,gross] = daten.muster.wiese.doldeM;
+      const groesse = zufall(ix, iz, 6);
+      // Das Netz trägt in beiden Stufen eine 8-cm-Dolde. Zwischen 7 und
+      // 9 cm bleibt auch für die Wuchsvariation des Stängels Spielraum.
+      const mass = art === WIESENARTEN.length ? (klein + (gross-klein)*(.25+.50*groesse))/.08 :
+        (art === 0 ? .43 + .19 * horst - .12 * lager : .78 + .16 * lager) + .28 * groesse;
       return { x, y: ort.hoehe(x, z), z, art, los: zufall(ix, iz, 7), nurBild: true,
-        mass: grundmass + .28 * zufall(ix, iz, 6), dreh: (zufall(ix, iz, 5) - .5) * (art === 0 ? 1.5 : 6.283) };
+        mass, dreh: (zufall(ix, iz, 5) - .5) * (art === 0 ? 1.5 : 6.283) };
     }
   }
   // Blüten wachsen in Gruppen: Je Art ein eigenes Fleckmuster von zwei bis fünf Metern, dazwischen stehen nur einzelne.

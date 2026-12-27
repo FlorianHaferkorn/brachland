@@ -7,6 +7,7 @@ import dorf from '../content/dorfheute.json';
 const welt = await ladeSpielwelt('oental', 'dorfheute=1');
 const { feld, boden } = welt;
 const { DORFWIESE, blockpflanzen, blockanteil, WIESENNETZE, dorfwiesenAnteil, dorfhalm, dorfsaum } = await import('../src/world/dorfwiese.js');
+const { hofnarbe, NARBENARTEN, torwegrand } = await import('../src/world/dorfwiese.js');
 const { sammleWiese, WINDRICHTUNG } = await import('../src/world/bergwiese.js');
 const { wiesennetz } = await import('../src/world/bergwiesenbau.js');
 const { baueGrasteppich } = await import('../src/world/grasteppich.js');
@@ -91,11 +92,60 @@ for (const art of ['rispe','wildeMoehre','klee'] as const) {
     nah.computeBoundingBox();
     assert.equal(nah.boundingBox!.min.y,0);
     assert.ok(nah.boundingBox!.max.y > .55 && nah.boundingBox!.max.y < .7);
+    // Außenkanten der elfenbeinfarbenen Blütenblätter, beide Netzstufen
+    // und alle Wachstumsmaße vor dem entfernungsgesteuerten Auslauf.
+    for (const netz of [nah,fern]) {
+      const {position:p,color:c}=netz.attributes;
+      let d=0;
+      for (let a=0;a<p.count;a++) if (c.getZ(a)>.3)
+        for (let b=0;b<a;b++) if (c.getZ(b)>.3)
+          d=Math.max(d,Math.hypot(p.getX(a)-p.getX(b),p.getZ(a)-p.getZ(b)));
+      for (const dolde of blatt.filter(p=>p.art===i))
+        assert.ok(d*dolde.mass>=.06 && d*dolde.mass<=.10,'Doldendurchmesser in m');
+    }
   }
   nah.dispose(); fern.dispose();
 }
 // Runde 8 im Ortsbestand, vor Sichtauswahl, jede Fassung für sich.
 assert.ok(hof.length<=81 && nahzahl<=28898 && fernzahl<=7876);
+
+const narbe=hofnarbe(ort);
+assert.deepEqual(narbe,hofnarbe(ort));
+const gruen=narbe.filter(p=>p.art!=='kies' && p.art!=='falllaub');
+let dreiecke=0;
+for (const [i,art] of NARBENARTEN.entries()) {
+  const netz=wiesennetz(art,1635+i,false), gruppe=narbe.filter(p=>p.art===art);
+  assert.ok(gruppe.length>0,art);
+  dreiecke+=gruppe.length*netz.index!.count/3;
+  for (const {x,y,z} of gruppe) {
+    assert.ok(!ort.belegt(x,z) && ort.wandabstand(x,z)>.15 && torwegrand(x,z)>0);
+    assert.equal(y,ort.hoehe(x,z));
+    if (art==='kies'||art==='falllaub') assert.ok(torwegrand(x,z)<dorf.muster.wiese.saumbreiteM);
+  }
+  const { position:p, quer:q }=netz.attributes;
+  assert.ok(Array.from({length:p.count},(_,j)=>j)
+    .some(j=>p.getX(j)===0 && p.getY(j)===0 && p.getZ(j)===0),art+' hat Bodenkontakt');
+  if (art==='kurzgras') {
+    // Je zwei Stützpunkte pro Bandquerschnitt. Die zwei Teilstrecken
+    // ergeben die Länge entlang des gebogenen Halms.
+    const wurzel=new T.Vector3(), mitte=new T.Vector3(), spitze=new T.Vector3();
+    let zahl=0;
+    for (let j=0;j<p.count;j++) if (q.getW(j)!==0 && p.getY(j)===0 && q.getW(j)<0) {
+      wurzel.fromBufferAttribute(p,j); mitte.fromBufferAttribute(p,j+2); spitze.fromBufferAttribute(p,j+4);
+      assert.equal(wurzel.length(),0);
+      const laenge=wurzel.distanceTo(mitte)+mitte.distanceTo(spitze);
+      for (const {mass} of gruppe) assert.ok(laenge*mass>=.04 && laenge*mass<=.12);
+      zahl++;
+    }
+    assert.equal(zahl,7);
+  }
+  netz.dispose();
+}
+const kurz=gruen.filter(p=>p.art==='kurzgras').length, lang=gruen.filter(p=>p.art==='hochgras').length;
+for (const [i,n] of [kurz,gruen.length-kurz-lang,lang].entries())
+  assert.ok(Math.abs(n/gruen.length-dorf.muster.wiese.anteile[i])<.03,'Mischung nach bewachsenen Zellen');
+console.log({dreiecke,kurz,kraut:gruen.length-kurz-lang,lang,streu:narbe.length-gruen.length});
+assert.ok(dreiecke<=100_000,'Zusatznetze vor Sichtauswahl');
 
 // Die Dichte und die Regelhöhe müssen im tatsächlichen Feld für die Graskarten ankommen.
 const ring = baueGrasteppich(feld,weg,1,12,undefined,0,1,undefined,undefined,false,false,saum,true);
@@ -107,6 +157,8 @@ netz.material.onBeforeCompile(shader as never, {} as T.WebGLRenderer);
 const ursprung = shader.uniforms.uFeldUrsprung.value;
 const { width, data } = shader.uniforms.uFeld.value.image;
 const stelle = (x: number,z: number) => 4 * (Math.floor(x - ursprung.x) + width * Math.floor(z - ursprung.y));
+assert.equal(data[stelle(697.5,-665.5)+1],0,'Kern der Trittspur ohne Graskarten');
+assert.ok(data[stelle(697.5,-663.5)+1]>.75,'Offene Wiese hinter dem 1,25 m breiten Saum');
 // Quer über den Saum links im Ausgangsbild. Unter dem Haus bleibt die
 // Dichte null. Erst außerhalb des Überstands setzt hoher Wuchs ein.
 assert.equal(data[stelle(691.5,-657.5)+1],0);
@@ -120,6 +172,7 @@ assert.ok(shader.vertexShader.includes('dot(hofOrt, hofOrt)') && shader.vertexSh
 assert.ok(shader.fragmentShader.includes('reflectedLight.indirectDiffuse *= mix(.92, 1., vDorfwiese)'));
 assert.ok(shader.fragmentShader.includes("streiflicht * vDorfwiese"));
 assert.ok(shader.vertexShader.includes('lager = werkstatt * smoothstep'));
+assert.ok(shader.vertexShader.includes('k == 3. && h5 < werkstatt') && shader.vertexShader.includes('narbeHof'));
 assert.ok(shader.fragmentShader.includes('reflectedLight.directDiffuse *= 1. + vec3(.45, .29, .08) * streiflicht * vHofstroh'));
 let kniehoch = 0, niedrig = 0, stroh = 0, frisch = 0;
 for (let x = 690.5; x < 701; x++) for (let z = -663.5; z < -656; z++) {

@@ -225,8 +225,9 @@ export function haustuer(quad:HausQuad,t:Oeffnung,hinten:number,holz:Color,metal
 /** 1709. Dieselben geschlossenen Felder wie im Hauspuffer, im Uhrzeigersinn.
  * Fensterbänke, Sockel und Traufe bestimmen die Feuchte. U,V in Metern. */
 export function blockwand(haut:Blockhaut, x:number, z:number, nx:number, nz:number,
-  boden:number, traufe:number, fenster:readonly {u0:number;u1:number;y0:number}[]) {
+  boden:number, traufe:number, fenster:readonly {u0:number;u1:number;y0:number}[],sockel=false) {
   return (a:Punkt,b:Punkt,c:Punkt,d:Punkt) => {
+    (haut.felder??=[]).push({start:haut.nass.length,sockel,traufe:traufe-boden});
     for(const p of [a,c,b,a,d,c]) {
       const u=(p[2]-z)*nx-(p[0]-x)*nz, y=p[1];
       let wasser=Math.max(.87*Math.exp(-Math.abs(y-traufe)*1.5),.78*Math.exp(-Math.max(0,y-boden-.4)*1.5));

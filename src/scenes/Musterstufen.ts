@@ -23,17 +23,22 @@ function schattenkoerper(wand:number[],teile:Eintrag[],scans:T.Group[]) {
   // Zwei geschlossene Dachflächen aus der Schalung. Sparren und Anbauten
   // als gedrehte Hüllquader ohne Fasen, der Stapel als geschlossener Block.
   const box=new T.BoxGeometry(), p=new T.Vector3(), mass=new T.Vector3();
-  function quader(grenze:T.Box3,m:T.Matrix4) {
+  function quader(grenze:T.Box3,m:T.Matrix4,unterSchalung=false) {
     const lage=new T.Matrix4().makeScale(...grenze.getSize(mass).toArray())
       .setPosition(grenze.getCenter(p)).premultiply(m);
-    for(const i of box.index!.array) wand.push(...p.fromBufferAttribute(box.attributes.position,i).applyMatrix4(lage).toArray());
+    // Die Oberseite der Sparren steckt 3 mm in der geschlossenen
+    // Schalung. Ihre beiden verdeckten Dreiecke für Putzschollen nutzen.
+    for(const i of box.index!.array) {
+      if(unterSchalung && box.attributes.normal.getY(i)>.99) continue;
+      wand.push(...p.fromBufferAttribute(box.attributes.position,i).applyMatrix4(lage).toArray());
+    }
   }
   const stapel=new T.Box3(),identitaet=new T.Matrix4();
   for(const {name,geo,matrix} of teile) {
     if(!schattenTeile.has(name) && name!=='Scheitrinde') continue;
     if(!geo.boundingBox) geo.computeBoundingBox();
     if(name==='Scheitrinde') stapel.union(geo.boundingBox!.clone().applyMatrix4(matrix));
-    else quader(geo.boundingBox!,matrix);
+    else quader(geo.boundingBox!,matrix,name==='Sparrenkopf');
   }
   quader(stapel,identitaet);
   const fass=scans.find(o=>o.name==='Barrel_02')!;

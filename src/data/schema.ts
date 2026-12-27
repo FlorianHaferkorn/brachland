@@ -368,6 +368,12 @@ export const Dorfheute = z.object({
     birke: z.tuple([z.number(),z.number()]),
     kombiLaengeM: z.literal(4.5),
     altputz: z.object({ haeuser: z.array(z.number().int().nonnegative()).nonempty(), ton: Hex }).strict(),
+    putzaufbau: z.object({
+      oberM: massDorf.max(.01), unterM: massDorf.max(.02), anstrichM: massDorf.max(.001),
+      hubM: spanneDorf, rissM: spanneDorf, ziegelRasterM: z.tuple([massDorf,massDorf]),
+      fugeM: massDorf.max(.02), restanteil: anteilDorf,
+    }).strict().refine(p=>p.hubM[0]>=.003 && p.hubM[1]<=.015 && p.rissM[0]>=.001 && p.rissM[1]<=.008
+      && p.anstrichM<p.oberM && p.ziegelRasterM.every(m=>m>p.fugeM)),
     himmelsanteil: massDorf.max(2),
     detailM: z.tuple([massDorf.min(9).max(15),massDorf.min(16).max(25)]),
     beetM: z.tuple([massDorf.min(2.4).max(2.7),massDorf.min(1).max(1.2)]),
@@ -380,6 +386,10 @@ export const Dorfheute = z.object({
     wiese: z.object({
       mitte: z.tuple([z.number(),z.number()]), radienM: z.tuple([massDorf,massDorf]),
       halmM: z.tuple([massDorf,massDorf]).refine(([ab,bis])=>ab<bis),
+      kurzhalmM: spanneDorf.refine(([ab,bis]) => ab >= .04 && bis <= .12),
+      doldeM: spanneDorf.refine(([ab,bis]) => ab >= .06 && bis <= .10),
+      anteile: z.tuple([anteilDorf,anteilDorf,anteilDorf]).refine(([g,k,h])=>Math.abs(g+k+h-1)<1e-6),
+      narbenrasterM: massDorf.min(.20), saumbreiteM: massDorf.min(1).max(2),
       torweg: z.array(z.tuple([z.number(),z.number()])).min(2),
     }).strict(),
     leuchte: z.object({ hoeheM: massDorf.min(1.25).max(2.45), staerkeCd: massDorf, reichweiteM: massDorf }).strict(),

@@ -495,7 +495,7 @@ owns: *.ts, *.tsx
 | `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
 | `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. |
 | `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |
-| `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen. |
+| `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen in sechs Puffern und aktualisiert geänderte Bereiche. |
 | `scenes/Musterhalle.tsx` | D1635 · Nur Œntal 1684 bei `?dorfheute=1`. Bestand als Fernfassung, laden in Tornähe. |
 | `scenes/Musterhaus.ts` | Fügt die Teile im lokalen System der Toröffnung zusammen. |
 | `scenes/Musterstufen.ts` | D1635 · Schattenhülle mit offenen Fenstern und Tor, zwei Entfernungsstufen für Halle 1684. |
@@ -504,6 +504,9 @@ owns: *.ts, *.tsx
 | `scenes/Musterdach.ts` | Deckung, Reparaturblech, Solaranlage und Entwässerung. |
 | `scenes/Musterwerkstatt.ts` | Rolltor, eingerichtete Werkstatt, Arbeitslicht und Wassertonne. |
 | `scenes/Mustergarten.ts` | Brennholz, Beet, Kräuter, Ranken und Trittspur am Tor. |
+| `world/putzbruch.ts` | D1635 · Renderfreie Putzschichten, Schollen, Höhenkarte und Schutt in Wandmetern. |
+| `scenes/Putzrelief.ts` | D1635 · Gemeinsame Putzkarte, Nahparallaxe aus hauspom, Schatten und gefilterte Rissdeckung. |
+| `scenes/Blockputz.ts` | D1635 · Schneidet geschlossene Felder von 1709 und setzt die Bruchstücke auf das Gelände. |
 | `scenes/Dorfblock.ts` | D1635 · Altputz, Blattbüschel, Laubverdeckung, Hasel und Hartriegel am Wohnblock 1709. |
 | `scenes/Dorfteile.tsx` | D1621 · Instanzpuffer für vollständige Hausgruppen und Wohnblock 1709, nur mit `?dorfheute=1`. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |

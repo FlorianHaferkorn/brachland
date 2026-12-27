@@ -37,7 +37,7 @@ import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { hofwuchs } from './wirtshof.js';
 import { torfboden, torfwuchs } from './torfstadel.js';
 import { WIESE_UNVERAENDERT, WINDRICHTUNG, wuchszug } from './bergwiese.js';
-import { DORFWIESE_AN, DORFWIESEN_RAND_GLSL, blockanteil, dorfhalm, dorfsaum, dorfwiesenAnteil, dorfwiesenzug, lagergras } from './dorfwiese.js';
+import { DORFWIESE_AN, DORFWIESEN_RAND_GLSL, HOFNARBE_GLSL, blockanteil, dorfhalm, dorfsaum, dorfwiesenAnteil, dorfwiesenzug, hofflaeche, lagergras } from './dorfwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
 import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
@@ -530,8 +530,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   ${foto && innen === 0 && !sparsam ? 'da *= fernmaske;' : ''}
   ${schneideAb('da == 0.0')}
   ${dorfwiese ? `${DORFWIESEN_RAND_GLSL}
-  // Am kurzen, trockenen Rand stehen Büschel statt geschlossener
-  // Blattdecken. Die Teilung folgt den Horsten im Meterfeld.
+  // Am kurzen, trockenen Rand des Blocks gehen die Karten auseinander.
   float lichterHof = vDorfwiese * (1. - smoothstep(.27, .50, boden.b));` : ''}
   ${wiesenbild ? `
   float lang = smoothstep(${wiesenfaecher ? '.26, .95' : '.34, .94'}, h4);
@@ -556,7 +555,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   float luecke = 1.0 - smoothstep(.18, .88, dicht);
   float jungtrieb = step(fract(h1 * 5.31 + h4 * 17.71), .07 + (.68 + .18 * position.z) * luecke);
   breite = hoehe * mix(.70, .92, h5);
-  ${dorfwiese ? 'breite *= 1. - .32 * lichterHof;' : ''}
+  ${dorfwiese ? 'breite *= 1. - .32 * lichterHof;' + HOFNARBE_GLSL : ''}
   hoehe *= mix(1., mix(.58, .86, h2), jungtrieb * position.z);
   ${fluss ? 'hoehe *= rand; breite *= kartenbreite;' : ''}` : ''}
   ${foto ? `
@@ -607,14 +606,16 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   wiesenTon.a = max(0., wiesenTon.a);${dorfwiese ? `
   // Der kurze, niederliegende Bestand gibt den Kräutern Raum.
   float lager = werkstatt * smoothstep(.40, .90, wiesenTon.a);
-  breite *= 1. - .19 * werkstatt - .16 * lager;
-  vHofstroh = lager * smoothstep(.02, .72, position.y);` : ''}
+  breite *= 1. - (.19 * werkstatt + .16 * lager) * (1. - narbeHof);
+  vHofstroh = .16 * lager * smoothstep(.02, .72, position.y);` : ''}
   // Nasshorste, Blütensaum und Lagergras haben je eine eigene Wuchsrichtung.
   float sorte = fract(h4 * 19.713 + h2);
   float k = 0.;
   if (sorte < feuchtwiese*.86) k = 1.;
   else if (sorte < feuchtwiese*.86 + .09*clamp(length(hanggradient)*3. + .28, 0., 1.)) k = 2.;
   else if (sorte > ${talsaum || moorsaum ? (halb < TEPPICH_HALB ? '.995 - .19' : berg ? '.99 - .30' : '.98 - .46') : '.94 - .84'}*wiesenTon.a${dorfwiese && talsaum ? ' - .25 * lager' : ''}) k = 3.;
+  ${dorfwiese ? `// Der Filz liegt unter der Narbe. Kein eigener gelber Horst.
+  if (k == 3. && h5 < werkstatt) k = 0.;` : ''}
   ${(talsaum || moorsaum) && halb < TEPPICH_HALB ? `// Der geschlossene Unterwuchs breitet sich flach zwischen den älteren Stöcken aus.
   breite *= 1. + .28 * smoothstep(.5,.91,dicht) * (1.-jungtrieb) * smoothstep(.35,.8,boden.a);` : ''}` : ''}
   ${moorhalme ? 'breite *= mix(1.0, mix(1.16, 1.33, h4), wiesenTon.a);' : ''}
@@ -760,7 +761,11 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   // Stellen fällt die zusätzliche Verdeckung durch Nachbarhalme geringer aus.
   wehen *= 1. + (.09 * vDorfwiese + .20 * lichterHof) * (1. - smoothstep(.02, .70, y));
   // Ausgeblichene Halme reflektieren auch diffuses Himmelslicht wärmer.
-  vHalmFarbe *= 1. + vec3(.52, .16, -.09) * vHofstroh;` : ''}
+  vHalmFarbe *= 1. + vec3(.52, .16, -.09) * vHofstroh;
+  // Bodennahe Verdeckung und trockenes Material unter den grünen Trieben.
+  float filz = narbeHof * (1. - smoothstep(.04, .52, y));
+  vHalmFarbe *= mix(vec3(1.), vec3(.84,.59,.42), filz);
+  vUntergrund = mix(vUntergrund, vec3(.095,.064,.033), filz * .65);` : ''}
   vHalmFarbe *= wehen; vUntergrund *= wehen;` : ''}
   vQ = smoothstep(${berg ? '2., 15.' : '4., 25.'}, abst);
   ${mittelbild ? `// Nur der Hof behält das stärkere Wurzellicht der Nahprobe.
@@ -1364,13 +1369,16 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
           const zug = Math.max(horst, .68 * hof * (1 - lager) * (1 - horst)) * (1 - .73 * lager);
           const frei = dorfsaum(feld.hausplanum?.wandabstand(x, z) ?? Infinity, zug);
           const gewicht = anteil * frei * bewachsen;
-          d = THREE.MathUtils.lerp(d, .78 + .19 * Math.min(horst, zug), gewicht);
+          const bedeckung = THREE.MathUtils.lerp(.78 + .19 * Math.min(horst, zug), .99, hof);
+          d = THREE.MathUtils.lerp(d, bedeckung, gewicht);
           wuchshoehe = THREE.MathUtils.lerp(wuchshoehe, dorfhalm(zug), gewicht);
           // Vorjährige trockene Blätter überdauern unter dem Überstand
           // und auf kurzen, trockenen Kuppen. Nasse Stellen bleiben grün.
           const rest = anteil * (1 - nass) * (.82 - .68 * frei * zug);
           trocken = Math.max(trocken, .96 * lager, rest * (1 - .50 * hof * frei));
         }
+        // Auch die vorherige Siedlungswiese weicht der Trittspur.
+        d *= 1 - Math.max(0, hofflaeche(x,z) - anteil);
       }
       // D1436: Am Torfstadel gilt allein sein Bestand. In den Spuren zieht der Höhenfaktor die Halme unter den Boden, das 1-m-Raster trennt sie sonst nicht.
       const torf = torfwuchs(x, z);

@@ -77,6 +77,28 @@ export function pomVersatz(hoehe: (u: number, v: number) => number, blick: [numb
 
 const f = (x: number) => x.toFixed(4);
 
+/** Dieselbe Schichtung und Intervallsuche für Hausatlas und freien
+ * Kalkputz. p0, vt, w und meter liegen jeweils im Raum der Karte. */
+export function pomStrahl(lesen='pomLies',tiefe='pomTiefe(r)',abbruch='return;') {
+  return `  float schritte = mix(${f(POM.schritteMax)}, ${f(POM.schritteMin)}, vt.z);
+  float lage = 1.0 / schritte;
+  vec2 d = vt.xy / max(vt.z, 0.05) * (${tiefe} * w / meter) * lage;
+  vec2 p = p0;
+  float l = 0.0, h = 1.0 - ${lesen}(q, p, r, dx, dy);
+  for (int i = 0; i < ${POM.schritteMax}; i++) {
+    if (float(i) >= schritte || l >= h) break;
+    p -= d; l += lage; h = 1.0 - ${lesen}(q, p, r, dx, dy);
+  }
+  if (l <= 0.0) ${abbruch}
+  vec2 pa = p + d, pb = p;
+  float la = l - lage, lb = l;
+  for (int i = 0; i < ${POM.verfeinerung}; i++) {
+    vec2 pm = (pa + pb) * 0.5; float lm = (la + lb) * 0.5;
+    if (lm >= 1.0 - ${lesen}(q, pm, r, dx, dy)) { pb = pm; lb = lm; } else { pa = pm; la = lm; }
+  }
+`;
+}
+
 /** Deklarationen; `rolleMeter` und Quellen je nach Schaltern. Muss direkt nach `varying vec3 vHausPos;` stehen. */
 export function pomPars(hof: boolean, ziel: boolean): string {
   return /* glsl */ `
@@ -114,22 +136,7 @@ void pomRechne(vec3 roh, vec3 dRohX, vec3 dRohY, vec3 n, int q, vec3 ursprung, f
   vec3 lokal = roh - ursprung;
   vec2 p0 = vec2(dot(lokal, t), dot(lokal, b)) / meter;
   vec2 dx = vec2(dot(dRohX, t), dot(dRohX, b)) / meter, dy = vec2(dot(dRohY, t), dot(dRohY, b)) / meter;
-  float schritte = mix(${f(POM.schritteMax)}, ${f(POM.schritteMin)}, vt.z);
-  float lage = 1.0 / schritte;
-  vec2 d = vt.xy / max(vt.z, 0.05) * (pomTiefe(r) * w / meter) * lage;
-  vec2 p = p0;
-  float l = 0.0, h = 1.0 - pomLies(q, p, r, dx, dy);
-  for (int i = 0; i < ${POM.schritteMax}; i++) {
-    if (float(i) >= schritte || l >= h) break;
-    p -= d; l += lage; h = 1.0 - pomLies(q, p, r, dx, dy);
-  }
-  if (l <= 0.0) return;
-  vec2 pa = p + d, pb = p;
-  float la = l - lage, lb = l;
-  for (int i = 0; i < ${POM.verfeinerung}; i++) {
-    vec2 pm = (pa + pb) * 0.5; float lm = (la + lb) * 0.5;
-    if (lm >= 1.0 - pomLies(q, pm, r, dx, dy)) { pb = pm; lb = lm; } else { pa = pm; la = lm; }
-  }
+${pomStrahl()}
   vec2 versatz = ((pa + pb) * 0.5 - p0) * meter;
   pomPos = roh + t * versatz.x + b * versatz.y;
   pomFuge = (la + lb) * 0.5 * w;

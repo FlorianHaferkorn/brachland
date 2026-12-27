@@ -4,7 +4,7 @@ import type { Musterbau, Punkt } from './Musterbau.js';
 
 /** Der flache Scan liefert Schienen, Schraubenköpfe, Endleiste und Wickelkasten.
  * Die Fotokarte enthält 30 Profile. Pro Blechfeld eine Sicke, deren
- * Vertiefung direkt auf die Fuge fällt. Die breite Fläche bleibt eben. */
+ * Vertiefung direkt auf die Fuge fällt. Die Stoßstelle verzieht mehrere Profile. */
 function rolltor(b:Musterbau) {
   const pos:number[] = [], uv:number[] = [], index:number[] = [], farbe:number[] = [];
   // Höhe im Feld, Vorsprung in m und Lage innerhalb eines Fotoprofils.
@@ -17,17 +17,24 @@ function rolltor(b:Musterbau) {
     const anfang=pos.length/3, n=spalten.length;
     for(const [h,tiefe,q] of profil) for(const x of spalten) {
       const v=(i+h)/anzahl;
-      // Eingedrücktes Blech entlang eines schrägen Stoßes. Die Falze
-      // versteifen das Profil, an der Schiene bleibt der Panzer unversehrt.
-      const kerbe=(v-.39+.31*x+.052*Math.sin(10*x))/.049;
-      const beule=Math.exp(-((x/.48)**4)-kerbe**2)*(1-.69*Math.cos(Math.PI*h)**2);
+      // Bleibende Verformung als Setzung in m: breite Mulde mit
+      // schräger Knicklinie und leicht aufgeworfenem unterem Rand.
+      // Die Falze versteifen das Profil, beide Seiten derselben Fuge
+      // erhalten denselben Versatz. Zur Schiene hin bleibt es gerade.
+      const kerbe=v-.39+.31*x+.052*Math.sin(10*x);
+      const feld=Math.exp(-((x/.48)**4));
+      const beule=feld*Math.exp(-((kerbe/.132)**2));
+      const knick=feld*Math.exp(-((kerbe/.045)**2));
+      const wulst=feld*Math.exp(-(((kerbe+.124)/.046)**2));
       const kante=Math.exp(-(((x+.47)/.08)**2)-(((v-.62)/.12)**2));
-      pos.push(x,1.28+v,-.295+tiefe-.032*beule-.014*kante);
+      const nachgiebig=1-.61*Math.cos(Math.PI*h)**2;
+      const versatz=.022*beule+nachgiebig*(.025*knick+.014*kante-.011*wulst);
+      pos.push(x,1.28+v,-.295+tiefe-versatz);
       uv.push(x/2.514+.5,(12.5+i+q)/30);
       const rand=Math.abs(x);
       const naesse=(1-.59*v)*(.64+.3*Math.sin(7*x+1.68*i));
       const rost=naesse*((rand>1.14 ? .35 : 0)+(rand===1.18 ? .48 : 0)+(h<.13 ? .17 : 0));
-      const lack=.97-.14*beule-.09*kante-.14*(1-v)**6;
+      const lack=.97-.07*knick-.09*kante-.14*(1-v)**6;
       farbe.push(lack*(1-.12*rost),lack*(1-.75*rost),lack*(1-rost));
     }
     for(let k=0;k<profil.length-1;k++) {

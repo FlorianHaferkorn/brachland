@@ -230,7 +230,29 @@ try {
   const blattshader={...ShaderLib.standard,uniforms:{}} as Parameters<typeof m.onBeforeCompile>[0];
   laub.material.onBeforeCompile(blattshader,{} as WebGLRenderer);
   assert.ok(blattshader.fragmentShader.includes('quer>rand') && blattshader.fragmentShader.includes('smoothstep(78.,100.'));
-  let dreiecke=rohbaukosten;
+  // Budget und Öffnungen am tatsächlich gezeichneten, ausgeschnittenen Netz.
+  const g=wand.geometry, lagen=g.attributes.putz;
+  assert.ok(lagen && lagen.count===g.attributes.position.count);
+  const anzahl=new Map<number,number>();
+  for(let i=0;i<lagen.count;i+=3) {
+    const rolle=lagen.getZ(i);
+    anzahl.set(rolle,(anzahl.get(rolle)??0)+1);
+    assert.ok(new Vector3().fromBufferAttribute(g.attributes.normal,i).lengthSq()>.99);
+    if(rolle===5 || rolle===6) {
+      // Die zweite Fläche jedes Prismas ist das untere Auflager.
+      if((anzahl.get(rolle)!-1)%8===1) for(let j=i;j<i+3;j++) {
+        const {x,y,z}=new Vector3().fromBufferAttribute(g.attributes.position,j);
+        const tiefe=spiel.boden.oberflaeche!(x,z)-y;
+        assert.ok(tiefe>=0 && tiefe<.001,'Schutt am Block');
+      }
+    }
+  }
+  for(const rolle of [-1,0,1,2,3,4,5,6]) assert.ok(anzahl.has(rolle),'Schicht '+rolle);
+  for(const o of block.oeffnungen.fenster) {
+    const blick=new Raycaster(new Vector3(o.x+o.nx*.06,(o.unten+o.oben)/2,o.z+o.nz*.06),new Vector3(-o.nx,0,-o.nz),0,1.3);
+    assert.equal(blick.intersectObject(wand).length,0,'Auch im Detail bleibt die Öffnung frei');
+  }
+  let dreiecke=rohbaukosten+(g.attributes.position.count-haut.position.length/3)/3;
   for(const netz of ansicht.gruppe.children.slice(1)) {
     assert.ok(netz instanceof InstancedMesh && netz.count>0);
     dreiecke+=netz.count*(netz.geometry.index?.count??netz.geometry.attributes.position.count)/3;
@@ -357,4 +379,57 @@ for(const i of [1057,1103,509,1871]) {
   assert.equal(n.count,vorher);
   assert.deepEqual(n.instanceMatrix.array.slice(0,16*vorher),quelle);
   n.geometry.dispose(); n.material.dispose(); n.dispose();
+}
+
+// D1635. Zwei Sichtfelder und ein Kachelwechsel am Horizont. Nach einer
+// Drehung muss der sichtbare Anfang des gemeinsamen Puffers erhalten bleiben.
+{
+  const {dorfsatz}=await import('../src/scenes/Dorfteile.js');
+  const {PerspectiveCamera}=await import('three');
+  const kamera=new PerspectiveCamera(55,1536/864,.2,1200);
+  kamera.position.set(696.3,60,-656.8);
+  const bauteile=(x:number,z:number):Dorfgruppe=>({x,z,teile:Array.from({length:16},(_,i)=>({
+    ort:[x,60+i*.01,z], x:[.2,0,0],y:[0,.3,0],z:[0,0,.4],form:'quader',farbe:'#a07750',
+  }))});
+  const vorne=bauteile(696.3,-670),rechts=bauteile(708,-670),hinten=bauteile(696.3,-630);
+  const q={stand:0,je:new Map<string,Dorfgruppe[]>([['hofbirke',[vorne,rechts,hinten]]])};
+  const s=dorfsatz(m=>m);
+  const netz=s.alle.find(n=>n.geometry.type==='BoxGeometry')!;
+  s.aktualisiere(q,kamera,0);
+  const m=netz.instanceMatrix, farbe=netz.instanceColor!;
+  assert.equal(netz.count,32,'Hinter der Kamera aussortieren');
+  assert.ok(!netz.castShadow);
+  const anfang=m.array.slice(0,32*16);
+  const versionen=()=>s.alle.flatMap(n=>[n.instanceMatrix.version,n.instanceColor?.version]);
+  const stand=versionen();
+  q.je.set('fern',[bauteile(1200,-660)]);
+  q.stand++;
+  kamera.position.y+=.01;
+  s.aktualisiere(q,kamera,.25);
+  assert.deepEqual(versionen(),stand,'Ferne Kachel darf keinen Upload des Nahbestands auslösen');
+  kamera.rotation.y=.6;
+  s.aktualisiere(q,kamera,.26);
+  assert.equal(netz.count,16,'Drehung auch innerhalb des 5-Hz-Takts');
+  assert.deepEqual(versionen(),stand,'Nur kürzen benötigt keinen Upload');
+  m.clearUpdateRanges(); farbe.clearUpdateRanges();
+  kamera.rotation.y=0;
+  s.aktualisiere(q,kamera,.27);
+  assert.equal(netz.count,32);
+  assert.deepEqual(m.array.slice(0,32*16),anfang);
+  for(const p of [m,farbe]) assert.deepEqual(p.updateRanges,[{start:16*p.itemSize,count:16*p.itemSize}]);
+  kamera.rotation.y=Math.PI;
+  s.aktualisiere(q,kamera,.28);
+  assert.equal(netz.count,16);
+  assert.equal(m.array[14],hinten.z);
+  assert.equal(m.updateRanges[0].start,0,'Offene Uploads berücksichtigen');
+  q.je.set('hofbirke',[vorne,rechts]);
+  q.stand++;
+  s.aktualisiere(q,kamera,.5);
+  assert.equal(netz.visible,false,'Geänderte Nahkachel übernehmen');
+  q.je.set('nah',[vorne,rechts,hinten]);
+  q.je.delete('hofbirke');
+  q.stand++;
+  s.aktualisiere(q,kamera,.75);
+  assert.equal(netz.count,48,'Außerhalb des Hofs vollständigen Bestand wiederherstellen');
+  s.freigeben();
 }

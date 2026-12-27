@@ -307,6 +307,30 @@ anschluss('Anlauf','Schwelle');
 anschluss('Endniet','Torlamellen');
 anschluss('Panzer innen','rollershutter_door');
 anschluss('Nagelrost','Nagelbrett');
+anschluss('Putzscholle','Bruchkante');
+for(const t of alle('Putzschutt')) {
+  const pos=t.g.attributes.position;
+  for(let i=3;i<6;i++) {
+    const tiefe=b.boden(pos.getX(i),pos.getZ(i))-pos.getY(i);
+    assert.ok(tiefe>=0 && tiefe<.001,'Jeder Auflagepunkt des Schutts am Gelände');
+  }
+}
+{
+  const stoff=teile.find(t=>t.name==='Oberputz')!.mat;
+  const shader={...T.ShaderLib.standard,uniforms:{}} as Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0];
+  stoff.onBeforeCompile(shader,{} as T.WebGLRenderer);
+  assert.ok(shader.uniforms.uSchollen.value.generateMipmaps);
+  assert.ok(shader.fragmentShader.indexOf('vec2 verschiebung=')<shader.fragmentShader.indexOf('vMapUv+verschiebung'));
+  assert.ok(shader.fragmentShader.includes('fwidth(vPutz.w)') && shader.fragmentShader.includes('textureGrad(uSchollen'));
+  assert.ok(shader.fragmentShader.includes('directionalLights[0].direction*tbn'));
+  for(const t of teile.filter(t=>t.name==='Sturzriss')) {
+    const p=t.geo.attributes.putz;
+    for(let i=0;i<p.count;i++) {
+      const w=2*(p.getZ(i)-7);
+      assert.ok(w>=.000999 && w<=.008001,'Rissbreite 1–8 mm');
+    }
+  }
+}
 anschluss('Glasleiste','Flügel');
 anschluss('Fensterband','Flügel');
 anschluss('Wetterschenkel','Flügelriegel');
@@ -473,3 +497,37 @@ for(const stufe of [stufen.mittel,stufen.weit]) {
       'Fernpfanne ohne Auflager '+i);
   }
 }
+
+// Runde 10. Das Stirnholz ist auf beiden Seiten ausgebrochen. Jede
+// Rostfahne beginnt an einem Metallstift, auch am schiefen Brett.
+const stifte=teile.filter(t=>t.name==='Nagel').map(t=>new T.Vector2(t.matrix.elements[12],t.matrix.elements[13]));
+const roststellen:T.Vector2[]=[];
+for(const {geo} of teile.filter(t=>t.name==='Nagelbrett')) {
+  const {position,nagel0,nagel1}=geo.attributes;
+  for(const s of [-1,1]) {
+    const ende=new Set<number>();
+    for(let i=0;i<position.count;i++) {
+      if(position.getZ(i)>.018 && s*position.getX(i)>0) ende.add(Math.round(position.getX(i)*1000));
+    }
+    assert.ok(ende.size>=4,'Stirnholz mit mehreren Faserlängen');
+  }
+  for(const n of [nagel0,nagel1]) {
+    roststellen.push(new T.Vector2(n.getX(0),n.getY(0)),new T.Vector2(n.getZ(0),n.getW(0)));
+  }
+}
+for(const p of stifte) assert.ok(roststellen.some(q=>q.distanceTo(p)<1e-5));
+for(const p of roststellen) assert.ok(stifte.some(q=>q.distanceTo(p)<1e-5));
+
+// Der Stoß verformt auch die Rückseite. 1,5 mm Abstand entlang der
+// Torachse, gleiche Durchbiegung oberhalb und unterhalb jeder Profilfuge.
+const aussenblech=alle('Torlamellen')[0].g.attributes.position;
+const innenblech=alle('Panzer innen')[0].g.attributes.position;
+const fuge=new Map<string,number>();
+for(let i=0;i<aussenblech.count;i++) {
+  const z=aussenblech.getZ(i);
+  assert.ok(Math.abs(z-innenblech.getZ(i)-.0015)<1e-6);
+  const lage=[aussenblech.getX(i),aussenblech.getY(i)].join();
+  if(fuge.has(lage)) assert.equal(z,fuge.get(lage));
+  fuge.set(lage,z);
+}
+assert.ok(Math.min(...fuge.values())<-.325,'Eindrückung am Stoß');

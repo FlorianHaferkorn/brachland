@@ -1,6 +1,8 @@
 /** D1635 · Wohnblock 1709. Geschlossene Wandfelder und Pfannen teilen
  * ein Netz, Zweige, Blattbüschel und Straucharten eigene Instanzen. Der Rohbau bleibt im Hauspuffer. */
 import * as T from 'three';
+import { blockputz } from './Blockputz.js';
+import { putzkarte, putzrelief } from './Putzrelief.js';
 import daten from '../../content/dorfheute.json';
 import { blendeFerne } from './Dorfpfannen.js';
 import { ladeBild } from '../world/bildspeicher.js';
@@ -72,6 +74,8 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
   const pfanne=karte(fotos.pfanne), wulst=karte(fotos.pfanne,'nor_gl');
   const putz=new T.MeshStandardMaterial({map:karte(fotos.putz), normalMap:relief,
     roughness:.92});
+  const reliefkarte=putzkarte();
+  putz.addEventListener('dispose',()=>reliefkarte.dispose());
   putz.normalScale=normalScale;
   putz.customProgramCacheKey=()=>'block-1709';
   putz.onBeforeCompile=sh=>{
@@ -91,7 +95,7 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
     `+sh.vertexShader.replace(
       '#include <uv_vertex>', `#include <uv_vertex>
       vLaub=(position+.12*normal-uLaubStart)/uLaubMass;
-      vNass=nass; vDach=step(.65,normal.y);
+      vNass=nass; vDach=1.-step(-.5,putz.z);
       vNormalMapUv/=vDach>.5 ? uDeckmass : vec2(3.2);`);
     sh.fragmentShader=`uniform bool uPutzBereit, uDachBereit;
       uniform highp sampler3D uLaub; varying vec3 vLaub;
@@ -109,27 +113,24 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
       } else {
       // Dieselben 3,2 und 2,1 m wie an der Halle. Das Wasser läuft an
       // einzelnen Lecks unter der Traufe und unter den Bankenden ab.
-      vec2 p=vMapUv;
+      vec2 p=vMapUv+verschiebung;
       vec2 ablauf=vec2(p.x*1.7+.036*sin(p.y*6.),p.y*.28);
-      vec3 kalk=texture2D(map,p/3.2).rgb;
-      vec3 grau=texture2D(uUnterputz,p/2.1+vec2(.37,.84)).rgb;
+      vec3 anstrich=texture2D(map,p/3.2).rgb;
       float spur=texture2D(uUnterputz,ablauf).g;
-      float feld=.5+.24*sin(.91*p.x+.58*p.y)+.24*cos(1.38*p.x-.81*p.y);
-      float feuchte=clamp(vNass*(.62+1.35*spur)+.14*feld,0.,1.);
-      float ausbruch=smoothstep(.71,.81,feuchte+.33*(grau.r-.26));
-      kalk=mix(kalk,texture2D(map,p/3.2+vec2(.45,.23)).rgb,feld);
-      vec3 grund=mix(kalk*vec3(.63,.59,.51),grau*vec3(.68,.66,.60),ausbruch);
-      diffuseColor.rgb*=uPutzBereit ? grund*(1.-.44*feuchte-.16*feld) : vec3(.24,.205,.165);
+      float wolke=.5+.24*sin(.91*p.x+.58*p.y)+.24*cos(1.38*p.x-.81*p.y);
+      float feuchte=clamp(vNass*(.62+1.35*spur)+.14*wolke,0.,1.);
+
+      anstrich=mix(anstrich,texture2D(map,p/3.2+vec2(.45,.23)).rgb,wolke);
+      vec3 grund=anstrich*vec3(.63,.59,.51)*vPutz.w;
+      diffuseColor.rgb*=uPutzBereit ? grund*(1.-.44*feuchte-.16*wolke) : vec3(.24,.205,.165);
       }
     `).replace('#include <aomap_fragment>',`#include <aomap_fragment>
       reflectedLight.indirectDiffuse*=1.-.56*texture(uLaub,vLaub).r*(1.-smoothstep(78.,100.,length(vViewPosition)));
-    `).replace('#include <normal_fragment_maps>',`
-      if(vDach>.5) {
-        vec3 profil=texture2D(uWulst,vNormalMapUv).xyz*2.-1.;
-        if(uDachBereit) normal=normalize(tbn*profil);
-      } else {
-        #include <normal_fragment_maps>
-      }
+    `);
+    putzrelief(sh,reliefkarte,kern,true);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`
+      vec3 profil=texture2D(uWulst,vNormalMapUv).xyz*2.-1.;
+      if(uDachBereit) normal=normalize(tbn*profil);
     `);
   };
   return {putz,kern,pfanne,wulst};
@@ -214,11 +215,7 @@ function gebuesch(haut:Blockhaut,art:'hasel'|'hartriegel') {
 }
 
 export function baueBlockhaut(haut:Blockhaut,licht:Licht) {
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(haut.position,3));
-  g.setAttribute('uv',new T.Float32BufferAttribute(haut.uv,2));
-  g.setAttribute('nass',new T.Float32BufferAttribute(haut.nass,1));
-  g.computeVertexNormals();
+  const g=blockputz(haut);
   const laub=ranknetz(haut,licht,true), holz=ranknetz(haut,licht,false);
   const schatten=laubschatten(g,laub);
   const {putz,kern,pfanne,wulst}=kalkputz(schatten);

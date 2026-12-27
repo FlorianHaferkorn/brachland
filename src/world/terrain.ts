@@ -962,7 +962,7 @@ export function baueGebaeude(
     if (stil) WAND.set(stil.putz).multiplyScalar(.89 + .18 * glutHash(mx0, 42.6, mz0));
     const musterblock = !!modern && heute && istMilbingerRegion(welt) && welt.gebaeude[dorf.muster.block]?.punkte === g.punkte;
     const block: Blockhaut | undefined = musterblock && aufnahme?.blockputz && aufnahme.gruppen
-      ? { position:[], uv:[], nass:[], ranken:[], straeucher:[] } : undefined;
+      ? { position:[], uv:[], nass:[], ranken:[], straeucher:[], boden:nahboden??terrain.hoeheAn } : undefined;
     if (musterblock) WAND.set('#918575');
     // Nur die drei Putzbauten hinter der Zufahrt. Amtliche Steckbriefe haben Vorrang.
     if (stil && istMilbingerRegion(welt) && dorf.muster.altputz.haeuser.some(i=>welt.gebaeude[i]?.punkte===g.punkte))
@@ -1711,7 +1711,8 @@ export function baueGebaeude(
       }
       if (modern) {
         // Durchgehende Wand mit Materialwechsel, auch neben der Toröffnung.
-        wandFeld(x1,z1,x2,z2,fuss,boden+modern.sockel,SICHTBETON);
+        wandFeld(x1,z1,x2,z2,fuss,boden+modern.sockel,SICHTBETON,0,wandLoch,
+          block ? blockwand(block,x1,z1,wx,wz,boden,oben,wandLoch,true) : quad);
         wandFeld(x1,z1,x2,z2,boden+modern.sockel,oben,WAND,0,wandLoch,
           block ? blockwand(block,x1,z1,wx,wz,boden,oben,wandLoch) : quad);
       } else if (stallWand) {

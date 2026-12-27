@@ -4,6 +4,42 @@ shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof und Wohnblock
 
+## Spielrunde 10 · Putz, Gras und Ruckler
+
+Grundlage vom 27.12.2026 sind die Lupe `.cache/bilder/dorf/r9/lupe-zielbild-links-spiel-rechts.png`, die Nahbilder und Flos [Zielbild](bilder/zielbild/d1621-dorf.png). Die [Prüfadresse und Kameras](#im-spiel-prüfen) bleiben gleich. Die folgenden Statusangaben beziehen sich auf Code und Geometrietests. Bildwirkung und Zeiten der neuen Fassung wurden hier nicht geprüft.
+
+| Punkt | Stand | Umsetzung und Grenze |
+|---|---|---|
+| A1 | Behoben | Halle 1684 und Wohnblock 1709 teilen den [Schichtaufbau](../src/world/putzbruch.ts). Der Anstrich belegt die äußeren 0,45 mm der 6 mm Oberputz. Der Unterputz reicht 13 mm bis zum Mörtel und 10 mm bis zum Stein. Drei tiefe Schäden je Bau. Versetzte Ziegel mit 11 mm breiten, 3 mm zurückliegenden Fugen. |
+| A2 | Behoben | Ausgeschnittene Wandfelder, unterhöhlte Lippe, aufgebogene Schollen mit 3–15 mm Hub und gemeinsamer Haftkante. Am Block wirft das ganze Netz Schatten. An der Halle bilden zwei Dreiecke pro Scholle den Überstand in der Schattenhülle ab. Den Schatten in den kleinen Vertiefungen nähert dort eine örtliche Abdunklung an. |
+| A3 | Teilweise | [Höhenkarte und Lichtweg](../src/scenes/Putzrelief.ts) mit 24 cm mittlerer Feldweite, 1,05–3,95 mm Stufen, 1–8 mm Rissen und gefilterter Flächendeckung. Strahlsuche aus [hauspom](../src/world/hauspom.ts) mit 8–24 Lagen und fünf Verfeinerungen. Auslauf von 5 bis 10 m in gefilterte Normalen. Vier Höhenproben zur Sonne. Die 15-m-Lesbarkeit der Sturzrisse braucht die Spielprobe. |
+| A4 | Teilweise | Traufleck, Fallrohr, Fenster, Sturz, feuchter Fuß und Rankspuren. Am Block stehen benachbarte Triebe für frühere Haftstellen. Unter jedem Schaden folgen drei Auflager je Stück der Geländeoberfläche. Schuttvolumen aus der Abplatzung abzüglich haftender Schollen und vorstehender Steine. Setzung nach Räumen und Auswaschung sind 6,5 % verbliebenes Volumen, davon 14 % als flache Sand- und Staubablagerung. Vor dem Tor liegt es jenseits der Rampe. Keine Fall- oder Abtransportrechnung. |
+| A5 | Teilweise | Putzkorn, Kellenzug, Kalk, Ablaufbahnen und Algen. Rost an den Nagelstellen, ausgefranste Brettenden und eine bleibende Mulde über mehrere Torprofile. Laibungen aus dem Bestand, Fensterrahmen rund 20 cm und Panzer rund 29 cm zurück. Die Einschlagkraft wird nicht simuliert. Streiflicht und Mooswirkung im Spiel prüfen. |
+| A6 | Behoben | Beide Sockel nutzen die Putzkarte mit grauem Auftrag und feuchtem, grünlichem Fuß. |
+| B1 | Teilweise | Kurze gekreuzte Halme und vorjähriger Filz im Nahbereich. Die gelben Horste der Blattkarten entfallen im Hofkern. 4–12 cm Bogenlänge der neuen niedrigen Halme in Ruhe. Ob alle Bodenlücken geschlossen wirken, bleibt zu prüfen. |
+| B2 | Behoben | [Wiesenprobe](../tests/dorfwiese.test.ts) mit 1.643 Kurzgras-, 830 Kräuter- und 270 Hochgraszellen. Das entspricht 59,9 / 30,3 / 9,8 % der bewachsenen Zusatzzellen. Klee, Wegerich, Löwenzahn, Erdbeere. Dolden beider Netzstufen bei vollem Wuchs 7–9 cm. |
+| B3 | Behoben | Am Torweg dünnt die Narbe über 1,25 m aus. 133 zusätzliche Stellen mit Kies oder Falllaub. |
+| B4 | Teilweise | Dunklere Wurzeln und Durchlicht aus dem vorhandenen direkten Licht mit Schattenempfang. Keine aufgemalten Sonnenflecken. Ob die Kronen zu viel Licht abfangen, bleibt offen. |
+| B5 | Teilweise | Instanznetze mit ortsfesten Wurzeln und bestehendem Wind. Das kurze Zusatznetz läuft über 9–16 m durch Verkleinern zum Wurzelpunkt aus, um die Geometriekosten in der Ferne zu begrenzen. Dies ist ein Darstellungsübergang. Grasfluss und Fernstufe bleiben erhalten. Fahrt in beide Richtungen prüfen. |
+
+Die Schichtmaße sind an Flos Auftrag angelehnt. Weitere Zahlen sind [Setzungen](../content/dorfheute.json) oder Zählungen der [Schnittprobe](../tests/putzbruch.test.ts), [Hallenprobe](../tests/musterhaus.test.ts) und [Ortsprobe](../tests/dorfmuster.test.ts). Alle Änderungen betreffen die Darstellung mit `dorfheute=1`. Spieldeckung, Kollision und Türen bleiben erhalten.
+
+### C · Ursache der p95-Spitzen nicht gefunden
+
+Die Leitung meldet für Runde 9 am Dorfplatz ohne Mitte 11,7 / 12,4 ms und p95 14,6 / 16,2 ms bei 350 Aufrufen und 2,11 Mio. Dreiecken. Mit Mitte waren es 14,5 / 14,5 ms und p95 30,8 / 30,9 ms bei 418 Aufrufen und 2,80 Mio. Dreiecken. Die Grenze für Runde 10 liegt damit bei 459 Aufrufen, 3,08 Mio. Dreiecken und p95 höchstens 20 ms.
+
+Die [Hauskacheln](../src/scenes/RegionsSzene.tsx) erhöhen beim Laden den gemeinsamen Stand. Bisher konnte auch eine ferne Kachel bis zu fünfmal je Sekunde den Neuaufbau der nahen Instanzpuffer auslösen. [Dorfteile](../src/scenes/Dorfteile.tsx) erkennt unveränderte Hausgruppen. Die [Sichtauswahl](../src/scenes/Dorfpfannen.ts) prüft am Hof alle sechs schattenlosen Puffer in Gruppen zu 16 Instanzen. Beim Schwenk bleibt der unveränderte Anfang erhalten. Die Ortsprobe prüft Pufferversionen, Bereich und Anzahl, einschließlich Kürzen ohne Upload. Im Test sind 18.208 Pfannen vor und 1.984 nach Sichtauswahl enthalten. Zeitliche Zuordnung zu langsamen Bildern, Schattenstufen und Stufenwechseln fehlt.
+
+| Geometrie vor Sichtauswahl | Runde 9 | Runde 10 |
+|---|---:|---:|
+| Halle nah inklusive Hülle | 247.777 / 58 Netze | 248.224 / 57 Netze |
+| Halle Mitte inklusive Hülle | 148.810 / 34 Netze | 149.257 / 33 Netze |
+| Halle weit inklusive Hülle | 122.694 / 31 Netze | 123.141 / 30 Netze |
+| Block mit Sträuchern ohne Wiesensaum | 46.189 | 50.970 |
+| Zusätzliche Hofnarbe | 0 | 97.350 / 8 Netze |
+
+Bei einer Hallenstufe summieren sich diese Änderungen rechnerisch auf +102.578 Dreiecke. Mehrfachpässe und Sichtauswahl sind darin unberücksichtigt. Den Vergleich der gesamten Szene mit und ohne Schalter, den Bildvergleich und die Fahrt übernimmt die Leitung.
+
 ## Spielrunde 9 · Werkstatthof nach Runde 8
 
 Nur im Œntal mit `dorfheute=1`. [Adresse und Kameras](#im-spiel-prüfen) wie bisher. Die folgenden Befunde stammen aus den vier gelieferten Nahbildern in `.cache/bilder/dorf/r8/`. Das [Zielbild](bilder/zielbild/d1621-dorf.png) dient nur dem Vergleich. Die Angaben „behoben“ und „teilweise“ beschreiben ausschließlich den nachprüfbaren Aufbau. Für Runde 9 liegt hier kein Spielbild vor.
