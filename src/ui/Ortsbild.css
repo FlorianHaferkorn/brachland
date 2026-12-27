@@ -1,0 +1,94 @@
+/* D1609: Nur der Rand hinter den Zeilen wird dunkel. Die Stube bzw. der
+   tatsächliche Platz in der Welt bleibt scharf. Bei der Übergabe kann
+   der Wolf rechts stehen, dann sitzt der Text links (D868). */
+.oberflaeche .ort-bild {
+  --seite: to right;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: flex-end;
+  background: linear-gradient(var(--seite), transparent 54%, var(--brach-grund) 65%, var(--anthrazit));
+}
+.oberflaeche .ort-links {
+  --seite: to left;
+  justify-content: flex-start;
+}
+.oberflaeche .ort-spalte {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 37vw;
+  padding: 10.5vh 3.35vw 6vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4vh 15vh;
+  color: var(--emaille);
+  font: 400 var(--satz)/1.44 var(--schrift);
+  letter-spacing: .035em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.oberflaeche .ort-spalte > * { flex: none; }
+.oberflaeche .ort-bild .ort-spalte:focus {
+  outline: 2px solid var(--emaille);
+  outline-offset: -2px;
+}
+.oberflaeche .ort-spalte .of-knopf {
+  text-align: left;
+  max-width: 100%;
+  white-space: normal;
+}
+.oberflaeche .ort-spalte .of-liste { gap: 1.4vh; }
+.oberflaeche .ort-spalte .ort-satz { margin: .5vh 0 5vh; }
+.oberflaeche .ort-spalte .ort-antworten { gap: 2vh; }
+.oberflaeche .ort-antworten .of-knopf { text-transform: none; letter-spacing: .045em; }
+.oberflaeche .ort-spalte .ort-rasten { align-self: flex-start; min-width: 55%; }
+.oberflaeche .ort-spind, .oberflaeche .ort-brett { margin-top: 3.6vh; }
+.oberflaeche .ort-angebote { margin-bottom: 3vh; }
+.oberflaeche .ort-detail, .oberflaeche .ort-preis {
+  margin-block: .6vh 1vh;
+  color: var(--zink);
+  font: 400 max(var(--klein), 1.18vw)/1.45 var(--schrift);
+  text-transform: none;
+  letter-spacing: .025em;
+  font-variant-numeric: tabular-nums;
+}
+.oberflaeche .ort-preis { color: inherit; margin-block-end: 0; }
+.oberflaeche .ort-auftrag .of-rubrik { color: var(--emaille); }
+.oberflaeche .ort-auftrag .ort-ziel { margin-bottom: 1vh; }
+.oberflaeche .ort-auftrag + .ort-auftrag {
+  padding-top: 2vh;
+  border-top: 1px solid var(--linie);
+}
+.oberflaeche .ort-spalte .ort-fuss {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding-top: 3vh;
+  justify-content: space-between;
+  background: linear-gradient(transparent, var(--anthrazit) 28%);
+}
+.oberflaeche .ort-fuss .of-taste { flex: 1 1 11em; }
+.oberflaeche :is(.ort-stimme, .ort-geraeusch) {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 62vw;
+  padding: .5em 1.1em;
+  background: var(--brach-grund);
+  color: var(--emaille);
+  font: 400 var(--satz)/1.4 var(--schrift);
+  letter-spacing: .035em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.oberflaeche main:has(.ort-stimme) .ort-geraeusch {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 4rem);
+}
+@media (max-aspect-ratio: 4/3) {
+  .oberflaeche .ort-bild { background: linear-gradient(var(--seite), transparent 37%, var(--brach-grund) 50%); }
+  .oberflaeche .ort-spalte { width: 52vw; padding-top: 5vh; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .oberflaeche :is(.ort-spalte, .ort-stimme, .ort-geraeusch) { background: var(--anthrazit); }
+}

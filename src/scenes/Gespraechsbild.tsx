@@ -3,12 +3,15 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LAGE } from '../bewohner/gang.js';
+import { OBERFLAECHE } from '../ui/oberflaeche.js';
 import { NAHBILD } from './Gespraechskamera.js';
 import { aufgezogen, bildversatz, bildweite, type Spanne } from '../ui/gespraechsbild.js';
 
 /** Weiter weg als so gehört niemand mehr zum Gespräch. */
 const DABEI_M = 9;
 const _p = new THREE.Vector3(), _q = new THREE.Vector3();
+const bewegungsarm = OBERFLAECHE && typeof matchMedia !== 'undefined'
+  ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 export function Gespraechsbild({ spieler, hoeheAn }: { spieler: React.RefObject<THREE.Object3D | null>; hoeheAn: (x: number, z: number) => number }) {
   const ist = useRef(0), weit = useRef(1);
@@ -37,11 +40,16 @@ export function Gespraechsbild({ spieler, hoeheAn }: { spieler: React.RefObject<
         if (mitte + halb > 0 && mitte - halb < size.width) spannen.push({ von: mitte - halb, bis: mitte + halb });
       }
       const rahmen = { links: fenster.left, rechts: fenster.right };
+      if (OBERFLAECHE) {
+        // Den weichen Schatten vor der Textspalte freihalten (Ortsbild.css).
+        if (rahmen.links + rahmen.rechts > size.width) rahmen.links -= size.width * .08;
+        else rahmen.rechts += size.width * .08;
+      }
       sollWeite = bildweite(size.width, rahmen, spannen);
       soll = bildversatz(size.width, rahmen, spannen.map(f => aufgezogen(size.width, f, sollWeite)));
     }
     if (ist.current === 0 && soll === 0 && weit.current === 1 && sollWeite === 1) return;
-    const schritt = Math.min(1, dt * 3);
+    const schritt = bewegungsarm?.matches ? 1 : Math.min(1, dt * 3);
     ist.current += (soll - ist.current) * schritt;
     weit.current += (sollWeite - weit.current) * schritt;
     if (soll === 0 && sollWeite === 1 && Math.abs(ist.current) < 0.5 && weit.current - 1 < 0.002) {

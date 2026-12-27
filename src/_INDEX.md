@@ -14,6 +14,8 @@ owns: *.ts, *.tsx
 | Deine Aufgabe ist … | Lies | NICHT nötig |
 |---|---|---|
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
+| Gemeinsame Spieloberfläche D1609–D1620, nur `?oberflaeche=1` | `ui/oberflaeche.ts`, `start.ts`, `ui/Oberflaeche.css`, `ui/klebeband.svg`, `ui/Register.css`, `ui/Ortsbild.css`, `ui/Heftbild.tsx`, `ui/Pegelstab.tsx` | `ui/menueGestaltung.ts` (bisherige Fassung) |
+| Wanderkarte und Fundbilder | `ui/Wanderkarte.tsx`, `ui/kartendruck.ts`, `ui/Wanderkarte.css`, `ui/Beutel.css`, `ui/Beutelbild.tsx`, `ui/fundmodell.ts` | `engine/` |
 | Eine Farbe ändern, egal wo sie steht | `world/palette.ts` | alles andere |
 | Welche Tasten die Kampfhinweise zeigen, Pad oder Tastatur (D831) | `ui/eingabeart.ts` → `ui/Kampfanzeige.tsx`, `ui/Sudflasche.tsx`; `../tests/eingabeart.test.ts` | `engine/` |
 | Schriftprobe hinter `?schrift=linie` (D830) | `ui/schrift.ts`, `ui/schrift.css` | `engine/` |
@@ -555,6 +557,20 @@ owns: *.ts, *.tsx
 | `ui/schlankeSicht.ts` | D1440 · Wann die schlanke Anzeige zu sehen ist. |
 | `ui/Spielerwerte.css` | D712 · Gemeinsame Anzeige für Leben, Ausdauer, Sprint und Beutel. |
 | `ui/Spielerwerte.tsx` | D712 · Leben und Ausdauer in der Welt und im Echtzeitkampf. |
+| `ui/oberflaeche.ts` | D1609–D1620 · Adressschalter für die gemeinsame Oberfläche. |
+| `ui/Oberflaeche.css` | D1609–D1620 · Jost, Farben, Auswahl, Eingabe, Dialoge und Anzeigen. |
+| `ui/klebeband.svg` | D1609–D1620 · Gerissener Klebestreifen für Auswahl und Kartenfalze. |
+| `ui/Register.css` | D1609–D1620 · Seitenaufteilung für Menü, Heft und Einstellungen. |
+| `ui/Ortsbild.css` | D1609–D1620 · Lesespalte im Raum, Gespräch und Untertitel. |
+| `ui/Heftbild.tsx` | D1609–D1620 · Kariertes Ringheft und Bleistiftskizze. |
+| `ui/Pegelstab.tsx` | D1609–D1620 · Emaillelatte für das Ladebild. |
+| `ui/Wanderkarte.tsx` | D1609–D1620 · Kartenblatt, Legende und bekannte Wegtexte. |
+| `ui/Wanderkarte.css` | D1609–D1620 · Falze, Maßstab und Kartensignaturen. |
+| `ui/kartendruck.ts` | D1609–D1620 · Geländedruck, Wegspur, Begehungsmaske und Kartenwissen. |
+| `ui/Beutel.css` | D1609–D1620 · Aufteilung von Vorrat, Vorschau und Wirkung. |
+| `ui/Beutelbild.tsx` | D1609–D1620 · Sachzeichnungen, Sudbild und Modellvorschau. |
+| `ui/Fundzeichnung.tsx` | D1609–D1620 · Freigestellte Sachzeichnungen von Funden ohne eigenes Modell. |
+| `ui/fundmodell.ts` | D1609–D1620 · Einmalige Aufnahme der Waffen und der Schafgarbe. |
 | `ui/MenueBeutel.tsx` | D712 · Beutelauswahl und Gegenstandswirkung. |
 | `ui/Sudflasche.tsx` | D900 · Schlucke der Sudflasche unter den Lebenswerten, zugleich Knopf zum Trinken. |
 | `ui/benutzeKleintier.ts` | D901 · Anschluss der Kleintiere an die Szene: sammelt nahe Tiere, misst das Tempo der Figur, führt den Griff. |

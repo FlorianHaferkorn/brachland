@@ -10,6 +10,7 @@
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
+import { OBERFLAECHE } from './oberflaeche.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
@@ -40,6 +41,14 @@ type Bewohnerbild = { ortId: string; figur: string; blick: number; farben?: Ort[
 
 const nahPfad = (b: Bewohnerbild | null): string | null => { const w = b && bewohnerWahl(b.figur, b.blick, b.farben, b.ortId); return w ? bewohnerNahPfad(w) ?? null : null; };
 
+/** D1609: Vom selben Standort aus 1,70 m Bildhöhe auf Brusthöhe (Setzung).
+ * Die optische Achse liegt bei 31 % der Bildbreite, auch im schmaleren Format. */
+export function stubenObjektiv(cam: THREE.PerspectiveCamera, ziel: [number, number, number], bildformat: number) {
+  const tangens = .85 / cam.position.distanceTo(new THREE.Vector3(...ziel));
+  cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tangens));
+  cam.filmOffset = (.5 - .31) * 2 * tangens * bildformat * cam.getFilmWidth();
+}
+
 function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
   spindOffen?: boolean;
   art: InnenArt; id: string; tageszeit: number;
@@ -59,7 +68,8 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
   const amTresen = id === 'dorf-wirt';
   // D1353, D1354: Die feinen Fassungen von Förster und Schmiedin (ausser mit `?dorfneu=0`) stehen im Gespräch so nah wie der Wirt; sonst verdeckte das Fenster den Förster.
   const fein = amTresen || (id === 'dorf-foerster' || id === 'dorf-schmied') && !!nahPfad(bewohner);
-  const nahAmTresen = fein && size.width >= 880 && size.width >= 1.2 * size.height;
+  const nahAmTresen = (fein || (OBERFLAECHE && !!bewohner)) && size.width >= 880 && size.width >= 1.2 * size.height;
+  const bildformat = OBERFLAECHE ? size.width / size.height : 1;
   const ziel = useMemo<[number, number, number]>(() => nahAmTresen
     ? [bau.figur.ort[0], 1.13, bau.figur.ort[2]] : bau.kamera.ziel, [bau, nahAmTresen]);
 
@@ -71,10 +81,13 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
     const cam = camera as THREE.PerspectiveCamera;
     cam.fov = nahAmTresen ? 29 : 52;
     cam.filmOffset = nahAmTresen ? 6.1 : 9;
+    if (OBERFLAECHE && nahAmTresen) stubenObjektiv(cam, ziel, bildformat);
     cam.updateProjectionMatrix();
-  }, [camera, bau, ziel, nahAmTresen]);
+  }, [camera, bau, ziel, nahAmTresen, bildformat]);
 
   useFrame((_, dt) => {
+    // Ruhendes Gesprächsbild: weder Kamerawippen noch wechselnde Helligkeit.
+    if (OBERFLAECHE) return;
     uhr.current += dt;
     // Flackern aus zwei Sinus mit krummem Verhältnis — kein Takt, den man mitzählt.
     if (glut.current) glut.current.intensity = 2.4 + Math.sin(uhr.current * 7.3) * 0.25 + Math.sin(uhr.current * 2.9) * 0.4;
@@ -94,15 +107,15 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
         <meshBasicMaterial color={licht.farbe} toneMapped={false} />
       </mesh>
       <spotLight position={[fx, fy + 0.8, fz - 3]} target-position={[fx * 0.5, 0, 0]}
-                 angle={0.55} penumbra={0.8} decay={LICHTABFALL_AN ? 2 : 1.2} distance={14}
+                 angle={0.55} penumbra={0.8} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.2} distance={14}
                  color={licht.farbe} intensity={licht.staerke * 6} castShadow
                  shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-      <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={LICHTABFALL_AN ? 2 : 1.8} castShadow />
+      <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.8} castShadow />
       <hemisphereLight args={[S.fensterTag, S.erde, fein ? .85 : .45]} />
       {/* Streulicht aus der offenen Tür, an die gleiche Tageszeit wie das Fenster gebunden. */}
-      {fein && (
+      {(fein || (OBERFLAECHE && bewohner)) && (
         <pointLight position={amTresen ? [-.25, 2.15, 2.4] : [bau.kamera.ort[0] * .6 + bau.figur.ort[0] * .4 - .5, 2.05, bau.kamera.ort[2] * .6 + bau.figur.ort[2] * .4]} color={licht.farbe}
-                    intensity={(amTresen ? licht.staerke : Math.max(licht.staerke, 1.1)) * 10} distance={8} decay={LICHTABFALL_AN ? 2 : 1.6} />
+                    intensity={(amTresen ? licht.staerke : Math.max(licht.staerke, 1.1)) * 10} distance={8} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.6} />
       )}
       {spindOffen !== undefined && (
         <pointLight position={[-0.3, 1.8, 1.75]} color={licht.farbe} intensity={licht.staerke * 4.5} distance={5} />

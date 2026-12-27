@@ -13,7 +13,10 @@
  * Mitte, neu unten. Wer vor jemandem steht, will zuerst wissen, was fertig ist.
  */
 import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
-import { useRef, type Ref } from 'react';
+import { useRef, type CSSProperties, type Ref } from 'react';
+import { Ortsfuss } from './Gespraech.js';
+import { OBERFLAECHE } from './oberflaeche.js';
+import { FLASCHE_AN } from '../spiel/sudflasche.js';
 import type { Ort, Auftrag } from '../data/schema.js';
 import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
@@ -26,6 +29,9 @@ export interface Auftragszeile {
   lage: Lage;
   fortschritt: Fortschritt;
 }
+
+// Dieselben Aktionen und dieselbe Tastenfolge in beiden Fassungen.
+const ansicht = (className: string, style: CSSProperties) => OBERFLAECHE ? { className } : { style };
 
 const LINIE = '#665b45';
 const GOLD = '#dfc58e';
@@ -72,48 +78,55 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
     schliessen.current?.focus();
     aktion();
   }
+  const brett = kopfgeld && kopfgeld.length > 0 && (
+    <div {...ansicht('of-liste ort-brett', { marginBottom: 14 })}>
+      <div {...ansicht('of-rubrik', { color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 })}>Kopfgeld am Brett</div>
+      {kopfgeld.map(k => (
+        <div key={k.name} {...ansicht('ort-beute', { borderLeft: `2px solid ${LINIE}`, padding: '4px 10px', marginBottom: 6, fontSize: 13, color: TEXT })}>
+          {k.name}<div {...ansicht('ort-detail', { fontSize: 11, color: NEBENTEXT })}>{k.stand} · {k.beute}</div>
+        </div>
+      ))}
+    </div>
+  );
   return (
-    <div className="brach-schleier" onClick={onSchliessen} style={{
+    <div className={OBERFLAECHE ? 'ort-bild' : 'brach-schleier'} onClick={onSchliessen} style={OBERFLAECHE ? undefined : {
       position: 'fixed', inset: 0, zIndex: 30, display: 'grid',
       placeItems: innen ? 'center end' : 'center',
       boxSizing: 'border-box', padding: 'clamp(12px, 3vw, 24px)',
     }}>
-      <div ref={ref} className="brach-dialog" role="dialog" aria-modal="true" aria-labelledby="ort-dialog-titel" aria-describedby="ort-dialog-text"
-        onClick={e => e.stopPropagation()} style={{
+      <div ref={ref} className={OBERFLAECHE ? 'ort-spalte' : 'brach-dialog'} role="dialog" aria-modal="true" aria-labelledby="ort-dialog-titel" aria-describedby="ort-dialog-text"
+        onClick={e => e.stopPropagation()} style={OBERFLAECHE ? undefined : {
         width: 'min(100%, 480px)', boxSizing: 'border-box', maxHeight: 'calc(100dvh - clamp(24px, 6vw, 48px))',
         overflowY: 'auto', padding: 'clamp(16px, 3vw, 28px)', overflowWrap: 'anywhere',
       }}>
-        <h2 id="ort-dialog-titel" style={{ color: '#f0e5ca', font: '400 clamp(22px, 3vw, 30px)/1.15 Georgia, serif', margin: '0 0 12px' }}>
+        {OBERFLAECHE && ort.art === 'zuflucht' && <div className="of-rubrik">Zuflucht</div>}
+        <h2 id="ort-dialog-titel" {...ansicht('of-titel', { color: '#f0e5ca', font: '400 clamp(22px, 3vw, 30px)/1.15 Georgia, serif', margin: '0 0 12px' })}>
           {ort.name}
         </h2>
-        <div id="ort-dialog-text" style={{ color: TEXT, fontSize: 14, lineHeight: 1.6, marginBottom: 16 }}>
+        <div id="ort-dialog-text" {...ansicht('ort-satz', { color: TEXT, fontSize: 14, lineHeight: 1.6, marginBottom: 16 })}>
           {erstsatz ?? (abends && ort.textAbend ? ort.textAbend : ort.text)}
         </div>
 
-        {kopfgeld && kopfgeld.length > 0 && (
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 }}>Kopfgeld am Brett</div>
-            {kopfgeld.map(k => (
-              <div key={k.name} style={{ borderLeft: `2px solid ${LINIE}`, padding: '4px 10px', marginBottom: 6, fontSize: 13, color: TEXT }}>
-                {k.name}<div style={{ fontSize: 11, color: NEBENTEXT }}>{k.stand} · {k.beute}</div>
-              </div>
-            ))}
-          </div>
-        )}
+        {!OBERFLAECHE && brett}
 
         {ort.schmied && beutel && waffenStufen && onSchmiede && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+          <div {...ansicht('of-liste ort-angebote', { display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 })}>
             {(['klinge', 'axt', 'speer'] as const).filter(w => !fehlt?.includes(w)).map(w => {
               const a = angebot(w, waffenStufen[w] ?? 0);
               const kann = !!waehleAngebot(w, waffenStufen[w] ?? 0, beutel);
               const preis = [a, materialangebot(w, waffenStufen[w] ?? 0)].flatMap(x => x ? [Object.entries(x.preis)
                 .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n} (${beutel[g] ?? 0})`).join(', ')] : []).join(' oder ');
               return (
-                <button key={w} disabled={!kann} onClick={() => onSchmiede(w)} style={{
+                <button key={w} disabled={!kann} onClick={() => OBERFLAECHE ? erledige(() => onSchmiede(w)) : onSchmiede(w)}
+                  {...ansicht('of-knopf', {
                   ...AKTION, textAlign: 'left',
                   color: kann ? GOLD : NEBENTEXT, cursor: kann ? 'pointer' : 'default',
-                }}>
-                  {a ? <>{a.name}<div style={{ fontSize: 11, opacity: 0.8 }}>{preis}</div></>
+                })}>
+                  {a ? <>{OBERFLAECHE ? `${WAFFENNAME[w]} verbessern` : a.name}
+                    <div {...ansicht('ort-preis', { fontSize: 11, opacity: 0.8 })}>
+                      {OBERFLAECHE && <>{a.name} · Stufe {a.stufe - 1} → {a.stufe}<br /></>}{preis}
+                    </div></>
+                     : OBERFLAECHE ? `${WAFFENNAME[w]} meisterlich`
                      : `${WAFFENNAME[w]}: meisterlich — mehr geht nicht`}
                 </button>
               );
@@ -122,15 +135,22 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
         )}
 
         {tausche && tausche.length > 0 && beutel && onTausch && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-            <div style={{ color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }}>{ort.art === 'zuflucht' ? 'Lernen' : 'Tausch'}</div>
+          <div {...ansicht('of-liste ort-angebote', { display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 })}>
+            <div {...ansicht('of-rubrik', { color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' })}>{ort.art === 'zuflucht' ? 'Lernen' : OBERFLAECHE ? 'Angebote' : 'Tausch'}</div>
             {tausche.map(t => {
+              // Die Aktionen teilen sich das Datenformat, nicht den Wortlaut.
+              const verb = ort.art === 'zuflucht' ? 'Lernen' : t.id.startsWith(t.bei + ':sud-') ? 'Kochen'
+                : t.id.startsWith(t.bei + ':flasche-') ? 'Verbessern' : 'Tauschen';
               const liste = (was: Tauschzeile['gibt'], mitBestand: boolean) => Object.entries(was)
                 .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}${mitBestand ? ` (${beutel[g] ?? 0})` : ''}`).join(', ');
               return (
-                <button key={t.id} type="button" disabled={!t.kann} onClick={() => erledige(() => onTausch(t.id))} style={{
+                <button key={t.id} type="button" disabled={!t.kann} onClick={() => erledige(() => onTausch(t.id))} {...ansicht('of-knopf', {
                   ...AKTION, textAlign: 'left', color: t.kann ? GOLD : NEBENTEXT, cursor: t.kann ? 'pointer' : 'default',
-                }}>{t.name ?? liste(t.gibt, false)}<div style={{ fontSize: 11, opacity: 0.8 }}>
+                })}>{OBERFLAECHE && verb}
+                  {OBERFLAECHE
+                    ? <div className="ort-preis">{t.name ?? liste(t.gibt, false)}</div>
+                    : t.name ?? liste(t.gibt, false)}
+                  <div {...ansicht('ort-preis', { fontSize: 11, opacity: 0.8 })}>
                   {t.ruht ? 'Wieder nach der nächsten Rast' : `für ${liste(t.nimmt, true)}`}</div></button>
               );
             })}
@@ -138,63 +158,64 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
         )}
 
         {ort.art === 'zuflucht' && (
-          <button type="button" data-ort-fokus="anfang" onClick={onRasten} style={{
+          <button type="button" data-ort-fokus="anfang" onClick={onRasten} {...ansicht('of-knopf ort-rasten', {
             ...AKTION, width: '100%', fontSize: 14, color: GOLD, background: '#ae8b4416',
-          }}>Rasten</button>
+          })}>Rasten</button>
+        )}
+        {OBERFLAECHE && ort.art === 'zuflucht' && (
+          <div className="ort-detail">{FLASCHE_AN ? 'Füllt Leben und Sudflasche.' : 'Füllt Leben.'} Speichert den Spielstand.</div>
         )}
 
         {spind && (
-          <div style={{ marginTop: 16, color: NEBENTEXT, fontSize: 13, lineHeight: 1.6 }}>
+          <div {...ansicht('ort-spind', { marginTop: 16, color: NEBENTEXT, fontSize: 13, lineHeight: 1.6 })}>
             <div>{spind.text}</div>
             {spind.aktion && onSpindOeffnen && (
-              <button type="button" onClick={() => erledige(onSpindOeffnen)} style={{
+              <button type="button" onClick={() => erledige(onSpindOeffnen)} {...ansicht('of-knopf', {
                 ...AKTION, marginTop: 8, color: GOLD,
-              }}>{spind.aktion}</button>
+              })}>{spind.aktion}</button>
             )}
           </div>
         )}
 
         {ort.art === 'bewohner' && (
           auftraege.length === 0 ? (
-            <div style={{ color: NEBENTEXT, fontSize: 12, fontStyle: 'italic' }}>
-              Nichts weiter. Kommen Sie wieder, wenn Sie mehr gesehen haben.
+            <div {...ansicht('ort-detail', { color: NEBENTEXT, fontSize: 12, fontStyle: 'italic' })}>
+              {OBERFLAECHE ? 'Keine Aufträge.' : 'Nichts weiter. Kommen Sie wieder, wenn Sie mehr gesehen haben.'}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div {...ansicht('of-liste ort-auftraege', { display: 'flex', flexDirection: 'column', gap: 10 })}>
               {auftraege.map(({ auftrag: a, lage, fortschritt }) => (
-                <div key={a.id} style={{
+                <div key={a.id} {...ansicht('ort-auftrag', {
                   borderTop: `1px solid ${LINIE}`, padding: '10px 0 2px',
-                }}>
-                  <div style={{
+                })}>
+                  <div {...ansicht('of-rubrik', {
                     color: lage === 'erfuellt' ? GOLD : TEXT,
                     fontSize: 13, fontWeight: 600, marginBottom: 4,
-                  }}>{a.titel}</div>
+                  })}>{a.titel}</div>
 
                   {/* Der Auftragstext steht nur, solange man ihn braucht. Wer den
                       Auftrag laufen hat, will die Zahl sehen, nicht die Erzählung. */}
                   {lage === 'offen' && (
-                    <div style={{ color: NEBENTEXT, fontSize: 12, lineHeight: 1.55, marginBottom: 8 }}>
+                    <div {...ansicht('ort-detail', { color: NEBENTEXT, fontSize: 12, lineHeight: 1.55, marginBottom: 8 })}>
                       {a.text}
                     </div>
                   )}
 
-                  <div style={{
+                  <div {...ansicht('ort-ziel', {
                     fontFamily: 'ui-monospace, monospace', fontSize: 11,
                     color: fortschritt.erfuellt ? GOLD : NEBENTEXT, marginBottom: 8,
-                  }}>{zielText(a.ziel, fortschritt, a.zielsatz)}</div>
+                  })}>{zielText(a.ziel, fortschritt, a.zielsatz)}</div>
 
                   {lage === 'offen' && (
-                    <button onClick={() => erledige(() => onAnnehmen(a.id))} style={{
-                      ...AKTION,
-                    }}>Annehmen</button>
+                    <button onClick={() => erledige(() => onAnnehmen(a.id))} {...ansicht('of-knopf', AKTION)}>Annehmen</button>
                   )}
                   {lage === 'erfuellt' && (
-                    <button onClick={() => erledige(() => onAbholen(a.id))} style={{
+                    <button onClick={() => erledige(() => onAbholen(a.id))} {...ansicht('of-knopf', {
                       ...AKTION, color: GOLD, background: '#ae8b4416',
-                    }}>Abschließen</button>
+                    })}>Abschließen</button>
                   )}
                   {lage === 'angenommen' && (
-                    <div style={{ color: NEBENTEXT, fontSize: 11 }}>läuft</div>
+                    <div {...ansicht('ort-detail', { color: NEBENTEXT, fontSize: 11 })}>läuft</div>
                   )}
                 </div>
               ))}
@@ -202,10 +223,15 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           )
         )}
 
-        <div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ color: NEBENTEXT, fontSize: 11 }}>{pad ? PAD_WAHL : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen'}</span>
-          <button ref={schliessen} type="button" onClick={onSchliessen} style={AKTION}>{pad ? 'B schließen' : 'Schließen · Esc / Start'}</button>
-        </div>
+        {OBERFLAECHE && brett}
+        {OBERFLAECHE ? (
+          <Ortsfuss ref={schliessen} pad={pad} onSchliessen={onSchliessen} />
+        ) : (
+          <div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ color: NEBENTEXT, fontSize: 11 }}>{pad ? PAD_WAHL : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen'}</span>
+            <button ref={schliessen} type="button" onClick={onSchliessen} style={AKTION}>{pad ? 'B schließen' : 'Schließen · Esc / Start'}</button>
+          </div>
+        )}
       </div>
     </div>
   );

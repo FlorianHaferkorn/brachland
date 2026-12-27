@@ -65,7 +65,8 @@ export function meldeAufbau(teil: string, baut: boolean): void { if (baut) imAuf
 export function aufbauLaeuft(): boolean { return ladezeit() === null || imAufbau.size > 0; }
 
 /** D1067: `?ladebild=1` deckt die Welt zu, bis sie steht, und zeigt, worauf gewartet wird. Vorgabe aus, bis Flo es gesehen hat. */
-export const LADEBILD_AN = ORTSPARAMETER.get('ladebild') === '1';
+export const LADEBILD_AN = ORTSPARAMETER.get('ladebild') === '1'
+  || (ORTSPARAMETER.get('oberflaeche') === '1' && !ORTSPARAMETER.has('ladebild'));
 /** Ab hier lohnt der Hinweis, dass es beim nächsten Mal schneller geht. */
 export const LADEHINWEIS_AB_MS = 8000;
 

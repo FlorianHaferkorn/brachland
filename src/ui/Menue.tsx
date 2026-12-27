@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /** BRACHLAND — Karte, Beutel und Fundstücke des Brachgängers. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Wegtext } from '../spiel/oental-wegtext.js';
@@ -5,16 +6,17 @@ import type { Weltdaten } from '../world/osm.js';
 // Im Bündel, nicht per fetch: Die Nennung muss auch im Flugmodus da sein, und
 // `herkunft.json` liegt nicht im Precache (nur js/css/html/glb, D82).
 import HERKUNFT from '../../public/herkunft.json';
-import { GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, WANDERFIGUREN, nachMetern, regionsMasse }
+import { AUFTRAEGE, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, WANDERFIGUREN, nachMetern, regionsMasse }
   from '../data/inhalte.js';
 import { KARTENABSTAND, kartenlayout,
   zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
+import { Wanderkarte } from './Wanderkarte.js';
 import { kartenwissen, wissenslegende, zeichneKartenwissen } from './kartenwissen.js';
 import { aktiverPlatz, plaetze } from '../spiel/spielstand.js';
 import { INNENABSTAND, MENUEFARBE as FARBE, MenueRahmen, type Reiter } from './MenueRahmen.js';
 import type { LeerenPlatzStarten, PlatzFortsetzen, SpielstandAktionen } from './MenueUnterseiten.js';
 import { BeutelReiter, type Heilmittelgriff, type Kleidungsgriff, type Krautgriff } from './MenueBeutel.js';
-import { HeftGespraeche } from './HeftGespraeche.js';
+import { HeftGespraeche, OffenesHeft } from './HeftGespraeche.js';
 import { fahlmoosWegtext } from '../spiel/fahlmoos-wegtext.js';
 
 export type { Reiter } from './MenueRahmen.js';
@@ -31,6 +33,7 @@ export interface MenueProps {
   /** Gelesene Fundstücke — die Leseliste. */
   fragmente: string[];
   besuchteOrte: string[];
+  auftraege?: Readonly<Record<string, string>>;
   /** Weltposition des Spielers. */
   spieler: [number, number];
   /** Verfolgtes Auftragsziel, falls eines gesetzt ist. */
@@ -70,30 +73,6 @@ export function Menue(p: MenueProps) {
 // ------------------------------------------------------------------ Karte
 
 function KartenReiter(p: MenueProps) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const raster = useRef<HTMLDivElement>(null);
-  const kartenfuss = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState(() => kartenlayout(320, 320, 0, false));
-  const wegtext: Wegtext | undefined = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
-  const mitText = !!wegtext;
-  const { kante, kartenspalte, nebeneinander, textbreite } = layout;
-  useLayoutEffect(() => {
-    const flaeche = raster.current, fuss = kartenfuss.current;
-    const panel = flaeche?.closest<HTMLElement>('[data-menue-inhalt]');
-    if (!flaeche || !panel || !fuss) return;
-    const messen = () => {
-      const neu = kartenlayout(flaeche.clientWidth, panel.clientHeight - 2 * INNENABSTAND, fuss.offsetHeight, mitText);
-      setLayout(alt => alt.kante === neu.kante && alt.kartenspalte === neu.kartenspalte
-        && alt.nebeneinander === neu.nebeneinander && alt.textbreite === neu.textbreite ? alt : neu);
-    };
-    messen();
-    const beobachter = new ResizeObserver(messen);
-    beobachter.observe(flaeche);
-    beobachter.observe(panel);
-    beobachter.observe(fuss);
-    return () => beobachter.disconnect();
-  }, [mitText]);
-
   const marken = useMemo<Kartenmarke[]>(() => {
     const m: Kartenmarke[] = [];
     // Nur **besuchte** Orte und **gelesene** Fundstücke. Eine Karte, die alles
@@ -113,11 +92,46 @@ function KartenReiter(p: MenueProps) {
     if (p.ziel) m.push({ x: p.ziel.x, z: p.ziel.z, art: 'ziel', name: p.ziel.name });
     m.push({ x: p.spieler[0], z: p.spieler[1], art: 'spieler' });
     return m;
-  }, [p.besuchteOrte, p.fragmente, p.ziel, p.spieler, p.welt.bbox, p.region]);
+  }, [p.besuchteOrte, p.fragmente, p.ziel?.x, p.ziel?.z, p.ziel?.name,
+    p.spieler[0], p.spieler[1], p.welt.bbox, p.region]);
 
   // D916: Flurkarte und Pegelbuch zeichnen ein, was auf ihnen steht.
   const wissen = useMemo(() => kartenwissen(p.beutel, p.region ? REGIONEN.get(p.region) : undefined, p.welt.hoeheMin),
     [p.beutel, p.region, p.welt]);
+
+  const wegtext = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
+  if (OBERFLAECHE) return <Wanderkarte welt={p.welt} masse={regionsMasse(p.welt.bbox)} wegtext={wegtext}
+    region={p.region ? REGIONEN.get(p.region)?.name : undefined} wissen={wissen} marken={marken}
+    fundzahl={[...FRAGMENTE.values()].filter(f => !p.region || f.region === p.region).length} />;
+  return <Feldkarte welt={p.welt} region={p.region} ziel={p.ziel} wegtext={wegtext} wissen={wissen} marken={marken} />;
+}
+
+function Feldkarte(p: Pick<MenueProps, 'welt' | 'region' | 'ziel' | 'wegtext'> & {
+  wissen: ReturnType<typeof kartenwissen>; marken: Kartenmarke[];
+}) {
+  const { wissen, marken, wegtext } = p;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const raster = useRef<HTMLDivElement>(null);
+  const kartenfuss = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState(() => kartenlayout(320, 320, 0, false));
+  const mitText = !!wegtext;
+  const { kante, kartenspalte, nebeneinander, textbreite } = layout;
+  useLayoutEffect(() => {
+    const flaeche = raster.current, fuss = kartenfuss.current;
+    const panel = flaeche?.closest<HTMLElement>('[data-menue-inhalt]');
+    if (!flaeche || !panel || !fuss) return;
+    const messen = () => {
+      const neu = kartenlayout(flaeche.clientWidth, panel.clientHeight - 2 * INNENABSTAND, fuss.offsetHeight, mitText);
+      setLayout(alt => alt.kante === neu.kante && alt.kartenspalte === neu.kartenspalte
+        && alt.nebeneinander === neu.nebeneinander && alt.textbreite === neu.textbreite ? alt : neu);
+    };
+    messen();
+    const beobachter = new ResizeObserver(messen);
+    beobachter.observe(flaeche);
+    beobachter.observe(panel);
+    beobachter.observe(fuss);
+    return () => beobachter.disconnect();
+  }, [mitText]);
 
   useEffect(() => {
     const c = canvas.current;
@@ -199,6 +213,10 @@ const Legende = ({ id, farbe, text, lesefokus }: { id?: string; farbe: string; t
 );
 
 function Heft(p: MenueProps) {
+  if (OBERFLAECHE) return <OffenesHeft orte={p.besuchteOrte} figuren={WANDERFIGUREN}
+    ortsdaten={[...ORTE.values()]} auftraege={p.auftraege ?? {}} auftragsdaten={AUFTRAEGE}
+    funde={p.fragmente.flatMap(id => FUNDTEXTE.get(id) ?? [])} anzahl={FUNDTEXTE.size}
+    herkunft={<Herkunft />} />;
   return (
     <div className="feldbuch-heft">
       <Abschnitt titel={`Fundstücke — ${p.fragmente.length} von ${FUNDTEXTE.size}`}>
@@ -227,16 +245,16 @@ function Heft(p: MenueProps) {
 
 /** Lizenznachweise stehen offline im Heft bereit. */
 function Herkunft() {
-  const [offen, setOffen] = useState(false);
+  const [offen, setOffen] = useState(OBERFLAECHE);
   const liste: { rolle: string; autor: string; lizenz: string; quelle: string }[] = HERKUNFT;
   return (
     <div style={{ marginTop: 10, borderTop: `1px solid ${FARBE.rand}`, paddingTop: 8 }}>
-      <button onClick={() => setOffen(o => !o)} style={{
+      {!OBERFLAECHE && <button onClick={() => setOffen(o => !o)} style={{
         background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', minHeight: 36,
         fontSize: '0.875rem', color: FARBE.aus,
       }}>
         {offen ? '▾' : '▸'} Herkunft der Modelle
-      </button>
+      </button>}
       {offen && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6, fontSize: 11, color: FARBE.matt }}>
           {liste.map(e => (

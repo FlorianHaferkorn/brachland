@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './ui/oberflaeche.js';
 import {
   adresspfad, neueNavigationskennung, seitennavigation, startSuche, verlaufFuerFortsetzung, type Spieladresse,
 } from './spiel/wiederaufnahme.js';
@@ -33,6 +34,8 @@ export async function starteSpiel(
 }
 
 if (typeof window !== 'undefined') {
+  const gestaltung = OBERFLAECHE ? import('./ui/Oberflaeche.css') : undefined;
+  if (OBERFLAECHE) document.documentElement.classList.add('oberflaeche');
   try { seitennavigation.uebernimmDokument(sessionStorage, neueNavigationskennung()); }
   catch { /* Auch bei gesperrtem Sitzungsspeicher starten. */ }
   window.addEventListener('pagehide', ereignis => seitennavigation.seiteVerbergen(ereignis.persisted), { capture: true });
@@ -45,7 +48,10 @@ if (typeof window !== 'undefined') {
     (adresse, verlauf) => {
       if (seitennavigation.darfSchreiben()) history.replaceState(verlauf, '', adresse);
     },
-    () => seitennavigation.darfSchreiben() ? import('./main.js') : Promise.resolve(),
+    async () => {
+      if (gestaltung) await gestaltung;
+      if (seitennavigation.darfSchreiben()) return import('./main.js');
+    },
     () => {
       // Bei kontrollierter PWA und offline die Cache-API in weltladen nutzen.
       if (!seitennavigation.darfSchreiben() || !navigator.onLine || navigator.serviceWorker?.controller) return;

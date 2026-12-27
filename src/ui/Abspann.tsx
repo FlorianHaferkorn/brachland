@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /**
  * BRACHLAND — Entscheidung am Steigrohr und Abspann (Menü v1, Bildschirm 13; D801)
  *
@@ -33,9 +34,9 @@ export function Abspann({ ref, ort, lagen, reif, onSchliessen }: {
   return (
     <div className="brach-schleier" style={{
       position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center', boxSizing: 'border-box',
-      padding: 'clamp(12px, 3vw, 24px)', ...(ende ? { background: '#080b0af2' } : {}),
+      padding: 'clamp(12px, 3vw, 24px)', ...(ende && !OBERFLAECHE ? { background: '#080b0af2' } : {}),
     }}>
-      <div ref={ref} className="brach-dialog" role="dialog" aria-modal="true" aria-labelledby="ende-titel" aria-describedby="ende-text"
+      <div ref={ref} className={OBERFLAECHE ? 'of-frage' : 'brach-dialog'} role="dialog" aria-modal="true" aria-labelledby="ende-titel" aria-describedby="ende-text"
         data-ende={ende?.id} style={{
           width: 'min(100%, 520px)', boxSizing: 'border-box', maxHeight: 'calc(100dvh - clamp(24px, 6vw, 48px))',
           overflowY: 'auto', padding: 'clamp(16px, 3vw, 28px)', overflowWrap: 'anywhere',
@@ -53,9 +54,9 @@ export function Abspann({ ref, ort, lagen, reif, onSchliessen }: {
           </div>
         )}
         {ende && !fertig
-          ? <button ref={weiter} type="button" style={KNOPF} onClick={() => setBild(b => b + 1)}>Weiter</button>
+          ? <button ref={weiter} type="button" style={KNOPF} onClick={() => setBild(b => b + 1)}>{OBERFLAECHE ? 'Weiterlesen' : 'Weiter'}</button>
           : <button ref={weiter} type="button" data-ort-fokus="anfang" style={KNOPF} onClick={onSchliessen}>
-              {fertig ? 'Zurück vor die Entscheidung' : pad ? 'B schließen' : 'Schließen · Esc / Start'}</button>}
+              {OBERFLAECHE ? (fertig ? 'Zurückkehren' : 'Schließen') : fertig ? 'Zurück vor die Entscheidung' : pad ? 'B schließen' : 'Schließen · Esc / Start'}</button>}
       </div>
     </div>
   );

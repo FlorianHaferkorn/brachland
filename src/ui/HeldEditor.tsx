@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /**
  * Charakter-Editor vor dem ersten Schritt (D175): Name, Geschlecht, Körper, Kleidung, Frisur, Bart,
  * Haut- und Haarfarbe, mit drehbarer Vorschau. Die Wahl landet im Spielstand (`held`).
@@ -164,7 +165,7 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
       >
         <Canvas dpr={[1, 2]} shadows gl={{ toneMappingExposure: BELICHTUNG }}>
           <VorschauKamera ansicht={ansicht} />
-          <color attach="background" args={['#202622']} />
+          <color attach="background" args={[OBERFLAECHE ? '#1e2023' : '#202622']} />
           <hemisphereLight args={['#e3e5e3', '#77716a', 1.05]} />
           <directionalLight position={[2, 2.9, 3.5]} intensity={1.75} color="#fff4e8"
                             castShadow shadow-normalBias={0.02} />
@@ -178,7 +179,7 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
         </div>
       </div>
       <div style={{ minHeight: 0, minWidth: 0, overflowY: 'auto', padding: '18px 18px 24px', scrollPaddingBlock: 12 }}>
-        <div id={titelId} style={{ font: '600 20px Georgia, serif', letterSpacing: 0.5 }}>Figur erstellen</div>
+        <div id={titelId} className={OBERFLAECHE ? 'of-rubrik' : undefined} style={{ font: '600 20px Georgia, serif', letterSpacing: 0.5 }}>Figur erstellen</div>
         <div style={{ font: '11px system-ui, sans-serif', color: '#b3aa95', marginTop: 6 }}>
           {pad ? PAD_WAHL + ' · B zum Aufbruch' : 'Tab / Steuerkreuz wählen · Eingabe / A bestätigen · Haut mit ←/→'}
         </div>
@@ -236,7 +237,7 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
         {onGalerie && (
           <button onClick={() => onGalerie({ ...w, name: w.name.trim() || STANDARD_HELD.name })} style={{
             ...knopf(false), marginTop: 8, width: '100%', padding: '10px', font: '500 14px system-ui',
-          }}>Galerie: Figur mit Waffen ansehen</button>
+          }}>{OBERFLAECHE ? 'Figur mit Waffen ansehen' : 'Galerie: Figur mit Waffen ansehen'}</button>
         )}
       </div>
       <style>{`

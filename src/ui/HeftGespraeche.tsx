@@ -1,5 +1,7 @@
-import type { Wanderfigur } from '../data/schema.js';
-import { notizbuch } from '../spiel/notizbuch.js';
+import { useState, type ReactNode } from 'react';
+import { Heftbild } from './Heftbild.js';
+import type { Auftrag, Fragment, Ort, Wanderfigur } from '../data/schema.js';
+import { notizbuch, type Notiz } from '../spiel/notizbuch.js';
 
 interface Gespraech {
   kennung: string;
@@ -40,4 +42,57 @@ export function HeftGespraeche({ orte, figuren }: {
       ))}
     </section>
   );
+}
+
+/** Eine Person kann mehrere Aufträge und Gesprächsorte haben. Nur bekannte Einträge zeigen. */
+export function OffenesHeft({ orte, figuren, ortsdaten, auftraege, auftragsdaten, funde, anzahl, herkunft }: {
+  orte: readonly string[];
+  figuren: readonly Wanderfigur[];
+  ortsdaten: readonly Ort[];
+  auftraege: Readonly<Record<string, string>>;
+  auftragsdaten: readonly Auftrag[];
+  funde: readonly Pick<Fragment, 'id' | 'titel' | 'text'>[];
+  anzahl: number;
+  herkunft: ReactNode;
+}) {
+  const [wahl, waehle] = useState(0);
+  const bekannt = notizbuch({ orte, auftraege, fragmente: [] },
+    { figuren, orte: ortsdaten, auftraege: auftragsdaten, fragmente: [] });
+  const personen = new Map<string, Notiz[]>();
+  for (const n of bekannt) {
+    if (n.art !== 'gesagt') continue;
+    const eintraege = personen.get(n.quelle) ?? [];
+    eintraege.push(n);
+    personen.set(n.quelle, eintraege);
+  }
+  const reihe = [...personen, ['Fundstücke', []] as const, ['Herkunft der Modelle', []] as const];
+  const [name, notizen] = reihe[wahl] ?? reihe[0];
+  const fundseite = wahl === personen.size;
+  return <div className="of-heft">
+    <nav className="of-liste" aria-label="Einträge" data-menue-scrollziel="liste">
+      {reihe.map(([titel], i) => <button key={i} type="button" className="of-knopf"
+        aria-pressed={i === wahl} onClick={() => waehle(i)}>{titel}</button>)}
+    </nav>
+    <Heftbild />
+    <article key={wahl} aria-label={name} data-menue-scrollziel="detail" data-menue-leseziel tabIndex={0}>
+      {fundseite ? <>
+        <p className="of-rubrik">Fundstücke</p>
+        <h2 className="of-titel">{funde.length} von {anzahl}</h2>
+        {!funde.length && <p>Noch nichts gefunden.</p>}
+        {funde.map(f => <details key={f.id}>
+          <summary className="of-knopf" tabIndex={0}>{f.titel}</summary>
+          <p>{f.text}</p>
+        </details>)}
+      </> : wahl > personen.size ? <>
+        <h2 className="of-titel">{name}</h2>
+        <div className="of-nachweise">{herkunft}</div>
+      </> : [...notizen].sort((a,b) => Number(!!b.auftrag) - Number(!!a.auftrag)).map((n,i) =>
+        <section key={i}>
+          <p className="of-rubrik">{n.auftrag ? 'Auftrag' : 'Gespräch'}</p>
+          <h2 className="of-titel">{n.auftrag ?? n.wo ?? n.quelle}</h2>
+          <p>{n.text}</p>
+          {n.auftrag && <p>{n.erledigt ? 'Abgeholt' : 'Offen'}</p>}
+        </section>)}
+    </article>
+  </div>;
 }

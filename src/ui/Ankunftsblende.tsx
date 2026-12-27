@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 import { useLayoutEffect, useRef } from 'react';
 import { ANKUNFTSBLENDE } from '../scenes/ankunftsblende.js';
 
@@ -18,5 +19,7 @@ export function Ankunftsblende() {
     return ANKUNFTSBLENDE.abonniere(zeige);
   }, []);
   return <div ref={flaeche} aria-hidden="true" data-ankunftsblende
-    style={{ position: 'fixed', inset: 0, zIndex: 5, pointerEvents: 'none', background: '#0b0f0d', opacity: 0 }} />;
+    style={{ position: 'fixed', inset: 0, zIndex: 5, pointerEvents: 'none', background: '#0b0f0d', opacity: 0 }}>
+    {OBERFLAECHE && <span className="of-rubrik">Aufwachen</span>}
+  </div>;
 }

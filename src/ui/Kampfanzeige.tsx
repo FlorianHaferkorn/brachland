@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 import { CONTROLLER } from '../spieler/controller.js';
 /**
  * BRACHLAND — Kampfanzeige (Stufe 1, ADR-0007)
@@ -19,6 +20,8 @@ import { eingabeart, kampfhinweis, markenhinweis } from './eingabeart.js';
 
 /** D417: die eine Signalfarbe (ADR-0018) — dieselbe wie die Zielmarke und die Marke am Unterarm (D383). */
 const SIGNAL = PALETTE.befall.signal;
+const LADUNG = OBERFLAECHE ? 'var(--emaille)' : SIGNAL;
+const HALTUNG = OBERFLAECHE ? 'var(--zink)' : '#b89a5a';
 /** So viele Rauten zeigt die Ladungsreihe höchstens (Fassung 4 + 2 je Regent + Stufen). */
 const RAUTEN = 12;
 
@@ -72,7 +75,7 @@ const balken = (breite: number, hoehe: number): React.CSSProperties => ({
 const fuellung: React.CSSProperties = { height: '100%', width: '100%' };
 
 /** D189: In der Galerie trägt die Leiste die Bedienung — die Tastenzeile wäre doppelt. */
-const OHNE_HILFE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('galerie');
+const OHNE_HILFE = !OBERFLAECHE && typeof location !== 'undefined' && new URLSearchParams(location.search).has('galerie');
 
 export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true }: {
   stand: React.RefObject<KampfStand | null>; eigenesLeben?: boolean;
@@ -124,7 +127,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true
           zielLeben.current.style.width = `${(Math.max(0, s.ziel.leben / s.ziel.lebenMax) * 100).toFixed(1)}%`;
           const h = Math.max(0, s.ziel.haltung / s.ziel.haltungMax);
           zielHaltung.current.style.width = `${(h * 100).toFixed(1)}%`;
-          zielHaltung.current.style.background = s.ziel.phase === 'betaeubt' ? '#6f8fb0' : '#b89a5a';
+          zielHaltung.current.style.background = s.ziel.phase === 'betaeubt' ? '#6f8fb0' : HALTUNG;
         }
         // Roter Rand beim Treffer (D171): Man merkt den Treffer, bevor man auf den Balken schaut.
         if (s.getroffen !== getroffen) { if (getroffen >= 0 && s.getroffen > getroffen) randAb = t; getroffen = s.getroffen; }
@@ -141,7 +144,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true
           raute.current.style.opacity = l ? '1' : '0';
           for (const feld of Array.from(raute.current.children) as HTMLElement[]) {
             const n = feld.dataset.linie;
-            feld.style.background = l && l.kommt === n ? (l.parade ? '#e0b050' : '#a0452f')
+            feld.style.background = l && l.kommt === n ? (l.parade ? (OBERFLAECHE ? 'var(--emaille)' : '#e0b050') : '#a0452f')
               : l?.deckung === n ? '#5d6a66' : '#0d1210aa';
             feld.style.borderColor = l?.eigen === n ? '#f3f0e6' : '#2a3632';
           }
@@ -161,7 +164,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true
           markeReihe.current.style.display = mk ? 'flex' : 'none';
           if (mk) (Array.from(markeReihe.current.children) as HTMLElement[]).forEach((r, i) => {
             r.style.display = i < Math.min(RAUTEN, mk.fassung) ? 'block' : 'none';
-            r.style.background = i < Math.floor(mk.ladung + 1e-9) ? SIGNAL : 'transparent';
+            r.style.background = i < Math.floor(mk.ladung + 1e-9) ? LADUNG : 'transparent';
           });
         }
         if (markeFortRahmen.current && markeFort.current) {
@@ -196,8 +199,9 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true
   }, [stand, wundAb, greift]);
 
   const text: React.CSSProperties = {
-    font: '11px/1.2 system-ui, sans-serif', color: '#c9bfae', letterSpacing: 0.3,
-    textShadow: '0 1px 2px #000',
+    font: OBERFLAECHE ? '450 var(--klein)/1.3 var(--schrift)' : '11px/1.2 system-ui, sans-serif',
+    color: OBERFLAECHE ? 'var(--emaille)' : '#c9bfae', letterSpacing: 0.3,
+    textShadow: OBERFLAECHE ? 'var(--schatten)' : '0 1px 2px #000',
   };
 
   return (
@@ -217,7 +221,7 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true
           <div style={balken(220, 6)}><div ref={zielLeben} style={{ ...fuellung, background: '#a0654f' }} /></div>
           {wundAb !== undefined && <div ref={wundstrich} data-wund="" style={{ position: 'absolute', left: `${wundAb * 100}%`, top: -2, width: 2, height: 12, opacity: 0 }} />}
         </div>
-        <div style={{ ...balken(220, 3), display: LEBENSBALKEN ? 'none' : undefined }}><div ref={zielHaltung} style={{ ...fuellung, background: '#b89a5a' }} /></div>
+        <div style={{ ...balken(220, 3), display: LEBENSBALKEN ? 'none' : undefined }}><div ref={zielHaltung} style={{ ...fuellung, background: HALTUNG }} /></div>
         {/* Linienraute (D174): grau gedeckt, rot kommt (gelb im Paradefenster), weisser Rand eigene Linie */}
         <div ref={raute} style={{ position: 'relative', width: 46, height: 46, marginTop: 4, opacity: 0 }}>
           {([['oben', 16, 0], ['rechts', 32, 16], ['unten', 16, 32], ['links', 0, 16]] as const).map(([n, x, y]) => (
@@ -248,20 +252,20 @@ export function Kampfanzeige({ stand, eigenesLeben = true, wundAb, greift = true
             position: 'absolute', left: 'calc(100% + 9px)', top: -2, display: 'none', gap: 5, height: 9, alignItems: 'center',
           }}>
             {Array.from({ length: RAUTEN }, (_, i) => (
-              <div key={i} style={{ width: 6, height: 6, transform: 'rotate(45deg)', border: `1px solid ${SIGNAL}`, opacity: 0.85 }} />
+              <div key={i} style={{ width: 6, height: 6, transform: 'rotate(45deg)', border: `1px solid ${LADUNG}`, opacity: 0.85 }} />
             ))}
           </div>
           <div style={{
             position: 'absolute', bottom: 'calc(100% + 5px)', left: '50%', transform: 'translateX(-50%)',
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, whiteSpace: 'nowrap',
           }}>
-            <div ref={markeHinweis} style={{ ...text, color: SIGNAL, opacity: 0, transition: 'opacity 200ms ease' }} />
-            <div ref={markeFortRahmen} style={{ ...balken(132, 3), opacity: 0, transition: 'opacity 200ms ease' }}><div ref={markeFort} style={{ ...fuellung, width: '0%', background: SIGNAL }} /></div>
+            <div ref={markeHinweis} style={{ ...text, color: LADUNG, opacity: 0, transition: 'opacity 200ms ease' }} />
+            <div ref={markeFortRahmen} style={{ ...balken(132, 3), opacity: 0, transition: 'opacity 200ms ease' }}><div ref={markeFort} style={{ ...fuellung, width: '0%', background: LADUNG }} /></div>
           </div>
         </div>
         {/* D188: Kernfunke — voll heisst: der nächste schwere Schlag (I) entlädt ihn */}
         <div ref={funkeRahmen} title={CONTROLLER ? 'Wasserfunke · Schwerer Schlag entlädt ihn' : 'Wasserfunke — voll: I entlädt ihn'} style={{ ...balken(132, 4), display: 'none' }}><div ref={funke} style={{ ...fuellung, background: '#3f86b8' }} /></div>
-        <div style={{ ...text, opacity: 0.7, display: OHNE_HILFE ? 'none' : undefined }}>
+        <div className={OBERFLAECHE ? 'of-kampfhinweis' : undefined} style={{ ...text, opacity: OBERFLAECHE ? 1 : 0.7, display: OHNE_HILFE ? 'none' : undefined }}>
           <span ref={hilfe}>{kampfhinweis(CONTROLLER ? eingabeart() : 'tasten', greift)}</span> · <span ref={zaehler} />
         </div>
       </div>

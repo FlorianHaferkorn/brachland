@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { MenueSteuerung } from './MenueSteuerung.js';
 import { KAMPFBILD, SCHLAGFLAECHE } from '../kampf/kampfbild.js';
@@ -25,51 +26,87 @@ const SICHTBARE_WERTE = new Set([
   'gamepad-totzone-rechts', 'kamerawackeln',
 ]);
 
-export function MenueEinstellungen({ speicher = einstellungen() }: { speicher?: EinstellungsSpeicher }) {
+const GRUPPEN = ['Ton', 'Steuerung', 'Anzeige'] as const;
+export type Gruppe = typeof GRUPPEN[number];
+
+export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, startgruppe, spielstaende }: {
+  speicher?: EinstellungsSpeicher;
+  zurSteuerung?: boolean;
+  startgruppe?: Gruppe;
+  spielstaende?: (gruppe: Gruppe) => void;
+}) {
   const [, aktualisiere] = useState(0);
+  const [gruppe, setGruppe] = useState<Gruppe>(startgruppe ?? (zurSteuerung ? 'Steuerung' : 'Ton'));
   useEffect(() => speicher.abonniere('*', () => aktualisiere(n => n + 1)), [speicher]);
 
-  return (
-    <div style={{ display: 'grid', gap: 8, maxWidth: 620 }}>
-      {EINSTELLUNGS_DATEN.einstellungen.filter(e => SICHTBARE_WERTE.has(e.id) || (KAMPFBILD && e.id === SCHLAGFLAECHE)).map(e => {
-        const wert = speicher.wert(e.id);
-        const fest = speicher.quelle(e.id) === 'adresse';
-        let steuerung;
-        if (e.art === 'regler') {
-          const zahl = Number(wert);
-          const schritt = (richtung: -1 | 1) => {
-            const neu = Math.max(e.min, Math.min(e.max, Number((zahl + e.schritt * richtung).toFixed(8))));
-            speicher.setze(e.id, neu);
-          };
-          steuerung = <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button type="button" style={MENUEKNOPF} aria-label={`${e.name} verringern`}
-              aria-disabled={fest || zahl <= e.min} disabled={fest}
-              onClick={() => { if (zahl > e.min) schritt(-1); }}>−</button>
-            <output aria-label={e.name}>{zahl.toLocaleString('de-DE')}{e.einheit}</output>
-            <button type="button" style={MENUEKNOPF} aria-label={`${e.name} erhöhen`}
-              aria-disabled={fest || zahl >= e.max} disabled={fest}
-              onClick={() => { if (zahl < e.max) schritt(1); }}>+</button>
-          </div>;
-        } else if (e.art === 'schalter') {
-          steuerung = <button type="button" style={MENUEKNOPF} aria-label={e.name} aria-pressed={wert === true}
-            disabled={fest} onClick={() => speicher.setze(e.id, wert !== true)}>{wert ? 'An' : 'Aus'}</button>;
-        } else {
-          const index = e.werte.findIndex(w => w.id === wert);
-          const name = e.werte[index]?.name ?? String(wert);
-          steuerung = <button type="button" style={MENUEKNOPF} aria-label={`${e.name}: ${name}`} disabled={fest}
-            onClick={() => {
-              const naechster = e.werte[(index + 1) % e.werte.length];
-              if (naechster) speicher.setze(e.id, naechster.id);
-            }}>{name}</button>;
-        }
-        return <div key={e.id} style={ZEILE}>
-          <div>{e.name}{fest && <small> · durch Adresse festgelegt</small>}</div>
-          {steuerung}
-        </div>;
-      })}
-      <MenueSteuerung speicher={speicher} />
+  const sichtbar = EINSTELLUNGS_DATEN.einstellungen.filter(e => SICHTBARE_WERTE.has(e.id) || (KAMPFBILD && e.id === SCHLAGFLAECHE));
+  const werte = OBERFLAECHE ? sichtbar.filter(e => {
+    if (e.gruppe === 'ton' || e.id === 'untertitel') return gruppe === 'Ton';
+    return gruppe === (e.gruppe === 'steuerung' ? 'Steuerung' : 'Anzeige');
+  }) : sichtbar;
+  const zeilen = werte.map(e => {
+    const wert = speicher.wert(e.id);
+    const fest = speicher.quelle(e.id) === 'adresse';
+    let steuerung;
+    if (e.art === 'regler') {
+      const zahl = Number(wert);
+      const schritt = (richtung: -1 | 1) => {
+        const neu = Math.max(e.min, Math.min(e.max, Number((zahl + e.schritt * richtung).toFixed(8))));
+        speicher.setze(e.id, neu);
+      };
+      steuerung = <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <button type="button" style={MENUEKNOPF} aria-label={`${e.name} verringern`}
+          aria-disabled={fest || zahl <= e.min} disabled={fest}
+          onClick={() => { if (zahl > e.min) schritt(-1); }}>−</button>
+        {OBERFLAECHE && <input type="range" data-menue-regler="" tabIndex={0} min={e.min} max={e.max} step={e.schritt}
+          value={zahl} disabled={fest} aria-label={e.name} aria-valuetext={zahl.toLocaleString('de-DE') + (e.einheit ?? '')}
+          onChange={ereignis => speicher.setze(e.id, ereignis.currentTarget.valueAsNumber)} />}
+        <output aria-label={e.name}>{zahl.toLocaleString('de-DE')}{e.einheit}</output>
+        <button type="button" style={MENUEKNOPF} aria-label={`${e.name} erhöhen`}
+          aria-disabled={fest || zahl >= e.max} disabled={fest}
+          onClick={() => { if (zahl < e.max) schritt(1); }}>+</button>
+      </div>;
+    } else if (e.art === 'schalter') {
+      steuerung = <button type="button" style={MENUEKNOPF} aria-label={e.name} aria-pressed={wert === true}
+        disabled={fest} onClick={() => speicher.setze(e.id, wert !== true)}>{wert ? 'An' : 'Aus'}</button>;
+    } else {
+      const index = e.werte.findIndex(w => w.id === wert);
+      const name = e.werte[index]?.name ?? String(wert);
+      steuerung = <button type="button" style={MENUEKNOPF} aria-label={`${e.name}: ${name}`} disabled={fest}
+        onClick={() => {
+          const naechster = e.werte[(index + 1) % e.werte.length];
+          if (naechster) speicher.setze(e.id, naechster.id);
+        }}>{name}</button>;
+    }
+    const name = OBERFLAECHE && e.id === 'stumm-im-hintergrund' ? 'Stumm im Hintergrund' : e.name;
+    return <div key={e.id} style={OBERFLAECHE ? undefined : ZEILE} className={OBERFLAECHE ? 'of-wert' : undefined}>
+      <div className={OBERFLAECHE ? 'of-bezeichnung' : undefined}>{name}{fest && <small> · durch Adresse festgelegt</small>}</div>
+      {steuerung}
+    </div>;
+  });
+  if (!OBERFLAECHE) return <div style={{ display: 'grid', gap: 8, maxWidth: 620 }}>
+    {zeilen}
+    <MenueSteuerung speicher={speicher} />
+  </div>;
+  return <div className="of-einstellungen">
+    <nav className="of-liste" aria-label="Einstellungen">
+      {GRUPPEN.map(g => <button key={g} type="button" className="of-knopf" aria-pressed={gruppe === g}
+        onClick={e => {
+          const feld = e.currentTarget.closest('[data-menue-inhalt]');
+          if (feld) feld.scrollTop = 0;
+          setGruppe(g);
+        }}>{g}</button>)}
+      {spielstaende && <button className="of-knopf" type="button" data-menue-fokus="platzliste" onClick={() => spielstaende(gruppe)}>Spielstände</button>}
+    </nav>
+    <div className="of-werte">
+      {zeilen}
+      {gruppe === 'Steuerung' && <MenueSteuerung speicher={speicher} />}
     </div>
-  );
+    <button className="of-knopf of-reset" type="button" aria-label={gruppe + ' zurücksetzen'}
+      onClick={() => {
+        for (const { id } of werte) if (speicher.quelle(id) !== 'adresse') speicher.zuruecksetzen({ id });
+      }}>Zurücksetzen</button>
+  </div>;
 }
 
 type BestehendeStandAktion = 'neu' | 'loeschen';
@@ -111,8 +148,8 @@ export function MenueSpielstaende({ plaetze, aktiv, aktionen, fortsetzen, region
 }) {
   if (!plaetze) return <p role="status">Spielstände werden gelesen …</p>;
   if (!plaetze.length) return <p role="alert">Spielstände sind gerade nicht lesbar.</p>;
-  return <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 8, maxWidth: 620 }}>
-    {plaetze.map(p => <li key={p.platz} style={ZEILE}>
+  return <ul className={OBERFLAECHE ? "of-plaetze" : undefined} style={OBERFLAECHE ? undefined : { listStyle: 'none', padding: 0, display: 'grid', gap: 8, maxWidth: 620 }}>
+    {plaetze.map(p => <li key={p.platz} style={OBERFLAECHE ? undefined : ZEILE}>
       <div>
         <strong>Platz {p.platz}{p.platz === aktiv && ' · aktiv'}</strong>
         <div>{p.belegt ? (p.region ? regionname(p.region) : 'Belegt')
@@ -131,7 +168,7 @@ export function MenueSpielstaende({ plaetze, aktiv, aktionen, fortsetzen, region
           onClick={() => frageLeerstart(p.platz)}>Neu starten</button>}
         {aktionen?.neu && !(frageLeerstart && istLeererZielplatz(p, aktiv))
           && <button type="button" style={MENUEKNOPF} aria-label={`Neu auf Platz ${p.platz}`}
-          data-menue-fokus={aktionsfokus('neu', p.platz)} onClick={() => frage('neu', p.platz)}>Neu</button>}
+          data-menue-fokus={aktionsfokus('neu', p.platz)} onClick={() => frage('neu', p.platz)}>{OBERFLAECHE ? 'Neu starten' : 'Neu'}</button>}
         {aktionen?.loeschen && p.belegt && <button type="button" style={MENUEKNOPF} aria-label={`Platz ${p.platz} löschen`}
           data-menue-fokus={aktionsfokus('loeschen', p.platz)} onClick={() => frage('loeschen', p.platz)}>Löschen</button>}
       </div>}
@@ -152,7 +189,7 @@ export function MenueSpielstandFrage({ frage, wartet, fehler, abbrechen, bestaet
   const titel = fortsetzen ? `Platz ${frage.platz} fortsetzen`
     : neu || leerstart ? `Neues Spiel auf Platz ${frage.platz}` : `Spielstand auf Platz ${frage.platz} löschen`;
   return (
-    <section style={{ ...ZEILE, display: 'block', maxWidth: 460, padding: 18 }}>
+    <section className={OBERFLAECHE ? "of-frage" : undefined} style={OBERFLAECHE ? undefined : { ...ZEILE, display: 'block', maxWidth: 460, padding: 18 }}>
       <h2 id="spielstand-frage" style={{ marginTop: 0 }}>{titel}</h2>
       <p id="spielstand-folge">{fortsetzen
         ? `Sie wechseln von Platz ${frage.quelle} zu Platz ${frage.platz}.${frage.region ? ` Zuletzt angezeigt: ${frage.region}.` : ''}`
@@ -167,7 +204,7 @@ export function MenueSpielstandFrage({ frage, wartet, fehler, abbrechen, bestaet
           onClick={abbrechen}>Abbrechen</button>
         <button type="button" style={MENUEKNOPF} disabled={wartet} onClick={bestaetigen}>
           {fortsetzen ? 'Fortsetzen' : leerstart ? 'Neues Spiel starten'
-            : frage.stufe === 1 ? 'Weiter' : neu ? 'Neues Spiel starten' : 'Spielstand löschen'}
+            : frage.stufe === 1 ? (OBERFLAECHE ? 'Fortfahren' : 'Weiter') : neu ? 'Neues Spiel starten' : 'Spielstand löschen'}
         </button>
       </div>
       {wartet && <p role="status" tabIndex={-1} data-menue-fokus="wartet">

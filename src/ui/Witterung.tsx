@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /**
  * BRACHLAND — Witterungsanzeige
  *
@@ -75,7 +76,7 @@ export function Witterung({ naehe, spur, ort }: {
   }, [naehe, spur, ort]);
 
   return (<>
-    <div ref={huelle} style={{
+    <div ref={huelle} className={OBERFLAECHE ? 'of-anzeige' : undefined} style={{
       position: 'fixed', left: '50%', transform: 'translateX(-50%)',
       bottom: 'calc(env(safe-area-inset-bottom, 8px) + 30px)',
       display: 'flex', alignItems: 'center', gap: 8, zIndex: 10,
@@ -97,7 +98,7 @@ export function Witterung({ naehe, spur, ort }: {
         letterSpacing: 0.3, minWidth: 42,
       }}>—</span>
     </div>
-    {spur && <div ref={spurHuelle} style={{
+    {spur && <div ref={spurHuelle} className={OBERFLAECHE ? 'of-spur' : undefined} style={{
       position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(env(safe-area-inset-bottom, 8px) + 6px)',
       zIndex: 10, pointerEvents: 'none', opacity: 0, transition: 'opacity 400ms ease', whiteSpace: 'nowrap',
       font: '11px/1.4 ui-monospace, monospace', color: '#e2d9c4', textShadow: '0 1px 2px #000',

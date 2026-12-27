@@ -1,0 +1,86 @@
+import { useEffect, useRef } from 'react';
+import type { Weltdaten } from '../world/osm.js';
+import type { Wegtext } from '../spiel/oental-wegtext.js';
+import { weltZuKarte, type Kartenmarke } from './karte.js';
+import { wissenslegende, type Kartenwissen } from './kartenwissen.js';
+import { KANTE, TINTE, zeichneWanderkarte } from './kartendruck.js';
+
+interface Blatt {
+  welt: Weltdaten;
+  masse: { breite: number; tiefe: number };
+  wegtext?: Wegtext;
+  region?: string;
+  wissen: Kartenwissen;
+  marken: Kartenmarke[];
+  fundzahl: number;
+}
+
+// Gleiche Zeichen auf dem Blatt und in der Legende. Keine Blickrichtung aus einer Position ableiten.
+const ZEICHEN = {
+  spieler: 'M12 4a8 8 0 1 0 .1 0 M12 11v2',
+  zuflucht: 'M3 11 12 3 21 11 M6 9v11h12V9 M11 20v-6h3v6',
+  ort: 'M11 3C2 4 0 18 10 20C22 23 25 3 11 3L8 4',
+  fund: 'M4 5 10 10 20 20 M20 4 11 12 5 19',
+  ziel: 'M12 2 22 12 12 22 2 12Z M12 11v2',
+  weg: 'M1 15 6 13 9 13 16 10 22 9',
+  blatt: 'M1 15 6 13 M11 12 15 11 M19 10 23 9',
+  pegel: 'M1 9H23 M1 15H23',
+};
+
+function Zeichen({ art }: { art: keyof typeof ZEICHEN }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.7" className={'kartenzeichen ' + art}>
+    <path d={ZEICHEN[art]} />
+  </svg>;
+}
+
+export function Wanderkarte({ welt, marken, wissen, region, wegtext, fundzahl, masse }: Blatt) {
+  const blatt = useRef<HTMLCanvasElement>(null);
+  const { breite, tiefe } = masse;
+  const ziel = marken.find(m => m.art === 'ziel');
+  const funde = marken.filter(m => m.art === 'fund').length;
+  useEffect(() => {
+    const stift = blatt.current?.getContext('2d');
+    if (stift) zeichneWanderkarte(stift, welt, { breite, tiefe }, marken, wissen);
+  }, [welt, marken, wissen, breite, tiefe]);
+
+  return <div className="wanderkarte">
+    <div className="kartenweg">
+      {region && <p className={wegtext ? 'of-rubrik' : 'of-titel'}>{region}</p>}
+      {wegtext && <section aria-labelledby="karten-wegtext">
+        <h2 id="karten-wegtext" className="of-titel" aria-describedby="karten-wegbeschreibung"
+          data-menue-leseziel tabIndex={0}>{wegtext.titel}</h2>
+        <p id="karten-wegbeschreibung">{wegtext.text}</p>
+        {wegtext.proben && <ul aria-label="Reinkulturen am Wehr">
+          {wegtext.proben.map(probe => <li key={probe.name} data-menue-leseziel tabIndex={0}>
+            <strong>{probe.name}</strong> · {probe.hinweis}
+          </li>)}
+        </ul>}
+      </section>}
+    </div>
+
+    <div className="kartenblatt" style={{ width: 'min(100%, ' + 68 * breite / tiefe + 'vh)', aspectRatio: breite / tiefe }}>
+      <canvas ref={blatt} width={KANTE} height={KANTE} role="img" aria-label="Regionskarte"
+        aria-describedby={ziel ? 'karten-lesehinweis karten-auftragsziel' : 'karten-lesehinweis'}
+        data-menue-leseziel tabIndex={0} />
+      <div className="kartenfalz" aria-hidden="true"><i /><i /><i /><i /></div>
+      {marken.map((m, i) => {
+        const [x, y] = weltZuKarte(m.x, m.z, 100, breite, tiefe);
+        return <span aria-hidden="true" key={i} style={{ left: x + '%', top: y + '%' }}><Zeichen art={m.art} /></span>;
+      })}
+    </div>
+
+    <div className="kartenlegende">
+      <span><Zeichen art="spieler" />Standort</span>
+      <span><Zeichen art="weg" />Gegangener Weg</span>
+      <span><Zeichen art="zuflucht" />Zuflucht</span>
+      <span><Zeichen art="ort" />Ort</span>
+      <span><Zeichen art="fund" />Fundstücke ({funde} von {fundzahl})</span>
+      {wissenslegende(wissen, TINTE).map(l => <span key={l.text}>
+        <Zeichen art={l.farbe === TINTE.blatt ? 'blatt' : 'pegel'} />{l.text}
+      </span>)}
+      {ziel && <span id="karten-auftragsziel" data-menue-leseziel tabIndex={0}><Zeichen art="ziel" />{ziel.name}</span>}
+      <p id="karten-lesehinweis">Eingezeichnet sind besuchte Orte, gelesene Fundstücke und der Weg seit dem Laden.</p>
+    </div>
+  </div>;
+}

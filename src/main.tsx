@@ -50,13 +50,15 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
+import { OBERFLAECHE } from './ui/oberflaeche.js';
+import { vermerkeWeg } from './ui/kartendruck.js';
 import { Bemerkung, Gespraech } from './ui/Gespraech.js';
 import { benutzeBewohner, mitUhr, schlafe, stelleUhr, UHR } from './bewohner/benutzeBewohner.js';
 import { BEWOHNER_AN } from './bewohner/gang.js';
 import { TAG_SEKUNDEN } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Ankunftsblende } from './ui/Ankunftsblende.js';
-import { Ladebild } from './ui/Ladebild.js';
+import { Ladebild, Ladegrund } from './ui/Ladebild.js';
 import { Aufwachdialog } from './ui/Aufwachdialog.js';
 import { starteAufwachPad } from './ui/aufwachbedienung.js';
 import { planeMeldungsende } from './ui/rastmeldung.js';
@@ -770,7 +772,7 @@ function App() {
         if (!bestaetigt) return;
         if (punkt && zuflucht) {
           setLehrblick(punkt[2]);
-          setHinweis(`Sie wachen in ${zuflucht.name} auf. Irgendwer hat Sie hergebracht.`);
+          setHinweis(`Sie wachen in ${zuflucht.name} auf.${ORTSPARAMETER.get('oberflaeche') === '1' ? '' : ' Irgendwer hat Sie hergebracht.'}`);
           return;
         }
         const einstieg = fahlmoosAnkunftshinweis(stand.region, geschrieben.region, geschrieben.orte);
@@ -1073,6 +1075,7 @@ function App() {
     const halt = setInterval(() => {
       const p = spielerRef.current?.position;
       if (!p) return;
+      if (OBERFLAECHE && weltRef.current && standRef.current && !menueSchalter.aktiv()) vermerkeWeg(weltRef.current, p);
       const steht = Math.hypot(p.x - vorhin.x, p.z - vorhin.z) < .2;
       vorhin = { x: p.x, z: p.z };
       if (Number.isNaN(gesichert.x)) gesichert = vorhin;
@@ -1127,7 +1130,7 @@ function App() {
     spielerSprung.current = punkt;
     lebensvorrat.current = VOLL;
     if (!MESSADRESSE) sichereRef.current?.({}, teamRef.current);
-    setHinweis(`${zusatz}Sie wachen in ${z.name} auf. Irgendwer hat Sie hergebracht.${liegt}`);
+    setHinweis(`${zusatz}Sie wachen in ${z.name} auf.${ORTSPARAMETER.get('oberflaeche') === '1' ? '' : ' Irgendwer hat Sie hergebracht.'}${liegt}`);
     return true;
   }, []);
   useEffect(() => {
@@ -2176,12 +2179,12 @@ function App() {
   if (!REGION) return <Hinweis text={`Eine Region „${AKTIVE_REGION}“ gibt es nicht — bekannt: ${[...REGIONEN.keys()].join(', ')}.`} />;
   if (!MESSADRESSE && !ORTSPARAMETER.has('stube') && !ankunftOffen && !ankunftFehler
     && stand && stand.region !== AKTIVE_REGION && andererStand) {
-    return <div ref={ausweg} role="alert" style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
+    return <div ref={ausweg} className={OBERFLAECHE ? 'of-fehler' : undefined} role="alert" style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
       <p>Der letzte gesicherte Ort liegt in einem anderen Gebiet.</p>
       <a style={{ color: '#61e2b1' }} href={spielstartAdresse()}>Am gespeicherten Ort fortsetzen</a>
     </div>;
   }
-  if (fehler && !ankunftOffen && !ankunftFehler) return <div ref={ausweg} role="alert"
+  if (fehler && !ankunftOffen && !ankunftFehler) return <div ref={ausweg} className={OBERFLAECHE ? 'of-fehler' : undefined} role="alert"
     style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
     <p>{REGION.name} konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.</p>
     <button type="button" onClick={() => location.reload()} style={{
@@ -2201,7 +2204,7 @@ function App() {
     onErneut={() => location.reload()}
     vorFortsetzen={verwerfeOffeneReise}
   />;
-  if (ankunftFehler) return <div ref={ausweg} role="alert" style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
+  if (ankunftFehler) return <div ref={ausweg} className={OBERFLAECHE ? 'of-fehler' : undefined} role="alert" style={{ background: '#101915', color: '#d3e2d9', padding: 32 }}>
     <p>Die Ankunft konnte nicht bestätigt werden. Der letzte gesicherte Ort bleibt erhalten.</p>
     <a style={{ color: '#61e2b1' }} onClick={e => {
       if (verwerfeOffeneReise() === false) e.preventDefault();
@@ -2222,7 +2225,9 @@ function App() {
     }}
     vorFortsetzen={() => bereinigeAufwachverlauf(aufwachziel.ort)}
   />;
-  if (!welt || !stand || ankunftOffen) return <Hinweis text={`${REGION.name} wird geladen …`} />;
+  if (!welt || !stand || ankunftOffen) return OBERFLAECHE
+    ? <Ladegrund region={REGION.name} text={ankunftOffen ? 'Ankunft wird vorbereitet' : 'Gelände wird geladen'} />
+    : <Hinweis text={`${REGION.name} wird geladen …`} />;
 
   const kannReinigen = regentenoptionen.includes('reinigen');
   const fundtext = fragment ? FUNDTEXTE.get(fragment) : undefined;
@@ -2233,7 +2238,7 @@ function App() {
   return (
     <main ref={spielfeld} aria-label="Spielfeld" tabIndex={-1} style={{ height: '100%', outlineOffset: -2 }}>
       {schreibwarnung && (
-        <div role="alert" style={{
+        <div role="alert" className={OBERFLAECHE ? 'of-warnung' : undefined} style={{
           position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 75px)',
           left: '50%', transform: 'translateX(-50%)', width: 'max-content', maxWidth: '85vw',
           zIndex: 110, background: '#231b17f5', borderLeft: '3px solid #e6ad70',
@@ -2302,7 +2307,7 @@ function App() {
         waffenStufen={kampfWaffenStufen}
       />
       <Ankunftsblende />
-      <Ladebild />
+      <Ladebild region={REGION.name} />
       {!imKampf && !menueOffen && <Stockanzeige stoecke={stoecke} />}
 
       {seite && (
@@ -2414,12 +2419,12 @@ function App() {
               und geht weiter. Die Leseliste steht im Beutel, falls jemand zurückwill. */}
           {/* Auch die erste Fundstelle braucht die Schrift beim ersten Schritt
               in Reichweite. Vorab nur Satzzeichen setzen, keinen Fund vorwegnehmen. */}
-            <div inert={!fundtext} onClick={schliesseFundtext} style={{
+            <div inert={!fundtext} className={OBERFLAECHE ? 'brach-schleier' : undefined} onClick={schliesseFundtext} style={{
               visibility: fundtext ? 'visible' : 'hidden',
               position: 'fixed', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center',
-              background: '#090e0bb3', padding: 'clamp(10px, 3vw, 24px)',
+              background: OBERFLAECHE ? undefined : '#090e0bb3', padding: 'clamp(10px, 3vw, 24px)',
             }}>
-              <div role="dialog" aria-labelledby="fundtext-titel" aria-describedby="fundtext-inhalt" className="brach-tafel" style={{
+              <div role="dialog" aria-labelledby="fundtext-titel" aria-describedby="fundtext-inhalt" className={OBERFLAECHE ? 'of-frage' : 'brach-tafel'} style={{
                 maxWidth: 440, maxHeight: '100%', overflowY: 'auto', padding: '18px 20px',
               }}>
                 <div id="fundtext-titel" className="brach-titel" style={{ marginBottom: 10 }}>
@@ -2433,7 +2438,7 @@ function App() {
                 </p>}
                 <div className="brach-matt" style={{ fontSize: 12, marginTop: 14, textAlign: 'right' }}>
                   {fundtext && `${gelesen.size} von ${FUNDTEXTE.size} Fundstücken · ${pad ? 'A weiter · LT / RT blättern' : 'Eingabe / Esc / Pad A'}`}{' '}
-                  <button ref={fundWeiter} type="button" className="brach-knopf haupt" style={{ marginLeft: 8 }}>Weiter</button>
+                  <button ref={fundWeiter} type="button" className="brach-knopf haupt" style={{ marginLeft: 8 }}>{OBERFLAECHE ? 'Schließen' : 'Weiter'}</button>
                 </div>
               </div>
             </div>
@@ -2514,6 +2519,7 @@ function App() {
               kleidung={KLEIDUNG_AN ? { getragen: getragen(stand, GEGENSTAENDE), tragbar: id => istTragbar(id, GEGENSTAENDE), ziehe: zieheAn } : undefined}
               heilmittel={FLASCHE_AN && !gleitet && tauchlage.current === 'land' ? { leben: lebensvorrat.current, nimm: nimmHeilmittel } : undefined}
               fragmente={stand.fragmente}
+              auftraege={OBERFLAECHE ? stand.auftraege : undefined}
               besuchteOrte={stand.orte}
               spieler={[spielerRef.current?.position.x ?? 0, spielerRef.current?.position.z ?? 0]}
               ziel={auftragsort}
@@ -2727,7 +2733,7 @@ function App() {
                   setReiseBereit(false);
                   setReiseanfrage(reiseangebot);
                 }} className="brach-knopf haupt" style={{ display: 'block', margin: '6px auto 0' }}>
-                  Hinüber ins {REGIONEN.get(reiseangebot.nach)?.name ?? reiseangebot.nach}
+                  {OBERFLAECHE ? 'Reisen ins' : 'Hinüber ins'} {REGIONEN.get(reiseangebot.nach)?.name ?? reiseangebot.nach}
                   <span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
                 </button>
               )}
@@ -2785,7 +2791,7 @@ function App() {
             </div>
           )}
 
-          <div style={{
+          <div className={OBERFLAECHE ? 'of-spur' : undefined} style={{
             position: 'fixed', bottom: 'calc(env(safe-area-inset-bottom, 8px) + 8px)', left: 0, right: 0,
             textAlign: 'center', pointerEvents: 'none', zIndex: 10,
             color: '#5c6b64', fontSize: 11, letterSpacing: 0.2,
@@ -2801,7 +2807,7 @@ function App() {
 }
 
 const Hinweis = ({ text }: { text: string }) => (
-  <div style={{ display: 'grid', placeItems: 'center', height: '100%', padding: 24,
+  <div className={OBERFLAECHE ? 'of-fehler' : undefined} style={{ display: 'grid', placeItems: 'center', height: '100%', padding: 24,
                 textAlign: 'center', color: '#7d8b85', fontSize: 14 }}>{text}</div>
 );
 
@@ -2828,7 +2834,7 @@ function GalerieLeiste({ pausiert }: { pausiert: boolean }) {
     background: aktiv ? '#5a4a2c' : 'rgba(20,24,22,0.8)', color: '#e8e2d2', border: '1px solid #6d6552',
   });
   return (
-    <div ref={leiste} role={CONTROLLER ? 'dialog' : undefined} aria-label={CONTROLLER ? 'Galerie' : undefined}
+    <div ref={leiste} className={OBERFLAECHE ? 'of-galerie' : undefined} role={CONTROLLER ? 'dialog' : undefined} aria-label={CONTROLLER ? 'Galerie' : undefined}
       style={{ position: 'fixed', right: 12, top: 70, zIndex: 30, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ color: '#e8e2d2', font: '600 13px system-ui', textShadow: '0 1px 2px #000' }}>Galerie</div>
       {([['Digit1', 'Klinge'], ['Digit2', 'Axt'], ['Digit3', 'Speer']] as const).map(([c, t]) => (
@@ -2836,7 +2842,7 @@ function GalerieLeiste({ pausiert }: { pausiert: boolean }) {
       <button style={k()} onClick={() => taste('KeyJ')}>Leichter Schlag</button>
       <button style={k()} onClick={() => taste('KeyI')}>Schwerer Schlag</button>
       <button style={k()} onClick={() => taste('KeyC')}>Ansicht wechseln</button>
-      <button style={k(auto)} onClick={() => { galerieAuto.an = !galerieAuto.an; setAuto(galerieAuto.an); }}>
+      <button aria-pressed={OBERFLAECHE ? auto : undefined} style={k(auto)} onClick={() => { galerieAuto.an = !galerieAuto.an; setAuto(galerieAuto.an); }}>
         Vorführung {auto ? 'an' : 'aus'}</button>
       <button style={k()} data-zurueck={CONTROLLER ? '' : undefined} onClick={() => { location.search = spielstartAdresse().slice(1); }}>Zurück ins Spiel</button>
     </div>

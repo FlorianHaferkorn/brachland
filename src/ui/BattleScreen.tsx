@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /**
  * BRACHLAND — Kampfbildschirm
  *
@@ -21,7 +22,10 @@ import { GEGENSTAENDE } from '../data/inhalte.js';
 import { wendeAn, wirktAuf } from '../spiel/gegenstaende.js';
 import type { Gegenstand, NarbenArt } from '../data/schema.js';
 
-const FARBE = {
+const FARBE = OBERFLAECHE ? {
+  hintergrund: 'var(--anthrazit)', flaeche: '#1e2023', rand: 'var(--linie)', text: 'var(--emaille)',
+  gedaempft: 'var(--zink)', signal: 'var(--emaille)', gefahr: 'var(--warnung)', kp: 'var(--emaille)',
+} : {
   hintergrund: '#0d1210',
   flaeche:     '#161d1a',
   rand:        '#2a3632',
@@ -78,7 +82,7 @@ function KaempferKarte({ k, gegner, oben }: { k: Kaempfer; gegner: Kaempfer; obe
             }}>{ELEMENT_KURZ[e] ?? e}</span>
           ))}
           {k.zustand === 'befallen' && (
-            <span style={{ color: FARBE.signal, fontSize: 10, border: `1px solid ${FARBE.signal}`,
+            <span style={{ color: OBERFLAECHE ? '#3fd9a0' : FARBE.signal, fontSize: 10, border: `1px solid ${OBERFLAECHE ? '#3fd9a0' : FARBE.signal}`,
                            borderRadius: 4, padding: '1px 4px' }}>BEFALLEN</span>
           )}
         </span>
@@ -479,7 +483,7 @@ export function Kampfbildschirm({
                   minHeight: 56, borderRadius: 10, padding: '8px 10px', textAlign: 'left',
                   background: bezahlbar ? FARBE.flaeche : 'transparent',
                   border: `1px solid ${bezahlbar ? FARBE.rand : '#1d2522'}`,
-                  color: bezahlbar ? FARBE.text : '#4a544f',
+                  color: bezahlbar ? FARBE.text : OBERFLAECHE ? 'var(--zink)' : '#4a544f',
                   opacity: beschaeftigt ? 0.5 : 1,
                 }}>
                 <div style={{ fontSize: 14, fontWeight: 600 }}>{m.name}</div>
@@ -509,7 +513,7 @@ export function Kampfbildschirm({
             style={{
               minHeight: 48, borderRadius: 10, background: 'transparent',
               border: `1px solid ${fangbar ? FARBE.signal : FARBE.rand}`,
-              color: fangbar ? FARBE.signal : '#4a544f',
+              color: fangbar ? FARBE.signal : OBERFLAECHE ? 'var(--zink)' : '#4a544f',
             }}>
             {fangbar
               ? `${reinigt ? 'Reinigen' : 'Fangen'} — ${Math.round(Math.min(0.95, fangchance(gegner) + fangBonus) * 100)} %`
@@ -559,7 +563,7 @@ export function Kampfbildschirm({
                 style={{
                   minHeight: 52, borderRadius: 10, padding: '8px 12px', textAlign: 'left',
                   background: FARBE.flaeche, border: `1px solid ${FARBE.rand}`,
-                  color: sinnvoll ? FARBE.text : '#4a544f',
+                  color: sinnvoll ? FARBE.text : OBERFLAECHE ? 'var(--zink)' : '#4a544f',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
                 }}>
                 <span>
@@ -591,7 +595,7 @@ export function Kampfbildschirm({
                 style={{
                   minHeight: 52, borderRadius: 10, padding: '8px 12px', textAlign: 'left',
                   background: FARBE.flaeche, border: `1px solid ${FARBE.rand}`,
-                  color: waehlbar ? FARBE.text : '#4a544f',
+                  color: waehlbar ? FARBE.text : OBERFLAECHE ? 'var(--zink)' : '#4a544f',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 }}>
                 <span>{k.name} <span style={{ color: FARBE.gedaempft, fontSize: 11 }}>

@@ -1,0 +1,139 @@
+.oberflaeche .of-rahmen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  padding: 3vh 4.5vw;
+  --matt: var(--zink);
+  --kante: var(--linie);
+}
+.of-rahmen .feldbuch-band {
+  position: relative;
+  display: grid;
+  grid-template-rows: 7vh 72vh 8vh;
+  gap: 3vh;
+}
+.of-rahmen .feldbuch-inhalt {
+  grid-row: 2;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+}
+.of-rahmen .of-kopf, .of-kopf nav, .of-kurzwege, .of-rahmen .of-hilfe {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1vw;
+}
+.oberflaeche .of-kopf :is(nav button, [data-menue-fokus=einstellungen]) {
+  font-size: clamp(20px, 1.86vw, 48px) !important;
+  padding: .3em 1.2em;
+  letter-spacing: .17em;
+}
+.oberflaeche .of-kopf .of-rubrik { margin: 0; }
+.of-kopf .of-schliessen, .of-kopf .of-zurueck, .of-kopf .of-stand, .of-kopf .of-kurzwege {
+  position: absolute;
+  bottom: 4vh;
+}
+.of-kopf .of-schliessen { right: 0; }
+.of-kopf .of-zurueck, .of-kopf .of-stand { left: 0; }
+.of-kopf .of-kurzwege { left: 11vw; }
+.oberflaeche .of-kopf .of-stand, .oberflaeche .of-kurzwege .of-knopf, .oberflaeche .of-hilfe .of-knopf {
+  font-size: var(--klein) !important;
+  letter-spacing: .08em;
+}
+.of-rahmen .of-hilfe {
+  grid-row: 3;
+  justify-content: start;
+  align-self: end;
+  gap: 1.6vw;
+}
+.of-hilfe button { position: absolute; left: 34vw; bottom: 4vh; }
+.of-vorlesen { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.of-rahmen .of-pause { width: 50%; text-align: center; margin: 21vh auto 0; }
+.of-rahmen [data-feldbuch-seite=spielstaende] h2 { margin-top: 6vh !important; }
+.of-rahmen .of-plaetze {
+  list-style: none;
+  padding: 0;
+  margin: 9vh 0;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 2vw;
+}
+.of-plaetze li { display: grid; align-content: start; gap: 4vh; }
+.of-plaetze strong, .of-plaetze time { font-size: var(--satz); color: var(--zink); font-weight: 400; }
+.of-plaetze strong + div { margin-block: 1em .4em; font-size: 1.5em; letter-spacing: .12em; text-transform: uppercase; }
+.of-plaetze li > div:last-child { flex-wrap: wrap; }
+.of-rahmen .of-einstellungen {
+  display: grid;
+  grid-template-columns: 19% 61%;
+  align-items: start;
+  padding-top: 8vh;
+}
+.of-einstellungen .of-liste { align-items: start; position: sticky; top: 0; }
+.oberflaeche .of-einstellungen .of-knopf { font-size: var(--satz) !important; }
+.of-werte { padding: 3vh 0; min-width: 0; }
+.of-werte .of-wert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 9vh;
+  gap: .6vw;
+  border-bottom: 1px solid var(--linie);
+}
+.of-bezeichnung { padding: .38em 1em; }
+.of-bezeichnung small { font-size: var(--klein); }
+.of-wert > div:last-child { width: 54%; }
+.of-wert input { font: inherit; flex: 1; width: 0; }
+.of-wert output { min-width: 4.4em; text-align: right; font-variant-numeric: tabular-nums; }
+.of-wert button {
+  background: transparent !important;
+  border: none !important;
+  color: inherit !important;
+  font: inherit !important;
+  cursor: pointer;
+}
+.of-wert button:hover { text-decoration: underline; }
+.of-wert :is(button,input):disabled, .of-wert [aria-disabled=true] { color: var(--zink) !important; cursor: default; }
+.of-einstellungen .of-reset { position: absolute; bottom: 4vh; right: 16vw; }
+.of-einstellungen .feldbuch-steuerung { margin: 4vh 0 0; }
+.of-einstellungen .feldbuch-steuerung dl > div {
+  padding: .55em;
+  border-top: 1px solid var(--linie);
+  display: grid;
+  grid-template-columns: 35% 65%;
+}
+.of-einstellungen dd { margin: 0; grid-column: 2; }
+.of-einstellungen dd + dd { font-size: var(--klein); color: var(--zink); }
+.of-heft {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 19% 48% 31%;
+  gap: 1%;
+  align-items: center;
+  grid-template-rows: minmax(0, 1fr);
+}
+.of-heft nav, .of-heft article {
+  max-height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: .3em;
+}
+.of-heft nav { align-items: start; align-self: start; padding-top: 7vh; }
+.oberflaeche .of-heft .of-knopf { font-size: var(--satz) !important; text-align: left; }
+.of-heft article { min-width: 0; }
+.of-heft .of-titel { font-size: min(2.6vw, 4.7vh) !important; }
+.of-heft p { white-space: pre-line; }
+.of-heft section + section { margin-top: 6vh; }
+.of-heftbild {
+  width: 100%;
+  max-height: 91%;
+  color: #47433d;
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 1.2vh 1vh #0009);
+}
+.oberflaeche .of-nachweise * {
+  color: var(--zink) !important;
+  font-size: var(--klein) !important;
+  border-color: var(--linie) !important;
+}
+.oberflaeche .of-nachweise span:first-child { color: var(--emaille) !important; }

@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Gegenstand } from '../data/schema.js';
 import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
+import { OBERFLAECHE } from './oberflaeche.js';
+import { Beutelbild } from './Beutelbild.js';
 
 const prozentFormat = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 2 });
 const zahlenFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
@@ -76,7 +78,8 @@ export function beutelZeilenabstand(zeilen: readonly { top: number; bottom: numb
 function passeDetailzeilenAn(detail: HTMLElement, rahmen: HTMLDivElement) {
   const scroll = detail.scrollTop;
   const amEnde = scroll > 0 && detail.scrollHeight - detail.clientHeight - scroll < 1;
-  const bloecke = Array.from(detail.children).filter((kind): kind is HTMLElement => kind instanceof HTMLElement);
+  const bloecke = Array.from(detail.children).filter((kind): kind is HTMLElement =>
+    kind instanceof HTMLElement && !(OBERFLAECHE && kind.tagName === 'BUTTON'));
   for (const block of bloecke) block.style.paddingBlockStart = '';
   rahmen.style.paddingBlockEnd = '';
 
@@ -106,6 +109,14 @@ export interface Heilmittelgriff { /** Anteil am vollen Leben, 0…1. */ leben: 
 /** D907: ein Kraut in die volle Flasche geben, `?flasche=0` schaltet ab. `lage` ist `null`, wo es nichts zu tun gibt. */
 export interface Krautgriff { lage: (id: string) => 'geht' | 'drin' | 'belegt' | 'angetrunken' | 'fehlt' | null; wirkung: (id: string) => string | undefined; gib: (id: string) => void }
 const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'Kein Platz mehr für ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
+
+// Inhaltsübersicht, kein Filter. Die Reihenfolge im Beutel ist auch die des Pads.
+const RUBRIKEN = ['Heilmittel', 'Material', 'Kleidung', 'Fundstücke'] as const;
+function rubrik({ wirkung: w }: Gegenstand): typeof RUBRIKEN[number] {
+  if (w.art === 'heilung' || w.art === 'reinigung' || (w.art === 'zutat' && w.fuer === 'beigabe')) return 'Heilmittel';
+  if (w.art === 'material' || w.art === 'zutat' || w.art === 'komponente') return 'Material';
+  return w.art === 'zeug' ? 'Kleidung' : 'Fundstücke';
+}
 
 /** D906: Kleidung an- und ausziehen, `?kleidung=1`. */
 export interface Kleidungsgriff { getragen?: string; tragbar: (id: string) => boolean; ziehe: (id: string) => void }
@@ -178,11 +189,27 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
   if (!aktiv) return <div ref={liste} tabIndex={-1}>Der Beutel ist leer.</div>;
   const info = gegenstandsinfo(aktiv.g);
   const krautlage = kraut?.lage(aktiv.g.id);
+  const knopf = OBERFLAECHE ? 'of-knopf' : 'brach-knopf haupt';
+  const bestand = (
+    <dl className="feldbuch-bestand">
+      <div><dt>Vorrat</dt><dd>{zahlenFormat.format(aktiv.n)}</dd></div>
+      {aktiv.g.gewicht !== undefined && (
+        <div><dt>Pro Stück</dt><dd>{gewichtFormat.format(aktiv.g.gewicht)}</dd></div>
+      )}
+    </dl>
+  );
   return (
     <div className="feldbuch-beutel">
+      {OBERFLAECHE && <ul aria-label="Arten im Beutel" className="of-beutelarten of-liste">
+        {RUBRIKEN.map(name => <li key={name} className="of-rubrik" aria-current={rubrik(aktiv.g) === name}>
+          {name}<span>{vorrat.filter(({ g }) => rubrik(g) === name).length}</span>
+        </li>)}
+      </ul>}
       <div ref={liste} role="group" aria-label="Gegenstände" data-menue-scrollziel="" className="feldbuch-beutelliste">
         {vorrat.map(({ g, n }) => (
           <button key={g.id} type="button" aria-controls={titelId} aria-pressed={g.id === aktivId}
+            aria-label={OBERFLAECHE ? `${g.name}, Vorrat ${n}` : undefined}
+            title={OBERFLAECHE ? g.name : undefined}
             onFocus={() => { zuletztFokussiert.current = g.id; }}
             onBlur={e => { if (e.relatedTarget) zuletztFokussiert.current = null; }}
             onClick={e => {
@@ -191,40 +218,44 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
               if (g.id === aktivId) detail.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
               onAuswahl(g.id);
             }}
-            className="feldbuch-gegenstand">
-            <span>{g.name}</span><span>×{n}</span>
+            className={OBERFLAECHE ? 'feldbuch-gegenstand of-knopf' : 'feldbuch-gegenstand'}>
+            {OBERFLAECHE ? <Beutelbild g={g} ersatz={<span>{g.name}</span>} /> : <><span>{g.name}</span><span>×{n}</span></>}
           </button>
         ))}
+        {OBERFLAECHE && Array.from({ length: Math.max(0, 6 - vorrat.length) }, (_, i) =>
+          <span key={i} className="of-beutelplatz" aria-hidden="true" />)}
       </div>
       <div className="feldbuch-beutelvorschau">
-        {aktiv.g.id === 'kraeutersud'
+        {OBERFLAECHE ? <Beutelbild g={aktiv.g} ersatz={bestand} />
+        : aktiv.g.id === 'kraeutersud'
           ? <img className="feldbuch-fundbild" src="/kraeutersud.webp" alt="" />
-          : <dl className="feldbuch-bestand">
-            <div><dt>Vorrat</dt><dd>{zahlenFormat.format(aktiv.n)}</dd></div>
-            {aktiv.g.gewicht !== undefined && (
-              <div><dt>Pro Stück</dt><dd>{gewichtFormat.format(aktiv.g.gewicht)}</dd></div>
-            )}
-          </dl>}
+          : bestand}
       </div>
       <section ref={detail} id={titelId} aria-label="Ausgewählter Gegenstand" data-menue-leseziel="" data-menue-scrollziel="detail" tabIndex={0}
         onFocus={e => { knopfFokus.current = e.target.tagName === 'BUTTON'; }}
         className="feldbuch-beuteldetail">
-        <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
+        {OBERFLAECHE && <span className="of-rubrik">{rubrik(aktiv.g)}</span>}
+        <h2 className={OBERFLAECHE ? 'of-titel' : 'feldbuch-lesetitel'}>{aktiv.g.name}</h2>
         <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>
+        {OBERFLAECHE && bestand}
         {info.kontext && <p className="feldbuch-kontext">
           {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : info.kontext}</p>}
         {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
-          <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
-            {heilmittel.leben >= 1 ? 'Sie sind unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
+          <button type="button" className={knopf} style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
+            {OBERFLAECHE ? (aktiv.g.id === 'harzverband' ? 'Verbinden' : 'Trinken')
+              : heilmittel.leben >= 1 ? 'Sie sind unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}
           </button>
         )}
+        {OBERFLAECHE && heilmittel && aktiv.g.wirkung.art === 'heilung' &&
+          <p>{heilmittel.leben >= 1 ? 'Sie sind unverletzt.' : `Leben ${Math.round(heilmittel.leben * 100)} %`}</p>}
         {krautlage && krautlage !== 'fehlt' && (
-          <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={krautlage !== 'geht'} onClick={() => kraut!.gib(aktiv.g.id)}>
-            {KRAUTWORT[krautlage]}
+          <button type="button" className={knopf} style={{ marginTop: 8 }} disabled={krautlage !== 'geht'} onClick={() => kraut!.gib(aktiv.g.id)}>
+            {OBERFLAECHE ? 'Beimischen' : KRAUTWORT[krautlage]}
           </button>
         )}
+        {OBERFLAECHE && krautlage && krautlage !== 'fehlt' && <p>{KRAUTWORT[krautlage]}</p>}
         {kleidung?.tragbar(aktiv.g.id) && (
-          <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} onClick={() => kleidung.ziehe(aktiv.g.id)}>
+          <button type="button" className={knopf} style={{ marginTop: 8 }} onClick={() => kleidung.ziehe(aktiv.g.id)}>
             {kleidung.getragen === aktiv.g.id ? 'Ausziehen' : 'Anziehen'}
           </button>
         )}
