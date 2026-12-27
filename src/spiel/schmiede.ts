@@ -11,13 +11,16 @@
  * der Herzfunke verlöre seinen einzigen Zweck.
  * D1577: In der Ausrüstungsprobe sind Verhärtete dabei, daher gilt dort nur der Materialpreis.
  */
-import { AUSRUESTUNG_AN } from './region.js';
+import { AUSRUESTUNG_AN, WAFFENBAU_AN } from './region.js';
+import type { Werkstattstand } from '../data/schema.js';
 import type { Spielstand } from './spielstand.js';
 import type { Tauschzeile } from './tausch.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 
 /** `speer` seit D183 — ältere Stände haben ihn nicht, darum überall `?? 0`. */
 export type WaffenStufen = { klinge: number; axt: number; speer?: number;
+  /** D1583: getrennt von den alten Stufen, damit die Probe abschaltbar bleibt. */
+  werkstatt?: Werkstattstand;
   /** D188: eingesetzter Kernfunke — gilt für jede Waffe (die Marke trägt ihn, nicht der Stahl). */
   funke?: 'wasser' | 'stein' };
 export const KEINE_STUFEN: WaffenStufen = { klinge: 0, axt: 0, speer: 0 };
@@ -47,7 +50,7 @@ export function materialangebot(waffe: Schmiedewaffe, jetzt = 0): Angebot | null
 /** Was die Schmiedin für diesen Beutel nimmt. Material zuerst: Es taugt zu nichts anderem, Harz heilt auch. */
 export function waehleAngebot(waffe: Schmiedewaffe, jetzt: number, beutel: Record<string, number>): Angebot | null {
   const material = materialangebot(waffe, jetzt);
-  if (AUSRUESTUNG_AN) return material && bezahlbar(material, beutel) ? material : null;
+  if (AUSRUESTUNG_AN || WAFFENBAU_AN) return material && bezahlbar(material, beutel) ? material : null;
   return [material, angebot(waffe, jetzt)].find(a => a && bezahlbar(a, beutel)) ?? null;
 }
 

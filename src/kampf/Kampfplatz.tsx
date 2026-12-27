@@ -38,7 +38,7 @@ import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
   SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
-  WAFFEN, ruesteAus, type WaffenArt, istSchwer, KOMBO_AB,
+  WAFFEN, gefuehrteWaffe, ruesteAus, type Waffe, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
 import { kameraErlitten, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
@@ -58,7 +58,7 @@ import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
 import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
-import { AUSRUESTUNG_AN, GEGNERSINN, KAMPFPROBE } from '../spiel/region.js';
+import { AUSRUESTUNG_AN, WAFFENBAU_AN, GEGNERSINN, KAMPFPROBE } from '../spiel/region.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
@@ -487,7 +487,7 @@ type PlatzProps = {
   flasche?: { schlucke: number; staerke: number; onSchluck: () => void;
     /** D907: `kampf/echtzeit.ts` `Kampfflasche.nachheilung`. */ nachheilung?: { anteil: number; dauerS: number; schlucke: number } };
   /** Stufen aus der Schmiede (D177). */
-  waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; /** D912: noch nicht gefunden. */ fehlt?: readonly string[] };
+  waffenStufen?: { gebaut?: Record<WaffenArt, Waffe>; klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; /** D912: noch nicht gefunden. */ fehlt?: readonly string[] };
   /** Nachts stärker (D179, `naechtlich`). */
   nacht?: boolean;
   /** D355: Richtungskampf an (Vorgabe) oder aus. `?richtung=0` schaltet ihn für Messläufe ab. */
@@ -847,7 +847,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   /** Die gewählte Waffe überlebt die neue Runde. */
   // D184: Messadresse `?waffe=axt|speer` — mit dieser Waffe in den Kampf (Bildprüfung).
   const startwaffe = waffenwahl?.current ?? WAFFE_START;
-  const waffeWahl = useRef<WaffenArt>(AUSRUESTUNG_AN && waffenStufen?.fehlt?.includes(startwaffe) ? 'klinge' : startwaffe);
+  const waffeWahl = useRef<WaffenArt>((AUSRUESTUNG_AN || WAFFENBAU_AN) && waffenStufen?.fehlt?.includes(startwaffe) ? 'klinge' : startwaffe);
   useLayoutEffect(() => () => { if (zielt) zielt.current = false; }, [zielt]);
   // D413: Endet der Kampf von aussen (tödlicher Sturz, Kälte) mitten in Schlag oder Rolle, darf die
   // Sperre nicht stehen bleiben — sonst wacht die Figur in der Zuflucht auf und kann nicht laufen.
@@ -1143,6 +1143,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       }
       // D427: auch die Klinge ausrüsten (wie beim Neustart) — sonst trägt `waffe` nichts, und der Trefferstopp
       // der Klinge bliebe bei den 60 ms der Gegner.
+      if (waffenStufen?.gebaut) welt.current.spielerin.werkstatt = waffenStufen.gebaut;
       ruesteAus(welt.current.spielerin, waffeWahl.current);
       if (REINIG_PROBE && !onEnde && welt.current.gegner[0]) {
         const sp = welt.current.spielerin, g = welt.current.gegner[0], [fx, fz] = vorwaerts(sp.blick);
@@ -1156,6 +1157,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // sie stehen dort, wo sie zuerst hingestellt wurden.
     const w = welt.current;
     const s = w.spielerin;
+    // Der freie Kampfplatz kann während eines Besuchs der Schmiedin bestehen bleiben.
+    if (waffenStufen?.gebaut && s.werkstatt !== waffenStufen.gebaut && s.phase === 'bereit') {
+      s.werkstatt = waffenStufen.gebaut;
+      ruesteAus(s, s.waffe ?? 'klinge');
+    }
     if (lebensvorrat) gleicheAb(vorratAbgleich.current, lebensvorrat.current, s);
     if (weltleben) {
       const anzeige = lebensanzeige.current;
@@ -1238,7 +1244,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Gepuffert (D171): ausgeführt im nächsten Teilschritt, in dem es geht — auch aus der Erholung.
     if (a.linie) { s.linie = a.linie; a.linie = null; }
     s.technik = kleidung?.technik; // D914
-    s.schadenFaktor = schadenFaktor(waffenStufen?.[s.waffe ?? 'klinge'] ?? 0);
+    s.schadenFaktor = s.werkstatt ? 1 : schadenFaktor(waffenStufen?.[s.waffe ?? 'klinge'] ?? 0);
     s.element = waffenStufen?.funke ?? FUNKE_PROBE;
     if (s.element) s.funkeLadezeit = kleidung?.funkeLadezeit;
     if (a.schlag) { puffere(s, a.schlag); a.schlag = null; }
@@ -1469,6 +1475,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
       setzeMarke(welt.current);
+      if (waffenStufen?.gebaut) welt.current.spielerin.werkstatt = waffenStufen.gebaut;
       ruesteAus(welt.current.spielerin, waffeWahl.current);
       ende.current = null;
       melde('neue Runde');
@@ -1570,7 +1577,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const z = zaehler.current;
       if (s.phase === 'rolle' && z.phase !== 'rolle') z.rollen++;
       z.phase = s.phase;
-      const sw = s.werte, sl = s.schlag, waffe = WAFFEN[s.waffe ?? 'klinge'];
+      const sw = s.werte, sl = s.schlag, waffe = gefuehrteWaffe(s);
       figur.current = {
         freiBereit: freiInWelt && frei(s),
         // D1380: Der Speer braucht beide Hände und muss für das Gerät weg.

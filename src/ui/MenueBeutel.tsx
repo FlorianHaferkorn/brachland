@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Kleidernaesse } from '../spiel/kleidung.js';
-import { AUSRUESTUNG_AN } from '../spiel/region.js';
+import { AUSRUESTUNG_AN, WAFFENBAU_AN } from '../spiel/region.js';
 import type { Gegenstand } from '../data/schema.js';
 import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
 
@@ -29,14 +29,14 @@ const FUNDTEXTE: Readonly<Record<string, string>> = {
 
 export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: string } {
   const w = g.wirkung;
-  const schmiede = AUSRUESTUNG_AN ? ' Bei der Schmiedin auch für die Fassung des Wasserfunkens.' : ' Auch bei der Schmiedin für Waffenaufwertungen.';
+  const schmiede = AUSRUESTUNG_AN ? ' Bei der Schmiedin auch für die Fassung des Wasserfunkens.' : WAFFENBAU_AN ? '' : ' Auch bei der Schmiedin für Waffenaufwertungen.';
   switch (w.art) {
     case 'heilung': return {
       wirkung: `Heilt bis zu ${prozent(w.anteil)} des vollen Lebens.`,
       kontext: 'Für Sie, außerhalb des Kampfs.' + (g.id === 'kraeutersud' ? ' Ist die Sudflasche leer, trinken Sie ihn auch im Kampf.' : g.id === 'harzverband' ? schmiede : ''),
     };
     case 'wiederbelebung': return g.id === 'herzfunke'
-      ? AUSRUESTUNG_AN ? { wirkung: 'Für die Schmiedestufen brauchen Sie jetzt Material.' }
+      ? AUSRUESTUNG_AN || WAFFENBAU_AN ? { wirkung: 'Für die Schmiedestufen brauchen Sie jetzt Material.' }
         : { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' }
       : { wirkung: 'Rückholmittel.' };
     case 'reinigung': return {

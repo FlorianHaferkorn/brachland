@@ -86,6 +86,7 @@ import type { KaempferBild } from './ui/Kampfbuehne.js';
 import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
+import { kampfbau, schmiedeUm, type Umbau } from './spiel/waffenbau.js';
 import { bezahle, fasseKern, fassungBei, KEINE_STUFEN, waehleAngebot, WASSERFUNKE } from './spiel/schmiede.js';
 import { BUENDEL_AN, falle, hebeAuf, naechstesBuendel, vomTraeger } from './spiel/buendel.js';
 import { FUNDE_AN, kleiderfunde, nimmFunde } from './spiel/funde.js';
@@ -126,7 +127,7 @@ import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
 import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { inReichweite, wehrhinweis, wehrsieg } from './spiel/wehrsieg.js';
-import { AKTIVE_REGION, AUSRUESTUNG_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
+import { AKTIVE_REGION, AUSRUESTUNG_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -243,7 +244,9 @@ function mutationVon(v: Vorkommen): number {
  */
 const REGENT_PHASE = Number(new URLSearchParams(location.search).get('regent')) || 0;
 /** D1577: Fundstücke der Probe ergänzen die regulären Funde. */
-const FUNDLISTE = AUSRUESTUNG_AN ? [...FRAGMENTE.values(), ...kleiderfunde(FRAGMENTE, GEGENSTAENDE.values())] : undefined;
+const FUNDLISTE = AUSRUESTUNG_AN ? [...FRAGMENTE.values(), ...kleiderfunde(FRAGMENTE, GEGENSTAENDE.values())]
+  : WAFFENBAU_AN && !FUNDE_AN ? [...FRAGMENTE.values()].filter(f => f.fund && GEGENSTAENDE.get(f.fund.gegenstand)?.wirkung.art === 'material')
+  : undefined;
 /** D906: Kleidung tauscht nur, wer sie auch tragen kann. */
 const istOhneWirkung = (g: string) => GEGENSTAENDE.get(g)?.wirkung.art === 'zeug' && !(KLEIDUNG_AN && istTragbar(g, GEGENSTAENDE));
 const LERNSTICK: Record<string, string> = {
@@ -328,7 +331,7 @@ interface Umweltniederlage {
 }
 
 /** D898: Verhärtete an festen Plätzen. Ihre Härtlinge bezahlen die dritte Stufe (D1577). */
-const VERHAERTETE = (AUSRUESTUNG_AN || schalterAn('verhaertete')) ? verhaerteteIn(AKTIVE_REGION) : [];
+const VERHAERTETE = (WAFFENBAU_AN || AUSRUESTUNG_AN || schalterAn('verhaertete')) ? verhaerteteIn(AKTIVE_REGION) : [];
 
 /** D905: Regenten im Echtzeitkampf, ohne Tierteam. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf. */
 const REGENTEN_ECHTZEIT = vorgabeAn('regenten');
@@ -1445,7 +1448,7 @@ function App() {
   useEffect(() => { ausdauer.current = { ...ausdauer.current, dauerzehrung: zehrung }; }, [zehrung, weltKampf]);
   // D915: Was bei der Stelle liegt, kommt in den Beutel, sobald der Text weggelegt ist.
   useEffect(() => {
-    const s = FUNDE_AN && !MESSADRESSE && !fragment ? standRef.current : null, fund = s && nimmFunde(s, FUNDLISTE ?? FRAGMENTE.values(), GEGENSTAENDE);
+    const s = (FUNDE_AN || WAFFENBAU_AN) && !MESSADRESSE && !fragment ? standRef.current : null, fund = s && nimmFunde(s, FUNDLISTE ?? FRAGMENTE.values(), GEGENSTAENDE);
     if (!fund) return;
     standRef.current = { ...s!, ...fund.stand };
     sichere(fund.stand, teamRef.current);
@@ -1460,6 +1463,16 @@ function App() {
     setQuittung({ text: `Es trug Ihr Bündel: ${mengentext(fund.genommen) || 'kein Platz, es liegt am Boden'}` });
   }, [begegnungen, draussen, sichere]);
 
+  const umbau = useCallback((auftrag: Umbau) => {
+    const st = standRef.current;
+    if (!WAFFENBAU_AN || !st || !ortVon(ortOffen)?.schmied || rastSchreibt.current
+      || !seitennavigation.darfSchreibauftragAnnehmen()) return;
+    const fehlt = FUNDWAFFEN_AN && !MESSADRESSE ? fehlendeWaffen(st) : [];
+    const neu = schmiedeUm(st.waffenStufen, st.beutel, auftrag.waffe, auftrag.danach, fehlt);
+    if (!neu) return;
+    standRef.current = { ...st, ...neu };
+    sichere(neu, teamRef.current);
+  }, [ortOffen, ortVon, sichere]);
   /** Schmiede (D177): Beute aus dem Beutel gegen die nächste Waffenstufe. */
   const schmiede = useCallback((waffe: 'klinge' | 'axt' | 'speer') => {
     const st = standRef.current;
@@ -1585,9 +1598,14 @@ function App() {
   // D912: Als Text gemerkt, damit nicht jeder neue Beutel die Figur neu aufsetzt.
   const fehltText = FUNDWAFFEN_AN && !MESSADRESSE && stand ? fehlendeWaffen(stand).join() : '';
   const fehlt = useMemo(() => fehltText.split(',').filter(Boolean), [fehltText]);
-  const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
-    ...stand.waffenStufen, funke: AUSRUESTUNG_AN ? stand.waffenStufen.funke : undefined, ...(fehlt.length ? { fehlt } : {}),
-  }), [stand?.waffenStufen, fehlt]);
+  const kampfWaffenStufen = useMemo(() => {
+    if (WAFFENSTUFE_PROBE) return WAFFENBAU_AN ? kampfbau(WAFFENSTUFE_PROBE) : WAFFENSTUFE_PROBE;
+    const stufen = stand?.waffenStufen;
+    return stufen && {
+      ...(WAFFENBAU_AN ? kampfbau(stufen) : stufen),
+      funke: AUSRUESTUNG_AN ? stufen.funke : undefined, ...(fehlt.length ? { fehlt } : {}),
+    };
+  }, [stand?.waffenStufen, fehlt]);
   const nordhang = useMemo(() => nordhangMolche(stand), [stand]);
   const beginneKampf = useCallback((v: Vorkommen, x: number, z: number) => {
     if (menueSchalter.aktiv() || kampfLaeuftRef.current || weltKampfRef.current || ausstehendeUmweltniederlage.current
@@ -2644,7 +2662,7 @@ function App() {
               onAbholen={holeAuftrag}
               beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
               waffenStufen={stand.waffenStufen ?? KEINE_STUFEN} fehlt={fehlt}
-              onSchmiede={schmiede}
+              onSchmiede={WAFFENBAU_AN ? undefined : schmiede} onUmbau={WAFFENBAU_AN ? umbau : undefined}
               tausche={[
                 ...(AUSRUESTUNG_AN ? fassungBei(innenOrt.id, stand) : []),
                 ...(TECHNIKEN_AN && innenOrt.art === 'zuflucht' ? lernbar(stand, EINSICHTQUELLEN) : []),

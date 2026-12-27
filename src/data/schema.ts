@@ -1381,6 +1381,7 @@ export const Waffenteil = z.object({
   text: z.string().max(200),
   /** Braucht eine eigene Pose oder einen eigenen Clip (z. B. zweite Hand am Griff). */
   brauchtPose: z.boolean().default(false),
+  stumpf: z.boolean().optional(),
 }).strict();
 export type Waffenteil = z.infer<typeof Waffenteil>;
 
@@ -1397,7 +1398,24 @@ const Waffenfamilie = z.object({
   .refine(f => f.kopf.every(t => t.id !== f.referenz.kopf || t.ausgleich === 1) && f.schaft.every(t => t.id !== f.referenz.schaft || t.ausgleich === 1),
     'Referenzteile tragen den Ausgleich 1');
 
+const Einsatz = z.object({
+  name: z.string().min(1), zusatzKg: z.number().nonnegative(), breiteUm: z.number().positive(),
+}).strict();
+
+const Schmiedestufe = z.number().int().min(0).max(3);
+const Werkstueck = z.object({
+  kopf: Kennung, schaft: Kennung, bezahlt: Schmiedestufe, aktiv: Schmiedestufe,
+}).strict().refine(w => w.aktiv <= w.bezahlt);
+export type Werkstueck = z.infer<typeof Werkstueck>;
+export const Werkstattstand = z.object({ klinge: Werkstueck, axt: Werkstueck, speer: Werkstueck }).partial().strict();
+export type Werkstattstand = z.infer<typeof Werkstattstand>;
+
 export const Waffenbaukasten = z.object({
+  werkstatt: z.object({
+    herkunft: z.string().min(1), erstsatz: z.string().min(1), fundhinweis: z.string().min(1),
+    stufen: z.tuple([Einsatz, Einsatz, Einsatz, Einsatz]).refine(a => a[0].zusatzKg === 0 &&
+      a.every((t, i) => !i || t.zusatzKg > a[i - 1].zusatzKg && t.breiteUm < a[i - 1].breiteUm)),
+  }).strict(),
   physik: z.object({
     armTraegheit: z.number().positive().describe('kg·m², Arm um die Schulter'),
     armMasse: z.number().positive().describe('kg, was beim Stoss mitbewegt wird'),
@@ -1427,8 +1445,8 @@ export type Waffenbaukasten = z.infer<typeof Waffenbaukasten>;
 // ------------------------------------------------------- Waffenfamilien und Wirken (D405, Entwurf)
 
 /**
- * Plan der Waffenfamilien (D404/D405): was es gibt, was kommen soll, und was dafür fehlt. **Keine Kampfwerte**
- * — die stehen für den Bestand in `content/waffen/`, für neue Familien gibt es sie erst nach der Messung.
+ * Plan der Waffenfamilien (D404/D405). Spielbare Waffen stehen in `content/waffen/`.
+ * Die Probe liefert nur die Körper für einen Vergleich mit einem vorhandenen Schlag.
  */
 export const Waffenfamilienplan = z.object({
   familien: z.array(z.object({
@@ -1449,7 +1467,10 @@ export const Waffenfamilienplan = z.object({
     aufwand: z.enum(['S', 'M', 'L']),
     /** Baukasten-Familie, deren Formel und Teile sie teilt (`content/waffenteile.json`), falls es eine gibt. */
     baukasten: z.enum(['klinge', 'axt', 'speer']).optional(),
-  }).strict()).min(3),
+    probe: z.object({ kopf: Waffenteil, schaft: Waffenteil }).strict().optional(),
+  }).strict().refine(f => !f.probe || (f.status === 'entwurf' && f.art === 'nah' && f.baukasten
+    && f.clips.fehlen.length > 0 && f.probe.kopf.brauchtPose),
+    'Probekörper gehören zu gesperrten Nahkampfentwürfen mit fehlender Bewegung')).min(3),
   /** Fernkampf als Entwurf: alle Zahlen ungeprüft, real verankert, Abweichung benannt (ADR-0019 Proposed). */
   fernkampf: z.object({
     waffen: z.array(z.object({
@@ -2812,7 +2833,7 @@ export const SpielstandDaten = z.object({
   eimer: Eimerstand.optional(),
   richtungskampf: z.boolean(),
   held: z.object({ name: z.string() }).passthrough().nullable(),
-  waffenStufen: z.object({ klinge: z.number(), axt: z.number() }).passthrough(),
+  waffenStufen: z.object({ klinge: z.number(), axt: z.number(), werkstatt: Werkstattstand.optional() }).passthrough(),
   lagerSieg: z.record(z.string(), z.number().finite()),
   /** D899: Tausch je Rast und bezahlte Reviere (`src/spiel/tausch.ts`). */
   getauscht: z.record(z.string(), z.number().int().min(0)).optional(),

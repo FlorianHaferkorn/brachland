@@ -195,7 +195,7 @@ const GRAD = Math.PI / 180;
  * Laden, nicht erst im Kampf. Die Dateien führen Grad und Clipbilder (24 fps), die Regeln rechnen
  * in Radiant und Clipsekunden.
  */
-const WAFFEN_DATEN = {
+export const WAFFEN_DATEN = {
   klinge: WaffenDaten.parse(KLINGE_ROH),
   axt: WaffenDaten.parse(AXT_ROH),
   speer: WaffenDaten.parse(SPEER_ROH),
@@ -367,15 +367,16 @@ export interface Kampftechnik {
 
 /** Waffe wechseln — aus dem Stand, mit der Technik auch in der Erholung, nie mitten im Schlag oder in der Rolle. */
 export function ruesteAus(k: Kaempfer, art: WaffenArt): boolean {
+  const waffe = gefuehrteWaffe(k, art);
   if (k.phase === 'erholung' && k.technik?.wechselInErholung) {
     // Die Erholung des alten Schlags läuft zu Ende (`k.schlag` bleibt), die Kette beginnt mit der neuen Waffe von vorn.
-    k.werte = { ...k.werte, schlag: WAFFEN[art].schlag };
+    k.werte = { ...k.werte, schlag: waffe.schlag };
     k.kombo = -1; k.waffe = art;
     return true;
   }
   if (k.phase !== 'bereit') return false;
-  k.werte = { ...k.werte, schlag: WAFFEN[art].schlag };
-  k.schlag = WAFFEN[art].schlag;
+  k.werte = { ...k.werte, schlag: waffe.schlag };
+  k.schlag = waffe.schlag;
   k.kombo = 0; k.komboOffen = 0;
   k.waffe = art;
   return true;
@@ -535,6 +536,8 @@ export interface Kaempfer {
   seitSchlag: number;
   /** Geführte Waffe (ADR-0008); Gegner führen keine. */
   waffe?: WaffenArt;
+  /** D1582: Die Ausrüstung gehört nur diesem Kämpfer. */
+  werkstatt?: Partial<Record<WaffenArt, Waffe>>;
   /** D188: Kernfunke in der Waffe (Element des besiegten Regenten). */
   element?: Element;
   /** 0…1 — füllt sich mit Treffern und Paraden; voll entlädt der nächste schwere Schlag das Element. */
@@ -640,7 +643,10 @@ export function winkelDiff(a: number, b: number): number {
 /** Den Blick mit begrenzter Rate auf `ziel` drehen. */
 export function drehe(k: Kaempfer, ziel: number, rate: number, dt: number): void {
   const d = winkelDiff(k.blick, ziel);
-  const max = rate * dt;
+  // D1582: Die automatische Zielhilfe folgt im Vorlauf höchstens so schnell,
+  // wie die geführte Waffe nachdrehen kann. Die freie Kamerasteuerung bleibt.
+  const folgt = k.werkstatt && !k.schlag.geraet && k.phase === 'vorlauf';
+  const max = (folgt ? Math.min(rate, k.schlag.nachdrehen) : rate) * dt;
   k.blick += Math.abs(d) <= max ? d : Math.sign(d) * max;
 }
 
@@ -691,9 +697,13 @@ export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle', rx = 0,
   k.puffer = { art, rest: PUFFER, rx, rz };
 }
 
+export function gefuehrteWaffe(k: Kaempfer, art = k.waffe ?? 'klinge'): Waffe {
+  return k.werkstatt?.[art] ?? WAFFEN[art];
+}
+
 /** Welcher Schlag käme jetzt bei `art`? Kette, Laufangriff, schwer — aus der Waffe. */
 export function naechsterSchlag(k: Kaempfer, art: 'leicht' | 'schwer'): { schlag: Schlag; kombo: number } {
-  const waffe = WAFFEN[k.waffe ?? 'klinge'];
+  const waffe = gefuehrteWaffe(k);
   if (art === 'schwer') return { schlag: waffe.schwer, kombo: 0 };
   const inKette = k.phase === 'erholung' || k.komboOffen > 0;
   if (!inKette && k.rennt) return { schlag: waffe.lauf, kombo: 0 };

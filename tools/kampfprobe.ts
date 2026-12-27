@@ -11,7 +11,7 @@ import { mitFolgeAnsage, mitParadeLohn } from '../src/kampf/kampfbild.js';
 import {
   PARADE, SCHRITT, SPIELERIN, WAFFEN, ZIELEN, andereLinie, blickAuf, drehe, frei,
   istLahm, kannRollen, loeseBlock, setzeBlockAn, naechsterSchlag, naechtlich, neuerKaempfer, puffere, ruesteAus, simuliere,
-  type KampfWerte, type Kampfwelt, type Schieber, type Schlag, type WaffenArt,
+  type KampfWerte, type Kampfwelt, type Schieber, type Schlag, type Waffe, type WaffenArt,
 } from '../src/kampf/echtzeit.js';
 import { schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
 import { GEHEN, RENNEN, WATEN_AB, WATEN_JE_SEK, WATEN_TEMPO } from '../src/spieler/tempo.js';
@@ -100,7 +100,7 @@ export function zuKurz(g: Gegner, reaktion: number): string[] {
   }).map(h => h.id);
 }
 
-export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number, buch = protokoll(), ort?: Umgebung, gegnersinn = false) {
+export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number, buch = protokoll(), ort?: Umgebung, gegnersinn = false, bau?: Waffe) {
   const z = zufall(Math.imul(saat, 7919)), winkel = z.r() * 2 * Math.PI;
   const abstand = 'boss' in gegner ? DATEN.regentenstart : DATEN.start;
   const figur = ort?.figur ?? { x: -Math.sin(winkel) * abstand, z: -Math.cos(winkel) * abstand, blick: winkel + Math.PI };
@@ -113,6 +113,7 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
   }
   if (gegnersinn) welt.gegnersinn = true;
   const u = ort ?? { imWasser: bach }, s = welt.spielerin, g = welt.gegner[0];
+  if (bau) s.werkstatt = { [waffe]: bau };
   ruesteAus(s, waffe);
   if (ort) s.ausdauerFremd = true;
   const ende = Math.round((lauf ? DATEN.regentengrenze : DATEN.grenze) / SCHRITT);
@@ -169,7 +170,7 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
         const wartet = g.werte.wache && istLahm(g) && (!g.hinkt || g.seitTreffer < g.werte.wache.ablassen);
         const rand = lauf ? amKoerper(lauf, g, s.x, s.z).rand : d - g.werte.radius;
         // Aus der Entfernung im Sprint nachsetzen, wenn die Kette beendet ist.
-        s.rennt = !lauf && frei(s) && g.phase === 'erholung' && !g.folge.length && rand > WAFFEN[waffe].schlag.reichweite;
+        s.rennt = !lauf && frei(s) && g.phase === 'erholung' && !g.folge.length && rand > (bau ?? WAFFEN[waffe]).schlag.reichweite;
         const schwer = naechsterSchlag(s, 'schwer').schlag;
         const art = g.phase === 'betaeubt' && (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit > schwer.vorlauf ? 'schwer' : 'leicht';
         const h = naechsterSchlag(s, art).schlag, reich = h.reichweite * DATEN.reichweitenanteil;

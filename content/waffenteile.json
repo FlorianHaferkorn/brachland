@@ -1,4 +1,15 @@
 {
+  "werkstatt": {
+    "herkunft": "D1582, Setzungen für wechselbare Einsätze. Nettozusatz in kg am Kopfschwerpunkt, als Punktmasse. Effektive Kontaktbreite in µm unter Last für Schneide oder Dorn. Keine Messwerte. Beim stumpfen Hammer bleibt die Schlagfläche gleich.",
+    "erstsatz": "„Im Heu liegt noch Chitin. Und am ersten Haus, da haben sie eine Blattfeder liegen lassen. Bringen Sie mir beides, dann sehen wir weiter.“",
+    "fundhinweis": "Chitinspan finden Sie auch an getöteten Tieren, Federstahl bei getöteten Wegelagerern. Nur getötete Verhärtete tragen einen Härtling, etwa am Uferweg.",
+    "stufen": [
+      { "name": "Grundform", "zusatzKg": 0, "breiteUm": 60 },
+      { "name": "Schiene und Schliff", "zusatzKg": 0.035, "breiteUm": 55 },
+      { "name": "Federstahleinsatz", "zusatzKg": 0.085, "breiteUm": 50 },
+      { "name": "Härtlingsbesatz", "zusatzKg": 0.15, "breiteUm": 46 }
+    ]
+  },
   "physik": {
     "armTraegheit": 0.5,
     "armMasse": 6,
@@ -96,7 +107,7 @@
             "federstahl": 1
           },
           "anker": "Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Ein Gegengewicht hinter der Hand. Die Spitze folgt dem Handgelenk schneller."
+          "text": "Ein Gegengewicht hinter der Hand. Entlastet das Handgelenk beim Halten, bremst beim Drehen."
         }
       ],
       "referenz": {
@@ -136,6 +147,7 @@
         },
         {
           "id": "hammerkopf",
+          "stumpf": true,
           "name": "Hammerkopf",
           "masse": 1.6,
           "laenge": 0.03,
