@@ -178,7 +178,7 @@ export function HeldEditor({ start, onFertig, onGalerie }: { start?: HeldWahl | 
         </div>
       </div>
       <div style={{ minHeight: 0, minWidth: 0, overflowY: 'auto', padding: '18px 18px 24px', scrollPaddingBlock: 12 }}>
-        <div id={titelId} style={{ font: '600 20px Georgia, serif', letterSpacing: 0.5 }}>Wer geht ins Œntal?</div>
+        <div id={titelId} style={{ font: '600 20px Georgia, serif', letterSpacing: 0.5 }}>Figur erstellen</div>
         <div style={{ font: '11px system-ui, sans-serif', color: '#b3aa95', marginTop: 6 }}>
           {pad ? PAD_WAHL + ' · B zum Aufbruch' : 'Tab / Steuerkreuz wählen · Eingabe / A bestätigen · Haut mit ←/→'}
         </div>

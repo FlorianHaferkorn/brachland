@@ -24,14 +24,14 @@ const beschreibe = (c: Rgb) => linearHex(c) + ' Y=' + y(c).toFixed(4);
 const direkt = (s: Stimmung) => y(hexLinear(s.sonne)) * s.sonneStaerke;
 const diffus = (s: Stimmung) => y(hexLinear(s.umgebung)) * s.umgebungStaerke;
 
-test('Nur die eigene Adresse schaltet die Streuung zu. Feste Zielbilder und Nebel behalten den alten Shader', () => {
-  assert.equal(MITTAGSHIMMEL_AN, false);
+test('Die Streuung ist Vorgabe (Flo, 27.12.2026), mittagshimmel=0 schaltet sie ab. Feste Zielbilder und Nebel behalten den alten Shader', () => {
+  assert.equal(MITTAGSHIMMEL_AN, true);
   assert.ok(Physik.safeParse(PHYSIK).success);
   assert.ok(!Physik.safeParse({ ...PHYSIK, mittagshimmel: { ...PHYSIK.mittagshimmel, blendeStunden: 0 } }).success);
-  for (const zusatz of ['', '&stimmung=zielbildfels', '&stimmung=zielbildhof', '&stimmung=nebelmorgen',
+  for (const zusatz of ['', '&mittagshimmel=0', '&stimmung=zielbildfels', '&stimmung=zielbildhof', '&stimmung=nebelmorgen',
     '&region=fahlmoos', '&taglicht=0', '&sonnenstand=1', '&mittag=0']) {
     const code = `
-      globalThis.location = { search: '?mittagshimmel=1${zusatz}' };
+      globalThis.location = { search: '?probe=1${zusatz}' };
       const { baueHimmel, setzeHimmel } = await import('./src/world/himmel.ts');
       const { STIMMUNG: s } = await import('./src/world/stimmung.ts');
       const { mitMittagshimmel } = await import('./src/world/mittagshimmel.ts');

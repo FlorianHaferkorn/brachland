@@ -67,9 +67,9 @@ export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
 export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
 /** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe an seit der Freigabe vom 26.12.2026; `?bergwiese=0` zeigt den Stand davor. */
 export const BERGWIESE_AN = suche.get('bergwiese') !== '0';
-/** D1535: Getrennte Bildproben, auch bei Weltlook nur auf ausdrücklichen Wunsch. */
-export const GRASFLUSS_AN = an('grasfluss');
-export const GRASFERN_AN = an('grasfern');
+/** D1535–D1542: Fließender Übergang in Bewegung und Halme bis in die Ferne. Vorgabe seit der Freigabe vom 27.12.2026; `?grasfluss=0&grasfern=0` zeigt den Stand davor. */
+export const GRASFLUSS_AN = suche.get('grasfluss') !== '0';
+export const GRASFERN_AN = suche.get('grasfern') !== '0';
 /** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
 export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */
@@ -316,8 +316,8 @@ export const SONNENLAUF_AN = SONNENSTAND_AN || typeof location === 'undefined' |
 export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
 /** D1068: Mittags kommen Horizont, Dunst und Himmelslicht aus der Rechnung für klare Luft statt vom Goldnebel. Vorgabe aus (Bildregel); `?klarluft=1`. */
 export const KLARLUFT_AN = MITTAG_AN && suche.get('klarluft') === '1';
-/** D1561: nur der reguläre Tageslauf D758. Feste Lichtproben und der Moornebel behalten ihren Himmel. */
-export const MITTAGSHIMMEL_AN = an('mittagshimmel') && MITTAG_AN && SONNENLAUF_AN && !SONNENSTAND_AN
+/** D1561: blauer Tageshimmel, von Flo am 27.12.2026 freigegeben, Vorgabe an; `?mittagshimmel=0` zeigt vorher. Nur der reguläre Tageslauf D758. Feste Lichtproben und der Moornebel behalten ihren Himmel. */
+export const MITTAGSHIMMEL_AN = suche.get('mittagshimmel') !== '0' && MITTAG_AN && SONNENLAUF_AN && !SONNENSTAND_AN
   && !KLARLUFT_AN && !HOF_ZIELTREUE_AN && !suche.has('stimmung') && !zielort
   && suche.get('region')?.trim().toLowerCase() !== 'fahlmoos' && suche.get('himmel') !== 'physik' && !an('takram');
 /**
