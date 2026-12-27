@@ -65,8 +65,11 @@ export const TORFPFUETZEN_AN = TORFSTADEL_AN && suche.get('torfpfuetzen') !== '0
 export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
 /** D1420: Hofzufahrt an der oberen Milbinger Straße nach Zielbild. Vorgabe aus, bis Flo den Vergleich gesehen hat; `?milbingerhof=1` zeigt sie. */
 export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
-/** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe aus, bis Flo den Vergleich gesehen hat; `?bergwiese=1` zeigt sie. */
-export const BERGWIESE_AN = suche.get('bergwiese') === '1';
+/** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe an seit der Freigabe vom 26.12.2026; `?bergwiese=0` zeigt den Stand davor. */
+export const BERGWIESE_AN = suche.get('bergwiese') !== '0';
+/** D1535: Getrennte Bildproben, auch bei Weltlook nur auf ausdrücklichen Wunsch. */
+export const GRASFLUSS_AN = an('grasfluss');
+export const GRASFERN_AN = an('grasfern');
 /** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
 export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */
@@ -103,6 +106,32 @@ export const GELAENDEBILD_AN = weltteil('gelaendebild') || an('gelaendebild');
 export const BODENSCAN_AN = weltteil('bodenscan') || an('bodenscan');
 export const BODENVERBUND_AN = suche.get('bodenverbund') !== '0';
 export const WEHRUFER_AN = zielort?.id === 'stauwehr' && suche.get('wehrufer') !== '0';
+
+/** Setzungen für die deckende Liste. Bei gleichem Gruppenrang sortiert three nach
+ * Netzrang, Material-ID, Materialvariante und erst dann nach Tiefe der Hüllkugel.
+ * Rang 0 umfasst u. a. Nahgras, Kraut, Laub und Baumkarten. Die Transparenz folgt separat. */
+export function zeichenfolge(parameter: URLSearchParams, wehrufer: boolean) {
+  const horizont = parameter.get('horizontende') === '1';
+  const gras = parameter.get('grasringe') === '1';
+  return {
+    // D1480: Boden nach dem Bewuchs. Der mischende Straßenkörper folgt einen Rang später.
+    boden: parameter.get('bodenende') === '0' ? 0 : 500,
+    // D1490: Zwischenland vor Fernring, Himmelskugel auf der hinteren Ebene zuletzt.
+    zwischenland: horizont ? 900 : -499,
+    fernland: horizont ? 901 : -500,
+    himmel: horizont || (wehrufer && parameter.get('himmelspaet') !== '0') ? 1000 : -1000,
+    // D1491: Nahgras bleibt bei 0. Alpha-Test und Deckung aus Alpha können
+    // das frühe Verwerfen beim nächsten Ring einschränken.
+    fernkraut: gras ? 4 : 0,
+    teppich: gras ? 5 : 0,
+    ferngras: gras ? 6 : 0,
+    // D1492: Hauskacheln nach den Pflanzen mit Rang 0 bis 2, vor D1491.
+    haus: parameter.get('hausspaet') === '1' ? 3 : 0,
+  } as const;
+}
+export const ZEICHENFOLGE = zeichenfolge(suche, WEHRUFER_AN);
+export const BODEN_ENDE = ZEICHENFOLGE.boden;
+
 /** Lichte Wegböschungen der regulären Welt sowie im Stauwehrprofil. */
 export const HANGWIESE_AN = (WELTLOOK_AN || WEHRUFER_AN) && suche.get('hangwiese') !== '0';
 export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.get('kollaps') !== '0');

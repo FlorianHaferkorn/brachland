@@ -78,10 +78,12 @@ import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spiel
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
 import { baueKleinzeugGeometrie, baueWaldzweig, streueKleinzeug, KLEIN_MAX, STREU_NACHZIEHEN, STREU_RADIUS as KLEIN_STREU_RADIUS } from '../world/streuung.js';
-import { baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
+import { grasflaeche } from '../world/grasfluss.js';
+import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js';
+import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { BERGWIESE_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -106,13 +108,13 @@ import { Hofkraut } from './Hofkraut.js';
 import { Bergwiese } from './Bergwiese.js';
 import { Wirtshof } from './Wirtshof.js';
 import { Hofzufahrt } from './Hofzufahrt.js';
-import { aufDecke, PUTZHAUS, putzhausmass } from '../world/hofzufahrt.js';
+import { aufDecke, einfahrtwuchs, PUTZHAUS, putzhausmass } from '../world/hofzufahrt.js';
 import { laternenort, Torfstadel } from './Torfstadel.js';
 import { abendnaehe, abendstunde, istMoorgehoelz, mitMoorgehoelz, STADEL, torfrelief, torfsperre, TORWAND } from '../world/torfstadel.js';
 import { MOORABEND } from '../world/moorabend.js';
 import { baueMoornebel, MOORSTAND } from '../world/moornebel.js';
 import { nimmHausAuf, nimmOeffnungen } from '../world/hausaufnahme.js';
-import { WIRTSHAUS } from '../world/wirtshof.js';
+import { WIRTSHAUS, hofwuchs } from '../world/wirtshof.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
 import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
@@ -193,6 +195,7 @@ import { istAus } from './abschalter.js';
 import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
+import { haengtAmKoerper } from '../kampf/freieaktionen.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
@@ -578,7 +581,8 @@ const BODEN_TEILKACHELN_AN = ORTSPARAMETER.get('bodenkacheln') === '1';
 const BODEN_SPAET = ORTSPARAMETER.get('bodenspaet');
 /** D1062: höchstens so viele Bilder vor der Grafikkarte warten lassen, 0 = keine Grenze. */
 const BILDSTAPEL = liesStapel(ORTSPARAMETER.get('stapel'));
-const BODEN_RANG = BODEN_SPAET === '1' || BODEN_SPAET === '2' ? 500 : 0;
+// D738 bleibt separat vergleichbar. D1480 ordnet auch den Straßensaum ein (strassenkulisse.ts).
+const BODEN_RANG = BODEN_SPAET === '1' || BODEN_SPAET === '2' ? 500 : BODEN_ENDE;
 // Am Wehr umschloss ein einziges Haus- und Gartenbündel den ganzen Sichtkreis.
 // Die Teilung betrifft nur das Zeichnen. Auswahl, Bauhöhe und LOD bleiben gleich.
 const WEHR_ZELLEN = WEHRUFER_AN && ORTSPARAMETER.get('wehrzellen') !== '0';
@@ -654,6 +658,16 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   const puffer = useRef<Kachelpuffer>(new Map());
   const [stufen, setStufen] = useState<THREE.BufferGeometry[]>([]);
   const nahJeAusgabe = useMemo(() => new WeakMap<THREE.BufferGeometry[], Kachel[]>(), []);
+  // D1535. Streifen erst zusammen mit ihrer tatsächlichen Unterlage zeigen.
+  const spitzenJeAusgabe = useMemo(() => feld.wiesenNutzung && !istAus('ferngras') && !istAus('gras')
+    ? new WeakMap<THREE.BufferGeometry[], THREE.BufferGeometry[]>() : null, [feld]);
+  const gesperrt = useMemo(() => (x: number, z: number) => !grasflaeche(feld.biom(x, z))
+    || feld.wasserTiefe(x, z) > .02 || (feld.wiesenNutzung?.(x, z) ?? -1) < 0, [feld]);
+  const spitzen = useMemo(() => {
+    const teile = spitzenJeAusgabe?.get(stufen);
+    return teile && baueGrasspitzen(teile, gesperrt);
+  }, [stufen, spitzenJeAusgabe, gesperrt]);
+  useEffect(() => spitzen?.entsorge, [spitzen]);
   // Erst beim gemeinsamen Commit umschalten, nie bei einer abgebrochenen Vorladung.
   useLayoutEffect(() => zwischen?.uebernehme(nahJeAusgabe.get(stufen) ?? []), [zwischen, nahJeAusgabe, stufen]);
   const angezeigt = useRef(stufen);
@@ -704,6 +718,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     // nächsten Bild nachgezogen; bis dahin fehlt am Rand ein Stück, das im Nebel liegt.
     let budget = 12;
     const nah: Kachel[] = [];
+    const spitzenteile: THREE.BufferGeometry[] | null = spitzenJeAusgabe ? [] : null;
     const hang = HANGSICHT ? new Hangprofil(BODEN_LOCH.value) : undefined;
     const jeStufe = new Map<number, THREE.BufferGeometry[]>();
     const kachelgruppen: Kachelsammlung = new Map();
@@ -718,8 +733,10 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
         if (!gestaffelt && budget-- <= 0) continue;
         g = baueKachelGeometrie(feld, k, lod, undefined, HOF_BILDFLUSS_AN || FELS_BILDTAKT_AN || WEHR_INDEX, BOESCHUNG_AN);
         cache.current.set(schluessel, g);
+        if (spitzenteile) vorbereiteGrasspitzen(g, gesperrt);
         if (gestaffelt) yield;
       }
+      spitzenteile?.push(g);
       nah.push(k);
       if (hang && lod===0) hang.ergaenze(g,k.mitte[0]-32,k.mitte[1]-32);
       if (KACHELPUFFER_AN || BODEN_TEILKACHELN_AN) sammleKachel(kachelgruppen, k, g, String(lod));
@@ -740,6 +757,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
         : aktualisiereKachelpuffer(puffer.current, kachelgruppen, sichtgrenzen);
       const geometrien = geometrienAusKachelpuffern(neu);
       nahJeAusgabe.set(geometrien, nah);
+      if (spitzenteile) spitzenJeAusgabe?.set(geometrien, spitzenteile);
       if (hang) profile.set(geometrien,hang);
       if (beckenVollstaendig) beckenFreigaben?.add(geometrien);
       if (beckenTeile) beckenTeileJeAusgabe?.set(geometrien, beckenTeile);
@@ -760,6 +778,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
       if (m) zusammengefasst.push(m);
     }
     nahJeAusgabe.set(zusammengefasst, nah);
+    if (spitzenteile) spitzenJeAusgabe?.set(zusammengefasst, spitzenteile);
     if (beckenVollstaendig) beckenFreigaben?.add(zusammengefasst);
     if (beckenTeile) beckenTeileJeAusgabe?.set(zusammengefasst, beckenTeile);
     return () => {
@@ -772,9 +791,14 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
 
   useEffect(() => () => meldeAufbau('boden', false), []);
   useFrame(({ clock }) => {
+    if (GRASFERN_AN) {
+      grasZeit.value = clock.elapsedTime;
+      if (spitzen) spitzen.bildhoehe.value = gl.domElement.height;
+    }
     if (abfluss) abflussUhr.value = clock.elapsedTime;
     const p = ziel.current?.position;
     if (!p) return;
+    if (GRASFERN_AN) grasMitte.value.set(p.x, p.z);
     const nah = sichtbareBauwerke(p.x, p.z)
       .sort((a, b) => Math.hypot(a.ursprung.x - p.x, a.ursprung.z - p.z) - Math.hypot(b.ursprung.x - p.x, b.ursprung.z - p.z))[0];
     setzeBodenHimmel(nah?.name ?? null);
@@ -818,6 +842,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   });
 
   return <>
+    {spitzen && <primitive object={spitzen.mesh} />}
     <FesteNetze trocken>{stufen.map((g, i) => (
       <mesh ref={TEILSICHT_AN || BODEN_TEILKACHELN_AN ? nutzeKachelbereiche : undefined} key={i} geometry={g} material={beruehrtBodenloch(g) ? lochmaterial : material} renderOrder={BODEN_RANG} receiveShadow castShadow />
     ))}{becken && beckenTeileJeAusgabe?.get(stufen)?.map(k =>
@@ -826,7 +851,7 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
     {tiefenmaterial && stufen.map((g, i) => !beruehrtBodenloch(g) &&
       <mesh key={`tiefe${i}`} name="Boden-Tiefe" geometry={g} material={tiefenmaterial} renderOrder={-10} receiveShadow raycast={() => null} />)}
     {/* D724: Das ausgeschnittene Programm beim Laden übersetzen, nicht erst auf dem Weg zur Felsmulde. */}
-    {WELTPROGRAMME_AN && BODENLOCH_MOEGLICH && lochOffen && stufen[0] && <mesh name="Bodenloch-Materialvorlauf" geometry={stufen[0]} material={lochmaterial}
+    {WELTPROGRAMME_AN && BODENLOCH_MOEGLICH && lochOffen && stufen[0] && <mesh name="Bodenloch-Materialvorlauf" renderOrder={BODEN_ENDE} geometry={stufen[0]} material={lochmaterial}
       frustumCulled={false} receiveShadow onAfterRender={(_gl, szene, blick) => {
         if (blick === kamera && !szene.overrideMaterial) queueMicrotask(() => setzeLochOffen(false));
       }} />}
@@ -943,6 +968,13 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
     if (MILBINGERHOF_AN) return (x: number, z: number) => aufDecke(x, z) ? 1 : frei(x, z);
     return TORFSTADEL_AN && moor ? (x: number, z: number) => Math.max(frei(x, z), torfsperre(x, z)) : frei;
   }, [aufWeg, feld, moor]);
+  const bodenfeld = useMemo(() => {
+    if (!GRASFERN_AN || moor) return feld;
+    const wiesenNutzung = (x: number, z: number) =>
+      aufWeg(x, z) || bauplatzGesperrt(x, z, 'streu') || hofwuchs(x, z) || einfahrtwuchs(x, z)
+      || (feld.hausplanum?.wandabstand(x, z) ?? Infinity) < 1 ? -1 : grasfeld?.aufgabeFuer(undefined, x, z) ?? 1;
+    return { ...feld, wiesenNutzung, wiesenTal: talflur };
+  }, [feld, moor, grasfeld, aufWeg, talflur]);
   const streuStandort = useMemo(() => {
     if ((!moor && !talflur) || !aufWeg.zurWegkante) return undefined;
     return wegstreuStandort(aufWeg.zurWegkante, feld.wasserTiefe, talflur ? wiesenbereich?.rahmen : undefined);
@@ -1074,7 +1106,7 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
       {HOF_FICHTENVORLAUF_AN && <Suspense fallback={null}><HofFichtenVorlauf material={baumWindNadel.material} /></Suspense>}
       {WELTPROGRAMME_AN && <WeltProgrammVorlauf wind={wind.material} farnWind={farnWind.material} baumWind={baumWind.material}
         baumTiefe={baumWind.tiefe} baumWindNadel={baumWindNadel.material} baumTiefeNadel={baumWindNadel.tiefe} />}
-      <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={feld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
+      <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={bodenfeld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
                   wiesenbereich={wiesenbereich} beckenLod0={beckenLod0} becken={becken} beckenMaterial={wasserMaterial} beckenLive={beckenLive} />
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
       {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
@@ -1463,7 +1495,7 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
     {teile.haus.map((g, i) => (
-      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} castShadow={!g.userData.ohneSchatten} receiveShadow />
+      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />
     ))}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
@@ -3779,8 +3811,8 @@ function BauwerkPflanzen({ bauwerk, hoehe }: { bauwerk: Bauwerk; hoehe: number }
   useFrame(() => {
     if (letzte.current.distanceToSquared(camera.position) < 1) return;
     letzte.current.copy(camera.position);
-    // D464: Überdeckung sparen — Pflanzen nach Mauern und Boden zeichnen (renderOrder), Felder von nah nach fern, und in
-    // den vollen Nahfeldern die Lagen von vorn nach hinten. Verdeckte Pixel fallen dann am Tiefentest, vor dem Shader.
+    // D464: Pflanzenfelder ab Rang 1 von nah nach fern, in den vollen Nahfeldern
+    // auch die Lagen von vorn nach hinten. Seit D1480 folgt der Boden erst danach.
     // Beim ersten Bild ist die Ortsgruppe noch nicht durch den Renderer aktualisiert.
     // Sonst bleiben selbst nahe Uferpflanzen bis zur ersten Bewegung in der Fernstufe.
     objekt.updateWorldMatrix(true, false);
@@ -4633,9 +4665,6 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     // Die Himmelskugel wandert mit der Kamera. Der Shader zwingt sie ohnehin auf die
     // ferne Ebene; sie muss die Kamera nur umschliessen, damit sie das Bild fuellt.
     himmel.position.copy(camera.position);
-    // Die Himmelskugel hat z = w und schreibt keine Tiefe. Hinter den
-    // deckenden Kronen können Haupt- und Spiegelkamera die Wolken überspringen.
-    if (WEHRUFER_AN && ORTSPARAMETER.get('himmelspaet') !== '0') himmel.renderOrder = 1000;
 
     const p = ziel.current?.position;
     const l = sonne.current;
@@ -4711,9 +4740,9 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 
   return (
     <>
-      {/* Der Himmel hängt an der Kamera: keine Ausdehnung im Spielraum, kein Nebel,
-          kein Schatten. Er ist Hintergrund, kein Objekt. */}
-      {!takramBereit && <primitive object={himmel} />}
+      {/* Der Himmel folgt der Kamera auf z = w und schreibt keine Tiefe.
+          Bei spätem Rang können verdeckte Wolken am Tiefentest scheitern. */}
+      {!takramBereit && <primitive object={himmel} renderOrder={ZEICHENFOLGE.himmel} />}
       {takramAn && <Suspense fallback={null}><TakramProbe sonnenstand={s.sonnenstand} meldeBereit={setzeTakramBereit} /></Suspense>}
       <hemisphereLight ref={halbkugel} args={[s.umgebung, bodenfarbe, fuelllicht]} />
       {HDRI_AN && <HdriLicht />}
@@ -5861,7 +5890,9 @@ function baueWaffen(): Record<'klinge' | 'axt' | 'speer', THREE.Group> {
  * Reiten (D93, D145): Im Sattel spielt die Figur Idle, wird um den Widerrist
  * angehoben und bekommt die Sitzpose ueber drei Winkel je Bein (`sitzpose`).
  */
-function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeheAn, landung, luft }: {
+function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waffenwahl, hoeheAn, landung, luft }: {
+  /** D1543: gewählte Waffe, auch vor dem ersten Kampfzustand. */
+  waffenwahl?: React.RefObject<WaffenArt | undefined>;
   rand: { farbe: string; staerke: number };
   gier: React.RefObject<number>;
   /** D461: Luftzustand aus der Bewegung (`Spieler` schreibt ihn je Bild) — Absprung, Flughaltung. */
@@ -6161,6 +6192,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   // D178: Aussehen nach Schmiedestufe. Stufe 1/2: Stahl heller und glänzender (geschliffen, gehärtet),
   // Stufe 3: das meisterliche Modell statt des einfachen.
   const [waffenGeladen, setWaffenGeladen] = useState(false);
+  /** D1543: zuletzt gemeldete Waffe der Spielerin; gilt weiter, wenn gerade kein Kampfzustand anliegt. */
+  const ausgeruestet = useRef<WaffenArt>(waffenwahl?.current ?? 'klinge');
   const leuchtendeWaffe = useRef<THREE.Group | null>(null);
   useEffect(() => {
     for (const [art, gruppe] of [['klinge', waffen.klinge], ['axt', waffen.axt], ['speer', waffen.speer]] as const) {
@@ -6321,10 +6354,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         m.emissiveIntensity = staerke;
       });
     }
-    // D184: Was nicht in der Hand ist, hängt am Körper — Speer und Axt über Kreuz am Rücken, Klinge am Gürtel.
+    // D184/D1543: Nur die ausgerüstete Waffe ist zu sehen — in der Hand, sonst an ihrem Platz: Speer oder Axt am Rücken, Klinge am Gürtel.
+    if (waffenpose?.waffe) ausgeruestet.current = waffenpose.waffe;
     for (const art of ['klinge', 'axt', 'speer'] as const) {
       const r = waffen.ruecken[art];
-      if (r) r.visible = !reittier && handwaffe !== art && !waffenStufen?.fehlt?.includes(art);
+      if (r) r.visible = haengtAmKoerper(art, ausgeruestet.current, handwaffe, !!reittier, waffenStufen?.fehlt);
     }
     const { phase, tempo, wasser } = schritt.current;
     const wasserpose = wasserHaltung.current;
@@ -7855,11 +7889,11 @@ export function RegionsSzene({
       <Beleuchtung s={s} tageszeit={tageszeit + kalendertag} tallicht={tallicht} moorzeit={TORFSTADEL_AN && moor ? tageszeit : undefined} ziel={ref} wiesenbereich={wiesenbereich}
         hofgiebel={!HIMMEL_PHYSIK_AN && !STIMMUNG_MESSLAUF ? hoflagen.find(h => h.modell === 'hof-708') : undefined} fernMaterial={fernMaterial} geheilt={!!geheilt || GEHEILT_ANSICHT} />
       {!istAus('kulisse') && fernGeo && (
-        <mesh geometry={fernGeo} material={fernMaterial} frustumCulled={false} renderOrder={-500} />
+        <mesh geometry={fernGeo} material={fernMaterial} frustumCulled={false} renderOrder={ZEICHENFOLGE.fernland} />
       )}
       {siedlungsreste.length > 0 && <Siedlungsreste orte={siedlungsreste} />}
       {zwischen && fernGeo && (
-        <mesh name="Zwischenland" geometry={zwischen.geo} material={fernMaterial} frustumCulled={false} renderOrder={-499} />
+        <mesh name="Zwischenland" geometry={zwischen.geo} material={fernMaterial} frustumCulled={false} renderOrder={ZEICHENFOLGE.zwischenland} />
       )}
       {beckentiefe && <primitive object={beckentiefe} />}
       {beckendeckel && <primitive object={beckendeckel} />}
@@ -7884,7 +7918,7 @@ export function RegionsSzene({
             Baum samt allen `useMemo` (Klippen, Baender, Kacheln) und rechnet ihn nach
             jedem geladenen Modell neu. */}
         <Suspense fallback={null}>
-          <SpielerFigur gier={gier} schritt={schritt} reittier={reittier} kampf={kampfFigur} waffenStufen={waffenStufen}
+          <SpielerFigur gier={gier} schritt={schritt} reittier={reittier} kampf={kampfFigur} waffenStufen={waffenStufen} waffenwahl={waffenwahl}
                         hoeheAn={trittflaeche(feld).hoehe} landung={landung} luft={luft}
                         rand={randlicht} />
         </Suspense>

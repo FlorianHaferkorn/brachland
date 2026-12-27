@@ -1,4 +1,4 @@
-/** Bestand der Bergwiese (D1461, `?bergwiese=1`): welche Pflanze in welcher Zelle steht. Renderfrei, aus fester Saat; derselbe Fleck trägt bei jedem Besuch dieselben Pflanzen. */
+/** Bestand der Bergwiese (D1461, `?bergwiese=0` schaltet sie ab): welche Pflanze in welcher Zelle steht. Renderfrei, aus fester Saat; derselbe Fleck trägt bei jedem Besuch dieselben Pflanzen. */
 import type { Krautstandort } from './hofkraut.js';
 import { wertrauschen } from './wandschaden.js';
 
@@ -19,6 +19,51 @@ export interface Wiesenpflanze { /** Los für das Ausdünnen, 0 bis 1. */ los: n
 const zufall = (x: number, z: number, k: number) => { const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
 const weich = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const BLUETEN = WIESENARTEN.slice(2);
+
+/** D1536. Bis 12 m um die Figur gilt D1461 einschließlich des Loses und
+ * der kameraabhängigen Netzwahl. Danach trägt nur bis 16 m noch das
+ * Detailnetz bei (4 m Übergabe und 3 m Kamerasaum als Setzungen). */
+export const WIESE_UNVERAENDERT = 12, WIESE_UEBERGABE = 16;
+export function nahanteil(weit: number, kamera: number): number {
+  if (kamera >= WIESE_NAH || weit >= WIESE_UEBERGABE) return 0;
+  if (weit <= WIESE_UNVERAENDERT) return 1;
+  const uebergabe = weich(WIESE_UNVERAENDERT, WIESE_UEBERGABE, weit);
+  return (1 - uebergabe) * weich(0, 3 * uebergabe, WIESE_NAH - kamera);
+}
+
+/** Blüten. Das Los am Rand der geschützten Nähe bleibt erhalten. Der sichtbare
+ * Anteil schrumpft um die feste Wurzel, der tatsächliche Wuchs bleibt gleich.
+ * Setzung in m: Ende 31–34, je 2 m zum Ein- und Auslaufen. Die lineare
+ * Mitte hält den bisherigen Höchstwert von 6 % je m trotz kürzerem Weg. */
+export function wiesenmass(weit: number, los: number): number {
+  if (los > bestandsanteil(Math.min(weit, WIESE_UNVERAENDERT))) return 0;
+  if (weit <= WIESE_UNVERAENDERT) return 1;
+  const ende = WIESE_WEIT - 3 * los, rampe = 2;
+  if (weit >= ende) return 0;
+  const weg = weit - WIESE_UNVERAENDERT, rest = ende - weit;
+  const strecke = ende - WIESE_UNVERAENDERT - rampe;
+  if (weg < rampe) return 1 - weg * weg / (2 * rampe * strecke);
+  if (rest < rampe) return rest * rest / (2 * rampe * strecke);
+  return (rest - rampe / 2) / strecke;
+}
+
+/** D1536. Rispen und Altgras behalten bis zur Auslese ihren vollen Umriss.
+ * Erst hinter der bisherigen Losgrenze endet die Deckung stetig. Setzung
+ * .32 im Losraum bei maximal .82 × 1.5 / 25 je m, also mindestens 6,5 m
+ * für die ganze Blende. Am Außenrand zählt die alte Höhe als Flächenanteil,
+ * weil D1461 selbst beim Schrumpfen ein bildpunktbreites Band zeichnet.
+ * Beide Schranken separat nehmen, damit sich die Steigungen nicht addieren. */
+export function strohmass(weit: number, los: number): number {
+  if (weit <= WIESE_UNVERAENDERT) return Number(los <= bestandsanteil(weit));
+  if (los > bestandsanteil(WIESE_UNVERAENDERT) || weit >= WIESE_WEIT) return 0;
+  const auslese = weich(0, .32, los - bestandsanteil(weit));
+  const rand = weich(.72 * WIESE_WEIT, WIESE_WEIT, weit);
+  return Math.sqrt(1 - Math.max(auslese, rand));
+}
+
+/** Höchstens eine Pflanze pro Zelle. Die ganzen getroffenen Quadrate
+ * liegen im um die Zelldiagonale vergrößerten Kreis. */
+export const wiesenplatz = (radius: number) => Math.ceil(Math.PI * (radius / WIESENZELLE + Math.SQRT2) ** 2);
 
 /** Höhe der Halme in Zügen quer zum Hang, 0 (kurz) bis 1 (hoch). Hohe Züge tragen Rispen und Altgras. */
 export const wuchszug = (x: number, z: number) => weich(.30, .72, .62 * wertrauschen(x * .13 + z * .05, z * .19 - x * .04, 61) + .38 * wertrauschen(x * .47, z * .47, 62));
@@ -42,4 +87,23 @@ export function wieseInZelle(ix: number, iz: number, ort: Krautstandort): Wiesen
   const aufgabe = ort.aufgabe(x, z);
   if (zufall(ix, iz, 4) > .35 + .65 * aufgabe) return null;
   return { los: zufall(ix, iz, 7), art, x, y: ort.hoehe(x, z), z, dreh: (zufall(ix, iz, 5) - .5) * (art < 2 ? 1.5 : 6.283), mass: (.72 + .5 * zufall(ix, iz, 6)) * (art < 2 ? .82 + .3 * zug : 1) };
+}
+
+/** Weg in m zwischen zwei Bestandswechseln (D1461). Die Übergabe erfolgt
+ * erst mit der fertigen Liste, der vorige Bestand bleibt bis dahin gültig. */
+export const SAMMELWEG = 3;
+export function sammleWiese(x: number, z: number, ort: Krautstandort, zellen: Map<number, Wiesenpflanze | null>, fluss: boolean): Wiesenpflanze[] {
+  // Auch bei entgegengesetzten Ecklagen von Mitte und Wurzel darf
+  // zwischen zwei Sammlungen keine wirksame Pflanze verloren gehen.
+  const pflanzen: Wiesenpflanze[] = [], gesehen = new Set<number>();
+  const r = Math.ceil((WIESE_WEIT + SAMMELWEG) / WIESENZELLE + (fluss ? Math.SQRT2 : 0));
+  const cx = Math.floor(x / WIESENZELLE), cz = Math.floor(z / WIESENZELLE);
+  for (let ix = cx - r; ix <= cx + r; ix++) for (let iz = cz - r; iz <= cz + r; iz++) {
+    if (Math.hypot(ix - cx, iz - cz) > r) continue;
+    const s = (ix + 65536) * 131072 + iz + 65536; gesehen.add(s);
+    let p = zellen.get(s); if (p === undefined) { p = wieseInZelle(ix, iz, ort); zellen.set(s, p); }
+    if (p) pflanzen.push(p);
+  }
+  for (const k of zellen.keys()) if (!gesehen.has(k)) zellen.delete(k);
+  return pflanzen;
 }

@@ -1,26 +1,29 @@
-/** Überständer der Bergwiese um die Spielfigur (D1461, `?bergwiese=1`): Rispen, Altgras und Blüten in Gruppen, nah und fern als eigene Netze. */
+/** Überständer der Bergwiese um die Spielfigur (D1461, `?bergwiese=0` schaltet sie ab): Rispen, Altgras und Blüten in Gruppen, nah und fern als eigene Netze. */
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { GRASFLUSS_AN, ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
-import { bestandsanteil, WIESE_NAH, WIESE_WEIT, WIESENARTEN, WIESENZELLE, wieseInZelle, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
+import { bestandsanteil, WIESE_NAH, WIESE_WEIT, WIESENARTEN, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { BEWEGUNG } from '../spieler/tempo.js';
 import type { Grasbestand } from '../spiel/schleichen.js';
 import type { Krautstandort } from '../world/hofkraut.js';
 
-/** Neu gesammelt wird nach so vielen Metern; die Zellen dazwischen bleiben gemerkt. */
-const EINSATZ = .015, NEU_AB = 3, PLATZ = { nah: 320, fern: 1100 } as const;
+const EINSATZ = .015, PLATZ = { nah: 320, fern: 1100 } as const;
 const WIND = Math.atan2(-WINDRICHTUNG[1], WINDRICHTUNG[0]);
 
 export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null> }) {
   const bau = useMemo(() => {
-    const zeit = { value: 0 }, gruppe = new THREE.Group(), stoff = wiesenmaterial(zeit); gruppe.name = 'Bergwiese';
+    const zeit = { value: 0 }, gruppe = new THREE.Group(), stoff = wiesenmaterial(zeit, GRASFLUSS_AN); gruppe.name = 'Bergwiese';
     const netze = (['nah', 'fern'] as const).map(stufe => WIESENARTEN.map((art, i) => {
-      const n = new THREE.InstancedMesh(wiesennetz(art, 1461 + i, stufe === 'fern'), stoff, PLATZ[stufe]);
+      const platz = GRASFLUSS_AN ? wiesenplatz(stufe === 'nah' ? WIESE_UEBERGABE : WIESE_WEIT) : PLATZ[stufe];
+      const n = new THREE.InstancedMesh(wiesennetz(art, 1461 + i, stufe === 'fern'), stoff, platz);
+      if (GRASFLUSS_AN) n.geometry.setAttribute('auslauf', new THREE.InstancedBufferAttribute(new Float32Array(platz), 1).setUsage(THREE.DynamicDrawUsage));
+      if (stufe === 'fern') n.renderOrder = ZEICHENFOLGE.fernkraut;
       n.instanceMatrix.setUsage(THREE.DynamicDrawUsage); n.count = 0; n.frustumCulled = false; n.receiveShadow = true; gruppe.add(n); return n;
     }));
-    return { zeit, gruppe, netze, entsorge: () => { stoff.dispose(); for (const n of netze.flat()) { n.geometry.dispose(); n.dispose(); } } };
+    return { zeit, gruppe, netze, alle: netze.flat(), entsorge: () => { stoff.dispose(); for (const n of netze.flat()) { n.geometry.dispose(); n.dispose(); } } };
   }, []);
   useEffect(() => bau.entsorge, [bau]);
   const spitzen = useMemo(() => gras && bau.netze[0].map((n, i) => {
@@ -39,36 +42,55 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
   useFrame(({ camera }, dt) => {
     if (!SPIELPAUSE.an) bau.zeit.value += dt;
     const mitte = ziel.current?.position, l = lauf.current; if (!mitte) return;
-    if (l.ort !== ort || Math.hypot(l.x - mitte.x, l.z - mitte.z) >= NEU_AB) {
-      l.x = mitte.x; l.z = mitte.z; l.ort = ort; l.pflanzen = [];
-      const weit = WIESE_WEIT + NEU_AB, r = Math.ceil(weit / WIESENZELLE), cx = Math.floor(l.x / WIESENZELLE), cz = Math.floor(l.z / WIESENZELLE), gesehen = new Set<number>();
-      for (let ix = cx - r; ix <= cx + r; ix++) for (let iz = cz - r; iz <= cz + r; iz++) {
-        if (Math.hypot(ix - cx, iz - cz) > r) continue;
-        const s = (ix + 65536) * 131072 + iz + 65536; gesehen.add(s);
-        let p = zellen.get(s); if (p === undefined) { p = wieseInZelle(ix, iz, ort); zellen.set(s, p); }
-        if (p) l.pflanzen.push(p);
-      }
+    if (l.ort !== ort || Math.hypot(l.x - mitte.x, l.z - mitte.z) >= SAMMELWEG) {
+      const pflanzen = sammleWiese(mitte.x, mitte.z, ort, zellen, GRASFLUSS_AN);
+      l.x = mitte.x; l.z = mitte.z; l.ort = ort; l.pflanzen = pflanzen;
       if (gras && spitzen) {
         gras.leere();
         for (const p of l.pflanzen) {
-          if (spitzen[p.art] && Math.hypot(p.x - l.x, p.z - l.z) <= NEU_AB + BEWEGUNG.schleichen.halmAbstand)
+          if (spitzen[p.art] && Math.hypot(p.x - l.x, p.z - l.z) <= SAMMELWEG + BEWEGUNG.schleichen.halmAbstand)
             gras.setze(p.x, p.y, p.z, spitzen[p.art] * p.mass - EINSATZ);
         }
       }
-      for (const k of zellen.keys()) if (!gesehen.has(k)) zellen.delete(k);
     }
     camera.updateMatrixWorld(); h.sicht.setFromProjectionMatrix(h.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const n of bau.netze.flat()) n.count = 0;
+    for (const n of bau.alle) n.count = 0;
     for (const p of l.pflanzen) {
-      const weit = Math.hypot(p.x - mitte.x, p.z - mitte.z); if (weit > WIESE_WEIT || p.los > bestandsanteil(weit)) continue;
+      const weit = Math.hypot(p.x - mitte.x, p.z - mitte.z);
+      if (weit > WIESE_WEIT || (!GRASFLUSS_AN && p.los > bestandsanteil(weit))) continue;
       h.kugel.center.set(p.x, p.y + .4, p.z); if (!h.sicht.intersectsSphere(h.kugel)) continue;
-      const n = bau.netze[Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < WIESE_NAH ? 0 : 1][p.art];
+      const kamera = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
+      if (GRASFLUSS_AN) {
+        const mass = p.art < 2 ? strohmass(weit, p.los) : wiesenmass(weit, p.los);
+        if (!mass) continue;
+        const nah = nahanteil(weit, kamera);
+        h.m.makeRotationY(WIND + p.dreh).scale(SKALA.setScalar(p.mass)).setPosition(p.x, p.y - .015, p.z);
+        // Mit der Wurzel aus dem Flächenanteil bleibt die Summe der
+        // quadrierten Maßstäbe auch in der kurzen Übergabe erhalten.
+        if (nah > 0) setzePflanze(bau.netze[0][p.art], h.m, mass * Math.sqrt(nah));
+        if (nah < 1) setzePflanze(bau.netze[1][p.art], h.m, mass * Math.sqrt(1 - nah));
+        continue;
+      }
+      const n = bau.netze[kamera < WIESE_NAH ? 0 : 1][p.art];
       if (n.count >= n.instanceMatrix.count) continue;
       const g = p.mass * (1 - THREE.MathUtils.smoothstep(weit, WIESE_WEIT * .72, WIESE_WEIT)); if (g < .05) continue;
       h.m.makeRotationY(WIND + p.dreh).scale(SKALA.setScalar(g)).setPosition(p.x, p.y - EINSATZ, p.z); n.setMatrixAt(n.count++, h.m);
     }
-    for (const n of bau.netze.flat()) { n.visible = n.count > 0; if (n.count) { n.instanceMatrix.clearUpdateRanges(); n.instanceMatrix.addUpdateRange(0, n.count * 16); n.instanceMatrix.needsUpdate = true; } }
+    for (const n of bau.alle) {
+      n.visible = n.count > 0;
+      if (!n.count) continue;
+      n.instanceMatrix.clearUpdateRanges(); n.instanceMatrix.addUpdateRange(0, n.count * 16); n.instanceMatrix.needsUpdate = true;
+      if (GRASFLUSS_AN) {
+        const a = n.geometry.getAttribute('auslauf') as THREE.InstancedBufferAttribute;
+        a.clearUpdateRanges(); a.addUpdateRange(0, n.count); a.needsUpdate = true;
+      }
+    }
   });
   return <primitive object={bau.gruppe} />;
 }
 const SKALA = new THREE.Vector3();
+
+function setzePflanze(n: THREE.InstancedMesh, matrix: THREE.Matrix4, auslauf: number) {
+  n.geometry.getAttribute('auslauf').setX(n.count, auslauf);
+  n.setMatrixAt(n.count++, matrix);
+}
