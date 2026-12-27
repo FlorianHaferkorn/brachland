@@ -3,7 +3,7 @@ import { ladeBild } from './bildspeicher.js';
 
 /** Der Nagelfluh an der Biber hat eingebettete Gerölle. Die übrigen Klippen
  * tragen die bestehende Felsaufnahme der Gelände-Palette. Maßangaben in Metern. */
-export function felsoberflaeche(art: 'nagelfluh' | 'felsband' | 'lesestein') {
+export function felsoberflaeche(art: 'nagelfluh' | 'felsband' | 'lesestein', fernAbsenken = true) {
   const paar = art === 'nagelfluh' ? 'biberstein' : 'fels';
   function lade(kanal: string) {
     const t = ladeBild('/material/' + paar + '-' + kanal + '.webp');
@@ -45,7 +45,7 @@ export function felsoberflaeche(art: 'nagelfluh' | 'felsband' | 'lesestein') {
     };
     m.customProgramCacheKey = () => 'gebankter-fels-in-metern';
   }
-  if (art === 'lesestein') {
+  if (art === 'lesestein' && fernAbsenken) {
     // Am äußeren Ring sind selbst handgroße Steine nur wenige Pixel breit. Vor dem
     // nächsten Zellwechsel verschwinden sie vollständig im Boden, ohne Alpha-Dither.
     m.onBeforeCompile = (shader) => {

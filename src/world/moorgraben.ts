@@ -69,7 +69,7 @@ export function uferseggenLagen(baeche: Bandsatz['baeche'], feld: HoehenFeld, fr
   return zellen;
 }
 
-function seggenbult(alt: boolean) {
+export function seggenbult(alt: boolean) {
   // Metermaße vor Standortskalierung. Braune Außenblätter hängen über den
   // Wurzelfilz, steilere grüne Blattfächer entspringen mehreren Vegetationspunkten.
   const zufall = mulberry(alt ? 6744 : 9371);

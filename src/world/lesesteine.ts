@@ -141,7 +141,7 @@ export function lesesteine(props: readonly PropInstanz[], feld: HoehenFeld, baec
   return zellen;
 }
 
-function steinform(art: number, fern = false) {
+export function steinform(art: number, fern = false) {
   const zufall = mulberry(173801 + art),
     seiten = art === 1 ? 6 : 9;
   const pos: number[] = [],

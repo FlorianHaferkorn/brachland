@@ -28,7 +28,10 @@ import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
 import { fahrbahnbreite, imPolygon } from '../world/osm.js';
 import { baueTerrain, baueGebaeude, GROESSE, type TerrainErgebnis } from '../world/terrain.js';
-import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueBeckentiefe, baueBeckendeckel, baueFallKachel, senkePegel, type Pegelsenke,
+import { mitWildbach } from '../world/wildbach.js';
+import { WILDBACH_AN } from '../world/echt.js';
+import { Wildbach } from './Wildbach.js';
+import { WASSER_UEBER_GRUND, zerlegeBaender, baueWegKachel, baueWasserKachel, baueBeckentiefe, baueBeckendeckel, baueFallKachel, senkePegel, type Pegelsenke,
          baueGartenKachel, type Bandsatz } from '../world/baender.js';
 import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
@@ -1065,7 +1068,8 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
   const pflanzort = useMemo(() => (HOFKRAUT_AN || HOHE_WIESE) && grasfeld && dichte > 0 && !istAus('gras') ? {
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
-    belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02 || bauplatzGesperrt(x, z, 'streu'),
+    belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02
+      || !!feld.wildbach?.hochgrasGesperrt(x, z) || bauplatzGesperrt(x, z, 'streu'),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   const krautort = HOFKRAUT_AN ? pflanzort : null, wiesenort = HOHE_WIESE && !moor ? pflanzort : null;
   /**
@@ -4276,7 +4280,7 @@ function Moorgrabensaum({ feld, ziel, baeche, wuchs, moor }: {
   feld: HoehenFeld; ziel: React.RefObject<THREE.Object3D | null>; baeche: Bandsatz['baeche']; wuchs: Strassenwuchsfeld;
 }) {
   const saum = useMemo(() => baueMoorgrabensaum(baeche, feld,
-    (x,z) => (wuchs.probe(x,z)?.rand ?? Infinity) > .67, moor), [baeche, feld, wuchs, moor]);
+    (x,z) => (wuchs.probe(x,z)?.rand ?? Infinity) > .67 && !feld.wildbach?.hochgrasGesperrt(x,z), moor), [baeche, feld, wuchs, moor]);
   useEffect(() => () => saum.entsorge(), [saum]);
   useFrame(() => { const p = ziel.current?.position; if (p) saum.aktualisiere(p.x,p.z); });
   return <primitive object={saum.gruppe} />;
@@ -5300,9 +5304,10 @@ function Spieler({ lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigu
 
     // Klettern: nach vorne drücken, eine Wand vor sich (`spieler/klettern.ts`), Ausdauer übrig.
     //
-    // Im Sattel und im Wasser wird nicht geklettert: Beides sind Zustände, in
-    // denen man keine Hand frei hat.
-    klettert.current = !reitet.current && !watet && !schwimmt
+    // D1636: Im flachen Wildbach ist der Grund fest. Ein Block am Ausstieg
+    // darf das Vorwärtsklettern mit freien Händen nicht sperren.
+    const bachtritt = watet && feld.wildbach?.profil(p.x,p.z);
+    klettert.current = !reitet.current && (!watet || !!bachtritt) && !schwimmt
       && laenge > 0.3 && e.vor > 0.3
       && wandVoraus(klettert.current, steigung, stufe) && reicht(ausdauer.current);
 
@@ -7536,7 +7541,7 @@ export function RegionsSzene({
   const ortsfeld = useMemo(() => WELTLOOK_AN && regionsinhalt?.id === 'oental' && typeof location !== 'undefined' && stueckAktiv(location.search)
     ? mitBachplatz(ortsfeldRoh, hoeheAufFlaeche) : ortsfeldRoh, [ortsfeldRoh, regionsinhalt]);
   const bachplatz = 'bachplatz' in ortsfeld ? ortsfeld.bachplatz as Bachplatzbett : undefined;
-  const basisfeld = useMemo(() => {
+  const ohneWildbach = useMemo(() => {
     const talwege = regionsinhalt?.id === 'oental' && ORTSPARAMETER.get('oentalnatur') !== '0';
     if ((!talwege && !moor) || ORTSPARAMETER.get('weltlook') === '0'
       || ORTSPARAMETER.get('erdwege') === '0' || !regionsinhalt) return ortsfeld;
@@ -7544,6 +7549,8 @@ export function RegionsSzene({
     const feldwegrelief = baueFeldwegrelief(welt,ortsfeld,ausgebaut,moor);
     return { ...ortsfeld, feldwegrelief, ...(TORFSTADEL_AN && moor ? { feinrelief: torfrelief(feldwegrelief) } : {}) };
   }, [regionsinhalt, ortsfeld, welt, moor]);
+  const basisfeld = useMemo(() => mitWildbach(WILDBACH_AN, regionsinhalt?.id, welt, ohneWildbach,
+    hoeheAufFlaeche, spiegelAufFlaeche, WASSER_UEBER_GRUND), [welt, ohneWildbach, regionsinhalt]);
   const beckenProbe = useMemo(() => {
     if (!GEWAESSER_ECHT || typeof location === 'undefined') return;
     const phase = leseBeckenmessung(location.search, regionsinhalt?.id);
@@ -7953,6 +7960,7 @@ export function RegionsSzene({
       )}
       {stegAmUnterstand(regionsinhalt?.id, BEWOHNER_AN) && <Bachsteg feld={feld} />}
       {eimer && <Suspense fallback={null}><Stuecksachen feld={feld} orte={funde} /></Suspense>}
+      {feld.wildbach && <Wildbach feld={feld} bach={feld.wildbach} ziel={ref} />}
       {bachplatz && <Suspense fallback={null}><Bachplatz feld={feld} platz={bachplatz} ziel={ref} /></Suspense>}
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
         hoeheAn={trittflaeche(feld).hoehe} />}

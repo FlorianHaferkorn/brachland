@@ -474,6 +474,10 @@ owns: *.ts, *.tsx
 | `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
 | `scenes/Bergwiese.tsx` | D1461 (Vorgabe, `?bergwiese=0` aus): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. D1536 mit Grasfluss eigener Auslauf für Rispen und Altgras. |
 | `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe aus, `?wirtshof=1`). |
+| `world/wildbach.ts` | D1636–D1645 · Kartenanschlüsse, Abfluss, Stufen, Nahrelief und Wasserband bei `?wildbach=1`. |
+| `world/wildbachform.ts` | D1636 · Findlingsscans, Geschiebe und Bruchstamm für sichtbare Körper und Tritte. |
+| `world/wildbachufer.ts` | D1636 · Setzt Fels, Kies, Bruchholz, Wurzeln und Uferpflanzen an die gezeichnete Sohle. |
+| `scenes/Wildbach.tsx` | D1636 · Uferinstanzen, Trittflächen und Gischttropfen im Nahbereich. |
 | `world/bachplatz.ts` | D1081: Bett, Stufen und Schöpfbecken des Bachs am Unterstand, renderfrei (`?stueck=1`). |
 | `world/bachplatzbau.ts` | D1081: Lagen von Stufenblöcken, Kies, Kniesteinen, Durchlass, Zaunrest und Bewuchs, renderfrei. |
 | `scenes/Bachplatz.tsx` | D1081: zeichnet diese Lagen, Platten sind Trittfläche. |
