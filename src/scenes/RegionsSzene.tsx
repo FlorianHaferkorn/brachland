@@ -37,7 +37,7 @@ import { mitRegionslicht } from '../world/regionslicht.js';
 import { uferlicht } from '../world/uferlicht.js';
 import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
 import { baueSpuren, Spurkontext, Spurzeichnung } from './Fussspuren.js';
-import { fusslagen, modelltritte, spursonne } from '../spiel/fussspuren.js';
+import { fusslagen, modelltritte } from '../spiel/fussspuren.js';
 import { Bachsteg, Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
 import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
@@ -99,7 +99,7 @@ import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessun
          waehleBeckenstufen, naheAmBecken, beckenNachRast, istRegulaeresBecken, beckenPropHoehe,
          type BeckenRahmen, type Beckenstufe } from '../world/absetzbecken.js';
 import { baueBaum, begrenzeBaumgruppe, verdichteBaumkrone, weltKronenform } from '../world/baum.js';
-import { WOLKEN_VORGABE, baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN } from '../world/himmel.js';
+import { baueHimmel, setzeHimmel, HIMMEL_PHYSIK_AN } from '../world/himmel.js';
 import { koppleStimmung } from '../world/atmosphaere.js';
 import { haengeMipVersatzEin } from '../world/hochskalierung.js';
 import { haengeDeckungEin } from '../world/kantenglaettung.js';
@@ -180,10 +180,11 @@ import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofg
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
 import { baueMargeriten } from '../world/margeriten.js';
+import { MITTAGSHIMMEL_AN } from '../world/echt.js';
+import { mitMittagshimmel } from '../world/mittagshimmel.js';
 import { tageslicht } from '../world/tageslicht.js';
-import { sonnenbahn } from '../world/sonnenlauf.js';
 import { baueFeldblumenmaterial, feldblumeGeometrie } from '../world/feldblumen.js';
-import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, SONNENLAUF_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
+import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
 import { MILBINGERHOF_AN, TORFNEBEL_AN, TORFSTADEL_AN, WIRTSHOF_AN, HOF_AN, HOFKRAUT_AN, HOF_BILDFLUSS_AN, HOF_BILDRUHE_AN, HOF_BILDSPITZEN_AN, HOF_BILDTAKT_AN, HOF_GRUEN_AN, HOF_KACHELNACHLAUF_AN, HOF_STRAUCH_WEIT, REFERENZHAUS_AN, HOF_HAEUSER_AN, HAUS_KOMPAKT_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, WESTVERFALL_AN } from '../world/echt.js';
 import { ECHT, STAMM_AN, WASSERREFLEX_AN, SCHATTEN_AUFLOESUNG, HDRI_AN, HDRI_STAERKE, UMLICHT_AN, UMLICHT_STAERKE } from '../world/echt.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -197,6 +198,7 @@ import { baueWeiher } from '../world/weiher.js';
 import { istAus } from './abschalter.js';
 import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
+import type { Lernbogen } from '../spiel/lernbogen.js';
 import { haengtAmKoerper } from '../kampf/freieaktionen.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, type Regentenbild } from '../spiel/regentenkampf.js';
@@ -230,7 +232,7 @@ import { TIEFGANG, WELSGROESSE, wehrhoehe, wehrlager } from '../world/wehrlager.
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
-import { STEIGUNG_MAX, wandVoraus } from '../spieler/klettern.js';
+import { STEIGUNG_MAX, TAST_WEITE, wandVoraus } from '../spieler/klettern.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
 import { ARMKNOCHEN, AUFNAHMEN, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
 import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
@@ -293,7 +295,7 @@ import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { neueAusdauer, reicht, verbrauche, schritt as ausdauerSchritt,
          KLETTERN_JE_SEK, SPRUNG_KOSTEN, type Ausdauer as Ausdauerzustand } from '../spieler/ausdauer.js';
 import { REITEN_GEHEN, REITEN_RENNEN, REIT_MAX_GRAD } from '../spiel/reiten.js';
-import { lenkeSprint, istBodensprint, bremseUmkreisen, WATEN_AB, WATEN_TEMPO, WATEN_JE_SEK, SCHWIMMEN_AB, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
+import { lenkeSprint, istBodensprint, bremseUmkreisen, WATEN_AB, WATEN_TEMPO, WATEN_JE_SEK, SCHWIMMEN_AB, SCHWIMMEN_TEMPO, SCHWIMMEN_JE_SEK, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
 import { begrenzeFall, bodenkontakt, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, neueKaelte } from '../spieler/bewegung.js';
 import { GLEIT_TEMPO, bremse, gleitSchritt, neuerFall, type Fall } from '../spieler/gleiten.js';
 import { neuerTauchgang, schwimmtempo, tauchgangSchritt, tauchlot, tauchschrittGrenze, tauchstartSchritt, type Tauchlage, type Tauchluft } from '../spieler/tauchen.js';
@@ -702,8 +704,9 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   const kamera = useThree(z => z.camera);
   const [lochOffen, setzeLochOffen] = useState(true);
   // D722: Blöcke am gebackenen Zielboden brauchen das ausgeschnittene Programm, alle übrigen das schnelle.
+  const spurwerte = useContext(Spurkontext)?.uniformen;
   const [material, lochmaterial] = useMemo(() => [false, true].map(loch => mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
-    !!feld.feldwegrelief, !!feld.bachbett, loch))), [wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
+    !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte))), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
   useEffect(() => () => { material.dispose(); lochmaterial.dispose(); }, [material, lochmaterial]);
   // Dasselbe Programm wie der Boden, nur ohne Farbe: Beide Durchgänge treffen dadurch bitgleiche Tiefen.
   const tiefenmaterial = useMemo(() => {
@@ -3304,7 +3307,7 @@ function HimmelLicht({ s }: { s: Stimmung }) {
   useEffect(() => {
     const werte = {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf, mittagslicht: s.mittagslicht,
       atmosphaere: s.atmosphaere,
     };
     const himmel = baueHimmel(werte);
@@ -4581,10 +4584,6 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 }) {
   const { scene, gl } = useThree();
   const sonne = useRef<THREE.DirectionalLight>(null);
-  const spuren = useContext(Spurkontext);
-  // Das Richtlicht kann auch Mond, Dunst oder hellen Westhimmel darstellen.
-  const tag = !!spuren && (STIMMUNG_MESSLAUF ? STIMMUNG_MESSLAUF !== STIMMUNG.nacht
-    : SONNENLAUF_AN ? sonnenbahn(tageszeit).hoehe > 0 : tageszeit >= .2 && tageszeit < .86);
   useEffect(() => {
     // Die optionale Wasseraufnahme verwendet die Sonnenkarte für sechs weitere Blickrichtungen.
     if (PCF_SPAR_AN && !WASSERREFLEX_AN && SCHATTENART === 'percentage' && sonne.current)
@@ -4626,13 +4625,13 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 
   const himmel = useMemo(() => baueHimmel({
     zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-    sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+    sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf, mittagslicht: s.mittagslicht,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
   useEffect(() => {
     setzeHimmel(himmel, {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf, mittagslicht: s.mittagslicht,
     });
   }, [himmel, s]);
 
@@ -4717,6 +4716,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         scene.fog.far = misch(s.nebelFern, tageslicht.nebelFern, ort);
       }
       const u = (himmel.material as THREE.ShaderMaterial).uniforms;
+      if (s.mittagslicht) u.uMittag.value = s.mittagslicht.anteil * (1 - ort);
       const richtung: THREE.Vector3 = u.sonnenrichtung.value;
       richtung.copy(l.position).sub(p).normalize();
       u.sonnenfarbe.value.copy(l.color);
@@ -4734,10 +4734,6 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         if (h) fern.uFernUmfeld.value.copy(h.color).multiplyScalar(h.intensity / Math.PI);
       }
       himmel.userData.ortsfotoAnteil = amHof ? .78 * amHof : ort;
-    }
-    if (spuren) {
-      const sichtbar = spursonne(tag, s.scheibe, s.wolken ?? WOLKEN_VORGABE, ort, !amMoor && (!!amHof || !wolkendecke));
-      spuren.licht(l, halbkugel.current?.intensity ?? fuelllicht, sichtbar, halbkugel.current?.color);
     }
   });
 
@@ -4997,14 +4993,6 @@ const SCHRITTLAENGE = 0.9;
 /** Vortrieb in die Wand beim Klettern. Trägt am Ende über die Kante. */
 const KLETTERN_VOR = 0.55;
 /**
- * So weit voraus wird der Boden getastet — für die Steigung UND fürs Klettern.
- *
- * Nicht über den Schritt eines Bildes messen: Bei 4,2 m/s und 60 Bildern sind das
- * 7 cm, und auf 7 cm ist jede Mikrorelief-Beule ein Steilhang. Über 1,4 m mittelt
- * sich das Rauschen heraus und übrig bleibt die Geländeform.
- */
-const TAST_WEITE = 1.4;
-/**
  * Steiler als das geht zu Fuß nicht mehr.
  *
  * **Das ist der Teil, ohne den Klettern folgenlos wäre.** Bis hierher gab es keine
@@ -5031,8 +5019,6 @@ const REIT_STEIGUNG_MAX = Math.tan(REIT_MAX_GRAD * Math.PI / 180);
  * die Schwerkraft ist ausgesetzt, und die Ausdauer läuft — wer sie aufbraucht,
  * treibt langsamer, ertrinkt aber nicht. Ertrinken bestraft Erkundung.
  */
-const SCHWIMMEN_TEMPO = 1.6;
-const SCHWIMMEN_JE_SEK = 9;
 /** Wie tief der Kopf unter dem Wasserspiegel liegt. */
 const SCHWIMM_TIEFGANG = 1.15;
 
@@ -5075,8 +5061,9 @@ type Laufschritt = {
 };
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
-function Spieler({ lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
+function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
+  lernbogen?: Lernbogen;
   lastKg: number;
   eimer?: Eimeranschluss;
   /** D906: Faktor der Kleidung auf die Erholung der Ausdauer. */
@@ -5563,6 +5550,8 @@ function Spieler({ lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigu
     sw.wasser.linie = spiegel - p.y;
     sw.wasser.untergetaucht = t.gang.modus !== 'oberflaeche';
     sw.wasser.schwimmt = schwimmt;
+    lernbogen?.wasserprobe(p, g, imKampf || reitet.current || gleitet || imTauchgang ? undefined
+      : schwimmt ? 'schwimmen' : watet ? 'waten' : amBoden && tiefe === 0 ? 'land' : 'uebergang');
     sw.haende.tat = klettert.current ? 'klettern' : schwimmt ? 'schwimmen' : gleitet ? 'gleiten' : reitet.current ? 'reiten' : null;
     kampfbewegung.boden = !inLuft && !abgesprungen && !schwimmt && !sw.wasser.untergetaucht
       && !klettert.current && !gleitet && !reitet.current && bodenkontakt(p.y, boden, steigen.current);
@@ -7428,6 +7417,8 @@ export interface RegionsSzeneProps {
   /** D905: Der Regent dieser Region kämpft in Echtzeit (Vorgabe seit D1363). */
   regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
   wildtierOrt?: readonly [number, number];
+  wildplaetze?: readonly { id: string; x: number; z: number }[];
+  lernbogen?: Lernbogen;
   /** Begegnung in der Welt (D175): Ausgang melden statt neu aufstellen; seit D417 mit Bericht je Gegner. */
   kampfEnde?: (sieg: boolean, bericht: Kampfbericht) => void;
   kampfAbschluss?: Kampfabschluss;
@@ -7458,7 +7449,7 @@ export function RegionsSzene({
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
@@ -7490,7 +7481,8 @@ export function RegionsSzene({
     // Stärken bleiben die der Stimmung. Ohne `?himmel=physik` unverändert.
     // D368 kennt nur eine Sonne. Bei Kalenderlicht wäre das nachts der Mond.
     const atmosphaere = HIMMEL_PHYSIK_AN && !basis.kalender ? koppleStimmung(gemischt) : gemischt;
-    return tallicht ? mitTallicht(atmosphaere) : atmosphaere;
+    const licht = tallicht ? mitTallicht(atmosphaere) : atmosphaere;
+    return MITTAGSHIMMEL_AN && !STIMMUNG_MESSLAUF ? mitMittagshimmel(licht, tageszeit) : licht;
   }, [tageszeit, kalendertag, geheilt, tallicht]);
   const neigung = useRef(neuerBlick());
   const gras = useMemo(() => SCHLEICHEN_AN ? new Grasbestand() : undefined, [rohWelt]);
@@ -7889,7 +7881,7 @@ export function RegionsSzene({
       <Spurkontext.Provider value={spuren}>
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof,
-        atmosphaere: s.atmosphaere }}>
+        atmosphaere: s.atmosphaere, mittagslicht: s.mittagslicht }}>
       <Beleuchtung s={s} tageszeit={tageszeit + kalendertag} tallicht={tallicht} moorzeit={TORFSTADEL_AN && moor ? tageszeit : undefined} ziel={ref} wiesenbereich={wiesenbereich}
         hofgiebel={!HIMMEL_PHYSIK_AN && !STIMMUNG_MESSLAUF ? hoflagen.find(h => h.modell === 'hof-708') : undefined} fernMaterial={fernMaterial} geheilt={!!geheilt || GEHEILT_ANSICHT} />
       {!istAus('kulisse') && fernGeo && (
@@ -7933,7 +7925,7 @@ export function RegionsSzene({
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
       <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
-      <Spieler lastKg={lastKg} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
+      <Spieler lernbogen={lernbogen} lastKg={lastKg} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
@@ -7943,7 +7935,7 @@ export function RegionsSzene({
       {kampfplatz ? (
         // Unter `Suspense`: Der Keiler lädt sein Modell. Ohne Grenze hielte das die ganze Szene an.
         <Suspense fallback={null}>
-          <Kampfplatz ziel={ref} gier={gier} feld={feld} kollision={kollision}
+          <Kampfplatz wildplaetze={wildplaetze} lernbogen={lernbogen} ziel={ref} gier={gier} feld={feld} kollision={kollision}
                       ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
                       waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
                       zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} regent={regentengegner} kleidung={kleidung} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
@@ -7952,7 +7944,7 @@ export function RegionsSzene({
                       key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
         </Suspense>
       ) : (
-        <FreieSpieleraktionen lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
+        <FreieSpieleraktionen lernbogen={lernbogen} lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
           ausdauer={kraft} gesperrt={kampfSperre} figur={kampfFigur} waffenwahl={waffenwahl} waffeWeg={eimer?.waffeWeg} rollenzustand={rollenzustand}
           waffenStufen={waffenStufen} richtung={kampfRichtung}
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden

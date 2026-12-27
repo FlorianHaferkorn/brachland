@@ -109,6 +109,7 @@ owns: *.test.ts
 | `lagerton-gesamt.test.ts` | D602 prüft Gesamtregler, Tabwechsel und Entfernung am Ausgang des Lagers. |
 | `lagerton.test.ts` | Vorbereitung ohne Klangquellen und synchrones Resume bei Eingabegeste; eine Kontextinstanz bei mehreren Gesten sowie Fallback nach verweigerter Vorbereitung. |
 | `bautenpack.test.ts` | Tatsächlicher Runtime-Decoder: Attribute, Weltmatrizen, Materialwerte/-gruppen, Namen und orientierte Dreiecke bleiben beim verlustfreien Meshopt-Roundtrip erhalten; Quellschutz und Größenstabilität bei Wiederkompression. Sichtfelder schließen jede GLB-Dreiecksecke ein. Schattenindex, Felder und Farbgeometrie ergeben eckengleiche Dreiecke, auch die Speichergröße wird geprüft. |
+| `gegnersinn.test.ts` | D1556–D1560 · Kraft, Drehmoment, Flanke, Deckung, Fehlbiss, Wunden, Rudel und Ansagedauer sowie Regentenvergleich. |
 | `echtzeit.test.ts` | 188 Prüfungen (Stand D355; D355: Richtungskampf aus), das Kampftor (D166–D170): Reichweite ±5 cm, Winkel, ein Treffer je Schwung, Rollenfenster in 5-ms-Schritten (≥ 200 ms, nach Reaktionszeit erreichbar), Ausdauer 5 Schläge/4 Rollen, Haltung bricht beim 2. Treffer, Zielwahl, KI aus 12 Anlaufrichtungen, Angriffsrecht: zwei Gegner nie zugleich im Schlag, im Wechsel, der Wartende ausser Reichweite (D167), Waffenklassen als Werkzeuge statt Stufen und Zielwahl/Zielwechsel (D168), der Keiler als erster echter Gegner (D169), Zucken, Pille statt Kreis und der Grathorn (D170), Moveset/Puffer/Kette/Vorschritt/Rückstoss/Trefferstopp und der Wolf mit Doppelbiss (D171), das Rudel umzingelt (D172, 130 Prüfungen), gleiches Ergebnis bei 10/30/144 B/s. Druckt die Messtabelle |
 | `waffenmodelle.test.ts` | D421: `waffen.glb` ohne Entpacken gelesen — Spitze, Ende und Länge jeder Kampfwaffe (Klinge, Axt, Speer, je Stufe 3) ±1 cm wie vor D421 (Reichweite hängt an der Länge), Ursprung (Hand) im Griff, Gewicht (`masse_kg`) im Anker, kein Gold, Axt mit einer Schneide nach −X, Stahl heisst `Steel` (Schmiedestufe); seit D429 die Zweihand-Fällaxt: Länge wie vor D429, zwei Griffpunkte (Ursprung = rechte Hand vorn am Stiel, `griff_links` ≤ 3 cm vor dem Stielende, beide im Stiel), Kopf 1,3–1,55 kg, Stiel 0,6–0,85 kg, Kopfhöhe an der Schneide 9–10 cm |
 | `waffenfein.test.ts` | D1320/D1323/D1324: fünf feine Waffen je Stufe und drei Gegnerstücke (jeder Gegner ein eigenes), Axtstufen als verschiedene Netze, Speermasse wie in den Daten — Spitze und Ende wie `waffen.glb` (±1 cm), Masse, Dreiecke, Bilder am Stahl, linke Hand der Axt; `fasseAn` schiebt nur quer zur Waffe, erst bei geschlossener Faust, und nimmt die Gleitlage der Axt mit |
@@ -158,6 +159,7 @@ owns: *.test.ts
 | `wehrspur.test.mjs` | D578 prüft Zeitfenster, überlappende GC-Ereignisse und fehlende oder abgebrochene Speicherungen. |
 | `hofkraut.test.ts` | D747 prüft, dass Hofkraut ortsfest steht, Wege, Wände und gepflegte Höfe frei lässt und reale Wuchshöhen hat. |
 | `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und sie seit D754 die Vorgabe des Tages ist. |
+| `mittagshimmel.test.ts` | D1564 · Schalter, Zeitgrenzen, feste Stimmungen, Streuung gegen D368, AgX-Farbe und Tiefenstaffelung auf 50, 200 und 800 m. |
 | `klarluft.test.ts` | D1068: Die festen Werte des klaren Mittags stimmen mit der Himmelsrechnung überein; ohne Schalter ändert sich nichts. |
 | `schattenblick.test.ts` | D1072: Schwelle, Trägheit und Ruhe der Belichtung im Schatten bei Lichtflecken und Sprüngen. |
 | `wehrwald.test.ts` | D568/D749 prüft die Standorte der Weltbäume und Weiden am Stauwehr und die Aussaat ringsum. |
@@ -304,7 +306,8 @@ owns: *.test.ts
 | `hofzufahrt.test.ts` | D1420: Radspuren, Decke ohne Stufe, Bewuchs neben Fahrbahn und Häusern, Pfad zur Tür, Aufmaß des Putzhauses gegen LoD2, freie Fenster. |
 | `bergwiese.test.ts` | D1461: gleicher Bestand bei jedem Besuch, freie Wege und Wälder, Blüten in Gruppen, Maße und Dreiecke der Netze. D1535/D1536 prüfen Netzwahl bis 12 m, Übergabe bis 16 m, Auslauf, vollständigen Bestand beim Nachziehen, Deckung von Rispen und Altgras sowie Sprünge je Meter auf 40 m Testwiese. |
 | `grasfluss.test.mjs` | D1535/D1541 · Vier Schalterkombinationen, D1461-Nahfeld, Deckung, Höhe, lineare RGB-Kanäle bei 8/12/20/40/90 m mit sieben Atlasstufen, Talweglicht mit Schatten, Durchlicht und Verdeckung, Gegenprobe Runde 3, Filter bei 75/250 m, Puffertausch, Halmfüße und Grasspitzen am Gelände. Runde 5 prüft das erste sichtbare Blatt, AgX, halbe Mipstufen, Bachufer und Hangfuß am Talweg. |
-| `fussspuren.test.ts` | D1450 · Bodenfilter, Last, Nässe, feste Plätze, Sohlenprofil, GLSL-Lichtfunktion am Schuhrelief, Kontrast, Eigenschatten und Lichtwechsel, Pfoten und Schalen, Seitenfolge und Auflage beider Figuren bei Gang, Lauf, Sprint und Mischgang am Torfweg. |
+| `fussspuren.test.ts` | D1550 · Bodenfilter, Druck, Profil, Tierkontakte und Auflage beider Figuren auf der Tiefenkarte bei Gang, Lauf, Sprint und Mischgang. |
+| `spurkarte.test.ts` | D1552 · Bytegleiche Shader ohne Schalter, Nahabfrage, Ringnaht, Auslaufen und rechnerischer Vergleich beider Schuhe mit der Torfkachel D1436. |
 | `schleichen.test.ts` | D1441 · Belegung, Ducken, Grasgrenze, Entdeckungsabstände, Nachsehen auf der letzten Spur und Auslösung der Begegnung in der Spielszene. |
 | `bergwiese.test.ts` | D1461: gleicher Bestand bei jedem Besuch, freie Wege und Wälder, Blüten in Gruppen, Maße und Dreiecke der Netze. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |
@@ -340,7 +343,9 @@ owns: *.test.ts
 | `oental-saal.test.ts` | D606 · Wegbeschreibung, Zugang von der Zufahrt und Auftrag vor und nach der Rast prüfen. |
 | `wasserhimmel.test.ts` | D643 · Alle sechs Ansichten und alle Filterstufen mit aktuellem Licht, stabilen Ressourcen und Aufräumen. |
 | `wasserlot.test.ts` | D606 · Uferlinie, Sohlen- und Wattiefe in zwei Armen des Wehrbachs aus der Referenzgeometrie prüfen. |
-| `lernbogen.test.ts` | D1527 · Erste Belastung je Regel gegen die frühere Lektion auf dem Weg nach Brannburg und die anschließenden Aufträge. Bekannte Lücken mit Gründen und Gegenprobe. |
+| `lernbogen-aufstellung.test.ts` | D1546 · Œntal mit `?lernbogen=1`, Fahrweg, Gelände, Nahmeldungen aus der Szene, Spielaufrufer, sechs Aufstellungen, Kosten und Abwehr, getrennte Ausgänge der Füchse und Ausnahme für den Furtwolf. D1553 und D1555 prüfen den Haltungsbruch und die einzelnen Hinweise. |
+| `lernbogen-ufer.test.ts` | D1554 · Zuweg ab Remise, Uferprofil, LOD0-Lot, Strömung, Ausdauer und Übungsfolge bis zum Ausstieg. |
+| `lernbogen.test.ts` | D1527 · Erste Belastung je Regel gegen die frühere Lektion auf dem Weg nach Brannburg und die anschließenden Aufträge. Bekannte Lücken mit Gründen und Gegenprobe. D1546 und D1555 vergleichen alle sieben Fälle mit und ohne `?lernbogen=1`. |
 | `strecken.test.ts` | 26 Prüfungen (D390). Schema `Strecke`: fünf bis acht Stationen, erste kampffrei, Bild oder Fundstück je Station, Werkzeugweg nennt sein Werkzeug, unbekannte Lektion/Feld abgelehnt; über die echten Dateien: jede Lektion kommt vor, Reihenfolge aus D381 (erster Kampf → Reinigen → Rast → Kampf am Tor), jeder Gegner hat eine Datei in `content/gegner` |
 | `fuehrung.test.ts` | D868–D870 · Platz des Wolfs am Bach und Auslöser der Magd, wer an ihn herantritt, Bursche und Magd gehen wirklich mit. D871–D873: Platzwechsel beim Verlassen der Mulde, Warten auf den Wolf, sein letztes Wegstück. |
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
@@ -395,7 +400,7 @@ owns: *.test.ts
 | `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
 | `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
-| `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
+| `testlauf_test.py` | D880, D892: Der Prüflauf führt die Typprüfung einzeln aus, verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
 | `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |

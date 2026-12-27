@@ -1,152 +1,76 @@
-/** D1450: Ein Netz, je Trittform eine Lage im gemeinsamen Relief. Keine eigene Bodenfarbe. */
+/** D1551: Die vorhandenen Bodenmaterialien teilen eine Tiefenkarte je Region. */
 import * as THREE from 'three';
 import type { Fussspuren } from '../data/schema.js';
-import { spurplaetze, type Spurmass } from '../spiel/fussspuren.js';
-import { profil } from './trittboden.js';
+import { KANTE_M, NEIGUNG, SEITE, spurkarte, TIEFE_M } from '../spiel/spurkarte.js';
 
-const FORMEN = ['schuh', 'pfote', 'schale', 'faecher', 'zehen'] as const;
-const RAND = 1.4;
-
-/** Tiefe als Anteil des Eindrucks, Auswurf negativ. Die zwei Kanäle halten die
- * trockene und die steilere, feuchte Schuhwand. Licht und Schatten lesen dieselbe Höhe. */
-function spurkarte(w: Fussspuren) {
-  const n = 256, schritt = RAND / n;
-  const daten = new Uint16Array(n*n * FORMEN.length * 2), halb = THREE.DataUtils.toHalfFloat;
-  FORMEN.forEach((form, i) => {
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const q = (x + .5 - n/2) * schritt, l = (y + .5 - n/2) * schritt;
-      const k = 2 * (i*n*n + y*n + x);
-      daten[k] = halb(profil(w, form, q, l));
-      daten[k+1] = form === 'schuh' ? halb(profil(w, form, q, l, w.relief.wandNassM)) : daten[k];
-    }
-  });
-  const karte = new THREE.DataArrayTexture(daten, n, n, FORMEN.length);
-  karte.format = THREE.RGFormat; karte.type = THREE.HalfFloatType;
-  karte.magFilter = THREE.LinearFilter; karte.minFilter = THREE.LinearMipmapLinearFilter;
-  karte.generateMipmaps = true; karte.needsUpdate = true;
-  return karte;
+export function baueSpurkarte(w: Fussspuren) {
+  const feld = spurkarte(w);
+  const karte = new THREE.DataTexture(feld.daten, SEITE, SEITE, THREE.RGBAFormat);
+  karte.wrapS = karte.wrapT = THREE.RepeatWrapping;
+  karte.magFilter = karte.minFilter = THREE.LinearFilter;
+  karte.generateMipmaps = false;
+  karte.needsUpdate = true;
+  const mitte = new THREE.Vector2();
+  const r = w.relief;
+  return {
+    uniformen: {
+      uSpurkarte: { value: karte }, uSpurmitte: { value: mitte },
+      uSpurradius: { value: w.umkreisM },
+      uSpurstoff: { value: new THREE.Vector4(w.boden.torfM, r.verdeckung, r.feuchteanteil, r.rauheitNass) },
+    },
+    setze: feld.setze,
+    weiter(x: number, z: number, dt: number) {
+      mitte.set(x, z);
+      if (feld.weiter(x, z, dt)) karte.needsUpdate = true;
+    },
+    entsorge() { karte.dispose(); },
+  };
 }
 
-// Relative Leuchtdichte im linearen sRGB-Farbraum (Rec. 709).
-const leuchtdichte = (c: THREE.Color) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+export type Spuruniformen = ReturnType<typeof baueSpurkarte>['uniformen'];
 
-export function baueSpurnetz(w: Fussspuren) {
-  const plaetze = spurplaetze(w.grenze), zeit = { value: 0 }, karte = spurkarte(w);
-  const sonne = new THREE.Vector3(), anteil = { value: 0 };
-  const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const daten = new THREE.InstancedBufferAttribute(new Float32Array(w.grenze * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const innen = new THREE.InstancedBufferAttribute(new Float32Array(w.grenze * 2), 2).setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute('spur', daten); g.setAttribute('innen', innen);
-  const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, toneMapped: false,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    // Zweimal Quelle × Ziel. Der halbe Faktor bleibt auch beim Aufhellen
-    // im Bereich 0…1. Alle Farbkanäle des linearen Bodens behalten ihr Verhältnis.
-    blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor,
-    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    uniforms: { uZeit: zeit, uRelief: { value: karte }, uSonne: { value: sonne }, uAnteil: anteil,
-      uRand: { value: RAND }, uSchritt: { value: RAND / karte.image.width },
-      uWulst: { value: w.relief.wulstAnteil }, uDunkel: { value: w.relief.schattenMax }, uHell: { value: w.relief.lichtMax } },
-    vertexShader: /* glsl */`
-      attribute vec4 spur;
-      attribute vec2 innen;
-      uniform float uZeit;
-      uniform vec3 uSonne;
-      varying vec3 vOrt, vLicht;
-      varying vec4 vDruck;
-      void main() {
-        float rest = 1. - smoothstep(0., spur.w, uZeit - spur.z);
-        float seite = sign(spur.x);
-        vOrt = vec3(seite < 0. ? 1. - uv.x : uv.x, uv.y, abs(spur.x) - 1.);
-        // Die Normale des Hangs ist lokal +Y, die Zehen zeigen nach -Z.
-        // Mit dem linken Schuh auch die Querkomponente der Sonne spiegeln.
-        mat3 achsen = mat3(instanceMatrix);
-        float mass = length(achsen[0]);
-        vLicht = (uSonne * achsen) * vec3(seite, 1., -1.) / mass;
-        vDruck = vec4(spur.y * rest, innen, rest);
-        gl_Position = rest > 0. ? projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.)
-                               : vec4(2.,2.,2.,1.);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform highp sampler2DArray uRelief;
-      uniform float uAnteil, uRand, uSchritt, uWulst, uDunkel, uHell;
-      varying vec3 vOrt, vLicht;
-      varying vec4 vDruck;
-      vec2 dx, dy;
+// Die Ableitungen stammen aus demselben Stempel wie die Tiefe. Explizite
+// Stufe 0 braucht im ortsabhängigen Zweig keine Bildschirmableitungen.
+export const SPUR_GLSL = /* glsl */ `
+uniform sampler2D uSpurkarte;
+uniform vec2 uSpurmitte;
+uniform float uSpurradius;
+uniform vec4 uSpurstoff;
+vec4 frischerTritt(vec2 ort) {
+  float weg = distance(ort, uSpurmitte);
+  if (weg >= uSpurradius) return vec4(0.);
+  vec4 probe = textureLod(uSpurkarte, ort / ${KANTE_M.toFixed(1)}, 0.);
+  vec3 relief = (probe.rgb * 255. - 128.) * vec3(${NEIGUNG}, ${NEIGUNG}, ${TIEFE_M});
+  float nah = 1. - smoothstep(.8 * uSpurradius, uSpurradius, weg);
+  return vec4(relief * nah, probe.a);
+}
+float spurMulde(vec4 tritt) { return clamp(tritt.b / uSpurstoff.x, 0., 1.); }
+`;
 
-      // Abstände und Tiefen in Fußlängen. Dieselbe Filterstufe auch bei den
-      // versetzten Proben, sonst verwischt die Wand entlang des Schattenstrahls.
-      float tiefe(float q, float l) {
-        vec3 ort = vOrt + vec3(q, l, 0.) / uRand;
-        vec2 h = textureGrad(uRelief, ort, dx, dy).rg;
-        return mix(h.x, h.y, vDruck.z);
-      }
+export const SPUR_AO = /* glsl */ `
+  reflectedLight.indirectDiffuse *= 1. - uSpurstoff.y * spurMulde(fussspur);
+`;
 
-      float spurlicht() {
-        float h = tiefe(0., 0.);
-        if (h == 0.) return 1.;
-        float innenlicht = 1. - sqrt(max(h, 0.)) * vDruck.y;
-        float hoch = vLicht.y;
-        if (uAnteil <= 0. || hoch <= 0.) return mix(1., innenlicht, vDruck.w);
-
-        // Höhe = −Tiefe. Die Ableitung enthält Tiefe/Länge genau einmal.
-        float mass = vDruck.x / (2. * uSchritt);
-        float q = (tiefe(uSchritt, 0.) - tiefe(-uSchritt, 0.)) * mass;
-        float l = (tiefe(0., uSchritt) - tiefe(0., -uSchritt)) * mass;
-        float einfall = max(0., hoch + q*vLicht.x + l*vLicht.z) / sqrt(1. + q*q + l*l);
-
-        // Von der Sohle zur Sonne bis zur Geländeebene. In der Waagerechten
-        // reicht der Schatten Tiefe / tan(Sonnenhöhe) weit. Auch Stollen verdecken.
-        float deckung = 0.;
-        if (h > 0. && einfall > 0.) {
-          for (int i = 1; i <= 6; i++) {
-            float hub = h * float(i) / 6.;
-            float weg = hub * vDruck.x / hoch;
-            deckung = max(deckung, h - hub - tiefe(weg*vLicht.x, weg*vLicht.z));
-          }
-        }
-        einfall *= 1. - smoothstep(0., .1, deckung);
-        // Diffuses Licht bleibt im Schatten. Direkten Anteil relativ zum
-        // unberührten Hang rechnen, die Helligkeitsgrenzen gelten pro Tritt.
-        float fuellung = 1. - uAnteil;
-        float faktor = innenlicht * (fuellung + uAnteil * einfall) / max(.0001, fuellung + uAnteil * hoch);
-        // An der Nulllinie keine durchgehende Kontur durch die Nachbarprobe.
-        float rand = smoothstep(0., uWulst, abs(h));
-        return mix(1., clamp(faktor, 1. - uDunkel, 1. + uHell), rand * vDruck.w);
-      }
-
-      void main() {
-        dx = dFdx(vOrt.xy);
-        dy = dFdy(vOrt.xy);
-        gl_FragColor = vec4(vec3(.5 * spurlicht()), 1.);
-      }`,
-  });
-  const netz = new THREE.InstancedMesh(g, m, w.grenze), lage = new THREE.Object3D();
-  netz.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  netz.name = 'Fußspuren'; netz.count = 0; netz.frustumCulled = false; netz.renderOrder = 3;
-  const oben = new THREE.Vector3(0, 1, 0), lot = new THREE.Vector3();
-  return {
-    netz,
-    licht(l: THREE.DirectionalLight, fuellung: number, sichtbar: number, himmel?: THREE.Color) {
-      sonne.subVectors(l.position, l.target.position).normalize();
-      const direkt = sichtbar * l.intensity * leuchtdichte(l.color);
-      const diffus = fuellung * (himmel ? leuchtdichte(himmel) : 1);
-      anteil.value = sonne.y > 0 && direkt > 0 ? direkt / (direkt + diffus) : 0;
-    },
-    setze(x: number, y: number, z: number, dx: number, dz: number, kurs: number, seite: number,
-      form: Spurmass['form'], lang: number, tiefe: number, dauer: number, nass: number) {
-      const i = plaetze.belege(dauer);
-      lot.set(-dx, 1, -dz).normalize();
-      lage.position.set(x, y, z).addScaledVector(lot, .004);
-      lage.quaternion.setFromUnitVectors(oben, lot);
-      lage.rotateY(kurs); lage.scale.setScalar(lang * RAND); lage.updateMatrix();
-      netz.setMatrixAt(i, lage.matrix);
-      daten.setXYZW(i, (FORMEN.indexOf(form) + 1) * (seite < 0 ? -1 : 1), tiefe / lang, plaetze.zeit, dauer);
-      innen.setXY(i, Math.sqrt(Math.min(1, tiefe / w.tiefeM)) * (w.relief.verdeckung + nass * w.relief.feuchteanteil), nass);
-      innen.needsUpdate = daten.needsUpdate = netz.instanceMatrix.needsUpdate = true;
-      netz.count = plaetze.zahl;
-    },
-    weiter(dt: number) { plaetze.weiter(dt); zeit.value = plaetze.zeit; netz.count = plaetze.zahl; },
-    entsorge() { netz.dispose(); karte.dispose(); m.dispose(); g.dispose(); },
+/** Normales Erdmaterial und Schlammfleck. Torf nutzt seine eigene Mischung
+ * mit dem Wasserfilm und addiert die Tiefe schon vor der Wasserlinie. */
+export function mitSpurrelief(m: THREE.MeshStandardMaterial, werte: Spuruniformen, gelaende: boolean) {
+  const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => schluessel + '-fussspuren';
+  m.onBeforeCompile = (s, renderer) => {
+    vorher.call(m, s, renderer);
+    Object.assign(s.uniforms, werte);
+    const ort = gelaende ? 'vWeltPos.xz' : '(cameraPosition - vViewPosition * mat3(viewMatrix)).xz';
+    s.fragmentShader = SPUR_GLSL + s.fragmentShader
+      .replace('#include <normal_fragment_begin>', /* glsl */ `
+        vec4 fussspur = frischerTritt(${ort});
+        float spurNass = spurMulde(fussspur) * fussspur.a;
+        diffuseColor.rgb *= 1. - uSpurstoff.z * spurNass;
+        roughnessFactor = mix(roughnessFactor, min(roughnessFactor, uSpurstoff.w), spurNass);
+        #include <normal_fragment_begin>`)
+      .replace('#include <lights_physical_fragment>', /* glsl */ `
+        normal = normalize(normal + mat3(viewMatrix) * vec3(fussspur.r, 0., fussspur.g));
+        #include <lights_physical_fragment>`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>' + SPUR_AO);
   };
+  return m;
 }

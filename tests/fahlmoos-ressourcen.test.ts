@@ -315,6 +315,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
       weltKampfRef.current = weltKampf = { ...v, abschluss: neuerKampfabschluss() };
       return true;
     };
+    const lernbogen = undefined, verbraucht = new Set(stand.besiegt);
     const gereinigte = { has: id => stand.gereinigt.includes(id) };
     const auftragstiere = { jagd: new Set(), pflege: new Set() };
     const istBefallen = id => !stand.geheilt.includes(REGENT_ID)

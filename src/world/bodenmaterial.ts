@@ -16,6 +16,7 @@
  * - grob (~9 m): Flecken, die auch auf Entfernung Struktur geben und die
  *   Kachelgrenzen optisch übertönen
  */
+import { mitSpurrelief, type Spuruniformen } from './spurnetz.js';
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { WILDBACH_AN, BERGWIESE_AN, GRASFERN_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
@@ -567,8 +568,8 @@ ${BACHPLATZ_AN ? `#ifdef BACHKIES
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.205, .150, .094) * (.72 + .56 * fein), anschnitt);
 #endif` : ''}
   ${STAUBECKEN_AN ? '// D1314: Kies hält nur bis zum Schüttwinkel. An der steilen Kante der Rinne zog der von oben gelegte Scan lange Streifen; dort liest die Wand von der Seite.\n  float kieslage = geschiebe * (1. - steil); scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),kieslage);' : 'scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),geschiebe);'}
-  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);
-${WILDBACH_AN ? `#ifdef BACHKIES
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);${WILDBACH_AN ? `
+#ifdef BACHKIES
   // D1636. Am Wechsel vom Kies zur Grasnarbe liegt feuchte Erde frei.
   // Unter dem Wasser dämpft der nasse Kies den Rückweg des Grundlichts.
   float wildbett = max(.0,-vBachkies);
@@ -945,7 +946,7 @@ export function beruehrtBodenloch(g: THREE.BufferGeometry): boolean {
 const SCANLAGEN_AN = ORTSPARAMETER.get('scanlagen') !== '0';
 const LOCH_UEBERALL = ORTSPARAMETER.get('bodenloch') === 'alle';
 
-export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false, loch = false): THREE.MeshStandardMaterial {
+export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false, loch = false, spuren?: Spuruniformen): THREE.MeshStandardMaterial {
   const grasfern = GRASFERN_AN && !moor;
   // D1461 dämpft den Bodenglanz bereits. Nur einmal gewichten.
   const bodenglanz = 'mix(.15, 1.0, smoothstep(.80, .92, vColor.r / max(.001, vColor.g)))';
@@ -1167,5 +1168,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
     material.customProgramCacheKey = () => basis() + (hofTeil ? '-kontaktatlas' : kontakt ? '-milbingerkontakt' : '-milbingerdetail')
       + (substrat ? '-substrat' : '');
   }
+  // D1551: Nach dem Scan, vor der Beleuchtung. Ohne Karte bleibt der Shadertext unverändert.
+  if (spuren) mitSpurrelief(material, spuren, true);
   return material;
 }

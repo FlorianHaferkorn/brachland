@@ -4821,3 +4821,65 @@ Das sind 25 bis 31 B/s in beiden Fassungen, das stärkere Netzteil ändert daran
 
 Frühes Ende leerer Laubpunkte (`discard; return;`, 138 Programme, in derselben Seite umgeschaltet, sechs bis acht Wechsel je Kamera): von vorn −0,6, Spielkamera 0,1, nah 0,0, Südarm −0,5, im Wald −0,1 und 0,1 ms
 gespart. Vier Bildpaare bei angehaltener Uhr ohne jede Abweichung. Kein Gewinn, wieder ausgebaut. Lehre: Seitenläufe nacheinander streuen hier um 3 ms, kleine Ersparnisse nur gepaart in einer Seite messen.
+
+## D1564 — Mittagshimmel
+
+**Rechenvergleich vom 27.12.2026.** [Test](../tests/mittagshimmel.test.ts) für
+`/?absetzen=62,228,0&zeit=.5` und `zeit=.4`, jeweils Bestand → `&mittagshimmel=1`.
+D758 ergibt 41,09° bzw. 26,53° Sonnenhöhe. Alle Farben unten sind berechnetes sRGB nach
+AgX mit Look bei Belichtung 1,95. Y ist die relative Leuchtdichte in linearem RGB nach dieser Kurve.
+Wolkenlücken ohne Bloom, Lichtschacht, Verdeckung und Filter der Nachbarpixel. Keine Bildschirmwerte.
+
+**D1561 · Ursache und Luft.** `klartag` und `mittag` erben aus `zielbildfels` den Zenit
+`#606e6c` mit weniger Blau als Grün. Der Wurzelverlauf mischt den warmen Horizont `#82755e`
+ein, das Dunstband nahe dem Horizont bis zu 85 % `#736a55`. Auf der Kuppel ist der
+Szenennebel aus. Bei .5 und 45° Abstand von der Sonne liegt Y vor AgX bei 0,1529 → 0,1965.
+Das fehlende Blau steckt bereits im Grundverlauf. Die Tonkurve bleibt gleich.
+
+[Streuung D368](../src/world/atmosphaere.ts) nach Hillaire (2020), *A Scalable and Production Ready Sky
+and Atmosphere Rendering Technique*. Rayleigh, Mie mit Cornette-Shanks-Phase, Ozon und angenäherte
+Mehrfachstreuung für 680, 550 und 440 nm. Die [Luftwerte](../content/physik.json) stammen aus D1068,
+einschließlich der als Trübung verwendeten senkrechten optischen Aerosoldicke 0,12 bei 550 nm.
+Das ist eine Setzung für klare Luft. Ångström-Exponent 1,3, Skalenhöhe 1 500 m, Streualbedo 0,97,
+Asymmetrieparameter 0,76. Die Tagesgrenzen folgen der Tagundnachtgleiche ohne Refraktion und Berge.
+Je 30 Spielminuten weiche Blende innerhalb der geforderten zwei Stunden Abstand sind gesetzt.
+
+**D1562 · Kuppel.** 13 Höhenstrahlen quer zur Sonne liefern je drei RGB-Vektoren.
+Die Kuppel wertet die Winkelabhängigkeit im vorhandenen Shader aus. Dabei entfällt die kleine
+Azimutabhängigkeit der lokalen Sonnenhöhe entlang des Strahls. 20 Richtungen je Zeit liegen
+kanalweise innerhalb 5 % der vollständigen Rechnung D368. Wolken und die übergroße Sonnenscheibe
+aus D758 bleiben als Bildgestaltung erhalten. Der künstliche Hof und Gegenlichtzuschlag
+weichen der Streuung. Bei .5 liegt die Probe auf 45° Höhe in Sonnenrichtung nur 3,91° neben der Sonne.
+
+| Blick | .5 · Farbe und Y | .4 · Farbe und Y |
+|---|---|---|
+| Zenit | #839492 0,281 → #7191b5 0,270 | #839492 0,281 → #50719b 0,159 |
+| 45° Höhe und 45° Winkelabstand zur Sonne | #8b958f 0,290 → #8da9c6 0,380 | #8b958f 0,290 → #7f99b7 0,307 |
+| 45° Höhe in Sonnenrichtung | #ebe6de 0,796 → #f8f9f9 0,945 | #959b94 0,320 → #d5dbe1 0,703 |
+| 45° Höhe im Gegenazimut | #8b958f 0,290 → #658ab5 0,244 | #8b958f 0,290 → #567aa5 0,187 |
+| Horizont im Gegenazimut | #a1937a 0,299 → #bdc3ca 0,541 | #aa9b81 0,337 → #acb1b7 0,437 |
+
+**D1563 · Licht und Tiefe.** [Himmelslicht](../src/world/mittagshimmel.ts) aus dem
+kosinusgewichteten Integral der klaren Kuppel ohne Wolkenabschattung. Direkte Normalbestrahlung
+geteilt durch diffuse Horizontalbestrahlung ergibt bei .5 rund 6,79 → 5,36 und bei .4 rund
+5,52 → 5,61. Die Tagesfarben werden nach dem Tallicht eingesetzt. Die Bodenhälfte behält
+ihre bisherige Rückstrahlung. Setzung für die Waldschatten und die Staffelung nach ADR-0018
+ist ein gemeinsamer Maßstab, der mindestens die alte direkte und diffuse Leuchtdichte erhält
+und beide im Verhältnis der Dunstaufhellung anhebt. Der Dunst übernimmt den mittleren Farbton
+am Horizont ohne Absenkung eines Kanals. D204 verkürzt die reale Sichtweite weiterhin für
+die Spielwelt. Die Nebelkurve und ihre Entfernungen bleiben gleich.
+
+Waagerechte Lambert-Fläche mit 18 % Reflexion als neutrale Probe auf Kamerahöhe, regulärer
+Geländenebel. Der Test prüft zusätzlich den Übergang in die Fernluft ab 620 m und den
+Rot- und Blauanteil relativ zu Grün für eine Probe mit der Halmfarbe aus D1461.
+
+| Zeit und Licht | 50 m | 200 m | 800 m |
+|---|---|---|---|
+| .5 Schatten | #353b40 0,042 → #42546b 0,086 | #444645 0,060 → #4e5e72 0,108 | #7f7461 0,179 → #81868f 0,237 |
+| .5 Sonne | #ab9f91 0,356 → #b3afac 0,433 | #aa9e8f 0,350 → #b2aeab 0,425 | #a29682 0,310 → #a6a5a5 0,378 |
+| .4 Schatten | #373d42 0,045 → #344355 0,054 | #4a4b49 0,069 → #48515e 0,081 | #877c66 0,205 → #868381 0,228 |
+| .4 Sonne | #938473 0,238 → #938c86 0,265 | #948573 0,242 → #938d87 0,269 | #988a73 0,262 → #98918d 0,290 |
+
+Die Abstände der Y-Werte zwischen den Entfernungen bleiben bei diesen Proben mindestens erhalten.
+Für die Bildprüfung am Gerät gleiche Kamera und Ladezeit verwenden, mit der Maus ziehen, mit WASD
+in den Schatten gehen und per F3 den Tagesregler über beide Übergänge führen.

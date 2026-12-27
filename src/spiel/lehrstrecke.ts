@@ -2,7 +2,7 @@ import { istStartsuche } from '../spieler/controller.js';
 import wegRoh from '../../content/strecken/weg-nach-brannburg.json';
 import { Strecke } from '../data/schema.js';
 
-const WEG = Strecke.parse(wegRoh);
+export const WEG = Strecke.parse(wegRoh);
 const ERSTER_FUND = WEG.stationen.find(station => station.fragment)?.fragment;
 
 export function istErsterLehrfund(id: string | null): boolean {

@@ -1,0 +1,20 @@
+{
+  "talweg": { "station": "aufbruch", "voruebungen": ["leichter-angriff", "ausdauer", "rolle", "block", "reinigen"] },
+  "hof": { "station": "hof-am-fahrweg", "voruebungen": ["haltung", "block", "parade"] },
+  "weiher": {
+    "station": "remise",
+    "zugang": [[365, -177], [330, -168], [280, -188]],
+    "ufer": [230, -206],
+    "wende": [219, -211.5],
+    "zielradiusM": 1,
+    "wegbreiteM": 12,
+    "drehenAbGrad": 18,
+    "geradeAbGrad": 8
+  },
+  "woerter": { "hieb": "Hieb", "rolle": "Rolle", "block": "Block", "naehern": "Nähern", "weiher": "Weiher", "drehen": "Drehen", "waten": "Waten", "schwimmen": "Schwimmen", "ausstieg": "Ausstieg" },
+  "ohneAuftrag": ["furt"],
+  "kleintier": { "kreatur": "sporenhahn", "vorlaufM": 14 },
+  "stufe": 1,
+  "rudelabstandM": 3,
+  "uebungsradiusM": 24
+}

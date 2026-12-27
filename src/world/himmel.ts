@@ -26,10 +26,12 @@ import { WINDZEIT, WOLKENZUG } from './windfeld.js';
 import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { HAUFENWOLKEN_AN, HOF_ZIELTREUE_AN } from './echt.js';
+import { HAUFENWOLKEN_AN, HOF_ZIELTREUE_AN, MITTAGSHIMMEL_AN } from './echt.js';
+import { HOEHENINTERVALLE } from './mittagshimmel.js';
+import { phaseRayleigh, phaseMie } from './atmosphaere.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT } from './milbingerlicht.js';
 import { bauePhysikHimmel } from './physikhimmel.js';
-import { STIMMUNG, type Atmosphaere, type Stimmung } from './stimmung.js';
+import { KLARLUFT, STIMMUNG, type Atmosphaere, type Stimmung } from './stimmung.js';
 import { WOLKEN_VORGABE } from './tageslicht.js';
 
 /**
@@ -41,6 +43,7 @@ export const HIMMEL_PHYSIK_AN = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('himmel') === 'physik';
 
 export interface HimmelWerte {
+  mittagslicht?: Stimmung['mittagslicht'];
   kalender?: Stimmung['kalender'];
   zenit: string;
   horizont: string;
@@ -83,6 +86,26 @@ void main() {
 }
 `;
 
+// D1562: Wie streulicht() in mittagshimmel.ts. Der Kosinus bleibt vorzeichenbehaftet.
+// Anders als der gemalte Hof enthält die Mie-Phase auch Rückstreuung.
+const VEKTORZAHL = 3 * (HOEHENINTERVALLE + 1);
+const mittagsverlauf = () => /* glsl */ `
+uniform float uMittag;
+uniform vec3 uStreuung[${VEKTORZAHL}];
+vec3 mittagshimmel(float h, float c) {
+  float x = sqrt(h) * ${HOEHENINTERVALLE}.0;
+  int i = min(int(x), ${HOEHENINTERVALLE - 1});
+  float f = x - float(i);
+  int j = i * 3;
+  vec3 luft = mix(uStreuung[j], uStreuung[j+3], f);
+  vec3 dunstlicht = mix(uStreuung[j+1], uStreuung[j+4], f);
+  vec3 mehrfach = mix(uStreuung[j+2], uStreuung[j+5], f);
+  float g = ${KLARLUFT.g.toFixed(8)};
+  float mie = ${(phaseMie(0, KLARLUFT.g) * (1 + KLARLUFT.g ** 2) ** 1.5).toFixed(10)} / pow(1.0 + g*g - 2.0*g*c, 1.5);
+  return mehrfach + (1.0 + c*c) * (${phaseRayleigh(0).toFixed(10)} * luft + mie * dunstlicht);
+}
+`;
+
 const verlauf = (kalender: boolean) => /* glsl */ `
 uniform vec3 zenit;
 uniform vec3 horizont;
@@ -94,7 +117,7 @@ uniform float scheibe;
 uniform float hof;
 uniform float wolken;
 uniform float klarverlauf;
-uniform float uZeit;
+uniform float uZeit;${MITTAGSHIMMEL_AN ? mittagsverlauf() : ''}
 ${HOF_ZIELTREUE_AN ? 'uniform sampler2D uHofWolken;\nuniform float uHofWolkenAnteil;' : ''}
 varying vec3 vRichtung;
 
@@ -135,7 +158,11 @@ void main() {
   farbe = mix(farbe, dunst, clamp(-h * 6.0, 0.0, 1.0));
 
   vec3 s = normalize(sonnenrichtung);
-  float d = max(dot(r, s), 0.0);
+  float d = max(dot(r, s), 0.0);${MITTAGSHIMMEL_AN ? /* glsl */ `
+  if (uMittag > 0.0) {
+    vec3 klar = mix(mittagshimmel(t, dot(r, s)), dunst, clamp(-h * 6.0, 0.0, 1.0));
+    farbe = mix(farbe, klar, uMittag);
+  }` : ''}
 
   // D203: Wolken. Kuppelprojektion — zum Horizont hin dichter gepackt, wie eine Wolkendecke in der
   // Perspektive. Unten laufen sie in den Dunst aus, sonst stünde eine Kante über dem Gelände.
@@ -183,12 +210,12 @@ void main() {
   ` : ''}
   // Hof: weiter, weicher Abfall. Das ist der Teil, der die Stimmung macht. Durch Wolken gedämpft,
   // nicht ausgelöscht — der Hof ist Streulicht und leuchtet die Wolken mit aus.
-  farbe += sonnenfarbe * pow(d, hof)${kalender ? ' * scheibe' : ''} * 0.55 * (1.0 - bedeckt * 0.5);
+  farbe += sonnenfarbe * pow(d, hof)${kalender ? ' * scheibe' : ''} * 0.55 * (1.0 - bedeckt * 0.5)${MITTAGSHIMMEL_AN ? ' * (1.0 - uMittag)' : ''};
   // Scheibe: harte Kante mit schmalem Saum, hinter Wolken verdeckt.
   farbe += sonnenfarbe * ${kalender ? 'scheibe * smoothstep(0.999986, 0.999990, dot(r, s))' : 'smoothstep(1.0 - scheibe, 1.0 - scheibe * 0.35, d)'} * 1.4 * (1.0 - bedeckt * 0.9);
   // Gegenlicht: schwacher Aufheller gegenueber der Sonne, knapp ueber dem Horizont.
   float gegen = max(dot(r, -s), 0.0);
-  farbe += sonnenfarbe * pow(gegen, 8.0)${kalender ? ' * scheibe' : ''} * exp(-max(h, 0.0) * 6.0) * 0.10;
+  farbe += sonnenfarbe * pow(gegen, 8.0)${kalender ? ' * scheibe' : ''} * exp(-max(h, 0.0) * 6.0) * 0.10${MITTAGSHIMMEL_AN ? ' * (1.0 - uMittag)' : ''};
 
   gl_FragColor = vec4(farbe, 1.0);
 
@@ -292,6 +319,10 @@ uniform float uWolkenanteil, uWolkendrehung;`)
     depthWrite: false,
     fog: false,
     uniforms: {
+      ...(MITTAGSHIMMEL_AN ? {
+        uMittag: { value: w.mittagslicht?.anteil ?? 0 },
+        uStreuung: { value: w.mittagslicht?.profil ?? new Float32Array(3 * VEKTORZAHL) },
+      } : {}),
       ...(w.kalender ? {
         uSaum: { value: new THREE.Vector3(w.kalender.ost, w.kalender.sued, w.kalender.saum) },
         uAbendrot: { value: new THREE.Color(STIMMUNG.abendrot.horizont) },
@@ -340,6 +371,10 @@ export function setzeHimmel(mesh: THREE.Mesh, w: HimmelWerte): void {
   // Der physikalische Himmel wird je Stimmung neu gebaut, seine Uniforms heissen anders.
   if (mesh.userData.physik) return;
   const u = (mesh.material as THREE.ShaderMaterial).uniforms;
+  if (MITTAGSHIMMEL_AN) {
+    u.uMittag.value = w.mittagslicht?.anteil ?? 0;
+    if (w.mittagslicht) u.uStreuung.value = w.mittagslicht.profil;
+  }
   if (w.kalender) u.uSaum.value.set(w.kalender.ost, w.kalender.sued, w.kalender.saum);
   (u.zenit.value as THREE.Color).set(w.zenit);
   (u.horizont.value as THREE.Color).set(w.horizont);
