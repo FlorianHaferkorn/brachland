@@ -3,6 +3,7 @@ import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { WIND_GLSL, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
+import { mitRegenfilm } from './regenmaterial.js';
 import { WINDRICHTUNG, type Wiesenart } from './bergwiese.js';
 import { mal, ton, type P3, type Ton } from './netzbau.js';
 import { mulberry } from './wandschaden.js';
@@ -103,6 +104,6 @@ ${fluss ? '  transformed *= auslauf;\n' : ''}#endif`);
   };
   m.customProgramCacheKey = () => fluss ? 'bergwiese-1536' : 'bergwiese-1461';
   mitKameralaub(m);
-  return m;
+  return mitRegenfilm(m, 'wiese');
 }
 

@@ -8,6 +8,8 @@ import { WOLKEN_VORGABE } from './tageslicht.js';
 
 /** Lineare mittlere Himmelsstrahlung für den Wasserfilm, auch nach dem Regen. */
 export const REGENHIMMEL = new THREE.Color();
+/** Lokale Belichtung folgt demselben Übergang wie der direkte Sonnenstrahl. */
+export const REGENDECKE = { value: 0 };
 export const SPIEGELHIMMEL = { zenit: new THREE.Color(), horizont: new THREE.Color() };
 const y = (c: THREE.Color) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 
@@ -31,6 +33,7 @@ export function baueRegenlicht() {
     }
     seit += dt;
     anteil = THREE.MathUtils.lerp(start, ziel, THREE.MathUtils.smoothstep(seit, 0, 2));
+    REGENDECKE.value = anteil;
     // Ohne Ortsübergang schreibt React das Licht nur beim Stimmungswechsel.
     // Dann aus den Ausgangswerten rechnen, um Rückkopplung zu vermeiden.
     const u = (himmel.material as THREE.ShaderMaterial).uniforms;

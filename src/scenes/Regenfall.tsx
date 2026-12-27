@@ -62,12 +62,12 @@ const STRICH = /* glsl */ `
     deckkraft = 0.;
     rand = position.xy;
     const float g = ${PHYSIK.schwerkraft.toFixed(5)};
-    const float offen = ${F.belichtungS.toFixed(6)};
 `;
 
 // Drei ineinanderliegende, periodische Volumen. Nur an ihren ausgeblendeten
 // Rändern folgen sie der Kamera, im Innern zählt der integrierte Windweg.
 const FALL = /* glsl */ `
+    const float offen = ${F.strichBelichtungS.toFixed(6)};
     float innen = aBahn.x, aussen = aBahn.y;
     float anteil = smoothstep(aOrt.w - .05, aOrt.w, dichte);
     if (anteil <= 0.) return;
@@ -84,10 +84,10 @@ const FALL = /* glsl */ `
     if (kopf.y <= dachHoehe(kopf) || ende.y <= dachHoehe(ende)) return;
     // In der Ferne fasst ein Strich ein Bündel zu einem durchscheinenden Schleier zusammen.
     float fern = smoothstep(7., 35., r);
-    float alpha = mix(.13, .43, smoothstep(1., 5., r)) * mix(1., .42, fern);
+    float alpha = mix(.13, ${F.strichDeckkraft.toFixed(5)}, smoothstep(1., 5., r)) * mix(1., .42, fern);
     // Setzung: Bündel und Streukreis der Optik zusammen in m, mit
     // schmalerem Kern vorn und geringerem Kontrast kleiner Tropfen.
-    float breite = aBahn.w + .002 + fern * .016;
+    float breite = aBahn.w + ${F.streukreisM.toFixed(6)} + fern * .016;
     strich(ende, kopf, breite, alpha * anteil * ring * menge);
   }
 `;
@@ -95,6 +95,7 @@ const FALL = /* glsl */ `
 // Der Nahbereich hat eigene, am Aufschlag verankerte Stichproben. Eine
 // Traufe (negative Startzeit) zeigt nur das erste Stück des freien Falls.
 const SPRITZER = /* glsl */ `
+    const float offen = ${F.belichtungS.toFixed(6)};
     vec3 p = aOrt.xyz;
     if (aOrt.w < 0.) {
       float nah = (1. - smoothstep(16., 28., distance(p, cameraPosition)))
@@ -147,8 +148,11 @@ export function baueRegen(feld: HoehenFeld, schutz: Regenschutz) {
         void main() {
           float weich = (1. - smoothstep(.08, 1., abs(rand.x))) *
             (1. - smoothstep(.48, 1., abs(rand.y * 2. - 1.)));
-          // Helles Himmelslicht im Tropfen (Zenit, CIE wie regenlicht).
-          gl_FragColor = vec4(farbe * (9. / 7.), deckkraft * weich);
+          // Freier Regen streut Licht aus vielen Richtungen. CIE wie regenlicht,
+          // Mittel über den Raumwinkel: <sin(h)> = 1/2, L = (6/7) E/π.
+          // Die Alphamischung hebt ihn vor dunklem Grund stärker ab.
+          // Spritzer und Traufen behalten den Glanz aus dem Zenit.
+          gl_FragColor = vec4(farbe * (${bahn === FALL ? '6.' : '9.'} / 7.), deckkraft * weich);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
