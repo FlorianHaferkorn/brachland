@@ -1225,3 +1225,201 @@ for (const rechts of [false,true]) {
   assert.ok(ruhe.length>=30 && ruhe.every(t=>!t.tempo && Math.max(...t.speed)<1),'Nachrücken im Stand');
   assert.ok(wende.some(t=>t.clip==='Kim_Links' || t.clip==='Kim_Rechts') && wende[239].p.z>wende[238].p.z);
 }
+
+// Runde 9 · Erst nach der letzten Griffkorrektur zählen Gelenkwege.
+// Wie in der Szene läuft die Videobank vor den gleichnamigen Grundclips.
+import { Kimodosprung } from '../src/spieler/kimodosprung.js';
+import { Kimodowaffe, Kimodowechsel, kimodoDauer } from '../src/spieler/kimodowaffe.js';
+import { meldeLuft, neueLuft, luftBild, luftClip } from '../src/figur/sprung.js';
+import { sprungweg } from '../src/spieler/tempo.js';
+import { baueGriff, GREIFT } from '../src/kampf/griff.js';
+import { legeAnHeldHand, gleiteAmStiel } from '../src/kampf/waffenhand.js';
+import { feinePfad } from '../src/kampf/waffenfein.js';
+import { loeseBlock, ruesteAus, setzeBlockAn, setzeSchlagAn, WAFFEN, type WaffenArt } from '../src/kampf/echtzeit.js';
+
+const knoten = ['hand_l','hand_r','foot_l','foot_r','calf_l','calf_r','lowerarm_l','lowerarm_r','Head','spine_03',
+  'ball_l','ball_r','thigh_l','thigh_r','upperarm_l','upperarm_r'];
+const ort9 = (n:string)=>kn(n).getWorldPosition(new T.Vector3());
+import { leseClipmarken } from '../src/figur/clipmarken.js';
+const anschluss = leseClipmarken(marken);
+const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?:T.Object3D, leicht=false) => {
+  gruppe.position.set(0,0,0); gruppe.rotation.y=0; neigung.rotation.set(0,0,0); figur.position.y=0;
+  const mixer = new T.AnimationMixer(figur);
+  const bank = (n:string)=>mixer.clipAction(video.find(c=>c.name===n) ?? clip(n));
+  const k = new Kimodoschritt(), v = { x:0, z:0 };
+  const fein = new Koerperfein(figur,RIG_MENSCH,mess[0].tief), tr = new PosenTraegheit(sammleKnochen(figur));
+  const sohle = baueSohlenkontakt(figur,true)!;
+  const eich = bank(FIGUR.wenden.stand).play(); mixer.update(0); fein.eicheHuefte(); eich.stop();
+  const stand = new Kimodostand(figur,mixer,clip(STANDCLIP),sohle.knoechelhoehe);
+  const sprung = new Kimodosprung(figur,sohle), luft = neueLuft();
+  const last = new Kimodowaffe(figur), wechsel = new Kimodowechsel(figur);
+  const haende = ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand));
+  const s = neuerKaempfer('Test',SPIELERIN,0,0), welt = {spielerin:s,gegner:[],ziel:null};
+  const halter = new T.Group();
+  if (modell) halter.add(modell);
+  legeAnHeldHand(halter); kn('hand_r').add(halter);
+  const griff = waffe && baueGriff(figur,halter,waffe,'w-waldlaeufer-fein+mass');
+  if (waffe) { assert.ok(griff); ruesteAus(s,waffe); }
+  let a:T.AnimationAction|undefined, art:Bewegungsart='stand', vy=0, phase=0;
+  let vorher:T.Vector3[]=[];
+  const reihe = [];
+  for(let i=-anlauf-45;i<(waffe ? 180 : 165);i++) {
+    sprung.loese(); wechsel.loese(); griff?.loese();
+    if (waffe && i===0) { assert.ok(setzeBlockAn(s)); assert.equal(s.phase,'block'); assert.equal(s.zeit,0); }
+    if (waffe && i===32) loeseBlock(s);
+    if (waffe && i===65 && (leicht || waffe==='klinge')) assert.ok(setzeSchlagAn(s,leicht?WAFFEN[waffe].schlag:WAFFEN.klinge.schwer));
+    if (waffe) simuliere(welt,dt);
+    const frei = s.phase==='bereit', ab = !waffe && i===0;
+    const soll = i>=-anlauf && i<(waffe ? 0 : 48) && anlauf ? anlauf>200 ? RENNEN : GEHEN : 0;
+    const bahn = frei && !ab && !luft.inLuft && !!(soll || v.z);
+    if (bahn) k.lenke(v,0,-soll,dt,false,false);
+    else v.z=-soll;
+    gruppe.position.z+=v.z*dt;
+    const tempo=Math.abs(v.z);
+    if (ab) vy=BEWEGUNG.sprung.kimodo;
+    if (ab || luft.inLuft) {
+      const vor=vy; vy-=SCHWERKRAFT*dt;
+      gruppe.position.y=Math.max(0,gruppe.position.y+sprungweg(vor,vy,dt));
+    }
+    meldeLuft(luft,gruppe.position.y>0,ab,dt);
+    const ballen=luft.inLuft ? 0 : sprung.landeballen;
+    if (!bahn && ballen && tempo) k.folgeWeg(dt,0);
+    const probe=k.pose(bank,bahn || !!(ballen && tempo),tempo,0,bahn && !soll,phase,sprint,stand,dt,ballen);
+    const bild=luftBild(luft,clip(FIGUR.sprung.clipAb).duration,FIGUR.sprung);
+    const halt=stand.schritt(dt,frei && !probe && !bild,k.sprintAnteil,1,!!waffe);
+    if (halt) k.merkeStand(stand.zeit);
+    const neu:Bewegungsart = bild?'luft':probe?'gang':halt?'stand':s.phase==='block'?'block':'hieb';
+    const ziel = probe ?? halt ?? bank(bild ? luftClip(bild,FIGUR.sprung) : neu==='block' ? deckung : s.schlag.clip!);
+    if (a!==ziel) {
+      tr.wechsel(kimodoDauer(art,neu,uebergangsDauer(art,neu,FIGUR.uebergang),!!probe));
+      mixer.stopAllAction(); a=ziel.reset().play();
+      if (neu==='block' || bild==='ab') { a.setLoop(T.LoopOnce,1); a.clampWhenFinished=true; }
+    }
+    art=neu;
+    const erholung=!leicht && s.phase==='erholung' ? s.zeit : undefined;
+    if (probe || halt) {
+      a.timeScale=0; a.time=probe ? Math.min(k.zeit,a.getClip().duration-1e-7) : stand.zeit;
+      a.weight=1-k.sprintAnteil;
+      if (probe) phase=(phase+gangStufen(tempo,gaenge,g).rate*dt)%1;
+      if (k.clip==='Kim_Lauf') {
+        const schnell = bank('Kim_Sprint').play();
+        schnell.timeScale=0; schnell.time=a.time; schnell.weight=k.sprintAnteil;
+      }
+    } else if (s.phase==='vorlauf'||s.phase==='aktiv'||s.phase==='erholung') {
+      a.timeScale=0;
+      a.time=hiebClipzeit(s.phase,s.zeit,s.schlag,{...s.schlag.hieb!,...anschluss.get(s.schlag.clip!),
+        dauer:a.getClip().duration},false,KOMBO_AB);
+      if (!leicht) {
+        const anteil=last.auslauf(erholung??0);
+        a.weight=1-anteil; stand.bereit.play().weight=anteil;
+        stand.bereit.timeScale=0; stand.bereit.time=stand.zeit;
+      }
+    } else a.timeScale=art==='block'?2:1;
+    mixer.update(dt); tr.nachMixer(dt);
+    if (halt) sohle.liesSchritt();
+    const e={ kimodo:probe?k:undefined,knoechelhoehe:probe?sohle.knoechelhoehe:undefined,
+      standAtem:halt?stand.hub:undefined,gier:probe?k.blick:0, tempo,rennen:RENNEN,sanfteBahn:bahn && !!probe,
+      straff:frei?0:art==='block'?.5:1,fokus:null,steht:!!halt,standAbstand:halt?0:undefined,hoeheAn:boden,
+      fuesse:true,halten:!bild,hang:frei,staerke:1,weite:probe?k.weite:1 };
+    const lage=fein.schritt(dt,e);
+    gruppe.rotation.y=lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen);
+    fein.knochen(dt,e);
+    if(halt) sohle.setze(boden,dt,true,false,FIGUR.fuss.hang.becken); else sohle.loeseStand();
+    haende.forEach(h=>h.schritt(dt,!waffe && !bild ? FIGUR.kimodo.lauf.haltung.hand : 0));
+    sprung.schritt(dt,luft,tempo,lage.huefte,frei,boden);
+    last.schritt(dt,frei || erholung!==undefined ? waffe:undefined,halter,lage.huefte,!!probe,boden,erholung,k.sprintAnteil);
+    tr.ende();
+    if (waffe==='axt') gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
+    const links=griff?.schritt();
+    wechsel.schritt(dt,art,waffe,s.phase==='aktiv',bahn && !soll);
+    sprung.ausgleich();
+    const p=ort9('pelvis'), rel=knoten.map(n=>ort9(n).sub(p));
+    const weg=rel.map((v,j)=>v.distanceTo(vorher[j]??v));
+    vorher=rel;
+    const richtung=new T.Vector3(0,-1,0).applyQuaternion(halter.getWorldQuaternion(new T.Quaternion()));
+    const spitze=halter.localToWorld(new T.Vector3(0,waffe==='speer'?-1.81:waffe==='axt'?-.35:-.765,0));
+    const lauf=!!probe && tempo>=(anlauf>200?RENNEN:GEHEN)-1e-6;
+    const tief=waffe && (lauf || halt) ? new T.Box3().setFromObject(halter,true).min.y : Infinity;
+    // Dasselbe Massenmodell wie in der Standprobe, hier nach den
+    // letzten Korrekturen und mit dem tatsächlichen Weg in der Welt.
+    let lot=p.y*.25+ort9('neck_01').y*.25+ort9('Head').y*.08;
+    for (const j of [0,1]) lot+=.015*rel[14+j].y+.025*rel[6+j].y+.01*rel[j].y+
+      .05*rel[12+j].y+.0725*rel[4+j].y+.03*rel[2+j].y+.0075*rel[10+j].y+.21*p.y;
+    reihe.push({i,art,rel,p,lot,weg,phase:s.phase,erholung,richtung,spitze,tief,lauf,links,
+      ballen:sprung.landeballen,kontakt:k.kontakt,sohle:!waffe?spalt(boden):[]});
+  }
+  wechsel.loese(); griff?.weg(); kn('hand_r').remove(halter); mixer.stopAllAction();
+  return reihe;
+};
+type Folge9 = ReturnType<typeof folge9>;
+const spanne9 = (reihe:Folge9,j:number)=>Math.max(...reihe.map(a=>Math.max(...reihe.map(b=>a.rel[j].distanceTo(b.rel[j])))));
+function grenze9(reihe:Folge9) {
+  const max=reihe.reduce((a,b)=>Math.max(...a.weg)>Math.max(...b.weg)?a:b);
+  const wert=Math.max(...max.weg);
+  console.log('Größter Schritt cm',runde(wert*100),max.i,knoten[max.weg.indexOf(wert)]);
+  assert.ok(wert<=.120001);
+}
+for (const anlauf of [0,72,120,139,220]) {
+  const reihe=folge9(anlauf), flug=reihe.filter(b=>b.art==='luft');
+  assert.equal(flug.length,39);
+  const landung=reihe.find(b=>b.i===39)!;
+  const vorher=reihe.find(b=>b.i===-1)!, hub=Math.max(...flug.map(b=>b.lot))-vorher.lot;
+  const wege=[0,1,2,3].map(j=>runde(spanne9(flug,j)*100));
+  console.log('Sprung',anlauf,'Hände und Füße cm',wege,'Hub cm',runde(100*hub),'Landeballen',flug[0].ballen);
+  assert.ok(wege[0]>35 && wege[1]>35 && wege[2]>15 && wege[3]>15);
+  assert.ok(Math.abs(hub-(anlauf?.522:.404))<.002);
+  for (let i=anlauf?1:6;i<flug.length-1;i++) {
+    // Der Vorfuß kann vor dem Spielanker aufsetzen. Bis dorthin
+    // folgt der Massenschwerpunkt dem freien Wurf, auch im Scheitel.
+    if (Math.min(...flug[i+1].sohle)<.001) break;
+    const a=(flug[i+1].lot-2*flug[i].lot+flug[i-1].lot)/dt**2;
+    assert.ok(Math.abs(a+9.81)<.01, 'Schwerpunktbeschleunigung '+a);
+  }
+  if (anlauf) {
+    const j=flug[0].ballen===2 ? 0 : 1;
+    assert.ok(flug[0].ballen && vorher.sohle[j]>vorher.sohle[1-j]);
+    assert.ok(landung.sohle[j]<.002 && landung.sohle[1-j]>.025 && landung.art==='gang');
+    assert.ok(flug[18].rel[4+j].z<flug[18].rel[5-j].z-.15,'Schwungknie vorn');
+  } else {
+    assert.ok(flug.slice(0,5).every(b=>b.sohle.every(h=>Math.abs(h)<.002)));
+    assert.ok(flug[6].sohle.every(h=>h>.03) && landung.sohle.every(h=>Math.abs(h)<.002));
+    assert.ok(reihe.find(b=>b.i===45)!.p.y<landung.p.y-.06,'Abfangen in den Knien');
+  }
+  grenze9(reihe.filter(b=>b.i>=0));
+}
+const handweg = new Map<WaffenArt, number[]>();
+for (const art of ['klinge','axt','speer'] as const) {
+  const wege:number[]=[];
+  handweg.set(art,wege);
+  const modell=(await lader.parseAsync(Uint8Array.from(readFileSync('public'+feinePfad(art,0))).buffer,'')).scene;
+  for (const deckung of art==='klinge' ? ['Klinge_Parade_Tief','Klinge_Parade_Rechts'] :
+      [art==='axt'?'Axt_Block':'Speer_Block']) {
+    const leicht=folge9(0,art,deckung,modell,true);
+    assert.ok(leicht.some(b=>b.phase==='aktiv') && leicht.at(-1)!.art==='stand');
+    grenze9(leicht.filter(b=>b.i>=0 && b.phase!=='aktiv'));
+  }
+  for (const anlauf of [155,220]) {
+    const reihe=folge9(anlauf,art,{klinge:'Klinge_Block',axt:'Axt_Block',speer:'Speer_Block'}[art],modell);
+    const lauf=reihe.filter(b=>b.lauf), stand=reihe.filter(b=>b.i>=54 && b.i<65);
+    const links=spanne9(lauf,0), rechts=spanne9(lauf,1);
+    wege.push(rechts);
+    assert.ok(lauf.length>=60 && links>(anlauf>200?.55:.35) && rechts<links*.65 && rechts>.12);
+    assert.ok(lauf.every(b=>b.links===0 && b.tief>.1 && b.spitze.x-b.p.x>.25 && b.richtung.z<-.6));
+    assert.ok(lauf.every(b=>art==='speer' ? Math.abs(b.richtung.y)<.001 : b.richtung.y<-.4));
+    assert.ok(stand.every(b=>b.rel[3].z-b.rel[2].z>.15 && b.tief>.1));
+    const max=(von:number,bis:number)=>runde(100*Math.max(...reihe.filter(b=>b.i>=von&&b.i<bis).flatMap(b=>b.weg)));
+    console.log(art,anlauf,'Hände, Boden, Block an/aus (cm)',runde(100*links),runde(100*rechts),
+      runde(100*Math.min(...lauf.map(b=>b.tief))),max(0,32),max(32,65));
+    if (art==='klinge') {
+      const erholung=reihe.filter(b=>b.erholung!==undefined);
+      assert.ok(erholung.length>=29 && erholung.every(b=>b.spitze.y>0 &&
+        (b.spitze.z<b.p.z || Math.abs(b.spitze.x-b.p.x)>.35)));
+      assert.ok(erholung.at(-1)!.p.y>erholung[0].p.y+.2);
+      assert.ok(reihe.filter(b=>b.phase==='aktiv').length>=8);
+    }
+    grenze9(reihe.filter(b=>b.i>=0 && b.phase!=='aktiv'));
+  }
+}
+for (const j of [0,1]) {
+  assert.ok(handweg.get('axt')![j]<handweg.get('speer')![j] && handweg.get('speer')![j]<handweg.get('klinge')![j]);
+}

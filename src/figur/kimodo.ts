@@ -134,6 +134,15 @@ export class Kimodoschritt {
     this.rollBallen = linksVorn ? 2 : 8;
   }
 
+  /** Im Kampf ohne Ziel und im Aufsetzbild gibt die Szene den Weg
+   * direkt vor. Nur die Clipuhr und die Richtung übernehmen. */
+  folgeWeg(dt: number, richtung: number) {
+    this.dt = dt;
+    this.richtung = richtung;
+    this.ax = this.az = this.gegen = 0;
+    this.bremse = kimodoGrenze(true, false, false);
+  }
+
   /** Vor der Kollision. Kraft und gewünschte Richtung gehören zur selben Eingabe. */
   lenke(lauf: {x: number; z: number}, vx: number, vz: number, dt: number, nass: boolean, lose: boolean) {
     const {x, z} = lauf;
@@ -163,11 +172,11 @@ export class Kimodoschritt {
    * Beim Gegenkurs bleibt die Ausrichtung bis zum Scheitel in der Aufnahme.
    * In genau einem Bild ohne Weg am Scheitel bleibt auch die Pose stehen. */
   pose<T extends Aktion>(bank: (name: Clip) => T | null, frei: boolean, tempo: number, blick: number, bremst: boolean, gangphase = 0,
-    sprint?: { tempo: number; dauer: number }, stand?: {aktion:T; zeit:number}, dt = this.dt) {
+    sprint?: { tempo: number; dauer: number }, stand?: {aktion:T; zeit:number}, dt = this.dt, landeballen = 0) {
     const warCMU = this.cmu;
     this.cmu = false;
     this.sprintAnteil = 0;
-    const ballen = this.rollBallen;
+    const ballen = landeballen || this.rollBallen;
     this.rollBallen = 0;
     // Nach kurzem Antippen reicht der Bremsweg nicht für den
     // Auslaufclip. Seine Endpose anfahren und den freien Fuß einholen.

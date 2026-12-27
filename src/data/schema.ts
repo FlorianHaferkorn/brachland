@@ -1598,6 +1598,18 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    sprung: z.object({
+      abdruck: z.number().positive().max(.1), hub: z.number().positive().max(.04),
+      fangen: sek(.2), landung: sek(.4), anschluss: sek(.25),
+      standTiefe: z.number().positive().max(.25), laufTiefe: z.number().positive().max(.15), warum: z.string().min(1),
+    }).strict().refine(s=>s.fangen>0 && s.fangen<s.anschluss && s.anschluss<s.landung),
+    bereit: z.object({
+      versatz: z.number().positive().max(.2), senken: z.number().positive().max(.08),
+      seit: z.number().positive().max(.45), vor: z.number().positive().max(.3), tief: z.number().positive().max(.55),
+      neigung: z.object({ klinge: grad(65), axt: grad(70), speer: grad(15) }).strict(),
+      halbwert: sek(.1), gegenarm: z.number().positive().max(3), weg: z.number().positive().max(1), wechsel: sek(.3),
+      auslauf: z.number().min(.25).max(.4), grenze: z.number().positive().max(7.2), warum: z.string().min(1),
+    }).strict(),
     antritt: z.object({
       takt: z.number().min(150).max(190), aufschub: sek(.03), hubBeschleunigung: z.number().positive().max(150),
       verzug: sek(.1), bogen: sek(.1),
@@ -2838,6 +2850,8 @@ const Benannt = {
 };
 const Tempo = z.number().positive().max(60);
 export const Bewegung = z.object({
+  sprung: z.object({ standard: Tempo, kimodo: Tempo, ...Benannt }).strict()
+    .refine(s => s.kimodo < s.standard, 'Die Kimodo-Probe senkt den Absprung'),
   stand: z.string(),
   laufen: z.object({
     gehen: Tempo,

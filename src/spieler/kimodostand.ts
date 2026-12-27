@@ -13,7 +13,7 @@ const atem = { ...FIGUR.atem, hubGrad: w.atemGrad, erholung: w.erholung };
 
 /** Eine Sekunde Clipzeit je Wechsel. Das erste und letzte Zehntel
  * beider Wechsel lassen Spielraum für die Unruhe auf dem Standbein. */
-function standclip(figur: T.Object3D, quelle: T.AnimationClip, hoehe: Knoechel) {
+function standclip(figur: T.Object3D, quelle: T.AnimationClip, hoehe: Knoechel, bewaffnet = false) {
   const kn = (name:string) => figur.getObjectByName(name)!;
   const becken = kn('pelvis'), ruecken = kn('spine_01');
   const q = figur.getWorldQuaternion(new T.Quaternion());
@@ -47,7 +47,7 @@ function standclip(figur: T.Object3D, quelle: T.AnimationClip, hoehe: Knoechel) 
       // Lokales −x ist rechts, z oben. Das entlastete Hüftgelenk sinkt,
       // die Wirbelsäule richtet sich über dem versetzten Becken auf.
       becken.position.x = -seit;
-      becken.position.z -= w.senken;
+      becken.position.z -= w.senken + (bewaffnet ? FIGUR.kimodo.bereit.senken : 0);
       stelle(becken,dreh(vor,-kipp).multiply(welt(becken)));
       stelle(ruecken,brust);
       let senken = 0;
@@ -60,6 +60,7 @@ function standclip(figur: T.Object3D, quelle: T.AnimationClip, hoehe: Knoechel) 
         const gier = Math.atan2(spur.dot(quer),spur.dot(vor))/GRAD-seite*w.ausGrad;
         const aus = dreh(hoch,gier);
         const knoechel = ziele[j].setX(seite*w.breite/2);
+        if (bewaffnet) knoechel.z += seite*FIGUR.kimodo.bereit.versatz;
         // Nach dem Verlagern hebt die freie Ferse kurz an. Der Ballen
         // bleibt am Ort, die Zehen behalten ihre Weltlage.
         const ferse = seite!==zielseite ? w.ferseGrad*Math.sin(Math.PI*T.MathUtils.clamp((u-.55)/.3,0,1))**2 : 0;
@@ -86,12 +87,13 @@ function standclip(figur: T.Object3D, quelle: T.AnimationClip, hoehe: Knoechel) 
   } finally {
     for (const s of spuren) s.wert.fromArray(s.alt);
   }
-  return new T.AnimationClip('Kim_Stand',2,spuren.map(({t,werte})=>t.getValueSize()===3 ?
+  return new T.AnimationClip(bewaffnet ? 'Kim_Bereit' : 'Kim_Stand',2,spuren.map(({t,werte})=>t.getValueSize()===3 ?
     new T.VectorKeyframeTrack(t.name,zeiten,werte) : new T.QuaternionKeyframeTrack(t.name,zeiten,werte)));
 }
 
 export class Kimodostand {
   readonly aktion: T.AnimationAction;
+  readonly bereit: T.AnimationAction;
   private saat = FIGUR.kimodo.lauf.haltung.seed;
   private luft = neuerAtem();
   private uhr = 0;
@@ -107,6 +109,7 @@ export class Kimodostand {
 
   constructor(figur:T.Object3D, mixer:T.AnimationMixer, quelle:T.AnimationClip, hoehe:Knoechel) {
     this.aktion = mixer.clipAction(standclip(figur,quelle,hoehe));
+    this.bereit = mixer.clipAction(standclip(figur,quelle,hoehe,true));
   }
 
   private zahl([a,b]:[number,number]) {
@@ -114,7 +117,7 @@ export class Kimodostand {
     return a+(b-a)*this.saat/4294967296;
   }
 
-  schritt(dt:number, frei:boolean, sprint:number, ausdauer=1) {
+  schritt(dt:number, frei:boolean, sprint:number, ausdauer=1, bewaffnet=false) {
     this.hub = atemSchritt(this.luft, Math.max(sprint,1-ausdauer), dt, atem);
     if (!frei) { this.uhr = 0; return; }
     this.uhr += dt;
@@ -135,6 +138,6 @@ export class Kimodostand {
     const rand = w.schwanken/(w.versatz+w.schwanken);
     const t = T.MathUtils.smootherstep(this.uhr,this.beginn,this.beginn+this.dauer);
     this.zeit = Number(this.rechts)+rand/2+t*(1-rand)+drift*rand/2*(this.rechts?-1:1);
-    return this.aktion;
+    return bewaffnet ? this.bereit : this.aktion;
   }
 }

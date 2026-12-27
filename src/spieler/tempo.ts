@@ -90,7 +90,17 @@ export function bremseUmkreisen(dx: number, dz: number, zumX: number, zumZ: numb
 
 /** Schwerkraft in m/s² und Absprunggeschwindigkeit in m/s. */
 export const SCHWERKRAFT = 9.81;
-export const ABSPRUNG = 5.4;
+export function absprungAusAdresse(suche: string): number {
+  const s = BEWEGUNG.sprung;
+  return new URLSearchParams(suche).get('kimodo') === '1' ? s.kimodo : s.standard;
+}
+export const ABSPRUNG = absprungAusAdresse(typeof location === 'undefined' ? '' : location.search);
+
+/** D1339 · Höhenänderung beim freien Wurf, m. Die mittlere Steigrate
+ * über dt ist bei konstanter Schwerkraft exakt, auch über den Scheitel. */
+export function sprungweg(vorher: number, nachher: number, dt: number): number {
+  return (vorher + nachher) * .5 * dt;
+}
 
 /** Scheitelhöhe eines Sprungs in Metern: v² / 2g. */
 export const SPRUNGHOEHE = (ABSPRUNG * ABSPRUNG) / (2 * SCHWERKRAFT);

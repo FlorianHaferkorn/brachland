@@ -15,8 +15,10 @@ import {
   FALL_MAX, begrenzeFall, bodenkontakt, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, koerperFolge,
   neueKaelte, type Kaelte,
 } from '../src/spieler/bewegung.js';
-import { ABSPRUNG, BEWEGUNG, GEHEN, KLETTERN_TEMPO, RENNEN, SCHWERKRAFT, SPRUNGHOEHE, bremseUmkreisen, lenkeSprint, renntempoAusAdresse } from '../src/spieler/tempo.js';
-import { GLEIT_SINKEN, GLEIT_TEMPO } from '../src/spieler/gleiten.js';
+import { ABSPRUNG, absprungAusAdresse, sprungweg, BEWEGUNG, GEHEN, KLETTERN_TEMPO, RENNEN, SCHWERKRAFT, SPRUNGHOEHE, bremseUmkreisen, lenkeSprint, renntempoAusAdresse } from '../src/spieler/tempo.js';
+import { neueAusdauer, verbrauche, SPRUNG_KOSTEN } from '../src/spieler/ausdauer.js';
+import { baueKollision } from '../src/spieler/kollision.js';
+import { gleitSchritt, neuerFall, GLEIT_SINKEN, GLEIT_TEMPO } from '../src/spieler/gleiten.js';
 import { REITEN_GEHEN, REITEN_RENNEN } from '../src/spiel/reiten.js';
 import { Bewegung } from '../src/data/schema.js';
 
@@ -30,6 +32,47 @@ function pruefe(was: string, bedingung: boolean, notiz = '') {
 const aus = (meter: number) => Math.sqrt(2 * SCHWERKRAFT * meter);
 
 console.log('Bewegung — Fall, Kälte, Tempi (D412)\n');
+
+// D1339 · Wie in der Szene ab dem Eingabebild bis zum ersten Bodenschnitt.
+const absprung = absprungAusAdresse('?kimodo=1');
+pruefe('Nur kimodo=1 wählt 3,2 m/s', absprung === 3.2 && ABSPRUNG === 5.4 &&
+  ['', '?kimodo=0', '?kimodo=ja', '?lebendig=1'].every(s => absprungAusAdresse(s) === 5.4));
+pruefe('Absprung braucht einen positiven Wert und Begründung',
+  [0, -1, 5.4].every(kimodo => !Bewegung.safeParse({...BEWEGUNG,sprung:{...BEWEGUNG.sprung,kimodo}}).success)
+  && !Bewegung.safeParse({...BEWEGUNG,sprung:{...BEWEGUNG.sprung,warum:''}}).success);
+for (const hz of [30,60,120]) {
+  let y=0, v=absprung, hub=0, i=0, fehler=0;
+  do {
+    const vorher=v;
+    v=begrenzeFall(v-SCHWERKRAFT/hz);
+    y+=sprungweg(vorher,v,1/hz);
+    const t=++i/hz;
+    fehler=Math.max(fehler,Math.abs(y-(3.2*t-9.81*t*t/2)));
+    hub=Math.max(hub,y);
+  } while (y>0 && i<hz);
+  pruefe(`Kimodo-Wurfparabel bei ${hz} Hz ab Tastendruck`,fehler<1e-10 && Math.abs(hub-.522)<.002
+    && i===Math.ceil(2*3.2/9.81*hz) && fallschaden(-v)===0, `${hub.toFixed(4)} m, Bild ${i}`);
+}
+
+pruefe('Der Sprung kostet weiterhin 12 Punkte', verbrauche(neueAusdauer(),SPRUNG_KOSTEN).wert===88);
+// Ein Profil bis zum ersten Gleitbild, wie in der Szene vor dem
+// Höhenfortschritt. Der Boden muss tiefer liegen als diese Stelle.
+for (const kimodo of [false,true]) {
+  let y=0, steigen=kimodo?absprung:ABSPRUNG, fall=neuerFall(0);
+  for (let i=0;i<120;i++) {
+    const g=gleitSchritt(fall,{ y,steigen,amBoden:i===0,gesperrt:false,frei:true,falten:false });
+    if (g.gleitet) break;
+    fall=g.fall;
+    const vorher=steigen;
+    steigen=begrenzeFall(steigen-SCHWERKRAFT/60);
+    y+=kimodo?sprungweg(vorher,steigen,1/60):steigen/60;
+  }
+  pruefe('Gleiter bei 60 Hz, Kimodo '+kimodo, Math.abs(y+(kimodo?2.543:1.629))<.001);
+  const spitze=fall.scheitel;
+  const frei=(hoehe:number)=>baueKollision([],undefined,0,0,[],false,[[0,0,hoehe]]).schiebeRaus(.1,0,spitze)[0]===.1;
+  pruefe('Stufe 0,85 m, Mauer 1,41 m, Mauer 1,90 m, Kimodo '+kimodo,
+    frei(.85) && frei(1.41)===!kimodo && !frei(1.90));
+}
 
 // D623: Der Zeitpunkt des letzten Bilds vor der Landung darf den Aufprall nicht verschlucken.
 pruefe('Schritttoleranz gilt nur bei ruhender Höhenachse',
