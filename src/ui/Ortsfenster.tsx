@@ -15,6 +15,7 @@
 import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { useRef, type Ref } from 'react';
 import type { Ort, Auftrag } from '../data/schema.js';
+import { AUSRUESTUNG_AN } from '../spiel/region.js';
 import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
@@ -106,7 +107,8 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
             {(['klinge', 'axt', 'speer'] as const).filter(w => !fehlt?.includes(w)).map(w => {
               const a = angebot(w, waffenStufen[w] ?? 0);
               const kann = !!waehleAngebot(w, waffenStufen[w] ?? 0, beutel);
-              const preis = [a, materialangebot(w, waffenStufen[w] ?? 0)].flatMap(x => x ? [Object.entries(x.preis)
+              const material = materialangebot(w, waffenStufen[w] ?? 0);
+              const preis = (AUSRUESTUNG_AN ? [material] : [a, material]).flatMap(x => x ? [Object.entries(x.preis)
                 .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n} (${beutel[g] ?? 0})`).join(', ')] : []).join(' oder ');
               return (
                 <button key={w} disabled={!kann} onClick={() => onSchmiede(w)} style={{

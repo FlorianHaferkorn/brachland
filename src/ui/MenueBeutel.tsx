@@ -1,4 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
+import type { Kleidernaesse } from '../spiel/kleidung.js';
+import { AUSRUESTUNG_AN } from '../spiel/region.js';
 import type { Gegenstand } from '../data/schema.js';
 import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
 
@@ -27,21 +29,25 @@ const FUNDTEXTE: Readonly<Record<string, string>> = {
 
 export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: string } {
   const w = g.wirkung;
-  const schmiede = ' Auch bei der Schmiedin für Waffenaufwertungen.';
+  const schmiede = AUSRUESTUNG_AN ? ' Bei der Schmiedin auch für die Fassung des Wasserfunkens.' : ' Auch bei der Schmiedin für Waffenaufwertungen.';
   switch (w.art) {
     case 'heilung': return {
       wirkung: `Heilt bis zu ${prozent(w.anteil)} des vollen Lebens.`,
       kontext: 'Für Sie, außerhalb des Kampfs.' + (g.id === 'kraeutersud' ? ' Ist die Sudflasche leer, trinken Sie ihn auch im Kampf.' : g.id === 'harzverband' ? schmiede : ''),
     };
     case 'wiederbelebung': return g.id === 'herzfunke'
-      ? { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' }
+      ? AUSRUESTUNG_AN ? { wirkung: 'Für die Schmiedestufen brauchen Sie jetzt Material.' }
+        : { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' }
       : { wirkung: 'Rückholmittel.' };
     case 'reinigung': return {
       wirkung: 'Verdrängt den Befall.',
       kontext: g.id === 'reinkultur' ? 'Voraussetzung für den Markengriff an Verhärteten.' : undefined,
     };
     // Fanghilfen und Fokus wirkten nur im Rundenkampf (D1363, G-205).
-    case 'fanghilfe': case 'fokus': return { wirkung: 'Zurzeit ohne Verwendung.' };
+    case 'fanghilfe': case 'fokus':
+      if (AUSRUESTUNG_AN && g.id === 'koeder') return { wirkung: 'Beim Wirt gegen Zunder eintauschen.' };
+      if (AUSRUESTUNG_AN && g.id === 'zunder') return { wirkung: 'Die Magd macht daraus einen Harzverband, wenn sie das Rezept kennt.' };
+      return { wirkung: 'Zurzeit ohne Verwendung.' };
     case 'komponente': return { wirkung: 'Teil eines Reinkultursatzes.', kontext: 'Am zugehörigen Regentenort' };
     // Stufe 4 (Kernschlacke) nimmt die Schmiedin noch nicht.
     case 'material': return w.stufe < 4
@@ -50,10 +56,31 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       if (g.id === 'tauchzeug') return { wirkung: WERKZEUG[w.faehigkeit], kontext: 'In der Welt durch Besitz verfügbar' };
       if (g.id === 'gleiter') return { wirkung: WERKZEUG[w.faehigkeit], kontext: 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.' };
       return { wirkung: `Werkzeug · ${WERKZEUG[w.faehigkeit]}` };
-    case 'marke': return { wirkung: 'Fund zur Marke.' };
+    case 'marke': return { wirkung: AUSRUESTUNG_AN ? `Im Beutel +${w.laeuterung} Läuterung je Siegel.` : 'Fund zur Marke.' };
     case 'zutat': return { wirkung: `Rohstoff · ${ZUTAT[w.fuer]}` };
     case 'erfahrung': return { wirkung: 'Aufzeichnung im Feldbuch.' };
     case 'zeug': {
+      if (AUSRUESTUNG_AN && w.stoff) {
+        const { schritt, rascheln, geruch, kaelte, wasserKg } = w.stoff;
+        const zeilen: string[] = [];
+        const anteil = (name: string, a = 0) => {
+          if (a) zeilen.push(`${name} ${a > 0 ? '+' : ''}${prozent(a)}`);
+        };
+        anteil('Schaden erlitten', w.werte.schadenErlitten);
+        anteil('Erholung', w.werte.ausdauerErholung);
+        if (w.werte.verwundbarImGriff) {
+          const punkte = 100 * w.werte.verwundbarImGriff;
+          zeilen.push(`Schadenszuschlag im Griff ${punkte > 0 ? '+' : ''}${zahlenFormat.format(punkte)} Prozentpunkte`);
+        }
+        anteil('Ladebedarf mit Kernfunken', w.werte.funkeLadezeit);
+        anteil('Sichtweite der Tiere', w.werte.bemerktAbstand);
+        anteil('Hörweite im Gras', rascheln - 1);
+        anteil('Witterung des Wolfs', geruch - 1);
+        anteil('Tempo zu Fuß außerhalb des Kampfs', schritt - 1);
+        anteil('Auskühlung beim Schwimmen', kaelte - 1);
+        zeilen.push(`Nass bis zu ${gewichtFormat.format(wasserKg)} schwerer`);
+        return { wirkung: zeilen.join(' · '), kontext: 'Auch im Beutel zählt das Gewicht.' };
+      }
       const werte = Object.entries(w.werte).flatMap(([id, wert]) =>
         ZEUGWERTE[id] ? [`${ZEUGWERTE[id]} ${wert > 0 ? '+' : ''}${prozent(wert)}`] : []);
       return { wirkung: werte.join(' · ') || 'Kleidungsstück', kontext: 'Entwurfswerte · Auswahl zur Ansicht' };
@@ -108,7 +135,7 @@ export interface Krautgriff { lage: (id: string) => 'geht' | 'drin' | 'belegt' |
 const KRAUTWORT = { geht: 'In die Flasche geben', drin: 'Ist in der Flasche', belegt: 'Kein Platz mehr für ein Kraut', angetrunken: 'Erst nach der nächsten Rast', fehlt: '' };
 
 /** D906: Kleidung an- und ausziehen, `?kleidung=1`. */
-export interface Kleidungsgriff { getragen?: string; tragbar: (id: string) => boolean; ziehe: (id: string) => void }
+export interface Kleidungsgriff { naesse?: Kleidernaesse; getragen?: string; tragbar: (id: string) => boolean; ziehe: (id: string) => void }
 
 export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmittel, kleidung, kraut }: {
   beutel: Readonly<Record<string, number>>;
@@ -177,6 +204,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
 
   if (!aktiv) return <div ref={liste} tabIndex={-1}>Der Beutel ist leer.</div>;
   const info = gegenstandsinfo(aktiv.g);
+  const stoff = AUSRUESTUNG_AN && aktiv.g.wirkung.art === 'zeug' && aktiv.g.wirkung.stoff;
   const krautlage = kraut?.lage(aktiv.g.id);
   return (
     <div className="feldbuch-beutel">
@@ -192,7 +220,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
               onAuswahl(g.id);
             }}
             className="feldbuch-gegenstand">
-            <span>{g.name}</span><span>×{n}</span>
+            <span>{g.name}</span><span>{AUSRUESTUNG_AN && kleidung?.getragen === g.id ? 'Angelegt' : `×${n}`}</span>
           </button>
         ))}
       </div>
@@ -202,8 +230,11 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
           : <dl className="feldbuch-bestand">
             <div><dt>Vorrat</dt><dd>{zahlenFormat.format(aktiv.n)}</dd></div>
             {aktiv.g.gewicht !== undefined && (
-              <div><dt>Pro Stück</dt><dd>{gewichtFormat.format(aktiv.g.gewicht)}</dd></div>
+              <div><dt>{stoff ? 'Trocken' : 'Pro Stück'}</dt><dd>{gewichtFormat.format(aktiv.g.gewicht)}</dd></div>
             )}
+            {stoff && kleidung?.naesse && <div><dt>Jetzt</dt><dd>
+              {gewichtFormat.format((aktiv.g.gewicht ?? 0) + kleidung.naesse.wasserKg(stoff))}
+            </dd></div>}
           </dl>}
       </div>
       <section ref={detail} id={titelId} aria-label="Ausgewählter Gegenstand" data-menue-leseziel="" data-menue-scrollziel="detail" tabIndex={0}
@@ -212,7 +243,9 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
         <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
         <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>
         {info.kontext && <p className="feldbuch-kontext">
-          {kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : info.kontext}</p>}
+          {AUSRUESTUNG_AN && kleidung?.tragbar(aktiv.g.id)
+            ? `${kleidung.getragen ? 'Angelegt · ' + gegenstaende.get(kleidung.getragen)?.name : 'Ein Platz frei.'} ${info.kontext}`
+            : kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : info.kontext}</p>}
         {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
           <button type="button" className="brach-knopf haupt" style={{ marginTop: 8 }} disabled={heilmittel.leben >= 1} onClick={() => heilmittel.nimm(aktiv.g.id)}>
             {heilmittel.leben >= 1 ? 'Sie sind unverletzt' : `Selbst nehmen · Leben ${Math.round(heilmittel.leben * 100)} %`}

@@ -1009,6 +1009,20 @@ export const LernbogenDaten = z.object({
 
 // ------------------------------------------------------------ Gegenstände
 
+/** D1576–D1580. Faktoren gegenüber dem Grundzeug, Wasser als zusätzliche Masse. */
+export const Stoff = z.object({
+  fundort: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  schritt: z.number().positive().max(1),
+  rascheln: z.number().positive().max(3),
+  geruch: z.number().positive().max(3),
+  kaelte: z.number().positive().max(2),
+  wasserKg: z.number().positive().max(5),
+  saugenS: z.number().positive(),
+  trocknenS: z.number().positive(),
+  quelle: z.string().min(1),
+}).strict();
+export type Stoff = z.infer<typeof Stoff>;
+
 /**
  * Was ein Gegenstand tut.
  *
@@ -1048,7 +1062,7 @@ export const GegenstandWirkung = z.discriminatedUnion('art', [
   /** D400: Einsicht — Erfahrung aus Aufträgen, Linien und Orten, nie aus Kämpfen. Wird für Techniken ausgegeben. */
   z.object({ art: z.literal('erfahrung'), punkte: z.number().int().min(1).max(3) }),
   /** Kleidung, **ein** Platz. Seitwärts statt aufwärts: jedes Stück hat einen Preis. Werte sind Entwurf. */
-  z.object({ art: z.literal('zeug'), werte: z.record(z.string(), z.number()) }),
+  z.object({ art: z.literal('zeug'), werte: z.record(z.string(), z.number().gt(-1)), stoff: Stoff.optional() }),
   /** Fundwaffe: schaltet eine Waffe aus `content/waffen/` frei, ändert keinen Kampfwert. */
   z.object({ art: z.literal('waffe'), waffe: z.enum(['klinge', 'axt', 'speer']) }),
   /** Wissen mit Nutzen: Rezept, Karte, Schrift. `schaltet` nennt, was es öffnet (Tausch, Anzeige). */
@@ -1061,6 +1075,7 @@ export const Gegenstand = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string(),
   wirkung: GegenstandWirkung,
+  nurAusruestung: z.literal(true).optional(),
   /** Im Kampf benutzbar? Manches wirkt nur draußen. */
   imKampf: z.boolean().default(true),
   /** Wie häufig er als Beute nach einem Sieg anfällt, 0…1. */
@@ -1074,7 +1089,9 @@ export const Gegenstand = z.object({
   traglast: z.number().int().min(1).max(99).optional(),
   /** D398: Gewicht eines Stücks in Kilogramm — Herleitung in Gegenstände-und-Aufwertung v1 §11. */
   gewicht: z.number().min(0).max(30).optional(),
-}).refine(g => !(g.einmalig && g.liegtBeiTod), 'Einmaliges geht beim Tod nicht verloren')
+}).refine(g => g.wirkung.art !== 'zeug' || !g.wirkung.stoff || (g.gewicht ?? 0) > 0,
+  'Tragbarer Stoff braucht eine Trockenmasse')
+  .refine(g => !(g.einmalig && g.liegtBeiTod), 'Einmaliges geht beim Tod nicht verloren')
   .refine(g => !['werkzeug', 'zeug', 'waffe', 'wissen', 'zugang'].includes(g.wirkung.art) || g.einmalig,
     'Werkzeug, Zeug, Fundwaffe, Wissen und Zugang sind einmalig')
   .refine(g => ['heilung', 'wiederbelebung', 'reinigung', 'fanghilfe', 'fokus'].includes(g.wirkung.art) || !g.imKampf,
@@ -1215,6 +1232,7 @@ export const Oekonomie = z.object({
     /** Plätze für Beigaben in der Flasche (eine Technik kann einen zweiten öffnen). */
     beigabePlaetze: z.number().int().min(1).max(2),
   }),
+  wasserfunke: z.object({ bei: Kennung, nach: Kennung, preis: Preis, name: z.string().min(1), erstsatz: z.string().min(1) }),
   /** D912: Wo Axt und Speer herkommen (`src/spiel/fundwaffen.ts`): liegen an einem Ort oder sind Lohn eines Auftrags. */
   fundwaffen: z.object({ aufhebenM: z.number().min(1).max(10), waffen: z.array(z.object({ waffe: z.enum(['axt', 'speer']), gegenstand: Kennung,
     region: Kennung.optional(), ort: z.tuple([z.number(), z.number()]).optional(), auftrag: Kennung.optional() })

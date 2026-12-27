@@ -58,7 +58,7 @@ import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
 import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
-import { GEGNERSINN, KAMPFPROBE } from '../spiel/region.js';
+import { AUSRUESTUNG_AN, GEGNERSINN, KAMPFPROBE } from '../spiel/region.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
@@ -846,7 +846,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const gemeldet = useRef(false);
   /** Die gewählte Waffe überlebt die neue Runde. */
   // D184: Messadresse `?waffe=axt|speer` — mit dieser Waffe in den Kampf (Bildprüfung).
-  const waffeWahl = useRef<WaffenArt>(waffenwahl?.current ?? WAFFE_START);
+  const startwaffe = waffenwahl?.current ?? WAFFE_START;
+  const waffeWahl = useRef<WaffenArt>(AUSRUESTUNG_AN && waffenStufen?.fehlt?.includes(startwaffe) ? 'klinge' : startwaffe);
   useLayoutEffect(() => () => { if (zielt) zielt.current = false; }, [zielt]);
   // D413: Endet der Kampf von aussen (tödlicher Sturz, Kälte) mitten in Schlag oder Rolle, darf die
   // Sperre nicht stehen bleiben — sonst wacht die Figur in der Zuflucht auf und kann nicht laufen.
@@ -1239,6 +1240,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     s.technik = kleidung?.technik; // D914
     s.schadenFaktor = schadenFaktor(waffenStufen?.[s.waffe ?? 'klinge'] ?? 0);
     s.element = waffenStufen?.funke ?? FUNKE_PROBE;
+    if (s.element) s.funkeLadezeit = kleidung?.funkeLadezeit;
     if (a.schlag) { puffere(s, a.schlag); a.schlag = null; }
     // Block (ADR-0009 Stufe 1, D173): U halten. Heben im ersten Moment vor dem Treffer pariert.
     const blockt = einstellungen().wert('blocken-modus') === 'umschalten' ? umgeschaltet.blocken : aktiv('block', t);

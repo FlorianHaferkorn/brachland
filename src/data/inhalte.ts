@@ -14,7 +14,7 @@ import { Kreatur, Move, Regent, Regentenkampf, Gegenstand, Fragment, Ort, Auftra
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { endenImAschefeld } from '../spiel/enden.js';
-import { schalterAn } from '../spiel/region.js';
+import { AUSRUESTUNG_AN, schalterAn } from '../spiel/region.js';
 import ENDEN_ROH from '../../content/enden.json';
 import EIMER_ROH from '../../content/stueck/der-eimer.json';
 import { stueckAktiv } from '../spiel/stueck.js';
@@ -57,6 +57,8 @@ export const REGENTEN = lade(regentRoh, Regent, 'Regent');
 /** D905: Körper, Schläge und Takt der Regenten im Echtzeitkampf. */
 export const REGENTENKAEMPFE = lade(regentkampfRoh, Regentenkampf, 'Regentenkampf');
 export const GEGENSTAENDE = lade(gegenstandRoh, Gegenstand, 'Gegenstand');
+// Auch nach einem Wechsel der Adresse bleiben Versuchsstücke im Spielstand, aber ruhen.
+if (!AUSRUESTUNG_AN) for (const [id, g] of GEGENSTAENDE) if (g.nurAusruestung) GEGENSTAENDE.delete(id);
 export const FRAGMENTE = lade(fragmentRoh, Fragment, 'Fragment');
 /** D809: „Der Eimer“, nur mit `?stueck=1`. Fundstücke und Auftrag stehen dann im normalen Bestand. */
 export const STUECK = stueckAktiv(typeof location === 'undefined' ? '' : location.search) ? Stueck.parse(EIMER_ROH) : null;

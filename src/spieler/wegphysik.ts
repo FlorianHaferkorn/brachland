@@ -1,7 +1,7 @@
 /** D1529. Nur außerhalb des Kampfs. Antritt, Bremsung und Wende gehören der Laufsteuerung. */
 import { PHYSIK } from '../engine/physik.js';
 import { WINDRICHTUNG } from '../engine/windphysik.js';
-import { BEWEGUNG } from './tempo.js';
+import { BEWEGUNG, lenkeSprint } from './tempo.js';
 import { GLEIT_SINKEN, GLEIT_TEMPO } from './gleiten.js';
 
 const g = PHYSIK.schwerkraft, grenze = BEWEGUNG.fall.endgeschwindigkeit;
@@ -23,6 +23,16 @@ export function hangtempo(eben: number, steigung: number, last: number, sattel: 
   const masse = bezug + (sattel ? BEWEGUNG.tragtier.masse.min : 0);
   const weg = Math.hypot(1, steigung);
   return eben * masse / (masse + last) / (weg + g * Math.max(0, steigung) / PHYSIK.weg.ebeneArbeit);
+}
+
+/** D1578: Gleiche Vortriebskraft, a = F/m. Beim Bremsen am Reibungsgrenzwert
+ * steigt die mögliche Kraft mit der Normalkraft, a bleibt gleich. Der Schnitt
+ * verkürzt nur die Schritte. Das Hangtempo ist eine zusätzliche Obergrenze. */
+export function lenkeMitLast(lauf: { x: number; z: number }, vx: number, vz: number, dt: number,
+  auslaufen: boolean, grenze: number, kg: number, schrittweite: number): void {
+  const anteil = bezug / (bezug + kg);
+  const tempo = anteil * schrittweite;
+  lenkeSprint(lauf, vx * tempo, vz * tempo, dt, auslaufen, auslaufen ? grenze : grenze * anteil);
 }
 
 /** Quadratischer Wasserwiderstand des passiv mitgetragenen Körpers.

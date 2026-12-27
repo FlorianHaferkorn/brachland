@@ -103,7 +103,7 @@ owns: *.json
 | `creatures/moderotter.json` | Moderotter (Kreuzotter, Fäulnis, Fäulnisdrüse). 2 Stufen, `waterway=ditch` — kommt im aktuellen Raster **nicht** vor, Ledger G-22 |
 | `creatures/firnhase.json` | Firnhase (Schneehase, Frost, Frostkristall-Fell). 2 Stufen, `natural=scree` ab 1000 m. Einziger Frost-Konter gegen Flussvater-Phase 2 |
 | `moves/` | 53 Moves mit eigenem Index — Aufbau, Bänder und Zuordnung zu den Linien stehen in `moves/_INDEX.md` |
-| `gegenstaende/` | 52 Gegenstände mit eigenem Index — Heilung, Wiederbelebung, Reinigung, Fanghilfen, Fokus, Reinkultur-Komponenten (D240); seit D393 Material Stufe 1–4, Werkzeuge, Zeug, Fundwaffen, Wissen, Zugang, Zutaten, Eichsiegel; seit D400 Bruchstücke und Bossteile für Dauersude, vier Beigaben, Einsicht; seit D410 vier Betriebsstoffe für Geräte. Siehe `gegenstaende/_INDEX.md` |
+| `gegenstaende/` | 57 Gegenstände mit eigenem Index, darunter zwei nur mit `?ausruestung=1` (D1578) — Heilung, Wiederbelebung, Reinigung, Fanghilfen, Fokus, Reinkultur-Komponenten (D240); seit D393 Material Stufe 1–4, Werkzeuge, Zeug, Fundwaffen, Wissen, Zugang, Zutaten, Eichsiegel; seit D400 Bruchstücke und Bossteile für Dauersude, vier Beigaben, Einsicht; seit D410 vier Betriebsstoffe für Geräte. Siehe `gegenstaende/_INDEX.md` |
 | `fragmente/` | Fundstücke an OSM-Orten mit eigenem Index — die Geschichte der Region, ohne Sprecher. Siehe `fragmente/_INDEX.md` |
 | `orte/` | Zufluchten und Bewohner an OSM-Gebäuden; seit D375 die Enklave auf der Hangterrasse und Zufluchten in Ringen darum. Siehe `orte/_INDEX.md` |
 | `bewohner/` | D862 · Tagesablauf mit Plätzen und Fußwegen, Bemerkungen im Vorbeigehen. Siehe `bewohner/_INDEX.md` |

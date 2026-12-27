@@ -384,6 +384,7 @@ owns: *.test.ts
 | `kampfprobe.test.ts` | D1519 · Kurzdurchlauf jeder Paarung, Reaktion, Rollfenster, Treffer, Tod, Zeitgrenze, Körperkontakt beim Myzelmolch und deterministische Tabelle. |
 | `wehrsieg.test.ts` | D1518 · Zwei echte Siege am Wehr mit und ohne Flut. Prüft Kampfbericht, Mark, Gleiter, beide Auftragslöhne, Pegel, Speichern, Laden und Rast. |
 | `regentenkampf.test.ts` | D905: keine Phase wird übersprungen, der Flussvater wendet nicht, die anderen bleiben an der Leine, Wahl nach Winkel, Abstand und Wasser, gleiche Saat gleicher Kampf; Fairness je Regent mit und ohne Flasche. → `../src/spiel/regentenkampf.ts`, `../tools/regentsim.ts` |
+| `ausruestung.test.ts` | D1576–D1580 · Fund und Tausch, Kleidung im Beutel, Spielstand, Antritt und Nässe, Kälte, Witterung, Schmiede und Ladung des Wasserfunkens mit `?ausruestung=1`. |
 | `kleidung.test.ts` | D906: ein Platz, nur Wirksames ist tragbar, Erholungsfaktor, Spielstand hin und zurück, Weste spart Schaden beim Töten und Reinigen. → `../src/spiel/kleidung.ts` |
 | `kraeuter.test.ts` | D907: pflücken, ruhen, Traglast, ein Kraut je Rast in die volle Flasche, loser Sud ohne Kraut, Wirkungswerte, Spielstand, Stellen je Region. → `../src/spiel/kraeuter.ts`, `../src/spiel/sudflasche.ts` |
 | `dauersude.test.ts` | D908: Mark und Abwurf, jedes Teil einmal, Höchstwert, Ausdauer über 100, einmalige Wurzeln, Spielstand, Bot mit und ohne Sude. → `../src/spiel/dauersude.ts` |

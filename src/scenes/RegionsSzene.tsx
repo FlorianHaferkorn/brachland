@@ -1,7 +1,7 @@
 import { PHYSIK_AKTIV, LICHTABFALL_AN } from '../engine/physik.js';
 import { windtempo } from '../engine/windphysik.js';
 import { WINDZEIT } from '../world/windfeld.js';
-import { bodenFolgt, driftSchritt, eimerlast, fallSchritt, gleitbahn, hangtempo } from '../spieler/wegphysik.js';
+import { bodenFolgt, driftSchritt, eimerlast, fallSchritt, gleitbahn, hangtempo, lenkeMitLast } from '../spieler/wegphysik.js';
 import { Marionette } from './Marionette.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
@@ -288,7 +288,7 @@ import { regionaleVorkommen, vorkommenSaatId } from '../world/vorkommen-id.js';
 import { berichtigeHeimatplaetze } from '../world/heimatplatz.js';
 import { einzelvorkommen, type Einzeltier, verteileKreaturen, rueckkehrVorkommen, type Vorkommen, type KreaturSpawn } from '../world/vorkommen.js';
 import { mitZuwanderndenVorkommen, type ZuwanderndesVorkommen } from '../world/zuwandernde-vorkommen.js';
-import type { Kleidungswerte } from '../spiel/kleidung.js';
+import type { Kleidernaesse, Kleidungswerte } from '../spiel/kleidung.js';
 import { neueAusdauer, reicht, verbrauche, schritt as ausdauerSchritt,
          KLETTERN_JE_SEK, SPRUNG_KOSTEN, type Ausdauer as Ausdauerzustand } from '../spieler/ausdauer.js';
 import { REITEN_GEHEN, REITEN_RENNEN, REIT_MAX_GRAD } from '../spiel/reiten.js';
@@ -2627,9 +2627,10 @@ export interface Begleitauftrag {
 }
 const _sicht = new THREE.Vector3();
 
-function Kreaturen({ gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, wasser, kollision, begleiter }: {
+function Kreaturen({ kleidung, gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, wasser, kollision, begleiter }: {
   gras?: Grasbestand;
   schritt: React.RefObject<Laufschritt>;
+  kleidung?: Readonly<Kleidungswerte>;
   leiserTritt?: boolean;
   begleiter?: Begleitauftrag;
   /** D1310: Höhe des gezeichneten Wassers, an Land `undefined`. */
@@ -2701,7 +2702,7 @@ function Kreaturen({ gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwi
     const t = state.clock.elapsedTime;
     const schritt = Math.min(dt, 0.1);
     const reiz = gras && wahrnehmung(gras.hoeheBei(p), laufschritt.current.ducken === 1,
-      laufschritt.current.tempo, !!leiserTritt);
+      laufschritt.current.tempo, !!leiserTritt, kleidung);
     for (const v of nahAktuell) {
       const l = laufVon(v);
       const w = wuerfel.current.get(v.id)!;
@@ -5057,10 +5058,12 @@ type Laufschritt = {
 };
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
-function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
+function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
   lernbogen?: Lernbogen;
   lastKg: number;
+  naesse?: Kleidernaesse;
+  stoff?: Kleidungswerte['stoff'];
   eimer?: Eimeranschluss;
   /** D906: Faktor der Kleidung auf die Erholung der Ausdauer. */
   erholung?: number;
@@ -5232,6 +5235,9 @@ function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, 
     let laenge = Math.hypot(rohX, rohZ);
     const freierSprint = !imKampf && !reitet.current && amBoden && tiefe < WATEN_AB
       && !klettert.current && !e.springen && !sperre && !zielt;
+    // Nur an Land. Gebundenes Wasser wiegt auch im abgelegten Stück mit.
+    const gepaeck = naesse ? lastKg + naesse.kg : lastKg;
+    const schrittweite = stoff?.schritt ?? 1;
     const ducken = SCHLEICHEN_AN && freierSprint && !!e.ducken;
     const auslaufen = lauf.aktiv && laenge === 0;
     sw.kurve = false;
@@ -5248,7 +5254,10 @@ function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, 
       const vx = rohX * faktor, vz = rohZ * faktor;
       // Auch eine gerade Kehrtwende braucht den Standfuß. Ihre Querkomponente ist null.
       sw.kurve = lauf.aktiv && (Math.abs(lauf.x * vz - lauf.z * vx) > .001 || lauf.x * vx + lauf.z * vz < 0);
-      lenkeSprint(lauf, vx, vz, dt, auslaufen, auslaufen ? sw.bremse : trab ? BEWEGUNG.laufen.laufAntritt : undefined);
+      if (naesse) {
+        const grenze = auslaufen ? sw.bremse ?? BEWEGUNG.laufen.sprintBremsen : trab ? BEWEGUNG.laufen.laufAntritt : BEWEGUNG.laufen.sprintAntritt;
+        lenkeMitLast(lauf, vx, vz, dt, auslaufen, grenze, gepaeck, schrittweite);
+      } else lenkeSprint(lauf, vx, vz, dt, auslaufen, auslaufen ? sw.bremse : trab ? BEWEGUNG.laufen.laufAntritt : undefined);
       lauf.aktiv = Math.hypot(lauf.x, lauf.z) > .001;
       rohX = lauf.x / RENNEN; rohZ = lauf.z / RENNEN;
       laenge = Math.hypot(rohX, rohZ);
@@ -5349,11 +5358,16 @@ function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, 
         const hand = eimer?.lauf.current;
         const zusatz = eimer && hand?.wo === 'hand' ? eimerlast(eimer.regeln.liter * hand.fuellung) : 0;
         const eben = reitet.current ? tempo : ducken ? BEWEGUNG.schleichen.tempo : e.rennen ? RENNEN : GEHEN;
-        const maximum = hangtempo(eben, Math.max(-grenze, steigung), lastKg + zusatz, reitet.current);
+        const maximum = hangtempo(eben, Math.max(-grenze, steigung), gepaeck + zusatz, reitet.current) * (reitet.current ? 1 : schrittweite);
         const anteil = Math.min(1, maximum * dt / (Math.hypot(dx, dz) || 1));
         dx *= anteil;
         dz *= anteil;
       }
+    } else if (naesse && !imKampf && amBoden && !sw.sprintbahn && !klettert.current && !schwimmt && !watet && !gleitet) {
+      // Der Sprint hat die Last schon im Zieltempo. Ohne Physikprobe nur die ebene Wegarbeit.
+      const anteil = hangtempo(reitet.current ? 1 : schrittweite, 0, gepaeck, reitet.current);
+      dx *= anteil;
+      dz *= anteil;
     }
     const zielOrt = zielt && amBoden ? kampfFigur?.current?.fokus : null;
     if (zielOrt) [dx, dz] = bremseUmkreisen(dx, dz, zielOrt.x - p.x, zielOrt.z - p.z, dt);
@@ -5512,7 +5526,8 @@ function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, 
 
     // D412: Kälteuhr. Läuft nur im tiefen Wasser (ab Schwimmtiefe), steht am Ufer wieder
     // auf null, hält mit Anzug an. Gemeldet wird nur der Übergang, nicht jedes Bild.
-    kaelte.current = kaelteSchritt(kaelte.current, dt, schwimmt, anzug?.current ?? false);
+    naesse?.schritt(stoff, schwimmt, dt);
+    kaelte.current = kaelteSchritt(kaelte.current, dt, schwimmt, anzug?.current ?? false, stoff?.kaelte);
     const warm = kaelteLeben(kaelte.current);
     const stufeK = warm <= 0 ? 2 : warm < 1 ? 1 : 0;
     if (stufeK !== kaelteStufe.current) {
@@ -7272,6 +7287,7 @@ export const QUALITAET_STANDARD: Qualitaet = { dpr: 2, schatten: true, gras: 1, 
 
 export interface RegionsSzeneProps {
   lastKg?: number;
+  kleidernaesse?: Kleidernaesse;
   kalendertag?: number;
   welt: Weltdaten;
   /** Tageszeit 0…1, zyklisch. Ersetzt die frühere Auswahl aus drei festen Stimmungen. */
@@ -7440,7 +7456,7 @@ export interface RegionsSzeneProps {
 }
 
 export function RegionsSzene({
-  welt: rohWelt, tageszeit = 0.26, kalendertag = 0, lastKg = 0, spielerRef, onMessung,
+  welt: rohWelt, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
@@ -7918,7 +7934,7 @@ export function RegionsSzene({
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
       <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
-      <Spieler lernbogen={lernbogen} lastKg={lastKg} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
+      <Spieler lernbogen={lernbogen} lastKg={lastKg} naesse={kleidernaesse} stoff={kleidung?.stoff} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
@@ -7973,7 +7989,7 @@ export function RegionsSzene({
       {vorkommen.length > 0 && (
         <>{BAUVORLAUF_AN && <Tiervorlauf arten={gelenkarten} />}
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
-                   gras={gras} schritt={schritt} leiserTritt={leiserTritt}
+                   kleidung={kleidung} gras={gras} schritt={schritt} leiserTritt={leiserTritt}
                    naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
                    rand={randlicht}
                    hoeheAn={trittflaeche(feld).hoehe} tiefeAn={feld.wasserTiefe} wasser={tierwasser(feld)} kollision={kollision} /></>

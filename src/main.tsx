@@ -86,16 +86,16 @@ import type { KaempferBild } from './ui/Kampfbuehne.js';
 import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
-import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
+import { bezahle, fasseKern, fassungBei, KEINE_STUFEN, waehleAngebot, WASSERFUNKE } from './spiel/schmiede.js';
 import { BUENDEL_AN, falle, hebeAuf, naechstesBuendel, vomTraeger } from './spiel/buendel.js';
-import { FUNDE_AN, nimmFunde } from './spiel/funde.js';
+import { FUNDE_AN, kleiderfunde, nimmFunde } from './spiel/funde.js';
 import { fehlendeWaffen, FUNDWAFFEN_AN, nimmWaffen, uebergabe, waffeInDerNaehe } from './spiel/fundwaffen.js';
 import { dauerzehrung, freieEinsicht, griffwerte, kampftechnik, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
 import { benutzeNaehe } from './ui/benutzeNaehe.js';
 import { benutzeTechniken } from './ui/benutzeTechniken.js';
 import REINIGEN_ROH from '../content/reinigen.json';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
-import { getragen, istTragbar, kleidungswerte, KLEIDUNG_AN, OHNE_KLEIDUNG, ziehe } from './spiel/kleidung.js';
+import { getragen, istTragbar, kleiderlast, Kleidernaesse, kleidungswerte, KLEIDUNG_AN, OHNE_KLEIDUNG, ziehe } from './spiel/kleidung.js';
 import { koche, sudeBei, vitalwerte } from './spiel/dauersude.js';
 import { SAMMELSTELLEN, passtNoch, pfluecke, stellenIn } from './spiel/kraeuter.js';
 import { benutzeKraeuter } from './ui/benutzeKraeuter.js';
@@ -126,7 +126,7 @@ import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
 import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { inReichweite, wehrhinweis, wehrsieg } from './spiel/wehrsieg.js';
-import { AKTIVE_REGION, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
+import { AKTIVE_REGION, AUSRUESTUNG_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -242,7 +242,9 @@ function mutationVon(v: Vorkommen): number {
  * zeigt den Wechsel. Messwerkzeug wie `absetzen`; ohne Angabe beginnt er mit vollen KP.
  */
 const REGENT_PHASE = Number(new URLSearchParams(location.search).get('regent')) || 0;
-/** D906: Kleidung tauscht nur, wer sie auch tragen kann (`?kleidung=1`), und nur Stücke mit Wirkung. */
+/** D1577: Fundstücke der Probe ergänzen die regulären Funde. */
+const FUNDLISTE = AUSRUESTUNG_AN ? [...FRAGMENTE.values(), ...kleiderfunde(FRAGMENTE, GEGENSTAENDE.values())] : undefined;
+/** D906: Kleidung tauscht nur, wer sie auch tragen kann. */
 const istOhneWirkung = (g: string) => GEGENSTAENDE.get(g)?.wirkung.art === 'zeug' && !(KLEIDUNG_AN && istTragbar(g, GEGENSTAENDE));
 const LERNSTICK: Record<string, string> = {
   links: 'LS ←', rechts: 'LS →', vor: 'LS ↑', zurueck: 'LS ↓',
@@ -325,8 +327,8 @@ interface Umweltniederlage {
   ersatztext: string;
 }
 
-/** D898: Verhärtete an festen Plätzen, nur mit `?verhaertete=1`. */
-const VERHAERTETE = schalterAn('verhaertete') ? verhaerteteIn(AKTIVE_REGION) : [];
+/** D898: Verhärtete an festen Plätzen. Ihre Härtlinge bezahlen die dritte Stufe (D1577). */
+const VERHAERTETE = (AUSRUESTUNG_AN || schalterAn('verhaertete')) ? verhaerteteIn(AKTIVE_REGION) : [];
 
 /** D905: Regenten im Echtzeitkampf, ohne Tierteam. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf. */
 const REGENTEN_ECHTZEIT = vorgabeAn('regenten');
@@ -1443,7 +1445,7 @@ function App() {
   useEffect(() => { ausdauer.current = { ...ausdauer.current, dauerzehrung: zehrung }; }, [zehrung, weltKampf]);
   // D915: Was bei der Stelle liegt, kommt in den Beutel, sobald der Text weggelegt ist.
   useEffect(() => {
-    const s = FUNDE_AN && !MESSADRESSE && !fragment ? standRef.current : null, fund = s && nimmFunde(s, FRAGMENTE.values(), GEGENSTAENDE);
+    const s = FUNDE_AN && !MESSADRESSE && !fragment ? standRef.current : null, fund = s && nimmFunde(s, FUNDLISTE ?? FRAGMENTE.values(), GEGENSTAENDE);
     if (!fund) return;
     standRef.current = { ...s!, ...fund.stand };
     sichere(fund.stand, teamRef.current);
@@ -1461,17 +1463,27 @@ function App() {
   /** Schmiede (D177): Beute aus dem Beutel gegen die nächste Waffenstufe. */
   const schmiede = useCallback((waffe: 'klinge' | 'axt' | 'speer') => {
     const st = standRef.current;
-    if (!st) return;
+    if (!st || (AUSRUESTUNG_AN && (rastSchreibt.current || fehlendeWaffen(st).includes(waffe)))) return;
     const stufen = st.waffenStufen ?? KEINE_STUFEN;
     const a = waehleAngebot(waffe, stufen[waffe] ?? 0, st.beutel);
     if (!a) return;
-    sichere({ beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } }, teamRef.current);
+    const neu = { beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } };
+    if (AUSRUESTUNG_AN) standRef.current = { ...st, ...neu };
+    sichere(neu, teamRef.current);
     setHinweis(`${a.name} — sie trifft jetzt härter.`);
   }, [sichere]);
   /** Tausch bei den Bewohnern (D899, `?tausch=1`). */
   const beiTausch = useCallback((id: string) => {
-    const neu = standRef.current && ((TECHNIKEN_AN ? lerne(id, standRef.current, EINSICHTQUELLEN) : null) ?? (TAUSCH_AN ? tausche(id, standRef.current, istOhneWirkung) : null) ?? (FLASCHE_AN ? baueAus(id, standRef.current) ?? koche(id, standRef.current) : null));
-    if (neu) sichere(neu, teamRef.current);
+    if (AUSRUESTUNG_AN && rastSchreibt.current) return;
+    const s = standRef.current;
+    if (!s) return;
+    const neu = (AUSRUESTUNG_AN ? fasseKern(id, s) : null)
+      ?? (TECHNIKEN_AN ? lerne(id, s, EINSICHTQUELLEN) : null)
+      ?? (TAUSCH_AN ? tausche(id, s, istOhneWirkung) : null)
+      ?? (FLASCHE_AN ? baueAus(id, s) ?? koche(id, s) : null);
+    if (!neu) return;
+    if (AUSRUESTUNG_AN) standRef.current = { ...s, ...neu };
+    sichere(neu, teamRef.current);
   }, [sichere]);
   /**
    * Ort aufmachen — und ihn dabei als besucht vermerken.
@@ -1574,7 +1586,7 @@ function App() {
   const fehltText = FUNDWAFFEN_AN && !MESSADRESSE && stand ? fehlendeWaffen(stand).join() : '';
   const fehlt = useMemo(() => fehltText.split(',').filter(Boolean), [fehltText]);
   const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
-    ...stand.waffenStufen, funke: undefined, ...(fehlt.length ? { fehlt } : {}),
+    ...stand.waffenStufen, funke: AUSRUESTUNG_AN ? stand.waffenStufen.funke : undefined, ...(fehlt.length ? { fehlt } : {}),
   }), [stand?.waffenStufen, fehlt]);
   const nordhang = useMemo(() => nordhangMolche(stand), [stand]);
   const beginneKampf = useCallback((v: Vorkommen, x: number, z: number) => {
@@ -2104,6 +2116,8 @@ function App() {
     standRef.current = { ...s, ...neu };
     sichere(neu, teamRef.current);
   };
+  // Die Welt führt das Wasser je Stück, das geöffnete Feldbuch liest den ruhenden Stand.
+  const kleidernaesse = useMemo(() => AUSRUESTUNG_AN ? new Kleidernaesse() : undefined, []);
   const getrageneWerte = KLEIDUNG_AN && stand ? kleidungswerte(stand, GEGENSTAENDE) : undefined, kraut = kraeuter.wirkt;
   const vital = FLASCHE_AN && stand?.gebraut ? vitalwerte(stand) : undefined, mehrLeben = vital?.leben ?? 0, mehrAusdauer = vital?.ausdauer ?? 0;
   useEffect(() => { ausdauer.current = { ...ausdauer.current, max: AUSDAUER_MAX + mehrAusdauer }; }, [mehrAusdauer]);
@@ -2111,8 +2125,8 @@ function App() {
   const technik = useMemo(() => TECHNIKEN_AN && stand ? kampftechnik(stand) : undefined, [stand?.gelernt]);
   const kampfwerte = useMemo(() => {
     const k = getrageneWerte ?? (kraut || mehrLeben || markenwerte || technik ? OHNE_KLEIDUNG : undefined);
-    return k && { schaden: k.schaden, erholung: k.erholung * (kraut?.erholung ?? 1), griff: k.griff + (kraut?.griff ?? 0), leben: mehrLeben, marke: markenwerte, technik };
-  }, [technik, markenwerte, mehrLeben, getrageneWerte?.schaden, getrageneWerte?.erholung, getrageneWerte?.griff, kraut]);
+    return k && { ...k, erholung: k.erholung * (kraut?.erholung ?? 1), griff: k.griff + (kraut?.griff ?? 0), leben: mehrLeben, marke: markenwerte, technik };
+  }, [technik, markenwerte, mehrLeben, getrageneWerte?.schaden, getrageneWerte?.erholung, getrageneWerte?.griff, getrageneWerte?.stoff, kraut]);
   const kleintierangebot = !buendelangebot && kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
   const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
     !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
@@ -2258,7 +2272,9 @@ function App() {
       )}
       <RegionsSzene
         kalendertag={SONNENSTAND_AN ? (BEWOHNER_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
-        lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE) : 0}
+        kleidernaesse={kleidernaesse}
+        lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE)
+          : AUSRUESTUNG_AN ? kleiderlast(stand.beutel, GEGENSTAENDE) : 0}
         talwandelBestaetigt={stand.talwandel === true}
         welt={welt} tageszeit={tageszeit} onMessung={diagnose ? messquelle.melde : undefined}
         lagerstellen={lagerstellenOffen}
@@ -2539,7 +2555,7 @@ function App() {
                   () => molchweg(REVIERWELT, REVIERREGELN, stand))}
               beutel={stand.beutel}
               kraut={FLASCHE_AN ? { lage: id => krautwirkung(id) ? beigabelage(id, stand) : null, wirkung: id => krautwirkung(id)?.text, gib: gibKraut } : undefined}
-              kleidung={KLEIDUNG_AN ? { getragen: getragen(stand, GEGENSTAENDE), tragbar: id => istTragbar(id, GEGENSTAENDE), ziehe: zieheAn } : undefined}
+              kleidung={KLEIDUNG_AN ? { naesse: kleidernaesse, getragen: getragen(stand, GEGENSTAENDE), tragbar: id => istTragbar(id, GEGENSTAENDE), ziehe: zieheAn } : undefined}
               heilmittel={FLASCHE_AN && !gleitet && tauchlage.current === 'land' ? { leben: lebensvorrat.current, nimm: nimmHeilmittel } : undefined}
               fragmente={stand.fragmente}
               besuchteOrte={stand.orte}
@@ -2618,7 +2634,7 @@ function App() {
               ref={ortdialog}
               ort={innenOrt}
               erstsatz={(STUECK && stueckstimme(STUECK, stand, innenOrt.id, UHR.stand)) ?? torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
-                ?? fahlmoosRueckmeldungAmOrt(innenOrt.id, stand) ?? fahlmoosHeilhinweis(innenOrt.id, stand) ?? erstsatz}
+                ?? fahlmoosRueckmeldungAmOrt(innenOrt.id, stand) ?? fahlmoosHeilhinweis(innenOrt.id, stand) ?? (AUSRUESTUNG_AN && innenOrt.id === WASSERFUNKE.bei ? WASSERFUNKE.erstsatz : erstsatz)}
               innen={drinnen}
               auftraege={beiGeber(AUFTRAEGE, ortOffen, stand.auftraege, auftragstaten)}
               onRasten={raste}
@@ -2629,7 +2645,12 @@ function App() {
               beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
               waffenStufen={stand.waffenStufen ?? KEINE_STUFEN} fehlt={fehlt}
               onSchmiede={schmiede}
-              tausche={[...(TECHNIKEN_AN && innenOrt.art === 'zuflucht' ? lernbar(stand, EINSICHTQUELLEN) : []), ...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []), ...(FLASCHE_AN ? [...ausbauBei(innenOrt.id, stand), ...sudeBei(innenOrt.id, stand)] : [])]}
+              tausche={[
+                ...(AUSRUESTUNG_AN ? fassungBei(innenOrt.id, stand) : []),
+                ...(TECHNIKEN_AN && innenOrt.art === 'zuflucht' ? lernbar(stand, EINSICHTQUELLEN) : []),
+                ...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []),
+                ...(FLASCHE_AN ? [...ausbauBei(innenOrt.id, stand), ...sudeBei(innenOrt.id, stand)] : []),
+              ]}
               onTausch={beiTausch}
               abends={bewohnerAbends}
               kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {

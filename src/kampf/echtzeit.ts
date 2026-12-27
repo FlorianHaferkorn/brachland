@@ -539,6 +539,8 @@ export interface Kaempfer {
   element?: Element;
   /** 0…1 — füllt sich mit Treffern und Paraden; voll entlädt der nächste schwere Schlag das Element. */
   ladung?: number;
+  /** D1579: Anteil der nötigen Treffer/Paraden, die Grundladung bleibt D188. */
+  funkeLadezeit?: number;
   /** Schwung, in dem das Element entladen wird (trifft jedes Ziel dieses Schwungs). */
   entladung?: number;
   /** Der Schlag, der gerade läuft oder zuletzt lief (D171) — nicht immer `werte.schlag`. */
@@ -896,7 +898,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
         betaeube(a, a.werte.wache?.haken ?? a.werte.paradeOffen ?? PARADE_BETAEUBT);
         if (a.werte.wache) a.gestellt = true;
         if (z.technik?.haltungNachParade) z.nachsatz = z.technik.nachParadeS ?? 2;
-        if (z.element) z.ladung = Math.min(1, (z.ladung ?? 0) + LADUNG.parade);
+        if (z.element) z.ladung = Math.min(1, (z.ladung ?? 0) + LADUNG.parade / (z.funkeLadezeit ?? 1));
         raus.push({ von: a.id, auf: z.id, schaden: 0, gebrochen: false, toedlich: false, ausgewichen: false,
           geblockt: true, pariert: true, linie });
         continue;
@@ -934,7 +936,7 @@ export function loeseTreffer(a: Kaempfer, ziele: readonly Kaempfer[]): Treffer[]
     z.seitTreffer = 0;
     let gebrochen = false;
     const toedlich = z.leben <= 0;
-    if (a.element && !flut && !gf) a.ladung = Math.min(1, (a.ladung ?? 0) + LADUNG.treffer);
+    if (a.element && !flut && !gf) a.ladung = Math.min(1, (a.ladung ?? 0) + LADUNG.treffer / (a.funkeLadezeit ?? 1));
     if (gf && !toedlich && z.aufgegeben === undefined) z.brand = entzuende(s.geraet!, gf);
     if (toedlich) { z.phase = 'gefallen'; z.zeit = 0; }
     else if (z.werte.wache && z.bricht && !z.hinkt) {

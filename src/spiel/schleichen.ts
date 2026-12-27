@@ -1,10 +1,11 @@
 /** D1441: Anschleichen vor der Begegnung. Abstände in Metern, Zeiten in Sekunden. */
+import type { Kleidungswerte } from './kleidung.js';
 import { BEWEGUNG, GEHEN, istBodensprint } from '../spieler/tempo.js';
 import { WINDRICHTUNG } from '../world/bergwiese.js';
 import { kursNach, rest, tiertrittFrei, type Umfeld } from '../world/tierkurs.js';
-import { schalterAn } from './region.js';
+import { AUSRUESTUNG_AN, schalterAn } from './region.js';
 
-export const SCHLEICHEN_AN = schalterAn('schleichen');
+export const SCHLEICHEN_AN = AUSRUESTUNG_AN || schalterAn('schleichen');
 const S = BEWEGUNG.schleichen;
 
 interface Ort { x: number; y: number; z: number }
@@ -32,23 +33,25 @@ export function duckanteil(vorher: number, halten: boolean, dt: number): number 
   return Math.min(1, Math.max(0, vorher + (halten ? dt : -dt) / S.duckenS));
 }
 
-export function wahrnehmung(gras: number, geduckt: boolean, tempo: number, leiserTritt: boolean) {
+export function wahrnehmung(gras: number, geduckt: boolean, tempo: number, leiserTritt: boolean, kleidung?: Readonly<Kleidungswerte>) {
   const leise = leiserTritt && tempo > 0 && !istBodensprint(true, true, tempo) ? S.leiserTritt : 1;
   const sicht = (geduckt && gras > S.hoehe ? S.sichtGedeckt : S.aufmerken) * leise;
   const rascheln = S.rascheln * Math.min(1, gras / S.hoehe) * Math.min(1, tempo / GEHEN) * leise;
-  return { sicht, rascheln };
+  const stoff = kleidung?.stoff;
+  return stoff ? { sicht: sicht * (kleidung.sicht ?? 1), rascheln: rascheln * stoff.rascheln, geruch: stoff.geruch }
+    : { sicht, rascheln };
 }
 
 /** Vektor von der Geruchsquelle zum Wolf, unabhängig von Blick und Laufrichtung. */
-export function entdeckungsabstand(sicht: number, dx: number, dz: number): number {
+export function entdeckungsabstand(sicht: number, dx: number, dz: number, geruch = 1): number {
   const mitwind = (dx * WINDRICHTUNG[0] + dz * WINDRICHTUNG[1]) / (Math.hypot(dx, dz) || 1);
-  return Math.max(sicht, S.geruch * (1 + S.windanteil * mitwind));
+  return Math.max(sicht, S.geruch * geruch * (1 + S.windanteil * mitwind));
 }
 
 /** Rascheln allein ist nur ein Hinweis, auch innerhalb des Begegnungsabstands. */
 export function wolfsreiz(reiz: ReturnType<typeof wahrnehmung>, wolf: Ort, p: Ort) {
   const dx = wolf.x - p.x, dz = wolf.z - p.z, d = Math.hypot(dx, dz);
-  if (d <= entdeckungsabstand(reiz.sicht, dx, dz)) return 'entdeckt';
+  if (d <= entdeckungsabstand(reiz.sicht, dx, dz, reiz.geruch)) return 'entdeckt';
   return d <= reiz.rascheln ? 'rascheln' : 'nichts';
 }
 
