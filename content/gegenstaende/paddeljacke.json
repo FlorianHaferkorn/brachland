@@ -1,0 +1,25 @@
+{
+  "id": "paddeljacke",
+  "name": "Paddeljacke",
+  "wirkung": {
+    "art": "zeug",
+    "werte": {},
+    "stoff": {
+      "schritt": 0.92,
+      "rascheln": 1.25,
+      "geruch": 1,
+      "kaelte": 0.72,
+      "wasserKg": 0.24,
+      "saugenS": 6,
+      "trocknenS": 95,
+      "quelle": "Setzung D1578, einschließlich Trockenmasse",
+      "fundort": "steg-an-der-furt"
+    }
+  },
+  "nurAusruestung": true,
+  "imKampf": false,
+  "beuteChance": 0,
+  "beschreibung": "Am Steg hing sie über dem Drahtseil. Neopren vom alten Paddelverein, unter den Armen mit Fahrradflicken dichtgemacht. „Im Bach ist sie recht. Die Böschung rauf ziehst sie aus.“",
+  "einmalig": true,
+  "gewicht": 0.95
+}

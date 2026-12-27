@@ -9,10 +9,10 @@
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { istRuhig, revierZustaende, type Revierregeln, type Revierwelt } from './reviere.js';
-import { schalterAn } from './region.js';
+import { AUSRUESTUNG_AN, schalterAn } from './region.js';
 import type { Spielstand } from './spielstand.js';
 
-export const TAUSCH_AN = schalterAn('tausch');
+export const TAUSCH_AN = AUSRUESTUNG_AN || schalterAn('tausch');
 
 type Menge = Readonly<Record<string, number>>;
 export interface Tausch { id: string; bei: string; gibt: Menge; nimmt: Menge; braucht?: string; /** Auftrag, der ihn ebenso öffnet (D902). */ nach?: string; jeRast: boolean; /** D913: Wer es hat, bekommt es nicht noch einmal. */ einmal?: true }

@@ -4,6 +4,7 @@
  * Pegeln; Vögel, Grillen und Frösche sind kurze Töne. Kein Bildtakt: `taktUmwelt` wird alle 60 ms gerufen,
  * das Mischen läuft im Audiofaden.
  */
+import { WETTER } from '../spiel/wetter.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { audiogeraet } from './audiogeraet.js';
 import { klangbeschreibung, klanglage, STILL, Schrittzaehler, biomBei, nachtzeit, type Klanglage, type Raster } from './klanglage.js';
@@ -138,14 +139,14 @@ export function taktUmwelt(s: Umweltstand): void {
   if (!p || pegel === 0) return;
   if (t - lagezeit > 0.5) {
     lagezeit = t;
-    lage = klanglage(s.raster, p.x, p.z, s.tageszeit);
+    lage = klanglage(s.raster, p.x, p.z, s.tageszeit, WETTER.aktuell);
     // In der Mulde steht die Luft: weniger Wind und Vögel, dafür Tropfen mit Hall.
     mulde = muldenNaehe(s.region, p.x, p.z);
     if (mulde > 0) lage = { ...lage, wind: lage.wind * (1 - 0.6 * mulde), voegel: lage.voegel * (1 - 0.8 * mulde) };
     g.schicht.wind.gain.setTargetAtTime(lage.wind * 0.22, t, 1.5);
     g.schicht.blaetter.gain.setTargetAtTime(lage.blaetter * 0.045, t, 1.5);
     g.schicht.wasser.gain.setTargetAtTime(lage.wasser * 0.28, t, 0.8);
-    const zeile = !s.still && (mulde > 0.6 ? 'Wasser tropft vom Fels' : klangbeschreibung(lage));
+    const zeile = !s.still && (mulde > 0.6 ? 'Wasser tropft vom Fels' : WETTER.aktuell?.schutzSuchen ? 'Regen rauscht' : klangbeschreibung(lage));
     if (zeile) meldeUntertitel(zeile, 90);
   }
   rufe(ctx, g, t, !nachtzeit(s.tageszeit));

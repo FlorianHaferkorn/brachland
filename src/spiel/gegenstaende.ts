@@ -10,6 +10,7 @@
  */
 import { REGELN, reinige, type Kaempfer } from '../engine/battle.js';
 import type { Gegenstand, NarbenArt } from '../data/schema.js';
+import { zunderFokus } from '../engine/wetterelemente.js';
 
 /** Was eine Narbe im Klartext bedeutet. Die Engine kennt keine Texte. */
 export const NARBEN_TEXT: Record<NarbenArt, string> = {
@@ -30,6 +31,7 @@ export function wendeAn(
   g: Gegenstand, ziel: Kaempfer,
   /** Narbe für die Reinigung. Hängt an der Herkunft, die der `Kaempfer` nicht kennt. */
   narbe?: { art: NarbenArt; wert: number },
+  regenMmH = 0,
 ): Anwendung {
   const w = g.wirkung;
   switch (w.art) {
@@ -73,7 +75,9 @@ export function wendeAn(
     }
     case 'fokus': {
       if (ziel.fokus >= REGELN.FOKUS_MAX) return { gewirkt: false, meldung: `${ziel.name} ist gesammelt.` };
-      ziel.fokus = Math.min(REGELN.FOKUS_MAX, ziel.fokus + w.punkte);
+      const punkte = g.id === 'zunder' && regenMmH > 0 ? zunderFokus(w.punkte, { regenMmH }) : w.punkte;
+      ziel.fokus = Math.min(REGELN.FOKUS_MAX, ziel.fokus + punkte);
+      if (punkte < w.punkte) return { gewirkt: true, meldung: 'Feuchter Zunder glimmt nur kurz.' };
       return { gewirkt: true, meldung: `${ziel.name} sammelt sich.` };
     }
     case 'fanghilfe':

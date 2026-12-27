@@ -6,6 +6,16 @@
     "werte": {
       "schadenErlitten": -0.15,
       "ausdauerErholung": -0.1
+    },
+    "stoff": {
+      "schritt": 0.95,
+      "rascheln": 1.35,
+      "geruch": 1.25,
+      "kaelte": 1,
+      "wasserKg": 0.65,
+      "saugenS": 20,
+      "trocknenS": 280,
+      "quelle": "Setzung D1578, Trockenmasse D398"
     }
   },
   "imKampf": false,

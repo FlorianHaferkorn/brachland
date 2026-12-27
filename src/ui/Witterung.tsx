@@ -19,6 +19,8 @@ import { OBERFLAECHE } from './oberflaeche.js';
  */
 import { useEffect, useRef } from 'react';
 import type { Naehe } from '../scenes/RegionsSzene.js';
+import { WETTER } from '../spiel/wetter.js';
+import { WETTERWERTE } from '../engine/wetter.js';
 import { peilung } from '../spieler/peilung.js';
 import type { Spur } from './benutzeTechniken.js';
 
@@ -104,4 +106,28 @@ export function Witterung({ naehe, spur, ort }: {
       font: '11px/1.4 ui-monospace, monospace', color: '#e2d9c4', textShadow: '0 1px 2px #000',
     }}><span ref={spurText} /><span ref={spurPfeil} style={{ display: 'none', marginLeft: 6 }}>↑</span></div>}
   </>);
+}
+
+/** Bis zum Zielbild nur eine Textzeile. Richtung zeigt wie die Geruchsfahne mit dem Wind. */
+export function Wetterzeile() {
+  const zeile = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const schreibe = () => {
+      const w = WETTER.aktuell, el = zeile.current;
+      if (!el) return;
+      if (!w) { el.hidden = true; return; }
+      const name = (art: string) => art === 'foehn' ? 'Föhn' : art[0].toUpperCase() + art.slice(1);
+      const lage = w.wechselanteil > 0 && w.wechselanteil < 1 && w.von !== w.nach
+        ? name(w.von) + ' → ' + name(w.nach) : name(w.lage);
+      const ziel = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(w.windX, -w.windZ) * 4 / Math.PI) + 8) % 8];
+      const regen = w.regenMmH > 0 ? ' · ' + w.regenMmH.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' mm/h' : '';
+      const boden = w.bodennaesse > WETTERWERTE.tritt.matschAb ? ' · Weniger Halt' : '';
+      el.hidden = false;
+      el.textContent = `${lage}${regen} · ${Math.round(w.temperaturC)} °C · Wind nach ${ziel} ${Math.round(w.windMs)} m/s${boden}`;
+    };
+    schreibe();
+    const takt = window.setInterval(schreibe, 1000);
+    return () => window.clearInterval(takt);
+  }, []);
+  return <div ref={zeile} className="brach-tafel brach-meldung" style={{ top: 12, pointerEvents: 'none' }} />;
 }

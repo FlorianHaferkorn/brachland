@@ -13,15 +13,17 @@
  * Mitte, neu unten. Wer vor jemandem steht, will zuerst wissen, was fertig ist.
  */
 import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
-import { lazy, Suspense, useRef, type CSSProperties, type Ref } from 'react';
+import { lazy, Suspense, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { Ortsfuss } from './Gespraech.js';
 import { Stubenspalte, type Stubenthema } from './Stubenspalte.js';
 import { hatStubenbild, OBERFLAECHE } from './oberflaeche.js';
 import type { Warteziel } from '../bewohner/uhr.js';
 import { FLASCHE_AN } from '../spiel/sudflasche.js';
 import type { Ort, Auftrag } from '../data/schema.js';
-import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
+import { angebot, bezahlbar, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
 import { GEGENSTAENDE, KREATUREN } from '../data/inhalte.js';
+import { AUSRUESTUNG_AN } from '../spiel/region.js';
+import { arbeiten, baukasten, FAMILIEN, werkvergleich, werkstueck, type Umbau } from '../spiel/waffenbau.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
 import type { Tauschzeile } from '../spiel/tausch.js';
 import type { Spindansicht } from '../spiel/tauchzeug-spind.js';
@@ -47,7 +49,7 @@ const AKTION = {
   background: 'transparent', border: `1px solid ${LINIE}`, color: TEXT,
 } as const;
 
-export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, onAnnehmen, onAbholen, onSchliessen, beutel, waffenStufen, fehlt, onSchmiede, abends, kopfgeld, spind, onSpindOeffnen, tausche, onTausch }: {
+export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, onAnnehmen, onAbholen, onSchliessen, beutel, waffenStufen, fehlt, onSchmiede, onUmbau, abends, kopfgeld, spind, onSpindOeffnen, tausche, onTausch }: {
   ref?: Ref<HTMLDivElement>;
   ort: Ort;
   /** Ersetzt beim ersten Ansprechen auch die Abendzeile. */
@@ -63,6 +65,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
   waffenStufen?: WaffenStufen;
   /** D912: noch nicht gefundene Waffen, die Schmiedin bietet sie nicht an. */
   fehlt?: readonly string[];
+  onUmbau?: (auftrag: Umbau) => void;
   onSchmiede?: (waffe: 'klinge' | 'axt' | 'speer') => void;
   auftraege: Auftragszeile[];
   onRasten: (bis?: Warteziel) => void;
@@ -83,7 +86,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
     schliessen.current?.focus();
     aktion();
   }
-  const satz = erstsatz ?? (abends && ort.textAbend ? ort.textAbend : ort.text);
+  const satz = ort.schmied && onUmbau ? baukasten().werkstatt.erstsatz : erstsatz ?? (abends && ort.textAbend ? ort.textAbend : ort.text);
   const liste = (was: Tauschzeile['gibt'], mitBestand: boolean) => Object.entries(was)
     .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}${mitBestand ? ` (${beutel?.[g] ?? 0})` : ''}`).join(', ');
   function verbFuer(t: Tauschzeile) {
@@ -95,7 +98,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
     const a = angebot(w, stufe);
     return {
       a, kann: !!waehleAngebot(w, stufe, beutel ?? {}),
-      preis: [a, materialangebot(w, stufe)].flatMap(x => x ? [liste(x.preis, true)] : []).join(' oder '),
+      preis: (AUSRUESTUNG_AN ? [materialangebot(w, stufe)] : [a, materialangebot(w, stufe)]).flatMap(x => x ? [liste(x.preis, true)] : []).join(' oder '),
     };
   }
   if (hatStubenbild(ort.id)) {
@@ -116,6 +119,23 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
         { id: 'morgen', titel: 'Bis Morgen warten', zeile, aktion: () => onRasten('morgen') },
         { id: 'abend', titel: 'Bis Abend warten', zeile, aktion: () => onRasten('abend') },
       );
+    }
+    if (ort.schmied && beutel && waffenStufen && onUmbau) {
+      const einsaetze = baukasten().werkstatt.stufen;
+      for (const w of FAMILIEN) {
+        if (fehlt?.includes(w)) continue;
+        const jetzt = werkstueck(waffenStufen, w);
+        // Der nächste Schliff steht vorn und ist damit vorgewählt.
+        const liste = arbeiten(waffenStufen, w).sort((a, b) => Number(b.stufe > jetzt.bezahlt) - Number(a.stufe > jetzt.bezahlt));
+        for (const a of liste) {
+          const kann = bezahlbar(a, beutel);
+          themen.push({
+            id: `umbau-${w}-${a.name}`, gruppe: `${WAFFENNAME[w]}: ${einsaetze[jetzt.aktiv].name}`, titel: a.name,
+            inhalt: <><p>„{a.text}“</p><Vorschau zeilen={werkvergleich(w, jetzt, a.danach)} /><Umbaupreis angebot={a} beutel={beutel} /></>,
+            amFuss: kann ? 'Umbauen' : 'Material fehlt', gesperrt: !kann, aktion: () => onUmbau(a),
+          });
+        }
+      }
     }
     if (ort.schmied && beutel && waffenStufen && onSchmiede) {
       for (const w of ['klinge', 'axt', 'speer'] as const) {
@@ -172,6 +192,9 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
 
         {Ortsfigur && <Suspense fallback={null}><Ortsfigur /></Suspense>}
         {!OBERFLAECHE && brett}
+
+        {ort.schmied && beutel && waffenStufen && onUmbau && <Werkstatt
+          stufen={waffenStufen} beutel={beutel} fehlt={fehlt} onUmbau={onUmbau} />}
 
         {ort.schmied && beutel && waffenStufen && onSchmiede && (
           <div {...ansicht('of-liste ort-angebote', { display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 })}>
@@ -239,7 +262,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           </div>
         )}
 
-        {ort.art === 'bewohner' && (
+        {ort.art === 'bewohner' && !(ort.schmied && onUmbau && !auftraege.length) && (
           auftraege.length === 0 ? (
             <div {...ansicht('ort-detail', { color: NEBENTEXT, fontSize: 12, fontStyle: 'italic' })}>
               {OBERFLAECHE ? 'Keine Aufträge.' : 'Nichts weiter. Kommen Sie wieder, wenn Sie mehr gesehen haben.'}
@@ -291,10 +314,88 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
         ) : (
           <div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ color: NEBENTEXT, fontSize: 11 }}>{pad ? PAD_WAHL : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen'}</span>
-            <button ref={schliessen} type="button" onClick={onSchliessen} style={AKTION}>{pad ? 'B schließen' : 'Schließen · Esc / Start'}</button>
+            <button ref={schliessen} type="button" onClick={onSchliessen} style={AKTION}>{pad ? 'B schließen' : ort.schmied && onUmbau ? 'Schließen (Esc / Start)' : 'Schließen · Esc / Start'}</button>
           </div>
         )}
       </div>
     </div>
   );
+}
+
+function Vorschau({ zeilen }: { zeilen: ReturnType<typeof werkvergleich> }) {
+  const balken = (wert: number, maximum: number, farbe: string) =>
+    <div style={{ background: farbe, width: `${100 * wert / maximum}%`, height: 4 }} />;
+  return <table style={{ width: '100%', textAlign: 'right', fontVariantNumeric: 'tabular-nums', lineHeight: 1.65 }}>
+    <thead><tr style={{ fontSize: 12 }}>
+      <th scope="col" style={{ textAlign: 'left' }}>Erster leichter Schlag</th>
+      <th scope="col" style={{ color: NEBENTEXT }}>Vorher</th>
+      <th aria-hidden="true" style={{ width: '25%' }} />
+      <th scope="col" style={{ color: GOLD }}>Nachher</th>
+    </tr></thead>
+    <tbody>{zeilen.map(({ name, vorher, nachher, einheit }) => {
+      const maximum = Math.max(vorher, nachher);
+      return <tr key={name}>
+        <th scope="row" style={{ textAlign: 'left', fontWeight: 400 }}>{name}</th>
+        <td style={{ color: NEBENTEXT }}>{vorher} {einheit}</td>
+        <td aria-hidden="true" style={{ padding: '0 6px' }}>
+          <div style={{ background: LINIE, display: 'grid', gap: 2 }}>
+            {balken(vorher, maximum, NEBENTEXT)}
+            {balken(nachher, maximum, GOLD)}
+          </div>
+        </td>
+        <td style={{ color: GOLD }}>{nachher} {einheit}</td>
+      </tr>;
+    })}</tbody>
+  </table>;
+}
+
+/** Was der Umbau kostet, was davon im Beutel liegt und wo der Rest zu finden ist. */
+function Umbaupreis({ angebot, beutel }: { angebot: Umbau; beutel: Record<string, number> }) {
+  const fund: Record<string, string> = baukasten().werkstatt.fundhinweis;
+  return <div style={{ margin: '12px 0', lineHeight: 1.55 }}>
+    {Object.keys(angebot.preis).length === 0 && 'Kein Material nötig'}
+    {Object.entries(angebot.preis).map(([id, n]) => {
+      const bestand = beutel[id] ?? 0;
+      return <div key={id}>
+        {GEGENSTAENDE.get(id)?.name ?? id} ×{n} (Beutel {bestand})
+        {bestand < n && <div style={{ color: NEBENTEXT, fontSize: 12 }}>{fund[id]}</div>}
+      </div>;
+    })}
+  </div>;
+}
+
+function Werkstatt({ stufen, beutel, fehlt, onUmbau }: {
+  stufen: WaffenStufen; beutel: Record<string, number>; fehlt?: readonly string[]; onUmbau: (auftrag: Umbau) => void;
+}) {
+  const [art, setArt] = useState<typeof FAMILIEN[number]>('klinge');
+  const aktiv = useRef<HTMLButtonElement>(null);
+  const [wahl, setWahl] = useState<Umbau | undefined>(() =>
+    arbeiten(stufen, art).find(a => a.stufe > werkstueck(stufen, art).bezahlt));
+  const k = baukasten(), f = k.familien[art], jetzt = werkstueck(stufen, art);
+  const optionen = arbeiten(stufen, art);
+  const angebot = optionen.find(a => a.name === wahl?.name && a.waffe === wahl.waffe);
+  const kann = angebot && bezahlbar(angebot, beutel);
+  const taste = (aktiv: boolean) => ({ ...AKTION, color: aktiv ? GOLD : TEXT, borderColor: aktiv ? GOLD : LINIE });
+  const titel = (['kopf', 'schaft'] as const).map(ort => f[ort].find(t => t.id === jetzt[ort])!.name).join(', ');
+  return <section aria-label="Waffen umbauen" style={{ color: TEXT, fontSize: 13, marginBottom: 16 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      {FAMILIEN.filter(w => !fehlt?.includes(w)).map(w =>
+        <button type="button" key={w} ref={art === w ? aktiv : undefined} aria-pressed={art === w} style={taste(art === w)}
+          onClick={() => { setWahl(undefined); setArt(w); }}>{WAFFENNAME[w]}</button>)}
+    </div>
+    <p role="status">{titel}<br />{k.werkstatt.stufen[jetzt.aktiv].name} (Stufe {jetzt.aktiv})</p>
+    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+      {optionen.map(a => <button key={a.name} type="button" aria-pressed={a === angebot} style={taste(a === angebot)}
+        onClick={() => setWahl(a)}>{a.name}
+        <small style={{ display: 'block', color: NEBENTEXT }}>Stufe {a.stufe}</small>
+      </button>)}
+    </div>
+    {angebot && <div aria-live="polite">
+      <p style={{ lineHeight: 1.5 }}>„{angebot.text}“</p>
+      <Vorschau zeilen={werkvergleich(art, jetzt, angebot.danach)} />
+      <Umbaupreis angebot={angebot} beutel={beutel} />
+      <button type="button" style={taste(!!kann)} disabled={!kann}
+        onClick={() => { aktiv.current?.focus(); onUmbau(angebot); setWahl(undefined); }}>{kann ? 'Umbauen' : 'Material fehlt'}</button>
+    </div>}
+  </section>;
 }

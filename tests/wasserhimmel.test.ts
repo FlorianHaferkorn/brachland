@@ -1,7 +1,7 @@
 import { deepStrictEqual, equal, ok, throws } from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { baueWasserUmgebung, neuerWasserfilter } from '../src/scenes/WasserUmgebung.js';
+import { bauePfuetzenprobe, baueWasserUmgebung, neuerWasserfilter } from '../src/scenes/WasserUmgebung.js';
 import type { HimmelWerte } from '../src/world/himmel.js';
 
 test('Wasserhimmel zeichnet jede Lichtlage vollständig in dieselben Puffer', () => {
@@ -52,5 +52,54 @@ test('Wasserhimmel zeichnet jede Lichtlage vollständig in dieselben Puffer', ()
   });
   puffer.freigeben();
   for (const anzahl of freigaben) equal(anzahl(), 1);
+  alt.dispose();
+});
+
+test('D1666 · Pfützenprobe zeigt erst vollständige Würfel, ohne den Empfänger mitzuzeichnen', () => {
+  const alt = new THREE.WebGLRenderTarget();
+  let ziel = alt, seite = 2, stufe = 1, schere = true;
+  const seiten: number[] = [];
+  const szene = new THREE.Scene(), haus = new THREE.Mesh(), weg = new THREE.Mesh();
+  szene.add(haus,weg);
+  const probe = { karte: {value: null as THREE.CubeTexture | null}, bereit: {value:0}, mitte: {value:new THREE.Vector3()} };
+  const spiegel = bauePfuetzenprobe(probe,new WeakSet([haus.material as THREE.Material]));
+  const gl = {
+    coordinateSystem: THREE.WebGLCoordinateSystem, xr: {enabled:true}, autoClear:false,
+    shadowMap: {autoUpdate:true,needsUpdate:true}, info:{autoReset:true},
+    getRenderTarget: () => ziel, getActiveCubeFace: () => seite, getActiveMipmapLevel: () => stufe,
+    getScissorTest: () => schere, setScissorTest: (an:boolean) => { schere=an; },
+    getViewport() {}, getScissor() {}, setViewport() {}, setScissor() {},
+    setRenderTarget(z: THREE.WebGLRenderTarget, s = 0, m = 0) { ziel = z; seite = s; stufe = m; },
+    render(_szene: THREE.Scene, kamera: THREE.Camera) {
+      ok((haus.material as THREE.Material).visible && !(weg.material as THREE.Material).visible);
+      ok(kamera instanceof THREE.PerspectiveCamera);
+      equal(kamera.position.length(),0);
+      equal(kamera.matrixWorld.elements[13],3.3);
+      ok(ziel.texture!==probe.karte.value);
+      seiten.push(seite);
+    },
+  } as unknown as THREE.WebGLRenderer;
+  const ort = new THREE.Vector3(1,6,2);
+  const schritt = (t: number) => spiegel.schritt(gl,szene,t,ort,()=>3);
+  for (let i=0; i<5; i++) schritt(0);
+  equal(probe.bereit.value,0);
+  equal(probe.karte.value,null);
+  schritt(0);
+  const erste = probe.karte.value;
+  equal(probe.bereit.value,1);
+  deepStrictEqual(probe.mitte.value.toArray(),[1,3.3,2]);
+  schritt(.1);
+  deepStrictEqual(seiten,[0,1,2,3,4,5]);
+  for (let i=0; i<5; i++) schritt(2);
+  equal(probe.karte.value,erste);
+  schritt(2);
+  ok(probe.karte.value!==erste);
+  deepStrictEqual([ziel,seite,stufe],[alt,2,1]);
+  ok((weg.material as THREE.Material).visible && gl.xr.enabled && gl.shadowMap.autoUpdate
+    && gl.shadowMap.needsUpdate && gl.info.autoReset && !gl.autoClear && schere);
+  spiegel.dispose();
+  equal(probe.bereit.value,0);
+  equal(probe.karte.value,null);
+  for (const m of [haus,weg]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
   alt.dispose();
 });

@@ -7,6 +7,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AUFTRAEGE, BEWOHNER, GESPRAECHE, ORTE, STUECK } from '../data/inhalte.js';
 import type { Fassung, Gespraechsantwort } from '../data/schema.js';
+import { WETTERWERTE } from '../engine/wetter.js';
+import { WETTER_AN } from '../spiel/region.js';
+import { WETTER } from '../spiel/wetter.js';
 import { lage as auftragslage, werteZiel, type Taten } from '../spiel/auftraege.js';
 import { getrunken, schuetteAus, stelleHin, wasserlage, weichtVor } from '../spiel/eimer.js';
 import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfUnterwegs, wolfWeichtVor, type Muldenstand } from '../spiel/stueck.js';
@@ -27,6 +30,7 @@ const HOERWEITE = 7;
 const ANZEIGE_MS = 6500;
 /** Aufwachen nach der Rast: in der Dämmerung, wenn die Ersten hinausgehen. */
 const MORGEN = 0.26;
+const DACH: Readonly<Record<string, string>> = WETTERWERTE.schutz.dach;
 
 /** Ab so vielen Metern hat sie den Wolf auf dem Weg im Blick. */
 const SIEHT_IHN = 45;
@@ -39,7 +43,7 @@ const ZUSAGE = .1;
 /** Eine Uhr je Seite. Sie gehört zum Spielstand, nicht zu einer Ansicht. */
 export const UHR = new Spieluhr(MORGEN);
 /** Auch ohne Tagesgänge braucht das Warten dieselbe gespeicherte Uhr wie das Licht. */
-export const SPIELUHR_AN = BEWOHNER_AN || OBERFLAECHE;
+export const SPIELUHR_AN = BEWOHNER_AN || OBERFLAECHE || WETTER_AN;
 
 /** Uhrzeit in den Stand, sobald er geschrieben wird. Ohne Schalter kommt er unverändert zurück. */
 export const mitUhr = (s: Spielstand): Spielstand =>
@@ -156,7 +160,8 @@ export function benutzeBewohner(p: {
   const gaenge = useMemo(() => {
     const m = new Map<string, Gang>();
     if (BEWOHNER_AN && p.meter) for (const b of BEWOHNER.values()) {
-      if (b.ablaeufe.length && ORTE.get(b.ort)?.region === p.region) m.set(b.ort, new Tagesgang(b, UHR, p.meter, () => augenblick(b.id)));
+      if (b.ablaeufe.length && ORTE.get(b.ort)?.region === p.region) m.set(b.ort, new Tagesgang(b, UHR, p.meter, () => augenblick(b.id),
+        WETTER_AN ? DACH[b.id] : undefined, () => !!WETTER.aktuell?.schutzSuchen));
     }
     // Im Stück stehen die anderen am Bach. Kommt der Gereinigte nach, treten sie an ihn heran (D868).
     if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf, abend, tritt }] of Object.entries(STUECK.plaetze)) {

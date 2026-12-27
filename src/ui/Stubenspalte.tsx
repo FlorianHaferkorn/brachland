@@ -7,6 +7,8 @@ export interface Stubenthema {
   gruppe?: string;
   zeile?: ReactNode;
   text?: string;
+  /** Steht unter der gewählten Zeile, zum Beispiel der Vergleich beim Waffenumbau. */
+  inhalt?: ReactNode;
   /** Aufträge werden erst mit der Aktion am Fuß bestätigt. */
   amFuss?: string;
   aktion?: () => void;
@@ -109,6 +111,7 @@ export function Stubenspalte({ ref, name, satz, zuflucht, themen, pad, onSchlies
                   <span>{t.titel}</span>
                   {gewaehlt && t.zeile && !rasthinweis && <span className="stuben-zeile">{t.zeile}</span>}
                 </button>
+                {gewaehlt && t.inhalt && <div className="stuben-zeile" aria-live="polite">{t.inhalt}</div>}
                 {gewaehlt && t.text && <Leseseiten text={t.text} pad={pad} />}
               </div>
               {t.id === 'abend' && rasthinweis &&
@@ -120,7 +123,7 @@ export function Stubenspalte({ ref, name, satz, zuflucht, themen, pad, onSchlies
         <footer className="stuben-fuss">
           <span>{pad ? '↕ · A · B' : '↕ · Enter · Esc'}</span>
           {aktiv?.amFuss && <button type="button" data-ort-annahme={aktiv.id}
-            data-ort-fokus={einzeln ? 'anfang' : undefined} onClick={() => erledige(aktiv)}>{aktiv.amFuss}</button>}
+            data-ort-fokus={einzeln ? 'anfang' : undefined} aria-disabled={aktiv.gesperrt} onClick={() => erledige(aktiv)}>{aktiv.amFuss}</button>}
           <button type="button" ref={schluss} data-ort-fokus={!anfang ? 'anfang' : undefined}
             onClick={onSchliessen}>Gehen</button>
         </footer>

@@ -6,6 +6,17 @@
     "werte": {
       "funkeLadezeit": -0.2,
       "verwundbarImGriff": 0.1
+    },
+    "stoff": {
+      "schritt": 1,
+      "rascheln": 0.85,
+      "geruch": 1,
+      "kaelte": 1,
+      "wasserKg": 0.28,
+      "saugenS": 10,
+      "trocknenS": 90,
+      "quelle": "Setzung D1578, Trockenmasse D398",
+      "fundort": "werkstor-aushang"
     }
   },
   "imKampf": false,

@@ -1,12 +1,12 @@
 /**
  * D1381 — das Licht der Gasflamme. Kein `PointLight`: Eine Lampe mehr übersetzt jeden Werkstoff der Szene neu und kostet auch dann,
  * wenn sie aus ist. Stattdessen hellt das Schlussbild (`scenes/Kontur.tsx`) auf, was laut Tiefenbild nah an der Flamme liegt. Ohne Flamme
- * ist `staerke` 0 und der Zweig wird übersprungen; ohne `?geraete=1` steht er gar nicht im Programm.
+ * ist `staerke` 0 und der Zweig wird übersprungen; bei abgeschalteter Flamme steht er gar nicht im Programm.
  */
 import * as THREE from 'three';
 
 /** D1380: Geräte im Kampf (Abflammgerät, Breitbrenner), abgeschaltet, bis Flo sie in Bewegung gesehen hat. */
-export const GERAETE_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('geraete') === '1';
+export const GERAETE_AN = false; // D1586: ?geraete=1 ist für die drei anderen Geräte reserviert.
 
 /** Mitte der Flamme (Welt), Farbe linear, Stärke im Verhältnis zum Licht der Szene: 1 = in 1 m Abstand so hell wie das Tageslicht dort. */
 export const FLAMMENLICHT = { ort: new THREE.Vector3(), farbe: new THREE.Color(1, 0.52, 0.2), staerke: 0 };

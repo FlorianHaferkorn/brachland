@@ -32,11 +32,13 @@ export const Fundzeichnung = memo(function Fundzeichnung({ art, ersatz }: { art:
           <path d="M238 274L208 308L237 304Z" fill={leinen} opacity=".7"/>
         </g>;
       }
-      case 'chitinweste': case 'flechtenkutte': case 'wachstuchkittel': case 'werkskluft': {
+      case 'chitinweste': case 'flechtenkutte': case 'wachstuchkittel': case 'werkskluft':
+      case 'paddeljacke': case 'stalljanker': {
         const weste = art === 'chitinweste';
+        const tuch = art === 'paddeljacke' ? '#4c5d60' : art === 'stalljanker' ? '#5b5a4b' : leder;
         return <g transform={weste ? 'translate(-26 -8) scale(1.18)' : undefined}>
-          {!weste && <path d="M72 57L39 79L19 142L8 254L50 265L70 145M209 58L240 86L272 254L232 265L211 140" fill={leder}/>}
-          <path d={`M67 58L110 40Q140 67 170 40L214 60Q190 131 217 142L224 ${weste?235:311}Q140 ${weste?251:330} 56 ${weste?236:310}L65 141Q90 126 67 58`} fill={art === 'flechtenkutte' ? blatt : leder}/>
+          {!weste && <path d="M72 57L39 79L19 142L8 254L50 265L70 145M209 58L240 86L272 254L232 265L211 140" fill={tuch}/>}
+          <path d={`M67 58L110 40Q140 67 170 40L214 60Q190 131 217 142L224 ${weste?235:311}Q140 ${weste?251:330} 56 ${weste?236:310}L65 141Q90 126 67 58`} fill={art === 'flechtenkutte' ? blatt : tuch}/>
           <path d="M101 43L131 123L111 102L86 61ZM182 45L140 123L175 97L191 62Z" fill={leder} stroke="#a39378"/>
           {weste ? reihe(6, i => <g key={i} transform={`translate(${70+i%2*71} ${115+Math.floor(i/2)*38})`}>
             <path d="M0 0H67L64 32L8 37Z" fill={stahl}/>{niet(10,9)}{niet(56,9)}

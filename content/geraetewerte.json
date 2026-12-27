@@ -1,0 +1,18 @@
+{
+  "herkunft": "D1586–D1590. Waffen-Baukasten §18–20 für Verbrauch, Wirkung, CO₂ 2 kg / 10 s und Zaun (5–10 kV, bis 5 J, 1 Hz). D414 für zwei Balgstöße pro Sekunde. Alle weiteren Zahlen und Einsatzzeiten sind Spielsetzungen in SI, keine Gerätedaten. Schwerkraft und Luft aus physik.json.",
+  "rauch": {
+    "hoeheM": 0.88, "vorM": 0.45, "auslassMs": 5, "mitnahmeS": 0.32,
+    "dichteDefizit": 0.12, "sigmaM": 0.2, "diffusionM2s": 0.085,
+    "masseMg": 90, "schwelleMgM3": 14, "atemAnteil": 0.78, "hustenS": 1.8,
+    "balgHz": 2, "ausweichenMs": 1.25
+  },
+  "loescher": { "fuellungKg": 2, "entleerungS": 10, "tempoAnteil": 0.5, "strahlMs": 25 },
+  "schwaden": {
+    "scherungProM": 0.32, "rauchM2kg": 4500, "nebelM2kg": 32,
+    "sinkanteil": 0.4, "sinkzeitS": 0.55, "bremszeitS": 0.025,
+    "nebelS": 1.1, "dueseM": 0.08, "bodenSaumM": 0.16
+  },
+  "zaun": { "spannungV": 8000, "energieJ": 3, "periodeS": 1, "nassAnteil": 0.35, "regenVollMmH": 4 },
+  "koeder": { "wurfMs": 8, "aufwaertsMs": 4, "hoeheM": 1.25, "lockradiusM": 12, "dauerS": 10, "abstandM": 0.65, "gangMs": 1.8, "beschleunigungMs2": 2.5 },
+  "uebung": { "zunder": 3, "kohlensaeure": 1, "zaunbatterie": 1, "koeder": 4, "netzschlinge": 2 }
+}

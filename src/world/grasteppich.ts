@@ -16,6 +16,7 @@
  * - Zum Rand des Rings werden die Halme kleiner statt zu verschwinden; dahinter übernehmen
  *   Streuschicht und Grasbüschel-Props.
  */
+import { mitRegenfilm } from './regenmaterial.js';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
@@ -859,6 +860,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
   if (berg) { const basis = material.customProgramCacheKey; material.customProgramCacheKey = () => basis() + '-bergwiese' + (fluss ? '-fluss3' : mittelbild ? '-nahmittel' : ''); }
 
   mitKameralaub(material);
+  mitRegenfilm(material, 'gras');
 
   // D272: Halmkarten mit Alpha-Test; mit MSAA (Kontur) weiche Kanten über alphaToCoverage.
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }

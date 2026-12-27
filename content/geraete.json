@@ -81,6 +81,7 @@
     "risiko": "In Mulden, Stollen und unter Wasserlinie sammelt sich das Gas: Der Träger verliert Ausdauer. Am Horn friert die Hand an, wenn man zu lange hält.",
     "erwerb": "Schankraum des Wirts — nach einer Nebenaufgabe; er füllt gegen Tausch nach",
     "masse": 5.0,
+    "handhabung": { "wechselSek": 3, "zweihandVorlauf": 2 },
     "aufsaetze": [
       {
         "id": "schneerohr",
@@ -92,7 +93,8 @@
         "zustand": "verlangsamt",
         "dauerSek": 3,
         "verbrauch": 1,
-        "wirkung": "Kältewolke. Was darin steht, wird langsam — lang genug für einen Griff."
+        "wirkung": "Kältewolke. Was darin steht, wird langsam — lang genug für einen Griff.",
+        "einsatz": { "vorlauf": 0.5, "stoss": 2, "erholung": 0.45, "halbwinkelGrad": 20, "ausdauer": 10, "nachbrand": 0 }
       },
       {
         "id": "stossduese",
@@ -135,7 +137,7 @@
     "element": "alt-tech",
     "status": "kapitel-1",
     "real": "Batterie-Weidezaungerät: Impulse von fünf bis zehn Kilovolt und höchstens fünf Joule, etwa einer je Sekunde. Schmerzhaft, lässt zucken, tötet nicht.",
-    "abweichung": "Eine Batterie hält real Wochen; im Spiel dreissig Schläge. Dass ein Impuls ein 140-kg-Tier eine halbe Sekunde stoppt, ist grosszügig.",
+    "abweichung": "Eine Batterie hält real Wochen; im Spiel zehn einfache Impulse. Dass ein Impuls ein 140-kg-Tier eine halbe Sekunde stoppt, ist grosszügig.",
     "betriebsstoff": {
       "gegenstand": "zaunbatterie",
       "jeFuellung": 10,
@@ -145,6 +147,7 @@
     "risiko": "Im Wasser und bei Regen trifft der Schlag auch den Träger. Gegen Tiere mit alt-tech im Leib wirkt er nur neutral.",
     "erwerb": "Stadel am Hangweg, hinter einem Rätsel mit der Litze (welcher Pfahl noch Strom hat)",
     "masse": 3.5,
+    "handhabung": { "wechselSek": 2, "zweihandVorlauf": 2 },
     "aufsaetze": [
       {
         "id": "treibstab",
@@ -156,7 +159,8 @@
         "zustand": "zuckt",
         "dauerSek": 0.6,
         "verbrauch": 1,
-        "wirkung": "Zwei Zinken an einem Stab. Was er berührt, zuckt und verliert seinen Ansatz."
+        "wirkung": "Zwei Zinken an einem Stab. Was er berührt, zuckt und verliert seinen Ansatz.",
+        "einsatz": { "vorlauf": 0.4, "stoss": 0.1, "erholung": 0.55, "halbwinkelGrad": 8, "ausdauer": 8, "nachbrand": 0 }
       },
       {
         "id": "litze",
@@ -210,6 +214,7 @@
     "risiko": "Dreht der Wind, hustet der Träger: Die Ausdauer erholt sich langsamer. Die Glut zündet nichts — aber sie verrät einen bei Nacht.",
     "erwerb": "Bienenstand am Waldrand; die Magd gibt sie für einen Schwarm, den man ihr zurückbringt",
     "masse": 0.8,
+    "handhabung": { "wechselSek": 2, "zweihandVorlauf": 2 },
     "aufsaetze": [
       {
         "id": "harzrauch",
@@ -221,7 +226,8 @@
         "zustand": "ruhig",
         "dauerSek": 6,
         "verbrauch": 1,
-        "wirkung": "Dichte Wolke. Befallene darin greifen seltener an und lassen sich länger halten."
+        "wirkung": "Dichte Wolke. Befallene darin greifen seltener an und lassen sich länger halten.",
+        "einsatz": { "vorlauf": 0.35, "stoss": 1, "erholung": 0.3, "halbwinkelGrad": 25, "ausdauer": 6, "nachbrand": 0 }
       },
       {
         "id": "rainfarn",
@@ -233,7 +239,8 @@
         "zustand": "ruhig",
         "dauerSek": 3,
         "verbrauch": 1,
-        "wirkung": "Beissender Rauch nach vorn: Tiere weichen aus der Richtung. Öffnet einen Weg."
+        "wirkung": "Beissender Rauch nach vorn: Tiere weichen aus der Richtung. Öffnet einen Weg.",
+        "einsatz": { "vorlauf": 0.35, "stoss": 1, "erholung": 0.3, "halbwinkelGrad": 25, "ausdauer": 6, "nachbrand": 0 }
       },
       {
         "id": "nasses-laub",
@@ -245,7 +252,8 @@
         "zustand": "geblendet",
         "dauerSek": 5,
         "verbrauch": 2,
-        "wirkung": "Weisser Qualm, in dem keiner etwas sieht — der Träger auch nicht."
+        "wirkung": "Weisser Qualm, in dem keiner etwas sieht — der Träger auch nicht.",
+        "einsatz": { "vorlauf": 0.35, "stoss": 1, "erholung": 0.3, "halbwinkelGrad": 25, "ausdauer": 8, "nachbrand": 0 }
       }
     ],
     "clips": {

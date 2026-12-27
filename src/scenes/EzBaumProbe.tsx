@@ -1,4 +1,5 @@
 /** EZ-Tree-Vergleich: dieselben Baumpositionen und dieselbe LOD-Auswahl wie die Welt. */
+import { mitRegenfilm } from '../world/regenmaterial.js';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { WIND_INSTANZ, mitWindfeld } from '../world/windfeld.js';
 import { useEffect, useMemo, useRef } from 'react';
@@ -338,6 +339,9 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         }
         if (ortsVariante) setzeKronentiefe(baum);
         blendeEinbauen(stammMaterial, windZeit);
+        mitRegenfilm(stammMaterial, 'rinde');
+        mitRegenfilm(laub, 'blatt');
+        mitRegenfilm(tiefe, 'blatt');
         const stammTiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
         blendeEinbauen(stammTiefe, windZeit);
         const box = new THREE.Box3().setFromObject(baum);
