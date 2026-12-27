@@ -1,3 +1,4 @@
+import dorf from '../../content/dorfheute.json';
 import { werkzeug, montiere, type Vorrat } from './Musterbau.js';
 import { abstufen } from './Musterstufen.js';
 import { musterwand } from './Musterwand.js';
@@ -24,7 +25,9 @@ function lasseZubehoerAus(bau:ReturnType<typeof werkzeug>) {
 }
 
 export function baueMuster(tor:Oeffnung,hoehe:(x:number,z:number)=>number,vorrat:Vorrat) {
-  const bau=werkzeug(vorrat,(x,z)=>hoehe(tor.x+tor.nz*x+tor.nx*z,tor.z-tor.nx*x+tor.nz*z)-tor.unten);
+  // Die abgesenkte Bodenplatte verändert weder Dachstuhl noch Gelände.
+  const bezug=tor.unten+dorf.muster.torwand.absenkungM;
+  const bau=werkzeug(vorrat,(x,z)=>hoehe(tor.x+tor.nz*x+tor.nx*z,tor.z-tor.nx*x+tor.nz*z)-bezug);
   const wand=musterwand(bau.b,vorrat);
   musterdach(bau.b);
   musterwerkstatt(bau.b);
@@ -33,7 +36,7 @@ export function baueMuster(tor:Oeffnung,hoehe:(x:number,z:number)=>number,vorrat
   const haus=montiere(bau);
   const stufen=abstufen(bau,wand,vorrat);
   haus.name='Werkstatt 1684';
-  haus.position.set(tor.x,tor.unten,tor.z);
+  haus.position.set(tor.x,bezug,tor.z);
   haus.rotation.y=Math.atan2(tor.nx,tor.nz);
   haus.updateMatrixWorld(true);
   return {...bau,haus,stufen};

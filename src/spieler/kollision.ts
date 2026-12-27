@@ -9,6 +9,9 @@
  * lineare Prüfung je Bild nicht bezahlbar; über die Rasterzelle sind es eine
  * Handvoll Kandidaten.
  */
+import dorf from '../../content/dorfheute.json';
+import milbing from '../../content/milbinger-substanz.json';
+import { DORFHEUTE_AN } from '../world/dorfheute.js';
 import type { PropArt, PropInstanz } from '../world/props.js';
 import { imPolygon, type Weltdaten } from '../world/osm.js';
 import { schieberhausKoerper } from '../world/schieberhaus.js';
@@ -46,6 +49,7 @@ interface Grundriss {
   ring: [number, number][];
   x0: number; x1: number; z0: number; z1: number;
   umlauf: number;
+  rolltor?: Grundriss;
 }
 
 export interface Kollisionsfeld {
@@ -54,12 +58,12 @@ export interface Kollisionsfeld {
    * oder über einem Körper der Zielbild-Szenen ist, kommt darüber (D944): die Kante der Stützmauer hinunter, im Sprung über eine
    * niedrige Mauer. Die Kamera übergeht sie mit `Infinity`: In der Mulde stehen sie so eng, dass ihr Arm sonst springt.
    */
-  schiebeRaus(x: number, z: number, fuss?: number): [number, number];
+  schiebeRaus(x: number, z: number, fuss?: number, geduckt?: boolean): [number, number];
   /** D1506: Kugel gegen die festen Körper, r bis SPIELER_RADIUS. Bodenhöhe für den Türsturz. */
   trifftKugel(x: number, y: number, z: number, r: number, boden: number): boolean;
   anzahl: number;
   gebaeude: number;
-  /** D789: Lichte Höhe, falls (x, z) unter einem Türsturz liegt — darüber steht Wand. Nur die Kamera fragt. */
+  /** D789: Lichte Höhe, falls (x, z) unter einem Türsturz liegt — darüber steht Wand oder der Rolltorpanzer. */
   sturzHoehe?(x: number, z: number): number | null;
 }
 
@@ -82,6 +86,7 @@ function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number
   const [sued, west, nord, ost] = welt.bbox;
   const aus: Grundriss[] = [];
   const stuerze: { g: Grundriss; hoehe: number }[] = [];
+  const halle = DORFHEUTE_AN && welt.bbox.every((v,i)=>v===milbing.bbox[i]) ? welt.gebaeude?.[dorf.muster.haus] : undefined;
   let anzahl=0;
   for (const g of welt.gebaeude ?? []) {
     if (g.punkte.length < 3) continue;
@@ -92,7 +97,20 @@ function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number
     ]);
     const ganz = wandgrenzen(ring);
     if (!ganz || !schieberhaus && gesperrt((ganz.x0+ganz.x1)/2,(ganz.z0+ganz.z1)/2,'haeuser')) continue;
-    if (hochrunstOffen && istHochrunst(g.art,g.punkte)) {
+    if (g===halle && g.art==='garage') {
+      // Die OSM-Kante läuft von rechts nach links. Die Wand bleibt bis
+      // auf die Bucht zwischen den Schienen und vor der Werkbank massiv.
+      const m=dorf.muster.torwand, [ax,az]=ring[m.kante], [bx,bz]=ring[m.kante+1];
+      const l=Math.hypot(ax-bx,az-bz), ux=(ax-bx)/l, uz=(az-bz)/l;
+      const ort=(u:number,t:number):[number,number]=>[(ax+bx)/2+ux*u+uz*t,(az+bz)/2+uz*u-ux*t];
+      const a=m.torBreiteM/2-.054;
+      const unten=wandgrenzen([...ring.slice(0,m.kante+1),ort(a,0),ort(a,.99),
+        ort(-a,.99),ort(-a,0),...ring.slice(m.kante+1)])!;
+      const panzer=wandgrenzen([ort(a,.05),ort(a,.14),ort(-a,.14),ort(-a,.05)])!;
+      unten.rolltor=panzer;
+      aus.push(unten);
+      stuerze.push({g:panzer,hoehe:m.durchlassM+.01});
+    } else if (hochrunstOffen && istHochrunst(g.art,g.punkte)) {
       for (const wand of hochrunstWandteile(ring)) {
         const teil = wandgrenzen(wand);
         if (teil) aus.push(teil);
@@ -241,7 +259,7 @@ export function baueKollision(
     sturzHoehe(x, z) {
       return grundrisse.stuerze.find(s => vonWandAbruecken(x, z, s.g))?.hoehe ?? null;
     },
-    schiebeRaus(x, z, fuss = -Infinity) {
+    schiebeRaus(x, z, fuss = -Infinity, geduckt = false) {
       const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
       // Zwei Durchgänge: Wer zwischen zwei Stämmen steckt, wird sonst in den
       // zweiten hineingeschoben, während er aus dem ersten herauskommt.
@@ -281,7 +299,9 @@ export function baueKollision(
         // Häuser liegen in jeder von ihnen berührten Rasterzelle, auch in Zellen ohne Stamm.
         const haeuser = bauten.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE)));
         if (haeuser) for (const haus of haeuser) {
-          const korrigiert = vonWandAbruecken(x, z, haus);
+          // Die Kamerahöhe und Kugeln prüfen den Panzer separat.
+          const korrigiert = vonWandAbruecken(x, z, haus) ??
+            (haus.rolltor && !geduckt && fuss!==Infinity ? vonWandAbruecken(x,z,haus.rolltor) : null);
           if (korrigiert) { [x, z] = korrigiert; bewegt = true; }
         }
         if (!bewegt) break;

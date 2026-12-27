@@ -368,6 +368,13 @@ export const Dorfheute = z.object({
     birke: z.tuple([z.number(),z.number()]),
     kombiLaengeM: z.literal(4.5),
     altputz: z.object({ haeuser: z.array(z.number().int().nonnegative()).nonempty(), ton: Hex }).strict(),
+    torwand: z.object({
+      kante: z.literal(2), torBreiteM: massDorf.max(3.1), torHoeheM: massDorf.max(3),
+      absenkungM: massDorf.max(.10), durchlassM: massDorf.max(1.7), lamellen: z.union([z.literal(4),z.literal(5)]),
+      fensterBreiteM: massDorf.max(1.4), fensterHoeheM: massDorf.max(1.8), bankM: massDorf,
+      fensterAchseM: massDorf, brettAchseM: massDorf, brettBreiteM: massDorf.max(1.4), brettHoeheM: massDorf.max(1.8), anschlagM: massDorf.max(.15), ueberstandM: massDorf.min(.08).max(.12),
+      fassDurchmesserM: z.literal(.58), fassHoeheM: z.literal(.88), werkbankM: z.literal(.88),
+    }).strict(),
     putzaufbau: z.object({
       oberM: massDorf.max(.01), unterM: massDorf.max(.02), anstrichM: massDorf.max(.001),
       hubM: spanneDorf, rissM: spanneDorf, ziegelRasterM: z.tuple([massDorf,massDorf]),

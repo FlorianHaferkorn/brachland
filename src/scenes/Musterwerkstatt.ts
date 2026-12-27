@@ -2,6 +2,12 @@ import dorf from '../../content/dorfheute.json';
 import * as THREE from 'three';
 import type { Musterbau, Punkt } from './Musterbau.js';
 
+const front=dorf.muster.torwand;
+const halb=front.torBreiteM/2, fuss=-front.absenkungM, kopf=fuss+front.torHoeheM;
+// Maß im Türscan bis Dichtung und Zapfen. Beschläge und Blech gemeinsam einpassen.
+const quer=front.torBreiteM/2.6, hoch=front.durchlassM/1.22;
+const zug=(y:number)=>fuss+hoch*y, vorzug=.205;
+
 /** Der flache Scan liefert Schienen, Schraubenköpfe, Endleiste und Wickelkasten.
  * Die Fotokarte enthält 30 Profile. Pro Blechfeld eine Sicke, deren
  * Vertiefung direkt auf die Fuge fällt. Die Stoßstelle verzieht mehrere Profile. */
@@ -12,7 +18,7 @@ function rolltor(b:Musterbau) {
     [.76,.009,.68],[.94,.008,.79],[1,0,1]];
   const spalten = [-1.257,-1.207,-1.18,-1.153,-1.07,-.82,-.62,-.54,-.48,-.42,-.34,-.24,-.14,
     -.07,0,.065,.13,.21,.31,.40,.48,.56,.67,.78,1.08,1.145,1.18,1.208,1.257];
-  const anzahl=6;
+  const anzahl=front.lamellen;
   for(let i=0;i<anzahl;i++) {
     const anfang=pos.length/3, n=spalten.length;
     for(const [h,tiefe,q] of profil) for(const x of spalten) {
@@ -29,7 +35,7 @@ function rolltor(b:Musterbau) {
       const kante=Math.exp(-(((x+.47)/.08)**2)-(((v-.62)/.12)**2));
       const nachgiebig=1-.61*Math.cos(Math.PI*h)**2;
       const versatz=.022*beule+nachgiebig*(.025*knick+.014*kante-.011*wulst);
-      pos.push(x,1.28+v,-.295+tiefe-versatz);
+      pos.push(x*quer,zug(1.28)+(kopf-zug(1.28))*v,-.09+tiefe-versatz);
       uv.push(x/2.514+.5,(12.5+i+q)/30);
       const rand=Math.abs(x);
       const naesse=(1-.59*v)*(.64+.3*Math.sin(7*x+1.68*i));
@@ -44,8 +50,8 @@ function rolltor(b:Musterbau) {
       for(let j=start;j<start+n-1;j++) index.push(j,j+1,j+n,j+n,j+1,j+n+1);
     }
     for(const x of [-1.18,1.18]) {
-      const y=1.28+(i+.54)/anzahl;
-      b.stab('Endniet',[x,y,-.29],[x,y,-.282],.009,'#6c5343',8);
+      const y=zug(1.28)+(kopf-zug(1.28))*(i+.54)/anzahl;
+      b.stab('Endniet',[x*quer,y,-.085],[x*quer,y,-.077],.009,'#6c5343',8);
     }
   }
   const geo=new THREE.BufferGeometry();
@@ -64,32 +70,33 @@ function rolltor(b:Musterbau) {
   innen.setIndex(index.map((wert,i)=>i%3===0?wert:index[i%3===1?i+1:i-1]));
   innen.computeVertexNormals();
   b.teil('Panzer innen',innen,'#70685f');
-  b.brett('Tordichtung',[0,1.226,-.291],[2.515,.012,.021],'#28231e',.004);
+  b.brett('Tordichtung',[0,zug(1.226),-.086],[2.515*quer,.012*hoch,.021],'#28231e',.004);
   // Der Zuggriff überbrückt die beiden im Scan vorhandenen Zapfen.
-  b.stab('Torgriff',[-.237,1.255,-.255],[.237,1.255,-.255],.011,'#443f39',12);
+  b.stab('Torgriff',[-.237*quer,zug(1.255),-.050],[.237*quer,zug(1.255),-.050],.011,'#443f39',12);
   for(const x of [-1,1]) {
-    const kante=x*1.18;
-    b.stab('Schnittrost',[kante,1.255,-.284],[kante,1.255,-.28],.019,'#744326',9);
-    b.stab('Niet',[kante,1.255,-.281],[kante,1.255,-.276],.01,'#8e826e');
-    b.brett('Schiene',[x*1.266,1.14,-.268],[.04,2.28,.022],'#9e9589',.005);
-    b.brett('Torwinkel',[x*1.293,1.14,-.27],[.014,2.28,.071],'#817669',.005);
-    for(const y of [.054,.77,1.486,2.204]) {
-      b.stab('Schraubenrost',[x*1.263,y,-.258],[x*1.263,y,-.255],.015,'#6f4129',9);
-      b.stab('Schienenbolzen',[x*1.263,y,-.256],[x*1.263,y,-.249],.009,'#999184');
+    const kante=x*1.18*quer;
+    b.stab('Schnittrost',[kante,zug(1.255),-.079],[kante,zug(1.255),-.075],.019,'#744326',9);
+    b.stab('Niet',[kante,zug(1.255),-.076],[kante,zug(1.255),-.071],.01,'#8e826e');
+    b.brett('Schiene',[x*(halb-.034),(kopf+fuss)/2,-.063],[.04,front.torHoeheM,.022],'#a0978a',.005);
+    b.brett('Torwinkel',[x*(halb-.007),(kopf+fuss)/2,-.065],[.014,front.torHoeheM,.071],'#544b41',.005);
+    for(let i=0;i<4;i++) {
+      const y=fuss+.054+i*(front.torHoeheM-.13)/3, u=x*(halb-.037);
+      b.stab('Schraubenrost',[u,y,-.053],[u,y,-.050],.015,'#6f4129',9);
+      b.stab('Schienenbolzen',[u,y,-.051],[u,y,-.044],.009,'#999184');
     }
   }
-  b.brett('Schwelle',[0,-.071,-.032],[2.6,.142,.365],b.material('beton','#ebe3da'),.008);
-  // Vorbeton bis ins Gelände. Abrieb zur Mitte hin, Entwässerung nach außen.
-  const rampe=new THREE.BoxGeometry(2.592,.105,.20,18,1,1);
-  const punkte=rampe.attributes.position;
-  for(let i=0;i<punkte.count;i++){
-    const x=punkte.getX(i),t=punkte.getZ(i)/.20+.5;
-    const tritt=Math.exp(-(((x+.18)/.52)**2));
-    punkte.setY(i,punkte.getY(i)>0 ? -.006-.059*t-.009*tritt*Math.sin(Math.PI*t/2) : -.14);
+  // Durchgehende Betonplatte, vorn 10 mm Gefälle zum Hof.
+  const beton=b.material('beton','#b3a797');
+  b.brett('Schwelle',[0,fuss-.065,-.047],[front.torBreiteM,.13,.336],beton);
+  const anlauf=new THREE.BoxGeometry(front.torBreiteM,.12,.21,6,1,1);
+  const p=anlauf.attributes.position;
+  for(let i=0;i<p.count;i++) {
+    const z=p.getZ(i)+.225;
+    const ende=Math.min(fuss-.004,b.boden(p.getX(i),.33)-.001);
+    p.setY(i,p.getY(i)>0 ? fuss+(ende-fuss)*(z-.12)/.21 : fuss-.13);
   }
-  rampe.computeVertexNormals();
-  b.teil('Anlauf',rampe,b.material('beton','#e8d8c0'),new THREE.Matrix4().makeTranslation(0,0,.23));
-  b.brett('Schwellenprofil',[0,.002,.083],[2.588,.007,.08],'#756957',.003);
+  anlauf.computeVertexNormals();
+  b.teil('Anlauf',anlauf,beton,new THREE.Matrix4().makeTranslation(0,0,.225));
 }
 
 export function musterwerkstatt(b:Musterbau):void {
@@ -104,39 +111,50 @@ export function musterwerkstatt(b:Musterbau):void {
     b.gruppe.add(teil);
     return teil;
   }
-  stelle('rollershutter_door',[0,0,-.409]);
+  stelle('rollershutter_door',[0,fuss,-.409+vorzug],[0,0,0],[quer,hoch,1]);
   rolltor(b);
   const holz=b.material('holz','#9e896d'), beton=b.material('beton','#b3a797');
-  b.brett('Werkstattboden',[0,-.065,-.989],[2.75,.13,1.55],beton,.005);
-  b.brett('Rückwand',[0,1.32,-1.80],[2.75,2.64,.08],beton);
+  const raum=3.31;
+  // Über dem Wickelkasten liegt ein 30 cm hoher Träger mit je
+  // 18 cm Auflager hinter dem Putz (Setzung).
+  b.brett('Sturzträger',[0,fuss+raum+.15,-.14],[2*halb+.36,.30,.24],beton);
+  b.brett('Werkstattboden',[0,fuss-.065,-.989],[2*halb+.16,.13,1.55],beton);
+  b.brett('Rückwand',[0,fuss+raum/2,-1.80],[2*halb+.16,raum,.08],beton);
   for(const seite of [-1,1]) {
-    b.brett('Seitenwand',[1.34*seite,1.32,-1.005],[.08,2.64,1.51],beton);
+    b.brett('Seitenwand',[(halb+.04)*seite,fuss+raum/2,-.94],[.08,raum,1.64],beton);
   }
-  b.brett('Werkstattdecke',[0,2.66,-1.005],[2.75,.04,1.51],'#453d35');
+  b.brett('Werkstattdecke',[0,fuss+raum+.02,-.94],[2*halb+.16,.04,1.64],'#453d35');
+  // Schmales Fach links neben der Bank, an Rückwand und Boden abgestützt.
+  const fach=halb-1.25;
+  for(const x of [-halb+.014,-1.264]) b.brett('Regalwange',[x,fuss+1,-1.51],[.028,2,.5],holz);
+  for(const h of [.14,.58,1.02,1.46,1.90])
+    b.brett('Fachboden',[-halb+fach/2,fuss+h,-1.51],[fach-.056,.032,.5],holz);
+  const platte=fuss+front.werkbankM, bein=front.werkbankM-.07;
   for(const x of [-1.125,.055]) for(const z of [-1.605,-1.083]) {
-    b.brett('Bankbein',[x,.374,z],[.748,.089,.089],holz,.006,[0,0,Math.PI/2]);
-    b.stab('Schlossschraube',[x,.698,z+.04],[x,.698,z+.052],.011,'#473629');
+    b.brett('Bankbein',[x,fuss+bein/2,z],[bein,.089,.089],holz,.006,[0,0,Math.PI/2]);
+    b.stab('Schlossschraube',[x,platte-.12,z+.04],[x,platte-.12,z+.052],.011,'#473629');
   }
-  for(const x of [-1.125,.055]) b.brett('Querriegel',[x,.694,-1.344],[.08,.108,.445],holz,.005);
-  for(const z of [-1.605,-1.083]) b.brett('Bankzarge',[-.535,.694,z],[1.104,.108,.054],holz,.005);
-  for(let i=0;i<3;i++) b.brett('Arbeitsplatte',[-.535,.783,-1.578+i*.234],[1.41,.07,.233],holz,.007);
-  stelle('wooden_crate_01',[-.61,0,-1.295],[0,-.051,0]);
-  stelle('metal_toolbox',[-.953,.818,-1.487],[0,.12,0]);
-  stelle('handsaw_wood',[-.354,.818,-1.48],[0,Math.PI/2,Math.PI/2]);
-  stelle('cross_pein_hammer',[-.238,.818,-1.163],[Math.PI/2,0,-1.112]);
-  stelle('adjustable_wrench',[-.68,.818,-1.143],[Math.PI/2,0,1.74]);
-  const regal=stelle('Shelf_01',[.745,0,-1.5121],[0,0,0],[1,1,1.93]);
+  for(const x of [-1.125,.055]) b.brett('Querriegel',[x,platte-.124,-1.344],[.08,.108,.445],holz,.005);
+  for(const z of [-1.605,-1.083]) b.brett('Bankzarge',[-.535,platte-.124,z],[1.104,.108,.054],holz,.005);
+  for(let i=0;i<3;i++) b.brett('Arbeitsplatte',[-.535,platte-.035,-1.578+i*.234],[1.41,.07,.233],holz,.007);
+  stelle('wooden_crate_01',[-.61,fuss,-1.295],[0,-.051,0]);
+  stelle('metal_toolbox',[-.953,platte,-1.487],[0,.12,0]);
+  stelle('handsaw_wood',[-.354,platte,-1.48],[0,Math.PI/2,Math.PI/2]);
+  stelle('cross_pein_hammer',[-.238,platte,-1.163],[Math.PI/2,0,-1.112]);
+  stelle('adjustable_wrench',[-.68,platte,-1.143],[Math.PI/2,0,1.74]);
+  const regal=stelle('Shelf_01',[.745,fuss,-1.5121],[0,0,0],[1,1,1.93]);
   // Der Scan war im dunklen Raum zusätzlich auf 43 % getönt.
   regal.traverse(o=>{
     if(o instanceof THREE.Mesh) o.material.color.setRGB(.86,.81,.72);
   });
-  stelle('plastic_crate_02',[.693,.139702,-1.50],[0,0,0],[.77,.77,.77]);
-  stelle('plastic_crate_02',[.849,.379351,-1.50],[0,Math.PI,0],[.93,.93,.93]);
-  stelle('wooden_crate_01',[.655,.660805,-1.448],[0,-.077,0],[.659,.659,.659]);
-  const {hoeheM,staerkeCd,reichweiteM}=dorf.muster.leuchte;
+  stelle('plastic_crate_02',[.693,fuss+.139702,-1.50],[0,0,0],[.77,.77,.77]);
+  stelle('plastic_crate_02',[.849,fuss+.379351,-1.50],[0,Math.PI,0],[.93,.93,.93]);
+  stelle('wooden_crate_01',[.655,fuss+.660805,-1.448],[0,-.077,0],[.659,.659,.659]);
+  const {staerkeCd,reichweiteM}=dorf.muster.leuchte;
+  const hoeheM=dorf.muster.leuchte.hoeheM;
   b.brett('Lampenkonsole',[-.565,hoeheM,-1.695],[.273,.138,.13],'#4a433a',.008);
   stelle('industrial_wall_lamp',[-.565,hoeheM-.097,-1.581],[0,0,Math.PI/2],[.71,.71,.71]);
-  b.stab('Lampenleitung',[-.82,hoeheM,-1.747],[-.82,2.64,-1.747],.007,'#2c221b');
+  b.stab('Lampenleitung',[-.82,hoeheM,-1.747],[-.82,fuss+raum,-1.747],.007,'#2c221b');
   b.stab('Anschluss',[-.82,hoeheM,-1.747],[-.69,hoeheM,-1.747],.007,'#2c221b');
   const licht=new THREE.PointLight('#ffce90',staerkeCd,reichweiteM,2);
   licht.name='Arbeitslicht';
@@ -145,7 +163,9 @@ export function musterwerkstatt(b:Musterbau):void {
   const x=-5.584,z=.399,y=b.boden(x,z);
   // UV-gebleichter Kunststoff. Pigment und Schmutz aus dem Scan bleiben
   // sichtbar, angelagerter heller Staub erhöht die diffuse Rückstrahlung.
-  stelle('Barrel_02',[x,y,z]).traverse(o=>{
+  // Der Scan ist leicht oval. Durchmesser an beiden Achsen auf das Nennmaß bringen.
+  const dx=front.fassDurchmesserM/.48817557, dz=front.fassDurchmesserM/.48461644;
+  stelle('Barrel_02',[x,y,z],[0,0,0],[dx,front.fassHoeheM/.88,dz]).traverse(o=>{
     if(!(o instanceof THREE.Mesh)) return;
     const m:THREE.MeshStandardMaterial=o.material;
     m.color.setRGB(1,1,1);
@@ -175,7 +195,7 @@ export function musterwerkstatt(b:Musterbau):void {
   const wasser=new THREE.MeshStandardMaterial({color:'#39443f',roughness:.16,metalness:.1});
   // Vom Scan abgenommenes Profil in Metern. Die Wand schließt innen an
   // die Falz an. 86 mm Freibord bis zur waagerechten Wasserfläche.
-  const amFass=new THREE.Matrix4().makeTranslation(x,y,z);
+  const amFass=new THREE.Matrix4().makeScale(dx,1,dz).setPosition(x,y,z);
   function drehteil(profil:[number,number][]) {
     return new THREE.LatheGeometry(profil.map(([r,h])=>new THREE.Vector2(r,h)),26);
   }

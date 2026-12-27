@@ -4,6 +4,12 @@
     "haus": 1684, "block": 1709, "kombiLaengeM": 4.5, "wrack": [683.42,-677.25], "strassenRadiusM": 25, "nahM": 42, "saat": 987907969,
     "pfuetze": [691.56,-672.1], "strassen": [33288843,1421212162], "birke": [688.1,-663.6],
     "altputz": { "haeuser": [1719,88,1655], "ton": "#a89b88" },
+    "torwand": {
+      "kante": 2, "torBreiteM": 3, "torHoeheM": 2.77, "absenkungM": 0.09, "durchlassM": 1.56,
+      "lamellen": 5, "fensterBreiteM": 1.30, "fensterHoeheM": 1.67, "bankM": 1.21,
+      "fensterAchseM": 4.21, "brettAchseM": 2.51, "brettBreiteM": 1.04, "brettHoeheM": 1.34, "anschlagM": 0.13, "ueberstandM": 0.10,
+      "fassDurchmesserM": 0.58, "fassHoeheM": 0.88, "werkbankM": 0.88
+    },
     "putzaufbau": { "oberM": 0.006, "unterM": 0.013, "anstrichM": 0.00045,
       "hubM": [0.003,0.015], "rissM": [0.001,0.008], "ziegelRasterM": [0.25,0.083],
       "fugeM": 0.011, "restanteil": 0.065 },

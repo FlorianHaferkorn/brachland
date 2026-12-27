@@ -12,6 +12,8 @@ async function bestand(an: boolean) {
   const spiel = await ladeSpielwelt('oental',an ? 'dorfheute=1' : '');
   const { DORFHEUTE_AN } = await import('../src/world/dorfheute.js');
   assert.equal(DORFHEUTE_AN, an);
+  const {baueKollision}=await import('../src/spieler/kollision.js');
+  const k=baueKollision([],spiel.welt,spiel.feld.breiteMeter,spiel.feld.tiefeMeter);
   const anzahl = [0,0,0,0], tueren: Record<number,string> = {};
   const formen = new Set<string>();
   let putzhaeuser = 0;
@@ -23,6 +25,31 @@ async function bestand(an: boolean) {
     }));
     if (!geo) continue;
     if (oeffnungen.tueren.length) tueren[i] = JSON.stringify(oeffnungen.tueren);
+    if (i===dorf.muster.haus) {
+      const [tor]=oeffnungen.tueren;
+      assert.equal(tor.breite,an ? 3 : 2.6);
+      assert.ok(Math.abs(tor.oben-tor.unten-(an ? 2.77 : 2.28))<1e-6);
+      const front=oeffnungen.fenster.filter(o=>Math.abs(o.nx-tor.nx)<.001);
+      assert.ok(front.length>0 && front.every(o=>an ? o.breite===1.30 || o.breite===1.04 : o.breite===.9));
+      const grund=spiel.boden.oberflaeche!(tor.x,tor.z);
+      assert.ok(Math.abs(tor.unten-grund-(an ? .01 : .10))<1e-5);
+      const ort=(u:number,v:number):[number,number]=>[tor.x+u*tor.nz+v*tor.nx,tor.z-u*tor.nx+v*tor.nz];
+      const frei=(u:number,v:number,ducken:boolean)=>{
+        const [x,z]=ort(u,v), [a,b]=k.schiebeRaus(x,z,grund,ducken);
+        return Math.hypot(x-a,z-b)<1e-6;
+      };
+      assert.equal(k.sturzHoehe!(...ort(0,-.09)),an ? 1.57 : null);
+      for(const u of [-1.08,0,1.08]) {
+        assert.ok(!frei(u,.20,false),'Aufrecht gegen den Panzer');
+        for(let j=-12;j<=12;j++) assert.equal(frei(u,j*.05,true),an || j>=7,'Durchlass mit Schulterabstand');
+        assert.ok(!frei(u,-.76,true),'Werkbank und Regal');
+      }
+      for(const u of [-1.12,1.12]) assert.ok(!frei(u,-.08,true),'Schienen');
+      const [x,z]=ort(0,-.09);
+      assert.equal(k.trifftKugel(x,grund+1.50,z,.05,grund),!an);
+      assert.ok(k.trifftKugel(x,grund+1.53,z,.05,grund));
+      if(an) assert.ok(frei(0,-.56,false),'Hinter dem Tor wieder aufrichten');
+    }
     for (const { teile } of gruppen) for (const t of teile) {
       formen.add(t.form);
       assert.ok([...t.ort,...t.x,...t.y,...t.z].every(Number.isFinite), 'Instanz Haus '+i);
@@ -67,7 +94,12 @@ if (process.argv.includes('--vorher')) {
   assert.equal(summe(vorher.anzahl),summe(nachher.anzahl));
   assert.ok(summe(vorher.anzahl)>1900 && nachher.anzahl[0]>vorher.anzahl[0] && nachher.anzahl[2]>vorher.anzahl[2]);
   const geaendert = Object.keys(vorher.tueren).map(Number).filter(i=>vorher.tueren[i] !== nachher.tueren[i]);
-  assert.deepEqual(geaendert,[],'Jede bestehende Tür samt Schwelle und Tor bleibt an Ort und Stelle');
+  // Schon in Runde 14 liefert der Dorfmodus zehn zusätzliche Eingänge.
+  const hinzu=Object.keys(nachher.tueren).map(Number).filter(i=>!(i in vorher.tueren));
+  assert.deepEqual(hinzu,[358,372,381,399,812,821,1699,1714,1823,1860]);
+  assert.deepEqual(geaendert,[dorf.muster.haus],'Nur das Tor der Musterhalle ändert sein Maß');
+  const [alt]=JSON.parse(vorher.tueren[dorf.muster.haus]), [neu]=JSON.parse(nachher.tueren[dorf.muster.haus]);
+  for (const k of ['x','z','nx','nz']) assert.equal(neu[k],alt[k]);
   const { bauzeit,dorfstufe,dorfmessAus } = await import('../src/world/dorfheute.js');
   const gruppen=['gras','putzpom','ranken','dach','block','halle','kleinteile'] as const;
   for(const name of gruppen) for(const aus of [...gruppen,'','unbekannt']) {

@@ -951,8 +951,8 @@ export function baueGebaeude(
     if (nutzung) stufeJetzt = dachruine ? 2 : verwachsen ? 1 : 0;
     if (WELTVERFALL_AN && gepflegt && !nutzung && g.fassade?.stufe === undefined && !hausverfall?.profil) stufeJetzt = 0;
     if (HAUS_HEIL) stufeJetzt = 0;
-    // Nur die Darstellung ändert sich. Türwahl, Schwelle und Geländesitz
-    // bleiben am ursprünglichen Grundriss und an seiner Nutzung.
+    // Türwahl und Geländesitz bleiben erhalten. Nur die Musterhalle
+    // bekommt unten eine niedrigere Schwelle zum ebenen Werkstattboden.
     const heute = dorfAn && !kirche && !referenzHaus && !HAUS_HEIL && g.art !== 'church' && g.art !== 'chapel';
     const altstufe = stufeJetzt;
     const zeit = heute ? bauzeit({ art: g.art, breite, tiefe, flaeche: Math.abs(umlauf)/2, traufe: echt2?.t ?? h,
@@ -1071,8 +1071,11 @@ export function baueGebaeude(
     // Ohne Werkstoffaufnahme bleibt die Auswahl eine lokale Rekonstruktion.
     const fertigarage = !heute && weltAltert && g.art === 'garage' && ebenen === 1 && !g.fassade
       && (echt2 ? echt2.d === 1000 : klein < 5.2) && glutHash(mx0,15.3,mz0) < .68;
-    const tuerBreite = garage ? 2.6 : 1.05;
-    const tuerHoehe = garage ? 2.3 : 2.1;
+    const halle = werkstatt && istMilbingerRegion(welt) && welt.gebaeude[dorf.muster.haus]?.punkte === g.punkte
+      ? dorf.muster.torwand : undefined;
+    const tuerBreite = halle?.torBreiteM ?? (garage ? 2.6 : 1.05);
+    // Oberkante ab Baukörper, die lichte Höhe beginnt 2 cm darüber.
+    const tuerHoehe = halle ? halle.torHoeheM + .02 : garage ? 2.3 : 2.1;
     const alteTuerwand = tuerWand;
     if (WELTLOOK_AN && !garage && !referenzHaus && !profil && !g.fassade && !nutzung
       && !torfhuette && !hochrunst && !ruinenHaus && g.art !== 'church' && g.art !== 'chapel'
@@ -1523,8 +1526,9 @@ export function baueGebaeude(
       const stallWand = imStall((x1 + x2) / 2, (z1 + z2) / 2);
       const giebelProfil = profil && ((z2-z1)*profil.giebelseite[0]-(x2-x1)*profil.giebelseite[1]) > .95*Math.hypot(x2-x1,z2-z1);
       // Nur die freie Rasterbreite nutzen. Die Tür darf keine Nachbarachse kosten.
-      const breiteF = giebelProfil ? 1.08 : modern && !stallWand && k !== tuerWand
-        ? Math.min(modern.fenster, Math.max(.9, Math.hypot(x2-x1,z2-z1)-.6)) : .9, hoeheF = giebelProfil ? 1.37 : 1.15;
+      const front = k === tuerWand ? halle : undefined;
+      const breiteF = front ? front.fensterBreiteM : giebelProfil ? 1.08 : modern && !stallWand && k !== tuerWand
+        ? Math.min(modern.fenster, Math.max(.9, Math.hypot(x2-x1,z2-z1)-.6)) : .9, hoeheF = front ? front.fensterHoeheM : giebelProfil ? 1.37 : 1.15;
       wandLoch = [];
       const lochLaenge = Math.hypot(x2-x1,z2-z1);
       const wx = (z2-z1)/Math.max(lochLaenge,1e-6), wz = -(x2-x1)/Math.max(lochLaenge,1e-6);
@@ -1590,6 +1594,7 @@ export function baueGebaeude(
       })();
       let eingangBoden = lokaleSchwelle?.y ?? ((referenzHaus || reparatur) && k === tuerWand
         ? Math.max(boden, terrain.hoeheAn(eingangX+(z2-z1)/lochLaenge*.35,eingangZ-(x2-x1)/lochLaenge*.35)) : boden);
+      if (front) eingangBoden = boden - front.absenkungM;
       const hatTuer = k === tuerWand && lochLaenge >= tuerBreite + .6;
       if (hatTuer && nahboden && !betontor && !lokaleSchwelle && !referenzHaus) {
         const deckung = ueberdeckung({ art: 'tuer', x: eingangX, z: eingangZ, nx: wx, nz: wz, halb: tuerBreite / 2, y: eingangBoden + .02 }, nahboden);
@@ -1604,7 +1609,7 @@ export function baueGebaeude(
       const tuerEingelassen = WELTLOOK_AN || FENSTERTIEFE_AN || tuerAusgebaut;
       const tuerFreihalten = AUFNAHME.laeuft?.altbau || !tuerEingelassen
         ? tuerAusgebaut || reparatur || tuerWand !== alteTuerwand : hatTuer;
-      const fensterUnterkante = (ebene: number) => boden + ebene * geschoss + (giebelProfil ? .92 : 1.05);
+      const fensterUnterkante = (ebene: number) => boden + ebene * geschoss + (front ? .02 + front.bankM : giebelProfil ? .92 : 1.05);
       // Bergseitig bleibt die erdberührte Wand geschlossen. Das gilt auch für das Loch in der Wand.
       const fensterEntfaellt = (ebene: number, u: number) =>
         (tuerFreihalten && k === tuerWand && ebene === 0 && Math.abs(u-eingangU) < (tuerBreite+breiteF)/2+(betontor ? bruchRand : hausReferenz?.eingang ? 0.65 : 0.18))
@@ -1622,6 +1627,16 @@ export function baueGebaeude(
       if (mitFenstern) for (let e = 0; e < ebenen; e++) {
         const y = fensterUnterkante(e);
         if (y + hoeheF > oben - .25) break;
+        // Die Wand läuft vom rechten zum linken Ortgang, im Nahmodell ist +x rechts.
+        if (front) {
+          const reihe = [-front.fensterAchseM,front.brettAchseM,front.fensterAchseM].map(x => eingangU + x);
+          for (const [i,u] of reihe.entries()) {
+            const b = i === 1 ? front.brettBreiteM : breiteF, h = i === 1 ? front.brettHoeheM : hoeheF;
+            wandLoch.push({u0:u-b/2,u1:u+b/2,y0:y+hoeheF-h,y1:y+hoeheF});
+          }
+          fensterReihen.push(reihe.map(u => u/lochLaenge));
+          continue;
+        }
         const reihe: number[] = [];
         for (let i = 0; i < anzahl; i++) {
           let t = (i + .5) / anzahl;
@@ -2126,7 +2141,7 @@ export function baueGebaeude(
         };
         const rolltor = heute && garage && !g.fassade && !tuerAusgebaut;
         if (rolltor) {
-          sektionaltor(quadNach,tuer,bewohntHaus && klein >= 3.4,TORBLECH,werkraum,werkbank);
+          sektionaltor(quadNach,tuer,bewohntHaus && klein >= 3.4,TORBLECH,werkraum,werkbank,!!front);
           if (oben-y1>.48) sturzriss(quadNach,tuer,-1,Math.min(1.34,oben-y1-.14),schadSaat);
         }
         if (!tuerAusgebaut && !rolltor) quad(
@@ -2139,7 +2154,7 @@ export function baueGebaeude(
         if (heute && !rolltor && !g.fassade && !tuerAusgebaut && !tennentor && !reparatur)
           haustuer(quadNach,tuer,o,tuerrahmen,RINNE);
         const r = .09;
-        if (!tuerAusgebaut) laibung(cx,cz,tuerBreite/2,y0,y1,o,tennentor ? -.06 : .04,tuerBreite*.07,SOCKEL,true);
+        if (!tuerAusgebaut) laibung(cx,cz,tuerBreite/2,y0,y1,o,front ? .004 : tennentor ? -.06 : .04,front ? .038 : tuerBreite*.07,front ? RINNE : SOCKEL,true);
         if (betontor) {
           baueBetontor(quadNach,[x1,z1],wandRichtung,eingangU,tuerBreite/2,boden,y1,bruchRand,
             glutHash(cx,boden,cz),SICHTBETON,BRUCHBETON,TORBLECH);
@@ -2241,12 +2256,15 @@ export function baueGebaeude(
       }
       // D296: dieselben Achsen, Masse und Unterkanten wie die Wandaussparungen oben.
       for (const [ebene, reihe] of fensterReihen.entries()) {
-        const yUnten = fensterUnterkante(ebene);
-        for (const t of reihe) {
+        const reihenY = fensterUnterkante(ebene), regelB = breiteF, regelH = hoeheF;
+        for (const [nr, t] of reihe.entries()) {
+          const brett = front && nr === 1 ? front : undefined;
+          const breiteF = brett?.brettBreiteM ?? regelB, hoeheF = brett?.brettHoeheM ?? regelH;
+          const yUnten = reihenY + (brett ? regelH - hoeheF : 0);
           const cx = x1 + (x2 - x1) * t, cz = z1 + (z2 - z1) * t;
           if (ebene === 0) HAUSSITZPROBE.liste?.push({ haus: g, art: 'fenster', x: cx, z: cz, nx, nz, halb: breiteF / 2, y: yUnten });
           AUFNAHME.laeuft?.fenster.push({ x: cx, z: cz, nx, nz, breite: breiteF, unten: yUnten, oben: yUnten + hoeheF });
-          const verbrettert = werkstatt && hatTuer ? Math.abs(t*wandLaenge-eingangU-tuerBreite/2-.75)<.001 : heute && !g.fassade && bewohntHaus && ebene === 0 && glutHash(cx+14.2,yUnten,cz) < dorf.bretter;
+          const verbrettert = werkstatt && hatTuer ? Math.abs(t*wandLaenge-eingangU-(front?.brettAchseM ?? (tuerBreite/2+.75)))<.001 : heute && !g.fassade && bewohntHaus && ebene === 0 && glutHash(cx+14.2,yUnten,cz) < dorf.bretter;
           const zerbrochen = musterblock || (heute && (verbrettert || glutHash(cx+5.7,yUnten,cz) < dorf.scheibenverlust[stufeJetzt]))
             || (einsturz && !zielHaus && ebene === 0 && t < .4)
             || (dachruine && strassenWand > .36 && fensterDetails && glutHash(cx,yUnten,cz) < .64)
@@ -2298,9 +2316,12 @@ export function baueGebaeude(
             laibungen.push({ ab, bis:positionen.length, nx, nz, d:nx*cx+nz*cz });
             if (verbrettert) {
               const kasten = fassadenKasten(quadNach,[cx,cz],wandRichtung,[nx,nz]);
+              if (front) for (const x of [-breiteF/2,breiteF/2-front.anschlagM])
+                kasten(x,x+front.anschlagM,yUnten,yUnten+hoeheF,-.21,.004,ERSATZHOLZ,true);
               for (let j=0; j<5; j++) {
-                const y = yUnten+j*hoeheF/5, a = breiteF/2+.09;
-                kasten(-a,a,y,y+hoeheF*.176,.004,.062,j%2 ? ERSATZHOLZ : SCHALUNG_TOENE[2]);
+                const y = yUnten+(front ? .10+j*.24 : j*hoeheF/5);
+                const a = breiteF/2+(front ? front.ueberstandM*.75 : .09);
+                kasten(-a,a,y,y+(front ? .18 : hoeheF*.176),.004,.062,j%2 ? ERSATZHOLZ : SCHALUNG_TOENE[2],!!front);
               }
             }
           } else if (zerbrochen) {
@@ -3482,7 +3503,7 @@ export function baueGebaeude(
           const seite = (dz*vx - dx*vz) < 0 ? -1 : 1;
           if (bruch && schadSeite === seite) continue;
           const vRinne = seite < 0 ? aV0 : aV1;
-          for (const t of [.46/l, 1 - .46/l]) {
+          for (const t of [.46/l, 1 - (halle ? .49248 : .46)/l]) {
             const x = ax + dx*t, z = az + dz*t;
             const u = x*ux + z*uz, vWand = x*vx + z*vz;
             const abstand = (vRinne - vWand)*seite;
@@ -3499,7 +3520,20 @@ export function baueGebaeude(
           const { u, vWand, vRinne, y, seite, tx, tz } = anschluss;
           const rohr = vWand + seite*.13;
           const [sx,,sz] = welt3(u, 0, rohr);
-          const fass = teile && bewohntHaus ? regenfass(teile,{ ...anschluss, welt:hu.welt, grund, frei }) : undefined;
+          // Die Fernhülle der Musterhalle läuft ohne Zubehörpuffer.
+          const zubehoer = teile ?? (halle ? [] : undefined);
+          const fass = zubehoer && bewohntHaus ? regenfass(zubehoer,{ ...anschluss, welt:hu.welt, grund, frei },halle) : undefined;
+          if (halle && !teile && fass!==undefined && zubehoer) {
+            const [x,y,z]=zubehoer[0].ort, r=halle.fassDurchmesserM/2, h=halle.fassHoeheM/2;
+            const blau=new THREE.Color(zubehoer[0].farbe);
+            const punkt=(i:number,dy:number):[number,number,number] =>
+              [x+r*Math.cos(i*Math.PI/4),y+dy,z+r*Math.sin(i*Math.PI/4)];
+            for (let i=0;i<8;i++) {
+              const t=(i+.5)*Math.PI/4, mitte:[number,number,number]=[x,y+h,z];
+              quadNach(punkt(i,-h),punkt(i+1,-h),punkt(i+1,h),punkt(i,h),blau,[Math.cos(t),0,Math.sin(t)]);
+              quadNach(mitte,punkt(i,h),punkt(i+1,h),mitte,RINNE,[0,1,0]);
+            }
+          }
           const fussRohr = fass ?? (dachruine ? y - 1.04 : terrain.hoeheAn(sx,sz) + (reparatur ? .14 : .30));
           if (fussRohr < y - .63) {
             const verlauf: [number, number][] = [[y, vRinne], [y-.18, vRinne], [y-.48, rohr], [fussRohr, rohr]];

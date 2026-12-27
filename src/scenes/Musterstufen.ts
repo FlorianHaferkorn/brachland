@@ -41,7 +41,12 @@ function schattenkoerper(wand:number[],teile:Eintrag[],scans:T.Group[]) {
     if(!schattenTeile.has(name) && name!=='Scheitrinde') continue;
     if(!geo.boundingBox) geo.computeBoundingBox();
     if(name==='Scheitrinde') stapel.union(geo.boundingBox!.clone().applyMatrix4(matrix));
-    else quader(geo.boundingBox!,matrix,name==='Sparrenkopf');
+    else if(name==='Torlamellen') {
+      // Endleiste und Dichtung schließen den Panzer bis zur lichten Höhe.
+      const kasten=geo.boundingBox!.clone(), tor=daten.muster.torwand;
+      kasten.min.y=tor.durchlassM-tor.absenkungM;
+      quader(kasten,matrix);
+    } else quader(geo.boundingBox!,matrix,name==='Sparrenkopf');
   }
   if(!stapel.isEmpty()) quader(stapel,identitaet);
   const fass=scans.find(o=>o.name==='Barrel_02');

@@ -39,7 +39,7 @@ assert.ok(!amWeg(birke.x,birke.z),'Birke auf dem freien Wiesenrand');
 const stamm=birke.teile[0];
 assert.ok(stamm.ort[1]-.5*stamm.y[1]<spiel.boden.oberflaeche!(birke.x,birke.z));
 const [tor] = halle.oeffnungen.tueren;
-assert.ok(Math.hypot(tor.x-703.156,tor.z+666.378)<.001 && tor.breite===2.6);
+assert.ok(Math.hypot(tor.x-703.156,tor.z+666.378)<.001 && tor.breite===3);
 assert.equal(halle.stufe,0);
 const vor = ([x,,z]:number[]) => (x-tor.x)*tor.nx+(z-tor.z)*tor.nz;
 const module = halle.teile.filter(t=>Math.abs(Math.hypot(...t.z)-1.72)<1e-6);

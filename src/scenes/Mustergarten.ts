@@ -133,14 +133,18 @@ function blattform(schmal:boolean) {
 // Von der Torlaibung und der feuchten Putzkante abrücken, dahinter
 // bleibt ein Streifen für den Wurzelstock des Hartriegels.
 const beetLinks=1.76,beetHinten=.47;
+const front=daten.muster.torwand, tor=front.torBreiteM/2;
 const mitte=(z:number)=>-.23*z*z;
-const halbeSpur=(z:number)=>1.28-.107*z+.083*sin(4*z)-.37*T.MathUtils.smoothstep(z,.35,1.52);
+const bestand=(z:number)=>1.28-.107*z+.083*sin(4*z)-.37*T.MathUtils.smoothstep(z,.35,1.52);
+
+const mehr=(z:number)=>(tor-1.30)*(1-T.MathUtils.smoothstep(z,.35,1.52));
+const halbeSpur=(z:number)=>bestand(z)+mehr(z);
 
 /** Abrieb in der Tormitte, humoser Rand. Höhen folgen dem Dreiecksnetz des Geländes. */
 function spur(b:Musterbau,w:()=>number){
   const pos:number[]=[],farbe:number[]=[],uv:number[]=[],index:number[]=[];
   for(let j=0;j<=36;j++) for(let i=0;i<=24;i++) {
-    const z=.106+.094*j,u=(i-12)/12;
+    const z=.33+.088*j,u=(i-12)/12;
     const x=mitte(z)+u*halbeSpur(z)+.032*(w()-.5);
     // Nach dem breiten Vortritt zwei ineinanderlaufende Schrittfolgen.
     const versatz=x-mitte(z)-.083*sin(5*z);
@@ -166,7 +170,7 @@ function spur(b:Musterbau,w:()=>number){
   erde.vertexColors=true;erde.transparent=true;erde.depthWrite=false;
   b.teil('Torspur',geo,erde);
   // Angeschwemmte Erde am Fuß des Putzes. Die Außenkante taucht ins Gelände ein.
-  for(const [von,bis] of [[-6.07,-1.31],[1.31,6.07]]) {
+  for(const [von,bis] of [[-6.07,-tor-.01],[tor+.01,6.07]]) {
     const pos:number[]=[],uv:number[]=[],farbe:number[]=[],index:number[]=[];
     for(let i=0;i<=80;i++) {
       const x=von+(bis-von)*i/80, breite=.16+.045*sin(x*5)+.036*cos(x*14);
@@ -256,17 +260,19 @@ function saum(b:Musterbau,wurf:()=>number,laub:T.MeshStandardMaterial[]) {
     // Dichte Nester an der Wand und zwischen den Tritten am Rand des Zugangs.
     const wand=i<435 || i>=1120,weg=i>=835 && !wand;
     const u=w()*12-6, z=i>=1120?.08+.3*w():wand?.065+.57*w()**2:.24+w()*2.9;
-    const x=weg?mitte(z)+(i%2?1:-1)*(halbeSpur(z)+.71*w()**2-.25):u;
-    const abstandBeet=Math.max(beetLinks-x,x-beetLinks-beetBreite,beetHinten-z,z-beetHinten-beetTiefe);
-    const frei=Math.min(abstandBeet,Math.hypot(x+5.584,z-.399)-.29,z-.04);
+    // Bestehende Saat und Blattzahl erhalten, nur den Saum am Tor versetzen.
+    const alt=weg?mitte(z)+(i%2?1:-1)*(bestand(z)+.71*w()**2-.25):u;
+    const x=alt+Math.sign(alt-mitte(z))*mehr(z)*(1-T.MathUtils.smoothstep(Math.abs(alt),1.45,1.95));
+    const abstandBeet=Math.max(beetLinks-alt,alt-beetLinks-beetBreite,beetHinten-z,z-beetHinten-beetTiefe);
+    const frei=Math.min(abstandBeet,Math.hypot(x+5.584,z-.399)-front.fassDurchmesserM/2,z-.04);
     if(frei<.032)continue;
-    const rand=Math.abs(x-mitte(z))-halbeSpur(z);
-    if(rand<-.26 || (z<.42 && Math.abs(x)<1.4))continue;
-    const y=b.boden(x,z), nest=.5+.24*sin(x*4.77+z*3)+.26*sin(x*2.7-z*6);
+    const rand=Math.abs(alt-mitte(z))-bestand(z);
+    if(rand<-.26 || (z<.42 && Math.abs(alt)<1.4))continue;
+    const y=b.boden(x,z), nest=.5+.24*sin(alt*4.77+z*3)+.26*sin(alt*2.7-z*6);
     if(y>.26 || !wand&&!weg&&nest<w()*.7) continue;
     const art=w()<(weg?.29:.12)?2:i%2;
     const h=(i>=1120?.09+.087*w():.088+.21*nest*w()+.13*Math.max(0,1-2*z)*w())*(.28+.72*T.MathUtils.smoothstep(rand,-.24,.22));
-    const ausladung=Math.min(.8*h,frei);
+    const ausladung=Math.min(.8*h,frei,Math.max(beetLinks-x,x-beetLinks-beetBreite,beetHinten-z,z-beetHinten-beetTiefe));
     b.teil(art===2?'Wegerich':'Sockelgras',formen[art],art===2?kraut:gruen,
       lage([x,y-.009,z],[ausladung,art===2?h*.46:h,ausladung],w()*PI*2));
     if(i>=1120 || w()>(Math.abs(rand)<.26?.89:.46)) continue;
@@ -431,12 +437,16 @@ export function mustergarten(b:Musterbau) {
     b.teil('Rankenblatt',efeublatt,farbe,new T.Matrix4().compose(
       new T.Vector3(...p),new T.Quaternion().setFromEuler(drehung),mass));
   }
-  for(const [x,h] of [[-2.94,1.94],[-3.13,1.49],[2.54,2.4],[2.82,1.63],[2.18,1.09],[-4.92,.86]]) {
+  // Haftwurzeln im Pfeiler zwischen Fenster und Brettern, Triebe vor der Bank.
+  const pfeiler=-(front.fensterAchseM+front.brettAchseM)/2;
+  for(const [x,h] of [[pfeiler+.04,1.94],[pfeiler-.05,1.49],[2.54,2.4],[2.82,1.63],[2.18,1.09],[-4.92,.86]]) {
     let a:Punkt=[x,b.boden(x,.14)-.02,.14];
     for(let i=0;i<24;i++) {
       const q=(i+.48*w())/24;
       const z=Math.max(h*q<.56?.052:.024,.058+.026*sin(i*.35));
-      const p:Punkt=[x+(.17*sin(i*.36+x)+.038*sin(i*.89))*q,h*q,z];
+      const links=x<0 && h>1;
+      const p:Punkt=[x+(links ? .051 : .17)*sin(i*.36+x)*q+.038*sin(i*.89)*q,h*q,
+        links && h*q>.94 ? Math.max(z,.124) : z];
       b.stab('Ranke',a,p,.012-.008*q,'#524a22',4);
       const s=i%2?1:-1;
       austrieb(p,s,.059+.036*w());

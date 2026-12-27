@@ -1310,8 +1310,8 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     const g = welt.gebaeude[putzhaus], o = nimmOeffnungen(() => baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[putzhaus] } : g], bewohnt, undefined, moor));
     return o.tuer ? putzhausmass(o, o.tuer.unten) : null;
   }, [putzhaus, welt, boden, bewohnt, moor, lod2]);
-  // D1635. Nur die Zeichnung der Halle tauschen. Der gemeinsame Grundriss
-  // für Kollision, Wege, Nachbarabstände und Boden bleibt erhalten.
+  // D1635. Grundriss und Wege bleiben am Ort. Den Durchlass unter
+  // dem Rolltor berücksichtigt auch das Kollisionsfeld.
   const muster = useMemo(() => {
     if (!DORFHEUTE_AN || AKTIVE_REGION !== 'oental' || istAus('haeuser')) return null;
     const i = dorfheute.muster.haus, g = welt.gebaeude[i];
@@ -1322,7 +1322,7 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     try {
       const fern = baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[i] } : g], bewohnt);
       const tor = aufmass.tuer;
-      if (fern && tor && tor.breite === 2.6 && aufmass.fenster.length === 10) return { fern, tor };
+      if (fern && tor && tor.breite === dorfheute.muster.torwand.torBreiteM && aufmass.fenster.length === 10) return { fern, tor };
       fern?.dispose();
       return null;
     } finally { AUFNAHME.laeuft = vorher; }
@@ -5281,9 +5281,13 @@ function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, 
     let rohX = blickX * e.vor + Math.cos(g) * e.seit;
     let rohZ = blickZ * e.vor - Math.sin(g) * e.seit;
     let laenge = Math.hypot(rohX, rohZ);
+    // Unter dem Rolltor erst wieder aufrichten, wenn die Schultern frei sind.
+    const unterTor = DORFHEUTE_AN && SCHLEICHEN_AN && sw.ducken===1 &&
+      (kollision.sturzHoehe?.(p.x,p.z) ?? Infinity) < GROESSE.spieler;
+    if (unterTor) e.springen=false;
     const freierSprint = !imKampf && !reitet.current && amBoden && tiefe < WATEN_AB
       && !klettert.current && !e.springen && !sperre && !zielt;
-    const ducken = SCHLEICHEN_AN && freierSprint && !!e.ducken;
+    const ducken = unterTor || SCHLEICHEN_AN && freierSprint && !!e.ducken;
     const auslaufen = lauf.aktiv && laenge === 0;
     sw.kurve = false;
     // D1331: Auch der Laufschritt läuft an und aus, und der Körper dreht in die Laufrichtung.
@@ -5443,7 +5447,7 @@ function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, 
       const RAND = 1.5;
       const halbB = feld.breiteMeter / 2 - RAND;
       const halbT = feld.tiefeMeter / 2 - RAND;
-      let [kx, kz] = kollision.schiebeRaus(p.x + (zuSteil ? 0 : dx), p.z + (zuSteil ? 0 : dz), p.y);
+      let [kx, kz] = kollision.schiebeRaus(p.x + (zuSteil ? 0 : dx), p.z + (zuSteil ? 0 : dz), p.y, ducken && sw.ducken===1);
       if (holz) [kx, kz] = holzkontakt(holz, kx, kz, p.y, p.y + GROESSE.spieler, SPIELER_RADIUS,
         BEWEGUNG.tragtier.reiterLast + lastKg, drift.current, FLUTPEGEL[1] > 0 ? feld : undefined);
       const gx = Math.max(-halbB, Math.min(halbB, kx));

@@ -10,7 +10,8 @@ import { ausbruch, schutt, schuttUV, aufbau, LAGE, type Feld, type Flaeche } fro
 import { putzfotos, putzmaterial, putzrelief } from './Putzrelief.js';
 
 const tiefe = 9.5777403, halb = 6.07648344, schub = -.00267266;
-const bank = 1.03, sturz = 2.18, sockel = .53;
+const front=daten.muster.torwand, sockel=.53;
+const tor=front.torBreiteM/2, schwelle=-front.absenkungM, kopf=schwelle+front.torHoeheM;
 const sin = Math.sin, cos = Math.cos;
 /** Der vorhandene Spielhimmel liefert die einfallende Strahldichte.
  * Näherung für entfernte Bäume aus den acht Ansichten der Fernbuche.
@@ -96,7 +97,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
   }
   // Ein heller, deckender Altanstrich über der Faser, auch auf den
   // äußeren Profilen im Schatten der Laibung. Farbwerte als Setzung.
-  const profil=anstrich('#fff2d6',.91,'.94,.92,.87');
+  const profil=anstrich('#fff0cc',.91,'.94,.92,.87');
   for(let seite=0; seite<4; seite++) {
     const vorn=seite===0, giebel=seite%2===1;
     const winkel=seite*Math.PI/2 + (giebel ? Math.atan(-schub/tiefe) : 0);
@@ -108,10 +109,14 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
     };
     const h=giebel ? tiefe/2 : halb;
     const traufe=(x:number)=> 4.134 + (giebel ? (h-Math.abs(x))*1.76/5.735 : 0);
-    const fenster=giebel ? [-h/2,h/2] : vorn ? [-halb*2/3,-2.05,halb*2/3] : [-halb*2/3,0,halb*2/3];
-    const a=vorn ? .45 : .68;
-    const frei:Feld[]=fenster.map(u=>[u-a,u+a,bank,sturz]);
-    if(vorn) frei.push([-1.30,1.30,0,2.28]);
+    const fenster=giebel ? [-h/2,h/2] : vorn ? [-front.fensterAchseM,-front.brettAchseM,front.fensterAchseM] : [-halb*2/3,0,halb*2/3];
+    const a=vorn ? front.fensterBreiteM/2 : .68;
+    const bank=vorn ? front.bankM : 1.03, sturz=vorn ? bank+front.fensterHoeheM : 2.18;
+    // Die vernagelte Öffnung ist kleiner als die Fenster daneben, der Sturz liegt auf gleicher Höhe.
+    const halbM=(u:number)=>vorn && u===fenster[1] ? front.brettBreiteM/2 : a;
+    const bankM=(u:number)=>vorn && u===fenster[1] ? sturz-front.brettHoeheM : bank;
+    const frei:Feld[]=fenster.map(u=>[u-halbM(u),u+halbM(u),bankM(u),sturz]);
+    if(vorn) frei.push([-tor,tor,schwelle,kopf]);
     // Schatten nur nach dem Aufmaß, ohne Putzraster und Ausbrüche.
     // Die Fenster und das halboffene Tor bleiben lichtdurchlässig.
     let anfang=-h;
@@ -130,17 +135,17 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
     if(giebel) schatten.push(...p(-h,4.134,0),...p(h,4.134,0),...p(0,traufe(0),0));
     // Randabplatzung an der Sockelfuge, am Sturz und an der undichten Rinne.
     const schaden:Feld[]=vorn ? [
-      [-h+.006,-5.62,.534,1.08],[-4.87,-4.43,.535,.954],[-1.60,-1.301,.535,1.13],
-      [-1.56,-1.302,1.86,2.34],[1.315,1.85,.54,.88],[-1.44,.44,2.453,4.128], [1.73,2.57,2.19,2.51],
+      [-h+.006,-5.62,.534,1.08],[-4.87,-4.43,.535,.954],[-tor-.29,-tor-.001,.535,1.13],
+      [-tor-.26,-tor-.002,kopf-.46,kopf],[tor+.015,tor+.55,.54,.88],[-tor-.14,.44,kopf+.042,4.128], [1.73,2.57,2.19,2.51],
       [1.93,2.57,3.54,4.13],[2.12,2.29,3.31,3.51],[4.32,4.76,.535,.948],
       [5.82,h-.001,.56,1.38],
     ] : [[-h+.005,-h+.47,.533,1.32],[fenster[0]+a-.16,fenster[0]+a+.31,.54,.966]];
-    const spuren:number[][]=fenster.flatMap(u=>[u-a-.053,u+a+.053].map(x=>[x,bank,.48+.41*zufall()]));
+    const spuren:number[][]=fenster.flatMap(u=>[u-halbM(u)-.053,u+halbM(u)+.053].map(x=>[x,bankM(u),.48+.41*zufall()]));
     // Am undichten Stoß weht Schlagregen unter den Dachüberstand.
     // Hinter der Deckung folgt Sickerwasser dem Sparren bei x = −0,758 m.
     // Die vierte Zahl begrenzt die Färbung des trocknenden Putzes.
     if(vorn) spuren.push([-.758,4.134,1.67,.41],[-.65,4.134,1.08,.26],[-5.635,1.25,1.03],[-5.53,2.95,1.33],[-5.584,2.95,1.51],
-      [2.27,3.68,1.62,.65],[2.14,3.61,1.25,.51],[2.36,3.66,1.2,.43],[1.456,2.38,.67],[-1.457,2.38,.59]);
+      [2.27,3.68,1.62,.65],[2.14,3.61,1.25,.51],[2.36,3.66,1.2,.43],[tor+.04,kopf,.67],[-tor-.04,kopf,.59]);
     const grauwert=(x:number,y:number,lage:number,abstand:number)=>{
       let ton=.935+.038*sin(2.2*x+y)+.025*sin(1.6*y-x*4.8);
       ton-=.50*Math.exp(-Math.abs(traufe(x)-y)*3.1);
@@ -156,7 +161,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
         feuchte=Math.max(feuchte,menge*fluss*Math.pow(1-v,.46));
 
       }
-      for(const u of fenster) if(y<=bank && Math.abs(x-u)<a+.06) ton-=.50*Math.exp((y-bank)*12);
+      for(const u of fenster) if(y<=bankM(u) && Math.abs(x-u)<halbM(u)+.06) ton-=.50*Math.exp((y-bankM(u))*12);
       ton=Math.max(.08,ton*(1-.86*feuchte));
       if(lage===LAGE.sockel) {
         // Feuchter Zement verdunkelt sich. Nur der Shader färbt Algen.
@@ -228,7 +233,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
         wand.dreieck([l,lo,0],[r,lo,0],[r,hi,0]);
         wand.dreieck([l,lo,0],[r,hi,0],[l,hi,0]);
       }
-      if(vorn && Math.abs(x)<1.3) continue;
+      if(vorn && Math.abs(x)<tor) continue;
       const flucht=(u:number)=>u===-h ? u-.036 : u===h ? u+.036 : u;
       const querschnitt=[[.0,.53],[.030,.53],[.036,.521],[.036,.32],[.036,.21+.038*sin(17*x)],[.036,.05],[.036,-.32]];
       for(let j=1;j<querschnitt.length;j++) {
@@ -241,7 +246,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
       const [l,r,lo,hi]=feld;
       const saat=daten.muster.saat+seite*389+nr;
       const teil=ausbruch(feld,saat,vorn && nr===1,
-        Math.round(21+18*(r-l+hi-lo)),vorrat.putzhoehen);
+        Math.round(21+18*(r-l+hi-lo)),vorrat.putzhoehen,vorn && nr===5);
       const ueber=xs.filter(x=>x>=l-1e-8&&x<=r+1e-8), hoch=ys.filter(y=>y>lo&&y<hi);
       const rand=[...ueber.map(x=>new T.Vector2(x,lo)),...hoch.map(y=>new T.Vector2(r,y)),
         ...ueber.reverse().map(x=>new T.Vector2(x,hi)),...hoch.reverse().map(y=>new T.Vector2(l,y))];
@@ -262,7 +267,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
         return b.boden(u,z);
       };
       // Unter dem Sturz reicht die Betonrampe 33 cm in den Hof.
-      const abstand=vorn && l<1.3 && r>-1.3?.34:0;
+      const abstand=vorn && l<tor && r>-tor?.34:0;
       const teile=schutt(feld,teil.fehltM3,saat,fuss,abstand);
       for(const stueck of teile) {
         const rest=haut('Putzschutt',LAGE.brocken);
@@ -272,8 +277,11 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
     }
     wand.fertig();bruch.fertig();grund.fertig();hohl.fertig();
     if(vorn) {
-      balken('Sturz',0,2.365,-.115,[2.91,.17,.27],putz,.011);
-      for(const s of [-1,1]) balken('Torlaibung',s*1.347,1.14,-.120,[.094,2.28,.254],putz);
+      // Gekantetes Stahlblech vor dem im Mauerwerk liegenden Sturz.
+      const blech='#a89e8f';
+      balken('Sturz',0,kopf+.019,-.066,[2*tor+.076,.038,.14],blech,.003);
+      for(const s of [-1,1]) balken('Torlaibung',s*(tor+.019),(kopf+schwelle)/2,-.066,
+        [.038,front.torHoeheM,.14],blech,.003);
     }
     // Risse setzen an der Ecke an und laufen mit abnehmender Breite aus.
     const verzweigung=mulberry(daten.muster.saat+seite+67);
@@ -296,30 +304,30 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
       }
     }
     if(vorn) {
-      riss(-1.45,2.445,-.246,.58,.006);
+      riss(-tor,kopf,-.246,.58,.006);
       // Hauptspalt rechts am Tor. Höhen bis zur Traufe über dieselbe
       // Knotenfolge verteilen, damit keine Stufe am Anschluss bleibt.
       const spalt=mulberry(daten.muster.saat+91);
-      let x=1.45,y=2.45;
+      let x=tor,y=kopf;
       const aeste:Punkt[]=[];
       for(let i=1;i<=38;i++) {
         const v=i/38,u=(i-1)/38;
-        const xx=x+.011+(spalt()-.5)*.064,yy=2.45+(4.134-2.45)*v;
+        const xx=x+.011+(spalt()-.5)*.064,yy=kopf+(4.134-kopf)*v;
         risse.spalt([x-.018,y,.0008],[x+.018,y,.0008],[xx-.018,yy,.0008],[xx+.018,yy,.0008],
           .004-.0025*u,.004-.0025*v);
         if(i===11 || i===24) aeste.push([xx,yy,i===11?.27:-.17]);
         x=xx;y=yy;
       }
       for(const [x,y,dx] of aeste) riss(x,y,dx,.36,.004,false);
-      riss(-4.05-a,sturz,-.30,.72,.005);
-      riss(4.05+a,sturz,.41,1.10,.009);
-      riss(-2.05-a,sturz,-.17,.56,.006);
-      riss(-2.05+a,sturz,-.29,.62,.007);
+      riss(fenster[0]-a,sturz,-.30,.72,.005);
+      riss(fenster[2]+a,sturz,.41,1.10,.009);
+      riss(fenster[1]-halbM(fenster[1]),sturz,-.17,.56,.006);
+      riss(fenster[1]+halbM(fenster[1]),sturz,-.29,.62,.007);
     } else riss(fenster[0]+a,sturz,.33,.79,.006);
     risse.fertig();
     for(const u of fenster) {
       const k=(name:string,x:number,y:number,z:number,mass:Punkt,m:T.MeshStandardMaterial|string,f=.005,r=0)=>balken(name,x+u,y,z,mass,m,f,r);
-      const mitte=(bank+sturz)/2,hoehe=sturz-bank;
+      const a=halbM(u), bank=bankM(u), mitte=(bank+sturz)/2, hoehe=sturz-bank;
       const rand='#a29176', gummi='#342e25';
       const laibung=putz;
       for(const s of [-1,1]) {
@@ -341,7 +349,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
           k('Bankabschluss',s*(a+.057),bank+.019,-.084,[.016,.031,.358],'#b3a68e',.005,.086);
         }
       }
-      if(vorn && u!==-2.05) {
+      if(vorn && u!==fenster[1]) {
         // Innen an der Rückwand befestigte Stellage, sichtbar durch das Glas.
         const hoehe=u<0 ? 1.49 : 1.33;
         k('Wandbord',0,hoehe,-1.19,[2*a-.06,.035,.28],holz);
@@ -352,23 +360,25 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
           b.stab('Dosendeckel',[x,hoehe+h-.004,-1.17],[x,hoehe+h+.011,-1.17],.045,gummi,10);
         }
       }
-      if(vorn && u===-2.05) {
-        for(const s of [-1,1]) k('Anschlagholz',s*.394,mitte,-.103,[.121,hoehe,.206],holz);
-        for(let i=0;i<5;i++) {
-          const y=bank+[.095,.333,.552,.793,1.025][i], winkel=[-.063,-.021,-.044,.101,.008][i]+(zufall()-.5)*.04;
-          const breite=.998+zufall()*.087;
-          const x=u+(zufall()-.5)*.06;
-          const stoff=anstrich(['#efdbbd','#ddc6a9','#f4e3c9','#e5ccb1','#cbb397'][i],.31);
-          const hoehe=[.145,.181,.126,.136,.171][i]+.009*zufall();
+      if(vorn && u===fenster[1]) {
+        // Die Bretter sitzen außen auf der Wand und decken die Laibung. Genagelt sind sie in die Hölzer dahinter.
+        const licht=a-front.anschlagM;
+        for(const s of [-1,1]) k('Anschlagholz',s*(licht+front.anschlagM/2),mitte,-.103,[front.anschlagM,hoehe,.206],holz);
+        for(let i=0;i<6;i++) {
+          const y=mitte+hoehe*[-.43,-.265,-.09,.08,.255,.425][i], winkel=[.05,-.045,.02,.075,-.03,.04][i]+(zufall()-.5)*.03;
+          const breite=2*(a+front.ueberstandM*(.45+.6*zufall()))/cos(winkel);
+          const x=u+(zufall()-.5)*.014;
+          const stoff=anstrich(['#fff0d6','#f1dcc0','#fff4e0','#f7e2c8','#e6d0b4','#fbead0'][i],.31);
+          const brettM=[.205,.225,.185,.215,.2,.19][i]+.012*zufall();
           const naegel:T.Vector2[]=[];
           for(const s of [-1,1]) for(const h of [-.040,.041]) {
             if(i===2 && s===-1 && h>0) continue;
-            const nx=u+s*(.386+.035*(zufall()-.5)), ny=y+h+.016*(zufall()-.5)+Math.tan(winkel)*(nx-x);
+            const nx=u+s*(licht+.044+.035*(zufall()-.5)), ny=y+h+.016*(zufall()-.5)+Math.tan(winkel)*(nx-x);
             naegel.push(new T.Vector2(nx,ny));
             b.stab('Nagelrost',[nx,ny,.036],[nx,ny,.039],.009+.006*zufall(),'#6b432a',8);
             b.stab('Nagel',[nx,ny,-.045],[nx,ny,.042+.004*zufall()],.006,'#302c26',8);
           }
-          nagelbrett(b,x,y,breite,hoehe,winkel,stoff,naegel);
+          nagelbrett(b,x,y,breite,brettM,winkel,stoff,naegel);
         }
         continue;
       }
@@ -388,7 +398,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
           k('Wetterschenkel',x,bank+.061,-.173,[f-.009,.032,.061],profil,.006,.21);
           for(const t of [-1,1]) {
             k('Glasleiste',x+t*(f/2-.038),mitte,-.196,[.014,hoehe-.174,.04],profil,.005);
-            const achse=u+s*(a-.047), y=mitte+t*.389;
+            const achse=u+s*(a-.047), y=mitte+t*(hoehe/2-.186);
             b.stab('Fensterband',p(achse,y-.041,-.183),p(achse,y+.041,-.183),.011,'#968871',10);
           }
         }
@@ -400,7 +410,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
       b.stab('Fenstergriff',p(u+.023,mitte,-.117),p(u+.023,mitte-.111,-.117),.011,profil,8);
       if(vorn && u<0) {
         for(const s of [-1,1]) {
-          const x=u+s*.202, y=bank+.03;
+          const x=u+s*(a-.05)/2, y=bank+.03;
           const topf=new T.CylinderGeometry(.094,.066,.148,12);
           b.teil('Tontopf',topf,'#a86947',new T.Matrix4().makeTranslation(x,y+.074,-.39));
           b.stab('Topfrand',[x,y+.127,-.39],[x,y+.154,-.39],.098,'#b0754b',16);

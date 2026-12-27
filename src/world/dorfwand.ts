@@ -1,5 +1,6 @@
 /** D1621. Anschlüsse in Wandmetern, im selben Hauspuffer wie die Aussparung.
  * Detailmaße sind Annahmen. Die Tiefe endet vor einer gegenüberliegenden Außenwand. */
+import dorf from '../../content/dorfheute.json';
 import { Color } from 'three';
 import { fassadenKasten, type HausQuad } from './hausbauteil.js';
 import type { Blockhaut } from './dorfteil.js';
@@ -74,36 +75,44 @@ export function fensterbruch(quad:HausQuad,o:Oeffnung,hinten:number,tiefe:number
   quad(ecke,punkt(falz+b,falz),spitze,punkt(falz,falz+h),glas,normal);
 }
 
-export function sektionaltor(quad: HausQuad, tor: Oeffnung, offen: boolean, blech: Color, dunkel: Color, bank: Color) {
+export function sektionaltor(quad: HausQuad, tor: Oeffnung, offen: boolean, blech: Color, dunkel: Color, bank: Color, halle = false) {
   const { x,z,nx,nz,unten,oben } = tor;
-  const a = tor.breite/2, h = (oben-unten)/10;
+  const mass = dorf.muster.torwand;
+  const a = tor.breite/2, anzahl = halle ? mass.lamellen : 10;
+  const h = halle ? (oben-unten-mass.durchlassM)/anzahl : (oben-unten)/10;
+  const start = halle ? mass.durchlassM : 0;
   const k = fassadenKasten(quad,[x,z],[-nz,nx],[nx,nz]);
   const stahl = new Color('#665544'), fach = new Color('#987b59'), kiste = new Color('#8e9486');
   if (offen) {
     innenraum(quad,tor,-.14,1.42,dunkel,unten);
     // Links Arbeitsplatte, rechts verschraubtes Regal. Die Kästen stehen auf den Böden.
-    k(-.44,1.16,unten+.82,unten+.89,-1.42,-.86,bank);
-    for (const u of [-.40,1.04]) k(u,u+.08,unten,unten+.82,-1.38,-.88,bank);
+    const tisch = halle ? mass.werkbankM : .89;
+    k(-.44,1.16,unten+(halle ? tisch-.07 : .82),unten+tisch,-1.42,-.86,bank);
+    if (halle) {
+      // Das linke Wandregal teilt seine Auflager mit der Laibung.
+      for (const y of [.36,.84,1.32]) k(1.19,a,unten+y,unten+y+.04,-1.42,-.93,fach);
+    }
+    for (const u of [-.40,1.04]) k(u,u+.08,unten,unten+(halle ? tisch-.07 : .82),-1.38,-.88,bank);
     for (const u of [-1.22,-.58]) k(u,u+.06,unten,unten+1.94,-1.42,-1.03,fach);
     for (const y of [.14,.59,1.04,1.49]) {
       k(-1.16,-.58,unten+y,unten+y+.04,-1.42,-1.03,fach);
       k(-1.13,-.82,unten+y+.04,unten+y+.24,-1.36,-1.08,kiste);
-      k(-.79,-.64,unten+y+.04,unten+y+.32,-1.36,-1.13,stahl);
+      if (!halle) k(-.79,-.64,unten+y+.04,unten+y+.32,-1.36,-1.13,stahl);
     }
     k(.23,.82,unten,unten+.34,-1.39,-.93,kiste);
     k(.21,.84,unten+.34,unten+.38,-1.41,-.91,stahl);
-    k(.83,1.05,unten+.89,unten+1.12,-1.34,-1.10,stahl);
-    k(-.32,-.13,unten+.89,unten+1.04,-1.32,-1.08,kiste);
+    k(.83,1.05,unten+tisch,unten+1.12,-1.34,-1.10,stahl);
+    k(-.32,-.13,unten+tisch,unten+1.04,-1.32,-1.08,kiste);
     // Leuchte unter dem Wandbord, Lichtabfall um die Leiste über die Eckfarben.
     k(-.26,1.13,unten+1.36,unten+1.41,-1.42,-1.12,fach);
     k(.08,.82,unten+1.31,unten+1.36,-1.22,-1.14,werklicht);
   }
-  for (let i=offen ? 5 : 0; i<10; i++) {
-    const y = unten+i*h;
-    k(-a+.045,a-.045,y,y+h-.014,-.14,-.098,blech);
+  for (let i=offen && !halle ? 5 : 0; i<anzahl; i++) {
+    const y = unten+start+i*h;
+    k(-a+.045,a-.045,y,y+h-.014,-.14,-.098,blech,halle && i>0);
     k(-a+.045,a-.045,y+h-.014,y+h,-.14,-.11,stahl,true);
   }
-  const griff = unten+(offen?5:0)*h+.08;
+  const griff = unten+(halle ? start : (offen?5:0)*h)+.08;
   k(a-.40,a-.19,griff,griff+.037,-.098,-.039,stahl);
   for (const u of [-a,a-.045]) k(u,u+.045,unten,oben,-.16,-.063,stahl);
 }

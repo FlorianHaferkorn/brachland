@@ -176,8 +176,8 @@ interface Anschluss extends Standort {
 
 /** Das obere Knie sitzt 19 cm über dem Rand. Nach dem Wandknick
  * endet das Rohr 5 cm im offenen Fass, mit Luft zur inneren Wand. */
-export function regenfass(teile: Dorfteil[], a: Anschluss): number | undefined {
-  const d = mass.fassDurchmesser, h = mass.fassHoehe;
+export function regenfass(teile: Dorfteil[], a: Anschluss, front?: typeof daten.muster.torwand): number | undefined {
+  const d = front?.fassDurchmesserM ?? mass.fassDurchmesser, h = front?.fassHoeheM ?? mass.fassHoehe;
   const [x, z] = a.welt(a.u, a.vWand + a.seite * (d / 2 + .11));
   const boden = auflage(a, [[x, z], ...Array.from({ length: 8 }, (_, i): [number, number] =>
     [x + d / 2 * Math.cos(i * Math.PI / 4), z + d / 2 * Math.sin(i * Math.PI / 4)])], .06);

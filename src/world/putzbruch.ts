@@ -116,11 +116,10 @@ export function putzhoehe(daten:Uint8Array,x:number,y:number) {
  * die steigende Stufe zum intakten Putz suchen. Benachbarte Strahlen
  * teilen sich eine Bruchlinie. Sprünge über mehrere Rillen bestrafen,
  * damit nicht auf jedem Strahl eine andere Rille gewinnt. */
-function bruchlinie([l,r,lo,hi]:Feld,n:number,daten:Uint8Array):Ort[] {
+function bruchlinie([l,r,lo,hi]:Feld,n:number,daten:Uint8Array,leck:boolean):Ort[] {
   const x=(l+r)/2,y=(lo+hi)/2,stufen=28;
   // Am großen Leck wandert der nasse Streifen von der Traufe
   // zur linken Sturzecke. Der Suchraum hat gerundete Flanken.
-  const leck=hi-lo>1.5 && r-l>1.5;
   const strahlen=Array.from({length:n},(_,i)=>{
     const t=i*2*Math.PI/n;
     const dx=Math.cos(t),dy=Math.sin(t),d=.995/(dx**6+dy**6)**(1/6);
@@ -190,10 +189,10 @@ function bruchlinie([l,r,lo,hi]:Feld,n:number,daten:Uint8Array):Ort[] {
   });
 }
 
-export function ausbruch(feld:Feld,saat:number,mauer:boolean,n:number,daten:Uint8Array) {
+export function ausbruch(feld:Feld,saat:number,mauer:boolean,n:number,daten:Uint8Array,torleck=false) {
   const [l,r,lo,hi]=feld;
   const zufall=mulberry(saat),x=(l+r)/2,y=(lo+hi)/2;
-  const rand=bruchlinie(feld,n,daten);
+  const rand=bruchlinie(feld,n,daten,torleck || (hi-lo>1.5 && r-l>1.5));
   const radial=([u,v]:Ort,f:number,z:number):Ort=>[x+(u-x)*f,y+(v-y)*f,z];
   const {oberM,unterM,anstrichM,hubM}=aufbau;
   // Die abgerissene Putzlippe überragt den Fuß. Die Unterseite hat

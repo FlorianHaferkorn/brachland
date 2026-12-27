@@ -17,8 +17,8 @@ assert.equal(new Set(fotos).size,18);
 assert.ok(fotos.reduce((n,p)=>n+statSync('public'+p).size,0)<=12_000_000);
 assert.equal(oeffnungen.fenster.length,10);
 assert.ok(Math.hypot(tor.x-703.156,tor.z+666.378)<.001);
-assert.equal(tor.breite,2.60);
-assert.ok(Math.abs(tor.oben-tor.unten-2.28)<1e-6);
+assert.equal(tor.breite,3);
+assert.ok(Math.abs(tor.oben-tor.unten-2.77)<1e-6);
 const lokal=haus.matrixWorld.clone().invert();
 const bauteile=teile.map(t=>({name:t.name,geo:t.geo,matrix:t.matrix}));
 // Schwerpunkt UND Eckpunkte aus dem gebundenen Index und der Instanzmatrix.
@@ -138,7 +138,7 @@ for(const name of ['Oberputz','Bruchkante','Spritzwasser','Sturzriss','Sturz','T
 }
 assert.equal(bauteile.filter(t=>t.name==='Solarglas').length,2);
 assert.equal(bauteile.filter(t=>t.name==='Glasscheibe').length,18);
-assert.equal(bauteile.filter(t=>t.name==='Nagelbrett').length,5);
+assert.equal(bauteile.filter(t=>t.name==='Nagelbrett').length,6);
 assert.ok(haus.getObjectByName('Arbeitslicht')?.visible);
 
 assert.equal(dreiecke,bauteile.reduce((n,t)=>n+(t.geo.index?.count??t.geo.attributes.position.count)/3,0));
@@ -342,7 +342,7 @@ for(const t of alle('Putzschutt')) {
   assert.ok(shader.fragmentShader.includes('directionalLights[0].direction*tbn'));
   const haupt=teile.find(t=>t.name==='Sturzriss')!.geo.attributes.putz;
   const punkte=Array.from({length:haupt.count},(_,i)=>i);
-  const anfang=punkte.find(i=>Math.abs(haupt.getX(i)-1.432)<1e-5 && Math.abs(haupt.getY(i)-2.45)<1e-5);
+  const anfang=punkte.find(i=>Math.abs(haupt.getX(i)-1.482)<1e-5 && Math.abs(haupt.getY(i)-2.68)<1e-5);
   assert.ok(anfang!==undefined);
   // Ein fortlaufender Streifen aus 38 Paaren, Beginn an der Torecke.
   for(let i=anfang;i<anfang+38*6;i+=6) {
@@ -402,15 +402,15 @@ function sichtbar(kamera:Ort,ziel:Ort,erwartet:string) {
   assert.equal(treffer && getroffenerTeil(treffer),erwartet,'Verdeckt bei '+ziel.join(', '));
   return treffer.point.applyMatrix4(lokal);
 }
-assert.ok(sichtbar(amTor,[0,1.71,-.32],'Torlamellen').z<-.30,'Delle fehlt');
+assert.ok(sichtbar(amTor,[0,2.01,-.115],'Torlamellen').z<-.095,'Delle fehlt');
 assert.ok(Math.abs(sichtbar(amTor,[-.5,3.2,-.006],'Bruchkante').z+.006)<1e-5);
 sichtbar(amTor,[-.61,.14,-1],'wooden_crate_01_Teil');
 sichtbar(amTor,[.89,.48,-1.47],'plastic_crate_02_Teil');
-sichtbar(amTor,[0,-.045,.23],'Anlauf');
-sichtbar(amFenster,[-4.25,1.63,-.23],'Glasscheibe');
-sichtbar(amFenster,[-4.27,1,.086],'Fensterbank');
-sichtbar(amFenster,[-2.05,1.58,.04],'Nagelbrett');
-sichtbar(amFenster,[-3.90,1.09,-.17],'Wetterschenkel');
+sichtbar(amTor,[0,-.096,.23],'Anlauf');
+sichtbar(amFenster,[-4.51,1.63,-.23],'Glasscheibe');
+sichtbar(amFenster,[-4.27,1.18,.086],'Fensterbank');
+sichtbar(amFenster,[-2.51,2.13,.04],'Nagelbrett');
+sichtbar(amFenster,[-3.90,1.27,-.17],'Wetterschenkel');
 sichtbar(amDach,[0,4.7,-1.55],'Dachpfanne');
 sichtbar(amDach,[-3.22,4.37,-.5],'Flickblech');
 for(const x of [-.72,.35]) sichtbar(amDach,[x,5.4,-3.45],'Solarglas');
@@ -441,6 +441,14 @@ for(const arm of [4,5,6]) {
   sichtbar(kamera.position.toArray(),[-5.58,.41,.4],'Barrel_02_Teil');
 }
 
+// Boden, Seiten und Rückwand schließen die Werkstatt hinter der gesamten
+// Durchlassbreite. Auch bei schräger Sicht kein Strahl bis zur Hallenrückseite.
+for(const x of [-1.4,-.92,0,.92,1.4]) for(const y of [.04,.74,1.42]) for(const dx of [-.6,0,.6]) {
+  const start=new T.Vector3(x,y,-.15).applyMatrix4(haus.matrixWorld);
+  const richtung=new T.Vector3(dx,0,-1).transformDirection(haus.matrixWorld);
+  assert.ok(new T.Raycaster(start,richtung,0,2).intersectObject(haus,true).length,'Offener Werkraum');
+}
+
 // Runde 9. Der einzige Schattenwerfer folgt dem Hausumriss und lässt
 // genau dort Licht hinein, wo die Nahfassung echte Öffnungen hat.
 const {detailstufe}=await import('../src/scenes/Musterstufen.js');
@@ -454,9 +462,11 @@ const probe=new T.Mesh(huelle.geometry,huelle.material);
 const lichtweg=(x:number,y:number)=>new T.Raycaster(
   new T.Vector3(x,y,1),new T.Vector3(0,0,-1),0,1.8).intersectObject(probe).length;
 assert.equal(lichtweg(0,.84),0,'Tor unten offen');
+assert.equal(lichtweg(0,1.46),0);
+assert.ok(lichtweg(0,1.48)>0,'Endleiste in der Schattenhülle');
 assert.ok(lichtweg(0,1.7)>0,'Tor oben lichtdicht');
 assert.equal(lichtweg(-4.05,1.6),0,'Fensteröffnung');
-assert.ok(lichtweg(-3.1,1.6)>0,'Pfeiler');
+assert.ok(lichtweg(-3.36,1.6)>0,'Pfeiler');
 for(const x of [-5,0,5]) for(const z of [-8,-1]) {
   const dach=new T.Raycaster(new T.Vector3(x,7,z),new T.Vector3(0,-1,0),0,3.2);
   assert.ok(dach.intersectObject(probe).length>0,'Beide Dachflächen werfen Schatten');
@@ -514,6 +524,7 @@ for(const i of [0,1,2,1,0]) {
   assert.equal(licht,1);
   assert.equal(pfannen,anzahlPfannen);
   if(i===0) assert.equal(summe,dreiecke+schattenzahl,'Alle Scanflächen nach dem Bündeln');
+  assert.ok(summe<=[248337,147270,119274][i] && netze<=[49,30,27][i],'Kosten der Runde 14');
   assert.ok(netze<=[50,31,28][i],'Gebündelte Kleinteile je Stufe');
   assert.ok(summe<=[248779,150000,125000][i] && netze<=[60,34,31][i]);
   console.log('1684 Stufe',i,'inkl. Schattenhülle',summe,'Dreiecke',netze,'Netze');
@@ -584,4 +595,101 @@ for(let i=0;i<aussenblech.count;i++) {
   if(fuge.has(lage)) assert.equal(z,fuge.get(lage));
   fuge.set(lage,z);
 }
-assert.ok(Math.min(...fuge.values())<-.325,'Eindrückung am Stoß');
+assert.ok(Math.min(...fuge.values())<-.120,'Eindrückung am Stoß');
+
+// Runde 15. Gleiche Kamera wie im Spiel, einschließlich des Hauses im
+// Rücken. Die früheren drei Armlängen bleiben zusätzliche Sichtproben.
+{
+  const {freieLaenge,kameraVersperrt}=await import('../src/kampf/sichtlinie.js');
+  const {baueKollision}=await import('../src/spieler/kollision.js');
+  const {GROESSE}=await import('../src/world/terrain.js');
+  const {feld,welt,boden}=spiel;
+  const k=baueKollision([],welt,feld.breiteMeter,feld.tiefeMeter);
+  const richtung=new T.Vector3(0,Math.sin(NEIGUNG_START),Math.cos(NEIGUNG_START));
+  const wunsch=brust.clone().addScaledVector(richtung,GROESSE.kameraAbstand);
+  const arm=freieLaenge(brust.toArray(),wunsch.toArray(),kameraVersperrt(k,boden.oberflaeche!),.35);
+  assert.ok(Math.abs(arm-4.23036)<.001);
+  kamera.position.copy(brust).addScaledVector(richtung,arm);
+  kamera.lookAt(brust);
+  kamera.updateMatrixWorld(true);
+  function bild(x:number,y:number,z=0) {
+    const p=new T.Vector3(x,y,z).applyMatrix4(haus.matrixWorld).project(kamera);
+    return new T.Vector2((1+p.x)*768,(1-p.y)*512);
+  }
+  // Traufe über derselben Bildspalte, entlang der Mitte der Rinnenoberkante.
+  const rinne=teile.find(t=>t.name==='Dachrinne' && t.matrix.elements[14]>0 && t.matrix.elements[12]>0)!;
+  const rand=(x:number)=>bild(...new T.Vector3(x,0,0).applyMatrix4(rinne.matrix).toArray());
+  const a=rand(-.5),b=rand(.5);
+  const abstand=(p:T.Vector2)=>p.y-a.y-(p.x-a.x)*(b.y-a.y)/(b.x-a.x);
+  const mass=(name:string)=>{
+    const rechteck=new T.Box2();
+    for(const t of alle(name)) {
+      const p=t.g.attributes.position;
+      for(let i=0;i<p.count;i++) rechteck.expandByPoint(bild(p.getX(i),p.getY(i),p.getZ(i)));
+    }
+    return rechteck.getSize(new T.Vector2());
+  };
+  const unten=tor.unten-haus.position.y, oben=tor.oben-haus.position.y, halb=tor.breite/2;
+  const links=bild(-halb,oben), hoehe=bild(-halb,unten).y-links.y;
+  const d=alle('Tordichtung')[0].box.min.y+tol;
+  const front=oeffnungen.fenster.filter(o=>Math.abs(o.nx-tor.nx)<.001)
+    .map(o=>({x:(o.x-tor.x)*tor.nz-(o.z-tor.z)*tor.nx,y:o.unten-haus.position.y,
+      h:o.oben-o.unten,w:o.breite})).sort((a,b)=>a.x-b.x);
+  assert.equal(front.length,3);
+  assert.ok(front.every((f,i)=>f.w===(i===1 ? 1.04 : 1.30) && Math.abs(f.h-(i===1 ? 1.34 : 1.67))<1e-6));
+  assert.ok(front.every(f=>Math.abs(f.y+f.h-front[0].y-front[0].h)<1e-6),'Stürze auf einer Höhe');
+  const [f,brett,rechts]=front, x=f.x-f.w/2;
+  assert.ok(Math.abs(f.x+rechts.x)<1e-6);
+  const ecke=bild(x,f.y+f.h);
+  for(const t of alle('Nagelbrett')) {
+    // Außen aufgenagelt: Jedes Brett deckt die ganze Laibung und steht beidseits ein Stück auf dem Putz.
+    const licht=brett.w/2;
+    for(const v of [brett.x-licht-t.box.min.x-tol,t.box.max.x-tol-brett.x-licht])
+      assert.ok(v>=.02 && v<=.13,'Überstand auf der Wand '+v);
+  }
+  const holz=mass('Nagelbrett'), fass=mass('Barrel_02');
+  const werte=[
+    bild(halb,oben).x-links.x,abstand(links),hoehe,100*(bild(-halb,d).y-links.y)/hoehe,
+    bild(x+f.w,f.y+f.h).x-ecke.x,bild(x,f.y).y-ecke.y,holz.x,holz.y,abstand(ecke),
+    ecke.x-bild(-6.07648344,f.y+f.h).x,
+  ];
+  console.log('ort-0, Tor B/Abstand/H/% · Fenster B/H · Bretter B/H · Abstand Traufe/Ecke · Fass B/H',
+    [...werte,fass.x,fass.y].map(v=>+v.toFixed(2)));
+  for(const [i,ziel] of [235,80,185,45,72,98,83,90,55,60].entries())
+    assert.ok(Math.abs(werte[i]/ziel-1)<=.05,'Projektion '+i+' gegen '+ziel);
+  // Am weiter entfernten Fallrohr ist das reale Nennmaß verbindlich.
+  const tonne=alle('Barrel_02')[0].box.getSize(new T.Vector3()).addScalar(-2*tol);
+  assert.ok(tonne.distanceTo(new T.Vector3(.58,.88,.58))<.0001);
+  assert.ok(Math.abs(fass.x-33.8)<.2 && Math.abs(fass.y-54.2)<.2);
+  // Volumen des geschlossenen Wassernetzes aus orientierten Tetraedern,
+  // darüber 86 mm Freibord mit dem kleinsten Innenradius am Rand.
+  const g=inhalt.g, pos=g.attributes.position;
+  const punkt=(i:number)=>new T.Vector3().fromBufferAttribute(pos,g.index!.getX(i));
+  let volumen=0;
+  for(let i=0;i<g.index!.count;i+=3) volumen+=punkt(i).dot(punkt(i+1).cross(punkt(i+2)))/6;
+  const liter=1000*(Math.abs(volumen)+.086*Math.PI*(.19*.58/.48818)**2);
+  assert.ok(Math.abs(liter-200)<5,'Nennvolumen der Regentonne');
+  assert.ok(Math.abs(d-unten-1.56)<1e-5);
+  assert.equal(alle('Torlamellen')[0].g.index!.count,5*6*28*6);
+  assert.ok(!objekte.some(t=>t.name==='Schwellenprofil'));
+  for(const name of ['Sturz','Torlaibung']) {
+    assert.ok(teile.filter(t=>t.name===name).every(t=>!t.mat.userData.aussenputz));
+    assert.ok(alle(name).every(t=>t.box.max.z<=.0051));
+  }
+  for(const name of ['Schwelle','Werkstattboden','Arbeitsplatte']) {
+    const y=unten+(name==='Arbeitsplatte'?.88:0);
+    assert.ok(alle(name).every(t=>Math.abs(t.box.max.y-tol-y)<1e-5));
+  }
+  anschluss('Werkstattboden','Schwelle');
+  anschluss('Sturzträger','Werkstattdecke');
+  const bruch=alle('Bruchkante')[0].g.attributes.position;
+  let naechster=Infinity;
+  for(let i=0;i<bruch.count;i++) if(bruch.getY(i)>oben)
+    naechster=Math.min(naechster,Math.hypot(bruch.getX(i)+halb,bruch.getY(i)-oben));
+  assert.ok(naechster<.20,'Ausbruch an der neuen Sturzecke');
+  anschluss('Regalwange','Werkstattboden');
+  anschluss('Fachboden','Regalwange');
+  const fern=spiel.baueHaus(1684)!;
+  assert.ok(fern.attributes.position.count<=6876 && geo.attributes.position.count<=7002);
+  fern.dispose();
+}

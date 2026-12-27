@@ -4,6 +4,30 @@ shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof und Wohnblock
 
+## Spielrunde 15 · Proportionen der Halle 1684
+
+27.12.2026. Nur im Œntal mit `dorfheute=1`. Maßgeblich sind Flos [Zielbild](bilder/zielbild/d1621-dorf.png) und die Bildmaße der Leitung. Die [Hallenprobe](../tests/musterhaus.test.ts) projiziert die Modellpunkte mit 55° vertikalem Bildwinkel und 0,32 rad Neigung bei 1536 × 1024. Die Hauskollision hinter der Figur verkürzt den Kameraarm von 6 auf 4,23036 m. Die Bildwerte der Leitung und die Projektion des alten Modells sind separat aufgeführt. Die Messung im Bild kann Rahmen und verdeckte Kanten einschließen. Gerechnet wird an der oberen und linken Öffnungskante, bis zur Rinnenoberkante in derselben Bildspalte und bei Brettern und Tonne über alle projizierten Netzecken. Die Schließung reicht bis zur Dichtung, bezogen auf die linke Torhöhe.
+
+| Teil in px | Ziel | R14 Bild der Leitung | R14 Projektion | R15 Projektion |
+|---|---:|---:|---:|---:|
+| Torbreite | 235 | 215 | 200,6 | 234,7 |
+| Traufe bis Torsturz | 80 | 105 | 106,1 | 77,5 |
+| Sturz bis Schwelle links | 185 | 160 | 149,1 | 181,0 |
+| Rolltor zugezogen | 45 % | 45 % | 47,7 % | 45,1 % |
+| Fenster links | 72 × 98 | 44 × 67 | 48,6 × 67,7 | 70,4 × 98,7 |
+| Bretter | 83 × 90 | 63 × 80 | 75,1 × 81,2 | 85,3 × 90,0 |
+| Traufe bis Fenster | 55 | 90 | 98,2 | 54,6 |
+| Wassertonne | 47 × 72 | 26 × 50 | 28,6 × 53,2 | 33,8 × 54,2 |
+| Hausecke bis Fenster | 60 | 80 | 77,3 | 59,7 |
+
+**Setzungen und Grenzen.** [Maße](../content/dorfheute.json) in Metern. Die Bildvorgaben geben bei festem Haus und gleicher Kamera den Ausschlag gegenüber den Richtmaßen. Das Tor misst licht im Mauerwerk 3,00 × 2,77 m. Der Werkstattboden liegt 9 cm tiefer als vorher und 1 cm über dem Hof. Der Anlauf fällt zum Gelände ab. Der Sturzträger über dem Wickelkasten hat 18 cm Auflager je Seite. Das ist eine konstruktive Annahme ohne statischen Nachweis. Fünf Lamellen, 38 mm breiter dunkler Blechrahmen, keine Metallschwelle. Alle drei Frontöffnungen messen 1,30 × 1,67 m bei 1,30 m Brüstung über dem abgesenkten Boden. Die fünf schrägen Bretter greifen je Seite 9,3 bis 11,6 cm über das lichte Maß zwischen den Anschlaghölzern. Die Fenster an den übrigen Wänden behalten ihr Maß. Ranken sitzen am Pfeiler, Risse und Ausbrüche an den neuen Ecken. Die Zufahrt weitet sich nur am Tor. Rasen und Putzfarben bleiben erhalten.
+
+**Ausnahme Tonne.** Der alte Scan maß an den beiden Achsen 48,8 und 48,5 cm bei schon 88 cm Höhe. Die Vorgabe Ø 58 cm × 88 cm und die Lage unter dem Fallrohr haben Vorrang. Dort verfehlt das Fass das Bildmaß um 28 % in der Breite und 25 % in der Höhe. Der Test prüft die Hülle sowie 200 l Nennvolumen mit 5 l Toleranz aus dem Wassernetz und einer Zylindernäherung für den Freibord.
+
+**Zugang.** Werkbank 88 cm über dem durchgehenden Boden, Regale links und rechts. 45 Strahlen prüfen den Raumabschluss. Unter der Dichtung bleiben 1,56 m frei. Die 1,80 m große Figur kann nur geduckt eintreten. [Ortsprobe](#im-spiel-prüfen) mit zusätzlichem `&schleichen=1` für die vorhandene Duckbewegung, B halten und mit WASD gehen. Die Kollision fasst die Einrichtung ab 99 cm Tiefe zu einer Sperrfläche zusammen. Der Laufboden bleibt das Gelände, die Schuhe können daher 1 cm in die Platte eintauchen. Die [Bestandsprobe](../tests/dorfheute.test.ts) prüft Torachse, Durchlass, Schulterabstand, Aufrichten und Sturzhöhe. Ein separater Vergleich gegen Runde 14 über Geometrieattribute, Indizes und Zubehörgruppen ergab identische Daten ohne Schalter für 2.020 Häuser und mit Schalter für alle 2.019 übrigen Häuser.
+
+**Geometrie einschließlich Schattenhülle.** Nah 248.337 → 247.119 Dreiecke bei 49 Netzen, mittel 147.270 → 146.108 bei 30, weit 119.274 → 118.112 bei 27. Die separate Fernhülle ohne Zubehörpuffer enthält 2.256 statt 2.292 Dreiecke. Tatsächliche Zeichenaufrufe, Bildzeiten, Bildvergleich, Stufenwechsel und Durchgang in Bewegung prüft die Leitung.
+
 ## Spielrunde 14 · Rasen am Werkstatthof
 
 Stand 27.12.2026. Nur mit `dorfheute=1`. Maßstab sind [Zielbild](bilder/zielbild/d1621-dorf.png) und die Aufnahmen der Leitung in `.cache/bilder/dorf/r13/`. Wand, Sockel, Öffnungen, Tor, Holzstoß und Weg bleiben unverändert.
@@ -545,7 +569,7 @@ Die Zufahrt war für Autowracks gesperrt. Zudem schloss der alte Abstand von 30 
 
 Die Maße sind Setzungen für die Darstellung, soweit sie nicht aus dem Grundriss, LoD2, [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md), [Bauwelt](design/BRACHLAND_Bauwelt_v1.md) oder den [Maßreferenzen](../content/massstab.json) stammen. Auswahl und Werte stehen in [dorfheute.json](../content/dorfheute.json). Die Hausnummern sind Indizes für die Tests. Die Spielregeln verwenden Hausdaten und Seed.
 
-**A · Werkstatt.** Genutzte moderne Einzelgaragen ab 9 × 5 m erhalten Vorrang für die Ausstattung. Die vorhandene Torachse bestimmt die Hofseite. Die Halle behält ihr 2,60 m breites Tor. Wo Platz bleibt, kommt neben dem Fenster eine vernagelte Öffnung hinzu. Die äußere Flügelkante liegt mindestens 13,2 cm hinter der Wand. Die Werkstatt ist eine 1,42 m tiefe Nische. Der Lauf durch das Tor bleibt gesperrt. Licht an Bank und Wand ist eine Materialnäherung für indirektes Licht, mit Kontaktabdunklung an Boden, Traufe und Bank. Die Leuchte wirft keinen dynamischen Schatten. Die Reflexion nähert den Himmel an, hinter intaktem Glas liegt der vorhandene Parallaxenraum mit Leinen und Möbeln. Hinter fehlendem Glas sitzen räumliche Wände.
+**A · Werkstatt bis Runde 14.** Genutzte moderne Einzelgaragen ab 9 × 5 m erhalten Vorrang für die Ausstattung. Die vorhandene Torachse bestimmt die Hofseite. Die Halle behält ihr 2,60 m breites Tor. Wo Platz bleibt, kommt neben dem Fenster eine vernagelte Öffnung hinzu. Die äußere Flügelkante liegt mindestens 13,2 cm hinter der Wand. Die Werkstatt ist eine 1,42 m tiefe Nische. Der Lauf durch das Tor bleibt gesperrt. Licht an Bank und Wand ist eine Materialnäherung für indirektes Licht, mit Kontaktabdunklung an Boden, Traufe und Bank. Die Leuchte wirft keinen dynamischen Schatten. Die Reflexion nähert den Himmel an, hinter intaktem Glas liegt der vorhandene Parallaxenraum mit Leinen und Möbeln. Hinter fehlendem Glas sitzen räumliche Wände.
 
 Die Betonpfannen haben rund 30 cm Deckbreite, 34 cm Reihenschritt und 6,2 cm Übergriff. Das Blech liegt auf drei Leisten über der Schalung. Zwei Schienen mit Haken tragen die Module. Die Rinne hat 7,5 cm Radius. Das blaue Fass ist oben offen, das Rohr endet 5 cm unter dem Rand. Das Gefälle innerhalb der Rinne, Wassertransport und Traglasten werden nicht simuliert. Fass, Holzunterstand und Beet benutzen Geländeproben. Bei zu großer Neigung oder belegter Stellfläche entfällt eine Gruppe. Das ist eine statische Aufstellprobe. Die Tests decken einzelne Anschlüsse und Standorte ab, keine lückenlose Prüfung aller Kontaktflächen.
 
@@ -566,7 +590,7 @@ Die Betonpfannen haben rund 30 cm Deckbreite, 34 cm Reihenschritt und 6,2 cm Üb
 | 2 verfallen | 1.081 (53,54 %) | 1.265 (62,65 %) | 1.268 (62,80 %) |
 | 3 Ruine | 147 (7,28 %) | 137 (6,79 %) | 137 (6,79 %) |
 
-Alle zuvor erfassten Tür- und Toröffnungen stimmen mit Schalter in Position, Ausrichtung, Breite, Schwelle und Sturz überein. Haus 509 nutzte für die Füllungen seiner ausgebauten Tür noch das dunkle Referenzholz. [Ortsprobe](../tests/dorfmuster.test.ts) für 1057, 1103, 509 und 1871 prüft Türblatt, Putzfarben vor Beleuchtung und Laibungen. Talweit prüft der Bestandstest bei den generierten Dorfhäusern Dach-, Wand- und Sockelfarben vor der Beleuchtung. 1.873 Häuser haben auswertbare Putzflächen. Keine Überschreitung der gesetzten Schwellen in linearem RGB. Für Blau gilt B > 1,12 R und B > 1,10 G, für Rosa R > 1,35 G und B > 1,10 G. Für Grün gilt G > 0,15 und G > 1,22 R und G > 1,2 B. Der Türtest im Tal sucht je Haus mit Eingang mindestens ein Türblatt oder Tor. Die frühere grüne Dachkante wird im Material begrenzt. Ob Blau, Rosa, leuchtende Bänder und schwarze Durchgänge in jeder Ansicht verschwunden sind, bleibt **offen**.
+Bis Runde 14 stimmten alle zuvor erfassten Tür- und Toröffnungen mit Schalter in Position, Ausrichtung, Breite, Schwelle und Sturz überein. Haus 509 nutzte für die Füllungen seiner ausgebauten Tür noch das dunkle Referenzholz. [Ortsprobe](../tests/dorfmuster.test.ts) für 1057, 1103, 509 und 1871 prüft Türblatt, Putzfarben vor Beleuchtung und Laibungen. Talweit prüft der Bestandstest bei den generierten Dorfhäusern Dach-, Wand- und Sockelfarben vor der Beleuchtung. 1.873 Häuser haben auswertbare Putzflächen. Keine Überschreitung der gesetzten Schwellen in linearem RGB. Für Blau gilt B > 1,12 R und B > 1,10 G, für Rosa R > 1,35 G und B > 1,10 G. Für Grün gilt G > 0,15 und G > 1,22 R und G > 1,2 B. Der Türtest im Tal sucht je Haus mit Eingang mindestens ein Türblatt oder Tor. Die frühere grüne Dachkante wird im Material begrenzt. Ob Blau, Rosa, leuchtende Bänder und schwarze Durchgänge in jeder Ansicht verschwunden sind, bleibt **offen**.
 
 | M1 bei gleicher Kamera und Ladezeit | Aus | An |
 |---|---|---|
@@ -586,6 +610,10 @@ Kein Browser- oder GPU-Lauf in dieser Arbeitskopie. Bildpaare, Bewegungsprüfung
 | Fenster | `&kamera=698.4,60.9,-666,700.8,60.8,-668.55` |
 | Dach | `&kamera=697.7,63.4,-660.5,704.2,62.9,-667.5` |
 | Wohnblock | `&kamera=688,60.8,-680,684,61.5,-705` |
+
+## Nachstellung zu Runde 15
+
+Am Bild nachgestellt (27.12.2026): Die vernagelte Öffnung hat ein eigenes Maß von 1,04 × 1,34 m (`brettBreiteM`, `brettHoeheM`), der Sturz liegt auf der Höhe der Nachbarfenster. Sechs Bretter sitzen außen auf dem Putz und decken die Laibung, genagelt in die Hölzer dahinter. Der Stahlrahmen am Tor ist hell statt fast schwarz. Projektion bei ort-0: Bretter 84 × 93 gegen 83 × 90 im Zielbild.
 
 ## Technische Prüfungen
 

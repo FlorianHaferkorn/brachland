@@ -309,8 +309,8 @@ export function buendleScans(scans:THREE.Group[]) {
   }
 }
 
-/** Fest montierte Lampe. Der Durchgang ins Innere ist gesperrt, die
- * wenigen Zentimeter Streulicht vor dem Tor auf Fremdobjekten entfallen.
+/** Fest montierte Lampe. Auch bei geducktem Eintritt entfallen die
+ * wenigen Zentimeter Streulicht vor dem Tor auf Fremdobjekten.
  * Dämpfung in Metern und BRDF bleiben die von Three. Eine globale
  * PointLight würde auch für jedes Grasfragment im Tal ausgewertet. */
 export function begrenzeArbeitslicht(haus:THREE.Group) {

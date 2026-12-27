@@ -49,7 +49,7 @@ async function wandprobe() {
   const albedo=[0,0,0], diffus=[0,0,0];
   let n=0;
   for(let i=0;i<32;i++) for(let j=0;j<40;j++) {
-    strahl.ray.origin.set(-3.48+i*.025,1.35+j*.025,1);
+    strahl.ray.origin.set(-3.53+i*.011,1.35+j*.025,1);
     const punkt=strahl.intersectObject(flaeche)[0];
     assert.ok(punkt?.face && punkt.uv && punkt.barycoord);
     const {a,b,c}=punkt.face;
@@ -107,7 +107,7 @@ haus.traverse(o=>{
   hofputz.push(...namen);
 });
 // Seit Runde 10 gehören Schollen, Schutt, Sockelspritzer und Unterschnitt derselben Wand dazu.
-assert.deepEqual(hofputz.sort(),['Bruchkante','Laibung','Oberputz','Putzscholle','Putzschutt','Spritzwasser','Sturz','Sturzflanke','Sturzriss','Torlaibung','Unterschnitt']);
+assert.deepEqual(hofputz.sort(),['Bruchkante','Laibung','Oberputz','Putzscholle','Putzschutt','Spritzwasser','Sturzflanke','Sturzriss','Unterschnitt']);
 // Ziel ist der Farbanteil bei gleicher Leuchtdichte. Prüfen an den
 // gemittelten sRGB-Proben der Leitung aus ort-0, vor der Tonwertkurve.
 const dekodiere=(werte:number[])=>werte.map(v=>new T.Color(v/255,0,0).convertSRGBToLinear().r);
@@ -205,7 +205,7 @@ const torFaktor=[1.209,.926,.646];
 assert.ok(torAlt.every((v,k)=>Math.abs(v*torFaktor[k]/torZiel[k]-1)<.01));
 let rein=0;
 for(let i=0;i<blech.position.count;i++) {
-  if(Math.abs(blech.position.getX(i))>1 || blech.position.getY(i)<2.2) continue;
+  if(Math.abs(blech.position.getX(i))>1 || blech.position.getY(i)<dorf.muster.torwand.torHoeheM-dorf.muster.torwand.absenkungM-.08) continue;
   const lack=torFaktor.map((k,j)=>blech.color.getComponent(i,j)/k);
   assert.ok(Math.min(...lack)>.96 && Math.max(...lack)-Math.min(...lack)<1e-6);
   rein++;
