@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
 import { Regenbilddaten } from '../src/data/schema.js';
 import { PHYSIK } from '../src/engine/physik.js';
-import { REGENWERTE as R, WASSER_F0, laufhoehe, fuelleMulden, sichtbaresWasser, stoffnaesse } from '../src/engine/regenbild.js';
+import { REGENWERTE as R, WASSER_F0, laufhoehe, fuelleMulden, schlagregenneigung, sichtbaresWasser, stoffnaesse } from '../src/engine/regenbild.js';
 import { wetterBei, WETTERWERTE } from '../src/engine/wetter.js';
 import { falltempoLuft } from '../src/engine/windphysik.js';
 import { baueRegen } from '../src/scenes/Regenfall.js';
@@ -14,12 +14,14 @@ import { regenbildAn } from '../src/spiel/region.js';
 import { WETTER } from '../src/spiel/wetter.js';
 import { istStartsuche, spielstartAdresse } from '../src/spieler/controller.js';
 import { baueQuerschnittMaterial, baueWegMaterial } from '../src/world/bandmaterial.js';
+import { wiesenmaterial } from '../src/world/bergwiesenbau.js';
 import { baueBodenMaterial } from '../src/world/bodenmaterial.js';
 import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
 import { baueGrasteppich } from '../src/world/grasteppich.js';
 import { baueHausMaterial } from '../src/world/hausmaterial.js';
 import { baueHoehenfeld } from '../src/world/lod.js';
 import { entpackeWelt } from '../src/world/osm.js';
+import { REGENDECKE } from '../src/world/regenlicht.js';
 import { mitRegenfilm, setzeRegenmaterial } from '../src/world/regenmaterial.js';
 import { Regenschutz } from '../src/world/regenschutz.js';
 import { baumRaster } from '../src/world/streukarten.js';
@@ -58,6 +60,65 @@ test('Porenverlust, Rauheit und verschiedene Zeitkonstanten im dünnen Film', ()
   assert(stoffnaesse('holz', .6, 0) > stoffnaesse('dach', .6, 0));
   assert(stoffnaesse('dach', .6, 0) > stoffnaesse('blatt', .6, 0));
   assert(!Regenbilddaten.safeParse({...R, stoffe: {...s, erde: {...s.erde, film: 1.1}}}).success);
+  assert(!Regenbilddaten.safeParse({...R, aufhellung: {...R.aufhellung, weg: 0}}).success);
+  assert(!Regenbilddaten.safeParse({...R, fassade: {...R.fassade, laufbreiteM: 0}}).success);
+  assert(!Regenbilddaten.safeParse({...R, mulde: {...R.mulde, himmelsanteil: 1.1}}).success);
+  assert(!Regenbilddaten.safeParse({...R, fall: {...R.fall, strichBelichtungS: -1}}).success);
+  assert(!Regenbilddaten.safeParse({...R, fall: {...R.fall, strichDichte: 1.01}}).success);
+  assert(!Regenbilddaten.safeParse({...R, grashimmel: {...R.grashimmel, blauZuGruen: 0}}).success);
+  assert(!Regenbilddaten.safeParse({...R, mulde: {...R.mulde, kroneS: 0}}).success);
+  assert(!Regenbilddaten.safeParse({...R, mulde: {...R.mulde, kronenglanz: 1.1}}).success);
+});
+
+test('Grashimmel kühlt das Gras bei gleicher linearer Leuchtdichte, ohne es zu bereifen', () => {
+  // Am Spielbild gewählt (D1666, 27.12.2026). Der Abgleich auf das Mittel des
+  // Zielbilds ergab milchiges Gras, weil dort der braune Weg mitgemessen war.
+  const linear = (r: number, g: number, b: number) => new THREE.Color().setRGB(r/255,g/255,b/255,THREE.SRGBColorSpace);
+  const vorher = linear(70,73,42);
+  const {rotZuGruen,blauZuGruen} = R.grashimmel;
+  const hell = (c: THREE.Color) => .2126*c.r+.7152*c.g+.0722*c.b;
+  function bedeckt(c: THREE.Color) {
+    const licht = c.clone().multiply(new THREE.Color(rotZuGruen,1,blauZuGruen));
+    return licht.multiplyScalar(hell(c)/Math.max(1e-8,hell(licht)));
+  }
+  const neu = bedeckt(vorher);
+  assert(neu.b/neu.g>vorher.b/vorher.g && neu.b/neu.g<1.5*vorher.b/vorher.g);
+  const stroh = linear(88,76,45);
+  for (const c of [vorher,stroh,new THREE.Color(0)]) {
+    assert(Math.abs(hell(bedeckt(c))-hell(c))<1e-12);
+  }
+  const abstand = (a: THREE.Color, b: THREE.Color) => (a.r/a.g)/(b.r/b.g);
+  assert(Math.abs(abstand(neu,bedeckt(stroh))-abstand(vorher,stroh))<1e-12);
+});
+
+test('Kurze Kapillar-Schwerewelle, Spritzkrone und begrenztes Streulicht im flachen Blick', () => {
+  const m = R.mulde;
+  // Dispersionsrelation für eine ebene Wasseroberfläche. Oberflächenspannung
+  // 0,073 N/m für kühles Süßwasser gesetzt, Wellenzahl aus dem Shader in rad/m.
+  const k = 215, sigma = .073;
+  const tempo = Math.sqrt((PHYSIK.schwerkraft/k + sigma*k/PHYSIK.wasserdichte) * Math.tanh(k*m.tiefeM));
+  assert(Math.abs(m.ringTempoMs-tempo)<.015);
+  assert(m.ringSteigung>.105 && m.ringSteigung/k<.001);
+  assert(m.kroneS*m.ringTempoMs<2*Math.PI/k);
+  // CIE-Horizont = 3/7 des Himmelsmittels. Die Mischung liegt auch
+  // bei streifender Sicht dazwischen, senkrecht bleibt der Zenit erhalten.
+  const licht = (sinHoehe: number) => {
+    const himmel = (1+2*sinHoehe)*3/7;
+    return himmel+Math.max(0,1-himmel)*m.streulicht*(1-sinHoehe)**2;
+  };
+  assert(licht(0)>3/7 && licht(0)<1);
+  assert.equal(licht(1),9/7);
+});
+
+test('Schlagregen erreicht die Wand nach der Fallzeit des mittleren Tropfens', () => {
+  const {durchmesserMm,cw} = R.fall.tropfen[1];
+  const radius = durchmesserMm / 2000, volumen = 4/3 * Math.PI * radius**3;
+  const gewicht = (PHYSIK.wasserdichte-PHYSIK.luftdichte)*volumen*PHYSIK.schwerkraft;
+  const tempo = Math.sqrt(2*gewicht/(PHYSIK.luftdichte*cw*Math.PI*radius**2));
+  // Beispiel mit 3 m Fallweg, waagerechter Wind in m/s.
+  for (const wind of [-4,0,4]) {
+    assert(Math.abs(3*schlagregenneigung(wind) - wind*(3/tempo)) < 1e-12);
+  }
 });
 
 test('Fresnel bei senkrechtem Einfall und Massenerhaltung im breiten Radlauf', () => {
@@ -185,6 +246,7 @@ test('Beide Shadertexte und Programmschlüssel aus und trocken bytegleich, Film 
   const faelle = [
     [baueBodenMaterial(), 'erde'], [baueWegMaterial(false,true,true), 'weg'],
     [baueQuerschnittMaterial(), 'strasse'], [baueHausMaterial(), 'haus'],
+    [wiesenmaterial({value:0},true),'wiese'],
     [gras.material as THREE.Material,'gras'], [baum.material,'baum'], [baum.tiefe!,'baum'],
     [new THREE.MeshPhongMaterial(),'blatt'], [new THREE.MeshStandardMaterial(),'laubkarte'], [new THREE.MeshStandardMaterial(),'fels'],
   ] as const;
@@ -205,10 +267,39 @@ test('Beide Shadertexte und Programmschlüssel aus und trocken bytegleich, Film 
     assert.match(nass.vertexShader,/vRegen =/);
     if (!(m instanceof THREE.MeshDepthMaterial)) assert.match(nass.fragmentShader,/regenFilm = wasserfilm/);
     if (art==='gras') assert.match(nass.vertexShader,/richtungKnick/);
+    if (art==='gras') {
+      assert(nass.fragmentShader.includes(`halmLicht * vec3(${R.grashimmel.rotZuGruen.toFixed(5)},1.,${R.grashimmel.blauZuGruen.toFixed(5)})`));
+      assert.match(nass.fragmentShader,/dot\(halmLicht,hellHalm\).*dot\(halmHimmel,hellHalm\)/);
+      assert.match(nass.fragmentShader,/mix\(halmLicht,halmHimmel,uRegendecke\*vRegen.x\)/);
+    } else assert.doesNotMatch(nass.fragmentShader,/halmHimmel/);
+    if (['erde','weg','gras','wiese','haus'].includes(art)) {
+      assert.equal(nass.uniforms.uRegendecke,REGENDECKE);
+      assert.match(nass.fragmentShader,/indirectDiffuse \*= 1\. \+ uRegendecke/);
+    } else assert.doesNotMatch(nass.fragmentShader,/indirectDiffuse \*= 1\. \+ uRegendecke/);
+    if (art==='gras' || art==='wiese') {
+      assert.doesNotMatch(nass.fragmentShader,/gruenNass/);
+      assert.match(nass.fragmentShader,/farbe \*= 1\.-wirkung.x/);
+      assert.match(nass.fragmentShader,/outgoingLight \*= mix\(1\.,anteilNass,fernNass\)/);
+    }
+    if (art==='wiese') assert.doesNotMatch(nass.vertexShader,/richtungKnick|blattLast/);
+    if (art==='weg' || art==='erde') {
+      assert.match(nass.fragmentShader,/ueberKies/);
+      assert.match(nass.fragmentShader,/naturboden\*freieSicht/);
+      assert.match(nass.fragmentShader,/sin\(phase\*215\.\)/);
+      assert(nass.fragmentShader.includes(`kronenweg = ${(R.mulde.kroneS*R.mulde.ringTempoMs).toFixed(6)}`));
+      assert.match(nass.fragmentShader,/ringpaar\.z\) \* aufloesungNass \* naturboden \* spiegel/);
+      assert.match(nass.fragmentShader,/max\(wolkenlicht,uRegenhimmel\),streulicht/);
+    } else assert.doesNotMatch(nass.fragmentShader,/kronenweg|aufschlagNass|float streulicht =/);
+    if (art==='strasse') assert.doesNotMatch(nass.fragmentShader,/ueberKies|freieSicht|naturboden/);
     if (art==='haus') assert.equal(nass.vertexShader.match(/attribute float rolle;/g)?.length,1);
     if (art==='haus') {
       assert.match(nass.fragmentShader,/nonPerturbedNormal\*mat3/);
       assert.match(nass.fragmentShader,/unterBank/);
+      assert.match(nass.fragmentShader,/regenRolle<4.5 \|\| scheibe/);
+      assert.match(nass.fragmentShader,/luv.xz -= uFallneigung\*fallweg/);
+      assert.match(nass.fragmentShader,/deckungNass = scheibe/);
+      assert.equal(nass.uniforms.uFallneigung.value.x,schlagregenneigung(regen.windX));
+      assert.equal(nass.uniforms.uFallneigung.value.y,schlagregenneigung(regen.windZ));
       assert.equal(nass.vertexShader.match(/attribute vec2 zustand;/g)?.length,1);
     }
     if (art==='weg') {
@@ -257,6 +348,12 @@ test('Falltempo aus Kräftegleichgewicht, Wind, drei Schichten, Bewegungsredukti
   const tempo = R.fall.tropfen.map(({durchmesserMm,cw}) => falltempoLuft(durchmesserMm/1000,PHYSIK.wasserdichte,cw));
   assert(Math.abs(tempo[0]-4.02)<.01 && tempo.every(v=>v>=4 && v<=9));
   assert(tempo[2]>tempo[1] && tempo[1]>tempo[0]);
+  // Freier Fall mit Endtempo, vertikale Strichlänge in m ohne Wind. 1/50 s ist die Bildzeit.
+  assert(R.fall.strichBelichtungS<=1/50 && tempo[2]*R.fall.strichBelichtungS<.17);
+  assert(R.fall.schichten[0].anzahl>1050 && R.fall.schichten[1].anzahl>2850);
+  assert(R.fall.streukreisM<.004);
+  assert(striche.material.vertexShader.includes(`const float offen = ${R.fall.strichBelichtungS.toFixed(6)};`));
+  assert.match(striche.material.fragmentShader,/6\. \/ 7\./);
   assert.equal(striche.geometry.instanceCount,R.fall.schichten.reduce((n,s)=>n+s.anzahl,0));
   for (let i=0; i<bahn.count; i++) assert(tempo.some(v=>Math.abs(v-bahn.getZ(i))<1e-5));
   assert.match(striche.material.vertexShader,/kopf.y <= dachHoehe\(kopf\)/);
@@ -272,13 +369,31 @@ test('Falltempo aus Kräftegleichgewicht, Wind, drei Schichten, Bewegungsredukti
     assert(v.getY(i)**2/(2*PHYSIK.schwerkraft)<.08);
   }
   assert.match(spritzer.material.vertexShader,/log\(cosh\(t \/ tau\)\)/);
+  assert.match(spritzer.material.vertexShader,/const float offen = 0\.018000;/);
   const dicht = r.u.dichte.value;
+  assert.equal(dicht,.72);
+  assert.equal(r.u.strichDichte.value,.9);
+  assert.match(striche.material.vertexShader,/aOrt.w, strichDichte\)/);
+  assert.match(spritzer.material.vertexShader,/aBahn.y, dichte\)/);
+  // Unveränderte Instanzen, zusätzliche Striche nur aus der Reserve.
+  const lose = striche.geometry.getAttribute('aOrt');
+  let anfang = 0;
+  for (const schicht of R.fall.schichten) {
+    let vorher = 0, jetzt = 0;
+    for (let i=anfang; i<anfang+schicht.anzahl; i++) {
+      if (lose.getW(i)<=dicht) vorher++;
+      if (lose.getW(i)<=r.u.strichDichte.value) jetzt++;
+    }
+    assert(jetzt>vorher && jetzt<schicht.anzahl);
+    anfang += schicht.anzahl;
+  }
   assert(r.gruppe.visible);
   assert.equal(r.u.wind.value.x,regen.windX);
   assert.equal(r.u.wind.value.y,regen.windZ);
   vorliebe.matches = true;
   r.schritt(kamera,.01);
   assert.equal(r.u.dichte.value,dicht*R.fall.reduziert);
+  assert.equal(r.u.strichDichte.value,R.fall.strichDichte*R.fall.reduziert);
   WETTER.aktuell = danach;
   r.schritt(kamera,1);
   assert(r.gruppe.visible && r.u.menge.value>0 && r.u.menge.value<1);

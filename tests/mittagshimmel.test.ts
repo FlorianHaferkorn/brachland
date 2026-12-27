@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { wetterBei, WETTERWERTE } from '../src/engine/wetter.js';
 import { WETTER } from '../src/spiel/wetter.js';
 import { baueHimmel } from '../src/world/himmel.js';
-import { baueRegenlicht, REGENHIMMEL, SPIEGELHIMMEL } from '../src/world/regenlicht.js';
+import { baueRegenlicht, REGENDECKE, REGENHIMMEL, SPIEGELHIMMEL } from '../src/world/regenlicht.js';
 import { Physik } from '../src/data/schema.js';
 import { PHYSIK } from '../src/engine/physik.js';
 import { nebelAnteil } from '../src/scenes/nebel.js';
@@ -170,6 +170,7 @@ test('D1666 · Landregen übernimmt das Mittagslicht ohne Sprung, Rückweg und S
   schritt(0);
   assert.equal(licht.intensity, s.sonneStaerke);
   const klar = REGENHIMMEL.clone();
+  assert.equal(REGENDECKE.value,0);
   WETTER.aktuell = wetterBei(WETTERWERTE.saat, 576, 500);
   schritt(1 / 60);
   assert.ok(licht.intensity < s.sonneStaerke && licht.intensity > .999 * s.sonneStaerke);
@@ -185,6 +186,7 @@ test('D1666 · Landregen übernimmt das Mittagslicht ohne Sprung, Rückweg und S
     assert.ok(Math.abs(u.horizont.value[k] / REGENHIMMEL[k] - 3/7) < 1e-6);
   }
   const bedeckt = REGENHIMMEL.clone();
+  assert.equal(REGENDECKE.value,1);
   assert.ok(Math.abs(SPIEGELHIMMEL.zenit.g / SPIEGELHIMMEL.horizont.g - 3) < 1e-6);
   assert.ok(Math.abs((SPIEGELHIMMEL.horizont.g + 2*SPIEGELHIMMEL.zenit.g) / 3 - bedeckt.g) < 1e-6);
   schritt(1);
@@ -192,12 +194,14 @@ test('D1666 · Landregen übernimmt das Mittagslicht ohne Sprung, Rückweg und S
   WETTER.aktuell = undefined;
   schritt(1);
   assert.equal(licht.intensity, s.sonneStaerke / 2);
+  assert.equal(REGENDECKE.value,.5);
   const nebelInPause = nebel.far;
   for (let i = 0; i < 10; i++) schritt(0);
   assert.equal(licht.intensity, s.sonneStaerke / 2, 'Der Lichtübergang ruht während des Aufbaus in der Pause');
   assert.equal(nebel.far, nebelInPause, 'Der Dunst bleibt bei stehender Bilduhr gleich');
   schritt(1);
   assert.ok(REGENHIMMEL.equals(klar));
+  assert.equal(REGENDECKE.value,0);
   assert.equal(u.uMittag.value, s.mittagslicht?.anteil);
   assert.equal(u.wolken.value, s.wolken);
   assert.equal(nebel.far, s.nebelFern);

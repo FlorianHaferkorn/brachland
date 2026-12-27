@@ -3,14 +3,32 @@ import daten from '../../content/regenbild.json';
 import type { Regenbilddaten } from '../data/schema.js';
 import { PHYSIK } from './physik.js';
 import { WETTERWERTE, type Wetterzustand } from './wetter.js';
+import { falltempoLuft } from './windphysik.js';
 
 export const REGENWERTE: Regenbilddaten = daten;
 export type Regenstoff = keyof typeof daten.stoffe;
 type Wasser = Pick<Wetterzustand, 'regenMmH' | 'bodennaesse'>;
 const anteil = (a: number) => Math.min(1, Math.max(0, a));
 
+/** Windweg in m je m Fallhöhe bei erreichtem Endtempo. Wie für die
+ * Windkopplung des freien Regens steht die mittlere Tropfenklasse für
+ * das Gemisch. Ortswind in m/s, ohne Umströmung der einzelnen Häuser. */
+const klassen = daten.fall.tropfen;
+const tropfen = klassen[Math.floor(klassen.length / 2)];
+const falltempo = falltempoLuft(tropfen.durchmesserMm / 1000, PHYSIK.wasserdichte, tropfen.cw);
+export const schlagregenneigung = (windMs: number) => windMs / falltempo;
+
 export function sichtbaresWasser(w?: Wasser): number {
   return w ? anteil((w.bodennaesse - daten.rest) / (1 - daten.rest)) : 0;
+}
+
+/** D1597 rückwärts ab der Sichtbarkeitsschwelle. -ln(1-Nässe) mal
+ * filmMm ergibt die gespeicherte Wassersäule in mm. Auf Asphalt als
+ * Zufluss aus einer gesetzten Zahl von Muldenflächen angenähert.
+ * Der Überlauf begrenzt die Höhe erst an der jeweiligen Senke. */
+export function strassenvorratM(boden: number): number {
+  const mm = -Math.log1p(-Math.min(1 - Number.EPSILON, anteil(boden))) * WETTERWERTE.wasser.filmMm;
+  return mm * daten.asphalt.einzugsverhaeltnis / 1000;
 }
 
 /** Im dünnen Film fällt der Bodenspeicher wie exp(-t / bodenH).

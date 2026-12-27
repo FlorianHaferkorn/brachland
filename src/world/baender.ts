@@ -19,6 +19,7 @@
  * nach Entfernung ausgeblendet.
  */
 import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { REGENBILD_AN } from '../spiel/region.js';
 import { fliessTempo } from '../engine/wasserphysik.js';
 import * as THREE from 'three';
 import { BACHPLATZ_AN, BANDSCHMIEGE_AN, UFERSCHLUSS_AN, GARTENVERFALL_AN, GEWAESSER_ECHT, WEHRUFER_AN, WELTLOOK_AN, HAUSFRONT_AN, KOLLAPS_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
@@ -922,7 +923,7 @@ function liegendesBand(
   /** Nur für Wege: Farbe und Oberfläche je Vertex. */
   farben?: number[], belaege?: number[],
   erdpfadKachel?: Kachel, wasserlauf?: number[],
-  aufgabe?: { werte: number[]; schichten: number[]; lies: (osmWeg: number | undefined, x: number, z: number) => number },
+  aufgabe?: { werte: number[]; schichten: number[]; bruchpegel?: number[]; lies: (osmWeg: number | undefined, x: number, z: number) => number },
   pfadprofile?: number[], feldweghub?: number[], radnormalen?: number[],
 ): void {
   const s = LOD_STUFEN[Math.min(lod, LOD_STUFEN.length - 1)].schritt;
@@ -1042,7 +1043,7 @@ function liegendesBand(
     const bodensaum = belag?.bodensaum === true;
     const asphalt = st.weltbelag?.asphalt ?? false;
     const bruch = aufgabe && asphalt && !geschmiegt && !bodensaum && !konkav && lod < 2
-      ? schneideAsphaltbruch(st, feld, s, positionen, uvs, aufgabe.lies) : undefined;
+      ? schneideAsphaltbruch(st, feld, s, positionen, uvs, aufgabe.lies, aufgabe.bruchpegel) : undefined;
     const ecken = bodensaum ? schliesseWegsaum(feld, s, positionen, uvs) : geschmiegt || (bruch?.length ?? 6);
     if (farben && belaege) belagSchreiben(belag, ecken, farben, belaege);
 
@@ -1148,7 +1149,8 @@ export function baueWegKachel(
   const radnormalen = lod === 0 && feld.feldwegrelief ? [] as number[] : undefined;
   const feldweghub = feld.feldwegrelief ? [] as number[] : undefined;
   const pfadprofile = satz.pfadsaum ? [] as number[] : undefined;
-  const aufgabe = aufgabeFuer && { werte: [] as number[], schichten: [] as number[], lies: aufgabeFuer };
+  const aufgabe = aufgabeFuer && { werte: [] as number[], schichten: [] as number[], lies: aufgabeFuer,
+    bruchpegel: REGENBILD_AN ? [] as number[] : undefined };
   liegendesBand(feld, WOHNWEGQUERSCHNITT_AN ? stuecke.filter(s => !s.querschnitt) : stuecke,
                 lod, WEG_UEBER_GRUND, hoeheAufFlaeche, false,
                 positionen, uvs, farben, belaege, erdpfadeAmBoden ? kachel : undefined, undefined, aufgabe, pfadprofile, feldweghub, radnormalen);
@@ -1169,6 +1171,10 @@ export function baueWegKachel(
   if (aufgabe) {
     g.setAttribute('aufgabe', new THREE.Float32BufferAttribute(aufgabe.werte, 1));
     g.setAttribute('bruchschicht', new THREE.Int8BufferAttribute(aufgabe.schichten, 1));
+    if (aufgabe.bruchpegel) {
+      aufgabe.bruchpegel.length = positionen.length/3*2;
+      g.setAttribute('bruchpegel', new THREE.Int16BufferAttribute(aufgabe.bruchpegel, 2));
+    }
   }
   return g;
 }
