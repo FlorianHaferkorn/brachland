@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnimationClip } from 'three';
-import { kimodolauf, ruhemarken } from './kimodolauf.js';
+import { kimodolauf, laufarme, ruhemarken } from './kimodolauf.js';
 import { kimodoHaende, leereHaende } from './leerehaende.js';
 
 /** Nur die ausdrücklich gewählte Probe lädt die zusätzliche Bank. Die
@@ -46,7 +46,9 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei) {
   lauf.userData.ruhe = ruhemarken(lauf,datei.scene);
   const hang = new AnimationClip('Kim_Trab',trab.duration,trab.tracks);
   hang.userData = trab.userData;
-  return kimodoHaende([...bestand, ...kim.filter(c=>c!==trab), hang, lauf], STANDCLIP);
+  const stand = bestand.find(c=>c.name===STANDCLIP)!;
+  const wechsel = [...kim.filter(c=>c!==trab),hang].map(c=>laufarme(c,lauf,stand));
+  return kimodoHaende([...bestand, ...wechsel, lauf], STANDCLIP);
 }
 
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */

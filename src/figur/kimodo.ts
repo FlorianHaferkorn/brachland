@@ -67,6 +67,9 @@ export class Kimodoschritt {
   quersteigung = 0;
   sprintZeit = 0;
   sprintAnteil = 0;
+  private laufzeit = 0;
+  arm = 0;
+  kopf = 0;
   private schritt = neueFeder(1);
   get weite() { return this.schritt.x; }
   private weg = 0;
@@ -129,6 +132,7 @@ export class Kimodoschritt {
    * In genau einem Bild ohne Weg am Scheitel bleibt auch die Pose stehen. */
   pose<T extends Aktion>(bank: (name: Clip) => T | null, frei: boolean, tempo: number, blick: number, bremst: boolean, gangphase = 0,
     sprint?: { mitte: number; tempo: number; dauer: number }) {
+    const warCMU = this.cmu;
     this.cmu = false;
     this.sprintAnteil = 0;
     const ballen = this.rollBallen;
@@ -142,10 +146,13 @@ export class Kimodoschritt {
     // Waagerechte Projektion des Schritts. Bergauf zusätzlich die
     // Verkürzung aus D1335, ohne dessen zufällige Schrittstreuung.
     const hang = klemme(this.steigung, -.6, .6), w = FIGUR.nachschwung.schritt;
-    federSchritt(this.schritt, Math.max(w.min, (1 - w.bergauf * Math.max(0, hang)) / Math.hypot(1, hang)), w.halbwert, this.dt);
+    const laufwert = FIGUR.kimodo.lauf, h = laufwert.haltung;
+    this.laufzeit += this.dt;
+    const zeit = (this.laufzeit + h.seed) * 2*Math.PI;
+    const streu = warCMU && Math.abs(tempo-GEHEN) < 1e-6 ? h.schritt*Math.sin(zeit/h.periode.schritt) : 0;
+    federSchritt(this.schritt, Math.max(w.min, (1 + streu - w.bergauf * Math.max(0, hang)) / Math.hypot(1, hang)), w.halbwert, this.dt);
     let ds = tempo * this.dt / this.weite;
-    const laufwert = FIGUR.kimodo.lauf;
-    const hybrid = !!bank('Kim_Lauf')!.getClip().userData.cmu;
+    const zyklen = Number(bank('Kim_Lauf')!.getClip().userData.cmuZyklen ?? 0), hybrid = zyklen > 0;
     const amHang = Math.hypot(hang,this.quersteigung) > laufwert.hang * (this.clip === 'Kim_Trab' ? .75 : 1);
     const schleife = hybrid && tempo <= GEHEN + 1e-6 && (amHang || tempo < (this.clip === 'Kim_Lauf' ? .8 : laufwert.ab)*GEHEN) ? 'Kim_Trab' : 'Kim_Lauf';
     if (ballen) {
@@ -169,7 +176,7 @@ export class Kimodoschritt {
         this.weg = einstieg(lauf, this.phase, laenge, 0);
       }
       const a = this.sprintAnteil = klemme((tempo - GEHEN) / (RENNEN - GEHEN), 0, 1);
-      ds *= laenge / (laenge + a * (sprint.tempo * sprint.dauer - laenge));
+      ds *= laenge / (laenge + a * (sprint.tempo * sprint.dauer * (zyklen || 1) - laenge));
     }
     // Endgeschwindigkeit je Bild wie in Spieler. Das letzte halbe Rechteck
     // der kontinuierlichen Bremsparabel entfällt.
@@ -235,17 +242,23 @@ export class Kimodoschritt {
       const ueber = this.weg - ende(b);
       this.clip = schleife;
       const lauf = bahn(bank, this.clip);
-      this.weg = (einstieg(lauf, b[b.length-1][1], ende(lauf), ende(lauf)) + ueber) % ende(lauf);
+      // Wie beim Antritt in den letzten passenden Doppelschritt einsteigen.
+      // Beim Umlauf selbst unmittelbar hinter der geschlossenen Naht lesen.
+      this.weg = b === lauf ? ueber % ende(lauf)
+        : (einstieg(lauf,b[b.length-1][1],ende(lauf),0) + ueber) % ende(lauf);
       b = lauf;
     }
     const t = bild(b, this.weg, 0);
     this.cmu = hybrid && this.clip === 'Kim_Lauf';
+    this.arm = h.streuung*Math.sin(zeit/h.periode.arm)*(1-this.sprintAnteil);
+    this.kopf = h.streuung*Math.sin(zeit/h.periode.kopf)*(1-this.sprintAnteil);
     this.zeit = t / (this.cmu ? 60 : 30);
     this.phase = lies(b, t, 1);
     if (sprint && this.clip === 'Kim_Lauf') {
       // Die Mitte der linken Stützphase liegt in Kim_Lauf bei Bild
       // 18,5 (Ballen 17–20), im Sprint liest messeGang sie am Stiefel.
-      const phase = (this.weg - lies(b, laufwert.mitteKim*(b.length-1)/24, 0)) / ende(b);
+      const phase = this.cmu ? this.weg * zyklen / ende(b) - laufwert.mitteKim/24
+        : (this.weg - lies(b, laufwert.mitteKim*(b.length-1)/24, 0)) / ende(b);
       this.sprintZeit = ((1 + sprint.mitte + phase) % 1) * sprint.dauer;
     }
     const nr = Math.round(t);
@@ -259,7 +272,7 @@ export class Kimodoschritt {
     if (this.cmu) {
       // Die BVH hebt den Ballen beim Abdruck früher als die Sohlen-IK
       // von Auf_Lauf. Im Übergang über die Zehen die Kappe freigeben.
-      const seit = (this.phase % .5) * (b.length-1)/60 - laufwert.stand;
+      const seit = (this.phase % .5) * (b.length-1)/(60*zyklen) - laufwert.stand;
       const u = klemme((seit+1/60) / FIGUR.fuss.loesen, 0, 1);
       this.hub[this.phase%1 < .5 ? 0 : 1] = laufwert.sohle*Math.sin(Math.PI*u)**2;
     }

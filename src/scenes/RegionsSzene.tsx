@@ -6028,7 +6028,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D1335: Speer, Axt und Klinge schwingen am Körper nach, die freien Hände im Gelenk.
     const nw = FIGUR.nachschwung, last = (o: THREE.Object3D | undefined, auf: number, werte: typeof nw.ruecken) => (o ? [new Traglast(o, scene, auf, werte)] : []);
     const lasten = held && LEBENDIG ? [...last(ruecken.speer, SPEERTRAGE.auf, nw.ruecken), ...last(ruecken.axt, .36, nw.ruecken), ...last(ruecken.klinge, .25, nw.guertel)] : [];
-    const haende = held && LEBENDIG ? ['hand_l', 'hand_r'].flatMap(n => { const h = scene.getObjectByName(n); return h ? [new Handschwung(h, nw.hand)] : []; }) : [];
+    const haende = held && (LEBENDIG || KIMODO) ? ['hand_l', 'hand_r'].flatMap(n => { const h = scene.getObjectByName(n); return h ? [new Handschwung(h, nw.hand)] : []; }) : [];
     return { ...w, ruecken, speertragepose, halter, lasten, haende };
   }, [scene, held]);
   // D173: die Modelle aus `waffen.glb` ersetzen die Kästen, sobald die Datei geladen ist. Ohne Datei bleiben die
@@ -6632,7 +6632,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).
     if (waffen.haende.length) {
       const frei = !k && !reittier && !handwaffe && !geraet.current && (art === 'gang' || art === 'bremsen' || art === 'stand') ? 1 : 0;
-      waffen.haende.forEach((h, i) => h.schritt(Math.min(dt, 0.1) * ZEITLUPE, i === 0 && schritt.current.haende.traegt ? 0 : frei));
+      waffen.haende.forEach((h, i) => h.schritt(Math.min(dt, 0.1) * ZEITLUPE, i === 0 && schritt.current.haende.traegt ? 0 : frei * (KIMODO ? FIGUR.kimodo.lauf.haltung.hand : 1)));
     }
     // Auch die letzte Korrektur der Stiefel gehört zur fertigen Pose des Bildes.
     if (fein) lz!.traegheit.ende();

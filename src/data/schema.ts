@@ -1599,6 +1599,16 @@ export const Figurlaufzeit = z.object({
   }).strict(),
   kimodo: z.object({
     lauf: z.object({
+      haltung: z.object({
+        vorGrad: z.number().min(0).max(10), schulterGrad: z.number().min(0).max(30),
+        tiefGrad: z.tuple([z.number().min(0).max(15), z.number().min(0).max(15)]),
+        abGrad: z.tuple([z.number().min(0).max(12), z.number().min(0).max(12)]),
+        blickGrad: z.tuple([z.number().min(-15).max(15), z.number().min(-15).max(15)]), hand: z.number().min(0).max(1),
+        seed: z.number().int(), streuung: z.number().min(0).lt(.04), schritt: z.number().min(0).lt(.04),
+        periode: z.object({schritt: z.number().min(2), arm: z.number().min(2), kopf: z.number().min(2)}).strict(),
+        anlauf: z.number().positive().max(2), auslauf: z.number().positive().max(2),
+        warum: z.string().min(1),
+      }).strict(),
       mitten: z.tuple([z.number(), z.number(), z.number(), z.number()]), mitteKim: z.number().min(0).max(24),
       stand: z.number().min(.15).max(.19), sohle: z.number().min(0).max(.05),
       ab: z.number().min(.8).max(1), hang: z.number().positive().max(.5),

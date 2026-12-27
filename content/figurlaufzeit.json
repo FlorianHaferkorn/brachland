@@ -18,9 +18,16 @@
   },
   "kimodo": {
     "lauf": {
-      "mitten": [14, 35, 55, 76], "mitteKim": 18.5, "stand": 0.17, "sohle": 0.016,
+      "haltung": {
+        "vorGrad": 4, "schulterGrad": 16, "tiefGrad": [9, 0], "abGrad": [2, 5],
+        "blickGrad": [7, 8], "hand": 0.25, "seed": 1338, "streuung": 0.025, "schritt": 0.0015,
+        "periode": { "schritt": 5.3, "arm": 4.7, "kopf": 6.1 },
+        "anlauf": 0.75, "auslauf": 1,
+        "warum": "D1338. Feste Winkel zur Mittelhaltung am Spielrig, Setzungen in Grad. Auf_Lauf hat etwa 6 Grad Vorlage, die Schlüsselbeine zeigen rund 30 Grad zurück und links 4 Grad aufwärts, rechts 6 Grad abwärts. Oberarme im Median links 4 Grad und rechts 1 Grad abgespreizt. Blick relativ zur Bindepose etwa 7 Grad rechts und 8 Grad hoch. Handfeder aus D1335 anteilig. Langsame Streuung relativ zu Arm- und Kopfwinkel sowie zur Schrittweite, bei festem Tempo nur kleine Taktabweichung wegen des freien Falls. Perioden in s, Seed als Zeitversatz in s. Armschwung beim Anlauf über 0,75 und beim Auslauf über einen Doppelschritt ein- und ausblenden, Setzungen."
+      },
+      "mitten": [14, 35, 55, 76], "mitteKim": 18.5, "stand": 0.17, "sohle": 0.0128,
       "ab": 0.94, "hang": 0.08, "grenzeGrad": 6, "ruhe": 0.35, "nachgeben": 0.025,
-      "warum": "D1338. Stützmitten Auf_Lauf in Bildern bei 60 Hz aus den Tiefpunkten des Beckens, Kim_Lauf links bei 30 Hz aus den Kontaktmarken. Standzeit in s im CMU-Bereich, Höhenabzug in m aus dem Spalt im Stand am Stiefelnetz. Setzungen für Eintritt relativ zu GEHEN, Steigung in m/m, Korrekturgrenze in Grad, Ruhegrenze des Fußes in m/s und maximale Ankerabweichung in m."
+      "warum": "D1338. Stützmitten Auf_Lauf in Bildern bei 60 Hz aus den Tiefpunkten des Beckens, Kim_Lauf links bei 30 Hz aus den Kontaktmarken. Standzeit in s im CMU-Bereich, Höhenabzug 12,8 mm am tiefsten Stützbild beider Zyklen für das Stiefelnetz, Ferse zwei Bilder vor Stützmitte freigeben. Setzungen zur Begrenzung der Kniekorrektur bei festem Ballen. Setzungen für Eintritt relativ zu GEHEN, Steigung in m/m, Korrekturgrenze in Grad, Ruhegrenze des Fußes in m/s und maximale Ankerabweichung in m."
     },
     "schrittFaktor": 1.24,
     "wendeGrad": 90,
@@ -43,7 +50,7 @@
       ["upperarm_","lowerarm_",0.03], ["lowerarm_","hand_",0.02],
       ["thigh_","calf_",0.10], ["calf_","foot_",0.05], ["foot_","ball_",0.02]
     ],
-    "warum": "D1338/1339. Setzungen für die Probe. Der ursprüngliche Kimodo-Trab mit 24 Bildern bei 30 Hz und 24 % längeren Schritten bleibt für den Hang und langsame Übergänge. In der Ebene 42 Bilder bei 60 Hz aus Auf_Lauf, 2,94 m je Doppelschritt bei 4,2 m/s. Wende ab 90 Grad Gegenkurs. wendeBallen ergänzt die Kontaktlücken der linken Aufnahme (erstes und letztes Bild ab null, Ballenbit, rechts gespiegelt). Setzung nach der Weltbahn im Clip mit Wegtabelle, z.B. links Bild 38 bis 46 um 0,20 m vor dem Scheitel. 4,5 cm freie Höhe für den Schwungfuß zwischen zwei Aufsätzen der Wende, Setzung gegen Streifen der Kappe. 75 ms Halbwert für die Gewichtsverlagerung. kippVor/kippZurueck: Anteil der fehlenden Neigung (a/g abzüglich Aufnahme), der den ganzen Körper kippt; voll gekippt lag der Rumpf beim Bremsen 22 Grad hinten und beim Antritt 30 Grad vorn. Im Auslauf setzt der Bremsfuß um die Rückneigung mal Beinlänge weiter vorn auf (Kleinwinkelnäherung). Schwerpunkt näherungsweise aus Segmentmitten mit Massenanteilen je Körperteil, Unterstrich für beide Seiten, Hände zum Unterarm gerechnet. Keine Körpermessung."
+    "warum": "D1338/1339. Setzungen für die Probe. Der ursprüngliche Kimodo-Trab mit 24 Bildern bei 30 Hz und 24 % längeren Schritten bleibt für den Hang und langsame Übergänge. In der Ebene zwei Doppelschritte mit je 42 Bildern bei 60 Hz aus Auf_Lauf, im Mittel 2,94 m je Doppelschritt bei 4,2 m/s. Wende ab 90 Grad Gegenkurs. wendeBallen ergänzt die Kontaktlücken der linken Aufnahme (erstes und letztes Bild ab null, Ballenbit, rechts gespiegelt). Setzung nach der Weltbahn im Clip mit Wegtabelle, z.B. links Bild 38 bis 46 um 0,20 m vor dem Scheitel. 4,5 cm freie Höhe für den Schwungfuß zwischen zwei Aufsätzen der Wende, Setzung gegen Streifen der Kappe. 75 ms Halbwert für die Gewichtsverlagerung. kippVor/kippZurueck: Anteil der fehlenden Neigung (a/g abzüglich Aufnahme), der den ganzen Körper kippt; voll gekippt lag der Rumpf beim Bremsen 22 Grad hinten und beim Antritt 30 Grad vorn. Im Auslauf setzt der Bremsfuß um die Rückneigung mal Beinlänge weiter vorn auf (Kleinwinkelnäherung). Schwerpunkt näherungsweise aus Segmentmitten mit Massenanteilen je Körperteil, Unterstrich für beide Seiten, Hände zum Unterarm gerechnet. Keine Körpermessung."
   },
   "gang": {
     "gehen": 1.03,

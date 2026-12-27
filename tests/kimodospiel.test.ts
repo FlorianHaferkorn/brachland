@@ -18,6 +18,7 @@ import { RIG_MENSCH } from '../src/figur/ebenen.js';
 import { Kimodoschritt, kimodoRueckkehr } from '../src/figur/kimodo.js';
 import { Koerperfein, PosenTraegheit, sammleKnochen, messeGang } from '../src/figur/laufzeit.js';
 import { FIGUR, GRAD } from '../src/figur/werte.js';
+import { Handschwung } from '../src/figur/nachschwung.js';
 import { spiegle } from '../src/spieler/leerehaende.js';
 import { ersterZyklus, kimodoBank, STANDCLIP } from '../src/spieler/aufnahmen.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
@@ -50,6 +51,7 @@ for (const c of clips.filter(c=>c.name.startsWith('Kim_') || c.name === 'Koerper
   }
 }
 const kn = (name: string) => figur.getObjectByName(name)!;
+const blickAchse = new T.Vector3(0,0,-1).applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion()).invert());
 const ballen = ['ball_l','ball_r'].map(kn), fuesse = ['foot_l','foot_r'].map(kn);
 const g = FIGUR.gang;
 const mess = g.aufnahmen.map(a => messeGang(figur, ersterZyklus(clip(a.clip), a.zyklen), fuesse,
@@ -59,22 +61,25 @@ gruppe.add(neigung); neigung.add(figur);
 const dt = 1/60;
 const laufclip = clip('Kim_Lauf'), quelle = clip('Auf_Lauf');
 const schritt = (laufclip.userData.bahn as number[][]).at(-1)![0];
-assert.ok(Math.abs(laufclip.duration/(quelle.duration/2)-1)+Math.abs(schritt/(4.24*quelle.duration/2)-1) <= .1);
+assert.equal(laufclip.userData.cmuZyklen,2);
+for (const name of ['Kim_Lauf','Kim_Trab']) {
+  for (const t of clip(name).tracks) {
+    if (!/^(clavicle|upperarm|lowerarm|hand|spine|neck|Head)/.test(t.name)) continue;
+    const anfang = new T.Quaternion().fromArray(t.values).normalize();
+    const ende = new T.Quaternion().fromArray(t.values,t.values.length-4).normalize();
+    assert.ok(anfang.angleTo(ende)<1e-5,name+' Naht '+t.name);
+  }
+}
+assert.ok(Math.abs(laufclip.duration/quelle.duration-1)+Math.abs(schritt/(4.24*quelle.duration)-1) <= .1);
 // Vergleich vor der Stützkorrektur unmittelbar aus den vier Stützphasen
 // von Auf_Lauf. Hüfte in Raumrichtung des Oberschenkels, Knie lokal.
 const spuren = new Map(quelle.tracks.map(t=>[t.name,t.InterpolantFactoryMethodLinear(new Float32Array(t.getValueSize()))]));
 function aufnahme(zeit: number, seite: string) {
-  const mitten = [14,35,55,76], ob = new T.Quaternion(), un = new T.Quaternion();
-  for (let j=0;j<4;j++) {
-    const u = (2*(zeit/laufclip.duration-18.5/24)+j+4)%4, k = Math.floor(u);
-    const bild = T.MathUtils.lerp(mitten[k],mitten[k+1]??98,u-k)%84;
-    const q = (name:string) => new T.Quaternion().fromArray(spuren.get(name+'.quaternion')!.evaluate(bild/60)).normalize();
-    const s = j%2 ? (seite==='l'?'r':'l') : seite;
-    const oben = q('pelvis').multiply(q('thigh_'+s)), unten = q('calf_'+s);
-    ob.slerp(j%2?spiegle(oben):oben,1/(j+1));
-    un.slerp(j%2?spiegle(unten):unten,1/(j+1));
-  }
-  return [ob,un];
+  const mitten = [14,35,55,76];
+  const u = (4*zeit/laufclip.duration-2*18.5/24+2)%4, k = Math.floor(u);
+  const bild = T.MathUtils.lerp(mitten[k],mitten[k+1]??98,u-k)%84;
+  const q = (name:string) => new T.Quaternion().fromArray(spuren.get(name+'.quaternion')!.evaluate(bild/60)).normalize();
+  return [q('pelvis').multiply(q('thigh_'+seite)),q('calf_'+seite)];
 }
 
 // Gegenprobe am Netz, unabhängig von den Stützproben des Spiels.
@@ -105,6 +110,81 @@ function quantil(werte: number[], q: number) {
 }
 const mittel = (werte: number[]) => werte.reduce((a,b)=>a+b,0)/werte.length;
 
+// Gleiche Achsen und Einheiten für BVH und Spielfigur. Aufsatz bis zum
+// nächsten Aufsatz desselben Fußes, ohne Randfortsetzung oder T-Pose.
+// Die Rumpfachse entspricht der Übertragung aus Neck1 in aufnahmeclips.mjs.
+function oberkoerper(p: T.Vector3, hals: T.Vector3, kopf: T.Vector3, vor: T.Vector3, cm: number,
+  links: T.Vector3[], rechts: T.Vector3[]) {
+  const quer = vor.clone().cross(new T.Vector3(0,1,0));
+  const winkel = (a:number,b:number) => Math.atan2(a,b)/GRAD;
+  const [h,s] = rechts.map((r,j)=>r.clone().sub(links[j]));
+  const rumpf = hals.clone().sub(p);
+  function arm([,schulter,elle,hand]:T.Vector3[],seite:number) {
+    const oben = elle.clone().sub(schulter);
+    return { beugung: oben.angleTo(elle.clone().sub(hand))/GRAD, ab: winkel(seite*oben.dot(quer),-oben.y),
+      schwung: winkel(oben.dot(vor),-oben.y) };
+  }
+  const l = arm(links,-1), r = arm(rechts,1);
+  const huefte = winkel(h.dot(vor),h.dot(quer)), schulter = winkel(s.dot(vor),s.dot(quer));
+  return { links:l.beugung, rechts:r.beugung, abL:l.ab, abR:r.ab, armL:l.schwung, armR:r.schwung,
+    huefte, schulter, verwindung:schulter-huefte, kipp:winkel(s.y,Math.abs(s.dot(quer))),
+    seite:winkel(rumpf.dot(quer),rumpf.y), nick:winkel(rumpf.dot(vor),rumpf.y), hub:kopf.y*cm };
+}
+type Oben = ReturnType<typeof oberkoerper>;
+function tabelle(zyklus:Oben[]) {
+  const reihe = (k:keyof Oben)=>zyklus.map(b=>b[k]);
+  const spanne = (k:keyof Oben)=>quantil(reihe(k),.96)-quantil(reihe(k),.04);
+  const zentriere = (a:number[])=>{ const m=mittel(a); return a.map(x=>x-m); };
+  const b = zentriere(reihe('huefte')), s = zentriere(reihe('schulter'));
+  const r = b.reduce((summe,x,i)=>summe+x*s[i],0)/(Math.hypot(...b)*Math.hypot(...s));
+  return { links:spanne('links'), rechts:spanne('rechts'), abL:quantil(reihe('abL'),.5), abR:quantil(reihe('abR'),.5),
+    armL:spanne('armL'), armR:spanne('armR'), huefte:spanne('huefte'), schulter:spanne('schulter'), r,
+    verwindung:spanne('verwindung'), kipp:spanne('kipp'), seite:spanne('seite'), nick:spanne('nick'),
+    vor:quantil(reihe('nick'),.5), hub:spanne('hub') };
+}
+type Tabelle = ReturnType<typeof tabelle>;
+// P15 bis P85 der zehn Läufe, je P96 minus P4 innerhalb eines
+// Doppelschritts. Abspreizung und Vorlage sind Mediane, r ist Pearson.
+const referenz: Record<keyof Tabelle,[number,number]> = {
+  links:[16.56,46.27], rechts:[20.32,38.86], abL:[4.49,7.68], abR:[-.32,8.34],
+  armL:[35.24,53.18], armR:[28.17,44.82], huefte:[8.52,16.82], schulter:[18.12,24.92],
+  r:[.43,.89], verwindung:[14.29,19.69], kipp:[5.14,6.58], seite:[5.2,7.51],
+  nick:[5.03,8.09], vor:[8.15,11.91], hub:[8.06,9.64],
+};
+const spalten = Object.keys(referenz) as (keyof Tabelle)[];
+const runde = (x:number)=>+x.toFixed(2);
+
+// Nur lokal mit den zehn Rohaufnahmen der Leitung. In CI gelten die
+// daraus gewonnenen Grenzen unten, die BVH werden nicht ausgeliefert.
+if (process.env.CMU) {
+  const { BVHLoader } = await import('three/addons/loaders/BVHLoader.js');
+  const echt = ['16_45','16_46','35_17','35_21','35_22','35_24','09_01','09_03','09_06','09_07'].map(id=>{
+    const {clip,skeleton} = new BVHLoader().parse(readFileSync('.cache/referenz/cmu-lauf/'+id+'.bvh','utf8'));
+    const knoten = Object.fromEntries(skeleton.bones.map(b=>[b.name,b]));
+    const folge = Array.from(clip.tracks[0].times,(_,i)=>{
+      for (const t of clip.tracks) {
+        const [b,k] = t.name.split('.');
+        knoten[b][k as 'position'|'quaternion'].fromArray(t.values,i*t.getValueSize());
+      }
+      knoten.Hips.updateMatrixWorld(true);
+      return Object.fromEntries(skeleton.bones.map(b=>[b.name,new T.Vector3().setFromMatrixPosition(b.matrixWorld)]));
+    });
+    const e = folge[0], cm = 82/(e.LeftUpLeg.distanceTo(e.LeftLeg)+e.LeftLeg.distanceTo(e.LeftFoot));
+    const [a,b] = ['LeftToeBase','RightToeBase'].map(k=>{
+      const y = folge.map(f=>f[k].y*cm), grenze = quantil(y,.03)+2.5;
+      return y.flatMap((v,i)=>y[i-1]>=grenze && v<grenze ? [i] : []);
+    }).find(h=>h.length>=2)!;
+    const vor = folge[b].Hips.clone().sub(folge[a].Hips).setY(0).normalize();
+    const wert = tabelle(folge.slice(a,b).map(f=>{
+      const seite = (s:string)=>['UpLeg','Arm','ForeArm','Hand'].map(k=>f[s+k]);
+      return oberkoerper(f.Hips,f.Neck1,f.Head,vor,cm,seite('Left'),seite('Right'));
+    }));
+    console.log(id,a,b,spalten.map(k=>runde(wert[k])));
+    return wert;
+  });
+  for (const k of spalten) assert.deepEqual([.15,.85].map(q=>runde(quantil(echt.map(t=>t[k]),q))),referenz[k],k);
+}
+
 // Entsprechend laufvergleich.py. Bei 60 Hz sind 0,1 s sechs Bilder.
 // Die BVH kennt keine Sohle. Ihr Nullpunkt ist das dritte Perzentil
 // des Ballens, die gemeinsame Vergleichsbeinlänge beträgt 82 cm.
@@ -119,9 +199,9 @@ function vergleiche(reihe: Laufbild[], seite: string) {
   const wert = (f: (i:number)=>number) => mittel(auf.map(f));
   const hub = reihe.slice(21,-21).map((r,i)=>200*mass*(r.becken-mittel(reihe.slice(i,i+43).map(a=>a.becken))));
   const gleiten: number[] = [], fall: number[] = [];
-  let gegenschwung = 0, arme = 0;
+  let gleichlauf = 0, arme = 0;
   reihe.forEach((r,i)=>{
-    gegenschwung += r.huefte*r.schulter;
+    gleichlauf += r.huefte*r.schulter;
     arme += r.hand*r.fuss;
     if (i && r.kontakt && reihe[i-1].kontakt) {
       const d = r.ballen.clone().sub(reihe[i-1].ballen);
@@ -136,7 +216,7 @@ function vergleiche(reihe: Laufbild[], seite: string) {
       }
     }
   });
-  assert.ok(gegenschwung<0 && arme<0, 'Schulter gegen Becken und Hände gegen Füße');
+  assert.ok(gleichlauf>0 && arme<0, 'Schulter mit Becken und Hände gegen Füße');
   assert.ok(fall.length>=56 && fall.every(a=>Math.abs(a+SCHWERKRAFT)<.05),'Flug '+fall);
   assert.ok(gleiten.length>=30);
   const werte = {
@@ -169,6 +249,11 @@ function vergleiche(reihe: Laufbild[], seite: string) {
 }
 
 function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, filmHang = false, ebene = false) {
+  const ober: Oben[] = [], teile = new Map<string,Oben[]>();
+  let letztes: Oben | undefined;
+  const schrittweiten: number[] = [], blickwinkel: number[] = [], fingerwinkel: number[] = [];
+  const grundFinger = fingerlage(laufclip,'index_01_l');
+  const haende = ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand));
   const reihen: Laufbild[][] = [[],[]], imLauf: boolean[] = [];
   const dt = 1/hz, richtung = filmHang ? Math.PI : 0;
   if (filmHang) gruppe.position.set(1056,0,1525);
@@ -224,7 +309,35 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, film
     const roh = aufnehmen ? seiten.map(s=>['thigh_','calf_'].map(n=>kn(n+s).quaternion.clone().normalize())) : [];
     const lage = fein.schritt(dt,e);
     gruppe.rotation.y = lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen);
-    fein.knochen(dt,e); if (probe) sohle.loeseStand(); else sohle.setze(boden,dt,!probe,false,FIGUR.fuss.hang.becken); tr.ende();
+    fein.knochen(dt,e); if (probe) sohle.loeseStand(); else sohle.setze(boden,dt,!probe,false,FIGUR.fuss.hang.becken);
+    haende.forEach(h=>h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand));
+    tr.ende();
+    if (hz===60 && (ebene || grad===180 && ab===2) && i>=0) {
+      const punkt = (n:string)=>kn(n).getWorldPosition(new T.Vector3());
+      const seite = (s:string)=>['thigh_','upperarm_','lowerarm_','hand_'].map(n=>punkt(n+s));
+      const cm = 82/(punkt('thigh_l').distanceTo(punkt('calf_l'))+punkt('calf_l').distanceTo(punkt('foot_l')));
+      const kopf = punkt('Head'); kopf.y-=p.y;
+      const vor = new T.Vector3(0,0,-1).applyQuaternion(gruppe.quaternion);
+      const bild = oberkoerper(punkt('pelvis'),punkt('neck_01'),kopf,vor,cm,seite('l'),seite('r'));
+      if (aufnehmen) {
+        ober.push(bild);
+        schrittweiten.push(k.weite);
+        blickwinkel.push(vor.angleTo(blickAchse.clone().applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion())))/GRAD);
+        fingerwinkel.push(grundFinger.angleTo(kn('index_01_l').quaternion.clone().normalize())/GRAD);
+      }
+      // Auch die Bildpaare direkt über dem Schnitt. Setzungen für
+      // Antritt, Abfangen und Wenden in Grad bzw. cm pro 1/60 s.
+      if (letztes) {
+        const grenzen: Oben = {links:12,rechts:12,armL:10,armR:10,abL:7,abR:7,huefte:12,schulter:12,
+          verwindung:5,kipp:3,seite:3,nick:3,hub:2};
+        for (const n of Object.keys(grenzen) as (keyof Oben)[])
+          assert.ok(Math.abs(bild[n]-letztes[n])<=grenzen[n],k.clip+' Bild '+i+' Sprung '+n);
+      }
+      letztes = bild;
+      const name = k.clip ?? 'Stand';
+      if (!teile.has(name)) teile.set(name,[]);
+      teile.get(name)!.push(bild);
+    }
     if (aufnehmen) {
       assert.ok(k.cmu && a.getClip().name==='Kim_Lauf');
       const ort = (n:string) => kn(n).getWorldPosition(new T.Vector3());
@@ -289,7 +402,45 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, film
   }
   mixer.stopAllAction();
   if (grad === 180 && ab === 2) assert.ok(voraus, 'Senkung vor dem zweiten Aufsatz fehlt');
+  for (const [name,bilder] of teile) {
+    if (!/^Kim_(Anlauf|AuslaufR?|Links|Rechts)$/.test(name)) continue;
+    const werte = tabelle(bilder);
+    console.log(name,spalten.map(k=>runde(werte[k])).join(' '));
+    assert.ok(spalten.every(k=>Number.isFinite(werte[k])));
+    // Anfang und Ende enthalten auch die gestreckten Arme des Stands.
+    // In der Kehre drehen Schulter und Becken ins neue Bezugssystem.
+    const kehre = name==='Kim_Links' || name==='Kim_Rechts';
+    for (const k of ['links','rechts'] as const) assert.ok(werte[k]>(kehre ? 20 : 80));
+    for (const k of ['armL','armR'] as const) assert.ok(werte[k]>30);
+    assert.ok(werte.verwindung<30 && werte.kipp<15 && werte.seite<20 && werte.nick<25 && werte.hub<20);
+    const rand = tabelle(name==='Kim_Anlauf' ? bilder.slice(0,20) : bilder.slice(-20));
+    if (!kehre) assert.ok(Math.min(rand.links,rand.rechts)>10,'Arme stehen am Übergang');
+  }
   if (ebene) {
+    const y = reihen[1].map(r=>r.ballen.y);
+    const grenze = quantil(y,.03)+.025*mittel(reihen[1].map(r=>r.laenge))/.82;
+    const auf = y.flatMap((v,i)=>y[i-1]>=grenze && v<grenze ? [i] : []);
+    const zyklen = auf.slice(1).map((b,i)=>tabelle(ober.slice(auf[i],b)));
+    assert.ok(zyklen.length>=4);
+    // Rechts wie in 16_45 und 16_46. Übertragungstoleranz als Setzung
+    // für Achsen am Spielrig 1 Grad, für den ballistischen Hub der
+    // Beine aus Runde vier 1,25 cm. Keine Toleranz auf die Korrelation.
+    for (const k of spalten) {
+      const neu = mittel(zyklen.map(t=>t[k])), [min,max] = referenz[k];
+      const rand = k==='r' ? 0 : k==='hub' ? 1.25 : 1;
+      console.log('CMU',k,min,max,'Spiel',runde(neu));
+      assert.ok(neu>=min-rand && neu<=max+rand,k+' '+neu);
+    }
+    for (const [l,r] of [['links','rechts'],['armL','armR']] as const) {
+      const links = mittel(zyklen.map(z=>z[l])), rechts = mittel(zyklen.map(z=>z[r]));
+      assert.ok(Math.abs(links-rechts)<=.1*Math.min(links,rechts),'Seitenunterschied '+l);
+    }
+    for (const z of zyklen) assert.ok(z.r>0 && z.abL>=3 && z.abR>=3 && z.abL<=12 && z.abR<=12);
+    assert.ok(Math.abs(zyklen[0].links-zyklen[1].links)>1,'Gleichförmige Doppelschritte');
+    assert.ok(schrittweiten.every(x=>Math.abs(x-1)<.04) && Math.max(...schrittweiten)-Math.min(...schrittweiten)>.001);
+    console.log('Blick und Finger in Grad',Math.max(...blickwinkel),Math.max(...fingerwinkel));
+    assert.ok(Math.max(...blickwinkel)<10);
+    assert.ok(Math.max(...fingerwinkel)>.1 && Math.max(...fingerwinkel)<3);
     const [l,r] = reihen.map((reihe,i)=>vergleiche(reihe,i?'rechts':'links'));
     assert.ok(Math.abs(l.zeit-r.zeit)<=.15*Math.min(l.zeit,r.zeit));
     for (const k of ['auf','stand','ab','schwung'] as const) assert.ok(Math.abs(l[k]-r[k])<=8);
@@ -462,7 +613,7 @@ function wechsel(an: boolean, start: number, aus: string, aktion: Aktion) {
         const weg = clip('Kim_Lauf').userData.bahn as number[][];
         const t = k.zeit * 60, j = Math.floor(t);
         const ds = T.MathUtils.lerp(weg[j][0],weg[j+1][0],t-j);
-        const schritt = ds/weg.at(-1)![0] - 18.5/24;
+        const schritt = 2*ds/weg.at(-1)![0] - 18.5/24;
         const diff = gang[2].time/sprint.dauer - sprint.mitte - schritt;
         assert.ok(Math.abs(diff-Math.round(diff)) < 1e-6, 'Versetzter Sprintfuß');
       }

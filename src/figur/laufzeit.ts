@@ -311,7 +311,7 @@ export interface FeinEingabe {
   standAbstand?: number;
   /** D1338: Kontaktbits (Ferse, Ballen je Seite) und Restneigung in rad. */
   knoechelhoehe?: NonNullable<ReturnType<typeof baueSohlenkontakt>>['knoechelhoehe'];
-  kimodo?: Pick<Kimodoschritt, 'cmu' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
+  kimodo?: Pick<Kimodoschritt, 'cmu' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
   /** D1335: Neigung nach Antritt und Bremsen; `steigung` des Wegs (Höhe je Meter, bergauf positiv). */
   lebendig?: boolean; steigung?: number;
   /** D1336: Beide Arme sind frei (Gehen, Laufen, Stehen ohne Last und ohne eigene Armbewegung). */
@@ -860,7 +860,12 @@ export class Koerperfein {
       dreheWelt(this.hals[i], 0, 1, 0, (this.kopfDreh * 0.4 + bg * b.hals + zu.kopfGier * 0.5) / nh);
       dreheWelt(this.hals[i], rx, 0, rz, (bn * b.hals - hub * 0.5 - tief * 0.5) / nh);
     }
-    if (!vier) this.stelleArme(d, e);
+    if (e.kimodo?.cmu) {
+      const h = FIGUR.kimodo.lauf.haltung;
+      for (const {seite,ober} of this.arme)
+        dreheWelt(ober,hx,0,hz,seite*e.kimodo.arm*h.abGrad[seite<0 ? 0 : 1]*GRAD);
+      if (this.kopf) dreheWelt(this.kopf,rx,0,rz,e.kimodo.kopf*h.blickGrad[1]*GRAD);
+    } else if (!vier) this.stelleArme(d, e);
     if (this.kopf) {
       dreheWelt(this.kopf, 0, 1, 0, this.kopfDreh * 0.6 + bg * b.kopf + zu.kopfGier * 0.5);
       // Der Kopf bleibt beim Wanken ein Stück zurück (halbe Gegenkippung) — er ist das Schwerste am Hals.
@@ -1056,7 +1061,7 @@ export class Koerperfein {
       // Beim Landen kann der Rumpf noch quer zur Bahn stehen. Wie bei
       // D1333 den Schritt in Fahrtrichtung setzen. Die Wende führt selbst.
       const quer = kim && kim.clip === 'Kim_Lauf' ? kim.richtung - g : this.querWeg.x;
-      if (Math.abs(mehr) > 0.01 || Math.abs(quer) > 0.01) {
+      if (Math.abs(mehr) > (kim?.cmu ? 0 : 0.01) || Math.abs(quer) > 0.01) {
         if (!kim) b.ober.getWorldPosition(_ziel);
         const vorn = (_v.x - _ziel.x) * vx + (_v.z - _ziel.z) * vz, lang = vorn * (1 + mehr);
         // D1333: Der Weg des Fusses vor und hinter der Hüfte dreht um `quer` in die Laufrichtung.
