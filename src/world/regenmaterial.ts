@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { REGENBILD_AN } from '../spiel/region.js';
 import { WETTERWERTE, type Wetterzustand } from '../engine/wetter.js';
-import { REGENWERTE as R, WASSER_F0, laufhoehe, schlagregenneigung, sichtbaresWasser, stoffnaesse, type Regenstoff } from '../engine/regenbild.js';
+import { REGENWERTE as R, WASSER_F0, laufhoehe, schlagregenneigung, sichtbaresWasser, stoffnaesse, strassenvorratM, type Regenstoff } from '../engine/regenbild.js';
 import { FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
 import type { WasserReflexProbe } from './bandmaterial.js';
 import { REGENDECKE, REGENHIMMEL, SPIEGELHIMMEL } from './regenlicht.js';
@@ -23,6 +23,7 @@ const u = {
   uRegenhimmel: { value: REGENHIMMEL },
   uRegenZenit: { value: SPIEGELHIMMEL.zenit }, uRegenHorizont: { value: SPIEGELHIMMEL.horizont },
   uRegenzeit: { value: 0 }, uSchauer: { value: 0 }, uFuellung: { value: 0 },
+  uStrassenvorrat: { value: 0 },
   uSchutzkarte: { value: null as THREE.Texture | null }, uSchutzort: { value: new THREE.Vector3() },
   uMulden: { value: null as THREE.Texture | null }, uMuldenort: { value: new THREE.Vector3() },
 };
@@ -55,6 +56,7 @@ export function setzeRegenmaterial(w: Readonly<Wetterzustand> | undefined, schut
   u.uMuldenort.value = schutz.ausschnitt;
   u.uRegenzeit.value += dt;
   u.uFuellung.value = THREE.MathUtils.smoothstep(boden, R.mulde.abNaesse, 1);
+  u.uStrassenvorrat.value = strassenvorratM(boden);
   for (let i=0; i<arten.length; i++) {
     const art = arten[i], s = R.stoffe[art];
     u.uFilm.value[i].set(s.poren, s.film, stoffnaesse(art, boden, u.uSchauer.value));
@@ -144,10 +146,43 @@ const ortsbild = /* glsl */ `
   }
 `;
 
-function mulde(weg: boolean, profil: boolean, erde: boolean) {
+// Nur tatsächlich gebundene Reliefanteile aus dem vorigen Material-Hook.
+// Im Wegband kennzeichnet Schicht -1 alle anderen Beläge, im vermessenen
+// Querschnitt trennt die Rolle die Fahrbahn von Bord und Zufahrt.
+function asphaltprofil(art: Flaeche, quelle: string) {
+  const band = art==='weg' && quelle.includes('varying float vBruchschicht;');
+  if (!band && !(art==='strasse' && quelle.includes('varying vec4 vQuerprofil;'))) return;
+  const hoehen = [
+    quelle.includes('vec3 strassenbruch =') && 'strassenbruch.y',
+    quelle.includes('float fahrbahnRelief =') && 'fahrbahnRelief',
+    quelle.includes('float substratHoehe =') && 'substratHoehe',
+  ].filter(Boolean);
+  if (!hoehen.length) return;
+  const a = R.asphalt;
+  return /* glsl */ `
+    float asphaltNass = ${band ? 'step(-.5,vBruchschicht)' : 'asphalt'};
+    float deckhoehe = ${hoehen.join(' + ')};
+    // Steigung des Bruchs in m/m, unabhängig von Blick und Scan-Normalen.
+    // Die ungestörte Normale trägt das Gefälle der Straße bzw. Lochwand.
+    vec3 querX = vec3(dFdx(regenXZ),dFdx(deckhoehe));
+    vec3 querY = vec3(dFdy(regenXZ),dFdy(deckhoehe));
+    vec3 gradient = cross(querX,querY);
+    float steilQ = dot(gradient.xy,gradient.xy)/max(1.e-16,gradient.z*gradient.z);
+    vec3 lotStrasse = nonPerturbedNormal*mat3(viewMatrix);
+    float hangStrasse = length(lotStrasse.xz)/max(.001,lotStrasse.y);
+    ${band ? 'if (vRegen.y > -.5) steilQ = hangStrasse*hangStrasse;' : ''}
+    float bruchflanke = asphaltNass * smoothstep(${(a.neigungAb**2).toFixed(7)},${(a.neigungVoll**2).toFixed(7)},steilQ);
+    roughnessFactor = mix(roughnessFactor,max(roughnessFactor,${a.bruchrauheit}),bruchflanke*regenFilm.y);
+    float bruchkorn = 0.;
+    vec3 spiegelLot = normal;
+  `;
+}
+
+function mulde(weg: boolean, profil: boolean, erde: boolean, asphalt?: string) {
   return /* glsl */ `
   vec2 regenXZ = regenOrt.xz;
   float regenPixel = length(fwidth(regenXZ));
+  ${asphalt ?? ''}
   ${weg ? `
     // Die Längsrichtung aus dem Band folgt der Kurve, quer dazu ruht
     // der Spiegel. Ableitungen in Bildschirmkoordinaten zurückdrehen.
@@ -158,11 +193,12 @@ function mulde(weg: boolean, profil: boolean, erde: boolean) {
   float regenTiefe = 0.;
   ${weg || erde ? 'float aufschlagNass = 0.;' : ''}
   vec2 regenHang = vec2(0.);
-  if (max(abs(regenXZ.x-cameraPosition.x),abs(regenXZ.y-cameraPosition.z)) < 22.) {
+  float regenAbstand = max(abs(regenXZ.x-cameraPosition.x),abs(regenXZ.y-cameraPosition.z));
+  if (regenAbstand < 22.) {
     float bucht = regenFleck(regenXZ*1.63)-.5;
     float kies = (regenFleck(regenXZ*13.)-.5)*(1.-smoothstep(.02,.13,regenPixel));
     ${erde ? 'float stau = vRegen.y;' : `
-    vec4 profilNass = regenProfil(regenXZ+vec2(.12*bucht,.07*kies));
+    vec4 profilNass = regenProfil(regenXZ+vec2(.12*bucht,.07*kies)${asphalt ? '*(1.-asphaltNass)' : ''});
     float stau = profilNass.r;
     ${weg ? `
     // Querkoordinate und Radmitte wie im Feldwegrelief. Die längs
@@ -184,6 +220,21 @@ function mulde(weg: boolean, profil: boolean, erde: boolean) {
     // Kollisionsfläche über dem Terrain. Am trockenen Hang kein Wasser.
     regenTiefe = max(regenTiefe,min(stau,${R.mulde.tiefeM})*uFuellung)*vRegen.x;
     regenTiefe *= 1.+.42*bucht+.35*kies;
+    ${asphalt ? `
+    // Am Asphalt streut das vorhandene Korn nur den Glanz. Der Spiegel
+    // schneidet die ruhende Oberfläche auf Höhe des sinkenden Pegels.
+    if (asphaltNass > .5) {
+      bruchkorn = smoothstep(-.12,.25,kies+.5*bucht);
+      float vorrat = uStrassenvorrat*vRegen.x;
+      // Für reine Materialsenken sind Sohle und tiefste Auslaufstelle
+      // nur lokal abschätzbar. Absenkung ab Deckenhöhe in m, zusätzlich
+      // begrenzt durch den Höhenverlust bis zur talseitigen Lippe.
+      float senkung = max(${R.mulde.tiefeM}-vorrat,${R.asphalt.auslaufM}*hangStrasse);
+      float wasserstand = stau-deckhoehe-senkung;
+      ${weg ? 'if (vRegen.y > -.5) wasserstand = vRegen.y;' : ''}
+      regenTiefe = clamp(wasserstand,0.,vorrat)*(1.-smoothstep(18.,22.,regenAbstand));
+      regenHang = vec2(0.);
+    }` : ''}
     regenSaum = smoothstep(0.,${R.mulde.saumM}*.32,regenTiefe);
     spiegel = smoothstep(${R.mulde.saumM}*.13,${R.mulde.saumM}*.62,regenTiefe);
     ${weg || erde ? `
@@ -207,9 +258,14 @@ function mulde(weg: boolean, profil: boolean, erde: boolean) {
       ` : `
       vec2 wellen = (tropfenring(regenXZ)+tropfenring(regenXZ.yx+vec2(.18,.22)).yx)
         * uSchauer * (1.-smoothstep(.018,.075,regenPixel));`}
+      ${asphalt ? 'wellen *= mix(1.,spiegel*vRegen.x,asphaltNass);' : ''}
       vec2 steigung = wellen - regenHang;
       vec3 lot = mat3(viewMatrix)*normalize(vec3(steigung.x,1.,steigung.y));
       normal = normalize(mix(normal,lot,spiegel));
+      ${asphalt ? `
+      // Die Deckung im Uferpixel darf den Himmelsstrahl nicht entlang
+      // der steilen Wand drehen. Das Wasser spiegelt bis zum Rand im Lot.
+      spiegelLot = mix(normal,lot,asphaltNass);` : ''}
       roughnessFactor = mix(roughnessFactor,.085,spiegel);
     }
   }
@@ -261,6 +317,9 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
   const pflanze = wiese || baum || laub || karte;
   const phong = sh.fragmentShader.includes('#include <lights_phong_fragment>');
   const tiefe = !phong && !sh.fragmentShader.includes('#include <lights_physical_fragment>');
+  const asphalt = asphaltprofil(art,sh.fragmentShader);
+  const loch = art==='weg' && asphalt;
+  const vorrat = 'uniform float uStrassenvorrat;\n';
   // Die Perlen sitzen auf der Pflanze und folgen dem Wind.
   const perlen = pflanze && !tiefe ? 'varying vec3 vPerlenort;\n' : '';
   const licht = phong ? '#include <lights_phong_fragment>' : '#include <lights_physical_fragment>';
@@ -270,6 +329,7 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
   const rolle = haus ? 'varying float regenRolle;\n' : '';
   const deklariere = haus && !sh.vertexShader.includes('attribute float rolle;');
   const kopf = film + perlen + rolle + (deklariere ? 'attribute float rolle;\n' : '') + (haus ? '' : schirm)
+    + (loch ? vorrat+'attribute vec2 bruchpegel;\n' : '')
     + (haus && !sh.vertexShader.includes('attribute vec2 zustand;') ? 'attribute vec2 zustand;\n' : '')
     + (art==='erde' ? bodenbild+muldenkarte+ortsbild : '');
   // Der Fernbaum ersetzt project_vertex und richtet seine ganze Krone
@@ -289,6 +349,11 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
       unterKrone = 1.-color.a;
     #endif` : ''}
     vRegen = vec2(freierRegen(regenP.xyz,unterKrone),0.);`}
+    ${loch ? `
+    // Abstand zum gemeinsamen Spiegel vorzeichenrichtig bis über die
+    // Lippe interpolieren. -1 m kennzeichnet das ungeschnittene Band.
+    vRegen.y = bruchpegel.x > 0.
+      ? min(.001*(bruchpegel.x-1.),uStrassenvorrat)-.001*bruchpegel.y : -1.;` : ''}
     ${art==='erde' ? `
     vRegen.y = regenProfil(regenP.xz).r;
     // Gelände hat keinen freien Fragment-Sampler mehr. Grobe Silhouette
@@ -325,7 +390,7 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
   const pfad = sh.fragmentShader.includes('varying vec3 vPfadprofil;');
   sh.fragmentShader = film + perlen + rolle + bodenbild + (haus ? schirm+'uniform vec2 uFallneigung;\n' : '')
     + wasserfilm + (boden || haus ? wasserort : '') + (boden ? ringe(art!=='strasse') : '')
-    + (fahrbahn ? muldenkarte+ortsbild : '') + sh.fragmentShader
+    + (fahrbahn ? muldenkarte+ortsbild : '') + (asphalt ? vorrat : '') + sh.fragmentShader
     .replace(licht, /* glsl */ `
       vec3 regenOrt = cameraPosition - vViewPosition * mat3(viewMatrix);
       float regenFrei = ${haus ? 'freierRegen(regenOrt,1.)' : 'vRegen.x'};
@@ -395,7 +460,7 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
       // Neutraler Kies unter dem Wasserfilm. Warme Erde bleibt erkennbar.
       float rotNass = max(0.,diffuseColor.r-diffuseColor.g);
       diffuseColor.r -= rotNass * min(1.,1.5*regenFilm.x);
-      ${mulde(art==='weg',pfad,art==='erde')}` : ''}
+      ${mulde(art==='weg',pfad,art==='erde',asphalt)}` : ''}
       ${licht}
       ${phong ? 'material.specularShininess /= max(.05,1.-regenFilm.y);' : ''}`)
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -407,9 +472,16 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
     .replace('#include <opaque_fragment>', /* glsl */ `
       // Fresnel-Schlick für Luft/Wasser (n≈1,33). Der raue Film spiegelt
       // nur einen Teil des diffusen Himmels, die Pfütze die ganze Halbkugel.
-      float streif = 1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+      float streif = 1.-clamp(abs(dot(${asphalt ? 'spiegelLot' : 'normal'},normalize(vViewPosition))),0.,1.);
       float fresnelNass = mix(${WASSER_F0.toFixed(7)},1.,streif*streif*streif*streif*streif);
       float glattNass = ${boden ? 'mix(.58*regenFilm.y,1.,spiegel)' : '.32*regenFilm.y'};
+      ${asphalt ? `
+      // Der dünne Film auf Bruchstein kann nur oberhalb des Horizonts
+      // den Himmel treffen. Die ebene Decke und Wasser behalten den Glanz.
+      vec3 bruchstrahl = reflect(-normalize(vViewPosition),spiegelLot)*mat3(viewMatrix);
+      float himmelBruch = smoothstep(0.,${R.asphalt.neigungVoll},bruchstrahl.y);
+      float schimmer = bruchkorn*himmelBruch*(1.-roughnessFactor);
+      glattNass -= (1.-spiegel)*.58*regenFilm.y*bruchflanke*(1.-schimmer);` : ''}
       ${pflanze ? `
       float nahNass = 1.-smoothstep(${(R.perlenBisM*.5).toFixed(2)},${R.perlenBisM.toFixed(2)},length(vViewPosition));
       glattNass *= nahNass;
@@ -437,7 +509,7 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
         fresnelNass = mix(fresnelNass,1.,.26*laufGlanz);
       }` : ''}
       ${boden ? `if (spiegel>0.) {
-        vec3 strahl = reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
+        vec3 strahl = ${asphalt ? 'bruchstrahl' : 'reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix)'};
         vec3 wolkenlicht = mix(uRegenHorizont,uRegenZenit,clamp(strahl.y,0.,1.));
         vec3 bild = wolkenlicht;
         ${fahrbahn ? `

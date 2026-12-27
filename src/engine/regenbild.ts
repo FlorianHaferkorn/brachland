@@ -22,6 +22,15 @@ export function sichtbaresWasser(w?: Wasser): number {
   return w ? anteil((w.bodennaesse - daten.rest) / (1 - daten.rest)) : 0;
 }
 
+/** D1597 rückwärts ab der Sichtbarkeitsschwelle. -ln(1-Nässe) mal
+ * filmMm ergibt die gespeicherte Wassersäule in mm. Auf Asphalt als
+ * Zufluss aus einer gesetzten Zahl von Muldenflächen angenähert.
+ * Der Überlauf begrenzt die Höhe erst an der jeweiligen Senke. */
+export function strassenvorratM(boden: number): number {
+  const mm = -Math.log1p(-Math.min(1 - Number.EPSILON, anteil(boden))) * WETTERWERTE.wasser.filmMm;
+  return mm * daten.asphalt.einzugsverhaeltnis / 1000;
+}
+
 /** Im dünnen Film fällt der Bodenspeicher wie exp(-t / bodenH).
  * Potenzieren ersetzt dort die Zeitkonstante. Näherung bei Sättigung,
  * dafür auch nach Zeitsprung ohne erfundene Vorgeschichte rekonstruierbar.
