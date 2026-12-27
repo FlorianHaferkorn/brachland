@@ -1,0 +1,19 @@
+{
+  "quelle": "D1601–D1608. Körpermaß nach koerpermass.ts (D1400). Grenzen, Quermaß, Gesichter, Hautmerkmale und Farben sind gestalterische Setzungen für erwachsene Figuren. Der erste Kopf entspricht der unverformten Vorlage. Null bei Alter bezeichnet deren Ausgangsalter.",
+  "groesse": { "w": 173, "m": 179, "min": 158, "max": 194 },
+  "staturAnteil": 0.065,
+  "rumpfMeter": { "schenkel": 0.53, "huefte": 0.88, "brust": 1.31, "hals": 1.51, "schulter": 0.19, "arm": 0.37 },
+  "formMillimeter": { "breite": 6, "kiefer": 6, "nase": 5, "augenabstand": 3, "brauen": 3, "alter": 3 },
+  "koepfe": [
+    { "breite": 0, "kiefer": 0, "nase": 0, "augenabstand": 0, "brauen": 0, "alter": 0 },
+    { "breite": -0.9, "kiefer": -0.8, "nase": 0.9, "augenabstand": -0.6, "brauen": 0.8, "alter": 0.35 },
+    { "breite": 1, "kiefer": 0.8, "nase": -0.6, "augenabstand": 0.9, "brauen": -0.5, "alter": 0.1 },
+    { "breite": 0.7, "kiefer": -1, "nase": -0.9, "augenabstand": 0.5, "brauen": 1, "alter": 0 },
+    { "breite": -0.5, "kiefer": 0.9, "nase": 0.5, "augenabstand": -0.9, "brauen": -0.9, "alter": 0.75 },
+    { "breite": 0.8, "kiefer": -0.2, "nase": 1, "augenabstand": 0.5, "brauen": -0.3, "alter": 1 }
+  ],
+  "augen": { "Original": "", "Dunkelbraun": "#493023", "Hasel": "#87623f", "Oliv": "#767044", "Graugrün": "#637869", "Schiefer": "#556671", "Blaugrau": "#7793a4" },
+  "haar": { "Schwarzbraun": "#2a1d15", "Dunkelbraun": "#423325", "Kastanie": "#4a3020", "Braun": "#7a5230", "Kupfer": "#6b2a1c", "Honig": "#a8763f", "Blond": "#c9a36a", "Aschblond": "#998362", "Grau": "#8a8580", "Silber": "#b6b2a8" },
+  "haut": [0, 0.15, 0.3, 0.4, 0.55, 0.7, 0.82, 0.91, 0.96, 1],
+  "stoff": { "Original": "", "Flechte": "#7c835c", "Moos": "#394e41", "Umbra": "#6c4938", "Rost": "#87473a", "Schiefer": "#46596c", "Kohle": "#383639" }
+}

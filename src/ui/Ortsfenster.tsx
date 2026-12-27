@@ -13,7 +13,7 @@
  * Mitte, neu unten. Wer vor jemandem steht, will zuerst wissen, was fertig ist.
  */
 import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
-import { useRef, type CSSProperties, type Ref } from 'react';
+import { lazy, Suspense, useRef, type CSSProperties, type Ref } from 'react';
 import { Ortsfuss } from './Gespraech.js';
 import { OBERFLAECHE } from './oberflaeche.js';
 import { FLASCHE_AN } from '../spiel/sudflasche.js';
@@ -23,6 +23,9 @@ import { GEGENSTAENDE } from '../data/inhalte.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
 import type { Tauschzeile } from '../spiel/tausch.js';
 import type { Spindansicht } from '../spiel/tauchzeug-spind.js';
+import { FIGURENEDITOR } from '../spieler/figurenwahl.js';
+
+const Ortsfigur = FIGURENEDITOR ? lazy(() => import('./Figurenbilder.js')) : null;
 
 export interface Auftragszeile {
   auftrag: Auftrag;
@@ -107,6 +110,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           {erstsatz ?? (abends && ort.textAbend ? ort.textAbend : ort.text)}
         </div>
 
+        {Ortsfigur && <Suspense fallback={null}><Ortsfigur /></Suspense>}
         {!OBERFLAECHE && brett}
 
         {ort.schmied && beutel && waffenStufen && onSchmiede && (

@@ -5,7 +5,7 @@
 
 /* D1609. Entwurfsmaße relativ zum 1672 × 941 großen Zielbild. Jost aus schrift.css.
    Der Grund bleibt selbst über Weiß dunkel genug für den kleinsten Zinktext. */
-html.oberflaeche {
+html.oberflaeche, .oberflaeche[data-figureneditor] {
   --anthrazit: #141518;
   --emaille: #f1ede4;
   --zink: #c1c1c2;

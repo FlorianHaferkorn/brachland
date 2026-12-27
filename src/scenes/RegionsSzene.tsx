@@ -232,6 +232,7 @@ import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
 import { ARMKNOCHEN, AUFNAHMEN, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
 import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
 import { haltungFuer, KOERPER_AN, MIT_MASS } from '../spieler/koerpermass.js';
+import { FIGURENEDITOR } from '../spieler/figurenwahl.js';
 import { useHeldWahl, gestaltPfad, HELD_CLIPS, HELD_KNOCHEN, legeGestaltAn, bereiteSkelett, nutzeSchattenhuelle, begrenzeBewohner, bewohnerNahPfad, bewohnerPfad, bewohnerWahl } from '../spieler/held.js';
 import { bindeSchwimmclip, neueSchwimmhaltung, richteSchwimmhaltung, SCHWIMMCLIP, schwimmhaltung, schwimmHub, trockeneWasserbewegung,
          type Wasserbewegung } from '../spieler/schwimmpose.js';
@@ -5918,7 +5919,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, waff
   const wahl = useHeldWahl();
   const held = !!wahl && !ALTE_FIGUR;
   const { scene: vorlage, animations: eigeneClips } = useGLTF(held ? gestaltPfad(wahl!) : '/figuren/wanderin.glb');
-  const scene = useMemo(() => held ? bereiteSkelett(GELENKE_AN ? klonSkelett(vorlage) : vorlage, wahl!.koerper) : vorlage, [held, vorlage, wahl?.koerper]);
+  const scene = useMemo(() => held ? bereiteSkelett(GELENKE_AN || FIGURENEDITOR ? klonSkelett(vorlage) : vorlage, wahl!.koerper) : vorlage, [held, vorlage, wahl?.koerper]);
   const heldBank = nutzeVideoclips(useGLTF(held ? HELD_CLIPS : '/figuren/wanderin.glb').animations, VIDEO_HELD);
   const heldHaltung = useMemo(() => held ? haltungFuer(heldBank, scene, wahl!.koerper) : heldBank, [held, heldBank, scene, wahl?.koerper]); // D1400
   const heldClips = nutzeAufnahmen(heldHaltung); // D1331: nach der Haltung, die Aufnahmen bringen ihre eigene mit

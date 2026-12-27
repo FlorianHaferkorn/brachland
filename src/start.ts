@@ -34,7 +34,9 @@ export async function starteSpiel(
 }
 
 if (typeof window !== 'undefined') {
-  const gestaltung = OBERFLAECHE ? import('./ui/Oberflaeche.css') : undefined;
+  const figuren = new URLSearchParams(location.search).get('figureneditor') === '1';
+  const editorstil = figuren ? import('./ui/Figureneditor.css') : undefined;
+  const gestaltung = OBERFLAECHE || figuren ? import('./ui/Oberflaeche.css') : undefined;
   if (OBERFLAECHE) document.documentElement.classList.add('oberflaeche');
   try { seitennavigation.uebernimmDokument(sessionStorage, neueNavigationskennung()); }
   catch { /* Auch bei gesperrtem Sitzungsspeicher starten. */ }
@@ -50,6 +52,7 @@ if (typeof window !== 'undefined') {
     },
     async () => {
       if (gestaltung) await gestaltung;
+      if (editorstil) await editorstil;
       if (seitennavigation.darfSchreiben()) return import('./main.js');
     },
     () => {

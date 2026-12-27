@@ -236,6 +236,9 @@ owns: *.test.ts
 | `wildrueckzug-abschluss.test.ts` | D687 · Einmaliger Abschluss ohne Sieg und ohne Aufwachen. |
 | `offline-weltdaten.test.ts` | D690 · Lesbare Weltdaten und Erholung nach Ladeabbruch. |
 | `heimatplatz.test.ts` | D1280: Heimatplätze aller Tiere in drei Regionen gegen Häuser, Wasser und Gehgrenze. |
+| `figureneditor.test.ts` | D1601–D1608 · Vorlage, Zufall, Körpermaß, alter Spielstand, Export und Gruppenwechsel am Standardpad. |
+| `gesichtsform.test.ts` | D1601–D1608 · Vier lokale GLBs, je sechs Kopfformen, Wimpern, Augenabstand, Mimik und Rücknahme. |
+| `buehnenkamera.test.ts` | D1601–D1608 · Bildausschnitt und stetige Fahrt bei Drehung, Zoom und Gruppenwechsel. |
 | `heldeditor-eingabe.test.ts` | D691 · Frühes Standardpad, Fokus und Regler im Figureneditor. |
 | `fahlmoos-rueckkehr-wegtext.test.ts` | D692 · Rückweg ab Stadel und Ankunft mit früherer Kirchenrast. |
 | `fahlmoos-ressourcen.test.ts` | D695 · Fänge, Reinigungen, Vorrat und Abschluss der Brutmutter ab Hinterauer. |

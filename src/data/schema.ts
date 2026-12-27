@@ -2716,6 +2716,33 @@ export type Belegung = z.infer<typeof Belegung>;
  * Fehlende Felder ergänzt `ergaenzeStand` vorher aus `LEERER_STAND` (der Weg „ohne Versionssprung“).
  */
 const kennung = z.string().min(1);
+// D1601–D1608. Dimensionslose Ausschläge, Größe in cm. Die Originaliris bleibt ungefärbt.
+const ausschlag = z.number().min(-1).max(1);
+const anteilForm = z.number().min(0).max(1);
+const figurfarbe = z.string().regex(/^#[0-9a-f]{6}$/i);
+const originalOderFarbe = z.union([z.literal(''), figurfarbe]);
+const Kopfform = z.object({
+  breite: ausschlag, kiefer: ausschlag, nase: ausschlag, augenabstand: ausschlag, brauen: ausschlag, alter: anteilForm,
+});
+export const Figurenform = Kopfform.extend({
+  narben: anteilForm, sommersprossen: anteilForm, augenfarbe: originalOderFarbe,
+  groesse: z.number().int().positive(), statur: ausschlag,
+});
+const formmass = z.number().positive();
+export const FigurenwahlDaten = z.object({
+  quelle: z.string().min(1),
+  groesse: z.object({ w: formmass, m: formmass, min: formmass, max: formmass })
+    .refine(g => g.min <= Math.min(g.w, g.m) && Math.max(g.w, g.m) <= g.max),
+  staturAnteil: anteilForm,
+  rumpfMeter: z.object({ schenkel: formmass, huefte: formmass, brust: formmass, hals: formmass,
+    schulter: formmass, arm: formmass }).refine(r => r.schenkel < r.huefte && r.huefte < r.brust && r.brust < r.hals && r.schulter < r.arm),
+  formMillimeter: z.object({ breite: formmass, kiefer: formmass, nase: formmass,
+    augenabstand: formmass, brauen: formmass, alter: formmass }),
+  koepfe: z.array(Kopfform).min(6),
+  augen: z.record(z.string(), originalOderFarbe), haar: z.record(z.string(), figurfarbe),
+  haut: z.array(anteilForm).nonempty(), stoff: z.record(z.string(), originalOderFarbe),
+});
+
 export const SpielstandDaten = z.object({
   version: z.number().int().positive(),
   team: z.array(z.object({
@@ -2747,7 +2774,7 @@ export const SpielstandDaten = z.object({
   bewohner: Bewohnerstand.optional(),
   eimer: Eimerstand.optional(),
   richtungskampf: z.boolean(),
-  held: z.object({ name: z.string() }).passthrough().nullable(),
+  held: z.object({ name: z.string(), form: Figurenform.optional().catch(undefined) }).passthrough().nullable(),
   waffenStufen: z.object({ klinge: z.number(), axt: z.number() }).passthrough(),
   lagerSieg: z.record(z.string(), z.number().finite()),
   /** D899: Tausch je Rast und bezahlte Reviere (`src/spiel/tausch.ts`). */

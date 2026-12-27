@@ -9,7 +9,7 @@ import { fahlmoosKapitelweg } from './spiel/fahlmoos-kapitelweg.js';
 import { fahlmoosHeimwegVorOrt, fahlmoosNordhangweg } from './spiel/fahlmoos-wegtext.js';
 import { fahlmoosAnkunftshinweis } from './spiel/fahlmoos-einstieg.js';
 import { ORTSPARAMETER } from './spiel/zielort.js';
-import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { entpackeWelt, type Weltdaten } from './world/osm.js';
@@ -87,6 +87,7 @@ import { Kampfbildschirm, type KampfEnde } from './ui/BattleScreen.js';
 import type { KaempferBild } from './ui/Kampfbuehne.js';
 import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
+import { FIGURENEDITOR } from './spieler/figurenwahl.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
 import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
 import { BUENDEL_AN, falle, hebeAuf, naechstesBuendel, vomTraeger } from './spiel/buendel.js';
@@ -263,6 +264,7 @@ function lagerOffen(st: Spielstand, id: string): boolean {
 const LAGER_PROBE = new URLSearchParams(location.search).has('lager');
 /** D181: Messadresse `?zuflucht=<ort>` — gilt als letzte Zuflucht, damit das Aufwachen prüfbar ist. */
 const ZUFLUCHT_PROBE = LAGER_PROBE ? new URLSearchParams(location.search).get('zuflucht') : null;
+const Figureneditor = FIGURENEDITOR ? lazy(() => import('./ui/Figureneditor.js')) : HeldEditor;
 const HELD_EDITOR = new URLSearchParams(location.search).get('held') === 'editor';
 
 /** Wegelager in der Welt (D175): an einem Ort festgemacht, Versatz in Metern (x, z). */
@@ -514,7 +516,7 @@ function App() {
     },
   }), [menueSchalter]);
   /** Charakter-Editor aus dem Menü heraus geöffnet (D175). */
-  const [editorOffen, setEditorOffen] = useState(false);
+  const [editorOffen, setEditorOffen] = useState(FIGURENEDITOR && HELD_EDITOR);
   const [fragment, setFragment] = useState<string | null>(null);
   const [fundtasten] = useState(() => new FundtextEingabe());
   const fundWeiter = useRef<HTMLButtonElement>(null);
@@ -983,7 +985,7 @@ function App() {
     setWeltKampf(kampf);
     return true;
   }, []);
-  const heldEditorSichtbar = stand && (editorOffen || (!stand.held && !MESSADRESSE) || HELD_EDITOR);
+  const heldEditorSichtbar = stand && (editorOffen || (!stand.held && !MESSADRESSE) || (!FIGURENEDITOR && HELD_EDITOR));
   async function mitGesicherterQuelle(aktion: () => Promise<Platzwechsel>): Promise<Platzwechsel> {
     const quelle = standRef.current;
     if (!quelle || aufwachSperre.current || ausstehendeUmweltniederlage.current || ankunftOffen || ankunftFehler
@@ -2473,7 +2475,8 @@ function App() {
 
           {GALERIE && <GalerieLeiste pausiert={menueOffen} />}
           {stand && heldEditorSichtbar && (
-            <HeldEditor start={stand.held} onFertig={w => {
+            <Suspense fallback={null}><Figureneditor start={stand.held}
+              onAbbruch={stand.held ? () => setEditorOffen(false) : undefined} onFertig={w => {
               setzeHeldWahl(w);
               setEditorOffen(false);
               setStand(alt => { if (!alt) return alt; const neu = { ...alt, held: w }; void speichereStand(neu); return neu; });
@@ -2484,7 +2487,7 @@ function App() {
                 const schalter = spielstartAdresse().slice(2);
                 location.search = '?kampf=wegelagerer&galerie=1&zoom=0.55&zeit=0.42' + (schalter ? '&' + schalter : '');
               });
-            }} />
+            }} /></Suspense>
           )}
 
           {menueOffen && pauseMoeglich && (

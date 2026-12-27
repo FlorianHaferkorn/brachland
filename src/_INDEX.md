@@ -14,6 +14,7 @@ owns: *.ts, *.tsx
 | Deine Aufgabe ist … | Lies | NICHT nötig |
 |---|---|---|
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
+| Figur erstellen D1601–D1608, nur `?figureneditor=1` | `ui/Figureneditor.tsx`, `ui/Figureneditor.css`, `ui/heldEditorEingabe.ts`, `ui/Figurenbuehne.tsx`, `ui/buehnenkamera.ts`, `ui/Figurenbilder.tsx`, `spieler/figurenwahl.ts`, `spieler/gesichtsform.ts`, `spieler/held.ts` | `engine/` |
 | Gemeinsame Spieloberfläche D1609–D1620, nur `?oberflaeche=1` | `ui/oberflaeche.ts`, `start.ts`, `ui/Oberflaeche.css`, `ui/klebeband.svg`, `ui/Register.css`, `ui/Ortsbild.css`, `ui/Heftbild.tsx`, `ui/Pegelstab.tsx` | `ui/menueGestaltung.ts` (bisherige Fassung) |
 | Wanderkarte und Fundbilder | `ui/Wanderkarte.tsx`, `ui/kartendruck.ts`, `ui/Wanderkarte.css`, `ui/Beutel.css`, `ui/Beutelbild.tsx`, `ui/fundmodell.ts` | `engine/` |
 | Eine Farbe ändern, egal wo sie steht | `world/palette.ts` | alles andere |
@@ -372,6 +373,13 @@ owns: *.ts, *.tsx
 | `world/wehrwasser.ts` | D660 · Nahwasser aus den veröffentlichten Wasserbändern und Fallstreifen. |
 | `world/wehrblock.ts` | D684 · Einstand des ersten Wasserblocks am Wehr. |
 | `ui/heldVorschauKamera.ts` | D709 · Abstand und Bildausschnitt für Gesicht und ganze Figur im Editor. |
+| `spieler/figurenwahl.ts` | D1601–D1608 · Vorlagen, Größenmaß, Zufall und alte Spielstände. |
+| `spieler/gesichtsform.ts` | D1601–D1608 · Verformung am gebundenen Kopf, Iris und Hautmerkmale. |
+| `ui/Figureneditor.tsx` | D1601–D1608 · Sieben Gruppen mit Tastatur, Maus und Standardpad. |
+| `ui/Figureneditor.css` | D1601–D1608 · Editoraufteilung, Auswahl und Fokus auf der gemeinsamen Oberfläche. |
+| `ui/Figurenbuehne.tsx` | D1601–D1608 · Stadel, Beleuchtung und Standbewegung. |
+| `ui/buehnenkamera.ts` | D1601–D1608 · Kamerafahrt und Ausschnitte in Metern. |
+| `ui/Figurenbilder.tsx` | D1601–D1608 · Vorlagenreihe und Spielerporträt im Ortsfenster. |
 | `ui/heldEditorEingabe.ts` | D691 · Steuerkreuz und Bestätigung bei der Figurenwahl. |
 | `ui/kampfmenueEingabe.ts` | D683 · Knopffokus, Richtung und Bestätigung im Kampf. |
 | `world/nahlaub.ts` | D727 · Laub dicht vor der Kamera gerastert ausblenden. |

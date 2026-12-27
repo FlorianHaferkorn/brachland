@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
+import { FigurenwahlDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -45,6 +45,11 @@ console.log('\nOrte:');
 const orte = pruefe<any>('content/orte', Ort);
 console.log('\nFassaden:');
 pruefe<any>('content/fassaden', Fassade);
+{
+  const r = FigurenwahlDaten.safeParse(JSON.parse(readFileSync('content/figurenwahl.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ content/figurenwahl.json', JSON.stringify(r.error.issues)); fehler++; }
+  else ok++;
+}
 {
   const r = Haltestellen.safeParse(JSON.parse(readFileSync('content/haltestellen.json', 'utf8')));
   if (!r.success) { console.log('  ✗ content/haltestellen.json', JSON.stringify(r.error.issues)); fehler++; }
