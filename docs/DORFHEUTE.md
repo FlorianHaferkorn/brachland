@@ -4,6 +4,39 @@ shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof und Wohnblock
 
+## Spielrunde 11 · Aufnahmen von Putz und Wiese
+
+Am 27.12.2026 für das Œntal mit `dorfheute=1`, Vorgabe aus. [Ort und Nahkameras](#im-spiel-prüfen) wie in Runde 10. Der Vergleich beruht auf Flos [Zielbild](bilder/zielbild/d1621-dorf.png), den gelieferten Bildern aus Runde 10 und der Lupe aus Runde 9. Die Einstufung „behoben“ bezieht sich auf den geprüften Aufbau. Bildwirkung, Bewegung und Bildzeiten der neuen Fassung prüft die Leitung.
+
+| Punkt | Stand | Umsetzung und Nachweis |
+|---|---|---|
+| B1 | Behoben | [Boden](../src/world/dorfboden.ts) aus `leafy_grass` mit Farbe, Höhe, Normalen, Verdeckung und Rauheit. Eine Textur mit mehreren Ebenen teilt sich den bisherigen Platz der Felsnormalen. Der Saum läuft zum Torweg über 1,25 m aus. Die [Bodenprobe](../tests/dorfboden.test.ts) prüft drei neue Bildabrufe bei eingeschaltetem Schalter und null bei ausgeschaltetem. |
+| B2 | Behoben | [Hofwiese](../src/world/dorfwiese.ts) mit Bermuda und zwei mittelhohen Grasarten. Gestaffeltes 18-cm-Raster, Drehung, Neigung und Größenfaktor 0,7–1,3 aus dem Seed. Die liegenden Zusatzhalme entfallen. Die Wiesenringe verwenden im Kern vier weitere aufrechte Bermuda-Ausschnitte. Die [Feldprobe](../tests/dorfwiese.test.ts) prüft 5–14 cm Höhe der kurzen Netze in beiden Stufen. Bei 2.765 von 2.765 im Kern berühren sich die Wuchshüllen mit mindestens einem Nachbarn. Ob zwischen den einzelnen Blättern Lücken sichtbar sind, zeigt erst das Spiel. |
+| A1 | Behoben | Halle 1684 und Wohnblock 1709 mischen `damaged_plaster` und `worn_plaster_wall` über eine weiche Maske. Beide liefern Farbe, Normalen und Materialwerte. [Materialprobe](../tests/musterlicht.test.ts) mit linearer Rückstrahlung Y = 0,6482 im Prüffeld. Wiederholung und Farbwirkung bei Sonnenlicht am Ort prüfen. |
+| A2 | Behoben | Der [Wandschnitt](../src/world/putzbruch.ts) sucht einen zusammenhängenden Höhenanstieg um den Schadensherd. Kante, Unterschnitt, haftende Schollen und Schutt bleiben Geometrie. Die [Strahlsuche](../src/scenes/Putzrelief.ts) nutzt dieselbe Höhenmischung, 7 mm Relieftiefe und vier Proben zur Sonne. Die Parallaxe läuft über 5–10 m aus. [Schnittprobe](../tests/putzbruch.test.ts) und [Kontaktprobe](../tests/musterhaus.test.ts) prüfen unter anderem Schuttvolumen und Auflager. |
+| A3 | Behoben | Grauer Unterputz, je eine kleine Freilegung pro Gebäude. Die Ziegelfarbe stammt aus `red_brick_plaster_patch_02` mit 17 % der ursprünglichen Farbabweichung vom Helligkeitsverlauf und einem höhenabhängigen Mörtelanteil. Die Farbgrenze der Bruchkante ist wieder 1,17. Für die Ziegel wird nur die Farbkarte geladen, die Fugen bleiben geometrisch. |
+| A4 | Teilweise | [Hauptspalt](../src/scenes/Musterwand.ts) mit zwei Seitenästen aus 38 verbundenen Abschnitten von der rechten Torecke bei 2,45 m bis zur Traufe bei 4,134 m. Breite von 8 auf 3 mm mit abgesetzten Rändern. Die Lesbarkeit auf 15 m bleibt zu prüfen. |
+| A5 | Behoben | Am Tor und an den Fenstern der Halle sowie an Tür- und Fensteröffnungen des Blocks läuft der Putz in die Laibung. Der eigentliche Rahmen bleibt erhalten. [Ortsprobe](../tests/dorfmuster.test.ts) und Hallenprobe kontrollieren Öffnungen und Anschluss. |
+| B3 | Behoben | 6.817 Scanpflanzen, darunter 830 Kräuter in Gruppen und 270 höhere Horste. Scharbockskraut, Löwenzahn, Sauerampfer und `weed_plant_02`. Nur Löwenzahnvariante e mit 2.080 Quelldreiecken. Größenprüfung einschließlich rosa Kleeblüten von 1–2 cm und Dolden von 6–10 cm. |
+| B4 | Teilweise | Gedämpfte Farbtöne, Strohanteil aus der Wuchsrichtung, dunklere Wurzeln und verstärktes direktes Gegenlicht an den Spitzen. Die Pflanzen empfangen Schatten. Durchlicht wird angenähert, für einzelne Halme entfällt ein eigener Schattenpass. Den Anteil der Sonne unter den Kronen im Spiel prüfen. |
+| B5 | Teilweise | [Instanznetze](../src/scenes/Dorfgras.ts) im Windfeld. Zwischen 10 und 14 m wechseln die beiden Stufen über komplementäre Bildpunkte. Ab 15 bis 21 m übernehmen die Wiesenringe, ohne beide Fernverfahren schon ab 14 bis 17 m. Alpha-Maske mit Kantenglättung, sechs Bildstufen mit weniger als 1,2 Prozentpunkten Deckungsabweichung je Atlasfeld im Test. Die Fahrt vor und zurück steht aus. |
+
+### Maßstab und Aufbereitung
+
+Die lokalen Wandaufnahmen haben kein verlässliches Aufmaß. Kantenlängen von 2,31 und 2,93 m für den Putz, 2,5 m für die Ziegelfarbe und 2 m bei 25 mm Relief für den Wiesenboden sind Setzungen. Die Bildhöhen sind relativ. Die Geometrie verwendet die auf 256 × 256 vorgefilterte Höhe derselben WebP-Karten, die der Shader mit 1024 × 1024 liest. Die Breite der Grasnetze steht für einen Stock samt Ausläufern. Die Wurzeln greifen 2 mm in die Geländeoberfläche. Neigung durch seitliche Verschiebung und Biegung aus dem Staudruck nähern elastisches Verhalten an. Spieldeckung, Wege und Kollision bleiben erhalten.
+
+[Elf lokale CC0-Quellen und Aufbereitung](../assets/HERKUNFT.md#scans-für-werkstatthof-und-wohnblock-d1635-27122026) mit `node tools/dorfscans.mjs` und `tools/dorfpflanzen.mjs`. [Dateiprobe](../tests/dorfscans.test.ts) für die 17 Dateien unter `public/material/dorf11/` mit 4.972.536 Byte von 12.000.000. Alle 14 Netze sind mit dem Wurzelhals verbunden. Die Ladeprobe erfasst bei ausgeschaltetem Schalter keine Abrufe der neuen Dateien. Der Service Worker nimmt den Ordner vom Vorladen aus.
+
+### C · Kosten offen
+
+Die Leitung meldet für Runde 10 ohne Schalter einen Median von 13,1 / 11,3 ms und p95 von 22 / 13 ms. Mit Schalter waren es 16,5 / 15,3 ms und 34 / 17 ms bei 425 Aufrufen und 2,88 Mio. Dreiecken. Für Runde 11 gelten höchstens +2,5 ms im Median, p95 bis 20 ms und maximal 3 Mio. Dreiecke für das ganze Bild.
+
+Die Hallenprobe zählt einschließlich Schattenhülle 245.141 / 146.174 / 120.058 Dreiecke bei 56 / 32 / 29 Netzen für nah, mittel und weit. Beim Block sind es 50.392 Dreiecke ohne Wiesensaum. Die Nahstufe der Hofwiese umfasst vor Sichtauswahl 95.352 Dreiecke inklusive Streu gegenüber 97.350 in Runde 10. Die vereinfachte Stufe hat 52.535 ohne Streu. Im Übergang können beide Stufen gleichzeitig gezeichnet werden. Die Sichtauswahl bündelt je 16 Instanzen. Bei unveränderter Kamera bleiben die Versionen der Instanzpuffer im Test gleich. Ursache der p95-Spitzen nicht gefunden. Gesamtzahl der Aufrufe und Dreiecke sowie die Zeiten für Runde 11 stehen aus.
+
+**Prüfstand vom 27.12.2026.** Der zweite lokale Durchlauf der Aufbereitung lieferte alle 17 Dateien bytegleich. TypeScript und 19 Testdateien liefen durch. Die strenge Registerprüfung meldet 0 harte Befunde und 29 Warnungen zu Aktualität, Navigation und Routing. Das Ledger enthält keine doppelten IDs. GPU-Kompilierung, Bildvergleich und Messfahrt sind darin nicht enthalten.
+
+**Geänderte Bereiche** sind die Dorfwerte in `content/dorfheute.json` und `src/data/schema.ts`, unter `src/world/` Bodenmaterial und Parallaxe, Bergwiese, Grasteppich, Dorfwiese, Wandaufmaß, Putzbruch und Terrain. Unter `src/scenes/` betreffen die Änderungen Bergwiese, Dorfgras, Block, Pfannenauswahl, Musterhalle und Putzrelief. Hinzu kommen `tools/musterprobe.ts`, die beiden Aufbereitungswerkzeuge, die abgeleiteten Dateien, `vite.config.ts`, `package.json`, die sieben verlinkten Tests, Herkunft und Register.
+
 ## Spielrunde 10 · Putz, Gras und Ruckler
 
 Grundlage vom 27.12.2026 sind die Lupe `.cache/bilder/dorf/r9/lupe-zielbild-links-spiel-rechts.png`, die Nahbilder und Flos [Zielbild](bilder/zielbild/d1621-dorf.png). Die [Prüfadresse und Kameras](#im-spiel-prüfen) bleiben gleich. Die folgenden Statusangaben beziehen sich auf Code und Geometrietests. Bildwirkung und Zeiten der neuen Fassung wurden hier nicht geprüft.

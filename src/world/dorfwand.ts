@@ -241,3 +241,19 @@ export function blockwand(haut:Blockhaut, x:number, z:number, nx:number, nz:numb
     }
   };
 }
+
+/** Je zwei Seiten, Sturz und Brüstung. Um die Vorderkante klappen.
+ * Die positive U-Achse des Putzes läuft gegen die Aufmaßrichtung. */
+export function blocklaibung(haut:Blockhaut,x:number,z:number,nx:number,nz:number,
+  boden:number,vorne:number):HausQuad {
+  const feld:NonNullable<Blockhaut['laibungen']>=haut.laibungen??={position:[],uv:[],ebene:[]};
+  return (a,b,c,d,_,n)=>{
+    const seite=n[2]*nx-n[0]*nz;
+    for(const p of [a,b,c,a,c,d]) {
+      const dx=p[0]-x,dz=p[2]-z,tiefe=vorne-dx*nx-dz*nz;
+      feld.position.push(...p);
+      feld.uv.push(dx*nz-dz*nx-seite*tiefe,p[1]-boden+n[1]*tiefe);
+      feld.ebene.push(nx,nz,nx*x+nz*z);
+    }
+  };
+}

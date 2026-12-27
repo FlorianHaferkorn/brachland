@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { statSync } from 'node:fs';
-import { getroffenerTeil, bildpfade, werkstattDatei } from '../src/scenes/Musterbau.js';
+import { getroffenerTeil, bildpfade, karten, werkstattDatei } from '../src/scenes/Musterbau.js';
 import { NEIGUNG_START } from '../src/spieler/blickneigung.js';
 import { musterprobe } from '../tools/musterprobe.js';
 
 const {haus,teile,b,tor,geo,oeffnungen,spiel,stufen}=await musterprobe();
 assert.ok(geo);
 assert.ok(statSync('public'+werkstattDatei).size<=8_000_000);
-const fotos=bildpfade.filter(p=>p.startsWith('/material/dorf-1684-'));
+assert.ok(karten('unterputz').every(p=>!bildpfade.includes(p)));
+assert.equal(bildpfade.filter(p=>p.startsWith('/material/dorf11/')).length,7);
+const fotos=bildpfade.filter(p=>p.startsWith('/material/dorf-1684-')).concat(karten('unterputz'));
 assert.equal(new Set(fotos).size,18);
 assert.ok(fotos.reduce((n,p)=>n+statSync('public'+p).size,0)<=12_000_000);
 assert.equal(oeffnungen.fenster.length,10);
@@ -320,9 +322,25 @@ for(const t of alle('Putzschutt')) {
   const shader={...T.ShaderLib.standard,uniforms:{}} as Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0];
   stoff.onBeforeCompile(shader,{} as T.WebGLRenderer);
   assert.ok(shader.uniforms.uSchollen.value.generateMipmaps);
-  assert.ok(shader.fragmentShader.indexOf('vec2 verschiebung=')<shader.fragmentShader.indexOf('vMapUv+verschiebung'));
+  assert.ok(shader.fragmentShader.indexOf('vec2 verschiebung=')<shader.fragmentShader.indexOf('vec3 relief=hvr('));
   assert.ok(shader.fragmentShader.includes('fwidth(vPutz.w)') && shader.fragmentShader.includes('textureGrad(uSchollen'));
   assert.ok(shader.fragmentShader.includes('directionalLights[0].direction*tbn'));
+  const haupt=teile.find(t=>t.name==='Sturzriss')!.geo.attributes.putz;
+  const punkte=Array.from({length:haupt.count},(_,i)=>i);
+  const anfang=punkte.find(i=>Math.abs(haupt.getX(i)-1.432)<1e-5 && Math.abs(haupt.getY(i)-2.45)<1e-5);
+  assert.ok(anfang!==undefined);
+  // Ein fortlaufender Streifen aus 38 Paaren, Beginn an der Torecke.
+  for(let i=anfang;i<anfang+38*6;i+=6) {
+    for(let j=i;j<i+6;j++) {
+      const w=2*(haupt.getZ(j)-7);
+      assert.ok(w>=.002999 && w<=.008001,'Hauptriss 3–8 mm');
+    }
+    const weiter=i+6;
+    if(weiter<anfang+38*6) {
+      assert.equal(haupt.getX(i+5),haupt.getX(weiter));
+      assert.equal(haupt.getY(i+5),haupt.getY(weiter));
+    } else assert.ok(Math.abs(haupt.getY(i+5)-4.134)<1e-5);
+  }
   for(const t of teile.filter(t=>t.name==='Sturzriss')) {
     const p=t.geo.attributes.putz;
     for(let i=0;i<p.count;i++) {
@@ -370,7 +388,7 @@ function sichtbar(kamera:Ort,ziel:Ort,erwartet:string) {
   return treffer.point.applyMatrix4(lokal);
 }
 assert.ok(sichtbar(amTor,[0,1.71,-.32],'Torlamellen').z<-.30,'Delle fehlt');
-assert.ok(Math.abs(sichtbar(amTor,[-.5,3.2,-.019],'Bruchkante').z+.019)<1e-5);
+assert.ok(Math.abs(sichtbar(amTor,[-.5,3.2,-.006],'Bruchkante').z+.006)<1e-5);
 sichtbar(amTor,[-.61,.14,-1],'wooden_crate_01_Teil');
 sichtbar(amTor,[.89,.48,-1.47],'plastic_crate_02_Teil');
 sichtbar(amTor,[0,-.045,.23],'Anlauf');

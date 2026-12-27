@@ -89,11 +89,15 @@ export function wieseInZelle(ix: number, iz: number, ort: Krautstandort, dorf?: 
       const lager = dorf.lagergras(x, z, anteil);
       if (art === 0 && lager > .7 && wurf > .5) return null;
       const [klein,gross] = daten.muster.wiese.doldeM;
+      const [kopfMin,kopfMax] = daten.muster.wiese.kleeblueteM;
       const groesse = zufall(ix, iz, 6);
       // Das Netz trägt in beiden Stufen eine 8-cm-Dolde. Zwischen 7 und
       // 9 cm bleibt auch für die Wuchsvariation des Stängels Spielraum.
       const mass = art === WIESENARTEN.length ? (klein + (gross-klein)*(.25+.50*groesse))/.08 :
-        (art === 0 ? .43 + .19 * horst - .12 * lager : .78 + .16 * lager) + .28 * groesse;
+        art === 0 ? .43 + .19 * horst - .12 * lager + .28 * groesse :
+        // Das Ausgangsnetz hat 26 mm Kopfbreite, mit drei Blättern
+        // in der Ferne bleibt die projizierte Spannweite etwas kleiner.
+        (kopfMin + (kopfMax-kopfMin)*(.30+.60*groesse)) / .026;
       return { x, y: ort.hoehe(x, z), z, art, los: zufall(ix, iz, 7), nurBild: true,
         mass, dreh: (zufall(ix, iz, 5) - .5) * (art === 0 ? 1.5 : 6.283) };
     }

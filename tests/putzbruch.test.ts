@@ -1,8 +1,10 @@
 /** D1635. Geometrie, Volumen und Wandanschlüsse ohne Renderer. */
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { aufbau, ausbruch, schollenkarte, schutt, KANTE, LAGE, type Feld, type Ort } from '../src/world/putzbruch.js';
+import { aufbau, ausbruch, putzhoehe, schutt, KANTE, LAGE, type Feld, type Ort } from '../src/world/putzbruch.js';
 import { mulberry } from '../src/world/wandschaden.js';
 
+const daten=readFileSync('public/material/dorf11/putz.bin');
 const zufall=mulberry(1635);
 const boden=(x:number,z:number)=>.21*x-.12*z+.025*Math.sin(10*x);
 const grundflaeche=(a:Ort,b:Ort,c:Ort,x:number,y:number)=>
@@ -10,8 +12,8 @@ const grundflaeche=(a:Ort,b:Ort,c:Ort,x:number,y:number)=>
 for(let i=0;i<80;i++) {
   const feld:Feld=[-.2,.1+zufall(),.6,1+zufall()];
   const tief=i%2===0;
-  const teil=ausbruch(feld,i,tief,20+i);
-  assert.deepEqual(teil,ausbruch(feld,i,tief,20+i));
+  const teil=ausbruch(feld,i,tief,20+i,daten);
+  assert.deepEqual(teil,ausbruch(feld,i,tief,20+i,daten));
   const untergrund=teil.haut.filter(f=>f.lage===LAGE.sand || f.lage===LAGE.moertel);
   const tiefe=Math.min(...untergrund.flatMap(({a,b,c})=>[a[2],b[2],c[2]]));
   assert.equal(tiefe,tief?-.019:-.006);
@@ -50,8 +52,16 @@ for(let i=0;i<80;i++) {
   assert.ok(tief ? mittel>.006 && mittel<.019 : mittel>.005 && mittel<.006,
     'Haftende Stücke fehlen in der Schuttmenge');
 }
-const karte=schollenkarte(123);
-assert.equal(karte.length,KANTE*KANTE*4);
-assert.ok(karte.some((n,i)=>i%4===1 && n===255));
-assert.ok(karte.some((n,i)=>i%4===1 && n>0 && n<255));
-console.log('80 Schnitte, Haftkanten, 3 Auflager je Stück, Volumenbilanz und Rissdeckung geprüft.');
+assert.equal(daten.length,KANTE*KANTE*2);
+const feld:Feld=[-1.44,.44,2.453,4.128];
+const rand=ausbruch(feld,22,false,80,daten).rand;
+const mitte:Ort=[-.5,(feld[2]+feld[3])/2,0];
+let stufen=0;
+for(const [x,y] of rand){
+  const faktor=.016/Math.hypot(x-mitte[0],y-mitte[1]);
+  const h=(t:number)=>putzhoehe(daten,x+t*faktor*(x-mitte[0]),y+t*faktor*(y-mitte[1]));
+  stufen+=h(1)-h(-1);
+}
+assert.ok(stufen/rand.length>.03,'Bruch folgt im Mittel einer positiven Höhenstufe');
+assert.notDeepEqual(rand,ausbruch(feld,22,false,80,daten.map(x=>255-x)).rand);
+console.log('80 Schnitte, Haftkanten, 3 Auflager je Stück, Volumenbilanz und Scanrand geprüft.');

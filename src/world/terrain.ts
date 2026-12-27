@@ -5,7 +5,7 @@ import dorf from '../../content/dorfheute.json';
 import { aufgegebenerBlock, bauzeit, dorfstufe, DORFHEUTE_AN } from './dorfheute.js';
 import { blockgruen, dorfRanke, dorfGehoelz } from './dorfwuchs.js';
 import { halbrinne, type Deckfeld } from './dorfdeckung.js';
-import { blockdach, blockwand, haustuer, bankkontakt, werklicht, sturzriss, fluegelfenster, fensterbruch, innenraum, sektionaltor, betonbalkon } from './dorfwand.js';
+import { blockdach, blockwand, blocklaibung, haustuer, bankkontakt, werklicht, sturzriss, fluegelfenster, fensterbruch, innenraum, sektionaltor, betonbalkon } from './dorfwand.js';
 import { amtlichesZubehoer, dachzubehoer, regenfass, werkstatthof, nutzbeet } from './dorfzubehoer.js';
 import type { Blockhaut, Dorfaufnahme, Dorfteil } from './dorfteil.js';
 import { HAUSZUGANG_AN } from './echt.js';
@@ -2065,12 +2065,15 @@ export function baueGebaeude(
 
       // Der Rahmen bleibt vor der Wand. Die vier Laibungsflächen reichen ohne Spalt
       // bis zum Blatt bzw. Glas. Die Seiten zeigen ins Lichtmaß, auch bei gedrehten Wänden.
+      const fasche = block ? blockwand(block,x1,z1,wx,wz,boden,oben,wandLoch) : quad;
       const laibung = (x: number, z: number, a: number, y0: number, y1: number, hinten: number,
         vorne: number, rand: number, ton: THREE.Color, tuer: boolean) => {
         const [dx,dz] = wandRichtung;
         const P = (u: number, y: number, v: number): [number, number, number] => [x+dx*u+wx*v, y, z+dz*u+wz*v];
+        // An 1709 läuft derselbe Putz über die Vorderkante bis zum Rahmen.
+        if(musterblock) ton=WAND;
         const streifen = (l: number, r: number, lo: number, hi: number) =>
-          quad(P(l,lo,vorne), P(r,lo,vorne), P(r,hi,vorne), P(l,hi,vorne), ton);
+          fasche(P(l,lo,vorne), P(r,lo,vorne), P(r,hi,vorne), P(l,hi,vorne), ton);
         const unten = tuer ? y0 : y0-rand, oben = y1 + (tuer ? .09 : rand);
         if (hinten > vorne) { streifen(-a-rand, a+rand, unten, oben); return; } // flache Vergleichsstufe
         feinteil = !tuer && HAUSAUSBAU_AN;
@@ -2079,11 +2082,13 @@ export function baueGebaeude(
         if (!tuer) streifen(-a,a,unten,y0);
         streifen(-a,a,y1,oben);
         feinteil = false;
+        const innen=block ? blocklaibung(block,x1,z1,wx,wz,boden,vorne) : quadNach;
         const ab = positionen.length;
-        quadNach(P(-a,y0,hinten),P(-a,y0,vorne),P(-a,y1,vorne),P(-a,y1,hinten),ton,[dx,0,dz]);
-        quadNach(P(a,y0,vorne),P(a,y0,hinten),P(a,y1,hinten),P(a,y1,vorne),ton,[-dx,0,-dz]);
-        quadNach(P(-a,y0,vorne),P(-a,y0,hinten),P(a,y0,hinten),P(a,y0,vorne),ton,[0,1,0]);
-        quadNach(P(-a,y1,hinten),P(-a,y1,vorne),P(a,y1,vorne),P(a,y1,hinten),ton,[0,-1,0]);
+        innen(P(-a,y0,hinten),P(-a,y0,vorne),P(-a,y1,vorne),P(-a,y1,hinten),ton,[dx,0,dz]);
+        innen(P(a,y0,vorne),P(a,y0,hinten),P(a,y1,hinten),P(a,y1,vorne),ton,[-dx,0,-dz]);
+        innen(P(-a,y0,vorne),P(-a,y0,hinten),P(a,y0,hinten),P(a,y0,vorne),ton,[0,1,0]);
+        innen(P(-a,y1,hinten),P(-a,y1,vorne),P(a,y1,vorne),P(a,y1,hinten),ton,[0,-1,0]);
+        if(block) return;
         laibungen.push({ ab, bis: positionen.length, nx: wx, nz: wz, d: wx*x + wz*z });
       };
 

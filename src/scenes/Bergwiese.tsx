@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GRASFLUSS_AN, ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
 import { bestandsanteil, WIESE_NAH, WIESE_WEIT, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
-import { DORFWIESE, WIESENNETZE, hofnarbe, NARBENARTEN } from '../world/dorfwiese.js';
+import { DORFWIESE, WIESENNETZE, hofnarbe, scanwiese, NARBENARTEN } from '../world/dorfwiese.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { BEWEGUNG } from '../spieler/tempo.js';
 import type { Grasbestand } from '../spiel/schleichen.js';
@@ -30,7 +30,7 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
   }, []);
   useEffect(() => bau.entsorge, [bau]);
   // Die Narbe ist ortsfest. Wind und Übergabe an die vorhandenen Graskarten
-  // laufen auf der GPU, die Matrizen bleiben auch beim Gehen unberührt.
+  // laufen auf der GPU. Die Sichtauswahl aktualisiert nur geänderte Bereiche.
   const narbe = useMemo(() => {
     if (!DORFWIESE) return;
     const bestand = hofnarbe(ort), material = wiesenmaterial(bau.zeit,false,true);
@@ -48,12 +48,34 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
       gruppe.add(n);
       return n;
     });
-    return { gruppe, netze, entsorge() {
+    return { gruppe, netze, bestand,
+      scan:undefined as Awaited<ReturnType<typeof import('./Dorfgras.js').ladeScanwiese>>,
+      entsorge() {
       for (const n of netze) { n.geometry.dispose(); n.dispose(); }
       material.dispose();
     }};
   },[ort,bau]);
-  useEffect(() => narbe?.entsorge,[narbe]);
+  useEffect(() => {
+    if (!narbe) return;
+    let aktiv = true;
+    void import('./Dorfgras.js').then(({ladeScanwiese})=>
+      aktiv ? ladeScanwiese(scanwiese(ort,narbe.bestand),bau.zeit) : undefined
+    ).then(scan=>{
+      if(!scan) return;
+      if(!aktiv) return scan.entsorge();
+      narbe.scan=scan;
+      narbe.gruppe.add(scan.gruppe);
+    }).catch(f=>console.warn('Gras am Werkstatthof fehlt',f));
+    return ()=>{
+      aktiv=false;
+      if(narbe.scan) {
+        narbe.gruppe.remove(narbe.scan.gruppe);
+        narbe.scan.entsorge();
+        narbe.scan=undefined;
+      }
+      narbe.entsorge();
+    };
+  },[narbe,bau,ort]);
   const spitzen = useMemo(() => gras && bau.netze[0].map((n, i) => {
     if (WIESENNETZE[i] !== 'rispe' && WIESENNETZE[i] !== 'altgras') return 0;
     n.geometry.computeBoundingBox();
@@ -86,6 +108,7 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
       }
     }
     camera.updateMatrixWorld(); h.sicht.setFromProjectionMatrix(h.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    narbe?.scan?.sichte(camera);
     for (const n of bau.alle) n.count = 0;
     for (const p of l.pflanzen) {
       const weit = Math.hypot(p.x - mitte.x, p.z - mitte.z);

@@ -6,7 +6,7 @@ import type { Blockhaut } from '../world/dorfteil.js';
 import { LAGE, ausbruch, schutt, type Feld, type Ort, type Flaeche } from '../world/putzbruch.js';
 import { mulberry } from '../world/wandschaden.js';
 
-export function blockputz(haut:Blockhaut) {
+export function blockputz(haut:Blockhaut,hoehen?:Uint8Array) {
   const pos:number[]=[], uv:number[]=[], nass:number[]=[], putz:number[]=[];
   const felder=new Map(haut.felder?.map(f=>[f.start,f]));
   const zufall=mulberry(daten.muster.saat+daten.muster.block);
@@ -31,7 +31,7 @@ export function blockputz(haut:Blockhaut) {
         putz.push(-u,v,feld ? feld.sockel?LAGE.sockel:LAGE.kalk : -1,1);
       }
     };
-    if(!feld || feld.sockel || b<.68 || h<.43 || !haut.boden) {
+    if(!hoehen || !feld || feld.sockel || b<.68 || h<.43 || !haut.boden) {
       kopiere(); continue;
     }
     const traufe=hi>=feld.traufe-.01, fuss=lo<.55;
@@ -51,8 +51,8 @@ export function blockputz(haut:Blockhaut) {
     const v=fuss?lo+t+.009:hi-t-.009;
     const schaden:Feld=[u-w,u+w,v-t,v+t];
     const saat=daten.muster.saat+i;
-    const mauer=mauern<3 && traufe && nz>0;
-    const teil=ausbruch(schaden,saat,mauer,20);
+    const mauer=mauern<1 && traufe && nz>0;
+    const teil=ausbruch(schaden,saat,mauer,20,hoehen);
     schaeden|=ursache;
     if(mauer) mauern++;
     const ecke=(q:Ort,lage:number,licht:number)=>{
@@ -83,6 +83,19 @@ export function blockputz(haut:Blockhaut) {
     for(const stueck of schutt(schaden,teil.fehltM3,saat,boden)) stueck.forEach(zeichne);
   }
   const g=new T.BufferGeometry();
+  const ebene=new Float32Array(pos.length+(haut.laibungen?.position.length??0));
+  if(haut.laibungen) {
+    const flanke=haut.laibungen;
+    ebene.set(flanke.ebene,pos.length);
+    for(let i=0;i<flanke.uv.length;i+=2) {
+      const x=flanke.uv[i],y=flanke.uv[i+1];
+      uv.push(x,y);
+      putz.push(x,y,LAGE.kalk,1);
+      nass.push(.16);
+    }
+    pos.push(...flanke.position);
+  }
+  g.setAttribute('laibung',new T.BufferAttribute(ebene,3));
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setAttribute('nass',new T.Float32BufferAttribute(nass,1));

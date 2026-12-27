@@ -1,10 +1,12 @@
 /** D1621. Die Häuser aus ort-0, einschließlich der Freihaltung aus RegionsSzene. */
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { InstancedMesh, ImageLoader, ShaderLib, type WebGLRenderer, BufferGeometry, Data3DTexture, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { ladeSpielwelt } from '../tools/spielwelt.js';
 import { mitOeffnungen, pruefeLaibungen } from '../tools/laibungen.js';
 import type { Dorfgruppe } from '../src/world/dorfteil.js';
 
+const {blockputz}=await import('../src/scenes/Blockputz.js');
 const spiel = await ladeSpielwelt('oental','dorfheute=1&absetzen=696.3,-656.8,0&zeit=.4');
 const { baueStrassenwuchsfeld } = await import('../src/world/strassenwuchs.js');
 const feld = baueStrassenwuchsfeld(spiel.welt,spiel.region.strassenkulisse,spiel.bewohnt);
@@ -18,7 +20,10 @@ function haus(i:number) {
     gruppen,amWeg,blockputz:true,zustand:s=>stufen.push(s),
   }));
   assert.ok(geo);
-  const pruefung=pruefeLaibungen(geo,oeffnungen);
+  const netz=gruppen[0]?.block;
+  const huelle=netz ? blockputz(netz) : geo;
+  const pruefung=pruefeLaibungen(huelle,oeffnungen);
+  if(netz) huelle.dispose();
   assert.equal(pruefung.fensterOhne+pruefung.tuerenOhne+pruefung.rueckseitig,0,'Laibungen '+i);
   assert.equal(gruppen.length,1);
   const [g] = gruppen;
@@ -104,7 +109,7 @@ const haut=block.g.block;
 assert.ok(haut && !halle.g.block);
 const fallback=spiel.baueHauskachel([1709]);
 assert.ok(fallback);
-assert.equal(block.geo.attributes.position.count+haut.position.length/3,fallback.attributes.position.count);
+assert.equal(block.geo.attributes.position.count+(haut.position.length+haut.laibungen!.position.length)/3,fallback.attributes.position.count);
 fallback.dispose();
 assert.equal(haut.nass.length*3,haut.position.length);
 assert.equal(haut.uv.length,2*haut.nass.length);
@@ -204,7 +209,7 @@ ImageLoader.prototype.load=function(pfad,fertig){
   return bild;
 };
 try {
-  const ansicht=baueBlockhaut(haut,m=>m);
+  const ansicht=baueBlockhaut(haut,m=>m,readFileSync('public/material/dorf11/putz.bin'));
   assert.equal(ansicht.gruppe.children.length,5);
   const [wand,laub]=ansicht.gruppe.children;
   assert.ok(wand instanceof Mesh && laub instanceof Mesh);
@@ -232,6 +237,12 @@ try {
   assert.ok(blattshader.fragmentShader.includes('quer>rand') && blattshader.fragmentShader.includes('smoothstep(78.,100.'));
   // Budget und Öffnungen am tatsächlich gezeichneten, ausgeschnittenen Netz.
   const g=wand.geometry, lagen=g.attributes.putz;
+  const pruefung=pruefeLaibungen(g,block.oeffnungen);
+  assert.equal(pruefung.fensterOhne+pruefung.tuerenOhne+pruefung.rueckseitig,0);
+  assert.ok(haut.laibungen!.position.length>0);
+  for(let i=lagen.count-haut.laibungen!.position.length/3;i<lagen.count;i++) {
+    assert.equal(lagen.getZ(i),0,'Oberputz bis in die Laibung');
+  }
   assert.ok(lagen && lagen.count===g.attributes.position.count);
   const anzahl=new Map<number,number>();
   for(let i=0;i<lagen.count;i+=3) {
@@ -268,6 +279,8 @@ try {
   assert.ok(shader.fragmentShader.includes('uPutzBereit') && shader.vertexShader.includes('vNass=nass'));
   assert.equal(shader.uniforms.uPutzBereit.value,false);
   for(const [pfad,fertig] of abholen) if(pfad.includes('dorf-1684-') && !pfad.includes('roof_tiles')) fertig();
+  assert.equal(shader.uniforms.uPutzBereit.value,false);
+  for(const [pfad,fertig] of abholen) if(pfad.includes('/dorf11/')) fertig();
   assert.equal(shader.uniforms.uPutzBereit.value,true);
   assert.equal(shader.uniforms.uDachBereit.value,false);
   for(const [pfad,fertig] of abholen) if(pfad.includes('roof_tiles')) fertig();

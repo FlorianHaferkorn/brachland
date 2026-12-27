@@ -434,6 +434,15 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 | --- | --- | --- | --- | --- |
 | `schrift/jost.woff2` | Schrift der Oberfläche hinter `?schrift=linie` | The Jost Project Authors (Owen Earl) | SIL OFL 1.1, Text in `schrift/jost-OFL.txt` | Google Fonts [`ofl/jost`](https://github.com/google/fonts/tree/main/ofl/jost), `Jost[wght].ttf`, nach WOFF2 gewandelt, 23.12.2026 |
 
+## Scans für Werkstatthof und Wohnblock (D1635, 27.12.2026)
+
+Poly Haven, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Flo hat diese elf lokal vorliegenden Scans am 27.12.2026 freigegeben. Die Originale unter `.cache/scans-runde11/<Name>/` bleiben unverändert und außerhalb des Repos.
+
+- Wand und Boden aus [`damaged_plaster`](https://polyhaven.com/a/damaged_plaster), [`worn_plaster_wall`](https://polyhaven.com/a/worn_plaster_wall), [`red_brick_plaster_patch_02`](https://polyhaven.com/a/red_brick_plaster_patch_02), [`leafy_grass`](https://polyhaven.com/a/leafy_grass). Je 2K, auf 1024 × 1024 Pixel verkleinert. Die Dateien `<Name>-diff.webp` enthalten die farblich abgestimmte Aufnahme, `<Name>-nor.webp` die OpenGL-Normale und `<Name>-hvr.webp` in Rot die relative Höhe, in Grün die Umgebungsverdeckung und in Blau die Rauheit. `putz.bin` enthält die beiden Putzhöhen abwechselnd mit je 256 × 256 Werten aus den fertigen WebP.
+- Pflanzen aus [`grass_medium_01`](https://polyhaven.com/a/grass_medium_01), [`grass_medium_02`](https://polyhaven.com/a/grass_medium_02), [`grass_bermuda_01`](https://polyhaven.com/a/grass_bermuda_01), [`celandine_01`](https://polyhaven.com/a/celandine_01), [`dandelion_01`](https://polyhaven.com/a/dandelion_01), [`shrub_sorrel_01`](https://polyhaven.com/a/shrub_sorrel_01), [`weed_plant_02`](https://polyhaven.com/a/weed_plant_02). Je eine kleine Variante aus den lokalen glTF-Dateien mit 1K-Karten. Vereinfachte Geometrie in `wiese.glb`, gemeinsamer Atlas mit Farbmaske in `wiese-diff.webp`, Normalen in `wiese-nor.webp` und Materialkanälen in `wiese-arm.webp`. Die letzte Kachel enthält zusätzliche Triebe aus dem Bermuda-Scan für die Wiesenringe.
+
+Erzeugen im Projektstamm mit `node tools/dorfscans.mjs`. Das Werkzeug ruft `tools/dorfpflanzen.mjs` auf und schreibt alle 17 abgeleiteten Dateien nach `public/material/dorf11/`. Das Spiel lädt sie nur mit `dorfheute=1`.
+
 ## Halle 1684 · Werkstatt und Entwässerung (D1635, 27.12.2026)
 
 In `public/props/muster/werkstatt.glb` liegen die folgenden Modelle mit ihren verkleinerten WebP-Karten. Flo hat die lokalen Poly-Haven-Dateien am 27.12.2026 freigegeben. `tools/mustermodelle.mjs` beschränkt die Auswahl auf die verwendeten Teile, vereinfacht die Geometrie, dämpft die Farben und legt den Ursprung auf die Standfläche.

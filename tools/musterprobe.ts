@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { packe } from './modellpacken.js';
 import { ladeSpielwelt } from './spielwelt.js';
 import { mitOeffnungen } from './laibungen.js';
+import { putzDatei } from '../src/scenes/Putzrelief.js';
 import dorf from '../content/dorfheute.json';
 import { bildpfade, modellLader, werkstattDatei } from '../src/scenes/Musterbau.js';
 import type { Dorfgruppe } from '../src/world/dorfteil.js';
@@ -19,6 +20,6 @@ export async function musterprobe(){
   const {scene:modelle}=await modellLader().parseAsync(Uint8Array.from(gepackt).buffer,'');
   const bilder=new Map(bildpfade.map(p=>[p,new T.Texture({daten:readFileSync('public'+p)} as unknown as HTMLImageElement)]));
   const { baueMuster }=await import('../src/scenes/Musterhaus.js');
-  const haus=baueMuster(tor,spiel.boden.oberflaeche!,{bilder,modelle});
+  const haus=baueMuster(tor,spiel.boden.oberflaeche!,{bilder,modelle,putzhoehen:readFileSync('public'+putzDatei)});
   return { ...haus,tor,geo,oeffnungen,gruppen,spiel };
 }

@@ -15,6 +15,8 @@
  * Tiefen sind Schätzungen aus den Scans, keine Messwerte (benannt nach D398): Erde mit Halmresten und
  * Laubstreu tragen 2–3 cm, Hangschutt mit faustgrossen Steinen 6 cm.
  */
+import { DORFBODEN_AN } from './dorfboden.js';
+
 export { BODEN_POM_AN } from './echt.js';
 
 /** Erarbeitbare Werte, eine Quelle für Shader und Test. Längen in Metern. */
@@ -145,7 +147,7 @@ float bodenPomHoehe(vec2 uvW, vec2 uvL, vec2 uvS, vec2 o, bool zweit, vec3 antei
   vec2 w = uvW + o * 0.5, lw = uvL + o / 3.0, s = uvS + o * 0.5;
   if (zweit) { w = scanZweit(w); lw = scanZweit(lw); s = scanZweit(s); }
   float hoehe = 0.0;
-  if (anteil.x > 0.01) hoehe += textureGrad(uWieseFarbe, w, dxW, dyW).a * anteil.x;
+  if (anteil.x > 0.01) hoehe += ${DORFBODEN_AN ? 'dorfHoehe(w, dxW, dyW)' : 'textureGrad(uWieseFarbe, w, dxW, dyW).a'} * anteil.x;
   if (anteil.y > 0.01) hoehe += textureGrad(uWaldbodenFarbe, lw, dxL, dyL).a * anteil.y;
   if (anteil.z > 0.01) hoehe += textureGrad(uSchuttFarbe, s, dxW, dyW).a * anteil.z;
   return hoehe;

@@ -11,6 +11,8 @@ export interface Dorfteil {
 
 /** Wandmeter und Wassereintritt je Ecke. Die Ranken folgen ihren eigenen Instanzachsen. */
 export interface Blockhaut {
+  /** Innenflächen der Öffnungen mit abgewickelten Putzmetern und Fassadenebene. */
+  laibungen?: {position:number[];uv:number[];ebene:number[]};
   /** Geschlossene Vierecke vor der Dreiecksteilung, ohne Dachfelder. */
   felder?: {start:number; sockel:boolean; traufe:number}[];
   boden?: (x:number,z:number)=>number;

@@ -8,7 +8,7 @@ import type { Oeffnung } from '../world/hausaufnahme.js';
 
 export function baueMuster(tor:Oeffnung,hoehe:(x:number,z:number)=>number,vorrat:Vorrat) {
   const bau=werkzeug(vorrat,(x,z)=>hoehe(tor.x+tor.nz*x+tor.nx*z,tor.z-tor.nx*x+tor.nz*z)-tor.unten);
-  const wand=musterwand(bau.b);
+  const wand=musterwand(bau.b,vorrat);
   musterdach(bau.b);
   musterwerkstatt(bau.b);
   mustergarten(bau.b);

@@ -15,10 +15,16 @@ shelf-life-days: 90
 
 ## Register
 
-Halle 1684 bleibt vom Vorladen ausgenommen. `?dorfheute=1` lädt in ihrer Nähe `props/muster/werkstatt.glb` und die 18 Karten `material/dorf-1684-*.webp`. [Quellen und Lizenzen](../assets/HERKUNFT.md#halle-1684--werkstatt-und-entwässerung-d1635-27122026).
+Halle 1684 und die Scans in `material/dorf11/` bleiben vom Vorladen ausgenommen. Mit `?dorfheute=1` nutzt die Werkstatt `props/muster/werkstatt.glb`, die bisherigen Karten für Ausstattung und Dach sowie die folgenden Scans für Putz und Wiese. [Quellen und Lizenzen](../assets/HERKUNFT.md#scans-für-werkstatthof-und-wohnblock-d1635-27122026).
 
 | Pfad | Inhalt |
 |---|---|
+| `material/dorf11/damaged_plaster-diff.webp`, `material/dorf11/damaged_plaster-hvr.webp`, `material/dorf11/damaged_plaster-nor.webp` | D1635 · Oberputz mit Schäden. |
+| `material/dorf11/worn_plaster_wall-diff.webp`, `material/dorf11/worn_plaster_wall-hvr.webp`, `material/dorf11/worn_plaster_wall-nor.webp` | D1635 · Abgenutzter Putz. |
+| `material/dorf11/red_brick_plaster_patch_02-diff.webp`, `material/dorf11/red_brick_plaster_patch_02-hvr.webp`, `material/dorf11/red_brick_plaster_patch_02-nor.webp` | D1635 · Ziegel mit Mörtel. |
+| `material/dorf11/leafy_grass-diff.webp`, `material/dorf11/leafy_grass-hvr.webp`, `material/dorf11/leafy_grass-nor.webp` | D1635 · Boden der Hofwiese. |
+| `material/dorf11/putz.bin` | D1635 · Höhen der beiden Putzkarten für den geometrischen Schnitt. |
+| `material/dorf11/wiese-arm.webp`, `material/dorf11/wiese-diff.webp`, `material/dorf11/wiese-nor.webp`, `material/dorf11/wiese.glb` | D1635 · Sieben Pflanzenarten, zwei Netzstufen und gemeinsamer Atlas. |
 | `creatures/spuerfuchs-endwirt.glb` | Eigene Spürfuchs-Marionette, 12 Materialgruppen und fünf Clips. Aufbau unter `tools/tiere/`. |
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Nagelfluh der Biberklause, zwei 512-Pixel-Karten aus einem CC0-Foto. |
 | `material/strauchzweige.webp` | Eigene Zweige mit Blattspreiten und Rippen für drei heimische Laubstraucharten, mit Deckung je Mipstufe. [Herkunft](../assets/HERKUNFT.md#regionale-laubsträucher-d543). |

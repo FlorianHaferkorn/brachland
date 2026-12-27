@@ -6,6 +6,7 @@ import { useWasserUmgebung } from './WasserUmgebung.js';
 import type { Oeffnung } from '../world/hausaufnahme.js';
 import { ladeBild } from '../world/bildspeicher.js';
 import { mitRegionslicht } from '../world/regionslicht.js';
+import { ladePutzhoehen } from './Putzrelief.js';
 import dorf from '../../content/dorfheute.json';
 
 async function laden(tor:Oeffnung,hoehe:(x:number,z:number)=>number) {
@@ -13,11 +14,11 @@ async function laden(tor:Oeffnung,hoehe:(x:number,z:number)=>number) {
     import('./Musterhaus.js'), import('./Musterbau.js'), import('./Musterstufen.js'),
   ]);
   const bild=(pfad:string)=>new Promise<T.Texture>((fertig,fehlt)=>ladeBild(pfad,fertig,fehlt));
-  const [bilder,glb]=await Promise.all([
+  const [bilder,glb,putzhoehen]=await Promise.all([
     Promise.all(bildpfade.map(async p=>[p,await bild(p)] as const)),
-    modellLader().loadAsync(werkstattDatei),
+    modellLader().loadAsync(werkstattDatei),ladePutzhoehen(),
   ]);
-  const {haus,stufen}=baueMuster(tor,hoehe,{bilder:new Map(bilder),modelle:glb.scene});
+  const {haus,stufen}=baueMuster(tor,hoehe,{bilder:new Map(bilder),modelle:glb.scene,putzhoehen});
   haus.add(stufen.mittel,stufen.weit,stufen.schatten);
   const lokal=haus.matrixWorld.clone().invert(),ort=new T.Vector3();
   let stufe=-1;

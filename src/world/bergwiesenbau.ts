@@ -7,7 +7,6 @@ import { WINDRICHTUNG, type Wiesenart } from './bergwiese.js';
 import { mal, ton, type P3, type Ton } from './netzbau.js';
 import { mulberry } from './wandschaden.js';
 import type { Narbenart } from './dorfwiese.js';
-import daten from '../../content/dorfheute.json';
 
 const mische = (a: Ton, b: Ton, f: number): Ton => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 const FUSS = ton('#2b3216'), GRUEN = ton('#6f8036'), HELL = ton('#96a34f'), STROH = ton('#b7a266'), RISPE = ton('#c2ab76');
@@ -51,48 +50,6 @@ export function wiesennetz(art: Wiesenart | Narbenart, saat: number, leicht: boo
       punkt([l*c,.001+wurf()*.002,l*s*(stein?.76:.44)],[c*.6,.8,s*.6],mal(farbe,.48+.4*wurf()));
       const aussen=sohle+1+i, weiter=sohle+1+(i+1)%7;
       index.push(mitte,weiter,aussen,sohle,aussen,weiter);
-    }
-  } else if (art === 'kurzgras' || art === 'hochgras' || art === 'wegerich' ||
-             art === 'loewenzahn' || art === 'erdbeere' || art === 'kleeblatt') {
-    const wurzel: P3 = [0,0,0];
-    // Abgeknickte, noch am Stock haftende Blätter unter dem Neuaustrieb.
-    for (let i=0;i<4;i++) {
-      const a=i*2.4+wurf(), c=Math.cos(a), s=Math.sin(a);
-      raute(wurzel,[c,.08+wurf()*.13,s],[-s,0,c],.09+.11*wurf(),.004,
-        ton('#493929'),ton(i%2?'#867143':'#76613e'));
-    }
-    if (art === 'kurzgras' || art === 'hochgras') {
-      const [kurz,lang] = daten.muster.wiese.kurzhalmM;
-      const palette = ['#78843f','#697337','#889149','#b19961'].map(hex=>ton(hex));
-      for (let i=0;i<7;i++) {
-        const laenge = art==='hochgras' ? .14+.15*wurf() : kurz/.83+(lang-kurz/.83)*(i+wurf())/7;
-        // Jedes Band beginnt im selben Wurzelhals. Seine Bogenlänge in
-        // Ruhe ist unabhängig von der Neigung. Hohe Horste stehen steiler.
-        halm(laenge,.003+wurf()*.003,art==='hochgras'?.33+.48*wurf():.38+.96*wurf(),
-          .08+.18*wurf(),0,FUSS,palette[i%4],2);
-      }
-    } else {
-      const dreiteilig = art==='erdbeere'||art==='kleeblatt', breit = art==='wegerich';
-      for(let i=0;i<(dreiteilig?3:6);i++) {
-        const a=i*2.4+.22*wurf(), c=Math.cos(a), s=Math.sin(a);
-        const gruen=mische(ton('#485c27'),ton('#859348'),wurf());
-        if (dreiteilig) {
-          const l=art==='erdbeere'?.049:.025;
-          const ende:P3=[c*.055,.048+.046*wurf(),s*.055];
-          raute(wurzel,ende,[-s,0,c],1,.002,FUSS,gruen);
-          for (const winkel of [a-1.6,a,a+1.6]) {
-            const u=Math.cos(winkel),v=Math.sin(winkel);
-            raute(ende,[u,.17,v],[-v,.12,u],l,l*.43,mal(gruen,.72),gruen);
-          }
-        } else {
-          const l=.074+.073*wurf(), h=.26+.55*wurf();
-          raute(wurzel,[c,h,s],[-s,.13,c],l,breit?.024:.014,FUSS,gruen);
-          if (!breit) for (const seite of [-1,1]) {
-            const p:P3=[c*l*.58,h*l*.58,s*l*.58];
-            raute(p,[-c*.53-s*seite,.06,-s*.53+c*seite],[-c,0,-s],.023,.008,gruen,mal(gruen,.74));
-          }
-        }
-      }
     }
   } else if (art === 'rispe') {
     laub(leicht ? 10 : 14, .40, .007, .7, .08);

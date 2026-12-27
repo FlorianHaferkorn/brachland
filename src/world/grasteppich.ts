@@ -42,7 +42,7 @@ import { einfahrtwuchs } from './hofzufahrt.js';
 import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
 import { ZEICHENFOLGE, BERGWIESE_AN, GRASFLUSS_AN, GRASFERN_AN, LICHTUNGSGRAS_AN, WEGSAUM_AN, WELTLOOK_AN, WELTPROGRAMME_AN, GRAS_ECHT, GRAS_FEIN, GRAS_VIEL, PINSEL_AN, HOF_BILDTAKT_AN, HOF_GRAS_AN, HOFNARBE_AN, HOFKRAUT_AN, HAUSAUSBAU_AN, MILBINGERDETAIL_AN, LOOK_FELS_AN, ORTS_BILDTAKT_AN, WEHRUFER_AN } from './echt.js';
-import { wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
+import { dorfatlas, wiesengrasTextur, ladeHorstAtlas, leereHorstTextur, HORST_BLUME, HORST_GRUEN, HORST_HALM, HORST_KRAUT, HORST_SCHWELLE, HORST_STROH, HORST_ZAHL } from './grashorst.js';
 import { HOF_UNIFORM } from './hofplatz.js';
 import { PINSEL_BAND_GLSL } from './pinsel.js';
 import type { Biom, Weltdaten } from './osm.js';
@@ -306,6 +306,9 @@ export function baueGrasteppich(
   }
   const farbe = new THREE.Color();
 
+  const hofkarte = dorfwiese ? {value:null as THREE.Texture|null} : null;
+  if (hofkarte && typeof document!=='undefined') void dorfatlas().then(t=>{hofkarte.value=t;})
+    .catch(f=>console.warn('Hofwiese verwendet die Bergwiesenkarte',f));
   const uniforms = {
     ...(wegsohle && {
       uHalmsohle: { value: wegsohle.karte }, uSohlenRahmen: { value: wegsohle.rahmen },
@@ -343,10 +346,11 @@ export function baueGrasteppich(
 ${halmfilter || wiesengras ? 'centroid varying vec3 vUntergrund;' : ''}
 centroid varying float vHalmY;
 centroid varying float vQ;
-centroid varying vec2 vKartenUv;${dorfwiese ? '\ncentroid varying float vDorfwiese, vHofstroh;' : ''}`;
+centroid varying vec2 vKartenUv;${dorfwiese ? '\ncentroid varying float vDorfwiese, vHofstroh; centroid varying vec3 vTrieb;' : ''}`;
   material.onBeforeCompile = (shader) => {
     mitWindfeld(shader);
     Object.assign(shader.uniforms, uniforms, feld.trittweg?.uniforms);
+    if (hofkarte) shader.uniforms.uHofkarte = hofkarte;
     if (narbenkontakt) shader.uniforms.uGrasnarbenAlbedo = GRASNARBEN_ALBEDO;
     if (HOF_GRAS_AN) Object.assign(shader.uniforms, {
       uHofMitte: HOF_UNIFORM.mitte, uHofGras: HOF_UNIFORM.gras,
@@ -736,7 +740,10 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   innenUv = mix(vec2(.008), vec2(.992), innenUv);
   vec2 horstUv = (vec2(mod(k,2.),floor(k*.5)) + innenUv) * vec2(.4,.5);
   vec2 triebUv = vec2(.8, k * .25) + innenUv * vec2(.2,.25);
-  vKartenUv = mix(horstUv, triebUv, jungtrieb);` : foto ? `vec4 kr = uKachel[kachel];
+  vKartenUv = mix(horstUv, triebUv, jungtrieb);
+  ${dorfwiese ? `// Vier zusätzliche Bermuda-Ausschnitte. Pro Flanke ein anderer Trieb.
+  vec2 teil = vec2(step(.5,fract(3.71*h4+position.z*.5)),step(.5,h2));
+  vTrieb = vec3((vec2(772.,518.)+teil*vec2(128.,256.)+innenUv*vec2(120.,244.))/1024.,narbeHof);` : ''}` : foto ? `vec4 kr = uKachel[kachel];
   vKartenUv = vec2(kr.x + uv.x * kr.z, (1.0 - kr.y - kr.w) + uv.y * kr.w);` : 'vKartenUv = vec2(0.0);'}
   vHalmFarbe = mix(mix(fuss, spitze, smoothstep(0.0, 1.0, y)), bodenTon, zumBoden);
   vHalmY = y * (1.0 - zumBoden);
@@ -762,10 +769,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   wehen *= 1. + (.09 * vDorfwiese + .20 * lichterHof) * (1. - smoothstep(.02, .70, y));
   // Ausgeblichene Halme reflektieren auch diffuses Himmelslicht wärmer.
   vHalmFarbe *= 1. + vec3(.52, .16, -.09) * vHofstroh;
-  // Bodennahe Verdeckung und trockenes Material unter den grünen Trieben.
-  float filz = narbeHof * (1. - smoothstep(.04, .52, y));
-  vHalmFarbe *= mix(vec3(1.), vec3(.84,.59,.42), filz);
-  vUntergrund = mix(vUntergrund, vec3(.095,.064,.033), filz * .65);` : ''}
+  vUntergrund = mix(vUntergrund, vec3(.139,.153,.047), narbeHof);` : ''}
   vHalmFarbe *= wehen; vUntergrund *= wehen;` : ''}
   vQ = smoothstep(${berg ? '2., 15.' : '4., 25.'}, abst);
   ${mittelbild ? `// Nur der Hof behält das stärkere Wurzellicht der Nahprobe.
@@ -814,7 +818,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
   #endif`)
       .replace('#include <begin_vertex>', 'vec3 transformed = halmPos;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${halmDaten}\nuniform sampler2D uKarte;`)
+      .replace('#include <common>', `#include <common>\n${halmDaten}\nuniform sampler2D uKarte;${dorfwiese?' uniform sampler2D uHofkarte;':''}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = vHalmFarbe;' + (fernbild ? `
   ${fluss ? `vec2 uv = vec2(vHalmFarbe.x + (.008 + .984 * fract(vKartenUv.x)) * vHalmFarbe.y, vKartenUv.y);
   vec2 stetig = vec2(vKartenUv.x * .984 * vHalmFarbe.y, vKartenUv.y);
@@ -825,6 +829,12 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
   diffuseColor.rgb = vUntergrund * (1. + zeichnung * mix(.38,.22,vQ));
   diffuseColor.a = halme.a;` : wiesengras ? `
   vec4 halme = texture2D(uKarte, vKartenUv);
+  ${dorfwiese ? `vec2 du = dFdx(vTrieb.xy), dv = dFdy(vTrieb.xy);
+  if (vTrieb.z>0. && textureSize(uHofkarte,0).x>1) {
+    vec4 trieb = textureGrad(uHofkarte,vTrieb.xy,du,dv);
+    // Die vorhandene Wiesenkarte speichert vormultiplizierte Farbe.
+    halme = mix(halme,vec4(trieb.rgb*trieb.a*1.35,trieb.a),vTrieb.z);
+  }` : ''}
   diffuseColor.rgb *= halme.rgb / max(.002,halme.a);
   // Bodenlicht beeinflusst die Farbe lichter Grasfüße. Die fotografierte
   // Hell-Dunkel-Zeichnung bleibt auch zwischen benachbarten Blättern erhalten.

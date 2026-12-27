@@ -1,13 +1,15 @@
 /** D1635. Der Bergwiesenbestand der Werkstatt im Gelände von ort-0. */
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import { readFileSync } from 'node:fs';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ladeSpielwelt } from '../tools/spielwelt.js';
 import dorf from '../content/dorfheute.json';
 
 const welt = await ladeSpielwelt('oental', 'dorfheute=1');
 const { feld, boden } = welt;
 const { DORFWIESE, blockpflanzen, blockanteil, WIESENNETZE, dorfwiesenAnteil, dorfhalm, dorfsaum } = await import('../src/world/dorfwiese.js');
-const { hofnarbe, NARBENARTEN, torwegrand } = await import('../src/world/dorfwiese.js');
+const { hofnarbe, NARBENARTEN, torwegrand, scanwiese, SCANARTEN, KRAEUTER } = await import('../src/world/dorfwiese.js');
 const { sammleWiese, WINDRICHTUNG } = await import('../src/world/bergwiese.js');
 const { wiesennetz } = await import('../src/world/bergwiesenbau.js');
 const { baueGrasteppich } = await import('../src/world/grasteppich.js');
@@ -88,6 +90,21 @@ for (const art of ['rispe','wildeMoehre','klee'] as const) {
   nahzahl += zahl * nah.index!.count/3;
   fernzahl += zahl * fern.index!.count/3;
   assert.ok(fern.index!.count < nah.index!.count);
+  if (art === 'klee') {
+    for(const netz of [nah,fern]) {
+      const {position:p,color:c}=netz.attributes;
+      const rosa = Array.from({length:p.count},(_,j)=>j).filter(j=>c.getZ(j)>c.getY(j));
+      assert.ok(rosa.length>0);
+      // Sechs Köpfe je Stock, drei Blattkränze zu je drei bzw. sieben Blättern.
+      const schritt=rosa.length/6;
+      for(let j=0;j<rosa.length;j+=schritt) {
+        let d=0;
+        for(let a=j;a<j+schritt;a++) for(let b=j;b<a;b++)
+          d=Math.max(d,Math.hypot(p.getX(rosa[a])-p.getX(rosa[b]),p.getZ(rosa[a])-p.getZ(rosa[b])));
+        for(const klee of blatt.filter(p=>p.art===i)) assert.ok(d*klee.mass>=.01 && d*klee.mass<=.02);
+      }
+    }
+  }
   if (art === 'wildeMoehre') {
     nah.computeBoundingBox();
     assert.equal(nah.boundingBox!.min.y,0);
@@ -122,30 +139,91 @@ for (const [i,art] of NARBENARTEN.entries()) {
     assert.equal(y,ort.hoehe(x,z));
     if (art==='kies'||art==='falllaub') assert.ok(torwegrand(x,z)<dorf.muster.wiese.saumbreiteM);
   }
-  const { position:p, quer:q }=netz.attributes;
+  const p=netz.attributes.position;
   assert.ok(Array.from({length:p.count},(_,j)=>j)
     .some(j=>p.getX(j)===0 && p.getY(j)===0 && p.getZ(j)===0),art+' hat Bodenkontakt');
-  if (art==='kurzgras') {
-    // Je zwei Stützpunkte pro Bandquerschnitt. Die zwei Teilstrecken
-    // ergeben die Länge entlang des gebogenen Halms.
-    const wurzel=new T.Vector3(), mitte=new T.Vector3(), spitze=new T.Vector3();
-    let zahl=0;
-    for (let j=0;j<p.count;j++) if (q.getW(j)!==0 && p.getY(j)===0 && q.getW(j)<0) {
-      wurzel.fromBufferAttribute(p,j); mitte.fromBufferAttribute(p,j+2); spitze.fromBufferAttribute(p,j+4);
-      assert.equal(wurzel.length(),0);
-      const laenge=wurzel.distanceTo(mitte)+mitte.distanceTo(spitze);
-      for (const {mass} of gruppe) assert.ok(laenge*mass>=.04 && laenge*mass<=.12);
-      zahl++;
-    }
-    assert.equal(zahl,7);
-  }
   netz.dispose();
 }
 const kurz=gruen.filter(p=>p.art==='kurzgras').length, lang=gruen.filter(p=>p.art==='hochgras').length;
 for (const [i,n] of [kurz,gruen.length-kurz-lang,lang].entries())
   assert.ok(Math.abs(n/gruen.length-dorf.muster.wiese.anteile[i])<.03,'Mischung nach bewachsenen Zellen');
 console.log({dreiecke,kurz,kraut:gruen.length-kurz-lang,lang,streu:narbe.length-gruen.length});
+const pflanzen=scanwiese(ort,narbe);
+assert.deepEqual(pflanzen,scanwiese(ort));
+const {baueScanwiese}=await import('../src/scenes/Dorfgras.js');
+const glb=await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('public/material/dorf11/wiese.glb')).buffer,'');
+const wiese=baueScanwiese(pflanzen,glb.scene,[new T.Texture(),new T.Texture(),new T.Texture()],{value:0});
+let leicht=0;
+const halme:{x:number;z:number;r:number}[]=[];
+for(const p of pflanzen) {
+  assert.ok(!ort.belegt(p.x,p.z) && ort.wandabstand(p.x,p.z)>.15 && torwegrand(p.x,p.z)>0);
+  assert.equal(p.y,ort.hoehe(p.x,p.z));
+  assert.ok(p.mass>=.7 && p.mass<=1.3);
+}
+for (const art of SCANARTEN) {
+  const zellen=pflanzen.filter(p=>p.art===art).sort((a,b)=>Math.floor(a.x)-Math.floor(b.x) || a.z-b.z);
+  assert.ok(zellen.length>0);
+  let voll=0;
+  for (const fern of [false,true]) {
+    const n=wiese.gruppe.getObjectByName(art+(fern?'Fern':'')) as T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial>;
+    assert.equal(n.count,zellen.length);
+    assert.ok(n.receiveShadow && !n.castShadow && !n.material.transparent && n.material.alphaTest>0 && n.material.alphaToCoverage);
+    const stufe=n.count*n.geometry.index!.count/3;
+    if(fern) { assert.ok(stufe<voll); leicht+=stufe; } else { voll=stufe; dreiecke+=voll; }
+    const p=n.geometry.attributes.position;
+    assert.ok(Array.from({length:p.count},(_,j)=>j)
+      .some(j=>p.getX(j)===0 && p.getY(j)===0 && p.getZ(j)===0),art+' hat Bodenkontakt');
+    const m=new T.Matrix4(),v=new T.Vector3();
+    for (const [j,zelle] of zellen.entries()) {
+      n.getMatrixAt(j,m);
+      const wurzel=v.setFromMatrixPosition(m);
+      const grund=ort.hoehe(wurzel.x,wurzel.z);
+      assert.ok(wurzel.y<=grund && grund-wurzel.y<.003);
+      let h=0,r=0;
+      for(let i=0;i<p.count;i++) {
+        v.fromBufferAttribute(p,i).applyMatrix4(m);
+        h=Math.max(h,v.y-grund);
+        r=Math.max(r,Math.hypot(v.x-zelle.x,v.z-zelle.z));
+      }
+      const kraut=KRAEUTER.some(k=>k===art);
+      if(!fern && !kraut && !zelle.hoch) halme.push({x:zelle.x,z:zelle.z,r});
+      const [ab,bis]=zelle.hoch?[.16,.30]:kraut?[.02,.13]:[.05,.14];
+      assert.ok(h>=ab && h<=bis,art+' '+h);
+    }
+    const shader={...T.ShaderLib.standard,uniforms:{}};
+    n.material.onBeforeCompile(shader as never,{} as T.WebGLRenderer);
+    assert.ok(shader.vertexShader.includes('wind') && shader.fragmentShader.includes('fernanteil'));
+  }
+}
+// Überlappung der Wuchshüllen, ohne die zusätzlichen Grüngräser der beiden Kartenringe.
+const kern=halme.filter(p=>dorfwiesenAnteil(p.x,p.z)===1 && ort.wandabstand(p.x,p.z)>2);
+const kontakt=kern.filter(p=>halme.some(q=>q!==p && (p.x-q.x)**2+(p.z-q.z)**2 < (p.r+q.r)**2));
+console.log('Überlappende Wuchshüllen',kontakt.length,'von',kern.length);
+assert.ok(kern.length>1000 && kontakt.length>.95*kern.length);
+for(const art of KRAEUTER) {
+  const gruppe=pflanzen.filter(p=>p.art===art);
+  assert.ok(gruppe.length>=10);
+  assert.ok(gruppe.filter(p=>gruppe.some(q=>q!==p && (p.x-q.x)**2+(p.z-q.z)**2<.6**2)).length>.6*gruppe.length);
+}
+console.log('Scans einschließlich Streu',dreiecke,'vereinfacht ohne Streu',leicht,'Standorte',pflanzen.length);
 assert.ok(dreiecke<=100_000,'Zusatznetze vor Sichtauswahl');
+const kamera=new T.PerspectiveCamera(54,1.5,.1,150);
+kamera.position.set(696,63,-652);
+kamera.lookAt(696,59,-662);
+kamera.updateMatrixWorld();
+wiese.sichte(kamera);
+const stand=()=>wiese.gruppe.children.map(o=>(o as T.InstancedMesh).instanceMatrix.version);
+const versionen=stand();
+wiese.sichte(kamera);
+assert.deepEqual(stand(),versionen,'Kein neuer Upload im Stand');
+kamera.position.z+=23;
+kamera.updateMatrixWorld();
+wiese.sichte(kamera);
+assert.ok(wiese.gruppe.visible && wiese.gruppe.children.every(o=>!o.visible));
+kamera.position.z+=60;
+wiese.sichte(kamera);
+assert.ok(!wiese.gruppe.visible);
+wiese.entsorge();
 
 // Die Dichte und die Regelhöhe müssen im tatsächlichen Feld für die Graskarten ankommen.
 const ring = baueGrasteppich(feld,weg,1,12,undefined,0,1,undefined,undefined,false,false,saum,true);
@@ -168,6 +246,7 @@ assert.ok(data[kante+2] > .07 && data[kante+2] < data[tropfe+2] && data[tropfe+2
 assert.ok(shader.uniforms.uTon.value.image.data[kante+3] > .5, 'Trockenes Altgras am Haus');
 assert.equal(netz.material.aoMap,null);
 assert.ok(netz.receiveShadow && !netz.castShadow);
+assert.ok(shader.fragmentShader.includes('textureGrad(uHofkarte') && shader.vertexShader.includes('vTrieb = vec3'));
 assert.ok(shader.vertexShader.includes('dot(hofOrt, hofOrt)') && shader.vertexShader.includes('lichterHof'));
 assert.ok(shader.fragmentShader.includes('reflectedLight.indirectDiffuse *= mix(.92, 1., vDorfwiese)'));
 assert.ok(shader.fragmentShader.includes("streiflicht * vDorfwiese"));

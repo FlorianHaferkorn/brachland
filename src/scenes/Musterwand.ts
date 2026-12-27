@@ -3,10 +3,10 @@
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
 import { mulberry } from '../world/wandschaden.js';
-import { nagelbrett, type Musterbau, type Punkt } from './Musterbau.js';
+import { nagelbrett, type Musterbau, type Punkt, type Vorrat } from './Musterbau.js';
 
 import { ausbruch, schutt, aufbau, LAGE, type Feld, type Flaeche } from '../world/putzbruch.js';
-import { putzkarte, putzrelief } from './Putzrelief.js';
+import { putzfotos, putzmaterial, putzrelief } from './Putzrelief.js';
 
 const tiefe = 9.5777403, halb = 6.07648344, schub = -.00267266;
 const bank = 1.03, sturz = 2.18, sockel = .53;
@@ -47,14 +47,13 @@ function fensterglas(kronen:T.Texture) {
   return glas;
 }
 
-export function musterwand(b: Musterbau) {
+export function musterwand(b: Musterbau,vorrat:Vorrat) {
   const glas=fensterglas(b.kronen);
   const schatten:number[]=[];
   const zufall = mulberry(daten.muster.saat);
-  const putz=b.material('putz').clone(), kern=b.material('unterputz'), karte=putzkarte();
-  putz.vertexColors=true;
-  // Das montierte Material ist ein Klon. Die Karte mit der gemeinsam genutzten Putztextur freigeben.
-  putz.map!.addEventListener('dispose',()=>karte.dispose());
+  const bilder=putzfotos.map(p=>vorrat.bilder.get(p)!);
+  const putz=putzmaterial(bilder);
+  putz.userData.aussenputz=true;
   // Näherung für diffuses Tageslicht von der offenen Hofseite. Nur der
   // Außenputz der Torwand erhält mehr Himmelslicht. Direktlicht und
   // Schattentest, Verdeckung an der Traufe und Materialkarten bleiben.
@@ -62,7 +61,7 @@ export function musterwand(b: Musterbau) {
     const m=putz;
     m.customProgramCacheKey=()=>'hofhimmel-1684';
     m.onBeforeCompile=sh=>{
-      putzrelief(sh,karte,kern.map!);
+      putzrelief(sh,bilder);
       sh.uniforms.uHofhimmel={value:daten.muster.himmelsanteil};
       sh.vertexShader='varying float vHofwand;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vHofwand = step(-.04,position.z) * step(.5,normal.z);`);
@@ -165,26 +164,17 @@ export function musterwand(b: Musterbau) {
         ton*=.98-.36*nass;
         return [ton*(1-.29*algen),ton*.97,ton*(.97-.32*algen)];
       }
-      if(lage===LAGE.sand) return [ton*1.17,ton*1.10,ton*.99];
-      return [ton*1.15,ton*(1.04-.14*feuchte),ton*(.90-.32*feuchte)];
+      if(lage!==LAGE.kalk && lage!==LAGE.riss) return [ton,ton,ton];
+      return [ton*1.04,ton*(1-.14*feuchte),ton*(.99-.32*feuchte)];
     };
-    // Durchgehende Meter-UVs, auf der Wand großräumig verschoben.
+    // Die UVs legen den Tangentenraum fest. Beide Scans lesen Wandmeter.
     function haut(name:string, art:number) {
       const stufen:number[]=[], meter=3.2;
       const pos:number[]=[], uv:number[]=[], rgb:number[]=[];
       const ecke=([x,y,z]:Punkt,licht:number,lage=art,abstand=0)=>{
         stufen.push(x,y,lage,abstand);
         pos.push(...p(x,y,z));
-        // An der Bruchkante wären die langen, schmalen Dreiecke bei
-        // nichtlinearer Verschiebung teils gespiegelt. Im Ausschnitt bleibt
-        // die Projektion eben, der Versatz wächst erst außerhalb auf 100 %.
-        let maske=1;
-        if(art===LAGE.kalk || art===LAGE.riss) for(const [l,r,lo,hi] of schaden) {
-          const abstand=Math.hypot(Math.max(l-x,0,x-r),Math.max(lo-y,0,y-hi));
-          maske=Math.min(maske,T.MathUtils.smoothstep(abstand,0,1.1));
-        }
-        uv.push(x/meter+seite*.66+maske*.075*sin(y*.94+x*1.6),
-          y/meter+seite*.19+maske*.071*sin(x*1.34-y*.7));
+        uv.push(x/meter,y/meter);
         const [r,g,b]=grauwert(x,y,lage); rgb.push(r*licht,g*licht,b*licht);
       };
       return {
@@ -245,8 +235,8 @@ export function musterwand(b: Musterbau) {
     for(const [nr,feld] of schaden.entries()) {
       const [l,r,lo,hi]=feld;
       const saat=daten.muster.saat+seite*389+nr;
-      const teil=ausbruch(feld,saat,vorn && (nr===5 || nr===1 || nr===6),
-        Math.round(21+18*(r-l+hi-lo)));
+      const teil=ausbruch(feld,saat,vorn && nr===1,
+        Math.round(21+18*(r-l+hi-lo)),vorrat.putzhoehen);
       const ueber=xs.filter(x=>x>=l-1e-8&&x<=r+1e-8), hoch=ys.filter(y=>y>lo&&y<hi);
       const rand=[...ueber.map(x=>new T.Vector2(x,lo)),...hoch.map(y=>new T.Vector2(r,y)),
         ...ueber.reverse().map(x=>new T.Vector2(x,hi)),...hoch.reverse().map(y=>new T.Vector2(l,y))];
@@ -280,8 +270,8 @@ export function musterwand(b: Musterbau) {
     }
     wand.fertig();bruch.fertig();grund.fertig();hohl.fertig();
     if(vorn) {
-      balken('Sturz',0,2.365,-.115,[2.91,.17,.27],b.material('beton','#e1d6c6'),.011);
-      for(const s of [-1,1]) balken('Torlaibung',s*1.347,1.14,-.120,[.094,2.28,.254],b.material('unterputz','#ccc0b0'));
+      balken('Sturz',0,2.365,-.115,[2.91,.17,.27],putz,.011);
+      for(const s of [-1,1]) balken('Torlaibung',s*1.347,1.14,-.120,[.094,2.28,.254],putz);
     }
     // Risse setzen an der Ecke an und laufen mit abnehmender Breite aus.
     const verzweigung=mulberry(daten.muster.saat+seite+67);
@@ -305,7 +295,20 @@ export function musterwand(b: Musterbau) {
     }
     if(vorn) {
       riss(-1.45,2.445,-.246,.58,.006);
-      riss(1.45,2.445,.27,1.12,.011);
+      // Hauptspalt rechts am Tor. Höhen bis zur Traufe über dieselbe
+      // Knotenfolge verteilen, damit keine Stufe am Anschluss bleibt.
+      const spalt=mulberry(daten.muster.saat+91);
+      let x=1.45,y=2.45;
+      const aeste:Punkt[]=[];
+      for(let i=1;i<=38;i++) {
+        const v=i/38,u=(i-1)/38;
+        const xx=x+.011+(spalt()-.5)*.064,yy=2.45+(4.134-2.45)*v;
+        risse.spalt([x-.018,y,.0008],[x+.018,y,.0008],[xx-.018,yy,.0008],[xx+.018,yy,.0008],
+          .004-.0025*u,.004-.0025*v);
+        if(i===11 || i===24) aeste.push([xx,yy,i===11?.27:-.17]);
+        x=xx;y=yy;
+      }
+      for(const [x,y,dx] of aeste) riss(x,y,dx,.36,.004,false);
       riss(-4.05-a,sturz,-.30,.72,.005);
       riss(4.05+a,sturz,.41,1.10,.009);
       riss(-2.05-a,sturz,-.17,.56,.006);
@@ -316,7 +319,7 @@ export function musterwand(b: Musterbau) {
       const k=(name:string,x:number,y:number,z:number,mass:Punkt,m:T.MeshStandardMaterial|string,f=.005,r=0)=>balken(name,x+u,y,z,mass,m,f,r);
       const mitte=(bank+sturz)/2,hoehe=sturz-bank;
       const rand='#a29176', gummi='#342e25';
-      const laibung=b.material('unterputz','#e1d8c6');
+      const laibung=putz;
       for(const s of [-1,1]) {
         k('Laibung',s*(a+.028),mitte,-.142,[.056,hoehe,.298],laibung);
         k('Sturzflanke',0,mitte+s*(hoehe/2+.022),-.142,[a*2+.10,.044,.298],laibung);

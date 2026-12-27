@@ -1,4 +1,6 @@
 /** D1635 · CPU-Probe der Halle. Tatsächliche WebP-Kanäle, keine GPU- oder Bildmessung. */
+import { KALK_M, ALT_M, mischung } from '../src/world/putzbruch.js';
+import { unterputzTon } from '../src/scenes/Putzrelief.js';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import * as T from 'three';
@@ -26,9 +28,13 @@ async function wandprobe() {
   const {geo,mat}=teile.find(t=>t.name==='Oberputz')!;
   assert.ok(mat.vertexColors && mat.emissive.getHex()===0);
   assert.equal(mat.map!.colorSpace,T.SRGBColorSpace);
-  assert.equal(mat.aoMap!.colorSpace,T.NoColorSpace);
-  assert.ok(mat.aoMap===mat.metalnessMap && mat.aoMap===mat.roughnessMap);
-  const bild=await karte(mat.map!),arm=await karte(mat.aoMap!);
+  const shader={...T.ShaderLib.standard,uniforms:{}} as Parameters<typeof mat.onBeforeCompile>[0];
+  mat.onBeforeCompile(shader,{} as T.WebGLRenderer);
+  const {uSchollen,uAlt,uAltHvr}=shader.uniforms;
+  for(const t of [uSchollen.value,uAltHvr.value]) assert.equal(t.colorSpace,T.NoColorSpace);
+  assert.equal(mat.metalness,0);
+  assert.ok(shader.fragmentShader.includes('roughnessFactor=relief.b') && shader.fragmentShader.includes('mix(1.,relief.g'));
+  const [bild,alt,hvr,hvrAlt]=await Promise.all([mat.map!,uAlt.value,uSchollen.value,uAltHvr.value].map(karte));
   const flaeche=new T.Mesh(geo,mat);
   const strahl=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));
   const albedo=[0,0,0], diffus=[0,0,0];
@@ -40,14 +46,16 @@ async function wandprobe() {
     const {a,b,c}=punkt.face;
     const {x,y,z}=punkt.barycoord;
     const pixel=(v:number)=>Math.floor(512*(v-Math.floor(v)));
-    const k=3*(pixel(punkt.uv.x)+512*pixel(1-punkt.uv.y));
-    const ao=1+mat.aoMapIntensity*(arm[k]/255-1);
-    const lack=1-mat.metalness*arm[k+2]/255;
+    const {x:u,y:v}=punkt.point;
+    const k=3*(pixel(u/KALK_M)+512*pixel(1-v/KALK_M));
+    const l=3*(pixel(u/ALT_M+.37)+512*pixel(1-v/ALT_M-.61));
+    const f=mischung(u,v);
+    const ao=1+dorf.muster.verdeckung.putz*(((1-f)*hvr[k+1]+f*hvrAlt[l+1])/255-1);
     for(let kanal=0;kanal<3;kanal++){
       const wert=(i:number)=>geo.attributes.color.getComponent(i,kanal);
-      const farbe=mat.color.toArray()[kanal]*linear[bild[k+kanal]]*(x*wert(a)+y*wert(b)+z*wert(c));
+      const farbe=mat.color.toArray()[kanal]*((1-f)*linear[bild[k+kanal]]+f*linear[alt[l+kanal]])*(x*wert(a)+y*wert(b)+z*wert(c));
       albedo[kanal]+=farbe;
-      diffus[kanal]+=farbe*ao*lack;
+      diffus[kanal]+=farbe*ao;
     }
     n++;
   }
@@ -89,7 +97,7 @@ haus.traverse(o=>{
   hofputz.push(...namen);
 });
 // Seit Runde 10 gehören Schollen, Schutt, Sockelspritzer und Unterschnitt derselben Wand dazu.
-assert.deepEqual(hofputz.sort(),['Bruchkante','Oberputz','Putzscholle','Putzschutt','Spritzwasser','Sturzriss','Unterschnitt']);
+assert.deepEqual(hofputz.sort(),['Bruchkante','Laibung','Oberputz','Putzscholle','Putzschutt','Spritzwasser','Sturz','Sturzflanke','Sturzriss','Torlaibung','Unterschnitt']);
 const {albedo,diffus}=await wandprobe();
 console.log('Putz linear',runde(albedo),'Y',hell(albedo).toFixed(4),'diffus mit ARM',runde(diffus));
 assert.ok(hell(albedo)>=.5 && hell(albedo)<=.7,'Kalkputz außerhalb der Vorgabe');
@@ -129,9 +137,22 @@ for(const [name,minimum] of Object.entries({Torlamellen:.32,Spritzwasser:.2,Bruc
     assert.ok(lack.fragmentShader.includes('mix(holz, vec3(.68,.65,.59), '+deckkraft.toFixed(3)+')'));
   }
   assert.ok(hell(mittel)>minimum && m.emissive.getHex()===0,name);
-  // Übergangsweise 1,25 an der Bruchkante: Runde 10 nimmt den warmen Sandputz (gemessen 1,22). Runde 11 stellt mit dem grauen Unterputz 1,17 wieder her.
-  const grenze=({Torlamellen:1.17,Bruchkante:1.25} as Record<string,number>)[name];
+  const grenze=({Torlamellen:1.17,Bruchkante:1.17} as Record<string,number>)[name];
   if(grenze) assert.ok(Math.max(...mittel)<grenze*Math.min(...mittel),name);
+  if(name==='Bruchkante') {
+    // Nach der Grauumwandlung legen nur der Unterputzton und die
+    // Eckfarben den Farbstich der freigelegten Sandschicht fest.
+    const sh={...T.ShaderLib.standard,uniforms:{}} as Parameters<typeof m.onBeforeCompile>[0];
+    m.onBeforeCompile(sh,{} as T.WebGLRenderer);
+    assert.ok(sh.fragmentShader.includes('vec3('+unterputzTon.join(',')+')*grau'));
+    for(const teil of teile.filter(t=>t.name===name)) {
+      const {putz,color}=teil.geo.attributes;
+      for(let j=0;j<putz.count;j++) if(putz.getZ(j)===2) {
+        const rgb=unterputzTon.map((f,k)=>f*color.getComponent(j,k));
+        assert.ok(Math.max(...rgb)<grenze*Math.min(...rgb),'Farbstich am Unterputz');
+      }
+    }
+  }
 }
 
 // Die Wetterseite hat unten geringere Rückstrahlung als am trockenen Absatz.

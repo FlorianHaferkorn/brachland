@@ -3,7 +3,7 @@
 import dorf from '../../content/dorfheute.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
 import { DORFHEUTE_AN } from './dorfheute.js';
-import { BERGWIESE_AN } from './echt.js';
+import { BERGWIESE_AN, GRASFERN_AN, GRASFLUSS_AN } from './echt.js';
 import type { Krautstandort } from './hofkraut.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 import { WINDRICHTUNG, WIESENARTEN, wuchszug, type Wiesenart } from './bergwiese.js';
@@ -53,7 +53,11 @@ export function dorfwiesenAnteil(x: number, z: number): number {
   return hof ? hof * weich(torwegrand(x,z) / saumbreiteM) : blockanteil(x,z);
 }
 
-export const NARBENARTEN = ['kurzgras','wegerich','loewenzahn','erdbeere','kleeblatt','hochgras','kies','falllaub'] as const;
+export const NARBENARTEN = ['kies','falllaub'] as const;
+export const KRAEUTER = ['scharbock','loewenzahn','sauerampfer','kraut'] as const;
+export const SCANARTEN = ['bermuda','mittel1','mittel2',...KRAEUTER] as const;
+export type Scanart = typeof SCANARTEN[number];
+type Zelle = Narbenart | typeof KRAEUTER[number] | 'kurzgras' | 'hochgras';
 export type Narbenart = typeof NARBENARTEN[number];
 
 /** Eine Mischungsprobe ist eine bewachsene Zelle, kein Einzelblatt.
@@ -62,7 +66,7 @@ export type Narbenart = typeof NARBENARTEN[number];
 export function hofnarbe(ort: Krautstandort) {
   const { narbenrasterM: schritt, anteile: [gras,kraut] } = dorf.muster.wiese;
   const w = mulberry(dorf.muster.saat + 1635);
-  const bestand: { x:number; y:number; z:number; dreh:number; art:Narbenart; mass:number }[] = [];
+  const bestand: { x:number; y:number; z:number; dreh:number; art:Zelle; mass:number }[] = [];
   const nx = Math.ceil(radienM[0]/schritt), nz = Math.ceil(radienM[1]/schritt);
   for (let i=-nx; i<nx; i++) for (let j=-nz; j<nz; j++) {
     const x = mitte[0] + (i+w())*schritt, z = mitte[1] + (j+w())*schritt;
@@ -71,7 +75,7 @@ export function hofnarbe(ort: Krautstandort) {
     if (!anteil || ort.biom(x,z)!=='siedlung' || ort.belegt(x,z)) continue;
     const frei = dorfsaum(ort.wandabstand(x,z), .5);
     if (!frei) continue;
-    let art: Narbenart;
+    let art: Zelle;
     if (los >= anteil*frei) {
       if (torwegrand(x,z) > saumbreiteM || artlos > .42) continue;
       art = wahl < .6 ? 'kies' : 'falllaub';
@@ -79,7 +83,7 @@ export function hofnarbe(ort: Krautstandort) {
       // Kleine Herden je Art, mit zufälliger Einmischung an ihren Rändern.
       const gruppe = wertrauschen(x*.83,z*.83,1635);
       art = wahl < gras ? 'kurzgras' : wahl >= gras+kraut ? 'hochgras' :
-        NARBENARTEN[1+Math.floor(4*((2*gruppe + artlos*.41)%1))];
+        KRAEUTER[Math.min(3,Math.floor(4*weich((gruppe-.12)*1.12 + (artlos-.5)*.24)))];
     }
     bestand.push({ x,y:ort.hoehe(x,z),z,dreh,art,mass });
   }
@@ -120,15 +124,54 @@ export const DORFWIESEN_RAND_GLSL = DORFWIESE_AN ? `
   float werkstatt = 1. - smoothstep(.44, 1., dot(hofOrt, hofOrt));
   vDorfwiese = max(werkstatt, 1. - smoothstep(.44, 1., dot(blockOrt, blockOrt)));` : '';
 
-/** Kurze Blätter auf der gesamten Breite der beiden Nahgitter. Die
- * Blattkarte stellt viele nebeneinander wurzelnde Triebe dar. */
+// Hinter dem leichten Netz übernehmen die vorhandenen Wiesenringe.
+// Beim Abschalten beider Fernverfahren übernimmt der Mittelring früher.
+const scan = dorf.muster.wiese.scan;
+export const SCAN_AUSLAUF = GRASFLUSS_AN || GRASFERN_AN ? scan.auslaufM : [14,17];
 export const HOFNARBE_GLSL = DORFWIESE_AN ? `
-  float narbeHof = werkstatt * (1. - smoothstep(9., 16., distance(ort, cameraPosition.xz)));
+  float narbeHof = werkstatt * (1. - smoothstep(${SCAN_AUSLAUF.map(n=>n.toFixed(2)).join(',')}, distance(vec3(ort.x,boden.r,ort.y), cameraPosition)));
   if (narbeHof > 0.) {
+    // Schlanke grüne Triebe zwischen den Scans. Die alten breiten,
+    // niedrig gezogenen Karten lagen wie Stängel auf dem Boden.
     float kurz = mix(${dorf.muster.wiese.kurzhalmM.join(',')}, .34*h4 + .66*h5);
     hoehe = mix(hoehe, kurz * da * freiesUfer, narbeHof);
-    breite = mix(breite, (.21 + .085*h2) * da * freiesUfer, narbeHof);
+    breite = mix(breite, kurz * (.55 + .17*h2) * da * freiesUfer, narbeHof);
   }` : '';
+
+/** Getrennte Raster für die geschlossene Narbe und die Artengruppen.
+ * Der Standort prüft auch die Zwischenräume unter einer Rosette.
+ * Gestaffelte Reihen mit leichtem Versatz, alle Maße in m. */
+export function scanwiese(ort: Krautstandort, zellen = hofnarbe(ort)) {
+  const w = mulberry(dorf.muster.saat + 11);
+  const bestand: { x:number; y:number; z:number; art:Scanart; hoch:boolean; mass:number;
+    dreh:number; neigung:number; hoehe:number; stroh:number }[] = [];
+  function pflanze(x:number,z:number,art:Scanart,hoch=false) {
+    const mass = scan.mass[0] + w() * (scan.mass[1]-scan.mass[0]);
+    const gras = art==='bermuda' || art==='mittel1' || art==='mittel2';
+    const [von,bis] = hoch ? scan.horstM : gras ? dorf.muster.wiese.kurzhalmM : scan.krautM;
+    const hoehe = art==='loewenzahn' ? .04*mass :
+      hoch || !gras ? von + (bis-von)*w() :
+      Math.max(von+.012, Math.min(bis-.006,(.085+.018*w()) * mass));
+    const stroh = gras ? .12*w() + .55*lagergras(x,z,1)*w() : .05*w();
+    bestand.push({x,y:ort.hoehe(x,z),z,art,hoch,mass,hoehe,stroh,
+      dreh:w()*Math.PI*2,neigung:(w()-.5)*(gras?.30:.12)});
+  }
+  const r = scan.rasterM, nx = Math.ceil(radienM[0]/r), nz = Math.ceil(radienM[1]/r);
+  for (let i=-nx;i<nx;i++) for (let j=-nz;j<nz;j++) {
+    const x=mitte[0]+(i+.25+.5*(j&1)+.46*(w()-.5))*r;
+    const z=mitte[1]+(j+.5+.46*(w()-.5))*r;
+    const anteil=dorfwiesenAnteil(x,z);
+    if (!anteil || w()>=anteil*dorfsaum(ort.wandabstand(x,z),.5) ||
+        ort.biom(x,z)!=='siedlung' || ort.belegt(x,z)) continue;
+    const los=w();
+    pflanze(x,z,los<.045?'mittel1':los<.09?'mittel2':'bermuda');
+  }
+  for(const {x,z,art} of zellen) {
+    if (art==='hochgras') pflanze(x,z,w()<.5?'mittel1':'mittel2',true);
+    else if (art!=='kurzgras' && art!=='kies' && art!=='falllaub') pflanze(x,z,art);
+  }
+  return bestand;
+}
 
 /** Die Dolde ist auf die beiden Wiesen am Hof und Block beschränkt. Die Artenwahl im übrigen Tal bleibt gleich. */
 export const WIESENNETZE: readonly Wiesenart[] = DORFWIESE_AN ? [...WIESENARTEN, 'wildeMoehre'] : WIESENARTEN;

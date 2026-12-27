@@ -1,3 +1,4 @@
+import { putzfotos } from './Putzrelief.js';
 import dorf from '../../content/dorfheute.json';
 import { mulberry } from '../world/wandschaden.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -27,8 +28,10 @@ export interface Musterbau {
 export const karten = (art:Belag) => art==='holz' ? ['/material/dorf-holz.webp'] :
   ['Diffuse','nor_gl','arm'].map(k=>`/material/dorf-1684-${dorf.muster.fotos[art]}-${k}.webp`);
 const krone='/material/baum-buche-0-fern-farbe.webp';
-export const bildpfade = [...Object.keys(dorf.muster.fotos),'holz'].flatMap(a=>karten(a as Belag)).concat(krone);
-export interface Vorrat { bilder:Map<string,THREE.Texture>; modelle:THREE.Group }
+// Der alte Unterputz bleibt als Archiv und Feuchtekarte am Block.
+export const bildpfade = [...Object.keys(dorf.muster.fotos),'holz'].filter(a=>a!=='unterputz')
+  .flatMap(a=>karten(a as Belag)).concat(krone,putzfotos);
+export interface Vorrat { putzhoehen:Uint8Array; bilder:Map<string,THREE.Texture>; modelle:THREE.Group }
 
 /** Abgesplittertes Stirnholz. Setzung: Ausrisse bis 38 mm längs der
  * Faser, bis 6 mm Versatz zwischen Vorder- und Rückseite. Die beiden
@@ -216,7 +219,7 @@ export function werkzeug(vorrat:Vorrat,boden:Musterbau['boden']) {
     },
     brett(name,mitte,mass,material,fase=0,drehung=[0,0,0]){
       const holz=typeof material!=='string' && material.map===vorrat.bilder.get(karten('holz')[0]);
-      const geo=form([mass,fase,holz].join(),()=>{
+      let geo=form([mass,fase,holz].join(),()=>{
         if(fase>0) return faseBauen(mass,fase,holz);
         const g=new THREE.BoxGeometry(...mass);
         if(holz) {
@@ -225,6 +228,22 @@ export function werkzeug(vorrat:Vorrat,boden:Musterbau['boden']) {
         }
         return g;
       });
+      // Profilierter Außenputz. Vorn läuft die Projektion der Wand
+      // durch, auf den Rücksprüngen wird sie um die Kante abgewickelt.
+      if(typeof material!=='string' && material.userData.aussenputz) {
+        geo=geo.clone();
+        const {position,normal,uv}=geo.attributes,stufen:number[]=[];
+        const u=mitte[0]*Math.cos(drehung[1])-mitte[2]*Math.sin(drehung[1]);
+        for(let i=0;i<position.count;i++) {
+          const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+          const nx=normal.getX(i),ny=normal.getY(i);
+          const s=u+x-(Math.abs(nx)>.7?z*Math.sign(nx):0);
+          const t=mitte[1]+y-(Math.abs(ny)>.7?z*Math.sign(ny):0);
+          uv.setXY(i,s,t);
+          stufen.push(s,t,0,1);
+        }
+        geo.setAttribute('putz',new THREE.Float32BufferAttribute(stufen,4));
+      }
       b.teil(name,geo,material,new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...drehung)).setPosition(...mitte));
     },
     stab(name,a,ende,radius,material,segmente=6){

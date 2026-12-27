@@ -409,7 +409,9 @@ owns: *.test.ts
 | `dorfmuster.test.ts` | D1621 · Ortsprobe mit Torwand 1684, Wohnblock 1709, Glasbruch, Dachtrieben, Laubverdeckung, Putzschichten, Schutt, Kameraschwenk und Teilupdates der Instanzpuffer. |
 | `dorfheute.test.ts` | D1621–D1635 · Bauzeit, Pflege, Daten und Türen aller generierten Häuser des Œntals mit und ohne Schalter. |
 | `dorfstrasse.test.ts` | Schollen, Fahrspur, begehbare Flächen, Zusammenhalt des Rostgerippes und Bodenauflage der vier Felgen. |
-| `dorfwiese.test.ts` | D1635 · Lokale Bergwiese mit Halm- und Blütenmaßen, Artenanteilen, Lagergras, freier Zugang am Werkstatthof und Nesselherden am Wohnblock. |
+| `dorfboden.test.ts` | D1635 · Hofmaske und Bodenkarten im Geländematerial, Schalter und Bildabrufe. |
+| `dorfscans.test.ts` | D1635 · Dateigröße, Kanäle der Putzhöhen, Deckung je Bildstufe, Wurzelanschluss und ausbleibende Abrufe ohne Schalter. |
+| `dorfwiese.test.ts` | D1635 · Größen, Bodenanschluss, Überlappung, Gruppen, Torweg, Sichtauswahl und Kosten der Hofwiese sowie Nesselherden am Wohnblock. |
 | `dorfwuchs.test.ts` | Triebe und Blätter mit Halt, Öffnungen und Wuchshöhe. |
 | `dorfzubehoer.test.ts` | Auflage, Neigung und Freihaltung an Dach und Boden. |
 | `hauskacheln.test.ts` | D1500 · Haus- und Gartenkacheln beider Regionen im gemeinsamen Zeichenpuffer, Attribute und Wandfläche je Haus mit und ohne Hauszugang, Modellhof gesondert. |

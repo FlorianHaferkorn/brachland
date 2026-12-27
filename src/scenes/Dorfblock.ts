@@ -2,7 +2,7 @@
  * ein Netz, Zweige, Blattbüschel und Straucharten eigene Instanzen. Der Rohbau bleibt im Hauspuffer. */
 import * as T from 'three';
 import { blockputz } from './Blockputz.js';
-import { putzkarte, putzrelief } from './Putzrelief.js';
+import { ladePutzhoehen, putzfotos, putzmaterial, putzrelief } from './Putzrelief.js';
 import daten from '../../content/dorfheute.json';
 import { blendeFerne } from './Dorfpfannen.js';
 import { ladeBild } from '../world/bildspeicher.js';
@@ -49,19 +49,17 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
   // Den geschlossenen, mattgrauen Grundkörper auch bei fehlender Karte
   // beibehalten. Erst mit vollständigem Satz auf den Fotoauftrag gehen.
   const bereit={value:false};
-  const normalScale=new T.Vector2(0,0);
   const dachBereit={value:false};
   let geladen=0, dachGeladen=0;
+  const fertig=()=>{bereit.value=++geladen===putzfotos.length+1;};
+  const bilder=putzfotos.map(p=>ladeBild(p,fertig));
   const karte=(name:string,art='Diffuse')=>{
     const t=ladeBild(`/material/dorf-1684-${name}-${art}.webp`,()=>{
       if(name===fotos.pfanne) {
         dachBereit.value=++dachGeladen===2;
         return;
       }
-      if(++geladen===3) {
-        bereit.value=true;
-        normalScale.setScalar(.65);
-      }
+      fertig();
     });
     t.wrapS=t.wrapT=T.RepeatWrapping;
     if(art==='Diffuse') {
@@ -70,13 +68,9 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
     }
     return t;
   };
-  const kern=karte(fotos.unterputz), relief=karte(fotos.putz,'nor_gl');
+  const kern=karte(fotos.unterputz);
   const pfanne=karte(fotos.pfanne), wulst=karte(fotos.pfanne,'nor_gl');
-  const putz=new T.MeshStandardMaterial({map:karte(fotos.putz), normalMap:relief,
-    roughness:.92});
-  const reliefkarte=putzkarte();
-  putz.addEventListener('dispose',()=>reliefkarte.dispose());
-  putz.normalScale=normalScale;
+  const putz=putzmaterial(bilder,true);
   putz.customProgramCacheKey=()=>'block-1709';
   putz.onBeforeCompile=sh=>{
     sh.uniforms.uLaub={value:schatten.feld};
@@ -90,13 +84,14 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
     // 16 Spalten und 13 Reihen im Foto, Maße wie in Musterdach.
     const mass=daten.pfanne;
     sh.uniforms.uDeckmass={value:new T.Vector2(16*mass.breiteM,13*mass.schrittM)};
-    sh.vertexShader=`attribute float nass; varying float vNass, vDach; uniform vec2 uDeckmass;
+    sh.vertexShader=`attribute vec3 laibung; attribute float nass; varying float vNass, vDach; uniform vec2 uDeckmass;
       uniform vec3 uLaubStart, uLaubMass; varying vec3 vLaub;
     `+sh.vertexShader.replace(
       '#include <uv_vertex>', `#include <uv_vertex>
       vLaub=(position+.12*normal-uLaubStart)/uLaubMass;
       vNass=nass; vDach=1.-step(-.5,putz.z);
-      vNormalMapUv/=vDach>.5 ? uDeckmass : vec2(3.2);`);
+      vNormalMapUv/=vDach>.5 ? uDeckmass : vec2(3.2);`).replace('#include <project_vertex>',`#include <project_vertex>
+      if(dot(cameraPosition.xz,laibung.xy)<laibung.z) gl_Position=vec4(2.,2.,2.,1.);`);
     sh.fragmentShader=`uniform bool uPutzBereit, uDachBereit;
       uniform highp sampler3D uLaub; varying vec3 vLaub;
       uniform sampler2D uUnterputz, uPfanne, uWulst;
@@ -111,23 +106,20 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
         vec3 alt=mix(ziegel*vec3(.76,.70,.61),vec3(.063,.076,.022),moos*falz);
         diffuseColor.rgb*=uDachBereit ? alt : vec3(.105,.081,.064);
       } else {
-      // Dieselben 3,2 und 2,1 m wie an der Halle. Das Wasser läuft an
-      // einzelnen Lecks unter der Traufe und unter den Bankenden ab.
+      // Ablauf an Trauflecks und unter den Bankenden.
       vec2 p=vMapUv+verschiebung;
       vec2 ablauf=vec2(p.x*1.7+.036*sin(p.y*6.),p.y*.28);
-      vec3 anstrich=texture2D(map,p/3.2).rgb;
       float spur=texture2D(uUnterputz,ablauf).g;
       float wolke=.5+.24*sin(.91*p.x+.58*p.y)+.24*cos(1.38*p.x-.81*p.y);
       float feuchte=clamp(vNass*(.62+1.35*spur)+.14*wolke,0.,1.);
 
-      anstrich=mix(anstrich,texture2D(map,p/3.2+vec2(.45,.23)).rgb,wolke);
-      vec3 grund=anstrich*vec3(.63,.59,.51)*vPutz.w;
+      vec3 grund=vec3(.63,.59,.51)*vPutz.w;
       diffuseColor.rgb*=uPutzBereit ? grund*(1.-.44*feuchte-.16*wolke) : vec3(.24,.205,.165);
       }
     `).replace('#include <aomap_fragment>',`#include <aomap_fragment>
       reflectedLight.indirectDiffuse*=1.-.56*texture(uLaub,vLaub).r*(1.-smoothstep(78.,100.,length(vViewPosition)));
     `);
-    putzrelief(sh,reliefkarte,kern,true);
+    putzrelief(sh,bilder,true);
     sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`
       vec3 profil=texture2D(uWulst,vNormalMapUv).xyz*2.-1.;
       if(uDachBereit) normal=normalize(tbn*profil);
@@ -214,19 +206,27 @@ function gebuesch(haut:Blockhaut,art:'hasel'|'hartriegel') {
   return netz;
 }
 
-export function baueBlockhaut(haut:Blockhaut,licht:Licht) {
-  const g=blockputz(haut);
+export function baueBlockhaut(haut:Blockhaut,licht:Licht,hoehen?:Uint8Array) {
+  const g=blockputz(haut,hoehen);
   const laub=ranknetz(haut,licht,true), holz=ranknetz(haut,licht,false);
   const schatten=laubschatten(g,laub);
   const {putz,kern,pfanne,wulst}=kalkputz(schatten);
   const wand=new T.Mesh(g,licht(putz));
   const hasel=gebuesch(haut,'hasel'), hartriegel=gebuesch(haut,'hartriegel');
   wand.castShadow=wand.receiveShadow=true;
+  let aktiv=true;
+  // Bis zum Eintreffen der CPU-Höhen bleiben die Wandfelder geschlossen.
+  if(!hoehen) void ladePutzhoehen().then(daten=>{
+    if(!aktiv) return;
+    wand.geometry=blockputz(haut,daten);
+    g.dispose();
+  }).catch(fehler=>console.warn('Block bleibt ohne Putzausbrüche',fehler));
   const gruppe=new T.Group().add(wand,laub,holz,hasel,hartriegel);
   return {gruppe,haut,abstand(d:number) {
     // Nach dem Ausblenden des Laubs auch die Instanzarbeit sparen.
     laub.visible=holz.visible=d<106;
   },freigeben() {
+    aktiv=false;
     gruppe.removeFromParent();
     // Die Strauchformen und ihr Windmaterial gehören dem geteilten Bestand.
     for(const netz of [laub,holz,hasel,hartriegel]) netz.dispose();

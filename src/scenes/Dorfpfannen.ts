@@ -43,7 +43,7 @@ export function blendeFerne(material:THREE.MeshStandardMaterial,von:number,bis:n
 /** Nur am Werkstatthof und nur für Netze ohne Schattenwurf.
  * Je 16 benachbarte Teile konservativ testen. Die Kapazitätsentscheidung
  * für ganze Häuser und die Reihenfolge der Instanzen bleiben erhalten. */
-export function hofauswahl(netz:THREE.InstancedMesh,weite:number) {
+export function hofauswahl(netz:THREE.InstancedMesh,weite:number,innen=0) {
   const block=16, voll=netz.instanceMatrix.count;
   const matrizen=new Float32Array(voll*16),farben=new Float32Array(voll*3);
   const grenzen=Array.from({length:Math.ceil(voll/block)},()=>new THREE.Box3());
@@ -87,7 +87,12 @@ export function hofauswahl(netz:THREE.InstancedMesh,weite:number) {
     for(let i=0;i<anzahl;i+=block) {
       const j=i/block, box=grenzen[j];
       // Jenseits der Ausblendung verwirft der Shader das ganze Teil.
-      const an=Number(sicht.intersectsBox(box) && box.distanceToPoint(kamera.position)<=weite);
+      const k=kamera.position;
+      const imKern=innen>0 &&
+        Math.max(Math.abs(k.x-box.min.x),Math.abs(k.x-box.max.x))**2+
+        Math.max(Math.abs(k.y-box.min.y),Math.abs(k.y-box.max.y))**2+
+        Math.max(Math.abs(k.z-box.min.z),Math.abs(k.z-box.max.z))**2 <= innen*innen;
+      const an=Number(!imKern && sicht.intersectsBox(box) && box.distanceToPoint(k)<=weite);
       if(an!==sichtbar[j] && ab===anzahl) ab=i;
       sichtbar[j]=an;
       if(i<ab && an) anfang+=block;

@@ -68,26 +68,85 @@ function mauerwerk(ring:Ort[],mitte:Ort,haut:Flaeche[],flanken:Flaeche[]) {
   }
 }
 
-export function ausbruch([l,r,lo,hi]:Feld,saat:number,mauer:boolean,n:number) {
-  const zufall=mulberry(saat), x=(l+r)/2, y=(lo+hi)/2, phase=zufall()*6;
-  const {sin,cos}=Math;
-  const rand=Array.from({length:n},(_,i):Ort=>{
+/** Kanten in m je Scan (Setzung, die lokalen JPGs enthalten kein Aufmaß).
+ * Die CPU liest dieselbe Höhenmischung wie der POM-Strahl, auf 256²
+ * vorgefiltert. Das erste Bytepaar liegt wie bei WebP oben links. */
+export const KANTE=256;
+export const KALK_M=2.31, ALT_M=2.93;
+export function mischung(x:number,y:number) {
+  const t=Math.max(0,Math.min(1,.5+.48*Math.sin(1.13*x+.56*y)+.37*Math.cos(.82*x-1.42*y)));
+  return .16+.68*t*t*(3-2*t);
+}
+export function putzhoehe(daten:Uint8Array,x:number,y:number) {
+  function probe(u:number,v:number,kanal:number) {
+    const s=u*KANTE-.5,t=(1-v)*KANTE-.5, a=Math.floor(s), b=Math.floor(t);
+    const wert=(i:number,j:number)=>daten[2*((i&255)+KANTE*(j&255))+kanal];
+    const zeile=(j:number)=>wert(a,j)*(1-s+a)+wert(a+1,j)*(s-a);
+    return zeile(b)*(1-t+b)+zeile(b+1)*(t-b);
+  }
+  const f=mischung(x,y);
+  return ((1-f)*probe(x/KALK_M,y/KALK_M,0)+f*probe(x/ALT_M+.37,y/ALT_M+.61,1))/255;
+}
+
+/** Das Schadensfeld begrenzt nur den Suchraum. Vom Schadensherd aus
+ * die steigende Stufe zum intakten Putz suchen. Benachbarte Strahlen
+ * teilen sich eine Bruchlinie. Sprünge über mehrere Rillen bestrafen,
+ * damit nicht auf jedem Strahl eine andere Rille gewinnt. */
+function bruchlinie([l,r,lo,hi]:Feld,n:number,daten:Uint8Array):Ort[] {
+  const x=(l+r)/2,y=(lo+hi)/2,stufen=48;
+  const strahlen=Array.from({length:n},(_,i)=>{
     const t=i*2*Math.PI/n;
-    const schub=(r-l>1.3?.24:.12)*sin(2*t)+.104*sin(3*t+phase)+.073*cos(8*t+phase);
-    let radius=.68+.24*Math.tanh(4*schub)+.085*(zufall()-.5);
-    // Am Leck läuft der Ausbruch vom Sturz schräg bis fast zur Traufe.
-    if(r-l>1.3) radius+= (.985-radius)*Math.abs(sin(t))**8;
-    radius/=Math.hypot(cos(t)**3,sin(t)**3)**(1/3);
-    return [x+cos(t)*(r-x)*radius,y+sin(t)*(hi-y)*radius,0];
+    const dx=Math.cos(t),dy=Math.sin(t),d=.987/Math.max(Math.abs(dx),Math.abs(dy));
+    const u=d*dx*(r-x),v=d*dy*(hi-y);
+    const ort=(j:number):Ort=>[x+u*(.29+.71*j/stufen),y+v*(.29+.71*j/stufen),0];
+    const sprung=.016*stufen/(.71*Math.hypot(u,v));
+    const h=(j:number)=>{
+      const [a,b]=ort(j);
+      return putzhoehe(daten,a,b);
+    };
+    const kosten=Array.from({length:stufen+1},(_,j)=>
+      h(j-sprung)-h(j+sprung)+.3*h(j)+.000052*(j-27)**2);
+    return {ort,kosten,von:new Uint8Array(stufen+1)};
   });
+  // Zweimal umlaufen, um den ersten Strahl aus derselben Nachbarschaft
+  // wie die übrigen zu wählen. Rückwärts die zusammenhängende Naht lesen.
+  let davor=strahlen[n-1].kosten;
+  for(let i=0;i<2*n;i++) {
+    const {kosten,von}=strahlen[i%n];
+    davor=kosten.map((wert,j)=>{
+      let min=Infinity;
+      for(let k=Math.max(0,j-7);k<=Math.min(stufen,j+7);k++) {
+        const preis=davor[k]+.00046*(j-k)**2;
+        if(preis<min) { min=preis; von[j]=k; }
+      }
+      return min+wert;
+    });
+  }
+  const rand:Ort[]=[];
+  let j=davor.indexOf(Math.min(...davor));
+  for(let i=n-1;i>=0;i--) {
+    // Subtexelgenau am lokalen Minimum, auch bei drei in der
+    // Suchstufe übereinstimmenden Nachbarn kein gerader Rasterrand.
+    const {kosten,ort}=strahlen[i];
+    const a=kosten[Math.max(0,j-1)]-kosten[j],b=kosten[Math.min(stufen,j+1)]-kosten[j];
+    rand[i]=ort(j+.48*(a-b)/(.001+Math.abs(a)+Math.abs(b)));
+    j=strahlen[i].von[j];
+  }
+  return rand;
+}
+
+export function ausbruch(feld:Feld,saat:number,mauer:boolean,n:number,daten:Uint8Array) {
+  const [l,r,lo,hi]=feld;
+  const zufall=mulberry(saat),x=(l+r)/2,y=(lo+hi)/2;
+  const rand=bruchlinie(feld,n,daten);
   const radial=([u,v]:Ort,f:number,z:number):Ort=>[x+(u-x)*f,y+(v-y)*f,z];
   const {oberM,unterM,anstrichM,hubM}=aufbau;
   // Die abgerissene Putzlippe überragt den Fuß. Die Unterseite hat
   // eine nach innen gerichtete Normale, getrennt von der Sichtfläche.
-  const lippe=rand.map(p=>radial(p,.87+.06*zufall(),-anstrichM));
+  const lippe=rand.map(p=>radial(p,.938+.038*zufall(),-anstrichM));
   const hohl=lippe.map(p=>radial(p,1.027,-oberM));
   const grund=lippe.map(p=>radial(p,.89,-oberM));
-  const kern=grund.map(p=>radial(p,.58+.29*zufall(),-oberM));
+  const kern=grund.map(p=>radial(p,.41+.15*zufall(),-oberM));
   const stein=kern.map(p=>radial(p,.94,-oberM-unterM));
   const haut:Flaeche[]=[], ruecksprung:Flaeche[]=[], schollen:Flaeche[][]=[];
   const band=(ziel:Flaeche[],a:Ort,b:Ort,c:Ort,d:Ort,lage:number,licht:number)=>{
@@ -115,7 +174,7 @@ export function ausbruch([l,r,lo,hi]:Feld,saat:number,mauer:boolean,n:number) {
     const i=Math.floor((k+.45)*n/zahl), j=(i+1)%n;
     const hub=hubM[0]+zufall()*(hubM[1]-hubM[0]);
     const stueck:Flaeche[]=[];
-    const schnitt=(q:number,t:number):Ort=>radial(lippe[q],1-t*(q===i?.30:.23),-anstrichM+t*t*(hub+anstrichM));
+    const schnitt=(q:number,t:number):Ort=>radial(lippe[q],1-t*(q===i?.16:.12),-anstrichM+t*t*(hub+anstrichM));
     const a=lippe[i], b=lippe[j], c=schnitt(i,.5), d=schnitt(j,.5), e=schnitt(i,1), f=schnitt(j,1);
     const g:Ort=[e[0],e[1],e[2]-.003], h:Ort=[f[0],f[1],f[2]-.003];
     band(stueck,a,b,d,c,LAGE.kalk,.96);
@@ -173,42 +232,4 @@ export function schutt(feld:Feld,fehltM3:number,saat:number,boden:(u:number,d:nu
     teile.push(stueck);
   }
   return teile;
-}
-
-/** Eine wiederholbare Kachel, R Höhe, G Flächendeckung der Fuge,
- * BA Neigung. 8 × 8 Schollen. Verbogene Ränder teilen dieselben
- * Knoten, damit an Verzweigungen keine weißen Spalten entstehen. */
-export const KACHEL_M=1.92;
-export const KANTE=512;
-export function schollenkarte(saat:number) {
-  const rand=KANTE/8, mm=1000*KACHEL_M/KANTE;
-  const zufall=mulberry(saat);
-  const zellen=Array.from({length:64},(_,i)=>({
-    hub:((i+(i>>3))%2 ? 2.5 : 0)+1.45*zufall(),
-    breite:aufbau.rissM[0]+zufall()**2*(aufbau.rissM[1]-aufbau.rissM[0]),
-  }));
-  const daten=new Uint8Array(KANTE*KANTE*4);
-  const welle=(n:number)=>Float32Array.from({length:KANTE},(_,i)=>Math.sin(i*2*Math.PI*n/KANTE));
-  const a=welle(2), b=welle(5), c=welle(14), d=welle(37);
-  const index=(x:number,y:number)=>4*((x & (KANTE-1))+KANTE*(y & (KANTE-1)));
-  for(let y=0;y<KANTE;y++) for(let x=0;x<KANTE;x++) {
-    const u=x+KANTE+10*a[y]+5*b[y]+1.7*c[y]+.73*d[y]+1.2*(zufall()-.5);
-    const v=y+KANTE+12*b[x]+3*a[x]+1.5*c[x]+.51*d[x]+1.2*(zufall()-.5);
-    const i=Math.floor(u/rand), j=Math.floor(v/rand);
-    const z=zellen[(i&7)+8*(j&7)], k=index(x,y);
-    const du=u-rand*i, dv=v-rand*j;
-    const distanz=Math.min(du,dv,rand-du,rand-dv)*mm;
-    // Deckung über die Breite eines Texels integrieren, auch für 1 mm.
-    const halb=z.breite*500;
-    const spalt=Math.min(1,2*halb/mm,Math.max(0,.5+(halb-distanz)/mm));
-    const kelle=.21*c[(y+Math.floor(9*a[x]+3*b[x]))&(KANTE-1)]+.24*zufall();
-    daten[k]=Math.round(255*Math.max(0,1.3+z.hub+kelle-4*spalt)/7);
-    daten[k+1]=Math.round(spalt*255);
-  }
-  for(let y=0;y<KANTE;y++) for(let x=0;x<KANTE;x++) {
-    const k=index(x,y);
-    daten[k+2]=128+Math.round(.44*(daten[index(x-1,y)]-daten[index(x+1,y)]));
-    daten[k+3]=128+Math.round(.44*(daten[index(x,y-1)]-daten[index(x,y+1)]));
-  }
-  return daten;
 }
