@@ -196,7 +196,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
   const bestand = (
     <dl className="feldbuch-bestand">
       <div><dt>Vorrat</dt><dd>{zahlenFormat.format(aktiv.n)}</dd></div>
-      {aktiv.g.gewicht !== undefined && (
+      {!OBERFLAECHE && aktiv.g.gewicht !== undefined && (
         <div><dt>Pro Stück</dt><dd>{gewichtFormat.format(aktiv.g.gewicht)}</dd></div>
       )}
     </dl>
@@ -205,7 +205,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
     <div className="feldbuch-beutel">
       {OBERFLAECHE && <ul aria-label="Arten im Beutel" className="of-beutelarten of-liste">
         {RUBRIKEN.map(name => <li key={name} className="of-rubrik" aria-current={rubrik(aktiv.g) === name}>
-          {name}<span>{vorrat.filter(({ g }) => rubrik(g) === name).length}</span>
+          {name}
         </li>)}
       </ul>}
       <div ref={liste} role="group" aria-label="Gegenstände" data-menue-scrollziel="" className="feldbuch-beutelliste">
@@ -236,7 +236,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
       </div>
       <section ref={detail} id={titelId} aria-label="Ausgewählter Gegenstand" data-menue-leseziel="" data-menue-scrollziel="detail" tabIndex={0}
         onFocus={e => { knopfFokus.current = e.target.tagName === 'BUTTON'; }}
-        className="feldbuch-beuteldetail">
+        className="feldbuch-beuteldetail" data-sud={OBERFLAECHE && aktiv.g.id === 'kraeutersud' || undefined}>
         {OBERFLAECHE && <span className="of-rubrik">{rubrik(aktiv.g)}</span>}
         <h2 className={OBERFLAECHE ? 'of-titel' : 'feldbuch-lesetitel'}>{aktiv.g.name}</h2>
         <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>
@@ -250,7 +250,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
           </button>
         )}
         {OBERFLAECHE && heilmittel && aktiv.g.wirkung.art === 'heilung' &&
-          <p>{heilmittel.leben >= 1 ? 'Volle Gesundheit' : `Leben ${Math.round(heilmittel.leben * 100)} %`}</p>}
+          <p className="of-gesundheit">{heilmittel.leben >= 1 ? 'Volle Gesundheit' : `Leben ${Math.round(heilmittel.leben * 100)} %`}</p>}
         {krautlage && krautlage !== 'fehlt' && (
           <button type="button" className={knopf} style={{ marginTop: 8 }} disabled={krautlage !== 'geht'} onClick={() => kraut!.gib(aktiv.g.id)}>
             {OBERFLAECHE ? 'Beimischen' : KRAUTWORT[krautlage]}

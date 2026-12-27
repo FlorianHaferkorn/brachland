@@ -160,3 +160,79 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
   .fe-spalte { overflow: auto; display: block; padding: 5px; inset-block: 2vh; }
   .fe-inhalt { margin: 4vh 0; padding: 0; overflow: visible; }
 }
+
+/* D1601. Die drei Hauptregler und die sechs Aufnahmen haben eine gemeinsame
+   Grundlinie pro Zeile. Zusätzliche Werkzeuge bleiben im selben Tabweg. */
+@media (min-aspect-ratio: 3/2) and (min-height: 650px) and (min-width: 1161px) {
+  .fe-editor .fe-spalte {
+    inset: calc(60 * var(--u)) calc(50vw - 725 * var(--u)) calc(53 * var(--u)) calc(50vw - 83 * var(--u));
+    grid-template-rows: calc(83 * var(--u)) calc(44 * var(--u)) minmax(0, 1fr) calc(44 * var(--u));
+  }
+  .fe-editor .fe-spalte .of-titel {
+    font: 480 calc(37 * var(--u))/1.12 var(--schrift) !important;
+    transform: scaleY(1.23);
+    transform-origin: bottom;
+    letter-spacing: .19em;
+    padding: calc(4 * var(--u)) 0 0;
+    margin-bottom: calc(28 * var(--u)) !important;
+  }
+  .fe-editor .fe-spalte nav {
+    display: grid;
+    grid-template-columns: 16% 14% 17% 12% 12% 18% 11%;
+  }
+  .fe-editor .fe-spalte nav .of-knopf {
+    font: 440 calc(18 * var(--u))/1.2 var(--schrift) !important;
+    letter-spacing: .135em;
+    padding: 0;
+    min-height: calc(35 * var(--u));
+    transform: scaleY(1.36);
+  }
+  .fe-editor .fe-spalte nav .of-knopf:first-child { text-align: left; }
+  .fe-editor .fe-spalte nav .of-knopf:last-child { text-align: right; }
+  .fe-inhalt[aria-label="Gesicht"] {
+    padding-top: calc(40 * var(--u));
+    gap: calc(17 * var(--u));
+  }
+  .fe-inhalt[aria-label="Gesicht"] .fe-bilder {
+    height: calc(183 * var(--u));
+    margin-bottom: calc(40 * var(--u));
+  }
+  .fe-bilder button[aria-pressed=true]::after { display: none; }
+  .fe-bilder button[aria-pressed=true] {
+    background: radial-gradient(ellipse at bottom, #f1ede425, transparent);
+    box-shadow: inset 0 0 1.5em #f1ede40d;
+  }
+  .fe-inhalt[aria-label="Gesicht"] .fe-bilder + .fe-regler label {
+    grid-template-columns: calc(152 * var(--u)) calc(440 * var(--u));
+    padding-left: calc(55 * var(--u));
+    min-height: calc(51 * var(--u));
+  }
+  .fe-editor .fe-regler label span {
+    font: 440 calc(18 * var(--u))/1.1 var(--schrift);
+    transform: scaleY(1.38);
+    letter-spacing: .14em;
+  }
+  .fe-editor .fe-regler input[type=range] {
+    background-image: linear-gradient(#858482,#858482);
+  }
+  .fe-editor .fe-regler input[type=range]::-webkit-slider-thumb {
+    background: #aca9a3;
+    width: calc(13 * var(--u));
+    height: calc(13 * var(--u));
+  }
+  .fe-editor .fe-regler input[type=range]::-moz-range-thumb {
+    background: #aca9a3;
+    width: calc(13 * var(--u));
+    height: calc(13 * var(--u));
+  }
+  .fe-editor .fe-weitere { margin-left: calc(40 * var(--u)); }
+  .fe-editor .fe-spalte .of-fuss .of-knopf {
+    font: 450 calc(20 * var(--u))/1.2 var(--schrift) !important;
+    letter-spacing: .16em;
+    min-height: calc(32 * var(--u));
+    transform: scaleY(1.35);
+    padding-block: 0;
+  }
+  .fe-editor .fe-spalte .of-fuss .of-knopf:last-child { padding-right: .25em; }
+  html:not([data-tastenfokus]) .fe-kamera:not(:hover,:focus-within) .of-taste { display: none; }
+}

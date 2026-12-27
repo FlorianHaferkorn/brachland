@@ -7,8 +7,11 @@
    Der Grund bleibt selbst über Weiß dunkel genug für den kleinsten Zinktext. */
 html.oberflaeche, .oberflaeche[data-figureneditor] {
   --anthrazit: #141518;
-  --emaille: #f1ede4;
-  --zink: #c1c1c2;
+  --emaille: #e9e3d8;
+  /* Setzungen in Einheiten des 1536 × 864 großen Vergleichsrasters.
+     Bei schmaleren Fenstern begrenzt die Breite die gemeinsame Skala. */
+  --u: min(100vh / 864, 100vw / 1536);
+  --zink: #a6a5a5;
   --linie: #b6b5b286;
   --warnung: #efab98;
   --schatten: 0 1px 3px #000, 0 0 2px #000, 0 0 6px #000;
@@ -29,9 +32,10 @@ html.oberflaeche, .oberflaeche[data-figureneditor] {
 .oberflaeche body, .oberflaeche #app { background: var(--anthrazit); }
 .oberflaeche body, .oberflaeche :where(button, input, kbd) { font-family: var(--schrift); }
 .oberflaeche .brach-schleier {
-  background: linear-gradient(175deg, #121316dc, #141518f3 54%, #111214f7);
-  -webkit-backdrop-filter: grayscale(1) blur(6px);
-  backdrop-filter: grayscale(1) blur(6px);
+  background: url('./menueberg.svg?inline') center top / cover no-repeat,
+    linear-gradient(175deg, #121316fa, #141518fc 54%, #111214ff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .oberflaeche :is(.of-rahmen, .of-frage, .of-fehler) {
   color: var(--emaille);
@@ -94,7 +98,7 @@ html[data-tastenfokus] .oberflaeche .fe-bilder button[aria-pressed=true]:focus,
 html.oberflaeche[data-tastenfokus] .kartenblatt :is(canvas, .kartenmarke):focus { outline: none !important; }
 .oberflaeche .of-band,
 .oberflaeche :is(.of-knopf, .of-frage :is(button,a), .of-fehler :is(button,a), .of-plaetze button,
-  .brach-knopf, [data-held-editor] button:not([aria-label]), [data-kampfmenue] button:not([aria-label="Auftakt überspringen"]), .of-galerie button):not(:disabled):is([aria-pressed=true], :not([aria-pressed]):hover, html[data-tastenfokus] :not([aria-pressed]):focus),
+  .brach-knopf, [data-held-editor] button:not([aria-label]), [data-kampfmenue] button:not([aria-label="Auftakt überspringen"]), .of-galerie button):not(:disabled, .of-einstellungen nav [aria-pressed]):is([aria-pressed=true], :not([aria-pressed]):hover, html[data-tastenfokus] :not([aria-pressed]):focus),
 html.oberflaeche[data-tastenfokus] .of-wert:focus-within .of-bezeichnung {
   background: var(--klebeband) !important;
   color: var(--anthrazit) !important;
@@ -303,3 +307,60 @@ html.oberflaeche[data-tastenfokus] .of-wert:focus-within .of-bezeichnung {
   padding-inline: 1em !important;
 }
 .oberflaeche [data-held-editor] button[aria-label][aria-pressed=true] { border-color: var(--emaille) !important; }
+
+/* Die Breite bleibt die Satzbreite von Jost. Die Versalhöhe wächst davon
+   unabhängig um die Zeilenmitte. Keine Verformung von Regler oder Porträt. */
+@media (min-aspect-ratio: 3/2) and (min-height: 650px) and (min-width: 1152px) {
+  .oberflaeche .of-reise {
+    font-size: calc(27 * var(--u)) !important;
+    letter-spacing: .11em;
+    line-height: 1.5;
+    padding-block: calc(46 * var(--u)) calc(14 * var(--u)) !important;
+  }
+  .oberflaeche .of-frage.of-reise > h2 {
+    font-size: calc(50 * var(--u)) !important;
+    line-height: 1.25 !important;
+    letter-spacing: .135em;
+    padding-bottom: calc(21 * var(--u));
+    transform: scaleY(1.42);
+    transform-origin: bottom;
+    margin-bottom: calc(26 * var(--u)) !important;
+    border-width: calc(1.5 * var(--u));
+  }
+  .oberflaeche .of-reise > p:first-of-type {
+    transform: scaleY(1.28);
+    margin-block: 0 !important;
+    font-size: calc(24 * var(--u)) !important;
+    letter-spacing: .07em;
+  }
+  .oberflaeche .of-reise > div:not([id]) {
+    margin-top: calc(99 * var(--u));
+    gap: calc(52 * var(--u)) !important;
+  }
+  .oberflaeche .of-reise button {
+    min-width: calc(244 * var(--u));
+    font-size: calc(31 * var(--u)) !important;
+    padding: .12em .65em !important;
+    letter-spacing: .19em;
+    transform: scaleY(1.34);
+  }
+  /* Bleiben bleibt der erste Fokus. Die Reihenfolge am Bildschirm folgt D1609. */
+  .oberflaeche .of-reise button:last-child { order: -1; }
+  .of-laden {
+    padding: calc(36 * var(--u)) calc(45 * var(--u));
+    gap: calc(35 * var(--u));
+    font-size: calc(26 * var(--u));
+    letter-spacing: .105em;
+    line-height: 1.25;
+    background: linear-gradient(#06090ce3, #070a0df7), url('./menueberg.svg?inline') center / cover;
+  }
+  .of-laden .of-pegel {
+    height: calc(720 * var(--u));
+    width: calc(186 * var(--u));
+    top: calc(58 * var(--u));
+    transform: translateX(-51%) rotate(.6deg) scaleX(1.1);
+  }
+  .of-laden > div:first-of-type { transform: scaleY(1.36); transform-origin: bottom; }
+  .of-laden strong { font-size: calc(72 * var(--u)); line-height: 1.08; }
+  .of-ladestand { height: calc(4 * var(--u)); }
+}

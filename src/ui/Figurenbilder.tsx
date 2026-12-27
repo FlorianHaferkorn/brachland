@@ -96,7 +96,8 @@ function Bildfolge({ wahl, reihe }: { wahl: HeldWahl; reihe: boolean }) {
     const luecke = reihe ? size.width * .03 : 0;
     const b = (size.width - (n - 1) * luecke) / n, h = size.height;
     camera.aspect = b / h;
-    camera.fov = 19;
+    // Größerer Kopf im Porträtstreifen, gleiche Perspektive und Augenhöhe.
+    camera.fov = reihe ? 16 : 19;
     camera.updateProjectionMatrix();
     gl.setScissorTest(true);
     for (let i = 0; i < n; i++) {

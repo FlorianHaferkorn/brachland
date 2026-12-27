@@ -12,7 +12,7 @@ export function Ladegrund({ region, text, da = 0, von = 0, lange, offen }: {
     <Pegelstab />
     <div>
       <strong>{region}</strong>
-      {text}{von > 0 && <span> · {da} von {von}</span>}
+      {text}{von > 0 && <span className="of-vorlesen"> · {da} von {von}</span>}
       {lange && <p>Beim ersten Start nach einer neuen Fassung dauert das länger.</p>}
     </div>
     <div className="of-ladestand" aria-hidden="true">

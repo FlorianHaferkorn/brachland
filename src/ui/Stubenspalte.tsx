@@ -60,11 +60,15 @@ export function Stubenspalte({ ref, name, satz, zuflucht, themen, pad, onSchlies
   const schluss = useRef<HTMLButtonElement>(null);
   const anfang = themen.find(t => !t.ausgeschoepft);
   const aktiv = themen.find(t => t.id === wahl && !t.ausgeschoepft) ?? anfang;
+  const rasthinweis = zuflucht && aktiv && ['rast', 'morgen', 'abend'].includes(aktiv.id) ? aktiv.zeile : null;
   const einzeln = themen.length === 1 && !!anfang?.amFuss;
   const abschnitt = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     abschnitt.current?.scrollIntoView?.({ block: 'nearest' });
   }, [aktiv?.id]);
+  // Ortszusatz am Rubriktitel belassen, damit der vollständige Name auch
+  // bei der schmaleren Rastspalte lesbar ist.
+  const zusatz = zuflucht ? name.match(/ am .+$/)?.[0] ?? '' : '';
   const erster = satz.match(/^.*?[.!?][“»"]?(?=\s|$)/u)?.[0] ?? satz;
   function erledige(t: Stubenthema) {
     if (!t.aktion || t.gesperrt) return;
@@ -72,12 +76,12 @@ export function Stubenspalte({ ref, name, satz, zuflucht, themen, pad, onSchlies
     t.aktion();
   }
   return (
-    <div className="ort-bild" data-stube="" onClick={onSchliessen}>
+    <div className="ort-bild" data-stube="" data-zuflucht={zuflucht || undefined} onClick={onSchliessen}>
       <div ref={ref} className="ort-spalte" role="dialog" aria-modal="true" aria-labelledby="ort-dialog-titel"
         aria-describedby="ort-dialog-text" onClick={e => e.stopPropagation()}>
         <header>
-          {zuflucht && <div className="of-rubrik">Zuflucht</div>}
-          <h2 className="of-titel" id="ort-dialog-titel">{name}</h2>
+          {zuflucht && <div className="of-rubrik">Zuflucht{zusatz}</div>}
+          <h2 className="of-titel" id="ort-dialog-titel" aria-label={zusatz ? name : undefined}>{name.slice(0, name.length - zusatz.length)}</h2>
         </header>
         <div className="stuben-mitte">
           <div id="ort-dialog-text">
@@ -103,10 +107,12 @@ export function Stubenspalte({ ref, name, satz, zuflucht, themen, pad, onSchlies
                     if (!t.amFuss && (!t.gruppe || gewaehlt)) erledige(t);
                   }}>
                   <span>{t.titel}</span>
-                  {gewaehlt && t.zeile && <span className="stuben-zeile">{t.zeile}</span>}
+                  {gewaehlt && t.zeile && !rasthinweis && <span className="stuben-zeile">{t.zeile}</span>}
                 </button>
                 {gewaehlt && t.text && <Leseseiten text={t.text} pad={pad} />}
               </div>
+              {t.id === 'abend' && rasthinweis &&
+                <div className="stuben-zeile" aria-live="polite">{rasthinweis}</div>}
             </Fragment>;
           })}
           {!themen.length && <div className="ort-detail">Keine Aufträge.</div>}

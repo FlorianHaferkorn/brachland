@@ -44,6 +44,8 @@ export default function Figureneditor({ start, onFertig, onGalerie, onAbbruch }:
   const [w, setW] = useState(basis);
   const [schritt, setSchritt] = useState(0);
   const gruppe = GRUPPEN[schritt];
+  const [nah, setNah] = useState(false);
+  const [mehr, setMehr] = useState(false);
   const [licht, setLicht] = useState(0);
   const [zeichen, setZeichen] = useState(0);
   const pad = useEingabeart() === 'pad';
@@ -64,6 +66,8 @@ export default function Figureneditor({ start, onFertig, onGalerie, onAbbruch }:
   const ausgewaehlt = daten.koepfe.findIndex(k => (Object.keys(k) as (keyof typeof k)[]).every(key => k[key] === w.form[key]));
 
   useLayoutEffect(() => {
+    setNah(false);
+    setMehr(false);
     blick.current = { winkel: 0, zoom: 1 };
     rahmen.current?.querySelector<HTMLElement>('[data-schritt][aria-pressed="true"]')?.focus();
   }, [schritt]);
@@ -141,7 +145,7 @@ export default function Figureneditor({ start, onFertig, onGalerie, onAbbruch }:
           if (ziehen.current !== null) { drehen((e.clientX - ziehen.current) * .01); ziehen.current = e.clientX; }
         }}
         onWheel={e => zoom(-Math.sign(e.deltaY) * .1)}>
-        <Figurenbuehne wahl={w} gruppe={gruppe} licht={LICHT[licht]} blick={blick} />
+        <Figurenbuehne wahl={w} gruppe={gruppe === 'Gesicht' && !nah ? 'Vorlage' : gruppe} licht={LICHT[licht]} blick={blick} />
       </div>
       <section className="fe-spalte">
         <h1 className="of-titel" id={titel}>Figur erstellen</h1>
@@ -158,8 +162,15 @@ export default function Figureneditor({ start, onFertig, onGalerie, onAbbruch }:
               onClick={() => setW(mitKoerper(w, k))}>{k === 'w' ? 'Schmal' : 'Breit'}</button>)}</div>}
           {gruppe === 'Körper' && regler('groesse', 'statur')}
           {gruppe === 'Gesicht' && <>
-            {regler('breite', 'kiefer', 'nase', 'augenabstand', 'brauen', 'alter')}
-            <Farbfelder titel="Augenfarbe" werte={daten.augen} wert={w.form.augenfarbe} setze={augenfarbe => forme({ augenfarbe })} />
+            {regler('kiefer', 'nase', 'alter')}
+            <div className="fe-reihe fe-weitere">
+              <button type="button" className="of-knopf" aria-pressed={nah} onClick={() => setNah(!nah)}>Nahansicht</button>
+              <button type="button" className="of-knopf" aria-expanded={mehr} onClick={() => setMehr(!mehr)}>Feinheiten</button>
+            </div>
+            {mehr && <>
+              {regler('breite', 'augenabstand', 'brauen')}
+              <Farbfelder titel="Augenfarbe" werte={daten.augen} wert={w.form.augenfarbe} setze={augenfarbe => forme({ augenfarbe })} />
+            </>}
           </>}
           {gruppe === 'Haar' && <>
             <div className="fe-reihe">{frisuren(w).map(haar =>

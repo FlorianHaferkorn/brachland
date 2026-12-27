@@ -71,9 +71,9 @@ export function OffenesHeft({ orte, figuren, ortsdaten, auftraege, auftragsdaten
   return <div className="of-heft">
     <nav className="of-liste" aria-label="Einträge" data-menue-scrollziel="liste">
       {reihe.map(([titel], i) => <button key={i} type="button" className="of-knopf"
-        aria-pressed={i === wahl} onClick={() => waehle(i)}>{titel}</button>)}
+        aria-pressed={i === wahl} onClick={() => waehle(i)}><span>{titel}</span></button>)}
     </nav>
-    <Heftbild />
+    <Heftbild eintrag={fundseite ? funde.map(f => f.text).join(' ') : notizen.map(n => n.text).join(' ')} />
     <article key={wahl} aria-label={name} data-menue-scrollziel="detail" data-menue-leseziel tabIndex={0}>
       {fundseite ? <>
         <p className="of-rubrik">Fundstücke</p>

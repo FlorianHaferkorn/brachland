@@ -114,6 +114,15 @@ test('Gesamter Weg am Standardpad ohne controller=1, Regler, Rückweg und Name',
   await druck(15);
   await druck(9);
   assert.equal(aktiv(), 'Gesicht');
+  fokus('Nahansicht');
+  await druck(0);
+  assert.equal(dokument.activeElement.getAttribute('aria-pressed'), 'true');
+  fokus('Feinheiten');
+  await druck(0);
+  assert.equal(dokument.activeElement.getAttribute('aria-expanded'), 'true');
+  fokus('Gesichtsbreite');
+  fokus('Augenabstand');
+  fokus('Brauen');
   fokus('Nase');
   await druck(14);
   await druck(1);

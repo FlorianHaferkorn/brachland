@@ -112,3 +112,44 @@
   .oberflaeche .feldbuch-beutel .of-beutelarten { gap: .65vh; margin-block-end: 1vh; padding-bottom: 1vh; }
   .oberflaeche .of-beutelarten li { font-size: max(14px, min(2vw, 3.2vh)); }
 }
+
+/* Drei Spalten mit fester Bildmitte, unabhängig vom Vorrat. */
+@media (min-aspect-ratio: 3/2) and (min-height: 650px) and (min-width: 1152px) {
+  .oberflaeche .feldbuch-beutel {
+    grid-template-columns: calc(391 * var(--u)) 1fr calc(421 * var(--u));
+    grid-template-rows: calc(318 * var(--u)) minmax(0, 1fr);
+    column-gap: 0;
+  }
+  .oberflaeche .feldbuch-beutel .of-beutelarten {
+    gap: calc(20 * var(--u));
+    margin-bottom: calc(32 * var(--u));
+    padding-bottom: calc(30 * var(--u));
+  }
+  .oberflaeche .feldbuch-beutel .of-beutelarten li:not([aria-current=true]) { color: #929295; }
+  .oberflaeche .feldbuch-beutel .of-beutelarten li {
+    font: 480 calc(21 * var(--u))/1.28 var(--schrift);
+    transform: scaleY(1.38);
+  }
+  .oberflaeche .feldbuch-beutelliste {
+    padding: 0;
+    grid-auto-rows: calc(134 * var(--u));
+    gap: calc(14 * var(--u));
+  }
+  .oberflaeche .feldbuch-beutelliste > .feldbuch-gegenstand {
+    padding: calc(5 * var(--u));
+    --klebeband: url('./klebeband.svg') center / 105% 107% no-repeat;
+  }
+  .oberflaeche .feldbuch-beutelvorschau {
+    margin: calc(39 * var(--u)) 0 calc(29 * var(--u)) calc(30 * var(--u));
+  }
+  .oberflaeche .feldbuch-beutelvorschau .of-sudflasche { width: calc(196 * var(--u)); }
+  .oberflaeche .feldbuch-beuteldetail .feldbuch-bestand {
+    transform: scaleY(1.28);
+    margin-block: calc(33 * var(--u)) calc(22 * var(--u));
+  }
+  .oberflaeche [data-sud] .feldbuch-wirkung { transform: scaleY(1.25); letter-spacing: .105em; }
+  .oberflaeche [data-sud]:not(:hover,:focus-within) :is(.feldbuch-kontext,.feldbuch-beschreibungsrahmen,.of-gesundheit) {
+    visibility: hidden;
+  }
+  .oberflaeche .feldbuch-beuteldetail .of-knopf { margin-top: 0 !important; }
+}

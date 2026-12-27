@@ -49,6 +49,11 @@ export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, s
     if (e.gruppe === 'ton' || e.id === 'untertitel') return gruppe === 'Ton';
     return gruppe === (e.gruppe === 'steuerung' ? 'Steuerung' : 'Anzeige');
   }) : sichtbar;
+  // Sicht- und Fokusfolge gemeinsam ändern, ohne in die Inhaltsdaten zu schreiben.
+  if (OBERFLAECHE && gruppe === 'Ton') {
+    const folge = ['lautstaerke-gesamt', 'lautstaerke-effekte', 'lautstaerke-umgebung', 'untertitel', 'stumm-im-hintergrund'];
+    werte.sort((a, b) => folge.indexOf(a.id) - folge.indexOf(b.id));
+  }
   const zeilen = werte.map(e => {
     const wert = speicher.wert(e.id);
     const fest = speicher.quelle(e.id) === 'adresse';
@@ -66,7 +71,7 @@ export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, s
         {OBERFLAECHE && <input type="range" data-menue-regler="" tabIndex={0} min={e.min} max={e.max} step={e.schritt}
           value={zahl} disabled={fest} aria-label={e.name} aria-valuetext={zahl.toLocaleString('de-DE') + (e.einheit ?? '')}
           onChange={ereignis => speicher.setze(e.id, ereignis.currentTarget.valueAsNumber)} />}
-        <output aria-label={e.name}>{zahl.toLocaleString('de-DE')}{e.einheit}</output>
+        <output aria-label={e.name}>{zahl.toLocaleString('de-DE')}{OBERFLAECHE && e.einheit === '%' ? null : e.einheit}</output>
         <button type="button" style={MENUEKNOPF} aria-label={`${e.name} erhöhen`}
           aria-disabled={fest || zahl >= e.max} disabled={fest}
           onClick={() => { if (zahl < e.max) schritt(1); }}>+</button>
@@ -83,7 +88,8 @@ export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, s
           if (naechster) speicher.setze(e.id, naechster.id);
         }}>{name}</button>;
     }
-    const name = OBERFLAECHE && e.id === 'stumm-im-hintergrund' ? 'Stumm im Hintergrund' : e.name;
+    const name = OBERFLAECHE && e.id === 'stumm-im-hintergrund' ? 'Stumm im Hintergrund'
+      : OBERFLAECHE && e.id === 'untertitel' ? 'Untertitel' : e.name;
     return <div key={e.id} style={OBERFLAECHE ? undefined : ZEILE} className={OBERFLAECHE ? 'of-wert' : undefined}>
       <div className={OBERFLAECHE ? 'of-bezeichnung' : undefined}>{name}{fest && <small> · durch Adresse festgelegt</small>}</div>
       {steuerung}
@@ -104,7 +110,7 @@ export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, s
       {onFigur && <button className="of-knopf" type="button" onClick={onFigur}>Figur</button>}
       {spielstaende && <button className="of-knopf" type="button" data-menue-fokus="platzliste" onClick={() => spielstaende(gruppe)}>Spielstände</button>}
     </nav>
-    <div className="of-werte">
+    <div className="of-werte" data-gruppe={gruppe}>
       {zeilen}
       {gruppe === 'Steuerung' && onRichtung && <div className="of-wert">
         <div className="of-bezeichnung">Richtungskampf</div>
@@ -166,7 +172,7 @@ export function MenueSpielstaende({ plaetze, aktiv, aktionen, fortsetzen, region
         && <div style={{ display: 'flex', gap: 8 }} className={OBERFLAECHE ? 'of-plaetze' : undefined}>
         {fortsetzen && istFortsetzbarerPlatz(p, aktiv) && <button type="button" style={MENUEKNOPF}
           aria-label={`Platz ${p.platz} fortsetzen`} data-menue-fokus={aktionsfokus('fortsetzen', p.platz)}
-          onClick={() => frage('fortsetzen', p.platz)}>Fortsetzen</button>}
+          onClick={() => frage('fortsetzen', p.platz)}>{OBERFLAECHE ? 'Laden' : 'Fortsetzen'}</button>}
         {frageLeerstart && istLeererZielplatz(p, aktiv) && <button type="button" style={MENUEKNOPF}
           aria-label={`Auf Platz ${p.platz} neu starten`} data-menue-fokus={aktionsfokus('leerstart', p.platz)}
           onClick={() => frageLeerstart(p.platz)}>Neu starten</button>}
@@ -188,7 +194,7 @@ export function MenueSpielstaende({ plaetze, aktiv, aktionen, fortsetzen, region
               {p.vorschau && <img alt="" src={p.vorschau} onError={e => { e.currentTarget.hidden = true; }} />}
             </div>
             <button type="button" aria-pressed={ziel === p} onClick={() => waehle?.(p.platz)}
-              aria-label={`Platz ${p.platz} auswählen, ${titel}`}>{titel}</button>
+              aria-label={`Platz ${p.platz} auswählen, ${titel}`}><span>{titel}</span></button>
             <div className="of-platzzeit">
               {p.spielzeitMs !== undefined && <span>{zeitangabe(p.spielzeitMs)}</span>}
               <span>Platz {p.platz}{p.platz === aktiv && ' · aktiv'}</span>

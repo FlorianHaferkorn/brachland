@@ -371,6 +371,7 @@ owns: *.test.ts
 | `tauchanzeige.test.ts` | D650 · Hinweise zu Luft und belegter Taste für den Abstieg. |
 | `tauchzeug-spind.test.ts` | D646 · Gesperrter Spind, Werkzeug genau einmal, gespeicherte Freigabe und Kälteschutz. |
 | `spielplatzwechsel.test.ts` | D648 · Belegte Plätze, Schreibfolge, Rast, Fehlversuche und Neustart. |
+| `menuemass.test.ts` | D1620 · Grenzwerte, getrennte Masken und leere Vergleichstabellen mit künstlichen Daten. |
 | `oberflaeche.test.ts` | D1609–D1620 · Startadresse, Regler, sicherer Rückweg, Pause, Beutel, Heft, Reise und Ladefortschritt mit Schalter. |
 | `ortsbilder.test.ts` | D1609–D1620 · Wirt, Schmiedin, Rast und Gespräch mit Pad und Tastatur, Bildausschnitt am Tresen. |
 | `ortsspalte.test.ts` | D1654 · Bedienung, Wortlaut und Platz für die längsten Aufträge in drei Größen. Mit `ORTSSPALTE_BROWSER=1` zusätzlich Umbruch und Scrollbereich in Chromium prüfen. |

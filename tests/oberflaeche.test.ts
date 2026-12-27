@@ -57,6 +57,11 @@ test('Menü mit Schalter behält Rückweg, Pad, Tastatur, Regler und Abbrechen v
   const laut = Number(einstellungen().wert('lautstaerke-gesamt'));
   const regler = ui.anker.querySelector('input[data-menue-regler]');
   assert.ok(regler);
+  const ton = ui.anker.querySelectorAll('input[data-menue-regler]');
+  assert.deepEqual(ton.map(name), ['Gesamtlautstärke', 'Effekte', 'Umgebung']);
+  assert.ok(ton.every(k => k.getAttribute('aria-valuetext')?.endsWith('%')));
+  assert.ok(ui.anker.querySelectorAll('output').every(k => !k.textContent.includes('%')));
+  assert.ok(ui.anker.textContent.indexOf('Untertitel') < ui.anker.textContent.indexOf('Stumm im Hintergrund'));
   regler.focus();
   await ui.taste('ArrowLeft');
   assert.equal(einstellungen().wert('lautstaerke-gesamt'), laut - 5);
@@ -114,7 +119,13 @@ test('Beutel zeigt echten Sud und Vorrat, Rückfrage wählt Bleiben, Fortschritt
     heilmittel: { leben: .35, nimm: () => {} }, onAuswahl: () => {},
   }));
   assert.match(beutel, /aria-label="Kräutersud, Vorrat 1"/);
-  assert.match(beutel, /src="\/kraeutersud.webp"/);
+  const bilder = [...beutel.matchAll(/class="of-sudflasche" alt="" src="(data:image\/svg\+xml,[^"]+)"/g)];
+  assert.equal(bilder.length, 2);
+  assert.equal(bilder[0][1], bilder[1][1]);
+  const glas = decodeURIComponent(bilder[0][1]);
+  assert.match(glas, /viewBox="0 0 196 654"/);
+  assert.doesNotMatch(glas, /NaN|Infinity|<image/);
+  assert.doesNotMatch(beutel, /kraeutersud\.webp|Pro Stück/);
   assert.match(beutel, /Trinken/);
   assert.match(beutel, /35.*des Lebens.*Im Kampf nur bei leerer Sudflasche.*Aufguss aus Bergkräutern/);
   assert.doesNotMatch(beutel, /für zwischendurch|—/);
@@ -123,6 +134,7 @@ test('Beutel zeigt echten Sud und Vorrat, Rückfrage wählt Bleiben, Fortschritt
   }));
   assert.match(reise, /Ins Fahlmoos reisen<\/h2>/);
   assert.match(reise, /data-ort-fokus="anfang"[^>]*>Bleiben/);
+  assert.match(reise, />Gehen<\/button>/);
   const lade = (von: number) => renderToStaticMarkup(element(Ladegrund, { region: 'Œntal', text: 'Gelände', da: 1, von }));
   assert.match(lade(4), /width:25%/);
   assert.doesNotMatch(lade(0), /width:\d+%/);

@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { Gegenstand } from '../data/schema.js';
 import { Fundzeichnung } from './Fundzeichnung.js';
 import type { Fundmodell } from './fundmodell.js';
+import { sudflasche } from './buegelflasche.js';
 
 function Modellbild({ art, ersatz }: { art: Fundmodell; ersatz: ReactNode }) {
   const [bild, setzeBild] = useState<string>();
@@ -22,7 +23,7 @@ const GLAS: Readonly<Record<string, string>> = {
 };
 
 export function Beutelbild({ g, ersatz }: { g: Gegenstand; ersatz: ReactNode }) {
-  if (g.id === 'kraeutersud') return <img alt="" src="/kraeutersud.webp" />;
+  if (g.id === 'kraeutersud') return <img className="of-sudflasche" alt="" src={sudflasche()} />;
   if (g.wirkung.art === 'waffe') return <Modellbild key={g.id} art={g.wirkung.waffe} ersatz={ersatz} />;
   if (g.id === 'schafgarbe') return <Modellbild key={g.id} art="schafgarbe" ersatz={ersatz} />;
   if (g.id === 'harzverband') return <Verband />;

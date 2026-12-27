@@ -122,3 +122,54 @@ html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
 @media (max-aspect-ratio: 6/5) {
   .oberflaeche .wanderkarte { grid-template-columns: 94%; grid-template-areas: 'weg' 'blatt' 'legende'; }
 }
+
+@media (min-aspect-ratio: 3/2) and (min-height: 650px) and (min-width: 1152px) {
+  .oberflaeche .of-rahmen .feldbuch-band[data-feldbuch-seite=karte] {
+    grid-template-rows: calc(58 * var(--u)) calc(726 * var(--u)) auto;
+    gap: calc(16 * var(--u));
+  }
+  .oberflaeche .wanderkarte {
+    grid-template-columns: calc(922 * var(--u)) calc(361 * var(--u));
+    grid-template-rows: auto 1fr;
+    align-content: start;
+    justify-content: end;
+    gap: calc(34 * var(--u)) calc(60 * var(--u));
+  }
+  .oberflaeche .kartenblatt {
+    align-self: start;
+    margin: calc(32 * var(--u)) 0 0;
+  }
+  .oberflaeche .kartenblatt canvas { filter: brightness(.8) contrast(1.12) sepia(.17); }
+  .oberflaeche .kartenfalz i { width: 7%; height: 4.5%; }
+  .oberflaeche .kartenfalz i:nth-child(1) { left: 34%; top: 2%; }
+  .oberflaeche .kartenfalz i:nth-child(2) { left: 33%; bottom: 2%; }
+  .oberflaeche .kartenfalz i:nth-child(3) { left: -1.6%; top: 55%; }
+  .oberflaeche .kartenfalz i:nth-child(4) { right: -1.6%; top: 44%; }
+  .oberflaeche .kartenweg { margin-top: calc(122 * var(--u)); }
+  .oberflaeche .kartenweg .of-rubrik {
+    font: 440 calc(19 * var(--u))/1.55 var(--schrift);
+    letter-spacing: .24em;
+    transform: scaleY(1.34);
+  }
+  .oberflaeche .kartenweg .of-titel {
+    font: 550 calc(38 * var(--u))/1.18 var(--schrift) !important;
+    transform: scaleY(1.42);
+    transform-origin: bottom;
+    letter-spacing: .19em;
+    padding-bottom: calc(16 * var(--u));
+    margin: calc(31 * var(--u)) 0 0 !important;
+  }
+  .oberflaeche .kartenlegende {
+    gap: calc(12 * var(--u));
+    margin-bottom: calc(60 * var(--u));
+    letter-spacing: .19em;
+  }
+  .oberflaeche .kartenlegende span { gap: calc(38 * var(--u)); padding-left: calc(20 * var(--u)); }
+  .oberflaeche .kartenlegende .kartenzeichen { width: calc(41 * var(--u)); color: #a13628; }
+  .oberflaeche .kartenlegende .kartenzeichen.spieler { color: var(--emaille); }
+  .oberflaeche .kartenlegende .kartenzeichen.pegel { color: #9ebcd6; }
+  .oberflaeche .kartenlegende .weg { transform: scaleX(1.55); }
+  .oberflaeche .kartenlegende span:has(.weg) { order: -3; }
+  .oberflaeche .kartenlegende span:has(.fund) { order: -2; letter-spacing: .095em; }
+  .oberflaeche .kartenlegende span:has(.ort) { order: -1; }
+}

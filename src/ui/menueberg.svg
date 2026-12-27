@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 864" preserveAspectRatio="xMidYMin slice">
+  <!-- Eigene Kulisse in drei Tiefen. Das Papierkorn sitzt vor der Unschärfe. -->
+  <defs>
+    <radialGradient id="himmel" cx=".62" cy=".03" r=".72">
+      <stop stop-color="#343434"/><stop offset=".54" stop-color="#212124"/><stop offset="1" stop-color="#161618"/>
+    </radialGradient>
+    <linearGradient id="dunst" x2="0" y2="1">
+      <stop stop-color="#111113" stop-opacity=".38"/><stop offset=".16" stop-color="#131315" stop-opacity=".12"/>
+      <stop offset=".43" stop-color="#171719" stop-opacity=".81"/><stop offset="1" stop-color="#131315"/>
+    </linearGradient>
+    <radialGradient id="rand" r=".72">
+      <stop offset=".36" stop-color="#030307" stop-opacity="0"/><stop offset="1" stop-color="#040406" stop-opacity=".42"/>
+    </radialGradient>
+    <filter id="tiefe"><feGaussianBlur stdDeviation="3.3"/></filter>
+    <filter id="korn" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" seed="27" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <pattern id="papier" width="192" height="192" patternUnits="userSpaceOnUse">
+      <rect width="192" height="192" filter="url(#korn)"/>
+    </pattern>
+    <path id="haus" d="M0 24V9L12 0l17 11v13z" fill="#333337" stroke="#18181a" stroke-width="2"/>
+    <path id="tanne" d="M0 0l-4 14 2-1-6 14 4-2-7 16h22L4 25l4 2-6-14 2 1z"/>
+    <g id="saum"><use href="#tanne"/><use href="#tanne" x="13" y="7"/><use href="#tanne" x="25" y="-6"/>
+      <use href="#tanne" x="36"/><use href="#tanne" x="48" y="9"/></g>
+  </defs>
+  <rect width="1536" height="864" fill="url(#himmel)"/>
+  <g filter="url(#tiefe)">
+    <path fill="#212124" d="M-20 177L83 101l67 22 85-10 128 46 38-18 77 17 70-32 58 16 80-21 62 25 86-24 47-20 34 8 26-9 12 5 38-15 45 14 22-4 60 17 24-7 36 11 26-5 25 18 115 34 212-80v430H-20Z"/>
+    <path fill="#353537" d="M834 128l48-25 34 9-27 2-7-5zm101-19 57-19 37 15-33-5-16 7 9-9zm133-4 50 12 24-6 37 11-27-1-25 7z"/>
+    <path fill="#19191b" d="M-30 65Q104 103 170 128L318 162 421 136 551 187 666 169 790 206 898 144 1069 177 1168 140 1280 187 1394 156 1570 76V900H-30Z"/>
+    <g fill="#161618">
+      <use href="#saum" x="1305" y="161"/><use href="#saum" x="1410" y="144"/><use href="#saum" x="1460" y="117"/>
+      <path d="M1180 330Q1272 235 1361 220L1445 190 1560 150V388Z"/>
+      <path fill="#2f2f32" d="M1371 123h21v89h-21zm21 56h54v32h-54z"/>
+      <path d="M1377 137h8v14h-8zm-9-9q-8-12 5-20l8-16 7 16q15 9 7 20zm12-46h2v21h-2zm7 99 21-24h25l23 24zM1400 188h6v12h-6zm21 0h6v12h-6z"/>
+      <use href="#haus" x="1324" y="198"/><use href="#haus" x="1275" y="209"/><use href="#haus" x="1299" y="220"/>
+      <use href="#haus" x="1206" y="241"/><use href="#haus" x="1238" y="225"/>
+      <path fill="#121214" d="M-20 127L172 195 260 219 440 234Q820 386 1030 307T1555 195V900H-20Z"/>
+    </g>
+  </g>
+  <rect width="1536" height="864" fill="url(#dunst)"/>
+  <rect width="1536" height="864" fill="url(#rand)"/>
+  <rect width="1536" height="864" fill="url(#papier)" opacity=".034"/>
+</svg>
