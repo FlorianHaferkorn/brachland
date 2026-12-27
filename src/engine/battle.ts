@@ -17,6 +17,7 @@
  *   - Regenten wechseln das Element bei KP-Schwellen
  */
 import { Element, effektivitaet, BAND, type MoveEffekt, type NarbenArt } from '../data/schema.js';
+import { stromBonus, type Bodenwetter } from './wetterelemente.js';
 
 // ------------------------------------------------------------- Stellschrauben
 export const REGELN = {
@@ -280,13 +281,14 @@ export interface Schlag {
  * sich die 16 Simulationstests, ohne dass sich eine Regel geändert hat.
  * Deshalb: erst Treffer, dann Streuung, dann Volltreffer.
  */
-export function schlag(a: Kaempfer, d: Kaempfer, move: MoveDef, zufall: () => number): Schlag {
+export function schlag(a: Kaempfer, d: Kaempfer, move: MoveDef, zufall: () => number, wetter?: Bodenwetter): Schlag {
   const power = BAND[move.band].power;
   // Utility trifft immer — ein Effekt, der danebengehen kann, wäre eine zweite
   // Zufallsquelle in einem Move, der ohnehin keinen Schaden macht.
   if (power === 0) return { wert: 0, fehlschlag: false, kritisch: false };
 
-  if (zufall() > trefferchance(a)) return { wert: 0, fehlschlag: true, kritisch: false };
+  const bonus = wetter && !a.phasen?.length && !d.phasen?.length ? stromBonus(move.id, wetter) : 0;
+  if (zufall() > Math.min(1, trefferchance(a) + bonus)) return { wert: 0, fehlschlag: true, kritisch: false };
 
   const stab = a.elemente.includes(move.element) ? REGELN.STAB : 1;
   const el = faktorGegen(a, d, move);
@@ -301,8 +303,8 @@ export function schlag(a: Kaempfer, d: Kaempfer, move: MoveDef, zufall: () => nu
 }
 
 /** Nur der Schadenswert — für Aufrufer, die Fehlschlag und Volltreffer nicht anzeigen. */
-export function schaden(a: Kaempfer, d: Kaempfer, move: MoveDef, zufall: () => number): number {
-  return schlag(a, d, move, zufall).wert;
+export function schaden(a: Kaempfer, d: Kaempfer, move: MoveDef, zufall: () => number, wetter?: Bodenwetter): number {
+  return schlag(a, d, move, zufall, wetter).wert;
 }
 
 /**

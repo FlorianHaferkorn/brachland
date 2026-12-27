@@ -1,8 +1,9 @@
 /**
  * D821 — Was an einem Ort zu hören ist. Rein, ohne WebAudio: aus dem Biomraster um die Figur und der
- * Tageszeit folgen die Pegel der Schichten (`umwelt.ts` spielt sie). Das Spiel hat kein Wetter; „Wetter"
- * ist hier der Wind, der mit offener Lage und Nebelzeit (Morgen, Nacht) wechselt.
+ * Tageszeit folgen die Pegel der Schichten (`umwelt.ts` spielt sie). D1599 mischt im Freien den Wind und
+ * das Rauschen des Regens aus dem Wetterlauf zu.
  */
+import { WETTERWERTE, type Wetterzustand } from '../engine/wetter.js';
 import { PHYSIK } from '../engine/physik.js';
 import type { Biom } from '../world/osm.js';
 
@@ -33,7 +34,7 @@ export function biomBei(r: Raster, x: number, z: number): Biom {
 /** Nacht wie in der Welt (`main.tsx` `istNacht`). */
 export const nachtzeit = (t: number) => t >= 0.86 || t < 0.2;
 
-export function klanglage(r: Raster, x: number, z: number, tageszeit: number): Klanglage {
+export function klanglage(r: Raster, x: number, z: number, tageszeit: number, wetter?: Wetterzustand): Klanglage {
   const hier = biomBei(r, x, z);
   let wasserAbstand = hier === 'wasser' ? 0 : Infinity;
   let wald = 0, offen = 0, moor = 0, siedlung = 0, proben = 0;
@@ -57,7 +58,7 @@ export function klanglage(r: Raster, x: number, z: number, tageszeit: number): K
   const abend = Math.max(0, 1 - Math.abs(tageszeit - 0.74) / 0.12);
   const vogelzeit = nacht ? 0 : 0.45 + 0.55 * Math.max(morgen, abend);
   const nah = wasserAbstand === Infinity ? 0 : Math.max(0, 1 - wasserAbstand / (WASSER_WEITE + 1));
-  return {
+  const lage = {
     wind: Math.min(1, 0.25 + 0.6 * anteil(offen) + 0.15 * (nacht || morgen > 0.3 ? 1 : 0) - 0.15 * anteil(siedlung)),
     blaetter: anteil(wald),
     wasser: nah * nah,
@@ -66,6 +67,16 @@ export function klanglage(r: Raster, x: number, z: number, tageszeit: number): K
     froesche: nacht || abend > 0.5 ? Math.min(1, anteil(moor) * 1.5 + nah * 0.5) : 0,
     dorf: Math.min(1, anteil(siedlung) * 2),
   };
+  if (wetter) {
+    const wind = wetter.windMs / PHYSIK.wind.tempo;
+    const regen = Math.min(1, wetter.regenMmH / WETTERWERTE.elemente.regenVollMmH);
+    lage.wind = Math.min(1, lage.wind * wind);
+    lage.blaetter = Math.min(1, lage.blaetter * wind);
+    lage.wasser += (1 - lage.wasser) * regen;
+    lage.voegel *= 1 - regen;
+    lage.grillen *= 1 - regen;
+  }
+  return lage;
 }
 
 /** Schrittfolge aus dem zurückgelegten Weg: eine Meldung je Schrittlänge, beim Rennen länger. */

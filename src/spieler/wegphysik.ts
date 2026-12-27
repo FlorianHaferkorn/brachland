@@ -99,8 +99,9 @@ export function schirmSchritt(vor: number, steigen: number, dt: number) {
 /** Begrenzte Kursänderung in der Luft, entsprechend höchstens g Querbeschleunigung
  * (45° Querneigung im stationären Flug). Wind ist eine Geschwindigkeit, keine Kraft. */
 export function gleitbahn(v: { x: number; z: number }, steigen: number, zielX: number, zielZ: number,
-  wind: number, dt: number) {
-  const wx = wind * WINDRICHTUNG[0], wz = wind * WINDRICHTUNG[1];
+  wind: number | { windX: number; windZ: number }, dt: number) {
+  const wx = typeof wind === 'number' ? wind * WINDRICHTUNG[0] : wind.windX;
+  const wz = typeof wind === 'number' ? wind * WINDRICHTUNG[1] : wind.windZ;
   const vx = v.x - wx, vz = v.z - wz, tempo = Math.hypot(vx, vz);
   const richtung = tempo > 0 ? Math.atan2(vz, vx) : Math.atan2(zielZ, zielX);
   const ziel = Math.atan2(zielZ, zielX) - richtung;

@@ -7,7 +7,7 @@ import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Physik, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
+import { AufgabeDaten, Bewegung, Physik, Wetterdaten, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -222,6 +222,12 @@ console.log('\nBelegung (D415):');
   const fehltZiel = z ? QUALITAETSSTUFEN.filter(s => !(s in z)) : ['automatik fehlt'];
   if (fehltZiel.length) { console.log(`  ✗ einstellungen.json automatik: Zielbildzeit fehlt für ${fehltZiel.join(', ')}`); fehler++; }
   else { console.log('  ✓ einstellungen.json automatik: Zielbildzeiten für alle vier Stufen'); ok++; }
+}
+
+{
+  const r = Wetterdaten.safeParse(JSON.parse(readFileSync('content/wetter.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ wetter.json', r.error.issues); fehler++; }
+  else console.log('  ✓ wetter.json');
 }
 
 {

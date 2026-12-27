@@ -209,6 +209,9 @@ owns: *.test.ts
 | `tragebeine.test.ts` | D945: Beine der Spielfigur stehen in `Axt_Trage`, `Messer_Trage`, `Speer_Trage` und `Idle` auf 10 und 30 % Gefälle, mit und ohne `?figurfein=0`; ohne Rücksetzung klappt ein Bein hoch |
 | `fortschritt.test.ts` | 20 Tests. Anlass: Die erste Kurve machte Kreaturen bei der Mutation **schwächer** (L13 = 184 KP, L14 = 162 KP). Hält jetzt Monotonie und die Zahl der Kämpfe je Mutation fest |
 | `ausdauer.test.ts` | 22 Tests. Hält die Kletterhöhe als **Rechnung** fest (bis D412 16/s × 2,2 m/s, seither rund 7,3/s × 1,0 m/s = 13,75 m gegen 14 m Klippe; Tempo aus `tempo.ts`, nicht mehr abgeschrieben) und die Hysterese am Nullpunkt. D412: Hysterese- und Ruheprobe laufen jetzt bis zum Nullpunkt aus der Rate (vorher feste 7 s bzw. 4 s) |
+| `wetter.test.ts` | D1596–D1599 · Schalter, feste Strecken, Kalender, Wasser, Haftung, Schleichen, Kleidung und Klanglage. |
+| `wetterelemente.test.ts` | D1599 · Nachbrand, Zunder, leitender Boden und Flug der Pollen. |
+| `wetterschutz.test.ts` | D1600 · Baumdeckung mit Hindernissen, Erreichbarkeit der Schutzorte und Rückweg. |
 | `physik.test.ts` | D1528–D1534 · Sprungvergleich ohne und mit Schalter, Fallzeiten, Aufprall, Pendel, Bremsweg, Last, Gleiten, Wasserdruck und Drift. |
 | `wasserphysik.test.ts` | D1530 · Auftrieb, Anstoß, Impulserhalt, Untertauchen und Auflage des Stamms, Fließtempo, Wellen und Wasserlot. |
 | `windphysik.test.ts` | D1531 · Böen, Staudruck und Endgeschwindigkeiten von Regen und Schnee. |

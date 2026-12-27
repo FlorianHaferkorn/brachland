@@ -3066,3 +3066,41 @@ export const Physik = z.object({
   quelle: z.string().min(1),
 }).strict().refine(p => p.holzdichte < p.wasserdichte, 'Treibholz muss schwimmen');
 export type Physik = z.infer<typeof Physik>;
+
+/** D1596–D1600. Zeit in Kalenderstunden, Böen in Spielsekunden. */
+const wetterAnteil = z.number().min(0).max(1);
+const wetterProfil = z.object({
+  gewicht: positivSI, regenMmH: z.number().nonnegative().finite(), windMs: positivSI,
+  ausGrad: z.number().min(0).lt(360), boe: Anteil, feuchte: wetterAnteil, gradC: z.number().finite(),
+}).strict();
+export const Wetterdaten = z.object({
+  saat: z.number().int(), startAbschnitt: z.number().int(), abschnittH: positivSI, wechselH: positivSI,
+  bezugM: z.number().finite(), abnahmeKProKm: positivSI, tageshubK: positivSI,
+  maximumUhr: z.number().min(0).lt(24), streuungGrad: positivSI.max(90), boeS: positivSI,
+  lagen: z.object({
+    trocken: wetterProfil, bedeckt: wetterProfil, nieselregen: wetterProfil, landregen: wetterProfil,
+    gewitter: wetterProfil, nebel: wetterProfil, foehn: wetterProfil,
+  }).strict(),
+  wasser: z.object({
+    bodenH: positivSI, filmMm: positivSI, abfluss: positivSI.lt(1), laufzeitH: positivSI,
+    bachH: positivSI, pegelMJeMm: positivSI,
+  }).strict(),
+  tritt: z.object({
+    trocken: positivSI, nass: positivSI, schlamm: positivSI,
+    tempoNass: positivSI.max(1), tempoSchlamm: positivSI.max(1), matschAb: Anteil,
+  }).strict().refine(t => t.trocken > t.nass && t.nass > t.schlamm && t.tempoNass > t.tempoSchlamm),
+  schleichen: z.object({ geruchVerlust: Anteil, hoerenVerlust: Anteil, vollwindMs: positivSI }).strict(),
+  stoff: z.object({
+    flaecheM2: positivSI, bezugKg: positivSI, grundKg: positivSI, grundTrockenS: positivSI, kuehlC: z.number().finite(), spanneK: positivSI, verlust: Anteil,
+  }).strict(),
+  elemente: z.object({
+    regenVollMmH: positivSI, brandVerlust: Anteil, zunderVerlust: Anteil, stromBonus: Anteil,
+    stromBodenM: positivSI, stromZuege: z.array(z.string().min(1)).min(1), pollenSinkenMs: positivSI,
+  }).strict(),
+  schutz: z.object({
+    abMmH: positivSI, lehrwegM: positivSI, stammAbstandM: positivSI, dach: z.record(z.string(), z.string().min(1)),
+  }).strict(),
+  quelle: z.string().min(1),
+}).strict().refine(w => w.wechselH <= w.abschnittH, 'Wechsel länger als Wetterabschnitt')
+  .refine(w => Object.values(w.lagen).reduce((s, l) => s + l.gewicht, 0) === 100, 'Gewichte in Prozent');
+export type Wetterdaten = z.infer<typeof Wetterdaten>;

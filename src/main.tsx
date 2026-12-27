@@ -19,7 +19,7 @@ import { FERNRING_AN, FLUT_AN, MILBINGERFERN_AN } from './world/echt.js';
 import { RegionsSzene, ORT_AB, REGENT_AB, TAGESZEITEN, QUALITAET_STANDARD,
          type Messwerte, type Qualitaet, type Naehe } from './scenes/RegionsSzene.js';
 import { WEITE_WEIT } from './scenes/sichtweiten.js';
-import { Witterung } from './ui/Witterung.js';
+import { Wetterzeile, Witterung } from './ui/Witterung.js';
 import { Spielerwerte } from './ui/Spielerwerte.js';
 import './ui/Spielerwerte.css';
 import { SchlankeAnzeige } from './ui/SchlankeAnzeige.js';
@@ -123,11 +123,13 @@ import { benutzeBildrate } from './spiel/bildrate.js';
 import { lokaleVorkommenVermerke, vorkommenSaatId } from './world/vorkommen-id.js';
 import { ergaenzeOentalProben } from './spiel/oental-probenstand.js';
 import { baueLernbogen } from './spiel/lernbogen.js';
-import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
+import { WETTER, type Lehrwege } from './spiel/wetter.js';
+import lernwerte from '../content/strecken/weg-nach-brannburg/lernbogen.json';
+import { WEG, istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
 import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { inReichweite, wehrhinweis, wehrsieg } from './spiel/wehrsieg.js';
-import { AKTIVE_REGION, AUSRUESTUNG_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
+import { AKTIVE_REGION, AUSRUESTUNG_AN, WETTER_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -840,7 +842,7 @@ function App() {
       setLehrblick(anfang && s.position[0] === anfang[0] && s.position[1] === anfang[1] ? beginn?.blick : undefined);
       tauchluft.current = neueTauchluft(s.tauchluft);
       lebensvorrat.current = ausStand(s.leben);
-      if (BEWOHNER_AN && !MESSADRESSE) setTageszeit(stelleUhr(s));
+      if ((BEWOHNER_AN || WETTER_AN) && !MESSADRESSE) setTageszeit(stelleUhr(s));
       setStand(s);
       // D175: Figur aus dem Stand; bei Messadressen die Vorgabe, damit kein Editor den Lauf anhält.
       if (s.held) setzeHeldWahl(s.held);
@@ -1014,10 +1016,10 @@ function App() {
     || !!reiseanfrage || !!regentenwahl || reist || !!aufwachziel;
   useEffect(() => {
     if (!tageslauf || menuepause) return;
-    if (BEWOHNER_AN) UHR.schritt(0, performance.now());
+    if (BEWOHNER_AN || WETTER_AN) UHR.schritt(0, performance.now());
     const id = setInterval(() => {
-      if (SONNENSTAND_AN && !BEWOHNER_AN && tageszeitRef.current + 2 / TAG_SEKUNDEN >= 1) lichttag.current++;
-      if (!BEWOHNER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
+      if (SONNENSTAND_AN && !BEWOHNER_AN && !WETTER_AN && tageszeitRef.current + 2 / TAG_SEKUNDEN >= 1) lichttag.current++;
+      if (!BEWOHNER_AN && !WETTER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
       // D864: Dieselbe Uhr für Licht und Bewohner, gespeichert im Stand.
       UHR.schritt(2, performance.now());
       setTageszeit(UHR.tageszeit);
@@ -1783,7 +1785,7 @@ function App() {
           standRef.current = { ...erholt, ...bestaetigt };
         }
         setStand(alt => alt && { ...uebernimmRastErholung(alt, vorher, geschrieben), ...bestaetigt });
-        if (BEWOHNER_AN) setTageszeit(schlafe());
+        if (BEWOHNER_AN || WETTER_AN) setTageszeit(schlafe());
         setRastmeldung({ ort: ort.id, stand: geschrieben });
       },
     }).finally(() => { rastSchreibt.current = false; });
@@ -1954,6 +1956,20 @@ function App() {
     !MESSADRESSE && stand && weltKampf?.wild && weltKampf.aufstellung[0] === 'myzelmolch'
       ? fahlmoosMolchhinweis(stand, weltKampf.wild.id) : undefined, [stand, weltKampf]);
   const imKampf = begegnung !== null || regentKampf !== null;
+
+  const lehrwege = useMemo<Lehrwege>(() => {
+    if (!WETTER_AN || !welt || AKTIVE_REGION !== WEG.region) return [];
+    const weg = WEG.stationen.map(s => nachMetern(s.ort, welt.bbox));
+    const weiher = lernwerte.weiher;
+    const abzweig = WEG.stationen.findIndex(s => s.id === weiher.station);
+    return lernbogen && abzweig >= 0 ? [weg, [weg[abzweig], ...weiher.zugang, weiher.ufer, weiher.wende]] : [weg];
+  }, [welt, lernbogen]);
+  const fest = !!(regentKampf || weltKampf?.regent || (weltKampf && lernbogen?.nachId.has(weltKampf.id)));
+  const lehrzeit = WETTER_AN && (!!lernbogen || !stand?.orte.includes(WEG.ankunft.bewohner));
+  const wettertag = WETTER_AN ? Math.floor(UHR.stand) : 0;
+  useLayoutEffect(() => {
+    if (WETTER_AN && welt) WETTER.stelle(wettertag + tageszeit, welt.hoeheMin, lehrzeit ? lehrwege : [], fest);
+  }, [wettertag, tageszeit, welt, lehrzeit, lehrwege, fest]);
 
   // D822: Tastatur und Pad haben keinen Klick auf die Meldung. Wer das Feldbuch öffnet, hat sie gesehen.
   useEffect(() => { if (menueOffen) setHinweis(null); }, [menueOffen]);
@@ -2135,7 +2151,7 @@ function App() {
     sichere(neu, teamRef.current);
   };
   // Die Welt führt das Wasser je Stück, das geöffnete Feldbuch liest den ruhenden Stand.
-  const kleidernaesse = useMemo(() => AUSRUESTUNG_AN ? new Kleidernaesse() : undefined, []);
+  const kleidernaesse = useMemo(() => AUSRUESTUNG_AN || WETTER_AN ? new Kleidernaesse() : undefined, []);
   const getrageneWerte = KLEIDUNG_AN && stand ? kleidungswerte(stand, GEGENSTAENDE) : undefined, kraut = kraeuter.wirkt;
   const vital = FLASCHE_AN && stand?.gebraut ? vitalwerte(stand) : undefined, mehrLeben = vital?.leben ?? 0, mehrAusdauer = vital?.ausdauer ?? 0;
   useEffect(() => { ausdauer.current = { ...ausdauer.current, max: AUSDAUER_MAX + mehrAusdauer }; }, [mehrAusdauer]);
@@ -2289,10 +2305,10 @@ function App() {
         </div>
       )}
       <RegionsSzene
-        kalendertag={SONNENSTAND_AN ? (BEWOHNER_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
+        kalendertag={SONNENSTAND_AN ? (BEWOHNER_AN || WETTER_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
         kleidernaesse={kleidernaesse}
         lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE)
-          : AUSRUESTUNG_AN ? kleiderlast(stand.beutel, GEGENSTAENDE) : 0}
+          : AUSRUESTUNG_AN || WETTER_AN ? kleiderlast(stand.beutel, GEGENSTAENDE) : 0}
         talwandelBestaetigt={stand.talwandel === true}
         welt={welt} tageszeit={tageszeit} onMessung={diagnose ? messquelle.melde : undefined}
         lagerstellen={lagerstellenOffen}
@@ -2423,6 +2439,7 @@ function App() {
             </div>
           </div>}
 
+          {WETTER_AN && !menuepause && !gleitet && !rastmeldung && !weltKampf && !KAMPFPLATZ && <Wetterzeile />}
           <Witterung naehe={naehe} spur={TECHNIKEN_AN || BUENDEL_AN || FUNDWAFFEN_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
           {!menuepause && SCHLANK && <SchlankeAnzeige weltleben={weltleben} ausdauer={ausdauer} kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}

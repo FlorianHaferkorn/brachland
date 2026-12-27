@@ -63,6 +63,7 @@ import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
 import { baueKampfwelt, GEGNER_WERTE, type GegnerArt } from './gegnerregister.js';
+import { WETTER } from '../spiel/wetter.js';
 import { PALETTE } from '../world/palette.js';
 import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
 import { KAMERAFREI_AN } from '../spieler/kamerafrei.js';
@@ -1301,7 +1302,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (GERAETE_AN && !w.geraet) { w.geraet = !freiInWelt && !onEnde ? vollesGeraet() : (GURT ??= vollesGeraet()); w.geraet.bezahlt = undefined; }
     if (a.geraet) {
       a.geraet = false;
-      const antwort = GERAET_MELDUNG[setzeGeraetAn(w)];
+      const regen = regent ? 0 : WETTER.aktuell?.regenMmH ?? 0;
+      const antwort = GERAET_MELDUNG[setzeGeraetAn(w, regen)];
       if (antwort) melde(antwort);
     }
     const gasVorher = w.geraet?.fuellung;
@@ -1353,7 +1355,12 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
       if (!reicht(s.ausdauer, kosten)) { melde('zu erschöpft'); if (!s.kampffluss) s.puffer = null; }
     }
-    if (w.geraet && w.geraet.fuellung !== gasVorher) melde(`Gas ${w.geraet.fuellung} von ${w.geraet.geraet.betriebsstoff.jeFuellung}${w.geraet.fuellung ? '' : `, noch ${w.geraet.vorrat} Kartuschen`}`);
+    if (w.geraet && w.geraet.fuellung !== gasVorher) {
+      const g = w.geraet;
+      const kurz = (s.schlag.geraet?.dauer ?? g.aufsatz.dauerSek) < g.aufsatz.dauerSek && !s.schlag.geraet?.wechsel;
+      melde(`Gas ${g.fuellung} von ${g.geraet.betriebsstoff.jeFuellung}${g.fuellung ? '' : `, noch ${g.vorrat} Kartuschen`}`
+        + (kurz ? ' · Kürzerer Nachbrand im Regen' : ''));
+    }
     if (freiInWelt && !s.schlag.geraet && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'block')) gezogen.current = true;
     p.x = s.x; p.z = s.z;
     gesperrt.current = !frei(s) || s.phase === 'gefallen';

@@ -111,6 +111,10 @@ owns: *.ts, *.tsx
 | `spiel/auftragspeilung.ts` | D613 · Ortsziel oder Rückweg zum Auftraggeber für die Karte. |
 | `kampf/gegnerregister.ts` | D613 · Gemeinsame Zuordnung der Wildbegegnung und Aufstellung im Spiel und Regeltest. |
 | `world/absetzbecken.ts` | D614 · Örtliche Messprobe für zwei Pegel über derselben Beckensohle. |
+| `engine/wetter.ts` | D1596–D1598 · Wetter aus Saat und Kalender, Temperaturgradient, Boden und Bach, Haftung, Erholung. |
+| `engine/wetterelemente.ts` | D1599 · Regen und Nachbrand, Zunder, Bodenleitung, Pollenflug. |
+| `spiel/wetter.ts` | D1596 · Einziger Zustand für die Darstellung über `WETTER.aktuell`, festes Wetter für Lehrweg und Regenten. |
+| `spiel/wetterschutz.ts` | D1600 · Tiere unter Baumkronen, Bewohner auf ihren Fußwegen zum Schutzort. |
 | `engine/physik.ts` | D1528 · SI-Werte, Schalter und gedämpftes Pendel. |
 | `spieler/wegphysik.ts` | D1529 · Fall mit Luftwiderstand, Last, Steigung, Drift und Gleiter. |
 | `engine/wasserphysik.ts` | D1530 · Auftrieb, Manning-Strickler, Wellen und Flut. |

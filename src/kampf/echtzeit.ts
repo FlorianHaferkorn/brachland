@@ -1607,14 +1607,14 @@ export const GERAET_MELDUNG: Record<Geraetantwort, string> = { begonnen: '', tau
 const ZWEIHAND: Partial<Record<WaffenArt, true>> = { speer: true };
 
 /** Die eine Eingabe. Aus dem Stand oder der abbrechbaren Erholung. */
-export function setzeGeraetAn(w: Kampfwelt): Geraetantwort {
+export function setzeGeraetAn(w: Kampfwelt, regenMmH = 0): Geraetantwort {
   const g = w.geraet, s = w.spielerin;
   if (!g || !g.aufsatz.einsatz) return 'kein-geraet';
   const abbrechbar = s.phase === 'erholung' && s.zeit >= s.schlag.erholung * KOMBO_AB;
   if (s.phase !== 'bereit' && !abbrechbar) return 'beschaeftigt';
   const leer = g.fuellung < g.aufsatz.verbrauch;
   if (leer && g.vorrat < 1) return 'leer';
-  const schlag = geraetSchlag(g.geraet, g.aufsatz, WAFFEN.klinge.leicht[0], !!ZWEIHAND[s.waffe ?? 'klinge'], leer);
+  const schlag = geraetSchlag(g.geraet, g.aufsatz, WAFFEN.klinge.leicht[0], !!ZWEIHAND[s.waffe ?? 'klinge'], leer, regenMmH);
   if (schlag.kosten > 0 && !reicht(s.ausdauer, schlag.kosten)) return 'erschoepft';
   beginneSchlag(s, schlag);
   s.folge = []; s.puffer = null; s.komboOffen = 0; s.kombo = WAFFEN[s.waffe ?? 'klinge'].leicht.length - 1;   // Danach beginnt die Kette vorn.

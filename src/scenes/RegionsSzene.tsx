@@ -27,7 +27,7 @@ import { stelleUhrBeimAnhalten } from '../spieler/pausenuhr.js';
 import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
 import { fahrbahnbreite, imPolygon } from '../world/osm.js';
-import { baueTerrain, baueGebaeude, GROESSE, type TerrainErgebnis } from '../world/terrain.js';
+import { baueTerrain, baueGebaeude, GROESSE, MASSSTAB, type TerrainErgebnis } from '../world/terrain.js';
 import { zerlegeBaender, baueWegKachel, baueWasserKachel, baueBeckentiefe, baueBeckendeckel, baueFallKachel, senkePegel, type Pegelsenke,
          baueGartenKachel, type Bandsatz } from '../world/baender.js';
 import { mitRegionslicht } from '../world/regionslicht.js';
@@ -216,6 +216,10 @@ import { KLEINTIERE } from '../spiel/kleintiere.js';
 import { neuerZusatz } from '../figur/ansage.js';
 import { duckanteil, folgeSpur, Grasbestand, SCHLEICHEN_AN, wahrnehmung, wolfsreiz, type Wolfsspur } from '../spiel/schleichen.js';
 import { bogenFrei, fluchtanteil, kursNach, rest } from '../world/tierkurs.js';
+import { Baumdeckung } from '../spiel/wetterschutz.js';
+import { WETTER } from '../spiel/wetter.js';
+import { WETTERWERTE, erholungImFreien, trittBeiNaesse } from '../engine/wetter.js';
+import { WETTER_AN } from '../spiel/region.js';
 import { tierwasser, type Spiegel } from '../world/tierwasser.js';
 import { ProgrammwacheAmBild } from './Programmwache.js';
 import { PROGRAMMWACHE_AN, programmwache } from '../world/programmwache.js';
@@ -2588,6 +2592,8 @@ const SPERRE_BIS = 14;
  */
 interface Lauf {
   spur?: Wolfsspur;
+  deckung?: { x: number; z: number } | null;
+  schutzTempo?: number;
   x: number; y: number; z: number;
   /** Blickrichtung um die Hochachse; das Modell schaut nach −Z. */
   kurs: number;
@@ -2627,7 +2633,9 @@ export interface Begleitauftrag {
 }
 const _sicht = new THREE.Vector3();
 
-function Kreaturen({ kleidung, gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, wasser, kollision, begleiter }: {
+function Kreaturen({ wetter, baeume, kleidung, gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, wasser, kollision, begleiter }: {
+  wetter?: typeof WETTER;
+  baeume?: PropInstanz[];
   gras?: Grasbestand;
   schritt: React.RefObject<Laufschritt>;
   kleidung?: Readonly<Kleidungswerte>;
@@ -2672,6 +2680,7 @@ function Kreaturen({ kleidung, gras, schritt: laufschritt, leiserTritt, vorkomme
   const sperre = useRef<THREE.Vector3 | null>(null);
   const naechste = useRef<{ id: string; x: number; z: number; kreatur: string } | null>(null);
   const laeufe = useRef(new Map<string, Lauf>());
+  const deckung = useMemo(() => baeume && new Baumdeckung(baeume, LAUF_RADIUS, WETTERWERTE.schutz.stammAbstandM), [baeume]);
   const wuerfel = useRef(new Map<string, () => number>());
   const begleitlauf = useRef<{ id: string; b: Begleiter; phase: Begleitphase } | null>(null);
   const umfeld = useMemo(() => ({ hoeheAn, tiefeAn, schiebeRaus: (x: number, z: number) => kollision.schiebeRaus(x, z) }), [hoeheAn, tiefeAn, kollision]);
@@ -2702,9 +2711,13 @@ function Kreaturen({ kleidung, gras, schritt: laufschritt, leiserTritt, vorkomme
     const t = state.clock.elapsedTime;
     const schritt = Math.min(dt, 0.1);
     const reiz = gras && wahrnehmung(gras.hoeheBei(p), laufschritt.current.ducken === 1,
-      laufschritt.current.tempo, !!leiserTritt, kleidung);
+      laufschritt.current.tempo, !!leiserTritt, kleidung, wetter?.aktuell);
     for (const v of nahAktuell) {
       const l = laufVon(v);
+      if (deckung && !wetter?.aktuell?.schutzSuchen && l.deckung !== undefined) {
+        if (l.deckung) { l.amOrt = false; l.bis = t; }
+        l.deckung = undefined; l.schutzTempo = 0;
+      }
       const w = wuerfel.current.get(v.id)!;
       if (begleiter && v.id === begleiter.id) {
         let f = begleitlauf.current;
@@ -2748,11 +2761,17 @@ function Kreaturen({ kleidung, gras, schritt: laufschritt, leiserTritt, vorkomme
           continue;
         }
       }
-      if (BLEIBT_STEHEN.has(v.kreatur) || v.ruht) { l.tempo = 0; }
-      else if (dSpieler < (reiz?.sicht ?? LAUF_AUFMERKEN)) {
+      const steht = BLEIBT_STEHEN.has(v.kreatur) || v.ruht;
+      const merkt = dSpieler < (reiz?.sicht ?? LAUF_AUFMERKEN);
+      const schutz = deckung && wetter?.aktuell?.schutzSuchen && !steht && !merkt &&
+        deckung.schritt(l, v.kreatur, LAUF_TEMPO, schritt, umfeld, t >= l.bis);
+      if (steht) { l.tempo = 0; }
+      else if (merkt) {
         l.tempo = 0; l.amOrt = false;
         l.kurs = kursNach(v.kreatur, 'merkt', l.kurs, Math.atan2(-(p.x - l.x), -(p.z - l.z)), schritt);
         l.bis = t + 2;
+      } else if (schutz) {
+        l.amOrt = schutz === 'wendet'; l.tempo = (l.schutzTempo ?? 0) / LAUF_TEMPO; l.bis = t;
       } else if (l.amOrt) {
         l.kurs = kursNach(v.kreatur, 'ruhig', l.kurs, l.zielkurs, schritt, l.gang * 2);
         if (Math.abs(rest(l.kurs, l.zielkurs)) < .05) { l.amOrt = false; l.tempo = 1; l.bis = t + 2 + w() * 4; }
@@ -2768,7 +2787,7 @@ function Kreaturen({ kleidung, gras, schritt: laufschritt, leiserTritt, vorkomme
           if (!l.amOrt) { l.tempo = 1; l.bis = t + 2 + w() * 4; }
         }
       }
-      if (l.tempo > 0) {
+      if (l.tempo > 0 && !schutz) {
         l.kurs = kursNach(v.kreatur, 'ruhig', l.kurs, l.zielkurs, schritt, l.gang);
         l.x += -Math.sin(l.kurs) * LAUF_TEMPO * schritt;
         l.z += -Math.cos(l.kurs) * LAUF_TEMPO * schritt;
@@ -3178,10 +3197,14 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
 
       // Tagesroutine (D177): zurückgelegte Meter auf dem Weg zum Wirt.
       const aus = ausflugRef.current;
+      // Auch ohne eigenen Fahrplan führen die vorhandenen Fußwege zum Wirt oder zurück zum Haus.
+      const regen = WETTER.aktuell?.schutzSuchen;
+      const zumHaus = unterwegs || regen;
+      const umkehren = (ausflug && zumHaus) || regen;
       if (ausflug && g.parent) {
         const heim = g.parent.getWorldPosition(new THREE.Vector3());
         const weite = ausflug.meter.at(-1)!;
-        const soll = unterwegs ? weite : 0;
+        const soll = zumHaus ? weite : 0;
         if (aus.t !== soll && w.t === 0) {
           const alt = aus.t;
           aus.t += Math.sign(soll - aus.t) * Math.min(Math.abs(soll - aus.t), MENSCH_TEMPO * EILE * dt);
@@ -3201,11 +3224,11 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
       // Wegstück: stehen (Pause) → gehen → stehen, das Winken hält an.
       // Vor dem Aufbruch vom kurzen Gang zurück zum Start, sonst springt die Figur quer zum Abendweg.
-      if (ausflug && unterwegs && w.t > 0 && !w.winkt) {
+      if (umkehren && w.t > 0 && !w.winkt) {
         w.richtung = -1; w.pause = 0;
         if (clips.aktiv !== clips.walk) wechsle(clips.walk, 0.3);
       }
-      if (!w.winkt && aus.t === 0 && !(ausflug && unterwegs && w.t === 0)) {
+      if (!w.winkt && aus.t === 0 && !(umkehren && w.t === 0)) {
         if (w.pause > 0) {
           w.pause -= dt;
           if (w.pause <= 0 && gang > 0) wechsle(clips.walk, 0.3);
@@ -5236,34 +5259,37 @@ function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, 
     const freierSprint = !imKampf && !reitet.current && amBoden && tiefe < WATEN_AB
       && !klettert.current && !e.springen && !sperre && !zielt;
     // Nur an Land. Gebundenes Wasser wiegt auch im abgelegten Stück mit.
+    const wetter = WETTER_AN ? WETTER.amOrt(p.x, p.z, p.y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung) : undefined;
+    const tritt = wetter && freierSprint ? trittBeiNaesse(wetter.bodennaesse, feld.biom(p.x, p.z)) : undefined;
     const gepaeck = naesse ? lastKg + naesse.kg : lastKg;
-    const schrittweite = stoff?.schritt ?? 1;
+    const schrittweite = (stoff?.schritt ?? 1) * (tritt?.tempo ?? 1);
     const ducken = SCHLEICHEN_AN && freierSprint && !!e.ducken;
     const auslaufen = lauf.aktiv && laenge === 0;
     sw.kurve = false;
     // D1331: Auch der Laufschritt läuft an und aus, und der Körper dreht in die Laufrichtung.
-    const trab = AUFNAHMEN && !e.rennen && lauf.x ** 2 + lauf.z ** 2 <= (GEHEN + .02) ** 2;
-    sw.sprintbahn = freierSprint && (((AUFNAHMEN || e.rennen || ducken) && laenge > 0) || auslaufen);
+    const laufbahn = AUFNAHMEN || !!tritt;
+    const trab = laufbahn && !e.rennen && lauf.x ** 2 + lauf.z ** 2 <= (GEHEN + .02) ** 2;
+    sw.sprintbahn = freierSprint && (((laufbahn || e.rennen || ducken) && laenge > 0) || auslaufen);
     sw.bremst = freierSprint && auslaufen;
     // Beim Auslaufen gilt eine Bremsung bis zum Stand, sonst passt der Bremsschritt nicht zum Weg.
     if (!auslaufen) sw.bremse = trab ? BEWEGUNG.laufen.laufBremsen : BEWEGUNG.laufen.sprintBremsen;
     if (sw.sprintbahn) {
       // Beschleunigung in der Weltebene begrenzen: Vortrieb abbauen und quer
       // aufbauen, bevor die nächste Stützphase das volle Sprinttempo trägt.
-      const faktor = (ducken ? BEWEGUNG.schleichen.tempo : AUFNAHMEN && !e.rennen ? GEHEN : RENNEN) / Math.max(1, laenge);
+      const faktor = (ducken ? BEWEGUNG.schleichen.tempo : laufbahn && !e.rennen ? GEHEN : RENNEN) / Math.max(1, laenge);
       const vx = rohX * faktor, vz = rohZ * faktor;
       // Auch eine gerade Kehrtwende braucht den Standfuß. Ihre Querkomponente ist null.
       sw.kurve = lauf.aktiv && (Math.abs(lauf.x * vz - lauf.z * vx) > .001 || lauf.x * vx + lauf.z * vz < 0);
       if (naesse) {
         const grenze = auslaufen ? sw.bremse ?? BEWEGUNG.laufen.sprintBremsen : trab ? BEWEGUNG.laufen.laufAntritt : BEWEGUNG.laufen.sprintAntritt;
-        lenkeMitLast(lauf, vx, vz, dt, auslaufen, grenze, gepaeck, schrittweite);
+        lenkeMitLast(lauf, vx, vz, dt, auslaufen, tritt ? Math.min(grenze, tritt.grenze) : grenze, gepaeck, schrittweite);
       } else lenkeSprint(lauf, vx, vz, dt, auslaufen, auslaufen ? sw.bremse : trab ? BEWEGUNG.laufen.laufAntritt : undefined);
       lauf.aktiv = Math.hypot(lauf.x, lauf.z) > .001;
       rohX = lauf.x / RENNEN; rohZ = lauf.z / RENNEN;
       laenge = Math.hypot(rohX, rohZ);
       if (lauf.aktiv) {
         const winkel = Math.atan2(-lauf.x, -lauf.z) - g;
-        if (AUFNAHMEN) { // D1331: begrenzte Drehung, sonst reisst es den Körper beim Loslaufen in einem Bild herum.
+        if (laufbahn) { // D1331: begrenzte Drehung, sonst reisst es den Körper beim Loslaufen in einem Bild herum.
           const rest = Math.atan2(Math.sin(winkel - sw.laufwinkel), Math.cos(winkel - sw.laufwinkel)), weit = BEWEGUNG.laufen.laufDrehen * Math.PI / 180 * dt;
           const neu = sw.laufwinkel + Math.max(-weit, Math.min(weit, rest));
           sw.laufwinkel = Math.atan2(Math.sin(neu), Math.cos(neu));
@@ -5330,7 +5356,7 @@ function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, 
       // drücken. Steuern heißt hier drehen, nicht schieben.
       : gleitet ? GLEIT_TEMPO
       : reitet.current ? (e.rennen ? REITEN_RENNEN : REITEN_GEHEN)
-      : e.rennen || auslaufen || ((AUFNAHMEN || ducken) && sw.sprintbahn) ? RENNEN : GEHEN;
+      : e.rennen || auslaufen || ((laufbahn || ducken) && sw.sprintbahn) ? RENNEN : GEHEN;
     // Am Gleiter trägt es einen auch ohne Eingabe nach vorn — ein Gleiter, der
     // stehenbleibt, wenn man den Finger hebt, ist ein Fallschirm. Gesteuert wird
     // über den Blick; deshalb die Blickrichtung als Rückfall, nicht null.
@@ -5347,7 +5373,7 @@ function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, 
       } else drift.current.x = drift.current.z = 0;
 
       if (gleitet) {
-        schirm = gleitbahn(lauf, steigen.current, fahrX, fahrZ, windtempo(p.x, p.z, WINDZEIT.value), dt);
+        schirm = gleitbahn(lauf, steigen.current, fahrX, fahrZ, wetter ?? windtempo(p.x, p.z, WINDZEIT.value), dt);
         dx = schirm.dx;
         dz = schirm.dz;
       } else if (!amBoden && !klettert.current && !schwimmt && !imTauchgang && !watet) {
@@ -5526,7 +5552,7 @@ function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, 
 
     // D412: Kälteuhr. Läuft nur im tiefen Wasser (ab Schwimmtiefe), steht am Ufer wieder
     // auf null, hält mit Anzug an. Gemeldet wird nur der Übergang, nicht jedes Bild.
-    naesse?.schritt(stoff, schwimmt, dt);
+    naesse?.schritt(stoff, schwimmt, dt, wetter?.regenMmH);
     kaelte.current = kaelteSchritt(kaelte.current, dt, schwimmt, anzug?.current ?? false, stoff?.kaelte);
     const warm = kaelteLeben(kaelte.current);
     const stufeK = warm <= 0 ? 2 : warm < 1 ? 1 : 0;
@@ -5544,7 +5570,9 @@ function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, 
       klettert.current ? KLETTERN_JE_SEK
       : schwimmt ? (mitTauchzeug ? 0 : SCHWIMMEN_JE_SEK)
       : watet && laenge > 0.1 ? WATEN_JE_SEK
-      : 0, erholung);
+      : 0, wetter && !imKampf && !schwimmt
+        ? erholung * erholungImFreien(wetter, stoff ? naesse?.wasserKg(stoff) : naesse?.grundKg, stoff?.kaelte)
+        : erholung);
 
     // Schrittfrequenz aus der tatsächlichen Geschwindigkeit: Wer rennt, macht
     // schnellere Schritte, nicht dieselben Schritte schneller hintereinander.
@@ -5570,7 +5598,7 @@ function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, 
         ? duckanteil(sw.ducken ?? 0, ducken, dt) : 0;
     }
     if (sprintAktiv) sprintAktiv.current = istBodensprint(
-      freierSprint && lauf.aktiv && !auslaufen && (!AUFNAHMEN || e.rennen), kampfbewegung.boden && tiefeHier < WATEN_AB, sw.tempo,
+      freierSprint && lauf.aktiv && !auslaufen && (!laufbahn || e.rennen), kampfbewegung.boden && tiefeHier < WATEN_AB, sw.tempo,
     );
     // Treiben braucht keinen Armzug. Gegen die Strömung kann der Körper über Grund stillstehen.
     if (PHYSIK_AKTIV) sw.wasser.eigeneFahrt = natur && schwimmt ? Math.hypot(fahrX, fahrZ) * tempo : undefined;
@@ -7989,6 +8017,7 @@ export function RegionsSzene({
       {vorkommen.length > 0 && (
         <>{BAUVORLAUF_AN && <Tiervorlauf arten={gelenkarten} />}
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
+                   wetter={WETTER_AN ? WETTER : undefined} baeume={WETTER_AN && !istAus('baeume') ? props : undefined}
                    kleidung={kleidung} gras={gras} schritt={schritt} leiserTritt={leiserTritt}
                    naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
                    rand={randlicht}

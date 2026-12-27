@@ -3,9 +3,10 @@ import type { Kleidungswerte } from './kleidung.js';
 import { BEWEGUNG, GEHEN, istBodensprint } from '../spieler/tempo.js';
 import { WINDRICHTUNG } from '../world/bergwiese.js';
 import { kursNach, rest, tiertrittFrei, type Umfeld } from '../world/tierkurs.js';
-import { AUSRUESTUNG_AN, schalterAn } from './region.js';
+import { WETTERWERTE, type Wetterzustand } from '../engine/wetter.js';
+import { AUSRUESTUNG_AN, WETTER_AN, schalterAn } from './region.js';
 
-export const SCHLEICHEN_AN = AUSRUESTUNG_AN || schalterAn('schleichen');
+export const SCHLEICHEN_AN = AUSRUESTUNG_AN || WETTER_AN || schalterAn('schleichen');
 const S = BEWEGUNG.schleichen;
 
 interface Ort { x: number; y: number; z: number }
@@ -33,25 +34,36 @@ export function duckanteil(vorher: number, halten: boolean, dt: number): number 
   return Math.min(1, Math.max(0, vorher + (halten ? dt : -dt) / S.duckenS));
 }
 
-export function wahrnehmung(gras: number, geduckt: boolean, tempo: number, leiserTritt: boolean, kleidung?: Readonly<Kleidungswerte>) {
+export function wahrnehmung(gras: number, geduckt: boolean, tempo: number, leiserTritt: boolean, kleidung?: Readonly<Kleidungswerte>, wetter?: Wetterzustand) {
   const leise = leiserTritt && tempo > 0 && !istBodensprint(true, true, tempo) ? S.leiserTritt : 1;
   const sicht = (geduckt && gras > S.hoehe ? S.sichtGedeckt : S.aufmerken) * leise;
   const rascheln = S.rascheln * Math.min(1, gras / S.hoehe) * Math.min(1, tempo / GEHEN) * leise;
   const stoff = kleidung?.stoff;
+  if (wetter) {
+    const regen = Math.min(1, wetter.regenMmH / WETTERWERTE.elemente.regenVollMmH);
+    return {
+      sicht: sicht * (kleidung?.sicht ?? 1), wetter,
+      rascheln: rascheln * (stoff?.rascheln ?? 1) * (1 - regen * WETTERWERTE.schleichen.hoerenVerlust),
+      geruch: (stoff?.geruch ?? 1) * (1 - regen * WETTERWERTE.schleichen.geruchVerlust),
+    };
+  }
   return stoff ? { sicht: sicht * (kleidung.sicht ?? 1), rascheln: rascheln * stoff.rascheln, geruch: stoff.geruch }
     : { sicht, rascheln };
 }
 
 /** Vektor von der Geruchsquelle zum Wolf, unabhängig von Blick und Laufrichtung. */
-export function entdeckungsabstand(sicht: number, dx: number, dz: number, geruch = 1): number {
-  const mitwind = (dx * WINDRICHTUNG[0] + dz * WINDRICHTUNG[1]) / (Math.hypot(dx, dz) || 1);
+export function entdeckungsabstand(sicht: number, dx: number, dz: number, geruch = 1, wetter?: Wetterzustand): number {
+  // Bei Flaute keine Vorzugsrichtung, darüber begrenzt die Verdünnung die Reichweite.
+  const mitwind = (wetter
+    ? (dx * wetter.windX + dz * wetter.windZ) / Math.max(wetter.windMs, WETTERWERTE.schleichen.vollwindMs)
+    : dx * WINDRICHTUNG[0] + dz * WINDRICHTUNG[1]) / (Math.hypot(dx, dz) || 1);
   return Math.max(sicht, S.geruch * geruch * (1 + S.windanteil * mitwind));
 }
 
 /** Rascheln allein ist nur ein Hinweis, auch innerhalb des Begegnungsabstands. */
 export function wolfsreiz(reiz: ReturnType<typeof wahrnehmung>, wolf: Ort, p: Ort) {
   const dx = wolf.x - p.x, dz = wolf.z - p.z, d = Math.hypot(dx, dz);
-  if (d <= entdeckungsabstand(reiz.sicht, dx, dz, reiz.geruch)) return 'entdeckt';
+  if (d <= entdeckungsabstand(reiz.sicht, dx, dz, reiz.geruch, reiz.wetter)) return 'entdeckt';
   return d <= reiz.rascheln ? 'rascheln' : 'nichts';
 }
 

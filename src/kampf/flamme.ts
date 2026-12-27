@@ -10,6 +10,8 @@
  */
 import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import { WIND_FUNKTIONEN, WIND_GLSL, WINDZEIT } from '../world/windfeld.js';
+import { WETTER_AN } from '../spiel/region.js';
+import { WETTER } from '../spiel/wetter.js';
 import * as THREE from 'three';
 import { FLAMMENLICHT } from './flammenlicht.js';
 
@@ -117,6 +119,7 @@ const ZUNGE_FRAGMENT = /* glsl */`
 /** Teilchen: Funke (0), Glutfetzen (1), Rauch (2). */
 const TEILCHEN = 160;
 const TEIL_VERTEX = /* glsl */`${PHYSIK_AKTIV ? WIND_FUNKTIONEN : ''}
+  ${WETTER_AN ? 'attribute vec3 aLuft;' : ''}
   attribute vec4 aStart; attribute vec4 aTempo; attribute vec3 aArt; uniform float uZeit; varying vec2 vUv; varying float vAlter, vSorte, vSaat;
   void main() {
     float t = uZeit - aStart.w, a = t / aArt.x; vUv = uv * 2.0 - 1.0; vAlter = a; vSorte = aArt.y; vSaat = aTempo.w;
@@ -124,8 +127,9 @@ const TEIL_VERTEX = /* glsl */`${PHYSIK_AKTIV ? WIND_FUNKTIONEN : ''}
     // Luft bremst (Zeitkonstante tau); Funken fallen, Glutfetzen trägt die warme Luft, Rauch steigt.
     float tau = aArt.y < 0.5 ? 0.55 : aArt.y < 1.5 ? 0.35 : 0.5, zieh = aArt.y < 0.5 ? -${PHYSIK_AKTIV ? PHYSIK.schwerkraft.toFixed(7) : '6.5'} : aArt.y < 1.5 ? 0.55 : 0.9, e = exp(-t / tau);
     vec3 v = aTempo.xyz * e + vec3(0.0, zieh * tau * (1.0 - e), 0.0), ort = aStart.xyz + aTempo.xyz * tau * (1.0 - e) + vec3(0.0, zieh * tau * (t - tau * (1.0 - e)), 0.0);
-    ${PHYSIK_AKTIV ? `// Wind beim Ausstoß, über die kurze Lebenszeit als konstant angenähert.
-    vec2 luft = ${WIND_GLSL} * windtempo(aStart.xz, uWindzeit - t);
+    ${PHYSIK_AKTIV || WETTER_AN ? `// Wind beim Ausstoß, über die kurze Lebenszeit als konstant angenähert.
+    vec2 luft = ${PHYSIK_AKTIV ? `${WIND_GLSL} * windtempo(aStart.xz, uWindzeit - t)` : 'vec2(0.)'};
+    ${WETTER_AN ? 'if (aLuft.z > 0.) luft = aLuft.xy;' : ''}
     v.xz += luft * (1. - e);
     ort.xz += luft * (t - tau * (1. - e));` : ''}
     if (aArt.y > 0.5) ort += vec3(sin(t * 5.0 + vSaat * 40.0), 0.0, cos(t * 4.3 + vSaat * 23.0)) * 0.05 * t * 2.0;
@@ -169,6 +173,7 @@ export function baueFlamme() {
   const zungen = new THREE.Mesh(zg, new THREE.ShaderMaterial({ ...MISCHUNG, side: THREE.DoubleSide, uniforms: { tRauschen, uZeit: zeit, uHell }, vertexShader: ZUNGE_VERTEX, fragmentShader: ZUNGE_FRAGMENT }));
   zungen.frustumCulled = false; zungen.renderOrder = 5; zungen.visible = false;
   const tg = karte(); tg.instanceCount = TEILCHEN; const tStart = satz(tg, 'aStart', TEILCHEN, 4), tTempo = satz(tg, 'aTempo', TEILCHEN, 4), tArt = satz(tg, 'aArt', TEILCHEN, 3);
+  const tLuft = WETTER_AN ? satz(tg, 'aLuft', TEILCHEN, 3) : undefined;
   for (let i = 0; i < TEILCHEN; i++) { tStart.setW(i, -99); tArt.setX(i, 1); }
   const teile = new THREE.Mesh(tg, new THREE.ShaderMaterial({ ...MISCHUNG, uniforms: { tRauschen, uZeit: zeit, uHell, uTag }, vertexShader: TEIL_VERTEX, fragmentShader: TEIL_FRAGMENT }));
   if (PHYSIK_AKTIV) teile.material.uniforms.uWindzeit = WINDZEIT;
@@ -180,6 +185,11 @@ export function baueFlamme() {
   const wirf = (sorte: number, ort: THREE.Vector3, tempo: THREE.Vector3, leben: number, groesse: number) => {
     const i = naechster; naechster = (naechster + 1) % TEILCHEN;
     tStart.setXYZW(i, ort.x, ort.y, ort.z, zeit.value); tTempo.setXYZW(i, tempo.x, tempo.y, tempo.z, w()); tArt.setXYZ(i, leben, sorte, groesse);
+    if (tLuft) {
+      const wetter = WETTER.aktuell;
+      tLuft.setXYZ(i, wetter?.windX ?? 0, wetter?.windZ ?? 0, wetter ? 1 : 0);
+      tLuft.needsUpdate = true;
+    }
     for (const a of [tStart, tTempo, tArt]) a.needsUpdate = true;
     letztes = Math.max(letztes, zeit.value + leben);
   };

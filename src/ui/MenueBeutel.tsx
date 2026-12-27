@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Kleidernaesse } from '../spiel/kleidung.js';
+import { STOFF_AN } from '../spiel/kleidung.js';
 import { AUSRUESTUNG_AN, WAFFENBAU_AN } from '../spiel/region.js';
 import type { Gegenstand } from '../data/schema.js';
 import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
@@ -60,7 +61,7 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
     case 'zutat': return { wirkung: `Rohstoff · ${ZUTAT[w.fuer]}` };
     case 'erfahrung': return { wirkung: 'Aufzeichnung im Feldbuch.' };
     case 'zeug': {
-      if (AUSRUESTUNG_AN && w.stoff) {
+      if (STOFF_AN && w.stoff) {
         const { schritt, rascheln, geruch, kaelte, wasserKg } = w.stoff;
         const zeilen: string[] = [];
         const anteil = (name: string, a = 0) => {
@@ -204,7 +205,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
 
   if (!aktiv) return <div ref={liste} tabIndex={-1}>Der Beutel ist leer.</div>;
   const info = gegenstandsinfo(aktiv.g);
-  const stoff = AUSRUESTUNG_AN && aktiv.g.wirkung.art === 'zeug' && aktiv.g.wirkung.stoff;
+  const stoff = STOFF_AN && aktiv.g.wirkung.art === 'zeug' && aktiv.g.wirkung.stoff;
   const krautlage = kraut?.lage(aktiv.g.id);
   return (
     <div className="feldbuch-beutel">
@@ -220,7 +221,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
               onAuswahl(g.id);
             }}
             className="feldbuch-gegenstand">
-            <span>{g.name}</span><span>{AUSRUESTUNG_AN && kleidung?.getragen === g.id ? 'Angelegt' : `×${n}`}</span>
+            <span>{g.name}</span><span>{STOFF_AN && kleidung?.getragen === g.id ? 'Angelegt' : `×${n}`}</span>
           </button>
         ))}
       </div>
@@ -243,7 +244,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
         <h2 className="feldbuch-lesetitel">{aktiv.g.name}</h2>
         <p className="feldbuch-wirkung">{krautlage && kraut!.wirkung(aktiv.g.id) || info.wirkung}</p>
         {info.kontext && <p className="feldbuch-kontext">
-          {AUSRUESTUNG_AN && kleidung?.tragbar(aktiv.g.id)
+          {STOFF_AN && kleidung?.tragbar(aktiv.g.id)
             ? `${kleidung.getragen ? 'Angelegt · ' + gegenstaende.get(kleidung.getragen)?.name : 'Ein Platz frei.'} ${info.kontext}`
             : kleidung?.tragbar(aktiv.g.id) ? kleidung.getragen === aktiv.g.id ? 'Sie tragen es.' : 'Ein Kleidungsstück zur Zeit.' : info.kontext}</p>}
         {heilmittel && aktiv.g.wirkung.art === 'heilung' && (
