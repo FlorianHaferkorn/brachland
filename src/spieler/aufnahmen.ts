@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnimationClip } from 'three';
+import { kimodolauf, ruhemarken } from './kimodolauf.js';
 import { kimodoHaende, leereHaende } from './leerehaende.js';
 
 /** Nur die ausdrücklich gewählte Probe lädt die zusätzliche Bank. Die
@@ -25,7 +26,7 @@ export const STANDCLIP = AUFNAHMEN ? 'Auf_Stand' : 'Idle';
 const ohneWaffe = (clips: AnimationClip[]): AnimationClip[] => !LEBENDIG ? clips
   : clips.map(c => c.name === 'Koerper_Sprint' ? leereHaende(c, true, LEBENDIG) : /^Auf_(Stand|Gang|Lauf)/.test(c.name) ? leereHaende(c, false, LEBENDIG && c.name.startsWith('Auf_Lauf')) : c);
 
-type Clipdatei = { animations: AnimationClip[]; parser: { json: { animations?: { extras?: Record<string, unknown> }[] } } };
+type Clipdatei = { scene: import('three').Object3D; animations: AnimationClip[]; parser: { json: { animations?: { extras?: Record<string, unknown> }[] } } };
 /** D1338: Der Lader des Spiels (three-stdlib in drei) lässt die `extras` der Clips fallen; Weg und Fußphase kommen darum aus dem JSON der Datei. */
 export function mitWegtabelle({ animations, parser }: Clipdatei): AnimationClip[] {
   animations.forEach((clip, i) => {
@@ -38,7 +39,14 @@ export function mitWegtabelle({ animations, parser }: Clipdatei): AnimationClip[
 
 /** Gemeinsamer Ladeweg für den Spiel- und Skelettlauf. */
 export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei) {
-  return kimodoHaende([...bestand, ...mitWegtabelle(datei)], STANDCLIP);
+  const kim = mitWegtabelle(datei);
+  for (const c of kim) c.userData.ruhe = ruhemarken(c,datei.scene);
+  const trab = kim.find(c => c.name === 'Kim_Lauf')!;
+  const lauf = kimodolauf(bestand.find(c => c.name === 'Auf_Lauf')!, trab, datei.scene);
+  lauf.userData.ruhe = ruhemarken(lauf,datei.scene);
+  const hang = new AnimationClip('Kim_Trab',trab.duration,trab.tracks);
+  hang.userData = trab.userData;
+  return kimodoHaende([...bestand, ...kim.filter(c=>c!==trab), hang, lauf], STANDCLIP);
 }
 
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */

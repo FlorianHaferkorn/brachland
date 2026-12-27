@@ -8,7 +8,7 @@ import { FIGUR, GRAD } from './werte.js';
 
 type Marke = [meter: number, phase: number, kontakt: number, drehung: number, lot: number];
 type Bahn = readonly Marke[];
-type Clip = 'Kim_Anlauf' | 'Kim_Lauf' | 'Kim_Auslauf' | 'Kim_AuslaufR' | 'Kim_Links' | 'Kim_Rechts';
+type Clip = 'Kim_Anlauf' | 'Kim_Lauf' | 'Kim_Trab' | 'Kim_Auslauf' | 'Kim_AuslaufR' | 'Kim_Links' | 'Kim_Rechts';
 type Aktion = { getClip(): { userData: Record<string, unknown> } };
 const auslauf = ['Kim_Auslauf', 'Kim_AuslaufR'] as const;
 function bahn(bank: (name: Clip) => Aktion | null, n: Clip): Bahn {
@@ -50,18 +50,21 @@ export function kimodoRueckkehr(von: Bewegungsart, dauer: number): number {
 export class Kimodoschritt {
   clip: Clip | null = null;
   zeit = 0;
+  cmu = false;
   phase = 0;
   kontakt = 0;
+  ruhe = 0;
   readonly hub = [0, 0];
   // Weg und Winkel zum nächsten Aufsatz bzw. bis zum Abdruck. Die
   // Knöchellage im Aufsatzbild liest die Laufzeit am jeweiligen Rig.
-  readonly tritt = [0,1].map(() => ({ bild: -1, weg: 0, winkel: 0, stuetzweg: 0 }));
+  readonly tritt = [0,1].map(() => ({ bild: -1, weg: 0, winkel: 0 }));
   spuren?: ReadonlyMap<string, ArrayLike<number>>;
   neigung = 0;
   rollen = 0;
   blick = 0;
   richtung = 0;
   steigung = 0;
+  quersteigung = 0;
   sprintZeit = 0;
   sprintAnteil = 0;
   private schritt = neueFeder(1);
@@ -126,6 +129,7 @@ export class Kimodoschritt {
    * In genau einem Bild ohne Weg am Scheitel bleibt auch die Pose stehen. */
   pose<T extends Aktion>(bank: (name: Clip) => T | null, frei: boolean, tempo: number, blick: number, bremst: boolean, gangphase = 0,
     sprint?: { mitte: number; tempo: number; dauer: number }) {
+    this.cmu = false;
     this.sprintAnteil = 0;
     const ballen = this.rollBallen;
     this.rollBallen = 0;
@@ -140,10 +144,14 @@ export class Kimodoschritt {
     const hang = klemme(this.steigung, -.6, .6), w = FIGUR.nachschwung.schritt;
     federSchritt(this.schritt, Math.max(w.min, (1 - w.bergauf * Math.max(0, hang)) / Math.hypot(1, hang)), w.halbwert, this.dt);
     let ds = tempo * this.dt / this.weite;
+    const laufwert = FIGUR.kimodo.lauf;
+    const hybrid = !!bank('Kim_Lauf')!.getClip().userData.cmu;
+    const amHang = Math.hypot(hang,this.quersteigung) > laufwert.hang * (this.clip === 'Kim_Trab' ? .75 : 1);
+    const schleife = hybrid && tempo <= GEHEN + 1e-6 && (amHang || tempo < (this.clip === 'Kim_Lauf' ? .8 : laufwert.ab)*GEHEN) ? 'Kim_Trab' : 'Kim_Lauf';
     if (ballen) {
       // Aufsetzen des vorderen Fußes in der Wegtabelle suchen. Dieser
       // erste Schritt hat seinen Weg ds schon zurückgelegt.
-      this.clip = 'Kim_Lauf';
+      this.clip = schleife;
       const auftritt = bahn(bank, this.clip).find(m => m[2] & ballen)!;
       this.weg = auftritt[0] - ds;
       this.phase = auftritt[1];
@@ -157,7 +165,7 @@ export class Kimodoschritt {
       const lauf = bahn(bank, 'Kim_Lauf'), laenge = ende(lauf);
       if (this.clip !== 'Kim_Lauf') {
         // Shift kann schon mitten im Anlauf gedrückt sein.
-        this.clip = 'Kim_Lauf';
+        this.clip = schleife;
         this.weg = einstieg(lauf, this.phase, laenge, 0);
       }
       const a = this.sprintAnteil = klemme((tempo - GEHEN) / (RENNEN - GEHEN), 0, 1);
@@ -191,16 +199,24 @@ export class Kimodoschritt {
     } else if (!bremst && !this.clip && tempo <= Math.hypot(this.ax, this.az) * this.dt + 1e-6) {
       this.clip = 'Kim_Anlauf'; this.weg = 0;
     } else if (!bremst && (!this.clip || this.clip === 'Kim_Auslauf' || this.clip === 'Kim_AuslaufR')) {
-      this.clip = 'Kim_Lauf';
+      this.clip = schleife;
       const lauf = bahn(bank, this.clip);
       this.weg = einstieg(lauf, this.phase, ende(lauf), 0);
+    }
+    // Aus dem Anlauf und beim Wechsel der Steigung dieselbe Fußphase
+    // nehmen. Wende und Auslauf haben Vorrang bis zu ihrem Ende.
+    if (!bremst && ((this.clip === 'Kim_Anlauf' && !rueck && tempo >= laufwert.ab*GEHEN)
+        || ((this.clip === 'Kim_Trab' || this.clip === 'Kim_Lauf') && this.clip !== schleife))) {
+      this.clip = schleife;
+      const lauf = bahn(bank,schleife);
+      this.weg = einstieg(lauf,this.phase,ende(lauf),0);
     }
     if (!this.clip) return null;
     let b = bahn(bank, this.clip);
     if (this.clip === 'Kim_Links' || this.clip === 'Kim_Rechts') {
       if (!tempo || this.weg >= this.scheitel) this.kehrt = true;
       if (!this.kehrt && !rueck) {
-        this.clip = 'Kim_Lauf'; b = bahn(bank, this.clip);
+        this.clip = schleife; b = bahn(bank, this.clip);
         this.weg = einstieg(b, this.phase, ende(b), 0);
       }
     }
@@ -217,34 +233,37 @@ export class Kimodoschritt {
     } else this.weg += ds;
     if (!bremst && this.weg >= ende(b)) {
       const ueber = this.weg - ende(b);
-      this.clip = 'Kim_Lauf';
+      this.clip = schleife;
       const lauf = bahn(bank, this.clip);
       this.weg = (einstieg(lauf, b[b.length-1][1], ende(lauf), ende(lauf)) + ueber) % ende(lauf);
       b = lauf;
     }
     const t = bild(b, this.weg, 0);
-    this.zeit = t / 30;
+    this.cmu = hybrid && this.clip === 'Kim_Lauf';
+    this.zeit = t / (this.cmu ? 60 : 30);
     this.phase = lies(b, t, 1);
     if (sprint && this.clip === 'Kim_Lauf') {
       // Die Mitte der linken Stützphase liegt in Kim_Lauf bei Bild
       // 18,5 (Ballen 17–20), im Sprint liest messeGang sie am Stiefel.
-      const phase = (this.weg - lies(b, 18.5, 0)) / ende(b);
+      const phase = (this.weg - lies(b, laufwert.mitteKim*(b.length-1)/24, 0)) / ende(b);
       this.sprintZeit = ((1 + sprint.mitte + phase) % 1) * sprint.dauer;
     }
     const nr = Math.round(t);
-    this.kontakt = b[nr][2];
-    // Kontakt beginnt zwischen zwei Aufnahmeschlüsseln. Am Rand
-    // zunächst nur den Ballen festhalten, damit die Ferse abrollen kann.
-    if (!dreht) {
-      this.kontakt |= 10 & (b[Math.floor(t)][2] | b[Math.ceil(t)][2]);
-      if (this.clip === 'Kim_Lauf') {
-        // Der Ballen bleibt beim Abdrücken noch unten, wenn sich die
-        // Ferse schon vom Boden gelöst hat.
-        this.kontakt |= 10 & b[Math.max(0, nr - 1)][2];
-      }
-    }
+    // Beim Aufsetzen zwischen zwei Schlüsseln nicht auf den nächsten
+    // Kontakt aufrunden. Das würde die Ferse zu früh flach ziehen.
+    this.kontakt = this.cmu && !b[Math.floor(t)][2] ? 0 : b[nr][2];
+    const ruhe = bank(this.clip)!.getClip().userData.ruhe as number[] | undefined;
+    this.ruhe = ruhe?.[nr] ?? 0;
+    if (ruhe && !dreht && !this.cmu) this.kontakt |= this.ruhe;
     this.hub[0] = this.hub[1] = 0;
-    if (dreht && this.clip !== 'Kim_Lauf') {
+    if (this.cmu) {
+      // Die BVH hebt den Ballen beim Abdruck früher als die Sohlen-IK
+      // von Auf_Lauf. Im Übergang über die Zehen die Kappe freigeben.
+      const seit = (this.phase % .5) * (b.length-1)/60 - laufwert.stand;
+      const u = klemme((seit+1/60) / FIGUR.fuss.loesen, 0, 1);
+      this.hub[this.phase%1 < .5 ? 0 : 1] = laufwert.sohle*Math.sin(Math.PI*u)**2;
+    }
+    if (this.clip === 'Kim_Links' || this.clip === 'Kim_Rechts') {
       // Während der Drehung hebt die Ferse ab. Die Kontaktmarken der
       // Aufnahme verlieren dabei den tragenden Ballen (u.a. Bilder 38–46).
       const folge = FIGUR.kimodo.wendeBallen;
@@ -261,11 +280,12 @@ export class Kimodoschritt {
         }
       }
     }
-    this.blick = dreht && this.clip !== 'Kim_Lauf' ? this.anfahrt + lies(b, t, 3) * this.kehrwinkel / Math.PI : blick;
+    this.blick = (this.clip === 'Kim_Links' || this.clip === 'Kim_Rechts') ? this.anfahrt + lies(b, t, 3) * this.kehrwinkel / Math.PI : blick;
     this.spuren = bank(this.clip)!.getClip().userData.beinspuren as typeof this.spuren;
     for (let i = 0; i < 2; i++) {
       const m = this.tritt[i], bit = 2 << (2*i), steht = !!(this.kontakt & bit);
-      m.bild = -1; m.stuetzweg = 0;
+      m.bild = -1;
+      if (this.cmu) continue;
       // Am vorderen Rand greift der Ballen bereits zwischen den
       // Schlüsseln. Von der ersten belasteten Marke aus weitersuchen.
       let j = steht && !dreht ? Math.ceil(t) : nr;
@@ -281,10 +301,6 @@ export class Kimodoschritt {
       const bis = steht && this.clip === 'Kim_Lauf' ? lies(b,Math.min(j+.5,b.length-1),0) : b[m.bild][0];
       const faktor = ds ? tempo*this.dt/ds : this.weite;
       m.weg = Math.max(0,bis-this.weg)*faktor;
-      if (!steht && this.clip === 'Kim_Lauf') {
-        while (j < b.length && b[j][2] & bit) j++;
-        m.stuetzweg = (lies(b, Math.min(j+.5,b.length-1),0)-bis)*faktor;
-      }
       m.winkel = dreht ? this.anfahrt + b[m.bild][3]*this.kehrwinkel/Math.PI : blick;
     }
     const s = Math.sin(this.blick), c = Math.cos(this.blick);

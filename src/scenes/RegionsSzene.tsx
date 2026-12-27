@@ -5237,7 +5237,10 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     // ---- Was liegt voraus? -------------------------------------------------
     const vorausBoden = trittflaeche(feld).hoehe(p.x + richtX * TAST_WEITE, p.z + richtZ * TAST_WEITE);
     const steigung = (vorausBoden - bodenAlt) / TAST_WEITE;
-    if (KIMODO && sw.kimodo) sw.kimodo.steigung = steigung;
+    if (KIMODO && sw.kimodo) {
+      sw.kimodo.steigung = steigung;
+      sw.kimodo.quersteigung = (trittflaeche(feld).hoehe(p.x - richtZ * TAST_WEITE, p.z + richtX * TAST_WEITE) - bodenAlt) / TAST_WEITE;
+    }
     const stufe = vorausBoden - p.y;
 
     // Wasser am Standort. Ein Reittier ist hoch genug, dass ein 85-cm-Bach es
