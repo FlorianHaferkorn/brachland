@@ -320,12 +320,25 @@ export function mustergarten(b:Musterbau) {
         lage(ort,[mass[0]*r,mass[1]*r,mass[2]*r],winkel+k*2.39+w()*.32));
     }
   }
+  // Zwischenkultur aus drei jüngeren Salatköpfen und vier Lauchpflanzen.
+  // Eine eigene Saat lässt den Bewuchs um das Beet unverändert.
+  const zusatz=mulberry(daten.muster.saat+14);
+  for(let i=0;i<7;i++) {
+    const salat=i<3, ort:Punkt=[x-.57+i*.185,y+.221,z+.026*(zusatz()-.5)];
+    const winkel=zusatz()*2*PI;
+    for(let k=0;k<11;k++) {
+      const t=k/11, r=.9+.21*zusatz();
+      const mass:Punkt=salat ? [.163-.078*t,.157+.114*t,.122-.095*t] : [.045,.32+.14*t,.135-.102*t];
+      b.teil('Gemüse',salat?blatt:k<5?bogen:halm,laub[salat?(t<.46?1:2):3],
+        lage(ort,[mass[0]*r,mass[1]*r,mass[2]*r],winkel+k*2.39+zusatz()*.28));
+    }
+  }
   // Kleine Rosetten in den Lücken, mit demselben Wurzelpunkt wie das
   // Gemüse knapp unter der Oberfläche. Eigene Saat erhält die Trittspur.
   const nachsaat=mulberry(daten.muster.saat+13);
   const rosette=horst(nachsaat,true);
   for(let i=0;i<18;i++) {
-    const u=x-.74+i*.087, v=z+.104*(nachsaat()-.5), r=.086+nachsaat()*.066;
+    const u=x-.74+i*.087, v=z+(i%2?1:-1)*(.18+.037*nachsaat()), r=.086+nachsaat()*.066;
     b.teil('Beetkraut',rosette,laub[i%3],lage([u,y+.223,v],[r,r*.97,r],nachsaat()*PI*2));
   }
   saum(b,w,laub);

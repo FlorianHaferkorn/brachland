@@ -2,7 +2,7 @@
  * Die Hausgeometrie liefert nur Standorte mit Halt und Tageslicht. */
 import dorf from '../../content/dorfheute.json';
 import massstab from '../../content/massstab.json';
-import type { Dorfteil } from './dorfteil.js';
+import type { Blockhaut, Dorfteil } from './dorfteil.js';
 import { wachseEfeu, type Oeffnung, type WuchsKnoten } from './efeuwuchs.js';
 import { mulberry } from './wandschaden.js';
 
@@ -52,7 +52,7 @@ export function dorfRanke(teile: Dorfteil[], v: Rankwand): void {
   rankstock(teile, v);
 }
 
-function rankstock(teile: Dorfteil[], v: Rankwand) {
+function rankstock(teile: Dorfteil[], v: Rankwand, nurHolz=false) {
   const zufall = mulberry(v.saat), [nx,nz] = v.normal;
   const rand = v.balkon === undefined ? 0 : .21;
   const laenge = Math.min(2.4, v.laenge - 2*rand), links = zufall() < .5;
@@ -98,6 +98,7 @@ function rankstock(teile: Dorfteil[], v: Rankwand) {
   const bewachsen = (a: Ort, b: Ort, dicke: number, dach = false, dunkel = false) => {
     const dy = plus(b,a,-1);
     trieb(teile, a, dy, dicke, '#52432d');
+    if (nurHolz) return;
     if (wein) trieb(teile, plus(a, [nx,0,nz], .012), dy, .013, '#70503b');
     if (dunkel) return;
     const n = Math.ceil(Math.hypot(...dy) * (dach ? 28 : v.balkon === undefined ? 14 : 20));
@@ -138,7 +139,7 @@ function rankstock(teile: Dorfteil[], v: Rankwand) {
   bewachsen(rinne,ort(u,oben,aussen),.03);
   let spitze = ort(u,oben,aussen);
   for (let i = 0; i <= 4; i++) {
-    const b = ort(u + .10*Math.sin(i), oben + i*.21*neigung, ueber - i*.21);
+    const b = ort(u + .10*Math.sin(i), oben + i*.21*neigung - (nurHolz && i>0 ? .07*Math.hypot(1,neigung) : 0), ueber - i*.21);
     bewachsen(spitze,b,.028 - .003*i,true);
     spitze = b;
   }
@@ -198,106 +199,126 @@ export function dorfGehoelz(teile: Dorfteil[], v: Keimplatz): void {
   }
 }
 
-/** 1709. Die dicht belaubten Abschnitte sitzen auf den bestehenden Stämmen.
- * Freistehende Holunderpolster folgen ihren Zweigen. Kartenmaß wie D358. */
-export function blockgruen(haut:import('./dorfteil.js').Blockhaut, teile:Dorfteil[], v:Rankwand,
+/** 1709. Die Hafttriebe stammen aus demselben Wuchsmodell wie im Tal.
+ * Nur an der zusammenhängenden Front lohnt eine Schicht einzelner Blätter
+ * mit seitlichen Ausläufern und überhängenden Ranken an Rinnen und Stahl. */
+export function blockgruen(haut:Blockhaut, teile:Dorfteil[], v:Rankwand,
   frei:(x:number,z:number)=>boolean) {
-  const [nx,nz]=v.normal, zufall=mulberry(v.saat^0x6a8cd4);
-  const polster=(ort:Vektor,normal:Vektor,herbst:number,groesse=1)=>{
-    haut.polster.push({ort,normal,herbst,kante:Math.max(.60,(.83+.27*zufall())*groesse),
-      kachel:Math.floor(4*zufall()),winkel:(zufall()-.5)*1.25});
-  };
-  const ab=teile.length;
-  dorfRanke(teile,v);
-  const rot=zufall()<.44, quer:Vektor=[-nz,0,nx], aussen:Vektor=[nx,0,nz];
-  const herbst=(sonne:number)=>rot ? Math.min(1,.08+.47*zufall()+sonne*.5) : .03+.14*zufall();
-  let ansatz:Vektor|undefined;
-  // Nur der verholzte Haupttrieb und die dickeren Seitentriebe.
-  for(let i=ab;i<teile.length;i++) {
-    const t=teile[i];
-    if(t.form!=='rohr'||t.farbe!=='#52432d'||Math.hypot(...t.x)<.014) continue;
-    const dach=v.dach;
-    const [x,y,z]=t.ort;
-    const d=(x-v.start[0])*nx+(z-v.start[1])*nz;
-    const rinne=dach && d>=dach.ueber && y>v.traufe;
-    const oben=dach && d<dach.ueber && y>=v.traufe+dach.dick;
-    if(!oben && !rinne && d>.2) continue;
-    if(oben && d<dach.ueber-.10 && !ansatz) ansatz=t.ort;
-    const norm:Vektor=oben ? [nx*dach.neigung,1,nz*dach.neigung] : [nx,.11,nz];
-    const farbe=herbst(oben ? 1 : y>(v.balkon ?? v.traufe) ? .55 : .13);
-    polster(plus(t.ort,norm,.025+.04*zufall()),norm,farbe,.69+.31*zufall());
-    if(zufall()<.31) {
-      polster(plus(plus(t.ort,quer,(zufall()-.5)*.62),norm,.11),norm,farbe,.85);
+  if(v.feuchte<W.feuchteMin || v.laenge<1.5 || v.balkon===undefined) return;
+  const {balkon}=v, [nx,nz]=v.normal, zufall=mulberry(v.saat^0x6a8cd4);
+  const quer:Vektor=[-nz,0,nx], aussen:Vektor=[nx,0,nz], auf:Vektor=[0,1,0];
+  const ort=(u:number,y:number,d:number):Vektor=>[v.start[0]-nz*u+d*nx,y,v.start[1]+nx*u+d*nz];
+  const abstand=(p:Ort)=>(p[0]-v.start[0])*nx+(p[2]-v.start[1])*nz;
+  const laengs=(p:Ort)=>(p[2]-v.start[1])*nx-(p[0]-v.start[0])*nz;
+  const {ranken}=haut;
+  // Jedes Blatt setzt am Holz an. Efeu nach massstab.json, die breiteren
+  // Weinblätter nach dorfheute.json. Nur besonnte Endtriebe verfärben sich.
+  const belaube=(fuss:Vektor,weg:Vektor,norm:Vektor,wein:boolean,rot:boolean,hang=false)=>{
+    const n=Math.ceil(Math.hypot(...weg)*(hang ? 22 : 28));
+    const entlang=Math.abs(weg[1])<.45*Math.hypot(...weg);
+    const seite=entlang ? einheit(kreuz(norm,quer),1) : quer;
+    for(let i=0;i<n;i++) {
+      const t=(i+zufall())/n, p=plus(fuss,weg,t);
+      const l=wein ? spanne(W.weinblatt,.32+.68*zufall()) : EFEU.ziel+(EFEU.max-EFEU.ziel)*zufall();
+      if(abstand(p)<1.08 && p[1]<balkon && p[1]+l>balkon-.18) continue;
+      if(p[1]>=balkon && p[1]-l<balkon) continue;
+      const offen=plus(mal(seite,(i%2 ? 1 : -1)*(.46+.62*zufall())),norm,.28+.64*zufall());
+      const richtung=plus(offen,auf,hang ? -.55-.78*t : zufall()-.62);
+      const farbe=wein ? rot && zufall()<.76 ? (zufall()<.6 ? '#90442a' : '#a05936')
+        : (zufall()<.5 ? '#82903a' : '#596d29') : (zufall()<.5 ? '#3d5329' : '#64752e');
+      trieb(ranken,p,einheit(richtung,l),wein ? .97*l : Math.min(.07,.82*l),farbe,plus(norm,auf,.25));
     }
+  };
+  const ast=(fuss:Vektor,weg:Vektor,dicke:number,norm:Vektor,wein:boolean,rot=false,hang=false)=>{
+    trieb(ranken,fuss,weg,dicke,'#52432d');
+    if(norm[1]===1) ranken[ranken.length-1].dachNormal=norm;
+    belaube(fuss,weg,norm,wein,rot,hang);
+    return plus(fuss,weg);
+  };
+  // Hinter der Brüstung oder an der Traufe fest, danach freier Fall.
+  // Kleine Seitenäste verkürzen sich zum Ende der hängenden Ranke.
+  const vorhang=(kopf:Vektor,fall:number,wein:boolean,rot:boolean)=>{
+    const versatz=mal(quer,(zufall()-.5)*.24);
+    const mitte=ast(kopf,plus(versatz,[0,-fall*.4,0]),.014,aussen,wein,rot,true);
+    ast(mitte,plus(mal(versatz,-.35),[0,-fall*.6,0]),.009,aussen,wein,rot,true);
+    if(fall>.66) ast(mitte,plus(mal(quer,(zufall()<.5 ? -1 : 1)*.19),[0,-fall*.36,0]),.008,aussen,wein,false,true);
+  };
+  const holz:Dorfteil[]=[];
+  rankstock(holz,{...v, traufe:balkon-.28, dach:undefined, balkon:undefined},true);
+  rankstock(holz,{...v, saat:v.saat^0x3c813a9},true);
+  let ansatz:Vektor|undefined;
+  const dach=v.dach, wein=zufall()<.71;
+  for(const t of holz) {
+    if(t.form==='kugel') { teile.push(t); continue; }
+    ranken.push(t);
+    const d=abstand(t.ort), y=t.ort[1];
+    const oben=dach && d<dach.ueber && y>=v.traufe+dach.dick+(dach.ueber-d)*dach.neigung;
+    if(oben && d<dach.ueber-.20 && !ansatz) ansatz=t.ort;
+    if(!oben && d>.2) continue;
+    const norm:Vektor=oben ? [nx*dach.neigung,1,nz*dach.neigung] : aussen;
+    if(oben) ranken[ranken.length-1].dachNormal=norm;
+    belaube(plus(t.ort,t.y,-.5),t.y,norm,wein && y>balkon,false);
+    // Seitentriebe laufen versetzt um die Öffnungen hoch. Die letzte
+    // Blattlänge bleibt als Abstand zur Fensterlaibung und Platte frei.
+    if(d>.15 || zufall()>.51) continue;
+    const u=laengs(t.ort), s=zufall()<.5 ? -1 : 1, l=.21+.44*zufall();
+    const ziel=u+s*l, dy=.12+.34*zufall(), grenze=y>balkon ? v.traufe : balkon-.18;
+    if(ziel<.18 || ziel>v.laenge-.18 || y+dy+.16>grenze ||
+      v.oeffnungen.some(o=>o.u0<Math.max(u,ziel)+.16 && o.u1>Math.min(u,ziel)-.16 &&
+        o.y0<y+dy+.16 && o.y1>y-.16)) continue;
+    ast(t.ort,plus(mal(quer,s*l),[0,dy,0]),.012,aussen,wein);
   }
-  // Ein bereits über die Rinne gebogener Trieb verzweigt sich längs
-  // der ersten Pfannenreihen. Auflage und Normale folgen dem Dachgefälle.
-  if(ansatz && v.dach) {
-    const {neigung}=v.dach, norm:Vektor=[nx*neigung,1,nz*neigung];
-    const u=(ansatz[2]-v.start[1])*nx-(ansatz[0]-v.start[0])*nz;
+  if(ansatz && dach) {
+    const {ueber,neigung}=dach, norm:Vektor=[nx*neigung,1,nz*neigung];
+    const u=laengs(ansatz);
     for(const s of [-1,1]) {
-      const breite=Math.min(s<0 ? u : v.laenge-u,.58+2.35*zufall());
+      const breite=Math.min(s<0 ? u : v.laenge-u,1.3+2.6*zufall());
       if(breite<.28) continue;
-      const ast=mal(quer,s*breite);
-      trieb(teile,ansatz,ast,.021,'#52432d');
-      const n=Math.ceil(breite/.34);
-      for(let j=0;j<=n;j++) {
-        const ort=plus(ansatz,ast,j/n);
-        polster(ort,norm,herbst(.96),1-.24*j/n);
-        if(zufall()<.55) {
-          // Hängender Teil vor der Traufe, genau am Randtrieb.
-          const d=(ort[0]-v.start[0])*nx+(ort[2]-v.start[1])*nz;
-          const lauf=v.dach.ueber+.18-d;
-          const ende=plus(ort,aussen,lauf);
-          ende[1]-=neigung*(v.dach.ueber-d);
-          trieb(teile,ort,plus(ende,ort,-1),.012,'#52432d');
-          const fall=.25+zufall()*.81;
-          trieb(teile,ende,[0,-fall,0],.011,'#52432d');
-          for(let h=0;h<fall;h+=.33)
-            polster(plus(ende,[0,-h,0]),aussen,herbst(.86),1-.29*h/fall);
+      const arm=mal(quer,s*breite), rot=wein && zufall()<.32;
+      ast(ansatz,arm,.021,norm,wein,rot);
+      for(let j=.13;j<breite;j+=.31+.46*zufall()) {
+        const ort=plus(ansatz,quer,s*j), d=abstand(ort);
+        // Nur im äußeren, intakten Streifen der Deckung. Die erste
+        // Pfannenreihe folgt der Steigung auch bei schiefem Grundriss.
+        const lauf=.23+.38*zufall();
+        ast(ort,plus(mal(aussen,-lauf),[0,neigung*lauf,0]),.012,norm,wein,rot);
+        if(zufall()<.46) {
+          const rand=plus(ort,aussen,ueber+.18-d);
+          rand[1]+= .08-neigung*(ueber-d);
+          trieb(ranken,ort,plus(rand,ort,-1),.012,'#52432d');
+          vorhang(rand,.28+zufall()*1.22,wein,rot);
         }
       }
     }
   }
-  if(v.balkon===undefined) return;
-  // Die Triebe der feuchten Balkonfuge folgen dem Zwischenholm, dann
-  // hängen sie von ihm herab. Der Stahl sitzt bei 1,01 m Wandabstand.
-  if(zufall()<.72) {
-    const u=.42+zufall()*(v.laenge-.84);
-    const fuss:Vektor=[v.start[0]-nz*u+.88*nx,v.balkon+.05,v.start[1]+nx*u+.88*nz];
+  // 1,08 m tiefe Betonplatte, Zwischenholm bei 65,4 cm. Das Holz
+  // durchwächst die Lücke über dem Sockel und liegt auf dem Holm.
+  if(zufall()<.88) {
+    const u=.42+zufall()*(v.laenge-.84), fuss=ort(u,balkon+.05,.88);
     teile.push({form:'kugel',ort:fuss,x:[nz*.48,0,-nx*.48],y:[0,.16,0],z:[nx*.18,0,nz*.18],farbe:'#35291c'});
-    // Außenkante des Zwischenholms bei 1,04 m und 65,4 cm Höhe.
-    const rand=plus([fuss[0],v.balkon+.659,fuss[2]],aussen,.163);
-    const ecke:Vektor=[fuss[0],rand[1],fuss[2]];
-    trieb(teile,fuss,plus(ecke,fuss,-1),.027,'#52432d');
-    trieb(teile,ecke,plus(rand,ecke,-1),.025,'#52432d');
-    const auslage=Math.min(Math.max(u,v.laenge-u)-.12,.64+zufall()*1.14);
-    const ast=mal(quer,(u<v.laenge/2 ? 1 : -1)*auslage);
-    trieb(teile,rand,ast,.022,'#52432d');
-    for(const f of [0,.28,.66,1]) {
-      const zweig=plus(rand,ast,f), kopf=plus(zweig,aussen,.052);
-      trieb(teile,zweig,plus(kopf,zweig,-1),.017,'#52432d');
-      const laenge=.24+1.55*zufall()**2;
-      trieb(teile,kopf,[0,-laenge,0],.017,'#52432d');
-      for(let d=0;d<laenge;d+=.33)
-        polster(plus(kopf,[.04*nx,-d,.04*nz]),[nx,.13,nz],herbst(.54),1-.34*d/laenge);
-    }
-  }
-  // Unter dem Balkon bleibt es trocken. Die Sträucher wurzeln vor der Tropflinie.
-  for(let j=0;j<3;j++) {
-    const u=(j+.21+.58*zufall())*v.laenge/3, vor=1.86+zufall()*1.85;
-    const x=v.start[0]-nz*u+nx*vor, z=v.start[1]+nx*u+nz*vor;
-    if(!frei(x,z)||![[-1,0],[1,0],[0,1],[0,-1]].every(([a,b])=>frei(x+a,z+b))) continue;
-    const wurzel:Vektor=[x,v.boden(x,z)-.06,z], h=.56+zufall()*1.59;
-    for(let i=0;i<5;i++) {
-      const w=2.4*i+u, seite=.22+.39*zufall(), sin=Math.sin(w),cos=Math.cos(w);
-      const zweig:Vektor=[sin*seite,h*(.45+.53*zufall()),cos*seite];
-      trieb(teile,wurzel,zweig,.023,'#604533');
-      for(const f of [.42,.74,1]) {
-        const winkel=w+f*2.7;
-        polster(plus(wurzel,zweig,f),[Math.sin(winkel),.22+.56*f,Math.cos(winkel)],.08+.16*zufall(),.82);
+    const ecke=ast(fuss,[0,.615,0],.024,aussen,false);
+    const rand=ast(ecke,mal(aussen,.19),.022,aussen,wein);
+    for(const s of [-1,1]) {
+      const breite=Math.min(s<0 ? u-.12 : v.laenge-u-.12,.49+zufall()*1.9);
+      const rot=wein && zufall()<.19;
+      ast(rand,mal(quer,s*breite),.022,aussen,wein,rot);
+      for(let j=.12;j<breite;j+=.24+.52*zufall()) {
+        const zweig=plus(rand,quer,s*j), kopf=plus(zweig,aussen,.09);
+        trieb(ranken,zweig,plus(kopf,zweig,-1),.014,'#52432d');
+        vorhang(kopf,.26+1.94*zufall()**2,wein,rot);
       }
     }
+  }
+  // Regionale Hasel und Hartriegel aus dem bestehenden Pflanzensatz.
+  // Vor der Tropflinie bleibt um jeden Wurzelstock Platz für die Krone.
+  for(let j=0;j<2;j++) {
+    const u=(j+.21+.58*zufall())*v.laenge/2, vor=1.86+zufall()*1.85;
+    const [x,,z]=ort(u,0,vor);
+    if(!frei(x,z)||![[-1,0],[1,0],[0,1],[0,-1]].every(([a,b])=>frei(x+a,z+b))) continue;
+    if(haut.straeucher.some(p=>Math.hypot(x-p.ort[0],z-p.ort[2])<.95)) continue;
+    const art=zufall()<.58 ? 'hasel' : 'hartriegel';
+    const hoehe=art==='hasel' ? .72+.34*zufall() : 1.21+.53*zufall();
+    haut.straeucher.push({ort:[x,v.boden(x,z)-.06,z],winkel:2*Math.PI*zufall(),hoehe,art});
   }
 }
 
@@ -308,18 +329,18 @@ export function hofbirke(boden:(x:number,z:number)=>number) {
   const [x,z]=dorf.muster.birke, y=boden(x,z);
   const teile:Dorfteil[]=[], zufall=mulberry(dorf.muster.saat+91);
   for(const s of [-1,1]) {
-    const achse:Vektor=[s*.37+.09, s<0?2.54:2.08,.24*s];
+    const achse:Vektor=[s*.33+.075, s<0?2.96:2.47,.24*s];
     const fuss:Vektor=[x,y-.05,z];
     for(let i=0;i<5;i++){
       const p=plus(fuss,achse,i/5);
-      trieb(teile,p,mal(achse,.2),.079-.014*i,i===0?'#95816b':i<4?'#dcd3bf':'#8c7852');
+      trieb(teile,p,mal(achse,.2),.102-.020*i,i===0?'#c2b9a3':i<4?'#f3eddd':'#b0a182');
       for(let j=0;j<4;j++) {
         const d=plus(p,achse,.01+.17*zufall());
-        trieb(teile,d,mal(achse,.0035),.081-.014*i,'#554838');
+        trieb(teile,d,mal(achse,.0035),.104-.020*i,'#594e41');
       }
     }
     for(let i=0;i<14;i++){
-      const a=i*2.4+s+.26*zufall(), t=.24+i*.054;
+      const a=i*2.4+s+.26*zufall(), t=.32+i*.049;
       const p=plus(fuss,achse,t);
       const lang=(1.03-t)*(.66+.42*zufall());
       const radial:Vektor=[Math.sin(a),0,Math.cos(a)];

@@ -1,14 +1,14 @@
 {
-  "grenze": 384, "umkreisM": 32, "uferAb": 0.18, "moorfeuchte": 0.48,
+  "grenze": 384, "umkreisM": 3.5, "uferAb": 0.18, "moorfeuchte": 0.48,
   "wattiefeM": 0.035, "hangMax": 0.7, "trockenS": 110, "nassS": 28,
-  "bezugKg": 90, "tiefeM": 0.019,
+  "boden": { "bezugPa": 50000, "torfM": 0.026, "erdeM": 0.012, "schlammM": 0.029,
+    "trockenAnteil": 0.65, "grenzeM": 0.036 },
   "schritt": { "hubM": 0.03, "entlastet": 0.8, "traegt": 0.95, "spaltM": 0.012, "abstandZyklen": 0.25 },
   "relief": {
-    "saat": 1450, "streuung": 0.14, "drehungGrad": 3,
+    "saat": 1450,
     "wulstBreiteM": 0.012, "wulstAnteil": 0.18, "profilabstandM": 0.032,
     "wandTrockenM": 0.011, "wandNassM": 0.006,
-    "verdeckung": 0.22, "feuchteanteil": 0.06,
-    "schattenMax": 0.60, "lichtMax": 0.25
+    "verdeckung": 0.22, "feuchteanteil": 0.28, "rauheitNass": 0.62
   },
   "pfote": [[0, -0.02, 0.036, 0.03], [-0.034, 0.028, 0.014, 0.02], [-0.013, 0.048, 0.014, 0.021], [0.013, 0.048, 0.014, 0.021], [0.034, 0.028, 0.014, 0.02]],
   "arten": {

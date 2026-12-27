@@ -7,18 +7,71 @@ import type { Oeffnung } from './hausaufnahme.js';
 
 type Punkt = [number, number, number];
 
-export function innenraum(quad: HausQuad, o: Oeffnung, hinten: number, tiefe: number, dunkel: Color, lo = o.unten-.12) {
+export function innenraum(quad: HausQuad, o: Oeffnung, hinten: number, tiefe: number, dunkel: Color,
+  lo = o.unten-.12, zimmer?: { decke: number; licht: number }) {
   const { x,z,nx,nz,unten,oben } = o;
   const p = (u: number,y: number,v: number): Punkt => [x-nz*u+nx*v,y,z+nx*u+nz*v];
   // Aufgeweitete Leibung, Boden, Decke und Rückwand. Die Blickrichtung
   // verschiebt die sichtbare Innenkante, auch bei schrägem Lichteinfall.
-  const a = o.breite/2, b = a+.14, hi = oben+.12;
+  const a = o.breite/2, b = a+.14, hi = zimmer?.decke ?? oben+.12;
   const l = p(-b,lo,-tiefe), r = p(b,lo,-tiefe), L = p(-b,hi,-tiefe), R = p(b,hi,-tiefe);
+  if (zimmer) {
+    // Waagerechte Decke und Boden hinter der inneren Wandkante.
+    // Verdeckung im Zimmer als Setzung im linearen Farbwert. Der vorhandene
+    // Hausshader beleuchtet die Flächen mit dem Tageslicht der Szene.
+    const kalk = (anteil:number) => dunkel.clone().multiplyScalar(anteil*zimmer.licht);
+    quad(l,r,R,L,kalk(.41),[nx,0,nz]);
+    quad(l,L,p(-b,hi,hinten),p(-b,lo,hinten),kalk(.83),[-nz,0,nx]);
+    quad(r,R,p(b,hi,hinten),p(b,lo,hinten),kalk(.83),[nz,0,-nx]);
+    quad(l,r,p(b,lo,hinten),p(-b,lo,hinten),kalk(.33),[0,1,0]);
+    quad(L,R,p(b,hi,hinten),p(-b,hi,hinten),kalk(1.19),[0,-1,0]);
+    return;
+  }
   quad(l,r,R,L,dunkel,[nx,0,nz]);
   quad(l,L,p(-a,oben,hinten),p(-a,unten,hinten),dunkel,[-nz,0,nx]);
   quad(r,R,p(a,oben,hinten),p(a,unten,hinten),dunkel,[nz,0,-nx]);
   quad(l,r,p(a,unten,hinten),p(-a,unten,hinten),dunkel,[0,1,0]);
   quad(L,R,p(a,oben,hinten),p(-a,oben,hinten),dunkel,[0,-1,0]);
+}
+
+/** Flügelreste am Block. In der Hülle über alle Nahstufen, mit derselben
+ * Glasrolle wie intakte Scheiben. Alle Längen in m, Winkel in rad (Setzung). */
+export function fensterbruch(quad:HausQuad,o:Oeffnung,hinten:number,tiefe:number,
+  rahmen:Color,glas:Color,saat:number,anschlag:number) {
+  const {x,z,nx,nz,unten,oben}=o;
+  const rand=.057, halb=o.breite/2-rand, hoch=oben-unten-2*rand;
+  const s=anschlag<.5 ? -1 : 1;
+  const p=(u:number,h:number,v:number):Punkt=>[x-nz*u+nx*v,unten+rand+h,z+nx*u+nz*v];
+  // Ein schmaler Flügel öffnet zum Zimmer. Das untere Band trägt ihn,
+  // das verbogene obere hält ihn trotz des abgesunkenen freien Endes.
+  const fluegel=saat<.39 && tiefe+hinten>halb+.06;
+  const drehung=fluegel ? .47+1.6*saat : 0, neigung=fluegel ? .035+.033*anschlag : 0;
+  const c=Math.cos(drehung), t=Math.sin(drehung), cos=Math.cos(neigung), sin=Math.sin(neigung);
+  const normal:Punkt=[nx*c+s*nz*t,0,nz*c-s*nx*t];
+  const punkt=(u:number,h:number):Punkt=>{
+    const lauf=u*cos+h*sin;
+    return p(s*(halb-lauf*c),h*cos-u*sin,hinten+(fluegel ? 0 : .028)-lauf*t);
+  };
+  const steg=.051, breite=halb-.033;
+  if(fluegel) {
+    const leiste=(a:number,b:number,y:number,Y:number)=>{
+      const A=punkt(a,y), B=punkt(b,y), C=punkt(b,Y), D=punkt(a,Y);
+      quad(A,B,C,D,rahmen,normal);
+      quad(A,B,C,D,rahmen,[-normal[0],0,-normal[2]]);
+    };
+    leiste(0,breite,0,steg);
+    leiste(0,breite,hoch-steg,hoch);
+    leiste(0,steg,steg,hoch-steg);
+    leiste(breite-steg,breite,steg,hoch-steg);
+    for (const y of [.115,hoch-.16]) {
+      quad(p(s*halb,y,hinten),punkt(0,y),punkt(0,y+.045),p(s*halb,y+.045,hinten),rahmen,normal);
+    }
+  }
+  // Zacken im unteren Falz. Ein Teil der Rahmen ist vollständig ausgeräumt.
+  if(saat>.82) return;
+  const falz=fluegel ? steg : 0, b=(breite-2*falz)*(.47+.29*anschlag), h=.11+.18*saat;
+  const ecke=punkt(falz,falz), spitze=punkt(falz+b*.26,falz+h*.32);
+  quad(ecke,punkt(falz+b,falz),spitze,punkt(falz,falz+h),glas,normal);
 }
 
 export function sektionaltor(quad: HausQuad, tor: Oeffnung, offen: boolean, blech: Color, dunkel: Color, bank: Color) {

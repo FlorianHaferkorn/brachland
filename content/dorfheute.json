@@ -1,8 +1,12 @@
 {
   "quelle": "D1621–D1635, ADR-0017 (150 m, rund 50 Jahre), Bauwelt v1. Übrige Maße in m, Farben, Anteile und Schwellen sind Gestaltungsannahmen.",
   "muster": {
-    "haus": 1684, "block": 1709, "wrack": [683.42,-677.25], "strassenRadiusM": 25, "nahM": 42, "saat": 987907969,
-    "pfuetze": [691.56,-672.1], "strassen": [33288843,1421212162], "birke": [687.7,-663.6],
+    "haus": 1684, "block": 1709, "kombiLaengeM": 4.5, "wrack": [683.42,-677.25], "strassenRadiusM": 25, "nahM": 42, "saat": 987907969,
+    "pfuetze": [691.56,-672.1], "strassen": [33288843,1421212162], "birke": [688.1,-663.6],
+    "altputz": { "haeuser": [1719,88,1655], "ton": "#a89b88" },
+    "himmelsanteil": 1.56,
+    "blocksaum": { "mitte": [684,-701], "radienM": [29,16], "winkelGrad": 36,
+      "horstabstandM": 0.51, "nesselBisM": 4.2, "halmM": [0.39,0.73] },
     "wiese": {
       "mitte": [695,-661], "radienM": [12,11], "halmM": [0.27,0.55],
       "torweg": [[703.16,-666.38],[701.5,-665.53],[698.55,-665.73],[688,-666.5]]

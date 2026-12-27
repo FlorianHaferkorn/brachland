@@ -6,7 +6,7 @@ import dorf from '../content/dorfheute.json';
 
 const welt = await ladeSpielwelt('oental', 'dorfheute=1');
 const { feld, boden } = welt;
-const { DORFWIESE, WIESENNETZE, dorfwiesenAnteil, dorfhalm, dorfsaum } = await import('../src/world/dorfwiese.js');
+const { DORFWIESE, blockpflanzen, blockanteil, WIESENNETZE, dorfwiesenAnteil, dorfhalm, dorfsaum } = await import('../src/world/dorfwiese.js');
 const { sammleWiese } = await import('../src/world/bergwiese.js');
 const { wiesennetz } = await import('../src/world/bergwiesenbau.js');
 const { baueGrasteppich } = await import('../src/world/grasteppich.js');
@@ -30,7 +30,20 @@ assert.equal(ort.aufgabe(696,-657),0);
 const grund = feld.bodenfarbe(696,-657,new T.Color());
 assert.ok(grund.r / grund.g < .80,'Grünland für die Streuschicht von D1461');
 for (const [x,z] of dorf.muster.wiese.torweg) assert.equal(dorfwiesenAnteil(x,z),0);
-for (const [x,z] of [[684,-705],[1486,-702],[1346,420],[362,-485]]) assert.equal(dorfwiesenAnteil(x,z),0);
+for (const [x,z] of [[698,-726],[1486,-702],[1346,420],[362,-485]]) assert.equal(dorfwiesenAnteil(x,z),0);
+assert.equal(dorfwiesenAnteil(684,-705),1,'Wiese im Rücksprung des Blocks');
+const hoch=blockpflanzen(ort,weg.zurWegkante!);
+assert.deepEqual(hoch,blockpflanzen(ort,weg.zurWegkante!));
+assert.ok(hoch.some(p=>p.art===2 && ort.wandabstand(p.x,p.z)<.5));
+for(const art of [0,1]) assert.ok(hoch.some(p=>p.art===art && ort.wandabstand(p.x,p.z)<1.2));
+for(const p of hoch) {
+  assert.ok(blockanteil(p.x,p.z)>0 && !ort.belegt(p.x,p.z) && weg.zurWegkante!(p.x,p.z)>=.65);
+  const wand=ort.wandabstand(p.x,p.z);
+  assert.ok(wand>=.22 && p.y===ort.hoehe(p.x,p.z));
+  if(p.art<2) assert.ok(wand<dorf.muster.blocksaum.nesselBisM && p.hoehe>=.6 && p.hoehe<=1.2);
+}
+assert.deepEqual(sammleWiese(684,-701,ort,new Map(),true,DORFWIESE).filter(p=>!p.nurBild),
+  sammleWiese(684,-701,ort,new Map(),true),'Auch vor dem Block bleibt die Spieldeckung gleich');
 for (const zug of [0,.5,1]) {
   assert.equal(dorfsaum(0,zug),0);
   assert.equal(dorfsaum(1.8,zug),1);
@@ -83,6 +96,7 @@ assert.equal(netz.material.aoMap,null);
 assert.ok(netz.receiveShadow && !netz.castShadow);
 assert.ok(shader.vertexShader.includes('dot(hofOrt, hofOrt)') && shader.vertexShader.includes('lichterHof'));
 assert.ok(shader.fragmentShader.includes('reflectedLight.indirectDiffuse *= mix(.92, 1., vDorfwiese)'));
+assert.ok(shader.fragmentShader.includes("streiflicht * vDorfwiese"));
 let kniehoch = 0, niedrig = 0;
 for (let x = 690.5; x < 701; x++) for (let z = -663.5; z < -656; z++) {
   // Das Bankett dünnt bis 4,5 m Entfernung aus.

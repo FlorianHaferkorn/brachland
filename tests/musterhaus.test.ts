@@ -287,6 +287,9 @@ anschluss('Dachhaken','Sparrenkopf');
 anschluss('Montageschiene','Dachhaken');
 anschluss('Rankenblatt','Seitentrieb','Ranke');
 anschluss('Gemüse','Gartenerde');
+const gemuese=teile.filter(t=>t.name==='Gemüse');
+assert.equal(new Set(gemuese.map(t=>t.matrix.elements.slice(12,15).join(','))).size,17,
+  'Zehn Pflanzen in den Außenreihen und sieben Zwischenpflanzen');
 anschluss('Beetkraut','Gartenerde');
 anschluss('Stirnholz','Scheitrinde');
 // Das Gewicht geht über das Lagerholz oder zwei tiefer liegende

@@ -5,7 +5,7 @@ import dorf from '../../content/dorfheute.json';
 import { aufgegebenerBlock, bauzeit, dorfstufe, DORFHEUTE_AN } from './dorfheute.js';
 import { blockgruen, dorfRanke, dorfGehoelz } from './dorfwuchs.js';
 import { halbrinne, type Deckfeld } from './dorfdeckung.js';
-import { blockdach, blockwand, haustuer, bankkontakt, werklicht, sturzriss, fluegelfenster, innenraum, sektionaltor, betonbalkon } from './dorfwand.js';
+import { blockdach, blockwand, haustuer, bankkontakt, werklicht, sturzriss, fluegelfenster, fensterbruch, innenraum, sektionaltor, betonbalkon } from './dorfwand.js';
 import { amtlichesZubehoer, dachzubehoer, regenfass, werkstatthof, nutzbeet } from './dorfzubehoer.js';
 import type { Blockhaut, Dorfaufnahme, Dorfteil } from './dorfteil.js';
 import { HAUSZUGANG_AN } from './echt.js';
@@ -962,8 +962,11 @@ export function baueGebaeude(
     if (stil) WAND.set(stil.putz).multiplyScalar(.89 + .18 * glutHash(mx0, 42.6, mz0));
     const musterblock = !!modern && heute && istMilbingerRegion(welt) && welt.gebaeude[dorf.muster.block]?.punkte === g.punkte;
     const block: Blockhaut | undefined = musterblock && aufnahme?.blockputz && aufnahme.gruppen
-      ? { position:[], uv:[], nass:[], polster:[] } : undefined;
+      ? { position:[], uv:[], nass:[], ranken:[], straeucher:[] } : undefined;
     if (musterblock) WAND.set('#918575');
+    // Nur die drei Putzbauten hinter der Zufahrt. Amtliche Steckbriefe haben Vorrang.
+    if (stil && istMilbingerRegion(welt) && dorf.muster.altputz.haeuser.some(i=>welt.gebaeude[i]?.punkte===g.punkte))
+      WAND.set(dorf.muster.altputz.ton).multiplyScalar(.92+.12*glutHash(mx0,42.6,mz0));
     const fensterton = modern ? new THREE.Color(musterblock ? '#786854' : modern.rahmen) : undefined;
     const teile: Dorfteil[] | undefined = heute && aufnahme?.gruppen ? [] : undefined;
     const deckung: Deckfeld[] | undefined = teile ? [] : undefined;
@@ -2261,12 +2264,6 @@ export function baueGebaeude(
             feinteil=!musterblock;
             fluegelfenster(quadNach,fenster,o,rahmen,!zerbrochen);
             feinteil=false;
-            if (musterblock && wz>.25 && glutHash(cx+5.7,yUnten,cz)<.54) {
-              // Das Glas fehlt, an einzelnen Bänken bleibt der Pfosten stehen.
-              const kasten=fassadenKasten(quadNach,[cx,cz],wandRichtung,[nx,nz]);
-              const u=breiteF*.13;
-              kasten(u-.036,u+.036,yUnten+.055,yUnten+hoeheF-.055,o,o+.063,rahmen);
-            }
             baueFassadenbank(quadNach,(u,y,v)=>[cx-nz*u+nx*v,y,cz+nx*u+nz*v],breiteF/2+.072,yUnten,o,.15,wandRichtung,[nx,nz],SICHTBETON);
             laibungen.push({ ab, bis:positionen.length, nx, nz, d:nx*cx+nz*cz });
             if (verbrettert && oben-fenster.oben>.58) sturzriss(quadNach,fenster,1,.48,schadSaat);
@@ -2280,7 +2277,16 @@ export function baueGebaeude(
             const oeffnung = { x:cx, z:cz, nx,nz, unten:yUnten, oben:yUnten+hoeheF, breite:breiteF };
             let tiefe = 1.15;
             while (tiefe > .38 && [-1,0,1].some(s => !imPolygon([cx-nx*tiefe+s*(ex-.14*nz),cz-nz*tiefe+s*(ez+.14*nx)],p))) tiefe -= .16;
-            innenraum(quadNach,oeffnung,o,Math.max(-o+.04,tiefe),musterblock ? RUINEN_INNEN : innenputz);
+            tiefe = Math.max(-o+.04,tiefe);
+            if (musterblock) {
+              const fuss=boden+ebene*geschoss;
+              // Setzung: 18 cm Deckenstärke wie die auskragende Balkonplatte.
+              innenraum(quadNach,oeffnung,o,tiefe,innenputz,fuss,{
+                decke:fuss+geschoss-.18, licht:.72+.46*glutHash(cx+8.9,yUnten,cz),
+              });
+              fensterbruch(quadNach,oeffnung,o,tiefe,rahmen,FENSTER,
+                glutHash(cx+5.7,yUnten,cz),glutHash(cx+2.6,yUnten,cz));
+            } else innenraum(quadNach,oeffnung,o,tiefe,innenputz);
             laibungen.push({ ab, bis:positionen.length, nx, nz, d:nx*cx+nz*cz });
             if (verbrettert) {
               const kasten = fassadenKasten(quadNach,[cx,cz],wandRichtung,[nx,nz]);

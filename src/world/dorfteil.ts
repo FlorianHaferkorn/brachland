@@ -9,10 +9,11 @@ export interface Dorfteil {
   farbe: string;
 }
 
-/** Wandmeter und Wassereintritt je Ecke. Die Polster teilen sich den gebackenen Efeuatlas. */
+/** Wandmeter und Wassereintritt je Ecke. Die Ranken folgen ihren eigenen Instanzachsen. */
 export interface Blockhaut {
   position:number[]; uv:number[]; nass:number[];
-  polster:{ ort:Achse; normal:Achse; winkel:number; kante:number; kachel:number; herbst:number }[];
+  ranken:(Dorfteil & { dachNormal?: Achse })[];
+  straeucher:{ ort:Achse; winkel:number; hoehe:number; art:'hasel'|'hartriegel' }[];
 }
 
 /** Eine Auswahlgrenze darf nie einen Stamm von seiner Krone trennen. */

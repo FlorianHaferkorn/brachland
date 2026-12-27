@@ -11,7 +11,7 @@ Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost
 const { baueStrassenwuchsfeld } = await import('../src/world/strassenwuchs.js');
 const { baueHoehenfeld, baueKachelraster, hoeheAufFlaeche } = await import('../src/world/lod.js');
 const { zerlegeBaender, baueWegKachel, wegoberflaeche } = await import('../src/world/baender.js');
-const { verformeWagenwrack, kombiAusSchale } = await import('../src/world/restmodelle.js');
+const { verformeWagenwrack, baueKombi, baueRestkacheln } = await import('../src/world/restmodelle.js');
 const { baueDorfrand } = await import('../src/world/strassenbewuchs.js');
 const { baueWegMaterial } = await import('../src/world/bandmaterial.js');
 const { fugenabstand, schwellerauflage, KOMBI_SCHRAEGE, offeneHoffuge } = await import('../src/world/strassenbrache.js');
@@ -126,7 +126,7 @@ function deckeBei(x:number,z:number) {
 const [halme,blaetter]=randnetz.gruppe.children;
 assert.ok(halme instanceof THREE.InstancedMesh && blaetter instanceof THREE.InstancedMesh);
 const m = new THREE.Matrix4(), ort3 = new THREE.Vector3();
-let lager=0, aufDecke=0, zwischenSchollen=0;
+let lager=0, imWagen=0, aufDecke=0, zwischenSchollen=0;
 for (const netz of [halme,blaetter]) for (let i=0;i<netz.count;i++) {
   netz.getMatrixAt(i,m);
   const {x,y,z}=ort3.setFromMatrixPosition(m);
@@ -134,8 +134,11 @@ for (const netz of [halme,blaetter]) for (let i=0;i<netz.count;i++) {
   assert.ok(d<strassenRadiusM);
   if (d<2.6) {
     const u=Math.abs(c*(x-x0)-s*(z-z0)), v=s*(x-x0)+c*(z-z0);
-    const rad = Math.abs(v-1.35)<.261 || Math.abs(v+1.45)<.251;
-    assert.ok(u>=(rad?.729:.919),'Kein Wuchs unter dem geschlossenen Bodenblech');
+    if(u<.919) {
+      assert.ok(u>.56 && u<.71 && (v>-.85 && v<-.37 || v>-.06 && v<.75),'Wurzeln nur im offenen Boden');
+      assert.ok(y<hoeheAufFlaeche(talboden,x,z));
+      imWagen++;
+    }
     lager++; continue;
   }
   const ort=dorf.probe(x,z)!;
@@ -153,7 +156,7 @@ for (const netz of [halme,blaetter]) for (let i=0;i<netz.count;i++) {
     aufDecke++;
   } else assert.ok(Math.abs(y-decke-.001)<.0001,'Blatt liegt mit dem Mittelnerv auf dem Asphalt '+[x,z,y-decke,ort.osmWeg]);
 }
-assert.ok(aufDecke>100 && lager>80 && blaetter.count>40);
+assert.ok(aufDecke>100 && lager-imWagen>80 && blaetter.count>40 && imWagen>30);
 assert.ok(zwischenSchollen>10,'Auch zwischen den Fahrbahnresten, nicht nur am Rand');
 const yMitte=deckeBei(pfuetze[0],pfuetze[1])!;
 assert.ok(Number.isFinite(yMitte));
@@ -192,19 +195,30 @@ const box = wrack.boundingBox!;
 assert.ok(Math.abs(box.max.z-box.min.z - 4.1) < .001 && Math.abs(box.min.y) < .001,'Länge und Bodenauflage am Schweller in m');
 // Nach dem Ausschlachten bleibt ein zusammenhängendes Netz. Die
 // Dreiecke können an scharfen Kanten verschiedene Normalen haben.
-const kombi=kombiAusSchale(wrack), huelle=kombi.boundingBox!;
-assert.ok(Math.abs(huelle.max.z-huelle.min.z-4.68)<.001 && huelle.max.z<2.45 && huelle.min.z> -2.45);
-assert.equal(huelle.min.y,box.min.y);
+const kombi=baueKombi(), huelle=kombi.boundingBox!;
+assert.ok(Math.abs(huelle.max.z-huelle.min.z-4.5)<.001 && huelle.max.z<2.45 && huelle.min.z> -2.45);
+assert.ok(Math.abs(huelle.min.y)<.001);
 const alt=wrack.getAttribute('position'), neu=kombi.getAttribute('position');
-let dach=0, auflage=0;
-for (let i=0;i<neu.count;i++) {
-  if(neu.getZ(i)<-1.95 && neu.getY(i)>1.11) dach++;
-  if(alt.getY(i)<.001 && Math.abs(alt.getZ(i))<.81) {
-    assert.equal(neu.getZ(i),alt.getZ(i));
-    auflage++;
-  }
+const probe=new THREE.Mesh(kombi,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+function schnitt(ort:THREE.Vector3, richtung:THREE.Vector3) {
+  return new THREE.Raycaster(ort,richtung).intersectObject(probe);
 }
-assert.ok(dach>0 && auflage>0,'Dach bis zum Laderaum und unveränderte Auflage');
+const quer=(z:number,y:number)=>schnitt(new THREE.Vector3(-3,y,z),new THREE.Vector3(1,0,0));
+const senkrecht=(x:number,z:number)=>schnitt(new THREE.Vector3(x,3,z),new THREE.Vector3(0,-1,0));
+for(const z of [-1.56,-.63,.19]) assert.equal(quer(z,1).length,0,'Freier Blick durch die Fenster');
+for(const z of [-2,-1.09,-.21,.702]) assert.ok(quer(z,1).length>=2,'D-, C-, B- und A-Säule '+z);
+assert.ok(senkrecht(0,-1.96)[0]?.point.y>1.2 && senkrecht(0,.35)[0]?.point.y>1.2,'Dach bis zum Laderaum');
+assert.ok(senkrecht(.36,1.7)[0]?.point.y>.62,'Motorhaube');
+for(const z of [-1.4,1.35]) {
+  assert.ok(Math.abs(quer(z,.385)[0]?.point.x+.844)<.001,'Felgenhorn');
+  assert.ok(quer(z,.46)[0]?.point.x>-.61,'Freiraum über der Felge');
+  assert.ok(quer(z,.58)[0]?.point.x<-.84,'Radlauf');
+}
+for(const z of [-.61,.39]) for(const x of [-.63,.63]) {
+  const treffer=schnitt(new THREE.Vector3(x,0,z),new THREE.Vector3(0,1,0));
+  assert.ok(treffer[0].point.y>1.2,'Licht im ausgebauten Boden zwischen den Achsen');
+}
+probe.material.dispose();
 // In ort-0 stand die Birke vor Teilen des Wagens. Den ganzen Dachholm
 // in x/z gegen alle Äste und Blätter prüfen, jeweils mit einer Hüllkugel.
 // Der gemeinsame Aussortierungsradius enthält auch leeren Raum.
@@ -214,6 +228,18 @@ const ortshoehe=(u:number,v:number)=>hoeheAufFlaeche(talboden,x0+c*u+s*v,z0-s*u+
 const nick=-Math.atan((ortshoehe(0,2.45)-ortshoehe(0,-2.45))/4.9);
 const roll=Math.atan((ortshoehe(1.08,0)-ortshoehe(-1.08,0))/2.16);
 const lage=new THREE.Euler(nick,gier,roll,'YXZ');
+const schweller=schwellerauflage(x0,z0,gier,nick,roll,(x,z)=>hoeheAufFlaeche(talboden,x,z));
+const kacheln=baueRestkacheln([{art:'wagen',x:x0,y:ortshoehe(0,0),z:z0,winkel:gier,nick,roll,
+  variante:0,ausgeschlachtet:true,kombi:true,schweller}]);
+const auto=kacheln.kacheln[0].gruppe.children[0];
+assert.ok(auto instanceof THREE.InstancedMesh);
+auto.getMatrixAt(0,m);
+for(const x of [-.844,.844]) for(const z of [-1.4,1.35]) {
+  const punkt=ort3.set(x,0,z).applyMatrix4(m);
+  const tiefe=hoeheAufFlaeche(talboden,punkt.x,punkt.z)-punkt.y;
+  assert.ok(tiefe>=0 && tiefe<.05,'Alle vier Felgen tragen im Erdreich, Tiefe in m '+tiefe);
+}
+kacheln.freigeben();
 for (const arm of [4,5,6]) {
   const kameraZ=-656.8+arm*Math.cos(NEIGUNG_START);
   const kronenrand=Math.max(...birke.teile.map(t=>{

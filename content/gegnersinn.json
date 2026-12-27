@@ -1,0 +1,16 @@
+{
+  "herkunft": "D1556–D1560. Spielsetzungen für befallene Tiere und Menschen, keine Felddaten. Massen aus fussspuren.json (Menschen wie die Spielfigur), g aus physik.json. Kraft in N, Abstand über Schlagreichweite in m, Zeiten in s, Flankenwinkel in Grad, quer und rückwärts als Anteile des Lauftempos. Reibung für festen Boden.",
+  "reibung": 0.72, "rueckwaerts": 0.62, "flankeGrad": 65, "wundAb": 0.6, "leichteWunde": 0.45,
+  "reaktionS": 0.21, "lueckeS": 0.48, "rudelLuftM": 0.45,
+  "arten": {
+    "wolf":        { "kraftN": 285, "abstandM": 0.65, "quer": 0.55, "lauernS": 0.8,  "scheuS": 0.55, "absetzenS": 0.72 },
+    "fuchs":       { "kraftN":  68, "abstandM": 0.95, "quer": 0.62, "lauernS": 0.95, "scheuS": 0.95, "absetzenS": 0.85 },
+    "keiler":      { "kraftN": 470, "abstandM": 0.65, "quer": 0.12, "lauernS": 0.38, "scheuS": 0.4 },
+    "grathorn":    { "kraftN": 800, "abstandM": 0.55, "quer": 0.2,  "lauernS": 0.5,  "scheuS": 0.45 },
+    "gams":        { "kraftN": 210, "abstandM": 0.8,  "quer": 0.45, "lauernS": 0.7,  "scheuS": 0.75 },
+    "myzelmolch":  { "kraftN": 255, "abstandM": 0.25, "quer": 0.14, "lauernS": 0.3,  "scheuS": 0.4, "absetzenS": 0.55 },
+    "wegelagerer": { "kraftN": 510, "abstandM": 0.55, "quer": 0.42, "lauernS": 0.8,  "scheuS": 0.55 },
+    "speermann":   { "kraftN": 480, "abstandM": 0.75, "quer": 0.34, "lauernS": 0.9,  "scheuS": 0.65 },
+    "axtmann":     { "kraftN": 435, "abstandM": 0.45, "quer": 0.25, "lauernS": 0.65, "scheuS": 0.5 }
+  }
+}

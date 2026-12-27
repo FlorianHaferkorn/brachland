@@ -1,7 +1,7 @@
 /** D1621 · Verwilderung. Lage, Anschlüsse und Maßstab in Weltmetern. */
 import assert from 'node:assert/strict';
-import { hofbirke, dorfGehoelz, dorfRanke } from '../src/world/dorfwuchs.js';
-import type { Achse, Dorfteil } from '../src/world/dorfteil.js';
+import { blockgruen, hofbirke, dorfGehoelz, dorfRanke } from '../src/world/dorfwuchs.js';
+import type { Achse, Blockhaut, Dorfteil } from '../src/world/dorfteil.js';
 import dorf from '../content/dorfheute.json';
 import massstab from '../content/massstab.json';
 
@@ -14,14 +14,16 @@ const basis = {
 const punkt = (t: Dorfteil, f: number) => t.ort.map((c,i) => c + t.y[i]*f) as Achse;
 const skalar = (a: Achse,b: Achse) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 // Der Fuß jedes Zweigs und jedes Blatts muss exakt auf einem bereits gewachsenen Trieb liegen.
-function verbunden(teile: Dorfteil[], boden: number) {
+function verbunden(teile: Dorfteil[], boden: number, humus: Dorfteil[] = []) {
   const aeste: Dorfteil[] = [];
   for (const t of teile) {
     for (const a of [t.x,t.y,t.z]) assert.ok(Math.hypot(...a) > 0 && a.every(Number.isFinite));
     assert.ok(Math.abs(skalar(t.x,t.y))+Math.abs(skalar(t.z,t.y))+Math.abs(skalar(t.z,t.x)) < 1e-8);
     if (t.form === 'kugel') continue;
     const fuss = punkt(t,-.5);
-    assert.ok(fuss[1] <= boden+1e-9 || aeste.some(a => {
+    const wurzel=t.form==='rohr' && humus.some(h => h.form==='kugel' &&
+      Math.hypot(...fuss.map((w,i)=>(w-h.ort[i])/[h.x[0],h.y[1],h.z[2]][i])) < .397);
+    assert.ok(wurzel || fuss[1] <= boden+1e-9 || aeste.some(a => {
       const anfang = punkt(a,-.5);
       const delta = fuss.map((w,i) => w-anfang[i]) as Achse;
       const anteil = Math.min(1,Math.max(0,skalar(delta,a.y)/skalar(a.y,a.y)));
@@ -113,3 +115,40 @@ assert.deepEqual([birke.x,birke.z],dorf.muster.birke);
 verbunden(birke.teile,60);
 assert.ok(birke.teile.filter(t=>t.form==='blatt').every(t=>Math.hypot(...t.y)<.073));
 assert.ok(birke.teile.every(t=>Math.hypot(t.ort[0]-birke.x,t.ort[2]-birke.z)<birke.radius));
+
+// Wohnblock. Eine Ranke darf auch im Laub einer Balkonfuge wurzeln.
+// Die Stockprobe benutzt die tatsächlichen Instanzachsen, nicht die Farbe.
+function balkonfeld(saat:number,feuchte=.87,frei=true) {
+  const haut:Blockhaut={position:[],uv:[],nass:[],ranken:[],straeucher:[]};
+  const humus:Dorfteil[]=[];
+  blockgruen(haut,humus,{...basis,saat,feuchte,balkon,laenge:3.85},()=>frei);
+  return {haut,humus};
+}
+let rot=0, gruen=0, haengend=0, deckung=0, erdtriebe=0;
+for(let saat=0;saat<16;saat++) {
+  const {haut,humus}=balkonfeld(saat);
+  assert.deepEqual({haut,humus},balkonfeld(saat));
+  verbunden(haut.ranken,1,humus);
+  for(const t of haut.ranken) {
+    if(t.form==='rohr') {
+      if(t.dachNormal) {
+        deckung++;
+        const [,,z]=t.ort;
+        const h=basis.traufe+basis.dach.dick+(basis.dach.ueber-z)*basis.dach.neigung;
+        assert.ok(t.ort[1]>h && t.ort[1]<h+.12);
+      }
+      if(t.y[1]<-.1 && t.ort[2]>1.08) haengend++;
+      if(punkt(t,-.5)[1]<1) erdtriebe++;
+      continue;
+    }
+    assert.equal(t.form,'blatt');
+    const l=Math.hypot(...t.y), b=Math.hypot(...t.x);
+    if(b/l>.90) assert.ok(l>=dorf.wuchs.weinblatt[0] && l<=dorf.wuchs.weinblatt[1]);
+    else assert.ok(l>=efeu.min && l<=efeu.max && b<=.07000001);
+    if(t.farbe==='#90442a' || t.farbe==='#a05936') rot++;
+    else gruen++;
+  }
+  assert.equal(balkonfeld(saat,.87,false).haut.straeucher.length,0);
+  assert.equal(balkonfeld(saat,.1).haut.ranken.length,0);
+}
+assert.ok(erdtriebe && haengend && deckung && rot && gruen>rot*4);

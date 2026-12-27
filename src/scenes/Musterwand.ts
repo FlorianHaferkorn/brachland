@@ -50,6 +50,25 @@ export function musterwand(b: Musterbau): void {
   const zufall = mulberry(daten.muster.saat);
   const putz = b.material('putz').clone(), kern = b.material('unterputz').clone(), beton = b.material('beton').clone();
   for (const m of [putz,kern,beton]) m.vertexColors = true;
+  // Näherung für diffuses Tageslicht von der offenen Hofseite. Nur der
+  // Außenputz der Torwand erhält mehr Himmelslicht. Direktlicht und
+  // Schattentest, Verdeckung an der Traufe und Materialkarten bleiben.
+  for(const m of [putz,kern]) {
+    m.customProgramCacheKey=()=>'hofhimmel-1684';
+    m.onBeforeCompile=sh=>{
+      sh.uniforms.uHofhimmel={value:daten.muster.himmelsanteil};
+      sh.vertexShader='varying float vHofwand;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        vHofwand = step(-.04,position.z) * step(.5,normal.z);`);
+      sh.fragmentShader='varying float vHofwand; uniform float uHofhimmel;\n'+sh.fragmentShader.replace(
+        '#include <lights_fragment_end>',`
+        #if NUM_HEMI_LIGHTS > 0 && defined(RE_IndirectDiffuse)
+          vec3 himmel = getHemisphereLightIrradiance(hemisphereLights[0], geometryNormal);
+          float tag = smoothstep(.05,.45,max(himmel.r,himmel.g));
+          irradiance += himmel * vec3(1.,.89,.68) * ((uHofhimmel-1.) * vHofwand * tag);
+        #endif
+        #include <lights_fragment_end>`);
+    };
+  }
   const blattForm=new T.IcosahedronGeometry(1);
   const holz = b.material('holz','#dec4a2');
   // Ausgekreideter Anstrich. Die durchscheinende Faser folgt dem

@@ -100,7 +100,7 @@ export function zuKurz(g: Gegner, reaktion: number): string[] {
   }).map(h => h.id);
 }
 
-export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number, buch = protokoll(), ort?: Umgebung) {
+export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number, buch = protokoll(), ort?: Umgebung, gegnersinn = false) {
   const z = zufall(Math.imul(saat, 7919)), winkel = z.r() * 2 * Math.PI;
   const abstand = 'boss' in gegner ? DATEN.regentenstart : DATEN.start;
   const figur = ort?.figur ?? { x: -Math.sin(winkel) * abstand, z: -Math.cos(winkel) * abstand, blick: winkel + Math.PI };
@@ -111,6 +111,7 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
     welt = { spielerin: neuerKaempfer('spielerin', SPIELERIN, figur.x, figur.z, figur.blick),
       gegner: [neuerKaempfer(gegner.id, gegner.werte, 0, 0, winkel)], ziel: gegner.id };
   }
+  if (gegnersinn) welt.gegnersinn = true;
   const u = ort ?? { imWasser: bach }, s = welt.spielerin, g = welt.gegner[0];
   ruesteAus(s, waffe);
   if (ort) s.ausdauerFremd = true;
@@ -218,12 +219,12 @@ export function wilson(siege: number, n: number): [number, number] {
   return [Math.max(0, mitte - halb), Math.min(1, mitte + halb)];
 }
 
-export function zeile(g: Gegner, waffe: WaffenArt, p: Profil, n = DATEN.laeufe) {
+export function zeile(g: Gegner, waffe: WaffenArt, p: Profil, n = DATEN.laeufe, gegnersinn = false) {
   if (!Number.isSafeInteger(n) || n < 1 || n + DATEN.saat > 2 ** 32) throw new RangeError('Ungültige Laufzahl');
   const buch = protokoll(), w = WAFFEN[waffe];
   let siege = 0, zeit = 0, treffer = 0, patt = 0;
   for (let i = 0; i < n; i++) {
-    const e = duell(g, waffe, p, DATEN.saat + i, buch);
+    const e = duell(g, waffe, p, DATEN.saat + i, buch, undefined, gegnersinn);
     if (e.ausgang === 'Sieg') siege++;
     if (e.ausgang === 'Zeitgrenze') patt++;
     zeit += e.zeit;
@@ -253,7 +254,37 @@ export function fenstertabelle() {
   return [kopf, kopf.map(() => '---'), ...zeilen].map(z => '| ' + z.join(' | ') + ' |').join('\n');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+/** D1560 · Gleiche Saat, gleiche Waffenanteile. Auch Niederlagen und Zeitgrenzen zählen in beide Mittel. */
+export function gegnersinnVergleich(g: Gegner, n = DATEN.laeufe) {
+  const gut = DATEN.profile.find(p => p.name === 'gut')!;
+  const summe = (gegnersinn: boolean) => {
+    let siege = 0, zeit = 0, treffer = 0, patt = 0;
+    for (const w of WAFFENARTEN) {
+      const e = zeile(g, w, gut, n, gegnersinn);
+      siege += e.siege;
+      zeit += e.zeit;
+      treffer += e.treffer;
+      patt += e.patt;
+    }
+    return { siege, n: n * WAFFENARTEN.length, zeit: zeit / WAFFENARTEN.length, treffer: treffer / WAFFENARTEN.length, patt };
+  };
+  return { aus: summe(false), an: summe(true) };
+}
+
+function vergleicheGegnersinn(n: number, auswahl: string[]) {
+  for (const id of auswahl) if (!GEGNER.some(g => g.id === id)) throw new Error('Unbekannter Gegner ' + id);
+  console.log('| Gegner | Siege % aus | an | Ø s aus | an | Ø Treffer erlitten aus | an | Zeitgrenze aus | an |');
+  console.log('|---|' + '---:|'.repeat(8));
+  for (const g of GEGNER) {
+    if (auswahl.length && !auswahl.includes(g.id)) continue;
+    const { aus, an } = gegnersinnVergleich(g, n);
+    console.log('| ' + [g.id, anteil(aus.siege / aus.n), anteil(an.siege / an.n),
+      aus.zeit.toFixed(2), an.zeit.toFixed(2), aus.treffer.toFixed(2), an.treffer.toFixed(2), aus.patt, an.patt].join(' | ') + ' |');
+  }
+}
+
+function hauptprogramm() {
+  if (process.argv[2] === 'gegnersinn') return vergleicheGegnersinn(Number(process.argv[3] ?? DATEN.laeufe), process.argv.slice(4));
   const vergleich = process.argv[2] === 'reserve';
   const n = Number(process.argv[vergleich ? 3 : 2] ?? DATEN.laeufe);
   console.log('| Gegner | Waffe | Profil | Siege | % | 95 % in % | Ø s | Ø Treffer erlitten | Häufigster Tod | Gegner nie | Waffe nie | Treffer ohne Rollfenster | Zeitgrenze |');
@@ -272,3 +303,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.log(fenstertabelle());
   }
 }
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) hauptprogramm();

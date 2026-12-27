@@ -1,8 +1,10 @@
 ---
-last-reviewed: 2026-12-26
+last-reviewed: 2026-12-27
 shelf-life-days: 180
 ---
-# Was der Weg lehrt (D1525–D1527)
+# Was der Weg lehrt (D1525–D1527, D1544–D1546, D1553–D1555)
+
+Mit `?lernbogen=1` erhalten alle sieben Regeln eine frühere Übung. Die [Gegenüberstellung](#vorübungen-auf-dem-weg-nach-brannburg) enthält die Aufstellungen und die Tasten. Der folgende Befund beschreibt die Vorgabe mit ausgeschaltetem Lernbogen.
 
 **Am Steig kommt die Ausnahme vor der Regel.** Der Keiler durchbricht jede Deckung. Erst an der Furt soll man am Doppelbiss des Wolfs Block und Parade lernen. Auch die erste Rolle und der erste Markengriff stehen im Plan schon unter Angriff. Beim Rasten ist die Folge klarer. Was in der Remise die Marke füllt, verändert nach dem Flussvater das Tal.
 
@@ -54,14 +56,64 @@ Die Kennungen nennen zugleich die Dateien `content/<Ordner>/<Kennung>.json` für
 
 Die Zuordnung ist eine **Setzung für die Prüfung**. Es zählen der erste schädigende Kampf für Ausdauer, ein nicht blockbarer Angriff für die Rolle, eine blockbare Schlagfolge für Block und Parade, ein einzelner Treffer ab der halben Grundhaltung für Haltung sowie die Reinigungslektion unter Angriff für den Griff samt Ladung. Am Steig sind das 36 Haltungspunkte gegen 60 Grundhaltung (`keiler.schlag.haltungsschaden`, `SPIELERIN.haltungMax`). Das ist ein Warnwert, keine Vorhersage eines Haltungsbruchs.
 
-Aufträge werden als mögliche Fortsetzungen nach der Lehrstrecke geprüft. Stationen mit Fund bereiten `finde` vor, der erste Weiherfund prüft bei hohem Pegel zusätzlich Schwimmen. Für `reinige` gilt der Zustand vor Gebietsheilung. Nach dem Flussvater zählt die Rast für den Talwandel. Reine Möglichkeiten, Wegmarken, Belohnungen und Werkzeugwege ohne Nutzungszwang sind von Hand beurteilt. Die Daten haben kein allgemeines Feld für Prüfungen und keine Lektion für Schwimmen. Der Test kann weder Sicherheit noch Verständnis ohne Text nachweisen.
+Aufträge werden als mögliche Fortsetzungen nach der Lehrstrecke geprüft. Stationen mit Fund bereiten `finde` vor, der erste Weiherfund prüft bei hohem Pegel zusätzlich Schwimmen. Für `reinige` gilt der Zustand vor Gebietsheilung. Nach dem Flussvater zählt die Rast für den Talwandel. Reine Möglichkeiten, Wegmarken, Belohnungen und Werkzeugwege ohne Nutzungszwang sind von Hand beurteilt. Die Grundstrecke hat kein allgemeines Feld für Prüfungen und keine Pflichtlektion für Schwimmen. Der Test kann weder Sicherheit noch Verständnis ohne Text nachweisen.
 
 Der [Test](../tests/lernbogen.test.ts) meldet am 26.12.2026 sieben bekannte Fälle. Fünf Lektionen fallen mit der ersten Belastung zusammen (Ausdauer, Rolle, Griff, Block, Parade). Haltung folgt erst am Tor, Schwimmen fehlt. Die Gegenproben verändern nur Kopien im Arbeitsspeicher.
 
-## Drei Vorschläge, nichts davon umgesetzt
+## Drei Vorschläge aus D1525–D1527
 
 Vorrang haben die ersten Kämpfe vor Brannburg. Sie liegen auf dem empfohlenen Weg, während der Wassergang vom Zeitpunkt der Nordprobe abhängt.
 
 1. **Rolle und Reserve vor dem Keiler.** Auf dem freien Talweg einen leichten Hieb und eine seitliche Rolle ausprobieren, an den Höfen beim Fuchs noch genug Kraft für die Rolle lassen. Am Steig zeigt der Rammstoß, wozu die Reserve gut ist.
 2. **Erst die Deckung, dann ihre Grenze.** Das einzelne Schnappen des Fuchses an den Höfen für Block und Parade von unten nutzen. Am Steig versagt die Deckung erstmals. An der Furt muss sie nach dem ersten Biss noch für den zweiten reichen.
 3. **Die Marke zuerst am Kleintier.** Einen befallenen Sporenhahn aus `oental-steig` am Talweg für langsames Nähern und stilles Auflegen nutzen. Am zweiten Keiler kommt das Warten auf die Wunde dazu. Die Remise zeigt, wie die Ladung zurückkommt.
+
+## Vorübungen auf dem Weg nach Brannburg
+
+Stand 27.12.2026, D1544–D1546 und D1553–D1555. [Daten](../content/strecken/weg-nach-brannburg/lernbogen.json) und [Regeln](../src/spiel/lernbogen.ts) ergänzen die acht Stationen nur mit `?lernbogen=1`. Die Vorübungen sind freiwillig. Der [Reihenfolgetest](../tests/lernbogen.test.ts) zählt sie erst nach den Gefahren der jeweiligen Station. „Geschlossen“ bedeutet, dass es vorher einen passenden Versuch gibt. Man kann daran vorbeigehen.
+
+| Regel | Vorher | Mit Schalter |
+|---|---|---|
+| Ausdauer | Erste Lektion am angreifenden Hoffuchs | Geschlossen. Hieb und Rolle am Talweg, Kerbe an der Rollreserve auch am Hof. |
+| Rolle | Erst beim nicht blockbaren Rammstoß am Steig | Geschlossen. Seitlich rollen auf dem freien Talweg. |
+| Block | Erst beim Doppelbiss an der Furt | Geschlossen. Am Talweg die Deckung heben, am Hof ein einzelnes Schnappen von unten abfangen. |
+| Parade | Erst beim Doppelbiss | Geschlossen. Am Hof die Deckung erst kurz vor demselben einzelnen Biss heben. Ein Fehler kann dort Schaden kosten. |
+| Markengriff | Erste Lektion unter Angriff am Steigfuß | Geschlossen. Am Talweg einen befallenen Sporenhahn in Ruhe reinigen. Der zweite Keiler bleibt die erste Lektion zur Wunde im Kampf, die Remise die erste Laderast. |
+| Haltung | Steig vor Tor | Geschlossen. Am Hof wartet der Fuchs. Ein Zweihandhieb mit der Startklinge bringt ihn ins Taumeln. Erst danach schnappt er zu, sofern man nicht gleich die Abwehr wählt. |
+| Schwimmen | Vor der Nordprobe fehlt die Einführung | Geschlossen. Abzweig ab Remise zum Weiher, vom flachen Einstieg über Wat- und Schwimmtiefe ans selbe Ufer zurück. Tauchen bleibt freiwillig. |
+
+### Spielprobe mit Lernbogen
+
+Mit einem freien Spielplatz im [lokalen Build auf Port 4189](http://127.0.0.1:4189/?lernbogen=1) beginnen. Ein geladener Stand behält seinen Ort. Die Hinweise gelten pro Durchlauf. Das Abschalten lässt gespeicherte Taten und Markenladungen bestehen.
+
+1. **Talweg (D1555).** Die schlanke Anzeige nennt jeweils eine Übung samt aktueller Belegung. Mit der Vorgabe folgen auf `J Hieb` erst `A+K Rolle` (D+K zählt ebenfalls) und dann `U Block`. Danach verschwindet der Hinweis. Der Text steht mit 1,125 rem und Gewicht 650 auf dunklem Grund (Setzungen). Ohne Sprint zum Hahn, nahe heran, F drücken und stillhalten.
+2. **Höfe (D1553).** [Direkt vor dem Fuchs](http://127.0.0.1:4189/?lernbogen=1&absetzen=184.93,46.6,0) der Blickrichtung folgen. Nähern, bei `I Zweihandhieb` mit der Startklinge einmal zuschlagen. Auf Taumeln und Kranz achten. Für den Biss ↓ und U halten, für die Parade U erst kurz vor dem Treffer drücken. Ohne Richtungskampf reicht U. Wer gleich die Deckung hebt, überspringt die Haltungsübung. Auch ein Fehlschlag lässt den Fuchs warten. Nach dem Bruch oder der Wahl der Abwehr gilt der normale Kampf mit Verletzungsrisiko.
+3. **Steig und Remise.** Seitlich ausweichen, am Steigfuß beim greifbaren Keiler F drücken, in der Remise rasten. [Abzweig](http://127.0.0.1:4189/?lernbogen=1&absetzen=366.87,-162.53,0) nach Norden um das Haus, dann westwärts. Q und E drehen den Blick, W führt zum Weiher. Der kurze Watbach unterwegs zählt nicht. Wer den Abzweig verlässt, kann weiter zur Halle gehen.
+4. **Weiher (D1554).** [Direkt am Einstieg](http://127.0.0.1:4189/?lernbogen=1&absetzen=230,-206,63.435) W halten. Die Figur watet und schwimmt von selbst auf. Bei `S Ausstieg` auf gleichem Weg zurück, bis der Hinweis auf trockenem Boden erlischt. Wer sich umdreht, kann mit W aussteigen. Kein Tauchzeug, kein Sprint, kein Sprung nötig.
+
+**Warum der Hieb funktioniert.** Beim [Fuchs](../content/gegner/fuchs.json) stehen 40 Haltung und 60 Leben gegen 60 Haltungsschaden und 48 Schaden der [Startklinge](../content/waffen/klinge.json). Es bleiben 12 Leben. Rückstoß (0,45 m), Trefferstopp und Betäubung (0,8 s) kommen unverändert aus dem Kampf. Die Punkte sind Spielwerte. Für einen sicheren ersten Versuch wartet nur der Hoffuchs ab. Das ist eine Setzung für diese Begegnung. Es verlängert die Betäubung nicht. Bei einer tödlichen schweren Attacke prüft der Hinweis den nächsten leichten Schlag. Bei einem bereits verletzten Tier oder aufgewerteten Waffen ist ein überlebter Bruch nicht immer möglich.
+
+**Welches Ufer.** Die [Geländeprobe](../tests/lernbogen-ufer.test.ts) nutzt die Trittfläche und die Wasserflächen der höchsten Detailstufe im Œntal. Der schräge Weg von X 230 m, Z −206 m bis X 219 m, Z −211,5 m ist 12,30 m lang. Auf der Mittellinie liegen 0,00 m, 0,60 m und 1,62 m Wasser am Start, in der Mitte und am Ende. Vor Freigabe der Wasserkacheln liefert das Höhenfeld 0,00 m, 0,74 m und 1,65 m. Auf dieser Linie längs höchstens 14,94°, quer bis 29,75°. Daher dem schrägen Zugang folgen. Mit `&physik=1` ergeben die nassen Proben 0 m/s Strömung. Die Vorgabe hat keine Drift. Die Prüfung umfasst fünf Spuren von −0,5 bis +0,5 m, je 400 Teilstrecken und lokale Steigungen über 0,1 m. Als Prüfgrenzen für den ganzen Streifen sind 16° längs und 32° quer gesetzt. Auf dem Zuweg gilt die Tastweite von 1,4 m bei 41° Gehgrenze wie in [klettern.ts](../src/spieler/klettern.ts).
+
+**Zeit und Kräfte.** [Waten ab 0,30 m, Schwimmen ab 1,35 m](../src/spieler/tempo.ts). Für den ganzen Hin- und Rückweg ab Einstieg ergeben sich rechnerisch rund 61 von 100 Ausdauerpunkten, mit dem Ersatzfeld 66. Pro Richtung entfallen laut Lot 5,47 m auf Waten bei 1,9 m/s und 1,84 m auf Schwimmen bei 1,6 m/s (7 und 9 Punkte/s). Die Übung hat keine Frist. Die vorhandene [Kältewirkung](../content/bewegung.json) setzt ohne Anzug nach 240 s im tiefen Wasser ein, auf der Mittellinie dauert der Schwimmanteil zusammen rund 2,3 s. Der vorhandene Auftrieb führt die Figur mit 1,15 m Tiefgang am Spiegel ([Spieler](../src/scenes/RegionsSzene.tsx)). Bei Erschöpfung treibt sie langsamer weiter. Das vereinfacht die Orientierung am Ufer und vermeidet Ertrinken durch leere Ausdauer. Keine zusätzliche Kraft, keine Änderung an Boden, Wasser oder Bewegung.
+
+**Setzungen für die Führung.** Die [Wegpunkte](../content/strecken/weg-nach-brannburg/lernbogen.json) geben nur Richtungen vor. 12 m breite Hinweiszone, 1 m Zielradius, Drehhinweis ab mehr als 18° Abweichung bis höchstens 8° gegen ständigen Wechsel. Die Bedingungen prüfen den tatsächlichen Wat- und Schwimmzustand. Die Proben belegen den Verlauf auf Datenbasis. Bild, Lesbarkeit, Bedienung und Bildzeit prüft die Leitung im Spiel.
+
+**Aufstellung.** Die [Probe](../tests/lernbogen-aufstellung.test.ts) nutzt den ausgelieferten Œntal-Bestand und den Nahbereichscode der Szene. Sie prüft die Meldung am Ort, den Wechsel über die Spielaufrufer und die Platzierung in der Kampfwelt. Ohne die Ergänzung meldet der Grundbestand an den sechs Stationsmitten keinen passenden Angriff. Mit Schalter stehen dort der Hoffuchs, je ein Keiler am Steig und am Steigfuß, zwei Füchse an der Halle, der Wolf an der Furt und das Grathorn vor dem ersten Haus. Beide Füchse behalten eigene Kennungen, auch bei einer Niederlage. Gereinigte Tiere bleiben friedlich, getötete kehren nicht zurück. Der Wolf zählt gemäß D396 nicht für „Die Runde“. Der Test prüft Stationen und den ersten Fahrweg, keinen durchgehenden Spielweg oder Sichtkontakt.
+
+**Abstände und Grenzen.** 14 m vom Start in Blickrichtung für den Hahn, 24 m Umkreis für die Übungshinweise, 3 m zwischen den Füchsen und Stufe 1 für die Weltmodelle sind Setzungen. Die Tiere warten an ihren Plätzen, damit die Strecke trotz des freien Wildlaufs verlässlich bleibt. Das Grathorn am Tor unterhalb seines üblichen Höhenbands folgt D390/D396. Die Plätze beziehen ihre Höhe aus der Bodenfläche und bestehen die Prüfung auf Gebäude, Wasser und Hangneigung. Die Rolle behält die bestehende Spielregel mit fester Strecke von 3,8 m in 0,55 s und 24 Ausdauerpunkten ([SPIELERIN](../src/kampf/echtzeit.ts)). Der Test vergleicht den Weg ohne Hindernis mit dieser Vorgabe. Die gleichförmige Bewegung während der Rolle und ihr kurzes Schutzfenster sind bestehende Vereinfachungen für das Ausweichen im Kampf. Es gibt keine neue Bewegungsphysik. Der Griff am Hahn kostet eine der vier anfänglichen Ladungen und dauert 2 s ([Marke](../content/reinigen.json), [Kleintiere](../content/kleintiere.json)). Bild, Bildzeit und Spielgefühl wurden nicht geprüft.
+
+### Geänderte Dateien D1553–D1555
+
+- Daten und Prüfung in `content/strecken/weg-nach-brannburg/lernbogen.json`, `src/data/schema.ts` und `tools/validate.ts`.
+- Regeln in `src/spiel/lernbogen.ts`. Die vorhandenen Bewegungswerte teilen sich Szene und Test über `src/spieler/klettern.ts` und `src/spieler/tempo.ts`.
+- Anschluss in `src/main.tsx`, `src/scenes/RegionsSzene.tsx`, `src/kampf/Kampfplatz.tsx` und `src/ui/SchlankeAnzeige.tsx` mit `src/ui/SchlankeAnzeige.css`.
+- `tests/lernbogen.test.ts`, `tests/lernbogen-aufstellung.test.ts`, neu `tests/lernbogen-ufer.test.ts` und `package.json`.
+- Dieser Bericht in `docs/LERNBOGEN.md` sowie die Register `docs/_INDEX.md`, `content/strecken/_INDEX.md`, `src/_INDEX.md` und `tests/_INDEX.md`.
+
+### Geänderte Dateien D1544–D1546
+
+- Der Zusatz in `content/strecken/weg-nach-brannburg/lernbogen.json` nutzt `src/data/schema.ts` und `tools/validate.ts`. Die Grundstrecke bleibt unverändert.
+- `src/spiel/lehrstrecke.ts`, `src/spieler/controller.ts` und `src/spiel/lernbogen.ts` liefern Start, Übungen und Plätze. `src/main.tsx`, `src/scenes/RegionsSzene.tsx`, `src/kampf/Kampfplatz.tsx`, `src/kampf/gegnerregister.ts` und `src/spiel/begegnungen.ts` verbinden sie mit der Welt und dem Spielstand. Die Tastensymbole und die Kerbe stehen in `src/ui/SchlankeAnzeige.tsx`.
+- `tests/lernbogen.test.ts` und `tests/lernbogen-aufstellung.test.ts` prüfen Reihenfolge und Ausführung. In `tests/fahlmoos-nordhang-eiprobe.test.ts` und `tests/fahlmoos-ressourcen.test.ts` erhält der eingebundene Spielcode den ausgeschalteten Lernbogen und den verbrauchten Bestand. Die Prüfungen bleiben bestehen.
+- Register in `content/_INDEX.md`, `content/strecken/_INDEX.md`, `src/_INDEX.md`, `tests/_INDEX.md`, `package.json` und `docs/_INDEX.md`. Dieser Bericht steht in `docs/LERNBOGEN.md`.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import * as T from 'three';
 import { agxMitLook } from '../src/scenes/tonwert.js';
+import dorf from '../content/dorfheute.json';
 import { musterprobe } from '../tools/musterprobe.js';
 
 const {teile,haus}=await musterprobe();
@@ -69,6 +70,22 @@ for(const [seite,{geo}] of teile.filter(t=>t.name==='Oberputz').entries()) {
   }
 }
 
+// Der Eingriff bleibt auf den Himmelsanteil an der äußeren Torwand begrenzt.
+// Auch nach der Zusammenführung müssen genau beide Putzmaterialien den Zusatz erhalten.
+const hofputz:string[]=[];
+haus.traverse(o=>{
+  if(!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial)) return;
+  if(o.material.customProgramCacheKey()!=='hofhimmel-1684') return;
+  const sh={...T.ShaderLib.standard,uniforms:{} as Record<string,T.IUniform>};
+  o.material.onBeforeCompile(sh as never,{} as T.WebGLRenderer);
+  assert.equal(sh.uniforms.uHofhimmel.value,dorf.muster.himmelsanteil);
+  assert.match(sh.vertexShader,/step\(-.04,position.z\) \* step\(.5,normal.z\)/);
+  assert.ok(sh.fragmentShader.includes('getHemisphereLightIrradiance') &&
+    sh.fragmentShader.includes('irradiance += himmel') && sh.fragmentShader.includes('#include <aomap_fragment>'));
+  assert.ok(o.receiveShadow && o.material.emissive.getHex()===0);
+  hofputz.push(o.name);
+});
+assert.deepEqual(hofputz.sort(),['Bruchkante','Oberputz','Sturzriss']);
 const {albedo,diffus}=await wandprobe();
 console.log('Putz linear',runde(albedo),'Y',hell(albedo).toFixed(4),'diffus mit ARM',runde(diffus));
 assert.ok(hell(albedo)>=.5 && hell(albedo)<=.7,'Kalkputz außerhalb der Vorgabe');

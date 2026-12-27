@@ -849,6 +849,11 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
   // vorhandene direkte Beleuchtung enthält schon den Schatten der Umgebung.
   #if NUM_DIR_LIGHTS > 0
     float gegenlicht = max(0., dot(-normalize(vViewPosition), directionalLights[0].direction));
+    ${dorfwiese ? `// Nur Sonnenlicht durch echte Lücken in der Krone. Bei
+    // flachem Licht durchscheinen auch die abgewandten Halmspitzen.
+    float sonnenhoehe = (directionalLights[0].direction * mat3(viewMatrix)).y;
+    float streiflicht = 1. - smoothstep(.35, .85, sonnenhoehe);
+    reflectedLight.directDiffuse *= 1. + .43 * streiflicht * vDorfwiese * (1. - vHalmY);` : ''}
     reflectedLight.directDiffuse *= .90 + ${berg ? '.75' : '.16'} * gegenlicht * gegenlicht * (1. - ${fernbild ? 'max(0., vHalmY)' : 'vHalmY'});
   #endif` : 'reflectedLight.directDiffuse *= .88;'}
   reflectedLight.indirectDiffuse *= ${dorfwiese ? 'mix(.92, 1., vDorfwiese)' : '.92'};` : echt && !wiesenbild ? `#include <lights_fragment_end>

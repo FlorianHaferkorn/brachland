@@ -366,6 +366,14 @@ export const Dorfheute = z.object({
     haus: z.literal(1684), block: z.literal(1709), wrack: z.tuple([z.number(),z.number()]),
     pfuetze: z.tuple([z.number(),z.number()]), strassen: z.tuple([z.number().int(),z.number().int()]),
     birke: z.tuple([z.number(),z.number()]),
+    kombiLaengeM: z.literal(4.5),
+    altputz: z.object({ haeuser: z.array(z.number().int().nonnegative()).nonempty(), ton: Hex }).strict(),
+    himmelsanteil: massDorf.max(2),
+    blocksaum: z.object({
+      mitte: z.tuple([z.number(),z.number()]), radienM: z.tuple([massDorf.max(35),massDorf.max(20)]),
+      winkelGrad: z.number().min(-180).max(180), horstabstandM: massDorf.min(.45),
+      nesselBisM: massDorf.max(6), halmM: spanneDorf,
+    }).strict(),
     strassenRadiusM: massDorf.max(30), nahM: massDorf.min(25), saat: z.number().int(),
     wiese: z.object({
       mitte: z.tuple([z.number(),z.number()]), radienM: z.tuple([massDorf,massDorf]),
@@ -1028,6 +1036,30 @@ export const Strecke = z.object({
   .refine(s => s.stationen[0].gegner.length === 0, 'Die erste Station ist kampffrei — dort lernt man gehen')
   .refine(s => new Set(s.stationen.map(x => x.id)).size === s.stationen.length, 'Stations-IDs sind eindeutig');
 export type Strecke = z.infer<typeof Strecke>;
+
+/** D1544: Ergänzungen zum Weg, keine zweite Liste der Kampfgegner. Abstände in Metern. */
+const Voruebung = z.object({ station: z.string().min(1), voruebungen: z.array(Lektion).nonempty() }).strict();
+const WegpunktM = z.tuple([z.number(), z.number()]);
+const Uebungswort = z.string().regex(/^[A-Za-zÄÖÜäöüß]+$/);
+export const LernbogenDaten = z.object({
+  talweg: Voruebung,
+  hof: Voruebung,
+  // Weltmeter X/Z im Œntal, wie beim Absetzen. Schwimmen ist keine Pflichtlektion der Grundstrecke.
+  weiher: z.object({
+    station: z.string().min(1), zugang: z.array(WegpunktM).nonempty(), ufer: WegpunktM, wende: WegpunktM,
+    zielradiusM: z.number().positive(), wegbreiteM: z.number().positive(),
+    drehenAbGrad: z.number().positive().lt(90), geradeAbGrad: z.number().positive(),
+  }).strict().refine(w => w.geradeAbGrad < w.drehenAbGrad, 'Beim Drehen braucht der Hinweis zwei getrennte Grenzen'),
+  woerter: z.object({
+    hieb: Uebungswort, rolle: Uebungswort, block: Uebungswort, naehern: Uebungswort,
+    weiher: Uebungswort, drehen: Uebungswort, waten: Uebungswort, schwimmen: Uebungswort, ausstieg: Uebungswort,
+  }).strict(),
+  ohneAuftrag: z.array(z.string().min(1)),
+  kleintier: z.object({ kreatur: z.string().min(1), vorlaufM: z.number().positive() }).strict(),
+  stufe: z.number().int().min(1).max(40),
+  rudelabstandM: z.number().positive(),
+  uebungsradiusM: z.number().positive(),
+}).strict();
 
 // ------------------------------------------------------------ Gegenstände
 
@@ -2189,24 +2221,28 @@ const Spurmass = z.object({
   kg: z.number().positive(), langM: z.number().positive(), beine: z.union([z.literal(2), z.literal(4)]),
 }).strict();
 export const Fussspuren = z.object({
-  grenze: z.number().int().positive().max(1024), umkreisM: z.number().positive(),
+  grenze: z.number().int().positive().max(1024), umkreisM: z.number().positive().max(3.5),
   uferAb: z.number().positive().max(1), moorfeuchte: z.number().positive().max(1),
   wattiefeM: z.number().nonnegative(), hangMax: z.number().positive(),
   trockenS: z.number().positive(), nassS: z.number().positive(),
-  bezugKg: z.number().positive(), tiefeM: z.number().positive(),
+  // D1550: Einsinktiefe in m bei Bezugsdruck in Pa und voller Sättigung.
+  boden: z.object({
+    bezugPa: z.number().positive(), torfM: z.number().positive(), erdeM: z.number().positive(),
+    schlammM: z.number().positive(), trockenAnteil: z.number().positive().lt(1),
+    grenzeM: z.number().positive().max(.04),
+  }).strict(),
   schritt: z.object({
     hubM: z.number().positive(), spaltM: z.number().positive(), abstandZyklen: z.number().positive().lt(.5),
     entlastet: z.number().positive().max(1), traegt: z.number().positive().max(1),
   }).strict().refine(s => s.entlastet < s.traegt && s.spaltM < s.hubM, 'Schwung und Auflage trennen'),
   relief: z.object({
-    saat: z.number().int(), streuung: z.number().nonnegative().lt(1), drehungGrad: z.number().nonnegative().max(15),
+    saat: z.number().int(),
     wulstBreiteM: z.number().positive(), wulstAnteil: z.number().positive().max(1), profilabstandM: z.number().positive(),
     wandTrockenM: z.number().positive(), wandNassM: z.number().positive(),
-    verdeckung: z.number().nonnegative(), feuchteanteil: z.number().nonnegative(),
-    schattenMax: z.number().positive().max(.60), lichtMax: z.number().positive().max(.25),
+    verdeckung: z.number().nonnegative().lt(1), feuchteanteil: z.number().nonnegative().lt(1),
+    rauheitNass: z.number().positive().max(1),
   }).strict().refine(r => r.wandNassM <= r.wandTrockenM && r.wandTrockenM < r.profilabstandM / 2,
-    'Die feuchte Wand steht steiler und lässt Platz für die Stollen')
-    .refine(r => r.verdeckung + r.feuchteanteil < r.schattenMax, 'Im Schatten bleibt die Innenkante erkennbar'),
+    'Die feuchte Wand steht steiler und lässt Platz für die Stollen'),
   pfote: z.array(z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()])).min(1),
   arten: z.record(Kennung, Spurmass),
 }).strict().refine(w => w.nassS < w.trockenS, 'Nasse Tritte laufen schneller zu')
@@ -2459,6 +2495,24 @@ export const GegnerDaten = z.object({
     'reinigen nur bei Tieren (mit elemente) oder freiwillig befallenen Menschen (D385)')
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
 export type GegnerDaten = z.infer<typeof GegnerDaten>;
+
+/** D1556 · Freies Manövrieren, getrennt von Schlag und Körperwerten. */
+const Jagdweise = z.object({
+  kraftN: z.number().positive(), abstandM: z.number().positive(),
+  quer: z.number().positive().max(1), lauernS: z.number().positive(), scheuS: z.number().positive(),
+}).strict();
+const Beisser = Jagdweise.extend({ absetzenS: z.number().positive() });
+export const GegnersinnDaten = z.object({
+  herkunft: z.string().min(1), reibung: z.number().positive(), rueckwaerts: z.number().positive().max(1),
+  leichteWunde: z.number().positive().max(1), flankeGrad: z.number().positive().max(180), wundAb: z.number().positive().max(1),
+  reaktionS: z.number().positive(), lueckeS: z.number().positive(), rudelLuftM: z.number().positive(),
+  arten: z.object({
+    wolf: Beisser, fuchs: Beisser, myzelmolch: Beisser,
+    keiler: Jagdweise, grathorn: Jagdweise, gams: Jagdweise,
+    wegelagerer: Jagdweise, speermann: Jagdweise, axtmann: Jagdweise,
+  }).strict(),
+}).strict();
+export type GegnersinnDaten = z.infer<typeof GegnersinnDaten>;
 
 /** D1515 · Ausschließlich für die renderfreie Kampfprobe. Zeiten in s, Längen in m. */
 const Spielweise = z.object({
@@ -3000,6 +3054,13 @@ export const Physik = z.object({
     nacht: z.number().min(-90), daemmerung: z.number().negative(), morgen: positivSI,
     tag: positivSI, mittag: positivSI.max(90), saum: positivSI.max(90),
   }).strict().refine(l => l.nacht < l.daemmerung && l.morgen < l.tag && l.tag < l.mittag, 'Lichtstufen nach Sonnenhöhe ordnen'),
+  mittagshimmel: z.object({
+    randStunden: positivSI, blendeStunden: positivSI, quelle: z.string().min(1),
+    klarluft: z.object({
+      rayleigh: positivSI, aerosol: positivSI, angstroem: positivSI, albedo: positivSI.max(1), g: Anteil,
+      aerosolHoehe: positivSI, ozon: positivSI, bodenAlbedo: positivSI.max(1), dunstTiefe: positivSI,
+    }).strict(),
+  }).strict().refine(h => h.randStunden + h.blendeStunden <= 6, 'Blende muss vor Sonnenmittag enden'),
   holzdichte: positivSI, holzCw: positivSI, gerinnerauheit: positivSI, flutOst: positivSI, flutNord: positivSI,
   wind: z.object({
     x: z.number().finite(), z: z.number().finite(), tempo: z.number().finite().nonnegative(),

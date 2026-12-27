@@ -958,21 +958,29 @@ export function baueDorfrand(feld: HoehenFeld, satz: Bandsatz, wuchs: Strassenwu
     }
     netz.dispose();
   }
-  // Unter dem ausgeschlachteten Wagen ist es zu dunkel. An den
-  // Schwellern und durch die leeren Radläufe reicht Licht bis zum Boden.
+  // Unter Haube und Radkästen fehlt Licht. Zwischen den Trägern
+  // fällt es durch die ausgebauten Türen bis auf den Boden.
   const zufahrt = wuchs.probe(x0,z0);
   if (zufahrt && zufahrt.osmWeg===strassen[1]) {
     const gier = Math.atan2(-zufahrt.nx,-zufahrt.nz)+KOMBI_SCHRAEGE;
     const s = Math.sin(gier), c = Math.cos(gier);
     for (let i=0;i<164;i++) {
       const v=-1.98+3.89*zufall();
-      const rad = Math.abs(v-1.35)<.26 || Math.abs(v+1.45)<.25;
-      const u=(zufall()<.5?-1:1)*((rad?.73:.92)+.62*zufall());
+      const rad = Math.abs(v-1.35)<.36 || Math.abs(v+1.4)<.36;
+      const u=(zufall()<.5?-1:1)*(.92+.62*zufall());
       const x=x0+c*u+s*v, z=z0-s*u+c*v;
       const ort = wuchs.probe(x,z);
       if (ort && ort.rand<.4 || feld.wasserTiefe(x,z)>.01) continue;
       // Im Schatten der Radkästen bleibt der Wuchs unter dem Blech.
-      horst(x,boden(x,z),z,.13+(rad?.19:.33)*zufall());
+      horst(x,boden(x,z),z,.13+(rad?.10:.33)*zufall());
+    }
+    // Durch die offene Bodengruppe, seitlich der Längsträger
+    // und beidseits des verbliebenen B-Säulen-Querträgers.
+    for(let i=0;i<42;i++) {
+      const u=(.57+.135*zufall())*(zufall()<.5?-1:1);
+      const v=zufall()<.45?-.84+.46*zufall():-.05+.79*zufall();
+      const x=x0+c*u+s*v, z=z0-s*u+c*v;
+      if(feld.wasserTiefe(x,z)<=.01) horst(x,boden(x,z),z,.31+.29*zufall());
     }
   }
   const { gruppe, entsorge } = baueStrassenbewuchs([],boden,undefined,kraut);

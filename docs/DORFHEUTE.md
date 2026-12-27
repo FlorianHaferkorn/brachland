@@ -4,6 +4,36 @@ shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof und Wohnblock
 
+## Spielrunde 8 · Stand nach Runde 7
+
+Flo hat Halle, Tor, Werkstatt, Blockputz und vordere Wiese angenommen. Die Änderungen betreffen den Ausschnitt von ort-0 mit `dorfheute=1` im Œntal. Ohne Schalter gilt der bisherige Pfad. „Behoben“ bezieht sich auf den geprüften Aufbau. Die Bildabnahme und der Vergleich bei Bewegung stehen aus. Maße, Auslaufstrecken, Pflanzenverteilung, Farben und Lichtfaktoren sind Setzungen, soweit keine andere Quelle genannt ist.
+
+| Punkt | Stand im Generator | Prüfung und Annahmen |
+|---|---|---|
+| 1 · Kombi | **Behoben** | Der Teileträger hat die vorgegebenen 4,50 m Länge. A- bis D-Säulen, Haube, Dachholm, leere Fenster, offene Türen, Radläufe und Stahlfelgen sind Teil eines zusammenhängenden Netzes. Mattes Rostbraun, helle Lackreste. [Straßenprobe](../tests/dorfstrasse.test.ts) für Durchblick, 42 Horste im offenen Boden und vier Felgen in der Erde. 2,75 m Radstand und 0,40 m Felgendurchmesser sind Annahmen. Die übrigen Fahrzeuge nutzen weiter den Bestand. |
+| 2 · Efeu und Wein | **Behoben** | Die [Ortsprobe](../tests/dorfmuster.test.ts) prüft 11.412 Blattinstanzen an Ranken, davon 238 rostrot. Triebe wachsen aus der Erde oder aus Humus auf der Platte, folgen dem Holm und der Dachneigung und hängen frei herab. [Wuchsprobe](../tests/dorfwuchs.test.ts) für Anschlüsse und Blattmaße aus den Maßreferenzen und Dorfwerten. Kein Wind an den Hafttrieben. |
+| 3 · Wiese vor 1709 | **Behoben** | Der Grasteppich und die Streuschicht nutzen dieselbe weich auslaufende Grenze. Von der Startposition reicht der 34-m-Radius der Bergwiesenpflanzen nicht bis an die Wand. Deshalb zusätzlich ortsfeste Horste mit der Wiesenkarte und zwei Brennnesselvarianten aus D747. [Feldprobe](../tests/dorfwiese.test.ts) für Bodenanschluss, Straßenabstand und unveränderte Spieldeckung. 27 Sträucher aus dem regionalen Hasel- und Hartriegelbestand mit dessen Wind. |
+| 4 · Blockfenster | **Behoben** | Offene Laibungen, waagerechte Geschossdecken, angesetzte Flügel mit abgesenktem freiem Ende und kleine Glasreste im Falz. [Strahlprobe](../tests/dorfmuster.test.ts) auf Rückwände und Zimmerdecken. Die Räume sind bis 1,15 m tiefe Nischen. 18 cm Deckenstärke wie die Balkonplatte. Kein begehbarer Innenraum. |
+| 5 · Fassadenlicht | **Teilweise** | Das Himmelslicht am äußeren Putz der Torwand erhält bei Tag bis zu Faktor 1,56 im Rotkanal, 1,50 in Grün und 1,38 in Blau. Annahme für warmes Streulicht im offenen Hof, keine zusätzliche Lichtquelle. Putzkarte, Verdeckung, Direktlicht, Himmel, Tor und Arbeitslicht bleiben erhalten. [Materialprobe](../tests/musterlicht.test.ts) prüft den Eingriff. Der tatsächliche Fassadenmittelwert fehlt. |
+| 6 · Sonnenflecken, Birke und Beet | **Teilweise** | Streiflicht an den Halmspitzen nutzt die vorhandene direkte Beleuchtung und damit echte Schattenlücken. Ob die Sonne zum Aufnahmezeitpunkt durch die Krone fällt, zeigt erst das Spielbild. Der hellere Birkenstock steht 0,40 m weiter östlich, der Dachholm ist bei 4, 5 und 6 m Kameraarm frei. Drei Salatköpfe und vier Lauchpflanzen ergänzen die zehn bisherigen Pflanzen. [Kontaktprobe](../tests/musterhaus.test.ts) gegen Erde, Wände und Draht. |
+| 7 · Linker Hintergrund | **Behoben** | Die Putzfarbe ist an den drei aus der Blickrichtung ermittelten Grundrissen 1719, 88 und 1655 abgetönt. Kontrolle am unveränderten Haus 1731. Nur der Generator mit Dorfstil erreicht diese Auswahl, Fassadensteckbriefe gehen vor. |
+
+### Prüfung durch die Leitung
+
+[Kamera, Adresse und Tasten](#im-spiel-prüfen) wie in Runde 7. Der Vergleich benutzt fertige Bilder in 1536 × 1024 px. Die [Putzprobe](../tools/mess/dorfputz.mjs) berücksichtigt den Versatz der Öffnungen zwischen Vorlage und Spiel. Sie vergleicht fünf paarweise gleich große Felder am Fallrohr, über dem Topffenster, über und unter den Brettern sowie über dem Tor. Vor der Auswertung die Lage dieser Stichprobe im neuen Bild prüfen. Der Mittelwert Y gewichtet die linearisierten sRGB-Kanäle mit 0,2126 / 0,7152 / 0,0722. Das ist eine Stichprobe der beleuchteten Fassade, keine Albedo. Das Zielbild bleibt außerhalb des Spiels.
+
+```sh
+node tools/mess/dorfputz.mjs .cache/bilder/dorf/r7/ort-0.png .cache/bilder/dorf/r8/ort-0.png
+```
+
+### Umfang und Grenzen
+
+Die Modelltests ergeben für 1709 einschließlich Ranken und Sträuchern 53.023 statt 55.785 Dreiecke, für 1684 einschließlich Beet 248.779 statt 246.887. Der zusätzliche Wiesensaum hat drei eigene Instanznetze und ist in beiden Zahlen nicht enthalten. Die Halle hat 60 statt 58 Netze bei weiterhin 13 Schattenwerfern. Der Baukörper des Blocks bleibt im gemeinsamen Hauspuffer. Die Blockhaut hat fünf statt zwei Netze. Bilddreiecke, Zeichenaufrufe und Bildzeit an/aus sind offen. Die Vorgabe von maximal 2 ms zusätzlicher Bildzeit bleibt bestehen. Für die Fahrt besonders die Ausläufe des hohen Saums bei 68–85 m und der Ranken bei 78–100 m prüfen.
+
+Die [Zustandsanteile](#bestand-und-prüfgrenzen) bleiben auf dem Stand der zweiten Runde. Das Wrack bleibt wie bisher durchquerbar, damit die Wege und die Kollision unverändert bleiben. Die Geometrie beschreibt die ruhende Auflage. Verformung unter Last, Wuchs und indirekter Lichttransport sind angenähert. Der hohe Saum erzeugt keine neue Spieldeckung. Die Sicht im Kampf ist im Spiel zu prüfen.
+
+Geändert wurden `content/dorfheute.json`, `src/data/schema.ts`, in `src/world/` die Dateien `restmodelle.ts`, `strassenbewuchs.ts`, `dorfteil.ts`, `dorfwuchs.ts`, `dorfwand.ts`, `terrain.ts`, `dorfwiese.ts` und `grasteppich.ts`. In `src/scenes/` betreffen die Änderungen `Dorfblock.ts`, `Dorfteile.tsx`, `Hofkraut.tsx`, `RegionsSzene.tsx`, `Musterwand.ts` und `Mustergarten.ts`. Dazu kommen die sechs verlinkten Tests, das Werkzeug zur Putzprobe und die Register.
+
 ## Spielrunde 7 · Vergleich mit Runde 6
 
 Ausgangsbilder aus `.cache/bilder/dorf/r6/` und [Zielbild](bilder/zielbild/d1621-dorf.png). Je Nahbild fünf Befunde vor der Arbeit. Der Auftrag nach Runde 5 begrenzt die Änderungen.

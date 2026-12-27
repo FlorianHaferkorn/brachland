@@ -1,10 +1,11 @@
 /** D1450: Ein Aufsetzen ergibt höchstens einen Abdruck. Weltmeter, +Y oben, bei Kurs 0 vorwärts nach −Z. */
 import type { Fussspuren } from '../data/schema.js';
-import { wertrauschen } from '../world/wandschaden.js';
+import { PHYSIK } from '../engine/physik.js';
 import type { Biom } from '../world/osm.js';
 
 export type Spurmass = Fussspuren['arten'][string];
-export type Auftritt = (x: number, z: number, kurs: number, seite: number, skala: number) => void;
+export interface Sohle { lang: number; breit: number }
+export type Auftritt = (x: number, z: number, kurs: number, seite: number, skala: number, sohle?: Sohle) => void;
 
 export interface Spurgrund {
   biom: Biom;
@@ -25,29 +26,22 @@ export function spurfeuchte(w: Fussspuren, g: Spurgrund): number {
   return g.nass >= w.uferAb ? g.nass : 0;
 }
 
-/** Näherung für den Druck: Last je Bein auf einer zur Länge² proportionalen Fläche.
- * Bei vergrößerten Tieren wächst die Masse mit der dritten Potenz, der Druck also linear.
- * Die Wurzel dämpft große Unterschiede. Tiefe steuert nur die Schattierung. */
-export function eindruck(w: Fussspuren, art: Spurmass, skala: number, nass: number) {
-  const druck = art.kg / w.bezugKg * 2 / art.beine * (w.arten.spieler.langM / art.langM) ** 2 * skala;
+/** D1550: Quasistatische Einzelstütze beim Gehen, beim Vierbeiner diagonales Beinpaar.
+ * Normalanteil der Gewichtskraft in N, bei ähnlichen Tieren Masse proportional zur Länge³.
+ * Wirksame Fläche = Integral des relativen Druckprofils über die Sohle (m²).
+ * Damit trägt das Profil zusammen die ganze Last. Quadratischer Bodenwiderstand
+ * p = p₀ (d/d₀)² als Setzung für zunehmende Verdichtung, keine Bodenmessung. */
+export function eindruck(w: Fussspuren, art: Spurmass, skala: number, flaeche: number,
+  nass: number, grund: Pick<Spurgrund, 'biom' | 'schlamm' | 'steigung'>) {
+  const b = w.boden;
+  const kraft = art.kg * skala ** 3 * PHYSIK.schwerkraft / (art.beine / 2 * Math.hypot(1, grund.steigung));
+  const druck = kraft / flaeche;
+  const weich = grund.schlamm ? b.schlammM : grund.biom === 'moor' ? b.torfM : b.erdeM;
+  const bezug = weich * (b.trockenAnteil + (1 - b.trockenAnteil) * nass);
   return {
-    tiefe: w.tiefeM * Math.sqrt(druck * nass),
+    kraft, druck, tiefe: Math.min(b.grenzeM, bezug * Math.sqrt(druck / b.bezugPa)),
     dauer: w.trockenS + (w.nassS - w.trockenS) * nass,
   };
-}
-
-/** Der Mond, das bedeckte Ortslicht und der Westhimmel am Moor liefern nur Streulicht.
- * Den örtlichen Übergang mit derselben Gewichtung wie in der Szene mischen. */
-export function spursonne(tag: boolean, scheibe: number, wolken: number, ort: number, ortssonne: boolean) {
-  if (!tag || scheibe <= 0) return 0;
-  const frei = 1 - wolken;
-  return frei * (1 - ort) + (ortssonne ? ort : 0);
-}
-
-/** Ortsfeste Streuung. Andere Tiere, Bildfolge und Wiederbelegung ändern den Wurf nicht. */
-export function spurstreuung(w: Fussspuren, x: number, z: number) {
-  const r = w.relief, wurf = (saat: number) => 2 * wertrauschen(x / w.arten.spieler.langM, z / w.arten.spieler.langM, saat) - 1;
-  return { tiefe: 1 + r.streuung * wurf(r.saat), winkel: r.drehungGrad * Math.PI / 180 * wurf(r.saat + 1) };
 }
 
 /** Bei flachem Schwung kann das Lastminimum zwischen zwei Bildern liegen. Erst
@@ -127,24 +121,4 @@ export function modelltritte(fuesse: ReturnType<typeof fusslagen>, tritt: Auftri
   };
 }
 
-/** Eine feste Zahl von Plätzen, der älteste wird zuerst überschrieben. Nach Ablauf des letzten Tritts ruht das Netz. */
-export function spurplaetze(grenze: number) {
-  let frei = 0, ende = 0, zeit = 0, zahl = 0;
-  return {
-    get zeit() { return zeit; },
-    get zahl() { return zahl; },
-    belege(dauer: number) {
-      ende = Math.max(ende, zeit + dauer);
-      const i = frei;
-      frei = (frei + 1) % grenze;
-      zahl = Math.max(zahl, i + 1);
-      return i;
-    },
-    weiter(dt: number) {
-      zeit += dt;
-      if (zeit >= ende) frei = zahl = 0;
-    },
-  };
-}
-
-export type Spurauflage = (x: number, z: number) => { y: number; nass: number; wasser: number } | undefined;
+export type Spurauflage = (x: number, z: number) => { y: number; nass: number; wasser: number; art: 'torf' | 'schlamm' } | undefined;

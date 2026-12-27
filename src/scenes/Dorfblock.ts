@@ -1,9 +1,11 @@
 /** D1635 · Wohnblock 1709. Geschlossene Wandfelder und Pfannen teilen
- * ein Netz, die Laubkarten ein zweites. Der Rohbau bleibt im Hauspuffer. */
+ * ein Netz, Zweige, Blattspreiten und Straucharten eigene Instanzen. Der Rohbau bleibt im Hauspuffer. */
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
+import { blendeFerne } from './Dorfpfannen.js';
 import { ladeBild } from '../world/bildspeicher.js';
-import { kartenMaterial } from '../world/efeukarten.js';
+import { landschaftsStrauchGeometrie, hofStrauchMaterial } from '../world/hofstrauch.js';
+import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import type { Blockhaut } from '../world/dorfteil.js';
 
 type Licht = (m:T.MeshStandardMaterial)=>T.MeshStandardMaterial;
@@ -92,36 +94,56 @@ function kalkputz() {
   return {putz,kern,pfanne,wulst};
 }
 
-/** Kachel und Herbstfärbung je Instanz. Ein Atlas für Efeu, Rebe und
- * die gebündelten Blätter der Sträucher in der Mittelfassung. */
-function laub(haut:Blockhaut,licht:Licht) {
-  const m=kartenMaterial('efeu',.69), karte=m.onBeforeCompile;
-  m.customProgramCacheKey=()=>'laub-1709';
-  m.onBeforeCompile=(sh,r)=>{
-    karte.call(m,sh,r);
-    sh.vertexShader='attribute vec3 atlas; varying float vHerbst;\n'+sh.vertexShader.replace(
-      '#include <uv_vertex>',`#include <uv_vertex>
-      vMapUv=atlas.xy+.005+vMapUv*.49;
-      vNormalMapUv=vMapUv;
-      vHerbst=atlas.z;`);
-    sh.fragmentShader='varying float vHerbst;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      vec3 rost=diffuseColor.g*vec3(2.12,.52,.16);
-      diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.39,1.29,.89),rost,vHerbst);`)
-      // Wie im Haus-Efeu D1088 nähert der indirekte Anteil das durch
-      // die Blattlage hindurchtretende Licht an. Kein Eigenlicht.
+/** Gelappte Einzelblätter. Die Breite der Spreite im Verhältnis zur Länge
+ * trennt Efeu und Wein. Die Faltung an der Mittelrippe ist nur eine Tönung. */
+function blattmaterial() {
+  const m=new T.MeshStandardMaterial({roughness:.83,side:T.DoubleSide});
+  m.customProgramCacheKey=()=>'einzelblatt-1709';
+  m.onBeforeCompile=sh=>{
+    sh.vertexShader='varying vec3 vSpreite;\n'+sh.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      vSpreite=vec3(uv,step(.9*length(instanceMatrix[1].xyz),length(instanceMatrix[0].xyz)));`);
+    sh.fragmentShader='varying vec3 vSpreite;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
+      float quer=abs(vSpreite.x-.5)*2., hoch=vSpreite.y;
+      float lappen=max(1.-abs(hoch-.29)*2.65,.85-abs(hoch-.61)*3.2);
+      float rand=max((1.-hoch)*.83,lappen);
+      rand=mix(rand, max(1.-abs(hoch-.43)*1.76,rand),vSpreite.z);
+      if(quer>rand || hoch<.15*quer) discard;
+      diffuseColor.rgb*=.87+.22*hoch+.14*step(.5,vSpreite.x)+.13*(1.-smoothstep(.0,.055,quer));`)
+      // D1088: Durchlicht im indirekten Anteil, kein Eigenlicht.
       .replace('#include <aomap_fragment>',`#include <aomap_fragment>
       reflectedLight.indirectDiffuse *= vec3(1.80, 1.95, 1.40);`);
   };
-  const g=new T.PlaneGeometry(), werte:number[]=[];
-  const netz=new T.InstancedMesh(g,licht(m),haut.polster.length);
-  const z=new T.Vector3(0,0,1), q=new T.Quaternion(), dreh=q.clone(), lage=new T.Matrix4();
-  const ort=z.clone(), mass=z.clone(), n=z.clone();
-  haut.polster.forEach((p,i)=>{
-    q.setFromUnitVectors(z,n.fromArray(p.normal).normalize()).multiply(dreh.setFromAxisAngle(z,p.winkel));
-    netz.setMatrixAt(i,lage.compose(ort.fromArray(p.ort),q,mass.set(p.kante,p.kante,1)));
-    werte.push(.5*(p.kachel%2),p.kachel<2 ? .5 : 0,p.herbst);
+  return m;
+}
+
+function ranknetz(haut:Blockhaut,licht:Licht,blatt:boolean) {
+  const teile=haut.ranken.filter(t=>t.form===(blatt ? 'blatt' : 'rohr'));
+  const geometrie=blatt ? new T.PlaneGeometry() : new T.CylinderGeometry(.41,.5,1,3,1,true);
+  const material=blatt ? blattmaterial() : new T.MeshStandardMaterial({roughness:.92});
+  const netz=new T.InstancedMesh(geometrie,licht(material),teile.length);
+  const lage=new T.Matrix4(), ton=new T.Color();
+  teile.forEach(({ort,x,y,z,farbe},i)=>{
+    lage.set(x[0],y[0],z[0],ort[0], x[1],y[1],z[1],ort[1], x[2],y[2],z[2],ort[2], 0,0,0,1);
+    netz.setMatrixAt(i,lage);
+    netz.setColorAt(i,ton.set(farbe));
   });
-  g.setAttribute('atlas',new T.InstancedBufferAttribute(new Float32Array(werte),3));
+  blendeFerne(material,78,100);
+  netz.receiveShadow=true;
+  return netz;
+}
+
+function gebuesch(haut:Blockhaut,art:'hasel'|'hartriegel') {
+  const gruppen=haut.straeucher.filter(p=>p.art===art);
+  // Haselausschlag und seitlich verzweigte Hartriegelruten, beide mit
+  // Wind und Zweigatlas des regionalen Bestands. Die Geometrie ist 1 m hoch.
+  const variante=STRAUCH_BEGINN+(art==='hasel' ? 0 : 4);
+  const netz=new T.InstancedMesh(landschaftsStrauchGeometrie(variante,'mittel'),
+    hofStrauchMaterial(variante),gruppen.length);
+  const lage=new T.Matrix4(), mass=new T.Vector3();
+  gruppen.forEach(({winkel,hoehe,ort},i)=>{
+    netz.setMatrixAt(i,lage.makeRotationY(winkel).scale(mass.setScalar(hoehe)).setPosition(...ort));
+  });
   netz.receiveShadow=true;
   return netz;
 }
@@ -133,19 +155,23 @@ export function baueBlockhaut(haut:Blockhaut,licht:Licht) {
   g.setAttribute('nass',new T.Float32BufferAttribute(haut.nass,1));
   g.computeVertexNormals();
   const {putz,kern,pfanne,wulst}=kalkputz();
-  const wand=new T.Mesh(g,licht(putz)), pflanzen=laub(haut,licht);
+  const wand=new T.Mesh(g,licht(putz)), laub=ranknetz(haut,licht,true), holz=ranknetz(haut,licht,false);
+  const hasel=gebuesch(haut,'hasel'), hartriegel=gebuesch(haut,'hartriegel');
   wand.castShadow=wand.receiveShadow=true;
-  const gruppe=new T.Group().add(wand,pflanzen);
-  return {gruppe,haut,freigeben() {
+  const gruppe=new T.Group().add(wand,laub,holz,hasel,hartriegel);
+  return {gruppe,haut,abstand(d:number) {
+    // Nach dem Ausblenden der Einzelblätter auch die Instanzarbeit sparen.
+    laub.visible=holz.visible=d<106;
+  },freigeben() {
     gruppe.removeFromParent();
-    for(const m of [putz,pflanzen.material]) {
-      m.map?.dispose();
-      m.normalMap?.dispose();
-      m.dispose();
+    // Die Strauchformen und ihr Windmaterial gehören dem geteilten Bestand.
+    for(const netz of [laub,holz,hasel,hartriegel]) netz.dispose();
+    for(const netz of [laub,holz,wand]) {
+      netz.geometry.dispose();
+      netz.material.map?.dispose();
+      netz.material.normalMap?.dispose();
+      netz.material.dispose();
     }
-    g.dispose();
-    pflanzen.geometry.dispose();
-    pflanzen.dispose();
     kern.dispose();
     pfanne.dispose();
     wulst.dispose();

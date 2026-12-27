@@ -1,6 +1,6 @@
 /** D1621. Die Häuser aus ort-0, einschließlich der Freihaltung aus RegionsSzene. */
 import assert from 'node:assert/strict';
-import { ImageLoader, ShaderLib, type WebGLRenderer, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { InstancedMesh, ImageLoader, ShaderLib, type WebGLRenderer, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { ladeSpielwelt } from '../tools/spielwelt.js';
 import { mitOeffnungen, pruefeLaibungen } from '../tools/laibungen.js';
 import type { Dorfgruppe } from '../src/world/dorfteil.js';
@@ -41,7 +41,7 @@ const module = halle.teile.filter(t=>Math.abs(Math.hypot(...t.z)-1.72)<1e-6);
 const fass = halle.teile.find(t=>t.farbe==='#344f65');
 console.log('1684 Module, Fass vor Torwand, Beet, 1709 Stufe und Blätter',
   module.length,fass && vor(fass.ort),halle.teile.some(t=>t.farbe==='#423123'),
-  block.stufe,block.teile.filter(t=>t.form==='blatt').length);
+  block.stufe,block.g.block?.ranken.filter(t=>t.form==='blatt').length);
 assert.equal(module.length,2);
 assert.ok(fass && Math.abs(vor(fass.ort)-.4)<.02);
 assert.ok(halle.teile.some(t=>t.farbe==='#423123'));
@@ -87,7 +87,7 @@ assert.ok(frontglas.length>=6 && frontglas.every(v=>v<-.20));
 assert.ok(muendung,'Rohrende innerhalb des oberen Fassrandes');
 assert.equal(halle.teile.filter(t=>t.form==='rohr' && Math.abs(t.y[1])<.001 && Math.hypot(...t.y)>.42).length,57);
 console.log('1684 · Auflage, Überdeckung, Rohrmündung, Holzstoß, Werkraum und Glastiefe geprüft.');
-assert.ok(block.teile.some(t=>t.form==='blatt'));
+assert.ok(block.g.block?.ranken.some(t=>t.form==='blatt'));
 assert.equal(block.stufe,2);
 assert.ok(block.teile.some(t=>t.farbe==='#35291c'),'Humus auf der Balkonplatte');
 const offen=block.g.deckung?.find(d=>d.luecke);
@@ -109,7 +109,23 @@ fallback.dispose();
 assert.equal(haut.nass.length*3,haut.position.length);
 assert.equal(haut.uv.length,2*haut.nass.length);
 assert.ok(haut.nass.some(n=>n>.7) && haut.nass.some(n=>n<.2));
-assert.ok(!block.geo.attributes.rolle.array.includes(5),'1709 · keine spiegelnden Scheiben');
+// Glas darf ausschließlich als kleine, teils eingedrehte Reste im Falz bleiben.
+const glas=block.geo.attributes;
+let gerade=0,schief=0;
+for(let i=0;i<glas.rolle.count;i+=3) {
+  if(glas.rolle.getX(i)!==5) continue;
+  const [a,b,c]=[0,1,2].map(j=>new Vector3().fromBufferAttribute(glas.position,i+j));
+  assert.ok(Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)<.32);
+  assert.ok(b.sub(a).cross(c.sub(a)).length()/2<.10,'Keine ganze Scheibe');
+  const n=new Vector3().fromBufferAttribute(glas.normal,i);
+  const cos=n.x*glas.laibung.getX(i)+n.z*glas.laibung.getY(i);
+  if(cos>.99) gerade++;
+  else {
+    assert.ok(cos>.4 && cos<.93,'Scherbe im geöffneten Flügel');
+    schief++;
+  }
+}
+assert.ok(gerade && schief && gerade+schief<=2*block.oeffnungen.fenster.length);
 const putz=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(haut.position,3));
 // Dasselbe Netz trägt jetzt den Dachbelag. Auf dem Dach entsprechen
 // UV-Abstände den echten Schräglängen, auch beidseits der Einbrüche.
@@ -133,7 +149,12 @@ for(const o of block.oeffnungen.fenster) {
   const blick=new Raycaster(new Vector3(o.x+o.nx*.06,(o.unten+o.oben)/2,o.z+o.nz*.06),new Vector3(-o.nx,0,-o.nz),0,1.3);
   assert.equal(blick.intersectObject(wand).length,0,'Kein Putz in der Öffnung');
   const [innen]=blick.intersectObject(rohbau);
-  assert.ok(innen && innen.distance>.4,'Rückwand in der Fensterhöhle');
+  assert.ok(innen && innen.distance>.4 && innen.face && glas.color.getX(innen.face.a)>.02,'Rückwand in der Fensterhöhle');
+  blick.ray.origin.addScaledVector(blick.ray.direction,.4);
+  blick.ray.direction.set(0,1,0);
+  blick.far=3;
+  const [decke]=blick.intersectObject(rohbau);
+  assert.ok(decke?.face && decke.face.normal.y<-.999 && decke.point.y>o.oben,'Zimmerdecke über Sturz');
 }
 const loecher=block.g.deckung!.filter(f=>f.luecke);
 assert.equal(loecher.length,2);
@@ -150,32 +171,29 @@ for(const f of loecher) {
   assert.equal(probe(.0625).length,0,'Dachhaut und Schalung müssen gemeinsam offen sein');
   assert.ok(probe(.125).length,'Sparren im offenen Feld');
 }
-const strauch=block.teile.filter(t=>t.farbe==='#604533');
-assert.ok(strauch.length>0);
 const wurzeln=new Set<string>();
-for(const t of strauch) {
-  const [x,y,z]=t.ort.map((w,i)=>w-.5*t.y[i]);
+for(const {ort:[x,y,z]} of haut.straeucher) {
   wurzeln.add([x,z].map(w=>w.toFixed(3)).join(','));
   assert.ok(!amWeg(x,z) && Math.abs(y-spiel.boden.oberflaeche!(x,z)+.06)<1e-5,'Bodenschluss vor der Tropflinie');
 }
 assert.ok(wurzeln.size>=12,'Sträucher in Gruppen vor den Balkonfeldern');
-assert.ok(haut.polster.some(p=>p.herbst>.8) && haut.polster.some(p=>p.normal[1]===1),'Wein und Dachbewuchs');
-const dachlaub=haut.polster.filter(p=>p.normal[1]===1);
+const blaetter=haut.ranken.filter(t=>t.form==='blatt');
+const rot=blaetter.filter(t=>['#90442a','#a05936'].includes(t.farbe)).length;
+assert.ok(rot>0 && rot<blaetter.length*.2,'Überwiegend grüne Blätter');
+const dachlaub=haut.ranken.filter(p=>p.dachNormal);
+assert.ok(dachlaub.length>0);
 for(const p of dachlaub) {
   const strahl=new Raycaster(new Vector3(...p.ort),new Vector3(0,-1,0),0,.22);
   const [treffer]=strahl.intersectObject(wand);
-  assert.ok(treffer && treffer.face && treffer.face.normal.dot(new Vector3(...p.normal).normalize())>.99,
+  assert.ok(treffer && treffer.face && treffer.face.normal.dot(new Vector3(...p.dachNormal!).normalize())>.99,
     'Die Deckung trägt das Dachlaub und gibt die Neigung vor');
 }
-for(const p of haut.polster) assert.ok(p.kante>=.6 && p.kante<=1.1 && p.ort.every(Number.isFinite));
 const kosten={rohr:24,blatt:2,quader:12,kugel:20,fass:864};
-const dreiecke=block.geo.attributes.position.count/3+haut.position.length/9+haut.polster.length*2+
+const rohbaukosten=block.geo.attributes.position.count/3+haut.position.length/9+
   block.teile.reduce((summe,t)=>summe+kosten[t.form],0);
-assert.ok(dreiecke<=60000);
-console.log('1709 · Mittelfassung einschließlich Putz, Ranken und Sträuchern',dreiecke,'Dreiecke');
 putz.dispose(); m.dispose();
 
-// Dieselben beiden Netze wie in der Szene. Nur die Bildauslieferung
+// Dieselben fünf Netze wie in der Szene. Nur die Bildauslieferung
 // ersetzen, damit auch der Zustand während des Nachladens prüfbar ist.
 const {baueBlockhaut}=await import('../src/scenes/Dorfblock.js');
 const original=ImageLoader.prototype.load;
@@ -187,10 +205,24 @@ ImageLoader.prototype.load=function(pfad,fertig){
 };
 try {
   const ansicht=baueBlockhaut(haut,m=>m);
-  assert.equal(ansicht.gruppe.children.length,2);
+  assert.equal(ansicht.gruppe.children.length,5);
   const [wand,laub]=ansicht.gruppe.children;
   assert.ok(wand instanceof Mesh && laub instanceof Mesh);
-  assert.equal(laub.geometry.attributes.atlas.count,haut.polster.length);
+  assert.ok(laub instanceof InstancedMesh && laub.count===blaetter.length);
+  ansicht.abstand(110);
+  assert.ok(!laub.visible && wand.visible);
+  ansicht.abstand(20);
+  assert.ok(laub.visible);
+  const blattshader={...ShaderLib.standard,uniforms:{}} as Parameters<typeof m.onBeforeCompile>[0];
+  laub.material.onBeforeCompile(blattshader,{} as WebGLRenderer);
+  assert.ok(blattshader.fragmentShader.includes('quer>rand') && blattshader.fragmentShader.includes('smoothstep(78.,100.'));
+  let dreiecke=rohbaukosten;
+  for(const netz of ansicht.gruppe.children.slice(1)) {
+    assert.ok(netz instanceof InstancedMesh && netz.count>0);
+    dreiecke+=netz.count*(netz.geometry.index?.count??netz.geometry.attributes.position.count)/3;
+  }
+  assert.ok(dreiecke<=60000);
+  console.log('1709 · Mittelfassung',dreiecke,'Dreiecke, Blätter / rot / Sträucher',blaetter.length,rot,wurzeln.size);
   const shader={...ShaderLib.standard,uniforms:{}} as Parameters<typeof m.onBeforeCompile>[0];
   wand.material.onBeforeCompile(shader,{} as WebGLRenderer);
   assert.ok(shader.fragmentShader.includes('uPutzBereit') && shader.vertexShader.includes('vNass=nass'));
@@ -228,6 +260,17 @@ for(const u of [-1,0,1]) for(const v of [-2,0,2]) {
   assert.ok(!amWeg(x,z),'Fahrbahn und Bankett frei');
 }
 
+// Nur die drei Putzkörper im linken Hintergrund erhalten die lokale Abtönung.
+for(const i of [88,1719,1655,1731]) {
+  const geo=spiel.baueHaus(i)!;
+  const {rolle,color}=geo.attributes;
+  const putz=[];
+  for(let j=0;j<rolle.count;j++) if(rolle.getX(j)===0) putz.push(color.getY(j));
+  assert.ok(putz.length);
+  const mittel=putz.reduce((a,b)=>a+b,0)/putz.length;
+  assert.ok(i===1731 ? mittel>.39 : mittel<.37,'Putzton an '+i);
+  geo.dispose();
+}
 // Material vor Beleuchtung und der Fensterraum im normalen Weltstart.
 for(const i of [1057,1103,509,1871]) {
   const {geo}=haus(i);

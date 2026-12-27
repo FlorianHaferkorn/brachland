@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { BAND_RAUSCHEN_GLSL } from './bandmaterial.js';
+import dorf from '../../content/dorfheute.json';
 import { DORFHEUTE_AN } from './dorfheute.js';
 import type { RestArt, Siedlungsrest } from './siedlungsreste.js';
 
@@ -231,8 +232,9 @@ function schlachteAus(g: THREE.BufferGeometry) {
 
 /** Außen wie innen Rost. Laufspuren an senkrechtem Blech, tiefer
  * Lochfraß an den länger feuchten, im Gras stehenden Schwellern. */
-export function rostblech() {
+export function rostblech(kombi = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, side: THREE.DoubleSide });
+  if (kombi) m.defines = { ...m.defines, KOMBIBLECH: 1 };
   m.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBlech;')
@@ -245,7 +247,15 @@ export function rostblech() {
         float lauf = bandRauschen(ort*vec2(53.,6.));
         float nass = 1.-smoothstep(.0,.55,vBlech.y);
         float rost = smoothstep(.19,.74,.72*fleck+.28*lauf+.22*nass);
+        #ifdef KOMBIBLECH
+        // Unter dem Dachüberstand bleiben Inseln des ausgekreideten Lacks.
+        // Dunkleres, schon oxidiertes Blech unter der Gürtellinie.
+        float lack = (1.-smoothstep(.21,.41,rost)) * smoothstep(.08,.27,diffuseColor.r);
+        diffuseColor.rgb *= mix(vec3(1.13,1.10,1.07), vec3(.54,.46,.39), rost)*(.74+.52*lauf);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.39,.349,.278),lack*.76);
+        #else
         diffuseColor.rgb *= mix(vec3(1.13,1.26,1.49), vec3(.52,.32,.21), rost)*(.72+.56*lauf);
+        #endif
         if (!gl_FrontFacing) diffuseColor.rgb *= .41;`);
   };
   return m;
@@ -343,34 +353,170 @@ export function verformeWagenwrack(scene: THREE.Object3D, gerippe = DORFHEUTE_AN
   return result;
 }
 
-/** D1635. Einmalige Ableitung aus der zusammenhängenden CC0-Schale.
- * +Z ist vorn. Schweller und Radausschnitte behalten ihre Auflage bzw.
- * ihren Radius. Verlängert werden Radstand, Gepäckraum und Vorbau (m).
- * Den Dachholm weiter zum Heck führen, die D-Säule steiler stellen. */
-export function kombiAusSchale(schale: THREE.BufferGeometry) {
-  const kombi = schale.clone();
-  const p = kombi.getAttribute('position'), farbe = kombi.getAttribute('color');
-  const s = THREE.MathUtils.smoothstep;
-  for (let i=0; i<p.count; i++) {
-    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
-    const heck = s(-z, .82, 1.06);
-    const laenge = .12*s(z, .81, .92) + .08*s(z, 1.59, 2.05)
-      - .10*heck - .28*s(-z, 1.74, 2.05);
-    // Die eingedrückte Dachmitte bleibt erhalten. Der Holm ist
-    // am Ende des Laderaums nur wenige cm tiefer als an der B-Säule.
-    const holm = s(y, .57, 1.03);
-    const aufbau = holm * s(-z, .63, 1.44);
-    const rueckversatz = .43 * aufbau * (1-s(-z, 1.70, 2.05));
-    p.setXYZ(i, x, y + .068*holm + .18*aufbau*s(-z,1.04,1.85), z + laenge - rueckversatz);
-    // Mattes Lackblech über der Gürtellinie, Erde am Schweller.
-    const klar = s(y, .04, .52);
-    const rest = (.55 + .45*Math.sin(5.3*z + 8.6*y + 2.3*x)) * klar;
-    farbe.setXYZ(i, .21+.17*klar+.09*rest, .091+.079*klar+.082*rest, .041+.033*klar+.086*rest);
+/** D1635. Teileträger mit offener Bodengruppe und leeren Türrahmen.
+ * +Z nach vorn. Länge laut Flo, übrige Profilmaße in m als Setzung.
+ * Blechkanten teilen Stützpunkte, auch an den Aufnahmen der Achsen.
+ * Wie am übrigen Rostblech stehen die Rückseiten für die dunkle Innenseite. */
+export function baueKombi() {
+  const pos:number[] = [], farben:number[] = [];
+  const blech = new THREE.Color('#886851'), falz = new THREE.Color('#b08d6b');
+  const alt = new THREE.Color('#755c49'), innen = new THREE.Color('#443930');
+  const hohl = new THREE.Color('#262420'), rost = new THREE.Color('#675142');
+  const oben:Punkt = [0,1,0], vorn:Punkt = [0,0,1];
+  const u = new THREE.Vector3(), v = u.clone(), n = u.clone(), ort = u.clone();
+  function dreieck(a:Punkt,b:Punkt,c:Punkt,ton:THREE.Color,seite:Punkt) {
+    ort.fromArray(a);
+    u.fromArray(b).sub(ort);
+    v.fromArray(c).sub(ort);
+    u.cross(v);
+    if(u.lengthSq()<1e-14) return;
+    if(u.dot(n.fromArray(seite))<0) pos.push(...a,...c,...b);
+    else pos.push(...a,...b,...c);
+    for(let i=0;i<3;i++) ton.toArray(farben,farben.length);
   }
-  kombi.computeVertexNormals();
-  kombi.computeBoundingBox();
-  kombi.computeBoundingSphere();
-  return kombi;
+  function feld(a:Punkt,b:Punkt,c:Punkt,d:Punkt,ton:THREE.Color,seite:Punkt) {
+    dreieck(a,b,c,ton,seite);
+    dreieck(a,c,d,ton,seite);
+  }
+  const halb = dorf.muster.kombiLaengeM/2;
+  // D-, C-, B-, A-Säule, jeweils beide Kanten unten und oben.
+  const fuss = [-halb+.06,-1.98, -1.11,-1.005, -.26,-.16, .86,1.01];
+  const kopf = [-1.97,-1.82, -1.16,-1.07, -.27,-.18, .32,.43];
+  const gurt = (s:number,z:number):Punkt => [s*.852,.794-.021*z,z];
+  const rinne = (s:number,z:number):Punkt => [s*.699,1.316-.026*(z+.61)**2,z];
+  const dach = (s:number,z:number):Punkt => [s*.627,rinne(s,z)[1]+.049,z];
+  const mitte = (z:number):Punkt => [0,dach(1,z)[1]+.024-.06*Math.exp(-6*(z+.51)**2),z];
+  const laengs = (s:number,z:number):Punkt => [s*.47,.152,z];
+  const haube = (s:number,z:number):Punkt => [s*.848,.763-.121*(z-1.01),z];
+  const heck = -halb+.06, front = halb-.06;
+  for(const s of [-1,1]) {
+    const seite:Punkt = [s,0,0];
+    const schweller = (z:number):Punkt => [s*.849,.105,z];
+    const boden = (z:number):Punkt => [s*.785,.174,z];
+    const kante = (z:number):Punkt => [s*.847,.215,z];
+    for(let i=0;i<kopf.length;i++) {
+      const z=kopf[i], f=fuss[i];
+      if(i%2===0) {
+        const h=kopf[i+1], g=fuss[i+1];
+        feld(gurt(s,f),gurt(s,g),rinne(s,h),rinne(s,z),blech,seite);
+        // Zurückgefaltete Kante des Fensterrahmens.
+        for(const [a,b] of [[f,z],[g,h]]) {
+          const unten=gurt(s,a), oben=rinne(s,b);
+          feld(unten,oben,[s*.635,oben[1],b],[s*.773,unten[1],a],innen,[0,0,a===f?-1:1]);
+        }
+      }
+      if(!i) continue;
+      const p=kopf[i-1];
+      feld(rinne(s,p),rinne(s,z),dach(s,z),dach(s,p),falz,seite);
+      feld(dach(s,p),dach(s,z),mitte(z),mitte(p),i===4?alt:blech,oben);
+    }
+    // Beide Türen fehlen auf der Fahrerseite. Hinter dem Schweller
+    // bleiben Mittel- und Stirnpfosten mit dem Boden verschweißt.
+    const pfosten = [-1.005,-.902,-.26,-.16,.86,.956];
+    for(let i=1;i<pfosten.length;i++) {
+      const a=pfosten[i-1], b=pfosten[i];
+      feld(schweller(a),schweller(b),kante(b),kante(a),rost,seite);
+      feld(kante(a),kante(b),boden(b),boden(a),alt,oben);
+      if(i%2===1 || (i===2 && s>0)) {
+        const obenA=gurt(s,a), obenB=gurt(s,b);
+        feld(kante(a),kante(b),obenB,obenA,i===2?alt:blech,seite);
+        feld(kante(b),boden(b),[s*.772,obenB[1],b],obenB,innen,vorn);
+      }
+    }
+    // Blech an den beiden Kotflügeln. Der gebördelte Rand folgt
+    // dem lichten Radius, das Radhaus geht in den Längsträger über.
+    for(const z of [-1.4,1.35]) {
+      const hinten=z<0;
+      const a=hinten?heck:.956, b=hinten?-1.005:front;
+      const schulter = (v:number) => hinten?gurt(s,v):haube(s,v);
+      const bogen = (i:number,r:number,x:number):Punkt =>
+        [s*x,.2+r*Math.sin(i*Math.PI/16),z-r*Math.cos(i*Math.PI/16)];
+      let rand=kante(a), bund=rand, obenA=schulter(a);
+      for(let j=0;j<=17;j++) {
+        const neu=j===17?kante(b):bogen(j,.371,.884);
+        const saum=j===17?neu:bogen(j,.392,.873);
+        const obenB=schulter(saum[2]);
+        feld(rand,neu,saum,bund,falz,seite);
+        feld(bund,saum,obenB,obenA,blech,seite);
+        if(j>0 && j<17) {
+          const m=bogen(j-1,.371,.604), p=bogen(j,.371,.604);
+          feld(rand,neu,p,m,innen,seite);
+          dreieck(m,p,[s*.604,.2,z],hohl,seite);
+        }
+        rand=neu; bund=saum; obenA=obenB;
+      }
+      // Achsschenkel und Längsträger verbinden Rad, Radhaus und Boden.
+      const innenrad:Punkt=[s*.604,.2,z];
+      const anschluss=laengs(s,z);
+      feld(innenrad,anschluss,laengs(s,z+.135),[s*.604,.2,z+.135],innen,oben);
+      const ende=hinten?heck:front;
+      feld(anschluss,laengs(s,ende),[s*.47,.242,ende],[s*.47,.242,z],innen,seite);
+      feld(laengs(s,ende),kante(ende),[s*.847,.302,ende],[s*.47,.242,ende],innen,[0,0,hinten?-1:1]);
+
+      // Reifen entfernt. Felgenhorn und versetzte Stahlscheibe mit
+      // Lüftungslöchern. 40 cm Außendurchmesser, Nabenmitte 20 cm.
+      const radpunkt=(i:number,r:number,x:number):Punkt =>
+        [s*x,.2+r*Math.cos(i*Math.PI/12),z+r*Math.sin(i*Math.PI/12)];
+      const profil=[[.686,.2],[.844,.2],[.844,.177],[.791,.163],[.791,.093],[.825,.079],[.825,.042],[.803,.042]];
+      const toene=[hohl,innen,blech,rost,alt,rost,blech,innen];
+      for(let i=0;i<24;i++) {
+        const l=(k:number)=>radpunkt(i,profil[k][1],profil[k][0]);
+        const r=(k:number)=>radpunkt(i+1,profil[k][1],profil[k][0]);
+        for(let j=1;j<profil.length;j++) {
+          if(j===4 && i%3===0) continue;
+          feld(l(j-1),r(j-1),r(j),l(j),toene[j],seite);
+        }
+        const links=radpunkt(i,.042,.604), rechts=radpunkt(i+1,.042,.604);
+        feld(l(7),r(7),rechts,links,innen,seite);
+        dreieck(links,rechts,innenrad,hohl,seite);
+      }
+    }
+    // Schweller und Querträger umschließen den ausgebauten Boden.
+    const streben = [-1.4,-1.005,-.26,-.16,.956,1.35];
+    for(let i=1;i<streben.length;i++) {
+      const a=streben[i-1], b=streben[i];
+      feld(laengs(s,a),laengs(s,b),[s*.47,.212,b],[s*.47,.212,a],innen,seite);
+      if(i===1||i===3||i===5) feld(laengs(s,a),laengs(s,b),boden(b),boden(a),innen,oben);
+    }
+    const a=haube(s,front), b=haube(s,1.01);
+    const nase:Punkt=[s*.63,a[1]+.027,front];
+    const wurzel:Punkt=[s*.59,b[1]+.026,1.01];
+    feld(gurt(s,.956),gurt(s,1.01),b,haube(s,.956),alt,seite);
+    feld(a,b,wurzel,nase,falz,oben);
+    feld(nase,wurzel,[0,.78,1.01],[0,a[1]+.016,front],blech,oben);
+  }
+  feld(laengs(-1,-.26),laengs(1,-.26),laengs(1,-.16),laengs(-1,-.16),rost,oben);
+  feld(gurt(-1,heck),gurt(1,heck),[.847,.215,heck],[-.847,.215,heck],alt,[0,0,-1]);
+  // Fenster der Heckklappe und Frontscheibe offen, nur der Dachabschluss bleibt.
+  for(const z of [kopf[0],kopf[7]])
+    feld(rinne(-1,z),rinne(1,z),dach(1,z),dach(-1,z),alt,[0,0,Math.sign(z)]);
+  for(const z of [heck,front]) {
+    const ende:Punkt=[0,0,Math.sign(z)], k=Math.sign(z)*halb;
+    feld([-.847,.215,z],[.847,.215,z],[.847,.237,k],[-.847,.237,k],rost,oben);
+    feld([-.847,.237,k],[.847,.237,k],[.847,.326,k],[-.847,.326,k],rost,ende);
+    feld([-.847,.326,k],[.847,.326,k],[.847,.349,z],[-.847,.349,z],alt,oben);
+  }
+  // Leere Lampentöpfe und die freigelegte Aufnahme des Kühlers.
+  for(const s of [-1,1]) {
+    const obenA=haube(s,front), obenB:Punkt=[s*.443,obenA[1],front];
+    const untenA:Punkt=[s*.847,.349,front], untenB:Punkt=[s*.443,.349,front];
+    const ecken=[obenA,obenB,untenB,untenA];
+    for(let i=0;i<4;i++) {
+      const a=ecken[i], b=ecken[(i+1)%4];
+      feld(a,b,[b[0],b[1],front-.123],[a[0],a[1],front-.123],innen,vorn);
+    }
+    feld(untenA,untenB,[s*.443,.427,front],[s*.847,.427,front],blech,vorn);
+    feld(obenA,obenB,[s*.443,.573,front],[s*.847,.573,front],alt,vorn);
+    feld(obenB,untenB,[s*.385,.349,front],[s*.385,obenB[1],front],rost,vorn);
+  }
+  feld([-.443,.349,front],[.443,.349,front],[.443,.62,front-.05],[-.443,.62,front-.05],hohl,vorn);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(farben,3));
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
 }
 
 export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
@@ -392,6 +538,7 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.061,.070,.031),bio*.60);`,
       );
   };
+  let kombimaterial: THREE.MeshStandardMaterial | undefined;
   const wagenmaterial = DORFHEUTE_AN ? rostblech() : material.clone();
   if (!DORFHEUTE_AN) wagenmaterial.onBeforeCompile = (s, r) => {
     material.onBeforeCompile(s, r);
@@ -445,7 +592,8 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
     netze: THREE.InstancedMesh[] = [];
   let aktiv = true;
   const eintragen = (geo: THREE.BufferGeometry, orte: Siedlungsrest[], gruppe: THREE.Group) => {
-    const mesh = new THREE.InstancedMesh(geo, orte[0]!.art === 'wagen' ? wagenmaterial : material, orte.length),
+    const blech = orte[0]!.kombi ? (kombimaterial ??= rostblech(true)) : wagenmaterial;
+    const mesh = new THREE.InstancedMesh(geo, orte[0]!.art === 'wagen' ? blech : material, orte.length),
       pose = new THREE.Object3D();
     for (let i = 0; i < orte.length; i++) {
       const o = orte[i]!;
@@ -453,7 +601,7 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
       pose.rotation.set(o.nick, o.winkel, o.roll, 'YXZ');
       pose.updateMatrix();
       mesh.setMatrixAt(i, pose.matrix);
-      if (o.art === 'wagen') mesh.setColorAt(i, new THREE.Color(['#edf4ea', '#f7e7d0', '#e7e8df'][o.variante]));
+      if (o.art === 'wagen' && !o.kombi) mesh.setColorAt(i, new THREE.Color(['#edf4ea', '#f7e7d0', '#e7e8df'][o.variante]));
     }
     mesh.name = 'Siedlungsrest ' + (orte[0]!.kombi ? 'Kombi' : orte[0]!.art);
     mesh.receiveShadow = mesh.castShadow = true;
@@ -464,6 +612,12 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
   for (const k of gruppen.values())
     for (const [form, orte] of k.stapel) {
       const o = orte[0]!;
+      if (o.kombi) {
+        const kombi = geometrien.get(form) ?? baueKombi();
+        geometrien.set(form, kombi);
+        eintragen(kombi, orte, k.gruppe);
+        continue;
+      }
       if (o.art === 'wagen') {
         wagen.push({ orte, gruppe: k.gruppe });
         continue;
@@ -480,14 +634,7 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
           return;
         }
         geometrien.set('wagen', geo);
-        for (const w of wagen) {
-          if (!w.orte[0].kombi) eintragen(geo, w.orte, w.gruppe);
-          else {
-            const kombi = geometrien.get('kombi') ?? kombiAusSchale(geo);
-            geometrien.set('kombi', kombi);
-            eintragen(kombi, w.orte, w.gruppe);
-          }
-        }
+        for (const w of wagen) eintragen(geo, w.orte, w.gruppe);
       })
       .catch((e: unknown) => console.warn('Wagenwrack konnte nicht geladen werden.', e));
   return {
@@ -498,6 +645,7 @@ export function baueRestkacheln(liste: readonly Siedlungsrest[]) {
       for (const n of netze) n.dispose();
       material.dispose();
       wagenmaterial.dispose();
+      kombimaterial?.dispose();
     },
   };
 }

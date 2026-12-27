@@ -76,7 +76,10 @@ export function Dorfteile({ quelle, licht }: { quelle: Quelle; licht: Parameters
     const nah: Dorfgruppe[] = [];
     for (const gruppen of q.je.values()) for (const g of gruppen) {
       const d=distanz(g);
-      if(g.block) s.block.visible=d<=TERRAIN_SICHT;
+      if(g.block) {
+        s.block.visible=d<=TERRAIN_SICHT;
+        s.ansicht?.abstand(d);
+      }
       if(d<=90) nah.push(g);
     }
     nah.sort((a,b) => distanz(a) - distanz(b) || a.x-b.x || a.z-b.z);

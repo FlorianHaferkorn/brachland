@@ -1,0 +1,208 @@
+/** D1556–D1560 · Manöver in Metern und Sekunden, ohne Szene. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import roh from '../content/gegnersinn.json';
+import { GegnersinnDaten } from '../src/data/schema.js';
+import { GEGNERSINN, schalterAn } from '../src/spiel/region.js';
+import { baueKampfwelt, type GegnerArt } from '../src/kampf/gegnerregister.js';
+import {
+  GEGNER_KI, SCHRITT, WAFFEN, WOLF, FUCHS, blickAuf, winkelDiff, setzeSchlagAn, setzeRolleAn, simuliere,
+} from '../src/kampf/echtzeit.js';
+import { mitFolgeAnsage } from '../src/kampf/kampfbild.js';
+import { antrieb, lenke } from '../src/kampf/gegnersinn.js';
+import { GEGNER, WAFFENARTEN, gegnersinnVergleich } from '../tools/kampfprobe.js';
+
+function platz(art: GegnerArt, d = 2) {
+  const w = baueKampfwelt(0, 0, 0, [art], false, [0, -d]);
+  w.gegnersinn = true;
+  return { w, g: w.gegner[0], s: w.spielerin };
+}
+
+test('Nur gegnersinn=1. Ohne Schalter derselbe Ablauf, Wachlinie und Übung bleiben beim alten Verhalten', () => {
+  assert.equal(GEGNERSINN, false);
+  assert(!schalterAn('gegnersinn', '?kampfprobe=1&gegnersinn=0'));
+  assert(schalterAn('gegnersinn', '?gegnersinn=1'));
+  for (const art of ['wolf', 'wachwolf', 'kapsel'] as const) {
+    const { w } = platz(art);
+    const alt = baueKampfwelt(0, 0, 0, [art], false, [0, -2]);
+    if (art === 'wolf') w.gegnersinn = false;
+    assert.deepEqual(simuliere(w, 6), simuliere(alt, 6));
+    assert.deepEqual(w.gegner, alt.gegner);
+  }
+  const falsch = structuredClone(roh);
+  falsch.arten.wolf.kraftN = -1;
+  assert(!GegnersinnDaten.safeParse(falsch).success);
+});
+
+test('Kraftgrenze, Haftreibung, Drehmoment und Bremsweg bei 120 Hz', () => {
+  const motor = antrieb('wolf', WOLF);
+  const a = 285 / 42, traegheit = 42 * (1.46 ** 2 + 0.56 ** 2) / 12;
+  assert(Math.abs(motor.a - a) < 1e-10);
+  assert(Math.abs(motor.alpha - 285 * 0.45 / traegheit) < 1e-10);
+  assert(Math.abs(antrieb('fuchs', FUCHS).a - 0.72 * 9.81) < 1e-10);
+  const { w, g } = platz('wolf', 8);
+  simuliere(w, SCHRITT);
+  const j = g.jagd!;
+  const v = 3;
+  j.vx = v; j.vz = j.omega = 0;
+  let weg = 0;
+  for (let i = 0; i < Math.ceil(v / (a * SCHRITT)); i++) {
+    lenke(j, motor, SCHRITT, 0, 0, 0);
+    weg += j.vx * SCHRITT;
+  }
+  assert(Math.abs(weg - v ** 2 / (2 * a)) <= v * SCHRITT);
+  assert(Math.abs(j.vx) < 1e-10);
+  lenke(j, motor, SCHRITT, 0, v, motor.alpha * SCHRITT / 2);
+  assert(Math.abs(j.vz - a * SCHRITT / 2) < 1e-10);
+  assert(Math.abs(j.omega - motor.alpha * SCHRITT / 2) < 1e-10);
+});
+
+test('An der Wand bleibt der Antrieb begrenzt und der Weg führt um das Ende herum', () => {
+  for (const art of ['wolf', 'keiler', 'wegelagerer'] as const) {
+    const { w, g } = platz(art, 6);
+    const wand = (x: number, z: number): [number, number] => [x, Math.abs(x) < 1.8 && z > -4 && z < -3 ? -4 : z];
+    let vorbei = false;
+    for (let i = 0; i < 10 / SCHRITT && !g.schwung; i++) {
+      simuliere(w, SCHRITT, wand);
+      if (Math.abs(g.x) >= 1.8) vorbei = true;
+      if (!vorbei) assert(g.z <= -4);
+      assert(Math.hypot(g.jagd!.vx, g.jagd!.vz) <= (g.werte.tempo ?? GEGNER_KI.tempo) + 1e-10);
+    }
+    assert(vorbei && g.schwung === 1, art);
+  }
+});
+
+test('Die Flanke öffnet sich früher. Wolf und Fuchs laufen einen weiteren Bogen als der Keiler', () => {
+  const winkelBeimAnsatz = (art: GegnerArt) => {
+    const { w, g } = platz(art, 6);
+    for (let i = 0; i < 6 / SCHRITT && !g.schwung; i++) simuliere(w, SCHRITT);
+    assert.equal(g.phase, 'vorlauf');
+    return Math.abs(blickAuf(0, 0, g.x, g.z));
+  };
+  const keiler = winkelBeimAnsatz('keiler');
+  for (const art of ['wolf', 'fuchs'] as const) {
+    assert(winkelBeimAnsatz(art) > keiler + Math.PI / 4);
+    const vorne = platz(art), hinten = platz(art);
+    hinten.s.blick = Math.PI;
+    simuliere(vorne.w, SCHRITT); simuliere(hinten.w, SCHRITT);
+    assert.equal(vorne.g.phase, 'bereit');
+    assert.equal(hinten.g.phase, 'vorlauf');
+  }
+});
+
+test('Die Ansage bleibt über alle Arten und Kettenglieder lang genug, Nachdrehen bleibt begrenzt', () => {
+  for (const art of Object.keys(roh.arten) as GegnerArt[]) {
+    const { w, g, s } = platz(art);
+    g.werte = mitFolgeAnsage(g.werte);
+    const schlaege = [g.werte.schlag, ...(g.werte.kette ?? [])];
+    for (const [i, schlag] of schlaege.entries()) {
+      for (let n = 0; n < 8 / SCHRITT && g.schwung <= i; n++) simuliere(w, SCHRITT);
+      assert.equal(g.schwung, i + 1, art);
+      assert.equal(g.schlag, schlag);
+      assert(g.zeit <= SCHRITT);
+      const anfang = g.zeit;
+      let dauer = 0;
+      while (g.phase === 'vorlauf' && dauer < 2) {
+        const blick = g.blick;
+        simuliere(w, SCHRITT);
+        assert(Math.abs(g.blick - blick) <= schlag.nachdrehen * SCHRITT + 1e-10, art);
+        dauer += SCHRITT;
+      }
+      assert.equal(g.phase, 'aktiv', art);
+      assert(Math.abs(anfang + dauer - schlag.vorlauf) <= SCHRITT + 1e-10, art);
+      assert(s.leben > 0);
+    }
+  }
+});
+
+test('Biss ins Leere oder in die Rolle führt zum Absetzen, Treffer zum Nachbiss', () => {
+  for (const art of ['wolf', 'fuchs', 'myzelmolch'] as const) for (const rolle of [false, true]) {
+    const { w, g, s } = platz(art, 1.4);
+    assert(setzeSchlagAn(g));
+    simuliere(w, g.schlag.vorlauf - 0.15);
+    if (rolle) assert(setzeRolleAn(s, 0, 0));
+    else s.z += 4;
+    const ereignisse = simuliere(w, 0.15 + g.schlag.aktiv + SCHRITT);
+    assert.equal(ereignisse.some(e => e.ausgewichen), rolle);
+    assert.equal(g.folge.length, 0);
+    const vorher = g.z;
+    simuliere(w, 0.35);
+    assert(g.z < vorher && g.schwung === 1, art);
+  }
+  const { w, g } = platz('wolf', 1.4);
+  assert(setzeSchlagAn(g));
+  simuliere(w, 1);
+  assert.equal(g.schwung, 2);
+});
+
+test('Ein verletzter Gegner weicht zurück und fasst wieder Mut', () => {
+  for (const art of ['wolf', 'fuchs', 'keiler', 'wegelagerer'] as const) {
+    const { w, g, s } = platz(art);
+    s.blick = Math.PI;
+    g.leben *= 0.5;
+    simuliere(w, 0.3);
+    assert(g.z < -2 && !g.schwung, art);
+    simuliere(w, 5);
+    assert(g.schwung > 0, art);
+  }
+});
+
+test('Wölfe lösen selbst denselben Startplatz auf, stellen von zwei Seiten und wechseln mit Atempause', () => {
+  for (const n of [2, 3]) {
+    const w = baueKampfwelt(0, 0, 0, Array(n).fill('wolf'));
+    w.gegnersinn = true;
+    for (const g of w.gegner) { g.x = 0; g.z = -5; g.blick = Math.PI; }
+    const folge: string[] = [];
+    let zuletzt = -Infinity, zange = false;
+    for (let i = 0; i < 15 / SCHRITT && folge.length < n; i++) {
+      simuliere(w, SCHRITT);
+      const schlagen = w.gegner.filter(g => g.phase !== 'bereit');
+      assert(schlagen.length <= 1);
+      const vorn = schlagen[0];
+      if (!vorn) continue;
+      if (vorn.id !== folge.at(-1)) {
+        assert((i - zuletzt) * SCHRITT >= GEGNER_KI.atempause);
+        folge.push(vorn.id);
+      }
+      zuletzt = i;
+      const peilung = (a: typeof vorn) => blickAuf(w.spielerin.x, w.spielerin.z, a.x, a.z);
+      if (w.gegner.some(a => Math.abs(winkelDiff(peilung(vorn), peilung(a))) > Math.PI / 2)) zange = true;
+    }
+    assert.equal(new Set(folge).size, n);
+    assert(zange);
+  }
+});
+
+test('Menschen sehen weder die vorgewählte Linie noch den Puffer. Sichtbaren Hieb decken und dann kontern', () => {
+  const { w, g, s } = platz('wegelagerer', 1.5);
+  s.linie = 'rechts';
+  s.puffer = { art: 'schwer', rest: 0.3, rx: 0, rz: 0 };
+  s.phase = 'betaeubt'; s.betaeubtFuer = 1;
+  const kontrolle = structuredClone(w);
+  kontrolle.spielerin.puffer = null; kontrolle.spielerin.linie = 'links';
+  simuliere(w, 0.1); simuliere(kontrolle, 0.1);
+  assert.deepEqual(g, kontrolle.gegner[0]);
+  s.phase = 'bereit'; s.puffer = null;
+  assert(setzeSchlagAn(s, WAFFEN.klinge.schwer));
+  simuliere(w, roh.reaktionS - SCHRITT);
+  assert.notEqual(g.deckung, s.schlagLinie);
+  simuliere(w, 3 * SCHRITT);
+  assert.equal(g.deckung, 'rechts');
+  const neu = simuliere(w, 0.36);
+  assert(neu.some(e => e.gedeckt));
+  simuliere(w, 0.2);
+  assert.equal(g.phase, 'vorlauf');
+  assert.equal(s.phase, 'erholung');
+});
+
+test('Zeitaufteilung bleibt deterministisch, Regenten liefern mit beiden Schalterstellungen dieselben Werte', () => {
+  const a = platz('wolf', 6), b = platz('wolf', 6);
+  simuliere(a.w, 4);
+  for (let i = 0; i < 4 * 30; i++) simuliere(b.w, 1 / 30);
+  assert.deepEqual(a.g, b.g);
+  for (const g of GEGNER.filter(g => 'boss' in g)) {
+    const { aus, an } = gegnersinnVergleich(g, 1);
+    assert.deepEqual(aus, an, g.id);
+    assert.equal(aus.n, WAFFENARTEN.length);
+  }
+});
