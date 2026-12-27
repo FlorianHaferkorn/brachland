@@ -8,7 +8,8 @@ import { Vector3 } from 'three';
 import { Auftrag, Kreatur, Region, Revierkarte } from '../src/data/schema.js';
 import { GEGNERBILD } from '../src/figur/gegnerwerte.js';
 import { mitFestenKoerpern, mitFolgeAnsage, mitParadeLohn } from '../src/kampf/kampfbild.js';
-import { PARADE, SCHRITT, SPIELERIN, WAFFEN, puffere, ruesteAus, setzeBlockAn, simuliere } from '../src/kampf/echtzeit.js';
+import { PARADE, SCHRITT, SPIELERIN, WAFFEN, loeseBlock, puffere, ruesteAus, setzeBlockAn, simuliere } from '../src/kampf/echtzeit.js';
+import { tastenVon } from '../src/spieler/eingabe.js';
 import { rollrichtung } from '../src/kampf/freieaktionen.js';
 import { GEGNER_WERTE, baueKampfwelt, wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
 import { kampfbericht } from '../src/kampf/kampfende.js';
@@ -50,6 +51,7 @@ const wild = berichtigeHeimatplaetze(verteileKreaturen(welt, arten,
   hoeheAn, feld.breiteMeter, feld.tiefeMeter), welt, feld);
 const befallen = (id: string) => plan.nachId.has(id);
 const leer = new Set<string>();
+const taste = (a: string) => tastenVon(a)[0].replace(/^Key/, '').replace('ArrowDown', '↓');
 
 test('Nur der Schalter im Œntal ergänzt die Strecke, der reguläre Start bleibt erhalten', () => {
   for (const aus of ['', '?lernbogen=0', '?lernbogen=2']) equal(baueLernbogen(region.id, meter, aus), undefined);
@@ -61,9 +63,11 @@ test('Nur der Schalter im Œntal ergänzt die Strecke, der reguläre Start bleib
   equal(lehrbeginn(region.id, { ...adresse, search: suche + '&absetzen=0,0,0' }, true), undefined);
 });
 
-test('Talweg und Fahrweg bis zum ersten Fuchs bleiben außerhalb der Wildangriffe', () => {
+test('Talweg, Fahrweg bis zum ersten Fuchs und Weiherabzweig bleiben außerhalb der Wildangriffe', () => {
   const weg = welt.wege.find(w => w.quelle?.osmId === 84842711)!;
   const punkte = [meter(WEG.start.ort), ...weg.punkte.slice(3).map(meter)];
+  const { station, zugang, ufer, wende } = daten.weiher;
+  const abzweig = [meter(WEG.stationen.find(s => s.id === station)!.ort), ...zugang, ufer, wende];
   for (const v of wild) {
     if (wildZustand(v.id, flussvater.befall, false) !== 'befallen' ||
         !wildbegegnungsArt(v.kreatur, region.id, true, false, false)) continue;
@@ -71,8 +75,8 @@ test('Talweg und Fahrweg bis zum ersten Fuchs bleiben außerhalb der Wildangriff
     // 10 m Laufziel + 6 s × 0,5 m/s Nachlauf + 4,5 m Begegnung (RegionsSzene, Kreaturen).
     const puffer = 10 + 6 * .5 + 4.5;
     ok(Math.hypot(x, z) > daten.uebungsradiusM + puffer, v.id);
-    for (let i = 1; i < punkte.length; i++) {
-      const [a, b] = punkte[i - 1], dx = punkte[i][0] - a, dz = punkte[i][1] - b;
+    for (const linie of [punkte, abzweig]) for (let i = 1; i < linie.length; i++) {
+      const [a, b] = linie[i - 1], dx = linie[i][0] - a, dz = linie[i][1] - b;
       const t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)));
       ok(Math.hypot(x - a - t * dx, z - b - t * dz) > puffer, v.id);
     }
@@ -163,21 +167,24 @@ test('Leichter Hieb, seitliche Rolle und Block ohne Gegner mit den normalen Kost
   ruesteAus(s, 'klinge');
   s.ausdauerFremd = true;
   const voll = s.ausdauer.wert;
-  const zeichen = () => b.zeichen(b.probe(s), a => a, true);
-  equal(zeichen(), 'angriff_leicht · links + rolle · block');
+  const zeichen = () => b.zeichen(b.probe(s), taste, true);
+  equal(zeichen(), 'J Hieb');
+  equal(b.zeichen(b.probe(s), () => 'RB', true), 'RB Hieb');
+  equal(b.zeichen(b.probe({ x: s.x + daten.uebungsradiusM + 1, z: s.z }), taste, true), '');
+  equal(b.zeichen(b.probe(s, 'fremder-kampf'), taste, true), '');
   puffere(s, 'leicht');
-  b.beobachte(s, simuliere(w, SCHRITT));
-  equal(zeichen(), 'links + rolle · block');
+  b.beobachte(w, simuliere(w, SCHRITT));
+  equal(zeichen(), 'A+K Rolle');
   simuliere(w, s.schlag.vorlauf + s.schlag.aktiv);
   const { x, z } = s;
   puffere(s, 'rolle', ...rollrichtung(s.blick, 0, -1));
-  b.beobachte(s, simuliere(w, SCHRITT));
-  equal(zeichen(), 'block');
+  b.beobachte(w, simuliere(w, SCHRITT));
+  equal(zeichen(), 'U Block');
   simuliere(w, s.werte.rolle.dauer);
   ok(Math.abs(Math.hypot(s.x - x, s.z - z) - SPIELERIN.rolle.strecke) < .001);
   equal(s.ausdauer.wert, voll - WAFFEN.klinge.leicht[0].kosten - b.reserve);
   ok(setzeBlockAn(s));
-  b.beobachte(s, simuliere(w, SCHRITT));
+  b.beobachte(w, simuliere(w, SCHRITT));
   equal(zeichen(), '');
   equal(s.leben, SPIELERIN.lebenMax);
 });
@@ -200,6 +207,53 @@ test('Hahn im Steigrevier, ein Griff ohne Kampf, eine Ladung, keine Doppelbuchun
   equal(reinigeKleintier({ ...LEERER_STAND, ...neu.stand }, tier, region.id, 1), null);
 });
 
+test('Der Hoffuchs wartet auch beim Fehlschlag. Erst ein echter Haltungsbruch führt zum Schnappen', () => {
+  const b = baueLernbogen(region.id, meter, suche)!;
+  const { x, z, id } = b.fuchs;
+  const gruppe = b.kampf(id, befallen, leer)!;
+  const w = baueKampfwelt(x, z + 4.5, 0, gruppe.aufstellung, false, [x, z], false, gruppe.plaetze);
+  const s = w.spielerin, g = w.gegner[0];
+  ruesteAus(s, 'klinge');
+  mitFestenKoerpern(w);
+  const hinweis = () => b.zeichen(b.probe(s, id), taste, true);
+  function schritt() {
+    w.friedlich = b.wartet(w);
+    const treffer = simuliere(w, SCHRITT);
+    b.beobachte(w, treffer);
+    return treffer;
+  }
+  puffere(s, 'schwer');
+  for (let i = 0; i < 5 / SCHRITT; i++) equal(schritt().length, 0);
+  equal(hinweis(), 'W Nähern');
+  equal(g.z, z);
+  s.z = z + 2;
+  schritt();
+  equal(hinweis(), 'I Zweihandhieb');
+  ruesteAus(s, 'axt');
+  schritt();
+  equal(hinweis(), 'J Axthieb');
+  ruesteAus(s, 'klinge');
+  puffere(s, 'schwer');
+  const treffer = [];
+  for (let i = 0; i < 2 / SCHRITT && !treffer.length; i++) treffer.push(...schritt());
+  equal(treffer.length, 1);
+  ok(treffer[0].gebrochen && !treffer[0].toedlich);
+  equal(g.phase, 'betaeubt');
+  equal(g.leben, GEGNER_WERTE.fuchs.lebenMax - WAFFEN.klinge.schwer.schaden);
+  equal(g.leben, 12);
+  equal(s.leben, SPIELERIN.lebenMax);
+  equal(hinweis(), '↓+U Block');
+  s.linie = 'unten';
+  for (let i = 0; i < 3 / SCHRITT && treffer.length < 2; i++) {
+    if (s.phase === 'bereit') ok(setzeBlockAn(s));
+    treffer.push(...schritt());
+  }
+  equal(treffer.length, 2);
+  ok(treffer[1].geblockt);
+  equal(s.leben, SPIELERIN.lebenMax);
+  equal(hinweis(), '');
+});
+
 test('Erstes Schnappen von unten blocken oder spät parieren, ein Fehler bleibt gefährlich', () => {
   const { x, z, id } = plan.fuchs;
   const g = plan.kampf(id, befallen, leer)!;
@@ -209,8 +263,13 @@ test('Erstes Schnappen von unten blocken oder spät parieren, ein Fehler bleibt 
     fuchs.werte = mitParadeLohn(mitFolgeAnsage(fuchs.werte), GEGNERBILD.zeichen.paradeOffen);
     mitFestenKoerpern(w);
     const b = baueLernbogen(region.id, meter, suche)!;
-    const hinweis = () => b.zeichen(b.probe(s, id), a => a, true);
-    equal(hinweis(), 'linie_unten + block');
+    const hinweis = () => b.zeichen(b.probe(s, id), taste, true);
+    // Die Abwehr lässt sich auch unmittelbar wählen.
+    ok(setzeBlockAn(s));
+    equal(b.wartet(w), false);
+    loeseBlock(s);
+    equal(hinweis(), '↓+U Block');
+    equal(b.zeichen(b.probe(s, id), taste, false), 'U Block');
     s.linie = 'unten';
     if (fall === 'block') ok(setzeBlockAn(s));
     const treffer = [];
@@ -220,8 +279,8 @@ test('Erstes Schnappen von unten blocken oder spät parieren, ein Fehler bleibt 
       treffer.push(...simuliere(w, SCHRITT));
     }
     equal(treffer.length, 1);
-    b.beobachte(s, treffer);
-    equal(hinweis(), fall === 'offen' ? 'linie_unten + block' : '');
+    b.beobachte(w, treffer);
+    equal(hinweis(), fall === 'offen' ? '↓+U Block' : '');
     equal(treffer[0].linie, 'unten');
     equal(!!treffer[0].geblockt, fall !== 'offen');
     equal(!!treffer[0].pariert, fall === 'parade');

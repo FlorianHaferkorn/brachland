@@ -88,7 +88,7 @@ test('Nur die bekannten Prüfungen ohne frühere Einführung bleiben übrig', ()
   deepStrictEqual(gefunden, Object.keys(bekannt).sort(), 'Neue oder entfallene Lücke im Lernbogen');
 });
 
-test('?lernbogen=1 gibt fünf Regeln Vorlauf, Haltung und Schwimmen bleiben offen', () => {
+test('?lernbogen=1 gibt allen sieben Regeln Vorlauf', () => {
   // Hier zählen nur Stations-IDs. Die Ortsumrechnung prüft lernbogen-aufstellung.test.ts.
   const plan = baueLernbogen(weg.region, ort => ort, '?lernbogen=1');
   ok(plan);
@@ -99,10 +99,15 @@ test('?lernbogen=1 gibt fünf Regeln Vorlauf, Haltung und Schwimmen bleiben offe
     const orte = weg.stationen.filter(s => plan.vorlauf.get(s.id)?.some(l => l === regel)).map(s => s.id);
     console.log('?lernbogen=1', probe, funde.includes(fall) ? 'offen – ' + bekannt[fall] : 'geschlossen durch ' + orte.join(', '));
   }
-  deepStrictEqual(funde, ['haltung @ steig → tor', 'schwimmen @ was-der-tresen-weiss → fehlt']);
+  deepStrictEqual(funde, []);
+  const ohneWeiher = new Map(plan.vorlauf);
+  ohneWeiher.delete('remise');
+  deepStrictEqual(luecken(weg.stationen, ohneWeiher), ['schwimmen @ was-der-tresen-weiss → fehlt']);
   const ohneHof = new Map(plan.vorlauf);
   ohneHof.delete('hof-am-fahrweg');
-  ok(luecken(weg.stationen, ohneHof).includes('parade @ furt → gleichzeitig'));
+  const ohneAbwehr = luecken(weg.stationen, ohneHof);
+  ok(ohneAbwehr.includes('parade @ furt → gleichzeitig'));
+  ok(ohneAbwehr.includes('haltung @ steig → tor'));
 });
 
 test('Eine frühere Rolle hilft, eine vorgezogene Schlagfolge fällt auf', () => {

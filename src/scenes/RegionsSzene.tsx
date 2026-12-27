@@ -227,7 +227,7 @@ import { TIEFGANG, WELSGROESSE, wehrhoehe, wehrlager } from '../world/wehrlager.
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
-import { STEIGUNG_MAX, wandVoraus } from '../spieler/klettern.js';
+import { STEIGUNG_MAX, TAST_WEITE, wandVoraus } from '../spieler/klettern.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
 import { ARMKNOCHEN, AUFNAHMEN, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
 import { DECKUNGSCLIP, VIDEO_HELD } from '../spieler/videoclips.js';
@@ -290,7 +290,7 @@ import type { Kleidungswerte } from '../spiel/kleidung.js';
 import { neueAusdauer, reicht, verbrauche, schritt as ausdauerSchritt,
          KLETTERN_JE_SEK, SPRUNG_KOSTEN, type Ausdauer as Ausdauerzustand } from '../spieler/ausdauer.js';
 import { REITEN_GEHEN, REITEN_RENNEN, REIT_MAX_GRAD } from '../spiel/reiten.js';
-import { lenkeSprint, istBodensprint, bremseUmkreisen, WATEN_AB, WATEN_TEMPO, WATEN_JE_SEK, SCHWIMMEN_AB, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
+import { lenkeSprint, istBodensprint, bremseUmkreisen, WATEN_AB, WATEN_TEMPO, WATEN_JE_SEK, SCHWIMMEN_AB, SCHWIMMEN_TEMPO, SCHWIMMEN_JE_SEK, GEHEN, RENNEN, SCHWERKRAFT, ABSPRUNG, KLETTERN_TEMPO, BEWEGUNG } from '../spieler/tempo.js';
 import { begrenzeFall, bodenkontakt, fallhoeheAus, fallschaden, gerolltBeiLandung, kaelteLeben, kaelteSchritt, neueKaelte } from '../spieler/bewegung.js';
 import { GLEIT_TEMPO, bremse, gleitSchritt, neuerFall, type Fall } from '../spieler/gleiten.js';
 import { neuerTauchgang, schwimmtempo, tauchgangSchritt, tauchlot, tauchschrittGrenze, tauchstartSchritt, type Tauchlage, type Tauchluft } from '../spieler/tauchen.js';
@@ -4986,14 +4986,6 @@ const SCHRITTLAENGE = 0.9;
 /** Vortrieb in die Wand beim Klettern. Trägt am Ende über die Kante. */
 const KLETTERN_VOR = 0.55;
 /**
- * So weit voraus wird der Boden getastet — für die Steigung UND fürs Klettern.
- *
- * Nicht über den Schritt eines Bildes messen: Bei 4,2 m/s und 60 Bildern sind das
- * 7 cm, und auf 7 cm ist jede Mikrorelief-Beule ein Steilhang. Über 1,4 m mittelt
- * sich das Rauschen heraus und übrig bleibt die Geländeform.
- */
-const TAST_WEITE = 1.4;
-/**
  * Steiler als das geht zu Fuß nicht mehr.
  *
  * **Das ist der Teil, ohne den Klettern folgenlos wäre.** Bis hierher gab es keine
@@ -5020,8 +5012,6 @@ const REIT_STEIGUNG_MAX = Math.tan(REIT_MAX_GRAD * Math.PI / 180);
  * die Schwerkraft ist ausgesetzt, und die Ausdauer läuft — wer sie aufbraucht,
  * treibt langsamer, ertrinkt aber nicht. Ertrinken bestraft Erkundung.
  */
-const SCHWIMMEN_TEMPO = 1.6;
-const SCHWIMMEN_JE_SEK = 9;
 /** Wie tief der Kopf unter dem Wasserspiegel liegt. */
 const SCHWIMM_TIEFGANG = 1.15;
 
@@ -5064,8 +5054,9 @@ type Laufschritt = {
 };
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
-function Spieler({ lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
+function Spieler({ lernbogen, lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
+  lernbogen?: Lernbogen;
   lastKg: number;
   eimer?: Eimeranschluss;
   /** D906: Faktor der Kleidung auf die Erholung der Ausdauer. */
@@ -5551,6 +5542,8 @@ function Spieler({ lastKg, eimer, erholung = 1, feld, treiber, ziel, gier, neigu
     sw.wasser.linie = spiegel - p.y;
     sw.wasser.untergetaucht = t.gang.modus !== 'oberflaeche';
     sw.wasser.schwimmt = schwimmt;
+    lernbogen?.wasserprobe(p, g, imKampf || reitet.current || gleitet || imTauchgang ? undefined
+      : schwimmt ? 'schwimmen' : watet ? 'waten' : amBoden && tiefe === 0 ? 'land' : 'uebergang');
     sw.haende.tat = klettert.current ? 'klettern' : schwimmt ? 'schwimmen' : gleitet ? 'gleiten' : reitet.current ? 'reiten' : null;
     kampfbewegung.boden = !inLuft && !abgesprungen && !schwimmt && !sw.wasser.untergetaucht
       && !klettert.current && !gleitet && !reitet.current && bodenkontakt(p.y, boden, steigen.current);
@@ -7417,7 +7410,7 @@ export interface RegionsSzeneProps {
   regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
   wildtierOrt?: readonly [number, number];
   wildplaetze?: readonly { id: string; x: number; z: number }[];
-  beobachteProbe?: Lernbogen['beobachte'];
+  lernbogen?: Lernbogen;
   /** Begegnung in der Welt (D175): Ausgang melden statt neu aufstellen; seit D417 mit Bericht je Gegner. */
   kampfEnde?: (sieg: boolean, bericht: Kampfbericht) => void;
   kampfAbschluss?: Kampfabschluss;
@@ -7448,7 +7441,7 @@ export function RegionsSzene({
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, beobachteProbe, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
@@ -7921,7 +7914,7 @@ export function RegionsSzene({
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
       <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
-      <Spieler lastKg={lastKg} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
+      <Spieler lernbogen={lernbogen} lastKg={lastKg} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
@@ -7931,7 +7924,7 @@ export function RegionsSzene({
       {kampfplatz ? (
         // Unter `Suspense`: Der Keiler lädt sein Modell. Ohne Grenze hielte das die ganze Szene an.
         <Suspense fallback={null}>
-          <Kampfplatz wildplaetze={wildplaetze} beobachteProbe={beobachteProbe} ziel={ref} gier={gier} feld={feld} kollision={kollision}
+          <Kampfplatz wildplaetze={wildplaetze} lernbogen={lernbogen} ziel={ref} gier={gier} feld={feld} kollision={kollision}
                       ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
                       waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
                       zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} regent={regentengegner} kleidung={kleidung} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
@@ -7940,7 +7933,7 @@ export function RegionsSzene({
                       key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
         </Suspense>
       ) : (
-        <FreieSpieleraktionen beobachteProbe={beobachteProbe} lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
+        <FreieSpieleraktionen lernbogen={lernbogen} lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
           ausdauer={kraft} gesperrt={kampfSperre} figur={kampfFigur} waffenwahl={waffenwahl} waffeWeg={eimer?.waffeWeg} rollenzustand={rollenzustand}
           waffenStufen={waffenStufen} richtung={kampfRichtung}
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden

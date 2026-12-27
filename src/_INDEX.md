@@ -99,7 +99,7 @@ owns: *.ts, *.tsx
 | `ui/ortsEingabe.ts` | D606 · Ortsfenster mit Tastatur und Controller öffnen, bedienen und den Fokus zurückgeben. |
 | `ui/eingabeart.ts` | D831 · Zuletzt benutztes Gerät; Kampfhinweise in Pad- oder Tastaturnamen. |
 | `ui/schrift.ts` | D830 · Schaltet die Schriftprobe `?schrift=linie` ein. |
-| `spiel/lernbogen.ts` | D1544–D1546 · Vorübungen und Gegner an den Stationen, feste Plätze je Tier, ausgeführte Aktionen für die schlanke Anzeige. Nur im Œntal mit `?lernbogen=1`. |
+| `spiel/lernbogen.ts` | D1544–D1546 · Vorübungen und Gegner an den Stationen, feste Plätze je Tier, ausgeführte Aktionen für die schlanke Anzeige. D1553–D1555 ergänzen den wartenden Hoffuchs, die Führung zum Weiher und einzelne Übungshinweise. Nur im Œntal mit `?lernbogen=1`. |
 | `spiel/lehrstrecke.ts` | D604 · Start am Talweg und erster Satz der Magd aus den geprüften Streckendaten. |
 | `spiel/fahlmoos-einstieg.ts` | D611 · Weg zum Torfstadel nach bestätigter Ankunft. |
 | `spiel/fahlmoos-heilweg.ts` | D613 · Hinterauer und Gelege, alter Siegschlüssel bei der Abholung. |

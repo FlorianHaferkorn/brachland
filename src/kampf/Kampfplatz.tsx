@@ -461,7 +461,7 @@ type PlatzProps = {
   /** Aktuelle Position des einzelnen freilaufenden Tieres beim Übergang in den Kampf. */
   wildtierOrt?: readonly [number, number];
   wildplaetze?: readonly { id: string; x: number; z: number }[];
-  beobachteProbe?: Lernbogen['beobachte'];
+  lernbogen?: Lernbogen;
   marionette?: boolean;
   /** D898: Der erste Gegner ist ein Verhärteter mit diesen Faktoren. */
   verhaertet?: Pick<Verhaerteter, 'leben' | 'schaden'>;
@@ -505,7 +505,7 @@ type FreieEingabe = () => { vor: number; seit: number; rennen: boolean } | null;
 
 /** Gleiche Spieleraktionen ohne Aufstellung, Ziel, Marke oder Abschluss. */
 export function FreieSpieleraktionen(props: Pick<PlatzProps,
-  'beobachteProbe' | 'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'waffeWeg' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
+  'lernbogen' | 'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'waffeWeg' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
   & { freieEingabe: FreieEingabe }) {
   return <KampfplatzKern {...props} aufstellung={KEINE_GEGNER} leiber={KEINE_LEIBER} rigs={KEINE_RIGS} />;
 }
@@ -782,7 +782,7 @@ const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
 const fuelle = (f: { schlucke: number; staerke: number; nachheilung?: { anteil: number; dauerS: number; schlucke: number } }) =>
   ({ ...neueFlasche(f.schlucke, f.staerke), ...(f.nachheilung ? { nachheilung: { ...f.nachheilung, offen: 0 } } : {}) });
 
-function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, wildplaetze, beobachteProbe, marionette, verhaertet, regent, kleidung, leiber, rigs, onEnde, abschluss,
+function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, wildplaetze, lernbogen, marionette, verhaertet, regent, kleidung, leiber, rigs, onEnde, abschluss,
   rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, flasche, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
@@ -1308,8 +1308,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         if (e.art === 'phase') melde(`${regent.daten.name} ${regent.daten.phasen[e.phase].verhalten}`);
         else if (rl.laufend?.daten.nurImWasser) melde(`${regent.name(e.move)}: raus aus dem Wasser`);
       }
-    } else if (los.current) ereignisse = simuliere(w, dt, schiebe);
-    beobachteProbe?.(s, ereignisse);
+    } else if (los.current) {
+      if (lernbogen && wildplaetze?.[0]?.id === lernbogen.fuchs.id) w.friedlich = GALERIE || lernbogen.wartet(w);
+      ereignisse = simuliere(w, dt, schiebe);
+    }
+    lernbogen?.beobachte(w, ereignisse);
     if (!warRolle && s.phase === 'rolle') rollen?.verbrauche(rollendruck.current);
     // Was die Schläge und Rollen gekostet haben, geht in die gemeinsame Kasse. Nur das — erholen
     // lässt sie `Spieler` (`ausdauerFremd`).

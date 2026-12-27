@@ -80,7 +80,7 @@ export function SchlankeAnzeige({ ausdauer, kampf, weltleben, lernhilfe, childre
 
   return (
     <section ref={huelle} aria-label="Zustand der Spielfigur" className="schlankwerte">
-      {lernhilfe && <span hidden ref={tasten} />}
+      {lernhilfe && <span hidden ref={tasten} className="schlankwerte-uebung" aria-live="polite" />}
       <div ref={leben} role="meter" aria-label="Leben" aria-valuemin={0} aria-valuemax={100} className="schlankwerte-leben"><i /><b /></div>
       <div ref={kraft} role="meter" aria-label="Ausdauer" aria-valuemin={0} aria-valuemax={100} className="schlankwerte-kraft"><i /><b />
         {lernhilfe && <span hidden ref={kerbe} style={{ width: 1, top: -2, bottom: -2, background: 'currentColor' }} />}

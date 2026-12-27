@@ -985,9 +985,21 @@ export type Strecke = z.infer<typeof Strecke>;
 
 /** D1544: Ergänzungen zum Weg, keine zweite Liste der Kampfgegner. Abstände in Metern. */
 const Voruebung = z.object({ station: z.string().min(1), voruebungen: z.array(Lektion).nonempty() }).strict();
+const WegpunktM = z.tuple([z.number(), z.number()]);
+const Uebungswort = z.string().regex(/^[A-Za-zÄÖÜäöüß]+$/);
 export const LernbogenDaten = z.object({
   talweg: Voruebung,
   hof: Voruebung,
+  // Weltmeter X/Z im Œntal, wie beim Absetzen. Schwimmen ist keine Pflichtlektion der Grundstrecke.
+  weiher: z.object({
+    station: z.string().min(1), zugang: z.array(WegpunktM).nonempty(), ufer: WegpunktM, wende: WegpunktM,
+    zielradiusM: z.number().positive(), wegbreiteM: z.number().positive(),
+    drehenAbGrad: z.number().positive().lt(90), geradeAbGrad: z.number().positive(),
+  }).strict().refine(w => w.geradeAbGrad < w.drehenAbGrad, 'Beim Drehen braucht der Hinweis zwei getrennte Grenzen'),
+  woerter: z.object({
+    hieb: Uebungswort, rolle: Uebungswort, block: Uebungswort, naehern: Uebungswort,
+    weiher: Uebungswort, drehen: Uebungswort, waten: Uebungswort, schwimmen: Uebungswort, ausstieg: Uebungswort,
+  }).strict(),
   ohneAuftrag: z.array(z.string().min(1)),
   kleintier: z.object({ kreatur: z.string().min(1), vorlaufM: z.number().positive() }).strict(),
   stufe: z.number().int().min(1).max(40),

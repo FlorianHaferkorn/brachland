@@ -244,6 +244,10 @@ function mutationVon(v: Vorkommen): number {
 const REGENT_PHASE = Number(new URLSearchParams(location.search).get('regent')) || 0;
 /** D906: Kleidung tauscht nur, wer sie auch tragen kann (`?kleidung=1`), und nur Stücke mit Wirkung. */
 const istOhneWirkung = (g: string) => GEGENSTAENDE.get(g)?.wirkung.art === 'zeug' && !(KLEIDUNG_AN && istTragbar(g, GEGENSTAENDE));
+const LERNSTICK: Record<string, string> = {
+  links: 'LS ←', rechts: 'LS →', vor: 'LS ↑', zurueck: 'LS ↓',
+  drehen_links: 'RS ←', drehen_rechts: 'RS →', linie_unten: 'RS ↓',
+};
 const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht', 'regent'].some(k => ORTSPARAMETER.has(k));
 /** `?waffenstufe=3`: beide Waffen auf dieser Stufe (Messlauf, D178). */
 const WAFFENSTUFE_PROBE = (() => { const w = new URLSearchParams(location.search).get('waffenstufe'); return w === null ? undefined : { klinge: Number(w), axt: Number(w), speer: Number(w) }; })();
@@ -2297,7 +2301,7 @@ function App() {
         kampfplatz={KAMPFPLATZ || !!weltKampf}
         kampfAufstellung={weltKampf?.aufstellung ?? KAMPF_AUFSTELLUNG}
         wildtierOrt={weltKampf?.wildtierOrt} wildplaetze={weltKampf?.wildplaetze}
-        beobachteProbe={!weltKampf || weltKampf.id === lernbogen?.fuchs.id ? lernbogen?.beobachte : undefined}
+        lernbogen={!KAMPFPLATZ && (!weltKampf || weltKampf.id === lernbogen?.fuchs.id) ? lernbogen : undefined}
         kampfStand={kampfStand} weltleben={weltleben} lebensvorrat={KAMPFPLATZ ? undefined : lebensvorrat}
         kampfAbschluss={weltKampf?.abschluss}
         regentenkampf={regentenkampf}
@@ -2395,10 +2399,10 @@ function App() {
                 if (!lage || kleintierangebot) return;
                 if (lage === 'hof' && (verbraucht.has(lernbogen.fuchs.id) || !istBefallen(lernbogen.fuchs.id))) return;
                 const taste = (a: string) => {
-                  if (pad) return a === 'links' ? 'LS ←' : a === 'linie_unten' ? 'RS ↓' : padTaste(a);
+                  if (pad) return LERNSTICK[a] ?? padTaste(a);
                   return tastenVon(a)[0]?.replace(/^Key/, '').replace('ArrowDown', '↓') ?? '';
                 };
-                return lernbogen.zeichen(lage, taste, stand.richtungskampf !== false);
+                return lernbogen.zeichen(lage, taste, stand.richtungskampf !== false && ORTSPARAMETER.get('richtung') !== '0');
               },
             } : undefined}>
             {FLASCHE_AN && !KAMPFPLATZ && <Sudflasche inhalt={flascheninhalt(stand)} taste={menueWeltFrei || weltKampf ? tastenVon('trinken')[0]?.replace(/^Key/, '') : undefined}

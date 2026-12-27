@@ -976,7 +976,7 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   const kleintiere = Kleintiere.parse(JSON.parse(readFileSync('content/kleintiere.json', 'utf8')));
   const lernbogen = LernbogenDaten.parse(JSON.parse(readFileSync('content/strecken/weg-nach-brannburg/lernbogen.json', 'utf8')));
   const lehrweg = strecken.find(s => s.id === 'weg-nach-brannburg') as Strecke | undefined;
-  for (const id of [lernbogen.talweg.station, lernbogen.hof.station, ...lernbogen.ohneAuftrag]) {
+  for (const id of [lernbogen.talweg.station, lernbogen.hof.station, lernbogen.weiher.station, ...lernbogen.ohneAuftrag]) {
     if (!lehrweg?.stationen.some(s => s.id === id)) meldeL(`lernbogen.json: Station '${id}' fehlt`);
   }
   if (!kleintiere.arten.includes(lernbogen.kleintier.kreatur)) meldeL('lernbogen.json: Der erste Griff braucht ein Kleintier');
