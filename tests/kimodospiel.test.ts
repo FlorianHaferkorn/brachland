@@ -762,7 +762,7 @@ function sprintreihe(tempo: number) {
       for (const x of [werte.tief,werte.filmTief]) pruefe(x,132,145,'Knie Stand');
       pruefe(vor,70,85,'Oberschenkel');
       pruefe(werte.arm,95,125,'Armschwung im Filmfenster');
-      pruefe(hand,-.1,.05,'Handgelenk zu Kopfansatz in m');
+      pruefe(hand,-.22,-.12,'Handgelenk zu Kopfansatz in m'); // Kinnhöhe, höher riss der Umhang unter der Achsel auf
       assert.ok(elle[arm.indexOf(Math.min(...arm))]-elle[arm.indexOf(Math.max(...arm))]>30);
       const mitte = mittel(arm);
       assert.ok(mittel(arm.map((x,i)=>(x-mitte)*b[i].vor))<0,'Arm gegen Bein');
@@ -806,7 +806,7 @@ function sprintreihe(tempo: number) {
     pruefe(hub,3.5,5.5,'Hub in cm'); pruefe(kipp,8,12,'Hüfte'); pruefe(brust,5,9,'Brust');
     pruefe(oben.vor,8,17,'Vorlage'); pruefe(oben.verwindung,20,35,'Verwringung');
     pruefe(verwindung,20,35,'Verwringung im Filmfenster');
-    for (const x of [oben.armL,oben.armR]) pruefe(x,95,125,'Oberarm');
+    for (const x of [oben.armL,oben.armR]) pruefe(x,78,105,'Oberarm gegen den Rumpf'); // im Filmfenster gegen die Welt 95 bis 125, siehe oben
   }
   return [schritt*tempo,oben.verwindung,oben.vor,oben.armL,oben.armR,l.vor,r.vor,mittel([l.tief,r.tief])];
 }
