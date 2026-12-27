@@ -1,5 +1,6 @@
 /** D1621. Die Hauskachel liefert ganze Baugruppen, gezeichnet in Instanzpuffern. */
 import dorf from '../../content/dorfheute.json';
+import { dorfmessAus } from '../world/dorfheute.js';
 import { baueBlockhaut } from './Dorfblock.js';
 import { TERRAIN_SICHT } from './sichtweiten.js';
 import { blendeFerne, hofauswahl, pfannensatz } from './Dorfpfannen.js';
@@ -106,7 +107,7 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0]) {
     // Die Pfannen haben zusätzlich eine Sichtweite je Instanz. Ihren
     // Anker nur beim Neuaufbau nachführen (38 m Vorrat, bei 34 m ausgeblendet).
     s.ort.copy(camera.position);
-    pfannen.setze(nah.filter(g=>!g.block),s.ort,imHof);
+    pfannen.setze(dorfmessAus('dach') ? [] : nah.filter(g=>!g.block),s.ort,imHof);
     if(gleich && imHof) return sichte(camera);
     zuletzt=nah;
     hof=imHof;

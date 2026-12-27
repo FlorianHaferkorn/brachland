@@ -116,6 +116,10 @@ export const DORFBODEN_SCAN = DORFBODEN_AN ? /* glsl */ `
       dorfTon = mix(dorfTon,ton,scanWechsel);
       dorfRelief = mix(dorfRelief,relief,scanWechsel);
     }
+    // Vordergrund ort-0 (Leitung): 29/36/17 auf 41/40/21 in sRGB.
+    // Nur einen Teil des linearen Farbgewinns auf den Scan legen,
+    // da auch die nun beidseitig beleuchteten Halme beitragen.
+    dorfTon.rgb *= vec3(1.60,1.16,1.23);
     sWiese.a = mix(sWiese.a,dorfTon.a,dorfAnteil);
   }
 ` : '';

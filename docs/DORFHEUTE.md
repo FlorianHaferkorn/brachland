@@ -4,6 +4,46 @@ shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof und Wohnblock
 
+## Spielrunde 12 · Putz, Gras und fünf Gegenläufe
+
+Stand 27.12.2026. Grundlage sind [Flos Zielbild](bilder/zielbild/d1621-dorf.png), die Aufnahmen unter `.cache/bilder/dorf/r11/` und die Messwerte der Leitung. „Behoben“ gilt für den geprüften Code und die Geometrie. Die Leitung prüft Bildwirkung, Bewegung und Kosten am [gleichen Ort](#im-spiel-prüfen).
+
+| Punkt | Stand | Ursache und Änderung |
+|---|---|---|
+| 1 · Wandfarbe | Behoben | Die beiden Schattenproben im Spiel ergaben im Mittel sRGB 121/122/123,5 gegenüber 123,5/109/92 im Ziel. Der [Oberputz](../src/scenes/Putzrelief.ts) von 1684 und 1709 erhält den Quotienten nach Linearisierung bei gleichem Helligkeitswert Y. Flecken und Körnung bleiben erhalten. Warmgrauer Unterputz als Setzung. [Materialprobe](../tests/musterlicht.test.ts) mit Y = 0,6533 gegenüber 0,6482 in Runde 11 für das Prüffeld der Rückstrahlung. |
+| 2 · Abplatzung | Behoben | Die Suche folgte kurzen Höhensprüngen, zwei breite Randzonen zeichneten die Kontur nach. Der [Schnitt](../src/world/putzbruch.ts) bevorzugt zusammenhängende Bögen und reicht von der Traufe bis auf 20 cm an die linke Torecke. Eine Schattenkante, maximal 11 mm Randbreite und zwei haftende Schollen in Putzfarbe je Ausbruch. Das sandige Korn hat als Setzung 62 cm Kachelbreite. |
+| 3 · Senkrechte Linien | Behoben | Die Fuge in `worn_plaster_wall` um Spalte 710 von 1024 wiederholte sich auf der Wand. Der andere Scan übernimmt dort weich Farbe, Normale und Materialwerte. Die Geometrie verwendet dieselbe Maske für die Höhe. |
+| 4 · Gras | Teilweise | 8 von 10 Normalen des nahen Bermuda-Netzes zeigen nach unten. Die beidseitige Beleuchtung orientiert sich jetzt an der oberen Hülle des Grasstocks. Ob damit alle Sicheln verschwinden, bleibt offen. Boden und Halme teilen sich die Farbkorrektur für 29/36/17 auf 41/40/21. Die [Feldprobe](../tests/dorfwiese.test.ts) zählt 6.620 schmalere kurze Gräser von 5–12 cm, 670 Kräuter und 242 höhere Horste. Am Hallensockel kommen 220 mögliche Wuchsstellen mit eigener Saat hinzu. |
+| 5 · Schutt und Ranken | Behoben | Helle flache Stücke lagen über die Torbreite verteilt. Geschlossene vier- bis sechseckige Brocken liegen jetzt gehäuft vor der Rampe, halb im Boden. Die dunklen spitzen Blätter an Halle und Block erhalten rundere Spreiten, mittleres Grün und [Streulicht](../src/scenes/Dorflaub.ts). |
+| 6 · Kosten | Teilweise | Lange Strahlsuche, gleichzeitig gezeichnete Grasstufen und doppelte Kartenabrufe waren mögliche Kostentreiber. Kein zusätzlicher Schattenpass der Scanwiese gefunden. Der größte Beitrag und die Einhaltung der Grenzen sind offen. |
+
+**Physikalische Näherungen.** Der [Schutttest](../tests/putzbruch.test.ts) prüft Volumen und Bodenkontakt. Für zusammengebackene Stücke sind mittig 12–18 mm Dicke gesetzt, für Feinmaterial 3 mm. Wie bisher bleiben 6,5 % des gelösten Volumens vor Ort. Die Verteilung nach Räumen und Verwitterung ersetzt eine Fall- und Transportrechnung. Die Blattbeleuchtung nähert die Streuung an dünnem Gewebe an. Für Ranken stammen 30 % des diffusen Himmelslichts von der Gegenseite. Die direkte Sonne und ihre Schatten bleiben erhalten. Einzelne Grashalme empfangen Schatten und werfen aus Kostengründen keine eigenen in die Schattenkarte.
+
+### Gegenläufe für die Leitung
+
+Die Leitung meldet für Runde 11 am Dorfplatz ohne Dorf 10,7/10,8 ms Median, 11,8/12,0 ms p95, 349 Aufrufe und 2,11 Mio. Dreiecke. Mit Dorf waren es 16,0/16,1 ms, 16,8/17,4 ms, 431 Aufrufe und 2,91 Mio. Dreiecke. Der Median lag um 5,3 ms höher. Die Grenzen für Runde 12 sind +2,5 ms, 20 ms p95 und 3 Mio. Dreiecke.
+
+[Ort-0](http://127.0.0.1:4200/?region=oental&absetzen=696.3,-656.8,0&zeit=.4&dorfheute=1) jeweils neu laden. Erst ohne Dorf, dann mit Dorf und anschließend je einen Zusatz messen. Ohne `dorfheute=1` ist `dorfmess` wirkungslos. Die Differenzen können sich überschneiden.
+
+| Zusatz | Entfällt im Gegenlauf | Bleibt erhalten |
+|---|---|---|
+| `&dorfmess=gras` | Hofscan am Boden, zusätzliche Gräser und Streu, Wiesensaum am Block | Grundwiese |
+| `&dorfmess=putzpom` | Parallaxe und Selbstschatten des Dorfputzes | Farb- und Normalenkarten, echte Ausbrüche, Bodenrelief |
+| `&dorfmess=ranken` | Dorfkletterpflanzen samt zugehöriger Kontaktverdunklung am Block | Sträucher und Lage der Putzschäden |
+| `&dorfmess=dach` | Hallendachaufbau samt Solar und Rinne, instanzierte Dorfpfannen | Geschlossene Schalung und Blockdach |
+| `&dorfmess=block` | Sonderausbau von 1709 | Geschlossene Standardhülle und Wiesensaum |
+
+Am gemischten Oberputz liegen die rechnerischen Obergrenzen für Materialzugriffe je Bildpunkt bei 6 Grundproben, 2 × 20 Höhenproben und 2 × 4 Sonnenproben, zusammen 54 gegenüber 74 in Runde 11. Die Strahlsuche läuft von 5 bis 8 m aus, der Selbstschatten von 3,5 bis 5 m. Ab 8 m bleiben höchstens sechs Grundproben, im Kern der ausgeblendeten Fuge drei. Die Rechnung umfasst weder Beleuchtung der Szene noch weitere Blockeffekte. Die übrigen markierten Dorfhäuser und der gescannte Hofboden begrenzen ihre Parallaxe ebenfalls auf 8 m.
+
+Die Grasnetze wechseln von 6 bis 8 m auf eine leichtere Stufe und gehen von 9 bis 12 m an die Wiesenringe über. Drei Materialproben in der Nähe und eine in der leichten Stufe. Die statische Nahstufe vor Sichtauswahl umfasst 96.336 Dreiecke einschließlich Streu, die leichte 53.841 ohne Streu. Die Hallenprobe zählt einschließlich Schattenhülle 246.551 / 145.484 / 119.368 Dreiecke bei 56 / 32 / 29 Netzen, die Blockprobe 51.542 Dreiecke ohne Wiesensaum. Die Kosten des Gesamtbilds ergeben sich erst im Spiel.
+
+**Geänderte Dateien in Runde 12**
+
+- `content/dorfheute.json`, `src/data/schema.ts` und `src/_INDEX.md`.
+- Unter `src/scenes/` die Dateien `Blockputz.ts`, `Dorfblock.ts`, `Dorfgras.ts`, `Dorflaub.ts`, `Dorfteile.tsx`, `Musterdach.ts`, `Mustergarten.ts`, `Musterstufen.ts`, `Musterwand.ts` und `Putzrelief.ts`.
+- Unter `src/world/` die Dateien `bodenpom.ts`, `dorfboden.ts`, `dorfheute.ts`, `dorfwiese.ts`, `dorfwuchs.ts`, `grasteppich.ts`, `hausmaterial.ts`, `hauspom.ts`, `putzbruch.ts` und `terrain.ts`.
+- Unter `tests/` das Register und die Testdateien zu dorfboden, dorfheute, dorfmuster, dorfwiese, hauspom, hausspar, musterhaus, musterlicht und putzbruch. Unter `docs/` dieser Bericht und der Eintrag D1635 in `_INDEX.md`.
+
 ## Spielrunde 11 · Aufnahmen von Putz und Wiese
 
 Am 27.12.2026 für das Œntal mit `dorfheute=1`, Vorgabe aus. [Ort und Nahkameras](#im-spiel-prüfen) wie in Runde 10. Der Vergleich beruht auf Flos [Zielbild](bilder/zielbild/d1621-dorf.png), den gelieferten Bildern aus Runde 10 und der Lupe aus Runde 9. Die Einstufung „behoben“ bezieht sich auf den geprüften Aufbau. Bildwirkung, Bewegung und Bildzeiten der neuen Fassung prüft die Leitung.

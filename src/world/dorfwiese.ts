@@ -2,13 +2,13 @@
  * Abstände und Bewuchsstärken sind Setzungen für die Darstellung. */
 import dorf from '../../content/dorfheute.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
-import { DORFHEUTE_AN } from './dorfheute.js';
+import { DORFHEUTE_AN, dorfmessAus } from './dorfheute.js';
 import { BERGWIESE_AN, GRASFERN_AN, GRASFLUSS_AN } from './echt.js';
 import type { Krautstandort } from './hofkraut.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 import { WINDRICHTUNG, WIESENARTEN, wuchszug, type Wiesenart } from './bergwiese.js';
 
-export const DORFWIESE_AN = DORFHEUTE_AN && BERGWIESE_AN && AKTIVE_REGION === 'oental';
+export const DORFWIESE_AN = DORFHEUTE_AN && !dorfmessAus('gras') && BERGWIESE_AN && AKTIVE_REGION === 'oental';
 const { mitte, radienM, halmM, torweg, saumbreiteM } = dorf.muster.wiese;
 const klemme = (t: number) => Math.min(1, Math.max(0, t));
 function weich(t: number) {
@@ -124,18 +124,20 @@ export const DORFWIESEN_RAND_GLSL = DORFWIESE_AN ? `
   float werkstatt = 1. - smoothstep(.44, 1., dot(hofOrt, hofOrt));
   vDorfwiese = max(werkstatt, 1. - smoothstep(.44, 1., dot(blockOrt, blockOrt)));` : '';
 
-// Hinter dem leichten Netz übernehmen die vorhandenen Wiesenringe.
-// Beim Abschalten beider Fernverfahren übernimmt der Mittelring früher.
+// Schon bei 12 m tragen die vorhandenen Wiesenringe die Narbe allein.
+// Die kurzen Halme der Ringe behalten ihren bisherigen Übergang zum
+// hohen Bestand. Sonst schießt dieser beim Netzwechsel auf 50 cm hoch.
 const scan = dorf.muster.wiese.scan;
-export const SCAN_AUSLAUF = GRASFLUSS_AN || GRASFERN_AN ? scan.auslaufM : [14,17];
+export const SCAN_AUSLAUF = scan.auslaufM;
+const kartenAuslauf = GRASFLUSS_AN || GRASFERN_AN ? [15,21] : [14,17];
 export const HOFNARBE_GLSL = DORFWIESE_AN ? `
-  float narbeHof = werkstatt * (1. - smoothstep(${SCAN_AUSLAUF.map(n=>n.toFixed(2)).join(',')}, distance(vec3(ort.x,boden.r,ort.y), cameraPosition)));
+  float narbeHof = werkstatt * (1. - smoothstep(${kartenAuslauf.map(n=>n.toFixed(2)).join(',')}, distance(vec3(ort.x,boden.r,ort.y), cameraPosition)));
   if (narbeHof > 0.) {
     // Schlanke grüne Triebe zwischen den Scans. Die alten breiten,
     // niedrig gezogenen Karten lagen wie Stängel auf dem Boden.
     float kurz = mix(${dorf.muster.wiese.kurzhalmM.join(',')}, .34*h4 + .66*h5);
     hoehe = mix(hoehe, kurz * da * freiesUfer, narbeHof);
-    breite = mix(breite, kurz * (.55 + .17*h2) * da * freiesUfer, narbeHof);
+    breite = mix(breite, kurz * (.40 + .12*h2) * da * freiesUfer, narbeHof);
   }` : '';
 
 /** Getrennte Raster für die geschlossene Narbe und die Artengruppen.
@@ -152,7 +154,7 @@ export function scanwiese(ort: Krautstandort, zellen = hofnarbe(ort)) {
     const hoehe = art==='loewenzahn' ? .04*mass :
       hoch || !gras ? von + (bis-von)*w() :
       Math.max(von+.012, Math.min(bis-.006,(.085+.018*w()) * mass));
-    const stroh = gras ? .12*w() + .55*lagergras(x,z,1)*w() : .05*w();
+    const stroh = gras ? .27*w() + .63*lagergras(x,z,1)*w() : .05*w();
     bestand.push({x,y:ort.hoehe(x,z),z,art,hoch,mass,hoehe,stroh,
       dreh:w()*Math.PI*2,neigung:(w()-.5)*(gras?.30:.12)});
   }

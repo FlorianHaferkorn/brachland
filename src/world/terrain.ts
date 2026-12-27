@@ -2,7 +2,7 @@ import { hebungAmHaussitz, trockenerHausrand, ueberdeckung } from './haussitz.js
 import { baueKollision } from '../spieler/kollision.js';
 import { baueWasserfeld } from './wasserfeld.js';
 import dorf from '../../content/dorfheute.json';
-import { aufgegebenerBlock, bauzeit, dorfstufe, DORFHEUTE_AN } from './dorfheute.js';
+import { aufgegebenerBlock, bauzeit, dorfstufe, dorfmessAus, DORFHEUTE_AN } from './dorfheute.js';
 import { blockgruen, dorfRanke, dorfGehoelz } from './dorfwuchs.js';
 import { halbrinne, type Deckfeld } from './dorfdeckung.js';
 import { blockdach, blockwand, blocklaibung, haustuer, bankkontakt, werklicht, sturzriss, fluegelfenster, fensterbruch, innenraum, sektionaltor, betonbalkon } from './dorfwand.js';
@@ -961,14 +961,16 @@ export function baueGebaeude(
     const modern = stil && zeit !== 'hof' ? stil : undefined;
     if (stil) WAND.set(stil.putz).multiplyScalar(.89 + .18 * glutHash(mx0, 42.6, mz0));
     const musterblock = !!modern && heute && istMilbingerRegion(welt) && welt.gebaeude[dorf.muster.block]?.punkte === g.punkte;
-    const block: Blockhaut | undefined = musterblock && aufnahme?.blockputz && aufnahme.gruppen
+    // Messlauf ohne Blockdetails. Die Außenhaut bleibt dann im normalen Hausnetz.
+    const ohneBlock = musterblock && dorfmessAus('block');
+    const block: Blockhaut | undefined = musterblock && !ohneBlock && aufnahme?.blockputz && aufnahme.gruppen
       ? { position:[], uv:[], nass:[], ranken:[], straeucher:[], boden:nahboden??terrain.hoeheAn } : undefined;
     if (musterblock) WAND.set('#918575');
     // Nur die drei Putzbauten hinter der Zufahrt. Amtliche Steckbriefe haben Vorrang.
     if (stil && istMilbingerRegion(welt) && dorf.muster.altputz.haeuser.some(i=>welt.gebaeude[i]?.punkte===g.punkte))
       WAND.set(dorf.muster.altputz.ton).multiplyScalar(.92+.12*glutHash(mx0,42.6,mz0));
     const fensterton = modern ? new THREE.Color(musterblock ? '#786854' : modern.rahmen) : undefined;
-    const teile: Dorfteil[] | undefined = heute && aufnahme?.gruppen ? [] : undefined;
+    const teile: Dorfteil[] | undefined = heute && !ohneBlock && aufnahme?.gruppen ? [] : undefined;
     const deckung: Deckfeld[] | undefined = teile ? [] : undefined;
     if (teile) aufnahme?.gruppen?.push({ x: mx0, z: mz0, radius: Math.hypot(breite,tiefe)/2, teile, deckung, block });
     let wohnblock=false;

@@ -250,11 +250,12 @@ try {
     anzahl.set(rolle,(anzahl.get(rolle)??0)+1);
     assert.ok(new Vector3().fromBufferAttribute(g.attributes.normal,i).lengthSq()>.99);
     if(rolle===5 || rolle===6) {
-      // Die zweite Fläche jedes Prismas ist das untere Auflager.
-      if((anzahl.get(rolle)!-1)%8===1) for(let j=i;j<i+3;j++) {
+      // Jeder Sektor hat eine Oberseite, ein Auflager und zwei Seitenflächen.
+      if((anzahl.get(rolle)!-1)%4===1) for(let j=i;j<i+3;j++) {
         const {x,y,z}=new Vector3().fromBufferAttribute(g.attributes.position,j);
         const tiefe=spiel.boden.oberflaeche!(x,z)-y;
-        assert.ok(tiefe>=0 && tiefe<.001,'Schutt am Block');
+        const halb=(g.attributes.position.getY(i-3+[0,2,1][j-i])-y)*.5;
+        assert.ok(tiefe>0 && halb<=.00901 && Math.abs(halb-tiefe)<.0001,'Schutt am Block halb eingesunken');
       }
     }
   }

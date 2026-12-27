@@ -103,7 +103,11 @@ export const BODEN_POM_GLSL = /* glsl */ `
     float pomGewicht = (1.0 - smoothstep(${f(BODEN_POM.nahVoll)}, ${f(BODEN_POM.nahEnde)}, pomAbstand))
                      * smoothstep(${f(BODEN_POM.flachAus)}, ${f(BODEN_POM.flachVoll)}, pomBlick.y)
                      * smoothstep(${f(BODEN_POM.hangAus)}, ${f(BODEN_POM.hangVoll)}, vWeltNormal.y);
-    if (pomGewicht > 0.01 && pomSumme > 0.002) {
+${DORFBODEN_AN ? `    // Der Hofscan endet bei 8 m. Am weichen Außenrand auf den
+    // unveränderten Talboden überblenden. Die Felsstufe bleibt eigenständig.
+    float hof = smoothstep(0.,.08,dorfMaske);
+    pomGewicht *= 1.-hof*smoothstep(5.,8.,pomAbstand);
+` : ''}    if (pomGewicht > 0.01 && pomSumme > 0.002) {
       // Schwache Schichten fallen aus dem Strahl (je Lage eine Abtastung weniger); ihr Anteil geht an die übrigen.
       vec3 pomAnteil = pomTiefe / pomSumme;
       pomAnteil *= step(0.2, pomAnteil);
@@ -129,7 +133,8 @@ export const BODEN_POM_GLSL = /* glsl */ `
         o = (oa + ob) * 0.5;
         uvWiese += o * 0.5; uvWald += o / 3.0; uvSchutt += o * 0.5;
         pomSchattenTiefe = (la + lb) * 0.5; pomSchattenWeg = pomSumme * pomGewicht;
-        pomSW = uvWiese; pomSL = uvWald; pomSS = uvSchutt; pomSAnteil = pomAnteil; pomSZweit = pomZweit;
+${DORFBODEN_AN ? `        pomSchattenWeg *= 1.-hof*smoothstep(3.5,5.,pomAbstand);
+` : ''}        pomSW = uvWiese; pomSL = uvWald; pomSS = uvSchutt; pomSAnteil = pomAnteil; pomSZweit = pomZweit;
         pomSDxW = pomDxW; pomSDyW = pomDyW; pomSDxL = pomDxL; pomSDyL = pomDyL;
         // Nur was deutlich unter der mittleren Scanhöhe liegt, dunkelt ab — die Fläche als Ganzes behält ihre Helligkeit.
         diffuseColor.rgb *= 1.0 - ${f(BODEN_POM.fuge)} * smoothstep(0.6, 0.95, (la + lb) * 0.5) * pomGewicht;

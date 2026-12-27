@@ -68,7 +68,13 @@ if (process.argv.includes('--vorher')) {
   assert.ok(summe(vorher.anzahl)>1900 && nachher.anzahl[0]>vorher.anzahl[0] && nachher.anzahl[2]>vorher.anzahl[2]);
   const geaendert = Object.keys(vorher.tueren).map(Number).filter(i=>vorher.tueren[i] !== nachher.tueren[i]);
   assert.deepEqual(geaendert,[],'Jede bestehende Tür samt Schwelle und Tor bleibt an Ort und Stelle');
-  const { bauzeit,dorfstufe } = await import('../src/world/dorfheute.js');
+  const { bauzeit,dorfstufe,dorfmessAus } = await import('../src/world/dorfheute.js');
+  const gruppen=['gras','putzpom','ranken','dach','block'] as const;
+  for(const name of gruppen) for(const aus of [...gruppen,'','unbekannt']) {
+    assert.equal(dorfmessAus(name,new URLSearchParams('dorfmess='+aus)),false);
+    assert.equal(dorfmessAus(name,new URLSearchParams('dorfheute=0&dorfmess='+aus)),false);
+    assert.equal(dorfmessAus(name,new URLSearchParams('dorfheute=1&dorfmess='+aus)),name===aus);
+  }
   const g = { art:'yes', flaeche:165, breite:15, tiefe:11, traufe:5.7, first:10, dach:3100 };
   assert.equal(bauzeit(g,.5),'nachkrieg');
   assert.equal(bauzeit({...g,art:'farm'},.9),'hof');

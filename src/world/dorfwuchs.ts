@@ -1,6 +1,7 @@
 /** D1621 · Verwilderung am Haus. Alle Längen in m. Richtwerte außer Efeu sind Setzungen.
  * Die Hausgeometrie liefert nur Standorte mit Halt und Tageslicht. */
 import dorf from '../../content/dorfheute.json';
+import { dorfmessAus } from './dorfheute.js';
 import massstab from '../../content/massstab.json';
 import type { Blockhaut, Dorfteil } from './dorfteil.js';
 import { wachseEfeu, type Oeffnung, type WuchsKnoten } from './efeuwuchs.js';
@@ -41,7 +42,7 @@ interface Rankwand {
 }
 
 export function dorfRanke(teile: Dorfteil[], v: Rankwand): void {
-  if (v.feuchte < W.feuchteMin || v.laenge < 1.5) return;
+  if (dorfmessAus('ranken') || v.feuchte < W.feuchteMin || v.laenge < 1.5) return;
   if (v.balkon !== undefined) {
     // 18 cm Platte (betonbalkon), 10 cm Blattreserve zusätzlich zum
     // Endabstand des Wuchsmodells. Ein zweiter Stock keimt im Laub darüber.
@@ -111,7 +112,7 @@ function rankstock(teile: Dorfteil[], v: Rankwand, nurHolz=false) {
       const seitlich = dach ? zufall() - .5 : .25 + zufall() * .52;
       const auf = dach ? .4 - seitlich * v.dach!.neigung : zufall() - .68;
       const richtung = plus([-nz * quer, auf, nx * quer], [nx,0,nz], seitlich);
-      const farbe = rebe ? (zufall() < .48 ? '#973f29' : '#858139') : (zufall() < .5 ? '#3d5329' : '#5d722f');
+      const farbe = rebe ? (zufall() < .48 ? '#973f29' : '#858139') : (zufall() < .5 ? '#60753a' : '#7b9045');
       trieb(teile, fuss, einheit(richtung,l), rebe ? .92*l : Math.min(.07,.82*l), farbe, dach ? [0,1,0] : [nx,.28,nz]);
     }
   };
@@ -227,7 +228,7 @@ export function blockgruen(haut:Blockhaut, teile:Dorfteil[], v:Rankwand,
       // Querachse liegt schon parallel zum Dach (Kreuzprodukt in trieb).
       if(norm[1]===1) richtung[1]=Math.max(richtung[1],.04-richtung[0]*norm[0]-richtung[2]*norm[2]);
       const farbe=wein ? rot && zufall()<.76 ? (zufall()<.6 ? '#90442a' : '#a05936')
-        : (zufall()<.32 ? '#87713a' : '#55572c') : (zufall()<.5 ? '#374124' : '#51582e');
+        : (zufall()<.32 ? '#958142' : '#718640') : (zufall()<.5 ? '#60753a' : '#7b9045');
       // Gleiche Zufallsfolge bis zu den Sträuchern am Boden. Jeder dritte
       // Ansatz entfällt. Das seitliche Laub bleibt parallel zur Haltfläche,
       // der neue Trieb steht etwas von ihr ab. Den Plattenrand frei halten.

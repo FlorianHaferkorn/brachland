@@ -508,6 +508,7 @@ owns: *.ts, *.tsx
 | `world/putzbruch.ts` | D1635 · Renderfreie Putzschichten, Schollen, Höhenkarte und Schutt in Wandmetern. |
 | `scenes/Putzrelief.ts` | D1635 · Gemeinsame Putzkarte, Nahparallaxe aus hauspom, Schatten und gefilterte Rissdeckung. |
 | `scenes/Blockputz.ts` | D1635 · Schneidet geschlossene Felder von 1709 und setzt die Bruchstücke auf das Gelände. |
+| `scenes/Dorflaub.ts` | D1635 · Beidseitiges Himmelslicht für die Kletterpflanzen. |
 | `scenes/Dorfblock.ts` | D1635 · Altputz, Blattbüschel, Laubverdeckung, Hasel und Hartriegel am Wohnblock 1709. |
 | `scenes/Dorfteile.tsx` | D1621 · Instanzpuffer für vollständige Hausgruppen und Wohnblock 1709, nur mit `?dorfheute=1`. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |

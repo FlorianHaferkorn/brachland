@@ -3,7 +3,7 @@
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
 import type { Blockhaut } from '../world/dorfteil.js';
-import { LAGE, ausbruch, schutt, type Feld, type Ort, type Flaeche } from '../world/putzbruch.js';
+import { LAGE, ausbruch, schutt, schuttUV, type Feld, type Ort, type Flaeche } from '../world/putzbruch.js';
 import { mulberry } from '../world/wandschaden.js';
 
 export function blockputz(haut:Blockhaut,hoehen?:Uint8Array) {
@@ -55,17 +55,18 @@ export function blockputz(haut:Blockhaut,hoehen?:Uint8Array) {
     const teil=ausbruch(schaden,saat,mauer,20,hoehen);
     schaeden|=ursache;
     if(mauer) mauern++;
-    const ecke=(q:Ort,lage:number,licht:number)=>{
+    const ecke=(q:Ort,lage:number,licht:number,[u,v]=[q[0],q[1]])=>{
       const [s,t]=q, a=(r-s)/b, f=(t-lo)/h;
       const unten=T.MathUtils.lerp(haut.nass[i],haut.nass[i+2],a);
       const oben=T.MathUtils.lerp(haut.nass[i+4],haut.nass[i+1],a);
       pos.push(...welt(q));
-      uv.push(s,t);
+      uv.push(u,v);
       nass.push(T.MathUtils.lerp(unten,oben,f));
-      putz.push(s,t,lage,licht);
+      putz.push(u,v,lage,licht);
     };
-    const zeichne=({a,b,c,lage,licht}:Flaeche)=>{
-      for(const q of [a,b,c]) ecke(q,lage,licht);
+    const zeichne=(f:Flaeche)=>{
+      const karte=schuttUV(f);
+      for(const q of [f.a,f.b,f.c]) ecke(q,f.lage,f.licht,karte?.(q));
     };
     const kontur:Ort[]=[[l,lo,0],[r,lo,0],[r,hi,0],[l,hi,0]];
     const xy=([u,v]:Ort)=>new T.Vector2(u,v);

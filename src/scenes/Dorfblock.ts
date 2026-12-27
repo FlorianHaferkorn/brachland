@@ -1,6 +1,8 @@
 /** D1635 · Wohnblock 1709. Geschlossene Wandfelder und Pfannen teilen
  * ein Netz, Zweige, Blattbüschel und Straucharten eigene Instanzen. Der Rohbau bleibt im Hauspuffer. */
 import * as T from 'three';
+import { blattlicht } from './Dorflaub.js';
+import { dorfmessAus } from '../world/dorfheute.js';
 import { blockputz } from './Blockputz.js';
 import { ladePutzhoehen, putzfotos, putzmaterial, putzrelief } from './Putzrelief.js';
 import daten from '../../content/dorfheute.json';
@@ -116,10 +118,10 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
       vec3 grund=vec3(.63,.59,.51)*vPutz.w;
       diffuseColor.rgb*=uPutzBereit ? grund*(1.-.44*feuchte-.16*wolke) : vec3(.24,.205,.165);
       }
-    `).replace('#include <aomap_fragment>',`#include <aomap_fragment>
+    `).replace('#include <aomap_fragment>',dorfmessAus('ranken') ? '#include <aomap_fragment>' : `#include <aomap_fragment>
       reflectedLight.indirectDiffuse*=1.-.56*texture(uLaub,vLaub).r*(1.-smoothstep(78.,100.,length(vViewPosition)));
     `);
-    putzrelief(sh,bilder,true);
+    putzrelief(sh,bilder,true,!dorfmessAus('putzpom'));
     sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`
       vec3 profil=texture2D(uWulst,vNormalMapUv).xyz*2.-1.;
       if(uDachBereit) normal=normalize(tbn*profil);
@@ -142,9 +144,9 @@ function blattmaterial() {
     sh.fragmentShader=`varying vec4 vSpreite;
       float spreite(vec2 p) {
         float quer=abs(p.x)*2., hoch=p.y;
-        float lappen=max(1.-abs(hoch-.29)*2.65,.85-abs(hoch-.61)*3.2);
-        float rand=max((1.-hoch)*.83,lappen);
-        rand=mix(rand, max(1.-abs(hoch-.43)*1.76,rand),vSpreite.z);
+        float radius=clamp(hoch,0.,1.);
+        float rund=4.*radius*(1.-radius);
+        float rand=sqrt(rund)*mix(1.09-.34*radius,1.,vSpreite.z);
         if(quer>rand || hoch<.15*quer || hoch>1.) return 0.;
         return .72+.26*hoch+.11*step(0.,p.x)+.13*(1.-smoothstep(.0,.055,quer));
       }
@@ -163,11 +165,11 @@ function blattmaterial() {
       if(ton<=0.) discard;
       diffuseColor.rgb*=ton;`);
   };
-  return m;
+  return blattlicht(m);
 }
 
 function ranknetz(haut:Blockhaut,licht:Licht,blatt:boolean) {
-  const teile=haut.ranken.filter(t=>t.form===(blatt ? 'blatt' : 'rohr'));
+  const teile=dorfmessAus('ranken') ? [] : haut.ranken.filter(t=>t.form===(blatt ? 'blatt' : 'rohr'));
   const geometrie=blatt ? new T.PlaneGeometry() : new T.CylinderGeometry(.41,.5,1,3,1,true);
   const material=blatt ? blattmaterial() : new T.MeshStandardMaterial({roughness:.92});
   const netz=new T.InstancedMesh(geometrie,licht(material),teile.length);
@@ -224,7 +226,7 @@ export function baueBlockhaut(haut:Blockhaut,licht:Licht,hoehen?:Uint8Array) {
   const gruppe=new T.Group().add(wand,laub,holz,hasel,hartriegel);
   return {gruppe,haut,abstand(d:number) {
     // Nach dem Ausblenden des Laubs auch die Instanzarbeit sparen.
-    laub.visible=holz.visible=d<106;
+    laub.visible=holz.visible=d<106 && laub.count>0;
   },freigeben() {
     aktiv=false;
     gruppe.removeFromParent();

@@ -13,11 +13,11 @@
       "horstabstandM": 0.51, "nesselBisM": 4.2, "halmM": [0.39,0.73] },
     "wiese": {
       "mitte": [695,-661], "radienM": [12,11], "halmM": [0.27,0.55],
-      "kurzhalmM": [0.05,0.14], "kleeblueteM": [0.01,0.02],
-      "scan": { "rasterM": 0.18, "mass": [0.7,1.3], "horstM": [0.17,0.29],
-        "krautM": [0.055,0.13], "wechselM": [10,14], "auslaufM": [15,21] },
+      "kurzhalmM": [0.05,0.12], "kleeblueteM": [0.01,0.02],
+      "scan": { "rasterM": 0.167, "mass": [0.7,1.3], "horstM": [0.17,0.29],
+        "krautM": [0.055,0.13], "wechselM": [6,8], "auslaufM": [9,12] },
       "doldeM": [0.06,0.10], "anteile": [0.60,0.30,0.10],
-      "narbenrasterM": 0.26, "saumbreiteM": 1.25,
+      "narbenrasterM": 0.29, "saumbreiteM": 1.25,
       "torweg": [[703.16,-666.38],[701.5,-665.53],[698.55,-665.73],[688,-666.5]]
     },
     "leuchte": { "hoeheM": 1.39, "staerkeCd": 3.8, "reichweiteM": 1.78 },

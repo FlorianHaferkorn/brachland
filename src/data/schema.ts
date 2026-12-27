@@ -386,13 +386,13 @@ export const Dorfheute = z.object({
     wiese: z.object({
       mitte: z.tuple([z.number(),z.number()]), radienM: z.tuple([massDorf,massDorf]),
       halmM: z.tuple([massDorf,massDorf]).refine(([ab,bis])=>ab<bis),
-      kurzhalmM: spanneDorf.refine(([ab,bis]) => ab >= .05 && bis <= .14),
+      kurzhalmM: spanneDorf.refine(([ab,bis]) => ab >= .05 && bis <= .12),
       kleeblueteM: spanneDorf.refine(([ab,bis]) => ab >= .01 && bis <= .02),
       scan: z.object({
         rasterM: massDorf.min(.15).max(.2), mass: z.tuple([z.literal(.7),z.literal(1.3)]),
         horstM: spanneDorf, krautM: spanneDorf,
         wechselM: spanneDorf, auslaufM: spanneDorf,
-      }).strict().refine(s => s.wechselM[0] < s.wechselM[1] && s.wechselM[1] <= s.auslaufM[0] && s.auslaufM[0] < s.auslaufM[1]),
+      }).strict().refine(s => s.wechselM[0] < s.wechselM[1] && s.wechselM[1] <= s.auslaufM[0] && s.auslaufM[0] < s.auslaufM[1] && s.auslaufM[1]<=12),
       doldeM: spanneDorf.refine(([ab,bis]) => ab >= .06 && bis <= .10),
       anteile: z.tuple([anteilDorf,anteilDorf,anteilDorf]).refine(([g,k,h])=>Math.abs(g+k+h-1)<1e-6),
       narbenrasterM: massDorf.min(.20), saumbreiteM: massDorf.min(1).max(2),

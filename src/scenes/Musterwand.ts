@@ -3,9 +3,10 @@
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
 import { mulberry } from '../world/wandschaden.js';
+import { dorfmessAus } from '../world/dorfheute.js';
 import { nagelbrett, type Musterbau, type Punkt, type Vorrat } from './Musterbau.js';
 
-import { ausbruch, schutt, aufbau, LAGE, type Feld, type Flaeche } from '../world/putzbruch.js';
+import { ausbruch, schutt, schuttUV, aufbau, LAGE, type Feld, type Flaeche } from '../world/putzbruch.js';
 import { putzfotos, putzmaterial, putzrelief } from './Putzrelief.js';
 
 const tiefe = 9.5777403, halb = 6.07648344, schub = -.00267266;
@@ -61,7 +62,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
     const m=putz;
     m.customProgramCacheKey=()=>'hofhimmel-1684';
     m.onBeforeCompile=sh=>{
-      putzrelief(sh,bilder);
+      putzrelief(sh,bilder,false,!dorfmessAus('putzpom'));
       sh.uniforms.uHofhimmel={value:daten.muster.himmelsanteil};
       sh.vertexShader='varying float vHofwand;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vHofwand = step(-.04,position.z) * step(.5,normal.z);`);
@@ -171,16 +172,17 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
     function haut(name:string, art:number) {
       const stufen:number[]=[], meter=3.2;
       const pos:number[]=[], uv:number[]=[], rgb:number[]=[];
-      const ecke=([x,y,z]:Punkt,licht:number,lage=art,abstand=0)=>{
-        stufen.push(x,y,lage,abstand);
+      const ecke=([x,y,z]:Punkt,licht:number,lage=art,abstand=0,[u,v]=[x,y])=>{
+        stufen.push(u,v,lage,abstand);
         pos.push(...p(x,y,z));
-        uv.push(x/meter,y/meter);
+        uv.push(u/meter,v/meter);
         const [r,g,b]=grauwert(x,y,lage); rgb.push(r*licht,g*licht,b*licht);
       };
       return {
         dreieck(l:Punkt,r:Punkt,o:Punkt,f=1,g=f,k=f) { ecke(l,f);ecke(r,g);ecke(o,k); },
-        flaeche({a,b,c,lage,licht}:Flaeche) {
-          for(const ort of [a,b,c]) ecke(ort,licht,lage);
+        flaeche(f:Flaeche) {
+          const karte=schuttUV(f);
+          for(const ort of [f.a,f.b,f.c]) ecke(ort,f.licht,f.lage,0,karte?.(ort));
         },
         spalt(l:Punkt,r:Punkt,L:Punkt,R:Punkt,h:number,k:number) {
           for(const q of [l,r,R,l,R,L])

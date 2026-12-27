@@ -3,6 +3,7 @@
  * Latten, Falze, Montageabstände und Rinnengefälle sind Setzungen. */
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
+import { dorfmessAus } from '../world/dorfheute.js';
 import { mulberry } from '../world/wandschaden.js';
 import type { Musterbau, Punkt } from './Musterbau.js';
 
@@ -349,6 +350,12 @@ function rinne(b:Musterbau,s:number,band:T.MeshStandardMaterial) {
 }
 
 export function musterdach(b:Musterbau):void {
+  if(dorfmessAus('dach')) {
+    // Die geschlossene Schalung hält die Lichtverhältnisse in der Werkstatt stabil.
+    for(const s of [-1,1]) b.brett('Schalung',fluegel(s)(0,laenge/2,-.022),
+      [breite,.044,laenge+.018],b.material('holz','#785f4a'),0,[s*winkel,0,0]);
+    return;
+  }
   deckung(b);
   flicken(b);
   solar(b);

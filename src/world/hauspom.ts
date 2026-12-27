@@ -79,20 +79,21 @@ const f = (x: number) => x.toFixed(4);
 
 /** Dieselbe Schichtung und Intervallsuche für Hausatlas und freien
  * Kalkputz. p0, vt, w und meter liegen jeweils im Raum der Karte. */
-export function pomStrahl(lesen='pomLies',tiefe='pomTiefe(r)',abbruch='return;') {
-  return `  float schritte = mix(${f(POM.schritteMax)}, ${f(POM.schritteMin)}, vt.z);
+export function pomStrahl(lesen='pomLies',tiefe='pomTiefe(r)',abbruch='return;',
+  suche: Record<'schritteMin'|'schritteMax'|'verfeinerung',number>=POM) {
+  return `  float schritte = mix(${f(suche.schritteMax)}, ${f(suche.schritteMin)}, vt.z);
   float lage = 1.0 / schritte;
   vec2 d = vt.xy / max(vt.z, 0.05) * (${tiefe} * w / meter) * lage;
   vec2 p = p0;
   float l = 0.0, h = 1.0 - ${lesen}(q, p, r, dx, dy);
-  for (int i = 0; i < ${POM.schritteMax}; i++) {
+  for (int i = 0; i < ${suche.schritteMax}; i++) {
     if (float(i) >= schritte || l >= h) break;
     p -= d; l += lage; h = 1.0 - ${lesen}(q, p, r, dx, dy);
   }
   if (l <= 0.0) ${abbruch}
   vec2 pa = p + d, pb = p;
   float la = l - lage, lb = l;
-  for (int i = 0; i < ${POM.verfeinerung}; i++) {
+  for (int i = 0; i < ${suche.verfeinerung}; i++) {
     vec2 pm = (pa + pb) * 0.5; float lm = (la + lb) * 0.5;
     if (lm >= 1.0 - ${lesen}(q, pm, r, dx, dy)) { pb = pm; lb = lm; } else { pa = pm; la = lm; }
   }
@@ -100,7 +101,7 @@ export function pomStrahl(lesen='pomLies',tiefe='pomTiefe(r)',abbruch='return;')
 }
 
 /** Deklarationen; `rolleMeter` und Quellen je nach Schaltern. Muss direkt nach `varying vec3 vHausPos;` stehen. */
-export function pomPars(hof: boolean, ziel: boolean): string {
+export function pomPars(hof: boolean, ziel: boolean, dorf=false): string {
   return /* glsl */ `
 vec3 hausPosRoh() { return vHausPos; }
 vec3 pomPos;
@@ -125,12 +126,12 @@ float pomTiefe(float r) {
   return r < 0.5 ? ${f(POM.tiefe[0])} : r < 1.5 ? ${f(POM.tiefe[1])} : r < 2.5 ? ${f(POM.tiefe[2])} : ${f(POM.tiefe[3])};
 }
 // Strahl gegen die Höhenkarte in der Wandebene; Ergebnis als verschobene Weltlage.
-void pomRechne(vec3 roh, vec3 dRohX, vec3 dRohY, vec3 n, int q, vec3 ursprung, float meter, float r) {
+void pomRechne(vec3 roh, vec3 dRohX, vec3 dRohY, vec3 n, int q, vec3 ursprung, float meter, float r${dorf ? ', float dorfGewicht' : ''}) {
   vec3 t = abs(n.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
   vec3 b = cross(n, t);
   vec3 v = normalize(cameraPosition - roh);
   vec3 vt = vec3(dot(v, t), dot(v, b), dot(v, n));
-  float w = (1.0 - smoothstep(${f(POM.nahVoll)}, ${f(POM.nahEnde)}, length(vViewPosition)))
+  float w = ${dorf ? 'dorfGewicht * ' : ''}(1.0 - smoothstep(${f(POM.nahVoll)}, ${f(POM.nahEnde)}, length(vViewPosition)))
     * smoothstep(${f(POM.flachAus)}, ${f(POM.flachVoll)}, vt.z);
   if (w <= 0.0) return;
   vec3 lokal = roh - ursprung;
@@ -148,12 +149,12 @@ ${pomStrahl()}
  * Wahl der Höhenquelle in derselben Reihenfolge, in der die Farbschichten einander überdecken
  * (Hausscan → Hofscan → Zielbild → Weststraße → Milbinger). Steht in `color_fragment` nach `scanR`/`zielHaus`.
  */
-export function pomWahl(o: { hof: boolean; ziel: boolean; west: boolean; milbinger: boolean; normale: boolean }): string {
+export function pomWahl(o: { hof: boolean; ziel: boolean; west: boolean; milbinger: boolean; normale: boolean; dorf?: boolean }): string {
   const hofMeter = 'float pomHm = r < .5 ? uHofMeter.x : r < 1.5 ? uHofMeter.y : r < 2.5 ? uHofMeter.z : uHofMeter.w;';
   return /* glsl */ `
   pomPos = hausPosRoh();
   vec3 pomDx = dFdx(pomPos), pomDy = dFdy(pomPos);
-  if (scanR < 3.5) {
+  if (scanR < 3.5${o.dorf ? ' && dorfGewicht > 0.' : ''}) {
     float r = scanR;
     int q = 0;
     // D387: Normale aus dem Eckenattribut — aus dFdx der Weltlage ist sie je Pixelblock verrauscht (hausmaterial.ts).
@@ -174,7 +175,7 @@ export function pomWahl(o: { hof: boolean; ziel: boolean; west: boolean; milbing
     if (pomMa > 0.5) { q = 1; n = hn; o = vec3(uWiesenbereich.x, 0.0, uWiesenbereich.y); m = pomHm; }` : ''}
     ` : ''}
     // Waagerechte Trittplatten (Sockelrolle, liegend) bleiben eben.
-    if (!(r > 2.5 && n.y > 0.7)) pomRechne(pomPos, pomDx, pomDy, n, q, o, m, r);
+    if (!(r > 2.5 && n.y > 0.7)) pomRechne(pomPos, pomDx, pomDy, n, q, o, m, r${o.dorf ? ', dorfGewicht' : ''});
   }
 `;
 }

@@ -75,21 +75,27 @@ function fernteile(bau:Bau,scans:T.Group[],vorrat:Vorrat,weit:boolean) {
   for(let i=0;i<polster.count;i++) if(polster.getY(i)<0) polster.setY(i,-1.7);
   moos.computeVertexNormals();
   // Auch in der Ferne erhalten alle 1.582 Pfannen ihre bisherige Atlaslage.
-  const deckung=bau.teile.find(t=>t.kachel)!.mat;
-  const glasur=deckung.clone();
-  glasur.vertexColors=true;
-  glasur.onBeforeCompile=deckung.onBeforeCompile;
-  glasur.customProgramCacheKey=deckung.customProgramCacheKey;
+  let glasur:T.MeshStandardMaterial|undefined;
   const stoff=new Map<T.MeshStandardMaterial,T.MeshStandardMaterial>();
   for(const t of bau.teile) {
     if(!wechselt(t.mat) || klein.has(t.name) || (weit && fein.has(t.name))) continue;
     if(t.kachel) {
+      if(!glasur) {
+        glasur=t.mat.clone();
+        glasur.vertexColors=true;
+        glasur.onBeforeCompile=t.mat.onBeforeCompile;
+        glasur.customProgramCacheKey=t.mat.customProgramCacheKey;
+      }
       fern.teile.push({...t,geo:pfanne,mat:glasur});
       continue;
     }
     // Kleine blanke Teile haben auf Entfernung keine eigene Glanzstufe.
     if(!stoff.has(t.mat)) {
       const m=t.mat.clone();
+      if(t.name==='Rankenblatt') {
+        m.onBeforeCompile=t.mat.onBeforeCompile;
+        m.customProgramCacheKey=t.mat.customProgramCacheKey;
+      }
       m.roughness=.83;
       m.metalness=0;
       stoff.set(t.mat,m);

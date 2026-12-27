@@ -1,6 +1,13 @@
 /** D1621–D1635. Einmal beim Laden lesen, auch für die Werkzeuge ohne Browser. */
 import dorf from '../../content/dorfheute.json';
-export const DORFHEUTE_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('dorfheute') === '1';
+const parameter = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+export const DORFHEUTE_AN = parameter.get('dorfheute') === '1';
+
+type Messgruppe = 'gras' | 'putzpom' | 'ranken' | 'dach' | 'block';
+/** Nur die benannte Gruppe für den Gegenlauf weglassen. Ohne Dorf bleibt jede Angabe wirkungslos. */
+export function dorfmessAus(gruppe: Messgruppe, suche = parameter): boolean {
+  return suche.get('dorfheute') === '1' && suche.get('dorfmess') === gruppe;
+}
 export const DORFSTRASSE = dorf.strasse;
 export type Bauzeit = keyof typeof dorf.epochen;
 

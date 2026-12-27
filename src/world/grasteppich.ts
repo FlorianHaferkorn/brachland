@@ -769,7 +769,7 @@ ${halmfenster ? `  int spalten = int(aFenster.z);
   wehen *= 1. + (.09 * vDorfwiese + .20 * lichterHof) * (1. - smoothstep(.02, .70, y));
   // Ausgeblichene Halme reflektieren auch diffuses Himmelslicht wärmer.
   vHalmFarbe *= 1. + vec3(.52, .16, -.09) * vHofstroh;
-  vUntergrund = mix(vUntergrund, vec3(.139,.153,.047), narbeHof);` : ''}
+  vUntergrund = mix(vUntergrund, vec3(.184,.172,.051), narbeHof);` : ''}
   vHalmFarbe *= wehen; vUntergrund *= wehen;` : ''}
   vQ = smoothstep(${berg ? '2., 15.' : '4., 25.'}, abst);
   ${mittelbild ? `// Nur der Hof behält das stärkere Wurzellicht der Nahprobe.
@@ -828,13 +828,18 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
   // Auch ohne Mittelknick trägt die Textur die Adern der Halme.
   diffuseColor.rgb = vUntergrund * (1. + zeichnung * mix(.38,.22,vQ));
   diffuseColor.a = halme.a;` : wiesengras ? `
-  vec4 halme = texture2D(uKarte, vKartenUv);
-  ${dorfwiese ? `vec2 du = dFdx(vTrieb.xy), dv = dFdy(vTrieb.xy);
-  if (vTrieb.z>0. && textureSize(uHofkarte,0).x>1) {
+  ${dorfwiese ? `// Nur am Rand sind beide Atlasproben nötig. Ableitungen
+  // außerhalb der Verzweigung für die richtige Bildstufe.
+  vec2 du = dFdx(vTrieb.xy), dv = dFdy(vTrieb.xy);
+  vec2 dx = dFdx(vKartenUv), dy = dFdy(vKartenUv);
+  float hof = textureSize(uHofkarte,0).x>1 ? vTrieb.z : 0.;
+  vec4 halme = vec4(0.);
+  if (hof<1.) halme = textureGrad(uKarte,vKartenUv,dx,dy);
+  if (hof>0.) {
     vec4 trieb = textureGrad(uHofkarte,vTrieb.xy,du,dv);
     // Die vorhandene Wiesenkarte speichert vormultiplizierte Farbe.
-    halme = mix(halme,vec4(trieb.rgb*trieb.a*1.35,trieb.a),vTrieb.z);
-  }` : ''}
+    halme = mix(halme,vec4(trieb.rgb*trieb.a*vec3(1.94,1.50,1.53),trieb.a),hof);
+  }` : 'vec4 halme = texture2D(uKarte, vKartenUv);'}
   diffuseColor.rgb *= halme.rgb / max(.002,halme.a);
   // Bodenlicht beeinflusst die Farbe lichter Grasfüße. Die fotografierte
   // Hell-Dunkel-Zeichnung bleibt auch zwischen benachbarten Blättern erhalten.

@@ -150,6 +150,9 @@ for (const [i,n] of [kurz,gruen.length-kurz-lang,lang].entries())
 console.log({dreiecke,kurz,kraut:gruen.length-kurz-lang,lang,streu:narbe.length-gruen.length});
 const pflanzen=scanwiese(ort,narbe);
 assert.deepEqual(pflanzen,scanwiese(ort));
+const {wechselM,auslaufM}=dorf.muster.wiese.scan;
+assert.ok(wechselM[0]<wechselM[1] && wechselM[1]<=auslaufM[0] && auslaufM[0]<auslaufM[1]);
+assert.equal(auslaufM[1],12,'Ab 12 m tragen die vorhandenen Wiesenringe den Bestand');
 const {baueScanwiese}=await import('../src/scenes/Dorfgras.js');
 const glb=await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('public/material/dorf11/wiese.glb')).buffer,'');
 const wiese=baueScanwiese(pflanzen,glb.scene,[new T.Texture(),new T.Texture(),new T.Texture()],{value:0});
@@ -168,6 +171,9 @@ for (const art of SCANARTEN) {
     const n=wiese.gruppe.getObjectByName(art+(fern?'Fern':'')) as T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial>;
     assert.equal(n.count,zellen.length);
     assert.ok(n.receiveShadow && !n.castShadow && !n.material.transparent && n.material.alphaTest>0 && n.material.alphaToCoverage);
+    assert.equal(n.material.aoMap,null,'Keine zweite ARM-Probe');
+    assert.equal(!!n.material.roughnessMap,!fern);
+    assert.equal(!!n.material.normalMap,!fern);
     const stufe=n.count*n.geometry.index!.count/3;
     if(fern) { assert.ok(stufe<voll); leicht+=stufe; } else { voll=stufe; dreiecke+=voll; }
     const p=n.geometry.attributes.position;
@@ -187,12 +193,28 @@ for (const art of SCANARTEN) {
       }
       const kraut=KRAEUTER.some(k=>k===art);
       if(!fern && !kraut && !zelle.hoch) halme.push({x:zelle.x,z:zelle.z,r});
-      const [ab,bis]=zelle.hoch?[.16,.30]:kraut?[.02,.13]:[.05,.14];
+      const [ab,bis]=zelle.hoch?[.16,.30]:kraut?[.02,.13]:[.05,.12];
       assert.ok(h>=ab && h<=bis,art+' '+h);
     }
     const shader={...T.ShaderLib.standard,uniforms:{}};
     n.material.onBeforeCompile(shader as never,{} as T.WebGLRenderer);
     assert.ok(shader.vertexShader.includes('wind') && shader.fragmentShader.includes('fernanteil'));
+    assert.ok(shader.vertexShader.includes('vWeite >= '+(fern?auslaufM[1]:wechselM[1]).toFixed(3)));
+    assert.equal(shader.fragmentShader.includes('texelRoughness.r'),!fern);
+    assert.ok(shader.fragmentShader.includes('normal *= faceDirection') && shader.fragmentShader.includes('min(0.,dot(normal,oben))'));
+    // Nach der Hüllenkorrektur bekommen beide Seiten Licht vom Himmel.
+    // Auch nach der Skalierung darf keine Normale abwärts zeigen.
+    const normale=n.geometry.attributes.normal;
+    const achse=new T.Matrix3();
+    for (const j of [0,zellen.length-1]) {
+      n.getMatrixAt(j,m);
+      achse.getNormalMatrix(m);
+      for(let i=0;i<normale.count;i++) for(const seite of [1,-1]) {
+        v.fromBufferAttribute(normale,i).applyNormalMatrix(achse).multiplyScalar(seite);
+        v.y+=.46 - 2*Math.min(0,v.y);
+        assert.ok(v.normalize().y>.4);
+      }
+    }
   }
 }
 // Überlappung der Wuchshüllen, ohne die zusätzlichen Grüngräser der beiden Kartenringe.
@@ -200,6 +222,7 @@ const kern=halme.filter(p=>dorfwiesenAnteil(p.x,p.z)===1 && ort.wandabstand(p.x,
 const kontakt=kern.filter(p=>halme.some(q=>q!==p && (p.x-q.x)**2+(p.z-q.z)**2 < (p.r+q.r)**2));
 console.log('Überlappende Wuchshüllen',kontakt.length,'von',kern.length);
 assert.ok(kern.length>1000 && kontakt.length>.95*kern.length);
+assert.ok(halme.length>5717 && gruen.length-kurz-lang<830,'Mehr kurze Gräser und weniger Kräuter als in Runde 11');
 for(const art of KRAEUTER) {
   const gruppe=pflanzen.filter(p=>p.art===art);
   assert.ok(gruppe.length>=10);
@@ -216,10 +239,15 @@ const stand=()=>wiese.gruppe.children.map(o=>(o as T.InstancedMesh).instanceMatr
 const versionen=stand();
 wiese.sichte(kamera);
 assert.deepEqual(stand(),versionen,'Kein neuer Upload im Stand');
-kamera.position.z+=23;
+kamera.position.z+=15;
 kamera.updateMatrixWorld();
 wiese.sichte(kamera);
 assert.ok(wiese.gruppe.visible && wiese.gruppe.children.every(o=>!o.visible));
+// Der alte Testort bei +23 m liegt jetzt bereits jenseits der gesamten Gruppe.
+kamera.position.z+=8;
+kamera.updateMatrixWorld();
+wiese.sichte(kamera);
+assert.ok(!wiese.gruppe.visible);
 kamera.position.z+=60;
 wiese.sichte(kamera);
 assert.ok(!wiese.gruppe.visible);

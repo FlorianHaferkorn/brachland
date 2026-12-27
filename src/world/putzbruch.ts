@@ -73,9 +73,16 @@ function mauerwerk(ring:Ort[],mitte:Ort,haut:Flaeche[],flanken:Flaeche[]) {
  * vorgefiltert. Das erste Bytepaar liegt wie bei WebP oben links. */
 export const KANTE=256;
 export const KALK_M=2.31, ALT_M=2.93;
+// In worn_plaster_wall liegt die senkrechte Fuge um Spalte 710 von 1024.
+// 80 px je Seite schließen beide Ränder ein, dann 96 px weicher Übergang.
+// Diese Maske gilt für alle Kanäle und den geometrischen Schnitt.
+export const FUGE_ALT={mitte:710/1024,innen:80/1024,aussen:176/1024};
 export function mischung(x:number,y:number) {
   const t=Math.max(0,Math.min(1,.5+.48*Math.sin(1.13*x+.56*y)+.37*Math.cos(.82*x-1.42*y)));
-  return .16+.68*t*t*(3-2*t);
+  const u=x/ALT_M+.37;
+  const {mitte,innen,aussen}=FUGE_ALT;
+  const q=Math.max(0,Math.min(1,(Math.abs(u-Math.floor(u)-mitte)-innen)/(aussen-innen)));
+  return (.16+.68*t*t*(3-2*t))*q*q*(3-2*q);
 }
 export function putzhoehe(daten:Uint8Array,x:number,y:number) {
   function probe(u:number,v:number,kanal:number) {
@@ -93,19 +100,30 @@ export function putzhoehe(daten:Uint8Array,x:number,y:number) {
  * teilen sich eine Bruchlinie. Sprünge über mehrere Rillen bestrafen,
  * damit nicht auf jedem Strahl eine andere Rille gewinnt. */
 function bruchlinie([l,r,lo,hi]:Feld,n:number,daten:Uint8Array):Ort[] {
-  const x=(l+r)/2,y=(lo+hi)/2,stufen=48;
+  const x=(l+r)/2,y=(lo+hi)/2,stufen=28;
+  // Am großen Leck wandert der nasse Streifen von der Traufe
+  // zur linken Sturzecke. Der Suchraum hat gerundete Flanken.
+  const leck=hi-lo>1.5 && r-l>1.5;
   const strahlen=Array.from({length:n},(_,i)=>{
     const t=i*2*Math.PI/n;
-    const dx=Math.cos(t),dy=Math.sin(t),d=.987/Math.max(Math.abs(dx),Math.abs(dy));
-    const u=d*dx*(r-x),v=d*dy*(hi-y);
-    const ort=(j:number):Ort=>[x+u*(.29+.71*j/stufen),y+v*(.29+.71*j/stufen),0];
-    const sprung=.016*stufen/(.71*Math.hypot(u,v));
+    const dx=Math.cos(t),dy=Math.sin(t),d=.995/(dx**6+dy**6)**(1/6);
+    const u=d*(leck?.73*dx+.26*dy:dx)*(r-x),v=d*dy*(hi-y);
+    // Breite Bögen durch langsame Änderung der Suchmitte. Kleine
+    // Kanten aus der Aufnahme dürfen diese Linie örtlich versetzen.
+    const mitte=leck?.78:.76;
+    const breite=leck?.22:.23;
+    const richtung=leck?15+20*Math.max(dy**8,Math.max(0,-(dx+dy)*.707)**8):14;
+    const ort=(j:number):Ort=>{
+      const f=mitte+breite*(2*j/stufen-1);
+      return [x+u*f,y+v*f,0];
+    };
+    const sprung=.016*stufen/(2*breite*Math.hypot(u,v));
     const h=(j:number)=>{
       const [a,b]=ort(j);
       return putzhoehe(daten,a,b);
     };
     const kosten=Array.from({length:stufen+1},(_,j)=>
-      h(j-sprung)-h(j+sprung)+.3*h(j)+.000052*(j-27)**2);
+      h(j-sprung)-h(j+sprung)+.3*h(j)+(leck?.00012:.00034)*(j-richtung)**2);
     return {ort,kosten,von:new Uint8Array(stufen+1)};
   });
   // Zweimal umlaufen, um den ersten Strahl aus derselben Nachbarschaft
@@ -116,7 +134,8 @@ function bruchlinie([l,r,lo,hi]:Feld,n:number,daten:Uint8Array):Ort[] {
     davor=kosten.map((wert,j)=>{
       let min=Infinity;
       for(let k=Math.max(0,j-7);k<=Math.min(stufen,j+7);k++) {
-        const preis=davor[k]+.00046*(j-k)**2;
+        const knick=i>0?j-2*k+strahlen[(i+n-1)%n].von[k]:0;
+        const preis=davor[k]+.002*(j-k)**2+(leck?.003:0)*knick**2;
         if(preis<min) { min=preis; von[j]=k; }
       }
       return min+wert;
@@ -129,10 +148,29 @@ function bruchlinie([l,r,lo,hi]:Feld,n:number,daten:Uint8Array):Ort[] {
     // Suchstufe übereinstimmenden Nachbarn kein gerader Rasterrand.
     const {kosten,ort}=strahlen[i];
     const a=kosten[Math.max(0,j-1)]-kosten[j],b=kosten[Math.min(stufen,j+1)]-kosten[j];
-    rand[i]=ort(j+.48*(a-b)/(.001+Math.abs(a)+Math.abs(b)));
+    const fein=j+.48*(a-b)/(.001+Math.abs(a)+Math.abs(b));
+    rand[i]=ort(Math.max(0,Math.min(stufen,fein)));
     j=strahlen[i].von[j];
   }
-  return rand;
+  if(!leck) return rand;
+  // Über das große Feld die Krümmung mitteln. Feinere Absätze
+  // längs der Tangente suchen, nicht jeden Punkt radial ausreißen.
+  return rand.map(([a,b],i):Ort=>{
+    const [u,v]=rand[(i+n-1)%n],[s,t]=rand[(i+1)%n];
+    let beste:Ort=[a,b,0],wert=-Infinity;
+    for(let k=-6;k<=6;k++) {
+      const p=a+.15*(u+s-2*a)+.027*k*(s-u),q=b+.15*(v+t-2*b)+.027*k*(t-v);
+      const dx=p-x,dy=q-y,schritt=.016/Math.hypot(dx,dy);
+      for(const versatz of [-.25,0,.25]) {
+        const u=p+versatz*schritt*dx,v=q+versatz*schritt*dy;
+        if(u<=l || u>=r || v<=lo || v>=hi) continue;
+        const h=(f:number)=>putzhoehe(daten,u+f*schritt*dx,v+f*schritt*dy);
+        const stufe=h(1)-h(-1)-.000075*k*k;
+        if(stufe>wert) { beste=[u,v,0]; wert=stufe; }
+      }
+    }
+    return beste;
+  });
 }
 
 export function ausbruch(feld:Feld,saat:number,mauer:boolean,n:number,daten:Uint8Array) {
@@ -143,9 +181,12 @@ export function ausbruch(feld:Feld,saat:number,mauer:boolean,n:number,daten:Uint
   const {oberM,unterM,anstrichM,hubM}=aufbau;
   // Die abgerissene Putzlippe überragt den Fuß. Die Unterseite hat
   // eine nach innen gerichtete Normale, getrennt von der Sichtfläche.
-  const lippe=rand.map(p=>radial(p,.938+.038*zufall(),-anstrichM));
-  const hohl=lippe.map(p=>radial(p,1.027,-oberM));
-  const grund=lippe.map(p=>radial(p,.89,-oberM));
+  // Setzung in m, unabhängig vom Durchmesser des Ausbruchs.
+  // Nur im Schlagschatten direkt unter der Lippe dunkelt Sand nach.
+  const einzug=(p:Ort,m:number,z:number)=>radial(p,1-m/Math.hypot(p[0]-x,p[1]-y),z);
+  const lippe=rand.map(p=>einzug(p,.002+.004*zufall(),-anstrichM));
+  const hohl=lippe.map(p=>einzug(p,-.0015,-oberM));
+  const grund=lippe.map(p=>einzug(p,.001+.004*zufall(),-oberM));
   const kern=grund.map(p=>radial(p,.41+.15*zufall(),-oberM));
   const stein=kern.map(p=>radial(p,.94,-oberM-unterM));
   const haut:Flaeche[]=[], ruecksprung:Flaeche[]=[], schollen:Flaeche[][]=[];
@@ -154,7 +195,7 @@ export function ausbruch(feld:Feld,saat:number,mauer:boolean,n:number,daten:Uint
   };
   for(let i=0;i<n;i++) {
     const j=(i+1)%n;
-    band(haut,rand[i],rand[j],lippe[j],lippe[i],LAGE.ohneFarbe,.93);
+    band(haut,rand[i],rand[j],lippe[j],lippe[i],LAGE.kalk,1);
     band(ruecksprung,lippe[i],lippe[j],hohl[j],hohl[i],LAGE.sand,.43);
     band(haut,hohl[i],hohl[j],grund[j],grund[i],LAGE.sand,.69);
     if(mauer) {
@@ -169,12 +210,12 @@ export function ausbruch(feld:Feld,saat:number,mauer:boolean,n:number,daten:Uint
   if(mauer) mauerwerk(stein,[x,y,-oberM-unterM],haut,fugen);
   // Ein zusammenhängendes Stück pro Sektor. Wölbung quadratisch ab
   // der Haftlinie. Die Seiten schließen bis zur dünnen Unterseite.
-  const zahl=Math.max(2,Math.floor(n/10));
+  const zahl=2;
   for(let k=0;k<zahl;k++) {
     const i=Math.floor((k+.45)*n/zahl), j=(i+1)%n;
     const hub=hubM[0]+zufall()*(hubM[1]-hubM[0]);
     const stueck:Flaeche[]=[];
-    const schnitt=(q:number,t:number):Ort=>radial(lippe[q],1-t*(q===i?.16:.12),-anstrichM+t*t*(hub+anstrichM));
+    const schnitt=(q:number,t:number):Ort=>einzug(lippe[q],t*(q===i?.024:.017),-anstrichM+t*t*(hub+anstrichM));
     const a=lippe[i], b=lippe[j], c=schnitt(i,.5), d=schnitt(j,.5), e=schnitt(i,1), f=schnitt(j,1);
     const g:Ort=[e[0],e[1],e[2]-.003], h:Ort=[f[0],f[1],f[2]-.003];
     band(stueck,a,b,d,c,LAGE.kalk,.96);
@@ -199,34 +240,70 @@ export function ausbruch(feld:Feld,saat:number,mauer:boolean,n:number,daten:Uint
   return {rand,haut,fugen,ruecksprung,schollen,fehltM2,fehltM3};
 }
 
-/** Statisch liegende, gebrochene Platten mit dreieckigem Grundriss.
- * Alle drei Auflager folgen einzeln dem Gelände. Volumen = Grundfläche
- * mal lotrechte Dicke, auch am Hang. Rest nach Abräumen und Auswaschung. */
+/** Die Oberseite liest den Scan in der Bodenebene, die Bruchseite
+ * entlang ihrer Kante. Wand-UV würden auf der Oberseite entarten. */
+export function schuttUV({a,b,c,lage}:Flaeche) {
+  if(lage!==LAGE.brocken && lage!==LAGE.staub) return;
+  const x=b[0]-a[0],z=b[2]-a[2];
+  if((c[0]!==a[0] || c[2]!==a[2]) && (c[0]!==b[0] || c[2]!==b[2]))
+    return ([u,,d]:Ort):[number,number]=>[u,-d];
+  const l=Math.hypot(x,z);
+  return ([u,v,d]:Ort):[number,number]=>[(u*x+d*z)/l,v];
+}
+
+/** Setzung: zusammengebackene Putzreste mit 12–18 mm Dicke am
+ * Scheitel. In feuchter Erde steckt die halbe Randdicke. Das Volumen
+ * über jedem Grunddreieck ist Fläche mal mittlere lotrechte Dicke. */
 export function schutt(feld:Feld,fehltM3:number,saat:number,boden:(u:number,d:number)=>number,abstand=0) {
   const [l,r]=feld, zufall=mulberry(saat+451);
   const menge=fehltM3*aufbau.restanteil;
   const zahl=Math.min(14,2+Math.ceil(menge/.000035));
   const teile:Flaeche[][]=[];
+  const haufen:{u:number;d:number;radius:number}[]=[];
+  const mitte=l+(r-l)*(.27+.38*zufall()),fuss=abstand+.06+Math.sqrt(menge/.014);
+  const gewichte=Array.from({length:zahl},()=>.28+zufall());
+  const summe=gewichte.reduce((a,b)=>a+b);
   for(let i=0;i<zahl;i++) {
-    const fein=i===0, hoehe=fein?.0025:.007+.009*zufall();
-    const volumen=menge*(fein?.14:.86/(zahl-1));
-    const radius=Math.sqrt(volumen/(1.25*hoehe));
-    const u=l+(r-l)*(i+.2+.6*zufall())/zahl;
-    const d=abstand+.071+radius+zufall()*.19, w=6.28*zufall();
-    const punkt=(s:number,t:number):Ort=>{
-      const x=u+radius*(s*Math.cos(w)-t*Math.sin(w));
-      const z=d+radius*(t*Math.cos(w)+s*Math.sin(w));
-      return [x,boden(x,z)-.0006,z];
-    };
-    // Basis 2r, Höhe 1,25r. Von oben gegen den Uhrzeigersinn.
-    const unten=[punkt(-1,.5),punkt(1,.5),punkt(-.37,-.75)];
-    const oben=unten.map(([x,y,z]):Ort=>[x,y+hoehe,z]);
+    const fein=i===zahl-1, hoehe=fein?.003:.012+.006*zufall();
+    const volumen=menge*gewichte[i]/summe;
+    const n=4+Math.floor(3*zufall()),w=2*Math.PI*zufall();
+    const rand=Array.from({length:n},(_,k)=>{
+      const winkel=w-(k+.32*zufall())*2*Math.PI/n;
+      const r=.68+.32*zufall();
+      return {x:r*Math.cos(winkel),z:r*Math.sin(winkel),h:hoehe*(.64+.3*zufall())};
+    });
+    let einheit=0;
+    for(let k=0;k<n;k++) {
+      const a=rand[k],b=rand[(k+1)%n];
+      einheit+=(a.z*b.x-a.x*b.z)*(hoehe+a.h+b.h)/6;
+    }
+    const radius=Math.sqrt(volumen/einheit);
+    // Jeden weiteren Brocken dicht an einem der Nachbarn anlegen.
+    // Umkreise dürfen sich berühren, nicht ineinander stecken.
+    const minD=abstand+.025+radius;
+    let u=mitte,d=Math.max(minD,fuss);
+    if(haufen.length) {
+      d=Math.max(...haufen.map(q=>q.d+q.radius))+radius;
+      let nah=d-fuss;
+      for(const q of haufen) for(let j=0;j<12;j++) {
+        const a=w+j*Math.PI/6,x=q.u+(q.radius+radius)*Math.cos(a),z=q.d+(q.radius+radius)*Math.sin(a);
+        const weg=Math.hypot(x-mitte,z-fuss);
+        if(z<minD || weg>=nah || haufen.some(p=>Math.hypot(x-p.u,z-p.d)<radius+p.radius-1e-10)) continue;
+        u=x; d=z; nah=weg;
+      }
+    }
+    haufen.push({u,d,radius});
+    const punkt=(x:number,z:number,h:number):Ort=>[x,boden(x,z)+h,z];
+    const unten=rand.map(({x,z,h})=>punkt(u+x*radius,d+z*radius,-.5*h));
+    const oben=rand.map(({x,z,h})=>punkt(u+x*radius,d+z*radius,.5*h));
+    const basis=punkt(u,d,-.5*hoehe),spitze=punkt(u,d,.5*hoehe);
     const lage=fein?LAGE.staub:LAGE.brocken;
-    const stueck:Flaeche[]=[{a:oben[0],b:oben[1],c:oben[2],lage,licht:1},
-      {a:unten[0],b:unten[2],c:unten[1],lage,licht:.48}];
-    for(let k=0;k<3;k++) {
-      const j=(k+1)%3;
-      stueck.push({a:unten[k],b:unten[j],c:oben[k],lage,licht:.73},
+    const stueck:Flaeche[]=[];
+    for(let k=0;k<n;k++) {
+      const j=(k+1)%n;
+      stueck.push({a:spitze,b:oben[k],c:oben[j],lage,licht:.9},
+        {a:basis,b:unten[j],c:unten[k],lage,licht:.48},
+        {a:unten[k],b:unten[j],c:oben[k],lage,licht:.73},
         {a:oben[k],b:unten[j],c:oben[j],lage,licht:.73});
     }
     teile.push(stueck);

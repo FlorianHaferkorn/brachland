@@ -15,7 +15,7 @@
  */
 import * as THREE from 'three';
 import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
-import { DORFHEUTE_AN } from './dorfheute.js';
+import { DORFHEUTE_AN, dorfmessAus } from './dorfheute.js';
 import { AUSBAU_FARBE, AUSBAU_RAUSCHEN } from './hausausbau.js';
 import { HAUSAUSBAU_AN, BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
 import { bueschelTextur } from './laubkarten.js';
@@ -876,8 +876,6 @@ const GLUT_FARBE = new THREE.Vector3(0.30, 0.21, 0.11);
 // D1621: Die mineralische Deckschicht ersetzt hier auch die alte Stein-Normale.
 // Die Wandkoordinaten sind in Weltmetern, über alle Dreiecke hinweg.
 const DORFFARBE = /* glsl */ `
-  bool dorfHaus = vZustand.x < 3. && abs(fract(vZustand.x)-.5)<.001;
-  bool dorfPutz = dorfHaus && scanR < .5;
   bool dorfGlas = dorfHaus && abs(vRolle-5.)<.01;
   if (dorfPutz) {
     vec2 p = vec2(dot(vHausPos.xz,vec2(vHausNormal.z,-vHausNormal.x)),vHausPos.y);
@@ -970,7 +968,7 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
       if (mass > 0.01`) : VERFALL_FARBE;
   // D365: POM verschiebt die Weltlage in der Wandebene. D387: Die Wandnormale kommt aus dem Eckenattribut und
   // hängt damit nicht mehr an der (verschobenen oder unverschobenen) Lage.
-  const scanPars = pom ? SCAN_PARS.replace('varying vec3 vHausPos;', 'varying vec3 vHausPos;' + pomPars(HOF_AN, HOF_ZIEL_AN))
+  const scanPars = pom ? SCAN_PARS.replace('varying vec3 vHausPos;', 'varying vec3 vHausPos;' + pomPars(HOF_AN, HOF_ZIEL_AN, dorf))
     : SCAN_PARS;
   material.onBeforeCompile = (shader) => {
     // Hinter der Wand sieht man sonst die Brüstung von innen, obwohl die Fassade
@@ -1018,7 +1016,12 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
   float scanR = floor(vRolle + 0.5);
   ${BAUWELT_AN ? 'verfallPixel = max(length(dFdx(vViewPosition)), length(dFdy(vViewPosition)));' : ''}
   ${HOF_ZIEL_AN ? `float zielHaus = step(4.0, ${HOF_ORTSALTERUNG_AN ? 'mod(vZustand.x,8.0)' : 'vZustand.x'}); if (scanR >= 6.0) scanR = 4.0;` : ''}
-  ${pom ? pomWahl({ hof: HOF_AN, ziel: HOF_ZIEL_AN, west: WESTDETAIL_AN, milbinger: !!milbinger, normale: HAUSFRONT_AN }) : ''}
+  ${dorf ? `// Nur die vom Dorfgenerator markierten Häuser erhalten den kürzeren Strahlweg.
+  bool dorfHaus = vZustand.x < 3. && abs(fract(vZustand.x)-.5)<.001;
+  bool dorfPutz = dorfHaus && scanR < .5;
+  float dorfGewicht = dorfHaus ? 1.-smoothstep(5.,8.,length(vViewPosition)) : 1.;
+  ${dorfmessAus('putzpom') ? 'if(dorfPutz) dorfGewicht=0.;' : ''}` : ''}
+  ${pom ? pomWahl({ dorf, hof: HOF_AN, ziel: HOF_ZIEL_AN, west: WESTDETAIL_AN, milbinger: !!milbinger, normale: HAUSFRONT_AN }) : ''}
   vec2 scanP = vec2(0.0);
   ${WELTLOOK_AN && BAUWELT_AN ? 'bool blockwand = abs(vRolle-1.25) < .02; float blockFlanke = 0.0;' : ''}
   ${deckziegel ? 'float ziegelLicht = 1.0, ziegelSicht = 0.0, ziegelScan = 0.0, ziegelTasche = 0.0; vec2 ziegelFlanke = vec2(0.0);' : ''}
@@ -1040,7 +1043,7 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
     // Derselbe Scan liefert Lage, Normalen und Höhe von Putzkörnern, Feldsteinen und Ziegelnasen.
     vec2 dx = dFdx(scanP), dy = dFdy(scanP);
     float meter = scanR < .5 ? uScanMeter.x : scanR < 1.5 ? uScanMeter.y : scanR < 2.5 ? uScanMeter.z : uScanMeter.w;
-    float sicht = (1.0-smoothstep(12.,32.,length(vViewPosition))) *
+    float sicht = ${dorf ? 'dorfGewicht * ' : ''}(1.0-smoothstep(12.,32.,length(vViewPosition))) *
       (1.0-smoothstep(.018,.064,max(length(dx),length(dy))*meter));
     if (sicht > 0.0) {
       vec3 blick = normalize(cameraPosition - vHausPos);

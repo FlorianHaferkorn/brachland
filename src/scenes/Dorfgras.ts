@@ -17,10 +17,10 @@ const grenzen = (m:number[]) => m.map(n=>n.toFixed(3)).join(',');
 type Pflanzen = ReturnType<typeof scanwiese>;
 
 function halme(map:T.Texture, normalMap:T.Texture, arm:T.Texture, fern:boolean, zeit:{value:number}) {
-  const m = new T.MeshStandardMaterial({map,normalMap,roughnessMap:arm,aoMap:arm,
-    aoMapIntensity:.46,roughness:1,alphaTest:HORST_SCHWELLE,alphaToCoverage:true,side:T.DoubleSide});
+  const m = new T.MeshStandardMaterial({map,normalMap:fern?null:normalMap,roughnessMap:fern?null:arm,
+    roughness:1,alphaTest:HORST_SCHWELLE,alphaToCoverage:true,side:T.DoubleSide});
   m.normalScale.setScalar(.52);
-  m.customProgramCacheKey = ()=>'dorfgras11-'+fern;
+  m.customProgramCacheKey = ()=>'dorfgras12-'+fern;
   m.onBeforeCompile = shader => {
     mitWindfeld(shader);
     shader.uniforms.uZeit = zeit;
@@ -29,6 +29,12 @@ function halme(map:T.Texture, normalMap:T.Texture, arm:T.Texture, fern:boolean, 
       '#include <begin_vertex>', `#include <begin_vertex>
       vec3 wurzel = instanceMatrix[3].xyz;
       vWeite = distance(wurzel, cameraPosition);
+      // Die Sichtauswahl umfasst je 16 Wurzeln. Einzelne Restpflanzen
+      // vor Wind, Rasterung und erster Atlasprobe vollständig auslassen.
+      if (${fern ? `vWeite <= ${wechsel[0].toFixed(3)} || ` : ''}vWeite >= ${(fern ? SCAN_AUSLAUF[1] : wechsel[1]).toFixed(3)}) {
+        gl_Position = vec4(2.,2.,2.,1.);
+        return;
+      }
       vSpitze = smoothstep(.02,.88,position.y);
       // Gleicher Staudruck und dieselbe Biegerichtung wie D1461.
       // Weltmeter erst nach der Skalierung anwenden, Fuß ruht.
@@ -49,8 +55,26 @@ function halme(map:T.Texture, normalMap:T.Texture, arm:T.Texture, fern:boolean, 
         ${fern ? `if(los >= fernanteil - smoothstep(${grenzen(SCAN_AUSLAUF)},vWeite)) discard;` :
           'if(los < fernanteil) discard;'}
         if(diffuseColor.a < .5) discard;
-        diffuseColor.rgb *= mix(.64,1.14,vSpitze);
+        diffuseColor.rgb *= mix(.76,1.20,vSpitze);
       `)
+      .replace('#include <normal_fragment_maps>',`
+        // Beide Seiten teilen sich dieselbe Reliefkarte. Three dreht die
+        // dritte Achse des Tangentenraums auf der Rückseite automatisch.
+        normal *= faceDirection;
+        #ifdef USE_NORMALMAP_TANGENTSPACE
+          tbn[2] = normal;
+        #endif
+        #include <normal_fragment_maps>
+        // Acht der zehn Bermuda-Normalen zeigen bereits im Scan abwärts.
+        // Die dünnen Blattseiten teilen sich das Licht der oberen Halbkugel.
+        // Die Normale zur mittleren Hülle des Grasstocks neigen (Setzung).
+        vec3 oben = viewMatrix[1].xyz;
+        normal = normalize(normal + oben * (.46 - 2. * min(0.,dot(normal,oben))));
+      `)
+      // Die ARM-Kanäle für Rauheit und Verdeckung liegen am selben Ort.
+      // Nur eine Probe, in der leichten Stufe genügt die Farbkarte.
+      .replace('#include <aomap_fragment>',fern ? '' :
+        'reflectedLight.indirectDiffuse *= mix(1.,texelRoughness.r,.32*(1.-fernanteil));')
       .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
         reflectedLight.directSpecular *= .24;
         reflectedLight.indirectSpecular *= .28;
@@ -66,7 +90,7 @@ function halme(map:T.Texture, normalMap:T.Texture, arm:T.Texture, fern:boolean, 
 // Von den schmalen Gräsern erfasst der Scan nur einen Austrieb. Die
 // Breite steht für den Stock mit seitlichen Ausläufern (Setzung in m).
 const breite:Record<Scanart,number> = {
-  bermuda:.207, mittel1:.116, mittel2:.236, scharbock:.093, loewenzahn:.054, sauerampfer:.125, kraut:.088,
+  bermuda:.153, mittel1:.106, mittel2:.201, scharbock:.082, loewenzahn:.049, sauerampfer:.107, kraut:.074,
 };
 // Linearer Farbgewinn je Scan. Die Bildhelligkeit bleibt von der Sonne abhängig.
 const ton: Record<Scanart,number> = {
@@ -89,6 +113,7 @@ export function baueScanwiese(pflanzen:Pflanzen, szene:T.Group, karten:[T.Textur
       if(!(vorlage instanceof T.Mesh)) throw Error('Pflanzennetz fehlt: '+name);
       const n = new T.InstancedMesh(vorlage.geometry,stoff[Number(fern)],zellen.length);
       n.name = name;
+      n.castShadow = false;
       n.receiveShadow = true;
       zellen.forEach(({x,y,z,mass,dreh,neigung,hoehe,stroh,hoch},i)=>{
         const b = (hoch ? .16 : breite[art])*mass;
@@ -98,7 +123,7 @@ export function baueScanwiese(pflanzen:Pflanzen, szene:T.Group, karten:[T.Textur
         matrix.elements[4] = Math.cos(dreh)*neigung*hoehe;
         matrix.elements[6] = -Math.sin(dreh)*neigung*hoehe;
         n.setMatrixAt(i,matrix);
-        n.setColorAt(i,farbe.setRGB(1+.76*stroh,1-.08*stroh,.94-.15*stroh).multiplyScalar(ton[art]));
+        n.setColorAt(i,farbe.setRGB(1.37+.88*stroh,1.08-.08*stroh,1.02-.09*stroh).multiplyScalar(ton[art]));
       });
       const sicht = hofauswahl(n,fern ? SCAN_AUSLAUF[1] : wechsel[1],fern ? wechsel[0] : 0);
       sicht.merke();

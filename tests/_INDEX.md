@@ -404,14 +404,14 @@ owns: *.test.ts
 | `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
 | `musterlicht.test.ts` | D1635 · Rückstrahlung und Verdeckung an Halle 1684 aus den WebP-Karten, AgX-Näherung, Glasreflex, Anstrich und Licht auf der Werkbank. |
-| `putzbruch.test.ts` | D1635 · Schnittflächen und Unterhöhlung, zwei Haftpunkte je Scholle, Volumen und Bodenauflage des Schutts. |
+| `putzbruch.test.ts` | D1635 · Schnittflächen, Rundung und Unterhöhlung, zwei Haftpunkte je Scholle, Schuttvolumen und Einbettung im Boden. |
 | `musterhaus.test.ts` | D1635 · Halle 1684 mit Scans und Fotomaterial. Zeichenpuffer, Dreieckgrenze, Kontaktketten bis zum Geländenetz und 52 Sichtstrahlen von den Nahkameras und aus ort-0. Pfannenatlas, beidseitige Auflage am Holzstoß, Schattenöffnungen, Stufenwechsel und Auflager der Fernpfannen. |
 | `dorfmuster.test.ts` | D1621 · Ortsprobe mit Torwand 1684, Wohnblock 1709, Glasbruch, Dachtrieben, Laubverdeckung, Putzschichten, Schutt, Kameraschwenk und Teilupdates der Instanzpuffer. |
-| `dorfheute.test.ts` | D1621–D1635 · Bauzeit, Pflege, Daten und Türen aller generierten Häuser des Œntals mit und ohne Schalter. |
+| `dorfheute.test.ts` | D1621–D1635 · Bauzeit, Pflege, Daten und Türen aller generierten Häuser des Œntals mit und ohne Schalter, fünf Gegenläufe mit dorfmess. |
 | `dorfstrasse.test.ts` | Schollen, Fahrspur, begehbare Flächen, Zusammenhalt des Rostgerippes und Bodenauflage der vier Felgen. |
 | `dorfboden.test.ts` | D1635 · Hofmaske und Bodenkarten im Geländematerial, Schalter und Bildabrufe. |
 | `dorfscans.test.ts` | D1635 · Dateigröße, Kanäle der Putzhöhen, Deckung je Bildstufe, Wurzelanschluss und ausbleibende Abrufe ohne Schalter. |
-| `dorfwiese.test.ts` | D1635 · Größen, Bodenanschluss, Überlappung, Gruppen, Torweg, Sichtauswahl und Kosten der Hofwiese sowie Nesselherden am Wohnblock. |
+| `dorfwiese.test.ts` | D1635 · Größen, Bodenanschluss, Überlappung, Blattlicht, Torweg, Sichtauswahl und Kosten der Hofwiese sowie Nesselherden am Wohnblock. |
 | `dorfwuchs.test.ts` | Triebe und Blätter mit Halt, Öffnungen und Wuchshöhe. |
 | `dorfzubehoer.test.ts` | Auflage, Neigung und Freihaltung an Dach und Boden. |
 | `hauskacheln.test.ts` | D1500 · Haus- und Gartenkacheln beider Regionen im gemeinsamen Zeichenpuffer, Attribute und Wandfläche je Haus mit und ohne Hauszugang, Modellhof gesondert. |

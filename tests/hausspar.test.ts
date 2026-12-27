@@ -28,6 +28,13 @@ if (process.argv[2] === 'shaderkind') {
   const alt = capture('&hauskompakt=0'), neu = capture('&hauskompakt=1'), nurIndex = capture('&hauskompakt=1&hausshader=0');
   let anzahl = 0;
   const pruefe = (name: string, gut: boolean) => { assert.ok(gut, name); anzahl++; console.log(`  ✓ ${name}`); };
+  const dorf = capture('&bau=1&dorfheute=1&pom=1').fragment;
+  const ohnePutz = capture('&bau=1&dorfheute=1&pom=1&dorfmess=putzpom').fragment;
+  pruefe('Dorfhäuser mit 8 m Reichweite', dorf.includes('1.-smoothstep(5.,8.,length(vViewPosition))')
+    && dorf.includes('&& dorfGewicht > 0.') && !alt.fragment.includes('dorfGewicht'));
+  pruefe('Gegenlauf ohne Parallaxe im Putz', ohnePutz.includes('if(dorfPutz) dorfGewicht=0.;')
+    && !dorf.includes('if(dorfPutz) dorfGewicht=0.;'));
+  pruefe('Ohne Dorf kein Eingriff des Messparameters', capture('&dorfmess=putzpom').fragment === capture('').fragment);
   pruefe('Kompakt0 zeigt bisherigen Shaderpfad', !alt.kompakt && !alt.spar);
   pruefe('Kompakt1 aktiviert Shaderersparnis', neu.kompakt && neu.spar);
   pruefe('Shader0 lässt Indexprobe aktiv und deaktiviert Shaderersparnis', nurIndex.kompakt && !nurIndex.spar);

@@ -312,9 +312,11 @@ anschluss('Nagelrost','Nagelbrett');
 anschluss('Putzscholle','Bruchkante');
 for(const t of alle('Putzschutt')) {
   const pos=t.g.attributes.position;
-  for(let i=3;i<6;i++) {
+  for(let k=0;k<pos.count;k+=12) for(let j=0;j<3;j++) {
+    const i=k+3+j, oben=k+[0,2,1][j];
     const tiefe=b.boden(pos.getX(i),pos.getZ(i))-pos.getY(i);
-    assert.ok(tiefe>=0 && tiefe<.001,'Jeder Auflagepunkt des Schutts am Gelände');
+    const halb=(pos.getY(oben)-pos.getY(i))*.5;
+    assert.ok(tiefe>0 && halb<=.00901 && Math.abs(halb-tiefe)<.0001,'Jeder Schuttsektor halb im Gelände');
   }
 }
 {
@@ -470,6 +472,12 @@ for(const i of [0,1,2,1,0]) {
     const dreiecke=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
     summe+=dreiecke*anzahl;
     netze++;
+    if(o.name==='Rankenblatt') {
+      const sh={...T.ShaderLib.standard,uniforms:{}};
+      o.material.onBeforeCompile(sh,{} as T.WebGLRenderer);
+      assert.ok(sh.fragmentShader.includes('irradiance+=.30*(hinten-vorn)'));
+      assert.equal(o.material.emissive.getHex(),0);
+    }
     if(o.name==='Dachpfanne') {
       assert.equal(dreiecke,[36,12,4][i]);
       assert.equal(o.geometry.attributes.kachel.count,anzahl);

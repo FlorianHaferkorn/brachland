@@ -31,6 +31,10 @@ pruefe('senkrechter Blick: kein seitlicher Versatz', nah(senk.u, 0) && nah(senk.
 
 console.log('Shadertext');
 const pars = pomPars(true, true), wahl = pomWahl({ hof: true, ziel: true, west: true, milbinger: true, normale: true });
+const dorf = pomWahl({ hof:false, ziel:false, west:false, milbinger:false, normale:true, dorf:true });
+pruefe('Nur im Dorf früh aus der Strahlsuche aussteigen', dorf.includes('&& dorfGewicht > 0.')
+  && dorf.includes('m, r, dorfGewicht)') && pomPars(false,false,true).includes('float w = dorfGewicht *')
+  && !pars.includes('dorfGewicht') && !wahl.includes('dorfGewicht'));
 pruefe('Schleife mit fester Obergrenze', pars.includes(`i < ${POM.schritteMax}`));
 pruefe('Umleitung der Weltlage', pars.includes('#define vHausPos pomPos'));
 pruefe('rohe Lage vor den Ableitungen', wahl.indexOf('pomPos = hausPosRoh()') < wahl.indexOf('dFdx(pomPos)'));

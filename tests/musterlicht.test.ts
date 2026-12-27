@@ -1,6 +1,7 @@
 /** D1635 · CPU-Probe der Halle. Tatsächliche WebP-Kanäle, keine GPU- oder Bildmessung. */
 import { KALK_M, ALT_M, mischung } from '../src/world/putzbruch.js';
-import { unterputzTon } from '../src/scenes/Putzrelief.js';
+import { POM } from '../src/world/hauspom.js';
+import { kalkTon, unterputzTon, putzrelief, putzSuche } from '../src/scenes/Putzrelief.js';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import * as T from 'three';
@@ -34,6 +35,13 @@ async function wandprobe() {
   for(const t of [uSchollen.value,uAltHvr.value]) assert.equal(t.colorSpace,T.NoColorSpace);
   assert.equal(mat.metalness,0);
   assert.ok(shader.fragmentShader.includes('roughnessFactor=relief.b') && shader.fragmentShader.includes('mix(1.,relief.g'));
+  assert.ok(shader.fragmentShader.includes('anstrich*vec3('+kalkTon.join(',')+')'));
+  assert.ok(shader.fragmentShader.includes('smoothstep(5.,8.,abstandPutz)'));
+  assert.ok(shader.fragmentShader.includes('smoothstep(3.5,5.,abstandPutz)'));
+  const ohne={...T.ShaderLib.standard,uniforms:{}} as Parameters<typeof mat.onBeforeCompile>[0];
+  putzrelief(ohne,[mat.map!,mat.normalMap!,uSchollen.value,uAlt.value,shader.uniforms.uAltNormal.value,uAltHvr.value,shader.uniforms.uZiegel.value],false,false);
+  assert.ok(!ohne.fragmentShader.includes('schnitt(') && !ohne.fragmentShader.includes('sonne='));
+  assert.ok(ohne.fragmentShader.includes('textureGrad(uAltNormal'));
   const [bild,alt,hvr,hvrAlt]=await Promise.all([mat.map!,uAlt.value,uSchollen.value,uAltHvr.value].map(karte));
   const flaeche=new T.Mesh(geo,mat);
   const strahl=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));
@@ -53,7 +61,7 @@ async function wandprobe() {
     const ao=1+dorf.muster.verdeckung.putz*(((1-f)*hvr[k+1]+f*hvrAlt[l+1])/255-1);
     for(let kanal=0;kanal<3;kanal++){
       const wert=(i:number)=>geo.attributes.color.getComponent(i,kanal);
-      const farbe=mat.color.toArray()[kanal]*((1-f)*linear[bild[k+kanal]]+f*linear[alt[l+kanal]])*(x*wert(a)+y*wert(b)+z*wert(c));
+      const farbe=kalkTon[kanal]*mat.color.toArray()[kanal]*((1-f)*linear[bild[k+kanal]]+f*linear[alt[l+kanal]])*(x*wert(a)+y*wert(b)+z*wert(c));
       albedo[kanal]+=farbe;
       diffus[kanal]+=farbe*ao;
     }
@@ -98,6 +106,24 @@ haus.traverse(o=>{
 });
 // Seit Runde 10 gehören Schollen, Schutt, Sockelspritzer und Unterschnitt derselben Wand dazu.
 assert.deepEqual(hofputz.sort(),['Bruchkante','Laibung','Oberputz','Putzscholle','Putzschutt','Spritzwasser','Sturz','Sturzflanke','Sturzriss','Torlaibung','Unterschnitt']);
+// Ziel ist der Farbanteil bei gleicher Leuchtdichte. Prüfen an den
+// gemittelten sRGB-Proben der Leitung aus ort-0, vor der Tonwertkurve.
+const dekodiere=(werte:number[])=>werte.map(v=>new T.Color(v/255,0,0).convertSRGBToLinear().r);
+const grau=dekodiere([121,122,123.5]), ziel=dekodiere([123.5,109,92]);
+const warm=grau.map((v,i)=>v*kalkTon[i]);
+assert.ok(Math.abs(hell(warm)-hell(grau))<1e-6);
+for(let i=0;i<3;i++) assert.ok(Math.abs(warm[i]/hell(warm)-ziel[i]/hell(ziel))<1e-5);
+assert.ok(unterputzTon[0]>unterputzTon[1] && unterputzTon[1]>unterputzTon[2]);
+for(const kachel of [-3,-1,0,2]) {
+  const anteil=(spalte:number)=>mischung((kachel+spalte/1024-.37)*ALT_M,1.3);
+  for(let spalte=645;spalte<=775;spalte++) assert.equal(anteil(spalte),0);
+  assert.ok(anteil(400)>.15 && anteil(900)>.15);
+}
+// Obergrenze für das verbleibende Suchintervall, wenn der erste
+// Schnitt gefunden wurde. Kein Nachweis der Sichtbarkeit bei Streiflicht.
+const fehler=POM.tiefe[0]/(POM.flachAus*putzSuche.schritteMin*2**putzSuche.verfeinerung);
+assert.ok(fehler<KALK_M/1024);
+assert.ok(1+putzSuche.schritteMax+putzSuche.verfeinerung<=20);
 const {albedo,diffus}=await wandprobe();
 console.log('Putz linear',runde(albedo),'Y',hell(albedo).toFixed(4),'diffus mit ARM',runde(diffus));
 assert.ok(hell(albedo)>=.5 && hell(albedo)<=.7,'Kalkputz außerhalb der Vorgabe');

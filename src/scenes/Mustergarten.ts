@@ -2,6 +2,8 @@
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
 import { mulberry } from '../world/wandschaden.js';
+import { dorfmessAus } from '../world/dorfheute.js';
+import { blattlicht } from './Dorflaub.js';
 import type { Musterbau, Punkt } from './Musterbau.js';
 
 const {sin,cos,PI}=Math;
@@ -231,11 +233,11 @@ export function fernhorst() {
   return horst(mulberry(daten.muster.saat+39),false,true);
 }
 
-function saum(b:Musterbau,w:()=>number,laub:T.MeshStandardMaterial[]) {
+function saum(b:Musterbau,wurf:()=>number,laub:T.MeshStandardMaterial[]) {
   const gruen=new T.MeshStandardMaterial({color:'#a9ad53',vertexColors:true,side:T.DoubleSide});
   const kraut=gruen.clone();
   kraut.color.set('#93a64e');
-  const formen=[horst(w,false),horst(w,false),horst(w,true)];
+  const formen=[horst(wurf,false),horst(wurf,false),horst(wurf,true)];
   const blatt=new T.BufferGeometry();
   // Gefaltete Spreite. Der Blattstiel steckt im Boden, die Spitze folgt dem Hang.
   blatt.setAttribute('position',new T.Float32BufferAttribute([
@@ -244,10 +246,14 @@ function saum(b:Musterbau,w:()=>number,laub:T.MeshStandardMaterial[]) {
   blatt.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
   blatt.computeVertexNormals();
   const [beetBreite,beetTiefe]=daten.muster.beetM;
-  for(let i=0;i<1120;i++) {
+  // Unabhängige Nachsaat im trockenen Streifen. Kleine Horste ab 8 cm
+  // Wandabstand, dieselben Ausschlüsse wie an Tonne, Tor und Beet.
+  const nachsaat=mulberry(daten.muster.saat+82);
+  for(let i=0;i<1340;i++) {
+    const w=i<1120 ? wurf : nachsaat;
     // Dichte Nester an der Wand und zwischen den Tritten am Rand des Zugangs.
-    const wand=i<435,weg=i>=835;
-    const u=w()*12-6, z=wand?.065+.57*w()**2:.24+w()*2.9;
+    const wand=i<435 || i>=1120,weg=i>=835 && !wand;
+    const u=w()*12-6, z=i>=1120?.08+.3*w():wand?.065+.57*w()**2:.24+w()*2.9;
     const x=weg?mitte(z)+(i%2?1:-1)*(halbeSpur(z)+.71*w()**2-.25):u;
     const abstandBeet=Math.max(beetLinks-x,x-beetLinks-beetBreite,beetHinten-z,z-beetHinten-beetTiefe);
     const frei=Math.min(abstandBeet,Math.hypot(x+5.584,z-.399)-.29,z-.04);
@@ -257,27 +263,27 @@ function saum(b:Musterbau,w:()=>number,laub:T.MeshStandardMaterial[]) {
     const y=b.boden(x,z), nest=.5+.24*sin(x*4.77+z*3)+.26*sin(x*2.7-z*6);
     if(y>.26 || !wand&&!weg&&nest<w()*.7) continue;
     const art=w()<(weg?.29:.12)?2:i%2;
-    const h=(.088+.21*nest*w()+.13*Math.max(0,1-2*z)*w())*(.28+.72*T.MathUtils.smoothstep(rand,-.24,.22));
+    const h=(i>=1120?.09+.087*w():.088+.21*nest*w()+.13*Math.max(0,1-2*z)*w())*(.28+.72*T.MathUtils.smoothstep(rand,-.24,.22));
     const ausladung=Math.min(.8*h,frei);
     b.teil(art===2?'Wegerich':'Sockelgras',formen[art],art===2?kraut:gruen,
       lage([x,y-.009,z],[ausladung,art===2?h*.46:h,ausladung],w()*PI*2));
-    if(w()>(Math.abs(rand)<.26?.89:.46)) continue;
+    if(i>=1120 || w()>(Math.abs(rand)<.26?.89:.46)) continue;
     const a=w()*PI*2,l=Math.min(.052+.065*w(),frei);
     const dy=b.boden(x+sin(a)*l,z+cos(a)*l)-y;
     b.teil('Falllaub',blatt,laub[4+(i%2)],lage([x,y-.003,z],[l*.68,.017,l],a,0,-Math.atan2(dy,l)));
   }
 }
 
-/** Fünflappiges Efeublatt. Der Stiel beginnt am Spross, die Blattfläche
- * wölbt sich nach außen. Helle Adern laufen vom Stiel in die Lappen. */
+/** Rundliche Spreite mit angedeuteten Seitenlappen. Das erste Dreieck
+ * verbindet den Blattstiel mit der gewölbten Basis am Mittelnerv. */
 function efeu() {
-  const pos:number[]=[0,.47,.23,-.025,0,0,.025,0,0],ton:number[]=[1.43,1.26,.96,.53,.48,.31,.53,.48,.31];
+  const pos:number[]=[0,.47,.23,-.025,0,0,.025,0,0],ton:number[]=[1.24,1.22,.96,.53,.48,.31,.53,.48,.31];
   const index:number[]=[1,2,3];
-  const rand=[[0,.18],[-.18,.08],[-.42,.09],[-.32,.32],[-.55,.55],[-.21,.56],
-    [-.16,.75],[.04,1],[.18,.71],[.21,.55],[.54,.48],[.32,.32],[.38,.11],[.17,.085]];
+  const rand=[[0,.18],[-.26,.105],[-.45,.21],[-.49,.42],[-.35,.72],
+    [.035,1],[.34,.74],[.49,.43],[.44,.22],[.26,.11]];
   for(const [i,[x,y]] of rand.entries()) {
     pos.push(x,y,.18+y*.12-Math.abs(x)*.25);
-    const f=i%2?.72:1.04;
+    const f=.88+.16*y+.12*x;
     ton.push(f,f,f*.87);
     index.push(0,3+(i+1)%rand.length,3+i);
   }
@@ -397,22 +403,26 @@ export function mustergarten(b:Musterbau) {
     b.teil('Beetkraut',rosette,laub[i%3],lage([u,y+.223,v],[r,r*.97,r],nachsaat()*PI*2));
   }
   hartriegel(b);
-  saum(b,w,laub);
+  // Die Messprobe überspringt nur die Ausgabe der Grasgruppe. Der
+  // Zufallsstrom für die anschließenden Rankentriebe bleibt identisch.
+  const gras=dorfmessAus('gras') ? {...b,teil:()=>{}} : b;
+  saum(gras,w,laub);
   const bueschel=horst(w,false);
   for(let i=0;i<80;i++){
     const x=-8.14+w()*2.13,z=.16+.18*w();
-    b.teil('Lagergras',bueschel,laub[i%2],lage([x,b.boden(x,z)-.009,z],[.096,.092+.135*w(),.096],w()*6));
+    gras.teil('Lagergras',bueschel,laub[i%2],lage([x,b.boden(x,z)-.009,z],[.096,.092+.135*w(),.096],w()*6));
   }
+  if(dorfmessAus('ranken')) return;
   const efeublatt=efeu();
-  const efeugruen=['#384328','#48522a','#626331','#776337'].map(color=>
-    new T.MeshStandardMaterial({color,vertexColors:true,side:T.DoubleSide,roughness:.65}));
+  const efeugruen=['#697e3d','#78934a','#8a9c4e','#9b803d'].map(color=>
+    blattlicht(new T.MeshStandardMaterial({color,vertexColors:true,side:T.DoubleSide,roughness:.79})));
   const trieb=mulberry(daten.muster.saat+14);
   const blattwurf=mulberry(daten.muster.saat+51);
   function austrieb(p:Punkt,s:number,laenge:number) {
     // Blattstiele weisen von der Mauer weg, ältere Blätter hängen herab.
     const winkel=-s*(.53+w()*1.97),farbe=efeugruen[blattwurf()<.057?3:Math.floor(w()*3)];
     laenge=Math.max(.041,laenge*(.65+.19*blattwurf()));
-    const mass=new T.Vector3(Math.min(.054,laenge*(.66+.23*w())),laenge,laenge);
+    const mass=new T.Vector3(Math.min(.062,laenge*(.81+.16*w())),laenge,laenge);
     // Erst vom Putz abheben, dann in der Wandebene drehen.
     const drehung=new T.Euler(.21+.53*w(),s*(w()-.5)*.54,winkel,'ZYX');
     b.teil('Rankenblatt',efeublatt,farbe,new T.Matrix4().compose(

@@ -47,6 +47,8 @@ const t = shader.uniforms.uFelsNormal.value;
 assert.equal(t instanceof T.DataArrayTexture,an);
 const f = shader.fragmentShader;
 assert.equal(f.includes('float dorfBodenmaske'),an);
+assert.equal(f.includes('hof*smoothstep(5.,8.,pomAbstand)'),an);
+assert.equal(f.includes('hof*smoothstep(3.5,5.,pomAbstand)'),an);
 assert.equal(f.match(/uniform (?:highp )?sampler2D(?:Array)? uFelsNormal;/g)?.length,1);
 if (an) {
   assert.deepEqual([...t.image.data],[1,2,3,255,11,12,13,31,21,22,32,33]);

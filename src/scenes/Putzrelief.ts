@@ -3,10 +3,17 @@
 import * as T from 'three';
 import dorf from '../../content/dorfheute.json';
 import { POM, pomStrahl } from '../world/hauspom.js';
-import { aufbau, KANTE, KALK_M, ALT_M } from '../world/putzbruch.js';
+import { aufbau, KANTE, KALK_M, ALT_M, FUGE_ALT } from '../world/putzbruch.js';
 
+// 7 mm Schicht. Mit 5–16 Lagen und drei Halbierungen ist das
+// Restintervall entlang der Wand kleiner als ein Texel (2,26 mm).
+export const putzSuche={schritteMin:5,schritteMax:16,verfeinerung:3};
 export const putzDatei='/material/dorf11/putz.bin';
-export const unterputzTon=[.54,.53,.52] as const;
+// Leitung, ort-0 Runde 11. Quotient aus Ziel (123,5 / 109 / 92) und
+// Spiel (121 / 122 / 123,5) nach sRGB-Dekodierung, auf gleiches Y normiert.
+export const kalkTon=[1.272165,.956578,.652057] as const;
+// Weniger gesättigter Sand, gleicher mittlerer Reflexionsgrad wie zuvor (Setzung).
+export const unterputzTon=[.568,.526,.49] as const;
 export const putzfotos=[
   ...['damaged_plaster','worn_plaster_wall'].flatMap(name=>['diff','nor','hvr'].map(k=>name+'-'+k)),
   'red_brick_plaster_patch_02-diff',
@@ -43,7 +50,7 @@ export function putzmaterial(bilder:T.Texture[],block=false) {
 }
 
 type Shader=Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0];
-export function putzrelief(sh:Shader,bilder:T.Texture[],block=false) {
+export function putzrelief(sh:Shader,bilder:T.Texture[],block=false,pom=true) {
   for(const [i,name] of ['uSchollen','uAlt','uAltNormal','uAltHvr','uZiegel'].entries())
     sh.uniforms[name]={value:bilder[i+2]};
   sh.vertexShader='attribute vec4 putz; varying vec4 vPutz;\n'+sh.vertexShader.replace(
@@ -61,13 +68,22 @@ export function putzrelief(sh:Shader,bilder:T.Texture[],block=false) {
     vec2 gx=dFdx(feld), gy=dFdy(feld);
     float rolle=floor(vPutz.z+.5);
     bool kalk=(rolle>=0. && rolle<1.5) || rolle==4. || rolle==7.;
-    vec3 sicht=normalize(vViewPosition)*tbn;
-    float gewicht=(1.-smoothstep(5.,10.,length(vViewPosition)))
-      *smoothstep(${POM.flachAus},${POM.flachVoll},sicht.z);
+
     float altAnteil=clamp(.5+.48*sin(1.13*feld.x+.56*feld.y)+.37*cos(.82*feld.x-1.42*feld.y),0.,1.);
     altAnteil=.16+.68*altAnteil*altAnteil*(3.-2.*altAnteil);
+    altAnteil*=smoothstep(${FUGE_ALT.innen},${FUGE_ALT.aussen},abs(fract(altUV(feld).x)-${FUGE_ALT.mitte}));
     vec2 ort=feld;
+    ${pom?`
+    vec3 sicht=normalize(vViewPosition)*tbn;
+    float abstandPutz=length(vViewPosition);
+    float gewicht=(1.-smoothstep(5.,8.,abstandPutz))
+      *smoothstep(${POM.flachAus},${POM.flachVoll},sicht.z);
+    // Ein Versatz unter einem Viertel Bildpunkt rechtfertigt keine Strahlsuche.
+    float weg=length(sicht.xy)*${POM.tiefe[0]}*gewicht/max(sicht.z,.05);
+    float pixelM=max(.00001,min(length(gx),length(gy)));
+    gewicht*=smoothstep(.25,.65,weg/pixelM);
     if(kalk && gewicht>.001${block?' && uPutzBereit':''}) ort=schnitt(feld,gx,gy,sicht,gewicht,altAnteil);
+    ` : ''}
     vec2 verschiebung=ort-feld;
     float eigenschatten=1., verdeckung=1.;
   `;
@@ -80,32 +96,42 @@ export function putzrelief(sh:Shader,bilder:T.Texture[],block=false) {
     const float kalkM=${KALK_M}, altM=${ALT_M};
     vec2 altUV(vec2 p) {return p/altM+vec2(.37,.61);}
     vec3 hvr(vec2 p,float r,vec2 dx,vec2 dy) {
-      return mix(textureGrad(uSchollen,p/kalkM,dx/kalkM,dy/kalkM).rgb,
-                 textureGrad(uAltHvr,altUV(p),dx/altM,dy/altM).rgb,r);
+      vec3 h=textureGrad(uSchollen,p/kalkM,dx/kalkM,dy/kalkM).rgb;
+      if(r<=0.) return h;
+      return mix(h,textureGrad(uAltHvr,altUV(p),dx/altM,dy/altM).rgb,r);
     }
-    float scholle(int q, vec2 p, float r, vec2 dx, vec2 dy) {
+    ${pom?`float scholle(int q, vec2 p, float r, vec2 dx, vec2 dy) {
       return hvr(p,r,dx,dy).r;
     }
     vec2 schnitt(vec2 p0, vec2 dx, vec2 dy, vec3 vt, float w,float r) {
       float meter=1.;
       int q=0;
-      ${pomStrahl('scholle',String(POM.tiefe[0]),'return p0;')}
+      ${pomStrahl('scholle',String(POM.tiefe[0]),'return p0;',putzSuche)}
       return .5*(pa+pb);
-    }
+    }` : ''}
   `+sh.fragmentShader.replace('#include <normal_fragment_maps>',`
     if(rolle<-.5) {
       #include <normal_fragment_maps>
     } ${block?'else if(uPutzBereit)':'else'} {
-      vec3 relief=hvr(ort,altAnteil,gx,gy);
-      vec3 anstrich=mix(textureGrad(map,ort/kalkM,gx/kalkM,gy/kalkM).rgb,
-                        textureGrad(uAlt,altUV(ort),gx/altM,gy/altM).rgb,altAnteil);
-      vec3 korn=mix(textureGrad(normalMap,ort/kalkM,gx/kalkM,gy/kalkM).xyz,
-                    textureGrad(uAltNormal,altUV(ort),gx/altM,gy/altM).xyz,altAnteil)*2.-1.;
+      // Grobputz: nur die feine Körnung aus dem Scan. Die Flecken des
+      // Anstrichs sollen sich nicht im freigelegten Mörtel fortsetzen.
+      // Setzung: 62 cm je Kachel im sandigen Querschnitt.
+      float mass=kalk?1.:3.7;
+      vec3 relief=hvr(ort*mass,kalk?altAnteil:0.,gx*mass,gy*mass);
+      vec2 uv=ort*(mass/kalkM), dx=gx*(mass/kalkM), dy=gy*(mass/kalkM);
+      vec3 anstrich=textureGrad(map,uv,dx,dy).rgb;
+      vec3 korn=textureGrad(normalMap,uv,dx,dy).xyz;
+      if(kalk && altAnteil>0.) {
+        vec2 alt=altUV(ort);
+        anstrich=mix(anstrich,textureGrad(uAlt,alt,gx/altM,gy/altM).rgb,altAnteil);
+        korn=mix(korn,textureGrad(uAltNormal,alt,gx/altM,gy/altM).xyz,altAnteil);
+      }
+      korn=korn*2.-1.;
       korn.xy*=normalScale;
       roughnessFactor=relief.b;
       verdeckung=mix(1.,relief.g,kalk?${dorf.muster.verdeckung.putz}:${dorf.muster.verdeckung.unterputz});
       if(kalk) {
-        diffuseColor.rgb*=anstrich;
+        diffuseColor.rgb*=anstrich*vec3(${kalkTon.join(',')});
         if(rolle==7.) {
           // w in m, Deckung auch bei schmalerem Spalt als Pixelbreite.
           float pixel=max(.0001,fwidth(vPutz.w));
@@ -121,26 +147,28 @@ export function putzrelief(sh:Shader,bilder:T.Texture[],block=false) {
           float gruen=(1.-smoothstep(.01,.42,ort.y))*(.36+.64*relief.r);
           diffuseColor.rgb*=mix(vec3(.48,.47,.45),vec3(.16,.22,.076),gruen);
         }
+        ${pom?`
         #if NUM_DIR_LIGHTS > 0
           vec3 sonne=directionalLights[0].direction*tbn;
-          if(gewicht>.001 && sonne.z>.025) {
+          float schatten=(1.-smoothstep(3.5,5.,abstandPutz));
+          if(schatten>.001 && sonne.z>.025) {
             for(int i=1;i<=4;i++) {
               vec3 weg=sonne*(float(i)*.0028);
               float vor=hvr(ort+weg.xy,altAnteil,gx,gy).r;
-              eigenschatten=min(eigenschatten,1.-gewicht*smoothstep(.03,.24,vor-relief.r-weg.z/${POM.tiefe[0]}));
+              eigenschatten=min(eigenschatten,1.-schatten*smoothstep(.03,.24,vor-relief.r-weg.z/${POM.tiefe[0]}));
             }
           }
-        #endif
+        #endif` : ''}
       } else {
         // Grobputz im Schnitt. Ziegel liegen hinter Mörtelresten.
-        float grau=dot(anstrich,vec3(.2126,.7152,.0722));
+        float grau=mix(.63,dot(anstrich,vec3(.2126,.7152,.0722)),.36);
         vec3 stoff=vec3(${unterputzTon.join(',')})*grau;
         if(rolle==3.) {
           vec3 stein=textureGrad(uZiegel,ort/2.5,gx/2.5,gy/2.5).rgb;
           stoff=mix(stein,stoff,.15+.75*smoothstep(.51,.76,relief.r));
         }
         if(rolle==8.) stoff*=.79;
-        if(rolle==5. || rolle==6.) stoff*=1.24;
+        // Staub und Brocken tragen dieselbe Sandfarbe. Kein Weißaufschlag.
         diffuseColor.rgb=stoff${block?'*vPutz.w':'*vColor.rgb'};
       }
       normal=normalize(tbn*korn);
