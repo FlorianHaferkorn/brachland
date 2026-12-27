@@ -2442,6 +2442,24 @@ export const GegnerDaten = z.object({
   .refine(g => !g.reinigen?.freiwillig || !!g.mensch, 'freiwillig befallen sind nur Menschen (D385)');
 export type GegnerDaten = z.infer<typeof GegnerDaten>;
 
+/** D1556 · Freies Manövrieren, getrennt von Schlag und Körperwerten. */
+const Jagdweise = z.object({
+  kraftN: z.number().positive(), abstandM: z.number().positive(),
+  quer: z.number().positive().max(1), lauernS: z.number().positive(), scheuS: z.number().positive(),
+}).strict();
+const Beisser = Jagdweise.extend({ absetzenS: z.number().positive() });
+export const GegnersinnDaten = z.object({
+  herkunft: z.string().min(1), reibung: z.number().positive(), rueckwaerts: z.number().positive().max(1),
+  leichteWunde: z.number().positive().max(1), flankeGrad: z.number().positive().max(180), wundAb: z.number().positive().max(1),
+  reaktionS: z.number().positive(), lueckeS: z.number().positive(), rudelLuftM: z.number().positive(),
+  arten: z.object({
+    wolf: Beisser, fuchs: Beisser, myzelmolch: Beisser,
+    keiler: Jagdweise, grathorn: Jagdweise, gams: Jagdweise,
+    wegelagerer: Jagdweise, speermann: Jagdweise, axtmann: Jagdweise,
+  }).strict(),
+}).strict();
+export type GegnersinnDaten = z.infer<typeof GegnersinnDaten>;
+
 /** D1515 · Ausschließlich für die renderfreie Kampfprobe. Zeiten in s, Längen in m. */
 const Spielweise = z.object({
   reaktion: z.number().positive(), streuung: z.number().nonnegative(),

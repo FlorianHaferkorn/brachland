@@ -1,5 +1,7 @@
 # Kampfprobe D1515–D1519
 
+[Nachtrag D1556–D1560 mit Schaltervergleich](#gegnersinn)
+
 Stand 26.12.2026 · [Ledger](./_INDEX.md) · [Setzungen](../content/kampfprobe.json) · [Durchlauf](../tools/kampfprobe.ts)
 
 **57.218 Siege, 7.582 Niederlagen, kein Abbruch an der Zeitgrenze.** Die 64.800 Duelle verteilen sich auf 162 Paarungen mit je 400 Seeds. Bei den Regenten hängt die Quote stark davon ab, wie viel Ausdauer die Figur nach einem Schlag behält. Keine Kampfwerte geändert.
@@ -276,3 +278,43 @@ Dauer und erlittene Treffer sind Mittelwerte über alle Ausgänge. Treffer zähl
 | flussvater | – | – | – | – |
 | flussvater-gross | – | – | – | – |
 | werksleib | – | – | – | – |
+
+## Gegnersinn
+
+D1556–D1560 · 27.12.2026 · [Regeln](../src/kampf/gegnersinn.ts) · [Setzungen](../content/gegnersinn.json) · [Regeltests](../tests/gegnersinn.test.ts)
+
+**Der gute Bot gewinnt 13.155 von 13.200 regulären Duellen (99,66 %), zuvor 13.196 (99,97 %).** Der Richtwert von 85–95 % ist verfehlt. Am stärksten sinkt die Quote beim Axtmann. Beim verhärteten Keiler steigt sie um 15,75 Prozentpunkte. Alle regulären und verhärteten Arten bleiben über 75 %. Der Werksleib liegt als unveränderter Regent weiterhin bei 49,75 %.
+
+`npm run kampfprobe -- gegnersinn` rechnet das Profil „gut“ zweimal mit denselben 400 Startwerten ab 1515000 für Klinge, Axt und Speer. Je Zeile und Schalterstellung sind es 1.200 Duelle, insgesamt 43.200. Dauer und erlittene Treffer sind Mittelwerte über Siege und Niederlagen einschließlich des Rückzugs nach einer Aufgabe. Kein Duell lief in die Zeitgrenze. Optionale Teilprobe mit `npm run kampfprobe -- gegnersinn 20 wolf keiler`.
+
+| Gegner | Sieg % aus | an | Dauer s aus | an | Treffer erlitten aus | an |
+|---|---:|---:|---:|---:|---:|---:|
+| Axtmann | 99,92 | 97,83 | 9,57 | 12,58 | 0,26 | 0,61 |
+| Fuchs | 100,00 | 100,00 | 2,60 | 4,56 | 0,15 | 0,15 |
+| Gams | 100,00 | 100,00 | 3,60 | 4,49 | 0,15 | 0,15 |
+| Grathorn | 100,00 | 100,00 | 5,39 | 6,36 | 0,60 | 0,28 |
+| Keiler | 99,92 | 99,83 | 17,30 | 15,39 | 0,70 | 0,51 |
+| Myzelmolch | 100,00 | 100,00 | 4,40 | 5,71 | 0,21 | 0,21 |
+| Speermann | 100,00 | 99,92 | 8,00 | 8,97 | 0,21 | 0,22 |
+| Übungsgegner | 100,00 | 100,00 | 5,66 | 5,66 | 0,29 | 0,29 |
+| Wachwolf | 100,00 | 100,00 | 4,77 | 4,77 | 0,17 | 0,17 |
+| Wegelagerer | 99,83 | 98,67 | 9,00 | 10,93 | 0,33 | 0,62 |
+| Keiler ×2/1,3 | 77,42 | 93,17 | 38,24 | 32,31 | 1,66 | 1,06 |
+| Grathorn ×2/1,3 | 98,08 | 99,67 | 12,18 | 14,49 | 1,29 | 0,75 |
+| Fuchs ×2,5/1,4 | 100,00 | 100,00 | 7,22 | 11,83 | 1,41 | 0,46 |
+| Brutmutter | 95,75 | 95,75 | 73,95 | 73,95 | 2,12 | 2,12 |
+| Flussvater, Bach | 80,92 | 80,92 | 88,37 | 88,37 | 2,28 | 2,28 |
+| Flussvater, groß | 87,92 | 87,92 | 68,67 | 68,67 | 1,73 | 1,73 |
+| Werksleib | 49,75 | 49,75 | 76,41 | 76,41 | 4,16 | 4,16 |
+
+Der [Bot](../tools/kampfprobe.ts) dreht im Duell bis zu 7 rad/s mit, wählt bei gelesener Ansage die passende Paradelinie und greift reguläre Gegner fast nur in Erholung oder Betäubung an. Deshalb findet er selten eine offene Flanke gegen sich und bietet wenig Gelegenheit zum Gegenhieb. Auch er kann die längeren Pausen zur Ausdauererholung nutzen. Der Vergleich isoliert die Wirkung einzelner Manöver nicht. Die Zange wird separat mit zwei und drei Wölfen im Regeltest geprüft.
+
+### Verhalten und Grenzen
+
+- **Biologische Setzungen für die Spielwelt.** Der Wolf sucht die Flanke. Wartende Wölfe verteilen sich um die Spielerin, zu zweit gegenüber, zu dritt in Drittelkreisen. Sie wahren Abstand und teilen sich das bisherige Angriffsrecht samt Atempause. Der Fuchs schlägt den weiteren Bogen und setzt sich länger ab. Der Keiler richtet den Rammstoß nach kurzem seitlichem Anlauf aus. Die Gams ist beweglicher als das Grathorn, der große Myzelmolch sichert nur wenig seitlich. Die Jagd auf einen Menschen, die genauen Winkel, Zeiten und die koordinierte Reihenfolge sind Setzungen für befallene Tiere.
+- **Lesbarkeit.** Eine Flanke ab 65° verkürzt das Lauern. Ein Biss ins Leere oder in den Rollschutz lässt Wolf, Fuchs und Molch zurücksetzen. Der Wolf verzichtet dann auf den noch ausstehenden Nachbiss. Nach Kontakt bleibt die Kette erhalten. Nach einer Wunde zögern die Gegner, ab 60 % Restleben oder weniger für die volle artspezifische Dauer. Der Wachwolf behält seinen Posten und festen Takt, die Übungskapsel ihre Lehrregel.
+- **Menschen.** Erst nach 0,21 s sichtbarem Ausholen können sie die bestehende frontale Deckung zur Schlaglinie bewegen, wenn sie bereit sind oder sich vom letzten Hieb erholen. In der Erholung der Spielerin nutzen sie bis zu 0,48 s zum Ansetzen. Schläge, Ansagedauern, Leben, Haltung, Schaden, Lauftempo und Botprofile bleiben unverändert. Die Regel kennt weder Eingabepuffer noch vorgewählte Linie.
+- **Bewegung.** Massen aus [Fußspuren](../content/fussspuren.json), Menschen mit Ausrüstung wie die Spielfigur 90 kg. Auf festem ebenem Grund gilt mit [g = 9,81 m/s²](../content/physik.json) die Grenze `|F| + |M|/r ≤ min(KraftN, μmg)`. Drehung und Gang teilen sich den Bodenschub. Für das Gierträgheitsmoment dient der umschließende Quader mit `I = m(L² + B²)/12`, als Hebelarm r der größere Wert aus Kapselradius und halber Länge der Mittellinie. Beim Wolf ergeben 285 N und 42 kg höchstens 6,79 m/s², beim Fuchs begrenzt die gesetzte Haftreibung μ = 0,72 den Antritt auf 7,06 m/s². Der Test vergleicht auch den Bremsweg mit `v²/(2a)`.
+- **Vereinfachungen.** Der Kampfkern liefert ebene Positionen und eine Hinderniskorrektur. Das Modell für den freien Gang löst weder einzelne Pfotenkontakte noch Hangkräfte oder wechselnden Untergrund auf. Für Vorschritt, Rückstoß, Körpertrennung und Abgang gelten weiterhin die vorgegebenen Wege und Zeiten, damit Trefferfenster und Ausgänge vergleichbar bleiben. Als Rückwärtsschritt dient der vorhandene Gehclip rückwärts. Bewegung und Übergänge im Spiel sind hier ungeprüft.
+
+Im Spiel mit `?kampf=rudel&gegnersinn=1` oder einzeln mit `?kampf=wegelagerer&kampfprobe=1&gegnersinn=1` prüfen. Zum Vergleich nur `gegnersinn` entfernen. L schaltet auf, WASD bewegt, J und I schlagen, U deckt, K rollt.

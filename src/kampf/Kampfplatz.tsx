@@ -58,7 +58,7 @@ import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
 import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
-import { KAMPFPROBE } from '../spiel/region.js';
+import { GEGNERSINN, KAMPFPROBE } from '../spiel/region.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
@@ -1110,6 +1110,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     const jetzt = kampfUhr(dt);
     const stelleGegner = () => {
       const w = baueKampfwelt(p.x, p.z, gier.current, aufstellung, nacht, wildtierOrt, marionette, wildplaetze);
+      if (GEGNERSINN) w.gegnersinn = true;
       if (ZEICHEN) for (const g of w.gegner) g.werte = mitParadeLohn(mitFolgeAnsage(g.werte), GEGNERBILD.zeichen.paradeOffen);
       if (KAMPFPROBE) for (const g of w.gegner) g.werte = { ...g.werte, kontaktAngriff: true };
       return KAMPFBILD ? mitFestenKoerpern(w) : w;
@@ -2156,6 +2157,10 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
   } else if (g.phase === 'gefallen') {
     unten = einmal(r.aktion('Death') ?? r.aktion('Kampf_Taumeln')); schluessel = 'tod'; dauer = ub.tod;
     fuesse = false; halten = false; straff = 1; blick = false;
+  } else if (!mensch && g.phase === 'erholung' && !g.folge.length && g.jagd && v >= 0.15
+      && g.jagd.vx * Math.sin(g.blick) + g.jagd.vz * Math.cos(g.blick) > 0) {
+    // Nach einem Fehlbiss oder einer Wunde treten die Tiere schon in der Erholung zurück.
+    unten = gehe(v, true); dauer = ub.gang;
   } else if (g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung') {
     // Mensch (D174): der Clip der Linie, aus der er schlägt.
     const c = (g.schlagLinie && cfg.linien?.[g.schlagLinie]) || { clip: cfg.angriff, scheitel: cfg.scheitel, durchzug: cfg.durchzug };
@@ -2203,7 +2208,8 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
   } else {
     const h = KAMPFBILD && mensch ? gangHuefte(g.blick, wegX, wegZ, GEGNERBILD.kampfbild.huefteGrad, F.rueck) : null;
     if (h) { F.rueck = h.rueck; huefteZiel = h.versatz; }
-    unten = gehe(v, h?.rueck);
+    const weicht = !mensch && g.jagd && wegX * Math.sin(g.blick) + wegZ * Math.cos(g.blick) > 0;
+    unten = gehe(v, h?.rueck ?? weicht);
     // Kampfbereit im Gehen: Beine aus dem Gang, Oberkörper in der Hut der Waffe (Ebenen, D457).
     if (mensch) { oben = schleife(F.teil(standClip)?.ober ?? null); if (oben) schluessel += '+hut'; }
     dauer = ub.gang;
