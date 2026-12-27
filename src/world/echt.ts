@@ -67,9 +67,9 @@ export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
 export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
 /** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe an seit der Freigabe vom 26.12.2026; `?bergwiese=0` zeigt den Stand davor. */
 export const BERGWIESE_AN = suche.get('bergwiese') !== '0';
-/** D1535: Getrennte Bildproben, auch bei Weltlook nur auf ausdrücklichen Wunsch. */
-export const GRASFLUSS_AN = an('grasfluss');
-export const GRASFERN_AN = an('grasfern');
+/** D1535–D1542: Fließender Übergang in Bewegung und Halme bis in die Ferne. Vorgabe seit der Freigabe vom 27.12.2026; `?grasfluss=0&grasfern=0` zeigt den Stand davor. */
+export const GRASFLUSS_AN = suche.get('grasfluss') !== '0';
+export const GRASFERN_AN = suche.get('grasfern') !== '0';
 /** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
 export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */

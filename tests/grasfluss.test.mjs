@@ -13,8 +13,8 @@ import { BLATTSICHT, BLATT_GLSL, UFER_GLSL, ufermaske, BLATTHANG, BLATTFREI, MIT
 const modus = process.argv[2] ?? '';
 const fluss = modus === 'fluss' || modus === 'beide', fern = modus === 'fern' || modus === 'beide';
 const adresse = new URL('http://localhost/?weltlook=1');
-if (fluss) adresse.searchParams.set('grasfluss', '1');
-if (fern) adresse.searchParams.set('grasfern', '1');
+if (!fluss) adresse.searchParams.set('grasfluss', '0');
+if (!fern) adresse.searchParams.set('grasfern', '0');
 Object.defineProperty(globalThis, 'location', { value: adresse, configurable: true });
 const { GRASFLUSS_AN, GRASFERN_AN } = await import('../src/world/echt.ts');
 assert.equal(GRASFLUSS_AN, fluss);
