@@ -64,6 +64,51 @@ test('Porenverlust, Rauheit und verschiedene Zeitkonstanten im dünnen Film', ()
   assert(!Regenbilddaten.safeParse({...R, fassade: {...R.fassade, laufbreiteM: 0}}).success);
   assert(!Regenbilddaten.safeParse({...R, mulde: {...R.mulde, himmelsanteil: 1.1}}).success);
   assert(!Regenbilddaten.safeParse({...R, fall: {...R.fall, strichBelichtungS: -1}}).success);
+  assert(!Regenbilddaten.safeParse({...R, fall: {...R.fall, strichDichte: 1.01}}).success);
+  assert(!Regenbilddaten.safeParse({...R, grashimmel: {...R.grashimmel, blauZuGruen: 0}}).success);
+  assert(!Regenbilddaten.safeParse({...R, mulde: {...R.mulde, kroneS: 0}}).success);
+  assert(!Regenbilddaten.safeParse({...R, mulde: {...R.mulde, kronenglanz: 1.1}}).success);
+});
+
+test('Grashimmel folgt den Farbverhältnissen der Vorlage bei gleicher linearer Leuchtdichte', () => {
+  // Flos Vordergrundmittel als sRGB. Die Verhältnisse sind eine Setzung
+  // für den diffusen Anteil vor der Tonwertabbildung, keine Bildprognose.
+  const linear = (r: number, g: number, b: number) => new THREE.Color().setRGB(r/255,g/255,b/255,THREE.SRGBColorSpace);
+  const vorher = linear(70,73,42), ziel = linear(65,69,54);
+  const {rotZuGruen,blauZuGruen} = R.grashimmel;
+  const hell = (c: THREE.Color) => .2126*c.r+.7152*c.g+.0722*c.b;
+  function bedeckt(c: THREE.Color) {
+    const licht = c.clone().multiply(new THREE.Color(rotZuGruen,1,blauZuGruen));
+    return licht.multiplyScalar(hell(c)/Math.max(1e-8,hell(licht)));
+  }
+  const neu = bedeckt(vorher);
+  assert(Math.abs(neu.r/neu.g-ziel.r/ziel.g)<.005);
+  assert(Math.abs(neu.b/neu.g-ziel.b/ziel.g)<.005);
+  const stroh = linear(88,76,45);
+  for (const c of [vorher,stroh,new THREE.Color(0)]) {
+    assert(Math.abs(hell(bedeckt(c))-hell(c))<1e-12);
+  }
+  const abstand = (a: THREE.Color, b: THREE.Color) => (a.r/a.g)/(b.r/b.g);
+  assert(Math.abs(abstand(neu,bedeckt(stroh))-abstand(vorher,stroh))<1e-12);
+});
+
+test('Kurze Kapillar-Schwerewelle, Spritzkrone und begrenztes Streulicht im flachen Blick', () => {
+  const m = R.mulde;
+  // Dispersionsrelation für eine ebene Wasseroberfläche. Oberflächenspannung
+  // 0,073 N/m für kühles Süßwasser gesetzt, Wellenzahl aus dem Shader in rad/m.
+  const k = 215, sigma = .073;
+  const tempo = Math.sqrt((PHYSIK.schwerkraft/k + sigma*k/PHYSIK.wasserdichte) * Math.tanh(k*m.tiefeM));
+  assert(Math.abs(m.ringTempoMs-tempo)<.015);
+  assert(m.ringSteigung>.105 && m.ringSteigung/k<.001);
+  assert(m.kroneS*m.ringTempoMs<2*Math.PI/k);
+  // CIE-Horizont = 3/7 des Himmelsmittels. Die Mischung liegt auch
+  // bei streifender Sicht dazwischen, senkrecht bleibt der Zenit erhalten.
+  const licht = (sinHoehe: number) => {
+    const himmel = (1+2*sinHoehe)*3/7;
+    return himmel+Math.max(0,1-himmel)*m.streulicht*(1-sinHoehe)**2;
+  };
+  assert(licht(0)>3/7 && licht(0)<1);
+  assert.equal(licht(1),9/7);
 });
 
 test('Schlagregen erreicht die Wand nach der Fallzeit des mittleren Tropfens', () => {
@@ -223,6 +268,11 @@ test('Beide Shadertexte und Programmschlüssel aus und trocken bytegleich, Film 
     assert.match(nass.vertexShader,/vRegen =/);
     if (!(m instanceof THREE.MeshDepthMaterial)) assert.match(nass.fragmentShader,/regenFilm = wasserfilm/);
     if (art==='gras') assert.match(nass.vertexShader,/richtungKnick/);
+    if (art==='gras') {
+      assert(nass.fragmentShader.includes(`halmLicht * vec3(${R.grashimmel.rotZuGruen.toFixed(5)},1.,${R.grashimmel.blauZuGruen.toFixed(5)})`));
+      assert.match(nass.fragmentShader,/dot\(halmLicht,hellHalm\).*dot\(halmHimmel,hellHalm\)/);
+      assert.match(nass.fragmentShader,/mix\(halmLicht,halmHimmel,uRegendecke\*vRegen.x\)/);
+    } else assert.doesNotMatch(nass.fragmentShader,/halmHimmel/);
     if (['erde','weg','gras','wiese','haus'].includes(art)) {
       assert.equal(nass.uniforms.uRegendecke,REGENDECKE);
       assert.match(nass.fragmentShader,/indirectDiffuse \*= 1\. \+ uRegendecke/);
@@ -236,7 +286,11 @@ test('Beide Shadertexte und Programmschlüssel aus und trocken bytegleich, Film 
     if (art==='weg' || art==='erde') {
       assert.match(nass.fragmentShader,/ueberKies/);
       assert.match(nass.fragmentShader,/naturboden\*freieSicht/);
-    }
+      assert.match(nass.fragmentShader,/sin\(phase\*215\.\)/);
+      assert(nass.fragmentShader.includes(`kronenweg = ${(R.mulde.kroneS*R.mulde.ringTempoMs).toFixed(6)}`));
+      assert.match(nass.fragmentShader,/ringpaar\.z\) \* aufloesungNass \* naturboden \* spiegel/);
+      assert.match(nass.fragmentShader,/max\(wolkenlicht,uRegenhimmel\),streulicht/);
+    } else assert.doesNotMatch(nass.fragmentShader,/kronenweg|aufschlagNass|float streulicht =/);
     if (art==='strasse') assert.doesNotMatch(nass.fragmentShader,/ueberKies|freieSicht|naturboden/);
     if (art==='haus') assert.equal(nass.vertexShader.match(/attribute float rolle;/g)?.length,1);
     if (art==='haus') {
@@ -319,12 +373,29 @@ test('Falltempo aus Kräftegleichgewicht, Wind, drei Schichten, Bewegungsredukti
   assert.match(spritzer.material.vertexShader,/log\(cosh\(t \/ tau\)\)/);
   assert.match(spritzer.material.vertexShader,/const float offen = 0\.018000;/);
   const dicht = r.u.dichte.value;
+  assert.equal(dicht,.72);
+  assert.equal(r.u.strichDichte.value,.9);
+  assert.match(striche.material.vertexShader,/aOrt.w, strichDichte\)/);
+  assert.match(spritzer.material.vertexShader,/aBahn.y, dichte\)/);
+  // Unveränderte Instanzen, zusätzliche Striche nur aus der Reserve.
+  const lose = striche.geometry.getAttribute('aOrt');
+  let anfang = 0;
+  for (const schicht of R.fall.schichten) {
+    let vorher = 0, jetzt = 0;
+    for (let i=anfang; i<anfang+schicht.anzahl; i++) {
+      if (lose.getW(i)<=dicht) vorher++;
+      if (lose.getW(i)<=r.u.strichDichte.value) jetzt++;
+    }
+    assert(jetzt>vorher && jetzt<schicht.anzahl);
+    anfang += schicht.anzahl;
+  }
   assert(r.gruppe.visible);
   assert.equal(r.u.wind.value.x,regen.windX);
   assert.equal(r.u.wind.value.y,regen.windZ);
   vorliebe.matches = true;
   r.schritt(kamera,.01);
   assert.equal(r.u.dichte.value,dicht*R.fall.reduziert);
+  assert.equal(r.u.strichDichte.value,R.fall.strichDichte*R.fall.reduziert);
   WETTER.aktuell = danach;
   r.schritt(kamera,1);
   assert(r.gruppe.visible && r.u.menge.value>0 && r.u.menge.value<1);

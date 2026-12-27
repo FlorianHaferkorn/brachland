@@ -104,8 +104,8 @@ const wasserort = /* glsl */ `
                mix(regenKorn(i+vec2(0,1)),regenKorn(i+vec2(1)),f.x),f.y);
   }
 `;
-const ringe = /* glsl */ `
-  vec2 tropfenring(vec2 p) {
+const ringe = (natur: boolean) => /* glsl */ `
+  ${natur ? 'vec3' : 'vec2'} tropfenring(vec2 p) {
     vec2 zelle = floor(p/.42);
     vec2 wurf = vec2(regenKorn(zelle),regenKorn(zelle+21.7));
     vec2 d = p - .42*(zelle+.32+.36*wurf);
@@ -114,7 +114,14 @@ const ringe = /* glsl */ `
     float phase = r-front;
     float amplitude = smoothstep(0.,.019,front)*(1.-smoothstep(.06,.13,front))
       * (1.-smoothstep(.008,.045,abs(phase))) * (1.-smoothstep(.10,.133,r));
-    return d/max(.002,r) * (.105*amplitude*sin(phase*215.));
+    ${natur ? `
+    // Krone und Welle gehören zum selben Einschlag. Der helle Rand
+    // läuft mit der Front und fällt beim Aufbau des ersten Rings ein.
+    const float kronenweg = ${(R.mulde.ringTempoMs*R.mulde.kroneS).toFixed(6)};
+    float krone = smoothstep(0.,.20*kronenweg,front) * (1.-smoothstep(.25*kronenweg,kronenweg,front))
+      * (1.-smoothstep(0.,.65*kronenweg,abs(phase)));
+    return vec3(d/max(.002,r) * (amplitude*sin(phase*215.)), krone);`
+    : 'return d/max(.002,r) * (.105*amplitude*sin(phase*215.));'}
   }
 `;
 
@@ -149,6 +156,7 @@ function mulde(weg: boolean, profil: boolean, erde: boolean) {
   ` : ''}
   float regenSaum = 0., spiegel = 0.;
   float regenTiefe = 0.;
+  ${weg || erde ? 'float aufschlagNass = 0.;' : ''}
   vec2 regenHang = vec2(0.);
   if (max(abs(regenXZ.x-cameraPosition.x),abs(regenXZ.y-cameraPosition.z)) < 22.) {
     float bucht = regenFleck(regenXZ*1.63)-.5;
@@ -191,8 +199,14 @@ function mulde(weg: boolean, profil: boolean, erde: boolean) {
     ` : 'diffuseColor.rgb *= 1.-.33*regenSaum;'}
     ${weg ? 'diffuseColor.a = mix(diffuseColor.a,1.,spiegel);' : ''}
     if (spiegel > 0.) {
+      ${weg || erde ? `
+      vec3 ringpaar = tropfenring(regenXZ)+tropfenring(regenXZ.yx+vec2(.18,.22)).yxz;
+      float aufloesungNass = uSchauer * (1.-smoothstep(.018,.075,regenPixel));
+      vec2 wellen = ringpaar.xy * mix(.105,${R.mulde.ringSteigung.toFixed(5)},naturboden) * aufloesungNass;
+      aufschlagNass = min(1.,ringpaar.z) * aufloesungNass * naturboden * spiegel;
+      ` : `
       vec2 wellen = (tropfenring(regenXZ)+tropfenring(regenXZ.yx+vec2(.18,.22)).yx)
-        * uSchauer * (1.-smoothstep(.018,.075,regenPixel));
+        * uSchauer * (1.-smoothstep(.018,.075,regenPixel));`}
       vec2 steigung = wellen - regenHang;
       vec3 lot = mat3(viewMatrix)*normalize(vec3(steigung.x,1.,steigung.y));
       normal = normalize(mix(normal,lot,spiegel));
@@ -220,8 +234,16 @@ function aufhellung(art: Flaeche) {
   const licht = (wert: number, maske: string) =>
     `reflectedLight.indirectDiffuse *= 1. + uRegendecke * ${(wert-1).toFixed(4)} * ${maske};`;
   switch (art) {
-    case 'wiese':
-    case 'gras': return licht(faktor.wiese, 'vRegen.x');
+    case 'wiese': return licht(faktor.wiese, 'vRegen.x');
+    case 'gras': return licht(faktor.wiese, 'vRegen.x') + /* glsl */ `
+      // Nur den diffusen Himmelsanteil am Gras verschieben. Gleiche
+      // Leuchtdichte je Halm, die Farbverhältnisse zwischen den Horsten
+      // bleiben erhalten. Die Schutzkarte dämpft auch dieses Licht.
+      vec3 halmLicht = reflectedLight.indirectDiffuse;
+      vec3 halmHimmel = halmLicht * vec3(${R.grashimmel.rotZuGruen.toFixed(5)},1.,${R.grashimmel.blauZuGruen.toFixed(5)});
+      const vec3 hellHalm = vec3(.2126,.7152,.0722);
+      halmHimmel *= dot(halmLicht,hellHalm)/max(1.e-8,dot(halmHimmel,hellHalm));
+      reflectedLight.indirectDiffuse = mix(halmLicht,halmHimmel,uRegendecke*vRegen.x);`;
     case 'erde': return licht(faktor.boden, 'naturboden * vRegen.x');
     case 'weg': return licht(faktor.weg, 'naturboden * vRegen.x');
     case 'haus': return licht(faktor.wand, '(wandNass && !scheibe ? 1. : 0.)');
@@ -302,7 +324,7 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
   if (tiefe) return;
   const pfad = sh.fragmentShader.includes('varying vec3 vPfadprofil;');
   sh.fragmentShader = film + perlen + rolle + bodenbild + (haus ? schirm+'uniform vec2 uFallneigung;\n' : '')
-    + wasserfilm + (boden || haus ? wasserort : '') + (boden ? ringe : '')
+    + wasserfilm + (boden || haus ? wasserort : '') + (boden ? ringe(art!=='strasse') : '')
     + (fahrbahn ? muldenkarte+ortsbild : '') + sh.fragmentShader
     .replace(licht, /* glsl */ `
       vec3 regenOrt = cameraPosition - vViewPosition * mat3(viewMatrix);
@@ -428,11 +450,18 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
         // Nur helle Richtungen der Aufnahme an die CIE-Wolkendecke angleichen.
         // Dunkle Silhouetten im Würfel und Asphalt behalten ihre Aufnahme.
         float freieSicht = smoothstep(.62,1.08,bild.g/max(.00001,uRegenHorizont.g));
+        // Im flachen Blick spiegeln nicht aufgelöste Wellenflanken auch höhere
+        // Himmelsrichtungen. Näherung über das vorhandene Mittel E/π.
+        float streulicht = ${R.mulde.streulicht.toFixed(5)}*streif*streif;
+        wolkenlicht = mix(wolkenlicht,max(wolkenlicht,uRegenhimmel),streulicht);
         bild = mix(bild,max(bild,wolkenlicht),${R.mulde.himmelsanteil.toFixed(5)}*uRegendecke*naturboden*freieSicht);
         ` : ''}
         regenLicht = mix(regenLicht,bild,spiegel);
       }` : ''}
       outgoingLight = mix(outgoingLight,regenLicht,glattNass*fresnelNass);
+      ${art==='erde' || art==='weg' ? `
+      // Gekrümmte Facetten der Spritzkrone spiegeln kurz den Zenit.
+      outgoingLight = mix(outgoingLight,uRegenZenit,${R.mulde.kronenglanz.toFixed(5)}*aufschlagNass);` : ''}
       ${pflanze || art==='rinde' ? `
       // Vor dem Dunst im linearen Licht begrenzen. Auch bei streifendem
       // Blick kann ein ferner Halm die Wolkendecke nicht überstrahlen.

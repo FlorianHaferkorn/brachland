@@ -24,7 +24,7 @@ const traufentempo = Math.max(...tropfen.map(t => t.tempo));
 const fallbeschleunigung = PHYSIK.schwerkraft * (1 - PHYSIK.luftdichte / PHYSIK.wasserdichte);
 const STRICH = /* glsl */ `
   attribute vec4 aOrt, aBahn;
-  uniform float zeit, pixel, menge, dichte;
+  uniform float zeit, pixel, menge, dichte, strichDichte;
   uniform vec2 wind, versatz;
   uniform sampler2D deckung;
   uniform vec3 rahmen;
@@ -69,7 +69,7 @@ const STRICH = /* glsl */ `
 const FALL = /* glsl */ `
     const float offen = ${F.strichBelichtungS.toFixed(6)};
     float innen = aBahn.x, aussen = aBahn.y;
-    float anteil = smoothstep(aOrt.w - .05, aOrt.w, dichte);
+    float anteil = smoothstep(aOrt.w - .05, aOrt.w, strichDichte);
     if (anteil <= 0.) return;
     vec3 halb = vec3(aussen, min(14., aussen), aussen);
     vec3 weg = vec3(versatz.x, -zeit * aBahn.z, versatz.y);
@@ -87,7 +87,7 @@ const FALL = /* glsl */ `
     float alpha = mix(.13, ${F.strichDeckkraft.toFixed(5)}, smoothstep(1., 5., r)) * mix(1., .42, fern);
     // Setzung: Bündel und Streukreis der Optik zusammen in m, mit
     // schmalerem Kern vorn und geringerem Kontrast kleiner Tropfen.
-    float breite = aBahn.w + ${F.streukreisM.toFixed(6)} + fern * .016;
+    float breite = aBahn.w + ${F.streukreisM.toFixed(6)} + fern * ${F.fernBuendelM.toFixed(6)};
     strich(ende, kopf, breite, alpha * anteil * ring * menge);
   }
 `;
@@ -125,7 +125,7 @@ const SPRITZER = /* glsl */ `
 export function baueRegen(feld: HoehenFeld, schutz: Regenschutz) {
   const wurf = zufall(WETTERWERTE.saat);
   const u = {
-    zeit: { value: 0 }, pixel: { value: 0 }, menge: { value: 0 }, dichte: { value: 0 },
+    zeit: { value: 0 }, pixel: { value: 0 }, menge: { value: 0 }, dichte: { value: 0 }, strichDichte: { value: 0 },
     wind: { value: new THREE.Vector2() }, versatz: { value: new THREE.Vector2() },
     rahmen: { value: schutz.rahmen }, deckung: { value: schutz.karte }, farbe: { value: REGENHIMMEL },
   };
@@ -206,8 +206,12 @@ export function baueRegen(feld: HoehenFeld, schutz: Regenschutz) {
     rate = THREE.MathUtils.lerp(beginn, ziel, THREE.MathUtils.smoothstep(seit, 0, 2));
     gruppe.visible = rate > 0;
     if (!gruppe.visible) return;
-    u.menge.value = Math.min(1.4, Math.sqrt(rate));
-    u.dichte.value = Math.min(1, .72 * Math.sqrt(rate)) * (reduziert?.matches ? F.reduziert : 1);
+    // Mehr freie Striche aus denselben Puffern. Die Zahl der Bodenlote
+    // und der Tropfen an den Traufen hängt weiterhin an der alten Stichprobe.
+    const wurzel = Math.sqrt(rate), anteilBewegung = reduziert?.matches ? F.reduziert : 1;
+    u.menge.value = Math.min(1.4, wurzel);
+    u.dichte.value = Math.min(1, .72 * wurzel) * anteilBewegung;
+    u.strichDichte.value = Math.min(1, F.strichDichte * wurzel) * anteilBewegung;
     // Waagerechte Trägheit, linearisiert bei Endgeschwindigkeit: τ ≈ v/g.
     const anteil = u.zeit.value ? -Math.expm1(-dt / traegheitS) : 1;
     const wind = u.wind.value;

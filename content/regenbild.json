@@ -15,16 +15,19 @@
   "rest": 0.001, "kronenschutz": 0.65, "dachschutz": 0.94,
   "blattSenkungM": 0.035, "halmNeigungRad": 0.21, "perlenBisM": 7,
   "aufhellung": { "wiese": 2.15, "boden": 2.65, "weg": 2.85, "wand": 1.85 },
+  "grashimmel": { "rotZuGruen": 0.97, "blauZuGruen": 1.78 },
   "fassade": { "spruehnebel": 0.24, "laufbreiteM": 0.017, "laufhoeheM": 0.48 },
   "mulde": { "abNaesse": 0.28, "tiefeM": 0.045, "saumM": 0.004, "ringTempoMs": 0.26,
     "einzugM2": 85, "laufbreiteM": 0.46, "mindestGefaelle": 0.003, "brechzahl": 1.333,
-    "kieshoeheM": 0.003, "himmelsanteil": 0.85 },
+    "kieshoeheM": 0.003, "himmelsanteil": 0.85, "streulicht": 0.45,
+    "ringSteigung": 0.17, "kroneS": 0.075, "kronenglanz": 0.36 },
   "fall": {
     "schichten": [{ "bisM": 6, "anzahl": 2400 }, { "bisM": 16, "anzahl": 5700 }, { "bisM": 38, "anzahl": 5100 }],
-    "strichBelichtungS": 0.008, "streukreisM": 0.0012, "strichDeckkraft": 0.32,
+    "strichBelichtungS": 0.008, "streukreisM": 0.00175, "strichDeckkraft": 0.39,
+    "strichDichte": 0.9, "fernBuendelM": 0.022,
     "reduziert": 0.3, "belichtungS": 0.018, "spritzerMs": 1.25,
     "aufprallProS": 880, "traufenAbstandM": 0.19,
     "tropfen": [{ "durchmesserMm": 1, "cw": 0.66 }, { "durchmesserMm": 2, "cw": 0.51 }, { "durchmesserMm": 4, "cw": 0.55 }]
   },
-  "quelle": "D1666. Alle Werte sind Setzungen für die Darstellung. Poren und Film bezeichnen maximale relative Verluste an diffuser Rückstrahlung und Rauheit, trockenH die Abklingzeit in Kalenderstunden. Aufhellung als lokale Belichtungsfaktoren für diffuses Licht unter geschlossener Wolkendecke. Sprühnebel als Benetzungsanteil im Windschatten, Maße der Glasläufer und Kiesüberstand in m. Himmelsanteil gewichtet das CIE-Modell in hellen Spiegelrichtungen. Kugelersatz und 1-mm-Referenz aus D1531, größere Tropfen auf den Zielbereich 4 bis 9 m/s abgestimmt. Die Stichproben je Schicht bilden nur sichtbare Tropfen ab. Strichbelichtung nur für freien Regen, längere Belichtung für Spritzer und Traufen. Ringtempo als Näherung für kurze Kapillar-Schwerewellen. Wasserindex für sichtbares Licht, Einzug als wirksame Fläche je Radlauf bei Sättigung, Mindestgefälle als Grenze der Normalabfluss-Näherung."
+  "quelle": "D1666. Alle Werte sind Setzungen für die Darstellung. Poren und Film bezeichnen maximale relative Verluste an diffuser Rückstrahlung und Rauheit, trockenH die Abklingzeit in Kalenderstunden. Grashimmel als relative Kanalfaktoren im diffusen Licht bei gleicher Leuchtdichte, aus Flos Vordergrundwerten (70,73,42 zu 65,69,54) über lineares sRGB angenähert. Aufhellung als lokale Belichtungsfaktoren für diffuses Licht unter geschlossener Wolkendecke. Sprühnebel als Benetzungsanteil im Windschatten, Maße der Glasläufer und Kiesüberstand in m. Himmelsanteil gewichtet das CIE-Modell in hellen Spiegelrichtungen. Kugelersatz und 1-mm-Referenz aus D1531, größere Tropfen auf den Zielbereich 4 bis 9 m/s abgestimmt. Die Stichproben je Schicht bilden nur sichtbare Tropfen ab. Strichdichte als voll sichtbarer Anteil bei Landregen, fernBuendelM als zusätzlicher optischer Radius in m. Strichbelichtung nur für freien Regen, längere Belichtung für Spritzer und Traufen. Ringtempo als Näherung für kurze Kapillar-Schwerewellen. Ringsteigung als maximale Einzelneigung in m/m, kroneS als Dauer der Spritzkrone in s, Kronenglanz als Anteil Zenitlicht und Streulicht als Anteil des Himmelsmittels bei streifendem Blick. Wasserindex für sichtbares Licht, Einzug als wirksame Fläche je Radlauf bei Sättigung, Mindestgefälle als Grenze der Normalabfluss-Näherung."
 }
