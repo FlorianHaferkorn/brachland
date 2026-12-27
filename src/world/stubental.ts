@@ -1,0 +1,127 @@
+/** D1646. Die ruhende Fernsicht folgt derselben Uhr und Wolkendecke wie die Straße.
+ * Ein gemaltes Alpenpanorama für die feste Kamera, keine zweite Regionsszene. */
+import * as THREE from 'three';
+import { ORTSPARAMETER } from '../spiel/zielort.js';
+import { MILBINGERKLAR_AN } from './echt.js';
+import { heileStimmung, STIMMUNG } from './stimmung.js';
+import { tageslicht, WOLKEN_VORGABE } from './tageslicht.js';
+import { mulberry } from './wandschaden.js';
+
+export function stubenlicht(zeit: number, tag: number, geheilt: boolean) {
+  const klar = geheilt || ORTSPARAMETER.get('geheilt') === '1';
+  const wahl = ORTSPARAMETER.get('stimmung');
+  const basis = wahl && Object.hasOwn(STIMMUNG, wahl) ? STIMMUNG[wahl]
+    : tageslicht(zeit, tag, (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString());
+  const s = klar ? heileStimmung(basis) : basis;
+  const decke = !klar && !MILBINGERKLAR_AN;
+  const wolken = Math.max(decke ? .78 : .12, s.wolken ?? WOLKEN_VORGABE);
+  const nacht = s.fenster ?? 0;
+  // Belichtung für den Innenraum, Setzung. Fenster und Wangen fallen gemeinsam ins kühle Nachtlicht.
+  const farbe = new THREE.Color(s.sonne).lerp(new THREE.Color(0xdce9f5), wolken * .6)
+    .lerp(new THREE.Color(0x829ed4), nacht);
+  return { s, wolken, nacht, farbe, licht: (1 - .68 * nacht) * (1 - .32 * wolken) };
+}
+
+/** Bildwinkel ca. 53°. Ferne Grate, Schneefelder, Waldstaffeln, Kirche und Wiesen.
+ * Dunst und Wolken liegen vor den Gipfeln, die nahe Waldkante bleibt dunkel. */
+export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlicht>, moor: boolean) {
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = 1536, h = canvas.height = 768;
+  const ctx = canvas.getContext('2d')!;
+  const zufall = mulberry(moor ? 1430 : 1646);
+  const wolkenwurf = mulberry(1650);
+  const dunst = new THREE.Color(s.nebel).lerp(farbe, .42);
+  const ton = (hex: number, tiefe: number) => new THREE.Color(hex).multiply(farbe)
+    .lerp(dunst, tiefe * (.56 + .4 * wolken)).multiplyScalar(1 - .86 * nacht).getStyle();
+  const himmel = ctx.createLinearGradient(0, 60, 0, 433);
+  himmel.addColorStop(0, new THREE.Color(s.zenit).lerp(farbe, .32).multiplyScalar(1 - .8 * nacht).getStyle());
+  himmel.addColorStop(1, ton(0xffefd5, .15));
+  ctx.fillStyle = himmel;
+  ctx.fillRect(0, 0, w, h);
+  function schleier(anzahl: number, y: number, streuung: number) {
+    for (let i = 0; i < anzahl; i++) {
+      const x = w * wolkenwurf(), mitte = y + streuung * (wolkenwurf() - .5);
+      const feld = ctx.createRadialGradient(x, mitte, 0, x, mitte, 1);
+      feld.addColorStop(0, ton(wolkenwurf() < .6 ? 0x7d848a : 0xf3efeb, .22));
+      feld.addColorStop(1, 'transparent');
+      ctx.save();
+      ctx.translate(x, mitte);
+      ctx.scale(40 + 170 * wolkenwurf(), 9 + 32 * wolkenwurf());
+      ctx.translate(-x, -mitte);
+      ctx.fillStyle = feld;
+      ctx.globalAlpha = .12 + wolken * .28;
+      ctx.fillRect(x - 1, mitte - 1, 2, 2);
+      ctx.restore();
+    }
+  }
+  schleier(Math.round(530 * wolken), 195, 335);
+  for (let i = 0; i < 5; i++) {
+    const tiefe = .88 - i * .15;
+    const schatten = ton(i < 2 ? 0x394251 : 0x172720, tiefe);
+    const sonne = ton(i < 2 ? 0x807d76 : 0x555539, tiefe);
+    const schnee = ton(0xece9df, tiefe);
+    let riss = 0;
+    for (let x = 0; x < w; x++) {
+      riss = .95 * riss + (zufall() - .5) * 5;
+      const grat = 282 + i * 53 + (berglinie(i, x) + riss) * (1 - i * .16);
+      ctx.fillStyle = schatten;
+      ctx.fillRect(x, grat, 1, h - grat);
+      ctx.fillStyle = grat < 270 && i < 2 ? schnee : sonne;
+      ctx.fillRect(x, grat, 1, Math.max(0, riss + 7 * Math.sin(x / 9) + 10 * Math.sin(x / 16 - i)) * 1.65);
+      if (i > 1) {
+        ctx.fillStyle = schatten;
+        const spitze = zufall() * (i * 3);
+        ctx.beginPath();
+        ctx.moveTo(x, grat - spitze);
+        ctx.lineTo(x - 2, grat + 3);
+        ctx.lineTo(x + 2, grat + 3);
+        ctx.fill();
+      }
+    }
+    if (i === 1) schleier(Math.round(wolken * 145), 323, 90);
+  }
+  function berglinie(i: number, x: number) {
+    return 40 * Math.sin(x / 113 + i * 2) + 18 * Math.sin(x / 42 - i) + 9 * Math.sin(x / 16 + i);
+  }
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = ton(i % 4 === 1 ? 0x505c36 : 0x998549, .2 + zufall() * .28);
+    ctx.beginPath();
+    ctx.moveTo(0, 518 + i * 10);
+    ctx.quadraticCurveTo(730, 460 + i * 11 + zufall() * 45, w, 520 + i * 11);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.fill();
+  }
+  if (!moor) {
+    for (let i = 0; i < 32; i++) {
+      const x = i === 0 ? 487 : 330 + 540 * zufall(), y = i === 0 ? 499 : 516 + 34 * zufall();
+      ctx.fillStyle = ton(0xeee1c5, .4);
+      ctx.fillRect(x, y, 13, i ? 8 : 35);
+      ctx.fillStyle = ton(0x3e3029, .3);
+      ctx.beginPath();
+      ctx.moveTo(x - 2, y);
+      ctx.lineTo(x + 6, y - (i ? 7 : 34));
+      ctx.lineTo(x + 15, y);
+      ctx.fill();
+    }
+  }
+  // Einzelne Fichten am nahen Hang. Unterschiedliche Astlängen je Quirl.
+  for (let i = 0; i < 250; i++) {
+    const x = w * zufall();
+    const h = 42 + zufall() * 143, y = 604 + 54 * Math.sin(x / 113) + 52 * zufall();
+    ctx.fillStyle = ton(i % 3 ? 0x213430 : 0x32473b, .09 + zufall() * .18);
+    ctx.fillRect(x - 1.2, y - h, 2.4, h);
+    for (let k = 1; k < 15; k++) {
+      const ast = k * h / 120, spitze = y - h + k * h / 18;
+      ctx.beginPath();
+      ctx.moveTo(x, spitze - 9);
+      ctx.lineTo(x + ast * (.7 + .6 * zufall()), spitze + .6 * ast);
+      ctx.lineTo(x, spitze + .37 * ast);
+      ctx.lineTo(x - ast * (.8 + .5 * zufall()), spitze + .66 * ast);
+      ctx.fill();
+    }
+  }
+  const karte = new THREE.CanvasTexture(canvas);
+  karte.colorSpace = THREE.SRGBColorSpace;
+  return karte;
+}

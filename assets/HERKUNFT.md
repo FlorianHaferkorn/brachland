@@ -5,6 +5,28 @@ owns: []
 
 # Herkunft der Fremdmodelle
 
+## Räume hinter den Gesprächen, 27.12.2026 (D1646–D1655)
+
+Poly Haven, [CC0 1.0](https://polyhaven.com/license), von Flo freigegebene lokale
+Quellen unter `.cache/modelle-polyhaven/` und `.cache/material-polyhaven/`.
+`node tools/stubenpack.mjs` übernimmt den Maßstab der glTF-Dateien in Metern,
+vereinigt die starren Teile, reduziert die Netze bis auf das bereits einfache Regal
+und packt Farbe, Normale und Materialkanäle als WebP in jede GLB-Datei.
+Der Putz nutzt zwei separate WebP-Karten mit je 1024 × 1024 Pixeln (Setzung).
+
+| Datei ab `public/` | Poly-Haven-Quelle |
+|---|---|
+| `stuben/regal.glb` | [Shelf_01](https://polyhaven.com/a/Shelf_01) |
+| `stuben/kiste.glb` | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) |
+| `stuben/hammer.glb` | [cross_pein_hammer](https://polyhaven.com/a/cross_pein_hammer) |
+| `stuben/schluessel.glb` | [adjustable_wrench](https://polyhaven.com/a/adjustable_wrench) |
+| `stuben/saege.glb` | [handsaw_wood](https://polyhaven.com/a/handsaw_wood) |
+| `stuben/werkzeugkasten.glb` | [metal_toolbox](https://polyhaven.com/a/metal_toolbox) |
+| `stuben/eimer.glb` | [wooden_bucket_01](https://polyhaven.com/a/wooden_bucket_01) |
+| `stuben/fass.glb` | [Barrel_02](https://polyhaven.com/a/Barrel_02) |
+| `stuben/leiter.glb` | [wooden_ladder](https://polyhaven.com/a/wooden_ladder) |
+| `stuben/putz.webp`, `stuben/putz-normal.webp` | [grey_plaster_02](https://polyhaven.com/a/grey_plaster_02), Rob Tuytel, 1 m je Kachel (D284) |
+
 ## Spürfuchs und Feldbuch, 20.12.2026
 
 Das Modell `public/creatures/spuerfuchs-endwirt.glb` ist eine BRACHLAND-Eigenkonstruktion.

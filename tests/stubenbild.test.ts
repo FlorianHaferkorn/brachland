@@ -1,0 +1,177 @@
+/** D1646–D1655. Projektions- und Auflageprüfung ohne Browser oder Grafikkontext. */
+import assert from 'node:assert/strict';
+import { readdirSync, statSync } from 'node:fs';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { NodeIO } from '@gltf-transform/core';
+import { getBounds } from '@gltf-transform/functions';
+import { baueStubenbild, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
+import { stubenlicht } from '../src/world/stubental.js';
+import { weltablauf } from '../src/scenes/spielbild.js';
+import { hatStubenbild } from '../src/ui/oberflaeche.js';
+
+const orte = ['dorf-wirt', 'dorf-schmied', 'torfstadel'];
+test('Vorgabe aus, nur das Raumfenster unterbricht einen laufenden Aufbau', () => {
+  for (const id of orte) assert.equal(hatStubenbild(id), false);
+  assert.equal(weltablauf(true, true, true), 'never');
+  assert.equal(weltablauf(true, false, true), 'never');
+  assert.equal(weltablauf(true, true, false), 'always');
+  assert.equal(weltablauf(false, true, false), 'always');
+});
+
+test('Neun Modelle mit eigenem WebP und Auflage bei y = 0, Paket unter 8 MB', async () => {
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  const ordner = 'public/stuben/';
+  assert.ok(readdirSync(ordner).reduce((n, name) => n + statSync(ordner + name).size, 0) <= 8_000_000);
+  const plaetze = orte.flatMap(stellplaetze);
+  assert.equal(new Set(plaetze.map(p => p[0])).size, 9);
+  for (const [name, , y] of plaetze) {
+    const d = await io.read(ordner + name + '.glb');
+    const { min, max } = getBounds(d.getRoot().listScenes()[0]);
+    assert.ok(Math.abs(min[1]) < 1e-6 && max[1] > 0, name);
+    const karten = d.getRoot().listTextures();
+    assert.ok(karten.length && karten.every(t => t.getMimeType() === 'image/webp' && t.getImage()?.length));
+    if (name === 'kiste') {
+      // Ebene der Deckelbretter laut GLB, die Beschläge liegen etwas höher.
+      assert.ok(Math.abs(y + .33694 - .4) < 1e-6 && y + max[1] >= .4);
+    } else assert.equal(y, ['hammer', 'schluessel', 'saege', 'werkzeugkasten'].includes(name) ? .98 : 0);
+  }
+});
+
+test('Tageslicht hängt von Bewölkung, Heilung und Uhr ab', () => {
+  const bedeckt = stubenlicht(.39, 0, false);
+  const klar = stubenlicht(.39, 0, true);
+  assert.ok(bedeckt.wolken > klar.wolken && bedeckt.licht < klar.licht);
+  assert.ok(stubenlicht(0, 0, false).licht < bedeckt.licht);
+});
+
+for (const [i, id] of orte.entries()) {
+  test(id + ' · Bildausschnitt, Lichtweg, tragende Flächen und Freigabe', () => {
+    const b = baueStubenbild(id, .39, 0, false);
+    const cam = new THREE.PerspectiveCamera();
+    const teil = (name: string) => {
+      const o = b.gruppe.getObjectByName(name);
+      assert.ok(o, name);
+      return new THREE.Box3().setFromObject(o);
+    };
+    const glas = teil('Fensterglas').getCenter(new THREE.Vector3());
+    for (const [w, h] of [[1280, 720], [1536, 864], [1920, 1080]]) {
+      stelleStubenkamera(cam, id, w / h);
+      const pruefe = (p: THREE.Vector3) => {
+        const { x, y } = p.clone().project(cam);
+        assert.ok(x > -1 && x < .20 && Math.abs(y) < 1, p.toArray().join(','));
+      };
+      pruefe(glas);
+      if (i < 2) {
+        // Scheitel aus m-wirt-fein bzw. w-schmiedin-fein, dazu Hüfte als Setzung.
+        for (const y of [.94, i === 0 ? 1.802 : 1.751]) {
+          const p = new THREE.Vector3(0, y, 0);
+          pruefe(p);
+          assert.ok(Math.abs((p.project(cam).x + 1) / 2 - .31) < 1e-6);
+        }
+        for (const name of i ? ['Amboss', 'Feuerplatte', 'Schraubstock'] : ['Kanne', 'Zapfsäule']) {
+          pruefe(teil(name).getCenter(new THREE.Vector3()));
+        }
+      } else {
+        for (const name of ['Laterne', 'Rucksack', 'Bett']) pruefe(teil(name).getCenter(new THREE.Vector3()));
+      }
+    }
+    const lampen = b.gruppe.children.filter(o => o instanceof THREE.PointLight || o instanceof THREE.SpotLight);
+    assert.ok(lampen.every(l => l.decay === 2));
+    if (i === 2) {
+      const lampe = lampen.find(l => l instanceof THREE.PointLight);
+      assert.ok(lampe);
+      // E = I / r² bei senkrechtem Einfall. Bei 2 m Abstand liefert der 10-cd-Brenner 2,5 lx.
+      assert.equal(lampe.intensity / 2 ** lampe.decay, 2.5);
+      assert.equal(lampe.distance, 0);
+      assert.ok(Math.abs(teil('Laterne').min.y - .4) < 1e-6);
+      for (const name of ['Torf', 'Rucksack']) assert.ok(Math.abs(teil(name).min.y) < 1e-6);
+    } else {
+      const quelle = lampen.find(l => l instanceof THREE.SpotLight);
+      assert.ok(quelle && quelle.position.x < -1 && quelle.position.z > 0);
+      const gesicht = new THREE.Vector3(0, 1.62, .09);
+      const weg = quelle.position.clone().sub(gesicht);
+      b.gruppe.updateMatrixWorld(true);
+      const strahl = new THREE.Raycaster(gesicht, weg.clone().normalize(), 0, weg.length());
+      assert.equal(strahl.intersectObject(b.gruppe).filter(t => t.object.castShadow).length, 0);
+      assert.ok(Math.abs(teil(i ? 'Werkbank' : 'Tresen').max.y - (i ? .98 : 1.07)) < 1e-6);
+    }
+    b.buendeln();
+    let geometrien = 0, geloest = 0;
+    b.gruppe.traverse(m => {
+      if (!(m instanceof THREE.Mesh)) return;
+      geometrien++;
+      m.geometry.addEventListener('dispose', () => geloest++);
+      for (const a of Object.values(m.geometry.attributes) as THREE.BufferAttribute[]) {
+        assert.ok(a.array.every(Number.isFinite));
+      }
+    });
+    assert.ok(geometrien > 0 && geometrien < 30);
+    b.loese();
+    assert.equal(geloest, geometrien);
+    assert.equal(b.gruppe.children.length, 0);
+  });
+}
+
+test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entpackten Bilder', async t => {
+  // Der echte GLTFLoader liest die lokalen GLBs. Nur Zeichenfläche und Bilddekoder
+  // sind Attrappen. Auch ein später fertiges Bild muss genau einmal geschlossen werden.
+  class Probebild {
+    width = 8;
+    height = 8;
+    geschlossen = 0;
+    close() { this.geschlossen++; }
+  }
+  const bilder: Probebild[] = [];
+  const pfade: string[] = [];
+  const kontext = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  function ersetze(name: string, value: unknown) {
+    const vorher = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (vorher) Object.defineProperty(globalThis, name, vorher);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  ersetze('self', globalThis);
+  ersetze('ImageBitmap', Probebild);
+  ersetze('createImageBitmap', async () => {
+    const bild = new Probebild();
+    bilder.push(bild);
+    return bild;
+  });
+  ersetze('document', { createElement: () => ({ getContext: () => kontext }) });
+  const { readFileSync } = await import('node:fs');
+  const hole = fetch;
+  ersetze('fetch', async (url: string | Request) => {
+    const pfad = typeof url === 'string' ? url : url.url;
+    if (pfad.startsWith('blob:')) return hole(url);
+    assert.match(pfad, /^\/(stuben|material)\//);
+    pfade.push(pfad);
+    return new Response(new Uint8Array(readFileSync('public' + pfad)));
+  });
+  const { richteEin } = await import('../src/world/stubenbild.js');
+  for (const id of orte) {
+    for (const sofort of [false, true]) {
+      const bau = baueStubenbild(id, .39, 0, false);
+      const laden = new AbortController();
+      let neu = 0;
+      const bereit = richteEin(bau, id, .39, 0, false, laden.signal, () => neu++);
+      if (sofort) { laden.abort(); bau.loese(); }
+      await bereit;
+      const soll = stellplaetze(id).map(([name]) => '/stuben/' + name + '.glb').sort();
+      assert.deepEqual(pfade.splice(0).filter(p => p.endsWith('.glb')).sort(), soll);
+      if (sofort) assert.equal(neu, 0);
+      else {
+        assert.equal(bau.gruppe.children.filter(o => o instanceof THREE.Group).length, soll.length);
+        assert.equal(bau.holz.defines?.USE_PACKED_NORMALMAP, 1);
+        assert.ok(bau.holz.map && bau.holz.normalMap);
+        laden.abort();
+        bau.loese();
+      }
+      assert.equal(bau.gruppe.children.length, 0);
+      assert.ok(bilder.length && bilder.every(b => b.geschlossen === 1));
+    }
+  }
+});

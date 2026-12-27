@@ -50,7 +50,7 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
-import { OBERFLAECHE } from './ui/oberflaeche.js';
+import { hatStubenbild, OBERFLAECHE } from './ui/oberflaeche.js';
 import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
 import { Bemerkung, Gespraech } from './ui/Gespraech.js';
@@ -459,7 +459,7 @@ function App() {
   const [orttasten] = useState(() => new OrtsEingabe());
   const [ortfokus] = useState(() => ortsFokus(
     () => Array.from((aufwachdialog.current ?? ortdialog.current)
-      ?.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>('button, a[data-aufwachaktion]') ?? []),
+      ?.querySelectorAll<HTMLElement>('button, a[data-aufwachaktion], summary[data-stubensatz]') ?? []),
     () => document.activeElement,
   ));
   /** D864: Weggehen aus einem Gespräch hält das Gedächtnis fest. */
@@ -2246,6 +2246,9 @@ function App() {
   const fundtext = fragment ? FUNDTEXTE.get(fragment) : undefined;
   // Raum hinter dem Ortsfenster (D242): Solange er offen ist, steht die Welt.
   const drinnen = !!innenOrt?.innen;
+  const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
+  const stubenbild = zeigtRaum && hatStubenbild(innenOrt?.id);
+  const kalendertag = SONNENSTAND_AN ? (SPIELUHR_AN ? Math.floor(UHR.stand) : lichttag.current) : 0;
   const kampfTeam: Team = { kaempfer: team, aktiv: Math.max(0, team.findIndex(k => k.kp > 0)) };
 
   return (
@@ -2261,7 +2264,7 @@ function App() {
         </div>
       )}
       <RegionsSzene
-        kalendertag={SONNENSTAND_AN ? (SPIELUHR_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
+        kalendertag={kalendertag}
         lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE) : 0}
         talwandelBestaetigt={stand.talwandel === true}
         welt={welt} tageszeit={tageszeit} onMessung={diagnose ? messquelle.melde : undefined}
@@ -2298,7 +2301,8 @@ function App() {
         startBlick={ABSETZEN?.blick ?? lehrblick}
         ausdauer={ausdauer} sprintAktiv={sprintAktiv}
         reittier={reittier}
-        angehalten={imKampf || (menuepause && !bewohner.offen)}
+        angehalten={stubenbild || imKampf || (menuepause && !bewohner.offen)}
+        stubenbild={stubenbild}
         fernland={fernland}
         meldeRand={meldeRand}
         stoecke={stoecke}
@@ -2607,7 +2611,8 @@ function App() {
           {bewohner.offen && innenOrt && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
-          {(!bewohner.offen || BEWOHNER.get(bewohner.offen.id)?.drinnen) && innenOrt?.innen && <Stube ort={innenOrt} tageszeit={tageszeit} spindOffen={spind?.offen} />}
+          {zeigtRaum && innenOrt && <Stube ort={innenOrt} tageszeit={tageszeit} kalendertag={kalendertag}
+            geheilt={regionGeheilt} spindOffen={spind?.offen} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
             onSchliessen={schliesseOrtsfenster} />}

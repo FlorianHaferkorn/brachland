@@ -15,7 +15,8 @@
 import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { lazy, Suspense, useRef, type CSSProperties, type Ref } from 'react';
 import { Ortsfuss } from './Gespraech.js';
-import { OBERFLAECHE } from './oberflaeche.js';
+import { Stubenspalte, type Stubenthema } from './Stubenspalte.js';
+import { hatStubenbild, OBERFLAECHE } from './oberflaeche.js';
 import type { Warteziel } from '../bewohner/uhr.js';
 import { FLASCHE_AN } from '../spiel/sudflasche.js';
 import type { Ort, Auftrag } from '../data/schema.js';
@@ -82,6 +83,64 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
     schliessen.current?.focus();
     aktion();
   }
+  const satz = erstsatz ?? (abends && ort.textAbend ? ort.textAbend : ort.text);
+  const liste = (was: Tauschzeile['gibt'], mitBestand: boolean) => Object.entries(was)
+    .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}${mitBestand ? ` (${beutel?.[g] ?? 0})` : ''}`).join(', ');
+  function verbFuer(t: Tauschzeile) {
+    return ort.art === 'zuflucht' ? 'Lernen' : t.id.startsWith(t.bei + ':sud-') ? 'Kochen'
+      : t.id.startsWith(t.bei + ':flasche-') ? 'Verbessern' : 'Tauschen';
+  }
+  function aufwertung(w: 'klinge' | 'axt' | 'speer') {
+    const stufe = waffenStufen?.[w] ?? 0;
+    const a = angebot(w, stufe);
+    return {
+      a, kann: !!waehleAngebot(w, stufe, beutel ?? {}),
+      preis: [a, materialangebot(w, stufe)].flatMap(x => x ? [liste(x.preis, true)] : []).join(' oder '),
+    };
+  }
+  if (hatStubenbild(ort.id)) {
+    const themen: Stubenthema[] = auftraege.map(({ auftrag: a, lage, fortschritt }) => ({
+      id: a.id, titel: a.titel, text: a.text,
+      zeile: (lage === 'angenommen' ? 'läuft · ' : '') + zielText(a.ziel, fortschritt, a.zielsatz),
+      ...(lage === 'offen' ? { amFuss: 'Annehmen', aktion: () => onAnnehmen(a.id) }
+        : lage === 'erfuellt' ? { amFuss: 'Abschließen', aktion: () => onAbholen(a.id) } : {}),
+    }));
+    if (kopfgeld?.length) themen.push({
+      id: 'brett', titel: 'Kopfgeld am Brett',
+      zeile: kopfgeld.map(k => <span key={k.name}>{k.name} · {k.stand} · {k.beute}</span>),
+    });
+    if (ort.art === 'zuflucht') {
+      const zeile = (FLASCHE_AN ? 'Füllt Leben und Sudflasche.' : 'Füllt Leben.') + ' Speichert den Spielstand.';
+      themen.push(
+        { id: 'rast', titel: 'Rasten', zeile, aktion: () => onRasten() },
+        { id: 'morgen', titel: 'Bis Morgen warten', zeile, aktion: () => onRasten('morgen') },
+        { id: 'abend', titel: 'Bis Abend warten', zeile, aktion: () => onRasten('abend') },
+      );
+    }
+    if (ort.schmied && beutel && waffenStufen && onSchmiede) {
+      for (const w of ['klinge', 'axt', 'speer'] as const) {
+        if (fehlt?.includes(w)) continue;
+        const { a, kann, preis } = aufwertung(w);
+        themen.push({
+          id: w, gruppe: 'Aufwertungen', titel: WAFFENNAME[w] + (a ? ' verbessern' : ' meisterlich'),
+          zeile: a && <>{a.name} · Stufe {a.stufe - 1} → {a.stufe}<br />{preis}</>,
+          gesperrt: !kann, ausgeschoepft: !a, aktion: () => onSchmiede(w),
+        });
+      }
+    }
+    if (tausche && beutel && onTausch) {
+      for (const t of tausche) themen.push({
+        id: t.id, gruppe: ort.art === 'zuflucht' ? 'Lernen' : 'Angebote',
+        titel: t.name ?? liste(t.gibt, false),
+        zeile: t.ruht ? 'Wieder nach der nächsten Rast' : verbFuer(t) + ' für ' + liste(t.nimmt, true),
+        gesperrt: !t.kann, aktion: () => onTausch(t.id),
+      });
+    }
+    if (spind) themen.push({ id: 'spind', titel: spind.aktion ?? 'Spind', zeile: spind.text,
+      aktion: spind.aktion ? onSpindOeffnen : undefined });
+    return <Stubenspalte ref={ref} key={ort.id} name={ort.name} satz={satz} zuflucht={ort.art === 'zuflucht'}
+      themen={themen} pad={pad} onSchliessen={onSchliessen} />;
+  }
   const brett = kopfgeld && kopfgeld.length > 0 && (
     <div {...ansicht('of-liste ort-brett', { marginBottom: 14 })}>
       <div {...ansicht('of-rubrik', { color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 })}>Kopfgeld am Brett</div>
@@ -108,7 +167,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           {ort.name}
         </h2>
         <div id="ort-dialog-text" {...ansicht('ort-satz', { color: TEXT, fontSize: 14, lineHeight: 1.6, marginBottom: 16 })}>
-          {erstsatz ?? (abends && ort.textAbend ? ort.textAbend : ort.text)}
+          {satz}
         </div>
 
         {Ortsfigur && <Suspense fallback={null}><Ortsfigur /></Suspense>}
@@ -117,10 +176,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
         {ort.schmied && beutel && waffenStufen && onSchmiede && (
           <div {...ansicht('of-liste ort-angebote', { display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 })}>
             {(['klinge', 'axt', 'speer'] as const).filter(w => !fehlt?.includes(w)).map(w => {
-              const a = angebot(w, waffenStufen[w] ?? 0);
-              const kann = !!waehleAngebot(w, waffenStufen[w] ?? 0, beutel);
-              const preis = [a, materialangebot(w, waffenStufen[w] ?? 0)].flatMap(x => x ? [Object.entries(x.preis)
-                .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n} (${beutel[g] ?? 0})`).join(', ')] : []).join(' oder ');
+              const { a, kann, preis } = aufwertung(w);
               return (
                 <button key={w} disabled={!kann} onClick={() => OBERFLAECHE ? erledige(() => onSchmiede(w)) : onSchmiede(w)}
                   {...ansicht('of-knopf', {
@@ -144,10 +200,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
             <div {...ansicht('of-rubrik', { color: GOLD, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' })}>{ort.art === 'zuflucht' ? 'Lernen' : OBERFLAECHE ? 'Angebote' : 'Tausch'}</div>
             {tausche.map(t => {
               // Die Aktionen teilen sich das Datenformat, nicht den Wortlaut.
-              const verb = ort.art === 'zuflucht' ? 'Lernen' : t.id.startsWith(t.bei + ':sud-') ? 'Kochen'
-                : t.id.startsWith(t.bei + ':flasche-') ? 'Verbessern' : 'Tauschen';
-              const liste = (was: Tauschzeile['gibt'], mitBestand: boolean) => Object.entries(was)
-                .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}${mitBestand ? ` (${beutel[g] ?? 0})` : ''}`).join(', ');
+              const verb = verbFuer(t);
               return (
                 <button key={t.id} type="button" disabled={!t.kann} onClick={() => erledige(() => onTausch(t.id))} {...ansicht('of-knopf', {
                   ...AKTION, textAlign: 'left', color: t.kann ? GOLD : NEBENTEXT, cursor: t.kann ? 'pointer' : 'default',

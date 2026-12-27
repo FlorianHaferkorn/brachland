@@ -10,10 +10,10 @@
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
-import { OBERFLAECHE } from './oberflaeche.js';
+import { hatStubenbild, OBERFLAECHE } from './oberflaeche.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { haltungFuer } from '../spieler/koerpermass.js';
@@ -28,6 +28,7 @@ import { PALETTE } from '../world/palette.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett, legeGestaltAn } from '../spieler/held.js';
 
 const S = PALETTE.stube;
+const Stubenbild = lazy(() => import('./Stubenbild.js'));
 
 /** Fensterlicht über den Tag: Morgen und Abend golden, Mittag kühl, Nacht ein Rest Mond. */
 function fensterLicht(tageszeit: number): { farbe: THREE.Color; staerke: number } {
@@ -151,15 +152,29 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     });
     // Die Schürze ist auf den Körper der leichten Gestalt geschnitten; der feine Wirt trägt seine Weste (D929).
     if (ortId === 'dorf-wirt' && wahl && !bewohnerNahPfad(wahl)) schuerze.current = baueWirtSchuerze(scene);
-    return () => { schuerze.current?.loese(); schuerze.current = null; };
+    return () => {
+      schuerze.current?.loese();
+      schuerze.current = null;
+      if (!hatStubenbild(ortId)) return;
+      // Nur die geklonten Materialien und Knochenpaletten gehören diesem Canvas.
+      // Bilddaten, Ausgangsnetze und Clips bleiben im gemeinsamen Vorrat der Welt.
+      const skelette = new Set<THREE.Skeleton>();
+      scene.traverse(o => {
+        if (o instanceof THREE.SkinnedMesh) skelette.add(o.skeleton);
+        if (o instanceof THREE.Mesh && o.userData.heldEigen) {
+          for (const m of [o.material].flat()) m.dispose();
+        }
+      });
+      for (const s of skelette) s.dispose();
+    };
   }, [scene, wahl, ortId]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   useEffect(() => {
     const clips = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
     const c = clips.find(a => a.name === (wahl ? 'Idle_Ruhig' : 'Idle_Neutral')) ?? clips.find(a => a.name === 'Idle') ?? clips[0];
     if (c) mixer.clipAction(c).play();
-    return () => { mixer.stopAllAction(); };
-  }, [mixer, scene, g1.animations, g2.animations, wahl]);
+    return () => { mixer.stopAllAction(); if (hatStubenbild(ortId)) mixer.uncacheRoot(scene); };
+  }, [mixer, scene, g1.animations, g2.animations, wahl, ortId]);
   useFrame((_, dt) => {
     mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
     if (GELENKE_AN) stelleGelenke(scene, _.camera.position);
@@ -168,10 +183,23 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }
 
-export function Stube({ ort, tageszeit, spindOffen }: { ort: Ort; tageszeit: number; spindOffen?: boolean }) {
+export function Stube({ ort, tageszeit, spindOffen, kalendertag = 0, geheilt = false }: {
+  ort: Ort; tageszeit: number; spindOffen?: boolean; kalendertag?: number; geheilt?: boolean;
+}) {
   const bewohner = useMemo<Bewohnerbild | null>(() => (ort.art === 'bewohner' && ort.figur
     ? { ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort]);
   if (!ort.innen) return null;
+  if (hatStubenbild(ort.id)) return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c' }}>
+      <Canvas key={ort.id} frameloop={bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
+              dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ antialias: true }}>
+        <Suspense fallback={null}>
+          <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} />
+          {bewohner && <Suspense fallback={null}><Bewohner {...bewohner} ort={[0, 0, 0]} drehung={0} /></Suspense>}
+        </Suspense>
+      </Canvas>
+    </div>
+  );
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c' }}>
       <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 52, near: 0.05, far: 40 }}

@@ -92,3 +92,110 @@
 @media (prefers-reduced-transparency: reduce) {
   .oberflaeche :is(.ort-spalte, .ort-stimme, .ort-geraeusch) { background: var(--anthrazit); }
 }
+
+/* D1646–D1655. Die Zeilen für Kopf und Fuß dürfen den rollenden Teil
+   nie überdecken, auch wenn dort Angebote hinzukommen. */
+.oberflaeche [data-stube] .ort-spalte {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  padding-block: 9vh 6vh;
+}
+.oberflaeche [data-stube] .of-titel {
+  font-size: min(3vw, 5.4vh) !important;
+  margin-bottom: 2vh !important;
+}
+.oberflaeche .stuben-mitte {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.oberflaeche [data-stube] #ort-dialog-text { margin-bottom: 3.2vh; }
+.oberflaeche [data-stube] summary {
+  cursor: pointer;
+  list-style: none;
+  padding-right: 1.4em;
+  position: relative;
+}
+.oberflaeche [data-stube] summary::after {
+  content: '+';
+  position: absolute;
+  right: .3em;
+  top: 0;
+  color: var(--zink);
+}
+.oberflaeche [data-stube] details[open] summary::after { content: '−'; }
+.oberflaeche [data-stube] h3.of-rubrik {
+  margin: 2.2vh 0 .6vh;
+  font-size: var(--klein);
+  border-top: 1px solid var(--linie);
+  padding-top: 1.4vh;
+}
+.oberflaeche [data-stube] button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-shadow: none;
+  color: var(--emaille);
+  font: 550 var(--rubrik)/1.25 var(--schrift);
+  text-transform: uppercase;
+  letter-spacing: .105em;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.oberflaeche [data-stube] .stuben-wahl {
+  display: block;
+  text-align: left;
+  min-width: 59%;
+  max-width: 100%;
+  margin-bottom: .65vh;
+}
+.oberflaeche .stuben-wahl > span:first-child {
+  display: block;
+  padding: .3em .95em;
+}
+.oberflaeche .stuben-wahl:is(:disabled, [aria-disabled=true]) {
+  color: var(--zink);
+}
+.oberflaeche [data-stube] .stuben-wahl:disabled { cursor: default; }
+.oberflaeche .stuben-wahl[aria-pressed=true] > span:first-child {
+  background: var(--klebeband);
+  color: var(--anthrazit);
+}
+.oberflaeche .stuben-zeile, .oberflaeche .stuben-leser {
+  display: block;
+  margin: .55vh .9vw 0;
+  font: 400 max(var(--klein), 1.18vw)/1.38 var(--schrift);
+  letter-spacing: .025em;
+  text-transform: none;
+  color: var(--zink);
+}
+.oberflaeche .stuben-zeile > span { display: block; margin-bottom: .7em; }
+.oberflaeche .stuben-leser { margin-bottom: 1vh; color: var(--emaille); }
+.oberflaeche .stuben-seiten { display: flex; gap: .6vw; }
+.oberflaeche .stuben-seiten button {
+  font-size: var(--klein);
+  padding-block: .35em;
+  letter-spacing: .065em;
+  color: var(--zink);
+}
+.oberflaeche .stuben-fuss {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
+  padding-top: 1.5vh;
+  font: 400 1.05vw/1.35 var(--schrift);
+  color: var(--zink);
+}
+.oberflaeche .stuben-fuss span { margin-right: auto; }
+.oberflaeche .stuben-fuss button {
+  font-size: 1.36vw;
+  padding: .45em .7em;
+  letter-spacing: .09em;
+}
+.oberflaeche .stuben-fuss button:last-child { padding-right: .25em; color: var(--zink); }
+.oberflaeche .stuben-fuss button + button { border-left: 1px solid var(--linie); }
+.oberflaeche [data-stube] button:enabled:hover,
+.oberflaeche [data-stube] summary:hover { text-decoration: underline; text-underline-offset: .22em; }

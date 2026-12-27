@@ -7403,6 +7403,8 @@ export interface RegionsSzeneProps {
    * mehrere Sekunden. `frameloop="never"` lässt alles stehen und zeichnet nichts.
    */
   angehalten?: boolean;
+  /** D1655. Im eigenen Raum pausiert auch der Aufbau der Außenwelt. */
+  stubenbild?: boolean;
   /**
    * Grobes Gelände jenseits der Region — die Kulisse am Kartenrand.
    *
@@ -7469,13 +7471,13 @@ export function RegionsSzene({
   welt: rohWelt, tageszeit = 0.26, kalendertag = 0, lastKg = 0, spielerRef, onMessung,
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
-  talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
+  talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
   fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
   }, [angehalten, sprintAktiv]);
-  const bildablauf = useBildablauf(angehalten);
+  const bildablauf = useBildablauf(angehalten, stubenbild);
   const eigenerRef = useRef<THREE.Object3D>(null);
   /** Führt der Kampf gerade die Figur? `Kampfplatz` schreibt, `Spieler` liest. */
   const kampfSperre = useRef(false);

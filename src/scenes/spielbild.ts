@@ -38,8 +38,11 @@ export function useSpielbild(fn: RenderCallback, rang = 0): void {
   }, rang);
 }
 
-/** `frameloop` für den Canvas: hält erst an, wenn hinter dem Fenster nichts mehr zu bauen ist. */
-export function useBildablauf(angehalten: boolean): { ablauf: 'always' | 'never'; fertig: () => void } {
+/** D1655. Ein eigener Raum ersetzt das gesamte Bild. Die anderen Menüs lassen den Aufbau laufen. */
+export function weltablauf(angehalten: boolean, baut: boolean, stubenbild: boolean) {
+  return stubenbild || (angehalten && !baut) ? 'never' : 'always';
+}
+export function useBildablauf(angehalten: boolean, stubenbild = false): { ablauf: 'always' | 'never'; fertig: () => void } {
   const [ruht, setRuht] = useState(false);
   // Beim Öffnen festgehalten: Steht die Welt schon, hält das Bild wie bisher sofort an.
   const baut = useRef<boolean | null>(null);
@@ -50,7 +53,7 @@ export function useBildablauf(angehalten: boolean): { ablauf: 'always' | 'never'
     if (!angehalten) setRuht(false);
   }, [angehalten]);
   useEffect(() => () => { SPIELPAUSE.an = false; }, []);
-  return { ablauf: angehalten && (ruht || !baut.current) ? 'never' : 'always', fertig: () => setRuht(true) };
+  return { ablauf: weltablauf(angehalten, !ruht && !!baut.current, stubenbild), fertig: () => setRuht(true) };
 }
 
 /**

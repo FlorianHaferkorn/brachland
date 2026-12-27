@@ -18,6 +18,9 @@ shelf-life-days: 90
 | Pfad | Inhalt |
 |---|---|
 | `creatures/spuerfuchs-endwirt.glb` | Eigene Spürfuchs-Marionette, 12 Materialgruppen und fünf Clips. Aufbau unter `tools/tiere/`. |
+| `stuben/regal.glb`, `stuben/fass.glb`, `stuben/kiste.glb`, `stuben/leiter.glb` | D1651 · Wirtshaus und Stadel, CC0 nach [Herkunft](../assets/HERKUNFT.md), erst beim Öffnen geladen. |
+| `stuben/werkzeugkasten.glb`, `stuben/hammer.glb`, `stuben/saege.glb`, `stuben/schluessel.glb`, `stuben/eimer.glb` | D1651 · Schmiede, CC0, Werkzeug in Auflagestellung. |
+| `stuben/putz.webp`, `stuben/putz-normal.webp` | D1651 · Putz für Schmiede und Wirtshaus, Farbe und Normale, CC0. |
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Nagelfluh der Biberklause, zwei 512-Pixel-Karten aus einem CC0-Foto. |
 | `material/strauchzweige.webp` | Eigene Zweige mit Blattspreiten und Rippen für drei heimische Laubstraucharten, mit Deckung je Mipstufe. [Herkunft](../assets/HERKUNFT.md#regionale-laubsträucher-d543). |
 | `vergleich/triposr-fels-d250.glb` | Experiment D250: TripoSR-Fels aus eigenem Render des CC0-Scans `findling_scan_e`; 31.948 Dreiecke, Herkunft und Erzeugung in `../assets/HERKUNFT.md`. Nur per `?felsprobe=ki` geladen. |
