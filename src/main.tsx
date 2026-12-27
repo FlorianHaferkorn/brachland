@@ -129,7 +129,8 @@ import { WEG, istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstr
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
 import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { inReichweite, wehrhinweis, wehrsieg } from './spiel/wehrsieg.js';
-import { AKTIVE_REGION, AUSRUESTUNG_AN, WETTER_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
+import { neuerGurt } from './kampf/geraeteeinsatz.js';
+import { GERAETEPROBE, AKTIVE_REGION, AUSRUESTUNG_AN, WETTER_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -2028,6 +2029,19 @@ function App() {
     standRef.current = { ...s, ...schluck.stand };
     sichere(schluck.stand, teamRef.current);
   };
+  // Die Probe liefert je eine eingesetzte Füllung. Nachschub, Köder und
+  // Schlingen stammen in der Welt aus dem echten Beutel, in der Übung nie.
+  const gurt = useMemo(() => !GERAETEPROBE ? undefined : neuerGurt(KAMPFPLATZ ? undefined : {
+    anzahl: id => standRef.current?.beutel[id] ?? 0,
+    nimm: id => {
+      const s = standRef.current;
+      if (!s || rastSchreibt.current || !sichereRef.current || !(s.beutel[id] > 0)) return false;
+      const beutel = { ...s.beutel, [id]: s.beutel[id] - 1 };
+      standRef.current = { ...s, beutel };
+      sichereRef.current({ beutel }, teamRef.current);
+      return true;
+    },
+  }), []);
   const flaschenkraut = stand ? krautwirkung(beigabenIn(stand)) : null;
   const imFlaschenkampf = FLASCHE_AN && stand && weltKampf ? flascheninhalt(stand) : undefined;
   const kampfFlasche = imFlaschenkampf && {
@@ -2359,7 +2373,7 @@ function App() {
         kampfRueckzug={weltKampf?.regent ? meldung => regentenkampfVorbei(weltKampf, meldung) : weltKampf?.wild && weltKampf.aufstellung.length === 1
           ? meldung => kampfVorbei(weltKampf, meldung) : undefined}
         kampfMarke={kampfMarke}
-        kampfFlasche={kampfFlasche}
+        gurt={gurt} kampfFlasche={kampfFlasche}
         kleidung={kampfwerte}
         kampfNacht={weltKampf?.nacht}
         kampfRichtung={stand.richtungskampf !== false}

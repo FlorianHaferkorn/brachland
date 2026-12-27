@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Kleidernaesse } from '../spiel/kleidung.js';
 import { STOFF_AN } from '../spiel/kleidung.js';
-import { AUSRUESTUNG_AN, WAFFENBAU_AN } from '../spiel/region.js';
+import { GERAETEPROBE, AUSRUESTUNG_AN, WAFFENBAU_AN } from '../spiel/region.js';
 import type { Gegenstand } from '../data/schema.js';
 import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
 
@@ -46,6 +46,9 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
     };
     // Fanghilfen und Fokus wirkten nur im Rundenkampf (D1363, G-205).
     case 'fanghilfe': case 'fokus':
+      if (GERAETEPROBE && g.id === 'koeder') return { wirkung: 'Lockt Tiere zur Landestelle.', kontext: 'Köder in Blickrichtung werfen.' };
+      if (GERAETEPROBE && g.id === 'netzschlinge') return { wirkung: 'Hält ein niedergerungenes Tier für einen Markengriff.', kontext: 'Im Kampf in Griffweite.' };
+      if (GERAETEPROBE && g.id === 'zunder') return { wirkung: 'Füllt die Räucherkanne.', kontext: 'Bei leerer Kanne erneut einsetzen.' };
       if (AUSRUESTUNG_AN && g.id === 'koeder') return { wirkung: 'Beim Wirt gegen Zunder eintauschen.' };
       if (AUSRUESTUNG_AN && g.id === 'zunder') return { wirkung: 'Die Magd macht daraus einen Harzverband, wenn sie das Rezept kennt.' };
       return { wirkung: 'Zurzeit ohne Verwendung.' };

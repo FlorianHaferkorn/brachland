@@ -163,3 +163,72 @@ Die Waffen sind in [Waffenentwürfe v2](design/BRACHLAND_Waffen-Entwuerfe_v2.md)
   eigene Abstimmung von Form, Reichweite, Bewegung und Kampfwerten. Die Zuteilung von Dienstmesser und
   Wechselklinge ist in Waffenentwürfe v2 noch ein Vorschlag. Für Kapitel 1 bleibt es nach A-28 bei drei Stufen.
   Der Stand ist in [G-202, A-28 und A-31](_INDEX.md) verzeichnet. Regeltests ersetzen keine Spielprüfung.
+
+<a id="geraeteprobe"></a>
+
+## Geräteprobe D1586–D1590 am 27.12.2026
+
+Mit `/?geraete=1` in die Welt oder mit `/?geraete=1&kampfprobe=1&kampf=keiler` in den Einzelkampf. Die Probe
+beginnt mit Harzrauch. Das Abflammgerät bleibt gesperrt. Die Anzeige nennt Platzhalter, Bestand, Windrichtung
+und verbleibende Wirkung. Die Angaben zum Spielweg stammen aus dem Code. Die Bildprüfung liegt bei der Leitung.
+
+| Standardtaste | Wirkung |
+|---|---|
+| 4 | Räucherkanne wählen. Ist sie schon gewählt, zwischen Harzrauch, Rainfarn und nassem Laub wechseln. |
+| 5 / 6 | Kohlensäurelöscher mit Schneerohr / Weidezaungerät mit Treibstab wählen. |
+| R | Einsetzen. Reicht der Vorrat nicht, lädt derselbe Druck eine Reserve nach. Ein Treffer im Vorlauf kann das verhindern. |
+| L / F | Ziel aufschalten / in Reichweite mit der Marke greifen. Rauch und Kälte öffnen beim niedergerungenen Tier ein Fenster. |
+| 7 | Köder in Blickrichtung werfen. Nach der Landung folgen bewegliche Tiere dem Futter. |
+| 8 | Im Kampf eine Netzschlinge um ein niedergerungenes Tier legen und sofort einen Griff beginnen. |
+
+Die drei Geräte sind für die Probe geliehen und kommen je mit einer Füllung. Am Übungsplatz gibt es je Runde
+separate Reserven, Köder und Schlingen nach [Gerätewerten](../content/geraetewerte.json). In der Welt hält der
+Gurt seine angebrochenen Füllungen über Begegnungen hinweg bis zum Neuladen. Nachschub, Köder und Schlingen
+werden dort aus dem gespeicherten Beutel abgezogen. Die im [Waffen-Baukasten §18–20](design/BRACHLAND_Waffen-Baukasten_v1.md#18-die-geräte)
+vorgeschlagenen Erwerbsaufträge sind keine beschlossenen Fundorte. Kohlensäureflasche und Zaunbatterie haben
+noch keine Weltvergabe. Zur Prüfung der Wechsel gibt es den Übungsplatz. Wechsel im Stand statt an der Rast
+und die geliehenen Geräte ohne zusätzliche Weglast erleichtern den direkten Vergleich.
+
+### Verbrauchsgegenstände
+
+| Gegenstand | Belegter Weg | Benutzung und Wirkung |
+|---|---|---|
+| Harzverband | „Bis zur Kante“, Lager am Bruchweg | Außerhalb des Kampfs im Beutel selbst nehmen, bis zu 70 % Leben. Bei vollem Leben kein Verbrauch. |
+| Kräutersud | Zwei zum Start, „Was am Zaun frisst“ | Im Beutel bis zu 35 % Leben. H trinkt aus der Sudflasche, bei leerer Flasche aus dem losen Vorrat mit der aktuellen Flaschenstärke. |
+| Zunder | „Bis zur Kante“, mit `tausch=1` auch beim Wirt gegen Köder | Ein Stück füllt die Kanne für vier einfache Einsätze. Nasses Laub kostet zwei Einheiten. |
+| Köder | „Was am Zaun frisst“, Lager am Hofgraben | Ein Wurf, nach dem Aufprall 10 s Lockwirkung im Umkreis von 12 m. Kein zweiter Wurf währenddessen. |
+| Netzschlinge | „Eine für den Hof“, Lager am Hofgraben | Ein regulärer Griff mit allen Kosten, Abstands- und Kulturprüfungen. Kein Verbrauch bei Fehlschlag. Andere Gegner können weiter stören. Menschen und die besondere Wachlinie sind ausgeschlossen. |
+
+Die Heilmittel bleiben bei der bestehenden Sofortwirkung aus [Gegenstände §11](design/BRACHLAND_Gegenstaende-und-Aufwertung_v1.md).
+Eine neue Verbandshandlung im Kampf ist dort ein Vorschlag mit Messvorbehalt. Die Fangboni der alten Rundenregeln spielen hier keine Rolle.
+
+### Physik und Setzungen
+
+Die Größen und Wirkzeiten stammen aus [Geräteentwurf](../content/geraete.json) und Waffen-Baukasten §18–20.
+Alle zusätzlichen Größen sind Setzungen für die Probe, einschließlich Vorlauf, Erholung, Ausdauer, Streuwinkel
+und der nachfolgenden Modellparameter. Die [Physikdaten](../content/physik.json) liefern g = 9,81 m/s² und
+das lokale Windfeld. Mit `wetter=1` hat der aktuelle Wettervektor Vorrang. Die [Regeltests](../tests/geraeteeinsatz.test.ts)
+prüfen Rechenwerte und Grenzen, keine Wirksamkeit realer Geräte.
+
+- **Rauch** beginnt bei 0,88 m mit 5 m/s aus dem Balg. Zwei Stöße pro Sekunde nach D414. Die Strömung
+  gleicht die Geschwindigkeit mit einer Zeitkonstante von 0,32 s an. Für die Auftriebsbeschleunigung gilt
+  näherungsweise g · Δρ/ρ, zu Beginn mit 12 % Dichteunterschied. Beim Einmischen der Umgebungsluft sinkt
+  dieser Unterschied mit dem Volumenverhältnis. Gaußverteilung mit σ² = σ₀² + 2Dt, D = 0,085 m²/s.
+  Die Wolke enthält je einfacher Abgabe 90 mg, Wirkung ab 14 mg/m³ in Atemhöhe je Wolke. Das ist eine
+  Spielschwelle für den Symbionten. Wind kann die Wolke vorher wegtragen. Die Reichweite ab Austrittsort
+  bleibt auf den Nahbereich begrenzt. Hindernisse fangen die Wolke ab, eine Umströmung ist nicht modelliert.
+  Der Rauch beruhigt gemäß D411 den Befall. Harzrauch verhindert nach dem laufenden Schlag neue Angriffe
+  für 6 s ab letztem Kontakt, skaliert mit dem Elementkreis. Rainfarn lässt zurückweichen, nasses Laub
+  blendet auch die Trägerin. Eigener Rauch kann die Ausdauererholung für 1,8 s aussetzen.
+- **CO₂** hat 2 kg nutzbare Füllung bei 5 kg Betriebsmasse. Der Strahl braucht mit angesetzten 25 m/s
+  0,1 s bis 2,5 m. Der Massenstrom beträgt 2 kg / 10 s = 0,2 kg/s, auch bei einem abgebrochenen Stoß.
+  Pro Stoß zählt jedes Ziel einmal. Halbiertes Bewegungstempo und das Grifffenster sind Spielwirkungen.
+  Gasansammlung in Senken und Abkühlung des Horns gehören nicht zur Strahlregel.
+- **Treibstab** gibt bei Berührung bis 1,2 m einen Impuls ab. 8 kV und 3 J entsprechen nach E = CU²/2
+  einer Ersatzkapazität von 93,75 nF. Mindestabstand 1 s. Ein nasser Parallelpfad nimmt bis zu 35 % der
+  Energie für die Eigenwirkung auf. Regen, Bodenfeuchte und Waten verlängern den Stab nicht. Die Aufteilung,
+  das Zucken, der Spielschaden und zehn Impulse pro Batterie sind Spielsetzungen. Es gibt keine Simulation
+  von Körperwiderständen. Die weiteren Aufsätze für Löscher und Zaungerät bleiben Entwurf.
+- **Köder** wiegt 0,15 kg und verlässt die Hand in 1,25 m Höhe mit 8 m/s vorwärts und 4 m/s aufwärts.
+  Für den kurzen Wurf genügt die Wurfparabel ohne Luftwiderstand. Der weiche Köder bleibt beim Aufprall liegen.
+  Die Lockwirkung verwendet einen Radius als Ersatz für die individuelle Futtersuche.

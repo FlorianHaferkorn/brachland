@@ -39,7 +39,7 @@ import {
   SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   aktiviereKampffluss, merkeWechsel, puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
   WAFFEN, gefuehrteWaffe, ruesteAus, type Waffe, type WaffenArt, istSchwer, KOMBO_AB,
-  type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
+  type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, schlingeAnlegen, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
 import { kameraErlitten, reaktion, reaktionsVerlauf, schlagWucht, trefferBild, wegVomAngreifer, zielMasse, type Kamerastoss } from './gewicht.js';
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
@@ -58,7 +58,10 @@ import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
 import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
-import { AUSRUESTUNG_AN, WAFFENBAU_AN, GEGNERSINN, KAMPFPROBE, KAMPFFLUSS } from '../spiel/region.js';
+import { legeAn, neuerGurt, waehleGeraet, wirfKoeder, type Gurt } from './geraeteeinsatz.js';
+import { Geraetebild } from './Geraetebild.js';
+import { kameraVersperrt } from './sichtlinie.js';
+import { GERAETEPROBE, AUSRUESTUNG_AN, WAFFENBAU_AN, GEGNERSINN, KAMPFPROBE, KAMPFFLUSS } from '../spiel/region.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
@@ -69,6 +72,7 @@ import { reicht, type Ausdauer } from '../spieler/ausdauer.js';
 import { KAMERAFREI_AN } from '../spieler/kamerafrei.js';
 import type { Kollisionsfeld } from '../spieler/kollision.js';
 import type { HoehenFeld } from '../world/lod.js';
+import { aufSteg } from '../world/bachsteg.js';
 import { trittflaeche } from '../world/trittflaeche.js';
 import { bauchhoehe, type Tiefgang } from '../world/wehrlager.js';
 import type { KampfStand } from '../ui/Kampfanzeige.js';
@@ -485,6 +489,7 @@ type PlatzProps = {
    */
   marke?: { ladung: number; fassung: number; reinkultur?: boolean };
   /** D903: die Sudflasche aus dem Spielstand. `onSchluck` bucht einen verbrauchten Schluck. Ohne Angabe trinkt niemand. */
+  gurt?: Gurt;
   flasche?: { schlucke: number; staerke: number; onSchluck: () => void;
     /** D907: `kampf/echtzeit.ts` `Kampfflasche.nachheilung`. */ nachheilung?: { anteil: number; dauerS: number; schlucke: number } };
   /** Stufen aus der Schmiede (D177). */
@@ -506,7 +511,7 @@ type FreieEingabe = () => { vor: number; seit: number; rennen: boolean } | null;
 
 /** Gleiche Spieleraktionen ohne Aufstellung, Ziel, Marke oder Abschluss. */
 export function FreieSpieleraktionen(props: Pick<PlatzProps,
-  'lernbogen' | 'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'waffeWeg' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
+  'gurt' | 'lernbogen' | 'ziel' | 'gier' | 'feld' | 'kollision' | 'ausdauer' | 'gesperrt' | 'figur' | 'richtung' | 'waffenStufen' | 'waffenwahl' | 'waffeWeg' | 'weltleben' | 'rollenzustand' | 'lebensvorrat'>
   & { freieEingabe: FreieEingabe }) {
   return <KampfplatzKern {...props} aufstellung={KEINE_GEGNER} leiber={KEINE_LEIBER} rigs={KEINE_RIGS} />;
 }
@@ -784,7 +789,7 @@ const fuelle = (f: { schlucke: number; staerke: number; nachheilung?: { anteil: 
   ({ ...neueFlasche(f.schlucke, f.staerke), ...(f.nachheilung ? { nachheilung: { ...f.nachheilung, offen: 0 } } : {}) });
 
 function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, wildplaetze, lernbogen, marionette, verhaertet, regent, kleidung, leiber, rigs, onEnde, abschluss,
-  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, flasche, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
+  rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, flasche, gurt, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
   const aktiveFreieEingabe = useRef(freieEingabe);
@@ -899,7 +904,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Zielwechsel liegt auf Q/E wie Drehen — der Wechsel wirkt nur mit Ziel, das Drehen nur ohne.
     const druck = (code: string, ev?: Event) => {
       los.current = true;
-      if (kampfdruck(absicht.current, code, freiInWelt, GERAETE_AN, KAMPFFLUSS)) ev?.preventDefault();
+      if (kampfdruck(absicht.current, code, freiInWelt, GERAETEPROBE || GERAETE_AN, KAMPFFLUSS)) ev?.preventDefault();
     };
     // D1282: Was in der Pause gedrückt oder gezogen wird, gehört dem Menü und schlägt nicht danach zu.
     const freiErlaubt = () => !SPIELPAUSE.an && document.hasFocus() && (!freiInWelt || !!aktiveFreieEingabe.current?.());
@@ -1097,7 +1102,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       umgeschaltet.blocken = false;
       const a = absicht.current;
       a.schlag = a.danach = null; a.blockTipp = false; a.rolle = false; a.waffe = null; a.linie = null;
-      a.zielen = false; a.wechsel = 0; a.reinigen = false; a.geraet = false;
+      a.zielen = false; a.wechsel = 0; a.reinigen = false; a.geraet = false; a.gurt = null;
       if (CONTROLLER) a.trinken = false;
       const bisher = welt.current;
       if (bisher?.spielerin.kampffluss) bisher.spielerin.kampffluss = {};
@@ -1279,6 +1284,23 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       // D417: Im Griff heisst Rolle erst lösen (0,2 s), dann rollt sie aus dem Puffer.
       rolleImGriff(w, rx, rz);
     }
+    if (gurt) {
+      if (!w.gurt) {
+        legeAn(w, gurt);
+        gurt.boden = hoeheAn;
+        gurt.versperrt = kameraVersperrt(kollision, hoeheAn);
+      }
+      gurt.wetter = regent ? undefined : WETTER.aktuell;
+      gurt.imWasser = feld.wasserTiefe(s.x, s.z) > 0 && !aufSteg(feld, s.x, s.z);
+      if (a.gurt === 'koeder') {
+        melde(wirfKoeder(gurt, s) ? 'Köder geworfen' : gurt.koeder ? 'Köder liegt schon' : 'Köder fehlt oder Hand belegt');
+      } else if (a.gurt === 'netzschlinge') {
+        if (schlingeAnlegen(w)) { gier.current = s.blick; melde('Schlinge hält · Griff'); }
+        else melde(gurt.tasche.anzahl('netzschlinge') ? 'Erst niederringen und herantreten' : 'Keine Netzschlinge');
+      } else if (a.gurt && !waehleGeraet(w, a.gurt)) melde('Erst ausschwingen');
+      a.gurt = null;
+      if (s.einwirkung?.blind) w.ziel = null;
+    }
     // D417: Reinigen — greift, wenn die Regeln es erlauben, sonst sagt die Meldung warum.
     if (a.reinigen) {
       a.reinigen = false;
@@ -1303,7 +1325,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (a.geraet) {
       a.geraet = false;
       const regen = regent ? 0 : WETTER.aktuell?.regenMmH ?? 0;
-      const antwort = GERAET_MELDUNG[setzeGeraetAn(w, regen)];
+      const art = setzeGeraetAn(w, regen);
+      const antwort = gurt && art === 'leer' ? 'Kein Nachschub' : gurt && art === 'tauscht' ? 'Nachfüllen' : GERAET_MELDUNG[art];
       if (antwort) melde(antwort);
     }
     const gasVorher = w.geraet?.fuellung;
@@ -1355,7 +1378,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       const kosten = s.puffer.art === 'rolle' ? s.werte.rolle.kosten : naechsterSchlag(s, s.puffer.art).schlag.kosten;
       if (!reicht(s.ausdauer, kosten)) { melde('zu erschöpft'); if (!s.kampffluss) s.puffer = null; }
     }
-    if (w.geraet && w.geraet.fuellung !== gasVorher) {
+    if (!gurt && w.geraet && w.geraet.fuellung !== gasVorher) {
       const g = w.geraet;
       const kurz = (s.schlag.geraet?.dauer ?? g.aufsatz.dauerSek) < g.aufsatz.dauerSek && !s.schlag.geraet?.wechsel;
       melde(`Gas ${g.fuellung} von ${g.geraet.betriebsstoff.jeFuellung}${g.fuellung ? '' : `, noch ${g.vorrat} Kartuschen`}`
@@ -1407,6 +1430,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         else if (e.gebrochen) melde('Haltung gebrochen');
       } else {
         const i = w.gegner.findIndex(g => g.id === e.auf);
+        if (e.geraet) {
+          if (i >= 0 && !e.ausgewichen) zeichnung.puppen[i].blitz = jetzt;
+          melde(e.ausgewichen ? 'Ausgewichen' : e.geraet === 'loescher' ? 'Kälte' : 'Zaunimpuls');
+          continue;
+        }
         if (e.brand) {
           // D1380: Flamme und Nachbrennen haben eigenes Bild und eigenen Ton; kein Stahl, kein Kamerastoss.
           const g = w.gegner[i];
@@ -1511,6 +1539,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       if (waffenStufen?.gebaut) welt.current.spielerin.werkstatt = waffenStufen.gebaut;
       ruesteAus(welt.current.spielerin, waffeWahl.current);
       ende.current = null;
+      if (gurt) Object.assign(gurt, neuerGurt(), { koeder: undefined });
       melde('neue Runde');
     }
 
@@ -1672,11 +1701,13 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
   });
 
-  return zeichnung ? <>
-    <primitive object={zeichnung.wurzel} />
+  if (!zeichnung && !gurt) return null;
+  return <>
+    {gurt && <Geraetebild welt={welt} />}
+    {zeichnung && <primitive object={zeichnung.wurzel} />}
     {wirt && <primitive object={wirt.objekt} dispose={null} />}
     {molch && <primitive object={molch.objekt} dispose={null} />}
-  </> : null;
+  </>;
 }
 
 /**

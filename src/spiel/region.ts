@@ -44,6 +44,7 @@ export function randSeite(x: number, z: number, halbB: number, halbT: number): S
 export const schalterAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
   new URLSearchParams(suche).get(schalter) === '1';
 
+export const GERAETEPROBE = schalterAn('geraete');
 export const WETTER_AN = schalterAn('wetter');
 export const WAFFENBAU_AN = schalterAn('waffenbau');
 export const AUSRUESTUNG_AN = schalterAn('ausruestung');

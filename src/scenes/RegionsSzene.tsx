@@ -215,7 +215,8 @@ import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '.
 import { KLEINTIERE } from '../spiel/kleintiere.js';
 import { neuerZusatz } from '../figur/ansage.js';
 import { duckanteil, folgeSpur, Grasbestand, SCHLEICHEN_AN, wahrnehmung, wolfsreiz, type Wolfsspur } from '../spiel/schleichen.js';
-import { bogenFrei, fluchtanteil, kursNach, rest } from '../world/tierkurs.js';
+import { folgeKoeder, type Gurt } from '../kampf/geraeteeinsatz.js';
+import { tiertrittFrei, bogenFrei, fluchtanteil, kursNach, rest } from '../world/tierkurs.js';
 import { Baumdeckung } from '../spiel/wetterschutz.js';
 import { WETTER } from '../spiel/wetter.js';
 import { WETTERWERTE, erholungImFreien, trittBeiNaesse } from '../engine/wetter.js';
@@ -2591,6 +2592,7 @@ const SPERRE_BIS = 14;
  * das, was `nah` als State vermeiden soll.
  */
 interface Lauf {
+  locktempo?: number;
   spur?: Wolfsspur;
   deckung?: { x: number; z: number } | null;
   schutzTempo?: number;
@@ -2633,7 +2635,8 @@ export interface Begleitauftrag {
 }
 const _sicht = new THREE.Vector3();
 
-function Kreaturen({ wetter, baeume, kleidung, gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, wasser, kollision, begleiter }: {
+function Kreaturen({ gurt, wetter, baeume, kleidung, gras, schritt: laufschritt, leiserTritt, vorkommen, fadenwirt, befallen, ziel, gier, naehe, onBegegnung, verbraucht, flieht, rand, hoeheAn, tiefeAn, wasser, kollision, begleiter }: {
+  gurt?: Gurt;
   wetter?: typeof WETTER;
   baeume?: PropInstanz[];
   gras?: Grasbestand;
@@ -2750,6 +2753,14 @@ function Kreaturen({ wetter, baeume, kleidung, gras, schritt: laufschritt, leise
         const weit = KLEINTIERE.flucht.tempo * fluchtanteil(l.kurs, weg) * schritt;
         [l.x, l.z] = kollision.schiebeRaus(l.x - Math.sin(l.kurs) * weit, l.z - Math.cos(l.kurs) * weit);
         l.y = hoeheAn(l.x, l.z); l.tempo = 1; l.gang += (1 - l.gang) * Math.min(1, schritt * 8);
+        continue;
+      }
+      if (gurt && !v.ruht && !BLEIBT_STEHEN.has(v.kreatur) &&
+          folgeKoeder(gurt, l, schritt, (ziel, tempo) => kursNach(v.kreatur, 'merkt', l.kurs, ziel, schritt, 1, tempo),
+            (x, z, tempo) => tiertrittFrei(umfeld, x, z, false, hoeheAn(x, z) - l.y, tempo, schritt))) {
+        l.y = hoeheAn(l.x, l.z); l.tempo = (l.locktempo ?? 0) / LAUF_TEMPO;
+        l.gang += (Math.min(1, l.tempo) - l.gang) * Math.min(1, schritt * 3);
+        l.amOrt = false; l.bis = t;
         continue;
       }
       if (reiz && v.kreatur === 'k7-wolf' && !v.ruht) {
@@ -5081,8 +5092,9 @@ type Laufschritt = {
 };
 
 /** Bewegt die Spielfigur auf der Trittfläche und begrenzt den Schritt an Hindernissen. */
-function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
+function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, treiber, ziel, gier, neigung, schritt, kollision, ausdauer, sprintAktiv, reitet,
                    gleiterFrei, onGleiten, meldeRand, stoecke, kampfSperre, kampfZielt, kampfFigur, imKampf, freieKampfBewegung, rollenzustand, sprung, anzug, tauchluft, tauchlage, onKoerper, landung, luft, beckenStufe, beckenRahmen, wehrwasser }: {
+  gurt?: Gurt;
   lernbogen?: Lernbogen;
   lastKg: number;
   naesse?: Kleidernaesse;
@@ -5570,7 +5582,7 @@ function Spieler({ lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, feld, 
       klettert.current ? KLETTERN_JE_SEK
       : schwimmt ? (mitTauchzeug ? 0 : SCHWIMMEN_JE_SEK)
       : watet && laenge > 0.1 ? WATEN_JE_SEK
-      : 0, wetter && !imKampf && !schwimmt
+      : 0, gurt?.husten ? 0 : wetter && !imKampf && !schwimmt
         ? erholung * erholungImFreien(wetter, stoff ? naesse?.wasserKg(stoff) : naesse?.grundKg, stoff?.kaelte)
         : erholung);
 
@@ -7467,6 +7479,7 @@ export interface RegionsSzeneProps {
   /** D903: Sudflasche für den Kampf in der Welt. */
   /** D906: getragene Kleidung (`spiel/kleidung.ts`), nur mit `?kleidung=1`. */
   kleidung?: Readonly<Kleidungswerte>;
+  gurt?: Gurt;
   kampfFlasche?: { schlucke: number; staerke: number; onSchluck: () => void; nachheilung?: { anteil: number; dauerS: number; schlucke: number } };
   /** Schmiedestufen der Waffen (D177). */
   waffenStufen?: { klinge: number; axt: number; speer?: number; funke?: 'wasser' | 'stein'; fehlt?: readonly string[] };
@@ -7488,7 +7501,7 @@ export function RegionsSzene({
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
@@ -7962,7 +7975,7 @@ export function RegionsSzene({
           weite={qualitaet.weite} rechteckig={beckenFern} />}
       {pegellatte && <FesteNetze><primitive object={pegellatte.netz} /></FesteNetze>}
       <Gespraechsbild spieler={ref} hoeheAn={(x, z) => trittflaeche(feld).hoehe(x, z)} />
-      <Spieler lernbogen={lernbogen} lastKg={lastKg} naesse={kleidernaesse} stoff={kleidung?.stoff} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
+      <Spieler gurt={gurt} lernbogen={lernbogen} lastKg={lastKg} naesse={kleidernaesse} stoff={kleidung?.stoff} eimer={eimer} erholung={kleidung?.erholung} feld={feld} treiber={treiber} beckenStufe={beckenStufe} wehrwasser={wehrwasser} beckenRahmen={beckenProbe?.rahmen}
                ziel={ref} gier={gier} neigung={neigung}
                schritt={schritt} kollision={kollision} ausdauer={kraft} sprintAktiv={sprintAktiv}
                reitet={reitetRef} gleiterFrei={gleiterRef} onGleiten={onGleiten}
@@ -7972,7 +7985,7 @@ export function RegionsSzene({
       {kampfplatz ? (
         // Unter `Suspense`: Der Keiler lädt sein Modell. Ohne Grenze hielte das die ganze Szene an.
         <Suspense fallback={null}>
-          <Kampfplatz wildplaetze={wildplaetze} lernbogen={lernbogen} ziel={ref} gier={gier} feld={feld} kollision={kollision}
+          <Kampfplatz gurt={gurt} wildplaetze={wildplaetze} lernbogen={lernbogen} ziel={ref} gier={gier} feld={feld} kollision={kollision}
                       ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
                       waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
                       zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} regent={regentengegner} kleidung={kleidung} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
@@ -7981,7 +7994,7 @@ export function RegionsSzene({
                       key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
         </Suspense>
       ) : (
-        <FreieSpieleraktionen lernbogen={lernbogen} lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
+        <FreieSpieleraktionen gurt={gurt} lernbogen={lernbogen} lebensvorrat={lebensvorrat} weltleben={weltleben} ziel={ref} gier={gier} feld={feld} kollision={kollision}
           ausdauer={kraft} gesperrt={kampfSperre} figur={kampfFigur} waffenwahl={waffenwahl} waffeWeg={eimer?.waffeWeg} rollenzustand={rollenzustand}
           waffenStufen={waffenStufen} richtung={kampfRichtung}
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden
@@ -8019,7 +8032,7 @@ export function RegionsSzene({
         <Kreaturen begleiter={begleiter} vorkommen={vorkommen} fadenwirt={fadenwirt} befallen={befallen} ziel={ref} gier={gier}
                    wetter={WETTER_AN ? WETTER : undefined} baeume={WETTER_AN && !istAus('baeume') ? props : undefined}
                    kleidung={kleidung} gras={gras} schritt={schritt} leiserTritt={leiserTritt}
-                   naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
+                   gurt={kampfplatz ? undefined : gurt} naehe={naehe} onBegegnung={onBegegnung} verbraucht={verbraucht} flieht={flieht}
                    rand={randlicht}
                    hoeheAn={trittflaeche(feld).hoehe} tiefeAn={feld.wasserTiefe} wasser={tierwasser(feld)} kollision={kollision} /></>
       )}

@@ -1901,6 +1901,26 @@ export type Wirken = z.infer<typeof Wirken>;
 
 // ------------------------------------------------------- Geräte mit Elementangriffen (D410, Entwurf)
 
+const positivSI = z.number().finite().positive();
+const anteilSI = positivSI.max(1);
+export const Geraetewerte = z.object({
+  herkunft: z.string().min(60),
+  rauch: z.object({
+    hoeheM: positivSI, vorM: positivSI, auslassMs: positivSI, mitnahmeS: positivSI,
+    dichteDefizit: anteilSI, sigmaM: positivSI, diffusionM2s: positivSI,
+    masseMg: positivSI, schwelleMgM3: positivSI, atemAnteil: anteilSI, hustenS: positivSI,
+    balgHz: positivSI, ausweichenMs: positivSI,
+  }).strict(),
+  loescher: z.object({ fuellungKg: positivSI, entleerungS: positivSI, tempoAnteil: anteilSI, strahlMs: positivSI }).strict(),
+  zaun: z.object({ spannungV: positivSI.min(5000).max(10000), energieJ: positivSI.max(5), periodeS: positivSI.min(1),
+    nassAnteil: anteilSI, regenVollMmH: positivSI }).strict(),
+  koeder: z.object({ wurfMs: positivSI, aufwaertsMs: positivSI, hoeheM: positivSI, lockradiusM: positivSI,
+    dauerS: positivSI, abstandM: positivSI, gangMs: positivSI, beschleunigungMs2: positivSI }).strict(),
+  uebung: z.object({ zunder: z.number().int().nonnegative(), kohlensaeure: z.number().int().nonnegative(),
+    zaunbatterie: z.number().int().nonnegative(), koeder: z.number().int().nonnegative(), netzschlinge: z.number().int().nonnegative() }).strict(),
+}).strict();
+export type Geraetewerte = z.infer<typeof Geraetewerte>;
+
 /**
  * Geräte (D409/D410): Technik der Welt, die ein Element aus `ELEMENTE` trägt. Das Gerät in der Hand bestimmt,
  * was man ausführen kann; die **Aufsätze** sind das Austauschbare. Alle Wirkwerte sind Entwurf und ungemessen;
@@ -3040,7 +3060,6 @@ export const AktionsblickDaten = z.object({
 }).strict().refine(b => b.wechselGrad < b.halbwinkelGrad, 'Der Blickwechsel muss im Blickfeld möglich bleiben');
 
 /** SI-Werte der Physikprobe. Höhen in m, Zeit in s, Winkel des Standorts in Grad. */
-const positivSI = z.number().finite().positive();
 export const Physik = z.object({
   schwerkraft: positivSI, luftdichte: positivSI, wasserdichte: positivSI, schalltempo: positivSI,
   startdatum: z.string().date(), breitengrad: z.number().min(-90).max(90),

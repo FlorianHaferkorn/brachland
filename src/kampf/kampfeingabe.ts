@@ -1,4 +1,5 @@
 /** D1511: Gemeinsame Absichten der Echtzeitsteuerung, auch ohne Szene prüfbar. */
+import type { Griff } from './geraeteeinsatz.js';
 import { waehleZiel, wechsleZiel, type Kampfwelt, type Linie, type WaffenArt } from './echtzeit.js';
 import { aktionenVon, halteZustand, umgeschaltet } from '../spieler/eingabe.js';
 import { einstellungen } from '../spiel/einstellungen.js';
@@ -8,6 +9,7 @@ export function neueKampfabsicht() {
     schlag: null as 'leicht' | 'schwer' | null, danach: null as 'leicht' | 'schwer' | null,
     blockTipp: false, rolle: false, zielen: false, wechsel: 0 as -1 | 0 | 1,
     waffe: null as WaffenArt | 'tausch' | null, linie: null as Linie | null,
+    gurt: null as Griff | 'koeder' | 'netzschlinge' | null,
     reinigen: false, trinken: false, geraet: false,
   };
 }
@@ -37,6 +39,11 @@ export function kampfdruck(a: ReturnType<typeof neueKampfabsicht>, code: string,
     if (!freiInWelt && aktion === 'reinigen') a.reinigen = true;
     // D903: H / Steuerkreuz hoch. In der Welt trinkt `main.tsx` ohne Regel, hier gilt die aus `echtzeit.ts`.
     if (!freiInWelt && aktion === 'trinken') a.trinken = true;
+    if (geraete && aktion.startsWith('gurt_')) {
+      const griff = aktion.slice(5);
+      if (griff === 'raeucherkanne' || griff === 'loescher' || griff === 'zaungeraet' || griff === 'koeder'
+          || (griff === 'netzschlinge' && !freiInWelt)) a.gurt = griff;
+    }
     if (geraete && aktion === 'geraet') a.geraet = true;   // D1380: R / LT
     // Umschalten (Einstellung `blocken-modus`): der Kampf ist der einzige Besitzer des Blocks.
     if (aktion === 'block' && einstellungen().wert('blocken-modus') === 'umschalten') {
