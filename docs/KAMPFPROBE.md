@@ -283,40 +283,79 @@ Dauer und erlittene Treffer sind Mittelwerte über alle Ausgänge. Treffer zähl
 
 D1556–D1560 · 27.12.2026 · [Regeln](../src/kampf/gegnersinn.ts) · [Setzungen](../content/gegnersinn.json) · [Regeltests](../tests/gegnersinn.test.ts)
 
-### Nachbesserung D1556–D1560
+### Letzte Einstellung D1560
+
+**Öffnung.** Kartuschenwechsel, Trinken, Zucken, Betäubung und die schon gesetzte Flanke ab 65° bis zum Rücken beenden das Lauern und den freiwilligen Rückzug sofort. Das gilt auch bei frischer Wunde. Der Gegner darf erst ausholen, wenn er Angriffsrecht, freie Phase, Reichweite, Richtung und genügend Bremsweg hat. Er liest weder Tastendrücke noch eine alte Wechselaktion. Ein Mensch muss einen Hieb nach eigener Betäubung wieder 0,21 s lang sehen, bevor er die Deckung anpasst.
+
+**Nachsetzen.** Bleibt der Gegner am Zug, teilen sich Deckung, Scheu und Absetzen ab der Freigabe höchstens 20 % der Schlusserholung. Weitere Wunden starten diese Frist nicht neu. Beim Wolf zählt auch nach einem Fehlbiss die Erholung am Ende der Bissfolge. Die Frist begrenzt das freiwillige Warten. Die gemessene Gesamtpause enthält zusätzlich etwa Betäubung, Trefferstopp und den Weg zurück in Reichweite. Gegen eine fliehende Spielerin oder hinter einer Wand lässt sich kein fester Zeitpunkt für den nächsten Angriff garantieren.
+
+**Setzungen für die Bewegung.** Der Wolf schließt beim ersten Biss ohne Öffnung bis auf 0,60 m vor der Schnauze auf. Das entspricht zwei [Vorschritten](../content/gegner/wolf.json) und lässt nach Rückstoß weniger Abstand. Fuchs und Myzelmolch setzen nach einem Einzelbiss bei einer Wunde keinen zusätzlichen Rückschritt auf den Rückstoß. Der Keiler richtet den Rumpf schon eine [Reaktionszeit](../content/gegnersinn.json) früher in der Erholung aus. Für den normalen und den verhärteten Keiler gilt dieselbe Regel. Kraft, Drehmoment, Reibung, Tempo, Leben, Schaden und Schlagphasen bleiben gleich. Die sofortige Entscheidung an einer Öffnung ist eine Spielvereinfachung für den gewünschten Angriffsdruck. Die Bewegung unterliegt weiter den unten beschriebenen Grenzen.
+
+**Spielprobe.** `/?kampfprobe=1&kampf=wolf&gegnersinn=1` oder `/?kampfprobe=1&kampf=wegelagerer&gegnersinn=1`. Mit L die Aufschaltung lösen, mit WASD abdrehen oder nach einem Treffer mit H trinken. Mit zusätzlichem `&geraete=1` die Räucherkanne mit R leeren und erneut R zum Nachladen drücken. Zum Vergleich nur `gegnersinn` entfernen.
+
+#### Vergleich mit 400 Saaten je Waffe
+
+**Alle 18 Gegner halten beide Vorgaben ein.** Beim verhärteten Keiler gewinnt die Spielerin 898 von 1.200 Duellen. Die zulässige Spanne liegt bei 869 bis 989 Siegen. Kein Duell erreicht die Zeitgrenze.
+
+Jede Zelle zeigt **aus / an vorher / an nachher**. Das gute Profil spielt ab Saat 1515000 mit Klinge, Axt und Speer. Die Siege sind Anteile in Prozent, die Pause ist das Maximum in Sekunden. Dauer und erlittene Treffer sind Mittelwerte je Duell. Die Werte ohne Schalter stimmen in allen ausgegebenen Spalten überein.
+
+| Gegner | Siege (%) | Längste Pause (s) | Dauer (s) | Treffer erlitten |
+|---|---:|---:|---:|---:|
+| axtmann | 99,92 / 95,75 / 98,42 | 1,225 / 1,367 / 1,367 | 9,57 / 10,82 / 10,56 | 0,26 / 0,48 / 0,39 |
+| fuchs | 100,00 / 100,00 / 100,00 | 1,250 / 2,567 / 1,100 | 2,60 / 4,48 / 4,41 | 0,15 / 0,15 / 0,14 |
+| gams | 100,00 / 100,00 / 100,00 | 2,292 / 2,592 / 1,883 | 3,60 / 4,34 / 4,32 | 0,15 / 0,15 / 0,15 |
+| grathorn | 100,00 / 100,00 / 100,00 | 2,575 / 2,442 / 1,975 | 5,39 / 5,79 / 5,79 | 0,60 / 0,58 / 0,58 |
+| keiler | 99,92 / 99,92 / 100,00 | 2,733 / 3,208 / 3,192 | 17,30 / 14,94 / 16,64 | 0,70 / 0,55 / 0,63 |
+| myzelmolch | 100,00 / 100,00 / 100,00 | 2,983 / 3,608 / 3,242 | 4,40 / 4,91 / 4,90 | 0,21 / 0,21 / 0,21 |
+| speermann | 100,00 / 99,92 / 99,92 | 1,258 / 1,133 / 1,133 | 8,00 / 8,93 / 8,92 | 0,21 / 0,24 / 0,24 |
+| uebungsgegner | 100,00 / 100,00 / 100,00 | 2,958 / 2,958 / 2,958 | 5,66 / 5,66 / 5,66 | 0,29 / 0,29 / 0,29 |
+| wachwolf | 100,00 / 100,00 / 100,00 | 1,400 / 1,400 / 1,400 | 4,77 / 4,77 / 4,77 | 0,17 / 0,17 / 0,17 |
+| wegelagerer | 99,83 / 98,75 / 99,00 | 1,533 / 1,958 / 1,508 | 9,00 / 10,27 / 10,22 | 0,33 / 0,43 / 0,42 |
+| wolf | 100,00 / 100,00 / 100,00 | 1,008 / 2,117 / 1,017 | 3,65 / 4,52 / 5,14 | 0,25 / 0,25 / 0,25 |
+| keiler×2/1.3 | 77,42 / 85,50 / 74,83 | 2,458 / 2,575 / 2,317 | 38,24 / 34,51 / 39,97 | 1,66 / 1,38 / 1,74 |
+| grathorn×2/1.3 | 98,08 / 97,75 / 97,75 | 2,800 / 3,117 / 3,008 | 12,18 / 13,00 / 13,06 | 1,29 / 1,31 / 1,32 |
+| fuchs×2.5/1.4 | 100,00 / 100,00 / 100,00 | 2,133 / 3,700 / 2,167 | 7,22 / 9,14 / 9,07 | 1,41 / 1,19 / 1,19 |
+| brutmutter | 95,75 / 95,75 / 95,75 | 8,000 / 8,000 / 8,000 | 73,95 / 73,95 / 73,95 | 2,12 / 2,12 / 2,12 |
+| flussvater | 80,92 / 80,92 / 80,92 | 23,225 / 23,225 / 23,225 | 88,37 / 88,37 / 88,37 | 2,28 / 2,28 / 2,28 |
+| flussvater-gross | 87,92 / 87,92 / 87,92 | 10,233 / 10,233 / 10,233 | 68,67 / 68,67 / 68,67 | 1,73 / 1,73 / 1,73 |
+| werksleib | 49,75 / 49,75 / 49,75 | 8,783 / 8,783 / 8,783 | 76,41 / 76,41 / 76,41 | 4,16 / 4,16 / 4,16 |
+
+Quellen vom 27.12.2026 sind die Leitungsprobe `.cache/gegnersinn.txt` und der [Paarvergleich](../tools/kampfprobe.ts) in `.cache/gegnersinn-letzte-einstellung.txt`. Nach der Rundungskorrektur an der Wartefrist wurden Axtmann, Keiler in beiden Stärken und Speermann erneut mit 400 Saaten je Waffe geprüft. Für diese vier Zeilen gilt `.cache/gegnersinn-frist.txt`. Bei ihnen lag die Summe der Schritte zu 1/120 s um weniger als eine Maschinengenauigkeit unter der Frist.
+
+### Erste Nachbesserung D1556–D1560
 
 **Warum der Keiler Zeit verlor.** Nach jedem Ansatz begann das Lauern von vorn. Eine Wunde konnte die Uhr während der Betäubung anhalten und erst danach den Rückzug auslösen. Beim schwer verletzten Keiler konnten so 0,40 s Scheu und 0,38 s Lauern aufeinanderfolgen. Hinzu kamen das Abbremsen des Rückzugs und die Drehung, die erst nach der Erholung begann. Selbst beim Vorstoß zielte der Gang bei kleinem Abstand wieder rückwärts. Die [alte Probe](#stand-vor-der-nachbesserung) belegt den Quotenunterschied, der Anteil der einzelnen Ursachen ist unbekannt.
 
-**Nachsetzen.** Solange Ziel und Angriffsrecht erhalten bleiben, reicht das Lauern beim ersten Anlauf. Eine Wunde in der letzten Erholung kostet höchstens deren Rest. Während des eigenen Schlags und der Betäubung wird keine weitere Scheu aufgespart. Im freien Stand gilt weiter die volle Wundreaktion. Nach einem Fehlbiss begrenzt der Vorschritt den geplanten Rückweg. Für Antritt und Bremsung aus dem Stand mit gleichem Kraftbetrag gilt auf gerader Strecke `s = a·t²/4`. Die artspezifische Absetzzeit ist eine Obergrenze.
+**Nachsetzen.** Solange Ziel und Angriffsrecht erhalten bleiben, reicht das Lauern beim ersten Anlauf. Eine Wunde in der letzten Erholung kostet höchstens deren Rest. Während des eigenen Schlags und der Betäubung wird keine weitere Scheu aufgespart. Im freien Stand galt zunächst die volle Wundreaktion. Nach einem Fehlbiss begrenzt der Vorschritt den geplanten Rückweg. Für Antritt und Bremsung aus dem Stand mit gleichem Kraftbetrag gilt auf gerader Strecke `s = a·t²/4`. Die artspezifische Absetzzeit ist eine Obergrenze.
 
 **Kraft und Zeit.** Der [Keiler](../content/gegner/keiler.json) hat mit 110 kg und 470 N auf dem Modellboden höchstens 4,27 m/s². Der Hebel von 0,55 m ergibt maximal 258,5 N·m. Mit dem unten beschriebenen Quader ergibt das 7,56 rad/s². Beim Anlaufen fehlt gegenüber sofortigem Tempo v die Strecke `v²/(2a)`. Deshalb darf der Gegner schon in den letzten `v/(2a)` Sekunden der Erholung antreten. Für die Drehung kommt zum Antritt noch der Zeitverlust durch Bremsen auf die zulässige Nachdrehrate hinzu. Der Angriff selbst wartet weiter auf die Freigabe. Gang und Drehung teilen sich die verfügbare Kraft. Das Vorbereiten während der Erholung ist eine Verhaltenssetzung für das Spiel. Die bestehenden Vereinfachungen für Vorschritt, Rückstoß und Körpertrennung bleiben bestehen.
 
-**Vergleich für die Leitung.** `node --import tsx tools/kampfprobe.ts gegnersinn 400` erzeugt die Tabelle je Gegner für den überarbeiteten Stand. Für eine Teilprobe nur am verhärteten Keiler dient `node --import tsx tools/kampfprobe.ts gegnersinn 10 'keiler×2/1.3'`. Die beiden Stellungen nutzen je Waffe dieselben mindestens zehn Saaten und das Profil „gut“. Pro Gegner wird über alle drei Waffen die Differenz der Siegquoten sowie die jeweils längste abgeschlossene Pause verglichen. Die Pause reicht vom Ende der aktiven Phase bis zum nächsten Vorlauf, einschließlich Ketten, Parade, Betäubung und Trefferstopp. Ohne Folgeangriff bleibt der Wert offen. Vorgaben aus dem Auftrag vom 27.12.2026 sind höchstens ±5 Prozentpunkte und höchstens 120 % der Pause ohne Schalter. Der Vergleich rechnet vor dem Runden in Siegen und Schritten zu 1/120 s. Der neue Messlauf steht aus.
+**Vergleich für die Leitung.** `node --import tsx tools/kampfprobe.ts gegnersinn 400` erzeugt die Tabelle je Gegner für den überarbeiteten Stand. Für eine Teilprobe nur am verhärteten Keiler dient `node --import tsx tools/kampfprobe.ts gegnersinn 10 'keiler×2/1.3'`. Die beiden Stellungen nutzen je Waffe dieselben mindestens zehn Saaten und das Profil „gut“. Pro Gegner wird über alle drei Waffen die Differenz der Siegquoten sowie die jeweils längste abgeschlossene Pause verglichen. Die Pause reicht vom Ende der aktiven Phase bis zum nächsten Vorlauf, einschließlich Ketten, Parade, Betäubung und Trefferstopp. Ohne Folgeangriff bleibt der Wert offen. Vorgaben aus dem Auftrag vom 27.12.2026 sind höchstens ±5 Prozentpunkte und höchstens 120 % der Pause ohne Schalter. Der Vergleich rechnet vor dem Runden in Siegen und Schritten zu 1/120 s. Ergebnisse stehen im [Vergleich](#vergleich-mit-400-saaten-je-waffe).
 
 Im Spiel steht der verhärtete Keiler mit `/?verhaertete=1&gegnersinn=1` an der Jagdhütte im Œntal. Für den normalen Keiler am Übungsplatz dient `/?kampfprobe=1&kampf=keiler&gegnersinn=1`. Nur `gegnersinn` zum Vergleich entfernen. Mit L aufschalten, mit WASD und K seitlich rollen und mit J oder I in der Erholung treffen.
 
-**Siegzahlen je Gegner für die Übergabe.** Aus den [historischen Quoten](#stand-vor-der-nachbesserung) lassen sich die Siege bei 400 Saaten je Waffe eindeutig zurückrechnen. Die zulässige Spanne gilt bei identischem Referenzergebnis und 1.200 Duellen je Stellung. Fünf Prozentpunkte entsprechen dann 60 Siegen. Für andere Stichproben zählt der jeweilige Vergleichslauf ohne Schalter. Zu den Pausen gibt es keine historischen Einzelwerte.
+**Siegzahlen je Gegner für die Übergabe.** Aus den [historischen Quoten](#stand-vor-der-nachbesserung) lassen sich die Siege bei 400 Saaten je Waffe eindeutig zurückrechnen. Die zulässige Spanne gilt bei identischem Referenzergebnis und 1.200 Duellen je Stellung. Fünf Prozentpunkte entsprechen dann 60 Siegen. Für andere Stichproben zählt der jeweilige Vergleichslauf ohne Schalter. Die Spalte „Ursprung“ bezeichnet den Stand vor der ersten Nachbesserung. „Jetzt“ bezeichnet die letzte Einstellung.
 
-| Gegner | Aus | An vorher | Zulässige Siege | An nachher |
+| Gegner | Aus | Ursprung | Zulässige Siege | Jetzt |
 |---|---:|---:|---:|---:|
-| Axtmann | 1199 | 1174 | 1139–1200 | offen |
-| Fuchs | 1200 | 1200 | 1140–1200 | offen |
-| Gams | 1200 | 1200 | 1140–1200 | offen |
-| Grathorn | 1200 | 1200 | 1140–1200 | offen |
-| Keiler | 1199 | 1198 | 1139–1200 | offen |
-| Myzelmolch | 1200 | 1200 | 1140–1200 | offen |
-| Speermann | 1200 | 1199 | 1140–1200 | offen |
-| Übungsgegner | 1200 | 1200 | 1140–1200 | offen |
-| Wachwolf | 1200 | 1200 | 1140–1200 | offen |
-| Wegelagerer | 1198 | 1184 | 1138–1200 | offen |
-| Wolf (aus Gesamtsiegen berechnet) | 1200 | 1200 | 1140–1200 | offen |
-| Keiler ×2/1,3 | 929 | 1118 | 869–989 | offen |
-| Grathorn ×2/1,3 | 1177 | 1196 | 1117–1200 | offen |
-| Fuchs ×2,5/1,4 | 1200 | 1200 | 1140–1200 | offen |
-| Brutmutter | 1149 | 1149 | 1089–1200 | offen |
-| Flussvater, Bach | 971 | 971 | 911–1031 | offen |
-| Flussvater, groß | 1055 | 1055 | 995–1115 | offen |
-| Werksleib | 597 | 597 | 537–657 | offen |
+| Axtmann | 1199 | 1174 | 1139–1200 | 1181 |
+| Fuchs | 1200 | 1200 | 1140–1200 | 1200 |
+| Gams | 1200 | 1200 | 1140–1200 | 1200 |
+| Grathorn | 1200 | 1200 | 1140–1200 | 1200 |
+| Keiler | 1199 | 1198 | 1139–1200 | 1200 |
+| Myzelmolch | 1200 | 1200 | 1140–1200 | 1200 |
+| Speermann | 1200 | 1199 | 1140–1200 | 1199 |
+| Übungsgegner | 1200 | 1200 | 1140–1200 | 1200 |
+| Wachwolf | 1200 | 1200 | 1140–1200 | 1200 |
+| Wegelagerer | 1198 | 1184 | 1138–1200 | 1188 |
+| Wolf (aus Gesamtsiegen berechnet) | 1200 | 1200 | 1140–1200 | 1200 |
+| Keiler ×2/1,3 | 929 | 1118 | 869–989 | 898 |
+| Grathorn ×2/1,3 | 1177 | 1196 | 1117–1200 | 1173 |
+| Fuchs ×2,5/1,4 | 1200 | 1200 | 1140–1200 | 1200 |
+| Brutmutter | 1149 | 1149 | 1089–1200 | 1149 |
+| Flussvater, Bach | 971 | 971 | 911–1031 | 971 |
+| Flussvater, groß | 1055 | 1055 | 995–1115 | 1055 |
+| Werksleib | 597 | 597 | 537–657 | 597 |
 
 ### Stand vor der Nachbesserung
 
@@ -352,7 +391,7 @@ Der [Bot](../tools/kampfprobe.ts) dreht im Duell bis zu 7 rad/s mit, wählt bei 
 ### Verhalten und Grenzen
 
 - **Biologische Setzungen für die Spielwelt.** Der Wolf sucht die Flanke. Wartende Wölfe verteilen sich um die Spielerin, zu zweit gegenüber, zu dritt in Drittelkreisen. Sie wahren Abstand und teilen sich das bisherige Angriffsrecht samt Atempause. Der Fuchs schlägt den weiteren Bogen und setzt sich länger ab. Der Keiler richtet den Rammstoß nach kurzem seitlichem Anlauf aus. Die Gams ist beweglicher als das Grathorn, der große Myzelmolch sichert nur wenig seitlich. Die Jagd auf einen Menschen, die genauen Winkel, Zeiten und die koordinierte Reihenfolge sind Setzungen für befallene Tiere.
-- **Lesbarkeit.** Eine Flanke ab 65° verkürzt das Lauern. Ein Biss ins Leere oder in den Rollschutz lässt Wolf, Fuchs und Molch zurücksetzen. Der Wolf verzichtet dann auf den noch ausstehenden Nachbiss. Nach Kontakt bleibt die Kette erhalten. Nach einer Wunde zögern die Gegner, ab 60 % Restleben oder weniger für die volle artspezifische Dauer. Der Wachwolf behält seinen Posten und festen Takt, die Übungskapsel ihre Lehrregel.
+- **Lesbarkeit.** Eine Flanke ab 65° verkürzt das Lauern. Ein Biss ins Leere oder in den Rollschutz lässt Wolf, Fuchs und Molch zurücksetzen. Der Wolf verzichtet dann auf den noch ausstehenden Nachbiss. Nach Kontakt bleibt die Kette erhalten. Vor dem ersten Angriff gilt bei höchstens 60 % Restleben die volle Scheu, sofern sich keine Öffnung bietet. Beim Nachsetzen gilt die gemeinsame Frist. Der Wachwolf behält seinen Posten und festen Takt, die Übungskapsel ihre Lehrregel.
 - **Menschen.** Erst nach 0,21 s sichtbarem Ausholen können sie die bestehende frontale Deckung zur Schlaglinie bewegen, wenn sie bereit sind oder sich vom letzten Hieb erholen. In der Erholung der Spielerin nutzen sie bis zu 0,48 s zum Ansetzen. Schläge, Ansagedauern, Leben, Haltung, Schaden, Lauftempo und Botprofile bleiben unverändert. Die Regel kennt weder Eingabepuffer noch vorgewählte Linie.
 - **Bewegung.** Massen aus [Fußspuren](../content/fussspuren.json), Menschen mit Ausrüstung wie die Spielfigur 90 kg. Auf festem ebenem Grund gilt mit [g = 9,81 m/s²](../content/physik.json) die Grenze `|F| + |M|/r ≤ min(KraftN, μmg)`. Drehung und Gang teilen sich den Bodenschub. Für das Gierträgheitsmoment dient der umschließende Quader mit `I = m(L² + B²)/12`, als Hebelarm r der größere Wert aus Kapselradius und halber Länge der Mittellinie. Beim Wolf ergeben 285 N und 42 kg höchstens 6,79 m/s², beim Fuchs begrenzt die gesetzte Haftreibung μ = 0,72 den Antritt auf 7,06 m/s². Der Test vergleicht auch den Bremsweg mit `v²/(2a)`.
 - **Vereinfachungen.** Der Kampfkern liefert ebene Positionen und eine Hinderniskorrektur. Das Modell für den freien Gang löst weder einzelne Pfotenkontakte noch Hangkräfte oder wechselnden Untergrund auf. Für Vorschritt, Rückstoß, Körpertrennung und Abgang gelten weiterhin die vorgegebenen Wege und Zeiten, damit Trefferfenster und Ausgänge vergleichbar bleiben. Als Rückwärtsschritt dient der vorhandene Gehclip rückwärts. Bewegung und Übergänge im Spiel sind hier ungeprüft.

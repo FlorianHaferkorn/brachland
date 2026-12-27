@@ -2522,8 +2522,9 @@ export const GegnersinnDaten = z.object({
   herkunft: z.string().min(1), reibung: z.number().positive(), rueckwaerts: z.number().positive().max(1),
   leichteWunde: z.number().positive().max(1), flankeGrad: z.number().positive().max(180), wundAb: z.number().positive().max(1),
   reaktionS: z.number().positive(), lueckeS: z.number().positive(), rudelLuftM: z.number().positive(),
+  warteAnteil: z.number().nonnegative().max(0.2),
   arten: z.object({
-    wolf: Beisser, fuchs: Beisser, myzelmolch: Beisser,
+    wolf: Beisser.extend({ bissAbstandM: z.number().positive() }), fuchs: Beisser, myzelmolch: Beisser,
     keiler: Jagdweise, grathorn: Jagdweise, gams: Jagdweise,
     wegelagerer: Jagdweise, speermann: Jagdweise, axtmann: Jagdweise,
   }).strict(),

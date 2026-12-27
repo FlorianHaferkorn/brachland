@@ -11,7 +11,7 @@ import {
 } from '../src/kampf/echtzeit.js';
 import { mitFolgeAnsage } from '../src/kampf/kampfbild.js';
 import { antrieb, lenke } from '../src/kampf/gegnersinn.js';
-import { GEGNER, WAFFENARTEN, gegnersinnVergleich } from '../tools/kampfprobe.js';
+import { GEGNER, WAFFENARTEN, gegnersinnBefund, gegnersinnVergleich } from '../tools/kampfprobe.js';
 
 function platz(art: GegnerArt, d = 2) {
   const w = baueKampfwelt(0, 0, 0, [art], false, [0, -d]);
@@ -33,6 +33,7 @@ test('Nur gegnersinn=1. Ohne Schalter derselbe Ablauf, Wachlinie und Übung blei
   const falsch = structuredClone(roh);
   falsch.arten.wolf.kraftN = -1;
   assert(!GegnersinnDaten.safeParse(falsch).success);
+  assert(!GegnersinnDaten.safeParse({ ...roh, warteAnteil: 0.21 }).success);
 });
 
 test('Kraftgrenze, Haftreibung, Drehmoment und Bremsweg bei 120 Hz', () => {
@@ -136,16 +137,51 @@ test('Biss ins Leere oder in die Rolle führt zum Absetzen, Treffer zum Nachbiss
   assert.equal(g.schwung, 2);
 });
 
-test('Ein verletzter Gegner weicht zurück und fasst wieder Mut', () => {
+test('Ohne Öffnung weicht ein verletzter Gegner zurück und fasst wieder Mut', () => {
   for (const art of ['wolf', 'fuchs', 'keiler', 'wegelagerer'] as const) {
-    const { w, g, s } = platz(art);
-    s.blick = Math.PI;
+    const { w, g } = platz(art);
     g.leben *= 0.5;
     simuliere(w, 0.3);
     assert(g.z < -2 && !g.schwung, art);
     simuliere(w, 5);
     assert(g.schwung > 0, art);
   }
+});
+
+test('Eine sichtbare Öffnung beendet selbst bei frischer Wunde das Lauern im ersten Schritt', () => {
+  for (const art of Object.keys(roh.arten) as GegnerArt[]) {
+    for (const lage of ['rücken', 'trinken', 'zucken', 'betaeubt', 'wechsel'] as const) {
+      const { w, g, s } = platz(art, art === 'myzelmolch' ? 1.5 : 2);
+      g.leben *= 0.5;
+      if (lage === 'rücken') s.blick = Math.PI;
+      else if (lage === 'wechsel') {
+        s.phase = 'vorlauf'; s.zeit = roh.reaktionS;
+        s.schlag = { ...s.schlag, geraet: { element: 'brand', dauer: 0, nachbrand: 0, wechsel: true } };
+      } else s.phase = lage;
+      simuliere(w, SCHRITT);
+      assert.equal(g.phase, 'vorlauf', art + ' ' + lage);
+      assert.equal(g.zeit, SCHRITT);
+      assert.equal(g.schlag, g.werte.schlag);
+    }
+  }
+});
+
+test('Eine alte Kartusche ist keine Öffnung. Beim Trinken muss der Fuchs seinen Schwung noch abbremsen', () => {
+  const { w, g, s } = platz('fuchs');
+  s.schlag = { ...s.schlag, geraet: { element: 'brand', dauer: 0, nachbrand: 0, wechsel: true } };
+  simuliere(w, SCHRITT);
+  assert.equal(g.phase, 'bereit');
+  const j = g.jagd!, { a, alpha } = antrieb('fuchs', g.werte);
+  j.vx = 3; j.vz = j.omega = 0;
+  j.absetzen = roh.arten.fuchs.absetzenS;
+  s.phase = 'trinken';
+  simuliere(w, SCHRITT);
+  assert.equal(j.absetzen, 0);
+  assert.equal(g.phase, 'bereit');
+  assert(j.vx < 3);
+  assert(Math.abs(j.omega) / alpha + Math.hypot(j.vx - 3, j.vz) / a <= SCHRITT + 1e-10);
+  simuliere(w, 1);
+  assert.equal(g.schwung, 1);
 });
 
 /** Letzter aktiver Schritt mit bereits erfolgtem Kontakt, ohne Trefferstopp. */
@@ -173,6 +209,21 @@ test('Späte Wunde im Nahbereich erzwingt weder eine zweite Erholung noch erneut
     simuliere(w, 0.1 - SCHRITT);
     assert.equal(g.schwung, 1, art);
     simuliere(w, 0.2 * pause + SCHRITT);
+    assert.equal(g.schwung, 2, art);
+  }
+});
+
+test('Weitere Wunden nach der Freigabe starten die 20-Prozent-Frist nicht neu', () => {
+  for (const art of ['wegelagerer', 'keiler', 'wolf', 'fuchs', 'myzelmolch'] as const) {
+    const { w, g } = nachKontakt(art);
+    const pause = g.schlag.erholung;
+    simuliere(w, pause);
+    assert.equal(g.phase, 'bereit', art);
+    const schritte = Math.ceil(0.2 * pause / SCHRITT);
+    for (let n = 0; n < schritte && g.schwung === 1; n++) {
+      g.leben--;
+      simuliere(w, SCHRITT);
+    }
     assert.equal(g.schwung, 2, art);
   }
 });
@@ -236,7 +287,7 @@ test('Wölfe lösen selbst denselben Startplatz auf, stellen von zwei Seiten und
   }
 });
 
-test('Menschen sehen weder die vorgewählte Linie noch den Puffer. Sichtbaren Hieb decken und dann kontern', () => {
+test('Menschen sehen weder die vorgewählte Linie noch den Puffer und nutzen das Taumeln', () => {
   const { w, g, s } = platz('wegelagerer', 1.5);
   s.linie = 'rechts';
   s.puffer = { art: 'schwer', rest: 0.3, rx: 0, rz: 0 };
@@ -245,7 +296,12 @@ test('Menschen sehen weder die vorgewählte Linie noch den Puffer. Sichtbaren Hi
   kontrolle.spielerin.puffer = null; kontrolle.spielerin.linie = 'links';
   simuliere(w, 0.1); simuliere(kontrolle, 0.1);
   assert.deepEqual(g, kontrolle.gegner[0]);
-  s.phase = 'bereit'; s.puffer = null;
+  assert.equal(g.phase, 'vorlauf');
+});
+
+test('Menschen decken den sichtbaren Hieb und kontern danach', () => {
+  const { w, g, s } = platz('wegelagerer', 1.5);
+  s.linie = 'rechts';
   assert(setzeSchlagAn(s, WAFFEN.klinge.schwer));
   simuliere(w, roh.reaktionS - SCHRITT);
   assert.notEqual(g.deckung, s.schlagLinie);
@@ -258,6 +314,18 @@ test('Menschen sehen weder die vorgewählte Linie noch den Puffer. Sichtbaren Hi
   assert.equal(s.phase, 'erholung');
 });
 
+test('Der Axtmann muss den Hieb nach der Betäubung erst lesen', () => {
+  const { w, g, s } = platz('axtmann', 1.5);
+  s.linie = 'rechts';
+  assert(setzeSchlagAn(s, WAFFEN.klinge.schwer));
+  g.phase = 'betaeubt'; g.betaeubtFuer = roh.reaktionS;
+  simuliere(w, 2 * roh.reaktionS - SCHRITT);
+  assert.equal(g.phase, 'bereit');
+  assert.notEqual(g.deckung, 'rechts');
+  simuliere(w, 4 * SCHRITT);
+  assert.equal(g.deckung, 'rechts');
+});
+
 test('Zeitaufteilung bleibt deterministisch, Regenten liefern mit beiden Schalterstellungen dieselben Werte', () => {
   const a = platz('wolf', 6), b = platz('wolf', 6);
   simuliere(a.w, 4);
@@ -267,5 +335,14 @@ test('Zeitaufteilung bleibt deterministisch, Regenten liefern mit beiden Schalte
     const { aus, an } = gegnersinnVergleich(g, 1);
     assert.deepEqual(aus, an, g.id);
     assert.equal(aus.n, WAFFENARTEN.length);
+  }
+});
+
+test('Die fünf beanstandeten Pausen bleiben im Paarvergleich unter der Grenze', () => {
+  // Kurzauszug der 400er-Probe, einschließlich des doppelten Speertreffers am Molch (Saat 1515015).
+  for (const id of ['fuchs', 'myzelmolch', 'wegelagerer', 'wolf', 'fuchs×2.5/1.4']) {
+    const { aus, an } = gegnersinnVergleich(GEGNER.find(g => g.id === id)!, 20);
+    assert.equal(gegnersinnBefund(aus, an).pause, true, id);
+    assert.equal(an.patt, 0, id);
   }
 });
