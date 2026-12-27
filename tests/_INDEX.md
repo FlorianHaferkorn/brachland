@@ -158,6 +158,7 @@ owns: *.test.ts
 | `wehrspur.test.mjs` | D578 prüft Zeitfenster, überlappende GC-Ereignisse und fehlende oder abgebrochene Speicherungen. |
 | `hofkraut.test.ts` | D747 prüft, dass Hofkraut ortsfest steht, Wege, Wände und gepflegte Höfe frei lässt und reale Wuchshöhen hat. |
 | `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und sie seit D754 die Vorgabe des Tages ist. |
+| `mittagshimmel.test.ts` | D1564 · Schalter, Zeitgrenzen, feste Stimmungen, Streuung gegen D368, AgX-Farbe und Tiefenstaffelung auf 50, 200 und 800 m. |
 | `klarluft.test.ts` | D1068: Die festen Werte des klaren Mittags stimmen mit der Himmelsrechnung überein; ohne Schalter ändert sich nichts. |
 | `schattenblick.test.ts` | D1072: Schwelle, Trägheit und Ruhe der Belichtung im Schatten bei Lichtflecken und Sprüngen. |
 | `wehrwald.test.ts` | D568/D749 prüft die Standorte der Weltbäume und Weiden am Stauwehr und die Aussaat ringsum. |
@@ -398,7 +399,7 @@ owns: *.test.ts
 | `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
 | `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
-| `testlauf_test.py` | D880, D892: Der Prüflauf verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
+| `testlauf_test.py` | D880, D892: Der Prüflauf führt die Typprüfung einzeln aus, verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
 | `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |

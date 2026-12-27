@@ -14,6 +14,11 @@ export const BREITENGRAD = PHYSIK.breitengrad;
 export const DEKLINATION = 0;
 /** Um so viel eines Tages geht die Uhr der Sonne vor. */
 const UHR_VOR = .0345;
+/** D758, Tagundnachtgleiche ohne Refraktion. Beim Auf- und Untergang beträgt der Stundenwinkel ±90°. */
+export function stundenBisTagesrand(zeit: number): number {
+  const uhr = zeit - UHR_VOR;
+  return 6 - 24 * Math.abs(uhr - Math.floor(uhr) - .5);
+}
 /** Abstand der Lichtquelle in Metern, wie bei `klartag`. */
 const WEITE = 100;
 /** In der Dämmerung kommt das Licht vom hellen Himmel über der Sonne, nicht von unten durch den Boden. */

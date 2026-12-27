@@ -3000,6 +3000,13 @@ export const Physik = z.object({
     nacht: z.number().min(-90), daemmerung: z.number().negative(), morgen: positivSI,
     tag: positivSI, mittag: positivSI.max(90), saum: positivSI.max(90),
   }).strict().refine(l => l.nacht < l.daemmerung && l.morgen < l.tag && l.tag < l.mittag, 'Lichtstufen nach Sonnenhöhe ordnen'),
+  mittagshimmel: z.object({
+    randStunden: positivSI, blendeStunden: positivSI, quelle: z.string().min(1),
+    klarluft: z.object({
+      rayleigh: positivSI, aerosol: positivSI, angstroem: positivSI, albedo: positivSI.max(1), g: Anteil,
+      aerosolHoehe: positivSI, ozon: positivSI, bodenAlbedo: positivSI.max(1), dunstTiefe: positivSI,
+    }).strict(),
+  }).strict().refine(h => h.randStunden + h.blendeStunden <= 6, 'Blende muss vor Sonnenmittag enden'),
   holzdichte: positivSI, holzCw: positivSI, gerinnerauheit: positivSI, flutOst: positivSI, flutNord: positivSI,
   wind: z.object({
     x: z.number().finite(), z: z.number().finite(), tempo: z.number().finite().nonnegative(),

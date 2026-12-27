@@ -9,7 +9,7 @@ Quelle der Testliste bleibt `scripts.test` in package.json; jeder Befehl läuft 
     python3 tools/testlauf.py --zeiten            dazu die 15 teuersten Befehle mit CPU-Zeit und Speicher
 
 D880: Die langen Befehle starten zuerst, sonst wartet der ganze Lauf am Ende auf einen einzigen. Die Reihenfolge
-kommt aus den Zeiten des letzten Laufs unter node_modules/.cache; fehlt die Datei, gilt `LANG`. Sie ändert nur, wann
+kommt aus den Zeiten des letzten Laufs unter .cache in dieser Arbeitskopie. Fehlt die Datei, gilt `LANG`. Sie ändert nur, wann
 ein Befehl drankommt, nie ob. `PRUEFPLAETZE=2` hält den Rechner frei für anderes.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 WURZEL = Path(__file__).resolve().parent.parent
-ZEITEN = WURZEL / 'node_modules' / '.cache' / 'testlauf-zeiten.json'
+ZEITEN = WURZEL / '.cache' / 'testlauf-zeiten.json'
 GRENZE_S = 600
 ALLEIN = re.compile(r'playwright|chromium|hoftest|createServer|listen\(|4269|performance\.now')
 # Startwerte in Sekunden, solange keine eigene Messung vorliegt.
@@ -154,7 +154,8 @@ def main() -> int:
     plaetze = max(1, int(os.environ.get('PRUEFPLAETZE') or min(4, os.cpu_count() or 4)))
 
     start = time.time()
-    einzeln = [b for b in tests if allein(b)]
+    # tsc hält den ganzen Typgraphen im Speicher. Keine Weltaufbauten parallel dazu starten.
+    einzeln = [b for b in tests if allein(b)] + [b for b in tore if tore[b] == 'typecheck']
     zugleich = sorted((b for b in befehle if b not in einzeln), key=lambda b: -geschaetzt(b, zeiten))
     ergebnisse = fuehre_aus(zugleich, plaetze) + [lauf(b, 1) for b in einzeln]
 

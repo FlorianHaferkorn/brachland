@@ -177,6 +177,8 @@ import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofg
 import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
 import { baueMargeriten } from '../world/margeriten.js';
+import { MITTAGSHIMMEL_AN } from '../world/echt.js';
+import { mitMittagshimmel } from '../world/mittagshimmel.js';
 import { tageslicht } from '../world/tageslicht.js';
 import { baueFeldblumenmaterial, feldblumeGeometrie } from '../world/feldblumen.js';
 import { FELDBLUMEN_AN, RUECKSTRAHL_AN, HAUSAUSBAU_AN, HANGWIESE_AN, KRONENLICHT_AN, WEIDENKARTEN_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, WELTVERFALL_AN, WELTMOBILIAR_AN, WELTKACHELN_AN, WELTERDWEGE_AN, FELS_BILDTAKT_AN, ORTS_BILDTAKT_AN, TEILSICHT_AN, LOOK_FELS_AN, LOOK_FELS_DICHTE, LOOK_FELS_PROPWEITE, SCAN_BAEUME_AN, SCAN_BUESCHEL_AN, KRONENDICHT_AN, MULDENSTOFF_AN, UFERLICHT_AN, VOLUMENNEBEL_AN } from '../world/echt.js';
@@ -3301,7 +3303,7 @@ function HimmelLicht({ s }: { s: Stimmung }) {
   useEffect(() => {
     const werte = {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf, mittagslicht: s.mittagslicht,
       atmosphaere: s.atmosphaere,
     };
     const himmel = baueHimmel(werte);
@@ -4619,13 +4621,13 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
 
   const himmel = useMemo(() => baueHimmel({
     zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-    sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+    sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf, mittagslicht: s.mittagslicht,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
   useEffect(() => {
     setzeHimmel(himmel, {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
-      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf,
+      sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf, mittagslicht: s.mittagslicht,
     });
   }, [himmel, s]);
 
@@ -4710,6 +4712,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         scene.fog.far = misch(s.nebelFern, tageslicht.nebelFern, ort);
       }
       const u = (himmel.material as THREE.ShaderMaterial).uniforms;
+      if (s.mittagslicht) u.uMittag.value = s.mittagslicht.anteil * (1 - ort);
       const richtung: THREE.Vector3 = u.sonnenrichtung.value;
       richtung.copy(l.position).sub(p).normalize();
       u.sonnenfarbe.value.copy(l.color);
@@ -7473,7 +7476,8 @@ export function RegionsSzene({
     // Stärken bleiben die der Stimmung. Ohne `?himmel=physik` unverändert.
     // D368 kennt nur eine Sonne. Bei Kalenderlicht wäre das nachts der Mond.
     const atmosphaere = HIMMEL_PHYSIK_AN && !basis.kalender ? koppleStimmung(gemischt) : gemischt;
-    return tallicht ? mitTallicht(atmosphaere) : atmosphaere;
+    const licht = tallicht ? mitTallicht(atmosphaere) : atmosphaere;
+    return MITTAGSHIMMEL_AN && !STIMMUNG_MESSLAUF ? mitMittagshimmel(licht, tageszeit) : licht;
   }, [tageszeit, kalendertag, geheilt, tallicht]);
   const neigung = useRef(neuerBlick());
   const gras = useMemo(() => SCHLEICHEN_AN ? new Grasbestand() : undefined, [rohWelt]);
@@ -7870,7 +7874,7 @@ export function RegionsSzene({
       <Spurkontext.Provider value={spuren}>
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,
         sonne: s.sonne, sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof,
-        atmosphaere: s.atmosphaere }}>
+        atmosphaere: s.atmosphaere, mittagslicht: s.mittagslicht }}>
       <Beleuchtung s={s} tageszeit={tageszeit + kalendertag} tallicht={tallicht} moorzeit={TORFSTADEL_AN && moor ? tageszeit : undefined} ziel={ref} wiesenbereich={wiesenbereich}
         hofgiebel={!HIMMEL_PHYSIK_AN && !STIMMUNG_MESSLAUF ? hoflagen.find(h => h.modell === 'hof-708') : undefined} fernMaterial={fernMaterial} geheilt={!!geheilt || GEHEILT_ANSICHT} />
       {!istAus('kulisse') && fernGeo && (
