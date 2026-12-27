@@ -204,12 +204,12 @@ export default function Figureneditor({ start, onFertig, onGalerie, onAbbruch }:
           <button className="of-knopf" onClick={() => { setW(basis); setLicht(0); blick.current = { winkel: 0, zoom: 1 }; }}>Zurücksetzen</button>
           <button className="of-knopf" disabled={!schritt && !onAbbruch} onClick={zurueck}>{schritt ? 'Zurück' : 'Abbrechen'}</button>
           <button className="of-knopf" onClick={weiter}>{gruppe === 'Name' ? 'Aufbrechen' : 'Weiter'}</button>
+          <div className="fe-kamera">
+            <span className="of-taste">{pad ? 'LB/RB Drehen · LT/RT Zoomen' : 'Q/E Drehen · +/− Zoomen'}</span>
+            <button className="of-knopf" onClick={beleuchte}>{pad ? 'Y' : 'L'} · {LICHT[licht]}</button>
+          </div>
         </footer>
       </section>
-      <div className="fe-kamera">
-        <span className="of-taste">{pad ? 'LB/RB Drehen · LT/RT Zoomen' : 'Q/E Drehen · +/− Zoomen'}</span>
-        <button className="of-knopf" onClick={beleuchte}>{pad ? 'Y' : 'L'} · {LICHT[licht]}</button>
-      </div>
     </div>
   </div>;
 }

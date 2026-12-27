@@ -238,7 +238,7 @@ owns: *.test.ts
 | `heimatplatz.test.ts` | D1280: Heimatplätze aller Tiere in drei Regionen gegen Häuser, Wasser und Gehgrenze. |
 | `figureneditor.test.ts` | D1601–D1608 · Vorlage, Zufall, Körpermaß, alter Spielstand, Export und Gruppenwechsel am Standardpad. |
 | `gesichtsform.test.ts` | D1601–D1608 · Vier lokale GLBs, je sechs Kopfformen, Wimpern, Augenabstand, Mimik und Rücknahme. |
-| `buehnenkamera.test.ts` | D1601–D1608 · Standring, Bügel, Ballenauflagen, Kameraschnitt und stetige Fahrt bei Drehung, Zoom und Gruppenwechsel. |
+| `buehnenkamera.test.ts` | D1601–D1608 · Toröffnung, Bodenkontakt der Halme, Standring, Bügel, Ballenauflagen, Kameraschnitt und stetige Fahrt bei Drehung, Zoom und Gruppenwechsel. |
 | `heldeditor-eingabe.test.ts` | D691 · Frühes Standardpad, Fokus und Regler im Figureneditor. |
 | `fahlmoos-rueckkehr-wegtext.test.ts` | D692 · Rückweg ab Stadel und Ankunft mit früherer Kirchenrast. |
 | `fahlmoos-ressourcen.test.ts` | D695 · Fänge, Reinigungen, Vorrat und Abschluss der Brutmutter ab Hinterauer. |
@@ -375,8 +375,8 @@ owns: *.test.ts
 | `oberflaeche.test.ts` | D1609–D1620 · Startadresse, Regler, sicherer Rückweg, Pause, Beutel, Heft, Reise und Ladefortschritt mit Schalter. |
 | `ortsbilder.test.ts` | D1609–D1620 · Wirt, Schmiedin, Rast und Gespräch mit Pad und Tastatur, Bildausschnitt am Tresen. |
 | `ortsspalte.test.ts` | D1654 · Bedienung, Wortlaut und Platz für die längsten Aufträge in drei Größen. Mit `ORTSSPALTE_BROWSER=1` zusätzlich Umbruch und Scrollbereich in Chromium prüfen. |
-| `stubenbild.test.ts` | D1655 · Lichtweg, Auflagen und Kamera, Modellgröße, örtliches Laden, Abbruch, Freigabe und Ruhe der Außenwelt. |
-| `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Wald- und Lichtungsgrenzen, Bachanschlüsse, Standort, Schummerung, Farbkontrast, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
+| `stubenbild.test.ts` | D1655, D1620 · Lichtweg und Streulicht, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt. |
+| `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Wald- und Lichtungsgrenzen, Bachanschlüsse, Standort, Schummerung, Farbkontrast, Verlauf des Schleiers, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
 | `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. |
 | `wartezeit.test.ts` | D1609–D1620 · Zielstunde über Mitternacht, Bewohner, Licht, Erholung, Nachwuchs und fehlgeschlagene Rast. |
 | `menueUnterseiten.test.ts` | D647 · Reiterwechsel, Eingabefokus und Rückfragen der Unterseiten. |

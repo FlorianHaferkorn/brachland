@@ -27,6 +27,11 @@ Der Putz nutzt zwei separate WebP-Karten mit je 1024 × 1024 Pixeln (Setzung).
 | `stuben/leiter.glb` | [wooden_ladder](https://polyhaven.com/a/wooden_ladder) |
 | `stuben/putz.webp`, `stuben/putz-normal.webp` | [grey_plaster_02](https://polyhaven.com/a/grey_plaster_02), Rob Tuytel, 1 m je Kachel (D284) |
 
+`public/material/dorf-menueausblick.webp` entsteht bei Ausführung von `tools/menueausblick.mjs`
+als eigene Aufnahme aus der Œntaler Spielszene (D1620), Bergwiese und Fernland im
+Tageslicht. Die Quellen der Spielwelt gelten auch für diesen Ausschnitt, darunter
+© OpenStreetMap-Mitwirkende, [ODbL](https://www.openstreetmap.org/copyright).
+
 ## Spürfuchs und Feldbuch, 20.12.2026
 
 Das Modell `public/creatures/spuerfuchs-endwirt.glb` ist eine BRACHLAND-Eigenkonstruktion.

@@ -14,6 +14,30 @@ function bogen(punkte: number[][], radius: number) {
   return new T.TubeGeometry(kurve, 48, radius, 8);
 }
 
+/** Abgebrochene Halme auf dem Lehmboden. Die untere Facette liegt bei y = 0.
+ * Setzungen: 4–19 cm lang, 2–5 mm dick. In der Trittspur bleibt der Lehm frei. */
+export function strohstreu() {
+  const zufall = mulberry(1608);
+  const halm = new T.CylinderGeometry(1, 1, 1, 6, 1, true, Math.PI / 6).rotateX(Math.PI / 2);
+  const streu = new T.InstancedMesh(halm, new T.MeshStandardMaterial({ roughness: .96 }), 680);
+  const lage = new T.Object3D();
+  const stroh = new T.Color('#c6a066'), staub = new T.Color('#6e502e'), farbe = new T.Color();
+  for (let i = 0; i < streu.count; i++) {
+    // Häufchen beiderseits des Durchgangs. Frei von Ballen, Kanne und Rad.
+    const seite = zufall() < .5 ? 1 : -1;
+    const x = seite * (.45 + zufall() * .94);
+    const z = -.9 + zufall() * 1.86;
+    const radius = .001 + .0015 * zufall();
+    lage.position.set(x, radius * Math.cos(Math.PI / 6), z);
+    lage.rotation.y = Math.sin(x * 7 + z * 5) * 2 + (zufall() - .5) * 1.56;
+    lage.scale.set(radius, radius, .04 + .15 * zufall());
+    lage.updateMatrix();
+    streu.setMatrixAt(i, lage.matrix);
+    streu.setColorAt(i, farbe.copy(staub).lerp(stroh, zufall()));
+  }
+  return streu;
+}
+
 /** Verzinktes Blech mit umgelegtem Standring, Sicken, Schulter und Deckel.
  * Der feste Tragebügel ist beidseits mit den Laschen vernietet. */
 export function milchkanne() {

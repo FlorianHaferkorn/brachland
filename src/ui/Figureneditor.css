@@ -136,17 +136,23 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
   text-transform: none;
   width: 100%;
 }
-.fe-spalte .of-fuss { gap: 1vw; }
-.fe-spalte .of-fuss button:nth-child(2) { margin-right: auto; }
+.fe-spalte .of-fuss { position: relative; gap: 1vw; }
+.fe-spalte .of-fuss > button:nth-child(2) { margin-right: auto; }
 .oberflaeche .fe-spalte .of-fuss button:disabled { visibility: hidden; }
 .fe-kamera {
-  position: absolute;
-  bottom: 1.2vh;
-  left: 1vw;
-  padding: 0 .75em;
-  background: var(--anthrazit);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-basis: 100%;
 }
-.oberflaeche .fe-kamera .of-knopf { font-size: var(--klein) !important; }
+.oberflaeche .fe-editor .fe-kamera .of-knopf {
+  font: 450 var(--klein)/1.35 var(--schrift) !important;
+  letter-spacing: .045em;
+  text-transform: none;
+}
+.oberflaeche .fe-editor .fe-kamera .of-knopf:not(:is(:hover,:focus)) {
+  color: var(--zink) !important;
+  text-shadow: var(--schatten);
+}
 .ortsfigur { display: flex; align-items: center; gap: 1em; margin: 0 0 1em; font-size: max(14px, 1em); }
 .ortsfigur > div { width: 7vh; height: 8vh; flex-shrink: 0; }
 @media (max-aspect-ratio: 3/2), (max-width: 1160px) {
@@ -154,7 +160,6 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
   .fe-buehne { width: 45vw; }
   .fe-spalte > nav { flex-wrap: wrap; }
   .fe-regler label { grid-template-columns: max(155px, 17vw) 1fr max(70px, 7vw); }
-  .fe-kamera { flex-wrap: wrap; max-width: 33vw; }
 }
 @media (max-width: 960px), (max-height: 650px) {
   .fe-spalte { overflow: auto; display: block; padding: 5px; inset-block: 2vh; }
@@ -226,13 +231,26 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
     height: calc(13 * var(--u));
   }
   .fe-editor .fe-weitere { margin-left: calc(40 * var(--u)); }
-  .fe-editor .fe-spalte .of-fuss .of-knopf {
+  .fe-editor .fe-spalte .of-fuss > .of-knopf {
     font: 450 calc(20 * var(--u))/1.2 var(--schrift) !important;
     letter-spacing: .16em;
     min-height: calc(32 * var(--u));
     transform: scaleY(1.35);
     padding-block: 0;
   }
-  .fe-editor .fe-spalte .of-fuss .of-knopf:last-child { padding-right: .25em; }
-  html:not([data-tastenfokus]) .fe-kamera:not(:hover,:focus-within) .of-taste { display: none; }
+  .fe-editor .fe-spalte .of-fuss > .of-knopf:last-of-type { padding-right: .25em; }
+  .fe-kamera {
+    position: absolute;
+    right: 100%;
+    width: max-content;
+    align-self: center;
+  }
+  .fe-kamera .of-taste {
+    position: absolute;
+    bottom: 100%;
+    right: .65em;
+    width: max-content;
+    text-shadow: var(--schatten);
+  }
+  .fe-kamera:not(:hover,:focus-within) .of-taste { display: none; }
 }

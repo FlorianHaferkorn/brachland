@@ -10,12 +10,12 @@ type Masse = { breite: number; tiefe: number };
 type Stift = CanvasRenderingContext2D;
 
 // Gestalterische Setzungen in Druckpixeln und sRGB.
-export const SCHLEIER = '#c9bfb182';
+export const SCHLEIER = '#b3ada73d';
 export const TINTE = { blatt: '#81251f', pegel: '#26435a' };
 export const FLAECHE: Record<Biom, string> = {
-  wald: '#2e4127', wiese: '#c2b680', fels: '#afa18c', gebuesch: '#898957',
-  acker: '#c7ae83', wasser: '#527f9a', moor: '#898669', industrie: '#b0a392',
-  siedlung: '#c2b197', ruine: '#a29483', unbekannt: '#c8b99a',
+  wald: '#2c4023', wiese: '#b5a876', fels: '#988974', gebuesch: '#787a47',
+  acker: '#b79b70', wasser: '#487fa4', moor: '#777657', industrie: '#9e917f',
+  siedlung: '#b19b7c', ruine: '#8e7f6a', unbekannt: '#b39e7a',
 };
 
 interface Spur {
@@ -128,14 +128,13 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
     anschluss.add(String(punkte[0]));
     anschluss.add(String(punkte.at(-1)));
   }
-  function feder(punkte: Ecke[], haus: boolean) {
+  function feder(punkte: Ecke[]) {
     const p = punkte.map(projektion);
     if (p.length < 2) return;
-    if (haus && p[0][0] === p.at(-1)![0] && p[0][1] === p.at(-1)![1]) p.pop();
-    const radius = Math.min(haus ? 2 : 6, .49 * Math.min(bx, by));
+    const radius = Math.min(6, .49 * Math.min(bx, by));
     for (let i = 0; i < p.length; i++) {
       const [x, y] = p[i];
-      if (!haus && anschluss.has(String(punkte[i]))) {
+      if (anschluss.has(String(punkte[i]))) {
         if (i) c.lineTo(x, y); else c.moveTo(x, y);
         continue;
       }
@@ -147,7 +146,6 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
       if (i) c.lineTo(...vor); else c.moveTo(...vor);
       c.quadraticCurveTo(x, y, ...ansatz(p[(i + 1) % p.length]));
     }
-    if (haus) c.closePath();
   }
   c.lineCap = c.lineJoin = 'round';
   c.fillStyle = FLAECHE.unbekannt;
@@ -243,8 +241,8 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
   const linien = isolinien.get(welt) ?? gelaendelinien(welt);
   isolinien.set(welt, linien);
   for (const { meter, haupt, strecken } of linien) {
-    c.strokeStyle = haupt ? '#3d3326c9' : '#4438298c';
-    c.lineWidth = haupt ? 2 : 1.25;
+    c.strokeStyle = haupt ? '#221b13f0' : '#2d241bd4';
+    c.lineWidth = haupt ? 2.5 : 1.65;
     c.beginPath();
     for (const [x, y, u, v] of strecken) {
       const px = links + x * rx, py = oben + y * ry;
@@ -257,37 +255,32 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
   }
 
   // Kartensignaturen mit Mindeststrich für kleine Bäche und Pfade.
-  function band(punkte: [number, number][], breite: number, farbe: string, rand: string) {
-    c.beginPath();
-    linie(punkte);
-    c.lineWidth = breite + 2;
-    c.strokeStyle = rand;
-    c.stroke();
-    c.lineWidth = breite;
-    c.strokeStyle = farbe;
-    c.stroke();
-  }
-
   c.setLineDash([6, 6]);
-  c.strokeStyle = '#42311fc7';
-  c.lineWidth = 2;
+  c.strokeStyle = '#322416';
+  c.lineWidth = 2.4;
   for (const w of welt.wege) if (fahrbahnbreite(w) < 3) {
     c.beginPath();
     linie(w.punkte);
     c.stroke();
   }
   c.setLineDash([]);
-  for (const w of welt.wege) {
+  // Erst alle Kanten, dann alle Fahrbahnen, damit Kreuzungen offen bleiben.
+  for (const rand of [true, false]) for (const w of welt.wege) {
     const meter = fahrbahnbreite(w);
     if (meter < 3) continue;
-    band(w.punkte, Math.max(2, meter * pixel), meter >= 5 ? '#deb984' : '#d3bfa0', '#483d30');
+    c.beginPath();
+    linie(w.punkte);
+    c.lineWidth = Math.max(3, meter * pixel) + (rand ? 3.6 : 0);
+    c.strokeStyle = rand ? '#483d30' : meter >= 5 ? '#e5c285' : '#dfcca7';
+    c.stroke();
   }
   c.fillStyle = '#874e39';
-  c.strokeStyle = '#412e23';
-  c.lineWidth = 1.5;
+  c.strokeStyle = '#2c1e14';
+  c.lineWidth = 2.2;
   for (const haus of welt.gebaeude) {
     c.beginPath();
-    feder(haus.punkte, true);
+    linie(haus.punkte);
+    c.closePath();
     c.fill();
     c.stroke();
   }
@@ -325,53 +318,71 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
     see.loecher?.forEach(linie);
     c.fillStyle = FLAECHE.wasser;
     c.fill('evenodd');
-    c.strokeStyle = '#243640';
-    c.lineWidth = 1.5;
+    c.strokeStyle = '#182a34';
+    c.lineWidth = 3.6;
     c.stroke();
   }
   for (const rand of [true, false]) {
-    c.strokeStyle = rand ? '#243640' : FLAECHE.wasser;
+    c.strokeStyle = rand ? '#182a34' : FLAECHE.wasser;
     for (const bach of welt.linien) {
       c.beginPath();
-      feder(bach.punkte, false);
-      c.lineWidth = wasserstrich(bach.breite, pixel) + (rand ? 2 : 0);
+      feder(bach.punkte);
+      c.lineWidth = wasserstrich(bach.breite, pixel) + (rand ? 3.6 : 0);
       c.stroke();
     }
   }
   c.restore();
-  // Faserlagen parallel zur Kante. An Ecken und Falzen liegt mehr
-  // Trägerpapier frei. Derselbe Abrieb bei jedem Ausschnitt.
+  // Derselbe Abrieb bei jedem Ausschnitt. Der erste senkrechte Falz trifft
+  // im großen Querformat die Klebestreifen (Setzungen in Blattanteilen).
   keim = 1620;
+  for (const tinte of ['#3728152d', '#fff8d942']) {
+    c.fillStyle = tinte;
+    for (let i = 0; i < 30000; i++) c.fillRect(wurf() * KANTE, wurf() * HOEHE, 1 + 4 * wurf(), 1);
+  }
   for (const [breite, hoehe] of [[KANTE, HOEHE], [HOEHE, KANTE]]) {
+    c.globalCompositeOperation = 'source-atop';
+    const punkt = (x: number, y: number): Ecke => breite === KANTE ? [x, y] : [y, x];
+    const falze = breite === KANTE ? [.37, .82] : [.5];
+    for (const falz of falze) {
+      let versatz = 0;
+      c.beginPath();
+      c.moveTo(...punkt(breite * falz, 0));
+      for (let y = 2; y <= hoehe; y += 2) {
+        versatz = .91 * versatz + (wurf() - .5) * 1.6;
+        c.lineTo(...punkt(breite * falz + versatz + 6 * (.5 - y / hoehe), y));
+      }
+      for (const [staerke, farbe] of [[9, '#502e161f'], [3.8, '#3c230bb3'], [1.8, '#bf965abf']] as const) {
+        c.lineWidth = staerke;
+        c.strokeStyle = farbe;
+        c.stroke();
+      }
+    }
+    // Faserlagen parallel zur Kante. An Ecken und Knicken reißt das
+    // Papier tiefer ein. Die äußerste Lage stanzt den Rand ganz aus.
     for (const seite of [0, 1]) {
-      const punkt = (x: number, tiefe: number): Ecke => {
-        const y = seite ? hoehe - tiefe : tiefe;
-        return breite === KANTE ? [x, y] : [y, x];
-      };
-      const falze = breite === KANTE ? [.33, .73] : [.5];
-      let riss = 0;
+      const rand = (x: number, tiefe: number) => punkt(x, seite ? hoehe - tiefe : tiefe);
+      let riss = 0, kerbe = 0;
       const saum: Ecke[] = [];
       for (let x = 0; x <= breite; x += 2) {
         const ecke = Math.max(0, 78 - Math.min(x, breite - x));
         const falte = Math.max(0, ...falze.map(f => 26 - Math.abs(x - breite * f)));
         riss = .92 * riss + 4 * (wurf() - .5);
-        saum.push([x, Math.max(6, 12 + riss + .57 * ecke + .6 * falte)]);
+        kerbe = wurf() < .012 ? 7 + 10 * wurf() : Math.max(0, kerbe - 3);
+        saum.push([x, Math.max(6, 11 + riss + .57 * ecke + .6 * falte + kerbe)]);
       }
-      for (const [farbe, zusatz] of [['#482b1966', 11], ['#b4905bab', 4], ['#f5d399c9', 0], ['#50331cb0', -4]] as const) {
+      c.save();
+      for (const [farbe, zusatz] of [['#482b1966', 11], ['#b4905bab', 4], ['#e1ba7fc9', 0], ['#50331cb0', -3], ['#000', -6]] as const) {
         c.beginPath();
-        c.moveTo(...punkt(0, 0));
-        for (const [x, d] of saum) c.lineTo(...punkt(x, d + zusatz + 4 * wurf()));
-        c.lineTo(...punkt(breite, 0));
+        c.moveTo(...rand(0, 0));
+        for (const [x, d] of saum) c.lineTo(...rand(x, d + zusatz + 3 * wurf()));
+        c.lineTo(...rand(breite, 0));
         c.closePath();
         c.fillStyle = farbe;
+        if (zusatz === -6) c.globalCompositeOperation = 'destination-out';
         c.fill();
       }
+      c.restore();
     }
-  }
-  // Zweifarbiger, ortsfester Druckabrieb.
-  for (const tinte of ['#3728152d', '#fff8d942']) {
-    c.fillStyle = tinte;
-    for (let i = 0; i < 30000; i++) c.fillRect(wurf() * KANTE, wurf() * HOEHE, 1 + 4 * wurf(), 1);
   }
 }
 
@@ -396,6 +407,42 @@ function zeichneFolie(c: Stift, welt: Weltdaten, wissen: Kartenwissen, masse: Ma
   c.drawImage(stand.folie, 0, 0);
 }
 
+/** Viertelauflösung genügt für den Schleier. Jede Stelle zählt einmal nach
+ * der Entfernung zum nächsten Besuch. Sonst brennen dichte Wegspuren und
+ * doppelte Standorte einen harten Kreis in den Verlauf. */
+function zeichneSchleier(c: Stift, a: Ausschnitt, punkte: Punkt[]) {
+  const schleier = c.canvas.ownerDocument.createElement('canvas');
+  const w = KANTE / 4, h = HOEHE / 4;
+  schleier.width = w;
+  schleier.height = h;
+  const maske = schleier.getContext('2d');
+  if (!maske) return;
+  const bild = maske.createImageData(w, h);
+  const [r, g, b, deckung] = SCHLEIER.slice(1).match(/../g)!.map(k => parseInt(k, 16));
+  const radius = UMKREIS * w / a.breite;
+  const quadrat = new Float32Array(w * h).fill(radius * radius);
+  for (const p of punkte) {
+    const [x, y] = druckpunkt(a, p);
+    const u = x / 4 - .5, v = y / 4 - .5;
+    const links = Math.max(0, Math.ceil(u - radius)), rechts = Math.min(w - 1, u + radius);
+    for (let j = Math.max(0, Math.ceil(v - radius)); j <= Math.min(h - 1, v + radius); j++) {
+      for (let i = links; i <= rechts; i++) {
+        const k = j * w + i;
+        quadrat[k] = Math.min(quadrat[k], (i - u) ** 2 + (j - v) ** 2);
+      }
+    }
+  }
+  for (let k = 0; k < quadrat.length; k++) {
+    const t = Math.min(1, Math.sqrt(quadrat[k]) / radius);
+    bild.data[4 * k] = r;
+    bild.data[4 * k + 1] = g;
+    bild.data[4 * k + 2] = b;
+    bild.data[4 * k + 3] = deckung * t * t * (3 - 2 * t);
+  }
+  maske.putImageData(bild, 0, 0);
+  c.drawImage(schleier, 0, 0, KANTE, HOEHE);
+}
+
 /** Pro Welt den letzten Ausschnitt halten. Besuchte Orte und Weg bleiben unabhängig vom Gelände. */
 export function zeichneWanderkarte(c: Stift, welt: Weltdaten, masse: Masse, marken: Kartenmarke[], wissen: Kartenwissen) {
   const { punkte, striche } = begangen(welt, marken);
@@ -412,29 +459,13 @@ export function zeichneWanderkarte(c: Stift, welt: Weltdaten, masse: Masse, mark
     platte = { schluessel, grund };
     platten.set(welt, platte);
   }
-  c.drawImage(platte.grund, 0, 0);
-  // Unbegangenes behält Relief und Grunddruck. Private Einträge nur im bekannten Teil.
-  const schleier = c.canvas.ownerDocument.createElement('canvas');
-  schleier.width = KANTE / 4;
-  schleier.height = HOEHE / 4;
-  const maske = schleier.getContext('2d');
-  if (maske) {
-    maske.fillStyle = SCHLEIER;
-    maske.fillRect(0, 0, schleier.width, schleier.height);
-    maske.globalCompositeOperation = 'destination-out';
-    const radius = UMKREIS * schleier.width / a.breite;
-    const verlauf = maske.createRadialGradient(0, 0, radius * .75, 0, 0, radius);
-    verlauf.addColorStop(0, '#000');
-    verlauf.addColorStop(1, '#0000');
-    maske.fillStyle = verlauf;
-    for (const p of punkte) {
-      const [x, y] = druckpunkt(a, p);
-      maske.setTransform(1, 0, 0, 1, x / 4, y / 4);
-      maske.fillRect(-radius, -radius, 2 * radius, 2 * radius);
-    }
-    c.drawImage(schleier, 0, 0, KANTE, HOEHE);
-  }
   c.save();
+  // Auch die ausgeschnittenen Papierkanten übernehmen und frei lassen.
+  c.globalCompositeOperation = 'copy';
+  c.drawImage(platte.grund, 0, 0);
+  c.globalCompositeOperation = 'source-atop';
+  // Unbegangenes behält Relief und Grunddruck. Private Einträge nur im bekannten Teil.
+  zeichneSchleier(c, a, punkte);
   if (wissen.pegel.length || wissen.zeichnungen.length) {
     c.save();
     c.beginPath();

@@ -90,5 +90,5 @@ export function umrisse(land: Biom[][]): Map<Biom, Ecke[][]> {
 /** Setzung in Druckpixeln. Auch dünne Gräben bleiben im Überblick unterscheidbar. */
 export function wasserstrich(meter: number, pixelJeMeter: number) {
   const mass = meter * pixelJeMeter;
-  return Math.max(mass, 2 + Math.sqrt(mass));
+  return Math.max(mass, 3 + Math.sqrt(mass));
 }

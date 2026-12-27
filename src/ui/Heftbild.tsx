@@ -30,34 +30,52 @@ const zuege: Record<string, string> = {
   y: 'L2-6Q1 6 6-6C8 8 1 7 3 4L8 0',
   z: 'L1-5Q9-6 3-1C10-4 5 9 2 5Q2 3 8 0',
   '.': 'l.35-.8', ',': 'l-1 2', '-': 'm0-3h4',
+  '!': 'l.35-.8M1-3l1-7', '?': 'l.35-.8M1-3C1-6 7-6 5-9Q3-12 0-8',
+  '0': 'M3 0C-2 0 0-10 4-10S8 0 3 0', '1': 'M0-6L4-10V0',
+  '2': 'M0-7C2-14 12-10 0 0H7', '3': 'M0-9Q9-12 3-6C10-6 6 3 0-1',
+  '4': 'M5 0V-10L0-3H7', '5': 'M6-10H1L0-5C7-10 8 3 0-1',
+  '6': 'M6-10C0-10-2 0 3 0S7-9 1-5', '7': 'M0-10H6L1 0M1-5H6',
+  '8': 'M3-5C-3-9 4-12 6-9S-2-3 1-1S10-1 3-5', '9': 'M1 0C7-1 8-10 4-10S-1-2 5-5',
 };
+
+function vorschub(form: string) {
+  return 'mw'.includes(form) ? 12 : 'ij.,!'.includes(form) ? 4 : 'lt-'.includes(form) ? 5 : 'cers'.includes(form) ? 7 : 8;
+}
 
 function Handschrift({ id, eintrag }: { id: string; eintrag: string }) {
   // Ohne Eintrag nur Schreibproben. Kein Vorgriff auf noch unbekannte Texte.
-  const probe = 'aeiou eeee lll bdfh jjjjj ghghgh mnnmnn ooo aaa vvww rr ss tt ';
-  const zeichen = (eintrag.trim() || probe.repeat(9)).slice(0, 720)
-    .toLowerCase().replaceAll('ß', 'ss').replace(/\s+/g, ' ');
-  const zeilen = [71, 91, 109, 127, 178, 197, 216, 235, 268, 288, 306, 324, 391, 411, 431, 450];
+  const probe = 'abc def ghi jkl mno pqr stu vwx yz äöü ei eu ie sch ch st au ';
+  const woerter = (eintrag.trim() || probe.repeat(8)).slice(0, 720)
+    .toLowerCase().replaceAll('ß', 'ss').split(/\s+/);
+  // Auf der Karolinie schreiben, je Absatz eine bis drei Zeilen freilassen.
+  const zeilen = [4, 5, 6, 7, 11, 12, 13, 14, 16, 17, 18, 19, 23, 24, 25, 26];
   const schrift = [];
-  let x = 0, zeile = 0;
-  for (const [i, buchstabe] of Array.from(zeichen).entries()) {
-    if (x > 215 - (zeile % 4 === 3 ? 68 : 0) || (x > 173 && buchstabe === ' ')) {
-      if (++zeile >= zeilen.length) break;
-      x = zeile % 4 === 0 ? 0 : 6;
+  let x = 0, zeile = 0, i = 0;
+  for (const wort of woerter) {
+    const buchstaben = Array.from(wort, b => b.normalize('NFD'));
+    const breite = buchstaben.reduce((summe, b) => summe + vorschub(b[0]), 0);
+    if (x > 0 && x + breite > 224) { zeile++; x = 0; }
+    for (const [form, akzent] of buchstaben) {
+      if (x + vorschub(form) > 224) { zeile++; x = 0; }
+      if (zeile >= zeilen.length) break;
+      const y = 15 * zeilen[zeile] - .8 + .55 * Math.sin(i / 4) + .2 * Math.sin(i * 3);
+      if (zuege[form]) {
+        schrift.push(<g key={i}
+          transform={`translate(${x} ${y.toFixed(1)}) skewX(${-30 + 2 * Math.sin(i)})`}
+          strokeWidth={.81 + (i % 3) * .07} opacity={.68 + (i % 5) * .05}>
+          <use href={'#' + id + form.charCodeAt(0)}/>
+          {akzent === '\u0308' && <path d="M2-8l.2-.8M5-8l.2-.8"/>}
+        </g>);
+      }
+      x += vorschub(form);
+      i++;
     }
-    const form = buchstabe.normalize('NFD')[0];
-    if (zuege[form]) {
-      const y = zeilen[zeile] + Math.sin(i / 4) + .5 * Math.sin(i * 3);
-      schrift.push(<use key={i} href={'#' + id + form}
-        transform={`translate(${x} ${y.toFixed(1)}) skewX(${-31 + i % 9}) scale(.89 ${1 + (i % 5) * .05})`}
-        strokeWidth={.69 + (i % 3) * .16} opacity={.55 + (i % 5) * .08}/>);
-      if (form !== buchstabe) schrift.push(<path key={'u' + i} d={`M${x+6} ${y-8}l1-1m2 1l1-1`}/>);
-    }
-    x += ('mw'.includes(form) ? 11 : 'lijt.,-'.includes(form) ? 4 : 7);
+    if (zeile >= zeilen.length) break;
+    x += 8;
   }
-  return <g transform="translate(414 0) skewX(4)" stroke="#343439" fill="none" strokeLinecap="round">
+  return <g transform="translate(414 0) skewX(4)" stroke="#403e3c" fill="none" strokeLinecap="round">
     <defs>{Object.entries(zuege).map(([buchstabe, zug]) =>
-      <path key={buchstabe} id={id + buchstabe} d={'M0 0' + zug}/>)}</defs>
+      <path key={buchstabe} id={id + buchstabe.charCodeAt(0)} d={'M0 0' + zug}/>)}</defs>
     {schrift}
   </g>;
 }
@@ -76,26 +94,36 @@ function Skizze({ schraffur }: { schraffur: string }) {
     const grat = 250 + Math.round(9 * Math.sin(i / 7) + 32 * Math.cos(i / 20) + 16 * Math.sin(i / 2));
     fels.push(`M${x} ${grat}l${7+i%8} ${10+i%22} -7 -12Z`);
   }
-  return <g transform="skewX(-3)" fill="none" stroke="#363638" strokeLinejoin="round" strokeLinecap="round">
+  return <g transform="skewX(-3)" fill="none" stroke="#454342" strokeLinejoin="round" strokeLinecap="round">
     <path d="M12 312l36-19 11 2 24-12 38 11 31-23 36-8 33-24 13 5 13-1 17 12 18-3 34 24 34 13
       M11 327l78-30 58 13 53-25 21-46-4 23 25-14 40 33M15 392Q118 322 351 353M74 403Q199 353 345 366"/>
     <g fill="#343437" stroke="none">
       <path d={fels.join('')} opacity=".13"/>
-      <path d={tannensaum.join('')} opacity=".52"/>
-      <path d={tannensaum.join('')} transform="translate(8 6)" opacity=".26"/>
+      <path d={tannensaum.join('')} opacity=".35"/>
+      <path d={tannensaum.join('')} transform="translate(8 6)" opacity=".18"/>
     </g>
     <path d="M180 333v-16l19-9 14 8v16m5-4v-41l6-21 6 21v40m-13-34h15m2 32v-14l26-4 15 12" fill="#bcb29f"/>
     <path d="M170 332l10-16 20-8-7 16zM217 286l7-21v21zM230 314l13-10 18 2-9 7z" fill="#44413b"/>
-    <path d="M139 432l12-344 14-9 10 5-7 349m-5-349-9 345m-8-285 27-4m-28 15 26-4" strokeWidth="2.7" fill={schraffur}/>
-    <path d="M151 89l14-10-12 334-14 21zM159 135l14-8-3 8z" fill="#32302b" opacity=".58"/>
-    <path d="M169 110Q179 90 215 78T251 94v18h-7V95Q244 73 216 85L170 115Z" fill="#635e55" strokeWidth="2"/>
-    <path d="M201 148Q208 136 233 123L238 109H258L263 124Q288 132 294 145Z" fill={schraffur} strokeWidth="2"/>
-    <ellipse cx="248" cy="147" rx="47" ry="11" fill="#504d47" strokeWidth="3"/>
-    <path d="M235 146q14 33 26-1z" fill="#c6baa5"/>
-    <path d="M202 143Q248 128 294 144M205 145Q248 130 292 147M227 125Q248 116 267 126M245 148q3 10 10 4"/>
-    {Array.from({ length: 14 }, (_,i) => <path key={i} d={`M159 ${170+i*17}l${i%2?7:13} 5 -11 -3Z`} fill="#333231"/>)}
-    <path d={gras.join('')} fill="#393737" opacity=".7" strokeWidth=".4"/>
-    <path d={gras.join('')} transform="translate(336 13) scale(-.95 1)" opacity=".6" strokeWidth=".65"/>
+    {/* Helles Papier unter dem Pfosten deckt den entfernten Hang ab.
+        Die Schattierung entsteht aus Längsstrichen und Kreuzschraffur. */}
+    <path d="M139 432l12-344 14-9 10 5-7 349" fill="#c7bca9"/>
+    <path d="M151 89l14-10-12 334-14 21zM159 135l14-8-3 8z" fill={schraffur}/>
+    <path d="M163 84l-9 345m-8-285 27-4m-28 15 26-4M152 87l14 6 9-9"/>
+    {Array.from({ length: 11 }, (_,i) => <path key={i}
+      d={`M${152+i*1.9} ${90+i%3*9}q-3 102 -4 142l${i%3-5} ${160+i%4*7}`}
+      strokeWidth=".7" opacity={i < 6 ? .66 : .31}/>)}
+    <path d="M169 110Q179 90 215 78T251 94v18h-7V95Q244 73 216 85L170 115Z" fill={schraffur}/>
+    <path d="M170 112Q182 91 215 81T248 95v14M166 107l6-3v14l-6 2Z"/>
+    <path d="M201 148Q208 136 233 123L238 109H258L263 124Q288 132 294 145Z" fill={schraffur}/>
+    <ellipse cx="248" cy="147" rx="47" ry="11" fill={schraffur}/>
+    <path d="M201 147Q244 125 295 145Q287 156 260 157L237 159Q207 157 201 147Z"
+      fill={schraffur} transform="translate(496 0) scale(-1 1)" opacity=".74"/>
+    <path d="M235 143q14 39 26-1q-13-5-26 1Z" fill="#c7bca9"/>
+    <path d="M202 143Q248 128 294 144M205 145Q248 130 292 147M227 125Q248 116 267 126
+      M238 113Q248 110 259 113M241 145q6 18 14 7M249 146l-2 4 5-1" strokeWidth=".8"/>
+    {Array.from({ length: 14 }, (_,i) => <path key={i} d={`M159 ${170+i*17}l${i%2?7:13} 5m-8-2 4 2`}/>)}
+    <path d={gras.join('')} fill="#393737" opacity=".39" strokeWidth=".4"/>
+    <path d={gras.join('')} transform="translate(336 13) scale(-.95 1)" opacity=".51" strokeWidth=".65"/>
   </g>;
 }
 
@@ -108,31 +136,18 @@ export const Heftbild = memo(function Heftbild({ eintrag = '' }: { eintrag?: str
   const rechts = 'M365 22Q385 12 417 16L645 10Q665 10 669 38L702 434Q703 481 670 492L396 509L371 514Z';
   return <svg className="of-heftbild" viewBox="0 0 750 569" aria-hidden="true">
     <defs>
-      <filter id={id + 'papier'} colorInterpolationFilters="sRGB" x="-4%" y="-4%" width="108%" height="108%">
-        <feTurbulence baseFrequency=".062 .095" seed="91" numOctaves="3" result="knicke"/>
-        <feDisplacementMap in="SourceGraphic" in2="knicke" scale="4" xChannelSelector="R" yChannelSelector="G" result="kanten"/>
-        <feTurbulence baseFrequency=".43 .52" seed="33" numOctaves="3" result="fasern"/>
-        <feBlend in="knicke" in2="fasern" mode="multiply"/>
-        <feColorMatrix type="saturate" values="0"/>
-        <feComponentTransfer>
-          <feFuncA type="linear" slope=".74"/>
-        </feComponentTransfer>
-        <feComposite in2="kanten" operator="in"/>
-        <feBlend in2="kanten" mode="multiply"/>
-      </filter>
       <pattern id={id + 'karo'} width="15" height="15" patternUnits="userSpaceOnUse">
-        <path d="M0 15V0H15" fill="none" stroke="#516781" strokeWidth="1.25" opacity=".6" />
+        <path d="M.6 15V.6H15" fill="none" stroke="#526982" strokeWidth=".85" opacity=".47" />
       </pattern>
       <linearGradient id={id + 'blatt'}>
-        <stop stopColor="#695032"/><stop offset=".025" stopColor="#ad9470"/>
-        <stop offset=".07" stopColor="#d0b998"/><stop offset=".34" stopColor="#d4c3a9"/>
-        <stop offset=".87" stopColor="#d2c2a8"/><stop offset=".96" stopColor="#b69f7c"/>
-        <stop offset="1" stopColor="#665842"/>
+        <stop stopColor="#85683f"/><stop offset=".025" stopColor="#b59e7c"/>
+        <stop offset=".075" stopColor="#c7bca9"/><stop offset=".925" stopColor="#c7bca9"/>
+        <stop offset=".98" stopColor="#b69f7c"/><stop offset="1" stopColor="#816946"/>
       </linearGradient>
       <linearGradient id={id + 'kante'} x2="0" y2="1">
-        <stop stopColor="#664316"/><stop offset=".019" stopColor="#ba915922"/>
-        <stop offset=".23" stopColor="#ab795200"/><stop offset=".89" stopColor="#a07c4711"/>
-        <stop offset=".976" stopColor="#91643355"/><stop offset="1" stopColor="#543919"/>
+        <stop stopColor="#73502b"/><stop offset=".019" stopColor="#ba915944"/>
+        <stop offset=".055" stopColor="#ab795200"/><stop offset=".945" stopColor="#a07c4700"/>
+        <stop offset=".976" stopColor="#91643355"/><stop offset="1" stopColor="#72542f"/>
       </linearGradient>
       <linearGradient id={id + 'ecke'} x2=".28" y2="1">
         <stop stopColor="#695942"/><stop offset=".35" stopColor="#d8c6a9"/>
@@ -142,11 +157,11 @@ export const Heftbild = memo(function Heftbild({ eintrag = '' }: { eintrag?: str
         <stop stopColor="#1c1d1b"/><stop offset=".21" stopColor="#c5b495"/><stop offset=".66" stopColor="#524939"/><stop offset="1" stopColor="#111"/>
       </linearGradient>
       <pattern id={id + 'schraffur'} width="4" height="4" patternUnits="userSpaceOnUse">
-        <path d="M0 4L4 0M3 4L4 3" fill="none" stroke="#373638" opacity=".7"/>
+        <path d="M0 4L4 0M2 4L4 2M0 2L2 0" fill="none" stroke="#373638" strokeWidth=".75" opacity=".7"/>
       </pattern>
       <path id={id + 'ring'} d="M-16 0Q-10-10 14-4Q17-3 16 0" fill="none" strokeLinecap="round"/>
     </defs>
-    <g transform="matrix(1 -.06 .07 1 0 32)" filter={farbe('papier')}>
+    <g transform="matrix(1 -.06 .07 1 0 32)">
       {[links,rechts].map((d,seite) => <g key={d}>
         {Array.from({ length: 14 }, (_,i) => {
           const tiefe = 14 - i;

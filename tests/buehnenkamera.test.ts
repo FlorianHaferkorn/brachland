@@ -2,14 +2,49 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { ausschnitt, kamerafahrt } from '../src/ui/buehnenkamera.js';
-import { BALLEN, heustapel, milchkanne } from '../src/ui/buehnengeraet.js';
-import { wagenrad } from '../src/ui/Figurenbuehne.js';
+import { BALLEN, heustapel, milchkanne, strohstreu } from '../src/ui/buehnengeraet.js';
+import { torwand, wagenrad } from '../src/ui/Figurenbuehne.js';
 import { ladeVorschau } from '../src/ui/Figurenbilder.js';
 import { nurAufDerKarte } from '../src/world/bildspeicher.js';
 import { baueStube, RAUM } from '../src/world/stube.js';
 import { groesse } from '../content/figurenwahl.json';
 
 const blick = { winkel: 0, zoom: 1 };
+
+test('Das Tor bleibt zwischen Schwelle und Sturz frei, der Sturz sitzt auf 2,94 m', () => {
+  const wand = new THREE.Mesh(torwand(), new THREE.MeshBasicMaterial());
+  const strahl = new THREE.Raycaster();
+  for (const x of [.78, 1.19, 1.6]) {
+    for (const y of [.05, 2.18, 2.55, 2.93]) {
+      strahl.set(new THREE.Vector3(x, y, 0), new THREE.Vector3(0, 0, 1));
+      assert.equal(strahl.intersectObject(wand).length, 0);
+    }
+    strahl.set(new THREE.Vector3(x, 1, RAUM.stadel.t / 2 - .1), new THREE.Vector3(0, 1, 0));
+    assert.ok(Math.abs(strahl.intersectObject(wand)[0].point.y - 2.94) < 1e-6);
+  }
+  wand.geometry.dispose();
+  wand.material.dispose();
+});
+
+test('Stroh liegt auf dem Lehm und lässt die Standfläche frei', () => {
+  const streu = strohstreu();
+  const matrix = new THREE.Matrix4(), punkt = new THREE.Vector3();
+  const p = streu.geometry.getAttribute('position');
+  assert.ok(streu.count > 0);
+  for (let i = 0; i < streu.count; i++) {
+    streu.getMatrixAt(i, matrix);
+    let unten = Infinity;
+    for (let j = 0; j < p.count; j++) {
+      punkt.fromBufferAttribute(p, j).applyMatrix4(matrix);
+      assert.ok(Math.abs(punkt.x) > .35);
+      unten = Math.min(unten, punkt.y);
+    }
+    assert.ok(Math.abs(unten) < 1e-7);
+  }
+  streu.dispose();
+  streu.geometry.dispose();
+  streu.material.dispose();
+});
 
 test('Milchkanne steht auf dem ganzen Fußring und der Bügel übergreift den Deckel', () => {
   const { korpus, buegel } = milchkanne();

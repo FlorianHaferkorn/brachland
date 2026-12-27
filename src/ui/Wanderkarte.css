@@ -42,11 +42,6 @@
   width: 100%;
   height: 100%;
 }
-.oberflaeche .kartenblatt canvas, .oberflaeche .kartenfalz::before {
-  clip-path: polygon(1% 0, 18% .4%, 23% .1%, 28% .45%, 62% .1%, 80% .4%, 97% 0, 99.8% 2.8%,
-    99.6% 20%, 100% 44%, 99.6% 54%, 100% 78%, 99.6% 96%, 97% 99.6%, 84% 100%,
-    77% 99.6%, 56% 100%, 28% 99.7%, 2% 100%, .2% 98.4%, .45% 88%, 0 74%, .4% 61%, 0 29%, .35% 1.5%);
-}
 html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
   outline: 2px solid var(--emaille);
   outline-offset: .42em;
@@ -82,17 +77,6 @@ html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-.oberflaeche .kartenfalz::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(1deg, transparent 47%, #362e2447 49.8%, #fff0c8b3 50%, #fff1d444 50.5%, transparent 52%),
-    linear-gradient(89deg, transparent 31%, #3b2e2354 33%, #f6e5c4ba 33.25%, transparent 35%,
-      transparent 72%, #f6e5c4ba 73%, #3b2e2354 73.24%, transparent 76%);
-  box-shadow: inset 0 0 2.2em #402713bd, inset 0 0 .45em #291806b8;
-
 }
 .oberflaeche .kartenfalz i {
   position: absolute;
@@ -139,25 +123,35 @@ html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
     align-self: start;
     margin: calc(32 * var(--u)) 0 0;
   }
-  .oberflaeche .kartenblatt canvas { filter: brightness(.8) contrast(1.12) sepia(.17); }
   .oberflaeche .kartenfalz i { width: 7%; height: 4.5%; }
   .oberflaeche .kartenfalz i:nth-child(1) { left: 34%; top: 2%; }
   .oberflaeche .kartenfalz i:nth-child(2) { left: 33%; bottom: 2%; }
   .oberflaeche .kartenfalz i:nth-child(3) { left: -1.6%; top: 55%; }
   .oberflaeche .kartenfalz i:nth-child(4) { right: -1.6%; top: 44%; }
-  .oberflaeche .kartenweg { margin-top: calc(122 * var(--u)); }
+  /* Unterkante beim bisherigen Einzeiler festhalten. Die volle Zeilenhöhe
+     gehört ins Layout, deshalb nur in der Breite stauchen. */
+  .oberflaeche .kartenweg > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    /* Bisheriger Abstand, Rubrik, Abstand zum Titel, Titel, Steg und Linie. */
+    min-height: calc((122 + 19 * 1.55 + 31 + 38 * 1.18 + 16) * var(--u) + 1px);
+    overflow-x: clip;
+  }
+  .oberflaeche .kartenweg > div .of-rubrik { margin: 0; }
   .oberflaeche .kartenweg .of-rubrik {
     font: 440 calc(19 * var(--u))/1.55 var(--schrift);
     letter-spacing: .24em;
     transform: scaleY(1.34);
   }
   .oberflaeche .kartenweg .of-titel {
-    font: 550 calc(38 * var(--u))/1.18 var(--schrift) !important;
-    transform: scaleY(1.42);
-    transform-origin: bottom;
+    font: 550 calc(38 * 1.42 * var(--u))/1.18 var(--schrift) !important;
+    width: 142%;
+    transform: scaleX(calc(1 / 1.42));
+    transform-origin: left;
     letter-spacing: .19em;
-    padding-bottom: calc(16 * var(--u));
-    margin: calc(31 * var(--u)) 0 0 !important;
+    padding-bottom: calc(16 * 1.42 * var(--u));
+    margin: calc(5 * var(--u)) 0 0 !important;
   }
   .oberflaeche .kartenlegende {
     gap: calc(12 * var(--u));

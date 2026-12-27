@@ -1,5 +1,4 @@
-/** D1646. Die ruhende Fernsicht folgt derselben Uhr und Wolkendecke wie die Straße.
- * Ein gemaltes Alpenpanorama für die feste Kamera, keine zweite Regionsszene. */
+/** D1646. Spielaufnahme für Fenster und Tor, gemalte Ersatzkulisse und Moorblick. */
 import * as THREE from 'three';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { MILBINGERKLAR_AN } from './echt.js';
@@ -20,6 +19,38 @@ export function stubenlicht(zeit: number, tag: number, geheilt: boolean) {
   const farbe = new THREE.Color(s.sonne).lerp(new THREE.Color(0xdce9f5), wolken * .6)
     .lerp(new THREE.Color(0x829ed4), nacht);
   return { s, wolken, nacht, farbe, licht: (1 - .68 * nacht) * (1 - .32 * wolken) };
+}
+
+/** Die Leitung erzeugt die optionale 2:1-Aufnahme mit tools/menueausblick.mjs.
+ * Die Leinwand bleibt beim Laden stehen. Nacht als Farbfilter (Setzung),
+ * da die einzelne Aufnahme keine eigene Uhr oder veränderliche Wolken hat. */
+export async function ladeTalaufnahme(karte: THREE.CanvasTexture, nacht: number, signal: AbortSignal) {
+  let bild: ImageBitmap;
+  try {
+    const antwort = await fetch('/material/dorf-menueausblick.webp', { signal });
+    if (!antwort.ok) return;
+    bild = await createImageBitmap(await antwort.blob());
+  } catch {
+    // Noch nicht erzeugt, offline, ungültiges Bild oder Raum bereits geschlossen.
+    return;
+  }
+  try {
+    if (signal.aborted || bild.width !== 2 * bild.height) return;
+    const tafel: HTMLCanvasElement = karte.image;
+    const ctx = tafel.getContext('2d')!;
+    ctx.drawImage(bild, 0, 0, tafel.width, tafel.height);
+    if (nacht > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = nacht;
+      ctx.fillStyle = '#384560';
+      ctx.fillRect(0, 0, tafel.width, tafel.height);
+      ctx.restore();
+    }
+    karte.needsUpdate = true;
+  } finally {
+    bild.close();
+  }
 }
 
 /** Bildwinkel ca. 53°. Ferne Grate, Schneefelder, Waldstaffeln, Kirche und Wiesen.
@@ -120,6 +151,12 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
       ctx.lineTo(x - ast * (.8 + .5 * zufall()), spitze + .66 * ast);
       ctx.fill();
     }
+  }
+  if (!moor) {
+    // Auch beim Ersatzbild liegt der Hang außerhalb der Schärfeebene.
+    ctx.filter = 'blur(3px) brightness(80%)';
+    ctx.drawImage(canvas, -6, -6, w + 12, h + 12);
+    ctx.filter = 'none';
   }
   const karte = new THREE.CanvasTexture(canvas);
   karte.colorSpace = THREE.SRGBColorSpace;

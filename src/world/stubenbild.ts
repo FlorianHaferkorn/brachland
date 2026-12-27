@@ -5,7 +5,7 @@ import { LATERNE } from './torfstadel.js';
 import { baueLager, FLAMME } from './stadellager.js';
 import { entsorgeRaum, Stubenbau } from './stubenbau.js';
 import { rohbau, schenke, schmiede } from './stubenausstattung.js';
-import { stubenlicht, talbild } from './stubental.js';
+import { ladeTalaufnahme, stubenlicht, talbild } from './stubental.js';
 
 /** Höhe der Bildebene in m (Setzung nach D1609). Kamera waagerecht versetzt
  * per Objektiv, damit alle drei Fluchten beim Wechsel der Fenstergröße bleiben. */
@@ -62,7 +62,8 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
 
   // Fenster als ausgedehnte Quelle angenähert durch einen weichen Kegel am Glas.
   // cd und indirektes Licht sind auf die Innenbelichtung normierte Setzungen.
-  const fenster = new THREE.SpotLight(licht.farbe, (stadel ? 7 : 26) * licht.licht, 0, 1.07, .74, 2);
+  const farbe = wirt ? licht.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .58) : licht.farbe;
+  const fenster = new THREE.SpotLight(farbe, (stadel ? 7 : 26) * licht.licht, 0, 1.07, .74, 2);
   if (stadel) fenster.position.set(1.12, 1.91, -2.41);
   else fenster.position.set(-1.17, 2.08, 1.06);
   fenster.target.position.set(0, stadel ? .4 : 1.42, 0);
@@ -73,9 +74,15 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
   fenster.shadow.normalBias = .003;
   fenster.shadow.radius = 3.4;
   b.gruppe.add(fenster, fenster.target);
-  const streu = new THREE.HemisphereLight(0xe4eeff, 0xb08561, stadel ? .22 + licht.licht : 1.24 + licht.licht);
+  // Einzige direkte Quelle beim Wirt ist das linke Fenster. Halber diffuser
+  // Rückwurf an der Regalwand als Setzung nach D1609, keine zweite Türquelle.
+  // Im Stadel kommt zum Himmelslicht der Rückwurf der ständig brennenden
+  // Laterne hinzu. Die Halbkugel nähert Mehrfachstreuung an (Setzung).
+  const streu = stadel
+    ? new THREE.HemisphereLight(0xcbdcff, 0xc49978, 1.1 + licht.licht)
+    : new THREE.HemisphereLight(0xe4eeff, wirt ? 0x94897c : 0xb08561, (1.24 + licht.licht) * (wirt ? .5 : 1));
   b.gruppe.add(streu);
-  if (!stadel) {
+  if (!stadel && !wirt) {
     const saum = new THREE.PointLight(licht.farbe, 4.2 * licht.licht, 0, 2);
     saum.position.set(-.67, 1.84, -1.82);
     // Rückwurf aus der offenen Tür. Nachtanpassung der Augen für das Gespräch.
@@ -130,10 +137,13 @@ async function beziehe(materialien: THREE.MeshStandardMaterial[], pfad: string, 
 export function richteEin(b: Stubenbau, id: string, zeit: number, tag: number, geheilt: boolean, signal: AbortSignal,
   zeichne: () => void) {
   const stadel = id === 'torfstadel';
-  const ausblick = new THREE.MeshBasicMaterial({
-    map: talbild(stubenlicht(zeit, tag, geheilt), stadel), toneMapped: false,
-  });
-  b.teil(ausblick, new THREE.PlaneGeometry(12, 6), 0, 1.66, -8).castShadow = false;
+  const licht = stubenlicht(zeit, tag, geheilt);
+  const karte = talbild(licht, stadel);
+  const ausblick = new THREE.MeshBasicMaterial({ map: karte, toneMapped: false });
+  // Sichtachse durch die Fenstermitte x = −0,81 m bei z = −1,95 m,
+  // vom Auge bei z = 2,65 m auf die Leinwand verlängert.
+  const mitte = stadel ? 0 : -.81 * (2.65 + 8) / (2.65 + 1.95);
+  b.teil(ausblick, new THREE.PlaneGeometry(12, 6), mitte, 1.66, -8).castShadow = false;
   b.buendeln();
   const auftraege: Promise<void>[] = [];
   const warten = (p: Promise<void>) => {
@@ -145,6 +155,7 @@ export function richteEin(b: Stubenbau, id: string, zeit: number, tag: number, g
   warten(beziehe([b.holz], '/material/dorf-holz-relief.webp', 'normalMap', signal));
   if (stadel) warten(beziehe([b.torf, b.leder], '/material/dorf-erde.webp', 'map', signal));
   else {
+    warten(ladeTalaufnahme(karte, licht.nacht, signal));
     warten(beziehe([b.putz], '/stuben/putz.webp', 'map', signal));
     warten(beziehe([b.putz], '/stuben/putz-normal.webp', 'normalMap', signal));
   }

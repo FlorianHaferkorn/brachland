@@ -21,8 +21,8 @@ import { ladeBild } from '../world/bildspeicher.js';
 import { PALETTE } from '../world/palette.js';
 import { STIMMUNG } from '../world/stimmung.js';
 import { baueStube, RAUM } from '../world/stube.js';
-import { talbild } from '../world/stubental.js';
-import { BALLEN, heustapel, milchkanne } from './buehnengeraet.js';
+import { ladeTalaufnahme, talbild } from '../world/stubental.js';
+import { BALLEN, heustapel, milchkanne, strohstreu } from './buehnengeraet.js';
 import { groesse } from '../../content/figurenwahl.json';
 import { loeseVorschau, useVorschauBereit } from './Figurenbilder.js';
 import { ausschnitt, kamerafahrt, type Blick } from './buehnenkamera.js';
@@ -126,27 +126,55 @@ function Kamera({ wahl, gruppe, blick }: Omit<Vorgabe, 'licht'>) {
 
 const { b, t, h } = RAUM.stadel;
 const S = PALETTE.stube;
-const links = .77, rechts = 1.61, oben = 2.55;
+const links = .77, rechts = 1.61, oben = 2.94;
 
 /** Die Stuben haben zur Kamera hin keine vierte Wand. Gegenüber dem Fenster
  * schließen Bretter den Stadel bis auf einen Durchgang von 84 cm (Setzung). */
-function torwand() {
+export function torwand() {
   const teile: T.BufferGeometry[] = [];
   const brett = (x: number, y: number, breite: number, hoch: number, z: number, tief: number) => {
     const g = new T.BoxGeometry(breite, hoch, tief);
+    const { uv, position: p } = g.attributes;
+    for (let i = 0; i < uv.count; i++) {
+      const u = p.getX(i), v = p.getY(i), w = p.getZ(i);
+      if (breite > hoch) uv.setXY(i, y + v + w, (x + u) / 2.4);
+      else uv.setXY(i, x + u + w, (y + v) / 2.4);
+    }
     g.translate(x, y + hoch / 2, z);
-    const uv = g.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, x + uv.getX(i) * breite, (y + uv.getY(i) * hoch) / 2.4);
     teile.push(g);
+    return g;
   };
   for (const [von, bis, unten] of [[-b/2, links, 0], [rechts, b/2, 0], [links, rechts, oben]]) {
     const zahl = Math.ceil((bis - von) / .2), schritt = (bis - von) / zahl;
-    for (let i = 0; i < zahl; i++) brett(von + (i + .5) * schritt, unten, schritt - .004, h - unten, t/2, .045);
+    for (let i = 0; i < zahl; i++) {
+      // 4–16 mm Schwundfuge (Setzung). Jede Bohle steht auf der Schwelle
+      // oder sitzt über dem Sturz, die Ritzen bleiben bis zum Himmel offen.
+      const spalt = .004 + .012 * Math.sin(i * 7.27) ** 4;
+      brett(von + (i + .5) * schritt, unten, schritt - spalt, h - unten, t/2, .045);
+    }
   }
-  for (const x of [links - .08, rechts + .08]) brett(x, 0, .16, h, t/2 - .1, .16);
+  const pfosten = [-b/2 + .14, -1.32, links - .08, rechts + .08, b/2 - .14];
+  for (const x of pfosten) brett(x, 0, .16, h, t/2 - .1, .16);
   brett((links + rechts) / 2, oben, rechts - links, .18, t/2 - .1, .16);
-  // Querstrebe zwischen den Pfosten und abgetretene Schwelle.
-  brett((links + rechts) / 2, 2.18, rechts - links, .1, t/2 - .1, .12);
+  // Riegel zwischen den Pfosten und Kopfbänder unter dem Dach. Die Enden
+  // schließen lotrecht am Pfosten und waagerecht am Riegel an (45°, Setzung).
+  const riegel = 2.54;
+  for (let i = 1; i < pfosten.length; i++) {
+    const a = pfosten[i - 1] + .08, e = pfosten[i] - .08;
+    if (a < (links + rechts) / 2 && e > (links + rechts) / 2) continue;
+    brett((a + e) / 2, riegel, e - a, .18, t/2 - .1, .16);
+    for (const seite of [-1, 1]) {
+      const strebe = brett(0, 0, .16, .69, 0, .13);
+      const p = strebe.getAttribute('position');
+      for (let j = 0; j < p.count; j++) {
+        const laenge = .69 + seite * p.getX(j);
+        const fuss = p.getY(j) < .3;
+        p.setXYZ(j, (seite < 0 ? e : a) + (fuss ? 0 : seite * laenge),
+          riegel - (fuss ? laenge : 0), t/2 - .1 + p.getZ(j));
+      }
+      strebe.computeVertexNormals();
+    }
+  }
   brett((links + rechts) / 2, 0, rechts - links, .045, t/2 - .1, .26);
   const wand = mergeGeometries(teile);
   for (const g of teile) g.dispose();
@@ -172,12 +200,16 @@ function werkstoff(art: 'holz' | 'erde') {
 
 function Geraet() {
   const { kern, garn, halme } = useMemo(heustapel, []);
+  const streu = useMemo(strohstreu, []);
   const { korpus, buegel } = useMemo(milchkanne, []);
   useEffect(() => () => {
     for (const netz of [kern, garn, korpus, buegel, halme.geometry]) netz.dispose();
     halme.material.dispose();
     halme.dispose();
-  }, [kern, garn, halme, korpus, buegel]);
+    streu.material.dispose();
+    streu.geometry.dispose();
+    streu.dispose();
+  }, [kern, garn, halme, korpus, buegel, streu]);
 
   return <>
     {BALLEN.map(({ x, y, z, winkel }, i) => <group key={i} position={[x, y, z]} rotation-y={winkel}>
@@ -189,6 +221,7 @@ function Geraet() {
       </mesh>
     </group>)}
     <primitive object={halme} receiveShadow />
+    <primitive object={streu} receiveShadow />
     <group position={[.57, 0, 1.28]} rotation-y={-.24}>
       <mesh geometry={korpus} castShadow receiveShadow>
         <meshStandardMaterial vertexColors roughness={.48} metalness={.54} />
@@ -233,13 +266,16 @@ function Stadel({ licht }: Pick<Vorgabe, 'licht'>) {
   const zeit = morgen ? STIMMUNG.nebelmorgen : tag ? STIMMUNG.mittag : innen ? STIMMUNG.nacht : STIMMUNG.daemmerung;
   const fenster = tag || morgen ? S.fensterTag : innen ? S.fensterNacht : S.fensterAbend;
   const [x, y, z] = raum.fenster.mitte;
-  // D1650. Die Tiefe des Dunstes steckt in den gemalten Waldstaffeln.
-  // Auf der Bühne folgt der Horizont der Lichtwahl, unabhängig von der Spieluhr.
+  // D1650 als Ersatz bis die Aufnahme der Bergwiese bereit ist.
   const tal = useMemo(() => talbild({
     s: zeit, farbe: new T.Color(zeit.sonne).lerp(new T.Color('#afc8e5'), morgen ? .78 : .2),
     wolken: morgen ? .62 : zeit.wolken ?? .32, nacht: innen ? 1 : 0, licht: 1,
   }, false), [zeit, innen, morgen]);
-  useEffect(() => () => tal.dispose(), [tal]);
+  useEffect(() => {
+    const laden = new AbortController();
+    void ladeTalaufnahme(tal, innen ? 1 : 0, laden.signal);
+    return () => { laden.abort(); tal.dispose(); };
+  }, [tal, innen]);
   const brust = useMemo(() => {
     const ziel = new T.Object3D();
     ziel.position.y = 1.17;
@@ -274,7 +310,7 @@ function Stadel({ licht }: Pick<Vorgabe, 'licht'>) {
     </mesh>
     {/* 2:1 wie die Leinwand in D1650. Hinter dem Tor, außerhalb der
         Schattenrechnung. Auch ohne den optionalen HDR-Himmel verfügbar. */}
-    <mesh position={[1.3, 1.68, 8]} rotation-y={Math.PI}>
+    <mesh position={[2.23, 1.94, 8]} rotation-y={Math.PI}>
       <planeGeometry args={[12, 6]} />
       <meshBasicMaterial map={tal} fog={false} color={morgen ? '#d2dbe3' : tag ? '#ffffff' : '#9a9897'} />
     </mesh>

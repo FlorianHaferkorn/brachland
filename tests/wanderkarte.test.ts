@@ -80,6 +80,7 @@ test('Druckplatte und Pegelfolie bleiben im Speicher. Ohne Pegelbuch wird die Fo
 // Nur Zeichenbefehle prüfen. Kein Browser oder Grafikgerät.
 function druckprobe() {
   const bildquellen: unknown[] = [], zahlen: number[] = [];
+  const masken: Uint8ClampedArray[] = [];
   const farben = new Set<string>();
   const wasser: { breite: number; weg: number[][] }[] = [];
   let weg: number[][] = [];
@@ -87,7 +88,8 @@ function druckprobe() {
     fillStyle: '', strokeStyle: '', lineWidth: 0,
     canvas: { ownerDocument: { createElement: () => ({ getContext: () => stift }) } },
     drawImage: (quelle: unknown) => bildquellen.push(quelle),
-    createRadialGradient: () => ({ addColorStop() {} }),
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(4 * w * h) }),
+    putImageData: (bild: ImageData) => masken.push(bild.data),
     beginPath() { weg = []; }, closePath() {}, fillRect() {}, fill() { farben.add(this.fillStyle); },
     stroke() {
       farben.add(this.strokeStyle);
@@ -98,8 +100,30 @@ function druckprobe() {
     quadraticCurveTo(...punkte: number[]) { weg.push(punkte); }, rect() {},
     arc() {}, clip() {}, strokeText() {}, fillText(text: string) { zahlen.push(Number(text)); }, save() {}, restore() {}, setTransform() {}, setLineDash() {},
   };
-  return { stift: stift as unknown as CanvasRenderingContext2D, bildquellen, zahlen, farben, wasser };
+  return { stift: stift as unknown as CanvasRenderingContext2D, bildquellen, zahlen, farben, wasser, masken };
 }
+
+test('Schleier über 150 m, stetig und unabhängig von doppelten Besuchen', () => {
+  const { stift, masken } = druckprobe();
+  const welt = tal(), masse = { breite: 960, tiefe: 720 };
+  const spieler = { art: 'spieler' as const, x: 1.25, z: 1.25 }; // Mitte eines Maskenpixels
+  const wissen = { zeichnungen: [], pegel: [] };
+  zeichneWanderkarte(stift, welt, masse, [spieler], wissen);
+  vermerkeWeg(welt, spieler);
+  zeichneWanderkarte(stift, welt, masse, [spieler], wissen);
+  assert.deepEqual(masken[0], masken[1]);
+  const w = KANTE / 4, h = HOEHE / 4;
+  const mitte = (h / 2 * w + w / 2) * 4 + 3;
+  const alpha = (i: number) => masken[0][mitte + i * 4];
+  const deckung = parseInt(SCHLEIER.slice(-2), 16);
+  assert.equal(alpha(0), 0);
+  assert.ok(Math.abs(alpha(30) - deckung / 2) <= .5); // 75 m
+  assert.equal(alpha(60), deckung);
+  for (let i = 1; i <= 61; i++) {
+    assert.ok(alpha(i) >= alpha(i - 1) && alpha(i) - alpha(i - 1) <= 2);
+    assert.equal(alpha(i), alpha(-i));
+  }
+});
 
 test('Druck im Œntal mit echten Höhen, Waldzeichen, Gewässern, Straßen und Häusern', () => {
   const daten = JSON.parse(readFileSync(new URL('../public/world/oental.json', import.meta.url), 'utf8'));
@@ -195,7 +219,7 @@ test('Vektorbach ersetzt die breiten Wasserstempel nur im Druck, Gewässerbreite
   assert.equal(welt.biome[1][0], 'wasser');
   for (const pixel of [.3, 1.6]) {
     const breiten = [.3, 1, 2, 4, 12].map(m => wasserstrich(m, pixel));
-    assert.ok(breiten[0] >= 2 && breiten.slice(1).every((b, i) => b > breiten[i]));
+    assert.ok(breiten[0] >= 3 && breiten.slice(1).every((b, i) => b > breiten[i]));
   }
   assert.equal(wasserstrich(12, 1.6), 12 * 1.6);
 });

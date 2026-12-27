@@ -7,7 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { NodeIO } from '@gltf-transform/core';
 import { getBounds } from '@gltf-transform/functions';
 import { baueStubenbild, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
-import { stubenlicht } from '../src/world/stubental.js';
+import { ladeTalaufnahme, stubenlicht } from '../src/world/stubental.js';
 import { weltablauf } from '../src/scenes/spielbild.js';
 import { hatStubenbild } from '../src/ui/oberflaeche.js';
 
@@ -79,7 +79,16 @@ for (const [i, id] of orte.entries()) {
     }
     const lampen = b.gruppe.children.filter(o => o instanceof THREE.PointLight || o instanceof THREE.SpotLight);
     assert.ok(lampen.every(l => l.decay === 2));
+    const streu = b.gruppe.children.find(o => o instanceof THREE.HemisphereLight);
+    assert.ok(streu);
+    const tag = stubenlicht(.39, 0, false).licht;
+    if (id === 'dorf-wirt') {
+      assert.equal(lampen.length, 1);
+      assert.equal(streu.intensity, (1.24 + tag) / 2);
+      assert.equal(lampen[0].intensity / 2 ** lampen[0].decay, 26 * tag / 4);
+    }
     if (i === 2) {
+      assert.equal(streu.intensity, 1.1 + tag);
       const lampe = lampen.find(l => l instanceof THREE.PointLight);
       assert.ok(lampe);
       // E = I / r² bei senkrechtem Einfall. Bei 2 m Abstand liefert der 10-cd-Brenner 2,5 lx.
@@ -114,6 +123,17 @@ for (const [i, id] of orte.entries()) {
   });
 }
 
+test('Ohne Talaufnahme bleibt die vorhandene Textur unverändert', async t => {
+  const hole = globalThis.fetch;
+  t.after(() => { globalThis.fetch = hole; });
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+  const ersatz = new THREE.CanvasTexture();
+  const stand = ersatz.version;
+  await ladeTalaufnahme(ersatz, 0, new AbortController().signal);
+  assert.equal(ersatz.version, stand);
+  ersatz.dispose();
+});
+
 test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entpackten Bilder', async t => {
   // Der echte GLTFLoader liest die lokalen GLBs. Nur Zeichenfläche und Bilddekoder
   // sind Attrappen. Auch ein später fertiges Bild muss genau einmal geschlossen werden.
@@ -125,7 +145,10 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
   }
   const bilder: Probebild[] = [];
   const pfade: string[] = [];
-  const kontext = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  let aufnahmen = 0;
+  const kontext = new Proxy({}, { get: (_, name) => name === 'drawImage'
+    ? (bild: unknown) => { if (bild instanceof Probebild) aufnahmen++; }
+    : () => ({ addColorStop() {} }) });
   function ersetze(name: string, value: unknown) {
     const vorher = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { configurable: true, value });
@@ -136,8 +159,9 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
   }
   ersetze('self', globalThis);
   ersetze('ImageBitmap', Probebild);
-  ersetze('createImageBitmap', async () => {
+  ersetze('createImageBitmap', async (quelle: Blob) => {
     const bild = new Probebild();
+    if (quelle.type === 'image/webp' && quelle.size === 1) bild.width = 16;
     bilder.push(bild);
     return bild;
   });
@@ -149,6 +173,7 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
     if (pfad.startsWith('blob:')) return hole(url);
     assert.match(pfad, /^\/(stuben|material)\//);
     pfade.push(pfad);
+    if (pfad === '/material/dorf-menueausblick.webp') return new Response('x', { headers: { 'Content-Type': 'image/webp' } });
     return new Response(new Uint8Array(readFileSync('public' + pfad)));
   });
   const { richteEin } = await import('../src/world/stubenbild.js');
@@ -157,10 +182,13 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
       const bau = baueStubenbild(id, .39, 0, false);
       const laden = new AbortController();
       let neu = 0;
+      aufnahmen = 0;
       const bereit = richteEin(bau, id, .39, 0, false, laden.signal, () => neu++);
       if (sofort) { laden.abort(); bau.loese(); }
       await bereit;
       const soll = stellplaetze(id).map(([name]) => '/stuben/' + name + '.glb').sort();
+      assert.equal(pfade.includes('/material/dorf-menueausblick.webp'), id !== 'torfstadel');
+      assert.equal(aufnahmen, !sofort && id !== 'torfstadel' ? 1 : 0);
       assert.deepEqual(pfade.splice(0).filter(p => p.endsWith('.glb')).sort(), soll);
       if (sofort) assert.equal(neu, 0);
       else {

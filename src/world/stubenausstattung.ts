@@ -95,7 +95,7 @@ export function rohbau(b: Stubenbau, stadel: boolean, wirt: boolean) {
 function tisch(b: Stubenbau, y: number, z: number, breite: number, tiefe: number, wirt: boolean) {
   for (let i = 0; i < 3; i++) {
     b.kasten(b.holz, 0, y - .034, z + (i - 1) * tiefe / 3, breite, .068, tiefe / 3 - .001, .004,
-      wirt ? [0xa4836a, 0x92745f, 0x997b64][i] : 0xe7d2b2).name = wirt ? 'Tresen' : 'Werkbank';
+      wirt ? [0x80766b, 0x71675f, 0x786f65][i] : 0xe7d2b2).name = wirt ? 'Tresen' : 'Werkbank';
   }
   for (const s of [-1, 1]) {
     b.kasten(b.holz, 0, y - .125, z + s * (tiefe / 2 - .09), breite - .1, .114, .048);
@@ -110,7 +110,7 @@ function tisch(b: Stubenbau, y: number, z: number, breite: number, tiefe: number
       b.teil(fleck, ring, x, y + .0002, t).rotation.x = -Math.PI / 2;
     }
   }
-  const abrieb = stoff(0x916a45, .55);
+  const abrieb = stoff(wirt ? 0x776b59 : 0x916a45, .55);
   for (let i = 0; i < 57; i++) {
     b.kasten(abrieb, b.zufall() * 1.17 - .59, y + .00008, z + (b.zufall() - .5) * (tiefe - .05),
       .004 + .048 * b.zufall(), .00016, .0004 + b.zufall() * .0012).rotation.y = b.zufall() - .5;
