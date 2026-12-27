@@ -4,6 +4,34 @@ shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof und Wohnblock
 
+## Spielrunde 13 · Rasen und Kosten am Dorfplatz
+
+Stand 27.12.2026. Grundlage sind [Flos Zielbild](bilder/zielbild/d1621-dorf.png), die Aufnahmen der Leitung unter `.cache/bilder/dorf/r12/` und ihre Messreihe. „Behoben“ bezeichnet die geprüfte Änderung am Modell oder Material. Der Bildvergleich, die Fahrt über die Stufengrenzen und die Bildzeiten liegen bei der Leitung.
+
+| Punkt | Stand | Ursache und Änderung |
+|---|---|---|
+| 1 · Rasenform | Behoben | Die kurzen Scanpflanzen lagen breit über der Erde und ihre Höhe hing fast nur vom Einzelwurf ab. [Standort und Wuchs](../src/world/dorfwiese.ts) koppeln jetzt Höhe und Dichte über weiches Rauschen auf 0,5, 1,25 und 3 m. Im [Geländetest](../tests/dorfwiese.test.ts) stehen 6.145 Büschel mit je fünf gebogenen Halmen von 6–15 cm, 670 Kräuter und 242 hohe Horste. 47 zusätzliche Kiesel liegen in lichten Stellen. Keine Änderung der begehbaren Oberfläche oder der Spieldeckung. |
+| 2 · Farbe und Licht | Teilweise | Der Scan lieferte den Farbverlauf bis zur Spitze, im Sonnenstreifen fehlte die stehende Blattschicht. Der Bodenton aus Runde 12 bleibt. Die Halme haben dunkle Füße und hellere gelbgrüne Spitzen. Nur direktes Licht erhält den Gegenlichtanteil. Die Feldprobe prüft Wuchs um die Füße und am Hang. Mittelwert und Sonnenrand sind offen. |
+| 3 · Rasenkosten | Teilweise | Die kurze Scanwiese überlagerte Graskarten und nutzte in der Nähe drei Materialproben. [Halmstreifen](../src/scenes/Dorfgras.ts) brauchen je Stufe einen Instanzpuffer ohne Texturen und ohne Schattenwurf. Von 5 bis 7 m übernehmen drei breitere Halme, von 11 bis 14 m die Wiesenringe. Im Kern entfallen die nahen Graskarten und bei voller Hofdeckung doppelte Bodenproben. Die gescannten Kräuter und hohen Horste bleiben eigene Instanzgruppen. Ziel von 1,0 ms offen. |
+| 4 · Weitere Kosten | Teilweise | Das Arbeitslicht ging auch in die Lichtrechnung des Geländes und der Pflanzen ein. Jetzt erhalten es nur Hallenmaterialien innerhalb der Reichweite. Gleichartige Modellteile teilen ein Netz, fünf Dorfpuffer zwei Materialien. Je eine Hülle für 1684 und 1709 liegt auf der Sonnenebene. Die Hallenprobe fand keinen zweiten Werfer. Bauteile unter 15 cm längster Achse, Schollen und Schutt entfallen als einzelne Werfer. Die restlichen 1,7 ms aus Runde 12 sind keiner Ursache sicher zugeordnet. |
+| 5 · Putz, Tor und Sockel | Teilweise | Der Himmelsanteil verschob Unterputz und Blech ins Blaue. Linearer Unterputzton 0,567 / 0,401 / 0,242 und Torfaktoren 1,209 / 0,926 / 0,646 nach Vorgabe. Der Sockel wurde doppelt grün abgetönt. Jetzt liegt die Algenmaske nur in den unteren 15 cm ab Gelände. Die Ziegel wiederholten sich im Scan. Schnitt, Höhe, Farbe und Normalen verwenden gemeinsam einen gedrehten und gespiegelten verputzten Ausschnitt. Freies Mauerwerk bleibt an je einer Schadstelle von Halle und Block. Sockelhelligkeit und mögliche Spiegelmuster prüfen. |
+| 6 · Fenster | Behoben | Dunkles Außenprofil und schwach deckende Leisten in der Laibung. Blendrahmen, Flügel und Glasleisten erhalten denselben [cremefarbenen Anstrich](../tests/musterlicht.test.ts) mit 91 % Deckkraft. Glas und Laibungstiefe bleiben erhalten. |
+
+**Setzungen und Grenzen.** Das 15-cm-Raster, 8 mm Blattbreite und die Biegung der Streifen sind Näherungen für Büschel. Die Wurzel steckt 2 mm im Gelände. Die Windlast wirkt wie bisher mit einem seitlichen Versatz von maximal 0,352/m mal dem Quadrat der Höhe. Die Fernstufe fasst Blattflächen zusammen. Unter voller Grasdeckung genügen vier Schichten über 25 mm Bodenrelief mit drei Halbierungen. Das begrenzt das letzte Suchintervall auf 0,79 mm. Die Werkbankleuchte behält 3,8 cd, eine Reichweite von 1,78 m und die Entfernungsdämpfung von Three. Für die günstigere lokale Rechnung entfällt ihr Streulicht auf hallenfremden Objekten bis 28,4 cm vor der Torwand. Zementton, Feuchte und Cremelack sind Setzungen. Die Scans bleiben unverändert.
+
+**Vergleich am M1.** Die Leitung meldete für Runde 12 bei 1536 × 864 ohne Dorf 10,7 ms, mit Dorf 15,8 ms und p95 16,7 ms. Ohne Gras waren es 13,8 ms, ohne Putzparallaxe 15,6 ms, ohne Ranken 15,5 ms, ohne Dach 15,6 ms und ohne Block 15,4 ms. Die Differenzen der Einzelproben können sich überschneiden. Für Runde 13 gelten insgesamt höchstens 13,7 ms Median, p95 bis 20 ms und maximal 3 Mio. Dreiecke.
+
+Am [gleichen Ort](#im-spiel-prüfen) die fünf [bisherigen Gegenläufe](#gegenläufe-für-die-leitung) und zwei weitere einzeln aufrufen. `&dorfmess=halle` belässt 1684 in der Fernfassung. `&dorfmess=kleinteile` lässt die fünf Zubehörpuffer sowie Holzstoß, Tonne, Beet, Kies am Haus, Kisten und Werkzeuge weg. Dachpfannen, gesonderter Wohnblock und Wiese bleiben aktiv. Beide Angaben brauchen `dorfheute=1`.
+
+Die Nahstufe der Hofwiese enthält vor Sichtauswahl 95.916 Dreiecke einschließlich Streu, die leichte 53.425 ohne Streu. Die [Hallenprobe](../tests/musterhaus.test.ts) zählt mit Schattenhülle nah, mittel und weit 246.457 / 145.390 / 119.274 Dreiecke in 49 / 30 / 27 Netzen gegenüber 56 / 32 / 29 Netzen in Runde 12. Zeichenaufrufe und Dreiecke des gesamten Bildes bleiben ungemessen.
+
+**Geänderte Dateien in Runde 13**
+
+- `content/dorfheute.json`, `src/data/schema.ts` und `src/_INDEX.md`.
+- Unter `src/scenes/` die Dateien `Bergwiese.tsx`, `Blockputz.ts`, `Dorfblock.ts`, `Dorfgras.ts`, `Dorfpfannen.ts`, `Dorfteile.tsx`, `Musterbau.ts`, `Musterhalle.tsx`, `Musterhaus.ts`, `Musterstufen.ts`, `Musterwand.ts`, `Musterwerkstatt.ts`, `Putzrelief.ts`, `RegionsSzene.tsx` und `sichtweiten.ts`.
+- Unter `src/world/` die Dateien `bodenmaterial.ts`, `bodenpom.ts`, `dorfheute.ts`, `dorfwiese.ts` und `putzbruch.ts`.
+- Unter `tests/` das Register und die Testdateien zu dorfboden, dorfheute, dorfmuster, dorfwiese, musterhaus und musterlicht. Unter `docs/` dieser Bericht und die gemeinsame Ledgerzeile D1635 in `_INDEX.md`.
+
 ## Spielrunde 12 · Putz, Gras und fünf Gegenläufe
 
 Stand 27.12.2026. Grundlage sind [Flos Zielbild](bilder/zielbild/d1621-dorf.png), die Aufnahmen unter `.cache/bilder/dorf/r11/` und die Messwerte der Leitung. „Behoben“ gilt für den geprüften Code und die Geometrie. Die Leitung prüft Bildwirkung, Bewegung und Kosten am [gleichen Ort](#im-spiel-prüfen).

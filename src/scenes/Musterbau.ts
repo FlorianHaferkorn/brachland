@@ -283,6 +283,81 @@ export function getroffenerTeil(treffer:THREE.Intersection) {
   return bereiche?.find(b=>treffer.faceIndex!<b.bis)?.name ?? treffer.object.name;
 }
 
+/** Nur die GLB-Nahmodelle, nach der Aufmaßnahme für die anderen Stufen.
+ * Rohrstücke und Kisten mit demselben Material gemeinsam einreichen.
+ * Das erste Netz bleibt in seiner Gruppe, damit die Stufenwahl weiter greift. */
+export function buendleScans(scans:THREE.Group[]) {
+  const gruppen=new Map<THREE.Material,THREE.Mesh[]>();
+  for(const g of scans) g.traverse(o=>{
+    if(!(o instanceof THREE.Mesh) || Array.isArray(o.material) || o.material.transparent) return;
+    if(!gruppen.has(o.material)) gruppen.set(o.material,[]);
+    gruppen.get(o.material)!.push(o);
+  });
+  for(const liste of gruppen.values()) {
+    if(liste.length<2) continue;
+    const [ziel,...rest]=liste, lokal=ziel.matrixWorld.clone().invert();
+    const geo=mergeGeometries([ziel.geometry,...rest.map(o=>o.geometry.clone().applyMatrix4(
+      new THREE.Matrix4().multiplyMatrices(lokal,o.matrixWorld)))]);
+    if(!geo) continue;
+    let bis=0;
+    ziel.userData.bereiche=liste.map(o=>{
+      bis+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
+      return {bis,name:o.name};
+    });
+    ziel.geometry=geo;
+    for(const o of rest) o.removeFromParent();
+  }
+}
+
+/** Fest montierte Lampe. Der Durchgang ins Innere ist gesperrt, die
+ * wenigen Zentimeter Streulicht vor dem Tor auf Fremdobjekten entfallen.
+ * Dämpfung in Metern und BRDF bleiben die von Three. Eine globale
+ * PointLight würde auch für jedes Grasfragment im Tal ausgewertet. */
+export function begrenzeArbeitslicht(haus:THREE.Group) {
+  const licht=haus.getObjectByName('Arbeitslicht');
+  if(!(licht instanceof THREE.PointLight)) throw Error('Arbeitslicht fehlt');
+  haus.updateMatrixWorld(true);
+  const ort=licht.getWorldPosition(new THREE.Vector3()), staerke=licht.color.clone().multiplyScalar(licht.intensity);
+  const empfaenger=new Set<THREE.MeshStandardMaterial>(), box=new THREE.Box3();
+  // Im Achsensystem des Hauses prüfen. Die Welthülle einer gedrehten
+  // Fassade schlösse fälschlich auch die Werkbank mit ein.
+  const lokal=haus.matrixWorld.clone().invert(), lage=new THREE.Matrix4();
+  const lampe=ort.clone().applyMatrix4(lokal);
+  haus.traverse(o=>{
+    if(!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial)) return;
+    const form=o instanceof THREE.InstancedMesh ? o : o.geometry;
+    if(!form.boundingBox) form.computeBoundingBox();
+    box.copy(form.boundingBox!).applyMatrix4(lage.multiplyMatrices(lokal,o.matrixWorld));
+    if(box.distanceToPoint(lampe)<=licht.distance) empfaenger.add(o.material);
+  });
+  // Das Modell behält die Leuchte als Quelle, die Szene zählt sie in
+  // keinem Kamerapass ein zweites Mal. So ändert der Stufenwechsel am
+  // Tor auch die Anzahl der Lichtquellen in den übrigen Shadern nicht.
+  licht.layers.disableAll();
+  for(const m of empfaenger) {
+    const vorher=m.onBeforeCompile, schluessel=m.customProgramCacheKey();
+    m.customProgramCacheKey=()=>schluessel+'-werklicht';
+    m.onBeforeCompile=(sh,r)=>{
+      vorher.call(m,sh,r);
+      sh.uniforms.uWerkOrt={value:ort};
+      sh.uniforms.uWerkCd={value:staerke};
+      sh.uniforms.uWerkRadius={value:licht.distance};
+      sh.fragmentShader='uniform vec3 uWerkOrt, uWerkCd; uniform float uWerkRadius;\n'+
+        sh.fragmentShader.replace('#include <lights_fragment_begin>',`
+          #include <lights_fragment_begin>
+          vec3 zurLampe=(viewMatrix*vec4(uWerkOrt,1.)).xyz-geometryPosition;
+          float wegM=length(zurLampe);
+          if(wegM<uWerkRadius) {
+            directLight.direction=normalize(zurLampe);
+            directLight.color=uWerkCd*getDistanceAttenuation(wegM,uWerkRadius,2.);
+            directLight.visible=true;
+            RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+          }
+        `);
+    };
+  }
+}
+
 export function montiere({b,teile}:ReturnType<typeof werkzeug>) {
   const serien=new Map<string,Eintrag[]>(), zuschnitte=new Map<string,Eintrag[]>();
   function sammeln(m:Map<string,Eintrag[]>,key:string,t:Eintrag) {
@@ -299,7 +374,9 @@ export function montiere({b,teile}:ReturnType<typeof werkzeug>) {
   for(const t of teile) sammeln(serien,t.geo.uuid+oberflaeche(t)+t.mat.vertexColors,t);
   for(const liste of serien.values()){
     const {geo,mat,name}=liste[0];
-    if(liste.length<64 && !liste[0].kachel) {
+    // Kleinere Serien ohne Karte gehen mit den Zuschnitten desselben
+    // Materials in ein Netz. Ab 100 Wiederholungen immer instanzieren.
+    if(liste.length<(mat.map?64:100) && !liste[0].kachel) {
       for(const t of liste) sammeln(zuschnitte,oberflaeche(t),t);
       continue;
     }

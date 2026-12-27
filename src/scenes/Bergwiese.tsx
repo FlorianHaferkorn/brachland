@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GRASFLUSS_AN, ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
 import { bestandsanteil, WIESE_NAH, WIESE_WEIT, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
-import { DORFWIESE, WIESENNETZE, hofnarbe, scanwiese, NARBENARTEN } from '../world/dorfwiese.js';
+import { DORFWIESE, WIESENNETZE, hofnarbe, narbenstreu, scanwiese, NARBENARTEN } from '../world/dorfwiese.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { BEWEGUNG } from '../spieler/tempo.js';
 import type { Grasbestand } from '../spiel/schleichen.js';
@@ -36,7 +36,7 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
     const bestand = hofnarbe(ort), material = wiesenmaterial(bau.zeit,false,true);
     const gruppe = new THREE.Group(), matrix = new THREE.Matrix4(), skala = new THREE.Vector3();
     const netze = NARBENARTEN.map((art,i) => {
-      const zellen = bestand.filter(p=>p.art===art);
+      const zellen = narbenstreu(bestand,art);
       const n = new THREE.InstancedMesh(wiesennetz(art,1635+i,false),material,zellen.length);
       n.name = art;
       n.receiveShadow = true;

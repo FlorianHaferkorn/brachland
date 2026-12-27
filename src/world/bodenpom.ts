@@ -115,7 +115,10 @@ ${DORFBODEN_AN ? `    // Der Hofscan endet bei 8 m. Am weichen Außenrand auf de
       // Ganzer Weg in Weltmetern (x, z), wenn der Strahl die volle Tiefe erreicht.
       vec2 pomWeg = -pomBlick.xz / max(pomBlick.y, 0.06) * pomSumme * pomGewicht;
       float pomLagen = mix(${f(BODEN_POM.schritteMax)}, ${f(BODEN_POM.schritteMin)}, clamp(pomBlick.y, 0.0, 1.0));
-      float pomLage = 1.0 / pomLagen;
+${DORFBODEN_AN ? `      // Unter den Halmen genügen vier Schichten über 25 mm.
+      // Drei Halbierungen belassen höchstens 0,79 mm Höhenspanne.
+      pomLagen = mix(pomLagen,4.,dorfMaske*pomAnteil.x);
+` : ''}      float pomLage = 1.0 / pomLagen;
       vec2 o = vec2(0.0); float l = 0.0;
       float h = 1.0 - bodenPomHoehe(uvWiese, uvWald, uvSchutt, vec2(0.0), pomZweit, pomAnteil, pomDxW, pomDyW, pomDxL, pomDyL);
       for (int i = 0; i < ${BODEN_POM.schritteMax}; i++) {

@@ -213,6 +213,11 @@ try {
   assert.equal(ansicht.gruppe.children.length,5);
   const [wand,laub]=ansicht.gruppe.children;
   assert.ok(wand instanceof Mesh && laub instanceof Mesh);
+  const huelle=wand.getObjectByName('Schatten 1709');
+  assert.ok(huelle instanceof Mesh && !wand.castShadow && huelle.castShadow);
+  assert.ok(!huelle.layers.isEnabled(0) && huelle.layers.isEnabled(1));
+  assert.equal(huelle.geometry.attributes.position.count*3,haut.position.length+haut.laibungen!.position.length,
+    'Sonnenpass ohne Schollen und Schutt');
   assert.ok(laub instanceof InstancedMesh && laub.count===blaetter.length);
   const lage=new Matrix4(), punkt=new Vector3();
   let bueschel=0;
@@ -408,6 +413,11 @@ for(const i of [1057,1103,509,1871]) {
   const vorne=bauteile(696.3,-670),rechts=bauteile(708,-670),hinten=bauteile(696.3,-630);
   const q={stand:0,je:new Map<string,Dorfgruppe[]>([['hofbirke',[vorne,rechts,hinten]]])};
   const s=dorfsatz(m=>m);
+  assert.equal(new Set(s.alle.slice(0,5).map(n=>n.material)).size,2,'Massiv und Blatt');
+  const ohne=dorfsatz(m=>m,true);
+  ohne.aktualisiere(q,kamera,0);
+  assert.ok(ohne.alle.slice(0,5).every(n=>!n.visible && n.count===0));
+  ohne.freigeben();
   const netz=s.alle.find(n=>n.geometry.type==='BoxGeometry')!;
   s.aktualisiere(q,kamera,0);
   const m=netz.instanceMatrix, farbe=netz.instanceColor!;

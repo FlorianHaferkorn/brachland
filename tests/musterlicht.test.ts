@@ -1,7 +1,7 @@
 /** D1635 · CPU-Probe der Halle. Tatsächliche WebP-Kanäle, keine GPU- oder Bildmessung. */
-import { KALK_M, ALT_M, mischung } from '../src/world/putzbruch.js';
+import { KALK_M, ALT_M, mischung, kalkUV } from '../src/world/putzbruch.js';
 import { POM } from '../src/world/hauspom.js';
-import { kalkTon, unterputzTon, putzrelief, putzSuche } from '../src/scenes/Putzrelief.js';
+import { kalkTon, kalkWert, unterputzTon, putzrelief, putzSuche } from '../src/scenes/Putzrelief.js';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import * as T from 'three';
@@ -9,7 +9,7 @@ import { agxMitLook } from '../src/scenes/tonwert.js';
 import dorf from '../content/dorfheute.json';
 import { musterprobe } from '../tools/musterprobe.js';
 
-const {teile,haus}=await musterprobe();
+const {teile,haus,b}=await musterprobe();
 const material=(name:string)=>teile.find(t=>t.name===name)!.mat;
 const linear=Array.from({length:256},(_,i)=>new T.Color(i/255,0,0).convertSRGBToLinear().r);
 const hell=(a:number[])=>.2126*a[0]+.7152*a[1]+.0722*a[2];
@@ -36,6 +36,7 @@ async function wandprobe() {
   assert.equal(mat.metalness,0);
   assert.ok(shader.fragmentShader.includes('roughnessFactor=relief.b') && shader.fragmentShader.includes('mix(1.,relief.g'));
   assert.ok(shader.fragmentShader.includes('anstrich*vec3('+kalkTon.join(',')+')'));
+  assert.ok(shader.fragmentShader.includes('smoothstep(.0,.15,vPutz.w)'));
   assert.ok(shader.fragmentShader.includes('smoothstep(5.,8.,abstandPutz)'));
   assert.ok(shader.fragmentShader.includes('smoothstep(3.5,5.,abstandPutz)'));
   const ohne={...T.ShaderLib.standard,uniforms:{}} as Parameters<typeof mat.onBeforeCompile>[0];
@@ -55,13 +56,14 @@ async function wandprobe() {
     const {x,y,z}=punkt.barycoord;
     const pixel=(v:number)=>Math.floor(512*(v-Math.floor(v)));
     const {x:u,y:v}=punkt.point;
-    const k=3*(pixel(u/KALK_M)+512*pixel(1-v/KALK_M));
+    const [s,t]=kalkUV(u,v);
+    const k=3*(pixel(s)+512*pixel(1-t));
     const l=3*(pixel(u/ALT_M+.37)+512*pixel(1-v/ALT_M-.61));
     const f=mischung(u,v);
     const ao=1+dorf.muster.verdeckung.putz*(((1-f)*hvr[k+1]+f*hvrAlt[l+1])/255-1);
     for(let kanal=0;kanal<3;kanal++){
       const wert=(i:number)=>geo.attributes.color.getComponent(i,kanal);
-      const farbe=kalkTon[kanal]*mat.color.toArray()[kanal]*((1-f)*linear[bild[k+kanal]]+f*linear[alt[l+kanal]])*(x*wert(a)+y*wert(b)+z*wert(c));
+      const farbe=kalkTon[kanal]*mat.color.toArray()[kanal]*((1-f)*kalkWert*linear[bild[k+kanal]]+f*linear[alt[l+kanal]])*(x*wert(a)+y*wert(b)+z*wert(c));
       albedo[kanal]+=farbe;
       diffus[kanal]+=farbe*ao;
     }
@@ -113,7 +115,19 @@ const grau=dekodiere([121,122,123.5]), ziel=dekodiere([123.5,109,92]);
 const warm=grau.map((v,i)=>v*kalkTon[i]);
 assert.ok(Math.abs(hell(warm)-hell(grau))<1e-6);
 for(let i=0;i<3;i++) assert.ok(Math.abs(warm[i]/hell(warm)-ziel[i]/hell(ziel))<1e-5);
-assert.ok(unterputzTon[0]>unterputzTon[1] && unterputzTon[1]>unterputzTon[2]);
+assert.deepEqual(unterputzTon,[.567,.401,.242]);
+// Rechnerischer Vergleich mit den Stichproben der Leitung aus Runde 12.
+// Rundungstoleranz von 1 % im linearen Raum, keine Bildvorhersage.
+const sandAlt=dekodiere([85,86,89]), sandZiel=dekodiere([85,75,63]);
+const sandFaktor=unterputzTon.map((f,k)=>f/[.568,.526,.49][k]);
+const sandAbgleich=sandAlt.map((v,k)=>v*sandFaktor[k]/sandZiel[k]);
+assert.ok(sandAbgleich.every(q=>Math.abs(q-1)<.01));
+// Weder Oberputz noch sandige Unterlage enthalten die Ziegelflecken
+// außerhalb des intakten Scanfensters. Negative Wandmeter mitprüfen.
+for(let x=-32;x<32;x+=.083) for(let y=-.35;y<7;y+=.17) {
+  const [u,v]=kalkUV(x,y);
+  assert.ok(1024*u>=64 && 1024*u<=672 && 1024*(1-v)>=216 && 1024*(1-v)<=384);
+}
 for(const kachel of [-3,-1,0,2]) {
   const anteil=(spalte:number)=>mischung((kachel+spalte/1024-.37)*ALT_M,1.3);
   for(let spalte=645;spalte<=775;spalte++) assert.equal(anteil(spalte),0);
@@ -174,13 +188,36 @@ for(const [name,minimum] of Object.entries({Torlamellen:.32,Spritzwasser:.2,Bruc
     for(const teil of teile.filter(t=>t.name===name)) {
       const {putz,color}=teil.geo.attributes;
       for(let j=0;j<putz.count;j++) if(putz.getZ(j)===2) {
-        const rgb=unterputzTon.map((f,k)=>f*color.getComponent(j,k));
+        // Auch mit dem Ecklicht maximal 17 % Restfarbstich
+        // bezogen auf das wärmere Ziel der Leitung.
+        const rgb=sandAbgleich.map((f,k)=>f*color.getComponent(j,k));
         assert.ok(Math.max(...rgb)<grenze*Math.min(...rgb),'Farbstich am Unterputz');
       }
     }
   }
 }
 
+// Oberes lackiertes Feld ohne Rost und mit ebener Sicke. Der
+// gleiche Lackfaktor muss alle drei Korrekturen multiplizieren.
+const blech=teile.find(t=>t.name==='Torlamellen')!.geo.attributes;
+const torAlt=dekodiere([73,77,82]), torZiel=dekodiere([80,74,66]);
+const torFaktor=[1.209,.926,.646];
+assert.ok(torAlt.every((v,k)=>Math.abs(v*torFaktor[k]/torZiel[k]-1)<.01));
+let rein=0;
+for(let i=0;i<blech.position.count;i++) {
+  if(Math.abs(blech.position.getX(i))>1 || blech.position.getY(i)<2.2) continue;
+  const lack=torFaktor.map((k,j)=>blech.color.getComponent(i,j)/k);
+  assert.ok(Math.min(...lack)>.96 && Math.max(...lack)-Math.min(...lack)<1e-6);
+  rein++;
+}
+assert.ok(rein>0);
+for(const name of ['Blendrahmen','Querprofil','Flügel','Flügelriegel','Kämpfer','Glasleiste']) {
+  const m=material(name);
+  const lack={...T.ShaderLib.standard};
+  m.onBeforeCompile(lack as Parameters<typeof m.onBeforeCompile>[0],{} as T.WebGLRenderer);
+  assert.ok(lack.fragmentShader.includes('mix(holz, vec3(.94,.92,.87), 0.910)'));
+  assert.ok(m.color.r>m.color.g && m.color.g>m.color.b && m.color.b>.6 && m.emissive.getHex()===0);
+}
 // Die Wetterseite hat unten geringere Rückstrahlung als am trockenen Absatz.
 const sockel=teile.find(t=>t.name==='Spritzwasser')!.geo.attributes;
 const band=(y:number)=>{
@@ -192,6 +229,13 @@ const band=(y:number)=>{
   return summe/anzahl;
 };
 assert.ok(band(.521)>.75 && band(.05)<band(.521));
+for(let i=0;i<sockel.position.count;i++) {
+  const p=sockel.position;
+  const hoehe=p.getY(i)-b.boden(p.getX(i),p.getZ(i));
+  assert.ok(Math.abs(sockel.putz.getW(i)-hoehe)<1e-5);
+  assert.equal(sockel.color.getX(i),sockel.color.getY(i));
+  assert.equal(sockel.color.getY(i),sockel.color.getZ(i));
+}
 const glas=material('Glasscheibe');
 assert.ok(glas.alphaMap && glas.transparent && !glas.depthWrite && glas.emissive.getHex()===0);
 const shader={...T.ShaderLib.standard};

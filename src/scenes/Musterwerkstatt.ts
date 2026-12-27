@@ -35,7 +35,9 @@ function rolltor(b:Musterbau) {
       const naesse=(1-.59*v)*(.64+.3*Math.sin(7*x+1.68*i));
       const rost=naesse*((rand>1.14 ? .35 : 0)+(rand===1.18 ? .48 : 0)+(h<.13 ? .17 : 0));
       const lack=.97-.07*knick-.09*kante-.14*(1-v)**6;
-      farbe.push(lack*(1-.12*rost),lack*(1-.75*rost),lack*(1-rost));
+      // Linearer Ausgleich für Himmelslicht auf dem Blech, ort-0
+      // Runde 12 (Leitung). Rost und Beule modulieren den Lack weiter.
+      farbe.push(1.209*lack*(1-.12*rost),.926*lack*(1-.75*rost),.646*lack*(1-rost));
     }
     for(let k=0;k<profil.length-1;k++) {
       const start=anfang+k*n;

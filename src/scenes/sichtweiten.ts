@@ -12,6 +12,9 @@
  */
 export const TERRAIN_SICHT = 500;
 
+/** Nur die Sonnenkamera sieht die grobe Ersatzgeometrie (three r187, WebGLShadowMap). */
+export const SCHATTENHUELLEN_EBENE = 1;
+
 /** Erst ab dieser Bewegung wird die LOD-Zuordnung neu bestimmt. */
 export const NEUAUFBAU_AB = 32;
 

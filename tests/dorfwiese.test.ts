@@ -9,7 +9,7 @@ import dorf from '../content/dorfheute.json';
 const welt = await ladeSpielwelt('oental', 'dorfheute=1');
 const { feld, boden } = welt;
 const { DORFWIESE, blockpflanzen, blockanteil, WIESENNETZE, dorfwiesenAnteil, dorfhalm, dorfsaum } = await import('../src/world/dorfwiese.js');
-const { hofnarbe, NARBENARTEN, torwegrand, scanwiese, SCANARTEN, KRAEUTER } = await import('../src/world/dorfwiese.js');
+const { hofnarbe, narbenstreu, NARBENARTEN, torwegrand, scanwiese, rasenwuchs, SCANARTEN, KRAEUTER } = await import('../src/world/dorfwiese.js');
 const { sammleWiese, WINDRICHTUNG } = await import('../src/world/bergwiese.js');
 const { wiesennetz } = await import('../src/world/bergwiesenbau.js');
 const { baueGrasteppich } = await import('../src/world/grasteppich.js');
@@ -133,7 +133,15 @@ let dreiecke=0;
 for (const [i,art] of NARBENARTEN.entries()) {
   const netz=wiesennetz(art,1635+i,false), gruppe=narbe.filter(p=>p.art===art);
   assert.ok(gruppe.length>0,art);
-  dreiecke+=gruppe.length*netz.index!.count/3;
+  const streu=narbenstreu(narbe,art);
+  dreiecke+=streu.length*netz.index!.count/3;
+  const kies=streu.slice(gruppe.length);
+  if(art==='kies') assert.ok(kies.length>0);
+  else assert.equal(kies.length,0);
+  for(const p of kies) {
+    assert.ok(rasenwuchs(p.x,p.z).dichte<.15 && torwegrand(p.x,p.z)>dorf.muster.wiese.saumbreiteM);
+    assert.ok(!ort.belegt(p.x,p.z) && p.y===ort.hoehe(p.x,p.z) && p.mass<=.65);
+  }
   for (const {x,y,z} of gruppe) {
     assert.ok(!ort.belegt(x,z) && ort.wandabstand(x,z)>.15 && torwegrand(x,z)>0);
     assert.equal(y,ort.hoehe(x,z));
@@ -152,7 +160,7 @@ const pflanzen=scanwiese(ort,narbe);
 assert.deepEqual(pflanzen,scanwiese(ort));
 const {wechselM,auslaufM}=dorf.muster.wiese.scan;
 assert.ok(wechselM[0]<wechselM[1] && wechselM[1]<=auslaufM[0] && auslaufM[0]<auslaufM[1]);
-assert.equal(auslaufM[1],12,'Ab 12 m tragen die vorhandenen Wiesenringe den Bestand');
+assert.equal(auslaufM[1],14,'Ab 14 m tragen die vorhandenen Wiesenringe den Bestand');
 const {baueScanwiese}=await import('../src/scenes/Dorfgras.js');
 const glb=await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('public/material/dorf11/wiese.glb')).buffer,'');
 const wiese=baueScanwiese(pflanzen,glb.scene,[new T.Texture(),new T.Texture(),new T.Texture()],{value:0});
@@ -163,17 +171,27 @@ for(const p of pflanzen) {
   assert.equal(p.y,ort.hoehe(p.x,p.z));
   assert.ok(p.mass>=.7 && p.mass<=1.3);
 }
-for (const art of SCANARTEN) {
+assert.equal(wiese.gruppe.getObjectByName('bermuda'),undefined,'Keine flachen Bermuda-Netze in der kurzen Narbe');
+for (const art of ['halm',...SCANARTEN.filter(a=>a!=='bermuda')] as const) {
+  const rasen=art==='halm';
   const zellen=pflanzen.filter(p=>p.art===art).sort((a,b)=>Math.floor(a.x)-Math.floor(b.x) || a.z-b.z);
   assert.ok(zellen.length>0);
   let voll=0;
   for (const fern of [false,true]) {
-    const n=wiese.gruppe.getObjectByName(art+(fern?'Fern':'')) as T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial>;
+    const n=wiese.gruppe.getObjectByName(art+(fern?'Fern':'')) as T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial|T.MeshLambertMaterial>;
     assert.equal(n.count,zellen.length);
-    assert.ok(n.receiveShadow && !n.castShadow && !n.material.transparent && n.material.alphaTest>0 && n.material.alphaToCoverage);
+    assert.ok(n.receiveShadow && !n.castShadow && !n.material.transparent);
+    if(rasen) {
+      assert.ok(n.material instanceof T.MeshLambertMaterial);
+      assert.equal(n.material.map,null);
+      assert.equal(n.material.alphaTest,0);
+      assert.equal(n.geometry.index!.count/3,fern ? 6 : 10);
+    } else {
+      assert.ok(n.material instanceof T.MeshStandardMaterial && n.material.alphaTest>0 && n.material.alphaToCoverage);
+      assert.equal(!!n.material.roughnessMap,!fern);
+    }
     assert.equal(n.material.aoMap,null,'Keine zweite ARM-Probe');
-    assert.equal(!!n.material.roughnessMap,!fern);
-    assert.equal(!!n.material.normalMap,!fern);
+    assert.equal(!!n.material.normalMap,!fern && !rasen);
     const stufe=n.count*n.geometry.index!.count/3;
     if(fern) { assert.ok(stufe<voll); leicht+=stufe; } else { voll=stufe; dreiecke+=voll; }
     const p=n.geometry.attributes.position;
@@ -191,16 +209,41 @@ for (const art of SCANARTEN) {
         h=Math.max(h,v.y-grund);
         r=Math.max(r,Math.hypot(v.x-zelle.x,v.z-zelle.z));
       }
-      const kraut=KRAEUTER.some(k=>k===art);
-      if(!fern && !kraut && !zelle.hoch) halme.push({x:zelle.x,z:zelle.z,r});
-      const [ab,bis]=zelle.hoch?[.16,.30]:kraut?[.02,.13]:[.05,.12];
-      assert.ok(h>=ab && h<=bis,art+' '+h);
+      if(rasen) {
+        if(!fern) halme.push({x:zelle.x,z:zelle.z,r});
+        for(let i=0;i<p.count;i+=4) {
+          const fuss=new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(m);
+          assert.ok(fuss.y<=grund && grund-fuss.y<.003);
+          const spitze=v.fromBufferAttribute(p,i+3).applyMatrix4(m);
+          assert.ok(spitze.y-grund>=.06 && spitze.y-grund<=.15001,'Höhe jeder Blattspitze in m');
+          const a=new T.Vector3().fromBufferAttribute(p,i+1).applyMatrix4(m);
+          const b=new T.Vector3().fromBufferAttribute(p,i+2).applyMatrix4(m);
+          const breite=a.distanceTo(b);
+          assert.ok(breite>=(fern?.011:.007) && breite<(fern?.015:.009));
+          const mitte=a.lerp(b,.5);
+          assert.ok(mitte.y>fuss.y && mitte.y<spitze.y);
+          assert.ok(Math.hypot(mitte.x-fuss.x,mitte.z-fuss.z)<.3*Math.hypot(spitze.x-fuss.x,spitze.z-fuss.z));
+        }
+      } else {
+        const [ab,bis]=zelle.hoch?[.16,.30]:[.02,.13];
+        assert.ok(h>=ab && h<=bis,art+' '+h);
+      }
     }
-    const shader={...T.ShaderLib.standard,uniforms:{}};
+    const shader={...(rasen?T.ShaderLib.lambert:T.ShaderLib.standard),uniforms:{}};
     n.material.onBeforeCompile(shader as never,{} as T.WebGLRenderer);
     assert.ok(shader.vertexShader.includes('wind') && shader.fragmentShader.includes('fernanteil'));
     assert.ok(shader.vertexShader.includes('vWeite >= '+(fern?auslaufM[1]:wechselM[1]).toFixed(3)));
-    assert.equal(shader.fragmentShader.includes('texelRoughness.r'),!fern);
+    assert.equal(shader.fragmentShader.includes('texelRoughness.r'),!fern && !rasen);
+    if(rasen) {
+      assert.ok(shader.fragmentShader.includes('normal *= faceDirection') && shader.fragmentShader.includes('gegen*gegen*vSpitze'));
+      const {color,normal}=n.geometry.attributes;
+      for(let i=0;i<p.count;i+=4) {
+        assert.ok(color.getY(i)<color.getY(i+1) && color.getY(i+1)<color.getY(i+3));
+        assert.ok(color.getY(i+3)>color.getX(i+3) && color.getX(i+3)>color.getZ(i+3));
+        for(let j=i;j<i+4;j++) assert.ok(normal.getY(j)>0);
+      }
+      continue;
+    }
     assert.ok(shader.fragmentShader.includes('normal *= faceDirection') && shader.fragmentShader.includes('min(0.,dot(normal,oben))'));
     // Nach der Hüllenkorrektur bekommen beide Seiten Licht vom Himmel.
     // Auch nach der Skalierung darf keine Normale abwärts zeigen.
@@ -217,6 +260,22 @@ for (const art of SCANARTEN) {
     }
   }
 }
+// Trittspur und Haus bleiben frei. Am Hang und direkt um die Füße
+// müssen auch hohe, stehende Blätter über dem Blattfilz liegen.
+const rasen=pflanzen.filter(p=>p.art==='halm');
+for(const [x,z] of [[696.3,-656.8],[696,-662],[693,-663],[699,-661]]) {
+  const umkreis=rasen.filter(p=>(p.x-x)**2+(p.z-z)**2<.55**2);
+  assert.ok(umkreis.length>10 && umkreis.some(p=>p.hoehe>.10),'Besatz in 55 cm Umkreis bei '+[x,z]);
+}
+assert.ok(rasen.some(p=>p.hoehe>.145) && rasen.some(p=>p.hoehe<.08));
+let nah=0,weit=0;
+for(const {x,z} of rasen) {
+  const a=rasenwuchs(x,z);
+  assert.ok(a.dichte>0 && a.dichte<=1);
+  nah+=Math.abs(a.hoehe-rasenwuchs(x+.1,z).hoehe);
+  weit+=Math.abs(a.hoehe-rasenwuchs(x+1.5,z).hoehe);
+}
+assert.ok(weit>3*nah,'Benachbarte Büschel teilen den Wuchszug');
 // Überlappung der Wuchshüllen, ohne die zusätzlichen Grüngräser der beiden Kartenringe.
 const kern=halme.filter(p=>dorfwiesenAnteil(p.x,p.z)===1 && ort.wandabstand(p.x,p.z)>2);
 const kontakt=kern.filter(p=>halme.some(q=>q!==p && (p.x-q.x)**2+(p.z-q.z)**2 < (p.r+q.r)**2));
@@ -228,7 +287,7 @@ for(const art of KRAEUTER) {
   assert.ok(gruppe.length>=10);
   assert.ok(gruppe.filter(p=>gruppe.some(q=>q!==p && (p.x-q.x)**2+(p.z-q.z)**2<.6**2)).length>.6*gruppe.length);
 }
-console.log('Scans einschließlich Streu',dreiecke,'vereinfacht ohne Streu',leicht,'Standorte',pflanzen.length);
+console.log('Halme und Scans einschließlich Streu',dreiecke,'vereinfacht ohne Streu',leicht,'Standorte',pflanzen.length);
 assert.ok(dreiecke<=100_000,'Zusatznetze vor Sichtauswahl');
 const kamera=new T.PerspectiveCamera(54,1.5,.1,150);
 kamera.position.set(696,63,-652);
@@ -243,7 +302,7 @@ kamera.position.z+=15;
 kamera.updateMatrixWorld();
 wiese.sichte(kamera);
 assert.ok(wiese.gruppe.visible && wiese.gruppe.children.every(o=>!o.visible));
-// Der alte Testort bei +23 m liegt jetzt bereits jenseits der gesamten Gruppe.
+// Der Testort bei +23 m liegt jenseits der gesamten Gruppe.
 kamera.position.z+=8;
 kamera.updateMatrixWorld();
 wiese.sichte(kamera);
@@ -280,6 +339,8 @@ assert.ok(shader.fragmentShader.includes('reflectedLight.indirectDiffuse *= mix(
 assert.ok(shader.fragmentShader.includes("streiflicht * vDorfwiese"));
 assert.ok(shader.vertexShader.includes('lager = werkstatt * smoothstep'));
 assert.ok(shader.vertexShader.includes('k == 3. && h5 < werkstatt') && shader.vertexShader.includes('narbeHof'));
+assert.ok(shader.vertexShader.includes('smoothstep(11.00,14.00, hofDistanz)') &&
+  shader.vertexShader.includes('if (frei <= 0.) { gl_Position'),'Keine zweite Grasschicht im Nahbereich');
 assert.ok(shader.fragmentShader.includes('reflectedLight.directDiffuse *= 1. + vec3(.45, .29, .08) * streiflicht * vHofstroh'));
 let kniehoch = 0, niedrig = 0, stroh = 0, frisch = 0;
 for (let x = 690.5; x < 701; x++) for (let z = -663.5; z < -656; z++) {

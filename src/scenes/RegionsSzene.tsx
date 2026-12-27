@@ -290,7 +290,7 @@ const KEINE_CLIPS: THREE.AnimationClip[] = [];
 import type { KampfStand } from '../ui/Kampfanzeige.js';
 import { HOF_FICHTENVORLAUF_AN, ORTSVORLAUF_AN, PROGRAMMVORLAUF_AN, WEHR_RINDENVORLAUF_AN, WELTMATERIAL_VORLAUF_AN, LADEBILD_AN, bauteile, gelaendeGeladen, landschaftSteht, meldeAufbau, meldeFertig, ladezeit } from './ladezeit.js';
 import { ANKUNFTSBLENDE, ANKUNFTSBLENDE_AN, BLENDE_FRIST_MS } from './ankunftsblende.js';
-import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG } from './sichtweiten.js';
+import { TERRAIN_SICHT, NEUAUFBAU_AB, WEITE_WEIT, ATTRAPPE_AB, PROP_NEUBEWERTUNG, SCHATTENHUELLEN_EBENE } from './sichtweiten.js';
 import { buendleFernProps, gleicheInstanzen, propListenNeu, propPufferKapazitaet, waehleProps, type Findlingsbild, type PropAnkerCache, type PropStufe } from './propauswahl.js';
 import { regionaleVorkommen, vorkommenSaatId } from '../world/vorkommen-id.js';
 import { berichtigeHeimatplaetze } from '../world/heimatplatz.js';
@@ -413,9 +413,6 @@ haengeDeckungEin();
  * D729: auch im normalen Spiel, bis dahin nur in den Ortsbildern. `?schattentakt=0` zeigt den alten Weg. */
 const PCF_SPAR_AN = (ORTS_BILDTAKT_AN || ECHT || WELTLOOK_AN) && ORTSPARAMETER.get('schattentakt') !== '0';
 if (PCF_SPAR_AN) kuerzeSonnenlicht();
-
-/** Nur die Sonnenkamera sieht die grobe Ersatzgeometrie (three r187, WebGLShadowMap). */
-const SCHATTENHUELLEN_EBENE = 1;
 
 /** Kurve ohne Adresse: der Look des Renders (D164). */
 const KURVE_VORGABE: THREE.ToneMapping = THREE.CustomToneMapping;

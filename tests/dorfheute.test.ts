@@ -69,7 +69,7 @@ if (process.argv.includes('--vorher')) {
   const geaendert = Object.keys(vorher.tueren).map(Number).filter(i=>vorher.tueren[i] !== nachher.tueren[i]);
   assert.deepEqual(geaendert,[],'Jede bestehende Tür samt Schwelle und Tor bleibt an Ort und Stelle');
   const { bauzeit,dorfstufe,dorfmessAus } = await import('../src/world/dorfheute.js');
-  const gruppen=['gras','putzpom','ranken','dach','block'] as const;
+  const gruppen=['gras','putzpom','ranken','dach','block','halle','kleinteile'] as const;
   for(const name of gruppen) for(const aus of [...gruppen,'','unbekannt']) {
     assert.equal(dorfmessAus(name,new URLSearchParams('dorfmess='+aus)),false);
     assert.equal(dorfmessAus(name,new URLSearchParams('dorfheute=0&dorfmess='+aus)),false);

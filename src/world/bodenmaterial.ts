@@ -582,17 +582,20 @@ ${BACHPLATZ_AN ? `#ifdef BACHKIES
   dorfMaske = dorfBodenmaske(vWeltPos.xz);
 #ifdef USE_COLOR
   dorfMaske *= 1.-smoothstep(.80,.98,vColor.r/max(.001,vColor.g));
-#endif` : ''}
+#endif
+  // Bei voller Deckung ersetzt der Hofscan Farbe und Höhe vollständig.
+  // Nur im Mischbereich ist die ursprüngliche Wiesenkarte nötig.
+  bool dorfGrund = dorfMaske < 1. || scanGewicht.x < 1.;` : ''}
 ${BODEN_POM_GLSL}
 #ifdef BODENSCAN_FARBE
   float gesicherteHoehe = max(max(scanGewicht.x, scanGewicht.y), max(scanGewicht.z, scanGewicht.w));
   // Zusatzschichten (Wiesenbereich, Mauerfuß, Trittweg) lesen Lagen auch ohne Gewicht, aber nur an ihrem Ort.
   bool alleLagen = ${alleLagen};
-  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, alleLagen || scanKannDecken(scanGewicht.x, gesicherteHoehe));
+  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, ${DORFBODEN_AN ? 'dorfGrund && (alleLagen || scanKannDecken(scanGewicht.x, gesicherteHoehe))' : 'alleLagen || scanKannDecken(scanGewicht.x, gesicherteHoehe)'});
   vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel, alleLagen || scanKannDecken(scanGewicht.y, gesicherteHoehe));
   vec4 sSchutt = scanLesen(uSchuttFarbe, uvSchutt, scanWechsel, alleLagen || scanKannDecken(scanGewicht.z, gesicherteHoehe));
 #else
-  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, true);
+  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, ${DORFBODEN_AN ? 'dorfGrund' : 'true'});
   vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel, true);
   vec4 sSchutt = scanLesen(uSchuttFarbe, uvSchutt, scanWechsel, true);
 #endif
@@ -786,11 +789,11 @@ const SUBSTRAT_BODEN = /* glsl */ `
 const DETAIL_GLSL = /* glsl */ `
   float detailNah = 1.0 - smoothstep(80.0, 180.0, length(vViewPosition));
 ${BODENLICHT_AN ? `  float lagenNah = detailNah * step(kachelferne, .999);
-  vec3 lagenN = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, scanGewicht.x, lagenNah)
+  vec3 lagenN = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, ${DORFBODEN_AN ? 'dorfAnteil == 1. ? 0. : scanGewicht.x' : 'scanGewicht.x'}, lagenNah)
               + scanNormalenbeitrag(uWaldbodenNormal, uvWald, scanWechsel, scanBasis, scanGewicht.y, lagenNah)
               + scanNormalenbeitrag(uSchuttNormal, uvSchutt, scanWechsel, scanBasis, scanGewicht.z, lagenNah);
   vec3 detailW = mix(lagenN, scanBasis * (scanGewicht.x + scanGewicht.y + scanGewicht.z), kachelferne);
-` : `  vec3 detailW = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, scanGewicht.x, detailNah)
+` : `  vec3 detailW = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, ${DORFBODEN_AN ? 'dorfAnteil == 1. ? 0. : scanGewicht.x' : 'scanGewicht.x'}, detailNah)
                + scanNormalenbeitrag(uWaldbodenNormal, uvWald, scanWechsel, scanBasis, scanGewicht.y, detailNah)
                + scanNormalenbeitrag(uSchuttNormal, uvSchutt, scanWechsel, scanBasis, scanGewicht.z, detailNah);
 `}  if (detailNah > 0.0 && scanGewicht.w > 0.0) {

@@ -28,7 +28,9 @@ export function blockputz(haut:Blockhaut,hoehen?:Uint8Array) {
         pos.push(...haut.position.slice(j*3,j*3+3));
         uv.push(feld?-u:u,v);
         nass.push(haut.nass[j]);
-        putz.push(-u,v,feld ? feld.sockel?LAGE.sockel:LAGE.kalk : -1,1);
+        const hoehe=feld?.sockel && haut.boden
+          ? haut.position[j*3+1]-haut.boden(haut.position[j*3],haut.position[j*3+2]) : v;
+        putz.push(-u,v,feld ? feld.sockel?LAGE.sockel:LAGE.kalk : -1,feld?.sockel ? hoehe : 1);
       }
     };
     if(!hoehen || !feld || feld.sockel || b<.68 || h<.43 || !haut.boden) {

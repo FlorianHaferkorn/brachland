@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { statSync } from 'node:fs';
-import { getroffenerTeil, bildpfade, karten, werkstattDatei } from '../src/scenes/Musterbau.js';
+import { getroffenerTeil, bildpfade, karten, werkstattDatei, begrenzeArbeitslicht } from '../src/scenes/Musterbau.js';
 import { NEIGUNG_START } from '../src/spieler/blickneigung.js';
 import { musterprobe } from '../tools/musterprobe.js';
 
@@ -434,6 +434,7 @@ const {detailstufe}=await import('../src/scenes/Musterstufen.js');
 assert.equal(schatten,0);
 const huelle=stufen.schatten;
 assert.ok(huelle.castShadow && !huelle.material.colorWrite && !huelle.material.depthWrite);
+assert.ok(!huelle.layers.isEnabled(0) && huelle.layers.isEnabled(1),'Hülle nur für die Sonnenkamera');
 const schattenzahl=huelle.geometry.attributes.position.count/3;
 assert.ok(schattenzahl<1100);
 const probe=new T.Mesh(huelle.geometry,huelle.material);
@@ -459,8 +460,20 @@ assert.equal(detailstufe(0,11.6,1),1);
 assert.equal(detailstufe(0,28,1),2);
 assert.equal(detailstufe(0,24.6,2),2);
 assert.equal(detailstufe(0,24.6,1),1);
+stufen.buendle();
 haus.add(stufen.mittel,stufen.weit,huelle);
-haus.updateMatrixWorld(true);
+begrenzeArbeitslicht(haus);
+const lampe=haus.getObjectByName('Arbeitslicht');
+assert.ok(lampe instanceof T.PointLight && lampe.layers.mask===0,'Kein globales Punktlicht');
+const regal=haus.getObjectByName('Shelf_01_Teil'), fassnetz=haus.getObjectByName('Barrel_02_Teil');
+assert.ok(regal instanceof T.Mesh && fassnetz instanceof T.Mesh);
+const shLicht={...T.ShaderLib.standard,uniforms:{}} as Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0];
+regal.material.onBeforeCompile(shLicht,{} as T.WebGLRenderer);
+assert.equal(shLicht.uniforms.uWerkRadius.value,lampe.distance);
+assert.ok(shLicht.uniforms.uWerkOrt.value.equals(lampe.getWorldPosition(new T.Vector3())));
+assert.ok(shLicht.uniforms.uWerkCd.value.equals(lampe.color.clone().multiplyScalar(lampe.intensity)));
+assert.match(shLicht.fragmentShader,/getDistanceAttenuation\(wegM,uWerkRadius,2\.\)/);
+assert.ok(!fassnetz.material.customProgramCacheKey().includes('werklicht'));
 for(const i of [0,1,2,1,0]) {
   stufen.waehle(i);
   let summe=0,netze=0,pfannen=0,licht=0,werfer=0;
@@ -487,6 +500,8 @@ for(const i of [0,1,2,1,0]) {
   assert.equal(werfer,1);
   assert.equal(licht,1);
   assert.equal(pfannen,anzahlPfannen);
+  if(i===0) assert.equal(summe,dreiecke+schattenzahl,'Alle Scanflächen nach dem Bündeln');
+  assert.ok(netze<=[50,31,28][i],'Gebündelte Kleinteile je Stufe');
   assert.ok(summe<=[248779,150000,125000][i] && netze<=[60,34,31][i]);
   console.log('1684 Stufe',i,'inkl. Schattenhülle',summe,'Dreiecke',netze,'Netze');
 }

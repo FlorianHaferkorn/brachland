@@ -73,6 +73,21 @@ function mauerwerk(ring:Ort[],mitte:Ort,haut:Flaeche[],flanken:Flaeche[]) {
  * vorgefiltert. Das erste Bytepaar liegt wie bei WebP oben links. */
 export const KANTE=256;
 export const KALK_M=2.31, ALT_M=2.93;
+// Intakter Bereich in damaged_plaster (1024², x 64…672, Zeilen 216…384).
+// Gespiegelte Wiederholung ohne Schnittkante. Die Drehung lässt die
+// Wiederholung quer zur zweiten Aufnahme laufen, bei gleichem Maßstab.
+export const KALK_FELD={u:64/1024,v:640/1024,breite:608/1024,hoehe:168/1024,cos:.96,sin:.28};
+// Normierung wie in dorfscans.mjs. putz.bin (256²) hat im Ausschnitt
+// eine Streuung von 0,0483 um 0,521 statt 0,103 in der Gesamtkarte.
+export const KALK_HUB={mitte:.521,faktor:2.13};
+export function kalkUV(x:number,y:number) {
+  const {u,v,breite,hoehe,cos,sin}=KALK_FELD;
+  function spiegel(m:number,spanne:number) {
+    const t=m/(2*spanne*KALK_M);
+    return spanne*Math.abs(2*(t-Math.floor(t))-1);
+  }
+  return [u+spiegel(cos*x+sin*y,breite),v+spiegel(cos*y-sin*x,hoehe)];
+}
 // In worn_plaster_wall liegt die senkrechte Fuge um Spalte 710 von 1024.
 // 80 px je Seite schließen beide Ränder ein, dann 96 px weicher Übergang.
 // Diese Maske gilt für alle Kanäle und den geometrischen Schnitt.
@@ -92,7 +107,9 @@ export function putzhoehe(daten:Uint8Array,x:number,y:number) {
     return zeile(b)*(1-t+b)+zeile(b+1)*(t-b);
   }
   const f=mischung(x,y);
-  return ((1-f)*probe(x/KALK_M,y/KALK_M,0)+f*probe(x/ALT_M+.37,y/ALT_M+.61,1))/255;
+  const [u,v]=kalkUV(x,y);
+  const h=.5+(probe(u,v,0)/255-KALK_HUB.mitte)*KALK_HUB.faktor;
+  return (1-f)*Math.min(1,Math.max(0,h))+f*probe(x/ALT_M+.37,y/ALT_M+.61,1)/255;
 }
 
 /** Das Schadensfeld begrenzt nur den Suchraum. Vom Schadensherd aus

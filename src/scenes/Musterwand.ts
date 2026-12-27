@@ -80,7 +80,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
   const holz = b.material('holz','#dec4a2');
   // Ausgekreideter Anstrich. Die durchscheinende Faser folgt dem
   // jeweiligen Holzstück.
-  function anstrich(ton:string,deckkraft:number) {
+  function anstrich(ton:string,deckkraft:number,grund='.68,.65,.59') {
     const m=b.material('holz',ton).clone();
     m.userData.deckkraft=deckkraft;
     m.bumpMap=m.map;
@@ -88,14 +88,15 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
     m.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         vec3 holz = texture2D(map,vMapUv).rgb;
-        diffuseColor.rgb *= mix(holz, vec3(.68,.65,.59), ${deckkraft.toFixed(3)});
+        diffuseColor.rgb *= mix(holz, vec3(${grund}), ${deckkraft.toFixed(3)});
       `);
     };
-    m.customProgramCacheKey=()=>'Kalkanstrich-'+deckkraft;
+    m.customProgramCacheKey=()=>'Kalkanstrich-'+deckkraft+'-'+grund;
     return m;
   }
-  const profil=anstrich('#f5e6c6',.72);
-  const leistenlack=anstrich('#dfcfae',.49);
+  // Ein heller, deckender Altanstrich über der Faser, auch auf den
+  // äußeren Profilen im Schatten der Laibung. Farbwerte als Setzung.
+  const profil=anstrich('#fff2d6',.91,'.94,.92,.87');
   for(let seite=0; seite<4; seite++) {
     const vorn=seite===0, giebel=seite%2===1;
     const winkel=seite*Math.PI/2 + (giebel ? Math.atan(-schub/tiefe) : 0);
@@ -140,7 +141,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
     // Die vierte Zahl begrenzt die Färbung des trocknenden Putzes.
     if(vorn) spuren.push([-.758,4.134,1.67,.41],[-.65,4.134,1.08,.26],[-5.635,1.25,1.03],[-5.53,2.95,1.33],[-5.584,2.95,1.51],
       [2.27,3.68,1.62,.65],[2.14,3.61,1.25,.51],[2.36,3.66,1.2,.43],[1.456,2.38,.67],[-1.457,2.38,.59]);
-    const grauwert=(x:number,y:number,lage:number)=>{
+    const grauwert=(x:number,y:number,lage:number,abstand:number)=>{
       let ton=.935+.038*sin(2.2*x+y)+.025*sin(1.6*y-x*4.8);
       ton-=.50*Math.exp(-Math.abs(traufe(x)-y)*3.1);
       if(lage!==LAGE.sockel) ton-=.20*Math.exp(-Math.abs(sockel-y)*7);
@@ -158,12 +159,10 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
       for(const u of fenster) if(y<=bank && Math.abs(x-u)<a+.06) ton-=.50*Math.exp((y-bank)*12);
       ton=Math.max(.08,ton*(1-.86*feuchte));
       if(lage===LAGE.sockel) {
-        const nass=Math.min(1,Math.max(0,(b.boden(p(x,0)[0],p(x,0)[2])+.40+.034*sin(17*x)-y)*3.5));
-        // Trockener Zement bleibt graubraun. Nur die feuchte Basis
-        // bekommt Algen, besonders am Ablauf und unter den Bankenden.
-        const algen=nass*(.32+.46*feuchte+.21*sin(x*5.2+y*8));
-        ton*=.98-.36*nass;
-        return [ton*(1-.29*algen),ton*.97,ton*(.97-.32*algen)];
+        // Feuchter Zement verdunkelt sich. Nur der Shader färbt Algen.
+        const nass=Math.min(1,Math.max(0,(.32+.034*sin(17*x)-abstand)*5));
+        ton*=.99-.14*nass;
+        return [ton,ton,ton];
       }
       if(lage!==LAGE.kalk && lage!==LAGE.riss) return [ton,ton,ton];
       return [ton*1.04,ton*(1-.14*feuchte),ton*(.99-.32*feuchte)];
@@ -173,10 +172,14 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
       const stufen:number[]=[], meter=3.2;
       const pos:number[]=[], uv:number[]=[], rgb:number[]=[];
       const ecke=([x,y,z]:Punkt,licht:number,lage=art,abstand=0,[u,v]=[x,y])=>{
+        const punkt=p(x,y,z);
+        // w speichert beim Sockel die Höhe über Grund, beim Riss
+        // weiterhin den seitlichen Abstand vom Spalt.
+        if(lage===LAGE.sockel) abstand=y-b.boden(punkt[0],punkt[2]);
         stufen.push(u,v,lage,abstand);
-        pos.push(...p(x,y,z));
+        pos.push(...punkt);
         uv.push(u/meter,v/meter);
-        const [r,g,b]=grauwert(x,y,lage); rgb.push(r*licht,g*licht,b*licht);
+        const [r,g,blau]=grauwert(x,y,lage,abstand); rgb.push(r*licht,g*licht,blau*licht);
       };
       return {
         dreieck(l:Punkt,r:Punkt,o:Punkt,f=1,g=f,k=f) { ecke(l,f);ecke(r,g);ecke(o,k); },
@@ -253,9 +256,6 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
         const scholle=haut('Putzscholle',LAGE.kalk);
         stueck.forEach(scholle.flaeche);
         scholle.fertig();
-        // Die gemeinsame Schattenhülle erfasst den abstehenden Teil.
-        const {a,b}=stueck[0], {a:e,b:f}=stueck[4];
-        schatten.push(...p(...a),...p(...b),...p(...f),...p(...a),...p(...f),...p(...e));
       }
       const fuss=(x:number,d:number)=>{
         const [u,,z]=p(x,0,d);
@@ -374,8 +374,8 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
       }
       // 20 cm außen bis zum Blendrahmen. Die Dichtung liegt vor der Scheibe.
       for(const s of [-1,1]) {
-        k('Blendrahmen',s*(a-.026),mitte,-.235,[.052,hoehe,.071],rand);
-        k('Querprofil',0,mitte+s*(hoehe/2-.026),-.235,[a*2-.104,.052,.071],rand);
+        k('Blendrahmen',s*(a-.026),mitte,-.235,[.052,hoehe,.071],profil);
+        k('Querprofil',0,mitte+s*(hoehe/2-.026),-.235,[a*2-.104,.052,.071],profil);
         const x=s*(a-.05)/2, f=a-.05;
         for(const t of [-1,1]) {
           k('Flügel',x+t*(f/2-.020),mitte,-.212,[.04,hoehe-.099,.059],profil);
@@ -385,9 +385,9 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
         }
         if(vorn) {
           // Wetterleiste über der äußeren Bank und gesonderte Glasleisten.
-          k('Wetterschenkel',x,bank+.061,-.173,[f-.009,.032,.061],leistenlack,.006,.21);
+          k('Wetterschenkel',x,bank+.061,-.173,[f-.009,.032,.061],profil,.006,.21);
           for(const t of [-1,1]) {
-            k('Glasleiste',x+t*(f/2-.038),mitte,-.196,[.014,hoehe-.174,.04],leistenlack,.005);
+            k('Glasleiste',x+t*(f/2-.038),mitte,-.196,[.014,hoehe-.174,.04],profil,.005);
             const achse=u+s*(a-.047), y=mitte+t*.389;
             b.stab('Fensterband',p(achse,y-.041,-.183),p(achse,y+.041,-.183),.011,'#968871',10);
           }

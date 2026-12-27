@@ -6,7 +6,7 @@ import { dorfmessAus } from '../world/dorfheute.js';
 import { blockputz } from './Blockputz.js';
 import { ladePutzhoehen, putzfotos, putzmaterial, putzrelief } from './Putzrelief.js';
 import daten from '../../content/dorfheute.json';
-import { blendeFerne } from './Dorfpfannen.js';
+import { blendeFerne, schattenhuelle } from './Dorfpfannen.js';
 import { ladeBild } from '../world/bildspeicher.js';
 import { landschaftsStrauchGeometrie, hofStrauchMaterial } from '../world/hofstrauch.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
@@ -115,7 +115,8 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
       float wolke=.5+.24*sin(.91*p.x+.58*p.y)+.24*cos(1.38*p.x-.81*p.y);
       float feuchte=clamp(vNass*(.62+1.35*spur)+.14*wolke,0.,1.);
 
-      vec3 grund=vec3(.63,.59,.51)*vPutz.w;
+      // Beim Sockel trägt w die Höhe über Grund für den Algenrand.
+      vec3 grund=vec3(.63,.59,.51)*(rolle==4. ? 1. : vPutz.w);
       diffuseColor.rgb*=uPutzBereit ? grund*(1.-.44*feuchte-.16*wolke) : vec3(.24,.205,.165);
       }
     `).replace('#include <aomap_fragment>',dorfmessAus('ranken') ? '#include <aomap_fragment>' : `#include <aomap_fragment>
@@ -215,7 +216,11 @@ export function baueBlockhaut(haut:Blockhaut,licht:Licht,hoehen?:Uint8Array) {
   const {putz,kern,pfanne,wulst}=kalkputz(schatten);
   const wand=new T.Mesh(g,licht(putz));
   const hasel=gebuesch(haut,'hasel'), hartriegel=gebuesch(haut,'hartriegel');
-  wand.castShadow=wand.receiveShadow=true;
+  // Das Aufmaß hat alle Öffnungen. Schutt, Schollen und Putzrelief
+  // gehören nur ins Farbbild, auch nach dem Laden der Höhenkarte.
+  const huelle=schattenhuelle('Schatten 1709',haut.position.concat(haut.laibungen?.position??[]));
+  wand.add(huelle);
+  wand.receiveShadow=true;
   let aktiv=true;
   // Bis zum Eintreffen der CPU-Höhen bleiben die Wandfelder geschlossen.
   if(!hoehen) void ladePutzhoehen().then(daten=>{
@@ -230,6 +235,8 @@ export function baueBlockhaut(haut:Blockhaut,licht:Licht,hoehen?:Uint8Array) {
   },freigeben() {
     aktiv=false;
     gruppe.removeFromParent();
+    huelle.geometry.dispose();
+    huelle.material.dispose();
     // Die Strauchformen und ihr Windmaterial gehören dem geteilten Bestand.
     for(const netz of [laub,holz,hasel,hartriegel]) netz.dispose();
     for(const netz of [laub,holz,wand]) {

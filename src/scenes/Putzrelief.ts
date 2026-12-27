@@ -3,7 +3,7 @@
 import * as T from 'three';
 import dorf from '../../content/dorfheute.json';
 import { POM, pomStrahl } from '../world/hauspom.js';
-import { aufbau, KANTE, KALK_M, ALT_M, FUGE_ALT } from '../world/putzbruch.js';
+import { aufbau, KANTE, KALK_M, KALK_FELD, KALK_HUB, ALT_M, FUGE_ALT } from '../world/putzbruch.js';
 
 // 7 mm Schicht. Mit 5–16 Lagen und drei Halbierungen ist das
 // Restintervall entlang der Wand kleiner als ein Texel (2,26 mm).
@@ -12,8 +12,10 @@ export const putzDatei='/material/dorf11/putz.bin';
 // Leitung, ort-0 Runde 11. Quotient aus Ziel (123,5 / 109 / 92) und
 // Spiel (121 / 122 / 123,5) nach sRGB-Dekodierung, auf gleiches Y normiert.
 export const kalkTon=[1.272165,.956578,.652057] as const;
-// Weniger gesättigter Sand, gleicher mittlerer Reflexionsgrad wie zuvor (Setzung).
-export const unterputzTon=[.568,.526,.49] as const;
+// Korrektur des Himmelslichts nach den ort-0-Proben der Leitung (Runde 12).
+export const unterputzTon=[.567,.401,.242] as const;
+// Der verputzte Ausschnitt ist heller als die gesamte Aufnahme (Setzung).
+export const kalkWert=.90;
 export const putzfotos=[
   ...['damaged_plaster','worn_plaster_wall'].flatMap(name=>['diff','nor','hvr'].map(k=>name+'-'+k)),
   'red_brick_plaster_patch_02-diff',
@@ -94,9 +96,19 @@ export function putzrelief(sh:Shader,bilder:T.Texture[],block=false,pom=true) {
     varying vec4 vPutz;
     uniform sampler2D uSchollen, uAlt, uAltNormal, uAltHvr, uZiegel;
     const float kalkM=${KALK_M}, altM=${ALT_M};
+    const mat2 dreh=mat2(${KALK_FELD.cos},-${KALK_FELD.sin},${KALK_FELD.sin},${KALK_FELD.cos});
+    vec2 kalkUV(vec2 p,out vec2 seite) {
+      const vec2 span=vec2(${KALK_FELD.breite},${KALK_FELD.hoehe});
+      vec2 t=2.*fract(dreh*p/(2.*span*kalkM))-1.;
+      seite=sign(t);
+      return vec2(${KALK_FELD.u},${KALK_FELD.v})+span*abs(t);
+    }
     vec2 altUV(vec2 p) {return p/altM+vec2(.37,.61);}
     vec3 hvr(vec2 p,float r,vec2 dx,vec2 dy) {
-      vec3 h=textureGrad(uSchollen,p/kalkM,dx/kalkM,dy/kalkM).rgb;
+      vec2 seite;
+      vec2 uv=kalkUV(p,seite);
+      vec3 h=textureGrad(uSchollen,uv,seite*(dreh*dx)/kalkM,seite*(dreh*dy)/kalkM).rgb;
+      h.r=clamp(.5+(h.r-${KALK_HUB.mitte})*${KALK_HUB.faktor},0.,1.);
       if(r<=0.) return h;
       return mix(h,textureGrad(uAltHvr,altUV(p),dx/altM,dy/altM).rgb,r);
     }
@@ -118,15 +130,17 @@ export function putzrelief(sh:Shader,bilder:T.Texture[],block=false,pom=true) {
       // Setzung: 62 cm je Kachel im sandigen Querschnitt.
       float mass=kalk?1.:3.7;
       vec3 relief=hvr(ort*mass,kalk?altAnteil:0.,gx*mass,gy*mass);
-      vec2 uv=ort*(mass/kalkM), dx=gx*(mass/kalkM), dy=gy*(mass/kalkM);
-      vec3 anstrich=textureGrad(map,uv,dx,dy).rgb;
-      vec3 korn=textureGrad(normalMap,uv,dx,dy).xyz;
+      vec2 seite;
+      vec2 uv=kalkUV(ort*mass,seite);
+      vec2 dx=seite*(dreh*gx)*(mass/kalkM), dy=seite*(dreh*gy)*(mass/kalkM);
+      vec3 anstrich=textureGrad(map,uv,dx,dy).rgb*${kalkWert};
+      vec3 korn=textureGrad(normalMap,uv,dx,dy).xyz*2.-1.;
+      korn.xy=(korn.xy*seite)*dreh;
       if(kalk && altAnteil>0.) {
         vec2 alt=altUV(ort);
         anstrich=mix(anstrich,textureGrad(uAlt,alt,gx/altM,gy/altM).rgb,altAnteil);
-        korn=mix(korn,textureGrad(uAltNormal,alt,gx/altM,gy/altM).xyz,altAnteil);
+        korn=mix(korn,textureGrad(uAltNormal,alt,gx/altM,gy/altM).xyz*2.-1.,altAnteil);
       }
-      korn=korn*2.-1.;
       korn.xy*=normalScale;
       roughnessFactor=relief.b;
       verdeckung=mix(1.,relief.g,kalk?${dorf.muster.verdeckung.putz}:${dorf.muster.verdeckung.unterputz});
@@ -144,8 +158,10 @@ export function putzrelief(sh:Shader,bilder:T.Texture[],block=false,pom=true) {
         }
         if(rolle==1.) diffuseColor.rgb*=vec3(.78,.78,.79);
         if(rolle==4.) {
-          float gruen=(1.-smoothstep(.01,.42,ort.y))*(.36+.64*relief.r);
-          diffuseColor.rgb*=mix(vec3(.48,.47,.45),vec3(.16,.22,.076),gruen);
+          // Zement unter demselben Himmel. Algen nur am feuchten Fuß,
+          // nach Geländeabstand in m statt nach Höhe über der Torschwelle.
+          float gruen=(1.-smoothstep(.0,.15,vPutz.w))*(.36+.64*relief.r);
+          diffuseColor.rgb*=mix(vec3(.64,.67,.71),vec3(.29,.41,.19),gruen);
         }
         ${pom?`
         #if NUM_DIR_LIGHTS > 0

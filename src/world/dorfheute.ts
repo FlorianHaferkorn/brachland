@@ -3,7 +3,7 @@ import dorf from '../../content/dorfheute.json';
 const parameter = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 export const DORFHEUTE_AN = parameter.get('dorfheute') === '1';
 
-type Messgruppe = 'gras' | 'putzpom' | 'ranken' | 'dach' | 'block';
+type Messgruppe = 'gras' | 'putzpom' | 'ranken' | 'dach' | 'block' | 'halle' | 'kleinteile';
 /** Nur die benannte Gruppe für den Gegenlauf weglassen. Ohne Dorf bleibt jede Angabe wirkungslos. */
 export function dorfmessAus(gruppe: Messgruppe, suche = parameter): boolean {
   return suche.get('dorfheute') === '1' && suche.get('dorfmess') === gruppe;

@@ -13,10 +13,14 @@ type Quelle = React.RefObject<{ je: Map<string, Dorfgruppe[]>; stand: number }>;
 type Form = Dorfteil['form'];
 
 function puffersatz(licht: (m: THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial) {
-  const netz = (geo: THREE.BufferGeometry, max: number, beidseitig = false) => {
-    const m = licht(new THREE.MeshStandardMaterial({ roughness: .86, side: beidseitig ? THREE.DoubleSide : THREE.FrontSide }));
+  const farbe = (side: THREE.Side) => {
+    const m = licht(new THREE.MeshStandardMaterial({ roughness: .86, side }));
     blendeFerne(m,62,82);
-    const n = new THREE.InstancedMesh(geo, m, max);
+    return m;
+  };
+  const massiv = farbe(THREE.FrontSide), laub = farbe(THREE.DoubleSide);
+  const netz = (geo: THREE.BufferGeometry, max: number, beidseitig = false) => {
+    const n = new THREE.InstancedMesh(geo, beidseitig ? laub : massiv, max);
     n.count = 0;
     n.visible = false;
     n.receiveShadow = true;
@@ -43,7 +47,7 @@ function puffersatz(licht: (m: THREE.MeshStandardMaterial) => THREE.MeshStandard
 }
 
 /** Puffer und Sichtauswahl auch für die kameragesteuerte Ortsprobe. */
-export function dorfsatz(licht: Parameters<typeof puffersatz>[0]) {
+export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile=dorfmessAus('kleinteile')) {
   const netze = puffersatz(licht), pfannen = pfannensatz(licht), teile=Object.values(netze);
   const s = { block:new THREE.Group(), ansicht:undefined as ReturnType<typeof baueBlockhaut>|undefined,
     alle: [...teile,pfannen.netz], matrix: new THREE.Matrix4(), farbe: new THREE.Color(),
@@ -55,7 +59,8 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0]) {
     s.stand=s.wandstand=-1;
     s.zeit=-Infinity;
     zuletzt=undefined;
-    for (const n of s.alle) { n.geometry.dispose(); (n.material as THREE.Material).dispose(); n.dispose(); }
+    for (const n of s.alle) { n.geometry.dispose(); n.dispose(); }
+    for (const m of new Set(s.alle.map(n=>n.material as THREE.Material))) m.dispose();
   }
   function sichte(camera: THREE.Camera) {
     // Der Pfannensatz aktualisiert die Kameramatrix einmal für alle sechs Netze.
@@ -111,9 +116,12 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0]) {
     if(gleich && imHof) return sichte(camera);
     zuletzt=nah;
     hof=imHof;
+    // Nur die fünf Zubehörpuffer. Der Block und die separat ausgewählten
+    // Pfannen bleiben auch beim Gegenlauf in derselben Sichtauswahl.
+    if(ohneKleinteile && imHof) return sichte(camera);
     for (const n of teile) n.count=0;
     const bedarf: Record<Form, number> = { quader: 0, rohr: 0, fass: 0, blatt: 0, kugel: 0 };
-    for (const { teile } of nah) {
+    if(!ohneKleinteile) for (const { teile } of nah) {
       bedarf.quader = bedarf.fass = bedarf.rohr = bedarf.blatt = bedarf.kugel = 0;
       if (teile.some(({ form }) => ++bedarf[form] + netze[form].count > netze[form].instanceMatrix.count)) continue;
       for (const { form, ort, x, y, z, farbe } of teile) {

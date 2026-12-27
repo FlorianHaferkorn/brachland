@@ -2,9 +2,10 @@
  * Die normale Fassung bleibt innerhalb von 10 m um die Außenhaut aktiv. */
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
-import { montiere, werkzeug, type Eintrag, type Vorrat } from './Musterbau.js';
+import { buendleScans, montiere, werkzeug, type Eintrag, type Vorrat } from './Musterbau.js';
 import { fernhorst } from './Mustergarten.js';
 import { fernpfanne } from './Musterdach.js';
+import { schattenhuelle } from './Dorfpfannen.js';
 
 type Bau=ReturnType<typeof werkzeug>;
 
@@ -24,10 +25,12 @@ function schattenkoerper(wand:number[],teile:Eintrag[],scans:T.Group[]) {
   // als gedrehte Hüllquader ohne Fasen, der Stapel als geschlossener Block.
   const box=new T.BoxGeometry(), p=new T.Vector3(), mass=new T.Vector3();
   function quader(grenze:T.Box3,m:T.Matrix4,unterSchalung=false) {
+    // Längste Bauteilachse in Metern vor der Drehung, auch bei Instanzen.
+    grenze.getSize(mass).multiply(p.setFromMatrixScale(m));
+    if(Math.max(mass.x,mass.y,mass.z)<.15) return;
     const lage=new T.Matrix4().makeScale(...grenze.getSize(mass).toArray())
       .setPosition(grenze.getCenter(p)).premultiply(m);
-    // Die Oberseite der Sparren steckt 3 mm in der geschlossenen
-    // Schalung. Ihre beiden verdeckten Dreiecke für Putzschollen nutzen.
+    // Die Oberseite der Sparren steckt 3 mm in der geschlossenen Schalung.
     for(const i of box.index!.array) {
       if(unterSchalung && box.attributes.normal.getY(i)>.99) continue;
       wand.push(...p.fromBufferAttribute(box.attributes.position,i).applyMatrix4(lage).toArray());
@@ -40,18 +43,11 @@ function schattenkoerper(wand:number[],teile:Eintrag[],scans:T.Group[]) {
     if(name==='Scheitrinde') stapel.union(geo.boundingBox!.clone().applyMatrix4(matrix));
     else quader(geo.boundingBox!,matrix,name==='Sparrenkopf');
   }
-  quader(stapel,identitaet);
-  const fass=scans.find(o=>o.name==='Barrel_02')!;
-  quader(new T.Box3().setFromObject(fass,true),identitaet);
+  if(!stapel.isEmpty()) quader(stapel,identitaet);
+  const fass=scans.find(o=>o.name==='Barrel_02');
+  if(fass) quader(new T.Box3().setFromObject(fass,true),identitaet);
   box.dispose();
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(wand,3));
-  const m=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false,depthWrite:false});
-  const netz=new T.Mesh(g,m);
-  netz.name='Schatten 1684';
-  netz.castShadow=true;
-  netz.raycast=()=>{};
-  return netz;
+  return schattenhuelle('Schatten 1684',wand);
 }
 
 const kisten=new Map([['wooden_crate_01','#765336'],['plastic_crate_02','#59554d'],['metal_toolbox','#574735']]);
@@ -136,7 +132,7 @@ export function abstufen(bau:Bau,wand:number[],vorrat:Vorrat) {
   const mittel=fernteile(bau,scans,vorrat,false), weit=fernteile(bau,scans,vorrat,true);
   // Getrennt zurückgeben, damit die Kontaktprobe den vollständigen
   // Nahpuffer ohne doppelte Flächen und ohne Schattenhülle prüfen kann.
-  return {schatten,mittel,weit,waehle(stufe:number) {
+  return {schatten,mittel,weit,buendle:()=>buendleScans(scans.filter(o=>!immer.has(o.name))),waehle(stufe:number) {
     for(const o of nah) o.visible=stufe===0;
     mittel.visible=stufe===1;
     weit.visible=stufe===2;

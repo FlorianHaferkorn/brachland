@@ -2,6 +2,21 @@
 import * as THREE from 'three';
 import { deckeFeld, type Deckfeld, type Pfanne } from '../world/dorfdeckung.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
+import { SCHATTENHUELLEN_EBENE } from './sichtweiten.js';
+
+/** Geschlossene Wand- und Dachfelder für den Sonnenpass. Auf Ebene 0
+ * zeichnet Three auch eine Hülle ohne Farb- und Tiefenschreibzugriff. */
+export function schattenhuelle(name:string,position:number[]) {
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
+  const m=new THREE.MeshBasicMaterial({side:THREE.DoubleSide,colorWrite:false,depthWrite:false});
+  const netz=new THREE.Mesh(g,m);
+  netz.name=name;
+  netz.castShadow=true;
+  netz.raycast=()=>{};
+  netz.layers.set(SCHATTENHUELLEN_EBENE);
+  return netz;
+}
 
 function pfannengeometrie() {
   const geo=new THREE.BufferGeometry(), punkte:number[]=[], farben:number[]=[], index:number[]=[];
@@ -43,7 +58,7 @@ export function blendeFerne(material:THREE.MeshStandardMaterial,von:number,bis:n
 /** Nur am Werkstatthof und nur für Netze ohne Schattenwurf.
  * Je 16 benachbarte Teile konservativ testen. Die Kapazitätsentscheidung
  * für ganze Häuser und die Reihenfolge der Instanzen bleiben erhalten. */
-export function hofauswahl(netz:THREE.InstancedMesh,weite:number,innen=0) {
+export function hofauswahl(netz:THREE.InstancedMesh,weite:number,innen=0,windreserveM?:number) {
   const block=16, voll=netz.instanceMatrix.count;
   const matrizen=new Float32Array(voll*16),farben=new Float32Array(voll*3);
   const grenzen=Array.from({length:Math.ceil(voll/block)},()=>new THREE.Box3());
@@ -63,7 +78,9 @@ export function hofauswahl(netz:THREE.InstancedMesh,weite:number,innen=0) {
     if(netz.instanceColor) farben.set(netz.instanceColor.array.subarray(0,anzahl*3));
     for(let i=0;i<anzahl;i+=block) {
       const box=grenzen[i/block].makeEmpty();
-      let radius=1; // Reserve bei der Drehung in m wie bei den Pfannen
+      // Pfannen und Zubehör haben 1 m Drehreserve. Ortsfeste Gräser
+      // benötigen zusätzlich zur Hülle nur ihren maximalen Windversatz.
+      let radius=windreserveM===undefined ? 1 : 0;
       for(let j=i;j<Math.min(i+block,anzahl);j++) {
         const k=j*16;
         box.expandByPoint(ort.fromArray(matrizen,k+12));
@@ -71,7 +88,7 @@ export function hofauswahl(netz:THREE.InstancedMesh,weite:number,innen=0) {
         for(let l=k;l<k+3;l++) radius=Math.max(radius,
           x*Math.abs(matrizen[l])+y*Math.abs(matrizen[l+4])+z*Math.abs(matrizen[l+8]));
       }
-      gesamt.union(box.expandByScalar(radius));
+      gesamt.union(box.expandByScalar(radius+(windreserveM??0)));
     }
     // Eine Kugel für alle Blickrichtungen. Den zweiten Durchgang über
     // jede einzelne Matrix in InstancedMesh.computeBoundingSphere sparen.
