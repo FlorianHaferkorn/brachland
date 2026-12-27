@@ -3,7 +3,7 @@
 import dorf from '../../content/dorfheute.json';
 import { dorfmessAus } from './dorfheute.js';
 import massstab from '../../content/massstab.json';
-import type { Blockhaut, Dorfteil } from './dorfteil.js';
+import type { Blockhaut, Dorfteil, Giebelwuchs } from './dorfteil.js';
 import { wachseEfeu, type Oeffnung, type WuchsKnoten } from './efeuwuchs.js';
 import { mulberry } from './wandschaden.js';
 
@@ -51,6 +51,216 @@ export function dorfRanke(teile: Dorfteil[], v: Rankwand): void {
     return;
   }
   rankstock(teile, v);
+}
+
+/** D1701 · Am Holzhaus 506 verlaufen die Wandmeter von rechts nach links.
+ * Der breiteste Sockelpfeiler liegt rechts der Tür bzw. zwischen den linken Fenstern.
+ * Je zwei Stämme teilen sich den Pfeiler. Die dicht überlappenden alten Blätter
+ * sitzen als Polster hinter den vorstehenden, einzeln gewölbten Spreiten. */
+export function giebelefeu(teile: Dorfteil[], wuchs: Giebelwuchs, v: Rankwand, schwelle: number, rinneAmEnde: boolean) {
+  if (dorfmessAus('ranken') || v.feuchte < W.feuchteMin) return;
+  const m = W.giebelefeu, zufall = mulberry(v.saat), [nx,nz] = v.normal;
+  const licht: Ort = [nx,.55,nz], aussen: Ort = [nx,0,nz], quer: Ort = [-nz,0,nx];
+  const ort = (u: number,y: number,d: number): Vektor =>
+    [v.start[0]-nz*u+nx*d,y,v.start[1]+nx*u+nz*d];
+  const bodenBei=(u:number,d:number)=>{
+    const [x,,z]=ort(u,0,d);
+    return v.boden(x,z);
+  };
+  const unten=v.oeffnungen.filter(o=>o.y0<schwelle).sort((a,b)=>a.u0-b.u0);
+  const pfeiler=[0,...unten.map(o=>o.u1)].map((u,i)=>({u,breite:(unten[i]?.u0??v.laenge)-u}))
+    .sort((a,b)=>b.breite-a.breite)[0];
+  const breite=Math.min(m.sockelBreiteM[1],pfeiler.breite);
+  if(breite<m.sockelBreiteM[0]) return;
+  wuchs.waende.push({start:v.start,normal:v.normal,laenge:v.laenge});
+  const links=pfeiler.u+breite, rechts=pfeiler.u;
+  // Auch das 35 cm überstehende Vordach aus terrain.ts frei halten.
+  const tuer=unten.find(o=>o.y1-o.y0>2);
+  const sperren=tuer ? [...v.oeffnungen,
+    {u0:tuer.u0-.35,u1:tuer.u1+.35,y0:tuer.y1+.5,y1:tuer.y1+.74}] : v.oeffnungen;
+  // Reserve für die gewölbte Spreite um die ganze Sehne.
+  const frei = (u: number,y: number,s: number,h: number) =>
+    Math.min(u,s) >= .13 && Math.max(u,s) <= v.laenge-.13 && Math.max(y,h) < v.traufe-.13 &&
+    !sperren.some(o=>o.u0<Math.max(u,s)+.13 && o.u1>Math.min(u,s)-.13 &&
+      o.y0<Math.max(y,h)+.13 && o.y1>Math.min(y,h)-.13);
+  const ab=teile.length, mitte=(links+rechts)/2, grund=bodenBei(mitte,.07);
+  function polster(u:number,y:number,kante:number,quer:[number,number]=[0,0]) {
+    const r=kante/2;
+    let u0=Math.max(0,u-r),u1=Math.min(v.laenge,u+r),y0=Math.max(bodenBei(u,.04)-.02,y-r),y1=Math.min(v.traufe,y+r);
+    // Seitlich an der Laibung stutzen, über dem Sturz darf der Rand hängen.
+    for(const o of sperren) {
+      if(y0>=o.y1 || y1<=o.y0 || u0>=o.u1 || u1<=o.u0) continue;
+      if(u<o.u0) u1=o.u0-.012;
+      else if(u>o.u1) u0=o.u1+.012;
+      else if(y>=o.y1) y0=o.y1+.012;
+      else if(y<=o.y0) y1=o.y0-.012;
+      else return;
+    }
+    if(u1-u0<.12 || y1-y0<.12) return;
+    // Das 7 cm starke Band unter der Schalung bleibt hinter dem Laub.
+    const d=spanne(m.polsterM,zufall())+(y0<schwelle+.09 && y1>schwelle-.10 ? .07 : 0);
+    const s=(u0+u1)/2,h=(y0+y1)/2;
+    // Der Grünkanal im Atlas unterscheidet die Spreiten (tools/efeukarten.py).
+    // Ab der halben Wuchshöhe bleiben zunehmend die hellen, jungen Blätter.
+    const lichtung=(quer[0] || quer[1]) ? .113+.029*Math.max(0,(h-grund-2.8)/2.8) : 0;
+    wuchs.karten.push({ort:ort(s,h,d),normal:v.normal,quer,lichtung,breite:u1-u0,hoehe:y1-y0,kante,
+      versatz:[u-s,h-y],winkel:(zufall()-.5)*.98,kachel:Math.floor(4*zufall())});
+  }
+  // Wechselständige Blätter auf einem kurzen Abschnitt statt gleichmäßiger
+  // Einzelpunkte. Ältere Spreiten überdecken den Ansatz der nächsten Reihe.
+  function belaube(a: Ort,b: Ort,alter: number) {
+    const weg=plus(b,a,-1), n=Math.max(1,Math.round(Math.hypot(...weg)/spanne(m.bueschelabstandM,1-alter)));
+    for(let i=0;i<n;i++) {
+      const zahl=alter>.85 ? 4 : 1, vorzeichen=zufall()<.5 ? -1 : 1;
+      const mitte=(i+.38+.24*zufall())/n;
+      for(let j=0;j<zahl;j++) {
+        const fuss=plus(a,weg,mitte+.17*(j-(zahl-1)/2)/n);
+        const lang=EFEU.min+(EFEU.max-EFEU.min)*(.49+.24*alter+.26*zufall());
+        const breit=Math.min(.07,Math.max(.04,.79*lang));
+        const seite=(j%2 ? -1 : 1)*vorzeichen*(.44+.55*zufall());
+        const achse=plus(mal(quer,seite),aussen,.24+.26*zufall());
+        achse[1]=-.28-.6*j/zahl;
+        const ton=m.laub[alter<.32 ? 2 : zufall()<.5 ? 0 : 1];
+        trieb(teile,fuss,einheit(achse,lang),breit,ton,licht);
+      }
+    }
+  }
+  // Setzungen in m. Die Hafttriebe umwachsen das 7 cm starke Geschossband.
+  // Auf beiden Seiten steht eine Stützstelle vor dem Balken.
+  const knoten=(u:number,y:number,d=Math.abs(y-schwelle)<.16 ? .07+m.triebM[0] : spanne(m.triebM,zufall())) =>
+    ({u,y,p:ort(u,y,d)});
+  type Knoten=ReturnType<typeof knoten>;
+  function heftung({u,y,p}:Knoten) {
+    if(Math.abs(y-schwelle)>.22) trieb(teile,p,plus(ort(u,y-.014,-.002),p,-1),m.haftwurzelM,'#432f21');
+  }
+  const triebe:Knoten[]=[];
+  function wachse(a:Knoten,b:Knoten,dicke:number,breite:number,alter:number) {
+    triebe.push(b);
+    trieb(teile,a.p,plus(b.p,a.p,-1),dicke,'#52432d');
+    if(a.y>grund) belaube(a.p,b.p,alter);
+    // Querschnitt senkrecht zur örtlichen Triebachse. In Wandmetern
+    // läuft die Karten-X-Achse entgegen u, die Y-Achse nach oben.
+    const du=b.u-a.u, dy=b.y-a.y, weg=Math.hypot(du,dy);
+    const n=Math.ceil(weg/m.reihenabstandM);
+    for(let i=0;i<n;i++) {
+      const t=(i+.5)/n, y=a.y+dy*t;
+      if(y<grund+1.23) continue;
+      const r=Math.max(m.zungeM[0],breite*(.68+.32*zufall()))/2;
+      polster(a.u+du*t,y,spanne(m.kartenkanteM,zufall()),[dy/(weg*r),du/(weg*r)]);
+    }
+  }
+  function haenge(a:Knoten,seite:number) {
+    // Nach Verlust des Halts biegt die freie Spitze unter Eigengewicht ab.
+    const lang=spanne(m.hangM,zufall()), seit=seite*.32*lang;
+    const b=knoten(a.u+seit,a.y-.23*lang,.112);
+    const rest=lang-Math.hypot(...plus(a.p,b.p,-1));
+    if(rest<=Math.hypot(seit*.22,.01)) return;
+    const c=knoten(b.u+seit*.22,b.y-Math.sqrt(rest**2-(seit*.22)**2-.01**2),.122);
+    if(!frei(a.u,a.y,c.u,c.y) || (a.y>schwelle-.16 && c.y<schwelle+.16)) return;
+    trieb(teile,a.p,plus(b.p,a.p,-1),.008,'#57482e');
+    trieb(teile,b.p,plus(c.p,b.p,-1),.005,'#657037');
+    belaube(b.p,c.p,.12);
+  }
+
+  // Am Stock teilen sich die alten Triebe in breite, überlappende Fächer.
+  // Der Atlas fasst deren kleine Seitenäste zusammen. Oberhalb des Sockels
+  // wird jede Zunge von einem eigenen verholzten Trieb getragen.
+  for(let y=grund+.10;y<grund+1.28;y+=m.reihenabstandM*.93) {
+    for(let i=0;i<4;i++) polster(rechts+breite*(i+.5)/4,y+.08*(zufall()-.5),m.kartenkanteM[1]);
+  }
+  for(const seite of [-1,1]) {
+    const u0=mitte+seite*.245*breite, vor=spanne(m.triebM,zufall());
+    let a=knoten(u0,bodenBei(u0,vor)-m.bodenEinstandM,vor);
+    const haupt=rinneAmEnde ? seite>0 : seite<0;
+    const kopf=v.traufe-(haupt ? .15 : .37+.63*zufall());
+    const achse:Knoten[]=[];
+    // Blick zum offenen Himmel zwischen den oberen Fenstern. Auf der
+    // Türseite führt der freie Zwischenraum über dem Vordach zur Fensterecke.
+    const fenster=v.oeffnungen.find(o=>o.y0>schwelle && u0>=o.u0 && u0<=o.u1);
+    const ziel=fenster ? fenster.u1+.53 : u0;
+    const stufen=[grund+.28,grund+.68,grund+1.13,grund+1.58,schwelle-.46,
+      schwelle-.15,schwelle+.15,schwelle+.56,schwelle+.78,schwelle+1.18,schwelle+1.42,schwelle+1.92,schwelle+2.38,kopf];
+    for(const y of stufen) {
+      if(y<=a.y || y>kopf) continue;
+      const versatz=.27*(zufall()-.5);
+      let s=u0+versatz;
+      if(fenster && tuer) {
+        const rand=tuer.u0-.51;
+        if(y<schwelle+.56) s=Math.min(s,rand);
+        else if(y===schwelle+.56) s=rand;
+        else if(y===schwelle+.78) s=fenster.u1+.17;
+        else s=ziel+versatz;
+      }
+      const b=knoten(s,y);
+      if(!frei(a.u,a.y,b.u,y)) break;
+      const alter=Math.max(.22,1-.8*(y-grund)/(kopf-grund));
+      wachse(a,b,m.stammM*alter,spanne(m.zungeM,alter),y<grund+m.sockelzoneM ? 1 : alter);
+      if(achse.length%2===0 && achse.length>0) heftung(b);
+      achse.push(b);
+      a=b;
+    }
+
+    // Seitenknospen konkurrieren um die hellen Lücken. Die Richtung der
+    // Mutterachse wirkt nach, mit jedem Schritt zieht es stärker aufwärts.
+    for(const [i,ansatz] of achse.entries()) {
+      if(i===achse.length-1) { haenge(ansatz,seite); break; }
+      // Am Balken und den kurzen Zwischenstücken am Fenster trägt
+      // der Haupttrieb keine weitere Gabel. Am Sockel jede zweite Knospe.
+      if(Math.abs(ansatz.y-schwelle)<.2 || i===1 ||
+          (ansatz.y>schwelle && ansatz.y-achse[i-1].y<.25)) continue;
+      const tief=ansatz.y<grund+1.2;
+      const richtung=i%3===1 && !tuer ? -seite : seite;
+      let neigung=richtung*(.67+zufall()), ast=ansatz;
+      const schritte=tief ? 2 : 2+Math.floor(zufall()*3);
+      for(let j=0;j<schritte;j++) {
+        const y=ast.y+(tief ? .31 : .26+.22*zufall());
+        if(ast.y<schwelle+.16 && y>schwelle-.16) break;
+        // Freie Wand vorziehen. Bei fehlendem Halt endet der Ast,
+        // statt rechtwinklig am Fenster weiterzulaufen.
+        const du=neigung*(y-ast.y);
+        // Lichtsuche als Näherung über unbesetzte Wand. Schatten der
+        // Nachbartriebe in einem Radius von 25 cm, leichter Vorrang für die
+        // bisherige Richtung. Am alten Stammfuß schließt sich die Decke.
+        const freiesLicht=(u:number)=>triebe.reduce((wert,k)=>wert-Math.max(0,
+          1-Math.hypot(u-k.u,y-k.y)/m.lichtsucheM),0);
+        const wege=[du,.63*du,-.35*du].map(d=>ast.u+d).filter(u=>frei(ast.u,ast.y,u,y));
+        if(!wege.length) break;
+        const s=tief ? wege[0] : wege.reduce((best,u)=>freiesLicht(u)>freiesLicht(best)+.25 ? u : best);
+        const b=knoten(s,y);
+        const alter=tief ? .91 : .48-.30*j/schritte;
+        wachse(ast,b,.012-.006*j/schritte,spanne(m.zungeM,(1-j/schritte)*(.46+.54*zufall())),alter);
+        ast=b;
+        neigung=.56*neigung+.69*(zufall()-.5);
+      }
+      if(ast!==ansatz && !tief) { heftung(ast); haenge(ast,richtung); }
+      if(!tuer && ansatz.y===schwelle-.46) {
+        // Vom Pfeiler über den äußeren Sturz, mit freien Enden am Rahmen.
+        let arm=ansatz;
+        for(let j=0;j<3;j++) {
+          const b=knoten(arm.u+seite*(.38+.16*zufall()),j===0 ? schwelle-.23 : arm.y-.275);
+          if(!frei(arm.u,arm.y,b.u,b.y)) break;
+          wachse(arm,b,.011,.32-.06*j,.4);
+          if(j!==1) heftung(b);
+          haenge(b,seite);
+          arm=b;
+        }
+      }
+    }
+    // Ein letzter Fächer über dem Sturz des oberen Fensters.
+    const oben=achse.at(-1);
+    if(oben && oben.y>schwelle+2.5) {
+      let arm=oben;
+      for(let j=0;j<2;j++) {
+        const b=knoten(arm.u+seite*.48,arm.y-.16);
+        if(!frei(arm.u,arm.y,b.u,b.y)) break;
+        wachse(arm,b,.009,.21,.23);
+        heftung(b);
+        haenge(b,seite);
+        arm=b;
+      }
+    }
+  }
+  for(let i=ab;i<teile.length;i++) if(teile[i].form==='blatt') wuchs.nah.add(teile[i]);
 }
 
 function rankstock(teile: Dorfteil[], v: Rankwand, nurHolz=false) {

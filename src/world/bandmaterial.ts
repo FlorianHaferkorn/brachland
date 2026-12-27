@@ -1413,7 +1413,7 @@ ${WEGBRACHE_AN ? /* glsl */ `
   ${scans ? 'if (wegR < .5) wegNt = mix(wegNt, nebenNt, strassenbruch.x);' : ''}
 ` : ''}
 ${WEGSAUM_AN ? wegsaumGlsl(!!scans) : ''}
-${hof ? `  float wasserfilm = 0.;
+${hof ? `  float hoffilm = 0.;
   // Nur auf den beiden Asphaltbändern am Lager. Auslaufende Erde und
   // Kraut zwischen den Schollen brechen den geraden Rand zur Grasnarbe.
   vec3 ebene = cross(dFdx(vWeltPos),dFdy(vWeltPos));
@@ -1429,8 +1429,8 @@ ${hof ? `  float wasserfilm = 0.;
       vec2 uvMulde = vec2(dot(delta,vec2(.8,.6))/.82,dot(delta,vec2(-.6,.8))/.36);
       float tiefe = .057 * max(0.,1. - dot(uvMulde,uvMulde) + .36*(bandRauschen(delta*7.)-.5));
       float pegel = tiefe - .030 + dot(ebene.xz/ebene.y,delta);
-      wasserfilm = smoothstep(.002,.012,tiefe) * smoothstep(-.004,.004,pegel);
-      strassenbruch.y = mix(strassenbruch.y-tiefe,0.,wasserfilm);
+      hoffilm = smoothstep(.002,.012,tiefe) * smoothstep(-.004,.004,pegel);
+      strassenbruch.y = mix(strassenbruch.y-tiefe,0.,hoffilm);
       diffuseColor.rgb *= 1.-.49*smoothstep(.001,.02,tiefe);
     }
   }` : ''}
@@ -1445,18 +1445,18 @@ ${hof ? `  float wasserfilm = 0.;
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(' + (kornkarte ? 'mix(roughnessFactor, kornRauheit, asphaltAnteil * (1.0 - strassenbruch.x))' : 'roughnessFactor') + ', .71, strassenbruch.z);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = substratNormale(normal, vViewPosition, strassenbruch.y' + (pfadsaum ? ' + pfadSpurtiefe' : '') + ', faceDirection);');
     if (hof) shader.fragmentShader = shader.fragmentShader
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.16,wasserfilm);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.16,hoffilm);')
       .replace('#include <lights_physical_fragment>', `
-        normal = normalize(mix(normal, viewMatrix[1].xyz, wasserfilm));
+        normal = normalize(mix(normal, viewMatrix[1].xyz, hoffilm));
         #include <lights_physical_fragment>
-        material.specularColor = mix(material.specularColor,vec3(.02037),wasserfilm);
-        material.specularColorBlended = mix(material.specularColorBlended,vec3(.02037),wasserfilm);`)
+        material.specularColor = mix(material.specularColor,vec3(.02037),hoffilm);
+        material.specularColorBlended = mix(material.specularColorBlended,vec3(.02037),hoffilm);`)
       .replace('#include <opaque_fragment>', `
         // Wasser mit n=1,333 wie beim Bach. Annäherung des gespiegelten
         // Himmels durch das vorhandene indirekte Licht, kein Reflexionspass.
         #ifdef RE_IndirectDiffuse
           float streiflicht = pow(1.-clamp(normalize(cameraPosition-vWeltPos).y,0.,1.),5.);
-          outgoingLight = mix(outgoingLight,irradiance*RECIPROCAL_PI,wasserfilm*(.02037+.97963*streiflicht));
+          outgoingLight = mix(outgoingLight,irradiance*RECIPROCAL_PI,hoffilm*(.02037+.97963*streiflicht));
         #endif
         #include <opaque_fragment>`);
   };

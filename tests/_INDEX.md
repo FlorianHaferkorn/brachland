@@ -433,6 +433,12 @@ owns: *.test.ts
 | `musterhaus.test.ts` | D1635 · Halle 1684 mit Scans und Fotomaterial. Zeichenpuffer, Dreieckgrenze, Kontaktketten bis zum Geländenetz und Sichtstrahlen von den Nahkameras und aus ort-0. Runde 15 prüft zusätzlich die Projektion mit verkürztem Kameraarm, den Raumabschluss, Fassvolumen und Geometriekosten. Gewölbtes Falllaub, Pfannenatlas, beidseitige Auflage am Holzstoß, örtliche Werkbankleuchte, Schattenöffnungen, Stufenwechsel und Auflager der Fernpfannen. |
 | `dorfmuster.test.ts` | D1621 · Ortsprobe mit Torwand 1684, Wohnblock 1709, Glasbruch, Dachtrieben, Laubverdeckung, Putzschichten, Schutt, Kameraschwenk und Teilupdates der Instanzpuffer. |
 | `dorfheute.test.ts` | D1621–D1635 · Bauzeit, Pflege, Daten und Türen aller generierten Häuser des Œntals mit und ohne Schalter, Durchlass unter dem Rolltor 1684 und sieben Gegenläufe mit dorfmess. |
+| `dorftempo.test.ts` | D1700 · Einzelversuche, Farbpass im 180-m-Ausschnitt bei 506/508, Schattenwerfer, Schwenk und unveränderte Schnittpuffer. |
+| `dorfgras.test.ts` | D1700 · Rasenstücke je Stufe, Profilübergänge und Teiluploads auf geneigter Testfläche. |
+| `dorfefeu.test.ts` | D1701 · Deckung aus Atlas und Blattdreiecken, Außenumriss, Breitenstreuung, Überhang und Budget an 506. |
+| `dorfefeulicht.test.ts` | D1701 · Schatten an 506 mit Tageslicht, Ortsfeld und Giebelholz im Vergleich zu Atlas und Einzelblättern. |
+| `dorfputz.test.ts` | D1700/D1702 · Projektion des Strahlwegs, Höhenmischung, Farbwerte und Fernproben im Hausshader. |
+| `kalkmuster.test.ts` | D1702 · Farbmittel und zweidimensionale Autokorrelation ab 0,5 m auf 12 × 6 m am Hanghaus 1871, getrennte Ursachenprobe mit Originalkarten. |
 | `dorfoeffnung.test.ts` | D1635 · Laibungstiefe, Antritt, Balkon, Türwand und Standort der Rast. |
 | `dorfkalk.test.ts` | D1635 · Wandfelder, Kontur in Nah- und Fernstufe, Abstand und Überlauf des Schnittpuffers. |
 | `dorfstrasse.test.ts` | Schollen, Fahrspur, begehbare Flächen, Zusammenhalt des Rostgerippes und Bodenauflage der vier Felgen. |

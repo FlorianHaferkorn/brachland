@@ -2,7 +2,7 @@
  * ein Netz, Zweige, Blattbüschel und Straucharten eigene Instanzen. Der Rohbau bleibt im Hauspuffer. */
 import * as T from 'three';
 import { blattlicht } from './Dorflaub.js';
-import { dorfmessAus } from '../world/dorfheute.js';
+import { DORF_TIEFE, dorfmessAus } from '../world/dorfheute.js';
 import { blockputz } from './Blockputz.js';
 import { ladePutzhoehen, putzfotos, putzmaterial, putzrelief } from './Putzrelief.js';
 import daten from '../../content/dorfheute.json';
@@ -122,7 +122,7 @@ function kalkputz(schatten:ReturnType<typeof laubschatten>) {
     `).replace('#include <aomap_fragment>',dorfmessAus('ranken') ? '#include <aomap_fragment>' : `#include <aomap_fragment>
       reflectedLight.indirectDiffuse*=1.-.56*texture(uLaub,vLaub).r*(1.-smoothstep(78.,100.,length(vViewPosition)));
     `);
-    putzrelief(sh,bilder,true,!dorfmessAus('putzpom'));
+    putzrelief(sh,bilder,true,!dorfmessAus('putzpom'),DORF_TIEFE);
     sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`
       vec3 profil=texture2D(uWulst,vNormalMapUv).xyz*2.-1.;
       if(uDachBereit) normal=normalize(tbn*profil);

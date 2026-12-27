@@ -369,7 +369,9 @@ const epocheDorf = z.object({
   balkon: anteilDorf, solar: anteilDorf, schuessel: anteilDorf,
 }).strict();
 const fotoname = z.string().regex(/^[a-z0-9_]+$/);
+const dorfBlende = z.tuple([massDorf.int().min(5), massDorf.int().max(82)]).refine(([a,b]) => a < b);
 export const Dorfheute = z.object({
+  tempo: z.object({ quelle: z.string().min(1), feinteileM: dorfBlende, ranklaubM: dorfBlende }).strict(),
   muster: z.object({
     haus: z.literal(1684), block: z.literal(1709), wrack: z.tuple([z.number(),z.number()]),
     pfuetze: z.tuple([z.number(),z.number()]), strassen: z.tuple([z.number().int(),z.number().int()]),
@@ -410,6 +412,8 @@ export const Dorfheute = z.object({
         halme: z.tuple([z.number().int().min(50).max(140),z.number().int().min(15).max(48),z.number().int().min(3).max(14)]),
         breite: z.tuple([z.literal(1),massDorf,massDorf]).refine(([a,b,c])=>a<b && b<c),
         wechselM: z.tuple([spanneDorf,spanneDorf,spanneDorf]).refine(([a,b,c])=>a[0]<a[1] && a[1]<=b[0] && b[0]<b[1] && b[1]<=c[0] && c[0]<c[1] && c[1]<=40),
+        wechselTempoM: z.tuple([spanneDorf,spanneDorf,spanneDorf]).refine(([a,b,c])=>
+          a[0]>=6 && a[0]<a[1] && a[1]<=b[0] && b[0]<b[1] && b[1]+.5<=c[0] && c[0]<c[1] && c[1]<=40),
         rosettenJeM2: massDorf.max(.5),
       }).strict(),
       scan: z.object({
@@ -443,13 +447,30 @@ export const Dorfheute = z.object({
     tuerBreiteM: massDorf.min(.95).max(1.1), tuerHoeheM: massDorf.min(2).max(2.2), laibungM: massDorf.min(.15).max(.20),
   }).strict(),
   kalk: z.object({ warmgrau: Hex, sand: Hex, stark: anteilDorf.max(.25),
-    stellen: z.tuple([massDorf.int(),massDorf.int(),massDorf.int()]) }).strict(),
+    stellen: z.tuple([massDorf.int(),massDorf.int(),massDorf.int()]),
+    hochpassM: massDorf.max(.35), kalkgrund: z.number().min(.95).max(1.05), flickenM: z.tuple([massDorf,massDorf]),
+    regenM: spanneDorf, spritzM: spanneDorf,
+  }).strict(),
   werkstatt: z.object({ breiteAbM: massDorf, tiefeAbM: massDorf, laibungM: massDorf.min(.20).max(.30) }).strict(),
   brennholz: anteilDorf,
   randAbM: massDorf, aufgabeAmRand: anteilDorf, verlassen: anteilDorf, dachbruch: anteilDorf,
   scheibenverlust: z.tuple([z.literal(0), anteilDorf, anteilDorf]), bretter: anteilDorf, flicken: anteilDorf,
   epochen: z.object({ hof: epocheDorf, nachkrieg: epocheDorf, siebziger: epocheDorf, neu: epocheDorf }).strict(),
-  wuchs: z.object({ feuchteMin: anteilDorf, weinblatt: spanneDorf, balkonHoehe: spanneDorf, dachHoehe: spanneDorf }).strict(),
+  wuchs: z.object({ feuchteMin: anteilDorf, weinblatt: spanneDorf, balkonHoehe: spanneDorf, dachHoehe: spanneDorf,
+    giebelefeu: z.object({
+      haus: z.literal(506), stammM: massDorf.max(.04), haftwurzelM: massDorf.max(.009),
+      bodenEinstandM: massDorf.max(.05), bueschelabstandM: spanneDorf.refine(([a])=>a>=.10),
+      hangM: spanneDorf.refine(([a,b])=>a>=.10 && b<=.40),
+      zungeM: spanneDorf.refine(([a,b])=>a>=.05 && b<=.40), lichtsucheM: massDorf,
+      tief: anteilDorf, blattton: z.array(massDorf.max(3)).length(3),
+      laub: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).length(3), sockelzoneM: massDorf,
+      sockelBreiteM: spanneDorf.refine(([a,b])=>a>=1.5 && b<=2.5),
+      polsterM: spanneDorf.refine(([a,b])=>a>=.025 && b<=.05),
+      triebM: spanneDorf.refine(([a,b])=>a>.05 && b<=.1),
+      kartenkanteM: spanneDorf.refine(([a,b])=>a>=.6 && b<=1.1),
+      reihenabstandM: massDorf.min(.32).max(.45), ferneM: massDorf.int().min(25).max(52),
+    }).strict(),
+  }).strict(),
   zubehoer: z.object({ modulBreite: massDorf, modulLaenge: massDorf, spiegel: massDorf, fassHoehe: massDorf,
     fassDurchmesser: massDorf, beetBreite: massDorf, beetTiefe: massDorf }).strict(),
 }).strict().refine(d => d.randAbM < d.strasse.radiusM);

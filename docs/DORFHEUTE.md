@@ -1,8 +1,196 @@
 ---
-last-reviewed: 2026-12-27
+last-reviewed: 2026-12-28
 shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof, Wohnblock und Dorf
+
+## D1700–D1702 · Gegenläufe an der Straße
+
+27.12.2026. [Straße mit allen drei Versuchen](http://127.0.0.1:4200/?region=oental&absetzen=1346.55,420.43,-65.6&zeit=.4&wetter=0&dorftempo=1&dorfefeu=1&dorfputz=1).
+Jeden Versuch einzeln mit der [Vorgabe](http://127.0.0.1:4200/?region=oental&absetzen=1346.55,420.43,-65.6&zeit=.4&wetter=0) vergleichen.
+Alle drei Zusätze sind ab Werk aus und mit `dorfheute=0` wirkungslos. Die früheren Messgruppen bleiben erhalten.
+Bei jedem Gegenlauf neu laden und genau einen Wert für `dorfmess` ergänzen.
+
+| Versuch | `dorfmess` | Welche Änderung im Gegenlauf entfällt |
+|---|---|---|
+| `dorftempo=1` | `sicht` | Teilkacheln außerhalb der Sicht von Kamera und Sonne am Anfang und Ende eines Hauspuffers überspringen. Betrifft auch gemeinsam gezeichnete Gärten. |
+| | `stufen` | Fensterprofile, Risse und weitere Feinteile von 42 bis 72 m nach Bildpunkten ausblenden. Den Abstand bis zur nächsten Kante des Teilpuffers prüfen. |
+| | `schatten` | 36 mm breite Rinnenhalter und schmale Leisten vor intaktem Glas den schattenlosen Feinteilen zuordnen. Damit gilt für diese Teile auch deren Sichtweite. |
+| | `pfannen` | Die Sichtprüfung in Gruppen von 16 Pfannen vom Werkstatthof auf die übrigen Dächer übertragen. Der Übergang zur Schalung bleibt bei 21 bis 34 m. |
+| | `laub` | Gewölbte Rankblätter von 32 bis 52 m ausblenden. Die Hülle umfasst die ganze starre Spreite. Die Birke behält ihre eigene Blattstufe. |
+| | `graslast` | Pro Rasenstück nur eine Stufe einreichen, Profilwechsel bei 6–7 und 9–12 m, Übergabe an Graskarten bei 14–20 m. Geänderte Bereiche hochladen. Pro Bild bis zwei Gruppen à 64 Zellen, Fristprüfung nach jeder Gruppe bei 0,4 ms. Die statische Hofwiese behält ihre Stufen. |
+| | `tiefe` | Überschriebene Grundproben des Dorfputzes aussparen. Bei der Strahlsuche mit `pom=1` sowie an Halle und Block ab 5 m den projizierten Versatz berücksichtigen. |
+| | `nachlauf` | Im Gang die Frist der gemeinsamen Kachelarbeit von 3 auf 1 ms verkürzen. Nach Hausbau, Trennung und Indizierung unterbrechen können und Kachelpuffer attributweise kopieren. |
+| | `puffer` | Farbtöne für Instanzen vorbereiten, unveränderte Zubehörpuffer bei der Pfannenauswahl behalten und im Schnittpuffer nur geänderte Bereiche hochladen. |
+| `dorfefeu=1` | `efeu` | Zwei Efeufächer auf den Giebelfeldern von 506. `dorfmess=ranken` entfernt weiterhin die ganzen Ranken. |
+| `dorfputz=1` | `putzmuster` | Kalkscans filtern, Altputz drehen und versetzen, Höhen mischen, Ausbesserung und Feuchte nach Lage zeichnen. |
+
+### Zählung und Annahmen
+
+[Hausprobe](../tests/dorftempo.test.ts) mit 179 Generatorhäusern bis 180 m vom Standort zur Kachelgrenze.
+Freie Kamera mit dem Standardarm von 6 m, 55° vertikal und Seitenverhältnis 1536 zu 864.
+Gezählt werden nichtleere Zeichenbereiche nach Sichtauswahl im Farbdurchgang, ohne Garten, Gelände,
+Schnittnetz, Schatten und weitere Durchgänge. [Grasprobe](../tests/dorfgras.test.ts) separat auf einer
+unverbauten Fläche mit 10 % Gefälle. Die beiden Proben lassen sich nicht addieren.
+
+| Ausschnitt | Dreiecke Vorgabe | Mit Tempo | Aufrufe Vorgabe | Mit Tempo |
+|---|---:|---:|---:|---:|
+| Hauskörper | 314.737 | 144.805 | 3 | 3 |
+| Feinteile | 46.390 | 26.674 | 6 | 3 |
+| Zubehör einschließlich Ranklaub | 82.836 | 78.084 | 4 | 4 |
+| Pfannen | 49.152 | 44.544 | 1 | 1 |
+| **Hausprobe gesamt** | **493.115** | **294.107** | **14** | **11** |
+| Rasenprobe | 426.280 | 224.360 | 3 | 3 |
+
+Vor der Sichtauswahl bleiben 451.098 Dreiecke in Körpern und Feinteilen. Davon kommen 388.514 bzw. 351.482 als
+Schattenwerfer infrage. Die schmalen Aufsätze liegen vor der Rinne oder dem Fenster. Ihr eigener Schatten entfällt
+als Näherung für die begrenzte Auflösung der Schattenkarte. Die Rinne, das Glas und die Laibungen bleiben.
+Der Rasen reicht 855 bzw. 0 Stücke doppelt ein. Der Profilwechsel verändert die Darstellung bei abnehmender
+Auflösung. Die Wurzeln bleiben ortsfest. Die Abstände und Zeitbudgets sind Setzungen. Die Fristen können
+innerhalb eines Arbeitsschritts überschritten werden. Eine einzelne große Hauskachel wird weiterhin am Stück erzeugt.
+
+[Putztiefenprobe](../tests/dorfputz.test.ts) mit dem aus den Wandableitungen errechneten Weg in Bildpunkten.
+Im regulären Weltlook ersetzt der Dorfputz Farbe und Normale des Grundscans. Dessen zwei Höhenproben und
+zwei Materialproben entfallen hier. Für die Strahlsuche gilt als Setzung von 5 bis 6 m ein weicher Übergang
+zum Bildschirmmaß. Unter 0,25 Pixeln endet sie, ab 0,65 Pixeln wirkt sie voll. Ziel sind vier Lagen pro Pixel,
+mindestens drei und höchstens das bisherige Maximum, Auslauf bis 8 m.
+
+### D1701 · Holzhaus 506, dritte Runde
+
+28.12.2026. [Am Holzhaus starten](http://127.0.0.1:4200/?region=oental&absetzen=1346.55,420.43,-65.6&zeit=.4&wetter=0&dorfefeu=1).
+Ohne `dorfefeu=1` gilt der bisherige Dorfstand. Die beiden Fassadenteile bleiben getrennt.
+
+**Vorlage und Wuchs.** Im [Zielbild](bilder/zielbild/d1621-dorf.png) teilt sich der Bewuchs neben dem
+Garagenfenster in dünne Spitzen mit freier Wand dazwischen. Am Wohnblock hängen ungleich lange
+Triebe von der Traufe über die Fenster. Der Sockel an 506 bleibt nach Vorgabe dichter als die
+einzelnen Ranken an der Garage. Für die beiden anderen Gebäude im Bild liegt keine gemeinsame
+maßstäbliche Projektion vor. Der Zahlenvergleich bezieht sich auf dieselbe Wand an 506 in Runde 2 und 3.
+
+Vier Stämme mit 25 mm Bodeneinstand tragen die Seitentriebe. Beim Aufstieg bevorzugen sie Lücken
+zwischen bereits besetzten Stellen im Umkreis von 25 cm. Die Simulationsregel nähert die Lichtsuche
+lokal an. Haftwurzeln sind zu 45 Strängen zusammengefasst. Freie Spitzen knicken nach außen und
+fallen unter Eigengewicht ab. Der Verlauf aus zwei geraden Abschnitten erhält ihre Länge.
+Die äußere Fasche ragt über die Öffnung hinaus, das Laub darf diesen Rand überdecken.
+Tür, Glasöffnung und Vordach bleiben frei. Die 26 freien Spitzen sind 11,5–39,2 cm lang,
+die Triebe haben 7,6–37,6 cm breite Blattgruppen vor Überlagerung. Vorgaben 10–40 und 5–40 cm von Flo,
+Blattlängen nach VicFlora in `content/massstab.json`. Die übrigen Wuchsmaße, Farben und
+Lichtfaktoren sind [Setzungen](../content/dorfheute.json). Der Wuchs bleibt statisch.
+Karten bündeln die kleinen Zweige und Blätter für das Dreiecksbudget. Es gibt keine Last- oder Windrechnung.
+
+**[Formprobe](../tests/dorfefeu.test.ts).** Raster und Sockelfelder wie in Runde 2. Die Länge zählt
+alle vom Außenraum erreichbaren Zellkanten im 1-cm-Raster, einschließlich einzelner Blätter.
+Geschlossene Löcher zählen nicht mit. Die Streuung ist die Standardabweichung der insgesamt
+bedeckten Breite je belegter Höhenzeile geteilt durch ihren Mittelwert. Das Band ist die längste
+ununterbrochene waagerechte Reihe über der geschlossenen Sockelzone von 1,65 m, mit Geländeausgleich.
+
+| Wandteil | Außenumriss Runde 2 → 3 | Streuung | Band | Bruttodeckung Runde 2 → 3 | Schwächstes Sockelfeld |
+|---|---:|---:|---:|---:|---:|
+| Rechts der Tür | 49,82 → 222,92 m | 43,8 % | 51 cm | 25,85 → 20,27 % | 99,3 % |
+| Zwischen den linken Fenstern | 56,68 → 205,98 m | 44,3 % | 51 cm | 25,10 → 20,65 % | 98,4 % |
+
+**[Lichtprobe](../tests/dorfefeulicht.test.ts).** Die Karten werfen selbst keinen Schatten.
+Die Tiefenkarte dämpfte die Blattfarbe bis auf 42 %, zusätzlich zur Verdeckung des Himmels im
+Milbinger Ortsfeld. Dem Laub fehlte das im Hausmaterial zugerechnete diffuse Streulicht.
+Jetzt gelten 85 % als Untergrenze der Tiefendämpfung und derselbe Streulichtterm wie am Giebelholz.
+Die oberen Karten behalten mit wachsendem Abstand zur Triebachse bevorzugt hellere Spreiten.
+Die Vordergrundblätter tragen fünf Hauptadern. Der Himmelsglanz folgt dem Spiegelwinkel mit
+4 % Reflexionsanteil als Näherung für die Wachsschicht. Der Sonnendurchlass nutzt auch rückseitig
+die Schattenprobe. Der Anteil der Rückseite am diffusen Licht bleibt bei 30 %.
+
+Bei `zeit=.4&wetter=0` ergibt sich für das Giebelholz ein lineares Y von 0,04559 vor Belichtung.
+Relativ dazu erreicht der Atlas 0,137 in Runde 2 und 0,883 in Runde 3. Die ausgewählten Blätter der
+Zungen erreichen 1,261 und die Einzelblätter 1,133. Gefordert sind 0,8–1,3. Näherung mit den
+Eckfarben der Schalung, gemitteltem Scan, Ortslicht und frontaler Sicht. Die Einzelblätter gehen
+als ebene Spreiten mit Instanzneigung ein. Überlagerung, Mip-Auswahl und Bildnachbearbeitung fehlen.
+
+**Instanzlisten.** 192 Karten und 408 Vordergrundblätter. Bei 15 m 47.454 Dreiecke und drei Aufrufe,
+gegenüber der Vorgabe zusätzlich 3.263 Dreiecke und ein Aufruf. Bei 58 m 42.966 Dreiecke und drei Aufrufe.
+Ausblendweiten wie Runde 2. Der Übergang und die Übereinstimmung mit dem Zielbild sind im Spiel zu prüfen.
+
+### D1701 · Holzhaus 506, zweite Runde
+
+[Holzhaus mit Efeu](http://127.0.0.1:4200/?region=oental&absetzen=1346.55,420.43,-65.6&zeit=.4&wetter=0&dorfefeu=1).
+Die [Efeuprobe](../tests/dorfefeu.test.ts) projiziert die gewölbten Blätter und das Alpha der echten
+Atlasfelder frontal auf beide Wandteile. Raster 1 cm, nächster Texel ohne Mip-Auswahl, jede bedeckte
+Stelle zählt einmal. Die Bruttofläche reicht vom Gelände bis zur Traufe und enthält die Öffnungen.
+Je Teppich liegen neun Prüffelder von 0,5 × 0,5 m auf 1,5 m Breite und Höhe am Fuß des Pfeilers.
+Die Zusammenhangsprobe beginnt im mittleren Bodenfeld und folgt gemeinsamen Kanten zu Feldern ab
+1 % Deckung. Das ist eine Setzung für den Rastertest. Der Halt jedes einzelnen Triebs wird am Holz geprüft.
+
+| Wandteil | Bedeckt / gesamt | Schwächstes Sockelfeld | Mit dem Boden verbunden | Abstand zur Traufe |
+|---|---|---|---|---|
+| Rechts der Tür | 7,6463 / 29,5778 m² | 96,4 % | 99,976 % | 0,16 m |
+| Zwischen den linken Fenstern | 8,8555 / 35,2817 m² | 97,8 % | 99,962 % | 0,22 m |
+
+Beide zusammen belegen 25,44 % der Wand. Die vier Stämme stehen 25 mm im Boden.
+30 Haftwurzelbüschel sind als Stränge zusammengefasst. 79 zugeschnittene, gedrehte Karten liegen
+3–5 cm vor der jeweiligen Oberfläche, die Mitten der 599 gewölbten Vordergrundblätter 6,46–14,36 cm.
+Blattlängen nach `content/massstab.json` (VicFlora), übrige Maße als [Setzungen](../content/dorfheute.json).
+Je 30 % des diffusen Sonnen- und Himmelslichts stammen von der Blattrückseite, eine Näherung für
+Durchlicht. Die Karten fassen dichtes Altlaub für das Dreiecksbudget zusammen. Der Wuchs bleibt
+statisch, ohne Wind- und Biegesimulation. Freie Spitzen biegen sich abwärts.
+
+Instanzlisten für den Bewuchs am Hauptkörper 506 im Farbdurchgang, ohne Schatten.
+Die Vordergrundblätter laufen von 30 bis 38 m aus, die Karten von 62 bis 82 m.
+Die Fernstufe behält die Karten und das Holz.
+
+| Probe | Dreiecke | Zeichenaufrufe |
+|---|---:|---:|
+| Ohne Schalter | 44.191 | 2 |
+| Mit Efeu bei 15 m | 47.241 | 3 |
+| Mit Efeu bei 58 m | 40.652 | 3 |
+
+### D1702 · Hanghaus 1871, zweite Runde
+
+[Hanghaus mit Putzversuch](http://127.0.0.1:4200/?region=oental&absetzen=362,-485,-71&zeit=.4&wetter=0&dorfputz=1).
+[CPU-Probe](../tests/kalkmuster.test.ts) der linearen Farbe vor Beleuchtung, ab Oberkante Sockel ohne
+Ausbrüche, Tür oder Rinnen. Die Probe verlängert die Ebene der westlichen Wand auf 12 × 6 m.
+Sie verwendet Position, Normale, Farbe und Zustand aus 1871, 512 × 256 Abtastpunkte und die beiden
+WebP-Originale sowie `putz.bin`. Fester Abstand je Ebene und festes Filterfenster von 4 bzw. 8 Texeln
+als Näherung für die Bildschirmableitungen. GPU-Filterung und Sinusrundung können abweichen.
+
+| Abstand | Stärkste Nebenspitze Runde 1 → 2 | Lineares RGB-Mittel Runde 1 → 2 |
+|---|---|---|
+| 5 m | 0,293 → 0,112 | (0,42644 / 0,37199 / 0,27136) → (0,42526 / 0,37100 / 0,27065) |
+| 15 m | 0,385 → 0,093 | (0,40078 / 0,34997 / 0,25606) → (0,39970 / 0,34905 / 0,25539) |
+
+Betragsmaximum der mittelwertfreien 2D-Autokorrelation der Helligkeit ab 0,5 m in allen Richtungen,
+mit Nullrand und durch die Energie bei Versatz null geteilt. In Runde 1 fallen die Spitzen von Wand und
+`damaged_plaster-diff` bei (−0,141 / +0,703) m zusammen. Der gespiegelte Ausschnitt hat eine kurze
+Periode von 2 × 168/1024 × 2,31 m vor Drehung und Verzerrung. Bei 5 m erreicht der Grundscan allein 0,305,
+der gewichtete Beitrag von `worn_plaster_wall-diff` 0,085 und die Änderung durch die Höhenmischung 0,041.
+Der allgemeine Hausscan wird im Kalkzweig überschrieben. Die schräge Sinusmodulation der Helligkeit
+erreicht für sich 0,866. Auch die Mischmaske beruhte auf zwei schrägen Wellen.
+
+Jetzt zieht der [Hochpass](../src/world/kalkfilter.ts) vor dem Kacheln in linearem RGB das gleitende
+Mittel über 0,25 m ab und addiert den jeweiligen Kartenmittelwert. Fensterbreiten auf ungerade Texelzahlen
+gerundet (111 und 87). Bei Ausfall des Nebenprozesses bleiben die ungefilterten Farben. Die gemeinsame
+Originalquelle von Halle und Block bleibt erhalten. Der Kalkgrund 1,02 übernimmt den früheren mittleren
+Helligkeitsbeitrag von 0,02013 auf der Probe. Größte relative Änderung eines Farbmittels 0,28 %.
+Die 1-%-Prüfung gilt für diesen Wandausschnitt.
+
+Ausbesserungen, lotrechte Regenbahnen und Spritzwasser stammen aus ortsfestem Rauschen.
+Maße 0,43 × 0,36 m, 0,13 × 0,68 m und 0,31–0,77 m Spritzhöhe sind [Setzungen](../content/dorfheute.json).
+Die Feuchte folgt dem Gefälle und der stärkeren Trocknung nach Süden (+Z) als zeitliches Mittel ohne
+Strömungsrechnung. Die zwei Höhenproben laufen von 5 bis 12 m aus. In der Ferne bleiben vier Farb- und
+Normalproben.
+
+### Spielprüfung der Leitung
+
+Die Leitung prüft p95 unter 20 ms auf dem M1 bei 1536 × 864 getrennt im Stand, beim Schwenk und beim
+Gehen über Kachelgrenzen. Gleiche Ladezeit und Kameralage für Bildpaare bei 5 m und in den Übergängen.
+WASD bewegt, Q/E dreht, T/G ändert die Blickhöhe und F3 zeigt die Messwerte.
+Die Zählung ordnet einzelne langsame Bilder keiner Ursache zu.
+
+### Geänderte Dateien D1700–D1702
+
+- `content/dorfheute.json`, `src/data/schema.ts` und `package.json`.
+- In `src/scenes/` die Dateien `RegionsSzene.tsx`, `Dorfteile.tsx`, `Dorfpfannen.ts`, `Rasenstufen.ts`, `Dorfputz.ts`, `Putzrelief.ts`, `Dorfblock.ts` und `Musterwand.ts`.
+- In `src/world/` die Dateien `dorfheute.ts`, `kachelgruppen.ts`, `terrain.ts`, `dorfwiese.ts`, `dorfwuchs.ts`, `hausmaterial.ts` und `hauspom.ts`.
+- In `tests/` die vier neuen Proben `dorftempo.test.ts`, `dorfgras.test.ts`, `dorfefeu.test.ts` und `dorfputz.test.ts`.
+- In Runde 2 zusätzlich `src/world/dorfteil.ts`, `src/scenes/Dorflaub.ts`, `src/world/kalkfilter.ts`, `src/scenes/kalkarbeiter.ts` und `tests/kalkmuster.test.ts`.
+- In Runde 3 zusätzlich `tests/dorfefeulicht.test.ts`.
+- Dieser Bericht und die Register `_INDEX.md` von content, src, tests und docs.
 
 ## Spielrunde 17 · Putz, Öffnungen und Rasen im Dorf
 
