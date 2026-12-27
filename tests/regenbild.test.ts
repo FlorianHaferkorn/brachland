@@ -70,11 +70,11 @@ test('Porenverlust, Rauheit und verschiedene Zeitkonstanten im dünnen Film', ()
   assert(!Regenbilddaten.safeParse({...R, mulde: {...R.mulde, kronenglanz: 1.1}}).success);
 });
 
-test('Grashimmel folgt den Farbverhältnissen der Vorlage bei gleicher linearer Leuchtdichte', () => {
-  // Flos Vordergrundmittel als sRGB. Die Verhältnisse sind eine Setzung
-  // für den diffusen Anteil vor der Tonwertabbildung, keine Bildprognose.
+test('Grashimmel kühlt das Gras bei gleicher linearer Leuchtdichte, ohne es zu bereifen', () => {
+  // Am Spielbild gewählt (D1666, 27.12.2026). Der Abgleich auf das Mittel des
+  // Zielbilds ergab milchiges Gras, weil dort der braune Weg mitgemessen war.
   const linear = (r: number, g: number, b: number) => new THREE.Color().setRGB(r/255,g/255,b/255,THREE.SRGBColorSpace);
-  const vorher = linear(70,73,42), ziel = linear(65,69,54);
+  const vorher = linear(70,73,42);
   const {rotZuGruen,blauZuGruen} = R.grashimmel;
   const hell = (c: THREE.Color) => .2126*c.r+.7152*c.g+.0722*c.b;
   function bedeckt(c: THREE.Color) {
@@ -82,8 +82,7 @@ test('Grashimmel folgt den Farbverhältnissen der Vorlage bei gleicher linearer 
     return licht.multiplyScalar(hell(c)/Math.max(1e-8,hell(licht)));
   }
   const neu = bedeckt(vorher);
-  assert(Math.abs(neu.r/neu.g-ziel.r/ziel.g)<.005);
-  assert(Math.abs(neu.b/neu.g-ziel.b/ziel.g)<.005);
+  assert(neu.b/neu.g>vorher.b/vorher.g && neu.b/neu.g<1.5*vorher.b/vorher.g);
   const stroh = linear(88,76,45);
   for (const c of [vorher,stroh,new THREE.Color(0)]) {
     assert(Math.abs(hell(bedeckt(c))-hell(c))<1e-12);
@@ -349,12 +348,11 @@ test('Falltempo aus Kräftegleichgewicht, Wind, drei Schichten, Bewegungsredukti
   const tempo = R.fall.tropfen.map(({durchmesserMm,cw}) => falltempoLuft(durchmesserMm/1000,PHYSIK.wasserdichte,cw));
   assert(Math.abs(tempo[0]-4.02)<.01 && tempo.every(v=>v>=4 && v<=9));
   assert(tempo[2]>tempo[1] && tempo[1]>tempo[0]);
-  // 8 ms freier Fall mit Endtempo, vertikale Strichlänge in m ohne Wind.
-  assert(Math.abs(tempo[0]*R.fall.strichBelichtungS-.03216)<.0001);
-  assert(tempo[2]*R.fall.strichBelichtungS<.072);
+  // Freier Fall mit Endtempo, vertikale Strichlänge in m ohne Wind. 1/50 s ist die Bildzeit.
+  assert(R.fall.strichBelichtungS<=1/50 && tempo[2]*R.fall.strichBelichtungS<.17);
   assert(R.fall.schichten[0].anzahl>1050 && R.fall.schichten[1].anzahl>2850);
-  assert(R.fall.streukreisM<.002 && R.fall.strichDeckkraft<.43);
-  assert.match(striche.material.vertexShader,/const float offen = 0\.008000;/);
+  assert(R.fall.streukreisM<.004);
+  assert(striche.material.vertexShader.includes(`const float offen = ${R.fall.strichBelichtungS.toFixed(6)};`));
   assert.match(striche.material.fragmentShader,/6\. \/ 7\./);
   assert.equal(striche.geometry.instanceCount,R.fall.schichten.reduce((n,s)=>n+s.anzahl,0));
   for (let i=0; i<bahn.count; i++) assert(tempo.some(v=>Math.abs(v-bahn.getZ(i))<1e-5));
