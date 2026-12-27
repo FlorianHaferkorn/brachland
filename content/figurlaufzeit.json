@@ -18,9 +18,11 @@
   },
   "kimodo": {
     "sprung": {
-      "abdruck": 0.08333333333333333, "hub": 0.014,
-      "fangen": 0.1, "landung": 0.32, "anschluss": 0.15, "standTiefe": 0.15, "laufTiefe": 0.07,
-      "warum": "D1338/1339. Darstellungszeiten in s und Wege in m als Setzung. Im Stand fünf Bilder bei 60 Hz am Boden, am Abdruck 14 mm über Ruhe. Bei sofortigem Spielimpuls bleibt für die sichtbare Wurfparabel weniger Zeit, daher 0,404 m statt 0,522 m Schwerpunktanstieg. Im Lauf setzt das Gegenbein auf. Nachgeben der Knie unter Last in 0,10 s, Rückkehr zum Stand oder Anschluss an den Laufschritt. Segmentmassen wie in der Standprobe, ohne Gepäck."
+      "langsamBis": 2, "senken": 3.2, "ein": 0.09, "fall": 0.32,
+      "stand":   { "clip": "Kim_SprungStand", "ab": 1.85, "auf": 2.2833333333, "rate": 0.90, "druck": 0.125, "aus": 0.36 },
+      "langsam": { "clip": "Kim_SprungLangsam", "ab": 1.95, "auf": 2.4833333333, "rate": 1.10, "druck": 0.15, "aus": 0.28 },
+      "lauf":    { "clip": "Kim_SprungLauf", "ab": 0.3833333333, "auf": 0.85, "rate": 1, "druck": 0.16, "aus": 0.24 },
+      "warum": "D1338/1339. CMU 16_02, 16_07, 49_05. ab und auf in Clips, Sekunden seit Bild 5 der BVH. Setzungen nach Abdruck und Aufsatz am Stiefel des Spielrigs. Bis 2 m/s zweibeinig. Aus dem fliegenden Sprintschritt bis 3,2 m/s ins Einfedern absenken, Setzung analog zum Spielimpuls. Rate relativ zur Aufnahme, druck in s vom Spielimpuls bis zum Lösen. ein und aus in s für den Übergang in die Aufnahme und nach Landung zurück. fall in s für das Ausklingen der letzten Flugpose über Kanten. Schwerpunkt wie in der Standprobe ohne Gepäck. Die sichtbare Flugzeit ist kürzer als der Wurf des Spielankers, damit die Knie am Boden strecken und abfangen."
     },
     "bereit": {
       "versatz": 0.13, "senken": 0.036, "seit": 0.355, "vor": 0.16, "tief": 0.415,
@@ -35,27 +37,10 @@
       "warum": "D1338/1339. CMU 104_54 ab Bild 84, 60 Hz. Setzungen für die Darstellung. Anteil für Takt und Schrittweite höchstens 20 Prozent, Rest am Stützpunkt. Tempovorschau in s über knapp einen Schritt. Ab dem dritten Schwung bis zu 8 Prozent zusätzlichen Takt für den kürzeren Anschluss an den Lauf, bei gröberer Abtastung weniger. Drei Viertel des Kippwinkels von Bild 36 bis 84 zusätzlich während der Standblende. Ausgleich der früheren Aufrichtung von Auf_Lauf in Grad. Sprint mit zusätzlicher Vorlage in Grad während des Aufrichtens. Nachsetzen bei Abbruch bis 0,4 s. Rückzug des Schwungfußes vor dem Sprintaufsatz ab 7 m/s mit Faktor und Abklingzeit in s, Streckreserve des Beins in m und Winkelbeschleunigung des Stiefels in rad/s². Wie bisher im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² für den aktiv bewegten Fuß. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen."
     },
     "rolle": {
-      "marken": [
-        [0, 0, 14, -11, 0, 0, 0.92, -0.06, 0.1],
-        [4, 4, 43, 52, 5, 8, 0.78, 0.1, 0.26],
-        [7, 6, 89, 116, 14, 24, 0.65, 0.23, 0.39],
-        [10, 10, 142, 201, 52, 48, 0.5, 0.32, 0.5],
-        [13, 16, 196, 265, 40, 46, 0.42, 0.3, 0.45],
-        [15, 19, 217, 283, 15, 37, 0.32, 0.25, 0.35],
-        [16, 20, 223, 289, 6, 35, 0.29, 0.2, 0.3],
-        [17, 21, 229, 295, -2, 34, 0.24, 0.1, 0.2],
-        [19, 24, 248, 316, -16, 30, 0.16, -0.25, -0.13],
-        [22, 27, 298, 358, -12, 23, 0.22, -0.22, 0.04],
-        [25, 30, 336, 385, -4, 9, 0.38, -0.08, 0.23],
-        [29, 35, 366, 393, 0, 3, 0.6, 0.05, 0.35],
-        [33, 40, 380, 372, 0, 0, 0.8, -0.17, 0.23],
-        [39, 43, 378, 354, 0, 0, 0.91, -0.12, 0.13],
-        [45, 45, 374, 349, 0, 0, 0.92, -0.06, 0.1]
-      ],
-      "arm": [[0,0,0],[5,0,0],[7,0,-12],[8,-15,-23],[9,-7,-13],[10,0,0],[45,0,0]],
-      "hubMax": 0.059, "huefteGrad": 118, "knieGrad": 139, "beinAbGrad": 14, "beinAusGrad": 12,
-      "sohle": 0.08, "spur": 0.14, "abdruck": 0.32, "auftritt": 0.14,
-      "warum": "D1338. Gesetzte Stützposen für den vorhandenen Clip, keine Aufnahme. Je Marke Bild und Quellbild bei 60 Hz, Becken- und Brustdrehung vorwärts, Querneigung und zusätzliche Kopfbeugung in Grad, Zielhöhe der Hocke und beide Knöchel hinter der Wurzel in m. Hubgrenze in m je 1/60 s. Arm je Bild mit Zusatzwinkeln von Unterarm und Hand in Grad. Hüft- und Kniebeugung, Abspreizen und Ausdrehen der Beine in Grad. Höhe des Knöchels, halbe Spur, Abstand bei Abdruck und Auftritt in m. Stützfuß nach Spielweg, Höhe nach verformter Haut beim Laden."
+      "zeiten": [[0,26],[6,40],[7,44],[8,47],[10,50.75],[13,54],[15,58],[19,62.5],[21,66],[27,81],[31,91],[33,96],[45,114]],
+      "wegMax": 0.12, "vorlast": 0.02, "auftritt": 30, "bindung": 3, "hubMax": 0.059, "anlegen": 0.1,
+      "stange": 0.19, "hammer": 0.09, "seite": 0.085, "schulter": 0.26,
+      "warum": "D1338/1339. CMU 127_24 ab BVH-Bild 5. Gesetzte Zeiten in Bildpaaren bei 60 Hz (Spiel, Aufnahme). Weggrenze in Rollrichtung und Hubgrenze über Grund in m je 1/60 s. Schneller durch die angeschnittene Hechtphase, langsamer über Schulter und Rücken, schneller in die Hocke für den Anschluss an die Regel. Auftritt des linken Stiefels und Dauer der Bindeblende in Bildern, 2 cm Vorlast für den Wechsel von der Hand auf den Ballen. Waffen über die Dauer in s an die Rückenachse und zurück. Angenommene Beweglichkeit des Gurtes in m je Schaft längs und gemeinsam seitwärts, Wechsel des Anschlags um die Schulterphase in s. Keine Kraftmessung, Bodendurchdringung der Waffen bleibt."
     },
     "stand": {
       "breite": 0.25, "ausGrad": 11, "versatz": 0.043, "senken": 0.009, "kippenGrad": 3,

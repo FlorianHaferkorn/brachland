@@ -326,10 +326,13 @@ const laeufe=[
   ['Auf_Abstoppen',[['127_05',1,387]],true]
 ];
 const referenzen=new Map();
-function abschnitt([id,von,bis],offen){
-  const {bilder:B,faktor,hz}=einlesen(pfad(id),cmu,120);
+function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false){
+  const {bilder:B,faktor,hz}=einlesen(datei,cmu,120);
   const t=B[0], ende=B[Math.min(bis,B.length-1)];
-  const delta=flach(minus(ende.p,B[von].p)),kurs=um(Math.PI-Math.atan2(delta.x,delta.z));
+  const delta=flach(minus(ende.p,B[von].p));
+  // Bei einem Sprung auf der Stelle liefert die mittlere Schulterachse den Kurs.
+  const linke=stand&&summiere(B.slice(von,bis).map(r=>r.links));
+  const kurs=um(stand?Math.PI+Math.atan2(linke.z,linke.x):Math.PI-Math.atan2(delta.x,delta.z));
   const links=flach(t.links).normalize();
   if(hz!==120||links.x<.95||seiten.some(s=>Math.abs(richtung(t.orte,'upperarm',s).normalize().x)<.85||
     richtung(t.orte,'thigh',s).normalize().y>-.95)||t.p.distanceTo(B[1].p)>.01)
@@ -374,7 +377,7 @@ function abschnitt([id,von,bis],offen){
     const h=Math.min(tief(f),tief(z));
     return h<.068&&[f,z].some(k=>tief(k)<h+.025&&v(k)<.78);
   }
-  return {bild,n,weg:delta.length(),info:{datei:pfad(id),bereich:[von,bis],skalierung:faktor/.0564444,
+  return {bild,n,weg:delta.length(),info:{datei,bereich:[von,bis],skalierung:faktor/.0564444,
     kontakt120:folge(2*n,i=>seiten.map(s=>kontakt(von+i,s)))}};
 }
 
@@ -402,11 +405,7 @@ function laufbilder(job,teile){
   return B;
 }
 
-// Kontaktanker in Weltkoordinaten, bei einem Wechsel der tragenden
-// Sohlenkante den gemeinsamen Punkt des Bildpaares beibehalten.
-function laufBeine(B,job){
-  const n=B.length,offen=job.offen;
-  const index=i=>offen?Math.max(0,Math.min(n-1,i)):(i+n)%n;
+function richteRumpf(B){
   // Gleiche Rumpfachse trotz unterschiedlicher Wirbellängen. Die
   // Halsposition liegt auf dem Strahl vom Becken durch Neck1 und
   // zugleich auf der Kugel um den ersten Wirbel. Kopf bleibt in Weltrotation.
@@ -420,6 +419,23 @@ function laufBeine(B,job){
     const korrektur=differenz(achse,ziel);
     for(const k of ['spine_01','spine_02','spine_03'])r.w[k].premultiply(korrektur);
   }
+}
+
+function lokalisiere(B){
+  for(const r of B){
+    r.w.root=basis;r.q={};
+    for(const k of namen)r.q[k]=r.w[eltern(k)].clone().invert().multiply(r.w[k]).normalize();
+    for(const k of finger)r.q[k]=idle[0].q[k].clone();
+    r.p.sub(ursprung).applyQuaternion(basis.clone().invert());
+  }
+}
+
+// Kontaktanker in Weltkoordinaten, bei einem Wechsel der tragenden
+// Sohlenkante den gemeinsamen Punkt des Bildpaares beibehalten.
+function laufBeine(B,job){
+  const n=B.length,offen=job.offen;
+  const index=i=>offen?Math.max(0,Math.min(n-1,i)):(i+n)%n;
+  richteRumpf(B);
   // Nur im freien Schwung die sehr schnelle Richtungsumkehr dämpfen.
   for(const [h,s] of seiten.entries())for(const k of ['thigh_'+s,'calf_'+s]){
     const q=B.map(r=>r.w[k]);
@@ -527,12 +543,7 @@ function laufBeine(B,job){
       r.w[k]=r.w[fu].clone().multiply(q[i].clone().slerp(nachbarn,.5));
     });
   }
-  for(const r of B){
-    r.w.root=basis;r.q={};
-    for(const k of namen)r.q[k]=r.w[eltern(k)].clone().invert().multiply(r.w[k]).normalize();
-    for(const k of finger)r.q[k]=idle[0].q[k].clone();
-    r.p.sub(ursprung).applyQuaternion(basis.clone().invert());
-  }
+  lokalisiere(B);
 }
 
 const puffer=wurzel.listBuffers()[0];
@@ -556,6 +567,63 @@ function schreibe(name,B,hz=30,offen=false){
     }));
   }
   return clip;
+}
+
+function entferneBestandsclips(){
+  for(const c of wurzel.listAnimations()){
+    for(const s of [...c.listSamplers(),...c.listChannels()])s.dispose();
+    c.dispose();
+  }
+}
+
+// Die fünf ersten Bilder (einschließlich der T-Kalibrierung) entfallen
+// wie in sprungmess.py. Zeit 0 entspricht damit BVH-Bild 5, nullbasiert.
+// Nur jedes zweite Bild übernehmen, kein Schnitt zwischen Aufnahmen.
+if(process.argv.includes('--sprung')){
+  const ausgabe='public/figuren/held/held-clips-sprung.glb';
+  const auswahl=[
+    ['Kim_SprungStand','16_02',467],
+    ['Kim_SprungLangsam','16_07',423],
+    // Nach dem Satz läuft 49_05 weiter, 127_22 bremst bis fast zum Stand.
+    ['Kim_SprungLauf','49_05',165],
+    ['Kim_Rolle','127_24',339]
+  ];
+  entferneBestandsclips();
+  for(const [ziel,id,bis] of auswahl){
+    const teil=abschnitt([id,5,bis],true,'.cache/referenz/cmu-sprung/'+id+'.bvh',id==='16_02');
+    const B=laufbilder({ziel,offen:true},[teil]);
+    // Dieselbe T-Kalibrierung und Wirbelkorrektur wie Auf_Lauf. Keine
+    // Lauf-IK am fliegenden oder rollenden Körper. Die Spielbahn führt
+    // horizontal, die Darstellung setzt die tiefste Stelle auf den Boden.
+    richteRumpf(B);
+    const aufstand=[];
+    for(const r of B){
+      r.p.set(0,r.p.y,0);
+      for(const [i,s] of seiten.entries())if(r.kontakt[i]){
+        const fuss=r.p.clone();
+        for(const [k,e] of [['thigh','pelvis'],['calf','thigh_'+s],['foot','calf_'+s]])
+          fuss.add(versatz(k+'_'+s).applyQuaternion(r.w[e]));
+        aufstand.push(tiefe(sohle(fuss,versatz('ball_'+s).applyQuaternion(r.w['foot_'+s])))-boden);
+      }
+    }
+    const hoehe=mittel(aufstand);
+    if(!Number.isFinite(hoehe))throw Error('Kein Aufstand '+id);
+    for(const r of B)r.p.y-=hoehe;
+    lokalisiere(B);
+    schreibe(ziel,B,60,true);
+  }
+  await d.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}));
+  const daten=await io.writeBinary(d);
+  const neu=(await io.readBinary(daten)).getRoot();
+  for(const [ziel] of auswahl){
+    const B=referenzen.get(ziel),R=abtasten(neu,ziel,60);
+    const fehler=abweichung(B,R);
+    if(R.length!==B.length||Object.values(fehler).some(f=>!(f.max<.01)))
+      throw Error('Übertragung prüfen '+ziel+' '+JSON.stringify(fehler));
+    console.log(ziel,R.length,'Bilder bei 60 Hz, Fehler in Grad',fehler);
+  }
+  writeFileSync(ausgabe,daten);
+  process.exit(0);
 }
 
 // Nur die Kimodo-Probe. Nullbild ist die T-Pose, 84 der sichtbare
@@ -646,10 +714,7 @@ if(process.argv.includes('--antritt')){
     return flach(minus(roh[h].p,roh[l].p)).length()*massstab*120/(h-l);
   });
   const senke=B.map((_,i)=>filter(i,1.6,j=>B[j].p.y-roh[1].p.y)*massstab);
-  for(const c of wurzel.listAnimations()){
-    for(const s of [...c.listSamplers(),...c.listChannels()])s.dispose();
-    c.dispose();
-  }
+  entferneBestandsclips();
   laufBeine(B,job);
   for(const r of B){
     // Horizontal führt die beschleunigte Spielbahn. Der Restweg

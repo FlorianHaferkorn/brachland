@@ -2,10 +2,10 @@
   "stand": "D412, 22.11.2026: Entscheidungen D411 (Flo, A-34). Arbeitswerte bis zum Lauf am M1, nichts davon gespielt. Herleitung docs/design/BRACHLAND_Physik-Pruefung_v1.md",
   "sprung": {
     "standard": 5.4,
-    "kimodo": 3.2,
+    "kimodo": 3.2, "vorlaufStand": 0.1, "standBis": 0.15,
     "real": "Freier Wurf mit v²/(2g) Hub und 2v/g Flugzeit bis zur gleichen Höhe. Die Geschwindigkeit ist gesetzt, keine Messung am Menschen.",
     "quelle": "Vorgabe Flo 27.12.2026, D1339. Standard aus spieler/tempo.ts.",
-    "warum": "D1339, Flo 27.12.2026. Absprunggeschwindigkeit in m/s als Setzung. Nur bei ?kimodo=1 sportlicher Sprung mit 0,522 m Hub statt 1,486 m (v²/2g bei g = 9,81 m/s²). Der Kraftstoß wirkt sofort, damit die Eingabe direkt greift. Ausdauerkosten unverändert."
+    "warum": "D1339, Flo 27.12.2026. Absprunggeschwindigkeit in m/s als Setzung. Nur bei ?kimodo=1 sportlicher Sprung mit 0,522 m Hub statt 1,486 m (v²/2g bei g = 9,81 m/s²). Setzung nur für Kimodo. Unter 0,15 m/s wie beim Stand D458 bleibt der Tastendruck 0,10 s zum Einfedern gespeichert. In Bewegung beginnt der Wurf sofort. Ausdauerkosten unverändert."
   },
   "laufen": {
     "gehen": 4.2,

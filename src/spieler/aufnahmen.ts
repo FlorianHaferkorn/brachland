@@ -39,7 +39,7 @@ export function mitWegtabelle({ animations, parser }: Clipdatei): AnimationClip[
 }
 
 /** Gemeinsamer Ladeweg für den Spiel- und Skelettlauf. */
-export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Clipdatei) {
+export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Clipdatei, spruenge: AnimationClip[]) {
   const kim = mitWegtabelle(datei);
   for (const c of kim) c.userData.ruhe = ruhemarken(c,datei.scene);
   const trab = kim.find(c => c.name === 'Kim_Lauf')!;
@@ -84,7 +84,7 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
   const wechsel = [...kim.filter(c=>c!==trab),hang].map(c=>laufarme(c,lauf,stand));
   const sprint=kimodosprint(lauf);
   lauf.userData.ballenbahn=[ballenbahn(lauf,datei.scene),ballenbahn(sprint,datei.scene)];
-  return kimodoHaende([...bestand, ...wechsel, antritt, rechts, lauf, sprint], STANDCLIP);
+  return kimodoHaende([...bestand, ...wechsel, antritt, rechts, lauf, sprint, ...spruenge], STANDCLIP);
 }
 
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */
@@ -92,7 +92,8 @@ export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AU
   : KIMODO ? vorgabe => {
     const aufnahmen = useGLTF(AUFNAHMEN_HELD).animations, kimodo = useGLTF(KIMODO_HELD) as unknown as Clipdatei;
     const start = useGLTF('/figuren/held/held-clips-antritt.glb') as unknown as Clipdatei;
-    return useMemo(() => kimodoBank([...vorgabe, ...aufnahmen], kimodo, start), [vorgabe, aufnahmen, kimodo, start]);
+    const spruenge = useGLTF('/figuren/held/held-clips-sprung.glb').animations;
+    return useMemo(() => kimodoBank([...vorgabe, ...aufnahmen], kimodo, start, spruenge), [vorgabe, aufnahmen, kimodo, start, spruenge]);
   }
   : vorgabe => { const neu = useGLTF(AUFNAHMEN_HELD).animations; return useMemo(() => ohneWaffe([...vorgabe, ...neu]), [vorgabe, neu]); };
 

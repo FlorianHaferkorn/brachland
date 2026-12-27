@@ -141,12 +141,15 @@ export class Kimodowechsel {
       || art==='hieb' || von==='hieb' || von==='hut' || art==='hut');
     if (art==='luft') this.gelandet = true;
     else if (art!=='gang' || !this.nachlauf && !bremst) this.gelandet = false;
-    if (wechsel || art==='luft' || this.gelandet && bremst || art==='block' || art==='hieb')
+    // Der erste Schritt aus der tiefen Rollhocke übernimmt auch
+    // den Versatz der Bein-IK, insbesondere bergauf.
+    const ausRolle=von==='rolle' && art==='gang';
+    if (ausRolle || wechsel || art==='landung' || art==='luft' || this.gelandet && bremst || art==='block' || art==='hieb')
       this.nachlauf = w.auslauf;
     else this.nachlauf = Math.max(0,this.nachlauf-dt);
     this.vorher = waffe;
     this.art = art;
-    const pruefen = this.bereit && !aktiv && art!=='rolle' && this.nachlauf>0;
+    const pruefen = (this.bereit || ausRolle) && !aktiv && art!=='rolle' && this.nachlauf>0;
     this.bereit = art!=='rolle';
     const mitte = this.becken.getWorldPosition(p);
     const grenze = w.grenze*dt;

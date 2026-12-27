@@ -1587,6 +1587,13 @@ const Traglastwerte = z.object({
  */
 const sek = (max: number) => z.number().min(0).max(max);
 const grad = (max: number) => z.number().min(0).max(max);
+const Sprungaufnahme = z.object({
+  clip: z.string().min(1), ab: sek(4), auf: sek(4), rate: z.number().min(.8).max(1.2),
+  druck: sek(.2), aus: sek(.5),
+}).strict().refine(s => {
+  const flug = (s.auf-s.ab)/s.rate;
+  return flug >= .45 && flug <= .55 && s.druck+flug < 2*3.2/9.81;
+}, 'Sichtbarer Flug 0,45 bis 0,55 s innerhalb der Kimodo-Wurfbahn');
 export const Figurlaufzeit = z.object({
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
@@ -1599,10 +1606,9 @@ export const Figurlaufzeit = z.object({
   }).strict(),
   kimodo: z.object({
     sprung: z.object({
-      abdruck: z.number().positive().max(.1), hub: z.number().positive().max(.04),
-      fangen: sek(.2), landung: sek(.4), anschluss: sek(.25),
-      standTiefe: z.number().positive().max(.25), laufTiefe: z.number().positive().max(.15), warum: z.string().min(1),
-    }).strict().refine(s=>s.fangen>0 && s.fangen<s.anschluss && s.anschluss<s.landung),
+      langsamBis: z.number().positive().max(3), senken: z.number().positive().max(3.6), ein: sek(.2), fall: sek(.5),
+      stand: Sprungaufnahme, langsam: Sprungaufnahme, lauf: Sprungaufnahme, warum: z.string().min(1),
+    }).strict(),
     bereit: z.object({
       versatz: z.number().positive().max(.2), senken: z.number().positive().max(.08),
       seit: z.number().positive().max(.45), vor: z.number().positive().max(.3), tief: z.number().positive().max(.55),
@@ -1619,14 +1625,13 @@ export const Figurlaufzeit = z.object({
       hubTempo: z.number().positive().max(1.5), warum: z.string().min(1),
     }).strict(),
     rolle: z.object({
-      marken: z.array(z.tuple([grad(45),grad(45),grad(410),z.number().min(-30).max(410),
-        z.number().min(-60).max(60),grad(70),z.number().positive().max(1),z.number().min(-1).max(1),z.number().min(-1).max(1)])).min(2)
-        .refine(a=>a[0][0]===0 && a.at(-1)![0]===45 && a.every(([t,b],i)=>!i || t>a[i-1][0] && b>=a[i-1][1])),
-      arm: z.array(z.tuple([grad(45),z.number().min(-70).max(70),z.number().min(-70).max(70)])).min(2)
-        .refine(a=>a[0][0]===0 && a.at(-1)![0]===45 && a.every(([t],i)=>!i || t>a[i-1][0])),
-      hubMax: z.number().positive().max(.06), huefteGrad: grad(135), knieGrad: grad(155), beinAbGrad: grad(35), beinAusGrad: grad(35),
-      sohle: z.number().positive().max(.15), spur: z.number().positive().max(.25),
-      abdruck: z.number().positive().max(.5), auftritt: z.number().positive().max(.4), warum: z.string().min(1),
+      zeiten: z.array(z.tuple([z.number().min(0).max(45),z.number().min(0).max(160)])).min(2)
+        .refine(a=>a[0][0]===0 && a.at(-1)![0]===45 && a.every(([t,b],i)=>!i || t>a[i-1][0] && b>a[i-1][1])),
+      wegMax: z.number().min(.116).max(.12), vorlast: z.number().min(0).max(.04),
+      auftritt: z.number().min(1).max(33), bindung: z.number().positive().max(6),
+      stange: z.number().positive().max(.25), hammer: z.number().positive().max(.15),
+      seite: z.number().positive().max(.12), schulter: sek(.4),
+      hubMax: z.number().positive().max(.06), anlegen: sek(.2), warum: z.string().min(1),
     }).strict(),
     stand: z.object({
       breite: z.number().min(.2).max(.32), ausGrad: grad(20), versatz: z.number().min(.02).max(.055),
@@ -2850,7 +2855,7 @@ const Benannt = {
 };
 const Tempo = z.number().positive().max(60);
 export const Bewegung = z.object({
-  sprung: z.object({ standard: Tempo, kimodo: Tempo, ...Benannt }).strict()
+  sprung: z.object({ standard: Tempo, kimodo: Tempo, vorlaufStand: z.number().min(0).max(.1), standBis: Tempo, ...Benannt }).strict()
     .refine(s => s.kimodo < s.standard, 'Die Kimodo-Probe senkt den Absprung'),
   stand: z.string(),
   laufen: z.object({

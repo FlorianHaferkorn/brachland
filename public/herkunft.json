@@ -168,6 +168,13 @@
   "quelle": "tools/aufnahmeclips.mjs --antritt, Beleg .cache/referenz/cmu-lauf/QUELLEN.md. 104_53 und 127_03 nur zum Vergleich."
  },
  {
+  "datei": "held/held-clips-sprung.glb (D1338/1339, nur ?kimodo=1)",
+  "rolle": "Standsprung 16_02, langsamer Vorwärtssprung 16_07, Laufsprung 49_05 und Rolle 127_24, je eine CMU-Aufnahme vom 120-Hz-Raster ab Bild 5 auf das Spielrig bei 60 Hz übertragen. Finger in Ruhe wie bei Auf_Lauf aus Idle (Quaternius, CC0).",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH-Fassung von Bruce Hahne (cgspeed). The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "CMU erlaubt die Nutzung auch in verkauften Produkten. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "node tools/aufnahmeclips.mjs --sprung, Beleg .cache/referenz/cmu-sprung/QUELLEN.md. Geladen mit Flos Ja am 27.12.2026."
+ },
+ {
   "datei": "held/held-clips-kimodo.glb (D1338, nur ?kimodo=1)",
   "rolle": "Eigene generierte Bewegungen vom 26.12.2026 auf dem vorhandenen Skelett von held-clips.glb. Anlauf, Schleife und Auslauf aus loslaufen_anhalten, Wenden aus wende.",
   "autor": "[NVIDIA Kimodo](https://huggingface.co/spaces/nvidia/Kimodo), Kimodo-SOMA-RP-v1, 30 Bilder/s, je 6 s",

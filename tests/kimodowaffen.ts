@@ -1,6 +1,9 @@
 /** D1338 · Eindringtiefe der beiden Rückenwaffen, unabhängig vom Körperkontakt. */
+import { rollwaffen as rolleAmGurt } from '../src/spieler/kimodorolle.js';
+import { FIGUR } from '../src/figur/werte.js';
+import { SPIELERIN } from '../src/kampf/echtzeit.js';
 import { readFileSync } from 'node:fs';
-import { Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import { Group, Mesh, MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three-stdlib';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { bindeSpeertragepose, SPEERTRAGE } from '../src/kampf/speertragepose.js';
@@ -28,12 +31,24 @@ export async function rollwaffen(figur: Object3D) {
     return halter;
   }));
   const speer = bindeSpeertragepose(stuecke[0], figur);
+  const anlegen=rolleAmGurt({speer:stuecke[0],axt:stuecke[1]});
+  const laengs=new Vector3(0,1,0).applyQuaternion(figur.getWorldQuaternion(new Quaternion()))
+    .applyQuaternion(brust.getWorldQuaternion(new Quaternion()).invert());
   brust.remove(...stuecke);
   const punkt = new Vector3();
-  // Die Feder hat in der Rolle Gewicht null. Nur die Querlage des Speers wirkt.
+  // Die Feder hat in der Rolle Gewicht null. Beide Schäfte folgen der Rückenachse.
   // Kein Anheben der Ansicht, keine Waffenecken im Netz der Figur.
   return (_dt: number, boden: (x: number, z: number) => number, clipAnteil: number, alteAnsicht?: Object3D) => {
-    speer.stelle(clipAnteil);
+    if(alteAnsicht) speer.stelle(clipAnteil);
+    else {
+      const zeit=clipAnteil*(SPIELERIN.rolle.dauer+.2);
+      anlegen(zeit);
+      if(Math.min(zeit,SPIELERIN.rolle.dauer-zeit)>=FIGUR.kimodo.rolle.anlegen) {
+        for(const halter of stuecke)
+          if(punkt.set(0,-1,0).applyQuaternion(halter.quaternion).angleTo(laengs)>1e-5)
+            throw new Error('Schaft weicht von der Rückenachse ab');
+      }
+    }
     brust.add(...stuecke);
     if (alteAnsicht) speer.stuetze(alteAnsicht, boden, clipAnteil);
     const abstaende = stuecke.map(halter => {
