@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnimationClip } from 'three';
+import { kimodosprint } from './kimodosprint.js';
 import { kimodolauf, laufarme, ruhemarken } from './kimodolauf.js';
 import { kimodoHaende, leereHaende } from './leerehaende.js';
 
 /** Nur die ausdrücklich gewählte Probe lädt die zusätzliche Bank. Die
- * Aufnahmen für Stand und Sprint bleiben dabei an, D1335–1337 bleiben aus. */
+ * Lasten und Hände nutzen die Federn aus D1335 auch bei Kimodo. */
 export function aufnahmewahl(suche: string) {
   const adresse = new URLSearchParams(suche);
   const kimodo = adresse.get('kimodo') === '1', aufnahmen = kimodo || adresse.get('aufnahmen') !== '0';
@@ -48,7 +49,7 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei) {
   hang.userData = trab.userData;
   const stand = bestand.find(c=>c.name===STANDCLIP)!;
   const wechsel = [...kim.filter(c=>c!==trab),hang].map(c=>laufarme(c,lauf,stand));
-  return kimodoHaende([...bestand, ...wechsel, lauf], STANDCLIP);
+  return kimodoHaende([...bestand, ...wechsel, lauf, kimodosprint(lauf)], STANDCLIP);
 }
 
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */

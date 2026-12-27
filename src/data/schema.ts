@@ -1598,6 +1598,20 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    sprint: z.object({
+      stand: z.number().min(.07).max(.12), anheben: z.number().min(0).max(.05),
+      ballenVor: z.number().min(-.05).max(.1), spur: z.number().min(0).max(.12),
+      binden: z.number().positive().max(1), abheben: z.number().positive().max(1),
+      vorGrad: z.number().min(0).max(10), verwindung: z.number().min(1).max(2),
+      verzug: z.tuple([z.number(),z.number(),z.number(),z.number(),z.number()]).refine(v=>v.every((x,j)=>x>=-.1 && x<=.2 && (!j || x>=v[j-1]))),
+      kippGrad: z.number().min(0).max(10), armAbGrad: z.number().min(0).max(20), beinAbGrad: z.number().min(0).max(10),
+      armGrad: z.tuple([z.number().negative().min(-90),z.number().positive().max(90)]),
+      elleGrad: z.tuple([z.number().min(90).max(160),z.number().min(40).max(90)]),
+      bein: z.array(z.tuple([z.number().min(0).lt(1), z.number().min(-60).max(90),
+        z.number().positive().max(180), z.number().min(0).max(150)])).min(4)
+        .refine(b => b[0][0] === 0 && b.every(([t],i) => !i || t > b[i-1][0]), 'Aufsteigende Phasen ab Stützmitte'),
+      warum: z.string().min(1),
+    }).strict(),
     kopf: z.object({ halt: z.number().min(0).max(1), hals: z.number().min(0).max(1), vorGrad: z.number().min(-30).max(40), halbwert: sek(0.5), warum: z.string().min(1) }).strict(),
     lauf: z.object({
       haltung: z.object({

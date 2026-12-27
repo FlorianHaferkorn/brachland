@@ -128,6 +128,7 @@ export function kimodolauf(aufnahme: AnimationClip, trab: AnimationClip, rig: Ob
     const kontakt = Math.abs(d*dauer) < stand/2-1/120 ? (d < -2/zyklus ? 3 : 2) << seite : 0;
     return [t*GEHEN, i/zyklus + 1-links+stand/(2*dauer), kontakt, 0, 0];
   });
+  clip.userData.hub = zeiten.map((_,i)=>hub(i));
   clip.userData.cmuZyklen = n/zyklus;
   return clip;
 }

@@ -311,7 +311,7 @@ export interface FeinEingabe {
   standAbstand?: number;
   /** D1338: Kontaktbits (Ferse, Ballen je Seite) und Restneigung in rad. */
   knoechelhoehe?: NonNullable<ReturnType<typeof baueSohlenkontakt>>['knoechelhoehe'];
-  kimodo?: Pick<Kimodoschritt, 'cmu' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
+  kimodo?: Pick<Kimodoschritt, 'cmu' | 'beckenhub' | 'stuetze' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
   /** D1335: Neigung nach Antritt und Bremsen; `steigung` des Wegs (Höhe je Meter, bergauf positiv). */
   lebendig?: boolean; steigung?: number;
   /** D1336: Beide Arme sind frei (Gehen, Laufen, Stehen ohne Last und ohne eigene Armbewegung). */
@@ -400,16 +400,16 @@ class Haftung {
   x = neueFeder(); z = neueFeder();
   altX = NaN; altZ = NaN;
 }
-function halteAuflage(b: Bein, x: number, z: number, kontakt: number, dt: number, cmu: boolean, ruht: boolean) {
+function halteAuflage(b: Bein, x: number, z: number, kontakt: number, dt: number, cmu: boolean, ruht: boolean, sprint: boolean) {
   const w = FIGUR.kimodo.lauf, h = b.halt, f = b.haftung ??= new Haftung();
   const bekannt = dt>0 && Number.isFinite(f.altX);
   if (!bekannt) h.fest = false;
   const vx = bekannt ? (x-f.altX)/dt : 0, vz = bekannt ? (z-f.altZ)/dt : 0;
   f.altX = x; f.altZ = z;
   const ruhig = ruht || bekannt && Math.hypot(vx,vz) <= w.ruhe;
-  // In der Wende überstreicht das Bein beim Wechsel der Stütze
-  // zwei Winkelsektoren. Im gleichmäßigen Lauf früher lösen.
-  const rand = cmu ? w.nachgeben : b.lang * Math.sin(2*w.grenzeGrad*GRAD);
+  // In der Wende und beim Einblenden der Sprintbahn überstreicht
+  // das Bein zwei Winkelsektoren. Im CMU-Lauf früher lösen.
+  const rand = cmu && !sprint ? w.nachgeben : b.lang * Math.sin(2*w.grenzeGrad*GRAD);
   if (h.fest && (!kontakt || Math.hypot(h.hx-x,h.hz-z) > rand)) {
     h.fest = false;
     f.x.x = h.ox; f.z.x = h.oz;
@@ -421,7 +421,10 @@ function halteAuflage(b: Bein, x: number, z: number, kontakt: number, dt: number
     h.hx = x+h.ox; h.hz = z+h.oz;
     f.x.x = f.z.x = 0;
     const anteil = Math.min(1, w.ruhe / (Math.hypot(vx,vz)||1));
-    f.x.v += vx*anteil; f.z.v += vz*anteil;
+    // Der Sprint führt die Sohle bereits auf einen festen Punkt.
+    // Den letzten Flugschritt dort nicht als Schlupf fortschreiben.
+    if (sprint) f.x.v = f.z.v = 0;
+    else { f.x.v += vx*anteil; f.z.v += vz*anteil; }
     h.fest = true;
   }
   if (h.fest) {
@@ -1056,6 +1059,7 @@ export class Koerperfein {
     if (e.kimodo) {
       // Beide Oberschenkel hängen am Becken. Seine Eltern einmal von oben
       // durchgehen, die beiden Ketten darunter nur bis zum Knöchel.
+      beine[0].ober.parent!.position.z += e.kimodo.beckenhub;
       beine[0].ober.parent!.updateWorldMatrix(true, false);
       _v.setFromMatrixPosition(figur.matrixWorld);
     } else {
@@ -1109,14 +1113,14 @@ export class Koerperfein {
         const mass = FIGUR.gang.sohle;
         if (kim) {
           const bergab = !b.kontakt && kim.steigung < -FIGUR.kimodo.lauf.hang;
-          if (kontakt && (kim.cmu || bergab) && e.knoechelhoehe) {
-            // Im Sprint und nach einem Sprung kann der wirkliche Fuß
-            // noch im Schwung sein, wenn der Laufclip schon steht.
+          if (kontakt && (kim.cmu && !kim.sprintAnteil || bergab) && e.knoechelhoehe) {
+            // Nach einem Sprung kann der wirkliche Fuß noch im
+            // Schwung sein, wenn der Laufclip schon steht.
             const hoehe = e.knoechelhoehe(i,x,z,_q,b.ballen,hoeheAn);
             // Bergab ist der erste Aufsatz aus der ebenen Vorlage oft
             // unerreichbar. Bis zum Schnitt mit dem Hang im Schwung bleiben.
             const fern = bergab && Math.hypot(x-_ziel.x,hoehe-_ziel.y,z-_ziel.z) > b.lang;
-            if (fern || kim.cmu && _v.y-hoehe > FIGUR.kimodo.lauf.sohle) {
+            if (fern || kim.cmu && !kim.sprintAnteil && _v.y-hoehe > FIGUR.kimodo.lauf.sohle) {
               kontakt = 0;
               kim.kontakt &= ~(3 << (2*i));
             }
@@ -1126,6 +1130,18 @@ export class Koerperfein {
           richteStiefel(b, kontakt, x, z, grundY, dt, hoeheAn);
           if (kontakt & 2) {
             b.wx += _ansatz.x-_ballen.x; b.wz += _ansatz.z-_ballen.z;
+          }
+          if (kim.cmu && kim.sprintAnteil) {
+            // Der Ballen beschreibt im Stützfenster gegen die Figur
+            // genau den zurückgelegten Weg. In den freien Schwung
+            // gleitend ausblenden, bevor die Bein-IK den Knöchel setzt.
+            // Die Antrittsneigung dreht um die Sohle. Ihr horizontaler
+            // Versatz am Becken muss auch in die Schrittmitte eingehen.
+            const {gewicht,vor:weg} = kim.stuetze[i];
+            const vor = weg+b.ober.parent!.position.z*Math.sin(this.nicken.x);
+            const spur = (i ? -1 : 1)*FIGUR.kimodo.sprint.spur;
+            b.wx += gewicht*(_mitte.x+vx*vor+vz*spur-_ballen.x-b.wx);
+            b.wz += gewicht*(_mitte.z+vz*vor-vx*spur-_ballen.z-b.wz);
           }
         }
         else b.ballen.getWorldPosition(_ballen);
@@ -1147,7 +1163,7 @@ export class Koerperfein {
       }
       if (kim && e.knoechelhoehe) {
         const h = b.halt;
-        halteAuflage(b, x, z, kontakt, dt, kim.cmu, !!(kim.ruhe & (2 << (2*i))));
+        halteAuflage(b, x, z, kontakt, dt, kim.cmu, !!(kim.ruhe & (2 << (2*i))), kim.cmu && kim.sprintAnteil>0);
         if (kontakt === 3) { b.cx = _sohle.ferse.x + b.wx + h.ox; b.cz = _sohle.ferse.z + b.wz + h.oz; }
       } else if (kim && kontakt) {
         const h = b.halt;
@@ -1197,7 +1213,7 @@ export class Koerperfein {
       _ort.setFromMatrixPosition(pelvis.matrixWorld);
       const h = _ort.y-hoeheAn(_ort.x,_ort.z);
       const ziel = bahn.da ? Math.min(h+senk,vorschau) : h+davor;
-      fuehreBecken(bahn,pelvis,dt,ziel,hoeheAn,e.kimodo.cmu && !e.kimodo.sprintAnteil);
+      fuehreBecken(bahn,pelvis,dt,ziel,hoeheAn,e.kimodo.cmu);
       let rest = 0;
       for (let i=0; i<beine.length; i++) {
         const b = beine[i];

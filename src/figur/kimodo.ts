@@ -4,7 +4,7 @@ import { GEHEN, RENNEN } from '../spieler/tempo.js';
 import { kimodoGrenze, kimodoKraft, kimodoNeigung } from '../spieler/kimodokraft.js';
 import { falte, klemme, federSchritt, neueFeder } from './feder.js';
 import type { Bewegungsart } from './kette.js';
-import { FIGUR, GRAD } from './werte.js';
+import { FIGUR, G, GRAD } from './werte.js';
 
 type Marke = [meter: number, phase: number, kontakt: number, drehung: number, lot: number];
 type Bahn = readonly Marke[];
@@ -47,6 +47,17 @@ export function kimodoRueckkehr(von: Bewegungsart, dauer: number): number {
   return von === 'luft' || von === 'rolle' || von === 'block' || von === 'hieb' ? FIGUR.uebergang.gang : dauer;
 }
 
+/** Zeit ab Stützmitte (s). Im Flug ist die Beschleunigung −g.
+ * Im Stand geht die konstante Nettokraft des Laufs in einen halben
+ * Kosinusbogen über. Beide liefern denselben Impuls je kg, 2v.
+ * Höhe und Steigrate sind am Aufsatz und Abdruck stetig. */
+function federhub(t: number, schritt: number, stand: number, a: number) {
+  const flug = schritt-stand, v = G*flug/2;
+  const u = Math.min(t/stand,.5);
+  const stoss = v*stand*((1-a)*u*u+a*(1-Math.cos(Math.PI*u))/Math.PI);
+  return t<=stand/2 ? stoss : stoss+G*(flug**2/4-(schritt/2-t)**2)/2;
+}
+
 export class Kimodoschritt {
   clip: Clip | null = null;
   zeit = 0;
@@ -65,8 +76,9 @@ export class Kimodoschritt {
   richtung = 0;
   steigung = 0;
   quersteigung = 0;
-  sprintZeit = 0;
   sprintAnteil = 0;
+  beckenhub = 0;
+  readonly stuetze = [0,1].map(()=>({gewicht:0,vor:0}));
   private laufzeit = 0;
   arm = 0;
   kopf = 0;
@@ -131,7 +143,7 @@ export class Kimodoschritt {
    * Beim Gegenkurs bleibt die Ausrichtung bis zum Scheitel in der Aufnahme.
    * In genau einem Bild ohne Weg am Scheitel bleibt auch die Pose stehen. */
   pose<T extends Aktion>(bank: (name: Clip) => T | null, frei: boolean, tempo: number, blick: number, bremst: boolean, gangphase = 0,
-    sprint?: { mitte: number; tempo: number; dauer: number }) {
+    sprint?: { tempo: number; dauer: number }) {
     const warCMU = this.cmu;
     this.cmu = false;
     this.sprintAnteil = 0;
@@ -149,7 +161,7 @@ export class Kimodoschritt {
     const laufwert = FIGUR.kimodo.lauf, h = laufwert.haltung;
     this.laufzeit += this.dt;
     const zeit = (this.laufzeit + h.seed) * 2*Math.PI;
-    const streu = warCMU && Math.abs(tempo-GEHEN) < 1e-6 ? h.schritt*Math.sin(zeit/h.periode.schritt) : 0;
+    const streu = warCMU && tempo >= GEHEN-1e-6 ? h.schritt*Math.sin(zeit/h.periode.schritt) : 0;
     federSchritt(this.schritt, Math.max(w.min, (1 + streu - w.bergauf * Math.max(0, hang)) / Math.hypot(1, hang)), w.halbwert, this.dt);
     let ds = tempo * this.dt / this.weite;
     const zyklen = Number(bank('Kim_Lauf')!.getClip().userData.cmuZyklen ?? 0), hybrid = zyklen > 0;
@@ -254,13 +266,7 @@ export class Kimodoschritt {
     this.kopf = h.streuung*Math.sin(zeit/h.periode.kopf)*(1-this.sprintAnteil);
     this.zeit = t / (this.cmu ? 60 : 30);
     this.phase = lies(b, t, 1);
-    if (sprint && this.clip === 'Kim_Lauf') {
-      // Die Mitte der linken Stützphase liegt in Kim_Lauf bei Bild
-      // 18,5 (Ballen 17–20), im Sprint liest messeGang sie am Stiefel.
-      const phase = this.cmu ? this.weg * zyklen / ende(b) - laufwert.mitteKim/24
-        : (this.weg - lies(b, laufwert.mitteKim*(b.length-1)/24, 0)) / ende(b);
-      this.sprintZeit = ((1 + sprint.mitte + phase) % 1) * sprint.dauer;
-    }
+    this.beckenhub = 0;
     const nr = Math.round(t);
     // Beim Aufsetzen zwischen zwei Schlüsseln nicht auf den nächsten
     // Kontakt aufrunden. Das würde die Ferse zu früh flach ziehen.
@@ -269,7 +275,35 @@ export class Kimodoschritt {
     this.ruhe = ruhe?.[nr] ?? 0;
     if (ruhe && !dreht && !this.cmu) this.kontakt |= this.ruhe;
     this.hub[0] = this.hub[1] = 0;
-    if (this.cmu) {
+    if (this.cmu && this.sprintAnteil && sprint) {
+      const a = this.sprintAnteil, w = FIGUR.kimodo.sprint;
+      const zyklus = (b.length-1)/zyklen, phase = t/zyklus-laufwert.mitteKim/24;
+      // Dauer aus dem Weg des Doppelschritts. Die Anteile der
+      // Stützzeit zwischen Lauf und Sprint stetig überblenden.
+      const lang = sprint.tempo*sprint.dauer;
+      const dauer = ((1-a)*zyklus/60*GEHEN+a*lang)*this.weite/tempo;
+      const stand = dauer*((1-a)*laufwert.stand*60/zyklus+a*w.stand*RENNEN/lang);
+      // Beide Clips tragen dieselbe Beckenhöhe. Den linear gelesenen
+      // Hub einmal abziehen und durch die Bahn bei Isttempo ersetzen.
+      const hub = bank(this.clip)!.getClip().userData.hub as number[];
+      const j = Math.min(Math.floor(t),hub.length-2), altHub = hub[j]+(hub[j+1]-hub[j])*(t-j);
+      const seit = Math.abs(phase-Math.round(2*phase)/2)*dauer;
+      this.beckenhub = w.anheben*a+federhub(seit,dauer/2,stand,a)-altHub;
+      const gewicht = klemme(a/w.binden,0,1);
+      this.kontakt = this.ruhe = 0;
+      for (let i=0;i<2;i++) {
+        const d = phase-i/2, zeit = (d-Math.round(d))*dauer;
+        const frei = Math.abs(zeit)-stand/2;
+        // Beim Lösen weiter nach hinten führen. Erst wenn die Sohle
+        // frei ist, geht der Fuß mit der Hüfte nach vorn.
+        const rand = FIGUR.fuss.loesen, luft = Math.max(0,frei);
+        const u = klemme(1-luft/rand,0,1);
+        this.stuetze[i].gewicht = u*u*(3-2*u)*gewicht;
+        this.stuetze[i].vor = w.ballenVor-tempo*(zeit-Math.sign(zeit)*luft*(1-u));
+        if (frei<=0) this.kontakt = this.ruhe = 2 << (2*i);
+        else this.hub[i] = gewicht*luft*u*u*tempo*w.abheben;
+      }
+    } else if (this.cmu) {
       // Die BVH hebt den Ballen beim Abdruck früher als die Sohlen-IK
       // von Auf_Lauf. Im Übergang über die Zehen die Kappe freigeben.
       const seit = (this.phase % .5) * (b.length-1)/(60*zyklen) - laufwert.stand;

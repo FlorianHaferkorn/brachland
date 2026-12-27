@@ -5975,7 +5975,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     return {
       traegheit: new PosenTraegheit(sammleKnochen(scene)), fein,
       gaenge, stufen, teil,
-      sprint: KIMODO && auf ? { ...gaenge[2], mitte: mess[2].standMitte ?? 0 } : undefined,
+      sprint: KIMODO && auf ? gaenge[2] : undefined,
       wende: neueWende(), richtung: neueSchrittrichtung(), wahl: neueSchrittwahl(), mitte, wendeDauern, wendeDa: wendeDauern.wenden > 0 && wendeDauern.kehrt > 0 && !!standClip, unterKnochen,
       phase: 0, zyklus: 0, gangLage: 0, schluessel: '', art: 'stand' as Bewegungsart, ausKette: false, an: null as boolean | null,
       aktiv: new Set<THREE.AnimationAction>(), sollA: [] as THREE.AnimationAction[], sollW: [] as number[],
@@ -5990,7 +5990,6 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     const cache = new Map<string, THREE.AnimationAction | null>();
     if (KIMODO) for (const c of animations) {
       if (c.name.startsWith('Kim_')) cache.set(c.name, mixer.clipAction(c).setLoop(THREE.LoopOnce, 1));
-      if (c.name === 'Koerper_Sprint') cache.set(c.name, mixer.clipAction(c));
     }
     return (name: string, einmal = true): THREE.AnimationAction | null => {
       if (cache.has(name)) return cache.get(name)!;
@@ -6026,8 +6025,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     const speertragepose = held && ruecken.speer ? bindeSpeertragepose(ruecken.speer, scene) : undefined;
     const halter = merkeHalter([w.klinge, w.axt, w.speer, ...Object.values(ruecken)]);
     // D1335: Speer, Axt und Klinge schwingen am Körper nach, die freien Hände im Gelenk.
-    const nw = FIGUR.nachschwung, last = (o: THREE.Object3D | undefined, auf: number, werte: typeof nw.ruecken) => (o ? [new Traglast(o, scene, auf, werte)] : []);
-    const lasten = held && LEBENDIG ? [...last(ruecken.speer, SPEERTRAGE.auf, nw.ruecken), ...last(ruecken.axt, .36, nw.ruecken), ...last(ruecken.klinge, .25, nw.guertel)] : [];
+    const nw = FIGUR.nachschwung, last = (o: THREE.Object3D | undefined, auf: number, ort: 'ruecken' | 'guertel') =>
+      o ? [new Traglast(o, scene, auf, nw[ort], KIMODO ? ort : undefined)] : [];
+    const lasten = held && (LEBENDIG || KIMODO) ? [...last(ruecken.speer, SPEERTRAGE.auf, 'ruecken'), ...last(ruecken.axt, .36, 'ruecken'), ...last(ruecken.klinge, .25, 'guertel')] : [];
     const haende = held && (LEBENDIG || KIMODO) ? ['hand_l', 'hand_r'].flatMap(n => { const h = scene.getObjectByName(n); return h ? [new Handschwung(h, nw.hand)] : []; }) : [];
     return { ...w, ruecken, speertragepose, halter, lasten, haende };
   }, [scene, held]);
@@ -6483,7 +6483,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       else if (art === 'gang' && k && k.phase === 'bereit') oben = L.teil(k.haltung)?.ober ?? null;
       const obenNeu = landNeu && !!oben && oben.getClip().name.startsWith(landOben ?? '\u0000');
       let schluessel: string;
-      const sprint = probe && kimodo!.clip === 'Kim_Lauf' && L.sprint ? aktionen('Koerper_Sprint', false) : null;
+      const sprint = probe && kimodo!.clip === 'Kim_Lauf' && L.sprint ? aktionen('Kim_Sprint') : null;
       if (probe) {
         const anteil = sprint ? kimodo!.sprintAnteil : 0;
         sollA.push(probe); sollW.push(1 - anteil); schluessel = probe.getClip().name;
@@ -6547,8 +6547,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         ziel.time = hiebClipzeit(k.phase, k.zeit, k, m, L.ausKette, KOMBO_AB);
       }
       clips.aktiv = ziel;
-      if (sprint) { sprint.timeScale = 0; sprint.time = kimodo!.sprintZeit; }
-      if (probe) { probe.timeScale = 0; probe.time = Math.min(kimodo!.zeit, probe.getClip().duration - 1e-7); }
+      if (probe) {
+        probe.timeScale = 0; probe.time = Math.min(kimodo!.zeit, probe.getClip().duration - 1e-7);
+        if (sprint) { sprint.timeScale = 0; sprint.time = probe.time; }
+      }
       if (art === 'bremsen') { ziel.timeScale = 0; ziel.time = bremsZeit; }
       mixer.update(dtK);
       const t0 = performance.now();
@@ -6679,7 +6681,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     for (const l of waffen.lasten) l.loese();
     waffen.speertragepose?.stelle(anteil);
     if (rollgruppe && hoeheAn && anteil > 0) waffen.speertragepose?.stuetze(rollgruppe, hoeheAn, anteil);
-    for (const l of waffen.lasten) l.schritt(Math.min(dt, 0.1) * ZEITLUPE, art === 'rolle' ? 0 : 1);
+    // D1338: im freien Lauf mit dem Tempo ein- und ausblenden, im Stand fest am Gurt.
+    for (const l of waffen.lasten) l.schritt(Math.min(dt, 0.1) * ZEITLUPE,
+      KIMODO ? (probe ? Math.min(1, tempo / GEHEN) : 0) : art === 'rolle' ? 0 : 1);
   });
 
   return (
