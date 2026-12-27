@@ -7,6 +7,7 @@ import { entpackeWelt, type Weltdaten } from '../src/world/osm.js';
 import { masseAus } from '../src/spiel/reviere.js';
 import { aufBlatt, druckpunkt, HOEHE, KANTE, kartenausschnitt, schummerung, UMKREIS } from '../src/ui/kartenausschnitt.js';
 import { FLAECHE, SCHLEIER, begangen, hoehenstufen, vermerkeWeg, zeichneWanderkarte } from '../src/ui/kartendruck.js';
+import { landdruck, umrisse, wasserstrich } from '../src/ui/kartenumriss.js';
 import { kartenwissen } from '../src/ui/kartenwissen.js';
 import { Wanderkarte } from '../src/ui/Wanderkarte.js';
 
@@ -80,16 +81,24 @@ test('Druckplatte und Pegelfolie bleiben im Speicher. Ohne Pegelbuch wird die Fo
 function druckprobe() {
   const bildquellen: unknown[] = [], zahlen: number[] = [];
   const farben = new Set<string>();
+  const wasser: { breite: number; weg: number[][] }[] = [];
+  let weg: number[][] = [];
   const stift = {
-    fillStyle: '', strokeStyle: '',
+    fillStyle: '', strokeStyle: '', lineWidth: 0,
     canvas: { ownerDocument: { createElement: () => ({ getContext: () => stift }) } },
     drawImage: (quelle: unknown) => bildquellen.push(quelle),
     createRadialGradient: () => ({ addColorStop() {} }),
-    beginPath() {}, closePath() {}, fillRect() {}, fill() { farben.add(this.fillStyle); },
-    stroke() { farben.add(this.strokeStyle); }, moveTo() {}, lineTo() {}, rect() {},
+    beginPath() { weg = []; }, closePath() {}, fillRect() {}, fill() { farben.add(this.fillStyle); },
+    stroke() {
+      farben.add(this.strokeStyle);
+      if (this.strokeStyle === FLAECHE.wasser) wasser.push({ breite: this.lineWidth, weg });
+    },
+    moveTo(x: number, y: number) { weg.push([x, y]); },
+    lineTo(x: number, y: number) { weg.push([x, y]); },
+    quadraticCurveTo(...punkte: number[]) { weg.push(punkte); }, rect() {},
     arc() {}, clip() {}, strokeText() {}, fillText(text: string) { zahlen.push(Number(text)); }, save() {}, restore() {}, setTransform() {}, setLineDash() {},
   };
-  return { stift: stift as unknown as CanvasRenderingContext2D, bildquellen, zahlen, farben };
+  return { stift: stift as unknown as CanvasRenderingContext2D, bildquellen, zahlen, farben, wasser };
 }
 
 test('Druck im Œntal mit echten Höhen, Waldzeichen, Gewässern, Straßen und Häusern', () => {
@@ -151,4 +160,74 @@ test('Grunddruck Wald gegen Wiese auf ebenem Gelände, mit und ohne Schleier', t
     t.diagnostic((alpha ? 'Unbegangen' : 'Begangen') + ' ' + kontrast.toFixed(2) + ' zu 1');
     assert.ok(kontrast >= (alpha ? 2 : 4.5));
   }
+});
+
+test('Wald und Lichtung teilen die geglättete Grenze. Kein Eckpunkt wandert eine halbe Zelle', () => {
+  const land = ['.......', '.###...', '.####..', '.##.#..', '..###..', '.....#.', '.......']
+    .map(zeile => Array.from(zeile, c => c === '#' ? 'wald' as const : 'wiese' as const));
+  const grenzen = umrisse(land);
+  const wald = grenzen.get('wald')!, wiese = grenzen.get('wiese')!;
+  assert.equal(wald.length, 3); // Außenrand, Lichtung und diagonal anliegender Einzelbaum
+  assert.ok(wald.flat().some(([x, y]) => !Number.isInteger(x) && !Number.isInteger(y)));
+  for (const [x, y] of wald.flat()) {
+    assert.ok(Math.hypot(x - Math.round(x), y - Math.round(y)) <= .5);
+    assert.ok(wiese.flat().some(([u, v]) => u === x && v === y));
+  }
+  for (const [biom, ringe] of grenzen) {
+    // Jede ursprüngliche Zellmitte bleibt auf ihrer Seite, auch im Loch.
+    land.forEach((zeile, j) => zeile.forEach((wert, i) => {
+      let innen = false;
+      for (const ring of ringe) ring.forEach(([x, y], k) => {
+        const [u, v] = ring[(k + 1) % ring.length];
+        if ((y > j + .5) !== (v > j + .5) && i + .5 < x + (u - x) * (j + .5 - y) / (v - y)) innen = !innen;
+      });
+      assert.equal(innen, wert === biom);
+    }));
+  }
+});
+
+test('Vektorbach ersetzt die breiten Wasserstempel nur im Druck, Gewässerbreite nach Maßstab', () => {
+  const welt = tal();
+  welt.biome = [['wald', 'wasser'], ['wasser', 'wiese']];
+  assert.deepEqual(landdruck(welt), welt.biome);
+  welt.linien.push({ art: 'stream', breite: 4, punkte: [[47, 12], [47.01, 12.01]] });
+  assert.ok(!landdruck(welt).flat().includes('wasser'));
+  assert.equal(welt.biome[1][0], 'wasser');
+  for (const pixel of [.3, 1.6]) {
+    const breiten = [.3, 1, 2, 4, 12].map(m => wasserstrich(m, pixel));
+    assert.ok(breiten[0] >= 2 && breiten.slice(1).every((b, i) => b > breiten[i]));
+  }
+  assert.equal(wasserstrich(12, 1.6), 12 * 1.6);
+});
+
+test('Standort nach nächstem Besuch in Metern, sonst Landschaft, unabhängig von Ziel und Fund', () => {
+  const seite = (besucht: boolean) => renderToStaticMarkup(createElement(Wanderkarte, {
+    welt: tal(), masse: { breite: 4000, tiefe: 4000 }, fundzahl: 3, landschaft: 'Bannwald',
+    marken: [
+      { x: 201, z: 50, art: 'fund', name: 'Blatt' },
+      { x: 202, z: 49, art: 'ziel', name: 'Auftrag' },
+      ...besucht ? [{ x: 0, z: 0, art: 'ort' as const, name: 'Wirt' },
+        { x: 220, z: 70, art: 'zuflucht' as const, name: 'Almhütte' }] : [],
+      { x: 200, z: 50, art: 'spieler' },
+    ], wissen: { zeichnungen: [], pegel: [] },
+  }));
+  assert.match(seite(true), /Zuflucht<.*Almhütte<.*aria-label="Standort · Almhütte"/);
+  assert.match(seite(false), /Standort<.*Bannwald<.*aria-label="Standort · Bannwald"/);
+});
+
+test('Durchgehender Wasserstrich auch an der Einmündung und über der Straße', () => {
+  const welt = tal(), masse = { breite: 960, tiefe: 720 };
+  const mitte: [number, number] = [47.005, 12.005];
+  welt.linien = [
+    { art: 'stream', breite: 4, punkte: [[47, 12], [47.004, 12.003], mitte, [47.01, 12.01]] },
+    { art: 'ditch', breite: 1, punkte: [[47, 12.01], mitte] },
+  ];
+  welt.wege = [{ art: 'road', breite: 5, punkte: [[47.005, 12], [47.005, 12.01]] }];
+  const { stift, wasser } = druckprobe();
+  zeichneWanderkarte(stift, welt, masse, [], { zeichnungen: [], pegel: [] });
+  assert.equal(wasser.length, 2);
+  assert.ok(wasser[0].breite > wasser[1].breite);
+  assert.ok(wasser[0].weg.some(p => p.length === 4));
+  assert.deepEqual(wasser[0].weg.at(-2), wasser[1].weg.at(-1));
+  assert.deepEqual(wasser[0].weg.at(-1), [KANTE, 0]);
 });

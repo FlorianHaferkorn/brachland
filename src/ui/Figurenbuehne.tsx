@@ -21,6 +21,8 @@ import { ladeBild } from '../world/bildspeicher.js';
 import { PALETTE } from '../world/palette.js';
 import { STIMMUNG } from '../world/stimmung.js';
 import { baueStube, RAUM } from '../world/stube.js';
+import { talbild } from '../world/stubental.js';
+import { BALLEN, heustapel, milchkanne } from './buehnengeraet.js';
 import { groesse } from '../../content/figurenwahl.json';
 import { loeseVorschau, useVorschauBereit } from './Figurenbilder.js';
 import { ausschnitt, kamerafahrt, type Blick } from './buehnenkamera.js';
@@ -168,17 +170,34 @@ function werkstoff(art: 'holz' | 'erde') {
   return m;
 }
 
-/** D414. Die Räucherkanne bleibt im Maßstab der GLB. Ihre Griffmitte liegt
- * im Ursprung, daher die Unterkante aus dem vollständigen Knoten ermitteln. */
-function Kanne() {
-  const { scene } = useGLTF('/figuren/kampf/waffen.glb');
-  const kanne = useMemo(() => {
-    const k = scene.getObjectByName('Raeucherkanne')!.clone();
-    k.traverse(o => { if (o instanceof T.Mesh) o.castShadow = o.receiveShadow = true; });
-    k.position.y -= new T.Box3().setFromObject(k, true).min.y;
-    return k;
-  }, [scene]);
-  return <group position={[.57, 0, 1.05]} rotation-y={-.56}><primitive object={kanne} /></group>;
+function Geraet() {
+  const { kern, garn, halme } = useMemo(heustapel, []);
+  const { korpus, buegel } = useMemo(milchkanne, []);
+  useEffect(() => () => {
+    for (const netz of [kern, garn, korpus, buegel, halme.geometry]) netz.dispose();
+    halme.material.dispose();
+    halme.dispose();
+  }, [kern, garn, halme, korpus, buegel]);
+
+  return <>
+    {BALLEN.map(({ x, y, z, winkel }, i) => <group key={i} position={[x, y, z]} rotation-y={winkel}>
+      <mesh geometry={kern} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={.96} />
+      </mesh>
+      <mesh geometry={garn} receiveShadow>
+        <meshStandardMaterial color="#614124" roughness={.88} />
+      </mesh>
+    </group>)}
+    <primitive object={halme} receiveShadow />
+    <group position={[.57, 0, 1.28]} rotation-y={-.24}>
+      <mesh geometry={korpus} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={.48} metalness={.54} />
+      </mesh>
+      <mesh geometry={buegel} castShadow receiveShadow>
+        <meshStandardMaterial color="#554b40" roughness={.55} metalness={.53} />
+      </mesh>
+    </group>
+  </>;
 }
 
 /** Holzrad aus Nabe, Speichen und Felge. Setzungen: knapp 95 cm Durchmesser,
@@ -214,6 +233,18 @@ function Stadel({ licht }: Pick<Vorgabe, 'licht'>) {
   const zeit = morgen ? STIMMUNG.nebelmorgen : tag ? STIMMUNG.mittag : innen ? STIMMUNG.nacht : STIMMUNG.daemmerung;
   const fenster = tag || morgen ? S.fensterTag : innen ? S.fensterNacht : S.fensterAbend;
   const [x, y, z] = raum.fenster.mitte;
+  // D1650. Die Tiefe des Dunstes steckt in den gemalten Waldstaffeln.
+  // Auf der Bühne folgt der Horizont der Lichtwahl, unabhängig von der Spieluhr.
+  const tal = useMemo(() => talbild({
+    s: zeit, farbe: new T.Color(zeit.sonne).lerp(new T.Color('#afc8e5'), morgen ? .78 : .2),
+    wolken: morgen ? .62 : zeit.wolken ?? .32, nacht: innen ? 1 : 0, licht: 1,
+  }, false), [zeit, innen, morgen]);
+  useEffect(() => () => tal.dispose(), [tal]);
+  const brust = useMemo(() => {
+    const ziel = new T.Object3D();
+    ziel.position.y = 1.17;
+    return ziel;
+  }, []);
   useLayoutEffect(() => {
     gl.toneMappingExposure = zeit.belichtung;
     scene.backgroundIntensity = morgen ? .29 : tag ? .55 : innen ? .035 : .16;
@@ -237,27 +268,34 @@ function Stadel({ licht }: Pick<Vorgabe, 'licht'>) {
     </mesh>
     <mesh geometry={tor} material={holz} castShadow receiveShadow />
     <mesh geometry={rad} material={holz} castShadow receiveShadow />
-    <Suspense fallback={null}><Kanne /></Suspense>
+    <Geraet />
     <mesh rotation-x={-Math.PI/2} material={erde} receiveShadow>
       <planeGeometry args={[b, t]} />
     </mesh>
-    {/* Setzung: schwacher Staub im Raum. Der Dunst vor dem Alpenpanorama
-        hat eine feste Durchlässigkeit von 68 %, da das Foto keine Tiefe hat. */}
-    {morgen && <>
-      <fogExp2 attach="fog" args={[zeit.horizont, .049]} />
-      <mesh position={[0, h/2, t/2 + .05]} rotation-y={Math.PI}>
-        <planeGeometry args={[b, h]} />
-        <meshBasicMaterial color={S.fensterTag} transparent opacity={.32} depthWrite={false} />
-      </mesh>
-    </>}
+    {/* 2:1 wie die Leinwand in D1650. Hinter dem Tor, außerhalb der
+        Schattenrechnung. Auch ohne den optionalen HDR-Himmel verfügbar. */}
+    <mesh position={[1.3, 1.68, 8]} rotation-y={Math.PI}>
+      <planeGeometry args={[12, 6]} />
+      <meshBasicMaterial map={tal} fog={false} color={morgen ? '#d2dbe3' : tag ? '#ffffff' : '#9a9897'} />
+    </mesh>
+    {morgen && <fogExp2 attach="fog" args={[zeit.horizont, .049]} />}
     {/* Die Schattenkamera beginnt vor der Torwand. Bei 6 m Breite bilden vier
         Filterpunkte Radius rund 2,3 cm Halbschatten ab (Näherung im Dunst). */}
-    <hemisphereLight args={[zeit.umgebung, S.erde, zeit.umgebungStaerke * .52]} />
+    <hemisphereLight args={[zeit.umgebung, S.erde, zeit.umgebungStaerke * (morgen ? .85 : .52)]} />
     <directionalLight position={[links + rechts, 1.44, t]} color={zeit.sonne} intensity={zeit.sonneStaerke}
       shadow-radius={morgen ? 4 : 2}
       castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024}
       shadow-camera-left={-3} shadow-camera-right={3} shadow-camera-top={3} shadow-camera-bottom={-3}
       shadow-camera-near={.05} shadow-camera-far={10} shadow-normalBias={.004} />
+    {/* Das diffuse Himmelslicht durch die Öffnung als breite Kegelquelle
+        knapp innen, zusätzlich zur direkten Sonne. Auf die Innenbelichtung
+        bezogene cd, Höhe 1,86 m und Öffnungswinkel als Setzungen. Das
+        Streulicht im Raum nähert die Hemisphäre an. */}
+    <primitive object={brust} />
+    <spotLight position={[(links + rechts) / 2, 1.86, t / 2 - .2]} target={brust}
+      intensity={morgen ? 24 : tag ? 30 : innen ? 1 : 8} color={fenster} decay={2} angle={1.18} penumbra={.72}
+      castShadow shadow-mapSize-width={512} shadow-mapSize-height={512}
+      shadow-camera-near={.08} shadow-camera-far={8} shadow-normalBias={.004} shadow-radius={4} />
     {/* Fenster und Laterne wie in Stube.tsx, quadratischer Lichtabfall.
         Die Fensterfläche wird durch eine Quelle knapp innen angenähert.
         Morgens 14 cd durch das Fenster, Laterne aus. Lichtstärken als Setzung. */}

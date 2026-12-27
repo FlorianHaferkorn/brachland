@@ -1,5 +1,6 @@
 /** Druckplatte aus den geladenen Regionsdaten. Keine Beute-, Revier- oder Ortsdaten. */
 import { fahrbahnbreite, type Biom, type Weltdaten } from '../world/osm.js';
+import { landdruck, umrisse, wasserstrich, type Ecke } from './kartenumriss.js';
 import type { Kartenmarke } from './karte.js';
 import { hoehenlinie, zeichneKartenwissen, type Kartenwissen } from './kartenwissen.js';
 import { druckpunkt, HOEHE, KANTE, kartenausschnitt, schummerung, UMKREIS, type Ausschnitt } from './kartenausschnitt.js';
@@ -9,10 +10,10 @@ type Masse = { breite: number; tiefe: number };
 type Stift = CanvasRenderingContext2D;
 
 // Gestalterische Setzungen in Druckpixeln und sRGB.
-export const SCHLEIER = '#c9b99e73';
+export const SCHLEIER = '#c9bfb182';
 export const TINTE = { blatt: '#81251f', pegel: '#26435a' };
 export const FLAECHE: Record<Biom, string> = {
-  wald: '#374d2c', wiese: '#c2b680', fels: '#afa18c', gebuesch: '#898957',
+  wald: '#2e4127', wiese: '#c2b680', fels: '#afa18c', gebuesch: '#898957',
   acker: '#c7ae83', wasser: '#527f9a', moor: '#898669', industrie: '#b0a392',
   siedlung: '#c2b197', ruine: '#a29483', unbekannt: '#c8b99a',
 };
@@ -23,6 +24,7 @@ interface Spur {
   striche: Map<string, [Punkt, Punkt]>;
 }
 const wege = new WeakMap<Weltdaten, Spur>();
+const raender = new WeakMap<Weltdaten, ReturnType<typeof umrisse>>();
 const isolinien = new WeakMap<Weltdaten, ReturnType<typeof gelaendelinien>>();
 const platten = new WeakMap<Weltdaten, { schluessel: string; grund: HTMLCanvasElement }>();
 const folien = new WeakMap<Weltdaten, { schluessel: string; folie: HTMLCanvasElement }>();
@@ -69,18 +71,83 @@ function gelaendelinien(welt: Weltdaten) {
   return hoehenstufen(welt).map(stufe => ({ ...stufe, strecken: hoehenlinie(welt.hoehen, stufe.meter) }));
 }
 
+/** Kleine Federzeichnung mit einseitiger Schraffur. Maße in Druckpixeln. */
+function baum(c: Stift, x: number, y: number, b: number, form: number) {
+  const spitze = x + (form - .5) * .55 * b;
+  c.fillStyle = form < .55 ? '#202f1ac9' : '#596333b0';
+  c.strokeStyle = '#1f291bd9';
+  c.lineWidth = 1.1;
+  c.beginPath();
+  c.moveTo(spitze, y - 1.85 * b);
+  for (const seite of [1, -1]) {
+    const ast = (i: number) => {
+      const a = i / 2;
+      c.lineTo(x + seite * (.55 + .45 * a) * b, y + (a * 1.6 - .55) * b);
+    };
+    for (let i = 0; i < 3; i++) {
+      ast(seite > 0 ? i : 2 - i);
+      if (i < 2) {
+        const k = seite > 0 ? i : 1 - i;
+        c.lineTo(x + seite * (.25 + .15 * k) * b, y + (.8 * k - .74) * b);
+      }
+    }
+    if (seite > 0) c.lineTo(x, y + .74 * b);
+  }
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.strokeStyle = '#beb37c94';
+  c.beginPath();
+  c.moveTo(spitze, y - 1.5 * b);
+  c.lineTo(x - .53 * b, y - .5 * b);
+  c.moveTo(x, y - .45 * b);
+  c.lineTo(x - .78 * b, y + .91 * b);
+  c.stroke();
+}
+
 function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
   const [links, oben] = druckpunkt(a, { x: -masse.breite / 2, z: -masse.tiefe / 2 });
   const pixel = KANTE / a.breite;
   const breite = masse.breite * pixel, hoehe = masse.tiefe * pixel;
+  // Wie in osm.ts liegen die äußersten Stützpunkte auf der Gebietsgrenze.
+  const bx = breite / (welt.biome[0].length - 1), by = hoehe / (welt.biome.length - 1);
   let keim = 1609;
   const wurf = () => (keim = (Math.imul(1664525, keim) + 1013904223) >>> 0) / 4294967296;
   const [sued, west, nord, ost] = welt.bbox;
-  function linie(punkte: [number, number][]) {
-    punkte.forEach(([lat, lon], i) => {
-      const x = links + (lon - west) / (ost - west) * breite, y = oben + (nord - lat) / (nord - sued) * hoehe;
-      if (i) c.lineTo(x, y); else c.moveTo(x, y);
+  const projektion = ([lat, lon]: Ecke): Ecke =>
+    [links + (lon - west) / (ost - west) * breite, oben + (nord - lat) / (nord - sued) * hoehe];
+  function linie(punkte: Ecke[]) {
+    punkte.forEach((ort, i) => {
+      if (i) c.lineTo(...projektion(ort)); else c.moveTo(...projektion(ort));
     });
+  }
+  // Nur die Feder um die Ecke führen. Hausgrundrisse sind bereits
+  // Polygone. Bachenden und Einmündungen müssen exakt zusammenfallen.
+  const anschluss = new Set<string>();
+  for (const { punkte } of welt.linien) if (punkte.length) {
+    anschluss.add(String(punkte[0]));
+    anschluss.add(String(punkte.at(-1)));
+  }
+  function feder(punkte: Ecke[], haus: boolean) {
+    const p = punkte.map(projektion);
+    if (p.length < 2) return;
+    if (haus && p[0][0] === p.at(-1)![0] && p[0][1] === p.at(-1)![1]) p.pop();
+    const radius = Math.min(haus ? 2 : 6, .49 * Math.min(bx, by));
+    for (let i = 0; i < p.length; i++) {
+      const [x, y] = p[i];
+      if (!haus && anschluss.has(String(punkte[i]))) {
+        if (i) c.lineTo(x, y); else c.moveTo(x, y);
+        continue;
+      }
+      const ansatz = ([u, v]: Ecke): Ecke => {
+        const f = Math.min(.35, radius / Math.hypot(u - x, v - y));
+        return [x + f * (u - x), y + f * (v - y)];
+      };
+      const vor = ansatz(p[(i + p.length - 1) % p.length]);
+      if (i) c.lineTo(...vor); else c.moveTo(...vor);
+      c.quadraticCurveTo(x, y, ...ansatz(p[(i + 1) % p.length]));
+    }
+    if (haus) c.closePath();
   }
   c.lineCap = c.lineJoin = 'round';
   c.fillStyle = FLAECHE.unbekannt;
@@ -89,31 +156,29 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
   c.beginPath();
   c.rect(links, oben, breite, hoehe);
   c.clip();
-  // Auch Regionen ohne Flächenpolygone haben ein Biomraster. Gleiche Nachbarn gemeinsam drucken.
-  const bx = breite / welt.biome.length, by = hoehe / welt.biome.length;
-  welt.biome.forEach((reihe, j) => {
-    for (let i = 0; i < reihe.length;) {
-      const anfang = i, biom = reihe[i++];
-      while (i < reihe.length && reihe[i] === biom) i++;
-      if (biom === 'unbekannt') continue;
-      c.fillStyle = FLAECHE[biom];
-      c.fillRect(links + anfang * bx, oben + j * by, (i - anfang) * bx + 1, by + 1);
-    }
-  });
-  // Dieselbe Priorität wie im Biomraster. Die Polygone bewahren Waldränder und Lichtungen.
-  for (let i = welt.flaechen.length - 1; i >= 0; i--) {
-    const f = welt.flaechen[i];
-    if (f.biom === 'unbekannt') continue;
-    c.fillStyle = FLAECHE[f.biom];
+  const grenzen = raender.get(welt) ?? umrisse(landdruck(welt));
+  raender.set(welt, grenzen);
+  const karte = ([i, j]: Ecke): Ecke => [links + (i - .5) * bx, oben + (j - .5) * by];
+  function flaeche(ringe: Ecke[][]) {
     c.beginPath();
-    linie(f.punkte);
-    f.loecher?.forEach(linie);
+    for (const ring of ringe) {
+      c.moveTo(...karte(ring[0]));
+      for (let i = 1; i < ring.length; i++) c.lineTo(...karte(ring[i]));
+      c.closePath();
+    }
+  }
+  for (const [biom, ringe] of grenzen) {
+    flaeche(ringe);
+    c.fillStyle = FLAECHE[biom];
     c.fill('evenodd');
+    c.strokeStyle = biom === 'wald' ? '#303820' : FLAECHE[biom];
+    c.lineWidth = biom === 'wald' ? 1.6 : .8;
+    c.stroke();
   }
 
   // Zentrale Differenzen im tatsächlichen Höhenraster, Lücken ohne Schummerung.
-  const h = welt.hoehen, rx = breite / h.length, ry = hoehe / h.length;
-  const dx = masse.breite / h.length, dz = masse.tiefe / h.length;
+  const h = welt.hoehen, rx = breite / (h.length - 1), ry = hoehe / (h.length - 1);
+  const dx = masse.breite / (h.length - 1), dz = masse.tiefe / (h.length - 1);
   // Beim Vergrößern zwischen den Zellmitten interpolieren, sonst entstehen
   // an steilen Hängen Treppen von bis zu einer ganzen Rasterzelle.
   const relief = c.canvas.ownerDocument.createElement('canvas');
@@ -128,35 +193,51 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
         if (x + 2 * rx < 0 || x - rx > KANTE) continue;
         const licht = schummerung((h[j][i + 1] - h[j][i - 1]) / (2 * dx), (h[j + 1][i] - h[j - 1][i]) / (2 * dz));
         if (!Number.isFinite(licht)) continue;
-        hang.globalAlpha = Math.abs(licht - Math.SQRT1_2) * .58;
+        // Druckkurve um die Ebene spreizen, Sonnenstand und Hang bleiben maßstäblich.
+        hang.globalAlpha = .68 * Math.tanh(2.7 * Math.abs(licht - Math.SQRT1_2));
         hang.fillStyle = licht < Math.SQRT1_2 ? '#211e18' : '#fff3c9';
         hang.fillRect(i, j, 1, 1);
       }
     }
-    c.drawImage(relief, links, oben, breite, hoehe);
+    c.drawImage(relief, links - rx / 2, oben - ry / 2, breite + rx, hoehe + ry);
   }
 
-  // Kleine Schraffurzeichen in echten Waldzellen, keine zusätzlichen Bäume im Spiel.
-  c.fillStyle = '#202f1ac9';
-  c.strokeStyle = '#b7b17e9e';
-  c.lineWidth = 1;
-  welt.biome.forEach((reihe, j) => reihe.forEach((biom, i) => {
-    if (biom !== 'wald' || wurf() > Math.min(.85, bx * by / 430)) return;
-    const x = links + (i + wurf()) * bx, y = oben + (j + wurf()) * by, b = 5 + wurf() * 5;
-    if (x < -10 || x > KANTE + 10 || y < -10 || y > HOEHE + 20) return;
-    c.beginPath();
-    c.moveTo(x, y - 1.8 * b);
-    c.lineTo(x + .72 * b, y - .2 * b);
-    c.lineTo(x + .42 * b, y - .38 * b);
-    c.lineTo(x + b, y + b);
-    c.lineTo(x, y + .66 * b);
-    c.lineTo(x - b, y + b);
-    c.lineTo(x - .42 * b, y - .38 * b);
-    c.lineTo(x - .72 * b, y - .2 * b);
-    c.closePath();
-    c.fill();
-    c.stroke();
-  }));
+  const wald = grenzen.get('wald');
+  if (wald) {
+    flaeche(wald);
+    c.save();
+    c.clip('evenodd');
+    // Unregelmäßige Gruppen im Bestand, unabhängig vom Abstand der Rasterpunkte.
+    for (let i = 0; i < 1450; i++) {
+      const x = wurf() * KANTE, y = wurf() * HOEHE;
+      const anzahl = 2 + Math.floor(4 * wurf());
+      for (let j = 0; j < anzahl; j++) {
+        const px = x + 17 * j + wurf() * 9, py = y + wurf() * 28;
+        const b = 5 + wurf() * 5, form = wurf();
+        if (welt.biome[Math.round((py - oben) / by)]?.[Math.round((px - links) / bx)] === 'wald') {
+          baum(c, px, py, b, form);
+        }
+      }
+    }
+    c.restore();
+    // Entlang der Bogenlänge säumen einzelne Kronen die Grenze. Der Wald
+    // liegt auch bei Lichtungen immer rechts vom gerichteten Rand.
+    for (const ring of wald) {
+      let rest = wurf() * 24;
+      let [x, y] = karte(ring.at(-1)!);
+      for (const punkt of ring) {
+        const [u, v] = karte(punkt), dx = u - x, dy = v - y, laenge = Math.hypot(dx, dy);
+        for (; rest < laenge; rest += 14 + wurf() * 23) {
+          const px = x + (rest * dx - 3 * dy) / laenge, py = y + (rest * dy + 3 * dx) / laenge;
+          if (px > -10 && px < KANTE + 10 && py > -10 && py < HOEHE + 20) {
+            baum(c, px, py, 5 + wurf() * 4, wurf());
+          }
+        }
+        rest -= laenge;
+        x = u; y = v;
+      }
+    }
+  }
 
   const zahlen: { x: number; y: number; meter: number; haupt: boolean }[] = [];
   const linien = isolinien.get(welt) ?? gelaendelinien(welt);
@@ -166,10 +247,10 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
     c.lineWidth = haupt ? 2 : 1.25;
     c.beginPath();
     for (const [x, y, u, v] of strecken) {
-      const px = links + (x + .5) * rx, py = oben + (y + .5) * ry;
+      const px = links + x * rx, py = oben + y * ry;
       if (px < -rx || px > KANTE + rx || py < -ry || py > HOEHE + ry) continue;
       c.moveTo(px, py);
-      c.lineTo(links + (u + .5) * rx, oben + (v + .5) * ry);
+      c.lineTo(links + u * rx, oben + v * ry);
       if (px > 60 && px < KANTE - 60 && py > 42 && py < HOEHE - 42) zahlen.push({ x: px, y: py, meter, haupt });
     }
     c.stroke();
@@ -187,7 +268,6 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
     c.stroke();
   }
 
-  for (const l of welt.linien) band(l.punkte, Math.max(3, l.breite * pixel), FLAECHE.wasser, '#243640');
   c.setLineDash([6, 6]);
   c.strokeStyle = '#42311fc7';
   c.lineWidth = 2;
@@ -207,7 +287,7 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
   c.lineWidth = 1.5;
   for (const haus of welt.gebaeude) {
     c.beginPath();
-    linie(haus.punkte);
+    feder(haus.punkte, true);
     c.fill();
     c.stroke();
   }
@@ -218,23 +298,73 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
   c.lineWidth = 5;
   c.strokeStyle = '#d7c698';
   c.fillStyle = '#271f17';
+  // Den Raum für die Höhenzahl nicht mit einem Bach teilen. Dafür
+  // genügt das gröbere, mit den Gewässern gestempelte Originalraster.
+  function amWasser(x: number, y: number) {
+    const west = Math.max(0, Math.round((x - links - 46) / bx));
+    const ost = Math.min(welt.biome[0].length - 1, Math.round((x - links + 46) / bx));
+    const nord = Math.max(0, Math.round((y - oben - 24) / by));
+    const sued = Math.min(welt.biome.length - 1, Math.round((y - oben + 24) / by));
+    for (let j = nord; j <= sued; j++) for (let i = west; i <= ost; i++) {
+      if (welt.biome[j][i] === 'wasser') return true;
+    }
+    return false;
+  }
   const gesetzt: { x: number; y: number }[] = [];
   for (const haupt of [true, false]) for (const ort of zahlen) {
-    if (haupt !== ort.haupt || gesetzt.some(p => Math.hypot(p.x - ort.x, p.y - ort.y) < 280)) continue;
+    if (haupt !== ort.haupt || gesetzt.some(p => Math.hypot(p.x - ort.x, p.y - ort.y) < 280) || amWasser(ort.x, ort.y)) continue;
     c.strokeText(String(ort.meter), ort.x, ort.y);
     c.fillText(String(ort.meter), ort.x, ort.y);
     gesetzt.push(ort);
   }
+  // Zuerst sämtliche Ufer, dann die Wasserfarbe über die Nahtstellen,
+  // auch über Straßenquerungen. Breiten aus osm.ts in m.
+  for (const see of welt.flaechen) if (see.biom === 'wasser') {
+    c.beginPath();
+    linie(see.punkte);
+    see.loecher?.forEach(linie);
+    c.fillStyle = FLAECHE.wasser;
+    c.fill('evenodd');
+    c.strokeStyle = '#243640';
+    c.lineWidth = 1.5;
+    c.stroke();
+  }
+  for (const rand of [true, false]) {
+    c.strokeStyle = rand ? '#243640' : FLAECHE.wasser;
+    for (const bach of welt.linien) {
+      c.beginPath();
+      feder(bach.punkte, false);
+      c.lineWidth = wasserstrich(bach.breite, pixel) + (rand ? 2 : 0);
+      c.stroke();
+    }
+  }
   c.restore();
-  // Unregelmäßige abgeschabte Fasern am Blattrand, in Druckpixeln.
+  // Faserlagen parallel zur Kante. An Ecken und Falzen liegt mehr
+  // Trägerpapier frei. Derselbe Abrieb bei jedem Ausschnitt.
+  keim = 1620;
   for (const [breite, hoehe] of [[KANTE, HOEHE], [HOEHE, KANTE]]) {
-    for (let x = 0; x < breite; x += 2) {
-      for (const seite of [0, 1]) {
-        const abrieb = 3 + wurf() * 10 + Math.max(0, 22 - Math.min(x, breite - x)) * .7;
-        c.fillStyle = wurf() < .5 ? '#38271cb0' : '#f4d398af';
-        const y = seite ? hoehe - abrieb : 0;
-        if (breite === KANTE) c.fillRect(x, y, 3, abrieb);
-        else c.fillRect(y, x, abrieb, 3);
+    for (const seite of [0, 1]) {
+      const punkt = (x: number, tiefe: number): Ecke => {
+        const y = seite ? hoehe - tiefe : tiefe;
+        return breite === KANTE ? [x, y] : [y, x];
+      };
+      const falze = breite === KANTE ? [.33, .73] : [.5];
+      let riss = 0;
+      const saum: Ecke[] = [];
+      for (let x = 0; x <= breite; x += 2) {
+        const ecke = Math.max(0, 78 - Math.min(x, breite - x));
+        const falte = Math.max(0, ...falze.map(f => 26 - Math.abs(x - breite * f)));
+        riss = .92 * riss + 4 * (wurf() - .5);
+        saum.push([x, Math.max(6, 12 + riss + .57 * ecke + .6 * falte)]);
+      }
+      for (const [farbe, zusatz] of [['#482b1966', 11], ['#b4905bab', 4], ['#f5d399c9', 0], ['#50331cb0', -4]] as const) {
+        c.beginPath();
+        c.moveTo(...punkt(0, 0));
+        for (const [x, d] of saum) c.lineTo(...punkt(x, d + zusatz + 4 * wurf()));
+        c.lineTo(...punkt(breite, 0));
+        c.closePath();
+        c.fillStyle = farbe;
+        c.fill();
       }
     }
   }

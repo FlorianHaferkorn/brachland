@@ -43,3 +43,15 @@ export function aufBlatt(m: Kartenmarke, punkte: readonly Punkt[]) {
 export function schummerung(dx: number, dz: number) {
   return Math.max(0, (.5 * dx + .5 * dz + Math.SQRT1_2) / Math.hypot(dx, 1, dz));
 }
+
+/** Luftlinie in der Kartenebene (m). Ein Auftrag oder Fund belegt keinen Ortsbesuch. */
+export function naechsterOrt(marken: readonly Kartenmarke[], spieler: Punkt | undefined) {
+  let ort: Kartenmarke | undefined, abstand = Infinity;
+  if (!spieler) return;
+  for (const m of marken) {
+    if (!m.name || (m.art !== 'ort' && m.art !== 'zuflucht')) continue;
+    const d = Math.hypot(m.x - spieler.x, m.z - spieler.z);
+    if (d < abstand) { ort = m; abstand = d; }
+  }
+  return ort;
+}

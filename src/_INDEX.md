@@ -14,9 +14,9 @@ owns: *.ts, *.tsx
 | Deine Aufgabe ist … | Lies | NICHT nötig |
 |---|---|---|
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
-| Figur erstellen D1601–D1608, nur `?figureneditor=1` | `ui/Figureneditor.tsx`, `ui/Figureneditor.css`, `ui/heldEditorEingabe.ts`, `ui/Figurenbuehne.tsx`, `ui/buehnenkamera.ts`, `ui/Figurenbilder.tsx`, `spieler/figurenwahl.ts`, `spieler/gesichtsform.ts`, `spieler/held.ts` | `engine/` |
+| Figur erstellen D1601–D1608, nur `?figureneditor=1` | `ui/Figureneditor.tsx`, `ui/Figureneditor.css`, `ui/heldEditorEingabe.ts`, `ui/Figurenbuehne.tsx`, `ui/buehnenkamera.ts`, `ui/buehnengeraet.ts`, `ui/Figurenbilder.tsx`, `spieler/figurenwahl.ts`, `spieler/gesichtsform.ts`, `spieler/held.ts` | `engine/` |
 | Gemeinsame Spieloberfläche D1609–D1620, nur `?oberflaeche=1` | `ui/oberflaeche.ts`, `start.ts`, `ui/Oberflaeche.css`, `ui/klebeband.svg`, `ui/Register.css`, `ui/Ortsbild.css`, `ui/Heftbild.tsx`, `ui/Pegelstab.tsx` | `ui/menueGestaltung.ts` (bisherige Fassung) |
-| Wanderkarte und Fundbilder | `ui/Wanderkarte.tsx`, `ui/kartendruck.ts`, `ui/Wanderkarte.css`, `ui/Beutel.css`, `ui/Beutelbild.tsx`, `ui/fundmodell.ts` | `engine/` |
+| Wanderkarte und Fundbilder | `ui/Wanderkarte.tsx`, `ui/kartendruck.ts`, `ui/kartenumriss.ts`, `ui/Wanderkarte.css`, `ui/Beutel.css`, `ui/Beutelbild.tsx`, `ui/fundmodell.ts` | `engine/` |
 | Eine Farbe ändern, egal wo sie steht | `world/palette.ts` | alles andere |
 | Welche Tasten die Kampfhinweise zeigen, Pad oder Tastatur (D831) | `ui/eingabeart.ts` → `ui/Kampfanzeige.tsx`, `ui/Sudflasche.tsx`; `../tests/eingabeart.test.ts` | `engine/` |
 | Schriftprobe hinter `?schrift=linie` (D830) | `ui/schrift.ts`, `ui/schrift.css` | `engine/` |
@@ -378,6 +378,7 @@ owns: *.ts, *.tsx
 | `ui/Figureneditor.tsx` | D1601–D1608 · Sieben Gruppen mit Tastatur, Maus und Standardpad. |
 | `ui/Figureneditor.css` | D1601–D1608 · Editoraufteilung, Auswahl und Fokus auf der gemeinsamen Oberfläche. |
 | `ui/Figurenbuehne.tsx` | D1601–D1608 · Stadel, Beleuchtung und Standbewegung. |
+| `ui/buehnengeraet.ts` | D1608 · Gebundene Heuballen mit instanzierten Halmen und verbeulte Milchkanne mit Tragebügel. |
 | `ui/buehnenkamera.ts` | D1601–D1608 · Kamerafahrt und Ausschnitte in Metern. |
 | `ui/Figurenbilder.tsx` | D1601–D1608 · Vorlagenreihe und Spielerporträt im Ortsfenster. |
 | `ui/heldEditorEingabe.ts` | D691 · Steuerkreuz und Bestätigung bei der Figurenwahl. |
@@ -584,6 +585,7 @@ owns: *.ts, *.tsx
 | `ui/kartenausschnitt.ts` | D1609–D1620 · Maßstäblicher Ausschnitt aus der Begehung und Lichteinfall auf das Höhenraster. |
 | `ui/Spielbildspeicher.tsx` | D1609–D1620 · WebP aus der Regionsszene beim Schreiben, nur mit Oberflächenschalter. |
 | `spiel/platzvorschau.ts` | D1609–D1620 · Aktive Spielzeit in Millisekunden und Zeitangabe für die Platzliste. |
+| `ui/kartenumriss.ts` | D1620 · Geschlossene Biomgrenzen, Glättung mit festem Höchstabstand, Ufer und Strichbreiten. |
 | `ui/kartendruck.ts` | D1609–D1620 · Geländedruck, Wegspur, Begehungsmaske und Kartenwissen. |
 | `ui/Beutel.css` | D1609–D1620 · Aufteilung von Vorrat, Vorschau und Wirkung. |
 | `ui/Beutelbild.tsx` | D1609–D1620 · Sachzeichnungen, Sudbild und Modellvorschau. |

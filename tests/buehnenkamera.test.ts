@@ -2,13 +2,77 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { ausschnitt, kamerafahrt } from '../src/ui/buehnenkamera.js';
+import { BALLEN, heustapel, milchkanne } from '../src/ui/buehnengeraet.js';
 import { wagenrad } from '../src/ui/Figurenbuehne.js';
 import { ladeVorschau } from '../src/ui/Figurenbilder.js';
 import { nurAufDerKarte } from '../src/world/bildspeicher.js';
-import { RAUM } from '../src/world/stube.js';
+import { baueStube, RAUM } from '../src/world/stube.js';
 import { groesse } from '../content/figurenwahl.json';
 
 const blick = { winkel: 0, zoom: 1 };
+
+test('Milchkanne steht auf dem ganzen Fußring und der Bügel übergreift den Deckel', () => {
+  const { korpus, buegel } = milchkanne();
+  korpus.computeBoundingBox();
+  buegel.computeBoundingBox();
+  assert.equal(korpus.boundingBox!.min.y, 0);
+  const p = korpus.getAttribute('position');
+  const grund = new Set<number>();
+  const radien: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y === 0) grund.add(2 * Number(x >= 0) + Number(z >= 0));
+    if (Math.abs(y - .19) < .005) radien.push(Math.hypot(x, z));
+  }
+  assert.equal(grund.size, 4);
+  assert.ok(Math.max(...radien) - Math.min(...radien) > .015);
+  assert.ok(buegel.boundingBox!.max.y > korpus.boundingBox!.max.y + .08);
+  assert.ok(buegel.boundingBox!.min.y < korpus.boundingBox!.max.y);
+  korpus.dispose();
+  buegel.dispose();
+});
+
+test('Beide unteren Ballen tragen den oberen, Boden und Torwand bleiben frei von Durchstichen', () => {
+  const { kern, garn, halme } = heustapel();
+  kern.computeBoundingBox();
+  garn.computeBoundingBox();
+  halme.computeBoundingBox();
+  const hoehe = kern.boundingBox!.max.y;
+  assert.ok(garn.boundingBox!.min.y >= -hoehe && garn.boundingBox!.max.y <= hoehe);
+  assert.ok(halme.boundingBox!.min.y >= 0 && halme.boundingBox!.max.z < RAUM.stadel.t / 2 - .023);
+  const [vorn, hinten, oben] = BALLEN;
+  // Schwerpunkt bei gleichmäßiger Pressung. Unter seiner Lotlinie liegen
+  // beiderseits ebene Kontaktflächen, auch bei verdrehter oberer Lage.
+  assert.ok(vorn.z < oben.z && oben.z < hinten.z);
+  for (const unten of [vorn, hinten]) {
+    assert.ok(Math.abs(unten.y - hoehe) < 1e-6);
+    assert.ok(Math.abs(oben.y - unten.y - 2 * hoehe) < 1e-6);
+    const kontakt = new THREE.Vector3(oben.x, 0, oben.z + Math.sign(unten.z - oben.z) * .12);
+    for (const lage of [unten, oben]) {
+      const ort = kontakt.clone().sub(lage).applyAxisAngle(new THREE.Vector3(0, 1, 0), -lage.winkel);
+      assert.ok(Math.abs(ort.x) < .4 && Math.abs(ort.z) < .18);
+    }
+  }
+  kern.dispose();
+  garn.dispose();
+  halme.dispose();
+  halme.geometry.dispose();
+  halme.material.dispose();
+});
+
+test('Bei der Startkamera ragt keine Einrichtung aus der vorderen Raumhälfte in den Ausschnitt', () => {
+  const { geometrie } = baueStube('stadel', 'figureneditor');
+  const aspekt = .53 * 16 / 9;
+  const k = kamerafahrt()(ausschnitt('Vorlage', 1.73, 1, aspekt), blick, 0);
+  const p = geometrie.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const d = p.getZ(i) - k.z;
+    if (d < k.abstand * .54 || p.getZ(i) >= 0 || p.getY(i) <= .031) continue;
+    const halb = d * Math.tan(k.fov * Math.PI / 360);
+    assert.ok(Math.abs(p.getX(i)) > halb * aspekt || Math.abs(p.getY(i) - .031 - k.y) > halb);
+  }
+  geometrie.dispose();
+});
 
 test('Das Rad stützt sich am Boden und am 18 cm vorstehenden Torpfosten ab', () => {
   const rad = wagenrad();

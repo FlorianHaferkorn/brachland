@@ -1,7 +1,7 @@
 /* Ortsangabe und Legende neben dem maßstäblichen Querformat. */
 .oberflaeche .wanderkarte {
   display: grid;
-  grid-template-columns: minmax(0, 91vh) minmax(0, 27vw);
+  grid-template-columns: min(60vw, 106.66vh) minmax(0, 24vw);
   grid-template-areas: 'blatt weg' 'blatt legende';
   justify-content: center;
   align-content: center;
@@ -33,14 +33,16 @@
   position: relative;
   grid-area: blatt;
   place-self: center;
-  width: min(96%, 91vh);
-  margin-block: 1.6vh;
+  width: 100%;
+  margin-block: 1.5vh;
   filter: drop-shadow(0 .7em .55em #000a);
 }
 .oberflaeche .kartenblatt canvas {
   display: block;
   width: 100%;
   height: 100%;
+}
+.oberflaeche .kartenblatt canvas, .oberflaeche .kartenfalz::before {
   clip-path: polygon(1% 0, 18% .4%, 23% .1%, 28% .45%, 62% .1%, 80% .4%, 97% 0, 99.8% 2.8%,
     99.6% 20%, 100% 44%, 99.6% 54%, 100% 78%, 99.6% 96%, 97% 99.6%, 84% 100%,
     77% 99.6%, 56% 100%, 28% 99.7%, 2% 100%, .2% 98.4%, .45% 88%, 0 74%, .4% 61%, 0 29%, .35% 1.5%);
@@ -78,13 +80,18 @@ html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
 }
 .oberflaeche .kartenfalz {
   position: absolute;
-  inset: .4%;
+  inset: 0;
   pointer-events: none;
+}
+.oberflaeche .kartenfalz::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background:
     linear-gradient(1deg, transparent 47%, #362e2447 49.8%, #fff0c8b3 50%, #fff1d444 50.5%, transparent 52%),
     linear-gradient(89deg, transparent 31%, #3b2e2354 33%, #f6e5c4ba 33.25%, transparent 35%,
       transparent 72%, #f6e5c4ba 73%, #3b2e2354 73.24%, transparent 76%);
-  box-shadow: inset 0 0 2em #402713b3, inset 0 0 .3em #291806d9;
+  box-shadow: inset 0 0 2.2em #402713bd, inset 0 0 .45em #291806b8;
 
 }
 .oberflaeche .kartenfalz i {
@@ -99,6 +106,19 @@ html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
 .oberflaeche .kartenfalz i:nth-child(2) { left: 27%; bottom: 1.6%; transform: rotate(88deg); }
 .oberflaeche .kartenfalz i:nth-child(3) { left: -3.1%; top: 47%; transform: rotate(93deg); }
 .oberflaeche .kartenfalz i:nth-child(4) { right: -3.8%; top: 48.5%; transform: rotate(86deg); }
+/* Beim Blatt im Querformat stehen 80 vh für das Papier und 3 vh für
+   die überstehenden Bänder zur Verfügung. Schließen bleibt rechts frei. */
+@media (aspect-ratio > 6/5) and (min-height: 640px) {
+  .oberflaeche .of-rahmen .feldbuch-band[data-feldbuch-seite=karte] {
+    grid-template-rows: 7vh 83vh 3vh;
+    gap: .5vh;
+  }
+  .oberflaeche [data-feldbuch-seite=karte] .of-schliessen { z-index: 1; }
+  .oberflaeche .kartenlegende { margin-bottom: 9vh; }
+}
+@media (max-height: 639px) {
+  .oberflaeche .wanderkarte { grid-template-columns: min(60vw, 91vh) minmax(0, 27vw); }
+}
 @media (max-aspect-ratio: 6/5) {
   .oberflaeche .wanderkarte { grid-template-columns: 94%; grid-template-areas: 'weg' 'blatt' 'legende'; }
 }

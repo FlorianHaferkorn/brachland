@@ -49,11 +49,17 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
 .fe-inhalt {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* Fester Beginn unter den Reitern, auch bei nur einer Auswahlzeile. */
+  justify-content: flex-start;
+  box-sizing: border-box;
+  margin-inline: -.6vw;
+  padding: 5vh .6vw .8vh;
+  overflow-y: auto;
   align-items: flex-start;
   gap: 3.2vh;
   min-height: 0;
 }
+.fe-inhalt > * { flex-shrink: 0; }
 .fe-inhalt[aria-label="Gesicht"] { gap: 1.65vh; }
 .fe-bilder {
   position: relative;
@@ -152,5 +158,5 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
 }
 @media (max-width: 960px), (max-height: 650px) {
   .fe-spalte { overflow: auto; display: block; padding: 5px; inset-block: 2vh; }
-  .fe-inhalt { margin-block: 4vh; }
+  .fe-inhalt { margin: 4vh 0; padding: 0; overflow: visible; }
 }

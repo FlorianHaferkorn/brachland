@@ -3,14 +3,14 @@ import type { Weltdaten } from '../world/osm.js';
 import type { Wegtext } from '../spiel/oental-wegtext.js';
 import type { Kartenmarke } from './karte.js';
 import { wissenslegende, type Kartenwissen } from './kartenwissen.js';
-import { aufBlatt, druckpunkt, HOEHE, KANTE, kartenausschnitt } from './kartenausschnitt.js';
+import { naechsterOrt, aufBlatt, druckpunkt, HOEHE, KANTE, kartenausschnitt } from './kartenausschnitt.js';
 import { begangen, TINTE, zeichneWanderkarte } from './kartendruck.js';
 
 interface Blatt {
   welt: Weltdaten;
   masse: { breite: number; tiefe: number };
   wegtext?: Wegtext;
-  region?: string;
+  landschaft?: string;
   wissen: Kartenwissen;
   marken: Kartenmarke[];
   fundzahl: number;
@@ -37,7 +37,7 @@ function Zeichen({ art }: { art: keyof typeof ZEICHEN }) {
 
 const ART = { ort: 'Bewohner', zuflucht: 'Zuflucht', fund: 'Fundstück', spieler: 'Standort', ziel: 'Auftragsziel' };
 
-export function Wanderkarte({ welt, marken, wissen, region, wegtext, fundzahl, masse }: Blatt) {
+export function Wanderkarte({ welt, marken, wissen, landschaft, wegtext, fundzahl, masse }: Blatt) {
   const blatt = useRef<HTMLCanvasElement>(null);
   const { breite, tiefe } = masse;
   const { punkte } = begangen(welt, marken);
@@ -45,8 +45,10 @@ export function Wanderkarte({ welt, marken, wissen, region, wegtext, fundzahl, m
   const sichtbar = marken.filter(m => aufBlatt(m, punkte));
   const ziel = sichtbar.find(m => m.art === 'ziel');
   const [wahl, waehle] = useState<number>();
-  const ort = (wahl === undefined ? undefined : sichtbar[wahl])
-    ?? ziel ?? sichtbar.find(m => m.art === 'zuflucht' || m.art === 'ort') ?? sichtbar[0];
+  const spieler = sichtbar.find(m => m.art === 'spieler');
+  const naechster = naechsterOrt(sichtbar, spieler);
+  const ort = (wahl === undefined ? undefined : sichtbar[wahl]) ?? naechster ?? spieler;
+  const name = (m?: Kartenmarke) => m?.art === 'spieler' ? naechster?.name ?? landschaft : m?.name;
   const funde = marken.filter(m => m.art === 'fund').length;
   useEffect(() => {
     const stift = blatt.current?.getContext('2d');
@@ -57,7 +59,7 @@ export function Wanderkarte({ welt, marken, wissen, region, wegtext, fundzahl, m
     <div className="kartenweg">
       <div aria-live="polite">
         <p className="of-rubrik">{ort ? ART[ort.art] : 'Gebiet'}</p>
-        <h2 className="of-titel">{ort?.name ?? region ?? 'Umgebung'}</h2>
+        <h2 className="of-titel">{name(ort) ?? 'Umgebung'}</h2>
       </div>
       {wegtext && <section aria-labelledby="karten-wegtext">
         <h2 id="karten-wegtext" className="of-rubrik" aria-describedby="karten-wegbeschreibung"
@@ -80,7 +82,7 @@ export function Wanderkarte({ welt, marken, wissen, region, wegtext, fundzahl, m
         const [x, y] = druckpunkt(a, m);
         return <button type="button" className="kartenmarke" key={i}
           style={{ left: 100 * x / KANTE + '%', top: 100 * y / HOEHE + '%' }}
-          aria-label={[ART[m.art], m.name ?? region].filter(Boolean).join(' · ')}
+          aria-label={[ART[m.art], name(m)].filter(Boolean).join(' · ')}
           aria-pressed={ort === m} onClick={() => waehle(i)} onFocus={() => waehle(i)}>
           <Zeichen art={m.art} />
         </button>;

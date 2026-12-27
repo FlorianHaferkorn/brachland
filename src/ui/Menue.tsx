@@ -6,7 +6,7 @@ import type { Weltdaten } from '../world/osm.js';
 // Im Bündel, nicht per fetch: Die Nennung muss auch im Flugmodus da sein, und
 // `herkunft.json` liegt nicht im Precache (nur js/css/html/glb, D82).
 import HERKUNFT from '../../public/herkunft.json';
-import { AUFTRAEGE, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, WANDERFIGUREN, nachMetern, regionsMasse }
+import { AUFTRAEGE, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, REVIERWELT, WANDERFIGUREN, nachMetern, regionsMasse }
   from '../data/inhalte.js';
 import { KARTENABSTAND, kartenlayout,
   zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
@@ -104,7 +104,8 @@ function KartenReiter(p: MenueProps) {
 
   const wegtext = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
   if (OBERFLAECHE) return <Wanderkarte welt={p.welt} masse={regionsMasse(p.welt.bbox)} wegtext={wegtext}
-    region={region ? REGIONEN.get(region)?.name : undefined} wissen={wissen} marken={marken}
+    landschaft={region ? REVIERWELT.revierAn(region, p.spieler[0], p.spieler[1])?.name : undefined}
+    wissen={wissen} marken={marken}
     fundzahl={[...FRAGMENTE.values()].filter(f => !region || f.region === region).length} />;
   return <Feldkarte welt={p.welt} region={p.region} ziel={p.ziel} wegtext={wegtext} wissen={wissen} marken={marken} />;
 }
