@@ -4,6 +4,8 @@ import * as T from 'three';
 import { atemSchritt, neuerAtem } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import type { FeinEingabe } from '../figur/laufzeit.js';
+import { laufhandAusStand } from './leerehaende.js';
+import { gelenkclip } from './kimodogelenke.js';
 import { zweiKnochen } from './fussik.js';
 
 type Knoechel = NonNullable<FeinEingabe['knoechelhoehe']>;
@@ -87,8 +89,8 @@ function standclip(figur: T.Object3D, quelle: T.AnimationClip, hoehe: Knoechel, 
   } finally {
     for (const s of spuren) s.wert.fromArray(s.alt);
   }
-  return new T.AnimationClip(bewaffnet ? 'Kim_Bereit' : 'Kim_Stand',2,spuren.map(({t,werte})=>t.getValueSize()===3 ?
-    new T.VectorKeyframeTrack(t.name,zeiten,werte) : new T.QuaternionKeyframeTrack(t.name,zeiten,werte)));
+  return gelenkclip(new T.AnimationClip(bewaffnet ? 'Kim_Bereit' : 'Kim_Stand',2,spuren.map(({t,werte})=>t.getValueSize()===3 ?
+    new T.VectorKeyframeTrack(t.name,zeiten,werte) : new T.QuaternionKeyframeTrack(t.name,zeiten,werte))),figur);
 }
 
 export class Kimodostand {
@@ -108,7 +110,7 @@ export class Kimodostand {
   zeit = 0;
 
   constructor(figur:T.Object3D, mixer:T.AnimationMixer, quelle:T.AnimationClip, hoehe:Knoechel) {
-    this.aktion = mixer.clipAction(standclip(figur,quelle,hoehe));
+    this.aktion = mixer.clipAction(standclip(figur,laufhandAusStand(quelle),hoehe));
     this.bereit = mixer.clipAction(standclip(figur,quelle,hoehe,true));
   }
 

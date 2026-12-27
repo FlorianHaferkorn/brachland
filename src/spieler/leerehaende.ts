@@ -39,6 +39,19 @@ export function leereHaende(clip: AnimationClip, spiegelarm = false, laufhand = 
   return new AnimationClip(clip.name, clip.duration, [...spuren.values()]);
 }
 
+/** Auf_Stand in der Kimodo-Bank enthält schon die lockere Grundhand.
+ * Für den freien Stand nur noch die zusätzliche Laufbeugung anwenden. */
+export function laufhandAusStand(stand: AnimationClip) {
+  return new AnimationClip(stand.name,stand.duration,stand.tracks.map(t=>{
+    const f=/^(index|middle|ring|pinky|thumb)_0([123])_[lr]\.quaternion$/.exec(t.name);
+    if(!f) return t;
+    const i=Number(f[2])-1;
+    const grad=f[1]==='thumb' ? (i===0 ? -3 : 0) : LAUFHAND[i];
+    const q=new Quaternion().fromArray(t.values).multiply(new Quaternion().setFromAxisAngle(X,grad*GRAD));
+    return new QuaternionKeyframeTrack(t.name,[0],q.toArray());
+  }));
+}
+
 /** D1338: Kimodo hat keine Fingerkanäle. Aus der entspannten linken
  * Standhand zwei symmetrische Haltungen für den Mixer gewinnen. */
 export function kimodoHaende(clips: AnimationClip[], stand: string): AnimationClip[] {
@@ -58,7 +71,8 @@ export function kimodoHaende(clips: AnimationClip[], stand: string): AnimationCl
   }
   const locker = haltung(false), geschlossen = haltung(true);
   return clips.map(c => {
-    if (c.name !== stand && c.name !== 'Koerper_Sprint' && !c.name.startsWith('Kim_')) return c;
+    if (c.name !== stand && c.name !== 'Koerper_Sprint' && !c.name.startsWith('Kim_')
+        && !/^Koerper_(Sprung|Landung)_/.test(c.name)) return c;
     const neu = new AnimationClip(c.name, c.duration, [...c.tracks.filter(t => !finger.test(t.name)),
       ...(c.name === stand ? locker : geschlossen)]);
     neu.userData = c.userData;

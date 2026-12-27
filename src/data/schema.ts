@@ -1605,6 +1605,10 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    gelenke: z.object({
+      ebene: grad(12), spitze: grad(15), seite: grad(12), senken: grad(50), heben: grad(25), ballen: grad(45),
+      elle: grad(145), drall: grad(80), starr: grad(35), schritt: grad(8), hand: grad(15), warum: z.string().min(1),
+    }).strict(),
     sprung: z.object({
       langsamBis: z.number().positive().max(3), senken: z.number().positive().max(3.6), ein: sek(.2), fall: sek(.5),
       stand: Sprungaufnahme, langsam: Sprungaufnahme, lauf: Sprungaufnahme, warum: z.string().min(1),
@@ -1629,6 +1633,8 @@ export const Figurlaufzeit = z.object({
         .refine(a=>a[0][0]===0 && a.at(-1)![0]===45 && a.every(([t,b],i)=>!i || t>a[i-1][0] && b>a[i-1][1])),
       wegMax: z.number().min(.116).max(.12), vorlast: z.number().min(0).max(.04),
       auftritt: z.number().min(1).max(33), bindung: z.number().positive().max(6),
+      vorgriff: z.number().positive().max(.8), tiefe: z.number().positive().max(.6),
+      aufstieg: z.number().positive().max(3), bogen: z.number().positive().max(.2), loesen: z.number().int().min(1).max(12),
       stange: z.number().positive().max(.25), hammer: z.number().positive().max(.15),
       seite: z.number().positive().max(.12), schulter: sek(.4),
       hubMax: z.number().positive().max(.06), anlegen: sek(.2), warum: z.string().min(1),

@@ -17,6 +17,11 @@
     "luft": 0.1
   },
   "kimodo": {
+    "gelenke": {
+      "ebene": 12, "spitze": 15, "seite": 12, "senken": 50, "heben": 25, "ballen": 45,
+      "elle": 145, "drall": 80, "starr": 35, "schritt": 8, "hand": 15,
+      "warum": "D1338/1339. Setzungen von Flo am 27.12.2026 in Grad gegen die Bindepose, Scharniere ab Streckung. Schritt ist der Oberarmdrall je 1/60 s. Auch außerhalb des Laufs bleibt die leere Hand im engeren Laufbereich. Achse der Ellbogenbeuge aus Auf_Lauf. Die gemeinsame Bank nutzt auch mit den beiden Drehknochen (50 und 100 %) den engeren Grenzwert für den starren Unterarm."
+    },
     "sprung": {
       "langsamBis": 2, "senken": 3.2, "ein": 0.09, "fall": 0.32,
       "stand":   { "clip": "Kim_SprungStand", "ab": 1.85, "auf": 2.2833333333, "rate": 0.90, "druck": 0.125, "aus": 0.36 },
@@ -39,8 +44,9 @@
     "rolle": {
       "zeiten": [[0,26],[6,40],[7,44],[8,47],[10,50.75],[13,54],[15,58],[19,62.5],[21,66],[27,81],[31,91],[33,96],[45,114]],
       "wegMax": 0.12, "vorlast": 0.02, "auftritt": 30, "bindung": 3, "hubMax": 0.059, "anlegen": 0.1,
+      "vorgriff": 0.59, "tiefe": 0.394, "aufstieg": 1.98, "bogen": 0.13, "loesen": 10,
       "stange": 0.19, "hammer": 0.09, "seite": 0.085, "schulter": 0.26,
-      "warum": "D1338/1339. CMU 127_24 ab BVH-Bild 5. Gesetzte Zeiten in Bildpaaren bei 60 Hz (Spiel, Aufnahme). Weggrenze in Rollrichtung und Hubgrenze über Grund in m je 1/60 s. Schneller durch die angeschnittene Hechtphase, langsamer über Schulter und Rücken, schneller in die Hocke für den Anschluss an die Regel. Auftritt des linken Stiefels und Dauer der Bindeblende in Bildern, 2 cm Vorlast für den Wechsel von der Hand auf den Ballen. Waffen über die Dauer in s an die Rückenachse und zurück. Angenommene Beweglichkeit des Gurtes in m je Schaft längs und gemeinsam seitwärts, Wechsel des Anschlags um die Schulterphase in s. Keine Kraftmessung, Bodendurchdringung der Waffen bleibt."
+      "warum": "D1338/1339. CMU 127_24 ab BVH-Bild 5. Gesetzte Zeiten in Bildpaaren bei 60 Hz (Spiel, Aufnahme). Weggrenze in Rollrichtung und Hubgrenze über Grund in m je 1/60 s. Schneller durch die angeschnittene Hechtphase, langsamer über Schulter und Rücken, schneller in die Hocke für den Anschluss an die Regel. Auftritt des linken Stiefels und Dauer der Bindeblende in Bildern, 2 cm Vorlast für den Wechsel von der Hand auf den Ballen. Setzungen zur letzten Stütze am Spielrig in m gegen die Hüfte der Kontaktmitte. Vorgriff 0,59, Tiefe 0,394 plus Vorlast, Hub des Schwungbogens 0,13. Aufstieg mit 1,98 m/s über drei Bilder, Lösen über zehn Bilder. Waffen über die Dauer in s an die Rückenachse und zurück. Angenommene Beweglichkeit des Gurtes in m je Schaft längs und gemeinsam seitwärts, Wechsel des Anschlags um die Schulterphase in s. Keine Kraftmessung, Bodendurchdringung der Waffen bleibt."
     },
     "stand": {
       "breite": 0.25, "ausGrad": 11, "versatz": 0.043, "senken": 0.009, "kippenGrad": 3,
@@ -65,9 +71,9 @@
         "anlauf": 0.75, "auslauf": 1,
         "warum": "D1338. Feste Winkel zur Mittelhaltung am Spielrig, Setzungen in Grad. Auf_Lauf hat etwa 6 Grad Vorlage, die Schlüsselbeine zeigen rund 30 Grad zurück und links 4 Grad aufwärts, rechts 6 Grad abwärts. Oberarme im Median links 4 Grad und rechts 1 Grad abgespreizt. Blick relativ zur Bindepose etwa 7 Grad rechts und 8 Grad hoch. Handfeder aus D1335 anteilig. Langsame Streuung relativ zu Arm- und Kopfwinkel sowie zur Schrittweite, bei festem Tempo nur kleine Taktabweichung wegen des freien Falls. Perioden in s, Seed als Zeitversatz in s. Armschwung beim Anlauf über 0,75 und beim Auslauf über einen Doppelschritt ein- und ausblenden, Setzungen."
       },
-      "mitten": [14, 35, 55, 76], "mitteKim": 18.5, "stand": 0.17, "sohle": 0.0128,
+      "mitten": [14, 35, 55, 76], "mitteKim": 18.5, "stand": 0.17, "sohle": 0.0131,
       "ab": 0.94, "hang": 0.08, "grenzeGrad": 6, "ruhe": 0.35, "nachgeben": 0.025,
-      "warum": "D1338. Stützmitten Auf_Lauf in Bildern bei 60 Hz aus den Tiefpunkten des Beckens, Kim_Lauf links bei 30 Hz aus den Kontaktmarken. Standzeit in s im CMU-Bereich, Höhenabzug 12,8 mm am tiefsten Stützbild beider Zyklen für das Stiefelnetz, Ferse zwei Bilder vor Stützmitte freigeben. Setzungen zur Begrenzung der Kniekorrektur bei festem Ballen. Setzungen für Eintritt relativ zu GEHEN, Steigung in m/m, Korrekturgrenze in Grad, Ruhegrenze des Fußes in m/s und maximale Ankerabweichung in m."
+      "warum": "D1338. Stützmitten Auf_Lauf in Bildern bei 60 Hz aus den Tiefpunkten des Beckens, Kim_Lauf links bei 30 Hz aus den Kontaktmarken. Standzeit in s im CMU-Bereich, Höhenabzug 13,1 mm am tiefsten Stützbild beider Zyklen für das Stiefelnetz, Ferse zwei Bilder vor Stützmitte freigeben. Setzungen zur Begrenzung der Kniekorrektur bei festem Ballen. Setzungen für Eintritt relativ zu GEHEN, Steigung in m/m, Korrekturgrenze in Grad, Ruhegrenze des Fußes in m/s und maximale Ankerabweichung in m."
     },
     "schrittFaktor": 1.24,
     "wendeGrad": 90,

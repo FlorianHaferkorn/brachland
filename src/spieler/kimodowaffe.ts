@@ -145,7 +145,9 @@ export class Kimodowechsel {
     // den Versatz der Bein-IK, insbesondere bergauf.
     const ausRolle=von==='rolle' && art==='gang';
     if (ausRolle || wechsel || art==='landung' || art==='luft' || this.gelandet && bremst || art==='block' || art==='hieb')
-      this.nachlauf = w.auslauf;
+      // Das aufgestellte Bein löst am Hang später. Die bestehende
+      // Wegblende bis über den ersten Schritt des Gegenbeins halten.
+      this.nachlauf = ausRolle ? w.auslauf+FIGUR.uebergang.gang : w.auslauf;
     else this.nachlauf = Math.max(0,this.nachlauf-dt);
     this.vorher = waffe;
     this.art = art;

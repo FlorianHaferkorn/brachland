@@ -7,6 +7,7 @@ import { SPIELERIN } from '../kampf/echtzeit.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import type { baueSohlenkontakt } from './sohlenkontakt.js';
 import { bodenNormale } from '../figur/fussboden.js';
+import { schuh, schuhbindung } from './kimodogelenke.js';
 import { zweiKnochen } from './fussik.js';
 
 const y = new T.Vector3(0,1,0);
@@ -43,9 +44,13 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
   const fuss=kn('foot_l'), ball=kn('ball_l'), knie=fuss.parent!;
   const ende=60*SPIELERIN.rolle.dauer, mitte=(ende+w.auftritt)/2;
   const schrittweg=SPIELERIN.rolle.strecke/ende;
+  const ruheF=fuss.quaternion.clone(), ruheB=ball.quaternion.clone();
   a.time=rollzeit(mitte); mixer.update(0);
   becken.position.setScalar(0);
-  const anker=fuss.getWorldPosition(new T.Vector3()), schuh=lage(fuss), zehe=ball.quaternion.clone();
+  const huefte=knie.parent!;
+  const anker=huefte.getWorldPosition(new T.Vector3());
+  const flach=new T.Quaternion().set(0,-Math.sin(Math.PI/4-.18),Math.cos(Math.PI/4-.18),0);
+  const l1=knie.position.length(), l2=fuss.position.length();
   // Die Marken beschreiben 45 Intervalle bei 60 Hz. Auch die
   // Zwischenlagen auswerten, weil die Berührstelle wandert.
   for(let i=0;i<=90;i++){
@@ -55,16 +60,39 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
     // Die Regel bewegt die Figur. Die Bodenphase startet vor dem
     // Handaufsatz, ohne die Flugbahn über das Hindernis.
     becken.position.setScalar(0);
-    if(t>w.auftritt-w.bindung && t<ende+w.bindung) {
-      const u=T.MathUtils.smoothstep(t,w.auftritt-w.bindung,w.auftritt)*(1-T.MathUtils.smoothstep(t,ende,ende+w.bindung));
-      const ziel=fuss.getWorldPosition(new T.Vector3());
-      const anschluss=anker.clone().setY(ziel.y);
-      anschluss.z+=schrittweg*(t-mitte);
-      anschluss.y-=w.vorlast;
-      const richtung=lage(fuss).slerp(schuh,u);
-      zweiKnochen(knie.parent!,knie,fuss,ziel.lerp(anschluss,u),vor.set(0,0,-1));
-      fuss.quaternion.copy(lage(knie).invert().multiply(richtung));
-      ball.quaternion.slerp(zehe,u);
+    if(t>w.auftritt-w.bindung && t<ende+w.loesen) {
+      // Unter dem Körper auf den linken Stiefel kommen. Die BVH
+      // setzt den Fuß quer auf den Spann und beugt die Zehen abwärts.
+      const zeit=T.MathUtils.clamp((t-w.auftritt+w.bindung)/w.bindung,0,1);
+      // Stetiges Tempo am Beginn und Ende des kurzen Bindefensters.
+      const rand=.18/w.bindung;
+      const anteil=zeit<rand ? zeit**2/(2*rand) : zeit>1-rand
+        ? 1-rand-(1-zeit)**2/(2*rand) : zeit-rand/2;
+      const u=anteil/(1-rand)*(1-T.MathUtils.smoothstep(t,ende,ende+w.loesen));
+      const ziel=huefte.getWorldPosition(new T.Vector3());
+      const abstand=T.MathUtils.clamp(t-w.auftritt,0,ende-w.auftritt);
+      const dz=-w.vorgriff+schrittweg*abstand;
+      const ort=new T.Vector3(anker.x,-w.tiefe-w.vorlast-w.aufstieg*abstand/60,dz+anker.z).sub(ziel);
+      const d=ort.length();
+      const kniewinkel=Math.acos(T.MathUtils.clamp((d*d-l1*l1-l2*l2)/(2*l1*l2),-1,1));
+      const neigung=Math.atan2(ort.z,-ort.y)-Math.atan2(l2*Math.sin(kniewinkel),l1+l2*Math.cos(kniewinkel));
+      const oben=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,-1),Math.atan2(-ort.x,Math.hypot(ort.y,ort.z)))
+        .multiply(new T.Quaternion().set(0,0,1,0)).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),neigung));
+      const unten=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),kniewinkel);
+      const f=oben.clone().multiply(unten).invert().multiply(flach);
+      const von=fuss.getWorldPosition(new T.Vector3()).sub(ziel);
+      huefte.quaternion.slerp(lage(huefte.parent!).invert().multiply(oben),u);
+      // Im Umsetzen den Knöchel auf dem kurzen Weg führen.
+      const bahn=von.lerp(ort,u);
+      bahn.y+=4*w.bogen*u*(1-u);
+      const weg=bahn.length();
+      knie.quaternion.setFromAxisAngle(new T.Vector3(1,0,0),Math.acos(T.MathUtils.clamp((weg*weg-l1*l1-l2*l2)/(2*l1*l2),-1,1)));
+      const ist=fuss.getWorldPosition(new T.Vector3()).sub(ziel);
+      const aus=new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(ist.normalize(),bahn.normalize()),.88);
+      huefte.quaternion.copy(lage(huefte.parent!).invert().multiply(aus).multiply(lage(huefte)));
+      fuss.quaternion.slerp(f,u);
+      ball.quaternion.slerp(ruheB,u);
+      schuh(fuss.quaternion,ball.quaternion,1,ruheF,ruheB,.5);
     }
     figur.updateMatrixWorld(true);
     // Knochen allein lassen die Dicke von Schulter und Rücken aus.
@@ -102,10 +130,12 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
     s.name.endsWith('.position')?new T.VectorKeyframeTrack(s.name,zeiten,werte):new T.QuaternionKeyframeTrack(s.name,zeiten,werte)));
 }
 
+const stiefel=new WeakMap<T.Object3D,ReturnType<typeof schuhbindung>>();
 /** Von der letzten Laufpose auf kürzestem Drehbogen bis zur ersten
  * Stütze. Die Gruppe dreht dabei bereits in die Ausweichrichtung.
  * Den Beckenwinkel deshalb vor und nach der Blende umrechnen. */
 export function rollwechsel(figur:T.Object3D, clip:T.AnimationClip) {
+  stiefel.set(figur,schuhbindung(figur));
   const dauer=FIGUR.uebergang.rolle, becken=figur.getObjectByName('pelvis')!;
   const spuren=clip.tracks.filter(t=>t.name.endsWith('.quaternion')).map(t=>{
     const lese=t.InterpolantFactoryMethodLinear(new Float32Array(4));
@@ -191,14 +221,15 @@ export function rollauslauf(ansicht:T.Object3D, dt:number,
   const gruppe=ansicht.parent!, start=versatz.get(gruppe);
   if(!start) return;
   start.aus+=dt;
-  if(start.aus>=FIGUR.uebergang.rolle) { versatz.delete(gruppe); return; }
-  let hub=0;
+  const dauer=FIGUR.uebergang.rolle;
+  if(start.aus>=2*dauer) { versatz.delete(gruppe); return; }
+  let hub=-Infinity;
   for(let i=0;i<2;i++) {
     const ball=start.becken.getObjectByName(i?'ball_r':'ball_l')!, fuss=ball.parent!;
     fuss.getWorldPosition(ort);
     hub=Math.max(hub,sohle.knoechelhoehe(i,ort.x,ort.z,fuss.getWorldQuaternion(q),ball,boden)-ort.y);
   }
-  ansicht.position.y+=hub;
+  ansicht.position.y+=hub*(1-T.MathUtils.smoothstep(start.aus,dauer,2*dauer));
 }
 
 const ebene=()=>0;
@@ -228,6 +259,7 @@ export function rollantritt(figur:T.Object3D, sohle:NonNullable<ReturnType<typeo
     const radius=Math.sqrt(Math.max(0,(knie.position.length()+f.position.length()-.001)**2-(ansatz.y-h-frei)**2));
     p.sub(ansatz).setY(0).clampLength(0,radius).add(ansatz).setY(h+frei);
     zweiKnochen(ob,knie,f,figur.localToWorld(p),vor);
+    stiefel.get(figur)?.(j);
   }
 }
 

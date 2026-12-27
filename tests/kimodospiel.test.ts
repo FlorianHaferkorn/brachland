@@ -1,4 +1,6 @@
 /** D1338/1339 · Filmprotokoll bei 30 und 60 Hz am Spielmodell einschließlich Stiefel. */
+import { netzpruefung } from '../tools/kimodonetz.js';
+import { winkelprobe, beide, erweitere, pruefeGelenke, netzwerte, clipprobe } from '../tools/kimodowinkel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from 'three';
@@ -36,6 +38,13 @@ const lade = (name: string) => lader.parseAsync(Uint8Array.from(readFileSync('pu
 const figur = (await lade('w-waldlaeufer-fein')).scene;
 menschlicheMasse(figur, 'w'); // Im Browser Vorgabe an, in Node sonst aus.
 bereiteSkelett(figur, 'w');
+const schnitte=netzpruefung(figur), winkel12=winkelprobe(figur);
+const bericht12:Record<string,Record<string,[number,number]>>={};
+function bild12(name:string,anfang:boolean) {
+  const b=bericht12[name]??={};
+  erweitere(b,winkel12(anfang));
+  erweitere(b,netzwerte(schnitte));
+}
 const datei = await lade('held-clips-kimodo');
 const bestand = [...haltungFuer((await lade('held-clips')).animations, figur, 'w', true), ...(await lade('held-clips-aufnahmen')).animations];
 type Clipdatei = Parameters<typeof kimodoBank>[1];
@@ -54,6 +63,9 @@ for (const c of clips.filter(c=>c.name.startsWith('Kim_') || c.name === 'Koerper
     const grad = links.angleTo(fingerlage(clip(STANDCLIP),n+'l'))/GRAD;
     assert.ok(Math.abs(grad-(f==='thumb' ? [3,0,0] : [32,38,24])[j-1]) < .001);
   }
+}
+for (const c of clips.filter(c=>c.name.startsWith('Kim_'))) {
+  pruefeGelenke(c.name,clipprobe(figur,c,schnitte));
 }
 const kn = (name: string) => figur.getObjectByName(name)!;
 const blickAchse = new T.Vector3(0,0,-1).applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion()).invert());
@@ -203,6 +215,8 @@ function rollenfilm(neu:boolean, richtung:number, hang:number, anlauf=90) {
         .forEach((h,j)=>waffen[j]=Math.min(waffen[j],h));
     } else if(neu) rollauslauf(ansicht,dt,sohle,boden);
     gruppe.updateMatrixWorld(true);
+    if(neu && i>=-1) bild12(i<0?'Vorlauf':rollt?'Rolle':
+      i*dt<neurolle.duration?'Rollenauslauf':'Gang nach Aufstehen',i===-1);
     const becken=kn('pelvis').getWorldPosition(new T.Vector3()).sub(gruppe.position);
     if(i>=0) sprung.push(becken.distanceTo(vorher));
     vorher.copy(becken);
@@ -1043,6 +1057,10 @@ function standprobe(an:boolean, sekunden:number) {
   const haende = ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand));
   const eich = bank(FIGUR.wenden.stand).play(); mixer.update(0); fein.eicheHuefte(); eich.stop();
   const stand = an ? new Kimodostand(figur,mixer,clip(STANDCLIP),sohle.knoechelhoehe) : undefined;
+  if(stand) for(const finger of ['index','middle','ring','pinky','thumb']) for(const glied of [1,2,3]) {
+    const n=finger+'_0'+glied+'_l';
+    assert.ok(fingerlage(stand.aktion.getClip(),n).angleTo(fingerlage(laufclip,n))<1e-6);
+  }
   let a = (stand?.aktion ?? bank(STANDCLIP)).play();
   const ort = (n:string)=>kn(n).getWorldPosition(new T.Vector3());
   const reihe = [];
@@ -1069,6 +1087,7 @@ function standprobe(an:boolean, sekunden:number) {
     if (probe) sohle.loeseStand(); else sohle.setze(boden,dt,true,false,FIGUR.fuss.hang.becken);
     haende.forEach(h=>h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand));
     tr.ende();
+    if(an && ruht) bild12('Dauerstand',!i);
     const p = ort('pelvis'), hals = ort('neck_01'), kopf = ort('Head');
     const lot = p.clone().lerp(hals,.5).multiplyScalar(.50).addScaledVector(kopf,.08);
     const glieder = ['l','r'].map(s=>{
@@ -1202,6 +1221,8 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
     if(probe) sohle.loeseStand(); else sohle.setze(boden,dt,true,false,FIGUR.fuss.hang.becken);
     haende.forEach(h=>h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand));
     tr.ende();
+    bild12(los<120?'Abbruch':grad?'Richtungsstart':i<0 || !probe ? 'Stand' : k.clip==='Kim_Anlauf' ? 'Start' :
+      k.sprintAnteil ? 'Sprint' : k.clip??'Stand',i===-30);
     const p=ort('pelvis'), brust=ort('neck_01').sub(p), kopf=ort('Head').sub(p);
     const achse=new T.Vector3(0,0,1).applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion()));
     if (k.startzeit && !k.abbruch) {
@@ -1466,6 +1487,8 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     const links=griff?.schritt();
     wechsel.schritt(dt,art,waffe,s.phase==='aktiv',bahn && !soll);
     sprung.ausgleich();
+    if (!waffe && i>=-1 && !kante) bild12(i<0?'Vorlauf':luft.inLuft?
+      anlauf?'Laufsprung':'Standsprung':luft.einfedern!==undefined?'Einfedern':'Nach Landung',i===-1);
     const p=ort9('pelvis'), rel=knoten.map(n=>ort9(n).sub(p));
     const weg=rel.map((v,j)=>v.distanceTo(vorher[j]??v));
     vorher=rel;
@@ -1622,3 +1645,10 @@ for (const art of ['klinge','axt','speer'] as const) {
 for (const j of [0,1]) {
   assert.ok(handweg.get('axt')![j]<handweg.get('speer')![j] && handweg.get('speer')![j]<handweg.get('klinge')![j]);
 }
+
+for (const [name,b] of Object.entries(bericht12))
+  console.log('Gelenke',name,Object.entries(beide(b)).map(([k,r])=>k+' '+r.map(runde).join('…')).join('  '));
+
+for (const name of ['Dauerstand','Stand','Start','Richtungsstart','Abbruch','Kim_Lauf','Sprint','Kim_Auslauf','Kim_AuslaufR','Kim_Links','Kim_Rechts','Rolle','Rollenauslauf','Gang nach Aufstehen','Laufsprung','Standsprung','Nach Landung'])
+  assert.ok(bericht12[name],name+' fehlt in der Spielprobe');
+for (const [name,b] of Object.entries(bericht12)) pruefeGelenke(name,b);

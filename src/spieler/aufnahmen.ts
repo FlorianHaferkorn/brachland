@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnimationClip, MathUtils, Quaternion, Vector3 } from 'three';
+import { gelenkclip } from './kimodogelenke.js';
 import { kimodosprint } from './kimodosprint.js';
 import { ballenbahn, kimodolauf, laufarme, ruhemarken } from './kimodolauf.js';
 import { kimodoHaende, leereHaende } from './leerehaende.js';
@@ -84,7 +85,10 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
   const wechsel = [...kim.filter(c=>c!==trab),hang].map(c=>laufarme(c,lauf,stand));
   const sprint=kimodosprint(lauf);
   lauf.userData.ballenbahn=[ballenbahn(lauf,datei.scene),ballenbahn(sprint,datei.scene)];
-  return kimodoHaende([...bestand, ...wechsel, antritt, rechts, lauf, sprint, ...spruenge], STANDCLIP);
+  const neu=[...wechsel,antritt,rechts,lauf,sprint].map(c=>gelenkclip(c,datei.scene));
+  // Diese Spuren liegen während der Ein- und Ausblendung unter dem CMU-Sprung.
+  const grund=bestand.map(c=>/^Koerper_(Sprung|Landung)_/.test(c.name) ? gelenkclip(c,datei.scene) : c);
+  return kimodoHaende([...grund, ...neu, ...spruenge], STANDCLIP);
 }
 
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */

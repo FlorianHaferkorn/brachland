@@ -546,6 +546,8 @@ function laufBeine(B,job){
   lokalisiere(B);
 }
 
+const {gelenkfolge}=await tsImport('../src/spieler/kimodogelenke.ts',import.meta.url);
+const gelenkeKim=(B,name)=>gelenkfolge(B.map(r=>r.q),lokal,k=>versatz(k).length(),name);
 const puffer=wurzel.listBuffers()[0];
 function schreibe(name,B,hz=30,offen=false){
   const clip=d.createAnimation(name);
@@ -622,7 +624,24 @@ if(process.argv.includes('--sprung')){
       throw Error('Übertragung prüfen '+ziel+' '+JSON.stringify(fehler));
     console.log(ziel,R.length,'Bilder bei 60 Hz, Fehler in Grad',fehler);
   }
-  writeFileSync(ausgabe,daten);
+  // Erst die unveränderte Übertragung wie bisher zurückprüfen.
+  // Danach die Spielachsen anwenden und die tatsächliche Abweichung
+  // zur BVH aus der ausgelieferten Datei getrennt ausweisen.
+  entferneBestandsclips();
+  for(const [ziel] of auswahl){
+    const B=referenzen.get(ziel);
+    gelenkeKim(B,ziel);
+    schreibe(ziel,B,60,true);
+  }
+  await d.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}));
+  const aus=await io.writeBinary(d), bank=(await io.readBinary(aus)).getRoot();
+  for(const [ziel] of auswahl){
+    const B=referenzen.get(ziel),R=abtasten(bank,ziel,60);
+    if(R.length!==B.length||R.some((r,i)=>namen.some(k=>r.q[k].angleTo(B[i].q[k])>.01*grad)))
+      throw Error('Gelenkspuren prüfen '+ziel);
+    console.log(ziel,'nach Scharnieren gegen BVH in Grad',abweichung(B,R));
+  }
+  writeFileSync(ausgabe,aus);
   process.exit(0);
 }
 
@@ -639,8 +658,8 @@ if(process.argv.includes('--antritt')){
   // herum interpolieren, dann symmetrisch filtern (keine Phasenverschiebung).
   for(const [s,v,b] of [['r',144,162],['l',176,194],['r',208,230]]){
     const l=(v-von)/2,h=(b-von)/2;
-    for(let i=l+1;i<h;i++)for(const g of ['foot_','ball_','calf_']){
-      const k=g+s;
+    const k='calf_'+s;
+    for(let i=l+1;i<h;i++){
       B[i].w[k]=B[l].w[k].clone().slerp(B[h].w[k],(i-l)/(h-l));
     }
   }
@@ -715,8 +734,37 @@ if(process.argv.includes('--antritt')){
   });
   const senke=B.map((_,i)=>filter(i,1.6,j=>B[j].p.y-roh[1].p.y)*massstab);
   entferneBestandsclips();
+  // Die Aussetzer der Knöchelspur dürfen schon die Kontakt-IK
+  // nicht beeinflussen. Vor dem Abdruck Ferse anheben, dann mit
+  // zunehmendem Weg und Hub in den freien Schwung übergehen.
+  // Der Ballen steht im letzten Teil des Schwungs wieder flach.
+  const lauf=abtasten((await io.read('public/figuren/held/held-clips-aufnahmen.glb')).getRoot(),'Auf_Lauf',60);
+  const quer=new V(1,0,0);
+  for(const [i,r] of B.entries())for(const [j,s] of seiten.entries()){
+    let neigung=0,zehe=0;
+    for(const [k,{ab,auf,bahn}] of schwung.entries())if(k%2===j){
+      const u=(i-ab)/(auf-ab),t=Math.max(0,Math.min(bahn.length-1,i-ab));
+      const [weg,hub]=bahn[t];
+      const rolle=sanft((i-ab+7)/8)*(1-sanft((u-.08)/.65));
+      // Setzung in Grad, erster kurzer Schritt aus dem Doppelstand.
+      neigung+=(k?43:16)*rolle+(k?22:5)*sanft(hub/.18)*(1-sanft(weg));
+      zehe+=(k?38:14)*rolle*(1-sanft(u/.45));
+    }
+    const f='foot_'+s;
+    r.w[f]=new Q().setFromAxisAngle(quer,neigung*grad).multiply(ruhe(f));
+    r.w['ball_'+s]=r.w[f].clone().multiply(new Q().setFromAxisAngle(quer,-zehe*grad)).multiply(lokal('ball_'+s));
+  }
   laufBeine(B,job);
-  for(const r of B){
+  for(const [i,r] of B.entries()){
+    // Gleiche Fußphase wie Auf_Lauf (linke Stützmitte Bild 14).
+    const marken=[-1,...schritte.map(m=>m[1])];
+    const j=Math.max(0,Math.min(3,marken.findLastIndex(t=>t<=i)));
+    const zeit=9+21*(j-1+(i-marken[j])/(marken[j+1]-marken[j]));
+    const k=(zeit+84)%84;
+    for(const s of seiten){
+      const h='hand_'+s;
+      r.q[h]=lauf[Math.floor(k)].q[h].clone().slerp(lauf[Math.ceil(k)].q[h],k%1);
+    }
     // Horizontal führt die beschleunigte Spielbahn. Der Restweg
     // der BVH würde am kleinen Anfangstempo die Richtung umkehren.
     r.p.set(0,0,r.p.z);
@@ -736,6 +784,7 @@ if(process.argv.includes('--antritt')){
       for(const name of [k,'upperarm_'+s])r.q[name]=r.w[eltern(name)].clone().invert().multiply(r.w[name]).normalize();
     }
   }
+  gelenkeKim(B,job.ziel);
   schreibe(job.ziel,B,60,true).setExtras({schwung,tempo,senke,kippen});
   await d.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}));
   await io.write('public/figuren/held/held-clips-antritt.glb',d);

@@ -5,6 +5,7 @@ import type { Luft } from '../figur/sprung.js';
 import { FIGUR } from '../figur/werte.js';
 import type { baueSohlenkontakt } from './sohlenkontakt.js';
 import { BEWEGUNG, SCHWERKRAFT } from './tempo.js';
+import { schuhbindung } from './kimodogelenke.js';
 import { zweiKnochen } from './fussik.js';
 import { spiegle } from './leerehaende.js';
 
@@ -22,6 +23,7 @@ const ebene = () => 0;
 export class Kimodosprung {
   private readonly becken: T.Object3D;
   private readonly seiten;
+  private readonly binde;
   private readonly abstand = [0,0];
   private readonly anteile: [T.Object3D,number][];
   private readonly kette = new Set<T.Object3D>();
@@ -48,6 +50,7 @@ export class Kimodosprung {
   constructor(private figur:T.Object3D, private sohle:Sohle, clips:T.AnimationClip[]) {
     const kn = (n:string)=>figur.getObjectByName(n)!;
     this.becken = kn('pelvis');
+    this.binde=schuhbindung(figur);
     this.seiten = ['l','r'].map(s=>({ fuss:kn('foot_'+s), ballen:kn('ball_'+s) }));
     // Segmentmitten und Massenanteile wie in der Standprobe D1339.
     this.anteile = [[this.becken,.25],[kn('neck_01'),.25],[kn('Head'),.08]];
@@ -234,6 +237,7 @@ export class Kimodosprung {
     if (!this.kante && this.schnitt!==this.bank.lauf && (u<=0 || u>=dauer)) {
       const bindung = u<=0 ? smoothstep(-u,0,w.ein/2) : smoothstep(u-dauer,0,w.ein/2);
       this.doppelt((this.schnitt===this.bank.stand ? auf : this.gewicht)*bindung);
+      this.binde(0); this.binde(1);
     }
   }
 
