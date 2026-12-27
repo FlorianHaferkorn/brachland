@@ -18,7 +18,7 @@ Object.assign(globalThis, { location: { search: '?oberflaeche=1&controller=1' } 
 const ersatz = registerHooks({
   resolve(s, kontext, weiter) {
     if (s !== '../data/inhalte.js' || !kontext.parentURL?.endsWith('/src/ui/Ortsfenster.tsx')) return weiter(s, kontext);
-    const quelle = `export const GEGENSTAENDE = new Map(${JSON.stringify([[harz.id, harz]])});`;
+    const quelle = `export const GEGENSTAENDE = new Map(${JSON.stringify([[harz.id, harz]])}), KREATUREN = new Map();`;
     return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(quelle) };
   },
 });

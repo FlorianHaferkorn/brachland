@@ -33,7 +33,8 @@ export function rohbau(b: Stubenbau, stadel: boolean, wirt: boolean) {
       const spalt = .008 + b.zufall() * .014;
       const brett = (a: number, e: number) =>
         b.kasten(b.holz, l + .0975, (a + e) / 2, hinten, .195 - spalt, e - a, .053, .003, ton());
-      if (i >= -2 && i < 2) { brett(0, unten); brett(oben, hoehe); }
+      // Ein fehlendes Brett zwischen den Riegeln gibt den Blick zum Mond frei.
+      if (i === -1) { brett(0, unten); brett(2.74, hoehe); }
       else brett(0, hoehe);
     }
     for (const x of [-2, -.62, 1.92]) {
@@ -63,6 +64,7 @@ export function rohbau(b: Stubenbau, stadel: boolean, wirt: boolean) {
   }
   // Seitliche Wand rechts außerhalb des Dialogausschnitts schließt die Balkenlage.
   b.kasten(stadel ? b.holz : b.putz, 2.96, hoehe / 2, .75, .08, hoehe, 6.7);
+  if (stadel) return;
   const y = (unten + oben) / 2;
   for (const s of [-1, 1]) {
     b.kasten(b.holz, mitte + s * (breite - .052) / 2, y, hinten, .052, oben - unten, .21, .003);
@@ -95,7 +97,7 @@ export function rohbau(b: Stubenbau, stadel: boolean, wirt: boolean) {
 function tisch(b: Stubenbau, y: number, z: number, breite: number, tiefe: number, wirt: boolean) {
   for (let i = 0; i < 3; i++) {
     b.kasten(b.holz, 0, y - .034, z + (i - 1) * tiefe / 3, breite, .068, tiefe / 3 - .001, .004,
-      wirt ? [0x80766b, 0x71675f, 0x786f65][i] : 0xe7d2b2).name = wirt ? 'Tresen' : 'Werkbank';
+      wirt ? [0x80766b, 0x71675f, 0x786f65][i] : 0xa29688).name = wirt ? 'Tresen' : 'Werkbank';
   }
   for (const s of [-1, 1]) {
     b.kasten(b.holz, 0, y - .125, z + s * (tiefe / 2 - .09), breite - .1, .114, .048);
@@ -148,7 +150,7 @@ export function schenke(b: Stubenbau) {
   for (const x of [.2, .97]) b.kasten(bakelit, x, 2.048, -1.24, .04, .05, .067, .005);
   b.walze(emaille, .585, 2.043, -1.24, .017, .017, .753).rotation.z = Math.PI / 2;
   // Ablagehöhen der gepackten Shelf_01. Flaschen passen unter das jeweils nächste Brett.
-  const flasche = stoff(0x293628, .22);
+  const flasche = stoff(0x20271e, .46);
   for (const h of [1.22371, 1.50517, 1.78662]) for (let i = 0; i < 9; i++) {
     if (b.zufall() < .24) continue;
     const x = .052 + .097 * i;
@@ -160,7 +162,7 @@ export function schenke(b: Stubenbau) {
 
 export function schmiede(b: Stubenbau) {
   // Kalte gemauerte Feldesse. Haube und Rohr sitzen an der Wand.
-  const ziegel = stoff(0x724334), russ = stoff(0x302d2a), stahl = stoff(0xa6a198, .32, .62);
+  const ziegel = stoff(0x493a33), russ = stoff(0x232323, .96), stahl = stoff(0xa6a198, .32, .62);
   for (let j = 0; j < 11; j++) for (let i = 0; i < 5; i++) {
     b.kasten(ziegel, .148 + i * .235, j * .08 + .04, -1.412, .232, .08, .74, .005,
       new THREE.Color().setScalar(.46 + b.zufall() * .54).getHex());

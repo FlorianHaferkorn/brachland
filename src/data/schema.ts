@@ -229,6 +229,14 @@ export const Fragment = z.object({
 });
 export type Fragment = z.infer<typeof Fragment>;
 
+/** D1620. Kurze Absätze auf der leeren Heftseite. Die Schrift kennt nur die eigenen Zeichen. */
+const heftAbsatz = z.string().trim().min(1).regex(/^[a-zäöüß0-9 .,!?-]+$/i);
+export const Heftnotizen = z.object({
+  wetter: heftAbsatz,
+  weg: heftAbsatz,
+  pegel: heftAbsatz,
+}).strict();
+
 // ----------------------------------------------------------------- Orte
 
 /**

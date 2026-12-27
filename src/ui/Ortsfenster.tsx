@@ -21,7 +21,7 @@ import type { Warteziel } from '../bewohner/uhr.js';
 import { FLASCHE_AN } from '../spiel/sudflasche.js';
 import type { Ort, Auftrag } from '../data/schema.js';
 import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
-import { GEGENSTAENDE } from '../data/inhalte.js';
+import { GEGENSTAENDE, KREATUREN } from '../data/inhalte.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
 import type { Tauschzeile } from '../spiel/tausch.js';
 import type { Spindansicht } from '../spiel/tauchzeug-spind.js';
@@ -101,7 +101,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
   if (hatStubenbild(ort.id)) {
     const themen: Stubenthema[] = auftraege.map(({ auftrag: a, lage, fortschritt }) => ({
       id: a.id, titel: a.titel, text: a.text,
-      zeile: (lage === 'angenommen' ? 'läuft · ' : '') + zielText(a.ziel, fortschritt, a.zielsatz),
+      zeile: (lage === 'angenommen' ? 'läuft · ' : '') + zielText(a.ziel, fortschritt, a.zielsatz, KREATUREN),
       ...(lage === 'offen' ? { amFuss: 'Annehmen', aktion: () => onAnnehmen(a.id) }
         : lage === 'erfuellt' ? { amFuss: 'Abschließen', aktion: () => onAbholen(a.id) } : {}),
     }));
@@ -266,7 +266,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
                   <div {...ansicht('ort-ziel', {
                     fontFamily: 'ui-monospace, monospace', fontSize: 11,
                     color: fortschritt.erfuellt ? GOLD : NEBENTEXT, marginBottom: 8,
-                  })}>{zielText(a.ziel, fortschritt, a.zielsatz)}</div>
+                  })}>{zielText(a.ziel, fortschritt, a.zielsatz, OBERFLAECHE ? KREATUREN : undefined)}</div>
 
                   {lage === 'offen' && (
                     <button onClick={() => erledige(() => onAnnehmen(a.id))} {...ansicht('of-knopf', AKTION)}>Annehmen</button>

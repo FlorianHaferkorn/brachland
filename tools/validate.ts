@@ -4,7 +4,7 @@ import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { FigurenwahlDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
-import { Kartenzeichnung } from '../src/data/schema.js';
+import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
 import { AufgabeDaten, Bewegung, Physik, Gewicht, Figurlaufzeit, Figurgegner, Kampfton,Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte,
@@ -41,6 +41,11 @@ console.log('\nGegenstände:');
 const gegenstaende = pruefe<any>('content/gegenstaende', Gegenstand);
 console.log('\nFragmente:');
 const fragmente = pruefe<any>('content/fragmente', Fragment);
+{
+  const r = Heftnotizen.safeParse(JSON.parse(readFileSync('content/heftnotizen.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ content/heftnotizen.json', JSON.stringify(r.error.issues)); fehler++; }
+  else ok++;
+}
 console.log('\nOrte:');
 const orte = pruefe<any>('content/orte', Ort);
 console.log('\nFassaden:');

@@ -1,4 +1,5 @@
 import { memo, useId } from 'react';
+import { heftAbsaetze } from '../spiel/notizbuch.js';
 
 /** Eigene Schreibschrift. Jeder Buchstabe setzt auf der Grundlinie an, die
  * Schleifen liegen über und unter den 6 Einheiten hohen Kleinbuchstaben. */
@@ -43,35 +44,37 @@ function vorschub(form: string) {
 }
 
 function Handschrift({ id, eintrag }: { id: string; eintrag: string }) {
-  // Ohne Eintrag nur Schreibproben. Kein Vorgriff auf noch unbekannte Texte.
-  const probe = 'abc def ghi jkl mno pqr stu vwx yz äöü ei eu ie sch ch st au ';
-  const woerter = (eintrag.trim() || probe.repeat(8)).slice(0, 720)
-    .toLowerCase().replaceAll('ß', 'ss').split(/\s+/);
   // Auf der Karolinie schreiben, je Absatz eine bis drei Zeilen freilassen.
   const zeilen = [4, 5, 6, 7, 11, 12, 13, 14, 16, 17, 18, 19, 23, 24, 25, 26];
   const schrift = [];
-  let x = 0, zeile = 0, i = 0;
-  for (const wort of woerter) {
-    const buchstaben = Array.from(wort, b => b.normalize('NFD'));
-    const breite = buchstaben.reduce((summe, b) => summe + vorschub(b[0]), 0);
-    if (x > 0 && x + breite > 224) { zeile++; x = 0; }
-    for (const [form, akzent] of buchstaben) {
-      if (x + vorschub(form) > 224) { zeile++; x = 0; }
-      if (zeile >= zeilen.length) break;
-      const y = 15 * zeilen[zeile] - .8 + .55 * Math.sin(i / 4) + .2 * Math.sin(i * 3);
-      if (zuege[form]) {
-        schrift.push(<g key={i}
-          transform={`translate(${x} ${y.toFixed(1)}) skewX(${-30 + 2 * Math.sin(i)})`}
-          strokeWidth={.81 + (i % 3) * .07} opacity={.68 + (i % 5) * .05}>
-          <use href={'#' + id + form.charCodeAt(0)}/>
-          {akzent === '\u0308' && <path d="M2-8l.2-.8M5-8l.2-.8"/>}
-        </g>);
+  let i = 0, zeile = 0;
+  for (const text of heftAbsaetze(eintrag)) {
+    let x = 0;
+    const woerter = text.slice(0, 720).toLowerCase().replaceAll('ß', 'ss').split(/\s+/);
+    for (const wort of woerter) {
+      const buchstaben = Array.from(wort, b => b.normalize('NFD'));
+      const breite = buchstaben.reduce((summe, b) => summe + vorschub(b[0]), 0);
+      if (x > 0 && x + breite > 224) { zeile++; x = 0; }
+      for (const [form, akzent] of buchstaben) {
+        if (x + vorschub(form) > 224) { zeile++; x = 0; }
+        if (zeile >= zeilen.length) break;
+        const y = 15 * zeilen[zeile] - .8 + .55 * Math.sin(i / 4) + .2 * Math.sin(i * 3);
+        if (zuege[form]) {
+          schrift.push(<g key={i}
+            transform={`translate(${x} ${y.toFixed(1)}) skewX(${-30 + 2 * Math.sin(i)})`}
+            strokeWidth={.81 + (i % 3) * .07} opacity={.68 + (i % 5) * .05}>
+            <use href={'#' + id + form.charCodeAt(0)}/>
+            {akzent === '\u0308' && <path d="M2-8l.2-.8M5-8l.2-.8"/>}
+          </g>);
+        }
+        x += vorschub(form);
+        i++;
       }
-      x += vorschub(form);
-      i++;
+      if (zeile >= zeilen.length) break;
+      x += 8;
     }
-    if (zeile >= zeilen.length) break;
-    x += 8;
+    // Nach jeder kurzen Notiz im nächsten Vierzeilenblock beginnen.
+    zeile += 4 - zeile % 4;
   }
   return <g transform="translate(414 0) skewX(4)" stroke="#403e3c" fill="none" strokeLinecap="round">
     <defs>{Object.entries(zuege).map(([buchstabe, zug]) =>

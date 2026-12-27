@@ -7,17 +7,23 @@ import { test } from 'node:test';
 import { act, createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { probe } from './standardpad.js';
-import { Auftrag, Ort } from '../src/data/schema.js';
+import { Auftrag, Kreatur, Ort } from '../src/data/schema.js';
 import { auftragsseiten } from '../src/ui/Stubenspalte.js';
 import wirt from '../content/orte/dorf-wirt.json';
 import schmied from '../content/orte/dorf-schmied.json';
+import magd from '../content/orte/dorf-magd.json';
 import stadel from '../content/orte/torfstadel.json';
 
 Object.assign(globalThis, { location: { search: '?oberflaeche=1&controller=1' } });
+const linien = readdirSync('content/creatures').filter(f => f.endsWith('.json')).map(f => {
+  const { id, linie } = Kreatur.parse(JSON.parse(readFileSync('content/creatures/' + f, 'utf8')));
+  return [id, { linie }] as const;
+});
 const ersatz = registerHooks({
   resolve(s, kontext, weiter) {
     if (s !== '../data/inhalte.js' || !kontext.parentURL?.endsWith('/src/ui/Ortsfenster.tsx')) return weiter(s, kontext);
-    return { shortCircuit: true, url: 'data:text/javascript,export%20const%20GEGENSTAENDE%3Dnew%20Map()' };
+    const quelle = `export const GEGENSTAENDE = new Map(), KREATUREN = new Map(${JSON.stringify(linien)});`;
+    return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(quelle) };
   },
 });
 const { Ortsfenster } = await import('../src/ui/Ortsfenster.js').finally(() => ersatz.deregister());
@@ -38,6 +44,22 @@ function fall(ort: Ort): ComponentProps<typeof Ortsfenster> {
     onAnnehmen: fehler, onAbholen: fehler, onSchliessen: fehler, onSchmiede: fehler, onRasten: fehler,
   };
 }
+
+test('Alle Tierlinien stehen mit Anzeigename und Stand im Raum und im normalen Ortsfenster', () => {
+  const vorlage = auftraege.find(a => a.id === 'harz-fuer-die-esse')!;
+  assert.ok(linien.some(([id]) => id === 'trafomarder'));
+  for (const [kreatur, { linie }] of linien) {
+    for (const [ort, art, verb] of [[schmied, 'besiege', 'besiegen'], [magd, 'reinige', 'reinigen']] as const) {
+      const daten = fall(Ort.parse(ort));
+      daten.auftraege = [{
+        auftrag: { ...vorlage, geber: ort.id, ziel: { art, kreatur, anzahl: 1 } },
+        lage: 'offen', fortschritt: { ist: 0, soll: 1, erfuellt: false },
+      }];
+      const text = renderToStaticMarkup(createElement(Ortsfenster, daten));
+      assert.ok(text.includes(`${linie} ${verb} · 0/1`), kreatur + ' ' + art);
+    }
+  }
+});
 
 test('Der gewählte Auftrag blättert vollständig und bestätigt genau seine eigene Aktion', async t => {
   const ui = await probe(t);

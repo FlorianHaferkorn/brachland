@@ -53,9 +53,21 @@ export async function ladeTalaufnahme(karte: THREE.CanvasTexture, nacht: number,
   }
 }
 
+/** D1620. Mond am ruhenden Rastbild, durch das fehlende Wandbrett gesehen.
+ * Setzungen: 0,52° Scheibendurchmesser, Leinwand 12 × 6 m bei z = −8 m.
+ * Der Mond bleibt Teil der Ferne und wirft keinen Schatten auf den Stadel. */
+export function moornacht(auge: THREE.Vector3, spalt: THREE.Vector3) {
+  const weg = spalt.clone().sub(auge);
+  const mitte = auge.clone().addScaledVector(weg, (-8 - auge.z) / weg.z);
+  const radius = auge.distanceTo(mitte) * Math.tan(THREE.MathUtils.degToRad(.26));
+  return talbild({ s: STIMMUNG.nacht, wolken: .26, nacht: 1, farbe: new THREE.Color(0x99baf2), licht: 0 },
+    true, { x: mitte.x, y: mitte.y, radius });
+}
+
 /** Bildwinkel ca. 53°. Ferne Grate, Schneefelder, Waldstaffeln, Kirche und Wiesen.
  * Dunst und Wolken liegen vor den Gipfeln, die nahe Waldkante bleibt dunkel. */
-export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlicht>, moor: boolean) {
+export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlicht>, moor: boolean,
+  mond?: { x: number; y: number; radius: number }) {
   const canvas = document.createElement('canvas');
   const w = canvas.width = 1536, h = canvas.height = 768;
   const ctx = canvas.getContext('2d')!;
@@ -69,6 +81,19 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
   himmel.addColorStop(1, ton(0xffefd5, .15));
   ctx.fillStyle = himmel;
   ctx.fillRect(0, 0, w, h);
+  if (mond) {
+    const x = w * (.5 + mond.x / 12), y = h * (.5 - (mond.y - 1.66) / 6), r = w * mond.radius / 12;
+    const hof = ctx.createRadialGradient(x, y, r, x, y, 14 * r);
+    hof.addColorStop(0, '#9ab9e55c');
+    hof.addColorStop(.24, '#729ad52a');
+    hof.addColorStop(1, '#729ad500');
+    ctx.fillStyle = hof;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#edece2';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
   function schleier(anzahl: number, y: number, streuung: number) {
     for (let i = 0; i < anzahl; i++) {
       const x = w * wolkenwurf(), mitte = y + streuung * (wolkenwurf() - .5);
@@ -94,10 +119,10 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
     let riss = 0;
     for (let x = 0; x < w; x++) {
       riss = .95 * riss + (zufall() - .5) * 5;
-      const grat = 282 + i * 53 + (berglinie(i, x) + riss) * (1 - i * .16);
+      const grat = (mond ? 360 : 282) + i * 53 + (berglinie(i, x) + riss) * (1 - i * .16);
       ctx.fillStyle = schatten;
       ctx.fillRect(x, grat, 1, h - grat);
-      ctx.fillStyle = grat < 270 && i < 2 ? schnee : sonne;
+      ctx.fillStyle = grat < (mond ? 348 : 270) && i < 2 ? schnee : sonne;
       ctx.fillRect(x, grat, 1, Math.max(0, riss + 7 * Math.sin(x / 9) + 10 * Math.sin(x / 16 - i)) * 1.65);
       if (i > 1) {
         ctx.fillStyle = schatten;

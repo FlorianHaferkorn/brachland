@@ -141,10 +141,11 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
 .oberflaeche .fe-spalte .of-fuss button:disabled { visibility: hidden; }
 .fe-kamera {
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-basis: 100%;
 }
 .oberflaeche .fe-editor .fe-kamera .of-knopf {
+  order: -1;
   font: 450 var(--klein)/1.35 var(--schrift) !important;
   letter-spacing: .045em;
   text-transform: none;
@@ -241,14 +242,15 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
   .fe-editor .fe-spalte .of-fuss > .of-knopf:last-of-type { padding-right: .25em; }
   .fe-kamera {
     position: absolute;
-    right: 100%;
+    /* Linker Bildrand mit demselben Einzug wie rechts die Fußaktionen. */
+    left: calc(-642 * var(--u));
     width: max-content;
     align-self: center;
   }
   .fe-kamera .of-taste {
     position: absolute;
     bottom: 100%;
-    right: .65em;
+    left: .65em;
     width: max-content;
     text-shadow: var(--schatten);
   }

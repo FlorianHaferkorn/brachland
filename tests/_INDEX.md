@@ -238,7 +238,7 @@ owns: *.test.ts
 | `wildrueckzug-abschluss.test.ts` | D687 · Einmaliger Abschluss ohne Sieg und ohne Aufwachen. |
 | `offline-weltdaten.test.ts` | D690 · Lesbare Weltdaten und Erholung nach Ladeabbruch. |
 | `heimatplatz.test.ts` | D1280: Heimatplätze aller Tiere in drei Regionen gegen Häuser, Wasser und Gehgrenze. |
-| `figureneditor.test.ts` | D1601–D1608 · Vorlage, Zufall, Körpermaß, alter Spielstand, Export und Gruppenwechsel am Standardpad. |
+| `figureneditor.test.ts` | D1601–D1608 · Vorlage, Zufall, Körpermaß, Lichtwahl, alter Spielstand, Export und Gruppenwechsel am Standardpad. |
 | `gesichtsform.test.ts` | D1601–D1608 · Vier lokale GLBs, je sechs Kopfformen, Wimpern, Augenabstand, Mimik und Rücknahme. |
 | `buehnenkamera.test.ts` | D1601–D1608 · Toröffnung, Bodenkontakt der Halme, Standring, Bügel, Ballenauflagen, Kameraschnitt und stetige Fahrt bei Drehung, Zoom und Gruppenwechsel. |
 | `heldeditor-eingabe.test.ts` | D691 · Frühes Standardpad, Fokus und Regler im Figureneditor. |
@@ -358,7 +358,7 @@ owns: *.test.ts
 | `nachlauf.test.ts` | D1204 · Nach einem Halt holt jeder Bewohner auf seinem eigenen Weg auf, nicht in der Luftlinie; an allen eingetragenen Wegen. |
 | `vorlagen/bewohner-eimer.json` | D862 · Platzhalter-IDs für das Stück „Der Eimer“. |
 | `wanderfiguren.test.ts` | 24 Tests (D375, D392: Zähler der Mönche `eingriffe` — Töten und Reinigen zählen gleich, Regent nicht, Schwelle). Station einer Fraktionsfigur aus dem Weltstand: weiterziehen, verpassen, `ab` vor dem Erscheinen, fort nach der letzten; über die echten Dateien: jede Station ist in irgendeinem Verlauf erreichbar |
-| `notizbuch.test.ts` | D392 und gerenderte Gesprächsrubrik. Das Heft als Sicht auf den Spielstand: Wortlaut und Reihenfolge, Auftrag erst nach dem Annehmen und nie mit Ziel, Satz einer Wanderfigur je gehörter Station, alter Stand ohne Stationsvermerk, unbekannte IDs; über die echten Dateien: die vier Aufträge aus D392 tragen `lohn` nach Vertrag, beide Hälften des Spind-Rätsels stehen in der Welt Nach Laden: wörtliche, eindeutige und fokussierbare Stationsgespräche. |
+| `notizbuch.test.ts` | D392 und gerenderte Gesprächsrubrik. D1620 prüft Notizen auf leerer Seite und Vorrang vorhandener Einträge. Das Heft als Sicht auf den Spielstand: Wortlaut und Reihenfolge, Auftrag erst nach dem Annehmen und nie mit Ziel, Satz einer Wanderfigur je gehörter Station, alter Stand ohne Stationsvermerk, unbekannte IDs; über die echten Dateien: die vier Aufträge aus D392 tragen `lohn` nach Vertrag, beide Hälften des Spind-Rätsels stehen in der Welt Nach Laden: wörtliche, eindeutige und fokussierbare Stationsgespräche. |
 | `oental-frueher-sieg.test.ts` | D602 prüft nachträgliche Aufträge, Reinkulturen, Heilung, Botenstationen und erneutes Laden nach frühem Sieg. |
 | `auftraege.test.ts` | 28 Tests. Der Fortschritt wird abgeleitet, nicht gezählt — geprüft wird unter anderem, dass `schneehuhn` nicht `schneehuhn-alt` mitzählt |
 | `heilung.test.ts` | 15 Tests (D240, D241 `wildZustand`): unbesiegt oder unvollständig heilt nicht, je eine Komponente verbraucht, Eingabe unverändert, zweimal heilen geht nicht |
@@ -379,8 +379,8 @@ owns: *.test.ts
 | `menuemass.test.ts` | D1620 · Grenzwerte, getrennte Masken und leere Vergleichstabellen mit künstlichen Daten. |
 | `oberflaeche.test.ts` | D1609–D1620 · Startadresse, Regler, sicherer Rückweg, Pause, Beutel, Heft, Reise und Ladefortschritt mit Schalter. |
 | `ortsbilder.test.ts` | D1609–D1620 · Wirt, Schmiedin, Rast und Gespräch mit Pad und Tastatur, Bildausschnitt am Tresen. |
-| `ortsspalte.test.ts` | D1654 · Bedienung, Wortlaut und Platz für die längsten Aufträge in drei Größen. Mit `ORTSSPALTE_BROWSER=1` zusätzlich Umbruch und Scrollbereich in Chromium prüfen. |
-| `stubenbild.test.ts` | D1655, D1620 · Lichtweg und Streulicht, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt. |
+| `ortsspalte.test.ts` | D1654, D1620 · Anzeigenamen aller Tierlinien, Bedienung, Wortlaut und Platz für die längsten Aufträge in drei Größen. Mit `ORTSSPALTE_BROWSER=1` zusätzlich Umbruch und Scrollbereich in Chromium prüfen. |
+| `stubenbild.test.ts` | D1655, D1620 · Lichtwege, Mondspalt, Torfschichten, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt. |
 | `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Wald- und Lichtungsgrenzen, Bachanschlüsse, Standort, Schummerung, Farbkontrast, Verlauf des Schleiers, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
 | `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. |
 | `wartezeit.test.ts` | D1609–D1620 · Zielstunde über Mitternacht, Bewohner, Licht, Erholung, Nachwuchs und fehlgeschlagene Rast. |

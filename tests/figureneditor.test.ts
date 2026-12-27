@@ -105,6 +105,10 @@ test('Gesamter Weg am Standardpad ohne controller=1, Regler, Rückweg und Name',
     assert.ok(k, ziel);
     k.focus();
   };
+  assert.ok(anker.textContent.includes('Morgen'));
+  await taste('KeyL');
+  assert.ok(anker.textContent.includes('L · Tag'));
+  assert.equal(aktiv(), 'Vorlage');
   fokus('Vorlage 3');
   await druck(0);
   await druck(9);

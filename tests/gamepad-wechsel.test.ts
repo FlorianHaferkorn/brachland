@@ -14,7 +14,7 @@ import { OrtsEingabe, ortsFokus } from '../src/ui/ortsEingabe.js';
 const inhalte = registerHooks({
   resolve(specifier, kontext, weiter) {
     if (specifier === '../data/inhalte.js' && kontext.parentURL?.endsWith('/src/ui/Ortsfenster.tsx')) {
-      return { shortCircuit: true, url: 'data:text/javascript,export const GEGENSTAENDE = new Map();' };
+      return { shortCircuit: true, url: 'data:text/javascript,export const GEGENSTAENDE = new Map(), KREATUREN = new Map();' };
     }
     return weiter(specifier, kontext);
   },

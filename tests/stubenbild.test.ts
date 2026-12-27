@@ -7,6 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { NodeIO } from '@gltf-transform/core';
 import { getBounds } from '@gltf-transform/functions';
 import { baueStubenbild, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
+import { MONDSPALT } from '../src/world/stadellager.js';
 import { ladeTalaufnahme, stubenlicht } from '../src/world/stubental.js';
 import { weltablauf } from '../src/scenes/spielbild.js';
 import { hatStubenbild } from '../src/ui/oberflaeche.js';
@@ -24,9 +25,14 @@ test('Neun Modelle mit eigenem WebP und Auflage bei y = 0, Paket unter 8 MB', as
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const ordner = 'public/stuben/';
   assert.ok(readdirSync(ordner).reduce((n, name) => n + statSync(ordner + name).size, 0) <= 8_000_000);
-  const plaetze = orte.flatMap(stellplaetze);
-  assert.equal(new Set(plaetze.map(p => p[0])).size, 9);
-  for (const [name, , y] of plaetze) {
+  // Auch das weiterhin ausgelieferte Kistenmodell prüfen. Im Rastbild
+  // übernimmt jetzt die eigene Brettkiste seine Auflage auf 40 cm Höhe.
+  const plaetze = new Map(orte.flatMap(stellplaetze).map(([name, , y]) => [name, y]));
+  assert.ok(!plaetze.has('kiste'));
+  assert.equal(plaetze.size, 8);
+  const modelle = readdirSync(ordner).filter(name => name.endsWith('.glb')).map(name => name.slice(0, -4));
+  assert.deepEqual(modelle.sort(), [...plaetze.keys(), 'kiste'].sort());
+  for (const name of modelle) {
     const d = await io.read(ordner + name + '.glb');
     const { min, max } = getBounds(d.getRoot().listScenes()[0]);
     assert.ok(Math.abs(min[1]) < 1e-6 && max[1] > 0, name);
@@ -34,8 +40,8 @@ test('Neun Modelle mit eigenem WebP und Auflage bei y = 0, Paket unter 8 MB', as
     assert.ok(karten.length && karten.every(t => t.getMimeType() === 'image/webp' && t.getImage()?.length));
     if (name === 'kiste') {
       // Ebene der Deckelbretter laut GLB, die Beschläge liegen etwas höher.
-      assert.ok(Math.abs(y + .33694 - .4) < 1e-6 && y + max[1] >= .4);
-    } else assert.equal(y, ['hammer', 'schluessel', 'saege', 'werkzeugkasten'].includes(name) ? .98 : 0);
+      assert.ok(max[1] >= .33694);
+    } else assert.equal(plaetze.get(name), ['hammer', 'schluessel', 'saege', 'werkzeugkasten'].includes(name) ? .98 : 0);
   }
 });
 
@@ -55,7 +61,7 @@ for (const [i, id] of orte.entries()) {
       assert.ok(o, name);
       return new THREE.Box3().setFromObject(o);
     };
-    const glas = teil('Fensterglas').getCenter(new THREE.Vector3());
+    const glas = i === 2 ? MONDSPALT : teil('Fensterglas').getCenter(new THREE.Vector3());
     for (const [w, h] of [[1280, 720], [1536, 864], [1920, 1080]]) {
       stelleStubenkamera(cam, id, w / h);
       const pruefe = (p: THREE.Vector3) => {
@@ -82,13 +88,54 @@ for (const [i, id] of orte.entries()) {
     const streu = b.gruppe.children.find(o => o instanceof THREE.HemisphereLight);
     assert.ok(streu);
     const tag = stubenlicht(.39, 0, false).licht;
-    if (id === 'dorf-wirt') {
-      assert.equal(lampen.length, 1);
+    if (i < 2) {
+      // Nur die beiden Fenster. Insbesondere keine Glut an der kalten Esse.
+      assert.equal(lampen.length, 2);
+      assert.ok(lampen.every(l => l instanceof THREE.SpotLight && l.color.b > l.color.r));
+      assert.equal(lampen[1].intensity / 2 ** lampen[1].decay, 16 * tag / 4);
       assert.equal(streu.intensity, (1.24 + tag) / 2);
       assert.equal(lampen[0].intensity / 2 ** lampen[0].decay, 26 * tag / 4);
     }
     if (i === 2) {
-      assert.equal(streu.intensity, 1.1 + tag);
+      assert.equal(streu.intensity, 1.1);
+      const mond = b.gruppe.children.find(o => o instanceof THREE.DirectionalLight);
+      assert.ok(mond?.castShadow && mond.intensity === .25);
+      const richtung = MONDSPALT.clone().sub(cam.position).normalize();
+      assert.ok(richtung.distanceTo(mond.position.clone().normalize()) < 1e-6);
+      b.gruppe.updateMatrixWorld(true);
+      // Beide Ränder der 0,52° breiten Scheibe passen durch den Brettspalt.
+      for (const winkel of [-.26, 0, .26]) {
+        const weg = richtung.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(winkel));
+        assert.equal(new THREE.Raycaster(cam.position, weg, 0, 12).intersectObject(b.gruppe).length, 0);
+      }
+      const deckel = b.gruppe.children.filter(o => o.name === 'Deckel');
+      assert.equal(deckel.length, 3);
+      assert.ok(deckel.every(o => Math.abs(new THREE.Box3().setFromObject(o).max.y - .4) < 1e-6));
+      const mitte = new THREE.Box3().setFromObject(deckel[1]);
+      for (const name of ['Laterne', 'Becher']) {
+        const stand = teil(name);
+        assert.ok(Math.abs(stand.min.y - mitte.max.y) < 1e-6);
+        assert.ok(stand.min.x >= mitte.min.x && stand.max.x <= mitte.max.x);
+        assert.ok(stand.min.z >= mitte.min.z && stand.max.z <= mitte.max.z);
+      }
+      const boden = teil('Stroh');
+      assert.ok(Math.abs(boden.min.y) < 1e-6 && boden.max.y <= .005);
+      assert.ok(teil('Fransen').min.y > 0);
+      const torf = b.gruppe.getObjectByName('Torf');
+      assert.ok(torf instanceof THREE.InstancedMesh && torf.count >= 1000);
+      const lage = new THREE.Matrix4();
+      const schichten = new Map<string, number>();
+      for (let j = 0; j < torf.count; j++) {
+        torf.getMatrixAt(j, lage);
+        const [x, y, z] = new THREE.Vector3().setFromMatrixPosition(lage).toArray();
+        const k = Math.round(y / .108 - .5);
+        assert.ok(Math.abs((k + .5) * .108 - y) < 1e-6);
+        // Jede 30-cm-Zelle trägt zwei gekreuzte Soden je Lage.
+        const feld = Math.floor((x + 1.85) / .30) + '/' + Math.floor((z + 1.92) / .30);
+        if (k) assert.equal(schichten.get(feld + '/' + (k - 1)), 2);
+        const schicht = feld + '/' + k;
+        schichten.set(schicht, (schichten.get(schicht) ?? 0) + 1);
+      }
       const lampe = lampen.find(l => l instanceof THREE.PointLight);
       assert.ok(lampe);
       // E = I / r² bei senkrechtem Einfall. Bei 2 m Abstand liefert der 10-cd-Brenner 2,5 lx.
@@ -99,11 +146,23 @@ for (const [i, id] of orte.entries()) {
     } else {
       const quelle = lampen.find(l => l instanceof THREE.SpotLight);
       assert.ok(quelle && quelle.position.x < -1 && quelle.position.z > 0);
-      const gesicht = new THREE.Vector3(0, 1.62, .09);
-      const weg = quelle.position.clone().sub(gesicht);
+      const hinten = lampen[1];
+      assert.ok(hinten instanceof THREE.SpotLight && hinten.position.z < 0);
       b.gruppe.updateMatrixWorld(true);
-      const strahl = new THREE.Raycaster(gesicht, weg.clone().normalize(), 0, weg.length());
-      assert.equal(strahl.intersectObject(b.gruppe).filter(t => t.object.castShadow).length, 0);
+      // Setzungen in m für Wange, Unterarm und Schulter. Den Kegel und
+      // den freien Weg im Raum prüfen, ohne die Helligkeit des Bilds vorwegzunehmen.
+      function frei(licht: THREE.SpotLight, p: THREE.Vector3) {
+        const weg = licht.position.clone().sub(p);
+        const achse = licht.position.clone().sub(licht.target.position);
+        assert.ok(weg.angleTo(achse) < licht.angle);
+        const strahl = new THREE.Raycaster(p, weg.clone().normalize(), 0, weg.length());
+        assert.equal(strahl.intersectObject(b.gruppe).filter(t => t.object.castShadow).length, 0);
+      }
+      frei(quelle, new THREE.Vector3(0, 1.62, .09));
+      frei(quelle, new THREE.Vector3(-.14, 1.28, .23));
+      frei(hinten, new THREE.Vector3(-.19, 1.45, 0));
+      const regal = new THREE.Vector3(.45, 1.5, -1.69);
+      assert.ok(regal.sub(quelle.position).angleTo(quelle.target.position.clone().sub(quelle.position)) > quelle.angle);
       assert.ok(Math.abs(teil(i ? 'Werkbank' : 'Tresen').max.y - (i ? .98 : 1.07)) < 1e-6);
     }
     b.buendeln();

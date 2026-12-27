@@ -354,7 +354,7 @@ Die zehn Tabellen gehören zu den Menüvorlagen. Die Schmiede teilt die Gespräc
 - Menü mit `/?oberflaeche=1` über Esc öffnen. Register anklicken, für die Spielstände unter
   Einstellungen weitergehen. Zum Prüfen des Hefts einen Stand mit angenommenem Auftrag wählen.
 - Für die Figurenansicht `/?figureneditor=1&held=editor` und Gesicht wählen. Für die Räume
-  `/?oberflaeche=1&stube=dorf-wirt` und `/?oberflaeche=1&region=fahlmoos&stube=torfstadel` verwenden.
+  `/?oberflaeche=1&stube=dorf-wirt`, `/?oberflaeche=1&stube=dorf-schmied` und `/?oberflaeche=1&region=fahlmoos&stube=torfstadel` verwenden.
 - Mauszeiger außerhalb der Auswahl ablegen. Bei der Reise Gehen mit der Maus hervorheben, ohne
   zu bestätigen. Die Ladeseite in derselben Phase aufnehmen. Tastenführung und Zusatzzeilen
   anschließend separat prüfen.
@@ -365,7 +365,7 @@ Die zehn Tabellen gehören zu den Menüvorlagen. Die Schmiede teilt die Gespräc
 |---|---|---|
 | Alle | Jost, gestreckte Versalien und eigene Kulisse | Lokaler Schriftbestand und eigene Zeichnung. Umrisse und Licht bleiben zu prüfen. |
 | Beutel | Vorrat, Wirkung und Verfügbarkeit | Tatsächlicher Bestand und Gesundheitszustand. Die Bügelflasche ist eine Sachzeichnung ohne Weltmaßstab, die Masse bleibt aus den Inhaltsdaten. |
-| Heft | Kapitel, Textlänge und Status | Nur bekannte Einträge, bei leerem Stand Schreibproben. Die 14 Blattlagen sind eine grafische Setzung. |
+| Heft | Kapitel, Textlänge und Status | Bei leerer Seite stehen dort Notizen zu Wetter, Weg und Pegel. Die 14 Blattlagen sind eine grafische Setzung. |
 | Karte | Gelände, Höhen, Weg und Markierungen | Maßstäbliche Karte aus Spieldaten. Die Legende erklärt auch Standort und Zuflucht. |
 | Ton und Spielstände | Gruppen, Reglerwerte, Platzbilder und Aktionen | Nur wirksame Einstellungen und echte Spielstände. Leere Plätze zeigen die Kulisse ohne fingierte Zeiten. |
 | Gespräch und Rast | Raum, Figur, Name, Text und Aktionen | Spielszene und verfügbare Themen. Der Ortszusatz steht bei der Rubrik. |
@@ -407,6 +407,9 @@ Eingaben, unklare Masken oder Grenzüberschreitungen. Defekte Dateien brechen de
   in Großbuchstaben mitsamt Leerzeichen. Bei variablen Texten dient die Zahl getrennter Gruppen
   der Spaltenprojektion als Näherung. Bei mehreren Zeilen gilt der Median. Zusammenhängende Zeichen,
   abweichende Texte und Umbrüche am Original gegenprüfen. Die Methode ermittelt keine CSS-Abstände.
+- Beim Wirt die bildlinke Gesichtshälfte vom Haaransatz bis zum Kinn einschließlich Bart in
+  beiden Bildern separat abgrenzen. Die mittlere Helligkeit darf nach Flo höchstens 15 % vom
+  Zielwert abweichen. Die Lichtwegprüfung im Raum kann diesen Bildvergleich nicht ersetzen.
 - Helligkeitsmasken für Motive erfassen deren sichtbare Fläche. Dunkle Kanten, Glas und Schatten
   erfordern Sichtkontrolle. Bühnen und Personen ohne abgrenzbaren Hintergrund separat im Spiel
   prüfen. Grenzverletzungen bleiben auch bei abweichenden Spieldaten in der Tabelle. Prüfhinweise

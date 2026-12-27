@@ -438,8 +438,8 @@ owns: *.ts, *.tsx
 | `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle. |
 | `world/stubenbau.ts` | D1646 · Werkstoffe und Holzmaserung, Geometrie zusammenfassen und freigeben. |
 | `world/stubenausstattung.ts` | D1646–D1648 · Raumhülle, Fenster, Tresen, Zapfanlage, kalte Esse und Werkbank. |
-| `world/stadellager.ts` | D1649 · Torfsoden, Feldbett, Gebrauchsgegenstände und Petroleumlicht. |
-| `world/stubental.ts` | D1650, D1620 · Optionale Spielaufnahme hinter Fenster und Tor, gemaltes Ersatzbild und Moorblick mit Tageslicht und Wolkendecke. |
+| `world/stadellager.ts` | D1649, D1620 · Torfwand, Feldbett, Segeltuchrucksack, Stroh, Brettkiste und Petroleumlicht. |
+| `world/stubental.ts` | D1650, D1620 · Optionale Spielaufnahme hinter Fenster und Tor, gemaltes Ersatzbild und feste Mondnacht für die Rast. |
 | `ui/Stockanzeige.tsx` | Zwei Daumenknüppel, die dem Finger folgen statt in einer Ecke zu stehen — sichtbar nur, solange ein Finger liegt. Rückmeldung vom Gerät war „kein sichtbarer Stick“: Ohne Anzeige sieht man weder, wo der Stock angesetzt hat, noch ob der Finger noch greift. Liest einen Ref über `requestAnimationFrame`, `pointerEvents: none` (D89) |
 | `ui/Kampfanzeige.tsx` | Kampf-HUD für `?kampf=1`: eigenes Leben, Leben und Haltung des aufgeschalteten Ziels, kurze Meldung. Liest `KampfStand` per requestAnimationFrame, kein React-State je Bild. Legt Phase/Abstand als data-Attribut ab — das liest `tools/mess/kampf.mjs` |
 | `ui/Lebensbalken.tsx` | D1245 · zeichnet die Lebensbalken über den Gegnern und den breiten beim Regenten, Vorgabe an, `?lebensbalken=0` schaltet ab |

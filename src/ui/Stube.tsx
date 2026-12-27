@@ -192,6 +192,11 @@ export function Stube({ ort, tageszeit, spindOffen, kalendertag = 0, geheilt = f
   if (hatStubenbild(ort.id)) return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c' }}>
       <Canvas key={ort.id} frameloop={bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
+              onCreated={({ gl }) => {
+                // Setzung für die feste Nachtaufnahme. Die Flamme bleibt bei 10 cd,
+                // die kürzere Belichtung fängt die nahen Reflexe am Brenner ab.
+                if (ort.id === 'torfstadel') gl.toneMappingExposure = .16;
+              }}
               dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ antialias: true }}>
         <Suspense fallback={null}>
           <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} />

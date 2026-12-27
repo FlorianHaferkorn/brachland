@@ -17,6 +17,13 @@
  * Reines Modul ohne three.js und React. Das Heft zeigt die gehörten Stationen im Menü.
  */
 import type { Auftrag, Fragment, Ort, Wanderfigur } from '../data/schema.js';
+import notizen from '../../content/heftnotizen.json';
+
+/** D1620. Nur für die Zeichnung, kein Fund und kein Eintrag im Spielstand. */
+export function heftAbsaetze(eintrag: string): string[] {
+  const text = eintrag.trim();
+  return text ? [text] : [notizen.wetter, notizen.weg, notizen.pegel];
+}
 
 /** Der Teil des Spielstands, aus dem das Heft entsteht. Die Listen stehen in der Reihenfolge des Findens. */
 export interface Heftstand {
