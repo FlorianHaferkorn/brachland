@@ -1,4 +1,4 @@
-/** D1601. Zwei instanzierte Netze im normalen Tiefentest, keine Kopie des Bildes.
+/** D1666. Zwei instanzierte Netze im normalen Tiefentest, keine Kopie des Bildes.
  * Die Zahl sichtbarer Tropfen ist eine Stichprobe. Belichtung in s, alle Wege in m.
  * Breite unter einem Bildpunkt wird für den Rasterer verbreitert und abgedunkelt. */
 import { useEffect, useMemo } from 'react';
@@ -17,6 +17,11 @@ import { trittflaeche } from '../world/trittflaeche.js';
 import { useSpielbild } from './spielbild.js';
 
 const F = REGENWERTE.fall;
+const tropfen = F.tropfen.map(t => ({
+  radius: t.durchmesserMm / 2000, tempo: falltempoLuft(t.durchmesserMm / 1000, PHYSIK.wasserdichte, t.cw),
+}));
+const traufentempo = Math.max(...tropfen.map(t => t.tempo));
+const fallbeschleunigung = PHYSIK.schwerkraft * (1 - PHYSIK.luftdichte / PHYSIK.wasserdichte);
 const STRICH = /* glsl */ `
   attribute vec4 aOrt, aBahn;
   uniform float zeit, pixel, menge, dichte;
@@ -28,18 +33,28 @@ const STRICH = /* glsl */ `
 
   float dachHoehe(vec3 p) {
     vec2 dach = texture2D(deckung, (p.xz - rahmen.xy) * rahmen.z + .5).rg;
-    return dach.g > .01 ? dach.r / max(dach.g, .0001) : -1.e6;
+    return dach.g >= .5 ? dach.r / dach.g : -1.e6;
+  }
+  // Traufe aus der Ruhe, mit quadratischem Luftwiderstand in Fallrichtung.
+  // Seitliche Kopplung an den Wind wie beim freien Regen linear angenähert.
+  vec3 tropfenweg(float t) {
+    const float v = ${traufentempo.toFixed(5)};
+    const float tau = v / ${fallbeschleunigung.toFixed(5)};
+    vec2 drift = wind * (t - tau * (1. - exp(-t / tau)));
+    return vec3(drift.x, -v * tau * log(cosh(t / tau)), drift.y);
   }
   void strich(vec3 a, vec3 b, float breite, float alpha) {
     vec3 an = (viewMatrix * vec4(a, 1.)).xyz, bis = (viewMatrix * vec4(b, 1.)).xyz;
     if (alpha <= 0. || max(an.z, bis.z) > -.2) return;
     vec2 richtung = bis.xy * -an.z - an.xy * -bis.z;
-    vec2 quer = vec2(richtung.y, -richtung.x) / max(length(richtung), 1.e-7);
+    vec2 laengs = length(richtung) > 1.e-7 ? normalize(richtung) : vec2(0., -1.);
+    vec2 quer = vec2(laengs.y, -laengs.x);
     vec3 p = mix(an, bis, position.y);
     float halb = max(breite, -p.z * pixel / projectionMatrix[1][1]);
-    p.xy += quer * position.x * halb;
+    // Auch am Scheitel der Flugbahn hat der Spritzer einen Durchmesser.
+    p.xy += (quer * position.x + laengs * (2. * position.y - 1.)) * halb;
     gl_Position = projectionMatrix * vec4(p, 1.);
-    deckkraft = alpha * min(1., breite / halb);
+    deckkraft = min(.86, alpha * min(1., breite / halb));
   }
 
   void main() {
@@ -65,39 +80,44 @@ const FALL = /* glsl */ `
       (1. - smoothstep(.85 * halb.y, halb.y, abs(ort.y)));
     if (ring <= 0.) return;
     vec3 kopf = cameraPosition + ort;
-    vec3 ende = kopf - vec3(wind.x, -aBahn.z, wind.y) * offen * mix(.35, 1., smoothstep(1., 6., r));
+    vec3 ende = kopf - vec3(wind.x, -aBahn.z, wind.y) * offen;
     if (kopf.y <= dachHoehe(kopf) || ende.y <= dachHoehe(ende)) return;
     // In der Ferne fasst ein Strich ein Bündel zu einem durchscheinenden Schleier zusammen.
-    float fern = smoothstep(13., 35., r);
-    float alpha = mix(.06, .23, smoothstep(1., 6., r)) * mix(1., .32, fern);
-    strich(ende, kopf, aBahn.w + .003 + fern * .026, alpha * anteil * ring * menge);
+    float fern = smoothstep(7., 35., r);
+    float alpha = mix(.13, .43, smoothstep(1., 5., r)) * mix(1., .42, fern);
+    // Setzung: Bündel und Streukreis der Optik zusammen in m, mit
+    // schmalerem Kern vorn und geringerem Kontrast kleiner Tropfen.
+    float breite = aBahn.w + .002 + fern * .016;
+    strich(ende, kopf, breite, alpha * anteil * ring * menge);
   }
 `;
 
 // Der Nahbereich hat eigene, am Aufschlag verankerte Stichproben. Eine
-// Traufe (negative Startzeit) zeigt nur die ersten Dezimeter des freien Falls.
+// Traufe (negative Startzeit) zeigt nur das erste Stück des freien Falls.
 const SPRITZER = /* glsl */ `
     vec3 p = aOrt.xyz;
     if (aOrt.w < 0.) {
-      float nah = (1. - smoothstep(12., 20., distance(p, cameraPosition)))
+      float nah = (1. - smoothstep(16., 28., distance(p, cameraPosition)))
         * smoothstep(aBahn.y - .05, aBahn.y, dichte);
       if (nah <= 0.) return;
       float t = fract(zeit * aBahn.x - aOrt.w) / aBahn.x;
       float ab = max(0., t - offen);
-      vec3 fall = vec3(0., -.5 * g, 0.);
-      strich(p + fall * ab * ab, p + fall * t * t, .005,
-        .65 * nah * menge * (1. - smoothstep(.21, .32, t)));
+      // Vor dem nächsten Tropfen der Stichprobe weich ausblenden.
+      float ende = min(.46, 1. / aBahn.x);
+      if (t >= ende) return;
+      strich(p + tropfenweg(ab), p + tropfenweg(t), .008,
+        .85 * nah * menge * (1. - smoothstep(.68 * ende, ende, t)));
       return;
     }
     float t = zeit - aOrt.w;
     float ende = 2. * aBahn.y / g;
     if (t < 0. || t >= ende) return;
     p.y = max(p.y, dachHoehe(p));
-    float nah = 1. - smoothstep(12., 20., distance(p, cameraPosition));
+    float nah = 1. - smoothstep(14., 22., distance(p, cameraPosition));
     float ab = max(0., t - offen);
     vec3 fall = vec3(0., -.5 * g, 0.);
     strich(p + aBahn.xyz * ab + fall * ab * ab, p + aBahn.xyz * t + fall * t * t,
-      .007, aBahn.w * nah * menge * (1. - smoothstep(.45, 1., t / ende)));
+      .006, aBahn.w * nah * menge * (1. - smoothstep(.6, 1., t / ende)));
   }
 `;
 
@@ -125,8 +145,10 @@ export function baueRegen(feld: HoehenFeld, schutz: Regenschutz) {
         varying float deckkraft;
         varying vec2 rand;
         void main() {
-          float weich = (1. - rand.x * rand.x) * (1. - abs(rand.y * 2. - 1.));
-          gl_FragColor = vec4(farbe, deckkraft * weich);
+          float weich = (1. - smoothstep(.08, 1., abs(rand.x))) *
+            (1. - smoothstep(.48, 1., abs(rand.y * 2. - 1.)));
+          // Helles Himmelslicht im Tropfen (Zenit, CIE wie regenlicht).
+          gl_FragColor = vec4(farbe * (9. / 7.), deckkraft * weich);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -138,9 +160,6 @@ export function baueRegen(feld: HoehenFeld, schutz: Regenschutz) {
   }
 
   const regen = netz(F.schichten.reduce((n, s) => n + s.anzahl, 0), FALL);
-  const tropfen = F.tropfen.map(t => ({
-    radius: t.durchmesserMm / 2000, tempo: falltempoLuft(t.durchmesserMm / 1000, PHYSIK.wasserdichte, t.cw),
-  }));
   const traegheitS = tropfen[Math.floor(tropfen.length / 2)].tempo / PHYSIK.schwerkraft;
   let innen = 0, i = 0;
   for (const { bisM, anzahl } of F.schichten) {
@@ -152,7 +171,10 @@ export function baueRegen(feld: HoehenFeld, schutz: Regenschutz) {
     innen = bisM;
   }
   const boden = trittflaeche(feld), wasser = tierwasser(feld);
-  const plaetze = 192, maximum = plaetze + 1024;
+  // Dreiergruppen pro Aufschlag. Auch bei voller Dichte keine Überschreibung
+  // vor der Rückkehr zur Aufschlaghöhe (Flugdauer 2v/g in s).
+  const plaetze = 3 * (1 + Math.ceil(F.aufprallProS * 2 * F.spritzerMs / PHYSIK.schwerkraft));
+  const maximum = plaetze + 2048;
   const nah = netz(maximum, SPRITZER);
   let letzterRand: Regenschutz['traufen'] | undefined, platz = 0, rest = 0;
   const gruppe = new THREE.Group();
@@ -190,34 +212,64 @@ export function baueRegen(feld: HoehenFeld, schutz: Regenschutz) {
     u.versatz.value.addScaledVector(wind, dt);
     u.zeit.value += dt;
 
-    if (letzterRand !== schutz.traufen) {
+    const neueTraufen = letzterRand !== schutz.traufen;
+    if (neueTraufen) {
       letzterRand = schutz.traufen;
       let j = plaetze;
       for (const { x, y, z, dx, dz } of letzterRand) {
         const laenge = Math.hypot(dx, dz);
         // Nahbereich plus halbe Diagonale des 8-m-Rasterschritts der Dachkarte.
-        if (Math.hypot(x + dx/2 - schutz.rahmen.x, z + dz/2 - schutz.rahmen.y) > 26 + laenge/2) continue;
+        if (Math.hypot(x + dx/2 - schutz.rahmen.x, z + dz/2 - schutz.rahmen.y) > 34 + laenge/2) continue;
         const punkt = zufall(Math.round(x * 73 + z * 151));
-        for (let m = punkt() * .32; m < laenge && j < maximum; m += .2 + punkt() * .24) {
-          nah.ort.setXYZW(j, x + dx * m / laenge, y, z + dz * m / laenge, -1 - punkt());
-          nah.lauf.setXYZW(j++, .75 + punkt() * 1.9, punkt(), 0, 0);
+        for (let m = punkt() * F.traufenAbstandM; m < laenge && j < maximum;
+          m += (.6 + punkt() * .8) * F.traufenAbstandM) {
+          const tx = x + dx*m/laenge, tz = z + dz*m/laenge;
+          if (schutz.dach(tx - .25*dz/laenge, tz + .25*dx/laenge) >= y - .2) continue;
+          nah.ort.setXYZW(j, tx, y, tz, -1 - punkt());
+          nah.lauf.setXYZW(j++, 1.2 + punkt() * 1.45, punkt(), 0, 0);
         }
       }
       nah.mesh.geometry.instanceCount = j;
     }
     // Aufwand je Bild begrenzen. Neue Lote nur beim Anlegen eines Spritzers.
-    rest = Math.min(12, rest + dt * 480 * u.dichte.value);
+    // Setzung: Schmale Zaunoberkanten und Dachstreifen über der Traufe
+    // häufiger abtasten. Das Lot im Vertexshader liefert die Dachhöhe.
+    rest = Math.min(32, rest + dt * F.aufprallProS * u.dichte.value);
     for (; rest >= 1; rest--) {
-      const a = wurf() * 2 * Math.PI, r = 1 + 16 * wurf();
-      const x = kamera.x + Math.cos(a) * r, z = kamera.z + Math.sin(a) * r;
-      const pegel = wasser(x, z) ?? -Infinity;
-      const y = Math.max(boden.hoehe(x, z), pegel);
-      const winkel = wurf() * 2 * Math.PI, v = F.spritzerMs * (.55 + .45 * wurf());
-      nah.ort.setXYZW(platz, x, y, z, u.zeit.value);
-      nah.lauf.setXYZW(platz, .4 * v * Math.cos(winkel), v, .4 * v * Math.sin(winkel), y === pegel ? .9 : .65);
-      platz = (platz + 1) % plaetze;
+      let x: number, y: number, z: number;
+      const kanten = schutz.zaunkanten, los = wurf();
+      if (kanten.length && los < .125) {
+        const k = kanten[Math.floor(wurf()*kanten.length)], t = wurf();
+        x = k.x+k.dx*t; y = k.y+k.dy*t; z = k.z+k.dz*t;
+      } else if (los >= .125 && los < .3 && schutz.traufen.length) {
+        const k = schutz.traufen[Math.floor(wurf()*schutz.traufen.length)], t = wurf();
+        const d = (.25 + .8 * wurf()) / Math.hypot(k.dx,k.dz);
+        x = k.x+k.dx*t+k.dz*d; z = k.z+k.dz*t-k.dx*d;
+        if (Math.hypot(x-kamera.x,z-kamera.z) >= 22 || schutz.dach(x,z) < k.y) continue;
+        y = k.y;
+      } else {
+        const a = wurf() * 2 * Math.PI, r = 1 + 19 * wurf();
+        x = kamera.x + Math.cos(a) * r;
+        z = kamera.z + Math.sin(a) * r;
+        y = Math.max(boden.hoehe(x, z), wasser(x, z) ?? -Infinity);
+      }
+      const winkel = wurf() * 2 * Math.PI;
+      for (let k=0; k<3; k++) {
+        const phi = winkel + (k + .4 * wurf()) * (2*Math.PI/3);
+        const v = F.spritzerMs * (.5 + .5 * wurf());
+        const quer = (.28 + .54 * wurf()) * v;
+        nah.ort.setXYZW(platz, x, y, z, u.zeit.value);
+        nah.lauf.setXYZW(platz, quer * Math.cos(phi), v, quer * Math.sin(phi), .7 + .25 * wurf());
+        platz = (platz + 1) % plaetze;
+      }
     }
-    nah.ort.needsUpdate = nah.lauf.needsUpdate = true;
+    // Traufen hängen am Kachelwechsel, nur die Spritzer ändern sich je Bild.
+    const ende = neueTraufen ? nah.mesh.geometry.instanceCount : plaetze;
+    for (const puffer of [nah.ort, nah.lauf]) {
+      puffer.clearUpdateRanges();
+      puffer.addUpdateRange(0, 4*ende);
+      puffer.needsUpdate = true;
+    }
   }
   return { gruppe, u, schritt, aufraeumen() {
     for (const { mesh } of [regen, nah]) { mesh.geometry.dispose(); mesh.material.dispose(); }

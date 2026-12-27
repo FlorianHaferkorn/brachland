@@ -1,4 +1,4 @@
-/** D1601. Licht und Dunst über die Uniforms der vorhandenen Kuppel. */
+/** D1666. Licht und Dunst über die Uniforms der vorhandenen Kuppel. */
 import * as THREE from 'three';
 import { WETTERWERTE } from '../engine/wetter.js';
 import { WETTER } from '../spiel/wetter.js';
@@ -16,7 +16,7 @@ const y = (c: THREE.Color) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 export function baueRegenlicht() {
   const wolken = MILBINGER_WOLKENLICHT;
   const grau = wolken.himmel.clone().multiplyScalar(1 / y(wolken.himmel));
-  const diffus = new THREE.Color();
+  const diffus = new THREE.Color(), horizont = new THREE.Color();
   let ziel = -1, start = 0, anteil = 0, seit = 0;
   return (dt: number, himmel: THREE.Mesh, fernMaterial: THREE.ShaderMaterial, sonne: THREE.DirectionalLight,
     halb: THREE.HemisphereLight | null, nebel: THREE.Scene['fog'], ortslicht: boolean, s: Stimmung, direkt: number) => {
@@ -64,9 +64,13 @@ export function baueRegenlicht() {
       SPIEGELHIMMEL.horizont.copy(u.horizont?.value ?? REGENHIMMEL);
       return;
     }
+    // Der Dunst sieht entlang der Sichtlinie zum Horizont. E/π war hier
+    // 7/3-mal so hell wie der Horizont. Die dunkelste Wolkenunterseite
+    // im Verlaufshimmel hat (1 − .45) × 1.25 des Horizontlichts.
+    horizont.copy(REGENHIMMEL).multiplyScalar(3/7);
     if (anteil && nebel instanceof THREE.Fog) {
       // D204 ab Kamera, Auslaufstrecke in m wie D344, dichterer Ortsnebel bleibt.
-      nebel.color.lerp(REGENHIMMEL, anteil);
+      nebel.color.lerp(diffus.copy(horizont).multiplyScalar(.68), anteil);
       nebel.near *= 1 - anteil;
       nebel.far = 1 / THREE.MathUtils.lerp(1 / nebel.far, 1 / Math.min(nebel.far, wolken.nebelFern), anteil);
     }
@@ -74,12 +78,13 @@ export function baueRegenlicht() {
       // Bedeckter Himmel nach dem CIE-Standardmodell L ∝ 1 + 2 sin(h).
       // Integral über die horizontale Fläche = 7π/3, daher die Faktoren 3/7 und 9/7.
       SPIEGELHIMMEL.zenit.copy(REGENHIMMEL).multiplyScalar(9/7);
-      SPIEGELHIMMEL.horizont.copy(REGENHIMMEL).multiplyScalar(3/7);
+      SPIEGELHIMMEL.horizont.copy(horizont);
       u.zenit.value.lerp(SPIEGELHIMMEL.zenit, anteil);
       u.horizont.value.lerp(SPIEGELHIMMEL.horizont, anteil);
       SPIEGELHIMMEL.zenit.copy(u.zenit.value);
       SPIEGELHIMMEL.horizont.copy(u.horizont.value);
-      u.dunst.value.lerp(REGENHIMMEL, anteil);
+      if (anteil === 1) u.dunst.value.copy(u.horizont.value);
+      else u.dunst.value.lerp(horizont, anteil);
       u.sonnenfarbe.value.multiplyScalar(1 - anteil); // auch Scheibe und Hof
       u.wolken.value = THREE.MathUtils.lerp(s.wolken ?? WOLKEN_VORGABE, 1, anteil);
       if (u.uMittag) u.uMittag.value *= 1 - anteil;

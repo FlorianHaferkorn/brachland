@@ -1,6 +1,7 @@
-/** D1601. Abbildung des Wetterzustands ohne eigenen Kalender oder Wasserspeicher. */
+/** D1666. Abbildung des Wetterzustands ohne eigenen Kalender oder Wasserspeicher. */
 import daten from '../../content/regenbild.json';
 import type { Regenbilddaten } from '../data/schema.js';
+import { PHYSIK } from './physik.js';
 import { WETTERWERTE, type Wetterzustand } from './wetter.js';
 
 export const REGENWERTE: Regenbilddaten = daten;
@@ -20,6 +21,19 @@ export function stoffnaesse(art: Regenstoff, boden: number, regen: number): numb
   const rest = anteil(boden) ** (WETTERWERTE.wasser.bodenH / daten.stoffe[art].trockenH);
   return rest + (1 - rest) * anteil(regen);
 }
+
+/** Manning-Strickler für den dünnen laufenden Film zwischen den Senken.
+ * Breites Gerinne, hydraulischer Radius ≈ Tiefe. Wirksamer Einzug als
+ * Setzung statt einer Einzugsgebietskarte. Q/b in m²/s, Ergebnis in m.
+ * Unterhalb des Mindestgefälles begrenzt der Überlauf den Rückhalt separat. */
+export function laufhoehe(regenMmH: number, gefaelle: number): number {
+  const m = daten.mulde;
+  const q = Math.max(0, regenMmH) / 3_600_000 * m.einzugM2 / m.laufbreiteM;
+  return (q * PHYSIK.gerinnerauheit / Math.sqrt(Math.max(m.mindestGefaelle, gefaelle))) ** .6;
+}
+
+/** Unpolarisiertes Licht bei senkrechtem Einfall aus Luft. */
+export const WASSER_F0 = ((daten.mulde.brechzahl - 1) / (daten.mulde.brechzahl + 1)) ** 2;
 
 /** Vom offenen Rand her fluten. Die niedrigste erreichbare Schwelle
  * begrenzt den Spiegel. Nachbarn wie im Dreiecksnetz von lod.aufNetz,

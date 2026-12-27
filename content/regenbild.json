@@ -6,19 +6,21 @@
     "fels":    { "poren": 0.26, "film": 0.55, "trockenH": 1.5 },
     "rinde":   { "poren": 0.43, "film": 0.38, "trockenH": 3.3 },
     "putz":    { "poren": 0.44, "film": 0.33, "trockenH": 3 },
-    "holz":    { "poren": 0.48, "film": 0.52, "trockenH": 2.8 },
+    "holz":    { "poren": 0.64, "film": 0.52, "trockenH": 2.8 },
     "dach":    { "poren": 0.28, "film": 0.66, "trockenH": 1.2 },
     "metall":  { "poren": 0.02, "film": 0.08, "trockenH": 0.6 },
     "glas":    { "poren": 0.01, "film": 0.03, "trockenH": 0.4 },
-    "blatt":   { "poren": 0.14, "film": 0.72, "trockenH": 0.9 }
+    "blatt":   { "poren": 0.24, "film": 0.52, "trockenH": 0.9 }
   },
   "rest": 0.001, "kronenschutz": 0.65, "dachschutz": 0.94,
-  "blattSenkungM": 0.035, "halmNeigungRad": 0.12, "perlenBisM": 4,
-  "mulde": { "abNaesse": 0.28, "tiefeM": 0.045, "saumM": 0.004, "ringTempoMs": 0.26 },
+  "blattSenkungM": 0.035, "halmNeigungRad": 0.21, "perlenBisM": 7,
+  "mulde": { "abNaesse": 0.28, "tiefeM": 0.045, "saumM": 0.004, "ringTempoMs": 0.26,
+    "einzugM2": 85, "laufbreiteM": 0.46, "mindestGefaelle": 0.003, "brechzahl": 1.333 },
   "fall": {
-    "schichten": [{ "bisM": 6, "anzahl": 420 }, { "bisM": 16, "anzahl": 960 }, { "bisM": 38, "anzahl": 1800 }],
-    "reduziert": 0.3, "belichtungS": 0.018, "spritzerMs": 1,
+    "schichten": [{ "bisM": 6, "anzahl": 1050 }, { "bisM": 16, "anzahl": 2850 }, { "bisM": 38, "anzahl": 5100 }],
+    "reduziert": 0.3, "belichtungS": 0.018, "spritzerMs": 1.25,
+    "aufprallProS": 880, "traufenAbstandM": 0.19,
     "tropfen": [{ "durchmesserMm": 1, "cw": 0.66 }, { "durchmesserMm": 2, "cw": 0.51 }, { "durchmesserMm": 4, "cw": 0.55 }]
   },
-  "quelle": "D1601. Alle Werte sind Setzungen für die Darstellung. Poren und Film bezeichnen maximale relative Verluste an diffuser Rückstrahlung und Rauheit, trockenH die Abklingzeit in Kalenderstunden. Kugelersatz und 1-mm-Referenz aus D1531, größere Tropfen auf den Zielbereich 4 bis 9 m/s abgestimmt. Die Stichproben je Schicht bilden nur sichtbare Tropfen ab. Ringtempo als Näherung für kurze Kapillar-Schwerewellen."
+  "quelle": "D1666. Alle Werte sind Setzungen für die Darstellung. Poren und Film bezeichnen maximale relative Verluste an diffuser Rückstrahlung und Rauheit, trockenH die Abklingzeit in Kalenderstunden. Kugelersatz und 1-mm-Referenz aus D1531, größere Tropfen auf den Zielbereich 4 bis 9 m/s abgestimmt. Die Stichproben je Schicht bilden nur sichtbare Tropfen ab. Ringtempo als Näherung für kurze Kapillar-Schwerewellen. Wasserindex für sichtbares Licht, Einzug als wirksame Fläche je Radlauf bei Sättigung, Mindestgefälle als Grenze der Normalabfluss-Näherung. Spritzer und Traufen sind sichtbare Stichproben."
 }

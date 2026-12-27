@@ -153,7 +153,7 @@ for (const zeit of [.5, .4]) test('Streuung, Licht und Tiefe bei zeit=' + zeit, 
   }
 });
 
-test('D1601 · Landregen übernimmt das Mittagslicht ohne Sprung, Rückweg und Shader unverändert', t => {
+test('D1666 · Landregen übernimmt das Mittagslicht ohne Sprung, Rückweg und Shader unverändert', t => {
   const vorher = WETTER.aktuell;
   t.after(() => { WETTER.aktuell = vorher; });
   const s = mitMittagshimmel(basis(.4), .4);
@@ -179,7 +179,11 @@ test('D1601 · Landregen übernimmt das Mittagslicht ohne Sprung, Rückweg und S
   assert.equal(u.uMittag.value, 0);
   assert.equal(u.wolken.value, 1);
   assert.ok(nebelAnteil(50, nebel.near, nebel.far) > nebelAnteil(50, s.nebelNah, s.nebelFern));
-  assert.ok(nebel.color.equals(REGENHIMMEL));
+  assert.ok(u.dunst.value.equals(SPIEGELHIMMEL.horizont));
+  for (const k of ['r','g','b'] as const) {
+    assert.ok(nebel.color[k] > 0 && nebel.color[k] <= .6875 * u.horizont.value[k]);
+    assert.ok(Math.abs(u.horizont.value[k] / REGENHIMMEL[k] - 3/7) < 1e-6);
+  }
   const bedeckt = REGENHIMMEL.clone();
   assert.ok(Math.abs(SPIEGELHIMMEL.zenit.g / SPIEGELHIMMEL.horizont.g - 3) < 1e-6);
   assert.ok(Math.abs((SPIEGELHIMMEL.horizont.g + 2*SPIEGELHIMMEL.zenit.g) / 3 - bedeckt.g) < 1e-6);

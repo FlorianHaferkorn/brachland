@@ -58,7 +58,7 @@ import { MIT_MODELL, reitsitz, kreaturGeometrie, baueBrutmutterSilhouette }
 import { Stapelgrenze } from './Stapelgrenze.js';
 import { liesStapel } from '../world/bildstapel.js';
 import { Kontur, erwarteStartgruen, meldeGruenVorlauf, konturAn, aoStaerke, aoReichweite } from './Kontur.js';
-import { WasserUmgebung, WasserSzeneProbe, useWasserUmgebung } from './WasserUmgebung.js';
+import { bauePfuetzenprobe, WasserUmgebung, WasserSzeneProbe, useWasserUmgebung } from './WasserUmgebung.js';
 import { EzBaumProbe, meldeEzGruppenwechsel, uebernimmtEzVariante } from './EzBaumProbe.js';
 import { Rahmenkronen } from './Rahmenkronen.js';
 import { STIMMUNG, HEMI_BODEN, heileStimmung, type Stimmung } from '../world/stimmung.js';
@@ -222,7 +222,7 @@ import { WETTER } from '../spiel/wetter.js';
 import { WETTERWERTE, erholungImFreien, trittBeiNaesse } from '../engine/wetter.js';
 import { WETTER_AN, REGENBILD_AN } from '../spiel/region.js';
 import { baueRegenlicht } from '../world/regenlicht.js';
-import { mitRegenfilm, setzeRegenmaterial } from '../world/regenmaterial.js';
+import { mitRegenfilm, setzeRegenmaterial, PFUETZENPROBE, SPIEGELMATERIAL } from '../world/regenmaterial.js';
 import { Regenschutz } from '../world/regenschutz.js';
 import { Regenfall } from './Regenfall.js';
 import { tierwasser, type Spiegel } from '../world/tierwasser.js';
@@ -882,15 +882,23 @@ function Regenbild({ schutz, feld, kronen }: {
 }) {
   useEffect(() => () => schutz.dispose(), [schutz]);
   const nass = useRef(false);
+  const spiegel = useRef<ReturnType<typeof bauePfuetzenprobe> | null>(null);
+  const grund = useCallback((x: number, z: number) => hoeheAufFlaeche(feld, x, z), [feld]);
+  useEffect(() => () => { spiegel.current?.dispose(); spiegel.current = null; }, [feld]);
   useSpielbild((_, dt) => {
     nass.current = setzeRegenmaterial(WETTER.aktuell, schutz, dt);
   }, -0.2);
   // Auch bei stehender Spielzeit kommen noch Dächer hinzu und die Muldenkarte baut zeilenweise weiter.
-  useFrame(({ camera }) => {
-    if (!nass.current) return;
+  useFrame(({ camera, gl, scene, clock }) => {
+    if (!nass.current) {
+      if (spiegel.current) { spiegel.current.dispose(); spiegel.current = null; }
+      return;
+    }
     const { x, z } = camera.position;
     schutz.aktualisiere(x, z, kronen);
     schutz.sammleMulden(feld, x, z);
+    spiegel.current ??= bauePfuetzenprobe(PFUETZENPROBE, SPIEGELMATERIAL);
+    spiegel.current.schritt(gl, scene, clock.elapsedTime, camera.position, grund);
   }, -0.1);
   return <Regenfall schutz={schutz} feld={feld} />;
 }
@@ -1437,6 +1445,7 @@ function LodBaender({ regenschutz, kameradach, gras, welt, feld, satz, kacheln, 
           }
           if (!gestaffelt && budget-- <= 0) continue;
           g = bauen(feld, satz, k, lod);
+          if (art === 'garten' && lod === 0) regenschutz?.erfasseZaun(g, id);
           if (g && art === 'garten') g.name = `Garten (Kachel ${id})`;
           if (g && art === 'haus' && HAUSAUSBAU_AN && HAUS_PUFFER) {
             const roh = g, { koerper, fein } = trenneFeinteile(roh);
@@ -2031,8 +2040,8 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     return impostorGeometrie(rahmen, form);
   }, [art, rahmen, form, hofStrauch, variante]);
   useEffect(() => () => { if (rahmen) geo.dispose(); }, [geo, rahmen]);
-  const impMaterial = useMemo(() => blender && rahmen ? impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form) : null, [blender, rahmen, form]);
-  const strauchMaterial = useMemo(() => art === 'busch' ? hofStrauchMaterial(variante) : null, [art, variante]);
+  const impMaterial = useMemo(() => blender && rahmen ? mitRegenfilm(impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form), 'laubkarte') : null, [blender, rahmen, form]);
+  const strauchMaterial = useMemo(() => art === 'busch' ? mitRegenfilm(hofStrauchMaterial(variante), 'laubkarte') : null, [art, variante]);
   const ref = useRef<THREE.InstancedMesh>(null);
   const [kapazitaet, setKapazitaet] = useState(() => Math.ceil(instanzen.length * 1.4) + 64);
   const belegung = useRef<{ mesh: THREE.InstancedMesh; liste: PropInstanz[]; leichterStrauch: boolean } | null>(null);
@@ -2486,7 +2495,7 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
   const leichterStrauch = chunk.art === 'busch' && !(hofStrauch && (!fern || strauchBleibt));
   const strauchGeo = useMemo(() => leichterStrauch ? landschaftsStrauchGeometrie(chunk.variante, stufe) : hofStrauch
     ? hofStrauchGeometrie(chunk.variante, VARIANTEN.busch[chunk.variante]?.hoehe ?? 1.2) : null, [leichterStrauch, hofStrauch, chunk.variante, stufe]);
-  const strauchMaterial = useMemo(() => chunk.art === 'busch' ? hofStrauchMaterial(chunk.variante) : null, [chunk.art, chunk.variante]);
+  const strauchMaterial = useMemo(() => chunk.art === 'busch' ? mitRegenfilm(hofStrauchMaterial(chunk.variante), 'laubkarte') : null, [chunk.art, chunk.variante]);
   const feldblume = BLUMEN_WIND && chunk.art === 'blume' ? BLUMEN_WIND.material : null;
   const attrappe = fern && !blender && !strauchGeo && !feldblume;
   const fernGeo = useMemo(() => attrappe ? attrappeGeometrie(chunk.art, chunk.variante) : null, [attrappe, chunk.art, chunk.variante]);
@@ -4697,6 +4706,9 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
   const regenlicht = useMemo(() => REGENBILD_AN ? { setze: baueRegenlicht(), zuletzt: 0 } : null, []);
+  useLayoutEffect(() => {
+    if (regenlicht) SPIEGELMATERIAL.add(himmel.material as THREE.Material);
+  }, [himmel, regenlicht]);
   useEffect(() => {
     setzeHimmel(himmel, {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,

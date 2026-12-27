@@ -1,16 +1,24 @@
-/** D1601. Ein Wasserfilm für Standard- und Phong-Materialien.
+/** D1666. Ein Wasserfilm für Standard- und Phong-Materialien.
  * Nur am Übergang trocken/nass wechselt die Programmvariante. */
 import * as THREE from 'three';
 import { REGENBILD_AN } from '../spiel/region.js';
 import { WETTERWERTE, type Wetterzustand } from '../engine/wetter.js';
-import { REGENWERTE as R, sichtbaresWasser, stoffnaesse, type Regenstoff } from '../engine/regenbild.js';
+import { REGENWERTE as R, WASSER_F0, laufhoehe, sichtbaresWasser, stoffnaesse, type Regenstoff } from '../engine/regenbild.js';
+import { FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
+import type { WasserReflexProbe } from './bandmaterial.js';
 import { REGENHIMMEL, SPIEGELHIMMEL } from './regenlicht.js';
 import type { Regenschutz } from './regenschutz.js';
 
-type Flaeche = Regenstoff | 'haus' | 'baum' | 'gras';
+type Flaeche = Regenstoff | 'haus' | 'baum' | 'gras' | 'laubkarte';
 const arten = Object.keys(R.stoffe) as Regenstoff[];
 const stoff = (art: Regenstoff) => 'uFilm[' + arten.indexOf(art) + ']';
+export const SPIEGELMATERIAL = new WeakSet<THREE.Material>();
+export const PFUETZENPROBE: WasserReflexProbe = {
+  karte: { value: null }, mitte: { value: new THREE.Vector3() }, bereit: { value: 0 },
+};
 const u = {
+  uOrtsbild: PFUETZENPROBE.karte, uSpiegelort: PFUETZENPROBE.mitte, uAufnahme: PFUETZENPROBE.bereit,
+  uLauf: { value: 0 }, uRegenwind: { value: new THREE.Vector2() },
   uFilm: { value: arten.map(() => new THREE.Vector3()) },
   uRegenhimmel: { value: REGENHIMMEL },
   uRegenZenit: { value: SPIEGELHIMMEL.zenit }, uRegenHorizont: { value: SPIEGELHIMMEL.horizont },
@@ -29,6 +37,8 @@ export function setzeRegenmaterial(w: Readonly<Wetterzustand> | undefined, schut
   boden += (sichtbaresWasser(w)-boden)*misch;
   const rate = Math.min(1, (w?.regenMmH ?? 0)/WETTERWERTE.lagen.landregen.regenMmH);
   u.uSchauer.value += (rate-u.uSchauer.value)*misch;
+  u.uLauf.value += (laufhoehe(w?.regenMmH ?? 0, 1)-u.uLauf.value)*misch;
+  u.uRegenwind.value.set(w?.windX ?? 0,w?.windZ ?? 0);
   const aktiv = boden>1e-5 || u.uSchauer.value>1e-5;
   if (aktiv !== nass) {
     nass = aktiv;
@@ -78,28 +88,109 @@ const wasserfilm = /* glsl */ `
     return wirkung;
   }
 `;
-const mulde = /* glsl */ `
-  // Effektiver Rückhalt in m. Kleines Einzugsgebiet, gesättigte Spur.
-  // Nur die optische Grenzfläche wird waagerecht, das Netz bleibt fest.
-  float regenTiefe = min(vRegen.y, ${R.mulde.tiefeM}) * uFuellung * vRegen.x;
-  float regenSaum = smoothstep(0., ${R.mulde.saumM}, regenTiefe);
-  float spiegel = smoothstep(${R.mulde.saumM}, ${2*R.mulde.saumM}, regenTiefe);
-  diffuseColor.rgb *= 1. - .27 * regenSaum;
-  if (spiegel > 0.) {
-    vec2 ort = regenOrt.xz * 2.5;
-    vec2 wurf = fract(sin(vec2(dot(floor(ort),vec2(23.1,17.2)),dot(floor(ort),vec2(7.7,11.3))))*437.31);
-    vec2 delta = fract(ort)-(.32+.36*wurf);
-    float radius = length(delta);
-    float alter = fract(uRegenzeit*${2.5*R.mulde.ringTempoMs}+wurf.y);
-    float phase = radius-alter;
-    float ring = sin(phase*95.)*(1.-smoothstep(.01,.08,abs(phase)))
-      * (1.-smoothstep(.13,.31,alter))*smoothstep(0.,.04,alter)*uSchauer;
-    vec2 wellen = .11*ring*delta/max(.01,radius);
-    vec3 lot = mat3(viewMatrix)*normalize(vec3(wellen.x,1.,wellen.y));
-    normal = normalize(mix(normal,lot,spiegel));
-    roughnessFactor = mix(roughnessFactor,.085,spiegel);
+
+// Keine periodische Kante am Zellrand. Die Welle klingt innerhalb des
+// Abstands vom Auftreffpunkt zur nächsten Zellgrenze aus. Längen in m.
+const wasserort = /* glsl */ `
+  float regenKorn(vec2 p) {
+    vec3 q = fract(vec3(p.xyx)*.1031);
+    q += dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float regenFleck(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    return mix(mix(regenKorn(i),regenKorn(i+vec2(1,0)),f.x),
+               mix(regenKorn(i+vec2(0,1)),regenKorn(i+vec2(1)),f.x),f.y);
   }
 `;
+const ringe = /* glsl */ `
+  vec2 tropfenring(vec2 p) {
+    vec2 zelle = floor(p/.42);
+    vec2 wurf = vec2(regenKorn(zelle),regenKorn(zelle+21.7));
+    vec2 d = p - .42*(zelle+.32+.36*wurf);
+    float r = length(d);
+    float front = fract(uRegenzeit*${R.mulde.ringTempoMs}/.16+regenKorn(zelle-13.2))*.16;
+    float phase = r-front;
+    float amplitude = smoothstep(0.,.019,front)*(1.-smoothstep(.06,.13,front))
+      * (1.-smoothstep(.008,.045,abs(phase))) * (1.-smoothstep(.10,.133,r));
+    return d/max(.002,r) * (.105*amplitude*sin(phase*215.));
+  }
+`;
+
+const muldenkarte = 'uniform sampler2D uMulden; uniform vec3 uMuldenort;\n';
+const ortsbild = /* glsl */ `
+  uniform samplerCube uOrtsbild;
+  uniform vec3 uSpiegelort;
+  uniform float uAufnahme, uLauf;
+  // Vier bilineare Abfragen über Zellgrenzen hinweg. Der Kern glättet
+  // die Sattelkante, auch wenn dort kein Vertex des Weges liegt.
+  vec4 regenProfil(vec2 p) {
+    vec2 d = (p-uMuldenort.xy)*uMuldenort.z;
+    float rand = max(abs(d.x),abs(d.y));
+    if (rand >= .5) return vec4(0.);
+    vec2 a = vec2(.29)/vec2(textureSize(uMulden,0));
+    vec2 uv = d+.5;
+    return .25*(1.-smoothstep(.36,.5,rand)) *
+      (texture2D(uMulden,uv+a)+texture2D(uMulden,uv-a)
+       +texture2D(uMulden,uv+vec2(a.x,-a.y))+texture2D(uMulden,uv+vec2(-a.x,a.y)));
+  }
+`;
+
+function mulde(weg: boolean, profil: boolean, erde: boolean) {
+  return /* glsl */ `
+  vec2 regenXZ = regenOrt.xz;
+  float regenPixel = length(fwidth(regenXZ));
+  ${weg ? `
+    // Die Längsrichtung aus dem Band folgt der Kurve, quer dazu ruht
+    // der Spiegel. Ableitungen in Bildschirmkoordinaten zurückdrehen.
+    vec2 achseNass = dFdx(regenXZ)*dFdy(vBand.x)-dFdy(regenXZ)*dFdx(vBand.x);
+    achseNass /= max(1.e-10,length(achseNass));
+  ` : ''}
+  float regenSaum = 0., spiegel = 0.;
+  float regenTiefe = 0.;
+  vec2 regenHang = vec2(0.);
+  if (max(abs(regenXZ.x-cameraPosition.x),abs(regenXZ.y-cameraPosition.z)) < 22.) {
+    float bucht = regenFleck(regenXZ*1.63)-.5;
+    float kies = (regenFleck(regenXZ*13.)-.5)*(1.-smoothstep(.02,.13,regenPixel));
+    ${erde ? 'float stau = vRegen.y;' : `
+    vec4 profilNass = regenProfil(regenXZ+vec2(.12*bucht,.07*kies));
+    float stau = profilNass.r;
+    ${weg ? `
+    // Querkoordinate und Radmitte wie im Feldwegrelief. Die längs
+    // offene Spur führt Wasser auch zwischen den geschlossenen Mulden.
+    vec2 ort = regenXZ;
+    float halbNass = ${profil ? 'vPfadprofil.x' : '1.4'};
+    float querNass = vBand.x*halbNass + ${FELDWEG_SPURVERSATZ_GLSL};
+    float radNass = abs(abs(querNass)-min(.73,.52*halbNass));
+    float breiteNass = ${R.mulde.laufbreiteM}*.5 + .18*bucht + .055*kies;
+    float radlaufNass = (1.-smoothstep(breiteNass*.52,breiteNass+.14,radNass))
+      * smoothstep(.34,.52,vBelag.x) * smoothstep(.001,.022,profilNass.g);
+    regenHang = achseNass * dot(achseNass,profilNass.ba);
+    float zufluss = uLauf * pow(max(${R.mulde.mindestGefaelle},length(regenHang)),-.3);
+    regenTiefe = min(zufluss,profilNass.g)*radlaufNass;
+    regenHang *= smoothstep(0.,max(.0001,stau),regenTiefe);
+    ` : ''}
+    `}
+    // Schlicksaum und Kiesinseln. Tiefen sind optisch, keine zusätzliche
+    // Kollisionsfläche über dem Terrain. Am trockenen Hang kein Wasser.
+    regenTiefe = max(regenTiefe,min(stau,${R.mulde.tiefeM})*uFuellung)*vRegen.x;
+    regenTiefe *= 1.+.42*bucht+.35*kies;
+    regenSaum = smoothstep(0.,${R.mulde.saumM}*.32,regenTiefe);
+    spiegel = smoothstep(${R.mulde.saumM}*.13,${R.mulde.saumM}*.62,regenTiefe);
+    diffuseColor.rgb *= 1.-.33*regenSaum;
+    ${weg ? 'diffuseColor.a = mix(diffuseColor.a,1.,spiegel);' : ''}
+    if (spiegel > 0.) {
+      vec2 wellen = (tropfenring(regenXZ)+tropfenring(regenXZ.yx+vec2(.18,.22)).yx)
+        * uSchauer * (1.-smoothstep(.018,.075,regenPixel));
+      vec2 steigung = wellen - regenHang;
+      vec3 lot = mat3(viewMatrix)*normalize(vec3(steigung.x,1.,steigung.y));
+      normal = normalize(mix(normal,lot,spiegel));
+      roughnessFactor = mix(roughnessFactor,.085,spiegel);
+    }
+  }
+`;
+}
 
 function stoffwahl(art: Flaeche) {
   if (art==='haus') return `regenRolle < .5 ? ${stoff('putz')} :
@@ -109,27 +200,36 @@ function stoffwahl(art: Flaeche) {
   if (art==='erde') return `mix(${stoff('fels')},${stoff('erde')},smoothstep(.65,.9,vWeltNormal.y))`;
   if (art==='weg') return `mix(${stoff('strasse')},${stoff('weg')},smoothstep(.0,.4,vBelag.x))`;
   if (art==='baum') return `mix(${stoff('rinde')},${stoff('blatt')},laubmaske)`;
-  return stoff(art==='gras' ? 'blatt' : art);
+  return stoff(art==='gras' || art==='laubkarte' ? 'blatt' : art);
 }
 
 type Programm = Parameters<THREE.Material['onBeforeCompile']>[0];
 function ergaenzeFilm(sh: Programm, art: Flaeche) {
   const haus = art==='haus', gras = art==='gras', baum = art==='baum', laub = art==='blatt';
   const boden = art==='erde' || art==='weg' || art==='strasse';
-  const pflanze = gras || baum || laub;
+  const fahrbahn = art==='weg' || art==='strasse';
+  const karte = art==='laubkarte';
+  const pflanze = gras || baum || laub || karte;
   const phong = sh.fragmentShader.includes('#include <lights_phong_fragment>');
   const tiefe = !phong && !sh.fragmentShader.includes('#include <lights_physical_fragment>');
   // Die Perlen sitzen auf der Pflanze und folgen dem Wind.
   const perlen = pflanze && !tiefe ? 'varying vec3 vPerlenort;\n' : '';
   const licht = phong ? '#include <lights_phong_fragment>' : '#include <lights_physical_fragment>';
-  // Am Boden sind alle Fragment-Sampler belegt. Schutz und Rückhalt daher
-  // an den Gitterpunkten lesen, beide Netze haben dieselben Weltkoordinaten.
+  // Gelände belegt bereits alle Fragment-Sampler. Die Wegbänder
+  // haben dagegen Platz für die Muldenkarte und den Szenenwürfel.
+  const bodenbild = art==='erde' ? 'varying vec3 vMuldenbild;\n' : '';
   const rolle = haus ? 'varying float regenRolle;\n' : '';
   const deklariere = haus && !sh.vertexShader.includes('attribute float rolle;');
   const kopf = film + perlen + rolle + (deklariere ? 'attribute float rolle;\n' : '') + (haus ? '' : schirm)
-    + (boden ? 'uniform sampler2D uMulden; uniform vec3 uMuldenort;\n' : '');
-  sh.vertexShader = kopf + sh.vertexShader.replace('#include <project_vertex>', /* glsl */ `
-    ${haus ? 'regenRolle = rolle; vRegen = vec2(1.,0.);' : `
+    + (haus && !sh.vertexShader.includes('attribute vec2 zustand;') ? 'attribute vec2 zustand;\n' : '')
+    + (art==='erde' ? bodenbild+muldenkarte+ortsbild : '');
+  // Der Fernbaum ersetzt project_vertex und richtet seine ganze Krone
+  // zur Kamera aus. Keine Verformung der gebackenen Silhouette.
+  if (karte) {
+    sh.vertexShader = film + perlen + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vRegen = vec2(1.,0.); vPerlenort = position;');
+  } else sh.vertexShader = kopf + sh.vertexShader.replace('#include <project_vertex>', /* glsl */ `
+    ${haus ? 'regenRolle = rolle; vRegen = vec2(1.,zustand.y);' : `
     vec4 regenP = vec4(transformed,1.);
     #ifdef USE_INSTANCING
       regenP = instanceMatrix * regenP;
@@ -140,21 +240,27 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
       unterKrone = 1.-color.a;
     #endif` : ''}
     vRegen = vec2(freierRegen(regenP.xyz,unterKrone),0.);`}
-    ${boden ? `
-    vec2 regenUv = (regenP.xz-uMuldenort.xy)*uMuldenort.z;
-    float regenRand = max(abs(regenUv.x),abs(regenUv.y));
-    if (regenRand < .5) vRegen.y = texture2D(uMulden,regenUv+.5).r * (1.-smoothstep(.36,.5,regenRand));` : ''}
+    ${art==='erde' ? `
+    vRegen.y = regenProfil(regenP.xz).r;
+    // Gelände hat keinen freien Fragment-Sampler mehr. Grobe Silhouette
+    // an den Gitterpunkten, auf dem Weg selbst pro Bildpunkt mit Ringen.
+    vMuldenbild = vec3(-1.);
+    vec3 regenBlick = regenP.xyz-cameraPosition;
+    if (uAufnahme>.5 && dot(regenBlick.xz,regenBlick.xz)<28.*28.) {
+      vec3 strahlNass = reflect(normalize(regenBlick),vec3(0.,1.,0.));
+      vMuldenbild = textureLod(uOrtsbild,strahlNass*18.+(regenP.xyz-uSpiegelort),0.).rgb;
+    }` : ''}
     ${perlen ? (gras ? 'vPerlenort = vec3(ort.x + position.x * breite, y * hoehe, ort.y);' : 'vPerlenort = position;') : ''}
     ${gras ? `
     // Zusatzlast biegt um den feststehenden Fuß. Rotation in Biegerichtung.
     float knick = ${R.halmNeigungRad} * ${stoff('blatt')}.z * vRegen.x * y;
-    // Bis 0,12 rad genügt die Kleinwinkelnäherung 2. Ordnung.
-    float cosMinusEins = -.5*knick*knick;
+    float cosMinusEins = cos(knick)-1.;
+    float sinKnick = sin(knick);
     vec2 richtungKnick = biege / max(length(biege),.0001);
     float auslageKnick = length(biege)*hoehe;
     float hochKnick = y*hoehe*(1.-.25*length(biege));
-    transformed.xz += richtungKnick * (hochKnick*knick+auslageKnick*cosMinusEins);
-    transformed.y += hochKnick*cosMinusEins-auslageKnick*knick;` : ''}
+    transformed.xz += richtungKnick * (hochKnick*sinKnick+auslageKnick*cosMinusEins);
+    transformed.y += hochKnick*cosMinusEins-auslageKnick*sinKnick;` : ''}
     ${baum || laub ? `
     #ifdef USE_INSTANCING
       float blattLast = ${stoff('blatt')}.z * vRegen.x;
@@ -167,35 +273,109 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
     #endif` : ''}
     #include <project_vertex>`);
   if (tiefe) return;
-  sh.fragmentShader = film + perlen + rolle + (haus ? schirm : '') + wasserfilm + sh.fragmentShader
+  const pfad = sh.fragmentShader.includes('varying vec3 vPfadprofil;');
+  sh.fragmentShader = film + perlen + rolle + bodenbild + (haus ? schirm+'uniform vec2 uRegenwind;\n' : '')
+    + wasserfilm + (boden || haus ? wasserort : '') + (boden ? ringe : '')
+    + (fahrbahn ? muldenkarte+ortsbild : '') + sh.fragmentShader
     .replace(licht, /* glsl */ `
       vec3 regenOrt = cameraPosition - vViewPosition * mat3(viewMatrix);
       float regenFrei = ${haus ? 'freierRegen(regenOrt,1.)' : 'vRegen.x'};
+      ${haus ? `
+      // Schlagregen erreicht auch die Wand unter dem Überstand.
+      // Setzung: mittlere Fallgeschwindigkeit 6 m/s (D1531), Anteil
+      // proportional zur auf die Wand gerichteten Windkomponente.
+      vec3 aussenNass = nonPerturbedNormal*mat3(viewMatrix);
+      float dachNass = step(1.5,regenRolle)*(1.-step(2.5,regenRolle));
+      float spritzNass = 0., bahnNass = 0.;
+      if (abs(aussenNass.y)<.62 && regenRolle<4.5 && dachNass<.5) {
+        float windNass = clamp(-dot(aussenNass.xz,uRegenwind)/6.,0.,1.);
+        float querWand = dot(regenOrt.xz,vec2(-aussenNass.z,aussenNass.x));
+        float wolkeNass = regenFleck(vec2(querWand*1.6,regenOrt.y*2.7));
+        spritzNass = 1.-smoothstep(.06,.32+.44*wolkeNass,vRegen.y);
+        vec2 uvDach = (regenOrt.xz-uSchutzort.xy)*uSchutzort.z+.5;
+        vec2 dachprobe = texture2D(uSchutzkarte,uvDach).rg;
+        float fallweg = dachprobe.r/max(.001,dachprobe.g)-regenOrt.y;
+        float schlieren = regenFleck(vec2(querWand*6.+.32*wolkeNass,regenOrt.y*.42));
+        bahnNass = smoothstep(.47,.8,schlieren)*dachprobe.g*step(0.,fallweg)
+          * (1.-smoothstep(.40,.49,max(abs(uvDach.x-.5),abs(uvDach.y-.5))))
+          * (1.-smoothstep(.25,4.,fallweg));
+        // Die nächste untere Fensterbank liegt an den Enden der
+        // Glasscheibe. Jede Höhe einzeln lesen, damit kein leerer
+        // Nachbar die Fallhöhe verändert.
+        vec2 rasterBank = uvDach*vec2(textureSize(uSchutzkarte,0))-.5;
+        if (regenRolle<1.5 && max(abs(uvDach.x-.5),abs(uvDach.y-.5))<.49) {
+          for (int i=0; i<4; i++) {
+            vec2 punktBank = floor(rasterBank)+vec2(i%2,i/2);
+            float bank = texelFetch(uSchutzkarte,ivec2(punktBank),0).a;
+            float unterBank = bank-vRegen.y;
+            if (bank>0. && unterBank>=0.) {
+              float rinnsal = 1.-smoothstep(.15,.97,length(punktBank-rasterBank)+.21*(wolkeNass-.5));
+              bahnNass = max(bahnNass,rinnsal*(1.-smoothstep(.08,1.45,unterBank)));
+            }
+          }
+        }
+        regenFrei = max(regenFrei*.76,max(.18+.65*windNass,max(spritzNass,bahnNass)));
+      }` : ''}
       vec2 regenFilm = wasserfilm(${stoffwahl(art)}, regenFrei, diffuseColor.rgb);
       ${phong ? '' : 'roughnessFactor *= 1.-regenFilm.y;'}
-      ${boden ? mulde : ''}
+      ${haus ? 'diffuseColor.rgb *= 1.-regenFilm.x*max(.68*spritzNass,.52*bahnNass);' : ''}
+      ${pflanze ? `
+      // Nur olivgrüne Blattflächen. Die Farbe der Blüten bleibt erhalten.
+      float gruenNass = smoothstep(.67,1.,diffuseColor.g/max(.001,diffuseColor.r))
+        * smoothstep(.04,.44,1.-diffuseColor.b/max(.001,diffuseColor.g))${baum ? '*laubmaske' : ''};
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.62,1.12,1.06),gruenNass*regenFrei*${stoff('blatt')}.z);` : ''}
+      ${boden ? `
+      // Neutraler Kies unter dem Wasserfilm. Warme Erde bleibt erkennbar.
+      float rotNass = max(0.,diffuseColor.r-diffuseColor.g);
+      diffuseColor.r -= rotNass * min(1.,1.5*regenFilm.x);
+      ${mulde(art==='weg',pfad,art==='erde')}` : ''}
       ${licht}
       ${phong ? 'material.specularShininess /= max(.05,1.-regenFilm.y);' : ''}`)
+    .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      ${pflanze || boden ? `
+      // Der vorhandene Randglanz und die trockene Umgebungskarte
+      // würden den nassen Reflex ein zweites Mal aufhellen.
+      reflectedLight.indirectSpecular *= 1.-${pflanze ? stoff('blatt')+'.z' : 'max(spiegel,min(1.,1.5*regenFilm.y))'};` : ''}`)
     .replace('#include <opaque_fragment>', /* glsl */ `
       // Fresnel-Schlick für Luft/Wasser (n≈1,33). Der raue Film spiegelt
       // nur einen Teil des diffusen Himmels, die Pfütze die ganze Halbkugel.
       float streif = 1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
-      float fresnelNass = .02+.98*streif*streif*streif*streif*streif;
-      float glattNass = ${boden ? 'mix(.32*regenFilm.y,1.,spiegel)' : '.32*regenFilm.y'};
+      float fresnelNass = mix(${WASSER_F0.toFixed(7)},1.,streif*streif*streif*streif*streif);
+      float glattNass = ${boden ? 'mix(.58*regenFilm.y,1.,spiegel)' : '.32*regenFilm.y'};
       ${pflanze ? `
       float nahNass = 1.-smoothstep(${(R.perlenBisM*.5).toFixed(2)},${R.perlenBisM.toFixed(2)},length(vViewPosition));
+      glattNass *= nahNass;
       if (nahNass>0.) {
         vec3 perle = fract(vPerlenort*49.+.32*sin(vPerlenort.zxy*175.))-.5;
         float punkt = 1.-smoothstep(.085,.18,length(perle));
         glattNass = mix(glattNass,1.,punkt*nahNass*regenFilm.y${baum ? '*laubmaske' : ''});
-        fresnelNass = mix(fresnelNass,1.,punkt*nahNass${baum ? '*laubmaske' : ''});
+        fresnelNass = mix(fresnelNass,1.,punkt*nahNass*regenFilm.y${baum ? '*laubmaske' : ''});
       }` : ''}
       vec3 regenLicht = uRegenhimmel;
+      ${haus ? `
+      if (dachNass>.5) {
+        vec3 dachStrahl = reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
+        regenLicht = mix(uRegenHorizont,uRegenZenit,clamp(dachStrahl.y,0.,1.));
+        glattNass = regenFilm.y*smoothstep(-.12,.08,dachStrahl.y);
+      }` : ''}
       ${boden ? `if (spiegel>0.) {
         vec3 strahl = reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
-        regenLicht = mix(regenLicht,mix(uRegenHorizont,uRegenZenit,clamp(strahl.y,0.,1.)),spiegel);
+        vec3 bild = mix(uRegenHorizont,uRegenZenit,clamp(strahl.y,0.,1.));
+        ${fahrbahn ? `
+        if (uAufnahme>.5) {
+          // Parallaxe angenähert auf eine gesetzte Häuserdistanz von 18 m.
+          vec3 richtung = strahl*18.+(regenOrt-uSpiegelort);
+          bild = textureLod(uOrtsbild,richtung,0.).rgb;
+        }` : 'if (vMuldenbild.r>=0.) bild = mix(bild,vMuldenbild,.86);'}
+        regenLicht = mix(regenLicht,bild,spiegel);
       }` : ''}
       outgoingLight = mix(outgoingLight,regenLicht,glattNass*fresnelNass);
+      ${pflanze || art==='rinde' ? `
+      // Vor dem Dunst im linearen Licht begrenzen. Auch bei streifendem
+      // Blick kann ein ferner Halm die Wolkendecke nicht überstrahlen.
+      float fernNass = smoothstep(0.,${(WETTERWERTE.lagen.nieselregen.regenMmH/WETTERWERTE.lagen.landregen.regenMmH).toFixed(6)},uSchauer)
+        * smoothstep(${R.perlenBisM.toFixed(1)},18.,length(vViewPosition));
+      outgoingLight = mix(outgoingLight,min(outgoingLight,uRegenHorizont*.64),fernNass);` : ''}
       #include <opaque_fragment>`);
 }
 
@@ -203,6 +383,7 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
  * muss trocken erhalten bleiben, einschließlich des three-Standardwertes. */
 export function mitRegenfilm<T extends THREE.Material>(m: T, art: Flaeche, an = REGENBILD_AN): T {
   if (!an || gebunden.has(m)) return m;
+  if (art==='haus' || art==='baum' || art==='blatt' || art==='rinde') SPIEGELMATERIAL.add(m);
   gebunden.add(m);
   materialien.add(new WeakRef(m));
   const davor = m.onBeforeCompile, schluessel = m.customProgramCacheKey();

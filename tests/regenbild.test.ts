@@ -1,4 +1,4 @@
-/** D1601. Werkstoff, Aufsicht, Abfluss und echte Shader-Hooks ohne WebGL. */
+/** D1666. Werkstoff, Aufsicht, Abfluss und echte Shader-Hooks ohne WebGL. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
 import { Regenbilddaten } from '../src/data/schema.js';
 import { PHYSIK } from '../src/engine/physik.js';
-import { REGENWERTE as R, fuelleMulden, sichtbaresWasser, stoffnaesse } from '../src/engine/regenbild.js';
+import { REGENWERTE as R, WASSER_F0, laufhoehe, fuelleMulden, sichtbaresWasser, stoffnaesse } from '../src/engine/regenbild.js';
 import { wetterBei, WETTERWERTE } from '../src/engine/wetter.js';
 import { falltempoLuft } from '../src/engine/windphysik.js';
 import { baueRegen } from '../src/scenes/Regenfall.js';
@@ -60,6 +60,21 @@ test('Porenverlust, Rauheit und verschiedene Zeitkonstanten im dünnen Film', ()
   assert(!Regenbilddaten.safeParse({...R, stoffe: {...s, erde: {...s.erde, film: 1.1}}}).success);
 });
 
+test('Fresnel bei senkrechtem Einfall und Massenerhaltung im breiten Radlauf', () => {
+  assert(Math.abs(WASSER_F0-.02037)<.00001);
+  assert.equal(laufhoehe(0,.01),0);
+  assert(laufhoehe(1,.01)>laufhoehe(1,.05));
+  assert(laufhoehe(2,.01)>laufhoehe(1,.01));
+  for (const gefaelle of [.005,.02,.1]) {
+    const h = laufhoehe(regen.regenMmH,gefaelle);
+    const v = h**(2/3)*Math.sqrt(gefaelle)/PHYSIK.gerinnerauheit;
+    const abfluss = h*R.mulde.laufbreiteM*v;
+    const zufluss = regen.regenMmH/1000/3600*R.mulde.einzugM2;
+    assert(Math.abs(zufluss-abfluss)<1e-12);
+  }
+  assert(!Regenbilddaten.safeParse({...R,mulde:{...R.mulde,brechzahl:1}}).success);
+});
+
 test('Dachschräge, Traufe, offener Rand, Krone und ersetzte Kachel', () => {
   const schutz = new Regenschutz(), g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([0,3,0, 0,5,4, 4,3,0, 4,5,4], 3));
@@ -85,6 +100,29 @@ test('Dachschräge, Traufe, offener Rand, Krone und ersetzte Kachel', () => {
   g.dispose();
 });
 
+test('Fensterbank und Zaun aus den Dreiecken, ohne falsche Dachdeckung', () => {
+  const schutz = new Regenschutz(), g = new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0, .11,1.05,0, 0,1.05,0],3));
+  schutz.erfasseZaun(g,'zaun');
+  g.setAttribute('position',new THREE.Float32BufferAttribute([0,5,0, 1,5,0, 1,6,0],3));
+  g.setAttribute('rolle',new THREE.Float32BufferAttribute([5,5,5],1));
+  g.setAttribute('zustand',new THREE.Float32BufferAttribute([0,1, 0,1, 0,2],2));
+  schutz.erfasse(g,'wand');
+  schutz.aktualisiere(0,0,null);
+  assert.equal(schutz.zaunkanten.length,1);
+  assert(Math.abs(schutz.zaunkanten[0].y-1.05)<1e-5);
+  assert.equal(schutz.dach(0,0),-Infinity);
+  const {data} = schutz.karte.image;
+  assert(data instanceof Uint16Array);
+  assert.equal(data.filter((v,i)=>i%4===3 && THREE.DataUtils.fromHalfFloat(v)===1).length,2);
+  schutz.erfasse(null,'wand');
+  schutz.erfasseZaun(null,'zaun');
+  schutz.aktualisiere(0,0,null);
+  assert.equal(schutz.zaunkanten.length,0);
+  assert(data.every(v=>v===0));
+  g.dispose(); schutz.dispose();
+});
+
 function muldentiefen(h: Float32Array, n: number) {
   const lauf = fuelleMulden(h,n);
   let stand = lauf.next();
@@ -104,13 +142,24 @@ test('Abfluss am niedrigsten Sattel, kein Stau am Hang, Rückhalt an der Dorfkam
   const {data, width} = schutz.mulden.image;
   assert(data instanceof Uint16Array);
   let inSpur = false;
-  for (let j=0; j<data.length; j++) {
+  assert.equal(data.length,width*width*4);
+  let offen = false;
+  for (let j=0; j<width*width; j++) {
     const x=schutz.ausschnitt.x+((j%width)-(width-1)/2)*.5;
     const z=schutz.ausschnitt.y+(Math.floor(j/width)-(width-1)/2)*.5;
-    if (x>1423 && z>-1287.7 && THREE.DataUtils.fromHalfFloat(data[j])>R.mulde.saumM &&
-        feld.feldwegrelief!.versatz(x,z)<-.04) inSpur = true;
+    const tiefe = THREE.DataUtils.fromHalfFloat(data[4*j]);
+    const abtrag = THREE.DataUtils.fromHalfFloat(data[4*j+1]);
+    assert(Math.abs(abtrag+feld.feldwegrelief!.versatz(x,z))<.0005);
+    if (x>1423 && z>-1287.7 && feld.feldwegrelief!.versatz(x,z)<-.04) {
+      if (tiefe>R.mulde.saumM) inSpur = true;
+      if (tiefe===0 && abtrag>.04) {
+        const hang = Math.hypot(THREE.DataUtils.fromHalfFloat(data[4*j+2]),THREE.DataUtils.fromHalfFloat(data[4*j+3]));
+        if (hang>0) offen = true;
+      }
+    }
   }
   assert(inSpur);
+  assert(offen,'Zwischen den Senken gibt es auch offene Abschnitte mit Gefälle');
   schutz.dispose();
 });
 
@@ -137,7 +186,7 @@ test('Beide Shadertexte und Programmschlüssel aus und trocken bytegleich, Film 
     [baueBodenMaterial(), 'erde'], [baueWegMaterial(false,true,true), 'weg'],
     [baueQuerschnittMaterial(), 'strasse'], [baueHausMaterial(), 'haus'],
     [gras.material as THREE.Material,'gras'], [baum.material,'baum'], [baum.tiefe!,'baum'],
-    [new THREE.MeshPhongMaterial(),'blatt'], [new THREE.MeshStandardMaterial(),'fels'],
+    [new THREE.MeshPhongMaterial(),'blatt'], [new THREE.MeshStandardMaterial(),'laubkarte'], [new THREE.MeshStandardMaterial(),'fels'],
   ] as const;
   const aus = new THREE.MeshStandardMaterial();
   const altAus = programm(aus);
@@ -157,7 +206,30 @@ test('Beide Shadertexte und Programmschlüssel aus und trocken bytegleich, Film 
     if (!(m instanceof THREE.MeshDepthMaterial)) assert.match(nass.fragmentShader,/regenFilm = wasserfilm/);
     if (art==='gras') assert.match(nass.vertexShader,/richtungKnick/);
     if (art==='haus') assert.equal(nass.vertexShader.match(/attribute float rolle;/g)?.length,1);
-    if (art==='weg') assert.match(nass.fragmentShader,/regenTiefe/);
+    if (art==='haus') {
+      assert.match(nass.fragmentShader,/nonPerturbedNormal\*mat3/);
+      assert.match(nass.fragmentShader,/unterBank/);
+      assert.equal(nass.vertexShader.match(/attribute vec2 zustand;/g)?.length,1);
+    }
+    if (art==='weg') {
+      assert.match(nass.fragmentShader,/regenTiefe/);
+      assert.match(nass.fragmentShader,/radlaufNass/);
+      assert.match(nass.fragmentShader,/textureLod\(uOrtsbild/);
+      assert.match(nass.fragmentShader,/tropfenring\(regenXZ/);
+      assert.match(nass.fragmentShader,/vPfadprofil.x/);
+    }
+    if (art==='laubkarte') {
+      assert(nass.vertexShader.indexOf('vRegen =') < nass.vertexShader.indexOf('#include <project_vertex>'));
+      assert.doesNotMatch(nass.vertexShader,/blattLast/);
+    }
+    if (art==='erde') {
+      assert.doesNotMatch(nass.fragmentShader,/samplerCube uOrtsbild/);
+      assert.match(nass.vertexShader,/textureLod\(uOrtsbild/);
+    }
+    if ((art==='baum' || art==='gras' || art==='laubkarte') && !(m instanceof THREE.MeshDepthMaterial)) {
+      assert.match(nass.fragmentShader,/glattNass \*= nahNass/);
+      assert.match(nass.fragmentShader,/min\(outgoingLight,uRegenHorizont/);
+    }
     assert(setzeRegenmaterial(danach,schutz,30));
     assert(!setzeRegenmaterial(trocken,schutz,30));
     const wiederTrocken = programm(m);
@@ -190,6 +262,16 @@ test('Falltempo aus Kräftegleichgewicht, Wind, drei Schichten, Bewegungsredukti
   assert.match(striche.material.vertexShader,/kopf.y <= dachHoehe\(kopf\)/);
   WETTER.aktuell = regen;
   r.schritt(kamera,.01);
+  const spritzer = r.gruppe.children[1] as THREE.Mesh<THREE.InstancedBufferGeometry,THREE.ShaderMaterial>;
+  const start = spritzer.geometry.getAttribute('aOrt'), v = spritzer.geometry.getAttribute('aBahn');
+  for (let i=0; i<3; i++) {
+    assert.equal(start.getX(i),start.getX(0));
+    assert.equal(start.getY(i),start.getY(0));
+    assert.equal(start.getZ(i),start.getZ(0));
+    assert(v.getY(i)>0 && v.getY(i)<=R.fall.spritzerMs);
+    assert(v.getY(i)**2/(2*PHYSIK.schwerkraft)<.08);
+  }
+  assert.match(spritzer.material.vertexShader,/log\(cosh\(t \/ tau\)\)/);
   const dicht = r.u.dichte.value;
   assert(r.gruppe.visible);
   assert.equal(r.u.wind.value.x,regen.windX);

@@ -111,11 +111,11 @@ owns: *.ts, *.tsx
 | `spiel/auftragspeilung.ts` | D613 · Ortsziel oder Rückweg zum Auftraggeber für die Karte. |
 | `kampf/gegnerregister.ts` | D613 · Gemeinsame Zuordnung der Wildbegegnung und Aufstellung im Spiel und Regeltest. |
 | `world/absetzbecken.ts` | D614 · Örtliche Messprobe für zwei Pegel über derselben Beckensohle. |
-| `engine/regenbild.ts` | D1601 · Stoffnässe und Füllgrenze geschlossener Mulden am Höhenraster, renderfrei. |
-| `world/regenschutz.ts` | D1601 · Lokale Dachhöhen, Traufen und Kronen, Abtastung des Wegreliefs. |
-| `world/regenmaterial.ts` | D1601 · Gemeinsamer Wasserfilm, Pfützen und nasse Pflanzen. Trocken bleibt das Programm unverändert. |
-| `world/regenlicht.ts` | D1601 · Regenlicht am Tageshimmel, Dunst und mittlere Himmelsstrahlung für Wasser. |
-| `scenes/Regenfall.tsx` | D1601 · Instanzierte Striche und Aufschläge, Traufentropfen und Bewegungsreduktion. |
+| `engine/regenbild.ts` | D1666 · Stoffnässe, Muldenrückhalt, Normalabfluss im Radlauf und Fresnelwert, renderfrei. |
+| `world/regenschutz.ts` | D1666 · Dächer, Traufen, Fensterbänke, Zäune, Kronen und Gefälle der gefüllten Fahrspur. |
+| `world/regenmaterial.ts` | D1666 · Wasserfilm, Spiegelung, Ringe, nasse Pflanzen und Wände. Trocken bleibt das Programm unverändert. |
+| `world/regenlicht.ts` | D1666 · Regenlicht und Dunst am Horizont, mittlere Himmelsstrahlung für Wasser. |
+| `scenes/Regenfall.tsx` | D1666 · Instanzierte Regenstriche, Spritzer und Traufentropfen, Bewegungsreduktion. |
 | `engine/wetter.ts` | D1596–D1598 · Wetter aus Saat und Kalender, Temperaturgradient, Boden und Bach, Haftung, Erholung. |
 | `engine/wetterelemente.ts` | D1599 · Regen und Nachbrand, Zunder, Bodenleitung, Pollenflug. |
 | `spiel/wetter.ts` | D1596 · Einziger Zustand für die Darstellung über `WETTER.aktuell`, festes Wetter für Lehrweg und Regenten. |
@@ -488,7 +488,7 @@ owns: *.ts, *.tsx
 | `world/lod.ts` | Terrain-Detail: 5 LOD-Stufen (2/4/8/16/32 m), hangabhängiges Mikrorelief in 4 Oktaven (<1,2 m), Schürzen gegen Kachelrisse. `hoeheAufFlaeche` und `spiegelAufFlaeche` geben die **gezeichnete** Fläche auf einer wählbaren Stufe — auf dem Dreieck, nicht bilinear (G-74). `aufsatzboden()` ist die einzige Höhenquelle für Gebäude; Szene und Werkzeuge hatten vorher je eine eigene (G-73) **Höhe seit D162 wirklich bilinear** — die Gewichte liefen durch `glaetten`, und Smoothstep hat Steigung null an den Enden: waagerechte Terrasse an jeder DEM-Rasterlinie, gemessen Steigung 0,003 an der Linie gegen 0,54 dazwischen. Das war das Karo auf den Hängen. Ausserdem `bodenfarbe()`: Biomfarbe je Vertex, vier Rasterzellen weich gemischt statt der nächsten genommen; der Vertex-Jitter ist gestrichen. |
 | `world/boeschung.ts` | D528: gemeinsame Geländegewichte für Fels, Hangschutt, Moos und Ufersaum in Spiel und Blender-Export. |
 | `world/bodenmaterial.ts` | Seit D201 glatt schattiert (Normalen aus dem Höhenfeld, `lod.ts`), Fels und Schutt nach Hangneigung; `?bodenkantig=1` stellt das alte Flat Shading für den Vergleich her. Bodenmaterial mit prozeduraler Oberflächenvariation im Shader — zwei Oktaven Rauschen aus der Weltposition, null Bytes Textur; D157: gefiltertes Normalenrelief von 8 mm |
-| `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
+| `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. D1666 · Lokale Aufnahme der Regenumgebung über sechs Bilder. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
 | `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
 | `scenes/Bergwiese.tsx` | D1461 (Vorgabe, `?bergwiese=0` aus): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. D1536 mit Grasfluss eigener Auslauf für Rispen und Altgras. |
