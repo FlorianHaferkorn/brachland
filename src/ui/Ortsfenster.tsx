@@ -13,9 +13,11 @@
  * Mitte, neu unten. Wer vor jemandem steht, will zuerst wissen, was fertig ist.
  */
 import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
-import { useRef, type Ref } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import type { Ort, Auftrag } from '../data/schema.js';
-import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
+import { AUSRUESTUNG_AN } from '../spiel/region.js';
+import { arbeiten, baukasten, FAMILIEN, fuehrung, werkstueck, type Umbau } from '../spiel/waffenbau.js';
+import { angebot, bezahlbar, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
 import type { Tauschzeile } from '../spiel/tausch.js';
@@ -36,7 +38,7 @@ const AKTION = {
   background: 'transparent', border: `1px solid ${LINIE}`, color: TEXT,
 } as const;
 
-export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, onAnnehmen, onAbholen, onSchliessen, beutel, waffenStufen, fehlt, onSchmiede, abends, kopfgeld, spind, onSpindOeffnen, tausche, onTausch }: {
+export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, onAnnehmen, onAbholen, onSchliessen, beutel, waffenStufen, fehlt, onSchmiede, onUmbau, abends, kopfgeld, spind, onSpindOeffnen, tausche, onTausch }: {
   ref?: Ref<HTMLDivElement>;
   ort: Ort;
   /** Ersetzt beim ersten Ansprechen auch die Abendzeile. */
@@ -52,6 +54,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
   waffenStufen?: WaffenStufen;
   /** D912: noch nicht gefundene Waffen, die Schmiedin bietet sie nicht an. */
   fehlt?: readonly string[];
+  onUmbau?: (auftrag: Umbau) => void;
   onSchmiede?: (waffe: 'klinge' | 'axt' | 'speer') => void;
   auftraege: Auftragszeile[];
   onRasten: () => void;
@@ -87,7 +90,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           {ort.name}
         </h2>
         <div id="ort-dialog-text" style={{ color: TEXT, fontSize: 14, lineHeight: 1.6, marginBottom: 16 }}>
-          {erstsatz ?? (abends && ort.textAbend ? ort.textAbend : ort.text)}
+          {ort.schmied && onUmbau ? baukasten().werkstatt.erstsatz : erstsatz ?? (abends && ort.textAbend ? ort.textAbend : ort.text)}
         </div>
 
         {kopfgeld && kopfgeld.length > 0 && (
@@ -101,12 +104,16 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           </div>
         )}
 
+        {ort.schmied && beutel && waffenStufen && onUmbau && <Werkstatt
+          stufen={waffenStufen} beutel={beutel} fehlt={fehlt} onUmbau={onUmbau} />}
+
         {ort.schmied && beutel && waffenStufen && onSchmiede && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
             {(['klinge', 'axt', 'speer'] as const).filter(w => !fehlt?.includes(w)).map(w => {
               const a = angebot(w, waffenStufen[w] ?? 0);
               const kann = !!waehleAngebot(w, waffenStufen[w] ?? 0, beutel);
-              const preis = [a, materialangebot(w, waffenStufen[w] ?? 0)].flatMap(x => x ? [Object.entries(x.preis)
+              const material = materialangebot(w, waffenStufen[w] ?? 0);
+              const preis = (AUSRUESTUNG_AN ? [material] : [a, material]).flatMap(x => x ? [Object.entries(x.preis)
                 .map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n} (${beutel[g] ?? 0})`).join(', ')] : []).join(' oder ');
               return (
                 <button key={w} disabled={!kann} onClick={() => onSchmiede(w)} style={{
@@ -154,7 +161,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           </div>
         )}
 
-        {ort.art === 'bewohner' && (
+        {ort.art === 'bewohner' && !(ort.schmied && onUmbau && !auftraege.length) && (
           auftraege.length === 0 ? (
             <div style={{ color: NEBENTEXT, fontSize: 12, fontStyle: 'italic' }}>
               Nichts weiter. Kommen Sie wieder, wenn Sie mehr gesehen haben.
@@ -209,4 +216,75 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
       </div>
     </div>
   );
+}
+
+type Vergleich = ReturnType<typeof fuehrung>;
+const zahl = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
+
+function Vorschau({ vorher, nachher }: { vorher: Vergleich; nachher: Vergleich }) {
+  const reihe = (name: string, lies: (v: Vergleich) => number | null) => {
+    const wert = (v: Vergleich) => {
+      const n = lies(v);
+      return n === null ? 'stumpf' : zahl.format(n);
+    };
+    const alt = wert(vorher), neu = wert(nachher);
+    return <tr>
+      <th scope="row" style={{ textAlign: 'left', fontWeight: 400 }}>{name}</th>
+      <td>{alt}</td><td style={{ color: alt === neu ? NEBENTEXT : GOLD }}>{neu}</td>
+    </tr>;
+  };
+  return <table style={{ width: '100%', textAlign: 'right', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>
+    <thead><tr><th style={{ textAlign: 'left' }}>Erster leichter Schlag</th><th>Vorher</th><th>Nachher</th></tr></thead>
+    <tbody>
+      {reihe('Schaden', v => v.waffe.schlag.schaden)}
+      {reihe('Haltungsschaden', v => v.waffe.schlag.haltungsschaden)}
+      {reihe('Ausdauerbedarf', v => v.waffe.schlag.kosten)}
+      {reihe('Vorlauf (s)', v => v.waffe.schlag.vorlauf)}
+      {reihe('Erholung (s)', v => v.waffe.schlag.erholung)}
+      {reihe('Reichweite (m)', v => v.waffe.schlag.reichweite)}
+      {reihe('Zielhilfe im Vorlauf (rad/s)', v => v.waffe.schlag.nachdrehen)}
+      {reihe('Masse (kg)', v => v.masse)}
+      {reihe('Schwerpunkt ab Hand (m)', v => v.schwerpunkt)}
+      {reihe('Haltemoment (N·m)', v => v.moment)}
+      {reihe('Spitze ab Hand (m)', v => v.spitze)}
+      {reihe('Trägheit (kg·m²)', v => v.traegheit)}
+      {reihe('Kontaktbreite (µm)', v => v.breite)}
+    </tbody>
+  </table>;
+}
+
+function Werkstatt({ stufen, beutel, fehlt, onUmbau }: {
+  stufen: WaffenStufen; beutel: Record<string, number>; fehlt?: readonly string[]; onUmbau: (auftrag: Umbau) => void;
+}) {
+  const [art, setArt] = useState<typeof FAMILIEN[number]>('klinge');
+  const aktiv = useRef<HTMLButtonElement>(null);
+  const [wahl, setWahl] = useState<Umbau | undefined>(() =>
+    arbeiten(stufen, art).find(a => a.stufe > werkstueck(stufen, art).bezahlt));
+  const k = baukasten(), f = k.familien[art], jetzt = werkstueck(stufen, art);
+  const optionen = arbeiten(stufen, art);
+  const angebot = optionen.find(a => a.name === wahl?.name && a.waffe === wahl.waffe);
+  const kann = angebot && bezahlbar(angebot, beutel);
+  const taste = (aktiv: boolean) => ({ ...AKTION, color: aktiv ? GOLD : TEXT, borderColor: aktiv ? GOLD : LINIE });
+  const titel = (['kopf', 'schaft'] as const).map(ort => f[ort].find(t => t.id === jetzt[ort])!.name).join(' · ');
+  return <section aria-label="Waffen umbauen" style={{ color: TEXT, fontSize: 13, marginBottom: 16 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      {FAMILIEN.filter(w => !fehlt?.includes(w)).map(w =>
+        <button type="button" key={w} ref={art === w ? aktiv : undefined} aria-pressed={art === w} style={taste(art === w)}
+          onClick={() => { setWahl(undefined); setArt(w); }}>{WAFFENNAME[w]}</button>)}
+    </div>
+    <p role="status">{titel}<br />Stufe {jetzt.aktiv} · {k.werkstatt.stufen[jetzt.aktiv].name}</p>
+    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+      {optionen.map(a => <button key={a.name} type="button" aria-pressed={a === angebot} style={taste(a === angebot)}
+        onClick={() => setWahl(a)}>{a.name}</button>)}
+    </div>
+    {angebot && <div aria-live="polite">
+      <p>{angebot.text}</p>
+      <Vorschau vorher={fuehrung(art, jetzt)} nachher={fuehrung(art, angebot.danach)} />
+      <p>{Object.entries(angebot.preis).map(([id, n]) =>
+        `${GEGENSTAENDE.get(id)?.name ?? id} ×${n} (Beutel ${beutel[id] ?? 0})`).join(' · ') || 'Kein Material nötig'}</p>
+      <button type="button" style={taste(!!kann)} disabled={!kann}
+        onClick={() => { aktiv.current?.focus(); onUmbau(angebot); setWahl(undefined); }}>{kann ? 'Umbauen' : 'Material fehlt'} · {angebot.name}</button>
+    </div>}
+    <p style={{ color: NEBENTEXT }}>{k.werkstatt.fundhinweis}</p>
+  </section>;
 }

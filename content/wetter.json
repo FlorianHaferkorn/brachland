@@ -1,0 +1,36 @@
+{
+  "saat": 1, "startAbschnitt": -10,
+  "abschnittH": 6,
+  "wechselH": 2,
+  "bezugM": 500,
+  "abnahmeKProKm": 6.5,
+  "tageshubK": 3,
+  "maximumUhr": 15,
+  "streuungGrad": 45,
+  "boeS": 19,
+  "lagen": {
+    "trocken":    { "gewicht": 48,  "regenMmH": 0,    "windMs": 2.4, "ausGrad": 260, "boe": 0.3, "feuchte": 0.57, "gradC": 15 },
+    "bedeckt":    { "gewicht": 30,  "regenMmH": 0,    "windMs": 3.2, "ausGrad": 270, "boe": 0.3, "feuchte": 0.76, "gradC": 12 },
+    "nieselregen":{ "gewicht": 6,   "regenMmH": 0.22, "windMs": 2.5, "ausGrad": 290, "boe": 0.2, "feuchte": 0.94, "gradC": 11 },
+    "landregen":  { "gewicht": 4,   "regenMmH": 1.9,  "windMs": 4,   "ausGrad": 300, "boe": 0.3, "feuchte": 0.96, "gradC": 10 },
+    "gewitter":   { "gewicht": 0.5, "regenMmH": 10,   "windMs": 7,   "ausGrad": 240, "boe": 0.8, "feuchte": 0.93, "gradC": 13 },
+    "nebel":      { "gewicht": 8,   "regenMmH": 0,    "windMs": 0.6, "ausGrad": 90,  "boe": 0.2, "feuchte": 1,    "gradC": 9 },
+    "foehn":      { "gewicht": 3.5, "regenMmH": 0,    "windMs": 8,   "ausGrad": 180, "boe": 0.5, "feuchte": 0.35, "gradC": 19 }
+  },
+  "wasser": { "bodenH": 4, "filmMm": 2, "abfluss": 0.3, "laufzeitH": 1.5, "bachH": 6, "pegelMJeMm": 0.014 },
+  "tritt": { "trocken": 0.85, "nass": 0.59, "schlamm": 0.43, "tempoNass": 0.94, "tempoSchlamm": 0.81, "matschAb": 0.35 },
+  "schleichen": { "geruchVerlust": 0.32, "hoerenVerlust": 0.38, "vollwindMs": 3 },
+  "stoff": { "flaecheM2": 0.24, "bezugKg": 0.1, "grundKg": 0.8, "grundTrockenS": 260, "kuehlC": 14, "spanneK": 12, "verlust": 0.18 },
+  "elemente": { "regenVollMmH": 5, "brandVerlust": 0.3, "zunderVerlust": 0.5, "stromBonus": 0.05, "stromBodenM": 0.25, "stromZuege": ["lichtbogen","kriechstrom"], "pollenSinkenMs": 0.03 },
+  "schutz": {
+    "abMmH": 1, "lehrwegM": 60, "stammAbstandM": 1.4,
+    "dach": {
+      "dorf-bursche": "kante", "hof-tremmel": "silo", "werk-schichtbuch": "tor",
+      "dorf-magd": "schuppen", "dorf-alte": "tresen", "dorf-wirt": "tuer",
+      "dorf-foerster": "haus", "dorf-schmied": "werkstatt", "torfhuette-stecherin": "huette",
+      "steinbruch-wart": "huette", "filzenkontor-schreiberin": "kontor",
+      "werkstor-pfoertnerin": "tor", "kieswerk-kranfuehrerin": "halde"
+    }
+  },
+  "quelle": "D1596–D1600. Regionaler Bezug DWD Climate Data Center, vieljährige Mittel 1991–2020, Niederschlag und Niederschlagstage, Alpenvorland um Rosenheim. Keine Stationswerte übernommen oder offline nachgeprüft. Alle Gewichte und Wetterwerte sind Setzungen für einen Frühherbsttag am Alpenrand, ebenso Speicher, Schutzorte, Reibwerte und Spielwirkungen. Saat wie szenenprops.ts, Temperaturgradient ICAO-Standardatmosphäre, Tag nach D178. Kalibrierung und Grenzen in docs/PHYSIK.md."
+}

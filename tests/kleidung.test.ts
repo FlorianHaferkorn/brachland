@@ -59,3 +59,16 @@ test('Im Kampf: die Weste spart Schaden und macht niemanden unverwundbar, beim T
     assert(mit < ohne && mit > ohne * 0.7, `${reinigt ? 'Reinigen' : 'Töten'}: ${mit.toFixed(1)} statt ${ohne.toFixed(1)}`);
   }
 });
+
+test('Ohne Ausrüstungsprobe bleiben Bestand, Waffenerwerb, Schleichen und Tausch unverändert', async () => {
+  const { ladeSpielinhalte } = await import('../tools/spielwelt.js');
+  const { GEGENSTAENDE } = await ladeSpielinhalte();
+  assert(!GEGENSTAENDE.has('stalljanker') && !GEGENSTAENDE.has('paddeljacke'));
+  assert(!(await import('../src/spiel/kleidung.js')).KLEIDUNG_AN);
+  assert(!(await import('../src/spiel/fundwaffen.js')).FUNDWAFFEN_AN);
+  assert(!(await import('../src/spiel/funde.js')).FUNDE_AN);
+  assert(!(await import('../src/spiel/schleichen.js')).SCHLEICHEN_AN);
+  assert(!(await import('../src/spiel/tausch.js')).TAUSCH_AN);
+  assert.deepEqual(kleidungswerte({ beutel: { stalljanker: 1 }, kleidung: 'stalljanker' }, GEGENSTAENDE), OHNE_KLEIDUNG);
+  assert.equal(kleidungswerte({ beutel: { [WESTE]: 1 }, kleidung: WESTE }, GEGENSTAENDE).stoff, undefined);
+});

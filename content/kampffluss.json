@@ -1,0 +1,7 @@
+{
+  "herkunft": "D1594, Setzungen. Gleitreibungszahl auf ebenem Grund ohne Einheit. Seitliche Hiebe laufen schräg nach vorn, von oben abwärts gegen den Boden, Winkel in Grad gegen die Vorwärtsrichtung. Gegnerwaffen nach den Familien für den Ton in Kampfplatz. Massen und Antrieb aus gewicht.json und waffenteile.json.",
+  "reibung": 0.45,
+  "seitlichGrad": 45,
+  "abwaertsGrad": 60,
+  "gegnerwaffen": { "wegelagerer": "klinge", "speermann": "speer", "axtmann": "axt" }
+}

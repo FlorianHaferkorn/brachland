@@ -19,17 +19,18 @@ import BELEGUNG_ROH from '../../content/belegung.json';
 import { Belegung as BelegungSchema, EINGABE_KONTEXTE } from '../data/schema.js';
 import { SCHLEICHEN_AN } from '../spiel/schleichen.js';
 import { CONTROLLER } from './controller.js';
-import { schalterAn } from '../spiel/region.js';
+import { GERAETEPROBE, schalterAn } from '../spiel/region.js';
 
 const belegung = BelegungSchema.parse(BELEGUNG_ROH);
 export const BELEGUNG_DATEN = {
   ...belegung,
   aktionen: belegung.aktionen
-    .filter(a => (a.id !== 'ducken' || SCHLEICHEN_AN)
+    .filter(a => (GERAETEPROBE || !a.id.startsWith('gurt_'))
+      && (a.id !== 'ducken' || SCHLEICHEN_AN)
       && (a.id !== 'reiten' || (CONTROLLER && schalterAn('reitprobe'))))
     .map(a => {
+      if (a.id === 'geraet' && GERAETEPROBE) return { ...a, verdrahtet: true };
       if (!CONTROLLER) return a;
-      if (a.id === 'geraet' && schalterAn('geraete')) return { ...a, verdrahtet: true };
       return a.controller ? { ...a, pad: [...a.pad, ...a.controller] } : a;
     }),
 };

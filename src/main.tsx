@@ -19,7 +19,7 @@ import { FERNRING_AN, FLUT_AN, MILBINGERFERN_AN } from './world/echt.js';
 import { RegionsSzene, ORT_AB, REGENT_AB, TAGESZEITEN, QUALITAET_STANDARD,
          type Messwerte, type Qualitaet, type Naehe } from './scenes/RegionsSzene.js';
 import { WEITE_WEIT } from './scenes/sichtweiten.js';
-import { Witterung } from './ui/Witterung.js';
+import { Wetterzeile, Witterung } from './ui/Witterung.js';
 import { Spielerwerte } from './ui/Spielerwerte.js';
 import './ui/Spielerwerte.css';
 import { SchlankeAnzeige } from './ui/SchlankeAnzeige.js';
@@ -86,16 +86,17 @@ import type { KaempferBild } from './ui/Kampfbuehne.js';
 import { kpVorPhase, type Kaempfer, type Team } from './engine/battle.js';
 import { HeldEditor } from './ui/HeldEditor.js';
 import { GALERIE, galerieAuto } from './kampf/Kampfplatz.js';
-import { bezahle, KEINE_STUFEN, waehleAngebot } from './spiel/schmiede.js';
+import { kampfbau, schmiedeUm, type Umbau } from './spiel/waffenbau.js';
+import { bezahle, fasseKern, fassungBei, KEINE_STUFEN, waehleAngebot, WASSERFUNKE } from './spiel/schmiede.js';
 import { BUENDEL_AN, falle, hebeAuf, naechstesBuendel, vomTraeger } from './spiel/buendel.js';
-import { FUNDE_AN, nimmFunde } from './spiel/funde.js';
+import { FUNDE_AN, kleiderfunde, nimmFunde } from './spiel/funde.js';
 import { fehlendeWaffen, FUNDWAFFEN_AN, nimmWaffen, uebergabe, waffeInDerNaehe } from './spiel/fundwaffen.js';
 import { dauerzehrung, freieEinsicht, griffwerte, kampftechnik, kann, lernbar, lerne, TECHNIKEN_AN } from './spiel/techniken.js';
 import { benutzeNaehe } from './ui/benutzeNaehe.js';
 import { benutzeTechniken } from './ui/benutzeTechniken.js';
 import REINIGEN_ROH from '../content/reinigen.json';
 import { ruhelohn, tausche, tauscheBei, TAUSCH_AN } from './spiel/tausch.js';
-import { getragen, istTragbar, kleidungswerte, KLEIDUNG_AN, OHNE_KLEIDUNG, ziehe } from './spiel/kleidung.js';
+import { getragen, istTragbar, kleiderlast, Kleidernaesse, kleidungswerte, KLEIDUNG_AN, OHNE_KLEIDUNG, ziehe } from './spiel/kleidung.js';
 import { koche, sudeBei, vitalwerte } from './spiel/dauersude.js';
 import { SAMMELSTELLEN, passtNoch, pfluecke, stellenIn } from './spiel/kraeuter.js';
 import { benutzeKraeuter } from './ui/benutzeKraeuter.js';
@@ -122,11 +123,14 @@ import { benutzeBildrate } from './spiel/bildrate.js';
 import { lokaleVorkommenVermerke, vorkommenSaatId } from './world/vorkommen-id.js';
 import { ergaenzeOentalProben } from './spiel/oental-probenstand.js';
 import { baueLernbogen } from './spiel/lernbogen.js';
-import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
+import { WETTER, type Lehrwege } from './spiel/wetter.js';
+import lernwerte from '../content/strecken/weg-nach-brannburg/lernbogen.json';
+import { WEG, istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
 import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { inReichweite, wehrhinweis, wehrsieg } from './spiel/wehrsieg.js';
-import { AKTIVE_REGION, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
+import { neuerGurt } from './kampf/geraeteeinsatz.js';
+import { GERAETEPROBE, AKTIVE_REGION, AUSRUESTUNG_AN, WETTER_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -242,7 +246,11 @@ function mutationVon(v: Vorkommen): number {
  * zeigt den Wechsel. Messwerkzeug wie `absetzen`; ohne Angabe beginnt er mit vollen KP.
  */
 const REGENT_PHASE = Number(new URLSearchParams(location.search).get('regent')) || 0;
-/** D906: Kleidung tauscht nur, wer sie auch tragen kann (`?kleidung=1`), und nur Stücke mit Wirkung. */
+/** D1577: Fundstücke der Probe ergänzen die regulären Funde. */
+const FUNDLISTE = AUSRUESTUNG_AN ? [...FRAGMENTE.values(), ...kleiderfunde(FRAGMENTE, GEGENSTAENDE.values())]
+  : WAFFENBAU_AN && !FUNDE_AN ? [...FRAGMENTE.values()].filter(f => f.fund && GEGENSTAENDE.get(f.fund.gegenstand)?.wirkung.art === 'material')
+  : undefined;
+/** D906: Kleidung tauscht nur, wer sie auch tragen kann. */
 const istOhneWirkung = (g: string) => GEGENSTAENDE.get(g)?.wirkung.art === 'zeug' && !(KLEIDUNG_AN && istTragbar(g, GEGENSTAENDE));
 const LERNSTICK: Record<string, string> = {
   links: 'LS ←', rechts: 'LS →', vor: 'LS ↑', zurueck: 'LS ↓',
@@ -325,8 +333,8 @@ interface Umweltniederlage {
   ersatztext: string;
 }
 
-/** D898: Verhärtete an festen Plätzen, nur mit `?verhaertete=1`. */
-const VERHAERTETE = schalterAn('verhaertete') ? verhaerteteIn(AKTIVE_REGION) : [];
+/** D898: Verhärtete an festen Plätzen. Ihre Härtlinge bezahlen die dritte Stufe (D1577). */
+const VERHAERTETE = (WAFFENBAU_AN || AUSRUESTUNG_AN || schalterAn('verhaertete')) ? verhaerteteIn(AKTIVE_REGION) : [];
 
 /** D905: Regenten im Echtzeitkampf, ohne Tierteam. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf. */
 const REGENTEN_ECHTZEIT = vorgabeAn('regenten');
@@ -835,7 +843,7 @@ function App() {
       setLehrblick(anfang && s.position[0] === anfang[0] && s.position[1] === anfang[1] ? beginn?.blick : undefined);
       tauchluft.current = neueTauchluft(s.tauchluft);
       lebensvorrat.current = ausStand(s.leben);
-      if (BEWOHNER_AN && !MESSADRESSE) setTageszeit(stelleUhr(s));
+      if ((BEWOHNER_AN || WETTER_AN) && !MESSADRESSE) setTageszeit(stelleUhr(s));
       setStand(s);
       // D175: Figur aus dem Stand; bei Messadressen die Vorgabe, damit kein Editor den Lauf anhält.
       if (s.held) setzeHeldWahl(s.held);
@@ -1009,10 +1017,10 @@ function App() {
     || !!reiseanfrage || !!regentenwahl || reist || !!aufwachziel;
   useEffect(() => {
     if (!tageslauf || menuepause) return;
-    if (BEWOHNER_AN) UHR.schritt(0, performance.now());
+    if (BEWOHNER_AN || WETTER_AN) UHR.schritt(0, performance.now());
     const id = setInterval(() => {
-      if (SONNENSTAND_AN && !BEWOHNER_AN && tageszeitRef.current + 2 / TAG_SEKUNDEN >= 1) lichttag.current++;
-      if (!BEWOHNER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
+      if (SONNENSTAND_AN && !BEWOHNER_AN && !WETTER_AN && tageszeitRef.current + 2 / TAG_SEKUNDEN >= 1) lichttag.current++;
+      if (!BEWOHNER_AN && !WETTER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
       // D864: Dieselbe Uhr für Licht und Bewohner, gespeichert im Stand.
       UHR.schritt(2, performance.now());
       setTageszeit(UHR.tageszeit);
@@ -1443,7 +1451,7 @@ function App() {
   useEffect(() => { ausdauer.current = { ...ausdauer.current, dauerzehrung: zehrung }; }, [zehrung, weltKampf]);
   // D915: Was bei der Stelle liegt, kommt in den Beutel, sobald der Text weggelegt ist.
   useEffect(() => {
-    const s = FUNDE_AN && !MESSADRESSE && !fragment ? standRef.current : null, fund = s && nimmFunde(s, FRAGMENTE.values(), GEGENSTAENDE);
+    const s = (FUNDE_AN || WAFFENBAU_AN) && !MESSADRESSE && !fragment ? standRef.current : null, fund = s && nimmFunde(s, FUNDLISTE ?? FRAGMENTE.values(), GEGENSTAENDE);
     if (!fund) return;
     standRef.current = { ...s!, ...fund.stand };
     sichere(fund.stand, teamRef.current);
@@ -1458,20 +1466,40 @@ function App() {
     setQuittung({ text: `Es trug Ihr Bündel: ${mengentext(fund.genommen) || 'kein Platz, es liegt am Boden'}` });
   }, [begegnungen, draussen, sichere]);
 
+  const umbau = useCallback((auftrag: Umbau) => {
+    const st = standRef.current;
+    if (!WAFFENBAU_AN || !st || !ortVon(ortOffen)?.schmied || rastSchreibt.current
+      || !seitennavigation.darfSchreibauftragAnnehmen()) return;
+    const fehlt = FUNDWAFFEN_AN && !MESSADRESSE ? fehlendeWaffen(st) : [];
+    const neu = schmiedeUm(st.waffenStufen, st.beutel, auftrag.waffe, auftrag.danach, fehlt);
+    if (!neu) return;
+    standRef.current = { ...st, ...neu };
+    sichere(neu, teamRef.current);
+  }, [ortOffen, ortVon, sichere]);
   /** Schmiede (D177): Beute aus dem Beutel gegen die nächste Waffenstufe. */
   const schmiede = useCallback((waffe: 'klinge' | 'axt' | 'speer') => {
     const st = standRef.current;
-    if (!st) return;
+    if (!st || (AUSRUESTUNG_AN && (rastSchreibt.current || fehlendeWaffen(st).includes(waffe)))) return;
     const stufen = st.waffenStufen ?? KEINE_STUFEN;
     const a = waehleAngebot(waffe, stufen[waffe] ?? 0, st.beutel);
     if (!a) return;
-    sichere({ beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } }, teamRef.current);
+    const neu = { beutel: bezahle(a, st.beutel), waffenStufen: { ...stufen, [waffe]: a.stufe } };
+    if (AUSRUESTUNG_AN) standRef.current = { ...st, ...neu };
+    sichere(neu, teamRef.current);
     setHinweis(`${a.name} — sie trifft jetzt härter.`);
   }, [sichere]);
   /** Tausch bei den Bewohnern (D899, `?tausch=1`). */
   const beiTausch = useCallback((id: string) => {
-    const neu = standRef.current && ((TECHNIKEN_AN ? lerne(id, standRef.current, EINSICHTQUELLEN) : null) ?? (TAUSCH_AN ? tausche(id, standRef.current, istOhneWirkung) : null) ?? (FLASCHE_AN ? baueAus(id, standRef.current) ?? koche(id, standRef.current) : null));
-    if (neu) sichere(neu, teamRef.current);
+    if (AUSRUESTUNG_AN && rastSchreibt.current) return;
+    const s = standRef.current;
+    if (!s) return;
+    const neu = (AUSRUESTUNG_AN ? fasseKern(id, s) : null)
+      ?? (TECHNIKEN_AN ? lerne(id, s, EINSICHTQUELLEN) : null)
+      ?? (TAUSCH_AN ? tausche(id, s, istOhneWirkung) : null)
+      ?? (FLASCHE_AN ? baueAus(id, s) ?? koche(id, s) : null);
+    if (!neu) return;
+    if (AUSRUESTUNG_AN) standRef.current = { ...s, ...neu };
+    sichere(neu, teamRef.current);
   }, [sichere]);
   /**
    * Ort aufmachen — und ihn dabei als besucht vermerken.
@@ -1573,9 +1601,14 @@ function App() {
   // D912: Als Text gemerkt, damit nicht jeder neue Beutel die Figur neu aufsetzt.
   const fehltText = FUNDWAFFEN_AN && !MESSADRESSE && stand ? fehlendeWaffen(stand).join() : '';
   const fehlt = useMemo(() => fehltText.split(',').filter(Boolean), [fehltText]);
-  const kampfWaffenStufen = useMemo(() => WAFFENSTUFE_PROBE ?? (stand?.waffenStufen && {
-    ...stand.waffenStufen, funke: undefined, ...(fehlt.length ? { fehlt } : {}),
-  }), [stand?.waffenStufen, fehlt]);
+  const kampfWaffenStufen = useMemo(() => {
+    if (WAFFENSTUFE_PROBE) return WAFFENBAU_AN ? kampfbau(WAFFENSTUFE_PROBE) : WAFFENSTUFE_PROBE;
+    const stufen = stand?.waffenStufen;
+    return stufen && {
+      ...(WAFFENBAU_AN ? kampfbau(stufen) : stufen),
+      funke: AUSRUESTUNG_AN ? stufen.funke : undefined, ...(fehlt.length ? { fehlt } : {}),
+    };
+  }, [stand?.waffenStufen, fehlt]);
   const nordhang = useMemo(() => nordhangMolche(stand), [stand]);
   const beginneKampf = useCallback((v: Vorkommen, x: number, z: number) => {
     if (menueSchalter.aktiv() || kampfLaeuftRef.current || weltKampfRef.current || ausstehendeUmweltniederlage.current
@@ -1753,7 +1786,7 @@ function App() {
           standRef.current = { ...erholt, ...bestaetigt };
         }
         setStand(alt => alt && { ...uebernimmRastErholung(alt, vorher, geschrieben), ...bestaetigt });
-        if (BEWOHNER_AN) setTageszeit(schlafe());
+        if (BEWOHNER_AN || WETTER_AN) setTageszeit(schlafe());
         setRastmeldung({ ort: ort.id, stand: geschrieben });
       },
     }).finally(() => { rastSchreibt.current = false; });
@@ -1925,6 +1958,20 @@ function App() {
       ? fahlmoosMolchhinweis(stand, weltKampf.wild.id) : undefined, [stand, weltKampf]);
   const imKampf = begegnung !== null || regentKampf !== null;
 
+  const lehrwege = useMemo<Lehrwege>(() => {
+    if (!WETTER_AN || !welt || AKTIVE_REGION !== WEG.region) return [];
+    const weg = WEG.stationen.map(s => nachMetern(s.ort, welt.bbox));
+    const weiher = lernwerte.weiher;
+    const abzweig = WEG.stationen.findIndex(s => s.id === weiher.station);
+    return lernbogen && abzweig >= 0 ? [weg, [weg[abzweig], ...weiher.zugang, weiher.ufer, weiher.wende]] : [weg];
+  }, [welt, lernbogen]);
+  const fest = !!(regentKampf || weltKampf?.regent || (weltKampf && lernbogen?.nachId.has(weltKampf.id)));
+  const lehrzeit = WETTER_AN && (!!lernbogen || !stand?.orte.includes(WEG.ankunft.bewohner));
+  const wettertag = WETTER_AN ? Math.floor(UHR.stand) : 0;
+  useLayoutEffect(() => {
+    if (WETTER_AN && welt) WETTER.stelle(wettertag + tageszeit, welt.hoeheMin, lehrzeit ? lehrwege : [], fest);
+  }, [wettertag, tageszeit, welt, lehrzeit, lehrwege, fest]);
+
   // D822: Tastatur und Pad haben keinen Klick auf die Meldung. Wer das Feldbuch öffnet, hat sie gesehen.
   useEffect(() => { if (menueOffen) setHinweis(null); }, [menueOffen]);
 
@@ -1982,6 +2029,19 @@ function App() {
     standRef.current = { ...s, ...schluck.stand };
     sichere(schluck.stand, teamRef.current);
   };
+  // Die Probe liefert je eine eingesetzte Füllung. Nachschub, Köder und
+  // Schlingen stammen in der Welt aus dem echten Beutel, in der Übung nie.
+  const gurt = useMemo(() => !GERAETEPROBE ? undefined : neuerGurt(KAMPFPLATZ ? undefined : {
+    anzahl: id => standRef.current?.beutel[id] ?? 0,
+    nimm: id => {
+      const s = standRef.current;
+      if (!s || rastSchreibt.current || !sichereRef.current || !(s.beutel[id] > 0)) return false;
+      const beutel = { ...s.beutel, [id]: s.beutel[id] - 1 };
+      standRef.current = { ...s, beutel };
+      sichereRef.current({ beutel }, teamRef.current);
+      return true;
+    },
+  }), []);
   const flaschenkraut = stand ? krautwirkung(beigabenIn(stand)) : null;
   const imFlaschenkampf = FLASCHE_AN && stand && weltKampf ? flascheninhalt(stand) : undefined;
   const kampfFlasche = imFlaschenkampf && {
@@ -2104,6 +2164,8 @@ function App() {
     standRef.current = { ...s, ...neu };
     sichere(neu, teamRef.current);
   };
+  // Die Welt führt das Wasser je Stück, das geöffnete Feldbuch liest den ruhenden Stand.
+  const kleidernaesse = useMemo(() => AUSRUESTUNG_AN || WETTER_AN ? new Kleidernaesse() : undefined, []);
   const getrageneWerte = KLEIDUNG_AN && stand ? kleidungswerte(stand, GEGENSTAENDE) : undefined, kraut = kraeuter.wirkt;
   const vital = FLASCHE_AN && stand?.gebraut ? vitalwerte(stand) : undefined, mehrLeben = vital?.leben ?? 0, mehrAusdauer = vital?.ausdauer ?? 0;
   useEffect(() => { ausdauer.current = { ...ausdauer.current, max: AUSDAUER_MAX + mehrAusdauer }; }, [mehrAusdauer]);
@@ -2111,8 +2173,8 @@ function App() {
   const technik = useMemo(() => TECHNIKEN_AN && stand ? kampftechnik(stand) : undefined, [stand?.gelernt]);
   const kampfwerte = useMemo(() => {
     const k = getrageneWerte ?? (kraut || mehrLeben || markenwerte || technik ? OHNE_KLEIDUNG : undefined);
-    return k && { schaden: k.schaden, erholung: k.erholung * (kraut?.erholung ?? 1), griff: k.griff + (kraut?.griff ?? 0), leben: mehrLeben, marke: markenwerte, technik };
-  }, [technik, markenwerte, mehrLeben, getrageneWerte?.schaden, getrageneWerte?.erholung, getrageneWerte?.griff, kraut]);
+    return k && { ...k, erholung: k.erholung * (kraut?.erholung ?? 1), griff: k.griff + (kraut?.griff ?? 0), leben: mehrLeben, marke: markenwerte, technik };
+  }, [technik, markenwerte, mehrLeben, getrageneWerte?.schaden, getrageneWerte?.erholung, getrageneWerte?.griff, getrageneWerte?.stoff, kraut]);
   const kleintierangebot = !buendelangebot && kleintier.anzeige.lage !== 'fern' && ortHudFrei && !ortOffen && !ortAngebot && !regentNah && !eimer.angebot;
   const reiseangebot = sichtbaresReiseangebot(uebergang, hinweis,
     !ortHudFrei || !!ortOffen || !!ortAngebot || regentNah || regentenvorbereitung || (diagnose && schalterOffen));
@@ -2257,8 +2319,10 @@ function App() {
         </div>
       )}
       <RegionsSzene
-        kalendertag={SONNENSTAND_AN ? (BEWOHNER_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
-        lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE) : 0}
+        kalendertag={SONNENSTAND_AN ? (BEWOHNER_AN || WETTER_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
+        kleidernaesse={kleidernaesse}
+        lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE)
+          : AUSRUESTUNG_AN || WETTER_AN ? kleiderlast(stand.beutel, GEGENSTAENDE) : 0}
         talwandelBestaetigt={stand.talwandel === true}
         welt={welt} tageszeit={tageszeit} onMessung={diagnose ? messquelle.melde : undefined}
         lagerstellen={lagerstellenOffen}
@@ -2309,7 +2373,7 @@ function App() {
         kampfRueckzug={weltKampf?.regent ? meldung => regentenkampfVorbei(weltKampf, meldung) : weltKampf?.wild && weltKampf.aufstellung.length === 1
           ? meldung => kampfVorbei(weltKampf, meldung) : undefined}
         kampfMarke={kampfMarke}
-        kampfFlasche={kampfFlasche}
+        gurt={gurt} kampfFlasche={kampfFlasche}
         kleidung={kampfwerte}
         kampfNacht={weltKampf?.nacht}
         kampfRichtung={stand.richtungskampf !== false}
@@ -2389,6 +2453,7 @@ function App() {
             </div>
           </div>}
 
+          {WETTER_AN && !menuepause && !gleitet && !rastmeldung && !weltKampf && !KAMPFPLATZ && <Wetterzeile />}
           <Witterung naehe={naehe} spur={TECHNIKEN_AN || BUENDEL_AN || FUNDWAFFEN_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
           {!menuepause && SCHLANK && <SchlankeAnzeige weltleben={weltleben} ausdauer={ausdauer} kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
@@ -2539,7 +2604,7 @@ function App() {
                   () => molchweg(REVIERWELT, REVIERREGELN, stand))}
               beutel={stand.beutel}
               kraut={FLASCHE_AN ? { lage: id => krautwirkung(id) ? beigabelage(id, stand) : null, wirkung: id => krautwirkung(id)?.text, gib: gibKraut } : undefined}
-              kleidung={KLEIDUNG_AN ? { getragen: getragen(stand, GEGENSTAENDE), tragbar: id => istTragbar(id, GEGENSTAENDE), ziehe: zieheAn } : undefined}
+              kleidung={KLEIDUNG_AN ? { naesse: kleidernaesse, getragen: getragen(stand, GEGENSTAENDE), tragbar: id => istTragbar(id, GEGENSTAENDE), ziehe: zieheAn } : undefined}
               heilmittel={FLASCHE_AN && !gleitet && tauchlage.current === 'land' ? { leben: lebensvorrat.current, nimm: nimmHeilmittel } : undefined}
               fragmente={stand.fragmente}
               besuchteOrte={stand.orte}
@@ -2618,7 +2683,7 @@ function App() {
               ref={ortdialog}
               ort={innenOrt}
               erstsatz={(STUECK && stueckstimme(STUECK, stand, innenOrt.id, UHR.stand)) ?? torfstadelWandel(innenOrt.id, stand, REVIERWELT, REVIERREGELN)?.ortstext
-                ?? fahlmoosRueckmeldungAmOrt(innenOrt.id, stand) ?? fahlmoosHeilhinweis(innenOrt.id, stand) ?? erstsatz}
+                ?? fahlmoosRueckmeldungAmOrt(innenOrt.id, stand) ?? fahlmoosHeilhinweis(innenOrt.id, stand) ?? (AUSRUESTUNG_AN && innenOrt.id === WASSERFUNKE.bei ? WASSERFUNKE.erstsatz : erstsatz)}
               innen={drinnen}
               auftraege={beiGeber(AUFTRAEGE, ortOffen, stand.auftraege, auftragstaten)}
               onRasten={raste}
@@ -2628,8 +2693,13 @@ function App() {
               onAbholen={holeAuftrag}
               beutel={TECHNIKEN_AN ? { ...stand.beutel, einsicht: freieEinsicht(stand, EINSICHTQUELLEN) } : stand.beutel}
               waffenStufen={stand.waffenStufen ?? KEINE_STUFEN} fehlt={fehlt}
-              onSchmiede={schmiede}
-              tausche={[...(TECHNIKEN_AN && innenOrt.art === 'zuflucht' ? lernbar(stand, EINSICHTQUELLEN) : []), ...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []), ...(FLASCHE_AN ? [...ausbauBei(innenOrt.id, stand), ...sudeBei(innenOrt.id, stand)] : [])]}
+              onSchmiede={WAFFENBAU_AN ? undefined : schmiede} onUmbau={WAFFENBAU_AN ? umbau : undefined}
+              tausche={[
+                ...(AUSRUESTUNG_AN ? fassungBei(innenOrt.id, stand) : []),
+                ...(TECHNIKEN_AN && innenOrt.art === 'zuflucht' ? lernbar(stand, EINSICHTQUELLEN) : []),
+                ...(TAUSCH_AN ? tauscheBei(innenOrt.id, stand, istOhneWirkung) : []),
+                ...(FLASCHE_AN ? [...ausbauBei(innenOrt.id, stand), ...sudeBei(innenOrt.id, stand)] : []),
+              ]}
               onTausch={beiTausch}
               abends={bewohnerAbends}
               kopfgeld={ortOffen === 'dorf-wirt' ? lager.map(l => {

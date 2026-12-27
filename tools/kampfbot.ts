@@ -233,7 +233,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   ruesteAus(s, waffe);
   s.schadenFaktor = schadenFaktor;
   if (opt.technik) s.technik = opt.technik;
-  if (element) { s.element = element; s.ladung = 0; }
+  if (element) { s.element = element; s.ladung = 0; s.funkeLadezeit = opt.kleidung?.funkeLadezeit; }
   const alle = aufstellung.map((werte, i) => {
     const winkel = (z.r() - 0.5) * 1.2 + (i ? 0.9 : 0);
     const k = vollstaendig(neuerKaempfer(`g${i}`, werte, -Math.sin(winkel) * (8 + 2 * i), -Math.cos(winkel) * (8 + 2 * i), 0));

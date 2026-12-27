@@ -5,6 +5,17 @@
     "art": "zeug",
     "werte": {
       "verwundbarImGriff": -0.15
+    },
+    "stoff": {
+      "schritt": 0.94,
+      "rascheln": 1.45,
+      "geruch": 1,
+      "kaelte": 1,
+      "wasserKg": 0.18,
+      "saugenS": 12,
+      "trocknenS": 65,
+      "quelle": "Setzung D1578, Trockenmasse D398",
+      "fundort": "erstes-haus"
     }
   },
   "imKampf": false,

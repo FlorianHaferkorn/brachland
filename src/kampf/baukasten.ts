@@ -18,7 +18,7 @@
  *   Vorlauf × T;  Erholung × T (Stoss: × Dreh-T);  Nachdrehen × Wendigkeit / Dreh-T;  Reichweite + Δ Spitze
  * Unberührt bleiben Aktivfenster, Bogenwinkel, Linie, Clip, Schritt — sie hängen an der Animation.
  *
- * Rein, ohne three.js und React. Das Spiel liest dieses Modul nicht.
+ * Rein, ohne three.js und React. D1582 nutzt Körper und Schlagumrechnung auch im Spiel, mit eigenen Faktoren.
  */
 import type { Waffenbaukasten, Waffenteil, WaffenDaten, WaffenSchlag } from '../data/schema.js';
 import type { Schlag, Waffe } from './echtzeit.js';
@@ -126,7 +126,10 @@ function schlag(s: WaffenSchlag, f: Faktoren, stoss: boolean): WaffenSchlag {
 export function leiteAb(k: Waffenbaukasten, grund: WaffenDaten, bau: Bau): WaffenDaten {
   const familie = grund.id as Familie;
   const f = faktoren(k, familie, bau);
-  const stoss = k.familien[familie].bewegung === 'stoss';
+  return mitFaktoren(grund, f, k.familien[familie].bewegung === 'stoss');
+}
+
+export function mitFaktoren(grund: WaffenDaten, f: Faktoren, stoss: boolean): WaffenDaten {
   return {
     ...grund,
     leicht: grund.leicht.map(s => schlag(s, f, stoss)),

@@ -123,20 +123,43 @@
     },
     {
       "id": "schlaegel",
-      "name": "Schlägel",
+      "name": "Schlägel vom Brecher",
       "status": "entwurf",
       "kapitel": 2,
       "art": "nah",
       "baukasten": "axt",
-      "gefuehl": "Stumpf und schwer: bricht die Haltung, nicht die Haut.",
-      "trennt": "Zweihändig, höchster Haltungsschaden, niedrigster Schaden; längster Vorlauf; standfest; kein Laufangriff.",
-      "reinigen": "Bringt ein Tier zum Taumeln, ohne es zu töten — der andere Weg des Heilers. Gegen Menschen endet der Kampf mit dem Haltungsbruch (D385).",
+      "gefuehl": "Zwei Hände am Glasfaserstiel. Die breite Kunststoffbahn gibt beim Aufprall nach.",
+      "trennt": "Der schwere Kopf trägt viel Impuls, die stumpfe Bahn schont die Haut. Kostet Kraft und braucht Zeit zum Ansetzen.",
+      "reinigen": "Der Schlag soll ein Tier zum Taumeln bringen. Auch ein stumpfer Schlag kann töten.",
       "anker": {
-        "masse": "2–3 kg",
-        "laenge": "0,8–0,9 m",
-        "quelle": "Steinbruch-Schlägel/Fäustel am langen Stiel; Vorschlaghammer real 3–5 kg — Überschlag, nicht belegt"
+        "masse": "2,80 kg",
+        "laenge": "0,84 m",
+        "quelle": "Waffen-Entwürfe v2, Schlägel und Haken. Leichter Schonhammer aus der Werkstatt am Brecher. Abmessungen, Dichten und Kontaktbeiwert sind Setzungen."
       },
-      "abweichung": "Ein Vorschlaghammer von 4–5 kg ist real zu träge für einen Kampf. Gemeint ist ein leichterer Schlägel (2–3 kg); benannt zugunsten des Spiels.",
+      "abweichung": "Für die Probe ersetzt der Axthieb die fehlende Bewegung. Die breite Bahn geht vereinfacht über den Kontaktbeiwert ein, weil der Kampf keine Verformung simuliert.",
+      "probe": {
+        "kopf": {
+          "id": "schonkopf",
+          "name": "Schlagkopf mit Wechselbacken",
+          "masse": 2,
+          "laenge": 0.04,
+          "schwerpunkt": -0.01,
+          "schneide": 0.7,
+          "brauchtPose": true,
+          "preis": {},
+          "anker": "Stahlkern 200 cm³ bei 7800 kg/m³ und zwei Polyamidbacken mit zusammen 400 cm³ bei 1100 kg/m³. Schwerpunkt 10 mm hinter dem Stielende. Überschlag.",
+          "text": "Mit den weißen Wechselbacken trieb der Wart die Lager ein. Die breite Fläche verteilt den Schlag."
+        },
+        "schaft": {
+          "id": "faserstiel",
+          "name": "Glasfaserstiel mit Warnring",
+          "masse": 0.8,
+          "laenge": 0.8,
+          "preis": {},
+          "anker": "Glasfaserverbund, mittlerer Materialquerschnitt 500 mm² auf 0,80 m bei 2000 kg/m³. Überschlag.",
+          "text": "Ein gelber Ring zeigt, wie weit der Stiel im Kopf steckt. Wandert der Ring, wird nachgekeilt."
+        }
+      },
       "clips": {
         "vorhanden": [
           "Axt_Stand",
@@ -155,20 +178,43 @@
     },
     {
       "id": "sapie",
-      "name": "Sapie",
+      "name": "Einreißhaken der Werkswehr",
       "status": "entwurf",
       "kapitel": 2,
       "art": "nah",
-      "baukasten": "speer",
-      "gefuehl": "Haken an der Stange: zieht heran, was ausweichen will.",
-      "trennt": "Stangenreichweite wie der Speer, aber Hieb mit Haken statt Stich: zieht das Ziel heran und aus der Haltung; langsam im Zurückholen.",
-      "reinigen": "Zieht ein wundes Tier in Griffweite — die einzige Waffe, die den Abstand für die Marke schliesst.",
+      "baukasten": "axt",
+      "gefuehl": "Ein Hieb über Kopf. Das lange Alurohr trägt die Klaue weit vor die Hand.",
+      "trennt": "Mehr Reichweite als die Axt, der lange Hebel bremst den Richtungswechsel. Geplant ist ein Zug nach dem Einhaken.",
+      "reinigen": "Der Zug soll ein wundes Tier in Griffweite bringen. Die Probe erfasst allein den Hieb.",
       "anker": {
-        "masse": "1,5–2,5 kg",
-        "laenge": "1,2–1,6 m",
-        "quelle": "Sapie/Sappel, Forstwerkzeug zum Ziehen und Wenden von Stämmen — Überschlag, nicht belegt"
+        "masse": "1,75 kg",
+        "laenge": "1,42 m",
+        "quelle": "Waffen-Entwürfe v2, Schlägel und Haken. Kurzer Einreißhaken für die Gänge des Werks. Abmessungen, Dichten und Kontaktbeiwert sind Setzungen."
       },
-      "abweichung": "Die Sapie ist ein Werkzeug, keine Waffe: schwer am Kopf, träge. Wir meinen sie so, wie sie ist — als langsames Zugwerkzeug, nicht als Hellebarde.",
+      "abweichung": "Die Axt liefert die Ersatzbewegung für den Schwung. Der Zug braucht eine eigene Bewegung und eine Regel für Halt, Gegenkraft und Bodenreibung.",
+      "probe": {
+        "kopf": {
+          "id": "reissklaue",
+          "name": "Reißklaue mit Tülle",
+          "masse": 0.78,
+          "laenge": 0.14,
+          "schwerpunkt": 0.03,
+          "schneide": 0.82,
+          "brauchtPose": true,
+          "preis": {},
+          "anker": "100 cm³ Stahl bei 7800 kg/m³. Die Tülle greift über das Rohr, der Schwerpunkt liegt 30 mm vor dem Rohrende. Überschlag.",
+          "text": "Unter dem Dorn sitzt ein breiter Zahn. Er griff hinter die Blechhaut der Lüftungsschächte. Nur die Innenseite ist angeschliffen."
+        },
+        "schaft": {
+          "id": "zugrohr",
+          "name": "Zugrohr der Werkswehr",
+          "masse": 0.97,
+          "laenge": 1.28,
+          "preis": {},
+          "anker": "Aluminiumrohr, mittlerer Materialquerschnitt 280 mm² auf 1,28 m bei 2700 kg/m³. Auf 0,01 kg gerundeter Überschlag.",
+          "text": "Rote Reflexstreifen am Rohr. In die geriffelte Griffzone hat jemand die Nummer des Löschzugs geschlagen."
+        }
+      },
       "clips": {
         "vorhanden": [
           "Speer_Stand",
@@ -181,7 +227,7 @@
         ]
       },
       "messung": "neue Wirkung „zieht heran“ in den Regeln (wie `wirft`), dann Kampfbot; Reinigen-Messung zwingend",
-      "erwerb": "Region 2 oder Hütte im Bannwald (Forst)",
+      "erwerb": "Geplant für den Geräteraum der Werkswehr in Region 2",
       "aufwand": "M"
     },
     {

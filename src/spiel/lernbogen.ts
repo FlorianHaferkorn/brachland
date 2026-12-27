@@ -1,7 +1,7 @@
 /** D1544–D1546, D1553–D1555: Vorübungen und sichtbare Streckentiere. Keine eigenen Kampfwerte. */
 import roh from '../../content/strecken/weg-nach-brannburg/lernbogen.json';
 import { LernbogenDaten, type Lektion } from '../data/schema.js';
-import { blickAuf, vorwaerts, winkelDiff, naechsterSchlag, GEGNER_KI, randAbstand, SPIELERIN, WAFFEN, type Kampfwelt, type Treffer } from '../kampf/echtzeit.js';
+import { blickAuf, vorwaerts, winkelDiff, naechsterSchlag, GEGNER_KI, randAbstand, SPIELERIN, gefuehrteWaffe, type Kampfwelt, type Treffer } from '../kampf/echtzeit.js';
 import { GEGNER_ARTEN, type GegnerArt } from '../kampf/gegnerregister.js';
 import { KREATUR_DER_ART } from '../kampf/kampfende.js';
 import type { Einzeltier } from '../world/vorkommen.js';
@@ -130,7 +130,7 @@ export function baueLernbogen(region: string, meter: Meter, suche?: string) {
 
   // Nur begonnene Aktionen quittieren. Die Haltungsprobe braucht einen echten, überlebten Bruch.
   function beobachte(w: Kampfwelt, treffer: readonly Treffer[]) {
-    const s = w.spielerin, g = w.gegner[0], waffe = WAFFEN[s.waffe ?? 'klinge'];
+    const s = w.spielerin, g = w.gegner[0], waffe = gefuehrteWaffe(s);
     if (g) {
       if (treffer.some(t => t.von === s.id && t.auf === g.id && t.gebrochen && !t.geblockt && !t.toedlich)) abwehr = true;
       if (treffer.some(t => t.auf === s.id && t.geblockt && !t.gebrochen && (s.ohneLinien || t.linie === 'unten'))) abgewehrt = true;
