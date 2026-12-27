@@ -22,6 +22,8 @@ import { laubumriss } from '../world/laubstreu.js';
  */
 import { lazy, useContext, Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { addEffect, Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
+import { OBERFLAECHE } from '../ui/oberflaeche.js';
+import { Spielbildspeicher } from '../ui/Spielbildspeicher.js';
 import { Aufbauablauf, SPIELPAUSE, useBildablauf, useSpielbild } from './spielbild.js';
 import { stelleUhrBeimAnhalten } from '../spieler/pausenuhr.js';
 import * as THREE from 'three';
@@ -69,7 +71,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { baueHoehenfeld, baueKachelraster, lodFuerAbstand, baueKachelGeometrie,
          hoeheAufFlaeche, spiegelAufFlaeche, aufsatzboden, type HoehenFeld, type Kachel } from '../world/lod.js';
 import { benutzeSteuerung, type Stoecke } from '../spieler/steuerung.js';
-import { aufStrecke, zumWirt, type Strecke } from '../bewohner/tageslauf.js';
+import { abendgang, abendwegNachWarten, aufStrecke, zumWirt, type Strecke } from '../bewohner/tageslauf.js';
 import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
 import { Gespraechsbild } from './Gespraechsbild.js';
 import { Gespraechskamera, GESPRAECHSNAH_AN } from './Gespraechskamera.js';
@@ -3142,6 +3144,20 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   const weg = useRef({ t: 0, richtung: 1, pause: 4 + ((blick * 7919) % 100) / 100 * 8, winkt: false, ruhig: false });
   const wurzelY = useRef<number | null>(null);
   const ausflugRef = useRef({ t: 0 });
+  const letzteWartezeit = useRef<typeof LAGE.wartezeit>(null);
+  useLayoutEffect(() => {
+    const zeit = LAGE.wartezeit, g = gruppe.current;
+    if (!zeit || zeit === letzteWartezeit.current || tag || !ausflug || !g?.parent) return;
+    letzteWartezeit.current = zeit;
+    const meter = abendwegNachWarten(zeit, ausflugRef.current.t - weg.current.t,
+      ausflug.meter.at(-1)!, MENSCH_TEMPO * EILE);
+    weg.current.t = Math.max(0, -meter);
+    ausflugRef.current.t = Math.max(0, meter);
+    const heim = g.parent.getWorldPosition(new THREE.Vector3());
+    const p = aufStrecke(ausflug, ausflugRef.current.t);
+    g.position.set(p.x - heim.x, hoeheAn(p.x, p.z) - heim.y, p.z - heim.z);
+    g.rotation.y = meter > 0 ? p.drehung : THREE.MathUtils.degToRad(blick);
+  }, [LAGE.wartezeit]);
   const tagesgang = useTagesgang(tag, ortId, scene, gruppe, clips, wechsle, hoeheAn, ziel);
   // D217: Füsse auf den Boden auch für Bewohner — nur in der Nähe (Kosten je Figur und Bild).
   const fuss = useRef<FussZustand>(neuerFussZustand());
@@ -4184,7 +4200,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
   // D177, Tagesroutine: Abends (Abendrot bis vor der Dämmerung) gehen Bewohner ins Wirtshaus und
   // stehen im Halbkreis vor dem Tresen; morgens gehen sie zurück. Wer geht und wohin, steht seit
   // D375 im Ort (`abends`), seit D1494 mit dem Fußweg um die Häuser.
-  const abends = tageszeit >= 0.74 || tageszeit < 0.2;
+  const abends = abendgang(tageszeit);
   const abendZiel = (o: Ortsmarke): Strecke | undefined => {
     const wirt = o.abends ? orte.find(z => z.id === o.abends) : undefined;
     if (!wirt) return undefined;
@@ -7875,10 +7891,13 @@ export function RegionsSzene({
       frameloop={bildablauf.ablauf}
       dpr={LOOK_FELS_DICHTE !== null ? LOOK_FELS_DICHTE : [1, qualitaet.dpr]}
       camera={{ fov: 55, near: 0.2, far: KAMERA_FERN, position: [0, GROESSE.kameraHoehe, GROESSE.kameraAbstand] }}
-      gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance' }}
+      // Die Rast speichert auch bei stehendem Bild. Nur dann den letzten Zeichenpuffer erhalten.
+      gl={{ antialias: direktMitTiefe, depth: direktMitTiefe, alpha: false, powerPreference: 'high-performance',
+        ...(OBERFLAECHE && { preserveDrawingBuffer: true }) }}
     >
       <Pausenuhr />
       <Aufbauablauf fertig={bildablauf.fertig} />
+      {OBERFLAECHE && <Spielbildspeicher pause={angehalten} />}
       {BILDSTAPEL > 0 && <Stapelgrenze grenze={BILDSTAPEL} />}
       <Spurkontext.Provider value={spuren}>
       <WasserUmgebung werte={{ zenit: s.zenit, horizont: s.horizont, dunst: s.nebel,

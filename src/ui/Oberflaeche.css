@@ -82,22 +82,27 @@ html.oberflaeche, .oberflaeche[data-figureneditor] {
   overflow-wrap: anywhere;
 }
 .oberflaeche :is(.of-knopf, .brach-knopf, .of-frage button):disabled { cursor: default; color: var(--zink) !important; opacity: 1; }
-.oberflaeche :is([role=dialog], [role=alertdialog], [role=alert], .brach-tafel) :focus,
-.oberflaeche :is(.brach-knopf, .weltanzeige-flasche):focus-visible {
+/* Maus und Berührung setzen den DOM-Fokus ebenfalls. Der Umriss gehört nur
+   der Tastenführung. Das Band selbst markiert die Auswahl und fokussierte Aktionen. */
+.oberflaeche :focus { outline: none !important; }
+html[data-tastenfokus] .oberflaeche :focus,
+html.oberflaeche[data-tastenfokus] :focus:not(main) {
   outline: 2px solid var(--emaille) !important;
   outline-offset: -2px;
 }
-/* Auch der per Controller gesetzte Fokus ist nach einem Mausklick sichtbar. */
+html[data-tastenfokus] .oberflaeche .fe-bilder button[aria-pressed=true]:focus,
+html.oberflaeche[data-tastenfokus] .kartenblatt :is(canvas, .kartenmarke):focus { outline: none !important; }
 .oberflaeche .of-band,
 .oberflaeche :is(.of-knopf, .of-frage :is(button,a), .of-fehler :is(button,a), .of-plaetze button,
-  .brach-knopf, [data-held-editor] button:not([aria-label]), [data-kampfmenue] button:not([aria-label="Auftakt überspringen"]), .of-galerie button):not(:disabled):is(:hover,:focus,[aria-pressed=true]),
-.oberflaeche .of-wert:focus-within .of-bezeichnung {
+  .brach-knopf, [data-held-editor] button:not([aria-label]), [data-kampfmenue] button:not([aria-label="Auftakt überspringen"]), .of-galerie button):not(:disabled):is([aria-pressed=true], :not([aria-pressed]):hover, html[data-tastenfokus] :not([aria-pressed]):focus),
+html.oberflaeche[data-tastenfokus] .of-wert:focus-within .of-bezeichnung {
   background: var(--klebeband) !important;
   color: var(--anthrazit) !important;
   text-shadow: none !important;
+  outline: none !important;
 }
+.oberflaeche .of-knopf[aria-pressed=false]:hover { text-decoration: underline; text-underline-offset: .25em; }
 .oberflaeche :is(.brach-knopf, [data-kampfmenue] button:not([aria-label="Auftakt überspringen"])):is(:hover,:focus):enabled * { color: inherit !important; }
-.oberflaeche :is(.of-knopf, .of-frage button, .brach-knopf):focus { outline-offset: 1px; }
 .oberflaeche input[type=range] {
   margin: 0;
   appearance: none;
@@ -190,6 +195,10 @@ html.oberflaeche, .oberflaeche[data-figureneditor] {
   display: grid;
   place-items: center;
 }
+/* Am Ladebild selbst hängt die Lebensdauer, einschließlich Überblendung.
+   Menü und Fehlerdialoge bleiben erreichbar. */
+.oberflaeche .of-laden ~ :is(.schlankwerte, .weltanzeige, .of-anzeige, .of-spur,
+  .brach-knopf[aria-label="Menü"], [data-zeitregler]) { visibility: hidden !important; }
 .of-laden {
   position: fixed;
   inset: 0;

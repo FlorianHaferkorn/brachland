@@ -47,7 +47,7 @@ test('Wirt, Schmiedin, Rast und Gespräch behalten Texte, Fokus und Rückweg', a
   }
   const aktionen = {
     onAnnehmen: (id: string) => { taten.push(id); }, onAbholen: () => assert.fail(),
-    onSchliessen, onRasten: () => { taten.push('rast'); }, auftraege: [],
+    onSchliessen, onRasten: (bis?: 'morgen' | 'abend') => { taten.push(bis ?? 'rast'); }, auftraege: [],
   };
   await zeige(createElement(Ortsfenster, {
     ...aktionen, ort: Ort.parse(wirt), auftraege: beiGeber([Auftrag.parse(kerbe)], wirt.id, {}, {
@@ -72,8 +72,14 @@ test('Wirt, Schmiedin, Rast und Gespräch behalten Texte, Fokus und Rückweg', a
   await ui.taste('Escape');
 
   await zeige(createElement(Ortsfenster, { ...aktionen, ort: Ort.parse(stadel) }));
-  assert.deepEqual(knoepfe().map(name), ['Rasten', 'Gehen']);
+  assert.deepEqual(knoepfe().map(name), ['Rasten', 'Bis Morgen warten', 'Bis Abend warten', 'Gehen']);
   assert.equal(aktiv(), 'Rasten');
+  await ui.taste('Enter');
+  await ui.taste('ArrowDown');
+  assert.equal(aktiv(), 'Bis Morgen warten');
+  await ui.druck(0);
+  await ui.taste('ArrowDown');
+  assert.equal(aktiv(), 'Bis Abend warten');
   await ui.taste('Enter');
 
   await zeige(createElement(Gespraech, {
@@ -90,7 +96,7 @@ test('Wirt, Schmiedin, Rast und Gespräch behalten Texte, Fokus und Rückweg', a
   assert.equal(aktiv(), 'Zum Hof');
   await ui.druck(0);
   await ui.druck(1);
-  assert.deepEqual(taten, [kerbe.id, 'zu', 'klinge', 'zu', 'rast', 'hof', 'zu']);
+  assert.deepEqual(taten, [kerbe.id, 'zu', 'klinge', 'zu', 'rast', 'morgen', 'abend', 'hof', 'zu']);
 });
 
 test('Die Tür bleibt der Kamerastandort, die Brust liegt bei 31 % der Bildbreite', async () => {

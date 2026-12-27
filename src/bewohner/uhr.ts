@@ -6,6 +6,17 @@
  * Rein: Die Wanduhr kommt als Zahl herein.
  */
 
+import oekonomie from '../../content/oekonomie.json';
+
+export type Warteziel = keyof typeof oekonomie.wartestunde;
+
+/** Nächstes Eintreten der gewählten Stunde in Spieltagen, auch über Mitternacht.
+ * Wer genau zur Zielstunde wartet, wartet einen ganzen Tag. */
+export function warteBis(tage: number, ziel: Warteziel): number {
+  const heute = Math.floor(tage) + oekonomie.wartestunde[ziel] / 24;
+  return heute > tage ? heute : heute + 1;
+}
+
 /** Länge eines Spieltags in Sekunden (D178): 24 Minuten. */
 export const TAG_SEKUNDEN = 24 * 60;
 /** So weit läuft die Uhr ohne neuen Takt höchstens weiter. Danach steht sie, etwa im Menü. */

@@ -1,12 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 66" preserveAspectRatio="none">
   <defs>
+    <!-- D1609 Karte, Median #b9a57e (340,38 bis 529,79, Rot > 140).
+         Grund etwas heller als das Papier wegen der multiplizierten Fasern. -->
     <linearGradient id="leim" x2="1" y2=".3">
-      <stop stop-color="#bfb9ab"/><stop offset=".46" stop-color="#ded9cc"/><stop offset=".94" stop-color="#d6d1c5"/><stop offset="1" stop-color="#c5bfb3"/>
+      <stop stop-color="#b9a57e"/><stop offset=".46" stop-color="#ceba90"/><stop offset=".94" stop-color="#c6b086"/><stop offset="1" stop-color="#bba27a"/>
     </linearGradient>
     <filter id="faser" color-interpolation-filters="sRGB">
       <feTurbulence baseFrequency=".14 .32" numOctaves="3" seed="39"/>
       <feColorMatrix type="saturate" values="0"/>
-      <feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer>
+      <feComponentTransfer><feFuncA type="linear" slope=".20"/></feComponentTransfer>
       <feComposite in2="SourceGraphic" operator="in"/>
       <feBlend in2="SourceGraphic" mode="multiply"/>
     </filter>

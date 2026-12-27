@@ -39,8 +39,9 @@ test('Menü mit Schalter behält Rückweg, Pad, Tastatur, Regler und Abbrechen v
   };
   const warte = async () => { await ui.bild(); await ui.bild(); };
   const klick = async (k: Knoten) => { await act(async () => k.click()); await warte(); };
-  let geloescht = 0, geschlossen = 0;
+  let geloescht = 0, geschlossen = 0, figur = 0, richtung = true;
   const p = {
+    onFigur: () => { figur++; }, richtung, onRichtung: (an: boolean) => { richtung = an; },
     kinder: (reiter: string) => reiter, onSchliessen: () => { geschlossen++; },
     aktiverPlatz: () => 1 as const, regionname: (id: string) => id,
     ladePlaetze: async () => [{ platz: 2 as const, region: 'oental', belegt: true, geschrieben: null, version: null }],
@@ -48,6 +49,7 @@ test('Menü mit Schalter behält Rückweg, Pad, Tastatur, Regler und Abbrechen v
   };
   await act(() => ui.root.render(element(MenueRahmen, p)));
   assert.equal(name(aktiv()), 'Karte');
+  assert.doesNotMatch(ui.anker.textContent, /Spielstände|Richtung|Figur|Steuerung/);
   await ui.druck(5);
   assert.equal(name(aktiv()), 'Beutel');
   await klick(knopf('Einstellungen'));
@@ -77,11 +79,16 @@ test('Menü mit Schalter behält Rückweg, Pad, Tastatur, Regler und Abbrechen v
   await ui.taste('Escape');
   await warte();
   assert.equal(name(aktiv()), 'Einstellungen');
+  await klick(knopf('Einstellungen'));
+  await klick(knopf('Figur'));
+  assert.equal(figur, 1);
   await klick(knopf('Steuerung'));
-  assert.equal(aktiv().dataset.menueFokus, 'steuerung');
+  assert.ok(knopf('Steuerung zurücksetzen'));
+  await klick(knopf('Richtungskampf'));
+  assert.equal(richtung, false);
   await ui.taste('Escape');
   await warte();
-  assert.equal(name(aktiv()), 'Steuerung');
+  assert.equal(name(aktiv()), 'Einstellungen');
   assert.equal(geschlossen, 0);
   await ui.taste('Escape');
   assert.equal(geschlossen, 1);
@@ -109,6 +116,8 @@ test('Beutel zeigt echten Sud und Vorrat, Rückfrage wählt Bleiben, Fortschritt
   assert.match(beutel, /aria-label="Kräutersud, Vorrat 1"/);
   assert.match(beutel, /src="\/kraeutersud.webp"/);
   assert.match(beutel, /Trinken/);
+  assert.match(beutel, /35.*des Lebens.*Im Kampf nur bei leerer Sudflasche.*Aufguss aus Bergkräutern/);
+  assert.doesNotMatch(beutel, /für zwischendurch|—/);
   const reise = renderToStaticMarkup(element(Reisedialog, {
     ziel: 'Fahlmoos', ref: null, bereit: true, reist: false, onAbbrechen: () => {}, onReisen: () => {},
   }));

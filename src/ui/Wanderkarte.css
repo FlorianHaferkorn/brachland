@@ -1,11 +1,11 @@
-/* Gleicher Maßstab auf beiden Achsen, auch wenn die Region quadratischer ist als das Zielbild. */
+/* Ortsangabe und Legende neben dem maßstäblichen Querformat. */
 .oberflaeche .wanderkarte {
   display: grid;
-  grid-template-columns: minmax(0, 68vh) minmax(0, 35vw);
+  grid-template-columns: minmax(0, 91vh) minmax(0, 27vw);
   grid-template-areas: 'blatt weg' 'blatt legende';
   justify-content: center;
   align-content: center;
-  gap: 2.7vh 6vw;
+  gap: 2.7vh 4vw;
   min-height: 100%;
   color: var(--emaille);
   font: 400 var(--satz)/1.44 var(--schrift);
@@ -20,7 +20,7 @@
 .oberflaeche .kartenlegende {
   grid-area: legende;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: .55em 1.3em;
   align-self: start;
 }
@@ -33,6 +33,7 @@
   position: relative;
   grid-area: blatt;
   place-self: center;
+  width: min(96%, 91vh);
   margin-block: 1.6vh;
   filter: drop-shadow(0 .7em .55em #000a);
 }
@@ -44,12 +45,28 @@
     99.6% 20%, 100% 44%, 99.6% 54%, 100% 78%, 99.6% 96%, 97% 99.6%, 84% 100%,
     77% 99.6%, 56% 100%, 28% 99.7%, 2% 100%, .2% 98.4%, .45% 88%, 0 74%, .4% 61%, 0 29%, .35% 1.5%);
 }
-.oberflaeche .kartenblatt:focus-within { outline: 2px solid var(--emaille); outline-offset: .42em; }
-.oberflaeche .kartenblatt span {
+html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
+  outline: 2px solid var(--emaille);
+  outline-offset: .42em;
+}
+.oberflaeche .kartenmarke {
   position: absolute;
   transform: translate(-50%, -50%);
-  pointer-events: none;
+  border: none;
+  padding: .12em;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
 }
+.oberflaeche .kartenmarke:is(:hover, :focus, [aria-pressed=true]) {
+  z-index: 1;
+  outline: none !important;
+  background: #e4d1a878;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #4c2719, 0 0 0 3px #f4e3bf;
+}
+.oberflaeche .kartenweg section { margin-bottom: 1em; font-size: var(--klein); }
+.oberflaeche .kartenweg section h2 { font-size: var(--satz); }
 .oberflaeche .kartenblatt .kartenzeichen {
   color: #721912;
   filter: drop-shadow(0 0 1px #ffefce) drop-shadow(0 0 1px #ffefce);
@@ -67,7 +84,8 @@
     linear-gradient(1deg, transparent 47%, #362e2447 49.8%, #fff0c8b3 50%, #fff1d444 50.5%, transparent 52%),
     linear-gradient(89deg, transparent 31%, #3b2e2354 33%, #f6e5c4ba 33.25%, transparent 35%,
       transparent 72%, #f6e5c4ba 73%, #3b2e2354 73.24%, transparent 76%);
-  box-shadow: inset 0 0 1.4em #40271397, inset 0 0 .12em #fff7da;
+  box-shadow: inset 0 0 2em #402713b3, inset 0 0 .3em #291806d9;
+
 }
 .oberflaeche .kartenfalz i {
   position: absolute;

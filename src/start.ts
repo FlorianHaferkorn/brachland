@@ -38,6 +38,12 @@ if (typeof window !== 'undefined') {
   const editorstil = figuren ? import('./ui/Figureneditor.css') : undefined;
   const gestaltung = OBERFLAECHE || figuren ? import('./ui/Oberflaeche.css') : undefined;
   if (OBERFLAECHE) document.documentElement.classList.add('oberflaeche');
+  if (OBERFLAECHE || figuren) {
+    // Vor den Dialogen registrieren. Das Pad sendet synthetische Tasten, auch nach Mausklicks.
+    const fokus = (an: boolean) => document.documentElement.toggleAttribute('data-tastenfokus', an);
+    window.addEventListener('keydown', () => fokus(true), true);
+    window.addEventListener('pointerdown', () => fokus(false), true);
+  }
   try { seitennavigation.uebernimmDokument(sessionStorage, neueNavigationskennung()); }
   catch { /* Auch bei gesperrtem Sitzungsspeicher starten. */ }
   window.addEventListener('pagehide', ereignis => seitennavigation.seiteVerbergen(ereignis.persisted), { capture: true });

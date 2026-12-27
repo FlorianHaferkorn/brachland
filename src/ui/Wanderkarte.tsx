@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Weltdaten } from '../world/osm.js';
 import type { Wegtext } from '../spiel/oental-wegtext.js';
-import { weltZuKarte, type Kartenmarke } from './karte.js';
+import type { Kartenmarke } from './karte.js';
 import { wissenslegende, type Kartenwissen } from './kartenwissen.js';
-import { KANTE, TINTE, zeichneWanderkarte } from './kartendruck.js';
+import { aufBlatt, druckpunkt, HOEHE, KANTE, kartenausschnitt } from './kartenausschnitt.js';
+import { begangen, TINTE, zeichneWanderkarte } from './kartendruck.js';
 
 interface Blatt {
   welt: Weltdaten;
@@ -34,10 +35,18 @@ function Zeichen({ art }: { art: keyof typeof ZEICHEN }) {
   </svg>;
 }
 
+const ART = { ort: 'Bewohner', zuflucht: 'Zuflucht', fund: 'Fundstück', spieler: 'Standort', ziel: 'Auftragsziel' };
+
 export function Wanderkarte({ welt, marken, wissen, region, wegtext, fundzahl, masse }: Blatt) {
   const blatt = useRef<HTMLCanvasElement>(null);
   const { breite, tiefe } = masse;
-  const ziel = marken.find(m => m.art === 'ziel');
+  const { punkte } = begangen(welt, marken);
+  const a = kartenausschnitt(masse, punkte);
+  const sichtbar = marken.filter(m => aufBlatt(m, punkte));
+  const ziel = sichtbar.find(m => m.art === 'ziel');
+  const [wahl, waehle] = useState<number>();
+  const ort = (wahl === undefined ? undefined : sichtbar[wahl])
+    ?? ziel ?? sichtbar.find(m => m.art === 'zuflucht' || m.art === 'ort') ?? sichtbar[0];
   const funde = marken.filter(m => m.art === 'fund').length;
   useEffect(() => {
     const stift = blatt.current?.getContext('2d');
@@ -46,9 +55,12 @@ export function Wanderkarte({ welt, marken, wissen, region, wegtext, fundzahl, m
 
   return <div className="wanderkarte">
     <div className="kartenweg">
-      {region && <p className={wegtext ? 'of-rubrik' : 'of-titel'}>{region}</p>}
+      <div aria-live="polite">
+        <p className="of-rubrik">{ort ? ART[ort.art] : 'Gebiet'}</p>
+        <h2 className="of-titel">{ort?.name ?? region ?? 'Umgebung'}</h2>
+      </div>
       {wegtext && <section aria-labelledby="karten-wegtext">
-        <h2 id="karten-wegtext" className="of-titel" aria-describedby="karten-wegbeschreibung"
+        <h2 id="karten-wegtext" className="of-rubrik" aria-describedby="karten-wegbeschreibung"
           data-menue-leseziel tabIndex={0}>{wegtext.titel}</h2>
         <p id="karten-wegbeschreibung">{wegtext.text}</p>
         {wegtext.proben && <ul aria-label="Reinkulturen am Wehr">
@@ -59,28 +71,33 @@ export function Wanderkarte({ welt, marken, wissen, region, wegtext, fundzahl, m
       </section>}
     </div>
 
-    <div className="kartenblatt" style={{ width: 'min(100%, ' + 68 * breite / tiefe + 'vh)', aspectRatio: breite / tiefe }}>
-      <canvas ref={blatt} width={KANTE} height={KANTE} role="img" aria-label="Regionskarte"
+    <div className="kartenblatt" style={{ aspectRatio: KANTE / HOEHE }}>
+      <canvas ref={blatt} width={KANTE} height={HOEHE} role="img" aria-label="Regionskarte"
         aria-describedby={ziel ? 'karten-lesehinweis karten-auftragsziel' : 'karten-lesehinweis'}
         data-menue-leseziel tabIndex={0} />
       <div className="kartenfalz" aria-hidden="true"><i /><i /><i /><i /></div>
-      {marken.map((m, i) => {
-        const [x, y] = weltZuKarte(m.x, m.z, 100, breite, tiefe);
-        return <span aria-hidden="true" key={i} style={{ left: x + '%', top: y + '%' }}><Zeichen art={m.art} /></span>;
+      {sichtbar.map((m, i) => {
+        const [x, y] = druckpunkt(a, m);
+        return <button type="button" className="kartenmarke" key={i}
+          style={{ left: 100 * x / KANTE + '%', top: 100 * y / HOEHE + '%' }}
+          aria-label={[ART[m.art], m.name ?? region].filter(Boolean).join(' · ')}
+          aria-pressed={ort === m} onClick={() => waehle(i)} onFocus={() => waehle(i)}>
+          <Zeichen art={m.art} />
+        </button>;
       })}
     </div>
 
     <div className="kartenlegende">
       <span><Zeichen art="spieler" />Standort</span>
-      <span><Zeichen art="weg" />Gegangener Weg</span>
+      <span><Zeichen art="weg" />Weg</span>
       <span><Zeichen art="zuflucht" />Zuflucht</span>
-      <span><Zeichen art="ort" />Ort</span>
+      <span><Zeichen art="ort" />Bewohner</span>
       <span><Zeichen art="fund" />Fundstücke ({funde} von {fundzahl})</span>
       {wissenslegende(wissen, TINTE).map(l => <span key={l.text}>
         <Zeichen art={l.farbe === TINTE.blatt ? 'blatt' : 'pegel'} />{l.text}
       </span>)}
       {ziel && <span id="karten-auftragsziel" data-menue-leseziel tabIndex={0}><Zeichen art="ziel" />{ziel.name}</span>}
-      <p id="karten-lesehinweis">Eingezeichnet sind besuchte Orte, gelesene Fundstücke und der Weg seit dem Laden.</p>
+      <p id="karten-lesehinweis">Eigene Entdeckungen · Weg seit dem Laden</p>
     </div>
   </div>;
 }

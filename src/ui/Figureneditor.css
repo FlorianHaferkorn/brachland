@@ -13,7 +13,7 @@
   width: 53%;
   cursor: grab;
   touch-action: none;
-  mask-image: linear-gradient(to right, #000 65%, transparent 85%);
+  mask-image: linear-gradient(to right, #000 62%, #000e 70%, #0007 80%, #0002 89%, transparent 98%);
 }
 .fe-buehne:active { cursor: grabbing; }
 .fe-spalte {
@@ -42,10 +42,8 @@
 .oberflaeche .fe-spalte nav .of-knopf:not(:is(:hover,:focus,[aria-pressed=true])) {
   color: var(--zink) !important;
 }
-.oberflaeche .fe-editor :is(button,input):focus {
-  outline: 2px solid var(--emaille) !important;
+html[data-tastenfokus] .fe-editor :is(button,input):focus {
   outline-offset: 2px !important;
-  box-shadow: 0 0 0 2px var(--anthrazit);
   z-index: 2;
 }
 .fe-inhalt {
@@ -62,12 +60,14 @@
   width: 100%;
   height: min(22vh, 12vw);
   display: flex;
+  gap: 3%;
 }
 .fe-inhalt[aria-label="Gesicht"] .fe-bilder { height: min(18vh, 12vw); }
 .fe-bilder > div { position: absolute; inset: 0; pointer-events: none; }
 .fe-bilder button {
   position: relative;
   flex: 1;
+  padding: 0;
   cursor: pointer;
   border: none;
   background: #14151855;
@@ -101,7 +101,7 @@
   cursor: pointer;
   font: 500 var(--satz)/1 var(--schrift);
 }
-.fe-farbe[aria-pressed=true] { outline: 3px solid var(--emaille); outline-offset: 2px; }
+.fe-farbe[aria-pressed=true] { box-shadow: 0 0 0 2px var(--anthrazit), 0 0 0 5px var(--emaille); }
 .fe-farbe[aria-pressed=true]::after {
   content: '';
   display: block;

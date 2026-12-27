@@ -207,7 +207,9 @@ export function baueStube(art: InnenArt, id: string, spindOffen?: boolean): Stub
     case 'stadel': {
       heu(-b * 0.25, -t * 0.22, 1.3, 1.4);
       heu(b * 0.22, -t * 0.28, 1.1, 1.0);
-      heu(-b * 0.32, t * 0.1, 0.8, 0.6);
+      // Auf der Bühne steht der kleine Stapel rechts neben dem Tor (m, Setzung).
+      if (id === 'figureneditor') heu(-1.04, 1.8, .72, .62);
+      else heu(-b * 0.32, t * 0.1, 0.8, 0.6);
       // Stützen und eine Leiter zum Heuboden.
       for (const x of [-b * 0.32, b * 0.32]) kiste(0.18, h, 0.18, x, 0, -t * 0.02, S.balken);
       for (let i = 0; i < 2; i++) kiste(0.06, 2.6, 0.06, b * 0.38 + i * 0.4, 0, -t / 2 + 0.35, S.holzDunkel, 0, 0);

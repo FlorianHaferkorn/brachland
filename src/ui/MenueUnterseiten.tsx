@@ -3,6 +3,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { MenueSteuerung } from './MenueSteuerung.js';
 import { KAMPFBILD, SCHLAGFLAECHE } from '../kampf/kampfbild.js';
 import { EINSTELLUNGS_DATEN, einstellungen, type EinstellungsSpeicher } from '../spiel/einstellungen.js';
+import type { PlatzUebersicht } from '../spiel/spielstand.js';
+import { zeitangabe } from '../spiel/platzvorschau.js';
 import type { Platz, PlatzKopf } from '../spiel/speicherformat.js';
 import type { Platzwechsel } from '../spiel/spielplatz.js';
 
@@ -29,10 +31,13 @@ const SICHTBARE_WERTE = new Set([
 const GRUPPEN = ['Ton', 'Steuerung', 'Anzeige'] as const;
 export type Gruppe = typeof GRUPPEN[number];
 
-export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, startgruppe, spielstaende }: {
+export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, startgruppe, spielstaende, onFigur, onRichtung, richtung }: {
   speicher?: EinstellungsSpeicher;
   zurSteuerung?: boolean;
   startgruppe?: Gruppe;
+  onFigur?: () => void;
+  onRichtung?: (an: boolean) => void;
+  richtung?: boolean;
   spielstaende?: (gruppe: Gruppe) => void;
 }) {
   const [, aktualisiere] = useState(0);
@@ -96,10 +101,16 @@ export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, s
           if (feld) feld.scrollTop = 0;
           setGruppe(g);
         }}>{g}</button>)}
+      {onFigur && <button className="of-knopf" type="button" onClick={onFigur}>Figur</button>}
       {spielstaende && <button className="of-knopf" type="button" data-menue-fokus="platzliste" onClick={() => spielstaende(gruppe)}>Spielstände</button>}
     </nav>
     <div className="of-werte">
       {zeilen}
+      {gruppe === 'Steuerung' && onRichtung && <div className="of-wert">
+        <div className="of-bezeichnung">Richtungskampf</div>
+        <button type="button" aria-label="Richtungskampf" aria-pressed={richtung}
+          onClick={() => onRichtung(!richtung)}>{richtung ? 'An' : 'Aus'}</button>
+      </div>}
       {gruppe === 'Steuerung' && <MenueSteuerung speicher={speicher} />}
     </div>
     <button className="of-knopf of-reset" type="button" aria-label={gruppe + ' zurücksetzen'}
@@ -112,15 +123,15 @@ export function MenueEinstellungen({ speicher = einstellungen(), zurSteuerung, s
 type BestehendeStandAktion = 'neu' | 'loeschen';
 export type SpielstandAktion = BestehendeStandAktion | 'fortsetzen';
 /** Aufrufer übernehmen den sicheren Übergang und melden das Ergebnis der bereits vorhandenen Aktion. */
-export type SpielstandAktionen = Partial<Record<BestehendeStandAktion, (platz: Platz) => boolean | Promise<boolean>>>;
+export type SpielstandAktionen = Partial<Record<BestehendeStandAktion, (platz: Platz, loeschbeleg?: string) => boolean | Promise<boolean>>>;
 
 /** Erfolg bedeutet, dass der Host die Navigation zum neuen Spielstand angefordert hat. */
 export type PlatzFortsetzen = (platz: Platz) => Promise<{ ok: true } | { ok: false; grund: string }>;
 export type LeerenPlatzStarten = (platz: Platz) => Promise<Platzwechsel>;
-export type MenuePlatzKopf = PlatzKopf & { wirklichLeer?: boolean };
+export type MenuePlatzKopf = PlatzKopf & Partial<PlatzUebersicht>;
 
 export type SpielstandFrage =
-  | { platz: Platz; aktion: BestehendeStandAktion; stufe: 1 | 2 }
+  | { platz: Platz; aktion: BestehendeStandAktion; stufe: 1 | 2; aktiv?: boolean }
   | { platz: Platz; aktion: 'fortsetzen'; quelle: Platz; region: string | null }
   | { platz: Platz; aktion: 'leerstart'; quelle: Platz };
 
@@ -137,7 +148,9 @@ export function aktionsfokus(aktion: SpielstandFrage['aktion'], platz: Platz): s
   return `${aktion}-${platz}`;
 }
 
-export function MenueSpielstaende({ plaetze, aktiv, aktionen, fortsetzen, regionname, frage, frageLeerstart }: {
+export function MenueSpielstaende({ plaetze, aktiv, aktionen, fortsetzen, regionname, frage, frageLeerstart, auswahl, waehle }: {
+  auswahl?: Platz;
+  waehle?: (platz: Platz) => void;
   plaetze: readonly MenuePlatzKopf[] | null;
   aktiv: Platz;
   aktionen?: SpielstandAktionen;
@@ -148,18 +161,9 @@ export function MenueSpielstaende({ plaetze, aktiv, aktionen, fortsetzen, region
 }) {
   if (!plaetze) return <p role="status">Spielstände werden gelesen …</p>;
   if (!plaetze.length) return <p role="alert">Spielstände sind gerade nicht lesbar.</p>;
-  return <ul className={OBERFLAECHE ? "of-plaetze" : undefined} style={OBERFLAECHE ? undefined : { listStyle: 'none', padding: 0, display: 'grid', gap: 8, maxWidth: 620 }}>
-    {plaetze.map(p => <li key={p.platz} style={OBERFLAECHE ? undefined : ZEILE}>
-      <div>
-        <strong>Platz {p.platz}{p.platz === aktiv && ' · aktiv'}</strong>
-        <div>{p.belegt ? (p.region ? regionname(p.region) : 'Belegt')
-          : istLeererZielplatz(p, aktiv) ? 'Leer' : 'Kein aktueller Stand'}</div>
-        {p.geschrieben && Number.isFinite(Date.parse(p.geschrieben)) &&
-          <time dateTime={p.geschrieben}>{new Date(p.geschrieben).toLocaleString('de-DE')}</time>}
-      </div>
-      {((fortsetzen && istFortsetzbarerPlatz(p, aktiv)) || aktionen?.neu || (aktionen?.loeschen && p.belegt)
+  const handlungen = (p: MenuePlatzKopf) => ((fortsetzen && istFortsetzbarerPlatz(p, aktiv)) || aktionen?.neu || (aktionen?.loeschen && p.belegt)
         || (frageLeerstart && istLeererZielplatz(p, aktiv)))
-        && <div style={{ display: 'flex', gap: 8 }}>
+        && <div style={{ display: 'flex', gap: 8 }} className={OBERFLAECHE ? 'of-plaetze' : undefined}>
         {fortsetzen && istFortsetzbarerPlatz(p, aktiv) && <button type="button" style={MENUEKNOPF}
           aria-label={`Platz ${p.platz} fortsetzen`} data-menue-fokus={aktionsfokus('fortsetzen', p.platz)}
           onClick={() => frage('fortsetzen', p.platz)}>Fortsetzen</button>}
@@ -171,7 +175,42 @@ export function MenueSpielstaende({ plaetze, aktiv, aktionen, fortsetzen, region
           data-menue-fokus={aktionsfokus('neu', p.platz)} onClick={() => frage('neu', p.platz)}>{OBERFLAECHE ? 'Neu starten' : 'Neu'}</button>}
         {aktionen?.loeschen && p.belegt && <button type="button" style={MENUEKNOPF} aria-label={`Platz ${p.platz} löschen`}
           data-menue-fokus={aktionsfokus('loeschen', p.platz)} onClick={() => frage('loeschen', p.platz)}>Löschen</button>}
-      </div>}
+      </div>;
+  if (OBERFLAECHE) {
+    const ziel = plaetze.find(p => p.platz === (auswahl ?? aktiv)) ?? plaetze[0];
+    return <>
+      <ul className="of-plaetze">
+        {plaetze.map(p => {
+          const titel = p.belegt ? (p.region ? regionname(p.region) : 'Nicht lesbar')
+            : p.platz === aktiv ? 'Noch nicht gespeichert' : 'Leer';
+          return <li key={p.platz}>
+            <div className="of-vorschau">
+              {p.vorschau && <img alt="" src={p.vorschau} onError={e => { e.currentTarget.hidden = true; }} />}
+            </div>
+            <button type="button" aria-pressed={ziel === p} onClick={() => waehle?.(p.platz)}
+              aria-label={`Platz ${p.platz} auswählen, ${titel}`}>{titel}</button>
+            <div className="of-platzzeit">
+              {p.spielzeitMs !== undefined && <span>{zeitangabe(p.spielzeitMs)}</span>}
+              <span>Platz {p.platz}{p.platz === aktiv && ' · aktiv'}</span>
+            </div>
+            {p.geschrieben && Number.isFinite(Date.parse(p.geschrieben)) &&
+              <time dateTime={p.geschrieben}>{new Date(p.geschrieben).toLocaleString('de-DE')}</time>}
+          </li>;
+        })}
+      </ul>
+      <div className="of-platzaktionen">{handlungen(ziel)}</div>
+    </>;
+  }
+  return <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 8, maxWidth: 620 }}>
+    {plaetze.map(p => <li key={p.platz} style={ZEILE}>
+      <div>
+        <strong>Platz {p.platz}{p.platz === aktiv && ' · aktiv'}</strong>
+        <div>{p.belegt ? (p.region ? regionname(p.region) : 'Belegt')
+          : istLeererZielplatz(p, aktiv) ? 'Leer' : 'Kein aktueller Stand'}</div>
+        {p.geschrieben && Number.isFinite(Date.parse(p.geschrieben)) &&
+          <time dateTime={p.geschrieben}>{new Date(p.geschrieben).toLocaleString('de-DE')}</time>}
+      </div>
+      {handlungen(p)}
     </li>)}
   </ul>;
 }
@@ -194,10 +233,12 @@ export function MenueSpielstandFrage({ frage, wartet, fehler, abbrechen, bestaet
       <p id="spielstand-folge">{fortsetzen
         ? `Sie wechseln von Platz ${frage.quelle} zu Platz ${frage.platz}.${frage.region ? ` Zuletzt angezeigt: ${frage.region}.` : ''}`
         : leerstart
-          ? `Auf Platz ${frage.platz} ein neues Spiel beginnen? Ihr bisheriges Spiel bleibt auf Platz ${frage.quelle}.`
+          ? OBERFLAECHE ? `Spielstand auf Platz ${frage.quelle} bleibt erhalten.`
+            : `Auf Platz ${frage.platz} ein neues Spiel beginnen? Ihr bisheriges Spiel bleibt auf Platz ${frage.quelle}.`
           : <>{neu ? 'Ist der Platz belegt, wird der bisherige Stand durch ein neues Spiel ersetzt.'
+          : OBERFLAECHE ? (frage.aktiv ? 'Der Spielstand geht verloren. Das Spiel startet neu.' : 'Der Spielstand geht verloren.')
           : 'Dadurch wird der Spielstand auf diesem Platz gelöscht.'}{' '}
-          {frage.stufe === 1 ? 'Möchten Sie fortfahren?' : 'Bestätigen Sie die Aktion für diesen Platz.'}</>}</p>
+          {!OBERFLAECHE && (frage.stufe === 1 ? 'Möchten Sie fortfahren?' : 'Bestätigen Sie die Aktion für diesen Platz.')}</>}</p>
       {fehler && <p id="spielstand-fehler" role="alert" style={{ color: '#ffceb9' }}>{fehler}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <button type="button" style={MENUEKNOPF} data-menue-fokus="abbrechen" disabled={wartet}

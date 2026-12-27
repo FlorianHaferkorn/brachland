@@ -5,12 +5,52 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
+import { holeTexturen } from '../world/bildspeicher.js';
 import { bereiteSkelett, gestaltPfad, HELD_CLIPS, legeGestaltAn, useHeldWahl, type HeldWahl } from '../spieler/held.js';
 import { formeGesicht } from '../spieler/gesichtsform.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
 import { haltungFuer } from '../spieler/koerpermass.js';
 import { entwurf, massstab, mitVorlage } from '../spieler/figurenwahl.js';
 import daten from '../../content/figurenwahl.json';
+
+/** Zwischen Suspense und dem ersten Zeichnen kann die jeweils andere Leinwand
+ * dieselben Bildpunkte schon wieder freigeben (D1109). Fehlende Bilder erneut
+ * holen und synchron im eigenen Kontext ablegen, bevor die Figur sichtbar wird. */
+export async function ladeVorschau(figur: THREE.Object3D, gl: Pick<THREE.WebGLRenderer, 'initTexture'>, aktiv: () => boolean) {
+  const bilder = new Set<THREE.Texture>();
+  figur.traverse(o => {
+    if (!(o instanceof THREE.Mesh) || !o.visible) return;
+    for (const m of [o.material].flat()) {
+      for (const t of Object.values(m)) if (t instanceof THREE.Texture) bilder.add(t);
+    }
+  });
+  const fehlend = holeTexturen(bilder);
+  if (fehlend) await fehlend;
+  for (const t of bilder) {
+    if (!aktiv()) return false;
+    // Nach dem gemeinsamen Entpacken kann der andere Kontext zuerst dran sein.
+    const erneut = holeTexturen([t]);
+    if (erneut) await erneut;
+    if (!aktiv() || !t.image) return false;
+    gl.initTexture(t);
+  }
+  return true;
+}
+
+export function useVorschauBereit(figur: THREE.Object3D) {
+  const gl = useThree(s => s.gl);
+  const invalidate = useThree(s => s.invalidate);
+  useLayoutEffect(() => {
+    let aktiv = true;
+    figur.visible = false;
+    void ladeVorschau(figur, gl, () => aktiv).then(bereit => {
+      if (!aktiv || !bereit) return;
+      figur.visible = true;
+      invalidate();
+    });
+    return () => { aktiv = false; };
+  }, [figur, gl, invalidate]);
+}
 
 export function loeseVorschau(figur: THREE.Object3D) {
   figur.traverse(o => {
@@ -46,11 +86,15 @@ function Bildfolge({ wahl, reihe }: { wahl: HeldWahl; reihe: boolean }) {
     void straehnenBereit().then(() => { if (aktiv) invalidate(); });
     return () => { aktiv = false; };
   }, [figur, wahl, invalidate]);
+  useVorschauBereit(figur);
+  const ziel = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ gl, scene, camera, size }) => {
-    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    gl.clear();
+    if (!figur.visible || !(camera instanceof THREE.PerspectiveCamera)) return;
     const w = entwurf(wahl), n = reihe ? daten.koepfe.length : 1;
-    const b = size.width / n, h = size.height;
-    const ziel = new THREE.Vector3();
+    // Wie die sechs Tasten: 3 % der Gesamtbreite als Zwischenraum.
+    const luecke = reihe ? size.width * .03 : 0;
+    const b = (size.width - (n - 1) * luecke) / n, h = size.height;
     camera.aspect = b / h;
     camera.fov = 19;
     camera.updateProjectionMatrix();
@@ -63,8 +107,8 @@ function Bildfolge({ wahl, reihe }: { wahl: HeldWahl; reihe: boolean }) {
       camera.position.copy(ziel);
       camera.position.z -= Math.max(1.19, .79 / camera.aspect) * massstab(w);
       camera.lookAt(ziel);
-      gl.setViewport(i * b, 0, b, h);
-      gl.setScissor(i * b, 0, b, h);
+      gl.setViewport(i * (b + luecke), 0, b, h);
+      gl.setScissor(i * (b + luecke), 0, b, h);
       gl.render(scene, camera);
     }
     gl.setScissorTest(false);

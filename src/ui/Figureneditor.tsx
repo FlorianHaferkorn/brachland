@@ -9,7 +9,7 @@ import { useEingabeart } from './eingabeart.js';
 import { Figurenbuehne } from './Figurenbuehne.js';
 import { Figurenbilder } from './Figurenbilder.js';
 
-const LICHT = ['Tag', 'Dämmerung', 'Innenraum'] as const;
+const LICHT = ['Morgen', 'Tag', 'Dämmerung', 'Innenraum'] as const;
 const VORGABENAME = { w: STANDARD_HELD.name, m: 'Wanderer', n: 'Wandernde' };
 const ZEICHEN = 'abcdefghijklmnopqrstuvwxyzäöüß -';
 const REGLER = {

@@ -373,7 +373,9 @@ owns: *.test.ts
 | `spielplatzwechsel.test.ts` | D648 · Belegte Plätze, Schreibfolge, Rast, Fehlversuche und Neustart. |
 | `oberflaeche.test.ts` | D1609–D1620 · Startadresse, Regler, sicherer Rückweg, Pause, Beutel, Heft, Reise und Ladefortschritt mit Schalter. |
 | `ortsbilder.test.ts` | D1609–D1620 · Wirt, Schmiedin, Rast und Gespräch mit Pad und Tastatur, Bildausschnitt am Tresen. |
-| `wanderkarte.test.ts` | D1609–D1620 · Echte Spur ohne Sprungstrecken, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
+| `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Schummerung, Farbkontrast, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
+| `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. |
+| `wartezeit.test.ts` | D1609–D1620 · Zielstunde über Mitternacht, Bewohner, Licht, Erholung, Nachwuchs und fehlgeschlagene Rast. |
 | `menueUnterseiten.test.ts` | D647 · Reiterwechsel, Eingabefokus und Rückfragen der Unterseiten. |
 | `material.test.ts` | D882: Material nur von Getöteten, fester Wurf je Tier, Rate am echten Bestand, beide Wege zahlen etwas aus. |
 | `verhaertete.test.ts` | D898: Plätze im Tal frei und zu Fuß erreichbar, Marke greift nur mit Reinkultur, Härtling nur vom Getöteten, Speicherrunde. |

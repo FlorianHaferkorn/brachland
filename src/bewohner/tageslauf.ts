@@ -37,6 +37,36 @@ const abstand = (a: Punkt, b: Punkt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 export interface Strecke { punkte: readonly Punkt[]; meter: readonly number[] }
 
+/** Zeiten aus D177. Der bisherige Gang wechselt bei diesen Tagesanteilen die Richtung. */
+const HEIM = .2, ZUM_WIRT = .74;
+export const abendgang = (zeit: number) => zeit >= ZUM_WIRT || zeit < HEIM;
+
+/** Ohne gespeicherte Figurposition reicht der letzte Aufbruch. Der Rückweg
+ * hat bis zum Folgeabend länger Zeit als der Hinweg und endet wieder am Haus. */
+export function letzterAbendweg(bis: number): { von: number; bis: number } | null {
+  if (bis < ZUM_WIRT) return null;
+  return { von: Math.floor(bis - ZUM_WIRT) + ZUM_WIRT, bis };
+}
+
+/** Weg zum Wirt ohne eigenen Fahrplan. Während der Rast dieselben Meter
+ * wie im Bild ablaufen, auch wenn mitten im Warten der Rückweg beginnt.
+ * Negative Meter sind der Rückweg vom kurzen Gang vor dem eigenen Haus. */
+export function abendwegNachWarten({ von, bis }: { von: number; bis: number }, meter: number,
+  laengeM: number, tempoMS: number): number {
+  // Bis zur nächsten Zielstunde wird höchstens eine Mitternacht überschritten.
+  for (const tag of [Math.floor(von), Math.floor(von) + 1]) {
+    for (const ende of [tag + HEIM, tag + ZUM_WIRT, tag + 1]) {
+      const bisHier = Math.min(ende, bis);
+      if (bisHier <= von) continue;
+      const strecke = (bisHier - von) * TAG_SEKUNDEN * tempoMS;
+      if (ende === tag + ZUM_WIRT) meter = Math.max(0, meter - strecke);
+      else meter = Math.min(laengeM, meter + strecke);
+      von = bisHier;
+    }
+  }
+  return meter;
+}
+
 /** Weglänge in der Laufebene, wie die Schrittweite in tagesfigur.ts. */
 export function fussweg(punkte: readonly Punkt[]): Strecke {
   const meter = [0];

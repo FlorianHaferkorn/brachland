@@ -22,10 +22,10 @@ import { PALETTE } from '../world/palette.js';
 import { STIMMUNG } from '../world/stimmung.js';
 import { baueStube, RAUM } from '../world/stube.js';
 import { groesse } from '../../content/figurenwahl.json';
-import { loeseVorschau } from './Figurenbilder.js';
+import { loeseVorschau, useVorschauBereit } from './Figurenbilder.js';
 import { ausschnitt, kamerafahrt, type Blick } from './buehnenkamera.js';
 
-type Licht = 'Tag' | 'Dämmerung' | 'Innenraum';
+type Licht = 'Morgen' | 'Tag' | 'Dämmerung' | 'Innenraum';
 type Vorgabe = { wahl: HeldWahl; gruppe: string; licht: Licht; blick: RefObject<Blick> };
 const boden = () => 0;
 // D1485. Die Nahfassung hat eigene Gelenkgewichte, teilt aber die übrigen
@@ -63,6 +63,7 @@ function Figur({ wahl }: Pick<Vorgabe, 'wahl'>) {
       loeseVorschau(figur);
     };
   }, [figur, spiel]);
+  useVorschauBereit(figur);
 
   useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, .1);
@@ -93,7 +94,7 @@ function Kamera({ wahl, gruppe, blick }: Omit<Vorgabe, 'licht'>) {
   const bild = useRef<{ folge: EffectComposer; tiefe: DepthOfFieldEffect } | null>(null);
   useLayoutEffect(() => {
     const folge = new EffectComposer(gl, { multisampling: 4, frameBufferType: T.HalfFloatType });
-    const tiefe = new DepthOfFieldEffect(camera, { focusRange: 1.55, bokehScale: 1.4 });
+    const tiefe = new DepthOfFieldEffect(camera, { focusRange: 1.55, bokehScale: .7 });
     folge.addPass(new RenderPass(scene, camera));
     folge.addPass(new EffectPass(camera, tiefe, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
     bild.current = { folge, tiefe };
@@ -123,9 +124,10 @@ function Kamera({ wahl, gruppe, blick }: Omit<Vorgabe, 'licht'>) {
 
 const { b, t, h } = RAUM.stadel;
 const S = PALETTE.stube;
+const links = .77, rechts = 1.61, oben = 2.55;
 
 /** Die Stuben haben zur Kamera hin keine vierte Wand. Gegenüber dem Fenster
- * schließen Bretter den Stadel bis auf ein 1,12 × 2,55 m großes Tor (Setzung). */
+ * schließen Bretter den Stadel bis auf einen Durchgang von 84 cm (Setzung). */
 function torwand() {
   const teile: T.BufferGeometry[] = [];
   const brett = (x: number, y: number, breite: number, hoch: number, z: number, tief: number) => {
@@ -135,13 +137,15 @@ function torwand() {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, x + uv.getX(i) * breite, (y + uv.getY(i) * hoch) / 2.4);
     teile.push(g);
   };
-  const links = .68, rechts = 1.8, oben = 2.55;
   for (const [von, bis, unten] of [[-b/2, links, 0], [rechts, b/2, 0], [links, rechts, oben]]) {
     const zahl = Math.ceil((bis - von) / .2), schritt = (bis - von) / zahl;
     for (let i = 0; i < zahl; i++) brett(von + (i + .5) * schritt, unten, schritt - .004, h - unten, t/2, .045);
   }
   for (const x of [links - .08, rechts + .08]) brett(x, 0, .16, h, t/2 - .1, .16);
   brett((links + rechts) / 2, oben, rechts - links, .18, t/2 - .1, .16);
+  // Querstrebe zwischen den Pfosten und abgetretene Schwelle.
+  brett((links + rechts) / 2, 2.18, rechts - links, .1, t/2 - .1, .12);
+  brett((links + rechts) / 2, 0, rechts - links, .045, t/2 - .1, .26);
   const wand = mergeGeometries(teile);
   for (const g of teile) g.dispose();
   return wand;
@@ -154,31 +158,67 @@ function werkstoff(art: 'holz' | 'erde') {
   for (const bild of [map, normalMap]) {
     bild.wrapS = bild.wrapT = T.RepeatWrapping;
     bild.anisotropy = 4;
-    if (art === 'erde') bild.repeat.set(b / 2, t / 2);
+    if (art === 'erde') bild.repeat.set(b / 3, t / 3);
   }
-  return new T.MeshStandardMaterial({ map, normalMap, roughness: .94, color: art === 'holz' ? S.holzHell : '#ffffff' });
+  const m = new T.MeshStandardMaterial({ map, normalMap, roughness: .97, color: art === 'holz' ? S.holzHell : '#ffffff' });
+  // tools/dorftexturen.py: Erde kachelt auf 3 m, beide Reliefkarten tragen
+  // in Blau die Höhe. Die dritte Normalkomponente folgt aus x²+y²+z² = 1.
+  m.defines = { ...m.defines, USE_PACKED_NORMALMAP: 1 };
+  m.normalScale.setScalar(art === 'erde' ? .26 : .6); // Staub in den Fugen, Setzung
+  return m;
+}
+
+/** D414. Die Räucherkanne bleibt im Maßstab der GLB. Ihre Griffmitte liegt
+ * im Ursprung, daher die Unterkante aus dem vollständigen Knoten ermitteln. */
+function Kanne() {
+  const { scene } = useGLTF('/figuren/kampf/waffen.glb');
+  const kanne = useMemo(() => {
+    const k = scene.getObjectByName('Raeucherkanne')!.clone();
+    k.traverse(o => { if (o instanceof T.Mesh) o.castShadow = o.receiveShadow = true; });
+    k.position.y -= new T.Box3().setFromObject(k, true).min.y;
+    return k;
+  }, [scene]);
+  return <group position={[.57, 0, 1.05]} rotation-y={-.56}><primitive object={kanne} /></group>;
+}
+
+/** Holzrad aus Nabe, Speichen und Felge. Setzungen: knapp 95 cm Durchmesser,
+ * 0,22 rad zum Pfosten geneigt. Die tatsächlichen Außenkanten tragen das Rad. */
+export function wagenrad() {
+  const profil = [[.39, -.038], [.46, -.038], [.47, -.023], [.47, .023],
+    [.46, .038], [.39, .038], [.39, -.038]].map(([r, z]) => new T.Vector2(r, z));
+  const teile = [new T.LatheGeometry(profil, 48).rotateX(Math.PI / 2),
+    new T.CylinderGeometry(.09, .09, .21, 16).rotateX(Math.PI / 2)];
+  for (let i = 0; i < 12; i++) {
+    teile.push(new T.CylinderGeometry(.017, .025, .32, 8).translate(0, .24, 0).rotateZ(i * Math.PI / 6));
+  }
+  const rad = mergeGeometries(teile).rotateX(.22);
+  for (const g of teile) g.dispose();
+  rad.computeBoundingBox();
+  const { min, max } = rad.boundingBox!;
+  return rad.translate(rechts + .08, -min.y, t/2 - .18 - max.z);
 }
 
 function Stadel({ licht }: Pick<Vorgabe, 'licht'>) {
   const { scene, gl } = useThree();
-  const { raum, tor, holz, erde } = useMemo(() => ({
-    raum: baueStube('stadel', 'figureneditor'), tor: torwand(), holz: werkstoff('holz'), erde: werkstoff('erde'),
+  const { raum, tor, holz, erde, rad } = useMemo(() => ({
+    raum: baueStube('stadel', 'figureneditor'), tor: torwand(), holz: werkstoff('holz'), erde: werkstoff('erde'), rad: wagenrad(),
   }), []);
   useEffect(() => () => {
     raum.geometrie.dispose();
     tor.dispose();
+    rad.dispose();
     for (const m of [holz, erde]) { m.map?.dispose(); m.normalMap?.dispose(); m.dispose(); }
-  }, [raum, tor, holz, erde]);
+  }, [raum, tor, holz, erde, rad]);
 
-  const innen = licht === 'Innenraum', tag = licht === 'Tag';
-  const zeit = tag ? STIMMUNG.mittag : innen ? STIMMUNG.nacht : STIMMUNG.daemmerung;
-  const fenster = tag ? S.fensterTag : innen ? S.fensterNacht : S.fensterAbend;
+  const innen = licht === 'Innenraum', tag = licht === 'Tag', morgen = licht === 'Morgen';
+  const zeit = morgen ? STIMMUNG.nebelmorgen : tag ? STIMMUNG.mittag : innen ? STIMMUNG.nacht : STIMMUNG.daemmerung;
+  const fenster = tag || morgen ? S.fensterTag : innen ? S.fensterNacht : S.fensterAbend;
   const [x, y, z] = raum.fenster.mitte;
   useLayoutEffect(() => {
     gl.toneMappingExposure = zeit.belichtung;
-    scene.backgroundIntensity = tag ? .55 : innen ? .035 : .16;
+    scene.backgroundIntensity = morgen ? .29 : tag ? .55 : innen ? .035 : .16;
     if (!scene.background || scene.background instanceof T.Color) scene.background = new T.Color(zeit.horizont);
-  }, [gl, scene, tag, innen, zeit]);
+  }, [gl, scene, tag, innen, morgen, zeit]);
   useEffect(() => {
     // Das vorhandene Alpenpanorama ist optional und fehlt im Offline-Cache.
     let aktiv = true;
@@ -196,26 +236,38 @@ function Stadel({ licht }: Pick<Vorgabe, 'licht'>) {
       <meshStandardMaterial vertexColors flatShading roughness={.95} />
     </mesh>
     <mesh geometry={tor} material={holz} castShadow receiveShadow />
+    <mesh geometry={rad} material={holz} castShadow receiveShadow />
+    <Suspense fallback={null}><Kanne /></Suspense>
     <mesh rotation-x={-Math.PI/2} material={erde} receiveShadow>
       <planeGeometry args={[b, t]} />
     </mesh>
-    {/* Streulicht im Stadel, flache Sonne durchs Tor. Einfallsrichtung lokal
-        am Tor ausgerichtet. Helligkeit und Farbe aus den Tagesstimmungen. */}
+    {/* Setzung: schwacher Staub im Raum. Der Dunst vor dem Alpenpanorama
+        hat eine feste Durchlässigkeit von 68 %, da das Foto keine Tiefe hat. */}
+    {morgen && <>
+      <fogExp2 attach="fog" args={[zeit.horizont, .049]} />
+      <mesh position={[0, h/2, t/2 + .05]} rotation-y={Math.PI}>
+        <planeGeometry args={[b, h]} />
+        <meshBasicMaterial color={S.fensterTag} transparent opacity={.32} depthWrite={false} />
+      </mesh>
+    </>}
+    {/* Die Schattenkamera beginnt vor der Torwand. Bei 6 m Breite bilden vier
+        Filterpunkte Radius rund 2,3 cm Halbschatten ab (Näherung im Dunst). */}
     <hemisphereLight args={[zeit.umgebung, S.erde, zeit.umgebungStaerke * .52]} />
-    <directionalLight position={[1.24, .72, t/2]} color={zeit.sonne} intensity={zeit.sonneStaerke}
+    <directionalLight position={[links + rechts, 1.44, t]} color={zeit.sonne} intensity={zeit.sonneStaerke}
+      shadow-radius={morgen ? 4 : 2}
       castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024}
       shadow-camera-left={-3} shadow-camera-right={3} shadow-camera-top={3} shadow-camera-bottom={-3}
       shadow-camera-near={.05} shadow-camera-far={10} shadow-normalBias={.004} />
     {/* Fenster und Laterne wie in Stube.tsx, quadratischer Lichtabfall.
         Die Fensterfläche wird durch eine Quelle knapp innen angenähert.
-        26/22 cd am Fenster, 2,4 cd an der Glut, 12 cd als Innenlicht gesetzt. */}
-    <pointLight position={[x, y + .3, z + .18]} color={fenster} intensity={tag ? 26 : innen ? 3.5 : 22} decay={2} />
-    <pointLight position={raum.glut} color={S.glut} intensity={innen ? 12 : 2.4} decay={2} />
+        Morgens 14 cd durch das Fenster, Laterne aus. Lichtstärken als Setzung. */}
+    <pointLight position={[x, y + .3, z + .18]} color={fenster} intensity={morgen ? 14 : tag ? 26 : innen ? 3.5 : 22} decay={2} />
+    <pointLight position={raum.glut} color={S.glut} intensity={morgen ? 0 : innen ? 12 : 2.4} decay={2} />
   </>;
 }
 
 export function Figurenbuehne({ wahl, gruppe, licht, blick }: Vorgabe) {
-  return <Canvas flat shadows dpr={[1, 2]} gl={{ antialias: false }}>
+  return <Canvas flat shadows="percentage" dpr={[1, 2]} gl={{ antialias: false }}>
     <Kamera wahl={wahl} gruppe={gruppe} blick={blick} />
     <Stadel licht={licht} />
     <Suspense fallback={null}><Figur wahl={wahl} /></Suspense>

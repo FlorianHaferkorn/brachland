@@ -1042,6 +1042,7 @@ export const Gegenstand = z.object({
   /** Wie häufig er als Beute nach einem Sieg anfällt, 0…1. */
   beuteChance: z.number().min(0).max(1).default(0),
   beschreibung: z.string().max(200),
+  kurzbeschreibung: z.string().min(1).max(100).optional(),
   /** D393: Es gibt ihn je Spielstand genau einmal (Werkzeug, Zeug, Wissen, Zugang, Fundwaffe). */
   einmalig: z.boolean().default(false),
   /** D393: Bleibt beim Tod als Bündel am Ort liegen (`spiel/oekonomie.ts` `todesverlust`). */
@@ -1118,6 +1119,11 @@ const Preis = z.record(Kennung, z.number().int().min(1).max(40));
  * (`spiel/schmiede.ts`). `tools/oekonomiesim.ts` rechnet die Überschlagsrechnung daraus.
  */
 export const Oekonomie = z.object({
+  /** Setzung für die Zuflucht: volle Stunden des 24-Stunden-Spieltags. */
+  wartestunde: z.object({
+    morgen: z.number().int().min(0).lt(12),
+    abend: z.number().int().min(12).lt(24),
+  }).strict(),
   /** Achse Stahl: Kosten je Waffenstufe. Wirkung je Stufe bleibt `schmiede.ts` (`JE_STUFE`). */
   schmiede: z.array(z.object({ stufe: z.number().int().min(1).max(4), preis: Preis, vorschlag: z.boolean().default(false) })).min(3),
   /** Was ein Getöteter hinterlässt (D379: Material nur von Getöteten). */
@@ -2743,7 +2749,13 @@ export const FigurenwahlDaten = z.object({
   haut: z.array(anteilForm).nonempty(), stoff: z.record(z.string(), originalOderFarbe),
 });
 
+// Grenze aus dem Oberflächenauftrag. Sogar mit Base64 und Vorspann höchstens 40 kB (ASCII).
+export const VorschauWebp = z.string().max(40_000).regex(/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]{6}XRUJQ[A-Za-z0-9+/]+={0,2}$/);
+export const SpielzeitMs = z.number().int().nonnegative().safe();
+
 export const SpielstandDaten = z.object({
+  spielzeitMs: SpielzeitMs.optional(),
+  vorschau: VorschauWebp.optional(),
   version: z.number().int().positive(),
   team: z.array(z.object({
     kreatur: kennung,

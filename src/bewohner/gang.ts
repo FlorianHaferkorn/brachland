@@ -16,6 +16,8 @@ const suche = new URLSearchParams(typeof location === 'undefined' ? '' : locatio
 export const BEWOHNER_AN = suche.get('bewohner') === '1' || suche.get('stueck') === '1';
 
 export const LAGE = {
+  /** Bestätigte Wartezeit in Spieltagen für Fahrplan und Abendweg. */
+  wartezeit: null as { von: number; bis: number } | null,
   waffe: false,
   /** Im Gespräch läuft das Bild weiter, aber die Spielfigur bleibt stehen. */
   gespraech: null as string | null,

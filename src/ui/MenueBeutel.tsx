@@ -31,7 +31,10 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
   const w = g.wirkung;
   const schmiede = ' Auch bei der Schmiedin für Waffenaufwertungen.';
   switch (w.art) {
-    case 'heilung': return {
+    case 'heilung': return OBERFLAECHE && g.id === 'kraeutersud' ? {
+      wirkung: `Heilt bis zu ${prozent(w.anteil)} des Lebens.`,
+      kontext: 'Im Kampf nur bei leerer Sudflasche.',
+    } : {
       wirkung: `Heilt bis zu ${prozent(w.anteil)} des vollen Lebens.`,
       kontext: 'Für Sie, außerhalb des Kampfs.' + (g.id === 'kraeutersud' ? ' Ist die Sudflasche leer, trinken Sie ihn auch im Kampf.' : g.id === 'harzverband' ? schmiede : ''),
     };
@@ -247,7 +250,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
           </button>
         )}
         {OBERFLAECHE && heilmittel && aktiv.g.wirkung.art === 'heilung' &&
-          <p>{heilmittel.leben >= 1 ? 'Sie sind unverletzt.' : `Leben ${Math.round(heilmittel.leben * 100)} %`}</p>}
+          <p>{heilmittel.leben >= 1 ? 'Volle Gesundheit' : `Leben ${Math.round(heilmittel.leben * 100)} %`}</p>}
         {krautlage && krautlage !== 'fehlt' && (
           <button type="button" className={knopf} style={{ marginTop: 8 }} disabled={krautlage !== 'geht'} onClick={() => kraut!.gib(aktiv.g.id)}>
             {OBERFLAECHE ? 'Beimischen' : KRAUTWORT[krautlage]}
@@ -260,7 +263,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
           </button>
         )}
         <div ref={beschreibungsrahmen} className="feldbuch-beschreibungsrahmen">
-          <p ref={beschreibung} className="feldbuch-beschreibung">{FUNDTEXTE[aktiv.g.id] ?? aktiv.g.beschreibung}</p>
+          <p ref={beschreibung} className="feldbuch-beschreibung">{(OBERFLAECHE ? aktiv.g.kurzbeschreibung : undefined) ?? FUNDTEXTE[aktiv.g.id] ?? aktiv.g.beschreibung}</p>
         </div>
       </section>
     </div>

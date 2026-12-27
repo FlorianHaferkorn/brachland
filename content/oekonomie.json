@@ -1,4 +1,5 @@
 {
+  "wartestunde": { "morgen": 6, "abend": 18 },
   "schmiede": [
     {
       "stufe": 1,

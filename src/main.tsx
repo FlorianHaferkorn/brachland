@@ -51,11 +51,12 @@ import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung 
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
 import { OBERFLAECHE } from './ui/oberflaeche.js';
+import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
 import { Bemerkung, Gespraech } from './ui/Gespraech.js';
-import { benutzeBewohner, mitUhr, schlafe, stelleUhr, UHR } from './bewohner/benutzeBewohner.js';
+import { benutzeBewohner, mitUhr, schlafe, SPIELUHR_AN, stelleUhr, UHR } from './bewohner/benutzeBewohner.js';
 import { BEWOHNER_AN } from './bewohner/gang.js';
-import { TAG_SEKUNDEN } from './bewohner/uhr.js';
+import { TAG_SEKUNDEN, type Warteziel } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Ankunftsblende } from './ui/Ankunftsblende.js';
 import { Ladebild, Ladegrund } from './ui/Ladebild.js';
@@ -118,7 +119,7 @@ import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './k
 import { folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG } from './spiel/begegnungen.js';
 import { markenFassung, markenLadung } from './spiel/marke.js';
 import { setzeHeldWahl, STANDARD_HELD } from './spieler/held.js';
-import { beobachteSpeicher, reisebeleg, fremderStand, speicherproblem, aktiverPlatz, wechsleSpielplatz, starteLeerenSpielplatz, ladeStand, schreibeBestaetigt, LEERER_STAND, letzteMeldungen,
+import { setzePlatzvorschau, loescheSpielplatz, beobachteSpeicher, reisebeleg, fremderStand, speicherproblem, aktiverPlatz, wechsleSpielplatz, starteLeerenSpielplatz, ladeStand, schreibeBestaetigt, LEERER_STAND, letzteMeldungen,
          type Spielstand, type TeamEintrag } from './spiel/spielstand.js';
 import { MELDUNG_KONTEXT, MELDUNG_KONTEXT_ZURUECK, sollSichern } from './spiel/spielphase.js';
 import { benutzeBildrate } from './spiel/bildrate.js';
@@ -143,6 +144,8 @@ function aufwachpunkt(ort: Ort, bbox: Weltdaten['bbox']): [number, number, numbe
   const [ax, az] = ort.aufwachen ?? [2, 2];
   return [x + ax, z + az, Math.atan2(ax, az)];
 }
+
+if (OBERFLAECHE) setzePlatzvorschau({ lade: uebernimmSpielzeit, schreibe: mitPlatzvorschau });
 
 const schreibeImDokument = neueRastschreibung((stand, opt) =>
   seitennavigation.darfSchreiben() ? schreibeBestaetigt(stand, opt) : Promise.resolve(false));
@@ -833,7 +836,8 @@ function App() {
       setLehrblick(anfang && s.position[0] === anfang[0] && s.position[1] === anfang[1] ? beginn?.blick : undefined);
       tauchluft.current = neueTauchluft(s.tauchluft);
       lebensvorrat.current = ausStand(s.leben);
-      if (BEWOHNER_AN && !MESSADRESSE) setTageszeit(stelleUhr(s));
+      if (SPIELUHR_AN && !MESSADRESSE) setTageszeit(stelleUhr(s));
+      else if (OBERFLAECHE && MESSADRESSE) UHR.stelle(tageszeitRef.current);
       setStand(s);
       // D175: Figur aus dem Stand; bei Messadressen die Vorgabe, damit kein Editor den Lauf anhält.
       if (s.held) setzeHeldWahl(s.held);
@@ -1007,10 +1011,10 @@ function App() {
     || !!reiseanfrage || !!regentenwahl || reist || !!aufwachziel;
   useEffect(() => {
     if (!tageslauf || menuepause) return;
-    if (BEWOHNER_AN) UHR.schritt(0, performance.now());
+    if (SPIELUHR_AN) UHR.schritt(0, performance.now());
     const id = setInterval(() => {
-      if (SONNENSTAND_AN && !BEWOHNER_AN && tageszeitRef.current + 2 / TAG_SEKUNDEN >= 1) lichttag.current++;
-      if (!BEWOHNER_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
+      if (SONNENSTAND_AN && !SPIELUHR_AN && tageszeitRef.current + 2 / TAG_SEKUNDEN >= 1) lichttag.current++;
+      if (!SPIELUHR_AN) { setTageszeit(t => (t + 2 / TAG_SEKUNDEN) % 1); return; }
       // D864: Dieselbe Uhr für Licht und Bewohner, gespeichert im Stand.
       UHR.schritt(2, performance.now());
       setTageszeit(UHR.tageszeit);
@@ -1043,6 +1047,10 @@ function App() {
   /** Versetzen des Spielers (D179) — `Spieler` liest und leert es. */
   const spielerSprung = useRef<[number, number, number?] | null>(null);
   const tageszeitRef = useRef(tageszeit); tageszeitRef.current = tageszeit;
+  const waehleTageszeit = (zeit: number) => {
+    if (OBERFLAECHE) UHR.stelle(Math.floor(UHR.stand) + zeit);
+    setTageszeit(zeit);
+  };
   const teamRef = useRef(team); teamRef.current = team;
   const sichereRef = useRef<((a: Partial<Spielstand>, t: Kaempfer[], rast?: boolean) => void) | null>(null);
   /** Läuft irgendein Kampf? Für das Sichern beim Verbergen (D415: nie im Kampf, Doc §7.1). */
@@ -1703,14 +1711,15 @@ function App() {
    * weiterhin vor derselben Wahl. Der Preis der Zuflucht ist der Weg dorthin, und
    * das ist der richtige Preis: eine Entscheidung über die Route, keine Ressource.
    *
-   * Kein Vorrat, kein Kochen, kein Zeitverbrauch. Was hier fehlt, fehlt bewusst.
+   * Das Warten in der Zuflucht geht durch dieselbe Schreibung und zählt genau eine Rast.
    */
   const rastSchreibt = useRef(false);
-  const raste = useCallback(() => {
+  const raste = useCallback((wartenBis?: Warteziel) => {
     const stand = standRef.current;
     const ort = ortOffen ? ORTE.get(ortOffen) : undefined;
     if (!stand || !ort || ort.art !== 'zuflucht' || ort.region !== AKTIVE_REGION || rastSchreibt.current) return;
     rastSchreibt.current = true;
+    const wartebeginn = wartenBis ? UHR.stand : undefined;
     const vorher = standMit(stand, {}, teamRef.current);
     const voll = teamRef.current.map(k => ({ ...k, kp: k.maxKp }));
     schliesseOrtsfenster();
@@ -1720,6 +1729,7 @@ function App() {
     const erholung = { marke, letzteZuflucht: ort.id, team: standMit(stand, {}, voll).team, leben: VOLL };
     void speichereStand(vorher, {
       rast: true,
+      wartenBis,
       erholung,
       fuelltTauchluft: (vorher.beutel[BEWEGUNG.kaelte.anzug] ?? 0) > 0,
       berechneReviere: bereit => reviereBeiRast(REVIERWELT, REVIERREGELN, bereit, REGENT_ID),
@@ -1737,14 +1747,15 @@ function App() {
         lebensvorrat.current = VOLL;
         if (standRef.current) {
           const jetzt = standMit(standRef.current, {}, teamRef.current);
-          const erholt = uebernimmRastErholung(jetzt, vorher, geschrieben);
+          const erholt = uebernimmRastErholung(jetzt, vorher, geschrieben, !!wartenBis);
           const mannschaft = teamRef.current.map((k, i) => ({ ...k, kp: erholt.team[i].kp }));
           teamRef.current = mannschaft;
           setTeam(mannschaft);
           standRef.current = { ...erholt, ...bestaetigt };
         }
-        setStand(alt => alt && { ...uebernimmRastErholung(alt, vorher, geschrieben), ...bestaetigt });
-        if (BEWOHNER_AN) setTageszeit(schlafe());
+        setStand(alt => alt && { ...uebernimmRastErholung(alt, vorher, geschrieben, !!wartenBis), ...bestaetigt });
+        if (wartenBis) setTageszeit(stelleUhr(geschrieben, wartebeginn));
+        else if (BEWOHNER_AN) setTageszeit(schlafe());
         setRastmeldung({ ort: ort.id, stand: geschrieben });
       },
     }).finally(() => { rastSchreibt.current = false; });
@@ -2250,7 +2261,7 @@ function App() {
         </div>
       )}
       <RegionsSzene
-        kalendertag={SONNENSTAND_AN ? (BEWOHNER_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
+        kalendertag={SONNENSTAND_AN ? (SPIELUHR_AN ? Math.floor(UHR.stand) : lichttag.current) : 0}
         lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE) : 0}
         talwandelBestaetigt={stand.talwandel === true}
         welt={welt} tageszeit={tageszeit} onMessung={diagnose ? messquelle.melde : undefined}
@@ -2353,7 +2364,7 @@ function App() {
               liegen zwischen den Schlüsselbildern, nicht auf ihnen. Die Marken
               darunter springen zu den Schlüsseln — zum Wiederfinden, nicht als
               einzige Auswahl. */}
-          {diagnose && <div style={{
+          {diagnose && <div data-zeitregler={OBERFLAECHE || undefined} style={{
             position: 'fixed', top: 'env(safe-area-inset-top, 8px)', left: 60,
             display: 'flex', flexDirection: 'column', gap: 4, zIndex: 10,
             background: '#0d1210aa', border: '1px solid #2a3632',
@@ -2365,12 +2376,12 @@ function App() {
                 color: tageslauf ? '#3fd9a0' : '#7d8b85', fontSize: 10, padding: 0,
               }}>{tageslauf ? '❚❚' : '▶'}</button>
               <input type="range" aria-label="Tageszeit" min={0} max={0.999} step={0.002} value={tageszeit}
-                onChange={e => setTageszeit(Number(e.target.value))}
+                onChange={e => waehleTageszeit(Number(e.target.value))}
                 style={{ flex: 1, minWidth: 0, accentColor: '#3fd9a0', height: 18 }} />
             </div>
             <div style={{ display: 'flex', gap: 3, justifyContent: 'space-between' }}>
               {TAGESZEITEN.map(k => (
-                <button key={k.name} onClick={() => setTageszeit(k.zeit)} style={{
+                <button key={k.name} onClick={() => waehleTageszeit(k.zeit)} style={{
                   flex: 1, minHeight: 24, padding: '2px 2px', borderRadius: 6, fontSize: 9,
                   background: Math.abs(tageszeit - k.zeit) < 0.02 ? '#1f2b27' : 'transparent',
                   border: '1px solid #2a3632',
@@ -2494,6 +2505,12 @@ function App() {
             <Menue
               schalterImSpiel
               nurPause={!!weltKampf || KAMPFPLATZ}
+              spielstandAktionen={OBERFLAECHE && !MESSADRESSE && !ORTSPARAMETER.has('stube') ? {
+                loeschen: async (platz, beleg) => {
+                  await letzteSchreibung;
+                  return loescheSpielplatz(platz, beleg);
+                },
+              } : undefined}
               onPlatzFortsetzen={MESSADRESSE || ORTSPARAMETER.has('stube') ? undefined : platz =>
                 mitGesicherterQuelle(() => wechsleSpielplatz(platz, () => letzteSchreibung, id => REGIONEN.has(id)))}
               onLeerenPlatzStarten={MESSADRESSE || ORTSPARAMETER.has('stube') ? undefined : platz =>

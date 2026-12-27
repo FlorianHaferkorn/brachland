@@ -12,7 +12,7 @@ import { KARTENABSTAND, kartenlayout,
   zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
 import { Wanderkarte } from './Wanderkarte.js';
 import { kartenwissen, wissenslegende, zeichneKartenwissen } from './kartenwissen.js';
-import { aktiverPlatz, plaetze } from '../spiel/spielstand.js';
+import { aktiverPlatz, plaetze, plaetzeMitVorschau } from '../spiel/spielstand.js';
 import { INNENABSTAND, MENUEFARBE as FARBE, MenueRahmen, type Reiter } from './MenueRahmen.js';
 import type { LeerenPlatzStarten, PlatzFortsetzen, SpielstandAktionen } from './MenueUnterseiten.js';
 import { BeutelReiter, type Heilmittelgriff, type Kleidungsgriff, type Krautgriff } from './MenueBeutel.js';
@@ -66,26 +66,29 @@ export function Menue(p: MenueProps) {
   return <MenueRahmen onSchliessen={p.onSchliessen} schalterImSpiel={p.schalterImSpiel} nurPause={p.nurPause}
     onFigur={p.onFigur} richtung={p.richtung} onRichtung={p.onRichtung} spielstandAktionen={p.spielstandAktionen}
     onPlatzFortsetzen={p.onPlatzFortsetzen} onLeerenPlatzStarten={p.onLeerenPlatzStarten}
-    aktiverPlatz={aktiverPlatz} ladePlaetze={plaetze}
+    aktiverPlatz={aktiverPlatz} ladePlaetze={OBERFLAECHE ? plaetzeMitVorschau : plaetze}
     aktuelleRegion={p.region ? REGIONEN.get(p.region)?.name : undefined} regionname={id => REGIONEN.get(id)?.name ?? id} kinder={inhalt} />;
 }
 
 // ------------------------------------------------------------------ Karte
 
 function KartenReiter(p: MenueProps) {
+  // Auch bei einer Messadresse ohne Wegtext bleiben fremde Regionen außerhalb des Blatts.
+  const region = p.region ?? (OBERFLAECHE
+    ? [...REGIONEN.values()].find(r => r.bbox.every((v, i) => v === p.welt.bbox[i]))?.id : undefined);
   const marken = useMemo<Kartenmarke[]>(() => {
     const m: Kartenmarke[] = [];
     // Nur **besuchte** Orte und **gelesene** Fundstücke. Eine Karte, die alles
     // verrät, ersetzt das Suchen; eine, die nichts zeigt, ersetzt gar nichts.
     for (const id of p.besuchteOrte) {
       const o = ORTE.get(id);
-      if (!o || (p.region && o.region !== p.region)) continue;
+      if (!o || (region && o.region !== region)) continue;
       const [x, z] = nachMetern(o.ort, p.welt.bbox);
       m.push({ x, z, art: o.art === 'zuflucht' ? 'zuflucht' : 'ort', name: o.name });
     }
     for (const id of p.fragmente) {
       const f = FRAGMENTE.get(id);
-      if (!f || (p.region && f.region !== p.region)) continue;
+      if (!f || (region && f.region !== region)) continue;
       const [x, z] = nachMetern(f.ort, p.welt.bbox);
       m.push({ x, z, art: 'fund', name: f.titel });
     }
@@ -93,16 +96,16 @@ function KartenReiter(p: MenueProps) {
     m.push({ x: p.spieler[0], z: p.spieler[1], art: 'spieler' });
     return m;
   }, [p.besuchteOrte, p.fragmente, p.ziel?.x, p.ziel?.z, p.ziel?.name,
-    p.spieler[0], p.spieler[1], p.welt.bbox, p.region]);
+    p.spieler[0], p.spieler[1], p.welt.bbox, region]);
 
   // D916: Flurkarte und Pegelbuch zeichnen ein, was auf ihnen steht.
-  const wissen = useMemo(() => kartenwissen(p.beutel, p.region ? REGIONEN.get(p.region) : undefined, p.welt.hoeheMin),
-    [p.beutel, p.region, p.welt]);
+  const wissen = useMemo(() => kartenwissen(p.beutel, region ? REGIONEN.get(region) : undefined, p.welt.hoeheMin),
+    [p.beutel, region, p.welt]);
 
   const wegtext = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
   if (OBERFLAECHE) return <Wanderkarte welt={p.welt} masse={regionsMasse(p.welt.bbox)} wegtext={wegtext}
-    region={p.region ? REGIONEN.get(p.region)?.name : undefined} wissen={wissen} marken={marken}
-    fundzahl={[...FRAGMENTE.values()].filter(f => !p.region || f.region === p.region).length} />;
+    region={region ? REGIONEN.get(region)?.name : undefined} wissen={wissen} marken={marken}
+    fundzahl={[...FRAGMENTE.values()].filter(f => !region || f.region === region).length} />;
   return <Feldkarte welt={p.welt} region={p.region} ziel={p.ziel} wegtext={wegtext} wissen={wissen} marken={marken} />;
 }
 
@@ -259,7 +262,7 @@ function Herkunft() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6, fontSize: 11, color: FARBE.matt }}>
           {liste.map(e => (
             <div key={e.rolle}>
-              <span style={{ color: FARBE.text }}>{e.rolle}</span> — {e.autor}, {e.lizenz}
+              <span style={{ color: FARBE.text }}>{e.rolle}</span>{OBERFLAECHE ? ' · ' : ' — '}{e.autor}, {e.lizenz}
               <span style={{ color: FARBE.aus }}> · {e.quelle.split(',')[0]}</span>
             </div>
           ))}

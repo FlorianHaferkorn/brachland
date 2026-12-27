@@ -574,6 +574,9 @@ owns: *.ts, *.tsx
 | `ui/Pegelstab.tsx` | D1609–D1620 · Emaillelatte für das Ladebild. |
 | `ui/Wanderkarte.tsx` | D1609–D1620 · Kartenblatt, Legende und bekannte Wegtexte. |
 | `ui/Wanderkarte.css` | D1609–D1620 · Falze, Maßstab und Kartensignaturen. |
+| `ui/kartenausschnitt.ts` | D1609–D1620 · Maßstäblicher Ausschnitt aus der Begehung und Lichteinfall auf das Höhenraster. |
+| `ui/Spielbildspeicher.tsx` | D1609–D1620 · WebP aus der Regionsszene beim Schreiben, nur mit Oberflächenschalter. |
+| `spiel/platzvorschau.ts` | D1609–D1620 · Aktive Spielzeit in Millisekunden und Zeitangabe für die Platzliste. |
 | `ui/kartendruck.ts` | D1609–D1620 · Geländedruck, Wegspur, Begehungsmaske und Kartenwissen. |
 | `ui/Beutel.css` | D1609–D1620 · Aufteilung von Vorrat, Vorschau und Wirkung. |
 | `ui/Beutelbild.tsx` | D1609–D1620 · Sachzeichnungen, Sudbild und Modellvorschau. |

@@ -65,7 +65,7 @@ export function OffenesHeft({ orte, figuren, ortsdaten, auftraege, auftragsdaten
     eintraege.push(n);
     personen.set(n.quelle, eintraege);
   }
-  const reihe = [...personen, ['Fundstücke', []] as const, ['Herkunft der Modelle', []] as const];
+  const reihe = [...personen, ['Fundstücke', []] as const, ['Modellquellen', []] as const];
   const [name, notizen] = reihe[wahl] ?? reihe[0];
   const fundseite = wahl === personen.size;
   return <div className="of-heft">
@@ -78,7 +78,6 @@ export function OffenesHeft({ orte, figuren, ortsdaten, auftraege, auftragsdaten
       {fundseite ? <>
         <p className="of-rubrik">Fundstücke</p>
         <h2 className="of-titel">{funde.length} von {anzahl}</h2>
-        {!funde.length && <p>Noch nichts gefunden.</p>}
         {funde.map(f => <details key={f.id}>
           <summary className="of-knopf" tabIndex={0}>{f.titel}</summary>
           <p>{f.text}</p>

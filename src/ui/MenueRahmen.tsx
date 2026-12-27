@@ -55,6 +55,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
   const [leerstartFehler, setLeerstartFehler] = useState<string>();
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string }>();
   const [plaetze, setPlaetze] = useState<MenuePlatzKopf[] | null>(null);
+  const [platzwahl, setPlatzwahl] = useState<Platz>();
   const [standVersion, setStandVersion] = useState(0);
   const rahmen = useRef<HTMLDivElement>(null);
   const inhalt = useRef<HTMLDivElement>(null);
@@ -132,7 +133,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
       setFrage({ platz, quelle, aktion, region: ziel.region && p.regionname(ziel.region) });
     } else {
       if (!p.spielstandAktionen?.[aktion]) return;
-      setFrage({ platz, aktion, stufe: 1 });
+      setFrage({ platz, aktion, stufe: 1, aktiv: OBERFLAECHE && platz === p.aktiverPlatz() });
     }
     planeFokus('abbrechen');
     setMeldung(undefined);
@@ -217,7 +218,9 @@ export function MenueRahmen(p: MenueRahmenProps) {
     setWarte(true);
     let ok = false;
     try {
-      ok = await aktion(frage.platz);
+      ok = OBERFLAECHE && frage.aktion === 'loeschen'
+        ? await aktion(frage.platz, plaetze?.find(p => p.platz === frage.platz)?.loeschbeleg)
+        : await aktion(frage.platz);
     } catch { /* Die Ansicht zeigt den Fehler und gibt die Auswahl wieder frei. */ }
     if (!rahmen.current) return;
     schreibend.current = false;
@@ -391,18 +394,10 @@ export function MenueRahmen(p: MenueRahmenProps) {
                   setReiter(id);
                 }}>{name}</button>)}
             </nav>}
-          {!unterseite && !p.nurPause && <button type="button" className="of-knopf of-stand"
-            data-menue-fokus="spielstaende" onClick={() => zeigeUnterseite('spielstaende')}>Spielstände</button>}
           <button type="button" className="of-knopf" data-menue-fokus="einstellungen"
             aria-pressed={!!unterseite} onClick={() => unterseite === 'einstellungen' ? zurueck() : zeigeUnterseite('einstellungen')}>
             Einstellungen
           </button>
-          {!unterseite && !p.nurPause && <div className="of-kurzwege">
-            {p.onRichtung && <button className="of-knopf" type="button" onClick={() => p.onRichtung?.(!p.richtung)}>
-              Richtung {p.richtung ? 'an' : 'aus'}
-            </button>}
-            {p.onFigur && <button className="of-knopf" type="button" onClick={p.onFigur}>Figur</button>}
-          </div>}
           <button type="button" className="of-knopf of-schliessen" onClick={schliessen} aria-label="Menü schließen">
             {p.nurPause ? 'Fortsetzen' : 'Schließen'}
           </button>
@@ -445,13 +440,15 @@ export function MenueRahmen(p: MenueRahmenProps) {
           {frage ? <MenueSpielstandFrage frage={frage} wartet={warte}
             fehler={frageFehler} abbrechen={zurueck} bestaetigen={bestaetigeSpielstand} />
             : unterseite === 'einstellungen' ? <MenueEinstellungen zurSteuerung={unterseitenAusloeser.current === 'steuerung'}
+                onFigur={p.nurPause ? undefined : p.onFigur}
+                onRichtung={p.nurPause ? undefined : p.onRichtung} richtung={p.richtung}
                 startgruppe={letzteGruppe.current} spielstaende={p.nurPause ? undefined : gruppe => {
                   letzteGruppe.current = gruppe;
                   zeigeUnterseite('spielstaende');
                 }} />
               : unterseite === 'spielstaende' ? <>
                 {meldung && <p role={meldung.ok ? 'status' : 'alert'}>{meldung.text}</p>}
-                <MenueSpielstaende plaetze={plaetze} aktiv={p.aktiverPlatz()} aktionen={p.spielstandAktionen}
+                <MenueSpielstaende auswahl={platzwahl} waehle={setPlatzwahl} plaetze={plaetze} aktiv={p.aktiverPlatz()} aktionen={p.spielstandAktionen}
                   fortsetzen={!!p.onPlatzFortsetzen} regionname={p.regionname} frage={frageSpielstand}
                   frageLeerstart={p.onLeerenPlatzStarten ? frageLeerstart : undefined} />
               </> : p.nurPause && OBERFLAECHE ? <section className="of-pause">
@@ -463,8 +460,6 @@ export function MenueRahmen(p: MenueRahmenProps) {
           <span>{padHinweise ? PAD_WAHL : 'Tab wählen · Eingabe bestätigen'}</span>
           <span>{padHinweise ? 'LT / RT blättern' : 'Bild ↑ / ↓ blättern'}</span>
           <span>{padHinweise ? 'B' : 'Esc'} {unterseite ? 'zurück' : 'schließen'}</span>
-          {!unterseite && <button className="of-knopf" type="button" data-menue-fokus="steuerung"
-            onClick={() => zeigeUnterseite('einstellungen', 'steuerung')}>Steuerung</button>}
         </footer> : <footer className="feldbuch-hilfe">
           {padHinweise ? <>
             <span>{PAD_WAHL}</span>

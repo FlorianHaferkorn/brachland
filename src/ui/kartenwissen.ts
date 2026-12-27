@@ -44,8 +44,8 @@ export function kartenwissen(beutel: Readonly<Record<string, number>>, region: {
 }
 
 /** Über die Karte, unter die Marken. `kante` in Gerätepixeln wie bei `zeichneKarte`. */
-export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<Weltdaten, 'bbox' | 'hoehen'>, kante: number, wissen: Kartenwissen, farben = FARBEN): void {
-  const zelle = kante / welt.hoehen.length, fein = kante / 460;
+export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<Weltdaten, 'bbox' | 'hoehen'>, kante: number, wissen: Kartenwissen, farben = FARBEN, strichmass = 1): void {
+  const zelle = kante / welt.hoehen.length, fein = kante / 460 * strichmass;
   ctx.save();
   ctx.strokeStyle = ctx.fillStyle = farben.pegel;
   if (wissen.pegel.length) {

@@ -16,6 +16,7 @@ import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { lazy, Suspense, useRef, type CSSProperties, type Ref } from 'react';
 import { Ortsfuss } from './Gespraech.js';
 import { OBERFLAECHE } from './oberflaeche.js';
+import type { Warteziel } from '../bewohner/uhr.js';
 import { FLASCHE_AN } from '../spiel/sudflasche.js';
 import type { Ort, Auftrag } from '../data/schema.js';
 import { angebot, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
@@ -63,7 +64,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
   fehlt?: readonly string[];
   onSchmiede?: (waffe: 'klinge' | 'axt' | 'speer') => void;
   auftraege: Auftragszeile[];
-  onRasten: () => void;
+  onRasten: (bis?: Warteziel) => void;
   spind?: Spindansicht;
   onSpindOeffnen?: () => void;
   /** Tausch bei diesem Bewohner (D899). */
@@ -162,12 +163,16 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
         )}
 
         {ort.art === 'zuflucht' && (
-          <button type="button" data-ort-fokus="anfang" onClick={onRasten} {...ansicht('of-knopf ort-rasten', {
+          <button type="button" data-ort-fokus="anfang" onClick={() => onRasten()} {...ansicht('of-knopf ort-rasten', {
             ...AKTION, width: '100%', fontSize: 14, color: GOLD, background: '#ae8b4416',
           })}>Rasten</button>
         )}
         {OBERFLAECHE && ort.art === 'zuflucht' && (
-          <div className="ort-detail">{FLASCHE_AN ? 'Füllt Leben und Sudflasche.' : 'Füllt Leben.'} Speichert den Spielstand.</div>
+          <>
+            <button type="button" className="of-knopf ort-rasten" onClick={() => onRasten('morgen')}>Bis Morgen warten</button>
+            <button type="button" className="of-knopf ort-rasten" onClick={() => onRasten('abend')}>Bis Abend warten</button>
+            <div className="ort-detail">{FLASCHE_AN ? 'Füllt Leben und Sudflasche.' : 'Füllt Leben.'} Speichert den Spielstand.</div>
+          </>
         )}
 
         {spind && (

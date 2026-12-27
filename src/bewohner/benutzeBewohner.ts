@@ -18,8 +18,9 @@ import { BEWOHNER_AN, LAGE, Tagesgang, type Gang } from './gang.js';
 import { hoere, merke, mitBewohner, vonBewohner } from './gedaechtnis.js';
 import { antworte, beende, beginne, hatAnliegen, type Gespraechslauf, type Schritt } from './gespraech.js';
 import { platzwechsel } from './nachlauf.js';
-import type { Aufenthalt, Punkt } from './tageslauf.js';
+import { letzterAbendweg, type Aufenthalt, type Punkt } from './tageslauf.js';
 import { Spieluhr } from './uhr.js';
+import { OBERFLAECHE } from '../ui/oberflaeche.js';
 
 /** Näher als so viele Meter fällt eine Bemerkung; weiter weg hört man sie nicht. */
 const HOERWEITE = 7;
@@ -37,10 +38,12 @@ const ZUSAGE = .1;
 
 /** Eine Uhr je Seite. Sie gehört zum Spielstand, nicht zu einer Ansicht. */
 export const UHR = new Spieluhr(MORGEN);
+/** Auch ohne Tagesgänge braucht das Warten dieselbe gespeicherte Uhr wie das Licht. */
+export const SPIELUHR_AN = BEWOHNER_AN || OBERFLAECHE;
 
 /** Uhrzeit in den Stand, sobald er geschrieben wird. Ohne Schalter kommt er unverändert zurück. */
 export const mitUhr = (s: Spielstand): Spielstand =>
-  (BEWOHNER_AN ? { ...s, bewohner: { ...s.bewohner, uhr: UHR.stand, je: s.bewohner?.je ?? {} } } : s);
+  (SPIELUHR_AN ? { ...s, bewohner: { ...s.bewohner, uhr: UHR.stand, je: s.bewohner?.je ?? {} } } : s);
 
 /** D1108: Eine Wanderfigur, wie sie gerade steht. Schlüssel ist ihre Orts-ID `wanderfigur-<id>`, `platz` ihre Station. */
 export interface Wanderpartner { name: string; gespraech?: string; platz: string }
@@ -252,8 +255,10 @@ export function benutzeBewohner(p: {
 }
 
 /** Nach dem Laden: Uhr aus dem Stand. Gibt die Tageszeit zurück. */
-export function stelleUhr(s: Spielstand): number {
+export function stelleUhr(s: Spielstand, wartebeginn?: number): number {
   UHR.stelle(s.bewohner?.uhr ?? MORGEN);
+  if (OBERFLAECHE) LAGE.wartezeit = wartebeginn === undefined
+    ? letzterAbendweg(UHR.stand) : { von: wartebeginn, bis: UHR.stand };
   return UHR.tageszeit;
 }
 /** Nach der Rast ist es Morgen. */
