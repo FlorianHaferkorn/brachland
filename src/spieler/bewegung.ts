@@ -120,10 +120,10 @@ export function neueKaelte(): Kaelte {
  *   Dass man mit Anzug danach ohne ihn weiterfriert, kommt nicht vor: Den Anzug legt man im Wasser
  *   nicht ab.
  */
-export function kaelteSchritt(k: Kaelte, dt: number, imTiefenWasser: boolean, anzug: boolean): Kaelte {
+export function kaelteSchritt(k: Kaelte, dt: number, imTiefenWasser: boolean, anzug: boolean, auskuehlung = 1): Kaelte {
   if (!imTiefenWasser) return k.sekunden === 0 ? k : neueKaelte();
   if (anzug || dt <= 0) return k;
-  return { sekunden: k.sekunden + dt };
+  return { sekunden: k.sekunden + dt * auskuehlung };
 }
 
 /**

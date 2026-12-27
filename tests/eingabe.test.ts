@@ -48,7 +48,8 @@ const BESTAND: [string, string[], string][] = [
 ];
 const fehlend = BESTAND.filter(([a, c]) => !hat(a, ...c)).map(([a]) => a);
 pruefe('Jede Bestandstaste auf derselben Handlung', fehlend.length === 0, fehlend.join(', ') || `${BESTAND.length} Aktionen`);
-pruefe('Ohne Schleichen bleiben B und View frei', !('ducken' in karte) && !aktionenVon('KeyB').length && !aktionenVon('Pad:View').length);
+// Schleichen gehört seit dem 27.12.2026 mit dem Wetter zur Vorgabe.
+pruefe('Schleichen liegt auf B und View und sonst nirgends', hat('ducken', 'KeyB', 'Pad:View') && aktionenVon('KeyB').length === 1 && aktionenVon('Pad:View').length === 1);
 pruefe('Rolle bleibt K (D413)', karte.rolle[0] === 'KeyK');
 pruefe('Kollision 1: Blick heben/senken von R/F auf T/G', hat('blick_heben', 'KeyT') && hat('blick_senken', 'KeyG')
   && !karte.blick_heben.includes('KeyR') && !karte.blick_senken.includes('KeyF'));

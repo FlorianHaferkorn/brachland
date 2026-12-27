@@ -79,6 +79,9 @@ export const LICHTUNGSGRAS_AN = suche.get('lichtungsgras') === '1';
 /** D1092: Falllaub liegt nur, wo Bäume in der Nähe stehen. Fehlerbehebung, Vorgabe an; `?laubfern=1` zeigt vorher. */
 export const LAUB_NUR_AM_BAUM = suche.get('laubfern') !== '1';
 /** D1081: Straßenband über Kuppen fein geteilt, erdige Uferböschung am Bachplatz. Beides mit dem Stück, das Band auch mit dem Hausausbau. */
+/** D1636–D1645: Wildbach mit elf Stufen im Œntal. Vorgabe seit der Freigabe vom 27.12.2026; `?wildbach=0` zeigt den Stand davor. */
+export const wildbachAn = (parameter: URLSearchParams) => parameter.get('wildbach') !== '0';
+export const WILDBACH_AN = wildbachAn(suche);
 export const BACHPLATZ_AN = suche.get('stueck') === '1';
 /** D1083: Triebe am Waldboden lassen Licht durch, der Bodenscan läuft in der Ferne in seinen Mittelton aus statt Rippen zu zeigen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?bodenlicht=1` zeigt es (im Stück an). */
 /** D1089: Nur der Lichtfehler der stehenden Bodenpflanzen aus D1083, als Fehlerbehebung Vorgabe an; `?bodenlicht=0` zeigt ihn. */

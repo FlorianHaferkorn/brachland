@@ -4,7 +4,7 @@
  * Haken für `Mensch` in `RegionsSzene.tsx`. Der Fahrplan sagt, wo die Figur sein soll; hier geht sie dorthin, bleibt
  * vor dem Brachgänger kurz stehen und holt danach auf, statt zu springen. Ohne `tag` ist der Haken still.
  */
-import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { Taetigkeit } from '../data/schema.js';
 import { LAGE, type Gang } from '../bewohner/gang.js';
@@ -45,8 +45,10 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
   clips: Clips, wechsle: (a: THREE.AnimationAction, dauer: number) => void, hoeheAn: (x: number, z: number) => number,
   spieler: RefObject<THREE.Object3D | null>) {
   const eimer = useMemo(() => (tag ? baueEimer() : null), [tag]);
-  const lauf = useRef({ x: NaN, z: NaN, halt: 0, satt: false, tempo: 0, tut: '' as string, fertig: false });
-  const nach = useMemo(() => new Nachlauf(), [tag]);
+  // Nach Stunden gilt der aktuelle Fahrplan. Keine Abkürzung quer durch
+  // Häuser vom letzten sichtbaren Platz zur Station nach dem Aufwachen.
+  const lauf = useMemo(() => ({ x: NaN, z: NaN, halt: 0, satt: false, tempo: 0, tut: '' as string, fertig: false }), [LAGE.wartezeit]);
+  const nach = useMemo(() => new Nachlauf(), [tag, LAGE.wartezeit]);
   useEffect(() => {
     const g = gruppe.current;
     if (g && tag) g.name = 'bewohner:' + id;
@@ -58,7 +60,7 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
   const haende = useMemo(() => [HELD_KNOCHEN.hand, HELD_KNOCHEN.handL].map(n => figur.getObjectByName(n)), [figur]);
   if (!tag) return null;
   return (g: THREE.Group, dt: number) => {
-    const jetzt = performance.now(), a = LAGE.fuehrung.get(id)?.(jetzt) ?? tag.jetzt(jetzt), l = lauf.current, s = spieler.current?.position;
+    const jetzt = performance.now(), a = LAGE.fuehrung.get(id)?.(jetzt) ?? tag.jetzt(jetzt), l = lauf, s = spieler.current?.position;
     const drinnen = a.tut === 'drinnen';
     // Vor den Augen des Spielers wird niemand versetzt, nach einem Geleit etwa geht er zurück.
     const gesehen = !!s && Math.hypot(s.x - l.x, s.z - l.z) < EIMER_SICHT;

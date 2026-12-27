@@ -1,3 +1,4 @@
+import { mitRegenfilm } from './regenmaterial.js';
 import * as THREE from 'three';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { nachMetern, ORTE, REGIONEN } from '../data/inhalte.js';
@@ -153,6 +154,7 @@ export function baueStrassenkulissen(
       if (!material) {
         material = verwittert ? baueQuerschnittMaterial(MILBINGEROBEN_AN, MILBINGERDETAIL_AN, MILBINGERRAND_AN, alterung, hofzufahrtAktiv, !!wuchs && KOLLAPS_AN)
           : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
+        mitRegenfilm(material, 'strasse');
         materialien.set(schluessel, material);
       }
       const mesh = new THREE.Mesh(geometrie, material);

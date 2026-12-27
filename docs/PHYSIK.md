@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-26
+last-reviewed: 2026-12-27
 shelf-life-days: 90
 ---
 # Physik im Œntal und im Fahlmoos
@@ -188,3 +188,92 @@ Einzelne Bahnen, Auftrieb, Licht, Schall und ein frei pendelnder starrer Körper
 **Größe.** Im `package-lock.json` steht `@dimforge/rapier3d-compat` 0.12.0 transitiv unter `@types/three`. Der Eintrag ist kein Nachweis eines ausgelieferten Lösers. Kein neuer Import, keine Installation. Für die Planung ein ausdrücklich hypothetisches Rechenbeispiel mit 1,5 MiB WASM, 0,3 MiB Bindungen und Übertragungsfaktor 0,4. Separates WASM ergäbe rund 1,8 MiB roh und 0,72 MiB übertragen. Bei Base64-Einbettung ergäben sich vor Kompression rund 2,3 MiB (4/3 des Binärteils plus Bindungen). Die wirklichen Werte hängen von Variante, Version, Kompression und PWA-Cache ab. Dazu kommen Arbeitsspeicher, Kollisionsformen und Geländedaten. Allein 100000 Dreiecke mit drei getrennten float32-Punkten je Dreieck belegen 3,6 MB vor räumlichem Index. Deshalb nur nahe Kollisionskacheln und einfache Ersatzkörper.
 
 **Rechenzeit.** Kein erhobener M1-Wert. Bei angenommenen 60 Physikschritten/s bleiben 16,67 ms pro Schritt einschließlich aller anderen Aufgaben. Modellfall mit 80 wachen Körpern, 120 Kontaktpunkten mit je drei Bedingungen, 24 Gelenken mit je fünf Bedingungen und acht Iterationen ergibt (120 × 3 + 24 × 5) × 8 = 3840 Bearbeitungen je Schritt. Bei hypothetischen 0,1 bis 0,5 µs je Bearbeitung sind das 0,38 bis 1,92 ms allein für diese Iterationen. Paarfindung, Kontaktgeometrie, kontinuierliche Kollision, Übertragung der Posen zwischen JS und WASM sowie Zeichnen kommen hinzu. Bei 120 Hz verdoppelt sich die Zahl der Schritte je Sekunde. Ruhende Stapel kosten weniger, ein gleichzeitiger Einsturz deutlich mehr. Dies ist ein Kostenmodell mit gesetzten Eingaben, keine Aussage über die Geschwindigkeit einer konkreten Bibliothek.
+
+## D1596–D1600 · Wetter, Teil eins · 27.12.2026
+
+Die Regeln sind seit 27.12.2026 Vorgabe, `?wetter=0` schaltet sie ab. [Werte](../content/wetter.json) und Schema `Wetterdaten` enthalten die Setzungen.
+Die Vergleichsadresse `/?wetter=1&absetzen=1444,419,150&zeit=0.4` hält die Uhr im Landregen an.
+Am selben Hof ist es um `zeit=0.1` trocken, um `zeit=0.6` nach dem Regen noch nass.
+Mit W/A/S/D gehen, mit Umschalt rennen und loslassen, mit B im Gras ducken.
+Für einen laufenden Tagesgang `/?wetter=1&bewohner=1` ohne Messparameter verwenden.
+`ausruestung=1` ergänzt die Kleidungsfunde, `geraete=1` den Breitbrenner auf R.
+
+**Ausgangslage.** `FOKUS_REGEN` in `engine/battle.ts` regeneriert Fokus. Im [Kampfsystem v2](design/BRACHLAND_Kampfsystem_v2.md)
+ist der Firnkern an Wetter oder Jahreszeit gebunden. Firnhase und Schneehuhn tragen die Bedingung
+`frost`, die übrigen zwölf Arten `beliebig`. Die Verteilung der Kreaturen bleibt unverändert.
+D821 mischte den Wind aus Standort und Tageszeit. D1531 lieferte bereits eine wandernde Böe für
+`windmaterial.ts` über `windfeld.ts`. Diese Materialbewegung bleibt bis Teil zwei beim Bestand.
+
+### Übergabe an die Darstellung
+
+Einziger Lesepunkt ist `WETTER.aktuell` aus [spiel/wetter.ts](../src/spiel/wetter.ts).
+`undefined` lässt das feste Wetter gelten. Dazu gehören die Vorgabe ohne Schalter, beide Arten von
+Regentenkampf und die Lehrkämpfe. Der Lehrweg ist ein Korridor von 60 m beiderseits der Verbindung
+der Stationen bis zum Besuch bei der Magd. Mit Lernbogen gilt er auch danach und am Weiherabzweig.
+Die harte Grenze schützt die vorgegebenen Begegnungen. Außerhalb gilt wieder der laufende Kalender.
+Der Zustand wird am Ort der Spielfigur gelesen und gilt für die ganze Szene. Nur lesen, je Bild
+neu abfragen. Die Uhr liefert alle zwei Sekunden einen Stand, die Höhe folgt der Figur.
+
+| Feld | Bedeutung |
+|---|---|
+| `sekunden`, `von`, `nach`, `wechselanteil`, `lage` | Spielsekunden ab Tag 0, Profile vor und nach dem Wechsel, weicher Anteil 0 bis 1, vorherrschender Name. Für Übergänge die kontinuierlichen Werte lesen. |
+| `regenMmH`, `feuchte`, `bezugC`, `temperaturC` | Niederschlagsrate in mm/h, relative Feuchte 0 bis 1, °C auf 500 m und an der Figur. |
+| `windX`, `windZ`, `windMs`, `boe` | Komponenten in m/s nach Osten und Süden, Betrag einschließlich Böe, momentaner Böenfaktor. Die Gradangabe in den Daten ist die meteorologische Herkunft. |
+| `bodennaesse`, `bachPlusM` | Benetzungsanteil 0 bis 1 und Pegelhub in m über dem normalen Bachspiegel. Bis zum synchronen Umbau von Oberfläche und Wasserlot bleiben Waten, Steg und Wehr beim bisherigen Pegel. |
+| `pollen`, `schutzSuchen` | Weg eines frisch gelösten Korns in einer Sekunde in m, y nach oben, mit `freisetzung` von 0 bis 1. Ab 1 mm/h suchen Tiere und Bewohner Schutz. |
+
+### Klima und Wasserhaushalt
+
+Regionaler Bezug ist das **DWD Climate Data Center, vieljährige Mittel 1991–2020, Niederschlag und
+Niederschlagstage**, bayerisches Alpenvorland um Rosenheim. Die regionale Messreihe lag hier nicht
+vor. Alle Häufigkeiten sind eine Annäherung an einen feuchten Alpenrand im Frühherbst.
+Sie sind keine abgelesenen DWD-Werte. Die Spielwelt beginnt laut D1528 im September.
+Der Ansatz wiederholt dieses Klima ohne Jahreszeiten, Schnee oder örtlichen Föhnstau.
+
+- Vier Abschnitte je Kalendertag mit 48 % trocken, 30 % bedeckt, 6 % Nieselregen, 4 % Landregen,
+  0,5 % Gewitter und 8 % Nebel sowie 3,5 % Föhn. Rechnerisch ergibt sich bei unabhängiger Wahl
+  an rund 131 von 365 Tagen mindestens ein Regenprofil. Das ist eine Zählung der gezogenen
+  Abschnitte ohne Überhänge und ohne meteorologische Tagesschwelle. Das Jahresäquivalent beträgt
+  8.760 h × (0,06 × 0,22 + 0,04 × 1,9 + 0,005 × 10) mm/h = 1.219,392 mm.
+  Die Gewitterrate ist über eine Gewitterlage gemittelt. Lokale Spitzen fehlen.
+- Welt-Saat 1 wie die Vegetation. Der Startversatz −10 legt den ersten Landregen auf den Vormittag,
+  damit sich der Versuch am ersten Tag spielen lässt. Die weiche kubische Blende dauert zwei
+  Kalenderstunden, also 120 Spielsekunden nach D178. Böen sind ein periodischer Ersatz für Turbulenz.
+  Die Lufttemperatur fällt um 6,5 K/km nach der ICAO-Standardatmosphäre für die Troposphäre.
+  Die grafische Höhenüberhöhung wird zurückgerechnet. Inversionen sind nicht abgebildet.
+- Eine gleichmäßige Rate von 1 mm/h liefert 1 l je m² und Stunde. 70 % speisen den Oberboden,
+  30 % den Bach nach 1,5 Kalenderstunden Laufzeit. Beide Speicher erfüllen dS/dt = Zufluss − S/τ,
+  mit 4 h für Versickerung und Trocknung bzw. 6 h für den Abfluss. Der Bodenanteil folgt
+  1 − exp(−S / 2 mm). Im Bach entspricht 1 mm gespeichertem Gebietsabfluss 0,014 m Pegelhub.
+  Das ist ein gesetztes Flächenverhältnis für ein kleines Einzugsgebiet. Die Faltung mit dem Regen
+  der letzten zwölf Zeitkonstanten macht den Stand nach Rast und Laden reproduzierbar.
+
+### Eingriffe und Grenzen
+
+- Zu Fuß begrenzt die Haftung die Änderung des Geschwindigkeitsvektors auf μg. Die Rechnung
+  benutzt eine lokale Ebene. Das vorhandene Hangmodell bleibt separat. μ fällt von 0,85 auf
+  0,59 und bei voller Verschlammung auf 0,43. Auf weichem Boden wird ab 35 % Benetzung Schlamm
+  angesetzt. Das Zieltempo sinkt um bis zu 6 bzw. 19 %. Wegarbeit und Standfestigkeit hängen
+  in Wirklichkeit auch von Sohle, Gefälle und Korngröße ab. Die Kampfsteuerung bleibt getrennt.
+- Die Regenlast des getragenen Stoffs wächst aus 0,24 m² wirksamer Fläche und sinkt durch
+  Abtropfen und Trocknen nach D1578. Kleidung folgt wie Schwimmen und Gehen Echtsekunden,
+  Boden und Bach folgen dem gerafften Kalender. Die Nässe eines Stücks bleibt beim Umziehen erhalten,
+  wie bisher nur während der Sitzung. Die Erholung im Freien sinkt um höchstens 18 % bei den
+  vorhandenen Stoffen. Das ersetzt eine Körperwärmebilanz und lässt die Kälteuhr im Wasser unberührt.
+- Die Geruchsreichweite des Wolfs sinkt im Regen um bis zu 32 %, die Hörweite für Rascheln um
+  bis zu 38 %. Das ist eine Spielannahme zu Auswaschung und Maskierung. Geruch kann bei hoher Feuchte
+  auch länger am Boden haften. Der Windanteil an der Witterung folgt der Strömung und klingt bei
+  Flaute aus. Pollen folgen dem Wind durch linearen Widerstand mit τ = 0,03 m/s / g.
+  Der Rauch des Brenners verwendet den Wind beim Ausstoß, über die kurze Flugzeit konstant.
+  Mit zusätzlichem `physik=1` rechnet der Gleiter seine Anströmung aus demselben Windvektor.
+- Ab 5 mm/h verkürzt sich der Nachbrand um 30 % bei unverändertem Gasstoß und gleicher Wärmeabgabe
+  pro Sekunde. Offener Zunder liefert dann zwei statt vier Fokuspunkte. Bei vollständig nassem Boden
+  gewinnen Lichtbogen und Kriechstrom bis zu fünf Prozentpunkte Trefferchance als Ersatz für den
+  fehlenden Abstand im Rundenkampf. Der Geräteentwurf für die liegende Litze setzt bei Bodenkontakt
+  bis zu 0,25 m leitenden Saum an. Die Litze ist weiterhin nicht ausrüstbar. Eine reale Stromverteilung
+  bräuchte Leitfähigkeit, Spannung und Elektrodengeometrie. Der Luftspalt wächst nicht.
+- Landtiere suchen im eigenen Revier eine erreichbare Baumkrone. Wassertiere, Flucht und Begegnungen
+  haben Vorrang. Mit Tagesplan führen vorhandene Wege zu 13 Haus- und Unterstandsplätzen.
+  Die Plätze stehen für geschützte Eingänge, ohne geometrische Dachprüfung. Vier Tagespläne ohne
+  passenden Platz laufen weiter. Bei der einfachen Dorfroutine gehen die Leute zum Wirt oder zum
+  Ausgangspunkt. Die Regel ersetzt keine Wegplanung durch unkartierte Innenräume.

@@ -37,7 +37,7 @@ export const AKTUELLE_VERSION = 5;
 export const PLAETZE = [1, 2, 3] as const;
 export type Platz = typeof PLAETZE[number];
 export type Fassung = 'aktuell' | 'rast';
-/** Schlüssel des einzigen Platzes vor D415. Wird gelesen, nie geschrieben, nie gelöscht. */
+/** Schlüssel des einzigen Platzes vor D415. Beim ausdrücklichen Löschen von Platz 1 in die Sicherungen verschoben. */
 export const ALTER_SCHLUESSEL = 'aktuell';
 
 /**
@@ -52,7 +52,7 @@ export const KOMMT_SPAETER = [
   'einsicht (D400) — kein Code schreibt sie',
   'ausruestung (D393) — kein Code schreibt sie',
   'begehung (Kartenraster, A-29 (2)) und eigene Kartenzeichen',
-  'lehrhinweiseGesehen, spielzeit',
+  'lehrhinweiseGesehen',
   'kaelteuhr (D412) — bewusst nicht: Ufer und Laden setzen sie zurück',
 ] as const;
 

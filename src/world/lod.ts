@@ -96,6 +96,7 @@ export interface HoehenFeld {
   wiesenTal?: boolean;
   /** Nur für das Fernbild der Wiese. -1 gesperrt, 0 gemäht, 1 aufgegeben. */
   wiesenNutzung?: (x: number, z: number) => number;
+  wildbach?: import('./wildbach.js').Wildbach;
   /** `folge` (D1081) liefert feinere Teilstücke für ein Bandstück; leer heißt verrohrt. */
   bachbett?: ReturnType<typeof baueBachbett> & { folge?(ax: number, az: number, bx: number, bz: number): Bachstueck[] | undefined };
   wehrbett?: Omit<NonNullable<ReturnType<typeof baueWehrbett>>, 'profil'> & { profil(x: number, z: number): Wehrprofil | undefined };
@@ -508,6 +509,7 @@ export function hoeheAufFlaeche(
 export function spiegelAufFlaeche(
   feld: HoehenFeld, x: number, z: number, schritt: number = LOD_STUFEN[0].schritt,
 ): number {
+  if (feld.wildbach) feld = feld.wildbach.grundfeld;
   return aufNetz((px, pz) => feld.hoehe(px, pz) + feld.wasserTiefe(px, pz), feld, x, z, schritt);
 }
 
@@ -915,7 +917,11 @@ export function baueKachelGeometrie(
   if (feld.bachbett) {
     const kies = new Float32Array(positionen.length/3);
     if (feld.bachbett.umfasst(kachel.mitte[0], kachel.mitte[1], KACHEL/2)) {
-      for(let i=0;i<kies.length;i++) kies[i]=feld.bachbett.profil(positionen[i*3],positionen[i*3+2])?.gewicht ?? 0;
+      for (let i=0; i<kies.length; i++) {
+        const profil = feld.bachbett.profil(positionen[i*3],positionen[i*3+2]);
+        // Negatives Vorzeichen markiert nur das örtliche Wildbachbett.
+        if (profil) kies[i] = feld.wildbach && lod === 0 && 'watpegel' in profil ? -profil.gewicht : profil.gewicht;
+      }
     }
     g.setAttribute('bachkies', new THREE.BufferAttribute(kies,1));
   }

@@ -16,6 +16,7 @@
  * - Zum Rand des Rings werden die Halme kleiner statt zu verschwinden; dahinter übernehmen
  *   Streuschicht und Grasbüschel-Props.
  */
+import { mitRegenfilm } from './regenmaterial.js';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
@@ -236,6 +237,7 @@ export function baueGrasteppich(
   const dorfwiese = DORFWIESE_AN && berg && !fernbild;
   const feinufer = fernbild && talsaum && texel === 3;
   const uferFrei = (x: number, z: number) => feld.biom(x, z) === 'wiese' && grastiefe(x, z) <= .02
+    && (!feld.wildbach || (feld.wildbach.profil(x, z)?.rand ?? Infinity) > feld.wildbach.plan.kiessaum)
     && !aufWeg(x, z) && !gesperrt(x, z, 'streu') && (strassenwuchs?.probe(x, z)?.gras ?? 1) > 0;
   const narbenkontakt = wiesengras && GRASNARBE_AN && !fernbild;
   const moorhalme = moor && !viel && !wiesenbild;
@@ -903,6 +905,7 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
   if (berg) { const basis = material.customProgramCacheKey; material.customProgramCacheKey = () => basis() + '-bergwiese' + (fluss ? '-fluss3' : mittelbild ? '-nahmittel' : '') + (dorfwiese ? '-dorfwiese' : ''); }
 
   mitKameralaub(material);
+  mitRegenfilm(material, 'gras');
 
   // D272: Halmkarten mit Alpha-Test; mit MSAA (Kontur) weiche Kanten über alphaToCoverage.
   if (foto || wiesengras) { material.alphaTest = HORST_SCHWELLE; material.alphaToCoverage = true; }
@@ -1402,7 +1405,24 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
         && !aufWeg(x,z) && (biom === 'wiese' || feld.biom(x-3,z) === 'wiese' || feld.biom(x+3,z) === 'wiese'
           || feld.biom(x,z-3) === 'wiese' || feld.biom(x,z+3) === 'wiese'))
         hf = ufermaske(x, z, uferFrei);
-      datenNeu[k] = h; datenNeu[k + 1] = d; datenNeu[k + 2] = wuchshoehe; datenNeu[k + 3] = hf;
+      // D1636. Auch oberhalb des Geländeeinschnitts wird der Bewuchs bei
+      // Hochwasser niedergedrückt. Derselbe Abstand gilt für die Rispen.
+      const bach = feld.wildbach, uferprofil = bach?.profil(x, z, bach.reichweiteBank);
+      if (bach && uferprofil && uferprofil.rand < uferprofil.hochgrasAb) {
+        const { kiessaum } = bach.plan;
+        const { rand, hochgrasAb } = uferprofil;
+        const wiese = THREE.MathUtils.smoothstep(rand, kiessaum, hochgrasAb);
+        // Kurze Narbe schließt sich schon eine Kiessaumbreite oberhalb
+        // des Kieses. Volle Höhe erst am trockenen Rand wie beim Altgras.
+        d *= THREE.MathUtils.smoothstep(rand, kiessaum, Math.min(2 * kiessaum, hochgrasAb));
+        wuchshoehe *= .16 + .84 * wiese ** 3;
+        nass = Math.max(nass, 1 - wiese);
+        trocken *= wiese;
+        // Negative Werte enthalten Sperren oder die 24 Bits der Ufermaske.
+        if (hf > 0) hf *= rand <= kiessaum ? 0 : .42 + .58 * wiese;
+      }
+      datenNeu[k] = uferprofil && (uferprofil.gewicht || uferprofil.abtrag) ? hoeheAufFlaeche(feld,x,z) : h;
+      datenNeu[k + 1] = d; datenNeu[k + 2] = wuchshoehe; datenNeu[k + 3] = hf;
       if (foto) continue;
       feld.bodenfarbe(x, z, farbe);
       tonNeu[k] = farbe.r; tonNeu[k + 1] = farbe.g; tonNeu[k + 2] = farbe.b;

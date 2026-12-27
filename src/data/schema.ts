@@ -229,6 +229,14 @@ export const Fragment = z.object({
 });
 export type Fragment = z.infer<typeof Fragment>;
 
+/** D1620. Kurze Absätze auf der leeren Heftseite. Die Schrift kennt nur die eigenen Zeichen. */
+const heftAbsatz = z.string().trim().min(1).regex(/^[a-zäöüß0-9 .,!?-]+$/i);
+export const Heftnotizen = z.object({
+  wetter: heftAbsatz,
+  weg: heftAbsatz,
+  pegel: heftAbsatz,
+}).strict();
+
 // ----------------------------------------------------------------- Orte
 
 /**
@@ -1097,6 +1105,20 @@ export const LernbogenDaten = z.object({
 
 // ------------------------------------------------------------ Gegenstände
 
+/** D1576–D1580. Faktoren gegenüber dem Grundzeug, Wasser als zusätzliche Masse. */
+export const Stoff = z.object({
+  fundort: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  schritt: z.number().positive().max(1),
+  rascheln: z.number().positive().max(3),
+  geruch: z.number().positive().max(3),
+  kaelte: z.number().positive().max(2),
+  wasserKg: z.number().positive().max(5),
+  saugenS: z.number().positive(),
+  trocknenS: z.number().positive(),
+  quelle: z.string().min(1),
+}).strict();
+export type Stoff = z.infer<typeof Stoff>;
+
 /**
  * Was ein Gegenstand tut.
  *
@@ -1136,7 +1158,7 @@ export const GegenstandWirkung = z.discriminatedUnion('art', [
   /** D400: Einsicht — Erfahrung aus Aufträgen, Linien und Orten, nie aus Kämpfen. Wird für Techniken ausgegeben. */
   z.object({ art: z.literal('erfahrung'), punkte: z.number().int().min(1).max(3) }),
   /** Kleidung, **ein** Platz. Seitwärts statt aufwärts: jedes Stück hat einen Preis. Werte sind Entwurf. */
-  z.object({ art: z.literal('zeug'), werte: z.record(z.string(), z.number()) }),
+  z.object({ art: z.literal('zeug'), werte: z.record(z.string(), z.number().gt(-1)), stoff: Stoff.optional() }),
   /** Fundwaffe: schaltet eine Waffe aus `content/waffen/` frei, ändert keinen Kampfwert. */
   z.object({ art: z.literal('waffe'), waffe: z.enum(['klinge', 'axt', 'speer']) }),
   /** Wissen mit Nutzen: Rezept, Karte, Schrift. `schaltet` nennt, was es öffnet (Tausch, Anzeige). */
@@ -1149,11 +1171,13 @@ export const Gegenstand = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string(),
   wirkung: GegenstandWirkung,
+  nurAusruestung: z.literal(true).optional(),
   /** Im Kampf benutzbar? Manches wirkt nur draußen. */
   imKampf: z.boolean().default(true),
   /** Wie häufig er als Beute nach einem Sieg anfällt, 0…1. */
   beuteChance: z.number().min(0).max(1).default(0),
   beschreibung: z.string().max(200),
+  kurzbeschreibung: z.string().min(1).max(100).optional(),
   /** D393: Es gibt ihn je Spielstand genau einmal (Werkzeug, Zeug, Wissen, Zugang, Fundwaffe). */
   einmalig: z.boolean().default(false),
   /** D393: Bleibt beim Tod als Bündel am Ort liegen (`spiel/oekonomie.ts` `todesverlust`). */
@@ -1162,7 +1186,9 @@ export const Gegenstand = z.object({
   traglast: z.number().int().min(1).max(99).optional(),
   /** D398: Gewicht eines Stücks in Kilogramm — Herleitung in Gegenstände-und-Aufwertung v1 §11. */
   gewicht: z.number().min(0).max(30).optional(),
-}).refine(g => !(g.einmalig && g.liegtBeiTod), 'Einmaliges geht beim Tod nicht verloren')
+}).refine(g => g.wirkung.art !== 'zeug' || !g.wirkung.stoff || (g.gewicht ?? 0) > 0,
+  'Tragbarer Stoff braucht eine Trockenmasse')
+  .refine(g => !(g.einmalig && g.liegtBeiTod), 'Einmaliges geht beim Tod nicht verloren')
   .refine(g => !['werkzeug', 'zeug', 'waffe', 'wissen', 'zugang'].includes(g.wirkung.art) || g.einmalig,
     'Werkzeug, Zeug, Fundwaffe, Wissen und Zugang sind einmalig')
   .refine(g => ['heilung', 'wiederbelebung', 'reinigung', 'fanghilfe', 'fokus'].includes(g.wirkung.art) || !g.imKampf,
@@ -1230,6 +1256,11 @@ const Preis = z.record(Kennung, z.number().int().min(1).max(40));
  * (`spiel/schmiede.ts`). `tools/oekonomiesim.ts` rechnet die Überschlagsrechnung daraus.
  */
 export const Oekonomie = z.object({
+  /** Setzung für die Zuflucht: volle Stunden des 24-Stunden-Spieltags. */
+  wartestunde: z.object({
+    morgen: z.number().int().min(0).lt(12),
+    abend: z.number().int().min(12).lt(24),
+  }).strict(),
   /** Achse Stahl: Kosten je Waffenstufe. Wirkung je Stufe bleibt `schmiede.ts` (`JE_STUFE`). */
   schmiede: z.array(z.object({ stufe: z.number().int().min(1).max(4), preis: Preis, vorschlag: z.boolean().default(false) })).min(3),
   /** Was ein Getöteter hinterlässt (D379: Material nur von Getöteten). */
@@ -1303,6 +1334,7 @@ export const Oekonomie = z.object({
     /** Plätze für Beigaben in der Flasche (eine Technik kann einen zweiten öffnen). */
     beigabePlaetze: z.number().int().min(1).max(2),
   }),
+  wasserfunke: z.object({ bei: Kennung, nach: Kennung, preis: Preis, name: z.string().min(1), erstsatz: z.string().min(1) }),
   /** D912: Wo Axt und Speer herkommen (`src/spiel/fundwaffen.ts`): liegen an einem Ort oder sind Lohn eines Auftrags. */
   fundwaffen: z.object({ aufhebenM: z.number().min(1).max(10), waffen: z.array(z.object({ waffe: z.enum(['axt', 'speer']), gegenstand: Kennung,
     region: Kennung.optional(), ort: z.tuple([z.number(), z.number()]).optional(), auftrag: Kennung.optional() })
@@ -1451,6 +1483,7 @@ export const Waffenteil = z.object({
   text: z.string().max(200),
   /** Braucht eine eigene Pose oder einen eigenen Clip (z. B. zweite Hand am Griff). */
   brauchtPose: z.boolean().default(false),
+  stumpf: z.boolean().optional(),
 }).strict();
 export type Waffenteil = z.infer<typeof Waffenteil>;
 
@@ -1467,7 +1500,30 @@ const Waffenfamilie = z.object({
   .refine(f => f.kopf.every(t => t.id !== f.referenz.kopf || t.ausgleich === 1) && f.schaft.every(t => t.id !== f.referenz.schaft || t.ausgleich === 1),
     'Referenzteile tragen den Ausgleich 1');
 
+const Einsatz = z.object({
+  name: z.string().min(1), zusatzKg: z.number().nonnegative(), breiteUm: z.number().positive(),
+}).strict();
+
+const Schmiedestufe = z.number().int().min(0).max(3);
+const Werkstueck = z.object({
+  kopf: Kennung, schaft: Kennung, bezahlt: Schmiedestufe, aktiv: Schmiedestufe,
+}).strict().refine(w => w.aktiv <= w.bezahlt);
+export type Werkstueck = z.infer<typeof Werkstueck>;
+export const Werkstattstand = z.object({ klinge: Werkstueck, axt: Werkstueck, speer: Werkstueck }).partial().strict();
+export type Werkstattstand = z.infer<typeof Werkstattstand>;
+
 export const Waffenbaukasten = z.object({
+  werkstatt: z.object({
+    herkunft: z.string().min(1), erstsatz: z.string().min(1),
+    fundhinweis: z.object({
+      chitinspan: z.string().min(1), federstahl: z.string().min(1), haertling: z.string().min(1),
+    }).strict(),
+    einsatzrat: z.object({
+      leichter: z.string().min(1), schneide: z.string().min(1), spitze: z.string().min(1), hammer: z.string().min(1),
+    }).strict(),
+    stufen: z.tuple([Einsatz, Einsatz, Einsatz, Einsatz]).refine(a => a[0].zusatzKg === 0 &&
+      a.every((t, i) => !i || t.zusatzKg > a[i - 1].zusatzKg && t.breiteUm < a[i - 1].breiteUm)),
+  }).strict(),
   physik: z.object({
     armTraegheit: z.number().positive().describe('kg·m², Arm um die Schulter'),
     armMasse: z.number().positive().describe('kg, was beim Stoss mitbewegt wird'),
@@ -1497,8 +1553,8 @@ export type Waffenbaukasten = z.infer<typeof Waffenbaukasten>;
 // ------------------------------------------------------- Waffenfamilien und Wirken (D405, Entwurf)
 
 /**
- * Plan der Waffenfamilien (D404/D405): was es gibt, was kommen soll, und was dafür fehlt. **Keine Kampfwerte**
- * — die stehen für den Bestand in `content/waffen/`, für neue Familien gibt es sie erst nach der Messung.
+ * Plan der Waffenfamilien (D404/D405). Spielbare Waffen stehen in `content/waffen/`.
+ * Die Probe liefert nur die Körper für einen Vergleich mit einem vorhandenen Schlag.
  */
 export const Waffenfamilienplan = z.object({
   familien: z.array(z.object({
@@ -1519,7 +1575,10 @@ export const Waffenfamilienplan = z.object({
     aufwand: z.enum(['S', 'M', 'L']),
     /** Baukasten-Familie, deren Formel und Teile sie teilt (`content/waffenteile.json`), falls es eine gibt. */
     baukasten: z.enum(['klinge', 'axt', 'speer']).optional(),
-  }).strict()).min(3),
+    probe: z.object({ kopf: Waffenteil, schaft: Waffenteil }).strict().optional(),
+  }).strict().refine(f => !f.probe || (f.status === 'entwurf' && f.art === 'nah' && f.baukasten
+    && f.clips.fehlen.length > 0 && f.probe.kopf.brauchtPose),
+    'Probekörper gehören zu gesperrten Nahkampfentwürfen mit fehlender Bewegung')).min(3),
   /** Fernkampf als Entwurf: alle Zahlen ungeprüft, real verankert, Abweichung benannt (ADR-0019 Proposed). */
   fernkampf: z.object({
     waffen: z.array(z.object({
@@ -1949,6 +2008,31 @@ export const Wirken = z.array(z.object({
 export type Wirken = z.infer<typeof Wirken>;
 
 // ------------------------------------------------------- Geräte mit Elementangriffen (D410, Entwurf)
+
+const positivSI = z.number().finite().positive();
+const anteilSI = positivSI.max(1);
+export const Geraetewerte = z.object({
+  herkunft: z.string().min(60),
+  rauch: z.object({
+    hoeheM: positivSI, vorM: positivSI, auslassMs: positivSI, mitnahmeS: positivSI,
+    dichteDefizit: anteilSI, sigmaM: positivSI, diffusionM2s: positivSI,
+    masseMg: positivSI, schwelleMgM3: positivSI, atemAnteil: anteilSI, hustenS: positivSI,
+    balgHz: positivSI, ausweichenMs: positivSI,
+  }).strict(),
+  loescher: z.object({ fuellungKg: positivSI, entleerungS: positivSI, tempoAnteil: anteilSI, strahlMs: positivSI }).strict(),
+  schwaden: z.object({
+    scherungProM: positivSI, rauchM2kg: positivSI, nebelM2kg: positivSI,
+    sinkanteil: anteilSI, sinkzeitS: positivSI, bremszeitS: positivSI,
+    nebelS: positivSI, dueseM: positivSI, bodenSaumM: positivSI,
+  }).strict(),
+  zaun: z.object({ spannungV: positivSI.min(5000).max(10000), energieJ: positivSI.max(5), periodeS: positivSI.min(1),
+    nassAnteil: anteilSI, regenVollMmH: positivSI }).strict(),
+  koeder: z.object({ wurfMs: positivSI, aufwaertsMs: positivSI, hoeheM: positivSI, lockradiusM: positivSI,
+    dauerS: positivSI, abstandM: positivSI, gangMs: positivSI, beschleunigungMs2: positivSI }).strict(),
+  uebung: z.object({ zunder: z.number().int().nonnegative(), kohlensaeure: z.number().int().nonnegative(),
+    zaunbatterie: z.number().int().nonnegative(), koeder: z.number().int().nonnegative(), netzschlinge: z.number().int().nonnegative() }).strict(),
+}).strict();
+export type Geraetewerte = z.infer<typeof Geraetewerte>;
 
 /**
  * Geräte (D409/D410): Technik der Welt, die ein Element aus `ELEMENTE` trägt. Das Gerät in der Hand bestimmt,
@@ -2540,13 +2624,23 @@ export const GegnersinnDaten = z.object({
   herkunft: z.string().min(1), reibung: z.number().positive(), rueckwaerts: z.number().positive().max(1),
   leichteWunde: z.number().positive().max(1), flankeGrad: z.number().positive().max(180), wundAb: z.number().positive().max(1),
   reaktionS: z.number().positive(), lueckeS: z.number().positive(), rudelLuftM: z.number().positive(),
+  warteAnteil: z.number().nonnegative().max(0.2),
   arten: z.object({
-    wolf: Beisser, fuchs: Beisser, myzelmolch: Beisser,
+    wolf: Beisser.extend({ bissAbstandM: z.number().positive() }), fuchs: Beisser, myzelmolch: Beisser,
     keiler: Jagdweise, grathorn: Jagdweise, gams: Jagdweise,
     wegelagerer: Jagdweise, speermann: Jagdweise, axtmann: Jagdweise,
   }).strict(),
 }).strict();
 export type GegnersinnDaten = z.infer<typeof GegnersinnDaten>;
+
+/** D1594 · Gleitreibung und Richtung beim Waffenkontakt. */
+export const KampfflussDaten = z.object({
+  herkunft: z.string().min(1),
+  reibung: z.number().positive().max(1),
+  seitlichGrad: z.number().positive().lt(90),
+  abwaertsGrad: z.number().positive().lt(90),
+  gegnerwaffen: z.record(Kennung, z.enum(['klinge', 'axt', 'speer'])),
+}).strict();
 
 /** D1515 · Ausschließlich für die renderfreie Kampfprobe. Zeiten in s, Längen in m. */
 const Spielweise = z.object({
@@ -2850,7 +2944,40 @@ export type Belegung = z.infer<typeof Belegung>;
  * Fehlende Felder ergänzt `ergaenzeStand` vorher aus `LEERER_STAND` (der Weg „ohne Versionssprung“).
  */
 const kennung = z.string().min(1);
+// D1601–D1608. Dimensionslose Ausschläge, Größe in cm. Die Originaliris bleibt ungefärbt.
+const ausschlag = z.number().min(-1).max(1);
+const anteilForm = z.number().min(0).max(1);
+const figurfarbe = z.string().regex(/^#[0-9a-f]{6}$/i);
+const originalOderFarbe = z.union([z.literal(''), figurfarbe]);
+const Kopfform = z.object({
+  breite: ausschlag, kiefer: ausschlag, nase: ausschlag, augenabstand: ausschlag, brauen: ausschlag, alter: anteilForm,
+});
+export const Figurenform = Kopfform.extend({
+  narben: anteilForm, sommersprossen: anteilForm, augenfarbe: originalOderFarbe,
+  groesse: z.number().int().positive(), statur: ausschlag,
+});
+const formmass = z.number().positive();
+export const FigurenwahlDaten = z.object({
+  quelle: z.string().min(1),
+  groesse: z.object({ w: formmass, m: formmass, min: formmass, max: formmass })
+    .refine(g => g.min <= Math.min(g.w, g.m) && Math.max(g.w, g.m) <= g.max),
+  staturAnteil: anteilForm,
+  rumpfMeter: z.object({ schenkel: formmass, huefte: formmass, brust: formmass, hals: formmass,
+    schulter: formmass, arm: formmass }).refine(r => r.schenkel < r.huefte && r.huefte < r.brust && r.brust < r.hals && r.schulter < r.arm),
+  formMillimeter: z.object({ breite: formmass, kiefer: formmass, nase: formmass,
+    augenabstand: formmass, brauen: formmass, alter: formmass }),
+  koepfe: z.array(Kopfform).min(6),
+  augen: z.record(z.string(), originalOderFarbe), haar: z.record(z.string(), figurfarbe),
+  haut: z.array(anteilForm).nonempty(), stoff: z.record(z.string(), originalOderFarbe),
+});
+
+// Grenze aus dem Oberflächenauftrag. Sogar mit Base64 und Vorspann höchstens 40 kB (ASCII).
+export const VorschauWebp = z.string().max(40_000).regex(/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]{6}XRUJQ[A-Za-z0-9+/]+={0,2}$/);
+export const SpielzeitMs = z.number().int().nonnegative().safe();
+
 export const SpielstandDaten = z.object({
+  spielzeitMs: SpielzeitMs.optional(),
+  vorschau: VorschauWebp.optional(),
   version: z.number().int().positive(),
   team: z.array(z.object({
     kreatur: kennung,
@@ -2881,8 +3008,8 @@ export const SpielstandDaten = z.object({
   bewohner: Bewohnerstand.optional(),
   eimer: Eimerstand.optional(),
   richtungskampf: z.boolean(),
-  held: z.object({ name: z.string() }).passthrough().nullable(),
-  waffenStufen: z.object({ klinge: z.number(), axt: z.number() }).passthrough(),
+  held: z.object({ name: z.string(), form: Figurenform.optional().catch(undefined) }).passthrough().nullable(),
+  waffenStufen: z.object({ klinge: z.number(), axt: z.number(), werkstatt: Werkstattstand.optional() }).passthrough(),
   lagerSieg: z.record(z.string(), z.number().finite()),
   /** D899: Tausch je Rast und bezahlte Reviere (`src/spiel/tausch.ts`). */
   getauscht: z.record(z.string(), z.number().int().min(0)).optional(),
@@ -3080,7 +3207,27 @@ export const AktionsblickDaten = z.object({
 }).strict().refine(b => b.wechselGrad < b.halbwinkelGrad, 'Der Blickwechsel muss im Blickfeld möglich bleiben');
 
 /** SI-Werte der Physikprobe. Höhen in m, Zeit in s, Winkel des Standorts in Grad. */
-const positivSI = z.number().finite().positive();
+// D1636. Kartenzüge in Fließrichtung. Stufen je [Station m, Gewicht, Breite m, Schrägversatz m, Knick m, Felsposition in Achteln der Breite ab Mitte].
+export const Wildbachplan = z.object({
+  region: z.literal('oental'), linien: z.array(z.number().int().nonnegative()).length(4),
+  saat: z.number().int(), abfluss: positivSI, beckengefaelle: positivSI.max(.1), beckenbreite: positivSI,
+  stufen: z.array(z.tuple([positivSI, positivSI, positivSI, z.number().finite(), z.number().finite(), z.number().int().min(-2).max(2)]))
+    .nonempty().refine(a => a.every(([s], i) => !i || s > a[i - 1][0]), 'Stufen müssen talwärts folgen'),
+  furt: z.tuple([positivSI, positivSI]).refine(([a,b]) => a < b),
+  querstamm: positivSI, schraege: positivSI, radius: positivSI, schaumSekunden: positivSI,
+  walzeMeter: positivSI.max(2), extinktion: positivSI, spritzhoehe: positivSI.max(.3),
+  rauschsteine: z.array(z.tuple([z.number().int().nonnegative(), positivSI, z.number().min(-.8).max(.8), positivSI])),
+  kiessaum: positivSI, hochgrasAb: positivSI, hanggrasAb: positivSI.max(4), banksteigung: positivSI.max(.38),
+  krautJeMeter: positivSI, wurzelJeMeter: positivSI,
+  kiesJeMeter: positivSI, farnJeMeter: positivSI, totholz: z.array(z.number().int().nonnegative()),
+  gischtJeFall: z.number().int().positive(), nah: positivSI, tonBezug: positivSI,
+}).strict().refine(b => b.totholz.every(i => i < b.stufen.length), 'Totholz braucht eine Stufe')
+  .refine(b => b.rauschsteine.every(([i]) => i < b.stufen.length)
+    && new Set(b.rauschsteine.map(([i]) => i)).size === b.rauschsteine.length, 'Höchstens ein Rauschstein je Kolk')
+  .refine(b => b.kiessaum < b.hochgrasAb && b.hochgrasAb <= b.hanggrasAb && b.hanggrasAb > .85,
+    'Das Hochgras beginnt außerhalb des Kiessaums, an der Hangbank weiter oben');
+export type Wildbachplan = z.infer<typeof Wildbachplan>;
+
 export const Physik = z.object({
   schwerkraft: positivSI, luftdichte: positivSI, wasserdichte: positivSI, schalltempo: positivSI,
   startdatum: z.string().date(), breitengrad: z.number().min(-90).max(90),
@@ -3106,3 +3253,74 @@ export const Physik = z.object({
   quelle: z.string().min(1),
 }).strict().refine(p => p.holzdichte < p.wasserdichte, 'Treibholz muss schwimmen');
 export type Physik = z.infer<typeof Physik>;
+
+/** D1596–D1600. Zeit in Kalenderstunden, Böen in Spielsekunden. */
+const wetterAnteil = z.number().min(0).max(1);
+const wetterProfil = z.object({
+  gewicht: positivSI, regenMmH: z.number().nonnegative().finite(), windMs: positivSI,
+  ausGrad: z.number().min(0).lt(360), boe: Anteil, feuchte: wetterAnteil, gradC: z.number().finite(),
+}).strict();
+export const Wetterdaten = z.object({
+  saat: z.number().int(), startAbschnitt: z.number().int(), abschnittH: positivSI, wechselH: positivSI,
+  bezugM: z.number().finite(), abnahmeKProKm: positivSI, tageshubK: positivSI,
+  maximumUhr: z.number().min(0).lt(24), streuungGrad: positivSI.max(90), boeS: positivSI,
+  lagen: z.object({
+    trocken: wetterProfil, bedeckt: wetterProfil, nieselregen: wetterProfil, landregen: wetterProfil,
+    gewitter: wetterProfil, nebel: wetterProfil, foehn: wetterProfil,
+  }).strict(),
+  wasser: z.object({
+    bodenH: positivSI, filmMm: positivSI, abfluss: positivSI.lt(1), laufzeitH: positivSI,
+    bachH: positivSI, pegelMJeMm: positivSI,
+  }).strict(),
+  tritt: z.object({
+    trocken: positivSI, nass: positivSI, schlamm: positivSI,
+    tempoNass: positivSI.max(1), tempoSchlamm: positivSI.max(1), matschAb: Anteil,
+  }).strict().refine(t => t.trocken > t.nass && t.nass > t.schlamm && t.tempoNass > t.tempoSchlamm),
+  schleichen: z.object({ geruchVerlust: Anteil, hoerenVerlust: Anteil, vollwindMs: positivSI }).strict(),
+  stoff: z.object({
+    flaecheM2: positivSI, bezugKg: positivSI, grundKg: positivSI, grundTrockenS: positivSI, kuehlC: z.number().finite(), spanneK: positivSI, verlust: Anteil,
+  }).strict(),
+  elemente: z.object({
+    regenVollMmH: positivSI, brandVerlust: Anteil, zunderVerlust: Anteil, stromBonus: Anteil,
+    stromBodenM: positivSI, stromZuege: z.array(z.string().min(1)).min(1), pollenSinkenMs: positivSI,
+  }).strict(),
+  schutz: z.object({
+    abMmH: positivSI, lehrwegM: positivSI, stammAbstandM: positivSI, dach: z.record(z.string(), z.string().min(1)),
+  }).strict(),
+  quelle: z.string().min(1),
+}).strict().refine(w => w.wechselH <= w.abschnittH, 'Wechsel länger als Wetterabschnitt')
+  .refine(w => Object.values(w.lagen).reduce((s, l) => s + l.gewicht, 0) === 100, 'Gewichte in Prozent');
+export type Wetterdaten = z.infer<typeof Wetterdaten>;
+
+// D1666. Anteile sind relative Änderungen, auch auf bereits glatten Flächen.
+const regenstoff = z.object({ poren: Anteil, film: Anteil, trockenH: positivSI }).strict();
+export const Regenbilddaten = z.object({
+  stoffe: z.object({
+    erde: regenstoff, weg: regenstoff, strasse: regenstoff, fels: regenstoff, rinde: regenstoff,
+    putz: regenstoff, holz: regenstoff, dach: regenstoff, metall: regenstoff, glas: regenstoff, blatt: regenstoff,
+  }).strict(),
+  rest: Anteil, kronenschutz: wetterAnteil, dachschutz: wetterAnteil,
+  blattSenkungM: positivSI, halmNeigungRad: positivSI.lt(Math.PI / 2), perlenBisM: positivSI,
+  aufhellung: z.object({ wiese: positivSI, boden: positivSI, weg: positivSI, wand: positivSI }).strict(),
+  grashimmel: z.object({ rotZuGruen: positivSI, blauZuGruen: positivSI }).strict(),
+  fassade: z.object({ spruehnebel: wetterAnteil, laufbreiteM: positivSI, laufhoeheM: positivSI }).strict(),
+  asphalt: z.object({ einzugsverhaeltnis: positivSI, auslaufM: positivSI, bruchrauheit: Anteil,
+    neigungAb: positivSI, neigungVoll: positivSI,
+  }).strict().refine(a => a.neigungAb < a.neigungVoll, 'Steigung der Bruchflanke in m/m'),
+  mulde: z.object({ abNaesse: Anteil, tiefeM: positivSI, saumM: positivSI, ringTempoMs: positivSI,
+    einzugM2: positivSI, laufbreiteM: positivSI, mindestGefaelle: positivSI, brechzahl: positivSI.gt(1),
+    kieshoeheM: positivSI, himmelsanteil: wetterAnteil, streulicht: wetterAnteil,
+    ringSteigung: positivSI, kroneS: positivSI, kronenglanz: wetterAnteil,
+  }).strict(),
+  fall: z.object({
+    schichten: z.array(z.object({ bisM: positivSI, anzahl: positivSI.int() }).strict()).min(3).max(4)
+      .refine(s => s.every((v, i) => !i || v.bisM > s[i-1].bisM), 'Schichten von nah nach fern'),
+    reduziert: Anteil, belichtungS: positivSI, spritzerMs: positivSI,
+    strichBelichtungS: positivSI, streukreisM: positivSI, strichDeckkraft: Anteil,
+    strichDichte: wetterAnteil, fernBuendelM: positivSI,
+    aufprallProS: positivSI.int(), traufenAbstandM: positivSI,
+    tropfen: z.array(z.object({ durchmesserMm: positivSI, cw: positivSI }).strict()).min(1),
+  }).strict(),
+  quelle: z.string().min(1),
+}).strict();
+export type Regenbilddaten = z.infer<typeof Regenbilddaten>;

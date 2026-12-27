@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /** BRACHLAND — Karte, Beutel und Fundstücke des Brachgängers. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Wegtext } from '../spiel/oental-wegtext.js';
@@ -5,16 +6,17 @@ import type { Weltdaten } from '../world/osm.js';
 // Im Bündel, nicht per fetch: Die Nennung muss auch im Flugmodus da sein, und
 // `herkunft.json` liegt nicht im Precache (nur js/css/html/glb, D82).
 import HERKUNFT from '../../public/herkunft.json';
-import { GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, WANDERFIGUREN, nachMetern, regionsMasse }
+import { AUFTRAEGE, GEGENSTAENDE, FRAGMENTE, FUNDTEXTE, ORTE, REGIONEN, REVIERWELT, WANDERFIGUREN, nachMetern, regionsMasse }
   from '../data/inhalte.js';
 import { KARTENABSTAND, kartenlayout,
   zeichneKarte, zeichneMarken, type Kartenmarke } from './karte.js';
+import { Wanderkarte } from './Wanderkarte.js';
 import { kartenwissen, wissenslegende, zeichneKartenwissen } from './kartenwissen.js';
-import { aktiverPlatz, plaetze } from '../spiel/spielstand.js';
+import { aktiverPlatz, plaetze, plaetzeMitVorschau } from '../spiel/spielstand.js';
 import { INNENABSTAND, MENUEFARBE as FARBE, MenueRahmen, type Reiter } from './MenueRahmen.js';
 import type { LeerenPlatzStarten, PlatzFortsetzen, SpielstandAktionen } from './MenueUnterseiten.js';
 import { BeutelReiter, type Heilmittelgriff, type Kleidungsgriff, type Krautgriff } from './MenueBeutel.js';
-import { HeftGespraeche } from './HeftGespraeche.js';
+import { HeftGespraeche, OffenesHeft } from './HeftGespraeche.js';
 import { fahlmoosWegtext } from '../spiel/fahlmoos-wegtext.js';
 
 export type { Reiter } from './MenueRahmen.js';
@@ -31,6 +33,7 @@ export interface MenueProps {
   /** Gelesene Fundstücke — die Leseliste. */
   fragmente: string[];
   besuchteOrte: string[];
+  auftraege?: Readonly<Record<string, string>>;
   /** Weltposition des Spielers. */
   spieler: [number, number];
   /** Verfolgtes Auftragsziel, falls eines gesetzt ist. */
@@ -63,18 +66,58 @@ export function Menue(p: MenueProps) {
   return <MenueRahmen onSchliessen={p.onSchliessen} schalterImSpiel={p.schalterImSpiel} nurPause={p.nurPause}
     onFigur={p.onFigur} richtung={p.richtung} onRichtung={p.onRichtung} spielstandAktionen={p.spielstandAktionen}
     onPlatzFortsetzen={p.onPlatzFortsetzen} onLeerenPlatzStarten={p.onLeerenPlatzStarten}
-    aktiverPlatz={aktiverPlatz} ladePlaetze={plaetze}
+    aktiverPlatz={aktiverPlatz} ladePlaetze={OBERFLAECHE ? plaetzeMitVorschau : plaetze}
     aktuelleRegion={p.region ? REGIONEN.get(p.region)?.name : undefined} regionname={id => REGIONEN.get(id)?.name ?? id} kinder={inhalt} />;
 }
 
 // ------------------------------------------------------------------ Karte
 
 function KartenReiter(p: MenueProps) {
+  // Auch bei einer Messadresse ohne Wegtext bleiben fremde Regionen außerhalb des Blatts.
+  const region = p.region ?? (OBERFLAECHE
+    ? [...REGIONEN.values()].find(r => r.bbox.every((v, i) => v === p.welt.bbox[i]))?.id : undefined);
+  const marken = useMemo<Kartenmarke[]>(() => {
+    const m: Kartenmarke[] = [];
+    // Nur **besuchte** Orte und **gelesene** Fundstücke. Eine Karte, die alles
+    // verrät, ersetzt das Suchen; eine, die nichts zeigt, ersetzt gar nichts.
+    for (const id of p.besuchteOrte) {
+      const o = ORTE.get(id);
+      if (!o || (region && o.region !== region)) continue;
+      const [x, z] = nachMetern(o.ort, p.welt.bbox);
+      m.push({ x, z, art: o.art === 'zuflucht' ? 'zuflucht' : 'ort', name: o.name });
+    }
+    for (const id of p.fragmente) {
+      const f = FRAGMENTE.get(id);
+      if (!f || (region && f.region !== region)) continue;
+      const [x, z] = nachMetern(f.ort, p.welt.bbox);
+      m.push({ x, z, art: 'fund', name: f.titel });
+    }
+    if (p.ziel) m.push({ x: p.ziel.x, z: p.ziel.z, art: 'ziel', name: p.ziel.name });
+    m.push({ x: p.spieler[0], z: p.spieler[1], art: 'spieler' });
+    return m;
+  }, [p.besuchteOrte, p.fragmente, p.ziel?.x, p.ziel?.z, p.ziel?.name,
+    p.spieler[0], p.spieler[1], p.welt.bbox, region]);
+
+  // D916: Flurkarte und Pegelbuch zeichnen ein, was auf ihnen steht.
+  const wissen = useMemo(() => kartenwissen(p.beutel, region ? REGIONEN.get(region) : undefined, p.welt.hoeheMin),
+    [p.beutel, region, p.welt]);
+
+  const wegtext = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
+  if (OBERFLAECHE) return <Wanderkarte welt={p.welt} masse={regionsMasse(p.welt.bbox)} wegtext={wegtext}
+    landschaft={region ? REVIERWELT.revierAn(region, p.spieler[0], p.spieler[1])?.name : undefined}
+    wissen={wissen} marken={marken}
+    fundzahl={[...FRAGMENTE.values()].filter(f => !region || f.region === region).length} />;
+  return <Feldkarte welt={p.welt} region={p.region} ziel={p.ziel} wegtext={wegtext} wissen={wissen} marken={marken} />;
+}
+
+function Feldkarte(p: Pick<MenueProps, 'welt' | 'region' | 'ziel' | 'wegtext'> & {
+  wissen: ReturnType<typeof kartenwissen>; marken: Kartenmarke[];
+}) {
+  const { wissen, marken, wegtext } = p;
   const canvas = useRef<HTMLCanvasElement>(null);
   const raster = useRef<HTMLDivElement>(null);
   const kartenfuss = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState(() => kartenlayout(320, 320, 0, false));
-  const wegtext: Wegtext | undefined = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
   const mitText = !!wegtext;
   const { kante, kartenspalte, nebeneinander, textbreite } = layout;
   useLayoutEffect(() => {
@@ -93,31 +136,6 @@ function KartenReiter(p: MenueProps) {
     beobachter.observe(fuss);
     return () => beobachter.disconnect();
   }, [mitText]);
-
-  const marken = useMemo<Kartenmarke[]>(() => {
-    const m: Kartenmarke[] = [];
-    // Nur **besuchte** Orte und **gelesene** Fundstücke. Eine Karte, die alles
-    // verrät, ersetzt das Suchen; eine, die nichts zeigt, ersetzt gar nichts.
-    for (const id of p.besuchteOrte) {
-      const o = ORTE.get(id);
-      if (!o || (p.region && o.region !== p.region)) continue;
-      const [x, z] = nachMetern(o.ort, p.welt.bbox);
-      m.push({ x, z, art: o.art === 'zuflucht' ? 'zuflucht' : 'ort', name: o.name });
-    }
-    for (const id of p.fragmente) {
-      const f = FRAGMENTE.get(id);
-      if (!f || (p.region && f.region !== p.region)) continue;
-      const [x, z] = nachMetern(f.ort, p.welt.bbox);
-      m.push({ x, z, art: 'fund', name: f.titel });
-    }
-    if (p.ziel) m.push({ x: p.ziel.x, z: p.ziel.z, art: 'ziel', name: p.ziel.name });
-    m.push({ x: p.spieler[0], z: p.spieler[1], art: 'spieler' });
-    return m;
-  }, [p.besuchteOrte, p.fragmente, p.ziel, p.spieler, p.welt.bbox, p.region]);
-
-  // D916: Flurkarte und Pegelbuch zeichnen ein, was auf ihnen steht.
-  const wissen = useMemo(() => kartenwissen(p.beutel, p.region ? REGIONEN.get(p.region) : undefined, p.welt.hoeheMin),
-    [p.beutel, p.region, p.welt]);
 
   useEffect(() => {
     const c = canvas.current;
@@ -199,6 +217,10 @@ const Legende = ({ id, farbe, text, lesefokus }: { id?: string; farbe: string; t
 );
 
 function Heft(p: MenueProps) {
+  if (OBERFLAECHE) return <OffenesHeft orte={p.besuchteOrte} figuren={WANDERFIGUREN}
+    ortsdaten={[...ORTE.values()]} auftraege={p.auftraege ?? {}} auftragsdaten={AUFTRAEGE}
+    funde={p.fragmente.flatMap(id => FUNDTEXTE.get(id) ?? [])} anzahl={FUNDTEXTE.size}
+    herkunft={<Herkunft />} />;
   return (
     <div className="feldbuch-heft">
       <Abschnitt titel={`Fundstücke — ${p.fragmente.length} von ${FUNDTEXTE.size}`}>
@@ -227,21 +249,21 @@ function Heft(p: MenueProps) {
 
 /** Lizenznachweise stehen offline im Heft bereit. */
 function Herkunft() {
-  const [offen, setOffen] = useState(false);
+  const [offen, setOffen] = useState(OBERFLAECHE);
   const liste: { rolle: string; autor: string; lizenz: string; quelle: string }[] = HERKUNFT;
   return (
     <div style={{ marginTop: 10, borderTop: `1px solid ${FARBE.rand}`, paddingTop: 8 }}>
-      <button onClick={() => setOffen(o => !o)} style={{
+      {!OBERFLAECHE && <button onClick={() => setOffen(o => !o)} style={{
         background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', minHeight: 36,
         fontSize: '0.875rem', color: FARBE.aus,
       }}>
         {offen ? '▾' : '▸'} Herkunft der Modelle
-      </button>
+      </button>}
       {offen && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6, fontSize: 11, color: FARBE.matt }}>
           {liste.map(e => (
             <div key={e.rolle}>
-              <span style={{ color: FARBE.text }}>{e.rolle}</span> — {e.autor}, {e.lizenz}
+              <span style={{ color: FARBE.text }}>{e.rolle}</span>{OBERFLAECHE ? ' · ' : ' — '}{e.autor}, {e.lizenz}
               <span style={{ color: FARBE.aus }}> · {e.quelle.split(',')[0]}</span>
             </div>
           ))}

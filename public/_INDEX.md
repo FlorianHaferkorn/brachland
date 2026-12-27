@@ -26,6 +26,9 @@ Halle 1684 und die Scans in `material/dorf11/` bleiben vom Vorladen ausgenommen.
 | `material/dorf11/putz.bin` | D1635 · Höhen der beiden Putzkarten für den geometrischen Schnitt. |
 | `material/dorf11/wiese-arm.webp`, `material/dorf11/wiese-diff.webp`, `material/dorf11/wiese-nor.webp`, `material/dorf11/wiese.glb` | D1635 · Sieben Pflanzenarten, zwei Netzstufen und gemeinsamer Atlas. |
 | `creatures/spuerfuchs-endwirt.glb` | Eigene Spürfuchs-Marionette, 12 Materialgruppen und fünf Clips. Aufbau unter `tools/tiere/`. |
+| `stuben/regal.glb`, `stuben/fass.glb`, `stuben/kiste.glb`, `stuben/leiter.glb` | D1651 · Wirtshaus und Stadel, CC0 nach [Herkunft](../assets/HERKUNFT.md), erst beim Öffnen geladen. |
+| `stuben/werkzeugkasten.glb`, `stuben/hammer.glb`, `stuben/saege.glb`, `stuben/schluessel.glb`, `stuben/eimer.glb` | D1651 · Schmiede, CC0, Werkzeug in Auflagestellung. |
+| `stuben/putz.webp`, `stuben/putz-normal.webp` | D1651 · Putz für Schmiede und Wirtshaus, Farbe und Normale, CC0. |
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Nagelfluh der Biberklause, zwei 512-Pixel-Karten aus einem CC0-Foto. |
 | `material/strauchzweige.webp` | Eigene Zweige mit Blattspreiten und Rippen für drei heimische Laubstraucharten, mit Deckung je Mipstufe. [Herkunft](../assets/HERKUNFT.md#regionale-laubsträucher-d543). |
 | `vergleich/triposr-fels-d250.glb` | Experiment D250: TripoSR-Fels aus eigenem Render des CC0-Scans `findling_scan_e`; 31.948 Dreiecke, Herkunft und Erzeugung in `../assets/HERKUNFT.md`. Nur per `?felsprobe=ki` geladen. |
@@ -63,7 +66,7 @@ Halle 1684 und die Scans in `material/dorf11/` bleiben vom Vorladen ausgenommen.
 | `material/*.webp` | D223: vier gescannte Bodenschichten (Wiese, Waldboden, Schutt, Fels) je `-farbe` (Modulation + Höhe in A) und `-normal`, 1024², zusammen 5,1 MB, CC0 von Poly Haven; gelesen von `src/world/bodenmaterial.ts`; Herkunft in `../assets/HERKUNFT.md`. Im Precache (`webp` im Workbox-Glob) |
 | `schrift/*` | D830: Jost (SIL OFL) als WOFF2 mit Lizenztext, nur hinter `?schrift=linie`; [Herkunft](../assets/HERKUNFT.md). |
 | `material/grasnarbe-farbe.webp`, `material/grasnarbe-normal.webp` | Lückiger Wiesenboden in 2-m-Kacheln mit sRGB-Albedo, Höhe und linearer OpenGL-Normale (D555). |
-| `material/dorf-*.webp` | D1410: zehn gerechnete Kacheln für Altbau und Hof, zusammen 2,8 MB, geladen nur mit `?wirtshof=1`; erzeugt mit `tools/dorftexturen.py`. |
+| `material/dorf-*.webp` | D1410 · Zehn gerechnete Kacheln für Altbau und Hof, zusammen 2,8 MB, erzeugt mit `tools/dorftexturen.py`. D1620 · Zusätzlich erzeugt die Leitung bei Bedarf den Menüausblick für Fenster und Tor mit [menueausblick.mjs](../tools/menueausblick.mjs). |
 | `material/hof-ziel-farbe.webp`, `material/hof-ziel-normal.webp` | D317: Farb- und Reliefatlas für Kalkputz, Holzschalung, Schindeln und Feldsteine an Haus 308. 1280², zusammen rund 1,2 MB. [Herkunft](../assets/HERKUNFT.md#eigenes-material-für-haus-308-d317). |
 | `material/asphalt-korn.webp` | Eingebetteter Splitt und Poren von gebrauchtem Asphalt, mit Rauheit und Höhe aus derselben Aufnahme. |
 | `material/haus-werkstoff.webp` | Gemeinsamer linearer PBR-Atlas für Faserverlauf auf altem Bauholz und freiliegenden Schalbeton. |

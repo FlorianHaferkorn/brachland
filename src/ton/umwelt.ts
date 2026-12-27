@@ -4,9 +4,11 @@
  * Pegeln; Vögel, Grillen und Frösche sind kurze Töne. Kein Bildtakt: `taktUmwelt` wird alle 60 ms gerufen,
  * das Mischen läuft im Audiofaden.
  */
+import { WETTER } from '../spiel/wetter.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { audiogeraet } from './audiogeraet.js';
-import { klangbeschreibung, klanglage, STILL, Schrittzaehler, biomBei, nachtzeit, type Klanglage, type Raster } from './klanglage.js';
+import type { Wildbach } from '../world/wildbach.js';
+import { schallpegel, WASSER_WEITE, klangbeschreibung, klanglage, STILL, Schrittzaehler, biomBei, nachtzeit, type Klanglage, type Raster } from './klanglage.js';
 import { spieleKampfton } from './kampfton.js';
 import { echo, holzschlag, huhn, stimmen, tropfen } from './stueckklang.js';
 import { muldenNaehe } from './stuecklage.js';
@@ -25,6 +27,22 @@ let lage: Klanglage = STILL;
 let lagezeit = 0;
 let naechster = { vogel: 0, grille: 0, frosch: 0, holz: 0, huhn: 0, stimme: 0, tropfen: 0 };
 let mulde = 0;
+let wildbach: Wildbach | undefined;
+export function fallrauschen(bach: Wildbach, p: { x:number; z:number }) {
+  // Unkorrelierte Quellen: Leistungen addieren. Bezugsleistung je Fall
+  // proportional zu rho g Q h, normiert auf die ganze Kaskade.
+  let anteil=0;
+  for (const [i,k] of bach.faelle.entries()) {
+    const ort=bach.aufprall[i], d=Math.hypot(p.x-ort.x,p.z-ort.z);
+    const druck=schallpegel(d,bach.plan.tonBezug)*Math.max(0,1-d/WASSER_WEITE);
+    anteil+=druck**2*(k.krone-k.ziel)/(bach.oben-bach.unten);
+  }
+  return anteil;
+}
+export function meldeWildbach(bach: Wildbach) {
+  wildbach=bach;
+  return () => { if (wildbach===bach) wildbach=undefined; };
+}
 const schritte = new Schrittzaehler();
 
 function baue(ctx: AudioContext): Graph {
@@ -138,14 +156,18 @@ export function taktUmwelt(s: Umweltstand): void {
   if (!p || pegel === 0) return;
   if (t - lagezeit > 0.5) {
     lagezeit = t;
-    lage = klanglage(s.raster, p.x, p.z, s.tageszeit);
+    lage = klanglage(s.raster, p.x, p.z, s.tageszeit, WETTER.aktuell);
+    if (wildbach && s.region===wildbach.plan.region) {
+      const anteil=fallrauschen(wildbach,p);
+      if (anteil>0) lage.wasser=Math.sqrt(lage.wasser**2+anteil);
+    }
     // In der Mulde steht die Luft: weniger Wind und Vögel, dafür Tropfen mit Hall.
     mulde = muldenNaehe(s.region, p.x, p.z);
     if (mulde > 0) lage = { ...lage, wind: lage.wind * (1 - 0.6 * mulde), voegel: lage.voegel * (1 - 0.8 * mulde) };
     g.schicht.wind.gain.setTargetAtTime(lage.wind * 0.22, t, 1.5);
     g.schicht.blaetter.gain.setTargetAtTime(lage.blaetter * 0.045, t, 1.5);
     g.schicht.wasser.gain.setTargetAtTime(lage.wasser * 0.28, t, 0.8);
-    const zeile = !s.still && (mulde > 0.6 ? 'Wasser tropft vom Fels' : klangbeschreibung(lage));
+    const zeile = !s.still && (mulde > 0.6 ? 'Wasser tropft vom Fels' : WETTER.aktuell?.schutzSuchen ? 'Regen rauscht' : klangbeschreibung(lage));
     if (zeile) meldeUntertitel(zeile, 90);
   }
   rufe(ctx, g, t, !nachtzeit(s.tageszeit));

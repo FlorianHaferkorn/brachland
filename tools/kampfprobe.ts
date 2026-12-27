@@ -1,4 +1,4 @@
-/** D1515–D1519 · Einzelduelle mit der Echtzeitregel. npm run kampfprobe [-- Anzahl] */
+/** D1515–D1519 · Einzelduelle mit der Echtzeitregel. npm run kampfprobe [-- [kampffluss=1] Anzahl] */
 import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import roh from '../content/kampfprobe.json';
@@ -9,9 +9,9 @@ import { kampfEntschieden } from '../src/kampf/freieaktionen.js';
 import { GEGNER_WERTE } from '../src/kampf/gegnerregister.js';
 import { mitFolgeAnsage, mitParadeLohn } from '../src/kampf/kampfbild.js';
 import {
-  PARADE, SCHRITT, SPIELERIN, WAFFEN, ZIELEN, andereLinie, blickAuf, drehe, frei,
+  PARADE, SCHRITT, SPIELERIN, WAFFEN, ZIELEN, aktiviereKampffluss, andereLinie, blickAuf, drehe, frei,
   istLahm, kannRollen, loeseBlock, setzeBlockAn, naechsterSchlag, naechtlich, neuerKaempfer, puffere, ruesteAus, simuliere,
-  type KampfWerte, type Kampfwelt, type Schieber, type Schlag, type WaffenArt,
+  type KampfWerte, type Kampfwelt, type Schieber, type Schlag, type Waffe, type WaffenArt,
 } from '../src/kampf/echtzeit.js';
 import { schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
 import { GEHEN, RENNEN, WATEN_AB, WATEN_JE_SEK, WATEN_TEMPO } from '../src/spieler/tempo.js';
@@ -70,7 +70,8 @@ function angriffe(g: Gegner) {
 type Zaehler = Map<string, number>;
 function zaehle(m: Zaehler, k: string) { m.set(k, (m.get(k) ?? 0) + 1); }
 function protokoll() {
-  return { angriffe: new Set<string>(), hiebe: new Set<string>(), ohneRolle: new Map<string, number>(), tode: new Map<string, number>() };
+  return { angriffe: new Set<string>(), hiebe: new Set<string>(), ohneRolle: new Map<string, number>(), tode: new Map<string, number>(),
+    maxPause: undefined as number | undefined };
 }
 
 // Das Zeitfenster folgt schrittKaempfer: Erst der erste Teilschritt nach der Eingabe zählt.
@@ -100,7 +101,7 @@ export function zuKurz(g: Gegner, reaktion: number): string[] {
   }).map(h => h.id);
 }
 
-export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number, buch = protokoll(), ort?: Umgebung, gegnersinn = false) {
+export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number, buch = protokoll(), ort?: Umgebung, gegnersinn = false, bau?: Waffe, kampffluss = false) {
   const z = zufall(Math.imul(saat, 7919)), winkel = z.r() * 2 * Math.PI;
   const abstand = 'boss' in gegner ? DATEN.regentenstart : DATEN.start;
   const figur = ort?.figur ?? { x: -Math.sin(winkel) * abstand, z: -Math.cos(winkel) * abstand, blick: winkel + Math.PI };
@@ -113,12 +114,15 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
   }
   if (gegnersinn) welt.gegnersinn = true;
   const u = ort ?? { imWasser: bach }, s = welt.spielerin, g = welt.gegner[0];
+  if (bau) s.werkstatt = { [waffe]: bau };
   ruesteAus(s, waffe);
+  if (kampffluss) aktiviereKampffluss(welt);
   if (ort) s.ausdauerFremd = true;
   const ende = Math.round((lauf ? DATEN.regentengrenze : DATEN.grenze) / SCHRITT);
   let i = 0, takt = 0, treffer = 0, erkannt = Infinity, abwehr = Infinity, seite = 1, angriff = '';
   const rollstarts: number[] = [];
   let schwung = g.schwung, hieb = s.schwung;
+  let endeAktiv: number | undefined;
   const reserve = p.reserve * s.werte.rolle.kosten;
   const parieren = () => !lauf && !g.schlag.durch;
   while (i < ende && !kampfEntschieden(welt)) {
@@ -132,6 +136,11 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
     let geht = false;
     const steht = (welt.stopp ?? 0) > 1e-9;
     if (g.schwung !== schwung) {
+      // Bis zur nächsten Ansage, auch in Ketten. i zählt Trefferstopp mit.
+      if (endeAktiv !== undefined) {
+        buch.maxPause = Math.max(buch.maxPause ?? 0, i - endeAktiv);
+        endeAktiv = undefined;
+      }
       schwung = g.schwung;
       const k = lauf?.laufend;
       angriff = k ? folge(k.daten.move, k.kette.indexOf(g.schlag) + 1) : name(g.schlag);
@@ -169,7 +178,7 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
         const wartet = g.werte.wache && istLahm(g) && (!g.hinkt || g.seitTreffer < g.werte.wache.ablassen);
         const rand = lauf ? amKoerper(lauf, g, s.x, s.z).rand : d - g.werte.radius;
         // Aus der Entfernung im Sprint nachsetzen, wenn die Kette beendet ist.
-        s.rennt = !lauf && frei(s) && g.phase === 'erholung' && !g.folge.length && rand > WAFFEN[waffe].schlag.reichweite;
+        s.rennt = !lauf && frei(s) && g.phase === 'erholung' && !g.folge.length && rand > (bau ?? WAFFEN[waffe]).schlag.reichweite;
         const schwer = naechsterSchlag(s, 'schwer').schlag;
         const art = g.phase === 'betaeubt' && (g.betaeubtFuer ?? g.werte.betaeubt) - g.zeit > schwer.vorlauf ? 'schwer' : 'leicht';
         const h = naechsterSchlag(s, art).schlag, reich = h.reichweite * DATEN.reichweitenanteil;
@@ -187,8 +196,11 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
       }
     }
     if (ort) s.ausdauer = ausdauerSchritt(s.ausdauer, SCHRITT, watet && geht ? WATEN_JE_SEK : 0);
+    const aktiv = g.phase === 'aktiv';
     const neu = lauf ? simuliereRegent(welt, lauf, SCHRITT, u).treffer : simuliere(welt, SCHRITT);
     i++;
+    // Eine Parade kann den Gegner noch im ersten aktiven Schritt betäuben.
+    if (g.phase !== 'aktiv' && (aktiv || neu.some(e => e.von === g.id && e.pariert))) endeAktiv = i;
     if (!steht) takt++;
     if (s.schwung !== hieb) { buch.hiebe.add(name(s.schlag)); hieb = s.schwung; }
     for (const e of neu) if (e.auf === s.id && e.schaden > 0) {
@@ -219,12 +231,12 @@ export function wilson(siege: number, n: number): [number, number] {
   return [Math.max(0, mitte - halb), Math.min(1, mitte + halb)];
 }
 
-export function zeile(g: Gegner, waffe: WaffenArt, p: Profil, n = DATEN.laeufe, gegnersinn = false) {
+export function zeile(g: Gegner, waffe: WaffenArt, p: Profil, n = DATEN.laeufe, gegnersinn = false, kampffluss = false) {
   if (!Number.isSafeInteger(n) || n < 1 || n + DATEN.saat > 2 ** 32) throw new RangeError('Ungültige Laufzahl');
   const buch = protokoll(), w = WAFFEN[waffe];
   let siege = 0, zeit = 0, treffer = 0, patt = 0;
   for (let i = 0; i < n; i++) {
-    const e = duell(g, waffe, p, DATEN.saat + i, buch, undefined, gegnersinn);
+    const e = duell(g, waffe, p, DATEN.saat + i, buch, undefined, gegnersinn, undefined, kampffluss);
     if (e.ausgang === 'Sieg') siege++;
     if (e.ausgang === 'Zeitgrenze') patt++;
     zeit += e.zeit;
@@ -235,7 +247,7 @@ export function zeile(g: Gegner, waffe: WaffenArt, p: Profil, n = DATEN.laeufe, 
   const nie = angriffe(g).map(a => a.id).filter(k => !buch.angriffe.has(k));
   const ungenutzt = [...w.leicht, w.schwer, w.lauf].map(name).filter(k => !buch.hiebe.has(k));
   return { gegner: g.id, waffe, profil: p.name, siege, n, intervall: wilson(siege, n),
-    zeit: zeit / n, treffer: treffer / n, ursachen, nie, ungenutzt, ohneRolle: [...buch.ohneRolle], patt };
+    zeit: zeit / n, treffer: treffer / n, ursachen, nie, ungenutzt, ohneRolle: [...buch.ohneRolle], patt, maxPause: buch.maxPause };
 }
 
 const anteil = (a: number) => (100 * a).toFixed(2);
@@ -259,26 +271,46 @@ export function gegnersinnVergleich(g: Gegner, n = DATEN.laeufe) {
   const gut = DATEN.profile.find(p => p.name === 'gut')!;
   const summe = (gegnersinn: boolean) => {
     let siege = 0, zeit = 0, treffer = 0, patt = 0;
+    let maxPause: number | undefined;
     for (const w of WAFFENARTEN) {
       const e = zeile(g, w, gut, n, gegnersinn);
+      if (e.maxPause !== undefined) maxPause = Math.max(maxPause ?? 0, e.maxPause);
       siege += e.siege;
       zeit += e.zeit;
       treffer += e.treffer;
       patt += e.patt;
     }
-    return { siege, n: n * WAFFENARTEN.length, zeit: zeit / WAFFENARTEN.length, treffer: treffer / WAFFENARTEN.length, patt };
+    return { siege, n: n * WAFFENARTEN.length, zeit: zeit / WAFFENARTEN.length, treffer: treffer / WAFFENARTEN.length, patt, maxPause };
   };
   return { aus: summe(false), an: summe(true) };
 }
 
+type Stichprobe = Pick<ReturnType<typeof gegnersinnVergleich>['aus'], 'siege' | 'n' | 'maxPause'>;
+
+/** Vorgaben für die gepaarte Probe. Grenzen vor dem Runden in Siegen und Schritten prüfen. */
+export function gegnersinnBefund(aus: Stichprobe, an: Stichprobe) {
+  if (aus.n !== an.n || !aus.n) throw new RangeError('Ungleiche oder leere Stichproben');
+  const differenz = an.siege - aus.siege;
+  const quote = Math.abs(differenz) * 100 <= 5 * aus.n;
+  const pause = aus.maxPause === undefined || an.maxPause === undefined ? undefined
+    : an.maxPause * 100 <= 120 * aus.maxPause;
+  return { punkte: 100 * differenz / aus.n, quote, pause };
+}
+
 function vergleicheGegnersinn(n: number, auswahl: string[]) {
+  if (!Number.isSafeInteger(n) || n < 10) throw new RangeError('Mindestens zehn Saaten je Waffe erforderlich');
   for (const id of auswahl) if (!GEGNER.some(g => g.id === id)) throw new Error('Unbekannter Gegner ' + id);
-  console.log('| Gegner | Siege % aus | an | Ø s aus | an | Ø Treffer erlitten aus | an | Zeitgrenze aus | an |');
-  console.log('|---|' + '---:|'.repeat(8));
+  const sekunden = (t?: number) => t === undefined ? '–' : (t * SCHRITT).toFixed(3);
+  const urteil = (ok?: boolean) => ok === undefined ? 'offen' : ok ? 'ja' : 'nein';
+  console.log(`Profil gut, je Waffe ${n} Saaten ab ${DATEN.saat}. Pause vom Ende der aktiven Phase bis zum nächsten Vorlauf einschließlich Trefferstopp.\n`);
+  console.log('| Gegner | Siege % aus | an | Δ Prozentpunkte | ±5 eingehalten | Max. Pause s aus | an | ≤ +20 % | Ø s aus | an | Ø Treffer erlitten aus | an | Zeitgrenze aus | an |');
+  console.log('|---|' + '---:|'.repeat(13));
   for (const g of GEGNER) {
     if (auswahl.length && !auswahl.includes(g.id)) continue;
     const { aus, an } = gegnersinnVergleich(g, n);
+    const b = gegnersinnBefund(aus, an);
     console.log('| ' + [g.id, anteil(aus.siege / aus.n), anteil(an.siege / an.n),
+      b.punkte.toFixed(2), urteil(b.quote), sekunden(aus.maxPause), sekunden(an.maxPause), urteil(b.pause),
       aus.zeit.toFixed(2), an.zeit.toFixed(2), aus.treffer.toFixed(2), an.treffer.toFixed(2), aus.patt, an.patt].join(' | ') + ' |');
   }
 }
@@ -286,7 +318,10 @@ function vergleicheGegnersinn(n: number, auswahl: string[]) {
 function hauptprogramm() {
   if (process.argv[2] === 'gegnersinn') return vergleicheGegnersinn(Number(process.argv[3] ?? DATEN.laeufe), process.argv.slice(4));
   const vergleich = process.argv[2] === 'reserve';
-  const n = Number(process.argv[vergleich ? 3 : 2] ?? DATEN.laeufe);
+  const argumente = process.argv.slice(vergleich ? 3 : 2);
+  const kampffluss = argumente.includes('kampffluss=1');
+  const n = Number(argumente.find(a => a !== 'kampffluss=1' && a !== 'kampffluss=0') ?? DATEN.laeufe);
+  if (kampffluss) console.log('## Einzelduelle mit kampffluss=1\n');
   console.log('| Gegner | Waffe | Profil | Siege | % | 95 % in % | Ø s | Ø Treffer erlitten | Häufigster Tod | Gegner nie | Waffe nie | Treffer ohne Rollfenster | Zeitgrenze |');
   console.log('|' + '---|'.repeat(13));
   if (vergleich) {
@@ -294,11 +329,11 @@ function hauptprogramm() {
       const gegner = GEGNER.find(g => g.id === v.gegner);
       if (!gegner) throw new Error('Unbekannter Gegner ' + v.gegner);
       const profil = DATEN.profile.find(p => p.name === v.profil)!;
-      const e = zeile(gegner, v.waffe, { ...profil, reserve: v.reserve }, n);
+      const e = zeile(gegner, v.waffe, { ...profil, reserve: v.reserve }, n, false, kampffluss);
       console.log(tabelle(e, e.profil + ' (' + v.reserve * SPIELERIN.rolle.kosten + ' Reserve)'));
     }
   } else {
-    for (const g of GEGNER) for (const w of WAFFENARTEN) for (const p of DATEN.profile) console.log(tabelle(zeile(g, w, p, n)));
+    for (const g of GEGNER) for (const w of WAFFENARTEN) for (const p of DATEN.profile) console.log(tabelle(zeile(g, w, p, n, false, kampffluss)));
     console.log('\n## Zu kurze Ansage für Rollschutz beim ersten Kontakt (frei, ohne Streuung)\n');
     console.log(fenstertabelle());
   }

@@ -89,7 +89,8 @@ export default defineConfig({
         // vorher einmal an den Bauwerken vorbei; ein eigener Vorlader ist Stufe-3-Arbeit.
         // Nur die Gestalten nach Bedarf laden. Die gemeinsamen Bewegungen in held-clips.glb
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
-        globIgnores: ['**/material/dorf11/**', '**/props/muster/**', '**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
+        globIgnores: ['**/stuben/**', // D1655: ausschließlich beim Öffnen des jeweiligen Ortsfensters
+          '**/material/dorf11/**', '**/props/muster/**', '**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
           '**/figuren/kampf/fein/{hirschfaenger,messer}-*.glb', // D1324: auf Vorrat, führt noch niemand
           '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein}.glb', // D840: nur ?tierfein=1
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)
@@ -100,6 +101,10 @@ export default defineConfig({
           urlPattern: ({ url }) => url.pathname.startsWith('/material/dorf11/'),
           handler: 'StaleWhileRevalidate',
           options: { cacheName: 'brachland-dorf11', expiration: { maxEntries: 24 } },
+        }, {
+          urlPattern: ({ url }) => url.pathname.startsWith('/stuben/'),
+          handler: 'StaleWhileRevalidate',
+          options: { cacheName: 'brachland-stuben', expiration: { maxEntries: 11 } },
         }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/ortlicht/'),
           handler: 'CacheFirst',

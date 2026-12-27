@@ -12,8 +12,8 @@
  */
 import { openDB, type IDBPDatabase } from 'idb';
 
-import { Bewohnerstand, Eimerstand, SpielstandDaten } from '../data/schema.js';
-import { AKTUELLE_VERSION, ALTER_SCHLUESSEL, beginneNeu, erkenneVersion, exportiere, importiere, ladePlatz, listePlaetze,
+import { Bewohnerstand, Eimerstand, SpielstandDaten, SpielzeitMs, VorschauWebp } from '../data/schema.js';
+import { AKTUELLE_VERSION, ALTER_SCHLUESSEL, PLAETZE, beginneNeu, erkenneVersion, exportiere, importiere, ladePlatz, listePlaetze,
          listeSicherungen, schluessel, schreibePlatz, verpacke, type Ablage, type Einfuhr, type Platz,
          type Huelle, type PlatzKopf, type Schreibung } from './speicherformat.js';
 import type { Zustand } from '../engine/battle.js';
@@ -54,6 +54,9 @@ export interface TeamEintrag {
 }
 
 export interface Spielstand {
+  /** Optional seit dem zweiten Durchgang. Echte aktive Spielzeit und WebP als Datenadresse. */
+  spielzeitMs?: number;
+  vorschau?: string;
   version: number;
   team: TeamEintrag[];
   /** IDs bereits gefangener Vorkommen — die stehen nicht mehr in der Welt. */
@@ -80,7 +83,7 @@ export interface Spielstand {
   leben?: number;
   /** D411: verbleibende Flaschenluft und Nummer der letzten bestätigten Füllung. */
   tauchluft?: Tauchluft;
-  /** D863: Uhr und Gedächtnis der Bewohner; nur mit `?bewohner=1` geschrieben. Ohne Versionssprung. */
+  /** D863: Uhr und Gedächtnis der Bewohner. Auch die Oberfläche speichert die Uhr beim Warten. */
   bewohner?: Bewohnerstand;
   /** D867: der volle Eimer im Stück (`spiel/eimer.ts`); nur mit `?stueck=1` geschrieben. Ohne Versionssprung. */
   eimer?: Eimerstand;
@@ -220,9 +223,11 @@ export function ergaenzeStand(roh: Record<string, unknown>): Spielstand {
   // `LEERER_STAND`, sonst begänne `gereinigt` leer und alte `gefangen` verlören ihren Auftragsfortschritt.
   roh = hebeMarke(roh);
   // D863: Ein beschädigtes Gedächtnis der Bewohner darf nicht den ganzen Stand kosten.
-  const { bewohner: rohBewohner, eimer: rohEimer, ...rest } = roh, bewohner = Bewohnerstand.safeParse(rohBewohner).data;
+  const { bewohner: rohBewohner, eimer: rohEimer, vorschau, spielzeitMs, ...rest } = roh, bewohner = Bewohnerstand.safeParse(rohBewohner).data;
   const eimer = Eimerstand.safeParse(rohEimer).data;
-  roh = { ...rest, ...(bewohner && { bewohner }), ...(eimer && { eimer }) };
+  roh = { ...rest, ...(bewohner && { bewohner }), ...(eimer && { eimer }),
+    ...(spielzeitMs !== undefined && SpielzeitMs.safeParse(spielzeitMs).success && { spielzeitMs }),
+    ...(vorschau !== undefined && VorschauWebp.safeParse(vorschau).success && { vorschau }) };
   return {
     ...BASIS_STAND, ...roh,
     beutel: roh.beutel ?? {},
@@ -288,12 +293,19 @@ async function schreibePaar(aktuell: string, rast: string, huelle: Huelle, raste
 }
 
 /** IndexedDB als `Ablage` für `spiel/speicherformat.ts`. */
-const ablage: Ablage = {
+const ablage: Ablage & { vorschau?: Platzvorschau } = {
   lies: async k => (await hole()).get(LADEN, k),
   schreibe: async (k, v) => { await (await hole()).put(LADEN, v, k); },
   sicherePaar: async (...argumente) => { await schreibePaar(...argumente); },
   schluessel: async () => (await (await hole()).getAllKeys(LADEN)).map(String),
 };
+
+/** Die Spielseite bindet die Bildquelle in der neuen Oberfläche (Vorgabe, `oberflaeche=0` ohne). */
+interface Platzvorschau {
+  lade: (stand: Spielstand) => void;
+  schreibe: (stand: Spielstand) => Spielstand;
+}
+export function setzePlatzvorschau(vorschau: Platzvorschau) { ablage.vorschau = vorschau; }
 
 /** Jede vorhandene Fassung zählt, auch wenn sie sich nicht lesen lässt. */
 function belegschluessel(platz: Platz): string[] {
@@ -470,6 +482,7 @@ export async function ladeStand(kartenregion?: string): Promise<Spielstand | nul
     }, platz, ergaenzeStand));
     if (!l) return null;
     if (versuch === letzterLadeversuch) {
+      ablage.vorschau?.lade(l.art === 'geladen' ? l.stand : LEERER_STAND);
       letzteMeldungen = l.meldungen;
       if (l.art === 'geladen') {
         // Eine alte ausdrückliche Kartenadresse kann ebenfalls vom neuesten Spielort abweichen.
@@ -533,7 +546,17 @@ export async function schreibeBestaetigt(stand: Spielstand, opt: { rast?: boolea
     const vorherFremd = fremderStand();
     try {
       if (platzbasis !== 'unbekannt' && platzbasis !== 'fremd') {
-        const r = await schreibeMitPlatzbeleg(platz, stand, opt, platzbasis === 'leer' ? undefined : platzbasis);
+        const erwartet = platzbasis === 'leer' ? undefined : platzbasis;
+        const mitBild = ablage.vorschau?.schreibe(stand) ?? stand;
+        let r: SchreibungMitBeleg;
+        try {
+          r = await schreibeMitPlatzbeleg(platz, mitBild, opt, erwartet);
+        } catch (fehler) {
+          // Ein knappes Speicherbudget darf wegen der optionalen Vorschau keine Rast kosten.
+          if (!ablage.vorschau || !mitBild.vorschau || !(fehler instanceof DOMException)
+            || fehler.name !== 'QuotaExceededError') throw fehler;
+          r = await schreibeMitPlatzbeleg(platz, { ...mitBild, vorschau: undefined }, opt, erwartet);
+        }
         ok = r.ok;
         if (r.ok) platzbasis = r.beleg;
         else {
@@ -558,27 +581,103 @@ export async function beginneNeuesSpiel(neu: Spielstand): Promise<boolean> {
   } catch { return false; }
 }
 
-/** Die Platzliste zeigt bei Rückfall dieselbe Region, die Fortsetzen laden würde. */
-export type PlatzUebersicht = PlatzKopf & { wirklichLeer: boolean };
+/** Der Beleg gehört zur angezeigten Liste. Ändert ein zweiter Tab eine Fassung, verfällt die Bestätigung. */
+export function loeschbeleg(platz: Platz, daten: ReadonlyMap<string, unknown>): string {
+  return JSON.stringify(belegschluessel(platz).map(k => [k, JSON.stringify(daten.get(k))]));
+}
 
-export async function plaetze(): Promise<PlatzUebersicht[]> {
+type Loeschspeicher = {
+  get(k: string): Promise<unknown>;
+  delete(k: string): Promise<void>;
+  add(wert: unknown, k: string): Promise<unknown>;
+};
+
+/** Aufrufer hält eine gemeinsame Schreibtransaktion für Prüfung und Löschen. Keine fremden Plätze oder Sicherungen. */
+export async function loescheFassungen(speicher: Loeschspeicher, platz: Platz, beleg: string, jetzt = new Date()): Promise<boolean> {
+  if (!PLAETZE.includes(platz)) return false;
+  const daten = new Map(await Promise.all(belegschluessel(platz).map(async k => [k, await speicher.get(k)] as const)));
+  if (beleg !== loeschbeleg(platz, daten) || ![...daten.values()].some(v => v !== undefined)) return false;
+  const alt = daten.get(ALTER_SCHLUESSEL);
+  if (alt !== undefined) {
+    // Das unveränderte Original vor D415 in die Sicherungen verschieben.
+    const aufbewahrt = jetzt.toISOString();
+    await speicher.add({ herkunft: ALTER_SCHLUESSEL, aufbewahrt, roh: alt }, 'sicherung/' + aufbewahrt + '/platz-1-alt');
+  }
+  await Promise.all([...daten.keys()].map(k => speicher.delete(k)));
+  return true;
+}
+
+/** Die bestätigte Fassung muss bei Beginn der Transaktion noch dieselbe sein. */
+export async function loescheSpielplatz(platz: Platz, beleg?: string): Promise<boolean> {
+  if (!beleg || !spielplatz.hatLesbareWahl() || !seitennavigation.darfSchreiben()) return false;
+  const aktiv = platz === aktiverPlatz();
+  if (aktiv && (fremderStand() || problem || !seitennavigation.beginneReise())) return false;
+  let geloescht = false;
   try {
-    const koepfe = await listePlaetze(ablage);
-    const vorhandeneSchluessel = new Set(await ablage.schluessel());
+    if (aktiv && !seitennavigation.fahreAb()) return false;
+    const tx = (await hole()).transaction(LADEN, 'readwrite');
+    try {
+      const passt = await loescheFassungen(tx.store, platz, beleg);
+      await tx.done;
+      geloescht = passt;
+    } catch {
+      try { tx.abort(); } catch { /* Bereits beendet. */ }
+      await tx.done.catch(() => {});
+    }
+    if (aktiv && geloescht) {
+      // Keine Positionssicherung des alten Dokuments in den gerade geleerten Platz.
+      platzbasis = 'unbekannt';
+      location.replace(spielstartAdresse());
+    }
+    return geloescht;
+  } finally {
+    if (aktiv && !geloescht) seitennavigation.brichReiseAb();
+  }
+}
+
+/** Liste und Löschbeleg aus demselben Datenbankstand lesen. */
+export async function plaetzeMitVorschau(): Promise<PlatzUebersicht[]> {
+  try {
+    const tx = (await hole()).transaction(LADEN);
+    const werte = Promise.all(PLAETZE.flatMap(belegschluessel).map(async k => [k, await tx.store.get(k)] as const));
+    const [daten] = await Promise.all([werte, tx.done]);
+    return plaetze(new Map(daten));
+  } catch { return []; }
+}
+
+/** Die Platzliste zeigt bei Rückfall dieselbe Region, die Fortsetzen laden würde. */
+export type PlatzUebersicht = PlatzKopf & Pick<Spielstand, 'spielzeitMs' | 'vorschau'> & {
+  wirklichLeer: boolean;
+  loeschbeleg?: string;
+};
+
+export async function plaetze(daten?: ReadonlyMap<string, unknown>): Promise<PlatzUebersicht[]> {
+  try {
+    const quelle = daten ? { ...ablage, lies: async (k: string) => daten.get(k),
+      schluessel: async () => [...daten.keys()].filter(k => daten.get(k) !== undefined) } : ablage;
+    const koepfe = await listePlaetze(quelle);
+    const vorhandeneSchluessel = new Set(await quelle.schluessel());
     return await Promise.all(koepfe.map(async kopf => {
       const hatSchluessel = belegschluessel(kopf.platz).some(k => vorhandeneSchluessel.has(k));
       const eintrag: PlatzUebersicht = { ...kopf, belegt: kopf.belegt || hatSchluessel, wirklichLeer: !kopf.belegt && !hatSchluessel };
       if (eintrag.wirklichLeer) return eintrag;
-      const stand = await ladePlatz(ablage, kopf.platz, ergaenzeStand, undefined, true);
+      const stand = await ladePlatz(quelle, kopf.platz, ergaenzeStand, undefined, true);
+      if (daten) {
+        eintrag.loeschbeleg = loeschbeleg(kopf.platz, daten);
+        if (stand.art === 'geladen') {
+          eintrag.spielzeitMs = stand.stand.spielzeitMs;
+          eintrag.vorschau = stand.stand.vorschau;
+        } else eintrag.region = null;
+      }
       if (stand.art === 'geladen' && stand.fassung !== 'rast') {
         return { ...eintrag, region: stand.stand.region };
       }
       if (stand.art === 'leer' && kopf.belegt) return eintrag;
-      const rast = await ablage.lies(schluessel(kopf.platz, 'rast'));
+      const rast = await quelle.lies(schluessel(kopf.platz, 'rast'));
       if (rast === undefined) return eintrag;
       const geschrieben = (rast as { geschrieben?: unknown } | null)?.geschrieben;
       return {
-        platz: kopf.platz, belegt: true, wirklichLeer: false, version: erkenneVersion(rast),
+        ...eintrag, version: erkenneVersion(rast),
         geschrieben: typeof geschrieben === 'string' ? geschrieben : null,
         region: stand.art === 'geladen' ? stand.stand.region : null,
       };

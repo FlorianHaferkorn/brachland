@@ -1,0 +1,366 @@
+@import './Wanderkarte.css';
+@import './Beutel.css';
+@import './Ortsbild.css';
+@import './Register.css';
+
+/* D1609. Entwurfsmaße relativ zum 1672 × 941 großen Zielbild. Jost aus schrift.css.
+   Der Grund bleibt selbst über Weiß dunkel genug für den kleinsten Zinktext. */
+html.oberflaeche, .oberflaeche[data-figureneditor] {
+  --anthrazit: #141518;
+  --emaille: #e9e3d8;
+  /* Setzungen in Einheiten des 1536 × 864 großen Vergleichsrasters.
+     Bei schmaleren Fenstern begrenzt die Breite die gemeinsame Skala. */
+  --u: min(100vh / 864, 100vw / 1536);
+  --zink: #a6a5a5;
+  --linie: #b6b5b286;
+  --warnung: #efab98;
+  --schatten: 0 1px 3px #000, 0 0 2px #000, 0 0 6px #000;
+  --schrift: 'Brach Jost', system-ui, sans-serif;
+  --klein: clamp(14px, 1.03vw, 23px);
+  --satz: clamp(16px, 1.32vw, 32px);
+  --rubrik: clamp(17px, 1.48vw, 36px);
+  --titel: clamp(30px, 3vw, 76px);
+  --klebeband: url('./klebeband.svg') center / 100% 100% no-repeat;
+  --brach-grund: #141518ed;
+  --brach-matt: var(--zink);
+  --brach-tinte: var(--emaille);
+  --brach-messing: var(--emaille);
+  --brach-rand: var(--linie);
+  color-scheme: dark;
+  scrollbar-color: var(--zink) transparent;
+}
+.oberflaeche body, .oberflaeche #app { background: var(--anthrazit); }
+.oberflaeche body, .oberflaeche :where(button, input, kbd) { font-family: var(--schrift); }
+.oberflaeche .brach-schleier {
+  background: url('./menueberg.svg?inline') center top / cover no-repeat,
+    linear-gradient(175deg, #121316fa, #141518fc 54%, #111214ff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.oberflaeche :is(.of-rahmen, .of-frage, .of-fehler) {
+  color: var(--emaille);
+  font: 400 var(--satz)/1.45 var(--schrift);
+  letter-spacing: .035em;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+.oberflaeche .of-titel, .oberflaeche .of-frage > :is(h1,h2,.brach-titel) {
+  font: 600 var(--titel)/1.12 var(--schrift) !important;
+  letter-spacing: .085em;
+  color: var(--emaille) !important;
+  text-transform: uppercase;
+  margin: 0 0 2.5vh !important;
+  padding-bottom: 2vh;
+  border-bottom: 1px solid var(--linie);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.oberflaeche .of-rubrik {
+  margin: 0 0 1.6vh;
+  color: var(--zink);
+  text-transform: uppercase;
+  letter-spacing: .17em;
+  font: 550 var(--rubrik)/1.28 var(--schrift);
+}
+.oberflaeche .of-liste { display: flex; flex-direction: column; gap: .6vh; }
+.oberflaeche .of-fuss { display: flex; justify-content: flex-end; align-items: center; gap: 1.5vw; flex-wrap: wrap; }
+.oberflaeche :is(.of-taste, .brach-taste, kbd) {
+  font: 450 var(--klein)/1.35 var(--schrift);
+  letter-spacing: .045em;
+  color: var(--zink);
+}
+.oberflaeche :is(.of-knopf, .of-frage button, .of-frage a, .of-fehler :is(a,button), .of-plaetze button) {
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: max(36px, 5vh);
+  padding: .3em 1em;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  color: var(--emaille) !important;
+  font: 550 var(--rubrik)/1.28 var(--schrift) !important;
+  text-transform: uppercase;
+  text-decoration: none;
+  letter-spacing: .13em;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.oberflaeche :is(.of-knopf, .brach-knopf, .of-frage button):disabled { cursor: default; color: var(--zink) !important; opacity: 1; }
+/* Maus und Berührung setzen den DOM-Fokus ebenfalls. Der Umriss gehört nur
+   der Tastenführung. Das Band selbst markiert die Auswahl und fokussierte Aktionen. */
+.oberflaeche :focus { outline: none !important; }
+html[data-tastenfokus] .oberflaeche :focus,
+html.oberflaeche[data-tastenfokus] :focus:not(main) {
+  outline: 2px solid var(--emaille) !important;
+  outline-offset: -2px;
+}
+html[data-tastenfokus] .oberflaeche .fe-bilder button[aria-pressed=true]:focus,
+html.oberflaeche[data-tastenfokus] .kartenblatt :is(canvas, .kartenmarke):focus { outline: none !important; }
+.oberflaeche .of-band,
+.oberflaeche :is(.of-knopf, .of-frage :is(button,a), .of-fehler :is(button,a), .of-plaetze button,
+  .brach-knopf, [data-held-editor] button:not([aria-label]), [data-kampfmenue] button:not([aria-label="Auftakt überspringen"]), .of-galerie button):not(:disabled, .of-einstellungen nav [aria-pressed]):is([aria-pressed=true], :not([aria-pressed]):hover, html[data-tastenfokus] :not([aria-pressed]):focus),
+html.oberflaeche[data-tastenfokus] .of-wert:focus-within .of-bezeichnung {
+  background: var(--klebeband) !important;
+  color: var(--anthrazit) !important;
+  text-shadow: none !important;
+  outline: none !important;
+}
+.oberflaeche .of-knopf[aria-pressed=false]:hover { text-decoration: underline; text-underline-offset: .25em; }
+.oberflaeche :is(.brach-knopf, [data-kampfmenue] button:not([aria-label="Auftakt überspringen"])):is(:hover,:focus):enabled * { color: inherit !important; }
+.oberflaeche input[type=range] {
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(var(--zink),var(--zink)) center / 100% 2px no-repeat;
+  height: max(32px, 4vh);
+  cursor: pointer;
+  accent-color: var(--emaille);
+}
+.oberflaeche input[type=range]::-webkit-slider-thumb {
+  appearance: none; background: var(--emaille); width: .44em; height: 1.4em; border: 0;
+}
+.oberflaeche input[type=range]::-moz-range-thumb {
+  background: var(--emaille); width: .44em; height: 1.4em; border: 0; border-radius: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .oberflaeche #app *, .oberflaeche #app *::before, .oberflaeche #app *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .oberflaeche .brach-schleier { background: var(--anthrazit); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+/* Dieselbe Rückfrage in der Welt und im Register. Die Ref bleibt am rollbaren Dialog. */
+.oberflaeche .of-frage, .oberflaeche .of-fehler {
+  width: min(78vw, 100%) !important;
+  max-width: none !important;
+  margin: auto;
+  padding: 3vh 4vw !important;
+  text-align: center;
+  font-size: clamp(18px, 1.7vw, 38px) !important;
+}
+.oberflaeche .of-fehler {
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: var(--emaille) !important;
+  background: var(--anthrazit) !important;
+}
+.oberflaeche .of-frage > :is(h1,h2,.brach-titel) {
+  font-size: clamp(30px, 3.5vw, 82px) !important;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto !important;
+  padding-bottom: 3.6vh;
+}
+.oberflaeche .of-frage > p, .oberflaeche #fundtext-inhalt {
+  font: inherit !important;
+  color: inherit !important;
+  max-width: 48em;
+  margin: 2vh auto !important;
+}
+.oberflaeche .of-frage > :is(.brach-matt, p:last-child:not([role])) {
+  color: var(--zink) !important;
+  font-size: var(--klein) !important;
+  text-align: center !important;
+}
+.oberflaeche .of-frage > div:not([id]) {
+  display: flex !important;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1.2vw !important;
+  align-items: center;
+  margin-top: 5vh;
+}
+.oberflaeche .of-frage > div > div, .oberflaeche .of-frage button span {
+  font: 400 var(--klein)/1.4 var(--schrift) !important;
+  text-transform: none;
+  letter-spacing: .03em;
+  color: inherit !important;
+}
+.oberflaeche .of-frage :is(button,a) {
+  min-width: 12vw;
+  font-size: var(--rubrik) !important;
+  padding: .5em 1.45em !important;
+}
+.oberflaeche .of-frage [role=alert], .oberflaeche .of-warnung {
+  background: var(--anthrazit) !important;
+  color: var(--emaille) !important;
+  border-color: var(--emaille) !important;
+  font-size: var(--klein) !important;
+}
+.oberflaeche .of-rahmen[role=alertdialog] .feldbuch-inhalt { display: flex; }
+
+.oberflaeche [data-ankunftsblende] {
+  background: var(--anthrazit) !important;
+  display: grid;
+  place-items: center;
+}
+/* Am Ladebild selbst hängt die Lebensdauer, einschließlich Überblendung.
+   Menü und Fehlerdialoge bleiben erreichbar. */
+.oberflaeche .of-laden ~ :is(.schlankwerte, .weltanzeige, .of-anzeige, .of-spur,
+  .brach-knopf[aria-label="Menü"], [data-zeitregler]) { visibility: hidden !important; }
+.of-laden {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  padding: 4vh 3vw;
+  gap: 3vh;
+  background: radial-gradient(ellipse at 48% 28%, #242629, #0b0e11 62%, #08090b);
+  color: var(--zink);
+  font: 400 var(--rubrik)/1.45 var(--schrift);
+  letter-spacing: .08em;
+  transition: opacity 700ms ease-out;
+}
+.of-laden .of-pegel {
+  position: absolute;
+  height: 83%;
+  left: 50%;
+  top: 6%;
+  transform: translateX(-50%) rotate(.6deg);
+  filter: drop-shadow(1.3vw 1.2vh 1vw #000a);
+}
+.of-laden strong {
+  display: block;
+  font-size: 4.65vw;
+  font-weight: 600;
+  color: var(--emaille);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.of-laden > div:first-of-type { max-width: 39vw; }
+.of-laden p { font-size: var(--klein); margin: 1vh 0 0; }
+.of-ladestand { height: max(2px, .39vh); background: var(--linie); }
+.of-ladestand > div { background: var(--emaille); height: 100%; }
+
+/* Bestehende Anzeigen behalten ihre Anker, Sichtbarkeitsregeln und Eingaben. */
+.oberflaeche :is(.schlankwerte, .weltanzeige, .brach-knopf, .brach-tafel, .of-spur,
+  .of-anzeige, .of-anzeige span, [data-t=name]) {
+  color: var(--emaille) !important;
+  font: 450 var(--klein)/1.36 var(--schrift) !important;
+  letter-spacing: .03em;
+}
+.oberflaeche :is(.schlankwerte, .of-spur, [data-t=name]) { text-shadow: var(--schatten) !important; }
+.oberflaeche :is(.weltanzeige, .brach-tafel, .brach-knopf, .of-anzeige) {
+  border-color: transparent !important;
+  background: var(--brach-grund) !important;
+  box-shadow: none;
+}
+.oberflaeche .weltanzeige :is(.weltanzeige-zustand, .weltanzeige-zeile span, summary span),
+.oberflaeche .brach-knopf small, .oberflaeche .brach-matt { font-size: var(--klein); color: var(--zink); }
+.oberflaeche .weltanzeige-flasche:disabled { opacity: 1; color: var(--zink); }
+.oberflaeche .of-spur { font-size: clamp(14px, 1.03vw, 17px) !important; }
+.oberflaeche .of-kampfhinweis { width: max-content; max-width: 90vw; text-align: center; }
+.oberflaeche .schlankwerte { gap: 6px; }
+.oberflaeche .schlankwerte-leben > i { background: var(--emaille); }
+.oberflaeche .schlankwerte-kraft > b { background: var(--zink); }
+.oberflaeche .schlankwerte-kraft[data-knapp=true] > b { background: var(--warnung); }
+.oberflaeche .brach-tafel .brach-titel { font: 550 var(--satz)/1.2 var(--schrift); color: var(--emaille); }
+.oberflaeche .brach-tafel .brach-titel.gefahr { color: var(--warnung); }
+.oberflaeche .brach-knopf.gefahr { color: var(--warnung) !important; }
+.oberflaeche [data-kampfmenue] { font-family: var(--schrift) !important; }
+.oberflaeche [data-kampfmenue] :is(button,div,span):not([aria-label="Auftakt überspringen"] span) {
+  border-radius: 0 !important;
+  font-size: var(--klein) !important;
+}
+.oberflaeche [data-kampfmenue] button { padding: .6em 1em; }
+.oberflaeche [data-kampfmenue] button:disabled { opacity: 1 !important; color: var(--zink) !important; }
+.oberflaeche [data-kampfmenue] [role=status] { font-size: var(--rubrik) !important; letter-spacing: .08em; }
+.oberflaeche [data-kampfmenue] button[aria-label] span:not(:nth-child(2)) { font-size: var(--klein) !important; }
+
+/* Dieselbe Schrift, Auswahl und dieselben Regler im vorhandenen Figureneditor. */
+.oberflaeche :is([data-held-editor], .of-galerie) {
+  background: var(--anthrazit) !important;
+  color: var(--emaille) !important;
+}
+.oberflaeche [data-held-editor] { grid-template-columns: minmax(0, 1fr) 39vw; }
+.oberflaeche :is([data-held-editor], .of-galerie) :is(button, input:not([type=range]), div[style*="font"]) {
+  color: var(--emaille) !important;
+  font: 450 var(--klein)/1.35 var(--schrift) !important;
+  letter-spacing: .045em !important;
+}
+.oberflaeche [data-held-editor] div[style*="uppercase"] {
+  margin-top: 1em !important;
+  color: var(--zink) !important;
+  letter-spacing: .17em !important;
+}
+.oberflaeche [data-held-editor] div.of-rubrik[style] { font-size: var(--rubrik) !important; }
+.oberflaeche [data-held-editor] input:not([type=range]) {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--linie) !important;
+  border-radius: 0 !important;
+}
+.oberflaeche :is([data-held-editor] button:not([aria-label]), .of-galerie button):not(:focus,:hover,[aria-pressed=true]) {
+  background: transparent !important;
+}
+.oberflaeche :is([data-held-editor] button:not([aria-label]), .of-galerie button) {
+  border: none !important;
+  border-radius: 0 !important;
+  padding-inline: 1em !important;
+}
+.oberflaeche [data-held-editor] button[aria-label][aria-pressed=true] { border-color: var(--emaille) !important; }
+
+/* Die Breite bleibt die Satzbreite von Jost. Die Versalhöhe wächst davon
+   unabhängig um die Zeilenmitte. Keine Verformung von Regler oder Porträt. */
+@media (min-aspect-ratio: 3/2) and (min-height: 650px) and (min-width: 1152px) {
+  .oberflaeche .of-reise {
+    font-size: calc(27 * var(--u)) !important;
+    letter-spacing: .11em;
+    line-height: 1.5;
+    padding-block: calc(46 * var(--u)) calc(14 * var(--u)) !important;
+  }
+  .oberflaeche .of-frage.of-reise > h2 {
+    font-size: calc(50 * var(--u)) !important;
+    line-height: 1.25 !important;
+    letter-spacing: .135em;
+    padding-bottom: calc(21 * var(--u));
+    transform: scaleY(1.42);
+    transform-origin: bottom;
+    margin-bottom: calc(26 * var(--u)) !important;
+    border-width: calc(1.5 * var(--u));
+  }
+  .oberflaeche .of-reise > p:first-of-type {
+    transform: scaleY(1.28);
+    margin-block: 0 !important;
+    font-size: calc(24 * var(--u)) !important;
+    letter-spacing: .07em;
+  }
+  .oberflaeche .of-reise > div:not([id]) {
+    margin-top: calc(99 * var(--u));
+    gap: calc(52 * var(--u)) !important;
+  }
+  .oberflaeche .of-reise button {
+    min-width: calc(244 * var(--u));
+    font-size: calc(31 * var(--u)) !important;
+    padding: .12em .65em !important;
+    letter-spacing: .19em;
+    transform: scaleY(1.34);
+  }
+  /* Bleiben bleibt der erste Fokus. Die Reihenfolge am Bildschirm folgt D1609. */
+  .oberflaeche .of-reise button:last-child { order: -1; }
+  .of-laden {
+    padding: calc(36 * var(--u)) calc(45 * var(--u));
+    gap: calc(35 * var(--u));
+    font-size: calc(26 * var(--u));
+    letter-spacing: .105em;
+    line-height: 1.25;
+    background: linear-gradient(#06090ce3, #070a0df7), url('./menueberg.svg?inline') center / cover;
+  }
+  .of-laden .of-pegel {
+    height: calc(720 * var(--u));
+    width: calc(186 * var(--u));
+    top: calc(58 * var(--u));
+    transform: translateX(-51%) rotate(.6deg) scaleX(1.1);
+  }
+  .of-laden > div:first-of-type { transform: scaleY(1.36); transform-origin: bottom; }
+  .of-laden strong { font-size: calc(72 * var(--u)); line-height: 1.08; }
+  .of-ladestand { height: calc(4 * var(--u)); }
+}

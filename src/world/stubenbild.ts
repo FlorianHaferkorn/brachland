@@ -1,0 +1,183 @@
+/** D1646–D1655. Nur durch das geöffnete Ortsfenster geladen. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { LATERNE } from './torfstadel.js';
+import { baueLager, FLAMME, MONDSPALT } from './stadellager.js';
+import { entsorgeRaum, Stubenbau } from './stubenbau.js';
+import { rohbau, schenke, schmiede } from './stubenausstattung.js';
+import { ladeTalaufnahme, moornacht, stubenlicht, talbild } from './stubental.js';
+
+const STADELAUGE = new THREE.Vector3(0, 1.12, 3.8);
+
+/** Höhe der Bildebene in m (Setzung nach D1609). Kamera waagerecht versetzt
+ * per Objektiv, damit alle drei Fluchten beim Wechsel der Fenstergröße bleiben. */
+export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, format: number) {
+  const stadel = id === 'torfstadel', wirt = id === 'dorf-wirt';
+  const mitte = stadel ? .79 : wirt ? 1.36 : 1.3;
+  const hoch = stadel ? 2.15 : wirt ? 1.06 : 1.09;
+  if (stadel) cam.position.copy(STADELAUGE);
+  else cam.position.set(0, 1.48, 2.65);
+  cam.aspect = format;
+  const ziel = new THREE.Vector3(0, mitte, 0);
+  cam.lookAt(ziel);
+  const tangens = hoch / (2 * cam.position.distanceTo(ziel));
+  cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tangens));
+  cam.filmOffset = (.5 - (format <= 4 / 3 ? .22 : stadel ? .368 : .31)) * 2 * tangens * format * cam.getFilmWidth();
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+}
+
+type Stellplatz = [name: string, x: number, y: number, z: number, winkel?: number];
+export function stellplaetze(id: string): Stellplatz[] {
+  switch (id) {
+    case 'torfstadel': return [['leiter', 1.33, 0, -1.26]];
+    case 'dorf-wirt': return [['regal', .45, 0, -1.69], ['fass', -.76, 0, -1.46]];
+    default: return [
+      ['hammer', -.065, .98, .562, 1.3], ['schluessel', .13, .98, .698, 1.52],
+      ['saege', -.471, .98, .414], ['werkzeugkasten', .421, .98, .476],
+      ['eimer', -.78, 0, -1.36],
+    ];
+  }
+}
+
+export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: boolean) {
+  const stadel = id === 'torfstadel', wirt = id === 'dorf-wirt';
+  const b = new Stubenbau(stadel ? 1649 : wirt ? 1647 : 1648);
+  rohbau(b, stadel, wirt);
+  if (stadel) {
+    b.holz.color.set(0x837f7b);
+    baueLager(b);
+    // Statisches Licht der Innenlaterne. Dieselbe Lichtstärke wie D1430, quadratischer Abfall.
+    const lampe = new THREE.PointLight(0xffaf61, LATERNE.candela, 0, 2);
+    lampe.position.set(...FLAMME);
+    lampe.castShadow = true;
+    lampe.shadow.camera.near = .018;
+    lampe.shadow.camera.far = 9;
+    lampe.shadow.normalBias = .002;
+    lampe.shadow.radius = 2.4;
+    lampe.shadow.mapSize.set(512, 512);
+    b.gruppe.add(lampe);
+    // Festes Nachtmotiv für die Rast, ohne Eingriff in Spieluhr oder Kalender.
+    // Dunkeladaptiertes Auge statt echter Beleuchtungsstärke: 3 für den Mond
+    // senkrecht zur Strahlrichtung und 14 für diffusen Rückwurf
+    // der Laterne und des Himmels im Innenraum sind Setzungen.
+    // Parallelstrahlen aus derselben Richtung wie die Scheibe hinter den Brettern.
+    const mond = new THREE.DirectionalLight(0xb9d1ff, 3);
+    mond.position.copy(MONDSPALT).sub(STADELAUGE).normalize().multiplyScalar(9);
+    mond.castShadow = true;
+    Object.assign(mond.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .1, far: 15 });
+    mond.shadow.camera.updateProjectionMatrix();
+    mond.shadow.normalBias = .002;
+    mond.shadow.mapSize.set(1024, 1024);
+    // Rückwurf der Laterne von Boden, Kiste und Torfwand, ohne eigenen Schatten.
+    const rueckwurf = new THREE.PointLight(0xffb070, 8, 0, 2);
+    rueckwurf.position.set(...FLAMME).add(new THREE.Vector3(.75, .35, 1.1));
+    b.gruppe.add(mond, mond.target, rueckwurf, new THREE.HemisphereLight(0x92b7ef, 0xb47c55, 14));
+  } else {
+    if (wirt) schenke(b);
+    else schmiede(b);
+    const licht = stubenlicht(zeit, tag, geheilt);
+    const farbe = licht.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .8);
+    // Setzungen nach D1609 in m, cd und rad. Das Seitenfenster streift die
+    // linke Wange und erreicht noch den Unterarm. Die ausgedehnte Scheibe
+    // bleibt im Halbschatten teilweise sichtbar, angenähert mit 32 % Restlicht.
+    const fenster = new THREE.SpotLight(farbe, 26 * licht.licht, 0, .41, .61, 2);
+    fenster.position.set(-1.17, 1.89, .84);
+    fenster.target.position.set(0, 1.49, .09);
+    fenster.castShadow = true;
+    fenster.shadow.intensity = .68;
+    fenster.shadow.mapSize.set(1024, 1024);
+    fenster.shadow.camera.near = .09;
+    fenster.shadow.camera.far = 7;
+    fenster.shadow.normalBias = .003;
+    fenster.shadow.radius = 4;
+    // Schräg durch das hintere Fenster auf die Schulter. Kein Tür- oder Feuerlicht.
+    const saum = new THREE.SpotLight(farbe, 16 * licht.licht, 0, .22, .82, 2);
+    saum.position.set(-1.08, 2.08, -1.84);
+    saum.target.position.set(-.19, 1.45, 0);
+    const streu = new THREE.HemisphereLight(0xe4eeff, 0x94897c, (1.24 + licht.licht) / 2);
+    b.gruppe.add(fenster, fenster.target, saum, saum.target, streu);
+  }
+  return b;
+}
+
+async function datei(pfad: string, signal: AbortSignal) {
+  const antwort = await fetch(pfad, { signal });
+  if (!antwort.ok) throw new Error(pfad + ' ' + antwort.status);
+  return antwort;
+}
+
+async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stellplatz, signal: AbortSignal) {
+  const daten = await (await datei('/stuben/' + name + '.glb', signal)).arrayBuffer();
+  const { scene } = await new GLTFLoader().parseAsync(daten, '');
+  if (signal.aborted) { entsorgeRaum(scene); return; }
+  scene.position.set(x, y, z);
+  scene.rotation.y = winkel;
+  scene.traverse(o => {
+    if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
+  });
+  b.gruppe.add(scene);
+}
+
+/** Die drei Dorfbilder sind Bestand. Das Höhenfeld steckt im Blaukanal der Reliefkarte. */
+async function beziehe(materialien: THREE.MeshStandardMaterial[], pfad: string, kanal: 'map' | 'normalMap',
+  signal: AbortSignal) {
+  const blob = await (await datei(pfad, signal)).blob();
+  const bild = await createImageBitmap(blob, { imageOrientation: 'flipY', colorSpaceConversion: 'none' });
+  if (signal.aborted) { bild.close(); return; }
+  const karte = new THREE.Texture(bild);
+  karte.wrapS = karte.wrapT = THREE.RepeatWrapping;
+  if (kanal === 'map') karte.colorSpace = THREE.SRGBColorSpace;
+  karte.needsUpdate = true;
+  for (const m of materialien) {
+    m[kanal] = karte;
+    if (kanal === 'normalMap') {
+      m.normalScale.setScalar(.42);
+      // D1410 speichert nur x und y der Normale. three rekonstruiert z aus ihrer Einheitslänge.
+      if (pfad.endsWith('-relief.webp')) m.defines = { ...m.defines, USE_PACKED_NORMALMAP: 1 };
+    }
+    m.needsUpdate = true;
+  }
+}
+
+/** Laden ist abbrechbar, auch nach dem Netzabruf während der Bilddekodierung.
+ * Bei fehlendem CC0-Modell bleibt die Auflage für die Flaschen bestehen. */
+export function richteEin(b: Stubenbau, id: string, zeit: number, tag: number, geheilt: boolean, signal: AbortSignal,
+  zeichne: () => void) {
+  const stadel = id === 'torfstadel';
+  const licht = stubenlicht(zeit, tag, geheilt);
+  const karte = stadel ? moornacht(STADELAUGE, MONDSPALT) : talbild(licht, false);
+  const ausblick = new THREE.MeshBasicMaterial({ map: karte, toneMapped: false });
+  // Sichtachse durch die Fenstermitte x = −0,81 m bei z = −1,95 m,
+  // vom Auge bei z = 2,65 m auf die Leinwand verlängert.
+  const mitte = stadel ? 0 : -.81 * (2.65 + 8) / (2.65 + 1.95);
+  b.teil(ausblick, new THREE.PlaneGeometry(12, 6), mitte, 1.66, -8).castShadow = false;
+  b.buendeln();
+  const auftraege: Promise<void>[] = [];
+  const warten = (p: Promise<void>) => {
+    auftraege.push(p.catch(fehler => {
+      if (!signal.aborted) console.warn('Stube ohne Ausstattungsdetail', fehler);
+    }).finally(() => { if (!signal.aborted) zeichne(); }));
+  };
+  warten(beziehe([b.holz], '/material/dorf-holz.webp', 'map', signal));
+  warten(beziehe([b.holz], '/material/dorf-holz-relief.webp', 'normalMap', signal));
+  if (stadel) warten(beziehe([b.torf, b.leder], '/material/dorf-erde.webp', 'map', signal));
+  else {
+    warten(ladeTalaufnahme(karte, licht.nacht, signal));
+    warten(beziehe([b.putz], '/stuben/putz.webp', 'map', signal));
+    warten(beziehe([b.putz], '/stuben/putz-normal.webp', 'normalMap', signal));
+  }
+  for (const platz of stellplaetze(id)) {
+    const [name, x, , z] = platz;
+    const ersatz: THREE.Mesh[] = [];
+    if (name === 'regal') {
+      for (const h of [1.22371, 1.50517, 1.78662]) ersatz.push(b.kasten(b.holz, x, h - .015, z, 1, .03, .254));
+      for (const s of [-1, 1]) ersatz.push(b.kasten(b.holz, x + .512 * s, 1, z, .024, 2, .254));
+    }
+    warten(ladeModell(b, platz, signal).then(() => {
+      if (signal.aborted) return;
+      for (const teil of ersatz) { b.gruppe.remove(teil); teil.geometry.dispose(); }
+    }));
+  }
+  return Promise.all(auftraege);
+}

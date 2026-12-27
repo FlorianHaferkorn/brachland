@@ -13,18 +13,32 @@
  * Reine Regeln, ohne three.js und React.
  */
 import type { Fragment, Gegenstand } from '../data/schema.js';
-import { schalterAn } from './region.js';
+import { AUSRUESTUNG_AN, schalterAn } from './region.js';
 import type { Spielstand } from './spielstand.js';
 
-export const FUNDE_AN = schalterAn('funde');
+export const FUNDE_AN = AUSRUESTUNG_AN || schalterAn('funde');
 type Fundstand = Pick<Spielstand, 'beutel' | 'fragmente' | 'funde'>;
 
+/** Zweiter Fund am selben Ort mit eigener Quittung. Auch alte Stände, die dort schon
+ * Stahl mitgenommen haben, können das Stück noch bekommen. */
+type Fund = Pick<Fragment, 'id' | 'fund'> & { quittung?: string };
+export function kleiderfunde(fragmente: ReadonlyMap<string, Fragment>, waren: Iterable<Gegenstand>): Fund[] {
+  const funde: Fund[] = [];
+  for (const g of waren) {
+    const id = g.wirkung.art === 'zeug' && g.wirkung.stoff?.fundort;
+    if (!id) continue;
+    if (!fragmente.has(id)) throw Error('Fundort fehlt für ' + g.id);
+    funde.push({ id, quittung: 'zeug-' + g.id, fund: { gegenstand: g.id, menge: 1 } });
+  }
+  return funde;
+}
+
 /** Alles, was zu gelesenen Stellen gehört und noch nicht im Beutel war. `null`, wenn nichts ansteht oder nichts passt. */
-export function nimmFunde(s: Fundstand, fragmente: Iterable<Pick<Fragment, 'id' | 'fund'>>, waren: ReadonlyMap<string, Pick<Gegenstand, 'traglast' | 'einmalig'>>):
+export function nimmFunde(s: Fundstand, fragmente: Iterable<Fund>, waren: ReadonlyMap<string, Pick<Gegenstand, 'traglast' | 'einmalig'>>):
   { stand: Pick<Spielstand, 'beutel' | 'funde'>; genommen: Record<string, number> } | null {
   const beutel = { ...s.beutel }, genommen: Record<string, number> = {}, neu: string[] = [];
-  for (const { id, fund } of fragmente) {
-    if (!fund || !s.fragmente.includes(id) || s.funde?.includes(id)) continue;
+  for (const { id, fund, quittung = id } of fragmente) {
+    if (!fund || !s.fragmente.includes(id) || s.funde?.includes(quittung)) continue;
     const ware = waren.get(fund.gegenstand), hat = beutel[fund.gegenstand] ?? 0;
     // Ein einmaliges Stück, das man schon hat, gilt als genommen.
     if (!(ware?.einmalig && hat > 0)) {
@@ -32,7 +46,7 @@ export function nimmFunde(s: Fundstand, fragmente: Iterable<Pick<Fragment, 'id' 
       beutel[fund.gegenstand] = hat + fund.menge;
       genommen[fund.gegenstand] = (genommen[fund.gegenstand] ?? 0) + fund.menge;
     }
-    neu.push(id);
+    neu.push(quittung);
   }
   return neu.length ? { stand: { beutel, funde: [...s.funde ?? [], ...neu] }, genommen } : null;
 }

@@ -16,7 +16,7 @@ export const ZEICHNUNGEN: readonly Kartenzeichnung[] = Kartenzeichnung.array().p
 export const PEGELBUCH = 'pegelbuch';
 /** Abstand der Wasserstände unter der Flutlinie in Metern. */
 export const PEGELSTUFE = 5;
-const BLATTFARBE = '#d9c48f', PEGELFARBE = '#7fb4cc';
+const FARBEN = { blatt: '#d9c48f', pegel: '#7fb4cc' };
 
 export type Strecke = readonly [number, number, number, number];
 export interface Kartenwissen { zeichnungen: readonly Kartenzeichnung[]; /** Wasserstände in m ü. NN, der höchste zuerst. */ pegel: readonly number[] }
@@ -44,10 +44,10 @@ export function kartenwissen(beutel: Readonly<Record<string, number>>, region: {
 }
 
 /** Über die Karte, unter die Marken. `kante` in Gerätepixeln wie bei `zeichneKarte`. */
-export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<Weltdaten, 'bbox' | 'hoehen'>, kante: number, wissen: Kartenwissen): void {
-  const zelle = kante / welt.hoehen.length, fein = kante / 460;
+export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<Weltdaten, 'bbox' | 'hoehen'>, kante: number, wissen: Kartenwissen, farben = FARBEN, strichmass = 1): void {
+  const zelle = kante / welt.hoehen.length, fein = kante / 460 * strichmass;
   ctx.save();
-  ctx.strokeStyle = ctx.fillStyle = PEGELFARBE;
+  ctx.strokeStyle = ctx.fillStyle = farben.pegel;
   if (wissen.pegel.length) {
     // Ein einziger Pfad, sonst scheint an den Zellkanten ein Gitter durch.
     ctx.globalAlpha = .16;
@@ -68,7 +68,7 @@ export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<We
   const [sued, west, nord, ost] = welt.bbox;
   const zuPixel = ([lat, lon]: readonly number[]) => [(lon - west) / (ost - west) * kante, (nord - lat) / (nord - sued) * kante] as const;
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = BLATTFARBE;
+  ctx.strokeStyle = farben.blatt;
   ctx.lineWidth = 1.6 * fein;
   for (const z of wissen.zeichnungen) {
     ctx.setLineDash([5 * fein, 3 * fein]);
@@ -85,7 +85,7 @@ export function zeichneKartenwissen(ctx: CanvasRenderingContext2D, welt: Pick<We
   ctx.restore();
 }
 
-export const wissenslegende = (w: Kartenwissen): { farbe: string; text: string }[] => [
-  ...w.zeichnungen.map(z => ({ farbe: BLATTFARBE, text: z.legende })),
-  ...(w.pegel.length ? [{ farbe: PEGELFARBE, text: `Wasserstand ${w.pegel[0]} m, darunter alle ${PEGELSTUFE} m` }] : []),
+export const wissenslegende = (w: Kartenwissen, farben = FARBEN): { farbe: string; text: string }[] => [
+  ...w.zeichnungen.map(z => ({ farbe: farben.blatt, text: z.legende })),
+  ...(w.pegel.length ? [{ farbe: farben.pegel, text: `Wasserstand ${w.pegel[0]} m, darunter alle ${PEGELSTUFE} m` }] : []),
 ];

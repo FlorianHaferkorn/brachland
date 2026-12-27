@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { spielstartAdresse } from '../spieler/controller.js';
 import React, { type Ref } from 'react';
@@ -30,7 +31,7 @@ export function Aufwachdialog({ ref, meldung, warnung, onErneut, vorFortsetzen }
       position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', overflowY: 'auto',
       boxSizing: 'border-box', color: '#e6dfce', padding: 'clamp(12px, 3vw, 24px)',
     }}>
-      <div ref={ref} className="brach-dialog" role="alertdialog" aria-modal="true" aria-labelledby={titelId} aria-describedby={textId}
+      <div ref={ref} className={OBERFLAECHE ? 'of-frage' : 'brach-dialog'} role="alertdialog" aria-modal="true" aria-labelledby={titelId} aria-describedby={textId}
         style={{
           width: 'min(100%, 460px)', boxSizing: 'border-box', maxHeight: 'calc(100dvh - clamp(24px, 6vw, 48px))',
           overflowY: 'auto', padding: 'clamp(16px, 3vw, 28px)', overflowWrap: 'anywhere',

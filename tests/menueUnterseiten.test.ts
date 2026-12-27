@@ -1039,7 +1039,7 @@ test('Im echten Beutel bleiben Auswahl und Detail per Tastatur, Maus und Bestand
   await ui.klick(knopf('Chitinweste'));
   assert.match(ui.fokus() ?? '', /^Chitinweste/);
   assert.equal(knopf('Chitinweste').getAttribute('aria-pressed'), 'true');
-  assert.match(details().textContent, /Schaden.*15.*Entwurfswerte/);
+  assert.match(details().textContent, /Schaden erlitten -15\s%.*Tempo zu Fuß.*-5\s%.*Nass bis zu 0,65\skg schwerer/);
   assert.equal(vorrat().parentNode?.getAttribute('class'), 'feldbuch-beutel');
   assert.match(FELDBUCH_CSS, /@media \(max-width: 36rem\)\s*\{\s*\.feldbuch-beutel \{\s*grid-template-columns: minmax\(0, 1fr\)/);
   assert.equal(details().getAttribute('tabindex'), '0');

@@ -1,5 +1,6 @@
 /** D821 — Geräusch-Untertitel: eine Zeile unten mittig, nur wenn die Einstellung an ist. */
 import { useEffect, useState } from 'react';
+import { OBERFLAECHE } from './oberflaeche.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { hoereUntertitel, type Untertitel as Zeile } from '../ton/untertitel.js';
 
@@ -15,6 +16,6 @@ export function Untertitel() {
   }, [zeile]);
   if (!an || !zeile) return null;
   return (
-    <div role="status" className="brach-tafel brach-untertitel">{zeile.text}</div>
+    <div role="status" className={OBERFLAECHE ? 'brach-untertitel ort-geraeusch' : 'brach-tafel brach-untertitel'}>{zeile.text}</div>
   );
 }

@@ -21,7 +21,17 @@ export function ortsFokus(liste: () => readonly Knopf[], aktiverKnopf: () => unk
       knoepfe[neu]?.focus();
     },
     bestaetige() {
-      bedienbar().find(b => b === aktiverKnopf())?.click();
+      const knoepfe = bedienbar();
+      const aktuell = knoepfe.find(b => b === aktiverKnopf());
+      const thema = aktuell?.dataset.ortThema;
+      const annahme = thema && knoepfe.find(b => b.dataset.ortAnnahme === thema);
+      (annahme || aktuell)?.click();
+    },
+    blaettere(schritt: -1 | 1) {
+      // Die beiden Seitenpfeile bleiben außerhalb der normalen Wahlfolge.
+      const pfeil = liste().find(b => b.dataset.ortSeite === String(schritt));
+      pfeil?.click();
+      return !!pfeil;
     },
   };
 }
@@ -118,6 +128,8 @@ export class OrtsEingabe {
       if (oeffnen) ort.oeffne();
       else if (this.phase === 'offen') {
         if (menue) ort.schliesse();
+        else if ((e.code === 'ArrowRight' || e.code === 'Pad:RT' || e.code === 'Pad:Rechts') && ort.fokus.blaettere(1)) return;
+        else if ((e.code === 'ArrowLeft' || e.code === 'Pad:LT' || e.code === 'Pad:Links') && ort.fokus.blaettere(-1)) return;
         else if (blaettereDialog(e.code)) return;
         else if (richtung) ort.fokus.wechsle(richtung);
         else if (bestaetigen) {

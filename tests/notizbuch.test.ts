@@ -19,9 +19,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND } from '../src/spiel/spielstand.js';
 import { HeftGespraeche } from '../src/ui/HeftGespraeche.js';
+import { Heftbild } from '../src/ui/Heftbild.js';
+import heftnotizen from '../content/heftnotizen.json';
 import { menueeingabe, menueFokusindex } from '../src/ui/karte.js';
-import { Auftrag, Fragment, Ort, Wanderfigur, LOHNKATEGORIEN } from '../src/data/schema.js';
-import { gehoerteStationen, notizbuch, type Heftinhalt, type Heftstand } from '../src/spiel/notizbuch.js';
+import { Auftrag, Fragment, Heftnotizen, Ort, Wanderfigur, LOHNKATEGORIEN } from '../src/data/schema.js';
+import { gehoerteStationen, heftAbsaetze, notizbuch, type Heftinhalt, type Heftstand } from '../src/spiel/notizbuch.js';
 
 let ok = 0, fehler = 0;
 function pruefe(was: string, bedingung: boolean, notiz = '') {
@@ -43,6 +45,26 @@ const LEER: Heftstand = { fragmente: [], orte: [], auftraege: {} };
 
 console.log('Das Heft:');
 pruefe('Leerer Stand: leeres Heft', notizbuch(LEER, inhalt).length === 0);
+{
+  const { wetter, weg, pegel } = Heftnotizen.parse(heftnotizen);
+  pruefe('Leere Heftseite enthält die drei Notizen, auch bei Leerzeichen',
+    ['', '  \n'].every(text => heftAbsaetze(text).join('\n') === [wetter, weg, pegel].join('\n')));
+  pruefe('Leere Absätze und Zeichen ohne Schriftzug lehnt das Schema ab',
+    !Heftnotizen.safeParse({ ...heftnotizen, wetter: ' ' }).success
+    && !Heftnotizen.safeParse({ ...heftnotizen, pegel: '%' }).success);
+  // Die Buchstaben der Handschrift sind SVG-Verweise auf die Zeichennummer der Grundform.
+  const schrift = (eintrag: string) => {
+    const svg = renderToStaticMarkup(createElement(Heftbild, { eintrag }));
+    return [...svg.matchAll(/<use href="#[^"]*?([0-9]+)"/g)].map(m => String.fromCharCode(Number(m[1]))).join('');
+  };
+  // Anführungszeichen sind im bisherigen Zeichensatz der Skizze ausgespart.
+  const grundformen = (text: string) => text.toLowerCase().replaceAll('ß', 'ss').normalize('NFD').replace(/[\s\u0308„“]/g, '');
+  pruefe('Alle drei Notizen passen vollständig auf die gezeichnete Seite',
+    schrift('') === grundformen(wetter + weg + pegel));
+  const eintrag = inhalt.orte.find(o => o.id === 'dorf-wirt')!.text;
+  pruefe('Mit bekanntem Eintrag steht nur sein Wortlaut auf der Seite',
+    heftAbsaetze(eintrag).join(' ') === eintrag && schrift(eintrag) === grundformen(eintrag));
+}
 {
   const n = notizbuch({ ...LEER, fragmente: ['stauwehr', 'pegellatte'] }, inhalt);
   const latte = inhalt.fragmente.find(f => f.id === 'pegellatte')!;

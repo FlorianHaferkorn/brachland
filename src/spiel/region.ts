@@ -44,12 +44,21 @@ export function randSeite(x: number, z: number, halbB: number, halbT: number): S
 export const schalterAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
   new URLSearchParams(suche).get(schalter) === '1';
 
+export const GERAETEPROBE = schalterAn('geraete');
+export const WAFFENBAU_AN = schalterAn('waffenbau');
+export const AUSRUESTUNG_AN = schalterAn('ausruestung');
 export const GEGNERSINN = schalterAn('gegnersinn');
+export const KAMPFFLUSS = schalterAn('kampffluss');
 export const KAMPFPROBE = schalterAn('kampfprobe');
 
 /** Gegenstück für Vorgaben: an, solange die Adresse den Schalter nicht auf 0 stellt (D1363). */
 export const vorgabeAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
   new URLSearchParams(suche).get(schalter) !== '0';
+
+/** D1596–D1600, D1646–D1666. Wetter und sichtbarer Regen, Vorgabe seit der Freigabe vom 27.12.2026. `?wetter=0` schaltet beides ab, `?regenbild=0` nur das Bild. */
+export const WETTER_AN = vorgabeAn('wetter');
+export const regenbildAn = (suche?: string) => vorgabeAn('wetter', suche) && vorgabeAn('regenbild', suche);
+export const REGENBILD_AN = regenbildAn();
 
 /** Die Nachbarregion hinter dieser Kante, sonst `null`. Ein Übergang mit Schalter gilt ohne ihn als Rand der Welt. */
 export function nachbarAn(region: Pick<Region, 'nachbarn'>, seite: Seite | null, suche?: string): string | null {

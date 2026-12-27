@@ -8,10 +8,24 @@ import {
 } from '../src/kampf/echtzeit.js';
 import { kampfbericht } from '../src/kampf/kampfende.js';
 import { KAMPFPROBE, schalterAn } from '../src/spiel/region.js';
-import { DATEN, GEGNER, WAFFENARTEN, decktRolle, duell, wilson, zeile, zuKurz } from '../tools/kampfprobe.js';
+import { DATEN, GEGNER, WAFFENARTEN, decktRolle, duell, gegnersinnBefund, wilson, zeile, zuKurz } from '../tools/kampfprobe.js';
 
 const dateien = (ordner: string) => readdirSync('content/' + ordner).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
 const finde = (id: string) => GEGNER.find(g => g.id === id)!;
+
+test('Gegnersinn prüft beide Richtungen, die längste Pause und fehlende Folgeangriffe vor dem Runden', () => {
+  const aus = { siege: 100, n: 200, maxPause: 120 };
+  for (const richtung of [-1, 1]) {
+    const an = { ...aus, siege: aus.siege + 10 * richtung, maxPause: 144 };
+    assert.deepEqual(gegnersinnBefund(aus, an), { punkte: 5 * richtung, quote: true, pause: true });
+    assert.equal(gegnersinnBefund(aus, { ...an, siege: an.siege + richtung }).quote, false);
+    assert.equal(gegnersinnBefund(aus, { ...an, maxPause: 145 }).pause, false);
+  }
+  const einzeln = { ...aus, maxPause: undefined };
+  assert.equal(gegnersinnBefund(aus, einzeln).pause, undefined);
+  assert.equal(gegnersinnBefund(einzeln, aus).pause, undefined);
+  assert.throws(() => gegnersinnBefund(aus, { ...aus, n: 199 }), RangeError);
+});
 
 test('Nur die eigene Adresse schaltet ein. Alle Profile und der ganze Bestand sind erfasst', () => {
   assert.equal(KAMPFPROBE, false);

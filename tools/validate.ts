@@ -2,12 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { GegnersinnDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
+import { FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
-import { Kartenzeichnung } from '../src/data/schema.js';
+import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Physik, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Dorfheute, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, LernbogenDaten,
+import { AufgabeDaten, Bewegung, Physik, Wildbachplan, Wetterdaten, Regenbilddaten, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraetewerte, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Dorfheute,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -41,10 +41,20 @@ console.log('\nGegenstände:');
 const gegenstaende = pruefe<any>('content/gegenstaende', Gegenstand);
 console.log('\nFragmente:');
 const fragmente = pruefe<any>('content/fragmente', Fragment);
+{
+  const r = Heftnotizen.safeParse(JSON.parse(readFileSync('content/heftnotizen.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ content/heftnotizen.json', JSON.stringify(r.error.issues)); fehler++; }
+  else ok++;
+}
 console.log('\nOrte:');
 const orte = pruefe<any>('content/orte', Ort);
 console.log('\nFassaden:');
 pruefe<any>('content/fassaden', Fassade);
+{
+  const r = FigurenwahlDaten.safeParse(JSON.parse(readFileSync('content/figurenwahl.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ content/figurenwahl.json', JSON.stringify(r.error.issues)); fehler++; }
+  else ok++;
+}
 {
   const r = Haltestellen.safeParse(JSON.parse(readFileSync('content/haltestellen.json', 'utf8')));
   if (!r.success) { console.log('  ✗ content/haltestellen.json', JSON.stringify(r.error.issues)); fehler++; }
@@ -228,9 +238,21 @@ console.log('\nBelegung (D415):');
 }
 
 {
+  const bild = Regenbilddaten.safeParse(JSON.parse(readFileSync('content/regenbild.json', 'utf8')));
+  if (!bild.success) { console.log('  ✗ regenbild.json', bild.error.issues); fehler++; }
+  else console.log('  ✓ regenbild.json');
+  const r = Wetterdaten.safeParse(JSON.parse(readFileSync('content/wetter.json', 'utf8')));
+  if (!r.success) { console.log('  ✗ wetter.json', r.error.issues); fehler++; }
+  else console.log('  ✓ wetter.json');
+}
+
+{
   const r = Physik.safeParse(JSON.parse(readFileSync('content/physik.json', 'utf8')));
   if (!r.success) { console.log('  ✗ physik.json', r.error.issues); fehler++; }
   else console.log('  ✓ physik.json');
+  const bach = Wildbachplan.safeParse(JSON.parse(readFileSync('content/wildbach.json', 'utf8')));
+  if (!bach.success) { console.log('  ✗ wildbach.json', bach.error.issues); fehler++; }
+  else console.log('  ✓ wildbach.json');
 }
 
 console.log('\nBewegung (D412):');
@@ -311,6 +333,12 @@ console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
   const r = GegnersinnDaten.safeParse(JSON.parse(readFileSync('content/gegnersinn.json', 'utf8')));
   if (r.success) { console.log('  ✓ gegnersinn.json'); ok++; }
   else { console.log('  ✗ gegnersinn.json', r.error.issues); fehler++; }
+}
+
+{
+  const r = KampfflussDaten.safeParse(JSON.parse(readFileSync('content/kampffluss.json', 'utf8')));
+  if (r.success) { console.log('  ✓ kampffluss.json'); ok++; }
+  else { console.log('  ✗ kampffluss.json', r.error.issues); fehler++; }
 }
 
 {
@@ -562,6 +590,8 @@ const auftragIds = new Set(auftraege.map((a: any) => a.id));
       if (k1 < 4 || k1 > 6) meldeB(`waffenfamilien.json: ${k1} Familien in Kapitel 1, vorgesehen sind etwa fünf (D404)`);
     }
     // D410: Geräte — Betriebsstoff gibt es als Gegenstand, Nahbereich, je Element eines.
+    const gw = Geraetewerte.safeParse(JSON.parse(readFileSync('content/geraetewerte.json', 'utf8')));
+    if (!gw.success) meldeB(`geraetewerte.json: ${gw.error.message}`);
     const ge = Geraete.safeParse(JSON.parse(readFileSync('content/geraete.json', 'utf8')));
     if (!ge.success) meldeB(`geraete.json: ${ge.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
     else for (const g of ge.data.filter(x => x.status !== 'geparkt')) {

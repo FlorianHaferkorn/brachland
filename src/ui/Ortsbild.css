@@ -1,0 +1,285 @@
+/* D1609: Nur der Rand hinter den Zeilen wird dunkel. Die Stube bzw. der
+   tatsächliche Platz in der Welt bleibt scharf. Bei der Übergabe kann
+   der Wolf rechts stehen, dann sitzt der Text links (D868). */
+.oberflaeche .ort-bild {
+  --seite: to right;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: flex-end;
+  background: linear-gradient(var(--seite), transparent 54%, var(--brach-grund) 65%, var(--anthrazit));
+}
+.oberflaeche .ort-links {
+  --seite: to left;
+  justify-content: flex-start;
+}
+.oberflaeche .ort-spalte {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 37vw;
+  padding: 10.5vh 3.35vw 6vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4vh 15vh;
+  color: var(--emaille);
+  font: 400 var(--satz)/1.44 var(--schrift);
+  letter-spacing: .035em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.oberflaeche .ort-spalte > * { flex: none; }
+.oberflaeche .ort-bild .ort-spalte:focus {
+  outline: 2px solid var(--emaille);
+  outline-offset: -2px;
+}
+.oberflaeche .ort-spalte .of-knopf {
+  text-align: left;
+  max-width: 100%;
+  white-space: normal;
+}
+.oberflaeche .ort-spalte .of-liste { gap: 1.4vh; }
+.oberflaeche .ort-spalte .ort-satz { margin: .5vh 0 5vh; }
+.oberflaeche .ort-spalte .ort-antworten { gap: 2vh; }
+.oberflaeche .ort-antworten .of-knopf { text-transform: none; letter-spacing: .045em; }
+.oberflaeche .ort-spalte .ort-rasten { align-self: flex-start; min-width: 55%; }
+.oberflaeche .ort-spind, .oberflaeche .ort-brett { margin-top: 3.6vh; }
+.oberflaeche .ort-angebote { margin-bottom: 3vh; }
+.oberflaeche .ort-detail, .oberflaeche .ort-preis {
+  margin-block: .6vh 1vh;
+  color: var(--zink);
+  font: 400 max(var(--klein), 1.18vw)/1.45 var(--schrift);
+  text-transform: none;
+  letter-spacing: .025em;
+  font-variant-numeric: tabular-nums;
+}
+.oberflaeche .ort-preis { color: inherit; margin-block-end: 0; }
+.oberflaeche .ort-auftrag .of-rubrik { color: var(--emaille); }
+.oberflaeche .ort-auftrag .ort-ziel { margin-bottom: 1vh; }
+.oberflaeche .ort-auftrag + .ort-auftrag {
+  padding-top: 2vh;
+  border-top: 1px solid var(--linie);
+}
+.oberflaeche .ort-spalte .ort-fuss {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding-top: 3vh;
+  justify-content: space-between;
+  background: linear-gradient(transparent, var(--anthrazit) 28%);
+}
+.oberflaeche .ort-fuss .of-taste { flex: 1 1 11em; }
+.oberflaeche :is(.ort-stimme, .ort-geraeusch) {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 62vw;
+  padding: .5em 1.1em;
+  background: var(--brach-grund);
+  color: var(--emaille);
+  font: 400 var(--satz)/1.4 var(--schrift);
+  letter-spacing: .035em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.oberflaeche main:has(.ort-stimme) .ort-geraeusch {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 4rem);
+}
+@media (max-aspect-ratio: 4/3) {
+  .oberflaeche .ort-bild { background: linear-gradient(var(--seite), transparent 37%, var(--brach-grund) 50%); }
+  .oberflaeche .ort-spalte { width: 52vw; padding-top: 5vh; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .oberflaeche :is(.ort-spalte, .ort-stimme, .ort-geraeusch) { background: var(--anthrazit); }
+}
+
+/* D1646–D1655. Die Zeilen für Kopf und Fuß dürfen den rollenden Teil
+   nie überdecken, auch wenn dort Angebote hinzukommen. */
+.oberflaeche [data-stube] .ort-spalte {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  padding-block: 9vh 6vh;
+}
+.oberflaeche [data-stube] .of-titel {
+  font-size: min(3vw, 5.4vh) !important;
+  margin-bottom: 2vh !important;
+}
+.oberflaeche .stuben-mitte {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.oberflaeche [data-stube] #ort-dialog-text { margin-bottom: 3.2vh; }
+.oberflaeche [data-stube] summary {
+  cursor: pointer;
+  list-style: none;
+  padding-right: 1.4em;
+  position: relative;
+}
+.oberflaeche [data-stube] summary::after {
+  content: '+';
+  position: absolute;
+  right: .3em;
+  top: 0;
+  color: var(--zink);
+}
+.oberflaeche [data-stube] details[open] summary::after { content: '−'; }
+.oberflaeche [data-stube] h3.of-rubrik {
+  margin: 2.2vh 0 .6vh;
+  font-size: var(--klein);
+  border-top: 1px solid var(--linie);
+  padding-top: 1.4vh;
+}
+.oberflaeche [data-stube] button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-shadow: none;
+  color: var(--emaille);
+  font: 550 var(--rubrik)/1.25 var(--schrift);
+  text-transform: uppercase;
+  letter-spacing: .105em;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.oberflaeche [data-stube] .stuben-wahl {
+  display: block;
+  text-align: left;
+  min-width: 59%;
+  max-width: 100%;
+  margin-bottom: .65vh;
+}
+.oberflaeche .stuben-wahl > span:first-child {
+  display: block;
+  padding: .3em .95em;
+}
+.oberflaeche .stuben-wahl:is(:disabled, [aria-disabled=true]) {
+  color: var(--zink);
+}
+.oberflaeche [data-stube] .stuben-wahl:disabled { cursor: default; }
+.oberflaeche [data-stube] .stuben-fuss button[aria-disabled=true] { color: var(--zink); cursor: default; }
+.oberflaeche .stuben-wahl[aria-pressed=true] > span:first-child {
+  background: var(--klebeband);
+  color: var(--anthrazit);
+}
+.oberflaeche .stuben-zeile, .oberflaeche .stuben-leser {
+  display: block;
+  margin: .55vh .9vw 0;
+  font: 400 max(var(--klein), 1.18vw)/1.38 var(--schrift);
+  letter-spacing: .025em;
+  text-transform: none;
+  color: var(--zink);
+}
+.oberflaeche .stuben-zeile > span { display: block; margin-bottom: .7em; }
+.oberflaeche .stuben-leser { margin-bottom: 1vh; color: var(--emaille); }
+.oberflaeche .stuben-seiten { display: flex; gap: .6vw; }
+.oberflaeche .stuben-seiten button {
+  font-size: var(--klein);
+  padding-block: .35em;
+  letter-spacing: .065em;
+  color: var(--zink);
+}
+.oberflaeche .stuben-fuss {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
+  padding-top: 1.5vh;
+  font: 400 1.05vw/1.35 var(--schrift);
+  color: var(--zink);
+}
+.oberflaeche .stuben-fuss span { margin-right: auto; }
+.oberflaeche .stuben-fuss button {
+  font-size: 1.36vw;
+  padding: .45em .7em;
+  letter-spacing: .09em;
+}
+.oberflaeche .stuben-fuss button:last-child { padding-right: .25em; color: var(--zink); }
+.oberflaeche .stuben-fuss button + button { border-left: 1px solid var(--linie); }
+.oberflaeche [data-stube] button:enabled:hover,
+.oberflaeche [data-stube] summary:hover { text-decoration: underline; text-underline-offset: .22em; }
+
+html.oberflaeche:not([data-tastenfokus]) .stuben-fuss > span { display: none; }
+@media (min-aspect-ratio: 3/2) and (min-height: 650px) and (min-width: 1152px) {
+  .oberflaeche [data-stube] .ort-spalte {
+    width: calc(510 * var(--u));
+    padding: calc(114 * var(--u)) calc(49 * var(--u)) calc(69 * var(--u)) 0;
+    font-size: calc(21 * var(--u));
+    letter-spacing: .07em;
+  }
+  .oberflaeche [data-stube] .of-titel {
+    font: 540 calc(39 * var(--u))/1.06 var(--schrift) !important;
+    padding-bottom: calc(12 * var(--u));
+    letter-spacing: .145em;
+    transform-origin: bottom;
+    transform: scaleY(1.42);
+    margin-bottom: calc(28 * var(--u)) !important;
+  }
+  .oberflaeche [data-stube] #ort-dialog-text { margin-bottom: calc(68 * var(--u)); }
+  .oberflaeche [data-stube] summary:not(:hover,:focus)::after { opacity: 0; }
+  .oberflaeche [data-stube] .stuben-wahl {
+    font: 510 calc(21 * var(--u))/1.2 var(--schrift);
+    letter-spacing: .15em;
+    min-width: 91%;
+    margin-bottom: calc(24 * var(--u));
+  }
+  .oberflaeche [data-stube] .stuben-wahl > span:first-child {
+    transform: scaleY(1.36);
+    padding-block: .21em;
+    margin-block: calc(7 * var(--u));
+  }
+  .oberflaeche [data-stube] .stuben-zeile { margin-top: calc(14 * var(--u)); letter-spacing: .075em; }
+  .oberflaeche [data-stube] .stuben-leser { margin-top: calc(-20 * var(--u)); }
+  .oberflaeche [data-stube] .stuben-fuss { gap: calc(18 * var(--u)); }
+  .oberflaeche [data-stube] .stuben-fuss button {
+    font: 490 calc(20 * var(--u))/1.28 var(--schrift);
+    letter-spacing: .17em;
+    transform: scaleY(1.35);
+  }
+  .oberflaeche [data-stube] .stuben-fuss button + button { padding-left: calc(30 * var(--u)); }
+  .oberflaeche [data-stube] .stuben-fuss span { font-size: calc(13 * var(--u)); }
+  .oberflaeche [data-stube] .stuben-fuss:has([data-ort-annahme]) span {
+    position: absolute;
+    bottom: calc(18 * var(--u));
+  }
+  .oberflaeche [data-zuflucht] .ort-spalte {
+    width: calc(458 * var(--u));
+    padding-top: calc(118 * var(--u));
+    padding-right: calc(44 * var(--u));
+  }
+  .oberflaeche [data-zuflucht] .of-rubrik {
+    font: 470 calc(20 * var(--u))/1.48 var(--schrift);
+    transform: scaleY(1.3);
+    letter-spacing: .1em;
+    margin-bottom: calc(29 * var(--u));
+  }
+  .oberflaeche [data-zuflucht] .of-titel {
+    font-size: calc(45 * var(--u)) !important;
+    padding-bottom: calc(19 * var(--u));
+    margin-bottom: calc(54 * var(--u)) !important;
+  }
+  .oberflaeche [data-zuflucht] .stuben-mitte {
+    display: flex;
+    flex-direction: column;
+  }
+  .oberflaeche [data-zuflucht] .stuben-mitte > * { flex: none; }
+  .oberflaeche [data-zuflucht] #ort-dialog-text {
+    order: 1;
+    margin: calc(42 * var(--u)) 0 0;
+    color: var(--zink);
+    font-size: max(14px, 16 * var(--u));
+  }
+  .oberflaeche [data-zuflucht] .stuben-wahl {
+    font-size: calc(24 * var(--u));
+    min-width: calc(260 * var(--u));
+    letter-spacing: .115em;
+    margin-bottom: calc(6 * var(--u));
+  }
+  .oberflaeche [data-zuflucht] .stuben-wahl > span:first-child { padding-block: .16em; }
+  .oberflaeche [data-zuflucht] .stuben-mitte > .stuben-zeile {
+    margin-top: calc(32 * var(--u));
+    font-size: calc(20 * var(--u));
+  }
+}

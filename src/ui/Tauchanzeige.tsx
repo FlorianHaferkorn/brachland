@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 import { CONTROLLER } from '../spieler/controller.js';
 import { eingabeart } from './eingabeart.js';
 import { useEffect, useRef, type RefObject } from 'react';
@@ -47,7 +48,7 @@ export function Tauchanzeige({ luft, lage, rast }: {
   }, [luft, lage, rast]);
 
   return (
-    <div ref={huelle} hidden style={{
+    <div ref={huelle} className={OBERFLAECHE ? 'of-anzeige' : undefined} hidden style={{
       position: 'fixed', bottom: 'calc(env(safe-area-inset-bottom, 8px) + 77px)',
       left: '50%', transform: 'translateX(-50%)', zIndex: 10, pointerEvents: 'none',
       width: 'max-content', maxWidth: '90vw', textAlign: 'center',

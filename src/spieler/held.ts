@@ -9,6 +9,8 @@
  * Körper frei, und das Spiel spricht die Figur ohne Pronomen an. Männlich/weiblich setzen nur die
  * Vorgabe für den Körper — umstellen darf man ihn trotzdem.
  */
+import { entwurf, FIGURENEDITOR, massstab, type Figurenform } from './figurenwahl.js';
+import { formeGesicht, formeRumpf } from './gesichtsform.js';
 import { drehtMit } from './unterarm.js';
 import { KOERPER_AN, menschlicheMasse } from './koerpermass.js';
 import { faerbeOberteil, lagenShader } from './lagenstoff.js';
@@ -27,6 +29,7 @@ export const HAARE = ['Buzzed', 'BuzzedFemale', 'SimpleParted', 'Long', 'Buns', 
 export type Haar = typeof HAARE[number];
 
 export interface HeldWahl {
+  form?: Figurenform;
   name: string;
   geschlecht: Geschlecht;
   koerper: Koerper;
@@ -647,10 +650,15 @@ export function bereiteSkelett<T extends THREE.Object3D>(obj: T, koerper: HeldWa
  * Die reine Wahl lässt die Bindepose der Vorlage unverändert. */
 export function legeGestaltAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: boolean | 'oberflaeche' = false): void {
   obj.traverse(o => {
-    if (o instanceof THREE.SkinnedMesh && /^Eyebrows(?:_\d+)?$/.test(o.name)) o.geometry = schmalereBrauen(o.geometry);
+    if (o instanceof THREE.SkinnedMesh && !(FIGURENEDITOR && w.form && o.userData.heldEigen) && /^Eyebrows(?:_\d+)?$/.test(o.name)) o.geometry = schmalereBrauen(o.geometry);
   });
   bereiteSkelett(obj, w.koerper); // vor dem Zusammenlegen der Skelette
   legeWahlAn(obj, w, mitKleiderdetail);
+  if (FIGURENEDITOR && w.form) {
+    obj.scale.setScalar(massstab(w));
+    formeRumpf(obj, w.form.statur);
+    formeGesicht(obj, w);
+  }
 }
 /** D1351: `?unterarm=0` zeigt den starren Unterarm zum Vergleich. */
 const UNTERARM_DREHT = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('unterarm') === '0');
@@ -732,7 +740,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
 // ---- Ein kleiner Speicher, damit Szene und Editor dieselbe Wahl sehen, ohne sie durchzureichen.
 let aktuell: HeldWahl | null = null;
 const hoerer = new Set<() => void>();
-export function setzeHeldWahl(w: HeldWahl): void { aktuell = w; hoerer.forEach(f => f()); }
+export function setzeHeldWahl(w: HeldWahl): void { aktuell = FIGURENEDITOR ? entwurf({ ...STANDARD_HELD, ...w }) : w; hoerer.forEach(f => f()); }
 export function heldWahl(): HeldWahl | null { return aktuell; }
 export function abonniereHeld(f: () => void): () => void { hoerer.add(f); return () => { hoerer.delete(f); }; }
 export function useHeldWahl(): HeldWahl | null {

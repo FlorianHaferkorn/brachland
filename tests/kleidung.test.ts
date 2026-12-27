@@ -27,7 +27,7 @@ test('Ein Platz: anziehen, wechseln, ausziehen; nur was im Beutel liegt und Klei
 
 test('Jedes tragbare Stück hat einen Vorteil und einen Preis oder wirkt nur im Griff', () => {
   const stuecke = [...bestand.keys()].filter(id => istTragbar(id, bestand));
-  assert.deepEqual(stuecke.sort(), [WESTE, 'flechtenkutte', 'wachstuchkittel', 'werkskluft'].sort());
+  assert.deepEqual(stuecke.sort(), [WESTE, 'flechtenkutte', 'paddeljacke', 'stalljanker', 'wachstuchkittel', 'werkskluft'].sort());
   const w = kleidungswerte({ beutel: { [WESTE]: 1 }, kleidung: WESTE }, bestand);
   assert(Math.abs(w.schaden - 0.85) < 1e-9 && Math.abs(w.erholung - 0.9) < 1e-9 && w.griff === 0);
 });
@@ -58,4 +58,17 @@ test('Im Kampf: die Weste spart Schaden und macht niemanden unverwundbar, beim T
     const ohne = erlitten({ ...OHNE_KLEIDUNG }), mit = erlitten(weste);
     assert(mit < ohne && mit > ohne * 0.7, `${reinigt ? 'Reinigen' : 'Töten'}: ${mit.toFixed(1)} statt ${ohne.toFixed(1)}`);
   }
+});
+
+test('Ohne Ausrüstungsprobe bleiben Bestand, Waffenerwerb und Tausch unverändert, Stoffe und Schleichen kommen mit dem Wetter', async () => {
+  const { ladeSpielinhalte } = await import('../tools/spielwelt.js');
+  const { GEGENSTAENDE } = await ladeSpielinhalte();
+  assert(!GEGENSTAENDE.has('stalljanker') && !GEGENSTAENDE.has('paddeljacke'));
+  assert((await import('../src/spiel/kleidung.js')).KLEIDUNG_AN);
+  assert(!(await import('../src/spiel/fundwaffen.js')).FUNDWAFFEN_AN);
+  assert(!(await import('../src/spiel/funde.js')).FUNDE_AN);
+  assert((await import('../src/spiel/schleichen.js')).SCHLEICHEN_AN);
+  assert(!(await import('../src/spiel/tausch.js')).TAUSCH_AN);
+  assert.deepEqual(kleidungswerte({ beutel: { stalljanker: 1 }, kleidung: 'stalljanker' }, GEGENSTAENDE), OHNE_KLEIDUNG);
+  assert.equal(kleidungswerte({ beutel: { [WESTE]: 1 }, kleidung: WESTE }, GEGENSTAENDE).stoff?.wasserKg, 0.65);
 });

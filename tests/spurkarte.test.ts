@@ -9,7 +9,7 @@ import { KANTE_M, NEIGUNG, SEITE, TIEFE_M } from '../src/spiel/spurkarte.js';
 import { baueSpurkarte, mitSpurrelief } from '../src/world/spurnetz.js';
 import { KACHEL, SPANNE } from '../src/world/trittboden.js';
 
-Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=fahlmoos&weltlook=1&grasfluss=0&grasfern=0'), configurable: true });
+Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=fahlmoos&weltlook=1&grasfluss=0&grasfern=0&regenbild=0&wildbach=0'), configurable: true });
 const { baueBodenMaterial } = await import('../src/world/bodenmaterial.js');
 const { torfbodenmaterial, trittbild } = await import('../src/world/torfstadelmaterial.js');
 const w = Fussspuren.parse(ROH);
@@ -36,7 +36,7 @@ function materialien(karte?: Karte) {
 }
 
 test('Ohne Schalter bleiben beide Shadertexte für Erde, Moor und Torfdecke bytegleich', () => {
-  // Die Prüfsummen stammen aus der Zeit vor dem fernen Gras (D1535, Vorgabe seit 27.12.2026), deshalb ist es hier aus.
+  // Die Prüfsummen stammen aus der Zeit vor dem fernen Gras (D1535), dem Regen und dem Wildbach (alle Vorgabe seit 27.12.2026), deshalb sind sie hier aus.
   // SHA-256 vor D1550, Vertex- und Fragmenttext durch ein Nullbyte getrennt.
   const vorher = [
     '8791ff693c760a48e4471f1f0bca727fbd410d06a96f6115ddc21664a103d720',

@@ -1,0 +1,25 @@
+{
+  "id": "stalljanker",
+  "name": "Stalljanker",
+  "wirkung": {
+    "art": "zeug",
+    "werte": {},
+    "stoff": {
+      "schritt": 0.96,
+      "rascheln": 0.5,
+      "geruch": 1,
+      "kaelte": 0.94,
+      "wasserKg": 1.65,
+      "saugenS": 8,
+      "trocknenS": 480,
+      "quelle": "Setzung D1578, einschließlich Trockenmasse",
+      "fundort": "hoftor-fahrweg"
+    }
+  },
+  "nurAusruestung": true,
+  "imKampf": false,
+  "beuteChance": 0,
+  "beschreibung": "Unter der Plane auf dem Wagen, am Hoftor. Aus einer grauen Wolldecke genäht. „Den ziehst an, wenn du zum Kalb gehst. Mit der Rascheljacke brauchst gar nicht erst rein.“",
+  "einmalig": true,
+  "gewicht": 1.8
+}

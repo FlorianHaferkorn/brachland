@@ -1,9 +1,10 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /** D1245: zeichnet die Lebensbalken der Gegner; Regeln in `balkenlauf.ts`. Die Knoten hängen am Bildtakt, nicht am React-Zustand. */
 import { useEffect, useRef } from 'react';
 import { PALETTE } from '../world/palette.js';
 import { balkenSicht, laufeBalken, type Balkengegner, type Balkenlauf } from './balkenlauf.js';
 
-const LEBEN = '#a0392e', VERLUST = '#d8cdb4', HALTUNG = '#b89a5a', TAUMELT = '#6f8fb0', SIGNAL = PALETTE.befall.signal;
+const LEBEN = '#a0392e', VERLUST = '#d8cdb4', HALTUNG = OBERFLAECHE ? 'var(--zink)' : '#b89a5a', TAUMELT = '#6f8fb0', SIGNAL = PALETTE.befall.signal;
 
 function baue(name?: string): HTMLDivElement {
   const k = document.createElement('div'); k.dataset.balken = name ? 'regent' : 'gegner';

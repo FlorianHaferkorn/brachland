@@ -32,7 +32,8 @@ export function baueHalmsohle(feld: HoehenFeld, feldbreite: number, fernwiese = 
     if (vorher?.ix === ix && vorher.iz === iz) return;
     const x0 = ursprung.x + ix * METER, z0 = ursprung.y + iz * METER;
     const mx = x0 + METER / 2, mz = z0 + METER / 2;
-    const amWeg = relief.umfasst(mx, mz, METER * .71 + SCHRITT);
+    const amWeg = relief.umfasst(mx, mz, METER * .71 + SCHRITT)
+      || !!feld.wildbach?.umfasst(mx, mz, METER * .71 + SCHRITT);
     let amRain = false;
     if (!amWeg && feld.wiesenrelief && !feld.feinrelief?.umfasst(mx,mz,METER*.71)) {
       for (let j = 0; j <= grobseite && !amRain; j++) for (let i = 0; i <= grobseite && !amRain; i++)

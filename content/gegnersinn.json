@@ -1,9 +1,9 @@
 {
-  "herkunft": "D1556–D1560. Spielsetzungen für befallene Tiere und Menschen, keine Felddaten. Massen aus fussspuren.json (Menschen wie die Spielfigur), g aus physik.json. Kraft in N, Abstand über Schlagreichweite in m, Zeiten in s, Flankenwinkel in Grad, quer und rückwärts als Anteile des Lauftempos. Reibung für festen Boden.",
+  "herkunft": "D1556–D1560. Spielsetzungen für befallene Tiere und Menschen, keine Felddaten. Massen aus fussspuren.json (Menschen wie die Spielfigur), g aus physik.json. Kraft in N, Abstand über Schlagreichweite in m, Zeiten in s, Flankenwinkel in Grad, quer und rückwärts als Anteile des Lauftempos. Reibung für festen Boden. Erster Wolfsbiss mit höchstens 0,60 m Luft vor der Schnauze (zwei Vorschritte als Setzung). Warteanteil an der Schlusserholung nach Vorgabe vom 27.12.2026.",
   "reibung": 0.72, "rueckwaerts": 0.62, "flankeGrad": 65, "wundAb": 0.6, "leichteWunde": 0.45,
-  "reaktionS": 0.21, "lueckeS": 0.48, "rudelLuftM": 0.45,
+  "reaktionS": 0.21, "lueckeS": 0.48, "rudelLuftM": 0.45, "warteAnteil": 0.2,
   "arten": {
-    "wolf":        { "kraftN": 285, "abstandM": 0.65, "quer": 0.55, "lauernS": 0.8,  "scheuS": 0.55, "absetzenS": 0.72 },
+    "wolf":        { "kraftN": 285, "abstandM": 0.65, "quer": 0.55, "lauernS": 0.8,  "scheuS": 0.55, "absetzenS": 0.72, "bissAbstandM": 0.6 },
     "fuchs":       { "kraftN":  68, "abstandM": 0.95, "quer": 0.62, "lauernS": 0.95, "scheuS": 0.95, "absetzenS": 0.85 },
     "keiler":      { "kraftN": 470, "abstandM": 0.65, "quer": 0.12, "lauernS": 0.38, "scheuS": 0.4 },
     "grathorn":    { "kraftN": 800, "abstandM": 0.55, "quer": 0.2,  "lauernS": 0.5,  "scheuS": 0.45 },

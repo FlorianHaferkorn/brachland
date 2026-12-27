@@ -8,11 +8,11 @@
  * Reine Regeln, ohne three.js und React. Kampf und Figur lesen `fehlt` aus den Waffenstufen.
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
-import { schalterAn } from './region.js';
+import { AUSRUESTUNG_AN, WAFFENBAU_AN, schalterAn } from './region.js';
 import type { Schmiedewaffe } from './schmiede.js';
 import type { Spielstand } from './spielstand.js';
 
-export const FUNDWAFFEN_AN = schalterAn('fundwaffen');
+export const FUNDWAFFEN_AN = AUSRUESTUNG_AN || WAFFENBAU_AN || schalterAn('fundwaffen');
 export interface Fundwaffe { waffe: Schmiedewaffe; gegenstand: string; region?: string; ort?: [number, number]; auftrag?: string }
 const REGELN = OEKONOMIE_ROH.fundwaffen as { aufhebenM: number; waffen: Fundwaffe[] };
 type Besitz = Pick<Spielstand, 'beutel' | 'auftraege' | 'waffenStufen'>;

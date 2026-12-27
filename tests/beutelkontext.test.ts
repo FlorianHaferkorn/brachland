@@ -80,7 +80,9 @@ test('Reine Funddaten versprechen keine noch unverdrahteten Aktionen', () => {
   assert.doesNotMatch(beutel('reinprobe'), /setzt eine Kultur an/);
   assert.doesNotMatch(beutel('schluessel-schieberhaus'), /Passt auf die Tür/);
   assert.doesNotMatch(beutel('plombenzange'), /Öffnet, was/);
-  assert.match(beutel('chitinweste'), /Entwurfswerte/);
+  // Seit Wetter und Stoffe Vorgabe sind (27.12.2026), wirkt die Weste und heißt nicht mehr Entwurf.
+  assert.doesNotMatch(beutel('chitinweste'), /Entwurfswerte/);
+  assert.match(beutel('chitinweste'), /Schaden erlitten -15\s%/);
   assert.match(gegenstand('herzfunke').beschreibung, /zurück auf die Beine/);
   assert.match(gegenstand('reinprobe').beschreibung, /setzt eine Kultur an/);
   for (const g of inhalte.values()) assert(gegenstandsinfo(g).wirkung.length > 0, g.id);
