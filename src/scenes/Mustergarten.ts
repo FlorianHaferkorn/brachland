@@ -239,11 +239,13 @@ function saum(b:Musterbau,wurf:()=>number,laub:T.MeshStandardMaterial[]) {
   kraut.color.set('#93a64e');
   const formen=[horst(wurf,false),horst(wurf,false),horst(wurf,true)];
   const blatt=new T.BufferGeometry();
-  // Gefaltete Spreite. Der Blattstiel steckt im Boden, die Spitze folgt dem Hang.
+  // Trockenes Falllaub mit gewölbtem Mittelnerv und leicht aufgerollter Spitze.
+  // Der Stiel steckt im Boden, die Längsachse folgt dem Hang.
   blatt.setAttribute('position',new T.Float32BufferAttribute([
-    0,0,0,-.47,.65,.43,0,.24,.49,.5,.82,.39,.07,.61,1,
+    0,1,.43, 0,0,0, -.34,.35,.13, -.48,.28,.39, -.31,.22,.73,
+    .06,.58,1, .32,.36,.71, .5,.43,.4, .33,.28,.14,
   ],3));
-  blatt.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
+  blatt.setIndex([0,1,2, 0,2,3, 0,3,4, 0,4,5, 0,5,6, 0,6,7, 0,7,8, 0,8,1]);
   blatt.computeVertexNormals();
   const [beetBreite,beetTiefe]=daten.muster.beetM;
   // Unabhängige Nachsaat im trockenen Streifen. Kleine Horste ab 8 cm
@@ -268,9 +270,10 @@ function saum(b:Musterbau,wurf:()=>number,laub:T.MeshStandardMaterial[]) {
     b.teil(art===2?'Wegerich':'Sockelgras',formen[art],art===2?kraut:gruen,
       lage([x,y-.009,z],[ausladung,art===2?h*.46:h,ausladung],w()*PI*2));
     if(i>=1120 || w()>(Math.abs(rand)<.26?.89:.46)) continue;
-    const a=w()*PI*2,l=Math.min(.052+.065*w(),frei);
+    // Setzung: 4–8 cm, maximal 14 % der Blattlänge aufgewölbt.
+    const a=w()*PI*2,l=Math.min(.04+.04*w(),frei);
     const dy=b.boden(x+sin(a)*l,z+cos(a)*l)-y;
-    b.teil('Falllaub',blatt,laub[4+(i%2)],lage([x,y-.003,z],[l*.68,.017,l],a,0,-Math.atan2(dy,l)));
+    b.teil('Falllaub',blatt,laub[4+(i%2)],lage([x,y-.001,z],[l*.56,l*.14,l],a,0,-Math.atan2(dy,l)));
   }
 }
 

@@ -386,12 +386,19 @@ export const Dorfheute = z.object({
     wiese: z.object({
       mitte: z.tuple([z.number(),z.number()]), radienM: z.tuple([massDorf,massDorf]),
       halmM: z.tuple([massDorf,massDorf]).refine(([ab,bis])=>ab<bis),
-      kurzhalmM: spanneDorf.refine(([ab,bis]) => ab >= .06 && bis <= .15),
+      kurzhalmM: spanneDorf.refine(([ab,bis]) => ab >= .06 && bis <= .24),
       wuchsweitenM: z.tuple([massDorf,massDorf,massDorf]).refine(([a,b,c])=>.5<=a && a<b && b<c && c<=3),
       blattbreiteM: massDorf.min(.003).max(.01),
       kleeblueteM: spanneDorf.refine(([ab,bis]) => ab >= .01 && bis <= .02),
+      rasen: z.object({
+        rasterM: massDorf.min(.35).max(.42),
+        halme: z.tuple([z.number().int().min(50).max(140),z.number().int().min(15).max(48),z.number().int().min(3).max(14)]),
+        breite: z.tuple([z.literal(1),massDorf,massDorf]).refine(([a,b,c])=>a<b && b<c),
+        wechselM: z.tuple([spanneDorf,spanneDorf,spanneDorf]).refine(([a,b,c])=>a[0]<a[1] && a[1]<=b[0] && b[0]<b[1] && b[1]<=c[0] && c[0]<c[1] && c[1]<=40),
+        rosettenJeM2: massDorf.max(.5),
+      }).strict(),
       scan: z.object({
-        rasterM: massDorf.min(.15).max(.2), mass: z.tuple([z.literal(.7),z.literal(1.3)]),
+        mass: z.tuple([z.literal(.7),z.literal(1.3)]),
         horstM: spanneDorf, krautM: spanneDorf,
         wechselM: spanneDorf, auslaufM: spanneDorf,
       }).strict().refine(s => s.wechselM[0] < s.wechselM[1] && s.wechselM[1] <= s.auslaufM[0] && s.auslaufM[0] < s.auslaufM[1] && s.auslaufM[1]<=14),

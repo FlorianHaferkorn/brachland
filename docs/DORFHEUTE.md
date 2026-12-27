@@ -4,6 +4,25 @@ shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof und Wohnblock
 
+## Spielrunde 14 · Rasen am Werkstatthof
+
+Stand 27.12.2026. Nur mit `dorfheute=1`. Maßstab sind [Zielbild](bilder/zielbild/d1621-dorf.png) und die Aufnahmen der Leitung in `.cache/bilder/dorf/r13/`. Wand, Sockel, Öffnungen, Tor, Holzstoß und Weg bleiben unverändert.
+
+| Punkt | Stand im Modell | Ursache und Änderung |
+|---|---|---|
+| 1 · Dichte | Behoben | Die 6.145 Fünferbüschel aus Runde 13 dünnten schon bei 5 m aus. Jetzt tragen 1.920 [Rasenstücke](../src/world/dorfrasen.ts) 72.335 gültige Wurzeln im gesamten Werkstatthof. Vier Grundrisse mit Drehung und Spiegelung, 37 cm Kantenlänge, höchstens 60 / 18 / 4 Halme zu 5 / 3 / 1 Dreiecken. Die Kamera wählt die Stücke aus. Zwischen 6–8 und 12–16 m wechseln die [Stufen](../src/scenes/Rasenstufen.ts) über die Halmhöhe, von 34–40 m übernehmen die Wiesenringe. |
+| 2 · Form | Behoben | Die bisherige gemeinsame Wurzel je Büschel ließ viel Boden zwischen den Gruppen frei. Die Halme haben eigene Füße, Biegerichtungen und Höhen von 6–18 cm. Wuchs und Trittlücken erhalten getrennte Saat auf 0,5 / 1,25 / 3 m. Rund 10,2 % der Hofstichprobe liegen in Lücken mit Dichte unter 0,5. 48 Scanrosetten plus 42 Klee- und Doldenpflanzen auf geschätzt 184,85 m² ergeben 0,49 Kräuter je m². Die 242 hohen Grashorste bleiben erhalten. |
+| 3 · Licht | Teilweise | Bei geringer Blattdeckung bestimmt der Bodenscan den Sonnenrand. Der Scan bleibt erhalten. Die Halme erhalten einen dunklen Fuß, gelbgrüne Spitzen, eine zur Geländeneigung gemischte Normale und Durchlicht aus dem direkten Sonnenanteil. Die Prüfung des Sonnenrands und des sRGB-Mittels bei x 77–645, y 737–1003 gegen 41 / 40 / 21 steht aus. |
+| 4 · Laub | Behoben | Die gefalteten Rauten bestanden aus vier Dreiecken. 470 [Blätter](../src/scenes/Mustergarten.ts) haben jetzt acht Dreiecke, einen gewölbten Mittelnerv und einen um 1 mm eingesenkten Stiel. Die [Hallenprobe](../tests/musterhaus.test.ts) prüft Wölbung, Normalen und Bodenkontakt. |
+
+**Nachtrag der Leitung, 27.12.2026.** Am Bild gegen das Zielbild nachgestellt, sechs Varianten bei gleicher Kamera. Halme je m² jetzt rund 797 / 266 / 67, Höhe 6–24 cm, Blattbreite 7,6 mm mit 1,9- und 4-facher Verbreiterung, 144.786 Halme im Hof. Halmfuß mit halber statt einem Zehntel der Spitzenhelligkeit, weil die dunklen Füße auf Abstand als schwarze Punkte standen. Projizierte Deckung bei 2 / 5 / 10 m: 36,9 / 59,0 / 71,4 %. Die folgenden Zahlen gelten für den Stand davor.
+
+**Rechenprobe.** Der [Wiesentest](../tests/dorfwiese.test.ts) zählt auf denselben 30 m² mit Lücken 396,8 / 119,7 / 26,7 Halme je m² für die drei reinen Stufen. Alle Fußmitten sitzen 3 mm im Gelände, beide Fußkanten liegen höchstens 2,5 mm darüber. Im Umkreis von 20 cm um den Absetzpunkt stehen 58 Halme mit im Mittel 8,5 cm Höhe. Die perspektivische Projektion aus 1,70 m Augenhöhe ergibt für 2 / 5 / 10 m horizontalen Abstand 24,1 / 42,9 / 49,8 % Deckung. Sie zählt die überdeckte Bildfläche eines 3 × 1 m großen Bodenfensters auf ebener Unterlage bei Windstille, ohne Kräuter und ohne doppelte Zählung überlappender Dreiecke.
+
+**Setzungen.** Die 9,5 mm breiten Blattstreifen vertreten auch benachbarte Triebe. Die Breite steigt mit der Entfernung auf das 2- und 4,5-Fache. Diese Verbreiterung und der Höhenwechsel sparen Geometrie. Die Biegung ist quadratisch angenähert, der Wind folgt der vorhandenen Windlast mit maximal 0,352/m mal dem Quadrat der Höhe. Verdeckung und Durchlicht sind Farbannahmen. Die Halme empfangen Schatten und werfen keine eigenen in die Karte. Bewegung, Kollision und spielwirksame Deckung bleiben unverändert.
+
+**Offene Spielprüfung.** [ort-0 und nah-tor](#im-spiel-prüfen) sowie die Fahrt über die Stufengrenzen. Bei der Testkamera des Wiesentests ergeben die drei Rasenpuffer vor Rasterung zusammen 149.732 Dreiecke. Das ist eine Teilzählung. Für das ganze Bild gelten laut Leitung bis 3,4 Mio. Dreiecke, bis 17,0 ms Median, p95 unter 20 ms und bis 3,0 ms für die Grasgruppe im Vergleich mit `&dorfmess=gras`. Bildzeiten, tatsächliche Zeichenaufrufe und Bildvergleich prüft die Leitung.
+
 ## Spielrunde 13 · Rasen und Kosten am Dorfplatz
 
 Stand 27.12.2026. Grundlage sind [Flos Zielbild](bilder/zielbild/d1621-dorf.png), die Aufnahmen der Leitung unter `.cache/bilder/dorf/r12/` und ihre Messreihe. „Behoben“ bezeichnet die geprüfte Änderung am Modell oder Material. Der Bildvergleich, die Fahrt über die Stufengrenzen und die Bildzeiten liegen bei der Leitung.

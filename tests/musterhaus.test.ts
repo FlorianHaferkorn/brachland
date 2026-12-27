@@ -276,6 +276,19 @@ anschluss('Regenwasser','Barrel_02');
 for(const name of ['Barrel_02','Lagerholz','Pflock','Erdrand','Torspur','Kies','Falllaub','Sockelgras','Wegerich','Lagergras'])
   assert.ok(alle(name).every(t=>t.steht),name+' ohne Bodenkontakt');
 for(const name of ['wooden_crate_01','plastic_crate_02','modular_metal_gutter_bracing']) assert.equal(alle(name).length,2,name);
+// Falllaub am Tor. Mittelnerv über dem Rand, Stiel am Gelände.
+const streu=teile.filter(t=>t.name==='Falllaub');
+assert.equal(streu.length,470);
+for(const {geo,matrix} of streu) {
+  const {position,normal}=geo.attributes;
+  assert.equal(geo.index!.count,24);
+  for(let i=1;i<position.count;i++) {
+    assert.ok(position.getY(i)<position.getY(0));
+    assert.ok(normal.getY(i)>0);
+  }
+  const stiel=new T.Vector3().fromBufferAttribute(position,1).applyMatrix4(matrix);
+  assert.ok(Math.abs(stiel.y-b.boden(stiel.x,stiel.z)+.001)<.0001);
+}
 const inhalt=alle('Regenwasser')[0];
 for(const name of ['Sockelgras','Lagergras','Wegerich']) assert.ok(alle(name).every(t=>!beruehrt(t,inhalt)),
   name+' wächst durch den Fassboden');

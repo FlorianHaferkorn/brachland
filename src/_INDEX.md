@@ -498,7 +498,8 @@ owns: *.ts, *.tsx
 | `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen in sechs Puffern und aktualisiert geänderte Bereiche. |
 | `scenes/Musterhalle.tsx` | D1635 · Nur Œntal 1684 bei `?dorfheute=1`. Bestand als Fernfassung, laden in Tornähe. |
 | `scenes/Musterhaus.ts` | Fügt die Teile im lokalen System der Toröffnung zusammen. |
-| `scenes/Dorfgras.ts` | D1635 · Instanzierte Halmstreifen und gescannte Begleitpflanzen in zwei Stufen mit Wind, Schattenempfang und Übergang zu den Wiesenringen. |
+| `scenes/Dorfgras.ts` | D1635 · Gescannte Begleitpflanzen in zwei Stufen mit Wind und Schattenempfang bis 14 m. |
+| `scenes/Rasenstufen.ts` | D1635 · Kamerawahl der Rasenstücke, drei Instanzpuffer, Wind, Blattlicht und Höhenübergänge bis 40 m. |
 | `scenes/Musterstufen.ts` | D1635 · Schattenhülle mit offenen Fenstern und Tor, zwei Entfernungsstufen für Halle 1684. |
 | `scenes/Musterbau.ts` | Geteilte Formen, Fasen, Materialkarten, Instanzlisten, gebündelte Nahmodelle und lokales Werkstattlicht. |
 | `scenes/Musterwand.ts` | Wandraster mit echten Öffnungen, Putzbruch, Fensterprofilen und Rissen. |
@@ -526,6 +527,7 @@ owns: *.ts, *.tsx
 | `world/torfstadelbau.ts` | D1430: Netze dazu: Bretterwände mit Fugen, Brettertor, Legschindeldach, Torfsoden, Laterne, Torfboden, Horste. |
 | `world/dorfboden.ts` | D1635 · Gescannte Grasnarbe mit Höhen, Normalen, Verdeckung und Rauheit im vorhandenen Geländematerial. |
 | `world/dorfwiese.ts` | D1635 · Standorte, Halmhöhe und Dichte auf drei Wuchsskalen vor Halle 1684, Trittspur und hoher Saum vor 1709. |
+| `world/dorfrasen.ts` | D1635 · Vier gespiegelte und gedrehte Grundrisse, Geländeprobe je Halm und Querschnitte der drei Stufen. |
 | `world/bergwiese.ts` | D1461: Bestand der Bergwiese je Zelle (Rispen, Altgras, fünf Blumen in Gruppen, Höhenzüge); renderfrei. |
 | `world/bergwiesenbau.ts` | D1461: Netze dazu, nah und fern, und das Material mit der Windwelle des Halmteppichs. |
 | `world/trittboden.ts` | D1436: Kachel mit Schuhtritten und Fasern (Neigung, Höhe, Fasern) für weichen Boden an Torfstadel und Wirtshaus; renderfrei, aus fester Saat. |

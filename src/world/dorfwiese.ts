@@ -3,7 +3,7 @@
 import dorf from '../../content/dorfheute.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
 import { DORFHEUTE_AN, dorfmessAus } from './dorfheute.js';
-import { BERGWIESE_AN, GRASFERN_AN, GRASFLUSS_AN } from './echt.js';
+import { BERGWIESE_AN } from './echt.js';
 import type { Krautstandort } from './hofkraut.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 import { WINDRICHTUNG, WIESENARTEN, wuchszug, type Wiesenart } from './bergwiese.js';
@@ -128,14 +128,14 @@ export const DORFWIESEN_RAND_GLSL = DORFWIESE_AN ? `
 // Der Übergang zu den hohen Horsten dahinter bleibt unabhängig davon.
 const scan = dorf.muster.wiese.scan;
 export const SCAN_AUSLAUF = scan.auslaufM;
-const kartenAuslauf = GRASFLUSS_AN || GRASFERN_AN ? [15,21] : [14,17];
+const rasenEnde = dorf.muster.wiese.rasen.wechselM[2];
 export const HOFNARBE_GLSL = DORFWIESE_AN ? `
   float hofDistanz = distance(vec3(ort.x,boden.r,ort.y), cameraPosition);
-  float narbeHof = werkstatt * (1. - smoothstep(${kartenAuslauf.map(n=>n.toFixed(2)).join(',')}, hofDistanz));
+  float narbeHof = werkstatt * (1. - smoothstep(${rasenEnde.map(n=>n.toFixed(2)).join(',')}, hofDistanz));
   if (narbeHof > 0.) {
     // Vor Wind und Atlasprobe aussteigen. Im Übergang wächst nur die
     // projizierte Breite der Ersatzkarten, die Standhöhe bleibt erhalten.
-    float frei = 1. - werkstatt * (1. - smoothstep(${SCAN_AUSLAUF.map(n=>n.toFixed(2)).join(',')}, hofDistanz));
+    float frei = 1. - narbeHof;
     if (frei <= 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
     float kurz = mix(${dorf.muster.wiese.kurzhalmM.join(',')}, .34*h4 + .66*h5);
     hoehe = mix(hoehe, kurz * da * freiesUfer, narbeHof);
@@ -143,12 +143,15 @@ export const HOFNARBE_GLSL = DORFWIESE_AN ? `
   }` : '';
 
 /** Bodenfeuchte und Trittlücken als Setzung auf drei ortsfesten Skalen.
- * Dieselbe Wuchsprobe steuert Höhe und Standdichte der kurzen Gräser. */
+ * Eigene Saat für die Höhe, damit sich auch im dichten Bestand Horste abheben. */
 export function rasenwuchs(x:number,z:number) {
   const [a,b,c] = dorf.muster.wiese.wuchsweitenM, saat = dorf.muster.saat;
-  const zug = .32*wertrauschen(x/a,z/a,saat+13) + .38*wertrauschen(x/b,z/b,saat+14)
-    + .30*wertrauschen(x/c,z/c,saat+15);
-  return { hoehe: weich((zug-.27)/.46), dichte: weich((zug-.18)/.40) };
+  const zug = .32*wertrauschen(x/a,z/a,saat+96) + .38*wertrauschen(x/b,z/b,saat+97)
+    + .30*wertrauschen(x/c,z/c,saat+98);
+  // Trittlücken sind kleinräumiger als der Höhenzug.
+  const bestand = .49*wertrauschen(x/a,z/a,saat+23) + .34*wertrauschen(x/b,z/b,saat+24)
+    + .17*wertrauschen(x/c,z/c,saat+25);
+  return { hoehe: weich((zug-.27)/.46), dichte: weich((bestand-.30)/.08) };
 }
 
 /** In offenen Stellen bleibt neben den Steinen des Torwegs kleiner
@@ -162,26 +165,15 @@ export function narbenstreu(bestand:ReturnType<typeof hofnarbe>,art:Narbenart) {
   return streu;
 }
 
-/** Gestaffelte Reihen für die Halmbüschel. Eigene Saat für die Scans,
- * damit eine Änderung der Halmdichte keine Rosette versetzt. */
+/** Rosetten in kleinen Herden. Die gescannten Hochgräser behalten ihre
+ * eigene Saat. Für Klee und Dolden bleibt ein Teil der Krautdichte frei. */
 export function scanwiese(ort: Krautstandort, zellen = hofnarbe(ort)) {
-  const w = mulberry(dorf.muster.saat + 11);
-  const bestand: { x:number; y:number; z:number; art:Scanart|'halm'; hoch:boolean; mass:number;
+  const bestand: { x:number; y:number; z:number; art:Scanart; hoch:boolean; mass:number;
     dreh:number; neigung:number; hoehe:number; stroh:number }[] = [];
-  const [kurz,lang] = dorf.muster.wiese.kurzhalmM;
-  const r = scan.rasterM, nx = Math.ceil(radienM[0]/r), nz = Math.ceil(radienM[1]/r);
-  for (let i=-nx;i<nx;i++) for (let j=-nz;j<nz;j++) {
-    const x=mitte[0]+(i+.25+.5*(j&1)+.52*(w()-.5))*r;
-    const z=mitte[1]+(j+.5+.52*(w()-.5))*r;
-    const anteil=dorfwiesenAnteil(x,z), los=w(), mass=.9+.2*w(), dreh=w()*Math.PI*2;
-    if (!anteil || ort.biom(x,z)!=='siedlung' || ort.belegt(x,z)) continue;
-    const wuchs=rasenwuchs(x,z);
-    if (los>=anteil*wuchs.dichte*dorfsaum(ort.wandabstand(x,z),wuchs.hoehe)) continue;
-    // Mit 2 mm Bodeneinstand bleiben dem kürzesten Trieb mindestens 82 %.
-    const hoehe=kurz/.82 + (lang-kurz/.82)*klemme(wuchs.hoehe+(mass-1));
-    const stroh=.23*mass+.46*lagergras(x,z,1);
-    bestand.push({x,y:ort.hoehe(x,z),z,art:'halm',hoch:false,mass,hoehe,stroh,dreh,neigung:0});
-  }
+  const {rasen,narbenrasterM} = dorf.muster.wiese;
+  const flaeche = zellen.filter(p=>p.art!=='kies' && p.art!=='falllaub').length*narbenrasterM**2;
+  const herden = mulberry(dorf.muster.saat+14);
+  const rosetten:{pflanze:typeof bestand[number]; los:number}[]=[];
   const kraut=mulberry(dorf.muster.saat+12);
   for(const {x,y,z,art} of zellen) {
     if (art==='kurzgras' || art==='kies' || art==='falllaub') continue;
@@ -190,8 +182,26 @@ export function scanwiese(ort: Krautstandort, zellen = hofnarbe(ort)) {
     const [von,bis]=hoch ? scan.horstM : scan.krautM;
     const hoehe=art==='loewenzahn' ? .04*mass : von+(bis-von)*kraut();
     const stroh=hoch ? .27*kraut()+.63*lagergras(x,z,1)*kraut() : .05*kraut();
-    bestand.push({x,y,z,art:art==='hochgras' ? (kraut()<.5?'mittel1':'mittel2') : art,
-      hoch,mass,hoehe,stroh,dreh:kraut()*Math.PI*2,neigung:(kraut()-.5)*(hoch?.30:.12)});
+    const pflanze:typeof bestand[number] = {x,y,z,art:art==='hochgras' ? (kraut()<.5?'mittel1':'mittel2') : art,
+      hoch,mass,hoehe,stroh,dreh:kraut()*Math.PI*2,neigung:(kraut()-.5)*(hoch?.30:.12)};
+    if(hoch) bestand.push(pflanze);
+    else rosetten.push({pflanze,los:herden()});
+  }
+  // Kleine Gruppen derselben Art erhalten, statt isolierte Blätter auszudünnen.
+  rosetten.sort((a,b)=>a.los-b.los);
+  const paareJeArt=Math.floor(flaeche*rasen.rosettenJeM2/(2*KRAEUTER.length));
+  for(const art of KRAEUTER) {
+    const gruppe=rosetten.filter(r=>r.pflanze.art===art).map(r=>r.pflanze);
+    const auswahl=new Set<typeof bestand[number]>();
+    for(const p of gruppe) {
+      if(auswahl.size===2*paareJeArt) break;
+      if(auswahl.has(p)) continue;
+      const nachbar=gruppe.find(q=>q!==p && !auswahl.has(q) && (p.x-q.x)**2+(p.z-q.z)**2<.6**2);
+      if(!nachbar) continue;
+      auswahl.add(p);
+      auswahl.add(nachbar);
+    }
+    bestand.push(...auswahl);
   }
   return bestand;
 }

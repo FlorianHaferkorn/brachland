@@ -1,4 +1,4 @@
-/** D1635. Halmstreifen und gescannte Begleitpflanzen. Der ruhende Bestand bleibt
+/** D1635. Gescannte Begleitpflanzen. Der ruhende Bestand bleibt
  * im Weltmaß, nur die Teildeckung wechselt mit der Entfernung. */
 import * as T from 'three';
 import dorf from '../../content/dorfheute.json';
@@ -16,40 +16,12 @@ const wechsel = dorf.muster.wiese.scan.wechselM;
 const grenzen = (m:number[]) => m.map(n=>n.toFixed(3)).join(',');
 type Pflanzen = ReturnType<typeof scanwiese>;
 
-/** Fünf gebogene Blattspreiten mit gemeinsamem Wurzelhals, je zwei
- * Dreiecke. Die ersten drei bilden in der Ferne die gleiche Blattfläche
- * näherungsweise ab. X/Z in Metern, Y relativ zur Höhe des Büschels. */
-function halmnetz(fern:boolean) {
-  const netz=new T.BufferGeometry();
-  const ort:number[]=[], normale:number[]=[], farbe:number[]=[], index:number[]=[];
-  const breitenfaktor=fern ? 5/3 : 1;
-  for(const [i,[winkel,h,r]] of [[.2,1,.032],[2.5,.91,.089],[4.4,.85,.063],
-      [1.4,.83,.070],[5.6,.96,.048]].entries()) {
-    if(fern && i>=3) break;
-    const c=Math.cos(winkel), s=Math.sin(winkel);
-    const b=dorf.muster.wiese.blattbreiteM*.5*breitenfaktor;
-    // Das Blatt steigt erst steil an, dann biegt es unter Eigenlast aus.
-    const x=c*r*.23, z=s*r*.23, j=ort.length/3;
-    ort.push(0,0,0, x-s*b,.48*h,z+c*b, x+s*b,.48*h,z-c*b, c*r,h,s*r);
-    index.push(j,j+1,j+2, j+2,j+1,j+3);
-    // Normale der gemeinsamen Hülle, beide Blattseiten streuen Himmelslicht.
-    for(let k=0;k<4;k++) normale.push(.32*c,1,.32*s);
-    farbe.push(.025,.028,.009, .108,.133,.037, .108,.133,.037, .285,.317,.085);
-  }
-  netz.setIndex(index);
-  netz.setAttribute('position',new T.Float32BufferAttribute(ort,3));
-  netz.setAttribute('normal',new T.Float32BufferAttribute(normale,3));
-  netz.setAttribute('color',new T.Float32BufferAttribute(farbe,3));
-  return netz;
-}
-
-function halme(karten:[T.Texture,T.Texture,T.Texture], fern:boolean, zeit:{value:number}, rasen=false) {
+function halme(karten:[T.Texture,T.Texture,T.Texture], fern:boolean, zeit:{value:number}) {
   const [map,normalMap,arm]=karten;
-  const m = rasen ? new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}) :
-    new T.MeshStandardMaterial({map,normalMap:fern?null:normalMap,roughnessMap:fern?null:arm,
+  const m = new T.MeshStandardMaterial({map,normalMap:fern?null:normalMap,roughnessMap:fern?null:arm,
       roughness:1,alphaTest:HORST_SCHWELLE,alphaToCoverage:true,side:T.DoubleSide});
   m.normalScale.setScalar(.52);
-  m.customProgramCacheKey = ()=>'dorfgras13-'+fern+'-'+rasen;
+  m.customProgramCacheKey = ()=>'dorfgras13-'+fern;
   m.onBeforeCompile = shader => {
     mitWindfeld(shader);
     shader.uniforms.uZeit = zeit;
@@ -75,17 +47,17 @@ function halme(karten:[T.Texture,T.Texture,T.Texture], fern:boolean, zeit:{value
     `);
     shader.fragmentShader = kopf+shader.fragmentShader
       .replace('#include <alphatest_fragment>',`
-        ${rasen ? '' : `float rand = max(.001, .5*fwidth(diffuseColor.a));
+        float rand = max(.001, .5*fwidth(diffuseColor.a));
         diffuseColor.a = smoothstep(alphaTest-rand,alphaTest+rand,diffuseColor.a);
         if(diffuseColor.a < .5) discard;
-        diffuseColor.rgb *= mix(.76,1.20,vSpitze);`}
+        diffuseColor.rgb *= mix(.76,1.20,vSpitze);
         // Die beiden Stufen teilen sich die Bildpunkte im Übergang.
         float los = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         float fernanteil = smoothstep(${grenzen(wechsel)},vWeite);
         ${fern ? `if(los >= fernanteil - smoothstep(${grenzen(SCAN_AUSLAUF)},vWeite)) discard;` :
           'if(los < fernanteil) discard;'}
       `)
-      .replace('#include <normal_fragment_maps>',rasen ? 'normal *= faceDirection;' : `
+      .replace('#include <normal_fragment_maps>',`
         // Beide Seiten teilen sich dieselbe Reliefkarte. Three dreht die
         // dritte Achse des Tangentenraums auf der Rückseite automatisch.
         normal *= faceDirection;
@@ -100,7 +72,7 @@ function halme(karten:[T.Texture,T.Texture,T.Texture], fern:boolean, zeit:{value
       `)
       // Die ARM-Kanäle für Rauheit und Verdeckung liegen am selben Ort.
       // Nur eine Probe, in der leichten Stufe genügt die Farbkarte.
-      .replace('#include <aomap_fragment>',rasen || fern ? '' :
+      .replace('#include <aomap_fragment>',fern ? '' :
         'reflectedLight.indirectDiffuse *= mix(1.,texelRoughness.r,.32*(1.-fernanteil));')
       .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
         reflectedLight.directSpecular *= .24;
@@ -128,9 +100,8 @@ export function baueScanwiese(pflanzen:Pflanzen, szene:T.Group, karten:[T.Textur
   const gruppe = new T.Group(), matrix = new T.Matrix4(), skala = new T.Vector3(), farbe = new T.Color();
   const auswahl:ReturnType<typeof hofauswahl>[] = [];
   const stoff = [false,true].map(fern=>halme(karten,fern,zeit));
-  const rasen = [false,true].map(fern=>halme(karten,fern,zeit,true));
   const netze:T.InstancedMesh[] = [];
-  for(const art of ['halm',...SCANARTEN] as const) {
+  for(const art of SCANARTEN) {
     const zellen = pflanzen.filter(p=>p.art===art);
     if(!zellen.length) continue;
     // Benachbarte Instanzen teilen einen Sichttest.
@@ -138,19 +109,13 @@ export function baueScanwiese(pflanzen:Pflanzen, szene:T.Group, karten:[T.Textur
     for(const fern of [false,true]) {
       const name = art+(fern?'Fern':'');
       const vorlage = szene.getObjectByName(name);
-      const geometrie = art==='halm' ? halmnetz(fern) : vorlage instanceof T.Mesh ? vorlage.geometry : null;
+      const geometrie = vorlage instanceof T.Mesh ? vorlage.geometry : null;
       if(!geometrie) throw Error('Pflanzennetz fehlt: '+name);
-      const n = new T.InstancedMesh(geometrie,(art==='halm'?rasen:stoff)[Number(fern)],zellen.length);
+      const n = new T.InstancedMesh(geometrie,stoff[Number(fern)],zellen.length);
       n.name = name;
       n.castShadow = false;
       n.receiveShadow = true;
       zellen.forEach(({x,y,z,mass,dreh,neigung,hoehe,stroh,hoch},i)=>{
-        if(art==='halm') {
-          matrix.makeRotationY(dreh).scale(skala.set(mass,hoehe+.002,mass)).setPosition(x,y-.002,z);
-          n.setMatrixAt(i,matrix);
-          n.setColorAt(i,farbe.setRGB(1+.59*stroh,1-.10*stroh,.95+.16*stroh));
-          return;
-        }
         const b = (hoch ? .16 : breite[art])*mass;
         matrix.makeRotationY(dreh).scale(skala.set(b,hoehe,b)).setPosition(x,y-.002,z);
         // Wuchsneigung als seitlicher Versatz proportional zur Höhe.
@@ -176,11 +141,10 @@ export function baueScanwiese(pflanzen:Pflanzen, szene:T.Group, karten:[T.Textur
     if(gruppe.visible) for(const s of auswahl) s.sichte(kamera);
   }, entsorge() {
     for(const n of netze) {
-      if(n.name.startsWith('halm')) n.geometry.dispose();
       n.dispose();
     }
     szene.traverse(o=>{ if(o instanceof T.Mesh) { o.geometry.dispose(); o.material.dispose(); } });
-    for(const m of [...stoff,...rasen]) m.dispose();
+    for(const m of stoff) m.dispose();
     // Die Farbkarte bleibt bei den Wiesenringen.
     karten[1].dispose(); karten[2].dispose();
   }};
