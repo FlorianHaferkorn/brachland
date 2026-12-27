@@ -170,8 +170,8 @@ for(const hof of [false,true]) {
   const material=baueWegMaterial(false,false,false,hof);
   const shader={...THREE.ShaderLib.standard};
   material.onBeforeCompile(shader as Parameters<typeof material.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
-  assert.equal(shader.fragmentShader.includes('float wasserfilm'),hof);
-  assert.equal(shader.fragmentShader.includes('wasserfilm*(.02037'),hof);
+  assert.equal(shader.fragmentShader.includes('float hoffilm'),hof);
+  assert.equal(shader.fragmentShader.includes('hoffilm*(.02037'),hof);
   assert.equal(shader.vertexShader.includes('vHofweg = hofweg'),hof);
   assert.equal(shader.fragmentShader.includes('float hofweg = vHofweg*'),hof);
   material.dispose();
