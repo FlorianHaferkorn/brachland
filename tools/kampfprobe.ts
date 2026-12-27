@@ -70,7 +70,8 @@ function angriffe(g: Gegner) {
 type Zaehler = Map<string, number>;
 function zaehle(m: Zaehler, k: string) { m.set(k, (m.get(k) ?? 0) + 1); }
 function protokoll() {
-  return { angriffe: new Set<string>(), hiebe: new Set<string>(), ohneRolle: new Map<string, number>(), tode: new Map<string, number>() };
+  return { angriffe: new Set<string>(), hiebe: new Set<string>(), ohneRolle: new Map<string, number>(), tode: new Map<string, number>(),
+    maxPause: undefined as number | undefined };
 }
 
 // Das Zeitfenster folgt schrittKaempfer: Erst der erste Teilschritt nach der Eingabe zählt.
@@ -121,6 +122,7 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
   let i = 0, takt = 0, treffer = 0, erkannt = Infinity, abwehr = Infinity, seite = 1, angriff = '';
   const rollstarts: number[] = [];
   let schwung = g.schwung, hieb = s.schwung;
+  let endeAktiv: number | undefined;
   const reserve = p.reserve * s.werte.rolle.kosten;
   const parieren = () => !lauf && !g.schlag.durch;
   while (i < ende && !kampfEntschieden(welt)) {
@@ -134,6 +136,11 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
     let geht = false;
     const steht = (welt.stopp ?? 0) > 1e-9;
     if (g.schwung !== schwung) {
+      // Bis zur nächsten Ansage, auch in Ketten. i zählt Trefferstopp mit.
+      if (endeAktiv !== undefined) {
+        buch.maxPause = Math.max(buch.maxPause ?? 0, i - endeAktiv);
+        endeAktiv = undefined;
+      }
       schwung = g.schwung;
       const k = lauf?.laufend;
       angriff = k ? folge(k.daten.move, k.kette.indexOf(g.schlag) + 1) : name(g.schlag);
@@ -189,8 +196,11 @@ export function duell(gegner: Gegner, waffe: WaffenArt, p: Profil, saat: number,
       }
     }
     if (ort) s.ausdauer = ausdauerSchritt(s.ausdauer, SCHRITT, watet && geht ? WATEN_JE_SEK : 0);
+    const aktiv = g.phase === 'aktiv';
     const neu = lauf ? simuliereRegent(welt, lauf, SCHRITT, u).treffer : simuliere(welt, SCHRITT);
     i++;
+    // Eine Parade kann den Gegner noch im ersten aktiven Schritt betäuben.
+    if (g.phase !== 'aktiv' && (aktiv || neu.some(e => e.von === g.id && e.pariert))) endeAktiv = i;
     if (!steht) takt++;
     if (s.schwung !== hieb) { buch.hiebe.add(name(s.schlag)); hieb = s.schwung; }
     for (const e of neu) if (e.auf === s.id && e.schaden > 0) {
@@ -237,7 +247,7 @@ export function zeile(g: Gegner, waffe: WaffenArt, p: Profil, n = DATEN.laeufe, 
   const nie = angriffe(g).map(a => a.id).filter(k => !buch.angriffe.has(k));
   const ungenutzt = [...w.leicht, w.schwer, w.lauf].map(name).filter(k => !buch.hiebe.has(k));
   return { gegner: g.id, waffe, profil: p.name, siege, n, intervall: wilson(siege, n),
-    zeit: zeit / n, treffer: treffer / n, ursachen, nie, ungenutzt, ohneRolle: [...buch.ohneRolle], patt };
+    zeit: zeit / n, treffer: treffer / n, ursachen, nie, ungenutzt, ohneRolle: [...buch.ohneRolle], patt, maxPause: buch.maxPause };
 }
 
 const anteil = (a: number) => (100 * a).toFixed(2);
@@ -261,26 +271,46 @@ export function gegnersinnVergleich(g: Gegner, n = DATEN.laeufe) {
   const gut = DATEN.profile.find(p => p.name === 'gut')!;
   const summe = (gegnersinn: boolean) => {
     let siege = 0, zeit = 0, treffer = 0, patt = 0;
+    let maxPause: number | undefined;
     for (const w of WAFFENARTEN) {
       const e = zeile(g, w, gut, n, gegnersinn);
+      if (e.maxPause !== undefined) maxPause = Math.max(maxPause ?? 0, e.maxPause);
       siege += e.siege;
       zeit += e.zeit;
       treffer += e.treffer;
       patt += e.patt;
     }
-    return { siege, n: n * WAFFENARTEN.length, zeit: zeit / WAFFENARTEN.length, treffer: treffer / WAFFENARTEN.length, patt };
+    return { siege, n: n * WAFFENARTEN.length, zeit: zeit / WAFFENARTEN.length, treffer: treffer / WAFFENARTEN.length, patt, maxPause };
   };
   return { aus: summe(false), an: summe(true) };
 }
 
+type Stichprobe = Pick<ReturnType<typeof gegnersinnVergleich>['aus'], 'siege' | 'n' | 'maxPause'>;
+
+/** Vorgaben für die gepaarte Probe. Grenzen vor dem Runden in Siegen und Schritten prüfen. */
+export function gegnersinnBefund(aus: Stichprobe, an: Stichprobe) {
+  if (aus.n !== an.n || !aus.n) throw new RangeError('Ungleiche oder leere Stichproben');
+  const differenz = an.siege - aus.siege;
+  const quote = Math.abs(differenz) * 100 <= 5 * aus.n;
+  const pause = aus.maxPause === undefined || an.maxPause === undefined ? undefined
+    : an.maxPause * 100 <= 120 * aus.maxPause;
+  return { punkte: 100 * differenz / aus.n, quote, pause };
+}
+
 function vergleicheGegnersinn(n: number, auswahl: string[]) {
+  if (!Number.isSafeInteger(n) || n < 10) throw new RangeError('Mindestens zehn Saaten je Waffe erforderlich');
   for (const id of auswahl) if (!GEGNER.some(g => g.id === id)) throw new Error('Unbekannter Gegner ' + id);
-  console.log('| Gegner | Siege % aus | an | Ø s aus | an | Ø Treffer erlitten aus | an | Zeitgrenze aus | an |');
-  console.log('|---|' + '---:|'.repeat(8));
+  const sekunden = (t?: number) => t === undefined ? '–' : (t * SCHRITT).toFixed(3);
+  const urteil = (ok?: boolean) => ok === undefined ? 'offen' : ok ? 'ja' : 'nein';
+  console.log(`Profil gut, je Waffe ${n} Saaten ab ${DATEN.saat}. Pause vom Ende der aktiven Phase bis zum nächsten Vorlauf einschließlich Trefferstopp.\n`);
+  console.log('| Gegner | Siege % aus | an | Δ Prozentpunkte | ±5 eingehalten | Max. Pause s aus | an | ≤ +20 % | Ø s aus | an | Ø Treffer erlitten aus | an | Zeitgrenze aus | an |');
+  console.log('|---|' + '---:|'.repeat(13));
   for (const g of GEGNER) {
     if (auswahl.length && !auswahl.includes(g.id)) continue;
     const { aus, an } = gegnersinnVergleich(g, n);
+    const b = gegnersinnBefund(aus, an);
     console.log('| ' + [g.id, anteil(aus.siege / aus.n), anteil(an.siege / an.n),
+      b.punkte.toFixed(2), urteil(b.quote), sekunden(aus.maxPause), sekunden(an.maxPause), urteil(b.pause),
       aus.zeit.toFixed(2), an.zeit.toFixed(2), aus.treffer.toFixed(2), an.treffer.toFixed(2), aus.patt, an.patt].join(' | ') + ' |');
   }
 }

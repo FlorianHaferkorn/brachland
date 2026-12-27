@@ -283,6 +283,43 @@ Dauer und erlittene Treffer sind Mittelwerte über alle Ausgänge. Treffer zähl
 
 D1556–D1560 · 27.12.2026 · [Regeln](../src/kampf/gegnersinn.ts) · [Setzungen](../content/gegnersinn.json) · [Regeltests](../tests/gegnersinn.test.ts)
 
+### Nachbesserung D1556–D1560
+
+**Warum der Keiler Zeit verlor.** Nach jedem Ansatz begann das Lauern von vorn. Eine Wunde konnte die Uhr während der Betäubung anhalten und erst danach den Rückzug auslösen. Beim schwer verletzten Keiler konnten so 0,40 s Scheu und 0,38 s Lauern aufeinanderfolgen. Hinzu kamen das Abbremsen des Rückzugs und die Drehung, die erst nach der Erholung begann. Selbst beim Vorstoß zielte der Gang bei kleinem Abstand wieder rückwärts. Die [alte Probe](#stand-vor-der-nachbesserung) belegt den Quotenunterschied, der Anteil der einzelnen Ursachen ist unbekannt.
+
+**Nachsetzen.** Solange Ziel und Angriffsrecht erhalten bleiben, reicht das Lauern beim ersten Anlauf. Eine Wunde in der letzten Erholung kostet höchstens deren Rest. Während des eigenen Schlags und der Betäubung wird keine weitere Scheu aufgespart. Im freien Stand gilt weiter die volle Wundreaktion. Nach einem Fehlbiss begrenzt der Vorschritt den geplanten Rückweg. Für Antritt und Bremsung aus dem Stand mit gleichem Kraftbetrag gilt auf gerader Strecke `s = a·t²/4`. Die artspezifische Absetzzeit ist eine Obergrenze.
+
+**Kraft und Zeit.** Der [Keiler](../content/gegner/keiler.json) hat mit 110 kg und 470 N auf dem Modellboden höchstens 4,27 m/s². Der Hebel von 0,55 m ergibt maximal 258,5 N·m. Mit dem unten beschriebenen Quader ergibt das 7,56 rad/s². Beim Anlaufen fehlt gegenüber sofortigem Tempo v die Strecke `v²/(2a)`. Deshalb darf der Gegner schon in den letzten `v/(2a)` Sekunden der Erholung antreten. Für die Drehung kommt zum Antritt noch der Zeitverlust durch Bremsen auf die zulässige Nachdrehrate hinzu. Der Angriff selbst wartet weiter auf die Freigabe. Gang und Drehung teilen sich die verfügbare Kraft. Das Vorbereiten während der Erholung ist eine Verhaltenssetzung für das Spiel. Die bestehenden Vereinfachungen für Vorschritt, Rückstoß und Körpertrennung bleiben bestehen.
+
+**Vergleich für die Leitung.** `node --import tsx tools/kampfprobe.ts gegnersinn 400` erzeugt die Tabelle je Gegner für den überarbeiteten Stand. Für eine Teilprobe nur am verhärteten Keiler dient `node --import tsx tools/kampfprobe.ts gegnersinn 10 'keiler×2/1.3'`. Die beiden Stellungen nutzen je Waffe dieselben mindestens zehn Saaten und das Profil „gut“. Pro Gegner wird über alle drei Waffen die Differenz der Siegquoten sowie die jeweils längste abgeschlossene Pause verglichen. Die Pause reicht vom Ende der aktiven Phase bis zum nächsten Vorlauf, einschließlich Ketten, Parade, Betäubung und Trefferstopp. Ohne Folgeangriff bleibt der Wert offen. Vorgaben aus dem Auftrag vom 27.12.2026 sind höchstens ±5 Prozentpunkte und höchstens 120 % der Pause ohne Schalter. Der Vergleich rechnet vor dem Runden in Siegen und Schritten zu 1/120 s. Der neue Messlauf steht aus.
+
+Im Spiel steht der verhärtete Keiler mit `/?verhaertete=1&gegnersinn=1` an der Jagdhütte im Œntal. Für den normalen Keiler am Übungsplatz dient `/?kampfprobe=1&kampf=keiler&gegnersinn=1`. Nur `gegnersinn` zum Vergleich entfernen. Mit L aufschalten, mit WASD und K seitlich rollen und mit J oder I in der Erholung treffen.
+
+**Siegzahlen je Gegner für die Übergabe.** Aus den [historischen Quoten](#stand-vor-der-nachbesserung) lassen sich die Siege bei 400 Saaten je Waffe eindeutig zurückrechnen. Die zulässige Spanne gilt bei identischem Referenzergebnis und 1.200 Duellen je Stellung. Fünf Prozentpunkte entsprechen dann 60 Siegen. Für andere Stichproben zählt der jeweilige Vergleichslauf ohne Schalter. Zu den Pausen gibt es keine historischen Einzelwerte.
+
+| Gegner | Aus | An vorher | Zulässige Siege | An nachher |
+|---|---:|---:|---:|---:|
+| Axtmann | 1199 | 1174 | 1139–1200 | offen |
+| Fuchs | 1200 | 1200 | 1140–1200 | offen |
+| Gams | 1200 | 1200 | 1140–1200 | offen |
+| Grathorn | 1200 | 1200 | 1140–1200 | offen |
+| Keiler | 1199 | 1198 | 1139–1200 | offen |
+| Myzelmolch | 1200 | 1200 | 1140–1200 | offen |
+| Speermann | 1200 | 1199 | 1140–1200 | offen |
+| Übungsgegner | 1200 | 1200 | 1140–1200 | offen |
+| Wachwolf | 1200 | 1200 | 1140–1200 | offen |
+| Wegelagerer | 1198 | 1184 | 1138–1200 | offen |
+| Wolf (aus Gesamtsiegen berechnet) | 1200 | 1200 | 1140–1200 | offen |
+| Keiler ×2/1,3 | 929 | 1118 | 869–989 | offen |
+| Grathorn ×2/1,3 | 1177 | 1196 | 1117–1200 | offen |
+| Fuchs ×2,5/1,4 | 1200 | 1200 | 1140–1200 | offen |
+| Brutmutter | 1149 | 1149 | 1089–1200 | offen |
+| Flussvater, Bach | 971 | 971 | 911–1031 | offen |
+| Flussvater, groß | 1055 | 1055 | 995–1115 | offen |
+| Werksleib | 597 | 597 | 537–657 | offen |
+
+### Stand vor der Nachbesserung
+
 **Der gute Bot gewinnt 13.155 von 13.200 regulären Duellen (99,66 %), zuvor 13.196 (99,97 %).** Der Richtwert von 85–95 % ist verfehlt. Am stärksten sinkt die Quote beim Axtmann. Beim verhärteten Keiler steigt sie um 15,75 Prozentpunkte. Alle regulären und verhärteten Arten bleiben über 75 %. Der Werksleib liegt als unveränderter Regent weiterhin bei 49,75 %.
 
 `npm run kampfprobe -- gegnersinn` rechnet das Profil „gut“ zweimal mit denselben 400 Startwerten ab 1515000 für Klinge, Axt und Speer. Je Zeile und Schalterstellung sind es 1.200 Duelle, insgesamt 43.200. Dauer und erlittene Treffer sind Mittelwerte über Siege und Niederlagen einschließlich des Rückzugs nach einer Aufgabe. Kein Duell lief in die Zeitgrenze. Optionale Teilprobe mit `npm run kampfprobe -- gegnersinn 20 wolf keiler`.
@@ -299,6 +336,7 @@ D1556–D1560 · 27.12.2026 · [Regeln](../src/kampf/gegnersinn.ts) · [Setzunge
 | Übungsgegner | 100,00 | 100,00 | 5,66 | 5,66 | 0,29 | 0,29 |
 | Wachwolf | 100,00 | 100,00 | 4,77 | 4,77 | 0,17 | 0,17 |
 | Wegelagerer | 99,83 | 98,67 | 9,00 | 10,93 | 0,33 | 0,62 |
+| Wolf (aus Gesamtsiegen berechnet) | 100,00 | 100,00 | – | – | – | – |
 | Keiler ×2/1,3 | 77,42 | 93,17 | 38,24 | 32,31 | 1,66 | 1,06 |
 | Grathorn ×2/1,3 | 98,08 | 99,67 | 12,18 | 14,49 | 1,29 | 0,75 |
 | Fuchs ×2,5/1,4 | 100,00 | 100,00 | 7,22 | 11,83 | 1,41 | 0,46 |
@@ -306,6 +344,8 @@ D1556–D1560 · 27.12.2026 · [Regeln](../src/kampf/gegnersinn.ts) · [Setzunge
 | Flussvater, Bach | 80,92 | 80,92 | 88,37 | 88,37 | 2,28 | 2,28 |
 | Flussvater, groß | 87,92 | 87,92 | 68,67 | 68,67 | 1,73 | 1,73 |
 | Werksleib | 49,75 | 49,75 | 76,41 | 76,41 | 4,16 | 4,16 |
+
+Die im alten Bericht fehlende Wolfszeile ergibt sich aus den Summen der elf regulären Gegner. Die zehn anderen Zeilen erklären alle 4 bzw. 45 Niederlagen bei je 1.200 Duellen pro Gegner. Für den Wolf sind hier nur die Siegquoten ergänzt.
 
 Der [Bot](../tools/kampfprobe.ts) dreht im Duell bis zu 7 rad/s mit, wählt bei gelesener Ansage die passende Paradelinie und greift reguläre Gegner fast nur in Erholung oder Betäubung an. Deshalb findet er selten eine offene Flanke gegen sich und bietet wenig Gelegenheit zum Gegenhieb. Auch er kann die längeren Pausen zur Ausdauererholung nutzen. Der Vergleich isoliert die Wirkung einzelner Manöver nicht. Die Zange wird separat mit zwei und drei Wölfen im Regeltest geprüft.
 

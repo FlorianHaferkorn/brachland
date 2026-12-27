@@ -4,6 +4,7 @@ import test from 'node:test';
 import roh from '../content/gegnersinn.json';
 import { GegnersinnDaten } from '../src/data/schema.js';
 import { GEGNERSINN, schalterAn } from '../src/spiel/region.js';
+import { verhaerte, verhaerteterZu } from '../src/spiel/verhaertete.js';
 import { baueKampfwelt, type GegnerArt } from '../src/kampf/gegnerregister.js';
 import {
   GEGNER_KI, SCHRITT, WAFFEN, WOLF, FUCHS, blickAuf, winkelDiff, setzeSchlagAn, setzeRolleAn, simuliere,
@@ -145,6 +146,68 @@ test('Ein verletzter Gegner weicht zurück und fasst wieder Mut', () => {
     simuliere(w, 5);
     assert(g.schwung > 0, art);
   }
+});
+
+/** Letzter aktiver Schritt mit bereits erfolgtem Kontakt, ohne Trefferstopp. */
+function nachKontakt(art: GegnerArt, hart = false) {
+  const { w, s } = platz(art, 1.5);
+  if (hart) verhaerte(w, verhaerteterZu('verhaertet:jagdhuette')!);
+  const g = w.gegner[0];
+  assert(setzeSchlagAn(g));
+  g.schlag = g.folge.at(-1) ?? g.schlag;
+  g.folge = [];
+  g.phase = 'aktiv';
+  g.zeit = g.schlag.aktiv - SCHRITT / 2;
+  g.erreicht.add(s.id);
+  simuliere(w, SCHRITT);
+  assert.equal(g.phase, 'erholung');
+  return { w, g, s };
+}
+
+test('Späte Wunde im Nahbereich erzwingt weder eine zweite Erholung noch erneutes Lauern', () => {
+  for (const art of Object.keys(roh.arten) as GegnerArt[]) {
+    const { w, g } = nachKontakt(art);
+    const pause = g.schlag.erholung;
+    simuliere(w, pause - 0.1);
+    g.leben *= 0.5;
+    simuliere(w, 0.1 - SCHRITT);
+    assert.equal(g.schwung, 1, art);
+    simuliere(w, 0.2 * pause + SCHRITT);
+    assert.equal(g.schwung, 2, art);
+  }
+});
+
+test('Beim verhärteten Keiler läuft eine Wunde während der Betäubung aus', () => {
+  const { w, g } = nachKontakt('keiler', true);
+  const z = g.z;
+  g.phase = 'betaeubt'; g.zeit = 0;
+  g.leben *= 0.5;
+  simuliere(w, g.werte.betaeubt - SCHRITT);
+  assert.equal(g.schwung, 1);
+  simuliere(w, 3 * SCHRITT);
+  assert.equal(g.schwung, 2);
+  assert.equal(g.z, z);
+});
+
+test('Vierteldrehung des verhärteten Keilers bleibt im Kraftbudget und im Zeitfenster der Grundregel', () => {
+  const { w, g, s } = nachKontakt('keiler', true);
+  s.x = 2; s.z = g.z;
+  const { a, alpha } = antrieb('keiler', g.werte);
+  const traegheit = 110 * (1.8 ** 2 + 0.7 ** 2) / 12;
+  assert(Math.abs(a - 470 / 110) < 1e-10);
+  assert(Math.abs(alpha - 470 * 0.55 / traegheit) < 1e-10);
+  const pause = g.schlag.erholung + (Math.PI / 2 - GEGNER_KI.zielt) / GEGNER_KI.drehrate;
+  const j = g.jagd!;
+  for (let i = 0; i < Math.floor(1.2 * pause / SCHRITT) && g.schwung === 1; i++) {
+    const { omega, vx, vz } = j;
+    const blick = g.blick;
+    simuliere(w, SCHRITT);
+    assert(Math.abs(j.omega - omega) / alpha + Math.hypot(j.vx - vx, j.vz - vz) / a <= SCHRITT + 1e-10);
+    assert(Math.abs(g.blick - blick - j.omega * SCHRITT) < 1e-10);
+  }
+  assert.equal(g.schwung, 2);
+  assert(Math.abs(j.omega) <= g.schlag.nachdrehen);
+  assert(Math.abs(winkelDiff(g.blick, blickAuf(g.x, g.z, s.x, s.z))) <= GEGNER_KI.zielt);
 });
 
 test('Wölfe lösen selbst denselben Startplatz auf, stellen von zwei Seiten und wechseln mit Atempause', () => {

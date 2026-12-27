@@ -53,7 +53,10 @@ export function nachBiss(g: Kaempfer, ziel: string): void {
   const profil = daten.arten[art];
   if (!('absetzenS' in profil)) return;
   g.folge = [];
-  j.absetzen = profil.absetzenS;
+  // Nur den eigenen Vorschritt zurücknehmen. Aus dem Stand gibt Antritt
+  // und Bremsung mit gleichem a den Weg a·t²/4, ohne Kurve und Hindernisse.
+  const schritt = g.schlag.schritt ?? 0;
+  j.absetzen = Math.min(profil.absetzenS, 2 * Math.sqrt(schritt / antrieb(art, g.werte).a));
   j.seite *= -1;
 }
 
@@ -79,40 +82,62 @@ export function jage(art: Art, g: Kaempfer, s: Gegenueber, gruppe: readonly Kaem
   const j = g.jagd ??= {
     vx: 0, vz: 0, omega: 0, seite: flanke > 0 ? -1 : 1, lauert: 0, scheu: 0, absetzen: 0, leben: g.werte.lebenMax,
   };
-  // Eine leichte Wunde lässt nur kurz zögern. Bei schwerer Verletzung
-  // braucht der Gegner die ganze artspezifische Zeit, um wieder anzusetzen.
-  if (g.leben < j.leben) j.scheu = g.leben <= daten.wundAb * g.werte.lebenMax ? p.scheuS : p.scheuS * daten.leichteWunde;
+  const erholt = g.phase === 'erholung' && !g.folge.length;
+  const rest = g.schlag.erholung - g.zeit;
+  // Während des eigenen Schlags hält der Gegner stand. In der Erholung
+  // kostet das Zurückzucken höchstens deren Rest, im Taumeln keinen Extraschritt.
+  if (g.leben < j.leben) {
+    const dauer = g.leben <= daten.wundAb * g.werte.lebenMax ? p.scheuS : p.scheuS * daten.leichteWunde;
+    j.scheu = g.phase === 'bereit' ? dauer : erholt ? Math.min(dauer, rest) : 0;
+  }
   j.leben = g.leben;
   const bereit = g.phase === 'bereit' && d <= ki.wachAb;
   const vor = g.phase === 'vorlauf';
+  const tempo = g.werte.tempo ?? ki.tempo;
+  const nach = g.werte.schlag.nachdrehen;
+  // Die letzte Erholung zum Ausrichten nutzen. Beim Hochlaufen auf v fehlt
+  // gegenüber konstantem Tempo der Weg v²/(2a), entsprechend v/(2a) Sekunden.
+  // Beim Gieren kommt das Abbremsen auf die zulässige Ansagerate hinzu.
+  const wendenS = (ki.drehrate ** 2 + Math.max(0, ki.drehrate - nach) ** 2) / (2 * motor.alpha * ki.drehrate);
+  const stellen = erholt && darf && d <= ki.wachAb;
+  const anlaufen = stellen && rest <= tempo / (2 * motor.a);
+  const zielwinkel = Math.min(ki.zielt, g.werte.schlag.halbwinkel);
+  const dreht = bereit || (stellen && rest <= wendenS);
   const rate = vor ? Math.min(g.schlag.nachdrehen, motor.alpha * Math.max(0, g.schlag.vorlauf - g.zeit - dt))
-    : bereit ? ki.drehrate : 0;
+    : dreht ? ki.drehrate : 0;
   let drehung = fehler;
   let vx = 0, vz = 0, angriff = false;
-  const erholt = g.phase === 'erholung' && !g.folge.length;
   const weg = j.absetzen > 0 && (bereit || erholt);
+  // Der erste Anlauf stellt das Ziel. Solange es in Sichtweite bleibt und
+  // das Angriffsrecht nicht wechselt, braucht es keinen zweiten Flankenlauf.
+  if (!darf || d > ki.wachAb) j.lauert = 0;
+  else if (vor || g.phase === 'aktiv') j.lauert = p.lauernS;
   const mensch = !!g.werte.mensch;
   const siehtHieb = s.phase === 'vorlauf' && s.zeit >= daten.reaktionS && Math.abs(fehler) < ki.zielt;
   // Die schon vorhandene frontale Deckung darf auf einen erkennbaren Hieb
   // wechseln. In einer laufenden Kette, im Taumeln und im eigenen Hieb nie.
   if (mensch && (bereit || erholt) && !g.ohneLinien && siehtHieb && s.schlagLinie) g.deckung = s.schlagLinie;
-  if (bereit || weg || (erholt && j.scheu > 0)) {
-    const tempo = g.werte.tempo ?? ki.tempo;
+  if (bereit || anlaufen || weg || (erholt && j.scheu > 0)) {
     const reich = g.werte.schlag.reichweite, rand = d - s.werte.radius;
     const scheu = j.scheu > 0;
     const offen = Math.abs(flanke) >= daten.flankeGrad * Math.PI / 180;
     const luecke = mensch && s.phase === 'erholung' && s.zeit <= daten.lueckeS;
     const sichert = mensch && (siehtHieb || s.phase === 'aktiv');
-    if (!darf || scheu || weg) j.lauert = 0;
-    else if (rand <= reich + p.abstandM + tempo * tempo / (2 * motor.a)) j.lauert += dt;
-    const vorstoss = bereit && darf && !scheu && !weg && !sichert && (offen || luecke || j.lauert >= p.lauernS);
+    if (bereit && darf && !scheu && !weg && rand <= reich + p.abstandM + tempo * tempo / (2 * motor.a)) j.lauert += dt;
+    const vorstoss = darf && !scheu && !weg && !sichert && (offen || luecke || j.lauert >= p.lauernS);
     const halt = vorstoss ? reich * ki.abstand : reich + (darf ? p.abstandM : ki.warteAbstand);
     // Bremsweg v²/(2a). Ein Rest an Schwung läuft kraftbegrenzt in die Ansage aus.
     const soll = halt - rand;
     const radial = Math.sign(soll) * Math.min(tempo, Math.sqrt(2 * motor.a * Math.abs(soll)), Math.abs(soll) / dt);
     const rueck = daten.rueckwaerts * tempo;
-    const r = weg || scheu ? rueck : Math.min(rueck, radial);
-    let quer = vorstoss ? 0 : j.seite * tempo * p.quer;
+    // Beim Nachsetzen nie freiwillig aus der Reichweite laufen. Nach einem
+    // Fehlbiss oder einer Wunde schon vor Ablauf der Frist wieder bremsen.
+    const rueckzeit = Math.max(j.absetzen, j.scheu);
+    const bremsweg = Math.max(0, reich - rand);
+    const ruecklimit = erholt && !weg ? Math.min(rueck, Math.sqrt(2 * motor.a * bremsweg)) : rueck;
+    const r = weg || scheu ? Math.min(ruecklimit, motor.a * rueckzeit)
+      : Math.min(vorstoss ? 0 : rueck, radial);
+    let quer = vorstoss || scheu || weg ? 0 : j.seite * tempo * p.quer;
     if (art === 'wolf' && gruppe.length > 1) {
       const platz = zange(g, s, gruppe, recht, polar);
       if (platz !== undefined) quer = begrenze(platz * d, tempo);
@@ -130,12 +155,12 @@ export function jage(art: Art, g: Kaempfer, s: Gegenueber, gruppe: readonly Kaem
     }
     const faktor = tempo / Math.max(tempo, Math.hypot(vx, vz));
     vx *= faktor; vz *= faktor;
-    if (vorstoss && rand <= reich && Math.abs(fehler) < Math.min(ki.zielt, g.werte.schlag.halbwinkel)) {
+    if (bereit && vorstoss && rand <= reich && Math.abs(fehler) < zielwinkel) {
       vx = vz = 0;
       // Vor dem ersten Vorschritt muss die Gehbewegung abbremsbar sein.
       angriff = Math.abs(j.omega) <= g.werte.schlag.nachdrehen
         && Math.hypot(j.vx, j.vz) <= motor.a * g.werte.schlag.vorlauf * (2 / 3);
-      if (angriff) j.lauert = 0;
+      if (angriff) j.lauert = p.lauernS;
     }
     if (umweg && (vx || vz)) [vx, vz] = umweg(vx, vz);
     // Auf dem Anlauf zeigt die Schnauze in Laufrichtung. Beim Stellen, Sichern
@@ -143,10 +168,14 @@ export function jage(art: Art, g: Kaempfer, s: Gegenueber, gruppe: readonly Kaem
     if (!mensch && bereit && !vorstoss && r < 0 && rand > halt) {
       drehung = winkel(Math.atan2(-vx, -vz) - g.blick);
     }
-    if (weg) j.absetzen = Math.max(0, j.absetzen - dt);
-    j.scheu = Math.max(0, j.scheu - dt);
   }
-  const omega = Math.sign(drehung) * Math.min(rate, Math.sqrt(2 * motor.alpha * Math.abs(drehung)), Math.abs(drehung) / daten.reaktionS);
+  j.absetzen = Math.max(0, j.absetzen - dt);
+  j.scheu = Math.max(0, j.scheu - dt);
+  // Bereits am Rand des Zielkegels auf die Ansagerate herunter sein:
+  // ω² - ω₀² = 2αΔφ. Die tatsächliche Änderung bleibt in lenke kraftbegrenzt.
+  const grenze = dreht && darf && j.lauert >= p.lauernS
+    ? Math.sqrt(nach ** 2 + 2 * motor.alpha * Math.max(0, Math.abs(drehung) - zielwinkel)) : rate;
+  const omega = Math.sign(drehung) * Math.min(rate, grenze, Math.sqrt(2 * motor.alpha * Math.abs(drehung)), Math.abs(drehung) / daten.reaktionS);
   lenke(j, motor, dt, vx, vz, angriff ? begrenze(omega, g.werte.schlag.nachdrehen) : omega);
   g.blick += j.omega * dt;
   return angriff;
