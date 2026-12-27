@@ -20,6 +20,7 @@
  */
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { REGENBILD_AN } from '../spiel/region.js';
+import { wildbachband } from './wildbach.js';
 import { fliessTempo } from '../engine/wasserphysik.js';
 import * as THREE from 'three';
 import { BACHPLATZ_AN, BANDSCHMIEGE_AN, UFERSCHLUSS_AN, GARTENVERFALL_AN, GEWAESSER_ECHT, WEHRUFER_AN, WELTLOOK_AN, HAUSFRONT_AN, KOLLAPS_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
@@ -38,7 +39,7 @@ import { KACHEL, LOD_STUFEN, FELDWEG_TEILE, hoeheAufFlaeche, spiegelAufFlaeche,
          type HoehenFeld, type Kachel } from './lod.js';
 
 /** Wie hoch die Wasserfläche über dem Gelände liegt. */
-const WASSER_UEBER_GRUND = 0.06;
+export const WASSER_UEBER_GRUND = 0.06;
 export { WEG_UEBER_GRUND };
 
 /**
@@ -930,6 +931,12 @@ function liegendesBand(
   let erdpfadRaster: ErdpfadRaster | undefined;
   let radRaster: ErdpfadRaster | undefined;
   for (const st of stuecke) {
+    if (lod===0 && feld.wildbach) {
+      const p=feld.wildbach.profil((st.ax+st.bx)/2,(st.az+st.bz)/2);
+      if (quer && p) continue;
+      // D568: Auch die Furt braucht eine offene Sohle.
+      if (!quer && [0,.5,1].some(t => (feld.wildbach!.profil(st.ax+(st.bx-st.ax)*t,st.az+(st.bz-st.az)*t)?.rand ?? Infinity)<.10)) continue;
+    }
     // Ausgewaschene Überfahrten. Ein mit der Böschung abgesenktes
     // Straßenviereck würde mitten im Bach als schräger Damm stehen.
     if (!quer && feld.wehrbett?.umfasst((st.ax+st.bx)/2,(st.az+st.bz)/2,6)) {
@@ -1189,7 +1196,11 @@ export function baueWasserKachel(
   if (!stuecke && !teiche && !becken) return null;
   const positionen: number[] = [], uvs: number[] = [];
   const wasserlauf: number[] = [];
+  const wirbel: number[] | undefined = feld.wildbach ? [] : undefined;
   if (stuecke) {
+    const bach=feld.wildbach;
+    if (lod===0 && bach && stuecke.some(st=>Math.hypot(st.bx-bach.ende.x,st.bz-bach.ende.z)<.001))
+      wildbachband(bach,positionen,uvs,wasserlauf,wirbel!);
     liegendesBand(feld, stuecke, lod, WASSER_UEBER_GRUND, spiegelAufFlaeche, true,
       positionen, uvs, undefined, undefined, undefined, wasserlauf);
   }
@@ -1210,6 +1221,12 @@ export function baueWasserKachel(
   }
   const netz = fertig(positionen, uvs);
   netz?.setAttribute('wasserlauf', new THREE.Float32BufferAttribute(wasserlauf,4));
+  // Alle Kacheln einer Wassergruppe müssen dieselben Attribute tragen.
+  if (netz && wirbel) {
+    const werte = new Float32Array(wasserlauf.length);
+    werte.set(wirbel);
+    netz.setAttribute('bachwirbel', new THREE.BufferAttribute(werte, 4));
+  }
   return netz;
 }
 
@@ -1311,6 +1328,7 @@ export function baueFallKachel(
   // Ketten: das Ende eines Stücks ist der Anfang des nächsten.
   const ketten: Bandstueck[][] = [];
   for (const st of stuecke) {
+    if (lod===0 && feld.wildbach?.profil((st.ax+st.bx)/2,(st.az+st.bz)/2)) continue;
     const k = ketten[ketten.length - 1];
     const letztes = k?.[k.length - 1];
     if (letztes && endeKey(letztes.bx, letztes.bz) === endeKey(st.ax, st.az)) k.push(st);

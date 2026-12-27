@@ -98,6 +98,12 @@ function kachellot(feld: HoehenFeld, erforderlich: ReadonlySet<string>) {
 
       if (!treffer) return Number.isFinite(boden(x, z)) ? TROCKEN : undefined;
       if (treffer.tiefe === 0) return TROCKEN;
+      const profil = feld.wildbach?.profil(x,z);
+      if (profil && profil.watpegel < profil.pegel) {
+        const pegelY = profil.watpegel;
+        return { pegelY, tiefe: Math.max(0,pegelY-treffer.bodenY),
+          watTiefe: Math.max(0,pegelY-Math.max(treffer.bodenY,trittY)) };
+      }
       const { pegelY, tiefe, watTiefe, strom } = treffer;
       return strom ? { pegelY, tiefe, watTiefe, strom } : { pegelY, tiefe, watTiefe };
     },

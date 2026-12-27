@@ -1,4 +1,5 @@
 /** D1666. Werkstoff, Aufsicht, Abfluss und echte Shader-Hooks ohne WebGL. */
+import './ohne-regenbild.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -33,12 +34,13 @@ feld.feldwegrelief = baueFeldwegrelief(welt, feld);
 const wetter = (tag: number) => wetterBei(WETTERWERTE.saat, tag*TAG_SEKUNDEN, welt.hoeheMin);
 const trocken = wetter(.24), regen = wetter(.4), danach = wetter(.6);
 
-test('Beide Schalter nötig, auch beim Neustart. Drei feste Kalenderstände', () => {
-  for (const suche of ['', '?regenbild=1', '?wetter=1', '?regenbild=0&wetter=1']) assert(!regenbildAn(suche));
-  const an = '?wetter=1&regenbild=1';
-  assert(regenbildAn(an) && istStartsuche(an));
-  assert.equal(istStartsuche('?regenbild=1'),false);
-  assert.equal(spielstartAdresse(an+'&zeit=0.4'), '/'+an);
+test('Vorgabe an, jeder der beiden Schalter nimmt den Regen weg, auch beim Neustart. Drei feste Kalenderstände', () => {
+  for (const suche of ['', '?regenbild=1', '?wetter=1']) assert(regenbildAn(suche));
+  for (const suche of ['?wetter=0', '?regenbild=0', '?wetter=0&regenbild=1']) assert(!regenbildAn(suche));
+  const aus = '?wetter=0&regenbild=0';
+  assert(istStartsuche(aus) && istStartsuche('?regenbild=0'));
+  assert.equal(spielstartAdresse(aus+'&zeit=0.4'), '/'+aus);
+  assert.equal(spielstartAdresse('?wetter=1&zeit=0.4'), '/');
   assert.equal(sichtbaresWasser(trocken), 0);
   assert.equal(regen.regenMmH, WETTERWERTE.lagen.landregen.regenMmH);
   assert.equal(danach.regenMmH, 0);

@@ -191,7 +191,7 @@ Einzelne Bahnen, Auftrieb, Licht, Schall und ein frei pendelnder starrer Körper
 
 ## D1596–D1600 · Wetter, Teil eins · 27.12.2026
 
-`?wetter=1` schaltet die Regeln ein. [Werte](../content/wetter.json) und Schema `Wetterdaten` enthalten die Setzungen.
+Die Regeln sind seit 27.12.2026 Vorgabe, `?wetter=0` schaltet sie ab. [Werte](../content/wetter.json) und Schema `Wetterdaten` enthalten die Setzungen.
 Die Vergleichsadresse `/?wetter=1&absetzen=1444,419,150&zeit=0.4` hält die Uhr im Landregen an.
 Am selben Hof ist es um `zeit=0.1` trocken, um `zeit=0.6` nach dem Regen noch nass.
 Mit W/A/S/D gehen, mit Umschalt rennen und loslassen, mit B im Gras ducken.

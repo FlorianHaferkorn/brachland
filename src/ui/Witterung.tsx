@@ -108,14 +108,35 @@ export function Witterung({ naehe, spur, ort }: {
   </>);
 }
 
-/** Bis zum Zielbild nur eine Textzeile. Richtung zeigt wie die Geruchsfahne mit dem Wind. */
-export function Wetterzeile() {
+const WETTERSATZ: Partial<Record<string, string>> = {
+  nieselregen: 'Es nieselt.', landregen: 'Es regnet.', gewitter: 'Ein Gewitter zieht auf.', nebel: 'Nebel zieht auf.', foehn: 'Der Föhn kommt durch.',
+};
+const SATZ_MS = 5000;
+
+/** Was man beim Umschlag liest. Trocken und bedeckt sieht man, nur das Ende des Regens steht da. */
+export function wettersatz(vorher: { lage: string; rutschig: boolean } | undefined, jetzt: { lage: string; rutschig: boolean }): string {
+  const nass = (l?: string) => l === 'nieselregen' || l === 'landregen' || l === 'gewitter';
+  const lage = vorher?.lage === jetzt.lage ? '' : WETTERSATZ[jetzt.lage] ?? (nass(vorher?.lage) ? 'Der Regen hört auf.' : '');
+  return [lage, jetzt.rutschig && !vorher?.rutschig ? 'Der Boden ist rutschig.' : ''].filter(Boolean).join(' ');
+}
+
+/** Spieler lesen beim Wetterwechsel kurz einen Satz. Die Zahlen gehören zur Messansicht (F3). */
+export function Wetterzeile({ messung }: { messung: boolean }) {
   const zeile = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    let vorher: { lage: string; rutschig: boolean } | undefined, bis = 0;
     const schreibe = () => {
       const w = WETTER.aktuell, el = zeile.current;
       if (!el) return;
       if (!w) { el.hidden = true; return; }
+      if (!messung) {
+        const jetzt = { lage: w.lage, rutschig: w.bodennaesse > WETTERWERTE.tritt.matschAb };
+        const satz = wettersatz(vorher, jetzt);
+        vorher = jetzt;
+        if (satz) { el.textContent = satz; bis = performance.now() + SATZ_MS; }
+        el.hidden = performance.now() >= bis;
+        return;
+      }
       const name = (art: string) => art === 'foehn' ? 'Föhn' : art[0].toUpperCase() + art.slice(1);
       const lage = w.wechselanteil > 0 && w.wechselanteil < 1 && w.von !== w.nach
         ? name(w.von) + ' → ' + name(w.nach) : name(w.lage);
@@ -128,6 +149,6 @@ export function Wetterzeile() {
     schreibe();
     const takt = window.setInterval(schreibe, 1000);
     return () => window.clearInterval(takt);
-  }, []);
-  return <div ref={zeile} className="brach-tafel brach-meldung" style={{ top: 12, pointerEvents: 'none' }} />;
+  }, [messung]);
+  return <div ref={zeile} role="status" className="brach-tafel brach-meldung" style={{ top: 12, pointerEvents: 'none' }} />;
 }

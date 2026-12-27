@@ -3119,6 +3119,27 @@ export const AktionsblickDaten = z.object({
 }).strict().refine(b => b.wechselGrad < b.halbwinkelGrad, 'Der Blickwechsel muss im Blickfeld möglich bleiben');
 
 /** SI-Werte der Physikprobe. Höhen in m, Zeit in s, Winkel des Standorts in Grad. */
+// D1636. Kartenzüge in Fließrichtung. Stufen je [Station m, Gewicht, Breite m, Schrägversatz m, Knick m, Felsposition in Achteln der Breite ab Mitte].
+export const Wildbachplan = z.object({
+  region: z.literal('oental'), linien: z.array(z.number().int().nonnegative()).length(4),
+  saat: z.number().int(), abfluss: positivSI, beckengefaelle: positivSI.max(.1), beckenbreite: positivSI,
+  stufen: z.array(z.tuple([positivSI, positivSI, positivSI, z.number().finite(), z.number().finite(), z.number().int().min(-2).max(2)]))
+    .nonempty().refine(a => a.every(([s], i) => !i || s > a[i - 1][0]), 'Stufen müssen talwärts folgen'),
+  furt: z.tuple([positivSI, positivSI]).refine(([a,b]) => a < b),
+  querstamm: positivSI, schraege: positivSI, radius: positivSI, schaumSekunden: positivSI,
+  walzeMeter: positivSI.max(2), extinktion: positivSI, spritzhoehe: positivSI.max(.3),
+  rauschsteine: z.array(z.tuple([z.number().int().nonnegative(), positivSI, z.number().min(-.8).max(.8), positivSI])),
+  kiessaum: positivSI, hochgrasAb: positivSI, hanggrasAb: positivSI.max(4), banksteigung: positivSI.max(.38),
+  krautJeMeter: positivSI, wurzelJeMeter: positivSI,
+  kiesJeMeter: positivSI, farnJeMeter: positivSI, totholz: z.array(z.number().int().nonnegative()),
+  gischtJeFall: z.number().int().positive(), nah: positivSI, tonBezug: positivSI,
+}).strict().refine(b => b.totholz.every(i => i < b.stufen.length), 'Totholz braucht eine Stufe')
+  .refine(b => b.rauschsteine.every(([i]) => i < b.stufen.length)
+    && new Set(b.rauschsteine.map(([i]) => i)).size === b.rauschsteine.length, 'Höchstens ein Rauschstein je Kolk')
+  .refine(b => b.kiessaum < b.hochgrasAb && b.hochgrasAb <= b.hanggrasAb && b.hanggrasAb > .85,
+    'Das Hochgras beginnt außerhalb des Kiessaums, an der Hangbank weiter oben');
+export type Wildbachplan = z.infer<typeof Wildbachplan>;
+
 export const Physik = z.object({
   schwerkraft: positivSI, luftdichte: positivSI, wasserdichte: positivSI, schalltempo: positivSI,
   startdatum: z.string().date(), breitengrad: z.number().min(-90).max(90),

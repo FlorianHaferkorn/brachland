@@ -2475,7 +2475,7 @@ function App() {
             </div>
           </div>}
 
-          {WETTER_AN && !menuepause && !gleitet && !rastmeldung && !weltKampf && !KAMPFPLATZ && <Wetterzeile />}
+          {WETTER_AN && !menuepause && !gleitet && !rastmeldung && !weltKampf && !KAMPFPLATZ && <Wetterzeile messung={diagnose} />}
           <Witterung naehe={naehe} spur={TECHNIKEN_AN || BUENDEL_AN || FUNDWAFFEN_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
           {!menuepause && SCHLANK && <SchlankeAnzeige weltleben={weltleben} ausdauer={ausdauer} kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}

@@ -5,8 +5,9 @@ import { TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
 import { Wetterdaten, Stoff } from '../src/data/schema.js';
 import { erholungImFreien, speicherMm, trittBeiNaesse, wasserstand, wetterBei, WETTERWERTE as W } from '../src/engine/wetter.js';
 import { PHYSIK } from '../src/engine/physik.js';
-import { WETTER_AN, schalterAn } from '../src/spiel/region.js';
-import { WETTER, Wetterlauf } from '../src/spiel/wetter.js';
+import { WETTER_AN, vorgabeAn } from '../src/spiel/region.js';
+import { Wetterlauf } from '../src/spiel/wetter.js';
+import { wettersatz } from '../src/ui/Witterung.js';
 import { entdeckungsabstand, wahrnehmung } from '../src/spiel/schleichen.js';
 import { Kleidernaesse, regenlast } from '../src/spiel/kleidung.js';
 import { istStartsuche, spielstartAdresse } from '../src/spieler/controller.js';
@@ -19,14 +20,26 @@ const fast = (ist: number, soll: number, toleranz = 1e-10) =>
   assert.ok(Math.abs(ist - soll) <= toleranz, `${ist} statt ${soll}`);
 const regen = wetterBei(W.saat, .4 * TAG_SEKUNDEN, W.bezugM);
 
-test('Vorgabe aus, nur wetter=1, Neubeginn behält den Schalter und den Lehrstart', () => {
-  assert.equal(WETTER_AN, false);
-  assert.equal(schalterAn('wetter', '?wetter=0'), false);
-  assert.equal(schalterAn('wetter', '?wetter=1'), true);
-  assert.ok(istStartsuche('?wetter=1'));
-  assert.equal(spielstartAdresse('?wetter=1&zeit=0.4'), '/?wetter=1');
-  WETTER.stelle(.4, 500, [], false);
-  assert.equal(WETTER.amOrt(0, 0, 0), undefined);
+test('Vorgabe an, nur wetter=0 schaltet ab, Neubeginn behält das Abschalten und den Lehrstart', () => {
+  assert.equal(WETTER_AN, true);
+  assert.equal(vorgabeAn('wetter', '?wetter=0'), false);
+  assert.equal(vorgabeAn('wetter', ''), true);
+  assert.ok(istStartsuche('?wetter=0'));
+  assert.equal(spielstartAdresse('?wetter=0&zeit=0.4'), '/?wetter=0');
+  assert.equal(spielstartAdresse('?zeit=0.4'), '/');
+  const aus = new Wetterlauf(false);
+  aus.stelle(.4, 500, [], false);
+  assert.equal(aus.amOrt(0, 0, 0), undefined);
+});
+
+test('Beim Wetterwechsel ein kurzer Satz, keine Messwerte und keine Wiederholung', () => {
+  const l = (lage: string, rutschig = false) => ({ lage, rutschig });
+  assert.equal(wettersatz(undefined, l('trocken')), '');
+  assert.equal(wettersatz(l('trocken'), l('landregen')), 'Es regnet.');
+  assert.equal(wettersatz(l('landregen'), l('landregen')), '');
+  assert.equal(wettersatz(l('landregen'), l('landregen', true)), 'Der Boden ist rutschig.');
+  assert.equal(wettersatz(l('landregen', true), l('trocken', true)), 'Der Regen hört auf.');
+  assert.equal(wettersatz(l('trocken'), l('bedeckt')), '');
 });
 
 test('Lehrweg samt Zwischenstück und feste Kämpfe setzen alle Verbraucher zurück', () => {

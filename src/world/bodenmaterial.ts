@@ -19,7 +19,7 @@
 import { mitSpurrelief, type Spuruniformen } from './spurnetz.js';
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { BERGWIESE_AN, GRASFERN_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { WILDBACH_AN, BERGWIESE_AN, GRASFERN_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
 import { WIESE_UNVERAENDERT } from './bergwiese.js';
 import { BLATT_GLSL, BLATTFREI, WIESENBILD_GLSL } from './grasfluss.js';
 import * as THREE from 'three';
@@ -557,7 +557,7 @@ const scanGlsl = (alleLagen: string) => /* glsl */ `
   float kiesbett = ${WEHRBETT_AN && BAUWERKE.some(b=>b.name==='stauwehr')
     ? '1.-smoothstep(54.,62.,max(abs(vWeltPos.x-1116.),abs(vWeltPos.z-851.)*2.))' : '0.'};
 #ifdef BACHKIES
-  kiesbett = max(kiesbett,vBachkies);
+  kiesbett = max(kiesbett,${WILDBACH_AN ? 'abs(vBachkies)' : 'vBachkies'});
 #endif
   float geschiebe = smoothstep(.08,.75,vNass+.55*(fein-.5)+.28*(grob-.5)) * kiesbett;
 ${BACHPLATZ_AN ? `#ifdef BACHKIES
@@ -568,7 +568,21 @@ ${BACHPLATZ_AN ? `#ifdef BACHKIES
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.205, .150, .094) * (.72 + .56 * fein), anschnitt);
 #endif` : ''}
   ${STAUBECKEN_AN ? '// D1314: Kies hält nur bis zum Schüttwinkel. An der steilen Kante der Rinne zog der von oben gelegte Scan lange Streifen; dort liest die Wand von der Seite.\n  float kieslage = geschiebe * (1. - steil); scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),kieslage);' : 'scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),geschiebe);'}
-  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);${WILDBACH_AN ? `
+#ifdef BACHKIES
+  // D1636. Am Wechsel vom Kies zur Grasnarbe liegt feuchte Erde frei.
+  // Unter dem Wasser dämpft der nasse Kies den Rückweg des Grundlichts.
+  float wildbett = max(.0,-vBachkies);
+  float erdbank = wildbett * (1.-smoothstep(.59,.98,vNass+.19*(fein-.5)));
+  scanGewicht = mix(scanGewicht,vec4(.06,.68,.26,.0),erdbank);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.13,.096,.066)*(.71+.58*fein),erdbank);
+  diffuseColor.rgb *= 1.-.33*wildbett*smoothstep(.72,.99,vNass);
+  // Auf steilen, überspülten Stirnen hält kein loser Kies. An den
+  // Lücken zwischen Strähnen liegt der nasse, seitlich gelesene Fels frei.
+  float fallfels = wildbett * steil * smoothstep(.65,.94,vNass);
+  scanGewicht = mix(scanGewicht,vec4(.0,.0,.0,1.),fallfels);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.082,.079,.070)*(.71+.58*fein),fallfels);
+#endif` : ''}
 ${BACHPLATZ_AN ? `#ifdef BACHKIES
   // Nasser Kies schluckt gut ein Drittel mehr Licht als trockener.
   diffuseColor.rgb *= 1. - .40 * erdufer * geschiebe * smoothstep(.45, .9, vNass);
@@ -1133,7 +1147,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   // D559: Parallax am Boden braucht die Scan-Höhen im Alpha; ohne Scans (DETAIL_AUS) bleibt der Boden flach.
   if (BODEN_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, BODENPOM: '' };
   if (FELS_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, FELSPOM: '' };
-  material.customProgramCacheKey = () => 'brachland-boden-v8' + (feldweghub ? '-radrelief' : '') + (BOESCHUNG_AN ? '-boeschung' : '') + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
+  material.customProgramCacheKey = () => 'brachland-boden-v8' + (WILDBACH_AN ? '-wildbett' : '') + (feldweghub ? '-radrelief' : '') + (BOESCHUNG_AN ? '-boeschung' : '') + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
 
   if (grasfern) {
     const basis = material.customProgramCacheKey;
