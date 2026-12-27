@@ -46,6 +46,8 @@ export const schalterAn = (schalter: string, suche: string = typeof location ===
 
 export const GERAETEPROBE = schalterAn('geraete');
 export const WETTER_AN = schalterAn('wetter');
+export const regenbildAn = (suche?: string) => schalterAn('wetter', suche) && schalterAn('regenbild', suche);
+export const REGENBILD_AN = regenbildAn();
 export const WAFFENBAU_AN = schalterAn('waffenbau');
 export const AUSRUESTUNG_AN = schalterAn('ausruestung');
 export const GEGNERSINN = schalterAn('gegnersinn');

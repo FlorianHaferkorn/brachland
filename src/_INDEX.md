@@ -111,6 +111,11 @@ owns: *.ts, *.tsx
 | `spiel/auftragspeilung.ts` | D613 · Ortsziel oder Rückweg zum Auftraggeber für die Karte. |
 | `kampf/gegnerregister.ts` | D613 · Gemeinsame Zuordnung der Wildbegegnung und Aufstellung im Spiel und Regeltest. |
 | `world/absetzbecken.ts` | D614 · Örtliche Messprobe für zwei Pegel über derselben Beckensohle. |
+| `engine/regenbild.ts` | D1601 · Stoffnässe und Füllgrenze geschlossener Mulden am Höhenraster, renderfrei. |
+| `world/regenschutz.ts` | D1601 · Lokale Dachhöhen, Traufen und Kronen, Abtastung des Wegreliefs. |
+| `world/regenmaterial.ts` | D1601 · Gemeinsamer Wasserfilm, Pfützen und nasse Pflanzen. Trocken bleibt das Programm unverändert. |
+| `world/regenlicht.ts` | D1601 · Regenlicht am Tageshimmel, Dunst und mittlere Himmelsstrahlung für Wasser. |
+| `scenes/Regenfall.tsx` | D1601 · Instanzierte Striche und Aufschläge, Traufentropfen und Bewegungsreduktion. |
 | `engine/wetter.ts` | D1596–D1598 · Wetter aus Saat und Kalender, Temperaturgradient, Boden und Bach, Haftung, Erholung. |
 | `engine/wetterelemente.ts` | D1599 · Regen und Nachbrand, Zunder, Bodenleitung, Pollenflug. |
 | `spiel/wetter.ts` | D1596 · Einziger Zustand für die Darstellung über `WETTER.aktuell`, festes Wetter für Lehrweg und Regenten. |

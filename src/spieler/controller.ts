@@ -6,6 +6,7 @@ export function spielstartAdresse(suche = typeof location === 'undefined' ? '' :
   const alt = new URLSearchParams(suche);
   const neu = new URLSearchParams();
   for (const name of ['controller', 'aktionsblick', 'lernbogen', 'ausruestung', 'waffenbau', 'geraete', 'kampffluss', 'wetter']) if (alt.get(name) === '1') neu.set(name, '1');
+  if (neu.has('wetter') && alt.get('regenbild') === '1') neu.set('regenbild', '1');
   return neu.size ? '/?' + neu : '/';
 }
 
@@ -15,5 +16,5 @@ export function istStartsuche(suche: string): boolean {
   const p = new URLSearchParams(suche);
   if (!p.size || '?' + p !== suche) return false;
   return [...p].every(([k, v]) => p.getAll(k).length === 1 &&
-    (k === 'held' ? v === 'editor' : (k === 'controller' || k === 'aktionsblick' || k === 'lernbogen' || k === 'ausruestung' || k === 'waffenbau' || k === 'geraete' || k === 'kampffluss' || k === 'wetter') && v === '1'));
+    (k === 'held' ? v === 'editor' : (k === 'controller' || k === 'aktionsblick' || k === 'lernbogen' || k === 'ausruestung' || k === 'waffenbau' || k === 'geraete' || k === 'kampffluss' || k === 'wetter' || (k === 'regenbild' && p.get('wetter') === '1')) && v === '1'));
 }

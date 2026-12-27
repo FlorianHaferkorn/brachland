@@ -162,7 +162,7 @@ owns: *.test.ts
 | `wehrspur.test.mjs` | D578 prüft Zeitfenster, überlappende GC-Ereignisse und fehlende oder abgebrochene Speicherungen. |
 | `hofkraut.test.ts` | D747 prüft, dass Hofkraut ortsfest steht, Wege, Wände und gepflegte Höfe frei lässt und reale Wuchshöhen hat. |
 | `taglicht.test.ts` | D746 prüft, dass es die Sonne von `klartag` bei 47,7° Nord gibt und sie seit D754 die Vorgabe des Tages ist. |
-| `mittagshimmel.test.ts` | D1564 · Schalter, Zeitgrenzen, feste Stimmungen, Streuung gegen D368, AgX-Farbe und Tiefenstaffelung auf 50, 200 und 800 m. |
+| `mittagshimmel.test.ts` | D1564 · Schalter, Zeitgrenzen, feste Stimmungen, Streuung gegen D368, AgX-Farbe und Tiefenstaffelung auf 50, 200 und 800 m. D1601 · Regenlicht und Rückkehr zum Mittag. |
 | `klarluft.test.ts` | D1068: Die festen Werte des klaren Mittags stimmen mit der Himmelsrechnung überein; ohne Schalter ändert sich nichts. |
 | `schattenblick.test.ts` | D1072: Schwelle, Trägheit und Ruhe der Belichtung im Schatten bei Lichtflecken und Sprüngen. |
 | `wehrwald.test.ts` | D568/D749 prüft die Standorte der Weltbäume und Weiden am Stauwehr und die Aussaat ringsum. |
@@ -210,6 +210,7 @@ owns: *.test.ts
 | `tragebeine.test.ts` | D945: Beine der Spielfigur stehen in `Axt_Trage`, `Messer_Trage`, `Speer_Trage` und `Idle` auf 10 und 30 % Gefälle, mit und ohne `?figurfein=0`; ohne Rücksetzung klappt ein Bein hoch |
 | `fortschritt.test.ts` | 20 Tests. Anlass: Die erste Kurve machte Kreaturen bei der Mutation **schwächer** (L13 = 184 KP, L14 = 162 KP). Hält jetzt Monotonie und die Zahl der Kämpfe je Mutation fest |
 | `ausdauer.test.ts` | 22 Tests. Hält die Kletterhöhe als **Rechnung** fest (bis D412 16/s × 2,2 m/s, seither rund 7,3/s × 1,0 m/s = 13,75 m gegen 14 m Klippe; Tempo aus `tempo.ts`, nicht mehr abgeschrieben) und die Hysterese am Nullpunkt. D412: Hysterese- und Ruheprobe laufen jetzt bis zum Nullpunkt aus der Rate (vorher feste 7 s bzw. 4 s) |
+| `regenbild.test.ts` | D1601 · Stoffe, Dach und Krone, Abfluss am Dorfweg, trockene Shadertexte, Tropfen und reduzierte Bewegung. |
 | `wetter.test.ts` | D1596–D1599 · Schalter, feste Strecken, Kalender, Wasser, Haftung, Schleichen, Kleidung und Klanglage. |
 | `wetterelemente.test.ts` | D1599 · Nachbrand, Zunder, leitender Boden und Flug der Pollen. |
 | `wetterschutz.test.ts` | D1600 · Baumdeckung mit Hindernissen, Erreichbarkeit der Schutzorte und Rückweg. |

@@ -3123,3 +3123,23 @@ export const Wetterdaten = z.object({
 }).strict().refine(w => w.wechselH <= w.abschnittH, 'Wechsel länger als Wetterabschnitt')
   .refine(w => Object.values(w.lagen).reduce((s, l) => s + l.gewicht, 0) === 100, 'Gewichte in Prozent');
 export type Wetterdaten = z.infer<typeof Wetterdaten>;
+
+// D1601. Anteile sind relative Änderungen, auch auf bereits glatten Flächen.
+const regenstoff = z.object({ poren: Anteil, film: Anteil, trockenH: positivSI }).strict();
+export const Regenbilddaten = z.object({
+  stoffe: z.object({
+    erde: regenstoff, weg: regenstoff, strasse: regenstoff, fels: regenstoff, rinde: regenstoff,
+    putz: regenstoff, holz: regenstoff, dach: regenstoff, metall: regenstoff, glas: regenstoff, blatt: regenstoff,
+  }).strict(),
+  rest: Anteil, kronenschutz: wetterAnteil, dachschutz: wetterAnteil,
+  blattSenkungM: positivSI, halmNeigungRad: positivSI.lt(Math.PI / 2), perlenBisM: positivSI,
+  mulde: z.object({ abNaesse: Anteil, tiefeM: positivSI, saumM: positivSI, ringTempoMs: positivSI }).strict(),
+  fall: z.object({
+    schichten: z.array(z.object({ bisM: positivSI, anzahl: positivSI.int() }).strict()).min(3).max(4)
+      .refine(s => s.every((v, i) => !i || v.bisM > s[i-1].bisM), 'Schichten von nah nach fern'),
+    reduziert: Anteil, belichtungS: positivSI, spritzerMs: positivSI,
+    tropfen: z.array(z.object({ durchmesserMm: positivSI, cw: positivSI }).strict()).min(1),
+  }).strict(),
+  quelle: z.string().min(1),
+}).strict();
+export type Regenbilddaten = z.infer<typeof Regenbilddaten>;

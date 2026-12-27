@@ -1,0 +1,205 @@
+/** D1601. Werkstoff, Aufsicht, Abfluss und echte Shader-Hooks ohne WebGL. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import * as THREE from 'three';
+import { TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
+import { Regenbilddaten } from '../src/data/schema.js';
+import { PHYSIK } from '../src/engine/physik.js';
+import { REGENWERTE as R, fuelleMulden, sichtbaresWasser, stoffnaesse } from '../src/engine/regenbild.js';
+import { wetterBei, WETTERWERTE } from '../src/engine/wetter.js';
+import { falltempoLuft } from '../src/engine/windphysik.js';
+import { baueRegen } from '../src/scenes/Regenfall.js';
+import { regenbildAn } from '../src/spiel/region.js';
+import { WETTER } from '../src/spiel/wetter.js';
+import { istStartsuche, spielstartAdresse } from '../src/spieler/controller.js';
+import { baueQuerschnittMaterial, baueWegMaterial } from '../src/world/bandmaterial.js';
+import { baueBodenMaterial } from '../src/world/bodenmaterial.js';
+import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
+import { baueGrasteppich } from '../src/world/grasteppich.js';
+import { baueHausMaterial } from '../src/world/hausmaterial.js';
+import { baueHoehenfeld } from '../src/world/lod.js';
+import { entpackeWelt } from '../src/world/osm.js';
+import { mitRegenfilm, setzeRegenmaterial } from '../src/world/regenmaterial.js';
+import { Regenschutz } from '../src/world/regenschutz.js';
+import { baumRaster } from '../src/world/streukarten.js';
+import { baueWindMaterial } from '../src/world/windmaterial.js';
+
+const welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
+const feld = baueHoehenfeld(welt);
+feld.feldwegrelief = baueFeldwegrelief(welt, feld);
+const wetter = (tag: number) => wetterBei(WETTERWERTE.saat, tag*TAG_SEKUNDEN, welt.hoeheMin);
+const trocken = wetter(.24), regen = wetter(.4), danach = wetter(.6);
+
+test('Beide Schalter nötig, auch beim Neustart. Drei feste Kalenderstände', () => {
+  for (const suche of ['', '?regenbild=1', '?wetter=1', '?regenbild=0&wetter=1']) assert(!regenbildAn(suche));
+  const an = '?wetter=1&regenbild=1';
+  assert(regenbildAn(an) && istStartsuche(an));
+  assert.equal(istStartsuche('?regenbild=1'),false);
+  assert.equal(spielstartAdresse(an+'&zeit=0.4'), '/'+an);
+  assert.equal(sichtbaresWasser(trocken), 0);
+  assert.equal(regen.regenMmH, WETTERWERTE.lagen.landregen.regenMmH);
+  assert.equal(danach.regenMmH, 0);
+  assert(sichtbaresWasser(danach) > R.mulde.abNaesse);
+});
+
+test('Porenverlust, Rauheit und verschiedene Zeitkonstanten im dünnen Film', () => {
+  Regenbilddaten.parse(R);
+  const s = R.stoffe;
+  for (const v of Object.values(s)) {
+    assert(v.poren >= 0 && v.poren < 1 && v.film >= 0 && v.film < 1 && v.trockenH > 0);
+    assert(v.trockenH <= WETTERWERTE.wasser.bodenH);
+  }
+  for (const art of ['erde','putz','holz'] as const) {
+    assert(s[art].poren > s.metall.poren && s[art].film > s.glas.film);
+    const nachTau = Math.exp(-s[art].trockenH / WETTERWERTE.wasser.bodenH);
+    assert(Math.abs(stoffnaesse(art, nachTau, 0) - 1/Math.E) < 1e-10);
+  }
+  assert(stoffnaesse('holz', .6, 0) > stoffnaesse('dach', .6, 0));
+  assert(stoffnaesse('dach', .6, 0) > stoffnaesse('blatt', .6, 0));
+  assert(!Regenbilddaten.safeParse({...R, stoffe: {...s, erde: {...s.erde, film: 1.1}}}).success);
+});
+
+test('Dachschräge, Traufe, offener Rand, Krone und ersetzte Kachel', () => {
+  const schutz = new Regenschutz(), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0,3,0, 0,5,4, 4,3,0, 4,5,4], 3));
+  g.setAttribute('rolle', new THREE.Float32BufferAttribute([2,2,2,2],1));
+  g.setIndex([0,1,2, 1,3,2]);
+  schutz.erfasse(g,'haus');
+  const kronen = baumRaster([{x:-4,z:0,krone:3,nadel:false}]);
+  schutz.aktualisiere(0,0,kronen);
+  assert.equal(schutz.dach(2,2.125),4.0625);
+  assert.equal(schutz.dach(2,-.25),-Infinity);
+  assert.equal(schutz.traufen.length,1);
+  assert.equal(schutz.traufen[0].y,3);
+  const { data, width } = schutz.karte.image;
+  assert(data instanceof Uint16Array);
+  const krone = THREE.DataUtils.fromHalfFloat(data[4*((width/2)*width + width/2 - width*4*schutz.rahmen.z)+2]);
+  assert.equal(krone,1);
+  assert(1-R.dachschutz < 1-R.kronenschutz*krone && R.kronenschutz>0);
+  schutz.erfasse(null, 'haus');
+  schutz.aktualisiere(0,0,null);
+  assert.equal(schutz.dach(2,2.125),-Infinity);
+  assert.equal(schutz.traufen.length,0);
+  schutz.dispose();
+  g.dispose();
+});
+
+function muldentiefen(h: Float32Array, n: number) {
+  const lauf = fuelleMulden(h,n);
+  let stand = lauf.next();
+  while (!stand.done) stand = lauf.next();
+  return stand.value;
+}
+
+test('Abfluss am niedrigsten Sattel, kein Stau am Hang, Rückhalt an der Dorfkamera', () => {
+  const h = new Float32Array(25).fill(5);
+  h[12]=1; h[11]=2; h[10]=0;
+  assert.equal(muldentiefen(h,5)[12],1);
+  h[11]=0;
+  assert.equal(muldentiefen(h,5)[12],0);
+  assert(muldentiefen(Float32Array.from(h, (_, i) => i/100),5).every(t => t===0));
+  const schutz = new Regenschutz();
+  for (let i=0; i<30; i++) schutz.sammleMulden(feld,1423,-1287.7);
+  const {data, width} = schutz.mulden.image;
+  assert(data instanceof Uint16Array);
+  let inSpur = false;
+  for (let j=0; j<data.length; j++) {
+    const x=schutz.ausschnitt.x+((j%width)-(width-1)/2)*.5;
+    const z=schutz.ausschnitt.y+(Math.floor(j/width)-(width-1)/2)*.5;
+    if (x>1423 && z>-1287.7 && THREE.DataUtils.fromHalfFloat(data[j])>R.mulde.saumM &&
+        feld.feldwegrelief!.versatz(x,z)<-.04) inSpur = true;
+  }
+  assert(inSpur);
+  schutz.dispose();
+});
+
+function programm(m: THREE.Material) {
+  const quelle = m instanceof THREE.MeshPhongMaterial ? THREE.ShaderLib.phong :
+    m instanceof THREE.MeshDepthMaterial ? THREE.ShaderLib.depth : THREE.ShaderLib.standard;
+  const sh = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: quelle.vertexShader, fragmentShader: quelle.fragmentShader };
+  m.onBeforeCompile(sh as never, {} as THREE.WebGLRenderer);
+  return { ...sh, schluessel: m.customProgramCacheKey() };
+}
+
+function gleicheProgramme(a: ReturnType<typeof programm>, b: ReturnType<typeof programm>) {
+  assert.equal(a.vertexShader,b.vertexShader);
+  assert.equal(a.fragmentShader,b.fragmentShader);
+  assert.equal(a.schluessel,b.schluessel);
+}
+
+test('Beide Shadertexte und Programmschlüssel aus und trocken bytegleich, Film blendet stetig ein', () => {
+  const schutz = new Regenschutz();
+  const teppich = baueGrasteppich(feld,()=>false,1,6,.5);
+  const gras = teppich.mesh.getObjectByProperty('isMesh',true) as THREE.Mesh;
+  const baum = baueWindMaterial({amplitude:.55,randFarbe:new THREE.Color(),randStaerke:0,loecher:.42});
+  const faelle = [
+    [baueBodenMaterial(), 'erde'], [baueWegMaterial(false,true,true), 'weg'],
+    [baueQuerschnittMaterial(), 'strasse'], [baueHausMaterial(), 'haus'],
+    [gras.material as THREE.Material,'gras'], [baum.material,'baum'], [baum.tiefe!,'baum'],
+    [new THREE.MeshPhongMaterial(),'blatt'], [new THREE.MeshStandardMaterial(),'fels'],
+  ] as const;
+  const aus = new THREE.MeshStandardMaterial();
+  const altAus = programm(aus);
+  mitRegenfilm(aus, 'fels');
+  for (const [m,art] of faelle) {
+    setzeRegenmaterial(undefined,schutz,1);
+    const original = programm(m);
+    mitRegenfilm(m,art,true);
+    assert.equal(setzeRegenmaterial(trocken,schutz,1),false);
+    gleicheProgramme(programm(m),original);
+    assert(setzeRegenmaterial(regen,schutz,.001));
+    const nass = programm(m);
+    assert.deepEqual(programm(aus),altAus);
+    assert.notEqual(nass.schluessel,original.schluessel);
+    assert(nass.uniforms.uSchauer.value>0 && nass.uniforms.uSchauer.value<.01);
+    assert.match(nass.vertexShader,/vRegen =/);
+    if (!(m instanceof THREE.MeshDepthMaterial)) assert.match(nass.fragmentShader,/regenFilm = wasserfilm/);
+    if (art==='gras') assert.match(nass.vertexShader,/richtungKnick/);
+    if (art==='haus') assert.equal(nass.vertexShader.match(/attribute float rolle;/g)?.length,1);
+    if (art==='weg') assert.match(nass.fragmentShader,/regenTiefe/);
+    assert(setzeRegenmaterial(danach,schutz,30));
+    assert(!setzeRegenmaterial(trocken,schutz,30));
+    const wiederTrocken = programm(m);
+    gleicheProgramme(wiederTrocken,original);
+    assert.equal(wiederTrocken.uniforms.uFilm,nass.uniforms.uFilm);
+    m.dispose();
+  }
+  aus.dispose(); teppich.dispose(); schutz.dispose();
+});
+
+test('Falltempo aus Kräftegleichgewicht, Wind, drei Schichten, Bewegungsreduktion und Ausregnen', t => {
+  const schutz = new Regenschutz(), kamera = new THREE.Vector3(1423,15.25,-1287.7);
+  const vorher = WETTER.aktuell;
+  t.after(() => { WETTER.aktuell = vorher; schutz.dispose(); });
+  const vorliebe = {matches:false};
+  const alt = Object.getOwnPropertyDescriptor(globalThis,'matchMedia');
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>vorliebe});
+  t.after(() => { if (alt) Object.defineProperty(globalThis,'matchMedia',alt); else Reflect.deleteProperty(globalThis,'matchMedia'); });
+  const r = baueRegen(feld,schutz);
+  t.after(r.aufraeumen);
+  assert.equal(r.gruppe.children.length,2);
+  assert.equal(R.fall.schichten.length,3);
+  const striche = r.gruppe.children[0] as THREE.Mesh<THREE.InstancedBufferGeometry,THREE.ShaderMaterial>;
+  const bahn = striche.geometry.getAttribute('aBahn');
+  const tempo = R.fall.tropfen.map(({durchmesserMm,cw}) => falltempoLuft(durchmesserMm/1000,PHYSIK.wasserdichte,cw));
+  assert(Math.abs(tempo[0]-4.02)<.01 && tempo.every(v=>v>=4 && v<=9));
+  assert(tempo[2]>tempo[1] && tempo[1]>tempo[0]);
+  assert.equal(striche.geometry.instanceCount,R.fall.schichten.reduce((n,s)=>n+s.anzahl,0));
+  for (let i=0; i<bahn.count; i++) assert(tempo.some(v=>Math.abs(v-bahn.getZ(i))<1e-5));
+  assert.match(striche.material.vertexShader,/kopf.y <= dachHoehe\(kopf\)/);
+  WETTER.aktuell = regen;
+  r.schritt(kamera,.01);
+  const dicht = r.u.dichte.value;
+  assert(r.gruppe.visible);
+  assert.equal(r.u.wind.value.x,regen.windX);
+  assert.equal(r.u.wind.value.y,regen.windZ);
+  vorliebe.matches = true;
+  r.schritt(kamera,.01);
+  assert.equal(r.u.dichte.value,dicht*R.fall.reduziert);
+  WETTER.aktuell = danach;
+  r.schritt(kamera,1);
+  assert(r.gruppe.visible && r.u.menge.value>0 && r.u.menge.value<1);
+  r.schritt(kamera,1);
+  assert(!r.gruppe.visible);
+});

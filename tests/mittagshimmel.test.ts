@@ -2,6 +2,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import * as THREE from 'three';
+import { wetterBei, WETTERWERTE } from '../src/engine/wetter.js';
+import { WETTER } from '../src/spiel/wetter.js';
+import { baueHimmel } from '../src/world/himmel.js';
+import { baueRegenlicht, REGENHIMMEL, SPIEGELHIMMEL } from '../src/world/regenlicht.js';
 import { Physik } from '../src/data/schema.js';
 import { PHYSIK } from '../src/engine/physik.js';
 import { nebelAnteil } from '../src/scenes/nebel.js';
@@ -146,4 +151,52 @@ for (const zeit of [.5, .4]) test('Streuung, Licht und Tiefe bei zeit=' + zeit, 
       }
     }
   }
+});
+
+test('D1601 · Landregen übernimmt das Mittagslicht ohne Sprung, Rückweg und Shader unverändert', t => {
+  const vorher = WETTER.aktuell;
+  t.after(() => { WETTER.aktuell = vorher; });
+  const s = mitMittagshimmel(basis(.4), .4);
+  const himmel = baueHimmel({ ...s, dunst: s.nebel });
+  const material = himmel.material as THREE.ShaderMaterial, u = material.uniforms;
+  const { vertexShader, fragmentShader } = material;
+  const licht = new THREE.DirectionalLight(s.sonne, s.sonneStaerke);
+  const halb = new THREE.HemisphereLight(s.umgebung, s.hemiBoden, s.umgebungStaerke);
+  const nebel = new THREE.Fog(s.nebel, s.nebelNah, s.nebelFern);
+  const fern = new THREE.ShaderMaterial();
+  const regen = baueRegenlicht();
+  const schritt = (dt: number) => regen(dt, himmel, fern, licht, halb, nebel, false, s, s.sonneStaerke);
+  WETTER.aktuell = wetterBei(WETTERWERTE.saat, 360, 500);
+  schritt(0);
+  assert.equal(licht.intensity, s.sonneStaerke);
+  const klar = REGENHIMMEL.clone();
+  WETTER.aktuell = wetterBei(WETTERWERTE.saat, 576, 500);
+  schritt(1 / 60);
+  assert.ok(licht.intensity < s.sonneStaerke && licht.intensity > .999 * s.sonneStaerke);
+  schritt(2);
+  assert.equal(licht.intensity, 0);
+  assert.equal(u.sonnenfarbe.value.getHex(), 0);
+  assert.equal(u.uMittag.value, 0);
+  assert.equal(u.wolken.value, 1);
+  assert.ok(nebelAnteil(50, nebel.near, nebel.far) > nebelAnteil(50, s.nebelNah, s.nebelFern));
+  assert.ok(nebel.color.equals(REGENHIMMEL));
+  const bedeckt = REGENHIMMEL.clone();
+  assert.ok(Math.abs(SPIEGELHIMMEL.zenit.g / SPIEGELHIMMEL.horizont.g - 3) < 1e-6);
+  assert.ok(Math.abs((SPIEGELHIMMEL.horizont.g + 2*SPIEGELHIMMEL.zenit.g) / 3 - bedeckt.g) < 1e-6);
+  schritt(1);
+  assert.ok(REGENHIMMEL.equals(bedeckt));
+  WETTER.aktuell = undefined;
+  schritt(1);
+  assert.equal(licht.intensity, s.sonneStaerke / 2);
+  const nebelInPause = nebel.far;
+  for (let i = 0; i < 10; i++) schritt(0);
+  assert.equal(licht.intensity, s.sonneStaerke / 2, 'Der Lichtübergang ruht während des Aufbaus in der Pause');
+  assert.equal(nebel.far, nebelInPause, 'Der Dunst bleibt bei stehender Bilduhr gleich');
+  schritt(1);
+  assert.ok(REGENHIMMEL.equals(klar));
+  assert.equal(u.uMittag.value, s.mittagslicht?.anteil);
+  assert.equal(u.wolken.value, s.wolken);
+  assert.equal(nebel.far, s.nebelFern);
+  assert.equal(material.vertexShader, vertexShader);
+  assert.equal(material.fragmentShader, fragmentShader);
 });

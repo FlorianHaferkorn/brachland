@@ -220,7 +220,11 @@ import { tiertrittFrei, bogenFrei, fluchtanteil, kursNach, rest } from '../world
 import { Baumdeckung } from '../spiel/wetterschutz.js';
 import { WETTER } from '../spiel/wetter.js';
 import { WETTERWERTE, erholungImFreien, trittBeiNaesse } from '../engine/wetter.js';
-import { WETTER_AN } from '../spiel/region.js';
+import { WETTER_AN, REGENBILD_AN } from '../spiel/region.js';
+import { baueRegenlicht } from '../world/regenlicht.js';
+import { mitRegenfilm, setzeRegenmaterial } from '../world/regenmaterial.js';
+import { Regenschutz } from '../world/regenschutz.js';
+import { Regenfall } from './Regenfall.js';
 import { tierwasser, type Spiegel } from '../world/tierwasser.js';
 import { ProgrammwacheAmBild } from './Programmwache.js';
 import { PROGRAMMWACHE_AN, programmwache } from '../world/programmwache.js';
@@ -707,8 +711,8 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   const [lochOffen, setzeLochOffen] = useState(true);
   // D722: Blöcke am gebackenen Zielboden brauchen das ausgeschnittene Programm, alle übrigen das schnelle.
   const spurwerte = useContext(Spurkontext)?.uniformen;
-  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
-    !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte))), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
+  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => mitRegenfilm(mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
+    !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte)), 'erde')), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
   useEffect(() => () => { material.dispose(); lochmaterial.dispose(); }, [material, lochmaterial]);
   // Dasselbe Programm wie der Boden, nur ohne Farbe: Beide Durchgänge treffen dadurch bitgleiche Tiefen.
   const tiefenmaterial = useMemo(() => {
@@ -873,6 +877,24 @@ function Beckenboden({ kachel, feld, material }: { kachel: Kachel; feld: HoehenF
   return <mesh geometry={netz} material={material} renderOrder={BODEN_RANG} receiveShadow castShadow />;
 }
 
+function Regenbild({ schutz, feld, kronen }: {
+  schutz: Regenschutz; feld: HoehenFeld; kronen: ReturnType<typeof baumRaster> | null;
+}) {
+  useEffect(() => () => schutz.dispose(), [schutz]);
+  const nass = useRef(false);
+  useSpielbild((_, dt) => {
+    nass.current = setzeRegenmaterial(WETTER.aktuell, schutz, dt);
+  }, -0.2);
+  // Auch bei stehender Spielzeit kommen noch Dächer hinzu und die Muldenkarte baut zeilenweise weiter.
+  useFrame(({ camera }) => {
+    if (!nass.current) return;
+    const { x, z } = camera.position;
+    schutz.aktualisiere(x, z, kronen);
+    schutz.sammleMulden(feld, x, z);
+  }, -0.1);
+  return <Regenfall schutz={schutz} feld={feld} />;
+}
+
 /** Die Dachmaße sind je Region in derselben Reihenfolge wie ihre kartierten Gebäude. */
 type LaenderDachmasse = readonly (NonNullable<Weltdaten['gebaeude'][number]['lod2']> | null)[];
 const LOD2_DATEN = import.meta.glob<LaenderDachmasse>('../../public/world/*-lod2.json', { eager: true, import: 'default' });
@@ -920,7 +942,8 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
    * (G-73).
    */
   const aufBoden = useMemo(() => aufsatzboden(feld), [feld]);
-  const kronen = useMemo(() => STREU_AN || BODEN_AN ? baumRaster(streuBaeume(TORFSTADEL_AN && moor ? props.filter(p => !istMoorgehoelz(p)) : props)) : null, [props, moor]);
+  const regenschutz = useMemo(() => REGENBILD_AN ? new Regenschutz() : undefined, [feld]);
+  const kronen = useMemo(() => STREU_AN || BODEN_AN || (REGENBILD_AN && !istAus('baeume')) ? baumRaster(streuBaeume(TORFSTADEL_AN && moor ? props.filter(p => !istMoorgehoelz(p)) : props)) : null, [props, moor]);
   const hofBaeume = useMemo(() => {
     const globalEz = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ezbaum') === '1';
     const rahmen = MILBINGERLICHT_AN && !globalEz ? wiesenbereich?.rahmen : undefined;
@@ -934,7 +957,7 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
   /* Wand, Holz, Fenster, Sockel, Gesims, Tür und Garten stecken als Vertexfarben
      in der Geometrie. Ein Material für alles davon bleibt es trotzdem. */
   const abfluss = ORTSHAUS_AN && istMilbingerRegion(welt);
-  const hausMaterial = useMemo(() => mitRegionslicht(baueHausMaterial(wiesenbereich, abfluss, moor)), [wiesenbereich, abfluss, moor]);
+  const hausMaterial = useMemo(() => mitRegenfilm(mitRegionslicht(baueHausMaterial(wiesenbereich, abfluss, moor)), 'haus'), [wiesenbereich, abfluss, moor]);
   useEffect(() => () => hausMaterial.dispose(), [hausMaterial]);
   useEffect(() => { (hausMaterial.userData.glut as { value: number }).value = fenster; }, [hausMaterial, fenster]);
   const wasserProbe = useMemo<WasserReflexProbe | null>(() => {
@@ -987,7 +1010,7 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
     return wegstreuStandort(aufWeg.zurWegkante, feld.wasserTiefe, talflur ? wiesenbereich?.rahmen : undefined);
   }, [moor, talflur, aufWeg, feld, wiesenbereich]);
   const talwege = talflur && ORTSPARAMETER.get('erdwege') !== '0';
-  const wegMaterial = useMemo(() => baueWegMaterial(moor, talwege, !!feld.feldwegrelief), [moor, talwege, feld.feldwegrelief]);
+  const wegMaterial = useMemo(() => mitRegenfilm(baueWegMaterial(moor, talwege, !!feld.feldwegrelief), 'weg'), [moor, talwege, feld.feldwegrelief]);
   useEffect(() => () => wegMaterial.dispose(), [wegMaterial]);
   const wind = useMemo(() => baueWindMaterial({
     amplitude: 0.55, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke,
@@ -1039,6 +1062,13 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
   useMemo(() => {
     if (KAMPFSICHT_AN) for (const m of [wind, farnWind, baumWind, baumWindNadel, baumWindTanne]) mitKampfsicht(m.material);
     if (KAMERAFREI_AN) { mitKameralaub(wind.material, 'wind'); mitKameralaub(farnWind.material); }
+    if (REGENBILD_AN) {
+      for (const baum of [baumWind, baumWindNadel, baumWindTanne]) {
+        mitRegenfilm(baum.material, 'baum');
+        if (baum.tiefe) mitRegenfilm(baum.tiefe, 'baum');
+      }
+      mitRegenfilm(farnWind.material, 'blatt');
+    }
   },
     [wind, farnWind, baumWind, baumWindNadel, baumWindTanne]);
 
@@ -1120,7 +1150,8 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
 
       {krautort && <Suspense fallback={null}><Hofkraut ort={krautort} ziel={ziel} /></Suspense>}
       {wiesenort && <Bergwiese gras={gras} ort={wiesenort} ziel={ziel} />}
-      <LodBaender kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
+      {regenschutz && <Regenbild schutz={regenschutz} feld={feld} kronen={istAus('baeume') ? null : kronen} />}
+      <LodBaender regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
                   fallMaterial={fallMaterial} hausMaterial={hausMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
@@ -1220,8 +1251,9 @@ function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
  * auf einmal neu zu bauen kostet einen sichtbaren Ruckler, fehlende werden im
  * nächsten Bild nachgezogen.
  */
-function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
+function LodBaender({ regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
                      wegMaterial, wasserMaterial, fallMaterial, hausMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
+  regenschutz?: Regenschutz;
   kameradach?: Kameradach;
   gras?: Grasbestand;
   wehrwasser?: Wehrwasser;
@@ -1288,8 +1320,12 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
   const wirtshausmass = useMemo(() => {
     if (wirtshaus < 0) return null;
     const g = welt.gebaeude[wirtshaus];
-    return nimmHausAuf(() => baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[wirtshaus] } : g], bewohnt, undefined, moor));
-  }, [wirtshaus, welt, boden, bewohnt, moor, lod2]);
+    return nimmHausAuf(() => {
+      const netz = baueGebaeude(welt, boden, [lod2 ? { ...g, lod2: lod2[wirtshaus] } : g], bewohnt, undefined, moor);
+      if (regenschutz && !istAus('haeuser')) regenschutz.erfasse(netz, 'wirtshaus');
+      return netz;
+    });
+  }, [wirtshaus, welt, boden, bewohnt, moor, lod2, regenschutz]);
   // D1420: Das Putzhaus an der Hofzufahrt; seine Dachform steht in `hofzufahrt.ts`.
   const putzhaus = useMemo(() => MILBINGERHOF_AN && AKTIVE_REGION === 'oental' ? welt.gebaeude.findIndex(g => imPolygon([PUTZHAUS.x, PUTZHAUS.z],
     g.punkte.map(p => nachMetern(p, welt.bbox)))) : -1, [welt]);
@@ -1336,8 +1372,9 @@ function LodBaender({ kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
     }
     if (geb) geb.name = `Haus ${indizes.join(',')} (Kachel ${k.ix}:${k.iz})`;
     kameradach?.erfasse(geb, k.ix, k.iz);
+    regenschutz?.erfasse(geb, `${k.ix}:${k.iz}`);
     return geb;
-  }, [kameradach, welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, moor, lod2]);
+  }, [kameradach, regenschutz, welt, boden, bewohnt, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, moor, lod2]);
 
   /** Wasser mit gesunkenem Pegel (D241); der Zustand steht im Cache-Schlüssel. */
   const wasserKachel = useMemo(() => (
@@ -2145,7 +2182,7 @@ function FelsVergleich({ art, position }: { art: 'scan' | 'ki'; position: [numbe
 const SCAN_STATISCH = new Map<string, THREE.MeshStandardMaterial>();
 function statischesScanMaterial(textur: string, art: PropArt): THREE.MeshStandardMaterial {
   let m = SCAN_STATISCH.get(textur);
-  if (!m) { m = scanBasis(textur, art, false); SCAN_STATISCH.set(textur, m); }
+  if (!m) { m = mitRegenfilm(scanBasis(textur, art, false), art === 'findling' ? 'fels' : 'holz'); SCAN_STATISCH.set(textur, m); }
   return m;
 }
 
@@ -4659,6 +4696,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     sonnenstand: s.sonnenstand, kalender: s.kalender, scheibe: s.scheibe, hof: s.hof, wolken: s.wolken, klarverlauf: s.klarverlauf, mittagslicht: s.mittagslicht,
     atmosphaere: s.atmosphaere,
   }, ortsfoto), [s, ortsfoto]);
+  const regenlicht = useMemo(() => REGENBILD_AN ? { setze: baueRegenlicht(), zuletzt: 0 } : null, []);
   useEffect(() => {
     setzeHimmel(himmel, {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
@@ -4694,7 +4732,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
    * relativ zum Spieler bleibt die Sonnenrichtung erhalten, die Schattenkamera
    * bleibt aber immer über der Szene.
    */
-  useFrame(({ camera }) => {
+  useFrame(({ camera, clock }) => {
     // Die Himmelskugel wandert mit der Kamera. Der Shader zwingt sie ohnehin auf die
     // ferne Ebene; sie muss die Kamera nur umschliessen, damit sie das Bild fuellt.
     himmel.position.copy(camera.position);
@@ -4765,6 +4803,12 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         if (h) fern.uFernUmfeld.value.copy(h.color).multiplyScalar(h.intensity / Math.PI);
       }
       himmel.userData.ortsfotoAnteil = amHof ? .78 * amHof : ort;
+    }
+    if (regenlicht) {
+      // Das Ortslicht wird in jedem Bild neu gesetzt. Die Bilduhr steht in der Pause (D1096).
+      const dt = clock.elapsedTime - regenlicht.zuletzt;
+      regenlicht.zuletzt = clock.elapsedTime;
+      regenlicht.setze(dt, himmel, fernMaterial, l, halbkugel.current, scene.fog, !!lichtbasis && !s.kalender, s, direktlicht);
     }
   });
 
