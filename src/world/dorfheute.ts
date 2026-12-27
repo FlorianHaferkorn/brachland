@@ -1,4 +1,5 @@
 /** D1621–D1635. Einmal beim Laden lesen, auch für die Werkzeuge ohne Browser. */
+import type { Weltdaten } from './osm.js';
 import dorf from '../../content/dorfheute.json';
 const parameter = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 export const DORFHEUTE_AN = parameter.get('dorfheute') === '1';
@@ -10,6 +11,34 @@ export function dorfmessAus(gruppe: Messgruppe, suche = parameter): boolean {
 }
 export const DORFSTRASSE = dorf.strasse;
 export type Bauzeit = keyof typeof dorf.epochen;
+
+/** D1635. Der Spielgrundriss muss die tatsächlich gebauten Teilkörper
+ * kennen. Die OSM-Polygone bleiben für Ortszuordnung und Hausnummern stehen. */
+type Haus=Weltdaten['gebaeude'][number];
+export function mitDorfumrissen(welt:Weltdaten, daecher:readonly Haus['lod2'][]|undefined,
+  eigenbau?:(g:Haus)=>boolean):Weltdaten {
+  if(!DORFHEUTE_AN || daecher?.length!==welt.gebaeude.length) return welt;
+  return {...welt,gebaeude:welt.gebaeude.map((g,i)=>{
+    const lod2=daecher[i];
+    return lod2?.koerper?.length && !eigenbau?.(g) ? {...g,lod2} : g;
+  })};
+}
+
+/** Anschlüsse der Balkonwangen nur im Mauerwerk zwischen den Fenstern.
+ * 9 cm Wange, 5 cm Plattenfuge, 7,2 cm Banküberstand, 2,8 cm Spiel.
+ * Die Fensterachsen sind Bruchteile der Wandlänge, der Rest in Metern.
+ * Bei mindestens 3,20 m Achsabstand passen die Wangen in die Zwischenräume. */
+export function balkonfugen(von: number, bis: number, felder: number, achsen: readonly number[], laenge: number) {
+  const frei = dorf.wohnhaus.fensterBreiteM / 2 + .24;
+  return Array.from({ length: felder + 1 }, (_,i) => {
+    const u = von + (bis-von)*i/felder;
+    for (const t of achsen) {
+      const mitte = t*laenge;
+      if (Math.abs(mitte-u) < frei) return mitte + (u < mitte ? -frei : frei);
+    }
+    return u;
+  });
+}
 
 interface Bestand {
   art: string;

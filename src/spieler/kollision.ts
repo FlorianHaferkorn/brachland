@@ -32,6 +32,10 @@ const ZELLE = 8;
 /** Halbe Schulterbreite der Figur. */
 export const SPIELER_RADIUS = 0.35;
 
+export function stammabstand(art:'laubbaum'|'nadelbaum',skalierung:number) {
+  return SPIELER_RADIUS+RADIUS[art]!*skalierung;
+}
+
 /** D944: Säulen im 0,4-m-Raster (`tools/szenenkoerper.ts`), so breit, dass eine Mauer keine Zähne hat. */
 const KOERPER_RADIUS = 0.25;
 /** So viel höher als die Füsse ist noch eine Stufe, kein Hindernis (kniehoch, wie `GEH_VON` im Werkzeug, abzüglich Raster). */
@@ -97,7 +101,16 @@ function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number
     ]);
     const ganz = wandgrenzen(ring);
     if (!ganz || !schieberhaus && gesperrt((ganz.x0+ganz.x1)/2,(ganz.z0+ganz.z1)/2,'haeuser')) continue;
-    if (g===halle && g.art==='garage') {
+    if (DORFHEUTE_AN && !schieberhaus && g.lod2?.koerper?.length) {
+      // Bei den amtlichen Mehrteilern liegt die Eingangswand mitunter
+      // über einen Meter hinter dem vereinfachten OSM-Umriss.
+      for (const k of g.lod2.koerper) {
+        const teil=wandgrenzen(k.grundriss.map(([lat,lon])=>[
+          ((lon-west)/(ost-west)-.5)*breiteMeter, ((nord-lat)/(nord-sued)-.5)*tiefeMeter,
+        ]));
+        if(teil) aus.push(teil);
+      }
+    } else if (g===halle && g.art==='garage') {
       // Die OSM-Kante läuft von rechts nach links. Die Wand bleibt bis
       // auf die Bucht zwischen den Schienen und vor der Werkbank massiv.
       const m=dorf.muster.torwand, [ax,az]=ring[m.kante], [bx,bz]=ring[m.kante+1];

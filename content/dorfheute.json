@@ -43,6 +43,11 @@
   "pfanne": { "breiteM": 0.30, "schrittM": 0.34, "uebergriffM": 0.062 },
   "materiallager": { "zugangAbM": 12, "einzugM": 38, "abstandM": 52 },
   "wohnblock": { "flaecheAbM2": 780, "abstandAbM": 25, "wandAbM": 14 },
+  "wohnhaus": {
+    "fensterBreiteM": 1.10, "fensterHoeheM": 1.35, "bankM": 0.90,
+    "tuerBreiteM": 1.00, "tuerHoeheM": 2.10, "laibungM": 0.18
+  },
+  "kalk": { "warmgrau": "#ccc5b8", "sand": "#d6c3a6", "stark": 0.19, "stellen": [1,2,4] },
   "werkstatt": { "breiteAbM": 9, "tiefeAbM": 5, "laibungM": 0.21 },
   "brennholz": 0.78,
   "randAbM": 115,

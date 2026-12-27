@@ -6,8 +6,8 @@ import { GRASFLUSS_AN, ZEICHENFOLGE } from '../world/echt.js';
 import { SPIELPAUSE } from './spielbild.js';
 import { bestandsanteil, WIESE_NAH, WIESE_WEIT, SAMMELWEG, sammleWiese, strohmass, wiesenmass, wiesenplatz, nahanteil, WIESE_UEBERGABE, WINDRICHTUNG, type Wiesenpflanze } from '../world/bergwiese.js';
 import { DORFWIESE, WIESENNETZE, hofnarbe, narbenstreu, scanwiese, NARBENARTEN } from '../world/dorfwiese.js';
-import { rasenfeld } from '../world/dorfrasen.js';
-import { baueRasen } from './Rasenstufen.js';
+import { rasenfeld, type Rasenort } from '../world/dorfrasen.js';
+import { baueRasen, baueDorfrasen } from './Rasenstufen.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { BEWEGUNG } from '../spieler/tempo.js';
 import type { Grasbestand } from '../spiel/schleichen.js';
@@ -16,7 +16,7 @@ import type { Krautstandort } from '../world/hofkraut.js';
 const EINSATZ = .015, PLATZ = { nah: 320, fern: 1100 } as const;
 const WIND = Math.atan2(-WINDRICHTUNG[1], WINDRICHTUNG[0]);
 
-export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null> }) {
+export function Bergwiese({ ort, ziel, gras, rasenort }: { rasenort?: Rasenort; gras?: Grasbestand; ort: Krautstandort; ziel: React.RefObject<THREE.Object3D | null> }) {
   const bau = useMemo(() => {
     const zeit = { value: 0 }, gruppe = new THREE.Group(), stoff = wiesenmaterial(zeit, GRASFLUSS_AN); gruppe.name = 'Bergwiese';
     const netze = (['nah', 'fern'] as const).map(stufe => WIESENNETZE.map((art, i) => {
@@ -39,6 +39,8 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
     const gruppe = new THREE.Group(), matrix = new THREE.Matrix4(), skala = new THREE.Vector3();
     const rasen = baueRasen(rasenfeld(ort),bau.zeit);
     gruppe.add(rasen.gruppe);
+    const dorf = rasenort && baueDorfrasen(rasenort,bau.zeit);
+    if (dorf) gruppe.add(dorf.gruppe);
     const netze = NARBENARTEN.map((art,i) => {
       const zellen = narbenstreu(bestand,art);
       const n = new THREE.InstancedMesh(wiesennetz(art,1635+i,false),material,zellen.length);
@@ -52,14 +54,15 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
       gruppe.add(n);
       return n;
     });
-    return { gruppe, netze, bestand, rasen,
+    return { gruppe, netze, bestand, rasen, dorf,
       scan:undefined as Awaited<ReturnType<typeof import('./Dorfgras.js').ladeScanwiese>>,
       entsorge() {
       rasen.entsorge();
+      dorf?.entsorge();
       for (const n of netze) { n.geometry.dispose(); n.dispose(); }
       material.dispose();
     }};
-  },[ort,bau]);
+  },[ort,bau,rasenort]);
   useEffect(() => {
     if (!narbe) return;
     let aktiv = true;
@@ -114,6 +117,7 @@ export function Bergwiese({ ort, ziel, gras }: { gras?: Grasbestand; ort: Krauts
     }
     camera.updateMatrixWorld(); h.sicht.setFromProjectionMatrix(h.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     narbe?.rasen.sichte(camera);
+    narbe?.dorf?.sichte(camera);
     narbe?.scan?.sichte(camera);
     for (const n of bau.alle) n.count = 0;
     for (const p of l.pflanzen) {

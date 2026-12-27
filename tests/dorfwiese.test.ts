@@ -1,5 +1,6 @@
 /** D1635. Der Bergwiesenbestand der Werkstatt im Gelände von ort-0. */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import * as T from 'three';
 import { readFileSync } from 'node:fs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -312,6 +313,9 @@ const {baueRasen}=await import('../src/scenes/Rasenstufen.js');
 const rasen=rasenfeld(ort);
 assert.deepEqual(rasen,rasenfeld(ort));
 const {stuecke,daten}=rasen;
+// Vor dem Übertrag aus Runde 16, dieselbe Welt einschließlich Wetter und Bach.
+assert.equal(createHash('sha256').update(JSON.stringify([narbe,stuecke])).update(daten).digest('hex'),
+  '7e8830e353b2625fda0b755b77253f47dc560fcda71a1f52a24129ee85616f64','Hofbestand und Wurzelkarte bytegleich');
 const {halme,wechselM:wechsel}=dorf.muster.wiese.rasen;
 const profile=halme.map((_,i)=>halmstreifen(i));
 const besatz=[0,0,0];
@@ -481,3 +485,94 @@ const deckung=[projektion(2,0),projektion(5,0),projektion(10,1)];
 console.log('Projizierte Deckung bei 2, 5 und 10 m',deckung);
 assert.ok(deckung[0]>.15 && deckung[1]>.3 && deckung[2]>.3);
 bau.entsorge();
+
+// Runde 17. Rasen zwischen Straße und Block und an allen drei weiteren
+// Absetzpunkten auf dem gezeichneten Dreiecksnetz, auch am steilen Hang.
+const {rasenplatz,rasenvorlagen,rasenzugaenge,RASENRASTER:r}=await import('../src/world/dorfrasen.js');
+const {hoeheAufFlaeche}=await import('../src/world/lod.js');
+const {hofwuchs}=await import('../src/world/wirtshof.js');
+const {einfahrtwuchs,aufDecke}=await import('../src/world/hofzufahrt.js');
+const {baueDorfrasen}=await import('../src/scenes/Rasenstufen.js');
+const {RASENWECHSEL}=await import('../src/world/dorfwiese.js');
+const rasenort={
+  ...ort, hoehe:(x:number,z:number)=>hoeheAufFlaeche(feld,x,z), zugaenge:rasenzugaenge(),
+  wegkante:weg.zurWegkante!, tritt:feld.trittweg?.deckung,
+  sonderhof:(x:number,z:number)=>!!hofwuchs(x,z)||!!einfahrtwuchs(x,z)||aufDecke(x,z),
+};
+const muster=rasenvorlagen();
+assert.deepEqual(muster,rasenvorlagen());
+const zaehlung:number[][]=[];
+for(const [x,z] of [[684,-693],[1486,-702],[1346,420],[362,-485]]) {
+  const dichte=[0,0,0];
+  let zellen=0;
+  for(let i=Math.floor((x-5)/r);i<Math.floor((x+5)/r);i++)
+    for(let j=Math.floor((z-5)/r);j<Math.floor((z+5)/r);j++) {
+      zellen++;
+      const p=rasenplatz(rasenort,i,j);
+      if(!p) continue;
+      assert.deepEqual(p,rasenplatz(rasenort,i,j));
+      assert.ok(!ort.belegt(p.x,p.z) && rasenort.wegkante(p.x,p.z)>r/Math.SQRT2);
+      for(let blatt=0;blatt<halme[0];blatt++) {
+        const k:number=(p.form*halme[0]+blatt)*8;
+        if(muster[k+1]>=p.dichte) continue;
+        for(let l=0;l<3;l++) if(blatt<halme[l]) {
+          dichte[l]++;
+          for(const [b] of profile[l].slice(0,2)) {
+            const a:number=muster[k]-muster[k+5]*b,u:number=muster[k+2]+muster[k+4]*b;
+            const y:number=p.y+p.dx*a+p.dz*u-EINSTAND;
+            assert.ok(y-rasenort.hoehe(p.x+a,p.z+u)<=.01,'Fußkante auf dem gezeichneten Netz');
+          }
+        }
+      }
+    }
+  zaehlung.push(dichte);
+  assert.ok(dichte[0]>35_000 && dichte[2]>2_500);
+  if(x===684) for(const [l,ziel] of [800,267,67].entries())
+    assert.ok(Math.abs(dichte[l]/(zellen*r*r*ziel)-1)<.15,'Vor dem Block inklusive Lücken');
+}
+console.log('Halme vor 1709 und an ort-1 bis 3 in je 729 Rasterzellen',zaehlung);
+for(const p of stuecke) assert.equal(rasenplatz(rasenort,Math.floor(p.x/r),Math.floor(p.z/r)),undefined,'Hof bleibt frei');
+const gleich={...rasenort,biom:()=> 'siedlung' as const,belegt:()=>false,wandabstand:()=>Infinity};
+for(const sperre of [{wegkante:()=>.1},{tritt:()=>.5},{sonderhof:()=>true}])
+  assert.equal(rasenplatz({...gleich,...sperre},0,0),undefined);
+
+const dorfgras=baueDorfrasen(rasenort,{value:0});
+kamera.position.set(688,60.8,-680);
+kamera.lookAt(684,61.5,-705);
+kamera.updateMatrixWorld();
+const teile=dorfgras.gruppe.children as T.InstancedMesh<T.BufferGeometry,T.MeshPhongMaterial>[];
+assert.equal(teile.length,3);
+for(let schritt=0;schritt<110;schritt++) dorfgras.sichte(kamera);
+assert.ok(teile[0].count>0 && teile[1].count>0);
+const {setzeRegenmaterial}=await import('../src/world/regenmaterial.js');
+const {Regenschutz}=await import('../src/world/regenschutz.js');
+const {wetterBei,WETTERWERTE}=await import('../src/engine/wetter.js');
+const {TAG_SEKUNDEN}=await import('../src/bewohner/uhr.js');
+const schutz=new Regenschutz();
+assert.ok(setzeRegenmaterial(wetterBei(WETTERWERTE.saat,.4*TAG_SEKUNDEN,welt.welt.hoeheMin),schutz,1));
+for(const [i,n] of teile.entries()) {
+  const shader={...T.ShaderLib.phong,uniforms:{} as Record<string,T.IUniform>};
+  n.material.onBeforeCompile(shader as never,{} as T.WebGLRenderer);
+  assert.equal(n.geometry.index!.count/3,halme[i]*[5,3,1][i]);
+  assert.ok(shader.vertexShader.includes('wind') && shader.vertexShader.includes('knick ='));
+  assert.ok(shader.fragmentShader.includes('wasserfilm') && shader.fragmentShader.includes('gegen*gegen'));
+  assert.ok(n.receiveShadow && !n.castShadow);
+}
+setzeRegenmaterial(undefined,schutz,1);
+schutz.dispose();
+// Ein später gebauter Eingang muss auch schon vorbereitete Zellen räumen.
+const platz=new T.Matrix4(),punkt=new T.Vector3(),vorher=teile[0].count;
+teile[0].getMatrixAt(0,platz); punkt.setFromMatrixPosition(platz);
+rasenort.zugaenge.eingang({x:punkt.x,z:punkt.z,nx:1,nz:0,breite:1,unten:punkt.y,oben:punkt.y+2.10});
+dorfgras.sichte(kamera);
+assert.ok(teile[0].count<vorher);
+for(const n of teile) for(let j=0;j<n.count;j++) {
+  n.getMatrixAt(j,platz); punkt.setFromMatrixPosition(platz);
+  assert.ok(!rasenort.zugaenge.belegt(Math.floor(punkt.x/r),Math.floor(punkt.z/r)));
+}
+kamera.position.set(1346,rasenort.hoehe(1346,420)+1.7,420);
+kamera.lookAt(1350,kamera.position.y-1,418); kamera.updateMatrixWorld();
+for(let j=0;j<90;j++) dorfgras.sichte(kamera);
+assert.ok(teile[0].count>0 && teile[1].count>0);
+dorfgras.entsorge();
+assert.equal(RASENWECHSEL.value,null);

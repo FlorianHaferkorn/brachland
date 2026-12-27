@@ -432,6 +432,8 @@ owns: *.test.ts
 | `musterhaus.test.ts` | D1635 · Halle 1684 mit Scans und Fotomaterial. Zeichenpuffer, Dreieckgrenze, Kontaktketten bis zum Geländenetz und Sichtstrahlen von den Nahkameras und aus ort-0. Runde 15 prüft zusätzlich die Projektion mit verkürztem Kameraarm, den Raumabschluss, Fassvolumen und Geometriekosten. Gewölbtes Falllaub, Pfannenatlas, beidseitige Auflage am Holzstoß, örtliche Werkbankleuchte, Schattenöffnungen, Stufenwechsel und Auflager der Fernpfannen. |
 | `dorfmuster.test.ts` | D1621 · Ortsprobe mit Torwand 1684, Wohnblock 1709, Glasbruch, Dachtrieben, Laubverdeckung, Putzschichten, Schutt, Kameraschwenk und Teilupdates der Instanzpuffer. |
 | `dorfheute.test.ts` | D1621–D1635 · Bauzeit, Pflege, Daten und Türen aller generierten Häuser des Œntals mit und ohne Schalter, Durchlass unter dem Rolltor 1684 und sieben Gegenläufe mit dorfmess. |
+| `dorfoeffnung.test.ts` | D1635 · Laibungstiefe, Antritt, Balkon, Türwand und Standort der Rast. |
+| `dorfkalk.test.ts` | D1635 · Wandfelder, Kontur in Nah- und Fernstufe, Abstand und Überlauf des Schnittpuffers. |
 | `dorfstrasse.test.ts` | Schollen, Fahrspur, begehbare Flächen, Zusammenhalt des Rostgerippes und Bodenauflage der vier Felgen. |
 | `dorfboden.test.ts` | D1635 · Hofmaske und Bodenkarten im Geländematerial, Schalter und Bildabrufe. |
 | `dorfscans.test.ts` | D1635 · Dateigröße, Kanäle der Putzhöhen, Deckung je Bildstufe, Wurzelanschluss und ausbleibende Abrufe ohne Schalter. |

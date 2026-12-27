@@ -528,6 +528,7 @@ owns: *.ts, *.tsx
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
 | `world/dorfdeckung.ts` | D1621 · Dachfelder, überdeckte Pfannen und Rinnenquerschnitt in Metern. |
 | `world/dorfheute.ts` | D1621–D1635 · Schalter, Bauzeit und Pflegezone nach ADR-0017. |
+| `world/dorfkalk.ts` | D1635 · Kalkschollen und Setzrisse an den geschlossenen Wandfeldern im Dorf. |
 | `world/dorfteil.ts` | Instanzachsen in Weltmetern und Aufnahme je Haus. |
 | `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
 | `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. |
@@ -549,6 +550,7 @@ owns: *.ts, *.tsx
 | `scenes/Dorflaub.ts` | D1635 · Beidseitiges Himmelslicht für die Kletterpflanzen. |
 | `scenes/Dorfblock.ts` | D1635 · Altputz, Blattbüschel, Laubverdeckung, Hasel und Hartriegel am Wohnblock 1709. |
 | `scenes/Dorfteile.tsx` | D1621 · Instanzpuffer für vollständige Hausgruppen und Wohnblock 1709, nur mit `?dorfheute=1`. |
+| `scenes/Dorfputz.ts` | D1635 · Gemeinsame Kalkscans, Fernzeichnung und ein Nahpuffer für alle Hauskacheln. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
 | `world/hausaufnahme.ts` | D1410: Aufmaß eines Hauses (Umriss, Dach, Fenster, Tür), gemeldet vom Hausgenerator in `terrain.ts`. |
 | `world/altbau.ts` | D1410: Altbau-Baukasten für jedes aufgemessene Haus: Wände mit Öffnungen, Fenster, Tür, Pfannendach, Rinne, Fallrohr. |

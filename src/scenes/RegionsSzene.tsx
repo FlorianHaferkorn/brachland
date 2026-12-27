@@ -110,6 +110,7 @@ import { baueZwischenland } from '../world/zwischenland.js';
 import { baueFernland, baueFernlandMaterial, stelleReliefLicht, type Fernland } from '../world/fernland.js';
 import { baumRaster, wegstreuStandort, streuBaeume, streuMatrizen, streuMatrizenSchritte, type BaumRaster, type StreuCache } from '../world/streukarten.js';
 import { Blocksaum, Hofkraut } from './Hofkraut.js';
+import { rasenzugaenge } from '../world/dorfrasen.js';
 import { DORFWIESE_AN } from '../world/dorfwiese.js';
 import { baueDorfrand } from '../world/strassenbewuchs.js';
 import { Bergwiese } from './Bergwiese.js';
@@ -151,7 +152,7 @@ import { Musterhalle } from './Musterhalle.js';
 import dorfheute from '../../content/dorfheute.json';
 import { hofbirke } from '../world/dorfwuchs.js';
 import { Dorfteile } from './Dorfteile.js';
-import { DORFHEUTE_AN } from '../world/dorfheute.js';
+import { DORFHEUTE_AN, mitDorfumrissen } from '../world/dorfheute.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
@@ -1126,6 +1127,14 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02
       || !!feld.wildbach?.hochgrasGesperrt(x, z) || bauplatzGesperrt(x, z, 'streu'),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
+  const zugaenge = useMemo(() => DORFWIESE_AN ? rasenzugaenge() : undefined, [feld]);
+  const rasenort = useMemo(() => zugaenge && pflanzort && aufWeg.zurWegkante ? {
+    ...pflanzort, hoehe: (x:number,z:number) => hoeheAufFlaeche(feld,x,z), zugaenge,
+    wegkante: aufWeg.zurWegkante, tritt: feld.trittweg?.deckung,
+    sonderhof: (x:number,z:number) => !!hofwuchs(x,z) || !!einfahrtwuchs(x,z) || aufDecke(x,z)
+      // Gehwege und befestigte Zufahrten liegen neben der Wegkante. Dort wächst nur, was in den Fugen steht.
+      || !!strassenmaske?.enthaelt(x,z),
+  } : undefined, [pflanzort, zugaenge, feld, aufWeg, strassenmaske]);
   const krautort = HOFKRAUT_AN ? pflanzort : null, wiesenort = HOHE_WIESE && !moor ? pflanzort : null;
   /**
    * Bänder einmal zerlegen, dann je Kachel bauen.
@@ -1173,9 +1182,9 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
       {DORFHEUTE_AN && region === 'oental' && strassenwuchs &&
         <Dorfrand feld={feld} satz={satz} wuchs={strassenwuchs} />}
       {DORFWIESE_AN && wiesenort && aufWeg.zurWegkante && <Suspense fallback={null}><Blocksaum ort={wiesenort} wegkante={aufWeg.zurWegkante} /></Suspense>}
-      {wiesenort && <Bergwiese gras={gras} ort={wiesenort} ziel={ziel} />}
+      {wiesenort && <Bergwiese rasenort={rasenort} gras={gras} ort={wiesenort} ziel={ziel} />}
       {regenschutz && <Regenbild schutz={regenschutz} feld={feld} kronen={istAus('baeume') ? null : kronen} />}
-      <LodBaender regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
+      <LodBaender zugaenge={zugaenge} regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
                   fallMaterial={fallMaterial} hausMaterial={hausMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
@@ -1282,8 +1291,9 @@ function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
  * auf einmal neu zu bauen kostet einen sichtbaren Ruckler, fehlende werden im
  * nächsten Bild nachgezogen.
  */
-function LodBaender({ regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
+function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
                      wegMaterial, wasserMaterial, fallMaterial, hausMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
+  zugaenge?: ReturnType<typeof rasenzugaenge>;
   regenschutz?: Regenschutz;
   kameradach?: Kameradach;
   gras?: Grasbestand;
@@ -1414,7 +1424,7 @@ function LodBaender({ regenschutz, kameradach, gras, welt, feld, satz, kacheln, 
     }), bewohnt, hofHaeuser ?? (REFERENZHAUS_AN && HOF_UNIFORM.bereit.value ? {
       mitte: HOF_UNIFORM.mitte.value.toArray(),
       vorne: [-HOF_UNIFORM.achse.value.y, HOF_UNIFORM.achse.value.x],
-    } : undefined), moor, undefined, gruppen && { gruppen, blockputz: true,
+    } : undefined), moor, undefined, gruppen && { gruppen, blockputz: true, eingang: zugaenge?.eingang,
       amWeg: (x,z) => !!imGebaeude?.(x,z) || (strassenwuchs?.probe(x,z,true)?.rand ?? Infinity) < .75 });
     if (gruppen) {
       dorfteile.current.je.set(`${k.ix}:${k.iz}`, gruppen);
@@ -1437,7 +1447,7 @@ function LodBaender({ regenschutz, kameradach, gras, welt, feld, satz, kacheln, 
     kameradach?.erfasse(geb, k.ix, k.iz);
     regenschutz?.erfasse(geb, `${k.ix}:${k.iz}`);
     return geb;
-  }, [kameradach, regenschutz, welt, boden, bewohnt, imGebaeude, strassenwuchs, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, muster, moor, lod2]);
+  }, [kameradach, regenschutz, zugaenge, welt, boden, bewohnt, imGebaeude, strassenwuchs, fassaden, hausnutzung, hofHaeuser, hofbauErsetzt, wirtshaus, wirtshausmass, putzhaus, putzmass, muster, moor, lod2]);
 
   /** Wasser mit gesunkenem Pegel (D241); der Zustand steht im Cache-Schlüssel. */
   const wasserKachel = useMemo(() => (
@@ -1605,7 +1615,7 @@ function LodBaender({ regenschutz, kameradach, gras, welt, feld, satz, kacheln, 
     {teile.haus.map((g, i) => (
       <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />
     ))}
-    {DORFHEUTE_AN && <Dorfteile quelle={dorfteile} licht={mitRegionslicht} />}
+    {DORFHEUTE_AN && <Dorfteile hausMaterial={hausMaterial} quelle={dorfteile} licht={mitRegionslicht} />}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
   </FesteNetze>
@@ -7695,10 +7705,19 @@ export function RegionsSzene({
   // der Props. Der sichtbare Boden kommt aus den LOD-Kacheln.
   const moor = regionsinhalt?.id === 'fahlmoos'
     && (typeof location === 'undefined' || new URLSearchParams(location.search).get('fahlmoosort') !== '0');
-  const welt = useMemo(() => moor ? mitTorfhuettenGrundrissen(rohWelt) : rohWelt, [rohWelt, moor]);
-  const terrain = useMemo(() => baueTerrain(welt), [welt]);
   const dachdatei = regionsinhalt && LOD2_DATEN[`../../public/world/${regionsinhalt.id}-lod2.json`];
-  const lod2 = dachdatei?.length === welt.gebaeude.length ? dachdatei : undefined;
+  const lod2 = dachdatei?.length === rohWelt.gebaeude.length ? dachdatei : undefined;
+  const welt = useMemo(() => {
+    if(moor) return mitTorfhuettenGrundrissen(rohWelt);
+    if(!DORFHEUTE_AN || !MILBINGERMASSE_AN || !LOD2_AN || regionsinhalt?.id!=='oental') return rohWelt;
+    return mitDorfumrissen(rohWelt,lod2,g=>{
+      const ring=g.punkte.map(p=>nachMetern(p,rohWelt.bbox));
+      return (MILBINGERHOF_AN && imPolygon([PUTZHAUS.x,PUTZHAUS.z],ring))
+        || (WIRTSHOF_AN && imPolygon([WIRTSHAUS.x,WIRTSHAUS.z],ring))
+        || !!(WESTVERFALL_AN && regionsinhalt.hausnutzung?.some(n=>imPolygon(n.ort,g.punkte)));
+    });
+  }, [rohWelt, moor, lod2, regionsinhalt]);
+  const terrain = useMemo(() => baueTerrain(welt), [welt]);
 
   // Höhenfeld mit Mikrorelief — die gemeinsame Wahrheit für Boden, Props und Spawn.
   const nahhoehen = MILBINGERMASSE_AN ? regionsinhalt?.nahhoehen : undefined;
@@ -7999,8 +8018,14 @@ export function RegionsSzene({
       const [x, z] = nachMetern(o.ort, welt.bbox);
       const i = welt.gebaeude.findIndex(g => imPolygon(o.ort, g.punkte));
       const g = welt.gebaeude[i];
+      const liegtAufHaus = ({x,z}: {x:number; z:number}) => imPolygon([x,z],g.punkte.map(p => nachMetern(p,welt.bbox)));
+      const dorf = DORFHEUTE_AN && !moor && g && !(WIRTSHOF_AN && liegtAufHaus(WIRTSHAUS))
+        && !(MILBINGERHOF_AN && liegtAufHaus(PUTZHAUS));
+      const haus = lod2 ? { ...g, lod2: lod2[i] } : g;
       const tuer = g && nimmOeffnungen(() => baueGebaeude(welt, boden,
-        [lod2 ? { ...g, lod2: lod2[i] } : g], bewohnt, undefined, moor)).tuer;
+        [dorf ? { ...haus, fassade: [...FASSADEN.values()].find(f => f.region === 'oental' && imPolygon(f.ort,g.punkte)) ?? null,
+          hausnutzung: WESTVERFALL_AN ? regionsinhalt?.hausnutzung?.find(n => imPolygon(n.ort,g.punkte)) : undefined } : haus],
+        bewohnt, undefined, moor), !dorf).tuer;
       marken.set(o.id, freieMarke(x, z, (u, v) => hoeheAufFlaeche(feld, u, v), kollision, SPIELER_RADIUS, tuer));
     }
     return marken;

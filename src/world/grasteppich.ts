@@ -38,7 +38,7 @@ import { naechsteKrone, type BaumRaster } from './streukarten.js';
 import { hofwuchs } from './wirtshof.js';
 import { torfboden, torfwuchs } from './torfstadel.js';
 import { WIESE_UNVERAENDERT, WINDRICHTUNG, wuchszug } from './bergwiese.js';
-import { DORFWIESE_AN, DORFWIESEN_RAND_GLSL, HOFNARBE_GLSL, blockanteil, dorfhalm, dorfsaum, dorfwiesenAnteil, dorfwiesenzug, hofflaeche, lagergras } from './dorfwiese.js';
+import { DORFWIESE_AN, DORFWIESEN_RAND_GLSL, HOFNARBE_GLSL, RASENWECHSEL, blockanteil, dorfhalm, dorfsaum, dorfwiesenAnteil, dorfwiesenzug, hofflaeche, lagergras } from './dorfwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
 import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
@@ -352,6 +352,7 @@ centroid varying vec2 vKartenUv;${dorfwiese ? '\ncentroid varying float vDorfwie
   material.onBeforeCompile = (shader) => {
     mitWindfeld(shader);
     Object.assign(shader.uniforms, uniforms, feld.trittweg?.uniforms);
+    if (dorfwiese) shader.uniforms.uRasenwechsel = RASENWECHSEL;
     if (hofkarte) shader.uniforms.uHofkarte = hofkarte;
     if (narbenkontakt) shader.uniforms.uGrasnarbenAlbedo = GRASNARBEN_ALBEDO;
     if (HOF_GRAS_AN) Object.assign(shader.uniforms, {
@@ -392,7 +393,7 @@ ${wildwiese ? WIESENWUCHS_GLSL : ''}
 ${kontakt ? wiesenKontaktGlsl() : ''}
 ${halmfenster ? 'attribute vec3 aFenster;' : 'attribute vec2 aZelle;'}
 uniform float uZeit;
-uniform sampler2D uFeld;
+uniform sampler2D uFeld;${dorfwiese ? '\nuniform sampler2D uRasenwechsel;' : ''}
 uniform sampler2D uTon;
 uniform vec3 uFeldUrsprung;
 uniform vec3 uRaster;

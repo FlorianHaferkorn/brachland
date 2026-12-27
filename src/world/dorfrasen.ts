@@ -79,3 +79,106 @@ export function halmstreifen(stufe:number) {
   punkte.push([0,1,1]);
   return punkte;
 }
+
+/** Rasenstücke außerhalb des abgenommenen Hofs. Die Tore kommen bei der
+ * normalen Kachelarbeit hinzu. Standorte werden nur in ihrem Umkreis gesperrt. */
+type Tuer = import('./hausaufnahme.js').Oeffnung;
+export const RASENRASTER = rasen.rasterM;
+const r = RASENRASTER, halb = r/2, rand = Math.SQRT2*halb;
+const schluessel = (i:number,j:number) => i*65536+j;
+
+export function rasenzugaenge() {
+  const sperren = new Set<number>();
+  let stand = 0;
+  return {
+    get stand() { return stand; },
+    eingang(t:Tuer) {
+      // 1,65 m Antritt wie im Kontaktatlas. Der Puffer schließt auch die
+      // äußersten Stöcke der beiden benachbarten Rasenstücke aus.
+      const vor = 1.65 + rand, seite = t.breite/2 + .35 + rand;
+      const a = Math.hypot(vor,seite);
+      for(let i=Math.floor((t.x-a)/r);i<=(t.x+a)/r;i++)
+        for(let j=Math.floor((t.z-a)/r);j<=(t.z+a)/r;j++) {
+          const x=(i+.5)*r-t.x, z=(j+.5)*r-t.z;
+          const v=x*t.nx+z*t.nz;
+          if(v>=-rand && v<=vor && Math.abs(z*t.nx-x*t.nz)<=seite) sperren.add(schluessel(i,j));
+        }
+      stand=sperren.size;
+    },
+    belegt:(i:number,j:number) => sperren.has(schluessel(i,j)),
+  };
+}
+
+export interface Rasenort extends Krautstandort {
+  wegkante:(x:number,z:number)=>number;
+  tritt?:(x:number,z:number)=>number;
+  sonderhof:(x:number,z:number)=>boolean;
+  zugaenge:ReturnType<typeof rasenzugaenge>;
+}
+
+/** 4 Grundrisse × 4 Drehungen × 2 Spiegelungen. Gleiche Blattreihenfolge
+ * und gleiche mittlere Dichte wie im Hof, ohne eine Karte je Wiese. */
+export function rasenvorlagen() {
+  const w = mulberry(dorf.muster.saat+11);
+  const daten = new Float32Array(32*zahl*8);
+  for(let m=0;m<4;m++) {
+    const form=grundriss(w);
+    for(let d=0;d<8;d++) {
+      const c=[1,0,-1,0][d%4], s=[0,1,0,-1][d%4], spiegel=d<4?1:-1;
+      for(let k=0;k<zahl;k++) {
+        const p=form[k], n=((8*m+d)*zahl+k)*8;
+        daten[n]=r*(c*spiegel*p.x-s*p.z); daten[n+2]=r*(s*spiegel*p.x+c*p.z);
+        daten[n+1]=w(); daten[n+3]=p.wuchs;
+        daten[n+4]=c*spiegel*p.u-s*p.v; daten[n+5]=s*spiegel*p.u+c*p.v;
+        daten[n+6]=p.biegung; daten[n+7]=p.stroh;
+      }
+    }
+  }
+  return daten;
+}
+
+export interface Dorfstueck extends Rasenstueck {
+  i:number; j:number; form:number; zug:number; dichte:number;
+}
+
+/** Nur Siedlung und anschließende Wiesen. Der Hausplanum-Index reicht
+ * durch die Höfe. Am Ortsrand schließt der 16-m-Saum an die Bergwiese an. */
+export function rasenplatz(ort:Rasenort,i:number,j:number,luecke?:()=>void):Dorfstueck | undefined {
+  const x=Math.fround((i+.5)*r), z=Math.fround((j+.5)*r);
+  const biom=ort.biom(x,z);
+  if(biom!=='siedlung' && biom!=='wiese') return;
+  if(((x-mitte[0])/(radienM[0]+rand))**2 + ((z-mitte[1])/(radienM[1]+rand))**2<=1.001 ||
+    ort.sonderhof(x,z) || ort.belegt(x,z)) return;
+  const wand=ort.wandabstand(x,z);
+  if(wand<.15+rand) return;
+  if(biom==='wiese' && wand>16 && ort.biom(x-16,z)!=='siedlung' && ort.biom(x+16,z)!=='siedlung'
+    && ort.biom(x,z-16)!=='siedlung' && ort.biom(x,z+16)!=='siedlung') return;
+  const weg=ort.wegkante(x,z), tritt=ort.tritt?.(x,z) ?? 0;
+  if(weg<=rand || tritt>.24) return;
+  const {hoehe,dichte}=rasenwuchs(x,z);
+  // Dieselbe Untergrenze am Wandfuß. An Weg und Trittfläche vereinzeln
+  // sich erst die Horste, dann laufen die verbliebenen Halme aus.
+  const frei=Math.min(1,(weg-rand)/dorf.muster.wiese.saumbreiteM,1-tritt/.24);
+  const anteil=dichte*dorfsaum(wand,hoehe)*frei*frei*(3-2*frei);
+  if(anteil<.001) {
+    // Wo Tritt und Trockenheit eine echte Lücke lassen, darf kein
+    // einzelner Kartenhorst der bisherigen Schicht zurückbleiben.
+    luecke?.();
+    return;
+  }
+  const h=ort.hoehe;
+  // Tangentialebene aus dem gezeichneten Gelände. Auf Kuppen und an
+  // Geländeknicken die gemeinsame Sohle bis an die tiefste Ecke setzen.
+  const a=h(x-halb,z-halb),b=h(x+halb,z-halb),c=h(x-halb,z+halb),d=h(x+halb,z+halb);
+  const dx=(b+d-a-c)/(2*r), dz=(c+d-a-b)/(2*r);
+  const y=Math.min(h(x,z), (a+d)/2,(b+c)/2,
+    h(x-halb,z)+halb*dx,h(x+halb,z)-halb*dx,h(x,z-halb)+halb*dz,h(x,z+halb)-halb*dz);
+  // Keine Grasnarbe auf nackten Steilabfällen über 45 Grad.
+  if(dx*dx+dz*dz>1) return;
+  let hash=Math.imul(i,374761393)+Math.imul(j,668265263)+dorf.muster.saat;
+  hash=Math.imul(hash^(hash>>>13),1274126177);
+  // Hülle um die halbe Maximalhöhe. Seitliche Auslage einschließlich
+  // Wind, Blattbreite und Spielraum für die zusätzliche Regenlast.
+  const radius=Math.hypot(rand+.24,.13+rand*Math.hypot(dx,dz));
+  return {x,y,z,dx,dz,i,j,radius,form:hash>>>27,zug:hoehe,dichte:anteil};
+}

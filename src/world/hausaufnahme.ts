@@ -35,12 +35,17 @@ export function nimmHausAuf(bau: () => { dispose(): void } | null): Hausmass | n
   return a.hausmass ? { ...a.hausmass, fenster: a.fenster, tuer: a.tuer } : null;
 }
 
-/** Nur Fenster und Tür, für Häuser, deren Dachform der Generator nicht meldet. */
-export function nimmOeffnungen(bau: () => { dispose(): void } | null): Pick<Hausmass, 'fenster' | 'tuer'> {
-  const a: Aufnahme = { fenster: [], altbau: true };
+/** Eigene Altbauten übernehmen das historische Aufmaß, Rastmarken die Tür der aktiven Hülle. */
+export function nimmOeffnungen(bau: () => { dispose(): void } | null, altbau = true): Pick<Hausmass, 'fenster' | 'tuer'> {
+  // Am Stadel können noch mehrere Tennentore nach der Haustür gemeldet
+  // werden. Die Rastmarke bleibt bei der schmalen Fußgängertür.
+  let tuer: Oeffnung | undefined;
+  const a: Aufnahme = { fenster: [], altbau, set tuer(t: Oeffnung | undefined) {
+    if (altbau || !tuer || (t && t.breite < tuer.breite)) tuer=t;
+  } };
   AUFNAHME.laeuft = a;
   try { bau()?.dispose(); } finally { AUFNAHME.laeuft = null; }
-  return { fenster: a.fenster, tuer: a.tuer };
+  return { fenster: a.fenster, tuer };
 }
 
 export function meldeDach(m: Omit<Hausmass, 'fenster' | 'tuer'>): void {

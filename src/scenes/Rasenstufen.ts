@@ -3,7 +3,9 @@
 import * as T from 'three';
 import dorf from '../../content/dorfheute.json';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
-import { halmstreifen, rasenfeld } from '../world/dorfrasen.js';
+import { RASENWECHSEL } from '../world/dorfwiese.js';
+import { mitRegenfilm } from '../world/regenmaterial.js';
+import { EINSTAND, halmstreifen, rasenfeld, rasenplatz, rasenvorlagen, RASENRASTER, type Dorfstueck, type Rasenort } from '../world/dorfrasen.js';
 import { mitWindfeld, WIND_GLSL } from '../world/windfeld.js';
 import { mitKameralaub } from '../world/kameralaub.js';
 
@@ -38,18 +40,22 @@ function streifen(stufe:number) {
   return netz;
 }
 
-function halmlicht(stufe:number, feld:T.DataTexture, zeit:{value:number}) {
-  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  m.customProgramCacheKey=()=>'dorfrasen14-'+stufe;
+function halmlicht(stufe:number, feld:T.DataTexture, zeit:{value:number},dorfweit=false) {
+  const m=dorfweit ? new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0}) :
+    new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  m.customProgramCacheKey=()=>(dorfweit?'dorfrasen17-':'dorfrasen14-')+stufe;
   m.onBeforeCompile=shader=>{
     mitWindfeld(shader);
     shader.uniforms.uZeit=zeit;
     shader.uniforms.uWurzeln={value:feld};
     const kopf='varying float vSpitze;\n';
-    shader.vertexShader=kopf+'uniform float uZeit; uniform highp sampler2D uWurzeln; attribute float blatt;\n'+shader.vertexShader
+    shader.vertexShader=(dorfweit?'attribute vec3 wuchs;\n':'')+kopf+'uniform float uZeit; uniform highp sampler2D uWurzeln; attribute float blatt;\n'+shader.vertexShader
       .replace('#include <color_vertex>',`
         ivec2 adresse = ivec2(int(blatt)*2,int(instanceColor.r));
-        vec4 fuss = texelFetch(uWurzeln,adresse,0);
+        vec4 fuss = texelFetch(uWurzeln,adresse,0);${dorfweit ? `
+        if (fuss.y >= wuchs.y) { gl_Position = vec4(2.,2.,2.,1.); return; }
+        fuss.y = dot(fuss.xz,instanceColor.gb) - ${EINSTAND};
+        fuss.w = mix(${dorf.muster.wiese.kurzhalmM.join(',')},clamp(wuchs.x+fuss.w,0.,1.)) + ${EINSTAND};` : ''}
         vec3 wurzel = instanceMatrix[3].xyz + fuss.xyz;
         float abstand = distance(wurzel,cameraPosition);
         // Durchgehende Halme erreichen in der Folgestufe erst volle Höhe.
@@ -58,7 +64,9 @@ function halmlicht(stufe:number, feld:T.DataTexture, zeit:{value:number}) {
         ${stufe<2 ? `if (blatt < ${halme[stufe+1]}.0) anteil = 1. - smoothstep(${grenzen(stufe,'ende')},abstand);` : ''}
         ${stufe ? `anteil *= smoothstep(${grenzen(stufe-1,'anfang')},abstand);` : ''}
         if (fuss.w <= 0. || anteil <= 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
-        vec4 trieb = texelFetch(uWurzeln,adresse+ivec2(1,0),0);
+        vec4 trieb = texelFetch(uWurzeln,adresse+ivec2(1,0),0);${dorfweit ? `
+        trieb.z *= fuss.w - ${EINSTAND};
+        anteil *= wuchs.z;` : ''}
         vSpitze = position.y;
         vColor = vec4(color * vec3(1.+.4*trieb.w,1.-.09*trieb.w,1.+.08*trieb.w),1.);
       `)
@@ -73,7 +81,11 @@ function halmlicht(stufe:number, feld:T.DataTexture, zeit:{value:number}) {
         float boe = ${PHYSIK_AKTIV ? 'windlast(wurzel.xz)' : '.5+.5*sin(dot(wurzel.xz,'+WIND_GLSL+')*.34-uZeit*1.4)'};
         vec2 wind = ${WIND_GLSL} * (.352 * boe * h*h);
         versatz += wind;
-        vec3 transformed = fuss.xyz + vec3(versatz.x,h+dot(quer,hang),versatz.y);
+        vec3 transformed = fuss.xyz + vec3(versatz.x,h+dot(quer,hang),versatz.y);${dorfweit ? `
+        // Anschlüsse der vorhandenen Regenlast am bewegten Blatt.
+        vec2 ort = wurzel.xz;
+        float breite = 1., y = position.y, hoehe = fuss.w * anteil;
+        vec2 biege = (versatz-quer) / max(.0001,hoehe);` : ''}
       `);
     shader.fragmentShader=kopf+shader.fragmentShader
       .replace('#include <normal_fragment_maps>','normal *= faceDirection;')
@@ -84,7 +96,7 @@ function halmlicht(stufe:number, feld:T.DataTexture, zeit:{value:number}) {
         #endif`);
   };
   mitKameralaub(m);
-  return m;
+  return dorfweit ? mitRegenfilm(m,'gras') : m;
 }
 
 export function baueRasen({stuecke,daten}:ReturnType<typeof rasenfeld>,zeit:{value:number}) {
@@ -139,6 +151,130 @@ export function baueRasen({stuecke,daten}:ReturnType<typeof rasenfeld>,zeit:{val
     }
   },entsorge() {
     feld.dispose();
+    for(const {n} of stufen) { n.geometry.dispose(); n.material.dispose(); n.dispose(); }
+  }};
+}
+
+/** Eine 8 × 8 Stücke große Gruppe ist knapp 3 m breit. Die Kamera
+ * bekommt zuerst die nächsten Gruppen. Nur neue Gruppen beproben
+ * Gelände und Wege, auch nach einem Wechsel der Blickrichtung. */
+export function baueDorfrasen(ort:Rasenort,zeit:{value:number}) {
+  const gruppe=new T.Group();
+  const feld=new T.DataTexture(rasenvorlagen(),2*halme[0],32,T.RGBAFormat,T.FloatType);
+  feld.needsUpdate=true;
+  const belegt=new Uint8Array(256*256);
+  const wechsel=new T.DataTexture(belegt,256,256,T.RedFormat);
+  const stufen=halme.map((_,i)=>{
+    const bis=wechselM[i][1], ab=i?wechselM[i-1][0]:0;
+    // Volle Kreisscheibe einschließlich Rand, auch bei Blick senkrecht nach unten.
+    const platz=Math.ceil(Math.PI*((bis+1)/RASENRASTER)**2);
+    const netz=streifen(i);
+    const wuchs=new T.InstancedBufferAttribute(new Float32Array(platz*3),3).setUsage(T.DynamicDrawUsage);
+    netz.setAttribute('wuchs',wuchs);
+    const n=new T.InstancedMesh(netz,halmlicht(i,feld,zeit,true),platz);
+    n.name=['DorfrasenNah','DorfrasenMittel','DorfrasenFern'][i];
+    n.castShadow=false; n.receiveShadow=true; n.frustumCulled=false;
+    n.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    n.instanceColor=new T.InstancedBufferAttribute(new Float32Array(platz*3),3).setUsage(T.DynamicDrawUsage);
+    n.count=0;
+    gruppe.add(n);
+    return {n,wuchs,ab:Math.max(0,ab-.38)**2,bis:(bis+.38)**2};
+  });
+
+  const breite=8*RASENRASTER, weit=wechselM[2][1], ring=Math.ceil((weit+1)/breite);
+  const reihenfolge:{i:number;j:number;r2:number}[]=[];
+  for(let i=-ring;i<=ring;i++) for(let j=-ring;j<=ring;j++)
+    if(i*i+j*j <= (weit/breite+1.6)**2) reihenfolge.push({i,j,r2:i*i+j*j});
+  reihenfolge.sort((a,b)=>a.r2-b.r2);
+  const pv=new T.Matrix4(), zuletzt=new T.Matrix4(), sicht=new T.Frustum(), kugel=new T.Sphere();
+  type Kachel={i:number;j:number;stuecke:Dorfstueck[];luecken:number[];huelle:T.Sphere;anteil:number};
+  const kacheln=new Map<number,Kachel>();
+  const schluessel=(i:number,j:number)=>i*65536+j;
+  const zeile=(i:number,j:number)=>(i&255)+256*(j&255);
+  function baue(i:number,j:number) {
+    const stuecke:Dorfstueck[]=[],luecken:number[]=[];
+    const huelle=new T.Sphere();
+    let ortsnummer=0;
+    const luecke=()=>luecken.push(ortsnummer);
+    for(let a=8*i;a<8*i+8;a++) for(let b=8*j;b<8*j+8;b++) {
+      ortsnummer=zeile(a,b);
+      const p=rasenplatz(ort,a,b,luecke);
+      if(!p) continue;
+      stuecke.push(p);
+      huelle.expandByPoint(kugel.center.set(p.x,p.y+.12,p.z));
+    }
+    huelle.radius+=.7;
+    kacheln.set(schluessel(i,j),{i,j,stuecke,luecken,huelle,anteil:0});
+  }
+  let x=Infinity,z=Infinity,stand=-1,naechste=0;
+  return {gruppe,sichte(kamera:T.Camera) {
+    RASENWECHSEL.value=wechsel;
+    const k=kamera.position;
+    let neu=false;
+    if(Math.floor(k.x/breite)!==x || Math.floor(k.z/breite)!==z) {
+      x=Math.floor(k.x/breite); z=Math.floor(k.z/breite);
+      naechste=0;
+      for(const [id,q] of kacheln) if((q.i-x)**2+(q.j-z)**2>(weit/breite+1.6)**2) {
+        for(const p of q.stuecke) belegt[zeile(p.i,p.j)]=0;
+        for(const n of q.luecken) belegt[n]=0;
+        kacheln.delete(id); neu=true;
+      }
+    }
+    // Setzung: höchstens vier Gruppen je Bild, nach der ersten Gruppe
+    // auf die Frist prüfen. Nur die neuen Streifen nachführen.
+    if(naechste<reihenfolge.length) {
+      const ende=performance.now()+.75;
+      let rest=4;
+      while(naechste<reihenfolge.length) {
+        const d=reihenfolge[naechste++], i=x+d.i,j=z+d.j;
+        if(kacheln.has(schluessel(i,j))) continue;
+        baue(i,j);
+        if(!--rest || performance.now()>=ende) break;
+      }
+    }
+    for(const q of kacheln.values()) if(q.anteil<1) {
+      q.anteil=Math.min(1,q.anteil+1/12);
+      const wert=Math.round(q.anteil*255);
+      for(const p of q.stuecke) belegt[zeile(p.i,p.j)]=wert;
+      for(const n of q.luecken) belegt[n]=wert;
+      if(q.stuecke.length || q.luecken.length) neu=true;
+    }
+    if(neu) wechsel.needsUpdate=true;
+    pv.multiplyMatrices(kamera.projectionMatrix,kamera.matrixWorldInverse);
+    if(!neu && zuletzt.equals(pv) && stand===ort.zugaenge.stand) return;
+    stand=ort.zugaenge.stand;
+    zuletzt.copy(pv);
+    sicht.setFromProjectionMatrix(pv);
+    for(const {n} of stufen) n.count=0;
+    for(const q of kacheln.values()) {
+      if(!q.stuecke.length || !sicht.intersectsSphere(q.huelle)) continue;
+      for(const p of q.stuecke) {
+        kugel.center.set(p.x,p.y+.12,p.z);
+        kugel.radius=p.radius;
+        if(!sicht.intersectsSphere(kugel) || ort.zugaenge.belegt(p.i,p.j)) continue;
+        const d=(k.x-p.x)**2+(k.y-p.y)**2+(k.z-p.z)**2;
+        for(const {n,ab,bis,wuchs} of stufen) {
+          if(d<ab || d>bis) continue;
+          // Alle Matrizen sind schon Einheitsmatrizen. Nur den Ortsvektor
+          // schreiben, auch wenn am Hang sehr viele Stücke im Bild stehen.
+          const j=n.count++, start=16*j+12, m=n.instanceMatrix.array;
+          m[start]=p.x; m[start+1]=p.y; m[start+2]=p.z;
+          n.instanceColor!.setXYZ(j,p.form,p.dx,p.dz);
+          wuchs.setXYZ(j,p.zug,p.dichte,q.anteil);
+        }
+      }
+    }
+    for(const {n,wuchs} of stufen) {
+      n.visible=n.count>0;
+      if(n.visible) for(const p of [n.instanceMatrix,n.instanceColor!,wuchs]) {
+        p.clearUpdateRanges();
+        p.addUpdateRange(0,n.count*p.itemSize);
+        p.needsUpdate=true;
+      }
+    }
+  },entsorge() {
+    if(RASENWECHSEL.value===wechsel) RASENWECHSEL.value=null;
+    wechsel.dispose(); feld.dispose(); kacheln.clear();
     for(const {n} of stufen) { n.geometry.dispose(); n.material.dispose(); n.dispose(); }
   }};
 }

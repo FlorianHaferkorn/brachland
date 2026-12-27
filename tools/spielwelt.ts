@@ -53,14 +53,23 @@ export async function ladeSpielwelt(id: string, schalter = '') {
   const { istMilbingerRegion } = await import('../src/world/milbingersubstanz.js');
   const { baueFeldwegrelief } = await import('../src/world/feldwegrelief.js');
   const { zerlegeBaender } = await import('../src/world/baender.js');
-  const { HOFBAU_AN, MILBINGERMASSE_AN, STRASSENVERFALL_AN, WELTLOOK_AN, WESTVERFALL_AN } = await import('../src/world/echt.js');
+  const { HOFBAU_AN, LOD2_AN, MILBINGERMASSE_AN, MILBINGERHOF_AN, STRASSENVERFALL_AN, WELTLOOK_AN, WESTVERFALL_AN } = await import('../src/world/echt.js');
   if (!WELTLOOK_AN) throw Error('Weltstandard ist aus: Ein Weltmodul war vor ladeSpielwelt geladen');
 
   const region = REGIONEN.get(id);
   if (!region) throw Error('Unbekannte Region ' + id);
   const moor = id === 'fahlmoos', talwege = id === 'oental';
   const roh = entpackeWelt(JSON.parse(readFileSync(`public/world/${id}.json`, 'utf8')).welt);
-  const welt = moor ? mitTorfhuettenGrundrissen(roh) : roh;
+  const {mitDorfumrissen,DORFHEUTE_AN}=await import('../src/world/dorfheute.js');
+  let daecher: (Haus['lod2'] | null)[] | undefined;
+  try { daecher = JSON.parse(readFileSync(`public/world/${id}-lod2.json`, 'utf8')); } catch { /* Region ohne Dachmaße */ }
+  if (daecher?.length !== roh.gebaeude.length) daecher = undefined;
+  let welt = moor ? mitTorfhuettenGrundrissen(roh) : roh;
+  if (talwege && DORFHEUTE_AN && MILBINGERMASSE_AN && LOD2_AN) {
+    const {PUTZHAUS}=await import('../src/world/hofzufahrt.js');
+    welt=mitDorfumrissen(roh,daecher,g=>(MILBINGERHOF_AN && imPolygon([PUTZHAUS.x,PUTZHAUS.z],
+      g.punkte.map(p=>nachMetern(p,roh.bbox)))) || !!(WESTVERFALL_AN && region.hausnutzung?.some(n=>imPolygon(n.ort,g.punkte))));
+  }
   const rohfeld = baueHoehenfeld(welt, undefined, undefined, MILBINGERMASSE_AN ? region.nahhoehen : undefined);
   const terrassen = mitHofterrassen(rohfeld, HOFBAU_AN ? hofbauLagen(id, welt, aufsatzboden(rohfeld)) : []);
   const klause = talwege ? lageDerKlause(welt.bbox, rohfeld) : undefined;
@@ -77,9 +86,6 @@ export async function ladeSpielwelt(id: string, schalter = '') {
   const bewohnt = [...ORTE.values()].filter(o => o.region === id && (o.art === 'bewohner' || o.art === 'zuflucht'))
     .map(o => nachMetern(o.ort, welt.bbox));
 
-  let daecher: (Haus['lod2'] | null)[] | undefined;
-  try { daecher = JSON.parse(readFileSync(`public/world/${id}-lod2.json`, 'utf8')); } catch { /* Region ohne Dachmaße */ }
-  if (daecher?.length !== welt.gebaeude.length) daecher = undefined;
   const fassaden = [...FASSADEN.values()].filter(f => f.region === 'oental');
   const nutzungen = WESTVERFALL_AN ? region.hausnutzung : undefined;
   const ersetzt = HOFBAU_AN ? ersetzteGebaeude(id) : new Set<number>();

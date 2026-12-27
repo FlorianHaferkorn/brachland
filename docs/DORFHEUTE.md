@@ -2,7 +2,74 @@
 last-reviewed: 2026-12-27
 shelf-life-days: 90
 ---
-# D1621–D1635 · Werkstatthof und Wohnblock
+# D1621–D1635 · Werkstatthof, Wohnblock und Dorf
+
+## Spielrunde 17 · Putz, Öffnungen und Rasen im Dorf
+
+27.12.2026, Œntal. `dorfheute=1` bleibt freiwillig. Wetter, Regen und Wildbach behalten ihre Vorgaben. Maßstab für die Übertragung ist der von Flo abgenommene Stand der Runde 16. Die älteren Abschnitte dokumentieren frühere Versuche und Messvorgaben.
+
+### Nachstellung der Leitung am Spielbild
+
+27.12.2026. Die abgegebene Fassung ließ im Browser alle Generatorhäuser verschwinden: `KALK_PARS` endete ohne Zeilenumbruch vor `#define STANDARD`, der Shader übersetzte nicht. `tests/dorfkalk.test.ts` hält den Umbruch jetzt fest. Danach drei Korrekturen in `src/scenes/Dorfputz.ts` und `src/scenes/RegionsSzene.tsx`:
+
+- **Wandton:** Hausfarbe, Hallenton und Scanfarbe multiplizierten sich zu Orange. Der Scan gibt nur noch Zeichnung, die Hausfarbe ist auf die Hälfte ihrer Sättigung zurückgenommen.
+- **Muster:** Ab 5 m tritt die Zeichnung zurück, bei 22 m bleiben 28 %. Große Wände zeigten sonst die gereihte Kachel.
+- **Rasen:** Gehwege und befestigte Zufahrten sind über die vorhandene Straßenmaske ausgespart. Vorher standen Horste mitten im Belag.
+
+**Tempo** (M1, 1536 × 864, trocken, 27.12.2026; Mitte / p95): Werkstatthof ohne Dorf 10,8 / 12,3 ms, mit Dorf 15,1–15,2 / 16,3–17,5 ms. Straße bei 506/508 ohne Dorf 15,9 / 17,4–30,6 ms, mit Dorf 18,0–18,8 / 35,4–36,4 ms. Dort reißt das Ziel p95 < 20 ms; einzelne Ausreißer gibt es schon ohne Dorf. Einzeln abgeschaltet sparen `gras` und `putzpom` je rund 1,5 ms, `ranken` 0,6 ms; `dach` und `kleinteile` sind dort nicht gemessen.
+
+Dorfbilder ab jetzt mit `&wetter=0`, da `zeit=.4` bei eingeschaltetem Wetter Landregen zeigt.
+
+### Sechs Stellen für die Spielprüfung
+
+Jeweils neu laden, bei gleicher Kamera und nach gleicher Ladezeit mit Runde 16 vergleichen. WASD bewegt die Figur, Q/E dreht den Blick, T/G ändert die Blickhöhe. F3 zeigt die Messwerte. Für den Vergleich ohne Dorf den Parameter `dorfheute=1` entfernen.
+
+| Adresse | Was hier zu prüfen ist |
+|---|---|
+| [ort-1 · Eingang 1057](http://127.0.0.1:4200/?region=oental&absetzen=1486,-702,60&zeit=.4&wetter=0&dorfheute=1) | Putz rechts der Tür, Sockel, Laibung und Brüstung. Die Grundrisskollision verschiebt den angegebenen Start um knapp 10 cm. |
+| [ort-2 · Häuser 506 und 508](http://127.0.0.1:4200/?region=oental&absetzen=1346.55,420.43,-65.6&zeit=.4&wetter=0&dorfheute=1) | Links die belichteten Blätter am Holzgiebel, rechts die Öffnungen im Putz. Den Übergang von Gras zu Erde queren. |
+| [ort-3 · Hanghaus 1871](http://127.0.0.1:4200/?region=oental&absetzen=362,-485,-71&zeit=.4&wetter=0&dorfheute=1) | Große Wand seitlich ansehen, Höhenversatz am Sockel und am Antritt prüfen. |
+| [Straße vor Block 1709](http://127.0.0.1:4200/?region=oental&absetzen=688,-680,9.1&zeit=.4&wetter=0&dorfheute=1) | Vom Fahrbahnrand zum hohen Saum gehen und zurückblicken. Für den Bildvergleich mit nah-block zusätzlich `&kamera=688,60.8,-680,684,61.5,-705`. |
+| [Brandwand 114](http://127.0.0.1:4200/?region=oental&absetzen=1888.79,1049.05,88.46&zeit=.4&wetter=0&dorfheute=1) | Von der freien Tür zur gemeinsamen Wand gehen. Beim Zurückweichen über 10 und 23 m auf wandernde Bruchkanten achten. |
+| [Stadel 820](http://127.0.0.1:4200/?region=oental&absetzen=795.14,108.80,-113.47&zeit=.4&wetter=0&dorfheute=1) | Die Rastmarke gehört zur Fußgängertür. Die zwei Tennentore und den Boden vor allen drei Öffnungen prüfen. |
+
+Für die unveränderte Referenz [ort-0 · Werkstatthof](http://127.0.0.1:4200/?region=oental&absetzen=696.3,-656.8,0&zeit=.4&dorfheute=1) die bisherige Kamera beibehalten. Die Leitung prüft Bildpaare bei 1536 × 1024, Übergänge in Bewegung und das M1-Budget an ort-0 bis ort-3. Ziel bei 1536 × 864 sind im Mittel höchstens 17,0 ms, p95 unter 20 ms, höchstens 3,4 Mio. Dreiecke und 480 Zeichenaufrufe. Hier liegen ausschließlich Daten- und Geometrieprüfungen in Node vor.
+
+### Aufbau und Annahmen
+
+- **Kalk und Verfall.** Der alte Farbpass überdeckte den Putzscan und setzte die Normale auf die glatte Wand zurück. Die generierten Wandfelder lesen nun dieselben zwei Kalkscans mit ihren Normalen wie die Halle. Die Farbe variiert nach Hauslage zwischen Warmgrau und Sand. Das vorhandene Aufmaß hat Vorrang. Die alte Schuppenschicht entfällt auf diesen Flächen. Spritzwasser folgt der Geländehöhe, Algen bleiben auf den untersten 15 cm des Sockels. Bei alten Höfen endet der 34 cm hohe Sockel unter dem verputzten Wohnteil. Holz und Stallmauerwerk behalten ihre Schichten.
+- **Schäden.** Ein Wasserlauf zieht vom Leck nach unten. Stellen unter Fensterbänken, an Sturzecken, Traufe und Wandfuß sind Kandidaten für abgelösten Putz. Ein Setzriss beginnt an einer Öffnungsecke und endet vor dem nächsten Durchbruch. Die Ursachen sind gestalterische Annahmen gemäß [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md). Eine Feuchte- oder Tragwerksrechnung findet hier nicht statt. Die [Dorfwerte](../content/dorfheute.json) begrenzen je Wand die Zahl der Schollen auf 1, 2 oder 4. In der alten Verfallsstufe 2 haben 19 % der Saatwerte Anspruch auf die höchste Dichte. Im Bestand sind es 269 von 2.007 Hauptkörpern mit der neuen Regel. Selbst mit allen 137 Ruinen zusätzlich ergibt das höchstens 20,3 %. Die vier Zustandszahlen für die Hauptkörper bleiben gegenüber Runde 16 bei 203, 411, 1.268 und 137. Ohne Dorfmodus sind es 25, 766, 1.081 und 147.
+- **Nah und fern.** Acht gemeinsame Konturen mit je 32 Radien. Die Hauskachel trägt Mittelpunkt und Maßstab in den Wandkoordinaten. Ein gemeinsames Netz für maximal 192 Stellen bildet den bis 6 mm tiefen Abtrag mit Boden und Seitenflächen. Die Tiefe geht zwischen 10 und 23 m auf null zurück. Die Fernzeichnung berechnet Farbe und Normale mit denselben Radien im Hausmaterial. Es gibt keine eigene Textur oder zusätzliche Fernzeichnung je Haus. Bei Überlauf verkürzt sich die Schnittweite, damit die Wand geschlossen bleibt. Abgewandte Flächen entfallen mit 1 m Kameravorrat. Das bestehende gestaffelte Kachelbudget gilt weiter. Block 1709 behält seine eigenständige Mittelfassung mit bereits geschnittener Blockhaut und eigenen Ranken.
+- **Öffnungen.** Setzungen nach Auftrag sind 1,10 × 1,35 m mit 0,90 m Brüstung, 0,18 m Laibung und Fensterbank. Haustüren sind 1,00 × 2,10 m groß. Bei 41 von 1.690 angepassten Türen begrenzen niedrige Traufen die lichte Höhe auf 2,02 bis unter 2,10 m. Mindestens 16 cm für den Sturz sind eine konstruktive Setzung. Fensterachsen, Balkonwangen, Läden, Innenrücksprünge, Einstiege, Ranken und die Standortabfrage verwenden das geänderte Aufmaß. Der Test zählt 36.056 Regelfenster. Eigene Profilmaße und Tore bleiben vorrangig. Am Holzhaus 506 betrifft der sichtbare Eingriff den Bewuchs. Die separat gebauten Orte Wirtshaus, Milbinger Hof, Putzhaus und Torfstadel behalten ihre Baupfade.
+- **Zugang.** 169 Türen wechseln von einer blockierten Wand auf eine freie. Bei neun weiteren Antritten genügt die Übereinstimmung der Kollision mit den gezeichneten LoD2-Teilkörpern. Die einfacheren OSM-Umrisse bleiben für die Ortszuordnung erhalten. Die Bäume werden vor den Häusern gesetzt. Deshalb hält die Aussaat auch mögliche Eingänge in der Mitte geeigneter Wandabschnitte frei. Im Vergleichslauf entfallen 97 von 70.556 Bäumen. Der Objektbestand im 25-m-Kreis um die Hofmitte ist bytegleich. Die Prüfung umfasst die Schulterpositionen 0,42, 0,72 und 1,02 m vor der Tür, mit Bäumen und Straßenresten aus der Ortsprobe. Geschlossene Häuser bleiben massiv.
+- **Bewuchs.** Die flächige Efeuauflage am Holz entfällt. Ranken nutzen den vorhandenen Wuchs entlang der freien Wand, die gewölbte Blattform der Halle und 30 % rückseitigen Himmelslichtanteil als Setzung. Die Hofbirke behält ihre eigene Geometrie. Die Sichtprüfung fasst Blätter und Triebe in Gruppen zu 16 zusammen.
+- **Rasen.** Als Dorfbereich gelten Siedlungsflächen und angrenzende Wiesen bis 16 m. Die abgenommenen Werte bleiben bei 800, 267 und 67 Halmen je m² sowie 6 bis 24 cm Höhe. Drei wandernde Instanzpuffer nutzen 37-cm-Stücke, Wind, Regenlast und die bestehende Freistellung der Kamerasicht. Die alte Graskarte weicht erst beim Aufbau des jeweiligen Stücks. Maximal vier Gruppen zu 8 × 8 Stücken je Bild, Fristprüfung nach jeder Gruppe bei 0,75 ms und Einblendung über zwölf Bilder sind Setzungen. Die Standebene folgt neun Geländepunkten mit 3 mm Einstand. Die Stichprobe prüft maximal 1 cm Luft an den Fußkanten. Weg, Trittspur, Bach und der 1,65 m tiefe Antritt bleiben frei.
+
+| Standort der Geländeprobe | Halme nah | mittel | fern |
+|---|---:|---:|---:|
+| Vor 1709 | 73.959 | 24.649 | 6.173 |
+| ort-1 | 46.211 | 15.418 | 3.853 |
+| ort-2 | 74.894 | 24.972 | 6.245 |
+| ort-3 | 41.389 | 13.797 | 3.431 |
+
+Jeweils 729 Rasterzellen auf 99,8001 m² einschließlich gesperrter Flächen. Die Spalten zählen die drei möglichen Detailstufen einzeln, vor der späten Türfreihaltung.
+
+### Geometriekosten
+
+[Alle 2.020 Häuser als CSV](DORFHEUTE_HAEUSER.csv) mit Hausnummer, Dreiecken, beteiligten Netzen und Aufteilung. Vergleich des früheren und aktuellen Generators mit `dorfheute=1`, Haus für Haus mit `blockputz` und der Wegfreihaltung der [Ortsprobe](../tests/dorfmuster.test.ts). Angegeben ist der vollständige Bestand vor Kameraauswahl, Reichweiten und Puffergrenzen, einschließlich aller erzeugbaren Pfannen und aller Nahschnitte. Pro Haus zählen Körper, Feinteile soweit vorhanden und jeder belegte Instanzpuffer einmal. Netze teilen sich viele Häuser. Aus der Summe lässt sich keine Aufrufzahl pro Bild ableiten. Ausgenommen sind Schattenpässe, Gelände, Rasen und die nachgelagerten Szenenschichten.
+
+| Haus | Dreiecke R16 | R17 | Netze R16 | R17 |
+|---|---:|---:|---:|---:|
+| 1057 | 170.137 | 183.142 | 5 | 6 |
+| 506 | 53.793 | 64.643 | 6 | 6 |
+| 508 | 129.252 | 133.959 | 5 | 6 |
+| 1871 | 3.274 | 7.836 | 4 | 5 |
+| 1709 | 51.450 | 47.966 | 10 | 10 |
+| 114 | 143.871 | 147.039 | 5 | 6 |
+| 820 | 280.955 | 281.359 | 5 | 6 |
+| 1684 im Generator | 56.434 | 56.434 | 7 | 7 |
+
+Der reguläre Betrieb ersetzt 1684 durch das Hallenmodell. Dessen Nahstufe einschließlich Schattenhülle hat in beiden Ständen 247.455 Dreiecke in 49 Netzen. [Hallenprobe](../tests/musterhaus.test.ts), [Wiesenprobe](../tests/dorfwiese.test.ts), [Hausbestand](../tests/dorfheute.test.ts) und [Shaderprobe](../tests/hausspar.test.ts) prüfen feste Prüfsummen aus Runde 16 für die Hallenpuffer, den Hofbestand mit Wurzelkarte, die Generatorhalle und die Hauspuffer sowie den Hausshader ohne Schalter. [Öffnungsprobe](../tests/dorfoeffnung.test.ts) und [Kalkprobe](../tests/dorfkalk.test.ts) prüfen unter anderem Laibungstiefen und die gemeinsame Schnittkontur. Die Prüfungen können Bildgleichheit, fließende Übergänge und Bildzeit im Spiel nicht belegen.
 
 ## Spielrunde 15 · Proportionen der Halle 1684
 

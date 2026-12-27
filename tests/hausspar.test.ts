@@ -1,4 +1,5 @@
 /** D305: redundante Hof-Shaderarbeit sparen, ohne Fenster/Verfall oder Gradienten zu verlieren. */
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,8 @@ if (process.argv[2] === 'shaderkind') {
   Object.defineProperty(globalThis, 'document', { value: {}, configurable: true });
   const laden = THREE.TextureLoader.prototype.load;
   THREE.TextureLoader.prototype.load = () => new THREE.Texture();
+  // Die Dorfscans teilen ImageLoader-Quellen mit der Halle.
+  THREE.ImageLoader.prototype.load = () => ({} as HTMLImageElement);
   try {
     const { baueHausMaterial } = await import('../src/world/hausmaterial.js');
     const { HAUS_KOMPAKT_AN, HAUS_SHADER_SPAR_AN } = await import('../src/world/echt.js');
@@ -25,10 +28,15 @@ if (process.argv[2] === 'shaderkind') {
   const basis = '?hofgruen=1&hofhaeuser=1&mips=0&laub=0';
   const capture = (extra: string): Probe => JSON.parse(execFileSync(process.execPath,
     ['--import', 'tsx', fileURLToPath(import.meta.url), 'shaderkind', basis + extra], { encoding: 'utf8' }));
+  const stand=execFileSync(process.execPath,['--import','tsx',fileURLToPath(import.meta.url),
+    'shaderkind','?weltlook=1&mips=0&laub=0&waldwuchs=0']);
+  assert.equal(createHash('sha256').update(stand).digest('hex'),'aa74eb33e2223c8ae8f031788046a1d500bb624d776ea0d88b5d6caa1acafa4b','Hausshader R16 ohne Dorf');
   const alt = capture('&hauskompakt=0'), neu = capture('&hauskompakt=1'), nurIndex = capture('&hauskompakt=1&hausshader=0');
   let anzahl = 0;
   const pruefe = (name: string, gut: boolean) => { assert.ok(gut, name); anzahl++; console.log(`  ✓ ${name}`); };
   const dorf = capture('&bau=1&dorfheute=1&pom=1').fragment;
+  pruefe('Gemeinsame Karte für Schnitt und Zeichnung',dorf.includes('uniform vec4 uBruch[64]') &&
+    dorf.includes('randAbstand=bruchrand') && dorf.includes('mat3(viewMatrix)*kalkNormale') && !alt.fragment.includes('uBruch'));
   const ohnePutz = capture('&bau=1&dorfheute=1&pom=1&dorfmess=putzpom').fragment;
   pruefe('Dorfhäuser mit 8 m Reichweite', dorf.includes('1.-smoothstep(5.,8.,length(vViewPosition))')
     && dorf.includes('&& dorfGewicht > 0.') && !alt.fragment.includes('dorfGewicht'));

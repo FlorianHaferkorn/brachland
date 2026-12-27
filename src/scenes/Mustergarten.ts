@@ -285,7 +285,7 @@ function saum(b:Musterbau,wurf:()=>number,laub:T.MeshStandardMaterial[]) {
 
 /** Rundliche Spreite mit angedeuteten Seitenlappen. Das erste Dreieck
  * verbindet den Blattstiel mit der gewölbten Basis am Mittelnerv. */
-function efeu() {
+export function efeu() {
   const pos:number[]=[0,.47,.23,-.025,0,0,.025,0,0],ton:number[]=[1.24,1.22,.96,.53,.48,.31,.53,.48,.31];
   const index:number[]=[1,2,3];
   const rand=[[0,.18],[-.26,.105],[-.45,.21],[-.49,.42],[-.35,.72],

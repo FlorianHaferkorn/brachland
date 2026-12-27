@@ -438,6 +438,12 @@ export const Dorfheute = z.object({
   pfanne: z.object({ breiteM: massDorf.min(.2), schrittM: massDorf.min(.25), uebergriffM: massDorf.max(.10) }).strict(),
   materiallager: z.object({ zugangAbM: massDorf, einzugM: massDorf, abstandM: massDorf }).strict(),
   wohnblock: z.object({ flaecheAbM2: massDorf, abstandAbM: massDorf, wandAbM: massDorf }).strict(),
+  wohnhaus: z.object({
+    fensterBreiteM: massDorf.max(1.5), fensterHoeheM: massDorf.max(1.6), bankM: massDorf.min(.85).max(.95),
+    tuerBreiteM: massDorf.min(.95).max(1.1), tuerHoeheM: massDorf.min(2).max(2.2), laibungM: massDorf.min(.15).max(.20),
+  }).strict(),
+  kalk: z.object({ warmgrau: Hex, sand: Hex, stark: anteilDorf.max(.25),
+    stellen: z.tuple([massDorf.int(),massDorf.int(),massDorf.int()]) }).strict(),
   werkstatt: z.object({ breiteAbM: massDorf, tiefeAbM: massDorf, laibungM: massDorf.min(.20).max(.30) }).strict(),
   brennholz: anteilDorf,
   randAbM: massDorf, aufgabeAmRand: anteilDorf, verlassen: anteilDorf, dachbruch: anteilDorf,

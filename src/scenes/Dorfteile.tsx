@@ -1,6 +1,9 @@
 /** D1621. Die Hauskachel liefert ganze Baugruppen, gezeichnet in Instanzpuffern. */
 import dorf from '../../content/dorfheute.json';
 import { dorfmessAus } from '../world/dorfheute.js';
+import { schnitte } from './Dorfputz.js';
+import { blattlicht } from './Dorflaub.js';
+import { efeu } from './Mustergarten.js';
 import { baueBlockhaut } from './Dorfblock.js';
 import { TERRAIN_SICHT } from './sichtweiten.js';
 import { blendeFerne, hofauswahl, pfannensatz } from './Dorfpfannen.js';
@@ -30,6 +33,10 @@ function puffersatz(licht: (m: THREE.MeshStandardMaterial) => THREE.MeshStandard
   blatt.setAttribute('position', new THREE.Float32BufferAttribute([0,-.5,0, .5,-.14,0, 0,.5,0, -.5,-.14,0], 3));
   blatt.setIndex([0,1,2, 0,2,3]);
   blatt.computeVertexNormals();
+  // Eigener Blattpuffer für die Dorfwände. Die Hofbirke behält ihre Spreite.
+  const ranke=netz(efeu().translate(0,-.5,0),16000,true);
+  ranke.material=blattlicht(farbe(THREE.DoubleSide));
+  ranke.material.vertexColors=true;
   // Rotationskörper mit Boden, drei Sicken, umgelegtem Rand und
   // freier Mündung. Radien und Höhen relativ zu Durchmesser und Höhe.
   const fass = new THREE.LatheGeometry([
@@ -43,6 +50,7 @@ function puffersatz(licht: (m: THREE.MeshStandardMaterial) => THREE.MeshStandard
     quader: netz(new THREE.BoxGeometry(), 3200),
     rohr: netz(new THREE.CylinderGeometry(.5,.5,1,6), 5200),
     kugel: netz(new THREE.IcosahedronGeometry(.5), 600),
+    ranke,
   };
 }
 
@@ -52,6 +60,9 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
   const s = { block:new THREE.Group(), ansicht:undefined as ReturnType<typeof baueBlockhaut>|undefined,
     alle: [...teile,pfannen.netz], matrix: new THREE.Matrix4(), farbe: new THREE.Color(),
     stand: -1, wandstand: -1, ort: new THREE.Vector3(Infinity,0,0), zeit: -Infinity };
+  // Auch außerhalb des Hofs die Massenpuffer für Triebe und Blätter
+  // blockweise prüfen. Kästen, Kugeln und Fässer behalten ihre Auswahl.
+  const ranken=[netze.ranke,netze.blatt,netze.rohr].map(n=>hofauswahl(n,82));
   let zuletzt:Dorfgruppe[]|undefined, hof=false, auswahl:ReturnType<typeof hofauswahl>[]|undefined;
   function freigeben() {
     s.ansicht?.freigeben();
@@ -63,9 +74,10 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
     for (const m of new Set(s.alle.map(n=>n.material as THREE.Material))) m.dispose();
   }
   function sichte(camera: THREE.Camera) {
-    // Der Pfannensatz aktualisiert die Kameramatrix einmal für alle sechs Netze.
+    // Der Pfannensatz aktualisiert die Kameramatrix einmal für alle Netze.
+    if(!hof) camera.updateMatrixWorld();
     pfannen.sichte(camera);
-    if(hof && auswahl) for(const sicht of auswahl) sicht.sichte(camera);
+    for(const sicht of (hof && auswahl ? auswahl : ranken)) sicht.sichte(camera);
   }
   function aktualisiere(q: Quelle['current'], camera: THREE.Camera, zeit:number) {
     // Neue Wandfelder sofort mit dem Rohbau zeigen. Die übrigen
@@ -116,16 +128,17 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
     if(gleich && imHof) return sichte(camera);
     zuletzt=nah;
     hof=imHof;
-    // Nur die fünf Zubehörpuffer. Der Block und die separat ausgewählten
+    // Nur die Zubehörpuffer. Der Block und die separat ausgewählten
     // Pfannen bleiben auch beim Gegenlauf in derselben Sichtauswahl.
     if(ohneKleinteile && imHof) return sichte(camera);
     for (const n of teile) n.count=0;
     const bedarf: Record<Form, number> = { quader: 0, rohr: 0, fass: 0, blatt: 0, kugel: 0 };
-    if(!ohneKleinteile) for (const { teile } of nah) {
+    if(!ohneKleinteile) for (const { teile,ranklaub } of nah) {
+      const puffer=(form:Form)=>ranklaub && form==='blatt' ? netze.ranke : netze[form];
       bedarf.quader = bedarf.fass = bedarf.rohr = bedarf.blatt = bedarf.kugel = 0;
-      if (teile.some(({ form }) => ++bedarf[form] + netze[form].count > netze[form].instanceMatrix.count)) continue;
+      if (teile.some(({ form }) => ++bedarf[form] + puffer(form).count > puffer(form).instanceMatrix.count)) continue;
       for (const { form, ort, x, y, z, farbe } of teile) {
-        const n = netze[form], m = s.matrix;
+        const n = puffer(form), m = s.matrix;
         m.set(x[0],y[0],z[0],ort[0], x[1],y[1],z[1],ort[1], x[2],y[2],z[2],ort[2], 0,0,0,1);
         // Spiegelsymmetrische Grundkörper, aber InstancedMesh braucht positive Determinanten.
         if (m.determinant() < 0) for (let i=0; i<3; i++) m.elements[i] *= -1;
@@ -138,7 +151,9 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
       for(const sicht of auswahl) sicht.merke();
       return sichte(camera);
     }
+    for(const sicht of ranken) sicht.merke();
     for (const n of s.alle) {
+      if(n===netze.ranke || n===netze.blatt || n===netze.rohr) continue;
       n.visible = n.count > 0;
       if (!n.visible) continue;
       for(const puffer of [n.instanceMatrix,n.instanceColor]) if(puffer) {
@@ -148,13 +163,17 @@ export function dorfsatz(licht: Parameters<typeof puffersatz>[0], ohneKleinteile
       }
       n.computeBoundingSphere();
     }
+    sichte(camera);
   }
   return {alle:s.alle,block:s.block,aktualisiere,freigeben};
 }
 
-export function Dorfteile({ quelle, licht }: { quelle: Quelle; licht: Parameters<typeof puffersatz>[0] }) {
+export function Dorfteile({ quelle, licht, hausMaterial }: { quelle: Quelle; hausMaterial:THREE.Material; licht: Parameters<typeof puffersatz>[0] }) {
+  const putz=useMemo(()=>schnitte(hausMaterial),[hausMaterial]);
+  useEffect(()=>()=>putz.freigeben(),[putz]);
+  useFrame(({camera})=>putz.aktualisiere(quelle.current,camera));
   const s = useMemo(() => dorfsatz(licht), [licht]);
   useEffect(() => s.freigeben, [s]);
   useFrame(({ camera, clock }) => s.aktualisiere(quelle.current,camera,clock.elapsedTime));
-  return <><primitive object={s.block}/>{s.alle.map(n => <primitive key={n.uuid} object={n} />)}</>;
+  return <><primitive object={putz.netz}/><primitive object={s.block}/>{s.alle.map(n => <primitive key={n.uuid} object={n} />)}</>;
 }

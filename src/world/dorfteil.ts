@@ -23,11 +23,19 @@ export interface Blockhaut {
 }
 
 /** Eine Auswahlgrenze darf nie einen Stamm von seiner Krone trennen. */
-export interface Dorfgruppe { x: number; z: number; radius?: number; block?: Blockhaut; teile: Dorfteil[]; deckung?: import('./dorfdeckung.js').Deckfeld[] }
+export interface Dorfgruppe {
+  x: number; z: number; radius?: number; block?: Blockhaut;
+  teile: Dorfteil[];
+  deckung?: import('./dorfdeckung.js').Deckfeld[];
+  ranklaub?: boolean;
+  putz?: import('./dorfkalk.js').Putzstelle[];
+}
 export interface Dorfaufnahme {
+  eingang?: (tuer: import('./hausaufnahme.js').Oeffnung) => void;
   gruppen?: Dorfgruppe[];
   blockputz?: boolean;
   /** Für den Datenvergleich, einmal je gezeichnetem Hauptkörper. */
+  kalk?: (stark:boolean) => void;
   zustand?: (stufe: number) => void;
   amWeg?: (x: number, z: number) => boolean;
 }
