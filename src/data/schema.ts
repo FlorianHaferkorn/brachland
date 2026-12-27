@@ -1412,7 +1412,13 @@ export type Werkstattstand = z.infer<typeof Werkstattstand>;
 
 export const Waffenbaukasten = z.object({
   werkstatt: z.object({
-    herkunft: z.string().min(1), erstsatz: z.string().min(1), fundhinweis: z.string().min(1),
+    herkunft: z.string().min(1), erstsatz: z.string().min(1),
+    fundhinweis: z.object({
+      chitinspan: z.string().min(1), federstahl: z.string().min(1), haertling: z.string().min(1),
+    }).strict(),
+    einsatzrat: z.object({
+      leichter: z.string().min(1), schneide: z.string().min(1), spitze: z.string().min(1), hammer: z.string().min(1),
+    }).strict(),
     stufen: z.tuple([Einsatz, Einsatz, Einsatz, Einsatz]).refine(a => a[0].zusatzKg === 0 &&
       a.every((t, i) => !i || t.zusatzKg > a[i - 1].zusatzKg && t.breiteUm < a[i - 1].breiteUm)),
   }).strict(),
@@ -1912,6 +1918,11 @@ export const Geraetewerte = z.object({
     balgHz: positivSI, ausweichenMs: positivSI,
   }).strict(),
   loescher: z.object({ fuellungKg: positivSI, entleerungS: positivSI, tempoAnteil: anteilSI, strahlMs: positivSI }).strict(),
+  schwaden: z.object({
+    scherungProM: positivSI, rauchM2kg: positivSI, nebelM2kg: positivSI,
+    sinkanteil: anteilSI, sinkzeitS: positivSI, bremszeitS: positivSI,
+    nebelS: positivSI, dueseM: positivSI, bodenSaumM: positivSI,
+  }).strict(),
   zaun: z.object({ spannungV: positivSI.min(5000).max(10000), energieJ: positivSI.max(5), periodeS: positivSI.min(1),
     nassAnteil: anteilSI, regenVollMmH: positivSI }).strict(),
   koeder: z.object({ wurfMs: positivSI, aufwaertsMs: positivSI, hoeheM: positivSI, lockradiusM: positivSI,

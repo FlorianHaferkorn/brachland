@@ -16,7 +16,7 @@ import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { useRef, useState, type Ref } from 'react';
 import type { Ort, Auftrag } from '../data/schema.js';
 import { AUSRUESTUNG_AN } from '../spiel/region.js';
-import { arbeiten, baukasten, FAMILIEN, fuehrung, werkstueck, type Umbau } from '../spiel/waffenbau.js';
+import { arbeiten, baukasten, FAMILIEN, werkvergleich, werkstueck, type Umbau } from '../spiel/waffenbau.js';
 import { angebot, bezahlbar, materialangebot, waehleAngebot, type WaffenStufen, WAFFENNAME } from '../spiel/schmiede.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
 import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
@@ -211,45 +211,37 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
 
         <div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ color: NEBENTEXT, fontSize: 11 }}>{pad ? PAD_WAHL : 'Tab / Steuerkreuz wählen · Eingabe / Pad A bestätigen'}</span>
-          <button ref={schliessen} type="button" onClick={onSchliessen} style={AKTION}>{pad ? 'B schließen' : 'Schließen · Esc / Start'}</button>
+          <button ref={schliessen} type="button" onClick={onSchliessen} style={AKTION}>{pad ? 'B schließen' : ort.schmied && onUmbau ? 'Schließen (Esc / Start)' : 'Schließen · Esc / Start'}</button>
         </div>
       </div>
     </div>
   );
 }
 
-type Vergleich = ReturnType<typeof fuehrung>;
-const zahl = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
-
-function Vorschau({ vorher, nachher }: { vorher: Vergleich; nachher: Vergleich }) {
-  const reihe = (name: string, lies: (v: Vergleich) => number | null) => {
-    const wert = (v: Vergleich) => {
-      const n = lies(v);
-      return n === null ? 'stumpf' : zahl.format(n);
-    };
-    const alt = wert(vorher), neu = wert(nachher);
-    return <tr>
-      <th scope="row" style={{ textAlign: 'left', fontWeight: 400 }}>{name}</th>
-      <td>{alt}</td><td style={{ color: alt === neu ? NEBENTEXT : GOLD }}>{neu}</td>
-    </tr>;
-  };
-  return <table style={{ width: '100%', textAlign: 'right', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }}>
-    <thead><tr><th style={{ textAlign: 'left' }}>Erster leichter Schlag</th><th>Vorher</th><th>Nachher</th></tr></thead>
-    <tbody>
-      {reihe('Schaden', v => v.waffe.schlag.schaden)}
-      {reihe('Haltungsschaden', v => v.waffe.schlag.haltungsschaden)}
-      {reihe('Ausdauerbedarf', v => v.waffe.schlag.kosten)}
-      {reihe('Vorlauf (s)', v => v.waffe.schlag.vorlauf)}
-      {reihe('Erholung (s)', v => v.waffe.schlag.erholung)}
-      {reihe('Reichweite (m)', v => v.waffe.schlag.reichweite)}
-      {reihe('Zielhilfe im Vorlauf (rad/s)', v => v.waffe.schlag.nachdrehen)}
-      {reihe('Masse (kg)', v => v.masse)}
-      {reihe('Schwerpunkt ab Hand (m)', v => v.schwerpunkt)}
-      {reihe('Haltemoment (N·m)', v => v.moment)}
-      {reihe('Spitze ab Hand (m)', v => v.spitze)}
-      {reihe('Trägheit (kg·m²)', v => v.traegheit)}
-      {reihe('Kontaktbreite (µm)', v => v.breite)}
-    </tbody>
+function Vorschau({ zeilen }: { zeilen: ReturnType<typeof werkvergleich> }) {
+  const balken = (wert: number, maximum: number, farbe: string) =>
+    <div style={{ background: farbe, width: `${100 * wert / maximum}%`, height: 4 }} />;
+  return <table style={{ width: '100%', textAlign: 'right', fontVariantNumeric: 'tabular-nums', lineHeight: 1.65 }}>
+    <thead><tr style={{ fontSize: 12 }}>
+      <th scope="col" style={{ textAlign: 'left' }}>Erster leichter Schlag</th>
+      <th scope="col" style={{ color: NEBENTEXT }}>Vorher</th>
+      <th aria-hidden="true" style={{ width: '25%' }} />
+      <th scope="col" style={{ color: GOLD }}>Nachher</th>
+    </tr></thead>
+    <tbody>{zeilen.map(({ name, vorher, nachher, einheit }) => {
+      const maximum = Math.max(vorher, nachher);
+      return <tr key={name}>
+        <th scope="row" style={{ textAlign: 'left', fontWeight: 400 }}>{name}</th>
+        <td style={{ color: NEBENTEXT }}>{vorher} {einheit}</td>
+        <td aria-hidden="true" style={{ padding: '0 6px' }}>
+          <div style={{ background: LINIE, display: 'grid', gap: 2 }}>
+            {balken(vorher, maximum, NEBENTEXT)}
+            {balken(nachher, maximum, GOLD)}
+          </div>
+        </td>
+        <td style={{ color: GOLD }}>{nachher} {einheit}</td>
+      </tr>;
+    })}</tbody>
   </table>;
 }
 
@@ -265,26 +257,36 @@ function Werkstatt({ stufen, beutel, fehlt, onUmbau }: {
   const angebot = optionen.find(a => a.name === wahl?.name && a.waffe === wahl.waffe);
   const kann = angebot && bezahlbar(angebot, beutel);
   const taste = (aktiv: boolean) => ({ ...AKTION, color: aktiv ? GOLD : TEXT, borderColor: aktiv ? GOLD : LINIE });
-  const titel = (['kopf', 'schaft'] as const).map(ort => f[ort].find(t => t.id === jetzt[ort])!.name).join(' · ');
+  const titel = (['kopf', 'schaft'] as const).map(ort => f[ort].find(t => t.id === jetzt[ort])!.name).join(', ');
+  const fund: Record<string, string> = k.werkstatt.fundhinweis;
   return <section aria-label="Waffen umbauen" style={{ color: TEXT, fontSize: 13, marginBottom: 16 }}>
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
       {FAMILIEN.filter(w => !fehlt?.includes(w)).map(w =>
         <button type="button" key={w} ref={art === w ? aktiv : undefined} aria-pressed={art === w} style={taste(art === w)}
           onClick={() => { setWahl(undefined); setArt(w); }}>{WAFFENNAME[w]}</button>)}
     </div>
-    <p role="status">{titel}<br />Stufe {jetzt.aktiv} · {k.werkstatt.stufen[jetzt.aktiv].name}</p>
+    <p role="status">{titel}<br />{k.werkstatt.stufen[jetzt.aktiv].name} (Stufe {jetzt.aktiv})</p>
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
       {optionen.map(a => <button key={a.name} type="button" aria-pressed={a === angebot} style={taste(a === angebot)}
-        onClick={() => setWahl(a)}>{a.name}</button>)}
+        onClick={() => setWahl(a)}>{a.name}
+        <small style={{ display: 'block', color: NEBENTEXT }}>Stufe {a.stufe}</small>
+      </button>)}
     </div>
     {angebot && <div aria-live="polite">
-      <p>{angebot.text}</p>
-      <Vorschau vorher={fuehrung(art, jetzt)} nachher={fuehrung(art, angebot.danach)} />
-      <p>{Object.entries(angebot.preis).map(([id, n]) =>
-        `${GEGENSTAENDE.get(id)?.name ?? id} ×${n} (Beutel ${beutel[id] ?? 0})`).join(' · ') || 'Kein Material nötig'}</p>
+      <p style={{ lineHeight: 1.5 }}>„{angebot.text}“</p>
+      <Vorschau zeilen={werkvergleich(art, jetzt, angebot.danach)} />
+      <div style={{ margin: '12px 0', lineHeight: 1.55 }}>
+        {Object.keys(angebot.preis).length === 0 && 'Kein Material nötig'}
+        {Object.entries(angebot.preis).map(([id, n]) => {
+          const bestand = beutel[id] ?? 0;
+          return <div key={id}>
+            {GEGENSTAENDE.get(id)?.name ?? id} ×{n} (Beutel {bestand})
+            {bestand < n && <div style={{ color: NEBENTEXT, fontSize: 12 }}>{fund[id]}</div>}
+          </div>;
+        })}
+      </div>
       <button type="button" style={taste(!!kann)} disabled={!kann}
-        onClick={() => { aktiv.current?.focus(); onUmbau(angebot); setWahl(undefined); }}>{kann ? 'Umbauen' : 'Material fehlt'} · {angebot.name}</button>
+        onClick={() => { aktiv.current?.focus(); onUmbau(angebot); setWahl(undefined); }}>{kann ? 'Umbauen' : 'Material fehlt'}</button>
     </div>}
-    <p style={{ color: NEBENTEXT }}>{k.werkstatt.fundhinweis}</p>
   </section>;
 }

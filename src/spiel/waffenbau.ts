@@ -75,6 +75,25 @@ export function kampfbau(stufen: WaffenStufen) {
 
 export interface Umbau extends Angebot { danach: Werkstueck; text: string }
 
+/** D1583 · Der erste leichte Schlag, ohne Kette oder Abbruch. Tempo als
+ * Wiederholungen je Minute. Die Rundung gilt nur für den Vergleich im Fenster. */
+export function werkvergleich(art: Familie, jetzt: Werkstueck, danach: Werkstueck) {
+  const werte = (bau: Werkstueck) => {
+    const v = fuehrung(art, bau), s = v.waffe.schlag;
+    return {
+      Schaden: s.schaden, Wucht: s.haltungsschaden,
+      Tempo: 60 / (s.vorlauf + s.aktiv + s.erholung),
+      Reichweite: s.reichweite * 100, Gewicht: v.masse * 1000,
+    };
+  };
+  const alt = werte(jetzt), neu = werte(danach);
+  const zeile = (name: keyof typeof alt, einheit = '') => ({
+    name, einheit, vorher: Math.round(alt[name]), nachher: Math.round(neu[name]),
+  });
+  return [zeile('Schaden'), zeile('Wucht'), zeile('Tempo', '/min'), zeile('Reichweite', 'cm'), zeile('Gewicht', 'g')]
+    .filter(z => z.vorher !== z.nachher);
+}
+
 /** Ein Arbeitsgang tauscht genau ein Teil oder einen Einsatz. Der alte Einsatz
  * passt nach dem Umsetzen wieder. Alte Köpfe und Schäfte werden verbraucht. */
 export function arbeiten(stufen: WaffenStufen, art: Familie): Umbau[] {
@@ -87,12 +106,14 @@ export function arbeiten(stufen: WaffenStufen, art: Familie): Umbau[] {
         danach: { ...jetzt, [ort]: t.id } });
     }
   }
+  const rat = k.werkstatt.einsatzrat;
+  const stumpf = f.kopf.find(t => t.id === jetzt.kopf)!.stumpf;
   for (const [aktiv, einsatz] of k.werkstatt.stufen.entries()) {
     if (aktiv === jetzt.aktiv || aktiv > jetzt.bezahlt + 1) continue;
     const neu = aktiv > jetzt.bezahlt;
     const preis = neu ? materialangebot(art, jetzt.bezahlt)!.preis : {};
-    liste.push({ waffe: art, stufe: aktiv, preis, name: `Stufe ${aktiv} · ${einsatz.name}`,
-      text: neu ? 'Die Schmiedin bewahrt frühere Einsätze auf.' : 'Bereits bezahlt. Die Schmiedin wechselt den Einsatz.',
+    liste.push({ waffe: art, stufe: aktiv, preis, name: einsatz.name,
+      text: aktiv < jetzt.aktiv ? rat.leichter : stumpf ? rat.hammer : f.bewegung === 'stoss' ? rat.spitze : rat.schneide,
       danach: { ...jetzt, aktiv, bezahlt: Math.max(aktiv, jetzt.bezahlt) } });
   }
   return liste;

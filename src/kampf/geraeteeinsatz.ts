@@ -11,7 +11,7 @@ import { elementFaktor, type Aufsatz } from './geraete.js';
 import type { Kampfgeraet, Kaempfer, Kampfwelt, Schieber } from './echtzeit.js';
 
 export const BETRIEB: Geraetewerte = werte;
-const { rauch: R, zaun: Z, loescher: L, koeder: K } = BETRIEB;
+const { rauch: R, zaun: Z, loescher: L, koeder: K, schwaden: N } = BETRIEB;
 type Ort = { x: number; y: number; z: number };
 type Wind = { windX: number; windZ: number };
 type Wetter = Wind & { regenMmH: number; bodennaesse: number };
@@ -22,6 +22,10 @@ export interface Tasche {
 }
 interface Wolke extends Ort {
   ab: Ort; vx: number; vy: number; vz: number; varianz: number; aufsatz: Aufsatz; mg: number; erreicht: Set<string>;
+  mitX: number; mitZ: number; scherX: number; scherZ: number;
+}
+interface Schnee extends Ort {
+  vx: number; vy: number; vz: number; alter: number; kg: number;
 }
 interface Koeder extends Ort { vx: number; vy: number; vz: number; liegt: boolean; rest: number }
 export interface Gurt {
@@ -29,6 +33,7 @@ export interface Gurt {
   wahl: Griff;
   tasche: Tasche;
   wolken: Wolke[];
+  schnee: Schnee[];
   koeder?: Koeder;
   wetter?: Wetter;
   imWasser: boolean;
@@ -59,7 +64,7 @@ export function neuerGurt(tasche = probetasche()): Gurt {
   }
   return {
     fach: { raeucherkanne: voll('raeucherkanne'), loescher: voll('loescher'), zaungeraet: voll('zaungeraet') },
-    wahl: 'raeucherkanne', tasche, wolken: [], zeit: 0, sperre: 0, husten: 0, rueckschlag: 0, balg: 0, imWasser: false,
+    wahl: 'raeucherkanne', tasche, wolken: [], schnee: [], zeit: 0, sperre: 0, husten: 0, rueckschlag: 0, balg: 0, imWasser: false,
   };
 }
 
@@ -93,6 +98,7 @@ export function balgstoss(p: Ort & { blick: number }, aufsatz: Aufsatz): Wolke {
   return {
     ab: { x: p.x, y: p.y, z: p.z }, x: p.x + R.vorM * x, y: p.y + R.hoeheM, z: p.z + R.vorM * z,
     vx: x * R.auslassMs, vy: 0, vz: z * R.auslassMs, varianz: R.sigmaM ** 2, aufsatz,
+    mitX: 0, mitZ: 0, scherX: 0, scherZ: 0,
     erreicht: new Set(), mg: R.masseMg * aufsatz.verbrauch,
   };
 }
@@ -104,6 +110,11 @@ export function balgstoss(p: Ort & { blick: number }, aufsatz: Aufsatz): Wolke {
 export function treibe(q: Wolke, wind: Wind, dt: number): void {
   const tau = R.mitnahmeS, weg = -tau * Math.expm1(-dt / tau);
   const a = PHYSIK.schwerkraft * R.dichteDefizit * (R.sigmaM ** 2 / q.varianz) ** 1.5;
+  // Nur fürs Bild: Windweg ohne Auslassimpuls, mit derselben Trägheit wie der Schwerpunkt.
+  q.scherX += N.scherungProM * (wind.windX * dt + (q.mitX - wind.windX) * weg);
+  q.scherZ += N.scherungProM * (wind.windZ * dt + (q.mitZ - wind.windZ) * weg);
+  q.mitX += (wind.windX - q.mitX) * weg / tau;
+  q.mitZ += (wind.windZ - q.mitZ) * weg / tau;
   q.x += wind.windX * dt + (q.vx - wind.windX) * weg;
   q.z += wind.windZ * dt + (q.vz - wind.windZ) * weg;
   q.y += a * tau * dt + (q.vy - a * tau) * weg;
@@ -120,6 +131,34 @@ export function konzentration(q: Wolke, p: Ort): number {
 
 export function co2Kg(fach: Kampfgeraet): number {
   return L.fuellungKg * fach.fuellung / fach.geraet.betriebsstoff.jeFuellung;
+}
+
+/** Sichtbarer Anteil des Ausstoßes, ohne eigene Treffer. Im Kernstrahl gilt
+ * die Flugzeit des Schneerohrs, danach bremst eingemischte Luft den Strahl.
+ * Abwärts wirkt g (1 − ρLuft/ρGemisch) gegen linearen Widerstand. */
+function senkeSchnee(g: Gurt, dt: number, grund: number): void {
+  const kernS = g.fach.loescher.aufsatz.reichweite / L.strahlMs;
+  const sinken = -PHYSIK.schwerkraft * N.sinkanteil * N.sinkzeitS;
+  const wegY = -N.sinkzeitS * Math.expm1(-dt / N.sinkzeitS);
+  for (let i = g.schnee.length - 1; i >= 0; i--) {
+    const q = g.schnee[i];
+    const kern = Math.min(dt, Math.max(0, kernS - q.alter));
+    q.alter += dt;
+    if (q.alter >= N.nebelS) { g.schnee.splice(i, 1); continue; }
+    const frei = dt - kern, weg = -N.bremszeitS * Math.expm1(-frei / N.bremszeitS);
+    const wind = windAmGurt(g, q);
+    q.x += q.vx * kern + wind.windX * frei + (q.vx - wind.windX) * weg;
+    q.z += q.vz * kern + wind.windZ * frei + (q.vz - wind.windZ) * weg;
+    q.vx += (wind.windX - q.vx) * weg / N.bremszeitS;
+    q.vz += (wind.windZ - q.vz) * weg / N.bremszeitS;
+    q.y += sinken * dt + (q.vy - sinken) * wegY;
+    q.vy += (sinken - q.vy) * wegY / N.sinkzeitS;
+    const boden = g.boden?.(q.x, q.z) ?? grund;
+    if (q.y < boden) { q.y = boden; q.vy = 0; }
+    // Die Kameraschranke reicht bis 45 cm über Grund. Nur auf Wandhöhe abfragen.
+    if (g.versperrt?.(q.x, Math.max(q.y, boden + R.hoeheM), q.z))
+      g.schnee.splice(i, 1);
+  }
 }
 
 /** Energieäquivalent C aus E = C U²/2. Die Nässe öffnet einen zweiten
@@ -277,9 +316,14 @@ export function schrittGurt(w: Kampfwelt, g: Gurt, dt: number, haltung: number, 
       // Vom Öffnungszeitpunkt bis jetzt, einschließlich des angebrochenen
       // letzten Schritts. Wird sie getroffen, schließt das Ventil sofort.
       const offen = s.phase === 'aktiv' ? s.zeit : s.schlag.aktiv;
+      const vorher = co2Kg(fach);
       fach.fuellung = Math.max(0, g.ventilAb - offen * fach.geraet.betriebsstoff.jeFuellung / L.entleerungS);
+      const kg = vorher - co2Kg(fach);
+      if (kg > 0) g.schnee.push({ kg, alter: 0, x: s.x, y: s.y + R.hoeheM, z: s.z,
+        vx: -L.strahlMs * Math.sin(s.blick), vy: 0, vz: -L.strahlMs * Math.cos(s.blick) });
     }
   }
+  if (g.schnee.length) senkeSchnee(g, dt, s.y);
   for (let i = g.wolken.length - 1; i >= 0; i--) {
     const q = g.wolken[i];
     treibe(q, windAmGurt(g, q), dt);

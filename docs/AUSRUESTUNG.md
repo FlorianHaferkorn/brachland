@@ -169,8 +169,9 @@ Die Waffen sind in [Waffenentwürfe v2](design/BRACHLAND_Waffen-Entwuerfe_v2.md)
 ## Geräteprobe D1586–D1590 am 27.12.2026
 
 Mit `/?geraete=1` in die Welt oder mit `/?geraete=1&kampfprobe=1&kampf=keiler` in den Einzelkampf. Die Probe
-beginnt mit Harzrauch. Das Abflammgerät bleibt gesperrt. Die Anzeige nennt Platzhalter, Bestand, Windrichtung
-und verbleibende Wirkung. Die Angaben zum Spielweg stammen aus dem Code. Die Bildprüfung liegt bei der Leitung.
+beginnt mit Harzrauch. Das Abflammgerät bleibt gesperrt. Im Spiel stehen links das Symbol des gewählten Geräts und die
+Restmenge in Zundereinheiten, kg CO₂ oder Impulsen. Nur mit `kampfprobe=1` nennt die Tafel auch Aufsatz,
+Reserven, Tasten, Wind und verbleibende Wirkung. Die Angaben zum Spielweg stammen aus dem Code. Die Bildprüfung liegt bei der Leitung.
 
 | Standardtaste | Wirkung |
 |---|---|
@@ -232,3 +233,37 @@ prüfen Rechenwerte und Grenzen, keine Wirksamkeit realer Geräte.
 - **Köder** wiegt 0,15 kg und verlässt die Hand in 1,25 m Höhe mit 8 m/s vorwärts und 4 m/s aufwärts.
   Für den kurzen Wurf genügt die Wurfparabel ohne Luftwiderstand. Der weiche Köder bleibt beim Aufprall liegen.
   Die Lockwirkung verwendet einen Radius als Ersatz für die individuelle Futtersuche.
+
+### Rauch und Kältenebel im Bild
+
+D1586–D1590, Fortschreibung am 27.12.2026. Die [Gerätewerte](../content/geraetewerte.json) unter `schwaden`
+sind Setzungen für die Darstellung. Die Trefferprüfung und die Wirkungsschwelle bleiben unverändert.
+
+- **Räucherkanne.** Die 48 Karten teilen sich auf die laufenden Balgstöße auf. Bei gleichzeitigem Kältenebel
+  bleiben 24 für Rauch. Gegenüberliegende Karten halten den Schwerpunkt auf der berechneten Bahn.
+  Die Höhe innerhalb der Wolke verändert den Windweg um 0,32 je Meter. Die Scherung ist eine Näherung für
+  die langsamere Luft in Bodennähe. Sie verformt die Darstellung, die Atemprobe verwendet weiter die
+  kugelsymmetrische Gaußverteilung. Aus der Konzentration in der Mitte in mg/m³ mal √(2π) σ in m folgt die
+  Säulendichte in mg/m². Umgerechnet in kg/m² und multipliziert mit 4500 m²/kg ergibt sie die optische Tiefe.
+  Die Teilkarten teilen sich diese Masse. Zwischen der doppelten und der einfachen Wirkungsschwelle klingt
+  die Sichtbarkeit aus, damit der letzte Regelschritt keine sichtbare Restwolke abschneidet.
+- **Schneerohr.** Die sichtbare Fahne steht für kondensiertes Wasser und Kohlensäureschnee. CO₂-Gas selbst
+  ist unsichtbar. Jede abgegebene Teilmenge folgt dem Strahl bis zur bestehenden Reichweite. Im Kern wird
+  Seitenwind wegen des hohen Strahlimpulses vernachlässigt. Danach nähert sich das waagerechte Tempo in
+  0,025 s um rund 63 % dem Windtempo an. Senkrecht gilt für die kalte Mischung ein reduziertes
+  g von 0,4 × 9,81 m/s² nach unten und linearer Widerstand mit 0,55 s Zeitkonstante. Der Boden nimmt den
+  senkrechten Impuls auf. Die gesetzte Dichtedifferenz bleibt während der kurzen Sichtzeit konstant.
+  Das ist ein Ersatz für Wärmeübergang und Durchmischung. 12 Querschnitte für den Kern und 12 für den
+  Nachlauf fassen jeweils die tatsächlich ausgestoßene Masse zusammen. Die Streuung beginnt bei σ = 0,08 m,
+  wächst im Kern mit dem halben Kegelradius und danach nach dem Diffusionsgesetz des Rauchs. 32 m²/kg beziehen
+  sich auf die abgegebene Gesamtmasse als Näherung für die sichtbaren Teilchen. Ihr Anteil klingt innerhalb
+  von 1,1 s aus. Ein unterbrochener Stoß liefert ab dem Abbruch keine neue Masse.
+- **Licht und Boden.** [Rauchkarten](../src/kampf/rauchkarten.ts) verwenden die Deckung 1 − exp(−τ) für
+  optische Tiefe τ, moduliert durch selbst erzeugtes Rauschen. Die Himmelsfarbe mischt 72 % Himmel und 28 %
+  Boden des Hemisphärenlichts. Für die Sonne gilt die Streufunktion nach Henyey und Greenstein mit
+  Asymmetrieparameter 0,45. Mischanteile und Streuparameter sind Bildsetzungen. Mehrfachstreuung und
+  Eigenverschattung fehlen. Beim Zeichnen der Karten ist die Tiefe der Szene im selben Renderziel gebunden.
+  Sie lässt sich erst danach in [Kontur](../src/scenes/Kontur.tsx) lesen. Für den 0,16 m breiten Saum dient
+  deshalb eine lokale Ebene aus der vorhandenen Bodenhöhe. An Wänden und Geländekanten bleibt der normale
+  Tiefentest. Die [Aufbauprobe](../tests/schwaden.test.ts) prüft ein gemeinsames Instanzfeld mit einer
+  Materialseite. Sie erfasst keine Zeichenaufrufe der Grafikkarte.

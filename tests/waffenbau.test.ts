@@ -19,7 +19,7 @@ const { exportiere, importiere } = await import('../src/spiel/speicherformat.js'
 const { materialVonGetoeteten } = await import('../src/spiel/begegnungen.js');
 const { verhaerteteIn } = await import('../src/spiel/verhaertete.js');
 const { SPIELERIN, WAFFEN, ZIELEN, drehe, neuerKaempfer, ruesteAus, naechsterSchlag } = await import('../src/kampf/echtzeit.js');
-const { baukasten, arbeiten, FAMILIEN, fuehrung, kampfbau, schmiedeUm, werkstueck } = await import('../src/spiel/waffenbau.js');
+const { baukasten, arbeiten, FAMILIEN, fuehrung, kampfbau, schmiedeUm, werkstueck, werkvergleich } = await import('../src/spiel/waffenbau.js');
 const k = baukasten(), leer = LEERER_STAND.waffenStufen;
 const nahe = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-10, a + ' statt ' + b);
 
@@ -116,15 +116,59 @@ test('Punktmasse am Spaltkopf, Haltemoment und Impuls. D177 und D407 gehen nicht
 
 test('Das Ortsfenster nennt Einsatz, Materialmangel und Vergleich vor der Bestätigung', () => {
   const leererKnopf = () => {};
-  const fenster = (n: number) => renderToStaticMarkup(createElement(Ortsfenster, {
+  const fenster = (n: number, klinge = 0) => renderToStaticMarkup(createElement(Ortsfenster, {
     ort: ORTE.get('dorf-schmied')!, auftraege: [], onRasten: leererKnopf, onAnnehmen: leererKnopf,
     onAbholen: leererKnopf, onSchliessen: leererKnopf, onUmbau: leererKnopf,
-    beutel: { chitinspan: n }, waffenStufen: leer, fehlt: fehlendeWaffen(LEERER_STAND),
+    beutel: { chitinspan: n }, waffenStufen: { ...leer, klinge }, fehlt: fehlendeWaffen(LEERER_STAND),
   }));
   const knapp = fenster(7);
-  for (const text of ['Vorher', 'Nachher', 'Schiene und Schliff', 'Material fehlt', 'Chitinspan ×8', 'Beutel 7', '24,044']) {
+  const fund = k.werkstatt.fundhinweis;
+  for (const text of ['Vorher', 'Nachher', 'Schiene und Schliff', 'Material fehlt', 'Chitinspan ×8', 'Beutel 7',
+    fund.chitinspan, '„' + k.werkstatt.einsatzrat.schneide + '“']) {
     assert(knapp.includes(text), text);
   }
   assert(!knapp.includes('Harz und Funken') && !knapp.includes('>Axt<'));
-  assert(fenster(8).includes('Umbauen · Stufe 1'));
+  assert.match(knapp, /Schiene und Schliff<small[^>]*>Stufe 1<\/small>/);
+  assert.match(fenster(8), />Umbauen<\/button>/);
+  assert(!fenster(8).includes(fund.chitinspan));
+  assert(fenster(14, 1).includes(fund.federstahl));
+  assert(fenster(22, 2).includes(fund.haertling));
+  assert(!knapp.includes(fund.federstahl) && !knapp.includes(fund.haertling));
+  const tabelle = knapp.match(/<tbody>(.*?)<\/tbody>/s)![1];
+  assert.equal(tabelle.match(/<tr>/g)?.length, 3);
+  assert.equal(tabelle.match(/<td aria-hidden="true"/g)?.length, 3);
+  assert.deepEqual(tabelle.replace(/<[^>]+>/g, ' ').trim().split(/\s+/),
+    ['Schaden', '22', '24', 'Wucht', '34', '35', 'Gewicht', '1100', 'g', '1135', 'g']);
+  const ziel = arbeiten(leer, 'klinge').find(a => a.stufe === 1)!;
+  nahe(fuehrung('klinge', ziel.danach).waffe.schlag.schaden, 24.044109230596245);
+  for (const html of [knapp, fenster(8), fenster(14, 1), fenster(22, 2)]) {
+    assert.doesNotMatch(html, /µm|N·m|rad\/s|kg·m²|24,044/);
+    for (const [knopf] of html.matchAll(/<button[^>]*>.*?<\/button>/gs)) assert(!knopf.includes('·'));
+  }
+});
+
+test('Jeder Umbau zeigt nur geänderte ganze Werte, höchstens fünf, und genau einen Rat', () => {
+  const namen = ['Schaden', 'Wucht', 'Tempo', 'Reichweite', 'Gewicht'];
+  const grund = werkstueck(leer, 'klinge');
+  const kurz = werkvergleich('klinge', grund, { ...grund, kopf: 'kurz' });
+  assert.deepEqual(kurz.map(z => z.name), namen);
+  assert.deepEqual(kurz.map(z => z.vorher), [22, 34, Math.round(60 / (0.18 + 0.12 + 0.32)), 240, 1100]);
+  assert.deepEqual(kurz.map(z => z.nachher), [21, 23, 99, 225, 950]);
+  for (const art of FAMILIEN) {
+    const f = k.familien[art];
+    for (const kopf of f.kopf) for (const schaft of f.schaft) for (const aktiv of k.werkstatt.stufen.keys()) {
+      if (kopf.brauchtPose || schaft.brauchtPose) continue;
+      const jetzt = { kopf: kopf.id, schaft: schaft.id, aktiv, bezahlt: 3 };
+      assert.deepEqual(werkvergleich(art, jetzt, jetzt), []);
+      for (const a of arbeiten({ ...leer, werkstatt: { [art]: jetzt } }, art)) {
+        const zeilen = werkvergleich(art, jetzt, a.danach);
+        assert(zeilen.length > 0 && zeilen.length <= 5);
+        assert.deepEqual(zeilen.map(z => z.name), namen.filter(n => zeilen.some(z => z.name === n)));
+        assert(zeilen.every(z => z.vorher !== z.nachher && Number.isInteger(z.vorher) && Number.isInteger(z.nachher)));
+        assert.match(a.text, /^[^.!?]+\.$/);
+        assert(!a.name.includes('·'));
+        for (const id of Object.keys(a.preis)) assert(Object.hasOwn(k.werkstatt.fundhinweis, id));
+      }
+    }
+  }
 });

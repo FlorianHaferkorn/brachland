@@ -1,8 +1,18 @@
 {
   "werkstatt": {
     "herkunft": "D1582, Setzungen für wechselbare Einsätze. Nettozusatz in kg am Kopfschwerpunkt, als Punktmasse. Effektive Kontaktbreite in µm unter Last für Schneide oder Dorn. Keine Messwerte. Beim stumpfen Hammer bleibt die Schlagfläche gleich.",
-    "erstsatz": "„Im Heu liegt noch Chitin. Und am ersten Haus, da haben sie eine Blattfeder liegen lassen. Bringen Sie mir beides, dann sehen wir weiter.“",
-    "fundhinweis": "Chitinspan finden Sie auch an getöteten Tieren, Federstahl bei getöteten Wegelagerern. Nur getötete Verhärtete tragen einen Härtling, etwa am Uferweg.",
+    "erstsatz": "Der Wechsel zwischen bezahlten Einsätzen ist kostenlos.",
+    "fundhinweis": {
+      "chitinspan": "Im Heu des Stadels am Hangweg oder bei getöteten Tieren.",
+      "federstahl": "Am ersten Haus der Terrasse oder bei getöteten Wegelagerern.",
+      "haertling": "Nur bei getöteten Verhärteten, etwa am Uferweg."
+    },
+    "einsatzrat": {
+      "leichter": "Wenn Sie oft hintereinander ausholen, nehmen Sie vorn ein wenig Gewicht weg.",
+      "schneide": "Für zähes Fell schleif ich Ihnen die Schneide feiner aus.",
+      "spitze": "Wenn Sie durch dicke Haut müssen, mach ich Ihnen den Dorn feiner.",
+      "hammer": "Soll der Hammer härter einschlagen, leg ich Ihnen vorn noch Gewicht zu."
+    },
     "stufen": [
       { "name": "Grundform", "zusatzKg": 0, "breiteUm": 60 },
       { "name": "Schiene und Schliff", "zusatzKg": 0.035, "breiteUm": 55 },
@@ -30,7 +40,7 @@
             "federstahl": 1
           },
           "anker": "Einhandschwert im Mittel 1,1 kg bei 90 cm Gesamtlänge und 75 cm Klinge (Wikipedia „Knightly sword“; thearma.org „What did Historical Swords Weigh?“)",
-          "text": "Das Blatt, das heute geführt wird. Schwerpunkt eine Handbreit vor dem Griff."
+          "text": "Wenn Sie mit demselben Blatt stechen und hauen wollen, nehmen Sie das gerade."
         },
         {
           "id": "kurz",
@@ -43,7 +53,7 @@
             "federstahl": 1
           },
           "anker": "Hauswehr/Bauernwehr, Klinge um 60 cm — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Schnell und nah. Wer damit trifft, steht schon im Bogen des Tiers."
+          "text": "Zwischen den Bäumen holen Sie mit dem kurzen Blatt leichter aus."
         },
         {
           "id": "lang",
@@ -55,7 +65,7 @@
             "federstahl": 2
           },
           "anker": "lange Einhandklingen bis 1,5 kg gesamt (thearma.org) — Länge Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Reicht eine Hand weiter. Die Spitze kommt später an, als man denkt."
+          "text": "Mit dem langen Blatt kommen Sie an den Keiler, ehe Sie ihm zu nah kommen."
         },
         {
           "id": "wuchtig",
@@ -68,7 +78,7 @@
             "federstahl": 2
           },
           "anker": "Hiebmesser mit breitem Ort — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Vorn breit und schwer. Schneidet nicht besser, schlägt aber durch."
+          "text": "Wenn Sie von oben dreinschlagen, soll das Eisen vorne sitzen."
         }
       ],
       "schaft": [
@@ -81,7 +91,7 @@
             "chitinspan": 1
           },
           "anker": "Einhandschwert im Mittel 1,1 kg bei 90 cm Gesamtlänge und 75 cm Klinge (Wikipedia „Knightly sword“; thearma.org „What did Historical Swords Weigh?“) — Griff mit Knauf und Parierstange 0,35 kg angesetzt",
-          "text": "Ein Stück Motorradlenker mit Gummigriff und Handschutz. Was heute dran ist."
+          "text": "Wenn Sie die Klinge weit tragen, sparen Sie sich das schwere Stück am Griff."
         },
         {
           "id": "langgriff",
@@ -107,7 +117,7 @@
             "federstahl": 1
           },
           "anker": "Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Ein Gegengewicht hinter der Hand. Entlastet das Handgelenk beim Halten, bremst beim Drehen."
+          "text": "Wenn Sie das Blatt lange vor sich halten, nimmt der Knauf Ihnen Arbeit ab."
         }
       ],
       "referenz": {
@@ -129,7 +139,7 @@
             "federstahl": 1
           },
           "anker": "Seit D429 wie Modell und Vorbild: Kopf 1,41 kg im Modell (tools/waffenmodelle.py, schlanker, Schneide 9,5 cm hoch), Vorbild Fällaxt mit Kopf um 1,4 kg (Gränsfors American Felling Axe, Händlerangabe). Bis D429 1,65 kg bei einem Modellkopf von 1,71 kg — der Widerspruch D429 (3)",
-          "text": "Vorne Keil, hinten Hammer, zum Holzmachen gekauft. Der Kopf der heutigen Axt."
+          "text": "Wenn Sie mit beiden Händen von oben spalten wollen, nehmen Sie den Keil."
         },
         {
           "id": "bartaxt",
@@ -143,7 +153,7 @@
             "federstahl": 1
           },
           "anker": "Bartaxt, Kopf 0,6–0,9 kg — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Dünnes Blatt mit langem Bart. Leicht am Stiel, lang an der Schneide."
+          "text": "Für mehrere Hiebe hintereinander nehm ich das dünne Blatt."
         },
         {
           "id": "hammerkopf",
@@ -159,7 +169,7 @@
             "federstahl": 2
           },
           "anker": "Vorschlaghammer klein, Kopf 1,5–2 kg — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Keine Schneide. Bricht, was eine Schneide nur ritzt."
+          "text": "Wenn Sie auf Eisen schlagen, nehmen Sie den Hammer."
         },
         {
           "id": "breitbeil",
@@ -173,7 +183,7 @@
             "chitinspan": 2
           },
           "anker": "Zimmermanns-Breitbeil, Kopf 1,5–2 kg — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Breite Schneide, viel Eisen. Wer es schwingt, hat sich festgelegt."
+          "text": "Für einen einzelnen schweren Hieb nehm ich das Breitbeil."
         }
       ],
       "schaft": [
@@ -186,7 +196,7 @@
             "chitinspan": 1
           },
           "anker": "Seit D429 wie das Modell: Hickorystiel 0,68 kg; Ersatzstiele 36 Zoll 0,61–0,68 kg (Händlerangaben Link Handles, Garant). 0,8 m ist die Rechenlänge des Baukastens, das Modell misst 0,9 m. Bis D429 0,45 kg (Esche, Überschlag)",
-          "text": "Glasfaser mit Gummigriff, unterm Kopf geschient. Am Ende hält die linke Hand."
+          "text": "Wo Sie wenig Platz zum Ausholen haben, reicht der kurze Stiel."
         },
         {
           "id": "lang",
@@ -198,7 +208,7 @@
             "chitinspan": 2
           },
           "anker": "Seit D429 derselbe Querschnitt wie der Stiel (0,70 kg auf 0,8 m, also 0,87 kg auf 1,0 m) — Überschlag, nicht belegt. Bis D429 0,56 kg",
-          "text": "Ein Meter Hebel. Der Kopf ist lange unterwegs und kommt hart an."
+          "text": "Auf freiem Feld können Sie den langen Stiel ausschwingen."
         }
       ],
       "referenz": {
@@ -220,7 +230,7 @@
             "federstahl": 1
           },
           "anker": "Seit D407: Saufeder aus D421, 1,57 kg gesamt − 0,99 kg Schaft = 0,58 kg (vorher 0,45 kg Überschlag, nicht belegt). Seit D1324 zeigt das Spiel die Fanggabel, gesamt 1,58 kg; die Aufteilung auf Kopf und Schaft ist die alte.",
-          "text": "Bügel aus Edelstahl mit einem Dorn in der Mitte. Der Bügel hält das Tier an der Schulter auf."
+          "text": "Wenn der Keiler anrennt, nehmen Sie die Gabel mit dem Bügel."
         },
         {
           "id": "nadel",
@@ -234,7 +244,7 @@
             "federstahl": 1
           },
           "anker": "Pfriemspitze — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Vierkantig, schmal. Geht tief und macht eine kleine Wunde."
+          "text": "Wenn Sie rasch noch einmal zustoßen müssen, nehmen Sie die leichte Spitze."
         },
         {
           "id": "breitblatt",
@@ -248,7 +258,7 @@
             "federstahl": 2
           },
           "anker": "Blattspitze breit — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Handbreit, zweischneidig. Schwer an einem langen Hebel."
+          "text": "Wenn der Stoß auch schneiden soll, setz ich Ihnen das breite Blatt drauf."
         }
       ],
       "schaft": [
@@ -262,7 +272,7 @@
             "chitinspan": 1
           },
           "anker": "Esche 700 kg/m³, Ø 3 cm = 0,49 kg/m — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Mannshoch. Führt sich wie ein Stock."
+          "text": "Im Dickicht führen Sie den kurzen Schaft wie einen Stock."
         },
         {
           "id": "mittel",
@@ -273,7 +283,7 @@
             "chitinspan": 1
           },
           "anker": "Saufeder um 2 m — Esche 700 kg/m³, Ø 3 cm = 0,49 kg/m — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Zwei Meter Alurohr. Der Schaft des heutigen Speers."
+          "text": "Mit zwei Metern Schaft kommen Sie auf dem Waldweg noch um die Kurve."
         },
         {
           "id": "lang",
@@ -284,7 +294,7 @@
             "chitinspan": 2
           },
           "anker": "Esche 700 kg/m³, Ø 3 cm = 0,49 kg/m — Überschlag aus Dichte × Volumen, nicht belegt",
-          "text": "Weiter draußen als alles, was beißt. Im Wald bleibt er hängen."
+          "text": "Auf freiem Feld halten Sie sich mit dem langen Schaft die Zähne vom Leib."
         }
       ],
       "referenz": {
