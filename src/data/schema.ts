@@ -1598,6 +1598,7 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    kopf: z.object({ halt: z.number().min(0).max(1), hals: z.number().min(0).max(1), vorGrad: z.number().min(-30).max(40), halbwert: sek(0.5), warum: z.string().min(1) }).strict(),
     lauf: z.object({
       haltung: z.object({
         vorGrad: z.number().min(0).max(10), schulterGrad: z.number().min(0).max(30),

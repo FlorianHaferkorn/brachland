@@ -251,7 +251,7 @@ function vergleiche(reihe: Laufbild[], seite: string) {
 function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, filmHang = false, ebene = false) {
   const ober: Oben[] = [], teile = new Map<string,Oben[]>();
   let letztes: Oben | undefined;
-  const schrittweiten: number[] = [], blickwinkel: number[] = [], fingerwinkel: number[] = [];
+  const schrittweiten: number[] = [], blickwinkel: number[] = [], kopflage: number[][] = [], fingerwinkel: number[] = [];
   const grundFinger = fingerlage(laufclip,'index_01_l');
   const haende = ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand));
   const reihen: Laufbild[][] = [[],[]], imLauf: boolean[] = [];
@@ -323,6 +323,10 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, film
         ober.push(bild);
         schrittweiten.push(k.weite);
         blickwinkel.push(vor.angleTo(blickAchse.clone().applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion())))/GRAD);
+        // Blickruhe: Nicken, Drehen und Neigen des Kopfs gegen die Laufrichtung, Grad.
+        const m = new T.Matrix4().makeRotationFromQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion())), quer = vor.clone().cross(new T.Vector3(0,1,0));
+        const [kx,,kz] = [0,1,2].map(i=>new T.Vector3().setFromMatrixColumn(m,i)); kx!.negate();
+        kopflage.push([Math.asin(kz!.y)/GRAD,Math.atan2(kz!.dot(quer),kz!.dot(vor))/GRAD,Math.asin(kx!.y)/GRAD]);
         fingerwinkel.push(grundFinger.angleTo(kn('index_01_l').quaternion.clone().normalize())/GRAD);
       }
       // Auch die Bildpaare direkt über dem Schnitt. Setzungen für
@@ -440,6 +444,10 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, film
     assert.ok(schrittweiten.every(x=>Math.abs(x-1)<.04) && Math.max(...schrittweiten)-Math.min(...schrittweiten)>.001);
     console.log('Blick und Finger in Grad',Math.max(...blickwinkel),Math.max(...fingerwinkel));
     assert.ok(Math.max(...blickwinkel)<10);
+    // Vor D1338 Blickruhe: rund 4, 11 und 6 Grad Schwingweite, das wirkte wie ein Wackelkopf.
+    const weite = [0,1,2].map(i=>Math.max(...kopflage.map(k=>k[i]!))-Math.min(...kopflage.map(k=>k[i]!)));
+    console.log('Kopf nickt, dreht, neigt in Grad',weite);
+    assert.ok(weite[0]!<2.5 && weite[1]!<5 && weite[2]!<3,String(weite));
     assert.ok(Math.max(...fingerwinkel)>.1 && Math.max(...fingerwinkel)<3);
     const [l,r] = reihen.map((reihe,i)=>vergleiche(reihe,i?'rechts':'links'));
     assert.ok(Math.abs(l.zeit-r.zeit)<=.15*Math.min(l.zeit,r.zeit));

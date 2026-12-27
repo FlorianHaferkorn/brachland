@@ -17,6 +17,7 @@
     "luft": 0.1
   },
   "kimodo": {
+    "kopf": { "halt": 0.75, "hals": 0.5, "vorGrad": 10, "halbwert": 0.12, "warum": "D1338. Setzungen nach Flos Urteil vom 27.12.2026 (Wackeldackel). halt: Anteil, um den Hals und Kopf die Drehung gegen die Laufrichtung ausgleichen, der Rest bleibt aus der Aufnahme. hals: Anteil des Ausgleichs im Hals. vorGrad: Vorlage des Kopfknochens bei waagerechtem Blick, am Bild abgelesen (Stand 23 Grad, schaut dort nach unten). halbwert in s." },
     "lauf": {
       "haltung": {
         "vorGrad": 4, "schulterGrad": 16, "tiefGrad": [9, 0], "abGrad": [2, 5],

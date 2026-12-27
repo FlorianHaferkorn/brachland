@@ -333,6 +333,7 @@ export interface FeinAusgabe {
 }
 
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _a = new THREE.Vector3();
+const _blick = new THREE.Quaternion(), _kopf = new THREE.Quaternion(), _soll = new THREE.Quaternion(), _einheit = new THREE.Quaternion();
 const _v = Object.assign(new THREE.Vector3(), { t: 0 }), _ziel = new THREE.Vector3(), _vor = new THREE.Vector3();
 const _auf = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3();
 const _ballen = Object.assign(new THREE.Vector3(), { t: 0 });
@@ -632,7 +633,7 @@ export class Koerperfein {
   private haltung = neueFeder(); private freieArme = neueFeder(); private arme: { seite: number; schluessel: THREE.Object3D; ober: THREE.Object3D; unter: THREE.Object3D; hand: THREE.Object3D }[] = []; private kopfHalt = 0; private bremsTief = 0;
   private hueftWeg = neueFeder(); private querWeg = neueFeder();
   private readonly gehend: Standdrehung = { abstand: 0, koerper: 0, blickMax: 0, rumpfAnteil: 0 }; private hoehe = { y: 0, v: 0, da: false };
-  private schulter = 0; private kopfDreh = 0;
+  private schulter = 0; private kopfDreh = 0; private blickruhe = neueFeder();
   private aus: FeinAusgabe = { huefte: 0, rollen: 0, nicken: 0 };
   private versaetze: number[] = [];
   private drehen: Figurlaufzeit['drehen'];
@@ -872,8 +873,30 @@ export class Koerperfein {
       dreheWelt(this.kopf, rx, 0, rz, bn * b.kopf - wRueck * 0.25 - hub * 0.5 - tief * 0.5);
       dreheWelt(this.kopf, hx, 0, hz, wSeit * 0.25 + zu.kopfRoll);
     }
+    this.halteBlick(d, e, bg * (b.brust + b.hals + b.kopf) + zu.kopfGier, bn * (b.brust + b.hals + b.kopf) - tief);
     if (vier) this.fuesseVier(d, e, vier, zu, seit, rueck);
     else if (e.hoeheAn) this.fuesse(d, e, e.hoeheAn);
+  }
+
+  /**
+   * D1338: Beim Laufen bleibt der Blick ruhig nach vorn, Hals und Kopf gleichen Nicken, Drehen und Neigen des Rumpfs aus
+   * (beim Menschen Augen- und Halsreflexe). Ein Rest der Aufnahme bleibt. `gier` und `nick`: gewollter Blick, rad.
+   */
+  private halteBlick(d: number, e: FeinEingabe, gier: number, nick: number): void {
+    const h = FIGUR.kimodo.kopf, f = federSchritt(this.blickruhe, e.kimodo ? h.halt * e.staerke : 0, h.halbwert, d);
+    if (!this.kopf || f < 1e-3) return;
+    // Der Kopfknochen schaut entlang seiner z-Achse, die Figur läuft nach −z; `vorGrad` ist seine Vorlage bei waagerechtem Blick.
+    _blick.setFromAxisAngle(_a.set(0, 1, 0), this.aus.huefte + gier + Math.PI)
+      .multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), h.vorGrad * GRAD - nick));
+    this.kopf.getWorldQuaternion(_kopf);
+    _soll.copy(_kopf).slerp(_blick, f);
+    // Den halben Weg geht der Hals, sonst knickt nur der Kopf.
+    for (const k of this.hals) {
+      k.getWorldQuaternion(_blick); _q.copy(_soll).multiply(_kopf.invert()); _kopf.invert();
+      _q.slerp(_einheit, 1 - h.hals / this.hals.length); _blick.premultiply(_q);
+      k.quaternion.copy(k.parent!.getWorldQuaternion(_qp).invert().multiply(_blick));
+    }
+    this.kopf.quaternion.copy(this.kopf.parent!.getWorldQuaternion(_qp).invert().multiply(_soll));
   }
 
   /**
