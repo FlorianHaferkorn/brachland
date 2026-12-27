@@ -2155,24 +2155,28 @@ const Spurmass = z.object({
   kg: z.number().positive(), langM: z.number().positive(), beine: z.union([z.literal(2), z.literal(4)]),
 }).strict();
 export const Fussspuren = z.object({
-  grenze: z.number().int().positive().max(1024), umkreisM: z.number().positive(),
+  grenze: z.number().int().positive().max(1024), umkreisM: z.number().positive().max(3.5),
   uferAb: z.number().positive().max(1), moorfeuchte: z.number().positive().max(1),
   wattiefeM: z.number().nonnegative(), hangMax: z.number().positive(),
   trockenS: z.number().positive(), nassS: z.number().positive(),
-  bezugKg: z.number().positive(), tiefeM: z.number().positive(),
+  // D1550: Einsinktiefe in m bei Bezugsdruck in Pa und voller Sättigung.
+  boden: z.object({
+    bezugPa: z.number().positive(), torfM: z.number().positive(), erdeM: z.number().positive(),
+    schlammM: z.number().positive(), trockenAnteil: z.number().positive().lt(1),
+    grenzeM: z.number().positive().max(.04),
+  }).strict(),
   schritt: z.object({
     hubM: z.number().positive(), spaltM: z.number().positive(), abstandZyklen: z.number().positive().lt(.5),
     entlastet: z.number().positive().max(1), traegt: z.number().positive().max(1),
   }).strict().refine(s => s.entlastet < s.traegt && s.spaltM < s.hubM, 'Schwung und Auflage trennen'),
   relief: z.object({
-    saat: z.number().int(), streuung: z.number().nonnegative().lt(1), drehungGrad: z.number().nonnegative().max(15),
+    saat: z.number().int(),
     wulstBreiteM: z.number().positive(), wulstAnteil: z.number().positive().max(1), profilabstandM: z.number().positive(),
     wandTrockenM: z.number().positive(), wandNassM: z.number().positive(),
-    verdeckung: z.number().nonnegative(), feuchteanteil: z.number().nonnegative(),
-    schattenMax: z.number().positive().max(.60), lichtMax: z.number().positive().max(.25),
+    verdeckung: z.number().nonnegative().lt(1), feuchteanteil: z.number().nonnegative().lt(1),
+    rauheitNass: z.number().positive().max(1),
   }).strict().refine(r => r.wandNassM <= r.wandTrockenM && r.wandTrockenM < r.profilabstandM / 2,
-    'Die feuchte Wand steht steiler und lässt Platz für die Stollen')
-    .refine(r => r.verdeckung + r.feuchteanteil < r.schattenMax, 'Im Schatten bleibt die Innenkante erkennbar'),
+    'Die feuchte Wand steht steiler und lässt Platz für die Stollen'),
   pfote: z.array(z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()])).min(1),
   arten: z.record(Kennung, Spurmass),
 }).strict().refine(w => w.nassS < w.trockenS, 'Nasse Tritte laufen schneller zu')

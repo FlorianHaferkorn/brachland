@@ -12,6 +12,7 @@ import { ladeBild } from '../world/bildspeicher.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { legeSteg, stegTeile, steingrau } from '../world/bachsteg.js';
 import { Spurkontext, useSpurauflage } from './Fussspuren.js';
+import { mitSpurrelief } from '../world/spurnetz.js';
 import SPUREN from '../../content/fussspuren.json';
 import { indiziere, trittflaeche, trittnetz } from '../world/trittflaeche.js';
 import { baueEimer } from './Wassereimer.js';
@@ -31,7 +32,7 @@ const SCHUH = [[0, .055, .042, .075], [0, -.085, .032, .04]];
 
 export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly Fundort[] }) {
   const { scene: hase } = useGLTF('/creatures/firnhase.glb');
-  const mitSpuren = !!useContext(Spurkontext);
+  const mitSpuren = useContext(Spurkontext)?.uniformen;
   const { gruppe, entsorge, probe } = useMemo(() => {
     let probe;
     const gruppe = new THREE.Group(), weg: { dispose(): void }[] = [];
@@ -87,11 +88,12 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
         const lot = indiziere(schlamm);
         probe = (x: number, z: number) => {
           const y = lot(x, z, -Infinity);
-          return Number.isFinite(y) ? { y, nass: 0, wasser: 0 } : undefined;
+          return Number.isFinite(y) ? { y, nass: 0, wasser: 0, art: 'schlamm' as const } : undefined;
         };
       }
       const matsch = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, transparent: true, depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      if (mitSpuren) mitSpurrelief(matsch, mitSpuren, false);
       const lache = new THREE.Mesh(schlamm, matsch);
       lache.receiveShadow = true;
       lache.renderOrder = 1;

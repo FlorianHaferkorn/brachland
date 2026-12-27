@@ -303,7 +303,8 @@ owns: *.test.ts
 | `hofzufahrt.test.ts` | D1420: Radspuren, Decke ohne Stufe, Bewuchs neben Fahrbahn und Häusern, Pfad zur Tür, Aufmaß des Putzhauses gegen LoD2, freie Fenster. |
 | `bergwiese.test.ts` | D1461: gleicher Bestand bei jedem Besuch, freie Wege und Wälder, Blüten in Gruppen, Maße und Dreiecke der Netze. D1535/D1536 prüfen Netzwahl bis 12 m, Übergabe bis 16 m, Auslauf, vollständigen Bestand beim Nachziehen, Deckung von Rispen und Altgras sowie Sprünge je Meter auf 40 m Testwiese. |
 | `grasfluss.test.mjs` | D1535/D1541 · Vier Schalterkombinationen, D1461-Nahfeld, Deckung, Höhe, lineare RGB-Kanäle bei 8/12/20/40/90 m mit sieben Atlasstufen, Talweglicht mit Schatten, Durchlicht und Verdeckung, Gegenprobe Runde 3, Filter bei 75/250 m, Puffertausch, Halmfüße und Grasspitzen am Gelände. Runde 5 prüft das erste sichtbare Blatt, AgX, halbe Mipstufen, Bachufer und Hangfuß am Talweg. |
-| `fussspuren.test.ts` | D1450 · Bodenfilter, Last, Nässe, feste Plätze, Sohlenprofil, GLSL-Lichtfunktion am Schuhrelief, Kontrast, Eigenschatten und Lichtwechsel, Pfoten und Schalen, Seitenfolge und Auflage beider Figuren bei Gang, Lauf, Sprint und Mischgang am Torfweg. |
+| `fussspuren.test.ts` | D1550 · Bodenfilter, Druck, Profil, Tierkontakte und Auflage beider Figuren auf der Tiefenkarte bei Gang, Lauf, Sprint und Mischgang. |
+| `spurkarte.test.ts` | D1552 · Bytegleiche Shader ohne Schalter, Nahabfrage, Ringnaht, Auslaufen und rechnerischer Vergleich beider Schuhe mit der Torfkachel D1436. |
 | `schleichen.test.ts` | D1441 · Belegung, Ducken, Grasgrenze, Entdeckungsabstände, Nachsehen auf der letzten Spur und Auslösung der Begegnung in der Spielszene. |
 | `bergwiese.test.ts` | D1461: gleicher Bestand bei jedem Besuch, freie Wege und Wälder, Blüten in Gruppen, Maße und Dreiecke der Netze. |
 | `atlasrand.test.ts` | D741 · Leerraum im Atlas verdunkelt schmale Halme nicht mehr, Inseln bleiben gleich. |

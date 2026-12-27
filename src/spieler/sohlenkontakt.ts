@@ -183,13 +183,25 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
         if (!gelesen) { messen(spalt, hoehe, aktuell); gelesen = true; }
         // Die Cliplast steigt häufig schon vor dem Kontakt. Erst die aufgelegte Sohle verbraucht den Schritt.
         if (!wechsel.aufgesetzt(i, spalt[i], gang, zyklus)) continue;
-        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-        const o = aktuell[i];
-        for (let k = 0; k < o.length; k += 3) {
-          x0 = Math.min(x0, o[k]); x1 = Math.max(x1, o[k]);
-          z0 = Math.min(z0, o[k+2]); z1 = Math.max(z1, o[k+2]);
+        // Knöchel → Ballen gibt die tatsächliche Auswärtsdrehung vor.
+        // Die Aufstandsfläche in diesen Achsen messen, damit ein diagonaler
+        // Schuh weder länger noch breiter wird. Bei Kurs 0 liegt vorn bei −Z.
+        const fuss = beine[i][2], ballen = fuss?.getObjectByName(i ? 'ball_r' : 'ball_l');
+        let winkel = kurs;
+        if (fuss && ballen) {
+          fuss.getWorldPosition(ziel);
+          ballen.getWorldPosition(vorne);
+          winkel = Math.atan2(ziel.x - vorne.x, ziel.z - vorne.z);
         }
-        tritt((x0 + x1) / 2, (z0 + z1) / 2, kurs, i ? 1 : -1, 1);
+        const s = Math.sin(winkel), c = Math.cos(winkel), o = aktuell[i];
+        let q0 = Infinity, l0 = Infinity, q1 = -Infinity, l1 = -Infinity;
+        for (let k = 0; k < o.length; k += 3) {
+          const q = c*o[k] - s*o[k+2], l = -s*o[k] - c*o[k+2];
+          q0 = Math.min(q0, q); q1 = Math.max(q1, q);
+          l0 = Math.min(l0, l); l1 = Math.max(l1, l);
+        }
+        const q = (q0+q1)/2, l = (l0+l1)/2;
+        tritt(c*q - s*l, -s*q - c*l, winkel, i ? 1 : -1, 1, { lang: l1-l0, breit: q1-q0 });
       }
     },
     setze(hoehe: (x: number, z: number) => number, dt = 0, steht = false, kurve = false, weich = 0) {
