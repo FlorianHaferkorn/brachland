@@ -43,8 +43,8 @@ async function fensterbild(png) {
 
 const adresse = new URL(`http://127.0.0.1:${port}/`);
 adresse.search = new URLSearchParams({
-  // Mittagslicht D1068/D1070, Wolken D755, Sonnenbahn D1532.
-  zeit: '0.53', sonnenstand: '1', klarluft: '1', haufenwolken: '1', milbingerklar: '1',
+  // Tageshimmel D1561–D1564 (Vorgabe), Wolken D755.
+  zeit: '0.4', haufenwolken: '1',
   ...Object.fromEntries(new URLSearchParams(zusatz)),
   region: 'oental', bergwiese: '1', absetzen: '0,0', kamera: await talblick(), fov: '36',
 }).toString();

@@ -32,6 +32,7 @@ export function wildbegegnungsArt(
 export function baueKampfwelt(
   x: number, z: number, blick: number, aufstellung: readonly GegnerArt[], nacht = false,
   wildtierOrt?: readonly [number, number], marionette = false,
+  wildplaetze?: readonly { x: number; z: number }[],
 ): Kampfwelt {
   const spielerin = neuerKaempfer('spielerin', SPIELERIN, x, z, blick);
   const vor = (weite: number, seite: number): [number, number] => [
@@ -43,7 +44,8 @@ export function baueKampfwelt(
   return {
     spielerin,
     gegner: aufstellung.slice(0, 3).map((art, i) => {
-      const [gx, gz] = i === 0 && wildtierOrt ? wildtierOrt : vor(...plaetze[i]);
+      const platz = wildplaetze?.[i];
+      const [gx, gz] = platz ? [platz.x, platz.z] : i === 0 && wildtierOrt ? wildtierOrt : vor(...plaetze[i]);
       const werte = GEGNER_WERTE[art];
       const gegner = neuerKaempfer(`${art}-${i + 1}`, nacht ? naechtlich(werte) : werte, gx, gz, blickAuf(gx, gz, x, z));
       if (marionette && wildtierOrt && i === 0 && art === 'fuchs') gegner.zustand = 'wirtTot';

@@ -125,6 +125,7 @@ import { MELDUNG_KONTEXT, MELDUNG_KONTEXT_ZURUECK, sollSichern } from './spiel/s
 import { benutzeBildrate } from './spiel/bildrate.js';
 import { lokaleVorkommenVermerke, vorkommenSaatId } from './world/vorkommen-id.js';
 import { ergaenzeOentalProben } from './spiel/oental-probenstand.js';
+import { baueLernbogen } from './spiel/lernbogen.js';
 import { istErsterLehrfund, lehrankunft, lehrbeginn } from './spiel/lehrstrecke.js';
 import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/tauchzeug-spind.js';
 import { oentalWegtext } from './spiel/oental-wegtext.js';
@@ -249,6 +250,10 @@ function mutationVon(v: Vorkommen): number {
 const REGENT_PHASE = Number(new URLSearchParams(location.search).get('regent')) || 0;
 /** D906: Kleidung tauscht nur, wer sie auch tragen kann (`?kleidung=1`), und nur Stücke mit Wirkung. */
 const istOhneWirkung = (g: string) => GEGENSTAENDE.get(g)?.wirkung.art === 'zeug' && !(KLEIDUNG_AN && istTragbar(g, GEGENSTAENDE));
+const LERNSTICK: Record<string, string> = {
+  links: 'LS ←', rechts: 'LS →', vor: 'LS ↑', zurueck: 'LS ↓',
+  drehen_links: 'RS ←', drehen_rechts: 'RS →', linie_unten: 'RS ↓',
+};
 const MESSADRESSE = ['absetzen', 'kampf', 'stimmung', 'kamera', 'zeit', 'ansicht', 'regent'].some(k => ORTSPARAMETER.has(k));
 /** `?waffenstufe=3`: beide Waffen auf dieser Stufe (Messlauf, D178). */
 const WAFFENSTUFE_PROBE = (() => { const w = new URLSearchParams(location.search).get('waffenstufe'); return w === null ? undefined : { klinge: Number(w), axt: Number(w), speer: Number(w) }; })();
@@ -345,6 +350,7 @@ interface Weltkampf {
   verhaertet?: { leben: number; schaden: number };
   regent?: string;
   wildtierOrt?: readonly [number, number];
+  wildplaetze?: readonly { id: string; x: number; z: number }[];
   abschluss: Kampfabschluss;
 }
 
@@ -1174,7 +1180,7 @@ function App() {
     // D417: Wer getötet und wer gereinigt ist, gilt auch nach einer Niederlage — und die Ladung der
     // Marke ist verbraucht. Jedes Ende geht als Begegnung an die Reviere (D416, `meldeBegegnungRef`, unten).
     const st0 = standRef.current;
-    const rahmen = { begegnung: alt.id, region: AKTIVE_REGION, zeit: Date.now(), vorkommen: alt.wild?.id };
+    const rahmen = { begegnung: alt.id, region: AKTIVE_REGION, zeit: Date.now(), vorkommen: alt.wild?.id, plaetze: alt.wildplaetze };
     const folgen = st0 && bericht ? folgenDerBegegnung(st0, bericht, rahmen) : null;
     // D882: Was die Getöteten hinterlassen. Nur beim Sieg, wie jede Beute.
     const material = sieg && folgen ? materialVonGetoeteten(folgen.ereignisse) : {};
@@ -1326,9 +1332,10 @@ function App() {
   const verbraucht = useMemo(
     () => lokaleVorkommenVermerke([
       ...(fadenwirt === 'erloschen' ? [MARIONETTE.id] : []),
-      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(stand?.vertrieben ?? []).filter(id => !flieht.has(id)), ...(weltKampf?.wild ? [weltKampf.wild.id] : []),
+      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(stand?.vertrieben ?? []).filter(id => !flieht.has(id)),
+      ...(weltKampf?.wildplaetze?.map(t => t.id) ?? (weltKampf?.wild ? [weltKampf.wild.id] : [])),
     ], AKTIVE_REGION),
-    [stand?.gefangen, stand?.besiegt, stand?.vertrieben, flieht, weltKampf?.wild, fadenwirt],
+    [stand?.gefangen, stand?.besiegt, stand?.vertrieben, flieht, weltKampf?.wild, weltKampf?.wildplaetze, fadenwirt],
   );
 
   /** Stand mit Änderung, aktueller Position und dem Team in Speicherform. */
@@ -1539,16 +1546,18 @@ function App() {
     const takt = setInterval(schritt, 1000, false);
     return () => clearInterval(takt);
   }, [welt, !stand, mulde]);
+  const lernbogen = useMemo(() => welt ? baueLernbogen(AKTIVE_REGION, ort => nachMetern(ort, welt.bbox)) : undefined, [welt]);
   const einzeltiere = useMemo(() => {
     if (!welt || !stand) return undefined;
     const tiere = [...(STUECK?.region === AKTIVE_REGION ? stuecktiere(STUECK, stand, mulde) : []),
       ...VERHAERTETE.map(({ id, kreatur, stufe, ort, blick }) => ({ id, kreatur, stufe, ort, blick }))];
-    if (!tiere.length) return undefined;
-    return tiere.map(({ ort, blick, ...tier }) => {
+    if (!tiere.length) return lernbogen?.tiere;
+    const gesetzt = tiere.map(({ ort, blick, ...tier }) => {
       const [x, z] = nachMetern(ort, welt.bbox);
       return { ...tier, x, z, drehung: blick * Math.PI / 180 };
     });
-  }, [welt, stand?.gereinigt, stand?.besiegt, mulde]);
+    return lernbogen ? [...gesetzt, ...lernbogen.tiere] : gesetzt;
+  }, [welt, stand?.gereinigt, stand?.besiegt, mulde, lernbogen]);
   const begleiter = useMemo(() => {
     if (!STUECK || !welt || !stand || mulde.wolfDa || STUECK.region !== AKTIVE_REGION || stueckausgang(STUECK, stand) !== 'gereinigt'
       || stand.auftraege?.[STUECK.auftrag.id] === 'abgeholt') return undefined;
@@ -1560,9 +1569,9 @@ function App() {
   }, [welt, stand?.gereinigt, stand?.begegnungen, stand?.auftraege, mulde.wolfDa, weltKampf]);
   // D898: Einen Verhärteten erreicht die Heilung der Region nicht.
   const istBefallen = useCallback((id: string) => !gereinigte.has(id) && (istVerhaertet(id) || !regionGeheilt
-    && (id === STUECK?.wolf.id || !!STUECK?.nachTod.some(t => t.id === id) || istZugvorkommen(id, AKTIVE_REGION, revierstand)
+    && (lernbogen?.nachId.has(id) || id === STUECK?.wolf.id || !!STUECK?.nachTod.some(t => t.id === id) || istZugvorkommen(id, AKTIVE_REGION, revierstand)
       || wildZustand(vorkommenSaatId(id), REGENTEN.get(REGENT_ID)?.befall ?? 0, regionGeheilt) === 'befallen')),
-    [gereinigte, regionGeheilt, revierstand]);
+    [gereinigte, regionGeheilt, revierstand, lernbogen]);
 
   // Den früheren Starter erst erzeugen, wenn der noch nicht umgestellte Regentenpfad ihn braucht.
   const regentenTeam = useCallback(() => {
@@ -1584,6 +1593,11 @@ function App() {
   const beginneKampf = useCallback((v: Vorkommen, x: number, z: number) => {
     if (menueSchalter.aktiv() || kampfLaeuftRef.current || weltKampfRef.current || ausstehendeUmweltniederlage.current
       || rastSchreibt.current || aufwachSperre.current || KAMPFPLATZ || gereinigte.has(v.id)) return false;
+    if (lernbogen?.nachId.has(v.id)) {
+      const gruppe = lernbogen.kampf(v.id, istBefallen, verbraucht);
+      return !!gruppe && starteWeltkampf({ id: v.id, wild: v, wildtierOrt: [x, z], wildplaetze: gruppe.plaetze,
+        aufstellung: gruppe.aufstellung, beute: {}, stufe: v.stufe, nacht: false });
+    }
     if (fadenwirt === 'aktiv' && v.id === MARIONETTE.id) {
       // Auch bei der Wehrvorbereitung kein Fang und kein Wechsel in den alten Rundenkampf.
       return starteWeltkampf({ id: v.id, wild: v, wildtierOrt: [x, z], aufstellung: ['fuchs'],
@@ -1605,7 +1619,7 @@ function App() {
       return starteWeltkampf({ id: v.id, wild: v, wildtierOrt: [x, z], aufstellung: [art], beute: {}, stufe: v.stufe, nacht: false });
     }
     return false;
-  }, [fadenwirt, istBefallen, gereinigte, nordhang, regentenvorbereitung, auftragstiere, regentenTeam, starteWeltkampf, menueSchalter]);
+  }, [lernbogen, verbraucht, fadenwirt, istBefallen, gereinigte, nordhang, regentenvorbereitung, auftragstiere, regentenTeam, starteWeltkampf, menueSchalter]);
 
   /**
    * Was ein Sieg einbringt: Erfahrung für den Kämpfer, der im Feld stand, und mit
@@ -2308,7 +2322,8 @@ function App() {
         stoecke={stoecke}
         kampfplatz={KAMPFPLATZ || !!weltKampf}
         kampfAufstellung={weltKampf?.aufstellung ?? KAMPF_AUFSTELLUNG}
-        wildtierOrt={weltKampf?.wildtierOrt}
+        wildtierOrt={weltKampf?.wildtierOrt} wildplaetze={weltKampf?.wildplaetze}
+        lernbogen={!KAMPFPLATZ && (!weltKampf || weltKampf.id === lernbogen?.fuchs.id) ? lernbogen : undefined}
         kampfStand={kampfStand} weltleben={weltleben} lebensvorrat={KAMPFPLATZ ? undefined : lebensvorrat}
         kampfAbschluss={weltKampf?.abschluss}
         regentenkampf={regentenkampf}
@@ -2398,7 +2413,20 @@ function App() {
 
           <Witterung naehe={naehe} spur={TECHNIKEN_AN || BUENDEL_AN || FUNDWAFFEN_AN ? spur : undefined} ort={spielerort} />
           <Untertitel />
-          {!menuepause && SCHLANK && <SchlankeAnzeige weltleben={weltleben} ausdauer={ausdauer} kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}>
+          {!menuepause && SCHLANK && <SchlankeAnzeige weltleben={weltleben} ausdauer={ausdauer} kampf={KAMPFPLATZ || weltKampf ? kampfStand : undefined}
+            lernhilfe={lernbogen && !KAMPFPLATZ ? {
+              reserve: lernbogen.reserve,
+              zeichen: () => {
+                const p = spielerort(), lage = p && lernbogen.probe(p, weltKampf?.id);
+                if (!lage || kleintierangebot) return;
+                if (lage === 'hof' && (verbraucht.has(lernbogen.fuchs.id) || !istBefallen(lernbogen.fuchs.id))) return;
+                const taste = (a: string) => {
+                  if (pad) return LERNSTICK[a] ?? padTaste(a);
+                  return tastenVon(a)[0]?.replace(/^Key/, '').replace('ArrowDown', '↓') ?? '';
+                };
+                return lernbogen.zeichen(lage, taste, stand.richtungskampf !== false && ORTSPARAMETER.get('richtung') !== '0');
+              },
+            } : undefined}>
             {FLASCHE_AN && !KAMPFPLATZ && <Sudflasche inhalt={flascheninhalt(stand)} taste={menueWeltFrei || weltKampf ? tastenVon('trinken')[0]?.replace(/^Key/, '') : undefined}
               onTrinken={menueWeltFrei ? () => trinkeRef.current() : undefined} />}
           </SchlankeAnzeige>}

@@ -76,6 +76,9 @@ export const WATEN_JE_SEK = 7;
 
 /** Brusttiefe in m (RegionsSzene). */
 export const SCHWIMMEN_AB = 1.35;
+/** Vorhandene Spielwerte aus RegionsSzene, m/s und Ausdauerpunkte/s ohne Tauchzeug. */
+export const SCHWIMMEN_TEMPO = 1.6;
+export const SCHWIMMEN_JE_SEK = 9;
 
 /** Meldet Sprint aus dem Bodenschritt nach der Kollisionsauflösung. */
 export function istBodensprint(sprintVortrieb: boolean, trockenerBoden: boolean, tempo: number): boolean {

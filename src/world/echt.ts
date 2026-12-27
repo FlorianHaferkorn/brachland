@@ -316,6 +316,10 @@ export const SONNENLAUF_AN = SONNENSTAND_AN || typeof location === 'undefined' |
 export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
 /** D1068: Mittags kommen Horizont, Dunst und Himmelslicht aus der Rechnung für klare Luft statt vom Goldnebel. Vorgabe aus (Bildregel); `?klarluft=1`. */
 export const KLARLUFT_AN = MITTAG_AN && suche.get('klarluft') === '1';
+/** D1561: blauer Tageshimmel, von Flo am 27.12.2026 freigegeben, Vorgabe an; `?mittagshimmel=0` zeigt vorher. Nur der reguläre Tageslauf D758. Feste Lichtproben und der Moornebel behalten ihren Himmel. */
+export const MITTAGSHIMMEL_AN = suche.get('mittagshimmel') !== '0' && MITTAG_AN && SONNENLAUF_AN && !SONNENSTAND_AN
+  && !KLARLUFT_AN && !HOF_ZIELTREUE_AN && !suche.has('stimmung') && !zielort
+  && suche.get('region')?.trim().toLowerCase() !== 'fahlmoos' && suche.get('himmel') !== 'physik' && !an('takram');
 /**
  * D1071: Laub lässt auch Himmelslicht durch (`windmaterial.ts`). Bisher zog der Durchlass dem Fülllicht bis zu 45 % ab, nur Sonnenlicht
  * kam auf der Rückseite wieder an. Ändert jede Krone zu jeder Tageszeit, deshalb Vorgabe aus (Bildregel); `?laubhimmel=1`.

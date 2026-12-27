@@ -226,7 +226,7 @@ class Mehrfach {
 
 /** Ein Blickstrahl von der Kamera: Strahldichte je Einheit Sonnenbestrahlung. */
 function strahl(m: Medium, t: Durchlass, ms: Mehrfach, hoehenwinkel: number, azimut: number,
-  sonnenhoehe: number, aus: Rgb): Rgb {
+  sonnenhoehe: number, aus: Rgb, profil?: Float32Array, start = 0): Rgb {
   const r0 = RG + KAMERA_KM;
   const ce = Math.cos(hoehenwinkel);
   const w: Rgb = [ce * Math.cos(azimut), Math.sin(hoehenwinkel), ce * Math.sin(azimut)];
@@ -256,7 +256,15 @@ function strahl(m: Medium, t: Durchlass, ms: Mehrfach, hoehenwinkel: number, azi
       const sR = m.rs[k] * dR, sM = m.ms[k] * dM;
       const quelle = (sR * pR + sM * pM) * ts[k] + (sR + sM) * psi[k];
       const schritt = Math.exp(-e[k] * dt);
-      aus[k] += T[k] * quelle * (e[k] > 0 ? (1 - schritt) / e[k] : dt);
+      const weg = e[k] > 0 ? (1 - schritt) / e[k] : dt;
+      aus[k] += T[k] * quelle * weg;
+      if (profil) {
+        // D1561: Die Phasenfunktionen hängen nur vom Blickwinkel zur Sonne ab.
+        // Ihre Vorfaktoren und die isotrope Mehrfachstreuung getrennt integrieren.
+        profil[start + k] += T[k] * sR * ts[k] * weg;
+        profil[start + 3 + k] += T[k] * sM * ts[k] * weg;
+        profil[start + 6 + k] += T[k] * (sR + sM) * psi[k] * weg;
+      }
       T[k] *= schritt;
     }
   }
@@ -265,6 +273,22 @@ function strahl(m: Medium, t: Durchlass, ms: Mehrfach, hoehenwinkel: number, azi
     for (let k = 0; k < 3; k++) aus[k] += T[k] * ts[k] * Math.max(sonne[1], 0) * m.boden / Math.PI;
   }
   return aus;
+}
+
+/** D1561: Eine feste Luftsäule für den Tageslauf. Durchlass und Mehrfachstreuung
+ * hängen nicht von der Uhr ab. Pro Sonnenstand genügen wenige Höhenstrahlen
+ * quer zur Sonne. Damit entfällt nur die kleine azimutabhängige Änderung der
+ * lokalen Sonnenhöhe durch Erdkrümmung entlang des Sehstrahls (Test gegen D368). */
+export function baueLuftsaeule(a: Atmosphaere) {
+  const m = medium(a), t = new Durchlass(m), ms = new Mehrfach(m, t);
+  return (hoehe: number, intervalle: number) => {
+    const profil = new Float32Array(9 * (intervalle + 1));
+    for (let i = 0; i <= intervalle; i++) {
+      const winkel = Math.asin((i / intervalle) ** 2);
+      strahl(m, t, ms, winkel, Math.PI / 2, hoehe, [0, 0, 0], profil, 9 * i);
+    }
+    return { profil, direkt: t.lies(KAMERA_KM, Math.sin(hoehe), [0, 0, 0]) };
+  };
 }
 
 /** Höhenwinkel der Zeile `v` (0…1) der Himmelsansicht — quadratisch zum Horizont verdichtet. */

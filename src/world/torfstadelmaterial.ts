@@ -9,6 +9,7 @@ import { ladeBild } from './bildspeicher.js';
 import { MOOSDECKUNG } from './dachbewuchs.js';
 import { DIELE, TORWAND } from './torfstadel.js';
 import { DACH } from './torfstadelbau.js';
+import { SPUR_GLSL, SPUR_AO, type Spuruniformen } from './spurnetz.js';
 import { KACHEL, SPANNE, trittkachel } from './trittboden.js';
 
 export interface Laternenwerte { ort: { value: THREE.Vector3 }; licht: { value: THREE.Color }; wand: { value: THREE.Vector2 }; zeit: { value: number } }
@@ -88,7 +89,7 @@ const v3 = (c: readonly number[]) => `vec3(${c.map(v => v.toFixed(4)).join(', ')
  * `GRUNDGLANZ` ersetzt die 2 % von senkrecht oben, damit die Pfütze auch dort als Wasser zu lesen ist.
  */
 export const ZUGABE = 1.7, GRUNDGLANZ = .05;
-export function torfbodenmaterial(w: Laternenwerte): THREE.MeshStandardMaterial {
+export function torfbodenmaterial(w: Laternenwerte, spuren?: Spuruniformen): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: bild('dorf-erde', true), normalMap: bild('dorf-erde-relief'), roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uLaterne: w.ort, uLaternenlicht: w.licht, uTorwand: w.wand, uZeit: w.zeit, uTritt: { value: trittbild() } });
@@ -104,7 +105,7 @@ uniform float uZeit;
 float torfWasser = 0., torfFilm = 0., torfNass = 0.;
 vec2 torfNeigung = vec2(0.);`)
       .replace('#include <map_fragment>', /* glsl */`
-  {
+${spuren ? '  vec4 fussspur = frischerTritt(vMoorPos.xz);\n' : ''}  {
     float korn = texture2D(normalMap, vMapUv).b, breit = texture2D(normalMap, vMapUv * .37 + .2).b;
     if (vErde.x + ((korn - .5) * .5 + (breit - .5) * .6) * (1. - .75 * smoothstep(.50, .64, vErde.x)) < .42) discard;
     // Zwei Lagen Tritte, die zweite größer verdreht und flacher; in der Radspur laufen statt dessen Riefen längs.
@@ -112,7 +113,7 @@ vec2 torfNeigung = vec2(0.);`)
     vec4 a = texture2D(uTritt, p), b = texture2D(uTritt, vec2(p.x * .57 - p.y * .41, p.x * .41 + p.y * .57) + .37), r = texture2D(uTritt, vec2(vSpur.x * .85, vSpur.y * .055));
     float rad = vSpur.z, hub = (mix(a.b + .55 * (b.b - .5), r.b + .35 * (a.b - .5), rad * .75) - .5) * ${SPANNE.toFixed(2)};
     torfNeigung = mix((a.rg - .5) * 2.5 + (b.rg - .5) * 1.0, (a.rg - .5) * .9, rad * .75);
-    // Quer zur Fahrt stehen die Riefen steil; die Wegrichtung steckt in den Ableitungen von vSpur.
+${spuren ? '    hub -= fussspur.b;\n    torfNeigung += fussspur.rg;\n' : ''}    // Quer zur Fahrt stehen die Riefen steil; die Wegrichtung steckt in den Ableitungen von vSpur.
     vec2 gx = vec2(dFdx(vSpur.x), dFdy(vSpur.x)); vec3 px = dFdx(vMoorPos), py = dFdy(vMoorPos); float det = px.x * py.z - px.z * py.x;
     vec2 quer = abs(det) > 1e-9 ? vec2(gx.x * py.z - gx.y * px.z, gx.y * px.x - gx.x * py.x) / det : vec2(0.);
     torfNeigung += quer * (r.r - .5) * 2.4 * rad * step(dot(quer, quer), 4.);
@@ -175,8 +176,15 @@ vec2 torfNeigung = vec2(0.);`)
     reflectedLight.directSpecular *= (1. - torfWasser) * (1. - .55 * torfFilm);
     reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular + bild * spiegel * .55 * torfFilm * torfFilm, bild * spiegel, torfWasser);
   }`);
+    if (spuren) {
+      Object.assign(s.uniforms, spuren);
+      // Die Torfdecke liegt über dem Gelände. Dieselbe Höhe speist Wasser,
+      // Verdeckung und Farbe, dieselbe Neigung die normale Lichtrechnung.
+      s.fragmentShader = SPUR_GLSL + s.fragmentShader
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>' + SPUR_AO);
+    }
   };
-  m.customProgramCacheKey = () => 'torfboden-1436';
+  m.customProgramCacheKey = () => spuren ? 'torfboden-1436-fussspuren' : 'torfboden-1436';
   return m;
 }
 

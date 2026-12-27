@@ -212,7 +212,7 @@ export function baueTorfboden(hoehe: Hoehe, pfuetzen: readonly Pfuetze[], spuren
     const lies = (h: Float32Array) => s + t <= 1 ? h[a]*(1-s-t) + h[b]*t + h[c]*s : h[d]*(s+t-1) + h[b]*(1-s) + h[c]*(1-t);
     if (lies(deckung) < .42) return; // mittlere Deckungsgrenze im Torfbodenmaterial
     const wasser = lies(tief);
-    return { y: lies(hoch), wasser, nass: klemme((wasser + .075) / .063) };
+    return { art: 'torf', y: lies(hoch), wasser, nass: klemme((wasser + .075) / .063) };
   };
   // Nur belegte Punkte kommen ins Netz.
   const nummer = new Int32Array(deckung.length).fill(-1), ort: number[] = [], uv: number[] = [], werte: number[] = [], spur: number[] = [], index: number[] = [];

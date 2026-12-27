@@ -24,6 +24,7 @@
  * das könnte ein langsames Bild (100 ms) das aktive Fenster eines Schlags (120 ms) überspringen,
  * und ob ein Treffer zählt, hinge an der Bildrate statt am Spiel.
  */
+import { jagdart, jage, nachBiss, type Jagd } from './gegnersinn.js';
 import { brenne, elementFaktor, entzuende, geraetSchlag, type Aufsatz, type Brand, type Geraet } from './geraete.js';
 import { schadensfaktor, GegnerDaten, WaffenDaten, ReinigenDaten, type Element as ElementName, type SchlagDaten } from '../data/schema.js';
 import REINIGEN_ROH from '../../content/reinigen.json';
@@ -120,6 +121,8 @@ export interface Rolle {
 }
 
 export interface KampfWerte {
+  /** Schlüssel aus content/gegner, bleibt auch bei Nacht und Verhärtung erhalten. */
+  gegnerart?: string;
   schlag: Schlag;
   /** D189: Elemente des Tiers (aus `content/creatures`, im Test gegengeprüft) — Menschen haben keins. */
   elemente?: readonly ElementName[];
@@ -211,9 +214,9 @@ function schlagAusDaten(d: SchlagDaten): Schlag {
  * die leere Rolle setzt der Lader, damit sie nicht neunmal in den Daten steht.
  */
 function gegnerAusDaten(roh: unknown): KampfWerte {
-  const { id: _id, schlag, kette, wache, ...rest } = GegnerDaten.parse(roh);
+  const { id: gegnerart, schlag, kette, wache, ...rest } = GegnerDaten.parse(roh);
   const werte: KampfWerte = {
-    ...rest,
+    ...rest, gegnerart,
     schlag: schlagAusDaten(schlag),
     rolle: { dauer: 0, unverwundbarVon: 0, unverwundbarBis: 0, strecke: 0, kosten: 0 },
   };
@@ -509,6 +512,7 @@ export const GEGNER_KI = {
 export const SCHRITT = 1 / 120;
 
 export interface Kaempfer {
+  jagd?: Jagd;
   id: string;
   werte: KampfWerte;
   x: number; y: number; z: number;
@@ -1093,6 +1097,14 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   }
 }
 
+/** Eine Wand kann den Schritt kürzen. Herausschieben aus einem Hindernis gibt keinen Antrieb. */
+function kontakttempo(dx: number, dz: number, dt: number, tempo: number): [number, number] {
+  const weg = Math.hypot(dx, dz);
+  if (!weg) return [0, 0];
+  const f = Math.min(1 / dt, tempo / weg);
+  return [dx * f, dz * f];
+}
+
 /**
  * Das Verhalten des Übungsgegners.
  *
@@ -1100,11 +1112,28 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
  * einigermassen gerade steht. Im Vorlauf dreht er sich nur mit `schlag.nachdrehen` nach — das ist
  * die Lücke, in die eine Seitwärtsrolle fällt.
  */
-export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber, darf = true, platz?: number): void {
+export function denkeGegner(g: Kaempfer, s: Kaempfer, dt: number, schiebe?: Schieber, darf = true, platz?: number, welt?: Kampfwelt): void {
   if (g.phase === 'gefallen') return;
   if (s.phase === 'gefallen') { raeumeGefallene(g, s, dt, schiebe); return; }
   if (g.aufgegeben !== undefined) { weicheZurueck(g, s, dt, schiebe); return; }
   if (g.werte.wache) { denkeWache(g, s, dt, schiebe); return; }
+  if (welt?.gegnersinn && jagdart(g.werte.gegnerart)) {
+    const umweg = schiebe && ((vx: number, vz: number): [number, number] => {
+      // D944 liefert den Wunschkurs. Auch um die Ecke muss er erst umlenken.
+      const probe = { x: g.x, z: g.z, umweg: g.umweg };
+      geheUm(probe, vx * dt, vz * dt, schiebe);
+      g.umweg = probe.umweg;
+      return kontakttempo(probe.x - g.x, probe.z - g.z, dt, Math.hypot(vx, vz));
+    });
+    const angriff = jage(g.werte.gegnerart, g, s, welt.gegner, welt.recht ?? null, darf, dt, GEGNER_KI, umweg);
+    const j = g.jagd!;
+    const x = g.x + j.vx * dt, z = g.z + j.vz * dt;
+    const [nx, nz] = schiebe && (j.vx || j.vz) ? schiebe(x, z) : [x, z];
+    if (nx !== x || nz !== z) [j.vx, j.vz] = kontakttempo(nx - g.x, nz - g.z, dt, Math.hypot(j.vx, j.vz));
+    g.x = nx; g.z = nz;
+    if (angriff) setzeSchlagAn(g);
+    return;
+  }
   const dx = s.x - g.x, dz = s.z - g.z;
   const d = Math.hypot(dx, dz);
   if (d > GEGNER_KI.wachAb) return;
@@ -1179,7 +1208,7 @@ const UMWEG = { ab: 0.35, frei: 0.6, probe: 0.8, weg: 12 } as const;
  * Ein Schritt in der Ebene, durch Kollision und Gelände geschoben. Ohne Umweg blieb der Wolf vor einem Stein der Mauerkrone
  * drei Sekunden stehen: Er lief stur geradeaus. Ohne Hindernis ist der Schritt derselbe wie immer.
  */
-function geheUm(g: Kaempfer, vx: number, vz: number, schiebe?: Schieber): void {
+function geheUm(g: Pick<Kaempfer, 'x' | 'z' | 'umweg'>, vx: number, vz: number, schiebe?: Schieber): void {
   if (!schiebe) { g.x += vx; g.z += vz; return; }
   const laenge = Math.hypot(vx, vz); if (laenge < 1e-9) return;
   /** Schritt in Richtung `w` (rad): Ziel und Anteil, der in diese Richtung bleibt. */
@@ -1360,6 +1389,8 @@ export function wechsleZiel(von: Kaempfer, kandidaten: readonly Kaempfer[], aktu
 }
 
 export interface Kampfwelt {
+  /** D1556 · Nur reguläre Gegner mit Jagdprofil. */
+  gegnersinn?: boolean;
   spielerin: Kaempfer;
   gegner: Kaempfer[];
   /** Id des aufgeschalteten Gegners oder `null`. */
@@ -1863,7 +1894,7 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
     const plaetze = w.gegner.length > 2 ? wartePlaetze(w) : undefined;
     for (const g of w.gegner) {
       const darf = !atmet && (w.recht === null || w.recht === g.id);
-      if (!w.friedlich) denkeGegner(g, w.spielerin, h, schiebe, darf, plaetze?.get(g.id));
+      if (!w.friedlich) denkeGegner(g, w.spielerin, h, schiebe, darf, plaetze?.get(g.id), w);
     }
     schrittKaempfer(w.spielerin, h, schiebe);
     if (w.geraet) schrittGeraet(w.spielerin, w.geraet);
@@ -1871,7 +1902,14 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
     for (const g of w.gegner) trenneKoerper(w.spielerin, g, h, schiebe);
     const neu = loeseTreffer(w.spielerin, w.gegner);
     const kanal = !!w.marke && w.spielerin.phase === 'reinigen';
-    for (const g of w.gegner) neu.push(...loeseTreffer(g, [w.spielerin]));
+    for (const g of w.gegner) {
+      const treffer = loeseTreffer(g, [w.spielerin]);
+      neu.push(...treffer);
+      if (w.gegnersinn && g.jagd) {
+        if (treffer[0]?.ausgewichen) g.jagd.ausgewichen = g.schwung;
+        if (g.phase === 'erholung' && g.zeit < h) nachBiss(g, w.spielerin.id);
+      }
+    }
     for (const g of w.gegner) if (g.brand) neu.push(...schrittBrand(g, w.spielerin.id, h));
     // D426: Menschen geben beim ersten Haltungsbruch auf; wer aufgab und nicht getötet wird, geht nach der Frist.
     if (w.aufgabe !== false) schrittAufgabe(w, neu, h);

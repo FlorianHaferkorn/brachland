@@ -24,7 +24,7 @@ const HAUS_WEIT = 1100, NAH_WEIT = 75;
 export const laternenort = (): THREE.Vector3 => { const [x, z] = vorTor(LATERNE.s, LATERNE.t); return new THREE.Vector3(x, DIELE + LATERNE.y, z); };
 
 export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Hausmass; hoehe: (x: number, z: number) => number }) {
-  const mitSpuren = !!useContext(Spurkontext);
+  const mitSpuren = useContext(Spurkontext)?.uniformen;
   const bau = useMemo(() => {
     const spuren: { probe?: Spurauflage } | undefined = mitSpuren ? {} : undefined;
     const haus = new THREE.Group(), nah = new THREE.Group(), weg: { dispose(): void }[] = [], ort = laternenort(), wind = { value: 0 };
@@ -51,7 +51,7 @@ export function Torfstadel({ mass, hoehe, gras }: { gras?: Grasbestand; mass: Ha
       nah.add(pendel.gruppe);
     }
     netz(pendel?.gruppe ?? nah, b.glas, laternenglas(werte), false, false);
-    netz(nah, baueTorfboden(hoehe, TORFPFUETZEN_AN ? fuellePfuetzen(hoehe) : [], spuren), torfbodenmaterial(werte), false).name = 'Torfboden';
+    netz(nah, baueTorfboden(hoehe, TORFPFUETZEN_AN ? fuellePfuetzen(hoehe) : [], spuren), torfbodenmaterial(werte, mitSpuren), false).name = 'Torfboden';
     const halme = krautMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), wind), o = new THREE.Object3D(), horste = moorhorste(hoehe); weg.push(halme);
     // Halme sind dünn und durchscheinend: Beide Seiten bekommen das Licht von oben, sonst sind die Rückseiten schwarz.
     const vorher = halme.onBeforeCompile;
