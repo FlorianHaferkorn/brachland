@@ -5,7 +5,9 @@ export const CONTROLLER = typeof location !== 'undefined' && new URLSearchParams
 export function spielstartAdresse(suche = typeof location === 'undefined' ? '' : location.search): string {
   const alt = new URLSearchParams(suche);
   const neu = new URLSearchParams();
-  for (const name of ['controller', 'aktionsblick', 'oberflaeche', 'figureneditor', 'lernbogen']) if (alt.get(name) === '1') neu.set(name, '1');
+  for (const name of ['controller', 'aktionsblick', 'lernbogen']) if (alt.get(name) === '1') neu.set(name, '1');
+  // Vorgabe an: Nur das bewusste Abschalten bleibt erhalten.
+  for (const name of ['oberflaeche', 'figureneditor']) if (alt.get(name) === '0') neu.set(name, '0');
   return neu.size ? '/?' + neu : '/';
 }
 
@@ -15,5 +17,5 @@ export function istStartsuche(suche: string): boolean {
   const p = new URLSearchParams(suche);
   if (!p.size || '?' + p !== suche) return false;
   return [...p].every(([k, v]) => p.getAll(k).length === 1 &&
-    (k === 'held' ? v === 'editor' : (k === 'controller' || k === 'aktionsblick' || k === 'oberflaeche' || k === 'figureneditor' || k === 'lernbogen') && v === '1'));
+    (k === 'held' ? v === 'editor' : k === 'oberflaeche' || k === 'figureneditor' ? v === '0' || v === '1' : (k === 'controller' || k === 'aktionsblick' || k === 'lernbogen') && v === '1'));
 }

@@ -19,11 +19,12 @@ const { einstellungen } = await import('../src/spiel/einstellungen.js');
 const { LADEBILD_AN } = await import('../src/scenes/ladezeit.js');
 const { Ladegrund } = await import('../src/ui/Ladebild.js');
 
-test('Nur die gewählte Oberfläche bleibt bei der Rückkehr neben den Bedienhilfen erhalten', () => {
+test('Nur das bewusste Abschalten der Oberfläche bleibt bei der Rückkehr neben den Bedienhilfen erhalten', () => {
   assert.ok(istStartsuche('?oberflaeche=1&controller=1'));
   assert.ok(istStartsuche('?held=editor&oberflaeche=1'));
-  assert.equal(spielstartAdresse('?oberflaeche=1&region=fahlmoos&controller=1'), '/?controller=1&oberflaeche=1');
-  assert.equal(spielstartAdresse('?oberflaeche=0'), '/');
+  assert.equal(spielstartAdresse('?oberflaeche=1&region=fahlmoos&controller=1'), '/?controller=1');
+  assert.equal(spielstartAdresse('?oberflaeche=0'), '/?oberflaeche=0');
+  assert.ok(istStartsuche('?oberflaeche=0'));
   assert.equal(spielstartAdresse(''), '/');
   assert.equal(istStartsuche('?oberflaeche=1&oberflaeche=1'), false);
   assert.ok(LADEBILD_AN);

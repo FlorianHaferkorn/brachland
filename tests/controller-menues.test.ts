@@ -8,7 +8,8 @@ import { Knoten, name, probe } from './standardpad.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
 
 Object.assign(globalThis, {
-  location: { search: '?controller=1&aktionsblick=1' },
+  // Die bisherige Oberfläche; die neue prüft oberflaeche.test.ts am selben Pad.
+  location: { search: '?controller=1&aktionsblick=1&oberflaeche=0' },
   ResizeObserver: class { observe() {} disconnect() {} },
 });
 Object.assign(Knoten.prototype, {
@@ -242,7 +243,7 @@ test('X, Antworten und Aktionswahl, Reise, Fundtext und Aufwachen bleiben vom Sp
   }));
   assert.equal(name(ui.fokus()), 'Aufwachen erneut versuchen');
   await ui.druck('A', 'Runter');
-  assert.equal(ui.fokus().getAttribute('href'), '/?controller=1&aktionsblick=1');
+  assert.equal(ui.fokus().getAttribute('href'), '/?controller=1&aktionsblick=1&oberflaeche=0');
   await ui.druck('A');
   assert.deepEqual(taten.slice(-2), ['erneut', 'fortsetzen']);
   assert.deepEqual(welt, [], 'Keine Rolle, kein Schlag und kein Sprung');

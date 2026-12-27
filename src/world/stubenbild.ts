@@ -58,17 +58,21 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
     lampe.shadow.mapSize.set(512, 512);
     b.gruppe.add(lampe);
     // Festes Nachtmotiv für die Rast, ohne Eingriff in Spieluhr oder Kalender.
-    // 0,25 lx senkrecht zur Strahlrichtung und 1,1 für diffusen Rückwurf
+    // Dunkeladaptiertes Auge statt echter Beleuchtungsstärke: 3 für den Mond
+    // senkrecht zur Strahlrichtung und 14 für diffusen Rückwurf
     // der Laterne und des Himmels im Innenraum sind Setzungen.
     // Parallelstrahlen aus derselben Richtung wie die Scheibe hinter den Brettern.
-    const mond = new THREE.DirectionalLight(0xb9d1ff, .25);
+    const mond = new THREE.DirectionalLight(0xb9d1ff, 3);
     mond.position.copy(MONDSPALT).sub(STADELAUGE).normalize().multiplyScalar(9);
     mond.castShadow = true;
     Object.assign(mond.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .1, far: 15 });
     mond.shadow.camera.updateProjectionMatrix();
     mond.shadow.normalBias = .002;
     mond.shadow.mapSize.set(1024, 1024);
-    b.gruppe.add(mond, mond.target, new THREE.HemisphereLight(0x92b7ef, 0xb47c55, 1.1));
+    // Rückwurf der Laterne von Boden, Kiste und Torfwand, ohne eigenen Schatten.
+    const rueckwurf = new THREE.PointLight(0xffb070, 8, 0, 2);
+    rueckwurf.position.set(...FLAMME).add(new THREE.Vector3(.75, .35, 1.1));
+    b.gruppe.add(mond, mond.target, rueckwurf, new THREE.HemisphereLight(0x92b7ef, 0xb47c55, 14));
   } else {
     if (wirt) schenke(b);
     else schmiede(b);

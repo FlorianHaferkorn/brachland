@@ -97,9 +97,9 @@ for (const [i, id] of orte.entries()) {
       assert.equal(lampen[0].intensity / 2 ** lampen[0].decay, 26 * tag / 4);
     }
     if (i === 2) {
-      assert.equal(streu.intensity, 1.1);
+      assert.equal(streu.intensity, 14);
       const mond = b.gruppe.children.find(o => o instanceof THREE.DirectionalLight);
-      assert.ok(mond?.castShadow && mond.intensity === .25);
+      assert.ok(mond?.castShadow && mond.intensity === 3);
       const richtung = MONDSPALT.clone().sub(cam.position).normalize();
       assert.ok(richtung.distanceTo(mond.position.clone().normalize()) < 1e-6);
       b.gruppe.updateMatrixWorld(true);

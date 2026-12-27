@@ -300,7 +300,7 @@ const ablage: Ablage & { vorschau?: Platzvorschau } = {
   schluessel: async () => (await (await hole()).getAllKeys(LADEN)).map(String),
 };
 
-/** Die Spielseite bindet die Bildquelle nur mit oberflaeche=1. */
+/** Die Spielseite bindet die Bildquelle in der neuen Oberfläche (Vorgabe, `oberflaeche=0` ohne). */
 interface Platzvorschau {
   lade: (stand: Spielstand) => void;
   schreibe: (stand: Spielstand) => Spielstand;

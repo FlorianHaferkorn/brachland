@@ -4,7 +4,7 @@ import { bestaetigteTauchluft, fuelleTauchluft, type Tauchluft } from '../spiele
 import { talwandelBeiRast } from './talwandel.js';
 import { mitVorrat } from '../kampf/lebensvorrat.js';
 import { warteBis, type Warteziel } from '../bewohner/uhr.js';
-import { schalterAn } from './region.js';
+import { OBERFLAECHE } from '../ui/oberflaeche.js';
 
 type RastErholung = Pick<Spielstand, 'team' | 'marke' | 'letzteZuflucht' | 'leben'>;
 
@@ -54,7 +54,7 @@ export function uebernimmRastErholung(stand: Spielstand, vorher: Spielstand, erh
  * während einer Rast erhalten. Ein schon eingereihter älterer Stand darf den
  * bestätigten Wandel beim folgenden Speichern nicht wieder verlieren.
  */
-export function neueRastschreibung(schreibe: Schreiber, uhrMitPosition = schalterAn('oberflaeche')) {
+export function neueRastschreibung(schreibe: Schreiber, uhrMitPosition = OBERFLAECHE) {
   let letzterAuftrag: Promise<void> | null = null;
   let letzterVollauftrag: Spielstand | undefined;
   let wandelBestaetigt = false;

@@ -28,8 +28,8 @@ test('Start, Fortsetzen und Galerie behalten den Schalter', () => {
   assert.ok(FIGURENEDITOR);
   assert.ok(istStartsuche('?figureneditor=1&held=editor&oberflaeche=1'));
   assert.ok(!istStartsuche('?figureneditor=1&figureneditor=1'));
-  assert.equal(spielstartAdresse('?figureneditor=0'), '/');
-  assert.equal(spielstartAdresse('?figureneditor=1&held=editor&controller=1'), '/?controller=1&figureneditor=1');
+  assert.equal(spielstartAdresse('?figureneditor=0'), '/?figureneditor=0');
+  assert.equal(spielstartAdresse('?figureneditor=1&held=editor&controller=1'), '/?controller=1');
 });
 
 test('Schriftfarben der Oberfläche auf Anthrazit und dem Grundton des Bandes erreichen 4,5 zu 1', () => {

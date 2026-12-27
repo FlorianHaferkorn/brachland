@@ -1,3 +1,4 @@
+import './neue-oberflaeche.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { act, createElement as element } from 'react';
@@ -104,7 +105,6 @@ test('Nach dem Löschen von Platz 1 bleibt die alte Fassung im Archiv und ersche
 });
 
 test('Erst nach beiden Bestätigungen verschwindet genau der gewählte Platz samt Rast.', async t => {
-  Object.assign(globalThis, { location: { search: '?oberflaeche=1&controller=1' } });
   const { MenueRahmen } = await import('../src/ui/MenueRahmen.js');
   const db = speicher();
   const vorher = new Map(db.daten);

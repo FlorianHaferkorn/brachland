@@ -34,7 +34,7 @@ export async function starteSpiel(
 }
 
 if (typeof window !== 'undefined') {
-  const figuren = new URLSearchParams(location.search).get('figureneditor') === '1';
+  const figuren = new URLSearchParams(location.search).get('figureneditor') !== '0';
   const editorstil = figuren ? import('./ui/Figureneditor.css') : undefined;
   const gestaltung = OBERFLAECHE || figuren ? import('./ui/Oberflaeche.css') : undefined;
   if (OBERFLAECHE) document.documentElement.classList.add('oberflaeche');

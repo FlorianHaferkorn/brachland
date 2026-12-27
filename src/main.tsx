@@ -783,7 +783,7 @@ function App() {
         if (!bestaetigt) return;
         if (punkt && zuflucht) {
           setLehrblick(punkt[2]);
-          setHinweis(`Sie wachen in ${zuflucht.name} auf.${ORTSPARAMETER.get('oberflaeche') === '1' ? '' : ' Irgendwer hat Sie hergebracht.'}`);
+          setHinweis(`Sie wachen in ${zuflucht.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat Sie hergebracht.'}`);
           return;
         }
         const einstieg = fahlmoosAnkunftshinweis(stand.region, geschrieben.region, geschrieben.orte);
@@ -1146,7 +1146,7 @@ function App() {
     spielerSprung.current = punkt;
     lebensvorrat.current = VOLL;
     if (!MESSADRESSE) sichereRef.current?.({}, teamRef.current);
-    setHinweis(`${zusatz}Sie wachen in ${z.name} auf.${ORTSPARAMETER.get('oberflaeche') === '1' ? '' : ' Irgendwer hat Sie hergebracht.'}${liegt}`);
+    setHinweis(`${zusatz}Sie wachen in ${z.name} auf.${OBERFLAECHE ? '' : ' Irgendwer hat Sie hergebracht.'}${liegt}`);
     return true;
   }, []);
   useEffect(() => {

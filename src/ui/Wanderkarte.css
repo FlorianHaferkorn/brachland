@@ -163,6 +163,13 @@ html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
   .oberflaeche .kartenlegende .kartenzeichen.spieler { color: var(--emaille); }
   .oberflaeche .kartenlegende .kartenzeichen.pegel { color: #9ebcd6; }
   .oberflaeche .kartenlegende .weg { transform: scaleX(1.55); }
+  /* Mit Wegbeschreibung braucht die Spalte Platz: Die Legende rückt zusammen
+     und bleibt über „Schließen“. */
+  .oberflaeche .wanderkarte:has(.kartenweg section) .kartenweg > div {
+    min-height: calc((50 + 19 * 1.55 + 31 + 38 * 1.18 + 16) * var(--u) + 1px);
+  }
+  .oberflaeche .wanderkarte:has(.kartenweg section) .kartenlegende { gap: calc(3 * var(--u)); }
+  .oberflaeche .wanderkarte:has(.kartenweg section) .kartenlegende .kartenzeichen { width: calc(28 * var(--u)); }
   .oberflaeche .kartenlegende span:has(.weg) { order: -3; }
   .oberflaeche .kartenlegende span:has(.fund) { order: -2; letter-spacing: .095em; }
   .oberflaeche .kartenlegende span:has(.ort) { order: -1; }

@@ -14,8 +14,8 @@ owns: *.ts, *.tsx
 | Deine Aufgabe ist … | Lies | NICHT nötig |
 |---|---|---|
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
-| Figur erstellen D1601–D1608, nur `?figureneditor=1` | `ui/Figureneditor.tsx`, `ui/Figureneditor.css`, `ui/heldEditorEingabe.ts`, `ui/Figurenbuehne.tsx`, `ui/buehnenkamera.ts`, `ui/buehnengeraet.ts`, `ui/Figurenbilder.tsx`, `spieler/figurenwahl.ts`, `spieler/gesichtsform.ts`, `spieler/held.ts` | `engine/` |
-| Gemeinsame Spieloberfläche D1609–D1620, nur `?oberflaeche=1` | `ui/oberflaeche.ts`, `start.ts`, `ui/Oberflaeche.css`, `ui/klebeband.svg`, `ui/menueberg.svg`, `ui/Register.css`, `ui/Ortsbild.css`, `ui/Heftbild.tsx`, `ui/Pegelstab.tsx` | `ui/menueGestaltung.ts` (bisherige Fassung) |
+| Figur erstellen D1601–D1608, Vorgabe, `?figureneditor=0` ohne | `ui/Figureneditor.tsx`, `ui/Figureneditor.css`, `ui/heldEditorEingabe.ts`, `ui/Figurenbuehne.tsx`, `ui/buehnenkamera.ts`, `ui/buehnengeraet.ts`, `ui/Figurenbilder.tsx`, `spieler/figurenwahl.ts`, `spieler/gesichtsform.ts`, `spieler/held.ts` | `engine/` |
+| Gemeinsame Spieloberfläche D1609–D1620, Vorgabe, `?oberflaeche=0` ohne | `ui/oberflaeche.ts`, `start.ts`, `ui/Oberflaeche.css`, `ui/klebeband.svg`, `ui/menueberg.svg`, `ui/Register.css`, `ui/Ortsbild.css`, `ui/Heftbild.tsx`, `ui/Pegelstab.tsx` | `ui/menueGestaltung.ts` (bisherige Fassung) |
 | Wanderkarte und Fundbilder | `ui/Wanderkarte.tsx`, `ui/kartendruck.ts`, `ui/kartenumriss.ts`, `ui/Wanderkarte.css`, `ui/Beutel.css`, `ui/Beutelbild.tsx`, `ui/fundmodell.ts` | `engine/` |
 | Eine Farbe ändern, egal wo sie steht | `world/palette.ts` | alles andere |
 | Welche Tasten die Kampfhinweise zeigen, Pad oder Tastatur (D831) | `ui/eingabeart.ts` → `ui/Kampfanzeige.tsx`, `ui/Sudflasche.tsx`; `../tests/eingabeart.test.ts` | `engine/` |

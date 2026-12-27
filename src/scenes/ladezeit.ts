@@ -13,6 +13,7 @@
  *
  * Gemessen ab `performance.timeOrigin` (Beginn der Navigation), in Sekunden.
  */
+import { OBERFLAECHE } from '../ui/oberflaeche.js';
 import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
 import { BODEN_AN, STREU_AN, WELTLOOK_AN, WELTMOBILIAR_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 
@@ -66,7 +67,7 @@ export function aufbauLaeuft(): boolean { return ladezeit() === null || imAufbau
 
 /** D1067: `?ladebild=1` deckt die Welt zu, bis sie steht, und zeigt, worauf gewartet wird. Vorgabe aus, bis Flo es gesehen hat. */
 export const LADEBILD_AN = ORTSPARAMETER.get('ladebild') === '1'
-  || (ORTSPARAMETER.get('oberflaeche') === '1' && !ORTSPARAMETER.has('ladebild'));
+  || (OBERFLAECHE && !ORTSPARAMETER.has('ladebild'));
 /** Ab hier lohnt der Hinweis, dass es beim nächsten Mal schneller geht. */
 export const LADEHINWEIS_AB_MS = 8000;
 

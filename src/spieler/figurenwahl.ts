@@ -7,7 +7,8 @@ import daten from '../../content/figurenwahl.json';
 export type Figurenform = z.infer<typeof Formschema>;
 export type Entwurf = HeldWahl & { form: Figurenform };
 export const GRUPPEN = ['Vorlage', 'Körper', 'Gesicht', 'Haar', 'Haut', 'Kleidung', 'Name'] as const;
-export const FIGURENEDITOR = typeof location !== 'undefined' && new URLSearchParams(location.search).get('figureneditor') === '1';
+/** Seit 27.12.2026 Vorgabe (Freigabe Flo); `?figureneditor=0` zeigt den alten Editor. */
+export const FIGURENEDITOR = typeof location !== 'undefined' && new URLSearchParams(location.search).get('figureneditor') !== '0';
 
 const { groesse, koepfe } = daten;
 const begrenze = (cm: number) => Math.min(groesse.max, Math.max(groesse.min, cm));
