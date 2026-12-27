@@ -45,11 +45,15 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei) {
   const trab = kim.find(c => c.name === 'Kim_Lauf')!;
   const lauf = kimodolauf(bestand.find(c => c.name === 'Auf_Lauf')!, trab, datei.scene);
   lauf.userData.ruhe = ruhemarken(lauf,datei.scene);
+  // Dieselben Spuren, eigener Mixerschlüssel. Beim Übergang zur
+  // Wegsteuerung nimmt die Spielkette die Sprintaktion hinzu.
+  const antritt = new AnimationClip('Kim_Antritt',lauf.duration,lauf.tracks);
+  antritt.userData = lauf.userData;
   const hang = new AnimationClip('Kim_Trab',trab.duration,trab.tracks);
   hang.userData = trab.userData;
   const stand = bestand.find(c=>c.name===STANDCLIP)!;
   const wechsel = [...kim.filter(c=>c!==trab),hang].map(c=>laufarme(c,lauf,stand));
-  return kimodoHaende([...bestand, ...wechsel, lauf, kimodosprint(lauf)], STANDCLIP);
+  return kimodoHaende([...bestand, ...wechsel, antritt, lauf, kimodosprint(lauf)], STANDCLIP);
 }
 
 /** Hängt die Aufnahmen an die Clips an, ohne einen gleichnamigen zu ersetzen. Ohne Schalter dieselbe Liste und kein Laden. */

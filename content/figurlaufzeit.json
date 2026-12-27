@@ -17,6 +17,12 @@
     "luft": 0.1
   },
   "kimodo": {
+    "antritt": {
+      "takt": 150, "aufschub": 0.022, "hubBeschleunigung": 110,
+      "verzug": 0.053, "bogen": 0.045, "abrollen": 0.88, "beugung": 0.03, "abdruck": [0.0333, 0.4, 0.66, 0.93], "vor": [0.23, 0.29, 0.35],
+      "frei": [0.075, 0.105, 0.14], "senken": 0.052, "hubTempo": 1.26,
+      "warum": "D1338/1339. Setzungen am Spielrig. Takt der ersten drei Schritte in Schritten/min, Abdruckzeiten in s. Im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² als Setzung für den aktiv bewegten Fuß, nicht für den Schwerpunkt. Zeitversatz und zusätzlicher Verzug in der Mitte des Antritts in s für den Anschluss an die bisherige Phase von Auf_Lauf. Fersenwinkel in rad, Beugereserve, Ballen vor der Spielerachse beim Aufsatz, Schwunghöhen und maximale Senkung in m. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen. Die Beinreichweite und die Drehung der Sohle ändern zusätzlich die Ballenhöhe."
+    },
     "rolle": {
       "marken": [
         [0, 0, 14, -11, 0, 0, 0.92, -0.06, 0.1],

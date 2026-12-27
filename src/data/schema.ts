@@ -1598,6 +1598,14 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    antritt: z.object({
+      takt: z.number().min(150).max(190), aufschub: sek(.03), hubBeschleunigung: z.number().positive().max(150),
+      verzug: sek(.1), bogen: sek(.1),
+      abrollen: z.number().positive().max(1.3), beugung: z.number().positive().max(.06),
+      abdruck: z.tuple([sek(.1),sek(.4),sek(.8),sek(1.2)]),
+      vor: z.array(z.number().positive().max(.45)).length(3), frei: z.array(z.number().min(.06).max(.15)).length(3),
+      senken: z.number().positive().max(.06), hubTempo: z.number().positive().max(1.5), warum: z.string().min(1),
+    }).strict().refine(a=>a.abdruck.every((t,i)=>t<(i+1)*60/a.takt && (!i || t>a.abdruck[i-1]))),
     rolle: z.object({
       marken: z.array(z.tuple([grad(45),grad(45),grad(410),z.number().min(-30).max(410),
         z.number().min(-60).max(60),grad(70),z.number().positive().max(1),z.number().min(-1).max(1),z.number().min(-1).max(1)])).min(2)

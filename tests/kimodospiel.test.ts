@@ -1057,3 +1057,171 @@ function standprobe(an:boolean, sekunden:number) {
 standprobe(false,35);
 standprobe(true,16);
 standprobe(true,35);
+
+// D1338/1339 · Wie start.py in Weltachsen, 60 Hz. Die zweite Differenz
+// bezieht sich auf das Becken, die Ballengeschwindigkeit auf den Boden.
+function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=Infinity) {
+  gruppe.position.set(0,0,0); gruppe.rotation.y=0; neigung.rotation.set(0,0,0); figur.position.y=0;
+  const mixer = new T.AnimationMixer(figur);
+  const bank = (n:string)=>mixer.clipAction(clip(n)), k = new Kimodoschritt(), v = { x:0, z:0 };
+  const fein = new Koerperfein(figur,RIG_MENSCH,mess[0].tief), tr = new PosenTraegheit(sammleKnochen(figur));
+  const sohle = baueSohlenkontakt(figur,true)!;
+  const haende = ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand));
+  const eich = bank(FIGUR.wenden.stand).play(); mixer.update(0); fein.eicheHuefte(); eich.stop();
+  const stand = new Kimodostand(figur,mixer,clip(STANDCLIP),sohle.knoechelhoehe);
+  if (rechts) for (let i=0;i<15*60;i++) stand.schritt(dt,true,0);
+  let a = stand.aktion.play(), blick=0;
+  const ort = (n:string)=>kn(n).getWorldPosition(new T.Vector3());
+  const namen = ['hand_l','hand_r','foot_l','foot_r','calf_l','calf_r','lowerarm_l','lowerarm_r','Head','spine_03'];
+  const vor = new T.Vector3(-Math.sin(grad*GRAD),0,-Math.cos(grad*GRAD));
+  const reihe: {i:number; p:T.Vector3; tempo:number; clip:Kimodoschritt['clip']; kontakt:number; neigung:number; rel:T.Vector3[]; b:T.Vector3[]; f:T.Vector3[]}[] = [];
+  for(let i=-30;i<los+Math.ceil(ziel/3.2*60)+36;i++) {
+    const soll = i<0 || i>=los ? 0 : i<umkehr ? ziel : -ziel;
+    const bahn=!!soll || Math.hypot(v.x,v.z)>.001;
+    if (bahn) k.lenke(v,soll*vor.x,soll*vor.z,dt,false,false);
+    const x=gruppe.position.x, z=gruppe.position.z;
+    if (bahn) {
+      gruppe.position.x+=v.x*dt;
+      gruppe.position.z+=v.z*dt;
+    }
+    // Wie in RegionsSzene zählt nach der Kollision der zurückgelegte Weg.
+    v.x=(gruppe.position.x-x)/dt;
+    v.z=(gruppe.position.z-z)/dt;
+    const tempo = Math.hypot(v.x,v.z), d = Math.atan2(-v.x,-v.z)-blick, max = BEWEGUNG.laufen.laufDrehen*GRAD*dt;
+    if (tempo>.001) blick+=T.MathUtils.clamp(Math.atan2(Math.sin(d),Math.cos(d)),-max,max);
+    const nachsetzen=!!k.abbruch && !bahn;
+    if (!i) assert.equal(stand.zeit>.5 && stand.zeit<1.5,rechts);
+    const probe = k.pose(bank,bahn || nachsetzen,tempo,blick,bahn && !soll || nachsetzen,0,sprint,stand,dt);
+    const halt = stand.schritt(dt,!probe,k.sprintAnteil,1);
+    if (halt) k.merkeStand(stand.zeit);
+    const neu = probe ?? halt!;
+    if (a!==neu) {
+      tr.wechsel(uebergangsDauer(a===stand.aktion?'stand':'gang',probe?'gang':'stand',FIGUR.uebergang));
+      mixer.stopAllAction(); a=neu.reset().play();
+    }
+    a.timeScale=0; a.time=probe ? Math.min(k.zeit,a.getClip().duration-1e-7) : stand.zeit;
+    a.weight=1-k.sprintAnteil;
+    if (k.clip==='Kim_Lauf') {
+      const schnell = bank('Kim_Sprint').play();
+      schnell.timeScale=0; schnell.time=a.time; schnell.weight=k.sprintAnteil;
+    }
+    mixer.update(dt); tr.nachMixer(dt);
+    if (!probe) sohle.liesSchritt();
+    const e = { kimodo:probe?k:undefined, knoechelhoehe:probe?sohle.knoechelhoehe:undefined,
+      standAtem:halt?stand.hub:undefined, gier:probe?k.blick:blick, tempo, rennen:RENNEN, sanfteBahn:bahn && !!probe, straff:0,
+      fokus:null, steht:!probe, standAbstand:probe?undefined:0, hoeheAn:boden, fuesse:true, halten:true, hang:true, staerke:1, weite:probe?k.weite:1 };
+    const lage=fein.schritt(dt,e);
+    gruppe.rotation.y=lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen);
+    fein.knochen(dt,e);
+    if(probe) sohle.loeseStand(); else sohle.setze(boden,dt,true,false,FIGUR.fuss.hang.becken);
+    haende.forEach(h=>h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand));
+    tr.ende();
+    const p=ort('pelvis'), brust=ort('neck_01').sub(p);
+    if (i>=-2) reihe.push({i,p,tempo,clip:k.clip,kontakt:probe?k.kontakt:10,
+      neigung:Math.atan2(brust.dot(vor),brust.y)/GRAD, rel:namen.map(n=>ort(n).sub(p)),
+      b:ballen.map(b=>b.getWorldPosition(new T.Vector3())),f:fuesse.map(b=>b.getWorldPosition(new T.Vector3()))});
+  }
+  mixer.stopAllAction();
+  const waagrecht = (a:T.Vector3,b:T.Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const bilder=reihe.slice(2).map((b,i)=>{
+    const alt=reihe[i+1], davor=reihe[i];
+    const diff=b.rel.map((p,j)=>100*p.clone().addScaledVector(alt.rel[j],-2).add(davor.rel[j]).length());
+    const a=Math.max(...diff);
+    return {...b,a,glied:namen[diff.indexOf(a)],v:waagrecht(b.p,alt.p)*60,
+      dy:b.b.map((p,j)=>100*Math.abs(p.y-alt.b[j].y)),speed:b.b.map((p,j)=>waagrecht(p,alt.b[j])*60)};
+  });
+  const start=reihe[1];
+  return {bilder,start,vor};
+}
+
+type Startfilm = ReturnType<typeof antritt>['bilder'];
+function kontaktwerte(bilder:Startfilm, von:number, bis=bilder.length) {
+  const teil=bilder.slice(von,bis), gleiten:number[]=[];
+  let sprung=0, wechsel=0;
+  for (const t of teil) {
+    const vorher=bilder[t.i-1]?.kontakt ?? 10;
+    for (let j=0;j<2;j++) {
+      const bit=2<<(2*j);
+      if ((t.kontakt^vorher)&bit) {
+        sprung=Math.max(sprung,t.dy[j]);
+        wechsel++;
+      }
+      if (t.kontakt & vorher & bit) gleiten.push(t.speed[j]*100);
+    }
+  }
+  const spitze=teil.reduce((a,b)=>a.a>b.a?a:b);
+  assert.ok(gleiten.length && quantil(gleiten,.9)<12,'Ballen gleitet im Kontakt');
+  return {sprung,wechsel,a:spitze.a,glied:spitze.glied,bild:spitze.i,p90:quantil(gleiten,.9)};
+}
+function pruefeAntritt(grad:number,rechts:boolean,ziel:number) {
+  const {bilder:b,start,vor}=antritt(grad,ziel,145,rechts);
+  const vorlauf=b[2].p.clone().sub(start.p);
+  assert.ok(vorlauf.dot(vor)>0 && vorlauf.add(b[2].rel[9]).sub(start.rel[9]).dot(vor)>0,'Reaktion bis Bild drei');
+  let hoch=0;
+  const ende=b.findIndex(t=>t.tempo>=ziel-1e-6);
+  assert.equal(ende+1,Math.ceil(ziel*60/3.6));
+  for (const t of b.slice(0,ende+1)) {
+    assert.ok(t.v>0 && t.v>=hoch-.05,'Beckentempo bei '+t.i);
+    hoch=Math.max(hoch,t.v);
+  }
+  const zuerst=Number(!rechts), schritte:number[]=[], weiten:number[]=[];
+  assert.ok(b[5].b[zuerst].y>start.b[zuerst].y+.005,'Schwungfuß noch am Boden');
+  for (let nr=0;nr<3;nr++) {
+    const j=(zuerst+nr)%2, bit=2<<(2*j);
+    const ab=b.findIndex(t=>t.i>(schritte[nr-2]??-1) && !(t.kontakt&bit));
+    const auf=b.findIndex(t=>t.i>ab && (t.kontakt&bit));
+    assert.ok(ab>=0 && auf>ab && (nr || ab<6));
+    const takt=3600/(auf-(schritte[nr-1]??-1));
+    assert.ok(takt>=150 && takt<=190);
+    schritte.push(auf);
+    const luft=b.slice(ab,auf+1);
+    const hub=Math.max(...luft.map(t=>t.b[j].y))-start.b[j].y;
+    assert.ok(hub>=.06 && hub<=.15,'Schwunghöhe in m '+hub);
+    // Ein Maximum je Schwung. 5 cm/s Toleranz am Scheitel als Setzung.
+    const v=luft.map(t=>t.speed[j]);
+    for (let i=1;i<v.length-1;i++)
+      assert.ok(v[i]+.05>=Math.min(Math.max(...v.slice(0,i)),Math.max(...v.slice(i+1))),'Schwung stockt '+(ab+i));
+    if (!grad) {
+      const t=b[auf];
+      assert.ok(t.rel[j].clone().sub(t.rel[1-j]).dot(vor)<0,'Arm und Bein gleichläufig');
+      // start.py verwendet den Abstand der Fußknochen in Laufrichtung.
+      const weite=t.f[j].clone().sub(t.f[1-j]).dot(vor);
+      assert.ok(weite>(weiten.at(-1)??0));
+      weiten.push(weite);
+    }
+  }
+  const bis=schritte[2]+1, werte=kontaktwerte(b,0,bis);
+  const senke=100*(start.p.y-Math.min(...b.slice(0,bis).map(t=>t.p.y)));
+  assert.ok(senke<=6 && werte.sprung<=2.5 && werte.a<=4,JSON.stringify({grad,rechts,ziel,senke,werte}));
+  const neigung=Math.max(...b.slice(0,bis).map(t=>t.neigung));
+  if (ziel===RENNEN) assert.ok(kontaktwerte(b,bis,ende+1).sprung<=2.5);
+  if (!grad) {
+    assert.ok(neigung>=12 && neigung<=20);
+    console.log('Antritt',ziel,rechts,{weiten:weiten.map(runde),senke,neigung,...werte},'Anschluss ab Bild',bis,kontaktwerte(b,bis,ziel===RENNEN ? ende+1 : 145));
+  }
+  return {senke,neigung,...werte};
+}
+const starts:ReturnType<typeof pruefeAntritt>[]=[];
+for (let grad=0;grad<360;grad+=45) for (const rechts of [false,true]) {
+  const lauf=pruefeAntritt(grad,rechts,GEHEN), schnell=pruefeAntritt(grad,rechts,RENNEN);
+  if (!grad) assert.ok(schnell.neigung>lauf.neigung);
+  starts.push(lauf,schnell);
+}
+console.log('32 Starts, Maxima cm, cm/Bild, cm/Bild², cm/s und Grad',
+  ...(['senke','sprung','a','p90','neigung'] as const).map(k=>runde(Math.max(...starts.map(t=>t[k])))));
+for (const rechts of [false,true]) {
+  for (const los of [1,6,12,24]) {
+    const {bilder}=antritt(0,GEHEN,los,rechts);
+    const w=kontaktwerte(bilder,0);
+    assert.ok(w.a<=4 && w.sprung<=2.5 && !bilder.at(-1)!.clip && !bilder.at(-1)!.tempo,JSON.stringify({los,rechts,w}));
+  }
+  const halt=antritt(0,GEHEN,120,rechts).bilder;
+  const wende=antritt(0,GEHEN,280,rechts,100).bilder;
+  const stopp=kontaktwerte(halt,120), kehre=kontaktwerte(wende,100,240);
+  console.log('Anhalten und Wende, rechts belastet',rechts,{stopp,kehre});
+  assert.ok(stopp.wechsel>=4 && stopp.sprung<=2.5 && kehre.wechsel>=4 && kehre.sprung<=2.5);
+  assert.ok(halt.slice(120).some(t=>t.neigung<0 && t.b.some(p=>p.z<t.p.z)));
+  const ruhe=halt.filter(t=>!t.clip);
+  assert.ok(ruhe.length>=30 && ruhe.every(t=>!t.tempo && Math.max(...t.speed)<1),'Nachrücken im Stand');
+  assert.ok(wende.some(t=>t.clip==='Kim_Links' || t.clip==='Kim_Rechts') && wende[239].p.z>wende[238].p.z);
+}

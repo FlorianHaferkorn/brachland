@@ -6408,9 +6408,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       }
     }
     const kimodo = KIMODO ? schritt.current.kimodo : undefined;
-    const probe = kimodo?.pose(aktionen, fein && !!schritt.current.sprintbahn && !k && !reittier && !landOben
+    // Nach kurzem Antippen endet der Spielweg vor dem letzten Aufsatz.
+    const nachsetzen = !!kimodo?.abbruch && !schritt.current.sprintbahn && art === 'stand';
+    const probe = kimodo?.pose(aktionen, fein && (!!schritt.current.sprintbahn || nachsetzen) && !k && !reittier && !landOben
       && fusskontaktErlaubt && (!geraet.current || GERAETEBILD.stand === 'gurt') && !schritt.current.haende.traegt && (art === 'gang' || art === 'stand'),
-      tempo, laufblick, schritt.current.bremst, lz?.phase, lz?.sprint);
+      tempo, laufblick, schritt.current.bremst || nachsetzen, lz?.phase, lz?.sprint, kimodostand, Math.min(dt,.1)*ZEITLUPE);
     if (probe) { ziel = probe; art = 'gang'; }
     // ---- D461: Wenden im freien Stand (`figur/wende.ts`). Die Hüfte hält ihre Richtung, bis der Blick ihr um `abGrad`
     // davongelaufen ist; dann tritt die Figur mit einem Wendeclip um genau dessen Winkel um. Nur wo nichts anderes die
@@ -6477,7 +6479,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
           && !schritt.current.haende.traegt && (!geraet.current || GERAETEBILD.stand === 'gurt');
         const stand = kimodostand.schritt(dtK,frei,kimodo?.sprintAnteil ?? 0,schritt.current.ausdauerAnteil);
         L.eingabe.standAtem = stand ? kimodostand.hub : undefined;
-        if (stand) ziel = stand;
+        if (stand) {
+          ziel = stand;
+          kimodo?.merkeStand(kimodostand.zeit);
+        }
       }
       // D1335: Schritte ungleich lang, bergauf kürzer — die Schrittzahl gleicht es aus, das Tempo bleibt.
       if (LEBENDIG && !k && !reittier && hoeheAn && gruppe.current && art === 'gang') {
