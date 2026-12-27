@@ -83,6 +83,20 @@ export class PosenTraegheit {
     this.offen = Math.max(this.offen, dauer); if (hart) this.hart = hart; this.beine = beine ?? null;
   }
 
+  /** Beim Abbruch des Antritts die letzte belastete Stellung mitnehmen.
+   * Der neue Clip kennt den Versatz der Bein-IK nicht. Der letzte
+   * Drehimpuls vor der IK bleibt erhalten. */
+  ausAntritt(): void {
+    if (!this.bereit) return;
+    this.knochen.forEach((b,i)=>{
+      if (!/^(thigh|calf|foot)_/.test(b.name)) return;
+      const j=4*i;
+      _q.fromArray(this.schluss,j).multiply(_qp.fromArray(this.vorher,j).invert());
+      _qp.fromArray(this.davor,j).premultiply(_q).toArray(this.davor,j);
+      _q.fromArray(this.schluss,j).toArray(this.vorher,j);
+    });
+  }
+
   /** D1338: Beim Eintauchen in die Rolle zählt die erreichte Höhe
    * nach Bein-IK am Hang. Das Spielrig führt die Höhe auf lokal Z.
    * Der neue Clip misst sie senkrecht zur Auflagefläche. */
@@ -327,7 +341,7 @@ export interface FeinEingabe {
   schulterrolle?: boolean;
   /** D1338: Kontaktbits (Ferse, Ballen je Seite) und Restneigung in rad. */
   knoechelhoehe?: NonNullable<ReturnType<typeof baueSohlenkontakt>>['knoechelhoehe'];
-  kimodo?: Pick<Kimodoschritt, 'antritt' | 'abbruch' | 'startzeit' | 'gleichlauf' | 'cmu' | 'beckenhub' | 'stuetze' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
+  kimodo?: Pick<Kimodoschritt, 'kippen' | 'senke' | 'vorlage' | 'antritt' | 'abbruch' | 'startzeit' | 'gleichlauf' | 'cmu' | 'beckenhub' | 'stuetze' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
   /** D1335: Neigung nach Antritt und Bremsen; `steigung` des Wegs (Höhe je Meter, bergauf positiv). */
   lebendig?: boolean; steigung?: number;
   /** D1336: Beide Arme sind frei (Gehen, Laufen, Stehen ohne Last und ohne eigene Armbewegung). */
@@ -421,11 +435,15 @@ class Haftung {
   lage = new THREE.Quaternion();
   ablage = new THREE.Quaternion();
   abhub = 0;
+  hubVor = 0;
+  hubImpuls = 0;
   bereit = false;
   gier = 0;
   ausStand = false;
   punkt = new THREE.Vector3();
   ab = new THREE.Vector3();
+  impuls = new THREE.Vector3();
+  drehImpuls = new THREE.Quaternion();
   ziel = new THREE.Vector3();
   u = 1;
   hub = 0;
@@ -498,15 +516,16 @@ function fuehreBecken(bahn: Beckenbahn, kn: THREE.Object3D, dt: number, ziel: nu
     // Die Neigung dreht die Figurgruppe um den Boden. Diese Drehung
     // darf den Spielweg nicht ein zweites Mal beschleunigen.
     if (!bahn.da && !bahn.letzteLage.y) bahn.stand.set(x,h+Math.min(0,ziel-h),z);
-    const frei = THREE.MathUtils.smoothstep(start,1.16,1.35);
+    const frei = THREE.MathUtils.smoothstep(start,1.06,1.35);
     const ruhe = THREE.MathUtils.smoothstep(kim.abbruch,0,FIGUR.uebergang.gang);
     const rest = 1-(1-ruhe)*THREE.MathUtils.smoothstep(start,0,.5);
     const quer = THREE.MathUtils.smoothstep(kim.gleichlauf,0,.45);
     x = x*quer+bahn.stand.x*rest;
     z = z*quer+bahn.stand.z*rest;
-    const stoss = THREE.MathUtils.smoothstep(start,0,.4)*(1-THREE.MathUtils.smoothstep(start,.9,1.2));
-    if (bahn.da && !frei) ziel=Math.min(ziel,bahn.stand.y);
-    ziel = THREE.MathUtils.lerp(Math.max(ziel-stoss*w.antritt.beugung,bahn.stand.y-w.antritt.senken*(1+frei)),bahn.stand.y,ruhe);
+    // Senkung relativ zum letzten Stand, unabhängig von der
+    // absoluten Hüfthöhe und der Sohlendicke des Aufnahmerigs.
+    ziel = THREE.MathUtils.lerp(bahn.stand.y+kim.senke*(1-ruhe),ziel,frei);
+    if (!bahn.da && !bahn.letzteLage.y) ziel=bahn.stand.y;
     if (!bahn.da && bahn.letzteLage.y) {
       bahn.x.x=bahn.stand.x; bahn.z.x=bahn.stand.z; bahn.y.x=bahn.stand.y;
       bahn.x.v=bahn.z.v=bahn.y.v=0;
@@ -594,7 +613,7 @@ type Kimodo = NonNullable<FeinEingabe['kimodo']>;
 /** _ansatz ist der Ballen aus der gemischten Pose. Beim Abheben
  * den Zielpunkt in der Welt festlegen und den Stiefel um _q drehen. */
 function richteAntritt(b: Bein, i: number, kim: Kimodo, g: number, dt: number, kontakt: number) {
-  const f = b.haftung ??= new Haftung(), plan = kim.antritt[i], mass = FIGUR.gang.sohle;
+  const f = b.haftung ??= new Haftung(), plan = kim.antritt[i];
   if (!f.bereit) {
     f.punkt.copy(_ansatz);
     f.stand.copy(f.punkt).sub(_mitte).applyAxisAngle(_auf,-g);
@@ -603,12 +622,15 @@ function richteAntritt(b: Bein, i: number, kim: Kimodo, g: number, dt: number, k
   }
   if (kim.abbruch) {
     if (kim.abbruch<=dt) {
-      f.ab.copy(f.punkt); f.ablage.copy(b.pq); f.abhub=f.hub;
+      f.ab.copy(f.punkt); f.ablage.copy(b.pq); f.abhub=f.hub; f.hubImpuls=f.hub-f.hubVor;
+      if (kontakt) f.drehImpuls.identity();
     }
     const u = THREE.MathUtils.smoothstep(plan.u,0,1);
-    _q.copy(f.ablage).slerp(_qp.copy(f.lage).premultiply(_hang.setFromAxisAngle(_auf,g-f.gier)),u);
+    _q.copy(f.ablage).multiply(_qp.identity().slerp(f.drehImpuls,1-Math.exp(-kim.abbruch/.02)));
+    _q.slerp(_qp.copy(f.lage).premultiply(_hang.setFromAxisAngle(_auf,g-f.gier)),u);
     f.ziel.copy(f.stand).applyAxisAngle(_auf,g).add(_mitte);
-    plan.hub = kontakt ? 0 : f.abhub*(1-u)+FIGUR.kimodo.wendefreiheit*Math.sin(Math.PI*plan.u)**2;
+    const nachlauf=dt>0 ? 2*(1-Math.exp(-kim.abbruch/(2*dt))) : 0;
+    plan.hub = kontakt ? 0 : (f.abhub+f.hubImpuls*nachlauf)*(1-u)+FIGUR.kimodo.wendefreiheit*Math.sin(Math.PI*plan.u)**2;
     return;
   }
   if (plan.u<f.u || !f.u && plan.u>0) {
@@ -618,14 +640,8 @@ function richteAntritt(b: Bein, i: number, kim: Kimodo, g: number, dt: number, k
     f.ziel.set(_mitte.x-Math.sin(kim.richtung)*vor-Math.cos(kim.richtung)*spur,
       0,_mitte.z-Math.cos(kim.richtung)*vor+Math.sin(kim.richtung)*spur);
   }
-  // Die Sohle rollt aus der Stütze, im Schwung folgt sie wieder der Aufnahme.
-  const eben = Math.atan2(mass.ballenHoch-mass.ferseHoch,b.ballen!.position.length()+mass.ballenVor-mass.ferseVor);
-  const halb = Math.PI/4 - (eben+FIGUR.kimodo.antritt.abrollen*plan.ferse)/2;
-  _qp.set(0,-Math.sin(halb),Math.cos(halb),0).premultiply(_hang.setFromAxisAngle(_auf,g));
-  _q.slerp(_qp,plan.gewicht);
-  if (kim.startzeit>.3 && kim.startzeit<.6 && plan.u>0 && plan.u<.35) {
-    _q.slerp(f.ablage,1-THREE.MathUtils.smoothstep(plan.u,0,.35));
-  }
+  if (kim.startzeit>.25 && kim.startzeit<.55 && plan.u>0)
+    _q.slerp(f.ablage,1-THREE.MathUtils.smoothstep(plan.u,0,.12));
   if (kim.startzeit<.18 && f.ausStand) _q.slerp(f.lage,1-THREE.MathUtils.smoothstep(kim.startzeit,0,.18));
 }
 
@@ -724,7 +740,6 @@ export class Koerperfein {
   private stehen: Feder = neueFeder(); private straff: Feder = neueFeder(); private weite: Feder = neueFeder(1);
   private beckenbahn?: Beckenbahn;
   private ausSchritt = false;
-  private startarme?: THREE.Quaternion[];
   private gierVor = 0; private tempoGlatt: Feder = neueFeder(); private begonnen = false;
   private becken = 0; private an = 0; private hangFeder = neueFeder();
   private haltung = neueFeder(); private freieArme = neueFeder(); private arme: { seite: number; schluessel: THREE.Object3D; ober: THREE.Object3D; unter: THREE.Object3D; hand: THREE.Object3D }[] = []; private kopfHalt = 0; private bremsTief = 0;
@@ -976,17 +991,16 @@ export class Koerperfein {
       dreheWelt(this.hals[i], 0, 1, 0, (this.kopfDreh * 0.4 + bg * b.hals + zu.kopfGier * 0.5) / nh);
       dreheWelt(this.hals[i], rx, 0, rz, (bn * b.hals - hub * 0.5 - tief * 0.5) / nh);
     }
-    const armzeit = e.kimodo && e.kimodo.startzeit+e.kimodo.abbruch;
-    if (armzeit && armzeit<.4) {
-      // Die Laufpose enthält schon volle Ellbogenbeugung. Aus der
-      // tatsächlich gemischten Anfangslage erst zum Aufsatz schließen.
-      const von = this.startarme ??= this.arme.flatMap(a=>[a.ober.quaternion.clone(),a.unter.quaternion.clone()]);
-      const u = 1-THREE.MathUtils.smoothstep(armzeit,0,.4);
-      this.arme.forEach((a,i)=>{
-        a.ober.quaternion.slerp(von[2*i],u);
-        a.unter.quaternion.slerp(von[2*i+1],u);
-      });
-    } else if (this.startarme) this.startarme=undefined;
+    if (e.kimodo?.startzeit && e.kimodo.startzeit<.25) {
+      // Beim Eindrehen kippt die Brust schon in die Beschleunigungsrichtung.
+      const k=e.kimodo, t=k.startzeit, quer=k.richtung-g;
+      const anteil=THREE.MathUtils.smoothstep(t,0,.1)*(1-THREE.MathUtils.smoothstep(t,.1,.25));
+      const vor=1-Math.cos(quer);
+      dreheWelt(w[0],rx,0,rz,anteil*vor*.18);
+      dreheWelt(w[0],Math.cos(k.richtung),0,-Math.sin(k.richtung),-anteil*(k.kippen+vor*.08));
+    }
+    if (e.kimodo?.vorlage) for (const wirbel of w)
+      dreheWelt(wirbel,rx,0,rz,-e.kimodo.vorlage/nw);
     if (e.kimodo?.cmu) {
       const h = FIGUR.kimodo.lauf.haltung;
       for (const {seite,ober} of this.arme)
@@ -1220,7 +1234,7 @@ export class Koerperfein {
     for (let i = 0; i < beine.length; i++) {
       const b = beine[i], kim = e.kimodo;
       const wechsel = kim && !kim.abbruch && !kim.cmu && kim.clip!=='Kim_Anlauf' && !!e.knoechelhoehe;
-      const rampe = kim?.cmu && kim.startzeit && !kim.gleichlauf && kim.sprintAnteil && !kim.antritt[i].gewicht
+      const rampe = kim?.cmu && kim.startzeit && kim.gleichlauf<.45 && kim.sprintAnteil && !kim.antritt[i].gewicht
         ? kim.stuetze[i].luft : Infinity;
       let landet = false;
       let kontakt = kim && amBoden ? (kim.kontakt >> (2*i)) & 3 : 0;
@@ -1281,6 +1295,11 @@ export class Koerperfein {
           if (plan.gewicht) richteAntritt(b,i,kim,g,dt,kontakt);
           const rollen = kontakt ? 0 : wechsel ? 1-THREE.MathUtils.smoothstep(b.haftung?.hub ?? Infinity,.035,.15)
             : 1-THREE.MathUtils.smoothstep(rampe,.018,.065);
+          if (rampe<.10 && kim.sprintAnteil<.65 && !kontakt) {
+            _qp.copy(b.pq).rotateTowards(_q,dt*(Math.PI/FIGUR.uebergang.gang+rampe*FIGUR.kimodo.antritt.drehBeschleunigung));
+            _q.copy(_qp);
+          }
+          if (plan.gewicht && !kim.abbruch) b.haftung!.drehImpuls.copy(b.pq).invert().multiply(_q);
           richteStiefel(b, plan.gewicht || rollen ? 2 : kontakt, x, z, grundY, dt, hoeheAn, rollen || 1);
           if (kontakt & 2 || rollen) {
             b.wx += _ansatz.x-_ballen.x; b.wz += _ansatz.z-_ballen.z;
@@ -1319,8 +1338,11 @@ export class Koerperfein {
         const h = b.halt;
         const plan = kim.antritt[i];
         if (plan.gewicht) {
-          const f=b.haftung!, u=THREE.MathUtils.smootherstep(plan.u**1.25,0,1);
+          const f=b.haftung!, u=kim.abbruch ? THREE.MathUtils.smootherstep(plan.u**1.25,0,1) : plan.u;
+          if (!kim.abbruch) f.impuls.copy(f.punkt);
           if (!kim.abbruch || !kontakt || plan.u===1) f.punkt.copy(f.ab).lerp(f.ziel,u);
+          if (!kim.abbruch) f.impuls.subVectors(f.punkt,f.impuls);
+          else if (!kontakt) f.punkt.addScaledVector(f.impuls,(1-u)*(1-Math.exp(-kim.abbruch/.02)));
           f.u=plan.u;
           b.wx+=plan.gewicht*(f.punkt.x-_ballen.x-b.wx);
           b.wz+=plan.gewicht*(f.punkt.z-_ballen.z-b.wz);
@@ -1379,7 +1401,7 @@ export class Koerperfein {
             b.zy=Math.min(b.zy,auf+FIGUR.kimodo.antritt.hubBeschleunigung*rampe**2/2);
           }
           f.ballenHoch=b.zy+versatz;
-          f.hub=b.zy-auf;
+          f.hubVor=f.hub; f.hub=b.zy-auf;
         }
         vorschau = Math.min(vorschau, stuetzhoehe(b, i, kim, e, hoeheAn));
       }
@@ -1422,6 +1444,28 @@ export class Koerperfein {
         _ziel.setFromMatrixPosition(b.ober.matrixWorld);
         if (!b.kontakt) {
           const plan = e.kimodo.antritt[i];
+          const k=e.kimodo, f=k.stuetze[i];
+          if (k.cmu && k.sprintAnteil && f.glatt && b.ballen && e.knoechelhoehe) {
+            _a.copy(b.ballen.position).applyQuaternion(b.pq);
+            const vor=(b.zx+_a.x-_mitte.x)*vx+(b.zz+_a.z-_mitte.z)*vz;
+            const ziel=f.weg+pelvis.position.z*Math.sin(this.nicken.x)
+              +(b.halt.ox*vx+b.halt.oz*vz)*(1-THREE.MathUtils.smoothstep(f.luft,0,.07));
+            b.zx+=vx*(ziel-vor)*f.glatt;
+            b.zz+=vz*(ziel-vor)*f.glatt;
+            const auf=e.knoechelhoehe(i,b.zx,b.zz,b.pq,b.ballen,hoeheAn);
+            const hoch=pelvis.matrixWorld.elements[13]+f.hoch-_a.y;
+            const u=THREE.MathUtils.smoothstep(f.luft,0,.09);
+            b.zy=THREE.MathUtils.lerp(b.zy,auf+Math.max(0,hoch-auf)*u,f.glatt);
+            _a.set(b.zx,b.zy,b.zz).sub(_ziel);
+            // In der ersten vollen Sprintstütze die Streckreserve
+            // an die kürzere Kontaktzeit bei 8,5 m/s anpassen.
+            const l=_a.length(), max=b.lang-.002;
+            const rand=FIGUR.kimodo.antritt.kniereserve*(1+.35*THREE.MathUtils.smoothstep(k.gleichlauf,.05,.15))*f.glatt;
+            if(l>max-rand) {
+              _a.setLength(max-rand*Math.exp((max-rand-l)/rand)).add(_ziel);
+              b.zx=_a.x; b.zy=_a.y; b.zz=_a.z;
+            }
+          }
           if (plan.gewicht) {
             // Im Schwung vor der Streckgrenze nachgeben, damit die
             // Kniebeugung nicht am Anschlag die Richtung wechselt.

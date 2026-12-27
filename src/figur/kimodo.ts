@@ -8,7 +8,12 @@ import { FIGUR, G, GRAD } from './werte.js';
 
 type Marke = [meter: number, phase: number, kontakt: number, drehung: number, lot: number];
 type Bahn = readonly Marke[];
-type Clip = 'Kim_Antritt' | 'Kim_Anlauf' | 'Kim_Lauf' | 'Kim_Trab' | 'Kim_Auslauf' | 'Kim_AuslaufR' | 'Kim_Links' | 'Kim_Rechts';
+type Startspur = {
+  tempo: number[]; senke: number[]; kippen: number;
+  schwung: {ab:number; auf:number; vor:number; bahn:[number,number][]}[];
+};
+type Ballenbahn = [vor:number, hoch:number][][];
+type Clip = 'Kim_AntrittR' | 'Kim_Antritt' | 'Kim_Anlauf' | 'Kim_Lauf' | 'Kim_Trab' | 'Kim_Auslauf' | 'Kim_AuslaufR' | 'Kim_Links' | 'Kim_Rechts';
 type Aktion = { getClip(): { userData: Record<string, unknown> } };
 const auslauf = ['Kim_Auslauf', 'Kim_AuslaufR'] as const;
 function bahn(bank: (name: Clip) => Aktion | null, n: Clip): Bahn {
@@ -78,7 +83,7 @@ export class Kimodoschritt {
   quersteigung = 0;
   sprintAnteil = 0;
   beckenhub = 0;
-  readonly stuetze = [0,1].map(()=>({gewicht:0,vor:0,luft:0}));
+  readonly stuetze = [0,1].map(()=>({gewicht:0,vor:0,luft:0,glatt:0,hoch:0,weg:0}));
   private laufzeit = 0;
   // Der erste Aufsatz gehört dem entlasteten Fuß. Die Zeit läuft
   // unabhängig von den ersten wenigen Zentimetern der Wegtabelle.
@@ -89,9 +94,14 @@ export class Kimodoschritt {
   private tragend = 0;
   private rechtsTraegt = true;
   private sprintwunsch = false;
-  private readonly schrittdauer = 60/FIGUR.kimodo.antritt.takt;
+  private aufnahmebild = 0;
+  senke = 0;
+  vorlage = 0;
+  kippen = 0;
+  rate = 1;
+  laenge = 1;
   private ausStand = true;
-  readonly antritt = [0,1].map(()=>({gewicht:0, u:0, vor:0, hub:0, ferse:0}));
+  readonly antritt = [0,1].map(()=>({gewicht:0, u:0, vor:0, hub:0}));
   arm = 0;
   kopf = 0;
   private schritt = neueFeder(1);
@@ -168,11 +178,43 @@ export class Kimodoschritt {
     this.rechtsTraegt = zeit>.5 && zeit<1.5;
   }
 
+  /** Clipuhr in Bildern bei 60 Hz. Die Spielbeschleunigung bleibt
+   * unabhängig von der Übertragung auf das Skelett. */
+  private spieleAntritt(daten: Startspur, tempo: number) {
+    const an=FIGUR.kimodo.antritt;
+    this.kippen=daten.kippen*an.kippen;
+    // Den Unterschied zum gemessenen Tempo auf Takt und Länge
+    // verteilen. Bei fast null ist der Quotient instabil, daher
+    // den Vergleich über das ganze Antritttempo normieren.
+    const n=Math.max(1,Math.ceil(this.dt*60)), dt=this.dt/n, a=Math.hypot(this.ax,this.az);
+    for(let i=1;i<=n;i++) {
+      const index=Math.min(Math.floor(this.aufnahmebild),daten.tempo.length-2);
+      const v=daten.tempo[index]+(daten.tempo[index+1]-daten.tempo[index])*(this.aufnahmebild-index);
+      const ist=Math.max(0,tempo-(n-i)*dt*a);
+      const faktor=Math.sqrt((GEHEN+ist+(an.vorschau-this.dt/2)*a)/(GEHEN+v));
+      // Kurz vor der Schleife den kürzeren vierten Schritt mitnehmen.
+      // Bei zwei oder mehr Quellbildern pro Aktualisierung bleibt
+      // kein Spielraum für zusätzlichen Vorlauf des Schwungfußes.
+      const zusatz=!this.sprintwunsch && this.aufnahmebild>48 ? an.taktzugabe*klemme(2-60*this.dt,0,1) : 0;
+      this.rate=klemme(faktor+zusatz,1-an.angleich,1+an.angleich);
+      this.laenge=klemme(ist/Math.max(.01,v*this.rate),1-an.angleich,1+an.angleich);
+      this.aufnahmebild=Math.min(daten.tempo.length-1,this.aufnahmebild+60*dt*this.rate);
+    }
+    const j=Math.min(Math.floor(this.aufnahmebild),daten.senke.length-2);
+    this.senke=daten.senke[j]+(daten.senke[j+1]-daten.senke[j])*(this.aufnahmebild-j);
+    const x=this.startzeit;
+    // Beim Übergang in die aufrechtere Schleife die Vorlage der
+    // Aufnahme noch bis zum letzten Aufsatz mitführen.
+    this.vorlage=an.anschlussGrad*GRAD*klemme((x-.97)/.2,0,1)*klemme((1.45-x)/.25,0,1);
+    if (this.sprintwunsch) this.vorlage+=an.sprintGrad*GRAD*klemme((x-.38)/.82,0,1)*klemme((1.85-x)/.65,0,1);
+  }
+
   /** Nach der Kollision. tempo = wirklicher Weg / dt, einschließlich Zeitlupe.
    * Beim Gegenkurs bleibt die Ausrichtung bis zum Scheitel in der Aufnahme.
    * In genau einem Bild ohne Weg am Scheitel bleibt auch die Pose stehen. */
   pose<T extends Aktion>(bank: (name: Clip) => T | null, frei: boolean, tempo: number, blick: number, bremst: boolean, gangphase = 0,
     sprint?: { tempo: number; dauer: number }, stand?: {aktion:T; zeit:number}, dt = this.dt, landeballen = 0) {
+    this.vorlage = 0;
     const warCMU = this.cmu;
     this.cmu = false;
     this.sprintAnteil = 0;
@@ -180,11 +222,11 @@ export class Kimodoschritt {
     this.rollBallen = 0;
     // Nach kurzem Antippen reicht der Bremsweg nicht für den
     // Auslaufclip. Seine Endpose anfahren und den freien Fuß einholen.
-    if (stand && frei && bremst && !ballen && this.startzeit && this.startzeit<=this.schrittdauer+1e-8) {
+    if (stand && frei && bremst && !ballen && this.startzeit && this.startzeit<=FIGUR.kimodo.antritt.abbruch+1e-8) {
       if (!this.abbruch) {
         this.dauer = Math.max(FIGUR.uebergang.gang,tempo/this.bremse+this.dt);
         this.tragend = this.kontakt;
-        if (this.tragend===10 && this.startzeit>=this.schrittdauer-this.dt) this.tragend=this.rechtsTraegt ? 2 : 8;
+        if (this.tragend===10 && this.startzeit>=FIGUR.kimodo.antritt.abbruch-this.dt) this.tragend=this.rechtsTraegt ? 2 : 8;
       }
       const nachsetzen = this.tragend===10 ? 0 : FIGUR.uebergang.gang;
       if (this.abbruch<this.dauer+nachsetzen || tempo) {
@@ -202,6 +244,14 @@ export class Kimodoschritt {
           plan.gewicht=1;
           plan.u=nachsetzen && (this.tragend & (2<<(2*i))) ? klemme((this.abbruch-this.dauer)/nachsetzen,0,1)
             : Math.min(1,this.abbruch/this.dauer);
+        }
+        // Den Schwung erst abbremsen. Sonst verliert die Hand im
+        // ersten Bild der Rückkehr ihre gesamte Geschwindigkeit.
+        const aus=1-this.abbruch/FIGUR.uebergang.abbruch;
+        if (aus>0 && nachsetzen) {
+          this.aufnahmebild+=60*dt*this.rate*aus;
+          this.zeit=this.aufnahmebild/60;
+          return bank(this.rechtsTraegt ? 'Kim_Antritt' : 'Kim_AntrittR');
         }
         return stand.aktion;
       }
@@ -288,20 +338,29 @@ export class Kimodoschritt {
     }
     // Aus dem Anlauf und beim Wechsel der Steigung dieselbe Fußphase
     // nehmen. Wende und Auslauf haben Vorrang bis zu ihrem Ende.
-    if (!bremst && ((this.clip === 'Kim_Anlauf' && !rueck && tempo >= laufwert.ab*GEHEN)
+    // Bei wenig Haftung kann der vierte Aufsatz vor dem Lauftempo
+    // kommen. In derselben Phase weiterlaufen, bevor der Clip endet.
+    const anlaufEnde = this.startzeit && this.clip==='Kim_Anlauf' &&
+      this.aufnahmebild >= (bank('Kim_Antritt')!.getClip().userData as Startspur).schwung[3].auf-1;
+    if (!bremst && ((this.clip === 'Kim_Anlauf' && !rueck && (anlaufEnde || tempo >= (this.startzeit ? 1 : laufwert.ab)*GEHEN-1e-6))
         || ((this.clip === 'Kim_Trab' || this.clip === 'Kim_Lauf') && this.clip !== schleife))) {
       this.clip = schleife;
       const lauf = bahn(bank,schleife);
-      if (this.startzeit && alt==='Kim_Anlauf' && schleife==='Kim_Lauf') this.weg %= ende(lauf);
-      else this.weg = einstieg(lauf,this.phase,ende(lauf),0);
+      this.weg = einstieg(lauf,this.phase,ende(lauf),0);
+      // Kim_Sprint hat zwei Doppelschritte wie Auf_Lauf. Für den
+      // direkten Sprint am ersten statt am letzten einsteigen, damit
+      // das Schwungbein beim Hochlaufen mehr Streckreserve hat.
+      if (this.startzeit && alt==='Kim_Anlauf' && schleife==='Kim_Lauf' && this.sprintwunsch)
+        this.weg=(this.weg+ende(lauf)/2)%ende(lauf);
     }
     if (!this.clip) return null;
     const start = hybrid && this.ausStand && this.clip === 'Kim_Anlauf';
+    if (!this.startzeit) this.aufnahmebild=0;
     if (start || this.startzeit && this.clip==='Kim_Lauf' && !losgelassen) this.startzeit += this.dt;
     else this.startzeit = 0;
     this.gleichlauf = this.startzeit && (this.gleichlauf || tempo>=(this.sprintwunsch ? RENNEN : GEHEN)-1e-6)
       ? this.gleichlauf+this.dt : 0;
-    if (this.gleichlauf>=.45 && this.startzeit>=5*this.schrittdauer) this.startzeit=this.gleichlauf=0;
+    if (this.gleichlauf>=.45) this.startzeit=this.gleichlauf=0;
     let b = bahn(bank, this.clip);
     if (this.clip === 'Kim_Links' || this.clip === 'Kim_Rechts') {
       if (!tempo || this.weg >= this.scheitel) this.kehrt = true;
@@ -332,28 +391,27 @@ export class Kimodoschritt {
       b = lauf;
     }
     const an = FIGUR.kimodo.antritt;
-    if (start) {
-      // Eine durchgehende Pose vom Antritt bis zum Sprint. Vor dem
-      // Lauftempo ändert sich die Schrittlänge statt der Frequenz.
-      b = bahn(bank,'Kim_Lauf');
-      const hoch = klemme(this.startzeit/FIGUR.uebergang.gang,0,1);
-      const zeit = this.startzeit+FIGUR.uebergang.gang*(1-hoch)**2/2;
-      const phase = (zeit-this.schrittdauer-an.verzug-an.bogen*Math.sin(Math.PI*Math.min(1,this.startzeit))**2)/(2*this.schrittdauer) + (this.rechtsTraegt ? 1 : .5);
-      const p = phase + zyklen*Math.ceil((b[0][1]-phase)/zyklen);
-      this.weg = lies(b,bild(b,p,1),0);
-    }
+    const quelle = start ? (this.rechtsTraegt ? 'Kim_Antritt' : 'Kim_AntrittR') : this.clip;
+    const daten = this.startzeit ? bank('Kim_Antritt')!.getClip().userData as Startspur : undefined;
+    if (daten) this.spieleAntritt(daten,tempo);
     const t = bild(b, this.weg, 0);
     this.cmu = hybrid && this.clip === 'Kim_Lauf';
     this.arm = h.streuung*Math.sin(zeit/h.periode.arm)*(1-this.sprintAnteil);
     this.kopf = h.streuung*Math.sin(zeit/h.periode.kopf)*(1-this.sprintAnteil);
-    this.zeit = t / (this.cmu || start ? 60 : 30);
+    this.zeit = start ? this.aufnahmebild/60 : t / (this.cmu ? 60 : 30);
     this.phase = lies(b, t, 1);
     this.beckenhub = 0;
     const nr = Math.round(t);
     // Beim Aufsetzen zwischen zwei Schlüsseln nicht auf den nächsten
     // Kontakt aufrunden. Das würde die Ferse zu früh flach ziehen.
     this.kontakt = this.cmu && !b[Math.floor(t)][2] ? 0 : b[nr][2];
-    const quelle = start ? 'Kim_Antritt' : this.clip;
+    if (start && daten) {
+      const m=daten.schwung;
+      const i=this.aufnahmebild<m[0].auf ? 0 : this.aufnahmebild<m[1].auf ? 1 : this.aufnahmebild<m[2].auf ? 2 : 3;
+      const ab=m[i-1]?.auf ?? 0;
+      this.phase=(this.rechtsTraegt ? .5 : 1)+.5*(i+(this.aufnahmebild-ab)/(m[i].auf-ab));
+      this.kontakt=0;
+    }
     const ruhe = bank(quelle)!.getClip().userData.ruhe as number[] | undefined;
     this.ruhe = ruhe?.[nr] ?? 0;
     if (ruhe && !dreht && !this.cmu) this.kontakt |= this.ruhe;
@@ -368,7 +426,7 @@ export class Kimodoschritt {
       // Beim Beschleunigen ist die Hüfte beim frühen Aufsatz noch zu
       // weit hinten. Stützzeit und Flugparabel gemeinsam verschieben.
       // Ein Achtel des Wegunterschieds geht in den kürzeren Vorgriff.
-      const spaeter = an.aufschub*klemme((this.startzeit-3*this.schrittdauer)/.2,0,1)*klemme(1-this.gleichlauf/.1,0,1);
+      const spaeter = an.aufschub*klemme((this.startzeit-1.2)/.2,0,1)*klemme(1-this.gleichlauf/.35,0,1);
       const stand = dauer*((1-a)*laufwert.stand*60/zyklus+a*w.stand*RENNEN/lang)-spaeter;
       // Beide Clips tragen dieselbe Beckenhöhe. Den linear gelesenen
       // Hub einmal abziehen und durch die Bahn bei Isttempo ersetzen.
@@ -389,6 +447,25 @@ export class Kimodoschritt {
         this.stuetze[i].luft = luft;
         this.stuetze[i].gewicht = u*u*(3-2*u)*gewicht;
         this.stuetze[i].vor = w.ballenVor-tempo*(zeit+spaeter/8-Math.sign(zeit)*luft*(1-u));
+        const f=this.stuetze[i];
+        f.glatt=0;
+        if (this.startzeit && frei>0) {
+          // Erst bei gelöster Sohle zur geglätteten Bahn der Zielclips
+          // wechseln. 86 % Reichweite am Rig, der Rest bleibt als
+          // Reserve gegen das Durchstrecken des Knies (Setzung).
+          const bahnen=bank(this.clip)!.getClip().userData.ballenbahn as [Ballenbahn,Ballenbahn];
+          const x=bahnen[0][i], y=bahnen[1][i], j=Math.min(Math.floor(t),x.length-1), k=(j+1)%x.length;
+          const u=t-j;
+          const v=(1-u)*((1-a)*x[j][0]+a*y[j][0])+u*((1-a)*x[k][0]+a*y[k][0]);
+          const h=(1-u)*((1-a)*x[j][1]+a*y[j][1])+u*((1-a)*x[k][1]+a*y[k][1]);
+          const g=klemme(luft/(.15-.035*a),0,1);
+          const anteil=g*g*(3-2*g);
+          f.glatt=gewicht*klemme(1-Math.max(0,this.gleichlauf-.35)/.1,0,1);
+          f.weg=v*.86*anteil+(1-anteil)*(w.ballenVor-tempo*(zeit+spaeter/8-Math.sign(zeit)*luft*g*(zeit<0 ? .9 : .97)));
+          // Vor dem schnellen Aufsatz die Sohle schon zurückziehen.
+          if (zeit<0) f.weg-=an.rueckzug*Math.max(0,tempo-an.rueckzugAb)*luft*Math.exp(-luft/an.rueckzugZeit);
+          f.hoch=h;
+        }
         if (frei<=0) this.kontakt = this.ruhe = 2 << (2*i);
         else this.hub[i] = gewicht*luft*u*u*tempo*w.abheben;
       }
@@ -417,36 +494,34 @@ export class Kimodoschritt {
       }
     }
     this.blick = (this.clip === 'Kim_Links' || this.clip === 'Kim_Rechts') ? this.anfahrt + lies(b, t, 3) * this.kehrwinkel / Math.PI : blick;
-    // Ab dem vierten Schritt geht jede Seite während des Schwungs
-    // zur Wegtabelle zurück. Im Kontakt bleibt die Weltposition fest.
+    if (start && daten) {
+      // Den letzten Teil des Drehwegs schon im ersten Schritt übernehmen.
+      const u=klemme(this.aufnahmebild/daten.schwung[0].auf,0,1);
+      this.blick+=falte(this.richtung-blick)*u*u*(3-2*u);
+    }
+    // Die Bahn enthält den gemessenen Weganteil des Ballens und
+    // seine freie Höhe. Nur den Zielort auf den Spielweg umrechnen.
     for (let i=0;i<2;i++) {
-      const plan = this.antritt[i], zeit = this.startzeit;
-      plan.gewicht = 0;
-      if (!zeit) continue;
-      const seite = this.rechtsTraegt ? i : 1-i;
-      const vierter = an.abdruck[3]+this.schrittdauer;
-      const nr = !seite && zeit>vierter ? 4 : seite + (zeit>an.abdruck[seite+2] ? 2 : 0);
-      const ab = an.abdruck[nr] ?? vierter, bis = (nr+1)*this.schrittdauer;
-      const u = plan.u = klemme((zeit-ab)/(bis-ab),0,1);
-      const frei = zeit>ab && zeit<bis-1e-8;
-      const bit = 2<<(2*i);
-      if (nr>=3) {
-        const f = klemme(nr===3 ? (u-.27)/.56 : u/.5,0,1);
-        plan.gewicht = 1-f*f*(3-2*f);
-        if (!plan.gewicht) continue;
-      } else plan.gewicht = 1;
+      const plan=this.antritt[i], bild=this.aufnahmebild;
+      plan.gewicht=0;
+      if (!daten) continue;
+      const seite=this.rechtsTraegt ? i : 1-i;
+      const nr=seite+(bild>daten.schwung[seite+2].ab ? 2 : 0);
+      const {ab,auf,vor,bahn}=daten.schwung[nr];
+      const frei=bild>ab && bild<auf;
+      const t=klemme(bild-ab,0,bahn.length-1), j=Math.min(Math.floor(t),bahn.length-2);
+      plan.u=bahn[j][0]+(bahn[j+1][0]-bahn[j][0])*(t-j);
+      plan.hub=frei ? bahn[j][1]+(bahn[j+1][1]-bahn[j][1])*(t-j) : 0;
+      const rest=Math.max(0,auf-bild)/(60*this.rate);
+      plan.vor=rest*(tempo+Math.hypot(this.ax,this.az)*(rest+this.dt)/2)+vor*this.laenge;
+      // Der tragende Fuß bleibt bis zum Abrollen gebunden. Die
+      // freie Seite blendet bereits ab dem dritten Aufsatz über.
+      const von=daten.schwung[2].auf+(seite ? 0 : 8);
+      const u=klemme((bild-von)/(daten.schwung[3].auf-.5-von),0,1);
+      plan.gewicht=1-u*u*(3-2*u);
+      if (!plan.gewicht || nr===3 && !start) continue;
       this.kontakt &= ~(3<<(2*i));
-      if (!frei && nr<3) this.kontakt |= bit;
-      // Vorschau mit derselben Endgeschwindigkeit je Zeitschritt wie
-      // lenke(). Bei geradem Antritt bleibt der Zielpunkt in der Welt.
-      const rest = Math.max(0,bis-zeit);
-      const a = Math.hypot(this.ax,this.az);
-      plan.vor = rest*(tempo+a*(rest+this.dt)/2)+(an.vor[nr] ?? an.vor[2]);
-      const naechster = an.abdruck[nr+2] ?? vierter;
-      const ende = zeit>bis ? naechster : ab;
-      const d = (zeit-ende)/this.schrittdauer;
-      plan.ferse = (nr || zeit>bis ? 1 : 0)*Math.cos(Math.PI*klemme((d-.14)/1.24,-.5,.5))**2;
-      plan.hub = (an.frei[nr] ?? an.frei[2])*Math.sin(Math.PI*u)**2;
+      if (!frei && bild<=daten.schwung[2].auf+8) this.kontakt |= 2<<(2*i);
     }
     this.spuren = bank(quelle)!.getClip().userData.beinspuren as typeof this.spuren;
     for (let i = 0; i < 2; i++) {
@@ -481,8 +556,7 @@ export class Kimodoschritt {
     this.neigung = kipp * (kipp < 0 ? FIGUR.kimodo.kippZurueck : FIGUR.kimodo.kippVor);
     this.neigung += Math.max(0, hang) * FIGUR.nachschwung.neigung.hang * Math.min(1, tempo / 3);
     if (start) {
-      const faktor = this.sprintwunsch ? FIGUR.kimodo.kippVor : FIGUR.kimodo.kippVor*.75;
-      this.neigung = kimodoNeigung(vor)*faktor*(1-.5*klemme(this.startzeit,0,1));
+      this.neigung = 0; // Die Aufnahme enthält bereits die ganze Vorlage.
     }
     return bank(quelle);
   }

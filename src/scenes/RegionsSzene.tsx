@@ -6557,6 +6557,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         // D461, Wende: Der Clip beginnt um seinen Winkel zurückgedreht, die Hüfte springt gegenläufig (unten) — in der
         // Welt steht das Bild. Wurzel, Becken und Beine wechseln deshalb hart; nur der Oberkörper klingt aus.
         const dauer = obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang);
+        if (KIMODO && !probe && L.schluessel?.startsWith('Kim_Antritt')) L.traegheit.ausAntritt();
         if (KIMODO && art === 'rolle' && gruppe.current && hoeheAn) L.traegheit.rollbeginn(gruppe.current, hoeheAn);
         L.traegheit.wechsel(zusatz ? kimodoDauer(L.art,art,dauer,!!probe) : dauer, wendeWinkel !== 0 ? L.unterKnochen : undefined,
           KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine }

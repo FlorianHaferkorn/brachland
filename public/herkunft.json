@@ -161,6 +161,13 @@
   "quelle": "doi.org/10.1145/3522618, zenodo.org/records/8127870 (Neutral_ID, Neutral_FW); CMU 16_45, 16_46; umgerechnet mit tools/aufnahmeclips.mjs"
  },
  {
+  "datei": "held/held-clips-antritt.glb (D1338/1339, nur ?kimodo=1)",
+  "rolle": "Ganzkörperantritt aus CMU 104_54, Bilder 84 bis 246 bei 120 Hz, gefiltert und auf das Spielrig bei 60 Hz übertragen",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH-Fassung von Bruce Hahne (cgspeed). The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "CMU erlaubt die Nutzung auch in verkauften Produkten. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "tools/aufnahmeclips.mjs --antritt, Beleg .cache/referenz/cmu-lauf/QUELLEN.md. 104_53 und 127_03 nur zum Vergleich."
+ },
+ {
   "datei": "held/held-clips-kimodo.glb (D1338, nur ?kimodo=1)",
   "rolle": "Eigene generierte Bewegungen vom 26.12.2026 auf dem vorhandenen Skelett von held-clips.glb. Anlauf, Schleife und Auslauf aus loslaufen_anhalten, Wenden aus wende.",
   "autor": "[NVIDIA Kimodo](https://huggingface.co/spaces/nvidia/Kimodo), Kimodo-SOMA-RP-v1, 30 Bilder/s, je 6 s",

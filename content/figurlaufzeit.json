@@ -29,10 +29,10 @@
       "warum": "D1338/1339. Setzungen am Spielrig in m für Fußversatz je Seite, Beckensenkung und Handgelenk rechts vom Becken, vor und unter der Schulter. Waffe um Grad nach vorn unten, Speer im Gang horizontal. Gegenschwung in rad/m Ellenbogenweg, begrenzt auf ±0,3 rad. Anteil am Armschwung, Halbwert in s bei 1 kg, skaliert mit √(Masse/kg) für eine kritisch gedämpfte Feder gleicher Steifigkeit. Wechsel und Auslauf nach Hieb in s. Begrenzung bei Übergängen nach Griff und Fußkorrektur in m/s relativ zum Becken aus 12 cm bei 60 Hz (Flo 27.12.2026)."
     },
     "antritt": {
-      "takt": 150, "aufschub": 0.022, "hubBeschleunigung": 110,
-      "verzug": 0.053, "bogen": 0.045, "abrollen": 0.88, "beugung": 0.03, "abdruck": [0.0333, 0.4, 0.66, 0.93], "vor": [0.23, 0.29, 0.35],
-      "frei": [0.075, 0.105, 0.14], "senken": 0.052, "hubTempo": 1.26,
-      "warum": "D1338/1339. Setzungen am Spielrig. Takt der ersten drei Schritte in Schritten/min, Abdruckzeiten in s. Im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² als Setzung für den aktiv bewegten Fuß, nicht für den Schwerpunkt. Zeitversatz und zusätzlicher Verzug in der Mitte des Antritts in s für den Anschluss an die bisherige Phase von Auf_Lauf. Fersenwinkel in rad, Beugereserve, Ballen vor der Spielerachse beim Aufsatz, Schwunghöhen und maximale Senkung in m. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen. Die Beinreichweite und die Drehung der Sohle ändern zusätzlich die Ballenhöhe."
+      "aufschub": 0.022, "hubBeschleunigung": 110, "hubTempo": 1.26,
+      "angleich": 0.2, "vorschau": 0.272, "taktzugabe": 0.08, "kippen": 0.75, "anschlussGrad": 10, "sprintGrad": 10, "abbruch": 0.4,
+      "rueckzugAb": 7, "rueckzug": 2.7, "rueckzugZeit": 0.04, "kniereserve": 0.04, "drehBeschleunigung": 110,
+      "warum": "D1338/1339. CMU 104_54 ab Bild 84, 60 Hz. Setzungen für die Darstellung. Anteil für Takt und Schrittweite höchstens 20 Prozent, Rest am Stützpunkt. Tempovorschau in s über knapp einen Schritt. Ab dem dritten Schwung bis zu 8 Prozent zusätzlichen Takt für den kürzeren Anschluss an den Lauf, bei gröberer Abtastung weniger. Drei Viertel des Kippwinkels von Bild 36 bis 84 zusätzlich während der Standblende. Ausgleich der früheren Aufrichtung von Auf_Lauf in Grad. Sprint mit zusätzlicher Vorlage in Grad während des Aufrichtens. Nachsetzen bei Abbruch bis 0,4 s. Rückzug des Schwungfußes vor dem Sprintaufsatz ab 7 m/s mit Faktor und Abklingzeit in s, Streckreserve des Beins in m und Winkelbeschleunigung des Stiefels in rad/s². Wie bisher im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² für den aktiv bewegten Fuß. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen."
     },
     "rolle": {
       "marken": [

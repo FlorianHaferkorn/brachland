@@ -207,3 +207,29 @@ export function laufarme(wechsel: AnimationClip, lauf: AnimationClip, stand: Ani
   neu.userData = wechsel.userData;
   return neu;
 }
+
+/** Ballenorte in der Sagittalebene relativ zum Becken. Nur beim Laden
+ * aus den beiden Zielclips für die Beschleunigung zum Sprint abtasten.
+ * Symmetrischer Binomialfilter vor der IK, ohne zeitlichen Nachlauf. */
+export function ballenbahn(clip: AnimationClip, rig: Object3D) {
+  const kanal=spuren(clip), n=Math.round(clip.duration*60);
+  return ['l','r'].map(s=>{
+    const punkte=Array.from({length:n},(_,i)=>{
+      const p=new Vector3(), q=new Quaternion();
+      const lese=(name:string)=>new Quaternion().fromArray(kanal.get(name+'.quaternion')!.evaluate(i/60)).normalize();
+      q.copy(lese('pelvis'));
+      for (const k of ['thigh_','calf_','foot_','ball_']) {
+        const name=k+s;
+        p.add(rig.getObjectByName(name)!.position.clone().applyQuaternion(q));
+        if (k!=='ball_') q.multiply(lese(name));
+      }
+      return p;
+    });
+    for(let j=0;j<14;j++){
+      const alt=punkte.slice();
+      for(let i=0;i<n;i++)punkte[i]=alt[i].clone().multiplyScalar(.5)
+        .addScaledVector(alt[(i+n-1)%n],.25).addScaledVector(alt[(i+1)%n],.25);
+    }
+    return punkte.map(p=>[-p.y,p.z]);
+  });
+}
