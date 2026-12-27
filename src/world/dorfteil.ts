@@ -12,7 +12,8 @@ export interface Dorfteil {
 /** Wandmeter und Wassereintritt je Ecke. Die Ranken folgen ihren eigenen Instanzachsen. */
 export interface Blockhaut {
   position:number[]; uv:number[]; nass:number[];
-  ranken:(Dorfteil & { dachNormal?: Achse })[];
+  /** Die Achsen beschreiben eine Spreite. Ein Büschel trägt fünf davon ab demselben Ansatz. */
+  ranken:(Dorfteil & { dachNormal?: Achse; bueschel?: boolean })[];
   straeucher:{ ort:Achse; winkel:number; hoehe:number; art:'hasel'|'hartriegel' }[];
 }
 

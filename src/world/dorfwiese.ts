@@ -6,7 +6,7 @@ import { DORFHEUTE_AN } from './dorfheute.js';
 import { BERGWIESE_AN } from './echt.js';
 import type { Krautstandort } from './hofkraut.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
-import { WIESENARTEN, wuchszug, type Wiesenart } from './bergwiese.js';
+import { WINDRICHTUNG, WIESENARTEN, wuchszug, type Wiesenart } from './bergwiese.js';
 
 export const DORFWIESE_AN = DORFHEUTE_AN && BERGWIESE_AN && AKTIVE_REGION === 'oental';
 const { mitte, radienM, halmM, torweg } = dorf.muster.wiese;
@@ -53,6 +53,17 @@ export function dorfwiesenzug(x: number, z: number, zug: number) {
   return weich((.46 * zug + .54 * horst - .24) / .52);
 }
 
+/** Vorjähriges Lagergras in Hauptwindrichtung. Setzung für den offenen Hof
+ * vor 1684, längs 5 m und quer 1,25 m. Die Streifen steuern Wuchs und
+ * Strohanteil. Ob Licht darauf fällt, entscheidet die Schattenkarte. */
+export function lagergras(x: number, z: number, anteil: number) {
+  const dx = x - mitte[0], dz = z - mitte[1];
+  if (!anteil || Math.abs(dx) >= radienM[0] || Math.abs(dz) >= radienM[1]) return 0;
+  const [u,v] = WINDRICHTUNG;
+  const lager = wertrauschen((u*dx + v*dz)/5, (u*dz - v*dx)/1.25, dorf.muster.saat + 1);
+  return anteil * weich((lager - .39) / .37);
+}
+
 /** Unmittelbar am Haus bleibt die Traufe trocken. An der Tropflinie
  * stehen zwischen trockenen Büscheln schon hohe Halme. Setzung in m. */
 export function dorfsaum(wand: number, zug: number) {
@@ -65,11 +76,12 @@ export const DORFWIESEN_RAND_GLSL = DORFWIESE_AN ? `
   vec2 hofOrt = (ort - vec2(${mitte.join(',')})) / vec2(${radienM.join(',')});
   vec2 zumBlock = ort - vec2(${saum.mitte.join(',')});
   vec2 blockOrt = mat2(${c}, ${-s}, ${s}, ${c}) * zumBlock / vec2(${saum.radienM.join(',')});
-  vDorfwiese = 1. - smoothstep(.44, 1., min(dot(hofOrt, hofOrt), dot(blockOrt, blockOrt)));` : '';
+  float werkstatt = 1. - smoothstep(.44, 1., dot(hofOrt, hofOrt));
+  vDorfwiese = max(werkstatt, 1. - smoothstep(.44, 1., dot(blockOrt, blockOrt)));` : '';
 
 /** Die Dolde ist auf die beiden Wiesen am Hof und Block beschränkt. Die Artenwahl im übrigen Tal bleibt gleich. */
 export const WIESENNETZE: readonly Wiesenart[] = DORFWIESE_AN ? [...WIESENARTEN, 'wildeMoehre'] : WIESENARTEN;
-export const DORFWIESE = DORFWIESE_AN ? { anteil: dorfwiesenAnteil, zug: dorfwiesenzug, radius: Math.max(saumradius,...radienM) } : undefined;
+export const DORFWIESE = DORFWIESE_AN ? { anteil: dorfwiesenAnteil, zug: dorfwiesenzug, lagergras, radius: Math.max(saumradius,...radienM) } : undefined;
 
 /** Von der Halle aus reicht der Bergwiesenbestand nur 34 m weit.
  * Überständer am Block bleiben deshalb ortsfest, auch ohne Fernring.

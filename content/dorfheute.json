@@ -5,6 +5,7 @@
     "pfuetze": [691.56,-672.1], "strassen": [33288843,1421212162], "birke": [688.1,-663.6],
     "altputz": { "haeuser": [1719,88,1655], "ton": "#a89b88" },
     "himmelsanteil": 1.56,
+    "detailM": [10,23], "beetM": [2.55,1.08],
     "blocksaum": { "mitte": [684,-701], "radienM": [29,16], "winkelGrad": 36,
       "horstabstandM": 0.51, "nesselBisM": 4.2, "halmM": [0.39,0.73] },
     "wiese": {

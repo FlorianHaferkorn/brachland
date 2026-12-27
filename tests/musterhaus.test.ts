@@ -7,7 +7,7 @@ import { getroffenerTeil, bildpfade, werkstattDatei } from '../src/scenes/Muster
 import { NEIGUNG_START } from '../src/spieler/blickneigung.js';
 import { musterprobe } from '../tools/musterprobe.js';
 
-const {haus,teile,b,tor,geo,oeffnungen,spiel}=await musterprobe();
+const {haus,teile,b,tor,geo,oeffnungen,spiel,stufen}=await musterprobe();
 assert.ok(geo);
 assert.ok(statSync('public'+werkstattDatei).size<=8_000_000);
 const fotos=bildpfade.filter(p=>p.startsWith('/material/dorf-1684-'));
@@ -91,7 +91,7 @@ assert.equal(pfannen.length,3);
 const atlas=new Set<string>();
 let anzahlPfannen=0;
 for(const mesh of pfannen) {
-  assert.ok(mesh instanceof T.InstancedMesh && mesh.castShadow);
+  assert.ok(mesh instanceof T.InstancedMesh && !mesh.castShadow && mesh.receiveShadow);
   const kachel=mesh.geometry.getAttribute('kachel');
   assert.ok(kachel instanceof T.InstancedBufferAttribute && kachel.count===mesh.count);
   const {uv}=mesh.geometry.attributes;
@@ -382,4 +382,94 @@ for(const arm of [4,5,6]) {
   sichtbar(kamera.position.toArray(),[-7.5,.57,.07],'Stirnholz');
   sichtbar(kamera.position.toArray(),[-7.21,.68,.07],'Stirnholz');
   sichtbar(kamera.position.toArray(),[-5.58,.41,.4],'Barrel_02_Teil');
+}
+
+// Runde 9. Der einzige Schattenwerfer folgt dem Hausumriss und lässt
+// genau dort Licht hinein, wo die Nahfassung echte Öffnungen hat.
+const {detailstufe}=await import('../src/scenes/Musterstufen.js');
+assert.equal(schatten,0);
+const huelle=stufen.schatten;
+assert.ok(huelle.castShadow && !huelle.material.colorWrite && !huelle.material.depthWrite);
+const schattenzahl=huelle.geometry.attributes.position.count/3;
+assert.ok(schattenzahl<1100);
+const probe=new T.Mesh(huelle.geometry,huelle.material);
+const lichtweg=(x:number,y:number)=>new T.Raycaster(
+  new T.Vector3(x,y,1),new T.Vector3(0,0,-1),0,1.8).intersectObject(probe).length;
+assert.equal(lichtweg(0,.84),0,'Tor unten offen');
+assert.ok(lichtweg(0,1.7)>0,'Tor oben lichtdicht');
+assert.equal(lichtweg(-4.05,1.6),0,'Fensteröffnung');
+assert.ok(lichtweg(-3.1,1.6)>0,'Pfeiler');
+for(const x of [-5,0,5]) for(const z of [-8,-1]) {
+  const dach=new T.Raycaster(new T.Vector3(x,7,z),new T.Vector3(0,-1,0),0,3.2);
+  assert.ok(dach.intersectObject(probe).length>0,'Beide Dachflächen werfen Schatten');
+}
+const stufe=(ort:Ort,alt:number)=>{
+  const {x,z}=new T.Vector3(...ort).applyMatrix4(lokal);
+  return detailstufe(x,z,alt);
+};
+for(const ort of [amTor,amFenster,amDach]) assert.equal(stufe(ort,2),0);
+assert.equal(detailstufe(0,-14,2),0,'An der Rückseite ebenso nah');
+assert.equal(stufe(kamera.position.toArray(),0),1,'Ort-0');
+assert.equal(detailstufe(0,11.6,0),0);
+assert.equal(detailstufe(0,11.6,1),1);
+assert.equal(detailstufe(0,28,1),2);
+assert.equal(detailstufe(0,24.6,2),2);
+assert.equal(detailstufe(0,24.6,1),1);
+haus.add(stufen.mittel,stufen.weit,huelle);
+haus.updateMatrixWorld(true);
+for(const i of [0,1,2,1,0]) {
+  stufen.waehle(i);
+  let summe=0,netze=0,pfannen=0,licht=0,werfer=0;
+  haus.traverseVisible(o=>{
+    if(o instanceof T.PointLight) licht++;
+    if(!(o instanceof T.Mesh)) return;
+    if(o.castShadow) werfer++;
+    const anzahl=o instanceof T.InstancedMesh?o.count:1;
+    const dreiecke=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
+    summe+=dreiecke*anzahl;
+    netze++;
+    if(o.name==='Dachpfanne') {
+      assert.equal(dreiecke,[36,12,4][i]);
+      assert.equal(o.geometry.attributes.kachel.count,anzahl);
+      pfannen+=anzahl;
+    }
+  });
+  assert.equal(werfer,1);
+  assert.equal(licht,1);
+  assert.equal(pfannen,anzahlPfannen);
+  assert.ok(summe<=[248779,150000,125000][i] && netze<=[60,34,31][i]);
+  console.log('1684 Stufe',i,'inkl. Schattenhülle',summe,'Dreiecke',netze,'Netze');
+}
+anschluss('Strauchblatt','Gartenzweig');
+anschluss('Gartenzweig','Hartriegel');
+anschluss('Lattennagel','Beetende');
+anschluss('Lattennagel','Zaunlatte');
+anschluss('Zaunlatte','Beetende');
+anschluss('Spanndraht','Pflock');
+anschluss('Draht','Spanndraht');
+assert.equal(alle('Zaunlatte').length,10);
+assert.ok(alle('Hartriegel').filter(t=>t.steht).length>=9);
+for(const t of [...alle('Strauchblatt'),...alle('Gartenzweig'),...alle('Gemüse')]) {
+  for(const name of ['Beetende','Zaunlatte','Draht','Glasscheibe','Laibung'])
+    assert.ok(!alle(name).some(e=>beruehrt(t,e)),t.name+' durchstößt '+name);
+}
+const ranken=teile.filter(t=>t.name==='Rankenblatt');
+assert.ok(ranken.every(t=>new T.Vector3().setFromMatrixScale(t.matrix).y<.086));
+assert.ok(ranken.filter(t=>t.matrix.elements[13]<.75).length >
+  2*ranken.filter(t=>t.matrix.elements[13]>1.5).length);
+
+// Auch die Ersatzprofile müssen am verdeckten Kopf die Schalung treffen.
+// Ein schief liegender Stein stützt sich auf der tieferen Seite ab.
+const platten=alle('Schalung');
+for(const stufe of [stufen.mittel,stufen.weit]) {
+  const netz=stufe.getObjectByName('Dachpfanne');
+  assert.ok(netz instanceof T.InstancedMesh);
+  const lage=new T.Matrix4();
+  for(let i=0;i<netz.count;i++) {
+    netz.getMatrixAt(i,lage);
+    const g=netz.geometry.clone().applyMatrix4(lage);
+    g.computeBoundingBox();
+    assert.ok(platten.some(t=>beruehrt(t,{name:'Fernpfanne',g,box:g.boundingBox!.clone().expandByScalar(tol),steht:false})),
+      'Fernpfanne ohne Auflager '+i);
+  }
 }

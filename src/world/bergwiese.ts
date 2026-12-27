@@ -83,7 +83,12 @@ export function wieseInZelle(ix: number, iz: number, ort: Krautstandort, dorf?: 
       // truppweise über der Narbe, Rispen vor allem in hohen Zügen.
       const art = gruppe < .19 || (gruppe > .63 && wurf < .72) ? WIESENARTEN.length :
         gruppe < .44 - .17 * horst && wurf < .82 ? WIESENARTEN.indexOf('klee') : WIESENARTEN.indexOf('rispe');
-      const grundmass = art === 0 ? .43 + .19 * horst : art === WIESENARTEN.length ? .89 : .78;
+      // Im Lagergras sind einige Rispen umgelegt. Die Dolden ragen
+      // über die Narbe, der Klee steht im Licht der niedrigeren Stellen.
+      const lager = dorf.lagergras(x, z, anteil);
+      if (art === 0 && lager > .7 && wurf > .5) return null;
+      const grundmass = art === 0 ? .43 + .19 * horst - .12 * lager :
+        art === WIESENARTEN.length ? .89 + .12 * lager : .78 + .16 * lager;
       return { x, y: ort.hoehe(x, z), z, art, los: zufall(ix, iz, 7), nurBild: true,
         mass: grundmass + .28 * zufall(ix, iz, 6), dreh: (zufall(ix, iz, 5) - .5) * (art === 0 ? 1.5 : 6.283) };
     }

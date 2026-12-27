@@ -4,6 +4,77 @@ shelf-life-days: 90
 ---
 # D1621–D1635 · Werkstatthof und Wohnblock
 
+## Spielrunde 9 · Werkstatthof nach Runde 8
+
+Nur im Œntal mit `dorfheute=1`. [Adresse und Kameras](#im-spiel-prüfen) wie bisher. Die folgenden Befunde stammen aus den vier gelieferten Nahbildern in `.cache/bilder/dorf/r8/`. Das [Zielbild](bilder/zielbild/d1621-dorf.png) dient nur dem Vergleich. Die Angaben „behoben“ und „teilweise“ beschreiben ausschließlich den nachprüfbaren Aufbau. Für Runde 9 liegt hier kein Spielbild vor.
+
+### Aufwand zuerst
+
+Die Leitung gibt für Runde 8 bei 1536 × 864 am Dorfplatz ohne Schalter 10,9 ms, 350 Aufrufe und 2,11 Mio. Dreiecke an, mit Schalter 14,7 ms, 457 Aufrufe und 3,53 Mio. Dreiecke. Für Runde 9 gelten höchstens +2 ms, +60 Aufrufe und +600.000 Dreiecke gegenüber dem ausgeschalteten Zustand. **Offen bleibt die Messung der gesamten Szene.** Ein Netz kann mehrere Durchläufe haben oder vollständig verdeckt sein.
+
+[Hallenprobe](../tests/musterhaus.test.ts) mit dem gepackten GLB und den instanzierten Dreiecken je Bauteil. Die Zählung verwendet den Stand vor und nach dem Umbau ohne Sichtprüfung. Die Hülle zählt auch im Hauptpass mit, obwohl sie dort weder Farbe noch Tiefe schreibt.
+
+| Bauteil 1684 | Runde 8 | Runde 9 nah | Mitte · ort-0 | Weit |
+|---|---:|---:|---:|---:|
+| Wand, Fenster, Bretter | 42.180 | 42.180 | 40.648 | 40.144 |
+| Tragwerk, First, Rinne, Rohre und Solar | 15.004 | 15.004 | 7.856 | 7.016 |
+| 1.582 Pfannen | 66.444 | 56.952 | 18.984 | 6.328 |
+| Fugenmoos | 12.260 | 12.260 | 4.904 | 0 |
+| Flickblech mit Befestigung | 8.952 | 8.952 | 6.792 | 6.792 |
+| Tor und Vortritt | 5.912 | 5.912 | 5.160 | 5.160 |
+| Werkstatt mit Einrichtung | 32.807 | 32.807 | 1.090 | 914 |
+| Fass und Wasser | 3.130 | 3.130 | 3.130 | 3.130 |
+| Brennholz und Unterstand | 8.688 | 8.688 | 8.688 | 8.688 |
+| Weg, Erdrand und Kies | 6.328 | 6.860 | 6.860 | 2.368 |
+| Beet, Zaun und Gemüse | 5.816 | 6.640 | 6.640 | 5.976 |
+| Hartriegel | 0 | 3.024 | 3.024 | 3.024 |
+| Gräser, Wegerich und Falllaub | 24.764 | 24.924 | 15.166 | 13.286 |
+| Efeu | 16.494 | 19.398 | 18.822 | 18.822 |
+| Zusätzliche Schattenhülle | 0 | 1.046 | 1.046 | 1.046 |
+| **Summe Hauptpass** | **248.779** | **247.777** | **148.810** | **122.694** |
+| Netze einschließlich Hülle | 60 | 58 | 34 | 31 |
+| Davon Schattenwerfer | 13 | 1 | 1 | 1 |
+| Dreiecke je vollständigem Sonnenpass | 107.638 | 1.046 | 1.046 | 1.046 |
+
+Die [Stufen](../src/scenes/Musterstufen.ts) wechseln bei 10 und 23 m horizontalem Abstand zum Dachumriss, beim Entfernen jeweils 1 m später. Die bisherige Außenumschaltung bei 42/45 m zur Torachse bleibt. Die drei Nahkameras wählen das volle Modell. Die Pfannen behalten Lage, Fotoausschnitt und Überdeckung. Verdeckte Unterseiten entfallen. Materialgleiche Flächen sind zusammengefasst. Die mittlere Stufe ersetzt gescannte Werkzeuge und Kisten durch vereinfachte Körper auf den bisherigen Auflagen. Weiter außen entfallen das kleine Werkzeug und die Kistenränder. Bank, Regal und Licht bleiben. Die Schatten vereinfachen Fass, Stapel und Profilteile zu Hüllquadern. Die Schalung wirft den Dachschatten. Der Putz liefert die Wandumrisse mit Öffnungen. Die Schatten einzelner Pfannen und schmaler Fugen fehlen in dieser Näherung.
+
+Die [Ortsprobe](../tests/dorfmuster.test.ts) zählt im gemeinsamen Pfannenpuffer bei 55° Blickwinkel, 1536 × 864 und 6 m Kameraarm **18.208 → 1.984 Instanzen**, entsprechend **582.656 → 63.488 Dreiecken**. Diese Zahlen sind von der Halle getrennt. Nur im Umkreis von 25 m um die Hofwiese prüft die Darstellung Gruppen von 16 Pfannen mit mindestens 1 m Reserve gegen den Sichtkegel und das Ende der vorhandenen Ausblendung bei 34 m. Die Probe vergleicht Matrizen und Farben in vier Blickrichtungen und bei Rückkehr. Die Auswahl der Baukörper und die Teile der übrigen Häuser bleiben unverändert.
+
+### Fünf Befunde je Nahbild
+
+| Bild | Stelle in Runde 8 | Stand in Runde 9 |
+|---|---|---|
+| nah-block | 1. Schmale, senkrechte Fäden vor den Brüstungen | Teilweise. Blattpaare um einen Mitteltrieb verbreitern den Bewuchs. |
+| | 2. Helles Grün hebt sich stark vom Baumlaub ab | Teilweise. Dunkles Oliv, Ocker und Rost, weniger indirektes Licht. |
+| | 3. Kahle Abschnitte unter der Traufe | Teilweise. Büschel an den Ansätzen, einzelne Blätter an den Enden. |
+| | 4. Fehlender Schatten unter dem Wein | Teilweise. Lokale Verdeckung des Himmelslichts an Dach und Putz. |
+| | 5. Gleichförmige schwarze Fenster | Offen. Die Fenster bleiben nach der Eingrenzung auf Bewuchs unverändert. |
+| nah-tor | 1. Schmales Beet am Bildrand | Behoben im Aufmaß. 2,55 × 1,08 m statt 1,80 × 0,65 m. |
+| | 2. Nur Draht zwischen den Pfosten | Behoben im Aufbau. Zehn Latten mit je zwei Nägeln an den Stirnbrettern. |
+| | 3. Gleichmäßig enges Gemüse | Teilweise. Mehr Abstand zwischen Salat, Kohl und Zwiebellauch. |
+| | 4. Freier Hintergrund rechts vom Beet | Teilweise. Neun Hartriegelruten hinter der rechten Ecke. |
+| | 5. Scharf begrenzte Trittspur | Teilweise. Weich auslaufender Erdrand, dichteres Falllaub und seitlich verdrängter Kies. |
+| nah-fenster | 1. Große, gezackte Efeusterne | Teilweise. Kleinere Spreiten, maximal 8,6 cm lang. |
+| | 2. Helle Blätter neben den Brettern | Teilweise. Drei gedämpfte Grüntöne und einzelne ockerbraune Blätter. |
+| | 3. Kahle Basis am Sockel | Teilweise. Zusätzliche Blattpaare und längere Seitentriebe im unteren Abschnitt. |
+| | 4. Gleichmäßig besetzte Triebspitzen | Teilweise. Kürzere Ausläufer am Gipfel. |
+| | 5. Ähnliche Pflanzen hinter beiden Scheiben | Offen. Die abgenommenen Fenster bleiben erhalten. |
+| nah-dach | 1. Regelmäßige, tiefe Pfannenfugen | Offen. Die Nahprofile und die Fotolagen bleiben. Wirkung des vereinfachten Schattens prüfen. |
+| | 2. Harte Moospolster in den Fugen | Offen in der Nähe. Vereinfachung nur auf Entfernung. |
+| | 3. Gleichmäßige Roststriche am Blech | Offen. Das Blech ist abgenommen. |
+| | 4. Gleichförmige helle Solarlinien | Offen. Die Anlage ist abgenommen. |
+| | 5. Wiederholte grüne Zweigmuster vor der Wand | Teilweise. Dichte, Farbe und Blattgröße variieren mit der Wuchshöhe und dem Seed. |
+
+### Bewuchs und Prüfung
+
+- **1709** hat mit Sträuchern 46.189 statt 53.023 Dreiecke. Der Blattanteil sinkt von 22.824 auf 15.990. Auf 5.585 der 7.995 Karten zeichnet der Shader je fünf Blätter. Die übrigen 2.410 tragen einzelne Blätter. 159 Karten sind rostrot. Ein Raster in 32-cm-Schritten schätzt die Laubdeckung 12 cm vor der Wand und mindert dort das indirekte Licht um bis zu 56 %. Die Wiese am Block bleibt erhalten.
+- **Hofwiese** mit vorjährigem Lagergras in Hauptwindrichtung auf etwa 5 × 1,25 m langen Streifen. Trockene Spitzen reflektieren wärmer, hohe grüne Horste wechseln mit niedrigen. [Wiesenprobe](../tests/dorfwiese.test.ts) vor Sichtauswahl mit 37 statt 39 Rispen, 25 Klee und 17 Dolden, zusammen 28.122 statt 28.898 Dreiecken bei vollständiger Nahdarstellung und 7.716 statt 7.876 in der Ferne. Die Sonne bleibt an ihre Lichtwege gebunden. Ob warme Flecken durch die Kronen fallen, ist offen.
+- **Birke** mit 1.540 statt 1.260 Blättern, helleren Spitzen und bis zu 37 cm herabhängenden Kurztrieben. Weniger Rindenringe sparen 624 Dreiecke. Insgesamt 7.688 statt 7.752. Hofseitige Äste bis zu 25 % kürzer. Die [Straßenprobe](../tests/dorfstrasse.test.ts) prüft den freien Dachholm des unveränderten Kombis bei 4, 5 und 6 m Kameraarm.
+- **Halle** mit 938 statt 762 Efeublättern. Die Kontaktprobe prüft 7.469 Bauteile der Nahfassung bis zum Geländenetz, Stützen, Zaun, Draht, Pflanzanschlüsse, Lichtöffnungen und alle Pfannenauflager auch in beiden Fernstufen. Sie prüft keine Pixelverdeckung oder Statik unter Last. Die Pflanzen am Haus und die Birke sind statisch. Größen, Farbtöne, Wuchsformen, Lichtfaktoren und Übergänge sind Setzungen. Keine Änderungen an Spieldeckung, Wegen, Kollision, Nutzung oder [Zustandsanteilen](#bestand-und-prüfgrenzen).
+- **Abnahme durch die Leitung** mit den gleichen Kameras und Ladezeiten wie Runde 8. Besonders Pfannenkanten und Selbstschatten, Übergänge der Werkzeuge, Torlicht, Bewuchs, Sonnenflecken sowie rasche Schwenks am Hof prüfen. Ohne GPU bleiben Bildvergleich, Shaderkompilierung, Fahrt, Kampfansicht und Kosten im Spiel offen.
+
+Geändert wurden `content/dorfheute.json`, `src/data/schema.ts`, in `src/scenes/` die Dateien `Musterbau.ts`, `Musterdach.ts`, `Mustergarten.ts`, `Musterhalle.tsx`, `Musterhaus.ts`, `Musterstufen.ts`, `Musterwand.ts`, `Dorfblock.ts`, `Dorfpfannen.ts`, `Dorfteile.tsx`, in `src/world/` die Dateien `bergwiese.ts`, `dorfteil.ts`, `dorfwiese.ts`, `dorfwuchs.ts`, `grasteppich.ts`, die bestehenden Tests für Musterhaus, Licht, Ortsprobe, Wiese und Wuchs sowie die Register. Keine weiteren Modelle oder Texturen.
+
 ## Spielrunde 8 · Stand nach Runde 7
 
 Flo hat Halle, Tor, Werkstatt, Blockputz und vordere Wiese angenommen. Die Änderungen betreffen den Ausschnitt von ort-0 mit `dorfheute=1` im Œntal. Ohne Schalter gilt der bisherige Pfad. „Behoben“ bezieht sich auf den geprüften Aufbau. Die Bildabnahme und der Vergleich bei Bewegung stehen aus. Maße, Auslaufstrecken, Pflanzenverteilung, Farben und Lichtfaktoren sind Setzungen, soweit keine andere Quelle genannt ist.

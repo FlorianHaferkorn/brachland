@@ -1,4 +1,5 @@
 /** D1621. Die Hauskachel liefert ganze Baugruppen, gezeichnet in Instanzpuffern. */
+import dorf from '../../content/dorfheute.json';
 import { baueBlockhaut } from './Dorfblock.js';
 import { TERRAIN_SICHT } from './sichtweiten.js';
 import { blendeFerne, pfannensatz } from './Dorfpfannen.js';
@@ -70,7 +71,10 @@ export function Dorfteile({ quelle, licht }: { quelle: Quelle; licht: Parameters
         if (s.ansicht) s.block.add(s.ansicht.gruppe);
       }
     }
-    if (clock.elapsedTime-s.zeit<.2 || (q.stand===s.stand && camera.position.distanceToSquared(s.ort)<9)) return;
+    if (clock.elapsedTime-s.zeit<.2 || (q.stand===s.stand && camera.position.distanceToSquared(s.ort)<9)) {
+      s.pfannen.sichte(camera);
+      return;
+    }
     s.zeit = clock.elapsedTime; s.stand = q.stand; s.ort.copy(camera.position);
     const distanz = (g: Dorfgruppe) => Math.max(0, Math.hypot(g.x-s.ort.x,g.z-s.ort.z) - (g.radius ?? 0));
     const nah: Dorfgruppe[] = [];
@@ -85,7 +89,9 @@ export function Dorfteile({ quelle, licht }: { quelle: Quelle; licht: Parameters
     nah.sort((a,b) => distanz(a) - distanz(b) || a.x-b.x || a.z-b.z);
     for (const n of s.alle) n.count = 0;
     // 1709 bleibt auch bei Annäherung in der Mittelfassung.
-    s.pfannen.setze(nah.filter(g=>!g.block),s.ort);
+    const [x,z]=dorf.muster.wiese.mitte;
+    const imHof=q.je.has('hofbirke') && Math.hypot(s.ort.x-x,s.ort.z-z)<dorf.muster.strassenRadiusM;
+    s.pfannen.setze(nah.filter(g=>!g.block),s.ort,imHof);
     const bedarf: Record<Form, number> = { quader: 0, rohr: 0, fass: 0, blatt: 0, kugel: 0 };
     for (const { teile } of nah) {
       bedarf.quader = bedarf.fass = bedarf.rohr = bedarf.blatt = bedarf.kugel = 0;
@@ -109,6 +115,7 @@ export function Dorfteile({ quelle, licht }: { quelle: Quelle; licht: Parameters
       }
       n.computeBoundingSphere();
     }
+    s.pfannen.sichte(camera);
   });
   return <><primitive object={s.block}/>{s.alle.map(n => <primitive key={n.uuid} object={n} />)}</>;
 }

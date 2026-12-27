@@ -83,7 +83,10 @@ haus.traverse(o=>{
   assert.ok(sh.fragmentShader.includes('getHemisphereLightIrradiance') &&
     sh.fragmentShader.includes('irradiance += himmel') && sh.fragmentShader.includes('#include <aomap_fragment>'));
   assert.ok(o.receiveShadow && o.material.emissive.getHex()===0);
-  hofputz.push(o.name);
+  // Auch wenn Ausbruch und Riss nach Wegfall der getrennten
+  // Schattenpässe denselben Unterputzpuffer belegen.
+  const namen=new Set<string>(o.userData.bereiche.map((b:{name:string})=>b.name));
+  hofputz.push(...namen);
 });
 assert.deepEqual(hofputz.sort(),['Bruchkante','Oberputz','Sturzriss']);
 const {albedo,diffus}=await wandprobe();

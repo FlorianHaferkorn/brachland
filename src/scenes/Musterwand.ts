@@ -45,8 +45,9 @@ function fensterglas(kronen:T.Texture) {
   return glas;
 }
 
-export function musterwand(b: Musterbau): void {
+export function musterwand(b: Musterbau) {
   const glas=fensterglas(b.kronen);
+  const schatten:number[]=[];
   const zufall = mulberry(daten.muster.saat);
   const putz = b.material('putz').clone(), kern = b.material('unterputz').clone(), beton = b.material('beton').clone();
   for (const m of [putz,kern,beton]) m.vertexColors = true;
@@ -104,6 +105,22 @@ export function musterwand(b: Musterbau): void {
     const a=vorn ? .45 : .68;
     const frei:Feld[]=fenster.map(u=>[u-a,u+a,bank,sturz]);
     if(vorn) frei.push([-1.30,1.30,0,2.28]);
+    // Schatten nur nach dem Aufmaß, ohne Putzraster und Ausbrüche.
+    // Die Fenster und das halboffene Tor bleiben lichtdurchlässig.
+    let anfang=-h;
+    const streifen=(l:number,r:number,unten:number,oben:number)=>{
+      if(r<=l) return;
+      const a=p(l,unten,0),b=p(r,unten,0),c=p(r,oben,0),d=p(l,oben,0);
+      schatten.push(...a,...b,...c,...a,...c,...d);
+    };
+    for(const [l,r,unten,oben] of [...frei].sort(([l],[r])=>l-r)) {
+      streifen(anfang,l,-.32,4.134);
+      if(unten>0) streifen(l,r,-.32,unten);
+      streifen(l,r,oben,4.134);
+      anfang=r;
+    }
+    streifen(anfang,h,-.32,4.134);
+    if(giebel) schatten.push(...p(-h,4.134,0),...p(h,4.134,0),...p(0,traufe(0),0));
     // Randabplatzung an der Sockelfuge, am Sturz und an der undichten Rinne.
     const schaden:Feld[]=vorn ? [
       [-h+.006,-5.62,.534,1.08],[-4.87,-4.43,.535,.954],[-1.60,-1.301,.535,1.13],
@@ -390,4 +407,5 @@ export function musterwand(b: Musterbau): void {
       }
     }
   }
+  return schatten;
 }

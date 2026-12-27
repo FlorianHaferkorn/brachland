@@ -9,19 +9,27 @@ import { mitRegionslicht } from '../world/regionslicht.js';
 import dorf from '../../content/dorfheute.json';
 
 async function laden(tor:Oeffnung,hoehe:(x:number,z:number)=>number) {
-  const [{baueMuster},{bildpfade,modellLader,werkstattDatei}]=await Promise.all([
-    import('./Musterhaus.js'), import('./Musterbau.js'),
+  const [{baueMuster},{bildpfade,modellLader,werkstattDatei},{detailstufe}]=await Promise.all([
+    import('./Musterhaus.js'), import('./Musterbau.js'), import('./Musterstufen.js'),
   ]);
   const bild=(pfad:string)=>new Promise<T.Texture>((fertig,fehlt)=>ladeBild(pfad,fertig,fehlt));
   const [bilder,glb]=await Promise.all([
     Promise.all(bildpfade.map(async p=>[p,await bild(p)] as const)),
     modellLader().loadAsync(werkstattDatei),
   ]);
-  const {haus}=baueMuster(tor,hoehe,{bilder:new Map(bilder),modelle:glb.scene});
+  const {haus,stufen}=baueMuster(tor,hoehe,{bilder:new Map(bilder),modelle:glb.scene});
+  haus.add(stufen.mittel,stufen.weit,stufen.schatten);
+  const lokal=haus.matrixWorld.clone().invert(),ort=new T.Vector3();
+  let stufe=-1;
+  function entfernung(kamera:T.Vector3) {
+    ort.copy(kamera).applyMatrix4(lokal);
+    const neu=detailstufe(ort.x,ort.z,stufe);
+    if(neu!==stufe) stufen.waehle(stufe=neu);
+  }
   const materialien=new Set<T.MeshStandardMaterial>();
-  haus.traverse(o=>{ if(o instanceof T.Mesh) materialien.add(o.material); });
+  haus.traverse(o=>{ if(o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial) materialien.add(o.material); });
   for(const m of materialien) mitRegionslicht(m);
-  return {haus,glas:[...materialien].find(m=>m.name==='Fensterglas')!};
+  return {haus,entfernung,glas:[...materialien].find(m=>m.name==='Fensterglas')!};
 }
 
 function freigeben(haus:T.Group) {
@@ -49,12 +57,12 @@ export function Musterhalle({mass,material,hoehe}:{
 }) {
   const [scheibe,setzeScheibe]=useState<T.MeshStandardMaterial|null>(null);
   const fern=useRef<T.Mesh>(null);
-  const bau=useMemo(()=>({gruppe:new T.Group(),nah:null as T.Group|null,gestartet:false,aktiv:true}),[mass,hoehe]);
+  const bau=useMemo(()=>({gruppe:new T.Group(),nah:null as Awaited<ReturnType<typeof laden>>|null,gestartet:false,aktiv:true}),[mass,hoehe]);
   useEffect(()=>{
     bau.aktiv=true;
     return ()=>{
       bau.aktiv=false;
-      if(bau.nah) freigeben(bau.nah);
+      if(bau.nah) freigeben(bau.nah.haus);
       bau.nah=null;
       bau.gestartet=false;
       mass.fern.dispose();
@@ -65,17 +73,20 @@ export function Musterhalle({mass,material,hoehe}:{
     const grenze=dorf.muster.nahM;
     if(!bau.gestartet && d<grenze+24) {
       bau.gestartet=true;
-      void laden(mass.tor,hoehe).then(({haus,glas})=>{
+      void laden(mass.tor,hoehe).then(ergebnis=>{
+        const {haus,glas}=ergebnis;
         if(!bau.aktiv) return freigeben(haus);
         setzeScheibe(glas);
         haus.visible=false;
-        bau.nah=haus;
+        bau.nah=ergebnis;
         bau.gruppe.add(haus);
       }).catch(fehler=>console.warn('Halle 1684 bleibt in der Fernfassung',fehler));
     }
     if(!fern.current || !bau.nah) return;
-    bau.nah.visible=d<grenze+(bau.nah.visible?3:0);
-    fern.current.visible=!bau.nah.visible;
+    const {haus,entfernung}=bau.nah;
+    haus.visible=d<grenze+(haus.visible?3:0);
+    if(haus.visible) entfernung(camera.position);
+    fern.current.visible=!haus.visible;
   });
   return <>
     <mesh ref={fern} geometry={mass.fern} material={material} castShadow receiveShadow />

@@ -495,15 +495,16 @@ owns: *.ts, *.tsx
 | `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
 | `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. |
 | `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |
-| `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. |
+| `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen. |
 | `scenes/Musterhalle.tsx` | D1635 · Nur Œntal 1684 bei `?dorfheute=1`. Bestand als Fernfassung, laden in Tornähe. |
 | `scenes/Musterhaus.ts` | Fügt die Teile im lokalen System der Toröffnung zusammen. |
+| `scenes/Musterstufen.ts` | D1635 · Schattenhülle mit offenen Fenstern und Tor, zwei Entfernungsstufen für Halle 1684. |
 | `scenes/Musterbau.ts` | Geteilte Formen, Fasen, Materialkarten, Instanzlisten und Zusammenführung. |
 | `scenes/Musterwand.ts` | Wandraster mit echten Öffnungen, Putzbruch, Fensterprofilen und Rissen. |
 | `scenes/Musterdach.ts` | Deckung, Reparaturblech, Solaranlage und Entwässerung. |
 | `scenes/Musterwerkstatt.ts` | Rolltor, eingerichtete Werkstatt, Arbeitslicht und Wassertonne. |
 | `scenes/Mustergarten.ts` | Brennholz, Beet, Kräuter, Ranken und Trittspur am Tor. |
-| `scenes/Dorfblock.ts` | D1635 · Altputz, Ranken mit Einzelblättern, Hasel und Hartriegel am Wohnblock 1709. |
+| `scenes/Dorfblock.ts` | D1635 · Altputz, Blattbüschel, Laubverdeckung, Hasel und Hartriegel am Wohnblock 1709. |
 | `scenes/Dorfteile.tsx` | D1621 · Instanzpuffer für vollständige Hausgruppen und Wohnblock 1709, nur mit `?dorfheute=1`. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
 | `world/hausaufnahme.ts` | D1410: Aufmaß eines Hauses (Umriss, Dach, Fenster, Tür), gemeldet vom Hausgenerator in `terrain.ts`. |

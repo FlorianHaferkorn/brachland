@@ -115,6 +115,11 @@ assert.deepEqual([birke.x,birke.z],dorf.muster.birke);
 verbunden(birke.teile,60);
 assert.ok(birke.teile.filter(t=>t.form==='blatt').every(t=>Math.hypot(...t.y)<.073));
 assert.ok(birke.teile.every(t=>Math.hypot(t.ort[0]-birke.x,t.ort[2]-birke.z)<birke.radius));
+const birkenlaub=birke.teile.filter(t=>t.form==='blatt').length;
+const ruten=birke.teile.filter(t=>t.form==='rohr');
+assert.ok(ruten.some(t=>t.y[1]<-.35),'Hängende Endzweige');
+// Aufteilung der Instanzen von Dorfteile. Sechskant mit zwei geschlossenen Stirnseiten.
+assert.ok(birkenlaub>1260 && 2*birkenlaub+24*ruten.length<=7752,'Mehr Laub im Budget von Runde 8');
 
 // Wohnblock. Eine Ranke darf auch im Laub einer Balkonfuge wurzeln.
 // Die Stockprobe benutzt die tatsächlichen Instanzachsen, nicht die Farbe.

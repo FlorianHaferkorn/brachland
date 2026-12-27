@@ -89,7 +89,7 @@ function stabprofil(n:number) {
   return geo;
 }
 
-type Eintrag={name:string; geo:THREE.BufferGeometry; mat:THREE.MeshStandardMaterial; matrix:THREE.Matrix4; kachel?:THREE.Vector2};
+export type Eintrag={name:string; geo:THREE.BufferGeometry; mat:THREE.MeshStandardMaterial; matrix:THREE.Matrix4; kachel?:THREE.Vector2};
 export function werkzeug(vorrat:Vorrat,boden:Musterbau['boden']) {
   const gruppe=new THREE.Group(), teile:Eintrag[]=[];
   const materialien=new Map<string,THREE.MeshStandardMaterial>(), formen=new Map<string,THREE.BufferGeometry>();
@@ -162,19 +162,13 @@ export function werkzeug(vorrat:Vorrat,boden:Musterbau['boden']) {
   return {b,teile};
 }
 
-/** Nur die großen Schattenspender in den Sonnenpass schicken. Auch die
- * anderen Oberflächen empfangen weiter den Schatten von Dach und Bäumen. */
-const wirft=new Set(['Oberputz','Bruchkante','Spritzwasser','Schalung','Dachpfanne',
-  'Flickblech','Firstpfanne','Ortgang','Sparrenkopf','Traufbohle','Dachrinne','Modulrahmen',
-  'Torlamellen','Sturz','Fensterbank','Nagelbrett','Schutzdach','Beetwand','Scheitrinde']);
-
 /** Linearer Farbton als Instanz- oder Eckfarbe. Nur identische Karten,
- * Shader, Materialwerte und Schattenpfade dürfen sich ein Netz teilen. */
-function oberflaeche({mat:m,name}:Eintrag) {
+ * Shader und Materialwerte dürfen sich ein Netz teilen. */
+function oberflaeche({mat:m}:Eintrag) {
   if(m.transparent) return m.uuid;
   return [m.customProgramCacheKey(),m.map?.uuid,m.bumpMap?.uuid,m.bumpScale,m.aoMap?.uuid,
     m.aoMapIntensity,m.normalMap?.uuid,...m.normalScale,m.roughnessMap?.uuid,m.roughness,
-    m.metalnessMap?.uuid,m.metalness,m.side,wirft.has(name)].join('|');
+    m.metalnessMap?.uuid,m.metalness,m.side].join('|');
 }
 
 function neutral(m:THREE.MeshStandardMaterial,eckfarben:boolean) {
@@ -200,12 +194,11 @@ export function montiere({b,teile}:ReturnType<typeof werkzeug>) {
     if(!m.has(key)) m.set(key,[]);
     m.get(key)!.push(t);
   }
-  // Eingeladene Scans haben eigene Karten. Kleinteile auf der Bank werfen
-  // keinen separaten Sonnenschatten unter dem geschlossenen Werkstattdach.
+  // Den Sonnenpass übernimmt der gemeinsame Schattenkörper.
   b.gruppe.traverse(o=>{
     if(o instanceof THREE.Mesh) {
       o.receiveShadow=true;
-      o.castShadow=o.material.name==='Barrel_02';
+      o.castShadow=false;
     }
   });
   for(const t of teile) sammeln(serien,t.geo.uuid+oberflaeche(t)+t.mat.vertexColors,t);
@@ -229,7 +222,6 @@ export function montiere({b,teile}:ReturnType<typeof werkzeug>) {
     });
     mesh.name=name;
     mesh.receiveShadow=true;
-    mesh.castShadow=wirft.has(name);
     b.gruppe.add(mesh);
   }
   for(const liste of zuschnitte.values()) {
@@ -257,7 +249,6 @@ export function montiere({b,teile}:ReturnType<typeof werkzeug>) {
     mesh.name=name;
     mesh.userData.bereiche=bereiche;
     mesh.receiveShadow=true;
-    mesh.castShadow=wirft.has(name);
     b.gruppe.add(mesh);
   }
   return b.gruppe;

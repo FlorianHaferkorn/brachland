@@ -200,8 +200,7 @@ export function dorfGehoelz(teile: Dorfteil[], v: Keimplatz): void {
 }
 
 /** 1709. Die Hafttriebe stammen aus demselben Wuchsmodell wie im Tal.
- * Nur an der zusammenhängenden Front lohnt eine Schicht einzelner Blätter
- * mit seitlichen Ausläufern und überhängenden Ranken an Rinnen und Stahl. */
+ * Seitliche Ausläufer tragen Blattbüschel, ihre Enden einzelne Blätter. */
 export function blockgruen(haut:Blockhaut, teile:Dorfteil[], v:Rankwand,
   frei:(x:number,z:number)=>boolean) {
   if(v.feuchte<W.feuchteMin || v.laenge<1.5 || v.balkon===undefined) return;
@@ -222,11 +221,21 @@ export function blockgruen(haut:Blockhaut, teile:Dorfteil[], v:Rankwand,
       const l=wein ? spanne(W.weinblatt,.32+.68*zufall()) : EFEU.ziel+(EFEU.max-EFEU.ziel)*zufall();
       if(abstand(p)<1.08 && p[1]<balkon && p[1]+l>balkon-.18) continue;
       if(p[1]>=balkon && p[1]-l<balkon) continue;
-      const offen=plus(mal(seite,(i%2 ? 1 : -1)*(.46+.62*zufall())),norm,.28+.64*zufall());
-      const richtung=plus(offen,auf,hang ? -.55-.78*t : zufall()-.62);
+      const offen=plus(mal(seite,(i%2 ? 1 : -1)*(.62+.70*zufall())),norm,.21+.38*zufall());
+      const richtung=plus(offen,auf,hang ? -.34-.78*t : zufall()-.62);
+      // Auf den Pfannen darf keine Spitze nach innen zeigen. Die
+      // Querachse liegt schon parallel zum Dach (Kreuzprodukt in trieb).
+      if(norm[1]===1) richtung[1]=Math.max(richtung[1],.04-richtung[0]*norm[0]-richtung[2]*norm[2]);
       const farbe=wein ? rot && zufall()<.76 ? (zufall()<.6 ? '#90442a' : '#a05936')
-        : (zufall()<.5 ? '#82903a' : '#596d29') : (zufall()<.5 ? '#3d5329' : '#64752e');
-      trieb(ranken,p,einheit(richtung,l),wein ? .97*l : Math.min(.07,.82*l),farbe,plus(norm,auf,.25));
+        : (zufall()<.32 ? '#87713a' : '#55572c') : (zufall()<.5 ? '#374124' : '#51582e');
+      // Gleiche Zufallsfolge bis zu den Sträuchern am Boden. Jeder dritte
+      // Ansatz entfällt. Das seitliche Laub bleibt parallel zur Haltfläche,
+      // der neue Trieb steht etwas von ihr ab. Den Plattenrand frei halten.
+      if(i%3===2) continue;
+      const bueschel=i%4!==3 && (!hang || t<.76) &&
+        (abstand(p)>1.08 || p[1]>balkon+3*l || p[1]<balkon-.18-3*l);
+      trieb(ranken,p,einheit(richtung,l),wein ? .97*l : Math.min(.07,.82*l),farbe,norm);
+      if(bueschel) ranken[ranken.length-1].bueschel=true;
     }
   };
   const ast=(fuss:Vektor,weg:Vektor,dicke:number,norm:Vektor,wein:boolean,rot=false,hang=false)=>{
@@ -334,7 +343,9 @@ export function hofbirke(boden:(x:number,z:number)=>number) {
     for(let i=0;i<5;i++){
       const p=plus(fuss,achse,i/5);
       trieb(teile,p,mal(achse,.2),.102-.020*i,i===0?'#c2b9a3':i<4?'#f3eddd':'#b0a182');
-      for(let j=0;j<4;j++) {
+      // Am jungen Ende ist die Borke noch glatt. Die eingesparten
+      // dunklen Rindenringe stehen als Dreiecke für das Laub zur Verfügung.
+      for(let j=0;j<(i===4 ? 0 : i===0 ? 1 : 2);j++) {
         const d=plus(p,achse,.01+.17*zufall());
         trieb(teile,d,mal(achse,.0035),.104-.020*i,'#594e41');
       }
@@ -342,21 +353,23 @@ export function hofbirke(boden:(x:number,z:number)=>number) {
     for(let i=0;i<14;i++){
       const a=i*2.4+s+.26*zufall(), t=.32+i*.049;
       const p=plus(fuss,achse,t);
-      const lang=(1.03-t)*(.66+.42*zufall());
       const radial:Vektor=[Math.sin(a),0,Math.cos(a)];
+      // Asymmetrischer Wuchs zum offenen Wiesenrand. Auf der Hofseite
+      // bis zu 25 % kürzer, damit der Dachholm des Kombis frei bleibt.
+      const lang=(1.11-t)*(.76+.40*zufall())*(1-.25*Math.max(0,radial[0]));
       const ast=plus(mal(radial,lang),[0,.21+.17*zufall(),0]);
       trieb(teile,p,ast,.016-.0007*i,'#775b38');
       for(let j=0;j<5;j++){
         const ansatz=plus(p,ast,.22+j*.195);
         const quer:Vektor=[radial[2],0,-radial[0]];
-        const reis=plus(plus(mal(radial,.16),quer,(j%2?1:-1)*.157),[0,.125-.061*j,0]);
+        const reis=plus(plus(mal(radial,.16),quer,(j%2?1:-1)*.18),[0,.11-.12*j,0]);
         trieb(teile,ansatz,reis,.004,'#654929');
-        for(let l=0;l<9;l++){
-          const k=plus(ansatz,reis,l/8);
+        for(let l=0;l<11;l++){
+          const k=plus(ansatz,reis,l/10);
           const f=plus(plus(reis,quer,(l%2?1:-1)*.34),[0,zufall()*.32-.09,0]);
-          const laenge=.043+.029*zufall();
+          const laenge=.052+.020*zufall();
           trieb(teile,k,einheit(f,laenge),.78*laenge,
-            zufall()<.28?'#a4a448':i<6?'#637331':'#829137',[0,1,0]);
+            zufall()<.30?'#b6b561':i<6?'#74813c':'#929c52',[0,1,0]);
         }
       }
     }

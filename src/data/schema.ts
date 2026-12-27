@@ -369,6 +369,8 @@ export const Dorfheute = z.object({
     kombiLaengeM: z.literal(4.5),
     altputz: z.object({ haeuser: z.array(z.number().int().nonnegative()).nonempty(), ton: Hex }).strict(),
     himmelsanteil: massDorf.max(2),
+    detailM: z.tuple([massDorf.min(9).max(15),massDorf.min(16).max(25)]),
+    beetM: z.tuple([massDorf.min(2.4).max(2.7),massDorf.min(1).max(1.2)]),
     blocksaum: z.object({
       mitte: z.tuple([z.number(),z.number()]), radienM: z.tuple([massDorf.max(35),massDorf.max(20)]),
       winkelGrad: z.number().min(-180).max(180), horstabstandM: massDorf.min(.45),

@@ -7,7 +7,7 @@ import dorf from '../content/dorfheute.json';
 const welt = await ladeSpielwelt('oental', 'dorfheute=1');
 const { feld, boden } = welt;
 const { DORFWIESE, blockpflanzen, blockanteil, WIESENNETZE, dorfwiesenAnteil, dorfhalm, dorfsaum } = await import('../src/world/dorfwiese.js');
-const { sammleWiese } = await import('../src/world/bergwiese.js');
+const { sammleWiese, WINDRICHTUNG } = await import('../src/world/bergwiese.js');
 const { wiesennetz } = await import('../src/world/bergwiesenbau.js');
 const { baueGrasteppich } = await import('../src/world/grasteppich.js');
 const { baueStrassenwuchsfeld } = await import('../src/world/strassenwuchs.js');
@@ -32,6 +32,20 @@ assert.ok(grund.r / grund.g < .80,'Grünland für die Streuschicht von D1461');
 for (const [x,z] of dorf.muster.wiese.torweg) assert.equal(dorfwiesenAnteil(x,z),0);
 for (const [x,z] of [[698,-726],[1486,-702],[1346,420],[362,-485]]) assert.equal(dorfwiesenAnteil(x,z),0);
 assert.equal(dorfwiesenAnteil(684,-705),1,'Wiese im Rücksprung des Blocks');
+const { lagergras } = DORFWIESE;
+const lager = (x:number,z:number) => lagergras(x,z,dorfwiesenAnteil(x,z));
+assert.equal(lager(684,-705),0,'Kein Lagergras vor dem Block');
+for (const [x,z] of dorf.muster.wiese.torweg) assert.equal(lager(x,z),0);
+// Unterschied bei 1 m Versatz entlang und quer zum vorherrschenden Wind.
+const [u,v] = WINDRICHTUNG;
+let laengs=0, quer=0;
+for (let x=692.5;x<=700.5;x+=.25) for (let z=-662.5;z<=-656;z+=.25) {
+  const a = lager(x,z);
+  assert.ok(a>=0 && a<=1);
+  laengs += Math.abs(lager(x+u,z+v)-a);
+  quer += Math.abs(lager(x-v,z+u)-a);
+}
+assert.ok(quer > 2 * laengs,'Lange Züge in Windrichtung');
 const hoch=blockpflanzen(ort,weg.zurWegkante!);
 assert.deepEqual(hoch,blockpflanzen(ort,weg.zurWegkante!));
 assert.ok(hoch.some(p=>p.art===2 && ort.wandabstand(p.x,p.z)<.5));
@@ -62,10 +76,16 @@ for (const p of blatt) {
   assert.ok(ort.wandabstand(p.x,p.z) >= 1.35);
   assert.equal(p.y,boden.hoeheAn(p.x,p.z));
 }
+const hof = blatt.filter(p=>!blockanteil(p.x,p.z));
+let nahzahl=0, fernzahl=0;
 for (const art of ['rispe','wildeMoehre','klee'] as const) {
   const i = WIESENNETZE.indexOf(art);
   assert.ok(blatt.some(p => p.art === i), art);
   const nah = wiesennetz(art,1461 + i,false), fern = wiesennetz(art,1461 + i,true);
+  const zahl = hof.filter(p=>p.art===i).length;
+  assert.ok(zahl>0);
+  nahzahl += zahl * nah.index!.count/3;
+  fernzahl += zahl * fern.index!.count/3;
   assert.ok(fern.index!.count < nah.index!.count);
   if (art === 'wildeMoehre') {
     nah.computeBoundingBox();
@@ -74,6 +94,8 @@ for (const art of ['rispe','wildeMoehre','klee'] as const) {
   }
   nah.dispose(); fern.dispose();
 }
+// Runde 8 im Ortsbestand, vor Sichtauswahl, jede Fassung für sich.
+assert.ok(hof.length<=81 && nahzahl<=28898 && fernzahl<=7876);
 
 // Die Dichte und die Regelhöhe müssen im tatsächlichen Feld für die Graskarten ankommen.
 const ring = baueGrasteppich(feld,weg,1,12,undefined,0,1,undefined,undefined,false,false,saum,true);
@@ -97,15 +119,21 @@ assert.ok(netz.receiveShadow && !netz.castShadow);
 assert.ok(shader.vertexShader.includes('dot(hofOrt, hofOrt)') && shader.vertexShader.includes('lichterHof'));
 assert.ok(shader.fragmentShader.includes('reflectedLight.indirectDiffuse *= mix(.92, 1., vDorfwiese)'));
 assert.ok(shader.fragmentShader.includes("streiflicht * vDorfwiese"));
-let kniehoch = 0, niedrig = 0;
+assert.ok(shader.vertexShader.includes('lager = werkstatt * smoothstep'));
+assert.ok(shader.fragmentShader.includes('reflectedLight.directDiffuse *= 1. + vec3(.45, .29, .08) * streiflicht * vHofstroh'));
+let kniehoch = 0, niedrig = 0, stroh = 0, frisch = 0;
 for (let x = 690.5; x < 701; x++) for (let z = -663.5; z < -656; z++) {
   // Das Bankett dünnt bis 4,5 m Entfernung aus.
   if (dorfwiesenAnteil(x,z) < 1 || ort.wandabstand(x,z) < 2.2 || ort.belegt(x,z) || (saum.probe(x,z)?.rand ?? Infinity) < 4.5) continue;
   const k = stelle(x,z);
+  const trocken = shader.uniforms.uTon.value.image.data[k+3];
+  if (lager(x,z)>.8 && trocken>.75 && data[k+2]<.4) stroh++;
+  if (lager(x,z)<.2 && trocken<.3 && data[k+2]>.45) frisch++;
   assert.ok(data[k + 1] > .75);
   assert.ok(data[k + 2] >= dorfhalm(0) - 1e-6 && data[k + 2] <= dorfhalm(1) + 1e-6);
   if (data[k + 2] > .45) kniehoch++;
   if (data[k + 2] < .35) niedrig++;
 }
 assert.ok(kniehoch && niedrig,'Lange und kurze Wuchszüge');
+assert.ok(stroh && frisch,'Kurzes trockenes Lagergras neben hohen frischen Horsten im Meterfeld');
 ring.dispose();

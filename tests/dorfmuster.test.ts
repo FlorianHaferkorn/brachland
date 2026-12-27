@@ -1,6 +1,6 @@
 /** D1621. Die Häuser aus ort-0, einschließlich der Freihaltung aus RegionsSzene. */
 import assert from 'node:assert/strict';
-import { InstancedMesh, ImageLoader, ShaderLib, type WebGLRenderer, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { InstancedMesh, ImageLoader, ShaderLib, type WebGLRenderer, BufferGeometry, Data3DTexture, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { ladeSpielwelt } from '../tools/spielwelt.js';
 import { mitOeffnungen, pruefeLaibungen } from '../tools/laibungen.js';
 import type { Dorfgruppe } from '../src/world/dorfteil.js';
@@ -209,6 +209,20 @@ try {
   const [wand,laub]=ansicht.gruppe.children;
   assert.ok(wand instanceof Mesh && laub instanceof Mesh);
   assert.ok(laub instanceof InstancedMesh && laub.count===blaetter.length);
+  const lage=new Matrix4(), punkt=new Vector3();
+  let bueschel=0;
+  for(const [i,t] of blaetter.entries()){
+    laub.getMatrixAt(i,lage);
+    const gruppe:boolean=laub.geometry.getAttribute('bueschel').getX(i)===1;
+    assert.equal(gruppe,!!t.bueschel);
+    if(gruppe) bueschel++;
+    // Wand- und Dachkoordinaten als Float32 in rund 700 m Entfernung.
+    const ansatz=new Vector3(...t.ort).addScaledVector(new Vector3(...t.y),-.5);
+    assert.ok(punkt.set(0,-.5,0).applyMatrix4(lage).distanceTo(ansatz)<.0001,'Blattansatz auf der Ranke');
+    const laenge=punkt.set(0,.5,0).applyMatrix4(lage).distanceTo(ansatz);
+    assert.ok(Math.abs(laenge-Math.hypot(...t.y)*(gruppe ? 2.4 : 1))<.0001);
+  }
+  assert.ok(bueschel>laub.count*.4 && bueschel<laub.count*.8,'Büschel mit einzelnen Ausläufern');
   ansicht.abstand(110);
   assert.ok(!laub.visible && wand.visible);
   ansicht.abstand(20);
@@ -221,10 +235,14 @@ try {
     assert.ok(netz instanceof InstancedMesh && netz.count>0);
     dreiecke+=netz.count*(netz.geometry.index?.count??netz.geometry.attributes.position.count)/3;
   }
-  assert.ok(dreiecke<=60000);
-  console.log('1709 · Mittelfassung',dreiecke,'Dreiecke, Blätter / rot / Sträucher',blaetter.length,rot,wurzeln.size);
+  assert.ok(dreiecke<=53023,'Budget von Runde 8');
+  console.log('1709 · Mittelfassung',dreiecke,'Dreiecke, Blattkarten / Büschel / rot / Sträucher',blaetter.length,bueschel,rot,wurzeln.size);
   const shader={...ShaderLib.standard,uniforms:{}} as Parameters<typeof m.onBeforeCompile>[0];
   wand.material.onBeforeCompile(shader,{} as WebGLRenderer);
+  const feld=shader.uniforms.uLaub.value;
+  assert.ok(feld instanceof Data3DTexture && shader.fragmentShader.includes('texture(uLaub,vLaub)'));
+  const daten=feld.image.data as Uint8Array;
+  assert.ok(daten.some(n=>n>127) && daten.some(n=>n===0),'Lokale Laubverdeckung');
   assert.ok(shader.fragmentShader.includes('uPutzBereit') && shader.vertexShader.includes('vNass=nass'));
   assert.equal(shader.uniforms.uPutzBereit.value,false);
   for(const [pfad,fertig] of abholen) if(pfad.includes('dorf-1684-') && !pfad.includes('roof_tiles')) fertig();
@@ -283,4 +301,60 @@ for(const i of [1057,1103,509,1871]) {
     assert.ok(b<=r*1.12 && r<=g*1.35 && b<=g*1.2,'Putz '+i);
   }
   geo.dispose();
+}
+
+// Hofkamera. Der gemeinsame Puffer läuft quer durch den Ort. Auch bei
+// Drehung ohne Schritt darf keine Pfanne im Sichtkegel verloren gehen.
+{
+  const {pfannensatz}=await import('../src/scenes/Dorfpfannen.js');
+  const {PerspectiveCamera,Frustum,Sphere}=await import('three');
+  const {NEIGUNG_START}=await import('../src/spieler/blickneigung.js');
+  const kamera=new PerspectiveCamera(55,1536/864,.2,1200);
+  const brust=new Vector3(696.3,spiel.boden.oberflaeche!(696.3,-656.8)+1.5,-656.8);
+  kamera.position.copy(brust).addScaledVector(new Vector3(0,Math.sin(NEIGUNG_START),Math.cos(NEIGUNG_START)),6);
+  const gruppen:Dorfgruppe[]=[];
+  for(const [i,g] of spiel.welt.gebaeude.entries()) {
+    if(i===1684 || spiel.ersetzt.has(i) || !g.punkte.some(p=>{
+      const [x,z]=spiel.nachWelt(p);
+      return Math.hypot(x-kamera.position.x,z-kamera.position.z)<110;
+    })) continue;
+    spiel.baueHauskachel([i],undefined,{gruppen,amWeg,blockputz:true})?.dispose();
+  }
+  const d=(g:Dorfgruppe)=>Math.max(0,Math.hypot(g.x-kamera.position.x,g.z-kamera.position.z)-(g.radius??0));
+  const auswahl=gruppen.filter(g=>!g.block && d(g)<=90).sort((a,b)=>d(a)-d(b)||a.x-b.x||a.z-b.z);
+  const satz=pfannensatz(m=>m), n=satz.netz;
+  satz.setze(auswahl,kamera.position,true);
+  const vorher=n.count;
+  assert.ok(vorher>1000 && !n.castShadow);
+  const quelle=n.instanceMatrix.array.slice(0,16*vorher);
+  const ton=n.instanceColor!.array.slice(0,3*vorher);
+  const m=new Matrix4(),aktuell=new Matrix4(),sicht=new Frustum(),kugel=new Sphere();
+  n.geometry.computeBoundingSphere();
+  for(const winkel of [0,Math.PI,.5*Math.PI,-.5*Math.PI,0]) {
+    kamera.lookAt(brust.clone().sub(kamera.position).applyAxisAngle(new Vector3(0,1,0),winkel).add(kamera.position));
+    satz.sichte(kamera);
+    sicht.setFromProjectionMatrix(m.multiplyMatrices(kamera.projectionMatrix,kamera.matrixWorldInverse));
+    if(!winkel) {
+      console.log('Pfannenpuffer am Hof, vor und nach Sichtprüfung',vorher,n.count);
+      assert.ok(n.count<vorher*.25);
+    }
+    let j=0;
+    for(let i=0;i<vorher;i++) {
+      m.fromArray(quelle,i*16);
+      if(j<n.count && m.equals(aktuell.fromArray(n.instanceMatrix.array,16*j))) {
+        for(let k=0;k<3;k++) assert.equal(n.instanceColor!.array[3*j+k],ton[3*i+k]);
+        j++;
+      } else {
+        kugel.copy(n.geometry.boundingSphere!).applyMatrix4(m);
+        assert.ok(!sicht.intersectsSphere(kugel) || kugel.distanceToPoint(kamera.position)>34,
+          'Pfanne in Sichtweite übersprungen');
+      }
+    }
+    assert.equal(j,n.count);
+  }
+  satz.setze(auswahl,kamera.position);
+  satz.sichte(kamera);
+  assert.equal(n.count,vorher);
+  assert.deepEqual(n.instanceMatrix.array.slice(0,16*vorher),quelle);
+  n.geometry.dispose(); n.material.dispose(); n.dispose();
 }

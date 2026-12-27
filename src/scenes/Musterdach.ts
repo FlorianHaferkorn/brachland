@@ -61,17 +61,31 @@ function pfanne(wulst: number) {
       else index.push(j+4,k,k+1);
     }
   }
-  // Unterseite bis zur Tropfnase. Der obere Abschluss liegt unter
-  // der vorigen Reihe bzw. dem First. Eigene Normalen für die Unterseite.
-  const unten=p.length/3;
-  for(const k of [unten-6,unten-1,...profil.map((_,i)=>4*i+3)]) {
-    p.push(...p.slice(k*3,k*3+3));
-    uv.push(uv[k*2],uv[k*2+1]);
-  }
-  index.push(unten,unten+1,unten+5);
-  for(let i=0;i<profil.length-1;i++)
-    index.push(i<3?unten:unten+1,unten+3+i,unten+2+i);
+  // Die Schalung und die jeweils folgende Reihe verdecken die
+  // Unterseite. Die Tropfnase und beide Auflager bleiben im Profil.
   return flaeche(p,uv,index);
+}
+
+/** Dieselben Auflagen, Atlasfelder und Übergriffe in allen Stufen.
+ * Im Mittelbereich den Wulst und die Tropfnase, in der Ferne nur
+ * den geneigten Rücken und die abgedunkelte Unterkante auflösen. */
+export function fernpfanne(weit:boolean) {
+  const pos:number[]=[],uv:number[]=[],ton:number[]=[],index:number[]=[];
+  for(const [u,h] of (weit ? [[0,0],[1,0]] : [[0,.013],[.14,.033],[.265,.004],[1,.006]])) {
+    const k=pos.length/3;
+    for(const [z,y,v,f] of [[0,.014,0,.62],[1,.039,20,1],[1,.015,22,.34]]) {
+      // Am verdeckten Kopf beide Außenkanten auf die Schalung
+      // führen. 1,5 % der Länge rücken sie unter die Firsthaube.
+      const fuss=!z && (u===0 || u===1);
+      pos.push((u-.5)*(deckmass+(fuss?-.006:.006)),fuss?0:h+y,fuss?.015:z);
+      uv.push(18*u/400,-v/400);
+      ton.push(f,f,f);
+    }
+    if(k) for(let j=k;j<k+2;j++) index.push(j-3,j-2,j,j,j-2,j+1);
+  }
+  const geo=flaeche(pos,uv,index);
+  geo.setAttribute('color',new T.Float32BufferAttribute(ton,3));
+  return geo;
 }
 
 /** Offenes Blechprofil mit gebördeltem Rand längs der X-Achse. */

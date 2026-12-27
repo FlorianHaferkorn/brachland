@@ -128,6 +128,9 @@ function blattform(schmal:boolean) {
   return g;
 }
 
+// Von der Torlaibung und der feuchten Putzkante abrücken, dahinter
+// bleibt ein Streifen für den Wurzelstock des Hartriegels.
+const beetLinks=1.76,beetHinten=.47;
 const mitte=(z:number)=>-.23*z*z;
 const halbeSpur=(z:number)=>1.28-.107*z+.083*sin(4*z)-.37*T.MathUtils.smoothstep(z,.35,1.52);
 
@@ -140,7 +143,10 @@ function spur(b:Musterbau,w:()=>number){
     // Nach dem breiten Vortritt zwei ineinanderlaufende Schrittfolgen.
     const versatz=x-mitte(z)-.083*sin(5*z);
     const tritt=Math.exp(-((Math.abs(versatz)-.147)**2)/.074);
-    const rand=Math.min(1,(1-Math.abs(u))*(1.7+w()),(36-j)*.16);
+    // Ausgetretene Mitte, an den Seiten mischen sich Humus und Gras.
+    // Ortsfest ausgefranster Saum ohne deckende Außenkante.
+    const boden=1-Math.abs(u)+.072*sin(11*x+5*z)+.045*sin(19*z-7*x);
+    const rand=T.MathUtils.smoothstep(boden,.055,.70+.13*w())*T.MathUtils.smoothstep(36-j,0,10);
     const ton=.48+.68*tritt+.16*w()+.13*sin(5*x+z*2);
     pos.push(x,b.boden(x,z)+.005-(1-rand)**3*.008,z);
     uv.push(x/1.12+.05*sin(3*z),z/1.18+.04*cos(3*x));
@@ -185,8 +191,8 @@ function spur(b:Musterbau,w:()=>number){
   const kies=new T.DodecahedronGeometry(1);
   const splitter=new T.OctahedronGeometry(1);
   for(let i=0;i<390;i++){
-    const z=.36+w()*2.99,u=(i%2?1:-1)*1.21*Math.sqrt(w());
-    const x=mitte(z)+u*halbeSpur(z),r=.012+(.015+.034*Math.abs(u))*w()**3;
+    const z=.36+w()*2.99,u=(i%2?1:-1)*(i%4<2 ? .72+.56*w() : 1.21*Math.sqrt(w()));
+    const x=mitte(z)+u*halbeSpur(z),r=.009+(.016+.043*Math.abs(u))*w()**3;
     b.teil('Kies',r>.045?kies:splitter,w()<.5?'#baaa8d':'#8c7c63',
       lage([x,b.boden(x,z)-.001,z],[r,.005+r*(.29+.28*w()),r*(.5+.34*w())],w()*6,.22*w()));
   }
@@ -194,13 +200,14 @@ function spur(b:Musterbau,w:()=>number){
 
 /** Sieben bogige Halme oder sechs breit ausladende Blätter einer Wegerichrosette.
  * Jeder Horst teilt einen Wurzelpunkt. Dunkle Blattscheiden im Schatten der Spitze. */
-function horst(w:()=>number,kraut:boolean) {
+function horst(w:()=>number,kraut:boolean,fern=false) {
   const pos:number[]=[],ton:number[]=[],index:number[]=[];
   for(let j=0;j<(kraut?6:7);j++){
     const a=2.4*j+w()*.74, hoch=.52+.53*w(), weit=1.27-hoch*.89;
     const k=pos.length/3, breite=(kraut?.184:.062)*(.72+.6*w());
     // Die unterirdische Blattscheide läuft in einen Punkt aus.
     for(const [t,r] of [[0,0],[.42,kraut?.72:1],[.77,kraut?1:.52],[1,0]]) {
+      if(fern && t===.77) continue;
       const z=weit*t*t,y=hoch*t*(1.78-.9*t);
       for(const s of r ? [-1,1] : [0]) {
         const x=s*breite*r, f=.28+.73*t;
@@ -208,7 +215,8 @@ function horst(w:()=>number,kraut:boolean) {
         ton.push(f*(.82+.24*t),f,.88*f);
       }
     }
-    index.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4,k+3,k+5,k+4);
+    index.push(k,k+1,k+2,k+1,k+3,k+2);
+    if(!fern) index.push(k+2,k+3,k+4,k+3,k+5,k+4);
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -216,6 +224,11 @@ function horst(w:()=>number,kraut:boolean) {
   g.setIndex(index);
   g.computeVertexNormals();
   return g;
+}
+
+/** Über 10 m genügt eine Biegung je Halm für die gemeinsame Silhouette. */
+export function fernhorst() {
+  return horst(mulberry(daten.muster.saat+39),false,true);
 }
 
 function saum(b:Musterbau,w:()=>number,laub:T.MeshStandardMaterial[]) {
@@ -230,25 +243,25 @@ function saum(b:Musterbau,w:()=>number,laub:T.MeshStandardMaterial[]) {
   ],3));
   blatt.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
   blatt.computeVertexNormals();
-  const {beetBreite,beetTiefe}=daten.zubehoer;
+  const [beetBreite,beetTiefe]=daten.muster.beetM;
   for(let i=0;i<1120;i++) {
     // Dichte Nester an der Wand und zwischen den Tritten am Rand des Zugangs.
     const wand=i<435,weg=i>=835;
     const u=w()*12-6, z=wand?.065+.57*w()**2:.24+w()*2.9;
-    const x=weg?mitte(z)+(i%2?1:-1)*(halbeSpur(z)+.62*w()**2-.15):u;
-    const abstandBeet=Math.max(1.95-x,x-1.95-beetBreite,.28-z,z-.28-beetTiefe);
+    const x=weg?mitte(z)+(i%2?1:-1)*(halbeSpur(z)+.71*w()**2-.25):u;
+    const abstandBeet=Math.max(beetLinks-x,x-beetLinks-beetBreite,beetHinten-z,z-beetHinten-beetTiefe);
     const frei=Math.min(abstandBeet,Math.hypot(x+5.584,z-.399)-.29,z-.04);
     if(frei<.032)continue;
     const rand=Math.abs(x-mitte(z))-halbeSpur(z);
-    if(rand<-.17 || (z<.42 && Math.abs(x)<1.4))continue;
+    if(rand<-.26 || (z<.42 && Math.abs(x)<1.4))continue;
     const y=b.boden(x,z), nest=.5+.24*sin(x*4.77+z*3)+.26*sin(x*2.7-z*6);
     if(y>.26 || !wand&&!weg&&nest<w()*.7) continue;
     const art=w()<(weg?.29:.12)?2:i%2;
-    const h=(.088+.21*nest*w()+.13*Math.max(0,1-2*z)*w())*(rand<.09?.48:1);
+    const h=(.088+.21*nest*w()+.13*Math.max(0,1-2*z)*w())*(.28+.72*T.MathUtils.smoothstep(rand,-.24,.22));
     const ausladung=Math.min(.8*h,frei);
     b.teil(art===2?'Wegerich':'Sockelgras',formen[art],art===2?kraut:gruen,
       lage([x,y-.009,z],[ausladung,art===2?h*.46:h,ausladung],w()*PI*2));
-    if(w()>.55) continue;
+    if(w()>(Math.abs(rand)<.26?.89:.46)) continue;
     const a=w()*PI*2,l=Math.min(.052+.065*w(),frei);
     const dy=b.boden(x+sin(a)*l,z+cos(a)*l)-y;
     b.teil('Falllaub',blatt,laub[4+(i%2)],lage([x,y-.003,z],[l*.68,.017,l],a,0,-Math.atan2(dy,l)));
@@ -276,6 +289,39 @@ function efeu() {
   return g;
 }
 
+/** Junger Stock mit gegenständigen Blattpaaren hinter der rechten
+ * Beetecke. Die Ruten biegen sich nach außen, unten verholzt. */
+function hartriegel(b:Musterbau) {
+  const w=mulberry(daten.muster.saat+27), blatt=new T.BufferGeometry();
+  blatt.setAttribute('position',new T.Float32BufferAttribute([
+    0,0,0, -.48,.37,.09, 0,.51,.19, .45,.36,.065, -.33,.71,.12, .29,.74,.1, 0,1,.04,
+  ],3));
+  blatt.setIndex([0,3,2,0,2,1,1,2,4,2,3,5,4,2,6,2,5,6]);
+  blatt.computeVertexNormals();
+  const farben=['#3c4926','#51592b','#606431','#80612e'].map(color=>
+    new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:.82}));
+  for(let i=0;i<9;i++){
+    const x=4.96+.13*(w()-.5),z=.53+.13*(w()-.5), h=1.1+w()*.91, a=i*2.4;
+    let fuss:Punkt=[x,b.boden(x,z)-.028,z];
+    for(let j=1;j<=7;j++){
+      const t=j/7;
+      const p:Punkt=[x+.44*t*t*sin(a)+.045*sin(j*1.6),fuss[1]+h/7,z+.29*t*t*cos(a)];
+      b.stab('Hartriegel',fuss,p,.013-.01*t,'#633f28',3);
+      if(j>=3) {
+        const ende:Punkt=[p[0]+.18*sin(a+j),p[1]+.09+w()*.09,p[2]+.086*cos(a+j)];
+        b.stab('Gartenzweig',p,ende,.003,'#62452b',3);
+        for(let k=1;k<=4;k++) for(const s of [-1,1]) {
+          const ort:Punkt=[p[0]+(ende[0]-p[0])*k/4,p[1]+(ende[1]-p[1])*k/4,p[2]+(ende[2]-p[2])*k/4];
+          const l=.061+.047*w();
+          b.teil('Strauchblatt',blatt,farben[w()<.06?3:Math.floor(w()*3)],
+            lage(ort,[l*.6,l,l],a+k*1.51,s*(1.02+.88*w()),.31*w()));
+        }
+      }
+      fuss=p;
+    }
+  }
+}
+
 export function mustergarten(b:Musterbau) {
   const w=mulberry(daten.muster.saat+12);
   holzstoss(b,w);
@@ -290,7 +336,7 @@ export function mustergarten(b:Musterbau) {
   bogen.computeVertexNormals();
   const laub=['#687634','#829549','#9ca556','#677f3e','#746033','#ad8a4c'].map((color,i)=>
     new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:.82,vertexColors:i<4}));
-  const {beetBreite:l,beetTiefe:t}=daten.zubehoer,x=1.95+l/2,z=.28+t/2;
+  const [l,t]=daten.muster.beetM,x=beetLinks+l/2,z=beetHinten+t/2;
   const y=Math.min(...[-1,1].flatMap(a=>[-1,1].map(s=>b.boden(x+a*l/2,z+s*t/2))));
   const holz=b.material('holz','#ddbf9a');
   b.brett('Gartenerde',[x,y+.115,z],[l-.07,.23,t-.07],'#443221',.009);
@@ -305,14 +351,23 @@ export function mustergarten(b:Musterbau) {
       b.brett('Pflock',[a,y+.315,p],[.049,.68,.049],holz,.005);
       for(const h of [.06,.2]) b.stab('Beetnagel',[a,y+h,p],[a,y+h,p+v*.067],.007,'#524233');
     }
-    for(let i=0;i<6;i++) b.stab('Spanndraht',[a,y+.279+i*.063,z-.267],[a,y+.279+i*.063,z+.267],.0024,'#615543',4);
-    for(let j=-4;j<=4;j++) b.stab('Draht',[a,y+.25,z+.06*j],[a,y+.594,z+.06*j],.002,'#72694f',4);
+    const ende=t/2-.062;
+    for(let i=0;i<6;i++) b.stab('Spanndraht',[a,y+.279+i*.063,z-ende],[a,y+.279+i*.063,z+ende],.0024,'#615543',4);
+    for(let j=-7;j<=7;j++) b.stab('Draht',[a,y+.25,z+ende*j/8],[a,y+.594,z+ende*j/8],.002,'#72694f',4);
+    // Auf die Stirnbretter genagelt. Das Drahtgeflecht liegt innen,
+    // die beiden Nägel je Latte halten den Zaun gegen Kippen.
+    for(let j=-2;j<=2;j++){
+      const h=.519+.042*sin(j*12.23+s*14);
+      b.brett('Zaunlatte',[x+s*(l/2+.011),y+.118+h/2,z+j*ende*.39],[.024,h,.046],holz,.005);
+      for(const v of [.158,.233]) b.stab('Lattennagel',[x+s*(l/2-.019),y+v,z+j*ende*.39],
+        [x+s*(l/2+.025),y+v,z+j*ende*.39],.004,'#473329',4);
+    }
   }
   // Zwei Reihen, links breite Kohlrosetten, rechts Lauch. Die älteren
   // Außenblätter gehen mehr in die Breite, das Herz wächst nach oben.
   for(let i=0;i<10;i++){
     const breit=i<4, groesse=.93+.39*w(), winkel=w()*PI;
-    const ort:Punkt=[x-.63+Math.floor(i/2)*.323+.084*(w()-.5),y+.221,z+(i%2?.127:-.127)+.051*(w()-.5)];
+    const ort:Punkt=[x-.93+Math.floor(i/2)*.46+.092*(w()-.5),y+.221,z+(i%2?.263:-.263)+.074*(w()-.5)];
     for(let k=0;k<10;k++) {
       const t=k/10,r=groesse*(.9+.2*w());
       const mass:Punkt=breit?[.206-.114*t,.218+.18*t,.155-.115*t]:[.042,.28+.22*t,.164-.115*t];
@@ -324,7 +379,7 @@ export function mustergarten(b:Musterbau) {
   // Eine eigene Saat lässt den Bewuchs um das Beet unverändert.
   const zusatz=mulberry(daten.muster.saat+14);
   for(let i=0;i<7;i++) {
-    const salat=i<3, ort:Punkt=[x-.57+i*.185,y+.221,z+.026*(zusatz()-.5)];
+    const salat=i<3, ort:Punkt=[x-.90+i*.301,y+.221,z+.026*(zusatz()-.5)];
     const winkel=zusatz()*2*PI;
     for(let k=0;k<11;k++) {
       const t=k/11, r=.9+.21*zusatz();
@@ -338,9 +393,10 @@ export function mustergarten(b:Musterbau) {
   const nachsaat=mulberry(daten.muster.saat+13);
   const rosette=horst(nachsaat,true);
   for(let i=0;i<18;i++) {
-    const u=x-.74+i*.087, v=z+(i%2?1:-1)*(.18+.037*nachsaat()), r=.086+nachsaat()*.066;
+    const u=x-1.04+i*.122, v=z+(i%2?1:-1)*(.32+.056*nachsaat()), r=.086+nachsaat()*.066;
     b.teil('Beetkraut',rosette,laub[i%3],lage([u,y+.223,v],[r,r*.97,r],nachsaat()*PI*2));
   }
+  hartriegel(b);
   saum(b,w,laub);
   const bueschel=horst(w,false);
   for(let i=0;i<80;i++){
@@ -348,13 +404,15 @@ export function mustergarten(b:Musterbau) {
     b.teil('Lagergras',bueschel,laub[i%2],lage([x,b.boden(x,z)-.009,z],[.096,.092+.135*w(),.096],w()*6));
   }
   const efeublatt=efeu();
-  const efeugruen=['#55672e','#778b3b','#8b9a46'].map(color=>
+  const efeugruen=['#384328','#48522a','#626331','#776337'].map(color=>
     new T.MeshStandardMaterial({color,vertexColors:true,side:T.DoubleSide,roughness:.65}));
   const trieb=mulberry(daten.muster.saat+14);
+  const blattwurf=mulberry(daten.muster.saat+51);
   function austrieb(p:Punkt,s:number,laenge:number) {
     // Blattstiele weisen von der Mauer weg, ältere Blätter hängen herab.
-    const winkel=-s*(.53+w()*1.97),farbe=efeugruen[Math.floor(w()*3)];
-    const mass=new T.Vector3(Math.min(.063,laenge*(.73+.16*w())),laenge,laenge);
+    const winkel=-s*(.53+w()*1.97),farbe=efeugruen[blattwurf()<.057?3:Math.floor(w()*3)];
+    laenge=Math.max(.041,laenge*(.65+.19*blattwurf()));
+    const mass=new T.Vector3(Math.min(.054,laenge*(.66+.23*w())),laenge,laenge);
     // Erst vom Putz abheben, dann in der Wandebene drehen.
     const drehung=new T.Euler(.21+.53*w(),s*(w()-.5)*.54,winkel,'ZYX');
     b.teil('Rankenblatt',efeublatt,farbe,new T.Matrix4().compose(
@@ -369,19 +427,22 @@ export function mustergarten(b:Musterbau) {
       b.stab('Ranke',a,p,.012-.008*q,'#524a22',4);
       const s=i%2?1:-1;
       austrieb(p,s,.059+.036*w());
+      if(q<.48) austrieb(p,-s,.068+.022*blattwurf());
       if(i%2===1){
         // Der Austrieb sitzt an jedem zweiten Knoten. Die Seite muss
         // pro Austrieb wechseln, sonst wachsen alle Zweige nach rechts.
         const richtungX=(i%4===1?1:-1)*(x>0?1:-1);
         b.stab('Haftwurzel',p,[p[0],p[1],-.022],.005,'#453a1f',3);
         let f=p;
-        const laenge=3+Math.floor(4*w()),richtung=.12+w()*.99;
+        // Die älteren Abschnitte tragen längere seitliche Triebe,
+        // der noch wachsende Gipfel bleibt locker.
+        const laenge=2+Math.floor(4*w()+3*(1-q)**2),richtung=.12+w()*.99;
         for(let l=0;l<laenge;l++){
           const d=.039+w()*.028;
           const ende:Punkt=[f[0]+richtungX*d*cos(richtung),f[1]+d*sin(richtung)+.024*(w()-.5),f[2]+.006+w()*.03];
           b.stab('Seitentrieb',f,ende,.005-.002*l/laenge,'#514622',3);
           austrieb(ende,l%2?s:-s,.064+.037*w()-.012*l/laenge);
-          if(l>0) austrieb(ende,l%2?-s:s,.055+.033*w());
+          if(l>0 || q<.55) austrieb(ende,l%2?-s:s,.055+.033*w());
           // Kurze, vom Putz abstehende Triebe tragen eine zweite Blattlage.
           // In Bodennähe bleiben Sockel, Beet und Tonne frei.
           if(l===1 && ende[1]>.61) {
