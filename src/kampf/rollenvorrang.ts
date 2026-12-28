@@ -1,4 +1,6 @@
 /** Eine bereits verwendete Landeeingabe hat Vorrang vor Rolle und Schritt am Boden. */
+import { BEWEGUNG } from '../spieler/tempo.js';
+
 export type Rollenzustand = {
   landung: boolean;
   druck: () => number;
@@ -20,9 +22,10 @@ export type Ausweichen = 'schritt' | 'rolle';
 export type Ausweichdruck = { code: string; seit: number; blick?: number } | null;
 export type Ausweichwechsel = { art: 'druck' | 'los'; code: string } | { art: 'bild' | 'abbruch' };
 
-/** Wie die Standwahl in SpielerFigur (m/s). Einen laufenden Gang nicht abbremsen. */
+/** Bis `haltBis` (m/s) gilt auch der eben begonnene Antritt als Stand: Richtung und K kommen fast
+ * gleichzeitig, sonst dreht der Gang die Figur vor dem Schritt weg. Einen laufenden Gang nicht abbremsen. */
 export function ausweichhalt(tempo: number, blick?: number): boolean {
-  return blick !== undefined && tempo < .15;
+  return blick !== undefined && tempo < BEWEGUNG.schritt.haltBis;
 }
 
 /** Druck und Bildzeit in ms, Halteschwelle aus den Bewegungsdaten in s.

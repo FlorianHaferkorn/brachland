@@ -2947,7 +2947,7 @@ export const Bewegung = z.object({
   schritt: z.object({
     dauer: z.number().positive(), strecke: z.number().positive(), kosten: z.number().positive(),
     unverwundbarVon: z.number().nonnegative(), unverwundbarBis: z.number().positive(),
-    folgeAb: z.number().positive(), halteschwelle: z.number().positive(), ...Benannt,
+    folgeAb: z.number().positive(), halteschwelle: z.number().positive(), haltBis: z.number().positive().max(1.2), ...Benannt,
     bremsen: z.number().positive().max(6),
     beckentempo: z.array(z.number().nonnegative()).min(3)
       .refine(v => v[0] === 0 && v.at(-1) === 0 && v.some(x => x > 0), 'Der Schritt führt aus der Ruhe wieder in die Ruhe'),

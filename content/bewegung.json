@@ -9,7 +9,7 @@
   },
   "schritt": {
     "dauer": 0.75, "strecke": 1.1, "kosten": 12,
-    "unverwundbarVon": 0.06, "unverwundbarBis": 0.24, "folgeAb": 0.50, "halteschwelle": 0.15,
+    "unverwundbarVon": 0.06, "unverwundbarBis": 0.24, "folgeAb": 0.50, "halteschwelle": 0.15, "haltBis": 1,
     "bremsen": 6,
     "beckentempo": [0, 0.1687, 0.5719, 0.8892, 1.0514, 1.2703, 1.5593, 1.8173, 2.1985, 2.5940, 2.7616, 2.5704, 2.4175, 2.2115, 1.9163, 1.5819, 1.2625, 0.9879, 0.8251, 0.6574, 0.4596, 0.2589, 0.1124, 0],
     "quelle": "D1462, Flo 28.12.2026. Zeiten in s, Strecke in m, Kosten in Ausdauerpunkten, Bremsbetrag bei Folgeaktion in m/s². CMU 102_24, 120 Hz, Hips −X auf 0,876 m Beinlänge, m/s aus Differenz über ±6 Bilder, jedes sechste Bild 24–84 und 174–252. Schnittwert als Mittel aus 84 und 174, Ränder aus der Ruhe, erste zwei Innenwerte mit Viertel und Dreiviertel der Geschwindigkeit für den Anschluss über 0,098 s.",

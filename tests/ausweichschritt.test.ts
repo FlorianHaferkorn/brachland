@@ -102,7 +102,7 @@ test('K aus dem Stand wartet ohne Antritt, im Lauf bleibt der Blick beim Druck f
     const n = ausweichtaste(druck, { art: 'bild' }, i * 1000 / 60, r.halteschwelle, Math.PI / 2);
     assert.equal(n.aktion, undefined);
     assert.equal(n.druck?.blick, blick);
-    assert.ok(ausweichhalt(0, n.druck?.blick));
+    for (const tempo of [0, .27, .8]) assert.ok(ausweichhalt(tempo, n.druck?.blick), 'auch im eben begonnenen Antritt');
     for (const tempo of [1.4, 4.2, 8.5]) assert.ok(!ausweichhalt(tempo, n.druck?.blick));
   }
   const s = figur(Math.PI / 2);
@@ -270,14 +270,22 @@ test('Wand nimmt den Schwung bereits im Schritt auf', () => {
   nah(diagonal.restschwung!.z, schritttempo(r,r.folgeAb)*Math.SQRT1_2);
 });
 
-test('Druck im Schlag und in der Trefferreaktion wartet auf das Ende der Sperre', () => {
+test('Druck im Schlag wartet auf das Ende der Sperre, nach Treffer und Betäubung nur der gewöhnliche Puffer', () => {
   for (const art of ['schritt', 'rolle'] as const) for (const phase of ['vorlauf','zucken','betaeubt'] as const) {
     const s = figur(), w = welt(s);
     if (phase === 'vorlauf') setzeSchlagAn(s);
     else s.phase = phase;
     const sperre = phase === 'vorlauf' ? s.schlag.vorlauf + s.schlag.aktiv : phase === 'zucken' ? s.werte.zucken! : s.werte.betaeubt;
+    if (phase !== 'vorlauf') {
+      // Früh gedrückt verfällt die Eingabe, kurz vor dem Ende der Sperre gilt sie.
+      const frueh = { ...s, puffer: null };
+      puffere(frueh, art, 1, 0);
+      for (let i = 0; i <= Math.round(PUFFER / SCHRITT); i++) schrittKaempfer(frueh, SCHRITT);
+      assert.equal(frueh.puffer, null);
+      simuliere(w, sperre - PUFFER / 2);
+    }
     puffere(s, art, 1, 0);
-    simuliere(w, sperre - SCHRITT);
+    simuliere(w, phase === 'vorlauf' ? sperre - SCHRITT : PUFFER / 2 - SCHRITT);
     assert.ok(s.puffer);
     simuliere(w, 4 * SCHRITT);
     assert.equal(s.phase, art);
@@ -360,15 +368,14 @@ test('Übungsbot prüft den ganzen Bogen samt Kapsel, ohne den Kampf zu verände
   assert.ok(!schrittAusBogen(s, g, 0, 1));
 });
 
-test('Verspätete Rolle des müden Bots bleibt nur bei Kimodo über das Zucken gespeichert', () => {
+test('Eine früh gedrückte Rolle verfällt im Zucken, mit und ohne Kimodo', () => {
   for (const werte of [SPIELERIN, KIMODO_SPIELERIN]) {
     const s = neuerKaempfer('s', werte, 0, 0), w = welt(s);
     s.phase = 'zucken';
     puffere(s, 'rolle', 1, 0);
     simuliere(w, PUFFER);
-    if (werte === SPIELERIN) assert.equal(s.puffer, null);
-    else assert.equal(s.puffer?.rest, PUFFER);
+    assert.equal(s.puffer, null);
     simuliere(w, SCHRITT);
-    assert.equal(s.phase, werte === SPIELERIN ? 'bereit' : 'rolle');
+    assert.notEqual(s.phase, 'rolle');
   }
 });

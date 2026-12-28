@@ -1146,9 +1146,9 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   // im Bild gefunden): Bei der Axt lagen 0,77 s zwischen Druck und Abbruchpunkt — ein Druck im
   // Durchzug verfiel, bevor er dran war. Beim Ausholen gilt das nur für Kimodos Ausweichen.
   const haelt = k.phase === 'aktiv' || (k.phase === 'erholung' && k.zeit < k.schlag.erholung * KOMBO_AB)
-    // D1462: Auch früh im Schlag oder während der Trefferreaktion genau eine Ausweichabsicht behalten.
-    || (k.werte.schritt && (k.puffer?.art === 'schritt' || k.puffer?.art === 'rolle')
-      && (k.phase === 'vorlauf' || k.phase === 'zucken' || k.phase === 'betaeubt'));
+    // D1462: Auch früh im Schlag genau eine Ausweichabsicht behalten. Nicht über Zucken und Betäubung:
+    // Die verspätete Rolle nach dem Treffer kostete Ausdauer und den müden Bot 83,8 → 80,0 % seiner Siege.
+    || (k.werte.schritt && (k.puffer?.art === 'schritt' || k.puffer?.art === 'rolle') && k.phase === 'vorlauf');
   if (k.puffer && !haelt) { k.puffer.rest -= dt; if (k.puffer.rest <= 0) k.puffer = null; }
   if (k.komboOffen > 0) k.komboOffen = Math.max(0, k.komboOffen - dt);
   if (!k.ausdauerFremd) k.ausdauer = ausdauerSchritt(k.ausdauer, dt, 0);
