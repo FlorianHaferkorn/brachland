@@ -154,6 +154,8 @@ owns: *.test.ts
 | `hofstrauch.test.ts` | D299: deterministische Geometrie/UV, korrekte Meterhöhe und Bodenstand, gültige Attribute und Windgewichte. Prüft auch Gehölzstandorte nach Straßennutzung, Boden, Zugang und vorhandenem Bestand. |
 | `spiegelschatten.test.ts` | D568 prüft diagonale Grenzen des Spiegelbilds und die Reichweite des Schattenfilters. |
 | `beckenspiegel.test.ts` | D731 prüft, wie lange das Spiegelbild der Felsmulde im Stand und in Bewegung stehen bleibt. |
+| `bachfein.test.ts` | D1705–D1708 · Schalter, Lichtweg, Abflussgang, Schaum, schaumfreier Uferkeil, Wasserlot und Klang der Kaskade. |
+| `bachoberflaeche.test.ts` | D1705–D1708 · Zusammenhängende Schaumflecken, Körnung der Walze, Wellensteilheit und Regenringe. |
 | `wildbach.test.ts` | D1636 · Anschlüsse, Gefälle, Durchfluss beider Scharten im Bandnetz, geknickte Felslippen, Flug- und Schaumzeit, Lichtweg, Wellenphase an Rauschsteinen, Spritzbahnen, Stammauflager, Bodenkontakt der Scans und Pflanzenfüße, Sicht über die Hangbank, Furt und Schalter. |
 | `bachbett.test.ts` | D569 prüft beide Regionen, Pegel, Tiefen, Bodenpunkte, Seggen, Kies und unveränderte Gräben, Fälle und Teiche. |
 | `roehricht.test.ts` | D569 prüft in der GLB den Bodenkontakt, das Flachwasser und den gemeinsamen Wind von Schilf und Schatten. |

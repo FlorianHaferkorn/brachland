@@ -1,12 +1,15 @@
 /** D1636–D1645. Station s und Querabstand q in m, Zeit in s, Abfluss in m³/s.
  * Das Höhenmodell bestimmt den Gesamthub. Einzelstufen und Niedrigwasser sind Setzungen.
  * Die Kartenzüge davor und dahinter behalten ihre Querschnitte (D133, D162). */
-import daten from '../../content/wildbach.json';
-import { Wildbachplan } from '../data/schema.js';
+import type { Wildbachplan } from '../data/schema.js';
 import { PHYSIK } from '../engine/physik.js';
-import { fliessTempo } from '../engine/wasserphysik.js';
+import { normalabfluss } from '../engine/wasserphysik.js';
+import { BACHWERTE, schaumspur } from '../engine/bachfein.js';
+import { BACHFEIN, bachstand } from '../spiel/bachfein.js';
 import type { Weltdaten } from './osm.js';
 import type { HoehenFeld } from './lod.js';
+
+export { normalabfluss } from '../engine/wasserphysik.js';
 
 const g = PHYSIK.schwerkraft;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -33,20 +36,6 @@ export function querpunkt(p: Schnitt, q: number) {
 // Dieselbe Wassermenge fließt durch die beiden Scharten daneben.
 export function strahlanteil(fels: number, u: number) {
   return Math.min(1, Math.abs(4 * u - fels)) * 8 / 7;
-}
-
-/** Normalabfluss im Ersatzrechteck (D1530, Kiesbett n = 0,045 s/m^(1/3)).
- * Die Tiefe ist die Unbekannte. Am Überfall gilt Fr = 1, im Strahl Q = b d |v|. */
-export function normalabfluss(q: number, breite: number, gefaelle: number) {
-  let a = 0, b = 1;
-  const fluss = (d: number) => breite * d * fliessTempo(gefaelle, breite, d);
-  if (!(q > 0 && breite > 0 && gefaelle > 0)) throw new RangeError('Kein Normalabfluss');
-  while (fluss(b) < q) b *= 2;
-  for (let i = 0; i < 36; i++) {
-    const d = (a + b) / 2;
-    if (fluss(d) < q) a = d; else b = d;
-  }
-  return { tiefe: b, tempo: fliessTempo(gefaelle, breite, b) };
 }
 
 function kartenachse(welt: Weltdaten, feld: HoehenFeld, plan: Wildbachplan) {
@@ -82,7 +71,7 @@ function kartenachse(welt: Weltdaten, feld: HoehenFeld, plan: Wildbachplan) {
 }
 
 export function baueWildbach(welt: Weltdaten, feld: HoehenFeld, spiegel: Lot, hub: number) {
-  const plan = Wildbachplan.parse(daten), karte = kartenachse(welt, feld, plan);
+  const plan = BACHWERTE, karte = kartenachse(welt, feld, plan);
   if (!karte) return;
   const achse = karte;
   const anfang = achse[0], ende = achse.at(-1)!, laenge = ende.s;
@@ -203,6 +192,8 @@ export function baueWildbach(welt: Weltdaten, feld: HoehenFeld, spiegel: Lot, hu
       if ((reihe[i].x - x) ** 2 + (reihe[i].z - z) ** 2 < (ab + .6) ** 2) return true;
     return false;
   };
+  const bankanteil = (s: number, quer: number) => quer > 0 ? weich((plan.querstamm - plan.schraege - s) / 1.2) : 0;
+  const bankneigung = (bank: number) => .38 - .21*bank;
   function profil(x: number, z: number, reichweite = 3.9) {
     if (!umfasst(x, z, Math.max(0, reichweite - reichweiteBank))) return;
     const vor = (p: Schnitt) => (x - p.x) * p.nz - (z - p.z) * p.nx
@@ -219,20 +210,21 @@ export function baueWildbach(welt: Weltdaten, feld: HoehenFeld, spiegel: Lot, hu
     const s = mix(l.s, r.s, t);
     // Auf der Hangseite eine flache, überspülbare Kiesbank vor dem
     // Anstieg. Das Querprofil im Wasser und die Stammauflager bleiben gleich.
-    const bank = quer > 0 ? weich((plan.querstamm - plan.schraege - s) / 1.2) : 0;
+    const bank = bankanteil(s,quer);
     const hang = quer > 0 ? weich((plan.querstamm + plan.schraege + 1 - s) / 2) : 0;
     const hochgrasAb = mix(plan.hochgrasAb, plan.hanggrasAb, hang);
-    const gewicht = mix(l.anteil, r.anteil, t) * (1 - weich((rand - .35 - .46*bank) / (1.45 - .46*bank)));
+    const neigung = bankneigung(bank), anteil = mix(l.anteil, r.anteil, t);
+    const gewicht = anteil * (1 - weich((rand - .35 - .46*bank) / (1.45 - .46*bank)));
     // Integral über 1-u^4 ist 0,8 der Rechteckfläche. Flacher Kiesausstieg,
     // anschliessend ausgewaschene Böschung und weicher Anschluss an die Wiese.
     const boden = rand < 0 ? pegel + (mix(l.sohle, r.sohle, t) - pegel) * (1 - (quer / mix(l.halb, r.halb, t)) ** 4)
-      : pegel + (.38 - .21*bank) * rand + .045 * Math.sin(x * 5 + z * 2) * weich(rand / .34);
+      : pegel + neigung * rand + .045 * Math.sin(x * 5 + z * 2) * weich(rand / .34);
     const watpegel = l.flug ? l.watpegel : pegel;
     // Abtrag nur oberhalb der Wasserlinie. Die trockene Schulter steigt
     // flacher als der Prallhang an. Keinen Damm über tiefere Stellen legen.
-    const abtrag = hang * mix(l.anteil,r.anteil,t) * weich(rand/.48)
+    const abtrag = hang * anteil * weich(rand/.48)
       * (1 - weich((rand - .85) / (plan.hanggrasAb - .85)));
-    return { s, rand, pegel, watpegel, boden, gewicht, abtrag, hochgrasAb };
+    return { s, rand, pegel, watpegel, boden, gewicht, abtrag, hochgrasAb, neigung, anteil };
   }
   // Rispen und Seggen aus dem alten Uferbestand bleiben außerhalb
   // der regelmäßig überspülten Bank. Kurze Gräser schließen die Lücken.
@@ -240,7 +232,8 @@ export function baueWildbach(welt: Weltdaten, feld: HoehenFeld, spiegel: Lot, hu
     const p = profil(x, z, reichweiteBank);
     return !!p && p.rand < p.hochgrasAb;
   };
-  return { grundfeld: feld, reichweiteBank, hochgrasGesperrt, bloecke, plan, aufprall, anfang, ende, laenge, oben, unten, reihe, faelle, punkt, profil, umfasst };
+  const ufersteigung = (s: number, quer: number) => bankneigung(bankanteil(s,quer));
+  return { grundfeld: feld, ufersteigung, reichweiteBank, hochgrasGesperrt, bloecke, plan, aufprall, anfang, ende, laenge, oben, unten, reihe, faelle, punkt, profil, umfasst };
 }
 export type Wildbach = NonNullable<ReturnType<typeof baueWildbach>>;
 
@@ -248,7 +241,7 @@ export type Wildbach = NonNullable<ReturnType<typeof baueWildbach>>;
  * für die Fernbänder, die Ausläufe und die Nachbarregion unverändert. */
 export function mitWildbach(aktiv: boolean, region: string | undefined, welt: Weltdaten,
   feld: HoehenFeld, lot: Lot, spiegel: Lot, hub: number): HoehenFeld {
-  if (!aktiv || region !== daten.region) return feld;
+  if (!aktiv || region !== BACHWERTE.region) return feld;
   const bach = baueWildbach(welt, feld, spiegel, hub);
   if (!bach) return feld;
   const alt = feld.feinrelief, bett = feld.bachbett;
@@ -275,7 +268,9 @@ export function mitWildbach(aktiv: boolean, region: string | undefined, welt: We
     wasserTiefe(x, z) {
       const p = bach.profil(x, z);
       if (!p) return feld.wasserTiefe(x, z);
-      return p.rand <= 0 ? Math.max(0, p.watpegel - lot(neu, x, z)) : 0;
+      const plus = BACHFEIN.pegel ? p.anteil * bachstand().hub : 0;
+      const bank = plus > 0 && p.watpegel === p.pegel && p.rand * p.neigung <= plus;
+      return p.rand <= 0 || bank ? Math.max(0, p.watpegel + plus - lot(neu, x, z)) : 0;
     },
     nass(x, z) {
       const p = bach.profil(x, z);
@@ -288,11 +283,27 @@ export function mitWildbach(aktiv: boolean, region: string | undefined, welt: We
 /** Das Wasserlot (D660) bekommt dieselben Dreiecke wie das Material. UV.y in
  * Sekunden seit Abwurf bzw. Aufprall. Die vierte Komponente unterscheidet den
  * Strahl (4…5) und den Abstand in m vom Aufprall (6 + d) vom übrigen Wasser. */
-export function wildbachband(bach: Wildbach, position: number[], uv: number[], lauf: number[], wirbel: number[]) {
+export function wildbachband(bach: Wildbach, position: number[], uv: number[], lauf: number[], wirbel: number[], gang?: number[], flaeche?: number[]) {
   // Auf acht linearen Streifen ist die Trapezsumme des Sohlenprofils
   // kleiner als das Integral der glatten Kurve. Für den Film separat normieren.
   const beckenfilm = (u: number) => 1 - u ** 4;
   const mittel = (beckenfilm(0) + 2 * (beckenfilm(.25) + beckenfilm(.5) + beckenfilm(.75))) / 8;
+  // Zeit am Rauschstein aus derselben abschnittsweise integrierten Reisezeit
+  // wie im Band. Auf der anderen Seite der Lippe beginnt eine neue Bahn.
+  const zeiten = gang && bach.bloecke.map(block => {
+    if (!block) return;
+    const i = bach.reihe.findIndex(p => p.s >= block.s);
+    const l = bach.reihe[i-1], r = bach.reihe[i];
+    return l.alter + 2 * (block.s - l.s) / (l.horizontal + r.horizontal);
+  });
+  // Zusatzfläche A(h) − A(0) = B h + C h² aus Rechteck und zwei
+  // Uferdreiecken. Die Integrale von B und C liefern das Zusatzvolumen
+  // auf dem Weg ab Aufprall. Volumen / Q ist die Reisezeit.
+  const zusatz = (p: typeof bach.reihe[number]) => ({
+    b: 2*p.halb*p.anteil,
+    c: .5*p.anteil**2 * (1/bach.ufersteigung(p.s,1) + 1/bach.ufersteigung(p.s,-1)),
+  });
+  let volumenB = 0, volumenC = 0;
   let kolk = -1;
   for (let i = 1; i < bach.reihe.length; i++) {
     const a = bach.reihe[i - 1], b = bach.reihe[i];
@@ -300,7 +311,14 @@ export function wildbachband(bach: Wildbach, position: number[], uv: number[], l
     const fall = a.flug ? bach.faelle[kolk+1] : undefined;
     const block = fall ? undefined : bach.bloecke[kolk];
     const fallhoehe = fall || kolk < 0 ? 0 : bach.faelle[kolk].krone - bach.faelle[kolk].ziel;
-    function ecke(p: typeof a, u: number) {
+    const links = flaeche && zusatz(a), rechts = flaeche && zusatz(b);
+    if (fall) volumenB = volumenC = 0;
+    const schritt = (b.s-a.s)/2;
+    const bisB = links && rechts && !fall ? volumenB + schritt*(links.b + rechts.b) : 0;
+    const bisC = links && rechts && !fall ? volumenC + schritt*(links.c + rechts.c) : 0;
+    const steinzeit = zeiten?.[kolk];
+    const steinQuer = gang && block ? bach.plan.rauschsteine.find(([k]) => k === kolk)![2] : 0;
+    function ecke(p: typeof a, u: number, bank = false) {
       // An der Krone endet die letzte beschleunigte Beckenstrecke.
       // Für ihre Auslaufseite gilt noch die Beckenzeit, danach t = 0.
       const t = fall ? (p.s - fall.s) / fall.tempo
@@ -308,16 +326,39 @@ export function wildbachband(bach: Wildbach, position: number[], uv: number[], l
       const v = fall?.tempo ?? p.horizontal;
       const d = fall ? strahlanteil(fall.fels, u) * bach.plan.abfluss / (2 * p.halb * Math.hypot(v, g * t))
         : p.tiefe * beckenfilm(u) / mittel;
-      const ort = querpunkt(p, u * p.halb);
+      // Fester Randstreifen bis zum Höchststand. Negative Filmdicke ist
+      // die noch fehlende Stauhöhe. Erst bei Deckung zählen Bild und Lot.
+      const fehlt = bank ? bach.plan.fein.hubMaxM : 0;
+      const ort = querpunkt(p, u * (p.halb + (bank ? fehlt / bach.ufersteigung(p.s,u) : 0)));
+      if (gang) {
+        // Beide Kanten des festen Uferkeils haben |u| = 1. Dort landet
+        // kein Strahlkern, auch wenn der Pegel den Keil vollständig füllt.
+        const quelle = fallhoehe > 0 && Math.abs(u) < 1
+          ? strahlanteil(bach.faelle[kolk].fels, u) * Math.sqrt(fallhoehe) : 0;
+        const fracht = schaumspur(t, 0, 1, quelle);
+        gang.push(p.anteil, fracht.rest, steinzeit === undefined ? 0 : fracht.phase - steinzeit, steinQuer);
+      }
+      if (flaeche && links && rechts) {
+        const { b: breite, c } = p === a ? links : rechts;
+        flaeche.push(breite, c, p === a ? volumenB : bisB, p === a ? volumenC : bisC);
+      }
       position.push(ort.x, p.pegel, ort.z);
       uv.push(u, t);
       wirbel.push(block?.x ?? 0, block?.z ?? 0, block?.radius ?? 0, fallhoehe);
-      lauf.push(v * p.nz, -v * p.nx, d, fall ? 4 + t / fall.dauer : 6 + p.distanz);
+      lauf.push(v * p.nz, -v * p.nx, d - fehlt, fall ? 4 + t / fall.dauer : 6 + p.distanz);
     }
     for (let j = -4; j < 4; j++) {
       const l = j / 4, r = (j + 1) / 4;
       ecke(a, l); ecke(a, r); ecke(b, l);
       ecke(a, r); ecke(b, r); ecke(b, l);
     }
+    if (gang && BACHFEIN.pegel && !fall) {
+      ecke(a,-1,true); ecke(a,-1); ecke(b,-1,true);
+      ecke(a,-1); ecke(b,-1); ecke(b,-1,true);
+      ecke(a,1); ecke(a,1,true); ecke(b,1);
+      ecke(a,1,true); ecke(b,1,true); ecke(b,1);
+    }
+    volumenB = bisB;
+    volumenC = bisC;
   }
 }

@@ -39,3 +39,17 @@ export function treibtempo(dx: number, dz: number): number {
   const weg = Math.hypot(dx, dz);
   return weg ? Math.max(0, (PHYSIK.flutOst * dx - PHYSIK.flutNord * dz) / weg) : 0;
 }
+
+/** Normalabfluss im Ersatzrechteck (D1530, Kiesbett n = 0,045 s/m^(1/3)).
+ * Die Tiefe ist die Unbekannte. Am Überfall gilt Fr = 1, im Strahl Q = b d |v|. */
+export function normalabfluss(q: number, breite: number, gefaelle: number) {
+  let a = 0, b = 1;
+  const fluss = (d: number) => breite * d * fliessTempo(gefaelle, breite, d);
+  if (!(q > 0 && breite > 0 && gefaelle > 0)) throw new RangeError('Kein Normalabfluss');
+  while (fluss(b) < q) b *= 2;
+  for (let i = 0; i < 36; i++) {
+    const d = (a + b) / 2;
+    if (fluss(d) < q) a = d; else b = d;
+  }
+  return { tiefe: b, tempo: fliessTempo(gefaelle, breite, b) };
+}

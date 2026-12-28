@@ -3227,6 +3227,22 @@ export const Wildbachplan = z.object({
   krautJeMeter: positivSI, wurzelJeMeter: positivSI,
   kiesJeMeter: positivSI, farnJeMeter: positivSI, totholz: z.array(z.number().int().nonnegative()),
   gischtJeFall: z.number().int().positive(), nah: positivSI, tonBezug: positivSI,
+  fein: z.object({
+    absorptionProM: z.tuple([positivSI, positivSI, positivSI]).refine(([r,g,b]) => r > g && g > b,
+      'Im klaren Wildbach wird Rot stärker als Grün und Grün stärker als Blau absorbiert'),
+    streuungProM: positivSI, schluffProM: positivSI, gebietKm2: positivSI, speicherMmH: positivSI,
+    hubMaxM: positivSI.max(.08), welleM: positivSI, welleMaxM: positivSI,
+    filmM: positivSI.max(.08), nachlaufM: positivSI.min(1).max(2),
+    aufprallM: z.tuple([positivSI.min(.20), positivSI.max(.60)]).refine(([a,b]) => a < b),
+    gischtMm: z.tuple([positivSI, positivSI]).refine(([a,b]) => a < b),
+    spannungNProM: positivSI,
+    // Wellenlänge und Höhe (Tal bis Kamm) in m, Winkel zur Strömung in Grad.
+    wellen: z.array(z.tuple([positivSI.min(.05).max(.40), positivSI, z.number().min(-90).max(90)]))
+      .length(3).refine(w => w.reduce((s,[,h]) => s+h,0) < .02),
+    seggenJeMeter: positivSI,
+    ton: z.object({ fallHz: positivSI, laufHz: positivSI, bezugMeter: positivSI, gleitSekunden: positivSI })
+      .strict().refine(t => t.fallHz < t.laufHz),
+  }).strict().refine(f => f.welleM <= f.welleMaxM),
 }).strict().refine(b => b.totholz.every(i => i < b.stufen.length), 'Totholz braucht eine Stufe')
   .refine(b => b.rauschsteine.every(([i]) => i < b.stufen.length)
     && new Set(b.rauschsteine.map(([i]) => i)).size === b.rauschsteine.length, 'Höchstens ein Rauschstein je Kolk')

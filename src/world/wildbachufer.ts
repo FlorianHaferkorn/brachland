@@ -1,6 +1,7 @@
 /** D1636. Maß und Lage in m. Steine sind in der Sohle eingebettet.
  * Die verklemmten Hölzer greifen in Ufer oder Schwelle. */
 import { PHYSIK } from '../engine/physik.js';
+import { BACHFEIN } from '../spiel/bachfein.js';
 import { mulberry } from './wandschaden.js';
 import { querpunkt, strahlanteil, type Wildbach } from './wildbach.js';
 
@@ -132,6 +133,26 @@ export function uferlagen(bach: Wildbach, boden: (x: number, z: number) => numbe
       const wuchs = seite < 0 ? 1 : s < plan.querstamm ? .46 : .68;
       liste.push({ ...p, y: p.y - .024, mass: mass*wuchs, dreh: gruen()*Math.PI*2,
         neigung: (.22 + .39*gruen())/(1+ab), nx: -seite*a.nx, nz: -seite*a.nz });
+    }
+  }
+  // D1705. In Lücken des alten Saums streichen äußere Blattspreiten
+  // über die Rinne. Eigene Saat, damit Stamm, Wurzeln und Tritte bleiben.
+  if (BACHFEIN.ufer) {
+    const saat = mulberry(plan.saat + 3);
+    for (let j = 0; j < laenge * plan.fein.seggenJeMeter; j++) {
+      const s = .88 + saat() * (laenge - 1.8), seite = saat() < .5 ? -1 : 1;
+      if (frei(s, seite)) continue;
+      const a = punkt(s);
+      if (a.flug) continue;
+      // Bei mittlerem Abfluss liegt der Wurzelhals über dem Pegel.
+      // Ein kurzer Hochstand kann ihn überfluten.
+      const ab = plan.kiessaum * (.17 + .53 * saat());
+      const p = ort(s, seite * (a.halb + ab));
+      if (p.y < a.pegel + .018 || p.y > a.pegel + .18
+        || fels.some(f => Math.hypot(p.x-f.x, p.z-f.z) < .42 * f.breit)
+        || seggen.some(f => Math.hypot(p.x-f.x, p.z-f.z) < .22)) continue;
+      seggen.push({ ...p, y: p.y - .024, mass: .52 + .23 * saat(), dreh: saat() * Math.PI * 2,
+        neigung: .48 + .31 * saat(), nx: -seite*a.nx, nz: -seite*a.nz });
     }
   }
   // Unterspülte, verzweigte Wurzeln. Beide Enden greifen in den Boden,
