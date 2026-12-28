@@ -19,6 +19,8 @@ import { fallhoeheAus } from '../src/spieler/bewegung.js';
 import { BEWEGUNG, GEHEN, RENNEN, SCHWERKRAFT, sprungweg } from '../src/spieler/tempo.js';
 import { Kimodoschritt } from '../src/figur/kimodo.js';
 import { Kimodoanatomie } from '../src/spieler/kimodoanatomie.js';
+import { blickImRaum } from '../src/spieler/kimodoblick.js';
+import anatomie from '../content/anatomie.json';
 import { neueLuft, meldeLuft, kimodoAbdruck, luftBild, luftClip } from '../src/figur/sprung.js';
 import { neueLandung, meldeLandung, landeClip, landungLaeuft } from '../src/figur/landung.js';
 import { Kimodostand } from '../src/spieler/kimodostand.js';
@@ -105,6 +107,10 @@ const kampfPlaene:Plan[] = [
   {name:'schritt_hieb',bilder:150,sektor:2}, {name:'rolle_hieb',bilder:160,sektor:0},
   {name:'schritt_block',bilder:150,sektor:-1}, {name:'rolle_block',bilder:160,sektor:0},
 ];
+// D1463, plan1.json „sprung“, neu/knochen1.json Bilder 80–112.
+// Bewegung um 60° gegen die Eingabe versetzt. Beim Absprung entfällt
+// der Laufwinkel in der Szene, die horizontale Flugbahn bleibt erhalten.
+const schraegerSprung:Plan = {name:'sprung_schraeg',bilder:156,lauf:150,ab:72};
 
 export async function anatomielauf(bild:Bild, vorher=false) {
   const einhaengen = spielbild();
@@ -152,6 +158,11 @@ export async function anatomielauf(bild:Bild, vorher=false) {
     schritt() {}
   }
   const hand = (n:string)=>scene.getObjectByName('hand_'+n)!;
+  // Gleicher Messpunkt wie in kimodoausweichen.test.ts. Die gesamte
+  // Knotenmatrix einschließlich des gleitenden Axtgriffs mitnehmen.
+  const spitze = (art:WaffenArt)=>waffen[art].localToWorld(
+    new THREE.Vector3(0,FIGUR.kimodo.ausweichschritt.schaft[art][0],0));
+  let vorKorrektur:THREE.Vector3|undefined;
   const blaetter=['l','r'].map(s=>scene.getObjectByName('clavicle_'+s)!);
   const glieder:THREE.Object3D[]=[];
   scene.traverse(b=>{ if(/^(thumb|index|middle|ring|pinky)_0[123]_/.test(b.name)) glieder.push(b); });
@@ -162,8 +173,11 @@ export async function anatomielauf(bild:Bild, vorher=false) {
     override schritt(...werte:Parameters<Kimodoanatomie['schritt']>) {
       blaetter.forEach((b,i)=>roh.blatt[i].copy(b.quaternion).normalize());
       glieder.forEach((b,i)=>roh.finger[i].copy(b.quaternion));
-      roh.stielgriff=werte[1]>0;
-      if(werte[0] && werte[4]==='hieb') {
+      const [waffe,griff,,,,art]=werte;
+      roh.stielgriff=griff>0;
+      vorKorrektur=undefined;
+      if(waffe && art==='hieb') {
+        vorKorrektur=spitze(waffe);
         hand('r').getWorldPosition(roh.ort);
         hand('r').getWorldQuaternion(roh.lage).normalize();
       }
@@ -208,7 +222,9 @@ export async function anatomielauf(bild:Bild, vorher=false) {
       gier:{current:0}, schritt:{current:sw}, kampf, luft:spruenge, landung:aufsetzen, fuss:{current:{}},
       useSpielbild:(f:typeof schritt)=>{schritt=f;},
     });
-    for (const plan of waffe==='ohne' ? freiPlaene : [...freiPlaene,...kampfPlaene]) {
+    for (const plan of waffe==='ohne' ? [...freiPlaene,schraegerSprung] : [...freiPlaene,...kampfPlaene]) {
+      const schraeg = plan===schraegerSprung;
+      const kurs = schraeg ? Math.PI/3 : 0;
       const v = {x:0,z:0};
       const luft = spruenge.current = neueLuft(), landung = aufsetzen.current = neueLandung();
       sw.laufwinkel=sw.bahn=0;
@@ -244,21 +260,24 @@ export async function anatomielauf(bild:Bild, vorher=false) {
         };
         const ab=kimodoAbdruck(luft,dt,i===plan.ab,!luft.inLuft,sw.tempo);
         const soll = frei(s) && plan.lauf && i>=6 && i<plan.lauf ? plan.sprint ? RENNEN : GEHEN : 0;
-        const vz = name==='wende' && i>=78 ? soll : -soll;
+        const vx = schraeg ? -soll*Math.sin(kurs) : 0;
+        const vz = name==='wende' && i>=78 ? soll : -soll*Math.cos(kurs);
         sw.sprintbahn = frei(s) && !ab && !luft.inLuft && !!(soll || v.z);
         sw.bremst = sw.sprintbahn && !soll;
         sw.kurve = sw.sprintbahn && vz*v.z<0;
         k.rollenschritt(v,gruppe.position,s.phase==='rolle' && name==='rolle' ? dt:0,!!soll,VIDEOCLIPS);
-        if(sw.sprintbahn) k.lenke(v,0,vz,dt,false,false);
-        else v.z=vz;
+        if(sw.sprintbahn) k.lenke(v,vx,vz,dt,false,false);
+        else { if(schraeg) v.x=vx; v.z=vz; }
+        if(schraeg) s.x+=v.x*dt;
         s.z+=v.z*dt;
-        sw.tempo=Math.abs(v.z);
+        sw.tempo=schraeg ? Math.hypot(v.x,v.z) : Math.abs(v.z);
         if (sw.tempo>.001) {
           sw.bahn=Math.atan2(-v.x,-v.z);
           const rest=Math.atan2(Math.sin(sw.bahn-sw.laufwinkel),Math.cos(sw.bahn-sw.laufwinkel));
           const weit=BEWEGUNG.laufen.laufDrehen*Math.PI/180*dt;
           sw.laufwinkel+=THREE.MathUtils.clamp(rest,-weit,weit);
         }
+        if (schraeg && (ab || luft.inLuft)) sw.laufwinkel=0;
         if (ab) vy=BEWEGUNG.sprung.kimodo;
         if (ab || luft.inLuft) {
           const vor=vy; vy-=SCHWERKRAFT*dt;
@@ -271,6 +290,19 @@ export async function anatomielauf(bild:Bild, vorher=false) {
         if (i<0) continue;
         gruppe.updateMatrixWorld(true);
         const [art,clip]=lies();
+        if(!vorher && waffe!=='ohne' && s.phase==='aktiv') {
+          assert.ok(vorKorrektur,waffe+' '+name+' Bild '+i+' ohne Hiebbahn');
+          const weg=spitze(waffe).distanceTo(vorKorrektur);
+          assert.ok(weg<=.05,waffe+' '+name+' Bild '+i+' Spitze '+weg+' m');
+        }
+        if(schraeg && !vorher && i>=80 && i<=112) {
+          if(art==='luft') assert.equal(sw.laufwinkel,0);
+          assert.ok(Math.abs(sw.bahn-kurs)<1e-8);
+          const kopf = scene.getObjectByName('Head')!.getWorldQuaternion(new THREE.Quaternion());
+          const gier = new THREE.Euler().setFromQuaternion(blickImRaum(kopf),'YXZ').y;
+          const abstand = Math.atan2(Math.sin(gier-kurs),Math.cos(gier-kurs))*180/Math.PI;
+          assert.ok(Math.abs(abstand)<=anatomie.ausweichen.drehen,'Blick schräger Sprung Bild '+i+' '+abstand+'°');
+        }
         bild(name,waffe,i,scene,art,tritt ? s.schrittBlick! : sw.laufwinkel,s.phase,tritt,sw.tempo,clip,gezogen ? waffe:undefined,bindung,roh,fokus);
         if(gezogen && !vorher) for(const [j,b] of glieder.entries())
           if(b.name.endsWith('_r') || roh.stielgriff) assert.ok(b.quaternion.equals(roh.finger[j]),waffe+' '+name+' Bild '+i+' Griff geändert '+b.name);

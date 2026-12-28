@@ -1581,8 +1581,9 @@ const Traglastwerte = z.object({
   hubHz: z.number().positive().max(12), hubDaempfung: z.number().positive().max(2), hubMax: z.number().min(0).max(.05),
 }).strict();
 
-// D1463. Ein gemeinsamer Gradmaßstab für Laufzeit und Tor. Fest
-// vorgegebene Obergrenzen dürfen auch in den Daten nicht steigen.
+// D1463. DVA GARP 3.5.1 und sncc.ca jeweils aus Suchergebnis, Seite
+// nicht selbst gelesen. Übrige Grenzen laut anatomie.json, jeweils
+// Setzung, Auftrag kimodo23, ohne Beleg. Handwechsel aus kimodo24.
 const quelleAnatomie=z.string().trim().min(1);
 const umfang=(max=180)=>z.number().positive().max(max);
 const segment={tempo:z.number().positive(),quelle:quelleAnatomie};
@@ -1607,13 +1608,17 @@ export const Anatomie=z.object({
   schulter:z.object({...segment,heben:umfang(),zurueck:umfang(50)}).strict(),
   ellbogen:z.object({...segment,beugen:umfang(150),achse:umfang(90)}).strict(),
   unterarm:z.object({...segment,ein:umfang(80),aus:umfang(80)}).strict(),
+  handwechsel:z.object({schlag:umfang(900),sonst:umfang(300),quelle:quelleAnatomie}).strict(),
   hand:z.object({...segment,beugen:umfang(70),strecken:umfang(60),daumen:umfang(20),kleinfinger:umfang(30)}).strict(),
   huefte:z.object({...segment,beugen:umfang(120),strecken:umfang(25),ab:umfang(45),an:umfang(30)}).strict(),
   knie:z.object({...segment,beugen:umfang(150)}).strict(),
   fuss:z.object({...segment,hoch:umfang(20),runter:umfang(45)}).strict(),
   ballen:z.object({...segment,heben:umfang(45)}).strict(),
   wirbel:wirbelgrenzen,hals:wirbelgrenzen,
-  finger:fingerglied.extend({ringGriff:umfang()}),daumen:fingerglied,
+  finger:fingerglied.extend({
+    ringGriff:umfang(),anlegen:z.array(z.number().min(-30).max(30)).length(4),
+    daumenAuf:umfang(90),laufquelle:quelleAnatomie,
+  }),daumen:fingerglied,
 }).strict();
 
 /**

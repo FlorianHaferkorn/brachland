@@ -2,7 +2,7 @@
 last-reviewed: 2026-12-28
 shelf-life-days: 90
 ---
-# Kimodo · Gelenke und Querschnitte, Runden 12, 21 und 23
+# Kimodo · Gelenke und Querschnitte, Runden 12, 21, 23 und 24
 
 Rechenprotokoll vom 28.12.2026 zu D1338, D1339 und D1463. Alle Angaben gelten für die Probe `?kimodo=1` am weiblichen Waldläufermodell mit menschlichen Maßen. Die Messung läuft in Node auf der CPU. Sie belegt weder die Wirkung im Film noch die Bildzeit.
 
@@ -11,7 +11,7 @@ Rechenprotokoll vom 28.12.2026 zu D1338, D1339 und D1463. Alle Angaben gelten f�
 - `node tools/aufnahmeclips.mjs --antritt` und `node tools/aufnahmeclips.mjs --sprung` bauen die beiden Dateien aus lokalen Rohdaten. Die übrigen Clips entstehen beim Aufbau der Kimodo-Bank.
 - `node --import tsx tools/kimodowinkel.ts` tastet die Clips mit 60 Hz ab. `--json` liefert die Extremwerte jeder Seite einzeln. Die drei Aufnahmen mit Präfix `Auf_` dienen zum Vergleich. `Kim_RolleSpiel` enthält die geänderte Uhr und den Auftritt. Die vier Körperclips liegen im Mixer unter den Sprung- und Landeübergängen.
 - `node --import tsx tests/kimodospiel.test.ts` prüft die unbewaffnete Spielkette einschließlich Übergängen und Stiefelbindung. Die Winkelprobe erfasst 32 Starts, frühes Loslassen, Wenden, Stand, Sprint und Halt, die ebenen Sprünge bis nach der Landung und sieben Rollen mit Richtungswechseln und Hang. Die Waffen- und Kantentests behalten ihre eigenen Prüfungen.
-- Die Grenzen sind anatomische Setzungen von Flo vom 27.12.2026. Am Spielrig verläuft die Längsachse entlang +Y. Das Knie beugt um X, die Ellbogenachse ist nach `Auf_Lauf` seitenabhängig um 30° gegen X gedreht. Beide Scharniere zählen ab Streckung. Für Fuß und Ballen gilt die lokale Bindepose. Positive Spitze bedeutet auswärts, positive Fußbeugung Anheben. Die Beinebene ist die Richtung der Querachse des Oberschenkels im Raum der Figur. Während des Rollens einschließlich der letzten zwölf Bilder zum Aufstehen ist sie frei.
+- Die Herkunft der Grenzen steht unter „Messachsen und Vorlagen“. Für unbelegte Werte gilt „Setzung, Auftrag kimodo23, ohne Beleg“. Am Spielrig verläuft die Längsachse entlang +Y. Das Knie beugt um X, die Ellbogenachse ist nach `Auf_Lauf` seitenabhängig um 30° gegen X gedreht. Beide Scharniere zählen ab Streckung. Für Fuß und Ballen gilt die lokale Bindepose. Positive Spitze bedeutet auswärts, positive Fußbeugung Anheben. Die Beinebene ist die Richtung der Querachse des Oberschenkels im Raum der Figur. Während des Rollens einschließlich der letzten zwölf Bilder zum Aufstehen ist sie frei.
 - Die Handbeugung und Seitneigung werden nach Abzug der Längsdrehung ausgewertet. Für die gemeinsame Bank gilt der engere Bereich von 35° auch mit den zwei Drehknochen. Sie übernehmen den Drall zu 50 und 100 %. Der Oberarmschritt ist die Drehung um die mitbewegte Längsachse von Bild zu Bild. Ein großer Gesamtwinkel kann über viele Bilder entstehen.
 - Die weichen Ränder im Winkelraum schließen mit gleicher Steigung an. Das 60-Hz-Raster prüft die Schritte der diskreten Bewegung. Es liefert keinen Nachweis stetiger Geschwindigkeit zwischen sämtlichen Schlüsseln der Quaternioninterpolation.
 
@@ -214,7 +214,7 @@ Betroffene Einträge in `linien`, ab null gezählt, jeweils mindestens eine Rich
 
 ## Runde 23 am 28.12.2026 · D1463
 
-**Vergleich am Spielrig.** Die vollständige Tabelle liegt lokal in `.cache/bewegung/kim23/D1463-blick.csv`. 9.744 Zeilen geben für jede Folge, Waffe, Seite und geprüfte Gelenkrichtung Minimum und Maximum in Grad und den größten Betrag des Tempos in Grad/s an. Sie lässt sich im Repo mit `node --import tsx tests/anatomie.test.ts --bericht > .cache/bewegung/kim23/vergleich.csv` neu erzeugen, wenn der Zielordner besteht. Die CSV gehört nicht zum CI-Bestand.
+**Vergleich am Spielrig.** Die vollständige Tabelle liegt lokal in `.cache/bewegung/kim23/D1463-blick.csv`. 9.744 Zeilen geben für jede Folge, Waffe, Seite und geprüfte Gelenkrichtung Minimum und Maximum in Grad und den größten Betrag des Tempos in Grad/s an. Am Stand 0fe16d7d erzeugt `node --import tsx tests/anatomie.test.ts --bericht` diesen Vergleich auf der Standardausgabe. Die CSV gehört nicht zum CI-Bestand.
 
 [Der Lauf](../tests/anatomielauf.ts) führt den Spielbild-Aufruf von `SpielerFigur` mit der gepackten Waldläuferin, den gepackten Clips und den Spielgriffen auf einer Ebene aus. Er benutzt die Eingaben aus `plan1.json` und `plan2.json` der Leitung als Grundlage. Vorher bedeutet dieselbe Kette mit den alten Fingerspuren und ohne die neue Gelenkkorrektur. Die 27 Aufzeichnungen aus dem Spiel bei b1e24f6d dienen als unabhängige Gegenprobe für Achsen und Ursache. Bildnummern, Extremwerte und Gelände der beiden Verfahren können abweichen.
 
@@ -273,11 +273,49 @@ Die Weltachsen und Orte aus `.cache/bewegung/anatomie/knochen1.json` und `knoche
 
 | Vorlage und Fundstelle | Übernahme und Maßstab | Umsetzung und Abweichung |
 |---|---|---|
-| Auftragsangaben zu DVA GARP 3.5.1 und sncc.ca vom 28.12.2026 | Kopf, Knie, Handgelenk und Unterarm in Grad | [Daten](../content/anatomie.json) mit Richtung und Quelle. Tabellen offline nach Auftrag zugeordnet. Andere Umfänge, Zeitfenster und Tempo außer dem vorgegebenen Kopfwert sind Setzungen am Spielrig. |
+| DVA GARP 3.5.1 und sncc.ca, jeweils aus Suchergebnis, Seite nicht selbst gelesen | Kopf, Knie, Handgelenk und Unterarm in Grad | [Daten](../content/anatomie.json) mit Richtung und Quelle. Für unbelegte Umfänge, Zeitfenster, Tempo und Blickziel gilt „Setzung, Auftrag kimodo23, ohne Beleg“. |
 | Spielaufzeichnung der Leitung, Stand Bild 30, gepackte Schlagclips und CMU 102_24, 102_25, 76_11 aus D1462 | Nullstellung, Knöchelziele und Schrittrichtung bei 60 Hz, Längen am Rig in m | Scharnier aus Hüfte und Knöchel, verkürzter Schritt an der Grenze. Die ursprüngliche Waffenhand führt den Hieb. |
 | 100STYLE Neutral_ID und Neutral_FW, CMU 143_03 und 16_45/46 in der bestehenden Laufkette | Stand, Antritt und Kopfreste im Gang | Das Tor vergleicht im Tabellenlauf die Spannweite der drei Kopfkomponenten mit der alten Laufspur auf 0,01°. Der Rumpf verteilt Restdrehung auf die drei Wirbelknochen, Hals und Kopf teilen die relative Drehung nach D1338. |
 | CMU 127_24, `.cache/referenz/cmu-sprung/`, Spine1 → Head, 120 Hz, Bild 57…169 in Viererschritten | 37,31° Kinnweg ab stärkster Streckung in Bild 89 | Auf die bestehende Rollzeit abgebildet. 37,21° in der unbewaffneten Rolle. Die Abweichung entsteht beim Abtasten und Begrenzen des Tempos. |
-| Auf_Lauf D1338, Unterarm D1351 und Mitbewegung nach Flo | Ellbogenachse ±30°, Drall zur Hälfte in der Mitte und vollständig am Unterarmende | Hand relativ zum Unterarmende messen. Das Rig hat kein eigenes Schulterblatt. Ein Drittel der Hebung über 60° dreht das Schlüsselbein um seine Achse, der Oberarm gleicht die Drehung aus. Ein anatomisches Gleiten des Schulterblatts ist so nicht darstellbar. |
+| Auf_Lauf D1338, Unterarm D1351 und Mitbewegung (Setzung, Auftrag kimodo23, ohne Beleg) | Ellbogenachse ±30°, Drall zur Hälfte in der Mitte und vollständig am Unterarmende | Hand relativ zum Unterarmende messen. Das Rig hat kein eigenes Schulterblatt. Ein Drittel der Hebung über 60° dreht das Schlüsselbein um seine Achse, der Oberarm gleicht die Drehung aus. Ein anatomisches Gleiten des Schulterblatts ist so nicht darstellbar. |
 | Linke Idle-Hand von Quaternius in Auf_Stand und vorhandene lockere Fassung D1335. Laufbilder in `.cache/referenz/laeuferinnen/blatt1.jpg` Bild 35 und `blatt2.jpg` Bild 52 | Vorhandene Fingerbeugung und Daumenlage aus dem Rig, Bilder nur zur Anschauung | Freie Hand gespiegelt. Die Endgelenke folgen der Rigvorlage. Es fehlen einzelne gemessene Fingerspuren eines echten Sprints. Keine neue Handanimation aus den Fotos abgeleitet. |
 
 Quellen, Bearbeitungen und Nutzungsrechte stehen im [Herkunftsregister](../assets/HERKUNFT.md). Quaternius steht unter CC0. Für 100STYLE von Ian Mason, Sebastian Starke und Taku Komura gilt CC BY 4.0. Das CMU Graphics Lab erlaubt die Nutzung im Spiel auch kommerziell, den Weiterverkauf der Daten selbst schließt es aus. Die BVH-Fassung stammt von Bruce Hahne. Neu übernommen wurden die Kinnwerte und eigene Neutralstellungen.
+
+## Runde 24 am 28.12.2026 · D1463
+
+Die Änderungen greifen nur mit `?kimodo=1`. Das [Tor](../tests/anatomie.test.ts) umfasst jetzt 89 Folgen mit 14.244 Bildern pro Durchgang. Die älteren Tabellen oben dokumentieren ihren damaligen Stand.
+
+| Vorlage und Fundstelle | Merkmal und Maßstab | Übertragung und Grenze |
+|---|---|---|
+| CMU 49_05, Spine1, Neck und Head, Bilder 51, 72 und 107. Dazu die Fehlerfolge `.cache/bewegung/anatomie/neu/knochen1.json`, `sprung`, Bilder 80–112 | Die bestehende Laufsprungaufnahme bleibt erhalten. Der Test versetzt die Bahn um 60° gegenüber der Eingabe. Zuvor −57,99° Blickabweichung in Bild 80 des Tests. | Im freien Lauf und Sprung gilt der horizontale Weg, im Stand die Körperrichtung. Für den Vorlauf zur Bahn gilt dieselbe Grenze von 25° wie für die Seitendrehung im Schritt (Auftrag kimodo24). Die 350°/s gegen die Brust bleiben bindend. Aufschaltung, Ausweichschritt und Rollnicken behalten Vorrang. |
+| `.cache/referenz/laeuferinnen/blatt1.jpg` Nr. 35 und `blatt2.jpg` Nr. 39 und 52 | Halb offene Hand, engere Fingerreihe und aufliegender Daumen. Nr. 39 zeigt rund vier Pixel je Fingerbreite. | [Freie Hand](../src/spieler/kimodoanatomie.ts) auf beiden Seiten. Die Grundglieder rücken schon im Stand zusammen. Die zusätzliche Beugung aus D1335 wird bei 4,2 m/s zur Hälfte und bei 6,5 m/s voll zugemischt. Diese Zuordnung folgt dem Auftrag und den Spielgeschwindigkeiten. Die Fotos liefern weder Zeitkurve noch Sprinttempo. |
+| Gepackte Waldläuferin, `w-waldlaeufer-fein`, Haut der Finger | Die Endglieder rücken bis auf die Breite der Finger zusammen. Links am Grundgelenk um Z ab Bindung −16°, −6°, +6°, +18°, rechts gespiegelt. Daumenwurzel um X bis 8,65°. | Die Winkel sind Rigwerte. [Der Test](../tests/kimodospiel.test.ts) vergleicht Fingerfolge und Öffnung beider Hände. Im Sprint liegt die zulässige Lücke unter einem Viertel der Breite der Zeigekuppe. Der Abstand von Netzpunkten belegt keinen durchgängigen Hautkontakt. Für den Stand fehlt eine eigene Fingeraufnahme. Dort bleibt die vorhandene Beugung erhalten. |
+
+Die drei Fotos stammen laut lokalem `QUELLEN.md` von Wikimedia Commons. Nr. 35 ist *EFP Battle Group Poland holds half-marathon (6266649)*, gemeinfrei. Nr. 39 ist *Woman jogging in the park …*, CC BY 2.0. Nr. 52 ist *Tallinna Maraton 2023 (139)*, CC BY-SA 4.0. Urheber sind im lokalen Verzeichnis nicht vermerkt. Nur zur Anschauung und zum Vergleich, kein Foto oder Bildausschnitt im Spiel. Für die vorhandene CMU-Übertragung gelten die oben genannten Nutzungsrechte. Keine neuen Animationsdateien.
+
+### Waffe und Blick im Hieb
+
+Die [Fotos in §4.6](design/BRACHLAND_Waffenbewegungen_v1.md#46-griff-nach-fotos-d1329-26122026) wurden laut D1329 nur online angesehen. Lokal fehlen die Originale. Die vorhandenen Schlüssel in `tools/videoclips.json` enthalten etwa für `Klinge_Schwer` Handort, Waffenrichtung und Rumpf, aber keine gemessene Verteilung der Drehung über Schulterblatt, Arm und Hand. Die Spielaufzeichnungen dokumentieren die Fehler. Daraus lässt sich keine reale Ersatzhaltung ableiten. Deshalb bleiben Tragen, Ausweichen mit Klinge, Schlagkette und Loslassen am Schaft unverändert.
+
+| Befund der Leitung bei 0fe16d7d | Bildbezug in `.cache/bewegung/anatomie/neu/nah.png` | Gegenprobe im bestehenden [Fehlerregister](../tests/anatomie-altlasten.json) am Rig |
+|---|---|---|
+| Klinge rechts rund 127° Unterarm und 41° zur Kleinfingerseite | `kltrag-0-036`, `kltrag-1-100` | Stand, Bild 32 mit 141,02° und Bild 89 mit 43,73° |
+| Axt rechts rund 100° und 29° | `axt-0-050` | Stand, Bild 32 mit 99,74° und Bild 89 mit 35,46° |
+| Hiebe mit Klinge und Axt, 83° und 85° | `klhieb-0-018`, `axt-1-080` | Klinge leicht rechts Bild 59 mit 87,18° zur Kleinfingerseite. Axt leicht links Bild 154 mit 85,04° Beugung am Rig. Die Leitung berichtet Streckung mit ihrer Achsdefinition. |
+| Speer links offen neben dem Schaft, einzelne Winkel bis 178° | `speer-1-074` | Speer schwer links Bild 86 mit 177,99°. Der Abstand im leichten Stoß ist damit nicht erfasst. |
+| Klinge beim Ausweichen rückwärts | `klschritt-0-045` und `-070` | Schritt links, Bild 14 mit 4.569,20°/s Unterarmdrehung. Keine Aussage über die Schneidenrichtung aus diesem Wert. |
+
+Die Bildnummern der Nahaufnahmen und des Tests beziehen sich auf verschiedene Folgen. Die Nahaufnahmen zeigen den Bewegungsabschnitt, nicht zwingend das Extrembild. Die Leitung verwendet Gelenkorte, das Tor lokale Knochendrehungen. Die bisherigen 430 Einträge bleiben samt Grenzen bestehen.
+
+Im aktiven Fenster vergleicht der Test die Spitze vor und nach der Anatomiekorrektur über die Weltmatrix am Schaftende aus D1462, höchstens 0,05 m. Der strengere Vergleich der rechten Waffenhand bleibt bei 10⁻⁶ m und 10⁻⁶ rad. Das prüft den Korrekturschritt am bestehenden Clip. Es belegt weder Schneidenkontakt noch einen neuen Schlagablauf.
+
+Das neue Tempomaß ist der kürzeste räumliche Drehwinkel der Hand gegen das Unterarmende zwischen zwei Bildern, mal 60 Hz. Die Folge läuft über Clipwechsel hinweg. `--bericht` gibt je Waffe, Folge, Seite und Tempogrenze das Bild mit der größten Überschreitung aus. `--abnahme` verlangt zusätzlich zur bisherigen Regressionsprüfung eine leere Altlastenliste und keine Überschreitung der 900°/s im Hieb und 300°/s sonst. Der Test scheitert an 430 alten und 105 nach dem neuen Tempomaß auffälligen Prüfpositionen. Die beiden Zählungen können dieselben Bilder betreffen.
+
+| Testfolge mit größtem Handtempo je Waffe | Im Hieb in °/s | Außerhalb des Hiebs in °/s |
+|---|---|---|
+| Klinge | 5.383,59 rechts, `rolle_hieb` Bild 72 | 3.963,77 rechts, `rolle` Bild 96 |
+| Axt | 4.815,67 rechts, `schritt_hieb` Bild 57 | 4.026,05 links, `rolle_hieb` Bild 53 |
+| Speer | 6.580,52 rechts, `schwer` Bild 38 | 5.619,18 links, `leicht` Bild 128 |
+
+Für den Schlagblick zählt der räumliche Winkel der Blickachse gegen die Zielrichtung ohne Aufschaltung. Das Tor protokolliert ihn ohne Korrektur. Die Leitung meldet aus dem Spiel bis zu 37°. Im ebenen Test beträgt der größte Wert beim direkten Hieb 38,33° (Klinge leicht, Bild 16), beim Übergang aus der Rolle 52,04° (Bild 62, alle drei Waffen). Das ist kein neuer Grenzwert.

@@ -6801,8 +6801,15 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       zusatz.wechsel.schritt(Math.min(dt,.1)*ZEITLUPE,art,handwaffe,k?.phase==='aktiv',schritt.current.bremst,!!zusatz.sprung.landeballen);
       zusatz.schritt.gelenke(Math.min(dt,.1)*ZEITLUPE,handwaffe && waffen[handwaffe],handwaffe);
       zusatz.sprung.ausgleich();
-      if (!reittier) zusatz.anatomie.schritt(handwaffe,stielgriff,hoeheAn,Math.min(dt,.1)*ZEITLUPE,art,tritt?.blick ?? laufblick,
-        waffenpose?.fokus ?? null,!!tritt,!!probe,!!handwaffe,ausweichen ? ziel.time : undefined);
+      if (!reittier) {
+        // Im Sprung fällt der Laufwinkel auf null. Die Flugpose bewahrt
+        // die Richtung des Absprungs, die Bahn folgt dem wirklichen Weg.
+        const frei = !tritt && (!k || k.phase==='bereit');
+        const koerper = zusatz.sprung.flugrichtung ?? gruppe.current?.rotation.y ?? laufblick;
+        zusatz.anatomie.schritt(handwaffe,stielgriff,hoeheAn,tempo,Math.min(dt,.1)*ZEITLUPE,art,tritt?.blick ?? (frei ? koerper : laufblick),
+          waffenpose?.fokus ?? null,!!tritt,!!probe && art!=='stand',!!handwaffe,ausweichen ? ziel.time : undefined,
+          frei && tempo>0 ? schritt.current.bahn : undefined);
+      }
     }
     geraet.current?.schritt(Math.min(dt, 0.1) * ZEITLUPE, _.camera, _.gl);
 

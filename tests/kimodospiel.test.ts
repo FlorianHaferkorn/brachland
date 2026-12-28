@@ -12,6 +12,7 @@ import { rollwaffen, ladeTragteile } from './kimodowaffen.js';
 import { baueKleiderfall } from '../src/spieler/kleiderfall.js';
 import { kimodorolle, rollwechsel, rollzeit, rollhang, rollauslauf, rollantritt } from '../src/spieler/kimodorolle.js';
 import { Kimodostand } from '../src/spieler/kimodostand.js';
+import { Kimodoanatomie } from '../src/spieler/kimodoanatomie.js';
 import { neuerKaempfer, setzeRolleAn, simuliere, SPIELERIN, KIMODO_SPIELERIN, KOMBO_AB } from '../src/kampf/echtzeit.js';
 import klinge from '../content/waffen/klinge.json';
 import marken from '../content/clipmarken.json';
@@ -135,6 +136,62 @@ for (const c of clips.filter(c=>c.name.startsWith('Kim_'))) {
   pruefeGelenke(c.name,clipprobe(figur,c,schnitte));
 }
 const kn = (name: string) => figur.getObjectByName(name)!;
+// D1463, kimodo24. Erst nach der Korrektur an der gepackten Hand
+// prüfen. In Blatt 2 Nr. 39/52 liegen alle Finger eng beieinander.
+// In Blatt 1 Nr. 35 bleibt eine Öffnung zwischen Zeigefinger und
+// Daumen, in der lockeren Faust schließt sich dieser Zwischenraum.
+{
+  const mixer = new T.AnimationMixer(figur);
+  const hand = new Kimodoanatomie(figur,baueSohlenkontakt(figur,true)!);
+  const {kimodo,standard} = BEWEGUNG.laufen.rennen;
+  const kuppen = new Map<string,(()=>T.Vector3)[]>();
+  figur.traverse(m=>{
+    if (!(m instanceof T.SkinnedMesh) || /Schatten/.test(m.name)) return;
+    const {skinIndex}=m.geometry.attributes;
+    for(let i=0;i<skinIndex.count;i++) {
+      const name=m.skeleton.bones[skinIndex.getX(i)].name;
+      if(!/^(index|thumb)_03_[lr]$/.test(name)) continue;
+      if(!kuppen.has(name)) kuppen.set(name,[]);
+      kuppen.get(name)!.push(()=>m.getVertexPosition(i,new T.Vector3()).applyMatrix4(m.matrixWorld));
+    }
+  });
+  const abstand = (seite:string) => {
+    const haut = (f:string)=>kuppen.get(f+'_03_'+seite)!.map(p=>p());
+    const finger=haut('index');
+    const achse=new T.Vector3(1,0,0).applyQuaternion(kn('index_03_'+seite).getWorldQuaternion(new T.Quaternion()));
+    const quer=finger.map(p=>p.dot(achse));
+    const luecke=Math.min(...haut('thumb').flatMap(p=>finger.map(q=>q.distanceTo(p))));
+    return luecke/(Math.max(...quer)-Math.min(...quer));
+  };
+  const oeffnung = (tempo:number) => {
+    const anteil = Math.max(0,(tempo-GEHEN)/(standard-GEHEN))*FIGUR.kimodo.sprint.korrektur;
+    mixer.clipAction(clip(tempo ? 'Kim_Lauf' : STANDCLIP)).setEffectiveWeight(1-anteil).play();
+    mixer.clipAction(clip('Kim_Sprint')).setEffectiveWeight(anteil).play();
+    mixer.update(0);
+    hand.schritt(undefined,0,undefined,tempo,1/60,tempo?'gang':'stand',0,null,false,!!tempo,false);
+    figur.updateMatrixWorld(true);
+    for(const s of ['l','r']) {
+      const ort=(f:string,j:number)=>kn(f+'_0'+j+'_'+s).getWorldPosition(new T.Vector3());
+      const reihe=['index','middle','ring','pinky'];
+      const quer=ort('index',1).sub(ort('pinky',1)).normalize();
+      for(let i=1;i<reihe.length;i++) {
+        const breite=(j:number)=>ort(reihe[i-1],j).sub(ort(reihe[i],j)).dot(quer);
+        assert.ok(breite(3)>0 && breite(3)<breite(1),'Fingerfolge und Annäherung '+tempo+' '+s+' '+reihe[i]);
+      }
+    }
+    const ergebnis=['l','r'].map(abstand);
+    hand.loese();
+    mixer.stopAllAction();
+    return ergebnis;
+  };
+  const stand=oeffnung(0),lauf=oeffnung(GEHEN),sprint=oeffnung(kimodo);
+  for(const [i,d] of sprint.entries()) {
+    assert.ok(stand[i]>lauf[i] && lauf[i]>d,'Öffnung vom Stand bis zum Sprint '+i);
+    // Eine Lücke von einem Pixel in Nr. 39 entspricht etwa einem
+    // Viertel der sichtbaren Zeigefingerdicke (vier Pixel).
+    assert.ok(d<1/4,'Daumen an der Kuppe '+i+' '+d+' Fingerbreiten');
+  }
+}
 const blickAchse = new T.Vector3(0,0,-1).applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion()).invert());
 const ballen = ['ball_l','ball_r'].map(kn), fuesse = ['foot_l','foot_r'].map(kn);
 const g = FIGUR.gang;

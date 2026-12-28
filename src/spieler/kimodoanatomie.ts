@@ -6,6 +6,8 @@ import type { WaffenArt } from '../kampf/echtzeit.js';
 import A from '../../content/anatomie.json';
 import { GRAD } from '../figur/werte.js';
 import { Kimodoblick } from './kimodoblick.js';
+import { BEWEGUNG, GEHEN } from './tempo.js';
+import { LAUFHAND } from './leerehaende.js';
 import { beinebene } from './kimodogelenke.js';
 
 const x=new V(1,0,0), y=new V(0,1,0);
@@ -20,10 +22,11 @@ const knoten=(b:Object3D)=>({b,alt:new Q(),ruhe:b.quaternion.clone().normalize()
 function seite(figur:Object3D,s:string,vz:number) {
   const kn=(n:string)=>knoten(figur.getObjectByName(n+'_'+s)!);
   const basis=new Q().setFromAxisAngle(y,-vz*A.ellbogen.achse*GRAD);
-  const finger=['index','middle','ring','pinky'].flatMap(n=>[1,2,3].map((j,i)=>({
-    ...kn(n+'_0'+j),grund:j===1,max:[A.finger.grund,A.finger.mitte,A.finger.ende][i]
+  const finger=['index','middle','ring','pinky'].flatMap((n,f)=>[1,2,3].map((j,i)=>({
+    ...kn(n+'_0'+j),grund:j===1,max:[A.finger.grund,A.finger.mitte,A.finger.ende][i],
+    beugen:LAUFHAND[i]*GRAD,anlegen:vz*A.finger.anlegen[f]*grad
   })));
-  return {finger,vz,basis,achse:x.clone().applyQuaternion(basis),o:kn('thigh'),u:kn('calf'),f:kn('foot'),
+  return {finger,daumen:kn('thumb_01'),vz,basis,achse:x.clone().applyQuaternion(basis),o:kn('thigh'),u:kn('calf'),f:kn('foot'),
     ball:kn('ball'),blatt:kn('clavicle'),arm:kn('upperarm'),elle:kn('lowerarm'),hand:kn('hand'),
     alt:new Map<string,number>(),dauer:new Map<string,number>()};
 }
@@ -296,19 +299,27 @@ function arm(s:Seite,dt:number,arbeit:boolean,waffe?:WaffenArt) {
   }
 }
 
-// In der freien Hand die vorhandene Sprintfaust nur bis zum
-// Arbeitsbereich schließen. Die Spur liefert auch die Nachbewegung.
+// Blatt 1 Nr. 35 halb offen, Blatt 2 Nr. 39/52 Finger beieinander.
+// Die Beugung aus D1335 nach dem tatsächlichen Tempo ergänzen. Der
+// Sprintclip allein hat bei 6,5 m/s nur rund 24 % Gewicht (Runde 21).
+// Die Spur liefert auch die Nachbewegung. Die Querwinkel passen die
+// Finger an die Breiten der Haut am Waldläufer-Rig an.
 // Der sofortige Wechsel in den Klingenhalt braucht am rechten Ringfinger
 // eine Vorbeugung von mindestens Griffwinkel minus einem 60-Hz-Schritt.
-function freieFinger(s:Seite) {
-  for(const {b,ruhe,max,grund} of s.finger) {
+function freieFinger(s:Seite,schluss:number) {
+  for(const {b,ruhe,max,grund,beugen,anlegen} of s.finger) {
     const min=b.name==='ring_01_r' ? A.finger.ringGriff-A.finger.tempo/60 : 0;
     const k=b.quaternion;
     e.setFromQuaternion(grund ? q.copy(ruhe).invert().multiply(k).normalize() : k,'XZY');
-    e.x=clamp(e.x,min*GRAD,max*A.arbeit*grad);
+    e.x=clamp(e.x+beugen*schluss,min*GRAD,max*A.arbeit*grad);
+    if(grund) e.z=anlegen;
     k.setFromEuler(e);
     if(grund) k.premultiply(ruhe);
   }
+  const {b,ruhe}=s.daumen;
+  e.setFromQuaternion(q.copy(ruhe).invert().multiply(b.quaternion).normalize(),'XZY');
+  e.x=MathUtils.lerp(e.x,A.finger.daumenAuf*GRAD,schluss);
+  b.quaternion.setFromEuler(e).premultiply(ruhe);
   e.order='YXZ';
 }
 
@@ -320,20 +331,22 @@ export class Kimodoanatomie {
   constructor(figur:Object3D,private readonly sohle:Sohle) {
     this.blick=new Kimodoblick(figur);
     this.seiten=[seite(figur,'l',1),seite(figur,'r',-1)];
-    this.glieder=this.seiten.flatMap(s=>[s.o,s.u,s.f,s.ball,s.blatt,s.arm,s.elle,s.hand,...s.finger]);
+    this.glieder=this.seiten.flatMap(s=>[s.o,s.u,s.f,s.ball,s.blatt,s.arm,s.elle,s.hand,s.daumen,...s.finger]);
   }
   loese() {
     this.blick.loese();
     if(this.gesetzt) for(const {b,alt} of this.glieder) b.quaternion.copy(alt);
     this.gesetzt=false;
   }
-  schritt(waffe:WaffenArt|undefined,stielgriff:number,boden:Boden|undefined,...werte:Parameters<Kimodoblick['schritt']>) {
+  schritt(waffe:WaffenArt|undefined,stielgriff:number,boden:Boden|undefined,tempo:number,...werte:Parameters<Kimodoblick['schritt']>) {
     const [dt,art,,,tritt]=werte;
     const arbeit=!tritt && (art==='stand'||art==='gang'||art==='hut');
+    const schluss=art==='gang' ? (MathUtils.smoothstep(tempo,0,GEHEN)
+      +MathUtils.smoothstep(tempo,GEHEN,BEWEGUNG.laufen.rennen.kimodo))/2 : 0;
     for(const {b,alt} of this.glieder) alt.copy(b.quaternion);
     this.gesetzt=true;
     for(const s of this.seiten) {
-      if(arbeit && (s.vz===1 ? !stielgriff : !waffe)) freieFinger(s);
+      if(arbeit && (s.vz===1 ? !stielgriff : !waffe)) freieFinger(s,schluss);
       const vorher=[s.alt.get('vor')??0,s.alt.get('knie')??0,s.alt.get('fuss')??0];
       bein(s,dt,arbeit);
       if(boden && art!=='luft') aufsetzen(s,this.sohle,boden,dt,vorher,arbeit);

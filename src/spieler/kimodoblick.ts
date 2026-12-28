@@ -100,7 +100,7 @@ export class Kimodoblick {
   }
 
   schritt(dt:number, art:Bewegungsart, richtung:number, fokus:Fokus, tritt:boolean,
-          lauf:boolean, bewaffnet:boolean, rollzeitS?:number) {
+          lauf:boolean, bewaffnet:boolean, rollzeitS?:number, bahn?:number) {
     const oben = this.wirbel.at(-1)!.b;
     for (const {b,vor} of this.kette) vor.copy(b.quaternion);
     this.gesetzt = true;
@@ -114,13 +114,26 @@ export class Kimodoblick {
       winkel.setFromQuaternion(q.copy(lage).invert().multiply(ziel));
       winkel.x = kinn(rollzeitS);
       ziel.setFromEuler(winkel).premultiply(lage);
-    } else if (fokus || !lauf || tritt) {
+    } else if (fokus || tritt || art==='hieb') {
       // Auch bei Richtungswechsel ohne Gegner bleibt für den ganzen
       // Ausweichschritt der Kurs beim Tastendruck maßgeblich.
       zielrichtung(h,fokus,richtung);
+    } else {
+      // Im Lauf bleibt der in Koerperfein stabilisierte Rest von 143_03
+      // und 16_45/46 mitsamt der Kopffolge beim Antritt erhalten. Den
+      // gesamten Vorlauf zur Bahn ab der Körperrichtung begrenzen.
+      if (lauf) winkel.setFromQuaternion(ziel);
+      else winkel.set(0,richtung,0);
+      // Koerperfein.halteBlick stabilisiert gegen die Hüfte (richtung).
+      // Beide Differenzen einzeln falten, sonst kann der Rest bei einer
+      // Kehrtwende den gewünschten Drehsinn wechseln.
+      const kurs = (bahn ?? richtung)-richtung;
+      const aufnahme = winkel.y-richtung;
+      const weg = Math.atan2(Math.sin(kurs),Math.cos(kurs)) + Math.atan2(Math.sin(aufnahme),Math.cos(aufnahme));
+      const max = A.ausweichen.drehen*einheit;
+      winkel.y = richtung+clamp(weg,-max,max);
+      ziel.setFromEuler(winkel);
     }
-    // Im Lauf bleibt der in Koerperfein stabilisierte Rest von 143_03
-    // und 16_45/46 mitsamt der Kopffolge beim Antritt erhalten.
     const dauer = !tritt && (art==='stand' || art==='gang' || art==='hut');
     winkel.setFromQuaternion(q.copy(lage).invert().multiply(ziel));
     grenze(A.kopf,einheit*(dauer ? A.arbeit : 1));

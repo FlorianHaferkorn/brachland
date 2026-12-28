@@ -1,5 +1,6 @@
 /** D1463. Der Spielbild-Test läuft auf CPU. --bericht schreibt den
- * Vorher-/Nachher-Vergleich als CSV nach stdout. */
+ * Vorher-/Nachher-Vergleich als CSV nach stdout. --abnahme verlangt
+ * zusätzlich leere Altlasten und die neuen Handtempi auch mit Waffe. */
 import assert from 'node:assert/strict';
 import { Euler, Quaternion as Q, Vector3 as V, MathUtils, type Object3D } from 'three';
 import altlasten from './anatomie-altlasten.json';
@@ -12,6 +13,12 @@ import { anatomielauf } from './anatomielauf.js';
 assert.ok(Anatomie.safeParse(A).success);
 assert.equal(Anatomie.safeParse({...A,scharnier:9}).success,false);
 assert.equal(Anatomie.safeParse({...A,knie:{...A.knie,beugen:151}}).success,false);
+assert.equal(Anatomie.safeParse({...A,finger:{...A.finger,anlegen:[0,0,0]}}).success,false);
+assert.doesNotMatch(JSON.stringify(A),/\bFlo\b/);
+for(const k of ['schlag','sonst'] as const) {
+  const handwechsel={...A.handwechsel,[k]:A.handwechsel[k]+1};
+  assert.equal(Anatomie.safeParse({...A,handwechsel}).success,false);
+}
 const y=new V(0,1,0);
 const euler=(q:Q,o:Euler['order']='YXZ')=>new Euler().setFromQuaternion(q,o);
 const kurz=(w:number)=>Math.atan2(Math.sin(w),Math.cos(w));
@@ -19,16 +26,23 @@ const normal=(w:number)=>MathUtils.clamp(w,-1,1);
 const nullpunkt=Object.fromEntries(Object.entries(A.neutral).map(([k,a])=>[k,new Q().fromArray(a).normalize()]));
 const haltung=(a:Q,b:Q)=>a.clone().multiply(b.clone().invert()).normalize();
 const bericht=process.argv.includes('--bericht');
+const abnahme=process.argv.includes('--abnahme');
 type Spanne={min:number,max:number,tempo:number,letzt:number,dauer:number};
 const fehler=new Map<string,{bild:number,wert:number,grenze:number}>();
 const offen=new Map<string,{bild:number,wert:number,grenze:number}>();
+// Die neuen Tempogrenzen gelten für die gesamte Drehung. Alte
+// Einzelachsen und ihre unveränderten Istwerte separat weiterprüfen.
+const wechsel=new Map<string,{bild:number,wert:number,grenze:number}>();
+const schlagblick=new Map<string,{bild:number,grad:number}>();
 const vorher=new Map<string,Spanne>(), nachher=new Map<string,Spanne>();
 async function durchlauf(alt:boolean) {
   const reihen=alt?vorher:nachher;
   let kn:Record<string,Object3D>={},kopfAlt:Q|undefined,weltAlt:Q|undefined;
+  const handAlt=new Map<string,Q>();
   let bilder=0;
   await anatomielauf((bewegung,waffe,nr,figur,art,blick,phase,tritt,tempo,clip,handwaffe,ruhe,roh,fokus)=>{
     if(!nr) {
+      handAlt.clear();
       kopfAlt=weltAlt=undefined;
       kn={};
       figur.traverse(b=>{if(b.type==='Bone')kn[b.name]=b;});
@@ -88,6 +102,14 @@ async function durchlauf(alt:boolean) {
       pruefe('Welt neigen',t.z,-a.neigen,a.neigen,Infinity,false);
     }
     weltAlt=kopf;
+    if(art==='hieb' && handwaffe && !fokus) {
+      // Abweichung der Blickachse von der Zielrichtung in der Welt.
+      // Die Neigung um die Blickachse selbst zählt dabei nicht mit.
+      const achse=new V(0,0,-1).applyQuaternion(blickImRaum(kopf));
+      const grad=achse.angleTo(new V(0,0,-1).applyAxisAngle(y,blick))/GRAD;
+      assert.ok(Number.isFinite(grad));
+      if(!alt && grad>(schlagblick.get(name)?.grad??-1)) schlagblick.set(name,{bild:nr,grad});
+    }
     if(!alt && handwaffe && art==='hieb') {
       const weg=kn.hand_r.getWorldPosition(new V()).distanceTo(roh.ort);
       const winkel=welt('hand_r').angleTo(roh.lage);
@@ -141,7 +163,17 @@ async function durchlauf(alt:boolean) {
       const drall=2*Math.atan2(ende.y,ende.w);
       wert('Unterarm drehen',kurz(vz*(drall+euler(elle,'XZY').y)+A.ellbogen.achse*GRAD),-A.unterarm.aus,A.unterarm.ein,A.unterarm.tempo);
       wert('Unterarm Mitte',mitte.multiply(mitte.clone()).angleTo(ende),0,A.scharnier,A.unterarm.tempo,false);
-      const rest=ende.invert().multiply(delta('hand'));
+      const rest=ende.invert().multiply(delta('hand')).normalize();
+      const zuletzt=handAlt.get(s);
+      if(!alt && zuletzt) {
+        const artTempo=art==='hieb'?'schlag':'sonst';
+        const grenze=A.handwechsel[artTempo];
+        const wert=zuletzt.angleTo(rest)*60/GRAD;
+        const id=name+'/Handgelenk '+s+' '+artTempo;
+        assert.ok(Number.isFinite(wert),id);
+        if(wert>grenze+1e-6 && wert>(wechsel.get(id)?.wert??0)) wechsel.set(id,{bild:nr,wert,grenze});
+      }
+      handAlt.set(s,rest);
       wert('Hand Drall',kurz(2*Math.atan2(rest.y,rest.w)),-A.scharnier,A.scharnier,A.hand.tempo,false);
       const richtung=y.clone().applyQuaternion(rest);
       wert('Hand beugen',Math.atan2(vz*richtung.x,richtung.y),-A.hand.strecken,A.hand.beugen,A.hand.tempo);
@@ -161,7 +193,7 @@ async function durchlauf(alt:boolean) {
       }
     }
   },alt);
-  assert.equal(bilder,14088);
+  assert.equal(bilder,14244);
   if(!alt) {
     // CMU 127_24: vom Aufsetzen bis zum Einrollen nimmt die Beugung
     // um 37,31° zu. Die Laufzeit tastet zwischen den 120-Hz-Bildern ab.
@@ -179,6 +211,13 @@ async function durchlauf(alt:boolean) {
 }
 if(bericht)await durchlauf(true);
 await durchlauf(false);
+assert.equal(schlagblick.size,12,'Hiebe mit und ohne Anschluss je Waffe');
+for(const [id,a] of schlagblick) console.error('Schlagblick',id,'Bild',a.bild,a.grad.toFixed(2)+'°');
+for(const [id,a] of wechsel) {
+  if(bericht || abnahme) console.error(id,'Bild',a.bild,a.wert.toFixed(2)+'°/s, Grenze',a.grenze);
+  if(id.startsWith('ohne/')) fehler.set(id,a);
+}
+console.error('Handgelenk über dem Tempo aus kimodo24 in',wechsel.size,'Prüfpositionen. Details mit --bericht.');
 if(bericht) {
   console.log('Waffe;Bewegung;Gelenk;vor min;vor max;vor Grad/s;nach min;nach max;nach Grad/s');
   const zeile=(a:Spanne)=>[a.min,a.max,a.tempo].map(x=>x.toFixed(3));
@@ -199,4 +238,5 @@ for(const [id,a] of offen) {
 for(const [id,a] of fehler) console.error(id,'Bild',a.bild,'Ist',a.wert,'Grenze',a.grenze);
 for(const id of rest.keys()) console.error('Erledigte Altlast streichen',id);
 assert.equal(fehler.size+rest.size,0);
-console.error('Anatomie · 14 088 Bilder bei 60 Hz, vier Ausrüstungen,',offen.size,'bewaffnete Armwerte für kimodo24.');
+console.error('Anatomie · 14 244 Bilder bei 60 Hz, vier Ausrüstungen,',offen.size,'bewaffnete Armwerte aus kimodo23 weiterhin offen.');
+if(abnahme) assert.deepEqual([offen.size,wechsel.size],[0,0],'Offene Armwerte und Tempoverstöße');

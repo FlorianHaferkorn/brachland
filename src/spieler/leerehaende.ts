@@ -9,7 +9,7 @@ const FINGER = ['index', 'middle', 'ring', 'pinky'] as const, X = new Vector3(1,
 /** Zusätzliche Beugung je Finger (Zeige- bis kleiner Finger) und Glied, Grad: Eine lockere Hand rollt sich nach aussen hin ein. */
 const LOCKER = [[6, 10, 6], [10, 14, 8], [14, 18, 10], [18, 20, 12]] as const;
 /** Im Lauf schliessen sich die Finger locker (sechs Läuferinnen auf Fotos: halb offene Faust, Daumen oben), Grad je Glied zusätzlich. */
-const LAUFHAND = [32, 38, 24] as const;
+export const LAUFHAND = [32, 38, 24] as const;
 const ARM = ['clavicle', 'upperarm', 'lowerarm', 'hand'] as const;
 
 export const spiegle = (q: Quaternion): Quaternion => q.set(q.x, -q.y, -q.z, q.w);
