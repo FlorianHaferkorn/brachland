@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import bpy
+from teile import ladennagel
 
 ORDNER = Path(__file__).resolve().parents[2] / "public" / "material"
 HOLZ = ("holz", "frisch", "brett", "hirn", "spaltholz", "laden", "daube")
@@ -225,9 +226,46 @@ def mineral(g: Graph, name: str, b: dict) -> None:
         grund = g.mische(1,grund,(1.13,1.02,.87),"MULTIPLY")
         grund = g.mische(.42,grund,(.184,.157,.125))
     nass = boden(g)
-    grund = g.mische(nass, grund, (.34, .33, .23), "MULTIPLY")
-    alge = r("MULTIPLY", nass, g.rampe(g.wolke(g.ort, 8, 5), .43,.65))
-    g.fertig(g.mische(alge, grund, (.055, .061, .016)), g.rampe(nass, 0, 1, .88, .68), n, fase=.0025)
+    grund = g.mische(nass, grund, (.37, .44, .23), "MULTIPLY")
+    wuchs = g.wolke(g.ort, 8, 5)
+    alge = r("MULTIPLY", nass, g.rampe(wuchs,.32,.58))
+    gruen = g.mische(wuchs,(.019,.032,.006),(.088,.121,.023))
+    g.fertig(g.mische(alge, grund, gruen), g.rampe(nass, 0, 1, .88, .51), n, fase=.0025)
+
+
+def lackrest(g: Graph, name: str, b: dict, quer: Any, ader: Any, faser: Any) -> Any:
+    """Die Faser gibt die Bruchrichtung vor, die Benetzung die Reichweite."""
+    r = g.rechne
+    maske = g.neu("UVMap")
+    maske.uv_map = "Anstrich"
+    x,z,_ = g.neu("SeparateXYZ",maske.outputs[0]).outputs
+    rand = r("MINIMUM",quer,r("SUBTRACT",1,quer))
+    kante = g.rampe(rand,.002,.095,1,0)
+    nagel = 0
+    if name == "laden":
+        f,l = b["fenster"],b["laden"]
+        h = f["hoehe"]-f["bank"]-3*l["luft"]
+        unten = g.rampe(z,-.75*h,-.61*h,1,0)
+        radius = l["eisen"]*1.35
+        x = r("ABSOLUTE",x)
+        for u,v in ladennagel(b,1):
+            d = g.neu("CombineXYZ",r("SUBTRACT",x,u),r("SUBTRACT",z,v),0)
+            norm = g.neu("VectorMath",d.outputs[0])
+            norm.operation = "LENGTH"
+            nagel = r("MAXIMUM",nagel,g.rampe(norm.outputs["Value"],radius,3*radius,1,0))
+    else:
+        unten = g.rampe(z,0,b["vorplatz"]["fass"][1]*.19,1,0)
+    verletzung = r("MAXIMUM",r("MAXIMUM",kante,unten),nagel)
+    # Unter der Laube liegt der zweite Regenschatten. Bei 1:2 Drift
+    # erreicht nur ein Teil des Schlagregens die unteren Flügel.
+    weg = r("SUBTRACT",b["geschoss"],g.z)
+    deckung = r("MULTIPLY",g.rampe(weg,0,.06),g.rampe(weg,1,2*b["laube"]["tiefe"],.73,0))
+    regenmenge = r("MULTIPLY",regen(g,b),r("SUBTRACT",1,deckung))
+    schaden = r("ADD",r("MULTIPLY",regenmenge,.19),r("MULTIPLY",verletzung,.29))
+    riss = r("ADD",ader,r("MULTIPLY",faser,.32))
+    # Kleine Fehlstellen im ungeschützten Feld, breite Ausbrüche an
+    # den Schnittkanten. Keine Aufhellung intakter Lackflächen.
+    return g.rampe(r("ADD",riss,schaden),.939,.989,1,0)
 
 
 def holz(g: Graph, name: str, b: dict) -> None:
@@ -290,10 +328,7 @@ def holz(g: Graph, name: str, b: dict) -> None:
         if name == "frisch":
             grund = (.34,.193,.087)
         if name in ("laden","daube"):
-            splitter = g.wolke(g.skala(ort, (39,21,1)), 1, 4)
-            abschlag = r("ADD",splitter,r("MULTIPLY",faser,.43))
-            absplitterung = r("ADD",abschlag,r("MULTIPLY",riss,.28))
-            lack = g.rampe(absplitterung,.793,.831,1,0)
+            lack = lackrest(g,name,b,quer,laengs,faser)
             anstrich = (.048,.075,.05) if name == "laden" else (.056,.096,.119)
             grund = g.mische(lack,grund,anstrich)
             hell = r("ADD",hell,r("MULTIPLY",lack,.065))
@@ -302,8 +337,12 @@ def holz(g: Graph, name: str, b: dict) -> None:
     grund = g.mische(riss,grund,(.023,.014,.008))
     if name == "holz":
         grund = g.mische(fensterlauf(g,b,oben=True),grund,(.45,.41,.32),"MULTIPLY")
-    spritzer = r("MULTIPLY",regen(g,b),g.rampe(g.wolke(g.ort,22,4),.58,.71))
-    grund = g.mische(spritzer,grund,(.32,.268,.195))
+    # Einzelne Kolonien auf der Westseite statt heller Spritzer auf jedem Holz.
+    west = g.rampe(g.x,0,b["laube"]["tiefe"],1,0)
+    insel = g.rampe(g.wolke(g.ort,2.4,4),.59,.67)
+    flechte = r("MULTIPLY",r("MULTIPLY",west,regen(g,b)),insel)
+    flechte = r("MULTIPLY",flechte,g.rampe(g.wolke(g.ort,31,4),.48,.61))
+    grund = g.mische(flechte,grund,(.154,.163,.084))
     grund = g.mische(boden(g),grund,(.35,.32,.22),"MULTIPLY")
     relief = g.neu("Bump",Height=rille,Strength=.87,Distance=.007,Normal=normal)
     g.fertig(grund,g.rampe(hell,.1,.9,.88,.53),relief.outputs["Normal"],fase=.003)
@@ -367,6 +406,11 @@ def stoff(g: Graph, name: str, b: dict) -> None:
                          g.bild("hof-kies-normal",uv,True))
         n = g.neu("NormalMap",Strength=1.16,Color=relief)
         g.fertig(g.mische(1,farbe,(.76,.695,.51),"MULTIPLY"),.9,n.outputs[0])
+    elif name == "moos":
+        polster = g.wolke(g.ort,53,4)
+        gruen = g.mische(polster,(.022,.031,.004),(.158,.159,.024))
+        relief = g.neu("Bump",Height=polster,Strength=.9,Distance=.006)
+        g.fertig(gruen,.94,relief.outputs[0])
     elif name in ("ziegel","ersatzton"):
         # Die Bewitterung folgt dem Wasser über mehrere Pfannen hinweg.
         # Die Flickstelle ist gebrannter Ton, der Falz bleibt Teil der Pfanne.
@@ -379,7 +423,8 @@ def stoff(g: Graph, name: str, b: dict) -> None:
         grund = g.mische(.59,ton,scan,"MULTIPLY")
         rand = g.rampe(r("ABSOLUTE",g.y),b["breite"]/2,b["breite"]/2+b["ueberstand"],0,.135)
         fleck = r("ADD",g.wolke(g.skala(g.ort,(1.6,3,2)),1,5),rand)
-        bewuchs = g.rampe(r("ADD",fleck,r("MULTIPLY",korn,.23)),.71,.81)
+        nord = g.rampe(g.y,0,b["breite"]/3,0,.105)
+        bewuchs = g.rampe(r("ADD",r("ADD",fleck,nord),r("MULTIPLY",korn,.23)),.78,.86)
         moos = g.mische(korn,(.023,.032,.006),(.149,.135,.021))
         hoehe = r("ADD",r("MULTIPLY",korn,.33),bewuchs)
         n = g.neu("Bump",Height=hoehe,Strength=.79,Distance=.009)
@@ -395,9 +440,22 @@ def stoff(g: Graph, name: str, b: dict) -> None:
         raise ValueError(f"Unbekannter Baustoff {name}")
 
 
+def blattkarte(name: str, bild: str) -> Any:
+    """Spielpflanzen am Rand der Cycles-Wiese. Albedo in sRGB, Deckung linear."""
+    g = Graph(name,{})
+    farbe = g.bild(bild,g.uv)
+    deckung = farbe.node.outputs["Alpha"]
+    haut = g.neu("BsdfPrincipled",**{"Base Color":farbe,"Roughness":.86})
+    licht = g.neu("BsdfTranslucent",Color=farbe)
+    blatt = g.neu("MixShader",.15,haut.outputs[0],licht.outputs[0])
+    frei = g.neu("BsdfTransparent")
+    g.neu("OutputMaterial",Surface=g.neu("MixShader",deckung,frei.outputs[0],blatt.outputs[0]).outputs[0])
+    return g.material
+
+
 def erzeuge(blatt: dict, log: Callable[[str], None]) -> dict:
     karten, stoffe = {}, {}
-    for name in (*HOLZ, *MINERAL, *METALL, "glas", "ziegel", "ersatzton", "efeu", "wiese", "dunkel", "stoff", "borte", "leinen", "horn", "rinde"):
+    for name in (*HOLZ, *MINERAL, *METALL, "glas", "ziegel", "ersatzton", "moos", "efeu", "wiese", "dunkel", "stoff", "borte", "leinen", "horn", "rinde"):
         try:
             g = Graph(name, karten)
             stoff(g, name, blatt)

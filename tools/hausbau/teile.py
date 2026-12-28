@@ -75,6 +75,27 @@ def fenster(n, vernagelt=False, ausgang=False):
         n.box('eisen',(x,y+t*.75,h-r),(steg,t/2,steg))
 
 
+def ladennagel(b, seite):
+    """Nagelmitten in der Ebene des eingehängten Flügels, in m."""
+    l,f = b['laden'],b['fenster']
+    breite = f['breite']/2+l['anker']-2*l['luft']
+    h = f['hoehe']-f['bank']-3*l['luft']
+    return tuple((seite*u*breite,z) for z in (0,-h/2) for u in (.14,.79))
+
+
+def ladenlage(b, seite, bruch):
+    if not bruch:
+        return Lage()
+    # Der obere Beschlag klemmt. Das untere Band ist auch in der Tiefe
+    # vom Stift weggebogen, so dass der Stift nicht im Brett steckt.
+    l = b['laden']
+    w = math.radians(l['abstandLoseGrad'])
+    def abheben(p):
+        x,y,z = p
+        return x,y*math.cos(w)+z*math.sin(w),z*math.cos(w)-y*math.sin(w)
+    return Lage(achsen=tuple(abheben(p) for p in drehe_y(seite*math.radians(l['hang']))))
+
+
 def klappladen(n, seite):
     """Ursprung am oberen Drehstift. Der lose Flügel sackt um den oberen Beschlag ab."""
     l, f = n.b['laden'], n.b['fenster']
@@ -90,14 +111,7 @@ def klappladen(n, seite):
         n.box('rost', (0,(l['achse']+l['anker'])/2,z-band/2-r),
               (2*r,l['achse']+l['anker']+2*r,2*r))
         n.stab('eisen',(0,0,z-band/2-r),(0,0,z+band*.8),r,6)
-    if n.bruch:
-        # Der obere Beschlag klemmt. Das untere Band ist auch in der Tiefe
-        # vom Stift weggebogen, so dass der Stift nicht im Brett steckt.
-        w = math.radians(l['abstandLoseGrad'])
-        def abheben(p):
-            x,y,z = p
-            return x,y*math.cos(w)+z*math.sin(w),z*math.cos(w)-y*math.sin(w)
-        n.lage = Lage(achsen=tuple(abheben(p) for p in drehe_y(seite*math.radians(l['hang']))))
+    n.lage = n.brettlage = ladenlage(n.b,seite,n.bruch)
     rand = 2*r+n.fugen
     w = (b+sp-rand)/l['bretter']
     for i in range(l['bretter']):
@@ -119,8 +133,8 @@ def klappladen(n, seite):
         for j in range(6):
             for links,rechts in ((a,c),(v,u),(c,v),(u,a)):
                 n.flaeche('bandrolle',[links[j-1],links[j],rechts[j],rechts[j-1]])
-        for u in (.14,.79):
-            n.stab('eisen',(seite*u*b,-d/2-e,z),(seite*u*b,-d/2-2*e,z),e*1.35,4)
+    for x,z in ladennagel(n.b,seite):
+        n.stab('eisen',(x,-d/2-e,z),(x,-d/2-2*e,z),e*1.35,4)
     n.lage = Lage()
 
 
@@ -350,6 +364,42 @@ def falzziegel(n, b, l):
     n.flaeche(stoff,[kehle,grat,links])
 
 
+def firstziegel(n, laenge, anfang, ende):
+    """Gewölbte Schale, die Muffe übergreift das schmale Ende des Nachbarn."""
+    d = n.b['dach']
+    r = d['first']
+    # Die Aufstandslinien beiderseits bleiben durchgehend auf der Schalung.
+    # Der Rand der Muffe steht eine halbe Falzhöhe über dem schmalen Ende.
+    def bogen(x,h):
+        return [(x,y*r,z*h) for y,z in ((-1,0),(-.69,.67),(0,1),(.69,.67),(1,0))]
+    links,rechts = bogen(0,r+d['falz']/2),bogen(laenge,r)
+    for i in range(4):
+        n.flaeche('ziegel',[links[i],rechts[i],rechts[i+1],links[i+1]])
+    if anfang:
+        n.flaeche('ziegel',links)
+    else:
+        klein = bogen(0,r)
+        n.flaeche('ziegel',[links[0],links[1],klein[1]])
+        for i in (1,2):
+            n.flaeche('ziegel',[links[i],links[i+1],klein[i+1],klein[i]])
+        n.flaeche('ziegel',[links[3],links[4],klein[3]])
+    if ende:
+        n.flaeche('ziegel',rechts[::-1])
+
+
+def moospolster(n, b, l, variante):
+    """Gedrungene Polster an der Tropfnase. Der Saum folgt der Pfannenoberseite."""
+    h = n.b['dach']['ziegel'][2]
+    def punkt(u,v,z):
+        return b*u,l*v,h*(1-v)+z
+    mitte = punkt(n.rng.uniform(.49,.81),.07,h*n.rng.uniform(.6,1.56))
+    ring = [punkt(n.rng.uniform(.3,.42),.001,0),punkt(.87,.001,0),
+            punkt(.98,.06,0),punkt(.83,.14,0),punkt(.52,n.rng.uniform(.15,.26),0),
+            punkt(.31,.09,0)]
+    for i in range(len(ring)):
+        n.flaeche('moos',[ring[i-1],ring[i],mitte])
+
+
 def wellblechflicken(n, b, l):
     d = n.b['dach']
     t, h = d['blech'], d['falz']
@@ -545,57 +595,87 @@ def vorplatz(n):
 
 
 def scheit(n, variante):
-    """Ebene Spaltflächen zum Setzen, eine auslaufende Waldkante."""
+    """Seitlicher Rindenbogen, gegenüber ein glatter Spalt oder ein zweiter Bogen."""
     r,l = n.b['vorplatz']['scheit']
     h = r*1.5
     k = (math.sqrt(3)*r-n.fugen)/2
-    profil = [(-k,0),(k,0),(k,h*n.rng.uniform(.35,.8)),
-              (k*n.rng.uniform(.34,.82),h),(-k*n.rng.uniform(.68,1),h)]
-    if variante%2:
-        profil = [(-u,v) for u,v in reversed(profil)]
+    # Die waagerechten Spaltflächen bleiben breit genug für die Last darüber.
+    # Das Drehen des Scheits um die Hochachse vertauscht beide Waldkanten.
+    def rand():
+        return k*n.rng.uniform(.44,.72)
+    rund = variante%3 == 0
+    profil = [(-rand(),0),(rand(),0),(k,h*n.rng.uniform(.32,.67)),
+              (rand(),h),(-rand(),h)]
+    if rund:
+        profil.append((-k,h*n.rng.uniform(.31,.7)))
+    spiegel = -1 if variante%2 else 1
+    profil = [(spiegel*x,z) for x,z in profil]
     laenge = l*n.rng.uniform(.87,1.13)
     vorne,hinten = [[(u,y,v) for u,v in profil] for y in (-laenge,0)]
     mark = n.rng.uniform(-r,r)
     uv = [(u+mark,v-r) for u,v in profil]
-    n.flaeche('spaltholz',vorne,uv)
-    n.flaeche('spaltholz',hinten[::-1],uv[::-1])
+    n.flaeche('spaltholz',vorne[::spiegel],uv[::spiegel])
+    n.flaeche('spaltholz',hinten[::-spiegel],uv[::-spiegel])
     for i in range(len(profil)):
-        n.flaeche('rinde' if i in (0,2,3) else 'frisch',
-                  [vorne[i],vorne[i-1],hinten[i-1],hinten[i]])
+        rinde = i in (2,3) or rund and i in (0,5)
+        breite = math.dist(profil[i],profil[i-1])
+        ring = [vorne[i],vorne[i-1],hinten[i-1],hinten[i]]
+        uv = [(mark,0),(mark+breite,0),(mark+breite,laenge),(mark,laenge)]
+        n.flaeche('rinde' if rinde else 'frisch',ring[::spiegel],uv[::spiegel])
 
 
-def efeu(n):
-    """Zwei zusammenhängende Triebe mit wechselständigen, gefalteten Spreiten."""
+def efeu(n, wurzel):
+    """Eine Wurzel, Haftwurzeln an beiden Wänden und wechselständige Blätter."""
     v = n.b['vorplatz']['efeu']
     r,blatt = v['trieb'],v['blatt']
     h = n.b['geschoss']-n.b['laube']['balken']-blatt
-    # Am Sockel vor den Steinen, weiter oben direkt am Kalk.
-    def achse(i,seite):
-        z = i*h/16
+    # Entlang der abgewickelten Ecke, u<0 läuft auf die Giebelwand.
+    # Vor den geöffneten Läden bleibt nur der schmale Streifen ganz links.
+    rand = min(n.b['raster'])-n.b['fenster']['breite']-2*n.b['laden']['anker']
+    frei = rand-2*blatt
+    def punkt(u,anteil):
+        z = anteil*h
         aus = n.b['stein']['tiefe'] if z < 1.5*n.b['stein']['hoehe'] else r
-        return (seite*blatt*(.86+.62*math.sin(max(1,i)*.94)), -aus, z)
-    for seite in (-1,1):
-        for i in range(16):
-            p,q = achse(i,seite),achse(i+1,seite)
-            n.stab('rinde',p,q,r*(1-i/22),4)
-            if i in (5,8,11,14):
-                # Die kurzen Haftwurzeln reichen bis in den rauen Putz.
-                n.stab('rinde',p,(p[0],n.b['putz']['oberputz'],p[2]),r*.38,3)
-            for j in range(4):
-                t = (j+n.rng.uniform(.28,.78))/4
+        return (u-wurzel,-aus,z) if u >= 0 else (-aus-wurzel,-u,z)
+    haupt = [(wurzel,0),(wurzel,.07),(.68*frei,.18),(.51*frei,.26),
+             (.64*frei,.37),(.43*frei,.46),(.48*frei,.61),(.28*frei,.72),
+             (.32*frei,.83),(.25*frei,.92),(.42*frei,1)]
+    triebe = [
+        haupt,
+        [haupt[1],(.95*frei,.13),(1.2*frei,.20),(1.83*frei,.23),(2*frei,.28)],
+        [haupt[2],(.26*frei,.25),(.11*frei,.31),(.18*frei,.46),(.06*frei,.51)],
+        [haupt[4],(.91*frei,.45),(.83*frei,.52),(.97*frei,.64),(.76*frei,.73)],
+        [haupt[6],(0,.64),(-.06*frei,.68),(-.45*frei,.72),(-.91*frei,.84),(-1.63*frei,.92)],
+        [haupt[7],(.7*frei,.81),(.78*frei,.9),(1.24*frei,.91),(1.86*frei,.97)],
+        [haupt[8],(0,.89),(-.09*frei,.92),(-.53*frei,.97)],
+    ]
+    for nr,tr in enumerate(triebe):
+        for i,((u,v),(uu,vv)) in enumerate(zip(tr,tr[1:])):
+            p,q = punkt(u,v),punkt(uu,vv)
+            n.stab('rinde',p,q,r*(1-i/len(tr)*.77)*(.51 if nr else 1),3)
+            if i%2 and v > .2:
+                # Kurze Haftwurzeln laufen in den Putz.
+                x,y,z = p
+                a = n.b['putz']['oberputz']
+                n.stab('rinde',p,(x,a,z) if u >= 0 else (a-wurzel,y,z),r*.32,3)
+            for j in range(7):
+                t = (j+n.rng.uniform(.28,.78))/7
                 x,y,z = [a+(b-a)*t for a,b in zip(p,q)]
                 if z < 2*blatt:
                     continue
                 # Blattgrund sitzt am Trieb. D373, gefaltete Mittelrippe,
                 # seitliche Lappen und eine durch das Eigengewicht geneigte Spitze.
-                l = blatt*n.rng.uniform(.76,1.36)
+                l = blatt*n.rng.uniform(.82,1.48)
                 w = (-1)**j*n.rng.uniform(.18,1.27)
                 c,s = math.cos(w), math.sin(w)
-                def punkt(u,v,aus):
-                    return x+l*(u*c+v*s),y-l*aus,z+l*(u*s-v*c)
-                spitze = punkt(0,.92,.44)
+                def blattpunkt(dx,dz,aus):
+                    a,b = l*(dx*c+dz*s),l*aus
+                    return (*((x-b,y-a) if uu < 0 else (x+a,y-b)),z+l*(dx*s-dz*c))
+                spitze = blattpunkt(0,.92,.44)
                 for k in (-1,1):
-                    a,b,d = punkt(k*.38,.1,.32),punkt(k*.27,.33,.41),punkt(k*.43,.56,.52)
+                    a = blattpunkt(k*.38,.1,.32)
+                    b = blattpunkt(k*.27,.33,.41)
+                    d = blattpunkt(k*.43,.56,.52)
                     n.flaeche('efeu',[(x,y,z),a,b])
                     n.flaeche('efeu',[(x,y,z),b,spitze])
                     n.flaeche('efeu',[b,d,spitze])

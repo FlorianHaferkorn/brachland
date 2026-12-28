@@ -3,7 +3,7 @@ last-reviewed: 2026-12-28
 shelf-life-days: 90
 owns: *.json
 ---
-# Hausblätter für den Blender-Baukasten
+# Hausblätter für Blender und das Spiel
 
 | Haus | Blatt |
 |---|---|
@@ -27,3 +27,10 @@ entlang der Westwand. Die Stapel geben Scheite je Lage und Lagenzahl an. Der Tü
 zwischen Trittstein und nächstem Fensterladen. Die Wurzelpositionen liegen an der Südwand.
 Das Blattmaß von 0,07 m folgt [dem Maßstab](../massstab.json) für Efeu. Die übrigen Werte sind
 Setzungen nach den Zielbildern. `kameras.detail` gilt bei `--zwei-meter` anstelle von `kameras.nah`.
+
+D1721 · `spiel.name` ist der eindeutige Dateistamm. `region` und `gebaeude` wählen den
+Grundriss in der Regionsdatei, `ort` den bestehenden Innenraum und die Eingangsseite.
+`fundamentM` reicht unter die Aufstandsfläche, `auslaufM` gibt die Breite der Böschung an.
+`stufenM` nennt jeweils Anfang und Ende der beiden Überblendungen ab Hausmitte in m.
+`saum` enthält Stückzahlen sowie Abstand und Breite des Pflanzstreifens in m.
+[Einbau und Prüfung](../../tools/hausbau/_INDEX.md) verwenden dasselbe Blatt.

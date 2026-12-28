@@ -3,6 +3,7 @@ from collections import Counter
 from copy import deepcopy
 import json
 import math
+import random
 import sys
 import unittest
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1] / 'tools/hausbau'))
 import haus
 import pruefung
+import teile
 from netz import Lage, kreuz, minus, plus
 
 
@@ -56,6 +58,22 @@ class Hausprobe(unittest.TestCase):
         self.assertEqual((len(oben),len(unten)),(24,24))
         self.assertLess(max(y for ring in unten for _,y,_ in ring),-stift)
         self.assertGreater(min(math.hypot(x,y) for ring in oben for x,y,_ in ring),stift)
+
+    def test_anstrich_am_nagel(self):
+        # Die Rückprojektion auf die Lackmaske muss die vier Nagelköpfe
+        # auch nach der kombinierten Drehung des losen Ladens treffen.
+        l = self.blatt['laden']
+        for i,_,seite in self.bau.laeden:
+            n = self.bau.teile[i].netz
+            naegel = []
+            for stoff,ring,_ in n.flaechen:
+                if stoff != 'eisen' or len(ring) != 4:
+                    continue
+                lokal = [n.brettlage.lokal(p) for p in ring]
+                if all(abs(y+l['dicke']/2+2*l['eisen']) < 1e-8 for _,y,_ in lokal):
+                    naegel.append(tuple(sum(p[k] for p in lokal)/4 for k in (0,2)))
+            for punkt in teile.ladennagel(self.blatt,seite):
+                self.assertLess(min(math.dist(punkt,p) for p in naegel),1e-8)
 
     def test_lastpfad_und_toleranz(self):
         for i,j in self.bau.last:
@@ -131,9 +149,23 @@ class Hausprobe(unittest.TestCase):
         self.assertLess(min(schneide),v['klotz'][1])
         self.assertGreater(max(schneide),v['klotz'][1])
 
+    def test_pflanzsaum(self):
+        saum = self.blatt['spiel']['saum']
+        tuer = self.blatt['tuer']
+        zufall = random.Random(self.blatt['saat'])
+        for art,radius in [('gras',.10),('farn',math.hypot(.442,.491)*.89)]:
+            stellen = haus.saumstellen(self.bau,saum[art],zufall,radius)
+            self.assertEqual(len(stellen),saum[art])
+            for x,y in stellen:
+                self.assertGreaterEqual(abs(x-tuer['x']),tuer['breite'])
+                self.assertGreaterEqual(-y-self.blatt['breite']/2,radius)
+
     def test_scheite_und_kippkante(self):
         scheite = [t for t in self.bau.teile if t.art == 'Scheit']
         self.assertGreater(len(scheite),len({t.netz for t in scheite}))
+        self.assertEqual({len(t.netz.flaechen[0][1]) for t in scheite},{5,6})
+        for t in scheite:
+            self.assertTrue({'rinde','frisch','spaltholz'} <= {s for s,_,_ in t.netz.flaechen})
         # Die obere Spaltfläche bleibt teilweise überdeckt, aber der
         # Schwerpunkt liegt außerhalb. Ein reiner Kontakt-Test wäre grün.
         oben = scheite[-1]
@@ -163,6 +195,9 @@ class Hausprobe(unittest.TestCase):
                 self.assertEqual(teile[t.traeger[0]].art,'Laubenfeld')
 
     def test_ziegel_und_wurzeln(self):
+        self.assertEqual(self.bau.anzahl['Efeu'],1)
+        polster = Counter()
+        laengen = set()
         for t in self.bau.teile:
             if t.art == 'Falzziegel':
                 self.assertEqual({s for s,_,_ in t.netz.flaechen},
@@ -170,10 +205,28 @@ class Hausprobe(unittest.TestCase):
                 punkte = [p for _,ring,_ in t.netz.flaechen for p in ring]
                 self.assertEqual(min(p[2] for p in punkte),0)
                 self.assertGreater(max(p[2] for p in punkte),self.blatt['dach']['ziegel'][2])
+                laengen.add(max(p[1] for p in punkte))
+            if t.art == 'Moospolster':
+                pfanne = self.bau.teile[t.traeger[0]]
+                self.assertEqual(pfanne.art,'Falzziegel')
+                self.assertNotEqual(pfanne.fassung,'geflickt')
+                polster[t.lage.ort[1]>0] += 1
+            if t.art == 'Firstziegel':
+                self.assertEqual([self.bau.teile[i].art for i in t.traeger],['Schalung']*2)
             if t.art == 'Efeu':
                 basis = [t.lage.punkt(p) for s,ring,_ in t.netz.flaechen if s == 'rinde' for p in ring]
                 self.assertAlmostEqual(min(p[2] for p in basis),0)
-                self.assertGreater(max(p[1] for p in basis),-self.blatt['breite']/2)
+                self.assertGreater(max(p[1] for p in basis),-self.blatt['breite']/2+.5)
+        self.assertGreater(polster[False],0)
+        self.assertEqual(polster[True],3*polster[False])
+        self.assertGreater(len(laengen),4)
+        first = [t for t in self.bau.teile if t.art == 'Firstziegel']
+        self.assertGreater(len(first),1)
+        x = -self.blatt['ueberstand']
+        for t in first:
+            self.assertAlmostEqual(t.lage.ort[0],x)
+            x += max(p[0] for _,ring,_ in t.netz.flaechen for p in ring)
+        self.assertAlmostEqual(x,self.blatt['laenge']+self.blatt['ueberstand'])
 
     def test_kamera(self):
         blatt = deepcopy(self.blatt)

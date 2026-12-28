@@ -1,5 +1,11 @@
 {
   "quelle": "D1720, Flo: Länge, Breite, Geschosse, Dachneigung, Überstand, Mauerstärke, Mindesttiefe, Kontaktgrenze, Bildformat und Budgets. Alle weiteren Maße und Kameras sind Setzungen nach den beiden Zielbildern. Längen in m, Winkel in Grad, Brennweite in mm.",
+  "spiel": {
+    "name": "foersterhaus", "region": "oental", "gebaeude": 1683, "ort": "dorf-foerster",
+    "fundamentM": 4, "auslaufM": 6, "stufenM": [28, 42, 100, 140],
+    "saum": {"gras": 26, "farn": 6, "breiteM": 0.64, "abstandM": 0.16},
+    "quelle": "D1721, Flo, Zuordnung und Stufenzahl. Setzungen in m für Fundamentschürze, Böschung, Übergangsbänder ab Hausmitte und Pflanzsaum. Stückzahlen nach Zielbild. Vorderseite zum Ort."
+  },
   "saat": 1720,
   "laenge": 16.8, "breite": 8.8, "geschosse": 2, "geschoss": 2.88, "traufe": 5.52,
   "neigung": 22, "ueberstand": 1.2, "mauer": 0.45,
@@ -16,7 +22,7 @@
   "rinne": {"radius": 0.082, "rohr": 0.059, "wandabstand": 0.22, "gefaelle": 0.003, "abstand": 0.86, "schelle": 0.032, "x": -0.26, "knie": 0.46},
   "vorplatz": {
     "bankachse": 5.2, "bank": [2.05, 0.42, 0.48], "lehne": 0.83, "decke": 0.52, "wolle": 0.008, "fransen": 0.065, "klotz": [0.28, 0.72], "axt": [0.51, 0.16], "spalt": 0.20, "fassstand": 0.62, "scheit": [0.082, 0.44],
-    "stapelachse": 7.3, "stapel": [13, 11], "tuerstapel": [6, 12], "efeu": {"blatt": 0.07, "trieb": 0.017, "wurzeln": [0.35, 3.61]}, "fass": [0.32, 0.92]},
+    "stapelachse": 7.3, "stapel": [13, 11], "tuerstapel": [6, 12], "efeu": {"blatt": 0.07, "trieb": 0.017, "wurzeln": [0.35]}, "fass": [0.32, 0.92]},
   "fassungen": {
     "Fenster": ["heil","kaputt","heil","heil","geflickt"],
     "Klappladen": ["heil","geflickt","heil","kaputt","heil","heil","heil","geflickt"],

@@ -91,12 +91,15 @@ def holzstapel(a, lage, mitte, raster):
     zufall = random.Random(f"{a.b['saat']}/Scheite/{mitte}")
     vor = [None]*zahl
     for j in range(reihen):
+        # Versatz in der ganzen Lage, damit keine benachbarten Rinden
+        # ineinanderlaufen. Höchstens 6,4 % Rastermaß zwischen zwei Lagen.
+        versatz = zufall.uniform(-.032,.032)
         for i in range(zahl):
             # In den obersten Lagen einzelne Randstücke weglassen.
             if j >= reihen-2 and i in (0,zahl-1) and (vor[i] is None or zufall.random() < .6):
                 vor[i] = None
                 continue
-            x = mitte + (i-(zahl-1)/2+(-1)**j*.05)*math.sqrt(3)*r
+            x = mitte + (i-(zahl-1)/2+versatz)*math.sqrt(3)*r
             y = -a.b['stein']['tiefe']-r*zufall.random()
             ort = lage.punkt((x,y,j*1.5*r))
             vor[i] = a.setze('Scheit',ort,vor[i],teile.scheit,zufall.randrange(12),achsen=lage.achsen)
@@ -148,6 +151,12 @@ def rumpf(a):
                  (l,b['laube']['tiefe'],b['laube']['diele']))
         a.quader('Brüstung',(l/2,-w-b['laube']['tiefe'],g+b['laube']['bruestung']/2),block,
                  'brett',(l,b['laube']['holm'],b['laube']['bruestung']))
+        # Die Giebellaube und ihr Fenster bleiben auch nachts beim Wechsel stehen.
+        laube = b['laube']
+        oeffnung(a,west,laube['zugang'][1],g+f['oben'],block,dicke=d)
+        a.quader('Laubenband',(-laube['tiefe']/2,0,g),block,'brett',(laube['tiefe'],2*w,laube['diele']))
+        a.quader('Brüstung',(-laube['tiefe'],0,g+laube['bruestung']/2),block,
+                 'brett',(laube['holm'],2*w,laube['bruestung']))
         return [block]
     # Blocklagen laufen wechselweise durch die Ecke. Auf Fensterhöhe nur die Pfeiler.
     anzahl = holz['lagen']
@@ -193,7 +202,7 @@ def rumpf(a):
             raise ValueError('Holzstapel passt nicht zwischen Haustritt und Laden')
         holzstapel(a,sued,(links+rechts)/2,v['tuerstapel'])
         for x in v['efeu']['wurzeln']:
-            setze('Efeu',sued.punkt((x,0,0)),None,teile.efeu)
+            setze('Efeu',sued.punkt((x,0,0)),None,teile.efeu,x)
     for i in (0,1):
         lage = seiten[i]
         laenge = laengen[i]
@@ -242,6 +251,40 @@ def rumpf(a):
                     a.quader('Querholm',lage.punkt((u,-(tiefe+d)/2,g+lbc['diele']+h*anteil-holm/2)),
                              (idx,pfosten),'brett',(holm,tiefe-d-2*p,holm),lage.achsen)
     return oben
+
+
+def pfannen(a, i, flaeche, last, durchlass, nx, ny, dx, dy, ix, iy, bx, by):
+    """Gemeinsame Fugen je Reihe und Seitenfalz. Blech- und Randanschlüsse bleiben fest."""
+    d = a.b['dach']
+    z = d['sparren']+d['schalung']
+    zufall = random.Random(f"{a.b['saat']}/Pfannen/{i}")
+    # Setzungen: um höchstens eine halbe Falzbreite versetzen, im Raster
+    # von 1 mm. An den Rändern liegen zugeschnittene Pfannen.
+    toleranz = int(d['falz']*500)
+    def versatz():
+        return zufall.randint(-toleranz,toleranz)/1000
+    reihen = [j*dy+(0 if j in (0,iy,iy+by,ny) else versatz()) for j in range(ny+1)]
+    kandidaten = []
+    for j in range(ny):
+        x = versatz()
+        spalten = [k*dx+(0 if k in (0,ix,ix+bx,nx) else x) for k in range(nx+1)]
+        for k in range(nx):
+            if i < 0 and ix <= k < ix+bx and iy <= j < iy+by:
+                continue
+            for x0,x1,y0,y1 in teile.aussparen(spalten[k],spalten[k+1],reihen[j],reihen[j+1],durchlass):
+                ort = flaeche.punkt((x0,y0,z))
+                masse = round(x1-x0,8),round(y1-y0,8)
+                idx = a.setze('Falzziegel',ort,last,teile.falzziegel,*masse,achsen=flaeche.achsen)
+                if j and masse[0] > dx*.9 and masse[1] > dy*.9 and a.teile[idx].fassung != 'geflickt':
+                    # Nachbarpfannen trocknen ähnlich langsam. Eine feuchte
+                    # Zone überspannt mehrere Fugen, bevorzugt unten am Dach.
+                    feuchte = math.sin(k*.46+j*.77)+.65*math.cos(j*2.9+k*.14)+1-j/ny
+                    kandidaten.append((feuchte+zufall.random(),idx,masse))
+    # Die absonnige Nordseite trägt dreimal so viele größere Polster (Setzung).
+    zahl = round(nx*ny*(.09 if i > 0 else .03))
+    for _,idx,masse in sorted(kandidaten,reverse=True)[:zahl]:
+        a.setze('Moospolster',a.teile[idx].lage.ort,idx,teile.moospolster,
+                *masse,zufall.randrange(8),achsen=flaeche.achsen)
 
 
 def dach(a, oben):
@@ -298,6 +341,7 @@ def dach(a, oben):
                 n.flaeche('holz',[(x,-w,z),(x,w,z),(x,0,first+s+t)])
         setze('Giebel',(0,0,0),oben[0],giebel)
 
+    schalung = []
     for i in (-1,1):
         u, y, normal = mal(X,-i), (0,-i*c,sn), (0,i*sn,c)
         ort = (-v if i < 0 else l+v, i*(w+v), first-(w+v)*steigung)
@@ -325,6 +369,7 @@ def dach(a, oben):
             sparren = [oben[0]]
         last = setze('Schalung',ort,tuple(sparren),teile.schalung,breite,lauf,durchlass,
                      achsen=flaeche.achsen)
+        schalung.append(last)
         if a.stufe == 2:
             continue
         for x in (0,breite):
@@ -340,13 +385,7 @@ def dach(a, oben):
             setze('Wellblechflicken',flaeche.punkt((ix*dx,iy*dy,s+t)),last,
                   teile.wellblechflicken,bx*dx,by*dy,achsen=flaeche.achsen)
         if not a.stufe:
-            for j in range(ny):
-                for k in range(nx):
-                    if i < 0 and ix <= k < ix+bx and iy <= j < iy+by:
-                        continue
-                    for x0,x1,y0,y1 in teile.aussparen(k*dx,(k+1)*dx,j*dy,(j+1)*dy,durchlass):
-                        setze('Falzziegel',flaeche.punkt((x0,y0,s+t)),last,
-                              teile.falzziegel,round(x1-x0,8),round(y1-y0,8),achsen=flaeche.achsen)
+            pfannen(a,i,flaeche,last,durchlass,nx,ny,dx,dy,ix,iy,bx,by)
         else:
             for j in range(ny):
                 a.quader('Deckreihe',flaeche.punkt((breite/2,(j+.5)*dy,s+t+d['falz']/2)),
@@ -355,7 +394,18 @@ def dach(a, oben):
         tropfe = flaeche.punkt((0,0,s+t))
         setze('Rinne',plus(tropfe,(0,i*r,0)),last,teile.rinne,breite,
               v+(s+t)*sn+r,tropfe[2],i < 0,achsen=(u,mal(Y,-i),Z))
-    a.quader('First',(l/2,0,first+(s+t)*c),last,'ziegel',(breite,d['first']*2,d['first']))
+    r = d['first']
+    auf = first+(s+t)/c-r*steigung
+    if r <= (s+t)*sn:
+        raise ValueError('Firstziegel erreicht die Schalung nicht')
+    if a.stufe < 2:
+        zahl = round(breite/d['ziegel'][1]) if not a.stufe else 1
+        for j in range(zahl):
+            teil = setze('Firstziegel',(-v+j*breite/zahl,0,auf),tuple(schalung),
+                         teile.firstziegel,breite/zahl,j == 0,j == zahl-1)
+            a.last.append((teil,tuple(schalung)))
+    else:
+        a.quader('First',(l/2,0,auf+r/2),last,'ziegel',(breite,r*2,r))
     setze('Kamin',(kx,ky,0),None,teile.kamin,bk,first-abs(ky)*steigung+kh)
 
 

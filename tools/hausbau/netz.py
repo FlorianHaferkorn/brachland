@@ -46,6 +46,11 @@ class Lage:
         x, y, z = p
         return tuple(v + x*i + y*j + z*k for v, i, j, k in zip(self.ort, a, b, c))
 
+    def lokal(self, p):
+        """Orthogonale Achsen, daher genügt die transponierte Drehung."""
+        d = minus(p,self.ort)
+        return tuple(sum(u*v for u,v in zip(d,achse)) for achse in self.achsen)
+
 
 class Netz:
     def __init__(self, blatt: dict, stufe: int, fassung: str, saat: str):
@@ -58,6 +63,7 @@ class Netz:
         self.fugen = blatt['holz']['fuge']
         self.flaechen = []
         self.lage = Lage()
+        self.brettlage = Lage()
 
     @property
     def dreiecke(self):

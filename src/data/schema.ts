@@ -286,6 +286,28 @@ export const MassReferenz = z.object({
 export const Massstab = z.object({ referenzen: z.array(MassReferenz).min(1) });
 export type MassReferenz = z.infer<typeof MassReferenz>;
 
+/** D1721. Spielanteil des Hausblatts. Zuschnitt und Auflager prüft zusätzlich hausbau/pruefung.py. */
+const hausMeter = z.number().positive().finite();
+export const Hausblatt = z.object({
+  quelle: z.string().min(3), saat: z.number().int(), laenge: hausMeter, breite: hausMeter,
+  geschoss: hausMeter, traufe: hausMeter, ueberstand: hausMeter, neigung: hausMeter.lt(90),
+  raster: z.array(hausMeter).nonempty(),
+  tuer: z.object({ x: hausMeter, breite: hausMeter, tritt: hausMeter, schwelle: hausMeter }),
+  fenster: z.object({ breite: hausMeter, hoehe: hausMeter, oben: hausMeter, bruestung: hausMeter }),
+  laube: z.object({ tiefe: hausMeter, balken: hausMeter }),
+  vorplatz: z.object({ efeu: z.object({ wurzeln: z.array(hausMeter).nonempty(), trieb: hausMeter }) }),
+  spiel: z.object({
+    name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), region: z.string().min(1),
+    gebaeude: z.number().int().nonnegative(), ort: z.string().min(1), quelle: z.string().min(3),
+    fundamentM: hausMeter, auslaufM: hausMeter,
+    stufenM: z.tuple([hausMeter, hausMeter, hausMeter, hausMeter])
+      .refine(a => a.every((t,i) => !i || t > a[i-1]), 'Übergänge müssen aufsteigen'),
+    saum: z.object({ gras: z.number().int().nonnegative(), farn: z.number().int().nonnegative(),
+      breiteM: hausMeter, abstandM: hausMeter }).strict(),
+  }).strict(),
+}).refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
+export type Hausblatt = z.infer<typeof Hausblatt>;
+
 /**
  * D360: Hof-Baukasten für den Inntaler Einfirsthof (`content/hofbaukasten.json`, gelesen von
  * `tools/hofbaukasten.py`). Jede Zahl trägt ihre Quelle; was die Bauwelt-Notiz nicht nennt, ist

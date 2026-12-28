@@ -1,8 +1,9 @@
-"""D1720 · blender --background --factory-startup --python tools/hausbau/haus.py -- <ordner> [blatt.json] [--zwei-meter]"""
+"""D1720/D1721 · blender --background --factory-startup --python tools/hausbau/haus.py -- <ordner> [blatt.json] [--zwei-meter | --spiel <ordner>]"""
 from __future__ import annotations
 
 import json
 import math
+import random
 import sys
 import time
 import traceback
@@ -157,7 +158,7 @@ def netzdaten(bpy, name, n, stoffe):
     """Geteilte Punkte, eigene Schleifen-UV je Brettseite. Keine Modifikatoren im Budget."""
     mesh = bpy.data.meshes.new(name)
     punkte, flaechen, uv, ids, slots = {}, [], [], [], {}
-    brett = []
+    brett,anstrich = [],[]
     for stoff,ring,koordinaten in n.flaechen:
         if stoff not in slots:
             slots[stoff] = len(slots)
@@ -172,9 +173,14 @@ def netzdaten(bpy, name, n, stoffe):
         nummer = len(ids)%97
         for u,v in koordinaten:
             brett.extend((nummer+.001+.998*(u-start)/max(breite,1e-8),v))
+        # Meter im Brettverband, auch am abgesackten Flügel. Der Lack
+        # bleibt beim Drehen am Brett und genau um den Nagelkopf herum.
+        for p in ring:
+            x,_,z = n.brettlage.lokal(p)
+            anstrich.extend((x,z))
     mesh.from_pydata(list(punkte),[],flaechen)
     mesh.polygons.foreach_set('material_index',ids)
-    for bezeichnung,daten in [('UVMap',uv),('Brett',brett)]:
+    for bezeichnung,daten in [('UVMap',uv),('Brett',brett),('Anstrich',anstrich)]:
         karte = mesh.uv_layers.new(name=bezeichnung)
         if hasattr(karte,'uv'):
             karte.uv.foreach_set('vector',daten)
@@ -234,6 +240,79 @@ def tafel(bpy, haus, objekt):
     welt.links.new(mix.outputs[2],hintergrund.inputs['Color'])
 
 
+def saumstellen(haus, anzahl, zufall, radius):
+    """Wie im Spiel den Eingang und den Platz der festen Anbauten aussparen."""
+    from spiel import hindernisse
+    b = haus.b
+    saum = b['spiel']['saum']
+    rand = max(radius,saum['abstandM'])
+    gesperrt = hindernisse(haus)
+    stellen = []
+    for _ in range(anzahl*32):
+        x = zufall.random()*b['laenge']
+        y = b['breite']/2+saum['abstandM']+saum['breiteM']*zufall.random()
+        if y-b['breite']/2 < rand or abs(x-b['tuer']['x']) < b['tuer']['breite']:
+            continue
+        if any(t['x0']-rand < x < t['x1']+rand and y < t['z1']+rand for t in gesperrt):
+            continue
+        if any(math.dist((x,-y),p) < radius for p in stellen):
+            continue
+        stellen.append((x,-y))
+        if len(stellen) == anzahl:
+            break
+    return stellen
+
+
+def wiesensaum(bpy, haus, objekt, material, log):
+    """Nur Cycles-Umgebung. Die Spielpflanzen bleiben außerhalb des Hausnetzes."""
+    import stoffe
+    b = haus.b
+    if 'spiel' not in b:
+        return []
+    saum = b['spiel']['saum']
+    zufall = random.Random(f"{b['saat']}/Wiesensaum")
+    wiese = []
+    # D272, UV ab der Wurzel, zwei gekreuzte Karten in den Atlasmaßen (m).
+    daten = json.loads((stoffe.ORDNER/'gras-horste.json').read_text(encoding='utf8'))
+    atlas = [k for k in daten['kacheln'] if k['art'] == 'gruen']
+    material['gras'] = stoffe.blattkarte('Grashorste','gras-horste')
+    gras = Netz(b,0,'heil','Gras')
+    for x,y in saumstellen(haus,saum['gras'],zufall,.10):
+        k = zufall.choice(atlas)
+        u,v,w,h = k['rect']
+        l = k['groesse']
+        winkel = zufall.random()*math.tau
+        for a in (winkel,winkel+math.pi/2):
+            dx,dy = math.cos(a)*l/2,math.sin(a)*l/2
+            gras.flaeche('gras',[(x-dx,y-dy,-.01),(x+dx,y+dy,-.01),
+                       (x+dx,y+dy,l-.01),(x-dx,y-dy,l-.01)],[(u,v),(u+w,v),(u+w,v+h),(u,v+h)])
+    if gras.flaechen:
+        wiese.append(objekt('Grassoden',gras))
+    # D229, die 2 cm Wurzeleinstand stecken bereits im Scan.
+    # Halbe Diagonale aus den GLB-Grenzen von farn_scan_a, bei höchstens
+    # 89 % Größe. Damit schneiden die Wedel bei keiner Drehung ins Haus.
+    stellen = saumstellen(haus,saum['farn'],zufall,math.hypot(.442,.491)*.89)
+    if stellen:
+        datei = stoffe.ORDNER.parent/'props/farn_scan_a.glb'
+        if not datei.is_file():
+            log('Farnscan fehlt, Cycles-Wiese nur mit Gras')
+            return wiese
+        bpy.ops.import_scene.gltf(filepath=str(datei))
+        farn = next(o for o in bpy.context.selected_objects if o.type == 'MESH')
+        farn.data.materials.clear()
+        farn.data.materials.append(stoffe.blattkarte('Farn','hof-farn-farbe'))
+        for i,(x,y) in enumerate(stellen):
+            o = farn if not i else farn.copy()
+            if i:
+                bpy.context.scene.collection.objects.link(o)
+            o.location = (x,y,0)
+            o.rotation_euler.z = zufall.random()*math.tau
+            o.scale = (zufall.uniform(.65,.89),)*3
+            wiese.append(o)
+    log(f"Cycles-Wiese mit {len(stellen)} Farnen und {len(gras.flaechen)//2} Grashorsten")
+    return wiese
+
+
 def bilder(haus, ordner, log):
     import bpy
     from mathutils import Vector, Matrix
@@ -260,6 +339,7 @@ def bilder(haus, ordner, log):
     r = 5*b['laenge']
     wiese.flaeche('wiese',[(-r,-r,0),(r,-r,0),(r,r,0),(-r,r,0)])
     modell = [objekt('Wiese',wiese)]
+    modell.extend(wiesensaum(bpy,haus,objekt,material,log))
     for teil in haus.teile:
         o = objekt(teil.art,teil.netz)
         o.matrix_world = Matrix.Translation(teil.lage.ort) @ Matrix(teil.lage.achsen).transposed().to_4x4()
@@ -303,6 +383,13 @@ def kamerawahl(blatt: dict, detail: bool) -> None:
 
 def start():
     args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    ziel = None
+    if '--spiel' in args:
+        i = args.index('--spiel')
+        if i != len(args)-2 or '--zwei-meter' in args:
+            raise SystemExit(__doc__)
+        ziel = Path(args[i+1]).resolve()
+        args = args[:i]
     detail = bool(args and args[-1] == '--zwei-meter')
     if detail:
         args = args[:-1]
@@ -322,7 +409,11 @@ def start():
             kamerawahl(blatt,detail)
             haus,info = plan(blatt,log)
             info['nahkamera'] = blatt['kameras']['nah']
-            bilder(haus,ordner,log)
+            if ziel is None:
+                bilder(haus,ordner,log)
+            else:
+                from spiel import schreibe
+                info['spiel'] = schreibe(haus,ziel,log)
             info['laufzeit_s'] = round(time.monotonic()-beginn,3)
             info['saat'] = haus.b['saat']
             # macOS meldet ru_maxrss in Bytes, inkl. Blender vor Skriptbeginn.

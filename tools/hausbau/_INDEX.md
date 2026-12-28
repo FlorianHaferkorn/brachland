@@ -3,11 +3,12 @@ last-reviewed: 2026-12-28
 shelf-life-days: 90
 owns: *.py
 ---
-# D1720 · Musterhaus in Blender
+# D1720/D1721 · Musterhaus in Blender und im Spiel
 
 | Aufgabe | Einstieg |
 |---|---|
 | Vier PNG, Laufprotokoll und Netzstatistik erzeugen | `haus.py` |
+| Drei Spielstufen, Masken und Hüllen ausgeben | `spiel.py`, [Exportprobe](../../tests/hausspiel.test.py) und [Einbauprobe](../../tests/hausblatt.test.ts) |
 | Stecken, Wandachsen und Auflager ändern | `bau.py` |
 | Wiederholteile und Beschläge bearbeiten | `teile.py` |
 | Tragende Wand, Öffnungen und beide Putzlagen bearbeiten | `wand.py` |
@@ -30,6 +31,54 @@ Die Prüfung gilt für die Außenansicht. Sie prüft Kontakt von Baugruppen und 
 keine Festigkeit oder Tragreserven. Die Rohöffnungen dürfen ihre eigenen Ausbauteile enthalten.
 Der Schwenkraum umfasst eine halbe Drehung nach außen. Ein abgesackter Laden muss dazu wieder eingehängt werden.
 Große Holzkanten sind geometrisch gebrochen, kleine Kanten rundet Cycles in der Beleuchtung.
+
+## Einbau aus dem Hausblatt am 28.12.2026
+
+```sh
+python3 -B tests/hausspiel.test.py
+node --import tsx tests/hausblatt.test.ts
+blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau --spiel public/hausbau
+```
+
+Der letzte Aufruf prüft die Auflager und schreibt drei GLB. Die Größen und Netzstatistiken stehen in
+`info.json` unter `spiel` und in `log.txt` im ersten Ordner. Ohne `--spiel` bleibt es beim Bildlauf.
+Für einen weiteren Bau desselben Typs ein Blatt in `content/hausblaetter/` eintragen und dessen Pfad zwischen
+Laufordner und `--spiel` übergeben. Der Dateistamm kommt aus `spiel.name`. Das Spiel lädt je Region
+die zugehörigen Blätter. Nur drei passende Stufen mit allen Werkstoffen ersetzen einen Bestand.
+
+Die Lage folgt der langen Grundrissachse, mit der Eingangswand zum Ort. Die Schürze schließt unter
+dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und festes Zubehör bleiben
+in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
+Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
+Für den Bildvergleich im Œntal dient `?musterhaus=1&absetzen=406.65,-808.67,54.77&zeit=0.45`.
+Mit `musterhaus=0` bleibt an derselben Stelle der Bestand.
+
+Die Setzungen zur Alterung folgen Flos Zielbildern. Schlagregen trifft mit 1 m Versatz je 2 m Fallhöhe
+von der Wetterseite auf die Fassade. Lack löst sich längs der Faser an Kanten, unten und an Befestigungen.
+Pfannenreihen weichen um bis zu eine halbe Falzbreite (9 mm) ab. Die Nordfläche hat dreimal so viele
+Moospolster wie die Südfläche. Firstziegel stützen sich auf beiden Dachhälften ab. Die Scheite haben
+gespaltene Auflagen und einen Rindenbogen. Der Wuchs geht von einem Stock um die Ecke. Cycles nutzt
+D272-Graskarten, das Spiel bewegliche Horste und D359-Efeu. Beide nutzen den D229-Farn. Die einzelnen
+Pflanzenplätze sind je Verfahren reproduzierbar, in beiden Verfahren unterschiedlich.
+
+Der D298-Atlas bleibt über alle Häuser gleich. Die Grundfarbe liegt in sRGB vor, OpenGL-Normale und
+Verdeckung, Rauheit und Metallanteil in linearen Daten. Eckfarben tragen Werkstoff, Schlagregen,
+Zuschnitt oder Fensterlicht und Längsposition. Ein R8-Atlas je Haus hält die Fensterbankspuren.
+Die Scheiben nähern die Durchsicht ohne Brechung an. D1666 verwendet Dach und Fenster aus der
+mittleren Stufe für Regen und Traufkanten. Das Fallrohr endet über dem Fass. Eine Volumenbilanz
+für Rinne und Fass ist darin nicht enthalten.
+
+| GLB aus der Exportprobe mit Saat 1720 | Byte | Dreiecke | Aufrufe je Farbpass |
+|---|---:|---:|---:|
+| nah | 2.340.220 | 57.066 | 3 |
+| mittel | 269.872 | 5.982 | 2 |
+| fern | 17.808 | 326 | 1 |
+
+In Summe 2.627.900 Byte. Die drei gemeinsamen Karten belegen 3.183.734 Byte, als RGBA8 mit allen
+Mipstufen rechnerisch 67.108.860 Byte. Dazu kommen 32.768 Byte je Haus. Der separate Pflanzenbestand
+nutzt die Weltkarten. Triebe, Blätter und Grashorste brauchen nah drei weitere Aufrufe, der Farn
+eine Variante im bestehenden Weltpuffer. Die Tabelle zählt GLB-Primitiven ohne Schatten und Bewuchs.
+Die Übergänge zeichnen zwei Stufen mit komplementären Pixelmasken.
 
 ## Runde 3 am 28.12.2026
 

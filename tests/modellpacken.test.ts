@@ -33,7 +33,8 @@ async function zahlen(glb: Uint8Array): Promise<[string, number[]][]> {
     for (const [n, l] of Object.entries(geo.morphAttributes)) l!.forEach((a, i) => lies(`${o.name}:${n}${i}`, a));
   });
   for (const c of g.animations) for (const s of c.tracks) werte.push([`${c.name}:${s.name}`, [...s.times, ...s.values]]);
-  return werte;
+  // Der Lader hängt Attribute in der Reihenfolge ein, in der sie fertig werden. Verglichen wird nach Namen, Werte unverändert.
+  return werte.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
 }
 
 test('Alle Modelle des Spiels: gepackt kleiner, für den Lader dieselben Zahlen', async () => {

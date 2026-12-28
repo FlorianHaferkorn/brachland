@@ -276,6 +276,7 @@ function erdpfadeAnKachelraendern(feld: HoehenFeld, wege: Bandsatz['wege']): Map
 export function zerlegeBaender(
   welt: Weltdaten, feld: HoehenFeld, strassen?: ReadonlyMap<number, Strassenkulisse['wege'][number]>,
   bewohnteOrte?: readonly (readonly [number, number])[], moor = false, talwege = false,
+  hausmodelle?: ReadonlyMap<number, unknown>,
 ): Bandsatz {
   const [sued, west, nord, ost] = welt.bbox;
   const zuWelt = (lat: number, lon: number): [number, number] => [
@@ -435,7 +436,7 @@ export function zerlegeBaender(
 
   // Nach den Wegen, weil die Gartenprüfung sie braucht: Ein Beet auf der
   // Dorfstraße ist schlimmer als kein Beet.
-  gebaeudeUndGaerten(welt, feld, zuWelt, satz, bewohnteOrte);
+  gebaeudeUndGaerten(welt, feld, zuWelt, satz, bewohnteOrte, hausmodelle);
 
   for (const teich of feld.teiche) verteileStillwasser(feld, satz, teich);
   return satz;
@@ -539,7 +540,7 @@ const GARTEN_PFLEGE_RADIUS = 25;
 function gebaeudeUndGaerten(
   welt: Weltdaten, feld: HoehenFeld,
   zuWelt: (lat: number, lon: number) => [number, number], satz: Bandsatz,
-  bewohnteOrte?: readonly (readonly [number, number])[],
+  bewohnteOrte?: readonly (readonly [number, number])[], hausmodelle?: ReadonlyMap<number, unknown>,
 ): void {
   const huellen = welt.gebaeude.map(g => {
     const p = g.punkte.map(([lat, lon]) => zuWelt(lat, lon));
@@ -592,6 +593,8 @@ function gebaeudeUndGaerten(
   };
 
   welt.gebaeude.forEach((g, i) => {
+    // Der Umriss bleibt für Nachbargärten gesperrt. Eigenes Zubehör kommt aus dem Modell.
+    if (hausmodelle?.has(i)) return;
     const h = huellen[i];
     const mx = (h.minX + h.maxX) / 2, mz = (h.minZ + h.maxZ) / 2;
     const [kx, kz] = kachelAn(feld, mx, mz);

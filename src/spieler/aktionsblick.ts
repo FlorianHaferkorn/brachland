@@ -6,7 +6,9 @@ import type { Oeffnung } from '../world/hausaufnahme.js';
 import type { Kollisionsfeld } from './kollision.js';
 
 export const AKTIONSBLICK_AN = schalterAn('aktionsblick');
-/** Orts-ID wie bisher oder die ungelesene Fundstelle. Beide Kataloge dürfen gleiche IDs haben. */
+/** Eine Tür öffnet den Raum. Die gleichnamige Figur behält ihre eigene Gesprächsaktion. */
+export const TUERAKTION = 'tuer/';
+/** Orts-ID, Eingang mit Präfix oder ungelesene Fundstelle. */
 export type NaheAktion = string | Fundstelle | null;
 
 type Punkt = { x: number; y: number; z: number };
@@ -49,7 +51,7 @@ export function freieSicht(sicht: Sicht, von: Punkt, nach: Punkt): boolean {
   return true;
 }
 
-type Ortsmarke = { id: string; position: readonly [number, number, number]; tag?: unknown };
+type Ortsmarke = { id: string; tuer?: readonly [number, number, number]; position: readonly [number, number, number]; tag?: unknown };
 interface Blicklage extends Sicht {
   spieler: Punkt;
   augenTiefer: number;
@@ -98,6 +100,7 @@ export function waehleAktion(l: Blicklage, vorher: NaheAktion): NaheAktion {
   }
   for (const o of l.orte) {
     const f = o.tag ? l.figuren.get(o.id) : undefined;
+    if (o.tuer) pruefe(TUERAKTION+o.id, o.tuer[0], o.tuer[2], o.tuer[1], A.tuerhoehe, l.ortAb);
     if (f?.zu) continue;
     const gang = l.unterwegs.get(o.id);
     pruefe(o.id, f?.x ?? gang?.[0] ?? o.position[0], f?.z ?? gang?.[1] ?? o.position[2],
