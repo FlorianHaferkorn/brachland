@@ -37,6 +37,7 @@ export class Kimodosprung {
   private tempo = 0;
   private links = false;
   private flug = false;
+  private ausSprint = false;
   private seit = Infinity;
   private t = 0;
   private gewicht = 0;
@@ -191,6 +192,8 @@ export class Kimodosprung {
       this.kante = fall;
       this.schnitt = hocke || this.tempo<regel.standBis ? this.bank.stand
         : this.tempo<=w.langsamBis ? this.bank.langsam : this.bank.lauf;
+      this.ausSprint = this.schnitt===this.bank.lauf && this.tempo>BEWEGUNG.laufen.gehen+1e-6
+        && this.tempo<BEWEGUNG.laufen.rennen.standard-1e-6;
       this.spiegel = this.schnitt===this.bank.lauf && this.links;
       this.richtung = this.gier;
     }
@@ -216,7 +219,8 @@ export class Kimodosprung {
     if (luft.inLuft && !luft.seit) this.ersterSchritt=dt;
     this.t = hocke ? luft.einfedern!-vorlauf : aktiv ? luft.seit+this.ersterSchritt : flugzeit+this.seit;
     const ein = fall ? luft.seit-FIGUR.sprung.fallAb : this.t+vorlauf;
-    const auf = aktiv ? 1 : 1-smoothstep(this.seit,0,daten.aus);
+    // Bei kürzerem Sprint die Kniebeugung von 49_05 bis zur Mitte des Abfangens erhalten.
+    const auf = aktiv ? 1 : 1-smoothstep(this.seit,this.ausSprint ? daten.aus/2 : 0,daten.aus);
     this.gewicht = auf*smoothstep(ein,0,w.ein);
     if (!this.gewicht) return;
     const u = this.t-daten.druck;

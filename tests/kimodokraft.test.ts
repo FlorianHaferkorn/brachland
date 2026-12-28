@@ -21,7 +21,7 @@ for (const hz of [30, 60, 120, 144]) {
     nah(vor, Math.min(3.6, mu * SCHWERKRAFT));
     nah(ab, Math.min(3.2, mu * SCHWERKRAFT));
     if (nass || lose) assert.ok(vor < 3.6 && ab < 3.2);
-    for (const v of [GEHEN, RENNEN]) {
+    for (const v of [GEHEN, RENNEN, BEWEGUNG.laufen.rennen.kimodo]) {
       const lauf = { x: 0, z: 0 };
       for (const bremst of [false, true]) {
         const a = bremst ? ab : vor, soll = bremst ? 0 : v;

@@ -1744,6 +1744,8 @@ export const Figurlaufzeit = z.object({
       atemGrad: grad(4), erholung: z.number().min(5).max(8), warum: z.string().min(1),
     }).strict(),
     sprint: z.object({
+      weganteil: z.number().positive().lt(1), korrektur: z.number().min(0).max(1),
+      stuetzweg: z.number().positive().max(1), loesen: sek(.2), vor: z.number().min(-.05).max(.1),
       stand: z.number().min(.07).max(.12), anheben: z.number().min(0).max(.05),
       ballenVor: z.number().min(-.05).max(.1), spur: z.number().min(0).max(.12),
       binden: z.number().positive().max(1), abheben: z.number().positive().max(1),
@@ -2984,7 +2986,8 @@ export const Bewegung = z.object({
   stand: z.string(),
   laufen: z.object({
     gehen: Tempo,
-    rennen: Tempo,
+    rennen: z.object({ standard: Tempo, kimodo: Tempo }).strict()
+      .refine(r => r.kimodo < r.standard, 'Die Kimodo-Probe senkt das Renntempo'),
     sprintAntritt: Tempo,
     sprintBremsen: Tempo,
     /** D1331: Antritt und Auslaufen des Laufschritts, m/s², Vorgabe, `?aufnahmen=0` schaltet ab. */
@@ -3000,8 +3003,8 @@ export const Bewegung = z.object({
     /** Werte, die `?renntempo=` am M1 zulässt; der Standard muss darunter sein. */
     rennenProbe: z.array(Tempo).min(1),
     ...Benannt,
-  }).strict().refine(l => l.rennen > l.gehen, 'Rennen muss schneller sein als der Laufschritt')
-    .refine(l => l.rennenProbe.includes(l.rennen), 'rennenProbe enthält den Standard nicht')
+  }).strict().refine(l => Object.values(l.rennen).every(v => l.rennenProbe.includes(v)),
+    'rennenProbe muss beide Renntempi enthalten')
     .refine(l => l.rennenProbe.every(r => r > l.gehen), 'ein Probewert liegt nicht über dem Laufschritt'),
   /** D942: Wie schnell die Figur ein aufgeschaltetes Ziel höchstens umrundet; darunter gilt `mindest` in m/s. */
   umkreisen: z.object({ gradJeSekunde: z.number().positive().max(360), mindest: Tempo, ...Benannt }).strict(),

@@ -212,6 +212,10 @@ for (const hz of [30, 50, 60, 75, 90, 120, 144]) {
 
 // ---- Schalter für den Vergleich am M1 -----------------------------------------
 {
+  pruefe('Kimodo senkt das Rennen', renntempoAusAdresse('?kimodo=1') === 6.5);
+  pruefe('Ungültige Probe behält Kimodo', renntempoAusAdresse('?kimodo=1&renntempo=11') === 6.5);
+  for (const v of BEWEGUNG.laufen.rennenProbe)
+    pruefe('Tempo vor Kimodo ' + v, renntempoAusAdresse('?kimodo=1&renntempo=' + v) === v);
   pruefe('?renntempo=7 gibt 7,0', renntempoAusAdresse('?renntempo=7') === 7);
   pruefe('?renntempo=7,0 gibt 7,0', renntempoAusAdresse('?renntempo=7,0') === 7);
   pruefe('?renntempo=8.5 gibt 8,5', renntempoAusAdresse('?renntempo=8.5') === 8.5);

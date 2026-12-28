@@ -34,15 +34,15 @@ export const BEWEGUNG = BEWEGUNG_ROH as Bewegung;
  *
  * `?renntempo=7` oder `?renntempo=8.5` (auch `7,0`). Zugelassen ist nur, was in
  * `laufen.rennenProbe` steht — ein Tippfehler in der Adresse soll kein drittes Tempo
- * erfinden, das dann jemand für einen Spielwert hält. Alles andere gibt den Standard.
+ * erfinden, das dann jemand für einen Spielwert hält. Sonst gilt die Vorgabe des gewählten Gangs.
  * Muster wie `src/world/echt.ts`: gelesen einmal beim Laden, ohne Adresse (Werkzeuge, Tests)
  * der Standard.
  */
 export function renntempoAusAdresse(suche: string, laufen = BEWEGUNG.laufen): number {
-  const roh = new URLSearchParams(suche).get('renntempo');
-  if (roh === null) return laufen.rennen;
-  const wert = Number(roh.replace(',', '.'));
-  return laufen.rennenProbe.find(r => Math.abs(r - wert) < 1e-6) ?? laufen.rennen;
+  const parameter = new URLSearchParams(suche);
+  const vorgabe = parameter.get('kimodo') === '1' ? laufen.rennen.kimodo : laufen.rennen.standard;
+  const wert = Number(parameter.get('renntempo')?.replace(',', '.'));
+  return laufen.rennenProbe.find(r => Math.abs(r - wert) < 1e-6) ?? vorgabe;
 }
 
 /**
@@ -54,7 +54,8 @@ export function renntempoAusAdresse(suche: string, laufen = BEWEGUNG.laufen): nu
  *
  * Rennen war 11,0 m/s — schneller als der 100-m-Weltrekord im Mittel, auf Dauer und
  * ohne Ermüdung (Physik-Prüfung v1 §4.7). Seit D411/D412 **8,5 m/s**: Faktor 2 zum
- * Laufschritt, zehrt weiter nicht (D55). Am M1 mit `?renntempo=7` gegen 7,0 zu prüfen.
+ * Laufschritt, zehrt weiter nicht (D55). D1339 senkt das Tempo für Kimodo.
+ * Ein erlaubter Wert in `?renntempo=` hat in beiden Fällen Vorrang.
  */
 export const GEHEN = BEWEGUNG.laufen.gehen;
 

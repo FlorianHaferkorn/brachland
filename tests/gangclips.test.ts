@@ -115,7 +115,7 @@ pruefe('Daten: die Gangarten sind die Clips von D460', namen.join() === 'Koerper
 const gaenge: Gang[] = namen.map(n => ({ tempo: gemessen.get(n)?.tempo ?? 0, dauer: clips.get(n)?.duration ?? 1 }));
 pruefe('Rückfallwerte in den Daten = Messung am Aufstandspunkt (±1 %)', g.stufen.every((s, i) => Math.abs(s.tempo / gaenge[i].tempo - 1) <= 0.01),
   gaenge.map(x => x.tempo.toFixed(3)).join(' / '));
-const GEHEN = BEWEGUNG.laufen.gehen, RENNEN = BEWEGUNG.laufen.rennen;
+const GEHEN = BEWEGUNG.laufen.gehen, RENNEN = BEWEGUNG.laufen.rennen.standard;
 /** Abspielrate gegen den Clip, der am meisten trägt (1 = wie gebaut). */
 const clipRate = (m: ReturnType<typeof gangStufen>) => m.rate * gaenge[m.rennen >= 0.5 ? m.stufe + 1 : m.stufe].dauer;
 {

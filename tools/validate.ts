@@ -239,7 +239,7 @@ console.log('\nBewegung (D412):');
     if (!existsSync(join('content/auftraege', `${b.tragtier.auftrag}.json`))) fehlt.push(`tragtier.auftrag '${b.tragtier.auftrag}' fehlt`);
     if (fehlt.length) { for (const f of fehlt) console.log(`  ✗ bewegung.json: ${f}`); fehler += fehlt.length; }
     else {
-      console.log(`  ✓ bewegung.json: Rennen ${b.laufen.rennen} m/s (Probe ${b.laufen.rennenProbe.join(' / ')}), Reiten ${b.reiten.gehen} / ${b.reiten.rennen}, Klettern ${b.klettern.tempo}, Fall ${b.fall.schadlosBis}–${b.fall.toedlichAb} m; Tauchen und Tragtier Entwurf`);
+      console.log(`  ✓ bewegung.json: Rennen ${b.laufen.rennen.standard} m/s, Kimodo ${b.laufen.rennen.kimodo} m/s (Probe ${b.laufen.rennenProbe.join(' / ')}), Reiten ${b.reiten.gehen} / ${b.reiten.rennen}, Klettern ${b.klettern.tempo}, Fall ${b.fall.schadlosBis}–${b.fall.toedlichAb} m; Tauchen und Tragtier Entwurf`);
       ok++;
     }
   }

@@ -166,11 +166,14 @@ export class PosenTraegheit {
   }
 
   /** Am Schluss des Bilds, nach allem, was Knochen dreht (auch Sitzpose und Fuss-IK). */
-  ende(): void {
+  ende(bremsschritt = false): void {
     const { knochen, schluss, lschluss } = this;
     for (let i = 0; i < knochen.length; i++) {
       const q = knochen[i].quaternion, p = knochen[i].position, o = i * 4, l = i * 3;
       schluss[o] = q.x; schluss[o + 1] = q.y; schluss[o + 2] = q.z; schluss[o + 3] = q.w;
+      // Beim Auslaufen zählen die beiden letzten Stellungen nach der
+      // Stiefelbindung. Ihre Differenz liefert das Gelenktempo am Schnitt.
+      if (bremsschritt && antrittBeine.has(knochen[i].name)) q.toArray(this.vorher,o);
       lschluss[l] = p.x; lschluss[l + 1] = p.y; lschluss[l + 2] = p.z;
     }
   }
@@ -351,7 +354,7 @@ export interface FeinEingabe {
   schulterrolle?: boolean;
   /** D1338: Kontaktbits (Ferse, Ballen je Seite) und Restneigung in rad. */
   knoechelhoehe?: NonNullable<ReturnType<typeof baueSohlenkontakt>>['knoechelhoehe'];
-  kimodo?: Pick<Kimodoschritt, 'ausWende' | 'verzoegert' | 'kopfnick' | 'senke' | 'antritt' | 'abbruch' | 'startzeit' | 'gleichlauf' | 'cmu' | 'beckenhub' | 'stuetze' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
+  kimodo?: Pick<Kimodoschritt, 'angepassterSprint' | 'ausWende' | 'verzoegert' | 'kopfnick' | 'senke' | 'antritt' | 'abbruch' | 'startzeit' | 'gleichlauf' | 'cmu' | 'beckenhub' | 'stuetze' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
   /** D1335: Neigung nach Antritt und Bremsen; `steigung` des Wegs (Höhe je Meter, bergauf positiv). */
   lebendig?: boolean; steigung?: number;
   /** D1336: Beide Arme sind frei (Gehen, Laufen, Stehen ohne Last und ohne eigene Armbewegung). */
@@ -467,6 +470,9 @@ class Haftung {
   hub = 0;
   seit = Infinity;
   ballenHoch = 0;
+  schuh = new THREE.Quaternion();
+  schritt = new THREE.Quaternion();
+  zeit = 0;
 }
 function halteAuflage(b: Bein, x: number, z: number, kontakt: number, dt: number, cmu: boolean, ruht: boolean, sprint: boolean) {
   const w = FIGUR.kimodo.lauf, h = b.halt, f = b.haftung ??= new Haftung();
@@ -704,15 +710,20 @@ function stuetzhoehe(b: Bein, i: number, kim: Kimodo, e: FeinEingabe, hoeheAn: B
 }
 
 /** _ziel ist das Hüftgelenk nach der Gewichtsverlagerung. */
-function stuetzeStiefel(b: Bein, i: number, e: FeinEingabe, hoeheAn: Bodenprobe): void {
+function stuetzeStiefel(b: Bein, i: number, e: FeinEingabe, hoeheAn: Bodenprobe, hub=0): void {
   const auf = e.knoechelhoehe, zehe = b.ballen, w = FIGUR.kimodo;
   if (!auf || !zehe) return;
-  const lang = b.lang-.002;
+  let lang = b.lang-.002;
+  if (e.kimodo?.angepassterSprint && (e.kimodo.sprintAnteil || e.kimodo.verzoegert) && !e.kimodo.antritt[i].gewicht) {
+    const l=_a.set(b.zx,b.zy,b.zz).distanceTo(_ziel);
+    const rand=FIGUR.kimodo.antritt.kniereserve;
+    if(l>lang-rand) lang-=rand*Math.exp((lang-rand-l)/rand);
+  }
   // Der Ballen dreht um seine tatsächlich erreichte Stelle. Nach dem
   // Lösen darf kein alter Haltepunkt in die Reichweitenprüfung geraten.
   _a.copy(zehe.position).applyQuaternion(b.pq);
   const x = b.zx+_a.x, z = b.zz+_a.z;
-  if (b.kontakt && (b.kontakt & 2)) {
+  if (hub || b.kontakt && (b.kontakt & 2)) {
     // Über den Ballen abrollen. Zehen und Auflage bleiben in
     // Weltlage, der Knöchel steigt und rückt zum Ballen vor.
     _zehe.multiplyQuaternions(b.pq,zehe.quaternion);
@@ -727,7 +738,7 @@ function stuetzeStiefel(b: Bein, i: number, e: FeinEingabe, hoeheAn: Bodenprobe)
       zehe.quaternion.copy(_q.copy(b.pq).invert().multiply(_zehe));
       _a.copy(zehe.position).applyQuaternion(b.pq);
       b.zx = x-_a.x; b.zz = z-_a.z;
-      b.zy = auf(i,b.zx,b.zz,b.pq,zehe,hoeheAn);
+      b.zy = hub+auf(i,b.zx,b.zz,b.pq,zehe,hoeheAn);
     }
   }
   // Weicher Streckungsrand. Die horizontale Reichweite geht schon
@@ -748,12 +759,12 @@ function stuetzeStiefel(b: Bein, i: number, e: FeinEingabe, hoeheAn: Bodenprobe)
         else fern = f;
       }
       b.zx = _ziel.x+nah*dx; b.zz = _ziel.z+nah*dz;
-      b.zy = auf(i,b.zx,b.zz,b.pq,zehe,hoeheAn);
+      b.zy = hub+auf(i,b.zx,b.zz,b.pq,zehe,hoeheAn);
       break;
     }
     const ziel = rand ? radius-rand*Math.exp((radius-rand-l)/rand) : radius;
     b.zx += dx*(ziel-l)/l; b.zz += dz*(ziel-l)/l;
-    b.zy = auf(i,b.zx,b.zz,b.pq,zehe,hoeheAn);
+    b.zy = hub+auf(i,b.zx,b.zz,b.pq,zehe,hoeheAn);
   }
 }
 
@@ -1402,7 +1413,7 @@ export class Koerperfein {
       const b = beine[i], kim = e.kimodo;
       const wechsel = kim && !kim.abbruch && !kim.cmu && kim.clip!=='Kim_Anlauf' && !!e.knoechelhoehe;
       const bremslauf = kim?.verzoegert && kim.cmu && !kim.sprintAnteil;
-      const rampe = kim?.cmu && (kim.verzoegert || kim.startzeit && kim.gleichlauf<.45) && kim.sprintAnteil && !kim.antritt[i].gewicht
+      const rampe = kim?.cmu && (kim.angepassterSprint || kim.verzoegert || kim.startzeit && kim.gleichlauf<.45) && kim.sprintAnteil && !kim.antritt[i].gewicht
         ? kim.stuetze[i].luft : Infinity;
       let landet = false;
       let kontakt = kim && amBoden ? (kim.kontakt >> (2*i)) & 3 : 0;
@@ -1449,6 +1460,10 @@ export class Koerperfein {
             kontakt=0;
             kim.kontakt &= ~(3 << (2*i));
           }
+          if (kim.angepassterSprint && kim.verzoegert && kontakt===3 && !kim.cmu) {
+            kontakt=2;
+            kim.kontakt &= ~(1<<(2*i));
+          }
           const bergab = !b.kontakt && kim.steigung < -FIGUR.kimodo.lauf.hang;
           if (!kim.antritt[i].gewicht && kontakt && (kim.cmu && !kim.sprintAnteil || bergab) && e.knoechelhoehe) {
             // Nach einem Sprung kann der wirkliche Fuß noch im
@@ -1468,7 +1483,7 @@ export class Koerperfein {
           if (plan.gewicht) richteAntritt(b,i,kim,g,dt,kontakt,e.tempo);
           const rollen = kontakt ? 0 : wechsel ? 1-THREE.MathUtils.smoothstep(b.haftung?.hub ?? Infinity,.035,.15)
             : 1-THREE.MathUtils.smoothstep(rampe,.018,.065);
-          if (rampe<.10 && kim.sprintAnteil<.65 && !kontakt) {
+          if (!kim.angepassterSprint && rampe<.10 && kim.sprintAnteil<.65 && !kontakt) {
             _qp.copy(b.pq).rotateTowards(_q,dt*(Math.PI/FIGUR.uebergang.gang+rampe*FIGUR.kimodo.antritt.drehBeschleunigung));
             _q.copy(_qp);
           }
@@ -1651,6 +1666,7 @@ export class Koerperfein {
           // Nur den noch stehenden Fuß bis zum Lösen festhalten.
           // Der Schwungfuß folgt durchgehend der übertragenen Bahn.
           if (plan.gewicht) f.glatt*=(1-plan.gewicht)*(plan.u<1 ? 1 : THREE.MathUtils.smoothstep(f.luft,0,FIGUR.kimodo.antritt.frei));
+          if (k.angepassterSprint && k.startzeit) f.glatt*=1-THREE.MathUtils.smoothstep(k.gleichlauf,0,FIGUR.uebergang.gang);
           if (k.cmu && k.sprintAnteil && f.glatt && b.ballen && e.knoechelhoehe) {
             _a.copy(b.ballen.position).applyQuaternion(b.pq);
             const vor=(b.zx+_a.x-_mitte.x)*vx+(b.zz+_a.z-_mitte.z)*vz;
@@ -1680,6 +1696,20 @@ export class Koerperfein {
               _a.setLength(max-rand*Math.exp((max-rand-l)/rand)).add(_ziel);
               b.zx=_a.x; b.zy=_a.y; b.zz=_a.z;
             }
+          }
+          if (k.angepassterSprint && k.sprintAnteil && !plan.gewicht) {
+            _a.set(b.zx,b.zy,b.zz).sub(_ziel);
+            const l=_a.length(), max=b.lang-.002;
+            const rand=FIGUR.kimodo.antritt.kniereserve;
+            if(l>max-rand) {
+              const ziel=max-rand*Math.exp((max-rand-l)/rand);
+              const h=_a.y;
+              _a.setY(0).setLength(Math.sqrt(Math.max(0,ziel*ziel-h*h))).add(_ziel);
+              b.zx=_a.x; b.zz=_a.z;
+            }
+          } else if (k.angepassterSprint && !plan.gewicht && k.verzoegert && b.ballen && e.knoechelhoehe) {
+            const h=b.zy-e.knoechelhoehe(i,b.zx,b.zz,b.pq,b.ballen,hoeheAn);
+            stuetzeStiefel(b,i,e,hoeheAn,h);
           }
           if (plan.gewicht) {
             // Im Schwung vor der Streckgrenze nachgeben, damit die
@@ -1748,7 +1778,21 @@ export class Koerperfein {
             b.zx=_ziel.x; b.zy=_ziel.y+rest; b.zz=_ziel.z;
           }
         }
+        const vorher=b.haftung;
+        if (vorher && e.kimodo.angepassterSprint && e.kimodo.verzoegert && !b.kontakt && vorher.zeit) {
+          _q.copy(vorher.schuh).multiply(_qp.identity().slerp(vorher.schritt,dt/vorher.zeit));
+          // Den Drehschritt aus dem vorigen Bild bis zur Stütze
+          // mitnehmen. Bei Bodenberührung gilt allein die Auflage.
+          const frei=THREE.MathUtils.smoothstep(vorher.hub,0,FIGUR.kimodo.wendefreiheit);
+          b.pq.slerp(_q,.5*(1-e.kimodo.sprintAnteil)*frei);
+        }
         bindeSchuh(b,i,e,hoeheAn,rest);
+        if (vorher && e.kimodo.angepassterSprint && e.kimodo.verzoegert) {
+          if (vorher.zeit) vorher.schritt.copy(vorher.schuh).invert().multiply(b.pq);
+          else vorher.schritt.identity();
+          vorher.schuh.copy(b.pq);
+          vorher.zeit=dt;
+        } else if (vorher) vorher.zeit=0;
         if(b.kontakt && b.haftung && b.ballen && (e.kimodo.clip==='Kim_Links'||e.kimodo.clip==='Kim_Rechts'))
           b.haftung.punkt.copy(b.ballen.position).applyQuaternion(b.pq).add(_ziel);
       }

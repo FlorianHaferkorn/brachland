@@ -128,7 +128,7 @@ function folge(hz: number, bis: number, wende: number) {
     if (a !== neu) { tr.wechsel(FIGUR.uebergang.gang); a.stop(); a = neu.reset().play(); }
     if (probe) { a.timeScale = 0; a.time = Math.min(k.zeit, a.getClip().duration - 1e-7); }
     mixer.update(dt); tr.nachMixer(dt);
-    const e = {kimodo: probe ? k : undefined, gier: probe ? k.blick : blick, tempo, rennen: 8.5,
+    const e = {kimodo: probe ? k : undefined, gier: probe ? k.blick : blick, tempo, rennen: RENNEN,
       sanfteBahn: !!probe, straff: 0, fokus: null, steht: !probe, hoeheAn: () => 0, fuesse: true,
       halten: true, hang: true, staerke: 1, weite: 1 };
     const lage = fein.schritt(dt,e);
@@ -176,7 +176,7 @@ folge(60,6,-3);
 
 // Aus Sprint und Sonderbewegung wieder in den passenden Schritt,
 // ohne einen Antritt aus dem Stand bei vollem Tempo vorzutäuschen.
-const wechsel = new Kimodoschritt(), geschwindigkeit = {x: 0, z: -8.5};
+const wechsel = new Kimodoschritt(), geschwindigkeit = {x: 0, z: -RENNEN};
 for (let i = 0; i < 100; i++) {
   wechsel.lenke(geschwindigkeit, 0, -GEHEN, 1/60, false, false);
   const a = wechsel.pose(bank, true, -geschwindigkeit.z, 0, false, .6);

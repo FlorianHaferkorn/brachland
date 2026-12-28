@@ -13,9 +13,9 @@
  *     einen taumelnden Gegner schwer.
  *   * Er verschätzt sich: Mit `patzer` Wahrscheinlichkeit rollt er zu spät oder gar nicht.
  *
- *   node --import tsx tools/kampfbot.ts [kämpfe=200] [optionen] [--rollendauer=Sekunden] [--schritt=1]
+ *   node --import tsx tools/kampfbot.ts [kämpfe=200] [optionen] [--rollendauer=Sekunden] [--schritt=1] [--renntempo=m/s]
  */
-import { RENNEN } from '../src/spieler/tempo.js';
+import { BEWEGUNG, RENNEN } from '../src/spieler/tempo.js';
 import { AUSDAUER_MAX, schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
 import type { Kleidungswerte } from '../src/spiel/kleidung.js';
 import { linieFuer, type Linie,  PARADE,
@@ -150,10 +150,12 @@ export interface BotOptionen {
   /**
    * Nachsetzen nach der Rolle. Der Bot von D171 geht (4,5 m/s) und schlägt aus dem Stand; passt das nicht
    * mehr in die Erholung des Gegners, bleibt er stehen und wartet auf das nächste Telegraf. `lauf`: Dann
-   * rennt er hin (`RENNEN`, 11 m/s) und setzt den Laufangriff der Waffe — was das Spiel mit Shift + Schlag tut
+   * rennt er hin (`RENNEN`) und setzt den Laufangriff der Waffe — was das Spiel mit Shift + Schlag tut
    * (`Kampfplatz.tsx`), der Bot aber nie konnte.
    */
   nachsetzen?: 'lauf';
+  /** D1339: Ein Vergleichstempo in m/s schaltet das Nachsetzen im Lauf ein. */
+  renntempo?: number;
   /**
    * Die Rolle fallen lassen, wenn der Angriff gar nicht mehr kommt: Der eigene Treffer hat den Angreifer
    * betäubt (Haltungsbruch, Wurf) oder gefällt, und das ist länger her als die Reaktionszeit. Der Bot von
@@ -270,6 +272,11 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   if (opt.feste) aufstellung = aufstellung.map(g => ({ ...g, koerperfest: true }));
   const z = zufall(saat);
   const werte = spielregel(opt.rollendauer);
+  const nachsetzen = opt.nachsetzen === 'lauf' || opt.renntempo !== undefined;
+  const renntempo = opt.renntempo ?? RENNEN;
+  if (!BEWEGUNG.laufen.rennenProbe.includes(renntempo)) {
+    throw new Error(`Renntempo in m/s muss einer der Probewerte sein (${BEWEGUNG.laufen.rennenProbe.join(', ')})`);
+  }
   const s = vollstaendig(neuerKaempfer('s', opt.schritt ? { ...werte, schritt: KIMODO_SPIELERIN.schritt } : werte, 0, 0, 0));
   ruesteAus(s, waffe);
   s.schadenFaktor = schadenFaktor;
@@ -394,7 +401,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     });
     // Ziel: wer gerade angreift, sonst der nächste Lebende.
     lebend = alle.filter(kaempft);
-    if (opt.nachsetzen) s.rennt = false;
+    if (nachsetzen) s.rennt = false;
     if (opt.ereignis) fuehreFenster(lebend);
     const naechster = lebend.reduce((a, b) =>
       Math.hypot(a.x - s.x, a.z - s.z) <= Math.hypot(b.x - s.x, b.z - s.z) ? a : b);
@@ -526,10 +533,10 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       // D407 `nachsetzen: 'lauf'`: Der Hieb aus dem Stand kommt zu spät — rennen und den Laufangriff setzen.
       const lauf = WAFFEN[waffe].lauf;
       // Nur, wenn der Weg das Hindernis ist (`rand > reich`) — nicht als Ersatz für einen schweren Schlag, der nicht passt.
-      const laufPasst = opt.nachsetzen === 'lauf' && offen && !reicht && rand > reich && !schont && !wartet && kannGehen && s.komboOffen <= 0
+      const laufPasst = nachsetzen && offen && !reicht && rand > reich && !schont && !wartet && kannGehen && s.komboOffen <= 0
         && s.ausdauer.wert - lauf.kosten >= s.werte.rolle.kosten
         && !(opt.sanft && will(g) && lauf.schaden * (s.schadenFaktor ?? 1) >= g.leben - 1e-9)
-        && rest > Math.max(0, rand - lauf.reichweite * 0.9) / RENNEN + lauf.vorlauf;
+        && rest > Math.max(0, rand - lauf.reichweite * 0.9) / renntempo + lauf.vorlauf;
       if (p.stecktEin) {
         if (rand > reich + 0.5) nahAb = Infinity; else if (rand <= reich && nahAb === Infinity) nahAb = t + Math.max(0.12, z.normal(p.reaktion, p.streuung)) + (p.verzug ?? 0);
         if (rand <= reich && t < nahAb) wartet = true;
@@ -544,7 +551,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       else if (laufPasst) {
         s.rennt = true;
         if (rand <= lauf.reichweite * 0.9) hieb(true, art, naechster, g, rand, restD);
-        else { const v = Math.min(RENNEN * SCHRITT, rand - lauf.reichweite * 0.9 + 0.02); gehe(dx / d * v, dz / d * v); }
+        else { const v = Math.min(renntempo * SCHRITT, rand - lauf.reichweite * 0.9 + 0.02); gehe(dx / d * v, dz / d * v); }
       }
     }
     const phaseVorher = s.phase;
@@ -635,20 +642,24 @@ export function messe(kaempfe = 200, opt?: BotOptionen): Zeile[] {
 if (process.argv[1]?.endsWith('kampfbot.ts')) {
   const argumente = process.argv.slice(2);
   const angabe = argumente.find(a => a.startsWith('--rollendauer='));
+  const tempo = argumente.find(a => a.startsWith('--renntempo='));
+  const renntempo = tempo ? Number(tempo.slice('--renntempo='.length).replace(',', '.')) : undefined;
   const schritt = argumente.includes('--schritt=1');
-  const [anzahl, optionen = ''] = argumente.filter(a => a !== angabe && a !== '--schritt=1' && a !== '--schritt=0');
+  const [anzahl, optionen = ''] = argumente.filter(a => a !== angabe && a !== tempo && a !== '--schritt=1' && a !== '--schritt=0');
   const n = Number(anzahl ?? 200);
   const rollendauer = spielregel(angabe ? Number(angabe.split('=')[1].replace(',', '.')) : undefined).rolle.dauer;
   // D1246: Gemessen wird wie im Spiel, mit Folgeansage, festen Körpern und 0,7 s nach der Parade; `parade45` ohne diese, `altbild` ganz ohne (`?zeichen=0&kampfbild=0`).
   // D407: `alt` misst mit dem Bot von D171 (geht nur, kein Laufangriff) — für den Vergleich davor/danach.
   const w = optionen.split(',');
+  if (tempo && w.includes('alt')) throw new Error('Der Bot „alt“ rennt nicht.');
   const bild: BotOptionen = w.includes('altbild') ? {} : { folgeAnsage: true, feste: true, ...(w.includes('parade45') ? {} : { paradeOffen: GEGNERBILD.zeichen.paradeOffen }) };
   const opt: BotOptionen = w.includes('alt') ? BOT_D171
     : { ...bild, ...(w.includes('lauf') ? { nachsetzen: 'lauf' as const } : {}), ...(w.includes('abbruch') ? { abbruch: true } : {}),
         ...(w.includes('schritt') ? { reichweite: 'schritt' as const } : {}) };
-  console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m, Rollendauer ${rollendauer} s${schritt ? ', mit Ausweichschritt' : ''}${optionen ? `, Bot: ${optionen}` : ''}`);
+  const sprint = tempo || opt.nachsetzen ? `, Nachsetzen mit ${renntempo ?? RENNEN} m/s` : '';
+  console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m, Rollendauer ${rollendauer} s${schritt ? ', mit Ausweichschritt' : ''}${sprint}${optionen ? `, Bot: ${optionen}` : ''}`);
   console.log('Gegner           Waffe   Profil       Siege   Zeit bis Sieg   Schaden erlitten   Schritte   Rollen je Kampf');
-  for (const z of messe(n, { ...opt, rollendauer, schritt })) {
+  for (const z of messe(n, { ...opt, rollendauer, schritt, renntempo })) {
     console.log(`${z.gegner.padEnd(16)} ${z.waffe.padEnd(7)} ${z.profil.padEnd(12)} ${(z.siege * 100).toFixed(0).padStart(4)} %`
       + `   ${Number.isNaN(z.zeit) ? '   –' : z.zeit.toFixed(1).padStart(5) + ' s'}        ${z.erlitten.toFixed(0).padStart(4)}`
       + `            ${z.schritte.toFixed(2).padStart(6)}   ${z.rollen.toFixed(2).padStart(6)}`);

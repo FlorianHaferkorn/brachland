@@ -10,6 +10,7 @@
  *   * Das Protokoll zählt richtig: jeder Griff hat genau eine Quelle, jeder Fortschritt liegt in 0…1.
  */
 import { REINIGEN, WEGELAGERER, GAMS, WOLF, FUCHS, type KampfWerte } from '../src/kampf/echtzeit.js';
+import { BEWEGUNG } from '../src/spieler/tempo.js';
 import { kampf, GEGNER, PROFILE, BOT_D171, BOT_D407, HEILER, type BotEreignis } from '../tools/kampfbot.js';
 import { zaehleGriffe, zaehleWolf, zaehleFenster, leseSchalter } from '../tools/kampfprotokoll.js';
 
@@ -54,6 +55,23 @@ pruefe('BOT_D171: wie ohne Optionen', JSON.stringify(abdruck((...a) => kampf(a[0
 let gehoert = 0;
 pruefe('Zuhören ändert nichts', JSON.stringify(abdruck((...a) => kampf(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], { ereignis: () => { gehoert++; } }))) === soll);
 pruefe('… und es gibt etwas zu hören', gehoert > 1000, `${gehoert}`);
+
+// D1339: Dieselbe Saat prüft den zurückgelegten Weg und ein knappes Zeitfenster.
+{
+  const { standard, kimodo } = BEWEGUNG.laufen.rennen;
+  const hiebe = (gegner: string, opt: typeof BOT_D407) => {
+    const angriffe: Extract<BotEreignis, { art: 'hieb' }>[] = [];
+    kampf(GEGNER[gegner], 'klinge', PROFILE[0], 1000, undefined, 1, undefined, undefined,
+      { ...opt, ereignis: e => { if (e.art === 'hieb') angriffe.push(e); } });
+    return angriffe;
+  };
+  const alt = hiebe('wolf+wolf', { renntempo: standard });
+  const neu = hiebe('wolf+wolf', { renntempo: kimodo });
+  pruefe('Standardtempo erhält das bisherige Nachsetzen', JSON.stringify(alt) === JSON.stringify(hiebe('wolf+wolf', { nachsetzen: 'lauf' })));
+  pruefe('Das Tempo wirkt auf den Weg bis zum Laufangriff', alt[1].lauf && neu[1].lauf && alt[1].rand !== neu[1].rand);
+  pruefe('Beim vierten Hieb gegen Wolf und Fuchs reicht nur das alte Tempo fürs Fenster',
+    hiebe('wolf+fuchs', { renntempo: standard })[3].lauf && !hiebe('wolf+fuchs', { renntempo: kimodo })[3].lauf);
+}
 
 // --- reichweite 'schritt': schlägt aus grösserem Abstand (der erste Hieb gegen die Gams)
 const ersterHieb = (opt: typeof BOT_D407) => {

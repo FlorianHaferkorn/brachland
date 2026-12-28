@@ -2,7 +2,7 @@
 last-reviewed: 2026-12-28
 shelf-life-days: 90
 ---
-# Kimodo · Gelenke und Querschnitte, Runde zwölf
+# Kimodo · Gelenke und Querschnitte, Runden 12 und 21
 
 Rechenprotokoll vom 28.12.2026 zu D1338 und D1339. Alle Angaben gelten für die Probe `?kimodo=1` am weiblichen Waldläufermodell mit menschlichen Maßen. Die Messung läuft in Node auf der CPU. Sie belegt weder die Wirkung im Film noch die Bildzeit.
 
@@ -133,3 +133,81 @@ Die Schulter unterschreitet 75 % schon beim Absenken beider Oberarme aus der Bin
 Die Aufnahme 104_54 gibt Schrittfolge und Rumpf vor. Für die Fußhaltung zählen Stützphase, Weg und Hub. Beim Laufsprung 49_05 dreht die Beinebene in der Luft mit. Der Oberschenkel weicht gegenüber der BVH um bis zu 12,67° ab. Die Kniewinkel und die Rumpfrichtung der drei Sprungaufnahmen weichen bei der Rückprüfung um weniger als 0,001° ab.
 
 Die Spielregel verlangt 3,8 m in 0,55 s für die Rolle. Der linke Stiefel kommt beim Aufstehen über einen Bogen auf die Sohle. Für das Umsetzen bleiben drei Bilder. Zwischen Bild 28 und 29 verschiebt sich das linke Knie relativ zum Becken um 29,64 cm. Der gesetzte Schwungbogen von 13 cm verhindert dabei einen verfrühten zweiten Ballenkontakt. An weiter aufliegenden Materialpunkten bleiben vorwärts auf ebener Fläche im Mittel 3,19 m/s Schlupf, zuvor 3,24 m/s. Das ist kinematisch vorgegeben und physikalisch nicht als Kraftverlauf abgesichert. Auch die schon bekannten großen Gliedwege am Eintritt und die Bodendurchdringung der Rückenwaffen bestehen fort. Die Kampfwerte sind unverändert.
+
+## Runde 21 am 28.12.2026 · Sprint mit 6,5 m/s
+
+Bei `?kimodo=1` gilt das neue Tempo aus `content/bewegung.json`. Ohne Schalter bleiben 8,5 m/s. Ein zugelassener Wert in `?renntempo=` hat Vorrang. Den alten Sprint mit `?kimodo=1&renntempo=8.5` vergleichen.
+
+### Aufnahme und Übertragung
+
+- **Laufkörper und Schrittfolge.** Carnegie Mellon University Graphics Lab, Motion Capture Database (mocap.cs.cmu.edu), BVH von Bruce Hahne. Lokale Vorlagen unter `.cache/referenz/cmu-lauf/`. `tools/aufnahmeclips.mjs` übernimmt aus 16_45 die Bilder 38–120 und aus 16_46 die Bilder 42–128 in `Auf_Lauf`. Spielnutzung einschließlich kommerzieller Produkte frei, kein Einzelweiterverkauf der Daten. Herkunft und Verarbeitung stehen in `assets/HERKUNFT.md`. Keine neue GLB. Die Messdaten des Auftrags ergeben bei 0,876 m Beinlänge rund 4,3 bzw. 4,4 m/s. 127_05 erreicht 4,6 m/s über 0,5 s und dient nur zum Vergleich. 141 und 143 liefern keinen Beleg für höheres Tempo. Der bestehende Antritt verwendet 143_03 mit 60 Hz.
+- **Becken, Brustkorb, Arme, Beine und Füße.** `src/spieler/kimodolauf.ts` überträgt die ganze Laufaufnahme. Die Schleife mit 4,2 m/s hat 0,70 s je Doppelschritt. `src/figur/kimodo.ts` verteilt den Faktor 6,5/4,2 mit Exponent 0,6 auf den Weg und 0,4 auf die Frequenz. Auf ebener Bahn ergeben sich nominal 1,91 m je Schritt und 204 Schritte/min, vorher 1,94 m und 263 Schritte/min. Die älteren Winkelkorrekturen tragen bei voller Fahrt noch 0,45 × (6,5 − 4,2)/(8,5 − 4,2) ≈ 24,1 % bei. Der zusätzliche Beckenstand entfällt. Die vertikale Flugbahn folgt der Schwerkraft von 9,81 m/s². Der Stützweg von 0,55 m ergibt 84,6 ms Kontakt, mit 0,048 m Ballenvorgriff und 0,06 s zum Lösen. Diese Werte und die Aufteilung sind Anpassungen an die Reichweite des Stiefels und die gemessenen Gelenkkurven. Eine Aufnahme mit 6,5 m/s fehlt. Die Stützkräfte sind weiterhin angenähert, der Sprint kostet im Spiel keine Ausdauer.
+- **Halt, Wende, Sprung.** Beim Bremsen mit 3,2 m/s² auf festem Boden werden die verbleibenden Schritte bis 4,2 m/s aus der Frequenz berechnet und auf die nächste Stützmitte ausgerichtet. Die Bremskraft bleibt unverändert. `src/figur/laufzeit.ts` verwendet die letzten beiden Gelenkstellungen nach der Fußbindung, lässt das Knie vor der Streckgrenze nachgeben und übernimmt die Drehung des freien Stiefels bis zum Aufsatz. Der vorhandene Auslauf und die Wende stammen aus `loslaufen_anhalten` und `wende` (NVIDIA Kimodo-SOMA-RP-v1, 30 Hz, eigene Ausgaben unter den in `assets/HERKUNFT.md` dokumentierten Nutzungsbedingungen). Sie bleiben eine Abweichung von einer realen Aufnahme. Beim Laufsprung erhält `src/spieler/kimodosprung.ts` die Kniebeugung von CMU 49_05 während der ersten Hälfte des Abfangens. Die Flugphysik bleibt gleich.
+
+### Winkel am Spielrig
+
+`CMU=1 node --import tsx tests/kimodospiel.test.ts` rechnet mit 60 Bildern/s. Bereiche sind das 2. bis 98. Perzentil in Grad je Gelenk, links und rechts aus Sicht der Figur. CMU jeweils über die ganze Folge ab Bild 2 mit jedem zweiten Bild, bei 127_05 einschließlich Abbremsen. Vorher ist der vorhandene Film `.cache/bewegung/film/kp-sprint-s/mess.json`, Bilder 200 bis 289. Nachher ist die gerechnete Folge ab Startbild 150 bis 299 auf der Ebene. Die Aufnahme hat kein identisches Zeitfenster und keine identische Körperform.
+
+| Gelenk | CMU 16_46 | CMU 127_05 | Vorher 8,5 | Nachher 6,5 |
+|---|---:|---:|---:|---:|
+| Knie links | 16,5…101,4 | 32,4…101,0 | 5,7…132,3 | 25,9…110,6 |
+| Knie rechts | 18,9…107,2 | 21,6…94,4 | 5,8…133,5 | 25,3…113,2 |
+| Knöchel links | 84,5…152,7 | 79,3…116,3 | 88,5…138,5 | 86,9…137,7 |
+| Knöchel rechts | 86,7…139,2 | 81,9…118,3 | 88,5…136,6 | 89,5…138,4 |
+| Hüfte links | −32,8…39,7 | 5,3…76,4 | −26,5…77,4 | −26,5…48,9 |
+| Hüfte rechts | −28,2…45,3 | −4,8…61,0 | −21,2…77,0 | −29,9…50,5 |
+| Schulter links | −46,7…−9,2 | −61,9…−1,5 | −50,8…28,9 | −48,5…3,6 |
+| Schulter rechts | −61,3…−4,2 | −101,2…−4,8 | −51,7…28,2 | −52,5…0,9 |
+| Ellbogen links | 87,8…143,3 | 29,3…120,9 | 65,7…124,9 | 94,1…133,5 |
+| Ellbogen rechts | 101,1…140,6 | 32,8…97,0 | 65,0…134,0 | 99,0…135,8 |
+| Schulter gegen Becken | −14,9…13,4 | 0,5…24,2 | −16,7…10,2 | −11,7…8,6 |
+| Becken seitlich | −8,6…6,5 | −5,2…23,2 | −9,0…4,8 | −5,9…5,4 |
+| Schultern seitlich | −6,8…−0,9 | −9,6…27,8 | −3,7…2,3 | −3,0…2,0 |
+| Rumpf zum Lot | 5,6…18,6 | 2,5…48,0 | 5,4…14,2 | 6,4…12,5 |
+
+Wie bei `gkv.py` wird jeder Winkel über drei Bilder gemittelt und die absolute zweite Differenz gebildet. Das Sprungmaß mittelt die 14 einzelnen 90. Perzentile. Vorher ergeben sich 3,185° je Bild² und am linken Knie in Bild 250 eine Spitze von 17,25°. Die im Auftrag genannten 10° konnte ich als Maximum dieses Fensters nicht bestätigen. 16_46 ergibt 1,485° und 127_05 1,025° im Mittel. Die Knie beugen sich im Spiel noch stärker als bei 16_46, die Arme schwingen weiter vor und die seitliche Beckenkippung ist kleiner.
+
+| Probe | Mittel in °/Bild² | Maximum in °/Bild² | Ballengleiten p90 in cm/s |
+|---|---:|---:|---:|
+| Sprint eben | 1,794 | 4,980 | 0,039 |
+| Sprint auf dem Filmweg | 1,787 | 4,997 | 0,024 |
+| Halt eben | 1,378 | 4,882 | siehe Phasenprobe |
+| Halt auf dem Filmweg | 1,385 | 5,099 | < 12 |
+
+Halt wie bei `ku-halt-s` ab 132 Bildern mit W und Shift, Filmweg ab x/z 1020/−1460 in Œntal. Bei einer zusätzlichen Prüfung auf der Ebene mit Loslassen in jedem Bild von 180 bis 251 betrug die höchste Spitze 5,917°. Für Lauf → Sprint, Wende und Halt gelten weiterhin höchstens 2,5 cm beim Kontaktwechsel und unter 12 cm/s Ballengleiten im 90. Perzentil. Die Phasenprobe bei 6,5 m/s prüft je 18 Zeitpunkte für Halt, Wende und Sprung. Beim Halt erreicht das Gleiten maximal 6,119 cm/s im 90. Perzentil, beim Wenden 5,552 cm/s und beim Übergang vom Lauf zum Sprint 0,592 cm/s. Die zugehörigen Kontaktwechsel bleiben bei 2,136, 2,313 und 1,639 cm. Nach dem Sprung beträgt die geringste Kniebeugung beim Abfangen 15,803° gegenüber mindestens 15°. Der Spieltest mit Sichtprüfung steht aus.
+
+### Folgen für das Spiel, ohne Eingriff in Inhalte oder Kampfwerte
+
+**Verfolger.** Keine hinterlegte Laufgeschwindigkeit eines Gegners oder Tiers liegt zwischen 6,5 und 8,5 m/s. Die Geschwindigkeit beim Verfolgen ist von einem einzelnen Angriff oder dem Auseinanderschieben überlappender Körper zu unterscheiden.
+
+| Fundstelle | Tempo in m/s |
+|---|---:|
+| `content/gegner/fuchs.json` | 4,5 |
+| `content/gegner/wolf.json`, `wachwolf.json` | 4 |
+| `content/gegner/gams.json` | 3,5 |
+| `content/gegner/speermann.json`, `wegelagerer.json` | 3 |
+| `content/gegner/axtmann.json` | 2,6 |
+| `src/kampf/echtzeit.ts`, Vorgabe für Grathorn, Keiler, Myzelmolch und Übungsgegner | 2,4 |
+| `content/kleintiere.json`, Flucht | 6 |
+| `src/spieler/begleiter.ts`, Begleitwolf | 11 |
+| `content/bewegung.json`, Reiten | 13 |
+
+**Eimer.** In `content/stueck/der-eimer.json` bezeichnet `eimer.schwappen.rennen` mit 8,5 m/s die Obergrenze des Schwappens. Keine Figur hat dort ein eigenes Lauftempo. Nach `src/spiel/eimer.ts` sinkt der Inhalt von anfangs 7,5 l bei langem gleichmäßigem Sprint gegen 5,90 l statt 2,00 l. Ohne Ruck bleibt er über der Abgabemenge von 3 l. Auch `gang.rennen` mit 4,04 m/s in `content/figurlaufzeit.json` ist ein Clipwert.
+
+**Sprung.** Bei gleicher Höhe und ungebremstem Vortrieb ergeben sich mit 3,2 m/s senkrechtem Absprung und 9,81 m/s² Schwerkraft 0,652 s Flugzeit und 0,522 m Höhe. Die horizontale Weite sinkt von 5,545 auf 4,241 m. Lücken über 4,241 bis 5,545 m fallen damit aus der theoretischen Reichweite. Ohne Kimodo gelten 5,4 m/s Absprung und rund 9,36 m Weite. `tools/masstab.ts` berechnet Wege und Zeiten, `tools/gleitcheck.ts` den Gleitflug ab dem Scheitel bei 5,4 m/s Absprung. Beide enthalten keine Liste zwingender Sprungstellen.
+
+**Gelände.** Rechenprobe an den entpackten Wasserlinien von `public/world/{oental,fahlmoos,aschefeld}.json` mit Höhenfeld wie in `tools/gleitcheck.ts`. Je Segment ab 0,1 m Länge und mit mindestens 7 m Abstand zum Kartenrand wurde die Mitte in beiden Richtungen senkrecht geschnitten. Absprung am trockenen Nennufer mit 0,1 mm Zugabe, W und Shift bei 60 Hz bis zum ersten Bodenkontakt, ohne Brücken, Gleiter und Objektkollisionen. Ab 0,30 m Wassertiefe begrenzt `src/scenes/RegionsSzene.tsx` den Vortrieb auch in der Luft auf 1,9 m/s. Die einzige Linie im theoretisch verlorenen Breitenbereich, Fahlmoos 135 mit 5 m, scheiterte bei dieser Probe schon vorher. Betroffen sind 2 m breite Gräben. Bei 327 von 758 geprüften Richtungen reicht der bisherige Absprungpunkt nicht mehr. Die Probe belegt keine vollständig abgeschnittene Route.
+
+| Gebiet | Verlorene Richtungen | Betroffene Segmentmitten | Beispiel x/z in m |
+|---|---:|---:|---:|
+| Œntal | 12 von 36 | 7 | 409,62 / −1550,32 |
+| Fahlmoos | 248 von 574 | 130 | 1267,14 / −1332,86 |
+| Aschefeld | 67 von 148 | 38 | −1497,85 / 102,50 |
+
+Betroffene Einträge in `linien`, ab null gezählt, jeweils mindestens eine Richtung an einer Segmentmitte.
+
+- Œntal 29, 30, 115–117.
+- Fahlmoos 15, 16, 21, 22, 26, 29, 33, 35, 37, 38, 42–45, 47, 50, 56, 59, 63–65, 67, 69–71, 74–76, 85, 88, 89, 95, 96, 100–102, 105, 106, 108, 116, 117, 119, 122–124, 127, 128, 131, 134, 140, 146, 149–152, 154, 159–161, 164–166, 171.
+- Aschefeld 42, 49, 51–53, 59, 74, 76, 90, 98, 99, 103, 110, 114, 115.
+
+**Übungsbot.** `node --import tsx tools/kampfbot.ts 60 --rollendauer=0.8 --schritt=1 --renntempo=8.5` und derselbe Lauf mit `--renntempo=6.5`. Der Tempoparameter aktiviert das bestehende Nachsetzen im Lauf für Weg und Zeitfenster. Je 126 Zeilen mit identischen Saaten 1000 bis 1059. Nur Wegelagerer + Wolf, Klinge, müde erreicht mindestens acht Prozentpunkte Unterschied. Die Siege sinken von 35/60 auf 27/60 (58,33 auf 45,00 %, −13,33 Prozentpunkte). Insgesamt 7067 → 7057 Siege bei je 7560 Kämpfen. Mit der Standardrolle von 0,55 s ohne Ausweichschritt bleibt jede Zeile unter der Schwelle, maximal vier Siege Unterschied. Die Sperre des M1 konnte in der Sandbox keine Wartemarke schreiben. Die Botläufe liefen nacheinander.
