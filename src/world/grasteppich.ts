@@ -41,6 +41,7 @@ import { WIESE_UNVERAENDERT, WINDRICHTUNG, wuchszug } from './bergwiese.js';
 import { DORFWIESE_AN, DORFWIESEN_RAND_GLSL, HOFNARBE_GLSL, RASENWECHSEL, blockanteil, dorfhalm, dorfsaum, dorfwiesenAnteil, dorfwiesenzug, hofflaeche, lagergras } from './dorfwiese.js';
 import { einfahrtwuchs } from './hofzufahrt.js';
 import wildplan from '../../content/wildwuchs.json';
+import { altgras } from './ortsgehoelz.js';
 import { graslicht } from './wildwuchs.js';
 import { grasring, grasprofilGlsl, ufermaske, UFER_GLSL, zonenende, halmmittel, grundduerre, talduerre, reliefduerre,
   ADERMITTEL, WIESENBILD_GLSL, NAHANTEIL, MITTELANTEIL, WURZELANTEIL, NARBENMITTEL, BLATT_GLSL } from './grasfluss.js';
@@ -1425,8 +1426,17 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
         if (hf > 0) hf *= rand <= kiessaum ? 0 : .42 + .58 * wiese;
       }
       if (d > 0 && kronen?.wechsel) {
-        d *= graslicht(kronenlicht(kronen,x,z));
+        const licht=graslicht(kronenlicht(kronen,x,z));
+        d *= licht;
         if (kronen.wechsel(x,z)) { d *= wildplan.bewuchs.wechselDichte; wuchshoehe *= wildplan.bewuchs.wechselHoehe; }
+        else if (licht>0 && hf>0 && !torf && !imHof && !rain && !uferprofil && (!saum || saum.rand>0)
+          && (biom==='siedlung'||biom==='ruine'||biom==='wiese') && kronen.hauswiese?.(x,z)) {
+          const hoehe=altgras(x,z,licht);
+          wuchshoehe=Math.max(wuchshoehe,hoehe);
+          // Vorjährige Halme bleiben örtlich stehen. Bodenfeuchte und
+          // Niedertreten haben Vorrang. Kein zusätzliches Halmgitter.
+          trocken=Math.max(trocken,hoehe*(1-nass));
+        }
       }
       datenNeu[k] = uferprofil && (uferprofil.gewicht || uferprofil.abtrag) ? hoeheAufFlaeche(feld,x,z) : h;
       datenNeu[k + 1] = d; datenNeu[k + 2] = wuchshoehe; datenNeu[k + 3] = hf;

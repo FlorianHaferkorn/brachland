@@ -4,7 +4,9 @@ import daten from '../../content/wildwuchs.json';
 import { baumgruppen, blenderBaum, type Baumform } from './baumregister.js';
 
 export type Scan = keyof typeof daten.scan;
-export type Modell = Baumform | Scan | 'hasel' | 'duerr';
+export type Gebuesch = 'hasel' | 'holunder' | 'brombeere';
+export type Modell = Baumform | Scan | Gebuesch | 'duerr';
+export const istGebuesch = (form:Modell):form is Gebuesch => form==='hasel'||form==='holunder'||form==='brombeere';
 export const istBaum = (form:Modell):form is Baumform|'duerr' => form==='duerr' || Object.hasOwn(baumgruppen,form);
 type Baum = keyof typeof daten.kronenbreite;
 export const istScan = (form:Modell):form is Scan => Object.hasOwn(daten.scan,form);

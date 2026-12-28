@@ -1,4 +1,6 @@
 /** D1724. Dieselben Daten für den Spielstart und die Wegprüfung. */
+import daten from '../../content/wildwuchs.json';
+import { scanvorlage } from './wildmodell.js';
 import milbinger from '../../content/milbinger-substanz.json';
 import { BEWOHNER, FRAGMENTE, ORTE, REVIERKARTEN, nachMetern, regentOrt } from '../data/inhalte.js';
 import type { Region, Wildboden } from '../data/schema.js';
@@ -73,6 +75,7 @@ export function wildstart(region:Region, welt:Weltdaten, feld:HoehenFeld, bestan
     ? wild.bestand.filter(p=>!istMoorgehoelz(p)) : wild.bestand);
   const raster=baumRaster(baeume);
   raster.wechsel=frei.wechsel;
+  raster.hauswiese=wild.hauswiese;
   const straeucher=new Map<number,Wildpflanze[]>();
   raster.dickicht=strauchsaum([],straeucher);
   raster.saatBereit=false;
@@ -87,8 +90,21 @@ export function wildstart(region:Region, welt:Weltdaten, feld:HoehenFeld, bestan
     for(let i=0;i<neu.pflanzen.length;i+=32) {
       const teil=neu.pflanzen.slice(i,i+32);
       strauchsaum(teil,straeucher);
-      for(const p of teil) if((p.art!=='gras' && p.art!=='goldrute' && p.art!=='schilf')
-        || graslicht(kronenlicht(raster,p.x,p.z))>0) pflanzen.push(p);
+      for(const p of teil) {
+        if(p.art==='gras'||p.art==='goldrute'||p.art==='schilf') {
+          if(!graslicht(kronenlicht(raster,p.x,p.z))) continue;
+        }
+        // Unter dem Kronenschirm wechseln die Staudenhorste zu Farn.
+        // Der größere Wedelkreis muss noch vollständig neben den Wegen liegen.
+        if(p.art==='nessel' && kronenlicht(raster,p.x,p.z)<daten.ort4.farnLicht) {
+          const f=scanvorlage('farn',daten.scan.farn[0]*p.faktor);
+          if(!frei.amSockelGesperrt(p.x,p.z,f.radius)) {
+            pflanzen.push({...p,...f,art:'farn'});
+            continue;
+          }
+        }
+        pflanzen.push(p);
+      }
       yield;
     }
     raster.saatBereit=true;

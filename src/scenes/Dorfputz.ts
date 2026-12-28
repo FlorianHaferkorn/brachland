@@ -2,6 +2,8 @@
  * Bei Ausfall des Puffers bleibt die gezeichnete Schicht geschlossen. */
 import * as T from 'three';
 import dorf from '../../content/dorfheute.json';
+import wild from '../../content/wildwuchs.json';
+import { WILDWUCHS_AN } from '../world/wildwuchs.js';
 import { bruchkarte, formen, sektoren, type Putzstelle } from '../world/dorfkalk.js';
 import { DORF_PUFFER, DORFPUTZ_AN } from '../world/dorfheute.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
@@ -256,6 +258,34 @@ const kalkLagen=DORFPUTZ_AN ? /* glsl */`    vec2 phase=vec2(.73*p.y+.23*p.x,.94
       korn=mix(korn,textureGrad(uAltKalkN,alt,dx/altM,dy/altM).xyz*2.-1.,w);
     }`;
 
+// D1724. Der Putzpuffer enthält Meter ab der Traufe oder ab der
+// Fensterbank. 72 mm seitlicher Überstand wie bei baueFassadenbank.
+// Ruhende Rückstände nach vielen Regenfällen, keine Wasseranimation.
+// Dunklere Nordseite nach D1702. Alle Mischgewichte sind Setzungen.
+const wandspur=WILDWUCHS_AN ? /* glsl */`
+    if (vStufe>.75) {
+      float quelle=floor(vRaumUv.z+.5);
+      bool bank=quelle==11. || (quelle==9. && q.y<0.);
+      bool rinne=quelle==10. || quelle==12.;
+      if (bank || rinne || vHoehe<${spritzM[1]}) {
+        ${DORFPUTZ_AN ? '' : `float lauf=verfallFein(p/vec2(${regenM.join(',')}),${1/regenM[0]});
+        float nass=.78-.22*scanN.z;
+        float fleck=clamp(w+.47*(anstrich.r-.55),0.,1.);
+        float fuss=1.-smoothstep(.04,mix(${spritzM.join(',')},fleck),vHoehe);`}
+        float breiteM=${regenM[0]}*(.6+fleck)+verfallPixel;
+        float ende=abs(abs(q.x)-${(dorf.wohnhaus.fensterBreiteM/2+.072).toFixed(3)});
+        float bahn=bank ? 1.-smoothstep(.02,breiteM,ende)
+          : quelle==10. ? 1.-smoothstep(.04,2.*breiteM,abs(q.x))
+          : rinne ? smoothstep(.27,.8,lauf) : 0.;
+        float tiefe=(bank ? ${wild.wand.bankM} : ${wild.wand.traufM})*(.52+.48*lauf);
+        float ablauf=bahn*(1.-smoothstep(.02,tiefe,-q.y))*(.55+.45*lauf);
+        float algen=nass*max(ablauf,.54*fuss);
+        float moos=nass*fuss*smoothstep(.22,.74,.62*fleck+.38*lauf);
+        ton*=mix(vec3(1.),vec3(${wild.wand.algen.join(',')}),algen);
+        ton*=mix(vec3(1.),vec3(${wild.wand.moos.join(',')}),moos);
+      }
+    }` : '';
+
 export const KALK_FARBE=/* glsl */`
   vec3 kalkNormale=vHausNormal;
   if (dorfKalk) {
@@ -292,7 +322,7 @@ ${kalkLagen}
     feuchte+=nass*(.065*lauf+.087*fuss*fleck)-.016;
     ` : ''}vec3 haus=mix(vec3(dot(vColor.rgb,vec3(.2126,.7152,.0722))),vColor.rgb,${hausFarbe});
     vec3 ton=haus*vec3(${wandTon.map(x=>x.toFixed(2)).join(",")})*anstrich*(1.-feuchte-.055*floor(vZustand.x));
-    if(abs(vRaumUv.z-9.)<.1) ton*=mix(vec3(.64,.67,.71),vec3(.29,.41,.19),1.-smoothstep(0.,.15,vHoehe));
+    if(abs(vRaumUv.z-9.)<.1) ton*=mix(vec3(.64,.67,.71),vec3(.29,.41,.19),1.-smoothstep(0.,.15,vHoehe));${wandspur}
     float grau=mix(.63,dot(anstrich,vec3(.2126,.7152,.0722)),.36);
     vec3 sand=mix(vec3(${(unterputzTon[0]*.2126+unterputzTon[1]*.7152+unterputzTon[2]*.0722).toFixed(3)}),vec3(${unterputzTon.join(",")}),.8)*grau*.95;
     float lippe=1.-smoothstep(.0,.025+breite*.45,abs(randAbstand));

@@ -549,6 +549,7 @@ owns: *.ts, *.tsx
 | `world/wildwuchs.ts` | D1722–D1724 · Saat, Standort, Altersgruppen, Kronenlicht und Windwurf. |
 | `world/wildwechsel.ts` | Wegachsen, Türsäume, Reviere und Spielziele in Metern. |
 | `world/wildstand.ts` | Verbindet Regionsdaten und Altbestand mit der Aussaat. |
+| `scenes/Heckenform.ts` | D1724 · Gebogene Brombeerruten und Holunder mit belaubten Endtrieben aus dem Strauchatlas. |
 | `scenes/Wildwuchs.tsx` | Instanzpuffer der acht Scans und Baumübergabe an die Prop-Gruppen. |
 | `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. D1701 ergänzt verzweigte Hafttriebe mit freien Spitzen an 506. |
 | `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |

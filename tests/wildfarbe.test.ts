@@ -94,7 +94,7 @@ test('Streu behält den Atlas und löst seine Deckung vor dem Alpha-Test auf', t
   const {vertexShader,fragmentShader} = shader(m);
   assert.match(vertexShader,/vStreuSaat = fract\(dot\(instanceMatrix/);
   assert.match(fragmentShader,/diffuseColor.a \*= 1.-rand[^;]+;\s+#include <alphatest_fragment>/);
-  assert.match(fragmentShader,/diffuseColor.rgb = max\(diffuseColor.rgb,[^;]+;\s+#include <lights_physical_fragment>/);
+  assert.match(fragmentShader,/diffuseColor.rgb = max\(diffuseColor.rgb,[^;]+;[\s\S]*float laubwert[\s\S]*#include <lights_physical_fragment>/);
 });
 
 test('Dichte Kronendecke, ortsfest unregelmäßiger Rand, Wiese außerhalb frei', () => {

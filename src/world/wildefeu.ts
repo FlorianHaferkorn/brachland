@@ -57,6 +57,14 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
     const ziel=jung ? spanne(plan.fussM,zufall()) : alt ? hoch : hoch*(.43+.5*zufall());
     const stufen=Math.max(1,Math.round(ziel/schritt));
     const a=winkel(), b=winkel(), drift=(zufall()-.5)*.49;
+    // Ein eigener Farbton je Stock, unabhängig davon, welche seiner
+    // Triebe die Öffnungen erreichen. Der Zufallsstrom bleibt räumlich.
+    const streue=mulberry(v.saat ^ Math.imul(i+1,16777619));
+    const ton=(2*streue()-1)*plan.tonstreuung;
+    const linksPhase=streue()*2*Math.PI, rechtsPhase=streue()*2*Math.PI;
+    // Einbuchtungen auf mehreren Höhen, je Seite unabhängig. Die
+    // Leitachse behält ihren Halt auch auf schmalen Pfeilern.
+    const einzug=(h:number,phase:number)=>plan.randM*(.42+.37*Math.sin(2.4*h+phase)+.21*streue());
     const linksAb=Math.ceil((links+.34-fuss)/schritt), rechtsBis=Math.floor((rechts-.34-fuss)/schritt);
     const spitzen:number[]=[];
     for(let j=linksAb;j<=rechtsBis;j++) {
@@ -66,7 +74,7 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
     }
     let nummer=0, krone:number|undefined, kopf=0;
     function karte(u:number,y:number,d:number,groesse:number,richtung:number,flaeche?:Ort) {
-      melde({ort:ort(u,y,d),wurzel,normal:v.normal,flaeche,vorstand:.04,groesse,
+      melde({ort:ort(u,y,d),wurzel,normal:v.normal,flaeche,vorstand:.04,groesse,ton,
         winkel:richtung,saat:v.saat+Math.imul(i+1,16777619)+Math.imul(++nummer,73856093)});
     }
     // Am Boden noch ohne Neigung ansetzen. Je Wandstreifen genügt
@@ -74,9 +82,24 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
     const sockel:number[]=[];
     type Knoten={u:number;y:number};
     let vorher=new Map<number,Knoten>([[0,{u:fuss,y:grund}]]);
+    // Je Seite ein schmaler Ausläufer, solange die Sehne auf dem
+    // Mauerwerk bleibt. Höchstens 0,50 m Abstand pro Schritt (Setzung).
+    function auslaeufer(p:Knoten,seite:number) {
+      for(let j=0;j<3;j++) {
+        const u=p.u+seite*(.27+.11*streue()), y=p.y+.14+.18*streue();
+        if(u<.36 || u>v.laenge-.36 || y>v.traufe-.35 ||
+           y<boden(u)+.09 || !frei(u,y,p.u,p.y)) break;
+        // Je Blattlage 2 cm vor der vorherigen (Setzung), damit
+        // überlappende Blätter nicht in derselben Ebene liegen.
+        karte(u,y,.025+.02*j,.86-.03*j,Math.atan2(u-p.u,y-p.y));
+        p={u,y};
+      }
+    }
+    const linksBei=Math.floor(stufen*(.29+.26*streue())), rechtsBei=Math.floor(stufen*(.55+.28*streue()));
     for(let r=0;r<stufen && vorher.size;r++) {
       if(r%2===0) yield;
       const t=(r+.5)/stufen, h=t*ziel, reihe=new Map<number,Knoten>();
+      const von=links+einzug(h,linksPhase), bis=rechts-einzug(h,rechtsPhase);
       const reichweite=Math.min(Math.max(-linksAb,rechtsBis),Math.ceil(h*Math.max(a,b)/schritt));
       // Von der Achse nach außen, auch seitlich am Sturz entlang.
       for(let k=0;k<=2*reichweite;k++) {
@@ -86,7 +109,7 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
         if(!r && j!==0 && !reihe.has(j-Math.sign(j))) continue;
         const u=fuss+du+(zufall()-.5)*.12+(r ? Math.sin(4*t)*drift : 0);
         const y=grund+h+(zufall()-.5)*.09;
-        if(u<.27 || u>v.laenge-.27) continue;
+        if(u<.27 || u>v.laenge-.27 || (j<0 && u<von) || (j>0 && u>bis)) continue;
         // Auch die Sehne zwischen zwei Haftstellen braucht Putz.
         // 80 cm ist die kleinste Kartenkante in diesem Bestand.
         const halt=(p?:Knoten)=>p && (p.u-u)**2+(p.y-y)**2<.8**2 && frei(u,y,p.u,p.y);
@@ -95,8 +118,17 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
         const stand=sockel[j-linksAb] ??= boden(u);
         if(y<stand+.09) continue;
         reihe.set(j,{u,y});
-        karte(u,y,.018+.058*zufall(),1.08-.20*t-.065*zufall(),Math.atan2(du,h));
+        // Kleinere, frischere Spreiten im diesjährigen Austrieb an
+        // der Spitze und am freien Rand. Setzung 0,80–1,08 m je Karte.
+        const frisch=jung || u-von<.32 || bis-u<.32 ? .76 : 0;
+        const anteil=Math.max(frisch,.78*t)+.21*zufall();
+        karte(u,y,.018+.058*zufall(),1.08-.28*anteil,Math.atan2(du,h));
         if(r===stufen-1 && alt && (krone===undefined || zufall()<.24)) { krone=u; kopf=y; }
+      }
+      if(!jung && reihe.size && (r===linksBei || r===rechtsBei)) {
+        const seite=r===linksBei?-1:1;
+        const j=seite<0?Math.min(...reihe.keys()):Math.max(...reihe.keys());
+        auslaeufer(reihe.get(j)!,seite);
       }
       vorher=reihe;
     }

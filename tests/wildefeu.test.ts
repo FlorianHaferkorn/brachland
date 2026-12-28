@@ -8,10 +8,10 @@ import { ladeSpielwelt } from '../tools/spielwelt.js';
 import wild from '../content/wildwuchs.json';
 import dorf from '../content/dorfheute.json';
 
-const spiel=await ladeSpielwelt('oental','wildwuchs4=1');
-const {efeuvorrat,setzeEfeuSammler,kartenMatrizen,efeuKartenMaterial}=await import('../src/world/efeukarten.js');
-const {fertigstellen,WILDWUCHS4_AN}=await import('../src/world/wildwuchs.js');
-assert.ok(WILDWUCHS4_AN);
+const spiel=await ladeSpielwelt('oental','wildwuchs=1');
+const {efeuvorrat,setzeEfeuSammler,kartenMatrizen,kachelGeometrie,efeuKartenMaterial}=await import('../src/world/efeukarten.js');
+const {fertigstellen,WILDWUCHS_AN}=await import('../src/world/wildwuchs.js');
+assert.ok(WILDWUCHS_AN);
 const wand:Efeuwand={
   laenge:9,traufe:6,start:[0,0],normal:[0,1],boden:()=>0,saat:1,hausprobe:0,
   oeffnungen:[{u0:3,u1:4,y0:0,y1:2.1},{u0:6,u1:7,y0:1,y1:2.3},{u0:2,u1:3,y0:3.9,y1:5.2}],
@@ -62,6 +62,44 @@ for(let saat=1;saat<=32;saat++) {
   }
 }
 assert.ok(oben && unten && amFenster && ohneDach);
+
+// Dieselbe Pflanze behält ihren Ton über die gesamte Wand. Die
+// dritte Matrixachse verändert auf der flachen Karte keinen Eckpunkt.
+const g=kachelGeometrie(0), pos=g.getAttribute('position');
+for(let i=0;i<pos.count;i++) assert.equal(pos.getZ(i),0);
+const toene=new Map<NonNullable<EfeuKarte['wurzel']>,number>();
+const {randM,tonstreuung,saettigung,helligkeit,rauheit}=wild.efeu4;
+let spitze=false;
+for(let saat=1;saat<=16;saat++) {
+  const k=wachse({...wand,saat,oeffnungen:[]});
+  for(let i=0;i<k.length;i++) {
+    const p=k[i], w=p.wurzel!;
+    assert.ok(p.ton!==undefined && Math.abs(p.ton)<=tonstreuung);
+    if(toene.has(w)) assert.equal(toene.get(w),p.ton);
+    toene.set(w,p.ton);
+    const a=kartenMatrizen([p])[0][0], b=kartenMatrizen([{...p,ton:0}])[0][0];
+    assert.ok(Math.abs(new Vector3().setFromMatrixColumn(a,2).length()-3-p.ton)<1e-8);
+    for(let j=0;j<pos.count;j++) {
+      const ecke=new Vector3().fromBufferAttribute(pos,j);
+      assert.deepEqual(ecke.clone().applyMatrix4(a),ecke.applyMatrix4(b));
+    }
+    // Mindestens ein Ausläufer steigt seitlich über die Einbuchtung
+    // hinaus. Das Ende bleibt verbunden und trägt kleinere Spreiten.
+    if(i<3 || Math.abs(p.groesse-.8)>1e-8) continue;
+    for(let j=i-1;j<=i;j++) {
+      assert.ok(k[j].groesse<k[j-1].groesse);
+      assert.ok(k[j].ort[1]>k[j-1].ort[1]);
+      assert.ok(new Vector3(...k[j].ort).distanceTo(new Vector3(...k[j-1].ort))<.51);
+    }
+    const ansatz=new Vector3(...k[i-2].ort);
+    const anschluss=k.slice(0,i-2).filter(a=>a.wurzel===w && ansatz.y>a.ort[1] &&
+      ansatz.distanceTo(new Vector3(...a.ort))<.51);
+    assert.ok(anschluss.length);
+    if(anschluss.some(a=>Math.abs(p.ort[0]-a.ort[0])>randM)) spitze=true;
+  }
+}
+assert.ok(spitze && new Set(toene.values()).size===toene.size);
+g.dispose();
 
 // Bruttofläche einschließlich der Öffnungen. Den wirklichen Blattumriss
 // je 4 cm nur einmal zählen, auch bei überlappenden Karten (D1701).
@@ -114,10 +152,15 @@ const lade=ImageLoader.prototype.load;
 ImageLoader.prototype.load=()=>({} as HTMLImageElement);
 const m=efeuKartenMaterial();
 ImageLoader.prototype.load=lade;
-const sh={fragmentShader:ShaderLib.standard.fragmentShader} as Parameters<typeof m.onBeforeCompile>[0];
+const sh={vertexShader:ShaderLib.standard.vertexShader,fragmentShader:ShaderLib.standard.fragmentShader} as Parameters<typeof m.onBeforeCompile>[0];
 m.onBeforeCompile(sh,{} as Parameters<typeof m.onBeforeCompile>[1]);
 const f=sh.fragmentShader, t=wild.efeu4.durchlicht.toFixed(3);
 assert.deepEqual(m.color.toArray(),dorf.wuchs.giebelefeu.blattton);
+assert.equal(m.roughness,rauheit);
+assert.ok(helligkeit[0]<1 && helligkeit[1]>1 && saettigung<1 && rauheit>.6);
+assert.ok(sh.vertexShader.includes('length(instanceMatrix[2].xyz)-3.'));
+assert.ok(sh.vertexShader.includes('mix('+helligkeit.map(h=>h.toFixed(3)).join(',')+',jung)'));
+assert.ok(f.includes('mix(vec3(grauEfeu),diffuseColor.rgb,'+saettigung.toFixed(3)+')*vEfeuton'));
 assert.ok(f.includes('#include <normal_fragment_maps>'));
 assert.ok(f.includes('mix('+dorf.wuchs.giebelefeu.tief+', 1.0, texture2D(normalMap'));
 assert.ok(f.includes('irradiance+='+t+'*(hinten-vorn)'));
@@ -125,7 +168,7 @@ assert.ok(f.includes('mix(reflectedLight.directDiffuse,gegenlicht,'+t+')'));
 assert.ok(f.includes('hemisphereLights[0].skyColor') && f.includes('#define GEGENLICHT'));
 // Getrennte Schattenprobe. Himmelsbestrahlung auf 1 normiert,
 // Boden auf 0, Lichtquelle hinter der Mauer, also kein Direktlicht.
-// Verdunklung nur aus der gemappten Tiefe und der wirklichen Normale.
+// Stock mit neutralem Farbversatz und mittlerem Blattalter.
 const normal=await sharp('public/material/efeu-karten-normal.webp').raw().toBuffer();
 assert.equal(info.channels,4);
 assert.equal(data.length,normal.length);
@@ -139,8 +182,10 @@ for(let y=4;y<info.height;y+=8) for(let x=4;x<info.width;x+=8) {
   const vorne=.5+.5*n.y, hinten=1-vorne, alpha=normal[i+3]/255;
   const licht=((1-d)*vorne+d*hinten+.20)/Math.PI;
   assert.ok(licht>0);
-  for(let j=0;j<3;j++) gruen[j]+=linear[data[i+j]]*dorf.wuchs.giebelefeu.blattton[j]
-    *(tief+(1-tief)*alpha)*licht;
+  const rgb=dorf.wuchs.giebelefeu.blattton.map((ton,j)=>linear[data[i+j]]*ton);
+  const grau=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  for(let j=0;j<3;j++) gruen[j]+=(grau+(rgb[j]-grau)*saettigung)
+    *(helligkeit[0]+helligkeit[1])*.5*(tief+(1-tief)*alpha)*licht;
   // D1088, HAUSEFEU_AN, Grünkanal.
   vorher+=linear[data[i+1]]*(.55+.45*alpha)*vorne*1.95/Math.PI;
 }

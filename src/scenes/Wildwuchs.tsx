@@ -10,10 +10,11 @@ import { meldeAufbau } from './ladezeit.js';
 import { SPIELPAUSE, useSpielbild } from './spielbild.js';
 import { baueWindMaterial, windAusHoehe } from '../world/windmaterial.js';
 import { landschaftsStrauchGeometrie, hofStrauchMaterial } from '../world/hofstrauch.js';
+import { heckenform } from './Heckenform.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import { mitKameralaub } from '../world/kameralaub.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
-import { baumdatei, istBaum, type Scan } from '../world/wildmodell.js';
+import { baumdatei, istBaum, istGebuesch, type Scan } from '../world/wildmodell.js';
 import { wildindex, stufen, type Wildgruppe, type Stufe } from '../world/wildsicht.js';
 import type { Stamm, Wildpflanze } from '../world/wildwuchs.js';
 import type { PropChunk, PropInstanz } from '../world/props.js';
@@ -28,7 +29,7 @@ export function scanmatrix(ort:THREE.Object3D,p:Wildpflanze) {
   ort.position.set(p.x,p.y+(p.versatz??-tiefe*p.faktor),p.z);
   ort.rotation.set(p.rolle??0,p.drehung,p.neigung,'YZX');
   // Die regionale Hasel ist auf einen Meter normiert, die Scans auf ihr Originalmaß.
-  ort.scale.setScalar(p.form==='hasel'?p.hoehe:p.faktor);
+  ort.scale.setScalar(istGebuesch(p.form)?p.hoehe:p.faktor);
   ort.updateMatrix();
   return ort.matrix;
 }
@@ -65,9 +66,10 @@ function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scan
   const kapazitaet=useRef(1);
   const max=Math.max(kapazitaet.current,2**Math.ceil(Math.log2(pflanzen.length)));
   const hasel=STRAUCH_BEGINN+1;
-  const geo=form==='hasel'?landschaftsStrauchGeometrie(hasel,stufe):bild.geometrien.get(form+'_'+stufen.indexOf(stufe))!;
+  const geo=form==='hasel'?landschaftsStrauchGeometrie(hasel,stufe)
+    :form==='holunder'||form==='brombeere'?heckenform(form):bild.geometrien.get(form+'_'+stufen.indexOf(stufe))!;
   const holz=form==='aeste'||form==='stamm';
-  const material=useMemo(()=>form==='hasel'?mitRegenfilm(hofStrauchMaterial(hasel),'laubkarte')
+  const material=useMemo(()=>istGebuesch(form)?mitRegenfilm(hofStrauchMaterial(hasel),'laubkarte')
     :holz?bild.holz:bild.wind.material,[form,hasel,holz,bild]);
   useLayoutEffect(()=>{
     const mesh=ref.current!, ort=new THREE.Object3D(), ton=new THREE.Color();

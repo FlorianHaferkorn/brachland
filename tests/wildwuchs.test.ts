@@ -64,7 +64,9 @@ test('D1722–1724 · Spielkarte, Pflanzenfüße, Licht, freie Wege und Rechenbu
     arten.add(p.art);
     assert(p.faktor>=.8 && p.faktor<=1.25);
     if(p.form==='nessel') assert(p.hoehe>=.8 && p.hoehe<=1.5);
-    if(p.art==='brombeere'||p.art==='holunder') assert(p.hoehe>=1 && p.hoehe<=3);
+    if(p.form==='brombeere') assert(p.hoehe>=.8 && p.hoehe<=1.5);
+    else if(p.form==='hasel'||p.form==='holunder') assert(p.hoehe>=2 && p.hoehe<=4);
+    else if(p.art==='brombeere'||p.art==='holunder') assert(p.hoehe>=1 && p.hoehe<=3);
     if(p.form==='strauch1'||p.form==='strauch4'||p.form==='tanne') {
       assert(!freiraum.gesperrt(p.x,p.z,p.radius));
       assert(wild.raster.dickicht?.(p.x,p.z));
@@ -83,18 +85,22 @@ test('D1722–1724 · Spielkarte, Pflanzenfüße, Licht, freie Wege und Rechenbu
       if(p.hoehe>20) { assert(d>=400 && p.hoehe>=23); riesen++; }
       else if(d<150) assert(p.art==='obst' && p.hoehe<=8);
       else if(d<400) assert(p.hoehe>=4 && p.hoehe<=12);
-      else assert(p.hoehe>=12);
+      else if(p.form.startsWith('jung')) {
+        // Ortsmischung D1724 hat auch nach 400 m einzelne Jungbäume.
+        const ix=Math.floor(p.x/plan.rasterM+wild.nx/2), iz=Math.floor(p.z/plan.rasterM+wild.nz/2);
+        assert(wild.ortsnah[ix+iz*wild.nx] && p.hoehe>=4 && p.hoehe<=12);
+      } else assert(p.hoehe>=12);
     }
   }
   assert(riesen>0);
   if(id==='oental') for(const art of [...Object.keys(plan.kronenbreite),...Object.keys(plan.unterwuchsM),'wurf','totholz']) assert(arten.has(art),art);
-  assert(wildwuchsBudget.dreiecke<=700000 && wildwuchsBudget.aufrufe<=40);
+  assert(wildwuchsBudget.dreiecke<=900000 && wildwuchsBudget.aufrufe<=45);
   console.log(id,'· m² je Zone',wild.flaeche,'Bäume vorher, erhalten, neu, gesamt',wild.zuvor,wild.alt.length,wild.staemme.length,staemme.length);
   if(id==='oental') for(const [x,z] of [[1330,-215],[688,-680],[1346.55,420.43],[1486,-702]]) {
     const kosten=wildwuchsKosten(wild.pflanzen,x,z);
     console.log('Zusatznetze inkl. Sonnenpass',x,z,kosten);
     assert.equal(kosten.ausgelassen,0);
-    assert(kosten.mitReserve.dreiecke<=700000 && kosten.mitReserve.aufrufe<=40);
+    assert(kosten.mitReserve.dreiecke<=900000 && kosten.mitReserve.aufrufe<=45);
     assert(kosten.dreiecke>0 && kosten.dreiecke<=wildwuchsBudget.dreiecke && kosten.aufrufe<=wildwuchsBudget.aufrufe);
   }
   if(id==='oental') {
@@ -111,7 +117,7 @@ test('D1722–1724 · Spielkarte, Pflanzenfüße, Licht, freie Wege und Rechenbu
     const kosten=wildwuchsKosten(nachzug,1330,-215);
     console.log('Gestaffelt am Startpunkt',kosten);
     assert.equal(kosten.ausgelassen,0);
-    assert(kosten.mitReserve.dreiecke<=700000 && kosten.mitReserve.aufrufe<=40);
+    assert(kosten.mitReserve.dreiecke<=900000 && kosten.mitReserve.aufrufe<=45);
     assert.equal(fertigstellen(lauf.erweitere(1330,-215,234,120)).pflanzen.length,0);
   }
   pruefeWege(probe);

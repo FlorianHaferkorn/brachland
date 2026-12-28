@@ -1,7 +1,6 @@
 /** D1724 · Reflexionsfarben für Birke und Streu. Keine eigene Lichtquelle. */
 import wild from '../../content/wildwuchs.json';
 import { kartenMaterial } from './efeukarten.js';
-import { WILDWUCHS4_AN } from './wildwuchs.js';
 
 const f = wild.farbe3;
 const rgb = (farbe: number[]) => `vec3(${farbe.map(k => k.toFixed(4)).join(',')})`;
@@ -73,16 +72,16 @@ export function wildstreuMaterial() {
       `)
       .replace('#include <lights_physical_fragment>', /* glsl */ `
         diffuseColor.rgb = max(diffuseColor.rgb, ${rgb(f.altlaub)});
-${WILDWUCHS4_AN ? `        // Die linke untere Kachel trägt Kies und Moos. Nur
+        // Die linke untere Kachel trägt Kies und Moos. Nur
         // organische Streu über ihre Helligkeit auf Braun bis Ocker abbilden.
         if (vMapUv.y > .5 || vMapUv.x > .5) {
           float laubwert = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
           diffuseColor.rgb = mix(${rgb(streu.braun)},${rgb(streu.ocker)},smoothstep(.025,.19,laubwert));
           roughnessFactor = ${streu.rauheit.toFixed(3)};
-        }` : ''}
+        }
         #include <lights_physical_fragment>
       `);
   };
-  m.customProgramCacheKey = () => schluessel + (WILDWUCHS4_AN ? '-wild4' : '-wild');
+  m.customProgramCacheKey = () => schluessel + '-wildstreu';
   return m;
 }

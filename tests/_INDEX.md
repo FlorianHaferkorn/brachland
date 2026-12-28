@@ -460,9 +460,10 @@ owns: *.test.ts
 | `dorfscans.test.ts` | D1635 · Dateigröße, Kanäle der Putzhöhen, Deckung je Bildstufe, Wurzelanschluss und ausbleibende Abrufe ohne Schalter. |
 | `dorfwiese.test.ts` | D1635 · Halmdichte, Wuchshöhe, Fußkanten und Lücken am Hof, projizierte Blattdeckung bei 2, 5 und 10 m, Blattlicht, Torweg, Sichtauswahl, Geometrieaufwand und Nesselherden am Wohnblock. |
 | `wildkamera.test.ts` | Kamerafahrt an Jungstämmen, Hang und Laubschnitt vor der Linse. |
-| `brachensaum.test.ts` | Fugen, Wegefreiheit, Kartenmaßstab, Efeuwurzeln und Auflage nach dem Laden. |
+| `brachensaum.test.ts` | Fugen, Wegefreiheit, Kartenmaßstab und Auflage nach dem Laden. |
+| `wildwand.test.ts` | D1724 · Ablaufspuren und Moos an aufgegebenen Häusern. |
 | `wildefeu.test.ts` | D1724 · Haftstellen, Fenster, Deckung, Dachanschluss und Durchlicht im Efeuatlas. |
-| `ortsgehoelz.test.ts` | D1724 · Strauchgruppen, freie Wege, Neigung, Dürrständer und Auswahl an vier Kartenpunkten. |
+| `ortsgehoelz.test.ts` | D1724 · Blattlagen, Hecken an Einfahrten und vor Öffnungen, Altgras, freie Wege, Neigung, Dürrständer und Auswahl an vier Kartenpunkten. |
 | `wildplatten.test.ts` | D1724 · Fugen, Tritt und Auflage, Übergang zur Streu und Laubpalette. |
 | `wildfarbe.test.ts` | D1724 · Holzmaske, Lichtweg, Randverlauf und Kronendecke. |
 | `wildpuffer.test.ts` | D1724 · Bildfrist mit Prüfuhr, Teilübertragungen, Fernbestand und Wurzelfächer. |

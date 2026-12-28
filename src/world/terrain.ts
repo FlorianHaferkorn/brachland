@@ -1,11 +1,11 @@
 import { hebungAmHaussitz, trockenerHausrand, ueberdeckung } from './haussitz.js';
 import { baueKollision } from '../spieler/kollision.js';
 import { baueWasserfeld } from './wasserfeld.js';
-import { kalkfelder, eckriss, type Putzstelle } from './dorfkalk.js';
+import { ablaufquelle, kalkfelder, eckriss, type Putzstelle } from './dorfkalk.js';
 import dorf from '../../content/dorfheute.json';
 import wild from '../../content/wildwuchs.json';
-import { meldeEfeuKarte, meldeWildwand } from './efeukarten.js';
-import { WILDWUCHS4_AN, WILDWUCHS_AN } from './wildwuchs.js';
+import { meldeWildwand } from './efeukarten.js';
+import { WILDWUCHS_AN } from './wildwuchs.js';
 import type { Efeuwand } from './wildefeu.js';
 import { aufgegebenerBlock, balkonfugen, bauzeit, dorfstufe, dorfmessAus, DORFHEUTE_AN, DORF_SCHATTEN, DORFEFEU_AN } from './dorfheute.js';
 import { blockgruen, dorfRanke, dorfGehoelz, giebelefeu } from './dorfwuchs.js';
@@ -755,7 +755,7 @@ export function baueGebaeude(
         const i = (e+j)*3;
         if (raumUv[i+2]>=16 || raumUv[i+2]===9) continue; // Der Schnitt hat bereits seinen eigenen Wasserlauf.
         raumUv[i] = u[j]; raumUv[i+1] = positionen[i+1]-ursprung[1];
-        raumUv[i+2] = raumUv[i+2]===8 ? 10 : 4;
+        raumUv[i+2] = raumUv[i+2]===8 || raumUv[i+2]===11 || raumUv[i+2]===12 ? 10 : 4;
       }
     }
   };
@@ -1049,10 +1049,10 @@ export function baueGebaeude(
     const stark = kalk && stufeJetzt===2 && glutHash(mx0,93.71,mz0)<dorf.kalk.stark;
     if(kalk && hauptkoerper!==false) aufnahme?.kalk?.(stark);
     const bewohntHaus = stufeJetzt === 0;
-    const wildkarte = WILDWUCHS_AN && !bewohntHaus && pflegeabstand >= wild.pflegeM ? meldeEfeuKarte : undefined;
     // Das Haus teilt sich das Alter. Erst nach Wahl des Dachkörpers
     // ist klar, welche Triebe die Traufe überschreiten dürfen.
-    const wildwaende:Efeuwand[] | undefined = WILDWUCHS4_AN && wildkarte && teile && !dorfmessAus('ranken') ? [] : undefined;
+    const wildwaende:Efeuwand[] | undefined = WILDWUCHS_AN && !bewohntHaus && pflegeabstand>=wild.pflegeM &&
+      teile && !dorfmessAus('ranken') ? [] : undefined;
     const werkstatt = !!modern && bewohntHaus && g.art === 'garage' && breite >= dorf.werkstatt.breiteAbM && klein >= dorf.werkstatt.tiefeAbM;
     const geflickt = werkstatt || heute && bewohntHaus && glutHash(mx0, 16.8, mz0) < dorf.flicken;
     const grund = nahboden ?? terrain.hoeheAn;
@@ -1714,6 +1714,7 @@ export function baueGebaeude(
         }
         fensterReihen.push(reihe);
       }
+      const fensterZahl=wandLoch.length;
       const tuerLoch = hatTuer && tuerEingelassen ? {
         u0: eingangU - tuerBreite / 2 - (betontor ? bruchRand : 0), u1: eingangU + tuerBreite / 2 + (betontor ? bruchRand : 0), y0: betontor ? boden : eingangBoden + (tuerAusgebaut ? 0 : .02),
         y1: referenzHaus ? eingangBoden + tuerHoehe + .02 : sturz + (betontor ? .15 : 0),
@@ -1788,9 +1789,18 @@ export function baueGebaeude(
         const u=(v:typeof a)=>(v[2]-z1)*wx-(v[0]-x1)*wz;
         const f=sockel ? undefined : bestimme(u(a),u(b),a[1],c[1]);
         if(f) stellen?.push(f);
+        // Die Scholle benötigt beide Koordinaten selbst. Vorhandene
+        // Leckstellen an der Rinne haben danach Vorrang (markierePutz).
+        const spur=WILDWUCHS_AN && !f && kalkwand && ablaufquelle(kalkwand,fensterZahl,u(a),u(b),c[1],oben);
         const ab=raumUv.length;
         quad(a,b,c,d,sockel?WAND:farbe);
         for(let i=ab;i<raumUv.length;i+=3) {
+          if(spur) {
+            raumUv[i]=(positionen[i+2]-z1)*wx-(positionen[i]-x1)*wz-spur.u;
+            raumUv[i+1]=positionen[i+1]-spur.y;
+            raumUv[i+2]=sockel?9:spur.art;
+            continue;
+          }
           raumUv[i]=f?((positionen[i]-f.x)*wz-(positionen[i+2]-f.z)*wx)/f.halb:0;
           raumUv[i+1]=f?(positionen[i+1]-f.y)/f.hoch:0;
           raumUv[i+2]=f?16+f.form:sockel?9:8;
@@ -2007,7 +2017,7 @@ export function baueGebaeude(
       if (teile && dorfrankenJetzt && !spalt && !einsturz && wandLaenge>=1.5 &&
           (giebelwuchs || rankenWand || bauSchaden===2 || k===verfallWand || k===efeuecke ||
             (milbingerWand && stufeJetzt>0 && wz<-.56))) {
-        const wand: Parameters<typeof dorfRanke>[1] = {wildkarte,start:[x1,z1],normal:[wx,wz],laenge:wandLaenge,boden:grund,
+        const wand: Parameters<typeof dorfRanke>[1] = {start:[x1,z1],normal:[wx,wz],laenge:wandLaenge,boden:grund,
           oeffnungen:wandLoch,traufe:oben-.15,feuchte:Math.min(1,(ortsprofil?.feuchte??0)+.46),
           saat:Math.floor(glutHash(x1,boden+.41,z1)*0x7fffffff)};
         if (giebelwuchs) {
@@ -2123,7 +2133,7 @@ export function baueGebaeude(
         const streifen = 2;
         for (let j=0;j<streifen;j++) {
           const u=j*wandLaenge/streifen;
-          dorfRanke(teile,{wildkarte,start:[x1-wz*u,z1+wx*u],normal:[wx,wz],laenge:wandLaenge/streifen,
+          dorfRanke(teile,{start:[x1-wz*u,z1+wx*u],normal:[wx,wz],laenge:wandLaenge/streifen,
             boden:grund,oeffnungen:wandLoch.map(o=>({...o,u0:o.u0-u,u1:o.u1-u})),traufe:oben,
             feuchte,saat:Math.floor(glutHash(x1+u,oben,z1)*0x7fffffff)});
         }
@@ -2139,7 +2149,7 @@ export function baueGebaeude(
           const wert = feuchte + (traufseitig ? .23 : 0) + .19*glutHash(x1,oben,z1);
           if (wert > rang && feuchte >= dorf.wuchs.feuchteMin) {
             rang = wert;
-            rankwand = { wildkarte, start: [x1,z1], normal: [wx,wz], laenge: wandLaenge, boden: grund,
+            rankwand = { start: [x1,z1], normal: [wx,wz], laenge: wandLaenge, boden: grund,
               oeffnungen: wandLoch, traufe: oben, saat: Math.floor(glutHash(x1,oben,z1)*0x7fffffff), feuchte };
           }
         }

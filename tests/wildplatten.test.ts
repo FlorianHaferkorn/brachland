@@ -6,7 +6,7 @@ import plan from '../content/wildwuchs.json';
 import dorf from '../content/dorfheute.json';
 import type { Weltdaten } from '../src/world/osm.js';
 
-Object.defineProperty(globalThis,'location',{value:new URL('http://localhost/?wildwuchs4=1')});
+Object.defineProperty(globalThis,'location',{value:new URL('http://localhost/?wildwuchs=1')});
 const {baueStrassenwuchsfeld}=await import('../src/world/strassenwuchs.js');
 const {baueWildwechsel}=await import('../src/world/wildwechsel.js');
 const {baueBrachensaum,SAUM_MAX}=await import('../src/world/brachensaum.js');
@@ -54,6 +54,15 @@ test('Nur flache Fugenhorste im Korridor, Tritt und Querung frei, Schichten auf 
     }
   }
   assert.match(STRASSENBRACHE_GLSL,/ungepflegt \* smoothstep\(tritt,tritt\+\.35,achsabstand\)/);
+});
+
+test('Feinboden bis in den Tritt, Resttiefe kleiner als die Auflage des Mooses',()=>{
+  const tiefe=plan.brachensaum.restfugeM;
+  assert(tiefe>0 && tiefe<.008);
+  assert(STRASSENBRACHE_GLSL.includes('nasseErde = mix(nasseErde, bodensatz, ungepflegt)'));
+  assert(STRASSENBRACHE_GLSL.includes('mix(.043, '+tiefe.toFixed(5)+'*(1.-2.*moos), ungepflegt)'));
+  assert(STRASSENBRACHE_GLSL.includes('kante *= 1.-ungepflegt'));
+  assert(STRASSENBRACHE_GLSL.includes('relief += (.009*kante - fugentiefe*fuge)'));
 });
 
 test('Überlagerung am Kronenrand läuft durch beide Hälften des Übergangs',()=>{

@@ -1,6 +1,7 @@
 /** D1635. Geschlossene Felder in Wandmetern, u entlang der Grundrisskante.
  * An der Bruchlinie teilen sich Fernzeichnung und Schnitt dieselben Radien. */
 import dorf from '../../content/dorfheute.json';
+import wild from '../../content/wildwuchs.json';
 import { mulberry } from './wandschaden.js';
 import type { Oeffnung } from './efeuwuchs.js';
 
@@ -22,6 +23,25 @@ export interface Kalkwand {
   x:number; z:number; nx:number; nz:number; boden:number; oben:number;
   laenge:number; stufe:number; stark:boolean; traufe:boolean;
   loecher:readonly Oeffnung[]; saat:number;
+}
+
+/** D1724. Freie Koordinaten eines intakten Putzfelds in m ab der
+ * Wasserquelle. Pro Feld eine undichte Bank, bei mehreren die mit
+ * der größten Überdeckung im Feld. Der Ablauf bleibt am Sockel im Lot.
+ * Nur der erste Teil der Öffnungsliste enthält Fenster, danach Tore,
+ * Türen und Mauerschäden. 11 und 12 sind freie Kennungen im raumUv. */
+export function ablaufquelle(wand:Kalkwand,fenster:number,l:number,r:number,hi:number,traufe:number) {
+  if(!wand.stufe) return;
+  let bank:Oeffnung|undefined, deckung=0;
+  for(let j=0;j<fenster;j++) {
+    const o=wand.loecher[(j+wand.saat)%fenster];
+    if(o.y0<hi || o.y0-hi>=wild.wand.bankM) continue;
+    const breite=Math.min(r,o.u1)-Math.max(l,o.u0);
+    if(breite>deckung+1e-6) { bank=o; deckung=breite; }
+  }
+  if(bank) return {u:(bank.u0+bank.u1)/2,y:bank.y0,art:11};
+  if(wand.traufe && traufe-hi<wild.wand.traufM && hi<=traufe)
+    return {u:0,y:traufe,art:12};
 }
 
 export function kalkfelder(wand:Kalkwand) {

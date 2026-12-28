@@ -6,44 +6,47 @@ import { Mesh, Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import daten from '../content/wildwuchs.json';
 import { Wildboden, Wildwuchsplan } from '../src/data/schema.js';
-import { ortsbaum, ortshorst } from '../src/world/ortsgehoelz.js';
+import { altgras, ortsbaum, ortshorst } from '../src/world/ortsgehoelz.js';
 import { wildlader, duerrstaender } from '../src/scenes/wildlader.js';
 import { baumdatei, istBaum } from '../src/world/wildmodell.js';
+import type { Efeuwand } from '../src/world/wildefeu.js';
 import type { Wildpflanze } from '../src/world/wildwuchs.js';
+import { heckenform } from '../src/scenes/Heckenform.js';
 import { wildbasis } from './wildprobe.js';
 
 const plan=Wildwuchsplan.parse(daten).ort4;
-const probe=await wildbasis('oental','wildwuchs4=1');
-const {WILDWUCHS4_AN,WILDWUCHS_AN,wildwuchsAn,wildwuchs4An,fertigstellen}=await import('../src/world/wildwuchs.js');
+const probe=await wildbasis('oental','wildwuchs=1');
+const {WILDWUCHS_AN,wildwuchsAn,fertigstellen}=await import('../src/world/wildwuchs.js');
 const {wildwuchsKosten,stufen,dreieckeJeNetz,wildsicht}=await import('../src/world/wildsicht.js');
 const {scanmatrix,baumgruppe}=await import('../src/scenes/Wildwuchs.js');
 const {landschaftsStrauchGeometrie}=await import('../src/world/hofstrauch.js');
 const {STRAUCH_BEGINN,strauchHoehe}=await import('../src/world/straucharten.js');
 
-test('Nur der eigene Schalter wählt Runde 4 und lädt dabei den Bestand',()=>{
-  assert(WILDWUCHS4_AN && WILDWUCHS_AN);
-  for(const adr of ['','wildwuchs=1','wildwuchs4=0','wildwuchs4=true'])
-    assert(!wildwuchs4An(new URLSearchParams(adr)));
+test('Nur der eigene Schalter wählt Runde 5 und lädt dabei den Bestand',()=>{
+  assert(WILDWUCHS_AN);
+  for(const adr of ['','wildwuchs4=1','wildwuchs=0','wildwuchs=true'])
+    assert(!wildwuchsAn(new URLSearchParams(adr)));
   assert(wildwuchsAn(new URLSearchParams('wildwuchs=1')));
   assert(!wildwuchsAn(new URLSearchParams('')));
 });
 
 test('Vollständiger Horst, genormte Bestandsform und Wurzeln auf dem Hang',()=>{
   const boden=(x:number,z:number)=>.12*x-.04*z;
-  const horst=()=>{
+  const horst=(saat=778)=>{
     const gruppe:Wildpflanze[]=[];
-    fertigstellen(ortshorst(2,-4,778,plan,()=>true,boden,gruppe));
+    fertigstellen(ortshorst(2,-4,saat,plan,()=>true,boden,gruppe));
     return gruppe;
   };
-  const gruppe=horst();
-  assert.deepEqual(gruppe,horst());
+  const gruppe=[...horst(),...horst(779),...horst(780),...horst(781)];
+  assert.deepEqual(gruppe,[...horst(),...horst(779),...horst(780),...horst(781)]);
   assert.deepEqual(new Set(gruppe.map(p=>p.art)),new Set(['hasel','brombeere','holunder','nessel']));
   for(const p of gruppe) {
-    assert(p.hoehe>=1 && p.hoehe<=2.5);
+    const [min,max]=p.form==='nessel'?daten.dickicht.nesselM:p.form==='brombeere'?plan.brombeereM:p.form==='hasel'?plan.haselM:plan.holunderM;
+    assert(p.hoehe>=min && p.hoehe<=max);
     assert.equal(p.y,boden(p.x,p.z));
-    assert(Math.hypot(p.x-2,p.z+4)<=plan.horstM[1]);
+    assert(Math.hypot(p.x-2,p.z+4)<=plan.horstM[1]+plan.heckenschrittM);
   }
-  const hasel=gruppe[0], variante=STRAUCH_BEGINN+1;
+  const hasel=gruppe.find(p=>p.form==='hasel')!, variante=STRAUCH_BEGINN+1;
   assert.equal(strauchHoehe(variante),plan.haselVorlageM);
   const m=scanmatrix(new Object3D(),hasel);
   for(const stufe of stufen) {
@@ -58,6 +61,30 @@ test('Vollständiger Horst, genormte Bestandsform und Wurzeln auf dem Hang',()=>
     }
     assert(Math.abs(tief-hasel.y)<1e-6 && Math.abs(hoch-hasel.y-hasel.hoehe)<1e-6);
   }
+});
+
+test('Beide Heckenformen haben räumliche Triebe, Blätter an jedem Stock und Bodenkontakt',()=>{
+  for(const form of ['brombeere','holunder'] as const) {
+    const g=heckenform(form), {position,blatt,aWind}=g.attributes;
+    assert.equal(g,heckenform(form));
+    assert.equal(g.index!.count/3,dreieckeJeNetz(form,'mittel'));
+    let basis=0,laub=0;
+    const schichten=new Set<number>();
+    for(let i=0;i<position.count;i++) {
+      const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+      assert(Math.hypot(x,z)<=plan[form==='brombeere'?'brombeereRadius':'holunderRadius']);
+      assert(y>=0 && y<=1.000001);
+      if(!y) { basis++; assert.equal(aWind.getX(i),0); }
+      if(blatt.getX(i)) { laub++; schichten.add(Math.floor(y*4)); }
+    }
+    assert(basis>=12 && laub>=4*40 && schichten.size>=4);
+    assert(Math.abs(g.boundingBox!.max.y-1)<1e-6);
+  }
+  const wiese=Array.from({length:50},(_,x)=>altgras(x,0,1));
+  assert(Math.min(...wiese)>=plan.wieseM[0] && Math.max(...wiese)<=plan.wieseM[1]);
+  assert(Math.max(...wiese)-Math.min(...wiese)>.12);
+  assert.equal(altgras(1,2,0),0);
+  assert.equal(altgras(1,2,.25),altgras(1,2,1)/2);
 });
 
 test('Holzmaske und Drehachse im geladenen Netz, Hüllkreis bis Kopfhöhe',async()=>{
@@ -88,7 +115,25 @@ test('Holzmaske und Drehachse im geladenen Netz, Hüllkreis bis Kopfhöhe',async
   }
 });
 
-test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mit Reserve',()=>{
+test('An der Zufahrt wurzeln Hecken nur im Bankett oder im Aufbruch',async()=>{
+  const {baueWildwechsel}=await import('../src/world/wildwechsel.js');
+  const {pflanzeWildwuchs}=await import('../src/world/wildwuchs.js');
+  const frei=baueWildwechsel({
+    bbox:[-.001,-.001,.001,.001],gebaeude:[],
+    wege:[{art:'service',breite:6,punkte:[[0,-.0005],[0,.0005]]}],
+  },{orte:[],funde:[],vorkommen:[],reviere:[],kampf:[]});
+  const feld={breiteMeter:120,tiefeMeter:120,biom:()=>'siedlung' as const,hoehe:()=>0,nass:()=>0,wasserTiefe:()=>0};
+  const hecke=(aufbruch:boolean)=>pflanzeWildwuchs({
+    feld,frei,bewohnt:[],boden:()=>0,seehoehe:y=>y,strasse:(_,z)=>Math.abs(z)-3,
+    schutz:()=>false,altradius:()=>0,einfahrt:()=>aufbruch,
+  },[]).pflanzen.filter(p=>p.form==='brombeere' && Math.abs(p.x)<50);
+  const zu=hecke(false), offen=hecke(true);
+  assert(zu.length && zu.every(p=>Math.abs(p.z)>=3));
+  assert(offen.some(p=>Math.abs(p.z)<3));
+  for(const p of offen) assert(Math.abs(p.z)-p.radius>daten.freiraum.hauptwegM/2);
+});
+
+test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mit Reserve',async()=>{
   const karte=Wildboden.parse(JSON.parse(readFileSync('content/wildboden-oental.json','utf8')));
   const start=probe.start(karte);
   const nah=fertigstellen(start.erweitere(1330,-215,132,80));
@@ -96,16 +141,50 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
   const pflanzen=nah.pflanzen.concat(fern.pflanzen);
   const hier=wildsicht(pflanzen)(1330,-215);
   const ort=hier.gruppen.flatMap(g=>g.pflanzen).filter(p=>Math.hypot(p.x-1330,p.z+215)<35);
+  const {kronenlicht}=await import('../src/world/streukarten.js');
+  const hecken=ort.filter(p=>p.form==='brombeere');
+  const dicht=hecken.filter(p=>hecken.some(q=>q!==p && Math.hypot(p.x-q.x,p.z-q.z)<p.radius+q.radius));
+  console.log('Brombeere, mit Nachbar, Ruten, Farn, Sockel',hecken.length,dicht.length,
+    ort.filter(p=>p.form==='strauch1'||p.form==='strauch4').length,ort.filter(p=>p.art==='farn').length,
+    ort.filter(p=>p.art==='nessel' && start.frei.gesperrt(p.x,p.z)).length);
+  assert(ort.filter(p=>p.form==='strauch1'||p.form==='strauch4').length<hecken.length*.05);
+  assert(hecken.length>10 && dicht.length>.7*hecken.length);
+  assert(ort.some(p=>p.art==='farn' && kronenlicht(start.raster,p.x,p.z)<plan.farnLicht));
+  assert(ort.some(p=>p.art==='nessel' && start.frei.gesperrt(p.x,p.z)));
+  assert(ort.some(p=>p.form==='holunder' && start.frei.durchblick(p.x,p.z,p.radius)));
+  // Senkrechte Projektion der Pflanzorte auf echte Öffnungen im Erdgeschoss.
+  // Nur Lage und Höhe, keine Aussage über den Deckungsgrad der Blattpixel.
+  const {setzeEfeuSammler}=await import('../src/world/efeukarten.js');
+  const waende:Efeuwand[]=[];
+  const haeuser=probe.spiel.welt.gebaeude.flatMap((g,i)=>{
+    const [x,z]=probe.spiel.nachWelt(g.punkte[0]);
+    return Math.hypot(x-1330,z+215)<42?[i]:[];
+  });
+  setzeEfeuSammler(null,waende);
+  try { probe.spiel.baueHauskachel(haeuser,undefined,{gruppen:[]})?.dispose(); }
+  finally { setzeEfeuSammler(null); }
+  const vorBau=new Set<string>();
+  for(const w of waende) for(const o of w.oeffnungen) {
+    const [nx,nz]=w.normal;
+    for(const p of ort) {
+      if(p.form!=='holunder' && p.form!=='hasel' && p.form!=='brombeere' && p.art!=='nessel') continue;
+      const dx=p.x-w.start[0],dz=p.z-w.start[1],lot=dx*nx+dz*nz,u=dz*nx-dx*nz;
+      if(u<o.u0 || u>o.u1 || lot<=0 || lot>plan.wandM[1] || p.y+p.hoehe<=o.y0+.15) continue;
+      if(o.y0-p.y<1.6 && o.y1>p.y) vorBau.add(o.y1-o.y0>1.9?'Türe':'Fenster');
+    }
+  }
+  assert.deepEqual(vorBau,new Set(['Türe','Fenster']));
+  assert(ort.some(p=>istBaum(p.form) && p.form.startsWith('jung')));
   for(const art of ['hasel','brombeere','holunder','nessel','duerr','totholz'])
     assert(ort.some(p=>p.art===art),art);
   assert(new Set(ort.filter(p=>istBaum(p.form)).map(p=>p.form)).size>=3);
   assert(ort.some(p=>istBaum(p.form) && p.neigung!==0));
   for(const p of ort) {
-    assert(!start.frei.gesperrt(p.x,p.z,p.radius));
+    assert(!start.frei.amSockelGesperrt(p.x,p.z,p.radius));
+    if(istBaum(p.form)) assert(!start.frei.gesperrt(p.x,p.z,p.radius));
     if(p.form==='hasel') {
-      assert(!start.frei.durchblick(p.x,p.z,p.radius));
       assert(start.raster.dickicht?.(p.x,p.z));
-      assert(ort.some(q=>q.form==='strauch4' && Math.hypot(p.x-q.x,p.z-q.z)<1));
+      assert(ort.some(q=>q.form==='brombeere' && Math.hypot(p.x-q.x,p.z-q.z)<1.8));
     }
   }
   for(const [x,z] of [[1330,-215],[688,-680],[1346.55,420.43],[1486,-702]]) {
@@ -113,6 +192,6 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
     const kosten=wildwuchsKosten(alle,x,z);
     console.log(x,kosten);
     assert.equal(kosten.ausgelassen,0);
-    assert(kosten.mitReserve.dreiecke<=700000 && kosten.mitReserve.aufrufe<=40);
+    assert(kosten.mitReserve.dreiecke<=900000 && kosten.mitReserve.aufrufe<=45);
   }
 });

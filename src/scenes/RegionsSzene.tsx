@@ -179,7 +179,7 @@ import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, SPIELER_RADIUS, type Kollisionsfeld } from '../spieler/kollision.js';
 import { Wildwuchs, type Wald } from './Wildwuchs.js';
-import { WILDWUCHS_AN, WILDWUCHS4_AN } from '../world/wildwuchs.js';
+import { WILDWUCHS_AN } from '../world/wildwuchs.js';
 import { wildstart } from '../world/wildstand.js';
 import { Wildboden } from '../data/schema.js';
 import { duerrstaender, wildlaub } from './wildlader.js';
@@ -1469,7 +1469,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     if (!indizes?.length) return null;
     // D290: LoD2-Silhouette je Gebäude (gleiche Reihenfolge wie `welt.gebaeude`; nur für die Region, zu der die Datei passt).
     const karten: Efeusatz = [];
-    if (WILDWUCHS4_AN) karten.waende = [];
+    if (WILDWUCHS_AN) karten.waende = [];
     if (EFEUKARTEN_AN) setzeEfeuSammler(kk => { karten.push(kk); }, karten.waende);
     const fenster: Fensterplatz[] = [];
     if (HAUSAUSBAU_AN) setzeFenstersammler(f => { fenster.push(f); });
@@ -2355,7 +2355,7 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
   }, [art, rahmen, form, hofStrauch, variante]);
   useEffect(() => () => { if (rahmen) geo.dispose(); }, [geo, rahmen]);
   const impMaterial = useMemo(() => blender && rahmen ? mitRegenfilm(impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form,
-    WILDWUCHS4_AN && blender.art === 'buche' && (blender.variante === 5 || blender.variante === 6), WILDWUCHS4_AN && wild), 'laubkarte') : null, [blender, rahmen, form, wild]);
+    WILDWUCHS_AN && blender.art === 'buche' && (blender.variante === 5 || blender.variante === 6), WILDWUCHS_AN && wild), 'laubkarte') : null, [blender, rahmen, form, wild]);
   const strauchMaterial = useMemo(() => art === 'busch' ? mitRegenfilm(hofStrauchMaterial(variante), 'laubkarte') : null, [art, variante]);
   const ref = useRef<THREE.InstancedMesh>(null);
   const [vorrat, setKapazitaet] = useState(() => Math.ceil(instanzen.length * 1.4) + 64);

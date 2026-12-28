@@ -4,7 +4,7 @@ import { Wildwuchsplan, type Wildboden } from '../data/schema.js';
 import type { PropInstanz } from './props.js';
 import type { HoehenFeld } from './lod.js';
 import type { baueWildwechsel } from './wildwechsel.js';
-import { baumvorlage, holzauflage, scanvorlage, type Modell, type Scan } from './wildmodell.js';
+import { baumvorlage, holzauflage, istGebuesch, scanvorlage, type Modell, type Scan } from './wildmodell.js';
 import { ortsbaum, ortshorst } from './ortsgehoelz.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 
@@ -36,9 +36,7 @@ export interface Wildgrund {
   altradius: (p:PropInstanz) => number;
 }
 
-export const wildwuchs4An = (suche: URLSearchParams) => suche.get('wildwuchs4') === '1';
-export const wildwuchsAn = (suche: URLSearchParams) => suche.get('wildwuchs') === '1' || wildwuchs4An(suche);
-export const WILDWUCHS4_AN = typeof location !== 'undefined' && wildwuchs4An(new URLSearchParams(location.search));
+export const wildwuchsAn = (suche: URLSearchParams) => suche.get('wildwuchs') === '1';
 export const WILDWUCHS_AN = typeof location !== 'undefined' && wildwuchsAn(new URLSearchParams(location.search));
 const einheit = (x:number) => Math.min(1,Math.max(0,x));
 const mische = ([a,b]:readonly number[],t:number) => a+(b-a)*t;
@@ -208,7 +206,7 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
           konkurrenz.add(wurf);
         return;
       }
-      const mischung=WILDWUCHS4_AN && wurf!==undefined && ortsnah[zelle(x,z)] && abstand(x,z)>=w.pflegeM
+      const mischung=wurf!==undefined && ortsnah[zelle(x,z)] && abstand(x,z)>=w.pflegeM
         ? ortsbaum(w.ort4,wurf^w.saat,h):undefined;
       const vorlage=mischung??baumvorlage(art,h,drehung/winkel), r=vorlage.radius;
       if(mischung) { art=mischung.art; drehung=mischung.drehung; }
@@ -327,26 +325,37 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
     // Eigene Saat für den Wandsaum und die Begleiter. Kein zusätzlicher
     // Zufallszug in der Abfolge von Baumplätzen und Gesellschaften.
     const d=w.dickicht, ort=w.ort4;
-    const horstfrei=(x:number,z:number,r:number,h:number)=>!frei.gesperrt(x,z,r) &&
-      (h<=w.lichtfenster.abHoeheM || !frei.durchblick(x,z,r)) &&
+    const horstfrei=(x:number,z:number,r:number,h:number)=>!frei.amSockelGesperrt(x,z,r) &&
       abstand(x,z)>=w.pflegeM && (strasse(x,z)>=0 || !!grund.einfahrt?.(x,z)) &&
       trocken(x,z) && halt(x,z) && !nachbar(x,z,h*w.stammRadius,true);
     const bruch:typeof orte=[];
     const vorHorsten=pflanzen.length;
     const ersetzt=new Set<Wildpflanze>();
-    if(WILDWUCHS4_AN) for(let i=0;i<vorHorsten;i++) {
+    for(let i=0;i<vorHorsten;i++) {
       if(i%32===0) yield;
       const p=pflanzen[i];
-      if((p.form!=='strauch1' && p.form!=='strauch4') || p.art==='waldrebe' || p.art==='hainbuche' || !ortsnah[zelle(p.x,p.z)]) continue;
+      if((p.form!=='strauch1' && p.form!=='strauch4') || p.art==='waldrebe' || !ortsnah[zelle(p.x,p.z)] || abstand(p.x,p.z)<w.pflegeM) continue;
+      // Im Ort sind die schmalen Einzelruten nur Saatpunkte für ganze Bestände.
+      ersetzt.add(p);
       const n=saat(Math.round(p.x*100),Math.round(p.z*100));
-      // Die neuen Horste bündeln den alten Bestand. Keine zweite Saat
-      // am selben Wurzelpunkt und keine zweite Runde Begleitkraut.
-      const los=mulberry(n)();
-      if(los>=ort.gruppenanteil+ort.einzelanteil) ersetzt.add(p);
-      else if(los<ort.gruppenanteil) {
-        const vor=pflanzen.length;
+      if(mulberry(n)()<ort.gruppenanteil)
         yield* ortshorst(p.x,p.z,n+1,ort,horstfrei,boden,pflanzen);
-        if(pflanzen.length>vor) ersetzt.add(p);
+    }
+    // Am Rand ehemaliger Einfahrten wächst die Hecke längs der Decke.
+    // Auf schmalen Zufahrten bleibt die Wurzel auf dem Bankett. Auf dem
+    // Belag braucht sie zusätzlich einen bestätigten Aufbruch.
+    for(const weg of frei.zufahrten) {
+      if(++schritte%64===0) yield;
+      const {x,z,dx,dz,laenge,halb}=weg;
+      if(fertig.has(weg) || !erreicht(x,z,laenge)) continue;
+      fertig.add(weg);
+      const r=mulberry(saat(Math.round(x*100),Math.round(z*100)));
+      for(let u=r()*ort.zufahrtSchrittM;u<laenge;u+=ort.zufahrtSchrittM) {
+        yield;
+        const quer=(r()<.5?-1:1)*Math.max(halb-.12,w.freiraum.hauptwegM/2+ort.brombeereM[1]*ort.brombeereRadius);
+        const a=x+dx*u+dz*quer,b=z+dz*u-dx*quer;
+        if(!ortsnah[zelle(a,b)] || abstand(a,b)<w.pflegeM) continue;
+        yield* ortshorst(a,b,saat(Math.round(a*100),Math.round(b*100)),ort,horstfrei,boden,pflanzen,Math.atan2(-dz,dx));
       }
     }
     for(const wand of frei.wandseiten) {
@@ -356,40 +365,38 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
       fertig.add(wand);
       yield;
       if(abstand(x,z)+laenge<w.pflegeM) continue;
-      const r=mulberry(saat(Math.round(x*100),Math.round(z*100)));
-      if(WILDWUCHS4_AN) {
-        const aussen=umlauf*(w.freiraum.wandM+ort.haselRadius*ort.haselM[1]+.05);
-        for(let u=r()*ort.saumSchrittM;u<laenge;u+=ort.saumSchrittM) {
-          if(r()>=d.wandAnteil) continue;
-          const a=x+dx*u+dz*aussen,b=z+dz*u-dx*aussen;
-          yield* ortshorst(a,b,saat(Math.round(a*100),Math.round(b*100)),ort,horstfrei,boden,pflanzen);
+      const n=saat(Math.round(x*100),Math.round(z*100)), r=mulberry(n);
+      // Den Heckenverlauf an der Wand ausrichten. Versetzte Zentren und
+      // Lücken zwischen alten Stöcken brechen den gleichmäßigen Abstand.
+      const richtung=Math.atan2(-dz,dx);
+      for(let u=r()*ort.saumSchrittM;u<laenge;u+=ort.saumSchrittM*(.67+.66*r())) {
+        yield;
+        if(r()>=d.wandAnteil) continue;
+        const quer=umlauf*mische(ort.wandM,r()), a=x+dx*u, b=z+dz*u;
+        const saatpunkt=saat(Math.round(a*100),Math.round(b*100));
+        yield* ortshorst(a+dz*quer,b-dx*quer,saatpunkt,ort,horstfrei,boden,pflanzen,richtung);
+        // Brennnesseln in kleinen Trupps bis an den Sockel. Am eigentlichen
+        // Durchgang bleiben auch die Blätter außerhalb der Trittspur.
+        for(let j=0;j<ort.nesseln;j++) {
+          if(j%3===0) yield;
+          const s=(r()-.5)*1.25,t=umlauf*mische(ort.sockelM,r());
+          const px=a+dx*s+dz*t,pz=b+dz*s-dx*t;
+          const p=scanvorlage('nessel',mische(d.nesselM,r()));
+          if(frei.amSockelGesperrt(px,pz,p.radius)||abstand(px,pz)<w.pflegeM ||
+             !trocken(px,pz)||!halt(px,pz)||strasse(px,pz)<0) continue;
+          pflanzen.push({...p,art:'nessel',x:px,y:boden(px,pz),z:pz,drehung:r()*winkel,neigung:0});
         }
-        // Aufgegebene Grundstücke können auch abseits einer Windwurfgasse
-        // Bruchholz tragen. Die gleichen Auflageprüfungen gelten wie im Wald.
-        if(laenge>w.scan.stamm[0] && r()<ort.bruch)
-          bruch.push({x:x+dz*aussen,z:z-dx*aussen,richtung:Math.atan2(-dz,dx),art:'hof'});
-        continue;
       }
-      for(let u=r()*d.wandSchrittM;u<laenge;u+=d.wandSchrittM) {
-        if(++schritte%8===0) yield;
-        if(r()>d.wandAnteil) continue;
-        const gross=r()<.5, art=gross?'holunder':'brombeere';
-        const vorlage=scanvorlage(gross?'strauch1':'strauch4',mische(w.unterwuchsM[art]!,r()));
-        // Türen und der durchgehende Umlauf aus D1724 bleiben frei.
-        const versatz=umlauf*(w.freiraum.wandM+vorlage.radius+.05);
-        const a=x+dx*u+dz*versatz, b=z+dz*u-dx*versatz;
-        if(abstand(a,b)<w.pflegeM || !trocken(a,b) || !halt(a,b) || strasse(a,b)<0
-          || frei.gesperrt(a,b,vorlage.radius) || frei.durchblick(a,b,vorlage.radius)) continue;
-        pflanzen.push({x:a,y:boden(a,b),z:b,art,...vorlage,drehung:r()*winkel,neigung:0});
-      }
+      const aussen=umlauf*(w.freiraum.wandM+ort.haselRadius*ort.haselVorlageM+.05);
+      if(laenge>w.scan.stamm[0] && mulberry(n+1)()<ort.bruch)
+        bruch.push({x:x+dz*aussen,z:z-dx*aussen,richtung,art:'hof'});
     }
-    const ohneSaum=WILDWUCHS4_AN?vorHorsten:pflanzen.length;
-    for(let i=0;i<ohneSaum;i++) {
+    for(let i=0;i<vorHorsten;i++) {
       const p=pflanzen[i];
       if(p.form!=='strauch1' && p.form!=='strauch4' && p.form!=='tanne') continue;
-      if(WILDWUCHS4_AN && ersetzt.has(p)) continue;
+      if(ersetzt.has(p)) continue;
       const r=mulberry(saat(Math.round(p.x*100),Math.round(p.z*100)));
-      const begleiter=WILDWUCHS4_AN && ortsnah[zelle(p.x,p.z)]?d.begleiter/2:d.begleiter;
+      const begleiter=ortsnah[zelle(p.x,p.z)]?d.begleiter/2:d.begleiter;
       for(let j=0;j<begleiter;j++) {
         yield;
         const t=r()*winkel, ab=mische(d.versatzM,r());
@@ -466,7 +473,8 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
     }
     return {pflanzen,staemme,kronen,flaeche};
   }
-  return {bestand,alt,zuvor,frei,arten,ortsnah,nx,nz,sae,konkurrenz};
+  const hauswiese=(x:number,z:number)=>!!ortsnah[zelle(x,z)] && abstand(x,z)>=w.pflegeM && !frei.hauptweg(x,z);
+  return {bestand,alt,zuvor,frei,arten,ortsnah,nx,nz,sae,konkurrenz,hauswiese};
 }
 
 export function fertigstellen<T>(lauf:Generator<void,T>) {
@@ -486,7 +494,7 @@ export function pflanzeWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[])
 export function strauchsaum(pflanzen:readonly Wildpflanze[],raster=new Map<number,Wildpflanze[]>()) {
   const fach=(x:number)=>Math.floor(x/4);
   for(const p of pflanzen) {
-    if(p.form!=='strauch1' && p.form!=='strauch4' && p.form!=='tanne' && p.form!=='hasel') continue;
+    if(p.form!=='strauch1' && p.form!=='strauch4' && p.form!=='tanne' && !istGebuesch(p.form)) continue;
     const r=p.radius+w.dickicht.streurandM;
     for(let i=fach(p.x-r);i<=fach(p.x+r);i++) for(let j=fach(p.z-r);j<=fach(p.z+r);j++) {
       const k=i*65536+j, liste=raster.get(k);

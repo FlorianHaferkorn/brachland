@@ -3,7 +3,7 @@
 import dorf from '../../content/dorfheute.json';
 import wild from '../../content/wildwuchs.json';
 import type { Ort, Revier } from '../data/schema.js';
-import { imPolygon, type Weltdaten } from './osm.js';
+import { fahrbahnbreite, imPolygon, type Weltdaten } from './osm.js';
 
 type Punkt = readonly [number, number];
 export interface Wildziele {
@@ -75,7 +75,8 @@ function schneisen() {
 
 export function baueWildwechsel(welt: Pick<Weltdaten, 'bbox' | 'wege' | 'gebaeude'>, ziele: Wildziele) {
   const wege = schneisen(), pfade = schneisen(), plaetze = schneisen(), waende = schneisen();
-  const licht = schneisen();
+  const licht = schneisen(), mauer = schneisen();
+  const zufahrten:{x:number;z:number;dx:number;dz:number;laenge:number;halb:number}[]=[];
   const wandseiten: {x:number; z:number; dx:number; dz:number; laenge:number; umlauf:number}[] = [];
   const haeuser = new Map<number, [number, number][][]>();
   const [s,w,n,o] = welt.bbox;
@@ -84,7 +85,12 @@ export function baueWildwechsel(welt: Pick<Weltdaten, 'bbox' | 'wege' | 'gebaeud
   const meter = ([lat,lon]: Punkt): [number,number] => [((lon-w)/(o-w)-.5)*breite, ((n-lat)/(n-s)-.5)*tiefe];
   for (const weg of welt.wege) {
     const p = weg.punkte.map(meter);
-    for (let i=1; i<p.length; i++) wege.trageEin(p[i-1],p[i],frei.hauptwegM/2);
+    for (let i=1; i<p.length; i++) {
+      wege.trageEin(p[i-1],p[i],frei.hauptwegM/2);
+      if(weg.art!=='service') continue;
+      const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,laenge=Math.hypot(dx,dz);
+      if(laenge) zufahrten.push({x,z,dx:dx/laenge,dz:dz/laenge,laenge,halb:fahrbahnbreite(weg)/2});
+    }
   }
 
   const anschluss = (p: Punkt) => pfade.trageEin(p, wege.lotpunkt(p), frei.wechselM/2);
@@ -112,6 +118,7 @@ export function baueWildwechsel(welt: Pick<Weltdaten, 'bbox' | 'wege' | 'gebaeud
         const dx = b[0]-a[0], dz = b[1]-a[1], l = Math.hypot(dx,dz);
         if (!l) continue;
         waende.trageEin(a,b,frei.wandM);
+        mauer.trageEin(a,b,0);
         if (umlauf) wandseiten.push({x:a[0],z:a[1],dx:dx/l,dz:dz/l,laenge:l,umlauf});
         if (l < dorf.wohnhaus.tuerBreiteM + .6) continue;
         // Mittlere Fassadenhälfte als Durchblick. Nur die hohe Pflanzenschicht
@@ -153,12 +160,15 @@ export function baueWildwechsel(welt: Pick<Weltdaten, 'bbox' | 'wege' | 'gebaeud
   for (const p of ziele.kampf) platz(p,frei.kampfM);
   for (const r of ziele.reviere) platz(r.kern,frei.kampfM);
 
-  function gesperrt(x: number, z: number, radius = 0, innenErlaubt = false) {
+  // Weiche Pflanzen dürfen bis zum Sockel, mit dem ganzen Horst außerhalb
+  // von Grundrissen, Wildwechseln, Straßenachsen und Spielzielen.
+  function gesperrt(x: number, z: number, radius = 0, innenErlaubt = false, sockel = false) {
     if (wege.trifft(x,z,radius) || pfade.trifft(x,z,radius) ||
-        plaetze.trifft(x,z,radius) || waende.trifft(x,z,radius)) return true;
+        plaetze.trifft(x,z,radius) || (sockel ? mauer : waende).trifft(x,z,radius)) return true;
     const liste = haeuser.get(fach(raster(x),raster(z)));
     if (!innenErlaubt && liste) for (const ring of liste) if (imPolygon([x,z],ring)) return true;
     return false;
   }
-  return { gesperrt, wandseiten, durchblick: licht.trifft, wechsel: pfade.trifft, hauptweg: wege.trifft };
+  const amSockelGesperrt = (x:number,z:number,r:number)=>gesperrt(x,z,r,false,true);
+  return { gesperrt, amSockelGesperrt, zufahrten, wandseiten, durchblick: licht.trifft, wechsel: pfade.trifft, hauptweg: wege.trifft };
 }

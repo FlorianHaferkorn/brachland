@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import type { Brachensaum } from './brachensaum.js';
 import type { Biom } from './osm.js';
-import { restlicht, WILDWUCHS4_AN } from './wildwuchs.js';
+import { restlicht, WILDWUCHS_AN } from './wildwuchs.js';
 import { LAUB_NUR_AM_BAUM } from './echt.js';
 import wild from '../../content/wildwuchs.json';
 
@@ -64,7 +64,7 @@ export const KRONE_RADIUS = { laub: 4.9, nadel: 2.3 } as const;
 /** Breite des Übergangs am Kronenrand (Befund: 1–2 m). */
 export const KRONE_UEBERGANG = 1.5;
 const streuBreite = (brache?: Brachensaum) =>
-  WILDWUCHS4_AN && brache ? wild.streu4.uebergangM : KRONE_UEBERGANG;
+  WILDWUCHS_AN && brache ? wild.streu4.uebergangM : KRONE_UEBERGANG;
 /** Kartenabstand der geschlossenen Decke: rund 5 Karten je m², damit die ausfransenden Felder lückenlos überlappen. */
 export const DECKE_RASTER = 0.45;
 
@@ -79,6 +79,7 @@ export function streuBaeume(props: readonly { art: string; position: readonly nu
 /** Bäume aus der eigenen 8-m-Zelle und ihren acht Nachbarzellen. */
 export type BaumRaster = Map<number, Map<number, StreuBaum[]>> & {
   /** Nur die Wildwuchsprobe hat neben der Streu auch getretene Pfade. */
+  hauswiese?: (x:number,z:number) => boolean;
   wechsel?: (x:number,z:number) => boolean;
   brache?: Brachensaum;
   saatBereit?: boolean;
@@ -110,7 +111,7 @@ export function naechsteKrone(raster: BaumRaster, x: number, z: number, nurDecku
   const liste = raster.get(Math.floor(x / 8))?.get(Math.floor(z / 8));
   if (!liste) return null;
   const breite = streuBreite(raster.brache);
-  const suche = WILDWUCHS4_AN ? breite / 2 : KRONE_UEBERGANG;
+  const suche = WILDWUCHS_AN ? breite / 2 : KRONE_UEBERGANG;
   let besterRand = nurDeckung ? breite / 2 : Infinity;
   let baum: StreuBaum | undefined;
   for (const b of liste) {

@@ -13,13 +13,15 @@ import * as THREE from 'three';
 import { ladeBild } from './bildspeicher.js';
 import { HAUSEFEU_AN } from './echt.js';
 import { efeureihen, wilderEfeu, type Efeuwand } from './wildefeu.js';
-import { WILDWUCHS4_AN } from './wildwuchs.js';
+import { WILDWUCHS_AN } from './wildwuchs.js';
 import wild from '../../content/wildwuchs.json';
 import dorf from '../../content/dorfheute.json';
 
 export interface EfeuKarte {
   /** D1724 · Bodenpunkt des Triebes im zusätzlichen Wildwuchs. */
   wurzel?: readonly [number, number, number];
+  /** Farbabweichung des Stocks, dimensionslos. */
+  ton?: number;
   /** Mitte auf der Wand, Weltmeter. */
   ort: readonly [number, number, number];
   /** Wandnormale nach aussen (waagerecht). */
@@ -72,7 +74,11 @@ export function kartenMatrizen(karten: readonly EfeuKarte[], belegt?: readonly n
       dreh.setFromAxisAngle(z, winkel);
       // Kein Spiegeln: eine gespiegelte Karte zeigt die Rückseite, Normalen und Licht kehren sich um (D358, Tarnmuster).
       p.set(k.ort[0] + n.x * tiefe, k.ort[1] + n.y * tiefe, k.ort[2] + n.z * tiefe);
-      if (k.wurzel) s.setScalar(kante); else s.set(kante * anteil, kante * anteil, 1);
+      // Alle vier Punkte haben lokal z = 0. Die Länge der dritten
+      // Achse trägt den Farbton des Stocks ohne zusätzlichen Instanzpuffer.
+      // Die positive Länge lässt die normierte Flächennormale gleich.
+      if (k.ton!==undefined) s.set(kante,kante,3+k.ton);
+      else s.set(kante * anteil, kante * anteil, 1);
       // Am Wildwuchs nur bereits belegte Atlasgruppen mitbenutzen. Ohne
       // Efeubestand genügt eine Gruppe (ein Farb- und ein Schattenpass).
       const kachel = k.wurzel ? belegt?.[Math.floor(zufall() * belegt.length)] ?? 0 : Math.floor(zufall() * 4) % 4;
@@ -161,14 +167,32 @@ export function gegenlicht(shader:string,anteil:string) {
 // (Setzung: halber Raumwinkel × 40 % Reflexion). Kein Eigenleuchten.
 export function wildesBlattlicht(m:THREE.MeshStandardMaterial) {
   const anteil=wild.efeu4.durchlicht.toFixed(3);
+  const {saettigung,rauheit,helligkeit}=wild.efeu4;
   const [r,g,b]=dorf.wuchs.giebelefeu.blattton;
   m.color.setRGB(r,g,b);
+  m.roughness=rauheit;
   blattlicht(m,anteil);
   const vorher=m.onBeforeCompile, key=m.customProgramCacheKey();
   m.customProgramCacheKey=()=>key+'-wildes-blatt';
   m.onBeforeCompile=function(sh,renderer) {
     vorher.call(this,sh,renderer);
-    sh.fragmentShader=gegenlicht(sh.fragmentShader,anteil)
+    const farbe='varying vec3 vEfeuton;\n';
+    sh.vertexShader=farbe+sh.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vEfeuton=vec3(1.);
+      #ifdef USE_INSTANCING
+        float stock=length(instanceMatrix[2].xyz)-3.;
+        if(stock>-1.5) {
+          float jung=clamp((1.08-length(instanceMatrix[0].xyz))/.28,0.,1.);
+          vEfeuton=vec3(1.+stock,1.,1.-stock)
+            *mix(${helligkeit[0].toFixed(3)},${helligkeit[1].toFixed(3)},jung);
+        }
+      #endif`);
+    sh.fragmentShader=farbe+gegenlicht(sh.fragmentShader,anteil)
+      .replace('#include <map_fragment>',`
+        #include <map_fragment>
+        float grauEfeu=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+        diffuseColor.rgb=mix(vec3(grauEfeu),diffuseColor.rgb,${saettigung.toFixed(3)})*vEfeuton;`)
       .replace('#include <aomap_fragment>',`
         #include <aomap_fragment>
         #if NUM_HEMI_LIGHTS > 0
@@ -192,7 +216,7 @@ export function efeuKartenTiefe(): THREE.MeshDepthMaterial {
 /** Ein Material für alle Karten: Ausschnitt per Alpha-Test, Tiefe (Normalen-Alpha) dunkelt das Innere des Polsters ab. */
 export function efeuKartenMaterial(): THREE.MeshStandardMaterial {
   if (material) return material;
-  if (WILDWUCHS4_AN) {
+  if (WILDWUCHS_AN) {
     material=wildesBlattlicht(kartenMaterial('efeu',dorf.wuchs.giebelefeu.tief));
     return material;
   }

@@ -61,7 +61,7 @@ test('Mehrere Kartenlagen teilen sich 512 Änderungen, ein gedrehter Platz koste
   assert(v.schritt(schreibeKarten(netze[1],karten,neu.reverse(),v)));
   assert.deepEqual(m.updateRanges,[{start:17*16,count:16}]);
   assert.equal(v.nehmeKarten(512),512-88-1);
-  assert(WILDPLAETZE*76+KARTEN_JE_BILD*64<=500000);
+  assert(WILDPLAETZE*76+KARTEN_JE_BILD*64<=360000);
 });
 
 test('Bei Platzmangel zuerst ferne Bodenscans ausdünnen, Baum bleibt',()=>{

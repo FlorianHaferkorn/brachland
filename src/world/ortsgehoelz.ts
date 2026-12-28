@@ -1,7 +1,7 @@
 /** D1724 · Wilde Hausgärten. Alle Längen in m, Winkel intern im Bogenmaß. */
 import daten from '../../content/wildwuchs.json';
 import type { Wildwuchsplan } from '../data/schema.js';
-import { mulberry } from './wandschaden.js';
+import { mulberry, wertrauschen } from './wandschaden.js';
 import { baumvorlage, scanvorlage } from './wildmodell.js';
 import type { Wildpflanze } from './wildwuchs.js';
 
@@ -26,31 +26,42 @@ export function ortsbaum(plan:Wildwuchsplan['ort4'],saat:number,h:number) {
   return {art,...vorlage,form:duerr?'duerr' as const:vorlage.form,drehung,neigung,radius};
 }
 
-/** Die mehrstämmige Hasel D543 trägt den oberen Schirm. Die einzelnen
- * Ruten der beiden Strauchscans und der Nessel bilden versetzte Säume.
- * Jeder Trieb hat einen eigenen Wurzelpunkt, auch auf geneigtem Grund. */
+/** Schirm und Hecke. Alle Wurzeln stehen auf dem örtlichen Gelände.
+ * Die niedrigen Stöcke greifen entlang der Achse ineinander. */
 export function* ortshorst(x:number,z:number,saat:number, plan:Wildwuchsplan['ort4'],
   frei:(x:number,z:number,radius:number,hoehe:number)=>boolean,
-  boden:(x:number,z:number)=>number, ziel:Wildpflanze[]) {
-  const r=mulberry(saat), achse=r()*umlauf;
-  const h=spanne(plan.haselM,r()), radius=h*plan.haselRadius;
+  boden:(x:number,z:number)=>number, ziel:Wildpflanze[], richtung?:number) {
+  const r=mulberry(saat), achse=richtung??r()*umlauf;
   const anfang=ziel.length;
-  if(frei(x,z,radius,h)) ziel.push({art:'hasel',form:'hasel',x,y:boden(x,z),z,
-    hoehe:h,radius,drehung:achse,neigung:0,faktor:h/plan.haselVorlageM});
-  for(let i=0;i<plan.triebe;i++) {
-    if(i%3===0) yield;
-    // Paarige Nesseln am äußeren Rand, Holz im Kern. Goldener Winkel
-    // zur Verteilung der Startplätze, Richtung der Einzeltriebe unabhängig.
-    const art=i<2?'holunder':i<5?'brombeere':'nessel';
-    const a=achse+Math.PI*(3-Math.sqrt(5))*Math.min(i,5);
-    const ab=spanne(plan.horstM,(Math.min(i,5)+r())/6);
-    const u=x+ab*Math.cos(a), v=z-ab*Math.sin(a);
-    const hoehe=art==='nessel'?spanne([1,daten.dickicht.nesselM[1]],r()):spanne(daten.unterwuchsM[art],r());
-    const p=scanvorlage(art==='holunder'?'strauch1':art==='brombeere'?'strauch4':'nessel',hoehe);
+  const setze=(art:'hasel'|'holunder'|'brombeere',u:number,v:number)=>{
+    const hoehe=spanne(plan[`${art}M`],r()), radius=hoehe*plan[`${art}Radius`];
     const drehung=r()*umlauf;
-    if(frei(u,v,p.radius,p.hoehe))
-      ziel.push({art,x:u,y:boden(u,v),z:v,...p,drehung,neigung:0});
+    if(frei(u,v,radius,hoehe)) ziel.push({art,form:art,x:u,y:boden(u,v),z:v,
+      hoehe,radius,drehung,neigung:0,faktor:hoehe/plan[`${art}VorlageM`]});
+  };
+  setze(r()<.5?'hasel':'holunder',x,z);
+  const anzahl=plan.triebe-(r()<.5?1:0);
+  for(let i=0;i<anzahl;i++) {
+    if(i%2===0) yield;
+    const a=achse+(i%2)*Math.PI+(r()-.5)*.8;
+    const ab=spanne(plan.horstM,r())+Math.floor(i/2)*plan.heckenschrittM;
+    setze('brombeere',x+ab*Math.cos(a),z-ab*Math.sin(a));
   }
-  // An einer engen Durchfahrt keinen vereinzelten Reststock aussäen.
-  if(ziel.length-anfang<3) ziel.length=anfang;
+  if(ziel.length-anfang<2) { ziel.length=anfang; return; }
+  // Im Schatten wählt wildstand nach Eintrag aller Kronen Farn.
+  const a=achse+Math.PI/2, u=x+Math.cos(a), v=z-Math.sin(a);
+  for(let j=0;j<plan.stauden;j++) {
+    const px=u+(r()-.5)*.7,pz=v+(r()-.5)*.7;
+    const p=scanvorlage('nessel',spanne(daten.dickicht.nesselM,r()));
+    if(frei(px,pz,p.radius,p.hoehe))
+      ziel.push({art:'nessel',x:px,y:boden(px,pz),z:pz,...p,drehung:r()*umlauf,neigung:0});
+  }
+}
+
+/** Bestandshöhe vor Windbiegung. Lichtmangel und Tritt begrenzen den
+ * Altgrasanteil, die Deckung steuert der vorhandene Grasteppich. */
+export function altgras(x:number,z:number,licht:number) {
+  const {inselM,wieseM}=daten.ort4;
+  const insel=wertrauschen(x/inselM,z/inselM,daten.saat);
+  return spanne(wieseM,insel)*Math.sqrt(licht);
 }
