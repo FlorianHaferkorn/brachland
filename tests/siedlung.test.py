@@ -39,6 +39,53 @@ class Reihenende(unittest.TestCase):
             self.assertAlmostEqual(min(x for x,y,z in haut),0)
             self.assertAlmostEqual(max(x for x,y,z in haut),self.b['laenge'])
 
+    def test_dachbruch_bis_zu_den_sparren(self):
+        # Lot von oben durch ausgewählte Felder. Eine unversehrte Grundplatte
+        # unter fehlenden Pfannen würde auch das offene Feld schneiden.
+        b = self.b
+        l = b['laenge']
+        lauf = (b['breite']+b['ueberstand'])/2
+        for a in self.stufen[:2]:
+            dach = next(t.netz for t in a.teile if t.art=='Satteldach')
+            def lot(spalte,reihe):
+                x = spalte*l/19
+                y = b['schraege']*(x-l/2)-lauf+reihe*(lauf-b['dach']['first'])/16
+                raum = ((x-.001,x+.001),(y-.001,y+.001),(b['traufe'],b['first']))
+                return {stoff for stoff,ring,_ in dach.flaechen if schneidet(raum,ring)}
+            self.assertEqual(lot(8.5,3.5),set())
+            self.assertEqual(lot(8.5,4.5),{'holz'})  # erhaltene Querlatte
+            self.assertEqual(lot(9.5,3.5),{'holz'})  # mittlerer Sparren
+            self.assertEqual(lot(6.5,3.5),{'brett'})
+            self.assertEqual(lot(3.5,3.5),{'brett','ziegel'})
+        self.assertEqual(self.stufen[0].anzahl['Vordach'],1)
+        for t in self.stufen[0].teile:
+            if t.art in ('Vordach','Satteldach'):
+                self.assertTrue({'moos','ziegel'} <= {s for s,_,_ in t.netz.flaechen})
+
+    def test_rinne_und_fallrohr(self):
+        b = self.b
+        dach = next(t.netz for t in self.stufen[0].teile if t.art=='Satteldach')
+        zink = [p for stoff,ring,_ in dach.flaechen if stoff=='zink' for p in ring if p[1]<0]
+        g,x = b['rinne'],b['dachbruch']['fallrohrM']
+        # Senkrechter Rohrabschnitt, vor der Wand. Die Scherung entlang der
+        # Traufe darf die Achse des Fallrohrs nicht aus dem Lot schieben.
+        rohr = hülle(p for p in zink if .6<p[2]<6)
+        self.assertAlmostEqual(sum(rohr[0])/2,x)
+        self.assertAlmostEqual(rohr[0][1]-rohr[0][0],2*g['rohr'])
+        self.assertAlmostEqual(sum(rohr[1])/2,-b['breite']/2-g['wandabstand'])
+        self.assertGreater(rohr[2][1]-rohr[2][0],4)
+        def rand(u):
+            return max(z for a,_,z in zink if abs(a-u)<1e-8)
+        for ende in (0,b['laenge']):
+            self.assertAlmostEqual((rand(ende)-rand(x))/abs(ende-x),g['gefaelle'])
+
+    def test_falscher_dachzuschnitt(self):
+        for fehler in ({'reihen':['x']},{'fallrohrM':0}):
+            b = dict(self.b,dachbruch={**self.b['dachbruch'],**fehler})
+            n = siedlung.Netz(b,0,'heil','Probe')
+            with self.assertRaisesRegex(ValueError,'Dachbruch|Fallrohr'):
+                siedlung.dach(n)
+
     def test_brandwand_und_stufen(self):
         zahlen = [siedlung.pruefe(a)['dreiecke'] for a in self.stufen]
         self.assertGreater(zahlen[0],zahlen[1])
@@ -143,6 +190,58 @@ class Reihenende(unittest.TestCase):
             for p in ansatz:
                 self.assertTrue(any(abs(math.dist(u,p)+math.dist(p,v)-math.dist(u,v))<1e-10
                                     for u,v in achsen))
+
+    def test_blick_durchs_haus(self):
+        for a in self.stufen[:2]:
+            decke = next(t for t in a.teile if t.art=='Geschossdecken')
+            z = {round(p[2],4) for r in flaechen(decke) for p in r}
+            self.assertTrue({0,self.b['geschoss'],self.b['traufe']-self.b['dach']['schalung']} <= z)
+            for t in a.teile:
+                if t.art=='Fenster':
+                    # Der innere Rand bleibt, aber keine dunkle Platte versperrt den Durchblick.
+                    for stoff,ring,_ in t.netz.flaechen:
+                        if stoff=='dunkel':
+                            self.assertFalse(schneidet(((-.02,.02),(.44,.46),(.6,.7)),ring))
+
+    def test_aufwuchs_am_rohr(self):
+        a = self.stufen[0]
+        t = next(t for t in a.teile if t.art=='Rohrefeu')
+        self.assertAlmostEqual(min(z for r in flaechen(t) for x,y,z in r),0)
+        grenze = self.b['rinne']['rohr']-self.b['rinne']['wandabstand']
+        for _,ring,_ in t.netz.flaechen:
+            (x,u),(v,w),(z,h) = hülle(ring)
+            self.assertGreater(v,grenze)
+            self.assertGreater(x,3.97)
+            self.assertFalse(x<5.758 and 4.342<u and z<2.2 and .88<h)
+
+    def test_schichten_an_beiden_waenden(self):
+        for art in ('Giebelbruch','Putzbruch'):
+            self.assertEqual(self.stufen[0].anzahl[art],1)
+            self.assertFalse(any(a.anzahl[art] for a in self.stufen[1:]))
+            n = next(t.netz for t in self.stufen[0].teile if t.art==art)
+            self.assertEqual({s for s,_,_ in n.flaechen},{'putz','kalk','unterputz','bruchkante','ziegelkern'})
+            self.assertEqual({round(y,4) for s,r,_ in n.flaechen if s=='bruchkante'
+                              for x,y,z in r},{0,.008,.026})
+            for stoff,ring,_ in n.flaechen:
+                if stoff=='ziegelkern':
+                    for _,y,_ in ring:
+                        self.assertAlmostEqual(y,.026)
+                if stoff in ('putz','unterputz','ziegelkern'):
+                    # Kein umgeklapptes Dreieck an einem gezackten Rand.
+                    for i in range(2,len(ring)):
+                        self.assertLess(kreuz(minus(ring[i-1],ring[0]),minus(ring[i],ring[0]))[1],0)
+
+    def test_seitentriebe(self):
+        a = self.stufen[0]
+        t = next(t for t in a.teile if t.art=='Seitentriebe')
+        self.assertEqual(a.teile[t.traeger[0]].art,'Efeu')
+        self.assertFalse(any(a.anzahl['Seitentriebe'] for a in self.stufen[1:]))
+        self.assertGreater(sum(s=='efeu' for s,_,_ in t.netz.flaechen),1354*6)
+        for _,ring,_ in t.netz.flaechen:
+            (x,u),(v,w),(z,h) = hülle(ring)
+            self.assertTrue(0<x and w<0 and z>0)
+            for l,r,unten,oben in [(.442,1.858,.88,2.2),(2.23,3.97,0,2.57),(2.392,3.808,4.195,5.515)]:
+                self.assertFalse(x<r and l<u and z<oben and unten<h)
 
     def test_bildausschnitt(self):
         for name,(ort,ziel,mm) in self.b['kameras'].items():

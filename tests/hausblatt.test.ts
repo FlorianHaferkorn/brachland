@@ -35,6 +35,11 @@ test('Werkstattzuschnitte sind keine Spielhäuser und benötigen freie Glasachse
   const r = Reihenende.parse(zuschnitt);
   assert(!Hausblatt.safeParse(zuschnitt).success);
   assert(!Reihenende.safeParse(blatt).success);
+  const d = r.dachbruch;
+  for (const reihen of [d.reihen.slice(1), d.reihen.map(()=>'x'.repeat(18)),d.reihen.map(()=>'z'.repeat(19))]) {
+    assert(!Reihenende.safeParse({...r,dachbruch:{...d,reihen}}).success);
+  }
+  assert(!Reihenende.safeParse({...r,giebelbruch:{...r.giebelbruch,rahmenM:[4,3,2,1]}}).success);
   assert(!Hausblatt.safeParse({...blatt,spiel:undefined}).success);
   assert(!Reihenende.safeParse({...r,spiel:blatt.spiel}).success);
   assert(!Reihenende.safeParse({...r,nachbar:r.gebaeude}).success);

@@ -355,16 +355,22 @@ const glasGeschosse = z.tuple([glasAchsen,glasAchsen]);
 const hausPunkt = z.tuple([z.number().finite(),z.number().finite(),z.number().finite()]);
 const hausBlick = z.tuple([hausPunkt,hausPunkt,hausMeter]).refine(([ort,ziel]) =>
   ort.some((x,i) => x !== ziel[i]), 'Kamera steht im Ziel');
+const ranken = z.array(z.array(z.tuple([hausMeter,z.number().finite().nonnegative()])).min(2)).min(1);
+const putzfeld = z.object({
+  rahmenM: z.tuple([hausMeter,hausMeter,hausMeter,hausMeter]).refine(([l,r,u,o]) => l < r && u < o),
+  kontur: z.array(z.tuple([anteilHaus,anteilHaus])).length(16),
+}).strict();
 export const Reihenende = z.object({
   quelle: z.string().min(3), gebaeude: hausIndex, nachbar: hausIndex, teilesatz: z.literal('foersterhaus.json'),
   achsen: z.object({ eingang: hausAchsen, obenEingang: hausAchsen, giebel: hausAchsen, rueckseite: hausAchsen }).strict(),
+  dachbruch: z.object({ quelle:z.string().min(3), fallrohrM:hausMeter,
+    reihen:z.array(z.string().regex(/^[.mxh]{19}$/)).length(16) }).strict(),
   verglasung: z.object({ quelle: z.string().min(3), sued: glasGeschosse, ost: glasGeschosse, nord: glasGeschosse,
     aufhellung: hausMeter }).strict(),
   efeu: z.object({ quelle: z.string().min(3),
-    triebeM: z.array(z.array(z.tuple([hausMeter,z.number().finite().nonnegative()])).min(2)).min(1) }).strict(),
-  bruch: z.object({
-    rahmenM: z.tuple([hausMeter,hausMeter,hausMeter,hausMeter]).refine(([l,r,u,o]) => l < r && u < o),
-    kontur: z.array(z.tuple([anteilHaus,anteilHaus])).length(16),
+    triebeM: ranken, rohrM: ranken }).strict(),
+  giebelbruch: putzfeld.extend({ quelle:z.string().min(3) }),
+  bruch: putzfeld.extend({
     abplatzungenM: z.array(hausTon).min(1),
   }).strict(),
   kameras: z.object({ ganz: hausBlick, nah: hausBlick }).strict(),

@@ -8,6 +8,7 @@ owns: *.py, *.mjs
 | Aufgabe | Einstieg |
 |---|---|
 | Reihenendhaus 1018 aus dem [Hausblatt](../../content/hausblaetter/zuschnitte/siedlung-1018.json), drei Stufen und [Geometrieprobe](../../tests/siedlung.test.py) | `siedlung.py` |
+| Siedlungsrand als eigene Blender-Kulisse, regionale Sträucher und Hofplatten aus dem Spiel | `siedlungsrand.py`, `strauchprobe.mjs` |
 | Vier PNG, Laufprotokoll und Netzstatistik erzeugen | `haus.py` |
 | Drei Spielstufen, Masken und Hüllen ausgeben | `spiel.py`, [Exportprobe](../../tests/hausspiel.test.py) und [Einbauprobe](../../tests/hausblatt.test.ts) |
 | Fünf lokale CC0-Scans prüfen, ausschneiden, drehen und als WebP packen | `scans.mjs` |
@@ -735,3 +736,34 @@ Charlotte Baglioni, Dach von Rob Tuytel, Beschlag von Jenelle van Heerden und Se
 Tritt und Bank aus dem Bibersteinfoto von Edelmauswaldgeist. Vergleichsboden aus Poly Haven
 `gravel_floor_02` von Jenelle van Heerden und Dimitrios Savva sowie `leafy_grass`
 (Einzelurheber im lokalen Register unbelegt). Kein Export ins Spiel.
+
+### Reihenende 1018 mit Dachschaden und Siedlungsrand
+
+Für die isolierte Ansicht das letzte Argument weglassen und einen eigenen Ausgabeordner wählen.
+Der erste Befehl erzeugt ausschließlich lokale Hilfsdaten aus den Spielnetzen.
+
+```sh
+node --import tsx tools/hausbau/strauchprobe.mjs
+python3 -B tests/siedlung.test.py
+blender --background --factory-startup --python-exit-code 1 --python tools/hausbau/siedlung.py -- .cache/hausbau/neu12 --umfeld
+```
+
+| Vorlage | Übertragung und Abweichung |
+|---|---|
+| `.cache/vorlagen11/siedlung-1.png`, Dach rechts und Eingang, `.cache/vorlagen11/foersterhaus-1-1.png` und Maße im [Teilesatz](../../content/hausblaetter/foersterhaus.json) | Zwei versetzte Fehlstellen bis an die Traufe. Durch die Dachhaut auf Latten und Sparren sehen, 16 cm Sparren, 35 mm Schalung, 46 mm Ortgang, Rinne mit 82 mm Radius, 3 ‰ Gefälle und 59 mm Fallrohr. Seitlich gebrochene Restpfannen und Vordachdeckung nur nah. Dachfarbe aus roof_tiles_14 mit der Farbverteilung aus waldboden-farbe für die bemoosten Flächen über mehrere Pfannen, ohne Übernahme von Zielbildpixeln. Die Firsthöhe bleibt verbindlich. Kamin und Solarfelder aus dem Bild sind nicht als Bestand belegt. |
+| Tragwerk des Försterhauses, gemessene Gebäudehülle und die offenen Fenster im Siedlungsbild | Durchbrochene Innenkante, drei Brettebenen mit 36 mm Schalung, je Geschoss Tragbalken nach Sparrenquerschnitt und Raster des Holzbausatzes. Die Decken sperren den Durchblick von einem Geschoss ins andere. Ungeteilte Räume als reine Sichtprobe, kein belegter Innenplan und keine statische Prüfung. |
+| Siedlungsbild rechts über dem Vordach und links am Treppenhaus, [Schichtaufnahmen](../../assets/HERKUNFT.md) | Zwei verschiedene Ausbrüche im Ausschnitt der Wand mit Stufen bei 8 und 26 mm. Feinrand aus dem Höhenkanal von damaged_plaster. Kalk und Putz bei 1,80 und 1,85 m, Ziegelkern aus red_brick_plaster_patch_02, im Bildmaß auf rund 9 cm je Ziegellage gebracht. Lage am Giebel übertragen. Feuchte an Sockel, Ablauf und Traufe ist eine Lookprobe. |
+| Siedlungsbild am rechten Haus beidseits der Tür, [Efeublatt und Vegetationsscans](../../assets/HERKUNFT.md) | Zweiter Aufwuchs hinter dem Fallrohr und Seitenzweige an den bestehenden Trieben mit gefalteten Blättern aus dem Försterhaus und Blattadern aus hof-efeu-farbe. Unterholz aus [Straucharten](../../src/world/straucharten.ts) in neun Größen- und Artvarianten mit den jeweiligen Spielhöhen. Buchen und Birken aus den Spielnetzen, Birkenrinde nur eine Aufhellung der Buchenrinde. Wiesenatlas, vier Farnformen und Waldboden aus dem Bestand. |
+| Vordergrund des Siedlungsbilds, [Tritte](../../src/world/hoftrittplatten.ts) und [liegendes Holz](../../src/world/props.ts) | Versetzte, stellenweise fehlende Platten mit den Maßen des Hofs, 35 mm über Grund vor dem Einsinken. Äste und Moderstamm in Originalgröße. Positionen und Saum sind eine Kulisse für die Sichtprobe. Keine vermessenen Standorte. |
+
+Alle verwendeten Scans und Spieltexturen liegen bereits im Projekt. Quellen, Urheber und
+Nutzungsrechte im [Herkunftsverzeichnis](../../assets/HERKUNFT.md), insbesondere D1635 für
+Putz, Ziegel und Wiese, D229 und D230 für Farne und Äste. Die Zielbilder bleiben außerhalb
+der Materialien. Kein Export dieser Fassung ins laufende Spiel.
+
+Haus allein mit 56.213 / 9.425 / 244 Dreiecken. Der Siedlungsrand liegt außerhalb
+des Hausbudgets und dient ausschließlich der räumlichen Beurteilung. Die bisherige
+Bauprobe steht links. Bilder und Kamerafahrt bei der Leitung unter
+`.cache/bilder/D1721/haus12-vergleich.jpg`, `haus12-bau.jpg`, `haus12-dachblick.jpg`
+und `haus12-fahrt.mp4`. Für den Dachblick Standort (6,85 / −15,5 / 12,25),
+Ziel (3,1 / −3,15 / 6,85) in Metern, 50 mm. Keine Aussage über die Bildzeit.
