@@ -5234,7 +5234,8 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
       lauf.aktiv = Math.hypot(lauf.x, lauf.z) > .001;
       rohX = lauf.x / RENNEN; rohZ = lauf.z / RENNEN;
       laenge = Math.hypot(rohX, rohZ);
-      if (lauf.aktiv) {
+      // D1462: Solange K offen ist, folgt der Körper auch dem Rest des Antritts nicht mehr.
+      if (lauf.aktiv && !rollen.wartetImStand) {
         const winkel = Math.atan2(-lauf.x, -lauf.z) - g;
         if (AUFNAHMEN) { // D1331: begrenzte Drehung, sonst reisst es den Körper beim Loslaufen in einem Bild herum.
           const rest = Math.atan2(Math.sin(winkel - sw.laufwinkel), Math.cos(winkel - sw.laufwinkel)), weit = BEWEGUNG.laufen.laufDrehen * Math.PI / 180 * dt;
