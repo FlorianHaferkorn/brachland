@@ -117,12 +117,18 @@ function fingerlage(c: T.AnimationClip, name: string) {
   const spur = c.tracks.find(t=>t.name === name+'.quaternion')!;
   return new T.Quaternion().fromArray(spur.values).normalize();
 }
-for (const c of clips.filter(c=>c.name.startsWith('Kim_') || c.name === 'Koerper_Sprint')) {
-  for (const f of ['index','middle','ring','pinky','thumb']) for (const j of [1,2,3]) {
+// D1463. Linke Idle-Hand aus Auf_Stand vor dem Umbau, dazu die vorhandene
+// lockere Haltung aus D1335. Auch die Beugeseite prüfen (+X zum Handteller).
+const grundhand = bestand.find(c=>c.name===STANDCLIP)!;
+const beugung = {index:[6,10,6],middle:[10,14,8],ring:[14,18,10],pinky:[18,20,12],thumb:[0,0,0]};
+for (const c of clips.filter(c=>[STANDCLIP,'Auf_Gang','Auf_Lauf','Koerper_Sprint'].includes(c.name) || c.name.startsWith('Kim_'))) {
+  const locker = c.name.startsWith('Auf_') || /^Kim_(Antritt|Anlauf|Lauf|Trab|Links|Rechts|Auslauf)/.test(c.name);
+  for (const [f,grund] of Object.entries(beugung)) for (const j of [1,2,3]) {
     const n = f+'_0'+j+'_', links = fingerlage(c,n+'l'), rechts = fingerlage(c,n+'r');
     assert.ok(spiegle(rechts).angleTo(links) < 1e-6);
-    const grad = links.angleTo(fingerlage(clip(STANDCLIP),n+'l'))/GRAD;
-    assert.ok(Math.abs(grad-(f==='thumb' ? [3,0,0] : [32,38,24])[j-1]) < .001);
+    const grad = grund[j-1] + (locker ? 0 : (f==='thumb' ? [-3,0,0] : [32,38,24])[j-1]);
+    const ziel = fingerlage(grundhand,n+'l').multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),grad*GRAD));
+    assert.ok(links.angleTo(ziel)/GRAD < .001, c.name+' '+n+'Fingerbeugung');
   }
 }
 for (const c of clips.filter(c=>c.name.startsWith('Kim_'))) {

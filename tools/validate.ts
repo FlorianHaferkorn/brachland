@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
+import { Anatomie, Clipmarken, Haltestellen, Strassenpunkte } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -256,6 +256,14 @@ console.log('\nClipmarken (D456, nur Darstellung):');
 }
 
 console.log('\nLaufzeit der Bewegung (D457, nur Darstellung):');
+{
+  const r = Anatomie.safeParse(JSON.parse(readFileSync('content/anatomie.json', 'utf8')));
+  if (!r.success) {
+    console.log('  ✗ anatomie.json', r.error.issues); fehler++;
+  } else {
+    console.log('  ✓ anatomie.json: Gelenke, Mitbewegung und Referenzlagen'); ok++;
+  }
+}
 {
   const r = Figurlaufzeit.safeParse(JSON.parse(readFileSync('content/figurlaufzeit.json', 'utf8')));
   if (!r.success) {

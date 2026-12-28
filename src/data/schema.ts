@@ -1581,6 +1581,41 @@ const Traglastwerte = z.object({
   hubHz: z.number().positive().max(12), hubDaempfung: z.number().positive().max(2), hubMax: z.number().min(0).max(.05),
 }).strict();
 
+// D1463. Ein gemeinsamer Gradmaßstab für Laufzeit und Tor. Fest
+// vorgegebene Obergrenzen dürfen auch in den Daten nicht steigen.
+const quelleAnatomie=z.string().trim().min(1);
+const umfang=(max=180)=>z.number().positive().max(max);
+const segment={tempo:z.number().positive(),quelle:quelleAnatomie};
+const wirbelgrenzen=z.object({...segment,beugen:umfang(),strecken:umfang(),drehen:umfang(),neigen:umfang()}).strict();
+const fingerglied=z.object({...segment,grund:umfang(),mitte:umfang(),ende:umfang(),spreizen:umfang()}).strict();
+const ruhedrehung=z.tuple([z.number(),z.number(),z.number(),z.number()])
+  .refine(q=>Math.abs(Math.hypot(...q)-1)<1e-6,'Einheitsquaternion erforderlich');
+export const Anatomie=z.object({
+  einheit:quelleAnatomie,beleg:quelleAnatomie,tempoquelle:quelleAnatomie,
+  arbeit:z.number().positive().max(.6),dauer:z.number().positive().max(.5),scharnier:umfang(8),
+  kopf:z.object({quelle:quelleAnatomie,heben:umfang(45),senken:umfang(45),neigen:umfang(45),drehen:umfang(70),tempo:umfang(350)}).strict(),
+  ausweichen:z.object({drehen:umfang(25),heben:umfang(10),senken:umfang(25),neigen:umfang(15)}).strict(),
+  neutral:z.object({pelvis:ruhedrehung,spine_01:ruhedrehung,spine_02:ruhedrehung,spine_03:ruhedrehung,
+    neck_01:ruhedrehung,Head:ruhedrehung}).strict(),
+  rollnicken:z.array(z.number().min(-45).max(45)).length(29),
+  mitbewegung:z.object({
+    schulterAb:z.literal(60),schulterAnteil:z.literal(1/3),
+    rumpf:z.tuple([z.literal('spine_01'),z.literal('spine_02'),z.literal('spine_03')]),
+    blick:z.tuple([z.literal('spine_03'),z.literal('neck_01'),z.literal('Head')]),
+    unterarm:z.tuple([z.literal('unterarm_mitte'),z.literal('unterarm_ende')]),quelle:quelleAnatomie,
+  }).strict(),
+  schulter:z.object({...segment,heben:umfang(),zurueck:umfang(50)}).strict(),
+  ellbogen:z.object({...segment,beugen:umfang(150),achse:umfang(90)}).strict(),
+  unterarm:z.object({...segment,ein:umfang(80),aus:umfang(80)}).strict(),
+  hand:z.object({...segment,beugen:umfang(70),strecken:umfang(60),daumen:umfang(20),kleinfinger:umfang(30)}).strict(),
+  huefte:z.object({...segment,beugen:umfang(120),strecken:umfang(25),ab:umfang(45),an:umfang(30)}).strict(),
+  knie:z.object({...segment,beugen:umfang(150)}).strict(),
+  fuss:z.object({...segment,hoch:umfang(20),runter:umfang(45)}).strict(),
+  ballen:z.object({...segment,heben:umfang(45)}).strict(),
+  wirbel:wirbelgrenzen,hals:wirbelgrenzen,
+  finger:fingerglied.extend({ringGriff:umfang()}),daumen:fingerglied,
+}).strict();
+
 /**
  * D457: Laufzeit der Bewegung (`content/figurlaufzeit.json`, gelesen von `src/figur/werte.ts`) — **nur Darstellung**:
  * Dauern der Übergänge je Art (Inertialisierung), Kopplung des Gangs ans Tempo, Fuss am Boden, Neigen, Drehkette,

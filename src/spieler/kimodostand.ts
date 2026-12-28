@@ -4,7 +4,6 @@ import * as T from 'three';
 import { atemSchritt, neuerAtem } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import type { FeinEingabe } from '../figur/laufzeit.js';
-import { laufhandAusStand } from './leerehaende.js';
 import { gelenkclip } from './kimodogelenke.js';
 import { zweiKnochen } from './fussik.js';
 
@@ -110,7 +109,7 @@ export class Kimodostand {
   zeit = 0;
 
   constructor(figur:T.Object3D, mixer:T.AnimationMixer, quelle:T.AnimationClip, hoehe:Knoechel) {
-    this.aktion = mixer.clipAction(standclip(figur,laufhandAusStand(quelle),hoehe));
+    this.aktion = mixer.clipAction(standclip(figur,quelle,hoehe));
     this.bereit = mixer.clipAction(standclip(figur,quelle,hoehe,true));
   }
 

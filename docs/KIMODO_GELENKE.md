@@ -2,9 +2,9 @@
 last-reviewed: 2026-12-28
 shelf-life-days: 90
 ---
-# Kimodo · Gelenke und Querschnitte, Runden 12 und 21
+# Kimodo · Gelenke und Querschnitte, Runden 12, 21 und 23
 
-Rechenprotokoll vom 28.12.2026 zu D1338 und D1339. Alle Angaben gelten für die Probe `?kimodo=1` am weiblichen Waldläufermodell mit menschlichen Maßen. Die Messung läuft in Node auf der CPU. Sie belegt weder die Wirkung im Film noch die Bildzeit.
+Rechenprotokoll vom 28.12.2026 zu D1338, D1339 und D1463. Alle Angaben gelten für die Probe `?kimodo=1` am weiblichen Waldläufermodell mit menschlichen Maßen. Die Messung läuft in Node auf der CPU. Sie belegt weder die Wirkung im Film noch die Bildzeit.
 
 ## Verfahren
 
@@ -211,3 +211,73 @@ Betroffene Einträge in `linien`, ab null gezählt, jeweils mindestens eine Rich
 - Aschefeld 42, 49, 51–53, 59, 74, 76, 90, 98, 99, 103, 110, 114, 115.
 
 **Übungsbot.** `node --import tsx tools/kampfbot.ts 60 --rollendauer=0.8 --schritt=1 --renntempo=8.5` und derselbe Lauf mit `--renntempo=6.5`. Der Tempoparameter aktiviert das bestehende Nachsetzen im Lauf für Weg und Zeitfenster. Je 126 Zeilen mit identischen Saaten 1000 bis 1059. Nur Wegelagerer + Wolf, Klinge, müde erreicht mindestens acht Prozentpunkte Unterschied. Die Siege sinken von 35/60 auf 27/60 (58,33 auf 45,00 %, −13,33 Prozentpunkte). Insgesamt 7067 → 7057 Siege bei je 7560 Kämpfen. Mit der Standardrolle von 0,55 s ohne Ausweichschritt bleibt jede Zeile unter der Schwelle, maximal vier Siege Unterschied. Die Sperre des M1 konnte in der Sandbox keine Wartemarke schreiben. Die Botläufe liefen nacheinander.
+
+## Runde 23 am 28.12.2026 · D1463
+
+**Vergleich am Spielrig.** Die vollständige Tabelle liegt lokal in `.cache/bewegung/kim23/D1463-blick.csv`. 9.744 Zeilen geben für jede Folge, Waffe, Seite und geprüfte Gelenkrichtung Minimum und Maximum in Grad und den größten Betrag des Tempos in Grad/s an. Sie lässt sich im Repo mit `node --import tsx tests/anatomie.test.ts --bericht > .cache/bewegung/kim23/vergleich.csv` neu erzeugen, wenn der Zielordner besteht. Die CSV gehört nicht zum CI-Bestand.
+
+[Der Lauf](../tests/anatomielauf.ts) führt den Spielbild-Aufruf von `SpielerFigur` mit der gepackten Waldläuferin, den gepackten Clips und den Spielgriffen auf einer Ebene aus. Er benutzt die Eingaben aus `plan1.json` und `plan2.json` der Leitung als Grundlage. Vorher bedeutet dieselbe Kette mit den alten Fingerspuren und ohne die neue Gelenkkorrektur. Die 27 Aufzeichnungen aus dem Spiel bei b1e24f6d dienen als unabhängige Gegenprobe für Achsen und Ursache. Bildnummern, Extremwerte und Gelände der beiden Verfahren können abweichen.
+
+Je Durchgang 14.088 Bilder bei 60 Hz in 88 Folgen. Stand, Gang mit Antritt und Auslauf, Sprint mit Halt, Wende, drei Sprungansätze, Rolle, sieben Schrittrichtungen und Schritt mit festem Ziel jeweils ohne Waffe, mit Klinge, Axt und Speer. Mit jeder Waffe außerdem Ziehen, leichte Kette, schwerer Schlag, Block sowie Schritt und Rolle mit Anschluss an Schlag und Block. Keine Aussage über andere Rigs, Reiten, Schwimmen, Verletzung, Tod, Gefälle, alle denkbaren Tastenkombinationen oder die Bildzeit.
+
+### Befund und Korrektur
+
+| Folge | Knie links vorher in ° | Knie links nachher in ° | Kopf gegen Brust vorher → nachher in °/s |
+|---|---:|---:|---:|
+| Klinge leicht | −22,30…83,30 | 22,34…97,97 | 1596,48 → 350,00 |
+| Klinge schwer | 32,21…103,50 | 32,21…121,89 | 880,69 → 349,76 |
+| Axt leicht | −13,16…97,51 | 13,33…96,94 | 1088,46 → 350,00 |
+| Axt schwer | −27,41…102,65 | 15,04…101,73 | 580,06 → 349,99 |
+| Speer leicht | −15,62…78,05 | 14,86…78,94 | 524,77 → 349,93 |
+| Speer schwer | −42,11…99,53 | 7,65…98,81 | 712,83 → 349,98 |
+
+**Knie.** Die falsche Seite steckt schon in den übertragenen Schlägen. Vor der Fußbindung erreicht `Speer_Weit` in `held-clips-video.glb` etwa −11°, in `held-clips.glb` −10°. Auch `Klinge_Stich`, `Axt_Hieb`, `Axt_Schwer` und `Speer_Stoss` gehen unter null. Die Zweiknochenbindung übernimmt die Beugeseite aus der schon verkehrten Lage und verstärkt sie beim Verkürzen. In `knochen2.json` erreicht der schwere Speerstoß um Bild 30 etwa −52°. Das lässt sich ohne Überblendung bereits am Clip auslösen.
+
+[Die Korrektur](../src/spieler/kimodoanatomie.ts) verwendet den resultierenden Knöchelort als Ziel und löst die beiden unveränderten Segmentlängen neu auf der anatomischen Seite. Bei unerreichbarem Ziel setzt der Fuß kürzer. Die Sohlenhöhe am Schuhnetz und der Abstand zum ursprünglichen Ort bestimmen den Ausgleich. Das Becken bleibt auf der Waffenbahn. Die Korrektur wird vor dem nächsten Mischvorgang zurückgenommen. So ändert sie keine Folgezustände der Trägheitsblende. Das Tor vergleicht im Hieb Ort und Lage der rechten Waffenhand unmittelbar vor und nach der Korrektur auf 10⁻⁶ m und 10⁻⁶ rad. Trefferzeiten und Reichweiten bleiben in den unveränderten Kampfregeln.
+
+Links ging der größte Scharnierrest von 27,78° auf 0°, rechts von 18,73° auf 0°. In der unbewaffneten Rolle sank die größte linke Beugung von 152,73° auf 150°. Die Lösung ist kinematisch. Sie enthält keine Kräfte am Schuh. In der Bodenprobe verschob sich der Knöchel gegenüber der alten Lage um bis zu 185 mm beim schweren Speerstoß und 255 mm beim unbewaffneten Schritt schräg rechts vorwärts. Diese Ortsdifferenz ist kein Maß für das Gleiten während der Stützphase. Bodenschluss, Standbein und Verkürzung im Film am M1 prüfen.
+
+**Blick.** [Die Blickführung](../src/spieler/kimodoblick.ts) übernimmt ein aufgeschaltetes Ziel auch aus dem freien Bereitschaftszustand. Andernfalls gilt der Laufblick, im Stand die Figur und im Ausweichschritt der Kurs beim Tastendruck. In der Rolle folgt das Kinn der Aufnahme. Das Tempo gegen die Brust schließt die Übergänge ein. Die gemeinsame Drehung um alle drei Achsen erreichte vorher 1759,35°/s, nachher 349,999°/s. Beim Ausweichschritt prüft das Tor zusätzlich das Tempo des Kopfes in der Welt ab dem letzten Standbild, höchstens 293,74°/s. Außerhalb des Schritts gilt das Limit für das Gelenk. Die Körperdrehung kann das Welttempo etwa im Hieb oder bei der Rolle über 350°/s bringen.
+
+| Blickabweichung in der Welt über alle Schritte | Vorher in ° | Nachher in ° | Grenzen in ° |
+|---|---:|---:|---:|
+| Drehen | −67,34…112,74 | −6,42…14,11 | −25…25 |
+| Nicken, positiv nach unten | −27,77…2,10 | −2,11…17,52 | −10…25 |
+| Neigen | −18,31…18,53 | −5,81…5,00 | −15…15 |
+
+**Finger.** Die freie linke Hand im Stand, jeweils vom Zeige- bis zum kleinen Finger. Die gleiche lockere Spur gilt beim normalen Laufen. Im Sprint schließt der Mixer die Hand bis zum Arbeitsbereich. Die rechte Seite übernimmt die gespiegelte Vorlage. Für den sofortigen Klingenwechsel bleibt der rechte Ringfinger mindestens 35,96° gebeugt, abgeleitet vom Griffwinkel abzüglich eines Temposchritts bei 60 Hz.
+
+| Gelenk | Vorher in ° | Nachher in ° |
+|---|---:|---:|
+| Grund | 56,18…69,46 | 24,18…37,46 |
+| Mitte | 65,96…75,96 | 27,96…37,96 |
+| Ende | 47,96…53,96 | 23,96…29,96 |
+
+**Grenze des Arbeitsbereichs.** Als Dauerhaltung zählen hier 0,5 s in derselben Richtung über 60 % bei Stand, Hut und Gang. Die Grenze gilt an der freien Hand. Bei aktivem Waffengriff kollidiert sie mit der Vorgabe, die Finger auf dem Stiel unverändert zu lassen. Beispielsweise hält der rechte Ringfinger der Klinge 85,87° bei 54° Arbeitsgrenze. Das Tor verlangt dort exakte Gleichheit jedes Fingerquaternions vor und nach der Korrektur und prüft vollen Umfang, Tempo und Scharnier. Die 60 % sind dort offen. Die Waffenhand wurde dafür nicht umgeformt.
+
+### Altlasten für kimodo24
+
+[430 Istwerte](../tests/anatomie-altlasten.json) mit Waffe, Bewegung, Achse, Seite, Prüfart, Bild, Wert und Grenze. Ein Wert bezeichnet den größten Verstoß dieser Art in der Folge. Dazu gehören Arbeitsbereich und Tempo. Die Zahlen zählen keine Einzelbilder. Das Tor meldet neue Verstöße und jede Abweichung vom festgehaltenen Istwert. Bei Verbesserung muss der Eintrag verkleinert oder gestrichen werden.
+
+| Waffe | Unterarm | Handgelenk |
+|---|---:|---:|
+| Klinge | 66 | 73 |
+| Axt | 86 | 93 |
+| Speer | 51 | 61 |
+
+Beispiel Klinge im Stand rechts, zur Kleinfingerseite bis 43,73° bei 30° Grenze, vorher und nachher. Diese Abweichungen sind weiterhin im Spiel vorhanden.
+
+### Messachsen und Vorlagen
+
+Die Weltachsen und Orte aus `.cache/bewegung/anatomie/knochen1.json` und `knochen2.json` stammen aus `alleknochen.mjs`. Bei gestrecktem Knie ist eine aus dem Becken geschätzte Beugeseite instabil. Ein nachträglicher Vorzeichenwechsel nach dem Median der Folge verdeckt gerade bei langen Fehlstellungen den Fehler. Deshalb aus den Weltachsen das lokale Verhältnis von Eltern- zu Kindknochen bilden. +Y verläuft längs des Segments. Positive X-Beugung am Knie, Reihenfolge XZY. Der Restwinkel des Scharniers beträgt 2 asin(√(y²+z²)) für das normierte Quaternion im Achsrahmen. Null für Becken bis Kopf ist Standbild 30 ohne Grunddrehung um Y, für Hand und Schuh die Bindepose. Am Handteller weist +X links und −X rechts zur Beugeseite, +Z zum Daumen. Der neutrale Daumen zeigt bei rechtwinkligem Ellbogen zur Schulter. Die Normale der Beugeebene wäre um 90° versetzt.
+
+| Vorlage und Fundstelle | Übernahme und Maßstab | Umsetzung und Abweichung |
+|---|---|---|
+| Auftragsangaben zu DVA GARP 3.5.1 und sncc.ca vom 28.12.2026 | Kopf, Knie, Handgelenk und Unterarm in Grad | [Daten](../content/anatomie.json) mit Richtung und Quelle. Tabellen offline nach Auftrag zugeordnet. Andere Umfänge, Zeitfenster und Tempo außer dem vorgegebenen Kopfwert sind Setzungen am Spielrig. |
+| Spielaufzeichnung der Leitung, Stand Bild 30, gepackte Schlagclips und CMU 102_24, 102_25, 76_11 aus D1462 | Nullstellung, Knöchelziele und Schrittrichtung bei 60 Hz, Längen am Rig in m | Scharnier aus Hüfte und Knöchel, verkürzter Schritt an der Grenze. Die ursprüngliche Waffenhand führt den Hieb. |
+| 100STYLE Neutral_ID und Neutral_FW, CMU 143_03 und 16_45/46 in der bestehenden Laufkette | Stand, Antritt und Kopfreste im Gang | Das Tor vergleicht im Tabellenlauf die Spannweite der drei Kopfkomponenten mit der alten Laufspur auf 0,01°. Der Rumpf verteilt Restdrehung auf die drei Wirbelknochen, Hals und Kopf teilen die relative Drehung nach D1338. |
+| CMU 127_24, `.cache/referenz/cmu-sprung/`, Spine1 → Head, 120 Hz, Bild 57…169 in Viererschritten | 37,31° Kinnweg ab stärkster Streckung in Bild 89 | Auf die bestehende Rollzeit abgebildet. 37,21° in der unbewaffneten Rolle. Die Abweichung entsteht beim Abtasten und Begrenzen des Tempos. |
+| Auf_Lauf D1338, Unterarm D1351 und Mitbewegung nach Flo | Ellbogenachse ±30°, Drall zur Hälfte in der Mitte und vollständig am Unterarmende | Hand relativ zum Unterarmende messen. Das Rig hat kein eigenes Schulterblatt. Ein Drittel der Hebung über 60° dreht das Schlüsselbein um seine Achse, der Oberarm gleicht die Drehung aus. Ein anatomisches Gleiten des Schulterblatts ist so nicht darstellbar. |
+| Linke Idle-Hand von Quaternius in Auf_Stand und vorhandene lockere Fassung D1335. Laufbilder in `.cache/referenz/laeuferinnen/blatt1.jpg` Bild 35 und `blatt2.jpg` Bild 52 | Vorhandene Fingerbeugung und Daumenlage aus dem Rig, Bilder nur zur Anschauung | Freie Hand gespiegelt. Die Endgelenke folgen der Rigvorlage. Es fehlen einzelne gemessene Fingerspuren eines echten Sprints. Keine neue Handanimation aus den Fotos abgeleitet. |
+
+Quellen, Bearbeitungen und Nutzungsrechte stehen im [Herkunftsregister](../assets/HERKUNFT.md). Quaternius steht unter CC0. Für 100STYLE von Ian Mason, Sebastian Starke und Taku Komura gilt CC BY 4.0. Das CMU Graphics Lab erlaubt die Nutzung im Spiel auch kommerziell, den Weiterverkauf der Daten selbst schließt es aus. Die BVH-Fassung stammt von Bruce Hahne. Neu übernommen wurden die Kinnwerte und eigene Neutralstellungen.

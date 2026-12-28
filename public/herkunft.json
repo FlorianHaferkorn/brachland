@@ -175,6 +175,13 @@
   "quelle": "Lokal mit Flos Ja vom 28.12.2026, .cache/referenz/cmu-ausweichen/QUELLEN.md, .cache/referenz/cmu-lauf/QUELLEN.md. Nur umgerechnete, quantisierte Meshopt-Fassung im Spiel. node tools/aufnahmeclips.mjs --ausweichen."
  },
  {
+  "datei": "../content/anatomie.json (D1463, nur ?kimodo=1)",
+  "rolle": "Kinnbewegung in der Rolle. Grad zwischen Spine1 und Head aus 127_24, Bild 57 bis 169 in Viererschritten. Neutralstellungen aus eigener Spielaufzeichnung der Leitung.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "CMU erlaubt die Nutzung im Spiel auch kommerziell. Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": ".cache/referenz/cmu-sprung/QUELLEN.md, ../docs/KIMODO_GELENKE.md."
+ },
+ {
   "datei": "held/held-clips-sprung.glb (D1338/1339, nur ?kimodo=1)",
   "rolle": "Standsprung 16_02, langsamer Vorwärtssprung 16_07, Laufsprung 49_05 und Rolle 127_24, je eine CMU-Aufnahme vom 120-Hz-Raster ab Bild 5 auf das Spielrig bei 60 Hz übertragen. Finger in Ruhe wie bei Auf_Lauf aus Idle (Quaternius, CC0).",
   "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH-Fassung von Bruce Hahne (cgspeed). The data used in this project was obtained from mocap.cs.cmu.edu.",

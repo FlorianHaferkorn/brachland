@@ -39,21 +39,12 @@ export function leereHaende(clip: AnimationClip, spiegelarm = false, laufhand = 
   return new AnimationClip(clip.name, clip.duration, [...spuren.values()]);
 }
 
-/** Auf_Stand in der Kimodo-Bank enthält schon die lockere Grundhand.
- * Für den freien Stand nur noch die zusätzliche Laufbeugung anwenden. */
-export function laufhandAusStand(stand: AnimationClip) {
-  return new AnimationClip(stand.name,stand.duration,stand.tracks.map(t=>{
-    const f=/^(index|middle|ring|pinky|thumb)_0([123])_[lr]\.quaternion$/.exec(t.name);
-    if(!f) return t;
-    const i=Number(f[2])-1;
-    const grad=f[1]==='thumb' ? (i===0 ? -3 : 0) : LAUFHAND[i];
-    const q=new Quaternion().fromArray(t.values).multiply(new Quaternion().setFromAxisAngle(X,grad*GRAD));
-    return new QuaternionKeyframeTrack(t.name,[0],q.toArray());
-  }));
-}
-
 /** D1338: Kimodo hat keine Fingerkanäle. Aus der entspannten linken
- * Standhand zwei symmetrische Haltungen für den Mixer gewinnen. */
+ * Standhand zwei symmetrische Haltungen für den Mixer gewinnen.
+ * D1463: Auf_Stand enthält links die Idle-Hand (Quaternius). Ihre
+ * bisherige lockere Fassung aus D1335 reicht auch für den freien Lauf.
+ * Erst Kim_Sprint schließt die Hand mit dem Sprintanteil des Mixers.
+ * Sprünge und Stütze in der Rolle behalten ihre bisherige Haltung. */
 export function kimodoHaende(clips: AnimationClip[], stand: string): AnimationClip[] {
   const basis = clips.find(c => c.name === stand)!;
   const finger = /^(index|middle|ring|pinky|thumb)_/;
@@ -71,10 +62,14 @@ export function kimodoHaende(clips: AnimationClip[], stand: string): AnimationCl
   }
   const locker = haltung(false), geschlossen = haltung(true);
   return clips.map(c => {
-    if (c.name !== stand && c.name !== 'Koerper_Sprint' && !c.name.startsWith('Kim_')
+    // Beim Rückfall auf die normalen Gangstufen hätte Auf_Gang bzw.
+    // Auf_Lauf rechts noch die geschlossene Waffenhand aus Idle.
+    if (c.name !== stand && c.name !== 'Auf_Gang' && c.name !== 'Auf_Lauf'
+        && c.name !== 'Koerper_Sprint' && !c.name.startsWith('Kim_')
         && !/^Koerper_(Sprung|Landung)_/.test(c.name)) return c;
+    const faust = /^(Kim_(Sprint|Sprung|Rolle)|Koerper_)/.test(c.name);
     const neu = new AnimationClip(c.name, c.duration, [...c.tracks.filter(t => !finger.test(t.name)),
-      ...(c.name === stand ? locker : geschlossen)]);
+      ...(faust ? geschlossen : locker)]);
     neu.userData = c.userData;
     return neu;
   });

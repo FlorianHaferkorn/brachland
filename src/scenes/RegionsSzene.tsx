@@ -215,6 +215,7 @@ import { Ausweichaufnahme, schrittgier } from '../spieler/kimodoausweichen.js';
 import { kimodorolle, rollwechsel, rollhang, rollauslauf, rollantritt, rollwaffen } from '../spieler/kimodorolle.js';
 import { Kimodosprung } from '../spieler/kimodosprung.js';
 import { baueScheide } from '../spieler/kimodoscheide.js';
+import { Kimodoanatomie } from '../spieler/kimodoanatomie.js';
 import { Kimodowaffe, Kimodowechsel, kimodoDauer, klingeAmGurt, rueckengurt, tascheAmGurt } from '../spieler/kimodowaffe.js';
 import { Kimodostand } from '../spieler/kimodostand.js';
 import { kimodoLose } from '../spieler/kimodokraft.js';
@@ -6133,7 +6134,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     for (const g of griffe.current) g.loese();
     const links = waffen.axt.userData.griffLinks as number | undefined;
     if (held && stielHaende && waffen.axt.visible && typeof links === 'number') gleiteAmStiel(waffen.axt, stielHaende.r, stielHaende.l, links, griffe.current.length ? GREIFT : undefined);
-    for (const g of griffe.current) g.schritt();
+    let stielgriff = 0;
+    for (const g of griffe.current) stielgriff = g.schritt() || stielgriff;
+    return stielgriff;
   };
   // D178: Aussehen nach Schmiedestufe. Stufe 1/2: Stahl heller und glänzender (geschliffen, gehärtet),
   // Stufe 3: das meisterliche Modell statt des einfachen.
@@ -6216,6 +6219,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const zusatz = useMemo(() => KIMODO && sohle ? {
     schritt: new Ausweichaufnahme(scene,sohle), rolle: rollwechsel(scene,clips.rolle.getClip()),
     sprung: new Kimodosprung(scene,sohle,heldClips), last: new Kimodowaffe(scene), wechsel: new Kimodowechsel(scene),
+    anatomie: new Kimodoanatomie(scene,sohle),
   } : undefined, [scene,sohle,heldClips,clips]);
   const kimodostand = useMemo(() => KIMODO && sohle
     ? new Kimodostand(scene, mixer, clips.idle.getClip(), sohle.knoechelhoehe) : undefined, [scene, mixer, clips, sohle]);
@@ -6262,6 +6266,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       rollgruppe.quaternion.identity();
     }
     // Die vorige Wasserpose darf weder den Mixer noch die Inertialisierung im Landpfad beeinflussen.
+    zusatz?.anatomie.loese();
     zusatz?.sprung.loese();
     zusatz?.schritt.loese();
     zusatz?.wechsel.loese();
@@ -6784,7 +6789,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     if (fein) lz!.traegheit.ende(kimodo?.angepassterSprint && kimodo.verzoegert && kimodo.cmu);
     // D924: Zuletzt der Arm mit dem Eimer, damit keine Blende von der Haltung ausgeht.
     trage?.schritt(dt, schritt.current.haende.traegt);
-    gleiteAxt();
+    const stielgriff = gleiteAxt();
     const ausweichen = KIMODO && held && art === 'rolle' && ziel === clips.rolle;
     if (zusatz && fein) {
       if (ausweichen && rollgruppe && hoeheAn)
@@ -6796,6 +6801,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       zusatz.wechsel.schritt(Math.min(dt,.1)*ZEITLUPE,art,handwaffe,k?.phase==='aktiv',schritt.current.bremst,!!zusatz.sprung.landeballen);
       zusatz.schritt.gelenke(Math.min(dt,.1)*ZEITLUPE,handwaffe && waffen[handwaffe],handwaffe);
       zusatz.sprung.ausgleich();
+      if (!reittier) zusatz.anatomie.schritt(handwaffe,stielgriff,hoeheAn,Math.min(dt,.1)*ZEITLUPE,art,tritt?.blick ?? laufblick,
+        waffenpose?.fokus ?? null,!!tritt,!!probe,!!handwaffe,ausweichen ? ziel.time : undefined);
     }
     geraet.current?.schritt(Math.min(dt, 0.1) * ZEITLUPE, _.camera, _.gl);
 
