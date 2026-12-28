@@ -1,6 +1,5 @@
-/** D1721. D298-Atlas (CC0, assets/HERKUNFT.md) für alle Hausblätter.
- * Nur Albedo in sRGB. Die OpenGL-Normale und ARM (R Verdeckung, G Rauheit,
- * B Metallanteil) sind lineare Daten. Optische Setzungen nach hausbau/stoffe.py.
+/** D1721. Fünf Scans und Restatlas (CC0, assets/HERKUNFT.md) für alle Hausblätter.
+ * Nur Albedo in sRGB. Die OpenGL-Normale und Höhen bzw. Rauheit sind lineare Daten. Optische Setzungen nach hausbau/stoffe.py.
  */
 import * as THREE from 'three';
 import type { Hausblatt } from '../data/schema.js';
@@ -50,8 +49,6 @@ export async function ladeHausstoffe(basis: string, probe: Stoffprobe) {
   const herstellen = await ladeOberflaeche(basis,probe);
   return (gruppe: THREE.Object3D): THREE.MeshStandardMaterial[] => {
     const b: Hausblatt = gruppe.userData.blatt;
-    const naegel = gruppe.userData.naegel;
-    if (!Array.isArray(naegel) || naegel.length !== 4) throw Error('Haus ohne Nagelmaße');
     const materialien = new Map<string, THREE.MeshStandardMaterial>();
     gruppe.updateMatrixWorld(true);
     const zurueck = gruppe.matrixWorld.clone().invert();
@@ -69,7 +66,7 @@ export async function ladeHausstoffe(basis: string, probe: Stoffprobe) {
       const art = g.userData.gruppe;
       if (!g.getAttribute('_himmel') || glas !== (art==='glas')) throw Error('Haus ohne passende Verdeckung');
       const key = art + ':' + lage.elements.join(',');
-      if (!materialien.has(key)) materialien.set(key,herstellen(art,b,naegel,lage));
+      if (!materialien.has(key)) materialien.set(key,herstellen(art,b,lage));
       alt.add(teil.material);
       teil.material = materialien.get(key)!;
       teil.castShadow = !glas;

@@ -158,7 +158,7 @@ def netzdaten(bpy, name, n, stoffe):
     """Geteilte Punkte, eigene Schleifen-UV je Brettseite. Keine Modifikatoren im Budget."""
     mesh = bpy.data.meshes.new(name)
     punkte, flaechen, uv, ids, slots = {}, [], [], [], {}
-    brett,anstrich = [],[]
+    brett = []
     for stoff,ring,koordinaten in n.flaechen:
         if stoff not in slots:
             slots[stoff] = len(slots)
@@ -166,21 +166,12 @@ def netzdaten(bpy, name, n, stoffe):
         ids.append(slots[stoff])
         flaechen.append([punkte.setdefault(tuple(p),len(punkte)) for p in ring])
         uv.extend(k for paar in koordinaten for k in paar)
-        # Breite auf einen Streifen der Brettaufnahme normieren, Länge in m.
-        # Der ganzzahlige Anteil wählt je Fläche einen anderen Zuschnitt.
-        us = [u for u,v in koordinaten]
-        start,breite = min(us),max(us)-min(us)
-        nummer = len(ids)%97
-        for u,v in koordinaten:
-            brett.extend((nummer+.001+.998*(u-start)/max(breite,1e-8),v))
-        # Meter im Brettverband, auch am abgesackten Flügel. Der Lack
-        # bleibt beim Drehen am Brett und genau um den Nagelkopf herum.
-        for p in ring:
-            x,_,z = n.brettlage.lokal(p)
-            anstrich.extend((x,z))
+        nummer, schnitt = n.brett_uv(len(ids)-1)
+        for u,v,_ in schnitt:
+            brett.extend((nummer+.001+.998*u,v))
     mesh.from_pydata(list(punkte),[],flaechen)
     mesh.polygons.foreach_set('material_index',ids)
-    for bezeichnung,daten in [('UVMap',uv),('Brett',brett),('Anstrich',anstrich)]:
+    for bezeichnung,daten in [('UVMap',uv),('Brett',brett)]:
         karte = mesh.uv_layers.new(name=bezeichnung)
         if hasattr(karte,'uv'):
             karte.uv.foreach_set('vector',daten)
@@ -340,8 +331,9 @@ def bilder(haus, ordner, log):
     wiese.flaeche('wiese',[(-r,-r,0),(r,-r,0),(r,r,0),(-r,r,0)])
     modell = [objekt('Wiese',wiese)]
     modell.extend(wiesensaum(bpy,haus,objekt,material,log))
-    for teil in haus.teile:
+    for nr,teil in enumerate(haus.teile):
         o = objekt(teil.art,teil.netz)
+        o.pass_index = nr
         o.matrix_world = Matrix.Translation(teil.lage.ort) @ Matrix(teil.lage.achsen).transposed().to_4x4()
         modell.append(o)
     kamera = bpy.data.cameras.new('Kamera')
@@ -362,6 +354,7 @@ def bilder(haus, ordner, log):
             ort,ziel,kamera.lens = b['kameras'][name]
             if name == 'nah':
                 log(f"Nahkamera {abs(ort[1]+b['breite']/2):.3f} m vor der Südwand")
+        szene.render.resolution_x, szene.render.resolution_y = nahformat(b) if name=='nah' else (1280,853)
         auge.location = ort
         auge.rotation_euler = (Vector(ziel)-Vector(ort)).to_track_quat('-Z','Y').to_euler()
         pfad = ordner / (name+'.png')
@@ -371,6 +364,13 @@ def bilder(haus, ordner, log):
         if 'FINISHED' not in status or not pfad.is_file():
             raise RuntimeError(f'Cycles hat {pfad.name} nicht geschrieben: {status}')
         log(f'{pfad.name} geschrieben')
+
+
+def nahformat(blatt: dict) -> tuple[int,int]:
+    """36-mm-Sensor. 1000 px/m am Ziel plus 10 % Reserve für schrägen Blick."""
+    ort,ziel,linse = blatt['kameras']['nah']
+    breite = 3*math.ceil(1100*math.dist(ort,ziel)*36/linse/3)
+    return breite, 2*breite//3
 
 
 def kamerawahl(blatt: dict, detail: bool) -> None:
@@ -406,8 +406,7 @@ def start():
             pfad = Path(args[1]) if len(args)>1 else BLATT
             log(f'D1720 · {pfad.name}')
             blatt = json.loads(pfad.read_text(encoding='utf8'))
-            if ziel is not None:
-                blatt['spiel']['runde'] = 2
+            blatt['spiel']['runde'] = 2
             kamerawahl(blatt,detail)
             haus,info = plan(blatt,log)
             info['nahkamera'] = blatt['kameras']['nah']

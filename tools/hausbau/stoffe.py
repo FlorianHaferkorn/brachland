@@ -9,15 +9,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 import bpy
-from teile import ladennagel
 
 ORDNER = Path(__file__).resolve().parents[2] / "public" / "material"
 HOLZ = ("holz", "frisch", "brett", "hirn", "spaltholz", "laden", "daube")
 MINERAL = {
     # Dateistamm, Kachelbreite, Tönung der Albedo, Stärke der Tangentennormale
-    "putz": ("dorf-1684-white_rough_plaster", 1.65, (1.16, 1.08, .96), 1.42),
-    "kalk": ("dorf-1684-white_rough_plaster", 1.65, (1, .95, .84), .74),
-    "unterputz": ("dorf-1684-grey_plaster_02", 1.45, (1.04, .91, .73), 1.38),
     "nagelfluh": ("biberstein", .74, (1, .9, .8), 1.25),
     "feldstein": ("fels", 3, (.86, .8, .68), 1.12),
 }
@@ -116,241 +112,128 @@ class Graph:
         self.neu("OutputMaterial", Surface=bsdf.outputs[0])
 
 
-def regen(g: Graph, b: dict) -> Any:
-    """Schlagregen wie D373 mit 1:2 Drift gegen das Lot, stärker aus Westen."""
-    r = g.rechne
-    rand_x = r("MINIMUM", g.x, r("SUBTRACT", b["laenge"], g.x))
-    rand_y = r("SUBTRACT", b["breite"] / 2, r("ABSOLUTE", g.y))
-    schutz = r("ADD", b["ueberstand"], r("MINIMUM", rand_x, rand_y))
-    fall = r("SUBTRACT", b["traufe"], g.z)
-    eintrag = r("SUBTRACT", r("MULTIPLY", fall, .5), schutz)
-    west = g.rampe(g.x, 0, b["laenge"] / 3, .64, 0)
-    return g.rampe(r("ADD", eintrag, west), -.85, 1.3, .12, 1)
+def putz(g: Graph, b: dict) -> None:
+    """Dieselbe Feld-UV und Höhenwahl wie hausoberflaeche.ts, ohne Ortsraster."""
+    r, o, f = g.rechne, b["oberflaechen"], b["fenster"]
+    v, w = o["verteilung"], b["breite"]/2
 
+    def abfall(d: Any, meter: float) -> Any:
+        k = g.neu("MapRange",d,0,meter,1,0)
+        k.interpolation_type = "SMOOTHSTEP"
+        return k.outputs[0]
 
-def boden(g: Graph) -> Any:
-    # Wechselnde Kapillarhöhe und Spritzwasser, unabhängig von Brett-UV.
-    hoehe = g.rampe(g.wolke(g.ort, 2.8, 5), .23, .78, .08, .73)
-    return g.rampe(g.rechne("SUBTRACT", hoehe, g.z), -.33, .21)
+    def bank(achse: Any, mitten: list) -> tuple:
+        rand = 100
+        kante = 100
+        for x in mitten:
+            a = r("SUBTRACT",r("ABSOLUTE",r("SUBTRACT",achse,x)),f["breite"]/2)
+            rand = r("MINIMUM",rand,a)
+            kante = r("MINIMUM",kante,r("ABSOLUTE",a))
+        fall = r("SUBTRACT",f["bruestung"],g.z)
+        unter = r("GREATER_THAN",fall,0)
+        return (r("MULTIPLY",unter,r("MULTIPLY",abfall(rand,v["bankM"]/2),abfall(fall,v["bankM"]))),
+                r("MULTIPLY",unter,r("MULTIPLY",abfall(kante,.135),abfall(fall,.83))))
 
-
-def fensterlauf(g: Graph, b: dict, oben: bool = False) -> Any:
-    """Wasser tropft an beiden Bankenden ab und verläuft abwärts auf der Wand."""
-    r, f = g.rechne, b["fenster"]
-
-    def zeile(achse: Any, mitten: list, bank: float) -> Any:
-        nah = 0
-        for mitte in mitten:
-            abstand = r("ABSOLUTE", r("SUBTRACT", achse, mitte))
-            ecke = r("ABSOLUTE", r("SUBTRACT", abstand, f["breite"] / 2))
-            nah = r("MAXIMUM", nah, g.rampe(ecke, .014, .135, 1, 0))
-        weg = r("SUBTRACT", bank, g.z)
-        unterhalb = r("MULTIPLY", g.rampe(weg, -.04, 0), g.rampe(weg, .07, .83, 1, 0))
-        return r("MULTIPLY", nah, unterhalb)
-
-    if oben:
-        vorne = zeile(g.x, b["raster"], b["geschoss"] + f["oben"])
-    else:
-        eg = [x for x in b["raster"] if x != b["tuer"]["x"]]
-        vorne = zeile(g.x, eg, f["bruestung"])
-    maske = r("MULTIPLY", vorne, g.rampe(g.y, -b["breite"] / 2, 0, 1, 0))
-    if not oben:
-        giebel = zeile(g.y, [0], f["bruestung"])
-        west = r("MULTIPLY", giebel, g.rampe(g.x, 0, b["laenge"] / 2, 1, 0))
-        maske = r("MAXIMUM", maske, west)
-    laeufe = g.wolke(g.skala(g.ort, (32, 32, 2)), 1)
-    return r("MULTIPLY", maske, g.rampe(laeufe, .28, .67, .1, 1))
-
-
-def putzrisse(g: Graph, b: dict) -> Any:
-    """Feine Kerbrisse ab einspringenden Öffnungsecken wie bei D373."""
-    r, f, t = g.rechne, b["fenster"], b["tuer"]
-    # Nur die Südwand. Die feineren Auslenkungen folgen dem Zuschlag.
-    breit = b["putz"]["raster"]
-    a = g.rampe(g.wolke(g.ort,4),.28,.72,-.32,.32)
-    k = g.rampe(g.wolke(g.ort,41,2),.28,.72,-.045,.045)
-    versatz = r("MULTIPLY",r("ADD",a,k),breit)
-    maske = 0
-    ecken = [(t["x"]-t["breite"]/2,t["hoehe"],-1,1)]
-    for i,x in enumerate(b["raster"]):
-        if x != t["x"]:
-            seite = 1 if i%2 else -1
-            ecken.append((x+seite*f["breite"]/2,f["bruestung"],seite,-1))
-    for x,z,seite,richtung in ecken:
-        weg = r("MULTIPLY",r("SUBTRACT",g.z,z),richtung)
-        aktiv = g.rampe(weg,0,breit*.32)
-        quer = r("ADD",r("MULTIPLY",weg,seite*.72),r("MULTIPLY",aktiv,versatz))
-        abstand = r("ABSOLUTE",r("SUBTRACT",r("SUBTRACT",g.x,x),quer))
-        spalt = g.rampe(abstand,0,b["putz"]["oberputz"]*.56,1,0)
-        ende = r("MULTIPLY",g.rampe(weg,-.001,0),g.rampe(weg,breit*.6,breit*1.6,1,0))
-        maske = r("MAXIMUM",maske,r("MULTIPLY",spalt,ende))
-    return r("MULTIPLY",maske,g.rampe(g.y,-b["breite"]/2,0,1,0))
+    dx = r("MINIMUM",g.x,r("SUBTRACT",b["laenge"],g.x))
+    dy = r("SUBTRACT",w,r("ABSOLUTE",g.y))
+    giebel = r("LESS_THAN",dx,dy)
+    sued = r("MULTIPLY",r("SUBTRACT",1,giebel),r("LESS_THAN",g.y,0))
+    west = r("MULTIPLY",giebel,r("LESS_THAN",g.x,b["laenge"]/2))
+    nord = r("MULTIPLY",r("SUBTRACT",1,giebel),r("GREATER_THAN",g.y,0))
+    vorne = bank(g.x,[x for x in b["raster"] if x!=b["tuer"]["x"]])
+    seite = bank(g.y,[0])
+    def waehle(a: Any, c: Any) -> Any:
+        return r("ADD",r("MULTIPLY",sued,a),r("MULTIPLY",west,c))
+    lauf = waehle(vorne[1],seite[1])
+    rohr = waehle(abfall(r("ABSOLUTE",r("SUBTRACT",g.x,b["rinne"]["x"])),v["rohrM"]),
+                  abfall(r("ADD",w,g.y),v["rohrM"]))
+    ecke = abfall(r("MAXIMUM",dx,dy),v["eckeM"])
+    sockel = abfall(g.z,v["sockelM"])
+    moos = r("MAXIMUM",sockel,r("MULTIPLY",nord,v["nord"]))
+    gewicht = r("MAXIMUM",r("MAXIMUM",ecke,rohr),r("MAXIMUM",sockel,waehle(vorne[0],seite[0])))
+    lage = r("MULTIPLY",g.rampe(gewicht,0,1,v["grund"]-.5,.5),v["hebung"])
+    uv = [g.skala(g.uv,(1/m,)*3) for m in (1.80,1.85)]
+    farben, normalen = [], []
+    for name,p in zip(("kalk","bruch"),uv):
+        scan = g.bild("haus6/"+name+"-farbe",p)
+        n = g.bild("haus6/"+name+"-relief",p,True)
+        sat = o["saettigung"][name]
+        if name=="kalk":
+            sat = g.rampe(moos,0,1,sat,1)
+            _,gruen,blau = g.neu("SeparateXYZ",scan).outputs
+            quote = r("DIVIDE",blau,r("MAXIMUM",.001,gruen))
+            bewuchs = r("MULTIPLY",moos,abfall(r("SUBTRACT",quote,.48),.24))
+            lage = r("SUBTRACT",lage,r("MULTIPLY",bewuchs,v["hebung"]))
+        ton = g.mische(sat,g.neu("RGBToBW",scan).outputs[0],scan)
+        farben.append(g.mische(1,ton,tuple(o[name]),"MULTIPLY"))
+        normalen.append(n)
+    h0,h1 = [n.node.outputs["Alpha"] for n in normalen]
+    delta = r("SUBTRACT",r("ADD",h1,lage),h0)
+    grenze = g.neu("MapRange",delta,-v["uebergang"],v["uebergang"],0,1)
+    grenze.interpolation_type = "SMOOTHSTEP"
+    anteil = grenze.outputs[0]
+    ton = g.mische(anteil,*farben)
+    ton = g.mische(lauf,ton,(.88,)*3,"MULTIPLY")
+    ton = g.mische(sockel,ton,(.76,)*3,"MULTIPLY")
+    n = g.neu("NormalMap",Strength=1,Color=g.mische(anteil,*normalen))
+    g.fertig(ton,g.rampe(sockel,0,1,.89,.65),n.outputs["Normal"])
 
 
 def mineral(g: Graph, name: str, b: dict) -> None:
     stamm, meter, ton, staerke = MINERAL[name]
-    farbe, normal = ("-Diffuse", "-nor_gl") if stamm.startswith("dorf-") else ("-farbe", "-normal")
     uv = g.skala(g.uv, (1 / meter,) * 3)
-    scan = g.bild(stamm + farbe, uv)
-    relief = g.bild(stamm + normal, uv, True)
+    scan = g.bild(stamm + "-farbe", uv)
+    relief = g.bild(stamm + "-normal", uv, True)
     n = g.neu("NormalMap", Strength=staerke, Color=relief).outputs["Normal"]
     grund = g.mische(1, scan, ton, "MULTIPLY")
-    fleck = g.rampe(g.wolke(g.ort, 1.75, 4), .31, .75, .1, .95)
-    schmutz = g.rechne("MULTIPLY", fleck, regen(g, b))
-    grund = g.mische(schmutz, grund, (.58, .53, .47), "MULTIPLY")
-    if name in ("putz", "unterputz", "kalk"):
-        grund = g.mische(fensterlauf(g, b), grund, (.31, .28, .21), "MULTIPLY")
-    r = g.rechne
-    if name in ("putz", "unterputz"):
-        # Einzelne Körner, Löcher und dünne Kalkreste auf der zweiten Schicht.
-        korn = g.wolke(g.ort, 93, 2)
-        poren = g.rampe(korn,.59,.72)
-        bruch = g.wolke(g.ort, 14, 5)
-        kruste = g.rampe(r("ADD",bruch,r("MULTIPLY",korn,.43)),.76,.86)
-        grund = g.mische(kruste, grund, (1.21,1.19,1.16) if name == "putz"
-                         else (1.62,1.68,1.78), "MULTIPLY")
-        grund = g.mische(poren,grund,(.48,.39,.33),"MULTIPLY")
-        # Staub und abgeriebene Kalkmilch bilden Übergänge im Zentimeterbereich.
-        # Unregelmäßige Inseln, keine periodische Struktur auf der Putzfläche.
-        kalk = g.rampe(r("ADD",bruch,r("MULTIPLY",fleck,.32)),.785,.85)
-        grund = g.mische(kalk,grund,(.64,.55,.44),"MULTIPLY")
-        hoehe = r("SUBTRACT",r("MULTIPLY",kruste,.65),poren)
-        if name == "putz":
-            riss = putzrisse(g,b)
-            hoehe = r("SUBTRACT",hoehe,riss)
-            grund = g.mische(riss,grund,(.062,.037,.023))
-        n = g.neu("Bump", Height=hoehe, Strength=.66, Distance=.0028, Normal=n).outputs[0]
-    elif name in ("feldstein","nagelfluh"):
-        # Die Felsaufnahme enthält Flechten. Den Steinfarbton nur schwach übernehmen.
-        grund = g.mische(.84,grund,g.neu("RGBToBW",grund).outputs[0])
-        grund = g.mische(1,grund,(1.13,1.02,.87),"MULTIPLY")
-        grund = g.mische(.42,grund,(.184,.157,.125))
-    nass = boden(g)
-    grund = g.mische(nass, grund, (.37, .44, .23), "MULTIPLY")
-    wuchs = g.wolke(g.ort, 8, 5)
-    alge = r("MULTIPLY", nass, g.rampe(wuchs,.32,.58))
-    gruen = g.mische(wuchs,(.019,.032,.006),(.088,.121,.023))
-    g.fertig(g.mische(alge, grund, gruen), g.rampe(nass, 0, 1, .88, .51), n, fase=.0025)
-
-
-def lackrest(g: Graph, name: str, b: dict, quer: Any, ader: Any, faser: Any) -> Any:
-    """Die Faser gibt die Bruchrichtung vor, die Benetzung die Reichweite."""
-    r = g.rechne
-    maske = g.neu("UVMap")
-    maske.uv_map = "Anstrich"
-    x,z,_ = g.neu("SeparateXYZ",maske.outputs[0]).outputs
-    rand = r("MINIMUM",quer,r("SUBTRACT",1,quer))
-    kante = g.rampe(rand,.002,.095,1,0)
-    nagel = 0
-    if name == "laden":
-        f,l = b["fenster"],b["laden"]
-        h = f["hoehe"]-f["bank"]-3*l["luft"]
-        unten = g.rampe(z,-.75*h,-.61*h,1,0)
-        radius = l["eisen"]*1.35
-        x = r("ABSOLUTE",x)
-        for u,v in ladennagel(b,1):
-            d = g.neu("CombineXYZ",r("SUBTRACT",x,u),r("SUBTRACT",z,v),0)
-            norm = g.neu("VectorMath",d.outputs[0])
-            norm.operation = "LENGTH"
-            nagel = r("MAXIMUM",nagel,g.rampe(norm.outputs["Value"],radius,3*radius,1,0))
-    else:
-        unten = g.rampe(z,0,b["vorplatz"]["fass"][1]*.19,1,0)
-    verletzung = r("MAXIMUM",r("MAXIMUM",kante,unten),nagel)
-    # Unter der Laube liegt der zweite Regenschatten. Bei 1:2 Drift
-    # erreicht nur ein Teil des Schlagregens die unteren Flügel.
-    weg = r("SUBTRACT",b["geschoss"],g.z)
-    deckung = r("MULTIPLY",g.rampe(weg,0,.06),g.rampe(weg,1,2*b["laube"]["tiefe"],.73,0))
-    regenmenge = r("MULTIPLY",regen(g,b),r("SUBTRACT",1,deckung))
-    schaden = r("ADD",r("MULTIPLY",regenmenge,.19),r("MULTIPLY",verletzung,.29))
-    riss = r("ADD",ader,r("MULTIPLY",faser,.32))
-    # Kleine Fehlstellen im ungeschützten Feld, breite Ausbrüche an
-    # den Schnittkanten. Keine Aufhellung intakter Lackflächen.
-    return g.rampe(r("ADD",riss,schaden),.939,.989,1,0)
+    grund = g.mische(.84,grund,g.neu("RGBToBW",grund).outputs[0])
+    grund = g.mische(1,grund,(1.13,1.02,.87),"MULTIPLY")
+    g.fertig(g.mische(.42,grund,(.184,.157,.125)),.88,n,fase=.0025)
 
 
 def holz(g: Graph, name: str, b: dict) -> None:
-    r = g.rechne
-    # Linke Hälfte des linearen Atlas aus tools/holzbeton.py, R = Kontrast.
-    # Versatz je Instanz, Rand einrücken, damit kein Beton in die Faser filtert.
-    ort = g.skala(g.uv, (.86, .51, 1), g.los)
-    kachel = g.neu("VectorMath", ort)
-    kachel.operation = "FRACTION"
-    uv = g.skala(kachel.outputs[0], (.496, .992, 1), (.002, .004, 0))
-    hell = g.neu("SeparateColor", g.bild("haus-werkstoff", uv, True)).outputs[0]
-    normal = None
-    if name in ("hirn","spaltholz"):
-        # Der Markkanal liegt selten in der Mitte des Zuschnitts.
-        mitte = g.skala(g.uv,(1,1.12,1),g.neu("CombineXYZ",
-                        g.rampe(g.los,0,1,-.042,.039),-.018,0).outputs[0])
-        ring = g.neu("TexWave", Vector=mitte, Scale=31, Distortion=13, Detail=4)
-        ring.wave_type = "RINGS"
-        ring.rings_direction = "Z"
-        faser = ring.outputs["Fac"]
-        x,y,_ = g.neu("SeparateXYZ",mitte).outputs
-        winkel = r("ARCTAN2",y,x)
-        strahl = r("ADD",r("MULTIPLY",winkel,4),r("ADD",g.wolke(g.ort,19),r("MULTIPLY",g.los,6)))
-        riss = g.rampe(r("ABSOLUTE",r("SINE",strahl)),0,.15,1,0)
-        riss = r("MULTIPLY",riss,g.rampe(g.wolke(g.ort,14),.37,.6))
-        hell = r("ADD",g.wolke(g.ort,56),r("MULTIPLY",faser,.13))
-        faser = r("MULTIPLY",faser,.36)
-        grund = g.mische(g.wolke(g.ort,8),(.069,.048,.03),(.24,.18,.13))
-        if name == "spaltholz":
-            grund = g.mische(g.los,(.19,.115,.065),(.52,.339,.174))
-    else:
-        # D298, weathered_planks. Je Brett nur ein Streifen zwischen zwei
-        # Fugen des Scans. Die Faser folgt der Längsachse des Zuschnitts.
-        schnitt = g.neu("UVMap")
-        schnitt.uv_map = "Brett"
-        u,v,_ = g.neu("SeparateXYZ",schnitt.outputs[0]).outputs
-        spalte = r("FRACT", r("ADD",g.los,r("MULTIPLY",r("FLOOR",u),.38197)))
-        spalte = r("FLOOR",r("MULTIPLY",spalte,8))
-        quer = r("FRACT",u)
-        x = r("ADD",.08,r("ADD",r("MULTIPLY",spalte,.109),r("MULTIPLY",quer,.079)))
-        y = r("FRACT",r("ADD",r("MULTIPLY",v,.5),g.los))
-        ausschnitt = g.skala(g.neu("CombineXYZ",x,y,0).outputs[0],(.4921875,)*3,(.50390625,.50390625,0))
-        scan = g.bild("hof-scans",ausschnitt)
-        # Dieselbe Brettstelle für Faser, Auswaschung und Normalen. D298
-        # liefert die Tangentennormale bereits in OpenGL-Richtung.
-        normal = g.neu("NormalMap",Strength=1.28,
-                       Color=g.bild("hof-scans-nor",ausschnitt,True)).outputs[0]
-        licht = g.neu("RGBToBW",scan).outputs[0]
-        hell = r("ADD",r("MULTIPLY",hell,.48),g.rampe(licht,.018,.21,.01,.68))
-        faser = g.wolke(g.skala(ort,(177,4,1)),1,3)
-        laengs = g.wolke(g.skala(ort,(86,2.4,1)),1,3)
-        riss = g.rampe(r("ADD",laengs,r("MULTIPLY",faser,.27)),.767,.816)
-        blass = regen(g,b)
-        if name == "brett":
-            blass = g.rampe(blass,0,1,.43,1)
-        grund = g.mische(blass,(.112,.058,.031),(.192,.156,.121))
-        # Bretter sind verschieden stark ausgewaschen. Zuschnittnummer und
-        # Instanz halten den Farbton über die ganze Brettfläche konstant.
-        grund = g.mische(1,grund,g.rampe(spalte,0,7,.63,1.32),"MULTIPLY")
-        if name == "frisch":
-            grund = (.34,.193,.087)
-        if name in ("laden","daube"):
-            lack = lackrest(g,name,b,quer,laengs,faser)
-            anstrich = (.048,.075,.05) if name == "laden" else (.056,.096,.119)
-            grund = g.mische(lack,grund,anstrich)
-            hell = r("ADD",hell,r("MULTIPLY",lack,.065))
-    rille = r("SUBTRACT",r("ADD",hell,r("MULTIPLY",faser,.42)),r("MULTIPLY",riss,.37))
-    grund = g.mische(1,grund,g.rampe(rille,.37,1.11,.12,1.94),"MULTIPLY")
-    grund = g.mische(riss,grund,(.023,.014,.008))
-    if name == "holz":
-        grund = g.mische(fensterlauf(g,b,oben=True),grund,(.45,.41,.32),"MULTIPLY")
-    # Einzelne Kolonien auf der Westseite statt heller Spritzer auf jedem Holz.
-    west = g.rampe(g.x,0,b["laube"]["tiefe"],1,0)
-    insel = g.rampe(g.wolke(g.ort,2.4,4),.59,.67)
-    flechte = r("MULTIPLY",r("MULTIPLY",west,regen(g,b)),insel)
-    flechte = r("MULTIPLY",flechte,g.rampe(g.wolke(g.ort,31,4),.48,.61))
-    grund = g.mische(flechte,grund,(.154,.163,.084))
-    grund = g.mische(boden(g),grund,(.35,.32,.22),"MULTIPLY")
-    relief = g.neu("Bump",Height=rille,Strength=.87,Distance=.007,Normal=normal)
-    g.fertig(grund,g.rampe(hell,.1,.9,.88,.53),relief.outputs["Normal"],fase=.003)
+    """Objektindex und Stücknummer wie spiel.flaechenteile, V in m."""
+    r,o = g.rechne,b["oberflaechen"]
+    schnitt = g.neu("UVMap")
+    schnitt.uv_map = "Brett"
+    u,v,_ = g.neu("SeparateXYZ",schnitt.outputs[0]).outputs
+    nr = g.neu("ObjectInfo").outputs["Object Index"]
+    nummer = r("FLOOR",u)
+    los = r("ADD",r("MULTIPLY",nr,157),r("MULTIPLY",nummer,71))
+    los = r("MODULO",r("ADD",los,b["saat"]),256)
+    braun = name in ("holz","hirn","spaltholz")
+    basis = 4 if name=="laden" else 2 if braun else 0
+    spalte = r("ADD",basis,r("GREATER_THAN",los,127.5))
+    quer = g.rampe(r("FRACT",u),.001,.999,.015625,.984375)
+    x = r("DIVIDE",r("ADD",spalte,quer),6)
+    y = r("ADD",r("DIVIDE",v,1.80 if braun else 1.50),r("DIVIDE",los,255))
+    uv = g.neu("CombineXYZ",x,y,0).outputs[0]
+    farbe = g.bild("haus6/holz-farbe",uv)
+    relief = g.bild("haus6/holz-relief",uv,True)
+    if braun:
+        farbe = g.mische(o["saettigung"]["braun"],g.neu("RGBToBW",farbe).outputs[0],farbe)
+    ton = {"laden":"gruen","frisch":"frisch","daube":"daube"}.get(name,"braun" if braun else "grau")
+    grund = g.mische(1,farbe,tuple(o[ton]),"MULTIPLY")
+    if name=="brett":
+        # Wie hausattribute im Spiel. Nur die in der Laibung liegenden
+        # Rahmen und Sprossen bekommen den helleren Holzton von Runde 5a.
+        f = b["fenster"]
+        rand = r("MINIMUM",r("MINIMUM",g.x,r("SUBTRACT",b["laenge"],g.x)),
+                 r("SUBTRACT",b["breite"]/2,r("ABSOLUTE",g.y)))
+        innen = r("GREATER_THAN",rand,f["ruecksprung"]-.001)
+        aussen = r("LESS_THAN",rand,f["ruecksprung"]+f["tiefe"]+.001)
+        rahmen = r("MULTIPLY",innen,aussen)
+        grund = g.mische(rahmen,grund,(1.62,)*3,"MULTIPLY")
+    normal = g.neu("NormalMap",Strength=1,Color=relief)
+    normal.uv_map = "Brett"
+    g.fertig(grund,relief.node.outputs["Alpha"],normal.outputs["Normal"],fase=.003)
 
 
 def stoff(g: Graph, name: str, b: dict) -> None:
     if name in HOLZ:
         holz(g, name, b)
+    elif name in ("putz","kalk"):
+        putz(g,b)
     elif name in MINERAL:
         mineral(g, name, b)
     elif name in METALL:
@@ -455,7 +338,7 @@ def blattkarte(name: str, bild: str) -> Any:
 
 def erzeuge(blatt: dict, log: Callable[[str], None]) -> dict:
     karten, stoffe = {}, {}
-    for name in (*HOLZ, *MINERAL, *METALL, "glas", "ziegel", "ersatzton", "moos", "efeu", "wiese", "dunkel", "stoff", "borte", "leinen", "horn", "rinde"):
+    for name in (*HOLZ, "putz", "kalk", *MINERAL, *METALL, "glas", "ziegel", "ersatzton", "moos", "efeu", "wiese", "dunkel", "stoff", "borte", "leinen", "horn", "rinde"):
         try:
             g = Graph(name, karten)
             stoff(g, name, blatt)
@@ -463,5 +346,6 @@ def erzeuge(blatt: dict, log: Callable[[str], None]) -> dict:
         except Exception as fehler:
             raise RuntimeError(f"Stoff {name}, Blender {bpy.app.version_string}: {fehler}") from fehler
     log("Scans unter public/material: " + ", ".join(sorted(karten)))
+    stoffe["diele"] = stoffe["brett"]
     stoffe["bandrolle"] = stoffe["rost"]
     return stoffe

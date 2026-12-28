@@ -55,7 +55,9 @@ def fenster(n, vernagelt=False, ausgang=False):
             if i:
                 n.box('brett',(x,y-f['falztiefe'],unten-steg/2),(licht,2*steg,steg))
             if i == 0 and seite == -1 and (n.bruch or n.flick):
-                zahl = 4 if n.bruch else 1
+                # Der Einsatz liegt im Falz. Auch der Flicken besteht aus
+                # schmalen Brettern (Setzung wie die Giebelschalung).
+                zahl = 4 if n.bruch else math.ceil(licht/n.b['holz']['giebelbrett'])
                 for j in range(zahl):
                     n.box('holz' if n.bruch else 'frisch',
                           (x+((j+.5)/zahl-.5)*licht,y,unten+feld/2),
@@ -245,7 +247,8 @@ def _falzbohlen(n, breite, tiefe, dicke, zahl, anfang, ende):
         for j in range(4):
             ring = [links[j-1],rechts[j-1],rechts[j],links[j]]
             if j%2:
-                n.flaeche('holz',ring,uv if j == 1 else uv[::-1])
+                n.werkstueck[len(n.flaechen)] = int((1+(profil[i][0]+punkt[0])/(2*tiefe))*zahl)
+                n.flaeche('diele',ring,uv if j == 1 else uv[::-1])
             elif (j == 0 and anfang) or (j == 2 and ende):
                 # Die Stirnseite zwischen zwei Feldern liegt vollständig
                 # am Nachbarholz an. Am freien Ende das Hirn je Diele zentrieren.
@@ -423,6 +426,7 @@ def giebelbrett(n, breite, links, rechts):
     p = [(0,0,kurz),(breite,0,0),(breite,0,rechts),(0,0,links)]
     q = [plus(v,(0,d,0)) for v in p]
     stoff = 'frisch' if n.flick else 'brett'
+    n.werkstueck.update(dict.fromkeys(range(6),0))
     n.flaeche(stoff,p)
     n.flaeche(stoff,q[::-1])
     for i in range(4):
@@ -646,7 +650,9 @@ def vorplatz(n):
         for k in (-1,1):
             n.box('holz',(s*b*.38,y+k*t*.34,(h-d)/2),(2*d,2*d,h-d),True,2,True)
         n.box('holz',(s*b*.38,-a,v['lehne']/2),(d,d,v['lehne']),True)
-    n.box('brett',(0,y,h-d/2),(b,t,d),True,0,True)
+    # Je eine Sitzbohle über dem vorderen und hinteren Beinpaar.
+    for seite in (-1,1):
+        n.box('brett',(0,y+seite*t/4,h-d/2),(b,(t-n.fugen)/2,d),True,0,True)
     n.box('brett',(0,-a-d,v['lehne']-2*d),(b,d,4*d),True,0,True)
     # Versenkte Vierkantnägel in die Lehnenstützen.
     for seite in (-1,1):
@@ -897,7 +903,12 @@ def schalung(n, breite, lauf, loch):
     d = n.b['dach']
     s,t = d['sparren'], d['schalung']
     for a,b,c,e in aussparen(0,breite,0,lauf,loch):
-        n.box('ziegel' if n.stufe else 'holz',((a+b)/2,(c+e)/2,s+t/2),(b-a,e-c,t))
+        # Geschlossene Brettlage quer über den Sparren. In den
+        # Fernstufen vertritt weiterhin der Deckbelag die Dachhaut.
+        zahl = 1 if n.stufe else math.ceil((e-c)/n.b['holz']['giebelbrett'])
+        mass = (e-c)/zahl
+        for i in range(zahl):
+            n.box('ziegel' if n.stufe else 'holz',((a+b)/2,c+(i+.5)*mass,s+t/2),(b-a,mass,t),achse=0)
     if loch:
         a,b,c,e = loch
         # Aufgekantete Zinkschürze deckt den Rand der Aussparung ab.

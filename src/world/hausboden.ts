@@ -1,12 +1,11 @@
 /** D1721. Die vorhandenen Scanlagen der Geländekachel tragen auch den
  * Vorplatz. So teilen sich Böschung, Gras und Tritt dieselben Dreiecke. */
 import * as THREE from 'three';
-import { NARBENMITTEL } from './grasfluss.js';
 import { mitHauslicht } from './hauslicht.js';
 import type { Hauslage } from './hauslage.js';
 
-// Die Weltwiese liefert Grundton und Relief bis zum Kies. Nur die Zeichnung
-// der unteren Blattlage verstärken. 2 m je Scan nach assets/HERKUNFT.md.
+// Dieselbe untere Blattlage wie D1461. Ablösung der alten Erd- und
+// Schuttmischung auf der gesamten Böschung. 2 m nach assets/HERKUNFT.md.
 const BELAG = /* glsl */ `
 {
   vec2 p = vWeltPos.xz - uHausort.xy;
@@ -16,16 +15,19 @@ const BELAG = /* glsl */ `
   hausLichtrand = max(hausLichtrand,1.-smoothstep(uGrundriss.z-1.,uGrundriss.z,abstand));
   vec2 scanUV = vWeltPos.xz*.5;
   vec2 dx = dFdx(scanUV), dy = dFdy(scanUV);
-  if (abstand < uGrundriss.z) {
+  if (abstand < uGrundriss.z+1.) {
     vec4 gruen = textureGrad(uWieseFarbe,scanUV,dx,dy);
-    float anteil = 1.-smoothstep(uGrundriss.z*.625,uGrundriss.z,abstand);
-    // Mittel des Scans aus D1539. Kein flächiger Farbauftrag an der Böschung.
+    float anteil = 1.-smoothstep(uGrundriss.z,uGrundriss.z+1.,abstand);
     #ifdef GRASNARBE
-      float blatt = dot(gruen.rgb,vec3(.2126,.7152,.0722))/dot(vec3(${NARBENMITTEL.join(",")}),vec3(.2126,.7152,.0722));
+      float trieb = dot(gruen.rgb,vec3(4.));
     #else
-      float blatt = 2.*dot(gruen.rgb,vec3(.2126,.7152,.0722));
+      float trieb = dot(gruen.rgb,vec3(.3,.59,.11));
     #endif
-    diffuseColor.rgb *= 1.+.46*anteil*clamp(blatt-1.,-.84,1.35);
+    vec3 decke = mix(vec3(.052,.064,.022),vec3(.150,.158,.060),smoothstep(.12,.8,trieb));
+    diffuseColor.rgb = mix(diffuseColor.rgb,decke,anteil);
+    vec3 grasN = textureGrad(uWieseNormal,scanUV,dx,dy).xyz*2.-1.;
+    vec3 hang = scanAufWelt(grasN,normalize(vWeltNormal));
+    normal = normalize(mix(normal,mat3(viewMatrix)*hang,anteil));
     float d = max(0.,ort.y-uGrundriss.y);
     // Entspricht pfadabstand. Ausgetretene Mitte, ausgefranste Ränder.
     float quer = abs(ort.x-uPfad.x+.12*d*(1.-exp(-d*.5)));
@@ -35,7 +37,8 @@ const BELAG = /* glsl */ `
       vec4 kies = textureGrad(uSchuttFarbe,scanUV*2.,dx*2.,dy*2.);
       float streu = .16*(gruen.a-.5)+.22*(kies.a-.5);
       float pfad = step(0.,ort.y)*(1.-smoothstep(-.19,.16,quer-uPfad.y+streu));
-      float saum = 1.-smoothstep(-.23,.16,abstand-uGrundriss.w+streu);
+      float saum = step(uGrundriss.y,ort.y)*step(abs(ort.x),uGrundriss.x)
+        *(1.-smoothstep(-.23,.16,abstand-uGrundriss.w+streu));
       float korn = dot(kies.rgb,vec3(.2126,.7152,.0722));
       vec3 splitt = mix(vec3(.135,.12,.093),vec3(.184,.172,.143),saum)
                  * clamp(.10+1.80*korn,.32,1.64);

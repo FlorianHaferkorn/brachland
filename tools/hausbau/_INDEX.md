@@ -9,6 +9,7 @@ owns: *.py, *.mjs
 |---|---|
 | Vier PNG, Laufprotokoll und Netzstatistik erzeugen | `haus.py` |
 | Drei Spielstufen, Masken und Hüllen ausgeben | `spiel.py`, [Exportprobe](../../tests/hausspiel.test.py) und [Einbauprobe](../../tests/hausblatt.test.ts) |
+| Fünf lokale CC0-Scans prüfen, ausschneiden, drehen und als WebP packen | `scans.mjs` |
 | Lokale Verdeckung, 16-Bit-Positionen und Meshopt beim Spielbau | `packen.mjs` |
 | Stecken, Wandachsen und Auflager ändern | `bau.py` |
 | Wiederholteile und Beschläge bearbeiten | `teile.py` |
@@ -40,12 +41,12 @@ python3 -B tests/hausspiel.test.py
 node --import tsx tests/hausblatt.test.ts
 node --import tsx tests/haussaum.test.ts
 node --import tsx tests/hausweg.test.ts
-blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r4 --spiel public/hausbau
+blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r6 --spiel public/hausbau
 ```
 
-Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r4-` im Namen.
+Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r6-` im Namen.
 Er braucht das lokale Node mit den Projektpaketen im Suchpfad von Blender.
-Der Satz aus Runde 3 bleibt erhalten. Die Größen und Netzstatistiken stehen in
+Die Sätze aus Runde 3 und 4 bleiben erhalten. Die Größen und Netzstatistiken stehen in
 `info.json` unter `spiel` und in `log.txt` im ersten Ordner. Ohne `--spiel` bleibt es beim Bildlauf.
 Für einen weiteren Bau desselben Typs ein Blatt in `content/hausblaetter/` eintragen und dessen Pfad zwischen
 Laufordner und `--spiel` übergeben. Der Dateistamm kommt aus `spiel.name`. Das Spiel lädt je Region
@@ -55,6 +56,62 @@ Die Lage folgt der langen Grundrissachse, mit der Eingangswand zum Ort. Die Sch�
 dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und festes Zubehör bleiben
 in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
 Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
+
+## Spielrunde 6 zu D1720/D1721 am 28.12.2026
+
+Nur `?musterhaus=2`. [Vergleichskameras und Tasten](#adressen-und-vergleichsschalter).
+Die Leitung prüft Bild, Bewegung und Retina-Zeit gegen Runde 5a (höchstens +0,5 ms laut Flo).
+Der folgende Neubau nutzt die unveränderten Rohdaten in `.cache/hausscans/`, prüft die
+SHA-256-Werte der verwendeten Karten und braucht weder Netz noch Blender.
+
+```sh
+node tools/hausbau/scans.mjs
+python3 -B - <<'PYTHON'
+import json, sys
+from pathlib import Path
+sys.path.insert(0,'tools/hausbau')
+import haus, spiel
+blatt = json.loads(haus.BLATT.read_text(encoding='utf8'))
+blatt['spiel']['runde'] = 2
+bau, info = haus.plan(blatt)
+spiel.schreibe(bau, Path('public/hausbau'))
+PYTHON
+```
+
+[Quellen](../../assets/HERKUNFT.md) und Maße von Flo, alle folgenden Gestaltungswerte
+als Setzungen. Die Putzaufnahmen belegen 1800 und 1850 Pixel auf 1,80 und 1,85 m.
+Nullpunkte sind die Mediane 129 und 209 der auf 640 Pixel verkleinerten Höhenkarten.
+Das Werkzeug spreizt die Abweichung davon fünffach um 128 und speichert 64 Stufen.
+Der Schichtvergleich addiert die Lage aus dem Hausblatt zum Bruchprofil. Die höhere
+Schicht liefert Farbe und OpenGL-Normale. Die Ortsmaske enthält nur Bankabläufe,
+Schadensgewicht, Moos und Feuchte. Cycles berechnet dieselben Abstände direkt,
+das Spiel interpoliert je Wand aus 256 × 128 Proben. Der UV-Versatz wechselt nur
+an Netzkanten. Die Putzdicke bleibt Teil des Mauerkörpers. Im Spiel nähert ein
+einzelner Strahlversatz das Relief von 12 mm an, von 10 bis 12 m ausblendend.
+Keine zusätzliche Silhouette oder Selbstverschattung. Cycles verwendet die
+Normalen ohne Strahlversatz. Das Nahformat folgt der Brennweite und Entfernung
+zur Zielebene mit 10 % Reserve über 1000 px/m. Die Detailkamera liegt 2 m vor der Wand.
+
+Zwei ganze Streifen je Holzaufnahme tragen jeweils 248 nutzbare Pixel quer und 1800
+längs. Die Breite folgt dem Zuschnitt. Die Scanfugen liegen außerhalb der Streifen.
+Die Normale dreht mit der Faser. Objekt- und Werkstücknummer wählen Versatz und
+Streifen auch über die Teilflächen gebogener Bretter hinweg. Es gibt keine gesonderte
+Hirnholzaufnahme. Der braune Scan ersetzt dort die früher berechneten Ringe.
+Für die Spiegelung unterhalb des Horizonts gilt der Boden vereinfacht als horizontale
+Wiese auf Sockelhöhe. Der Hang selbst trägt bis 8 m die Blattlage nach D1461,
+mit einem Meter Übergang zur Weltwiese. Kies bleibt auf Vorplatz und Pfad begrenzt.
+
+| Rechnung aus der Exportprobe mit Saat 1720 | Byte |
+|---|---:|
+| Acht WebP in `material/haus6/` | 8.528.330 |
+| Drei quantisierte Meshopt-GLB mit 4/3/2 Aufrufen | 963.144 |
+| Neu unter `public/` von 14.000.000 | 9.491.474 |
+| RGBA8 einschließlich Mipstufen, Kies und sechs Horststufen | 134.885.144 |
+| Mit Ortsmaske von 137.000.000 | 135.409.432 |
+
+Die Rechnung folgt dem bisherigen Hausbudget. Gemeinsame Weltkarten wie Bäume und
+Wiese zählt es bei der Welt. Die Hausstufen laden keine der alten Putz- und Hofatlaskarten.
+Der verkleinerte Restatlas erhält Dach und Stein. Keine GPU-Messung.
 
 ## Spielrunde 5a zu D1720/D1721 am 28.12.2026
 

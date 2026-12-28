@@ -527,3 +527,24 @@ WebP-Dateien, im Spiel unter `public/figuren/held/schneider/`. Die Kachelmaße s
 
 [Poly Haven · brown_leather](https://polyhaven.com/a/brown_leather) von Rob Tuytel
 (40 × 40 cm) bleibt die freigegebene Reserve und wird nicht in die vier Karten eingerechnet.
+
+## Oberflächen des Försterhauses (D1720/D1721, 28.12.2026)
+
+Die fünf Freigaben, CC0 und Kantenlängen stammen von Flo. Die lokale Quellenliste
+`.cache/hausscans/quellen.json` belegt je Rohkarte die URL, Dateigröße und SHA-256.
+Die Urheberangaben stammen aus der Projektübergabe vom 28.12.2026. Die Rohdateien bleiben lokal.
+
+| Scan und Quelle | Autorennachweis | Lizenz | Kante | Dateien unter `public/material/haus6/` |
+|---|---|---|---|---|
+| [worn_mossy_plasterwall](https://polyhaven.com/a/worn_mossy_plasterwall) | Amal Kumar (Poly Haven) | CC0 | 1,80 m | `kalk-farbe.webp`, `kalk-relief.webp` |
+| [damaged_plaster](https://polyhaven.com/a/damaged_plaster) | Amal Kumar (Poly Haven) | CC0 | 1,85 m | `bruch-farbe.webp`, `bruch-relief.webp` |
+| [wood_planks_grey](https://polyhaven.com/a/wood_planks_grey) | Rob Tuytel (Poly Haven) | CC0 | 1,50 m | `holz-farbe.webp`, `holz-relief.webp`, Streifen 1–2 |
+| [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva und Rico Cilliers (Poly Haven) | CC0 | 1,80 m | `holz-farbe.webp`, `holz-relief.webp`, Streifen 3–4 |
+| [green_rough_planks](https://polyhaven.com/a/green_rough_planks) | Rob Tuytel (Poly Haven) | CC0 | 1,50 m | `holz-farbe.webp`, `holz-relief.webp`, Streifen 5–6 |
+
+[Packwerkzeug](../tools/hausbau/scans.mjs) für sRGB-Farbe und lineare OpenGL-Normale mit
+Höhe im Alphakanal des Putzes und Rauheit im Alphakanal des Holzes. `rest-farbe.webp` und
+`rest-relief.webp` verwenden den Dach- und Steinausschnitt von D298/D365, CC0,
+[Quellen und Autoren](../public/material/hof-scans.json). Die drei Spielnetze
+`hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb` und
+`hausbau/foersterhaus-r6-fern.glb` sind Eigenbauten aus dem [Hausblatt](../content/hausblaetter/foersterhaus.json).

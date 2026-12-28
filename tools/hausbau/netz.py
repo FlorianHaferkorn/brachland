@@ -64,6 +64,7 @@ class Netz:
         self.flaechen = []
         # Teilflächen eines längs unterteilten Bretts teilen Los und UV-Maße.
         self.brettteile = {}
+        self.werkstueck = {}
         self.lage = Lage()
         self.brettlage = Lage()
 
@@ -102,6 +103,7 @@ class Netz:
             return e
         unten, oben = ende(-h), ende(h)
         kappe = 'hirn' if hirn else stoff
+        anfang = len(self.flaechen)
         self.flaeche(kappe, unten[::-1], ring[::-1])
         self.flaeche(kappe, oben, ring)
         u, v = self.rng.random(), self.rng.random()
@@ -111,6 +113,8 @@ class Netz:
             self.flaeche(stoff, [unten[s], unten[t], oben[t], oben[s]],
                          [(u,v),(r,v),(r,v+2*h),(u,v+2*h)])
             u = r
+        for nr in range(anfang,len(self.flaechen)):
+            self.werkstueck[nr] = anfang
 
     def stab(self, stoff, start, ende, radius, zahl=8, hirn=False):
         """Zylinder zwischen zwei Punkten, etwa für Kloben, Nägel und Fallrohr."""
@@ -129,3 +133,21 @@ class Netz:
             u = i*breite
             self.flaeche(stoff, [p[i-1], p[i], q[i], q[i-1]],
                          [(u,0),(u+breite,0),(u+breite,laenge),(u,laenge)])
+
+    def brett_uv(self, index):
+        """Stücknummer und Breitenanteil auch über gebogene Teilflächen."""
+        _, _, uv = self.flaechen[index]
+        us, vs = zip(*uv)
+        nummer = self.werkstueck.get(index,index)
+        if index in self.brettteile:
+            nummer, breite, hoehe = self.brettteile[index]
+            us, vs = (0,breite), (0,hoehe)
+        # Am gebogenen Holm kann das Rückrechnen um wenige ULP über
+        # das Ende hinausragen. Nur Rundungsreste am Rand entfernen.
+        def quer(u):
+            wert = (u-min(us))/max(1e-8,max(us)-min(us))
+            if not -1e-12 <= wert <= 1+1e-12:
+                raise ValueError(f'Brettbreite überschritten: {wert}')
+            return max(0,min(1,wert))
+        return nummer, [(quer(u),v,
+                         (v-min(vs))/max(1e-8,max(vs)-min(vs))) for u,v in uv]

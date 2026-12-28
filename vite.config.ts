@@ -90,7 +90,7 @@ export default defineConfig({
         // Nur die Gestalten nach Bedarf laden. Die gemeinsamen Bewegungen in held-clips.glb
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
         globIgnores: ['**/stuben/**', // D1655: ausschließlich beim Öffnen des jeweiligen Ortsfensters
-          '**/material/dorf11/**', '**/props/muster/**', '**/hausbau/**', '**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
+          '**/material/haus6/**', '**/material/dorf11/**', '**/props/muster/**', '**/hausbau/**', '**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
           '**/figuren/kampf/fein/{hirschfaenger,messer}-*.glb', // D1324: auf Vorrat, führt noch niemand
           '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein}.glb', // D840: nur ?tierfein=1
             // D448: Zielbild-Felsmulde (104 MB, nur ?lookfels=1)
@@ -98,7 +98,7 @@ export default defineConfig({
           // `?hofgruen=1`, `vergleich/` den Felsvergleich, `wiese-*` einen abgeschalteten Weltstandard. Online geht alles weiter.
           '**/material/hof-*.webp', '**/vergleich/*', '**/material/wiese-*.webp', '**/material/dorf-*.webp'], // D1410: dorf-* nur mit ?wirtshof=1
         runtimeCaching: [{
-          urlPattern: ({ url }) => url.pathname.startsWith('/hausbau/') || url.pathname.startsWith('/material/hof-scans')
+          urlPattern: ({ url }) => url.pathname.startsWith('/hausbau/') || url.pathname.startsWith('/material/haus6/') || url.pathname.startsWith('/material/hof-scans')
             || url.pathname === '/material/hof-boden-farbe.webp'
             || (url.searchParams.get('musterhaus') === '2' && /^\/material\/hof-kies-(farbe|normal)\.webp$/.test(url.pathname))
             || /^\/material\/dorf-1684-(white_rough_plaster|grey_plaster_02)-(Diffuse|nor_gl)\.webp$/.test(url.pathname),

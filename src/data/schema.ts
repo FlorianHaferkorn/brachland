@@ -289,7 +289,20 @@ export type MassReferenz = z.infer<typeof MassReferenz>;
 /** D1721. Spielanteil des Hausblatts. Zuschnitt und Auflager prüft zusätzlich hausbau/pruefung.py. */
 const hausMeter = z.number().positive().finite();
 const wuchshoeheM = z.tuple([hausMeter, hausMeter]).refine(([von,bis]) => von < bis, 'Höhenbereich muss aufsteigen');
+const hausTon = z.tuple([hausMeter,hausMeter,hausMeter]);
+const anteilHaus = z.number().min(0).max(1);
 export const Hausblatt = z.object({
+  rinne: z.object({ x:z.number().finite() }),
+  oberflaechen: z.object({
+    quelle:z.string().min(3), kalk:hausTon, bruch:hausTon, grau:hausTon, braun:hausTon,
+    gruen:hausTon, frisch:hausTon, daube:hausTon,
+    saettigung:z.object({bruch:anteilHaus,braun:anteilHaus,kalk:anteilHaus}).strict(),
+    verteilung:z.object({
+      sockelM:hausMeter,eckeM:hausMeter,rohrM:hausMeter,bankM:hausMeter,feldM:hausMeter,
+      versatzM:z.tuple([hausMeter,hausMeter]),nord:anteilHaus,grund:anteilHaus,
+      hebung:hausMeter,uebergang:hausMeter.max(1),reliefM:hausMeter,
+    }).strict(),
+  }).strict(),
   quelle: z.string().min(3), saat: z.number().int(), laenge: hausMeter, breite: hausMeter,
   geschoss: hausMeter, traufe: hausMeter, ueberstand: hausMeter, neigung: hausMeter.lt(90),
   putz: z.object({ oberputz: hausMeter, unterputz: hausMeter }),

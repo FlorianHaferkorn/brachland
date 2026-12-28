@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { impostorAnsicht, impostorFarbe } from './impostor.js';
 import { blenderBaum, type PropInstanz } from './props.js';
+import { GRASNARBE_AN, GRASNARBEN_ALBEDO } from './bodenmaterial.js';
 import type { Hauslage } from './hauslage.js';
 
 const BRECHZAHL = 1.52;
@@ -61,7 +62,25 @@ const SPIEGEL = /* glsl */ `
   #ifdef USE_ENVMAP
     bildGlas = getIBLRadiance(blickGlas,normal,roughnessFactor);
   #endif
-  bildGlas = mix(grundGlas,bildGlas,smoothstep(-.12,.01,strahlGlas.y));
+  // Der Wasserhimmel enthält keine Wiese. Strahlen unter dem Horizont
+  // treffen den nahen Boden, auch im EG. Ebener Vorplatz als Näherung.
+  // D1461 mittlere Gras-Albedo, Lambert mit diffusem Himmel und Sonne.
+  float wegGlas = vHaus.y/max(.0001,-strahlGlas.y);
+  vec3 lichtGlas = himmelGlas;
+  #if NUM_DIR_LIGHTS > 0
+    float einfallGlas = max(0.,dot(directionalLights[0].direction,mat3(viewMatrix)[1]));
+    lichtGlas += directionalLights[0].color*einfallGlas*RECIPROCAL_PI;
+  #endif
+  vec3 rasenGlas = vec3(.101,.111,.041);
+  ${GRASNARBE_AN ? `if (strahlGlas.y<0.) {
+    vec2 treffpunkt = ortGlas.xz+strahlGlas.xz*wegGlas;
+    float stufe = clamp(log2(max(1.,wegGlas*1.5)),0.,9.);
+    vec3 narbe = textureLod(uHausWiese,treffpunkt*.5,stufe).rgb;
+    rasenGlas = mix(vec3(.052,.064,.022),vec3(.150,.158,.060),smoothstep(.12,.8,dot(narbe,vec3(4.))));
+  }` : ''}
+  rasenGlas *= lichtGlas;
+  grundGlas = mix(grundGlas,rasenGlas,1.-smoothstep(65.,85.,wegGlas));
+  bildGlas = mix(grundGlas,bildGlas,smoothstep(-.02,.02,strahlGlas.y));
   // Schnitt mit der aufrechten Baumkarte entlang des reflektierten
   // Strahls. Weltlage pro Fragment für Parallaxe von Fenster zu Fenster.
   float ebeneGlas = max(.0001,length(strahlGlas.xz));
@@ -72,6 +91,7 @@ const SPIEGEL = /* glsl */ `
     float tiefe = dot(abstand.xz,achseGlas);
     if (tiefe<=0.) continue;
     float strecke = length(abstand.xz);
+    if (strecke*strecke>wegGlas*ebeneGlas*tiefe) continue;
     float quer = dot(abstand.xz,vec2(achseGlas.y,-achseGlas.x))*strecke/tiefe;
     float hoch = strecke*strecke*strahlGlas.y/(ebeneGlas*tiefe)-abstand.y;
     vec2 uvBaum = vec2(.5+quer/${RAHMEN.breite.toFixed(5)},hoch/${RAHMEN.hoehe.toFixed(5)});
@@ -97,12 +117,13 @@ export function glasbaumkarte() {
 
 export function mitHausglas(sh: THREE.WebGLProgramParametersWithUniforms,
   baeume: ReturnType<typeof spiegelbaeume>, relief: boolean) {
+  if (GRASNARBE_AN) sh.uniforms.uHausWiese = GRASNARBEN_ALBEDO;
   sh.uniforms.uHausBuche = { value: glasbaumkarte() };
   sh.uniforms.uHausBaum = { value: Array.from({length:ANZAHL},(_,i)=>baeume[i]?.ort ?? new THREE.Vector4(0,0,0,0)) };
   sh.uniforms.uHausAnsicht = { value: Array.from({length:ANZAHL},(_,i)=>baeume[i]?.ansicht ?? 0) };
   // Keine zweite Auswertung des Himmels im Standardwerkstoff. MitRegenfilm
   // ergänzt die nassen Läufer nach dem Spiegel und vor der Farbausgabe.
-  sh.fragmentShader = `uniform sampler2D uHausBuche;
+  sh.fragmentShader = `uniform sampler2D uHausBuche, uHausWiese;
     uniform vec4 uHausBaum[${ANZAHL}];
     uniform float uHausAnsicht[${ANZAHL}];\n`+sh.fragmentShader
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n'+(relief ? WELLEN : ''))

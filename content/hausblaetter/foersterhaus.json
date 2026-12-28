@@ -10,6 +10,16 @@
     "saum": {"gras": 26, "farn": 6, "breiteM": 0.64, "abstandM": 0.16},
     "quelle": "D1721, Flo, Zuordnung und Stufenzahl. Setzungen in m für Fundamentschürze, Böschung, Übergangsbänder ab Hausmitte und Pflanzsaum. Runde 4, 8 m um das Haus nach Flo. Pfadbreite und Wuchshöhen in m, Stückzahlen und Weinwurzeln in m ab der Ecke als Setzung nach Zielbild. Fuge und maximale Biegung in m, Felder mit je einer Lücke ab 0 als Setzungen. Vorderseite zum Ort."
   },
+  "oberflaechen": {
+    "quelle": "D1720/D1721 Runde 6, Scanmaße und 12 m nach Flo. Setzungen nach Zielbild in m, lineare RGB-Faktoren und Sättigungsanteile. Achsen ab Südwestecke, lokale Nordseite hinten.",
+    "kalk": [1.92, 1.80, 1.56], "bruch": [1.32, 1.27, 1.13],
+    "grau": [2.28, 2.06, 1.88], "braun": [1.42, 1.39, 1.33], "gruen": [0.81, 0.96, 0.77],
+    "frisch": [2.7, 2.06, 1.45], "daube": [0.87, 1.56, 1.97],
+    "saettigung": {"bruch": 0.09, "braun": 0.32, "kalk": 0.23},
+    "verteilung": {"sockelM": 0.91, "eckeM": 0.72, "rohrM": 1.07, "bankM": 0.68,
+      "feldM": 3.2, "versatzM": [0.79, 1.17], "nord": 0.72, "grund": 0.09,
+      "hebung": 0.91, "uebergang": 0.034, "reliefM": 0.012}
+  },
   "saat": 1720,
   "laenge": 16.8, "breite": 8.8, "geschosse": 2, "geschoss": 2.88, "traufe": 5.52,
   "neigung": 22, "ueberstand": 1.2, "mauer": 0.45,

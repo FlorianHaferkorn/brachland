@@ -17,7 +17,6 @@ from pathlib import Path
 
 from bau import Bau, baue
 from pruefung import grenze
-from teile import ladennagel
 from netz import Netz, kreuz, minus
 
 STUFEN = ('nah', 'mittel', 'fern')
@@ -27,12 +26,34 @@ ROLLEN = ('putz', 'kalk', 'unterputz', 'feldstein', 'nagelfluh', 'ziegel', 'ersa
           'holz', 'brett', 'frisch', 'laden', 'daube', 'rinde', 'hirn', 'spaltholz',
           'rost', 'eisen', 'zink', 'schliff', 'glas', 'dunkel', 'stoff', 'borte', 'leinen',
           'horn', 'querleiste')
-KARTEN = ('hof-scans.webp', 'hof-scans-nor.webp', 'hof-scans-arm.webp',
-          'hof-scans-hoehe.webp', 'hof-kies-farbe.webp', 'hof-kies-normal.webp', 'gras-horste.webp',
-          *(f'dorf-1684-{art}-{kanal}.webp' for art in ('white_rough_plaster', 'grey_plaster_02')
-            for kanal in ('Diffuse', 'nor_gl')))
+SCANS = tuple(f'haus6/{name}-{kanal}.webp' for name in ('kalk','bruch','holz','rest')
+              for kanal in ('farbe','relief'))
+KARTEN = (*SCANS,'hof-kies-farbe.webp','hof-kies-normal.webp','gras-horste.webp')
 HAUSBUDGET = 3_000_000
-SPIELSTOFFE = 10_000_000  # Byte, Flo D1721 Runde 4 einschließlich Horstatlas
+NEU = 14_000_000  # Byte inkl. Meshopt, Flo D1721 Runde 6
+SPEICHER = 137_000_000
+
+
+def bildmass(pfad: Path) -> tuple[int,int]:
+    """Tatsächliche Breite und Höhe aus dem WebP-Kopf."""
+    with pfad.open('rb') as datei:
+        kopf = datei.read(32)
+    if kopf[12:16] == b'VP8X':
+        w,h = (int.from_bytes(kopf[i:i+3],'little')+1 for i in (24,27))
+    elif kopf[12:16] == b'VP8 ':
+        w,h = struct.unpack_from('<HH',kopf,26)
+    elif kopf[12:16] == b'VP8L':
+        wert = struct.unpack_from('<I',kopf,21)[0]
+        w,h = 1+(wert&16383),1+((wert>>14)&16383)
+    else:
+        raise ValueError(f'Kein WebP: {pfad}')
+    return w,h
+
+
+def bildspeicher(pfad: Path) -> int:
+    w,h = bildmass(pfad)
+    stufen = 6 if pfad.name=='gras-horste.webp' else max(w,h).bit_length()
+    return 4*sum(max(1,w>>i)*max(1,h>>i) for i in range(stufen))
 
 
 def hindernisse(haus: Bau) -> list[dict]:
@@ -88,7 +109,7 @@ def flaechenteile(haus: Bau):
     for nr,teil in enumerate(haus.teile):
         if teil.art == 'Efeu':  # Spielpflanzen stehen im selben Koordinatensystem.
             continue
-        kennwert = 0
+        glut = 0
         if teil.art == 'Fenster':
             # D134 (terrain.ts), 45 % im Wohnhaus. Dieselbe Raumwahl
             # pro Fensterposition in allen Stufen. Die Tonne bleibt dunkel.
@@ -96,8 +117,9 @@ def flaechenteile(haus: Bau):
             x, y, z = teil.lage.ort
             vernagelt = z < b['geschoss'] and (x if x else b['breite']/2) in b['vernagelt']
             if not vernagelt and random.Random(f"{b['saat']}/Glut/{x}/{y}/{z}").random() < .45:
-                kennwert = 255
+                glut = 255
         for index,(stoff, ring, uv) in enumerate(teil.netz.flaechen):
+            kennwert = glut
             if stoff == 'glas' and max(p[1] for p in ring) - min(p[1] for p in ring) > 1e-8:
                 continue
             if stoff == 'glas' and kreuz(minus(ring[1], ring[0]), minus(ring[2], ring[0]))[1] >= 0:
@@ -109,17 +131,17 @@ def flaechenteile(haus: Bau):
                 grat = haus.b['dach']['falz']*(.19 if teil.fassung == 'kaputt' else 1)
                 kennwert = round(10000*grat) if ring[2][1] else 0
             if stoff == 'hirn':
-                # Versatz des Marks und Richtung der Trocknungsrisse je
-                # Bauteil. Eine Stirnseite kann mehrere Facetten haben.
+                # Alle Facetten am selben Kopf teilen den Zuschnitt.
                 kennwert = (haus.b['saat']+nr*157) % 256
+            if stoff == 'diele':
+                stoff = 'brett'
             if stoff == 'bandrolle':
                 stoff = 'rost'
-            # Die Längsrichtung der UV läuft bei beiden Leisten von -x nach +x.
-            # Am linken Laden sitzt der Kloben am anderen Ende.
-            if stoff == 'querleiste' and sum(p[0] for p in ring) < 0:
-                uv = [(u,-v) for u,v in uv]
-            brett = teil.netz.brettteile.get(index)
-            yield stoff, [teil.lage.punkt(p) for p in ring], uv, kennwert, (nr,*brett) if brett else None
+            brett = None
+            if stoff in ('brett','holz','frisch','daube','laden','querleiste','rinde'):
+                nummer, brett = teil.netz.brett_uv(index)
+                kennwert = (haus.b['saat']+nr*157+nummer*71)%256
+            yield stoff, [teil.lage.punkt(p) for p in ring], uv, kennwert, brett
     for stoff, ring, uv in schuerze(haus).flaechen:
         yield stoff, ring, uv, 0, None
 
@@ -137,34 +159,22 @@ def zuschnitt(haus: Bau):
     """20 Byte je Ecke, Längs-UV in m. Die Farbe bleibt bis zur Beleuchtung ungebunden."""
     b = haus.b
     zufall = random.Random(f"{b['saat']}/Bretter")
-    lose = {}
     for stoff, ring, uv, kennwert, stueck in flaechenteile(haus):
         rolle = ROLLEN.index(stoff)
-        brett = 8 <= rolle <= 13 or stoff == 'querleiste'
-        los = zufall.randrange(256) if brett or stoff in ('ziegel', 'ersatzton', 'spaltholz') else 128
-        if stoff in ('glas', 'dunkel', 'hirn'):
-            los = kennwert
+        los = zufall.randrange(256) if stoff in ('ziegel','ersatzton','spaltholz') else kennwert
         us, vs = zip(*uv)
-        if stueck:
-            # Über die Schnittlinien am unteren Ende läuft dieselbe Faser.
-            nr, index, breite, hoehe = stueck
-            los = lose.setdefault((nr,index),los)
-            us, vs = (0,breite), (0,hoehe)
         ecken = []
-        # Runde 2: nur um ganze Perioden des jeweiligen Cycles-Scans verschieben.
-        kachel = 4
-        if rolle <= 2:
-            kachel = 1.45 if rolle == 2 else 1.65
-        for (x,y,z), (u,v) in zip(ring, uv):
+        for i, ((x,y,z), (u,v)) in enumerate(zip(ring, uv)):
             p = struct.unpack('<fff', struct.pack('<fff', x, z, -y))
             laengs = kennwert if rolle in (5,6) else 0
-            if brett:
-                u = (u-min(us))/max(1e-8, max(us)-min(us))
-                laengs = round(255*(v-min(vs))/max(1e-8, max(vs)-min(vs)))
-            # Pro Fläche auf denselben Kachelanfang versetzen. Kein Überlauf
-            # bei kurzen Teilen weit vom Hausursprung (16 Bit, 1024 Schritte/m).
-            uu = u if brett else u-math.floor(min(us)/kachel)*kachel
-            vv = v-math.floor(min(vs)/kachel)*kachel
+            if stueck:
+                uu, vv, anteil = stueck[i]
+                laengs = round(255*anteil)
+                vv += 4  # gleicher Ursprung wie Cycles, auch bei negativen Brett-UV
+            elif rolle <= 2:
+                uu,vv = u+4,v+4
+            else:
+                uu,vv = u-math.floor(min(us)/4)*4,v-math.floor(min(vs)/4)*4
             ecken.append((p, (round(1024*uu), round(1024*vv)),
                           (rolle, bewitterung(b, (x,y,z)), los, laengs)))
         for j in range(2, len(ecken)):
@@ -172,7 +182,7 @@ def zuschnitt(haus: Bau):
             if any(kreuz(minus(c[0], a[0]), minus(d[0], a[0]))):
                 gruppe = 'glas' if stoff == 'glas' else 'fest'
                 if rolle <= 2:
-                    gruppe = 'grob' if rolle == 2 else 'kalk'
+                    gruppe = 'kalk'
                 yield gruppe, (a, c, d)
 
 
@@ -213,12 +223,7 @@ class Puffer:
 def glb(haus: Bau) -> tuple[bytes, dict]:
     """Spielmodell als vollständiges GLB im Speicher. Erst nach allen Budgetprüfungen schreiben."""
     b = haus.b
-    l, f = b['laden'], b['fenster']
-    quer = .88*(f['breite']/2+l['anker']-2*l['luft'])
-    nagel = [x/quer for x, _ in ladennagel(b, 1)[:2]]
-    radius = l['eisen']*1.35
-    extras = dict(stufe=STUFEN[haus.stufe], blatt=b,
-                  naegel=[*nagel, radius/quer, radius/l['band']])
+    extras = dict(stufe=STUFEN[haus.stufe], blatt=b)
     if haus.stufe == 0:
         extras['hindernisse'] = hindernisse(haus)
         extras['tritt'] = [k for t in haus.teile if t.art == 'Haustuer'
@@ -230,7 +235,7 @@ def glb(haus: Bau) -> tuple[bytes, dict]:
              nodes=[dict(mesh=0)],
              accessors=[], bufferViews=[], meshes=[dict(primitives=[])])
     daten = bytearray()
-    gruppen = {k: Puffer() for k in ('fest', 'kalk', 'grob', 'glas')}
+    gruppen = {k: Puffer() for k in ('fest', 'kalk', 'glas')}
     dreiecke = 0
     for art, dreieck in zuschnitt(haus):
         # Ab 65.535 Ecken wechselt der Packer auf 32-Bit-Indizes.
@@ -265,7 +270,7 @@ def ausgabe(haus: Bau) -> tuple[dict, dict]:
         raise ValueError(f'Ungültiger Dateistamm {name}')
     if haus.b['spiel'].get('runde') != 2:
         raise ValueError('Auslieferung nur mit dem Spielzuschnitt')
-    name += '-r4'
+    name += '-r6'
     dateien, info = {}, {}
     for i, stufe in enumerate(STUFEN):
         dateien[f'{name}-{stufe}.glb'], info[stufe] = glb(haus if not i else baue(haus.b, i))
@@ -275,14 +280,13 @@ def ausgabe(haus: Bau) -> tuple[dict, dict]:
     limit = grenze(haus.b, 0)
     if info['nah']['dreiecke'] > limit:
         raise ValueError(f'Nahstufe über {limit} Dreiecken')
-    if gesamt > HAUSBUDGET or sum(karten.values()) > SPIELSTOFFE:
-        raise ValueError(f'Budget überschritten: Haus {gesamt} Byte, D298-Atlas {sum(karten.values())} Byte')
-    info.update(haus_byte=gesamt, karten=karten, atlas_byte=sum(karten.values()))
-    # D298, D365, zweimal Putzfarbe und -normale, Kies. Abmessungen in Pixeln.
-    kanten = (2048,2048,2048,1024,1024,1024,1280,1280,1280,1280)
-    horste = sum((1536 >> i)*(2304 >> i) for i in range(6))  # grashorst.ts
-    info.update(atlas_rgba8_mit_mips_byte=4*(horste+sum((k >> i)**2 for k in kanten for i in range(k.bit_length()))),
-                hausmaske_rgba8_byte=512*256*4)
+    neu = gesamt+sum(karten[k] for k in SCANS)
+    maske = 512*256*4
+    speicher = sum(bildspeicher(ordner/k) for k in KARTEN)
+    if gesamt > HAUSBUDGET or neu > NEU or speicher+maske > SPEICHER:
+        raise ValueError(f'Budget überschritten: Haus {gesamt}, neu {neu}, RGBA8 {speicher+maske} Byte')
+    info.update(haus_byte=gesamt, karten=karten, atlas_byte=sum(karten.values()), neu_byte=neu,
+                atlas_rgba8_mit_mips_byte=speicher, hausmaske_rgba8_byte=maske)
     return dateien, info
 
 

@@ -15,7 +15,14 @@ shelf-life-days: 90
 
 ## Register
 
-D1721 · [Der Hausbau](../tools/hausbau/_INDEX.md) erzeugt unter `hausbau/` drei quantisierte Meshopt-GLB je Hausblatt. Nur `?musterhaus=2` lädt `hausbau/foersterhaus-r4-nah.glb`, `hausbau/foersterhaus-r4-mittel.glb` und `hausbau/foersterhaus-r4-fern.glb` mit den bestehenden Werkstoffkarten. Die drei Dateien mit `-r3-` bleiben als Vergleichsstand erhalten. Kein Haus wird vorgeladen.
+D1721 · [Der Hausbau](../tools/hausbau/_INDEX.md) erzeugt unter `hausbau/` drei quantisierte Meshopt-GLB je Hausblatt. Nur `?musterhaus=2` lädt `hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb`, `hausbau/foersterhaus-r6-fern.glb` und die gemeinsamen Scankarten. Archiviert sind `hausbau/foersterhaus-r4-nah.glb`, `hausbau/foersterhaus-r4-mittel.glb` und `hausbau/foersterhaus-r4-fern.glb` aus Runde 4. Die drei Dateien mit `-r3-` bleiben als Vergleichsstand erhalten. Kein Haus wird vorgeladen.
+
+| Runde 6, nur zur Laufzeit | Inhalt |
+|---|---|
+| `material/haus6/kalk-farbe.webp`, `material/haus6/kalk-relief.webp` | Moosiger Kalkputz |
+| `material/haus6/bruch-farbe.webp`, `material/haus6/bruch-relief.webp` | Bruchstellen mit Höhe |
+| `material/haus6/holz-farbe.webp`, `material/haus6/holz-relief.webp` | Graue, braune und grüne Bretter mit Rauheit |
+| `material/haus6/rest-farbe.webp`, `material/haus6/rest-relief.webp` | Kleiner Dach- und Steinausschnitt von D298/D365 |
 
 Halle 1684 und die Scans in `material/dorf11/` bleiben vom Vorladen ausgenommen. Mit `?dorfheute=1` nutzt die Werkstatt `props/muster/werkstatt.glb`, die bisherigen Karten für Ausstattung und Dach sowie die folgenden Scans für Putz und Wiese. [Quellen und Lizenzen](../assets/HERKUNFT.md#scans-für-werkstatthof-und-wohnblock-d1635-27122026).
 

@@ -17,8 +17,8 @@ owns: *.test.ts
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
-| D1721 · Meshopt-Export, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
-| D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
+| D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
+| D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
 | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
 | D1690 · 5–50 mm Melierung, Scanstreuung, Farbgrenze, Außenlagen, Käfig, echte Bahnen falls vorhanden, Schnittkanten, Richtung der UV, Rückweg aus GLB in Meter, Dreiecksvorgaben und Fehlerfälle bei offener Naht | [tragbar.test.py](tragbar.test.py) |
 | D1690 · Hautgewichte am Lot, Zugausgleich mit zwei festen Nahtpunkten, Hosenbein an der versetzten Mittelnaht, Vererbung an Loden, Hemdrand, Deckung am Armloch und Nahtschutz, Rückbindung einschließlich Normalen, Probelauf mit künstlichen Bahnen über den GLB-Export bis zum Spiel-Lader, Originalkarten der Stiefel byteweise | [einkleiden.test.mjs](einkleiden.test.mjs) |

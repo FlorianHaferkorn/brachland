@@ -186,8 +186,11 @@ test('Der Vorplatz hat acht Meter Radius und der Trittpfad bleibt bis zum Weg fr
     assert.equal(sh.fragmentShader.includes('vec3 streuHaus'),an);
     if(an) {
       assert(sh.fragmentShader.includes('smoothstep(uGrundriss0.z-1.,uGrundriss0.z,abstand)'));
-      assert(sh.fragmentShader.includes('1.-smoothstep(uGrundriss0.z*.625,uGrundriss0.z,abstand)'));
-      assert(sh.fragmentShader.includes('if (abstand < uGrundriss0.z)'));
+      assert(sh.fragmentShader.includes('1.-smoothstep(uGrundriss0.z,uGrundriss0.z+1.,abstand)'));
+      assert(sh.fragmentShader.includes('if (abstand < uGrundriss0.z+1.)'));
+      assert(sh.fragmentShader.includes('mix(diffuseColor.rgb,decke,anteil)'));
+      assert(sh.fragmentShader.includes('textureGrad(uWieseNormal'));
+      assert(sh.fragmentShader.includes('step(uGrundriss0.y,ort.y)'));
       const o=sh.uniforms.uHausort0.value, [x,z]=l.welt(2,w+1);
       assert(Math.abs((x-o.x)*o.z+(z-o.y)*o.w+b.laenge/2-2)<1e-8);
       assert(Math.abs((z-o.y)*o.z-(x-o.x)*o.w-w-1)<1e-8);

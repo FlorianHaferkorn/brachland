@@ -101,10 +101,10 @@ class Hausprobe(unittest.TestCase):
                 kanten.update(zip(ring,ring[1:]+ring[:1]))
                 for _,y,_ in ring:
                     self.assertTrue(0 <= y <= self.blatt['mauer'])
-            self.assertTrue({'putz','unterputz','nagelfluh','feldstein'} <= stoffe)
+            self.assertEqual(stoffe,{'putz','kalk'})
             self.assertTrue(all(n == 1 and kanten[v,u] == 1 for (u,v),n in kanten.items()))
 
-    def test_spiel_bruchkante_und_falzbohlen(self):
+    def test_spiel_scanfelder_und_falzbohlen(self):
         b = deepcopy(self.blatt)
         b['spiel']['runde'] = 2
         bau,info = haus.plan(b,lambda _:None)
@@ -112,25 +112,22 @@ class Hausprobe(unittest.TestCase):
         # Die Gesamtgrenze aus Runde 4 prüft hausblatt.test.ts mit Saum und Gelände.
         self.assertLessEqual(info['nah']['dreiecke'],90_000)
         self.pruefe_mauern(bau)
-        # Bruch bis zum Grobputz. Die Welligkeit der unversehrten
-        # Oberfläche darf den Sprung von 1–2 cm nicht vortäuschen.
-        p = b['putz']
-        absatz = p['oberputz'] + p['unterputz']/3
-        self.assertAlmostEqual(absatz,.014)
-        sued = next(t.netz for t in bau.teile if t.art == 'Mauer')
-        ausbruch = kerbe = 0
-        for stoff,ring,_ in sued.flaechen:
-            if stoff != 'unterputz':
-                continue
-            ys = [y for _,y,_ in ring]
-            if min(ys) <= p['welle'] and max(ys) >= absatz:
-                self.assertGreaterEqual(max(ys)-min(ys),.01)
-                self.assertLessEqual(max(ys)-min(ys),.02)
-                ausbruch += 1
-            if max(ys) < absatz and max(ys)-min(ys) > p['welle']:
-                kerbe += 1
-        self.assertGreater(ausbruch,0)
-        self.assertGreater(kerbe,0)
+        # Runde 6: Keine Kerben oder Ausbrüche im Netz. In jedem
+        # Wanddreieck dürfen beide UV nur um eine Konstante abweichen.
+        for mauer in (t.netz for t in bau.teile if t.art=='Mauer'):
+            versatz = set()
+            for stoff,ring,uv in mauer.flaechen:
+                if stoff!='putz' or any(y==b['mauer'] for x,y,z in ring):
+                    continue
+                self.assertLessEqual(max(y for x,y,z in ring),b['putz']['welle'])
+                delta = {(round(u-x,6),round(v-z,6)) for (x,y,z),(u,v) in zip(ring,uv)}
+                self.assertEqual(len(delta),1)
+                versatz.update(delta)
+            self.assertGreater(len(versatz),1)
+        for detail in (False,True):
+            haus.kamerawahl(b,detail)
+            ort,ziel,f = b['kameras']['nah']
+            self.assertGreaterEqual(haus.nahformat(b)[0]*f/(36*math.dist(ort,ziel)),1000)
         # Jede Bohle und jeder Stoß sowohl oben als auch unten abgedeckt.
         # In der Projektion auf die Laufebene folgen die Streifen lückenlos.
         laube = b['laube']
@@ -138,7 +135,7 @@ class Hausprobe(unittest.TestCase):
             for z in (0,laube['diele']):
                 streifen = []
                 for stoff,ring,_ in feld.netz.flaechen:
-                    if stoff != 'holz' or not all(abs(p[2]-z) <= b['holz']['fuge'] for p in ring):
+                    if stoff != 'diele' or not all(abs(p[2]-z) <= b['holz']['fuge'] for p in ring):
                         continue
                     xs,ys,_ = zip(*ring)
                     self.assertAlmostEqual(min(xs),0)

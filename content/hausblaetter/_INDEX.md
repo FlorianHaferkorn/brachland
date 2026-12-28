@@ -43,3 +43,11 @@ kommt von Flo. Setzungen sind der 1,05 m breite Pfad, 6.000 zusätzliche Grashor
 `spiel.laubenholz` setzt für Runde 4 die Fuge auf 14 mm und den Stich der Biegelinie auf maximal
 18 mm. `fehlstellen` zählt die Felder ab null, zuerst an der Eingangsseite, dann am Giebel.
 [Einbau und Prüfung](../../tools/hausbau/_INDEX.md) verwenden dasselbe Blatt.
+
+`oberflaechen` enthält lineare RGB-Faktoren, Sättigungsanteile und die Verteilung der
+fünf gemeinsamen Scans aus [Runde 6](../../tools/hausbau/_INDEX.md). `feldM` teilt
+jede Wand in Felder mit dem UV-Schritt `versatzM`. `sockelM`, `bankM`, `eckeM`
+und `rohrM` begrenzen die jeweiligen Einflüsse. `grund` ist das minimale
+Schadensgewicht. `hebung` und `uebergang` beziehen sich auf die normierten Höhen.
+`nord` erhält den Moosfarbanteil auf der Rückseite. `reliefM` gibt die optische Tiefe an.
+Änderungen erfordern einen Neubau der drei Hausstufen, die Karten bleiben gemeinsam.

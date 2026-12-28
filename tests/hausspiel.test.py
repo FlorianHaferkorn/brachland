@@ -23,7 +23,7 @@ class Hausspiel(unittest.TestCase):
         print(json.dumps(cls.info, ensure_ascii=False))
 
     def lese(self, stufe: str) -> tuple[dict, bytes]:
-        daten = self.dateien[self.blatt['spiel']['name']+'-r4-'+stufe+'.glb']
+        daten = self.dateien[self.blatt['spiel']['name']+'-r6-'+stufe+'.glb']
         self.assertEqual(len(daten), self.info[stufe]['byte'])
         kopf = struct.unpack_from('<4sIII4s', daten)
         self.assertEqual(kopf[:3], (b'glTF', 2, len(daten)))
@@ -37,8 +37,37 @@ class Hausspiel(unittest.TestCase):
     def test_budget(self) -> None:
         self.assertEqual(len(self.dateien), 3)
         self.assertLessEqual(sum(map(len, self.dateien.values())), 3_000_000)
-        self.assertLessEqual(self.info['atlas_byte'], 10_000_000)
+        self.assertEqual(self.info['neu_byte'],sum(map(len,self.dateien.values()))+
+                         sum(self.info['karten'][k] for k in spiel.SCANS))
+        self.assertLessEqual(self.info['neu_byte'],14_000_000)
+        self.assertLessEqual(self.info['atlas_rgba8_mit_mips_byte']+self.info['hausmaske_rgba8_byte'],137_000_000)
         self.assertEqual(self.info['hausmaske_rgba8_byte'], 512*256*4)
+
+    def test_scanbreiten(self) -> None:
+        # 256 px je Streifen minus zwei Filterränder von je vier Pixeln.
+        # Die beiden längsten Scans belegen 1800 Pixel auf 1,80 m.
+        for name in spiel.SCANS:
+            w,h = spiel.bildmass(haus.HIER.parents[1]/'public/material'/name)
+            if 'holz' in name:
+                self.assertEqual(w,6*256)
+                self.assertGreaterEqual(h/1.80,1000)
+            elif 'rest' not in name:
+                self.assertGreaterEqual(min(w,h)/(1.85 if 'bruch' in name else 1.80),1000)
+        bau = haus.baue(self.blatt,0)
+        arten = set()
+        for teil in bau.teile:
+            for i,(stoff,ring,_) in enumerate(teil.netz.flaechen):
+                if stoff not in ('holz','brett','frisch','laden','diele'):
+                    continue
+                arten.add(teil.art)
+                _, uv = teil.netz.brett_uv(i)
+                for j,(u,v,_) in enumerate(uv):
+                    a,b,_ = uv[j-1]
+                    self.assertTrue(0<=u<=1)
+                    if abs(b-v)<1e-8 and abs(a-u)>.01:
+                        breite = math.dist(ring[j-1],ring[j])/abs(a-u)
+                        self.assertLessEqual(breite,.248,(teil.art,stoff,breite))
+        self.assertTrue({'Giebelbrett','Klappladen','Laubenfeld','Blockbalken','Schalung'}<=arten)
 
     def test_stufen(self) -> None:
         for stufe in spiel.STUFEN:
@@ -49,7 +78,7 @@ class Hausspiel(unittest.TestCase):
             self.assertEqual((extras['stufe'], extras['blatt']), (stufe, self.blatt))
             teile = g['meshes'][0]['primitives']
             self.assertEqual(len(teile), self.info[stufe]['aufrufe'])
-            self.assertEqual(len(teile),dict(nah=5,mittel=3,fern=2)[stufe])
+            self.assertEqual(len(teile),dict(nah=4,mittel=3,fern=2)[stufe])
             self.assertEqual(sum(t['extras']['scheibe'] for t in teile), int(stufe != 'fern'))
             zahl, fuss = 0, 0
             for teil in teile:
