@@ -53,11 +53,116 @@ export async function zeichenziel(szene: THREE.Scene, kamera: THREE.Camera, wart
     return ziel ?? null;
   } finally { if (szene.onBeforeRender === lausche) szene.onBeforeRender = vorher; }
 }
+/** Auch bei asynchroner Übersetzung das Ziel noch im selben Aufruf zurückstellen. */
+function imZiel<T>(gl: THREE.WebGLRenderer, ziel: THREE.WebGLRenderTarget | null, arbeit: () => T): T {
+  const vorher = gl.getRenderTarget(), seite = gl.getActiveCubeFace(), stufe = gl.getActiveMipmapLevel();
+  try {
+    gl.setRenderTarget(ziel);
+    return arbeit();
+  } finally { gl.setRenderTarget(vorher, seite, stufe); }
+}
+
+/** Ein Bild Abstand auch bei einem schon fertigen Programm. Beim Abbau
+ * nicht auf den Treiber warten. Die Obergrenze entspricht zeichenziel. */
+async function programmBereit(auftrag: Promise<unknown>, warte: () => Promise<boolean>): Promise<boolean> {
+  let bereit: boolean | undefined;
+  auftrag.then(() => { bereit = true; }, () => { bereit = false; });
+  for (let i = 0; i < 120; i++) {
+    if (!await warte()) return false;
+    if (bereit !== undefined) return bereit;
+  }
+  return false;
+}
+
 /** Übersetzt die Programme von `o` für `ziel`: three.js baut für Leinwand und Zwischenbild verschiedene (Farbraum, Tonkurve). */
-export async function uebersetze(gl: THREE.WebGLRenderer, o: THREE.Object3D, kamera: THREE.Camera, szene: THREE.Scene, ziel: THREE.WebGLRenderTarget | null): Promise<void> {
+export async function uebersetze(gl: THREE.WebGLRenderer, o: THREE.Object3D, kamera: THREE.Camera, szene: THREE.Scene,
+  ziel: THREE.WebGLRenderTarget | null, warte?: () => Promise<boolean>): Promise<void> {
+  if (warte) {
+    // D1721. Vor dem Einhängen in der seriellen Schlange, nie beim Abstandstest.
+    const kontext = gl.properties;
+    try {
+      if (!await programmBereit(imZiel(gl, ziel, () => gl.compileAsync(o, kamera, szene)), warte) || gl.properties !== kontext) return;
+      await bereiteWimpern(gl, o, kamera, szene, ziel, warte);
+    }
+    catch { /* Optionaler Vorlauf gescheitert. Regulär beim ersten Zeigen zeichnen. */ }
+    return;
+  }
   const vorher = gl.getRenderTarget();
   gl.setRenderTarget(ziel);
   const fertig = gl.compileAsync(o, kamera, szene);
   gl.setRenderTarget(vorher);
   await fertig.catch(() => undefined);
+}
+
+// D1721. Bei Kontextwiederkehr ersetzt three die WebGLProperties. Eine neue
+// Geometrie braucht auch bei identischem Programm ihre eigene Morphtextur.
+const vorbereitet = new WeakMap<THREE.WebGLRenderer['properties'], WeakMap<THREE.BufferGeometry, THREE.Material>>();
+
+/** Nur die Lichtarten des Hauptpasses, ohne Welt, Hintergrund, Schattenbau oder Szenen-Haken. */
+function lichtprobe(szene: THREE.Scene, kamera: THREE.Camera): THREE.Scene {
+  const probe = new THREE.Scene();
+  probe.fog = szene.fog;
+  probe.environment = szene.environment;
+  probe.environmentIntensity = szene.environmentIntensity;
+  probe.environmentRotation.copy(szene.environmentRotation);
+  szene.traverseVisible(o => {
+    if (o instanceof THREE.Light && o.layers.test(kamera.layers)) probe.add(o.clone(false).clear());
+  });
+  return probe;
+}
+
+/** D1721. WebGLMorphtargets legt die DataArrayTexture erst beim Zeichnen an.
+ * Die Ladeschlange ruft dies vor dem Einhängen auf, auch bei einem Start direkt
+ * neben der Figur. Kein Eingriff in die LOD oder den abstandsabhängigen Lidstrich. */
+export async function bereiteWimpern(gl: THREE.WebGLRenderer, fein: THREE.Object3D, kamera: THREE.Camera,
+  szene: THREE.Scene, ziel: THREE.WebGLRenderTarget | null, warte: () => Promise<boolean>): Promise<void> {
+  const kontext = gl.properties;
+  const fertig = vorbereitet.get(kontext) ?? new WeakMap<THREE.BufferGeometry, THREE.Material>();
+  vorbereitet.set(kontext, fertig);
+  const netze: THREE.SkinnedMesh[] = [];
+  fein.traverse(o => {
+    if (o instanceof THREE.SkinnedMesh && o.name === 'Wimpern' && o.parent instanceof THREE.LOD &&
+        o.geometry.morphAttributes.position?.length && o.layers.test(kamera.layers)) netze.push(o);
+  });
+  for (const netz of netze) {
+    const { geometry, material } = netz;
+    if (Array.isArray(material) || !material.visible || fertig.get(geometry) === material) continue;
+    const probe = lichtprobe(szene, kamera), blick = kamera.clone().clear();
+    blick.matrixWorldAutoUpdate = false;
+    // SkinnedMesh.clone teilt Geometrie, Material und Palette, aber keine
+    // Zeichen-Haken. Nur die Kopie wird unabhängig von der Blickrichtung erfasst.
+    const teil = netz.clone(false);
+    teil.visible = true;
+    teil.frustumCulled = false;
+    teil.boundingSphere ??= new THREE.Sphere();
+    probe.add(teil);
+    const pixel = new THREE.WebGLRenderTarget(1, 1, ziel ? {
+      type: ziel.texture.type, samples: ziel.samples, depthBuffer: ziel.depthBuffer, stencilBuffer: ziel.stencilBuffer,
+    } : {});
+    try {
+      // Auch bei Leinwand oder inzwischen anderem Licht keine neue Variante
+      // synchron beim ersten Zeichnen abwarten. Der Hauptpass ist bereits übersetzt.
+      if (!await programmBereit(imZiel(gl, pixel, () => gl.compileAsync(probe, blick)), warte) || gl.properties !== kontext) return;
+      if (netz.geometry !== geometry || netz.material !== material) continue;
+      const { autoUpdate, needsUpdate } = gl.shadowMap, { autoReset } = gl.info;
+      try {
+        gl.info.autoReset = false; // Aufwand mitzählen, Hauptpass nicht aus der Anzeige löschen.
+        gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = false;
+        imZiel(gl, pixel, () => gl.render(probe, blick));
+        fertig.set(geometry, material);
+        const loese = () => {
+          geometry.removeEventListener('dispose', loese);
+          material.removeEventListener('dispose', loese);
+          if (fertig.get(geometry) === material) fertig.delete(geometry);
+        };
+        geometry.addEventListener('dispose', loese);
+        material.addEventListener('dispose', loese);
+      } finally {
+        gl.info.autoReset = autoReset;
+        gl.shadowMap.autoUpdate = autoUpdate;
+        gl.shadowMap.needsUpdate = needsUpdate;
+      }
+    } finally { pixel.dispose(); }
+    if (netz !== netze.at(-1) && (!await warte() || gl.properties !== kontext)) return;
+  }
 }

@@ -21,6 +21,7 @@ import { bereiteBild, uebersetze, zeichenziel } from './vorladen.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { begrenzeFigur, FIGURGRENZE_AN } from '../world/figurgrenze.js';
+import { BILDZEIT_AN } from '../world/pflanzensicht.js';
 
 /** Meter zur Kamera: laden, zeigen, wieder ablösen. Bei 18 m ist die Figur rund 90 von 900 Bildpunkten hoch. */
 export const NAH = { laden: 60, zeigen: 18, loesen: 22 } as const;
@@ -82,7 +83,7 @@ export interface Nahfigur { schritt(dt: number, abstand: number, gespraech: bool
 
 export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: THREE.Object3D, gruppe: RefObject<THREE.Group | null>, ebene: number): Nahfigur | null {
   const { gl, camera, scene } = useThree();
-  const stand = useRef<{ laedt: boolean; abstand: number; fein: THREE.Group | null; bereit: boolean; an: boolean; lid: ReturnType<typeof baueLidschlag>; satz: { text: string } | null; lauf: number }>(null);
+  const stand = useRef<{ laedt: boolean; abstand: number; fein: THREE.Group | null; bereit: boolean; an: boolean; lid: ReturnType<typeof baueLidschlag>; satz: { text: string } | null; lauf: number; paletten?: Set<THREE.Skeleton> }>(null);
   useEffect(() => {
     if (pfad) nutzeSchattenhuelle(fern, ebene);
     const s = stand.current = { laedt: false, abstand: Infinity, fein: null, bereit: false, an: false, lid: null, satz: null, lauf: 0 } as NonNullable<typeof stand.current>;
@@ -94,6 +95,10 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
         o.geometry.dispose();
         for (const m of new Set([o.material].flat() as THREE.MeshStandardMaterial[])) { gibBilderFrei(m); m.dispose(); }
       });
+      // bindeAnSkelett teilt die Knochen mit dem Fernmodell, die Palette
+      // gehört der Nahfigur. Der Vorlauf kann sie schon vor dem Zeigen anlegen.
+      s.paletten?.forEach(p => p.dispose());
+      s.paletten = undefined;
       for (const o of leichteNetze(fern)) o.visible = true;
       s.fein = null; s.lid = null; s.bereit = s.an = false; s.laedt = true;
     };
@@ -127,7 +132,10 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           if (FIGURGRENZE_AN) begrenzeFigur(fein, new THREE.Vector3(0, 1, 0), 2.4);
           // Bilder und Programme vorher auf die Karte, sonst stockt das Bild beim ersten Zeigen.
           const stoffe = new Set<THREE.MeshStandardMaterial>();
-          fein.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) stoffe.add(m as THREE.MeshStandardMaterial); });
+          fein.traverse(o => {
+            if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) stoffe.add(m as THREE.MeshStandardMaterial);
+            if (BILDZEIT_AN && o instanceof THREE.SkinnedMesh) (s.paletten ??= new Set()).add(o.skeleton);
+          });
           for (const m of stoffe) teileBilder(m);
           s.fein = fein; // Ab hier räumt der Abbau oben mit auf.
           for (const t of new Set([...stoffe].flatMap(m => [...Object.values(m), ...lagenbilder(m)]).filter((t): t is THREE.Texture => t instanceof THREE.Texture && !!t.image))) {
@@ -148,7 +156,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           }
           const ziel = await zeichenziel(scene, camera, warte);
           if (ziel === undefined || !lebt()) return;
-          await uebersetze(gl, fein, camera, scene, ziel);
+          await uebersetze(gl, fein, camera, scene, ziel, BILDZEIT_AN ? warte : undefined);
           if (!lebt() || !gruppe.current) return;
           fein.visible = false;
           gruppe.current.add(fein);

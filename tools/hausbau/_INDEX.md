@@ -59,6 +59,62 @@ dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und 
 in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
 Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
 
+## D1721 · Bildzeit an der Bank am 28.12.2026
+
+Basis `5ee730ae`. Nur `?bildzeit=1` aktiviert die Vorbereitung für die feinen
+Bewohner. Am Musterhaus zusammen mit `musterhaus=2` prüfen. Beide Schalter
+sind unabhängig. Die [Adresse zum Gehen](#adressen-und-vergleichsschalter)
+um `&bildzeit=1` ergänzen. Für die Bankfahrt der Leitung gilt der Start
+`?held=1&region=oental&kamera=398.5,123.9,-801.5,396,124.6,-812&fov=55&absetzen=405,-797,0&wetter=0&zeit=.4&musterhaus=2&bildzeit=1`.
+
+| Vorlage | Merkmal und Maßstab | Umsetzung und Grenze |
+|---|---|---|
+| Bankbild `.cache/bilder/h8-neu/027.jpg`, Messungen der Leitung `.cache/mess/h8-objekt/werte.json` und `.cache/mess/h8-ursache/werte.json` | Bankfahrt bei 2304 × 1536. Um 1,13 s erscheint erstmals das Wimpernnetz mit 2.840 Punkten und acht Positionsformen. | Das Bild dient nur der Orientierung. Keine Orts- oder Figurenkoordinaten im Patch. |
+| `public/figuren/held/m-foerster-fein.glb` und `m-foerster-fern.glb`, [Wimpern](../../src/spieler/wimpern.ts), [Szene](../../src/scenes/RegionsSzene.tsx) | Originalressourcen 1:1, LOD unter 5 m. BRACHLAND-Eigenbau und Spielnutzung gemäß [Herkunft D1353/D1354](../../assets/HERKUNFT.md), Kopf CC BY 4.0, Kopfform Apache 2.0, übrige Teile CC0. | Keine neuen Assets. Nur der Zeitpunkt der ersten Übergabe an den Renderer ändert sich. |
+| Leitungsprobe `.cache/h8-vorladen.mjs`, three.js 0.187.0, `WebGLMorphtargets.update` | Die Probe erzwang zwei Bilder. three legt die Textur je Geometrie beim Zeichnen an. | Technische Setzung ist ein einzelner Durchgang auf ein privates 1 × 1-Ziel. Die Spiel-LOD bleibt aktiv. |
+
+[Nahfigur](../../src/scenes/nahfigur.ts) und [Vorladen](../../src/scenes/vorladen.ts)
+sind die beiden Laufzeitdateien. In der Ladeschlange ab unter 60 m folgen
+Hauptprogramm, Vorbereitung des separaten Ziels und Wimpernaufruf in getrennten
+Bildern. Die Kopie teilt Netz, Material und Knochenpalette. Sie zeichnet ohne
+Schattenaufbau und ohne die Haken der Spielansicht. Die regulären Schwellen
+18/22 m bleiben bestehen. Die Nahfigur kann beim Start in der Nähe später
+bereit sein. Bei Abbau endet die Vorbereitung, bei Fehler oder nach 120
+Wartebildern je Übersetzung (Grenze aus D930) bleibt der reguläre Zeichenweg.
+Die [Ladeprobe](../../tests/ladeschlange.test.ts) prüft die Wiederverwendung
+der Morphtextur ohne GPU.
+
+Die Spitzen 65,3 und 66,9 ms sowie 49,9 und 34,4 ms mit erzwungener LOD
+stammen von der Leitung vor dem Einbau. Für die Abnahme auf M1 Retina
+Kaltstart und erste Figur mit erfassen, die Bankfahrt aus Runde 8 ohne
+erzwungene LOD jeweils mit und ohne `bildzeit=1` wiederholen, Ein- und
+Austritt bei 5 m vergleichen. Ziel laut Flo sind 50 Bilder/s. Eine Verlagerung
+der Spitze in die Ladephase ist gesondert zu prüfen.
+
+### Spielrunde 9 am M1, 28.12.2026
+
+Der Versuch mit `bildzeit=1` nutzt die bisherigen Scanmaterialien, Windgewichte
+und Gebäudemaße. Er sortiert Bäume und Sträucher für Blick und Sonnenlicht
+getrennt aus. Die Hausgruppen beschneiden ihren Zeichenbereich pro Kamera.
+Die fünf PCF-Proben drehen sich gemeinsam um denselben Winkel. Die letzte
+Rundungsstelle kann sich gegenüber fünf einzelnen Winkelsummen unterscheiden.
+
+Zwei Durchläufe je Stand in Chromium mit Metal, 2304 × 1536, 55° und
+unveränderter Figurenwahl. Die Gesamtansicht erreicht 48,5 → 50,9 Bilder/s.
+110 von 613 Intervallen liegen noch über 20 ms, p95 beträgt 33,4 ms.
+Die Fahrten an Bank und Sockel kommen zusammen auf 60,0 → 59,9 Bilder/s.
+Hier benötigt eines von 963 Bildern mehr als 20 ms. Höchstwert 33,4 ms.
+Der frühe Sichttest für die Hausgruppen verwendet die vorhandenen Teilkacheln
+schon vor dem ersten Puffertransfer und je Licht- oder Spielkamera getrennt.
+
+Eine zusätzliche Browserprobe erfasst den ersten Aufruf des Wimpernnetzes
+bei 1,14 s. Vorher dauerte er 15,7 ms mit einer neuen Textur, nachher
+0,3 ms ohne neue Textur. Das sind Aufrufzeiten auf dem Hauptthread.
+Die 1 × 1-Probe kostete beim Laden 3,5 ms und legte drei Texturen an.
+Der Start selbst hat weiterhin lange Bilder. Das Ziel von durchgängig
+50 Bildern/s bleibt offen. Sichtprüfung auf 192 Bildpaaren mit festem
+Kameraverlauf, beide Passagen im Video mit separat gemessenen Intervallen.
+
 ## Spielrunde 8 zu D1720/D1721 am 28.12.2026
 
 Basis `a94232a9`, nur `?musterhaus=2`, Vorgabe aus.

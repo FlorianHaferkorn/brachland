@@ -182,3 +182,20 @@ export function begrenzeSonnenwerfer(licht: THREE.DirectionalLight, gl?: THREE.W
     sicht.intersectsBox = box;
   };
 }
+
+/** Alle fünf Proben der PCF-Scheibe erhalten denselben Winkel. Die fünf
+ * Grundvektoren sind konstant, nur die gemeinsame Drehung hängt vom Pixel ab.
+ * Bei einer Änderung des three-Bausteins bleibt der Originalpfad erhalten. */
+export function dreheSchattenmuster(quelle: string): string {
+  const phi = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;';
+  const start = quelle.indexOf(phi);
+  const ende = quelle.indexOf(') * 0.2;', start);
+  if (start < 0 || ende < 0) return quelle;
+  const alt = quelle.slice(start, ende);
+  if (![0,1,2,3,4].every(i => alt.includes(`vogelDiskSample( ${i}, 5, phi )`))) return quelle;
+  const neu = alt.replace(phi, phi + `
+        vec2 dreh = vec2(cos(phi), sin(phi));
+        mat2 scheibe = mat2(dreh, vec2(-dreh.y, dreh.x));`)
+    .replace(/vogelDiskSample\( ([0-4]), 5, phi \)/g, '(scheibe * vogelDiskSample( $1, 5, 0.0 ))');
+  return quelle.slice(0, start) + neu + quelle.slice(ende);
+}
