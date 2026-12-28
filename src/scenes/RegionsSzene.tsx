@@ -3,6 +3,8 @@ import { windtempo } from '../engine/windphysik.js';
 import { WINDZEIT } from '../world/windfeld.js';
 import { bodenFolgt, driftSchritt, eimerlast, fallSchritt, gleitbahn, hangtempo, lenkeMitLast } from '../spieler/wegphysik.js';
 import { Marionette } from './Marionette.js';
+import { STAND_AN } from '../bewohner/standhaltung.js';
+import { standClips } from '../spieler/standclips.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { mitFreigabe } from '../world/bildspeicher.js';
@@ -98,7 +100,7 @@ import { mitTorfhuettenGrundrissen } from '../world/torfhuette.js';
 import { baueMilbingerBeete, baueMilbingerSandkasten, istMilbingerRegion } from '../world/milbingersubstanz.js';
 import { ersetzteGebaeude, hofbauLagen, ladeHofbauten, mitHofterrassen, type HofbauLage } from '../world/hofbau.js';
 import { AKTIVE_REGION } from '../spiel/region.js';
-import { ORTE, FASSADEN, FRAGMENTE, REGIONEN, nachMetern } from '../data/inhalte.js';
+import { BEWOHNER, ORTE, FASSADEN, FRAGMENTE, REGIONEN, nachMetern } from '../data/inhalte.js';
 import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessung, leseBeckenSpielmodus,
          waehleBeckenstufen, naheAmBecken, beckenNachRast, istRegulaeresBecken, beckenPropHoehe,
          type BeckenRahmen, type Beckenstufe } from '../world/absetzbecken.js';
@@ -3254,7 +3256,12 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   const g1 = useGLTF(hg ? bewohnerPfad(hg) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(hg ? HELD_CLIPS : `/figuren/${figur}.glb`);
   const scene = useMemo(() => (hg ? bereiteSkelett(klonSkelett(g1.scene), hg.koerper) : g1.scene), [g1.scene, !!hg]);
-  const animations = useMemo(() => hg ? bewohnerClips(haltungFuer(g2.animations, scene, hg.koerper), g1.animations) : g1.animations, [g1.animations, g2.animations, !!hg]);
+  const standhaltung = STAND_AN && hg ? BEWOHNER.get(ortId)?.standhaltung : undefined;
+  const animations = useMemo(() => {
+    if (!hg) return g1.animations;
+    const bank = bewohnerClips(haltungFuer(g2.animations, scene, hg.koerper), g1.animations);
+    return standhaltung ? standClips(bank, scene, hg.koerper, standhaltung) : bank;
+  }, [g1.animations, g2.animations, !!hg, standhaltung, scene]);
   const { material, setzeRollen } = useMemo(() => baueWindMaterial({
     amplitude: 0, randFarbe: new THREE.Color(0), randStaerke: 0,
   }), []);
@@ -3275,7 +3282,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     if (hg) {
       legeGestaltAn(scene, hg);
       stoff.current = baueKleiderfall(scene);
-      if (GELENKE_AN) bereiteGelenke(scene);
+      if (GELENKE_AN || standhaltung) bereiteGelenke(scene, standhaltung);
       if (ortId === 'dorf-wirt') schuerze.current = baueWirtSchuerze(scene);
       const loeseGrenze = TEILSICHT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
         ? begrenzeBewohner(scene) : undefined;
@@ -3293,12 +3300,12 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.material = material; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
     });
-  }, [scene, material, ortId]);
+  }, [scene, material, ortId, standhaltung]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   const clips = useMemo(() => {
     const finde = (n: string) => animations.find(c => c.name === n) ?? animations[0];
     // Neue Figuren: Arme verschränkt statt Idle_Neutral, ein Nicken statt Winken (UAL2).
-    const idle = mixer.clipAction(finde('Idle')), ruhig = mixer.clipAction(finde(hg ? 'Idle_Ruhig' : 'Idle_Neutral'));
+    const idle = mixer.clipAction(finde('Idle')), ruhig = standhaltung ? idle : mixer.clipAction(finde(hg ? 'Idle_Ruhig' : 'Idle_Neutral'));
     const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk')), lauf = mixer.clipAction(finde('Run'));
     wink.setLoop(THREE.LoopOnce, 1); wink.clampWhenFinished = false;
     walk.timeScale = MENSCH_WALK_RATE;
@@ -3323,7 +3330,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   };
   const gruppe = useRef<THREE.Group>(null);
   // D920: Die feine Fassung lädt erst in der Nähe und sitzt auf demselben Skelett.
-  const nahfigur = useNahfigur(bewohnerNahPfad(hg), hg, scene, gruppe, SCHATTENHUELLEN_EBENE);
+  const nahfigur = useNahfigur(bewohnerNahPfad(hg), hg, scene, gruppe, SCHATTENHUELLEN_EBENE, standhaltung);
   const gewinkt = useRef(false);
   /**
    * Zustand des Wegstücks: `t` ist die Lage auf dem Stück (0 = am Haus, `gang`
@@ -3460,7 +3467,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
-    if (GELENKE_AN && hg) stelleGelenke(scene, kamera.position);
+    if ((GELENKE_AN || standhaltung) && hg) stelleGelenke(scene, kamera.position);
     if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.

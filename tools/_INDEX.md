@@ -250,6 +250,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/traufspuren.json` | Kamerafahrten auf Spielhöhe am Schieberhaus und am Satteldach-Nebenbau in Milbing. |
 | `mess/wasser-blicke.json` | Kamerafahrten am Fallrohr von Haus 506, entlang des Gerinnes, zum Fels im Stauwehr, vom Stauwehrufer zum Waldhang und entlang des Wegsaums (D533). |
 | `mess/weststrasse-blicke.json` | D494: Kamerapunkte für Haus 506, Rinne und Stiefelgang. |
+| `mess/standmasse.ts` | D1709 · `node --import tsx tools/mess/standmasse.ts [dorf-wirt …] [--schneider] [--fern] [--draussen]` vergleicht Ruhe, bisherigen und neuen Stand beidseits am gekleideten Spielnetz. Umfang, Volumen desselben Ärmelstücks, Gewichte, Gelenkwinkel, Schulterhöhe und seitlicher Abstand in acht Phasen. |
 | `mess/standfuss.mjs` | Liest die deformierten Stiefelvertices gegen die Trittfläche des Spiels. Misst horizontale Verschiebung von bodennah bleibenden Punkten. |
 | `mess/figurenmaterial-kanaele.mjs` | Prüft ausdrücklich verlangte Normalen- und Rauheitskanäle der eingebetteten Bilder. |
 | `mess/figurenmaterial.mjs` | Liest GLB-Bild-, Karten- und UV-Bindungen für die optionale Materialprüfung im Figurenvergleich. |

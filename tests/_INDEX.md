@@ -17,6 +17,9 @@ owns: *.test.ts
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| D1709/D1710 · 48 Phasen am gepackten Schneider-Förster und der Schmiedin. Dreiecksabstände einschließlich verdeckter Hemdflächen, Auflage der Feile und Handfreiheit. | `standstoff.test.ts` |
+| D1709 · Standclips, Sohlentreue, Schwerpunkt, Stützlast, Hand- und Stoffkontakte, Gelenkgrenzen, Armumfänge, Ellbogenvolumen und unveränderte Punktpuffer an sechs Bewohnern. Mit `--tempo` zusätzlich CPU-Grenze von 0,1 ms je Figur. | `standhaltung.test.ts` |
+| D1710 · Kragenmaße, Naht, Öffnung, Spitzenauflage, Knöpfe und Durchblick am V des gepackten Schneider-Modells | `kragen.test.mjs` |
 | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
 | D1690 · 5–50 mm Melierung, Scanstreuung, Farbgrenze, Außenlagen, Käfig, echte Bahnen falls vorhanden, Schnittkanten, Richtung der UV, Rückweg aus GLB in Meter, Dreiecksvorgaben und Fehlerfälle bei offener Naht | [tragbar.test.py](tragbar.test.py) |
 | D1690 · Hautgewichte am Lot, Zugausgleich mit zwei festen Nahtpunkten, Hosenbein an der versetzten Mittelnaht, Vererbung an Loden, Hemdrand, Deckung am Armloch und Nahtschutz, Rückbindung einschließlich Normalen, Probelauf mit künstlichen Bahnen über den GLB-Export bis zum Spiel-Lader, Originalkarten der Stiefel byteweise | [einkleiden.test.mjs](einkleiden.test.mjs) |

@@ -924,7 +924,10 @@ export const Gespraech = z.object({
 export type Gespraech = z.infer<typeof Gespraech>;
 
 const Anteil = z.number().min(0).lt(1);
+export const Standhaltung = z.enum(['tresen', 'strickjacke', 'guertel', 'schuerze', 'werkbank', 'locker']);
+export type Standhaltung = z.infer<typeof Standhaltung>;
 export const Bewohner = z.object({
+  standhaltung: Standhaltung.optional(),
   id: z.string().regex(/^[a-z0-9-]+$/),
   /** Der `Ort` mit `art: bewohner`, dessen Gestalt, Name und Aufträge er trägt. */
   ort: z.string(),
@@ -1793,7 +1796,28 @@ const sek = (max: number) => z.number().min(0).max(max);
 const grad = (max: number) => z.number().min(0).max(max);
 const gelenkform = z.object({ zuwachs: z.number().min(0).max(.3) }).strict();
 const scharnier = gelenkform.extend({ zone: z.number().positive().max(.25), spitze: z.number().min(0).max(.02) });
+const raumvektor = z.tuple([z.number(), z.number(), z.number()]);
+const handachsen = z.object({
+  ort: raumvektor, richtung: raumvektor, innen: raumvektor, finger: z.number().min(0).max(1.5),
+}).strict();
+function handebene({ richtung: [x, y, z], innen: [a, b, c] }: z.infer<typeof handachsen>) {
+  return Math.hypot(y * c - z * b, z * a - x * c, x * b - y * a) > .001;
+}
+const handlage = handachsen.refine(handebene, 'Handachsen bestimmen keine Ebene');
+const stuetzarm = z.object({ schulterVor: grad(35), senken: grad(10), pol: z.number().positive().max(3) }).strict();
+const abmessung = z.number().positive().max(3);
 export const Figurlaufzeit = z.object({
+  standbewegung: z.object({
+    herkunft: z.string().min(1), wechsel: z.number().min(8).max(20), weg: z.number().positive().max(.04),
+    kippen: grad(2), atem: grad(2), blick: grad(25), vorlage: grad(20), wischen: z.number().min(0).max(.08),
+    griffe: z.object({ tresen: handlage, strickjacke: handlage, guertel: handlage, schuerze: handlage,
+      werkbank: handlage, feile: handlage, vorWeste: handlage }).strict(),
+    platte: z.object({ hoehe: abmessung, mitte: abmessung, tiefe: abmessung, breite: abmessung }).strict(),
+    feile: z.object({ x: abmessung, z: abmessung, heft: abmessung, breite: abmessung, hoehe: abmessung,
+      rundung: abmessung, blatt: abmessung, blattbreite: abmessung, dicke: abmessung }).strict(),
+    stuetze: z.object({ l: stuetzarm, r: stuetzarm }).strict(),
+    standbein: z.number().min(0).max(.04), armoeffnung: grad(5), ruhefinger: z.number().min(.5).max(1.2),
+  }).strict(),
   gelenke: z.object({
     herkunft: z.string().min(1), nah: z.number().positive().max(30), ausblenden: z.number().positive(),
     pruefGrad: z.number().positive().max(150), flaechenreserve: z.number().positive().max(.5),

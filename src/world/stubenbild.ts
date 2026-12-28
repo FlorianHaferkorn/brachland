@@ -1,6 +1,8 @@
 /** D1646–D1655. Nur durch das geöffnete Ortsfenster geladen. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { STAND_AN } from '../bewohner/standhaltung.js';
+import { WERKBANK } from './stube.js';
 import { LATERNE } from './torfstadel.js';
 import { baueLager, FLAMME, MONDSPALT } from './stadellager.js';
 import { entsorgeRaum, Stubenbau } from './stubenbau.js';
@@ -28,13 +30,19 @@ export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, for
 }
 
 type Stellplatz = [name: string, x: number, y: number, z: number, winkel?: number];
+const anDerWerkbank = (id: string) => STAND_AN && id === 'dorf-schmied';
 export function stellplaetze(id: string): Stellplatz[] {
+  const y = WERKBANK.hoehe, frei = anDerWerkbank(id);
   switch (id) {
     case 'torfstadel': return [['leiter', 1.33, 0, -1.26]];
     case 'dorf-wirt': return [['regal', .45, 0, -1.69], ['fass', -.76, 0, -1.46]];
+    // D1709 · Die Hüllkästen der vier Modelle lassen zwischen Säge und
+    // Werkzeugkasten ±32 cm für Hände und Feile frei, bis z = 64 cm.
     default: return [
-      ['hammer', -.065, .98, .562, 1.3], ['schluessel', .13, .98, .698, 1.52],
-      ['saege', -.471, .98, .414], ['werkzeugkasten', .421, .98, .476],
+      ['hammer', frei ? -.52 : -.065, y, frei ? .594 : .562, 1.3],
+      ['schluessel', frei ? .025 : .13, y, frei ? .772 : .698, 1.52],
+      ['saege', frei ? -.655 : -.471, y, .414],
+      ['werkzeugkasten', frei ? .572 : .421, y, .476],
       ['eimer', -.78, 0, -1.36],
     ];
   }
@@ -75,7 +83,7 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
     b.gruppe.add(mond, mond.target, rueckwurf, new THREE.HemisphereLight(0x92b7ef, 0xb47c55, 14));
   } else {
     if (wirt) schenke(b);
-    else schmiede(b);
+    else schmiede(b, anDerWerkbank(id));
     const licht = stubenlicht(zeit, tag, geheilt);
     const farbe = licht.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .8);
     // Setzungen nach D1609 in m, cd und rad. Das Seitenfenster streift die
