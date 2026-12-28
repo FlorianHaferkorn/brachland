@@ -1,0 +1,29 @@
+---
+last-reviewed: 2026-12-28
+shelf-life-days: 90
+owns: *.json
+---
+# Hausblätter für den Blender-Baukasten
+
+| Haus | Blatt |
+|---|---|
+| Försterhaus mit gemauertem Erdgeschoss, Blockbau und Laube | `foersterhaus.json` |
+
+Werkzeugdaten für [D1720](../../tools/hausbau/_INDEX.md). Alle Längen in m, Winkel in Grad,
+Brennweiten in mm. Der First läuft entlang x von 0 bis Länge, die Vorderseite liegt bei y = −Breite/2.
+Das Raster gibt die Mittelpunkte der Öffnungen an. Die Tür ersetzt unten ein Fenster.
+Obergeschossfenster beginnen und enden auf ganzen Balkenlagen. Die Listen der Fassungen
+wiederholen sich in Einbaureihenfolge. Für Falzziegel gibt die Liste stattdessen die Häufigkeiten vor. Die Saat steuert die Abweichungen innerhalb einer Fassung.
+Beim Dachflicken stehen zuerst die relativen Koordinaten von der linken Traufkante aus,
+danach Breite und Höhe in Pfannen. Der Kamin hat x, y, Breite und Höhe über der Sparrenunterkante.
+
+Die beiden Werte in `laube.zugang` sind die Achsen der Fenstertüren ab der jeweiligen linken
+Wandecke, zuerst Süd, dann West. Süd muss auf einer Rasterachse liegen. Die Tiefe reicht von der
+Wand bis zur Außenseite der Brüstung. Die freie Breite berücksichtigt auch Bänke und offene Läden.
+`rinne.wandabstand` bezeichnet den Abstand zwischen Fallrohrachse und Wand.
+
+`vorplatz.bankachse` misst ab der linken Ecke der Südwand, `stapelachse` ab der Nordwestecke
+entlang der Westwand. Die Stapel geben Scheite je Lage und Lagenzahl an. Der Türstapel steht
+zwischen Trittstein und nächstem Fensterladen. Die Wurzelpositionen liegen an der Südwand.
+Das Blattmaß von 0,07 m folgt [dem Maßstab](../massstab.json) für Efeu. Die übrigen Werte sind
+Setzungen nach den Zielbildern. `kameras.detail` gilt bei `--zwei-meter` anstelle von `kameras.nah`.
