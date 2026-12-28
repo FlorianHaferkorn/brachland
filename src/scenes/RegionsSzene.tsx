@@ -6160,7 +6160,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     griffe.current = eigene;
     const eigenesGeraet = held && GERAETE_AN ? baueGeraetfuehrung(scene, griffgestalt(gestaltPfad(wahl!)), KIMODO ? FIGUR.kimodo.tragen.brenner : undefined) : null;
     geraet.current = eigenesGeraet;
-    const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a], a === 'axt' ? axt : undefined));
+    const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a],
+      a === 'axt' ? axt : undefined, KIMODO && held));
     return () => { geraet.current = null; eigenesGeraet?.weg(); griffe.current = []; for (const g of eigene) g.weg(); for (const w of weg) w(); };
   }, [waffen, waffenStufen, waffenGeladen, held, scene, wahl]);
   useEffect(() => {
@@ -6780,7 +6781,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     if (zusatz && fein) {
       if (ausweichen && rollgruppe && hoeheAn)
         rollhang(rollgruppe, hoeheAn, scene.getObjectByName('pelvis')!, Math.min(dt,.1)*ZEITLUPE);
-      zusatz.wechsel.schritt(Math.min(dt,.1)*ZEITLUPE,art,handwaffe,k?.phase==='aktiv',schritt.current.bremst);
+      zusatz.wechsel.schritt(Math.min(dt,.1)*ZEITLUPE,art,handwaffe,k?.phase==='aktiv',schritt.current.bremst,!!zusatz.sprung.landeballen);
       zusatz.schritt.gelenke(Math.min(dt,.1)*ZEITLUPE,handwaffe && waffen[handwaffe],handwaffe);
       zusatz.sprung.ausgleich();
     }

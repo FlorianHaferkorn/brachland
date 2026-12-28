@@ -1677,8 +1677,10 @@ export const Figurlaufzeit = z.object({
     antritt: z.object({
       aufschub: sek(.03), hubBeschleunigung: z.number().positive().max(150),
       anschluss: z.object({
-        nachlauf: z.number().int().min(0).max(21),
-        vorlaufLauf: z.number().min(-10).max(10), vorlaufSprint: z.number().min(0).max(10), vorlaufGrob: z.number().min(0).max(1),
+        nachlauf: z.number().int().min(0).max(21), nachlaufSprint: z.number().int().min(0).max(21),
+        aufsatzSprint: z.number().min(0).max(10), takt: z.number().min(1).max(1.2),
+        reichweite: z.number().positive().max(1), abdruck: z.number().min(0).max(1),
+        vorlaufLauf: z.number().min(-10).max(10), vorlaufSprint: z.number().min(-10).max(10), vorlaufGrob: z.number().min(0).max(1),
       }).strict(),
       ausklangAbsprung: z.number().positive().max(.1),
       drehreserve: z.number().min(0).max(.05), sprintreserve: z.number().min(0).max(.05), ersteStuetzeBis: sek(2),

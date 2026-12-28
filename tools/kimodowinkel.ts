@@ -79,7 +79,7 @@ export function beide(b:Bereich) {
 // Unabhängige Sollwerte aus dem Auftrag in Grad. Die gemeinsame Bank
 // muss auch bei ausgeschalteten Drehknochen verwendbar sein. Die Schulter
 // ist ein zusätzlicher Befund neben dem Schnitt in der Oberarmmitte.
-export function pruefeGelenke(name:string,b:Bereich) {
+export function gelenkgrenzen(name:string) {
   const soll:Bereich={
     Knie:[0,180], KnieSeit:[0,0], KnieDrall:[0,0],
     Fuss:[-50,25], FussSeit:[-12,12], Spitze:[0,15], Ballen:[0,45],
@@ -87,6 +87,11 @@ export function pruefeGelenke(name:string,b:Bereich) {
     Hand:[-14.99,14.99], HandSeit:[-14.99,14.99], Unterarm:[-35,35], OberarmSchritt:[-8,8],
   };
   if(!name.includes('Rolle')) soll.Beinebene=[-12,12];
+  return soll;
+}
+
+export function pruefeGelenke(name:string,b:Bereich) {
+  const soll=gelenkgrenzen(name);
   const fehler:string[]=[];
   for(const s of ['l','r']) {
     for(const [k,[min,max]] of Object.entries(soll)) {

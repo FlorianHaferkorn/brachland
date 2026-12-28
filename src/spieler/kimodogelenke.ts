@@ -111,7 +111,7 @@ export function gelenkfolge(bilder:Lage[],ruhe:Ruhe,laenge:(k:string)=>number,na
       const auf=name==='Kim_Rolle' && j ? 14*GRAD*Math.exp(-.5*((i-40)/4)**2) : 0;
       // Zwei nacheinander ausgeführte Handbeugungen tragen selbst
       // einen kleinen Drall. Vor dem Aufprägen der Zieldrehung abziehen.
-      const max=Math.min(w.drall,w.starr)-(name.startsWith('Kim_Auslauf') ? 1 : 0);
+      const max=Math.min(w.drall,w.starr)-(name.startsWith('Kim_Auslauf') ? 3 : 0);
       hand.y=0;
       q[h].setFromEuler(hand);
       q[h].premultiply(um(y,weich(t-auf,-max,max)-drall(q[h]))).multiply(rh);

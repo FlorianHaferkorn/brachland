@@ -298,7 +298,7 @@ export class Kimodowechsel {
     this.korrigiert = false;
   }
 
-  schritt(dt:number, art:Bewegungsart, waffe:WaffenArt|undefined, aktiv:boolean, bremst=false) {
+  schritt(dt:number, art:Bewegungsart, waffe:WaffenArt|undefined, aktiv:boolean, bremst=false, laufsprung=false) {
     const von = this.art;
     const wechsel = this.vorher!==waffe || von!==art && (von==='block' || art==='block'
       || art==='hieb' || von==='hieb' || von==='hut' || art==='hut');
@@ -332,6 +332,22 @@ export class Kimodowechsel {
         }
       }
       const sprung = () => {
+        // Bei einem Laufsprung kann der Oberarm trotz kurzem Handweg
+        // um seine Längsachse schnellen. Nur die Restdrehung um Y
+        // mitnehmen. Die übrigen Gelenke erreichen 49_05 unverzögert.
+        if (laufsprung && art==='luft' && !waffe) for (const g of this.arme) {
+          if (!g.b.name.startsWith('upperarm')) continue;
+          q.copy(g.alt).invert().multiply(g.b.quaternion);
+          const drall = 2*Math.atan2(q.y*Math.sign(q.w),Math.abs(q.w));
+          const rand = FIGUR.kimodo.gelenke.schritt*GRAD*60*dt;
+          q.copy(g.alt).invert().multiply(g.soll);
+          const soll = 2*Math.atan2(q.y*Math.sign(q.w),Math.abs(q.w));
+          const ziel = T.MathUtils.clamp(soll,-rand,rand);
+          if (Math.abs(ziel-drall)>1e-8) {
+            this.korrigiert=true;
+            g.b.quaternion.multiply(q.setFromAxisAngle(hoch,ziel-drall));
+          }
+        }
         let max = 0;
         for (const g of this.glieder)
           max = Math.max(max,g.b.getWorldPosition(ziel).sub(mitte).distanceToSquared(g.punkt));
@@ -362,7 +378,7 @@ export class Kimodowechsel {
       }
       // Eine Kugelinterpolation zwischen zwei zulässigen Fußlagen
       // kann die Grenze der Auswärtsdrehung kurz unterschreiten.
-      if (this.aufstehen) {
+      if (this.aufstehen || this.gelandet && this.korrigiert) {
         this.korrigiert=true;
         this.schuhe(0); this.schuhe(1);
       }

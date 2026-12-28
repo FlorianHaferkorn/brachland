@@ -351,7 +351,7 @@ export interface FeinEingabe {
   schulterrolle?: boolean;
   /** D1338: Kontaktbits (Ferse, Ballen je Seite) und Restneigung in rad. */
   knoechelhoehe?: NonNullable<ReturnType<typeof baueSohlenkontakt>>['knoechelhoehe'];
-  kimodo?: Pick<Kimodoschritt, 'kopfnick' | 'senke' | 'antritt' | 'abbruch' | 'startzeit' | 'gleichlauf' | 'cmu' | 'beckenhub' | 'stuetze' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
+  kimodo?: Pick<Kimodoschritt, 'ausWende' | 'verzoegert' | 'kopfnick' | 'senke' | 'antritt' | 'abbruch' | 'startzeit' | 'gleichlauf' | 'cmu' | 'beckenhub' | 'stuetze' | 'arm' | 'kopf' | 'steigung' | 'ruhe' | 'sprintAnteil' | 'richtung' | 'clip' | 'kontakt' | 'hub' | 'tritt' | 'spuren' | 'neigung' | 'rollen'>;
   /** D1335: Neigung nach Antritt und Bremsen; `steigung` des Wegs (Höhe je Meter, bergauf positiv). */
   lebendig?: boolean; steigung?: number;
   /** D1336: Beide Arme sind frei (Gehen, Laufen, Stehen ohne Last und ohne eigene Armbewegung). */
@@ -697,7 +697,10 @@ function stuetzhoehe(b: Bein, i: number, kim: Kimodo, e: FeinEingabe, hoeheAn: B
   } else _bein.set(b.zx-_ort.x-_ansatz.x,0,b.zz-_ort.z-_ansatz.z);
   const tiefe = hoeheAn(_ort.x+_ansatz.x+_bein.x,_ort.z+_ansatz.z+_bein.z)-hoeheAn(_ort.x,_ort.z);
   const hoch = Math.sqrt(Math.max(0,(b.lang-.002)**2-_bein.x**2-_bein.z**2));
-  return tiefe+b.ruhe+hoch-_ansatz.y-(b.kontakt ? 0 : FIGUR.kimodo.kniereserve)*Math.min(1,e.tempo);
+  // Auch das Standbein muss während der Drehung noch federn können.
+  // Reserve nach dem verbleibenden Bogen bis zum Ablösen.
+  const reserve=b.kontakt ? (Math.abs(b.ober.position.x)+FIGUR.kimodo.kniereserve)*(1-Math.cos(m.winkel-e.gier)) : 0;
+  return tiefe+b.ruhe+hoch-_ansatz.y-reserve-(b.kontakt ? 0 : FIGUR.kimodo.kniereserve)*Math.min(1,e.tempo);
 }
 
 /** _ziel ist das Hüftgelenk nach der Gewichtsverlagerung. */
@@ -1141,6 +1144,8 @@ export class Koerperfein {
     this.halteBlick(d, e, bg * (b.brust + b.hals + b.kopf) + zu.kopfGier, bn * (b.brust + b.hals + b.kopf) - tief);
     if (vier) this.fuesseVier(d, e, vier, zu, seit, rueck);
     else if (e.hoeheAn) this.fuesse(d, e, e.hoeheAn);
+    if (e.kimodo && !e.kimodo.abbruch && (e.kimodo.verzoegert || e.kimodo.ausWende))
+      this.aermelFrei(g);
     if (e.standAtem!==undefined && this.beine.length) {
       const bahn=this.beckenbahn ??= new Beckenbahn();
       const p=this.beine[0].ober.parent!;
@@ -1188,6 +1193,34 @@ export class Koerperfein {
       k.quaternion.copy(k.parent!.getWorldQuaternion(_qp).invert().multiply(_blick));
     }
     this.kopf.quaternion.copy(this.kopf.parent!.getWorldQuaternion(_qp).invert().multiply(_soll));
+  }
+
+  // D1338 · Die beiden Einzelclips führen den Ellbogen an der Jacke
+  // vorbei. Die Drehung des Rumpfs während der Blende versetzt ihn
+  // erneut. Nur den seitlichen Abstand im Schultermaß nachführen.
+  private aermelFrei(gier:number) {
+    if (this.arme.length!==2) return;
+    this.arme[0].ober.getWorldPosition(_a);
+    this.arme[1].ober.getWorldPosition(_ziel);
+    const halb=_a.distanceTo(_ziel)/2;
+    _mitte.copy(_a).lerp(_ziel,.5);
+    _achse.set(Math.cos(gier),0,-Math.sin(gier));
+    const h=FIGUR.kimodo.aermel;
+    for(const {seite,ober,unter} of this.arme) {
+      ober.getWorldPosition(_ort);
+      unter.getWorldPosition(_bein).sub(_ort);
+      const lang=_bein.length();
+      const schulter=_ort.sub(_mitte).dot(_achse)*seite;
+      const seit=_bein.dot(_achse)*seite;
+      const winkel=Math.asin(klemme(seit/lang,-1,1));
+      const min=Math.asin(klemme((halb*h.wende[0]-schulter)/lang,-1,1))/GRAD;
+      const max=Math.min(h.abGrad,Math.asin(klemme((halb*h.sprint[1]-schulter)/lang,-1,1))/GRAD);
+      const ziel=weich(winkel,Math.min(min,max),max);
+      if (winkel===ziel) continue;
+      _ziel.copy(_bein).addScaledVector(_achse,-seite*seit).setLength(Math.cos(ziel)).addScaledVector(_achse,seite*Math.sin(ziel));
+      _qp.copy(ober.parent!.getWorldQuaternion(_q)).invert();
+      ober.quaternion.premultiply(_q.setFromUnitVectors(_bein.normalize().applyQuaternion(_qp),_ziel.applyQuaternion(_qp)));
+    }
   }
 
   /**
@@ -1368,7 +1401,8 @@ export class Koerperfein {
     for (let i = 0; i < beine.length; i++) {
       const b = beine[i], kim = e.kimodo;
       const wechsel = kim && !kim.abbruch && !kim.cmu && kim.clip!=='Kim_Anlauf' && !!e.knoechelhoehe;
-      const rampe = kim?.cmu && kim.startzeit && kim.gleichlauf<.45 && kim.sprintAnteil && !kim.antritt[i].gewicht
+      const bremslauf = kim?.verzoegert && kim.cmu && !kim.sprintAnteil;
+      const rampe = kim?.cmu && (kim.verzoegert || kim.startzeit && kim.gleichlauf<.45) && kim.sprintAnteil && !kim.antritt[i].gewicht
         ? kim.stuetze[i].luft : Infinity;
       let landet = false;
       let kontakt = kim && amBoden ? (kim.kontakt >> (2*i)) & 3 : 0;
@@ -1405,7 +1439,12 @@ export class Koerperfein {
         const mass = FIGUR.gang.sohle;
         if (kim) {
           const schritt = FIGUR.kimodo.antritt.hubTempo*dt;
-          if (wechsel && kontakt && b.haftung && (b.haftung.hub>schritt+1e-8 || b.haftung.ballenHoch> -mass.ballenHoch+schritt)) {
+          // Beim Übergang aus dem Sprint kann der Ballen noch hoch
+          // stehen. Erst binden, wenn die Sohle im nächsten Bild
+          // tatsächlich aufsetzen kann. Die Bremskraft wirkt sofort.
+          if ((wechsel || bremslauf) && kontakt && b.haftung &&
+              (b.haftung.hub>schritt+1e-8 || b.haftung.ballenHoch> -mass.ballenHoch+schritt ||
+               bremslauf && b.haftung.ballenHoch>2*schritt)) {
             landet=true;
             kontakt=0;
             kim.kontakt &= ~(3 << (2*i));
@@ -1547,7 +1586,7 @@ export class Koerperfein {
           // Auch die Schuhrichtung verändert die Höhe des Ballens.
           _a.copy(b.ballen.position).applyQuaternion(b.pq);
           const versatz = _a.y-hoeheAn(b.zx+_a.x,b.zz+_a.z);
-          if (wechsel && !kontakt && f.ballenHoch) {
+          if ((wechsel || bremslauf && landet) && !kontakt && f.ballenHoch) {
             const schritt=FIGUR.kimodo.antritt.hubTempo*dt;
             b.zy=Math.max(auf,klemme(b.zy+versatz,f.ballenHoch-schritt,f.ballenHoch+schritt)-versatz);
           }
@@ -1609,7 +1648,9 @@ export class Koerperfein {
           if(b.haftung) b.haftung.versetzt=false;
           const plan = e.kimodo.antritt[i];
           const k=e.kimodo, f=k.stuetze[i];
-          if (plan.gewicht) f.glatt*=(1-plan.gewicht)*THREE.MathUtils.smoothstep(f.luft,0,FIGUR.kimodo.antritt.frei);
+          // Nur den noch stehenden Fuß bis zum Lösen festhalten.
+          // Der Schwungfuß folgt durchgehend der übertragenen Bahn.
+          if (plan.gewicht) f.glatt*=(1-plan.gewicht)*(plan.u<1 ? 1 : THREE.MathUtils.smoothstep(f.luft,0,FIGUR.kimodo.antritt.frei));
           if (k.cmu && k.sprintAnteil && f.glatt && b.ballen && e.knoechelhoehe) {
             _a.copy(b.ballen.position).applyQuaternion(b.pq);
             const vor=(b.zx+_a.x-_mitte.x)*vx+(b.zz+_a.z-_mitte.z)*vz;
@@ -1621,6 +1662,13 @@ export class Koerperfein {
             const hoch=pelvis.matrixWorld.elements[13]+f.hoch-_a.y;
             const u=THREE.MathUtils.smoothstep(f.luft,0,.18-.09*k.sprintAnteil);
             b.zy=THREE.MathUtils.lerp(b.zy,auf+Math.max(0,hoch-auf)*u,f.glatt);
+            // Der Clipwechsel senkt die Sohle sonst zweimal. Bis zum
+            // Aufsatzfenster die Höhe aus 143_03 mitnehmen, dann in
+            // die bereits am Boden ausgerichtete Sprintbahn übergehen.
+            if (plan.gewicht && plan.u<1) {
+              const frei=THREE.MathUtils.smootherstep(f.luft,0,FIGUR.kimodo.antritt.frei);
+              b.zy=THREE.MathUtils.lerp(b.zy,auf+plan.hub,frei);
+            }
             _a.set(b.zx,b.zy,b.zz).sub(_ziel);
             // In der ersten vollen Sprintstütze die Streckreserve
             // an die kürzere Kontaktzeit bei 8,5 m/s anpassen.

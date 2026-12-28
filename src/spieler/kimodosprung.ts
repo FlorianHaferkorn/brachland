@@ -199,7 +199,12 @@ export class Kimodosprung {
       this.tempo = tempo;
       this.gier = gier;
       this.einstieg = this.becken.getWorldPosition(ort).y - (this.figur.parent ?? this.figur).matrixWorld.elements[13];
-      this.links = this.seiten[0].ballen.getWorldPosition(ort).y < this.seiten[1].ballen.getWorldPosition(ort).y;
+      // Bei gekippter Sohle kann die Ferse näher am Grund sein als
+      // der Ballen des anderen Fußes. 49_05 am tieferen Stiefel spiegeln.
+      if (tempo>w.langsamBis) {
+        this.spalt(boden ?? ebene);
+        this.links=this.abstand[0]<this.abstand[1];
+      }
     }
     this.flug = aktiv;
     const { daten, spuren, dauer } = this.schnitt;
@@ -225,7 +230,15 @@ export class Kimodosprung {
     for (const s of spuren) {
       q.fromArray(s.lese.evaluate(zeit)).normalize();
       if (this.spiegel) spiegle(q);
-      (this.spiegel ? s.partner : s.b).quaternion.slerp(q,this.gewicht);
+      const knochen=this.spiegel ? s.partner : s.b;
+      // Den Längsdrall aus 49_05 ab dem ersten Bild des Abdrucks
+      // übernehmen. Kimodowechsel verteilt ihn über die verfügbare Zeit.
+      const arm=aktiv && !fall && this.schnitt===this.bank.lauf && knochen.name.startsWith('upperarm');
+      knochen.quaternion.slerp(q,this.gewicht);
+      if (arm && this.gewicht<1) {
+        dreh.copy(knochen.quaternion).invert().multiply(q);
+        knochen.quaternion.multiply(dreh.setFromAxisAngle(hoch,2*Math.atan2(dreh.y,dreh.w)));
+      }
     }
     // Erst am Boden kann die Figur um die Hochachse umlenken.
     const diff = this.richtung-gier;
