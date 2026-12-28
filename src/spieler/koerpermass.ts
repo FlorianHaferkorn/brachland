@@ -160,6 +160,10 @@ const GEHT = ['Walk', 'Koerper_Gang'], GEHKNIE = 9;
  */
 export const RUHEHAND = { index: { beuge: [17, 25, 11], quer: 2 }, middle: { beuge: [23, 32, 15], quer: 0 }, ring: { beuge: [27, 38, 17], quer: -2 }, pinky: { beuge: [31, 37, 16], quer: -5 } } as const;
 const LAUFFAUST = 1.6;
+// D1690 · Idle_Ruhig, linke Hand auf dem rechten Oberarm. Setzungen
+// aus der Kontaktprobe am angezogenen Förster. Die Wölbung des Ärmels
+// verlangt je Finger einen anderen Anteil der Ruhebeugung.
+const AUFLAGE: Record<keyof typeof RUHEHAND, number> = { index: 1.47, middle: .902, ring: .722, pinky: .90 };
 
 type Haltung = { q: Map<string, THREE.Quaternion>; becken: THREE.Vector3 };
 const grad = Math.PI / 180, um = (a: THREE.Vector3, g: number) => new THREE.Quaternion().setFromAxisAngle(a, g * grad);
@@ -176,7 +180,7 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
   /** Finger der linken Hand gespiegelt auf die rechte: Die Drehung gegen die Ruhelage wird an der Körpermitte gespiegelt. */
   const spiegleFinger = (h: Haltung) => { for (const n of finger) { const r = n.replace(/_l$/, '_r'); if (!b.has(r)) continue; const pl = b.get(b.get(n)!.eltern!)!.dreh, pr = b.get(b.get(r)!.eltern!)!.dreh, d = pl.clone().multiply(h.q.get(n)!).multiply(ruhe.get(n)!.clone().invert()).multiply(pl.clone().invert()); d.set(d.x, -d.y, -d.z, d.w); h.q.set(r, pr.clone().invert().multiply(d).multiply(pr).multiply(ruhe.get(r)!)); } };
   /** Fingerstellung der ruhenden Hand je Seite, `mal` = wie weit geschlossen. Beide Hände unterscheiden sich leicht. */
-  const ruhehand = (s: 'l' | 'r', mal: number, anliegend = false): Map<string, THREE.Quaternion> => {
+  const ruhehand = (s: 'l' | 'r', mal: number | 'auflage', anliegend = false): Map<string, THREE.Quaternion> => {
     const aus = new Map<string, THREE.Quaternion>(), o = (n: string) => b.get(n + '_' + s)?.ort; if (!o('middle_01') || !o('index_01') || !o('pinky_01') || !o('thumb_02')) return aus;
     const f = o('middle_01')!.clone().sub(o('hand')!).normalize(), quer = o('index_01')!.clone().sub(o('pinky_01')!); quer.addScaledVector(f, -quer.dot(f)).normalize();
     const hohl = f.clone().cross(quer); hohl.multiplyScalar(Math.sign(o('thumb_02')!.clone().sub(o('index_01')!).dot(hohl)) || 1);
@@ -193,12 +197,14 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
     for (const [name, { beuge, quer: neig }] of Object.entries(RUHEHAND)) {
       const winkel = neig * grad * (angelegt ? 0 : anliegend ? .2 : 1);
       const gerade = f.clone().multiplyScalar(Math.cos(winkel)).addScaledVector(quer, Math.sin(winkel));
+      const anteil = mal === 'auflage' ? AUFLAGE[name as keyof typeof RUHEHAND] : mal;
       let g = 0;
-      stelle(name, beuge.map(w => { g += w * mal * (s === 'r' ? 1.1 : 1); return gerade.clone().multiplyScalar(Math.cos(g * grad)).addScaledVector(hohl, Math.sin(g * grad)); }));
+      stelle(name, beuge.map(w => { g += w * anteil * (s === 'r' ? 1.1 : 1); return gerade.clone().multiplyScalar(Math.cos(g * grad)).addScaledVector(hohl, Math.sin(g * grad)); }));
     }
     const daumen = (v: number, q: number, h: number) => f.clone().multiplyScalar(v).addScaledVector(quer, q).addScaledVector(hohl, h);
     // Folgeprobe: weniger Abspreizung am Sattelgelenk, Kuppe leicht zur Hohlhand.
-    stelle('thumb', angelegt ? [daumen(.97, .23, .065), daumen(.99, .02, .075), daumen(.96, -.16, .16)]
+    stelle('thumb', mal === 'auflage' ? [daumen(.94, .18, .12), daumen(.99, -.095, .495), daumen(.96, -.15, .57)]
+      : angelegt ? [daumen(.97, .23, .065), daumen(.99, .02, .075), daumen(.96, -.16, .16)]
       : anliegend ? [daumen(.94, .36, .12), daumen(.99, .06, .12), daumen(.96, -.15, .16)]
       : [daumen(.72, .5, .48), daumen(.86, .2, .46), daumen(.88, -.05, .47)]);
     return aus;
@@ -261,16 +267,18 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
       setzeWelt(h, o, oq);
       setzeWelt(h, u, uq);
       // Die Knöchel bestimmen die Handebene. Die linke Hand liegt
-      // flach auf, die rechte schließt sich unter dem Gegenarm.
+      // am Ärmel an, die rechte schließt sich unter dem Gegenarm.
+      // Setzung der linken Handachsen nach Kuppenkontakt, ohne den
+      // Ort des Handgelenks oder den Unterarm zu verändern.
       const achsen = (f: THREE.Vector3, quer: THREE.Vector3) => {
         const z = f.normalize().clone().cross(quer).normalize();
         return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, z.clone().cross(f), z));
       };
       const basis = achsen(richtung(hand, 'middle_01_' + s), richtung('pinky_01_' + s, 'index_01_' + s));
-      const griff = links ? achsen(new THREE.Vector3(-1, .478, -.23), new THREE.Vector3(0, .35, -1))
+      const griff = links ? achsen(new THREE.Vector3(-1, .457, -.21), new THREE.Vector3(0, .32, -1))
         : achsen(new THREE.Vector3(1, .44, .012), new THREE.Vector3(0, 1, .22));
       setzeWelt(h, hand, brust.clone().multiply(griff).multiply(basis.invert()).multiply(b.get(hand)!.dreh));
-      setzeFinger(h, ruhehand(s, links ? .72 : 1.28, true));
+      setzeFinger(h, ruhehand(s, links ? 'auflage' : 1.28, true));
     }
   }
   /** Hebt das Becken je Bild so weit, wie das kürzere der beiden Beine reicht, glättet das über den Schritt und streckt die Knie; die Füsse bleiben, wo sie sind. */

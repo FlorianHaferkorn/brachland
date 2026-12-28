@@ -52,6 +52,9 @@ assert.equal(maske.minFilter, T.NearestFilter);
 assert.equal(maske.generateMipmaps, false);
 const atlas = programm(mat);
 assert.equal(schneiderBild(mat), null);
+assert.match(atlas.vertexShader, /normalize\(kreuz\), morphTargetInfluences\[24\]/);
+assert.match(atlas.fragmentShader, /vFaden.y - \.0075/, 'Steppnaht auch ohne Scan');
+assert.match(atlas.fragmentShader, /innen \|\| stoff != 0/, 'Keine Fremdklasse am Leinen');
 assert.doesNotMatch(atlas.fragmentShader, /uScan|emissivemap_fragment/);
 assert.match(atlas.fragmentShader, /clamp\(roughnessFactor, \.85, \.95\)/);
 assert.match(atlas.fragmentShader, /stoff == 6 \? 1\. : 0\./);
@@ -186,13 +189,12 @@ for (const [i, [grund, sigma]] of [[176, 14.23], [36, 13], [55, 14.31], [55, 10.
   }
 }
 
-// Die lokalen Scans gehören nicht zum CI-Paket. Wenn vorhanden, die
-// tatsächlich kodierten Bytes einschließlich der Daten im Alphakanal prüfen.
+// Die ausgelieferten Karten samt Rauheit im Alphakanal prüfen.
 let gesamt = 0, zahl = 0;
 for (const [name, url] of Object.entries(SCHNEIDER_SCANS)) {
   assert(url);
-  const pfad = url.slice(1);
-  if (!existsSync(pfad)) continue;
+  const pfad = 'public' + url;
+  assert(existsSync(pfad), pfad);
   const webp = await readFile(pfad);
   const bild = sharp(webp);
   const { width, height, format, channels } = await bild.metadata();

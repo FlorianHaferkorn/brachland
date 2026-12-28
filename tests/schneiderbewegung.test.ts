@@ -266,6 +266,73 @@ function mitFutter(farbe: T.BufferAttribute | T.InterleavedBufferAttribute, i: n
   return v.x < .99 && Math.min(...v.toArray()) > 0 && Math.max(...v.toArray()) < 1;
 }
 
+// R9 am gepackten Netz. Meshopt darf die drei Indizes eines
+// Dreiecks zyklisch verschieben. Die Nahtordnung liefert deshalb UV1.
+function pruefeAusputz(kleid: T.SkinnedMesh, p: Punkte, bahn: (name: string) => number[]) {
+  const uv = kleid.geometry.getAttribute('uv1'), farbe = kleid.geometry.getAttribute('color');
+  const pruefeKennung = (name: string, rot: number) => {
+    const ids = bahn(name);
+    assert(ids.length && ids.every(i => Math.abs(farbe.getX(i) - rot) < .001), name + ' Stoffkennung');
+    return ids;
+  };
+  for (const name of ['hemd-kragen', 'hemd-steg', 'hemd-besatz-uebertritt-und-manschettenkanten']) {
+    pruefeKennung(name, .51);
+  }
+  const saum = pruefeKennung('weste-umschlag', .12);
+  let kreise = 0;
+  assert.equal(saum.length % 12, 0);
+  for (let k = 0; k < saum.length; k += 12) {
+    const ids = [...new Set(saum.slice(k, k + 12))];
+    assert.equal(ids.length, 6);
+    const von = Math.min(...ids.map(i => uv.getX(i)));
+    if (von === 0) kreise++;
+    for (const i of ids.filter(i => uv.getY(i) === 1)) {
+      const quer = ids.filter(j => uv.getX(j) === uv.getX(i)).sort((a,b) => uv.getY(a) - uv.getY(b));
+      assert.equal(quer.length, 3);
+      const breite = p[i].distanceTo(p[quer[0]]), dicke = p[i].distanceTo(p[quer[2]]);
+      assert(breite >= .009 && breite <= .012 && dicke >= .004 && dicke <= .005, 'Lodenkante ' + k);
+    }
+  }
+  assert.equal(kreise, 3, 'Armlöcher und Außenkante');
+  for (const s of ['p', 'm']) {
+    pruefeKennung('hemd-aermel-' + s, .52);
+    // Umkreis der Saumpunkte am Tiefpunkt und zwei Randkanten
+    // beiderseits. Damit misst die Probe den Bogen im Raum.
+    const idx = bahn('weste-vorderteil-' + s), frei = new Set<string>();
+    for (let j = 0; j < idx.length; j += 3) for (let k = 0; k < 3; k++) {
+      const a = idx[j + k], b = idx[j + (k + 1) % 3];
+      if (!frei.delete(b + '/' + a)) frei.add(a + '/' + b);
+    }
+    const vor = new Map<number, number>(), nach = new Map<number, number>();
+    for (const paar of frei) {
+      const [a, b] = paar.split('/').map(Number);
+      vor.set(b, a);
+      nach.set(a, b);
+    }
+    const i = [...vor.keys()].reduce((a,b) => p[a].y < p[b].y ? a : b);
+    const a = p[vor.get(vor.get(i)!)!], b = p[nach.get(nach.get(i)!)!];
+    const radius = a.distanceTo(b) * a.distanceTo(p[i]) * b.distanceTo(p[i]) / (4 * new T.Triangle(a, p[i], b).getArea());
+    console.log('Westenradius', s, mm(radius), 'mm');
+    assert(radius >= .025 && radius <= .030);
+  }
+  for (const name of ['weste-besatz-brustflicken', 'hose-besatz-knieflicken-links', 'hose-besatz-knieflicken-rechts']) {
+    const tuch = pruefeKennung(name, .14), garn = pruefeKennung(name + '-zwirn', .16);
+    const grund = baum(p, bahn(name.split('-')[0] + '-vorderteil-' + (name.endsWith('rechts') ? 'm' : 'p')));
+    // Die Seitenwände laufen bis auf den Träger. Die Decklage
+    // muss über 1 mm stehen und darf nirgends über 2 mm reichen.
+    const d = [...new Set(tuch)].map(i => grund.closestPointToPoint(p[i])!.distance);
+    assert(Math.max(...d) <= .002 && d.filter(x => x >= .001).length > d.length / 2, name + ' Auflage');
+    assert.equal(garn.length % 6, 0);
+    for (let k = 0; k < garn.length; k += 6) {
+      const ids = [...new Set(garn.slice(k, k + 6))];
+      assert.equal(ids.length, 4);
+      const l = Math.max(...ids.flatMap(i => ids.map(j => p[i].distanceTo(p[j]))));
+      assert(l >= .008 && l <= .010, name + ' Stichlänge');
+    }
+    console.log(name, garn.length / 6, 'Stiche, Höhe bis', mm(Math.max(...d)), 'mm');
+  }
+}
+
 function passprobe(kleid: T.SkinnedMesh, stoff: number[], stand: Punkte, lage: Punkte, haut: MeshBVH,
                     name: string, befunde: string[], sichtbar: boolean) {
   const bahnen: Bahnen = kleid.userData.bahnen;
@@ -625,16 +692,33 @@ async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.Skinned
     console.log(seite, 'Ruhefläche mm²', Math.round(basis * 1e6), 'Hautproben', ring.length);
     // Nur an der Standlage auswählen, damit die Hände nach dem
     // Überkreuzen nicht versehentlich dem eigenen Ärmel zugeordnet werden.
-    const hand: number[] = [], unter: number[] = [];
+    const hand: number[] = [], unter: number[] = [], ober: number[] = [];
     for (let i = 0; i < hautindex.length; i += 3) {
       const p = ruhehaut[hautindex[i]];
       if (p.y < 1.05 && (p.x < 0) === (seite === 'l')) hand.push(hautindex[i], hautindex[i + 1], hautindex[i + 2]);
     }
     for (let i = 0; i < mitBund.length; i += 3) {
-      if (stand[mitBund[i]].y < ruhe.ell.y) unter.push(mitBund[i], mitBund[i + 1], mitBund[i + 2]);
+      const abschnitt = stand[mitBund[i]].y < ruhe.ell.y ? unter : ober;
+      abschnitt.push(mitBund[i], mitBund[i + 1], mitBund[i + 2]);
     }
     assert(hand.length && unter.length);
-    return { lage, ring, basis, index, mitBund, seite, hand, unter };
+    return { lage, ring, basis, index, mitBund, seite, hand, unter, ober };
+  });
+  // R9 · Die nächste Stelle einer ganzen Hand konnte schon der
+  // Ringfinger allein liefern. Pro Kuppe nur Haut mit mehr als halbem
+  // Gewicht am Endglied wählen. Bei gebeugtem Arm die Zuordnung halten.
+  const linkeHand = [...new Set(arme[0].hand)];
+  const gelenke = haut.geometry.getAttribute('skinIndex'), gewichte = haut.geometry.getAttribute('skinWeight');
+  const kuppen = ['index', 'middle', 'ring', 'pinky', 'thumb'].map(finger => {
+    const ende = haut.skeleton.bones.findIndex(b => b.name === finger + '_03_l');
+    const punkte = linkeHand.filter(i => {
+      for (let k = 0; k < 4; k++) {
+        if (gelenke.getComponent(i, k) === ende && gewichte.getComponent(i, k) > .5) return true;
+      }
+      return false;
+    });
+    assert(punkte.length, 'Keine Haut am linken Endglied ' + finger);
+    return { finger, punkte };
   });
   const aermel = arme.flatMap(a => a.mitBund);
   // Die beiden Manschettenkanten teilen eine Bahn mit der Brustleiste.
@@ -688,6 +772,9 @@ async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.Skinned
         const netze = arme.map(arm => baum(p, arm.mitBund));
         const [ab, n] = kleid.userData.schneider.weste;
         const bauch = baum(p, stoff.slice(ab, ab + n));
+        const [von, laenge] = kleid.userData.schneider.hemd;
+        const paareBrust = schnitte(baum(p, stoff.slice(von, von + laenge)), bauch);
+        assert.equal(paareBrust, 0, name + ' Hemd durch Weste oder Umschlag');
         const hautpunkte = welt(haut);
         const auflage = arme.map((arm, j) => kontakt(p, arm.mitBund, netze[1 - j]));
         const haende = arme.map((arm, j) => kontakt(hautpunkte, arm.hand, netze[1 - j]));
@@ -702,6 +789,21 @@ async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.Skinned
         const brust = scene.getObjectByName('spine_03')!.matrixWorld.clone().invert();
         const finger = [...new Set(arme[0].hand)].filter(i => hautpunkte[i].clone().applyMatrix4(brust).x < -.18);
         const fingerluft = Math.min(...finger.map(i => netze[1].closestPointToPoint(hautpunkte[i])!.distance));
+        // Setzungen zur Auflage am rechten Oberarm. Bis 0,5 mm Spalt
+        // (Faserflor), 10–40° Beugung im Mittelgelenk der Langfinger.
+        const oberarm = baum(p, arme[1].ober);
+        const luft = kuppen.map(({ finger, punkte }) => {
+          const abstand = Math.min(...punkte.map(i => oberarm.closestPointToPoint(hautpunkte[i])!.distance));
+          assert(abstand <= .0005, name + ' Kuppe ' + finger + ' schwebt ' + mm(abstand) + ' mm');
+          if (finger !== 'thumb') {
+            const [a, b, c] = [1, 2, 3].map(n =>
+              scene.getObjectByName(finger + '_0' + n + '_l')!.getWorldPosition(new T.Vector3()));
+            const grad = T.MathUtils.radToDeg(b.clone().sub(a).angleTo(c.sub(b)));
+            assert(grad >= 10 && grad <= 40, name + ' Beugung ' + finger + ' ' + grad + '°');
+          }
+          return mm(abstand);
+        });
+        console.log(name, 'Kuppenabstand mm (Zeige bis klein, Daumen)', luft.join('/'));
         const spalt = Math.max(...haende.map(k => k.luft), bund.luft, auflage[0].luft, fingerluft);
         console.log(name, 'Außenradius mm', mm(radius), 'Außenluft mm', figur.length ? mm(aussen) : '–',
           'Kontaktspalt mm', mm(spalt), 'Eindringtiefe mm', mm(tiefe), 'rechte Hand frei %', (100 * anteil).toFixed(1));
@@ -852,6 +954,7 @@ async function pruefe(kunst: boolean) {
       if (name === 'Stand') {
         const bahnen: Bahnen = kleid.userData.bahnen;
         const bahn = (n: string) => stoff.slice(bahnen[n][0], bahnen[n][0] + bahnen[n][1]);
+        pruefeAusputz(kleid, stand, bahn);
         if (!umschlag(stand, bahn('hemd-kragen'), ort('neck_01'))) befunde.push('Umlaufsinn am Kragenumschlag');
         const mantel = baum(stand, stoff);
         const auflage = baum(stand, [...bahn('hemd-vorderteil-p'), ...bahn('hemd-vorderteil-m'),

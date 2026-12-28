@@ -15,6 +15,7 @@ import sharp from 'sharp';
 import * as T from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { BAUTEN, baueHaltung, leseBindung, menschlicheMasse } from '../../src/spieler/koerpermass.ts';
+import { ausputz } from './ausputz.mjs';
 import { zugausgleich } from './zugausgleich.mjs';
 import { drehtMit } from '../../src/spieler/unterarm.ts';
 
@@ -1304,16 +1305,22 @@ export async function einkleiden(teile, bilder, quelle = hautquelle) {
         'WebP-Qualität', guete, 'Byte nah/fern', fein.length, weit.length);
       if (!bahnen['hemd-passe']) return { fein, weit };
       const { backeArmzug } = await import('./armzug.mjs');
-      return { fein: await backeArmzug(fein), weit };
+      return { fein: await ausputz(await backeArmzug(fein), { rueckbindung, skelett }), weit };
     }
   }
   throw new Error('5 MB überschritten, keine Ausgabe');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const ordner = process.argv[2] ?? join(ORT, 'tragbar-r6');
-  const teile = schnitt(await io.read(join(ordner, 'tragbar.glb')));
-  const { fein, weit } = await einkleiden(teile, await karten(ordner));
-  await writeFile(join(process.argv[3] ?? ORT, 'm-foerster-schneider-fern.glb'), weit);
-  await writeFile(join(process.argv[3] ?? ORT, 'm-foerster-schneider.glb'), fein);
+  if (process.argv[2] === '--ausputz') {
+    const [, , , quelle, ziel] = process.argv;
+    assert(ziel && resolve(quelle) !== resolve(ziel), 'R8 und eigene Ausgabedatei angeben');
+    await writeFile(ziel, await ausputz(await readFile(quelle), { rueckbindung, skelett }));
+  } else {
+    const ordner = process.argv[2] ?? join(ORT, 'tragbar-r6');
+    const teile = schnitt(await io.read(join(ordner, 'tragbar.glb')));
+    const { fein, weit } = await einkleiden(teile, await karten(ordner));
+    await writeFile(join(process.argv[3] ?? ORT, 'm-foerster-schneider-fern.glb'), weit);
+    await writeFile(join(process.argv[3] ?? ORT, 'm-foerster-schneider.glb'), fein);
+  }
 }

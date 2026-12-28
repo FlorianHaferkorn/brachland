@@ -188,7 +188,7 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
   const himmel = 1 + STOFFLICHT.himmel *
     (1 - THREE.MathUtils.smoothstep(LODEN_Y * loden, STOFFLICHT.dunkel, STOFFLICHT.hell));
   let karten: Karten | null = null;
-  mat.customProgramCacheKey = () => karten ? 'schneider-v6-scan' : 'schneider-v6';
+  mat.customProgramCacheKey = () => karten ? 'schneider-v9-scan' : 'schneider-v9';
   mat.onBeforeCompile = sh => {
     sh.uniforms.uLeinen = { value: new THREE.Vector3(...LEINEN_ABGLEICH) };
     sh.uniforms.uLoden = { value: new THREE.Vector2(loden, himmel) };
@@ -201,7 +201,22 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
       sh.uniforms.uJeMeterY = { value: karten.jeMeterY };
       sh.uniforms.uLichtmass = { value: karten.lichtmass };
       sh.uniforms.uFaserausgleich = { value: new THREE.Vector4(...FASERAUSGLEICH) };
-      sh.vertexShader = sh.vertexShader
+    }
+    // Ausputz R9. Die gebogene Ärmelfläche hat eine eigene Normale
+    // im Binderaum. Der letzte, bereits vorhandene Formanteil gehört
+    // der Kreuzhaltung. Keine weitere Textur oder Uniform je Bild.
+    sh.vertexShader = sh.vertexShader
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+          #if defined(USE_COLOR) && defined(USE_MORPHTARGETS)
+          #if MORPHTARGETS_COUNT == 25
+            if (abs(color.r - .52) < .001) {
+              vec2 xy = (color.gb - .5) / .499;
+              vec3 kreuz = vec3(xy, 1. - abs(xy.x) - abs(xy.y));
+              kreuz.xy -= sign(xy) * max(0., -kreuz.z);
+              objectNormal = mix(objectNormal, normalize(kreuz), morphTargetInfluences[24]);
+            }
+          #endif
+          #endif`)
         .replace('#include <common>', `#include <common>
           varying vec2 vFaden;
           #ifndef USE_UV1
@@ -209,17 +224,20 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
           #endif`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vFaden = vec2(uv1.x, 1. - uv1.y);`);
-    }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform vec3 uLeinen;
         uniform vec2 uLoden;
         uniform vec3 uLodenMitte, uLodenTon, uKoeper;
-        ${karten ? 'varying vec2 vFaden; uniform sampler2DArray uScan; uniform vec4 uJeMeterX, uJeMeterY, uLichtmass, uFaserausgleich;' : ''}`)
+        varying vec2 vFaden;
+        ${karten ? 'uniform sampler2DArray uScan; uniform vec4 uJeMeterX, uJeMeterY, uLichtmass, uFaserausgleich;' : ''}`)
       .replace('#include <emissivemap_fragment>', '')
       .replace('#include <color_fragment>', `
         int stoff = int(floor(texture2D(emissiveMap, vEmissiveMapUv).r * (255. / 40.) + .5));
         bool innen = false;
+        bool kante = false;
+        float stepp = 0., relief = 1.;
+        vec2 pixel = fwidth(vFaden);
         // COLOR_0 ist der Stoff der Innenseite. Die konstant weißen Ecken
         // des Besatzes behalten auf beiden Seiten ihren eigenen Werkstoff.
         #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
@@ -232,6 +250,67 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
             diffuseColor.rgb = vColor.rgb;
             // Linearer Rotanteil der drei GLB-Farben: .506, .016, .055.
             stoff = vColor.r > .25 ? 0 : (vColor.r < .03 ? 1 : 2);
+          }
+          // Die schmalen Atlasinseln treffen an einzelnen Ecken
+          // Nachbarstoffe. Die Bahn bestimmt hier die Materialklasse.
+          vec3 leinen = vec3(.50591,.43287,.34157);
+          bool aermel = abs(vColor.r - .52) < .001;
+          bool kragen = abs(vColor.r - .51) < .001;
+          if (aermel || kragen || abs(vColor.r - .50591) < .001) {
+            if (innen || stoff != 0) {
+              diffuseColor.rgb = leinen;
+              innen = true;
+            }
+            stoff = 0;
+            if (kragen) {
+              diffuseColor.rgb = clamp(diffuseColor.rgb, .76 * leinen, 1.28 * leinen);
+              relief = .32;
+            }
+            if (aermel) relief = .68;
+          }
+          if (abs(vColor.r - .01641) < .001 && stoff != 1) {
+            stoff = 1;
+            innen = true;
+            diffuseColor.rgb = uLodenMitte;
+          }
+          kante = abs(vColor.r - .12) < .001;
+          if (kante) {
+            innen = true;
+            stoff = 1;
+            diffuseColor.rgb = uLodenMitte;
+            // Absteppung 7,5 mm vom Bruch, 4,8 mm Stichweite.
+            // Über die Pixelbreite mitteln, damit der Faden in
+            // größerer Entfernung in die Naht übergeht.
+            float quer = abs(vFaden.y - .0075);
+            float lauf = abs(fract(vFaden.x / .0048) - .5);
+            float breite = max(.0001, .5 * pixel.y);
+            float linie = 1. - smoothstep(.00046 - breite, .00046 + breite, quer);
+            stepp = linie * min(1., .00065 / breite)
+              * mix(1. - smoothstep(.27, .38, lauf), .65, smoothstep(.001, .004, pixel.x));
+          }
+          if (abs(vColor.r - .14) < .001) {
+            innen = true;
+            stoff = 3;
+            vec2 uv = abs(vFaden);
+            vec2 rand = min(uv, vColor.gb - uv);
+            float ab = min(rand.x, rand.y);
+            float laenge = rand.x < rand.y ? uv.y : uv.x;
+            float faser = .5 + .32 * sin(laenge * 4800.) + .18 * sin(laenge * 7900.);
+            // Auslaufende Kett- und Schussfäden auf dem letzten
+            // Millimeter der Stopftuchkante. Farbe der Vorlage erhalten.
+            float nah = 1. - smoothstep(.0004, .0018, max(pixel.x, pixel.y));
+            float frei = 1. - smoothstep(.0003, .0017, ab);
+            float deckung = smoothstep(-.0001, .00035, ab - .00125 * mix(.5, faser, nah));
+            vec3 tuch = vec3(.10609,.07283,.04702);
+            vec3 grund = vColor.g < .040 && vColor.b > .04
+              ? uLodenMitte * uLodenTon * uLoden.x : vec3(.05525,.03968,.02763) * uKoeper;
+            vec3 decklage = gl_FrontFacing ? clamp(diffuseColor.rgb, .60*tuch, 1.5*tuch) : tuch;
+            diffuseColor.rgb = mix(grund, decklage * (1. + frei * nah * (faser * 1.45 - .72)), deckung);
+          }
+          if (abs(vColor.r - .16) < .001) {
+            innen = true;
+            stoff = 5;
+            diffuseColor.rgb = vec3(.48,.345,.216) * (1. - .32 * smoothstep(.00025,.001,abs(vFaden.y)));
           }
         #endif
         if (stoff == 0) diffuseColor.rgb *= uLeinen;
@@ -246,7 +325,14 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
           normal = nonPerturbedNormal;
           roughnessFactor = stoff == 0 ? .90 : (stoff == 1 ? .93 : .91);
         }
+        normal = normalize(mix(nonPerturbedNormal, normal, relief));
         ${karten ? SCAN : ''}
+        if (kante) {
+          float schatten = smoothstep(.008,.0105,vFaden.y);
+          float wulst = 1. - smoothstep(.001,.006,abs(vFaden.y-.003));
+          diffuseColor.rgb *= .82 + .40 * wulst - .31 * schatten;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.108,.094,.064), .78 * stepp);
+        }
         if (stoff == 0) roughnessFactor = clamp(roughnessFactor, .85, .95);
         metalnessFactor = stoff == 6 ? 1. : 0.;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
