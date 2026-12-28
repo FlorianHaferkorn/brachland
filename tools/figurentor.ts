@@ -27,8 +27,12 @@ export const HELD_STRAEHNEN: ReadonlyMap<string, { figur: string; kb: number; na
   // D1354: Die Leitung nennt für die Schmiedin die Grenzen der Magd (26.12.2026).
   ['w-schmiedin-straehnen.bin', { figur: 'w-schmiedin-fein.glb', kb: 3700, nah: 350_000, spiel: 155_000 }],
 ]);
+/** D1711: Bewegungsaufnahmen der Bewohner, keine Strähnen. Deckel in KB, gemessen 1.146, technische Entscheidung der Leitung vom 28.12.2026. Lädt nur hinter `?lebendig=1`. */
+export const HELD_AUFNAHMEN: ReadonlyMap<string, number> = new Map([['lebendig.bin', 1250]]);
 /** Verstösse einer Strähnendatei, Grössen in KB. Nicht geführte Dateien fallen durch. */
 export function straehnenVerstoesse(f: string, kb: number, figurKb: number): string[] {
+  const deckel = HELD_AUFNAHMEN.get(f);
+  if (deckel) return kb > deckel ? [`${f}: ${kb.toFixed(0)} KB über Budget ${deckel} KB`] : [];
   const g = HELD_STRAEHNEN.get(f); if (!g) return [`${f}: Strähnen brauchen einen eigenen Eintrag (D1231)`];
   return kb + figurKb > g.kb ? [`${f} mit ${g.figur}: ${(kb + figurKb).toFixed(0)} KB über Budget ${g.kb} KB`] : [];
 }

@@ -326,6 +326,9 @@ owns: *.ts, *.tsx
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |
 | `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader; läuft unter acht Bildpunkten je Faden aus (D1403). |
 | `spieler/schneiderstoff.ts` | D1690 · Förster unter `?schneider=1`, lokale Nah- und Fernfassung über `spieler/held.ts`. Gebackener Atlas, Stoffmaske, optionale Scans im Fadenlauf, Innenstoff und separate Stiefel mit dem bisherigen Lagenstoff. Stand in `?stube=dorf-foerster&schneider=1`. |
+| `spieler/lebendigclips.ts` | D1711 · Lädt die 30-Hz-Daten aus `../public/figuren/held/lebendig.bin`, überträgt die Drehungen auf die Bindung der Bewohner und setzt die Füße. |
+| `spieler/werkstattaufnahme.ts` | D1711 · Bindet Feile, Hammer und Säge an die Griffspur der Schmiedin und prüft den Kontakt am ruhenden Rohling. |
+| `spieler/bewohneraufnahme.ts` | D1711 · Spielt die Aufnahmen in der Stube und im Freien, Blick bei Ansprache. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. D1342: Umgebungslicht der dunklen Stoffe (`STOFFLICHT`) und gewählte Farbe des Oberteils (`faerbeOberteil`). |
@@ -413,6 +416,7 @@ owns: *.ts, *.tsx
 | `world/pegellatte.ts` | D659 · Alter Pegel am Fundort mit Draht und 19 Kerben. |
 | `world/wasserfeld.ts` | `querAn` (D263): nächster Bachabschnitt mit Querrichtung für das Querbett. Wassertiefe an einem Punkt: 1.506 Bachsegmente in 32-m-Eimern **plus 11 Weiher als Polygone**, mit konservativem Rechteckvorfilter (D254). Grundlage von Waten, Schwimmen und dem aus dem Gelände geschnittenen Bett. |
 | `spiel/auftraege.ts` | Auftragsfortschritt, **abgeleitet** aus besiegten/gereinigten Vorkommen und gelesenen Fragmenten. Kein eigener Zähler, deshalb keine zweite Wahrheit. D375: Zielart `reinige` statt `fange`; `Taten.gereinigt` bekommt aus `main.tsx` vorerst `gefangen` |
+| `bewohner/lebendig.ts` | D1711 · `?lebendig=1`, Ruhe und Einzelgesten aus Aufnahmen, Anschlüsse und Zuwenden bei Ansprache. |
 | `bewohner/standhaltung.ts` | D1709 · `?standhaltung=1`, Gewichtsverlagerung, Atmung, Blick und Wischen. |
 | `bewohner/uhr.ts` | D862 · Spieluhr in Tagen, `TAG_SEKUNDEN`. Rein. |
 | `bewohner/bedingungen.ts` | D862 · Bedingungen gegen Welt, Gedächtnis und Augenblick; `zuTagesbeginn`. Rein. |

@@ -1,0 +1,304 @@
+{
+  "herkunft": "D1711, Flo 28.12.2026 mit Nachtrag. Ruhe aus 100STYLE, dann eine einzelne Geste oder Werkstattaufnahme. Zeiten in s, Tempo als Faktor, Radius und Werkstückmaße in m. Überblendung 1,2 s und Anschlussstreuung in Grad sind Setzungen. Blick und Rumpf nach Flo, Zuhörabstand 3,2 m wie D864. Schnitte ab null einschließlich beider Grenzen bei 30 Hz. b/c an _ID bezeichnen weitere ruhige Fenster, g/h das Einnehmen bzw. Lösen einer Haltung, teils überlappend mit dem Stand derselben Aufnahme. 40_10e ist ein kurzes Standfenster nach 3D-Hüftweg und P95 der Weltdrehung von Becken und Kopf, je Standphase niedrigste Summe aus den Randgeschwindigkeiten (Kopf und Becken in rad/s, Hände in m/s jeweils mit Gewicht 1, Setzung). Knöchel innerhalb 45 mm vom Anfang als Ausschluss von Schritten (Setzung). 40_10b/c/d bleiben nur für Kontaktprüfungen. Kein durchgehend passender 40_11-Schnitt. Werktakt (jede dritte Geste), Werkzeugzuordnung und werkbankGrad zur Ausrichtung der Handbahn an der Tischkante als Setzungen, Werkstück als rechteckiger Rohling. Licht als Setzung für Innenbelichtung in cd, rad und Anteil der direkten Beleuchtungsstärke in lx, Zielpunkt (0, 1,36, 0,17) m zwischen Wange und Händen. Vorlagen und Lizenzen in assets/HERKUNFT.md. Der Stil „Old“ (100STYLE) entfällt für alle: gespielte Karikatur mit tief gebeugtem Rumpf, im Film wie außer Atem (Leitung, 28.12.2026). ArmsFolded_IDc und ArmsBySide_IDc überlappen mit _ID und _IDb. Ruhefenster 10 s, überlappend. 40_10a entfällt: Ausschau nach dem Bus, Rumpf 34 Grad geneigt in gut einer Sekunde, seither Grenze 12 Grad (Flo: „noch zu schnell“).",
+  "licht": {
+    "fensterCd": 62,
+    "halbwinkelRad": 0.62,
+    "rueckwurf": 0.35
+  },
+  "platzradius": 0.35,
+  "schrittMin": 0.9,
+  "zuhoeren": 3.2,
+  "werkzeug": {
+    "62_03": "feile",
+    "62_05": "schraubendreher",
+    "62_07": "hammer",
+    "62_11": "saege"
+  },
+  "mindestens": 5,
+  "sperrzeit": 90,
+  "werktakt": 3,
+  "naht": 1.2,
+  "blickdauer": 0.6,
+  "spielraumGrad": 12,
+  "warten": [
+    "40_10e",
+    "ArmsBySide_IDg",
+    "ArmsBySide_IDh",
+    "ArmsFolded_IDg",
+    "ArmsFolded_IDh",
+    "ArmsBehindBack_IDg",
+    "ArmsBehindBack_IDh"
+  ],
+  "bewohner": {
+    "dorf-foerster": {
+      "tempo": 0.82,
+      "frei": [
+        "ArmsFolded_ID",
+        "ArmsFolded_IDb",
+        "HandsInPockets_ID",
+        "HandsInPockets_IDb",
+        "ArmsBehindBack_ID",
+        "ArmsBehindBack_IDb",
+        "ArmsBehindBack_IDc",
+        "ArmsBySide_ID",
+        "ArmsBySide_IDb",
+        "HandsInPockets_IDg"
+      ],
+      "tisch": []
+    },
+    "dorf-schmied": {
+      "tempo": 0.9,
+      "frei": [
+        "ArmsBySide_ID",
+        "ArmsBySide_IDb",
+        "ArmsBySide_IDc",
+        "ArmsBehindBack_ID",
+        "ArmsBehindBack_IDb",
+        "ArmsBehindBack_IDc",
+        "ArmsFolded_ID",
+        "ArmsFolded_IDb",
+        "ArmsFolded_IDc"
+      ],
+      "tisch": [
+        "62_03",
+        "62_05",
+        "62_07",
+        "62_11"
+      ]
+    },
+    "dorf-wirt": {
+      "tempo": 0.85,
+      "frei": [
+        "ArmsFolded_ID",
+        "ArmsFolded_IDb",
+        "ArmsBySide_ID",
+        "ArmsBySide_IDb",
+        "ArmsBehindBack_ID",
+        "ArmsBehindBack_IDb",
+        "ArmsBehindBack_IDc"
+      ],
+      "tisch": [
+        "22_18"
+      ]
+    },
+    "dorf-alte": {
+      "tempo": 0.75,
+      "frei": [
+        "ArmsBehindBack_ID",
+        "ArmsBehindBack_IDb",
+        "ArmsBehindBack_IDc",
+        "ArmsBySide_ID",
+        "ArmsBySide_IDb",
+        "ArmsFolded_ID",
+        "ArmsFolded_IDb"
+      ],
+      "tisch": []
+    },
+    "dorf-magd": {
+      "tempo": 0.9,
+      "frei": [
+        "ArmsBehindBack_ID",
+        "ArmsBehindBack_IDb",
+        "ArmsBehindBack_IDc",
+        "ArmsBySide_ID",
+        "ArmsBySide_IDb",
+        "ArmsFolded_ID",
+        "ArmsFolded_IDb"
+      ],
+      "tisch": []
+    },
+    "dorf-bursche": {
+      "tempo": 0.95,
+      "frei": [
+        "HandsInPockets_ID",
+        "HandsInPockets_IDb",
+        "ArmsBehindBack_ID",
+        "ArmsBehindBack_IDb",
+        "ArmsBehindBack_IDc",
+        "ArmsBySide_ID",
+        "ArmsBySide_IDb",
+        "ArmsFolded_ID",
+        "ArmsFolded_IDb",
+        "HandsInPockets_IDg"
+      ],
+      "tisch": []
+    }
+  },
+  "werkbankGrad": {
+    "62_03": 20,
+    "62_05": 5,
+    "62_07": 10,
+    "62_11": 25
+  },
+  "schnitte": {
+    "ArmsBySide_ID": [
+      [
+        205,
+        505
+      ]
+    ],
+    "ArmsBySide_IDb": [
+      [
+        300,
+        600
+      ]
+    ],
+    "ArmsBySide_IDc": [
+      [
+        385,
+        685
+      ]
+    ],
+    "ArmsFolded_ID": [
+      [
+        205,
+        505
+      ]
+    ],
+    "ArmsFolded_IDb": [
+      [
+        320,
+        620
+      ]
+    ],
+    "ArmsFolded_IDc": [
+      [
+        435,
+        735
+      ]
+    ],
+    "HandsInPockets_ID": [
+      [
+        333,
+        633
+      ]
+    ],
+    "HandsInPockets_IDb": [
+      [
+        536,
+        836
+      ]
+    ],
+    "ArmsBehindBack_ID": [
+      [
+        189,
+        489
+      ]
+    ],
+    "ArmsBehindBack_IDb": [
+      [
+        355,
+        655
+      ]
+    ],
+    "ArmsBehindBack_IDc": [
+      [
+        521,
+        821
+      ]
+    ],
+    "62_03": [
+      [
+        100,
+        302
+      ]
+    ],
+    "62_05": [
+      [
+        56,
+        236
+      ]
+    ],
+    "62_07": [
+      [
+        52,
+        200
+      ]
+    ],
+    "62_11": [
+      [
+        374,
+        615
+      ]
+    ],
+    "22_18": [
+      [
+        39,
+        110
+      ]
+    ],
+    "ArmsBySide_IDg": [
+      [
+        187,
+        319
+      ]
+    ],
+    "ArmsBySide_IDh": [
+      [
+        566,
+        698
+      ]
+    ],
+    "ArmsFolded_IDg": [
+      [
+        180,
+        312
+      ]
+    ],
+    "ArmsFolded_IDh": [
+      [
+        626,
+        758
+      ]
+    ],
+    "ArmsBehindBack_IDg": [
+      [
+        185,
+        317
+      ]
+    ],
+    "ArmsBehindBack_IDh": [
+      [
+        705,
+        837
+      ]
+    ],
+    "HandsInPockets_IDg": [
+      [
+        219,
+        351
+      ]
+    ],
+    "40_10b": [
+      [
+        500,
+        765
+      ]
+    ],
+    "40_10c": [
+      [
+        1084,
+        1330
+      ]
+    ],
+    "40_10d": [
+      [
+        215,
+        498
+      ]
+    ],
+    "40_10e": [
+      [
+        1422,
+        1485
+      ]
+    ]
+  },
+  "rumpfdauer": 1,
+  "ruheMin": 5,
+  "werkstueck": {
+    "breite": 0.21,
+    "tiefe": 0.14,
+    "hoehe": 0.025
+  }
+}

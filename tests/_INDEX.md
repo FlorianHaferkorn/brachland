@@ -17,6 +17,9 @@ owns: *.test.ts
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| D1711 · Werkzeuggriff, Werkstückkontakt, Ablage und Freigabe der Modelle. | `werkstattaufnahme.test.ts` |
+| D1711 · Clipbindung aller sechs Gestalten, Werkbank, Finger, Mixerübergabe und Gespräch. | `lebendigclips.test.ts` |
+| D1711 · Auswahl nach Kleidung und Ort, 90 s Ruheanteil, Pausen, Einzel- und Paarsperre sowie Zuwenden. | `lebendig.test.ts` |
 | D1709/D1710 · 48 Phasen am gepackten Schneider-Förster und der Schmiedin. Dreiecksabstände einschließlich verdeckter Hemdflächen, Auflage der Feile und Handfreiheit. | `standstoff.test.ts` |
 | D1709 · Standclips, Sohlentreue, Schwerpunkt, Stützlast, Hand- und Stoffkontakte, Gelenkgrenzen, Armumfänge, Ellbogenvolumen und unveränderte Punktpuffer an sechs Bewohnern. Mit `--tempo` zusätzlich CPU-Grenze von 0,1 ms je Figur. | `standhaltung.test.ts` |
 | D1710 · Kragenmaße, Naht, Öffnung, Spitzenauflage, Knöpfe und Durchblick am V des gepackten Schneider-Modells | `kragen.test.mjs` |

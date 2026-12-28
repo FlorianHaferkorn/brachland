@@ -11,6 +11,9 @@
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
 import { hatStubenbild, OBERFLAECHE } from './oberflaeche.js';
+import { LEBENDIG_AN, auswahl } from '../bewohner/lebendig.js';
+import type { Werkstatt } from '../spieler/werkstattaufnahme.js';
+import type { Bewohneraufnahme } from '../spieler/bewohneraufnahme.js';
 import { standClips } from '../spieler/standclips.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
@@ -58,8 +61,8 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
   /** Wer hier wohnt; `null` bei einer Zuflucht — die ist leer. */
   bewohner: Bewohnerbild | null;
 }) {
-  const stuetzt = bewohner?.standhaltung === 'tresen' || (id === 'dorf-schmied' && !!bewohner?.standhaltung);
-  const bau = useMemo(() => baueStube(art, id, spindOffen, stuetzt), [art, id, spindOffen, stuetzt]);
+  const stuetzt = (LEBENDIG_AN && !!bewohner && (id === 'dorf-wirt' || id === 'dorf-schmied')) || bewohner?.standhaltung === 'tresen' || (id === 'dorf-schmied' && !!bewohner?.standhaltung);
+  const bau = useMemo(() => baueStube(art, id, spindOffen, stuetzt, !LEBENDIG_AN), [art, id, spindOffen, stuetzt]);
   useEffect(() => () => bau.geometrie.dispose(), [bau]);
   const material = useMemo(() => new THREE.MeshStandardMaterial({
     vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0,
@@ -146,7 +149,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung }: B
   const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
   useEffect(() => {
     if (wahl) legeGestaltAn(scene, wahl);
-    if ((GELENKE_AN || standhaltung) && wahl) bereiteGelenke(scene, standhaltung);
+    if ((GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) && wahl) bereiteGelenke(scene, standhaltung);
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
@@ -173,10 +176,27 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung }: B
     };
   }, [scene, wahl, ortId, standhaltung]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
+  const aufnahme = useRef<Bewohneraufnahme>(null);
   useEffect(() => {
     const bank = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
     const auflage = ortId === 'dorf-schmied' ? WERKBANK.hoehe
       : hatStubenbild(ortId) ? TRESEN.hoehe : WANDTRESEN.sockel + WANDTRESEN.platte;
+    let aktiv = true;
+    let werk: Werkstatt | undefined;
+    if (LEBENDIG_AN && wahl && auswahl(ortId, true).length) {
+      void import('../spieler/bewohneraufnahme.js').then(async m => {
+        const daten = await m.ladeAufnahmen();
+        const tisch = ortId === 'dorf-wirt' || ortId === 'dorf-schmied' ? auflage : undefined;
+        if (!aktiv) return;
+        werk = ortId === 'dorf-schmied' ? await m.ladeWerkstatt() : undefined;
+        if (!aktiv) { werk?.entsorge(); return; }
+        try {
+          aufnahme.current = m.baueAufnahme(daten, scene, bank, ortId, true, tisch, werk);
+        } finally {
+          if (!aufnahme.current) { werk?.entsorge(); werk = undefined; }
+        }
+      }).catch(e => console.warn('Bewohner bleibt bei der Clipbank', e));
+    }
     const clips = standhaltung && wahl ? standClips(bank, scene, wahl.koerper, standhaltung, auflage) : bank;
     // D1575: Nur im direkten Aufruf der Probe beide Hände wie im Fotolauf
     // neben der Hose zeigen. Idle_Ruhig verschränkt die Arme vor der Weste.
@@ -185,11 +205,21 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung }: B
     const stand = probe ? 'Idle' : wahl ? 'Idle_Ruhig' : 'Idle_Neutral';
     const c = clips.find(a => a.name === stand) ?? clips.find(a => a.name === 'Idle') ?? clips[0];
     if (c) mixer.clipAction(c).play();
-    return () => { mixer.stopAllAction(); if (hatStubenbild(ortId)) mixer.uncacheRoot(scene); };
+    return () => {
+      aktiv = false;
+      aufnahme.current?.loese();
+      aufnahme.current = null;
+      werk?.entsorge();
+      mixer.stopAllAction();
+      if (hatStubenbild(ortId)) mixer.uncacheRoot(scene);
+    };
   }, [mixer, scene, g1.animations, g2.animations, wahl, ortId, standhaltung]);
   useFrame((_, dt) => {
-    mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
-    if (GELENKE_AN || standhaltung) stelleGelenke(scene, _.camera.position);
+    if (LEBENDIG_AN) aufnahme.current?.loese();
+    mixer.update(dt);
+    if (LEBENDIG_AN) aufnahme.current?.schritt(dt, true, _.camera.position);
+    schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
+    if (GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) stelleGelenke(scene, _.camera.position);
   });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
@@ -199,7 +229,7 @@ export function Stube({ ort, standhaltung, tageszeit, spindOffen, kalendertag = 
   ort: Ort; standhaltung?: Standhaltung; tageszeit: number; spindOffen?: boolean; kalendertag?: number; geheilt?: boolean;
 }) {
   const bewohner = useMemo<Bewohnerbild | null>(() => (ort.art === 'bewohner' && ort.figur
-    ? { standhaltung, ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort, standhaltung]);
+    ? { standhaltung: LEBENDIG_AN ? undefined : standhaltung, ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort, standhaltung]);
   if (!ort.innen) return null;
   if (hatStubenbild(ort.id)) return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c' }}>

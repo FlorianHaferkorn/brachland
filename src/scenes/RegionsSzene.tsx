@@ -3,6 +3,8 @@ import { windtempo } from '../engine/windphysik.js';
 import { WINDZEIT } from '../world/windfeld.js';
 import { bodenFolgt, driftSchritt, eimerlast, fallSchritt, gleitbahn, hangtempo, lenkeMitLast } from '../spieler/wegphysik.js';
 import { Marionette } from './Marionette.js';
+import { LEBENDIG_AN, auswahl, hoertZu } from '../bewohner/lebendig.js';
+import type { Bewohneraufnahme } from '../spieler/bewohneraufnahme.js';
 import { STAND_AN } from '../bewohner/standhaltung.js';
 import { standClips } from '../spieler/standclips.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
@@ -255,7 +257,7 @@ import type { Eimeranschluss } from '../spieler/benutzeEimer.js';
 import { Flussvater, type Wehrlage } from './Flussvater.js';
 import { TIEFGANG, WELSGROESSE, wehrhoehe, wehrlager } from '../world/wehrlager.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
-import { bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
+import { WALK_MS, bewohnerClips, TATCLIPS, TRAGEND } from '../spieler/bewohnerclips.js';
 import { useNahfigur } from './nahfigur.js';
 import { STEIGUNG_MAX, TAST_WEITE, wandVoraus } from '../spieler/klettern.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
@@ -3256,7 +3258,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
   const g1 = useGLTF(hg ? bewohnerPfad(hg) : `/figuren/${figur}.glb`);
   const g2 = useGLTF(hg ? HELD_CLIPS : `/figuren/${figur}.glb`);
   const scene = useMemo(() => (hg ? bereiteSkelett(klonSkelett(g1.scene), hg.koerper) : g1.scene), [g1.scene, !!hg]);
-  const standhaltung = STAND_AN && hg ? BEWOHNER.get(ortId)?.standhaltung : undefined;
+  const bewegt = LEBENDIG_AN && !!hg && auswahl(ortId, false).length > 0;
+  const standhaltung = !bewegt && STAND_AN && hg ? BEWOHNER.get(ortId)?.standhaltung : undefined;
   const animations = useMemo(() => {
     if (!hg) return g1.animations;
     const bank = bewohnerClips(haltungFuer(g2.animations, scene, hg.koerper), g1.animations);
@@ -3282,7 +3285,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     if (hg) {
       legeGestaltAn(scene, hg);
       stoff.current = baueKleiderfall(scene);
-      if (GELENKE_AN || standhaltung) bereiteGelenke(scene, standhaltung);
+      if (GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) bereiteGelenke(scene, standhaltung);
       if (ortId === 'dorf-wirt') schuerze.current = baueWirtSchuerze(scene);
       const loeseGrenze = TEILSICHT_AN || (WEHRUFER_AN && ORTSPARAMETER.get('wehrfiguren') !== '0')
         ? begrenzeBewohner(scene) : undefined;
@@ -3308,12 +3311,22 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     const idle = mixer.clipAction(finde('Idle')), ruhig = standhaltung ? idle : mixer.clipAction(finde(hg ? 'Idle_Ruhig' : 'Idle_Neutral'));
     const wink = mixer.clipAction(finde(hg ? 'Gruss' : 'Wave')), walk = mixer.clipAction(finde('Walk')), lauf = mixer.clipAction(finde('Run'));
     wink.setLoop(THREE.LoopOnce, 1); wink.clampWhenFinished = false;
-    walk.timeScale = MENSCH_WALK_RATE;
+    walk.timeScale = bewegt ? MENSCH_TEMPO / WALK_MS : MENSCH_WALK_RATE;
     // D921: Schöpfen, Waschen, Kosten und das Tragen, wenn das Modell die Clips mitbringt.
     const eigen = (n: string) => { const c = animations.find(a => a.name === n); return c && mixer.clipAction(c); };
     const taten = Object.fromEntries(Object.entries(TATCLIPS).map(([tat, w]) => { const a = eigen(w.clip); a?.setLoop(THREE.LoopRepeat, w.mal); if (a) { a.clampWhenFinished = true; a.timeScale = w.tempo; } return [tat, a]; }));
     return { idle, ruhig, wink, walk, lauf, taten, walkEimer: eigen('Walk' + TRAGEND), idleEimer: eigen('Idle' + TRAGEND), aktiv: idle as THREE.AnimationAction };
   }, [mixer, animations]);
+  const aufnahme = useRef<Bewohneraufnahme>(null);
+  useEffect(() => {
+    if (!bewegt) return;
+    let aktiv = true;
+    void import('../spieler/bewohneraufnahme.js').then(async m => {
+      const daten = await m.ladeAufnahmen();
+      if (aktiv) aufnahme.current = m.baueAufnahme(daten, scene, animations, ortId, false);
+    }).catch(e => console.warn('Bewohner bleibt bei der Clipbank', e));
+    return () => { aktiv = false; aufnahme.current?.loese(); aufnahme.current = null; };
+  }, [bewegt, scene, animations, ortId]);
   // G-137: Idle im Effekt starten, nicht im useMemo — siehe `SpielerFigur`.
   useEffect(() => {
     // D1202: Das erste Bild kann vor diesem Effekt laufen. Sein Clip bliebe sonst mit vollem Gewicht unter allen späteren liegen.
@@ -3355,7 +3368,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     g.position.set(p.x - heim.x, hoeheAn(p.x, p.z) - heim.y, p.z - heim.z);
     g.rotation.y = meter > 0 ? p.drehung : THREE.MathUtils.degToRad(blick);
   }, [LAGE.wartezeit]);
-  const tagesgang = useTagesgang(tag, ortId, scene, gruppe, clips, wechsle, hoeheAn, ziel);
+  const tagesgang = useTagesgang(tag, ortId, scene, gruppe, clips, wechsle, hoeheAn, ziel, bewegt);
   // D217: Füsse auf den Boden auch für Bewohner — nur in der Nähe (Kosten je Figur und Bild).
   const fuss = useRef<FussZustand>(neuerFussZustand());
   const sohle = useMemo(() => hg && baueSohlenkontakt(scene), [scene, !!hg]);
@@ -3371,7 +3384,9 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
     else if (g && p) {
       const wp = g.getWorldPosition(new THREE.Vector3());
       const d = Math.hypot(p.x - wp.x, p.z - wp.z);
-      if (d < WINK_AB && !gewinkt.current) {
+      const zuhoeren = bewegt && (LAGE.gespraech === ortId || hoertZu(d));
+      if (zuhoeren && clips.aktiv === clips.walk) wechsle(clips.idle, .35);
+      if (!bewegt && d < WINK_AB && !gewinkt.current) {
         gewinkt.current = true; w.winkt = true;
         clips.wink.reset().play();
         clips.aktiv.crossFadeTo(clips.wink, 0.2, false);
@@ -3392,7 +3407,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       const regen = WETTER.aktuell?.schutzSuchen;
       const zumHaus = unterwegs || regen;
       const umkehren = (ausflug && zumHaus) || regen;
-      if (ausflug && g.parent) {
+      if (!zuhoeren && ausflug && g.parent) {
         const heim = g.parent.getWorldPosition(new THREE.Vector3());
         const weite = ausflug.meter.at(-1)!;
         const soll = zumHaus ? weite : 0;
@@ -3415,16 +3430,17 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
       // Wegstück: stehen (Pause) → gehen → stehen, das Winken hält an.
       // Vor dem Aufbruch vom kurzen Gang zurück zum Start, sonst springt die Figur quer zum Abendweg.
-      if (umkehren && w.t > 0 && !w.winkt) {
+      if (!zuhoeren && umkehren && w.t > 0 && !w.winkt) {
         w.richtung = -1; w.pause = 0;
         if (clips.aktiv !== clips.walk) wechsle(clips.walk, 0.3);
       }
-      if (!w.winkt && aus.t === 0 && !(umkehren && w.t === 0)) {
+      if (!zuhoeren && !w.winkt && aus.t === 0 && !(umkehren && w.t === 0)) {
         if (w.pause > 0) {
           w.pause -= dt;
           if (w.pause <= 0 && gang > 0) wechsle(clips.walk, 0.3);
           else if (w.pause > 0 && clips.aktiv === clips.walk) wechsle(clips.idle, 0.3);
         } else if (gang > 0) {
+          if (bewegt && clips.aktiv !== clips.walk) wechsle(clips.walk, .35);
           w.t += w.richtung * MENSCH_TEMPO * dt;
           if (w.t >= gang || w.t <= 0) {
             w.t = Math.max(0, Math.min(gang, w.t));
@@ -3436,7 +3452,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
           }
         }
       }
-      if (gang > 0 && aus.t === 0) {
+      if (!zuhoeren && gang > 0 && aus.t === 0) {
         // Lage entlang `blick` (0° = Nord = −Z, positiv nach links), Bodenhöhe aus dem Gelände.
         const b = THREE.MathUtils.degToRad(blick);
         const dx = -Math.sin(b) * w.t, dz = -Math.cos(b) * w.t;
@@ -3456,7 +3472,9 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       if (ruht) { if (melde && !tag) melde(_meldeV.x, _meldeV.z); return; }
     }
     if (fussBeine) loeseFuesse(fussBeine, fuss.current);
+    if (bewegt) aufnahme.current?.loese();
     mixer.update(Math.min(dt, 0.1));
+    if (bewegt && p) aufnahme.current?.schritt(dt, clips.aktiv === clips.idle || clips.aktiv === clips.ruhig, p);
     if (fussBeine && FUESSE_AN && g && p) {
       const wp = g.getWorldPosition(_meldeV);
       const nah = Math.hypot(p.x - wp.x, p.z - wp.z) < BEWOHNER_FUSS_AB;
@@ -3467,7 +3485,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
       }
     }
     if (g) stoff.current?.schritt(dt, g.position, g.rotation.y);
-    if ((GELENKE_AN || standhaltung) && hg) stelleGelenke(scene, kamera.position);
+    if ((GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) && hg) stelleGelenke(scene, kamera.position);
     if (nahfigur && g) nahfigur.schritt(dt, g.getWorldPosition(_meldeV).distanceTo(kamera.position), LAGE.gespraech === ortId, GESPRAECHSNAH_AN && LAGE.gespraech === ortId ? LAGE.satz : null);
     if (schuerze.current && g) {
       // Nahbereich einschließlich Schatten. In der Ferne nur bei Sicht auf den Wirt.

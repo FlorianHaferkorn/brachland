@@ -1,6 +1,8 @@
 /** D1646–D1655. Nur durch das geöffnete Ortsfenster geladen. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { LEBENDIG_AN } from '../bewohner/lebendig.js';
+import PLAN from '../../content/lebendig.json';
 import { STAND_AN } from '../bewohner/standhaltung.js';
 import { WERKBANK } from './stube.js';
 import { LATERNE } from './torfstadel.js';
@@ -32,7 +34,7 @@ export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, for
 type Stellplatz = [name: string, x: number, y: number, z: number, winkel?: number];
 const anDerWerkbank = (id: string) => STAND_AN && id === 'dorf-schmied';
 export function stellplaetze(id: string): Stellplatz[] {
-  const y = WERKBANK.hoehe, frei = anDerWerkbank(id);
+  const y = WERKBANK.hoehe, frei = anDerWerkbank(id) || (LEBENDIG_AN && id === 'dorf-schmied');
   switch (id) {
     case 'torfstadel': return [['leiter', 1.33, 0, -1.26]];
     case 'dorf-wirt': return [['regal', .45, 0, -1.69], ['fass', -.76, 0, -1.46]];
@@ -48,7 +50,14 @@ export function stellplaetze(id: string): Stellplatz[] {
   }
 }
 
-export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: boolean) {
+/** D1711 · Die Aufnahme führt das Werkzeug selbst und kennt seine Ablage. */
+export function festeStellplaetze(id: string, lebendig = LEBENDIG_AN): Stellplatz[] {
+  const plaetze = stellplaetze(id);
+  return lebendig && id === 'dorf-schmied'
+    ? plaetze.filter(([name]) => name !== 'hammer' && name !== 'saege') : plaetze;
+}
+
+export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: boolean, lebendig = LEBENDIG_AN) {
   const stadel = id === 'torfstadel', wirt = id === 'dorf-wirt';
   const b = new Stubenbau(stadel ? 1649 : wirt ? 1647 : 1648);
   rohbau(b, stadel, wirt);
@@ -83,15 +92,25 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
     b.gruppe.add(mond, mond.target, rueckwurf, new THREE.HemisphereLight(0x92b7ef, 0xb47c55, 14));
   } else {
     if (wirt) schenke(b);
-    else schmiede(b, anDerWerkbank(id));
+    else schmiede(b, !lebendig && anDerWerkbank(id));
     const licht = stubenlicht(zeit, tag, geheilt);
     const farbe = licht.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .8);
+    const nahlicht = lebendig && (wirt || id === 'dorf-schmied') ? PLAN.licht : undefined;
     // Setzungen nach D1609 in m, cd und rad. Das Seitenfenster streift die
     // linke Wange und erreicht noch den Unterarm. Die ausgedehnte Scheibe
     // bleibt im Halbschatten teilweise sichtbar, angenähert mit 32 % Restlicht.
-    const fenster = new THREE.SpotLight(farbe, 26 * licht.licht, 0, .41, .61, 2);
-    fenster.position.set(-1.17, 1.89, .84);
-    fenster.target.position.set(0, 1.49, .09);
+    const fenster = new THREE.SpotLight(farbe, (nahlicht?.fensterCd ?? 26) * licht.licht,
+      0, nahlicht?.halbwinkelRad ?? .41, .61, 2);
+    if (nahlicht) {
+      // D1711 · Mitte der vorderen Hälfte des Seitenfensters (Rohbau,
+      // z = 0,18 bis 2 m). Den breiten Kegel zwischen Wange und Arbeitshand
+      // richten. Eine schattenwerfende Ersatzquelle für die ganze Scheibe.
+      fenster.position.set(-1.17, 1.89, 1.09 + 1.82 / 4);
+      fenster.target.position.set(0, 1.36, .17);
+    } else {
+      fenster.position.set(-1.17, 1.89, .84);
+      fenster.target.position.set(0, 1.49, .09);
+    }
     fenster.castShadow = true;
     fenster.shadow.intensity = .68;
     fenster.shadow.mapSize.set(1024, 1024);
@@ -104,6 +123,14 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
     saum.position.set(-1.08, 2.08, -1.84);
     saum.target.position.set(-.19, 1.45, 0);
     const streu = new THREE.HemisphereLight(0xe4eeff, 0x94897c, (1.24 + licht.licht) / 2);
+    if (nahlicht) {
+      // E = I / r² in lx senkrecht zur Kegelachse. Diffuser Rückwurf
+      // von Decke, Wänden und Boden als Anteil davon (Setzung, kein
+      // Strahlentransport). Auch das Fülllicht folgt Wetter und Nacht.
+      streu.intensity = nahlicht.rueckwurf * fenster.intensity / fenster.position.distanceToSquared(fenster.target.position);
+      streu.color.multiply(farbe);
+      streu.groundColor.multiply(farbe);
+    }
     b.gruppe.add(fenster, fenster.target, saum, saum.target, streu);
   }
   return b;
@@ -175,7 +202,7 @@ export function richteEin(b: Stubenbau, id: string, zeit: number, tag: number, g
     warten(beziehe([b.putz], '/stuben/putz.webp', 'map', signal));
     warten(beziehe([b.putz], '/stuben/putz-normal.webp', 'normalMap', signal));
   }
-  for (const platz of stellplaetze(id)) {
+  for (const platz of festeStellplaetze(id)) {
     const [name, x, , z] = platz;
     const ersatz: THREE.Mesh[] = [];
     if (name === 'regal') {

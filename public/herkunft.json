@@ -161,6 +161,13 @@
   "quelle": "docs/design/BRACHLAND_Waffenbewegungen_v1.md §11"
  },
  {
+  "datei": "held/lebendig.bin (D1711, ?lebendig=1)",
+  "rolle": "Bewegungen der sechs Dorfbewohner, geschnitten, neu ausgerichtet, auf 30 Hz umgerechnet und quantisiert",
+  "autor": "100STYLE, Ian Mason, Sebastian Starke, Taku Komura (2022). CMU Graphics Lab Motion Capture Database, Carnegie Mellon University, BVH-Fassung Bruce Hahne (cgspeed)",
+  "lizenz": "100STYLE [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bearbeitet. CMU frei für alle Zwecke, kein separater Weiterverkauf der Daten",
+  "quelle": "doi.org/10.1145/3522618, zenodo.org/records/8127870 (ArmsBySide_ID, ArmsFolded_ID, HandsInPockets_ID, ArmsBehindBack_ID_ID). mocap.cs.cmu.edu, github.com/una-dinosauria/cmu-mocap (22_18, 40_10, 62_03, 62_05, 62_07, 62_11). Umrechnung mit tools/lebendig.mjs und tools/aufnahmeclips.mjs"
+ },
+ {
   "datei": "held/held-clips-aufnahmen.glb (D1331, Vorgabe, ?aufnahmen=0 schaltet ab)",
   "rolle": "Stand, Gang und Lauf der Spielfigur nach echten Aufnahmen, auf dem Skelett von held-clips.glb",
   "autor": "100STYLE: Ian Mason, Sebastian Starke, Taku Komura (Stand, Gang); Carnegie Mellon University Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, BVH-Fassung von Bruce Hahne (Lauf)",

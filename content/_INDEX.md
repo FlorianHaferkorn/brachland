@@ -40,6 +40,7 @@ owns: *.json
 
 | Pfad | Inhalt |
 |---|---|
+| `lebendig.json` | D1711 · Abschnitte aus 100STYLE und CMU je Dorfbewohner, Tempo, Ruhe, Überblendung, Blick, Werkstück und Fensterlicht für `?lebendig=1`. Schema `LebendigDaten`. |
 | `heftnotizen.json` | D1620 · Notizen der Spielerin zu Wetter, Weg und Pegel für die leere Heftseite. Schema `Heftnotizen`. |
 | `creatures/grathorn.json` | Grathorn (Basis Steinbock, Element Stein, Chitinplatten-Gehörn). 3 Mutationsstufen, Spawn an `natural=cliff` ab 900 m, Budget 3.000 Tris |
 | `creatures/trafomarder.json` | Trafomarder (Basis Baummarder, alt-tech + faeulnis, Trafostation-Verwachsung). Spawn an `power=substation`, Budget 4.000 Tris |

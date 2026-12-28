@@ -926,6 +926,45 @@ export type Gespraech = z.infer<typeof Gespraech>;
 const Anteil = z.number().min(0).lt(1);
 export const Standhaltung = z.enum(['tresen', 'strickjacke', 'guertel', 'schuerze', 'werkbank', 'locker']);
 export type Standhaltung = z.infer<typeof Standhaltung>;
+
+/** D1711 · Nullbasierte, beidseitig geschlossene Ausschnitte bei 30 Hz. */
+const Schnitt = z.tuple([z.number().int().nonnegative(), z.number().int().positive()])
+  .refine(([von, bis]) => von < bis, 'Leerer Ausschnitt');
+export const LebendigDaten = z.object({
+  herkunft: z.string().min(1),
+  licht: z.object({ fensterCd: z.number().positive(), halbwinkelRad: z.number().positive().lt(Math.PI / 2),
+    rueckwurf: z.number().min(0).max(1) }).strict(),
+  platzradius: z.literal(.35),
+  ruheMin: z.literal(5),
+  schrittMin: z.literal(.9),
+  werktakt: z.number().int().positive(),
+  zuhoeren: z.number().positive(),
+  werkstueck: z.object({ breite: z.number().positive(), tiefe: z.number().positive(), hoehe: z.number().positive() }).strict(),
+  werkzeug: z.object({ '62_03': z.literal('feile'), '62_05': z.literal('schraubendreher'),
+    '62_07': z.literal('hammer'), '62_11': z.literal('saege') }).strict(),
+  mindestens: z.literal(5),
+  sperrzeit: z.literal(90),
+  naht: z.number().min(1).max(1.4),
+  blickdauer: z.literal(.6),
+  rumpfdauer: z.literal(1),
+  spielraumGrad: z.number().min(0).max(180),
+  warten: z.array(z.string().regex(/^(40_10e|(ArmsFolded|ArmsBehindBack|ArmsBySide)_ID[gh])$/)),
+  bewohner: z.record(z.string().regex(/^dorf-[a-z]+$/), z.object({
+    tempo: z.number().min(.75).max(.95),
+    frei: z.array(z.string().regex(/^(ArmsFolded|ArmsBehindBack|ArmsBySide|HandsInPockets)_ID[bcg]?$/)),
+    tisch: z.array(z.enum(['22_18', '62_03', '62_05', '62_07', '62_11'])),
+  }).strict()),
+  werkbankGrad: z.record(z.string().regex(/^62_(0[357]|11)$/), z.number().min(-180).max(180)),
+  schnitte: z.record(z.string(), z.array(Schnitt).min(1)),
+}).strict().superRefine(({ mindestens, warten, bewohner, schnitte }, ctx) => {
+  for (const [id, figur] of Object.entries(bewohner)) {
+    const frei = [...figur.frei, ...warten], alle = [...frei, ...figur.tisch];
+    if (frei.length < mindestens || new Set(alle).size !== alle.length || alle.some(name => !schnitte[name]))
+      ctx.addIssue({ code: 'custom', path: ['bewohner', id], message: 'Mindestens fünf freie Abschnitte, jeder eindeutig und mit Schnitt' });
+  }
+});
+export type LebendigDaten = z.infer<typeof LebendigDaten>;
+
 export const Bewohner = z.object({
   standhaltung: Standhaltung.optional(),
   id: z.string().regex(/^[a-z0-9-]+$/),

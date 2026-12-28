@@ -163,7 +163,7 @@ export function schenke(b: Stubenbau) {
 
 /** D1709 · Mit der Werkbank nach Werkstoff zusammengefasst. Den schrägen
  * Hieb durch 32 gröbere Kerben im Blatt annähern (0,25 mm tief, Setzung). */
-function flachfeile(b: Stubenbau, stahl: THREE.Material) {
+export function flachfeile(b: Stubenbau, stahl: THREE.Material) {
   const y = WERKBANK.hoehe;
   const [h, f] = feilenteile;
   b.kasten(b.holz, h.x, y + h.hoehe / 2, FEILE.z, h.laenge, h.hoehe, h.breite,

@@ -1,7 +1,7 @@
 /** D715: Gegenprobe zum Qualitätstor. Ausnahmen gelten nur für geführte Dateien, alle anderen fallen weiter durch. */
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { HELD_NAH, SKELETT, heldGrenze, kreaturVerstoesse, type GlbKopf } from '../tools/figurentor.js';
+import { HELD_NAH, SKELETT, heldGrenze, kreaturVerstoesse, straehnenVerstoesse, type GlbKopf } from '../tools/figurentor.js';
 
 const teil = (...k: string[]) => ({ primitives: [{ attributes: Object.fromEntries(k.map((n, i) => [n, i])) }] });
 const GELENK = ['POSITION', 'NORMAL', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'];
@@ -51,3 +51,8 @@ for (const [f, { kb: deckel }] of SKELETT) {
 }
 for (const [f, deckel] of HELD_NAH) { const kb = statSync('public/figuren/held/' + f).size / 1024; assert(kb <= deckel && deckel <= kb * 1.08, `${f}: ${kb.toFixed(0)} KB`); }
 console.log(`✓ Figurentor: ${HELD_NAH.size} Nahstufe, ${SKELETT.size} Skelett-Dateien, fremde Dateien fallen durch`);
+
+// D1711: Bewegungsaufnahmen haben einen eigenen Deckel, Unbekanntes fällt weiter durch.
+assert.deepEqual(straehnenVerstoesse('lebendig.bin', 1250, 0), []);
+assert.equal(straehnenVerstoesse('lebendig.bin', 1251, 0).length, 1);
+assert.equal(straehnenVerstoesse('fremd.bin', 1, 0).length, 1);

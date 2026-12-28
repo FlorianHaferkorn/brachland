@@ -71,7 +71,7 @@ function saat(id: string): number {
   return h >>> 0;
 }
 
-export function baueStube(art: InnenArt, id: string, spindOffen?: boolean, aufgestuetzt = false): Stubenbau {
+export function baueStube(art: InnenArt, id: string, spindOffen?: boolean, aufgestuetzt = false, mitFeile = true): Stubenbau {
   const rnd = mulberry(saat(id));
   const { b, t, h } = RAUM[art];
   const teile: THREE.BufferGeometry[] = [];
@@ -284,7 +284,7 @@ export function baueStube(art: InnenArt, id: string, spindOffen?: boolean, aufge
         for (const i of [-1, 1]) for (const j of [-1, 1]) {
           teil(i * (breite / 2 - .13), 0, mitte + j * (tiefe / 2 - .09), .09, bein, .09, S.holzDunkel);
         }
-        for (const f of feilenteile) {
+        if (mitFeile) for (const f of feilenteile) {
           teil(f.x, hoehe, FEILE.z, f.laenge, f.hoehe, f.breite, f.name === 'Feilenheft' ? S.holzDunkel : S.eisen);
         }
       }

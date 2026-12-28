@@ -3,7 +3,7 @@ import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
-import { Bewohner, Gespraech } from '../src/data/schema.js';
+import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
@@ -295,6 +295,13 @@ console.log('\nLaufzeit der Bewegung (D457, nur Darstellung):');
     const u = r.data.uebergang;
     console.log(`  ✓ figurlaufzeit.json: ${Object.keys(u).length} Übergangsarten, ${Math.min(...Object.values(u)) * 1000}–${Math.max(...Object.values(u)) * 1000} ms`);
   }
+}
+
+{
+  const r = LebendigDaten.safeParse(JSON.parse(readFileSync('content/lebendig.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ lebendig.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else console.log(`  ✓ lebendig.json: ${Object.keys(r.data.bewohner).length} Bewohner, ${Object.keys(r.data.schnitte).length} Abschnitte`);
 }
 
 console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');

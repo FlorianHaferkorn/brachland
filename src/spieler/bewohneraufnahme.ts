@@ -1,0 +1,121 @@
+/** D1711 · Wird ausschließlich auf Anforderung geladen. Die normale Clipbank
+ * und ihre Mixergewichte bleiben für Wege, Eimer und Tagesarbeit zuständig. */
+import * as T from 'three';
+import AKTION from '../../content/aktionsblick.json';
+import type { Werkstatt } from './werkstattaufnahme.js';
+export { ladeWerkstatt } from './werkstattaufnahme.js';
+import { auswahl, hoertZu, neueFolge, sanft, type Phase } from '../bewohner/lebendig.js';
+import { LAGE } from '../bewohner/gang.js';
+import { blickWinkel } from '../figur/fortbewegung.js';
+import { FIGUR, GRAD } from '../figur/werte.js';
+import { halteNaht, lebendigClips, liesClips, platzfest, tischErreichbar, type Clipdaten } from './lebendigclips.js';
+import { leseBindung } from './koerpermass.js';
+
+let paket: Promise<Clipdaten> | undefined;
+export async function ladeAufnahmen() {
+  paket ??= fetch('/figuren/held/lebendig.bin').then(async antwort => {
+    if (!antwort.ok) throw Error('Bewohneraufnahmen ' + antwort.status);
+    return liesClips(await antwort.arrayBuffer());
+  }).catch(fehler => { paket = undefined; throw fehler; });
+  return paket;
+}
+
+// Die BVH enthält bereits eine Kopfhaltung. Nur die Differenz zum Gegenüber
+// ergänzen, sonst schaut ein schon angehobener Kopf über die Augen hinweg.
+function blickZu(scene: T.Object3D) {
+  const kopf = scene.getObjectByName('Head')!, hals = scene.getObjectByName('neck_01')!, brust = scene.getObjectByName('spine_03')!;
+  let sk: T.Skeleton | undefined;
+  scene.traverse(o => {
+    if (!sk && o instanceof T.SkinnedMesh && o.skeleton.bones.includes(kopf as T.Bone)) sk = o.skeleton;
+  });
+  if (!sk) throw Error('Kopf fehlt');
+  const ruhe = leseBindung(sk).get('Head')!.dreh.clone().invert();
+  const q = new T.Quaternion(), vater = new T.Quaternion(), schritt = new T.Quaternion();
+  const vor = new T.Vector3(), p = new T.Vector3(), winkel = new T.Euler();
+  const b = FIGUR.blick;
+  return (ziel: T.Vector3, phase: Phase, gewicht: number) => {
+    if (!phase.kopf && !phase.rumpf) return;
+    kopf.getWorldPosition(p);
+    vor.set(0, 0, -1).applyQuaternion(kopf.getWorldQuaternion(q).multiply(ruhe));
+    const gier = Math.atan2(-vor.x, -vor.z);
+    const zu = blickWinkel(p.toArray(), ziel.toArray(), gier, b);
+    if (!zu.gilt) return;
+    const nick = T.MathUtils.clamp(zu.nick - Math.asin(T.MathUtils.clamp(vor.y, -1, 1)), -b.nickMaxGrad * GRAD, b.nickMaxGrad * GRAD);
+    const drehe = (k: T.Object3D, anteil: number) => {
+      k.parent!.getWorldQuaternion(vater);
+      const a = anteil * gewicht;
+      schritt.setFromEuler(winkel.set(nick * a, gier + zu.gier * a, 0, 'YXZ'));
+      q.setFromAxisAngle(vor.set(0, 1, 0), -gier);
+      schritt.multiply(q).multiply(vater).premultiply(vater.invert());
+      k.quaternion.premultiply(schritt);
+    };
+    drehe(brust, phase.rumpf * b.brust);
+    drehe(hals, phase.kopf * b.hals);
+    drehe(kopf, phase.kopf * b.kopf);
+  };
+}
+
+/** Einheitliches Raster, deshalb keine Suche nach Schlüsseln beim Abspielen.
+ * An der Naht zwei aufgezeichnete Posen, beim Losgehen die Mixerpose beimischen. */
+export function baueAufnahme(daten: Clipdaten, scene: T.Object3D, bank: T.AnimationClip[], id: string, innen: boolean, tisch?: number, werk?: Werkstatt) {
+  const passend = lebendigClips(daten, scene, bank, auswahl(id, innen), tisch).filter(c => tischErreichbar(c) && platzfest(c));
+  werk?.binde(scene, passend);
+  const clips = passend.filter(c => werk ? werk.erlaubt(c.name) : !c.name.startsWith('62_'));
+  const folge = neueFolge(id, innen, Object.fromEntries(clips.map(c => [c.name, daten.clips[c.name]])));
+  if (!folge) return null;
+  const blicke = blickZu(scene), ziel = new T.Vector3();
+  const spuren = new Map(clips.map(c => [c.name, c.tracks]));
+  const becken = scene.getObjectByName('pelvis')!.position, vorher = becken.clone();
+  const gelenke = clips[0].tracks.slice(1).map(t => {
+    const q = scene.getObjectByName(t.name.split('.')[0])!.quaternion;
+    return { q, alt: q.clone() };
+  });
+  const a = new T.Quaternion(), e = new T.Quaternion(), x = new T.Vector3(), y = new T.Vector3();
+  function lies(t: T.KeyframeTrack, zeit: number, q: T.Quaternion) {
+    const i = Math.min(zeit * daten.hz, t.times.length - 1), j = Math.floor(i);
+    q.fromArray(t.values, j * 4);
+    if (i > j) q.slerp(hilfe.fromArray(t.values, (j + 1) * 4), i - j);
+    return q;
+  }
+  const hilfe = new T.Quaternion(), ort = new T.Vector3();
+  function p(t: T.KeyframeTrack, zeit: number, v: T.Vector3) {
+    const i = Math.min(zeit * daten.hz, t.times.length - 1), j = Math.floor(i);
+    v.fromArray(t.values, j * 3);
+    return i > j ? v.lerp(ort.fromArray(t.values, (j + 1) * 3), i - j) : v;
+  }
+  let uebergabe = innen ? 1 : 0, gestellt = false;
+  return {
+    loese() {
+      if (!gestellt) return;
+      becken.copy(vorher);
+      for (const k of gelenke) k.q.copy(k.alt);
+      gestellt = false;
+    },
+    schritt(dt: number, steht: boolean, gegenueber: T.Vector3) {
+      // 0,35 s wie der Übergang vom Stand in den Tagesgang (D1202).
+      uebergabe = T.MathUtils.clamp(uebergabe + (steht ? dt : -dt) / .35, 0, 1);
+      const gewicht = sanft(uebergabe);
+      if (!gewicht) return;
+      scene.getWorldPosition(ziel);
+      const nah = hoertZu(Math.hypot(gegenueber.x - ziel.x, gegenueber.z - ziel.z));
+      const phase = folge.schritt(dt, LAGE.gespraech === id || nah);
+      const neu = spuren.get(phase.clip)!, alt = spuren.get(phase.alt)!;
+      vorher.copy(becken);
+      becken.lerp(p(alt[0], phase.altzeit, x).lerp(p(neu[0], phase.zeit, y), phase.anteil), gewicht);
+      for (let i = 0; i < gelenke.length; i++) {
+        const k = gelenke[i];
+        k.alt.copy(k.q);
+        k.q.slerp(lies(alt[i + 1], phase.altzeit, a).slerp(lies(neu[i + 1], phase.zeit, e), phase.anteil), gewicht);
+      }
+      if (gewicht === 1 && phase.anteil < 1) halteNaht(clips[0], phase.anteil);
+      ziel.copy(gegenueber);
+      if (!innen) ziel.y += AKTION.augenhoehe;
+      blicke(ziel, phase, gewicht);
+      werk?.schritt(phase);
+      gestellt = true;
+      return phase;
+    },
+  };
+}
+
+export type Bewohneraufnahme = ReturnType<typeof baueAufnahme>;

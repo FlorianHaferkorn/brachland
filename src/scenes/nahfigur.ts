@@ -8,6 +8,7 @@
  * Ohne Pfad (alle anderen Bewohner) tut der Haken nichts.
  */
 import type { Standhaltung } from '../data/schema.js';
+import { LEBENDIG_AN } from '../bewohner/lebendig.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
@@ -119,7 +120,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           const warte = async () => { await naechstesBild(); return lebt(); };
           if (!await bereiteLagen(fein, warte)) return;
           legeGestaltAn(fein, wahl);
-          if (GELENKE_AN || standhaltung) bereiteGelenke(fein, standhaltung);
+          if (GELENKE_AN || standhaltung || (LEBENDIG_AN && wahl.eigen === 'm-bursche')) bereiteGelenke(fein, standhaltung);
           await straehnenBereit(); // D1232: mit `?straehnen=0` sofort
           if (!lebt()) return;
           fein.traverse(o => { o.castShadow = false; if (o.name === 'Schattenhuelle') o.visible = false; });
@@ -160,7 +161,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
       const an = zeigtNah(abstand, s.an);
       if (an !== s.an) { s.an = an; s.fein.visible = an; for (const o of leichteNetze(fern)) o.visible = !an; }
       if (an) s.lid?.schritt(Math.min(dt, .1), gespraech);
-      if (GELENKE_AN || standhaltung) stelleGelenke(s.fein, camera.position, fern);
+      if (GELENKE_AN || standhaltung || (LEBENDIG_AN && wahl.eigen === 'm-bursche')) stelleGelenke(s.fein, camera.position, fern);
       // Nach `schritt`: Beim ersten Satz zögert sie, der Mund wartet so lange.
       if (an && satz !== s.satz) { s.satz = satz; s.lid?.sprich(satz?.text ?? null); }
     },
