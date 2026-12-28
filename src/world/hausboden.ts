@@ -1,6 +1,7 @@
 /** D1721. Die vorhandenen Scanlagen der Geländekachel tragen auch den
  * Vorplatz. So teilen sich Böschung, Gras und Tritt dieselben Dreiecke. */
 import * as THREE from 'three';
+import { mitHauslicht } from './hauslicht.js';
 import type { Hauslage } from './hauslage.js';
 
 // Farbsetzung in linearem RGB nach der Wiese am Försterhaus. Der rötliche
@@ -12,6 +13,9 @@ const BELAG = /* glsl */ `
   vec2 ort = vec2(dot(p,uHausort.zw),dot(p,vec2(-uHausort.w,uHausort.z)));
   vec2 rand = abs(ort)-uGrundriss.xy;
   float abstand = length(max(vec2(0.),rand));
+  // Nur das Licht läuft innerhalb des letzten Meters aus. Der Belag
+  // behält seinen bisherigen Übergang aus Runde 3.
+  hausLichtrand = max(hausLichtrand,1.-smoothstep(uGrundriss.z-1.,uGrundriss.z,abstand));
   vec2 scanUV = vWeltPos.xz*.5;
   vec2 dx = dFdx(scanUV), dy = dFdy(scanUV);
   if (abstand < uGrundriss.z+1.5) {
@@ -50,8 +54,10 @@ export function hausboden(lagen:readonly Hauslage[]) {
     material.customProgramCacheKey=()=>key+'-hausboden-'+lagen.length;
     material.onBeforeCompile=(sh,gl)=>{
       vorher.call(material,sh,gl);
+      sh.fragmentShader=mitHauslicht(sh.fragmentShader,'hausLichtrand')
+        .replace('#include <lights_physical_fragment>', 'float hausLichtrand = 0.;\n#include <lights_physical_fragment>');
       for(const [i,l] of lagen.entries()) {
-        const {b}=l, umfeld=b.spiel.umfeld!;
+        const {b}=l, umfeld=b.spiel.umfeld;
         sh.uniforms['uHausort'+i]={value:new THREE.Vector4(l.mx,l.mz,Math.cos(l.drehung),-Math.sin(l.drehung))};
         sh.uniforms['uGrundriss'+i]={value:new THREE.Vector4(b.laenge/2,b.breite/2,umfeld.radiusM,b.spiel.saum.breiteM)};
         sh.uniforms['uPfad'+i]={value:new THREE.Vector2(b.tuer.x-b.laenge/2,umfeld.pfadM/2)};

@@ -288,6 +288,7 @@ export type MassReferenz = z.infer<typeof MassReferenz>;
 
 /** D1721. Spielanteil des Hausblatts. Zuschnitt und Auflager prüft zusätzlich hausbau/pruefung.py. */
 const hausMeter = z.number().positive().finite();
+const wuchshoeheM = z.tuple([hausMeter, hausMeter]).refine(([von,bis]) => von < bis, 'Höhenbereich muss aufsteigen');
 export const Hausblatt = z.object({
   quelle: z.string().min(3), saat: z.number().int(), laenge: hausMeter, breite: hausMeter,
   geschoss: hausMeter, traufe: hausMeter, ueberstand: hausMeter, neigung: hausMeter.lt(90),
@@ -296,11 +297,14 @@ export const Hausblatt = z.object({
   raster: z.array(hausMeter).nonempty(),
   tuer: z.object({ x: hausMeter, breite: hausMeter, tritt: hausMeter, schwelle: hausMeter }),
   fenster: z.object({ breite: hausMeter, hoehe: hausMeter, oben: hausMeter, bruestung: hausMeter }),
-  laube: z.object({ tiefe: hausMeter, balken: hausMeter, feld: hausMeter }),
+  laube: z.object({ tiefe: hausMeter, balken: hausMeter, feld: hausMeter, diele: hausMeter, bruestung: hausMeter }),
   vorplatz: z.object({ efeu: z.object({ wurzeln: z.array(hausMeter).nonempty(), trieb: hausMeter, blatt: hausMeter }) }),
   spiel: z.object({
     runde: z.literal(2).optional(),
-    hang: z.object({ gefaelle: hausMeter.max(1), wegGrenze: hausMeter.max(1) }).strict().optional(),
+    laubenholz: z.object({
+      fugeM: hausMeter, stichM: hausMeter, fehlstellen: z.array(z.number().int().nonnegative()),
+    }).strict(),
+    hang: z.object({ gefaelle: hausMeter.max(1), wegGrenze: hausMeter.max(1) }).strict(),
     name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), region: z.string().min(1),
     gebaeude: z.number().int().nonnegative(), ort: z.string().min(1), quelle: z.string().min(3),
     fundamentM: hausMeter, auslaufM: hausMeter,
@@ -309,10 +313,11 @@ export const Hausblatt = z.object({
     umfeld: z.object({
       radiusM: hausMeter, pfadM: hausMeter, horste: z.number().int().positive(),
       stauden: z.number().int().nonnegative(), wein: z.array(hausMeter),
-    }).strict().optional(),
+      wuchshoeheM: z.object({ aussen: wuchshoeheM, sockel: wuchshoeheM, staude: wuchshoeheM, farn: wuchshoeheM }).strict(),
+    }).strict(),
     saum: z.object({ gras: z.number().int().nonnegative(), farn: z.number().int().nonnegative(),
       breiteM: hausMeter, abstandM: hausMeter }).strict(),
-  }).strict().refine(s => s.runde !== 2 || (s.hang && s.umfeld), 'Böschung oder Hausumfeld fehlt'),
+  }).strict(),
 }).refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
 export type Hausblatt = z.infer<typeof Hausblatt>;
 

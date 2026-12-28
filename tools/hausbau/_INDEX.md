@@ -40,12 +40,12 @@ python3 -B tests/hausspiel.test.py
 node --import tsx tests/hausblatt.test.ts
 node --import tsx tests/haussaum.test.ts
 node --import tsx tests/hausweg.test.ts
-blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r3 --spiel public/hausbau
+blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r4 --spiel public/hausbau
 ```
 
-Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r3-` im Namen.
+Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r4-` im Namen.
 Er braucht das lokale Node mit den Projektpaketen im Suchpfad von Blender.
-Die beiden gesicherten Sätze bleiben erhalten. Die Größen und Netzstatistiken stehen in
+Der Satz aus Runde 3 bleibt erhalten. Die Größen und Netzstatistiken stehen in
 `info.json` unter `spiel` und in `log.txt` im ersten Ordner. Ohne `--spiel` bleibt es beim Bildlauf.
 Für einen weiteren Bau desselben Typs ein Blatt in `content/hausblaetter/` eintragen und dessen Pfad zwischen
 Laufordner und `--spiel` übergeben. Der Dateistamm kommt aus `spiel.name`. Das Spiel lädt je Region
@@ -56,7 +56,7 @@ dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und 
 in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
 Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
 
-## Dritte Spielrunde zu D1720/D1721 am 28.12.2026
+## Vierte Spielrunde zu D1720/D1721 am 28.12.2026
 
 Der Adressschalter bleibt bei 2. Die Spielprobe vergleicht die gelieferten drei Dateien byteweise
 mit dem Neubau und lädt sie über Meshopt. Der Bau ohne Bilder funktioniert aus dem Projektordner so.
@@ -73,6 +73,48 @@ bau, info = haus.plan(blatt)
 spiel.schreibe(bau, Path('public/hausbau'))
 PYTHON
 ```
+
+| Probe mit Saat 1720 | Byte | Dreiecke | GLB-Aufrufe je Farbpass |
+|---|---:|---:|---:|
+| nah | 862.656 | 63.622 | 5 |
+| mittel | 135.528 | 7.358 | 3 |
+| fern | 13.680 | 326 | 2 |
+
+Die [Einbauprobe](../../tests/hausblatt.test.ts) zählt mit Kies, Pflanzen und Farnen 99.688 Dreiecke.
+Die [Wegprobe](../../tests/hausweg.test.ts) ergänzt 2.970 für den Boden und 1.939 für den Weg.
+Das ergibt 104.597 von 110.000 Dreiecken. Die elf unveränderten Karten belegen laut `spiel.ausgabe`
+7.562.678 von 10.000.000 Byte. Die vier Saumgruppen und die Farnvariante im Weltpuffer bleiben erhalten.
+Diese Zahlen gelten für den Bau, die Bildprüfung und den Lauf im Spiel übernimmt die Leitung.
+
+- **Lichtweg.** Am Tag 0 um `zeit=0.45` entfällt der direkte Strahl im Kernschatten vollständig.
+  Aus Tageslicht, Tallicht und Mittagshimmel folgen auf der Horizontalen 24 % Restlicht.
+  An der senkrechten Wand liefern beide Halbkugeln mit der bisherigen Verdeckungsgrenze
+  von 45 % zusammen nur 7,2 % des besonnten Bodens. Für eine matte neutrale Probe mit
+  8 % Albedo bleiben nach AgX mit Look unter 2 % des linearen Ausgabewerts der Bodenprobe.
+  Der Hang hat keine Hausverdeckung. Hintergrund und Stärke der zusätzlichen Verdeckung
+  aus der Bildtiefe sind am M1 zu prüfen. Das Ortslichtregister hat dort kein Feld.
+  [Hauslicht](../../src/world/hauslicht.ts) setzt im offenen Schatten 19 % als Mindestanteil
+  für dieselbe Fläche senkrecht zur Mittagssonne an. Die diffuse Untergrenze ist also 19/81
+  der direkten Normalbestrahlung. Abschwächung in Fugen bis auf 60 %, Auslauf von 7 bis 8 m
+  und bei Sonnenhöhen unter 30° sind Setzungen. Das ersetzt fehlende diffuse Rückstrahlung
+  ohne weitere Strahlverfolgung. Der Wert gilt vor Bildschirmverdeckung und Tonkurve.
+- **Holz.** Die Füllung fehlt jeweils einmal in drei Feldern. Die 14-mm-Fugen und die
+  Lücken bleiben auch im mittleren Netz. Zwei Zwischenquerschnitte nähern den Bogen mit
+  höchstens 18 mm Stich zwischen den Holmen an. Die [Bauprobe](../../tests/hausspiel.test.py)
+  prüft Auflager und Abstände. Maserung und Farbton folgen dem Brettlos, Moos den nach oben
+  gerichteten Kanten. Radiale Stirnrisse bis 6 mm Breite und 4 mm Relieftiefe sowie abplatzender
+  Lack an der Wetterseite sind optische Setzungen nach Flos Zielbildern.
+- **Saum.** Die [Pflanzprobe](../../tests/haussaum.test.ts) prüft 6.026 Horste, 96 Stauden
+  und sechs Farne. Die hohen D272-Karten haben mindestens 80 % Höhenfüllung. Gekreuzte
+  Windkarten ersetzen einzelne Halme. Der Kies folgt den Geländedreiecken auf 0,5 m Raster,
+  vor der Bank reichen die Steine bis 1,16 m ab Wand mit 0,16 m Randstreuung.
+- **Böschung.** Die Sperre einer ganzen Zellendiagonale an der Tonne erzwang einen Knick.
+  Nur Rasterpunkte mit tatsächlicher Überdeckung der Auflager bleiben fest. Nach dem
+  Binomialfilter folgen 48 Schritte zum Ausgleich der Krümmung bis 4 m ab Fahrbahnrand
+  (Setzungen). Die zweite Höhendifferenz über Schritte von 0,5 m sinkt in der Wegprobe
+  von 0,5203 auf 0,3621 m. Die Rechnung prüft Geometrie und Tritt, keine Bodenmechanik.
+
+## Gesicherte dritte Spielrunde
 
 | Probe mit Saat 1720 | Byte | Dreiecke | GLB-Aufrufe je Farbpass |
 |---|---:|---:|---:|
@@ -112,7 +154,7 @@ bleiben erhalten. Das ist eine Geometrieprüfung ohne GPU. Bild und Bildzeiten p
 ### Adressen und Vergleichsschalter
 
 Nach dem Bau im Œntal `?musterhaus=2&absetzen=406.65,-808.67,54.77&zeit=0.45&messung=1` öffnen.
-`musterhaus=1` lädt die gesicherte Runde, ohne Schalter bleibt der Bestand. WASD bewegt die Figur,
+Nur der Wert 2 aktiviert das Haus. Ohne Schalter bleibt der Bestand. WASD bewegt die Figur,
 Q/E dreht, T/G neigt, F öffnet die Stube am Tritt und F3 schaltet die Messanzeigen.
 Für den Vergleich denselben Bildausschnitt, Ladezeitpunkt und Wetterstand verwenden.
 Die folgenden Koordinaten sind aus `hauslage` und dem Hausblatt umgerechnet, die Sichtfelder gelten für 3:2.
@@ -137,7 +179,7 @@ Teile lassen sich erst am M1 bestimmen. Die Schalter wirken nur auf das neue Hau
 | `&hausglas=0` | Ohne durchsichtige Scheiben |
 | `&hauskarte=farbe`, `normale`, `hoehe`, `maske` oder `ao` | Einzeln den Grundton, die Tangentennormale, Höhe, Laufspuren/Flecken/Sockel in RGB oder freien Himmel kontrollieren. Bei Höhe ist Mittelgrau 0 mm, Weiß ab 4 mm. |
 
-## Gesicherte zweite Spielrunde
+## Historische zweite Spielrunde
 
 Der Putz folgt den beiden Cycles-Scans in `stoffe.py` mit 1,65 und 1,45 m je Kachel.
 Farbe ist sRGB, OpenGL-Normale und D365-Höhen sind linear. Eine RGBA8-Karte je Haus
@@ -175,7 +217,7 @@ Nah kommen 2.120 Dreiecke für den Saum und 6 × 784 für `farn_scan_a` hinzu, z
 Im Übergang zeichnet das Spiel zeitweise zwei Stufen. Die Probe im Speicher prüft die
 gepackten Dateien und Materialbindungen ohne GPU. Sie belegt weder Bildqualität noch Bildzeit.
 
-## Gesicherte erste Spielrunde
+## Historische erste Spielrunde
 
 Die Setzungen zur Alterung folgen Flos Zielbildern. Schlagregen trifft mit 1 m Versatz je 2 m Fallhöhe
 von der Wetterseite auf die Fassade. Lack löst sich längs der Faser an Kanten, unten und an Befestigungen.

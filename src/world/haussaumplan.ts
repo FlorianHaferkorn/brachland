@@ -25,11 +25,9 @@ export function freierHaussaum(lagen: Hauslage[]) {
       const { b } = l, { breiteM, abstandM } = b.spiel.saum;
       if (Math.abs(x-l.mx) + Math.abs(z-l.mz) > b.laenge + b.breite) continue;
       const [u,v] = l.lokal(x,z);
-      const umfeld = b.spiel.runde===2 && b.spiel.umfeld;
-      if (umfeld) {
-        const d=hausabstand(b,u,v);
-        if (d<breiteM+.45 || (d<=umfeld.radiusM && pfadabstand(b,u,v)<umfeld.pfadM/2+.5)) return true;
-      }
+      const umfeld = b.spiel.umfeld, d=hausabstand(b,u,v);
+      if (d>umfeld.radiusM) continue;
+      if (d<(v>b.breite/2 ? kiesbreite(l,u) : breiteM)+.45 || pfadabstand(b,u,v)<umfeld.pfadM/2+.5) return true;
       if (u < -abstandM || u > b.laenge + abstandM || v < -b.breite/2) continue;
       const vor = Math.abs(u-b.tuer.x) <= b.tuer.breite ? b.laube.tiefe : breiteM;
       if (v <= b.breite/2 + abstandM + vor) return true;
@@ -38,17 +36,41 @@ export function freierHaussaum(lagen: Hauslage[]) {
   };
 }
 
+/** An der Bank bleibt zusätzlich der Fußraum vor der Sitzkante frei.
+ * Der Kies hat hier und am Hackstock die Breite des Türantritts. */
+export function kiesbreite(l:Hauslage,u:number) {
+  const {breiteM}=l.b.spiel.saum;
+  const bank=l.teile.find(t=>t.art==='Bank');
+  return breiteM+(bank && u>=bank.x0 && u<=l.b.tuer.x+l.b.tuer.breite ? l.b.tuer.tritt : 0);
+}
+
+function hoehe([klein,gross]:readonly number[], anteil:number) {
+  return klein+(gross-klein)*anteil;
+}
+
+/** D272. Die flachen Rosetten belegen nur das untere Drittel ihrer Karte.
+ * Hohe Stauden und Samenstände sollen mindestens 80 % ausfüllen (Setzung). */
+export function wiesenkarten<T extends {art:string;groesse:number;hoehe?:number}>(kacheln:readonly T[]) {
+  const hoch=(k:T)=>(k.hoehe ?? 0)>.8*k.groesse;
+  return {
+    gruen:kacheln.filter(k=>k.art==='gruen'),
+    stauden:kacheln.filter(k=>k.art==='kraut' && hoch(k)),
+    aehren:kacheln.filter(k=>(k.art==='halm' || k.art==='gruen') && hoch(k)),
+  };
+}
+
 export function saumplan(l: Hauslage, art: 'gras'|'farn') {
   const { b, teile } = l, saum = b.spiel.saum, farn = art === 'farn';
   const wurf = mulberry(b.saat + (farn ? 0 : 1));
   const gruppen = farn ? [] : saumplan(l,'farn');
+  const wuchs = b.spiel.umfeld.wuchshoeheM;
   const bank = teile.find(t=>t.art==='Bank');
   const orte: { u: number; v: number; mass: number; drehung: number; radius: number }[] = [];
   for (let i=0; i<saum[art]*48 && orte.length<saum[art]; i++) {
-    // Farn_scan_a: halbe Diagonale aus den GLB-Grenzen (haus.py).
-    // Das Gras steht in Trupps an feuchten Farnfüßen und an der Kieskante.
-    const mass = farn ? .65+.24*wurf() : .21+.27*wurf();
-    const radius = mass * (farn ? Math.hypot(.442,.491) : 1.55/2);
+    // farn_scan_a.glb, Höhe über der Wurzel und halbe Grundrissdiagonale
+    // auf mm aufgerundet. Die untersten 2 cm des Scans sitzen im Boden.
+    const mass = farn ? hoehe(wuchs.farn,wurf())/.439 : hoehe(wuchs.sockel,wurf());
+    const radius = mass * (farn ? Math.hypot(.442,.491) : .84);
     let u = wurf()*b.laenge;
     if (farn && i<saum.farn && bank) {
       // Zuerst neben der Bank und beim Fass, danach die übrige freie Wand.
@@ -56,10 +78,11 @@ export function saumplan(l: Hauslage, art: 'gras'|'farn') {
     } else if (gruppen.length && wurf()<.56) {
       u = gruppen[Math.floor(wurf()*gruppen.length)].u + (wurf()*2-1)*saum.breiteM;
     }
-    const v = b.breite/2 + saum.abstandM + saum.breiteM*(farn ? wurf() : .5+.85*wurf());
-    if (u<0 || u>b.laenge || v-b.breite/2 < radius + b.stein.tiefe || Math.abs(b.tuer.x-u) < b.tuer.breite+radius ||
+    const v = b.breite/2 + Math.max(radius+b.stein.tiefe,kiesbreite(l,u)+(farn ? 0 : radius)) + saum.abstandM*wurf();
+    if (u<0 || u>b.laenge || Math.abs(b.tuer.x-u) < b.tuer.breite+radius ||
         teile.some(t => u>t.x0-radius && u<t.x1+radius && v>t.z0-radius && v<t.z1+radius)) continue;
-    if (orte.some(a => Math.hypot(u-a.u,v-a.v) < (radius+a.radius)*(farn ? .62 : .34))) continue;
+    if (gruppen.some(a=>Math.hypot(u-a.u,v-a.v)<.6*a.radius) ||
+        orte.some(a => Math.hypot(u-a.u,v-a.v) < (radius+a.radius)*(farn ? .62 : .34))) continue;
     orte.push({ u, v, mass, radius, drehung:wurf()*Math.PI*2 });
   }
   return orte;
@@ -70,24 +93,37 @@ export function saumplan(l: Hauslage, art: 'gras'|'farn') {
  * Der vorhandene Teppich übernimmt außen. Am Haus staffeln sich die Trupps
  * dichter, weil die metergroße Wegmaske dort ganze Zellen herausnimmt. */
 export function hauswiese(l:Hauslage, weg?: (x:number,z:number)=>number) {
-  const {b,teile}=l, umfeld=b.spiel.umfeld!, {breiteM}=b.spiel.saum;
+  const {b,teile}=l, umfeld=b.spiel.umfeld, {breiteM}=b.spiel.saum;
   const w=b.breite/2, r=umfeld.radiusM, wurf=mulberry(b.saat+31);
+  const wuchs=umfeld.wuchshoeheM, farne=saumplan(l,'farn'), saum=saumplan(l,'gras');
   // Mindestabstand 6 cm zwischen Wurzeln (Setzung). Quadratgitter mit
   // Nachbarprüfung verhindert doppelt belegte Plätze im dichten Teil.
   const raster=.06, belegt=new Map<number, number[]>();
   const plan:{u:number;v:number;mass:number;drehung:number;kraut:boolean}[]=[];
   function streue(zahl:number,kraut:boolean) {
     for(let i=0,n=0;i<zahl*32 && n<zahl;i++) {
-      const mass=kraut ? .18+.19*wurf() : .105+.092*wurf();
-      const rand=mass*(kraut ? .5 : .86);
-      const vorne=kraut || wurf()<.58;
-      const u=vorne ? wurf()*b.laenge : (b.laenge+2*r)*wurf()-r;
-      const v=vorne ? w+(kraut ? .26+.82*wurf() : breiteM+.12+wurf()**1.45*r) : (wurf()*2-1)*(w+r);
+      // Der Pfad unterbricht die Weltwiese zellenweise. Zwei zusätzliche
+      // Säume folgen seiner Biegung bis zum Weg. Setzung für beide 1 m.
+      const ort=wurf(), pfad=!kraut && ort<.16, vorne=kraut || ort<.63;
+      const v=vorne ? w+breiteM+(kraut ? wurf()**2*b.laube.tiefe : wurf()**1.5*r) : (wurf()*2-1)*(w+r);
+      const u=pfad ? b.tuer.x-pfadabstand(b,b.tuer.x,v)+(wurf()<.5 ? -1 : 1)*(umfeld.pfadM/2+wurf())
+        : vorne ? wurf()*b.laenge : (b.laenge+2*r)*wurf()-r;
       const d=hausabstand(b,u,v);
-      if (d>r || d<rand+b.stein.tiefe || (!kraut && d<breiteM+rand) ||
+      if (d>r || d<breiteM) continue;
+      // Am Traufsaum mehr Feuchte, am Tritt niedriger. Ausläufer einer
+      // Gruppe teilen sich den Standortvorteil, die Einzelhöhen streuen.
+      const trupp=.5+.5*Math.sin(3*u+Math.sin(4*v))*Math.cos(3*v);
+      const anteil=.72*wurf()+.28*trupp;
+      const schutz=Math.min(1,Math.max(0,2-d/b.laube.tiefe),Math.max(0,pfadabstand(b,u,v)-umfeld.pfadM/2));
+      const mass=kraut ? hoehe(wuchs.staude,anteil)
+        : hoehe(wuchs.aussen,anteil)*(1-schutz)+hoehe(wuchs.sockel,anteil)*schutz;
+      const rand=mass*(kraut ? .5 : .84);
+      if (d+rand>r || d<(v>w ? kiesbreite(l,u) : breiteM)+rand ||
           pfadabstand(b,u,v)<umfeld.pfadM/2+rand ||
           teile.some(t=>u>t.x0-rand && u<t.x1+rand && v>t.z0-rand && v<t.z1+rand) ||
           (weg && weg(...l.welt(u,v))<=rand)) continue;
+      if (v>w && (farne.some(a=>Math.hypot(a.u-u,a.v-v)<.65*a.radius+(kraut ? rand : 0)) ||
+          saum.some(a=>Math.hypot(a.u-u,a.v-v)<raster))) continue;
       const feld=Math.floor(u/raster)*4096+Math.floor(v/raster);
       let frei=true;
       for(let j=-1;j<=1 && frei;j++) for(let k=-1;k<=1;k++) {
@@ -101,8 +137,8 @@ export function hauswiese(l:Hauslage, weg?: (x:number,z:number)=>number) {
       n++;
     }
   }
-  streue(umfeld.horste,false);
   streue(umfeld.stauden,true);
+  streue(umfeld.horste,false);
   return plan;
 }
 
@@ -152,7 +188,7 @@ export function ranken(b: Hausblatt): Trieb[] {
   // Zwei ältere Reben. Kurze Seitenzweige gehen in wechselnder Richtung
   // von den verholzten Hauptachsen ab. Der Wein erreicht die Unterkante
   // der Laube und folgt am Giebel der Mauer, ohne die Ecke zu schneiden.
-  if (b.spiel.runde===2) for(const u of b.spiel.umfeld!.wein) {
+  for(const u of b.spiel.umfeld.wein) {
     wein=true;
     const kopf=b.geschoss-b.laube.balken-blatt*.5;
     const stamm=wachse({u,y:0},frei*(.28+.57*wurf()),kopf,trieb*1.6);

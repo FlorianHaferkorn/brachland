@@ -46,7 +46,7 @@ export const schalterAn = (schalter: string, suche: string = typeof location ===
 
 export function musterhausRunde(suche = typeof location === 'undefined' ? '' : location.search) {
   const wert = new URLSearchParams(suche).get('musterhaus');
-  return wert === '2' ? 2 : wert === '1' ? 1 : 0;
+  return wert === '2' ? 2 : 0;
 }
 
 export const GERAETEPROBE = schalterAn('geraete');

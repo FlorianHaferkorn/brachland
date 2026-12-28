@@ -270,29 +270,56 @@ def _bruestungsbrett(n, stoff, x, y, z, breite, dicke, hoehe):
         schnitte = [(0,.75),(stelle-kerbe,.3),(stelle,n.rng.uniform(1.7,4)),
                     (stelle+kerbe,.25),(breite,.6)]
     nummer = len(n.flaechen)
+    # Trocknungsverzug quer zur Faser. Beide Enden bleiben zwischen den
+    # Holmen eingespannt. Zwei Zwischenringe nähern den Bogen an.
+    stich = n.rng.uniform(-1,1)*n.b['spiel']['laubenholz']['stichM']
+    if stoff == 'frisch':
+        stich *= .25
     def schnitt(u, ausbruch):
-        return [(x+u,y+v,z+w) for v,w in (
-            (-dicke/2,ausbruch*abrieb),(-.19*dicke,0),(dicke/2,0),
-            (dicke/2,hoehe),(-dicke/2,hoehe))]
+        fuss = [(x+u,y+v,z+w) for v,w in (
+            (-dicke/2,ausbruch*abrieb),(-.19*dicke,0),(dicke/2,0))]
+        lagen = []
+        for t in (1/3,2/3,1):
+            bogen = 4*t*(1-t)*stich
+            lagen.append([(x+u,y+v+bogen,z+t*hoehe) for v in (-dicke/2,dicke/2)])
+        return fuss, lagen
+
     def laengs(ring, seite=False):
         n.brettteile[len(n.flaechen)] = (nummer,dicke if seite else breite,hoehe)
-        n.flaeche(stoff,ring,[(v-y+dicke/2 if seite else u-x,w-z) for u,v,w in ring])
+        uv = []
+        for u,v,w in ring:
+            t = (w-z)/hoehe
+            quer = v-y+dicke/2-(4*t*(1-t)*stich if .25<t<.75 else 0)
+            uv.append((quer if seite else u-x,w-z))
+        n.flaeche(stoff,ring,uv)
+
+    def kante(schnitt, links):
+        fuss, lagen = schnitt
+        unten = fuss
+        for oben in lagen:
+            ring = unten+oben[::-1]
+            laengs(ring[::-1] if links else ring,True)
+            unten = oben
 
     links = schnitt(*schnitte[0])
-    laengs(links[::-1],True)
+    kante(links,True)
     for punkt in schnitte[1:]:
         rechts = schnitt(*punkt)
-        for i in range(len(links)):
-            ring = [links[i-1],links[i],rechts[i],rechts[i-1]]
-            if i in (0,3):
-                laengs(ring)
-            else:
-                n.flaeche('hirn',ring,[(u-x-breite/2,v-y) for u,v,_ in ring])
+        a,b = links[0],rechts[0]
+        for i in (0,1):
+            ring = [a[i],a[i+1],b[i+1],b[i]]
+            n.flaeche('hirn',ring,[(u-x-breite/2,v-y) for u,v,_ in ring])
+        for c,d in zip(links[1],rechts[1]):
+            laengs([c[0],a[0],b[0],d[0]])
+            laengs([a[-1],c[-1],d[-1],b[-1]])
+            a,b = c,d
+        ring = [a[-1],a[0],b[0],b[-1]]
+        n.flaeche('hirn',ring,[(u-x-breite/2,v-y) for u,v,_ in ring])
         links = rechts
-    laengs(links,True)
+    kante(links,False)
 
 
-def laubenfeld(n, breite, ende=False, anfang=False):
+def laubenfeld(n, breite, ende=False, anfang=False, feld=None):
     l = n.b['laube']
     t, d, a, p, h = (l[k] for k in ('tiefe','diele','holm','pfosten','bruestung'))
     y = -t+p/2
@@ -313,18 +340,21 @@ def laubenfeld(n, breite, ende=False, anfang=False):
     if ende:
         n.box('holz',(breite-p/2,y,d+h/2),(p,p,h-2*a),True)
     frei = breite-(2 if ende else 1)*p
-    count = 1 if n.stufe else round(frei/l['brett'])
+    holz = n.b['spiel']['laubenholz'] if feld is not None else None
+    count = 1 if n.stufe and not holz else round(frei/l['brett'])
+    fuge = holz['fugeM'] if holz else n.fugen
+    fehlt = feld in holz['fehlstellen'] if holz else n.bruch
     w = frei/count
     for i in range(count):
-        if n.bruch and i == count//2 and count > 1:
+        if fehlt and i == count//2 and count > 1:
             continue
         neu = n.flick and count*.2 <= i <= count*.8
         stoff = 'frisch' if neu else 'brett'
         mitte = y+n.rng.uniform(-1,1)*n.fugen
-        if not n.stufe and n.b.get('spiel',{}).get('runde') == 2:
-            _bruestungsbrett(n,stoff,p+w*i+n.fugen/2,mitte,d+a,w-n.fugen,d,h-2*a)
+        if not n.stufe and holz:
+            _bruestungsbrett(n,stoff,p+w*i+fuge/2,mitte,d+a,w-fuge,d,h-2*a)
         else:
-            n.box(stoff,(p+w*(i+.5),mitte,d+h/2),(w-n.fugen,d,h-2*a),achse=2)
+            n.box(stoff,(p+w*(i+.5),mitte,d+h/2),(w-fuge,d,h-2*a),achse=2)
 
 
 def balkenkopf(n):

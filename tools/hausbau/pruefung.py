@@ -8,7 +8,7 @@ from netz import minus, kreuz
 
 LUFT = .005  # m, D1720
 GRENZEN = (60000,12000,1500)
-SPIEL_NAH = 90_000  # Flo, D1721 Runde 3. Im Spiel zählt der Saum mit (hausblatt.test.ts).
+SPIEL_NAH = 110_000  # Flo, D1721 Runde 4. Im Spiel zählt der Saum mit (hausblatt.test.ts).
 
 
 def grenze(b, stufe):

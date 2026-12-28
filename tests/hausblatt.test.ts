@@ -1,4 +1,4 @@
-/** D1721. Der echte Export und der GLTFLoader im Speicher. Runde 3 prüft zusätzlich die tatsächliche Auslieferung. */
+/** D1721. Der echte Export und der GLTFLoader im Speicher. Runde 4 prüft den gepackten Satz aus public. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,12 +9,17 @@ import ort from '../content/orte/dorf-foerster.json';
 import bewohner from '../content/bewohner/dorf-foerster.json';
 import { Hausblatt } from '../src/data/schema.js';
 import { hausauflage, ladeMusterhaeuser } from '../src/scenes/Hausmodell.js';
-import { musterhausRunde, schalterAn } from '../src/spiel/region.js';
+import { musterhausRunde } from '../src/spiel/region.js';
 import { TUERAKTION, waehleAktion } from '../src/spieler/aktionsblick.js';
 import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
 import { Kameradach } from '../src/spieler/kameradach.js';
 import { zerlegeBaender } from '../src/world/baender.js';
 import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
+import { SCHATTENANTEIL, STREUFAKTOR } from '../src/world/hauslicht.js';
+import { agxMitLook } from '../src/scenes/tonwert.js';
+import { mitTallicht } from '../src/world/milbingerlicht.js';
+import { mitMittagshimmel } from '../src/world/mittagshimmel.js';
+import { tageslicht } from '../src/world/tageslicht.js';
 import { haussaum } from '../src/world/haussaum.js';
 import { pruefeHausdaten, stufenanteil } from '../src/world/hauslage.js';
 import { baueHoehenfeld, hoeheAufFlaeche, LOD_STUFEN } from '../src/world/lod.js';
@@ -35,18 +40,17 @@ const ortslage = (id: string) => id===ort.id ? meter(ort.ort) : undefined;
 const quelle = { blatt };
 
 test('Nur mit Schalter und vollständigem, aktuellem Satz', async t=>{
-  assert.deepEqual(['','?musterhaus=1','?musterhaus=2','?musterhaus=3'].map(musterhausRunde),[0,1,2,0]);
-  assert(!schalterAn('musterhaus',''));
-  assert(!schalterAn('musterhaus','?musterhaus=0'));
-  assert(schalterAn('musterhaus','?musterhaus=1'));
+  assert.deepEqual(['','?musterhaus=0','?musterhaus=1','?musterhaus=2','?musterhaus=3'].map(musterhausRunde),[0,0,0,2,0]);
   assert(!Hausblatt.safeParse({...blatt,spiel:{...b.spiel,stufenM:[10,5,50,100]}}).success);
   assert.throws(()=>pruefeHausdaten(blatt,[]));
   assert.throws(()=>pruefeHausdaten(blatt,['nah','mittel','fern'].map(stufe=>({stufe,blatt:{...blatt,saat:1}}))),/passen/);
   const anfragen = t.mock.method(globalThis,'fetch',async()=>new Response('<html></html>'));
   t.mock.method(console,'warn',()=>{});
-  assert.equal(await ladeMusterhaeuser('fahlmoos',ortslage,quelle),undefined);
+  for (const suche of ['','?musterhaus=0','?musterhaus=1','?musterhaus=3'])
+    assert.equal(await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,suche),undefined);
+  assert.equal(await ladeMusterhaeuser('fahlmoos',ortslage,quelle,'?musterhaus=2'),undefined);
   assert.equal(anfragen.mock.callCount(),0);
-  assert.equal(await ladeMusterhaeuser(b.spiel.region,ortslage,quelle),undefined);
+  assert.equal(await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,'?musterhaus=2'),undefined);
   assert.equal(anfragen.mock.callCount(),1);
 });
 
@@ -60,8 +64,37 @@ test('Überblendung bleibt stetig und monoton',()=>{
   assert.equal(vorher,2);
 });
 
-for (const runde of [1,2]) test('Försterhaus im Œntal mit Kollision, Tritt, Zutritt, Regenschutz und Kameradach, Runde '+runde, async t=>{
-  const neu = runde===2, suche = '?musterhaus='+runde;
+test('Tageslicht am Försterhaus vor Verdeckung und Tonkurve',()=>{
+  const zeit=.45;
+  const basis=tageslicht(zeit,0,(a,b,f)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),f).getHexString());
+  const s=mitMittagshimmel(mitTallicht(basis),zeit);
+  const y=(hex:string)=>{
+    const c=new THREE.Color(hex);
+    return .2126*c.r+.7152*c.g+.0722*c.b;
+  };
+  const direkt=y(s.sonne)*s.sonneStaerke, oben=y(s.umgebung)*s.umgebungStaerke;
+  const unten=y(s.hemiBoden!)*s.umgebungStaerke;
+  const boden=oben+direkt*s.sonnenstand[1]/Math.hypot(...s.sonnenstand);
+  const wand=.45*(oben+unten)/2;
+  assert.equal(s.schatten,1);
+  assert(Math.abs(oben/boden-.24)<.01 && Math.abs(wand/boden-.072)<.01);
+  // Neutrale matte Fläche mit 8 % Albedo (Setzung), lineare Ausgabe.
+  const ausgabe=(e:number)=>{
+    const v=e*.08/Math.PI;
+    return agxMitLook([v,v,v],s.belichtung)[0];
+  };
+  assert(ausgabe(wand)/ausgabe(boden)<.02);
+  const streu=direkt*STREUFAKTOR;
+  assert(Math.abs(streu/(direkt+streu)-SCHATTENANTEIL)<1e-8);
+  assert(SCHATTENANTEIL>=.1 && SCHATTENANTEIL<=.2);
+  assert(streu>oben && streu*.6>wand);
+  const vergleich=ausgabe(streu)/ausgabe(boden);
+  assert(vergleich>=.1 && vergleich<=.2,'Grauprobe im offenen Schatten nach AgX');
+  assert.equal(Math.max(0,streu-boden),0,'kein Zuschlag auf besonntem Boden');
+});
+
+test('Försterhaus im Œntal mit Kollision, Tritt, Zutritt, Regenschutz und Kameradach', async t=>{
+  const suche = '?musterhaus=2';
   assert.equal(b.spiel.ort,ort.id);
   assert.equal(ort.innen,'stube');
   const bytes = execFileSync('python3',['-B','-c',`
@@ -69,11 +102,7 @@ import json,sys
 sys.path.insert(0,'tools/hausbau')
 import haus,spiel
 b = json.loads(haus.BLATT.read_text(encoding='utf8'))
-if ${runde} == 2:
-    b['spiel']['runde']=2
-else:
-    b['spiel'].pop('umfeld',None)
-    b['spiel'].pop('hang',None)  # gesicherter Satz vor Runde 2
+b['spiel']['runde']=2
 dateien, info = spiel.ausgabe(haus.baue(b,0))
 print(json.dumps(info),file=sys.stderr)
 for daten in dateien.values():
@@ -83,18 +112,16 @@ for daten in dateien.values():
   let i = 0;
   for(const name of ['nah','mittel','fern']) {
     const ende = i+bytes.readUInt32LE(i+8);
-    if (neu) {
-      const glb = JSON.parse(bytes.toString('utf8',i+20,i+20+bytes.readUInt32LE(i+12)));
-      for (const art of ['EXT_meshopt_compression','KHR_mesh_quantization']) assert(glb.extensionsRequired.includes(art));
-      for (const p of glb.meshes[0].primitives) {
-        const ort = glb.accessors[p.attributes.POSITION];
-        assert(ort.normalized && ort.componentType!==5126);
-        assert(glb.bufferViews[ort.bufferView].extensions.EXT_meshopt_compression);
-      }
+    const glb = JSON.parse(bytes.toString('utf8',i+20,i+20+bytes.readUInt32LE(i+12)));
+    for (const art of ['EXT_meshopt_compression','KHR_mesh_quantization']) assert(glb.extensionsRequired.includes(art));
+    for (const p of glb.meshes[0].primitives) {
+      const ort = glb.accessors[p.attributes.POSITION];
+      assert(ort.normalized && ort.componentType!==5126);
+      assert(glb.bufferViews[ort.bufferView].extensions.EXT_meshopt_compression);
     }
-    const pfad='/hausbau/'+b.spiel.name+(neu?'-r3-':'-')+name+'.glb';
+    const pfad='/hausbau/'+b.spiel.name+'-r4-'+name+'.glb';
     const exportiert=bytes.subarray(i,ende);
-    const geliefert=neu ? readFileSync('public'+pfad) : exportiert;
+    const geliefert=readFileSync('public'+pfad);
     assert(geliefert.equals(exportiert),pfad+' weicht vom aktuellen Bau ab');
     dateien.set(pfad,geliefert);
     i=ende;
@@ -112,7 +139,10 @@ for daten in dateien.values():
   const haus = bau.haeuser[0], l = haus.lage, stufen = haus.modell.stufen;
   const farne = bau.pflanzen(bau.haeuser,[],bau.feld);
   assert.equal(farne.length,b.spiel.saum.farn);
-  assert(farne.every(p=>p.art==='farn' && Math.abs(p.position[1]-l.y)<.001));
+  for (const {art,position:[x,y,z]} of farne) {
+    assert.equal(art,'farn');
+    assert(Math.abs(y-hoeheAufFlaeche(bau.feld,x,z))<.001,'Farn steht auf dem Hang');
+  }
   const [u,v] = l.lokal(...stand);
   assert(Math.abs(u-b.tuer.x)<1 && v>b.breite/2);
   assert(Math.hypot(...l.welt(b.laenge/2,0).map((a,i)=>a-[l.mx,l.mz][i]))<1e-8);
@@ -169,6 +199,9 @@ for daten in dateien.values():
       if (!(o instanceof THREE.Mesh)) return;
       zahl++;
       const farbe = o.geometry.getAttribute('color');
+      const index = o.geometry.index;
+      assert(index && index.count%3===0);
+      assert(index.array.every((i:number)=>i<farbe.count),'Index außerhalb der entpackten Geometrie');
       for (let i=0;i<farbe.count;i++) {
         const art = Math.round(farbe.getX(i)*255);
         if ((art===20 || art===21) && farbe.getZ(i)===1) licht++;
@@ -179,19 +212,19 @@ for daten in dateien.values():
   });
   // Triebe, Blätter und Grashorste dazu, eine Farnvariante im Weltpuffer.
   assert(aufrufe[0]+aufrufe[1]+4<=14 && aufrufe[2]<=4);
-  if (neu) assert.deepEqual(aufrufe,[5,3,2],'Zeichenaufrufe des gesicherten Satzes');
+  assert.deepEqual(aufrufe,[5,3,2],'Zeichenaufrufe des gesicherten Satzes');
   assert.equal(stufen[0].stoffe.filter(m=>m.transparent).length,1);
   const masken = new Set();
   for(const stufe of stufen) for(const stoff of stufe.stoffe) {
-    if (!neu || !stoff.transparent) {
+    if (!stoff.transparent) {
       assert.equal(stoff.map?.colorSpace,THREE.SRGBColorSpace);
-      if (!neu || stoff.roughnessMap) assert.equal(stoff.roughnessMap?.colorSpace,THREE.NoColorSpace);
+      if (stoff.roughnessMap) assert.equal(stoff.roughnessMap?.colorSpace,THREE.NoColorSpace);
       assert.equal(stoff.normalMap?.colorSpace,THREE.NoColorSpace);
     }
     masken.add(stoff.userData.hausmaske);
   }
   assert.equal(masken.size,1);
-  if (neu) {
+  {
     const nah = stufen[0].gruppe;
     const saum = haussaum(l,bau.feld,{value:0},stufen[0].bereich,()=>{},m=>m.clone(),true,true);
     t.after(()=>saum.entsorge());
@@ -206,9 +239,9 @@ for daten in dateien.values():
     for (const netz of glb.meshes) for (const teil of netz.primitives)
       kosten+=farne.length*glb.accessors[teil.indices].count/3;
     console.log(kosten+' Dreiecke mit Saum und Farnen');
-    // D1721 Runde 3, Flo einschließlich der Weltinstanzen.
+    // D1721 Runde 4, Flo einschließlich der Weltinstanzen.
     assert.equal(saum.gruppe.children.length,4,'Kies, Ranken, Blätter und Horste');
-    assert(kosten+5600<=90_000,kosten+' Dreiecke mit Saum und Farnen, 5.600 für das Gelände reserviert');
+    assert(kosten+5600<=110_000,kosten+' Dreiecke mit Saum und Farnen, 5.600 für das Gelände reserviert');
     pruefeOberflaeche(nah);
     pruefeAuflager(nah,l,bau.feld,true);
     pruefeAuflager(stufen[1].gruppe,l,bau.feld,false);
@@ -243,6 +276,8 @@ for daten in dateien.values():
 function pruefeOberflaeche(nah: THREE.Group) {
   const netze = new Set<string>();
   let front=0, dunkel=1, hell=0, grat=0;
+  const bretter=new Set<number>(), koepfe=new Set<number>();
+  const laube=blatt.laube, unten=b.geschoss+laube.diele+laube.holm, oben=unten+laube.bruestung-2*laube.holm;
   nah.updateMatrixWorld(true);
   nah.traverse(o=>{
     if (!(o instanceof THREE.Mesh)) return;
@@ -253,6 +288,12 @@ function pruefeOberflaeche(nah: THREE.Group) {
     m.onBeforeCompile(shader as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
     assert(shader.fragmentShader.includes('reflectedLight.indirectDiffuse = max('));
     assert(!shader.fragmentShader.includes('reflectedLight.directDiffuse *= ao'));
+    if (!m.transparent) {
+      const licht=shader.fragmentShader.indexOf('vec3 streuHaus');
+      assert(licht>shader.fragmentShader.indexOf('#include <aomap_fragment>'));
+      assert(licht<shader.fragmentShader.indexOf('vec3 totalDiffuse ='));
+      assert(shader.fragmentShader.includes(STREUFAKTOR.toFixed(8)));
+    }
     const lage: THREE.Matrix4=shader.uniforms.uHausLage.value;
     assert(lage.equals(o.matrixWorld) && !lage.equals(new THREE.Matrix4()));
     const ort = g.getAttribute('position'), regen = g.getAttribute('zustand'), uv = g.getAttribute('uv');
@@ -290,6 +331,8 @@ function pruefeOberflaeche(nah: THREE.Group) {
       assert(kanal(bank,.01,3)>240 && kanal(bank,1.1,3)===0);
     }
     if (gruppe==='fest') {
+      assert.equal(shader.uniforms.uLaube.value.z,b.geschoss+laube.diele+laube.bruestung);
+      assert(shader.fragmentShader.includes('float spalt =') && shader.fragmentShader.includes('float scholle ='));
       assert.equal(m.roughnessMap?.colorSpace,THREE.NoColorSpace);
       assert.equal(shader.uniforms.uHaushoehe.value.colorSpace,THREE.NoColorSpace);
       assert.equal(shader.uniforms.uHaushoehe.value.image.src,'/material/hof-scans-hoehe.webp');
@@ -298,6 +341,12 @@ function pruefeOberflaeche(nah: THREE.Group) {
       p.fromBufferAttribute(ort,i).applyMatrix4(lage);
       assert(Math.abs(p.y-regen.getY(i))<1e-5);
       const art=Math.round(farbe.getX(i)*255);
+      if (art===9 && p.y>unten+.05 && p.y<oben-.05 && p.z>b.breite/2+laube.tiefe-laube.pfosten) {
+        bretter.add(Math.round(farbe.getZ(i)*255));
+        assert(Math.abs(farbe.getW(i)-(p.y-unten)/(oben-unten))<.003,'Brettlänge über den Zwischenringen');
+      }
+      if (art===14 && p.y<b.geschoss && p.y>b.geschoss-laube.balken && p.z>b.breite/2+laube.tiefe+.02)
+        koepfe.add(Math.round(farbe.getZ(i)*255));
       if (art===5 && Math.abs(farbe.getW(i)*.0255-blatt.dach.falz)<.00001) grat++;
       if (!kalk || art!==0 || p.z<b.breite/2-.005 || p.y<.03 || p.y>b.geschoss-.03) continue;
       // An der Südwand ist U = x, V = Höhe. Toleranz aus 1/1024 m UV + 16-Bit-Ortsraster.
@@ -314,6 +363,7 @@ function pruefeOberflaeche(nah: THREE.Group) {
   assert.deepEqual(netze,new Set(['fest','kalk','grob','glas']));
   assert(front>500,'Zusammenhängende Kalkfläche mit aufrechter UV in Metern');
   assert(hell-dunkel>.35);
+  assert(bretter.size>40 && koepfe.size>=10,'Eigenständige Brettfarben und Rissrichtungen nach Meshopt');
   assert(grat>0,'18-mm-Falz im gepackten Farbattribut');
 }
 

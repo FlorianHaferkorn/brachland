@@ -3,10 +3,12 @@
   "spiel": {
     "name": "foersterhaus", "region": "oental", "gebaeude": 1683, "ort": "dorf-foerster",
     "fundamentM": 4, "auslaufM": 6, "stufenM": [28, 42, 100, 140],
+    "laubenholz": {"fugeM": 0.014, "stichM": 0.018, "fehlstellen": [2, 8, 12]},
     "hang": {"gefaelle": 0.55, "wegGrenze": 0.45},
-    "umfeld": {"radiusM": 8, "pfadM": 1.05, "horste": 3200, "stauden": 66, "wein": [0.13, 0.53]},
+    "umfeld": {"radiusM": 8, "pfadM": 1.05, "horste": 6000, "stauden": 96, "wein": [0.13, 0.53],
+      "wuchshoeheM": {"aussen": [0.18, 0.36], "sockel": [0.32, 0.56], "staude": [0.38, 0.68], "farn": [0.48, 0.60]}},
     "saum": {"gras": 26, "farn": 6, "breiteM": 0.64, "abstandM": 0.16},
-    "quelle": "D1721, Flo, Zuordnung und Stufenzahl. Setzungen in m für Fundamentschürze, Böschung, Übergangsbänder ab Hausmitte und Pflanzsaum. Runde 3, 8 m um das Haus nach Flo. Pfadbreite in m, Stückzahlen und Weinwurzeln in m ab der Ecke als Setzung nach Zielbild. Vorderseite zum Ort."
+    "quelle": "D1721, Flo, Zuordnung und Stufenzahl. Setzungen in m für Fundamentschürze, Böschung, Übergangsbänder ab Hausmitte und Pflanzsaum. Runde 4, 8 m um das Haus nach Flo. Pfadbreite und Wuchshöhen in m, Stückzahlen und Weinwurzeln in m ab der Ecke als Setzung nach Zielbild. Fuge und maximale Biegung in m, Felder mit je einer Lücke ab 0 als Setzungen. Vorderseite zum Ort."
   },
   "saat": 1720,
   "laenge": 16.8, "breite": 8.8, "geschosse": 2, "geschoss": 2.88, "traufe": 5.52,
@@ -15,7 +17,8 @@
   "raster": [2, 5.2, 8.4, 11.6, 14.8],
   "vernagelt": [14.8],
   "fenster": {"breite": 1.28, "hoehe": 1.32, "bruestung": 0.88, "oben": 1.1, "stock": 0.068, "tiefe": 0.09, "ruecksprung": 0.105, "glas": 0.004, "falztiefe": 0.012, "gardine": 0.19, "sprosse": 0.029, "bank": 0.05, "sturz": 0.1},
-  "laden": {"dicke": 0.036, "luft": 0.012, "achse": 0.081, "band": 0.066, "eisen": 0.009, "stift": 0.013, "bretter": 4, "hang": 6, "abstandLoseGrad": 6, "anker": 0.038},
+  "laden": {"dicke": 0.036, "luft": 0.012, "achse": 0.081, "band": 0.066, "eisen": 0.009, "stift": 0.013, "bretter": 4, "laubenholz": {"fugeM": 0.014, "stichM": 0.018, "fehlstellen": [2, 8, 12]},
+    "hang": 6, "abstandLoseGrad": 6, "anker": 0.038},
   "tuer": {"x": 8.4, "breite": 1.16, "hoehe": 2.32, "bohlen": 7, "schwelle": 0.16, "tritt": 0.52, "ring": 0.064, "vordach": 0.8, "geweih": 0.43},
   "laube": {"zugang": [14.8, 4.4], "tiefe": 1.35, "feld": 1.68, "diele": 0.055, "brett": 0.18, "bruestung": 0.92, "holm": 0.085, "pfosten": 0.115, "balken": 0.23, "kopf": 0.13, "einband": 0.9},
   "holz": {"lagen": 12, "block": 0.2, "vorkopf": 0.18, "giebelbrett": 0.24, "schalung": 0.036, "fase": 0.008, "fuge": 0.004},

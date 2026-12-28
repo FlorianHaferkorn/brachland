@@ -10,7 +10,7 @@ import { STEIGUNG_MAX, TAST_WEITE } from '../src/spieler/klettern.js';
 import { baueWegKachel, zerlegeBaender, WEG_UEBER_GRUND } from '../src/world/baender.js';
 import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
 import { hausanschluss } from '../src/world/hausanschluss.js';
-import { hauswiese, pfadabstand } from '../src/world/haussaumplan.js';
+import { hausabstand, hauswiese, pfadabstand } from '../src/world/haussaumplan.js';
 import { hauslage, type Einbau } from '../src/world/hauslage.js';
 import { baueHoehenfeld, baueKachelGeometrie, baueKachelraster, hoeheAufFlaeche } from '../src/world/lod.js';
 import { entpackeWelt } from '../src/world/osm.js';
@@ -41,7 +41,7 @@ print(json.dumps(spiel.hindernisse(haus.baue(b,0))))
   const boden = hausanschluss(welt,feld,[l]);
   for (const {ring} of l.koerper) for (const [x,z] of ring)
     assert(Math.abs(hoeheAufFlaeche(boden,x,z)-y)<.001,'Auflager');
-  const wegabstand=feld.hausplanum!.wegabstand!, umfeld=b.spiel.umfeld!;
+  const wegabstand=feld.hausplanum!.wegabstand!, umfeld=b.spiel.umfeld;
   const wiese=hauswiese(l,wegabstand);
   assert.equal(wiese.length,umfeld.horste+umfeld.stauden);
   for(const {u,v,mass,kraut} of wiese) {
@@ -49,8 +49,7 @@ print(json.dumps(spiel.hindernisse(haus.baue(b,0))))
     assert(wegabstand(...l.welt(u,v))>=radius);
     assert(pfadabstand(b,u,v)>=umfeld.pfadM/2+radius);
   }
-  const alt = hausanschluss(welt,feld,[hauslage(Hausblatt.parse(blatt),mitte,h.achse,meter(ort.ort),y,teile)]);
-  assert(!alt.hausweg);
+  assert.equal(hausanschluss(welt,feld,[]),feld);
   const satz = zerlegeBaender(welt,boden,undefined,undefined,false,true);
   const abschnitte = [...satz.wege.values()].flat().filter(st=>st.vorplatz);
   const knick = abschnitte.find(st=>st.endQuer && st.osmWeg===108813724);
@@ -82,6 +81,10 @@ print(json.dumps(spiel.hindernisse(haus.baue(b,0))))
   };
   const vorher = wechsel(grob), nachher = wechsel(boden);
   assert(nachher.summe<vorher.summe && nachher.spitze<vorher.spitze,'Weniger und kleinere Knicke am Weg');
+  // Runde 3 erreichte im selben Profil 0,5203 m zweite Differenz
+  // unter der Tonne, am Fahrbahnrand selbst rund 0,49 m. Regression
+  // über alle Querprofile einschließlich der Plattenkante.
+  assert(nachher.spitze<.38 && nachher.summe<35.82,'Böschung unter der Tonne bleibt gerundet');
   const kosten = (g:typeof grund[number])=>(g.index?.count ?? g.getAttribute('position').count)/3;
   let bodenzuwachs=0, wegzuwachs=0;
   kacheln.forEach((k,i)=>{
@@ -92,7 +95,17 @@ print(json.dumps(spiel.hindernisse(haus.baue(b,0))))
     alt.dispose(); band.dispose();
   });
   console.log({bodenzuwachs,wegzuwachs});
-  // Flo gibt 90.000 vor, 84.400 davon sind für Haus und Saum reserviert.
+  for (const g of grund) {
+    const p=g.getAttribute('position');
+    for (let i=0;i<p.count;i++) {
+      const x=p.getX(i), z=p.getZ(i);
+      const hub: number = boden.feldwegrelief!.versatz(x,z)-feld.feldwegrelief!.versatz(x,z);
+      if (!hub) continue;
+      assert(hausabstand(b,...l.lokal(x,z))<umfeld.radiusM,'Hub nur im Hausumfeld');
+      assert(Math.abs(hub)<=wegabstand(x,z)*b.spiel.hang.wegGrenze+.0001,'Fahrbahnschutz in m');
+    }
+  }
+  // Unveränderter Teilrahmen von 5.600 Dreiecken für Grund und Weg.
   assert(bodenzuwachs>0 && wegzuwachs>0 && bodenzuwachs+wegzuwachs<=5600);
   let korrigiert=0;
   for (const g of strassen) {

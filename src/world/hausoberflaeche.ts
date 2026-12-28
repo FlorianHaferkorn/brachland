@@ -1,7 +1,8 @@
-/** D1721 Runde 3. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
+/** D1721 Runde 4. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
  * Farbe in sRGB, alle übrigen Kanäle linear, V nach oben (OpenGL). */
 import * as THREE from 'three';
 import type { Hausblatt } from '../data/schema.js';
+import { mitHauslicht } from './hauslicht.js';
 import { ladeBild } from './bildspeicher.js';
 import { wertrauschen } from './wandschaden.js';
 
@@ -76,7 +77,7 @@ function wandkarte(b:Hausblatt) {
 const KOPF = /* glsl */ `
 varying vec3 vHaus;
 varying float vHimmelHaus;
-uniform vec3 uMasse;
+uniform vec3 uMasse, uLaube;
 uniform vec4 uNaegel;
 uniform sampler2D uHausmaske;
 uniform sampler2D uHaushoehe;
@@ -157,6 +158,10 @@ float hoeheM = hoch*(brett ? .007*.87 : .002);
   vec3 relief = textureGrad(normalMap,kachel,dx,dy).xyz*2.-1.;
   relief.xy *= brett ? 1.28 : art>=16 ? .16 : 1.;
 #endif
+// Ableitungen vor der Werkstoffverzweigung, auch an Brettgrenzen.
+vec3 flaecheHaus = normalize(cross(dFdx(vHaus),dFdy(vHaus)));
+float breiteU = max(.001,fwidth(uvM.x));
+float pixelM = max(.0001,length(fwidth(vHaus))*.7071);
 vec3 ton;
 float moos = 0.;
 if (brett) {
@@ -188,6 +193,30 @@ if (brett) {
   ton *= mix(.64,1.34,los)*clamp(.19+hell*5.25+.64*(hoch-.5),.31,1.91);
   ton *= (1.+.18*faser)*(1.-.69*ast)*(1.-.67*riss)*(1.-.49*splitter);
   hoeheM += .00038*faser-.0018*ast-.0023*riss-.003*splitter;
+  if (art!=12 && art!=13) {
+    // Breite Spätholzzonen bleiben stehen, wenn das feine Faserbild
+    // kleiner als ein Pixel wird. Der Verlauf biegt um Astansätze ab.
+    float bogen = (quer-astX)*exp(-9.*astR*astR);
+    float band = (ader+.49*bogen)*(24.+14.*los)+13.*los+1.6*sin(8.*ader+los);
+    float spaet = sin(band)*(1.-smoothstep(.028,.092,breiteU));
+    float querRand = min(quer,1.-quer);
+    float fuge = 1.-smoothstep(.008,.066+breiteU*.35,querRand);
+    // Kernholz und verwitterte graue Bretter. Das Brettlos bestimmt den
+    // Grundton unabhängig von der Wahl des Scanstreifens.
+    float alter = fract(37.71*los);
+    vec3 patina = mix(vec3(.64,.48,.36),vec3(.94,1.03,1.13),alter);
+    if (art==10) patina = vec3(1.,.96,.89);
+    ton *= patina * (1.+.36*spaet) * (1.-.73*fuge);
+    hoeheM += .0008*spaet-.002*fuge;
+    // Nur an der Laube. Niederschlag erreicht die Oberseite der Holme,
+    // die gebrochene Kante und die vorspringenden Enden der Träger.
+    float aussen = max(-vHaus.x,vHaus.z-uMasse.y*.5);
+    float auflage = smoothstep(.47,.95,flaecheHaus.y)*smoothstep(.65,1.18,aussen);
+    float kolonie = .44*wand.g+.29*(1.-hoch)+.27*wand.b+.13*regen;
+    moos = auflage*smoothstep(.47,.65,kolonie)*step(uLaube.x-uLaube.y,vHaus.y)
+      *(1.-step(uLaube.z+.01,vHaus.y));
+    hoeheM += .004*moos;
+  }
   if (art==11 || art==12 || art==26) {
     float kante = 1.-smoothstep(.002,.095,min(uvM.x,1.-uvM.x));
     float unten = 1.-smoothstep(.01,.18,vColor.a);
@@ -201,6 +230,21 @@ if (brett) {
     float abrieb = .43*(1.-hoch)+.37*(1.-ao)+.25*smoothstep(.10,.24,hell);
     float blank = smoothstep(.46,.52,abrieb+.19*kante+.14*unten+.10*regen+.42*nagel+.42*riss+.11*ast);
     vec3 lack = art==12 ? vec3(.056,.096,.119) : vec3(.038,.071,.047);
+    if (art!=12) {
+      // An der Westseite trifft Schlagregen selbst die geschützten
+      // oberen Läden. Offene Risse verbreitern sich zu Lackinseln.
+      float west = 1.-smoothstep(0.,uMasse.x*.55,vHaus.x);
+      float wetter = clamp(.64*regen+.36*west,0.,1.);
+      float streifen = sin(ader*44.+2.6*sin(uvM.y*4.+los*11.)+los*27.);
+      float scholle = .46*wand.b+.31*(1.-hoch)+.14*streifen+.09*faser;
+      float verlust = scholle+.17*wetter+.21*kante+.18*unten+.56*nagel+.32*riss+.13*ast;
+      blank = max(blank,smoothstep(.52,.61,verlust));
+      lack = mix(vec3(.021,.052,.034),vec3(.104,.129,.087),wetter)
+        * (.76+.45*fract(los*17.));
+      // Freigelegtes, ausgeblichenes Splintholz an den Abrisskanten.
+      ton = mix(ton,vec3(.28,.158,.075)*(.42+hoch),.52+.22*faser);
+      hoeheM -= .0006*4.*blank*(1.-blank);
+    }
     ton = mix(lack*(.71+.53*hoch+.09*faser),ton,blank);
     hoeheM += .00042*(1.-blank);
   }
@@ -231,6 +275,22 @@ if (brett) {
   float ring = sin(radius*1570.8+hell*3.+1.4*sin(radius*131.))*(1.-smoothstep(.0007,.002,fwidth(radius)));
   ton = (art==14 ? vec3(.095,.062,.039) : vec3(.34,.22,.11))*(.68+hell+.25*ring);
   hoeheM += .00028*ring;
+  if (art==14) {
+    // Trocknungsrisse vom Rand zum Mark. Halbbreite außen bis
+    // 3 mm, darunter Flächendeckung statt flimmernder schwarzer Linien.
+    float spalt = 0.;
+    for (int i=0;i<3;i++) {
+      float winkel = 6.283185*los+float(i)*2.19+.23*sin(17.*los+float(i));
+      vec2 strahl = vec2(cos(winkel),sin(winkel));
+      float laenge = dot(mark,strahl);
+      float quer = dot(mark,vec2(-strahl.y,strahl.x))+.0016*sin(211.*laenge+winkel);
+      float halb = .003*smoothstep(.012+.014*float(i),.108,laenge);
+      float k = max(pixelM,halb);
+      spalt = max(spalt,(1.-smoothstep(0.,k,abs(quer)))*halb/k);
+    }
+    ton *= 1.-.94*spalt;
+    hoeheM -= .004*spalt;
+  }
 } else if (art<=19) {
   ton = art==16 ? vec3(.116,.053,.025) : art==17 ? vec3(.074,.060,.048) :
         art==18 ? vec3(.32,.35,.36) : vec3(.42,.4,.37);
@@ -290,12 +350,13 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
       : probe.karte==='hoehe' ? 'vec3(clamp(.5+hoeheM/0.008,0.,1.))'
       : probe.karte==='maske' ? 'wand.rga' : probe.karte==='ao' ? 'vec3(vHimmelHaus)' : '';
     Object.assign(m.userData,{glut,hausmaske:karte});
-    m.customProgramCacheKey=()=>['haus-r3',art,relief,probe.ao,ansicht].join('-');
+    m.customProgramCacheKey=()=>['haus-r4',art,relief,probe.ao,ansicht].join('-');
     m.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,{
         uHausLage:{value:lage}, uHausmaske:{value:karte}, uHaushoehe:{value:bilder.hoehe},
         uUnterputz:{value:bilder.grob.map}, uGrobM:{value:PUTZ_M.grob},
         uGlut:glut, uNaegel:{value:new THREE.Vector4().fromArray(naegel)},
+        uLaube:{value:new THREE.Vector3(b.geschoss,b.laube.balken,b.geschoss+b.laube.diele+b.laube.bruestung)},
         uMasse:{value:new THREE.Vector3(b.laenge,b.breite,b.traufe)},
         uKachelM:{value:putz ? PUTZ_M[art] : 1}, uDachstreckung:{value:1/Math.cos(b.neigung*Math.PI/180)},
       });
@@ -335,6 +396,7 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
           reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung);
           reflectedLight.indirectSpecular *= max(.35,ao);`)
         .replace('#include <emissivemap_fragment>','if (art==20 || art==21) totalEmissiveRadiance += vec3(.30,.21,.11)*los*uGlut;');
+      if (!glas) sh.fragmentShader = mitHauslicht(sh.fragmentShader,'1.','ao');
       if (ansicht) sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>',
         `gl_FragColor.rgb = ${ansicht};`);
       if (relief) sh.fragmentShader='#define HAUS_RELIEF\n'+sh.fragmentShader;

@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { ladeBild } from './bildspeicher.js';
 import { HORST_SCHWELLE, horstRechteckAbWurzel, ladeHorstAtlas, leereHorstTextur } from './grashorst.js';
+import { mitSaumlicht } from './hauslicht.js';
 import type { Hauslage } from './hauslage.js';
-import { hauswiese, ranken, saumplan } from './haussaumplan.js';
-import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
+import { hauswiese, kiesbreite, ranken, saumplan, wiesenkarten } from './haussaumplan.js';
+import { FELDWEG_TEILE, hoeheAufFlaeche, LOD_STUFEN, type HoehenFeld } from './lod.js';
 import type { PropInstanz } from './props.js';
 import { mulberry } from './wandschaden.js';
 export { freierHaussaum } from './haussaumplan.js';
@@ -24,26 +25,43 @@ export function hausfarne(l: Hauslage, feld: HoehenFeld): PropInstanz[] {
 /** D298 gravel_floor_02, 2 m je Wiederholung (HERKUNFT.md). Auf Bodenniveau
  * ohne Stufe. Der Tiefenversatz gehört nur in den Tiefenpuffer. */
 function kiesstreifen(l: Hauslage, feld: HoehenFeld) {
-  const { b } = l, { breiteM, abstandM } = b.spiel.saum;
-  const wurf = mulberry(b.saat+3), anzahl = Math.ceil(b.laenge/abstandM);
-  const ort: number[] = [], uv: number[] = [], index: number[] = [], ton: number[] = [];
-  for (let i=0;i<=anzahl;i++) {
-    const u = i/anzahl*b.laenge;
-    const tritt = Math.abs(u-b.tuer.x)<b.tuer.breite;
-    const breite = abstandM + breiteM*(tritt ? 1 : .62+.34*wurf());
-    for (const d of [0,breite]) {
-      const [x,z] = l.welt(u,b.breite/2+d);
-      ort.push(x,hoeheAufFlaeche(feld,x,z),z);
-      uv.push(u/2,-d/2);
-      const licht = d ? .83+.17*wurf() : .44;
-      ton.push(licht,licht,licht);
-    }
-    const a=2*i;
-    if (i) index.push(a-2,a-1,a,a,a-1,a+1);
+  const { b } = l, { abstandM } = b.spiel.saum;
+  const wurf = mulberry(b.saat+3);
+  const ort: number[] = [], uv: number[] = [], index: number[] = [], ton: number[] = [], rand: number[] = [];
+  // Dieselbe Nebendiagonale und Rasterlage wie hoeheAufFlaeche. Lange
+  // Dreiecke quer zur Mauer würden in der gerundeten Böschung verschwinden.
+  const schritt=LOD_STUFEN[0].schritt/FELDWEG_TEILE, halb=schritt/Math.SQRT2;
+  const w=b.breite/2, tiefe=b.spiel.saum.breiteM+b.tuer.tritt+abstandM;
+  const ecken=[l.welt(0,w),l.welt(0,w+tiefe),l.welt(b.laenge,w),l.welt(b.laenge,w+tiefe)];
+  const achse=(i:number,mitte:number)=>{
+    const punkte=ecken.map(p=>(p[i]+mitte)/schritt);
+    return [Math.floor(Math.min(...punkte))*schritt-mitte,Math.ceil(Math.max(...punkte))*schritt-mitte];
+  };
+  const [x0,x1]=achse(0,feld.breiteMeter/2), [z0,z1]=achse(1,feld.tiefeMeter/2);
+  const spalten=1+Math.round((x1-x0)/schritt), eckpunkte=new Map<number,number>();
+  function punkt(x:number,z:number) {
+    const k=Math.round((x-x0)/schritt)+spalten*Math.round((z-z0)/schritt);
+    const vorhanden=eckpunkte.get(k);
+    if(vorhanden!==undefined) return vorhanden;
+    const i=ort.length/3, [u,v]=l.lokal(x,z), d=v-w;
+    eckpunkte.set(k,i);
+    ort.push(x,hoeheAufFlaeche(feld,x,z),z);
+    uv.push(u/2,-d/2);
+    rand.push(kiesbreite(l,u)+abstandM*wurf()-d);
+    const licht=.58+(.25+.17*wurf())*THREE.MathUtils.smoothstep(d,0,b.spiel.saum.breiteM);
+    ton.push(licht,licht,licht);
+    return i;
+  }
+  for(let z=z0;z<z1;z+=schritt) for(let x=x0;x<x1;x+=schritt) {
+    const [u,v]=l.lokal(x+schritt/2,z+schritt/2);
+    if(u< -halb || u>b.laenge+halb || v<w-halb || v>w+tiefe+halb) continue;
+    const a=punkt(x,z), c=punkt(x,z+schritt), d=punkt(x+schritt,z), e=punkt(x+schritt,z+schritt);
+    index.push(a,c,d,d,c,e);
   }
   const g = new THREE.BufferGeometry().setIndex(index);
   g.setAttribute('position',new THREE.Float32BufferAttribute(ort,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(ton,3));
+  g.setAttribute('kiesrand',new THREE.Float32BufferAttribute(rand,1));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();
   // Bis der Scan bereit ist (und bei Ladefehlern) bleibt der Untergrund sichtbar.
@@ -65,12 +83,17 @@ function kiesstreifen(l: Hauslage, feld: HoehenFeld) {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = 4;
   m.map = map;
+  m.customProgramCacheKey = ()=>'haussaum-kies-'+abstandM+'-'+b.laenge;
   m.onBeforeCompile = sh=>{
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      // Am Übergang zur Narbe bleiben einzelne helle Steine liegen.
+    sh.vertexShader = 'attribute float kiesrand; varying float vKiesrand;\n'+
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKiesrand = kiesrand;');
+    sh.fragmentShader = 'varying float vKiesrand;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      // Die überstehenden Rasterzellen am Grundriss ausstanzen.
+      // Die letzten 16 cm der Schüttung lösen sich in einzelne Steine auf.
       float korn = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-      if (-2.*vMapUv.y > .45 + .40*smoothstep(.04,.31,korn)) discard;
-      diffuseColor.rgb *= .74;`);
+      if (vMapUv.x<0. || vMapUv.x>${(b.laenge/2).toFixed(5)} || vMapUv.y>0. ||
+          vKiesrand < ${abstandM.toFixed(5)}*(1.-smoothstep(.04,.31,korn))) discard;
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(korn),.45)*.94;`);
   };
   return new THREE.Mesh(g,m);
 }
@@ -154,7 +177,7 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
     sh.vertexShader = 'attribute vec4 ausschnitt; attribute vec2 fusskante; varying float vSpitze;\n'+
       sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
       vSpitze = uv.y;
-      vMapUv = ausschnitt.xy + (.008 + .984*uv)*ausschnitt.zw;`)
+      vMapUv = ausschnitt.xy + ((4. + 376.*uv)/384.)*ausschnitt.zw;`)
       .replace('#include <project_vertex>',`
       transformed.y += mix(fusskante.x,fusskante.y,uv.x);
       #include <project_vertex>`);
@@ -162,8 +185,8 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
       diffuseColor.rgb *= mix(.52,1.14,smoothstep(.0,.65,vSpitze))/max(.002,diffuseColor.a);`);
   };
   const stellen = [
-    ...saumplan(l,'gras').map(p=>({...p,kraut:true})),
-    ...(l.b.spiel.runde===2 ? hauswiese(l,feld.hausplanum?.wegabstand) : []),
+    ...saumplan(l,'gras').map(p=>({...p,kraut:false})),
+    ...hauswiese(l,feld.hausplanum?.wegabstand),
   ];
   const o = new THREE.Object3D(), wurf=mulberry(l.b.saat+32);
   const g = new THREE.PlaneGeometry(1,1).translate(0,.5,0);
@@ -192,9 +215,9 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
   m.addEventListener('dispose',()=>{ aktiv=false; platzhalter.dispose(); });
   if (typeof document!=='undefined') void ladeHorstAtlas().then(({textur,kacheln})=>{
     if (!aktiv) return;
-    const gruen=kacheln.filter(k=>k.art==='gruen'), kraeuter=kacheln.filter(k=>k.art==='kraut');
-    stellen.forEach(({kraut},i)=>{
-      const auswahl=kraut ? kraeuter : gruen;
+    const {gruen,stauden,aehren}=wiesenkarten(kacheln);
+    stellen.forEach(({kraut,mass},i)=>{
+      const auswahl=kraut ? stauden : mass>l.b.spiel.umfeld.wuchshoeheM.aussen[1] ? aehren : gruen;
       ausschnitt.setXYZW(i,...horstRechteckAbWurzel(auswahl[Math.floor(wurf()*auswahl.length)]));
     });
     ausschnitt.needsUpdate=true;
@@ -216,6 +239,7 @@ export function haussaum(l: Hauslage, feld: HoehenFeld, zeit: Zeit, bereich: THR
   const netze = [kies,...pflanzen,...(mitGras && mitPflanzen ? [gras(l,feld,zeit,kraut)] : [])];
   for (const mesh of netze) {
     mesh.receiveShadow = true;
+    mitSaumlicht(mesh.material,l);
     blende(mesh.material,bereich);
     gruppe.add(mesh);
   }

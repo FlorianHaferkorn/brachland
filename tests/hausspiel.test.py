@@ -17,12 +17,13 @@ class Hausspiel(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.blatt = json.loads(haus.BLATT.read_text(encoding='utf8'))
+        cls.blatt['spiel']['runde'] = 2
         bau = haus.baue(cls.blatt, 0)
         cls.dateien, cls.info = spiel.ausgabe(bau)
         print(json.dumps(cls.info, ensure_ascii=False))
 
     def lese(self, stufe: str) -> tuple[dict, bytes]:
-        daten = self.dateien[self.blatt['spiel']['name']+'-'+stufe+'.glb']
+        daten = self.dateien[self.blatt['spiel']['name']+'-r4-'+stufe+'.glb']
         self.assertEqual(len(daten), self.info[stufe]['byte'])
         kopf = struct.unpack_from('<4sIII4s', daten)
         self.assertEqual(kopf[:3], (b'glTF', 2, len(daten)))
@@ -36,37 +37,43 @@ class Hausspiel(unittest.TestCase):
     def test_budget(self) -> None:
         self.assertEqual(len(self.dateien), 3)
         self.assertLessEqual(sum(map(len, self.dateien.values())), 3_000_000)
-        self.assertLessEqual(self.info['atlas_byte'], 6_000_000)
-        self.assertEqual(self.info['hausmaske_r8_byte'], 256*128)
+        self.assertLessEqual(self.info['atlas_byte'], 10_000_000)
+        self.assertEqual(self.info['hausmaske_rgba8_byte'], 512*256*4)
 
     def test_stufen(self) -> None:
         for stufe in spiel.STUFEN:
             g, daten = self.lese(stufe)
+            self.assertTrue({'EXT_meshopt_compression','KHR_mesh_quantization'} <= set(g['extensionsRequired']))
+            knoten = g['nodes'][0]
             extras = g['scenes'][0]['extras']
             self.assertEqual((extras['stufe'], extras['blatt']), (stufe, self.blatt))
             teile = g['meshes'][0]['primitives']
             self.assertEqual(len(teile), self.info[stufe]['aufrufe'])
-            self.assertLessEqual(len(teile), 4 if stufe == 'fern' else 5)
+            self.assertEqual(len(teile),dict(nah=5,mittel=3,fern=2)[stufe])
             self.assertEqual(sum(t['extras']['scheibe'] for t in teile), int(stufe != 'fern'))
             zahl, fuss = 0, 0
             for teil in teile:
                 a = g['accessors']
                 idx = a[teil['indices']]
                 self.assertEqual(idx['componentType'], 5123)
-                i = g['bufferViews'][idx['bufferView']]['byteOffset']
-                indizes = struct.unpack_from(f"<{idx['count']}H", daten, i)
-                self.assertEqual(len(indizes)%3, 0)
-                zahl += len(indizes)//3
+                # Die Indizes stehen nun im komprimierten Block. Ihre
+                # Grenzen prüft hausblatt.test.ts an der dekodierten Datei.
+                for k in (teil['indices'],*teil['attributes'].values()):
+                    sicht = g['bufferViews'][a[k]['bufferView']]
+                    block = sicht['extensions']['EXT_meshopt_compression']
+                    self.assertLessEqual(block.get('byteOffset',0)+block['byteLength'],len(daten))
+                self.assertEqual(idx['count']%3, 0)
+                zahl += idx['count']//3
                 ort, uv, maske = [a[teil['attributes'][k]] for k in ('POSITION', 'TEXCOORD_0', 'COLOR_0')]
-                self.assertLess(max(indizes), ort['count'])
-                self.assertEqual(ort['componentType'], 5126)
+                self.assertEqual(ort['componentType'], 5122)
+                self.assertTrue(ort['normalized'])
                 self.assertEqual(maske['type'], 'VEC4')
                 self.assertTrue(maske['normalized'] and uv['normalized'])
                 self.assertEqual(ort['count'], uv['count'])
                 self.assertEqual(ort['count'], maske['count'])
-                fuss = min(fuss, ort['min'][1])
+                fuss = min(fuss, knoten['translation'][1]+knoten['scale'][1]*ort['min'][1]/32767)
             self.assertEqual(zahl, self.info[stufe]['dreiecke'])
-            self.assertAlmostEqual(fuss, -self.blatt['spiel']['fundamentM'], places=5)
+            self.assertAlmostEqual(fuss, -self.blatt['spiel']['fundamentM'], delta=knoten['scale'][1]/32767)
 
     def test_einbauten(self) -> None:
         g, _ = self.lese('nah')
@@ -97,7 +104,7 @@ class Hausspiel(unittest.TestCase):
                         spiel.bewitterung(b, (0, y, b['geschoss'])))
 
     def test_spaltholz_und_bruestung(self) -> None:
-        b = dict(self.blatt,spiel=dict(self.blatt['spiel'],runde=2))
+        b = self.blatt
         bau = haus.baue(b,0)
         pruefung.pruefe_stapel(bau.teile,lambda _: None)
         formen, hoehen = set(), set()
@@ -122,7 +129,33 @@ class Hausspiel(unittest.TestCase):
 
         bruestung = [t.netz for t in bau.teile if t.art=='Laubenfeld']
         self.assertTrue(bruestung)
-        for netz in bruestung:
+        holz = b['spiel']['laubenholz']
+        luecken = []
+        boegen = []
+        for feld,netz in enumerate(bruestung):
+            bretter = {}
+            for i,(stueck,breite,hoehe) in netz.brettteile.items():
+                if breite <= b['laube']['diele']:
+                    continue
+                bretter.setdefault(stueck,[]).extend(netz.flaechen[i][1])
+            grenzen = []
+            for punkte in bretter.values():
+                xs,_,zs = zip(*punkte)
+                grenzen.append((min(xs),max(xs)))
+                unten = min(zs)
+                oben = max(zs)
+                self.assertAlmostEqual(unten,b['laube']['diele']+b['laube']['holm'])
+                self.assertAlmostEqual(oben,unten+hoehe)
+                y0 = max(y for _,y,z in punkte if z==unten)
+                self.assertAlmostEqual(y0,max(y for _,y,z in punkte if z==oben))
+                innen = [y for _,y,z in punkte if unten+.2*hoehe<z<oben-.2*hoehe]
+                boegen.append(abs(max(innen)-y0))
+            grenzen.sort()
+            for (_,rechts),(links,_) in zip(grenzen,grenzen[1:]):
+                if links-rechts > b['laube']['brett']:
+                    luecken.append(feld)
+                else:
+                    self.assertAlmostEqual(links-rechts,holz['fugeM'])
             # Vorderkante über dem Holm, Hinterkante trägt durchgehend.
             laube = b['laube']
             unten = laube['diele']+laube['holm']
@@ -136,6 +169,10 @@ class Hausspiel(unittest.TestCase):
                     self.assertGreaterEqual(z,unten)
                     if y>vorne:
                         self.assertAlmostEqual(z,unten)
+
+        self.assertEqual(luecken,holz['fehlstellen'])
+        self.assertLessEqual(max(boegen),holz['stichM'])
+        self.assertGreater(max(boegen),.75*holz['stichM'])
 
 
 if __name__ == '__main__':

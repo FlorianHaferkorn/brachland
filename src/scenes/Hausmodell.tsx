@@ -19,10 +19,7 @@ import { orientierteHuelle } from '../world/terrain.js';
 import { trittflaeche } from '../world/trittflaeche.js';
 import type { Regenschutz } from '../world/regenschutz.js';
 import { mitRegionslicht } from '../world/regionslicht.js';
-import { mulberry, type PropInstanz } from '../world/props.js';
-import { wachseEfeu } from '../world/efeuwuchs.js';
-import { kachelGeometrie, kartenMaterial, kartenMatrizen, type EfeuKarte } from '../world/efeukarten.js';
-import { horstgeometrie } from '../world/torfstadelbau.js';
+import type { PropInstanz } from '../world/props.js';
 import { krautMaterial } from './Hofkraut.js';
 import { istAus } from './abschalter.js';
 import { useSpielbild } from './spielbild.js';
@@ -64,9 +61,8 @@ function stufe(gruppe: THREE.Group, stoffe: THREE.MeshStandardMaterial[]) {
 
 function hausprobe(suche: string) {
   const parameter = new URLSearchParams(suche);
-  const neu = musterhausRunde(suche)===2;
-  const an = (name:string) => !neu || parameter.get('haus'+name)!=='0';
-  const karte = neu ? parameter.get('hauskarte') : null;
+  const an = (name:string) => parameter.get('haus'+name)!=='0';
+  const karte = parameter.get('hauskarte');
   return { karte, stoff:an('stoff'), pflanzen:an('pflanzen'), relief:an('relief'), schatten:an('schatten'),
     glas:an('glas'), ao:an('ao'), detail:an('detail') };
 }
@@ -75,7 +71,7 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
   const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gruppen: THREE.Group[] = [];
   for (const art of ['nah','mittel','fern']) {
-    const url = '/hausbau/' + b.spiel.name + (b.spiel.runde === 2 ? '-r3-' : '-') + art + '.glb';
+    const url = '/hausbau/' + b.spiel.name + '-r4-' + art + '.glb';
     const antwort = await fetch(url);
     if (!antwort.ok) throw Error(url + ' fehlt');
     const daten = await antwort.arrayBuffer();
@@ -85,11 +81,8 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
     if (!scene.children.length) throw Error(url + ' ist leer');
     gruppen.push(scene);
   }
-  // Der gesicherte erste Satz enthält noch keine Böschungswerte.
-  if (!b.spiel.runde && !gruppen[0].userData.blatt?.spiel?.hang) delete quelle.spiel.hang;
-  if (!b.spiel.runde && !gruppen[0].userData.blatt?.spiel?.umfeld) delete quelle.spiel.umfeld;
   const { teile, tritt } = pruefeHausdaten(quelle, gruppen.map(g=>g.userData));
-  const stoff = await ladeHausstoffe('/material/',b.spiel.runde===2 ? probe : undefined);
+  const stoff = await ladeHausstoffe('/material/',probe);
   const stufen = gruppen.map(g=>stufe(g,stoff(g)));
   for (const s of stufen) {
     if (!probe.schatten || !probe.glas) s.gruppe.traverse(o=>{
@@ -105,13 +98,13 @@ type Modell = Awaited<ReturnType<typeof laden>>;
 export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
   blaetter = import.meta.glob('../../content/hausblaetter/*.json', { eager: true, import: 'default' }),
   suche = typeof location === 'undefined' ? '' : location.search) {
-  if (istAus('haeuser')) return;
+  if (!musterhausRunde(suche) || istAus('haeuser')) return;
   const modelle: Modell[] = [];
   const probe = hausprobe(suche);
   for (const quelle of Object.values(blaetter)) {
     // Für den vollständigen GLB-Abgleich auch die Blender-Felder behalten.
     const blatt = structuredClone(quelle) as Hausblatt;
-    if (musterhausRunde(suche)===2 && blatt?.spiel && typeof blatt.spiel==='object') blatt.spiel.runde=2;
+    if (blatt?.spiel && typeof blatt.spiel==='object') blatt.spiel.runde=2;
     const daten = Hausblatt.safeParse(blatt);
     if (!daten.success || daten.data.spiel.region !== region) continue;
     try {
@@ -161,7 +154,7 @@ function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortsla
   const lagen = haeuser.map(h=>h.lage);
   const boden = hausanschluss(welt,feld,lagen);
   return { haeuser, koerper, tueren, Schicht, pflanzen,
-    feld: lagen[0].b.spiel.runde===2 ? { ...boden, haussaum:freierHaussaum(lagen), hausboden:hausboden(lagen) } : boden };
+    feld: { ...boden, haussaum:freierHaussaum(lagen), hausboden:hausboden(lagen) } };
 }
 export type Hausbestand = ReturnType<typeof aufstellen>;
 
@@ -176,108 +169,9 @@ function pflanzen(haeuser: Haus[], props: PropInstanz[], feld: HoehenFeld) {
       return u < -b.laube.tiefe || u > b.laenge+b.ueberstand || v < -b.breite/2-b.ueberstand
         || v > b.breite/2+b.laube.tiefe+b.tuer.breite;
     });
-    if (b.spiel.runde === 2) {
-      if (modell.probe.pflanzen) props.push(...hausfarne(l,feld));
-      continue;
-    }
-    const wurf = mulberry(b.saat);
-    for (const [x,z] of saum(l,b.spiel.saum.farn,wurf,Math.hypot(.442,.491)*.89))
-      props.push({ art:'farn', variante:1, position:[x,hoeheAufFlaeche(feld,x,z),z], drehung:wurf()*Math.PI*2, skalierung:.65+wurf()*.24 });
+    if (modell.probe.pflanzen) props.push(...hausfarne(l,feld));
   }
   return props;
-}
-
-// Wie in haus.py. Die halbe Diagonale von farn_scan_a in m bei maximaler Größe
-// lässt die Wedel bei jeder Drehung außerhalb der Mauer.
-function saum(l: Hauslage, zahl: number, wurf: ()=>number, radius = .10) {
-  const {b,teile} = l, {abstandM,breiteM} = b.spiel.saum, punkte: [number,number][] = [];
-  const rand = Math.max(abstandM,radius);
-  for (let i=0;i<zahl*32 && punkte.length<zahl;i++) {
-    const u = wurf()*b.laenge, v = b.breite/2+abstandM+breiteM*wurf();
-    if (v-b.breite/2 < rand || Math.abs(b.tuer.x-u) < b.tuer.breite ||
-        teile.some(t => u>t.x0-rand && u<t.x1+rand && v<t.z1+rand)) continue;
-    const [x,z] = l.welt(u,v);
-    if (!punkte.some(([a,c])=>Math.hypot(a-x,c-z)<radius)) punkte.push([x,z]);
-  }
-  return punkte;
-}
-
-/** Eine abgewickelte Ecke für den Wuchs aus einem Stock. Am Laubenboden
- * endet die Haftfläche. Die Ranken laufen auch auf die Giebelwand. */
-function bewuchs(l: Hauslage, feld: HoehenFeld, zeit: { value: number }, bereich: THREE.Vector2) {
-  const { b } = l, w = b.breite/2, wurf = mulberry(b.saat+1);
-  const gruppe = new THREE.Group(), matrix = new THREE.Matrix4().makeRotationY(l.drehung);
-  const [x,z] = l.welt(0,0);
-  matrix.setPosition(x,l.y,z);
-  const karten: EfeuKarte[] = [];
-  const f = b.fenster, ecke = w-f.breite;
-  const wuchs = wachseEfeu({
-    laenge:ecke+b.raster[0], wurzel:ecke+b.vorplatz.efeu.wurzeln[0], bodenBei:()=>0,
-    traufe:b.geschoss-b.laube.balken, staerke:1, zufall:wurf, ueberwaechst:false,
-    oeffnungen:[{u0:ecke+b.raster[0]-f.breite,u1:ecke+b.raster[0],y0:f.bruestung,y1:f.bruestung+f.hoehe}],
-  });
-  const haut = b.vorplatz.efeu.trieb;
-  const punkt = (u:number,y:number) => new THREE.Vector3(Math.max(-haut,u-ecke),y,w+Math.min(haut,u-ecke+haut));
-  const holz = new THREE.MeshStandardMaterial({ color:0x493b27, roughness:1 });
-  const triebe = new THREE.InstancedMesh(new THREE.CylinderGeometry(.8,1,1,5),holz,wuchs.strecken.length);
-  const o = new THREE.Object3D(), oben = new THREE.Vector3(0,1,0);
-  wuchs.strecken.forEach(({a,b},i)=>{
-    const start = punkt(a.u,a.y), ende = punkt(b.u,b.y), achse = ende.clone().sub(start);
-    const r = haut*(.18+.82*a.alter);
-    o.position.lerpVectors(start,ende,.5);
-    o.scale.set(r,achse.length()+r,r);
-    o.quaternion.setFromUnitVectors(oben,achse.normalize());
-    o.updateMatrix();
-    triebe.setMatrixAt(i,o.matrix.premultiply(matrix));
-    if (b.y < .28 || (b.ordnung && wurf() < .55)) return;
-    karten.push({ ort:ende.toArray(), normal:b.u<ecke?[-1,0]:[0,1], winkel:Math.atan2(-b.du,b.dy),
-      vorstand:.12, groesse:.6+.25*b.alter, saat:Math.floor(wurf()*2147483647) });
-  });
-  gruppe.add(triebe);
-  const laub = kartenMaterial('efeu',.55);
-  // UV der vier Atlasfelder je Instanz. Ein Aufruf auch bei verzweigtem Wuchs.
-  const matrizen = kartenMatrizen(karten), anzahl = matrizen.reduce((n,a)=>n+a.length,0);
-  const g = kachelGeometrie(0), versatz = new THREE.InstancedBufferAttribute(new Float32Array(2*anzahl),2);
-  const blaetter = new THREE.InstancedMesh(g,laub,anzahl);
-  let i = 0;
-  matrizen.forEach((liste,k)=>liste.forEach(m=>{
-    versatz.setXY(i,(k%2)/2,-Math.floor(k/2)/2);
-    blaetter.setMatrixAt(i++,m.premultiply(matrix));
-  }));
-  g.setAttribute('kachel',versatz);
-  // D359. Auch im Schatten muss die ausgestanzte Kontur zur gewählten Atlaszelle passen.
-  const schatten = new THREE.MeshDepthMaterial({ map:laub.map, alphaTest:laub.alphaTest, depthPacking:THREE.RGBADepthPacking });
-  for (const m of [laub,schatten]) {
-    const alt = m.onBeforeCompile;
-    m.onBeforeCompile = function(sh,gl) {
-      alt.call(this,sh,gl);
-      sh.vertexShader = 'attribute vec2 kachel;\n'+sh.vertexShader.replace('#include <uv_vertex>',
-        '#include <uv_vertex>\n vMapUv += kachel;\n#ifdef USE_NORMALMAP\n vNormalMapUv += kachel;\n#endif\n');
-    };
-  }
-  blende(schatten,bereich);
-  blaetter.castShadow = true;
-  blaetter.customDepthMaterial = schatten;
-  gruppe.add(blaetter);
-  const stellen = saum(l,b.spiel.saum.gras,wurf);
-  const gras = new THREE.InstancedMesh(horstgeometrie('pfeifengras',b.saat),
-    krautMaterial(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.92 }),zeit),stellen.length);
-  stellen.forEach(([x,z],i)=>{
-    o.position.set(x,hoeheAufFlaeche(feld,x,z)-.01,z);
-    o.rotation.set(0,wurf()*Math.PI*2,0);
-    o.scale.setScalar(.38+.45*wurf());
-    o.updateMatrix();
-    gras.setMatrixAt(i,o.matrix);
-  });
-  if (!istAus('gras')) gruppe.add(gras);
-  for (const mesh of [triebe,blaetter,gras]) {
-    mesh.receiveShadow = true;
-    blende(mesh.material,bereich);
-  }
-  return { gruppe, entsorge() {
-    schatten.dispose();
-    for (const mesh of [triebe,blaetter,gras]) { mesh.dispose(); mesh.geometry.dispose(); mesh.material.dispose(); }
-  } };
 }
 
 /** Die mittlere Stufe enthält die durchgehenden Deckreihen und die
@@ -322,9 +216,7 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
   const bau = useMemo(()=>{
     const { tritt,dach,matrix } = hausauflage(haus);
     const zeit = { value:0 };
-    const gruen = l.b.spiel.runde===2
-      ? haussaum(l,feld,zeit,stufen[0].bereich,blende,krautMaterial,probe.pflanzen && !istAus('gras'),probe.pflanzen)
-      : bewuchs(l,feld,zeit,stufen[0].bereich);
+    const gruen = haussaum(l,feld,zeit,stufen[0].bereich,blende,krautMaterial,probe.pflanzen && !istAus('gras'),probe.pflanzen);
     return { tritt,dach,matrix,zeit,gruen };
   },[haus,feld,l,stufen,probe]);
   useLayoutEffect(()=>{

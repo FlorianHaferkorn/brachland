@@ -108,8 +108,8 @@ class Hausprobe(unittest.TestCase):
         b = deepcopy(self.blatt)
         b['spiel']['runde'] = 2
         bau,info = haus.plan(b,lambda _:None)
-        # D1721 Runde 3, Vorgabe Flo. Der gepackte Satz einschließlich
-        # Saum und Farnen wird in hausblatt.test.ts gegen dieselbe Grenze geprüft.
+        # Für den reinen Zuschnitt bleibt die strengere Grenze von Runde 3.
+        # Die Gesamtgrenze aus Runde 4 prüft hausblatt.test.ts mit Saum und Gelände.
         self.assertLessEqual(info['nah']['dreiecke'],90_000)
         self.pruefe_mauern(bau)
         # Bruch bis zum Grobputz. Die Welligkeit der unversehrten

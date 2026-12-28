@@ -242,7 +242,7 @@ def rumpf(a):
                 a.last.append((koepfe[j],(stuetze,)))
         for j in range(felder):
             # Nur die freien Stirnseiten der durchgehenden Falzbohlen schließen.
-            anfang = (j == 0,) if b.get('spiel',{}).get('runde') == 2 else ()
+            anfang = (j == 0, a.anzahl['Laubenfeld']) if b.get('spiel',{}).get('runde') == 2 else ()
             idx = setze('Laubenfeld',lage.punkt((j*feld,0,g)),tuple(koepfe[j:j+2]),
                         teile.laubenfeld,feld,j == felder-1,*anfang,achsen=lage.achsen)
             a.last.append((idx,tuple(koepfe[j:j+2])))

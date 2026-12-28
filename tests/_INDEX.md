@@ -17,7 +17,7 @@ owns: *.test.ts
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
-| D1721 · Export im Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen und Regenschatten | [hausspiel.test.py](hausspiel.test.py) |
+| D1721 · Meshopt-Export, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
 | D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
 | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
 | D1690 · 5–50 mm Melierung, Scanstreuung, Farbgrenze, Außenlagen, Käfig, echte Bahnen falls vorhanden, Schnittkanten, Richtung der UV, Rückweg aus GLB in Meter, Dreiecksvorgaben und Fehlerfälle bei offener Naht | [tragbar.test.py](tragbar.test.py) |
@@ -198,9 +198,9 @@ owns: *.test.ts
 | `streukarten.test.ts` | D361/D366: unter der Krone geschlossene Decke (> 90 % der Punkte im dichten Kartenkern), Laub unter Buche, Nadeln unter Fichte, auf der Wiese jenseits Krone + 1 m nichts, Decke > 3 × dichter als die Inseln; D361: Bodenstreu deterministisch je Zelle, Wald dicht, Wiese < 1/5, Wasser frei, Karten 1,5 cm über dem Gelände und nach der Neigung gekippt, Streckung in Toleranz, gehäuft statt gleichmässig (Variationskoeffizient in 5-m-Feldern > 0,45). D485 prüft den nächsten Kronenrand und die Artenwahl bei Gleichstand, einschließlich negativer Rasterkoordinaten. D544 prüft Schaftauflage, Wurzelanschluss, Wegfreihaltung, Kollisionskapsel, Fernsilhouette und verzweigte Nahstreu. |
 | `atmosphaere.test.ts` | D368: physikalischer Himmel (`?himmel=physik`) — klare Luft gibt blaues Zenit, die Luft von `zielbild` ein warmes nahe am Kunstwert; Kopplung hält Helligkeit von Nebel, Sonne und Fülllicht und alle Stärken, Fernland-Dunst = Nebel; tiefe Sonne wärmer; Tabellen unter 400 ms je Stimmung. |
 | `bodenpflanzen.test.ts` | D366: Bodenpflanzen deterministisch, nur auf Waldböden (nicht Wiese, Wasser, Siedlung, Acker), Sauerklee im Schatten unter der Krone, Brombeere im Licht, Moos auf Kuppen statt in Mulden, Felder 3 cm über Grund, Büschel senkrecht und höchstens 25 % über der Massstab-Spanne. |
-| `haussaum.test.ts` | D1721 · Bewuchs, Rankenanschlüsse, 8-m-Saum, freier Pfad und Fußkanten der Windkarten. |
-| `hausweg.test.ts` | D1721 · Wegknick, Plattenüberdeckung, Auflager, Böschungsprofil und Dreieckzuwachs an Gebäude 1683. |
-| `hausblatt.test.ts` | D1721 · Gelieferte GLB gegen Export, GLTFLoader mit Meshopt, Knotenmatrix, Sockelkontakt, Werkstoffprobe, Masken, Budget mit Saum, fehlende Stufen, Œntal, Tür und Standplatz, Boden, Kameradach, Regen und Licht. |
+| `haussaum.test.ts` | D1721 · Wuchshöhen, Farnscan, Kiesraster, Ranken, Lichtgrenze bei 8 m, freier Pfad und Fußkanten der Windkarten. |
+| `hausweg.test.ts` | D1721 · Wegknick, Plattenüberdeckung, Auflager, Krümmung und Dreieckzuwachs an Gebäude 1683. |
+| `hausblatt.test.ts` | D1721 · Gelieferte GLB gegen Export, GLTFLoader mit Meshopt, Knotenmatrix, Sockelkontakt, Werkstoffprobe, Masken, Budget mit Saum, fehlende Stufen, Œntal, Tür und Standplatz, Boden, Kameradach, Regen, Tageslicht und Tonkurve. |
 | `hofbau.test.ts` | D363: Hof-Baukasten-Lage aus dem Grundriss — gedrehtes Rechteck 36 × 14 m: Masse, Modellmitte auf der Grundrissmitte (< 0,1 m), Höhe an der tiefsten Ecke, Gebäude als ersetzt gemeldet. |
 | `hoftrittplatten.test.ts` | D307: geschlossene Platten, Außennormalen, Schwellenabstand und Hangkontakt. |
 | `hofplatz.test.ts` | D298: Grundrissauswahl, Hofmaske und Ausschluss des Hausinneren; Scan-Shader-Hook bleibt beim Klonen für Wind erhalten (33 Prüfungen, einschliesslich deterministischer Randgruppen und gesperrter Wege). |
