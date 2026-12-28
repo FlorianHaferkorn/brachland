@@ -37,7 +37,7 @@
       "muNass": 0.28,
       "muLose": 0.3,
       "loseBiome": ["acker", "moor"],
-      "quelle": "D1339, Kimodo-SOMA-RP-v1, loslaufen_anhalten, 30 Bilder/s, Vorgabe Flo 26.12.2026. Beschleunigung und Bremsbetrag in m/s², auch bis zum Sprint als Setzung fortgeführt. Haftbeiwerte μ (einheitenlos) als Setzung für festen, nassen und lockeren Boden. Acker, Moor und Kies am Bach oder Wehr gelten näherungsweise als lose. In der Bewegungsebene gilt F ≤ μ·m·g, ohne Hangabtrieb wie bisher."
+      "quelle": "D1339, Kimodo-SOMA-RP-v1, loslaufen_anhalten, 30 Bilder/s, Vorgabe Flo 26.12.2026. D1338 Runde 15. Antritt 3,6 m/s² als Setzung zur Übertragung von CMU 143_03 bis zum Sprint, Bremsbetrag unverändert in m/s². Haftbeiwerte μ (einheitenlos) als Setzung für festen, nassen und lockeren Boden. Acker, Moor und Kies am Bach oder Wehr gelten näherungsweise als lose. In der Bewegungsebene gilt F ≤ μ·m·g, ohne Hangabtrieb wie bisher."
     },
     "laufWarum": "D1331, Vorgabe, ?aufnahmen=0 schaltet ab und ausserhalb des Kampfs: Der Laufschritt springt nicht mehr in einem Bild auf 4,2 m/s, sondern braucht 0,42 s, das Auslaufen 0,35 s und 0,74 m. Ein Mensch tritt mit 4 bis 6 m/s2 an; 10 und 12 sind schaerfer, damit die Taste sofort spuerbar bleibt. laufDrehen in Grad/s: Der Koerper dreht beim Loslaufen in 0,25 s um 90 Grad statt in einem Bild; der Weg folgt der Taste sofort.",
     "real": "Gehen 1,2-1,4 m/s; 100-m-Weltrekord im Mittel 10,44 m/s",

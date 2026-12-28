@@ -17,6 +17,15 @@
     "luft": 0.1
   },
   "kimodo": {
+    "tragen": {
+      "tasche": { "mitte": [0, 1.24, -0.165], "drehGrad": -38 },
+      "klinge": { "mitte": [-0.19, 0.91, 0.22], "dir": [-0.18, -1, 0.12], "auf": 0.09, "drehGrad": 89, "spielGrad": 3,
+        "drehfeder": 15.5, "hubfeder": 919, "knoechelAb": 0.6, "knoechelVoll": 0.4, "knoechelHinten": 0.10, "auslenkungGrad": 19 },
+      "speer": { "mitte": [0, 1.30, 0.32], "dir": [-0.6, 0.8, 0] },
+      "axt": { "mitte": [-0.06, 1.28, 0.277], "dir": [0.73, 1, 0] },
+      "brenner": { "griff": [-0.09, 1.07, 0.273], "rohr": [1.9, -1, 0.3], "drehGrad": -53, "bogen": 0.25 },
+      "warum": "D1338, Runde 15. Setzungen am gepackten Waldläufernetz. Tragepunkte in m im Raum der stehenden Figur, +X rechts, +Z hinten. Tasche mittig am Brustgurt, Drehung um +Y gegenüber der Bindepose. Am Hüftgurt erreicht das Knie im Laufsprung die Unterkante. Waffenrichtung zur Spitze. Auflage am Blatt 9 cm ab Griff, Drehung um +Y, Spiel und Auslenkung in Grad. Die rote Kunststoffschale ist fest am Griff. Die Federwerte in Nm/rad und N/m bilden bei der Referenzklinge (1,1 kg und 0,109 kg m² um den Griff laut waffenkoerper) die bisherigen 1,9 und 4,6 Hz ab. Hinten hochgezogenes Bein drückt die Klinge über den Riemen nach außen, Abstand Knöchel unter und hinter dem Becken in m als Näherung am Laufsprung. Die Rückenwaffen liegen in zwei Ebenen mit Luft für beide Schäfte. Der Brenner hängt quer hinten links, Drehung um das Rohr in Grad gegen die Griffachse nach links unten, Bogen beim Ziehen in m."
+    },
     "aermel": {
       "lauf": [1.17,1.397], "sprint": [1.4,1.43], "wende": [1.28,1.35], "wechsel": [1.36,1.387], "halt": [1.32,1.387],
       "hand": 0.337, "einzug": 0.15, "drallGrad": 48, "laufAnteil": 0.56, "sprintDrallGrad": [6,23],
@@ -43,9 +52,11 @@
     },
     "antritt": {
       "aufschub": 0.022, "hubBeschleunigung": 110, "hubTempo": 1.26,
-      "angleich": 0.2, "vorschau": 0.272, "taktzugabe": 0.08, "kippen": 0.75, "anschlussGrad": 10, "sprintGrad": 10, "abbruch": 0.4,
+      "anschluss": { "ab": 1.6, "weg": 0.7, "lauf": 0.69309, "sprint": 0.71545, "grob": 0.72094, "vorlaufSprint": 0.188, "vorlaufGrob": 0.5 },
+      "ausklangAbsprung": 0.05, "drehreserve": 0.033, "sprintreserve": 0.01, "ersteStuetzeBis": 1.42,
+      "weganteil": 0.7, "vorgriff": 0.04, "rateMin": 0.75, "rateMax": 1.2, "abbruch": 0.4,
       "rueckzugAb": 7, "rueckzug": 2.7, "rueckzugZeit": 0.04, "kniereserve": 0.04, "drehBeschleunigung": 110,
-      "warum": "D1338/1339. CMU 104_54 ab Bild 84, 60 Hz. Setzungen für die Darstellung. Anteil für Takt und Schrittweite höchstens 20 Prozent, Rest am Stützpunkt. Tempovorschau in s über knapp einen Schritt. Ab dem dritten Schwung bis zu 8 Prozent zusätzlichen Takt für den kürzeren Anschluss an den Lauf, bei gröberer Abtastung weniger. Drei Viertel des Kippwinkels von Bild 36 bis 84 zusätzlich während der Standblende. Ausgleich der früheren Aufrichtung von Auf_Lauf in Grad. Sprint mit zusätzlicher Vorlage in Grad während des Aufrichtens. Nachsetzen bei Abbruch bis 0,4 s. Rückzug des Schwungfußes vor dem Sprintaufsatz ab 7 m/s mit Faktor und Abklingzeit in s, Streckreserve des Beins in m und Winkelbeschleunigung des Stiefels in rad/s². Wie bisher im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² für den aktiv bewegten Fuß. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen."
+      "warum": "D1338/1339. CMU 143_03 ab Bild 122, Weg und Ballenbahnen bei 60 Hz. Abspielgrenzen nach Vorgabe Flo, 28.12.2026. Setzungen am gepackten Rig. Beim Übergang in CMU 16_07 den Antritt an Becken und Oberkörper in 0,05 s ausklingen lassen, damit der erste Armschwung erhalten bleibt. 70 % Aufnahmeweg bei 3,6 m/s², 4 cm Vorgriff beim ersten Aufsatz. Für dieselbe Fußphase wie bisher über die letzten 0,7 m ab 1,6 m auf den Weganteil der Zielschleife übergehen. Grob gilt bei 30 Hz, Vorlauf in Clipschlüsseln bei 60 Hz. Bei der Drehung bis zu 3,3 cm Streckreserve für das Standbein, beim ersten Sprintaufsatz bis 1,42 s den Vorgriff um 1 cm kürzen. Nachsetzen bei Abbruch bis 0,4 s. Rückzug des Schwungfußes vor dem Sprintaufsatz ab 7 m/s mit Faktor und Abklingzeit in s, Streckreserve des Beins in m und Winkelbeschleunigung des Stiefels in rad/s². Wie bisher im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² für den aktiv bewegten Fuß. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen."
     },
     "rolle": {
       "einstieg": 0.31666666666666665,

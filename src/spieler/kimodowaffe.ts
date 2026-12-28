@@ -1,12 +1,14 @@
 /** D1338/1339 · Der Gang führt den ganzen Körper. Nur der rechte Arm
  * trägt die Last. Die Hand am Stiel bestimmt weiterhin D1327/D1329. */
 import * as T from 'three';
+import { Traglast } from '../figur/nachschwung.js';
 import { federSchritt, neueFeder } from '../figur/feder.js';
 import { neueTraegheit, starteUebergang, wendeAn } from '../figur/inertial.js';
 import { kimodoRueckkehr } from '../figur/kimodo.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import { schwung, waffenkoerper } from '../kampf/gewicht.js';
-import type { WaffenArt } from '../kampf/echtzeit.js';
+import { KIMODO_SPIELERIN, type WaffenArt } from '../kampf/echtzeit.js';
+import { SPEERTRAGE } from '../kampf/speertragepose.js';
 import type { Bewegungsart } from '../figur/kette.js';
 import { zweiKnochen } from './fussik.js';
 import { schuhbindung } from './kimodogelenke.js';
@@ -15,6 +17,124 @@ const w = FIGUR.kimodo.bereit;
 const hoch = new T.Vector3(0,1,0), quer = new T.Vector3(1,0,0);
 const p = new T.Vector3(), ziel = new T.Vector3(), hinten = new T.Vector3();
 const q = new T.Quaternion(), kurs = new T.Quaternion(), rahmen = new T.Quaternion();
+
+/** Die drei Inseln der Gürteltasche (Stoff, Leder, Beschlag) sind im
+ * gepackten Waldläufer zusammen mit der Jacke abgelegt. Nur ihre
+ * Knochenzuordnung in der Instanz wechseln. Alle Punkte, Dreiecke,
+ * Gewichte und die Bindung der Kleidung bleiben erhalten. */
+export function tascheAmGurt(figur: T.Object3D) {
+  const netz = figur.getObjectByName('Female_Ranger_Feet');
+  if (!(netz instanceof T.SkinnedMesh) || netz.geometry.attributes.position.count !== 19127) return;
+  const original = netz.geometry, skelett = netz.skeleton;
+  const brust = skelett.bones.findIndex(b => b.name === 'spine_02');
+  if (brust < 0) return;
+  const instanz = original.clone(), index = instanz.attributes.skinIndex;
+  const nr = skelett.bones.length;
+  const kasten = new T.Box3(), punkt = new T.Vector3();
+  for (const [von, bis] of [[12764,13401], [17215,17808], [18970,19127]]) {
+    for (let i = von; i < bis; i++) {
+      kasten.expandByPoint(punkt.fromBufferAttribute(instanz.attributes.position, i).applyMatrix4(netz.bindMatrix));
+      index.setXYZW(i, nr, nr, nr, nr);
+    }
+  }
+  const lage = FIGUR.kimodo.tragen.tasche;
+  const halter = new T.Bone();
+  halter.name = 'Kim_Taschengurt';
+  const invers = skelett.boneInverses[brust];
+  // Mitte der drei Inseln in der Bindepose in m. Die starre
+  // Verschiebung in den lokalen Raum des Brustgurts übertragen.
+  const versatz = new T.Matrix4().makeTranslation(...lage.mitte)
+    .multiply(new T.Matrix4().makeRotationY(lage.drehGrad * GRAD))
+    .multiply(new T.Matrix4().makeTranslation(kasten.getCenter(punkt).negate()));
+  versatz.premultiply(invers).multiply(invers.clone().invert())
+    .decompose(halter.position, halter.quaternion, halter.scale);
+  skelett.bones[brust].add(halter);
+  const gurt = new T.Skeleton([...skelett.bones, halter], [...skelett.boneInverses, invers.clone()]);
+  netz.geometry = instanz;
+  netz.skeleton = gurt;
+  return () => {
+    netz.geometry = original;
+    netz.skeleton = skelett;
+    halter.removeFromParent();
+    gurt.dispose();
+    instanz.dispose();
+  };
+}
+
+/** Am Riemen in der Bindepose anlegen. +Y des Modells zeigt zum Griffende.
+ * Auch wenn vorher ein anderes Modell am gleichen Knoten hing, gelten Meter. */
+function einhaengen(last:T.Object3D, figur:T.Object3D, knochen:T.Object3D,
+  lage:typeof FIGUR.kimodo.tragen.axt, auf:number, drall=0) {
+  const dir = new T.Vector3(...lage.dir).normalize();
+  last.scale.setScalar(1);
+  last.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);
+  last.rotateY(drall*GRAD);
+  last.position.fromArray(lage.mitte).addScaledVector(dir,-auf);
+  figur.add(last);
+  knochen.attach(last);
+}
+
+/** Griffmitte im Modellursprung wie in griff.ts. Beim Wegstecken
+ * wird dieselbe Körperkopie wieder sichtbar, Schale samt Bügel
+ * drehen sich mit dem Griff. Die Feder ist auf die Referenzwaffe
+ * abgestimmt, Frequenz in Hz aus Federkonstante und Last. */
+export function klingeAmGurt(klinge:T.Object3D, figur:T.Object3D) {
+  const lage = FIGUR.kimodo.tragen.klinge, koerper = waffenkoerper('klinge');
+  const becken = figur.getObjectByName('pelvis')!, fuss = figur.getObjectByName('foot_l')!;
+  einhaengen(klinge,figur,becken,lage,lage.auf,lage.drehGrad);
+  const feder = new Traglast(klinge,figur,lage.auf,{
+    ...FIGUR.nachschwung.guertel, tiefGrad:lage.spielGrad,
+    hz:Math.sqrt(lage.drehfeder/koerper.traegheit)/(2*Math.PI),
+    hubHz:Math.sqrt(lage.hubfeder/koerper.masse)/(2*Math.PI),
+  },'guertel');
+  const ruhe = klinge.quaternion.clone();
+  const anker = new T.Vector3(0,-lage.auf,0).multiply(klinge.scale);
+  const auflage = anker.clone().applyQuaternion(ruhe).add(klinge.position);
+  const achse = new T.Vector3(0,0,-1).applyQuaternion(becken.getWorldQuaternion(new T.Quaternion()).invert()
+    .multiply(figur.getWorldQuaternion(new T.Quaternion())));
+  const nachVorn = new T.Vector3(), lageBecken = new T.Quaternion();
+  return {
+    loese() { feder.loese(); },
+    schritt(dt:number,anteil:number) {
+      feder.loese();
+      // Besonders beim Laufsprung kommt der Unterschenkel von unten
+      // zwischen Bein und Blatt. Der Halter kann unter Druck ausdrehen.
+      const abstand = becken.getWorldPosition(p).sub(fuss.getWorldPosition(ziel));
+      nachVorn.copy(achse).applyQuaternion(becken.getWorldQuaternion(lageBecken));
+      const druck = (1-T.MathUtils.smoothstep(abstand.y,lage.knoechelVoll,lage.knoechelAb))
+        * T.MathUtils.smoothstep(abstand.dot(nachVorn),0,lage.knoechelHinten);
+      klinge.quaternion.copy(ruhe).premultiply(q.setFromAxisAngle(achse,lage.auslenkungGrad*GRAD*druck));
+      klinge.position.copy(anker).applyQuaternion(klinge.quaternion).negate().add(auflage);
+      feder.schritt(dt,anteil);
+    },
+  };
+}
+
+/** Die gekreuzten Schäfte brauchen zwei getrennte Riemenebenen.
+ * Die Rollendiagonale samt ihrer bisherigen Anker bleibt bestehen. */
+export function rueckengurt(figur:T.Object3D, ruecken:Partial<Record<'speer'|'axt',T.Object3D>>) {
+  const brust = figur.getObjectByName('spine_03')!;
+  const schienen = (['speer','axt'] as const).flatMap(art=>{
+    const last = ruecken[art];
+    if (!last) return [];
+    einhaengen(last,figur,brust,FIGUR.kimodo.tragen[art],art==='speer'?SPEERTRAGE.auf:.36);
+    return [{last,ort:last.position.clone(),lage:last.quaternion.clone()}];
+  });
+  const dauer = FIGUR.kimodo.rolle.anlegen;
+  let rollt = false;
+  return (zeit:number,landung=false)=>{
+    // Die Landerolle legt den Speer selbst quer. Zum ersten freien
+    // Bild danach aus der alten Lage an den neuen Gurt zurückkehren.
+    if (landung) { rollt=true; return; }
+    if (!zeit && !rollt) return;
+    rollt = zeit>0;
+    const an = T.MathUtils.smoothstep(Math.min(zeit,KIMODO_SPIELERIN.rolle.dauer-zeit),0,dauer);
+    if (an<1) for (const {last,ort,lage} of schienen) {
+      last.position.lerp(ort,1-an);
+      last.quaternion.slerp(lage,1-an);
+    }
+  };
+}
 
 export class Kimodowaffe {
   private readonly becken: T.Object3D;

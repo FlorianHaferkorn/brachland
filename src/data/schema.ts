@@ -1597,6 +1597,8 @@ const Sprungaufnahme = z.object({
 }, 'Sichtbarer Flug 0,45 bis 0,55 s innerhalb der Kimodo-Wurfbahn');
 // 60-Hz-Schnitt einschließlich der 0,2 s Auslauf nach der Kampfphase.
 const rollenbilder = BEWEGUNG_ROH.ausweichen.kimodo * 60;
+const Tragevektor = z.tuple([z.number(),z.number(),z.number()]);
+const Rueckenlage = z.object({ mitte:Tragevektor, dir:Tragevektor.refine((v)=>v[1]>0) }).strict();
 const ellbogenbahn = z.tuple([z.number().min(1).max(1.45),z.number().min(1.2).max(1.45)])
   .refine(([vorn,hinten])=>hinten>=vorn);
 export const Figurlaufzeit = z.object({
@@ -1610,6 +1612,22 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    tragen: z.object({
+      tasche: z.object({ mitte: Tragevektor, drehGrad: z.number().min(-180).max(180) }).strict(),
+      klinge: z.object({
+        mitte: z.tuple([z.number().negative(), z.number().positive(), z.number().positive()]),
+        dir: z.tuple([z.number(), z.number().negative(), z.number().positive()]),
+        auf: z.number().positive().max(.3), drehGrad: grad(180), spielGrad: grad(9),
+        drehfeder: z.number().positive(), hubfeder: z.number().positive(),
+        knoechelAb: z.number().positive().max(.8), knoechelVoll: z.number().positive(), knoechelHinten: z.number().positive().max(.3), auslenkungGrad: grad(25),
+      }).strict().refine(k=>k.knoechelVoll<k.knoechelAb),
+      axt: Rueckenlage, speer: Rueckenlage,
+      brenner: z.object({
+        griff: Tragevektor, rohr: Tragevektor.refine(v=>v[0]>0 && v[1]<0),
+        drehGrad: z.number().min(-180).max(180), bogen: z.number().positive().max(.4),
+      }).strict(),
+      warum: z.string().min(1),
+    }).strict(),
     aermel: z.object({
       lauf: ellbogenbahn, sprint: ellbogenbahn, wende: ellbogenbahn, wechsel: ellbogenbahn, halt: ellbogenbahn,
       hand: z.number().positive().max(.4), einzug: z.number().nonnegative().max(.2), drallGrad: grad(50),
@@ -1634,10 +1652,18 @@ export const Figurlaufzeit = z.object({
     }).strict(),
     antritt: z.object({
       aufschub: sek(.03), hubBeschleunigung: z.number().positive().max(150),
-      angleich: z.number().min(0).max(.2), vorschau: sek(.4), taktzugabe: z.number().min(0).max(.2), kippen: z.number().min(0).max(1),
+      anschluss: z.object({
+        ab: z.number().positive(), weg: z.number().positive(),
+        lauf: z.number().positive().max(1), sprint: z.number().positive().max(1), grob: z.number().positive().max(1),
+        vorlaufSprint: z.number().min(0).max(1), vorlaufGrob: z.number().min(0).max(1),
+      }).strict(),
+      ausklangAbsprung: z.number().positive().max(.1),
+      drehreserve: z.number().min(0).max(.05), sprintreserve: z.number().min(0).max(.05), ersteStuetzeBis: sek(2),
+      weganteil: z.number().positive().max(1), vorgriff: z.number().nonnegative().max(.1),
+      rateMin: z.number().min(.75).max(1), rateMax: z.number().min(1).max(1.2),
       rueckzugAb: z.number().positive(), rueckzug: z.number().positive(), rueckzugZeit: z.number().positive().max(.1),
       kniereserve: z.number().positive().max(.1), drehBeschleunigung: z.number().positive(),
-      anschlussGrad: grad(12), sprintGrad: grad(15), abbruch: sek(.5),
+      abbruch: sek(.5),
       hubTempo: z.number().positive().max(1.5), warum: z.string().min(1),
     }).strict(),
     rolle: z.object({

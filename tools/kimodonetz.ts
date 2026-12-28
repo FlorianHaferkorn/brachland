@@ -2,8 +2,9 @@
  * dieselben Materialpunkte mitführen. So kann weder ein verrutschter Ärmel
  * noch ein davorliegender Körperteil den Schnitt im nächsten Bild ersetzen. */
 import * as T from 'three';
-import { Traglast } from '../src/figur/nachschwung.js';
-import { FIGUR, GRAD } from '../src/figur/werte.js';
+import { ExtendedTriangle, MeshBVH } from 'three-mesh-bvh';
+import { klingeAmGurt } from '../src/spieler/kimodowaffe.js';
+import { GRAD } from '../src/figur/werte.js';
 import { GEHEN } from '../src/spieler/tempo.js';
 
 type Schnittpunkt = { i: number; j: number; t: number; ort: T.Vector3 };
@@ -119,13 +120,7 @@ type Flaeche = { a: Ecke; b: Ecke; c: Ecke; teil: number; dreieck: T.Triangle };
 export function armpruefung(figur: T.Object3D, klinge: T.Object3D) {
   const kn = (k:string)=>figur.getObjectByName(k)!;
   const halter = new T.Group().add(klinge);
-  const dir = new T.Vector3(.1,-.94,.32).normalize();
-  halter.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);
-  halter.position.set(-.2,.86,.06).addScaledVector(dir,-.25);
-  figur.add(halter);
-  const becken = kn('pelvis');
-  becken.attach(halter);
-  let last = new Traglast(halter,figur,.25,FIGUR.nachschwung.guertel,'guertel');
+  const last = klingeAmGurt(halter,figur), knochen = halter.parent!;
   const arme: Ecke[] = [], flaechen: Flaeche[] = [];
   const matrix = new T.Matrix4(), welt = new T.Matrix4();
   const aktualisiere: (()=>void)[] = [];
@@ -173,7 +168,7 @@ export function armpruefung(figur: T.Object3D, klinge: T.Object3D) {
   nimm(kn('Female_Ranger_Feet') as T.Mesh);
   nimm(kn('Kopf') as T.Mesh);
   klinge.traverse(n=>{if(n instanceof T.Mesh) nimm(n,true);});
-  becken.remove(halter);
+  knochen.remove(halter);
   // 4-mm-Raster für den Flächenanteil, Tiefentest gegen Rumpf, andere
   // Armsegmente und Gürtel. x rechts, y oben, kleineres z näher am Auge.
   const raster=250, breite=512;
@@ -184,11 +179,8 @@ export function armpruefung(figur: T.Object3D, klinge: T.Object3D) {
   const strahl=new T.Ray(new T.Vector3(),new T.Vector3(1,0,0));
   const innen=new Float64Array(4), aussen=innen.slice();
   return (gruppe:T.Object3D,tempo:number,anfang:boolean)=>{
-    becken.add(halter);
-    if(anfang) {
-      last.loese();
-      last=new Traglast(halter,figur,.25,FIGUR.nachschwung.guertel,'guertel');
-    }
+    knochen.add(halter);
+    if(anfang) last.schritt(0,0);
     last.schritt(1/60,Math.min(1,tempo/GEHEN));
     gruppe.updateMatrixWorld(true);
     welt.copy(gruppe.matrixWorld).invert();
@@ -196,7 +188,7 @@ export function armpruefung(figur: T.Object3D, klinge: T.Object3D) {
     const mitte=l.clone().lerp(r,.5), halb=l.distanceTo(r)/2;
     welt.premultiply(matrix.makeTranslation(-mitte.x,-mitte.y,-mitte.z));
     for(const f of aktualisiere) f();
-    becken.remove(halter);
+    knochen.remove(halter);
     for(const s of sicht) s.fill(Infinity);
     for(const f of felder) f.length=0;
     for(const f of flaechen) {
@@ -263,5 +255,223 @@ export function armpruefung(figur: T.Object3D, klinge: T.Object3D) {
       }
     }
     return ergebnis;
+  };
+}
+
+// Runde 15. Nur Kopien der Dreieckslisten, weil der Baum beim Aufbau
+// die Reihenfolge der Dreiecke ändern darf. Die Orte stammen je Bild aus
+// dem Skinning der Spielfigur bzw. den fertigen Weltmatrizen aller Teile.
+type Ast = { quer: T.Box3; grenzen: Float32Array; kinder: Ast[]; von: number; bis: number };
+
+class Tragnetz {
+  wurzel!: Ast;
+  readonly rahmen = new T.Matrix4();
+  constructor(readonly halter?:T.Object3D) {}
+
+  readonly ecken: T.Vector3[] = [];
+  readonly index: number[] = [];
+  readonly geo = new T.BufferGeometry();
+  baum!: MeshBVH;
+
+  aufbau() {
+    this.geo.setAttribute('position', new T.Float32BufferAttribute(this.ecken.length * 3, 3));
+    this.geo.setIndex(this.index);
+    this.aktualisiere();
+    this.baum = new MeshBVH(this.geo, { maxLeafTris: 4 });
+    // Die Grenzen sind Sichten in den Baum und folgen jedem refit.
+    const pfad: Ast[] = [];
+    this.baum.traverse((tiefe, blatt, daten, von, zahl)=>{
+      if (!(daten instanceof Float32Array)) throw new Error('Dreiecksbaum ohne veränderliche Grenzen');
+      const ast: Ast = {quer:new T.Box3(),grenzen:daten, kinder:[], von, bis:blatt ? von+zahl! : 0};
+      if (!tiefe) this.wurzel = ast;
+      else pfad[tiefe-1].kinder.push(ast);
+      pfad[tiefe] = ast;
+    });
+    if (this.halter) {
+      // Bei den sehr langen Dreiecken am Stiel ist der achsparallele
+      // Kasten allein fast so groß wie der ganze Körper. Als zweite
+      // Schranke die unverformte Schaftlage im Raum des Halters nehmen.
+      const p=new T.Vector3(), ids=this.geo.index!;
+      const lokal = (ast:Ast) => {
+        for (const k of ast.kinder) { lokal(k); ast.quer.union(k.quer); }
+        if (!ast.kinder.length) for(let j=ast.von*3;j<ast.bis*3;j++)
+          ast.quer.expandByPoint(p.copy(this.ecken[ids.getX(j)]).applyMatrix4(this.rahmen));
+      };
+      lokal(this.wurzel);
+    }
+  }
+
+  aktualisiere() {
+    const p = this.geo.attributes.position;
+    for (let i = 0; i < this.ecken.length; ++i) {
+      const v = this.ecken[i];
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+  }
+  dreieck(i:number, aus:ExtendedTriangle) {
+    const ids=this.geo.index!;
+    aus.set(this.ecken[ids.getX(i*3)],this.ecken[ids.getX(i*3+1)],this.ecken[ids.getX(i*3+2)]);
+    aus.needsUpdate = true;
+  }
+}
+
+/** Abstand in m, bis 2 cm. Bei einem Schnitt die Eindringtiefe über
+ * Materialpunkte der Last im verformten Kleidungs- bzw. Hautnetz schätzen.
+ * Innen nur zwischen zwei nach außen gerichteten Flächen, da Ärmel,
+ * Jacke und Hose an den Nähten und am Saum offen sein können. */
+function luft(ziel: Tragnetz, teil: Tragnetz) {
+  // Beide Bäume liegen im selben Raum. Abstand der achsparallelen
+  // Kästen als Untergrenze nutzen. In den Blättern zählen auch zwei
+  // sich kreuzende lange Kanten ohne benachbarte Eckpunkte.
+  let abstand = .02;
+  const a = new ExtendedTriangle(), b = new ExtendedTriangle();
+  const m=teil.rahmen.elements;
+  const normale = new T.Vector3();
+  function suche(u:Ast,v:Ast) {
+    if (abstand === 0) return;
+    const x=u.grenzen, y=v.grenzen;
+    for (let k=0;k<3;k++)
+      if (x[k]-y[k+3]>abstand+1e-6 || y[k]-x[k+3]>abstand+1e-6) return;
+    if (teil.halter) {
+      for (let k=0;k<3;k++) {
+        const a=m[k], b=m[k+4], c=m[k+8], t=m[k+12];
+        const max=t+a*x[a>0?3:0]+b*x[b>0?4:1]+c*x[c>0?5:2];
+        const min=t+a*x[a<0?3:0]+b*x[b<0?4:1]+c*x[c<0?5:2];
+        if (min-v.quer.max.getComponent(k)>abstand+1e-6 || v.quer.min.getComponent(k)-max>abstand+1e-6) return;
+      }
+    }
+    if (u.kinder.length) {
+      for (const l of u.kinder) {
+        if (v.kinder.length) for (const r of v.kinder) suche(l,r);
+        else suche(l,v);
+      }
+    } else if (v.kinder.length) {
+      for (const r of v.kinder) suche(u,r);
+    } else {
+      for(let i=u.von;i<u.bis;i++) {
+        ziel.dreieck(i,a);
+        a.getNormal(normale);
+        const ebene=normale.dot(a.a);
+        for(let j=v.von;j<v.bis;j++) {
+          teil.dreieck(j,b);
+          // Ganz auf einer Seite der Dreiecksebene und weiter entfernt
+          // als das bisherige Minimum. Dann entfällt der Kantentest.
+          const p=normale.dot(b.a)-ebene, q=normale.dot(b.b)-ebene, r=normale.dot(b.c)-ebene;
+          if (Math.min(p,q,r)>abstand || Math.max(p,q,r)<-abstand) continue;
+          const d = a.distanceToTriangle(b);
+          if (d<abstand) abstand = d;
+          if (!abstand) return;
+        }
+      }
+    }
+  }
+  suche(ziel.wurzel,teil.wurzel);
+  if (abstand > 0) return abstand;
+  let tiefe = 0;
+  const strahl = new T.Ray();
+  const innen = (p:T.Vector3) => {
+    if (!ziel.geo.boundingBox!.containsPoint(p)) return;
+    strahl.origin.copy(p);
+    strahl.direction.set(1,0,0);
+    const rechts = ziel.baum.raycastFirst(strahl, T.DoubleSide);
+    if (!rechts?.face || rechts.face.normal.x <= 0 || rechts.distance <= tiefe) return;
+    strahl.direction.x = -1;
+    const links = ziel.baum.raycastFirst(strahl, T.DoubleSide);
+    if (!links?.face || links.face.normal.x >= 0 || links.distance <= tiefe) return;
+    const d = ziel.baum.closestPointToPoint(p, undefined, tiefe);
+    if (d) tiefe = Math.max(tiefe, d.distance);
+  };
+  for (const p of teil.ecken) innen(p);
+  // Bei langen Kanten am Stiel und Blatt können beide Enden außerhalb
+  // liegen. Nur die Schätzung der Tiefe tastet ab (Setzung 1 cm).
+  // Der Schnitt selbst und positive Abstände sind Dreieck gegen Dreieck.
+  const ort = new T.Vector3(), ids = teil.geo.index!;
+  for (let i=0;i<ids.count;i+=3) for(let j=0;j<3;j++) {
+    const u=ids.getX(i+j), v=ids.getX(i+(j+1)%3);
+    if(u>=v) continue;
+    const a=teil.ecken[u], b=teil.ecken[v], d=a.distanceToSquared(b);
+    if(d<=.03**2) continue;
+    const n=Math.ceil(Math.sqrt(d)/.01);
+    for(let k=1;k<n;k++) innen(ort.lerpVectors(a,b,k/n));
+  }
+  return -tiefe;
+}
+
+
+/** In Ruhelage anlegen. Je Bild NACH Traglast.schritt und allen
+ * Körperkorrekturen prüfen. Grund für die Teilung der Lenker-Klinge
+ * ist die rote Kunststoffschale am Handschutz (tools/waffenentwurf.py). */
+export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>) {
+  const arm = new Tragnetz(), koerper = new Tragnetz();
+  const lasten: Record<string,Tragnetz> = { tasche: new Tragnetz(), schale: new Tragnetz() };
+  const mitte = new T.Vector3();
+  const aktualisiere: (()=>void)[] = [];
+  function nimm(n: T.Mesh, art?: string) {
+    const {index,attributes} = n.geometry;
+    const anzahl = attributes.position.count;
+    const kleid = n.name === 'Female_Ranger_Feet';
+    if (kleid && anzahl !== 19127 || n.name === 'Klinge_2' && anzahl !== 460)
+      throw new Error('Zuweisung von Tasche und Handschutz prüfen');
+    const namen = (n as T.SkinnedMesh).skeleton?.bones.map(b=>b.name);
+    const istArm = (i:number) => /^(upperarm|lowerarm|unterarm|hand|thumb|index|middle|ring|pinky)_/.test(namen[attributes.skinIndex.getX(i)]);
+    // Zusammenhangskomponenten des Netzes einschließlich Verschlüssen.
+    const tasche = (i:number) => kleid && (i>=12764 && i<13401 || i>=17215 && i<17808 || i>=18970);
+    const ecken = Array.from({length:anzahl},()=>new T.Vector3());
+    const ordnung = new Map<Tragnetz,Map<number,number>>();
+    for (let f=0; f<(index?.count ?? anzahl); f+=3) {
+      const ids = [f,f+1,f+2].map(j=>index ? index.getX(j) : j);
+      const ziel = art ? n.name==='Klinge_2' && ids[0]>=256 ? lasten.schale : lasten[art]
+        : tasche(ids[0]) ? lasten.tasche : ids.some(istArm) ? arm : koerper;
+      let liste = ordnung.get(ziel);
+      if (!liste) ordnung.set(ziel, liste = new Map());
+      for (const i of ids) {
+        if (!liste.has(i)) liste.set(i,ziel.ecken.push(ecken[i])-1);
+        ziel.index.push(liste.get(i)!);
+      }
+    }
+    aktualisiere.push(()=>{
+      for (let i=0;i<anzahl;i++) n.getVertexPosition(i,ecken[i]).applyMatrix4(n.matrixWorld).sub(mitte);
+    });
+  }
+  nimm(figur.getObjectByName('Female_Ranger_Feet') as T.Mesh);
+  nimm(figur.getObjectByName('Kopf') as T.Mesh);
+  for (const [art,halter] of Object.entries(teile)) {
+    lasten[art] = new Tragnetz(halter);
+    halter.traverseVisible(n=>{ if (n instanceof T.Mesh) nimm(n,art); });
+  }
+  const netze = [arm,koerper,...Object.values(lasten)];
+  const bild = () => {
+    figur.parent?.updateWorldMatrix(true,false);
+    figur.updateMatrixWorld(true);
+    mitte.setFromMatrixPosition(figur.matrixWorld); // mm-Genauigkeit auch am Filmort
+    for (const f of aktualisiere) f();
+    for (const netz of netze) if (netz.halter) {
+      netz.rahmen.copy(netz.halter.matrixWorld);
+      netz.rahmen.elements[12]-=mitte.x;
+      netz.rahmen.elements[13]-=mitte.y;
+      netz.rahmen.elements[14]-=mitte.z;
+      netz.rahmen.invert();
+    }
+  };
+  bild();
+  for (const netz of netze) {
+    if (!netz.index.length) throw new Error('Tragteil ohne Dreiecke');
+    netz.aufbau();
+  }
+  return (boden:(x:number,z:number)=>number) => {
+    bild();
+    for (const netz of netze) {
+      netz.aktualisiere();
+      netz.baum.refit();
+      netz.baum.getBoundingBox(netz.geo.boundingBox!);
+    }
+    const werte: Record<string,{arm:number; koerper:number; boden:number}> = {};
+    for (const [art,teil] of Object.entries(lasten)) {
+      let tief = Infinity;
+      for (const p of teil.ecken)
+        tief = Math.min(tief,p.y+mitte.y-boden(p.x+mitte.x,p.z+mitte.z));
+      werte[art] = {arm:luft(arm,teil), koerper:luft(koerper,teil), boden:tief};
+    }
+    return werte;
   };
 }

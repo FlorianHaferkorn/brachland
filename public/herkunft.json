@@ -162,10 +162,10 @@
  },
  {
   "datei": "held/held-clips-antritt.glb (D1338/1339, nur ?kimodo=1)",
-  "rolle": "Ganzkörperantritt aus CMU 104_54, Bilder 84 bis 246 bei 120 Hz, gefiltert und auf das Spielrig bei 60 Hz übertragen",
+  "rolle": "Ganzkörperantritt aus CMU 143_03, Bilder 122 bis 238 (nullbasiert), laut BVH und Auftrag 120 Hz, gefiltert und bei 60 Hz übertragen, gespiegelt für den anderen Startfuß, Meshopt mit Quantisierung",
   "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH-Fassung von Bruce Hahne (cgspeed). The data used in this project was obtained from mocap.cs.cmu.edu.",
   "lizenz": "CMU erlaubt die Nutzung auch in verkauften Produkten. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
-  "quelle": "tools/aufnahmeclips.mjs --antritt, Beleg .cache/referenz/cmu-lauf/QUELLEN.md. 104_53 und 127_03 nur zum Vergleich."
+  "quelle": "tools/aufnahmeclips.mjs --antritt, Beleg .cache/referenz/cmu-lauf/QUELLEN.md. Die lokale Quellennotiz vermutet für Serie 143 echte 60 Hz. Für den Wegabgleich gilt die deklarierte Zeitbasis, keine Beschleunigung aus der BVH übernehmen. 104_54 bis Runde 14, 104_53 und 127_03 nur zum Vergleich."
  },
  {
   "datei": "held/held-clips-sprung.glb (D1338/1339, nur ?kimodo=1)",

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { MeshoptDecoder } from 'meshoptimizer';
 import { useGLTF } from '@react-three/drei';
 import { AnimationClip, MathUtils, Quaternion, Vector3 } from 'three';
 import { gelenkclip } from './kimodogelenke.js';
@@ -46,11 +47,12 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
   const trab = kim.find(c => c.name === 'Kim_Lauf')!;
   const lauf = kimodolauf(bestand.find(c => c.name === 'Auf_Lauf')!, trab, datei.scene);
   lauf.userData.ruhe = ruhemarken(lauf,datei.scene);
-  const antritt = mitWegtabelle(start)[0].clone();
-  antritt.userData=start.animations[0].userData;
+  const rechts = mitWegtabelle(start)[0].clone();
+  rechts.name='Kim_AntrittR';
+  rechts.userData=start.animations[0].userData;
   // Spiegelung an der Sagittalebene des Rigs. Links und rechts
   // tauschen, auch die Beckendrehung und die Wirbel mitnehmen.
-  const rechts = new AnimationClip('Kim_AntrittR',antritt.duration,antritt.tracks.map(t=>{
+  const antritt = new AnimationClip('Kim_Antritt',rechts.duration,rechts.tracks.map(t=>{
     const spur=t.clone();
     spur.name=t.name.replace(/_([lr])\./,(_,s)=>s==='l'?'_r.':'_l.');
     const n=spur.getValueSize();
@@ -60,7 +62,7 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
     }
     return spur;
   }));
-  rechts.userData=antritt.userData;
+  antritt.userData=rechts.userData;
   // Alle Spuren gemeinsam ab dem dritten Aufsatz an Auf_Lauf
   // anschließen. Dieselbe Phasenachse wie in Kimodoschritt.
   const spuren = new Map(lauf.tracks.map(t=>[t.name,t.InterpolantFactoryMethodLinear(new Float32Array(t.getValueSize()))]));
@@ -95,7 +97,7 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
 export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AUFNAHMEN ? vorgabe => vorgabe
   : KIMODO ? vorgabe => {
     const aufnahmen = useGLTF(AUFNAHMEN_HELD).animations, kimodo = useGLTF(KIMODO_HELD) as unknown as Clipdatei;
-    const start = useGLTF('/figuren/held/held-clips-antritt.glb') as unknown as Clipdatei;
+    const start = useGLTF('/figuren/held/held-clips-antritt.glb',false,false,lader=>lader.setMeshoptDecoder(MeshoptDecoder)) as unknown as Clipdatei;
     const spruenge = useGLTF('/figuren/held/held-clips-sprung.glb').animations;
     return useMemo(() => kimodoBank([...vorgabe, ...aufnahmen], kimodo, start, spruenge), [vorgabe, aufnahmen, kimodo, start, spruenge]);
   }

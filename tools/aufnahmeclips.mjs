@@ -645,24 +645,14 @@ if(process.argv.includes('--sprung')){
   process.exit(0);
 }
 
-// Nur die Kimodo-Probe. Nullbild ist die T-Pose, 84 der sichtbare
-// Abdruck. Zeit und Weg stammen aus derselben Aufnahme wie die Gelenke.
+// D1338 · 143_03, Nullbild T-Haltung. Vor Bild 126 verlagert
+// sich das Gewicht, erst ab 130 löst sich der rechte Ballen.
 if(process.argv.includes('--antritt')){
-  const id='104_54',von=84,teil=abschnitt([id,von,248],true);
-  const {bilder:roh,faktor}=einlesen(pfad(id),cmu,120);
+  const id='143_03',von=122,teil=abschnitt([id,von,240],true);
+  const {bilder:roh}=einlesen(pfad(id),cmu,120);
   const job={ziel:'Kim_Antritt',offen:true};
   const B=laufbilder(job,[teil]), n=B.length;
   const rand=i=>Math.max(0,Math.min(n-1,i));
-  // Bei 146–158, 178–190 und 210–226 kippt der Fuß der BVH im
-  // Durchschwung für wenige Bilder nach oben. Um diese Ausreißer
-  // herum interpolieren, dann symmetrisch filtern (keine Phasenverschiebung).
-  for(const [s,v,b] of [['r',144,162],['l',176,194],['r',208,230]]){
-    const l=(v-von)/2,h=(b-von)/2;
-    const k='calf_'+s;
-    for(let i=l+1;i<h;i++){
-      B[i].w[k]=B[l].w[k].clone().slerp(B[h].w[k],(i-l)/(h-l));
-    }
-  }
   const fenster=folge(17,i=>i-8);
   const filter=(i,sigma,f)=>{
     let summe=0,wert=0;
@@ -683,88 +673,59 @@ if(process.argv.includes('--antritt')){
       r.w[k]=neu.normalize();
     });
   }
-  // Stützgrenzen an ToeBase in Weltkoordinaten, in 60-Hz-Bildern
-  // relativ zu 84. Frei ab, Aufsatz ab. Der vierte führt in Auf_Lauf.
-  const schritte=[[3,20],[19,41],[35,60],[52,79]];
-  // Beim tiefen Start liegt Neck1 bis zu 6° vor der Kopf-Achse.
-  // Auf dem kurzen Spielhals führt deshalb Head die Übertragung.
-  for(const [i,r] of B.entries()){
-    const achse=new V();
-    for(const j of fenster)achse.addScaledVector(B[rand(i+j)].quelle.Head,Math.exp(-.5*(j/3)**2));
-    // Die Windung der Wirbel verkürzt die horizontale Projektion.
-    // Auf dem Rig trägt der nach vorn versetzte Kopf etwa 2° bei.
-    achse.z*=.94;
-    r.rumpf=achse.normalize().multiplyScalar(r.rumpf.length());
-  }
-  // CMU-Einheit in m wie bei abschnitt(). Das langsame Kippen
-  // der vorigen 0,4 s als Winkelweg behalten. Die Spieluhr verteilt
-  // ihn über den ersten Abdruck, ohne die Wartezeit zu übernehmen.
-  const neigung=i=>minus(roh[i].orte.Head,roh[i].p).angleTo(hoch);
-  const kippen=neigung(von)-neigung(von-48);
-  const massstab=.0564444/faktor;
+  // ToeBase in Weltkoordinaten, rechts zuerst. Abdruck und
+  // Aufsatz im 120-Hz-Raster, auf die Clipuhr bei 60 Hz abgebildet.
+  const schritte=[[126,162],[162,192],[178,214],[202,236]]
+    .map(paar=>paar.map(i=>(i-von)/2));
+  const vor=flach(minus(roh.at(-1).p,roh[von].p)).normalize();
+  const winkel=v=>Math.atan2(v.dot(vor),v.y)/grad;
+  // Referenzen vor Filter und Übertragung, Grad in der Sagittalebene.
+  const referenz=B.map((_,i)=>{
+    const r=roh[von+2*i];
+    return [winkel(minus(r.orte.neck_01,r.p)),winkel(hoch.clone().applyQuaternion(r.q.Head))];
+  });
+  const rumpf=B.map(r=>r.rumpf);
+  for(const [i,r] of B.entries())
+    r.rumpf=new V(...['x','y','z'].map(k=>filter(i,2,j=>rumpf[j][k])));
   const spur=s=>B.map(r=>{
     const ball=r.quelle['ball_'+s];
     return {weg:r.weg-ball.z,hoch:ball.y+r.p.y,vor:-ball.z};
   });
   const fuss=seiten.map(spur);
   const schwung=schritte.map(([ab,auf],nr)=>{
-    const f=fuss[nr%2],weg=i=>filter(i,2.4,j=>f[j].weg);
+    const f=fuss[1-nr%2],weg=i=>filter(i,2.4,j=>f[j].weg);
     const start=weg(ab),ende=weg(auf);
     const boden=Math.min(...f.slice(auf,auf+7).map(p=>p.hoch));
     const ruhe=Math.min(...f.slice(Math.max(0,ab-8),ab).map(p=>p.hoch));
+    // Breiten der Randfilter in 60-Hz-Schlüsseln, Setzungen gegen
+    // das Messrauschen nahe der Auflage. Der zweite Fuß rollt aus
+    // dem Stand ab und kommt besonders schnell wieder herunter.
+    const [heben,senken]=[[2,2],[6,2],[6,6],[3,3]][nr];
     const bahn=folge(auf-ab+1,i=>{
       const u=(weg(i+ab)-start)/(ende-start);
-      const h=filter(i+ab,1.9,j=>f[j].hoch)-(nr ? ruhe+(boden-ruhe)*u : boden);
+      const h=filter(i+ab,2.5,j=>f[j].hoch)-(nr ? ruhe+(boden-ruhe)*u : boden);
       // Am festen Ballen ist die Höhe null. Die Zehenhöhe der BVH
       // schwankt selbst im Stand um mehrere cm.
-      const rand=Math.min(i,auf-ab-i);
-      return [u,Math.max(0,h)*sanft(rand/(nr ? 5 : 6.5))];
+      const rand=Math.min(i/heben,(auf-ab-i)/senken);
+      return [u,Math.max(0,h)*sanft(rand)];
     });
     // Am Aufsatz ist die Weltgeschwindigkeit null. Die letzten
     // gefilterten Wegdifferenzen entsprechend auslaufen lassen.
-    const schritte=bahn.slice(1).map(([u],i)=>(u-bahn[i][0])*Math.min(1,(auf-ab-i-.5)/4));
+    const schritte=bahn.slice(1).map(([u],i)=>{
+      const loesen=nr%2 ? 1 : sanft((i+.5)/4);
+      const landen=sanft((auf-ab-i-.5)/(nr===1 ? 1.25 : 5));
+      return (u-bahn[i][0])*(landen*loesen);
+    });
     let weganteil=0;
     const summe=schritte.reduce((x,y)=>x+y,0);
     schritte.forEach((v,i)=>{bahn[i+1][0]=(weganteil+=v)/summe;});
-    return {ab,auf: nr===3 ? (241-von)/2 : auf,vor:f[auf].vor,bahn};
+    return {ab,auf,vor:f[auf].vor,bahn};
   });
-  const tempo=B.map((_,i)=>{
-    const l=von+2*i,h=Math.min(roh.length-1,l+14);
-    return flach(minus(roh[h].p,roh[l].p)).length()*massstab*120/(h-l);
-  });
-  const senke=B.map((_,i)=>filter(i,1.6,j=>B[j].p.y-roh[1].p.y)*massstab);
+  const weg=B.map(r=>r.weg);
+  const senke=B.map((_,i)=>filter(i,1.6,j=>B[j].p.y-roh[von].p.y));
   entferneBestandsclips();
-  // Die Aussetzer der Knöchelspur dürfen schon die Kontakt-IK
-  // nicht beeinflussen. Vor dem Abdruck Ferse anheben, dann mit
-  // zunehmendem Weg und Hub in den freien Schwung übergehen.
-  // Der Ballen steht im letzten Teil des Schwungs wieder flach.
-  const lauf=abtasten((await io.read('public/figuren/held/held-clips-aufnahmen.glb')).getRoot(),'Auf_Lauf',60);
-  const quer=new V(1,0,0);
-  for(const [i,r] of B.entries())for(const [j,s] of seiten.entries()){
-    let neigung=0,zehe=0;
-    for(const [k,{ab,auf,bahn}] of schwung.entries())if(k%2===j){
-      const u=(i-ab)/(auf-ab),t=Math.max(0,Math.min(bahn.length-1,i-ab));
-      const [weg,hub]=bahn[t];
-      const rolle=sanft((i-ab+7)/8)*(1-sanft((u-.08)/.65));
-      // Setzung in Grad, erster kurzer Schritt aus dem Doppelstand.
-      neigung+=(k?43:16)*rolle+(k?22:5)*sanft(hub/.18)*(1-sanft(weg));
-      zehe+=(k?38:14)*rolle*(1-sanft(u/.45));
-    }
-    const f='foot_'+s;
-    r.w[f]=new Q().setFromAxisAngle(quer,neigung*grad).multiply(ruhe(f));
-    r.w['ball_'+s]=r.w[f].clone().multiply(new Q().setFromAxisAngle(quer,-zehe*grad)).multiply(lokal('ball_'+s));
-  }
   laufBeine(B,job);
-  for(const [i,r] of B.entries()){
-    // Gleiche Fußphase wie Auf_Lauf (linke Stützmitte Bild 14).
-    const marken=[-1,...schritte.map(m=>m[1])];
-    const j=Math.max(0,Math.min(3,marken.findLastIndex(t=>t<=i)));
-    const zeit=9+21*(j-1+(i-marken[j])/(marken[j+1]-marken[j]));
-    const k=(zeit+84)%84;
-    for(const s of seiten){
-      const h='hand_'+s;
-      r.q[h]=lauf[Math.floor(k)].q[h].clone().slerp(lauf[Math.ceil(k)].q[h],k%1);
-    }
+  for(const r of B){
     // Horizontal führt die beschleunigte Spielbahn. Der Restweg
     // der BVH würde am kleinen Anfangstempo die Richtung umkehren.
     r.p.set(0,0,r.p.z);
@@ -785,8 +746,9 @@ if(process.argv.includes('--antritt')){
     }
   }
   gelenkeKim(B,job.ziel);
-  schreibe(job.ziel,B,60,true).setExtras({schwung,tempo,senke,kippen});
+  schreibe(job.ziel,B,60,true).setExtras({schwung,weg,senke,referenz});
   await d.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}));
+  await d.transform(meshopt({encoder:MeshoptEncoder,level:'high'}));
   await io.write('public/figuren/held/held-clips-antritt.glb',d);
   process.exit(0);
 }

@@ -284,18 +284,18 @@ owns: *.ts, *.tsx
 | `spieler/bewohnergesicht.ts` | D709 · Getrennte Gesichtsformen von Magd, Wart und Wirt mit gemeinsamen Hautgewichten. |
 | `spieler/held.ts` | Hauptfigur (D175): Wahl aus dem Charakter-Editor (`HeldWahl`: Name, Geschlecht getrennt vom Körper, Kleidung, Frisur, Bart, Haut, Haar), Pfade der Gestalten unter `/figuren/held/`, `legeWahlAn` (Frisur zeigen, Haut/Haar tönen, Materialien je Figur klonen), Knochennamen des neuen Skeletts, kleiner Speicher mit `useHeldWahl` |
 | `spieler/nutzeVideoclips.ts` | D953 · legt die Clips nach Aufnahmen über die alten; Vorgabe seit D1246, `?videoclips=0` lässt sie weg |
-| `spieler/aufnahmen.ts` | D1338/1339 · Separate GLB für Sprünge und Ausweichrolle nur mit `?kimodo=1`. D1331 · Stand, Gang und Lauf nach echten Aufnahmen, Vorgabe seit D1334, `?aufnahmen=0` schaltet ab; `?kampfschritte=1` für D1333; hängt die Clips an, ersetzt keinen |
+| `spieler/aufnahmen.ts` | D1338/1339 · Separate GLB für Antritt, Sprünge und Ausweichrolle nur mit `?kimodo=1`. D1331 · Stand, Gang und Lauf nach echten Aufnahmen, Vorgabe seit D1334, `?aufnahmen=0` schaltet ab; `?kampfschritte=1` für D1333; hängt die Clips an, ersetzt keinen |
 | `spieler/kimodokraft.ts` | D1339 · Beschleunigungsvektor und Haftgrenze im freien Lauf, nur `?kimodo=1`. |
 | `spieler/kimodorolle.ts` | D1338/1339 · Ausweichrolle aus CMU 127_24. Auflage bei der Umrechnung am Hautnetz, im Spiel Hang, Stützfuß, Aufstehen und Rückenwaffen. |
 | `spieler/kimodostand.ts` | D1338/1339 · Freier Stand und versetzte Bereitschaft mit Waffe aus Auf_Stand, Standbeinwechsel und Atem nach Belastung. |
 | `spieler/kimodosprung.ts` | D1338/1339 · CMU 16_02, 16_07 und 49_05 nach Anlauftempo und Fußphase, Wurf des Schwerpunkts aus Segmentmassen, Vorfuß, Streckung im Fall. |
-| `spieler/kimodowaffe.ts` | D1338/1339 · Waffenführung nach Masse, Abfangen der schweren Klinge, Trägheit und Begrenzung der Gelenkwege nach Griff und Sohlenkontakt. |
+| `spieler/kimodowaffe.ts` | D1338/1339 · Gurtlagen mit eigener Bindung der Tasche am Brustgurt der feinen Waldläuferin, Nachschwung der Klinge und Waffenführung nach Masse, Abfangen der schweren Klinge, Trägheit und Begrenzung der Gelenkwege nach Griff und Sohlenkontakt. |
 | `spieler/leerehaende.ts` | D1335 · Lockere Hände ohne Waffe und gespiegelter Sprintarm bei `?lebendig=1`. D1338 · Fingerhaltung für Stand und Lauf bei `?kimodo=1`. |
 | `figur/nachschwung.ts` | D1335 · Feder für alles mit Masse: Speer und Axt am Rücken, Klinge am Gürtel, freie Hände; dazu ungleiche Schritte bei `?lebendig=1`. D1338 verwendet die Lasten parallel zu Rücken und Hüfte sowie die Handfeder bei `?kimodo=1`. |
 | `spieler/kimodosprint.ts` | D1338 · Sprintpose aus beiden Doppelschritten von Auf_Lauf mit zeitversetzten Wirbeln, Armschwung und Schwungbein. D1339 · Stütze und Flug in `figur/kimodo.ts`. |
 | `spieler/kimodogelenke.ts` | D1338/1339 · Achsen, Scharniere, weiche Grenzen und Stiefelbindung beim Bau der Kimodo-Clips und in der Fußsperre. Ärmelbahn bei freier Bewegung ab Runde 13. |
 | `spieler/kimodolauf.ts` | D1338 · Zwei Doppelschritte aus Auf_Lauf am ganzen Körper, Stützpunkte am Spielrig, Ballenbahnen zum Sprint und Arme nach Fußphase für Auslauf und Wende. |
-| `figur/kimodo.ts` | D1338 · `?kimodo=1` führt den Antritt aus CMU 104_54 nach Geschwindigkeit, Lauf, Auslauf, Wende und Sprint nach Weg, Steigung und Fußphase. |
+| `figur/kimodo.ts` | D1338 · `?kimodo=1` führt den Antritt aus CMU 143_03 nach zurückgelegtem Weg, Lauf, Auslauf, Wende und Sprint nach Weg, Steigung und Fußphase. |
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |
 | `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |

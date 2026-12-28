@@ -213,7 +213,7 @@ import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
 import { Kimodoschritt } from '../figur/kimodo.js';
 import { kimodorolle, rollwechsel, rollhang, rollauslauf, rollantritt, rollwaffen } from '../spieler/kimodorolle.js';
 import { Kimodosprung } from '../spieler/kimodosprung.js';
-import { Kimodowaffe, Kimodowechsel, kimodoDauer } from '../spieler/kimodowaffe.js';
+import { Kimodowaffe, Kimodowechsel, kimodoDauer, klingeAmGurt, rueckengurt, tascheAmGurt } from '../spieler/kimodowaffe.js';
 import { Kimodostand } from '../spieler/kimodostand.js';
 import { kimodoLose } from '../spieler/kimodokraft.js';
 import { ARMKNOCHEN, AUFNAHMEN, KIMODO, KAMPFSCHRITTE, LEBENDIG, ersterZyklus, nutzeAufnahmen, STANDCLIP } from '../spieler/aufnahmen.js';
@@ -5870,9 +5870,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   const lid = useRef<ReturnType<typeof baueLidschlag>>(null);
   useEffect(() => {
     if (!held) return;
+    const loeseTasche = KIMODO ? tascheAmGurt(scene) : undefined;
     stoff.current = baueKleiderfall(scene);
     lid.current = baueLidschlag(scene);
-    return () => { stoff.current?.loese(); stoff.current = null; lid.current = null; };
+    return () => { stoff.current?.loese(); stoff.current = null; loeseTasche?.(); lid.current = null; };
   }, [scene, held]);
   useEffect(() => {
     if (held) {
@@ -6056,10 +6057,14 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D1335: Speer, Axt und Klinge schwingen am Körper nach, die freien Hände im Gelenk.
     const nw = FIGUR.nachschwung, last = (o: THREE.Object3D | undefined, auf: number, ort: 'ruecken' | 'guertel') =>
       o ? [new Traglast(o, scene, auf, nw[ort], KIMODO ? ort : undefined)] : [];
-    const lasten = held && (LEBENDIG || KIMODO) ? [...last(ruecken.speer, SPEERTRAGE.auf, 'ruecken'), ...last(ruecken.axt, .36, 'ruecken'), ...last(ruecken.klinge, .25, 'guertel')] : [];
+    const lasten = held && (LEBENDIG || KIMODO) ? [
+      ...last(ruecken.speer, SPEERTRAGE.auf, 'ruecken'), ...last(ruecken.axt, .36, 'ruecken'),
+      ...(KIMODO && ruecken.klinge ? [klingeAmGurt(ruecken.klinge,scene)] : last(ruecken.klinge, .25, 'guertel')),
+    ] : [];
     const haende = held && (LEBENDIG || KIMODO) ? ['hand_l', 'hand_r'].flatMap(n => { const h = scene.getObjectByName(n); return h ? [new Handschwung(h, nw.hand)] : []; }) : [];
     const rollenlast = KIMODO && held ? rollwaffen(ruecken) : undefined;
-    return { ...w, ruecken, rollenlast, speertragepose, halter, lasten, haende };
+    const gurt = KIMODO && held ? rueckengurt(scene,ruecken) : undefined;
+    return { ...w, ruecken, gurt, rollenlast, speertragepose, halter, lasten, haende };
   }, [scene, held]);
   // D173: die Modelle aus `waffen.glb` ersetzen die Kästen, sobald die Datei geladen ist. Ohne Datei bleiben die
   // Kästen. D421: eigene, realistische Modelle (`tools/waffenmodelle.py`) statt des Medieval Weapons Pack, und der
@@ -6151,7 +6156,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     const axt = { hand: held ? 0 : AXT_URSPRUNG_VOR_D429, koerper: AXT_URSPRUNG_VOR_D429 };
     const eigene = held && GRIFF_AN ? (['klinge', 'axt', 'speer'] as const).flatMap(a => baueGriff(scene, waffen[a], a, griffgestalt(gestaltPfad(wahl!)) + (KOERPER_AN ? MIT_MASS : '')) ?? []) : [];
     griffe.current = eigene;
-    const eigenesGeraet = held && GERAETE_AN ? baueGeraetfuehrung(scene, griffgestalt(gestaltPfad(wahl!))) : null;
+    const eigenesGeraet = held && GERAETE_AN ? baueGeraetfuehrung(scene, griffgestalt(gestaltPfad(wahl!)), KIMODO ? FIGUR.kimodo.tragen.brenner : undefined) : null;
     geraet.current = eigenesGeraet;
     const weg = (['klinge', 'axt', 'speer'] as const).map(a => legeFein(a, waffenStufen?.[a] ?? 0, waffen[a], waffen.ruecken[a], a === 'axt' ? axt : undefined));
     return () => { geraet.current = null; eigenesGeraet?.weg(); griffe.current = []; for (const g of eigene) g.weg(); for (const w of weg) w(); };
@@ -6573,7 +6578,6 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         // Welt steht das Bild. Wurzel, Becken und Beine wechseln deshalb hart; nur der Oberkörper klingt aus.
         const dauer = obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang,
           zusatz && ziel === clips.rolle && k?.phase === 'rolle' ? FIGUR.kimodo.rolle.einstieg : undefined);
-        if (KIMODO && !probe && L.schluessel?.startsWith('Kim_Antritt')) L.traegheit.ausAntritt();
         if (KIMODO && art === 'rolle' && gruppe.current && hoeheAn && ziel === clips.rolle) {
           L.traegheit.rollbeginn(gruppe.current, hoeheAn);
           zusatz?.rolle.beginn(gruppe.current,k?.rolleBlick ?? laufblick,hoeheAn);
@@ -6581,6 +6585,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         L.traegheit.wechsel(zusatz ? kimodoDauer(L.art,art,dauer,!!probe) : dauer, wendeWinkel !== 0 ? L.unterKnochen : undefined,
           KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine }
             : LEBENDIG && !k && art === 'stand' && L.art === 'gang' ? { knochen: ARMKNOCHEN, dauer: FIGUR.nachschwung.arme.auspendeln } : undefined);
+        if (KIMODO && !probe && L.schluessel.startsWith('Kim_Antritt'))
+          L.traegheit.ausAntritt(art === 'luft' && luft?.current.absprung ? L.eingabe.tempo : undefined);
         for (const a of L.aktiv) if (!sollA.includes(a)) { a.stop(); L.aktiv.delete(a); }
         for (const a of sollA) {
           if (L.aktiv.has(a) && !(neu && a === ziel) && !(obenNeu && a === oben)) continue;
@@ -6790,6 +6796,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     else if (!ausweichen && KIMODO && held && rollgruppe && sohle && hoeheAn)
       rollauslauf(rollgruppe, Math.min(dt,.1)*ZEITLUPE, sohle, hoeheAn);
     waffen.rollenlast?.(ausweichen ? ziel.time : 0);
+    waffen.gurt?.(ausweichen ? ziel.time : 0, !ausweichen && anteil > 0);
     // D1338: im freien Lauf mit dem Tempo ein- und ausblenden, im Stand fest am Gurt.
     for (const l of waffen.lasten) l.schritt(Math.min(dt, 0.1) * ZEITLUPE,
       KIMODO ? (probe ? Math.min(1, tempo / GEHEN) : 0) : art === 'rolle' ? 0 : 1);
