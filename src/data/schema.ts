@@ -1679,7 +1679,8 @@ export const Figurlaufzeit = z.object({
         .refine(b => b[0][0] === 0 && b.every(([t],i) => !i || t > b[i-1][0]), 'Aufsteigende Phasen ab Stützmitte'),
       warum: z.string().min(1),
     }).strict(),
-    kopf: z.object({ halt: z.number().min(0).max(1), hals: z.number().min(0).max(1), vorGrad: z.number().min(-30).max(40), halbwert: sek(0.5), warum: z.string().min(1) }).strict(),
+    kopf: z.object({ halt: z.number().min(0).max(1), hals: z.number().min(0).max(1), vorGrad: z.number().min(-30).max(40), halbwert: sek(0.5),
+      folge: z.number().min(0).max(1), folgeAbGrad: z.number().min(0).max(45), folgeHalbwert: sek(0.5), warum: z.string().min(1) }).strict(),
     lauf: z.object({
       haltung: z.object({
         vorGrad: z.number().min(0).max(10), schulterGrad: z.number().min(0).max(30),

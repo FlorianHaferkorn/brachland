@@ -851,7 +851,7 @@ export class Koerperfein {
   private haltung = neueFeder(); private freieArme = neueFeder(); private arme: { seite: number; schluessel: THREE.Object3D; ober: THREE.Object3D; unter: THREE.Object3D; hand: THREE.Object3D }[] = []; private kopfHalt = 0; private bremsTief = 0;
   private hueftWeg = neueFeder(); private querWeg = neueFeder();
   private readonly gehend: Standdrehung = { abstand: 0, koerper: 0, blickMax: 0, rumpfAnteil: 0 }; private hoehe = { y: 0, v: 0, da: false };
-  private schulter = 0; private kopfDreh = 0; private blickruhe = neueFeder();
+  private schulter = 0; private kopfDreh = 0; private blickruhe = neueFeder(); private kopffolge = neueFeder();
   private aus: FeinAusgabe = { huefte: 0, rollen: 0, nicken: 0 };
   private versaetze: number[] = [];
   private drehen: Figurlaufzeit['drehen'];
@@ -962,6 +962,7 @@ export class Koerperfein {
       // Blick- oder Hangfeder in die kopfüber gedrehte Pose mitnehmen.
       if (this.begonnen) this.ruhe();
       this.blickruhe.x = this.blickruhe.v = 0;
+      this.kopffolge.x = this.kopffolge.v = 0;
       const rest = e.gier - this.aus.huefte;
       const schritt = Math.PI*d/FIGUR.kimodo.rolle.einstieg;
       this.aus.huefte += klemme(Math.atan2(Math.sin(rest),Math.cos(rest)),-schritt,schritt);
@@ -1152,6 +1153,14 @@ export class Koerperfein {
     if (stand) gier += this.schulter + this.kopfDreh;
     const f = federSchritt(this.blickruhe, stand ? 1 : e.kimodo ? h.halt * e.staerke : 0, h.halbwert, d);
     if (!this.kopf || f < 1e-3) return;
+    // Beim Antritt liegt der Rumpf weit vorn. Ein waagerechter Blick überstreckte dann den Hals; der Kopf geht ein Stück mit.
+    let folge = 0;
+    if (!stand && this.wirbel.length && this.hals.length) {
+      const vor = this.hals[0].getWorldPosition(_v).sub(this.wirbel[0].parent!.getWorldPosition(_mitte)), g = this.aus.huefte;
+      const neigung = Math.atan2(-vor.x * Math.sin(g) - vor.z * Math.cos(g), vor.y);
+      folge = h.folge * Math.max(0, neigung - h.folgeAbGrad * GRAD);
+    }
+    nick -= federSchritt(this.kopffolge, folge, h.folgeHalbwert, d);
     // Der Kopfknochen schaut entlang seiner z-Achse, die Figur läuft nach −z; `vorGrad` ist seine Vorlage bei waagerechtem Blick.
     _blick.setFromAxisAngle(_a.set(0, 1, 0), this.aus.huefte + gier + Math.PI)
       .multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), h.vorGrad * GRAD - nick));

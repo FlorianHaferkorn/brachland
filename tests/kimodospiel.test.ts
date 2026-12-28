@@ -1366,7 +1366,9 @@ function pruefeAntritt(grad:number,rechts:boolean,ziel:number) {
     // Setzungen nach dem Einlenken des Blicks. Halsstreckung
     // näherungsweise aus der Blick- und der Rumpfachse.
     for(const t of b.slice(0,72)) {
-      assert.ok(t.blick>=(t.i<30 ? -15 : -10) && t.blick<=10);
+      // Flo, 28.12.2026: Der Kopf geht beim Antritt mit. Der Blick darf um den mitgenommenen Teil der Rumpfvorlage tiefer sein, sonst gilt die alte Grenze.
+      const {folge,folgeAbGrad}=FIGUR.kimodo.kopf, mit=folge*Math.max(0,Math.max(...b.slice(Math.max(0,t.i-12),t.i+1).map(x=>x.neigung))-folgeAbGrad);
+      assert.ok(t.blick>=(t.i<30 ? -15 : -10)-mit && t.blick<=10,'Blick '+t.i+' '+t.blick+' '+mit);
       assert.ok(t.blick+t.neigung<=40,'Halsstreckung gegen die Rumpfachse');
     }
     console.log('Antritt',ziel,rechts,{weiten:weiten.map(runde),senke,neigung,...werte},'Anschluss ab Bild',bis,anschluss);
