@@ -74,7 +74,7 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
   const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gruppen: THREE.Group[] = [];
   for (const art of ['nah','mittel','fern']) {
-    const url = '/hausbau/' + b.spiel.name + '-r7-' + art + '.glb';
+    const url = '/hausbau/' + b.spiel.name + '-r8-' + art + '.glb';
     const antwort = await fetch(url);
     if (!antwort.ok) throw Error(url + ' fehlt');
     const daten = await antwort.arrayBuffer();

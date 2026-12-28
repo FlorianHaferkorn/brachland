@@ -1,4 +1,4 @@
-/** D1721 Runde 7. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
+/** D1721 Runde 8. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
  * Farbe in sRGB, alle übrigen Kanäle linear, V nach oben (OpenGL). */
 import * as THREE from 'three';
 import type { Hausblatt } from '../data/schema.js';
@@ -20,13 +20,15 @@ async function karten(basis: string) {
     },fehlt));
   }
   async function paar(name:string) {
+    const ordner=name==='mauer' ? 'haus8/' : 'haus6/';
     const [map,normalMap] = await Promise.all([
-      bild('haus6/'+name+'-farbe',true),bild('haus6/'+name+'-relief',false),
+      bild(ordner+name+'-farbe',true),bild(ordner+name+'-relief',false),
     ]);
     return {map,normalMap};
   }
-  const [fest,kalk,bruch,holz] = await Promise.all(['rest','kalk','bruch','holz'].map(paar));
-  return {fest,kalk,bruch,holz,glas:{}};
+  const [fest,kalk,bruch,holz,mauer] = await Promise.all(['rest','kalk','bruch','holz','mauer'].map(paar));
+  mauer.map.wrapS=mauer.map.wrapT=mauer.normalMap.wrapS=mauer.normalMap.wrapT=THREE.ClampToEdgeWrapping;
+  return {fest,kalk,bruch,holz,mauer,glas:{}};
 }
 const vorrat = new Map<string,ReturnType<typeof karten>>();
 
@@ -79,6 +81,9 @@ uniform vec3 uSatt, uSchicht;
 uniform sampler2D uKalkrelief, uRestfarbe, uRestrelief, uHausmaske, uBruchfarbe, uBruchrelief, uHolzfarbe, uHolzrelief;
 uniform float uGlut, uGeschoss;
 uniform sampler2D uAbdruck;
+#ifdef HAUS_STELLEN
+  uniform vec2 uStellen[HAUS_STELLEN];
+#endif
 `;
 
 const MASKE = /* glsl */ `
@@ -126,6 +131,10 @@ vec2 grobNormal = vec2(0.);
   float quadrat=max(dot(tu,tu),dot(tv,tv));
   float faktor=quadrat>0. ? inversesqrt(quadrat) : 0.;
   mat3 basisPutz=mat3(tu*faktor,tv*faktor,normal);
+  #ifndef HAUS_ABDRUCK
+    // Lokale Facettenneigung der Südwand. Ableitungen vor der Verzweigung.
+    vec3 hausDx=dFdx(vHaus), hausDy=dFdy(vHaus);
+  #endif
 #endif
 float rau=.91, metall=0., ao=1.;
 vec3 ton=vec3(0.);
@@ -204,26 +213,40 @@ if (schicht>0. && schicht<2.) {
   rau=mix(rau,.97,abtrag);
 }
 if (schicht>1.) {
-  // D298 rechts im Restatlas. Farbe, Kluft und Normale am selben Ort.
-  vec2 fels=vec2(.5,0.)+vec2(.5,1.)*(8.+fract(ort/1.4)*1008.)/1024.;
-  vec2 massFels=vec2(.5,1.)*(1008./1024.)/1.4;
-  vec2 fx=dx*massFels, fy=dy*massFels;
+  // 256 Texel pro Meter aus dem Zentrum von old_stone_wall.
+  // Nah liegen die Meter-UV bereits auf dem passenden Ausschnitt.
+  vec2 fels=ort, fx=dx, fy=dy;
+  #ifdef HAUS_STELLEN
+    // Im Abdruck gehört die UV zur Putzhaut. Wie bruch.py zur
+    // nächsten Schadensmitte und zum selben Zuschnitt zurückgehen.
+    vec2 versatz=vHaus.xy-uStellen[0], bezug=uStellen[0];
+    float quadratAbstand=dot(versatz,versatz);
+    for (int i=1;i<HAUS_STELLEN;i++) {
+      versatz=vHaus.xy-uStellen[i];
+      float abstand=dot(versatz,versatz);
+      if (abstand<quadratAbstand) {
+        quadratAbstand=abstand;
+        bezug=uStellen[i];
+      }
+    }
+    fels=vHaus.xy+.5-floor(4.*bezug+.5)*.25;
+  #endif
   vec4 felsN=textureGrad(uRestrelief,fels,fx,fy);
-  vec3 felsTon=textureGrad(uRestfarbe,fels,fx,fy).rgb;
-  float hell=dot(felsTon,luma);
-  vec3 stein=mix(vec3(hell),felsTon,.56)*vec3(.71,.71,.69)*(.56+.84*felsN.a);
-  float fuge=max(0.,schicht-2.);
-  if (fuge>0.) {
-    // Nur geschützte, feuchte Poren in der Mörtelfuge tragen Moos.
-    float nass=clamp(wand.b+.37*wand.r,0.,1.);
-    float moos=smoothstep(.29,.64,nass*(1.-felsN.a));
-    vec3 moertel=mix(vec3(.066,.055,.044),vec3(.032,.050,.019),moos);
-    stein=mix(stein,moertel*(.32+hell+.86*felsN.a),fuge);
-  }
+  vec3 stein=textureGrad(uRestfarbe,fels,fx,fy).rgb;
   float frei=min(1.,schicht-1.);
   ton=mix(ton,stein,frei);
   korn=mix(korn,felsN,frei);
-  rau=mix(rau,.89+.09*fuge,frei);
+  rau=mix(rau,.89+.09*(1.-felsN.a),frei);
+  #ifdef HAUS_RELIEF
+    // Der Scan enthält bereits die grobe Neigung. Nah die Steigung
+    // des Netzes abziehen, im Abdruck keine zweite Normale aufaddieren.
+    #ifdef HAUS_ABDRUCK
+      grobNormal*=1.-frei;
+    #else
+      vec3 neigung=cross(hausDx,hausDy);
+      if (neigung.z>0.) korn.xy-=neigung.xy*((korn.z-.5)/neigung.z);
+    #endif
+  #endif
 }
 float hoeheM=(korn.a-.5)*uSchicht.z;
 #ifdef HAUS_RELIEF
@@ -361,13 +384,16 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
       : probe.karte==='hoehe' ? 'vec3(clamp(.5+hoeheM/0.008,0.,1.))'
       : probe.karte==='maske' ? 'wand.rga' : probe.karte==='ao' ? (putz ? 'vec3(himmelPutz)' : 'vec3(vHimmelHaus)') : '';
     Object.assign(m.userData,{glut,hausmaske:karte,abdruck});
-    m.customProgramCacheKey=()=>['haus-r7',art,nah,!!abdruck,probe.relief,probe.ao,ansicht].join('-');
+    const stellen=abdruck ? b.putz.schaeden.map(s=>new THREE.Vector2(...s.ortM)) : [];
+    const rest=putz ? bilder.mauer : bilder.fest;
+    m.customProgramCacheKey=()=>['haus-r8',stellen.length,art,nah,!!abdruck,probe.relief,probe.ao,ansicht].join('-');
     m.onBeforeCompile=sh=>{
       const o=b.oberflaechen, v=o.verteilung;
       Object.assign(sh.uniforms,{
         uAbdruck:{value:abdruck},uGeschoss:{value:b.geschoss},
         uHausLage:{value:lage}, uHausmaske:{value:karte}, uGlut:glut,
-        uKalkrelief:{value:bilder.kalk.normalMap}, uRestfarbe:{value:bilder.fest.map}, uRestrelief:{value:bilder.fest.normalMap},
+        uKalkrelief:{value:bilder.kalk.normalMap}, uRestfarbe:{value:rest.map}, uRestrelief:{value:rest.normalMap},
+        uStellen:{value:stellen},
         uBruchfarbe:{value:bilder.bruch.map}, uBruchrelief:{value:bilder.bruch.normalMap},
         uHolzfarbe:{value:bilder.holz.map}, uHolzrelief:{value:bilder.holz.normalMap},
         uSatt:{value:new THREE.Vector3(o.saettigung.kalk,o.saettigung.bruch,o.saettigung.braun)},
@@ -422,6 +448,7 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
           reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung) * vHausLicht.z;
           reflectedLight.indirectSpecular *= max(.35,ao);`)
         .replace('#include <emissivemap_fragment>','if (art==20 || art==21) totalEmissiveRadiance += vec3(.30,.21,.11)*los*uGlut;');
+      if (stellen.length) sh.fragmentShader='#define HAUS_STELLEN '+stellen.length+'\n'+sh.fragmentShader;
       if (abdruck) sh.fragmentShader='#define HAUS_ABDRUCK\n'+sh.fragmentShader;
       if (nah) {
         sh.fragmentShader='#define HAUS_NAH\n'+sh.fragmentShader;

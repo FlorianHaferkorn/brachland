@@ -23,7 +23,7 @@ class Hausspiel(unittest.TestCase):
         print(json.dumps(cls.info, ensure_ascii=False))
 
     def lese(self, stufe: str) -> tuple[dict, bytes]:
-        daten = self.dateien[self.blatt['spiel']['name']+'-r7-'+stufe+'.glb']
+        daten = self.dateien[self.blatt['spiel']['name']+'-r8-'+stufe+'.glb']
         self.assertEqual(len(daten), self.info[stufe]['byte'])
         kopf = struct.unpack_from('<4sIII4s', daten)
         self.assertEqual(kopf[:3], (b'glTF', 2, len(daten)))
@@ -51,6 +51,8 @@ class Hausspiel(unittest.TestCase):
             if 'holz' in name:
                 self.assertEqual(w,6*256)
                 self.assertGreaterEqual(h/1.80,1000)
+            elif 'haus8/mauer-' in name:
+                self.assertEqual((w,h),(256,256))  # 1 m aus 512 Texeln auf 2 m
             elif 'rest' not in name:
                 self.assertGreaterEqual(min(w,h)/(1.85 if 'bruch' in name else 1.80),1000)
         bau = haus.baue(self.blatt,0)

@@ -29,7 +29,7 @@ ROLLEN = ('putz', 'kalk', 'unterputz', 'feldstein', 'nagelfluh', 'ziegel', 'ersa
           'rost', 'eisen', 'zink', 'schliff', 'glas', 'dunkel', 'stoff', 'borte', 'leinen',
           'horn', 'querleiste', 'bruchkante', 'grobschnitt', 'bruchstein', 'fuge', 'brocken')
 SCANS = tuple(f'haus6/{name}-{kanal}.webp' for name in ('kalk','bruch','holz','rest')
-              for kanal in ('farbe','relief'))
+              for kanal in ('farbe','relief')) + ('haus8/mauer-farbe.webp','haus8/mauer-relief.webp')
 KARTEN = (*SCANS,'hof-kies-farbe.webp','hof-kies-normal.webp','gras-horste.webp')
 ABDRUCK = (1792,112)  # RGBA8, ohne Mipstufen
 HAUSBUDGET = 3_000_000
@@ -296,7 +296,7 @@ def ausgabe(haus: Bau) -> tuple[dict, dict]:
         raise ValueError(f'Ungültiger Dateistamm {name}')
     if haus.b['spiel'].get('runde') != 2:
         raise ValueError('Auslieferung nur mit dem Spielzuschnitt')
-    name += '-r7'
+    name += '-r8'
     dateien, info = {}, {}
     abdruck = bytearray()
     for i, stufe in enumerate(STUFEN):

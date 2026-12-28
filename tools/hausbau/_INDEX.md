@@ -14,7 +14,8 @@ owns: *.py, *.mjs
 | Stecken, Wandachsen und Auflager ändern | `bau.py` |
 | Wiederholteile und Beschläge bearbeiten | `teile.py` |
 | Tragende Wand, Öffnungen und beide Putzlagen bearbeiten | `wand.py` |
-| Höhenlinien schneiden, Fugen formen und Restvolumen verteilen | `bruch.py` |
+| Mauerwerk ausschneiden und Normalen mit der relativen Höhe abgleichen | `mauer.mjs` |
+| Höhenlinien schneiden, Mauerwerk abtasten und Splittergruppen übertragen | `bruch.py` |
 | Lokale Netze mit Faserverlauf und Fasen ändern | `netz.py` |
 | CC0-Scans, Alterung und Cycles-Knoten prüfen | `stoffe.py` |
 | Kontakte, Durchgänge, Schwenkräume und Budgets prüfen | `pruefung.py` und [Gegenprobe](../../tests/hausbau.test.py) |
@@ -42,10 +43,10 @@ python3 -B tests/hausspiel.test.py
 node --import tsx tests/hausblatt.test.ts
 node --import tsx tests/haussaum.test.ts
 node --import tsx tests/hausweg.test.ts
-blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r7 --spiel public/hausbau
+blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r8 --spiel public/hausbau
 ```
 
-Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r7-` im Namen.
+Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r8-` im Namen.
 Er braucht das lokale Node mit den Projektpaketen im Suchpfad von Blender.
 Die Sätze aus Runde 3 und 4 bleiben erhalten. Die Größen und Netzstatistiken stehen in
 `info.json` unter `spiel` und in `log.txt` im ersten Ordner. Ohne `--spiel` bleibt es beim Bildlauf.
@@ -57,6 +58,112 @@ Die Lage folgt der langen Grundrissachse, mit der Eingangswand zum Ort. Die Sch�
 dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und festes Zubehör bleiben
 in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
 Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
+
+## Spielrunde 8 zu D1720/D1721 am 28.12.2026
+
+Basis `a94232a9`, nur `?musterhaus=2`, Vorgabe aus.
+[Adressen und Tasten](#adressen-und-vergleichsschalter) und [Herkunft](../../assets/HERKUNFT.md).
+Die Aufnahmen von Eingang und Zielton dienen dem Vergleich. Daten stammen aus den
+lokalen Karten. Alle Zuordnungen zu Schäden und Volumen sind Modellannahmen.
+
+| Vorlage unter `public/material/` | Merkmal und Maßstab | Übertragung und Grenze |
+|---|---|---|
+| [bruch-relief.webp](../../public/material/haus6/bruch-relief.webp), damaged_plaster, Amal Kumar | Kontur auf 1,85 m | Unveränderte Schwellen und Putzlagen aus Runde 7. Nur innerhalb der freigelegten Fläche werden Kanten länger als zwei Höhentexel halbiert. |
+| `haus-scans.webp`, `haus-scans-nor.webp`, `haus-scans-hoehe.webp`, old_stone_wall, Charlotte Baglioni | 2 m je Kachel unten rechts laut `haus-scans.json` und `hoehe.json`. Farbe und OpenGL-Normale je 512², Höhe 256², Weiß außen | Mittlerer Quadratmeter bei voller Quelldichte. Tiefe an jedem Netzknoten bilinear aus der Originalhöhe. Farbe ist die vorhandene kanalweise normierte D284-Modulation in sRGB, keine gemessene absolute Albedo. |
+| `schutt-farbe.webp`, `schutt-normal.webp`, rocks_ground_01, Rob Tuytel | 1024² auf 2 m, Pixelabstand 1,953125 mm | Die konvexe Hülle jeder ausgewählten hellen Pixelgruppe liefert den Grundriss. Ein gemeinsamer Versatz je Stelle erhält die relativen Orte. Die Hülle schließt Einbuchtungen. Der Scan zeigt Bodengeröll und belegt weder Putzdicke noch Flugbahnen. |
+
+Alle drei Scans stammen von Poly Haven, CC0, Bearbeitung und Einbau ins Spiel erlaubt.
+
+**Mauerwerk.** Das Viertelmeterraster setzt den Bezugspunkt je Schadensmitte auf
+ganze 64 Farbtexel. Jeder Zuschnitt bleibt innerhalb der Karte. Nach oben wächst V.
+Die Nah-UV enthalten den Versatz. Im Mittelnetz bestimmt die nächste Schadensmitte
+denselben Versatz für den Südwandabdruck. Der Zuschnitt kann sich wiederholen.
+Der Höhenmittelwert der Kachel trennt die Rollen 29/30 als Näherung für Vertiefungen.
+Die Farbe folgt durchgehend dem Scan, ohne eigene Mörteltönung oder Moosmischung.
+Die Rauheit interpoliert die bisherigen Endwerte nach der Höhe. WebP-Alpha enthält
+die bilineare Höhe, mindestens 1/255 zum Schutz der Normalen vor Transparenzverlust.
+
+**Tiefenprüfung.** `mauer.mjs` vergleicht den Differenzenquotienten g der normierten
+Höhe pro Meter mit der über dieselbe Strecke gemittelten Neigung s der Normalen
+(−nx/nz nach rechts, +ny/nz nach unten). Der Ausgleich Σ(gs)/Σ(g²) über die
+Kachel ergibt über 2, 4, 8 und 16 Höhentexel zu je 7,8125 mm waagrecht rund
+17–22 mm und senkrecht 19–24 mm, Korrelation 0,71–0,88. Die Streuung mit Richtung
+und Filterweite sowie die Perzentilstreckung in D365 erlauben keine absolute Messung.
+Daher bleiben 8 + 18 mm Putz und maximal 20 mm Relief aus dem Hausblatt.
+Über dem Hackstock ergibt das rund 45,9 mm Gesamttiefe im Modell.
+
+**Schutt.** Otsu trennt bei 134 im ganzzahligen RGB-Mittel. Vierer-Nachbarschaft,
+erhöhtes Alpha gegenüber dem Rand und nach außen gerichtete Normalen bestimmen
+die Auswahl. Kein Stück wird zweimal verwendet. Die Ausschnitte liegen über der
+Schadensbreite mit dem bisherigen seitlichen Streumaß je Seite. Tiefe und Streumaß
+folgen wie in Runde 7 der Fallzeit. Das Suchraster folgt dem größten Kornradius.
+Größere Stücke haben Vorrang. Tritt, Pfad, feste Einbauten und bereits belegte
+Kreise bleiben frei. Die Dicke eines liegenden Prismas folgt dem Höhenunterschied
+zwischen Spitze und niedrigstem Randpixel mit dem 60-mm-Ansatz aus
+`src/world/bodenpom.ts`, begrenzt wie bisher durch 5–23 mm und 0,78 × Radius.
+Die 218 Prismen behalten eine volle Standfläche. Die Spielauflage schert sie am
+Geländeknick wie bisher. Aus rund 17,99 l Verlust bleiben 2,43 l am Boden,
+je Stelle höchstens 14 %. Das ersetzt die alten Zufallspolygone. Keine zusätzliche
+Bodentextur, keine Stoßsimulation. Der Spielpfad ergänzt den Schutt beim Export.
+
+**Aufwand.** Im gemeinsamen Putzmaterial ersetzen vorberechnete UV und zwei
+direkte Kartenproben die Atlasumrechnung und die getrennte Farb- und Moosrechnung.
+Die Nahstufe zieht die Facettenneigung näherungsweise von der Scan-Neigung ab.
+Cycles nutzt die Scan-Normale ohne diese Korrektur. Putzparallaxe, Sonnenproben,
+Verdeckung und Entfernungen bleiben erhalten. Die Einbauprobe prüft beim
+dekodierten GLB die UV auf 0,8 mm und die Auflage auf 1 mm.
+114.856 / 7.540 / 326 Dreiecke, 4/3/2 Aufrufe. Mit Saum und Farnen 150.922,
+dazu 2.970 Boden und 1.939 Weg, zusammen 155.831 von 170.000.
+GLB 2.404.100 von 3.000.000 Byte, mit Scanpaket 11.149.554 von 14.000.000 Byte.
+Karten mit Mips, Abdruck und Maske rechnerisch 136.911.296 von 137.000.000 Byte.
+Keine gemessene GPU-Belegung.
+
+**Spielvergleich am M1, 28.12.2026.** Der Blender-Export stimmt für alle drei Stufen
+byteweise mit den gepackten Modellen überein. Je zwei Durchläufe vor und nach dem
+Umbau in umgekehrter Reihenfolge. Browser 2304 × 1536, 55°, trocken, Tageszeit 0,4.
+Je 6 s frontal und je 4 s entlang Bank und Sockel. Bildzeiten ohne Aufnahme gemessen,
+Bilder je Sekunde über alle Intervalle der jeweiligen Strecke.
+
+| Blick | Vorher | Jetzt | p95 vorher → jetzt (ms) | Spitze jetzt (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Frontal | 44,7 | 40,8 | 33,9 → 34,5 | 48,6 |
+| Vorbei an der Bank | 58,4 | 55,9 | 17,6 → 32,4 | 66,9 |
+| Am Sockel | 60,0 | 59,9 | 17,7 → 18,6 | 33,2 |
+| Beide Fahrten zusammen | 59,2 | 57,9 | 17,7 → 18,7 | 66,9 |
+
+Frontal +2,11 ms pro Bild, bei den Fahrten zusammen +0,37 ms. Im neuen Stand fällt
+an der Bank zweimal nach rund 1,13 s jeweils ein Intervall über 50 ms auf. Auch
+vorher gibt es dort einen Ausschlag. Keine Abnahme für durchgehend 50 Bilder/s.
+Im Vergleich wirkt der Bruch unregelmäßiger, der Stein unter dem Fenster heller
+und bei der flachen Beleuchtung schwerer vom Putz zu unterscheiden. Efeukanten
+noch eckig. Die Stichproben bei 12, 21 und 31 m zeigen die erwarteten Stufen.
+Bildpaare und Film unter `.cache/bilder/D1721/haus8-paar.jpg` und
+`.cache/bilder/D1721/haus8.mp4` in der Bildablage, getrennt von der Messung.
+
+**Lokaler Neubau und gezielte Prüfung** aus dem Projektordner. Die ersten beiden
+Befehle erzeugen nur die r8-Karten und die drei GLB mit `-r8-`. Für die reine
+Prüfung ab `tests/hausbau.test.py` starten. Diese Probe enthält `mauer.mjs --pruefen`.
+
+```sh
+node tools/hausbau/mauer.mjs
+python3 -B - <<'PYTHON'
+import json, sys
+from pathlib import Path
+sys.path.insert(0,'tools/hausbau')
+import haus, spiel
+blatt = json.loads(haus.BLATT.read_text(encoding='utf8'))
+blatt['spiel']['runde'] = 2
+bau, info = haus.plan(blatt)
+spiel.schreibe(bau, Path('public/hausbau'))
+PYTHON
+python3 -B tests/hausbau.test.py
+python3 -B tests/hausspiel.test.py
+node --import tsx tests/hausblatt.test.ts
+node --import tsx tests/haussaum.test.ts
+node --import tsx tests/hausweg.test.ts
+python3 -B scripts/check_index.py --strict
+python3 -B scripts/check_ledger_ids.py
+```
 
 ## Spielrunde 7 zu D1720/D1721 am 28.12.2026
 

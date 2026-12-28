@@ -15,8 +15,8 @@ HOLZ = ("holz", "frisch", "brett", "hirn", "spaltholz", "laden", "daube")
 MINERAL = {
     # Dateistamm, Kachelbreite, Tönung der Albedo, Stärke der Tangentennormale
     "nagelfluh": ("biberstein", .74, (1, .9, .8), 1.25),
-    "bruchstein": ("fels", 1.4, (.67,.59,.48), 1.0),
-    "fuge": ("fels", .64, (.19,.17,.08), .7),
+    "bruchstein": ("haus8/mauer", 1, (1,1,1), 1.0),
+    "fuge": ("haus8/mauer", 1, (1,1,1), 1.0),
     "feldstein": ("fels", 3, (.86, .8, .68), 1.12),
 }
 METALL = {
@@ -189,6 +189,12 @@ def mineral(g: Graph, name: str, b: dict) -> None:
     stamm, meter, ton, staerke = MINERAL[name]
     uv = g.skala(g.uv, (1 / meter,) * 3)
     scan = g.bild(stamm + "-farbe", uv)
+    if name in ("bruchstein","fuge"):
+        relief = g.bild(stamm + "-relief", uv, True)
+        rau = g.rampe(relief.node.outputs["Alpha"],0,1,.98,.89)
+        n = g.neu("NormalMap", Strength=staerke, Color=relief).outputs["Normal"]
+        g.fertig(scan,rau,n)
+        return
     relief = g.bild(stamm + "-normal", uv, True)
     n = g.neu("NormalMap", Strength=staerke, Color=relief).outputs["Normal"]
     grund = g.mische(1, scan, ton, "MULTIPLY")

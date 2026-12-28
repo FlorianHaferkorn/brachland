@@ -1,4 +1,4 @@
-/** D1721. Der echte Export und der GLTFLoader im Speicher. Runde 7 prüft den gepackten Satz aus public. */
+/** D1721. Der echte Export und der GLTFLoader im Speicher. Runde 8 prüft den gepackten Satz aus public. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ import { agxMitLook } from '../src/scenes/tonwert.js';
 import { mitTallicht } from '../src/world/milbingerlicht.js';
 import { mitMittagshimmel } from '../src/world/mittagshimmel.js';
 import { tageslicht } from '../src/world/tageslicht.js';
+import { pfadabstand } from '../src/world/haussaumplan.js';
 import { haussaum } from '../src/world/haussaum.js';
 import { pruefeHausdaten, stufenanteil } from '../src/world/hauslage.js';
 import { baueHoehenfeld, hoeheAufFlaeche, LOD_STUFEN } from '../src/world/lod.js';
@@ -152,7 +153,7 @@ for daten in dateien.values():
       assert(ort.normalized && ort.componentType!==5126);
       assert(glb.bufferViews[ort.bufferView].extensions.EXT_meshopt_compression);
     }
-    const pfad='/hausbau/'+b.spiel.name+'-r7-'+name+'.glb';
+    const pfad='/hausbau/'+b.spiel.name+'-r8-'+name+'.glb';
     const exportiert=bytes.subarray(i,ende);
     const geliefert=readFileSync('public'+pfad);
     assert(geliefert.equals(exportiert),pfad+' weicht vom aktuellen Bau ab');
@@ -334,6 +335,7 @@ for daten in dateien.values():
       assert.equal(sh.fragmentShader.includes('#define HAUS_NAH'),i===0 || i===3);
       assert.equal(sh.fragmentShader.includes('directLight.color *= sonnensicht;'),i===0 || i===3);
       assert.equal(sh.fragmentShader.includes('#define HAUS_ABDRUCK'),i===1 || i===3);
+      assert.equal(sh.fragmentShader.includes('#define HAUS_STELLEN '+b.putz.schaeden.length),i===1 || i===3);
       assert.equal(sh.fragmentShader.includes('float kontakt='),i!==3);
     }
     const ohne = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,
@@ -373,6 +375,9 @@ function pruefeBruch(nah: THREE.Group, l: import('../src/world/hauslage.js').Hau
       rollen.add(art);
       if (art===31 && farbe.getW(i)===0) {
         const [x,z]=l.welt(p.x,p.z);
+        assert(pfadabstand(b,p.x,p.z)>b.spiel.umfeld.pfadM/2);
+        for (const k of l.teile)
+          assert(p.x<k.x0 || p.x>k.x1 || p.z<k.z0 || p.z>k.z1,'Schutt unter '+k.art);
         const delta=l.y+p.y-hoeheAufFlaeche(feld,x,z);
         assert(Math.abs(delta)<.001,`Kalkbrocken bei ${p.x}, ${p.z} um ${delta} m versetzt`);
         aufstand++;
@@ -447,7 +452,12 @@ function pruefeOberflaeche(nah: THREE.Group) {
       assert(!f.slice(steinStart).includes('textureGrad(uBruch'));
       assert(f.slice(steinStart).includes('textureGrad(uRestfarbe,fels,fx,fy)'));
       assert(f.slice(steinStart).includes('textureGrad(uRestrelief,fels,fx,fy)'));
-      assert.equal(shader.uniforms.uRestfarbe.value.image.src,'/material/haus6/rest-farbe.webp');
+      assert.equal(shader.uniforms.uRestfarbe.value.image.src,'/material/haus8/mauer-farbe.webp');
+      assert.equal(shader.uniforms.uRestrelief.value.image.src,'/material/haus8/mauer-relief.webp');
+      assert.equal(shader.uniforms.uRestfarbe.value.wrapT,THREE.ClampToEdgeWrapping);
+      assert.equal(shader.uniforms.uRestrelief.value.wrapS,THREE.ClampToEdgeWrapping);
+      assert(shader.uniforms.uRestfarbe.value.flipY && shader.uniforms.uRestrelief.value.flipY);
+      assert(f.includes('vec2 fels=ort, fx=dx, fy=dy;') && !f.includes('vec3 moertel'));
       assert.equal(shader.uniforms.uRestfarbe.value.colorSpace,THREE.SRGBColorSpace);
       assert.equal(shader.uniforms.uRestrelief.value.colorSpace,THREE.NoColorSpace);
       assert.equal(shader.uniforms.uSchicht.value.z,.0024);
@@ -515,6 +525,14 @@ function pruefeOberflaeche(nah: THREE.Group) {
       if (art===14 && p.y<b.geschoss && p.y>b.geschoss-laube.balken && p.z>b.breite/2+laube.tiefe+.02)
         koepfe.add(Math.round(farbe.getZ(i)*255));
       if (art===5 && Math.abs(farbe.getW(i)*.0255-blatt.dach.falz)<.00001) grat++;
+      if (art===29 || art===30) {
+        const distanz=([x,z]:number[])=>Math.hypot(x-p.x,z-p.y);
+        const {ortM:[x,z]}=b.putz.schaeden.reduce((a,c)=>distanz(a.ortM)<distanz(c.ortM)?a:c);
+        const u=uv.getX(i)*65535/1024-4, v=uv.getY(i)*65535/1024-4;
+        assert(u>0 && u<1 && v>0 && v<1);
+        assert(Math.abs(u-(p.x+.5-Math.round(4*x)/4))<.0008);
+        assert(Math.abs(v-(p.y+.5-Math.round(4*z)/4))<.0008);
+      }
       if (!kalk || art!==0 || p.z<b.breite/2-.005 || p.y<.03 || p.y>b.geschoss-.03) continue;
       // An der Südwand ist U = x, V = Höhe. Toleranz aus 1/1024 m UV + 16-Bit-Ortsraster.
       // Am Feldstoß gehören zwei verschiedene UV zum selben Ort.

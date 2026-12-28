@@ -152,6 +152,40 @@ class Hausprobe(unittest.TestCase):
                     rand = ende
                 self.assertAlmostEqual(rand,0)
 
+    def test_mauer_gegen_originale(self):
+        import subprocess
+        subprocess.run(['node',str(haus.HIER/'mauer.mjs'),'--pruefen'],check=True,cwd=haus.HIER.parents[1])
+        original = bruch.karte('haus-scans-hoehe',512,3)
+        def probe(u,v):
+            # Koordinaten im ganzen Atlas, unten rechts, Bildzeilen nach unten.
+            x,y = 384+(u-.5)*128-.5,384-(v-.5)*128-.5
+            return sum(original[3*(512*j+i)]*(1-abs(x-i))*(1-abs(y-j))
+                       for j in {math.floor(y),math.ceil(y)} for i in {math.floor(x),math.ceil(x)})
+        # Alle gelieferten Farb- und Normaltexel gegen den Atlas zurücklesen.
+        # Das WebP behält auch an der tiefsten Stelle Alpha mindestens 1.
+        for quelle,ziel,k in [('haus-scans','farbe',3),('haus-scans-nor','relief',4)]:
+            atlas = bruch.karte(quelle,1024,3)
+            karte = bruch.karte('haus8/mauer-'+ziel,256,k)
+            for y in range(256):
+                for x in range(256):
+                    i,j = k*(256*y+x),3*(1024*(640+y)+640+x)
+                    self.assertEqual(karte[i:i+3],atlas[j:j+3])
+                    if k==4:
+                        h = probe((x+.5)/256,1-(y+.5)/256)
+                        self.assertEqual(karte[i+3],max(1,math.floor(h+.5)))
+        b = deepcopy(self.blatt)
+        b['spiel']['runde'] = 2
+        w = next(t.netz for t in haus.baue(b,0).teile if t.art=='Mauer')
+        p = b['putz']
+        for stoff,ring,uv in w.flaechen:
+            if stoff not in ('bruchstein','fuge'):
+                continue
+            for (x,y,z),(u,v) in zip(ring,uv):
+                self.assertTrue(0<u<1 and 0<v<1)
+                rand = min(1,x/.35,(b['laenge']-x)/.35,z/.27,(b['geschoss']-z)/.27)
+                welle = p['welle']*rand*(.5+.5*math.sin(math.tau*x/3+1.6*math.sin(2*z)))
+                self.assertAlmostEqual(y-welle,p['oberputz']+p['unterputz']+p['fugeM']*(1-probe(u,v)/255))
+
     def test_scanbruch_und_schutt(self):
         import spiel
         b = deepcopy(self.blatt)
@@ -160,6 +194,9 @@ class Hausprobe(unittest.TestCase):
         schutt = bruch.schutt(a,spiel.hindernisse(a))
         wand = next(t.netz for t in a.teile if t.art=='Mauer')
         self.assertEqual([s['ortM'] for s in wand.schaeden],[s['ortM'] for s in b['putz']['schaeden']])
+        farbe = bruch.karte('schutt-farbe',1024,4)
+        normal = bruch.karte('schutt-normal',1024,3)
+        belegt = set()
         for s in wand.schaeden:
             self.assertTrue(8<=s['tiefeMm']<=46.00001)
             self.assertTrue(not s['schollenMm'] or 5<=s['schollenMm']<=15)
@@ -174,6 +211,33 @@ class Hausprobe(unittest.TestCase):
             self.assertTrue(all(k==1 and kanten[v,u]==1 for (u,v),k in kanten.items()))
             self.assertAlmostEqual(volumen,s['brockenM3'],places=10)
             self.assertTrue(0<volumen<=s['verlustM3'])
+            self.assertLessEqual(volumen,.14*s['verlustM3'])
+            # Jede Sohle zurück auf dieselben Scanpixel, ein gemeinsamer
+            # Ursprung für die gesamte Gruppe. Keine Drehung oder Skalierung.
+            i,j = s['ausschnittPx']
+            for _,r,_ in schutt.flaechen[von:bis]:
+                if any(z for x,y,z in r):
+                    continue
+                pixel = [(i+512*(x-s['ortM'][0]),j+512*(-y-b['breite']/2)) for x,y,_ in r]
+                ring = [(round(x),round(y)) for x,y in pixel]
+                self.assertTrue(all(math.dist(p,q)<1e-8 for p,q in zip(pixel,ring)))
+                self.assertTrue(belegt.isdisjoint(ring))
+                belegt.update(ring)
+                def hell(x,y):
+                    k = 4*(1024*y+x)
+                    return sum(farbe[k:k+3])//3>134  # Otsu am lokalen RGB-Scan
+                gruppe = {ring[0]}
+                offen = list(gruppe)
+                for x,y in offen:
+                    self.assertTrue(hell(x,y))
+                    for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                        if p not in gruppe and hell(*p):
+                            gruppe.add(p)
+                            offen.append(p)
+                self.assertEqual(ring,bruch.huelle(gruppe))
+                cx,cy = (sum(a)/len(ring) for a in zip(*ring))
+                self.assertGreater(sum((x-cx)*(normal[k]-127.5)-(y-cy)*(normal[k+1]-127.5)
+                                       for x,y in ring for k in [3*(1024*y+x)]),0)
         # Am ersten Fenster und zwischen Bank und Tür liegen tiefe
         # offene Fugen. Die Flanken tragen eine eigene Schnittfläche.
         for x in (1.52,6.88):
