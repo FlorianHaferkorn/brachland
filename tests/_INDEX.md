@@ -18,6 +18,7 @@ owns: *.test.ts
 | Deine Aufgabe ist … | Lies |
 |---|---|
 | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
+| D1720/D1721 · Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
 | D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, geschlossene Bruchkanten, Mauertexel und Netztiefen, Splitterkonturen und Gruppierung, Putzvolumen, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
 | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
 | D1690 · 5–50 mm Melierung, Scanstreuung, Farbgrenze, Außenlagen, Käfig, echte Bahnen falls vorhanden, Schnittkanten, Richtung der UV, Rückweg aus GLB in Meter, Dreiecksvorgaben und Fehlerfälle bei offener Naht | [tragbar.test.py](tragbar.test.py) |

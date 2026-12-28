@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import blatt from '../content/hausblaetter/foersterhaus.json';
 import ort from '../content/orte/dorf-foerster.json';
 import bewohner from '../content/bewohner/dorf-foerster.json';
-import { Hausblatt } from '../src/data/schema.js';
+import zuschnitt from '../content/hausblaetter/zuschnitte/siedlung-1018.json';
+import { Reihenende, Hausblatt } from '../src/data/schema.js';
 import { hausauflage, ladeMusterhaeuser } from '../src/scenes/Hausmodell.js';
 import { musterhausRunde } from '../src/spiel/region.js';
 import { TUERAKTION, waehleAktion } from '../src/spieler/aktionsblick.js';
@@ -29,6 +30,20 @@ import { baueHoehenfeld, hoeheAufFlaeche, LOD_STUFEN } from '../src/world/lod.js
 import { entpackeWelt } from '../src/world/osm.js';
 import { Regenschutz } from '../src/world/regenschutz.js';
 import { indiziere } from '../src/world/trittflaeche.js';
+
+test('Werkstattzuschnitte sind keine Spielhäuser und benötigen freie Glasachsen', () => {
+  const r = Reihenende.parse(zuschnitt);
+  assert(!Hausblatt.safeParse(zuschnitt).success);
+  assert(!Reihenende.safeParse(blatt).success);
+  assert(!Hausblatt.safeParse({...blatt,spiel:undefined}).success);
+  assert(!Reihenende.safeParse({...r,spiel:blatt.spiel}).success);
+  assert(!Reihenende.safeParse({...r,nachbar:r.gebaeude}).success);
+  assert(!Reihenende.safeParse({...r,teilesatz:'../fremd.json'}).success);
+  for (const sued of [[[1],[]],[[],[1]],[[2,2],[]]]) {
+    assert(!Reihenende.safeParse({...r,verglasung:{...r.verglasung,sued}}).success);
+  }
+  assert(!Reihenende.safeParse({...r,bruch:{...r.bruch,kontur:r.bruch.kontur.slice(1)}}).success);
+});
 
 const b = Hausblatt.parse(blatt), nr = b.spiel.gebaeude;
 const welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json','utf8')).welt);

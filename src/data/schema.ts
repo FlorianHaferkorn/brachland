@@ -347,6 +347,35 @@ export const Hausblatt = z.object({
   'Schadensmitte außerhalb der Wand').refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
 export type Hausblatt = z.infer<typeof Hausblatt>;
 
+/** D1720/D1721. Reine Blender-Zuschnitte ohne Spielort, niemals Ersatz für ein Hausblatt. */
+const hausIndex = z.number().int().nonnegative();
+const hausAchsen = z.array(hausMeter).min(1).refine(xs => xs.every((x,i) => !i || x > xs[i-1]));
+const glasAchsen = z.array(hausIndex).refine(xs => new Set(xs).size === xs.length);
+const glasGeschosse = z.tuple([glasAchsen,glasAchsen]);
+const hausPunkt = z.tuple([z.number().finite(),z.number().finite(),z.number().finite()]);
+const hausBlick = z.tuple([hausPunkt,hausPunkt,hausMeter]).refine(([ort,ziel]) =>
+  ort.some((x,i) => x !== ziel[i]), 'Kamera steht im Ziel');
+export const Reihenende = z.object({
+  quelle: z.string().min(3), gebaeude: hausIndex, nachbar: hausIndex, teilesatz: z.literal('foersterhaus.json'),
+  achsen: z.object({ eingang: hausAchsen, obenEingang: hausAchsen, giebel: hausAchsen, rueckseite: hausAchsen }).strict(),
+  verglasung: z.object({ quelle: z.string().min(3), sued: glasGeschosse, ost: glasGeschosse, nord: glasGeschosse,
+    aufhellung: hausMeter }).strict(),
+  efeu: z.object({ quelle: z.string().min(3),
+    triebeM: z.array(z.array(z.tuple([hausMeter,z.number().finite().nonnegative()])).min(2)).min(1) }).strict(),
+  bruch: z.object({
+    rahmenM: z.tuple([hausMeter,hausMeter,hausMeter,hausMeter]).refine(([l,r,u,o]) => l < r && u < o),
+    kontur: z.array(z.tuple([anteilHaus,anteilHaus])).length(16),
+    abplatzungenM: z.array(hausTon).min(1),
+  }).strict(),
+  kameras: z.object({ ganz: hausBlick, nah: hausBlick }).strict(),
+}).strict().refine(b => b.gebaeude !== b.nachbar, 'Brandwand braucht ein Nachbarhaus')
+  .refine(({achsen:a,verglasung:v}) => a.eingang.length >= 2 && !v.sued[0].includes(1)
+    && v.sued[0].every(i => i < a.eingang.length) && v.sued[1].every(i => i < a.obenEingang.length)
+    && v.ost.every(xs => xs.every(i => i < a.giebel.length))
+    && v.nord.every(xs => xs.every(i => i < a.rueckseite.length)), 'Glasachse liegt auf der Tür oder fehlt');
+export type Reihenende = z.infer<typeof Reihenende>;
+
+
 /**
  * D360: Hof-Baukasten für den Inntaler Einfirsthof (`content/hofbaukasten.json`, gelesen von
  * `tools/hofbaukasten.py`). Jede Zahl trägt ihre Quelle; was die Bauwelt-Notiz nicht nennt, ist

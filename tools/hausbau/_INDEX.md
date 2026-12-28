@@ -7,6 +7,7 @@ owns: *.py, *.mjs
 
 | Aufgabe | Einstieg |
 |---|---|
+| Reihenendhaus 1018 aus dem [Hausblatt](../../content/hausblaetter/zuschnitte/siedlung-1018.json), drei Stufen und [Geometrieprobe](../../tests/siedlung.test.py) | `siedlung.py` |
 | Vier PNG, Laufprotokoll und Netzstatistik erzeugen | `haus.py` |
 | Drei Spielstufen, Masken und Hüllen ausgeben | `spiel.py`, [Exportprobe](../../tests/hausspiel.test.py) und [Einbauprobe](../../tests/hausblatt.test.ts) |
 | Fünf lokale CC0-Scans prüfen, ausschneiden, drehen und als WebP packen | `scans.mjs` |
@@ -688,3 +689,49 @@ Das Glas hat als Setzung einen Brechungsindex von 1,52. Für den Schattenwurf ge
 näherungsweise gerade durch die parallelen Scheiben. Den fernen Waldrand bildet die lokale Buchenkarte
 im Umgebungslicht ab. Sie hat keine räumliche Tiefe. Die Wiese bleibt eine einzelne Fläche mit Kies am Haus.
 Die lose untere Bandrolle bleibt in der Ansicht ausgehängt. Die Schließprobe gilt nach dem Wiedereinhängen.
+
+## D1720/D1721 · Bauprobe Reihenende 1018 vom 28.12.2026
+
+```sh
+python3 -B tests/siedlung.test.py
+blender --background --factory-startup --python-exit-code 1 --python tools/hausbau/siedlung.py -- .cache/bilder/D1721/siedlung11
+```
+
+Der Zielordner muss neu sein. Die Leitung erhält `dreiecke.json` für alle drei Netze und
+`ganz.png` sowie `nah.png` für das Nahnetz. Ohne Argumente gibt Python nur die Dreieckszahlen aus.
+Vergleich wie beim Försterhaus mit 36 mm Sensorbreite, 1280 × 853, gleicher Lichtsetzung und
+1,58 m Augenhöhe. 48 mm für Eingang und freien Giebel, 26 mm für Schwelle bis Putzbruch.
+Das [Blatt](../../content/hausblaetter/zuschnitte/siedlung-1018.json) setzt die Kameras in lokalen Metern.
+
+| Vorlage und Maßstab | Übertragung und Grenzen |
+|---|---|
+| `public/world/oental.json`, `welt.gebaeude[1018]`, [Projektion](../../src/world/terrain.ts) mit 111.320 m/Grad und cos(47,733°) für Ost | 12,19755 m entlang 3–0 an 1017, Breite senkrecht dazu 6,21530 m. x ab der geschlossenen Trennwand, y ab Mitte Richtung 0. Die rechtwinklige Näherung verschiebt 1 und 2 längs der Wand um rund 5,5 mm. Eingang an 3–2 ist Setzung, Giebel 1–2 zeigt zu 1019. |
+| `public/world/oental-lod2.json`, Eintrag 1018, [firstrichtung](../lod2import.py), `orientierteHuelle` | 3100, tiefste Dachhaut 6,63 m, höchster Punkt 8,87 m, First 57,8° von Ost nach Süd. Lange Seite 152,497°, deren Normale 62,497°. Symmetrische Dachlage als Setzung. Beide Traufen umschließen den Ring parallel zum First, Überstand längs y von 0 bis 0,511 m. Zuschnitt an beiden Giebeln bündig. Eine unbeschnittene gedrehte Hülle würde über 1017 ragen. |
+| .cache/vorlagen11/siedlung-1.png, rechtes Haus und Schutt vor dem linken Eingang | Zwei helle Geschosse aus `wand.py`, vorn zwei Fenster neben der Tür und eines darüber. Weitere Achsen, halbe Traufhöhe als Geschossteilung und Bruchkontur rechts oben sind Setzungen. Nah 8 und weitere 18 mm Putzstufe, drei Bodenstücke als Ausschnitt, keine Volumenbilanz. Vorhandener Bruchstein ersetzt sichtbaren roten Backstein. |
+| .cache/vorlagen11/foersterhaus-1-1.png, Tür, Kalk, Holz und Dach, [Teilesatz](../../content/hausblaetter/foersterhaus.json) 1:1 | Setzungen für 1018 in m. Wand 0,45, Fenster 1,28 × 1,32, Tür 1,16 × 2,32 mit gestütztem Brettvordach 0,80, Pfannenraster nach 0,32 × 0,40. `teile.py` liefert Tür, Falz- und Firstziegel. Mittel behält Laibungen, fern flache Öffnungen. Nur nah mit Vordach, Bruch und Einzeldeckung. Außenmodell ohne Tragwerksnachweis, Innenausbau, Laube oder Solaranlage. |
+| `.cache/vorlagen11/siedlung-1.png`, rechtes Haus, EG rechts und leere Öffnungen links und oben | Nah und mittel mit 68 mm Stock, Anschlag nach Sprossenmaß 29 mm und 12 mm Falz aus dem Försterhaus. Heller verwitterter Rahmen aus demselben Brettscan mit zusätzlichem Faktor 1,62 wie Runde 5a. Zwei 4 mm starke Scheiben je Fenster bei 150 mm Tiefe. `stoffe.py` liefert Glas mit IOR 1,52 und Reflexion der vorhandenen Umgebung. Übertragung auf die beiden äußeren EG-Achsen und die mittlere OG-Achse des freien Giebels als Setzung. Neun Stöcke bleiben leer. Dunkle Fläche am Ende der 450 mm tiefen Laibung ersetzt den Innenraum. Keine Läden oder Gardinen. |
+| Dasselbe Bild, links am rechten Haus vom Sockel über die Fensterbank bis zur Traufe, Quertrieb unter dem OG-Fenster und hängende Spitzen | 33 in lokalen Metern übertragene Triebe, dichter am linken Rand und unter der Traufe, neben der EG-Bank verengt. Setzungen nach Bild, kein Übergriff auf 1017. Försterhaus links am Fallrohr und `teile.py` → `efeu` liefern 17 mm Grundradius, 70 mm Blattmaß, Wechselstellung, sieben Ansätze je Abschnitt und gefaltete Lappen. Bestehende Streuung für Größe und Neigung mit fester Saat. Haftwurzeln reichen bis 28 mm in die Wandkoordinate. 1.354 Blätter, nah sechs Dreiecke je Blatt, mittel zwei, fern ohne Bewuchs. Starre Bauprobe ohne Wind. |
+
+Die Nachbesserung hat 23.098 / 7.550 / 244 Dreiecke nah / mittel / fern
+bei 60.000 / 12.000 / 1.500 aus `pruefung.py`. Erster Stand 11.896 / 1.828 / 244,
+Erste Bauprobe in 7 min 03 s reiner Laufzeit des Hausauftrags, ohne Arbeitskopie,
+Sichtprüfung, Nachbesserung, Rendern oder Projektprüfung. Der zweite Lauf für
+Fenster und Efeu dauerte weitere 6 min 27 s. Der zweite Typ braucht
+noch eigenen Zuschnitt und eigene Fenster- und Bewuchsdaten. Die Zeit belegt
+keine automatische Serienfertigung.
+Bilder der Bauprobe unter `.cache/hausbau/siedlung11/` und `.cache/hausbau/siedlung11d/`.
+Vergleich unter `.cache/bilder/D1721/reihenende-vergleich.jpg` und
+`.cache/bilder/D1721/reihenende-fahrt.mp4`. Der Film zeigt beide Blender-Fassungen
+mit identischen Kamerafahrten auf Augenhöhe. Er belegt weder Spielleistung noch
+Stufenwechsel. Die Bodenfläche dient nur dem Größenvergleich.
+
+Die beiden von Flo freigegebenen Zielbilder dienen nur der Anschauung. Keine Bildübernahme.
+[Herkunft und Nutzung](../../assets/HERKUNFT.md) wie im Bestand. Grundriss © OpenStreetMap-Mitwirkende,
+ODbL 1.0, bearbeitet. Dachmaße © Bayerische Vermessungsverwaltung – www.geodaten.bayern.de,
+CC BY 4.0, bearbeitet. Spielnutzung mit den dort dokumentierten Hinweisen.
+Unveränderte CC0-Materialien, Bearbeitung und Spielnutzung erlaubt. Poly Haven liefert Kalk und
+Schaden von Amal Kumar, Holz von Rob Tuytel, Dimitrios Savva und Rico Cilliers, Mauer von
+Charlotte Baglioni, Dach von Rob Tuytel, Beschlag von Jenelle van Heerden und Sergej Majboroda.
+Tritt und Bank aus dem Bibersteinfoto von Edelmauswaldgeist. Vergleichsboden aus Poly Haven
+`gravel_floor_02` von Jenelle van Heerden und Dimitrios Savva sowie `leafy_grass`
+(Einzelurheber im lokalen Register unbelegt). Kein Export ins Spiel.

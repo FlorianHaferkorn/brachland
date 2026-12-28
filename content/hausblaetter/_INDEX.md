@@ -7,6 +7,7 @@ owns: *.json
 
 | Haus | Blatt |
 |---|---|
+| Œntal 1018, Reihenende mit Querfirst, Glasachsen und Efeutrieben in lokalen Metern, Werkzeugdaten für [siedlung.py](../../tools/hausbau/siedlung.py) | [Werkstatt](zuschnitte/_INDEX.md) · [siedlung-1018.json](zuschnitte/siedlung-1018.json) |
 | Försterhaus mit gemauertem Erdgeschoss, Blockbau und Laube | `foersterhaus.json` |
 
 Werkzeugdaten für [D1720](../../tools/hausbau/_INDEX.md). Alle Längen in m, Winkel in Grad,
