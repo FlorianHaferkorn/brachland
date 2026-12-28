@@ -15,7 +15,7 @@ shelf-life-days: 90
 
 ## Register
 
-D1721 · [Der Hausbau](../tools/hausbau/_INDEX.md) erzeugt unter `hausbau/` drei quantisierte Meshopt-GLB je Hausblatt. Nur `?musterhaus=2` lädt `hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb`, `hausbau/foersterhaus-r6-fern.glb` und die gemeinsamen Scankarten. Archiviert sind `hausbau/foersterhaus-r4-nah.glb`, `hausbau/foersterhaus-r4-mittel.glb` und `hausbau/foersterhaus-r4-fern.glb` aus Runde 4. Die drei Dateien mit `-r3-` bleiben als Vergleichsstand erhalten. Kein Haus wird vorgeladen.
+D1721 · [Der Hausbau](../tools/hausbau/_INDEX.md) erzeugt unter `hausbau/` drei quantisierte Meshopt-GLB je Hausblatt. Nur `?musterhaus=2` lädt `hausbau/foersterhaus-r7-nah.glb`, `hausbau/foersterhaus-r7-mittel.glb`, `hausbau/foersterhaus-r7-fern.glb` und die gemeinsamen Scankarten. Runde 6 bleibt mit `hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb`, `hausbau/foersterhaus-r6-fern.glb` erhalten. Archiviert sind `hausbau/foersterhaus-r4-nah.glb`, `hausbau/foersterhaus-r4-mittel.glb` und `hausbau/foersterhaus-r4-fern.glb` aus Runde 4. Die drei Dateien mit `-r3-` bleiben als Vergleichsstand erhalten. Kein Haus wird vorgeladen.
 
 | Runde 6, nur zur Laufzeit | Inhalt |
 |---|---|

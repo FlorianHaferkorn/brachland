@@ -23,7 +23,7 @@ class Hausspiel(unittest.TestCase):
         print(json.dumps(cls.info, ensure_ascii=False))
 
     def lese(self, stufe: str) -> tuple[dict, bytes]:
-        daten = self.dateien[self.blatt['spiel']['name']+'-r6-'+stufe+'.glb']
+        daten = self.dateien[self.blatt['spiel']['name']+'-r7-'+stufe+'.glb']
         self.assertEqual(len(daten), self.info[stufe]['byte'])
         kopf = struct.unpack_from('<4sIII4s', daten)
         self.assertEqual(kopf[:3], (b'glTF', 2, len(daten)))

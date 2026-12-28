@@ -1,5 +1,6 @@
 """EG in Wandachsen (m). Außen ist −y. Die fertige Schale zählt zur Wandstärke."""
 from math import floor
+from bruch import schale as bruchschale
 from typing import NamedTuple
 
 
@@ -46,6 +47,7 @@ def _rueckwand(n, xs, zs, rand, dicke, oeffnungen):
 
 def wand(n, blatt, laenge, oeffnungen, seite):
     """Geschlossener Mauerkörper mit Laibungen, durchgehender Kalkhaut und Rückseite."""
+    n.seite = seite
     dicke, hoehe = blatt["mauer"], blatt["geschoss"]
     p = blatt["putz"]
     fein, grob, welle, r = (p[k] for k in ("oberputz", "unterputz", "welle", "raster"))
@@ -75,6 +77,37 @@ def wand(n, blatt, laenge, oeffnungen, seite):
     schnitte = {i*feld for i in range(1,1+floor(laenge/feld)) if i*feld < laenge-.001}
     xs = sorted(set(xs) | {a for a in schnitte if all(abs(a-x)>.001 for x in xs)})
 
+    def versatz(x):
+        nummer = floor(x/feld) + 7*("sued","west","nord","ost").index(seite)
+        du,dv = verteilung["versatzM"]
+        return (nummer*du)%3.7,(nummer*dv)%3.7
+
+    if nah and blatt["spiel"].get("runde")==2:
+        kanten = bruchschale(n,seite,xs,zs,oeffnungen,versatz)
+        # Trifft eine Höhenlinie auf die Laibung, teilen sich die
+        # Seitenflächen auch die kurze Kante durch die Putzstärke.
+        rand = set()
+        tief = {}
+        for (a,b),(u,v) in kanten.items():
+            rand.add((Knoten(*a,0),Knoten(*b,0)))
+            for ort,k in ((a,u),(b,v)):
+                tief[ort] = max(k,tief.get(ort,k))
+        _rueckwand(n,achsen,lagen,rand,dicke,oeffnungen)
+        for (a,b),(u,v) in kanten.items():
+            ring = [v,u]
+            if u!=tief[a]:
+                ring.append(tief[a])
+            ring.extend([(a[0],dicke,a[1]),(b[0],dicke,b[1])])
+            if v!=tief[b]:
+                ring.append(tief[b])
+            if len(ring)==4:
+                n.flaeche("kalk",ring)
+            else:
+                mitte = tuple(sum(k[i] for k in ring)/len(ring) for i in range(3))
+                for i,k in enumerate(ring):
+                    n.flaeche("kalk",[mitte,ring[i-1],k])
+        return
+
     def knoten(i, j):
         x, z = xs[i], zs[j]
         if not nah or x in (0, laenge) or z == hoehe:
@@ -95,10 +128,9 @@ def wand(n, blatt, laenge, oeffnungen, seite):
         return k.x, dicke, k.z
 
     def schale(dreieck):
-        nummer = floor(sum(k.x for k in dreieck)/(3*feld)) + 7*("sued","west","nord","ost").index(seite)
-        du,dv = verteilung["versatzM"]
+        du,dv = versatz(sum(k.x for k in dreieck)/3)
         n.flaeche("putz", [vorne(k) for k in dreieck],
-                  [(k.x+(nummer*du)%3.7,k.z+(nummer*dv)%3.7) for k in dreieck])
+                  [(k.x+du,k.z+dv) for k in dreieck])
 
     gitter = [[knoten(i, j) for j in range(len(zs))] for i in range(len(xs))]
     rand = set()

@@ -305,7 +305,15 @@ export const Hausblatt = z.object({
   }).strict(),
   quelle: z.string().min(3), saat: z.number().int(), laenge: hausMeter, breite: hausMeter,
   geschoss: hausMeter, traufe: hausMeter, ueberstand: hausMeter, neigung: hausMeter.lt(90),
-  putz: z.object({ oberputz: hausMeter, unterputz: hausMeter }),
+  putz: z.object({
+    oberputz: hausMeter.min(.003).max(.008), unterputz: hausMeter.min(.015).max(.030),
+    welle: hausMeter.min(.01).max(.03), raster: hausMeter, quelle: z.string().min(3),
+    bruchrasterM: hausMeter.min(.02).max(.04), fugeM: hausMeter.min(.010).max(.025),
+    schaeden: z.array(z.object({
+      seite: z.enum(['sued','west','nord','ost']), ortM: z.tuple([z.number().nonnegative(),hausMeter]),
+      massM: z.tuple([hausMeter,hausMeter]), staerke: hausMeter.max(1), ursache: z.string().min(3),
+    }).strict()),
+  }).strict(),
   stein: z.object({ tiefe: hausMeter, hoehe: hausMeter }),
   raster: z.array(hausMeter).nonempty(),
   tuer: z.object({ x: hausMeter, breite: hausMeter, tritt: hausMeter, schwelle: hausMeter }),
@@ -334,7 +342,9 @@ export const Hausblatt = z.object({
     saum: z.object({ gras: z.number().int().nonnegative(), farn: z.number().int().nonnegative(),
       breiteM: hausMeter, abstandM: hausMeter }).strict(),
   }).strict(),
-}).refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
+}).refine(b => b.putz.schaeden.every(({seite,ortM:[x,z]}) =>
+  x <= (seite==='sued'||seite==='nord' ? b.laenge : b.breite-2*b.mauer) && z<=b.geschoss),
+  'Schadensmitte außerhalb der Wand').refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
 export type Hausblatt = z.infer<typeof Hausblatt>;
 
 /**

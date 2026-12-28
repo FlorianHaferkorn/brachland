@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1] / 'tools/hausbau'))
 import haus
+import bruch
 import pruefung
 import teile
 from netz import Lage, kreuz, minus, plus
@@ -100,26 +101,29 @@ class Hausprobe(unittest.TestCase):
                 stoffe.add(stoff)
                 kanten.update(zip(ring,ring[1:]+ring[:1]))
                 for _,y,_ in ring:
-                    self.assertTrue(0 <= y <= self.blatt['mauer'])
-            self.assertEqual(stoffe,{'putz','kalk'})
+                    self.assertTrue((-.015 if hasattr(t.netz,'schaeden') else 0) <= y <= self.blatt['mauer'])
+            soll = {'putz','kalk'}
+            if getattr(t.netz,'schaeden',[]):
+                soll.update({'unterputz','bruchkante','grobschnitt','bruchstein','fuge'})
+            self.assertEqual(stoffe,soll)
             self.assertTrue(all(n == 1 and kanten[v,u] == 1 for (u,v),n in kanten.items()))
 
     def test_spiel_scanfelder_und_falzbohlen(self):
         b = deepcopy(self.blatt)
         b['spiel']['runde'] = 2
         bau,info = haus.plan(b,lambda _:None)
-        # Für den reinen Zuschnitt bleibt die strengere Grenze von Runde 3.
-        # Die Gesamtgrenze aus Runde 4 prüft hausblatt.test.ts mit Saum und Gelände.
-        self.assertLessEqual(info['nah']['dreiecke'],90_000)
+        # Runde 7 zählt in hausblatt.test.ts auch Saum und Gelände mit.
+        self.assertLessEqual(info['nah']['dreiecke'],170_000)
         self.pruefe_mauern(bau)
-        # Runde 6: Keine Kerben oder Ausbrüche im Netz. In jedem
-        # Wanddreieck dürfen beide UV nur um eine Konstante abweichen.
+        # Farb- und Höhenkarte folgen der fertigen Außenhaut einschließlich
+        # der abgeplatzten Ecken mit genau einem Versatz je Dreieck.
         for mauer in (t.netz for t in bau.teile if t.art=='Mauer'):
             versatz = set()
             for stoff,ring,uv in mauer.flaechen:
-                if stoff!='putz' or any(y==b['mauer'] for x,y,z in ring):
+                if stoff not in ('putz','unterputz','bruchstein','fuge'):
                     continue
-                self.assertLessEqual(max(y for x,y,z in ring),b['putz']['welle'])
+                self.assertLessEqual(max(y for x,y,z in ring),b['putz']['welle']+
+                                     (0 if stoff=='putz' else .046)+1e-10)
                 delta = {(round(u-x,6),round(v-z,6)) for (x,y,z),(u,v) in zip(ring,uv)}
                 self.assertEqual(len(delta),1)
                 versatz.update(delta)
@@ -147,6 +151,57 @@ class Hausprobe(unittest.TestCase):
                     self.assertGreater(ende,start)
                     rand = ende
                 self.assertAlmostEqual(rand,0)
+
+    def test_scanbruch_und_schutt(self):
+        import spiel
+        b = deepcopy(self.blatt)
+        b['spiel']['runde'] = 2
+        a = haus.baue(b,0)
+        schutt = bruch.schutt(a,spiel.hindernisse(a))
+        wand = next(t.netz for t in a.teile if t.art=='Mauer')
+        self.assertEqual([s['ortM'] for s in wand.schaeden],[s['ortM'] for s in b['putz']['schaeden']])
+        for s in wand.schaeden:
+            self.assertTrue(8<=s['tiefeMm']<=46.00001)
+            self.assertTrue(not s['schollenMm'] or 5<=s['schollenMm']<=15)
+            von,bis = s['bereich']
+            kanten = Counter()
+            volumen = 0.
+            for _,r,_ in schutt.flaechen[von:bis]:
+                kanten.update(zip(r,r[1:]+r[:1]))
+                self.assertGreaterEqual(min(p[2] for p in r),0)
+                for j in range(2,len(r)):
+                    volumen += pruefung.skalar(r[0],kreuz(r[j-1],r[j]))/6
+            self.assertTrue(all(k==1 and kanten[v,u]==1 for (u,v),k in kanten.items()))
+            self.assertAlmostEqual(volumen,s['brockenM3'],places=10)
+            self.assertTrue(0<volumen<=s['verlustM3'])
+        # Am ersten Fenster und zwischen Bank und Tür liegen tiefe
+        # offene Fugen. Die Flanken tragen eine eigene Schnittfläche.
+        for x in (1.52,6.88):
+            stelle = next(s for s in wand.schaeden if s['ortM'][0]==x)
+            self.assertGreater(stelle['tiefeMm'],40)
+            self.assertGreater(stelle['schollenMm'],5)
+        # Ecken und beide Laibungen müssen auch in der Vorderansicht
+        # Material verlieren. Querhub von 17 mm als Setzung im Erzeuger.
+        for x in (0,b['raster'][0]+b['fenster']['breite']/2,
+                  b['tuer']['x']-b['tuer']['breite']/2,b['laenge']):
+            rueck = [abs(p[0]-x) for stoff,ring,_ in wand.flaechen if stoff=='kalk'
+                     and any(q[0]==x and q[1]==b['mauer'] for q in ring)
+                     for p in ring if p[1]<.08 and abs(p[0]-x)<.02 and p[2]>.88]
+            self.assertAlmostEqual(max(rueck),.017)
+        # Ohne Höhenunterschiede oberhalb der Bruchschwelle bleibt die
+        # Wand intakt. Das Hausblatt allein kann kein Loch erzeugen.
+        from unittest.mock import patch
+        with patch.object(bruch,'hoehe',return_value=1.):
+            with self.assertRaisesRegex(ValueError,'ohne Scanvertiefung'):
+                haus.baue(b,0)
+        for t in a.teile:
+            if t.art not in ('Klappladen','Balkenkopf'):
+                continue
+            kanten = Counter()
+            for _,r,_ in t.netz.flaechen:
+                kanten.update(zip(r,r[1:]+r[:1]))
+            self.assertTrue(all(k==kanten[v,u] for (u,v),k in kanten.items()))
+            self.assertTrue(any(s=='hirn' and len(r)==3 for s,r,_ in t.netz.flaechen))
 
     def test_laubenwege(self):
         g = self.blatt['geschoss']

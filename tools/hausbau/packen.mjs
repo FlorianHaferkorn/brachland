@@ -60,8 +60,61 @@ for (const [i,netz] of netze.entries()) {
   teile[i].setAttribute('_HIMMEL',haus.createAccessor().setType('SCALAR').setNormalized(true)
     .setArray(licht).setBuffer(haus.getRoot().listBuffers()[0]));
 }
+// Orthogonale Abwicklung der vier Außenhäute. RG = Tangentennormale
+// aus den Tiefendifferenzen, B = Sicht zum Himmel, A = sichtbare Schicht.
+// Die Auflösung folgt dem Nahnetz mit rund 30 mm je Probe am Musterhaus.
+function abdruck(breite,hoehe) {
+  const b=haus.getRoot().listScenes()[0].getExtras().blatt;
+  const l=b.laenge, w=b.breite/2, umfang=2*l+4*w;
+  const dx=umfang/breite, dy=b.geschoss/hoehe;
+  const tiefen=new Float32Array(breite*hoehe).fill(NaN);
+  const bild=Buffer.alloc(4*tiefen.length);
+  for (const teil of teile) {
+    if (teil.getExtras().gruppe!=='kalk') continue;
+    const farbe=teil.getAttribute('COLOR_0').getArray(), ort=teil.getAttribute('POSITION').getArray();
+    const sicht=teil.getAttribute('_HIMMEL').getArray(), index=teil.getIndices().getArray();
+    for(let i=0;i<index.length;i+=3) {
+      const k=4*index[i], seite=farbe[k+2];
+      if (!seite) continue;
+      function punkt(j) {
+        const x=ort[3*j], y=ort[3*j+1], z=ort[3*j+2];
+        const [u,t]=seite===1 ? [x,w-z] : seite===2 ? [l+w+z,x] :
+          seite===3 ? [2*l+2*w-x,w+z] : [2*l+3*w-z,l-x];
+        return [u/dx-.5,y/dy-.5,t,sicht[j]];
+      }
+      const a=punkt(index[i]), c=punkt(index[i+1]), d=punkt(index[i+2]);
+      const det=(c[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(c[1]-a[1]);
+      if (det<=0) continue;
+      const rechts=Math.min(breite-1,Math.max(a[0],c[0],d[0]));
+      const oben=Math.min(hoehe-1,Math.max(a[1],c[1],d[1]));
+      for(let y=Math.max(0,Math.ceil(Math.min(a[1],c[1],d[1])));y<=oben;y++) {
+        for(let x=Math.max(0,Math.ceil(Math.min(a[0],c[0],d[0])));x<=rechts;x++) {
+          const v=((x-a[0])*(d[1]-a[1])-(y-a[1])*(d[0]-a[0]))/det;
+          const r=((y-a[1])*(c[0]-a[0])-(x-a[0])*(c[1]-a[1]))/det;
+          const u=1-v-r;
+          if (Math.min(u,v,r)<-1e-6) continue;
+          const m=y*breite+x;
+          tiefen[m]=u*a[2]+v*c[2]+r*d[2];
+          bild[4*m+2]=Math.round(u*a[3]+v*c[3]+r*d[3]);
+          bild[4*m+3]=farbe[k]===0 ? 0 : farbe[k]===2 ? 85 : farbe[k]===29 ? 170 : 255;
+        }
+      }
+    }
+  }
+  for(let m=0;m<tiefen.length;m++) {
+    const tiefe=i=>Number.isFinite(tiefen[i]) ? tiefen[i] : tiefen[m];
+    const x=(tiefe(m+1)-tiefe(m-1))/(2*dx), y=(tiefe(m+breite)-tiefe(m-breite))/(2*dy);
+    const k=127/Math.hypot(x,y,1);
+    bild[4*m]=128+Math.round(x*k || 0);
+    bild[4*m+1]=128+Math.round(y*k || 0);
+  }
+  return bild;
+}
+
+const abzug = process.argv.length===4 ? abdruck(Number(process.argv[2]),Number(process.argv[3])) : null;
 // Die 16-Bit-UV enthalten 1024 Schritte je Meter. Keine zweite Rundung,
 // auch nicht bei den vier bereits auf ein Byte gepackten Maskenkanälen.
 await haus.transform(meshopt({encoder:MeshoptEncoder,level:'medium',quantizePosition:16,
   quantizeTexcoord:16,quantizeColor:8,quantizeGeneric:8}));
 process.stdout.write(await io.writeBinary(haus));
+if (abzug) process.stdout.write(abzug);

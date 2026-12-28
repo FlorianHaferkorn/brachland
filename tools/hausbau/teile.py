@@ -98,7 +98,59 @@ def ladenlage(b, seite, bruch):
     return Lage(achsen=tuple(abheben(p) for p in drehe_y(seite*math.radians(l['hang']))))
 
 
-def klappladen(n, seite):
+def _schwundriss(n, kopf, achse):
+    """Gemeinsame Hirn-/Längskante ausschneiden. Zwei Flanken schließen die V-Kerbe."""
+    _,ring,_ = n.flaechen[kopf]
+    # Bei den Ladenbrettern die Außenseite, am Balken die Unterseite.
+    def aussen(i):
+        p,q = (n.brettlage.lokal(ring[j]) for j in (i-1,i))
+        return (p[achse]+q[achse])*.5 if math.dist(p,q)>.06 else math.inf
+    i = min(range(len(ring)),key=aussen)
+    a,b = ring[i-1],ring[i]
+    laengs,j = next((nr,j) for nr,(_,r,_) in enumerate(n.flaechen[kopf+1:],kopf+1)
+                    for j in range(len(r)) if r[j-1]==b and r[j]==a)
+    def zwischen(p,q,t):
+        return tuple(v+(w-v)*t for v,w in zip(p,q))
+    mitte = n.rng.uniform(.25,.72)
+    halb = n.rng.uniform(.0016,.0032)/math.dist(a,b)
+    links,rechts = [zwischen(a,b,mitte+d) for d in (-halb,halb)]
+    spitzen = []
+    for nr,ende,t,schnitt in ((kopf,i,mitte,(links,rechts)),(laengs,j,1-mitte,(rechts,links))):
+        stoff,r,uv = n.flaechen[nr]
+        r,uv = r[ende:]+r[:ende],uv[ende:]+uv[:ende]
+        # Vom Rissmund längs der Faser zur Spitze, quer nur wenige Millimeter.
+        ziel = .46 if nr==kopf else (.93 if achse==2 else n.rng.uniform(.05,.16))
+        def spitze(punkte):
+            gegen = zwischen(punkte[-2],punkte[1],t)
+            return zwischen(zwischen(punkte[-1],punkte[0],t),gegen,ziel)
+        # Die beiden Nachbarpunkte eines gefasten Hirns liegen direkt an
+        # der Fase. Hier weist die Flächenmitte ins Innere des Balkens.
+        def innen(punkte):
+            if nr!=kopf:
+                return spitze(punkte)
+            ort = tuple(sum(p)/len(p) for p in zip(*punkte))
+            return zwischen(zwischen(punkte[-1],punkte[0],t),ort,ziel)
+        spitzen.append(innen(r))
+        punkte = [schnitt[1],*r,schnitt[0]]
+        karte = [zwischen(uv[-1],uv[0],t+halb),*uv,zwischen(uv[-1],uv[0],t-halb)]
+        u,v = zip(*uv)
+        for k in range(1,len(punkte)):
+            idx = nr if k==1 else len(n.flaechen)
+            texel = [innen(uv),karte[k-1],karte[k]]
+            if stoff!='hirn':
+                n.brettteile[idx] = (n.werkstueck.get(nr,nr),max(u)-min(u),max(v)-min(v))
+                texel = [(x-min(u),y-min(v)) for x,y in texel]
+            f = (stoff,[spitzen[-1],punkte[k-1],punkte[k]],texel)
+            if idx==nr:
+                n.flaechen[idx] = f
+            else:
+                n.flaechen.append(f)
+    # Punkte bereits in der gedrehten Lage des Ladens.
+    for e,p,q in ((links,*spitzen),(rechts,*reversed(spitzen))):
+        n.flaechen.append(('hirn',[e,q,p],[(0,0),(.01,0),(0,math.dist(p,q))]))
+
+
+def klappladen(n, seite, erdgeschoss=False):
     """Ursprung am oberen Drehstift. Der lose Flügel sackt um den oberen Beschlag ab."""
     l, f = n.b['laden'], n.b['fenster']
     sp, d, e, r, band = (l[k] for k in ('luft','dicke','eisen','stift','band'))
@@ -117,13 +169,35 @@ def klappladen(n, seite):
     rand = 2*r+n.fugen
     w = (b+sp-rand)/l['bretter']
     for i in range(l['bretter']):
+        kopf = len(n.flaechen)
         n.box('frisch' if n.flick and i == 1 else 'laden',
               (seite*(rand+(i+.5)*w),0,-h/4), (w-n.fugen,d,h-n.rng.random()*sp),True,nur_vorne=True)
+        if n.b['spiel'].get('runde')==2 and i%2==int(n.bruch):
+            _schwundriss(n,kopf,1)
     for z in (0,-h/2):
         # Die Bänder umfassen das Brett bis zur Rolle. Am heilen Flügel
         # bleibt außen die grün gestrichene Querleiste mit eisernem Ansatz.
-        n.box('rost' if n.bruch else 'laden', (seite*.44*b,-(d+e)/2,z), (.88*b,e,band))
-        if not n.bruch:
+        if n.b['spiel'].get('runde')==2:
+            # Tragendes Bandeisen vor der Leiste. Die lose untere
+            # Leiste hängt am inneren Nagel, nicht am freien Ende.
+            lose = erdgeschoss and n.bruch and z<0
+            start = len(n.flaechen)
+            n.box('laden',(seite*.44*b,-(d+e)/2,z),(.88*b,e,band))
+            if lose:
+                # Starr um den verbliebenen Nagel, bis das lose Ende
+                # am Band anschlägt. Der äußere Nagel greift nur ins Brett.
+                winkel = math.radians(seite*l['hang'])
+                c,s = math.cos(winkel),math.sin(winkel)
+                nagel = seite*.14*b
+                for _,ring,_ in n.flaechen[start:]:
+                    for i,punkt in enumerate(ring):
+                        u,v,w = n.lage.lokal(punkt)
+                        x,hz = u-nagel,w-z
+                        ring[i] = n.lage.punkt((nagel+c*x+s*hz,v,z-s*x+c*hz))
+            n.box('rost',(seite*.44*b,-d/2-1.25*e,z),(.88*b,e/2,.38*band))
+        else:
+            n.box('rost' if n.bruch else 'laden', (seite*.44*b,-(d+e)/2,z), (.88*b,e,band))
+        if not n.bruch and n.b['spiel'].get('runde')!=2:
             n.box('eisen',(seite*.1*b,-d/2-e,z),(.2*b,e,band*.68))
         # Hohle Bandrolle. Das Spiel der oberen Rolle lässt die Neigung zu.
         def ring(rad,dz):
@@ -136,7 +210,8 @@ def klappladen(n, seite):
             for links,rechts in ((a,c),(v,u),(c,v),(u,a)):
                 n.flaeche('bandrolle',[links[j-1],links[j],rechts[j],rechts[j-1]])
     for x,z in ladennagel(n.b,seite):
-        n.stab('eisen',(x,-d/2-e,z),(x,-d/2-2*e,z),e*1.35,4)
+        ansatz = -d/2+e if n.b['spiel'].get('runde')==2 else -d/2-e
+        n.stab('eisen',(x,ansatz,z),(x,-d/2-2*e,z),e*1.35,4)
     n.lage = Lage()
 
 
@@ -379,6 +454,8 @@ def balkenkopf(n):
         n.flaechen[0] = ('hirn',ende,[(x,z+b/2) for x,_,z in ende])
         for i in range(len(ring)):
             n.flaeche('holz',[ring[i-1],ring[i],ende[i],ende[i-1]])
+        if n.b['spiel'].get('runde')==2:
+            _schwundriss(n,0,2)
     if n.flick:
         n.box('eisen',(0,-t+b/2,-b/2),(b+n.fugen,b/4,b+n.fugen))
 

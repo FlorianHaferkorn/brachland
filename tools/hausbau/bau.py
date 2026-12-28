@@ -80,7 +80,8 @@ def oeffnung(a, lage, x, z, wand_id, tuer=False, zu=False, dicke=None, ausgang=F
     h = f['hoehe']-f['bank']-3*l['luft']
     for s in (-1,1):
         p = lage.punkt((x+s*(w/2+l['anker']),-l['achse'],z+f['hoehe']-l['luft']-h/4))
-        idx = a.setze('Klappladen',p,wand_id,teile.klappladen,s,achsen=lage.achsen)
+        erdgeschoss = not a.stufe and b['spiel'].get('runde')==2 and z<b['geschoss']
+        idx = a.setze('Klappladen',p,wand_id,teile.klappladen,s,erdgeschoss,achsen=lage.achsen)
         a.laeden.append((idx,nr,s))
 
 

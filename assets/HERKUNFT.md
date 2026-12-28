@@ -545,6 +545,8 @@ Die Urheberangaben stammen aus der Projektübergabe vom 28.12.2026. Die Rohdatei
 [Packwerkzeug](../tools/hausbau/scans.mjs) für sRGB-Farbe und lineare OpenGL-Normale mit
 Höhe im Alphakanal des Putzes und Rauheit im Alphakanal des Holzes. `rest-farbe.webp` und
 `rest-relief.webp` verwenden den Dach- und Steinausschnitt von D298/D365, CC0,
-[Quellen und Autoren](../public/material/hof-scans.json). Die drei Spielnetze
+[Quellen und Autoren](../public/material/hof-scans.json). Die Spielnetze
+`hausbau/foersterhaus-r7-nah.glb`, `hausbau/foersterhaus-r7-mittel.glb`,
+`hausbau/foersterhaus-r7-fern.glb` sowie
 `hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb` und
 `hausbau/foersterhaus-r6-fern.glb` sind Eigenbauten aus dem [Hausblatt](../content/hausblaetter/foersterhaus.json).

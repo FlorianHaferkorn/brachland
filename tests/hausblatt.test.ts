@@ -1,4 +1,4 @@
-/** D1721. Der echte Export und der GLTFLoader im Speicher. Runde 6 prüft den gepackten Satz aus public. */
+/** D1721. Der echte Export und der GLTFLoader im Speicher. Runde 7 prüft den gepackten Satz aus public. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -57,6 +57,8 @@ test('Nur mit Schalter und vollständigem, aktuellem Satz', async t=>{
 });
 
 test('Überblendung bleibt stetig und monoton',()=>{
+  assert.equal(stufenanteil(15,b.spiel.stufenM),0);
+  assert.equal(stufenanteil(25,b.spiel.stufenM),1);
   let vorher = 0;
   for(let m=0;m<=b.spiel.stufenM[3]+1;m+=.01) {
     const st = stufenanteil(m,b.spiel.stufenM);
@@ -150,7 +152,7 @@ for daten in dateien.values():
       assert(ort.normalized && ort.componentType!==5126);
       assert(glb.bufferViews[ort.bufferView].extensions.EXT_meshopt_compression);
     }
-    const pfad='/hausbau/'+b.spiel.name+'-r6-'+name+'.glb';
+    const pfad='/hausbau/'+b.spiel.name+'-r7-'+name+'.glb';
     const exportiert=bytes.subarray(i,ende);
     const geliefert=readFileSync('public'+pfad);
     assert(geliefert.equals(exportiert),pfad+' weicht vom aktuellen Bau ab');
@@ -284,10 +286,24 @@ for daten in dateien.values():
     for (const netz of glb.meshes) for (const teil of netz.primitives)
       kosten+=farne.length*glb.accessors[teil.indices].count/3;
     console.log(kosten+' Dreiecke mit Saum und Farnen');
-    // D1721 Runde 4, Flo einschließlich der Weltinstanzen.
+    // D1721 Runde 7, Flo einschließlich der Weltinstanzen.
     assert.equal(saum.gruppe.children.length,4,'Kies, Ranken, Blätter und Horste');
-    assert(kosten+5600<=110_000,kosten+' Dreiecke mit Saum und Farnen, 5.600 für das Gelände reserviert');
+    assert(kosten+5600<=170_000,kosten+' Dreiecke mit Saum und Farnen, 5.600 für das Gelände reserviert');
     pruefeOberflaeche(nah);
+    const abdruck=stufen[1].stoffe.find(m=>m.userData.abdruck)?.userData.abdruck as THREE.DataTexture;
+    const rgba=abdruck.image.data as Uint8Array;
+    assert.equal(rgba.length,1792*112*4);
+    for(const [x,z] of [[1.52,.43],[6.88,1.22]]) {
+      const stelle=4*(Math.floor(z/b.geschoss*112)*1792+Math.floor(x/(2*b.laenge+2*b.breite)*1792));
+      const feld=Array.from({length:21},(_,j)=>{
+        const mitte=stelle+(j-10)*1792*4;
+        return Array.from(rgba.slice(mitte-4*10,mitte+4*11));
+      }).flat();
+      assert(feld.filter((v,i)=>i%4===3 && v>=170).length>50,'Steinabdruck in der Mittelstufe fehlt');
+      assert(feld.some((v,i)=>i%4===2 && v<240),'Verdeckung fehlt');
+      assert(feld.some((v,i)=>i%4<2 && Math.abs(v-128)>10),'Normalen fehlen');
+    }
+    pruefeBruch(nah,l,bau.feld);
     pruefeAuflager(nah,l,bau.feld,true);
     pruefeAuflager(stufen[1].gruppe,l,bau.feld,false);
     const probe = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,suche+'&hausrelief=0&hauskarte=maske');
@@ -300,6 +316,25 @@ for daten in dateien.values():
       m.onBeforeCompile(sh as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
       assert(sh.fragmentShader.includes('gl_FragColor.rgb = wand.rga;'));
       assert(!sh.fragmentShader.includes('#define HAUS_RELIEF'));
+      assert(!sh.fragmentShader.includes('#define HAUS_NAH'));
+      assert(sh.fragmentShader.includes('#include <normal_fragment_begin>'));
+    }
+    // Die erzwungene Mittelstufe kann im 8-m-Bereich liegen. Ihr Programm
+    // darf nicht mit dem der normalen Mittelstufe verwechselt werden.
+    const mittel = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,suche+'&hausdetail=0&hausao=0');
+    assert(mittel);
+    t.after(()=>mittel.entsorge());
+    const stufenProbe=mittel.aufstellen(welt,feld)!.haeuser[0].modell.stufen;
+    const putz = (s:typeof stufen[number])=>s.stoffe.find(m=>
+      (m.map?.image as HTMLImageElement | undefined)?.src.endsWith('/kalk-farbe.webp'))!;
+    assert.notEqual(putz(stufen[0]).customProgramCacheKey(),putz(stufen[2]).customProgramCacheKey());
+    for (const [i,s] of [...stufen,stufenProbe[1]].entries()) {
+      const m=putz(s), sh={...THREE.ShaderLib.standard,uniforms:{}};
+      m.onBeforeCompile(sh as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+      assert.equal(sh.fragmentShader.includes('#define HAUS_NAH'),i===0 || i===3);
+      assert.equal(sh.fragmentShader.includes('directLight.color *= sonnensicht;'),i===0 || i===3);
+      assert.equal(sh.fragmentShader.includes('#define HAUS_ABDRUCK'),i===1 || i===3);
+      assert.equal(sh.fragmentShader.includes('float kontakt='),i!==3);
     }
     const ohne = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,
       suche+'&hausstoff=0&hauspflanzen=0&hausrelief=0&hausglas=0&hausschatten=0&hausao=0&hausdetail=0');
@@ -318,6 +353,45 @@ for daten in dateien.values():
   schutz.dispose(); dach.dispose(); tritt.dispose();
 });
 
+/** Pro Kante im dekodierten Modell die beiden Umlaufrichtungen zählen.
+ * Getrennte UV und Materialrollen dürfen das Netz nicht aufreißen. */
+function pruefeBruch(nah: THREE.Group, l: import('../src/world/hauslage.js').Hauslage,
+  feld: import('../src/world/lod.js').HoehenFeld) {
+  const kanten = new Map<string,number>(), rollen=new Set<number>();
+  let aufstand=0, staub=0;
+  nah.traverse(o=>{
+    if (!(o instanceof THREE.Mesh)) return;
+    const g:THREE.BufferGeometry=o.geometry;
+    const ort=g.getAttribute('position'), farbe=g.getAttribute('color');
+    const punkte:string[]=[];
+    for (let i=0;i<ort.count;i++) {
+      const art=Math.round(farbe.getX(i)*255);
+      if ((art===4 || art===9) && farbe.getY(i)===0) staub++;
+      if (g.userData.gruppe!=='kalk') continue;
+      const p=new THREE.Vector3().fromBufferAttribute(ort,i).applyMatrix4(o.matrixWorld);
+      punkte.push(p.toArray().join(','));
+      rollen.add(art);
+      if (art===31 && farbe.getW(i)===0) {
+        const [x,z]=l.welt(p.x,p.z);
+        const delta=l.y+p.y-hoeheAufFlaeche(feld,x,z);
+        assert(Math.abs(delta)<.001,`Kalkbrocken bei ${p.x}, ${p.z} um ${delta} m versetzt`);
+        aufstand++;
+      }
+    }
+    if (!punkte.length) return;
+    const index=g.index!;
+    for(let i=0;i<index.count;i+=3) for(let j=0;j<3;j++) {
+      const a=punkte[index.getX(i+j)], c=punkte[index.getX(i+(j+1)%3)];
+      assert.notEqual(a,c,'Kante bei Quantisierung zusammengefallen');
+      const k=a<c ? a+'/'+c : c+'/'+a;
+      kanten.set(k,(kanten.get(k)??0)+(a<c ? 1 : -1));
+    }
+  });
+  assert([...kanten.values()].every(n=>n===0),'Offene Kanten am gepackten Mauerwerk oder Schutt');
+  assert(aufstand>100 && staub>0);
+  for (const art of [0,2,27,28,29,30,31]) assert(rollen.has(art));
+}
+
 function pruefeOberflaeche(nah: THREE.Group) {
   const netze = new Set<string>();
   let glasEG=0, glasOG=0, front=0, dunkel=1, hell=0, grat=0, rahmen=0, innen=0, gardine=0;
@@ -334,6 +408,8 @@ function pruefeOberflaeche(nah: THREE.Group) {
     assert(shader.fragmentShader.includes('reflectedLight.indirectDiffuse = max('));
     assert(!shader.fragmentShader.includes('reflectedLight.directDiffuse *= ao'));
     if (!m.transparent) {
+      assert(!shader.fragmentShader.includes('#include <normal_fragment_begin>'));
+      assert.equal(shader.fragmentShader.match(/vec3 nonPerturbedNormal =/g)?.length,1);
       const licht=shader.fragmentShader.indexOf('vec3 streuHaus');
       assert(licht>shader.fragmentShader.indexOf('#include <aomap_fragment>'));
       assert(licht<shader.fragmentShader.indexOf('vec3 totalDiffuse ='));
@@ -363,10 +439,25 @@ function pruefeOberflaeche(nah: THREE.Group) {
       assert.equal((m.normalMap?.image as HTMLImageElement).src,'/material/haus6/kalk-relief.webp');
       assert.equal(m.map?.wrapS,THREE.RepeatWrapping);
       assert(m.normalMap?.flipY && m.map.flipY && m.normalScale.y===1);
+      const f=shader.fragmentShader;
+      const kalkStart=f.indexOf('if (schicht<1.)'), grundStart=f.indexOf('if (schicht>0. && schicht<2.)');
+      const steinStart=f.indexOf('if (schicht>1.)');
+      assert(0<kalkStart && kalkStart<grundStart && grundStart<steinStart);
+      assert(!f.slice(grundStart).includes('textureGrad(uKalkrelief'));
+      assert(!f.slice(steinStart).includes('textureGrad(uBruch'));
+      assert(f.slice(steinStart).includes('textureGrad(uRestfarbe,fels,fx,fy)'));
+      assert(f.slice(steinStart).includes('textureGrad(uRestrelief,fels,fx,fy)'));
+      assert.equal(shader.uniforms.uRestfarbe.value.image.src,'/material/haus6/rest-farbe.webp');
+      assert.equal(shader.uniforms.uRestfarbe.value.colorSpace,THREE.SRGBColorSpace);
+      assert.equal(shader.uniforms.uRestrelief.value.colorSpace,THREE.NoColorSpace);
+      assert.equal(shader.uniforms.uSchicht.value.z,.0024);
+      assert.equal(f.match(/textureGrad\(uKalkrelief,\(ort\+/g)?.length,2);
       assert(shader.fragmentShader.includes('textureGrad(uKalkrelief,ort/1.80'));
       assert(shader.fragmentShader.includes('textureGrad(uBruchrelief,ort/1.85'));
-      assert(shader.fragmentShader.includes('bruchN.a+lage-kalkN.a'));
-      assert(shader.fragmentShader.includes('if (distanz<12.)'));
+      assert(shader.fragmentShader.includes('art==2 ? 1. : art==29'));
+      assert(shader.fragmentShader.includes('distanz<8. && art==0'));
+      assert(shader.fragmentShader.includes('1.-smoothstep(6.,8.,distanz)'));
+      assert(shader.fragmentShader.includes('directLight.color *= sonnensicht;'));
       assert.deepEqual(shader.uniforms.uBruch.value,blatt.oberflaechen.bruch);
       assert(shader.fragmentShader.includes('relief.xy*faceDirection,relief.z'));
       // Kontrolltexel aus der oberen Bildhälfte. sRGB 128 entspricht 0,21586 linear.

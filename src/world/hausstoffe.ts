@@ -17,7 +17,7 @@ function hausattribute(g: THREE.BufferGeometry, lage: THREE.Matrix4, b:Hausblatt
   const traufe=b.traufe+b.dach.pfette-b.ueberstand*Math.tan(b.neigung*Math.PI/180);
   for (let i=0; i<p.count; i++) {
     const art = Math.round(farbe.getX(i)*255);
-    rollen[i] = art <= 2 ? 0 : art <= 4 ? 3 : art <= 7 ? 2 : art <= 15 ? 1 :
+    rollen[i] = art===29 || art===30 ? 3 : art <= 2 || art>=27 ? 0 : art <= 4 ? 3 : art <= 7 ? 2 : art <= 15 ? 1 :
       art <= 19 ? 3.72 : art <= 21 ? 5 : 1;
     zustand[2*i+1] = ort.fromBufferAttribute(p,i).applyMatrix4(lage).y;
     const {x,y,z}=ort;
@@ -49,6 +49,15 @@ export async function ladeHausstoffe(basis: string, probe: Stoffprobe) {
   const herstellen = await ladeOberflaeche(basis,probe);
   return (gruppe: THREE.Object3D): THREE.MeshStandardMaterial[] => {
     const b: Hausblatt = gruppe.userData.blatt;
+    let abdruck: THREE.DataTexture | undefined;
+    if (gruppe.userData.stufe==='mittel' && probe.stoff) {
+      const {breite,hoehe,rgba}=gruppe.userData.abdruck;
+      const daten = Uint8Array.from(atob(rgba),c=>c.charCodeAt(0));
+      if (daten.length!==4*breite*hoehe) throw Error('Unvollständige Wandabwicklung');
+      abdruck = new THREE.DataTexture(daten,breite,hoehe);
+      abdruck.magFilter=abdruck.minFilter=THREE.LinearFilter;
+      abdruck.needsUpdate=true;
+    }
     const materialien = new Map<string, THREE.MeshStandardMaterial>();
     gruppe.updateMatrixWorld(true);
     const zurueck = gruppe.matrixWorld.clone().invert();
@@ -66,7 +75,7 @@ export async function ladeHausstoffe(basis: string, probe: Stoffprobe) {
       const art = g.userData.gruppe;
       if (!g.getAttribute('_himmel') || glas !== (art==='glas')) throw Error('Haus ohne passende Verdeckung');
       const key = art + ':' + lage.elements.join(',');
-      if (!materialien.has(key)) materialien.set(key,herstellen(art,b,lage));
+      if (!materialien.has(key)) materialien.set(key,herstellen(art,b,lage,gruppe.userData.stufe,art==='kalk' ? abdruck : undefined));
       alt.add(teil.material);
       teil.material = materialien.get(key)!;
       teil.castShadow = !glas;

@@ -12,6 +12,7 @@ import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
 import { Hausblatt } from '../data/schema.js';
 import type { Kameradach } from '../spieler/kameradach.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
+import { hausabstand } from '../world/haussaumplan.js';
 import { hauslage, pruefeHausdaten, stufenanteil, type Hauslage } from '../world/hauslage.js';
 import { ladeHausstoffe } from '../world/hausstoffe.js';
 import type { Weltdaten } from '../world/osm.js';
@@ -73,7 +74,7 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
   const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gruppen: THREE.Group[] = [];
   for (const art of ['nah','mittel','fern']) {
-    const url = '/hausbau/' + b.spiel.name + '-r6-' + art + '.glb';
+    const url = '/hausbau/' + b.spiel.name + '-r7-' + art + '.glb';
     const antwort = await fetch(url);
     if (!antwort.ok) throw Error(url + ' fehlt');
     const daten = await antwort.arrayBuffer();
@@ -124,7 +125,7 @@ export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
         for (const s of modell.stufen) {
           s.gruppe.traverse(o=>{ if (o instanceof THREE.Mesh) o.geometry.dispose(); });
           s.tiefe.dispose();
-          for (const m of s.stoffe) { masken.add(m.userData.hausmaske); m.dispose(); }
+          for (const m of s.stoffe) { masken.add(m.userData.hausmaske); masken.add(m.userData.abdruck); m.dispose(); }
         }
         for (const m of masken) m?.dispose();
       }
@@ -134,6 +135,34 @@ export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
 export type Hauspaket = Awaited<ReturnType<typeof ladeMusterhaeuser>>;
 
 interface Haus { lage: Hauslage; modell: Modell }
+/** Das gerundete Planum weicht am Kiesrand schon um Millimeter ab.
+ * Die dünnen Späne an jeder Ecke auf dasselbe Dreieck setzen wie den Kies.
+ * A enthält die ursprüngliche Höhe, auch beim erneuten Aufstellen. */
+function setzeSchutt({lage:l,modell}: Haus, feld:HoehenFeld) {
+  const gruppe=modell.stufen[0].gruppe;
+  gruppe.updateMatrixWorld(true);
+  const zurueck=gruppe.matrixWorld.clone().invert();
+  gruppe.traverse(o=>{
+    if (!(o instanceof THREE.Mesh) || o.geometry.userData.gruppe!=='kalk') return;
+    const g:THREE.BufferGeometry=o.geometry;
+    const ort=g.getAttribute('position'), farbe=g.getAttribute('color'), regen=g.getAttribute('zustand');
+    const lage=zurueck.clone().multiply(o.matrixWorld), lokal=lage.clone().invert();
+    const p=new THREE.Vector3();
+    for(let i=0;i<ort.count;i++) {
+      if (Math.round(farbe.getX(i)*255)!==31) continue;
+      p.fromBufferAttribute(ort,i).applyMatrix4(lage);
+      const [x,z]=l.welt(p.x,p.z);
+      p.y=hoeheAufFlaeche(feld,x,z)-l.y+Math.round(farbe.getW(i)*255)*.0001;
+      p.applyMatrix4(lokal);
+      ort.setXYZ(i,p.x,p.y,p.z);
+      regen.setY(i,p.fromBufferAttribute(ort,i).applyMatrix4(lage).y);
+    }
+    ort.needsUpdate=regen.needsUpdate=true;
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+  });
+}
+
 function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortslage: Ortslage) {
   const haeuser: Haus[] = [];
   for (const modell of modelle) {
@@ -155,6 +184,7 @@ function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortsla
   const tueren = new Map(haeuser.map(({lage:l})=>[l.b.spiel.ort,l.tuer]));
   const lagen = haeuser.map(h=>h.lage);
   const boden = hausanschluss(welt,feld,lagen);
+  for (const haus of haeuser) setzeSchutt(haus,boden);
   return { haeuser, koerper, tueren, Schicht, pflanzen,
     feld: { ...boden, haussaum:freierHaussaum(lagen), hausboden:hausboden(lagen) } };
 }
@@ -248,7 +278,11 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
   useSpielbild(({camera},dt)=>{
     bau.zeit.value += dt;
     const p = camera.position, d = Math.hypot(p.x-l.mx,p.z-l.mz,p.y-l.y-l.b.geschoss);
-    const anteil = stufenanteil(d,l.b.spiel.stufenM);
+    // Nah zählt der Abstand zur Fassade, fern weiter die Hausmitte.
+    const [u,v] = l.lokal(p.x,p.z);
+    const grenzen = l.b.spiel.stufenM;
+    const wand = Math.hypot(hausabstand(l.b,u,v),Math.max(0,l.y-p.y,p.y-l.y-l.b.traufe));
+    const anteil = stufenanteil(d>=grenzen[2] ? d : wand,grenzen);
     const st = probe.detail ? anteil : Math.max(1,anteil);
     for (let i=0; i<3; i++) {
       const s = stufen[i];

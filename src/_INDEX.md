@@ -243,7 +243,7 @@ owns: *.ts, *.tsx
 | `world/efeukarten.ts` | D358: Efeu als gebackene Karten (`?efeukarten=1`). Die Efeu-Bauer melden Kartenplätze an einen Sammler (`setzeEfeuSammler`), `RegionsSzene` (`EfeuKartenSchicht`) zeichnet sie als vier InstancedMesh, ein bis zwei Schichten je Platz, Alpha-Test, Normalen, Tiefenschatten aus dem Wandabstand. |
 | `world/efeuwuchs.ts` | D359: natürlicher Efeuwuchs je Wand, ohne three.js — Wurzeln am Boden (Ecken bevorzugt), Triebe zum Licht, Verzweigung 35–75°, Fenster und Tür umwachsen (verfallen: gelegentlich überwachsen), Traufe als Grenze, Alter 1 → 0 zur Spitze. `hausbewuchs.ts` zeichnet daraus Stämme, Karten und Spitzenblätter. |
 | `world/hoftrittweg.ts` | Trittspuren des Modellhofs in lokalen Hausmetern. Dieselbe Deckung steuert Bodentiefe, Erdoberfläche und Bewuchs im Spiel. |
-| `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 6 laden, Boden anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
+| `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 7 laden, Boden und Schutt anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
 | `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
 | `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
@@ -251,7 +251,7 @@ owns: *.ts, *.tsx
 | `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
 | `world/haussaumplan.ts` | D1721 · Hafttriebe, Gras- und Farnplätze aus der Haussaat, Durchgang frei halten. |
 | `world/haussaum.ts` | D1721 · Kies, Efeu, wilder Wein, Haftwurzeln, Windkarten und Farninstanzen. |
-| `world/hausoberflaeche.ts` | D1721 · Fünf Scans für Holz und Schichtputz, Höhenvergleich, Ortsmaske und Putzparallaxe. |
+| `world/hausoberflaeche.ts` | D1721 · Fünf Scans für Holz und Schichtputz, Bruchflächen, Ortsmaske, Putzparallaxe und Selbstschatten. |
 | `world/hausstoffe.ts` | D1721 · Werkstoffe und Regenattribute an den entpackten Knoten anbringen. |
 | `world/hofbau.ts` | D363: Höfe aus dem Hof-Baukasten im Spiel — Lage aus dem OSM-Grundriss (orientierte Hülle, Ursprung Wohngiebel, gemeinsame Hofterrasse für Modell und Höhenfeld (D488)), Laden per GLTFLoader/Meshopt, `ersetzteGebaeude` für den Ausfall des erzeugten Hauses in `hausKachel`. Schalter `HOFBAU_AN` (`?hofbau=1`). |
 | `world/streukarten.ts` | D361: Bodenstreu als gebackene Karten — je Meter-Zelle Seed-Wurf, Art und Dichte nach Biom (Wald Laub/Nadel/Zweige, Siedlung/Fels Kies, Wiese spärlich, Wasser frei), nach Geländeneigung gekippt. D366: unter jeder Krone (Radius `KRONE_RADIUS` × Skalierung, `streuBaeume`) eine geschlossene Decke im 0,45-m-Raster mit 1,5 m Übergang am Rand; Inseln nur ausserhalb, auf Wiese/Acker dort nichts. `RegionsSzene` (`StreuSchicht`) legt 45 m um die Figur, neu ab 15 m Weg (`streu=0` schaltet ab). |

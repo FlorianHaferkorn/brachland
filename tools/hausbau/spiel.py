@@ -6,6 +6,7 @@ Die Flächen sind konvexe Zuschnitte. Facettennormalen entstehen beim Laden.
 """
 from __future__ import annotations
 
+import base64
 import json
 import math
 import random
@@ -16,6 +17,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from bau import Bau, baue
+from bruch import schutt
 from pruefung import grenze
 from netz import Netz, kreuz, minus
 
@@ -25,10 +27,11 @@ STUFEN = ('nah', 'mittel', 'fern')
 ROLLEN = ('putz', 'kalk', 'unterputz', 'feldstein', 'nagelfluh', 'ziegel', 'ersatzton', 'moos',
           'holz', 'brett', 'frisch', 'laden', 'daube', 'rinde', 'hirn', 'spaltholz',
           'rost', 'eisen', 'zink', 'schliff', 'glas', 'dunkel', 'stoff', 'borte', 'leinen',
-          'horn', 'querleiste')
+          'horn', 'querleiste', 'bruchkante', 'grobschnitt', 'bruchstein', 'fuge', 'brocken')
 SCANS = tuple(f'haus6/{name}-{kanal}.webp' for name in ('kalk','bruch','holz','rest')
               for kanal in ('farbe','relief'))
 KARTEN = (*SCANS,'hof-kies-farbe.webp','hof-kies-normal.webp','gras-horste.webp')
+ABDRUCK = (1792,112)  # RGBA8, ohne Mipstufen
 HAUSBUDGET = 3_000_000
 NEU = 14_000_000  # Byte inkl. Meshopt, Flo D1721 Runde 6
 SPEICHER = 137_000_000
@@ -120,6 +123,9 @@ def flaechenteile(haus: Bau):
                 glut = 255
         for index,(stoff, ring, uv) in enumerate(teil.netz.flaechen):
             kennwert = glut
+            if teil.art=='Mauer' and stoff in ('putz','unterputz','bruchstein','fuge'):
+                if not haus.stufe or all(y==0 for x,y,z in ring):
+                    kennwert = 1+('sued','west','nord','ost').index(teil.netz.seite)
             if stoff == 'glas' and max(p[1] for p in ring) - min(p[1] for p in ring) > 1e-8:
                 continue
             if stoff == 'glas' and kreuz(minus(ring[1], ring[0]), minus(ring[2], ring[0]))[1] >= 0:
@@ -142,6 +148,9 @@ def flaechenteile(haus: Bau):
                 nummer, brett = teil.netz.brett_uv(index)
                 kennwert = (haus.b['saat']+nr*157+nummer*71)%256
             yield stoff, [teil.lage.punkt(p) for p in ring], uv, kennwert, brett
+    if haus.stufe==0:
+        for stoff, ring, uv in schutt(haus,hindernisse(haus)).flaechen:
+            yield stoff,ring,uv,0,None
     for stoff, ring, uv in schuerze(haus).flaechen:
         yield stoff, ring, uv, 0, None
 
@@ -163,25 +172,32 @@ def zuschnitt(haus: Bau):
         rolle = ROLLEN.index(stoff)
         los = zufall.randrange(256) if stoff in ('ziegel','ersatzton','spaltholz') else kennwert
         us, vs = zip(*uv)
+        # Nur die nach oben gerichteten Bankflächen tragen Kalkstaub.
+        staub = ((stoff=='nagelfluh' and abs(ring[0][2]-b['fenster']['bruestung']-b['fenster']['bank'])<1e-6)
+                 or (stoff=='brett' and abs(ring[0][2]-b['vorplatz']['bank'][2])<1e-6))
+        staub = staub and all(p[2]==ring[0][2] for p in ring)
         ecken = []
         for i, ((x,y,z), (u,v)) in enumerate(zip(ring, uv)):
             p = struct.unpack('<fff', struct.pack('<fff', x, z, -y))
             laengs = kennwert if rolle in (5,6) else 0
+            if stoff=='brocken':
+                # Höhe über dem Aufstand in 0,1 mm, auch nach Meshopt.
+                laengs = round(z*10000)
             if stueck:
                 uu, vv, anteil = stueck[i]
                 laengs = round(255*anteil)
                 vv += 4  # gleicher Ursprung wie Cycles, auch bei negativen Brett-UV
-            elif rolle <= 2:
-                uu,vv = u+4,v+4
+            elif rolle <= 2 or rolle>=27:
+                uu,vv = (u+4,v+4) if rolle<27 or rolle in (29,30) else (u+24,v+24)
             else:
                 uu,vv = u-math.floor(min(us)/4)*4,v-math.floor(min(vs)/4)*4
             ecken.append((p, (round(1024*uu), round(1024*vv)),
-                          (rolle, bewitterung(b, (x,y,z)), los, laengs)))
+                          (rolle, 0 if staub else bewitterung(b, (x,y,z)), los, laengs)))
         for j in range(2, len(ecken)):
             a, c, d = ecken[0], ecken[j-1], ecken[j]
             if any(kreuz(minus(c[0], a[0]), minus(d[0], a[0]))):
                 gruppe = 'glas' if stoff == 'glas' else 'fest'
-                if rolle <= 2:
+                if rolle <= 2 or rolle>=27:
                     gruppe = 'kalk'
                 yield gruppe, (a, c, d)
 
@@ -220,10 +236,12 @@ class Puffer:
                                                extras=dict(scheibe=gruppe == 'glas', gruppe=gruppe)))
 
 
-def glb(haus: Bau) -> tuple[bytes, dict]:
+def glb(haus: Bau, abdruck: bytearray) -> tuple[bytes, dict]:
     """Spielmodell als vollständiges GLB im Speicher. Erst nach allen Budgetprüfungen schreiben."""
     b = haus.b
     extras = dict(stufe=STUFEN[haus.stufe], blatt=b)
+    if haus.stufe == 1:
+        extras['abdruck'] = dict(breite=ABDRUCK[0],hoehe=ABDRUCK[1],rgba=base64.b64encode(abdruck).decode())
     if haus.stufe == 0:
         extras['hindernisse'] = hindernisse(haus)
         extras['tritt'] = [k for t in haus.teile if t.art == 'Haustuer'
@@ -257,8 +275,16 @@ def glb(haus: Bau) -> tuple[bytes, dict]:
     aufrufe = len(g['meshes'][0]['primitives'])
     if aufrufe > (5,3,2)[haus.stufe]:
         raise ValueError(f'Zu viele Zeichenaufrufe: {aufrufe}')
-    datei = subprocess.run(['node', str(Path(__file__).with_name('packen.mjs'))],
-                           input=datei, stdout=subprocess.PIPE, check=True).stdout
+    befehl = ['node', str(Path(__file__).with_name('packen.mjs'))]
+    if not haus.stufe:
+        befehl.extend(map(str,ABDRUCK))
+    datei = subprocess.run(befehl,input=datei, stdout=subprocess.PIPE, check=True).stdout
+    if not haus.stufe:
+        ende = struct.unpack_from('<I',datei,8)[0]
+        abdruck.extend(datei[ende:])
+        datei = datei[:ende]
+        if len(abdruck)!=4*math.prod(ABDRUCK):
+            raise ValueError('Unvollständige Wandabwicklung')
     if datei[:4] != b'glTF' or len(datei) != struct.unpack_from('<I',datei,8)[0]:
         raise ValueError('Meshopt-Ausgabe unvollständig')
     return datei, dict(byte=len(datei), dreiecke=dreiecke, aufrufe=aufrufe)
@@ -270,10 +296,11 @@ def ausgabe(haus: Bau) -> tuple[dict, dict]:
         raise ValueError(f'Ungültiger Dateistamm {name}')
     if haus.b['spiel'].get('runde') != 2:
         raise ValueError('Auslieferung nur mit dem Spielzuschnitt')
-    name += '-r6'
+    name += '-r7'
     dateien, info = {}, {}
+    abdruck = bytearray()
     for i, stufe in enumerate(STUFEN):
-        dateien[f'{name}-{stufe}.glb'], info[stufe] = glb(haus if not i else baue(haus.b, i))
+        dateien[f'{name}-{stufe}.glb'], info[stufe] = glb(haus if not i else baue(haus.b, i),abdruck)
     ordner = Path(__file__).resolve().parents[2]/'public/material'
     karten = {k: (ordner/k).stat().st_size for k in KARTEN}
     gesamt = sum(map(len, dateien.values()))
@@ -282,10 +309,10 @@ def ausgabe(haus: Bau) -> tuple[dict, dict]:
         raise ValueError(f'Nahstufe über {limit} Dreiecken')
     neu = gesamt+sum(karten[k] for k in SCANS)
     maske = 512*256*4
-    speicher = sum(bildspeicher(ordner/k) for k in KARTEN)
+    speicher = sum(bildspeicher(ordner/k) for k in KARTEN)+len(abdruck)
     if gesamt > HAUSBUDGET or neu > NEU or speicher+maske > SPEICHER:
         raise ValueError(f'Budget überschritten: Haus {gesamt}, neu {neu}, RGBA8 {speicher+maske} Byte')
-    info.update(haus_byte=gesamt, karten=karten, atlas_byte=sum(karten.values()), neu_byte=neu,
+    info.update(abdruck_byte=len(abdruck),haus_byte=gesamt, karten=karten, atlas_byte=sum(karten.values()), neu_byte=neu,
                 atlas_rgba8_mit_mips_byte=speicher, hausmaske_rgba8_byte=maske)
     return dateien, info
 

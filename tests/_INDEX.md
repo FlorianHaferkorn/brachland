@@ -18,7 +18,7 @@ owns: *.test.ts
 | Deine Aufgabe ist … | Lies |
 |---|---|
 | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
-| D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
+| D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, geschlossene Bruchkanten, Putzvolumen, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
 | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
 | D1690 · 5–50 mm Melierung, Scanstreuung, Farbgrenze, Außenlagen, Käfig, echte Bahnen falls vorhanden, Schnittkanten, Richtung der UV, Rückweg aus GLB in Meter, Dreiecksvorgaben und Fehlerfälle bei offener Naht | [tragbar.test.py](tragbar.test.py) |
 | D1690 · Hautgewichte am Lot, Zugausgleich mit zwei festen Nahtpunkten, Hosenbein an der versetzten Mittelnaht, Vererbung an Loden, Hemdrand, Deckung am Armloch und Nahtschutz, Rückbindung einschließlich Normalen, Probelauf mit künstlichen Bahnen über den GLB-Export bis zum Spiel-Lader, Originalkarten der Stiefel byteweise | [einkleiden.test.mjs](einkleiden.test.mjs) |
@@ -200,7 +200,7 @@ owns: *.test.ts
 | `bodenpflanzen.test.ts` | D366: Bodenpflanzen deterministisch, nur auf Waldböden (nicht Wiese, Wasser, Siedlung, Acker), Sauerklee im Schatten unter der Krone, Brombeere im Licht, Moos auf Kuppen statt in Mulden, Felder 3 cm über Grund, Büschel senkrecht und höchstens 25 % über der Massstab-Spanne. |
 | `haussaum.test.ts` | D1721 · Wuchshöhen, D272-Ausschnitte, Farnscan, Kiesraster, Ranken, Lichtgrenze bei 8 m, freier Pfad, Fußkanten und Hangnormalen der Windkarten. |
 | `hausweg.test.ts` | D1721 · Wegknick, Plattenüberdeckung, Auflager, Krümmung und Dreieckzuwachs an Gebäude 1683. |
-| `hausblatt.test.ts` | D1721 · Gelieferte GLB gegen Export, GLTFLoader mit Meshopt, Knotenmatrix, Sockelkontakt, Werkstoffprobe, Masken, Budget mit Saum, fehlende Stufen, Œntal, Tür und Standplatz, Boden, Kameradach, Regen, Tageslicht, Sichtfaktor, Glasreflexion und Tonkurve. |
+| `hausblatt.test.ts` | D1721 · Gelieferte GLB gegen Export, GLTFLoader mit Meshopt, Knotenmatrix, Sockelkontakt, Schuttauflage, gebackene Wandkarte, Werkstoffprobe, Masken, Budget mit Saum, fehlende Stufen, Œntal, Tür und Standplatz, Boden, Kameradach, Regen, Tageslicht, Sichtfaktor, Glasreflexion und Tonkurve. |
 | `hofbau.test.ts` | D363: Hof-Baukasten-Lage aus dem Grundriss — gedrehtes Rechteck 36 × 14 m: Masse, Modellmitte auf der Grundrissmitte (< 0,1 m), Höhe an der tiefsten Ecke, Gebäude als ersetzt gemeldet. |
 | `hoftrittplatten.test.ts` | D307: geschlossene Platten, Außennormalen, Schwellenabstand und Hangkontakt. |
 | `hofplatz.test.ts` | D298: Grundrissauswahl, Hofmaske und Ausschluss des Hausinneren; Scan-Shader-Hook bleibt beim Klonen für Wind erhalten (33 Prüfungen, einschliesslich deterministischer Randgruppen und gesperrter Wege). |

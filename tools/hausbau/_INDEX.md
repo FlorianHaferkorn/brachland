@@ -14,6 +14,7 @@ owns: *.py, *.mjs
 | Stecken, Wandachsen und Auflager ändern | `bau.py` |
 | Wiederholteile und Beschläge bearbeiten | `teile.py` |
 | Tragende Wand, Öffnungen und beide Putzlagen bearbeiten | `wand.py` |
+| Höhenlinien schneiden, Fugen formen und Restvolumen verteilen | `bruch.py` |
 | Lokale Netze mit Faserverlauf und Fasen ändern | `netz.py` |
 | CC0-Scans, Alterung und Cycles-Knoten prüfen | `stoffe.py` |
 | Kontakte, Durchgänge, Schwenkräume und Budgets prüfen | `pruefung.py` und [Gegenprobe](../../tests/hausbau.test.py) |
@@ -41,10 +42,10 @@ python3 -B tests/hausspiel.test.py
 node --import tsx tests/hausblatt.test.ts
 node --import tsx tests/haussaum.test.ts
 node --import tsx tests/hausweg.test.ts
-blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r6 --spiel public/hausbau
+blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r7 --spiel public/hausbau
 ```
 
-Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r6-` im Namen.
+Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r7-` im Namen.
 Er braucht das lokale Node mit den Projektpaketen im Suchpfad von Blender.
 Die Sätze aus Runde 3 und 4 bleiben erhalten. Die Größen und Netzstatistiken stehen in
 `info.json` unter `spiel` und in `log.txt` im ersten Ordner. Ohne `--spiel` bleibt es beim Bildlauf.
@@ -56,6 +57,151 @@ Die Lage folgt der langen Grundrissachse, mit der Eingangswand zum Ort. Die Sch�
 dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und festes Zubehör bleiben
 in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
 Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
+
+## Spielrunde 7 zu D1720/D1721 am 28.12.2026
+
+Nur `?musterhaus=2`, Vorgabe aus. [Adressen und Tasten](#adressen-und-vergleichsschalter).
+Die Leitung prüft in Bewegung gegen Runde 6 mit `pixel=2`, Grenze laut Flo +1 ms.
+Lokaler Bau aus den vorhandenen Scankarten und Prüfung ohne Blender im Projektordner.
+
+```sh
+python3 -B - <<'PY'
+import json, sys
+from pathlib import Path
+sys.path.insert(0,'tools/hausbau')
+import haus, spiel
+blatt = json.loads(haus.BLATT.read_text(encoding='utf8'))
+blatt['spiel']['runde'] = 2
+bau, info = haus.plan(blatt)
+spiel.schreibe(bau, Path('public/hausbau'))
+for t in bau.teile:
+    if t.art=='Mauer':
+        for s in t.netz.schaeden:
+            print(t.netz.seite,s)
+PY
+npx tsc --noEmit
+python3 -B tests/hausbau.test.py
+python3 -B tests/hausspiel.test.py
+node --import tsx tests/hausblatt.test.ts
+node --import tsx tests/haussaum.test.ts
+node --import tsx tests/hausweg.test.ts
+python3 scripts/check_index.py --strict
+python3 scripts/check_ledger_ids.py
+```
+
+**Lage der Brüche.** Südwand in Hausmetern, x ab linker Ecke, z über Sockel,
+Bezugsebene y = −4,40 m. Maximale Tiefe je Stelle vor Quantisierung relativ zur
+welligen Außenhaut einschließlich Fugen. Alle Gestaltungswerte sind Setzungen
+innerhalb von Flos Vorgaben.
+
+| x in m | z in m | Stelle | Tiefe in mm |
+|---:|---:|---|---:|
+| 0,04 | 0,93 | Rinne | 46,0 |
+| 1,52 | 0,43 | Sockel am ersten Fenster | 46,0 |
+| 2,62 | 0,93 | Rechte Laibung am ersten Fenster | 39,6 |
+| 4,58 | 0,50 | Linker Ablauf über der Bank | 45,6 |
+| 5,82 | 0,64 | Rechter Ablauf über der Bank | 46,0 |
+| 6,88 | 1,22 | Über dem Hackstock zwischen Bank und Tür | 46,0 |
+| 7,48 | 0,52 | Spritzwasser neben der Schwelle | 46,0 |
+| 7,80 | 1,13 | Linke Türlaibung | 43,5 |
+| 11,30 | 0,48 | Sockel rechts der Tür | 46,0 |
+| 16,76 | 1,51 | Rechte Hausecke | 45,9 |
+
+**Schichten.** `bruch.py` liest die Höhe von [bruch-relief.webp](../../public/material/haus6/bruch-relief.webp) mit sharp.
+Für die Farbe gelten dieselben UV in Metern. Tiefpass auf 10 mm und vier Proben je
+Knoten trennen die Körnung ab. Die relative Vertiefung der Aufnahme, gewichtet mit
+der Stärke und am Rand der Schadenszone auslaufend, schneidet bei 0,365 und 0,525
+die zwei Schichten. Die Zuordnung zu Millimetern ist eine Setzung. Das Raster im
+Schaden hat 24 mm Sollweite, am Schnitt entstehen kürzere Kanten. Für die
+Quantisierung bleiben 5 % Abstand zu den Enden der geschnittenen Kante.
+Über 3 m beträgt die Welle bis 20 mm. Unter 8 mm Kalk und 18 mm Grobputz bildet
+das geschlossene Netz die gewölbten Steinköpfe und 20 mm tiefen Fugen.
+An Ecken und Laibungen fehlt quer bis zu 17 mm. Einzelne Schollen heben sich
+um 5 bis 15 mm. Kerben schneiden Ladenbretter und Balkenköpfe. Eine untere
+Leiste ist am inneren Nagel um 6° abgesackt.
+
+**Schutt.** Die Volumenrechnung integriert den Verlust bis zur Rückseite des
+Grobputzes. Von 17,99 l bleiben im Modell 2,45 l in 389 Bruchstücken und
+Krümeln. Bis 14 % Rest je Stelle sind eine Setzung für ein bewohntes Haus
+mit abgeräumtem und ausgewaschenem Material. Die Streuweite folgt der Fallzeit
+√(2h/g) mit g = 9,81 m/s². Der Endzustand ersetzt eine Stoßsimulation.
+Beim Aufstellen folgt jede Ecke dem Geländedreieck. Dünne Stücke werden am
+Geländeknick leicht geschert. Die [Probe](../../tests/hausblatt.test.ts)
+prüft die Aufstandskoordinaten nach Meshopt auf 1 mm. Für den Überwuchs dient
+der vorhandene Saum. Kalkstaub auf Bank und Fensterbank sowie Moos und
+Erde in den Fugen sind Materialanteile ohne eigene Kollisionsform.
+
+**Werkstoffe der Nachbesserung.** [Hausoberfläche](../../src/world/hausoberflaeche.ts)
+nutzt je Fläche des Nahnetzes ein Kartenpaar. Die Mittelstufe mischt die Paare
+an Schichtgrenzen. Im Bruch liegen Farbe, Normale und Höhe des D298-Steins
+auf demselben Ausschnitt rechts in `haus6/rest` (1,4 m je Kachel wie in
+`stoffe.py`). Die Fuge folgt dem Netz. Feuchte und tiefe Poren begrenzen
+das Moos. Unterputz und Grobschnitt folgen der Bruchaufnahme. An den Schnitten
+und im freiliegenden Mauerwerk gewichtet die Porentiefe die gebackene
+Kontaktverdeckung. `hausao=0` schaltet beides ab. Farb- und Rauheitswerte
+sind Setzungen nach Flos Zielbild. Der Altanstrich lässt helle Fasern und
+die Querleiste stärker hervortreten. Der dunklere Rostton gilt für die
+gemeinsame Rolle 16 einschließlich der Türbänder. Nägel bleiben Eisen (17).
+
+**Stufen.** Die Körnung bis 2,4 mm nutzt nur die verbliebene Kalkhaut.
+Eine Tangentenbasis je Fragment dient Blick, Sonne und Normale. Vier
+Tiefenintervalle mit linearer Schnittrechnung und der Selbstschatten laufen
+zwischen 6 und 8 m aus. Nach `scans.mjs` liegt die Höhe zwischen 2/255 und
+254/255. Die Suche beginnt bei 3/4 und liest die obere Grenze nur bei Bedarf
+(zwei bis vier Höhenproben vor der Probe am Schnitt). Zur Sonne bleiben die
+Proben bei einem und zwei Dritteln des Resthubs. Beim dritten liegt der Strahl
+schon über der höchsten Pore. Die normale Mittel- und Fernstufe überspringen
+die Nahrechnung, die erzwungene Mittelstufe mit `hausdetail=0` behält sie.
+Die Schattenkarte bleibt für die großen Stufen zuständig.
+16 Himmelsstrahlen je Ecke liefern lokale Kontaktverdeckung.
+Von 15 bis 25 m ab Fassade überblenden die komplementären Pixelmasken.
+Die mittlere GLB enthält eine lineare Abwicklung der vier Außenwände aus dem
+Nahnetz vor der Quantisierung. 1792 × 112 Texel speichern in RG die Normale
+aus Tiefendifferenzen, in B die interpolierte Himmelssicht und in A die Schicht.
+Die 802.816 Byte ohne Mipstufen zählen zum Kartenbudget. Verdeckte Rückseiten,
+Schutt und Holzkerben sind nicht Teil der Abwicklung. Fern bleibt bei 100–140 m
+ab Hausmitte.
+
+**Bau mit Saat 1720.** Nah 107.524, mittel 7.540, fern 326 Dreiecke mit 4/3/2
+GLB-Aufrufen. Die Einbauprobe zählt 143.590 mit Saum und Farnen. Die Wegprobe
+ergänzt 2.970 für den Boden und 1.939 für den Weg, zusammen 148.499 von 170.000.
+Drei GLB mit 2.373.732 Byte. Einschließlich Scans 10.902.062 Byte, rechnerisch
+136.212.248 Byte für die Karten samt Maske.
+
+**Prüfung im Spiel am 28.12.2026.** Auf dem M1 im Browser mit 2304 × 1536
+Bildpunkten, Blickwinkel 55°, Zeit 0,4 und Wetter 0. Zehn Sekunden nach dem
+Laden plus 2,5 s vor jeder Messung. Je Lauf sechs Sekunden Standbild vor
+der Fassade, dann je vier Sekunden Kamerafahrt an Bank und Sockel. Reihenfolge
+Runde 6, 7 nach Nachbesserung, 7 nach Nachbesserung, 6. Bildrate aus Bildzahl
+und Messdauer, p95 der Abstände der Browserbilder. Keine GPU-Einzelzeiten.
+
+| Blick | Bilder/s vor → nach | ms pro Bild vor → nach | p95 in ms vor → nach |
+|---|---:|---:|---:|
+| Fassade | 42,9 → 41,7 | 23,32 → 23,97 | 33,9 → 34,7 |
+| Bank | 51,1 → 54,4 | 19,56 → 18,38 | 33,5 → 33,3 |
+| Sockel | 56,8 → 59,6 | 17,61 → 16,77 | 32,4 → 18,6 |
+
+Beide Fahrten zusammen ergaben 54,0 → 57,0 Bilder/s, drei → einen Abstand
+über 50,05 ms, Spitze 84,1 → 66,6 ms. Der letzte Vergleichslauf der alten
+Fassung fiel mit weiteren Tests auf dem Rechner zusammen. Die erste Paarung
+allein ergab 57,5 → 56,9 Bilder/s in Fahrt und 21,96 → 24,66 ms vor der
+Fassade. Weder ein Geschwindigkeitsgewinn noch die Grenze von 1 ms Zusatzzeit
+sind damit verlässlich belegt. Die Ansicht vor dem Haus verfehlt 50 Bilder/s.
+
+Eine zusätzliche Kontrolle in umgekehrter Reihenfolge (neu, alt) ergab
+in Fahrt 57,0 bzw. 56,5 Bilder/s und vor der Fassade 41,6 bzw. 43,7.
+Bei der Bank lag die längste Bildzeit bei 83,3 bzw. 49,5 ms.
+Die Last auf dem Gerät schwankte auch bei dieser Kontrolle.
+
+Im getrennten Film aus 192 Einzelbildern bei 24 Bildern/s stimmen Kamera
+und Weg überein. Er zeigt die Form beim Vorbeigehen, die Geschwindigkeit
+kommt aus der Messung ohne Bildaufnahme. Bei der Rückfahrt von 12 bis 46 m
+ab Hausmitte waren die beiden ersten Stufen gemeinsam und anschließend
+nur die zweite sichtbar. In der Stichprobe kein Loch an der Fassade.
+Die freiliegenden Steine sind noch hell, die Fenster unten dunkel.
+Efeu bleibt kantig und der Kiesrand geradlinig. Vergleich und Film liegen
+lokal unter `.cache/bilder/D1721/foersterhaus-vorher-nachher.jpg` und
+`.cache/bilder/D1721/foersterhaus-putzvergleich.mp4`. Die Vorgabe bleibt aus.
 
 ## Spielrunde 6 zu D1720/D1721 am 28.12.2026
 
@@ -260,7 +406,7 @@ Die folgenden Koordinaten sind aus `hauslage` und dem Hausblatt umgerechnet, die
 
 Je Lauf nur einen Zusatz verwenden. Seit Runde 5a für Bilder und Messläufe immer
 `pixel=2` setzen. Flo nennt 24 ms mit und ohne Haus als Referenz und höchstens
-0,5 ms Mehrkosten. Die Kosten lassen sich erst am M1 bestimmen. Die Schalter wirken nur auf das neue Haus.
+0,5 ms Mehrkosten für Runde 5a und 6, 1 ms für Runde 7. Die Kosten lassen sich erst am M1 bestimmen. Die Schalter wirken nur auf das neue Haus.
 
 | Zusatz | Vergleich |
 |---|---|

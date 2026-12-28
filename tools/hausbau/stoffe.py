@@ -15,6 +15,8 @@ HOLZ = ("holz", "frisch", "brett", "hirn", "spaltholz", "laden", "daube")
 MINERAL = {
     # Dateistamm, Kachelbreite, Tönung der Albedo, Stärke der Tangentennormale
     "nagelfluh": ("biberstein", .74, (1, .9, .8), 1.25),
+    "bruchstein": ("fels", 1.4, (.67,.59,.48), 1.0),
+    "fuge": ("fels", .64, (.19,.17,.08), .7),
     "feldstein": ("fels", 3, (.86, .8, .68), 1.12),
 }
 METALL = {
@@ -112,7 +114,7 @@ class Graph:
         self.neu("OutputMaterial", Surface=bsdf.outputs[0])
 
 
-def putz(g: Graph, b: dict) -> None:
+def putz(g: Graph, b: dict, name_stoff: str) -> None:
     """Dieselbe Feld-UV und Höhenwahl wie hausoberflaeche.ts, ohne Ortsraster."""
     r, o, f = g.rechne, b["oberflaechen"], b["fenster"]
     v, w = o["verteilung"], b["breite"]/2
@@ -172,7 +174,11 @@ def putz(g: Graph, b: dict) -> None:
     grenze = g.neu("MapRange",delta,-v["uebergang"],v["uebergang"],0,1)
     grenze.interpolation_type = "SMOOTHSTEP"
     anteil = grenze.outputs[0]
+    if b['spiel'].get('runde')==2:
+        anteil = float(name_stoff in ('unterputz','grobschnitt'))
     ton = g.mische(anteil,*farben)
+    if name_stoff=='bruchkante':
+        ton = g.mische(.66,ton,(.69,.61,.48))
     ton = g.mische(lauf,ton,(.88,)*3,"MULTIPLY")
     ton = g.mische(sockel,ton,(.76,)*3,"MULTIPLY")
     n = g.neu("NormalMap",Strength=1,Color=g.mische(anteil,*normalen))
@@ -210,6 +216,8 @@ def holz(g: Graph, name: str, b: dict) -> None:
     uv = g.neu("CombineXYZ",x,y,0).outputs[0]
     farbe = g.bild("haus6/holz-farbe",uv)
     relief = g.bild("haus6/holz-relief",uv,True)
+    if name=="laden":
+        farbe = g.mische(.48,g.neu("RGBToBW",farbe).outputs[0],farbe)
     if braun:
         farbe = g.mische(o["saettigung"]["braun"],g.neu("RGBToBW",farbe).outputs[0],farbe)
     ton = {"laden":"gruen","frisch":"frisch","daube":"daube"}.get(name,"braun" if braun else "grau")
@@ -232,8 +240,8 @@ def holz(g: Graph, name: str, b: dict) -> None:
 def stoff(g: Graph, name: str, b: dict) -> None:
     if name in HOLZ:
         holz(g, name, b)
-    elif name in ("putz","kalk"):
-        putz(g,b)
+    elif name in ("putz","kalk","unterputz","bruchkante","grobschnitt"):
+        putz(g,b,name)
     elif name in MINERAL:
         mineral(g, name, b)
     elif name in METALL:
@@ -338,7 +346,7 @@ def blattkarte(name: str, bild: str) -> Any:
 
 def erzeuge(blatt: dict, log: Callable[[str], None]) -> dict:
     karten, stoffe = {}, {}
-    for name in (*HOLZ, "putz", "kalk", *MINERAL, *METALL, "glas", "ziegel", "ersatzton", "moos", "efeu", "wiese", "dunkel", "stoff", "borte", "leinen", "horn", "rinde"):
+    for name in (*HOLZ, "putz", "kalk", "unterputz", "bruchkante", "grobschnitt", *MINERAL, *METALL, "glas", "ziegel", "ersatzton", "moos", "efeu", "wiese", "dunkel", "stoff", "borte", "leinen", "horn", "rinde"):
         try:
             g = Graph(name, karten)
             stoff(g, name, blatt)

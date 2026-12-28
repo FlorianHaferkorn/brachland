@@ -31,7 +31,7 @@ Setzungen nach den Zielbildern. `kameras.detail` gilt bei `--zwei-meter` anstell
 D1721 · `spiel.name` ist der eindeutige Dateistamm. `region` und `gebaeude` wählen den
 Grundriss in der Regionsdatei, `ort` den bestehenden Innenraum und die Eingangsseite.
 `fundamentM` reicht unter die Aufstandsfläche, `auslaufM` gibt die Breite der Böschung an.
-`stufenM` nennt jeweils Anfang und Ende der beiden Überblendungen ab Hausmitte in m.
+`stufenM` nennt jeweils Anfang und Ende der beiden Überblendungen in m, nah ab Fassade und fern ab Hausmitte.
 Nur für `?musterhaus=2` gelten die Setzungen unter `spiel.hang`. Je waagerechtem Meter fällt
 das Zielprofil vor den Auflagern um `gefaelle` m. Der zulässige Höhenunterschied zum Bestand
 wächst ab dem Fahrbahnrand um `wegGrenze` m je Meter Abstand. `--spiel` ergänzt `spiel.runde` beim Bau.
@@ -51,3 +51,10 @@ und `rohrM` begrenzen die jeweiligen Einflüsse. `grund` ist das minimale
 Schadensgewicht. `hebung` und `uebergang` beziehen sich auf die normierten Höhen.
 `nord` erhält den Moosfarbanteil auf der Rückseite. `reliefM` gibt die optische Tiefe an.
 Änderungen erfordern einen Neubau der drei Hausstufen, die Karten bleiben gemeinsam.
+
+Runde 7 · `putz.schaeden` nennt pro Stelle die Wand, die Mitte `ortM` (Längsachse, Höhe),
+die volle Breite und Höhe `massM`, die relative Scanvertiefung `staerke` und die Ursache.
+Die Achse beginnt am linken Rand des jeweiligen Mauerkörpers in Außenansicht.
+West und Ost beginnen um die Mauerstärke hinter der Ecke. Schichtdicken,
+Welle, Raster, `bruchrasterM` und `fugeM` sind Meter. Die [Bauprobe](../../tools/hausbau/_INDEX.md)
+weist die tatsächlichen Tiefen und den Schutt aus.
