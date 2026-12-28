@@ -406,6 +406,9 @@ export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>
   const lasten: Record<string,Tragnetz> = { tasche: new Tragnetz(), schale: new Tragnetz() };
   const mitte = new T.Vector3();
   const aktualisiere: (()=>void)[] = [];
+  // Materialpunkte der beiden oberen Laschen auf der Taschenrückseite.
+  // Die Indizes beziehen sich wie die drei Inseln auf die gepackte Jacke.
+  const laschen:T.Vector3[] = [];
   function nimm(n: T.Mesh, art?: string) {
     const {index,attributes} = n.geometry;
     const anzahl = attributes.position.count;
@@ -417,6 +420,7 @@ export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>
     // Zusammenhangskomponenten des Netzes einschließlich Verschlüssen.
     const tasche = (i:number) => kleid && (i>=12764 && i<13401 || i>=17215 && i<17808 || i>=18970);
     const ecken = Array.from({length:anzahl},()=>new T.Vector3());
+    if (kleid) laschen.push(ecken[17745],ecken[17663]);
     const ordnung = new Map<Tragnetz,Map<number,number>>();
     for (let f=0; f<(index?.count ?? anzahl); f+=3) {
       const ids = [f,f+1,f+2].map(j=>index ? index.getX(j) : j);
@@ -439,7 +443,8 @@ export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>
     lasten[art] = new Tragnetz(halter);
     halter.traverseVisible(n=>{ if (n instanceof T.Mesh) nimm(n,art); });
   }
-  const netze = [arm,koerper,...Object.values(lasten)];
+  const wade=new Tragnetz();
+  const netze = [arm,koerper,wade,...Object.values(lasten)];
   const bild = () => {
     figur.parent?.updateWorldMatrix(true,false);
     figur.updateMatrixWorld(true);
@@ -454,9 +459,50 @@ export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>
     }
   };
   bild();
+  // Setzung am gepackten Rig. In Ruhe bis 64 cm über Boden erfassen,
+  // damit auch der obere Rand der Kniekehle in der Prüfung bleibt.
+  const nachWade=new Map<number,number>();
+  for (let i=0;i<koerper.index.length;i+=3) {
+    const ids=koerper.index.slice(i,i+3);
+    if(ids.some(j=>koerper.ecken[j].y<.64)) for(const j of ids) {
+      if(!nachWade.has(j)) nachWade.set(j,wade.ecken.push(koerper.ecken[j])-1);
+      wade.index.push(nachWade.get(j)!);
+    }
+  }
   for (const netz of netze) {
     if (!netz.index.length) throw new Error('Tragteil ohne Dreiecke');
     netz.aufbau();
+  }
+  // In der Trageebene den tatsächlichen Querschnitt aus dem Dreiecksnetz
+  // schneiden. So zählt weder die Schaftmitte noch eine zufällig dicht
+  // am Knie vorbeilaufende Spitze als Kontakt am Riemen.
+  function querschnitt(teil:Tragnetz, y:number) {
+    const punkte:T.Vector3[] = [];
+    const lokal=teil.ecken.map(p=>p.clone().applyMatrix4(teil.rahmen));
+    for(let i=0;i<teil.index.length;i+=3) for(let j=0;j<3;j++) {
+      const a=lokal[teil.index[i+j]], b=lokal[teil.index[i+(j+1)%3]];
+      if (a.y<=y && b.y>y) punkte.push(a.clone().lerp(b,(y-a.y)/(b.y-a.y)));
+    }
+    if(!punkte.length) throw new Error('Kein Netz am Tragepunkt '+y);
+    return punkte;
+  }
+  // Schnitte am Griffansatz und an der unteren Schlaufennaht, in m
+  // ab Griffmitte. Der Spalt gilt getrennt für Stahl und Leder.
+  const riemen:Record<string,T.Vector3[][]> = {
+    klinge:[-.098,-.131].map(y=>querschnitt(lasten.klinge,y)),
+    scheide:lasten.scheide ? [-.088,-.13].map(y=>querschnitt(lasten.scheide,y)) : [],
+    speer:[querschnitt(lasten.speer,-.44)], axt:[querschnitt(lasten.axt,-.36)],
+    brenner:[querschnitt(lasten.brenner,0)],
+  };
+  const rahmen=new T.Matrix4(), ort=new T.Vector3();
+  function spalt(punkte:T.Vector3[], teil?:Tragnetz) {
+    if (teil) rahmen.copy(teil.rahmen).invert();
+    let d=Infinity;
+    for(const p of punkte) {
+      const nah=koerper.baum.closestPointToPoint(teil?ort.copy(p).applyMatrix4(rahmen):p,undefined,0,d);
+      if(nah) d=Math.min(d,nah.distance);
+    }
+    return d;
   }
   return (boden:(x:number,z:number)=>number) => {
     bild();
@@ -465,13 +511,15 @@ export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>
       netz.baum.refit();
       netz.baum.getBoundingBox(netz.geo.boundingBox!);
     }
-    const werte: Record<string,{arm:number; koerper:number; boden:number}> = {};
+    const werte: Record<string,{arm:number; koerper:number; boden:number; wade?:number; spalt:number[]}> = {};
     for (const [art,teil] of Object.entries(lasten)) {
       let tief = Infinity;
       for (const p of teil.ecken)
         tief = Math.min(tief,p.y+mitte.y-boden(p.x+mitte.x,p.z+mitte.z));
-      werte[art] = {arm:luft(arm,teil), koerper:luft(koerper,teil), boden:tief};
+      werte[art] = {arm:luft(arm,teil), koerper:luft(koerper,teil), boden:tief,
+        spalt:art==='tasche' ? laschen.map(p=>spalt([p])) : (riemen[art]??[]).map(l=>spalt(l,teil))};
     }
+    for (const art of ['scheide','klinge']) if (lasten[art]) werte[art].wade=luft(wade,lasten[art]);
     return werte;
   };
 }

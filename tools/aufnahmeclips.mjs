@@ -1,6 +1,6 @@
 /** node tools/aufnahmeclips.mjs — BVH in der T-Ruhe, Y oben, linke Seite +X.
  * liste.json enthält Ziel→Quelle unter karte und nullbasierte Bereiche [von,bis).
- * 100style mit 30 Hz, CMU mit 60 Hz aus 120 Hz. Keine Änderungen am Spiel.
+ * 100style mit 30 Hz, CMU mit 60 Hz (143_03 nativ, sonst aus 120 Hz). Keine Änderungen am Spiel.
  */
 import {tsImport} from 'tsx/esm/api';
 import {NodeIO, PropertyType} from '@gltf-transform/core';
@@ -32,7 +32,7 @@ for(const s of seiten) for(const [k,q] of Object.entries({clavicle:'Collar',uppe
 const namen=Object.keys(standard);
 
 // Nur Hierarchie, Kanalreihenfolge und endliche Zahlen aus BVH lesen.
-function einlesen(datei,karte,raster=30){
+function einlesen(datei,karte,aufnahmeHz){
   const [kopf,daten]=readFileSync(datei,'utf8').split(/\bMOTION\s+/);
   const stapel=[], gelenke=new Map();
   let aktuell,anzahl=0;
@@ -50,7 +50,8 @@ function einlesen(datei,karte,raster=30){
       aktuell.kanal=rest;
     }
   }
-  const [zahl,takt,...zeilen]=daten.trim().split('\n'), hz=Math.round(1/Number(takt.split(':')[1]));
+  const [zahl,takt,...zeilen]=daten.trim().split('\n'), deklaration=Math.round(1/Number(takt.split(':')[1]));
+  const hz=aufnahmeHz??deklaration, raster=aufnahmeHz??30;
   if(zeilen.length!==Number(zahl.split(':')[1])||hz%30) throw Error(datei+' Bildzahl oder Takt');
   const ziel=k=>gelenke.get(karte[k]);
   for(const k of namen) if(!ziel(k)) throw Error('Karte fehlt für '+k);
@@ -66,10 +67,10 @@ function einlesen(datei,karte,raster=30){
         new V(...['X','Y','Z'].map(x=>wert(x+'position'))).multiplyScalar(faktor);
     }
     const p=ziel('pelvis').p;
-    return {p,orte:raster===120?Object.fromEntries(namen.map(k=>[k,ziel(k).p])):undefined,q:Object.fromEntries(namen.map(k=>[k,ziel(k).q])),f:seiten.map(s=>minus(ziel('foot_'+s).p,p)),
+    return {p,orte:karte===cmu?Object.fromEntries(namen.map(k=>[k,ziel(k).p])):undefined,q:Object.fromEntries(namen.map(k=>[k,ziel(k).q])),f:seiten.map(s=>minus(ziel('foot_'+s).p,p)),
       links:minus(ziel('upperarm_l').p,ziel('upperarm_r').p)};
   });
-  return {bilder,hz,faktor};
+  return {bilder,hz,deklaration,faktor};
 }
 
 // Kurs über 1,07 bzw. 1,27 s mitteln. Blickrichtung aus der Schulterlinie prüft auch das Vorzeichen beim Seitschritt.
@@ -327,14 +328,17 @@ const laeufe=[
 ];
 const referenzen=new Map();
 function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false){
-  const {bilder:B,faktor,hz}=einlesen(datei,cmu,120);
+  // 143_03 trägt die falsche Taktangabe. Fallprobe bei 60 Hz
+  // in .cache/referenz/cmu-lauf/QUELLEN.md. Alle Schlüssel behalten.
+  const hz=id==='143_03'?60:120, schritt=hz/60;
+  const {bilder:B,faktor,deklaration}=einlesen(datei,cmu,hz);
   const t=B[0], ende=B[Math.min(bis,B.length-1)];
   const delta=flach(minus(ende.p,B[von].p));
   // Bei einem Sprung auf der Stelle liefert die mittlere Schulterachse den Kurs.
   const linke=stand&&summiere(B.slice(von,bis).map(r=>r.links));
   const kurs=um(stand?Math.PI+Math.atan2(linke.z,linke.x):Math.PI-Math.atan2(delta.x,delta.z));
   const links=flach(t.links).normalize();
-  if(hz!==120||links.x<.95||seiten.some(s=>Math.abs(richtung(t.orte,'upperarm',s).normalize().x)<.85||
+  if(deklaration!==120||links.x<.95||seiten.some(s=>Math.abs(richtung(t.orte,'upperarm',s).normalize().x)<.85||
     richtung(t.orte,'thigh',s).normalize().y>-.95)||t.p.distanceTo(B[1].p)>.01)
     throw Error('T-Haltung prüfen '+id);
   const korrektur={};
@@ -357,10 +361,10 @@ function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false){
   };
   // Bei Übergängen nur die Bahn mitteln, den Rest der Beckenbewegung erhalten.
   const bahn=i=>-mittel(folge(25,j=>ort(i+j-12).z));
-  const start=bahn(von),n=(bis-von)/2;
-  const x=mittel(folge(n,i=>ort(von+2*i).x));
+  const start=bahn(von),n=(bis-von)/schritt;
+  const x=mittel(folge(n,i=>ort(von+schritt*i).x));
   const bild=i=>{
-    const j=von+2*i,r=B[j],p=ort(j);
+    const j=von+schritt*i,r=B[j],p=ort(j);
     const weg=offen?bahn(j)-start:delta.length()*i/n;
     p.x-=x;p.y=r.p.y;p.z+=weg+pos('pelvis').z;
     const w=Object.fromEntries(namen.map(k=>[k,kurs.clone().multiply(r.q[k]).multiply(kalibrierung[k])]));
@@ -373,12 +377,12 @@ function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false){
     const l=Math.max(1,i-2),r=Math.min(B.length-1,i+2);
     const f='foot_'+s,z='ball_'+s;
     const tief=k=>B[i].orte[k].y-(k===f?.06:0);
-    const v=k=>B[r].orte[k].distanceTo(B[l].orte[k])*120/(r-l);
+    const v=k=>B[r].orte[k].distanceTo(B[l].orte[k])*hz/(r-l);
     const h=Math.min(tief(f),tief(z));
     return h<.068&&[f,z].some(k=>tief(k)<h+.025&&v(k)<.78);
   }
   return {bild,n,weg:delta.length(),info:{datei,bereich:[von,bis],skalierung:faktor/.0564444,
-    kontakt120:folge(2*n,i=>seiten.map(s=>kontakt(von+i,s)))}};
+    [hz===120?'kontakt120':'kontakt60']:folge(schritt*n,i=>seiten.map(s=>kontakt(von+i,s)))}};
 }
 
 function laufbilder(job,teile){
@@ -649,15 +653,15 @@ if(process.argv.includes('--sprung')){
 // sich das Gewicht, erst ab 130 löst sich der rechte Ballen.
 if(process.argv.includes('--antritt')){
   const id='143_03',von=122,teil=abschnitt([id,von,240],true);
-  const {bilder:roh}=einlesen(pfad(id),cmu,120);
+  const {bilder:roh}=einlesen(pfad(id),cmu,60);
   const job={ziel:'Kim_Antritt',offen:true};
   const B=laufbilder(job,[teil]), n=B.length;
   const rand=i=>Math.max(0,Math.min(n-1,i));
-  const fenster=folge(17,i=>i-8);
+  const fenster=folge(33,i=>i-16);
   const filter=(i,sigma,f)=>{
     let summe=0,wert=0;
     for(const j of fenster){
-      const g=Math.exp(-.5*(j/sigma)**2);
+      const g=Math.exp(-.5*(j/(2*sigma))**2);
       summe+=g;wert+=g*f(rand(i+j));
     }
     return wert/summe;
@@ -667,21 +671,23 @@ if(process.argv.includes('--antritt')){
     B.forEach((r,i)=>{
       const neu=new Q(0,0,0,0);
       for(const j of fenster){
-        const p=q[rand(i+j)],g=Math.exp(-.5*(j/(/arm|hand/.test(k)?2.95:2))**2)*Math.sign(p.dot(q[i]));
+        const p=q[rand(i+j)],g=Math.exp(-.5*(j/(/arm|hand/.test(k)?5.9:4))**2)*Math.sign(p.dot(q[i]));
         neu.set(neu.x+g*p.x,neu.y+g*p.y,neu.z+g*p.z,neu.w+g*p.w);
       }
       r.w[k]=neu.normalize();
     });
   }
   // ToeBase in Weltkoordinaten, rechts zuerst. Abdruck und
-  // Aufsatz im 120-Hz-Raster, auf die Clipuhr bei 60 Hz abgebildet.
-  const schritte=[[126,162],[162,192],[178,214],[202,236]]
-    .map(paar=>paar.map(i=>(i-von)/2));
+  // Aufsatz im nativen 60-Hz-Raster. Den Beginn des zweiten
+  // Abrollens für die Standbeinreichweite bei gedrehtem Start auf
+  // 154 vorziehen. Der Weg bis 192 bleibt der des linken Ballens.
+  const schritte=[[130,162],[154,192],[178,214],[202,236]]
+    .map(paar=>paar.map(i=>i-von));
   const vor=flach(minus(roh.at(-1).p,roh[von].p)).normalize();
   const winkel=v=>Math.atan2(v.dot(vor),v.y)/grad;
   // Referenzen vor Filter und Übertragung, Grad in der Sagittalebene.
   const referenz=B.map((_,i)=>{
-    const r=roh[von+2*i];
+    const r=roh[von+i];
     return [winkel(minus(r.orte.neck_01,r.p)),winkel(hoch.clone().applyQuaternion(r.q.Head))];
   });
   const rumpf=B.map(r=>r.rumpf);
@@ -700,7 +706,7 @@ if(process.argv.includes('--antritt')){
     // Breiten der Randfilter in 60-Hz-Schlüsseln, Setzungen gegen
     // das Messrauschen nahe der Auflage. Der zweite Fuß rollt aus
     // dem Stand ab und kommt besonders schnell wieder herunter.
-    const [heben,senken]=[[2,2],[6,2],[6,6],[3,3]][nr];
+    const [heben,senken]=[[4,4],[12,4],[12,12],[6,6]][nr];
     const bahn=folge(auf-ab+1,i=>{
       const u=(weg(i+ab)-start)/(ende-start);
       const h=filter(i+ab,2.5,j=>f[j].hoch)-(nr ? ruhe+(boden-ruhe)*u : boden);
@@ -712,8 +718,8 @@ if(process.argv.includes('--antritt')){
     // Am Aufsatz ist die Weltgeschwindigkeit null. Die letzten
     // gefilterten Wegdifferenzen entsprechend auslaufen lassen.
     const schritte=bahn.slice(1).map(([u],i)=>{
-      const loesen=nr%2 ? 1 : sanft((i+.5)/4);
-      const landen=sanft((auf-ab-i-.5)/(nr===1 ? 1.25 : 5));
+      const loesen=nr%2 ? 1 : sanft((i+.5)/8);
+      const landen=sanft((auf-ab-i-.5)/(nr===1 ? 2.5 : 10));
       return (u-bahn[i][0])*(landen*loesen);
     });
     let weganteil=0;
@@ -746,7 +752,7 @@ if(process.argv.includes('--antritt')){
     }
   }
   gelenkeKim(B,job.ziel);
-  schreibe(job.ziel,B,60,true).setExtras({schwung,weg,senke,referenz});
+  schreibe(job.ziel,B,60,true).setExtras({schwung,weg,senke,referenz,aufnahmeHz:60});
   await d.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}));
   await d.transform(meshopt({encoder:MeshoptEncoder,level:'high'}));
   await io.write('public/figuren/held/held-clips-antritt.glb',d);

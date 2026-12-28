@@ -289,7 +289,8 @@ owns: *.ts, *.tsx
 | `spieler/kimodorolle.ts` | D1338/1339 · Ausweichrolle aus CMU 127_24. Auflage bei der Umrechnung am Hautnetz, im Spiel Hang, Stützfuß, Aufstehen und Rückenwaffen. |
 | `spieler/kimodostand.ts` | D1338/1339 · Freier Stand und versetzte Bereitschaft mit Waffe aus Auf_Stand, Standbeinwechsel und Atem nach Belastung. |
 | `spieler/kimodosprung.ts` | D1338/1339 · CMU 16_02, 16_07 und 49_05 nach Anlauftempo und Fußphase, Wurf des Schwerpunkts aus Segmentmassen, Vorfuß, Streckung im Fall. |
-| `spieler/kimodowaffe.ts` | D1338/1339 · Gurtlagen mit eigener Bindung der Tasche am Brustgurt der feinen Waldläuferin, Nachschwung der Klinge und Waffenführung nach Masse, Abfangen der schweren Klinge, Trägheit und Begrenzung der Gelenkwege nach Griff und Sohlenkontakt. |
+| `spieler/kimodoscheide.ts` | D1338 · Hohle Lederscheide mit Naht und Gürtelschlaufen für die vier Lenker-Stufen. |
+| `spieler/kimodowaffe.ts` | D1338/1339 · Tasche an der Jacke hinten rechts, Klingenhalter hinten links an der verformten Jackenkante, Nachschwung der Klinge und Waffenführung nach Masse, Abfangen der schweren Klinge, Trägheit und Begrenzung der Gelenkwege nach Griff und Sohlenkontakt. |
 | `spieler/leerehaende.ts` | D1335 · Lockere Hände ohne Waffe und gespiegelter Sprintarm bei `?lebendig=1`. D1338 · Fingerhaltung für Stand und Lauf bei `?kimodo=1`. |
 | `figur/nachschwung.ts` | D1335 · Feder für alles mit Masse: Speer und Axt am Rücken, Klinge am Gürtel, freie Hände; dazu ungleiche Schritte bei `?lebendig=1`. D1338 verwendet die Lasten parallel zu Rücken und Hüfte sowie die Handfeder bei `?kimodo=1`. |
 | `spieler/kimodosprint.ts` | D1338 · Sprintpose aus beiden Doppelschritten von Auf_Lauf mit zeitversetzten Wirbeln, Armschwung und Schwungbein. D1339 · Stütze und Flug in `figur/kimodo.ts`. |

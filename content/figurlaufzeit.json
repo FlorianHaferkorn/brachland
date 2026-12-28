@@ -17,19 +17,27 @@
     "luft": 0.1
   },
   "kimodo": {
+    "scheide": {
+      "leder": 0.0035, "spiel": 0.0015, "riemen": 0.013, "stich": 0.010,
+      "warum": "D1338, Runde 17. Setzungen in m für die Lenker-Klinge aus tools/waffenentwurf.py, Stufe 3 nach tools/waffenspiel.py. Lederstärke nach Vorgabe, Spiel je Seite für den geraden Auszug, Breite der zwei Gürtelschlaufen und Schritt der Naht."
+    },
     "tragen": {
-      "tasche": { "mitte": [0, 1.24, -0.165], "drehGrad": -38 },
-      "klinge": { "mitte": [-0.19, 0.91, 0.22], "dir": [-0.18, -1, 0.12], "auf": 0.09, "drehGrad": 89, "spielGrad": 3,
-        "drehfeder": 15.5, "hubfeder": 919, "knoechelAb": 0.6, "knoechelVoll": 0.4, "knoechelHinten": 0.10, "auslenkungGrad": 19 },
-      "speer": { "mitte": [0, 1.30, 0.32], "dir": [-0.6, 0.8, 0] },
+      "tasche": { "mitte": [0.09, 0.992, 0.206], "drehGrad": 165.5, "neigung": 27, "jacke": 7617, "woelbung": { "breite": 0.035, "tiefe": 0.003 } },
+      "klinge": { "mitte": [-0.067, 0.964, 0.198], "dir": [-0.45, -1, 0.15], "auf": 0.09, "drehGrad": 53, "spielGrad": 3,
+        "drehfeder": 15.5, "hubfeder": 919, "knoechelAb": 0.6, "knoechelVoll": 0.4, "knoechelHinten": 0.10, "auslenkungGrad": 21,
+        "hubMax": 0.0015, "knauf": 0.132, "radius": 0.016, "spiel": 0.008, "kippen": 0.09, "zug": 0.015,
+        "zugAb": 0.815, "zugVoll": 0.59, "freiAb": 0.018, "freiVoll": 0.047,
+        "stau": { "bein": [0.75, 0.83], "knauf": [0.009, 0.017], "hub": 0.009, "kippen": 0.09 },
+        "saum": { "knauf": [0.04, 0.07], "hub": 0.004, "druck": 0.4 } },
+      "speer": { "mitte": [0.018, 1.30, 0.32], "dir": [-0.6, 0.8, 0] },
       "axt": { "mitte": [-0.06, 1.28, 0.277], "dir": [0.73, 1, 0] },
       "brenner": { "griff": [-0.09, 1.07, 0.273], "rohr": [1.9, -1, 0.3], "drehGrad": -53, "bogen": 0.25 },
-      "warum": "D1338, Runde 15. Setzungen am gepackten Waldläufernetz. Tragepunkte in m im Raum der stehenden Figur, +X rechts, +Z hinten. Tasche mittig am Brustgurt, Drehung um +Y gegenüber der Bindepose. Am Hüftgurt erreicht das Knie im Laufsprung die Unterkante. Waffenrichtung zur Spitze. Auflage am Blatt 9 cm ab Griff, Drehung um +Y, Spiel und Auslenkung in Grad. Die rote Kunststoffschale ist fest am Griff. Die Federwerte in Nm/rad und N/m bilden bei der Referenzklinge (1,1 kg und 0,109 kg m² um den Griff laut waffenkoerper) die bisherigen 1,9 und 4,6 Hz ab. Hinten hochgezogenes Bein drückt die Klinge über den Riemen nach außen, Abstand Knöchel unter und hinter dem Becken in m als Näherung am Laufsprung. Die Rückenwaffen liegen in zwei Ebenen mit Luft für beide Schäfte. Der Brenner hängt quer hinten links, Drehung um das Rohr in Grad gegen die Griffachse nach links unten, Bogen beim Ziehen in m."
+      "warum": "D1338, Runde 17. Setzungen am gepackten Waldläufernetz. Tragepunkte in m im Raum der stehenden Figur, +X rechts, +Z hinten. Tasche hinten rechts mit den Gewichten der Jackenecke am Bund, Drehung um +Y und Neigung um lokales +X in Grad gegenüber der Bindepose. Auswölbung des Taschenleders über der Bundmitte gegen Durchdringung, Halbbreite und Tiefe in m. Klinge hinten links, Knaufhöhe und Radius in m vom gepackten Griff abgenommen. Zwei Lederschlaufen begrenzen den Hub längs des Gurts und geben unter Druck nach, Spiel und Zug in m, Kippen in rad. Zug bei angezogenem Bein nach Knöcheltiefe unter Becken, Entlastung bei freiem Knauf nach Abstand zur Jacke, jeweils in m. Stau bei gestrecktem Bein und dichtem Knauf sowie Spannung am Saum bei weit freiem Griff aus den Abständen der Aufnahme am Spielrig. Bein und Knauf sind Intervalle in m, Hub in m und Kippen in rad, Druck als Anteil der seitlichen Auslenkung. Speer 18 mm weiter rechts am Rücken gegen den Kontakt mit dem angezogenen rechten Knie. Waffenrichtung zur Spitze. Auflage am Blatt 9 cm ab Griff, Drehung um +Y, Spiel und Auslenkung in Grad. Die rote Kunststoffschale ist fest am Griff. Die Federwerte in Nm/rad und N/m bilden bei der Referenzklinge (1,1 kg und 0,109 kg m² um den Griff laut waffenkoerper) die bisherigen 1,9 und 4,6 Hz ab. Hinten hochgezogenes Bein drückt die Klinge über den Riemen nach außen, Abstand Knöchel unter und hinter dem Becken in m als Näherung am Laufsprung. Die Rückenwaffen liegen in zwei Ebenen mit Luft für beide Schäfte. Der Brenner hängt quer hinten links, Drehung um das Rohr in Grad gegen die Griffachse nach links unten, Bogen beim Ziehen in m."
     },
     "aermel": {
       "lauf": [1.17,1.397], "sprint": [1.4,1.43], "wende": [1.28,1.35], "wechsel": [1.36,1.387], "halt": [1.32,1.387],
       "hand": 0.337, "einzug": 0.15, "drallGrad": 48, "laufAnteil": 0.56, "sprintDrallGrad": [6,23],
-      "rueckGrad": 39, "anschlussGrad": 10, "kinnGrad": 2, "abGrad": 20, "wendeGrad": 14,
+      "rueckGrad": 39, "anschlussGrad": 9, "kinnGrad": 2, "abGrad": 20, "wendeGrad": 14,
       "warum": "D1338, Runde 13. Setzungen für die weite Jacke am weiblichen Spielrig. Ellbogenabstand ab Schultermitte in halben Schulterbreiten vorn und hinten. Orientierung am Rückschwung von CMU 104_54 (1,30 bis 1,33 laut ellbogen.py). Handziel und Einzug vor der Brust in m. Drall um die Oberarmachse in Grad nur anteilig übernehmen, damit die Übergänge zu den Sprungaufnahmen innerhalb der alten Drallgrenze bleiben. Im Sprint bei stark gebeugtem Ellbogen die Auswärtsdrehung in Grad vom Vorder- zum Rückschwung steigern. Rückschwung und Abspreizung am Anschluss des Antritts, Absenkung vor dem Kinn und Grenzen der Abspreizung in Grad. Die Wende lässt Raum für die seitliche Neigung."
     },
     "gelenke": {
@@ -52,11 +60,11 @@
     },
     "antritt": {
       "aufschub": 0.022, "hubBeschleunigung": 110, "hubTempo": 1.26,
-      "anschluss": { "ab": 1.6, "weg": 0.7, "lauf": 0.69309, "sprint": 0.71545, "grob": 0.72094, "vorlaufSprint": 0.188, "vorlaufGrob": 0.5 },
-      "ausklangAbsprung": 0.05, "drehreserve": 0.033, "sprintreserve": 0.01, "ersteStuetzeBis": 1.42,
-      "weganteil": 0.7, "vorgriff": 0.04, "rateMin": 0.75, "rateMax": 1.2, "abbruch": 0.4,
+      "anschluss": { "nachlauf": 7, "vorlaufLauf": -4.2, "vorlaufSprint": 5, "vorlaufGrob": 0.5 },
+      "ausklangAbsprung": 0.05, "drehreserve": 0.036, "sprintreserve": 0.01, "ersteStuetzeBis": 1.42,
+      "druck": [1.2,0.9], "frei": 0.1, "vorlauf": 6, "versatz": 2, "stand": 5, "beschleunigung": 3, "weganteil": 1, "vorgriff": -0.048, "rateMin": 0.75, "rateMax": 1.2, "abbruch": 0.4,
       "rueckzugAb": 7, "rueckzug": 2.7, "rueckzugZeit": 0.04, "kniereserve": 0.04, "drehBeschleunigung": 110,
-      "warum": "D1338/1339. CMU 143_03 ab Bild 122, Weg und Ballenbahnen bei 60 Hz. Abspielgrenzen nach Vorgabe Flo, 28.12.2026. Setzungen am gepackten Rig. Beim Übergang in CMU 16_07 den Antritt an Becken und Oberkörper in 0,05 s ausklingen lassen, damit der erste Armschwung erhalten bleibt. 70 % Aufnahmeweg bei 3,6 m/s², 4 cm Vorgriff beim ersten Aufsatz. Für dieselbe Fußphase wie bisher über die letzten 0,7 m ab 1,6 m auf den Weganteil der Zielschleife übergehen. Grob gilt bei 30 Hz, Vorlauf in Clipschlüsseln bei 60 Hz. Bei der Drehung bis zu 3,3 cm Streckreserve für das Standbein, beim ersten Sprintaufsatz bis 1,42 s den Vorgriff um 1 cm kürzen. Nachsetzen bei Abbruch bis 0,4 s. Rückzug des Schwungfußes vor dem Sprintaufsatz ab 7 m/s mit Faktor und Abklingzeit in s, Streckreserve des Beins in m und Winkelbeschleunigung des Stiefels in rad/s². Wie bisher im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² für den aktiv bewegten Fuß. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen."
+      "warum": "D1338/1339. CMU 143_03 ab Bild 122, Weg und Ballenbahnen bei 60 Hz. Abspielgrenzen nach Vorgabe Flo, 28.12.2026. Setzungen am gepackten Rig. Beim Übergang in CMU 16_07 den Antritt an Becken und Oberkörper in 0,05 s ausklingen lassen, damit der erste Armschwung erhalten bleibt. Runde 17. Die Ärmelkorrektur über 50 Schlüssel einblenden, damit der obere Arm beim Wechsel von 143_03 zu 16_07 unter 8 Grad Drall je Bild bleibt. Am Anschluss an die Laufschleife maximal 9 Grad Abspreizung. Laut Fallprobe in .cache/referenz/cmu-lauf/QUELLEN.md nativ 60 Hz trotz 120 Hz im BVH. Rund 3 m/s² in der Vorlage, 3,6 m/s² im Spiel, damit anfangs etwa 1,1-fach. Voller Aufnahmeweg, 4,8 cm weniger Vorgriff am ersten Ballen wegen der Reichweite. Vorlauf ab Bild 122, Versatz des dritten Schwungs, Stand und Anschluss ab drittem Aufsatz in Schlüsseln bei 60 Hz, grob bei 30 Hz Spieltakt. Druck links/rechts als Faktoren des Stützversatzes der Zielschleife, frei in s für den Übergang des Schwungbeins. Bei der Drehung bis zu 3,6 cm Streckreserve für das Standbein, beim ersten Sprintaufsatz bis 1,42 s den Vorgriff um 1 cm kürzen. Nachsetzen bei Abbruch bis 0,4 s. Rückzug des Schwungfußes vor dem Sprintaufsatz ab 7 m/s mit Faktor und Abklingzeit in s, Streckreserve des Beins in m und Winkelbeschleunigung des Stiefels in rad/s². Wie bisher im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² für den aktiv bewegten Fuß. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen."
     },
     "rolle": {
       "einstieg": 0.31666666666666665,

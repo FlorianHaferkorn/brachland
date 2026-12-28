@@ -19,44 +19,42 @@ const p = new T.Vector3(), ziel = new T.Vector3(), hinten = new T.Vector3();
 const q = new T.Quaternion(), kurs = new T.Quaternion(), rahmen = new T.Quaternion();
 
 /** Die drei Inseln der Gürteltasche (Stoff, Leder, Beschlag) sind im
- * gepackten Waldläufer zusammen mit der Jacke abgelegt. Nur ihre
- * Knochenzuordnung in der Instanz wechseln. Alle Punkte, Dreiecke,
- * Gewichte und die Bindung der Kleidung bleiben erhalten. */
+ * gepackten Waldläufer zusammen mit der Jacke abgelegt. Wie beim Bau
+ * eine gemeinsame Bindung für die ganze Tasche, hier am hinteren Bund. */
 export function tascheAmGurt(figur: T.Object3D) {
   const netz = figur.getObjectByName('Female_Ranger_Feet');
   if (!(netz instanceof T.SkinnedMesh) || netz.geometry.attributes.position.count !== 19127) return;
-  const original = netz.geometry, skelett = netz.skeleton;
-  const brust = skelett.bones.findIndex(b => b.name === 'spine_02');
-  if (brust < 0) return;
-  const instanz = original.clone(), index = instanz.attributes.skinIndex;
-  const nr = skelett.bones.length;
+  const original = netz.geometry, instanz = original.clone();
+  const { position, normal, skinIndex, skinWeight } = instanz.attributes;
   const kasten = new T.Box3(), punkt = new T.Vector3();
-  for (const [von, bis] of [[12764,13401], [17215,17808], [18970,19127]]) {
-    for (let i = von; i < bis; i++) {
-      kasten.expandByPoint(punkt.fromBufferAttribute(instanz.attributes.position, i).applyMatrix4(netz.bindMatrix));
-      index.setXYZW(i, nr, nr, nr, nr);
-    }
-  }
+  const inseln = [[12764,13401], [17215,17808], [18970,19127]];
+  for (const [von,bis] of inseln) for (let i=von;i<bis;i++)
+    kasten.expandByPoint(punkt.fromBufferAttribute(position,i).applyMatrix4(netz.bindMatrix));
   const lage = FIGUR.kimodo.tragen.tasche;
-  const halter = new T.Bone();
-  halter.name = 'Kim_Taschengurt';
-  const invers = skelett.boneInverses[brust];
-  // Mitte der drei Inseln in der Bindepose in m. Die starre
-  // Verschiebung in den lokalen Raum des Brustgurts übertragen.
+  const mitte=kasten.getCenter(new T.Vector3());
+  // Die gepackte Tasche wurde in gaengerkleid.mjs um 0,62 rad
+  // ausgerichtet. Ihr weicher Rücken liegt am gewölbten Bund an.
+  const querfaden=new T.Vector3(Math.cos(.62),0,-Math.sin(.62));
+  const auswaerts=new T.Vector3(0,0,1).applyAxisAngle(hoch,lage.drehGrad*GRAD+.62-Math.PI);
   const versatz = new T.Matrix4().makeTranslation(...lage.mitte)
-    .multiply(new T.Matrix4().makeRotationY(lage.drehGrad * GRAD))
-    .multiply(new T.Matrix4().makeTranslation(kasten.getCenter(punkt).negate()));
-  versatz.premultiply(invers).multiply(invers.clone().invert())
-    .decompose(halter.position, halter.quaternion, halter.scale);
-  skelett.bones[brust].add(halter);
-  const gurt = new T.Skeleton([...skelett.bones, halter], [...skelett.boneInverses, invers.clone()]);
+    .multiply(new T.Matrix4().makeRotationY(lage.drehGrad*GRAD))
+    .multiply(new T.Matrix4().makeRotationX(lage.neigung*GRAD))
+    .multiply(new T.Matrix4().makeTranslation(punkt.copy(mitte).negate()))
+    .premultiply(netz.bindMatrix.clone().invert()).multiply(netz.bindMatrix);
+  for (const [von,bis] of inseln) for (let i=von;i<bis;i++) {
+    punkt.fromBufferAttribute(position,i);
+    const x=punkt.dot(querfaden)-mitte.dot(querfaden);
+    const druck=1-T.MathUtils.smoothstep(Math.abs(x),0,lage.woelbung.breite);
+    punkt.applyMatrix4(versatz).addScaledVector(auswaerts,lage.woelbung.tiefe*druck);
+    position.setXYZ(i,punkt.x,punkt.y,punkt.z);
+    punkt.fromBufferAttribute(normal,i).transformDirection(versatz);
+    normal.setXYZ(i,punkt.x,punkt.y,punkt.z);
+    skinIndex.copyAt(i,skinIndex,lage.jacke);
+    skinWeight.copyAt(i,skinWeight,lage.jacke);
+  }
   netz.geometry = instanz;
-  netz.skeleton = gurt;
   return () => {
     netz.geometry = original;
-    netz.skeleton = skelett;
-    halter.removeFromParent();
-    gurt.dispose();
     instanz.dispose();
   };
 }
@@ -83,13 +81,32 @@ export function klingeAmGurt(klinge:T.Object3D, figur:T.Object3D) {
   const becken = figur.getObjectByName('pelvis')!, fuss = figur.getObjectByName('foot_l')!;
   einhaengen(klinge,figur,becken,lage,lage.auf,lage.drehGrad);
   const feder = new Traglast(klinge,figur,lage.auf,{
-    ...FIGUR.nachschwung.guertel, tiefGrad:lage.spielGrad,
+    ...FIGUR.nachschwung.guertel, tiefGrad:lage.spielGrad, hubMax:lage.hubMax,
     hz:Math.sqrt(lage.drehfeder/koerper.traegheit)/(2*Math.PI),
     hubHz:Math.sqrt(lage.hubfeder/koerper.masse)/(2*Math.PI),
   },'guertel');
   const ruhe = klinge.quaternion.clone();
   const anker = new T.Vector3(0,-lage.auf,0).multiply(klinge.scale);
   const auflage = anker.clone().applyQuaternion(ruhe).add(klinge.position);
+  const jacke=figur.getObjectByName('Female_Ranger_Feet');
+  const netz=jacke instanceof T.SkinnedMesh && jacke.geometry.attributes.position.count===19127 ? jacke : undefined;
+  const sitz=new T.Vector3(), versatz=new T.Vector3();
+  const griff=new T.Vector3(), druckpunkt=new T.Vector3();
+  const querachse=new T.Vector3(1,0,0), ausweich=new T.Quaternion();
+  const gewichte=netz?.geometry.attributes.skinIndex;
+  // Die Mitte der Jackenkante 2365–2294 trägt die Schlaufen. Nur die
+  // daran und am Knauf beteiligten Knochen vor der Netzabfrage stellen.
+  const knochen=new Set<T.Bone>();
+  if(netz && gewichte) for(const i of [2365,2294,2240]) for(let j=0;j<4;j++)
+    knochen.add(netz.skeleton.bones[gewichte.getComponent(i,j)]);
+  function gurt() {
+    if (!netz) return auflage;
+    for (const b of knochen) b.updateWorldMatrix(true,false);
+    netz.updateWorldMatrix(true,false);
+    netz.updateMatrixWorld(true);
+    return becken.worldToLocal(netz.getVertexPosition(2365,sitz).lerp(netz.getVertexPosition(2294,ziel),.5).applyMatrix4(netz.matrixWorld));
+  }
+  versatz.subVectors(auflage,gurt());
   const achse = new T.Vector3(0,0,-1).applyQuaternion(becken.getWorldQuaternion(new T.Quaternion()).invert()
     .multiply(figur.getWorldQuaternion(new T.Quaternion())));
   const nachVorn = new T.Vector3(), lageBecken = new T.Quaternion();
@@ -104,8 +121,30 @@ export function klingeAmGurt(klinge:T.Object3D, figur:T.Object3D) {
       const druck = (1-T.MathUtils.smoothstep(abstand.y,lage.knoechelVoll,lage.knoechelAb))
         * T.MathUtils.smoothstep(abstand.dot(nachVorn),0,lage.knoechelHinten);
       klinge.quaternion.copy(ruhe).premultiply(q.setFromAxisAngle(achse,lage.auslenkungGrad*GRAD*druck));
-      klinge.position.copy(anker).applyQuaternion(klinge.quaternion).negate().add(auflage);
+      klinge.position.copy(anker).applyQuaternion(klinge.quaternion).negate().add(gurt()).add(versatz);
       feder.schritt(dt,anteil);
+      if(netz) {
+        // Der Knauf drückt bei der Wende gegen die Jacke. Zuerst geben
+        // die Schlaufen nach, der restliche Weg kippt um die Auflage.
+        griff.set(0,lage.knauf,0).multiply(klinge.scale).applyQuaternion(klinge.quaternion).add(klinge.position);
+        becken.worldToLocal(netz.getVertexPosition(2240,druckpunkt).applyMatrix4(netz.matrixWorld));
+        figur.getWorldQuaternion(ausweich);
+        lageBecken.invert().multiply(ausweich);
+        hinten.set(0,0,1).applyQuaternion(lageBecken);
+        const luft=griff.sub(druckpunkt).dot(hinten);
+        const eng=Math.max(0,lage.radius-luft);
+        // Das gestreckte Bein spannt den Gürtel am Rücken. Im anderen
+        // Extrem drückt der aufgeworfene Saum gegen die Scheidenkante.
+        const stau=T.MathUtils.smoothstep(abstand.y,...lage.stau.bein)*(1-T.MathUtils.smoothstep(luft,...lage.stau.knauf));
+        const hub=Math.min(lage.spiel,.5*eng);
+        const zug=lage.stau.hub*stau+lage.zug*(1-T.MathUtils.smoothstep(abstand.y,lage.zugVoll,lage.zugAb))
+          *(1-T.MathUtils.smoothstep(luft,lage.freiAb,lage.freiVoll))
+          +lage.saum.hub*T.MathUtils.smoothstep(luft,...lage.saum.knauf)*(1-T.MathUtils.smoothstep(druck,0,lage.saum.druck));
+        const ort=p.copy(anker).applyQuaternion(klinge.quaternion).add(klinge.position);
+        querachse.set(1,0,0).applyQuaternion(lageBecken);
+        klinge.quaternion.premultiply(ausweich.setFromAxisAngle(querachse,Math.min(lage.kippen,(eng-hub)/(lage.auf+lage.knauf))+lage.stau.kippen*stau));
+        klinge.position.copy(anker).applyQuaternion(klinge.quaternion).negate().add(ort).addScaledVector(hinten,hub+zug);
+      }
     },
   };
 }

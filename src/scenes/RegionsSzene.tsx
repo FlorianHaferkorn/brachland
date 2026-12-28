@@ -213,6 +213,7 @@ import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
 import { Kimodoschritt } from '../figur/kimodo.js';
 import { kimodorolle, rollwechsel, rollhang, rollauslauf, rollantritt, rollwaffen } from '../spieler/kimodorolle.js';
 import { Kimodosprung } from '../spieler/kimodosprung.js';
+import { baueScheide } from '../spieler/kimodoscheide.js';
 import { Kimodowaffe, Kimodowechsel, kimodoDauer, klingeAmGurt, rueckengurt, tascheAmGurt } from '../spieler/kimodowaffe.js';
 import { Kimodostand } from '../spieler/kimodostand.js';
 import { kimodoLose } from '../spieler/kimodokraft.js';
@@ -6053,7 +6054,6 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     }
     const ruecken = trageAmKoerper(scene, w, held);
     const speertragepose = held && ruecken.speer ? bindeSpeertragepose(ruecken.speer, scene) : undefined;
-    const halter = merkeHalter([w.klinge, w.axt, w.speer, ...Object.values(ruecken)]);
     // D1335: Speer, Axt und Klinge schwingen am Körper nach, die freien Hände im Gelenk.
     const nw = FIGUR.nachschwung, last = (o: THREE.Object3D | undefined, auf: number, ort: 'ruecken' | 'guertel') =>
       o ? [new Traglast(o, scene, auf, nw[ort], KIMODO ? ort : undefined)] : [];
@@ -6064,6 +6064,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     const haende = held && (LEBENDIG || KIMODO) ? ['hand_l', 'hand_r'].flatMap(n => { const h = scene.getObjectByName(n); return h ? [new Handschwung(h, nw.hand)] : []; }) : [];
     const rollenlast = KIMODO && held ? rollwaffen(ruecken) : undefined;
     const gurt = KIMODO && held ? rueckengurt(scene,ruecken) : undefined;
+    const halter = merkeHalter([w.klinge, w.axt, w.speer, ...Object.values(ruecken)]);
     return { ...w, ruecken, gurt, rollenlast, speertragepose, halter, lasten, haende };
   }, [scene, held]);
   // D173: die Modelle aus `waffen.glb` ersetzen die Kästen, sobald die Datei geladen ist. Ohne Datei bleiben die
@@ -6174,6 +6175,23 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     for (const r of Object.values(waffen.ruecken)) r?.removeFromParent();
     };
   }, [waffen, scene]);
+  // Der Modellwechsel leert die Gruppe der Körperkopie. Die Scheide
+  // hängt daneben und behält auch bei gezogener Klinge denselben Sitz.
+  const scheide = useRef<ReturnType<typeof baueScheide> | null>(null);
+  const klingenstufe = waffenStufen?.klinge ?? 0;
+  useEffect(() => {
+    const halter = waffen.ruecken.klinge;
+    if (!KIMODO || !held || !halter?.parent) return;
+    const leder = baueScheide(klingenstufe);
+    halter.parent.add(leder);
+    scheide.current = leder;
+    return () => {
+      scheide.current = null;
+      leder.removeFromParent();
+      leder.geometry.dispose();
+      leder.material.dispose();
+    };
+  }, [waffen, held, klingenstufe]);
   /**
    * G-137: Idle hier starten, nicht im `useMemo`. `main.tsx` rendert in `<StrictMode>`, und im
    * Dev-Server hängt React jede Komponente einmal ab und wieder an: Die Aufräumfunktion stoppt alle
@@ -6800,6 +6818,13 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D1338: im freien Lauf mit dem Tempo ein- und ausblenden, im Stand fest am Gurt.
     for (const l of waffen.lasten) l.schritt(Math.min(dt, 0.1) * ZEITLUPE,
       KIMODO ? (probe ? Math.min(1, tempo / GEHEN) : 0) : art === 'rolle' ? 0 : 1);
+    if (KIMODO && scheide.current && waffen.ruecken.klinge) {
+      const leder = scheide.current, halter = waffen.ruecken.klinge;
+      leder.visible = !reittier && !waffenStufen?.fehlt?.includes('klinge');
+      leder.position.copy(halter.position);
+      leder.quaternion.copy(halter.quaternion);
+      leder.scale.copy(halter.scale);
+    }
   });
 
   return (

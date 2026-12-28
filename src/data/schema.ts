@@ -1612,15 +1612,27 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    scheide: z.object({
+      leder: z.number().min(.003).max(.004), spiel: z.number().min(.001).max(.002),
+      riemen: z.number().min(.01).max(.014), stich: z.number().min(.009).max(.013), warum: z.string().min(1),
+    }).strict(),
     tragen: z.object({
-      tasche: z.object({ mitte: Tragevektor, drehGrad: z.number().min(-180).max(180) }).strict(),
+      tasche: z.object({ mitte: Tragevektor, drehGrad: z.number().min(-180).max(180),
+        neigung: grad(45), jacke: z.number().int().nonnegative(),
+        woelbung:z.object({ breite:z.number().positive(), tiefe:z.number().positive() }).strict() }).strict(),
       klinge: z.object({
         mitte: z.tuple([z.number().negative(), z.number().positive(), z.number().positive()]),
         dir: z.tuple([z.number(), z.number().negative(), z.number().positive()]),
         auf: z.number().positive().max(.3), drehGrad: grad(180), spielGrad: grad(9),
         drehfeder: z.number().positive(), hubfeder: z.number().positive(),
         knoechelAb: z.number().positive().max(.8), knoechelVoll: z.number().positive(), knoechelHinten: z.number().positive().max(.3), auslenkungGrad: grad(25),
-      }).strict().refine(k=>k.knoechelVoll<k.knoechelAb),
+        hubMax: z.number().positive(), knauf: z.number().positive(), radius: z.number().positive(),
+        spiel: z.number().positive(), kippen: z.number().positive(), zug: z.number().positive(),
+        stau: z.object({ bein: z.tuple([z.number(),z.number()]), knauf: z.tuple([z.number(),z.number()]),
+          hub: z.number().positive(), kippen: z.number().positive() }).strict(),
+        saum: z.object({ knauf: z.tuple([z.number(),z.number()]), hub: z.number().positive(), druck: z.number().positive().max(1) }).strict(),
+        zugAb: z.number().positive(), zugVoll: z.number().positive(), freiAb: z.number().positive(), freiVoll: z.number().positive(),
+      }).strict().refine(k=>k.knoechelVoll<k.knoechelAb && k.zugVoll<k.zugAb && k.freiAb<k.freiVoll),
       axt: Rueckenlage, speer: Rueckenlage,
       brenner: z.object({
         griff: Tragevektor, rohr: Tragevektor.refine(v=>v[0]>0 && v[1]<0),
@@ -1653,13 +1665,14 @@ export const Figurlaufzeit = z.object({
     antritt: z.object({
       aufschub: sek(.03), hubBeschleunigung: z.number().positive().max(150),
       anschluss: z.object({
-        ab: z.number().positive(), weg: z.number().positive(),
-        lauf: z.number().positive().max(1), sprint: z.number().positive().max(1), grob: z.number().positive().max(1),
-        vorlaufSprint: z.number().min(0).max(1), vorlaufGrob: z.number().min(0).max(1),
+        nachlauf: z.number().int().min(0).max(21),
+        vorlaufLauf: z.number().min(-10).max(10), vorlaufSprint: z.number().min(0).max(10), vorlaufGrob: z.number().min(0).max(1),
       }).strict(),
       ausklangAbsprung: z.number().positive().max(.1),
       drehreserve: z.number().min(0).max(.05), sprintreserve: z.number().min(0).max(.05), ersteStuetzeBis: sek(2),
-      weganteil: z.number().positive().max(1), vorgriff: z.number().nonnegative().max(.1),
+      druck: z.tuple([z.number().positive().max(1.25), z.number().positive().max(1.25)]),
+      frei: sek(.2), versatz: z.number().min(0).max(4),
+      vorlauf: z.number().min(0).max(10), stand: z.number().min(0).max(12), beschleunigung: z.number().positive(), weganteil: z.literal(1), vorgriff: z.number().min(-.1).max(.1),
       rateMin: z.number().min(.75).max(1), rateMax: z.number().min(1).max(1.2),
       rueckzugAb: z.number().positive(), rueckzug: z.number().positive(), rueckzugZeit: z.number().positive().max(.1),
       kniereserve: z.number().positive().max(.1), drehBeschleunigung: z.number().positive(),

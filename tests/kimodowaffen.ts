@@ -12,6 +12,7 @@ import { feinePfad } from '../src/kampf/waffenfein.js';
 import { geraetAmGurt, baueAbflammgeraet } from '../src/kampf/abflammgeraet.js';
 import { GEHEN } from '../src/spieler/tempo.js';
 import { klingeAmGurt, rueckengurt } from '../src/spieler/kimodowaffe.js';
+import { baueScheide } from '../src/spieler/kimodoscheide.js';
 import { Traglast } from '../src/figur/nachschwung.js';
 
 /** Wie trageAmKoerper in RegionsSzene in Ruhelage aufrufen, vor dem ersten Clip. */
@@ -116,11 +117,23 @@ export async function ladeTragteile(figur:Object3D, alt:boolean) {
   geraetAmGurt(netz,alt ? undefined : FIGUR.kimodo.tragen.brenner).decompose(brenner.position,brenner.quaternion,brenner.scale);
   becken.add(brenner);
   teile.brenner = brenner;
+  if (!alt) {
+    teile.scheide=baueScheide();
+    becken.add(teile.scheide);
+  }
+  function folgeKlinge() {
+    if (!teile.scheide) return;
+    teile.scheide.position.copy(teile.klinge.position);
+    teile.scheide.quaternion.copy(teile.klinge.quaternion);
+    teile.scheide.scale.copy(teile.klinge.scale);
+  }
+  folgeKlinge();
   return { teile, schritt(dt:number,tempo:number,anfang:boolean) {
     for (const last of lasten) {
       if(anfang) last.schritt(0,0);
       last.schritt(dt,Math.min(1,tempo/GEHEN));
     }
+    folgeKlinge();
     figur.updateWorldMatrix(true,true);
   }};
 }

@@ -644,7 +644,11 @@ function richteAntritt(b: Bein, i: number, kim: Kimodo, g: number, dt: number, k
   if (kim.abbruch) {
     if (kim.abbruch<=dt) {
       f.ab.copy(f.punkt); f.ablage.copy(b.pq); f.abhub=f.hub; f.hubImpuls=f.hub-f.hubVor;
-      if (kontakt) f.drehImpuls.identity();
+      if (kontakt || plan.u===0) f.drehImpuls.identity();
+    }
+    // Bei Abbruch in der Flugphase erst die Landung abwarten.
+    if (kontakt && (kim.abbruch<=dt || plan.u===0)) {
+      f.ab.copy(f.punkt); f.impuls.setScalar(0); f.abhub=f.hubImpuls=0;
     }
     const u = THREE.MathUtils.smoothstep(plan.u,0,1);
     _q.copy(f.ablage).multiply(_qp.identity().slerp(f.drehImpuls,1-Math.exp(-kim.abbruch/.02)));
@@ -654,6 +658,7 @@ function richteAntritt(b: Bein, i: number, kim: Kimodo, g: number, dt: number, k
     f.ziel.copy(f.stand).applyAxisAngle(_auf,g).add(_mitte);
     const nachlauf=dt>0 ? 2*(1-Math.exp(-kim.abbruch/(2*dt))) : 0;
     plan.hub = kontakt ? 0 : (f.abhub+f.hubImpuls*nachlauf)*(1-u)+FIGUR.kimodo.wendefreiheit*Math.sin(Math.PI*plan.u)**2;
+    if (!plan.u && !kontakt) plan.hub=f.abhub*(1-THREE.MathUtils.smoothstep(kim.abbruch,0,FIGUR.uebergang.gang/2));
     return;
   }
   if (plan.u<f.u || !f.u && plan.u>0) {
@@ -664,7 +669,7 @@ function richteAntritt(b: Bein, i: number, kim: Kimodo, g: number, dt: number, k
       0,_mitte.z-Math.cos(kim.richtung)*vor+Math.sin(kim.richtung)*spur);
   }
   if (kim.startzeit>.25 && plan.u>0)
-    _q.slerp(f.ablage,1-THREE.MathUtils.smoothstep(plan.u,0,kim.startzeit<.6 ? .45 : .2));
+    _q.slerp(f.ablage,1-THREE.MathUtils.smoothstep(plan.u,0,.32));
   if (kim.startzeit<.18 && f.ausStand) _q.slerp(f.lage,1-THREE.MathUtils.smoothstep(kim.startzeit,0,.18));
 }
 
@@ -1439,7 +1444,8 @@ export class Koerperfein {
             // gleitend ausblenden, bevor die Bein-IK den Knöchel setzt.
             // Die Antrittsneigung dreht um die Sohle. Ihr horizontaler
             // Versatz am Becken muss auch in die Schrittmitte eingehen.
-            const {gewicht,vor:weg} = kim.stuetze[i];
+            const {gewicht:stuetze,vor:weg} = kim.stuetze[i];
+            const gewicht=plan.gewicht && plan.u===1 ? stuetze*FIGUR.kimodo.antritt.druck[i] : stuetze;
             const vor = weg+b.ober.parent!.position.z*Math.sin(this.nicken.x);
             const spur = (i ? -1 : 1)*FIGUR.kimodo.sprint.spur;
             b.wx += gewicht*(_mitte.x+vx*vor+vz*spur-_ballen.x-b.wx);
@@ -1489,8 +1495,8 @@ export class Koerperfein {
       if (kim || b.kontakt) b.kontakt = kontakt;
       if (kim) {
         b.zx = _v.x + b.wx + b.halt.ox; b.zz = _v.z + b.wz + b.halt.oz;
-        const haft = b.haftung;
-        if (haft && (kim.cmu || kim.clip==='Kim_Anlauf')) haft.seit=Infinity;
+        const haft = b.haftung, plan = kim.antritt[i];
+        if (haft && (kim.cmu || kim.clip==='Kim_Anlauf') && !(plan.gewicht && plan.u===1)) haft.seit=Infinity;
         if (haft && wechsel && b.ballen) {
           // In der engen Wende ist der erste theoretische Aufsatz
           // teils außer Reichweite. Den tatsächlich erreichten Punkt
@@ -1514,7 +1520,6 @@ export class Koerperfein {
           : _v.y - hub + hoeheAn(x + b.halt.ox, z + b.halt.oz) - grundY;
         const frei = _v.y + hoeheAn(b.zx,b.zz)-grundY;
         b.zy = kontakt ? auf : Math.max(auf + kim.hub[i], frei);
-        const plan = kim.antritt[i];
         if (plan.gewicht) {
           b.zy+=plan.gewicht*(auf+plan.hub-b.zy);
           if(kim.startzeit<.2 && plan.hub && b.ballen && b.haftung?.ausStand) {
@@ -1525,6 +1530,12 @@ export class Koerperfein {
         }
         const f=b.haftung;
         if (f && b.ballen) {
+          if (plan.gewicht && !kontakt && !kim.abbruch && plan.u===1) {
+            _a.copy(b.ballen.position).applyQuaternion(b.pq);
+            b.zy=Math.min(b.zy,f.ballenHoch+hoeheAn(b.zx+_a.x,b.zz+_a.z)-_a.y+
+              (FIGUR.kimodo.antritt.hubTempo+FIGUR.kimodo.antritt.hubBeschleunigung*f.seit)*dt);
+            f.seit+=dt;
+          }
           if (wechsel && !kontakt) {
             // Der nächste Bodenkontakt begrenzt schon vor dem Aufsatz
             // den Hub. Einen überraschenden Kontakt erst bei Ankunft binden.
@@ -1582,10 +1593,10 @@ export class Koerperfein {
       fuehreBecken(bahn,pelvis,dt,ziel,hoeheAn,e.kimodo.cmu,e.kimodo);
       // Bei Drehung um einen gebundenen Ballen reicht das Standbein
       // kürzer. Die Reichweitenreserve der IK nur bis zum Abrollen nutzen.
-      if(e.kimodo.antritt[0].gewicht && e.kimodo.startzeit<.61){
+      if(e.kimodo.antritt[0].gewicht && e.kimodo.startzeit<.7){
         const dreh=e.kimodo.richtung-(beine[0].haftung?.gier??e.gier);
         const winkel=Math.min(1,1-Math.cos(dreh));
-        const tiefe=FIGUR.kimodo.antritt.drehreserve*winkel*THREE.MathUtils.smoothstep(e.kimodo.startzeit,0,.14)*(1-THREE.MathUtils.smoothstep(e.kimodo.startzeit,.32,.61));
+        const tiefe=FIGUR.kimodo.antritt.drehreserve*winkel*THREE.MathUtils.smoothstep(e.kimodo.startzeit,0,.16)*(1-THREE.MathUtils.smoothstep(e.kimodo.startzeit,.4,.7));
         pelvis.position.add(_a.set(0,-tiefe,0).applyQuaternion(_q.setFromRotationMatrix(pelvis.parent!.matrixWorld).invert()));
         pelvis.updateWorldMatrix(false,false);
       }
@@ -1598,6 +1609,7 @@ export class Koerperfein {
           if(b.haftung) b.haftung.versetzt=false;
           const plan = e.kimodo.antritt[i];
           const k=e.kimodo, f=k.stuetze[i];
+          if (plan.gewicht) f.glatt*=(1-plan.gewicht)*THREE.MathUtils.smoothstep(f.luft,0,FIGUR.kimodo.antritt.frei);
           if (k.cmu && k.sprintAnteil && f.glatt && b.ballen && e.knoechelhoehe) {
             _a.copy(b.ballen.position).applyQuaternion(b.pq);
             const vor=(b.zx+_a.x-_mitte.x)*vx+(b.zz+_a.z-_mitte.z)*vz;

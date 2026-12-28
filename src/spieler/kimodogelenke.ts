@@ -137,7 +137,7 @@ function armfreiheit(bilder:Lage[],rig:Object3D,name:string) {
   const wende=name==='Kim_Links'||name==='Kim_Rechts';
   const sprint=name==='Kim_Sprint', zyklus=lauf||sprint;
   const antritt=name.startsWith('Kim_Antritt');
-  const gewicht=(i:number)=>name.startsWith('Kim_An') ? MathUtils.smoothstep(i,0,20) : 1;
+  const gewicht=(i:number)=>name.startsWith('Kim_An') ? MathUtils.smoothstep(i,0,antritt?50:20) : 1;
   const h=FIGUR.kimodo.aermel;
   const bahn=lauf?h.lauf:wende?h.wende:sprint?h.sprint:name.startsWith('Kim_Auslauf')?h.halt:h.wechsel;
   for(const [i,q] of bilder.entries()) {
@@ -173,7 +173,7 @@ function armfreiheit(bilder:Lage[],rig:Object3D,name:string) {
       if(antritt) {
         // Übergang von 143_03 in Auf_Lauf. Den weit nach oben
         // reichenden Ellbogen über den dritten Aufsatz zurückführen.
-        const ende=MathUtils.smoothstep(i,30,46);
+        const ende=MathUtils.smoothstep(i,60,92);
         const bogen=Math.atan2(v.y,-v.z);
         v.applyAxisAngle(x,ende*(weich(bogen,-110,h.rueckGrad,8)-bogen));
         seit=MathUtils.lerp(seit,Math.min(seit,h.anschlussGrad*GRAD),ende);
@@ -193,7 +193,7 @@ function armfreiheit(bilder:Lage[],rig:Object3D,name:string) {
       // Anteil der Unterarmlänge, Setzung gegen Überdrehen.
       const d=fehlt*hebel/(hebel*hebel+.04);
       const frei=lauf ? h.laufAnteil*(1-MathUtils.smoothstep(vor,.13,.34))
-        : antritt ? 1-.65*MathUtils.smoothstep(i,38,53) : 1;
+        : antritt ? 1-.65*MathUtils.smoothstep(i,76,106) : 1;
       // Im Sprint den Unterarm schon vor dem Passieren der Hüfte
       // ausdrehen. Ein Nachregeln am fast gestreckten Arm käme zu spät.
       const drehen=sprint ? -s*GRAD*MathUtils.lerp(...h.sprintDrallGrad,MathUtils.smoothstep(hinten,-.9,.8))
