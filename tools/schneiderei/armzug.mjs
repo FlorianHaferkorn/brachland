@@ -29,7 +29,7 @@ function ausgleichen(m, lagen, kreuz = false) {
     const pos = welt(i);
     const id = pos.toArray().map(x => Math.round(x * 1e5)).join('/');
     if (!netz.has(id)) {
-      const arm = kreuz ? pos.y > 1.18 : Math.abs(pos.x + .014) > .08 && pos.y > .961 && pos.y < 1.49;
+      const arm = kreuz ? pos.y > .96 : Math.abs(pos.x + .014) > .08 && pos.y > .961 && pos.y < 1.49;
       const e = { pos, i, arm, frei: kreuz ? 1 : Math.exp(29 * Math.min(.18, pos.y - 1.13)), seite: pos.x < 0 ? 0 : FORMEN, w: new Float64Array(3 * FORMEN), d: [0, 0, 0], ab: alle.length * 15 };
       alle.push(e); netz.set(id, e);
     }
@@ -46,10 +46,6 @@ function ausgleichen(m, lagen, kreuz = false) {
       if (!kreuz && rumpf && [i, i + 1, i + 2].some(k => Math.abs(welt(idx[k]).x + .014) < .06)) continue;
       const e = [punkt(idx[i]), punkt(idx[i + 1]), punkt(idx[i + 2])];
       if (!rumpf) for (const ecke of e) ecke.aermel = true;
-      if (kreuz && !rumpf) {
-        for (const p of e) p.arm = false;
-        continue;
-      }
       if (rumpf && !e.some(p => p.arm)) continue;
       const [a, b, c] = e;
       const x = v().subVectors(b.pos, a.pos), y = v().subVectors(c.pos, a.pos);
@@ -59,8 +55,8 @@ function ausgleichen(m, lagen, kreuz = false) {
   }
 
   // Bei verschränkten Armen spannt sich die Schulterpasse. Für alle
-  // acht Atemphasen eine gemeinsame Zusatzform lösen. Bereits gepackte
-  // Ärmel einschließlich der Ansatznähte bleiben dabei fest.
+  // acht Atemphasen eine gemeinsame Zusatzform lösen. Die gepackten Formen der
+  // allgemeinen Armbewegung bleiben dabei unverändert.
   if (kreuz) {
     for (const l of lagen) {
       l.arm = l.werte;
@@ -113,6 +109,75 @@ function ausgleichen(m, lagen, kreuz = false) {
       x += e.w[3 * k] * d; y += e.w[3 * k + 1] * d; z += e.w[3 * k + 2] * d;
     }
     for (let k = a; k < a + 3; k++) daten[k] = daten[k + 3] + daten[k + 6] * x + daten[k + 9] * y + daten[k + 12] * z;
+  }
+
+  const bogen = [], glaette = [];
+  // Nur im zweiten Lauf. Im Außenbogen liegt der Ärmel auf einer
+  // abgerundeten Hülle zwischen Ober- und Unterarm. Die Mittellinie
+  // läuft etwas innerhalb des Gelenkpunktes. Die Innenseite darf sich
+  // weiter in Falten legen. Alle Setzungen in m.
+  if (kreuz) {
+    const gelenk = name => {
+      const i = bones.findIndex(b => b.name === name);
+      return v().setFromMatrixPosition(lagen[0].mat[i].clone().multiply(m.bindMatrix.clone().invert()).multiply(boneInverses[i].clone().invert()));
+    };
+    for (const s of ['l', 'r']) {
+      const ell = gelenk('lowerarm_' + s);
+      const oben = gelenk('upperarm_' + s).sub(ell).normalize();
+      const unten = gelenk('hand_' + s).sub(ell).normalize();
+      const innen = oben.clone().add(unten).normalize();
+      const quer = oben.clone().cross(unten).normalize();
+      const mitte = ell.clone().addScaledVector(innen, .010).addScaledVector(quer, s === 'l' ? -.001 : -.0005);
+      for (const e of alle) {
+        if (!e.aermel || (e.pos.x < 0) !== (s === 'l')) continue;
+        const a = e.ab;
+        const punkt = v().fromArray(daten, a + 3);
+        const d = punkt.clone().sub(mitte);
+        const o = d.dot(oben), u = d.dot(unten);
+        const f = 1 - T.MathUtils.smoothstep(d.length(), .055, .089);
+        if (!f) continue;
+        const achse = o > u ? oben : unten;
+        const radial = d.addScaledVector(achse, -Math.max(0, o, u));
+        const anteil = f * (1 - T.MathUtils.smoothstep(radial.dot(innen), -.002, .024));
+        const schub = radial.clone().setLength(.044).sub(radial).multiplyScalar(anteil);
+        // Weltverschiebung vor die lineare Hautbindung zurückholen.
+        const invers = new T.Matrix3().fromArray(daten, a + 6).invert();
+        schub.applyMatrix3(invers).toArray(e.w);
+        if (anteil) bogen.push({ e, invers, mitte, oben, unten, anteil, ort: v() });
+      }
+      // Stützgeraden der Silhouette in Beugeebene und Vorderansicht.
+      // Drei benachbarte Geraden begrenzen einen Kreis. Einzelne Spitzen
+      // bis auf dessen Tangente zurücksetzen, dann den Zug erneut lösen.
+      const mantel = bogen.filter(p => p.mitte === mitte);
+      const vorne = d => d.clone().setZ(0).normalize();
+      for (const [o, u] of [[oben, unten], [vorne(oben), vorne(unten)]]) {
+        const aussen = o.clone().add(u).normalize().negate(), laengs = u.clone().sub(o).normalize();
+        const winkel = Math.PI / 36, c = Math.cos(5 * winkel);
+        const richtungen = Array.from({ length: 21 }, (_, j) => {
+          const w = (j - 10) * winkel;
+          return aussen.clone().multiplyScalar(Math.cos(w)).addScaledVector(laengs, Math.sin(w));
+        });
+        glaette.push(() => {
+          for (const p of mantel) {
+            ort(p.e, 0, lagen[0].werte);
+            p.ort.fromArray(daten, p.e.ab).sub(ell);
+          }
+          const h = richtungen.map(n => mantel.reduce((max, p) => Math.max(max, p.ort.dot(n)), -Infinity));
+          for (let j = 5; j <= 15; j++) {
+            const n = richtungen[j];
+            // Zielradius 40 mm mit Reserve für Zugausgleich und Rundung.
+            const grenze = (h[j - 5] + h[j + 5] - 2 * (1 - c) * .040) / (2 * c);
+            if (h[j] <= grenze) continue;
+            for (const p of mantel) {
+              const zug = p.ort.dot(n) - grenze;
+              if (zug <= 0) continue;
+              const schub = n.clone().multiplyScalar(-zug * .55).applyMatrix3(p.invers);
+              for (let k = 0; k < 3; k++) p.e.w[k] += schub.getComponent(k);
+            }
+          }
+        });
+      }
+    }
   }
 
   // Freiraum zwischen Oberärmel und Westenzwickel im Brustraum.
@@ -210,6 +275,15 @@ function ausgleichen(m, lagen, kreuz = false) {
   // verbleibenden Fehler in die aktive Menge aufnehmen.
   for (let r = 0; r <= 3600; r++) {
     if (r % 5 === 0) halteFrei();
+    if (kreuz && r < 18) for (const { e, invers, mitte, oben, unten, anteil } of bogen) {
+      ort(e, 0, lagen[0].werte);
+      const d = v().fromArray(daten, e.ab).sub(mitte);
+      const o = d.dot(oben), u = d.dot(unten);
+      d.addScaledVector(o > u ? oben : unten, -Math.max(0, o, u));
+      const schub = d.clone().setLength(.044).sub(d).multiplyScalar(.25 * anteil).applyMatrix3(invers);
+      for (let j = 0; j < 3; j++) e.w[j] += schub.getComponent(j);
+    }
+    if (r >= 18 && r < 100) for (const glatteKontur of glaette) glatteKontur();
     const pruefen = r % (r < 120 ? 10 : r < 450 ? 30 : r < 1200 ? 75 : 150) === 0;
     max = 0; zahl = 0;
     if (pruefen) {
@@ -248,9 +322,10 @@ async function backe(fein, kreuz) {
   const { scene } = await lade(fein);
   const m = scene.getObjectByName('SchneiderKleid');
   if (!m?.userData.aermelstand) throw new Error('Standmatrizen des Schneiderkleids fehlen');
-  if (m.geometry.hasAttribute('_armzug_0') !== kreuz || m.geometry.hasAttribute('_kreuz')) {
+  if (m.geometry.hasAttribute('_armzug_0') !== kreuz) {
     throw new Error('Unerwartete Korrekturformen im Eingang');
   }
+  if (kreuz) m.geometry.deleteAttribute('_kreuz');
   menschlicheMasse(scene, 'm');
   drehtMit(scene);
   const { animations } = await lade(await readFile('public/figuren/held/held-clips.glb'));
@@ -310,17 +385,24 @@ async function packe(fein, m, daten, kreuz) {
       }
       if (a[4 * i] || a[4 * i + 1] || a[4 * i + 2]) a[4 * i + 3] = seite[i] * mass;
     }
+    if (kreuz) kleid.getAttribute('_KREUZ')?.dispose();
     kleid.setAttribute(kreuz ? '_KREUZ' : '_ARMZUG_' + k, d.createAccessor().setBuffer(d.getRoot().listBuffers()[0]).setType('VEC4').setArray(a));
+  }
+  // Leere Formfelder (z.B. Gesichtsmimik) als glTF-Nullfelder
+  // ausgeben. Das spart auch die Blockheader des Meshopt-Stroms.
+  if (kreuz) for (const a of d.getRoot().listAccessors()) {
+    if (!a.getArray().some(x => x !== 0)) a.setSparse(true);
   }
   d.createExtension(EXTMeshoptCompression).setRequired(true)
     .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
   const neu = await io.writeBinary(d);
   console.log('Mit Korrekturformen', neu.length, 'Byte');
-  if (neu.length > 5000000) throw new Error('5 MB überschritten');
+  if (kreuz && neu.length > 4_640_000) throw new Error('4.640 KB überschritten');
+  if (neu.length > 5_000_000) throw new Error('5 MB überschritten');
   return neu;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const fein = await readFile(process.argv[2]);
-  await writeFile(process.argv[3], await backeArmzug(fein));
+  await writeFile(process.argv[3], process.argv.includes('--kreuz') ? await backe(fein, true) : await backeArmzug(fein));
 }

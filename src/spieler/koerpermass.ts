@@ -235,6 +235,44 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
       setzeWelt(h, 'hand_' + s, innen(unter, S.drall).multiply(uq).multiply(b.get('hand_' + s)!.dreh));
     }
   };
+  // D1690 · Das unveränderte Idle_Ruhig liefert Handorte, Ellbogenebene
+  // und Drall des bisherigen Försters. Im Brustraum die Auflagen um
+  // Stoffstärke und Handballen versetzen (Setzungen in m). Der Schnitt
+  // teilt dessen Körperbau. Die Längen kommen aus der Bindung.
+  function verschraenke(h: Haltung, lies: (name: string, t: number) => THREE.Quaternion) {
+    const brust = welt(h, 'spine_03');
+    for (const s of ['l', 'r'] as const) {
+      const o = 'upperarm_' + s, u = 'lowerarm_' + s, hand = 'hand_' + s;
+      for (const n of ['clavicle_' + s, o, u]) h.q.set(n, lies(n, 0));
+      const a = ort(h, o), e = ort(h, u), w = ort(h, hand);
+      const oben = e.clone().sub(a), unten = w.clone().sub(e);
+      const lang = oben.length(), kurz = unten.length();
+      const links = s === 'l';
+      const ziel = w.add((links ? new THREE.Vector3(.022, -.040, -.009)
+        : new THREE.Vector3(-.054, -.062, -.003)).applyQuaternion(brust));
+      const achse = ziel.clone().sub(a), d = achse.length();
+      achse.normalize();
+      const pol = oben.clone().add(new THREE.Vector3(0, links ? -.017 : -.018, 0).applyQuaternion(brust));
+      pol.addScaledVector(achse, -pol.dot(achse)).normalize();
+      const fuss = (lang * lang + d * d - kurz * kurz) / (2 * d);
+      const neu = achse.multiplyScalar(fuss).addScaledVector(pol, Math.sqrt(Math.max(0, lang * lang - fuss * fuss)));
+      const oq = hin(oben, neu).multiply(welt(h, o));
+      const uq = hin(unten, ziel.sub(a).sub(neu)).multiply(welt(h, u));
+      setzeWelt(h, o, oq);
+      setzeWelt(h, u, uq);
+      // Die Knöchel bestimmen die Handebene. Die linke Hand liegt
+      // flach auf, die rechte schließt sich unter dem Gegenarm.
+      const achsen = (f: THREE.Vector3, quer: THREE.Vector3) => {
+        const z = f.normalize().clone().cross(quer).normalize();
+        return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, z.clone().cross(f), z));
+      };
+      const basis = achsen(richtung(hand, 'middle_01_' + s), richtung('pinky_01_' + s, 'index_01_' + s));
+      const griff = links ? achsen(new THREE.Vector3(-1, .478, -.23), new THREE.Vector3(0, .35, -1))
+        : achsen(new THREE.Vector3(1, .44, .012), new THREE.Vector3(0, 1, .22));
+      setzeWelt(h, hand, brust.clone().multiply(griff).multiply(basis.invert()).multiply(b.get(hand)!.dreh));
+      setzeFinger(h, ruhehand(s, links ? .72 : 1.28, true));
+    }
+  }
   /** Hebt das Becken je Bild so weit, wie das kürzere der beiden Beine reicht, glättet das über den Schritt und streckt die Knie; die Füsse bleiben, wo sie sind. */
   const richteGang = (hs: Haltung[]) => {
     const a = richtung('thigh_l', 'calf_l').length(), u = richtung('calf_l', 'foot_l').length(), lang = Math.sqrt(a * a + u * u + 2 * a * u * Math.cos(GEHKNIE * grad)), n = hs.length - 1, S = ['l', 'r'] as const;
@@ -361,25 +399,21 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
     const zahl = Math.max(2, Math.round(c.duration * (steht ? 15 : waffe ? 60 : 30)) + 1), geht = GEHT.includes(c.name), zeiten = Float32Array.from({ length: zahl }, (_, i) => i / (zahl - 1) * c.duration), mitte = new THREE.Vector3(); for (const t of zeiten) mitte.addScaledVector(beckenBei(t), 1 / zahl);
     const werte = new Map([...b.keys()].map(n => [n, new Float32Array(4 * zahl)])), becken = new Float32Array(3 * zahl), vor = new Map<string, THREE.Quaternion>();
     const vorlage = (t: number): Haltung => ({ q: new Map([...b].map(([n, l]) => [n, l.eltern ? lies(n, t) : l.dreh.clone() /* Über der Wurzel sitzt noch ein gedrehter Halter: Sie zählt mit ihrer Ruhelage und behält ihre Spur. */])), becken: beckenBei(t) });
+    let gekreuzt: Map<string, THREE.Quaternion> | undefined;
     const hs = [...zeiten].map(t => {
       const h = vorlage(t);
       if (waffe) return h;
       if (steht) {
         const wiege = h.becken.clone().sub(mitte).multiplyScalar(.6), q = welt(h, 'pelvis'), soll = b.get('pelvis')!.dreh; setzeWelt(h, 'pelvis', q.slerp(soll, .85)); stelleBeine(h, wiege);
         h.q.set('spine_01', um(Z, -Math.sign(b.get('thigh_l')!.ort.x) * STAND.becken * 1.3).multiply(new THREE.Quaternion())); setzeWelt(h, 'spine_01', h.q.get('spine_01')!.clone().multiply(welt(h, 'pelvis')).multiply(lies('spine_01', t)));
-        // D1690 · Die beiden Hände lagen in den gegenüberliegenden Ärmeln.
-        // Setzungen aus der Kontaktprobe am ersten Bild, Korrekturen als
-        // Einheitsquaternionen im Figurenraum. Links unter dem rechten Arm,
-        // rechts darüber. Die vorhandene Atembewegung läuft weiter.
         if (westenarm && c.name === 'Idle_Ruhig') {
-          for (const [knochen, x, y, z, w] of [
-            ['upperarm_l', -.04300, .00305, -.00661, .99905],
-            ['lowerarm_l', .02419, .03796, -.14982, .98769],
-            ['upperarm_r', .10659, -.04556, .06962, .99082],
-            ['lowerarm_r', .00674, .05186, -.05320, .99721],
-          ] as const) {
-            setzeWelt(h, knochen, new THREE.Quaternion(x, y, z, w).normalize().multiply(welt(h, knochen)));
-          }
+          // Einmal im Brustraum lösen. Beim Atmen trägt der Brustkorb
+          // die aufgelegten Arme mit, die Kontaktstellen bleiben beisammen.
+          if (!gekreuzt) {
+            verschraenke(h, lies);
+            gekreuzt = new Map([...h.q].filter(([n]) =>
+              /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/.test(n)));
+          } else for (const [n, q] of gekreuzt) h.q.set(n, q.clone());
         }
         if (c.name === 'Idle') { stelleArme(h, STAND.atem * Math.sin(2 * Math.PI * t / c.duration)); setzeFinger(h, standfinger); }
       } else {

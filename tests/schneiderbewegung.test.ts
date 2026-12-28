@@ -44,7 +44,7 @@ function budget(pfad: string, netze: T.SkinnedMesh[], grenze: number) {
   const huelle = anzahl(schatten[0]);
   const sichtbar = netze.reduce((summe, n) => summe + anzahl(n), 0) - huelle;
   console.log(`${pfad} · ${bytes} B · ${sichtbar} Dreiecke sichtbar, ${huelle} Schatten`);
-  assert(bytes <= 5_000_000, pfad + ' über 5 MB');
+  assert(bytes <= 4_640_000, pfad + ' über 4.640 KB');
   assert(huelle > 0 && huelle <= 4000, pfad + ' Schattenhülle');
   assert(sichtbar > 0 && sichtbar <= grenze, pfad + ' Dreieckszahl');
 }
@@ -539,13 +539,67 @@ async function schnitthaut() {
       .multiply(new T.Vector3(-1, 1, -1)));
 }
 
+// R8 · Stützfunktion des tatsächlichen Umrisses. Ein Kreis vom Radius R
+// erfüllt h(a−d) + h(a+d) − 2 cos(d) h(a) = 2 R (1−cos(d)), unabhängig
+// vom Mittelpunkt. Diskrete Krümmung über 25° je Seite statt Einzelkanten
+// des Dreiecksnetzes. Beugeebene und frontale Projektion getrennt prüfen.
+function aussenradius(p: Punkte, index: number[], ell: T.Vector3, oben: T.Vector3, unten: T.Vector3) {
+  const rand = [...new Set(index)].map(i => p[i].clone().sub(ell));
+  const front = (d: T.Vector3) => d.clone().setZ(0).normalize();
+  let kleinster = Infinity;
+  for (const [o, u] of [[oben, unten], [front(oben), front(unten)]]) {
+    const quer = o.clone().sub(u).normalize(), lang = o.clone().add(u).normalize();
+    const h = (grad: number) => {
+      const w = T.MathUtils.degToRad(grad);
+      const n = quer.clone().multiplyScalar(Math.cos(w)).addScaledVector(lang, Math.sin(w));
+      return rand.reduce((max, punkt) => Math.max(max, punkt.dot(n)), -Infinity);
+    };
+    const c = Math.cos(T.MathUtils.degToRad(25));
+    for (let a = -25; a <= 25; a += 5) {
+      kleinster = Math.min(kleinster, (h(a - 25) + h(a + 25) - 2 * c * h(a)) / (2 * (1 - c)));
+    }
+  }
+  return kleinster;
+}
+
+// Die Ärmel sind am Bund und Ansatz offen. Mehrheitsprobe in den sechs
+// Achsenrichtungen gegen die erste Stofflage, kein künstlicher Deckel.
+// Abstand an Ecken, Kantenmitten und Flächenschwerpunkten in Metern.
+function kontakt(p: Punkte, index: number[], ziel: MeshBVH) {
+  const richtungen = [1, -1].flatMap(s => [new T.Vector3(s, 0, 0), new T.Vector3(0, s, 0), new T.Vector3(0, 0, s)]);
+  const strahl = new T.Ray(), mitte = new T.Vector3();
+  let luft = Infinity, tiefe = 0;
+  function probe(x: T.Vector3) {
+    const h = ziel.closestPointToPoint(x);
+    assert(h);
+    luft = Math.min(luft, h.distance);
+    if (h.distance <= tiefe) return;
+    let innen = 0;
+    for (const r of richtungen) {
+      const treffer = ziel.raycastFirst(strahl.set(x, r), T.DoubleSide);
+      if (treffer?.face && treffer.face.normal.dot(r) > 0) innen++;
+    }
+    if (innen >= 4) tiefe = h.distance;
+  }
+  for (const i of new Set(index)) probe(p[i]);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = p[index[i]], b = p[index[i + 1]], c = p[index[i + 2]];
+    probe(mitte.copy(a).add(b).add(c).divideScalar(3));
+    probe(mitte.lerpVectors(a, b, .5));
+    probe(mitte.lerpVectors(b, c, .5));
+    probe(mitte.lerpVectors(c, a, .5));
+  }
+  return { luft, tiefe };
+}
+
 async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.SkinnedMesh, stand: Punkte,
   clips: T.AnimationClip[], mixer: T.AnimationMixer) {
   const bahnen: Bahnen = kleid.userData.bahnen, stoff = Array.from(kleid.geometry.index!.array);
   const hautindex = Array.from(haut.geometry.index!.array);
   const alle = process.argv.includes('--arme');
   assert(kleid.geometry.userData.aermelEigen, 'Ärmelkorrektur fehlt');
-  const figur = alle ? await schnitthaut() : [];
+  const ruhehaut = welt(haut);
+  const figur = alle || existsSync('.cache/schneiderei/koerper.glb') ? await schnitthaut() : [];
   const arme = ['l', 'r'].map(seite => {
     const [ab, n] = bahnen['hemd-aermel-' + (seite === 'l' ? 'p' : 'm')];
     const index = stoff.slice(ab, ab + n);
@@ -565,11 +619,22 @@ async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.Skinned
     const ring = figur.map(p => p.clone().sub(ruhe.ell))
       .filter(p => Math.abs(p.dot(ruhe.mitte)) < .020 && p.length() < .070)
       .map(p => p.applyQuaternion(invers));
-    if (alle) assert(ring.length > 20);
+    if (figur.length) assert(ring.length > 20);
     const basis = flaecheAmGelenk(baum(stand, index), ruhe.ell, ruhe.mitte);
     assert(basis > .004 && basis < .014);
     console.log(seite, 'Ruhefläche mm²', Math.round(basis * 1e6), 'Hautproben', ring.length);
-    return { lage, ring, basis, index, mitBund, seite };
+    // Nur an der Standlage auswählen, damit die Hände nach dem
+    // Überkreuzen nicht versehentlich dem eigenen Ärmel zugeordnet werden.
+    const hand: number[] = [], unter: number[] = [];
+    for (let i = 0; i < hautindex.length; i += 3) {
+      const p = ruhehaut[hautindex[i]];
+      if (p.y < 1.05 && (p.x < 0) === (seite === 'l')) hand.push(hautindex[i], hautindex[i + 1], hautindex[i + 2]);
+    }
+    for (let i = 0; i < mitBund.length; i += 3) {
+      if (stand[mitBund[i]].y < ruhe.ell.y) unter.push(mitBund[i], mitBund[i + 1], mitBund[i + 2]);
+    }
+    assert(hand.length && unter.length);
+    return { lage, ring, basis, index, mitBund, seite, hand, unter };
   });
   const aermel = arme.flatMap(a => a.mitBund);
   // Die beiden Manschettenkanten teilen eine Bahn mit der Brustleiste.
@@ -594,6 +659,7 @@ async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.Skinned
       scene.updateMatrixWorld(true);
       const p = welt(kleid);
       const name = clip.name + ' ' + i + '/8';
+      let radius = Infinity, aussen = 0;
       let flaeche = Infinity, abstand = 0, umlauf = Infinity, winkel = 0;
       for (const arm of arme) {
         const { ell, oben, unten, mitte, dreh } = arm.lage();
@@ -605,9 +671,12 @@ async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.Skinned
           const ort = ell.clone().addScaledVector(unten, k * .020);
           umlauf = Math.min(umlauf, umfang(p, arm.mitBund, ort, unten));
         }
+        const aus = oben.clone().sub(unten);
+        if (clip.name === 'Idle_Ruhig') radius = Math.min(radius, aussenradius(p, arm.index, ell, oben, unten));
         for (const punkt of arm.ring) {
           const h = netz.closestPointToPoint(punkt.clone().applyQuaternion(dreh).add(ell));
           assert(h);
+          if (punkt.clone().applyQuaternion(dreh).dot(aus) > 0) aussen = Math.max(aussen, h.distance);
           abstand = Math.max(abstand, h.distance);
         }
       }
@@ -615,6 +684,30 @@ async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.Skinned
         assert(winkel > 90, 'Arme nicht verschränkt');
         const hand = (s: string) => scene.getObjectByName('hand_' + s)!.getWorldPosition(new T.Vector3());
         assert(hand('l').x > hand('r').x, 'Hände nicht gekreuzt');
+        assert(hand('l').y > hand('r').y, 'Falscher Unterarm oben');
+        const netze = arme.map(arm => baum(p, arm.mitBund));
+        const [ab, n] = kleid.userData.schneider.weste;
+        const bauch = baum(p, stoff.slice(ab, ab + n));
+        const hautpunkte = welt(haut);
+        const auflage = arme.map((arm, j) => kontakt(p, arm.mitBund, netze[1 - j]));
+        const haende = arme.map((arm, j) => kontakt(hautpunkte, arm.hand, netze[1 - j]));
+        const bund = kontakt(p, arme[1].unter, bauch);
+        const rechts = [...new Set(arme[1].hand)];
+        const frei = rechts.filter(i => !netze[0].raycastFirst(
+          new T.Ray(hautpunkte[i], new T.Vector3(0, 0, -1)), T.DoubleSide)).length;
+        const anteil = frei / rechts.length;
+        const tiefe = Math.max(...[...auflage, ...haende, bund].map(k => k.tiefe));
+        // Fingerspitzen der oberen Hand müssen den Ärmel tatsächlich
+        // erreichen. Probe jenseits der Knöchel im Brustraum.
+        const brust = scene.getObjectByName('spine_03')!.matrixWorld.clone().invert();
+        const finger = [...new Set(arme[0].hand)].filter(i => hautpunkte[i].clone().applyMatrix4(brust).x < -.18);
+        const fingerluft = Math.min(...finger.map(i => netze[1].closestPointToPoint(hautpunkte[i])!.distance));
+        const spalt = Math.max(...haende.map(k => k.luft), bund.luft, auflage[0].luft, fingerluft);
+        console.log(name, 'Außenradius mm', mm(radius), 'Außenluft mm', figur.length ? mm(aussen) : '–',
+          'Kontaktspalt mm', mm(spalt), 'Eindringtiefe mm', mm(tiefe), 'rechte Hand frei %', (100 * anteil).toFixed(1));
+        assert(radius >= .035 && aussen <= .012, name + ' Ellbogen außen');
+        assert(tiefe <= .005 && spalt <= .005, name + ' Kontakt');
+        assert(anteil < .2, name + ' rechte Hand nicht unter dem Arm');
       }
       const dehnung = zug(stand, p, aermel).max;
       const gross = zug(stand, p, stoff), gesamt = gross.max;
@@ -632,7 +725,7 @@ async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.Skinned
       const ok = umlauf > .5 && flaeche >= flaechenGrenze && abstand <= .035 && tiefe <= HAUT &&
         dehnung <= zugGrenze && loch <= .060 && sichtbar === 0;
       const zeile = [name, 'Beugung', winkel.toFixed(1), 'Umlauf', umlauf.toFixed(2), 'Fläche %', (flaeche * 100).toFixed(2),
-        'Abstand mm', alle ? mm(abstand) : '–', 'Haut mm', mm(tiefe), 'Paare', paare, 'Zug %', (dehnung * 100).toFixed(2), 'Armloch mm', mm(loch), 'frei', sichtbar, 'Gesamtkleid %', (gesamt * 100).toFixed(2), ort, ok ? 'Arm/Seite OK' : 'Arm/Seite ROT'].join(' ');
+        'Abstand mm', figur.length ? mm(abstand) : '–', 'Haut mm', mm(tiefe), 'Paare', paare, 'Zug %', (dehnung * 100).toFixed(2), 'Armloch mm', mm(loch), 'frei', sichtbar, 'Gesamtkleid %', (gesamt * 100).toFixed(2), ort, ok ? 'Arm/Seite OK' : 'Arm/Seite ROT'].join(' ');
       console.log(zeile);
       ergebnisse.push({ loch, sichtbar, zugGrenze, flaechenGrenze, umlauf, flaeche, abstand, tiefe, dehnung, gesamt, zeile, ok });
     }

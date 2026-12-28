@@ -107,13 +107,13 @@ function arm(m: T.SkinnedMesh, stand: Stand, seite: string, neu: T.Bone[], inver
     if (seite === 'l') {
       hand(l, links);
       hand(r, rechts);
-      // Setzung aus Idle_Ruhig, Hände 149–164 mm über Kreuz,
-      // 19–23 cm vor der Brust. Stetiger Übergang beim Lösen.
-      faktoren[2 * FORMEN] = weich(r.x - l.x, .04, .14)
-        * (1 - weich(Math.abs(l.y + .075), .02, .10))
-        * (1 - weich(Math.abs(r.y - .04), .02, .10))
-        * (1 - weich(Math.abs(l.z - .225), .03, .12))
-        * (1 - weich(Math.abs(r.z - .195), .03, .12));
+      // Setzung aus Idle_Ruhig, Hände mehr als 100 mm über Kreuz,
+      // 17–18 cm vor der Brust. Stetiger Übergang beim Lösen.
+      faktoren[2 * FORMEN] = weich(r.x - l.x, .04, .10)
+        * (1 - weich(Math.abs(l.y + .015), .02, .10))
+        * (1 - weich(Math.abs(r.y + .079), .02, .10))
+        * (1 - weich(Math.abs(l.z - .184), .03, .12))
+        * (1 - weich(Math.abs(r.z - .169), .03, .12));
     }
     ell.copy(bones[u].position).applyQuaternion(bones[o].quaternion).add(bones[o].position);
     oq.copy(bones[o].quaternion).multiply(start);
