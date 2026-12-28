@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { musterhausRunde } from '../spiel/region.js';
 import { hausboden } from '../world/hausboden.js';
 import { hausanschluss } from '../world/hausanschluss.js';
+import { spiegelbaeume } from '../world/hausglas.js';
 import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
 import { Hausblatt } from '../data/schema.js';
 import type { Kameradach } from '../spieler/kameradach.js';
@@ -23,6 +24,7 @@ import type { PropInstanz } from '../world/props.js';
 import { krautMaterial } from './Hofkraut.js';
 import { istAus } from './abschalter.js';
 import { useSpielbild } from './spielbild.js';
+import { useWasserUmgebung } from './WasserUmgebung.js';
 
 type Ortslage = (id: string) => [number,number] | undefined;
 
@@ -170,6 +172,12 @@ function pflanzen(haeuser: Haus[], props: PropInstanz[], feld: HoehenFeld) {
         || v > b.breite/2+b.laube.tiefe+b.tuer.breite;
     });
     if (modell.probe.pflanzen) props.push(...hausfarne(l,feld));
+    if (modell.probe.stoff && modell.probe.glas) {
+      const baeume = spiegelbaeume(l,props);
+      for (const s of modell.stufen) for (const m of s.stoffe) {
+        if (m.transparent) m.userData.spiegelbaeume = baeume;
+      }
+    }
   }
   return props;
 }
@@ -208,6 +216,12 @@ export function hausauflage({lage:l,modell}: Haus) {
   dach.setAttribute('rolle',new THREE.Float32BufferAttribute(rollen,1));
   dach.setAttribute('zustand',new THREE.Float32BufferAttribute(zustand,2));
   return { tritt, dach, matrix };
+}
+
+/** Dieselbe gefilterte Himmelsaufnahme wie auf den Gewässern, ohne eigene Kamera. */
+function Glashimmel({stoff}: {stoff: THREE.MeshStandardMaterial}) {
+  useWasserUmgebung(stoff);
+  return null;
 }
 
 interface Ansicht { haus: Haus; feld: HoehenFeld; fenster: number; regenschutz?: Regenschutz; kameradach?: Kameradach }
@@ -249,6 +263,8 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
     bau.gruen.gruppe.visible = anteil<1;
   });
   return <>
+    {probe.stoff && probe.glas && stufen.map(s=>s.stoffe.map(m=>
+      m.transparent && <Glashimmel key={m.uuid} stoff={m} />))}
     <group name={l.b.spiel.name} matrix={bau.matrix} matrixAutoUpdate={false} dispose={null}>
       {stufen.map(s=><primitive key={s.gruppe.uuid} object={s.gruppe} />)}
     </group>

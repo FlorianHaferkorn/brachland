@@ -54,6 +54,8 @@ export function wiesenkarten<T extends {art:string;groesse:number;hoehe?:number}
   const hoch=(k:T)=>(k.hoehe ?? 0)>.8*k.groesse;
   return {
     gruen:kacheln.filter(k=>k.art==='gruen'),
+    // Breite, dicht geschlossene D272-Scans für die untere Lage.
+    decke:kacheln.filter(k=>k.art==='gruen' && k.hoehe && k.hoehe<.62*k.groesse),
     stauden:kacheln.filter(k=>k.art==='kraut' && hoch(k)),
     aehren:kacheln.filter(k=>(k.art==='halm' || k.art==='gruen') && hoch(k)),
   };
@@ -96,9 +98,9 @@ export function hauswiese(l:Hauslage, weg?: (x:number,z:number)=>number) {
   const {b,teile}=l, umfeld=b.spiel.umfeld, {breiteM}=b.spiel.saum;
   const w=b.breite/2, r=umfeld.radiusM, wurf=mulberry(b.saat+31);
   const wuchs=umfeld.wuchshoeheM, farne=saumplan(l,'farn'), saum=saumplan(l,'gras');
-  // Mindestabstand 6 cm zwischen Wurzeln (Setzung). Quadratgitter mit
-  // Nachbarprüfung verhindert doppelt belegte Plätze im dichten Teil.
-  const raster=.06, belegt=new Map<number, number[]>();
+  // Setzung: 12 cm Mindestabstand verteilt die gleichen Horste auf
+  // mehr Lücken. Am schmalen Pfadsaum 9 cm, in Staudengruppen 6 cm.
+  const raster=.12, belegt=new Map<number, number[]>();
   const plan:{u:number;v:number;mass:number;drehung:number;kraut:boolean}[]=[];
   function streue(zahl:number,kraut:boolean) {
     for(let i=0,n=0;i<zahl*32 && n<zahl;i++) {
@@ -110,6 +112,11 @@ export function hauswiese(l:Hauslage, weg?: (x:number,z:number)=>number) {
         : vorne ? wurf()*b.laenge : (b.laenge+2*r)*wurf()-r;
       const d=hausabstand(b,u,v);
       if (d>r || d<breiteM) continue;
+      const abstand=kraut ? .06 : pfadabstand(b,u,v)<umfeld.pfadM/2+1 ? .09 : raster;
+      // Auf den letzten drei Metern übernimmt die bestehende Wiese.
+      // Die Wuchshöhe bleibt erhalten, nur die Wurzeldichte läuft aus.
+      const randanteil=Math.max(0,(d/r-.625)/.375);
+      if (randanteil>0 && wurf()<randanteil**2*(3-2*randanteil)) continue;
       // Am Traufsaum mehr Feuchte, am Tritt niedriger. Ausläufer einer
       // Gruppe teilen sich den Standortvorteil, die Einzelhöhen streuen.
       const trupp=.5+.5*Math.sin(3*u+Math.sin(4*v))*Math.cos(3*v);
@@ -123,12 +130,12 @@ export function hauswiese(l:Hauslage, weg?: (x:number,z:number)=>number) {
           teile.some(t=>u>t.x0-rand && u<t.x1+rand && v>t.z0-rand && v<t.z1+rand) ||
           (weg && weg(...l.welt(u,v))<=rand)) continue;
       if (v>w && (farne.some(a=>Math.hypot(a.u-u,a.v-v)<.65*a.radius+(kraut ? rand : 0)) ||
-          saum.some(a=>Math.hypot(a.u-u,a.v-v)<raster))) continue;
+          saum.some(a=>Math.hypot(a.u-u,a.v-v)<abstand))) continue;
       const feld=Math.floor(u/raster)*4096+Math.floor(v/raster);
       let frei=true;
       for(let j=-1;j<=1 && frei;j++) for(let k=-1;k<=1;k++) {
         const liste=belegt.get(feld+4096*j+k);
-        if (liste?.some(a=>(plan[a].u-u)**2+(plan[a].v-v)**2<raster*raster)) frei=false;
+        if (liste?.some(a=>(plan[a].u-u)**2+(plan[a].v-v)**2<abstand*abstand)) frei=false;
       }
       if (!frei) continue;
       const liste=belegt.get(feld);

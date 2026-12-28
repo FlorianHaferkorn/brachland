@@ -56,6 +56,42 @@ dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und 
 in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
 Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
 
+## Spielrunde 5a zu D1720/D1721 am 28.12.2026
+
+Der Schalter bleibt `?musterhaus=2`. Das Spiel verwendet die drei Meshopt-Dateien der
+vierten Runde. Für diese Runde ist kein neuer Bau nötig. Die [Pflanzprobe](../../tests/haussaum.test.ts)
+und die [Einbauprobe](../../tests/hausblatt.test.ts) prüfen Geometrie, Lichtrechnung und Shaderanschlüsse.
+Die Bildprüfung mit den [Vergleichskameras](#adressen-und-vergleichsschalter) und die
+Retina-Läufe übernimmt die Leitung. Alle folgenden Farb- und Gewichtungswerte sind Setzungen.
+
+- **Wiese.** Die senkrechten Karten in `haussaum.ts` erhielten bisher die blickabhängige
+  Vorder- oder Rückseitennormale mit der Aufwärtskorrektur aus `mitDurchlicht`.
+  Ihr Fuß erhielt zusätzlich den Faktor 0,52. Der Fotoausgleich 1,9 aus D272 fehlte.
+  Sie empfangen Schatten und werfen selbst keine. Die Gewichtung der Bildschirmverdeckung
+  ist ohne Bildprüfung unbekannt. Beide Karten verwenden jetzt die aus den Fußkanten
+  bestimmte Hangneigung nach D1461. Der örtliche D1539-Mittelton trägt 72 % bei.
+  Die breiten D272-Horste nutzen den belegten Ausschnitt ab der Wurzel nach
+  `gras-horste.json`. Zwei Windkarten pro Horst ersetzen weiterhin die einzelnen Blätter.
+  Bei gleichem Bestand gelten 12 cm Mindestabstand der Graswurzeln, am Pfad 9 cm und
+  für Stauden 6 cm. Zwischen 5 und 8 m laufen Dichte und Scanverstärkung aus. Der
+  Weltboden behält seinen Grundton. Schutt wird nur im Bereich von Kies und Tritt gelesen.
+- **Glas.** Die Scheibe spiegelt den gemeinsamen Wasserhimmel. Der enthält keine
+  Bäume. Für die vier Laubbäume mit dem größten Verhältnis aus Höhe und Abstand
+  vor den Fensterseiten im Umkreis von 85 m dient die D367-Buche 0 an den jeweiligen
+  Weltpositionen als Näherung. Die Scheibensteigung folgt zwei Wellen mit 0,3 mm
+  Amplitude und 20 bzw. 37 rad/m. [Hausglas](../../src/world/hausglas.ts) verwendet
+  Fresnel nach Schlick mit n = 1,52 aus dem Hausbau. Beide Grenzflächen zusammen
+  reflektieren bei senkrechtem Einfall rund 8,17 %. Bei 4 mm Dicke bleiben Absorption
+  und Strahlversatz unberücksichtigt. Der Vorhang ist Teil der Nahgeometrie.
+- **Farbe und Licht.** Vor Feuchte und Moos bleiben im linearen RGB 31 % der
+  Abweichung vom Helligkeitsgrau am Kalk, 39 % am Bauholz und 64 % am Frisch- und
+  Spaltholz. Der Fensterstock erhält den Faktor 1,62. Die Oberflächenschichten bleiben
+  erhalten. Je Ecke liefert die Wand unter einer langen Kante mit lichter Höhe h
+  und Resttiefe d in m den Himmelsanteil h / √(h² + d²). Der Boden unter der Laube
+  gilt für die Rückstrahlung als eben. Die Gewichtung beträgt 0,48 für den freien
+  Boden und 0,5 für den oberen Halbraum, innen bleiben 8 % der Streulichtvorgabe.
+  Das ersetzt eine weitere Lichtberechnung pro Bild. Die Schattenkarte bleibt aktiv.
+
 ## Vierte Spielrunde zu D1720/D1721 am 28.12.2026
 
 Der Adressschalter bleibt bei 2. Die Spielprobe vergleicht die gelieferten drei Dateien byteweise
@@ -153,7 +189,7 @@ bleiben erhalten. Das ist eine Geometrieprüfung ohne GPU. Bild und Bildzeiten p
 
 ### Adressen und Vergleichsschalter
 
-Nach dem Bau im Œntal `?musterhaus=2&absetzen=406.65,-808.67,54.77&zeit=0.45&messung=1` öffnen.
+Im Œntal `?region=oental&musterhaus=2&pixel=2&absetzen=406.65,-808.67,54.77&zeit=0.45&messung=1` öffnen.
 Nur der Wert 2 aktiviert das Haus. Ohne Schalter bleibt der Bestand. WASD bewegt die Figur,
 Q/E dreht, T/G neigt, F öffnet die Stube am Tritt und F3 schaltet die Messanzeigen.
 Für den Vergleich denselben Bildausschnitt, Ladezeitpunkt und Wetterstand verwenden.
@@ -165,8 +201,9 @@ Die folgenden Koordinaten sind aus `hauslage` und dem Hausblatt umgerechnet, die
 | Nahkamera aus dem Hausblatt | `&kamera=401.838,124.083,-809.072,397.365,124.263,-812.879&fov=38.88` |
 | Detail 2 m vor der Wand | `&kamera=398.930,124.163,-811.628,397.290,124.113,-812.773&fov=47.92` |
 
-Je Lauf nur einen Zusatz verwenden. Das Ziel von 20 ms kommt von Flo. Die Kosten der einzelnen
-Teile lassen sich erst am M1 bestimmen. Die Schalter wirken nur auf das neue Haus.
+Je Lauf nur einen Zusatz verwenden. Seit Runde 5a für Bilder und Messläufe immer
+`pixel=2` setzen. Flo nennt 24 ms mit und ohne Haus als Referenz und höchstens
+0,5 ms Mehrkosten. Die Kosten lassen sich erst am M1 bestimmen. Die Schalter wirken nur auf das neue Haus.
 
 | Zusatz | Vergleich |
 |---|---|

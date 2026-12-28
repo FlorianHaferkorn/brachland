@@ -15,7 +15,9 @@ import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
 import { Kameradach } from '../src/spieler/kameradach.js';
 import { zerlegeBaender } from '../src/world/baender.js';
 import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
-import { SCHATTENANTEIL, STREUFAKTOR } from '../src/world/hauslicht.js';
+import { himmelsfenster, SCHATTENANTEIL, STREUFAKTOR, streulichtAmHaus } from '../src/world/hauslicht.js';
+import { GLAS_F0, spiegelbaeume } from '../src/world/hausglas.js';
+import { blenderBaum, type PropInstanz } from '../src/world/props.js';
 import { agxMitLook } from '../src/scenes/tonwert.js';
 import { mitTallicht } from '../src/world/milbingerlicht.js';
 import { mitMittagshimmel } from '../src/world/mittagshimmel.js';
@@ -93,6 +95,35 @@ test('Tageslicht am Försterhaus vor Verdeckung und Tonkurve',()=>{
   assert.equal(Math.max(0,streu-boden),0,'kein Zuschlag auf besonntem Boden');
 });
 
+test('Schattige Wand unter der Laube und zwei Grenzflächen der Fensterscheibe',()=>{
+  assert.equal(himmelsfenster(0,1),0);
+  assert.equal(himmelsfenster(1,0),1);
+  assert(Math.abs(himmelsfenster(1,1)-Math.SQRT1_2)<1e-12);
+  // Unabhängige Integration des kosinusgewichteten Sichtfaktors über
+  // den Spalt nach der Integration entlang der unendlichen Kante.
+  for (const d of [b.laube.tiefe,b.ueberstand]) {
+    const h=b.fenster.hoehe, dy=h/1000;
+    let offen=0;
+    for(let i=0;i<1000;i++) offen+=dy*d*d/(d*d+((i+.5)*dy)**2)**1.5;
+    assert(Math.abs(himmelsfenster(h,d)-offen)<1e-6);
+  }
+  const licht=(y:number,z=0)=>streulichtAmHaus(b,new THREE.Vector3(b.laenge/2,y,b.breite/2+z),
+    b.traufe+b.dach.pfette-b.ueberstand*Math.tan(b.neigung*Math.PI/180));
+  assert(licht(b.geschoss)>0 && licht(b.geschoss)<licht(2) && licht(2)<licht(1));
+  assert(licht(b.geschoss,.9)>licht(b.geschoss,.2));
+  assert(licht(b.traufe)<licht(b.geschoss+b.fenster.oben));
+  // n=1,52 aus dem Hausbau. Fresnel bei senkrechtem Einfall und
+  // Mehrfachreflexion ohne Absorption, explizit bis zum achten Rücklauf.
+  assert(Math.abs(GLAS_F0-(.52/2.52)**2)<1e-12);
+  const f=GLAS_F0;
+  let spiegel=f, durch=0;
+  for(let i=0;i<8;i++) {
+    spiegel+=(1-f)**2*f**(2*i+1);
+    durch+=(1-f)**2*f**(2*i);
+  }
+  assert(Math.abs(spiegel-2*f/(1+f))<1e-12 && Math.abs(spiegel+durch-1)<1e-12);
+});
+
 test('Försterhaus im Œntal mit Kollision, Tritt, Zutritt, Regenschutz und Kameradach', async t=>{
   const suche = '?musterhaus=2';
   assert.equal(b.spiel.ort,ort.id);
@@ -137,8 +168,22 @@ for daten in dateien.values():
   const bau = paket.aufstellen(welt,feld)!;
   assert.equal(bau.haeuser.length,1);
   const haus = bau.haeuser[0], l = haus.lage, stufen = haus.modell.stufen;
+  const baeume = [10,18,26,34,42,-8,95].map((v):PropInstanz=>{
+    const [x,z]=l.welt(b.laenge/2,v);
+    return {art:'laubbaum',variante:0,skalierung:1,drehung:0,position:[x,l.y,z]};
+  });
+  const spiegel=spiegelbaeume(l,baeume);
+  assert.deepEqual(spiegel.map(a=>Math.round(a.entfernung)),[34,26,18,10]);
+  const buche=blenderBaum('buche',0,'fern')!;
+  for(const a of spiegel) {
+    const [u,v]=l.lokal(a.ort.x,a.ort.z);
+    assert(Math.abs(u-b.laenge/2)<1e-6 && Math.abs(v-a.entfernung)<1e-6);
+    assert(Math.abs(a.ort.y-buche.impostor!.unten/a.ort.w-l.y)<1e-6);
+    assert(a.ansicht>=0 && a.ansicht<buche.impostor!.ansichten);
+  }
   const farne = bau.pflanzen(bau.haeuser,[],bau.feld);
   assert.equal(farne.length,b.spiel.saum.farn);
+  bau.pflanzen(bau.haeuser,baeume,bau.feld);
   for (const {art,position:[x,y,z]} of farne) {
     assert.equal(art,'farn');
     assert(Math.abs(y-hoeheAufFlaeche(bau.feld,x,z))<.001,'Farn steht auf dem Hang');
@@ -275,7 +320,7 @@ for daten in dateien.values():
 
 function pruefeOberflaeche(nah: THREE.Group) {
   const netze = new Set<string>();
-  let front=0, dunkel=1, hell=0, grat=0;
+  let front=0, dunkel=1, hell=0, grat=0, rahmen=0, innen=0, gardine=0;
   const bretter=new Set<number>(), koepfe=new Set<number>();
   const laube=blatt.laube, unten=b.geschoss+laube.diele+laube.holm, oben=unten+laube.bruestung-2*laube.holm;
   nah.updateMatrixWorld(true);
@@ -293,11 +338,24 @@ function pruefeOberflaeche(nah: THREE.Group) {
       assert(licht>shader.fragmentShader.indexOf('#include <aomap_fragment>'));
       assert(licht<shader.fragmentShader.indexOf('vec3 totalDiffuse ='));
       assert(shader.fragmentShader.includes(STREUFAKTOR.toFixed(8)));
+      assert(shader.fragmentShader.includes('hemisphereLights[0].skyColor'));
+      assert(shader.fragmentShader.includes('vHausLicht.x * ao'));
+    } else {
+      assert.equal(gruppe,'glas');
+      assert(!m.depthWrite && !o.castShadow);
+      assert(shader.fragmentShader.includes(GLAS_F0.toFixed(9)));
+      assert(shader.fragmentShader.includes('diffuseColor.a = 2.*fGlas/(1.+fGlas)'));
+      assert(shader.fragmentShader.includes('getIBLRadiance(blickGlas,normal,roughnessFactor)'));
+      assert(shader.fragmentShader.includes('reflect(-blickGlas,normal)'));
+      assert(shader.fragmentShader.indexOf('vec2 welleGlas')<shader.fragmentShader.indexOf('vec3 strahlGlas'));
+      assert.equal(shader.uniforms.uHausBuche.value.image.src,'/material/baum-buche-0-fern-farbe.webp');
+      assert(shader.uniforms.uHausBaum.value.every((p:THREE.Vector4)=>p.w>0));
     }
     const lage: THREE.Matrix4=shader.uniforms.uHausLage.value;
     assert(lage.equals(o.matrixWorld) && !lage.equals(new THREE.Matrix4()));
     const ort = g.getAttribute('position'), regen = g.getAttribute('zustand'), uv = g.getAttribute('uv');
     const himmel = g.getAttribute('_himmel'), farbe = g.getAttribute('color');
+    const fuellung = g.getAttribute('hausLicht');
     const p = new THREE.Vector3();
     const kalk = gruppe==='kalk', grob = gruppe==='grob';
     if (kalk || grob) {
@@ -341,6 +399,16 @@ function pruefeOberflaeche(nah: THREE.Group) {
       p.fromBufferAttribute(ort,i).applyMatrix4(lage);
       assert(Math.abs(p.y-regen.getY(i))<1e-5);
       const art=Math.round(farbe.getX(i)*255);
+      if (fuellung.getY(i)>0) {
+        assert.equal(art,9);
+        assert(p.z<=b.breite/2-b.fenster.ruecksprung+.001);
+        rahmen++;
+      }
+      if (fuellung.getZ(i)<.1) innen++;
+      if (art===24) {
+        assert.equal(fuellung.getZ(i),1);
+        gardine++;
+      }
       if (art===9 && p.y>unten+.05 && p.y<oben-.05 && p.z>b.breite/2+laube.tiefe-laube.pfosten) {
         bretter.add(Math.round(farbe.getZ(i)*255));
         assert(Math.abs(farbe.getW(i)-(p.y-unten)/(oben-unten))<.003,'Brettlänge über den Zwischenringen');
@@ -362,6 +430,7 @@ function pruefeOberflaeche(nah: THREE.Group) {
   });
   assert.deepEqual(netze,new Set(['fest','kalk','grob','glas']));
   assert(front>500,'Zusammenhängende Kalkfläche mit aufrechter UV in Metern');
+  assert(rahmen>0 && innen>0 && gardine>0,'Rahmen, dunkle Rückwände und belichtete Gardinen im gepackten Haus');
   assert(hell-dunkel>.35);
   assert(bretter.size>40 && koepfe.size>=10,'Eigenständige Brettfarben und Rissrichtungen nach Meshopt');
   assert(grat>0,'18-mm-Falz im gepackten Farbattribut');

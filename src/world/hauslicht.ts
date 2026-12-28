@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Hausblatt } from '../data/schema.js';
 import type { Hauslage } from './hauslage.js';
 
 /** D1721. Näherung für fehlende diffuse Rückstrahlung im Freien.
@@ -8,12 +9,37 @@ import type { Hauslage } from './hauslage.js';
 export const SCHATTENANTEIL = .19;
 export const STREUFAKTOR = SCHATTENANTEIL/(1-SCHATTENANTEIL);
 
+/** Anteil des oberen Halbraums an einer senkrechten Wand unter einer
+ * langen waagerechten Kante. Projektion der sichtbaren Richtungen auf
+ * die Wand ergibt eine halbe Ellipse mit Halbachsen 1 und h/hypot(h,d).
+ * h = lichte Höhe, d = Resttiefe bis zur Kante, beide in m. */
+export function himmelsfenster(h:number,d:number) {
+  return d<=0 ? 1 : h<=0 ? 0 : h/Math.hypot(h,d);
+}
+
+/** Einmal je Ecke in Hausmetern. Die äußere Sparrenunterkante folgt
+ * bau.py. Einzelne Balken und Fugen bleiben in der gebackenen Sicht.
+ * Für die Untersicht zählt die vom offenen Boden aus sichtbare Fläche
+ * jenseits der Trauflinie (Näherung mit horizontalem Boden). */
+export function streulichtAmHaus(b:Hausblatt, ort:THREE.Vector3, traufkante:number) {
+  const {x,y,z}=ort, giebel=Math.max(-x,x-b.laenge), seite=Math.abs(z)-b.breite/2;
+  // 1 mm Toleranz an der quantisierten Unterkante der Dielen.
+  const laube=y<=b.geschoss+.001 && (z>=b.breite/2-b.laube.tiefe || x<=b.laube.tiefe);
+  const h=laube ? b.geschoss : traufkante;
+  const d=laube ? b.laube.tiefe-Math.max(-x,z-b.breite/2) : b.ueberstand-Math.max(giebel,seite);
+  const offen=himmelsfenster(h-y,d);
+  const boden=.5*(1-d/Math.hypot(h,d));
+  // Setzungen für die Rückstreuung vom Vorplatz und den Anteil des
+  // Himmels an der Wand. Die Öffnung gilt für diffuse Strahlung.
+  return .48*boden+.5*offen;
+}
+
 /** Nach Scan, Haus- und Ortsverdeckung, vor der Tonkurve. Von der
  * Mindestbestrahlung abziehen, was die Fläche bereits erreicht. Damit
  * bleibt der direkte Strahl einschließlich Schattenkarte unangetastet.
  * Unter der Laube und in Fugen weniger Rücklicht. Bei tief stehender
  * Sonne begrenzt der Einfallswinkel auf die Wiese die Rückstrahlung. */
-export function mitHauslicht(fragment: string, gewicht: string, sicht = '1.') {
+export function mitHauslicht(fragment: string, gewicht: string, sicht = '1.', haus = false) {
   const stelle = 'vec3 totalDiffuse =';
   return fragment.replace(stelle, /* glsl */ `
     #if NUM_DIR_LIGHTS > 0
@@ -23,6 +49,11 @@ export function mitHauslicht(fragment: string, gewicht: string, sicht = '1.') {
         float einfall = smoothstep(0., .5, sonneHaus.y);
         vec3 streuHaus = BRDF_Lambert(material.diffuseContribution) * directionalLights[0].color
           * (${STREUFAKTOR.toFixed(8)} * einfall * mix(.60,1.,${sicht}));
+        ${haus ? `#if NUM_HEMI_LIGHTS > 0
+          streuHaus += BRDF_Lambert(material.diffuseContribution) * hemisphereLights[0].skyColor
+            * (vHausLicht.x * ao);
+        #endif
+          streuHaus *= vHausLicht.z;` : ''}
         vec3 fehltHaus = streuHaus - reflectedLight.directDiffuse - reflectedLight.indirectDiffuse;
         reflectedLight.indirectDiffuse += hausAnteil * max(vec3(0.), fehltHaus);
       }

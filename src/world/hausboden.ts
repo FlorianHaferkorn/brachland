@@ -1,49 +1,50 @@
 /** D1721. Die vorhandenen Scanlagen der Geländekachel tragen auch den
  * Vorplatz. So teilen sich Böschung, Gras und Tritt dieselben Dreiecke. */
 import * as THREE from 'three';
+import { NARBENMITTEL } from './grasfluss.js';
 import { mitHauslicht } from './hauslicht.js';
 import type { Hauslage } from './hauslage.js';
 
-// Farbsetzung in linearem RGB nach der Wiese am Försterhaus. Der rötliche
-// Boden des Sparse-Grass-Scans liefert nur Struktur und keine Eigenfarbe.
-// 2 m je Kachel nach assets/HERKUNFT.md, weicher Auslauf außerhalb der 8 m.
+// Die Weltwiese liefert Grundton und Relief bis zum Kies. Nur die Zeichnung
+// der unteren Blattlage verstärken. 2 m je Scan nach assets/HERKUNFT.md.
 const BELAG = /* glsl */ `
 {
   vec2 p = vWeltPos.xz - uHausort.xy;
   vec2 ort = vec2(dot(p,uHausort.zw),dot(p,vec2(-uHausort.w,uHausort.z)));
   vec2 rand = abs(ort)-uGrundriss.xy;
   float abstand = length(max(vec2(0.),rand));
-  // Nur das Licht läuft innerhalb des letzten Meters aus. Der Belag
-  // behält seinen bisherigen Übergang aus Runde 3.
   hausLichtrand = max(hausLichtrand,1.-smoothstep(uGrundriss.z-1.,uGrundriss.z,abstand));
   vec2 scanUV = vWeltPos.xz*.5;
   vec2 dx = dFdx(scanUV), dy = dFdy(scanUV);
-  if (abstand < uGrundriss.z+1.5) {
+  if (abstand < uGrundriss.z) {
     vec4 gruen = textureGrad(uWieseFarbe,scanUV,dx,dy);
-    vec4 kies = textureGrad(uSchuttFarbe,scanUV*2.,dx*2.,dy*2.);
+    float anteil = 1.-smoothstep(uGrundriss.z*.625,uGrundriss.z,abstand);
+    // Mittel des Scans aus D1539. Kein flächiger Farbauftrag an der Böschung.
+    #ifdef GRASNARBE
+      float blatt = dot(gruen.rgb,vec3(.2126,.7152,.0722))/dot(vec3(${NARBENMITTEL.join(",")}),vec3(.2126,.7152,.0722));
+    #else
+      float blatt = 2.*dot(gruen.rgb,vec3(.2126,.7152,.0722));
+    #endif
+    diffuseColor.rgb *= 1.+.46*anteil*clamp(blatt-1.,-.84,1.35);
     float d = max(0.,ort.y-uGrundriss.y);
     // Entspricht pfadabstand. Ausgetretene Mitte, ausgefranste Ränder.
     float quer = abs(ort.x-uPfad.x+.12*d*(1.-exp(-d*.5)));
-    float streu = .16*(gruen.a-.5)+.22*(kies.a-.5);
-    float pfad = step(0.,ort.y)*(1.-smoothstep(-.19,.16,quer-uPfad.y+streu));
-    float saum = 1.-smoothstep(-.23,.16,abstand-uGrundriss.w+streu);
-    float korn = dot(kies.rgb,vec3(.2126,.7152,.0722));
-    float halm = dot(gruen.rgb,vec3(.2126,.7152,.0722));
-    #ifdef GRASNARBE
-      halm *= 5.;
-    #endif
-    float trupp = bodenRauschen(vWeltPos.xz*.84);
-    vec3 narbe = mix(vec3(.043,.061,.016),vec3(.114,.129,.041),trupp)
-              * clamp(.14+1.49*halm+.32*(gruen.a-.5),.26,1.9);
-    vec3 splitt = mix(vec3(.135,.12,.093),vec3(.184,.172,.143),saum)
-               * clamp(.10+1.80*korn,.32,1.64);
-    float offen = max(saum,pfad);
-    float anteil = 1.-smoothstep(uGrundriss.z,uGrundriss.z+1.5,abstand);
-    diffuseColor.rgb = mix(diffuseColor.rgb,mix(narbe,splitt,offen),anteil);
-    vec3 grasN = textureGrad(uWieseNormal,scanUV,dx,dy).xyz*2.-1.;
-    vec3 kiesN = textureGrad(uSchuttNormal,scanUV*2.,dx*2.,dy*2.).xyz*2.-1.;
-    vec3 belag = scanAufWelt(mix(grasN,kiesN,offen),normalize(vWeltNormal));
-    normal = normalize(mix(normal,mat3(viewMatrix)*belag,anteil));
+    // Kein zweites Paar Schuttproben auf der gesamten Wiese. Der
+    // Vorlauf von 40 cm umfasst Streuung und weiche Kante vollständig.
+    if (abstand < uGrundriss.w+.40 || (ort.y>=0. && quer < uPfad.y+.40)) {
+      vec4 kies = textureGrad(uSchuttFarbe,scanUV*2.,dx*2.,dy*2.);
+      float streu = .16*(gruen.a-.5)+.22*(kies.a-.5);
+      float pfad = step(0.,ort.y)*(1.-smoothstep(-.19,.16,quer-uPfad.y+streu));
+      float saum = 1.-smoothstep(-.23,.16,abstand-uGrundriss.w+streu);
+      float korn = dot(kies.rgb,vec3(.2126,.7152,.0722));
+      vec3 splitt = mix(vec3(.135,.12,.093),vec3(.184,.172,.143),saum)
+                 * clamp(.10+1.80*korn,.32,1.64);
+      float offen = max(saum,pfad)*hausLichtrand;
+      diffuseColor.rgb = mix(diffuseColor.rgb,splitt,offen);
+      vec3 kiesN = textureGrad(uSchuttNormal,scanUV*2.,dx*2.,dy*2.).xyz*2.-1.;
+      vec3 belag = scanAufWelt(kiesN,normalize(vWeltNormal));
+      normal = normalize(mix(normal,mat3(viewMatrix)*belag,offen));
+    }
   }
 }
 `;

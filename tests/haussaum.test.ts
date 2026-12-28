@@ -6,7 +6,10 @@ import * as THREE from 'three';
 import blatt from '../content/hausblaetter/foersterhaus.json';
 import { Hausblatt } from '../src/data/schema.js';
 import { hauslage } from '../src/world/hauslage.js';
-import { freierHaussaum, hausfarne, haussaum } from '../src/world/haussaum.js';
+import { freierHaussaum, hausfarne, haussaum, wiesenausschnitt } from '../src/world/haussaum.js';
+import { krautMaterial } from '../src/scenes/Hofkraut.js';
+import { BLATTHANG } from '../src/world/grasfluss.js';
+import { BIOM_FARBE } from '../src/world/terrain.js';
 import { baueBodenMaterial } from '../src/world/bodenmaterial.js';
 import { hausboden } from '../src/world/hausboden.js';
 import { hausabstand, hauswiese, kiesbreite, pfadabstand, ranken, saumplan, wiesenkarten } from '../src/world/haussaumplan.js';
@@ -18,7 +21,8 @@ const l = hauslage(b,[4,3],.61,[0,20],2,[
   {art:'Bank',x0:bankachse-bank[0]/2,x1:bankachse+bank[0]/2,z0:w,z1:w+bank[1],hoehe:bank[2]},
 ]);
 // Die geneigte Prüfebene deckt feste Höhen und vertauschte Hausachsen auf.
-const feld = { hoehe:(x:number,z:number)=>2+.029*x-.12*z, breiteMeter:64, tiefeMeter:64 } as HoehenFeld;
+const feld = { hoehe:(x:number,z:number)=>2+.029*x-.12*z, breiteMeter:64, tiefeMeter:64,
+  bodenfarbe:(_x,_z,ton)=>ton.set(BIOM_FARBE.wiese) } as HoehenFeld;
 
 test('Ein Wurzelstock mit angeschlossenen Seitentrieben am Giebel und über dem ganzen Fenster',()=>{
   const holz = ranken(b).filter(a=>!a.wein), wurzeln = b.vorplatz.efeu.wurzeln;
@@ -126,11 +130,32 @@ test('Hochwuchs belegt die Karte und der Trittpfad hat beidseitig dichte Säume'
   const innen=wiese.filter(a=>hausabstand(b,a.u,a.v)<b.laube.tiefe);
   const aussen=wiese.filter(a=>hausabstand(b,a.u,a.v)>umfeld.radiusM/2);
   assert(mittel(innen)>mittel(aussen)+.10,'Über 10 cm Höhenunterschied, Setzung');
+  // Summe der Standflächen je Quadratmeter beiderseits des Pfads.
+  // Die Kreisflächen müssen sich überlagern. Lücken im Alpha des
+  // jeweiligen Fotos sind erst in der Spielansicht prüfbar.
+  for (const x of [1,2,3,4,5,10,11,12,13,14]) for (const d of [2,3,4]) {
+    const flaeche=wiese.filter(a=>a.u>=x && a.u<x+1 && a.v>=w+d && a.v<w+d+1)
+      .reduce((summe,a)=>summe+Math.PI*(a.mass*.84)**2,0);
+    assert(flaeche>1.5,'Überlappende Horste vor der Fassade bei '+x+' / '+d+' m');
+  }
   for(const seite of [-1,1]) for(let d=2;d<6;d++) {
     const horste=wiese.filter(a=>a.v-w>=d && a.v-w<d+1 &&
       (a.u-b.tuer.x+pfadabstand(b,b.tuer.x,a.v))*seite>0 &&
       pfadabstand(b,a.u,a.v)<umfeld.pfadM/2+1);
     assert(horste.length>=30,'Mindestens 30 Horste je m² am Pfad, Setzung');
+  }
+});
+
+test('D272 nutzt die Scan-Höhe bis zur Spitze, die Wurzeln bleiben in derselben Atlaszeile',()=>{
+  const atlas=JSON.parse(readFileSync('public/material/gras-horste.json','utf8'));
+  const {decke}=wiesenkarten(atlas.kacheln);
+  assert(decke.length>=3);
+  for (const k of atlas.kacheln) {
+    const [x,y,w,h]=wiesenausschnitt(k);
+    const [u,v,du,dv]=k.rect;
+    assert(Math.abs((1-v-y)*atlas.hoehe-4)<1e-8);
+    assert(x>u && x+w<u+du && y+h>1-v-dv);
+    assert(Math.abs(-h/dv*k.groesse-k.hoehe)<.002,'2 mm Rundungsspielraum der Atlasmaße');
   }
 });
 
@@ -161,6 +186,8 @@ test('Der Vorplatz hat acht Meter Radius und der Trittpfad bleibt bis zum Weg fr
     assert.equal(sh.fragmentShader.includes('vec3 streuHaus'),an);
     if(an) {
       assert(sh.fragmentShader.includes('smoothstep(uGrundriss0.z-1.,uGrundriss0.z,abstand)'));
+      assert(sh.fragmentShader.includes('1.-smoothstep(uGrundriss0.z*.625,uGrundriss0.z,abstand)'));
+      assert(sh.fragmentShader.includes('if (abstand < uGrundriss0.z)'));
       const o=sh.uniforms.uHausort0.value, [x,z]=l.welt(2,w+1);
       assert(Math.abs((x-o.x)*o.z+(z-o.y)*o.w+b.laenge/2-2)<1e-8);
       assert(Math.abs((z-o.y)*o.z-(x-o.x)*o.w-w-1)<1e-8);
@@ -187,13 +214,24 @@ test('Wein am Giebel wächst aus dem Boden und bleibt an der untersten Laube',()
 
 test('Beide Enden jeder Windkarte schließen auf geneigten Geländedreiecken an',t=>{
   t.mock.method(THREE.ImageLoader.prototype,'load',()=>({}));
-  const s=haussaum(l,feld,{value:0},new THREE.Vector2(0,1),()=>{},m=>m.clone(),true,true);
+  const s=haussaum(l,feld,{value:0},new THREE.Vector2(0,1),()=>{},krautMaterial,true,true);
   t.after(()=>s.entsorge());
   const gras=s.gruppe.children[3] as THREE.InstancedMesh;
+  assert(!gras.castShadow && gras.receiveShadow);
+  const material=gras.material as THREE.MeshStandardMaterial;
+  const sh={...THREE.ShaderLib.standard,uniforms:THREE.UniformsUtils.clone(THREE.ShaderLib.standard.uniforms)};
+  material.onBeforeCompile(sh as Parameters<typeof material.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+  assert.equal(material.side,THREE.DoubleSide);
+  assert(sh.vertexShader.includes('vec2 hang = fusskante.zw + flanke'));
+  assert(sh.fragmentShader.indexOf('normal = normalize(vNormal)')>sh.fragmentShader.indexOf('#include <normal_fragment_maps>'));
+  assert(sh.fragmentShader.indexOf('normal = normalize(vNormal)')<sh.fragmentShader.indexOf('#include <lights_physical_fragment>'));
   const fuss=gras.geometry.getAttribute('fusskante'), m=new THREE.Matrix4(), p=new THREE.Vector3();
   assert.equal(gras.count,2*(b.spiel.saum.gras+umfeld.horste+umfeld.stauden));
   for (let i=0;i<gras.count;i++) {
     gras.getMatrixAt(i,m);
+    // Exakter Gradient der Prüfebene, unabhängig von der Kartendrehung.
+    assert(Math.abs(fuss.getZ(i)+.029*BLATTHANG)<1e-5);
+    assert(Math.abs(fuss.getW(i)-.12*BLATTHANG)<1e-5);
     for(const seite of [-1,1]) {
       p.set(seite/2,seite<0 ? fuss.getX(i) : fuss.getY(i),0).applyMatrix4(m);
       assert(Math.abs(p.y-hoeheAufFlaeche(feld,p.x,p.z))<.00001);

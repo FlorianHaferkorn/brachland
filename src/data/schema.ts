@@ -296,7 +296,10 @@ export const Hausblatt = z.object({
   stein: z.object({ tiefe: hausMeter, hoehe: hausMeter }),
   raster: z.array(hausMeter).nonempty(),
   tuer: z.object({ x: hausMeter, breite: hausMeter, tritt: hausMeter, schwelle: hausMeter }),
-  fenster: z.object({ breite: hausMeter, hoehe: hausMeter, oben: hausMeter, bruestung: hausMeter }),
+  fenster: z.object({ breite: hausMeter, hoehe: hausMeter, oben: hausMeter, bruestung: hausMeter,
+    ruecksprung: hausMeter, tiefe: hausMeter }),
+  dach: z.object({ pfette: hausMeter }),
+  mauer: hausMeter, holz: z.object({ block: hausMeter }),
   laube: z.object({ tiefe: hausMeter, balken: hausMeter, feld: hausMeter, diele: hausMeter, bruestung: hausMeter }),
   vorplatz: z.object({ efeu: z.object({ wurzeln: z.array(hausMeter).nonempty(), trieb: hausMeter, blatt: hausMeter }) }),
   spiel: z.object({

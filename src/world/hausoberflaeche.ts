@@ -1,8 +1,9 @@
-/** D1721 Runde 4. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
+/** D1721 Runde 5a. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
  * Farbe in sRGB, alle übrigen Kanäle linear, V nach oben (OpenGL). */
 import * as THREE from 'three';
 import type { Hausblatt } from '../data/schema.js';
 import { mitHauslicht } from './hauslicht.js';
+import { glasbaumkarte, mitHausglas } from './hausglas.js';
 import { ladeBild } from './bildspeicher.js';
 import { wertrauschen } from './wandschaden.js';
 
@@ -77,6 +78,7 @@ function wandkarte(b:Hausblatt) {
 const KOPF = /* glsl */ `
 varying vec3 vHaus;
 varying float vHimmelHaus;
+varying vec3 vHausLicht;
 uniform vec3 uMasse, uLaube;
 uniform vec4 uNaegel;
 uniform sampler2D uHausmaske;
@@ -323,6 +325,7 @@ normal = normalize(hausTbn*vec3(relief.xy*faceDirection,relief.z)-gefaelle);
 
 type Gruppe = 'fest'|'glas'|'kalk'|'grob';
 export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
+  if (probe.stoff) glasbaumkarte();
   if (!vorrat.has(basis)) vorrat.set(basis,karten(basis).catch(e=>{ vorrat.delete(basis); throw e; }));
   const bilder = await vorrat.get(basis)!;
   let maske: THREE.DataTexture | undefined;
@@ -340,7 +343,7 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
       return grau;
     }
     const m = new THREE.MeshStandardMaterial({...bilder[art],vertexColors:true,flatShading:true,side:THREE.DoubleSide,
-      transparent:glas,opacity:glas ? .64 : 1,depthWrite:!glas});
+      transparent:glas,depthWrite:!glas});
     m.forceSinglePass=true;
     if (!relief) m.normalMap=null;
     const karte=maske ??= wandkarte(b);
@@ -350,7 +353,7 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
       : probe.karte==='hoehe' ? 'vec3(clamp(.5+hoeheM/0.008,0.,1.))'
       : probe.karte==='maske' ? 'wand.rga' : probe.karte==='ao' ? 'vec3(vHimmelHaus)' : '';
     Object.assign(m.userData,{glut,hausmaske:karte});
-    m.customProgramCacheKey=()=>['haus-r4',art,relief,probe.ao,ansicht].join('-');
+    m.customProgramCacheKey=()=>['haus-r5a',art,probe.relief,probe.ao,ansicht].join('-');
     m.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,{
         uHausLage:{value:lage}, uHausmaske:{value:karte}, uHaushoehe:{value:bilder.hoehe},
@@ -362,17 +365,28 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
       });
       sh.vertexShader = `varying vec3 vHaus;
         attribute float _himmel;
+        attribute vec3 hausLicht;
+        varying vec3 vHausLicht;
         varying float vHimmelHaus;
         uniform mat4 uHausLage;
       `+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vHaus = (uHausLage*vec4(position,1.)).xyz;
+        vHausLicht = hausLicht;
         vHimmelHaus = _himmel;`);
       const farbe = glas ? `float rau=.12, metall=0., feucht=0., ao=1.;
-        diffuseColor.rgb=vec3(.022,.031,.034);` : `
+        diffuseColor.rgb=vec3(0.);` : `
         vec2 uvM = vMapUv*(65535./1024.);
         float regen = vColor.g;
         ${MASKE}
         ${putz ? PUTZ : BAUTEILE}
+        // Nur Grundfarben in linearem Licht, vor Nässe und Moos.
+        // Setzungen nach Flos Zielbildern. Die Läden behalten ihren Lack.
+        vec3 neutral = vec3(dot(ton,vec3(.2126,.7152,.0722)));
+        ${putz ? 'ton = mix(neutral,ton,.31);' : `
+          if (art==8 || art==9 || art==10 || art==14 || art==15) {
+            ton = mix(neutral,ton,art==10 || art==15 ? .64 : .39);
+            ton *= 1.+.62*vHausLicht.y;
+          }`}
         if (art<=4 || (art>=8 && art<=13)) ton *= 1.-.24*feucht;
         ton = mix(ton,vec3(.044,.067,.014),moos);
         diffuseColor.rgb = ton;`;
@@ -393,10 +407,11 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
         .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
           vec3 hausUmgebung = reflectedLight.indirectDiffuse;`)
         .replace('#include <aomap_fragment>',`#include <aomap_fragment>
-          reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung);
+          reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung) * vHausLicht.z;
           reflectedLight.indirectSpecular *= max(.35,ao);`)
         .replace('#include <emissivemap_fragment>','if (art==20 || art==21) totalEmissiveRadiance += vec3(.30,.21,.11)*los*uGlut;');
-      if (!glas) sh.fragmentShader = mitHauslicht(sh.fragmentShader,'1.','ao');
+      if (!glas) sh.fragmentShader = mitHauslicht(sh.fragmentShader,'1.','ao',true);
+      else mitHausglas(sh,m.userData.spiegelbaeume ?? [],probe.relief);
       if (ansicht) sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>',
         `gl_FragColor.rgb = ${ansicht};`);
       if (relief) sh.fragmentShader='#define HAUS_RELIEF\n'+sh.fragmentShader;

@@ -1,0 +1,111 @@
+/** D1721. Eine Fläche pro Scheibe im GLB. Luft/Glas/Luft, n nach
+ * tools/hausbau/stoffe.py. Keine Absorption und kein Strahlversatz
+ * durch die 4 mm Scheibendicke (Hausblatt). */
+import * as THREE from 'three';
+import { impostorAnsicht, impostorFarbe } from './impostor.js';
+import { blenderBaum, type PropInstanz } from './props.js';
+import type { Hauslage } from './hauslage.js';
+
+const BRECHZAHL = 1.52;
+export const GLAS_F0 = ((BRECHZAHL-1)/(BRECHZAHL+1))**2;
+const BUCHE = blenderBaum('buche',0,'fern')!;
+const RAHMEN = BUCHE.impostor!;
+const ANZAHL = 4;
+
+/** Die Wasserkarte enthält allein den Himmel. Für die gegenüberliegenden
+ * Kronen die D367-Buche als Stellvertreter auf tatsächliche Standorte
+ * setzen. Setzung für den Aufwand: die vier winkelgrößten Laubbäume vor
+ * den Fensterwänden im Umkreis von 85 m (Reichweite der Regenaufnahme). */
+export function spiegelbaeume(l: Hauslage, props: PropInstanz[]) {
+  const baeume = [];
+  for (const p of props) {
+    if (p.art !== 'laubbaum') continue;
+    const [x,y,z] = p.position, dx=l.mx-x, dz=l.mz-z;
+    if (dx*dx+dz*dz > 85*85) continue;
+    const [u,v] = l.lokal(x,z);
+    if (u>=0 && v<=l.b.breite/2) continue;
+    const vorlage = blenderBaum('buche',p.variante,'nah');
+    if (!vorlage || !(p.skalierung>0)) continue;
+    const hoehe = vorlage.hoehe*p.skalierung;
+    const mass = hoehe/BUCHE.hoehe;
+    const blick = impostorAnsicht(dx,dz,p.drehung,RAHMEN.ansichten);
+    const ansicht = blick.misch<.5 ? blick.a : blick.b;
+    const entfernung = Math.hypot(dx,dz);
+    baeume.push({ gewicht:hoehe/entfernung, entfernung, ansicht,
+      ort:new THREE.Vector4(x,y+RAHMEN.unten*mass,z,1/mass) });
+  }
+  return baeume.sort((a,b)=>b.gewicht-a.gewicht).slice(0,ANZAHL).sort((a,b)=>b.entfernung-a.entfernung);
+}
+
+/** Normale aus zwei kleinen Wellen im Scheibenglas. Setzung: Amplitude
+ * jeweils 0,3 mm, Kreiswellenzahlen 20 und 37 rad/m. Die Steigungen
+ * folgen den Ableitungen der Höhen, die Koordinaten den GLB-Hausmetern. */
+const WELLEN = /* glsl */ `
+  vec3 hochGlas = mat3(viewMatrix)[1];
+  vec3 querGlas = cross(hochGlas,normal);
+  vec2 lageGlas = vec2(vHaus.x+vHaus.z,vHaus.y);
+  vec2 welleGlas = .0003*vec2(20.,37.)*cos(vec2(20.,37.)*lageGlas);
+  normal = normalize(normal - querGlas*welleGlas.x - hochGlas*welleGlas.y);
+`;
+
+const SPIEGEL = /* glsl */ `
+  vec3 blickGlas = normalize(vViewPosition);
+  vec3 strahlGlas = reflect(-blickGlas,normal)*mat3(viewMatrix);
+  vec3 ortGlas = cameraPosition - vViewPosition*mat3(viewMatrix);
+  vec3 himmelGlas = vec3(0.), grundGlas = vec3(0.);
+  #if NUM_HEMI_LIGHTS > 0
+    himmelGlas = hemisphereLights[0].skyColor * RECIPROCAL_PI;
+    grundGlas = hemisphereLights[0].groundColor * RECIPROCAL_PI;
+  #endif
+  vec3 bildGlas = himmelGlas;
+  #ifdef USE_ENVMAP
+    bildGlas = getIBLRadiance(blickGlas,normal,roughnessFactor);
+  #endif
+  bildGlas = mix(grundGlas,bildGlas,smoothstep(-.12,.01,strahlGlas.y));
+  // Schnitt mit der aufrechten Baumkarte entlang des reflektierten
+  // Strahls. Weltlage pro Fragment für Parallaxe von Fenster zu Fenster.
+  float ebeneGlas = max(.0001,length(strahlGlas.xz));
+  vec2 achseGlas = strahlGlas.xz/ebeneGlas;
+  for (int i=0; i<${ANZAHL}; i++) {
+    vec4 baum = uHausBaum[i];
+    vec3 abstand = (baum.xyz-ortGlas)*baum.w;
+    float tiefe = dot(abstand.xz,achseGlas);
+    if (tiefe<=0.) continue;
+    float strecke = length(abstand.xz);
+    float quer = dot(abstand.xz,vec2(achseGlas.y,-achseGlas.x))*strecke/tiefe;
+    float hoch = strecke*strecke*strahlGlas.y/(ebeneGlas*tiefe)-abstand.y;
+    vec2 uvBaum = vec2(.5+quer/${RAHMEN.breite.toFixed(5)},hoch/${RAHMEN.hoehe.toFixed(5)});
+    if (all(lessThan(abs(uvBaum-.5),vec2(.5)))) {
+      uvBaum.x = (uvBaum.x + uHausAnsicht[i])/${RAHMEN.ansichten}.;
+      vec4 krone = textureLod(uHausBuche,uvBaum,1.5);
+      bildGlas = mix(bildGlas,krone.rgb*himmelGlas,krone.a);
+    }
+  }
+  // Fresnel-Schlick je Grenzfläche, dann geometrische Reihe für die
+  // internen Reflexe. Das normale Alphamischen lässt 1-R zum Raum durch.
+  float streifGlas = 1.-clamp(abs(dot(blickGlas,normal)),0.,1.);
+  float fGlas = mix(${GLAS_F0.toFixed(9)},1.,pow4(streifGlas)*streifGlas);
+  diffuseColor.a = 2.*fGlas/(1.+fGlas);
+  // Das Raumlicht D134 gehört zum Durchlass. Das Alphamischen
+  // multipliziert die Ausgabe noch mit R (mindestens 8,17 %).
+  outgoingLight = bildGlas + totalEmissiveRadiance*((1.-diffuseColor.a)/diffuseColor.a);
+`;
+
+export function glasbaumkarte() {
+  return impostorFarbe(BUCHE.datei);
+}
+
+export function mitHausglas(sh: THREE.WebGLProgramParametersWithUniforms,
+  baeume: ReturnType<typeof spiegelbaeume>, relief: boolean) {
+  sh.uniforms.uHausBuche = { value: glasbaumkarte() };
+  sh.uniforms.uHausBaum = { value: Array.from({length:ANZAHL},(_,i)=>baeume[i]?.ort ?? new THREE.Vector4(0,0,0,0)) };
+  sh.uniforms.uHausAnsicht = { value: Array.from({length:ANZAHL},(_,i)=>baeume[i]?.ansicht ?? 0) };
+  // Keine zweite Auswertung des Himmels im Standardwerkstoff. MitRegenfilm
+  // ergänzt die nassen Läufer nach dem Spiegel und vor der Farbausgabe.
+  sh.fragmentShader = `uniform sampler2D uHausBuche;
+    uniform vec4 uHausBaum[${ANZAHL}];
+    uniform float uHausAnsicht[${ANZAHL}];\n`+sh.fragmentShader
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n'+(relief ? WELLEN : ''))
+    .replace('#include <lights_fragment_maps>', '')
+    .replace('#include <opaque_fragment>', SPIEGEL+'\n#include <opaque_fragment>');
+}

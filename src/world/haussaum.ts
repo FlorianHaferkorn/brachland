@@ -2,7 +2,8 @@
  * berechnet. Kies, Ranken, Blätter und Gräser teilen die Blende des Hauses. */
 import * as THREE from 'three';
 import { ladeBild } from './bildspeicher.js';
-import { HORST_SCHWELLE, horstRechteckAbWurzel, ladeHorstAtlas, leereHorstTextur } from './grashorst.js';
+import { HORST_SCHWELLE, horstRechteckAbWurzel, ladeHorstAtlas, leereHorstTextur, type HorstKachel } from './grashorst.js';
+import { BLATTHANG, halmmittel } from './grasfluss.js';
 import { mitSaumlicht } from './hauslicht.js';
 import type { Hauslage } from './hauslage.js';
 import { hauswiese, kiesbreite, ranken, saumplan, wiesenkarten } from './haussaumplan.js';
@@ -162,6 +163,15 @@ function efeu(l: Hauslage) {
   return [triebe,laub];
 }
 
+/** pack.py setzt den Fuß 4 Pixel über den Rand. Eine kurze Kachel
+ * enthält oben bis zu einer halben Leerfläche. Nur diesen Rand kürzen,
+ * damit die Höhe im Hausblatt bis zur fotografierten Spitze zählt. */
+export function wiesenausschnitt(k:HorstKachel & {hoehe?:number}) {
+  const [x,y,w,h]=horstRechteckAbWurzel(k);
+  const innen=376/384;
+  return [x+w*4/384,y+h*4/384,w*innen,h*Math.min(innen,(k.hoehe ?? k.groesse)/k.groesse)] as const;
+}
+
 function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
   // D272. Beide Flanken nutzen dasselbe Foto. Die Fußkante erhält die
   // Höhe an beiden Enden aus dem Gelände, die Windbiegung bleibt darüber.
@@ -171,18 +181,38 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
   basis.dispose();
   m.alphaTest = HORST_SCHWELLE;
   m.alphaToCoverage = true;
-  m.customProgramCacheKey = ()=>'haussaum-horste';
+  m.customProgramCacheKey = ()=>'haussaum-horste-5a';
   m.onBeforeCompile = (sh,r)=>{
     wind.call(m,sh,r);
-    sh.vertexShader = 'attribute vec4 ausschnitt; attribute vec2 fusskante; varying float vSpitze;\n'+
+    sh.vertexShader = 'attribute vec4 ausschnitt, fusskante; varying float vSpitze;\n'+
       sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
       vSpitze = uv.y;
-      vMapUv = ausschnitt.xy + ((4. + 376.*uv)/384.)*ausschnitt.zw;`)
+      vMapUv = ausschnitt.xy + uv*ausschnitt.zw;`)
+      .replace('#include <defaultnormal_vertex>',`
+      // D1461. Die Hülle folgt dem Hang. Nach außen neigen sich die
+      // Blattspitzen stärker als der Wurzelhals. Weltachsen wie der Wind.
+      vec2 flanke = normalize(instanceMatrix[0].xz)*position.x*(.32+.39*uv.y);
+      vec2 hang = fusskante.zw + flanke;
+      vec3 transformedNormal = normalMatrix*vec3(hang.x,1.,hang.y);`)
       .replace('#include <project_vertex>',`
       transformed.y += mix(fusskante.x,fusskante.y,uv.x);
       #include <project_vertex>`);
-    sh.fragmentShader = 'varying float vSpitze;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      diffuseColor.rgb *= mix(.52,1.14,smoothstep(.0,.65,vSpitze))/max(.002,diffuseColor.a);`);
+    sh.fragmentShader = 'varying float vSpitze;\n'+sh.fragmentShader
+      .replace('#include <color_fragment>','')
+      .replace('#include <alphatest_fragment>',`
+      float deckung = diffuseColor.a;
+      #include <alphatest_fragment>
+      // D272 vormultipliziert in linearem Licht. Die Wiese liefert
+      // den lokalen Mittelton, der Scan die Halmzeichnung und die Blüten.
+      vec3 scan = diffuseColor.rgb / max(.002,deckung);
+      float blatt = dot(scan,vec3(.2126,.7152,.0722));
+      vec3 decke = vColor.rgb * clamp(.55+.45*blatt/.125,.55,1.6);
+      diffuseColor.rgb = mix(scan*1.9,decke,.72)*mix(.82,1.12,smoothstep(.0,.62,vSpitze));`)
+      .replace('#include <lights_physical_fragment>',`
+      // Wie im Grasteppich dieselbe Hülle von beiden Seiten. Die
+      // umgedrehte Flächennormale gehört zur Karte, nicht zu den Halmen.
+      normal = normalize(vNormal);
+      #include <lights_physical_fragment>`);
   };
   const stellen = [
     ...saumplan(l,'gras').map(p=>({...p,kraut:false})),
@@ -192,33 +222,50 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
   const g = new THREE.PlaneGeometry(1,1).translate(0,.5,0);
   const netz = new THREE.InstancedMesh(g,m,2*stellen.length);
   const ausschnitt = new THREE.InstancedBufferAttribute(new Float32Array(stellen.length*4),4,false,2);
-  const fuss = new THREE.InstancedBufferAttribute(new Float32Array(stellen.length*4),2);
+  const fuss = new THREE.InstancedBufferAttribute(new Float32Array(stellen.length*8),4);
   g.setAttribute('ausschnitt',ausschnitt);
   g.setAttribute('fusskante',fuss);
-  const farbe = new THREE.Color();
+  const farbe = new THREE.Color(), mittel = new Float32Array(3);
   stellen.forEach(({u,v,mass,drehung,kraut},i)=>{
     const [x,z] = l.welt(u,v), y=hoeheAufFlaeche(feld,x,z);
     o.position.set(x,y,z);
     o.scale.set(mass*(kraut ? 1 : 1.68),mass,mass);
-    farbe.setRGB(.86,1,.75).multiplyScalar(.72+.54*wurf());
+    let nx=0, nz=0;
     for (let j=0;j<2;j++) {
       o.rotation.y = drehung + j*Math.PI/2;
       o.updateMatrix();
       const dx=o.matrix.elements[0]*.5, dz=o.matrix.elements[2]*.5;
       const hub=(s:number)=>(hoeheAufFlaeche(feld,x+s*dx,z+s*dz)-y)/mass;
-      fuss.setXY(i*2+j,hub(-1),hub(1));
+      const links=hub(-1), rechts=hub(1);
+      fuss.setXY(i*2+j,links,rechts);
+      // Beide orthogonalen Steigungen ergeben zusammen den negativen
+      // Höhengradienten. Die Fußkanten liegen bereits in Kartenmetern vor.
+      const faktor=(links-rechts)*mass/(2*(dx*dx+dz*dz));
+      nx+=dx*faktor;
+      nz+=dz*faktor;
       netz.setMatrixAt(i*2+j,o.matrix);
-      netz.setColorAt(i*2+j,farbe);
+    }
+    // D1539 bei mittlerer Feuchte als Näherung. Einmal beim Aufbau.
+    feld.bodenfarbe(x,z,farbe);
+    halmmittel(mittel,0,farbe,0,.94,Math.hypot(nx,nz),!!feld.wiesenTal);
+    farbe.fromArray(mittel).multiplyScalar(.90+.22*wurf());
+    const hangX=BLATTHANG*THREE.MathUtils.clamp(nx,-.8,.8);
+    const hangZ=BLATTHANG*THREE.MathUtils.clamp(nz,-.8,.8);
+    for (let j=i*2;j<i*2+2;j++) {
+      fuss.setZ(j,hangX);
+      fuss.setW(j,hangZ);
+      netz.setColorAt(j,farbe);
     }
   });
   let aktiv=true;
   m.addEventListener('dispose',()=>{ aktiv=false; platzhalter.dispose(); });
   if (typeof document!=='undefined') void ladeHorstAtlas().then(({textur,kacheln})=>{
     if (!aktiv) return;
-    const {gruen,stauden,aehren}=wiesenkarten(kacheln);
+    const {gruen,stauden,aehren,decke}=wiesenkarten(kacheln);
     stellen.forEach(({kraut,mass},i)=>{
-      const auswahl=kraut ? stauden : mass>l.b.spiel.umfeld.wuchshoeheM.aussen[1] ? aehren : gruen;
-      ausschnitt.setXYZW(i,...horstRechteckAbWurzel(auswahl[Math.floor(wurf()*auswahl.length)]));
+      const hoch=mass>l.b.spiel.umfeld.wuchshoeheM.aussen[1];
+      const auswahl=kraut ? stauden : hoch && wurf()<.42 ? aehren : decke.length && wurf()<.72 ? decke : gruen;
+      ausschnitt.setXYZW(i,...wiesenausschnitt(auswahl[Math.floor(wurf()*auswahl.length)]));
     });
     ausschnitt.needsUpdate=true;
     m.map=textur;
