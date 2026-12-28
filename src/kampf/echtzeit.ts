@@ -49,7 +49,7 @@ import { neueAusdauer, reicht, schritt as ausdauerSchritt, verbrauche, type Ausd
 // D427: Trefferstopp nach Wucht. `gewicht.ts` nimmt aus diesem Modul nur Typen — kein Kreis zur Laufzeit.
 import { schlagWucht, trefferImpuls, trefferstopp } from './gewicht.js';
 
-export type Phase = 'bereit' | 'vorlauf' | 'aktiv' | 'erholung' | 'rolle' | 'block' | 'betaeubt' | 'zucken' | 'gefallen'
+export type Phase = 'bereit' | 'vorlauf' | 'aktiv' | 'erholung' | 'rolle' | 'schritt' | 'block' | 'betaeubt' | 'zucken' | 'gefallen'
   /** D376: Die Spielerin kanalisiert die Marke auf einen gebundenen Gegner — nur mit `Kampfwelt.marke`. */
   | 'reinigen'
   /** D903: Die Spielerin trinkt aus der Sudflasche — nur mit `Kampfwelt.flasche`. */
@@ -140,6 +140,8 @@ export interface KampfWerte {
   /** Lauftempo der KI in m/s; ohne Angabe `GEGNER_KI.tempo`. */
   tempo?: number;
   rolle: Rolle;
+  /** D1462: Nur die Spielerin mit Kimodo kann kurz ausweichen. Zeiten in s. */
+  schritt?: Rolle & { folgeAb: number; halteschwelle: number };
   lebenMax: number;
   haltungMax: number;
   /** Haltung je Sekunde zurück, sobald `haltungRuhe` s lang kein Treffer kam. */
@@ -243,8 +245,16 @@ export const SPIELERIN: KampfWerte = {
 /** D1338: Dieselbe Regel für Welt, Arena, Regenten, Clip und Bot. */
 export const KIMODO_SPIELERIN: KampfWerte = {
   ...SPIELERIN,
+  schritt: BEWEGUNG.schritt,
   rolle: { ...SPIELERIN.rolle, dauer: BEWEGUNG.ausweichen.kimodo, bremsen: BEWEGUNG.ausweichen.bremsen },
 };
+
+/** D1462: Weg in m bei stetigem Antritt und Abbremsen. Die Ableitung
+ * 30u²(1−u)² verschwindet an beiden Enden, ebenso die zweite Ableitung. */
+export function schrittweg(s: Rolle, zeit: number): number {
+  const u = Math.min(1, Math.max(0, zeit / s.dauer));
+  return s.strecke * u ** 3 * (10 + u * (6 * u - 15));
+}
 
 /** Mittlere Geschwindigkeit über ein Teilstück bei konstanter Bremskraft.
  * Ohne Probe bleibt auch die Reihenfolge der Gleitkommaoperationen erhalten. */
@@ -545,7 +555,7 @@ export interface Kaempfer {
   schwung: number;
   /** Wen der laufende Schwung schon erreicht hat — ein Schwung trifft jedes Ziel höchstens einmal. */
   erreicht: Set<string>;
-  /** Richtung der laufenden Rolle, Einheitsvektor oder (0, 0) für eine Rolle auf der Stelle. */
+  /** Richtung der laufenden Rolle oder des Ausweichschritts, Einheitsvektor oder (0, 0) für eine Rolle auf der Stelle. */
   rolleX: number; rolleZ: number;
   /** Sekunden seit dem letzten Schlagbeginn — wer am längsten nicht dran war, bekommt das Angriffsrecht. */
   seitSchlag: number;
@@ -565,7 +575,7 @@ export interface Kaempfer {
   kombo: number;
   komboOffen: number;
   /** Gepufferte Eingabe (D171) mit Restzeit. */
-  puffer: { art: 'leicht' | 'schwer' | 'rolle'; rest: number; rx: number; rz: number } | null;
+  puffer: { art: 'leicht' | 'schwer' | 'rolle' | 'schritt'; rest: number; rx: number; rz: number } | null;
   /** Rennt die Spielerin gerade? Dann wird aus dem leichten Schlag der Laufangriff. Setzt die Szene. */
   rennt?: boolean;
   /**
@@ -658,9 +668,14 @@ export function drehe(k: Kaempfer, ziel: number, rate: number, dt: number): void
   k.blick += Math.abs(d) <= max ? d : Math.sign(d) * max;
 }
 
-/** Darf ein Schlag beginnen? Nur aus dem Stand, und nur mit Ausdauer. */
+/** Nur Schlag, Block und erneutes Ausweichen dürfen den Schritt abkürzen. */
+function schrittAbbrechbar(k: Kaempfer): boolean {
+  return k.phase === 'schritt' && k.zeit >= k.werte.schritt!.folgeAb;
+}
+
+/** Darf ein Schlag beginnen? Aus dem Stand oder am Ende des Schritts, mit Ausdauer. */
 export function kannSchlagen(k: Kaempfer, s: Schlag = k.werte.schlag): boolean {
-  if (k.phase !== 'bereit') return false;
+  if (k.phase !== 'bereit' && !schrittAbbrechbar(k)) return false;
   return s.kosten <= 0 || reicht(k.ausdauer, s.kosten);
 }
 
@@ -701,7 +716,8 @@ function beginneSchlag(k: Kaempfer, s: Schlag): void {
  * geht — in der Erholung also schon ab `KOMBO_AB`, statt verloren zu gehen, weil sie 80 ms zu früh
  * kam. Das ist der Unterschied zwischen „reagiert nicht" und „flüssig".
  */
-export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle', rx = 0, rz = 0): void {
+export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle' | 'schritt', rx = 0, rz = 0): void {
+  if (art === 'schritt' && !k.werte.schritt) return;
   k.puffer = { art, rest: PUFFER, rx, rz };
 }
 
@@ -719,13 +735,14 @@ export function naechsterSchlag(k: Kaempfer, art: 'leicht' | 'schwer'): { schlag
 export function verarbeitePuffer(k: Kaempfer): boolean {
   const p = k.puffer;
   if (!p || p.rest <= 0) { k.puffer = null; return false; }
-  if (p.art === 'rolle') {
-    if (!setzeRolleAn(k, p.rx, p.rz)) return false;
+  if (p.art === 'rolle' || p.art === 'schritt') {
+    const ansetzen = p.art === 'rolle' ? setzeRolleAn : setzeSchrittAn;
+    if (!ansetzen(k, p.rx, p.rz)) return false;
     k.puffer = null; k.kombo = 0; k.komboOffen = 0;
     return true;
   }
   const abbrechbar = k.phase === 'erholung' && k.zeit >= k.schlag.erholung * KOMBO_AB;
-  if (k.phase !== 'bereit' && !abbrechbar) return false;
+  if (k.phase !== 'bereit' && !abbrechbar && !schrittAbbrechbar(k)) return false;
   const { schlag, kombo } = naechsterSchlag(k, p.art);
   if (schlag.kosten > 0 && !reicht(k.ausdauer, schlag.kosten)) return false;
   beginneSchlag(k, schlag);
@@ -736,12 +753,31 @@ export function verarbeitePuffer(k: Kaempfer): boolean {
 }
 
 /**
- * Darf eine Rolle beginnen? Aus dem Stand und aus der **Erholung** — die Erholung abbrechen zu
+ * Ausweichen aus dem Stand und aus der **Erholung** — die Erholung abbrechen zu
  * dürfen ist das, was einen verfehlten Schlag überlebbar macht. Aus dem Vorlauf nicht: Wer
  * ausholt, hat sich festgelegt.
  */
+function darfAusweichen(k: Kaempfer): boolean {
+  return k.phase === 'bereit' || k.phase === 'erholung' || setztAb(k) || schrittAbbrechbar(k);
+}
+
+export function kannSchreiten(k: Kaempfer): boolean {
+  return !!k.werte.schritt && darfAusweichen(k) && reicht(k.ausdauer, k.werte.schritt.kosten);
+}
+
+/** Die Richtung bleibt im Raum fest, auch wenn sich der Blick zum Ziel weiterdreht. */
+export function setzeSchrittAn(k: Kaempfer, richtX: number, richtZ: number): boolean {
+  if (!kannSchreiten(k)) return false;
+  k.ausdauer = verbrauche(k.ausdauer, k.werte.schritt!.kosten);
+  const l = Math.hypot(richtX, richtZ);
+  k.rolleX = l > 1e-6 ? richtX / l : Math.sin(k.blick);
+  k.rolleZ = l > 1e-6 ? richtZ / l : Math.cos(k.blick);
+  k.phase = 'schritt'; k.zeit = 0;
+  return true;
+}
+
 export function kannRollen(k: Kaempfer): boolean {
-  if (k.phase !== 'bereit' && k.phase !== 'erholung' && !setztAb(k)) return false;
+  if (!darfAusweichen(k)) return false;
   if (k.werte.rolle.dauer <= 0) return false;
   return reicht(k.ausdauer, k.werte.rolle.kosten);
 }
@@ -760,7 +796,7 @@ export function setzeRolleAn(k: Kaempfer, richtX: number, richtZ: number): boole
 export function kannBlocken(k: Kaempfer): boolean {
   if (k.werte.rolle.dauer <= 0) return false; // Gegner blocken nicht — wer nicht rollt, blockt nicht.
   const abbrechbar = k.phase === 'erholung' && k.zeit >= k.schlag.erholung * KOMBO_AB;
-  return (k.phase === 'bereit' || abbrechbar) && reicht(k.ausdauer, 0);
+  return (k.phase === 'bereit' || abbrechbar || schrittAbbrechbar(k)) && reicht(k.ausdauer, 0);
 }
 export function setzeBlockAn(k: Kaempfer): boolean {
   if (!kannBlocken(k)) return false;
@@ -780,8 +816,8 @@ function betaeube(k: Kaempfer, dauer?: number): void {
 }
 
 export function unverwundbar(k: Kaempfer): boolean {
-  return k.phase === 'rolle'
-    && k.zeit >= k.werte.rolle.unverwundbarVon && k.zeit < k.werte.rolle.unverwundbarBis;
+  const r = k.phase === 'rolle' ? k.werte.rolle : k.phase === 'schritt' ? k.werte.schritt : undefined;
+  return !!r && k.zeit >= r.unverwundbarVon && k.zeit < r.unverwundbarBis;
 }
 
 /** Kann einer handeln oder sich bewegen? Die Szene sperrt das Gehen, solange nicht. */
@@ -828,7 +864,7 @@ export interface Treffer {
   /** Haltung gebrochen — das Ziel ist betäubt. */
   gebrochen: boolean;
   toedlich: boolean;
-  /** Die Rolle hat den Schlag geschluckt. */
+  /** Das Schutzfenster von Rolle oder Schritt hat den Schlag abgefangen. */
   ausgewichen: boolean;
   /** Der Block hat ihn gefangen (D173) — kein Schaden, Ausdauer weg. */
   geblockt?: boolean;
@@ -990,6 +1026,7 @@ function phasenDauer(k: Kaempfer): number {
     case 'aktiv': return k.schlag.aktiv;
     case 'erholung': return k.schlag.erholung;
     case 'rolle': return w.rolle.dauer;
+    case 'schritt': return w.schritt!.dauer;
     case 'betaeubt': return k.betaeubtFuer ?? w.betaeubt;
     case 'zucken': return w.zucken ?? 0;
     case 'trinken': return TRINKEN.bisSchluck + TRINKEN.absetzen;
@@ -998,7 +1035,7 @@ function phasenDauer(k: Kaempfer): number {
 }
 
 const NAECHSTE: Partial<Record<Phase, Phase>> = {
-  vorlauf: 'aktiv', aktiv: 'erholung', erholung: 'bereit', rolle: 'bereit', betaeubt: 'bereit',
+  vorlauf: 'aktiv', aktiv: 'erholung', erholung: 'bereit', rolle: 'bereit', schritt: 'bereit', betaeubt: 'bereit',
   zucken: 'bereit', trinken: 'bereit',
 };
 
@@ -1017,6 +1054,7 @@ export const TRENN_TEMPO = 8;
  * je zur Hälfte, nur ein Betäubter gibt nicht nach (er stemmt sich nicht, aber er läuft auch nicht).
  * Nur für Gegner mit `koerperfest` in ihren Daten: Es ändert die Abstände und damit die Balance (Kampfbot: Wegelagerer
  * parierend 85 statt ≥ 90 % Siege), das ist je Gegner nachzumessen. Ausgenommen ist die Rolle: Unter dem Biss hindurch zu tauchen ist gewollt; danach drückt es sie weich hinaus.
+ * Beim aufrechten Ausweichschritt bleibt der Körperkontakt erhalten.
  */
 export function trenneKoerper(s: Kaempfer, g: Kaempfer, dt: number, schiebe?: Schieber): void {
   if (!g.werte.koerperfest || s.phase === 'gefallen' || g.phase === 'gefallen' || s.phase === 'rolle' || g.phase === 'rolle') return;
@@ -1047,8 +1085,11 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   k.seitSchlag += dt;
   // Die Uhr des Puffers steht, solange der eigene Schwung läuft und noch nicht abbrechbar ist (D171,
   // im Bild gefunden): Bei der Axt lagen 0,77 s zwischen Druck und Abbruchpunkt — ein Druck im
-  // Durchzug verfiel, bevor er dran war. Wer beim Ausholen hämmert, verliert ihn weiter.
-  const haelt = k.phase === 'aktiv' || (k.phase === 'erholung' && k.zeit < k.schlag.erholung * KOMBO_AB);
+  // Durchzug verfiel, bevor er dran war. Beim Ausholen gilt das nur für Kimodos Ausweichen.
+  const haelt = k.phase === 'aktiv' || (k.phase === 'erholung' && k.zeit < k.schlag.erholung * KOMBO_AB)
+    // D1462: Auch früh im Schlag oder während der Trefferreaktion genau eine Ausweichabsicht behalten.
+    || (k.werte.schritt && (k.puffer?.art === 'schritt' || k.puffer?.art === 'rolle')
+      && (k.phase === 'vorlauf' || k.phase === 'zucken' || k.phase === 'betaeubt'));
   if (k.puffer && !haelt) { k.puffer.rest -= dt; if (k.puffer.rest <= 0) k.puffer = null; }
   if (k.komboOffen > 0) k.komboOffen = Math.max(0, k.komboOffen - dt);
   if (!k.ausdauerFremd) k.ausdauer = ausdauerSchritt(k.ausdauer, dt, 0);
@@ -1064,7 +1105,13 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   if (k.seitTreffer >= w.haltungRuhe) k.haltung = Math.min(w.haltungMax, k.haltung + w.haltungErholung * dt);
   if (k.phase === 'gefallen') { k.zeit += dt; return; }
 
-  if (k.phase === 'rolle' && (k.rolleX !== 0 || k.rolleZ !== 0)) {
+  if (k.phase === 'schritt') {
+    const r = w.schritt!;
+    const weg = schrittweg(r, k.zeit + dt) - schrittweg(r, k.zeit);
+    let nx = k.x + k.rolleX * weg, nz = k.z + k.rolleZ * weg;
+    if (schiebe) [nx, nz] = schiebe(nx, nz);
+    k.x = nx; k.z = nz;
+  } else if (k.phase === 'rolle' && (k.rolleX !== 0 || k.rolleZ !== 0)) {
     const t = Math.min(dt, Math.max(0, w.rolle.dauer - k.zeit));
     if (t > 0) {
       const v = rolltempo(w.rolle, k.zeit, t);
@@ -1092,8 +1139,9 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   k.zeit += dt;
   // 96 · 1/120 s summiert sich knapp unter 0,8 s. Keine zusätzliche
   // Sperre für den Puffer und kein zu spät beginnendes Schutzfenster.
-  if (k.phase === 'rolle' && w.rolle.bremsen) {
-    const r = w.rolle;
+  if (k.phase === 'schritt' || (k.phase === 'rolle' && w.rolle.bremsen)) {
+    const r = k.phase === 'schritt' ? w.schritt! : w.rolle;
+    if (k.phase === 'schritt' && Math.abs(k.zeit - w.schritt!.folgeAb) < 1e-12) k.zeit = w.schritt!.folgeAb;
     if (Math.abs(k.zeit-r.unverwundbarVon) < 1e-12) k.zeit = r.unverwundbarVon;
     if (Math.abs(k.zeit-r.unverwundbarBis) < 1e-12) k.zeit = r.unverwundbarBis;
     if (Math.abs(k.zeit-r.dauer) < 1e-12) k.zeit = r.dauer;
@@ -1889,10 +1937,15 @@ export function simuliere(w: Kampfwelt, dt: number, schiebe?: Schieber): Treffer
       const darf = !atmet && (w.recht === null || w.recht === g.id);
       if (!w.friedlich) denkeGegner(g, w.spielerin, h, schiebe, darf, plaetze?.get(g.id));
     }
+    const schrittZiel = w.spielerin.phase === 'schritt' && w.ziel ? w.gegner.find(g => g.id === w.ziel) : undefined;
     schrittKaempfer(w.spielerin, h, schiebe);
     if (w.geraet) schrittGeraet(w.spielerin, w.geraet);
     for (const g of w.gegner) schrittKaempfer(g, h, schiebe);
     for (const g of w.gegner) trenneKoerper(w.spielerin, g, h, schiebe);
+    if (schrittZiel) {
+      const s = w.spielerin;
+      drehe(s, blickAuf(s.x, s.z, schrittZiel.x, schrittZiel.z), ZIELEN.drehrate, h);
+    }
     const neu = loeseTreffer(w.spielerin, w.gegner);
     const kanal = !!w.marke && w.spielerin.phase === 'reinigen';
     for (const g of w.gegner) neu.push(...loeseTreffer(g, [w.spielerin]));

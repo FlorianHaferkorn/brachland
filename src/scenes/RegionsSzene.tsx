@@ -5165,7 +5165,7 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     const zielt = kampfZielt?.current ?? false;
     const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
     if (sperre) e0.springen = false;
-    if (!zielt) gier.current += e0.drehRate * dt + e0.drehDelta;
+    if (!zielt && kampfFigur?.current?.phase !== 'schritt') gier.current += e0.drehRate * dt + e0.drehDelta;
     if (LAGE.gespraech !== null && ziel.current) gier.current = blickImGespraech(gier.current, ziel.current.position, dt);
     neigeBlick(neigung.current, e0, dt, !zielt && (e.vor !== 0 || e.seit !== 0));
     e0.drehDelta = 0;
@@ -6297,7 +6297,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       const r = waffen.ruecken[art];
       if (r) r.visible = !reittier && handwaffe !== art && !waffenStufen?.fehlt?.includes(art);
     }
-    const { phase, tempo, wasser } = schritt.current;
+    const { phase, wasser } = schritt.current;
+    const tempo = k?.schrittTempo ?? schritt.current.tempo;
+    const kampfgang = k && !freiBewaffnet && (k.phase === 'bereit' || (k.phase === 'schritt' && !k.waffeVerstaut));
     const wasserpose = wasserHaltung.current;
     schwimmhaltung(wasserpose, wasser, Math.min(dt, 0.1) * ZEITLUPE, tempo,
       SCHWIMMEN_AB, SCHWIMMEN_TEMPO, SCHWIMM_TIEFGANG, !k && !reittier);
@@ -6313,7 +6315,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     let art: Bewegungsart = ziel === clips.idle ? 'stand' : 'gang';
     let hScheitel = -1, hDurchzug = -1, neuGetroffen = false;
     // Im Kampf steht sie in der Haltung ihrer Waffe (D171), nicht in der Ruhe des Wanderns.
-    if (k && !freiBewaffnet && k.phase === 'bereit' && ziel === clips.idle) { ziel = aktionen(k.haltung, false) ?? clips.idle; art = ziel === clips.idle ? 'stand' : 'hut'; }
+    if (kampfgang && ziel === clips.idle) { ziel = aktionen(k.haltung, false) ?? clips.idle; art = ziel === clips.idle ? 'stand' : 'hut'; }
     // ---- Kampf (D167): Clip nach Phase, gestreckt auf die Dauer der Regel. Die Regel ist die
     // Wahrheit (`echtzeit.ts`, Kampftor); der Clip folgt ihr, nie umgekehrt.
     let neu = false, blende = 0.25;
@@ -6367,7 +6369,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         hieb.timeScale = 0;
         hieb.time = Math.min(sek, dauer * 0.999);
         art = 'hieb'; hScheitel = h.scheitel; hDurchzug = h.durchzug;
-      } else if (k.phase === 'betaeubt' || k.phase === 'zucken' || kv.uhr < kv.trefferBis) {
+      } else if (k.phase === 'betaeubt' || k.phase === 'zucken' || (k.phase !== 'schritt' && kv.uhr < kv.trefferBis)) {
         // D784: Haltungsbruch → Rückstoss, sonst der kurze Treffer (`figur/kette.ts`). Jeder neue Treffer beginnt von vorn.
         const t = (trefferClipName(k.phase) === 'HitRecieve' ? null : aktionen('Kampf_Rueckstoss')) ?? clips.treffer;
         ziel = t; blende = 0.08; art = 'treffer';
@@ -6528,7 +6530,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       // beim Losgehen trägt und in welcher Pose die Figur später zum Stehen kommt.
       if (art === 'gang' || (art === 'block' && tempo >= .15)) {
         // D1333: Mit Blick auf ein Ziel gehen die Beine in Laufrichtung, rückwärts mit umgekehrtem Schritt.
-        beinweg = KAMPFSCHRITTE && k && !reittier && schritt.current.bahn !== undefined ? schrittRichtung(L.richtung, schritt.current.bahn - gier.current, FIGUR.schrittrichtung) : null;
+        const bahn = k?.phase === 'schritt' ? k.rolleBlick : schritt.current.bahn;
+        beinweg = KAMPFSCHRITTE && k && !reittier && bahn != null ? schrittRichtung(L.richtung, bahn - gier.current, FIGUR.schrittrichtung) : null;
         const ph = L.phase + gm.rate * dtK * (beinweg?.rueck ? -1 : 1), ganz = Math.floor(ph);
         L.zyklus = (L.zyklus + ganz + 840) % 840; L.phase = ph - ganz;
       }
@@ -6541,7 +6544,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       let oben: THREE.AnimationAction | null = null;
       if (art === 'block' && tempo >= 0.15) oben = L.teil(ziel.getClip().name, true)?.ober ?? null;
       else if (art === 'gang' && landOben) oben = L.teil(landOben, true)?.ober ?? null; // D458: Landung über dem Gang
-      else if (art === 'gang' && k && !freiBewaffnet && k.phase === 'bereit') oben = L.teil(k.haltung)?.ober ?? null;
+      else if (art === 'gang' && kampfgang) oben = L.teil(k.haltung)?.ober ?? null;
       const obenNeu = landNeu && !!oben && oben.getClip().name.startsWith(landOben ?? '\u0000');
       let schluessel: string;
       const sprint = probe && kimodo!.clip === 'Kim_Lauf' && L.sprint ? aktionen('Kim_Sprint') : null;

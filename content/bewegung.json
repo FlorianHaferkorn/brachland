@@ -7,6 +7,13 @@
     "warum": "Der Gegenimpuls der Bodenstützen bremst bis zum Aufrichten. Vereinfachung für die feste Ausweichstrecke auch aus dem Stand, ohne zeitlich aufgelösten Abdruck, Hang- oder Nässekorrektur. Nur bei ?kimodo=1. Die Vorgabe bleibt gleichförmig.",
     "quelle": "D1338, Flo 28.12.2026. Dauer und Schutz in s, Strecke in m, Kosten in Ausdauerpunkten, Vorgabe aus kampf/echtzeit.ts, Bremsbetrag in m/s² als Setzung."
   },
+  "schritt": {
+    "dauer": 0.60, "strecke": 1.3, "kosten": 12,
+    "unverwundbarVon": 0.06, "unverwundbarBis": 0.24, "folgeAb": 0.45, "halteschwelle": 0.15,
+    "quelle": "D1462, Flo 28.12.2026. Setzungen für ?kimodo=1 bis zur Aufnahme. Dauer, Schutzgrenzen, Beginn der Folgeaktion und Halteschwelle in s, Strecke in m, Kosten in Ausdauerpunkten.",
+    "real": "Ebene, u = Zeit/Dauer. Der Weg s·(10u³ − 15u⁴ + 6u⁵) beginnt und endet mit Tempo und Beschleunigung null. Maximaler Betrag a = 10s/(√3·Dauer²) = 20,85 m/s². Bei Normalkraft m·g und g = 9,81 m/s² braucht m·a eine Reibzahl μ ≥ a/g ≈ 2,13, weit über laufen.kimodo.muTrocken = 0,6.",
+    "warum": "Abweichung zugunsten des Spiels. Die kurze Ausweichzeit und der Abstand für den Gegenschlag haben Vorrang vor der Haftgrenze. Kürzerer Schutz und Weg kosten weniger als die Rolle. Im letzten Viertel darf eine Folgeaktion den restlichen Bremsweg abschneiden. Dabei wird der Restimpuls vereinfacht verworfen. Kurzes Tippen und Halten teilen eine Taste. Nach der Aufnahme nachstellen."
+  },
   "sprung": {
     "standard": 5.4,
     "kimodo": 3.2, "vorlaufStand": 0.1, "standBis": 0.15,

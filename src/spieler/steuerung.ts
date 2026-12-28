@@ -11,6 +11,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 import { aktionenVon, aktiv, halteZustand, umgeschaltet, type Haltemodus } from './eingabe.js';
+import { KIMODO_EINGABE } from '../kampf/rollenvorrang.js';
 import { padAchsen, starteGamepad } from './gamepad.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 
@@ -100,7 +101,7 @@ export function benutzeSteuerung(
       // Leertaste scrollt sonst die Seite — auf dem Laptop sofort spuerbar.
       if (ev.code === 'Space') ev.preventDefault();
       if (aktionen.includes('springen')) e.springen = true;
-      if (aktionen.includes('rolle') && !ev.repeat) e.rolleUm = performance.now();
+      if (aktionen.includes('rolle') && !ev.repeat && (!KIMODO_EINGABE || !tasten.has(ev.code))) e.rolleUm = performance.now();
       // Umschalten (Einstellung `rennen-modus`): genau hier, einmal je Druck — der Kampf liest den Zustand mit.
       if (aktionen.includes('rennen') && !ev.repeat && !tasten.has(ev.code) && rennModus() === 'umschalten') {
         umgeschaltet.rennen = halteZustand('umschalten', umgeschaltet.rennen, true, true);
@@ -108,7 +109,7 @@ export function benutzeSteuerung(
       tasten.add(ev.code); ausTasten();
     };
     const hoch = (ev: KeyboardEvent) => { tasten.delete(ev.code); ausTasten(); };
-    const verlassen = () => { tasten.clear(); umgeschaltet.rennen = false; ausTasten(); };
+    const verlassen = () => { if (KIMODO_EINGABE) e.rolleUm = -Infinity; tasten.clear(); umgeschaltet.rennen = false; ausTasten(); };
 
     // ---- Gamepad (D415): Knöpfe kommen als Tastenereignisse (`Pad:…`), die Sticks hier je Bild.
     // Nur solange ein Pad verbunden ist; ein Stick in der Ruhe gibt Tastatur und Touch die Felder zurück.
@@ -218,6 +219,7 @@ export function benutzeSteuerung(
     let zeigerDreh = 0, zeigerNeig = 0;
 
     const zeigerRunter = (ev: PointerEvent) => {
+      if (KIMODO_EINGABE && ev.pointerType === 'mouse' && aktionenVon(`Maus${ev.button}`).includes('rolle')) e.rolleUm = performance.now();
       const links = ev.clientX < element.clientWidth / 2;
       zeiger.set(ev.pointerId, {
         start: [ev.clientX, ev.clientY], letzte: [ev.clientX, ev.clientY], links,

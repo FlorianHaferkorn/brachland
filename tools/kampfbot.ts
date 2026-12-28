@@ -8,12 +8,12 @@
  *
  * Der Bot tut, was man einem Anfänger nach zehn Minuten zutraut:
  *   * Er sieht den Gegner ausholen und rollt nach seiner Reaktionszeit (Normalverteilung, Mittel und
- *     Streuung je Profil) — bei einer Kette (Wolf) weg vom Gegner, sonst schräg zurück.
+ *     Streuung je Profil). Mit --schritt=1 prüft er zuerst, ob ein Schritt zur Seite oder zurück genügt.
  *   * Steht der Gegner in der Erholung oder taumelt, geht er hin und schlägt: leicht in Kette, auf
  *     einen taumelnden Gegner schwer.
  *   * Er verschätzt sich: Mit `patzer` Wahrscheinlichkeit rollt er zu spät oder gar nicht.
  *
- *   node --import tsx tools/kampfbot.ts [kämpfe=200] [optionen] [--rollendauer=Sekunden]
+ *   node --import tsx tools/kampfbot.ts [kämpfe=200] [optionen] [--rollendauer=Sekunden] [--schritt=1]
  */
 import { RENNEN } from '../src/spieler/tempo.js';
 import { AUSDAUER_MAX, schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
@@ -21,6 +21,7 @@ import type { Kleidungswerte } from '../src/spiel/kleidung.js';
 import { linieFuer, type Linie,  PARADE,
   SPIELERIN, KIMODO_SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
+  denkeGegner, schrittKaempfer, trenneKoerper, imBogen, verarbeitePuffer, kannSchreiten, kannRollen,
   TRINKEN, neueFlasche, setzeTrinkenAn, neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte, type Kampftechnik,
 } from '../src/kampf/echtzeit.js';
@@ -78,6 +79,7 @@ function zufall(saat: number) {
 }
 
 export interface Ergebnis { sieg: boolean; zeit: number; erlitten: number; treffer: number; paraden: number; blocks: number;
+  schritte: number; rollen: number;
   /** D407: Haltungsbrüche, die die Spielerin gesetzt hat (ohne tödliche Treffer). */
   brueche: number;
   /** D407, nur mit `BotOptionen.aufgabe`: Menschen, die beim Haltungsbruch aufgaben (D385, seit D426 die Regel aus `echtzeit.ts`). */
@@ -124,6 +126,8 @@ export type BotEreignis = { t: number } & (
  * (`tests/kampfbot.test.ts` hält das fest). Sie sind Spielweisen, keine Spielwerte.
  */
 export interface BotOptionen {
+  /** Kurzer Ausweichschritt, wenn damit der erkannte Schlag ins Leere geht. Unabhängig vom Vorschritt des Hiebs. */
+  schritt?: boolean;
   /** D1338: Dauer in s wählt die zugehörige Spielregel einschließlich Wegverlauf. */
   rollendauer?: number;
   /** D959: Folgeschläge mit eigenem Ausholen (`folgeVorlauf`), wie im Spiel. */
@@ -226,8 +230,33 @@ const vollstaendig = (k: Kaempfer): Kaempfer => ({ ...KAMPFFELDER, ...k });
 
 function spielregel(dauer?: number): KampfWerte {
   if (dauer === undefined || dauer === SPIELERIN.rolle.dauer) return SPIELERIN;
-  if (dauer === KIMODO_SPIELERIN.rolle.dauer) return KIMODO_SPIELERIN;
+  if (dauer === KIMODO_SPIELERIN.rolle.dauer) return { ...SPIELERIN, rolle: KIMODO_SPIELERIN.rolle };
   throw new Error(`Rollendauer in s muss ${SPIELERIN.rolle.dauer} oder ${KIMODO_SPIELERIN.rolle.dauer} sein`);
+}
+
+/** Nur den erkannten Schlag auf Kopien vorausrechnen. Auch mit Nachdrehen und Vorschritt muss die
+ * ganze Kapsel während des aktiven Fensters außerhalb des Bogens bleiben. Schutz allein genügt nicht. */
+export function schrittAusBogen(s: Kaempfer, a: Kaempfer, rx: number, rz: number, loesen?: number): boolean {
+  if (!s.werte.schritt) return false;
+  const probe = { ...s, folge: [...s.folge] };
+  const gegner = { ...a, folge: [...a.folge], puffer: null };
+  puffere(probe, 'schritt', rx, rz);
+  let begonnen = false, geprueft = false;
+  while (gegner.phase === 'vorlauf' || gegner.phase === 'aktiv') {
+    if (!begonnen) begonnen = verarbeitePuffer(probe);
+    denkeGegner(gegner, probe, SCHRITT);
+    schrittKaempfer(probe, SCHRITT);
+    schrittKaempfer(gegner, SCHRITT);
+    trenneKoerper(probe, gegner, SCHRITT);
+    if (probe.phase === 'reinigen' && loesen !== undefined && (loesen -= SCHRITT) <= 1e-9) {
+      probe.phase = 'bereit'; probe.zeit = 0;
+    }
+    if (gegner.phase === 'aktiv') {
+      if (!begonnen || imBogen(gegner, probe)) return false;
+      geprueft = true;
+    }
+  }
+  return geprueft;
 }
 
 export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, saat: number,
@@ -237,7 +266,8 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   if (opt.paradeOffen) aufstellung = aufstellung.map(g => mitParadeLohn(g, opt.paradeOffen!));
   if (opt.feste) aufstellung = aufstellung.map(g => ({ ...g, koerperfest: true }));
   const z = zufall(saat);
-  const s = vollstaendig(neuerKaempfer('s', spielregel(opt.rollendauer), 0, 0, 0));
+  const werte = spielregel(opt.rollendauer);
+  const s = vollstaendig(neuerKaempfer('s', opt.schritt ? { ...werte, schritt: KIMODO_SPIELERIN.schritt } : werte, 0, 0, 0));
   ruesteAus(s, waffe);
   s.schadenFaktor = schadenFaktor;
   if (opt.technik) s.technik = opt.technik;
@@ -257,6 +287,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   if (opt.leben !== undefined) s.leben = opt.leben * s.werte.lebenMax;
   if (opt.flasche) w.flasche = neueFlasche(opt.flasche.schlucke, opt.flasche.staerke);
   let kanaele = 0, gebrochen = 0, geloest = 0, brueche = 0;
+  let schritte = 0, rollen = 0;
   if (markenSpiel) {
     // Die Ladung ist hier nicht die Frage (die rechnet die Ökonomie) — genug für jeden im Kampf.
     w.marke = { ...neueMarke(0, markenSpiel.werte ?? REINIGEN), ladung: 99, reinkultur: markenSpiel.reinkultur };
@@ -387,13 +418,19 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       // und stand nach dem Nachbiss 5 m entfernt: im Rudel nie ein Treffer, 53 von 60 Kämpfen in
       // die Zeitgrenze.
       seite = -seite;
-      if (kette && lebend.length === 1) {
+      const seitX = (-az / ad) * seite, seitZ = (ax / ad) * seite;
+      const richtung = opt.schritt && [[seitX, seitZ], [-seitX, -seitZ], [-ax / ad, -az / ad]]
+        .find(([rx, rz]) => schrittAusBogen(s, a, rx, rz, w.marke?.loest));
+      if (richtung) {
+        puffere(s, 'schritt', richtung[0], richtung[1]);
+        zweite = false;
+      } else if (kette && lebend.length === 1) {
         // Allein gegen eine Kette: gerade zurück, dann ist man aus beiden Bissen und kommt wieder rein.
         puffere(s, 'rolle', -ax / ad, -az / ad);
         zweite = false;
         opt.ereignis?.({ t, art: 'rolle', richtung: 'zurück', rand: ad });
       } else {
-        puffere(s, 'rolle', (-az / ad) * seite, (ax / ad) * seite);
+        puffere(s, 'rolle', seitX, seitZ);
         zweite = kette;
         opt.ereignis?.({ t, art: 'rolle', richtung: 'seitwärts', rand: ad });
       }
@@ -509,7 +546,15 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       w.marke.ereignisse.length = 0;
     }
     const lebenVorher = opt.ereignis ? alle.map(k => k.leben) : null;
-    for (const e of simuliere(w, SCHRITT)) {
+    // Nur tatsächlich verbrauchte Eingaben zählen. Ein Treffer kann die neue Phase sofort beenden.
+    const ausweichen = s.puffer?.art;
+    const bereit = ausweichen === 'schritt' ? kannSchreiten(s) : ausweichen === 'rolle' && kannRollen(s);
+    const ereignisse = simuliere(w, SCHRITT);
+    if (bereit && !s.puffer) {
+      if (ausweichen === 'schritt') schritte++;
+      else rollen++;
+    }
+    for (const e of ereignisse) {
       if (lebenVorher && e.schaden > 0) {
         if (e.von === 's') { const i = alle.findIndex(k => k.id === e.auf);
           opt.ereignis!({ t, art: 'treffer', auf: e.auf, schlag: s.schlag.name ?? '', schaden: e.schaden, leben: lebenVorher[i], lebenMax: alle[i].werte.lebenMax, gebrochen: e.gebrochen, toedlich: e.toedlich });
@@ -536,7 +581,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     if (kleid) s.ausdauer = ausdauerSchritt(s.ausdauer, SCHRITT, 0, kleid.erholung);
     t += SCHRITT;
   }
-  const raus: Ergebnis = { sieg: !alle.some(kaempft), zeit: t, erlitten: s.werte.lebenMax - s.leben, treffer, paraden, blocks, brueche };
+  const raus: Ergebnis = { sieg: !alle.some(kaempft), zeit: t, erlitten: s.werte.lebenMax - s.leben, treffer, paraden, blocks, brueche, schritte, rollen };
   if (opt.aufgabe) {
     raus.aufgegeben = alle.filter(g => g.aufgegeben !== undefined).length;
     raus.verschont = alle.filter(g => g.ausgang === 'verschont').length;
@@ -557,20 +602,21 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   return raus;
 }
 
-export interface Zeile { gegner: string; waffe: WaffenArt; profil: string; siege: number; zeit: number; erlitten: number; paraden: number; blocks: number }
+export interface Zeile { gegner: string; waffe: WaffenArt; profil: string; siege: number; zeit: number; erlitten: number; paraden: number; blocks: number; schritte: number; rollen: number }
 
 export function messe(kaempfe = 200, opt?: BotOptionen): Zeile[] {
   const zeilen: Zeile[] = [];
   for (const [name, werte] of Object.entries(GEGNER)) for (const waffe of Object.keys(WAFFEN) as WaffenArt[]) {
     for (const p of PROFILE) {
-      let siege = 0, zeit = 0, erlitten = 0, paraden = 0, blocks = 0;
+      let siege = 0, zeit = 0, erlitten = 0, paraden = 0, blocks = 0, schritte = 0, rollen = 0;
       for (let i = 0; i < kaempfe; i++) {
         const e = kampf(werte, waffe, p, 1000 + i, undefined, 1, undefined, undefined, opt);
         if (e.sieg) { siege++; zeit += e.zeit; }
         erlitten += e.erlitten; paraden += e.paraden; blocks += e.blocks;
+        schritte += e.schritte; rollen += e.rollen;
       }
       zeilen.push({ gegner: name, waffe, profil: p.name, siege: siege / kaempfe, zeit: siege ? zeit / siege : NaN, erlitten: erlitten / kaempfe,
-        paraden: paraden / kaempfe, blocks: blocks / kaempfe });
+        paraden: paraden / kaempfe, blocks: blocks / kaempfe, schritte: schritte / kaempfe, rollen: rollen / kaempfe });
     }
   }
   return zeilen;
@@ -579,7 +625,8 @@ export function messe(kaempfe = 200, opt?: BotOptionen): Zeile[] {
 if (process.argv[1]?.endsWith('kampfbot.ts')) {
   const argumente = process.argv.slice(2);
   const angabe = argumente.find(a => a.startsWith('--rollendauer='));
-  const [anzahl, optionen = ''] = argumente.filter(a => a !== angabe);
+  const schritt = argumente.includes('--schritt=1');
+  const [anzahl, optionen = ''] = argumente.filter(a => a !== angabe && a !== '--schritt=1' && a !== '--schritt=0');
   const n = Number(anzahl ?? 200);
   const rollendauer = spielregel(angabe ? Number(angabe.split('=')[1].replace(',', '.')) : undefined).rolle.dauer;
   // D1246: Gemessen wird wie im Spiel, mit Folgeansage, festen Körpern und 0,7 s nach der Parade; `parade45` ohne diese, `altbild` ganz ohne (`?zeichen=0&kampfbild=0`).
@@ -589,10 +636,11 @@ if (process.argv[1]?.endsWith('kampfbot.ts')) {
   const opt: BotOptionen = w.includes('alt') ? BOT_D171
     : { ...bild, ...(w.includes('lauf') ? { nachsetzen: 'lauf' as const } : {}), ...(w.includes('abbruch') ? { abbruch: true } : {}),
         ...(w.includes('schritt') ? { reichweite: 'schritt' as const } : {}) };
-  console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m, Rollendauer ${rollendauer} s${optionen ? `, Bot: ${optionen}` : ''}`);
-  console.log('Gegner           Waffe   Profil       Siege   Zeit bis Sieg   Schaden erlitten');
-  for (const z of messe(n, { ...opt, rollendauer })) {
+  console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m, Rollendauer ${rollendauer} s${schritt ? ', mit Ausweichschritt' : ''}${optionen ? `, Bot: ${optionen}` : ''}`);
+  console.log('Gegner           Waffe   Profil       Siege   Zeit bis Sieg   Schaden erlitten   Schritte   Rollen je Kampf');
+  for (const z of messe(n, { ...opt, rollendauer, schritt })) {
     console.log(`${z.gegner.padEnd(16)} ${z.waffe.padEnd(7)} ${z.profil.padEnd(12)} ${(z.siege * 100).toFixed(0).padStart(4)} %`
-      + `   ${Number.isNaN(z.zeit) ? '   –' : z.zeit.toFixed(1).padStart(5) + ' s'}        ${z.erlitten.toFixed(0).padStart(4)}`);
+      + `   ${Number.isNaN(z.zeit) ? '   –' : z.zeit.toFixed(1).padStart(5) + ' s'}        ${z.erlitten.toFixed(0).padStart(4)}`
+      + `            ${z.schritte.toFixed(2).padStart(6)}   ${z.rollen.toFixed(2).padStart(6)}`);
   }
 }

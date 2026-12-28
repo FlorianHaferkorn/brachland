@@ -1,3 +1,4 @@
+import { KIMODO_EINGABE } from '../kampf/rollenvorrang.js';
 import { BELEGUNG_DATEN, tastenVon } from '../spieler/eingabe.js';
 import type { EinstellungsSpeicher } from '../spiel/einstellungen.js';
 
@@ -18,6 +19,7 @@ function tastenname(code: string): string {
   const doppel = BELEGUNG_DATEN.doppel.find(knopf => knopf.tippen === code || knopf.halten === code);
   if (doppel) {
     const name = doppel.knopf.replace('Pad:', 'Pad ');
+    if (KIMODO_EINGABE && code === 'Pad:B:tippen') return name;
     if (doppel.tippen === code) return `${name} antippen`;
     const sekunden = doppel.schwelleS.toLocaleString('de-DE');
     return `${name} halten (ab ${sekunden} s)`;
@@ -34,9 +36,11 @@ export function steuerungshinweise(speicher: Pick<EinstellungsSpeicher, 'wert'>)
     const hinweis = modus === 'umschalten' ? 'Umschalten · Einmal auslösen zum Einschalten, erneut auslösen zum Ausschalten.'
       : modus === 'halten' ? 'Halten · Wirkt, solange Sie die Eingabe halten.'
         : id === 'zielen' ? 'In der freien Welt geht die Kamera hinter die Figur zurück.' : undefined;
+    const tasten = tastenVon(id);
+    const belegt = KIMODO_EINGABE && id === 'rennen' ? tasten.filter(t => t !== 'Pad:B:halten') : tasten;
     return {
-      id, name: id === 'rennen' ? 'Sprint' : name,
-      tasten: [...new Set(tastenVon(id).map(tastenname))], hinweis,
+      id, name: id === 'rennen' ? 'Sprint' : KIMODO_EINGABE && id === 'rolle' ? 'Kurz Schritt, halten Rolle' : name,
+      tasten: [...new Set(belegt.map(tastenname))], hinweis,
     };
   });
 }

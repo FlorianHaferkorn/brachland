@@ -2887,6 +2887,12 @@ export const Bewegung = z.object({
   }).strict().refine(r => r.gemeinsam.unverwundbarVon < r.gemeinsam.unverwundbarBis &&
     r.standard > r.gemeinsam.unverwundbarBis && r.kimodo > r.standard && r.bremsen*r.kimodo**2 < 2*r.gemeinsam.strecke,
     'Schutzfenster innerhalb der Rolle, längere Kimodo-Rolle ohne Richtungsumkehr'),
+  schritt: z.object({
+    dauer: z.number().positive(), strecke: z.number().positive(), kosten: z.number().positive(),
+    unverwundbarVon: z.number().nonnegative(), unverwundbarBis: z.number().positive(),
+    folgeAb: z.number().positive(), halteschwelle: z.number().positive(), ...Benannt,
+  }).strict().refine(s => s.unverwundbarVon < s.unverwundbarBis && s.unverwundbarBis <= s.folgeAb && s.folgeAb < s.dauer,
+    'Im Ausweichschritt endet der Schutz vor der Folgeaktion'),
   sprung: z.object({ standard: Tempo, kimodo: Tempo, vorlaufStand: z.number().min(0).max(.1), standBis: Tempo, ...Benannt }).strict()
     .refine(s => s.kimodo < s.standard, 'Die Kimodo-Probe senkt den Absprung'),
   stand: z.string(),
@@ -2964,5 +2970,6 @@ export const Bewegung = z.object({
     .refine(t => t.masse.min <= t.masse.max, 'masse.min über masse.max')
     // Physik (D398): Das leichteste Tier dieser Art muss den Reiter beim Traglastanteil tragen.
     .refine(t => t.masse.min * t.traglastAnteil >= t.reiterLast - 1e-9, 'das leichteste Tier trägt den Reiter nicht'),
-}).strict();
+}).strict().refine(b => b.schritt.strecke < b.ausweichen.gemeinsam.strecke && b.schritt.kosten < b.ausweichen.gemeinsam.kosten,
+  'Der Ausweichschritt führt weniger weit als die Rolle und kostet weniger Ausdauer');
 export type Bewegung = z.infer<typeof Bewegung>;

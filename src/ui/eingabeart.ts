@@ -3,6 +3,7 @@
  * Pad-Knöpfe kommen als Tastenereignisse mit `Pad:…`-Code an (`spieler/gamepad.ts`), darum genügt ein Lauscher.
  */
 import { useSyncExternalStore } from 'react';
+import { KIMODO_EINGABE } from '../kampf/rollenvorrang.js';
 import { tastenVon } from '../spieler/eingabe.js';
 
 export type Eingabeart = 'tasten' | 'pad';
@@ -35,17 +36,24 @@ export function padTaste(aktion: string): string {
   return code ? PADWORT[code] ?? code.slice(4) : '';
 }
 
+function ausweichtaste(art: Eingabeart): string {
+  if (art === 'pad') return padTaste('rolle');
+  if (!KIMODO_EINGABE) return 'K';
+  return tastenVon('rolle').filter(t => !t.startsWith('Pad:')).map(t => t.replace(/^(Key|Digit)/, '')).join('/');
+}
+
 /** `greift` falsch: Regenten nehmen die Marke im Kampf nicht an (D905), dann fehlt der Griff in der Zeile. */
 export function kampfhinweis(art: Eingabeart, greift = true): string {
-  if (art === 'tasten') return `J leicht · I schwer · Shift+J im Lauf · K Rolle · U/RMT Block${greift ? ' · F Reinigen' : ''} · Pfeile/Maus Linie · L Ziel · V nah · C Ansicht · Q/E · 1/2/3 Waffe`;
+  const ausweichen = ausweichtaste(art) + (KIMODO_EINGABE ? ' kurz Schritt, halten Rolle' : ' Rolle');
+  if (art === 'tasten') return `J leicht · I schwer · Shift+J im Lauf · ${ausweichen} · U/RMT Block${greift ? ' · F Reinigen' : ''} · Pfeile/Maus Linie · L Ziel · V nah · C Ansicht · Q/E · 1/2/3 Waffe`;
   const t = padTaste;
   // Nahkamera und Abstand haben am Pad keine Taste und stehen darum nicht da.
-  return `${t('angriff_leicht')} leicht · ${t('angriff_schwer')} schwer · L3 + ${t('angriff_leicht')} im Lauf · ${t('rolle')} Rolle · ${t('block')} Block · ${t('block')} + rechter Stick Linie`
+  return `${t('angriff_leicht')} leicht · ${t('angriff_schwer')} schwer · L3 + ${t('angriff_leicht')} im Lauf · ${ausweichen} · ${t('block')} Block · ${t('block')} + rechter Stick Linie`
     + `${greift ? ` · ${t('reinigen')} Reinigen` : ''} · ${t('zielen')} Ziel · rechter Stick Zielwechsel · ${t('waffe_tausch')} Waffe`;
 }
 
 export function markenhinweis(stufe: string, art: Eingabeart): string {
-  if (stufe === 'kanal') return `im Griff — ${art === 'pad' ? padTaste('rolle') : 'K'} löst`;
+  if (stufe === 'kanal') return `im Griff — ${ausweichtaste(art)} löst`;
   if (stufe === 'greifbar') return `${art === 'pad' ? padTaste('reinigen') : 'F'} — greifen`;
   return stufe === 'nah' ? 'niedergerungen' : '';
 }
