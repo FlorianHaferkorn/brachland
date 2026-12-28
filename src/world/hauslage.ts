@@ -35,7 +35,7 @@ export function hauslage(b: Hausblatt, mitte: Punkt, achse: number, ort: Punkt, 
     const t = Math.max(0, Math.min(1,(d-rand)/auslauf));
     return 1-t*t*(3-2*t);
   }
-  return { b, mx, mz, y, drehung: -achse, welt, lokal, tuer, koerper, teile, anschluss };
+  return { b, mx, mz, y, drehung: -achse, welt, lokal, tuer, koerper, teile, vorn, anschluss };
 }
 export type Hauslage = ReturnType<typeof hauslage>;
 

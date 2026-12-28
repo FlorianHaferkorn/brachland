@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type { Hausblatt } from '../data/schema.js';
+import { ladeOberflaeche, type Stoffprobe } from './hausoberflaeche.js';
 import { ladeBild } from './bildspeicher.js';
 
 async function atlas(basis: string) {
@@ -198,33 +199,40 @@ function werkstoff(karten: Awaited<ReturnType<typeof atlas>>, maske: THREE.DataT
 /** D1666 liest Stoffnummer und Höhe über Sockel in m. Die Trocknungszeiten,
  * Wind, Spritzwasser und die Spiegelung laufen über dasselbe mitRegenfilm
  * wie bei den übrigen Häusern. Nummern nach regenmaterial.ts, stoffwahl. */
-function regenattribute(g: THREE.BufferGeometry) {
+function regenattribute(g: THREE.BufferGeometry, lage: THREE.Matrix4) {
+  const ort = new THREE.Vector3();
   const farbe = g.getAttribute('color'), p = g.getAttribute('position');
   const rollen = new Float32Array(p.count), zustand = new Float32Array(p.count*2);
   for (let i=0; i<p.count; i++) {
     const art = Math.round(farbe.getX(i)*255);
     rollen[i] = art <= 2 ? 0 : art <= 4 ? 3 : art <= 7 ? 2 : art <= 15 ? 1 :
       art <= 19 ? 3.72 : art <= 21 ? 5 : 1;
-    zustand[2*i+1] = p.getY(i);
+    zustand[2*i+1] = ort.fromBufferAttribute(p,i).applyMatrix4(lage).y;
   }
   g.setAttribute('rolle', new THREE.BufferAttribute(rollen, 1));
   g.setAttribute('zustand', new THREE.BufferAttribute(zustand, 2));
 }
 
-/** Ein Aufruf pro Haus. Die Stufen teilen den Regenatlas, dessen Freigabe
- * beim Haus liegt. Die drei gemeinsamen Scans bleiben im Werkstoffvorrat. */
-export async function ladeHausstoffe(basis = '/material/') {
+async function ersteRunde(basis: string) {
   if (!vorrat.has(basis)) vorrat.set(basis, atlas(basis).catch(fehler => {
     vorrat.delete(basis);
     throw fehler;
   }));
   const karten = await vorrat.get(basis)!;
   let maske: THREE.DataTexture | undefined;
+  return (art:string,b:Hausblatt,naegel:number[])=>werkstoff(karten,maske ??= regenatlas(b),b,naegel,art==='glas');
+}
+
+/** Eine Maske je Haus für alle drei Stufen. Die Scans bleiben im Werkstoffvorrat. */
+export async function ladeHausstoffe(basis = '/material/',probe?: Stoffprobe) {
+  const herstellen = await (probe ? ladeOberflaeche(basis,probe) : ersteRunde(basis));
   return (gruppe: THREE.Object3D): THREE.MeshStandardMaterial[] => {
     const b: Hausblatt = gruppe.userData.blatt;
     const naegel = gruppe.userData.naegel;
     if (!Array.isArray(naegel) || naegel.length !== 4) throw Error('Haus ohne Nagelmaße');
-    const materialien = new Map<boolean, THREE.MeshStandardMaterial>();
+    const materialien = new Map<string, THREE.MeshStandardMaterial>();
+    gruppe.updateMatrixWorld(true);
+    const zurueck = gruppe.matrixWorld.clone().invert();
     const alt = new Set<THREE.Material>();
     gruppe.traverse(teil => {
       if (!(teil instanceof THREE.Mesh)) return;
@@ -233,11 +241,15 @@ export async function ladeHausstoffe(basis = '/material/') {
         throw Error('Unvollständige Hausgeometrie');
       }
       g.computeVertexNormals();
-      regenattribute(g);
+      const lage = zurueck.clone().multiply(teil.matrixWorld);
+      regenattribute(g,lage);
       const glas = g.userData.scheibe === true;
-      if (!materialien.has(glas)) materialien.set(glas, werkstoff(karten, maske ??= regenatlas(b), b, naegel, glas));
+      const art = probe ? g.userData.gruppe : glas ? 'glas' : 'fest';
+      if (probe && (!g.getAttribute('_himmel') || glas !== (art==='glas'))) throw Error('Haus ohne passende Verdeckung');
+      const key = art + ':' + lage.elements.join(',');
+      if (!materialien.has(key)) materialien.set(key,herstellen(art,b,naegel,lage));
       alt.add(teil.material);
-      teil.material = materialien.get(glas)!;
+      teil.material = materialien.get(key)!;
       teil.castShadow = !glas;
       teil.receiveShadow = true;
     });

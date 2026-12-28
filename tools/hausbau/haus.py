@@ -406,6 +406,8 @@ def start():
             pfad = Path(args[1]) if len(args)>1 else BLATT
             log(f'D1720 · {pfad.name}')
             blatt = json.loads(pfad.read_text(encoding='utf8'))
+            if ziel is not None:
+                blatt['spiel']['runde'] = 2
             kamerawahl(blatt,detail)
             haus,info = plan(blatt,log)
             info['nahkamera'] = blatt['kameras']['nah']

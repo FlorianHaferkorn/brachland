@@ -4,13 +4,16 @@ import * as THREE from 'three';
 import { useLayoutEffect, useMemo } from 'react';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { musterhausRunde } from '../spiel/region.js';
+import { hausanschluss } from '../world/hausanschluss.js';
+import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
 import { Hausblatt } from '../data/schema.js';
 import type { Kameradach } from '../spieler/kameradach.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
 import { hauslage, pruefeHausdaten, stufenanteil, type Hauslage } from '../world/hauslage.js';
 import { ladeHausstoffe } from '../world/hausstoffe.js';
 import type { Weltdaten } from '../world/osm.js';
-import { hoeheAufFlaeche, LOD_STUFEN, type HoehenFeld } from '../world/lod.js';
+import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { orientierteHuelle } from '../world/terrain.js';
 import { trittflaeche } from '../world/trittflaeche.js';
 import type { Regenschutz } from '../world/regenschutz.js';
@@ -58,11 +61,20 @@ function stufe(gruppe: THREE.Group, stoffe: THREE.MeshStandardMaterial[]) {
   return { gruppe, stoffe, bereich, tiefe };
 }
 
-async function laden(quelle: unknown, b: Hausblatt) {
+function hausprobe(suche: string) {
+  const parameter = new URLSearchParams(suche);
+  const neu = musterhausRunde(suche)===2;
+  const an = (name:string) => !neu || parameter.get('haus'+name)!=='0';
+  const karte = neu ? parameter.get('hauskarte') : null;
+  return { karte, stoff:an('stoff'), pflanzen:an('pflanzen'), relief:an('relief'), schatten:an('schatten'),
+    glas:an('glas'), ao:an('ao'), detail:an('detail') };
+}
+
+async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof hausprobe>) {
   const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gruppen: THREE.Group[] = [];
   for (const art of ['nah','mittel','fern']) {
-    const url = '/hausbau/' + b.spiel.name + '-' + art + '.glb';
+    const url = '/hausbau/' + b.spiel.name + (b.spiel.runde === 2 ? '-r2-' : '-') + art + '.glb';
     const antwort = await fetch(url);
     if (!antwort.ok) throw Error(url + ' fehlt');
     const daten = await antwort.arrayBuffer();
@@ -72,22 +84,36 @@ async function laden(quelle: unknown, b: Hausblatt) {
     if (!scene.children.length) throw Error(url + ' ist leer');
     gruppen.push(scene);
   }
+  // Der gesicherte erste Satz enthält noch keine Böschungswerte.
+  if (!b.spiel.runde && !gruppen[0].userData.blatt?.spiel?.hang) delete quelle.spiel.hang;
   const { teile, tritt } = pruefeHausdaten(quelle, gruppen.map(g=>g.userData));
-  const stoff = await ladeHausstoffe();
+  const stoff = await ladeHausstoffe('/material/',b.spiel.runde===2 ? probe : undefined);
   const stufen = gruppen.map(g=>stufe(g,stoff(g)));
-  return { b, teile, tritt, stufen };
+  for (const s of stufen) {
+    if (!probe.schatten || !probe.glas) s.gruppe.traverse(o=>{
+      if (!(o instanceof THREE.Mesh)) return;
+      if (!probe.schatten) o.castShadow = false;
+      if (!probe.glas && o.material.transparent) o.visible = false;
+    });
+  }
+  return { b, teile, tritt, stufen, probe };
 }
 type Modell = Awaited<ReturnType<typeof laden>>;
 
 export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
-  blaetter = import.meta.glob('../../content/hausblaetter/*.json', { eager: true, import: 'default' })) {
+  blaetter = import.meta.glob('../../content/hausblaetter/*.json', { eager: true, import: 'default' }),
+  suche = typeof location === 'undefined' ? '' : location.search) {
   if (istAus('haeuser')) return;
   const modelle: Modell[] = [];
+  const probe = hausprobe(suche);
   for (const quelle of Object.values(blaetter)) {
-    const daten = Hausblatt.safeParse(quelle);
+    // Für den vollständigen GLB-Abgleich auch die Blender-Felder behalten.
+    const blatt = structuredClone(quelle) as Hausblatt;
+    if (musterhausRunde(suche)===2 && blatt?.spiel && typeof blatt.spiel==='object') blatt.spiel.runde=2;
+    const daten = Hausblatt.safeParse(blatt);
     if (!daten.success || daten.data.spiel.region !== region) continue;
     try {
-      modelle.push(await laden(quelle,daten.data));
+      modelle.push(await laden(blatt,daten.data,probe));
     } catch (e) {
       console.warn('Musterhaus nicht vollständig, Bestand bleibt stehen', e);
     }
@@ -130,19 +156,16 @@ function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortsla
   if (!haeuser.length) return;
   const koerper = new Map(haeuser.map(({lage:l})=>[l.b.spiel.gebaeude,l.koerper]));
   const tueren = new Map(haeuser.map(({lage:l})=>[l.b.spiel.ort,l.tuer]));
-  const anpassen = (grund: HoehenFeld['hoehe']) => (x:number,z:number) => {
-    let y = grund(x,z);
-    for (const {lage} of haeuser) y += (lage.y-y)*lage.anschluss(x,z,LOD_STUFEN[0].schritt);
-    return y;
-  };
+  const lagen = haeuser.map(h=>h.lage);
+  const boden = hausanschluss(welt,feld,lagen);
   return { haeuser, koerper, tueren, Schicht, pflanzen,
-    feld: { ...feld, hoehe: anpassen(feld.hoehe), bestandshoehe: feld.bestandshoehe && anpassen(feld.bestandshoehe) } };
+    feld: lagen[0].b.spiel.runde===2 ? { ...boden, haussaum:freierHaussaum(lagen) } : boden };
 }
 export type Hausbestand = ReturnType<typeof aufstellen>;
 
 /** D229-Farne gehen in die vorhandenen Wind- und Instanzpuffer der Welt. */
 function pflanzen(haeuser: Haus[], props: PropInstanz[], feld: HoehenFeld) {
-  for (const {lage:l} of haeuser) {
+  for (const {lage:l,modell} of haeuser) {
     const {b} = l;
     // Im Antritt und unter der Laube keine übrigen Zufallsobjekte.
     props = props.filter(({position:[x,,z]})=>{
@@ -151,6 +174,10 @@ function pflanzen(haeuser: Haus[], props: PropInstanz[], feld: HoehenFeld) {
       return u < -b.laube.tiefe || u > b.laenge+b.ueberstand || v < -b.breite/2-b.ueberstand
         || v > b.breite/2+b.laube.tiefe+b.tuer.breite;
     });
+    if (b.spiel.runde === 2) {
+      if (modell.probe.pflanzen) props.push(...hausfarne(l,feld));
+      continue;
+    }
     const wurf = mulberry(b.saat);
     for (const [x,z] of saum(l,b.spiel.saum.farn,wurf,Math.hypot(.442,.491)*.89))
       props.push({ art:'farn', variante:1, position:[x,hoeheAufFlaeche(feld,x,z),z], drehung:wurf()*Math.PI*2, skalierung:.65+wurf()*.24 });
@@ -289,13 +316,15 @@ export function hausauflage({lage:l,modell}: Haus) {
 
 interface Ansicht { haus: Haus; feld: HoehenFeld; fenster: number; regenschutz?: Regenschutz; kameradach?: Kameradach }
 function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
-  const {lage:l,modell:{stufen}} = haus;
+  const {lage:l,modell:{stufen,probe}} = haus;
   const bau = useMemo(()=>{
     const { tritt,dach,matrix } = hausauflage(haus);
     const zeit = { value:0 };
-    const gruen = bewuchs(l,feld,zeit,stufen[0].bereich);
+    const gruen = l.b.spiel.runde===2
+      ? haussaum(l,feld,zeit,stufen[0].bereich,blende,krautMaterial,probe.pflanzen && !istAus('gras'),probe.pflanzen)
+      : bewuchs(l,feld,zeit,stufen[0].bereich);
     return { tritt,dach,matrix,zeit,gruen };
-  },[haus,feld,l,stufen]);
+  },[haus,feld,l,stufen,probe]);
   useLayoutEffect(()=>{
     const nr = l.b.spiel.gebaeude, id = 'hausbau/'+nr;
     const abmelden = trittflaeche(feld).anmelden([bau.tritt],true);
@@ -311,7 +340,8 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
   useSpielbild(({camera},dt)=>{
     bau.zeit.value += dt;
     const p = camera.position, d = Math.hypot(p.x-l.mx,p.z-l.mz,p.y-l.y-l.b.geschoss);
-    const st = stufenanteil(d,l.b.spiel.stufenM);
+    const anteil = stufenanteil(d,l.b.spiel.stufenM);
+    const st = probe.detail ? anteil : Math.max(1,anteil);
     for (let i=0; i<3; i++) {
       const s = stufen[i];
       s.gruppe.visible = Math.abs(st-i)<1;
@@ -321,7 +351,8 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
         m.userData.glut.value = fenster;
       }
     }
-    bau.gruen.gruppe.visible = st<1;
+    if (!probe.detail) stufen[0].bereich.set(Math.min(1,anteil),1);
+    bau.gruen.gruppe.visible = anteil<1;
   });
   return <>
     <group name={l.b.spiel.name} matrix={bau.matrix} matrixAutoUpdate={false} dispose={null}>

@@ -88,7 +88,10 @@ class Hausprobe(unittest.TestCase):
         self.assertFalse(pruefung.kontakt(p,[plus(v,(0,0,.006)) for v in p]))
 
     def test_dichte_mauern(self):
-        for t in self.bau.teile:
+        self.pruefe_mauern(self.bau)
+
+    def pruefe_mauern(self, bau):
+        for t in bau.teile:
             if t.art != 'Mauer':
                 continue
             kanten = Counter()
@@ -100,6 +103,51 @@ class Hausprobe(unittest.TestCase):
                     self.assertTrue(0 <= y <= self.blatt['mauer'])
             self.assertTrue({'putz','unterputz','nagelfluh','feldstein'} <= stoffe)
             self.assertTrue(all(n == 1 and kanten[v,u] == 1 for (u,v),n in kanten.items()))
+
+    def test_spiel_bruchkante_und_falzbohlen(self):
+        b = deepcopy(self.blatt)
+        b['spiel']['runde'] = 2
+        bau,info = haus.plan(b,lambda _:None)
+        self.assertLessEqual(info['nah']['dreiecke'],60000)
+        self.pruefe_mauern(bau)
+        # Bruch bis zum Grobputz. Die Welligkeit der unversehrten
+        # Oberfläche darf den Sprung von 1–2 cm nicht vortäuschen.
+        p = b['putz']
+        absatz = p['oberputz'] + p['unterputz']/3
+        self.assertAlmostEqual(absatz,.014)
+        sued = next(t.netz for t in bau.teile if t.art == 'Mauer')
+        ausbruch = kerbe = 0
+        for stoff,ring,_ in sued.flaechen:
+            if stoff != 'unterputz':
+                continue
+            ys = [y for _,y,_ in ring]
+            if min(ys) <= p['welle'] and max(ys) >= absatz:
+                self.assertGreaterEqual(max(ys)-min(ys),.01)
+                self.assertLessEqual(max(ys)-min(ys),.02)
+                ausbruch += 1
+            if max(ys) < absatz and max(ys)-min(ys) > p['welle']:
+                kerbe += 1
+        self.assertGreater(ausbruch,0)
+        self.assertGreater(kerbe,0)
+        # Jede Bohle und jeder Stoß sowohl oben als auch unten abgedeckt.
+        # In der Projektion auf die Laufebene folgen die Streifen lückenlos.
+        laube = b['laube']
+        for feld in (t for t in bau.teile if t.art == 'Laubenfeld'):
+            for z in (0,laube['diele']):
+                streifen = []
+                for stoff,ring,_ in feld.netz.flaechen:
+                    if stoff != 'holz' or not all(abs(p[2]-z) <= b['holz']['fuge'] for p in ring):
+                        continue
+                    xs,ys,_ = zip(*ring)
+                    self.assertAlmostEqual(min(xs),0)
+                    self.assertAlmostEqual(max(xs),math.dist(*(bau.teile[i].lage.ort for i in feld.traeger)))
+                    streifen.append((min(ys),max(ys)))
+                rand = -laube['tiefe']
+                for start,ende in sorted(streifen):
+                    self.assertAlmostEqual(start,rand)
+                    self.assertGreater(ende,start)
+                    rand = ende
+                self.assertAlmostEqual(rand,0)
 
     def test_laubenwege(self):
         g = self.blatt['geschoss']

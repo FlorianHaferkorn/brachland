@@ -291,12 +291,16 @@ const hausMeter = z.number().positive().finite();
 export const Hausblatt = z.object({
   quelle: z.string().min(3), saat: z.number().int(), laenge: hausMeter, breite: hausMeter,
   geschoss: hausMeter, traufe: hausMeter, ueberstand: hausMeter, neigung: hausMeter.lt(90),
+  putz: z.object({ oberputz: hausMeter, unterputz: hausMeter }),
+  stein: z.object({ tiefe: hausMeter, hoehe: hausMeter }),
   raster: z.array(hausMeter).nonempty(),
   tuer: z.object({ x: hausMeter, breite: hausMeter, tritt: hausMeter, schwelle: hausMeter }),
   fenster: z.object({ breite: hausMeter, hoehe: hausMeter, oben: hausMeter, bruestung: hausMeter }),
   laube: z.object({ tiefe: hausMeter, balken: hausMeter }),
-  vorplatz: z.object({ efeu: z.object({ wurzeln: z.array(hausMeter).nonempty(), trieb: hausMeter }) }),
+  vorplatz: z.object({ efeu: z.object({ wurzeln: z.array(hausMeter).nonempty(), trieb: hausMeter, blatt: hausMeter }) }),
   spiel: z.object({
+    runde: z.literal(2).optional(),
+    hang: z.object({ gefaelle: hausMeter.max(1), wegGrenze: hausMeter.max(1) }).strict().optional(),
     name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), region: z.string().min(1),
     gebaeude: z.number().int().nonnegative(), ort: z.string().min(1), quelle: z.string().min(3),
     fundamentM: hausMeter, auslaufM: hausMeter,
@@ -304,7 +308,7 @@ export const Hausblatt = z.object({
       .refine(a => a.every((t,i) => !i || t > a[i-1]), 'Übergänge müssen aufsteigen'),
     saum: z.object({ gras: z.number().int().nonnegative(), farn: z.number().int().nonnegative(),
       breiteM: hausMeter, abstandM: hausMeter }).strict(),
-  }).strict(),
+  }).strict().refine(s => s.runde !== 2 || s.hang, 'Böschung der zweiten Runde fehlt'),
 }).refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
 export type Hausblatt = z.infer<typeof Hausblatt>;
 

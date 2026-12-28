@@ -135,7 +135,7 @@ import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/t
 import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { inReichweite, wehrhinweis, wehrsieg } from './spiel/wehrsieg.js';
 import { neuerGurt } from './kampf/geraeteeinsatz.js';
-import { GERAETEPROBE, AKTIVE_REGION, AUSRUESTUNG_AN, WETTER_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
+import { GERAETEPROBE, AKTIVE_REGION, AUSRUESTUNG_AN, WETTER_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn, musterhausRunde } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -621,7 +621,7 @@ function App() {
     if (!REGION) return;
     const laden = holeWeltdaten(`/world/${REGION.id}.json`);
     const bereit = (d: unknown) => setWelt(entpackeWelt((d as { welt: unknown }).welt as never));
-    if (!schalterAn('musterhaus')) {
+    if (!musterhausRunde()) {
       laden.then(bereit).catch(e => setFehler(String(e)));
       return;
     }

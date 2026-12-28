@@ -1151,7 +1151,7 @@ const Terrain = memo(function Terrain({ hausbestand, kameradach, gras, zwischen,
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02
-      || !!feld.wildbach?.hochgrasGesperrt(x, z) || bauplatzGesperrt(x, z, 'streu'),
+      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu'),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   const zugaenge = useMemo(() => DORFWIESE_AN ? rasenzugaenge() : undefined, [feld]);
   const rasenort = useMemo(() => zugaenge && pflanzort && aufWeg.zurWegkante ? {

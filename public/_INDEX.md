@@ -15,7 +15,7 @@ shelf-life-days: 90
 
 ## Register
 
-D1721 · [Der Hausbau](../tools/hausbau/_INDEX.md) erzeugt unter `hausbau/` je Hausblatt drei GLB mit den Endungen `-nah`, `-mittel` und `-fern`. Sie bleiben vom Vorladen ausgenommen. Mit `?musterhaus=1` lädt das Spiel sie zusammen mit den gemeinsamen D298-Karten aus `material/`.
+D1721 · [Der Hausbau](../tools/hausbau/_INDEX.md) erzeugt unter `hausbau/` je Hausblatt drei GLB mit den Endungen `-nah`, `-mittel` und `-fern`. Sie bleiben vom Vorladen ausgenommen. Mit `?musterhaus=1` lädt das Spiel sie zusammen mit den gemeinsamen D298-Karten aus `material/`. `?musterhaus=2` lädt die neu gepackten Stufen mit `-r2-` vor der Stufenbezeichnung sowie die vorhandenen Putz-, Höhen- und Kieskarten.
 
 Halle 1684 und die Scans in `material/dorf11/` bleiben vom Vorladen ausgenommen. Mit `?dorfheute=1` nutzt die Werkstatt `props/muster/werkstatt.glb`, die bisherigen Karten für Ausstattung und Dach sowie die folgenden Scans für Putz und Wiese. [Quellen und Lizenzen](../assets/HERKUNFT.md#scans-für-werkstatthof-und-wohnblock-d1635-27122026).
 

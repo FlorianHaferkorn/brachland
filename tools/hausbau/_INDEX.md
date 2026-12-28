@@ -1,7 +1,7 @@
 ---
 last-reviewed: 2026-12-28
 shelf-life-days: 90
-owns: *.py
+owns: *.py, *.mjs
 ---
 # D1720/D1721 · Musterhaus in Blender und im Spiel
 
@@ -9,6 +9,7 @@ owns: *.py
 |---|---|
 | Vier PNG, Laufprotokoll und Netzstatistik erzeugen | `haus.py` |
 | Drei Spielstufen, Masken und Hüllen ausgeben | `spiel.py`, [Exportprobe](../../tests/hausspiel.test.py) und [Einbauprobe](../../tests/hausblatt.test.ts) |
+| Lokale Verdeckung, 16-Bit-Positionen und Meshopt beim Spielbau | `packen.mjs` |
 | Stecken, Wandachsen und Auflager ändern | `bau.py` |
 | Wiederholteile und Beschläge bearbeiten | `teile.py` |
 | Tragende Wand, Öffnungen und beide Putzlagen bearbeiten | `wand.py` |
@@ -37,10 +38,14 @@ Große Holzkanten sind geometrisch gebrochen, kleine Kanten rundet Cycles in der
 ```sh
 python3 -B tests/hausspiel.test.py
 node --import tsx tests/hausblatt.test.ts
-blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau --spiel public/hausbau
+node --import tsx tests/haussaum.test.ts
+node --import tsx tests/hausweg.test.ts
+blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r2 --spiel public/hausbau
 ```
 
-Der letzte Aufruf prüft die Auflager und schreibt drei GLB. Die Größen und Netzstatistiken stehen in
+Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r2-` im Namen.
+Er braucht das lokale Node mit den Projektpaketen im Suchpfad von Blender.
+Der gesicherte erste Satz bleibt erhalten. Die Größen und Netzstatistiken stehen in
 `info.json` unter `spiel` und in `log.txt` im ersten Ordner. Ohne `--spiel` bleibt es beim Bildlauf.
 Für einen weiteren Bau desselben Typs ein Blatt in `content/hausblaetter/` eintragen und dessen Pfad zwischen
 Laufordner und `--spiel` übergeben. Der Dateistamm kommt aus `spiel.name`. Das Spiel lädt je Region
@@ -50,8 +55,71 @@ Die Lage folgt der langen Grundrissachse, mit der Eingangswand zum Ort. Die Sch�
 dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und festes Zubehör bleiben
 in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
 Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
-Für den Bildvergleich im Œntal dient `?musterhaus=1&absetzen=406.65,-808.67,54.77&zeit=0.45`.
-Mit `musterhaus=0` bleibt an derselben Stelle der Bestand.
+## Zweite Spielrunde zu D1720/D1721 am 28.12.2026
+
+Nach dem Bau im Œntal `?musterhaus=2&absetzen=406.65,-808.67,54.77&zeit=0.45&messung=1` öffnen.
+`musterhaus=1` lädt die gesicherte Runde, ohne Schalter bleibt der Bestand. WASD bewegt die Figur,
+Q/E dreht, T/G neigt, F öffnet die Stube am Tritt und F3 schaltet die Messanzeigen.
+Für den Vergleich denselben Bildausschnitt, Ladezeitpunkt und Wetterstand verwenden.
+Die folgenden Koordinaten sind aus `hauslage` und dem Hausblatt umgerechnet, die Sichtfelder gelten für 3:2.
+
+| Blick | Zusatz für die Adresse |
+|---|---|
+| Schräg auf die Bank aus rund 11 m, gesetzte Vergleichskamera | `&kamera=400.070,124.303,-801.800,397.313,124.823,-812.806&fov=38.88` |
+| Nahkamera aus dem Hausblatt | `&kamera=401.838,124.083,-809.072,397.365,124.263,-812.879&fov=38.88` |
+| Detail 2 m vor der Wand | `&kamera=398.930,124.163,-811.628,397.290,124.113,-812.773&fov=47.92` |
+
+Je Lauf nur einen Zusatz verwenden. Das Ziel von 20 ms kommt von Flo. Die Kosten der einzelnen
+Teile lassen sich erst am M1 bestimmen. Die Schalter wirken nur auf das neue Haus.
+
+| Zusatz | Vergleich |
+|---|---|
+| `&hausstoff=0` | Grauer Standardwerkstoff bei gleichen Netzen, Beleuchtung und Regen |
+| `&hausrelief=0` | Keine Normalenkarte und kein Höhengradient. Der Höhenwert für den Farbabrieb bleibt erhalten. |
+| `&hauspflanzen=0` | Ohne Ranken, Blätter, Farne und Horste am Haus, Kies bleibt |
+| `&hausdetail=0` | Mittleres Hausnetz auch in der Nähe, Saum bleibt |
+| `&hausschatten=0` | Ohne Schattenwurf des Hausnetzes |
+| `&hausao=0` | Ohne gebackene Verdeckung der Bauteile |
+| `&hausglas=0` | Ohne durchsichtige Scheiben |
+| `&hauskarte=farbe`, `normale`, `hoehe`, `maske` oder `ao` | Einzeln den Grundton, die Tangentennormale, Höhe, Laufspuren/Flecken/Sockel in RGB oder freien Himmel kontrollieren. Bei Höhe ist Mittelgrau 0 mm, Weiß ab 4 mm. |
+
+Der Putz folgt den beiden Cycles-Scans in `stoffe.py` mit 1,65 und 1,45 m je Kachel.
+Farbe ist sRGB, OpenGL-Normale und D365-Höhen sind linear. Eine RGBA8-Karte je Haus
+(512 × 256, 524.288 Byte im Speicher) trägt Bankablauf, Flecken, Höhe der Kruste und Feuchtesaum.
+Zuschlag und Poren modelliert der Shader wie beim Cycles-Relief optisch. Die Brüche liegen im Netz.
+Mit dem 8-mm-Oberputz lösen sich als Setzung 6 mm des 18-mm-Unterputzes, die zweite Stufe
+führt weitere 12 mm bis zum Stein. V-Kerben gehen von den Öffnungen aus. Überfälzte Bohlen schließen
+den Laubenboden. Verdeckte innere Kontaktflächen des Falzes sind ausgespart.
+
+`packen.mjs` tastet für die lokale Verdeckung 16 kosinusgewichtete Strahlen je Ecke ab.
+Die Reichweite beträgt Laubentiefe plus Balkenstärke, der Startabstand 2 mm gegen Selbsttreffer.
+Die Verdeckung dämpft indirektes Licht. Das Sonnenlicht folgt der Schattenkarte.
+Meshopt mit 16-Bit-Positionen erzeugt eine Knotenmatrix, die auch für Regenhöhe und Werkstoffkoordinaten gilt.
+Zwei Reihen an der Traufe, Ortgänge und Zuschnitte behalten die Falze als Geometrie.
+Im übrigen Dachfeld ersetzt ein Höhengradient den Grat, damit alle sechs D229-Farne ins Nahbudget passen.
+Die Deckebene, die Tropfnasen und die Auflage der Moospolster bleiben erhalten.
+
+Die aufwendigste Geometrie im alten Pflanzsaum war `horstgeometrie('pfeifengras')` in
+`Hausmodell.tsx`. 26 × 120 Halme mit je drei Abschnitten und zwei Dreiecken ergeben 18.720 Dreiecke.
+Zwei gekreuzte Windkarten pro Horst ergeben 104. Der Efeu haftet starr an der Wand.
+Der entsättigte D298-Kies folgt dem Gelände ohne zusätzliche Trittstufe.
+Am Weg begrenzen 0,55 m/m Gefälle des Zielprofils und 0,45 m/m zulässige Höhenänderung ab
+Fahrbahnrand den Auftrag (Setzungen in `spiel.hang`). Die Platten folgen dem Geländeraster.
+Am örtlichen Anschluss entfällt der zufällige geometrische Asphaltbruch für durchgehenden Tritt.
+
+| Exportprobe im Speicher, Saat 1720 | Byte | Dreiecke | Aufrufe je Farbpass |
+|---|---:|---:|---:|
+| nah | 767.252 | 52.976 | 5 |
+| mittel | 113.656 | 5.930 | 3 |
+| fern | 13.172 | 326 | 2 |
+
+Die GLB belegen zusammen 894.080 Byte. Die neun Werkstoffkarten einschließlich Kies
+belegen 5.727.752 Byte. Die Weltkarten für Gras und Farn sind bereits geteilt.
+Nah kommen 2.120 Dreiecke für den Saum und 6 × 784 für `farn_scan_a` hinzu, zusammen 59.800.
+Im Übergang zeichnet das Spiel zeitweise zwei Stufen. Die Probe im Speicher prüft die
+gepackten Dateien und Materialbindungen ohne GPU. Sie belegt weder Bildqualität noch Bildzeit.
+
+## Gesicherte erste Spielrunde
 
 Die Setzungen zur Alterung folgen Flos Zielbildern. Schlagregen trifft mit 1 m Versatz je 2 m Fallhöhe
 von der Wetterseite auf die Fassade. Lack löst sich längs der Faser an Kanten, unten und an Befestigungen.

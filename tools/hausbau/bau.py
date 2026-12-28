@@ -231,8 +231,10 @@ def rumpf(a):
                                     'holz',(p,p,obenauf-h),lage.achsen)
                 a.last.append((koepfe[j],(stuetze,)))
         for j in range(felder):
+            # Nur die freien Stirnseiten der durchgehenden Falzbohlen schließen.
+            anfang = (j == 0,) if b.get('spiel',{}).get('runde') == 2 else ()
             idx = setze('Laubenfeld',lage.punkt((j*feld,0,g)),tuple(koepfe[j:j+2]),
-                        teile.laubenfeld,feld,j == felder-1,achsen=lage.achsen)
+                        teile.laubenfeld,feld,j == felder-1,*anfang,achsen=lage.achsen)
             a.last.append((idx,tuple(koepfe[j:j+2])))
             if j in (0,felder-1):
                 # Stirngeländer mit eigenem inneren und äußeren Pfosten.
@@ -274,7 +276,11 @@ def pfannen(a, i, flaeche, last, durchlass, nx, ny, dx, dy, ix, iy, bx, by):
             for x0,x1,y0,y1 in teile.aussparen(spalten[k],spalten[k+1],reihen[j],reihen[j+1],durchlass):
                 ort = flaeche.punkt((x0,y0,z))
                 masse = round(x1-x0,8),round(y1-y0,8)
-                idx = a.setze('Falzziegel',ort,last,teile.falzziegel,*masse,achsen=flaeche.achsen)
+                # Im Spiel bleiben die zwei unteren Reihen und beide Ortgänge
+                # im Profil. In der Fläche übernimmt die Höhenkarte den Falz.
+                innen = (True,) if (a.b['spiel'].get('runde') == 2 and j >= 2 and 0 < k < nx-1
+                                    and masse[0] > dx*.9 and masse[1] > dy*.9) else ()
+                idx = a.setze('Falzziegel',ort,last,teile.falzziegel,*masse,*innen,achsen=flaeche.achsen)
                 if j and masse[0] > dx*.9 and masse[1] > dy*.9 and a.teile[idx].fassung != 'geflickt':
                     # Nachbarpfannen trocknen ähnlich langsam. Eine feuchte
                     # Zone überspannt mehrere Fugen, bevorzugt unten am Dach.

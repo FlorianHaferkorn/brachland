@@ -315,7 +315,7 @@ async function profil(mitAltemStand = false, fremdeZuflucht = false, startstand 
       },
       __WELTSTAND__: 'fixture',
       // Vorgabe des Spiels: Das Musterhaus ist aus, die Welt lädt ohne Hausmodell.
-      schalterAn: () => false,
+      schalterAn: () => false, musterhausRunde: () => 0,
       caches: {
         open: async () => ({
           match: async (pfad: string) => weltdateien.get(pfad)?.clone(),

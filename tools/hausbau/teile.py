@@ -217,7 +217,46 @@ def haustuer(n):
     n.lage = Lage()
 
 
-def laubenfeld(n, breite, ende=False):
+def _falzbohlen(n, breite, tiefe, dicke, zahl, anfang, ende):
+    """Geschlossene Oberfläche der überfälzten Bohlen zwischen zwei Köpfen.
+
+    Die Außenkanten der Fuge tragen beidseits eine 45°-Fase. Der verdeckte
+    Falz im Kern braucht keine Innenflächen. Alle Längen in m.
+    """
+    profil = [(-tiefe,0)]
+    fase = min(n.fugen/2, dicke/4, tiefe/zahl/4)
+    for i in range(1,zahl):
+        y = (i/zahl-1)*tiefe
+        if fase:
+            profil.extend([(y-fase,0),(y,fase),(y+fase,0)])
+        else:
+            profil.append((y,0))
+    profil.append((0,0))
+
+    def schnitt(y, f):
+        return [(0,y,f),(breite,y,f),(breite,y,dicke-f),(0,y,dicke-f)]
+
+    links = schnitt(*profil[0])
+    n.flaeche('holz',links,[(z,x) for x,_,z in links])
+    for i, punkt in enumerate(profil[1:]):
+        rechts = schnitt(*punkt)
+        # Die Faser folgt auf beiden Seiten der Spannrichtung.
+        uv = [(profil[i][0],0),(punkt[0],0),(punkt[0],breite),(profil[i][0],breite)]
+        for j in range(4):
+            ring = [links[j-1],rechts[j-1],rechts[j],links[j]]
+            if j%2:
+                n.flaeche('holz',ring,uv if j == 1 else uv[::-1])
+            elif (j == 0 and anfang) or (j == 2 and ende):
+                # Die Stirnseite zwischen zwei Feldern liegt vollständig
+                # am Nachbarholz an. Am freien Ende das Hirn je Diele zentrieren.
+                bahn = tiefe/zahl
+                mitte = (math.floor((profil[i][0]+punkt[0])/(2*bahn))+.5)*bahn
+                n.flaeche('hirn',ring,[(y-mitte,z-dicke/2) for _,y,z in ring])
+        links = rechts
+    n.flaeche('holz',links[::-1],[(z,x) for x,_,z in links[::-1]])
+
+
+def laubenfeld(n, breite, ende=False, anfang=False):
     l = n.b['laube']
     t, d, a, p, h = (l[k] for k in ('tiefe','diele','holm','pfosten','bruestung'))
     y = -t+p/2
@@ -226,8 +265,11 @@ def laubenfeld(n, breite, ende=False):
         n.box('holz',(breite/2,-t/2,d/2),(breite,t,d))
         return
     count = 1 if n.stufe else round(t/l['brett'])
-    for i in range(count):
-        n.box('holz',(breite/2,-(i+.5)*t/count,d/2),(breite,t/count-n.fugen,d))
+    if n.b.get('spiel',{}).get('runde') == 2:
+        _falzbohlen(n, breite, t, d, count, anfang, ende)
+    else:
+        for i in range(count):
+            n.box('holz',(breite/2,-(i+.5)*t/count,d/2),(breite,t/count-n.fugen,d))
     # Pfosten zwischen den durchlaufenden Holmen, keine deckungsgleichen Stirnflächen.
     n.box('holz',(p/2,y,d+h/2),(p,p,h-2*a),True)
     for z in (d+a/2,d+h-a/2):
@@ -347,7 +389,7 @@ def hausecke(n):
               ((a-t)/2,(b-t)/2,h*(i+.5)), (a,b,h),True)
 
 
-def falzziegel(n, b, l):
+def falzziegel(n, b, l, innen=False):
     """Seitlicher Falz, Deckfläche und freie Tropfnase. Rückseite liegt in der Schalung."""
     d = n.b['dach']
     h, f = d['ziegel'][2], d['falz']
@@ -357,6 +399,12 @@ def falzziegel(n, b, l):
     links,grat,kehle,rechts = (0,0,h),(b*.13,0,h+spitze),(b*.26,0,h),(b,0,h)
     oben,ende = (0,l,0),(b,l,0)
     stoff = 'ersatzton' if n.flick else 'ziegel'
+    if innen:
+        # Gleiche Deckebene und Tropfnase. Die Moospolster sitzen jenseits
+        # des Falzes (u >= 0,3). UV der Deckfläche für den Grat im Spiel.
+        n.flaeche(stoff,[links,rechts,ende,oben],[(0,0),(1,0),(1,1),(0,1)])
+        n.flaeche(stoff,[(0,0,0),(b,0,0),rechts,links])
+        return
     n.flaeche(stoff,[links,grat,oben])
     n.flaeche(stoff,[grat,kehle,oben])
     n.flaeche(stoff,[kehle,rechts,ende,oben])

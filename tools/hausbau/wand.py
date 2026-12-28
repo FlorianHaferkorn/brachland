@@ -69,6 +69,56 @@ def _rueckwand(n, xs, zs, rand, dicke, oeffnungen):
                     n.flaeche("kalk",[mitte, ring[i-1], p])
 
 
+def _kerbriss(n, ring, ursprung, raster, fein, kanten):
+    """V-förmige Kerbe im Oberputz. Der Schnitt einer geteilten Kante
+    wird auf beiden Dreiecken in derselben Richtung berechnet."""
+    x, z, seite, richtung = ursprung
+    # Wie in stoffe.putzrisse. Die Abweichung vom diagonalen Lauf ist
+    # je nach Zuschlag auf ein Fünftel des Putzrasters begrenzt (Setzung).
+    def abstand(p):
+        weg = (p[2]-z)*richtung
+        return p[0]-x-seite*.72*weg-.2*raster*sin(weg/raster*8)
+
+    schnitte = {}
+    for i, p in enumerate(ring):
+        q = ring[(i+1)%3]
+        if (q,p) not in kanten:
+            continue  # Am Ausbruch und an der Laibung bleibt die Kante ungeteilt.
+        a, b = sorted((p,q))
+        da, db = abstand(a), abstand(b)
+        if da*db >= 0:
+            continue
+        t = da/(da-db)
+        weg = (a[2]+t*(b[2]-a[2])-z)*richtung
+        if not 0 < weg < raster*1.6:
+            continue
+        auslauf = min(1,1.6-weg/raster)
+        halb = min(.56*fein*auslauf/abs(db-da),.45*t,.45*(1-t))
+        if halb*hypot(a[0]-b[0],a[2]-b[2]) < .001:
+            continue
+        def punkt(k, tiefe):
+            return (a[0]+k*(b[0]-a[0]),a[1]+k*(b[1]-a[1])+tiefe,a[2]+k*(b[2]-a[2]))
+        kerbe = [punkt(t-halb,0),punkt(t,fein*auslauf),punkt(t+halb,0)]
+        schnitte[i] = kerbe if a == p else kerbe[::-1]
+    if not schnitte:
+        return False
+    # Zwei geschnittene Kanten teilen sich eine Ecke. Wird nur eine
+    # geschnitten, läuft die Kerbe am gegenüberliegenden Eckpunkt aus.
+    i = next(i for i in schnitte if (i-1)%3 not in schnitte)
+    a,b,c = ring[i],ring[(i+1)%3],ring[i-1]
+    l,m,r = schnitte[i]
+    u,v,w = schnitte.get((i+1)%3,[c,c,c])
+    n.flaeche("putz",[a,l,c])
+    n.flaeche("unterputz",[l,m,w])
+    n.flaeche("unterputz",[m,r,v])
+    n.flaeche("putz",[r,b,u])
+    if len(schnitte) == 2:
+        n.flaeche("putz",[l,w,c])
+        n.flaeche("unterputz",[m,v,w])
+        n.flaeche("unterputz",[r,u,v])
+    return True
+
+
 def wand(n, blatt, laenge, oeffnungen, seite):
     """Geschlossener Mauerkörper mit Laibungen, gestuften Ausbrüchen und Rückseite."""
     dicke, hoehe = blatt["mauer"], blatt["geschoss"]
@@ -133,7 +183,19 @@ def wand(n, blatt, laenge, oeffnungen, seite):
     # Zwei schmale Übergänge legen die Bruchflächen frei. Der Unterputz
     # bleibt zwischen beiden Kanten auf seiner eigenen Höhe erhalten.
     grenzen = (1, 1.024, 1.5, 1.54)
-    ruecksprung = (0, fein, fein, fein + grob, fein + grob)
+    risse = []
+    absatz = fein
+    if nah and blatt.get("spiel",{}).get("runde") == 2:
+        # Setzung: Am Bruch löst sich das äußere Drittel des Grobputzes
+        # mit der Decklage. Beim Försterhaus 8 + 6 mm, insgesamt weiter 26 mm.
+        absatz += grob/3
+        if seite == "sued":
+            for i,(a,b,c,d) in enumerate(oeffnungen):
+                if c == 0:
+                    risse.append((a,d,-1,1))
+                else:
+                    risse.append((b if i%2 else a,c,1 if i%2 else -1,-1))
+    ruecksprung = (0, absatz, absatz, fein + grob, fein + grob)
 
     def vorne(k):
         stufe = sum(k.schaden > g for g in grenzen)
@@ -217,6 +279,17 @@ def wand(n, blatt, laenge, oeffnungen, seite):
                     rand.remove((v, u))
                 else:
                     rand.add((u, v))
+
+    if risse:
+        # Nur gemeinsame Kanten zweier Außenflächen spalten. Der Grund
+        # der V-Kerbe legt den gröberen Putz frei, ohne Löcher im Netz.
+        front, n.flaechen = n.flaechen, []
+        kanten = {(a,b) for s,ring,_ in front if s == "putz"
+                  for a,b in zip(ring,ring[1:]+ring[:1])}
+        for stoff,ring,uv in front:
+            if stoff == "putz" and any(_kerbriss(n,ring,e,r,fein,kanten) for e in risse):
+                continue
+            n.flaechen.append((stoff,ring,uv))
 
     _rueckwand(n, achsen, lagen, rand, dicke, oeffnungen)
     # Nur die freien Kanten schließen, auch an der Türschwelle. Dieselben

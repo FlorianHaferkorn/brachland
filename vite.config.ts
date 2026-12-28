@@ -98,7 +98,9 @@ export default defineConfig({
           // `?hofgruen=1`, `vergleich/` den Felsvergleich, `wiese-*` einen abgeschalteten Weltstandard. Online geht alles weiter.
           '**/material/hof-*.webp', '**/vergleich/*', '**/material/wiese-*.webp', '**/material/dorf-*.webp'], // D1410: dorf-* nur mit ?wirtshof=1
         runtimeCaching: [{
-          urlPattern: ({ url }) => url.pathname.startsWith('/hausbau/') || url.pathname.startsWith('/material/hof-scans'),
+          urlPattern: ({ url }) => url.pathname.startsWith('/hausbau/') || url.pathname.startsWith('/material/hof-scans')
+            || url.pathname === '/material/hof-boden-farbe.webp'
+            || /^\/material\/dorf-1684-(white_rough_plaster|grey_plaster_02)-(Diffuse|nor_gl)\.webp$/.test(url.pathname),
           handler: 'NetworkFirst',
           options: { cacheName: 'brachland-hausbau', expiration: { maxEntries: 24 } },
         }, {

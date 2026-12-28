@@ -9,12 +9,13 @@ import ort from '../content/orte/dorf-foerster.json';
 import bewohner from '../content/bewohner/dorf-foerster.json';
 import { Hausblatt } from '../src/data/schema.js';
 import { hausauflage, ladeMusterhaeuser } from '../src/scenes/Hausmodell.js';
-import { schalterAn } from '../src/spiel/region.js';
+import { musterhausRunde, schalterAn } from '../src/spiel/region.js';
 import { TUERAKTION, waehleAktion } from '../src/spieler/aktionsblick.js';
 import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
 import { Kameradach } from '../src/spieler/kameradach.js';
 import { zerlegeBaender } from '../src/world/baender.js';
 import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
+import { haussaum } from '../src/world/haussaum.js';
 import { pruefeHausdaten, stufenanteil } from '../src/world/hauslage.js';
 import { baueHoehenfeld, hoeheAufFlaeche, LOD_STUFEN } from '../src/world/lod.js';
 import { entpackeWelt } from '../src/world/osm.js';
@@ -34,6 +35,7 @@ const ortslage = (id: string) => id===ort.id ? meter(ort.ort) : undefined;
 const quelle = { blatt };
 
 test('Nur mit Schalter und vollständigem, aktuellem Satz', async t=>{
+  assert.deepEqual(['','?musterhaus=1','?musterhaus=2','?musterhaus=3'].map(musterhausRunde),[0,1,2,0]);
   assert(!schalterAn('musterhaus',''));
   assert(!schalterAn('musterhaus','?musterhaus=0'));
   assert(schalterAn('musterhaus','?musterhaus=1'));
@@ -58,7 +60,8 @@ test('Überblendung bleibt stetig und monoton',()=>{
   assert.equal(vorher,2);
 });
 
-test('Försterhaus im Œntal mit echten Netzen, Kollision, Tritt, Zutritt, Regenschutz und Kameradach', async t=>{
+for (const runde of [1,2]) test('Försterhaus im Œntal mit Kollision, Tritt, Zutritt, Regenschutz und Kameradach, Runde '+runde, async t=>{
+  const neu = runde===2, suche = '?musterhaus='+runde;
   assert.equal(b.spiel.ort,ort.id);
   assert.equal(ort.innen,'stube');
   const bytes = execFileSync('python3',['-B','-c',`
@@ -66,22 +69,37 @@ import json,sys
 sys.path.insert(0,'tools/hausbau')
 import haus,spiel
 b = json.loads(haus.BLATT.read_text(encoding='utf8'))
-for daten in spiel.ausgabe(haus.baue(b,0))[0].values():
+if ${runde} == 2:
+    b['spiel']['runde']=2
+else:
+    b['spiel'].pop('hang',None)  # gesicherter Satz vor Runde 2
+dateien, info = spiel.ausgabe(haus.baue(b,0))
+print(json.dumps(info),file=sys.stderr)
+for daten in dateien.values():
     sys.stdout.buffer.write(daten)
 `],{maxBuffer:3_000_000});
   const dateien = new Map<string,Uint8Array>();
   let i = 0;
   for(const name of ['nah','mittel','fern']) {
     const ende = i+bytes.readUInt32LE(i+8);
-    dateien.set('/hausbau/'+b.spiel.name+'-'+name+'.glb',bytes.subarray(i,ende));
+    if (neu) {
+      const glb = JSON.parse(bytes.toString('utf8',i+20,i+20+bytes.readUInt32LE(i+12)));
+      for (const art of ['EXT_meshopt_compression','KHR_mesh_quantization']) assert(glb.extensionsRequired.includes(art));
+      for (const p of glb.meshes[0].primitives) {
+        const ort = glb.accessors[p.attributes.POSITION];
+        assert(ort.normalized && ort.componentType!==5126);
+        assert(glb.bufferViews[ort.bufferView].extensions.EXT_meshopt_compression);
+      }
+    }
+    dateien.set('/hausbau/'+b.spiel.name+(neu?'-r2-':'-')+name+'.glb',bytes.subarray(i,ende));
     i=ende;
   }
   assert.equal(i,bytes.length);
   t.mock.method(globalThis,'fetch',async(url:string)=>new Response(Uint8Array.from(dateien.get(url)!)));
   t.mock.method(THREE.ImageLoader.prototype,'load',(_url:string,fertig:(bild:unknown)=>void)=>{
-    queueMicrotask(()=>fertig({width:2048,height:2048}));
+    queueMicrotask(()=>fertig({src:_url,width:2048,height:2048}));
   });
-  const paket = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle);
+  const paket = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,suche);
   assert(paket);
   t.after(()=>paket.entsorge());
   const bau = paket.aufstellen(welt,feld)!;
@@ -159,11 +177,125 @@ for daten in spiel.ausgabe(haus.baue(b,0))[0].values():
   assert.equal(stufen[0].stoffe.filter(m=>m.transparent).length,1);
   const masken = new Set();
   for(const stufe of stufen) for(const stoff of stufe.stoffe) {
-    assert.equal(stoff.map?.colorSpace,THREE.SRGBColorSpace);
-    assert.equal(stoff.roughnessMap?.colorSpace,THREE.NoColorSpace);
-    assert.equal(stoff.normalMap?.colorSpace,THREE.NoColorSpace);
+    if (!neu || !stoff.transparent) {
+      assert.equal(stoff.map?.colorSpace,THREE.SRGBColorSpace);
+      if (!neu || stoff.roughnessMap) assert.equal(stoff.roughnessMap?.colorSpace,THREE.NoColorSpace);
+      assert.equal(stoff.normalMap?.colorSpace,THREE.NoColorSpace);
+    }
     masken.add(stoff.userData.hausmaske);
   }
   assert.equal(masken.size,1);
+  if (neu) {
+    const nah = stufen[0].gruppe;
+    const saum = haussaum(l,bau.feld,{value:0},stufen[0].bereich,()=>{},m=>m.clone(),true,true);
+    t.after(()=>saum.entsorge());
+    let kosten=0;
+    for (const gruppe of [nah,saum.gruppe]) gruppe.traverse(o=>{
+      if (o instanceof THREE.Mesh) kosten+=o.geometry.index.count/3*(o instanceof THREE.InstancedMesh ? o.count : 1);
+    });
+    // Auch die D229-Instanzen des Weltpuffers zählen zur Nahansicht.
+    const farn = readFileSync('public/props/farn_scan_a.glb');
+    const glb = JSON.parse(farn.toString('utf8',20,20+farn.readUInt32LE(12)));
+    assert(farne.every(p=>p.variante===1));
+    for (const netz of glb.meshes) for (const teil of netz.primitives)
+      kosten+=farne.length*glb.accessors[teil.indices].count/3;
+    console.log(kosten+' Dreiecke mit Saum und Farnen');
+    assert(kosten<=60_000,kosten+' Dreiecke mit Saum und Farnen');
+    pruefeOberflaeche(nah);
+    const probe = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,suche+'&hausrelief=0&hauskarte=maske');
+    assert(probe);
+    t.after(()=>probe.entsorge());
+    for (const m of probe.aufstellen(welt,feld)!.haeuser[0].modell.stufen[0].stoffe) {
+      assert(!m.normalMap);
+      if (m.transparent) continue;
+      const sh = {...THREE.ShaderLib.standard,uniforms:{}};
+      m.onBeforeCompile(sh as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+      assert(sh.fragmentShader.includes('gl_FragColor.rgb = wand.rga;'));
+      assert(!sh.fragmentShader.includes('getTangentFrame('));
+    }
+    const ohne = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,
+      suche+'&hausstoff=0&hauspflanzen=0&hausrelief=0&hausglas=0&hausschatten=0&hausao=0&hausdetail=0');
+    assert(ohne);
+    t.after(()=>ohne.entsorge());
+    const klein = ohne.aufstellen(welt,feld)!;
+    assert.equal(klein.pflanzen(klein.haeuser,[],klein.feld).length,0);
+    const modell = klein.haeuser[0].modell;
+    assert(Object.values(modell.probe).every(an=>!an));
+    modell.stufen[0].gruppe.traverse(o=>{
+      if (!(o instanceof THREE.Mesh)) return;
+      assert(!o.castShadow && !o.material.normalMap);
+      assert.equal(o.visible,!o.material.transparent);
+    });
+  }
   schutz.dispose(); dach.dispose(); tritt.dispose();
 });
+
+function pruefeOberflaeche(nah: THREE.Group) {
+  const netze = new Set<string>();
+  let front=0, dunkel=1, hell=0, grat=0;
+  nah.updateMatrixWorld(true);
+  nah.traverse(o=>{
+    if (!(o instanceof THREE.Mesh)) return;
+    const m: THREE.MeshStandardMaterial = o.material;
+    const g: THREE.BufferGeometry = o.geometry, gruppe=g.userData.gruppe;
+    netze.add(gruppe);
+    const shader = {...THREE.ShaderLib.standard,uniforms:THREE.UniformsUtils.clone(THREE.ShaderLib.standard.uniforms)};
+    m.onBeforeCompile(shader as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+    const lage: THREE.Matrix4=shader.uniforms.uHausLage.value;
+    assert(lage.equals(o.matrixWorld) && !lage.equals(new THREE.Matrix4()));
+    const ort = g.getAttribute('position'), regen = g.getAttribute('zustand'), uv = g.getAttribute('uv');
+    const himmel = g.getAttribute('_himmel'), farbe = g.getAttribute('color');
+    const p = new THREE.Vector3();
+    const kalk = gruppe==='kalk', grob = gruppe==='grob';
+    if (kalk || grob) {
+      const name = grob ? 'grey_plaster_02' : 'white_rough_plaster';
+      assert.equal((m.map?.image as HTMLImageElement).src,'/material/dorf-1684-'+name+'-Diffuse.webp');
+      assert.equal((m.normalMap?.image as HTMLImageElement).src,'/material/dorf-1684-'+name+'-nor_gl.webp');
+      assert.equal(shader.uniforms.uKachelM.value,grob?1.45:1.65);
+      assert.equal(m.map?.wrapS,THREE.RepeatWrapping);
+      assert(m.normalMap?.flipY && m.map.flipY && m.normalScale.y===1);
+      assert(shader.fragmentShader.includes('texture2D(normalMap,ort).xyz*2.-1.'));
+      assert(shader.fragmentShader.includes('relief.xy*faceDirection,relief.z'));
+      // Kontrolltexel aus der oberen Bildhälfte. sRGB 128 entspricht 0,21586 linear.
+      // OpenGL-Normale (0,0.6,0.8) zeigt an der Südwand nach oben.
+      assert(Math.abs(new THREE.Color().setRGB(128/255,0,0,m.map.colorSpace).r-.21586)<.00001);
+      assert.deepEqual(m.normalMap.transformUv(new THREE.Vector2(.25,.75)).toArray(),[.25,.25]);
+      const n = new THREE.Vector3(.5,204/255,.9).multiplyScalar(2).subScalar(1);
+      assert(Math.abs(n.y*m.normalScale.y-.6)<1e-6 && Math.abs(n.z-.8)<1e-6);
+      const maske = shader.uniforms.uHausmaske.value as THREE.DataTexture;
+      assert.equal(maske.colorSpace,THREE.NoColorSpace);
+      assert(!maske.flipY);
+      const kanal = (x:number,y:number,k:number) => Number((maske.image.data as Uint8Array)[
+        4*(Math.floor(128*y/b.traufe)*512+Math.floor(256*x/b.laenge))+k]);
+      const bank = b.raster[0]-b.fenster.breite/2;
+      assert(kanal(bank,.74,0)>48 && kanal(bank,1.1,0)===0);
+      assert(kanal(bank,.74,2)!==kanal(bank+.4,.74,2));
+      assert(kanal(bank,.01,3)>240 && kanal(bank,1.1,3)===0);
+    }
+    if (gruppe==='fest') {
+      assert.equal(m.roughnessMap?.colorSpace,THREE.NoColorSpace);
+      assert.equal(shader.uniforms.uHaushoehe.value.colorSpace,THREE.NoColorSpace);
+      assert.equal(shader.uniforms.uHaushoehe.value.image.src,'/material/hof-scans-hoehe.webp');
+    }
+    for (let i=0;i<ort.count;i++) {
+      p.fromBufferAttribute(ort,i).applyMatrix4(lage);
+      assert(Math.abs(p.y-regen.getY(i))<1e-5);
+      const art=Math.round(farbe.getX(i)*255);
+      if (art===5 && Math.abs(farbe.getW(i)*.0255-blatt.dach.falz)<.00001) grat++;
+      if (!kalk || art!==0 || p.z<b.breite/2-.005 || p.y<.03 || p.y>b.geschoss-.03) continue;
+      // An der Südwand ist U = x, V = Höhe. Toleranz aus 1/1024 m UV + 16-Bit-Ortsraster.
+      const kachel = shader.uniforms.uKachelM.value;
+      const passt = (meter:number,w:number)=>{
+        const delta=meter-w*65535/1024;
+        return Math.abs(delta-Math.round(delta/kachel)*kachel)<.0008;
+      };
+      if (passt(p.x,uv.getX(i)) && passt(p.y,uv.getY(i))) front++;
+      dunkel=Math.min(dunkel,himmel.getX(i));
+      hell=Math.max(hell,himmel.getX(i));
+    }
+  });
+  assert.deepEqual(netze,new Set(['fest','kalk','grob','glas']));
+  assert(front>500,'Zusammenhängende Kalkfläche mit aufrechter UV in Metern');
+  assert(hell-dunkel>.35);
+  assert(grat>0,'18-mm-Falz im gepackten Farbattribut');
+}

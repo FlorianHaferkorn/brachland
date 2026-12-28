@@ -3,6 +3,7 @@
   "spiel": {
     "name": "foersterhaus", "region": "oental", "gebaeude": 1683, "ort": "dorf-foerster",
     "fundamentM": 4, "auslaufM": 6, "stufenM": [28, 42, 100, 140],
+    "hang": {"gefaelle": 0.55, "wegGrenze": 0.45},
     "saum": {"gras": 26, "farn": 6, "breiteM": 0.64, "abstandM": 0.16},
     "quelle": "D1721, Flo, Zuordnung und Stufenzahl. Setzungen in m für Fundamentschürze, Böschung, Übergangsbänder ab Hausmitte und Pflanzsaum. Stückzahlen nach Zielbild. Vorderseite zum Ort."
   },
