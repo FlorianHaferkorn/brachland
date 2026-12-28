@@ -6783,7 +6783,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         zusatz.schritt.vorgriff(ziel.getClip(),k.phase==='vorlauf'?k.zeit:k.vorlauf+k.zeit,k,lz!.marke);
       const tragen = (frei && (!k || freiBewaffnet)) || ausschwingen!==undefined;
       zusatz.last.schritt(dtK,tragen ? handwaffe : undefined,handwaffe && waffen[handwaffe],
-        zusatz.sprung.flugrichtung ?? blick,art==='gang',hoeheAn,ausschwingen,kimodo?.sprintAnteil,!!k?.fokus);
+        zusatz.sprung.flugrichtung ?? blick,art==='gang',hoeheAn,ausschwingen,kimodo?.sprintAnteil,!!k?.fokus,tempo,ziel.getClip().name);
     }
     // Auch die letzte Korrektur der Stiefel gehört zur fertigen Pose des Bildes.
     if (fein) lz!.traegheit.ende(kimodo?.angepassterSprint && kimodo.verzoegert && kimodo.cmu);

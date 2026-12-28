@@ -256,7 +256,8 @@ export interface Griff {
   readonly schraegLinks: number;
   readonly schraegRechts: number;
   readonly lagen: { r: Hand[]; l?: Hand[] };
-  finger(rechts: number, links: number, gewicht: number): void;
+  readonly kimodoLagen: Griff['lagen'];
+  finger(rechts: number, links: number, gewicht: number, oeffnen?: number, maxWeg?: number): void;
   /** Gibt dem Mixer die Bewegung des Clips zurück. */
   loese(): void;
   /** Liefert nach Mixer und Gleiten das Gewicht der linken Hand von 0 bis 1. */
@@ -333,14 +334,39 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
   const vorRumpf = (mehr = 0) => { const zuviel = -schub.dot(_n) - platz0 - mehr; if (!(zuviel > 0)) return 0; schub.addScaledVector(_n, zuviel); return zuviel; };
   const _qW = new THREE.Quaternion(), pW = new THREE.Vector3(), schub = new THREE.Vector3();
 
+  // Erst bei Aufruf durch Kimodofuehrung die abweichenden Griffe laden.
+  const lagen = { r: g.r, l: g.l };
+  const offen = links.map((t, i) => DATEN.reihe[i].endsWith('_01') ? t.frei.clone().normalize() : new THREE.Quaternion());
+  let kimodo: { lagen: Griff['lagen']; rechts: Teil[]; links: Teil[]; zuletzt: THREE.Quaternion[] } | undefined;
+  function zusatz() {
+    if (kimodo) return kimodo;
+    const k = (DATEN as { kimodo?: typeof GRIFFE }).kimodo?.[gestalt]?.[art];
+    const ziel = k?.r ? { r: beide(k.r)!, l: beide(k.l) } : lagen;
+    const neu = (t: Teil[], h?: Hand[]) => t.map((teil, i) => ({
+      ...teil, soll: h!.map(l => new THREE.Quaternion().fromArray(l.finger[i]).normalize()),
+    }));
+    return kimodo = { lagen: ziel, rechts: neu(rechts, ziel.r), links: neu(links, ziel.l),
+      zuletzt: links.map(t => t.frei.clone().normalize()) };
+  }
   return {
-    waffe, lagen: { r: g.r, l: g.l },
+    waffe, lagen,
+    get kimodoLagen() { return zusatz().lagen; },
     get endeLinks() { return sitz?.ende ?? 0; },
     get schraegLinks() { return L?.schraeg ?? 0; },
     get schraegRechts() { return R.schraeg; },
-    finger(r, l, w) {
-      for (const t of rechts) lege(t, r, 1);
-      for (const t of links) lege(t, l, w);
+    finger(r, l, w, oeffnen = 0, maxWeg = Infinity) {
+      const k = zusatz();
+      for (const t of k.rechts) lege(t, r, 1);
+      for (const [i, t] of k.links.entries()) {
+        _q.slerpQuaternions(t.soll[0], t.soll[1], l);
+        const vorher = k.zuletzt[i];
+        t.q.slerpQuaternions(t.frei, offen[i], oeffnen).slerp(_q, w);
+        if (oeffnen > 0 && Number.isFinite(maxWeg)) {
+          vorher.rotateTowards(t.q, maxWeg);
+          t.q.copy(vorher);
+        } else vorher.copy(t.q);
+        t.gesetzt.copy(t.q);
+      }
     },
     loese() { for (const t of alle) if (t.q.equals(t.gesetzt)) t.q.copy(t.frei); zurueck(); },
     schritt() {

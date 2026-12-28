@@ -14,7 +14,7 @@ import { ersterZyklus, kimodoBank, aufnahmewahl, STANDCLIP } from '../src/spiele
 import { mitVideoclips, VIDEOCLIPS, DECKUNGSCLIP } from '../src/spieler/videoclips.js';
 import { gleiteAmStiel, legeAnHeldHand } from '../src/kampf/waffenhand.js';
 import { feinePfad } from '../src/kampf/waffenfein.js';
-import { baueGriff, GREIFT } from '../src/kampf/griff.js';
+import { baueGriff, GREIFT, type Griff } from '../src/kampf/griff.js';
 import { fallhoeheAus } from '../src/spieler/bewegung.js';
 import { BEWEGUNG, GEHEN, RENNEN, SCHWERKRAFT, sprungweg } from '../src/spieler/tempo.js';
 import { Kimodoschritt } from '../src/figur/kimodo.js';
@@ -44,7 +44,7 @@ import marken from '../content/clipmarken.json';
 
 const dt = 1/60;
 const arten = ['klinge','axt','speer'] as const;
-type Vorher={stielgriff:boolean;blatt:THREE.Quaternion[];finger:THREE.Quaternion[];ort:THREE.Vector3;lage:THREE.Quaternion};
+type Vorher={griff?:Griff;ober:number;elle:number;stielgriff:boolean;blatt:THREE.Quaternion[];finger:THREE.Quaternion[];ort:THREE.Vector3;lage:THREE.Quaternion};
 type Bild = (bewegung:string, waffe:WaffenArt|'ohne', nr:number, wurzel:THREE.Object3D,
   art:Bewegungsart, blick:number, phase:string, tritt:boolean, tempo:number, clip:string,
   handwaffe:WaffenArt|undefined, ruhe:Record<string,THREE.Quaternion>,roh:Vorher,fokus:THREE.Vector3|null) => void;
@@ -92,7 +92,7 @@ const gemeinsam = {
   stoff:{}, lid:{}, geraet:{}, scheide:{}, liegende:null,
 };
 
-type Plan = {name:string; bilder:number; lauf?:number; sprint?:boolean; ab?:number; sektor?:number};
+type Plan = {name:string; bilder:number; lauf?:number; sprint?:boolean; tempo?:number; ab?:number; sektor?:number};
 const freiPlaene:Plan[] = [
   {name:'stand',bilder:90}, {name:'gehen_laufen',bilder:180,lauf:150},
   {name:'sprint_halt',bilder:300,lauf:168,sprint:true}, {name:'wende',bilder:180,lauf:156},
@@ -112,7 +112,7 @@ const kampfPlaene:Plan[] = [
 // der Laufwinkel in der Szene, die horizontale Flugbahn bleibt erhalten.
 const schraegerSprung:Plan = {name:'sprung_schraeg',bilder:156,lauf:150,ab:72};
 
-export async function anatomielauf(bild:Bild, vorher=false) {
+export async function anatomielauf(bild:Bild, vorher=false, tragen=false) {
   const einhaengen = spielbild();
   const bahnfehler:string[]=[];
   const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -169,13 +169,24 @@ export async function anatomielauf(bild:Bild, vorher=false) {
   const glieder:THREE.Object3D[]=[];
   scene.traverse(b=>{ if(/^(thumb|index|middle|ring|pinky)_0[123]_/.test(b.name)) glieder.push(b); });
   assert.equal(glieder.length,30);
-  const roh:Vorher={stielgriff:false,blatt:blaetter.map(()=>new THREE.Quaternion()),finger:glieder.map(()=>new THREE.Quaternion()),
+  const roh:Vorher={ober:0,elle:0,stielgriff:false,blatt:blaetter.map(()=>new THREE.Quaternion()),finger:glieder.map(()=>new THREE.Quaternion()),
     ort:new THREE.Vector3(),lage:new THREE.Quaternion()};
+  // Der rechte Arm vor der ersten Waffen-IK ist die Vorlage des laufenden Mixers.
+  class MitAufnahme extends Kimodowaffe {
+    override schritt(...werte:Parameters<Kimodowaffe['schritt']>) {
+      const punkt=(n:string)=>scene.getObjectByName(n+'_r')!.getWorldPosition(new THREE.Vector3());
+      const oben=punkt('lowerarm').sub(punkt('upperarm')).applyAxisAngle(new THREE.Vector3(0,1,0),-werte[3]);
+      roh.ober=Math.atan2(-oben.z,-oben.y);
+      roh.elle=oben.angleTo(punkt('hand').sub(punkt('lowerarm')).applyAxisAngle(new THREE.Vector3(0,1,0),-werte[3]));
+      super.schritt(...werte);
+    }
+  }
   class MitVergleich extends Kimodoanatomie {
     constructor(...args:ConstructorParameters<typeof Kimodoanatomie>) {
       super(...args);
       const schritt=this.fuehrung.schritt.bind(this.fuehrung);
       this.fuehrung.schritt=(...werte)=>{
+        roh.griff=werte[0];
         vorGriff=werte[1]?spitze(werte[1]):undefined;
         return schritt(...werte);
       };
@@ -247,19 +258,24 @@ export async function anatomielauf(bild:Bild, vorher=false) {
     griffe.forEach(g=>g.loese());
     ruhe.forEach(zurueck=>zurueck());
     gruppe.updateMatrixWorld(true);
-    const k = new Kimodoschritt();
+    const k = new Kimodoschritt(tragen?BEWEGUNG.laufen.rennen.kimodo:RENNEN);
     const sw = {kimodo:k,tempo:0,phase:0,wasser:trockeneWasserbewegung(),haende:{traegt:false},laufwinkel:0,
       sprintbahn:false,bremst:false,kurve:false,bahn:0,ausdauerAnteil:1};
     const kampf:{current:unknown}={current:null};
     const spruenge = {current:neueLuft()}, aufsetzen = {current:neueLandung()};
     let schritt!: (szene:object,dt:number)=>void;
-    const lies = einhaengen({...gemeinsam, scene, heldClips, waffen, griffe:{current:griffe},
+    const lies = einhaengen({...gemeinsam, Kimodowaffe:tragen?MitAufnahme:Kimodowaffe, scene, heldClips, waffen, griffe:{current:griffe},
       Kimodostand:vorher ? StandVorher : Kimodostand, Kimodoanatomie:vorher ? OhneKorrektur : MitVergleich,
       gruppe:{current:gruppe}, rollansicht:{current:rollansicht}, reiter:{current:reiter}, wasserGruppe:{current:wasser},
       gier:{current:0}, schritt:{current:sw}, kampf, luft:spruenge, landung:aufsetzen, fuss:{current:{}},
       useSpielbild:(f:typeof schritt)=>{schritt=f;},
     });
-    for (const plan of waffe==='ohne' ? [...freiPlaene,schraegerSprung] : [...freiPlaene,...kampfPlaene]) {
+    const probe:Plan[]=[freiPlaene[0],{name:'gehen',bilder:216,lauf:216,tempo:1.4},
+      {name:'laufen',bilder:216,lauf:216,tempo:GEHEN},
+      {name:'sprint_halt',bilder:216,lauf:216,tempo:BEWEGUNG.laufen.rennen.kimodo},
+      ...(waffe==='ohne'?[]:kampfPlaene.slice(1,3)),
+      ...(waffe==='axt'||waffe==='speer'?[{name:'nah',bilder:120}]:[])];
+    for (const plan of tragen ? probe : waffe==='ohne' ? [...freiPlaene,schraegerSprung] : [...freiPlaene,...kampfPlaene]) {
       const schraeg = plan===schraegerSprung;
       const kurs = schraeg ? Math.PI/3 : 0;
       const v = {x:0,z:0};
@@ -273,12 +289,12 @@ export async function anatomielauf(bild:Bild, vorher=false) {
       let vy=0, rollen=0;
       const phasen = new Set<string>();
       for(let i=-30;i<plan.bilder;i++) {
-        const gezogen = waffe!=='ohne' && (name!=='ziehen' || i>=6);
+        const gezogen = waffe!=='ohne' && (name!=='ziehen' && name!=='nah' || i>=6);
         if (sektor!==undefined && i===(name==='rolle'?48:14)) {
           const winkel=sektor*Math.PI/4;
           puffere(s,'schritt',-Math.sin(winkel),-Math.cos(winkel));
         }
-        if (name==='leicht' && [6,36,72].includes(i) || name.endsWith('_hieb') && i===(sektor?44:62)) puffere(s,'leicht');
+        if (name==='nah' && i===60 || name==='leicht' && [6,36,72].includes(i) || name.endsWith('_hieb') && i===(sektor?44:62)) puffere(s,'leicht');
         if (name==='schwer' && i===6) puffere(s,'schwer');
         if (name==='block' && i===6 || name.endsWith('_block') && i===(sektor?44:62)) assert.ok(setzeBlockAn(s),name);
         if (i===(name==='block'?60:95)) loeseBlock(s);
@@ -296,7 +312,7 @@ export async function anatomielauf(bild:Bild, vorher=false) {
           clip:sl.clip, hieb:sl.hieb, haltung:WAFFEN[s.waffe??'klinge'].haltung,
         };
         const ab=kimodoAbdruck(luft,dt,i===plan.ab,!luft.inLuft,sw.tempo);
-        const soll = frei(s) && plan.lauf && i>=6 && i<plan.lauf ? plan.sprint ? RENNEN : GEHEN : 0;
+        const soll = frei(s) && plan.lauf && i>=6 && i<plan.lauf ? plan.tempo ?? (plan.sprint ? RENNEN : GEHEN) : 0;
         const vx = schraeg ? -soll*Math.sin(kurs) : 0;
         const vz = name==='wende' && i>=78 ? soll : -soll*Math.cos(kurs);
         sw.sprintbahn = frei(s) && !ab && !luft.inLuft && !!(soll || v.z);
@@ -333,7 +349,7 @@ export async function anatomielauf(bild:Bild, vorher=false) {
         }
         if(!vorher && waffe==='ohne' && name==='sprint_halt' && i>=140 && i<=158)
           for(const s of ['l','r']) if(!sprintfaust.has(s)) pruefeFaust(s);
-        if(!vorher && (waffe==='klinge' || waffe==='axt') && (name==='stand'||name==='gehen_laufen'||name==='sprint_halt')) {
+        if(!vorher && (waffe==='klinge' || waffe==='axt') && (name==='stand'||name==='gehen_laufen'||name==='sprint_halt'||tragen && (name==='gehen'||name==='laufen'))) {
           const g=waffen[waffe], lage=g.getWorldQuaternion(new THREE.Quaternion());
           const schneide=new THREE.Vector3(-1,0,0).applyQuaternion(lage);
           const blatt=new THREE.Vector3(0,-1,0).applyQuaternion(lage);
@@ -341,15 +357,16 @@ export async function anatomielauf(bild:Bild, vorher=false) {
           assert.ok(schneide.y<0 && schneide.x>0 && blatt.z<0,waffe+' Schneide '+name+' '+i);
           assert.ok(new THREE.Vector3(0,0,1).applyQuaternion(h).z<0 && new THREE.Vector3(-1,0,0).applyQuaternion(h).x<0);
           if(name==='stand') {
-            assert.ok(Math.abs(Math.atan2(-blatt.y,-blatt.z)*180/Math.PI-anatomie.tragen[waffe])<3);
+            assert.ok(Math.abs(Math.atan2(-blatt.y,-blatt.z)*180/Math.PI-anatomie.tragen[waffe])<3,waffe+' Winkel '+Math.atan2(-blatt.y,-blatt.z)*180/Math.PI);
             if(waffe==='axt') assert.ok(g.worldToLocal(hand('r').getWorldPosition(new THREE.Vector3())).y<0);
           }
           // Vertikale Trennebene zwischen der verformten rechten
           // Körperseite und dem geladenen Waffennetz auf der Geraden.
-          if(i===32 || name!=='stand' && i>=100 && i<=160 && i%4===0) {
+          if(tragen || i===32 || name!=='stand' && i>=100 && i<=160 && i%4===0) {
             assert.ok(rumpf.length);
             const innen=new THREE.Box3().setFromObject(g,true).min.x;
-            assert.ok(rumpf.every(p=>p().x<innen),waffe+' Abstand '+name+' '+i);
+            const aussen=rumpf.reduce((x,p)=>Math.max(x,p().x),-Infinity);
+            assert.ok(aussen<innen,waffe+' Abstand '+name+' '+i+' '+aussen+' / '+innen);
           }
         }
         if(!vorher && waffe==='speer' && (name==='stand'||name==='gehen_laufen'||name==='sprint_halt')) {
@@ -390,10 +407,50 @@ export async function anatomielauf(bild:Bild, vorher=false) {
       }
       if(sektor!==undefined) assert.ok(phasen.has(sektor?'schritt':'rolle'),name);
       if(name.endsWith('block')) assert.ok(phasen.has('block'),name);
-      if(name==='leicht'||name==='schwer'||name.endsWith('_hieb')) assert.ok(phasen.has('aktiv'),name);
+      if(name==='nah'||name==='leicht'||name==='schwer'||name.endsWith('_hieb')) assert.ok(phasen.has('aktiv'),name);
       if(plan.ab!==undefined) assert.ok(luft.nr>0,name);
     }
   }
   if(!vorher) assert.equal(sprintfaust.size,2,'Sprintfaust beidseits, alle Kuppen innerhalb einer halben Fingerbreite');
   assert.deepEqual(bahnfehler,[],'Waffenbahn vor und nach Griff und Anatomie\n'+bahnfehler.join('\n'));
+}
+
+/** Die verformten Hautkanten prüfen, auch zwischen den Ecken. Die
+ * Aufrufer geben das Bezugssystem (Hand oder tatsächlicher Stiel) vor. */
+export function fingerhaut(scene:THREE.Object3D,s:'l'|'r') {
+  const punkte:{name:string;ort:()=>THREE.Vector3}[]=[];
+  const innen=new THREE.Matrix4();
+  const kanten:[number,number][]=[];
+  scene.traverse(m=>{
+    if(!(m instanceof THREE.SkinnedMesh) || /Schatten/.test(m.name)) return;
+    const {position,skinWeight,skinIndex}=m.geometry.attributes;
+    const nr=new Map<number,number>();
+    for(let i=0;i<position.count;i++) {
+      let j=0;
+      for(let k=1;k<4;k++) if(skinWeight.getComponent(i,k)>skinWeight.getComponent(i,j)) j=k;
+      const name=m.skeleton.bones[skinIndex.getComponent(i,j)].name;
+      if(name.endsWith('_'+s) && /^(index|middle|ring|pinky|thumb)_/.test(name)) {
+        nr.set(i,punkte.length);
+        punkte.push({name,ort:()=>m.applyBoneTransform(i,new THREE.Vector3().fromBufferAttribute(position,i)).applyMatrix4(m.matrixWorld).applyMatrix4(innen)});
+      }
+    }
+    const index=m.geometry.index!;
+    for(let i=0;i<index.count;i+=3) for(let j=0;j<3;j++) {
+      const a=nr.get(index.getX(i+j)), b=nr.get(index.getX(i+(j+1)%3));
+      if(a!==undefined && b!==undefined) kanten.push([a,b]);
+    }
+  });
+  assert.ok(punkte.length>0 && kanten.length>0);
+  const linie=new THREE.Line3(), punkt=new THREE.Vector3(), nullpunkt=new THREE.Vector3();
+  function abstand(quer:THREE.Vector3[]) {
+    let d=Infinity;
+    for(const v of quer) d=Math.min(d,v.lengthSq());
+    for(const [a,b] of kanten) {
+      if(quer[a].equals(quer[b])) continue;
+      linie.set(quer[a],quer[b]).closestPointToPoint(nullpunkt,true,punkt);
+      d=Math.min(d,punkt.lengthSq());
+    }
+    return Math.sqrt(d);
+  }
+  return {innen,punkte,abstand};
 }

@@ -3,8 +3,10 @@
 import { Matrix4, MathUtils, Quaternion as Q, Vector3 as V, type Object3D } from 'three';
 import A from '../../content/anatomie.json';
 import { FIGUR, GRAD } from '../figur/werte.js';
-import type { Griff } from '../kampf/griff.js';
+import { GREIFT, type Griff } from '../kampf/griff.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
+import type { Kimodowaffe } from './kimodowaffe.js';
+import { Kimodokontakt } from './kimodokontakt.js';
 import { Kimodoarm } from './kimodoarm.js';
 
 const x=new V(1,0,0), y=new V(0,1,0), z=new V(0,0,1);
@@ -30,16 +32,19 @@ const zuHand=(v:V,l:Griff['lagen']['r'],anteil:number)=>v.fromArray(l[0].ort).le
 
 export class Kimodofuehrung {
   private readonly becken;
+  private readonly kontakt;
   readonly rechts;
   readonly links;
   private readonly glieder;
   private anteil=0;
+  private oeffnen=0;
   private zuletzt?:WaffenArt;
   private gesetzt?:Object3D;
   private readonly vorher=new V();
   private readonly drehung=new Q();
 
   constructor(figur:Object3D) {
+    this.kontakt=new Kimodokontakt(figur);
     this.becken=figur.getObjectByName('pelvis')!;
     this.rechts=new Kimodoarm(figur,'r');
     this.links=new Kimodoarm(figur,'l');
@@ -54,12 +59,15 @@ export class Kimodofuehrung {
     this.gesetzt=undefined;
   }
 
+  get legtAn() {return this.oeffnen>0;}
+
   get aktiv() {return !!this.gesetzt;}
 
-  schritt(griff:Griff|undefined,art:WaffenArt|undefined,tragen:boolean,gier:number,hub:number,links:number,
+  schritt(griff:Griff|undefined,art:WaffenArt|undefined,tragen:boolean,gier:number,schwung:Kimodowaffe['armschwung'],links:number,
     dt:number,arbeit:boolean,hieb:boolean,vorlauf:number,aktiv:boolean) {
     if(!griff || !art) {
       this.zuletzt=undefined;
+      this.oeffnen=0;
       return links;
     }
     const {waffe}=griff;
@@ -70,12 +78,12 @@ export class Kimodofuehrung {
     const R=this.rechts,L=this.links;
     const willTragen=tragen && art!=='speer';
     const dauer=hieb && vorlauf>0?Math.min(w.wechsel,vorlauf):w.wechsel;
-    if(art!==this.zuletzt) this.anteil=willTragen?1:0;
+    if(art!==this.zuletzt) {this.anteil=willTragen?1:0;this.oeffnen=0;}
     this.zuletzt=art;
     this.anteil=aktiv?0:MathUtils.clamp(this.anteil+(willTragen?dt:-dt)/dauer,0,1);
     const an=MathUtils.smoothstep(this.anteil,0,1);
     const spitze=FIGUR.kimodo.ausweichschritt.schaft[art][0];
-    const lagen=griff.lagen;
+    const lagen=griff.kimodoLagen;
     const kampf=Math.min(griff.schraegRechts,schraeg(lagen.r,A.tragen.schraeg));
     const linksSchraeg=lagen.l?Math.min(griff.schraegLinks,schraeg(lagen.l,A.tragen.schraeg)):0;
     let f=kampf;
@@ -93,14 +101,14 @@ export class Kimodofuehrung {
     const sitz=zuHand(ort,lagen.r,griff.schraegRechts).sub(this.vorher).dot(schaft);
     let stelle=sitz;
     if(an>0 && art!=='speer') {
-      const t=this.trage(griff,art,gier,hub);
+      const t=this.trage(griff,art,gier,schwung);
       f=MathUtils.lerp(kampf,t,an);
       stelle=MathUtils.lerp(sitz,art==='axt'?(spitze+A.tragen.kopf+A.tragen.faust/2)*waffe.scale.y:0,an);
       for(const g of R.glieder) g.b.quaternion.slerp(g.alt,1-an);
       waffe.quaternion.slerp(this.drehung,1-an);
       links*=1-an;
     }
-    if(an>0 || f!==griff.schraegRechts || Math.abs(schaft.y)>Math.sin(A.tragen.schraeg*GRAD)) {
+    if(lagen!==griff.lagen || an>0 || f!==griff.schraegRechts || Math.abs(schaft.y)>Math.sin(A.tragen.schraeg*GRAD)) {
       achse.fromArray(lagen.r[0].vorn).lerp(quer.fromArray(lagen.r[1].vorn),f).normalize().negate();
       kante.copy(y).applyQuaternion(waffe.quaternion);
       waffe.quaternion.premultiply(q.setFromUnitVectors(kante,achse));
@@ -140,40 +148,58 @@ export class Kimodofuehrung {
       L.lies();
       L.ziel.lerp(kontakt,links);
       L.faust.lerp(linie,links);
-      L.stelle(dt,arbeit,hieb,true);
-      // Beim Verlassen der Reichweite öffnen die Finger mit dem
-      // Abstand zur Schaftoberfläche und folgen dem freien Clip.
+      const start=art==='speer'?griff.endeLinks:rechts+A.tragen.faust;
+      const ende=art==='speer'?rechts-A.tragen.faust:griff.endeLinks;
+      L.stelle(dt,arbeit,hieb,true,Math.max(0,ende-platz),Math.max(0,platz-start));
+    } else {
+      L.spitze.set(0,0,0); L.griff.set(0,0,0);
       L.lies();
-      const fehler=L.ziel.distanceTo(kontakt);
-      links*=1-MathUtils.smoothstep(fehler,0,A.tragen.faust);
-      griff.finger(f,linksSchraeg,links);
-      return links;
+      L.stelle(dt,arbeit,hieb,false);
     }
-    griff.finger(f,linksSchraeg,0);
-    L.spitze.set(0,0,0); L.griff.set(0,0,0);
-    L.lies();
-    L.stelle(dt,arbeit,hieb,false);
-    return links;
+    if(!linksLage) {
+      griff.finger(f,0,0);
+      return 0;
+    }
+    // Die unbelegte Schlaghand ist im Clip bereits eine Faust.
+    // Zum Anlegen und Lösen die offene Hand aus Foto 3 verwenden.
+    // Der nächste Punkt am endlichen Schaft zählt auch beim Gleiten.
+    const p=waffe.worldToLocal(L.hand.b.localToWorld(zuHand(ort,linksLage,linksSchraeg)));
+    const [anfang,ende]=FIGUR.kimodo.ausweichschritt.schaft[art];
+    const abstand=Math.hypot(p.x,p.z,p.y-MathUtils.clamp(p.y,anfang,ende))*waffe.scale.y;
+    const anlegen=links>0 || hieb || abstand<GREIFT.los;
+    // Die Projektion auf die Beugeachse (XZY) kann beim Spreizen
+    // schneller sein als die räumliche Drehung des Grundgelenks.
+    const weg=A.finger.tempo*GRAD*dt*Math.cos(A.finger.spreizen*GRAD);
+    this.oeffnen=anlegen ? 1 : Math.max(0,this.oeffnen-weg/(A.finger.mitte*GRAD));
+    // Beim Lösen kann die Griffmitte noch am Stiel liegen, obwohl
+    // dieser am Rand der Faust schon aus der Hand schwenkt.
+    const radius=A.waffenarm.radius[art];
+    const richtung=linie.subVectors(L.griff,L.spitze).normalize()
+      .applyQuaternion(L.hand.b.getWorldQuaternion(q))
+      .applyQuaternion(waffe.getWorldQuaternion(q).invert());
+    const rand=Math.hypot(richtung.x,richtung.z)*A.tragen.faust/2;
+    const schluss=links>0 && abstand<=A.waffenarm.eindringen && rand<=radius ? 1 : 0;
+    griff.finger(f,linksSchraeg,schluss,this.oeffnen,weg);
+    if(abstand<A.tragen.faust) this.kontakt.frei(L,waffe,radius);
+    return schluss;
   }
 
-  private trage(griff:Griff,art:'axt'|'klinge',gier:number,hub:number) {
-    const {waffe,lagen}=griff;
+  private trage(griff:Griff,art:'axt'|'klinge',gier:number,schwung:Kimodowaffe['armschwung']) {
+    const {waffe,kimodoLagen:lagen}=griff;
     const {arm,elle,hand}=this.rechts;
-    // Foto 2: fast gestreckter Arm. Der gleiche seitliche Freiraum
-    // zur Jacke wie bisher, die Länge aus dem Rig. Die Feder liefert
-    // den Weg in Laufrichtung, der ganze Arm pendelt um die Schulter.
+    // Fotos 1 und 3 liefern den Sitz neben der Hüfte. Die
+    // Beugeebene um die Querachse schwenken, damit der seitliche
+    // Abstand auch beim Vorführen des Unterarms erhalten bleibt.
     kurs.setFromAxisAngle(y,gier);
     const seit=w.seit-arm.b.getWorldPosition(punkt).sub(this.becken.getWorldPosition(ort)).dot(quer.copy(x).applyQuaternion(kurs));
     const a=elle.b.position.length(), b=hand.b.position.length();
-    const winkel=2*Math.atan2(Math.abs(elle.ruhe.x),Math.abs(elle.ruhe.w));
-    const lang=Math.hypot(a+b*Math.cos(winkel),b*Math.sin(winkel));
-    const aus=Math.asin(MathUtils.clamp(seit/lang,-1,1));
-    const vor=Math.asin(MathUtils.clamp(hub/lang,-1,1));
-    const phase=Math.atan2(b*Math.sin(winkel),a+b*Math.cos(winkel));
-    lage.copy(kurs).multiply(q.setFromAxisAngle(z,aus)).multiply(q.setFromAxisAngle(x,Math.PI+vor-phase));
+    const winkel=schwung.elle.x;
+    const aus=Math.asin(MathUtils.clamp(seit/(b+a*Math.cos(winkel)),-1,1));
+    lage.copy(kurs).multiply(q.setFromAxisAngle(x,schwung.oben.x+winkel))
+      .multiply(q.setFromAxisAngle(z,aus)).multiply(q.setFromAxisAngle(x,Math.PI-winkel));
     arm.b.quaternion.copy(arm.b.parent!.getWorldQuaternion(q).invert()).multiply(lage)
       .multiply(q.setFromAxisAngle(y,-A.ellbogen.achse*GRAD));
-    const basis=q.setFromAxisAngle(y,A.ellbogen.achse*GRAD);
+    const basis=lage.setFromAxisAngle(y,A.ellbogen.achse*GRAD);
     elle.b.quaternion.setFromAxisAngle(achse.copy(x).applyQuaternion(basis),winkel);
 
     // −Y vom Knauf zur Spitze, −X zur Schneide. Die beiden
@@ -184,7 +210,15 @@ export class Kimodofuehrung {
     quer.copy(y).negate().projectOnPlane(achse).normalize();
     waffe.quaternion.setFromRotationMatrix(rahmen.makeBasis(quer,achse,normal.crossVectors(quer,achse)));
     const neigung=A.tragen[art]*GRAD-Math.asin(-achse.y);
-    hand.b.quaternion.copy(basis).multiply(q.setFromAxisAngle(x,-neigung+phase-winkel));
+    const knick=MathUtils.clamp(-neigung-schwung.pendel,-A.hand.kleinfinger*A.arbeit*GRAD,A.hand.daumen*A.arbeit*GRAD);
+    // Am langen Axtstiel den Drall um die Unterarmachse so
+    // wählen, dass das hintere Ende nicht zur Jacke einschwenkt.
+    if(art==='axt') {
+      kante.copy(achse).applyAxisAngle(x,knick);
+      const winkel=Math.asin(MathUtils.clamp(Math.tan(aus)*kante.y/Math.hypot(kante.x,kante.z),-1,1));
+      basis.multiply(q.setFromAxisAngle(y,winkel-Math.atan2(-kante.x,-kante.z)));
+    }
+    hand.b.quaternion.copy(basis).multiply(q.setFromAxisAngle(x,knick));
     return anteil;
   }
 }

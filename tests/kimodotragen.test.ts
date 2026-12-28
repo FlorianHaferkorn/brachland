@@ -1,0 +1,118 @@
+/** D1463, Runde 26. Quelle ist der tatsächliche rechte Mixerarm vor
+ * der Waffenführung. Die Vergleiche laufen am fertigen gepackten Rig. */
+import assert from 'node:assert/strict';
+import { Box3, Euler, Quaternion as Q, Vector3 as V } from 'three';
+import A from '../content/anatomie.json';
+import { Anatomie } from '../src/data/schema.js';
+import { GRAD } from '../src/figur/werte.js';
+import { anatomielauf, fingerhaut } from './anatomielauf.js';
+
+for(const a of [{eindringen:.0011},{pendeln:16},{lauf:[120,100]}])
+  assert.equal(Anatomie.safeParse({...A,waffenarm:{...A.waffenarm,...a}}).success,false);
+const fehler:string[]=[];
+const spanne=(a:number[])=>Math.max(...a)-Math.min(...a);
+const mittel=(a:number[])=>a.reduce((s,v)=>s+v,0)/a.length;
+// Formtreue und Zeitlage getrennt von der Amplitude prüfen. Sechs
+// Bilder entsprechen etwa dem Nachlauf der Axt bei 60 Hz.
+function vergleich(clip:number[],arm:number[]) {
+  const x=clip.slice(0,-6), a=mittel(x);
+  const werte=Array.from({length:7},(_,i)=>{
+    const y=arm.slice(i,i+x.length), b=mittel(y);
+    const summe=(f:(u:number,v:number)=>number)=>x.reduce((s,u,j)=>s+f(u-a,y[j]-b),0);
+    return summe((u,v)=>u*v)/Math.sqrt(summe(u=>u*u)*summe((_,v)=>v*v));
+  });
+  const r=Math.max(...werte);
+  return {r,versatz:werte.indexOf(r)};
+}
+type Reihe={ober:number;elle:number;rechts:number;links:number;beugung:number;schaft:V};
+const reihen=new Map<string,Reihe[]>();
+const griffe=new Map<string,{abstand:number;offen:boolean;zu:boolean}[]>();
+const haut=new Map<string,ReturnType<typeof fingerhaut>>();
+await anatomielauf((name,w,i,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,roh)=>{
+  const g=roh.griff;
+  if(!waffe || !g) return;
+  const id=w+' '+name;
+  const hieb=name==='leicht'||name==='schwer'||name==='nah';
+  for(const seite of ['r','l'] as const) {
+    if(seite==='l' && (w==='klinge'||!hieb)) continue;
+    if(!haut.has(seite)) haut.set(seite,fingerhaut(figur,seite));
+    const {innen,punkte,abstand}=haut.get(seite)!;
+    innen.copy(g.waffe.matrixWorld).invert();
+    const tiefe=A.waffenarm.radius[waffe]-abstand(punkte.map(p=>p.ort().setY(0)));
+    if(tiefe>.001) fehler.push(id+' '+i+' '+seite+' Schaft '+tiefe*1000+' mm');
+  }
+  const kn=(n:string)=>figur.getObjectByName(n)!;
+  const ort=(n:string)=>kn(n).getWorldPosition(new V());
+  const y=new V(0,1,0);
+  if(hieb) {
+    if(w==='klinge') return;
+    const [a,b]=g.kimodoLagen.l!;
+    const p=new V().fromArray(a.ort).lerp(new V().fromArray(b.ort),g.schraegLinks);
+    g.waffe.worldToLocal(kn('hand_l').localToWorld(p));
+    const finger=['index','middle','ring','pinky','thumb'];
+    const geschlossen=finger.every((n,j)=>[1,2,3].every(k=>{
+      const index=3*j+k-1;
+      const ziel=new Q().fromArray(a.finger[index]).normalize().slerp(new Q().fromArray(b.finger[index]).normalize(),g.schraegLinks);
+      return ziel.angleTo(kn(n+'_0'+k+'_l').quaternion.clone().normalize())<GRAD;
+    }));
+    const winkel=finger.slice(0,4).map(n=>
+      new Euler().setFromQuaternion(kn(n+'_02_l').quaternion,'XZY').x/GRAD);
+    const abstand=Math.hypot(p.x,p.z);
+    if(geschlossen && abstand>A.waffenarm.radius[waffe]) fehler.push(id+' Faust neben Schaft '+i);
+    if(name==='nah') {
+      if(i===66) assert.ok(w==='speer'?geschlossen:Math.max(...winkel)<A.finger.mitte/4,id+' Bild 66');
+      if(i===(w==='speer'?74:72)) assert.ok(geschlossen && abstand<.001,id+' zweiter Griff');
+      return;
+    }
+    if(!i) griffe.set(id,[]);
+    griffe.get(id)!.push({abstand,offen:Math.max(...winkel)<A.finger.mitte/4,
+      zu:geschlossen});
+    return;
+  }
+  if(w==='speer') return;
+  assert.ok(new Box3().setFromObject(g.waffe,true).min.y>0,id+' Boden '+i);
+  if(name!=='stand' && i<108) return;
+  const oben=(s:string)=>ort('lowerarm_'+s).sub(ort('upperarm_'+s));
+  const vor=(v:V)=>Math.atan2(-v.z,-v.y)/GRAD;
+  const unten=ort('hand_r').sub(ort('lowerarm_r'));
+  const ende=kn('unterarm_ende_r').quaternion.clone().invert();
+  const hand=ende.clone().multiply(kn('hand_r').quaternion);
+  const schaft=y.clone().applyQuaternion(g.waffe.quaternion).applyQuaternion(hand);
+  const richtung=y.applyQuaternion(hand.multiply(ruhe.hand_r.clone().invert()));
+  const seit=Math.asin(richtung.z)/GRAD, beuge=Math.atan2(-richtung.x,richtung.y)/GRAD;
+  assert.ok(seit>=-A.arbeit*A.hand.kleinfinger && seit<=A.arbeit*A.hand.daumen &&
+    beuge>=-A.arbeit*A.hand.strecken && beuge<=A.arbeit*A.hand.beugen,id+' Hand '+i);
+  if(!reihen.has(id)) reihen.set(id,[]);
+  reihen.get(id)!.push({ober:roh.ober,elle:roh.elle,rechts:vor(oben('r')),links:vor(oben('l')),
+    beugung:oben('r').angleTo(unten)/GRAD,schaft});
+},false,true);
+assert.equal(reihen.size,8);
+for(const [id,bilder] of reihen) {
+  const stand=id.endsWith('stand'), gehen=id.endsWith('gehen');
+  const [min,max,wechsel]=stand?[10,25,0]:gehen?[10,35,10]:[25,70,20];
+  const winkel=bilder.map(b=>b.beugung);
+  const rechts=bilder.map(b=>b.rechts), links=bilder.map(b=>b.links);
+  if(Math.min(...winkel)<min || Math.max(...winkel)>max || spanne(winkel)<wechsel)
+    fehler.push(id+' Ellbogen '+Math.min(...winkel)+' bis '+Math.max(...winkel));
+  if(!stand) {
+    if(spanne(rechts)<spanne(links)/2) fehler.push(id+' Schwung '+spanne(rechts)+' zu '+spanne(links));
+    for(const [gelenk,folge] of [['ober',rechts],['elle',winkel]] as const) {
+      const {r,versatz}=vergleich(bilder.map(b=>b[gelenk]),folge);
+      if(!(r>.8 && versatz>=1)) fehler.push(id+' '+gelenk+' Korrelation '+r+' Versatz '+versatz);
+    }
+  }
+  for(const a of bilder) for(const b of bilder)
+    assert.ok(a.schaft.angleTo(b.schaft)<=15*GRAD,id+' Pendeln');
+}
+assert.equal(griffe.size,4);
+for(const [id,bilder] of griffe) {
+  const amStiel=bilder.map(b=>b.abstand<.01 && b.zu);
+  const an=amStiel.indexOf(true), los=amStiel.lastIndexOf(true);
+  if(an<1 || los<=an) fehler.push(id+' kein Griff');
+  for(const [weg,richtung] of [[bilder.slice(6,an),'hin'],[bilder.slice(los+1),'zurück']] as const) {
+    const nah=weg.filter(b=>b.abstand>.02 && b.abstand<.34);
+    if(!nah.some(b=>b.offen) || nah.some(b=>b.zu)) fehler.push(id+' '+richtung+' Hand neben Schaft');
+  }
+}
+assert.deepEqual(fehler,[]);
+console.log('D1463 · acht Tragefolgen, Axt und Speer leicht, schwer und wie in nah.png geprüft.');

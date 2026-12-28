@@ -364,7 +364,7 @@ export class Kimodoanatomie {
     for(const {b,alt} of this.glieder) alt.copy(b.quaternion);
     this.gesetzt=true;
     for(const s of this.seiten) {
-      if(arbeit && (s.vz===1 ? !stielgriff : !waffe)) freieFinger(s,schluss,dt);
+      if(arbeit && (s.vz===1 ? !stielgriff && !this.fuehrung.legtAn : !waffe)) freieFinger(s,schluss,dt);
       const vorher=[s.alt.get('vor')??0,s.alt.get('knie')??0,s.alt.get('fuss')??0];
       bein(s,dt,arbeit);
       if(boden && art!=='luft') aufsetzen(s,this.sohle,boden,dt,vorher,arbeit);

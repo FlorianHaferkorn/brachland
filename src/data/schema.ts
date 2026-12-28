@@ -1591,6 +1591,7 @@ const wirbelgrenzen=z.object({...segment,beugen:umfang(),strecken:umfang(),drehe
 const fingerglied=z.object({...segment,grund:umfang(),mitte:umfang(),ende:umfang(),spreizen:umfang()}).strict();
 const ruhedrehung=z.tuple([z.number(),z.number(),z.number(),z.number()])
   .refine(q=>Math.abs(Math.hypot(...q)-1)<1e-6,'Einheitsquaternion erforderlich');
+const armBereich=z.tuple([umfang(150),umfang(150)]).refine(([von,bis])=>von<bis);
 export const Anatomie=z.object({
   einheit:quelleAnatomie,beleg:quelleAnatomie,tempoquelle:quelleAnatomie,
   arbeit:z.number().positive().max(.6),dauer:z.number().positive().max(.5),scharnier:umfang(8),
@@ -1609,6 +1610,11 @@ export const Anatomie=z.object({
   ellbogen:z.object({...segment,beugen:umfang(150),achse:umfang(90)}).strict(),
   unterarm:z.object({...segment,ein:umfang(80),aus:umfang(80)}).strict(),
   tragen:z.object({klinge:umfang(90),axt:umfang(90),kopf:z.number().positive(),faust:z.number().positive(),schraeg:umfang(25),quelle:quelleAnatomie}).strict(),
+  waffenarm:z.object({
+    gang:armBereich,trab:armBereich,lauf:armBereich,sprint:armBereich,
+    radius:z.object({klinge:z.number().positive(),axt:z.number().positive(),speer:z.number().positive()}).strict(),
+    eindringen:z.number().positive().max(.001),gehen:armBereich,rennen:armBereich,pendeln:umfang(15),quelle:quelleAnatomie,
+  }).strict(),
   handwechsel:z.object({schlag:umfang(900),sonst:umfang(300),quelle:quelleAnatomie}).strict(),
   hand:z.object({...segment,beugen:umfang(70),strecken:umfang(60),daumen:umfang(20),kleinfinger:umfang(30)}).strict(),
   huefte:z.object({...segment,beugen:umfang(120),strecken:umfang(25),ab:umfang(45),an:umfang(30)}).strict(),

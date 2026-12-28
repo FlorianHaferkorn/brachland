@@ -285,6 +285,7 @@ owns: *.ts, *.tsx
 | `spieler/held.ts` | Hauptfigur (D175): Wahl aus dem Charakter-Editor (`HeldWahl`: Name, Geschlecht getrennt vom Körper, Kleidung, Frisur, Bart, Haut, Haar), Pfade der Gestalten unter `/figuren/held/`, `legeWahlAn` (Frisur zeigen, Haut/Haar tönen, Materialien je Figur klonen), Knochennamen des neuen Skeletts, kleiner Speicher mit `useHeldWahl` |
 | `spieler/nutzeVideoclips.ts` | D953 · legt die Clips nach Aufnahmen über die alten; Vorgabe seit D1246, `?videoclips=0` lässt sie weg |
 | `spieler/aufnahmen.ts` | D1338/1339 · Separate GLB für Antritt, Sprünge und Ausweichrolle nur mit `?kimodo=1`. D1331 · Stand, Gang und Lauf nach echten Aufnahmen, Vorgabe seit D1334, `?aufnahmen=0` schaltet ab; `?kampfschritte=1` für D1333; hängt die Clips an, ersetzt keinen |
+| `spieler/kimodokontakt.ts` | D1463 · Haut der linken Finger beim Zugreifen gegen die Schafthülle prüfen und am Schlüsselbein freiführen. |
 | `spieler/kimodoarm.ts` | D1463 · Gelenkbereiche und bisherige Waffenbahn am Spielrig, Schwenk von Schulter und Ellbogen und Gleiten am Speer. |
 | `spieler/kimodofuehrung.ts` | D1463 · Tragen nach Fotos, Wechsel zum Schlaggriff und Kontakt der zweiten Hand am Schaft unter `?kimodo=1`. |
 | `spieler/kimodoanatomie.ts` | D1463 · `?kimodo=1`. Knie aus dem Knöchelziel und Stiefelkontakt lösen, Ellbogen und Schulter über dem Griff ausrichten, freie Finger und Unterarm nachführen. |

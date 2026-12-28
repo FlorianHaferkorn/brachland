@@ -1,6 +1,8 @@
 /** D1338/1339 · Der Gang führt den ganzen Körper. Nur der rechte Arm
  * trägt die Last. Die Hand am Stiel bestimmt weiterhin D1327/D1329. */
 import * as T from 'three';
+import A from '../../content/anatomie.json';
+import { GEHEN } from './tempo.js';
 import { Traglast } from '../figur/nachschwung.js';
 import { federSchritt, neueFeder } from '../figur/feder.js';
 import { neueTraegheit, starteUebergang, wendeAn } from '../figur/inertial.js';
@@ -15,6 +17,7 @@ import { schuhbindung } from './kimodogelenke.js';
 
 const w = FIGUR.kimodo.bereit;
 const hoch = new T.Vector3(0,1,0), quer = new T.Vector3(1,0,0);
+const ellbogen = new T.Vector3();
 const p = new T.Vector3(), ziel = new T.Vector3(), hinten = new T.Vector3();
 const q = new T.Quaternion(), kurs = new T.Quaternion(), rahmen = new T.Quaternion();
 
@@ -183,7 +186,8 @@ export class Kimodowaffe {
   private readonly frei: T.Object3D;
   private readonly links: T.Object3D;
   private readonly last = neueFeder();
-  armschwung = 0;
+  readonly armschwung = {oben:neueFeder(),elle:neueFeder(),pendel:0};
+  private traegt=false;
   private readonly koerper = { klinge:waffenkoerper('klinge'), axt:waffenkoerper('axt'), speer:waffenkoerper('speer') };
   private readonly bremszeit = schwung(this.koerper.klinge).bremszeit;
 
@@ -196,6 +200,37 @@ export class Kimodowaffe {
     this.hand = figur.getObjectByName('hand_r')!;
   }
 
+  // D1463. Vor der ersten Griffkorrektur lesen. Auch Kim_Trab
+  // erhält in laufarme() die rechte Armspur aus Auf_Lauf.
+  private uebertrage(dt:number,halbwert:number,gang:boolean,tempo:number,sprint:number,clip:string) {
+    const {oben,elle}=this.armschwung;
+    const a=A.waffenarm;
+    this.elle.getWorldPosition(ellbogen);
+    const ober=ziel.subVectors(ellbogen,this.arm.getWorldPosition(p));
+    const vor=Math.atan2(-ober.dot(hinten),-ober.y);
+    const unten=this.hand.getWorldPosition(p).sub(ellbogen);
+    const roh=ober.angleTo(unten)/GRAD;
+    const lauf=T.MathUtils.smoothstep(tempo,GEHEN*FIGUR.kimodo.lauf.ab,GEHEN);
+    const grenze=(i:number)=>T.MathUtils.lerp(clip==='Auf_Gang'?a.gang[i]:a.trab[i],
+      T.MathUtils.lerp(a.lauf[i],a.sprint[i],sprint),lauf);
+    const zielwinkel=(i:number)=>T.MathUtils.lerp(a.gehen[i],a.rennen[i],lauf);
+    const anteil=T.MathUtils.clamp((roh-grenze(0))/(grenze(1)-grenze(0)),0,1);
+    const beugung=(gang ? T.MathUtils.lerp(zielwinkel(0),zielwinkel(1),anteil)
+      : FIGUR.kimodo.stand.elleGrad)*GRAD;
+    // Bei ruhender Last liegt der Unterarm lotrecht. Im Lauf
+    // den Rückschwung um den halben Standwinkel nach vorn versetzen.
+    const schwenk=gang ? vor+FIGUR.kimodo.stand.elleGrad*GRAD/2 : -beugung;
+    if(!this.traegt) {
+      oben.x=schwenk; elle.x=beugung;
+      oben.v=elle.v=0;
+    }
+    this.traegt=true;
+    federSchritt(oben,schwenk,halbwert,dt);
+    federSchritt(elle,beugung,halbwert,dt);
+    const rand=a.pendeln*GRAD/2;
+    this.armschwung.pendel=T.MathUtils.clamp(halbwert*(oben.v+elle.v),-rand,rand);
+  }
+
   /** Das angenommene Bremsmoment liefert die Verzögerung bis zum
    * Aufrichten. Der Weg ist eine gesetzte Pose, keine Kraftsimulation. */
   auslauf(zeit:number) {
@@ -203,8 +238,9 @@ export class Kimodowaffe {
   }
 
   schritt(dt:number, art:WaffenArt|undefined, halter:T.Object3D|undefined, gier:number,
-    gang:boolean, boden?: (x:number,z:number)=>number, ausschwingen?:number, sprint=0, fokus=false) {
+    gang:boolean, boden?: (x:number,z:number)=>number, ausschwingen?:number, sprint=0, fokus=false, tempo=0, clip='') {
     if (!art || !halter) {
+      this.traegt=false;
       this.last.x = this.last.v = 0;
       return;
     }
@@ -218,10 +254,12 @@ export class Kimodowaffe {
       const achse = ziel.copy(quer).applyQuaternion(kurs).applyQuaternion(this.frei.parent!.getWorldQuaternion(q).invert());
       this.frei.quaternion.premultiply(q.setFromAxisAngle(achse,winkel));
     }
+    const halbwert=w.halbwert*Math.sqrt(this.koerper[art].masse);
+    if(art!=='speer') this.uebertrage(dt,halbwert,gang,tempo,sprint,clip);
+    else this.traegt=false;
     const schulter = this.arm.getWorldPosition(p);
     const weg = -this.hand.getWorldPosition(ziel).sub(schulter).dot(hinten);
-    const hub = federSchritt(this.last,gang ? w.weg*weg : 0,w.halbwert*Math.sqrt(this.koerper[art].masse),dt);
-    this.armschwung = hub;
+    const hub = federSchritt(this.last,gang ? w.weg*weg : 0,halbwert,dt);
     const vor = w.vor+hub;
     ziel.copy(schulter).addScaledVector(hinten,-vor);
     ziel.y -= Math.sqrt(Math.max(0,w.tief**2+w.vor**2-vor**2));
