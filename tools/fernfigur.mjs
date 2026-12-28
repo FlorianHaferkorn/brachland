@@ -159,7 +159,7 @@ if (MAGD) {
 const z = fern.pos.length / 3; assert(leer < .02 * z, `${leer} von ${z} Ecken ohne Farbe`); assert(fern.idx.length / 3 <= 9000, `${fern.idx.length / 3} Dreiecke`);
 const puffer = wurzel.listBuffers()[0], stoff = doc.createMaterial('Fernfigur').setMetallicFactor(0).setRoughnessFactor(.92).setDoubleSided(true), feld = (art, w) => doc.createAccessor().setBuffer(puffer).setType(art).setArray(w), p = doc.createPrimitive();
 p.setAttribute('POSITION', feld('VEC3', Float32Array.from(fern.pos))).setAttribute('NORMAL', feld('VEC3', Float32Array.from(fern.nor))).setAttribute('COLOR_0', feld('VEC4', Uint16Array.from(fern.far)).setNormalized(true)).setAttribute('JOINTS_0', feld('VEC4', Uint8Array.from(fern.gel))).setAttribute('WEIGHTS_0', feld('VEC4', Float32Array.from(fern.gew))).setIndices(feld('SCALAR', Uint16Array.from(fern.idx))).setMaterial(stoff);
-const NAME = 'Fernfigur_Feet' /* `sohlenkontakt.ts` sucht die Endung */, netz = doc.createNode(NAME).setMesh(doc.createMesh(NAME).addPrimitive(p)).setSkin(huelle.getSkin());
+const NAME = 'Fernfigur_Feet' /* `sohlenkontakt.ts` sucht die Endung */, netz = doc.createNode(NAME).setMesh(doc.createMesh(NAME).addPrimitive(p)).setSkin(huelle.getSkin()).setExtras(huelle.getExtras() /* D1405: eigener Körperbau */);
 (huelle.getParentNode() ?? wurzel.listScenes()[0]).addChild(netz);
 for (const n of wurzel.listNodes()) if (n.getMesh() && n !== huelle && n !== netz) { n.getMesh().dispose(); n.dispose(); }
 for (const n of wurzel.listNodes()) if (/^BL_|^Haar_|^Female_/.test(n.getName()) && !n.listChildren().length) n.dispose();

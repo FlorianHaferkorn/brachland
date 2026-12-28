@@ -12,8 +12,9 @@
 import { entwurf, FIGURENEDITOR, massstab, type Figurenform } from './figurenwahl.js';
 import { formeGesicht, formeRumpf } from './gesichtsform.js';
 import { drehtMit } from './unterarm.js';
-import { KOERPER_AN, menschlicheMasse } from './koerpermass.js';
+import { FOERSTERSTOFF_STUFE, KOERPER_AN, menschlicheMasse } from './koerpermass.js';
 import { faerbeOberteil, lagenShader } from './lagenstoff.js';
+import { SCHNEIDER_AN, schneiderShader } from './schneiderstoff.js';
 import { webShader } from './webstoff.js';
 import * as THREE from 'three';
 import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
@@ -111,11 +112,15 @@ export const STANDARD_HELD: HeldWahl = {
 };
 
 /** D176: Bewohner tragen die leichten Gestalten. Die aus `FEINE_BEWOHNER` haben ihr eigenes leichtes Modell (D920, `tools/fernfigur.mjs`), die Magd samt ihren Bewegungen. */
-export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'eigen'>): string {
+export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'eigen'>, schneider = SCHNEIDER_AN): string {
+  if (schneider && w.eigen === 'm-foerster') return '/figuren/held/m-foerster-schneider-fern.glb';
   return w.eigen ? `/figuren/held/${w.eigen}-fern.glb` : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
 }
 /** D920: feine Fassung für die Nähe (`src/scenes/nahfigur.ts`, Stube). `null` heisst, das leichte Modell gilt überall. */
-export function bewohnerNahPfad(w: Pick<HeldWahl, 'eigen'> | null): string | null {
+export function bewohnerNahPfad(w: Pick<HeldWahl, 'eigen'> | null, stoffprobe: boolean | 4 | 5 = FOERSTERSTOFF_STUFE, schneider = SCHNEIDER_AN): string | null {
+  if (schneider && w?.eigen === 'm-foerster') return '/figuren/held/m-foerster-schneider.glb';
+  // D1575: Lokaler Vite-Pfad, ausserhalb von Auslieferung und Precache.
+  if (stoffprobe && w?.eigen === 'm-foerster') return `/.cache/d1575-foerster-${stoffprobe === 5 ? 5 : 4}.glb`;
   return w?.eigen ? `/figuren/held/${w.eigen}-fein.glb` : null;
 }
 /** D760: Die Brachgängerin (Waldläuferin) hat ein eigenes Modell aus `tools/heldfein.mjs`, seit D1343 auch der Brachgänger. */
@@ -343,9 +348,10 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
   const haut = !!ton;
   /** D1226: Nur das Strähnenbild `Haarfoto` läuft auf jeder Karte von der Wurzel zur Spitze (`tools/haarfoto.mjs`), dort glänzt das Haar entlang der Strähne. */
   const strich = haar && !!mat.alphaTest && !!mat.map?.name.startsWith('Haarfoto');
-  const schluessel = haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v10' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
+  const schluessel = haar ? (strich ? 'brachland-haar-strich-v7' : mat.alphaTest ? 'brachland-haar-karten-v6' : 'brachland-haar-v1') + (mat.userData.haarrand ? '-rand' : '') : haut ? (brauenton ? 'brachland-figur-kopfatlas-v10' : 'brachland-figur-haut-v3') : kleid ? (oberflaeche ? 'brachland-figur-kleidung-oberflaeche' : 'brachland-figur-kleidung-v2') : 'brachland-figur-v2';
   if (mat.userData.figurShader === schluessel) return;
   mat.userData.figurShader = schluessel;
+  const rand = !!mat.userData.haarrand;
   mat.onBeforeCompile = sh => {
     let f = sh.fragmentShader;
     if (haar) {
@@ -383,6 +389,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
           material.specularColor *= ${karten};
           material.specularColorBlended *= ${karten};
           material.specularF90 *= ${karten};`);
+      // D1404: Deckende Stellen hat der harte Durchgang schon beleuchtet. Der weiche rechnete sie ein zweites Mal und legte dieselbe Farbe über sich selbst.
+      if (rand) f = f.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif (diffuseColor.a > .8) discard;');
       if (strich) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _strich;\nvarying vec3 vHaarStrich;').replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
           vHaarStrich = _strich.xyz;
           #ifdef USE_SKINNING
@@ -427,7 +435,8 @@ function figurShader(mat: THREE.MeshStandardMaterial, ton: THREE.Color | null, k
       ${brauenton ? `// D760: Der Kopfatlas trägt Haut (1), Augen und Mund (0,5) und Brauen (0) in einem Netz.
       diffuseColor.rgb = vColor.a > .75 ? diffuseColor.rgb : vColor.a > .25 ? bildfarbe : brauenTon;
       // D922: Haarwurzeln und Stoppeln sind auf die Haut gemalt. Zwischen ihnen glänzt nichts, sonst steht am Ansatz im Streiflicht ein heller Streif.
-      float hautglanz = vColor.a > .75 ? mix(.12, 1., smoothstep(.22, .62, hautL / ${HAUT_MITTEL.toFixed(3)})) : 1.;` : ''}`);
+      // D1401: Zwischen .8 und 1 trägt die Deckkraft den Glanz: Stirn, Nase und Lippe fettig, die Wange matt. Ältere Köpfe stehen überall auf 1.
+      float hautglanz = vColor.a > .75 ? mix(.4, 1., smoothstep(.8, 1., vColor.a)) * mix(.12, 1., smoothstep(.22, .62, hautL / ${HAUT_MITTEL.toFixed(3)})) : 1.;` : ''}`);
       if (brauenton) f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         material.specularColor *= hautglanz; material.specularColorBlended *= hautglanz; material.specularF90 *= hautglanz;`);
     }
@@ -713,6 +722,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
+      if (SCHNEIDER_AN && mn === 'Schneider') { schneiderShader(mat); continue; }
       if (mn === 'Brachland Lagenstoff') { lagenShader(mat); faerbeOberteil(mat, w.eigen ?? `${w.koerper}-${w.kleid}`, w.kleidfarbe); continue; }
       if (/Superhero|Regular/.test(mn)) { figurShader(mat, haut, null, false, false, mn.endsWith('Kopfatlas') ? haar : null); if (HELDFEIN && mn.endsWith('Kopfatlas') && m instanceof THREE.SkinnedMesh) legeWimpern(m, haar, STRICHGLANZ); continue; }
       if (/Hair/.test(mn)) {

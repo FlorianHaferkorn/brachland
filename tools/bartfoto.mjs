@@ -12,7 +12,7 @@ const auf = (n, v) => plus(v, n, -dot(n, v));
 /** Vorgaben. `lang` und `stand` in Metern je [Oberlippe, Wange und Kotelette, Kinn, Kehle]; `lagen` = [Karten, Höhe 0–1, Helligkeit, Felder im Strähnenbild, halbe Breite m]. `farbe` = Anteil des Fotos (Exponent), `ton` = Helligkeit des Mittels, `kuehl` = Farbton gegen die Haarfarbe. Grenzen in mm unter den Pupillen, auf den Fotos gesetzt: Nase −50, Mundlinie −80, Kinn −118. */
 export const BART = {
   saat: 1353, lang: [.0125, .012, .024, .012], stand: [.0032, .003, .0075, .003], wirr: .42, lippe: -77, farbe: 1, ton: .62, kuehl: [1, 1, 1], unten: -130, hinten: 78,
-  lagen: { grund: [240, .1, .6, [0, 1], .0034], mitte: [420, .5, .85, [3, 4], .003], deck: [420, .95, 1, [5, 6, 3], .0026], einzeln: [560, 1.4, 1.1, [5, 6], .0022] },
+  lagen: { grund: [240, .1, .6, [0, 1], .0034], mitte: [420, .5, .8, [8], .0034], deck: [420, .95, 1, [8, 8, 9], .0032], einzeln: [560, 1.4, 1.1, [9], .003] } /* Felder 8 und 9 = Barthaar (D1402) */,
 };
 /**
  * `kopf` = Netz mit `pos nor idx mimik` (Meter, vorn −z, Augenhöhe 1,6524), `netz` = Datei der Fotokameras, `formen` = Zahl der Mimikformen. Ergebnis wie `baueFotohaar`, dazu `mimik`.

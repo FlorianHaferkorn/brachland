@@ -35,15 +35,31 @@ export async function ladeSkelett(datei) {
   const basis = (await io.read(datei ?? 'assets/referenz/brachgaengerin.glb')).getRoot(), clips = (await io.read('public/figuren/held/held-clips.glb')).getRoot(), haut = basis.listSkins()[0], gelenke = haut.listJoints();
   const eltern = new Map(); for (const n of basis.listNodes()) for (const k of n.listChildren()) eltern.set(k, n);
   const invers = gelenke.map((g, i) => datei ? new THREE.Matrix4().fromArray(g.getWorldMatrix()).invert() : new THREE.Matrix4().fromArray(haut.getInverseBindMatrices().getElement(i, []))), nr = new Map(gelenke.map((g, i) => [g.getName(), i]));
-  /** Bewegung jedes Gelenks gegen die Bindepose: `anteil` 0 = Bindepose, 1 = Clip zur Zeit 0. */
-  function haltung(clip, anteil) {
+  /** Bewegung gegen die Bindepose. Ohne Zeitangabe wie bisher das erste Bild.
+   * D1574: Für den Schnitttest Drehungen des Gehclips zur Zeit in Sekunden. */
+  function haltung(clip, anteil, sekunden = 0) {
     const lokal = gelenke.map(g => ({ t: new THREE.Vector3(...g.getTranslation()), r: new THREE.Quaternion(...g.getRotation()), s: new THREE.Vector3(...g.getScale()) })), a = clips.listAnimations().find(x => x.getName() === clip); assert(a, clip);
-    for (const k of a.listChannels()) { const o = lokal[nr.get(k.getTargetNode().getName())]; if (!o) continue; const e = k.getSampler().getOutput().getElement(0, []); if (k.getTargetPath() === 'rotation') o.r.slerp(new THREE.Quaternion(...e), anteil); if (!datei && k.getTargetPath() === 'translation') o.t.lerp(new THREE.Vector3(...e), anteil); }
+    for (const k of a.listChannels()) {
+      const o = lokal[nr.get(k.getTargetNode().getName())];
+      if (!o) continue;
+      const spur = k.getSampler(), werte = spur.getOutput();
+      let e = werte.getElement(0, []);
+      if (sekunden > 0 && werte.getCount() > 1) {
+        const art = spur.getInterpolation();
+        assert(['LINEAR', 'STEP'].includes(art), 'Unbekannte Interpolation ' + art);
+        const zeit = spur.getInput().getArray();
+        const Spur = k.getTargetPath() === 'rotation' ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack;
+        const interpolation = art === 'STEP' ? THREE.InterpolateDiscrete : THREE.InterpolateLinear;
+        e = new Spur(k.getTargetNode().getName(), zeit, werte.getArray(), interpolation).createInterpolant().evaluate(sekunden);
+      }
+      if (k.getTargetPath() === 'rotation') o.r.slerp(new THREE.Quaternion(...e), anteil);
+      if (!datei && k.getTargetPath() === 'translation') o.t.lerp(new THREE.Vector3(...e), anteil);
+    }
     const welt = []; const w = i => welt[i] ??= (() => { const m = new THREE.Matrix4().compose(lokal[i].t, lokal[i].r, lokal[i].s), p = nr.get(eltern.get(gelenke[i])?.getName()); return p === undefined ? m : w(p).clone().multiply(m); })();
     return gelenke.map((_, i) => w(i).clone().multiply(invers[i]));
   }
   const ruhe = haltung('Idle', 0), zurueck = ruhe[0].clone().invert(); ruhe.forEach((m, i) => zurueck.clone().multiply(m).elements.forEach((v, k) => assert(Math.abs(v - (k % 5 ? 0 : 1)) < 2e-3, `Bindepose ${gelenke[i].getName()} ${k} ${v}`)));
-  return { orte: datei ? new Map(gelenke.map(g => [g.getName(), g.getWorldTranslation()])) : gelenkorte(haut), nr, haltung: (clip, anteil) => haltung(clip, anteil).map(m => zurueck.clone().multiply(m)) };
+  return { orte: datei ? new Map(gelenke.map(g => [g.getName(), g.getWorldTranslation()])) : gelenkorte(haut), nr, haltung: (clip, anteil, sekunden) => haltung(clip, anteil, sekunden).map(m => zurueck.clone().multiply(m)) };
 }
 export const mische = (g, bilder, nr) => { const e = new Array(16).fill(0); for (const [b, w] of g) bilder[nr.get(b)].elements.forEach((v, k) => { e[k] += v * w; }); return new THREE.Matrix4().fromArray(e); };
 

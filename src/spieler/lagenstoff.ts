@@ -65,9 +65,18 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
   mat.userData.lagenstoff = true;
   vonMaterial.set(mat, [farbe, normale, rau]);
   // Der Lader dreht ohne Tangentenfeld die grüne Richtung der Normalenkarte über das Vorzeichen um.
+  // D1575: Nur die Försterprobe trägt auf UV1 eine zweite, ungekachelte
+  // Karte. Rot liest three.js als Verdeckung, GB sind die Neigungen
+  // entlang der Stoffkarte vor der Umkehr der grünen Achse durch glTF.
+  const falten = mat.userData.stofffall === true && !!mat.aoMap;
+  // D1575: Der Abgleich aus dem Fotolauf gehört hinter die Anhebung
+  // dunkler Stoffe. Sonst hebt der Mindestwert die Abdunklung wieder auf.
+  const filz = falten && Array.isArray(mat.userData.filzabgleich)
+    ? new THREE.Vector3().fromArray(mat.userData.filzabgleich) : null;
   const gruen = Math.sign(mat.normalScale.y) || 1;
   mat.map = mat.normalMap = mat.roughnessMap = mat.metalnessMap = null;
   mat.onBeforeCompile = sh => {
+    if (filz) sh.uniforms.uFilzabgleich = { value: filz };
     Object.assign(sh.uniforms, stoffwerte(mat), { lagenFarbe: { value: farbe }, lagenNormale: { value: normale }, lagenRau: { value: rau } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float _lage;\nvarying vec2 vStoffUv;\nvarying float vLage;')
@@ -77,7 +86,7 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
         if (zurueck > .001) { vec4 hinten = projectionMatrix * vec4(mvPosition.xyz * (1. + zurueck / length(mvPosition.xyz)), 1.); gl_Position.z = hinten.z / hinten.w * gl_Position.w; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2DArray lagenFarbe, lagenNormale, lagenRau;
+        uniform sampler2DArray lagenFarbe, lagenNormale, lagenRau;${filz ? ' uniform vec3 uFilzabgleich;' : ''}
         uniform vec4 uKleidton, uStofflicht; uniform float uOberteil;
         float stoffhell = 1.;
         const vec3 STOFFLUM = vec3(.2126, .7152, .0722);
@@ -91,10 +100,15 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
             float w = dot(uKleidton.rgb, STOFFLUM), heller = clamp(pow(w / m, .35), .7, 1.4);
             vec3 zug = mix(vec3(1.), clamp(uKleidton.rgb * (m / w) / mittel, .3, 3.), uKleidton.a) * heller; diffuseColor.rgb *= zug; m = dot(mittel * zug, STOFFLUM);
           }
-          float heb = sqrt(1. + (uStofflicht.x * uStofflicht.x) / (m * m)); diffuseColor.rgb *= min(heb, 4.);
+          float heb = sqrt(1. + (uStofflicht.x * uStofflicht.x) / (m * m)); diffuseColor.rgb *= min(heb, 4.);${filz ? ' if (stoffort.z == 3.) diffuseColor.rgb *= uFilzabgleich;' : ''}
           stoffhell = 1. + uStofflicht.y * (1. - smoothstep(uStofflicht.z, uStofflicht.w, m * heb));
         }`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= stoffhell;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= stoffhell;
+        { // D1406: Flaum (Rot der Rauheit, 1 = keiner). Abstehende Wollhärchen fangen am Umriss Licht, der Rand wird weich und hell statt dunkel.
+          float flaum = 1. - smoothstep(.1, .9, stoffrau.r), umriss = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), schein = 1. + 1.1 * flaum * umriss * umriss * umriss;
+          reflectedLight.directDiffuse *= schein; reflectedLight.indirectDiffuse *= schein;
+        }`)
       .replace('#include <roughnessmap_fragment>', 'vec3 stoffrau = texture(lagenRau, stoffort).rgb;\nfloat roughnessFactor = roughness * stoffrau.g;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * stoffrau.b;')
       .replace('#include <normal_fragment_maps>', `{
@@ -105,9 +119,10 @@ export function lagenShader(mat: THREE.MeshStandardMaterial): void {
         vec3 T = qy * dxUv.x + qx * dyUv.x, B = qy * dxUv.y + qx * dyUv.y;
         float laenge = max(dot(T, T), dot(B, B)), mass = laenge == 0. ? 0. : inversesqrt(laenge);
         vec3 karte = texture(lagenNormale, stoffort).xyz * 2. - 1.;
+        ${falten ? 'karte.xy += (texture2D(aoMap, vAoMapUv).gb - vec2(128. / 255.)) * vec2(1., -1.) * karte.z;' : ''}
         normal = normalize(T * (mass * karte.x * faceDirection) + B * (${gruen.toFixed(1)} * mass * karte.y * faceDirection) + normal * karte.z);
       }`);
   };
-  mat.customProgramCacheKey = () => 'brachland-lagenstoff-v3';
+  mat.customProgramCacheKey = () => filz ? 'brachland-lagenstoff-v4-filz' : falten ? 'brachland-lagenstoff-v4-falten' : 'brachland-lagenstoff-v4';
   mat.needsUpdate = true;
 }

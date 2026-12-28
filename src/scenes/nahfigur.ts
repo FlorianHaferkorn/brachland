@@ -16,6 +16,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { bindeAnSkelett, legeGestaltAn, nutzeSchattenhuelle, type HeldWahl } from '../spieler/held.js';
 import { bereiteLagen, lagenbilder } from '../spieler/lagenstoff.js';
+import { SCHNEIDER_AN, schneiderBild } from '../spieler/schneiderstoff.js';
 import { bereiteBild, uebersetze, zeichenziel } from './vorladen.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
@@ -51,7 +52,7 @@ const naechstesBild = () => new Promise<void>(r => { requestAnimationFrame(() =>
 /** D929: Bilder, die in allen feinen Figuren gleich sind (`tests/bewohnerfein.test.ts` prüft das), liegen nur einmal auf der Karte. */
 export const GETEILTE_BILDER: ReadonlySet<string> = new Set(['Haarfoto', 'Haarfoto rein']);
 /** Bilder mit Deckkraft. `bereiteBild` wirft sie weg, das Haar stünde als schwarze Platten da (D1226). `tests/bewohnerfein.test.ts` prüft die Dateien dagegen. */
-export const BILDER_MIT_DECKUNG: ReadonlySet<string> = new Set([...GETEILTE_BILDER, 'Haarkarte']);
+export const BILDER_MIT_DECKUNG: ReadonlySet<string> = new Set([...GETEILTE_BILDER, 'Haarkarte', 'Haarfoto mit Bart']);
 const geteilt = new Map<string, { bild: THREE.Texture; nutzer: number }>();
 const BILDER = ['map', 'normalMap', 'roughnessMap', 'alphaMap'] as const;
 export function teileBilder(m: THREE.MeshStandardMaterial): void {
@@ -70,6 +71,10 @@ export function gibBilderFrei(m: THREE.MeshStandardMaterial): void {
     if (da?.bild === t) { if (--da.nutzer) continue; geteilt.delete(t.name + k); }
     t.dispose();
   }
+  // D1575: Die private Faltenkarte der Försterprobe liegt neben den Lagen.
+  if (m.userData.stofffall === true) m.aoMap?.dispose();
+  // D1690: Die Stoffmaske liegt im Emissionskanal, Verdeckung und Metall teilen die Rauheitskarte.
+  if (m.name === 'Schneider') m.emissiveMap?.dispose();
   for (const t of lagenbilder(m)) t.dispose();
 }
 
@@ -130,6 +135,16 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
             if (!await warte()) return;
             gl.initTexture(t);
             if (eigen) (t.source.data as ImageBitmap).close();
+          }
+          // D1690: Die gemeinsame RGBA-Reihe liegt nur am Shader. Ihr Alpha
+          // enthält die Rauheit und darf nicht durch die undurchsichtige Leinwand.
+          if (SCHNEIDER_AN) for (const m of stoffe) if (m.name === 'Schneider') {
+            const karte = await schneiderBild(m);
+            if (!lebt()) return;
+            if (karte) {
+              if (!await warte()) return;
+              gl.initTexture(karte);
+            }
           }
           const ziel = await zeichenziel(scene, camera, warte);
           if (ziel === undefined || !lebt()) return;

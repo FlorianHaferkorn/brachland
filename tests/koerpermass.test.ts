@@ -5,7 +5,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import * as T from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { haltungFuer, koerperGewaehlt, leseBindung, MASSE, menschlicheMasse, STAND, type Koerperart } from '../src/spieler/koerpermass.js';
+import { BAUTEN, foersterstoffGewaehlt, foersterstoffStufe, haltungFuer, koerperGewaehlt, leseBindung, MASSE, menschlicheMasse, STAND, type Koerperart } from '../src/spieler/koerpermass.js';
 
 assert.equal(koerperGewaehlt(''), true, 'seit 26.12.2026 Vorgabe'); assert.equal(koerperGewaehlt('?koerper=0'), false);
 await MeshoptDecoder.ready;
@@ -24,12 +24,102 @@ async function lade(datei: string) {
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(knochen.flatMap((_, i) => [i, 0, 0, 0]), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(knochen.flatMap(() => [1, 0, 0, 0]), 4));
   const netz = new T.SkinnedMesh(g); figur.add(netz); netz.bind(new T.Skeleton(knochen, invers), new T.Matrix4()); return { figur, netz, je, knochen };
 }
+// D1405: Der eigene Bau des Försters senkt die Schultern, lässt Schulterbreite, Armlänge und Beine aber stehen; Ecken bleiben an ihren Gelenken. Ohne Kennzeichen ändert sich nichts.
+{
+  const B = BAUTEN.foerster!, ohne = await lade('m-foerster-fern.glb'), mit = await lade('m-foerster-fern.glb'); mit.netz.userData.bau = 'foerster';
+  const ort = (f: typeof ohne, n: string) => new T.Vector3().setFromMatrixPosition(f.je.get(n)!.matrixWorld), v = new T.Vector3(); for (const f of [ohne, mit]) { menschlicheMasse(f.figur, 'm'); f.figur.updateMatrixWorld(true); }
+  const gleich = (a: number, b: number, was: string) => assert(Math.abs(a - b) < .0015, `Bau ${was}: ${a.toFixed(4)} statt ${b.toFixed(4)}`), d = (n: string) => ort(mit, n).sub(ort(ohne, n));
+  for (const s of ['l', 'r']) { for (const n of ['upperarm_', 'lowerarm_', 'hand_']) { gleich(d(n + s).y, -B.abfall, n + s + ' Höhe'); gleich(Math.abs(d(n + s).x), (B.arm - 1) * (n === 'upperarm_' ? 0 : MASSE.m.oberarm + (n === 'hand_' ? MASSE.m.unterarm : 0)), n + s + ' Breite'); } assert(d('thigh_' + s).length() < 1e-6 && d('foot_' + s).length() < 1e-6, 'Bau: Beine rücken'); }
+  gleich(d('Head').y, B.hals, 'Kopf'); mit.knochen.forEach((b, i) => assert(mit.netz.getVertexPosition(i, v).applyMatrix4(mit.netz.matrixWorld).distanceTo(ort(mit, b.name)) < 1e-4, `Bau: Ecke am Gelenk ${b.name} löst sich`));
+}
 const grad = (r: number) => r * 180 / Math.PI;
+// D1573: Gleiches Skelett, getrennte Standclips für Bestand und Probe.
+// Der Abstand enthält den seitlichen Versatz des Spielbeins.
+{
+  const clip = async (bau: string, abstand: number) => {
+    const { figur, netz, je } = await lade('m-foerster-fern.glb');
+    netz.userData.bau = bau;
+    menschlicheMasse(figur, 'm');
+    const clips = haltungFuer(bank, figur, 'm', true);
+    const mix = new T.AnimationMixer(figur);
+    const ort = (n: string) => je.get(n)!.getWorldPosition(new T.Vector3());
+    mix.clipAction(clips.find(c => c.name === 'Idle')!).play();
+    mix.setTime(0);
+    const l = ort('foot_l'), r = ort('foot_r');
+    assert(Math.abs(Math.abs(l.x - r.x) - abstand) < .002, bau + ' Standbreite');
+    assert(Math.abs(l.y - r.y) < .004, bau + ' Knöchelhöhen');
+    const mitte = ort('middle_01_l');
+    return grad(mitte.clone().sub(ort('hand_l')).angleTo(ort('middle_04_leaf_l').sub(mitte)));
+  };
+  const vorher = await clip('foerster', .27), probe = await clip('foersterSchnitt', .22);
+  assert(probe > 15 && probe < vorher, 'Die Finger sollen leicht gebeugt bleiben');
+}
+// D1575: bewohnerClips übernimmt bei eigenen Tätigkeitsclips die Standfinger
+// auch in andere Clips. Der Förster darf hier nur die gemeinsame Bank benutzen.
+assert.equal(foersterstoffGewaehlt(''), false);
+assert.equal(foersterstoffGewaehlt('?foersterstoff=3'), false);
+assert.equal(foersterstoffGewaehlt('?foersterstoff=4'), true);
+assert.equal(foersterstoffStufe('?foersterstoff=4'), 4);
+assert.equal(foersterstoffStufe('?foersterstoff=5'), 5);
+assert.equal(foersterstoffStufe('?foersterstoff=50'), false);
+for (const datei of ['m-foerster-fern.glb', 'm-foerster-fein.glb']) {
+  const modell = (await io.read('public/figuren/held/' + datei)).getRoot();
+  assert.equal(modell.listAnimations().length, 0, datei + ' hat eigene Clips');
+  assert(modell.listNodes().some(n => n.getExtras().bau === 'foerster'));
+}
+for (const bau of ['foerster', 'foersterSchnitt']) {
+  const { figur, netz, je } = await lade('m-foerster-fern.glb');
+  netz.userData.bau = bau;
+  menschlicheMasse(figur, 'm');
+  const vor = haltungFuer(bank, figur, 'm', true, false), nach = haltungFuer(bank, figur, 'm', true, true);
+  const folge = haltungFuer(bank, figur, 'm', true, 5);
+  assert.equal(haltungFuer(bank, figur, 'm', true, false), vor);
+  assert.equal(haltungFuer(bank, figur, 'm', true, 4), nach);
+  for (const probe of [nach, folge]) for (const [i, clip] of probe.entries()) {
+    if (/^(Axt|Klinge|Speer|Messer|Hirsch)_/.test(clip.name)) assert.equal(clip, bank[i]);
+    if (clip === vor[i]) continue;
+    for (const [j, spur] of clip.tracks.entries()) {
+      if (clip.name === 'Idle' && /^(thumb|index|middle|ring|pinky)_/.test(spur.name)) continue;
+      assert.deepEqual(spur, vor[i]!.tracks[j], clip.name + ' ' + spur.name);
+    }
+  }
+  const mix = new T.AnimationMixer(figur);
+  for (const s of ['l', 'r']) {
+    const hand = (clips: T.AnimationClip[]) => {
+      mix.stopAllAction();
+      mix.clipAction(clips.find(c => c.name === 'Idle')!).reset().play();
+      mix.setTime(.5);
+      const ort = (n: string) => je.get(n + '_' + s)!.getWorldPosition(new T.Vector3());
+      const zeige = ort('index_01'), mitte = ort('middle_01'), daumen = ort('thumb_04_leaf');
+      const naechster = new T.Line3(zeige, ort('index_02')).closestPointToPoint(daumen, true, new T.Vector3());
+      return {
+        daumen: daumen.distanceTo(naechster),
+        breite: ort('index_04_leaf').distanceTo(ort('pinky_04_leaf')),
+        beugung: grad(mitte.clone().sub(ort('hand')).angleTo(ort('middle_04_leaf').sub(mitte))),
+      };
+    };
+    const alt = hand(vor), neu = hand(nach);
+    // Spielraum um die Knochenachsen als Setzung, je Finger rund 9 mm.
+    assert(neu.daumen < alt.daumen, bau + ' Daumen weiter anlegen ' + s);
+    assert(neu.daumen >= .018, bau + ' Daumen zu eng ' + s);
+    assert(neu.daumen < .035, bau + ' Daumen zu weit ' + s);
+    assert(neu.breite < alt.breite, bau + ' Fingerfächer ' + s);
+    assert(neu.beugung > 15 && neu.beugung < 60, bau + ' Beugung ' + s);
+    const angelegt = hand(folge);
+    assert(angelegt.daumen >= .018 && angelegt.daumen < Math.min(.030, neu.daumen), bau + ' Abstand zum Zeigefinger ' + s);
+    assert(angelegt.breite < neu.breite, bau + ' Spreizung ' + s);
+    assert(angelegt.beugung > 15 && angelegt.beugung < 60, bau + ' lockere Hand ' + s);
+    // Mindestabstand der benachbarten Kuppenachsen, je 6 mm als Setzung.
+    const kuppen = ['index', 'middle', 'ring', 'pinky'].map(n => je.get(n + '_04_leaf_' + s)!.getWorldPosition(new T.Vector3()));
+    for (let i = 1; i < kuppen.length; i++) assert(kuppen[i]!.distanceTo(kuppen[i-1]!) >= .012, bau + ' Kuppen zu eng ' + s);
+  }
+}
 for (const [datei, art] of [['m-waldlaeufer-fein.glb', 'm'], ['w-waldlaeufer-fein.glb', 'w'], ['m-foerster-fern.glb', 'm'], ['w-schmiedin-fern.glb', 'w']] as [string, Koerperart][]) {
   const { figur, netz, je, knochen } = await lade(datei), M = MASSE[art], P = (n: string) => new T.Vector3().setFromMatrixPosition(je.get(n)!.matrixWorld), weit = (a: string, b: string) => P(a).distanceTo(P(b));
   const huellen = new Map([['pelvis', await lade(datei)], ['thigh_l', await lade(datei)]]);
   assert.equal(haltungFuer(bank, figur, art, false), bank, 'ohne Schalter bleibt die Bank dieselbe');
   const clips = haltungFuer(bank, figur, art, true); assert.equal(haltungFuer(bank, figur, art, true), clips, 'je Körperart nur einmal gerechnet');
+  assert.equal(haltungFuer(bank, figur, art, true, true), clips, 'ohne Försterkennung bleibt die Haltung gleich');
   menschlicheMasse(figur, art); figur.updateMatrixWorld(true);
   const nah = (a: number, b: number, was: string, t = .002) => assert(Math.abs(a - b) < t, `${datei} ${was}: ${a.toFixed(3)} statt ${b}`);
   nah(weit('upperarm_l', 'upperarm_r'), M.schultern, 'Schultern'); nah(weit('thigh_l', 'thigh_r'), M.hueften, 'Hüften');
@@ -58,6 +148,9 @@ for (const [datei, art] of [['m-waldlaeufer-fein.glb', 'm'], ['w-waldlaeufer-fei
     }
     assert(traegt < 32, `${datei} ${name}: Standbein ${traegt.toFixed(0)}° gebeugt`); assert(Math.max(...hoch) - Math.min(...hoch) < .06, `${datei} ${name}: Becken wippt`);
   }
+  // D1401: Ruhende Hand, vom Zeige- zum kleinen Finger zunehmend geschlossen, kein Finger gestreckt oder zur Faust geballt.
+  { const c = clips.find(q => q.name === 'Idle')!; mix.stopAllAction(); mix.clipAction(c).reset().play(); mix.setTime(.3); figur.updateMatrixWorld(true); const O = (n: string) => je.get(n)!.getWorldPosition(new T.Vector3());
+    for (const s of ['l', 'r']) { const w = ['index', 'middle', 'ring', 'pinky'].map(f => grad(O(`${f}_02_${s}`).sub(O(`${f}_01_${s}`)).angleTo(O(`${f}_03_${s}`).sub(O(`${f}_02_${s}`))))); assert(w[0]! > 15 && w[0]! < w[1]! && w[1]! < w[2]! && Math.max(...w) < 60, `${datei} Hand ${s}: ${w.map(v => v.toFixed(0))}`); } }
   for (const name of ['Run', 'Koerper_Sprint', 'Koerper_Anlauf']) { const c = clips.find(q => q.name === name)!; for (const u of [0, .25, .5, .75]) { mix.stopAllAction(); mix.clipAction(c).reset().play(); mix.setTime(u * c.duration); const h = je.get('hand_r')!, b0 = leseBindung(sk), r = b0.get('lowerarm_r')!.dreh.clone().invert().multiply(b0.get('hand_r')!.dreh); assert(grad(h.quaternion.angleTo(r)) < 5, `${datei} ${name}: rechte Hand verdreht`); } }
   for (const c of clips) if (/^(Axt|Klinge|Speer|Messer|Hirsch)_/.test(c.name)) assert(bank.includes(c), `${c.name} bleibt, wie er ist`);
   console.log(`✓ ${datei}: Schultern ${(100 * M.schultern).toFixed(1)}, Arm bis Handgelenk ${(100 * (M.oberarm + M.unterarm)).toFixed(1)} cm, Stand geprüft`);
