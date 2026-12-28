@@ -7,6 +7,7 @@ import type { baueWildwechsel } from './wildwechsel.js';
 import { baumvorlage, holzauflage, istGebuesch, scanvorlage, type Modell, type Scan } from './wildmodell.js';
 import { ortsbaum, ortshorst } from './ortsgehoelz.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
+import { WINDRICHTUNG } from '../engine/windphysik.js';
 
 const w = Wildwuchsplan.parse(daten);
 const e = w.ereignisse, bewuchs = w.bewuchs;
@@ -43,6 +44,7 @@ const mische = ([a,b]:readonly number[],t:number) => a+(b-a)*t;
 const weich = (t:number) => einheit(t)**2*(3-2*einheit(t));
 const saat = (i:number,j:number) => Math.imul(i,374761393) ^ Math.imul(j,668265263) ^ w.saat;
 const winkel = 2*Math.PI;
+const windwinkel = Math.atan2(-WINDRICHTUNG[1],WINDRICHTUNG[0]);
 export function pflegemass(d:number) {
   const rand = weich((d-w.saumM)/(w.pflegeM-w.saumM));
   const alter = einheit((d-w.pflegeM)/(w.waldM-w.pflegeM));
@@ -278,6 +280,27 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
         if(!nurKraut) baum(sorte,u,v,h,winkelY,t*nx*nz+k);
       }
       if(!mitKraut) continue;
+      // D1724. Eigener Zufallsstrom und gemeinsame Flecken mit der
+      // niedrigen Narbe. Horste in kleinen Gruppen, dazwischen Stauden.
+      // Nur außerhalb von Pflegezone, Wandstreifen, Wegen und Spielzielen.
+      if(ortsnah[k] && d+m>=w.pflegeM) {
+        const ort=w.ort4, los=mulberry(saat(i,j)+1724);
+        const gruppen=wuerfe(hektar*ort.altgrasJeHa/ort.triebe,los);
+        for(let l=0;l<gruppen;l++) {
+          yield;
+          const a=x0+los()*m,b=z0+los()*m;
+          for(let t=0;t<ort.triebe;t++) {
+            const u=a+(los()-.5)*ort.horstM[1]*2,v=b+(los()-.5)*ort.horstM[1]*2;
+            const staude=los()<ort.staudenAnteil;
+            const vorlage=staude?scanvorlage('nessel',mische(w.dickicht.nesselM,los()))
+              :{form:'altgras' as const,faktor:1,hoehe:ort.wieseM[1],radius:ort.altgrasRadiusM};
+            const drehung=staude?winkel*los():windwinkel+(los()-.5)*Math.PI/2;
+            if(!hauswiese(u,v)||frei.gesperrt(u,v,vorlage.radius)||strasse(u,v)<vorlage.radius
+              || !trocken(u,v)||!halt(u,v)) continue;
+            pflanzen.push({...vorlage,art:staude?'nessel':'gras',x:u,y:boden(u,v),z:v,drehung,neigung:0});
+          }
+        }
+      }
       const horste=wuerfe(hektar*g.horste*p.dickicht*(ortsnah[k]?1:art==='aue'?bewuchs.aue:bewuchs.kraut),r);
       for(let t=0;t<horste;t++) {
         yield;

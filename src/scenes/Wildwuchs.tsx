@@ -11,6 +11,7 @@ import { SPIELPAUSE, useSpielbild } from './spielbild.js';
 import { baueWindMaterial, windAusHoehe } from '../world/windmaterial.js';
 import { landschaftsStrauchGeometrie, hofStrauchMaterial } from '../world/hofstrauch.js';
 import { heckenform } from './Heckenform.js';
+import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import { mitKameralaub } from '../world/kameralaub.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
@@ -57,7 +58,9 @@ function scanmaterial(szene:THREE.Group) {
     }
     geometrien.set(id,g);
   }
-  return {wind,holz:basis,geometrien};
+  const zeit={value:0}, gras=wiesenmaterial(zeit);
+  geometrien.set('altgras_1',wiesennetz('altgras',daten.saat,true,daten.ort4));
+  return {wind,holz:basis,geometrien,gras,zeit};
 }
 
 function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scanmaterial>}) {
@@ -67,10 +70,10 @@ function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scan
   const max=Math.max(kapazitaet.current,2**Math.ceil(Math.log2(pflanzen.length)));
   const hasel=STRAUCH_BEGINN+1;
   const geo=form==='hasel'?landschaftsStrauchGeometrie(hasel,stufe)
-    :form==='holunder'||form==='brombeere'?heckenform(form):bild.geometrien.get(form+'_'+stufen.indexOf(stufe))!;
+    :form==='holunder'||form==='brombeere'?heckenform(form,stufe==='fern'):bild.geometrien.get(form+'_'+stufen.indexOf(stufe))!;
   const holz=form==='aeste'||form==='stamm';
   const material=useMemo(()=>istGebuesch(form)?mitRegenfilm(hofStrauchMaterial(hasel),'laubkarte')
-    :holz?bild.holz:bild.wind.material,[form,hasel,holz,bild]);
+    :form==='altgras'?bild.gras:holz?bild.holz:bild.wind.material,[form,hasel,holz,bild]);
   useLayoutEffect(()=>{
     const mesh=ref.current!, ort=new THREE.Object3D(), ton=new THREE.Color();
     kapazitaet.current=max;
@@ -122,9 +125,9 @@ type Baum=(c:PropChunk,stufe:Stufe,schatten:boolean,duerr:boolean)=>ReactNode;
 function Scanbestand({gruppen,uhr}:{gruppen:Wildgruppe[];uhr:{current:number}}) {
   const {scene}=useLoader(GLTFLoader,WILDPAKET,wildlader);
   const bild=useMemo(()=>scanmaterial(scene),[scene]);
-  useEffect(()=>()=>{bild.wind.material.dispose();bild.holz.dispose();},[bild]);
+  useEffect(()=>()=>{bild.wind.material.dispose();bild.holz.dispose();bild.gras.dispose();bild.geometrien.get('altgras_1')?.dispose();},[bild]);
   // Dieselbe Windphase wie die Bestandsbäume, auch bei später geladenem Scan.
-  useSpielbild(()=>bild.wind.setzeZeit(uhr.current));
+  useSpielbild(()=>{ bild.wind.setzeZeit(uhr.current); bild.zeit.value=uhr.current; });
   return <>{gruppen.map(g=>!istBaum(g.form) &&
     <ScanGruppe key={g.form+g.stufe} gruppe={g} bild={bild} />)}</>;
 }

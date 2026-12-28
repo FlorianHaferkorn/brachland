@@ -1,6 +1,7 @@
 /** D1724. Dieselben Daten für den Spielstart und die Wegprüfung. */
 import daten from '../../content/wildwuchs.json';
 import { scanvorlage } from './wildmodell.js';
+import { altgras } from './ortsgehoelz.js';
 import milbinger from '../../content/milbinger-substanz.json';
 import { BEWOHNER, FRAGMENTE, ORTE, REVIERKARTEN, nachMetern, regentOrt } from '../data/inhalte.js';
 import type { Region, Wildboden } from '../data/schema.js';
@@ -92,7 +93,14 @@ export function wildstart(region:Region, welt:Weltdaten, feld:HoehenFeld, bestan
       strauchsaum(teil,straeucher);
       for(const p of teil) {
         if(p.art==='gras'||p.art==='goldrute'||p.art==='schilf') {
-          if(!graslicht(kronenlicht(raster,p.x,p.z))) continue;
+          const licht=kronenlicht(raster,p.x,p.z);
+          if(!graslicht(licht)) continue;
+          if(p.form==='altgras') {
+            if(licht<daten.ort4.altgrasLicht) continue;
+            p.faktor=Math.max(.8,altgras(p.x,p.z,licht)/p.hoehe);
+            p.hoehe*=p.faktor;
+            p.radius*=p.faktor;
+          }
         }
         // Unter dem Kronenschirm wechseln die Staudenhorste zu Farn.
         // Der größere Wedelkreis muss noch vollständig neben den Wegen liegen.

@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { mulberry } from '../world/wandschaden.js';
 
 type Form='brombeere'|'holunder';
-const netze=new Map<Form,THREE.BufferGeometry>();
+const netze=new Map<string,THREE.BufferGeometry>();
 
-export function heckenform(form:Form) {
-  const bekannt=netze.get(form);
+export function heckenform(form:Form, fern=false) {
+  const id=fern ? form+'-fern' : form;
+  const bekannt=netze.get(id);
   if(bekannt) return bekannt;
   const niedrig=form==='brombeere', r=mulberry(niedrig?1723:1724);
   const position:number[]=[], normalen:number[]=[], farben:number[]=[], uv:number[]=[];
@@ -41,7 +42,9 @@ export function heckenform(form:Form) {
         const p=bogen[j].clone().addScaledVector(n,(niedrig?.006:.009)*(1-.26*j));
         if(!j) p.y=0;
         punkt(p,n,holz,0);
-        if(!j) continue;
+        // Jenseits von 24 m genügt eine doppelseitige Flanke der dünnen
+        // Rute. Alle Bögen, Blattlagen, Windgewichte und UV bleiben gleich.
+        if(!j || (fern && k>0)) continue;
         const ab=erster+(j-1)*3, l=ab+k, m=ab+(k+1)%3;
         index.push(l,m,l+3,m,m+3,l+3);
       }
@@ -76,6 +79,6 @@ export function heckenform(form:Form) {
   g.computeBoundingBox();
   const mass=1/g.boundingBox!.max.y;
   g.scale(mass,mass,mass);
-  netze.set(form,g);
+  netze.set(id,g);
   return g;
 }

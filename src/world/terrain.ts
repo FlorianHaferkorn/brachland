@@ -31,7 +31,7 @@ import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
 import { efeuEcke, baueSchaulaube, laubentiefe, fluegeltiefe, ladenanstrich, meldeFenster, naechsteStrasse, vergraut, ziegelfarbe, type Ladenfluegel } from './hausausbau.js';
-import { DACHFARBE_AN, HAUS_HEIL, HAUSEFEU_AN, HAUSAUSBAU_AN, HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
+import { DACHFARBE_AN, HAUS_ECHT, HAUS_HEIL, HAUSEFEU_AN, HAUSAUSBAU_AN, HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
 import { dachteile, baueHausfluegel, wandprofil, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss } from './winkeldach.js';
@@ -575,6 +575,11 @@ export function baueGebaeude(
   };
   // Je Laibung eine gemeinsame Fassadenebene. Von innen ist auch die Wand selbst unsichtbar.
   const laibungen: { ab: number; bis: number; nx: number; nz: number; d: number }[] = [];
+  // Auf Kalkfeldern ist die Sichtprüfung der Laibungen unbenutzt.
+  // Stattdessen trägt der Kanal dort die Projektion der Wasserquelle
+  // auf die Wandachse, ihre Höhe in Weltmetern und ihre Kennung.
+  const ablaeufe: { ab: number; bis: number; u: number; y: number; art: number }[] | undefined =
+    WILDWUCHS_AN && dorfAn && BAUWELT_AN && HAUS_ECHT ? [] : undefined;
   const feinteile: number[] = [];
   /** Ein Dreieck mit Farbe. */
   const tri = (
@@ -755,7 +760,7 @@ export function baueGebaeude(
         const i = (e+j)*3;
         if (raumUv[i+2]>=16 || raumUv[i+2]===9) continue; // Der Schnitt hat bereits seinen eigenen Wasserlauf.
         raumUv[i] = u[j]; raumUv[i+1] = positionen[i+1]-ursprung[1];
-        raumUv[i+2] = raumUv[i+2]===8 || raumUv[i+2]===11 || raumUv[i+2]===12 ? 10 : 4;
+        raumUv[i+2] = raumUv[i+2]===8 || (WILDWUCHS_AN && raumUv[i+2]===10) ? 10 : 4;
       }
     }
   };
@@ -1789,18 +1794,13 @@ export function baueGebaeude(
         const u=(v:typeof a)=>(v[2]-z1)*wx-(v[0]-x1)*wz;
         const f=sockel ? undefined : bestimme(u(a),u(b),a[1],c[1]);
         if(f) stellen?.push(f);
-        // Die Scholle benötigt beide Koordinaten selbst. Vorhandene
-        // Leckstellen an der Rinne haben danach Vorrang (markierePutz).
-        const spur=WILDWUCHS_AN && !f && kalkwand && ablaufquelle(kalkwand,fensterZahl,u(a),u(b),c[1],oben);
+        // Auch um eine Scholle herum bleibt der Putz unter der Bank nass.
+        // Scholle und Leckstelle der Rinne behalten ihre eigenen raumUv.
+        const spur=ablaeufe && kalkwand && ablaufquelle(kalkwand,fensterZahl,u(a),u(b),c[1],oben);
         const ab=raumUv.length;
         quad(a,b,c,d,sockel?WAND:farbe);
+        if(spur) ablaeufe?.push({...spur,ab,bis:raumUv.length,u:spur.u+z1*wx-x1*wz});
         for(let i=ab;i<raumUv.length;i+=3) {
-          if(spur) {
-            raumUv[i]=(positionen[i+2]-z1)*wx-(positionen[i]-x1)*wz-spur.u;
-            raumUv[i+1]=positionen[i+1]-spur.y;
-            raumUv[i+2]=sockel?9:spur.art;
-            continue;
-          }
           raumUv[i]=f?((positionen[i]-f.x)*wz-(positionen[i+2]-f.z)*wx)/f.halb:0;
           raumUv[i+1]=f?(positionen[i+1]-f.y)/f.hoch:0;
           raumUv[i+2]=f?16+f.form:sockel?9:8;
@@ -2121,7 +2121,16 @@ export function baueGebaeude(
         laenge:wandLaenge,eingangU,tuerBreite,grund,frei});
       const blockfront = wohnblock && wz>.25 && wandLaenge>=dorf.wohnblock.wandAbM && !zugang;
       if (wildwaende && !giebelwuchs && !stallWand && !spalt && !einsturz && !blockfront && wandLaenge>=1.5) {
-        wildwaende.push({start:[x1,z1],normal:[wx,wz],laenge:wandLaenge,boden:grund,
+        // Reihenhäuser teilen Brandwände. Wo vor der ganzen Wand
+        // schon das Nachbarhaus steht, gibt es weder Bodenlicht noch
+        // Platz für Wurzeln. Prüfabstand 0,6 m (Setzung).
+        const {kollision}=ladeUmfeld();
+        const aussen=[.12,.5,.88].some(t=>{
+          const x=x1+(x2-x1)*t+wx*.6, z=z1+(z2-z1)*t+wz*.6;
+          const [u,v]=kollision.schiebeRaus(x,z);
+          return Math.hypot(u-x,v-z)<.001;
+        });
+        wildwaende.push({brandwand:!aussen,start:[x1,z1],normal:[wx,wz],laenge:wandLaenge,boden:grund,
           oeffnungen:wandLoch,traufe:oben,hausprobe:glutHash(mx0,17.24,mz0),
           saat:Math.floor(glutHash(x1,oben+.41,z1)*0x7fffffff)});
       }
@@ -2210,6 +2219,10 @@ export function baueGebaeude(
         const P = (u: number, y: number, v: number): [number, number, number] => [x+dx*u+wx*v, y, z+dz*u+wz*v];
         // An 1709 läuft derselbe Putz über die Vorderkante bis zum Rahmen.
         if(musterblock) ton=WAND;
+        // D1724: Die Sockelrolle projiziert Efeu über die Welthöhe.
+        // Auf der ebenen Schwelle wird daraus eine einzige gestreckte
+        // Texturzeile. Die gesamte Türlaibung ist mineralischer Beton.
+        else if(WILDWUCHS_AN && tuer && heute && ton===SOCKEL) ton=SICHTBETON;
         const streifen = (l: number, r: number, lo: number, hi: number) =>
           fasche(P(l,lo,vorne), P(r,lo,vorne), P(r,hi,vorne), P(l,hi,vorne), ton);
         const unten = tuer ? y0 : y0-rand, oben = y1 + (tuer ? .09 : rand);
@@ -3101,10 +3114,13 @@ export function baueGebaeude(
     }
     if(wildwaende) for(const wand of wildwaende) {
       const [nx,nz]=wand.normal, seite=nx*vx+nz*vz;
-      const [x,z]=wand.start, rand=seite>0 ? maxV : minV;
-      if(!walm && !westDach && !garage && Math.abs(seite)>.99999 &&
-        Math.abs(x*vx+z*vz-rand)<.02 && (!bruch || seite*schadSeite<0)) {
-        wand.dach={ueber,dick,neigung:(firstH-traufe)/(mv-aV0),laufM:mv-aV0};
+      // Die LoD2-Firstachse läuft oft schräg zur Grundrisskante.
+      // Abstand zur wirklichen Traufkante in Richtung der Dachnormalen
+      // am Wandanfang, danach längs der Wand linear fortschreiben.
+      const [x,z]=wand.start, vorzeichen=Math.sign(seite);
+      if(!walm && !westDach && !garage && Math.abs(seite)>.98 && (!bruch || seite*schadSeite<0)) {
+        wand.dach={ueber:vorzeichen*((seite>0?aV1:aV0)-x*vx-z*vz),dick,
+          normal:[vx*vorzeichen,vz*vorzeichen],neigung:(firstH-traufe)/(mv-aV0),laufM:mv-aV0};
       }
       meldeWildwand(wand);
     }
@@ -4064,6 +4080,9 @@ export function baueGebaeude(
   const ebenen = new Float32Array(positionen.length);
   for (const { ab, bis, nx, nz, d } of laibungen) for (let j = ab; j < bis; j += 3) {
     ebenen[j] = nx; ebenen[j+1] = nz; ebenen[j+2] = d;
+  }
+  if (ablaeufe) for (const { ab, bis, u, y, art } of ablaeufe) for (let j = ab; j < bis; j += 3) {
+    ebenen[j] = u; ebenen[j+1] = y; ebenen[j+2] = art;
   }
   geo.setAttribute('laibung', new THREE.BufferAttribute(ebenen, 3));
   if (feinteile.length) geo.userData.feinteile = feinteile;

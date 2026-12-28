@@ -25,11 +25,11 @@ export interface Kalkwand {
   loecher:readonly Oeffnung[]; saat:number;
 }
 
-/** D1724. Freie Koordinaten eines intakten Putzfelds in m ab der
+/** D1724. Koordinaten eines Putzfelds in m ab der
  * Wasserquelle. Pro Feld eine undichte Bank, bei mehreren die mit
  * der größten Überdeckung im Feld. Der Ablauf bleibt am Sockel im Lot.
  * Nur der erste Teil der Öffnungsliste enthält Fenster, danach Tore,
- * Türen und Mauerschäden. 11 und 12 sind freie Kennungen im raumUv. */
+ * Türen und Mauerschäden. 11 und 12 bezeichnen Bank und Traufe. */
 export function ablaufquelle(wand:Kalkwand,fenster:number,l:number,r:number,hi:number,traufe:number) {
   if(!wand.stufe) return;
   let bank:Oeffnung|undefined, deckung=0;

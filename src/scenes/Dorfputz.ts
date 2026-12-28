@@ -181,7 +181,7 @@ export const KALK_VERTEX=/* glsl */`
 export const KALK_PARS=/* glsl */`
   uniform sampler2D uKalk,uKalkN,uAltKalk,uAltKalkN;
   uniform bool uKalkBereit;${DORFPUTZ_AN ? '\n  uniform sampler2D uKalkHub;\n  uniform bool uHubBereit;' : ''}
-  uniform float uKalkNah;
+  uniform float uKalkNah;${WILDWUCHS_AN ? '\n  varying vec3 vAblauf;' : ''}
   uniform vec4 uBruch[${formen*sektoren/4}];
   // Exakter Strahlschnitt zwischen den zwei Stützstellen der Nahgeometrie.
   float bruchrand(vec2 p,int form) {
@@ -258,31 +258,38 @@ const kalkLagen=DORFPUTZ_AN ? /* glsl */`    vec2 phase=vec2(.73*p.y+.23*p.x,.94
       korn=mix(korn,textureGrad(uAltKalkN,alt,dx/altM,dy/altM).xyz*2.-1.,w);
     }`;
 
-// D1724. Der Putzpuffer enthält Meter ab der Traufe oder ab der
-// Fensterbank. 72 mm seitlicher Überstand wie bei baueFassadenbank.
-// Ruhende Rückstände nach vielen Regenfällen, keine Wasseranimation.
-// Dunklere Nordseite nach D1702. Alle Mischgewichte sind Setzungen.
+// D1724. Ruhende Rückstände nach vielen Regenfällen. Die Nässe an
+// der Nordseite hält länger an (+Z ist Süden). 72 mm Banküberstand
+// wie bei baueFassadenbank. Alle Mischgewichte sind Setzungen.
+const spur=wild.wand;
 const wandspur=WILDWUCHS_AN ? /* glsl */`
     if (vStufe>.75) {
-      float quelle=floor(vRaumUv.z+.5);
-      bool bank=quelle==11. || (quelle==9. && q.y<0.);
-      bool rinne=quelle==10. || quelle==12.;
-      if (bank || rinne || vHoehe<${spritzM[1]}) {
-        ${DORFPUTZ_AN ? '' : `float lauf=verfallFein(p/vec2(${regenM.join(',')}),${1/regenM[0]});
-        float nass=.78-.22*scanN.z;
-        float fleck=clamp(w+.47*(anstrich.r-.55),0.,1.);
-        float fuss=1.-smoothstep(.04,mix(${spritzM.join(',')},fleck),vHoehe);`}
-        float breiteM=${regenM[0]}*(.6+fleck)+verfallPixel;
+      float quelle=floor(vAblauf.z+.5);
+      bool bank=quelle==11.;
+      bool traufe=quelle==12.;
+      bool leck=abs(vRaumUv.z-10.)<.1;
+      if (bank || traufe || leck || vHoehe<${spur.sockelM}) {
+        ${DORFPUTZ_AN ? '' : `float nass=.78-.22*scanN.z;
+        float fleck=verfallRauschen(p*vec2(1.7,2.1));
+        float lauf=verfallFein(p/vec2(${regenM.join(',')}),${1/regenM[0]});`}
+        // Die schmalen Läufe bleiben im Lot. Stärkere Auswaschung
+        // unter beiden Enden der Bank und an echten Rinnenlecks.
+        vec2 q=vAblauf.xy;
+        float breiteM=${spur.breiteM}*(.72+.48*fleck)+min(.045,verfallPixel);
         float ende=abs(abs(q.x)-${(dorf.wohnhaus.fensterBreiteM/2+.072).toFixed(3)});
-        float bahn=bank ? 1.-smoothstep(.02,breiteM,ende)
-          : quelle==10. ? 1.-smoothstep(.04,2.*breiteM,abs(q.x))
-          : rinne ? smoothstep(.27,.8,lauf) : 0.;
-        float tiefe=(bank ? ${wild.wand.bankM} : ${wild.wand.traufM})*(.52+.48*lauf);
-        float ablauf=bahn*(1.-smoothstep(.02,tiefe,-q.y))*(.55+.45*lauf);
-        float algen=nass*max(ablauf,.54*fuss);
-        float moos=nass*fuss*smoothstep(.22,.74,.62*fleck+.38*lauf);
-        ton*=mix(vec3(1.),vec3(${wild.wand.algen.join(',')}),algen);
-        ton*=mix(vec3(1.),vec3(${wild.wand.moos.join(',')}),moos);
+        float strieme=verfallFein(p/vec2(${spur.breiteM},${spur.traufM}),${1/spur.breiteM});
+        float bahn=bank ? 1.-smoothstep(.055,breiteM,ende)
+          : traufe ? smoothstep(.29,.69,.78*strieme+.22*lauf) : 0.;
+        float tiefe=(bank ? ${spur.bankM} : ${spur.traufM})*(.74+.26*lauf);
+        float ablauf=bahn*(1.-smoothstep(.02,tiefe,-q.y));
+        if (leck && vRaumUv.y<=0.)
+          ablauf=max(ablauf,(1.-smoothstep(.085,1.5*breiteM,abs(vRaumUv.x)))
+            *(1.-smoothstep(.02,${spur.traufM},-vRaumUv.y)));
+        float algen=(.46+.54*nass)*ablauf*(.79+.21*lauf);
+        float saum=${spur.sockelM}*(.68+.32*fleck);
+        float moos=(.65+.35*nass)*(.82+.18*lauf)*(1.-smoothstep(saum-.13,saum,vHoehe));
+        ton*=mix(vec3(1.),vec3(${spur.algen.join(',')}),algen);
+        ton*=mix(vec3(1.),vec3(${spur.moos.join(',')}),moos);
       }
     }` : '';
 

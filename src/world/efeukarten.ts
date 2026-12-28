@@ -167,32 +167,37 @@ export function gegenlicht(shader:string,anteil:string) {
 // (Setzung: halber Raumwinkel × 40 % Reflexion). Kein Eigenleuchten.
 export function wildesBlattlicht(m:THREE.MeshStandardMaterial) {
   const anteil=wild.efeu4.durchlicht.toFixed(3);
-  const {saettigung,rauheit,helligkeit}=wild.efeu4;
+  const {gruenanteil,rauheit,helligkeit,rot,blau}=wild.efeu4;
   const [r,g,b]=dorf.wuchs.giebelefeu.blattton;
   m.color.setRGB(r,g,b);
   m.roughness=rauheit;
   blattlicht(m,anteil);
   const vorher=m.onBeforeCompile, key=m.customProgramCacheKey();
-  m.customProgramCacheKey=()=>key+'-wildes-blatt';
+  m.customProgramCacheKey=()=>key+'-wildes-blatt-6';
   m.onBeforeCompile=function(sh,renderer) {
     vorher.call(this,sh,renderer);
     const farbe='varying vec3 vEfeuton;\n';
     sh.vertexShader=farbe+sh.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      vEfeuton=vec3(1.);
+      float jung=0., stock=0.;
       #ifdef USE_INSTANCING
-        float stock=length(instanceMatrix[2].xyz)-3.;
-        if(stock>-1.5) {
-          float jung=clamp((1.08-length(instanceMatrix[0].xyz))/.28,0.,1.);
-          vEfeuton=vec3(1.+stock,1.,1.-stock)
-            *mix(${helligkeit[0].toFixed(3)},${helligkeit[1].toFixed(3)},jung);
+        float kennung=length(instanceMatrix[2].xyz)-3.;
+        if(kennung>-1.5) {
+          stock=kennung;
+          jung=clamp((1.08-length(instanceMatrix[0].xyz))/.28,0.,1.);
         }
-      #endif`);
+      #endif
+      // Lineare Reflexion vor der Beleuchtung. Helles junges Laub
+      // reflektiert mehr Rot, auch im blauen Licht des freien Himmels.
+      vEfeuton=vec3(mix(${rot.map(v=>v.toFixed(3)).join(',')},jung)+stock,1.,${blau.toFixed(3)})
+        *mix(${helligkeit[0].toFixed(3)},${helligkeit[1].toFixed(3)},jung);`);
     sh.fragmentShader=farbe+gegenlicht(sh.fragmentShader,anteil)
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         float grauEfeu=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-        diffuseColor.rgb=mix(vec3(grauEfeu),diffuseColor.rgb,${saettigung.toFixed(3)})*vEfeuton;`)
+        // Helligkeitszeichnung der Blattadern erhalten. Beim Mischen
+        // aller Kanäle mit Grau stieg der Blauanteil im Schatten stark.
+        diffuseColor.rgb=mix(grauEfeu,diffuseColor.g,${gruenanteil.toFixed(3)})*vEfeuton;`)
       .replace('#include <aomap_fragment>',`
         #include <aomap_fragment>
         #if NUM_HEMI_LIGHTS > 0

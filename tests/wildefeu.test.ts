@@ -1,8 +1,9 @@
 /** D1724 · Wuchs und Licht getrennt prüfen. Kein Render- oder Zeitvergleich. */
 import assert from 'node:assert/strict';
-import { Color, ImageLoader, ShaderLib, Vector3 } from 'three';
+import { Color, ImageLoader, ShaderLib, SRGBColorSpace, Triangle, Vector3 } from 'three';
 import sharp from 'sharp';
 import { wilderEfeu, type Efeuwand } from '../src/world/wildefeu.js';
+import type { Oeffnung } from '../src/world/hausaufnahme.js';
 import type { EfeuKarte, Efeusatz } from '../src/world/efeukarten.js';
 import { ladeSpielwelt } from '../tools/spielwelt.js';
 import wild from '../content/wildwuchs.json';
@@ -68,7 +69,7 @@ assert.ok(oben && unten && amFenster && ohneDach);
 const g=kachelGeometrie(0), pos=g.getAttribute('position');
 for(let i=0;i<pos.count;i++) assert.equal(pos.getZ(i),0);
 const toene=new Map<NonNullable<EfeuKarte['wurzel']>,number>();
-const {randM,tonstreuung,saettigung,helligkeit,rauheit}=wild.efeu4;
+const {randM,tonstreuung,gruenanteil,helligkeit,rauheit}=wild.efeu4;
 let spitze=false;
 for(let saat=1;saat<=16;saat++) {
   const k=wachse({...wand,saat,oeffnungen:[]});
@@ -105,16 +106,20 @@ g.dispose();
 // je 4 cm nur einmal zählen, auch bei überlappenden Karten (D1701).
 const {data,info}=await sharp('public/material/efeu-karten-farbe.webp').raw().toBuffer({resolveWithObject:true});
 const ab=25;
-function mehrAlsHalb(karten:EfeuKarte[]) {
-  const feld=new Uint8Array(wand.laenge*wand.traufe*ab*ab);
-  for(const m of kartenMatrizen(karten).flat()) {
-    const inv=m.clone().invert(), u=-m.elements[12], y=m.elements[13], p=new Vector3();
-    for(let i=Math.max(0,Math.floor((u-.8)*ab));i<Math.min(wand.laenge,u+.8)*ab;i++) {
-      for(let j=Math.max(0,Math.floor((y-.8)*ab));j<Math.min(wand.traufe,y+.8)*ab;j++) {
-        p.set(-(i+.5)/ab,(j+.5)/ab,m.elements[14]).applyMatrix4(inv);
+function mehrAlsHalb(karten:EfeuKarte[],v=wand) {
+  const [x,z]=v.start, [nx,nz]=v.normal, unten=v.boden(x,z);
+  const breite=Math.ceil(v.laenge*ab), hoch=Math.ceil((v.traufe-unten)*ab);
+  const feld=new Uint8Array(breite*hoch);
+  for(const m of kartenMatrizen(karten.filter(k=>!k.flaeche)).flat()) {
+    const inv=m.clone().invert(), mitte=new Vector3().setFromMatrixPosition(m), p=new Vector3();
+    const u=(mitte.z-z)*nx-(mitte.x-x)*nz, y=mitte.y-unten;
+    for(let i=Math.max(0,Math.floor((u-.8)*ab));i<Math.min(breite,(u+.8)*ab);i++) {
+      for(let j=Math.max(0,Math.floor((y-.8)*ab));j<Math.min(hoch,(y+.8)*ab);j++) {
+        const du=(i+.5)/ab-u;
+        p.set(mitte.x-nz*du,unten+(j+.5)/ab,mitte.z+nx*du).applyMatrix4(inv);
         if(Math.max(Math.abs(p.x),Math.abs(p.y))>=.5) continue;
         const x=Math.floor((p.x+.5)*info.width/2), z=Math.floor((.5-p.y)*info.height/2);
-        if(data[4*(x+z*info.width)+3]>=128) feld[i+j*wand.laenge*ab]=1;
+        if(data[4*(x+z*info.width)+3]>=128) feld[i+j*breite]=1;
       }
     }
   }
@@ -138,15 +143,58 @@ assert.ok(ort.some(k=>k.wurzel && k.flaeche && k.flaeche[1]>0));
 const satz:Efeusatz=[];
 satz.waende=[];
 setzeEfeuSammler(k=>satz.push(k),satz.waende);
-spiel.baueHauskachel(haeuser,undefined,{gruppen:[]})?.dispose();
+const tueren:Oeffnung[]=[];
+const haus=spiel.baueHauskachel(haeuser,undefined,{gruppen:[],eingang:t=>tueren.push(t)})!;
 setzeEfeuSammler(null);
 assert(satz.waende.length && !satz.some(k=>k.wurzel));
-const waehle=efeuvorrat(2000);
+const {SAUM_MAX}=await import('../src/world/brachensaum.js');
+const waehle=efeuvorrat(SAUM_MAX.efeu);
 const karten=(k:Efeusatz)=>fertigstellen(waehle(new Map([['Ort',k]]),1330,-215));
 const direkt=karten(ort), verzoegert=karten(satz);
 assert.deepEqual(verzoegert,direkt);
 assert.deepEqual(karten(satz),direkt);
 assert(verzoegert.flat().some(m=>m.elements[9]>.5),'Dachlaub auch nach der Entfernungsauswahl');
+
+// Tatsächlich zugeteilte Wände, nicht bloß die Hausprobe. Karten
+// oberhalb der Traufe zählen nicht zur Bruttofläche. Die Normalen
+// der Dachkarten müssen zur echten, schräg stehenden Dachhaut passen.
+const {rolle,position,normal:flaechennormale}=haus.attributes;
+const pfannen:Triangle[]=[];
+const schwellen=new Set<Oeffnung>();
+for(let i=0;i<position.count;i+=3) {
+  const ecke=(k:number)=>new Vector3().fromBufferAttribute(position,i+k);
+  if(rolle.getX(i)===2 && flaechennormale.getY(i)>.5)
+    pfannen.push(new Triangle(ecke(0),ecke(1),ecke(2)));
+  if(flaechennormale.getY(i)<.999) continue;
+  const p=new Triangle(ecke(0),ecke(1),ecke(2)).getMidpoint(new Vector3());
+  for(const tuer of tueren) {
+    if(Math.abs(p.y-tuer.unten)>.001 || Math.hypot(p.x-tuer.x,p.z-tuer.z)>.4) continue;
+    // Rolle 3 würde mit konstanter Welthöhe aus dem Efeuatlas lesen.
+    assert(Math.abs(rolle.getX(i)-3.65)<.001);
+    schwellen.add(tuer);
+  }
+}
+assert.equal(schwellen.size,haeuser.length);
+const zugeteilt=new Set(verzoegert.flat().map(m=>m.elements.join()));
+const voll=new Set<number>(), alle=new Set<number>();
+for(const v of satz.waende) {
+  const gruppe=wachse(v);
+  if(v.brandwand) assert.equal(gruppe.length,0);
+  alle.add(v.hausprobe);
+  const oben=gruppe.filter(p=>p.flaeche && p.flaeche[1]>0);
+  if(!oben.length || !mehrAlsHalb(gruppe,v)) continue;
+  for(const m of kartenMatrizen(gruppe).flat()) assert(zugeteilt.has(m.elements.join()));
+  for(const k of oben) {
+    const n=new Vector3(...k.flaeche!);
+    const kontakt=new Vector3(...k.ort).addScaledVector(n,-.06);
+    assert(pfannen.some(t=>t.getNormal(new Vector3()).dot(n)>.99999 &&
+      t.closestPointToPoint(kontakt,new Vector3()).distanceTo(kontakt)<.0005));
+  }
+  voll.add(v.hausprobe);
+}
+assert.equal(alle.size,haeuser.length);
+assert.equal(voll.size,Math.round(haeuser.length/4));
+haus.dispose();
 
 const lade=ImageLoader.prototype.load;
 ImageLoader.prototype.load=()=>({} as HTMLImageElement);
@@ -157,10 +205,12 @@ m.onBeforeCompile(sh,{} as Parameters<typeof m.onBeforeCompile>[1]);
 const f=sh.fragmentShader, t=wild.efeu4.durchlicht.toFixed(3);
 assert.deepEqual(m.color.toArray(),dorf.wuchs.giebelefeu.blattton);
 assert.equal(m.roughness,rauheit);
-assert.ok(helligkeit[0]<1 && helligkeit[1]>1 && saettigung<1 && rauheit>.6);
+assert.ok(helligkeit[0]<1 && helligkeit[1]>1 && gruenanteil<1 && rauheit>.6);
 assert.ok(sh.vertexShader.includes('length(instanceMatrix[2].xyz)-3.'));
 assert.ok(sh.vertexShader.includes('mix('+helligkeit.map(h=>h.toFixed(3)).join(',')+',jung)'));
-assert.ok(f.includes('mix(vec3(grauEfeu),diffuseColor.rgb,'+saettigung.toFixed(3)+')*vEfeuton'));
+const {rot,blau}=wild.efeu4;
+assert.ok(sh.vertexShader.includes('vec3(mix('+rot.map(v=>v.toFixed(3)).join(',')+',jung)+stock,1.,'+blau.toFixed(3)+')'));
+assert.ok(f.includes('mix(grauEfeu,diffuseColor.g,'+gruenanteil.toFixed(3)+')*vEfeuton'));
 assert.ok(f.includes('#include <normal_fragment_maps>'));
 assert.ok(f.includes('mix('+dorf.wuchs.giebelefeu.tief+', 1.0, texture2D(normalMap'));
 assert.ok(f.includes('irradiance+='+t+'*(hinten-vorn)'));
@@ -174,7 +224,9 @@ assert.equal(info.channels,4);
 assert.equal(data.length,normal.length);
 const linear=Array.from({length:256},(_,j)=>new Color(j/255,0,0).convertSRGBToLinear().r);
 const gruen=[0,0,0], d=wild.efeu4.durchlicht, tief=dorf.wuchs.giebelefeu.tief;
-let vorher=0;
+let vorher=0,proben=0;
+const r5=new Color(0,0,0);
+const mitte=[(rot[0]+rot[1])/2,1,blau];
 for(let y=4;y<info.height;y+=8) for(let x=4;x<info.width;x+=8) {
   const i=4*(x+y*info.width);
   if(data[i+3]<128) continue;
@@ -184,10 +236,47 @@ for(let y=4;y<info.height;y+=8) for(let x=4;x<info.width;x+=8) {
   assert.ok(licht>0);
   const rgb=dorf.wuchs.giebelefeu.blattton.map((ton,j)=>linear[data[i+j]]*ton);
   const grau=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
-  for(let j=0;j<3;j++) gruen[j]+=(grau+(rgb[j]-grau)*saettigung)
-    *(helligkeit[0]+helligkeit[1])*.5*(tief+(1-tief)*alpha)*licht;
+  const basis=(grau+(rgb[1]-grau)*gruenanteil)*(tief+(1-tief)*alpha);
+  for(let j=0;j<3;j++) gruen[j]+=basis*mitte[j]*(helligkeit[0]+helligkeit[1])*.5*licht;
+  r5.add(new Color().fromArray(rgb).lerp(new Color().setScalar(grau),.42));
+  proben++;
   // D1088, HAUSEFEU_AN, Grünkanal.
   vorher+=linear[data[i+1]]*(.55+.45*alpha)*vorne*1.95/Math.PI;
 }
 assert.ok(gruen[1]>vorher && gruen[1]>gruen[0] && gruen[1]>gruen[2]);
+// R5: 42 % Grau erhöhten den Blauanteil der gebackenen Blätter.
+// Gegenprobe ohne Stockversatz unter weißem und klarem Himmelslicht.
+const grad=(c:Color)=>c.getHSL({h:0,s:0,l:0},SRGBColorSpace).h*360;
+r5.multiplyScalar(1/proben);
+const {MITTAG_KLARLUFT}=await import('../src/world/stimmung.js');
+assert(grad(r5)>=90 && grad(r5)<100);
+assert(grad(r5.clone().multiply(new Color(MITTAG_KLARLUFT.umgebung)))>150);
+
+// Tageslicht wie in dorfefeulicht.test.ts. Die Blattzeichnung und die
+// Verdeckung skalieren die drei Kanäle gemeinsam. Prüfen in sRGB vor
+// Tonemapping, ohne Glanz, Nebel oder Annahme über die Kamera.
+const {tageslicht}=await import('../src/world/tageslicht.js');
+const {mitTallicht}=await import('../src/world/milbingerlicht.js');
+const {mitMittagshimmel}=await import('../src/world/mittagshimmel.js');
+for(const zeit of [.4,.5]) {
+  const s=mitMittagshimmel(mitTallicht(tageslicht(zeit,0,(a,b,f)=>
+    '#'+new Color(a).lerp(new Color(b),f).getHexString())),zeit);
+  const himmel=new Color(s.umgebung), erde=new Color(s.hemiBoden!);
+  for(const ny of [-1,0,1]) for(const direkt of [0,1-d]) {
+    const licht=erde.clone().lerp(himmel,.5+(.5-d)*ny).add(himmel.clone().multiplyScalar(.20))
+      .multiplyScalar(s.umgebungStaerke).add(new Color(s.sonne).multiplyScalar(s.sonneStaerke*direkt))
+      .multiplyScalar(1/Math.PI);
+    for(const stock of [-tonstreuung,0,tonstreuung]) {
+      const farben=rot.map((r,j)=>new Color(r+stock,1,blau).multiplyScalar(helligkeit[j]*r5.g));
+      const [alt,jung]=farben;
+      assert(jung.g>alt.g && grad(jung)<grad(alt));
+      for(const farbe of farben) {
+        const {s}=farbe.getHSL({h:0,s:0,l:0},SRGBColorSpace);
+        assert(s>.25 && s<.6);
+        for(const c of [farbe,farbe.clone().multiply(licht)])
+          assert(grad(c)>=90 && grad(c)<=125,'Blattton '+grad(c));
+      }
+    }
+  }
+}
 console.log('D1724 · Efeu, Laibung, Deckung, Dachauflage und Lichtweg geprüft.');

@@ -18,7 +18,8 @@ const hasel={nah:408,mittel:328,fern:248};
 export const dreieckeJeNetz=(form:Modell, stufe:Stufe)=>istScan(form)
   ? stufe==='nah'?nah[form]:stufe==='mittel'?12:6
   : form==='hasel'?hasel[stufe]
-  : form==='brombeere'?4*(3*6+10*2)
+  : form==='altgras'?20*3*2
+  : form==='brombeere'?4*(3*(stufe==='fern'?2:6)+10*2)
   : form==='holunder'?6*(3*6+16*2)
   : form==='duerr'?1107:baumdatei(form,stufe).dreiecke;
 
@@ -32,6 +33,7 @@ export const wildwuchsBudget={dreiecke:grenzen.dreiecke+reserve.dreiecke,aufrufe
 export const WILDPLAETZE=4300, KARTEN_JE_BILD=512;
 const sicht=daten.sichtM, schritt=2, feld=32;
 function reichweite(form:Modell) {
+  if(form==='altgras') return daten.ort4.altgrasFernM;
   if(form==='duerr') return sicht.holz;
   if(form==='strauch1'||form==='strauch4'||form==='brombeere') return daten.ort4.rutenFernM;
   if(istBaum(form)) return sicht.baumFern;
@@ -42,7 +44,7 @@ function reichweite(form:Modell) {
 // Unterholz bleibt bis zum Rand als geschichtete Ansicht erhalten.
 // Keimlinge, Unterholz und totes Holz teilen sich so je Form eine
 // Grundstufe. Die freie Aufrufreserve gehört den verschiedenen Baumarten.
-const letzteStufe=(f:Modell)=>(f==='duerr'||!istBaum(f))?1:2;
+const letzteStufe=(f:Modell)=>f==='brombeere'?2:(f==='duerr'||!istBaum(f))?1:2;
 const grundkosten=(f:Modell)=>dreieckeJeNetz(f,stufen[letzteStufe(f)]);
 
 export function wildindex() {
@@ -96,9 +98,11 @@ export function wildindex() {
     // außen aufwerten. Nur bereits benutzte Stufen kosten einen Aufruf.
     // Nur die neuen Strauchformen erhalten die zusätzliche Reserve.
     // Offene Flur und Wald behalten die Stufenwahl der vierten Runde.
-    const hecke=(rest.get('brombeere')??0)*grundkosten('brombeere')+(rest.get('holunder')??0)*grundkosten('holunder');
-    const dreieckLimit=Math.min(grenzen.dreiecke,614000+hecke);
-    const aufrufLimit=Math.min(grenzen.aufrufe,35+Number(rest.has('brombeere'))+Number(rest.has('holunder')));
+    const hecke=(rest.get('brombeere')??0)*dreieckeJeNetz('brombeere','mittel')+(rest.get('holunder')??0)*grundkosten('holunder');
+    // Die Stufenauswahl rundet auf ganze Netze. 2.000 Dreiecke Puffer
+    // (Setzung) verhindern, dass sie den Gewinn sofort wieder auffüllt.
+    const dreieckLimit=Math.min(grenzen.dreiecke,614000+hecke)-(rest.has('altgras')?2000:0);
+    const aufrufLimit=Math.min(grenzen.aufrufe,35+2*Number(rest.has('brombeere'))+Number(rest.has('holunder'))+Number(rest.has('altgras')));
     const gruppen=new Map<string,Wildgruppe>();
     let aufrufe=0, dreiecke=0, offen=rest.size;
     for(let i=0;i<ringe.length;i++) for(const p of ringe[i]) {
@@ -112,8 +116,8 @@ export function wildindex() {
       // zeitiger auf dieselben sechs gebackenen Schnitte wechseln.
       const nahBis=baum?sicht.baumNah:daten.ort4.scanNahM;
       let gesetzt=false;
-      const einfach=(f==='duerr'||istGebuesch(f)||f==='aeste'||f==='keimling'||f==='farn'||f==='tanne');
-      const erste=einfach?letzte:d<nahBis?0:d<sicht.baumMittel?1:letzte;
+      const einfach=(f==='duerr'||istGebuesch(f)||f==='altgras'||f==='aeste'||f==='keimling'||f==='farn'||f==='tanne');
+      const erste=f==='brombeere' && d<daten.ort4.rutenMittelM?1:einfach?letzte:d<nahBis?0:d<sicht.baumMittel?1:letzte;
       for(let k=erste;k<=letzte;k++) {
         const stufe=stufen[k], schatten=baum && k===0, paesse=schatten?2:1;
         const id=f+stufe;

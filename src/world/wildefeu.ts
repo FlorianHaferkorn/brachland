@@ -11,8 +11,8 @@ export interface Efeuwand {
   laenge:number; traufe:number; boden:(x:number,z:number)=>number;
   oeffnungen:readonly Oeffnung[]; saat:number;
   /** Eine Altersprobe für alle Wände desselben Hauses. */
-  hausprobe:number;
-  dach?:{ueber:number; dick:number; neigung:number; laufM:number};
+  hausprobe:number; brandwand?:boolean;
+  dach?:{normal?:readonly [number,number]; ueber:number; dick:number; neigung:number; laufM:number};
 }
 
 const plan=wild.efeu4;
@@ -25,14 +25,15 @@ export function wilderEfeu(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
 }
 
 export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
+  if(v.brandwand) return;
   const alt=v.hausprobe<plan.alt, jung=v.hausprobe>=1-plan.jung;
   const [nx,nz]=v.normal, zufall=mulberry(v.saat);
   const ort=(u:number,y:number,d=0):Ort=>[v.start[0]-u*nz+nx*d,y,v.start[1]+u*nx+nz*d];
   const boden=(u:number)=>v.boden(v.start[0]-u*nz,v.start[1]+u*nx);
-  // Setzungen: alte Stöcke teilen sich die Wand etwa alle 4,5 m,
-  // einzelne jüngere besetzen nur einen Teil davon. Versatz in m.
-  const zahl=alt ? Math.max(1,Math.round(v.laenge/4.5)) : 1;
-  const feld=v.laenge/zahl, schritt=plan.schrittM;
+  // Alte Stöcke schließen die Lücken zwischen benachbarten Fächern,
+  // einzelne jüngere besetzen nur einen Teil der Wand.
+  const zahl=alt ? Math.max(1,Math.round(v.laenge/plan.stockM)) : 1;
+  const feld=v.laenge/zahl, schritt=alt?plan.dichtM:plan.schrittM;
   if(feld<1.5) return;
   const winkel=()=>Math.tan(spanne(plan.neigungGrad,zufall())*Math.PI/180);
   for(let i=0;i<zahl;i++) {
@@ -65,17 +66,18 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
     // Einbuchtungen auf mehreren Höhen, je Seite unabhängig. Die
     // Leitachse behält ihren Halt auch auf schmalen Pfeilern.
     const einzug=(h:number,phase:number)=>plan.randM*(.42+.37*Math.sin(2.4*h+phase)+.21*streue());
-    const linksAb=Math.ceil((links+.34-fuss)/schritt), rechtsBis=Math.floor((rechts-.34-fuss)/schritt);
+    const saum=alt ? 0 : .34;
+    const linksAb=Math.ceil((links+saum-fuss)/schritt), rechtsBis=Math.floor((rechts-saum-fuss)/schritt);
     const spitzen:number[]=[];
     for(let j=linksAb;j<=rechtsBis;j++) {
       // Benachbarte Zungen laufen unterschiedlich hoch aus, dazwischen
       // erreichen einzelne Leittriebe den Dachrand.
-      spitzen.push(alt && zufall()<.38 ? 1 : .69+.31*zufall());
+      spitzen.push(alt ? .93+.07*zufall() : .69+.31*zufall());
     }
     let nummer=0, krone:number|undefined, kopf=0;
-    function karte(u:number,y:number,d:number,groesse:number,richtung:number,flaeche?:Ort) {
-      melde({ort:ort(u,y,d),wurzel,normal:v.normal,flaeche,vorstand:.04,groesse,ton,
-        winkel:richtung,saat:v.saat+Math.imul(i+1,16777619)+Math.imul(++nummer,73856093)});
+    function blattlage(ort:Ort,groesse:number,winkel:number,normal=v.normal,flaeche?:Ort) {
+      melde({ort,wurzel,normal,flaeche,vorstand:.04,groesse,ton,winkel,
+        saat:v.saat+Math.imul(i+1,16777619)+Math.imul(++nummer,73856093)});
     }
     // Am Boden noch ohne Neigung ansetzen. Je Wandstreifen genügt
     // eine Geländeprobe, die Achse wächst von dort nur nach oben.
@@ -91,7 +93,7 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
            y<boden(u)+.09 || !frei(u,y,p.u,p.y)) break;
         // Je Blattlage 2 cm vor der vorherigen (Setzung), damit
         // überlappende Blätter nicht in derselben Ebene liegen.
-        karte(u,y,.025+.02*j,.86-.03*j,Math.atan2(u-p.u,y-p.y));
+        blattlage(ort(u,y,.025+.02*j),.86-.03*j,Math.atan2(u-p.u,y-p.y));
         p={u,y};
       }
     }
@@ -99,7 +101,8 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
     for(let r=0;r<stufen && vorher.size;r++) {
       if(r%2===0) yield;
       const t=(r+.5)/stufen, h=t*ziel, reihe=new Map<number,Knoten>();
-      const von=links+einzug(h,linksPhase), bis=rechts-einzug(h,rechtsPhase);
+      const rand=alt ? .18 : 1;
+      const von=links+rand*einzug(h,linksPhase), bis=rechts-rand*einzug(h,rechtsPhase);
       const reichweite=Math.min(Math.max(-linksAb,rechtsBis),Math.ceil(h*Math.max(a,b)/schritt));
       // Von der Achse nach außen, auch seitlich am Sturz entlang.
       for(let k=0;k<=2*reichweite;k++) {
@@ -122,7 +125,7 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
         // der Spitze und am freien Rand. Setzung 0,80–1,08 m je Karte.
         const frisch=jung || u-von<.32 || bis-u<.32 ? .76 : 0;
         const anteil=Math.max(frisch,.78*t)+.21*zufall();
-        karte(u,y,.018+.058*zufall(),1.08-.28*anteil,Math.atan2(du,h));
+        blattlage(ort(u,y,.018+.058*zufall()),1.08-.28*anteil,Math.atan2(du,h));
         if(r===stufen-1 && alt && (krone===undefined || zufall()<.24)) { krone=u; kopf=y; }
       }
       if(!jung && reihe.size && (r===linksBei || r===rechtsBei)) {
@@ -135,9 +138,17 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
     // Eigene Saat je Traufe. Die Entscheidung bleibt bei geänderter
     // Fensterzahl und nach dem Laden des Feinbodens dieselbe.
     if(krone===undefined || !v.dach || mulberry(v.saat ^ wild.saat)()>=plan.dachAnteil) continue;
-    const {ueber,dick,neigung,laufM}=v.dach;
-    const norm=Math.hypot(neigung,1);
-    const flaeche:Ort=[nx*neigung/norm,1/norm,nz*neigung/norm];
+    const {dick,neigung,laufM,normal=v.normal}=v.dach;
+    const [dx,dz]=normal, norm=Math.hypot(neigung,1);
+    const ueber=v.dach.ueber-krone*(nx*dz-nz*dx);
+    // Keine Brücke quer über einen Rücksprung zum nächsten Gebäudeteil.
+    if(ueber<=0 || ueber>=laufM || ueber>2) continue;
+    const flaeche:Ort=[dx*neigung/norm,1/norm,dz*neigung/norm];
+    const [x,,z]=ort(krone,kopf);
+    function amDach(d:number,y:number,groesse:number,seite?:Ort,quer=0) {
+      // Ab der Untersicht gilt das Koordinatensystem des Dachkörpers.
+      blattlage([x+dx*d-dz*quer,y,z+dz*d+dx*quer],groesse,0,normal,seite);
+    }
     // Von der Mauer zur Untersicht, außen um den Rinnenhalter
     // (D1621, 75+81 mm), auf der intakten Dachhaut in Richtung First.
     const rand=v.traufe;
@@ -145,18 +156,18 @@ export function* efeureihen(v:Efeuwand, melde:(k:EfeuKarte)=>void) {
     // höher als die Traufkante (siehe wandprofil in terrain.ts).
     const rest=rand+ueber*neigung-kopf;
     for(let j=1;j<Math.ceil(rest/schritt);j++) {
-      karte(krone,kopf+j*rest/Math.ceil(rest/schritt),.04,.84,0);
+      blattlage(ort(krone,kopf+j*rest/Math.ceil(rest/schritt),.04),.84,0);
     }
     const n=Math.max(1,Math.ceil(ueber*norm/schritt));
     for(let j=0;j<n;j++) {
       const d=(j+.5)*ueber/n;
-      karte(krone,rand+(ueber-d)*neigung,d,.84,0,[-flaeche[0],-flaeche[1],-flaeche[2]]);
+      amDach(d,rand+(ueber-d)*neigung,.84,[-flaeche[0],-flaeche[1],-flaeche[2]]);
     }
-    karte(krone,rand+dick*.5,ueber+.16,.90,0);
+    amDach(ueber+.16,rand+dick*.5,.90);
     const laenge=Math.min(laufM-.4,(.85+1.35*zufall())/norm);
     for(let s=.17;s<laenge;s+=schritt/norm) {
       // 6 cm Reliefreserve für die Pfannen plus Kartenabstand.
-      karte(krone+.13*Math.sin(3*s),rand+dick+s*neigung+.06*norm,ueber-s,.94-.12*s/laenge,0,flaeche);
+      amDach(ueber-s,rand+dick+s*neigung+.06*norm,.94-.12*s/laenge,flaeche,.13*Math.sin(3*s));
     }
   }
 }

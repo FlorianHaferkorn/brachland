@@ -22,7 +22,7 @@ const {scanmatrix,baumgruppe}=await import('../src/scenes/Wildwuchs.js');
 const {landschaftsStrauchGeometrie}=await import('../src/world/hofstrauch.js');
 const {STRAUCH_BEGINN,strauchHoehe}=await import('../src/world/straucharten.js');
 
-test('Nur der eigene Schalter wählt Runde 5 und lädt dabei den Bestand',()=>{
+test('Nur der eigene Schalter wählt Runde 6 und lädt dabei den Bestand',()=>{
   assert(WILDWUCHS_AN);
   for(const adr of ['','wildwuchs4=1','wildwuchs=0','wildwuchs=true'])
     assert(!wildwuchsAn(new URLSearchParams(adr)));
@@ -87,6 +87,36 @@ test('Beide Heckenformen haben räumliche Triebe, Blätter an jedem Stock und Bo
   assert.equal(altgras(1,2,.25),altgras(1,2,1)/2);
 });
 
+test('Dasselbe Laub in der Fernstufe, die eingesparten Rutenflanken bezahlen das Lagergras',async()=>{
+  const nah=heckenform('brombeere'), fern=heckenform('brombeere',true);
+  assert.equal(fern.index!.count/3,dreieckeJeNetz('brombeere','fern'));
+  assert.deepEqual(fern.attributes,nah.attributes);
+  const laub=(netz:typeof nah)=>Array.from(netz.index!.array).filter(i=>netz.attributes.blatt.getX(i));
+  assert.deepEqual(laub(fern),laub(nah));
+  const {wiesennetz}=await import('../src/world/bergwiesenbau.js');
+  const gras=wiesennetz('altgras',daten.saat,true,plan);
+  const {position, color}=gras.attributes;
+  assert.equal(gras.index!.count/3,dreieckeJeNetz('altgras','mittel'));
+  const punkt=(i:number)=>new Vector3().fromBufferAttribute(position,i);
+  let stroh=0,lager=0;
+  for(let i=0;i<position.count;i+=8) {
+    assert.equal(punkt(i).length(),0);
+    const d=punkt(i+2).length();
+    assert(d*3>=plan.wieseM[0]-1e-6 && d*3<=plan.wieseM[1]+1e-6);
+    for(let k=i+2;k<=i+6;k+=2) {
+      assert(Math.abs(punkt(k).distanceTo(punkt(k-2))-d)<1e-6);
+      assert(punkt(k).y>0 && punkt(k).length()<=plan.altgrasRadiusM);
+    }
+    if(color.getX(i+6)>color.getY(i+6)) stroh++;
+    if(punkt(i+6).y<punkt(i+4).y) lager++;
+  }
+  assert.equal(stroh,Math.round(position.count/8*plan.stroh));
+  assert.equal(lager,Math.round(position.count/8*plan.lager));
+  gras.computeBoundingBox();
+  assert(Math.abs(gras.boundingBox!.max.y-plan.wieseM[1])<1e-6);
+  gras.dispose();
+});
+
 test('Holzmaske und Drehachse im geladenen Netz, Hüllkreis bis Kopfhöhe',async()=>{
   const lader=new GLTFLoader();
   wildlader(lader);
@@ -143,6 +173,16 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
   const ort=hier.gruppen.flatMap(g=>g.pflanzen).filter(p=>Math.hypot(p.x-1330,p.z+215)<35);
   const {kronenlicht}=await import('../src/world/streukarten.js');
   const hecken=ort.filter(p=>p.form==='brombeere');
+  const horste=ort.filter(p=>p.form==='altgras');
+  const {hoeheAufFlaeche}=await import('../src/world/lod.js');
+  assert(horste.length>50);
+  for(const p of horste) {
+    assert(start.hauswiese(p.x,p.z) && !start.frei.gesperrt(p.x,p.z,p.radius));
+    assert(kronenlicht(start.raster,p.x,p.z)>=plan.altgrasLicht);
+    assert.equal(p.y,hoeheAufFlaeche(probe.feld,p.x,p.z));
+    assert(p.hoehe>=.5 && p.hoehe<=plan.wieseM[1]);
+  }
+  assert(horste.some(p=>ort.some(q=>q.art==='nessel' && Math.hypot(p.x-q.x,p.z-q.z)<1.2)));
   const dicht=hecken.filter(p=>hecken.some(q=>q!==p && Math.hypot(p.x-q.x,p.z-q.z)<p.radius+q.radius));
   console.log('Brombeere, mit Nachbar, Ruten, Farn, Sockel',hecken.length,dicht.length,
     ort.filter(p=>p.form==='strauch1'||p.form==='strauch4').length,ort.filter(p=>p.art==='farn').length,
@@ -190,6 +230,12 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
   for(const [x,z] of [[1330,-215],[688,-680],[1346.55,420.43],[1486,-702]]) {
     const alle=x===1330?pflanzen:fertigstellen(probe.start(karte).erweitere(x,z,234,120)).pflanzen;
     const kosten=wildwuchsKosten(alle,x,z);
+    const gruppen=wildsicht(alle)(x,z).gruppen;
+    const erspart=gruppen.filter(g=>g.form==='brombeere' && g.stufe==='fern').reduce((s,g)=>s+g.pflanzen.length,0)
+      *(dreieckeJeNetz('brombeere','mittel')-dreieckeJeNetz('brombeere','fern'));
+    const zahl=gruppen.find(g=>g.form==='altgras')?.pflanzen.length??0;
+    assert(erspart>=zahl*dreieckeJeNetz('altgras','mittel'));
+    assert(kosten.mitReserve.dreiecke<=(x===1330?846049:898831),'Vergleich Runde 5, D1724');
     console.log(x,kosten);
     assert.equal(kosten.ausgelassen,0);
     assert(kosten.mitReserve.dreiecke<=900000 && kosten.mitReserve.aufrufe<=45);
