@@ -816,7 +816,7 @@ export type Taetigkeit = z.infer<typeof Taetigkeit>;
 const Einzelbedingung = z.discriminatedUnion('art', [
   z.object({ art: z.literal('finde'),  fragment: z.string() }).strict(),
   z.object({ art: z.literal('regent'), regent: z.string() }).strict(),
-  z.object({ art: z.literal('heile'),  regent: z.string() }).strict(),
+  z.object({ art: z.literal('heile'),  regent: z.string(), direkt: z.literal(true).optional() }).strict(),
   z.object({ art: z.literal('auftrag'), auftrag: z.string(),
     lage: z.enum(['gesperrt', 'offen', 'angenommen', 'erfuellt', 'abgeholt']) }).strict(),
   /**

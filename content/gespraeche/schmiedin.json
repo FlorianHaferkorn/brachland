@@ -342,6 +342,7 @@
               "art": "nicht",
               "b": {
                 "art": "heile",
+                "direkt": true,
                 "regent": "flussvater"
               }
             }
@@ -353,6 +354,7 @@
           "wenn": [
             {
               "art": "heile",
+              "direkt": true,
               "regent": "flussvater"
             }
           ]
@@ -382,6 +384,7 @@
               "art": "nicht",
               "b": {
                 "art": "heile",
+                "direkt": true,
                 "regent": "flussvater"
               }
             }
@@ -393,6 +396,7 @@
           "wenn": [
             {
               "art": "heile",
+              "direkt": true,
               "regent": "flussvater"
             }
           ]

@@ -46,10 +46,13 @@ for (const geber of GEBER) test(`${geber}: jeder Auftrag wird im Gespräch zurü
   const seine = AUFTRAEGE.filter(a => a.geber === geber), besucht = new Set<string>();
   // Die vorherigen Aufträge sind abgeholt, dieser ist angenommen.
   const davor = (a: Auftrag): Staende => (a.vorher ? { ...davor(JE.get(a.vorher)!), [a.vorher]: 'abgeholt' } : {});
-  for (const a of seine) for (const mit of teilmengen(seine.filter(x => x !== a))) for (const heil of [false, true]) for (const gehoert of [false, true]) {
-    // `heil`: Der Regent ist gereinigt, auch wenn kein Auftrag dieses Gebers danach fragt. `gehoert`: Eine Wanderfigur hat davon erzählt (D1108).
+  for (const a of seine) for (const mit of teilmengen(seine.filter(x => x !== a))) for (const weg of ['Sieg', 'Sieg und Heilung', 'Reinigung']) for (const gehoert of [false, true]) {
+    // Alle drei Wege ans Wehr getrennt prüfen. `gehoert`: Eine Wanderfigur hat davon erzählt (D1108).
     const andere = () => ({ ...NEUES_GEDAECHTNIS, merker: (gehoert ? { dienstag: .1 } : {}) as Record<string, number> });
-    const w = welt([a, ...mit]), t = heil ? { ...w, geheilt: w.regenten } : w, start: Staende = { ...davor(a), [a.id]: 'angenommen' };
+    const w = welt([a, ...mit]);
+    const t = weg === 'Sieg' ? w : { ...w, geheilt: w.regenten,
+      besiegt: weg === 'Reinigung' ? w.besiegt.filter(id => !id.startsWith('regent:')) : w.besiegt };
+    const start: Staende = { ...davor(a), [a.id]: 'angenommen' };
     assert.equal(lage(a, start, t), 'erfuellt', a.id);
     const anfang = beginne(d, augenblick(t, start, { andere }));
     assert.match(anfang.lauf!.knoten, /^nach-.*-da$/, a.id);
@@ -138,3 +141,25 @@ test('D1106: Wer das Ziel schon erreicht hat, wird dafür entlohnt und versprich
 });
 
 test('Der Wegzähler hat gezählt', () => { console.log(`Rückkehrwege: ${wegeGesamt}`); assert(wegeGesamt > 500); });
+
+test('Die Schmiedin erinnert sich auch nach der Gebietsheilung, wer das Glas behielt', () => {
+  const d = GESPRAECHE.get('schmiedin')!, q = JE.get('der-kern-im-stau')!;
+  const start: Staende = { [q.vorher!]: 'abgeholt', [q.id]: 'angenommen' };
+  const sieg = welt([q]);
+  for (const [t, ziel] of [
+    [sieg, 'nach-kern-glas'],
+    [{ ...sieg, geheilt: ['flussvater'] }, 'nach-kern-glas'],
+    [{ ...sieg, besiegt: [], geheilt: ['flussvater'] }, 'nach-kern-gelassen'],
+  ] as const) {
+    const a = augenblick(t, start), einstieg = beginne(d, a);
+    assert.equal(einstieg.lauf!.knoten, 'nach-kern-da');
+    const frage = einstieg.lauf!.antworten.find(x => x.nach === 'nach-kern-fertig')!;
+    const nachfrage = antworte(d, frage, { ...a, gedaechtnis: einstieg.gedaechtnis });
+    for (const schritt of [einstieg, nachfrage]) {
+      const wahl = schritt.lauf!.antworten.filter(x => x.nach !== 'nach-kern-fertig');
+      assert.deepEqual(wahl.map(x => x.nach), [ziel], schritt.lauf!.knoten);
+      const antwort = antworte(d, wahl[0], { ...a, gedaechtnis: schritt.gedaechtnis });
+      assert.equal(antwort.wirkungen.filter(w => w.art === 'auftrag' && w.auftrag === q.id && w.tat === 'abschliessen').length, 1);
+    }
+  }
+});

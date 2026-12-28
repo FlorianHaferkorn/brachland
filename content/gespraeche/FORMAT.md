@@ -51,6 +51,8 @@ Geprüft in `../../tests/wandergespraeche.test.ts`.
 `merker` (`vorHeute` = erst am nächsten Morgen, `bei` = im Gedächtnis eines anderen), `gespraeche`, `pause`, `tageszeit`, `taetigkeit`,
 `platz`, `waffe`, `blut`, `taten`, `ausgang`, `auftrag`, `erreicht` (Ziel des Auftrags schon erreicht, auch wenn niemand darum gebeten hat, D1106), `finde`, `regent`, `heile`, `anteilGereinigt`, `wasser` und `getrunken` (nur im Stück „Der Eimer“, D867), dazu `nicht` um eine davon.
 
+`heile` prüft, ob die Region geheilt ist. Mit `"direkt": true` muss der Regent selbst gereinigt worden sein. Eine Heilung nach seinem Tod genügt dann nicht.
+
 ## Tageslauf
 
 - `ab` ist die Tageszeit 0 bis 1; ein Spieltag dauert 24 Minuten. Blöcke stehen aufsteigend, der erste beginnt bei 0.
