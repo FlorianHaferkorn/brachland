@@ -1612,6 +1612,18 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    ausweichschritt: z.object({
+      schaft: z.object({
+        klinge: z.tuple([z.number().negative(),z.number().positive()]),
+        axt: z.tuple([z.number().negative(),z.number().positive()]),
+        speer: z.tuple([z.number().negative(),z.number().positive()]),
+      }).strict(),
+      rumpf: z.number().positive(),
+      ein: z.number().min(.06).max(.1), seitGrad: grad(45), spiel: z.number().positive(),
+      seite: z.tuple([z.number(),z.number(),z.number()]),
+      schraeg: z.tuple([z.number(),z.number(),z.number()]),
+      zurueck: z.tuple([z.number(),z.number(),z.number()]), warum: z.string().min(1),
+    }).strict(),
     scheide: z.object({
       leder: z.number().min(.003).max(.004), spiel: z.number().min(.001).max(.002),
       riemen: z.number().min(.01).max(.014), stich: z.number().min(.009).max(.013), warum: z.string().min(1),
@@ -2930,6 +2942,9 @@ export const Bewegung = z.object({
     dauer: z.number().positive(), strecke: z.number().positive(), kosten: z.number().positive(),
     unverwundbarVon: z.number().nonnegative(), unverwundbarBis: z.number().positive(),
     folgeAb: z.number().positive(), halteschwelle: z.number().positive(), ...Benannt,
+    bremsen: z.number().positive().max(6),
+    beckentempo: z.array(z.number().nonnegative()).min(3)
+      .refine(v => v[0] === 0 && v.at(-1) === 0 && v.some(x => x > 0), 'Der Schritt führt aus der Ruhe wieder in die Ruhe'),
   }).strict().refine(s => s.unverwundbarVon < s.unverwundbarBis && s.unverwundbarBis <= s.folgeAb && s.folgeAb < s.dauer,
     'Im Ausweichschritt endet der Schutz vor der Folgeaktion'),
   sprung: z.object({ standard: Tempo, kimodo: Tempo, vorlaufStand: z.number().min(0).max(.1), standBis: Tempo, ...Benannt }).strict()

@@ -1,11 +1,11 @@
-/** D1462 · Ausweichschritt mit den Arbeitswerten aus den Bewegungsdaten. */
+/** D1462 · Ausweichschritt nach CMU 102_24. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Bewegung } from '../src/data/schema.js';
 import {
-  FUCHS, KEILER, KIMODO_SPIELERIN, REINIGEN, SCHRITT, SPIELERIN, TRINKEN, UEBUNGSGEGNER,
+  FUCHS, KEILER, KIMODO_SPIELERIN, PUFFER, REINIGEN, SCHRITT, SPIELERIN, TRINKEN, UEBUNGSGEGNER,
   blickAuf, frei, imBogen, kannRollen, kannSchreiten, loeseTreffer, neueMarke, neuerKaempfer, puffere,
-  schrittKaempfer, schrittweg, setzeBlockAn, setzeRolleAn, setzeSchlagAn, setzeSchrittAn, simuliere,
+  schrittKaempfer, schrittSektor, schritttempo, schrittweg, setzeBlockAn, setzeRolleAn, setzeSchlagAn, setzeSchrittAn, simuliere,
   trenneKoerper, unverwundbar, verarbeitePuffer, type Kaempfer, type Kampfwelt,
 } from '../src/kampf/echtzeit.js';
 import { neuerKampfdruck, rollrichtung } from '../src/kampf/freieaktionen.js';
@@ -25,6 +25,7 @@ const nah = (a: number, b: number, fehler = 1e-9) => assert.ok(Math.abs(a - b) <
 test('Schema hält die Reihenfolge der Fenster sowie den Vorteil bei Weg und Kosten fest', () => {
   for (const falsch of [
     { unverwundbarBis: r.unverwundbarVon }, { folgeAb: r.dauer }, { halteschwelle: 0 },
+    { bremsen: 6.01 }, { beckentempo: [0,0,0] }, { beckentempo: [1,2,0] }, { beckentempo: [0,2,1] },
     { kosten: SPIELERIN.rolle.kosten }, { strecke: SPIELERIN.rolle.strecke },
   ]) assert.ok(!Bewegung.safeParse({ ...BEWEGUNG, schritt: { ...r, ...falsch } }).success);
 });
@@ -34,14 +35,30 @@ test('Weg aus der Ruhe, Kraftspitzen und Haftgrenze auf der Ebene', () => {
   const h = r.dauer / 10000;
   nah(weg(-h), 0);
   nah(weg(r.dauer + h), r.strecke);
-  nah(weg(r.dauer / 2), r.strecke / 2);
+  assert.deepEqual([r.dauer,r.strecke,r.kosten,r.folgeAb,r.unverwundbarVon,r.unverwundbarBis,r.halteschwelle,r.bremsen],
+    [.75,1.1,12,.5,.06,.24,.15,6]);
+  nah(weg(10*r.dauer/23), .4927, .0001); // Schnitt der Aufnahmen
+  nah(weg(15*r.dauer/23), .9046, .0001);
   nah(weg(h) / h, 0, 1e-5);
   nah((r.strecke - weg(r.dauer - h)) / h, 0, 1e-5);
   const a = (t: number) => (weg(t + h) - 2 * weg(t) + weg(t - h)) / (h * h);
-  const spitze = 10 * r.strecke / (Math.sqrt(3) * r.dauer ** 2);
-  const t = r.dauer * (3 - Math.sqrt(3)) / 6;
-  nah(a(t), spitze, 1e-4);
-  nah(a(r.dauer - t), -spitze, 1e-4);
+  const tempo = (t: number) => schritttempo(r, t);
+  const intervall = r.dauer / (r.beckentempo.length - 1);
+  const massstab = r.strecke / (intervall * r.beckentempo.reduce((s,v) => s+v));
+  for (const [i,v] of r.beckentempo.entries()) nah(tempo(i*intervall), v*massstab);
+  const spitze = (.5719 - .1687) * massstab / intervall;
+  nah(a(1.5*intervall), spitze, 1e-4);
+  nah(a(14.5*intervall), (1.5819 - 1.9163) * massstab / intervall, 1e-4);
+  for (let i=1; i<10000; i++) {
+    assert.ok(Math.abs(a(i*h)) <= spitze + 1e-4);
+    assert.ok(weg(i*h) > weg((i-1)*h));
+  }
+  nah(spitze, 13.84, .005);
+  nah(tempo(10*intervall), 3.09, .005);
+  // CMU 102_24, Beckenweg in Metern auf 0,876 m Beinlänge, Bilder 66, 72 und 78.
+  const aufnahme = (.661571 - 2 * .538803 + .441726) / .05 ** 2;
+  nah(aufnahme, 10.28, .005);
+  assert.ok(spitze > aufnahme && aufnahme > BEWEGUNG.laufen.kimodo.muTrocken * SCHWERKRAFT);
   const mu = spitze / SCHWERKRAFT;
   if (mu > BEWEGUNG.laufen.kimodo.muTrocken) assert.match(r.warum, /Abweichung/);
   for (const wert of [spitze, mu]) assert.ok(r.real.includes(wert.toFixed(2).replace('.', ',')));
@@ -77,8 +94,36 @@ test('Dauer, Ausdauer und Schutzgrenzen einschließlich tatsächlichem Treffer',
   nah(s.x, r.strecke);
 });
 
-test('Vor, zurück, seitlich, diagonal und ohne Taste relativ zum unveränderten Blick', () => {
-  for (const [vor, seit, x, z] of [[1,0,-1,0], [-1,0,1,0], [0,1,0,-1], [0,-1,0,1], [0,0,1,0], [1,1,-Math.SQRT1_2,-Math.SQRT1_2]]) {
+test('Kurzer Druck vorwärts rollt beim Loslassen, auch am Rand des Sektors und mit gedrehtem Blick', () => {
+  const code = 'KeyK', druck = ausweichtaste(null, { art: 'druck', code }, 0, r.halteschwelle);
+  assert.equal(druck.aktion, undefined);
+  const kurz = ausweichtaste(druck.druck, { art: 'los', code }, 80, r.halteschwelle);
+  assert.equal(kurz.aktion, 'schritt');
+  for (const blick of [0,Math.PI/2,-Math.PI,4*Math.PI]) for (const grad of [-22.51,-22.5,0,22.5,22.51]) {
+    const s = figur(blick), davor = s.ausdauer.wert, winkel = blick + grad*Math.PI/180;
+    const rx = -Math.sin(winkel), rz = -Math.cos(winkel);
+    const vor = Math.abs(grad) <= 22.5;
+    assert.equal(schrittSektor(blick,rx,rz), vor ? 0 : Math.sign(grad));
+    puffere(s, kurz.aktion, rx, rz);
+    assert.equal(s.puffer?.art, vor ? 'rolle' : 'schritt');
+    assert.ok(verarbeitePuffer(s));
+    assert.equal(s.phase, vor ? 'rolle' : 'schritt');
+    nah(s.ausdauer.wert, davor - (vor ? s.werte.rolle.kosten : r.kosten));
+    const regel = vor ? s.werte.rolle : r;
+    schrittKaempfer(s, regel.dauer);
+    nah(s.x, rx * regel.strecke); nah(s.z, rz * regel.strecke); nah(s.blick, blick);
+  }
+  const s = figur();
+  s.ausdauer.wert = r.kosten;
+  assert.ok(!setzeSchrittAn(s, 0, -1), 'Zu wenig Ausdauer für die Rolle ergibt keinen Vorwärtsschritt');
+});
+
+test('Zurück, seitlich, diagonal und ohne Taste relativ zum unveränderten Blick', () => {
+  const d = Math.SQRT1_2;
+  for (const [vor, seit, x, z] of [
+    [-1,0,1,0], [0,1,0,-1], [0,-1,0,1], [0,0,1,0],
+    [1,1,-d,-d], [1,-1,-d,d], [-1,1,d,-d], [-1,-1,d,d],
+  ]) {
     const s = figur(Math.PI / 2);
     puffere(s, 'schritt', ...rollrichtung(s.blick, vor, seit));
     simuliere(welt(s), r.dauer + SCHRITT);
@@ -110,7 +155,7 @@ test('Das Ziel dreht nur den Blick, Wand und freier Weg bei 30, 60 und 120 Bilde
 
 test('Aufrecht bleibt der Körper fest', () => {
   const s = figur(), g = neuerKaempfer('g', { ...UEBUNGSGEGNER, koerperfest: true }, 0, -s.werte.radius);
-  setzeSchrittAn(s, 0, -1);
+  setzeSchrittAn(s, 1, 0);
   trenneKoerper(s, g, SCHRITT);
   assert.ok(s.z > 0);
 });
@@ -131,6 +176,8 @@ test('Gleiche Ausgangsphasen wie die Rolle und vier Folgeaktionen genau ab der G
     assert.ok(beginne(s));
     assert.equal(s.zeit, 0);
     nah(s.x, schrittweg(r, r.folgeAb));
+    nah(s.restschwung!.x, schritttempo(r, r.folgeAb));
+    nah(s.restschwung!.z, 0);
   }
   for (const art of ['leicht', 'schwer', 'rolle', 'schritt'] as const) {
     const s = figur();
@@ -141,7 +188,58 @@ test('Gleiche Ausgangsphasen wie die Rolle und vier Folgeaktionen genau ab der G
     schrittKaempfer(s, SCHRITT);
     assert.ok(verarbeitePuffer(s));
     assert.equal(s.puffer, null);
+    nah(s.restschwung!.x, schritttempo(r, r.folgeAb));
+    nah(s.restschwung!.z, 0);
   }
+});
+
+test('Folgeschlag behält Zeiten, Reichweite, Vorschritt und Treffer, Restschwung geht durch schiebe', () => {
+  const v = schritttempo(r,r.folgeAb), halt = v/r.bremsen;
+  nah(v,1.65114,1e-5);
+  for (const wand of [.01,Infinity]) {
+    const s = figur(), vergleich = figur();
+    setzeSchrittAn(s,1,0);
+    schrittKaempfer(s, r.folgeAb);
+    const ab = s.x;
+    for (const k of [s,vergleich]) {
+      puffere(k,'leicht');
+      assert.ok(verarbeitePuffer(k));
+    }
+    const ziel = () => neuerKaempfer('g', UEBUNGSGEGNER, 0, -s.schlag.reichweite, Math.PI);
+    const links = ziel(), rechts = ziel();
+    let getroffen = false;
+    for (let i=1; i<=60; i++) {
+      schrittKaempfer(s,SCHRITT,(x,z) => [Math.min(x,ab+wand),z]);
+      schrittKaempfer(vergleich,SCHRITT);
+      const t = Math.min(halt,i*SCHRITT);
+      nah(s.x, ab+Math.min(wand,v*t-.5*r.bremsen*t*t));
+      nah(s.z, vergleich.z);
+      assert.equal(s.schlag, vergleich.schlag);
+      assert.equal(s.phase, vergleich.phase);
+      nah(s.zeit, vergleich.zeit);
+      links.x = s.x;
+      const treffer = loeseTreffer(s,[links]);
+      assert.deepEqual(treffer, loeseTreffer(vergleich,[rechts]));
+      if (treffer.length) getroffen = true;
+    }
+    assert.ok(getroffen);
+    assert.equal(s.restschwung,undefined);
+  }
+});
+
+test('Wand nimmt den Schwung bereits im Schritt auf', () => {
+  const s = figur();
+  setzeSchrittAn(s,1,0);
+  for(let i=0;i<60;i++) schrittKaempfer(s,SCHRITT,(x,z) => [Math.min(.1,x),z]);
+  assert.ok(setzeBlockAn(s));
+  schrittKaempfer(s,SCHRITT);
+  nah(s.x,.1);
+  const diagonal = figur();
+  setzeSchrittAn(diagonal,1,1);
+  for (let i=0; i<60; i++) schrittKaempfer(diagonal,SCHRITT,(x,z) => [Math.min(.1,x),z]);
+  assert.ok(setzeBlockAn(diagonal));
+  nah(diagonal.restschwung!.x, 0);
+  nah(diagonal.restschwung!.z, schritttempo(r,r.folgeAb)*Math.SQRT1_2);
 });
 
 test('Druck im Schlag und in der Trefferreaktion wartet auf das Ende der Sperre', () => {
@@ -227,8 +325,22 @@ test('Übungsbot prüft den ganzen Bogen samt Kapsel, ohne den Kampf zu verände
   assert.ok(imBogen(g, s));
   const vorher = structuredClone([s, g]);
   assert.ok(schrittAusBogen(s, g, 0, 1));
+  assert.ok(!schrittAusBogen({ ...s, blick: Math.PI }, g, 0, 1));
   assert.ok(schrittAusBogen({ ...s, phase: 'reinigen' }, g, 0, 1, REINIGEN.loesen));
   assert.deepEqual([s, g], vorher);
   g.zeit = g.schlag.vorlauf - SCHRITT;
   assert.ok(!schrittAusBogen(s, g, 0, 1));
+});
+
+test('Verspätete Rolle des müden Bots bleibt nur bei Kimodo über das Zucken gespeichert', () => {
+  for (const werte of [SPIELERIN, KIMODO_SPIELERIN]) {
+    const s = neuerKaempfer('s', werte, 0, 0), w = welt(s);
+    s.phase = 'zucken';
+    puffere(s, 'rolle', 1, 0);
+    simuliere(w, PUFFER);
+    if (werte === SPIELERIN) assert.equal(s.puffer, null);
+    else assert.equal(s.puffer?.rest, PUFFER);
+    simuliere(w, SCHRITT);
+    assert.equal(s.phase, werte === SPIELERIN ? 'bereit' : 'rolle');
+  }
 });

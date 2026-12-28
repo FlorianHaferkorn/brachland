@@ -17,6 +17,12 @@
     "luft": 0.1
   },
   "kimodo": {
+    "ausweichschritt": {
+      "schaft": { "klinge": [-0.765,0.135], "axt": [-0.35,0.65], "speer": [-1.81,0.45] },
+      "rumpf": 0.235,
+      "ein": 0.1, "seitGrad": 38, "spiel": 0.12, "seite": [19, 22, 43], "schraeg": [19, 22, 43], "zurueck": [10, 30, 34],
+      "warum": "D1462. Schaftenden in m entlang lokal Y ab Ursprung der gepackten Waffen auf Stufe 0, Rumpfabstand aus D1329. Einstieg in s nach Vorgabe. Hüftachse bei Bild 24 von 102_24 um rund 38 Grad gegen die Bahn gedreht, für die Beinachsen in der Gruppe geführt. Spiel am Becken in m als Setzung für den Unterschied der Wege von Gruppe und Aufnahme. Bildmarken ab null bei 60 Hz für Ende des Abdrucks, ersten Aufsatz und zweiten Fußwechsel. CMU 102_24, 102_25 und 76_03 (Nachziehen), 76_11 rückwärts (Stützwechsel vor und nach dem großen Schritt). Zeit an den gemeinsamen Beckenweg angepasst."
+    },
     "scheide": {
       "leder": 0.0035, "spiel": 0.0015, "riemen": 0.013, "stich": 0.010,
       "warum": "D1338, Runde 17. Setzungen in m für die Lenker-Klinge aus tools/waffenentwurf.py, Stufe 3 nach tools/waffenspiel.py. Lederstärke nach Vorgabe, Spiel je Seite für den geraden Auszug, Breite der zwei Gürtelschlaufen und Schritt der Naht."

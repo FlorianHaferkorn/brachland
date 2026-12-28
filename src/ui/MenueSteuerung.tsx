@@ -35,11 +35,12 @@ export function steuerungshinweise(speicher: Pick<EinstellungsSpeicher, 'wert'>)
       : id === 'block' ? speicher.wert('blocken-modus') : undefined;
     const hinweis = modus === 'umschalten' ? 'Umschalten · Einmal auslösen zum Einschalten, erneut auslösen zum Ausschalten.'
       : modus === 'halten' ? 'Halten · Wirkt, solange Sie die Eingabe halten.'
-        : id === 'zielen' ? 'In der freien Welt geht die Kamera hinter die Figur zurück.' : undefined;
+        : id === 'zielen' ? 'In der freien Welt geht die Kamera hinter die Figur zurück.'
+          : KIMODO_EINGABE && id === 'rolle' ? 'Kurz antippen für einen Schritt, halten für eine Rolle. Gerade nach vorn rollen Sie schon beim Loslassen. Ohne Richtung weichen Sie rückwärts aus.' : undefined;
     const tasten = tastenVon(id);
     const belegt = KIMODO_EINGABE && id === 'rennen' ? tasten.filter(t => t !== 'Pad:B:halten') : tasten;
     return {
-      id, name: id === 'rennen' ? 'Sprint' : KIMODO_EINGABE && id === 'rolle' ? 'Kurz Schritt, halten Rolle' : name,
+      id, name: id === 'rennen' ? 'Sprint' : KIMODO_EINGABE && id === 'rolle' ? 'Ausweichschritt und Rolle' : name,
       tasten: [...new Set(belegt.map(tastenname))], hinweis,
     };
   });

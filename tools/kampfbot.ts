@@ -241,6 +241,9 @@ export function schrittAusBogen(s: Kaempfer, a: Kaempfer, rx: number, rz: number
   const probe = { ...s, folge: [...s.folge] };
   const gegner = { ...a, folge: [...a.folge], puffer: null };
   puffere(probe, 'schritt', rx, rz);
+  // Im Rudel können Ziel und Angreifer verschieden sein. Seitlich zum Angreifer
+  // kann dann im Vorwärtssektor des Blicks liegen und beim Loslassen eine Rolle auslösen.
+  if (probe.puffer?.art !== 'schritt') return false;
   let begonnen = false, geprueft = false;
   while (gegner.phase === 'vorlauf' || gegner.phase === 'aktiv') {
     if (!begonnen) begonnen = verarbeitePuffer(probe);

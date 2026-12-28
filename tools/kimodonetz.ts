@@ -424,7 +424,7 @@ export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>
     const ordnung = new Map<Tragnetz,Map<number,number>>();
     for (let f=0; f<(index?.count ?? anzahl); f+=3) {
       const ids = [f,f+1,f+2].map(j=>index ? index.getX(j) : j);
-      const ziel = art ? n.name==='Klinge_2' && ids[0]>=256 ? lasten.schale : lasten[art]
+      const ziel = art ? art!=='hand' && n.name==='Klinge_2' && ids[0]>=256 ? lasten.schale : lasten[art]
         : tasche(ids[0]) ? lasten.tasche : ids.some(istArm) ? arm : koerper;
       let liste = ordnung.get(ziel);
       if (!liste) ordnung.set(ziel, liste = new Map());
@@ -511,7 +511,7 @@ export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>
       netz.baum.refit();
       netz.baum.getBoundingBox(netz.geo.boundingBox!);
     }
-    const werte: Record<string,{arm:number; koerper:number; boden:number; wade?:number; spalt:number[]}> = {};
+    const werte: Record<string,{arm:number; koerper:number; boden:number; wade?:number; hand?:number; spalt:number[]}> = {};
     for (const [art,teil] of Object.entries(lasten)) {
       let tief = Infinity;
       for (const p of teil.ecken)
@@ -519,6 +519,10 @@ export function tragpruefung(figur: T.Object3D, teile: Record<string,T.Object3D>
       werte[art] = {arm:luft(arm,teil), koerper:luft(koerper,teil), boden:tief,
         spalt:art==='tasche' ? laschen.map(p=>spalt([p])) : (riemen[art]??[]).map(l=>spalt(l,teil))};
     }
+    // D1462. Gehaltene Waffe zusätzlich gegen die anderen Lasten.
+    // Die Finger am Griff zählen hier zum beabsichtigten Kontakt.
+    if(lasten.hand) for(const [art,teil] of Object.entries(lasten))
+      if(art!=='hand') werte[art].hand=luft(teil,lasten.hand);
     for (const art of ['scheide','klinge']) if (lasten[art]) werte[art].wade=luft(wade,lasten[art]);
     return werte;
   };

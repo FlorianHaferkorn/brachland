@@ -99,7 +99,8 @@ export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AU
     const aufnahmen = useGLTF(AUFNAHMEN_HELD).animations, kimodo = useGLTF(KIMODO_HELD) as unknown as Clipdatei;
     const start = useGLTF('/figuren/held/held-clips-antritt.glb',false,false,lader=>lader.setMeshoptDecoder(MeshoptDecoder)) as unknown as Clipdatei;
     const spruenge = useGLTF('/figuren/held/held-clips-sprung.glb').animations;
-    return useMemo(() => kimodoBank([...vorgabe, ...aufnahmen], kimodo, start, spruenge), [vorgabe, aufnahmen, kimodo, start, spruenge]);
+    const schritte = useGLTF('/figuren/held/held-clips-schritt.glb',false,false,lader=>lader.setMeshoptDecoder(MeshoptDecoder)).animations;
+    return useMemo(() => [...kimodoBank([...vorgabe, ...aufnahmen], kimodo, start, spruenge), ...schritte], [vorgabe, aufnahmen, kimodo, start, spruenge, schritte]);
   }
   : vorgabe => { const neu = useGLTF(AUFNAHMEN_HELD).animations; return useMemo(() => ohneWaffe([...vorgabe, ...neu]), [vorgabe, neu]); };
 

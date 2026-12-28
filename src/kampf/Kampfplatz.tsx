@@ -36,7 +36,7 @@ import { KIMODO } from '../spieler/aufnahmen.js';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
   SPIELERIN, KIMODO_SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
-  puffere, kannSchreiten, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
+  puffere, schrittSektor, kannSchreiten, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
   WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
@@ -316,8 +316,8 @@ export interface KampfFigur {
   /** Gesamtdauer von Schlag und Rolle in Sekunden — daran wird der Clip gestreckt. */
   schlagDauer: number;
   rolleDauer: number;
-  /** Tatsächlicher Weg nach Kollision je Sekunde für den vorhandenen Kampf-Gang. */
-  schrittTempo?: number;
+  /** Wahl beim Loslassen bleibt auch beim Nachführen des Blicks fest. */
+  ausweichschritt?: { sektor:number; blick:number };
   /** D953: Parade nach dem Angriff und der gewählten Linie, nicht mit `?videoclips=0`. */
   deckungsart?: Deckungsart;
   /** Bewegungsrichtung von Rolle oder Schritt, null für eine Rolle auf der Stelle. */
@@ -1376,7 +1376,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
     if (w.geraet && w.geraet.fuellung !== gasVorher) melde(`Gas ${w.geraet.fuellung} von ${w.geraet.geraet.betriebsstoff.jeFuellung}${w.geraet.fuellung ? '' : `, noch ${w.geraet.vorrat} Kartuschen`}`);
     if (freiInWelt && !s.schlag.geraet && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'block')) gezogen.current = true;
-    const schrittTempo = s.phase === 'schritt' && dt > 0 ? Math.hypot(s.x - p.x, s.z - p.z) / dt : 0;
+    const ausweichschritt = s.phase === 'schritt' ? {
+      sektor: schrittSektor(s.schrittBlick ?? s.blick, s.rolleX, s.rolleZ), blick: s.schrittBlick ?? s.blick,
+    } : undefined;
     p.x = s.x; p.z = s.z;
     gesperrt.current = !frei(s) || s.phase === 'gefallen';
     // D417: Was die Marke getan hat — lesen und leeren (die Liste gehört der Szene, `echtzeit.ts`).
@@ -1475,7 +1477,11 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
       spieleKampfton({ art: 'rolle' });
       spieleKampfton({ art: 'schritt' }, s.werte.rolle.dauer * KAMPFTON.schrittNachRolle);
     }
-    if (schrittBegonnen) spieleKampfton({ art: 'schritt' });
+    if (ausweichschritt) {
+      const w = FIGUR.kimodo.ausweichschritt, d = Math.abs(ausweichschritt.sektor);
+      const auf = (d === 1 ? w.schraeg : d === 2 ? w.seite : w.zurueck)[1] / 60;
+      if ((schrittBegonnen || schrittZeit + 1e-9 < auf) && s.zeit + 1e-9 >= auf) spieleKampfton({ art: 'schritt' });
+    }
     tz.phase = s.phase;
     // D957: Ausholen und Schwung bewaffneter Gegner sind zu hören; der Wolf hat seine eigene Stimme.
     if (KAMPFBILD) for (const [i, g] of w.gegner.entries()) {
@@ -1641,7 +1647,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         clip: sl.clip ?? 'Sword_Slash', hieb: sl.hieb ?? null, haltung: waffe.haltung, gesetzt: z.gesetzt,
         stossGesetzt, stossErlitten, trefferVon,
       };
-      if (s.phase === 'schritt') figur.current.schrittTempo = schrittTempo;
+      if (ausweichschritt) figur.current.ausweichschritt = ausweichschritt;
     }
 
     if (stand) {

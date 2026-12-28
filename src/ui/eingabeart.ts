@@ -44,7 +44,7 @@ function ausweichtaste(art: Eingabeart): string {
 
 /** `greift` falsch: Regenten nehmen die Marke im Kampf nicht an (D905), dann fehlt der Griff in der Zeile. */
 export function kampfhinweis(art: Eingabeart, greift = true): string {
-  const ausweichen = ausweichtaste(art) + (KIMODO_EINGABE ? ' kurz Schritt, halten Rolle' : ' Rolle');
+  const ausweichen = ausweichtaste(art) + (KIMODO_EINGABE ? ' kurz für Schritt, geradeaus oder halten für Rolle' : ' Rolle');
   if (art === 'tasten') return `J leicht · I schwer · Shift+J im Lauf · ${ausweichen} · U/RMT Block${greift ? ' · F Reinigen' : ''} · Pfeile/Maus Linie · L Ziel · V nah · C Ansicht · Q/E · 1/2/3 Waffe`;
   const t = padTaste;
   // Nahkamera und Abstand haben am Pad keine Taste und stehen darum nicht da.

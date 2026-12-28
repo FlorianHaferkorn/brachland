@@ -582,6 +582,100 @@ function entferneBestandsclips(){
   }
 }
 
+// D1462. Alle Bildnummern ab null. Bild 0 dient ausschließlich zur
+// Kalibrierung in abschnitt. Die Differenz zur BVH vor jeder IK bleibt
+// als Vergleich in Modellmetern im Clip, unabhängig von den Gelenkspuren.
+if(process.argv.includes('--ausweichen')){
+  entferneBestandsclips();
+  const paar=k=>k.replace(/_[lr]$/,s=>s==='_l'?'_r':'_l');
+  const punkte=['calf_l','calf_r','foot_l','foot_r','lowerarm_l','lowerarm_r','Head'];
+  function teil(id,von,bis,richtung,spiegel=false){
+    const t=abschnitt([id,von,bis],true,'.cache/referenz/cmu-ausweichen/'+id+'.bvh');
+    // abschnitt richtet den Weg auf -Z aus. Zurück in die gewählte
+    // Richtung drehen, dabei das Becken nur vertikal im Clip bewegen.
+    const dreh=um(richtung*grad);
+    const B=folge(t.n+1,i=>{
+      const r=t.bild(i);
+      for(const k of namen){
+        r.w[k].premultiply(dreh);
+        r.quelle[k].applyQuaternion(dreh);
+      }
+
+      // Hips und pelvis haben verschiedene Ursprünge. Vergleich am
+      // anatomischen Beckenmittelpunkt zwischen den Hüftgelenken.
+      const mitte=r.quelle.thigh_l.clone().lerp(r.quelle.thigh_r,.5);
+      for(const k of namen) r.quelle[k].sub(mitte);
+      const huefte=versatz('thigh_l').lerp(versatz('thigh_r'),.5).applyQuaternion(r.w.pelvis);
+      r.rumpf.copy(r.quelle.Head).add(huefte).sub(versatz('Head').applyQuaternion(r.w.neck_01));
+      r.p.set(0,r.p.y,0);
+      return r;
+    });
+    richteRumpf(B);
+    for(const r of B){
+      const ort=k=>k==='pelvis'?new V():ort(eltern(k)).add(versatz(k).applyQuaternion(r.w[eltern(k)]));
+      const mitte=ort('thigh_l').lerp(ort('thigh_r'),.5);
+      // Nur den Abstand der Gelenke auf das Modell übertragen. Den
+      // Kopfstrahl ab Beckenmitte mit der Kugel um den ersten Wirbel schneiden.
+      const basis=ort('spine_01').sub(mitte);
+      const ziel=r.quelle.Head.clone().normalize(),lot=basis.dot(ziel);
+      const jetzt=ort('Head').sub(mitte).sub(basis);
+      ziel.multiplyScalar(lot+Math.sqrt(jetzt.lengthSq()-basis.lengthSq()+lot*lot)).sub(basis);
+      const kipp=differenz(jetzt,ziel);
+      for(const k of ['spine_01','spine_02','spine_03','neck_01']) r.w[k].premultiply(kipp);
+      for(const s of seiten){
+        const o='upperarm_'+s, u='lowerarm_'+s;
+        const c='clavicle_'+s;
+        r.w[c].premultiply(differenz(ort(o).sub(ort(c)),r.quelle[o].clone().add(mitte).sub(ort(c))));
+        const korrektur=differenz(minus(ort(u),ort(o)),minus(r.quelle[u].clone().add(mitte),ort(o)));
+        r.w[o].premultiply(korrektur);
+      }
+    }
+    lokalisiere(B);
+    if(spiegel) for(const r of B){
+      const {q,quelle}=r;
+      r.q=Object.fromEntries(spuren.map(k=>{
+        const u=q[paar(k)];
+        return [k,new Q(u.x,-u.y,-u.z,u.w)];
+      }));
+      r.quelle=Object.fromEntries(namen.map(k=>[k,quelle[paar(k)].multiply(new V(-1,1,1))]));
+    }
+    return bild=>{
+      const i=Math.max(0,Math.min(t.n,(bild-von)/2)),j=Math.floor(i);
+      return mische(B[j],B[Math.ceil(i)],i-j);
+    };
+  }
+  function mische(u,v,f){
+    return {p:u.p.clone().lerp(v.p,f),
+      q:Object.fromEntries(spuren.map(k=>[k,u.q[k].clone().slerp(v.q[k],f)])),
+      quelle:Object.fromEntries(punkte.map(k=>[k,u.quelle[k].clone().lerp(v.quelle[k],f)]))};
+  }
+  const seite=teil('102_24',24,84,90-json('content/figurlaufzeit.json').kimodo.ausweichschritt.seitGrad);
+  const diagonal=teil('102_25',54,108,-45);
+  const fang=teil('76_03',674,728,-90);
+  const links=teil('76_03',674,728,-90,true);
+  const rueck=teil('76_11',76,230,180);
+  for(const [name,aufnahme] of [['Seite',seite],['Schraeg',diagonal],['Zurueck',rueck]]){
+    const B=folge(46,i=>{
+      // Ein großer Rückwärtsschritt. Rechts abheben, wieder aufsetzen,
+      // links nur bis unter die Hüfte nachziehen (kein zweiter Ausfall).
+      if(aufnahme===rueck) return rueck(i<=30?76+114*i/30:190+40*(i-30)/15);
+      // Beim Abfangen trägt in beiden Stücken derselbe Ballen.
+      // Linker Aufsatz 66 bzw. rechter 84, Fang ab Bild 674.
+      const seit=aufnahme===seite;
+      const an=aufnahme(i<=22 ? (seit?24+42*i/22:54+30*i/22)
+        : (seit?66+18*(i-22)/10:84+24*(i-22)/10));
+      const aus=(seit?links:fang)(674+54*(i-22)/23);
+      return mische(an,aus,sanft((i-20)/16));
+    });
+    const ziel='Kim_Schritt'+name;
+    gelenkeKim(B,ziel);
+    schreibe(ziel,B,60,true).setExtras({punkte,vergleich:B.map(r=>punkte.flatMap(k=>r.quelle[k].toArray().map(x=>Math.round(x*1000))))});
+  }
+  await d.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}),meshopt({encoder:MeshoptEncoder,level:'high'}));
+  await io.write('public/figuren/held/held-clips-schritt.glb',d);
+  process.exit(0);
+}
+
 // Die fünf ersten Bilder (einschließlich der T-Kalibrierung) entfallen
 // wie in sprungmess.py. Zeit 0 entspricht damit BVH-Bild 5, nullbasiert.
 // Nur jedes zweite Bild übernehmen, kein Schnitt zwischen Aufnahmen.

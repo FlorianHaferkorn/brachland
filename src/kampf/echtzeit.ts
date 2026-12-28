@@ -141,7 +141,7 @@ export interface KampfWerte {
   tempo?: number;
   rolle: Rolle;
   /** D1462: Nur die Spielerin mit Kimodo kann kurz ausweichen. Zeiten in s. */
-  schritt?: Rolle & { folgeAb: number; halteschwelle: number };
+  schritt?: typeof BEWEGUNG.schritt;
   lebenMax: number;
   haltungMax: number;
   /** Haltung je Sekunde zurück, sobald `haltungRuhe` s lang kein Treffer kam. */
@@ -249,11 +249,32 @@ export const KIMODO_SPIELERIN: KampfWerte = {
   rolle: { ...SPIELERIN.rolle, dauer: BEWEGUNG.ausweichen.kimodo, bremsen: BEWEGUNG.ausweichen.bremsen },
 };
 
-/** D1462: Weg in m bei stetigem Antritt und Abbremsen. Die Ableitung
- * 30u²(1−u)² verschwindet an beiden Enden, ebenso die zweite Ableitung. */
-export function schrittweg(s: Rolle, zeit: number): number {
-  const u = Math.min(1, Math.max(0, zeit / s.dauer));
-  return s.strecke * u ** 3 * (10 + u * (6 * u - 15));
+/** D1462 · Integrierte CMU-Stützen. Gleich breite Intervalle, darin
+ * lineares Tempo, zum und vom Stillstand ein halber Kosinus. Beide
+ * ergeben über ein ganzes Intervall die gleiche Trapezfläche. */
+function beckenbahn(s: typeof BEWEGUNG.schritt, zeit: number, tempo: boolean): number {
+  if (zeit <= 0) return 0;
+  if (zeit >= s.dauer) return tempo ? 0 : s.strecke;
+  const v = s.beckentempo, n = v.length - 1, h = s.dauer / n;
+  const i = Math.min(n - 1, Math.floor(zeit / h)), u = zeit / h - i;
+  const rand = i === 0 || i === n - 1;
+  let ganz = 0, bis = 0;
+  for (let j = 0; j < n; j++) {
+    if (j === i) bis = ganz;
+    ganz += (v[j] + v[j+1]) / 2;
+  }
+  const dv = v[i+1] - v[i], faktor = s.strecke / ganz;
+  if (tempo) return faktor / h * (v[i] + dv * (rand ? (1 - Math.cos(Math.PI*u)) / 2 : u));
+  const flaeche = rand ? (u - Math.sin(Math.PI*u) / Math.PI) / 2 : u*u / 2;
+  return faktor * (bis + v[i]*u + dv*flaeche);
+}
+
+export function schrittweg(s: typeof BEWEGUNG.schritt, zeit: number): number {
+  return beckenbahn(s, zeit, false);
+}
+
+export function schritttempo(s: typeof BEWEGUNG.schritt, zeit: number): number {
+  return beckenbahn(s, zeit, true);
 }
 
 /** Mittlere Geschwindigkeit über ein Teilstück bei konstanter Bremskraft.
@@ -557,6 +578,12 @@ export interface Kaempfer {
   erreicht: Set<string>;
   /** Richtung der laufenden Rolle oder des Ausweichschritts, Einheitsvektor oder (0, 0) für eine Rolle auf der Stelle. */
   rolleX: number; rolleZ: number;
+  /** D1462 · Gier der Eingabe, auch beim Nachführen des Blicks fest. */
+  schrittBlick?: number;
+  /** Bewegungsrichtung nach Kollision, Länge höchstens eins. */
+  schrittX?: number; schrittZ?: number;
+  /** Horizontales Tempo in m/s nach dem Abkürzen des Schritts. */
+  restschwung?: { x: number; z: number };
   /** Sekunden seit dem letzten Schlagbeginn — wer am längsten nicht dran war, bekommt das Angriffsrecht. */
   seitSchlag: number;
   /** Geführte Waffe (ADR-0008); Gegner führen keine. */
@@ -575,7 +602,7 @@ export interface Kaempfer {
   kombo: number;
   komboOffen: number;
   /** Gepufferte Eingabe (D171) mit Restzeit. */
-  puffer: { art: 'leicht' | 'schwer' | 'rolle' | 'schritt'; rest: number; rx: number; rz: number } | null;
+  puffer: { art: 'leicht' | 'schwer' | 'rolle' | 'schritt'; rest: number; rx: number; rz: number; blick?: number } | null;
   /** Rennt die Spielerin gerade? Dann wird aus dem leichten Schlag der Laufangriff. Setzt die Szene. */
   rennt?: boolean;
   /**
@@ -705,6 +732,7 @@ export function andereLinie(l: Linie | undefined, nicht?: Linie): Linie {
 }
 
 function beginneSchlag(k: Kaempfer, s: Schlag): void {
+  if (k.phase === 'schritt') uebernimmSchwung(k);
   if (s.kosten > 0) k.ausdauer = verbrauche(k.ausdauer, s.kosten);
   k.schlagLinie = s.geraet ? undefined : linieFuer(k, s);
   k.schlag = s;
@@ -717,7 +745,14 @@ function beginneSchlag(k: Kaempfer, s: Schlag): void {
  * kam. Das ist der Unterschied zwischen „reagiert nicht" und „flüssig".
  */
 export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle' | 'schritt', rx = 0, rz = 0): void {
-  if (art === 'schritt' && !k.werte.schritt) return;
+  if (art === 'schritt') {
+    if (!k.werte.schritt) return;
+    if (schrittSektor(k.blick, rx, rz) === 0) art = 'rolle';
+    else {
+      k.puffer = { art, rest: PUFFER, rx, rz, blick: k.blick };
+      return;
+    }
+  }
   k.puffer = { art, rest: PUFFER, rx, rz };
 }
 
@@ -736,8 +771,8 @@ export function verarbeitePuffer(k: Kaempfer): boolean {
   const p = k.puffer;
   if (!p || p.rest <= 0) { k.puffer = null; return false; }
   if (p.art === 'rolle' || p.art === 'schritt') {
-    const ansetzen = p.art === 'rolle' ? setzeRolleAn : setzeSchrittAn;
-    if (!ansetzen(k, p.rx, p.rz)) return false;
+    const begonnen = p.art === 'rolle' ? setzeRolleAn(k, p.rx, p.rz) : setzeSchrittAn(k, p.rx, p.rz, p.blick);
+    if (!begonnen) return false;
     k.puffer = null; k.kombo = 0; k.komboOffen = 0;
     return true;
   }
@@ -765,13 +800,35 @@ export function kannSchreiten(k: Kaempfer): boolean {
   return !!k.werte.schritt && darfAusweichen(k) && reicht(k.ausdauer, k.werte.schritt.kosten);
 }
 
+/** Acht Sektoren relativ zum Blick. 0 vorwärts einschließlich ±22,5°,
+ * links positiv, rechts negativ, 4 rückwärts auch ohne Richtung. */
+export function schrittSektor(blick: number, x: number, z: number): number {
+  if (Math.hypot(x, z) <= 1e-6) return 4;
+  const d = winkelDiff(blick, blickAuf(0, 0, x, z));
+  if (Math.abs(d) <= Math.PI / 8 + 1e-12) return 0;
+  const sektor = Math.round(d / (Math.PI / 4));
+  return sektor === -4 ? 4 : sektor;
+}
+
+/** Vor dem Phasenwechsel sichern, bevor eine neue Richtung die alte ersetzt. */
+function uebernimmSchwung(k: Kaempfer): void {
+  const v = schritttempo(k.werte.schritt!, k.zeit);
+  const x = (k.schrittX ?? k.rolleX) * v, z = (k.schrittZ ?? k.rolleZ) * v;
+  if (x || z) k.restschwung = { x, z };
+}
+
 /** Die Richtung bleibt im Raum fest, auch wenn sich der Blick zum Ziel weiterdreht. */
-export function setzeSchrittAn(k: Kaempfer, richtX: number, richtZ: number): boolean {
+export function setzeSchrittAn(k: Kaempfer, richtX: number, richtZ: number, blick = k.blick): boolean {
+  if (!k.werte.schritt) return false;
+  if (schrittSektor(blick, richtX, richtZ) === 0) return setzeRolleAn(k, richtX, richtZ);
   if (!kannSchreiten(k)) return false;
+  if (k.phase === 'schritt') uebernimmSchwung(k);
+  k.schrittBlick = blick;
+  k.schrittX = k.schrittZ = undefined;
   k.ausdauer = verbrauche(k.ausdauer, k.werte.schritt!.kosten);
   const l = Math.hypot(richtX, richtZ);
-  k.rolleX = l > 1e-6 ? richtX / l : Math.sin(k.blick);
-  k.rolleZ = l > 1e-6 ? richtZ / l : Math.cos(k.blick);
+  k.rolleX = l > 1e-6 ? richtX / l : Math.sin(blick);
+  k.rolleZ = l > 1e-6 ? richtZ / l : Math.cos(blick);
   k.phase = 'schritt'; k.zeit = 0;
   return true;
 }
@@ -784,6 +841,7 @@ export function kannRollen(k: Kaempfer): boolean {
 
 export function setzeRolleAn(k: Kaempfer, richtX: number, richtZ: number): boolean {
   if (!kannRollen(k)) return false;
+  if (k.phase === 'schritt') uebernimmSchwung(k);
   k.ausdauer = verbrauche(k.ausdauer, k.werte.rolle.kosten);
   const l = Math.hypot(richtX, richtZ);
   k.rolleX = l > 1e-6 ? richtX / l : 0;
@@ -800,6 +858,7 @@ export function kannBlocken(k: Kaempfer): boolean {
 }
 export function setzeBlockAn(k: Kaempfer): boolean {
   if (!kannBlocken(k)) return false;
+  if (k.phase === 'schritt') uebernimmSchwung(k);
   k.phase = 'block'; k.zeit = 0; k.puffer = null; k.kombo = 0; k.komboOffen = 0;
   return true;
 }
@@ -1105,11 +1164,30 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   if (k.seitTreffer >= w.haltungRuhe) k.haltung = Math.min(w.haltungMax, k.haltung + w.haltungErholung * dt);
   if (k.phase === 'gefallen') { k.zeit += dt; return; }
 
+  // D1462 · Die Folgeaktion behält ihre eigene Uhr und ihren Vorschritt.
+  // Restweg = mittleres Tempo × Zeit bis zum Halt, auch im letzten Teilbild.
+  if (k.restschwung) {
+    const { x, z } = k.restschwung, v = Math.hypot(x, z), a = w.schritt!.bremsen;
+    const t = Math.min(dt, v / a), rest = Math.max(0, 1 - a * t / v);
+    const f = t * (1 + rest) / 2;
+    let nx = k.x + x * f, nz = k.z + z * f;
+    if (schiebe) [nx, nz] = schiebe(nx, nz);
+    // Die Wand nimmt die Normalkomponente auf. Ein Hinausschieben
+    // aus einer Überlappung darf den Restschwung nicht vergrößern.
+    const dx = nx - k.x, dz = nz - k.z;
+    const faktor = rest / Math.max(f, Math.hypot(dx, dz) / v);
+    k.restschwung = rest > 1e-9 && dx * x + dz * z > 0
+      ? { x: dx * faktor, z: dz * faktor } : undefined;
+    k.x = nx; k.z = nz;
+  }
   if (k.phase === 'schritt') {
     const r = w.schritt!;
     const weg = schrittweg(r, k.zeit + dt) - schrittweg(r, k.zeit);
     let nx = k.x + k.rolleX * weg, nz = k.z + k.rolleZ * weg;
     if (schiebe) [nx, nz] = schiebe(nx, nz);
+    const dx = nx - k.x, dz = nz - k.z;
+    const faktor = dx * k.rolleX + dz * k.rolleZ > 0 ? 1 / Math.max(weg, Math.hypot(dx, dz)) : 0;
+    k.schrittX = dx * faktor; k.schrittZ = dz * faktor;
     k.x = nx; k.z = nz;
   } else if (k.phase === 'rolle' && (k.rolleX !== 0 || k.rolleZ !== 0)) {
     const t = Math.min(dt, Math.max(0, w.rolle.dauer - k.zeit));
