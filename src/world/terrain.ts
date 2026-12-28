@@ -3,6 +3,9 @@ import { baueKollision } from '../spieler/kollision.js';
 import { baueWasserfeld } from './wasserfeld.js';
 import { kalkfelder, eckriss, type Putzstelle } from './dorfkalk.js';
 import dorf from '../../content/dorfheute.json';
+import wild from '../../content/wildwuchs.json';
+import { meldeEfeuKarte } from './efeukarten.js';
+import { WILDWUCHS_AN } from './wildwuchs.js';
 import { aufgegebenerBlock, balkonfugen, bauzeit, dorfstufe, dorfmessAus, DORFHEUTE_AN, DORF_SCHATTEN, DORFEFEU_AN } from './dorfheute.js';
 import { blockgruen, dorfRanke, dorfGehoelz, giebelefeu } from './dorfwuchs.js';
 import { halbrinne, type Deckfeld } from './dorfdeckung.js';
@@ -1004,9 +1007,10 @@ export function baueGebaeude(
     const stellen:Putzstelle[]|undefined=kalk && teile ? [] : undefined;
     if (teile) aufnahme?.gruppen?.push({ x: mx0, z: mz0, radius: Math.hypot(breite,tiefe)/2, teile, deckung, block,
       ...(dorfrankenJetzt ? {ranklaub:true} : {}), ...(stellen ? {putz:stellen} : {}), ...(efeu ? {efeu} : {}) });
-    let wohnblock=false;
+    let wohnblock=false, pflegeabstand=0;
     if (heute) {
       const abstand = bewohnt.reduce((d,[x,z]) => Math.min(d, imPolygon([x,z],p) ? 0 : Math.hypot(x-mx0,z-mz0)), Infinity);
+      pflegeabstand=abstand;
       stufeJetzt = Math.min(2, dorfstufe(abstand, glutHash(mx0, 64.8, mz0), alterSaat, g.fassade?.stufe));
       wohnblock = !!modern && !nutzung && !einfirst && aufgegebenerBlock(g.art,Math.abs(umlauf)/2,ebenen,abstand);
       if (wohnblock) stufeJetzt=2;
@@ -1044,6 +1048,7 @@ export function baueGebaeude(
     const stark = kalk && stufeJetzt===2 && glutHash(mx0,93.71,mz0)<dorf.kalk.stark;
     if(kalk && hauptkoerper!==false) aufnahme?.kalk?.(stark);
     const bewohntHaus = stufeJetzt === 0;
+    const wildkarte = WILDWUCHS_AN && !bewohntHaus && pflegeabstand >= wild.pflegeM ? meldeEfeuKarte : undefined;
     const werkstatt = !!modern && bewohntHaus && g.art === 'garage' && breite >= dorf.werkstatt.breiteAbM && klein >= dorf.werkstatt.tiefeAbM;
     const geflickt = werkstatt || heute && bewohntHaus && glutHash(mx0, 16.8, mz0) < dorf.flicken;
     const grund = nahboden ?? terrain.hoeheAn;
@@ -1998,7 +2003,7 @@ export function baueGebaeude(
       if (teile && dorfrankenJetzt && !spalt && !einsturz && wandLaenge>=1.5 &&
           (giebelwuchs || rankenWand || bauSchaden===2 || k===verfallWand || k===efeuecke ||
             (milbingerWand && stufeJetzt>0 && wz<-.56))) {
-        const wand: Parameters<typeof dorfRanke>[1] = {start:[x1,z1],normal:[wx,wz],laenge:wandLaenge,boden:grund,
+        const wand: Parameters<typeof dorfRanke>[1] = {wildkarte,start:[x1,z1],normal:[wx,wz],laenge:wandLaenge,boden:grund,
           oeffnungen:wandLoch,traufe:oben-.15,feuchte:Math.min(1,(ortsprofil?.feuchte??0)+.46),
           saat:Math.floor(glutHash(x1,boden+.41,z1)*0x7fffffff)};
         if (giebelwuchs) {
@@ -2109,7 +2114,7 @@ export function baueGebaeude(
         const streifen = 2;
         for (let j=0;j<streifen;j++) {
           const u=j*wandLaenge/streifen;
-          dorfRanke(teile,{start:[x1-wz*u,z1+wx*u],normal:[wx,wz],laenge:wandLaenge/streifen,
+          dorfRanke(teile,{wildkarte,start:[x1-wz*u,z1+wx*u],normal:[wx,wz],laenge:wandLaenge/streifen,
             boden:grund,oeffnungen:wandLoch.map(o=>({...o,u0:o.u0-u,u1:o.u1-u})),traufe:oben,
             feuchte,saat:Math.floor(glutHash(x1+u,oben,z1)*0x7fffffff)});
         }
@@ -2125,7 +2130,7 @@ export function baueGebaeude(
           const wert = feuchte + (traufseitig ? .23 : 0) + .19*glutHash(x1,oben,z1);
           if (wert > rang && feuchte >= dorf.wuchs.feuchteMin) {
             rang = wert;
-            rankwand = { start: [x1,z1], normal: [wx,wz], laenge: wandLaenge, boden: grund,
+            rankwand = { wildkarte, start: [x1,z1], normal: [wx,wz], laenge: wandLaenge, boden: grund,
               oeffnungen: wandLoch, traufe: oben, saat: Math.floor(glutHash(x1,oben,z1)*0x7fffffff), feuchte };
           }
         }

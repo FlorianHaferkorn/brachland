@@ -14,6 +14,8 @@ import { ladeBild } from './bildspeicher.js';
 import { HAUSEFEU_AN } from './echt.js';
 
 export interface EfeuKarte {
+  /** D1724 · Bodenpunkt des Triebes im zusätzlichen Wildwuchs. */
+  wurzel?: readonly [number, number, number];
   /** Mitte auf der Wand, Weltmeter. */
   ort: readonly [number, number, number];
   /** Wandnormale nach aussen (waagerecht). */
@@ -36,7 +38,7 @@ export function meldeEfeuKarte(k: EfeuKarte): void { sammler?.(k); }
 const KANTE_MIN = 0.6, KANTE_MAX = 1.1;
 
 /** Zwei Schichten je Platz: hinten gross an der Wand, vorn kleiner auf dem Polster, verdreht. */
-export function kartenMatrizen(karten: readonly EfeuKarte[]): THREE.Matrix4[][] {
+export function kartenMatrizen(karten: readonly EfeuKarte[], belegt?: readonly number[]): THREE.Matrix4[][] {
   const kacheln: THREE.Matrix4[][] = [[], [], [], []];
   const q = new THREE.Quaternion(), dreh = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const z = new THREE.Vector3(0, 0, 1);
@@ -55,8 +57,11 @@ export function kartenMatrizen(karten: readonly EfeuKarte[]): THREE.Matrix4[][] 
       dreh.setFromAxisAngle(z, winkel);
       // Kein Spiegeln: eine gespiegelte Karte zeigt die Rückseite, Normalen und Licht kehren sich um (D358, Tarnmuster).
       p.set(k.ort[0] + n.x * tiefe, k.ort[1], k.ort[2] + n.z * tiefe);
-      s.set(kante * anteil, kante * anteil, 1);
-      kacheln[Math.floor(zufall() * 4) % 4].push(new THREE.Matrix4().compose(p, q.clone().multiply(dreh), s));
+      if (k.wurzel) s.setScalar(kante); else s.set(kante * anteil, kante * anteil, 1);
+      // Am Wildwuchs nur bereits belegte Atlasgruppen mitbenutzen. Ohne
+      // Efeubestand genügt eine Gruppe (ein Farb- und ein Schattenpass).
+      const kachel = k.wurzel ? belegt?.[Math.floor(zufall() * belegt.length)] ?? 0 : Math.floor(zufall() * 4) % 4;
+      kacheln[kachel].push(new THREE.Matrix4().compose(p, q.clone().multiply(dreh), s));
     }
   }
   return kacheln;
@@ -126,4 +131,60 @@ export function efeuKartenMaterial(): THREE.MeshStandardMaterial {
   };
   material.customProgramCacheKey = () => schluessel + '-hausefeu';
   return material;
+}
+
+/** In der Brache einen ganzen Fächer nach dem anderen übernehmen.
+ * Die Hauskachel hält nur die in ihr vorhandenen Wurzeln fest. Jede Wurzel
+ * teilt sich die Lage ihrer Karten, auch wenn am Horizont Häuser nachladen. */
+export function efeuvorrat(max:number) {
+  type Wurzel=NonNullable<EfeuKarte['wurzel']>;
+  const cache=new WeakMap<EfeuKarte[],{alt:THREE.Matrix4[][];neu:Map<Wurzel,EfeuKarte[]>}>();
+  const saetze=new WeakMap<EfeuKarte[],{art:string;lagen:THREE.Matrix4[][]}>();
+  return function* waehle(quelle:Map<string,EfeuKarte[]>,x:number,z:number) {
+    const atlas:THREE.Matrix4[][]=[[],[],[],[]];
+    const faecher:{karten:EfeuKarte[];q:number}[]=[];
+    let n=0;
+    for(const karten of quelle.values()) {
+      if(++n%32===0) yield;
+      let s=cache.get(karten);
+      if(!s) {
+        const neu=new Map<Wurzel,EfeuKarte[]>(), alt:THREE.Matrix4[][]=[[],[],[],[]];
+        for(let i=0;i<karten.length;i+=32) {
+          const bestand:EfeuKarte[]=[];
+          for(const k of karten.slice(i,i+32)) {
+            if(!k.wurzel) { bestand.push(k); continue; }
+            const liste=neu.get(k.wurzel);
+            if(liste) liste.push(k); else neu.set(k.wurzel,[k]);
+          }
+          if(bestand.length) kartenMatrizen(bestand).forEach((a,j)=>alt[j].push(...a));
+          yield;
+        }
+        cache.set(karten,s={alt,neu});
+      }
+      for(const [w,karten] of s.neu) faecher.push({karten,q:(w[0]-x)**2+(w[2]-z)**2});
+      for(let j=0;j<4;j++) for(const m of s.alt[j]) {
+        if(++n%128===0) yield;
+        atlas[j].push(m);
+      }
+    }
+    const belegt=[0,1,2,3].filter(i=>atlas[i].length), art=belegt.join();
+    let rest=max;
+    faecher.sort((a,b)=>a.q-b.q);
+    for(const {karten} of faecher) {
+      if(++n%32===0) yield;
+      if(karten.length>rest) continue;
+      rest-=karten.length;
+      let s=saetze.get(karten);
+      if(s?.art!==art) {
+        const lagen:THREE.Matrix4[][]=[[],[],[],[]];
+        for(let i=0;i<karten.length;i+=32) {
+          kartenMatrizen(karten.slice(i,i+32),belegt).forEach((a,j)=>lagen[j].push(...a));
+          yield;
+        }
+        saetze.set(karten,s={art,lagen});
+      }
+      s.lagen.forEach((a,j)=>atlas[j].push(...a));
+    }
+    return atlas;
+  };
 }

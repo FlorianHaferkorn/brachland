@@ -537,6 +537,17 @@ owns: *.ts, *.tsx
 | `world/dorfkalk.ts` | D1635 · Kalkschollen und Setzrisse an den geschlossenen Wandfeldern im Dorf. |
 | `world/dorfteil.ts` | Instanzachsen in Weltmetern und Aufnahme je Haus. |
 | `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
+| `world/baumregister.ts` | Modellhöhen, Brusthöhendurchmesser und Fernstufen der Bestandsbäume ohne Renderer. |
+| `world/wildfarbe.ts` | D1724 · Birkenborke, Altlaub und unregelmäßiger Streurand. |
+| `scenes/wildlader.ts` | Meshopt-Einrichtung des GLB-Laders und Blattmaß am Triebatlas. |
+| `scenes/wildpuffer.ts` | Gemeinsame Bildfrist, stabile Plätze und Teilbereiche von Instanzpuffern. |
+| `world/wildmodell.ts` | Modellwahl, gleichmäßiger Maßstab und Dreipunktauflage des Scanholzes. |
+| `world/wildsicht.ts` | Distanzringe und Kosten je Netz und Sonnenpass für Spiel und Kartenprobe. |
+| `world/brachensaum.ts` | D1724 · Fugen, Ränder und Dickicht im aufgegebenen Dorf. |
+| `world/wildwuchs.ts` | D1722–D1724 · Saat, Standort, Altersgruppen, Kronenlicht und Windwurf. |
+| `world/wildwechsel.ts` | Wegachsen, Türsäume, Reviere und Spielziele in Metern. |
+| `world/wildstand.ts` | Verbindet Regionsdaten und Altbestand mit der Aussaat. |
+| `scenes/Wildwuchs.tsx` | Instanzpuffer der acht Scans und Baumübergabe an die Prop-Gruppen. |
 | `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. D1701 ergänzt verzweigte Hafttriebe mit freien Spitzen an 506. |
 | `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |
 | `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen in sechs Puffern und aktualisiert geänderte Bereiche. |

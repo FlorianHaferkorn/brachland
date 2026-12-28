@@ -89,7 +89,8 @@ export default defineConfig({
         // vorher einmal an den Bauwerken vorbei; ein eigener Vorlader ist Stufe-3-Arbeit.
         // Nur die Gestalten nach Bedarf laden. Die gemeinsamen Bewegungen in held-clips.glb
         // brauchen auch die Bewohner vor dem ersten Regionswechsel ohne Netz.
-        globIgnores: ['**/stuben/**', // D1655: ausschließlich beim Öffnen des jeweiligen Ortsfensters
+        globIgnores: ['**/wildboden-*.js', '**/wildwuchs.glb', '**/wildwuchs-blatt.glb', // D1724: erst mit ?wildwuchs=1
+          '**/stuben/**', // D1655: ausschließlich beim Öffnen des jeweiligen Ortsfensters
           '**/material/dorf11/**', '**/props/muster/**', '**/bauten/*.glb', '**/bauten-ziel/*.glb', '**/figuren/held/[mw]-*.glb', '**/figuren/held/held-clips-video.glb', '**/creatures/k7-wolf-video.glb', // D953: nur ?videoclips=1
           '**/figuren/kampf/fein/{hirschfaenger,messer}-*.glb', // D1324: auf Vorrat, führt noch niemand
           '**/creatures/{spuerfuchs-marionette,k7-wolf-fein,myzelmolch-fein}.glb', // D840: nur ?tierfein=1
@@ -98,6 +99,10 @@ export default defineConfig({
           // `?hofgruen=1`, `vergleich/` den Felsvergleich, `wiese-*` einen abgeschalteten Weltstandard. Online geht alles weiter.
           '**/material/hof-*.webp', '**/vergleich/*', '**/material/wiese-*.webp', '**/material/dorf-*.webp'], // D1410: dorf-* nur mit ?wirtshof=1
         runtimeCaching: [{
+          urlPattern: ({ url }) => url.pathname === '/wildwuchs-blatt.glb' || /\/wildboden-[^/]+\.js$/.test(url.pathname),
+          handler: 'StaleWhileRevalidate',
+          options: { cacheName: 'brachland-wildwuchs' },
+        }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/material/dorf11/'),
           handler: 'StaleWhileRevalidate',
           options: { cacheName: 'brachland-dorf11', expiration: { maxEntries: 24 } },

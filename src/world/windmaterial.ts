@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
 import { LAUBHIMMEL_AN } from './echt.js';
+import { WILDBIRKE_GLSL } from './wildfarbe.js';
 
 export interface WindMaterialWerte {
   /** Geglättete Flächennormalen am Tierkörper. */
@@ -92,6 +93,8 @@ export interface WindMaterialWerte {
    * `rindeMeter` an, wie viele Meter eine Modelleinheit ist (quantisierte glTF-Positionen).
    */
   rinde?: boolean | 'ganz' | RindenArt;
+  /** D1724 · Schwarze Borke und grauweißer Kork an der Moorbirke. */
+  wildbirke?: boolean;
   rindeMeter?: number;
   /**
    * D367: Weiche Übergabe an die Impostor-Fernstufe. `x` = Entfernung (m), ab der die Instanz ganz Impostor ist,
@@ -177,7 +180,7 @@ varying vec3 vRindeNormal;
 varying vec3 vRindeWeltN;
 varying mat3 vRindeZuSicht;
 `;
-const RINDE_ART_FARBE_GLSL = /* glsl */ `
+const rindenFarbe = (wildbirke?: boolean) => /* glsl */ `
   #ifdef USE_COLOR_ALPHA
   bool istHolz = vColor.a < 0.5;
   float rindeRauheit = 0.0;
@@ -209,8 +212,8 @@ const RINDE_ART_FARBE_GLSL = /* glsl */ `
     if (vTriebUv.x < -.5) {
       // Moorbirke: offene Korkporen verlaufen quer zum Schaft. Der feuchte
       // Stammfuß trägt dunklere Schuppen. Die Mip-Normale kommt aus dem Scan.
-      float fuss = (1.-smoothstep(.16,1.1,rHoehe))*(1.-rindeScan.a);
-      holzFarbe = mix(holzFarbe, vec3(.54,.51,.44)*(.69+.40*rindeScan.a), .83-.52*fuss);
+      ${wildbirke ? WILDBIRKE_GLSL : `float fuss = (1.-smoothstep(.16,1.1,rHoehe))*(1.-rindeScan.a);
+      holzFarbe = mix(holzFarbe, vec3(.54,.51,.44)*(.69+.40*rindeScan.a), .83-.52*fuss);`}
       if (holzNah > 0.) {
         vec2 ort = abs(rN.x) > abs(rN.z) ? vRindePos.zy : vRindePos.xy;
         float lage=floor(ort.y/.041);
@@ -782,7 +785,7 @@ vRindeZuSicht = normalMatrix * rInst;
 vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + RINDE_ART_PARS_GLSL)
-        .replace('#include <color_fragment>', '#include <color_fragment>' + RINDE_ART_FARBE_GLSL)
+        .replace('#include <color_fragment>', '#include <color_fragment>' + rindenFarbe(w.wildbirke))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + RINDE_ART_RAUHEIT_GLSL)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + RINDE_ART_RELIEF_GLSL);
     } else if (w.rinde) {
@@ -859,7 +862,7 @@ vRindeWeltN = normalize(mat3(modelMatrix) * rInst * objectNormal);`);
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (w.triebkarte ? TRIEB_DECKUNG : LOECHER_GLSL) + (nahlaub ? nahlaubGlsl('laubmaske') : ''))
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + RAND_GLSL + DURCHLASS_GLSL);
   };
-  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.trittTakt ? '-tritte' : '') + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '');
+  material.customProgramCacheKey = () => hofSchluessel + 'brachland-wind-rand-v18' + (w.trittTakt ? '-tritte' : '') + (w.himmel ? '-himmel' : '') + (w.rinde ? '-rinde' + (w.rinde === true ? '' : '-' + w.rinde) : '') + (w.ueberblend ? '-ueberblend' : '') + (w.fuss ? '-fuss' : '') + (w.triebkarte ? '-trieb' : w.bueschel ? '-bueschel-' + w.bueschel.uuid : '') + (nahlaub ? '-nahlaub' : '') + (w.wildbirke ? '-wildbirke' : '');
   if ((w.loecher ?? 0) > 0 || w.triebkarte) mitKameralaub(material, 'laubmaske');
   if (w.rinde === true || w.rinde === 'ganz') ladeRinde();
 

@@ -1,6 +1,9 @@
 /** D1621 · Verwilderung am Haus. Alle Längen in m. Richtwerte außer Efeu sind Setzungen.
  * Die Hausgeometrie liefert nur Standorte mit Halt und Tageslicht. */
 import dorf from '../../content/dorfheute.json';
+import wild from '../../content/wildwuchs.json';
+import type { EfeuKarte } from './efeukarten.js';
+import { WILDWUCHS_AN } from './wildwuchs.js';
 import { dorfmessAus } from './dorfheute.js';
 import massstab from '../../content/massstab.json';
 import type { Blockhaut, Dorfteil, Giebelwuchs } from './dorfteil.js';
@@ -27,6 +30,7 @@ function trieb(teile: Dorfteil[], fuss: Ort, y: Vektor, breite: number, farbe: s
 }
 
 interface Rankwand {
+  wildkarte?: (k:EfeuKarte)=>void;
   start: readonly [number, number];
   normal: readonly [number, number];
   laenge: number;
@@ -263,11 +267,51 @@ export function giebelefeu(teile: Dorfteil[], wuchs: Giebelwuchs, v: Rankwand, s
   for(let i=ab;i<teile.length;i++) if(teile[i].form==='blatt') wuchs.nah.add(teile[i]);
 }
 
+/** Ein Hafttrieb kann seitlich am Sturz weiterlaufen, aber keine Öffnung
+ * überspringen. Ein Platz gilt als bewachsenes Wandstück von Schritt² m².
+ * Das ist die Fläche des Fächers, keine gemessene Deckung der Blattpixel. */
+function efeufaecher(v:Rankwand, wurzel:Ort, ansatz:number, zufall:()=>number) {
+  const [nx,nz]=v.normal, schritt=wild.brachensaum.rankabstandM;
+  const {faecherGrad,zieldeckung}=wild.saum3;
+  const hoehe=v.traufe-wurzel[1];
+  const ziel=Math.ceil(v.laenge*hoehe*spanne(zieldeckung,zufall())/(schritt*schritt));
+  const neigung=()=>Math.tan(spanne(faecherGrad,zufall())*Math.PI/180);
+  const links=neigung(), rechts=neigung();
+  const fuss=Math.min(v.laenge-.59,Math.max(.59,ansatz));
+  const sockel=new Map<number,number>();
+  let vorher=new Set([0]), zahl=0;
+  for(let h=schritt;h<hoehe && vorher.size && zahl<ziel;h+=schritt) {
+    const reihe=new Set<number>();
+    const reichweite=Math.min(v.laenge,h*Math.max(links,rechts))/schritt;
+    for(let i=0;i<=reichweite && zahl<ziel;i++) for(const j of i ? [-i,i] : [0]) {
+      if(zahl>=ziel || i*schritt>h*(j<0?links:rechts)) continue;
+      const nachbar=j-Math.sign(j);
+      if(!vorher.has(j) && !vorher.has(j-1) && !vorher.has(j+1) && !reihe.has(nachbar)) continue;
+      // Einzelne Enden bleiben zurück. Ein benachbarter Trieb kann die
+      // Lücke im nächsten Jahr schließen, auch oberhalb eines Sturzes.
+      if(h>hoehe*.6 && zufall()<.17) continue;
+      const u0=fuss+j*schritt, u=u0+(zufall()-.5)*.09, y=wurzel[1]+h+(zufall()-.5)*.09;
+      const groesse=1-.12*h/hoehe-.06*zufall(), r=.59*groesse;
+      if(u<r || u>v.laenge-r || y+r>v.traufe ||
+        v.oeffnungen.some(o=>u+r>o.u0 && u-r<o.u1 && y+r>o.y0 && y-r<o.y1)) continue;
+      const x=v.start[0]-u*nz,z=v.start[1]+u*nx;
+      if(!sockel.has(j)) sockel.set(j,v.boden(v.start[0]-u0*nz,v.start[1]+u0*nx));
+      if(y<sockel.get(j)!+.26) continue;
+      reihe.add(j);
+      v.wildkarte!({ort:[x,y,z],normal:v.normal,wurzel,vorstand:.04,groesse,
+        winkel:0,saat:v.saat+Math.imul(++zahl,73856093)});
+    }
+    vorher=reihe;
+  }
+}
+
 function rankstock(teile: Dorfteil[], v: Rankwand, nurHolz=false) {
   const zufall = mulberry(v.saat), [nx,nz] = v.normal;
+  const faecher=!!v.wildkarte && v.balkon===undefined && !nurHolz;
+  if(faecher && zufall()>=wild.saum3.efeuAnteil) return;
   const rand = v.balkon === undefined ? 0 : .21;
   const laenge = Math.min(2.4, v.laenge - 2*rand), links = zufall() < .5;
-  const ab = links ? rand : v.laenge - laenge - rand;
+  const ab = faecher ? (v.laenge-laenge)*(.16+.68*zufall()) : links ? rand : v.laenge - laenge - rand;
   const ort = (u: number, y: number, d = .017): Vektor =>
     [v.start[0] - (ab + u) * nz + d * nx, y, v.start[1] + (ab + u) * nx + d * nz];
   const bodenBei = (u: number) => {
@@ -297,6 +341,7 @@ function rankstock(teile: Dorfteil[], v: Rankwand, nurHolz=false) {
   }
   const stamm = haupt.sort((a,b) => b.at(-1)!.y - a.at(-1)!.y)[0];
   if (!stamm || stamm.length < 5) return;
+  if (faecher) efeufaecher(v,ort(stamm[0].u,stamm[0].y,0),ab+stamm[0].u,zufall);
   if (v.balkon !== undefined) {
     // Ein Polster verrotteten Laubs in der Fuge trägt den Stammfuß.
     teile.push({ form:'kugel', ort:ort(stamm[0].u, v.balkon + .04, .08), farbe:'#3e3222',
@@ -366,13 +411,16 @@ interface Keimplatz {
 }
 
 export function dorfGehoelz(teile: Dorfteil[], v: Keimplatz): void {
+  // Für enge Dachöffnungen und Balkonfugen fehlt ein passender Baum im Bestand.
+  if (WILDWUCHS_AN) return;
   if (v.feuchte < W.feuchteMin || v.frei < 0 || (v.balkon && v.frei < W.balkonHoehe[0] + .2)) return;
   const zufall = mulberry(v.saat);
   const k = zufall();
   const art = k < .33 && (v.balkon || v.frei < 2) ? 'holunder' : k < .65 ? 'birke' : 'esche';
   const rinde = art === 'birke' ? '#bcb59e' : art === 'esche' ? '#655543' : '#554638';
   const laub = art === 'birke' ? '#87983f' : art === 'esche' ? '#667e38' : '#556a30';
-  const h = v.balkon ? Math.min(v.frei-.2, spanne(W.balkonHoehe,zufall())) : spanne(W.dachHoehe,zufall());
+  const anteil=zufall();
+  const h = v.balkon ? Math.min(v.frei-.2, spanne(W.balkonHoehe,anteil)) : spanne(W.dachHoehe,anteil);
   const fuss = v.wurzel;
   if (v.balkon) {
     // Humus und Laub in der Fuge auf der Betonplatte. Nur Jungwuchs.

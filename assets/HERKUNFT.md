@@ -69,12 +69,30 @@ Kräutersud verwendet. Die Messingzeichnung am Feldbuch ist eine eigene Vektorgr
 
 | Datei unter `public/` | Rolle | Urheber | Lizenz | Quelle |
 |---|---|---|---|---|
+| `./wildwuchs.glb` | D1722–D1724 · Sträucher, Kräuter, Jungtanne und Totholz in je drei Stufen | Poly Haven | CC0 1.0 | [Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 04](https://polyhaven.com/a/shrub_04), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Fir Sapling](https://polyhaven.com/a/fir_sapling), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02) |
+| `./wildwuchs-blatt.glb` | D1722–D1724 · Runde 3, acht Scans mit Blattmaß für Sträucher und Brennnessel in je drei Stufen | Poly Haven | CC0 1.0 | [Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 04](https://polyhaven.com/a/shrub_04), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Fir Sapling](https://polyhaven.com/a/fir_sapling), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02) |
 | `props/totholz_bruchstamm.glb` | Liegender Bruchstamm in Originalgröße, 760 Dreiecke | Jenelle van Heerden und Rico Cilliers | CC0 1.0 | Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit `tools/phprops.ts`. |
 | `material/bruchstamm-farbe.webp` | Bruchstamm, Farbkarte | Jenelle van Heerden und Rico Cilliers | CC0 1.0 | Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit `tools/phprops.ts`. |
 | `material/bruchstamm-normal.webp` | Bruchstamm, Normalenkarte | Jenelle van Heerden und Rico Cilliers | CC0 1.0 | Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit `tools/phprops.ts`. |
 | `props/totholz_moderstamm.glb` | Liegender Moderstamm in Originalgröße, 758 Dreiecke | Rob Tuytel | CC0 1.0 | Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit `tools/phprops.ts`. |
 | `material/moderholz-farbe.webp` | Moderstamm, Farbkarte | Rob Tuytel | CC0 1.0 | Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit `tools/phprops.ts`. |
 | `material/moderholz-normal.webp` | Moderstamm, Normalenkarte | Rob Tuytel | CC0 1.0 | Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit `tools/phprops.ts`. |
+
+Für den Wildwuchs verarbeitet `node tools/wildscans.mjs` ausschließlich die von Flo
+bereitgestellten lokalen 2K-glTF-Dateien aus `.cache/vorlage/scans/` ([CC0](https://polyhaven.com/license)).
+Die beiden Strauchproben sind botanisch unspezifisch. Ihre Wuchshöhen von 1,90 und
+1,25 m sowie 1,10 m für die große Brennnessel sind Setzungen für die vom Auftrag
+vorgegebenen Wuchsklassen. Die Scanexemplare messen 0,372, 0,162 und 0,217 m.
+Ab Runde 3 trägt jedes dieser drei Exemplare die gescannten Blätter in eigener
+Größe. Jedes Blatt skaliert an seinem Stielende auf allen Achsen gleich und
+berührt den nächstgelegenen Punkt des Triebs. Die Setzungen in
+`content/wildwuchs.json` betreffen die Netzlänge einschließlich Stiel und
+transparentem Rand. Die übrigen Maße
+folgen den glTF-Metern. Die Nahstufe vereinfacht die Netze mit Meshoptimizer.
+Für die Tannennadeln sowie alle mittleren und fernen Stufen entstehen maßhaltige
+orthografische Projektionen der angepassten Netze. Alle Stufen nutzen eine Farbkarte
+mit Alpha. Die Dreipunktauflage des Holzes nähert den Schwerpunkt über das Mittel
+der Scanpunkte an.
 
 Die Fotos aus den Östlichen Chiemgauer Alpen zeigen niedrigen Kalkmagerrasen, Borstgrasrasen und horstige Pfeifengraswiesen. Sie dienen als Formvorlage für den unten aufgeführten selbst gezeichneten Wiesenatlas. Das Foto aus dem Nationalpark Berchtesgaden zeigt liegende Stammstücke zwischen Laubstreu und lebenden Bäumen. Es dient als Vorlage für Platzierung und Bodenanschluss. Die Streuzweige und Blätter sind eigene Geometrie. [FFH-Managementplan, Bildtafel S. 8](https://www.regierung.oberbayern.bayern.de/mam/dokumente/bereich5/sg51/natura2000/mpl-entwuerfe/8241-372-401__f_%C3%B6chgalpen_handout_rt.pdf#page=8) · [Nationalparkzeitung 17, S. 8](https://www.nationalpark-berchtesgaden.bayern.de/service/publikationen/nationalparkzeitung/doc/npz_17.pdf#page=8)
 

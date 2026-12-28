@@ -1,0 +1,92 @@
+/** D1724 · Materialanschluss und Kronendecke. Kein Bild- oder Laufzeitvergleich. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { NodeIO } from '@gltf-transform/core';
+import { Color, ImageLoader, ShaderLib, Texture, type Material, type WebGLRenderer } from 'three';
+import plan from '../content/wildwuchs.json';
+import { baueWindMaterial } from '../src/world/windmaterial.js';
+import { wildstreuMaterial } from '../src/world/wildfarbe.js';
+import { baueBrachensaum } from '../src/world/brachensaum.js';
+import { baumRaster, streuDeckung, streuMatrizen, streuMatrizenSchritte } from '../src/world/streukarten.js';
+import { baumdatei } from '../src/world/wildmodell.js';
+
+function shader(m:Material) {
+  const stand = {...ShaderLib.standard, uniforms:{}};
+  m.onBeforeCompile(stand as Parameters<Material['onBeforeCompile']>[0], {} as WebGLRenderer);
+  return stand;
+}
+
+test('Birkenkennung umfasst genau das Holz, auch im Mittelnetz', async () => {
+  for (const art of ['moorbirke','jungmoorbirke'] as const) for (const stufe of ['nah','mittel'] as const) {
+    const datei = baumdatei(art,stufe).datei;
+    const paket = await new NodeIO().read('public/props/'+datei+'.glb');
+    let holz = 0, laub = 0;
+    for (const g of paket.getRoot().listMeshes()[0].listPrimitives()) {
+      const farbe = g.getAttribute('COLOR_0')!, uv = g.getAttribute('TEXCOORD_0')!;
+      for (let i=0; i<farbe.getCount(); i++) {
+        const stamm = farbe.getElement(i,[])[3]<.5;
+        assert.equal(uv.getElement(i,[])[0]<-.5, stamm);
+        if (stamm) holz++; else laub++;
+      }
+    }
+    assert(holz && laub);
+  }
+});
+
+test('Nur Birken wechseln die Grundfarbe, Licht, Schatten, Relief und Blattdurchlass bleiben', () => {
+  const baum = (wildbirke:boolean) => baueWindMaterial({
+    amplitude:.55, randFarbe:new Color(), randStaerke:0, rinde:'buche', triebkarte:new Texture(),
+    durchlass:.45, loecher:.42, wildbirke,
+  });
+  const vorher = baum(false), nachher = baum(true);
+  const normal = shader(vorher.material), wild = shader(nachher.material);
+  assert.notEqual(vorher.material.customProgramCacheKey(), nachher.material.customProgramCacheKey());
+  assert.equal(wild.vertexShader,normal.vertexShader);
+  assert.equal(shader(nachher.tiefe!).fragmentShader,shader(vorher.tiefe!).fragmentShader);
+  assert.match(wild.fragmentShader,/float schwarz = 1.-smoothstep/);
+  assert.doesNotMatch(normal.fragmentShader,/float schwarz = 1.-smoothstep/);
+  const danach = (text:string) => text.slice(text.indexOf('if (holzNah > 0.)'));
+  assert.equal(danach(wild.fragmentShader),danach(normal.fragmentShader));
+  const {borke,grau,kork} = plan.farbe3;
+  for (let i=0; i<3; i++) assert(0<borke[i] && borke[i]<grau[i] && grau[i]<kork[i] && kork[i]<.5);
+});
+
+test('Streu behält den Atlas und löst seine Deckung vor dem Alpha-Test auf', t => {
+  t.mock.method(ImageLoader.prototype,'load',()=>({}));
+  const m = wildstreuMaterial();
+  assert(m.map && m.normalMap);
+  const {vertexShader,fragmentShader} = shader(m);
+  assert.match(vertexShader,/vStreuSaat = fract\(dot\(instanceMatrix/);
+  assert.match(fragmentShader,/diffuseColor.a \*= 1.-rand[^;]+;\s+#include <alphatest_fragment>/);
+  assert.match(fragmentShader,/diffuseColor.rgb = max\(diffuseColor.rgb,[^;]+;\s+#include <lights_physical_fragment>/);
+});
+
+test('Dichte Kronendecke, ortsfest unregelmäßiger Rand, Wiese außerhalb frei', () => {
+  const frei = () => false;
+  const brache = baueBrachensaum([],{wechsel:frei,hauptweg:frei,gesperrt:frei},{wasserTiefe:()=>0},()=>0);
+  const raster = baumRaster([{x:0,z:0,nadel:false,krone:5}]);
+  raster.brache = brache;
+  const ring = Array.from({length:64},(_,i) => {
+    const x=5*Math.sin(i), z=5*Math.cos(i);
+    assert.equal(streuDeckung(-1,x,z,brache),1);
+    assert.equal(streuDeckung(1,x,z,brache),0);
+    assert.equal(streuDeckung(0,x,z),.5);
+    return streuDeckung(0,x,z,brache);
+  });
+  assert(Math.max(...ring)-Math.min(...ring)>.3);
+  const karten = () => streuMatrizen(0,0,9,()=>0,()=>'wiese',raster);
+  const a = karten();
+  let proben = 0;
+  const lauf = streuMatrizenSchritte(0,0,9,()=>0,()=>{proben++; return 'wiese';},raster);
+  let schritt;
+  do {
+    proben = 0;
+    schritt = lauf.next();
+    assert(proben<=16);
+  } while (!schritt.done);
+  assert.deepEqual(schritt.value,a);
+  const r = a.flat().map(m=>Math.hypot(m.elements[12],m.elements[14]));
+  const kern = r.filter(d=>d<4).length/(16*Math.PI);
+  const rand = r.filter(d=>d>=4).length/((36-16)*Math.PI);
+  assert(kern>4 && kern>rand && rand>0 && Math.max(...r)<6);
+});

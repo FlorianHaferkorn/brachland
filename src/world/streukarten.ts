@@ -13,8 +13,11 @@
  * Ausserhalb der Kronen bleiben die Inseln aus D361; auf Wiese und Acker liegt dort nichts.
  */
 import * as THREE from 'three';
+import type { Brachensaum } from './brachensaum.js';
 import type { Biom } from './osm.js';
+import { restlicht } from './wildwuchs.js';
 import { LAUB_NUR_AM_BAUM } from './echt.js';
+import wild from '../../content/wildwuchs.json';
 
 /** Atlas-Kacheln: 0 Laub, 1 Nadel, 2 Kies/Moos, 3 Zweige. */
 const LAUB = 0, NADEL = 1, KIES = 2, ZWEIGE = 3;
@@ -72,10 +75,20 @@ export function streuBaeume(props: readonly { art: string; position: readonly nu
 }
 
 /** Bäume aus der eigenen 8-m-Zelle und ihren acht Nachbarzellen. */
-export type BaumRaster = Map<number, Map<number, StreuBaum[]>>;
+export type BaumRaster = Map<number, Map<number, StreuBaum[]>> & {
+  /** Nur die Wildwuchsprobe hat neben der Streu auch getretene Pfade. */
+  wechsel?: (x:number,z:number) => boolean;
+  brache?: Brachensaum;
+  saatBereit?: boolean;
+  dickicht?: (x:number,z:number) => boolean;
+};
 
-export function baumRaster(baeume: readonly StreuBaum[]): BaumRaster {
-  const raster: BaumRaster = new Map();
+export function kronenlicht(raster: BaumRaster,x:number,z:number) {
+  const nachbarn=raster.get(Math.floor(x/8))?.get(Math.floor(z/8));
+  return nachbarn ? restlicht(nachbarn,x,z) : 1;
+}
+
+export function baumRaster(baeume: readonly StreuBaum[], raster: BaumRaster = new Map()): BaumRaster {
   // Die Schleifenreihenfolge bewahrt bei gleichem Kronenrand die bisherige Baumwahl.
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
     for (const b of baeume) {
@@ -111,6 +124,16 @@ export function naechsteKrone(raster: BaumRaster, x: number, z: number, nurDecku
 export function kronenDeckung(rand: number): number {
   const t = Math.min(1, Math.max(0, (KRONE_UEBERGANG / 2 - rand) / KRONE_UEBERGANG));
   return t * t * (3 - 2 * t);
+}
+
+/** Wind und Bodentaschen verteilen das Falllaub im Übergang ungleichmäßig.
+ * Im Kronenkern bleibt die ganze Decke, am Außenrand läuft der Versatz aus.
+ * Inseln und Decke teilen dieselbe ortsfeste Grenze. */
+export function streuDeckung(rand: number, x: number, z: number, brache?: Brachensaum): number {
+  if (!brache || Math.abs(rand) >= KRONE_UEBERGANG / 2) return kronenDeckung(rand);
+  const u = 2 * rand / KRONE_UEBERGANG;
+  const versatz = .65 * haeufung(x, z, 1.9) + .35 * haeufung(x, z, .65);
+  return kronenDeckung(rand + (2 * versatz - 1) * (1 - u * u) * wild.farbe3.verwehungM);
 }
 
 type StreuKarte = { art: number; matrix: THREE.Matrix4 };
@@ -152,7 +175,7 @@ export function wegstreuStandort(
   };
 }
 
-/** Wanderndes Streufeld. Zwischen zwei Rückgaben werden höchstens 64 Zellen
+/** Wanderndes Streufeld. Zwischen zwei Rückgaben werden höchstens 64 Zellen (Wildwuchs 16)
  * besucht. Alte Anzeige und gemeinsamer Cache bleiben bis zum Abschluss gültig. */
 export function* streuMatrizenSchritte(
   mx: number, mz: number, radius: number,
@@ -161,6 +184,7 @@ export function* streuMatrizenSchritte(
   baeume?: BaumRaster, cache?: StreuCache, standort?: (x: number, z: number) => boolean,
 ): Generator<void, THREE.Matrix4[][]> {
   const kacheln: THREE.Matrix4[][] = [[], [], [], []];
+  const schritt = baeume?.brache ? 16 : 64;
   const z = new THREE.Vector3(0, 0, 1), n = new THREE.Vector3(), q = new THREE.Quaternion(), dreh = new THREE.Quaternion();
   const p = new THREE.Vector3(), s = new THREE.Vector3();
   const x0 = Math.floor(mx - radius), x1 = Math.ceil(mx + radius), z0 = Math.floor(mz - radius), z1 = Math.ceil(mz + radius);
@@ -171,8 +195,9 @@ export function* streuMatrizenSchritte(
     dreh.setFromAxisAngle(z, wurf() * Math.PI * 2);
     const kante = 0.9 + 0.2 * wurf();          // 0,9–1,1 m: die Grössen im Feld bleiben echt
     p.set(x, hoeheAn(x, zz) + 0.015, zz);
-    // Gestreckt statt rund: ±25 % je Achse, die Teile bleiben in der Toleranz der Referenz.
-    s.set(kante * (0.8 + 0.45 * wurf()), kante * (0.75 + 0.3 * wurf()), 1);
+    // D1724 übernimmt das Seitenverhältnis der Karte. Ohne Probe bleibt die alte Streuung je Achse.
+    if (baeume?.brache) s.setScalar(kante);
+    else s.set(kante * (0.8 + 0.45 * wurf()), kante * (0.75 + 0.3 * wurf()), 1);
     const matrix = new THREE.Matrix4().compose(p, q.multiply(dreh), s);
     kacheln[art].push(matrix);
     return { art, matrix };
@@ -184,7 +209,7 @@ export function* streuMatrizenSchritte(
   const inseln = cache && neuesStreufeld(x0, x1, z0, z1);
   for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
     const index = (ix - x0) * (z1 - z0 + 1) + iz - z0;
-    if (index && index % 64 === 0) yield;
+    if (index && index % schritt === 0) yield;
     const alt = alteStreuzelle(alteInseln, ix, iz);
     if (inseln && alt !== undefined) {
       inseln.zellen[index] = alt;
@@ -200,7 +225,7 @@ export function* streuMatrizenSchritte(
     if (!regel || (regel.nurUnterBaum && baeume)) continue;
     const krone = baeume ? naechsteKrone(baeume, x, zz, true) : null;
     // Was die Decke trägt, tragen die Inseln nicht noch einmal: nur der Rest neben der Deckung.
-    const frei = 1 - (krone ? kronenDeckung(krone.rand) : 0);
+    const frei = 1 - (krone ? streuDeckung(krone.rand, x, zz, baeume?.brache) : 0);
     const insel = 0.65 * haeufung(x, zz, 9) + 0.35 * haeufung(x, zz, 3);
     const inselAnteil = Math.min(1, Math.max(0, (insel - 0.32) * 2.6));
     if (wurf() > Math.min(0.95, regel.p * (baeume ? 0.6 : 1)) * inselAnteil * frei) continue;
@@ -225,7 +250,7 @@ export function* streuMatrizenSchritte(
     kronen = cache && neuesStreufeld(g0x, g1x, g0z, g1z);
     for (let gx = g0x; gx <= g1x; gx++) for (let gz = g0z; gz <= g1z; gz++) {
       const index = (gx - g0x) * (g1z - g0z + 1) + gz - g0z;
-      if (index && index % 64 === 0) yield;
+      if (index && index % schritt === 0) yield;
       const alt = alteStreuzelle(alteKronen, gx, gz);
       if (kronen && alt !== undefined) {
         kronen.zellen[index] = alt;
@@ -239,7 +264,7 @@ export function* streuMatrizenSchritte(
       if (!imKreis(x, zz)) continue;
       if (kronen) kronen.zellen[index] = null;
       const krone = naechsteKrone(baeume, x, zz, true);
-      if (!krone || wurf() >= kronenDeckung(krone.rand)) continue;
+      if (!krone || wurf() >= streuDeckung(krone.rand, x, zz, baeume.brache)) continue;
       if (!STREU[biomAn(x, zz)]) continue;
       if (standort && !standort(x, zz)) continue;
       const karte = lege(x, zz, wurf() < 0.08 ? ZWEIGE : krone.nadel ? NADEL : LAUB, wurf);

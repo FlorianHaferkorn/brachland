@@ -1,0 +1,58 @@
+{
+  "quelle": "D1722–1724, Flo 28.12.2026 und ADR-0017. Rund 50 Jahre Sukzession, Pflegeabstände, Höhen, Schneisen und Lichtungsanteil laut Auftrag. Scanmaße [Höhe bzw. Länge, Radius bzw. Halbbreite] und Auflage [x,z] in m aus der lokalen Umrechnung der Poly-Haven-Vorlagen. Vorgabe für Exemplare 0,8–1,25. Alle übrigen Zahlen sind Setzungen. Längen in m, Stamm- und Horstzahlen je ha vor Standortausfällen, Alter als relativer Anteil der Wuchsspanne. Kampf 18 m nach REGENT_AB, Ort 9 m einschließlich Rand.",
+  "brachensaum": {"randM":0.65,"wandM":3,"laub":0.82,"moos":0.58,"keimling":0.38,"rankabstandM":0.42},
+  "saum3": {"hofM":9,"wegrandM":3,"unterwuchs":0.79,"fugenproben":7,"halmM":0.21,
+    "quelle":"Setzungen für aufgegebene Höfe, Längen in m und Winkel zur Senkrechten. Jungbuche nach tools/bodenkarten.py, Saat 10046, sieben Stufen. Ziel 4–9 cm Blatt nach Flo. Efeuanteil auf geeigneten Wänden, Flächenziel vor Aussparungen.",
+    "brombeereM":3.4,"buchenMass":1.2,
+    "efeuAnteil":0.72,"faecherGrad":[39,61],"zieldeckung":[0.41,0.63]},
+  "dickicht": {"wandSchrittM":1.55,"wandAnteil":0.63,"versatzM":[0.32,1.05],"begleiter":4,"astAnteil":0.13,
+    "nesselM":[0.88,1.37],"wurfLaub":0.3,"streurandM":0.55,"tannenAnteil":0.32},
+  "blatt3": {
+    "quelle":"Flo 28.12.2026, 4–9 cm Blattlänge für Jungbuche und Jungbirke. Referenz in laub-bueschel.webp ab Pixel (1313,1597), längste Verbindung (2,21) Pixel. Ziel 6,8 cm als Setzung innerhalb der Spanne. Sträucher botanisch unspezifisch, gleiche Spanne als Setzung. Brennnessel mit Stiel 5–13,5 cm als Setzung. In m einschließlich Instanzstreuung.",
+    "referenzPx":[2,21], "zielM":0.068,
+    "jungM":[0.04,0.09], "strauchM":[0.04,0.09], "nesselM":[0.05,0.135]
+  },
+  "scan": {
+    "strauch1":[1.9,0.455581], "strauch4":[1.25,0.519839], "nessel":[1.1,0.119296],
+    "keimling":[0.072458,0.190279], "farn":[0.427695,0.613555], "tanne":[1.300738,0.473682],
+    "aeste":[1.299308,0.182336], "stamm":[4.028019,0.544289]
+  },
+  "auflage": {
+    "stamm":[[0.233809,0.433602],[0.900998,-0.001369],[3.998738,-0.036034]],
+    "aeste":[[0.002351,-0.120681],[0.030257,0.107776],[1.282841,0.070813]]
+  },
+  "farbe3": {
+    "quelle": "Setzungen nach dem Zielbild, RGB als lineare Reflexionsanteile. Altlaub nach D742, Laubpalette aus tools/streukarten.py. Für die Birke dient wie im Bestand die Laubbaumkarte aus D364 als Ersatz. Die Borkenhöhe ist ein Übergang über Grund.",
+    "kork": [0.35,0.33,0.29], "grau": [0.13,0.125,0.115], "borke": [0.038,0.032,0.025],
+    "borkeM": [0.32,1.43], "altlaub": [0.04,0.026,0.014], "streuTiefe": 0.84,
+    "streuRandM": 0.44, "saumBreiteM": 0.27, "verwehungM": 0.48
+  },
+  "saat": 1722,
+  "saumM": 100, "pflegeM": 150, "waldM": 400, "jungM": [4,12], "hochM": [12,20],
+  "obstM": [4,8], "obstJeHa": 3, "rieseM": [23,29], "dachM": [12,16],
+  "rasterM": 10, "bestandM": 68, "gruppeM": 32, "lichtung": 0.20,
+  "lichtgrenze": 0.10, "durchlass": 0.075, "kronenrandM": 1.5,
+  "laubRadius": 0.23, "nadelRadius": 0.15, "stammRadius": 0.012, "stammabstandM": 2.45,
+  "kronenbreite": {"birke":0.87,"weide":1.08,"esche":1,"ahorn":1.07,"erle":0.96,"obst":1.24,"walnuss":1.12,"fichte":1},
+  "hangGrad": 32, "hochlageM": 675, "senkeM": 0.65, "uferM": 8, "wasserM": 0.02,
+  "lichtfenster": {"anteil":0.5,"tiefeM":5,"abHoeheM":1.5},
+  "bewuchs": {"waldrand":0.48,"forst":0.065,"flur":0.18,"aue":0.32,"kraut":0.075,"jung":0.18,"saum":0.32,
+    "heckenlaenge":5,"heckenschrittM":1,"heckenradius":0.24,"strauchradius":0.48,"verbiss":0.32,"wechselDichte":0.12,"wechselHoehe":0.22},
+  "freiraum": {"hauptwegM":2.5,"wechselM":1,"wandM":1.2,"kampfM":18,"ortM":9,"fundM":3},
+  "sichtM": {"baumNah":28,"baumMittel":68,"baumFern":170,"strauchNah":22,"strauchFern":58,"kraut":30,"holz":65},
+  "ereignisse": {"rasterM":120,"wurfbreiteM":13,"wurflaengeM":74,"wurf":0.18,"riese":0.23,"gruppe":0.34,"holzM":[3,6],"radiusM":[0.12,0.24],"auflageM":0.09},
+  "gesellschaften": {
+    "schotter": {"baeume":["birke","birke","weide"],"boden":["rose","holunder","gras"],"alter":[0.15,0.78],"staemme":560,"horste":920},
+    "hang": {"baeume":["esche","ahorn"],"boden":["farn","farn","holunder"],"alter":[0.47,1],"staemme":485,"horste":570},
+    "aue": {"baeume":["erle","erle","weide"],"boden":["schilf","pestwurz","pestwurz"],"alter":[0.28,0.86],"staemme":545,"horste":1350},
+    "garten": {"baeume":["obst","walnuss","ahorn"],"boden":["thuja","hainbuche","flieder","rose"],"alter":[0.19,0.88],"staemme":435,"horste":1120},
+    "schutt": {"baeume":["birke","ahorn"],"boden":["brombeere","brombeere","holunder","waldrebe"],"alter":[0,0.58],"staemme":325,"horste":1730},
+    "anflug": {"baeume":["fichte","fichte","fichte","birke"],"boden":["farn","brombeere"],"alter":[0.32,0.97],"staemme":630,"horste":430},
+    "lichtung": {"baeume":[],"boden":["gras","gras","goldrute"],"alter":[0,0.34],"staemme":0,"horste":790}
+  },
+  "unterwuchsM": {
+    "thuja":[2.8,5.6],"hainbuche":[2.1,4.2],"flieder":[1.6,3.8],"rose":[0.9,1.8],
+    "brombeere":[1,1.56],"holunder":[1.52,2.37],"waldrebe":[1.8,3.7],"farn":[0.38,1.0],
+    "schilf":[1.25,2.4],"pestwurz":[0.38,0.95],"goldrute":[0.65,1.45],"gras":[0.52,1.15]
+  }
+}

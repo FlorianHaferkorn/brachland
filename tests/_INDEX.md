@@ -459,6 +459,14 @@ owns: *.test.ts
 | `dorfboden.test.ts` | D1635 · Hofmaske und Bodenkarten im Geländematerial, Schalter und Bildabrufe. |
 | `dorfscans.test.ts` | D1635 · Dateigröße, Kanäle der Putzhöhen, Deckung je Bildstufe, Wurzelanschluss und ausbleibende Abrufe ohne Schalter. |
 | `dorfwiese.test.ts` | D1635 · Halmdichte, Wuchshöhe, Fußkanten und Lücken am Hof, projizierte Blattdeckung bei 2, 5 und 10 m, Blattlicht, Torweg, Sichtauswahl, Geometrieaufwand und Nesselherden am Wohnblock. |
+| `wildkamera.test.ts` | Kamerafahrt an Jungstämmen, Hang und Laubschnitt vor der Linse. |
+| `brachensaum.test.ts` | Fugen, Wegefreiheit, Kartenmaßstab, Efeuwurzeln und Auflage nach dem Laden. |
+| `wildfarbe.test.ts` | D1724 · Holzmaske, Lichtweg, Randverlauf und Kronendecke. |
+| `wildpuffer.test.ts` | D1724 · Bildfrist mit Prüfuhr, Teilübertragungen, Fernbestand und Wurzelfächer. |
+| `wildmodell.test.ts` | GLB im Spiel-Lader mit Meshopt und WebP, Blattmaß, UV-Verhältnis, Holzauflage und Stufenbudget. |
+| `wildprobe.ts` | D1724 · Kartenaufbau für die Prüfung in jeder Region. |
+| `wildwechsel.test.ts` | Schneisen, Türseiten, Rasterweg zu Aufträgen, Vorkommen und Rastplätzen. |
+| `wildwuchs.test.ts` | D1722–D1724 · Stammplan, Wuchshöhen, Flächen, Bodenauflage, Licht und Dreiecksschätzung. |
 | `dorfwuchs.test.ts` | Triebe und Blätter mit Halt, Öffnungen und Wuchshöhe. |
 | `dorfzubehoer.test.ts` | Auflage, Neigung und Freihaltung an Dach und Boden. |
 | `hauskacheln.test.ts` | D1500 · Haus- und Gartenkacheln beider Regionen im gemeinsamen Zeichenpuffer, Attribute und Wandfläche je Haus mit und ohne Hauszugang, Modellhof gesondert. |

@@ -15,6 +15,9 @@ shelf-life-days: 90
 
 ## Register
 
+- `wildwuchs.glb` – Stand aus Runde 2, Vergleichsdatei ohne Vorladen.
+- `wildwuchs-blatt.glb` – D1722–D1724, acht [Poly-Haven-Scans](../assets/HERKUNFT.md#waldholz-streu-und-wiesenstandorte-d544) mit drei Entfernungsstufen und einem gemeinsamen WebP-Atlas für `?wildwuchs=1`. Bau mit `node tools/wildscans.mjs`.
+
 Halle 1684 und die Scans in `material/dorf11/` bleiben vom Vorladen ausgenommen. Mit `?dorfheute=1` nutzt die Werkstatt `props/muster/werkstatt.glb`, die bisherigen Karten für Ausstattung und Dach sowie die folgenden Scans für Putz und Wiese. [Quellen und Lizenzen](../assets/HERKUNFT.md#scans-für-werkstatthof-und-wohnblock-d1635-27122026).
 
 | Pfad | Inhalt |

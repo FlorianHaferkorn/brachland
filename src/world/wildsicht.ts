@@ -1,0 +1,130 @@
+/** D1724. Die Kartenprobe und der Renderer verwenden dieselbe Auswahl.
+ * Keine Sichtkegelannahme: Der ganze Ring einschließlich Sonnenpass zählt. */
+import daten from '../../content/wildwuchs.json';
+import { baumdatei, istScan, type Modell, type Scan } from './wildmodell.js';
+import { fertigstellen, type Wildpflanze } from './wildwuchs.js';
+
+export const stufen=['nah','mittel','fern'] as const;
+export type Stufe=typeof stufen[number];
+export interface Wildgruppe {
+  form:Modell; stufe:Stufe; schatten:boolean; pflanzen:Wildpflanze[];
+}
+
+// Indexzahlen des GLB, durch wildmodell.test.ts gegen die Datei geprüft.
+const nah:Record<Scan,number>={
+  strauch1:1300, strauch4:1137, nessel:799, farn:640, keimling:300, tanne:403, aeste:429, stamm:1476,
+};
+export const dreieckeJeNetz=(form:Modell, stufe:Stufe)=>istScan(form)
+  ? stufe==='nah'?nah[form]:stufe==='mittel'?12:6
+  : baumdatei(form,stufe).dreiecke;
+
+// 16.000 für Efeu, Moos, Keimlinge und Streu am Saum, zusätzlich der volle
+// Kronenring D366 (45 m Radius, 0,45 m Raster, 2 Dreiecke pro Karte).
+const reserve={dreiecke:86000,aufrufe:5};
+const grenzen={dreiecke:614000,aufrufe:35};
+export const wildwuchsBudget={dreiecke:grenzen.dreiecke+reserve.dreiecke,aufrufe:grenzen.aufrufe+reserve.aufrufe};
+// Selbst bei vollständigem Tausch 5.500 × (16+3) Float32, dazu
+// höchstens 512 Karten × 16 Float32. 450.768 Byte vor dem Grundspiel.
+export const WILDPLAETZE=5500, KARTEN_JE_BILD=512;
+const sicht=daten.sichtM, schritt=2, feld=32;
+function reichweite(form:Modell) {
+  if(!istScan(form)) return sicht.baumFern;
+  if(form==='stamm'||form==='aeste') return sicht.holz;
+  return form==='strauch1'||form==='strauch4'||form==='tanne'?sicht.strauchFern:sicht.kraut;
+}
+
+export function wildindex() {
+  const wald=new Map<number,Wildpflanze[]>(), boden=new Map<number,Wildpflanze[]>();
+  const bereiche=[[wald,sicht.baumFern],[boden,Math.max(sicht.strauchFern,sicht.holz,sicht.kraut)]] as const;
+  const ringe=Array.from({length:Math.ceil(Math.max(...bereiche.map(b=>b[1]))/schritt)},():Wildpflanze[]=>[]);
+  function ergaenze(p:Wildpflanze) {
+    const flaeche=istScan(p.form)?boden:wald;
+    const k=Math.floor(p.x/feld)*65536+Math.floor(p.z/feld);
+    const liste=flaeche.get(k);
+    if(liste) liste.push(p); else flaeche.set(k,[p]);
+  }
+
+  function* waehle(x:number,z:number) {
+    let anzahl=0;
+    const rest=new Map<Modell,number>();
+    let mindestkosten=0, zahl=0;
+    for(const ring of ringe) ring.length=0;
+    for(const [felder,r] of bereiche) for(let i=Math.floor((x-r)/feld);i<=Math.floor((x+r)/feld);i++) {
+      for(let j=Math.floor((z-r)/feld);j<=Math.floor((z+r)/feld);j++) {
+        const liste=felder.get(i*65536+j);
+        if(!liste) continue;
+        for(const p of liste) {
+          if(++anzahl%32===0) yield;
+          const d2=(p.x-x)**2+(p.z-z)**2;
+          if(d2>=reichweite(p.form)**2) continue;
+          ringe[Math.floor(Math.sqrt(d2)/schritt)].push(p);
+          zahl++;
+          rest.set(p.form,(rest.get(p.form)??0)+1);
+          mindestkosten+=dreieckeJeNetz(p.form,'fern');
+        }
+      }
+    }
+    // Nur bei Überfüllung zuerst das entfernteste niedrige Kraut
+    // ausdünnen. Die Altbäume gehören nie zu diesem Kontingent.
+    let ausgelassen=Math.max(0,zahl-WILDPLAETZE);
+    for(const kraut of [true,false]) for(let i=ringe.length-1;i>=0 && zahl>WILDPLAETZE;i--) {
+      const ring=ringe[i];
+      let n=0;
+      for(const p of ring) {
+        if(++anzahl%32===0) yield;
+        if(zahl<=WILDPLAETZE || istScan(p.form)!==kraut) { ring[n++]=p; continue; }
+        zahl--;
+        const uebrig=rest.get(p.form)!-1;
+        if(uebrig) rest.set(p.form,uebrig); else rest.delete(p.form);
+        mindestkosten-=dreieckeJeNetz(p.form,'fern');
+      }
+      ring.length=n;
+    }
+    // Zuerst jedem Exemplar einen Fernplatz sichern, dann von innen nach
+    // außen aufwerten. Nur bereits benutzte Stufen kosten einen Aufruf.
+    const gruppen=new Map<string,Wildgruppe>();
+    let aufrufe=0, dreiecke=0, offen=rest.size;
+    for(let i=0;i<ringe.length;i++) for(const p of ringe[i]) {
+      if(++anzahl%32===0) yield;
+      const f=p.form, d=i*schritt, baum=!istScan(f), weit=f+'fern';
+      const n=rest.get(f)!-1;
+      rest.set(f,n);
+      if(!n && !gruppen.has(weit)) offen--;
+      mindestkosten-=dreieckeJeNetz(f,'fern');
+      const nahBis=baum?sicht.baumNah:sicht.strauchNah/2;
+      const mittelBis=baum?sicht.baumMittel:(sicht.strauchNah+reichweite(f))/2;
+      let gesetzt=false;
+      for(let k=d<nahBis?0:d<mittelBis?1:2;k<3;k++) {
+        const stufe=stufen[k], schatten=baum && k===0, paesse=schatten?2:1;
+        const id=f+stufe;
+        let gruppe=gruppen.get(id);
+        const kosten=dreieckeJeNetz(f,stufe)*paesse;
+        const neu=gruppe?0:paesse;
+        const ersetzt=k===2 && !gruppe && n>0?1:0;
+        if(aufrufe+neu+offen-ersetzt>grenzen.aufrufe) continue;
+        if(dreiecke+kosten+(k===2?0:mindestkosten)>grenzen.dreiecke) continue;
+        if(!gruppe) gruppen.set(id,gruppe={form:f,stufe,schatten,pflanzen:[]});
+        gruppe.pflanzen.push(p);
+        offen-=ersetzt;
+        dreiecke+=kosten; aufrufe+=neu;
+        gesetzt=true;
+        break;
+      }
+      if(!gesetzt) ausgelassen++;
+    }
+    return {gruppen:[...gruppen.values()],dreiecke,aufrufe,ausgelassen};
+  }
+  return {waehle,ergaenze};
+}
+
+export function wildsicht(pflanzen:readonly Wildpflanze[]) {
+  const index=wildindex();
+  for(const p of pflanzen) index.ergaenze(p);
+  return (x:number,z:number)=>fertigstellen(index.waehle(x,z));
+}
+
+export function wildwuchsKosten(pflanzen:readonly Wildpflanze[],x:number,z:number) {
+  const {gruppen,...kosten}=wildsicht(pflanzen)(x,z);
+  const anzahl=stufen.map(stufe=>gruppen.reduce((s,g)=>s+(g.stufe===stufe?g.pflanzen.length:0),0));
+  return {...kosten,anzahl,mitReserve:{dreiecke:kosten.dreiecke+reserve.dreiecke,aufrufe:kosten.aufrufe+reserve.aufrufe}};
+}

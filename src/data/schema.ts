@@ -3367,3 +3367,74 @@ export const Regenbilddaten = z.object({
   quelle: z.string().min(1),
 }).strict();
 export type Regenbilddaten = z.infer<typeof Regenbilddaten>;
+
+// D1722–D1724 · Maße im Weltmaßstab, relative Anteile einschließlich der Grenzen.
+const wildMeter = z.number().finite().positive();
+const wildAnteil = z.number().min(0).max(1);
+const wildSpanne = (wert: typeof wildMeter) => z.tuple([wert, wert]).refine(([a,b]) => a < b);
+const wildBaum = z.enum(['birke','weide','esche','ahorn','erle','obst','walnuss','fichte']);
+const wildBoden = z.enum(['thuja','hainbuche','flieder','rose','brombeere','holunder','waldrebe','farn','schilf','pestwurz','goldrute','gras']);
+const wildBestand = z.object({
+  baeume: z.array(wildBaum), boden: z.array(wildBoden).min(1), alter: wildSpanne(wildAnteil),
+  staemme: z.number().nonnegative(), horste: wildMeter,
+}).strict().refine(b => (b.staemme > 0) === (b.baeume.length > 0));
+const wildPunkt = z.tuple([z.number().finite(),z.number().finite()]);
+const wildAuflage = z.tuple([wildPunkt,wildPunkt,wildPunkt]);
+const wildMass = z.tuple([wildMeter,wildMeter]);
+const wildFarbe = z.tuple([wildAnteil,wildAnteil,wildAnteil]);
+export const Wildboden = z.object({
+  konkurrenz:z.array(z.number().int().nonnegative()),
+  nx:z.number().int().positive(), nz:z.number().int().positive(), rasterM:wildMeter,
+  saat:z.number().int(), folge:z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
+}).strict().refine(b=>b.folge.length*3/4-(b.folge.endsWith('==')?2:b.folge.endsWith('=')?1:0)===Math.ceil(b.nx*b.nz/2));
+export type Wildboden=z.infer<typeof Wildboden>;
+
+export const Wildwuchsplan = z.object({
+  blatt3:z.object({quelle:z.string().min(1), jungM:wildSpanne(wildMeter), referenzPx:wildMass, zielM:wildMeter,
+    strauchM:wildSpanne(wildMeter), nesselM:wildSpanne(wildMeter)}).strict()
+    .refine(b => b.strauchM[0]/.8 <= b.strauchM[1]/1.25 && b.nesselM[0]/.8 <= b.nesselM[1]/1.25
+      && b.zielM*.8 >= b.jungM[0] && b.zielM*1.25 <= b.jungM[1]),
+  farbe3: z.object({
+    quelle:z.string().min(1), kork:wildFarbe, grau:wildFarbe, borke:wildFarbe,
+    borkeM:wildSpanne(wildMeter), altlaub:wildFarbe, streuTiefe:wildAnteil,
+    streuRandM:wildMeter.max(.5), saumBreiteM:wildMeter, verwehungM:wildMeter,
+  }).strict().refine(f=>f.saumBreiteM<f.streuRandM),
+  scan: z.object({strauch1:wildMass, strauch4:wildMass, nessel:wildMass, keimling:wildMass,
+    farn:wildMass, tanne:wildMass, aeste:wildMass, stamm:wildMass}).strict(),
+  auflage: z.object({stamm:wildAuflage, aeste:wildAuflage}).strict(),
+  brachensaum: z.object({randM:wildMeter, wandM:wildMeter, laub:wildAnteil, moos:wildAnteil,
+    keimling:wildAnteil, rankabstandM:wildMeter}).strict(),
+  saum3: z.object({hofM:wildMeter, wegrandM:wildMeter, unterwuchs:wildAnteil,
+    quelle:z.string().min(1), brombeereM:wildMeter, buchenMass:wildMeter.min(.8).max(1.25),
+    fugenproben:wildMeter.int().max(12), halmM:wildMeter, efeuAnteil:wildAnteil,
+    faecherGrad:wildSpanne(wildMeter.lt(90)), zieldeckung:wildSpanne(wildAnteil.min(.3).max(.7))}).strict(),
+  dickicht: z.object({wandSchrittM:wildMeter, wandAnteil:wildAnteil, versatzM:wildSpanne(wildMeter),
+    begleiter:wildMeter.int(), astAnteil:wildAnteil, nesselM:wildSpanne(wildMeter.min(.8).max(1.5)),
+    wurfLaub:wildAnteil, streurandM:wildMeter, tannenAnteil:wildAnteil}).strict(),
+  quelle: z.string().min(1), saat: z.number().int(),
+  saumM: wildMeter, pflegeM: wildMeter, waldM: wildMeter,
+  jungM: wildSpanne(wildMeter), hochM: wildSpanne(wildMeter), obstM: wildSpanne(wildMeter),
+  obstJeHa: wildMeter, rieseM: wildSpanne(wildMeter), dachM: wildSpanne(wildMeter),
+  rasterM: wildMeter, bestandM: wildMeter.min(30).max(120), gruppeM: wildMeter.min(30).max(120),
+  lichtung: z.number().min(.15).max(.25), lichtgrenze: wildAnteil, durchlass: wildAnteil, kronenrandM: wildMeter,
+  kronenbreite: z.record(wildBaum,wildMeter).refine(m => wildBaum.options.every(k => m[k])),
+  laubRadius: wildAnteil, nadelRadius: wildAnteil, stammRadius: wildAnteil, stammabstandM: wildMeter,
+  hangGrad: wildMeter.lt(90), hochlageM: wildMeter, senkeM: wildMeter, uferM: wildMeter, wasserM: wildMeter,
+  lichtfenster: z.object({ anteil: wildAnteil, tiefeM: wildMeter, abHoeheM: wildMeter }).strict(),
+  bewuchs: z.object({ waldrand: wildAnteil, forst: wildAnteil, flur: wildAnteil, aue: wildAnteil,
+    kraut: wildAnteil, jung: wildAnteil, saum: wildAnteil, heckenlaenge: wildMeter.int(), heckenschrittM: wildMeter,
+    heckenradius: wildAnteil, strauchradius: wildAnteil, verbiss: wildAnteil, wechselDichte: wildAnteil, wechselHoehe: wildAnteil }).strict(),
+  freiraum: z.object({ hauptwegM: wildMeter.min(2.5), wechselM: wildMeter.min(.8).max(1.2),
+    wandM: wildMeter, kampfM: wildMeter, ortM: wildMeter, fundM: wildMeter }).strict(),
+  sichtM: z.object({ baumNah: wildMeter, baumMittel: wildMeter, baumFern: wildMeter, strauchNah: wildMeter,
+    strauchFern: wildMeter, kraut: wildMeter, holz: wildMeter }).strict()
+    .refine(s => s.baumNah < s.baumMittel && s.baumMittel < s.baumFern && s.strauchNah < s.strauchFern),
+  ereignisse: z.object({ rasterM: wildMeter, wurfbreiteM: wildMeter, wurflaengeM: wildMeter,
+    wurf: wildAnteil, riese: wildAnteil, gruppe: wildAnteil, holzM: wildSpanne(wildMeter),
+    radiusM: wildSpanne(wildMeter), auflageM: wildMeter }).strict().refine(e => e.wurf + e.riese + e.gruppe <= 1),
+  gesellschaften: z.object({ schotter: wildBestand, hang: wildBestand, aue: wildBestand, garten: wildBestand,
+    schutt: wildBestand, anflug: wildBestand, lichtung: wildBestand }).strict(),
+  unterwuchsM: z.record(wildBoden, wildSpanne(wildMeter)).refine(m => wildBoden.options.every(k => m[k])),
+}).strict().refine(p => p.saumM < p.pflegeM && p.pflegeM < p.waldM && p.jungM[1] === p.hochM[0]
+  && p.durchlass < p.lichtgrenze && p.gesellschaften.lichtung.staemme === 0);
+export type Wildwuchsplan = z.infer<typeof Wildwuchsplan>;
