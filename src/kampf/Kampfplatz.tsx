@@ -807,6 +807,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   /** D458: Standorte der Posenprobe (`?posenprobe=1`). */
   const probe = useRef<{ x: number; z: number; blick: number }[] | null>(null);
   const absicht = useRef({ schlag: null as 'leicht' | 'schwer' | null, ausweichen: null as Ausweichen | null, zielen: false, wechsel: 0 as -1 | 0 | 1,
+                           druckblick: undefined as number | undefined,
                            waffe: null as WaffenArt | 'tausch' | null, linie: null as Linie | null, reinigen: false, trinken: false, geraet: false });
   /** D417: Fassung für die Anzeige (abgeleitet im Spielstand, `spiel/marke.ts`). */
   const fassung = marke?.fassung ?? neueMarke().ladung;
@@ -859,11 +860,22 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
   const eingabeVerwerfen = useRef(false);
   const rollendruck = useRef(-Infinity);
   const gehalten = useRef<Ausweichdruck>(null);
+  useLayoutEffect(() => {
+    const rollen = rollenzustand?.current;
+    if (!KIMODO || !rollen) return;
+    // Spieler läuft vor dem Kampf. Bis dieser den kurzen Druck verarbeitet
+    // hat, darf auch beim Loslassen kein einzelnes Gangbild dazwischenkommen.
+    rollen.warteblick = () => gehalten.current?.blick ?? (absicht.current.ausweichen === 'schritt' ? absicht.current.druckblick : undefined);
+    return () => { rollen.warteblick = undefined; };
+  }, [rollenzustand]);
   const ausweichen = (wechsel: Ausweichwechsel) => {
     const n = ausweichtaste(gehalten.current, wechsel, performance.now(),
-      KIMODO ? KIMODO_SPIELERIN.schritt!.halteschwelle : undefined);
+      KIMODO ? KIMODO_SPIELERIN.schritt!.halteschwelle : undefined, gier.current);
     gehalten.current = n.druck;
-    if (n.aktion) absicht.current.ausweichen = n.aktion;
+    if (n.aktion) {
+      absicht.current.ausweichen = n.aktion;
+      absicht.current.druckblick = n.blick;
+    }
   };
   const meldung = useRef({ text: '', seit: 0 });
   /** Ist ein Ziel aufgeschaltet? Die Maus wählt dann die Linie (D175). */
@@ -1296,9 +1308,9 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     } else if (gehalten.current) ausweichen({ art: 'bild' });
     if (a.ausweichen) {
       rollendruck.current = rollen?.druck() ?? -Infinity;
-      const [rx, rz] = rollrichtung(s.blick, vor, seit);
+      const [rx, rz] = rollrichtung(a.druckblick ?? s.blick, vor, seit);
       // D417: Im Griff erst lösen, danach aus dem Puffer ausweichen.
-      rolleImGriff(w, rx, rz, a.ausweichen);
+      rolleImGriff(w, rx, rz, a.ausweichen, a.druckblick);
       a.ausweichen = null;
     }
     // D417: Reinigen — greift, wenn die Regeln es erlauben, sonst sagt die Meldung warum.
@@ -1334,7 +1346,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (zielK) {
       const merk = s.blick;
       // Beim Schritt führt die Regel den Blick in festen Teilschritten nach.
-      if (s.phase !== 'schritt' && !(s.puffer?.art === 'schritt' && kannSchreiten(s))) drehe(s, blickAuf(s.x, s.z, zielK.x, zielK.z), ZIELEN.drehrate, dt);
+      if (!rollen?.wartetImStand && s.phase !== 'schritt' && !(s.puffer?.art === 'schritt' && kannSchreiten(s))) drehe(s, blickAuf(s.x, s.z, zielK.x, zielK.z), ZIELEN.drehrate, dt);
       gier.current += s.blick - merk;
       if (Math.hypot(zielK.x - s.x, zielK.z - s.z) > ZIELEN.reichweite * 1.3) w.ziel = null;
     }

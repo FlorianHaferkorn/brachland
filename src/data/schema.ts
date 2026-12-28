@@ -1619,6 +1619,10 @@ export const Figurlaufzeit = z.object({
         speer: z.tuple([z.number().negative(),z.number().positive()]),
       }).strict(),
       rumpf: z.number().positive(),
+      welt: z.object({
+        tempo: z.number().positive(), beschleunigung: z.number().positive(),
+        hub: z.number().positive(), glied: z.number().positive(),
+      }).strict(),
       ein: z.number().min(.06).max(.1), seitGrad: grad(45), spiel: z.number().positive(),
       seite: z.tuple([z.number(),z.number(),z.number()]),
       schraeg: z.tuple([z.number(),z.number(),z.number()]),

@@ -6,12 +6,16 @@ import { FIGUR, GRAD } from '../figur/werte.js';
 import { blickWinkel } from '../figur/fortbewegung.js';
 import { geraetAmGurt, MASS, ROHR } from '../kampf/abflammgeraet.js';
 import { waffenkoerper } from '../kampf/gewicht.js';
-import type { WaffenArt } from '../kampf/echtzeit.js';
+import { schrittweg, type WaffenArt } from '../kampf/echtzeit.js';
 import { beinebene, schuhbindung, gelenkfolge } from './kimodogelenke.js';
 import { zweiKnochen } from './fussik.js';
 import type { baueSohlenkontakt } from './sohlenkontakt.js';
 
 const w = FIGUR.kimodo.ausweichschritt;
+const grenzeWelt=w.welt;
+// 1 mm wie die Streckreserve in zweiKnochen. Sie lässt auch bei einer
+// schrägen Bremsung Platz für die Projektion auf die Beinachsen.
+const reserve=.001;
 const hoch = new T.Vector3(0,1,0), quer = new T.Vector3(1,0,0);
 const bodenNull = () => 0;
 
@@ -25,7 +29,10 @@ export function schrittwahl(sektor:number) {
 }
 
 export function schrittgier(sektor:number, zeit:number) {
-  const gewicht=T.MathUtils.smoothstep(Math.min(zeit,BEWEGUNG.schritt.dauer-zeit),0,w.ein);
+  // 1,5 ist die größte Steigung der kubischen Überblendung.
+  const winkel=Math.abs(sektor)===2?w.seitGrad:45;
+  const dauer=Math.max(w.ein,1.5*winkel/(FIGUR.kimodo.gelenke.schritt*60));
+  const gewicht=T.MathUtils.smoothstep(Math.min(zeit,BEWEGUNG.schritt.dauer-zeit),0,dauer);
   if(Math.abs(sektor)===2) return Math.sign(sektor)*w.seitGrad*GRAD*gewicht*(1-T.MathUtils.smoothstep(zeit*60,20,36));
   return schrittwahl(sektor).drehung*gewicht;
 }
@@ -76,6 +83,10 @@ type Boden = (x:number,z:number)=>number;
 type Sohle = NonNullable<ReturnType<typeof baueSohlenkontakt>>;
 type Fokus = {x:number;y:number;z:number}|null;
 
+function streckhoehe(laenge:number,oben:T.Vector3,unten:T.Vector3) {
+  return Math.sqrt(Math.max(0,laenge**2-(oben.x-unten.x)**2-(oben.z-unten.z)**2));
+}
+
 export class Ausweichaufnahme {
   private bank = new Map<string,T.AnimationAction>();
   private readonly becken;
@@ -89,7 +100,28 @@ export class Ausweichaufnahme {
   private readonly normal=new T.Vector3();
   private readonly last = new T.Quaternion();
   private readonly anker = new T.Vector3();
-  private readonly versatz = new T.Vector3();
+  private readonly lastweg=new T.Vector3();
+  private readonly basis=new T.Quaternion();
+  private readonly regel=new T.Vector3();
+  private readonly regelVor=new T.Vector3();
+  private readonly beckenVor=new T.Vector3();
+  private readonly tempo=new T.Vector3();
+  private readonly schritt=new T.Vector3();
+  private readonly ziel=new T.Vector3();
+  private readonly bahn=new T.Vector3();
+  private fortsetzung=false;
+  private ende=0;
+  private bremszeit=0;
+  private readonly bremsen=new T.Vector3();
+  private ab=0;
+  private hubFaktor=0;
+  private freiheit=0;
+  private readonly abdruck=new T.Vector3();
+  private readonly wechselort=new T.Vector3();
+  private readonly landung=new T.Vector3();
+  private readonly aufsaetze=new Map<number,T.Vector3[]>();
+  private bereit=false;
+  private gruppe?:T.Object3D;
   private readonly ort = new T.Vector3();
   private readonly vor = new T.Vector3();
   private readonly korrektur = new T.Vector3();
@@ -124,9 +156,12 @@ export class Ausweichaufnahme {
     for(const b of Object.values(this.knoten)) this.zuletzt.set(b,new T.Quaternion());
     this.glieder=Object.values(this.knoten).map(b=>{
       this.bild[b.name]=new T.Quaternion();
-      return {b,alt:new T.Quaternion(),ort:new T.Vector3(),soll:new T.Quaternion()};
+      return {b,bein:/^(thigh|calf|foot|ball)_/.test(b.name),alt:new T.Quaternion(),ort:new T.Vector3(),soll:new T.Quaternion()};
     });
     this.becken=kn('pelvis');
+    // Nur die Knoten der GLB. Ein bereits gedrehter Darsteller darf
+    // den späteren Druckblick nicht ein zweites Mal einrechnen.
+    for(let b=this.becken.parent;b && b!==figur.parent;b=b.parent) this.basis.premultiply(b.quaternion);
     this.kopf=kn('Head');
     // Wie die Geräteführung vom Gurt aus rechnen. Deren sichtbares
     // Modell wird erst nach dem Waffengriff an den Körper gesetzt.
@@ -138,7 +173,8 @@ export class Ausweichaufnahme {
     }
     this.schulter=kn('upperarm_r');
     this.bindung=schuhbindung(figur);
-    this.beine=['l','r'].map(s=>({oben:kn('thigh_'+s),unten:kn('calf_'+s),f:kn('foot_'+s),ball:kn('ball_'+s)}));
+    this.beine=['l','r'].map(s=>({oben:kn('thigh_'+s),unten:kn('calf_'+s),f:kn('foot_'+s),ball:kn('ball_'+s),
+      zuvor:new T.Vector3(),geschwindigkeit:new T.Vector3(),schwung:new T.Vector3()}));
   }
 
   aktion(mixer:T.AnimationMixer, clips:T.AnimationClip[], sektor:number, hut?:T.AnimationClip, waffe?:WaffenArt) {
@@ -149,23 +185,54 @@ export class Ausweichaufnahme {
       a=mixer.clipAction(schrittclip(c,sektor,hut,waffe)).setLoop(T.LoopOnce,1);
       a.clampWhenFinished=true;
       this.bank.set(name,a);
+      if(!this.aufsaetze.has(sektor)) this.messeAufsaetze(a.getClip(),sektor);
     }
     return a;
   }
 
-  /** Am Ende von Gang und Lauf steht noch der letzte Ballen. Sein
-   * Weltort nimmt das Anlauftempo beim Übergang in den Abdruck auf. */
+  /** Ballenbahn der gepackten Aufnahme um das Becken. Je Stützphase
+   * den Clipweg durch den Weg der Regel ersetzen. Der mittlere Weltort
+   * minimiert die Summe der quadratischen Abweichungen zur Aufnahme. */
+  private messeAufsaetze(clip:T.AnimationClip,sektor:number) {
+    const {marken:m}=schrittwahl(sektor), rueck=Math.abs(sektor)>=3;
+    const lesen=new Map(clip.tracks.filter(t=>t.name.endsWith('.quaternion'))
+      .map(t=>[t.name.split('.')[0],t.InterpolantFactoryMethodLinear(new Float32Array(4))]));
+    const q=new T.Quaternion(), lokal=new T.Quaternion(), punkt=new T.Vector3();
+    const auf:T.Vector3[]=[];
+    const d=sektor*Math.PI/4;
+    const richtung=new T.Vector3(-Math.sin(d),0,-Math.cos(d));
+    const ende=Math.round(60*BEWEGUNG.schritt.dauer);
+    const zeiten=rueck?[0,m[0],m[1],ende]:[0,m[1],m[2],ende];
+    for(let j=0;j<3;j++) {
+      const i=rueck || sektor>0 ? 1-j%2:j%2;
+      const b=this.beine[i], p=new T.Vector3();
+      const kette=[this.becken,b.oben,b.unten,b.f,b.ball];
+      for(let f=zeiten[j];f<=zeiten[j+1];f++) {
+        const t=f/60;
+        q.setFromAxisAngle(hoch,schrittgier(sektor,t)).multiply(this.basis);
+        punkt.setScalar(0);
+        for(let l=1;l<kette.length;l++) {
+          q.multiply(lokal.fromArray(lesen.get(kette[l-1].name)!.evaluate(t)).normalize());
+          punkt.add(this.ort.copy(kette[l].position).applyQuaternion(q));
+        }
+        p.add(punkt).addScaledVector(richtung,schrittweg(BEWEGUNG.schritt,t));
+      }
+      auf.push(p.setY(0).divideScalar(zeiten[j+1]-zeiten[j]+1));
+    }
+    this.aufsaetze.set(sektor,auf);
+  }
+
   ausGang() {
-    const [l,r]=this.beine;
-    this.anlauf=l.ball.getWorldPosition(this.ort).y<r.ball.getWorldPosition(this.vor).y ? 0:1;
-    this.beine[this.anlauf].ball.getWorldPosition(this.anker);
+    this.anlauf=this.beine[0].zuvor.y<this.beine[1].zuvor.y ? 0:1;
   }
 
   /** Nach dem Mixer und vor der Bindung am Griff. Die Schulter der Hut
    * folgt der Brust verzögert mit der vorhandenen massenabhängigen Halbwertszeit. */
-  pose(dt:number, sektor:number, zeit:number, richtung:number, fokus:Fokus, boden:Boden=bodenNull, waffe?:WaffenArt) {
+  pose(dt:number, sektor:number, zeit:number, richtung:number, fokus:Fokus, boden:Boden=bodenNull, waffe?:WaffenArt, gruppe?:T.Object3D, blick=richtung-schrittgier(sektor,zeit)) {
     const {q,ort,lage,becken}=this;
     const neu=this.zeit<0 || zeit<this.zeit;
+    this.fortsetzung=zeit<this.zeit;
+    if(this.fortsetzung) this.anlauf=this.fuss;
     this.zeit=zeit;
     this.richtung=richtung;
     this.boden=boden;
@@ -189,51 +256,52 @@ export class Ausweichaufnahme {
     }
     const bild=zeit*60+1e-6, {marken}=schrittwahl(sektor);
     const rueck=Math.abs(sektor)>=3;
-    const druck=rueck ? 0 : sektor>0 ? 1 : 0;
     if(zeit>=w.ein-1e-6) this.anlauf=-1;
-    const fuss=this.anlauf>=0 ? this.anlauf : bild<marken[1] ? rueck && bild<marken[0] ? 1 : druck : rueck || bild<marken[2] ? 1-druck : druck;
+    const erster=rueck || sektor>0 ? 1:0;
+    const phase=bild<marken[rueck?0:1]?0:bild<marken[rueck?1:2]?1:2;
+    const fuss=this.anlauf>=0?this.anlauf:phase===1?1-erster:erster;
+    this.gruppe=gruppe;
     const wechsel=neu || fuss!==this.fuss;
     this.fuss=fuss;
-    const vor=this.vor;
+    const b=this.beine[fuss], frei=this.beine[1-fuss];
+    if(wechsel) {
+      // Die Weltorte stammen vom fertig gebundenen Rig des letzten
+      // Bildes. Die Gruppe ist vor dem Mixer schon weitergelaufen.
+      this.anker.copy(b.zuvor);
+      this.wechselort.copy(frei.zuvor);
+      this.abdruck.copy(frei.geschwindigkeit);
+      this.ab=zeit-dt;
+    }
+
+    this.bahn.set(0,0,-1).applyAxisAngle(hoch,blick+sektor*Math.PI/4);
+    gruppe?.getWorldPosition(this.regel);
+    const auf=this.aufsaetze.get(sektor)!;
+    const antritt=this.anlauf>=0 && this.anlauf!==erster;
+    const bis=antritt?w.ein:phase===0?marken[rueck?0:1]/60:phase===1?marken[rueck?1:2]/60:this.ab+w.ein;
+    this.ende=bis;
+    const u=T.MathUtils.smoothstep(zeit,this.ab,bis);
+    frei.ball.getWorldPosition(this.landung);
+    if(phase<2) {
+      this.landung.copy(auf[antritt?0:phase+1]).applyAxisAngle(hoch,blick)
+        .add(this.regel).addScaledVector(this.bahn,-schrittweg(BEWEGUNG.schritt,zeit));
+    }
+    // Hermite-Anschluss in Sekunden. Das neue Standbein ruht beim
+    // Aufsatz, das abhebende übernimmt seine letzte Geschwindigkeit.
+    frei.schwung.lerpVectors(this.wechselort,this.landung,u);
+    const t=T.MathUtils.clamp((zeit-this.ab)/(bis-this.ab),0,1);
+    frei.schwung.addScaledVector(this.abdruck,(zeit-this.ab)*(1-t)**2);
+    // Zwischen Ablösen und Aufsetzen gilt die tatsächliche Schwungbahn.
+    this.freiheit=phase===2?u:T.MathUtils.smoothstep(Math.min(zeit-this.ab,bis-zeit),0,w.ein);
+    frei.schwung.lerp(frei.ball.getWorldPosition(ort),this.freiheit);
+    this.hubFaktor=phase<2?T.MathUtils.smoothstep(bis-zeit,0,w.ein):u;
     this.beinachsen();
-    const abstand=(i:number)=>{
-      const {f,ball}=this.beine[i];
-      f.getWorldPosition(ort);
-      return this.sohle.knoechelhoehe(i,ort.x,ort.z,f.getWorldQuaternion(q),ball,boden)-ort.y;
-    };
-    const schiebe=(v:T.Vector3)=>becken.position.add(v.applyQuaternion(becken.parent!.getWorldQuaternion(q).invert()));
-    const b=this.beine[fuss];
-    b.ball.getWorldPosition(ort);
-    if(wechsel && this.anlauf<0) this.anker.copy(ort).addScaledVector(this.versatz,neu?0:.5);
-    const delta=this.korrektur.subVectors(this.anker,ort).setY(0);
-    // Im Anschluss teilen sich Hüfte und Stützbein den Unterschied
-    // zwischen Aufnahmeweg und Spielweg. Nur das Erreichbare ans Bein.
-    const wechselbild=rueck && bild<marken[0] ? marken[0] : bild<marken[1] ? marken[1] : marken[2];
-    const anteil=T.MathUtils.smoothstep(zeit,0,w.ein)*(rueck && bild>=marken[1] ? 1 :
-      T.MathUtils.smoothstep(wechselbild-bild,0,60*w.ein));
-    if(delta.lengthSq()>1e-8) {
-      const ziel=b.f.getWorldPosition(ort).addScaledVector(delta,anteil*Math.max(0,1-w.spiel/delta.length()));
-      zweiKnochen(b.oben,b.unten,b.f,ziel,vor.set(0,0,-1).applyAxisAngle(hoch,richtung));
-      this.bindung(fuss);
-    }
-    b.ball.getWorldPosition(ort);
-    this.versatz.subVectors(this.anker,ort).setY(0);
-    schiebe(ort.copy(this.versatz));
-    this.versatz.y=abstand(fuss);
-    schiebe(ort.set(0,this.versatz.y,0));
-    const j=1-fuss, frei=this.beine[j];
-    for(let n=0;n<4;n++) {
-      const hub=abstand(j);
-      if(hub<=0) break;
-      ort.y+=hub;
-      zweiKnochen(frei.oben,frei.unten,frei.f,ort,vor.set(0,0,-1).applyAxisAngle(hoch,richtung));
-      this.bindung(j);
-    }
+    b.ball.getWorldPosition(this.lastweg).sub(becken.getWorldPosition(ort));
   }
 
-  private beinachsen() {
+  private beinachsen(nur=-1) {
     const {q,lage,becken}=this;
     for(const [i,{oben,unten,f}] of this.beine.entries()) {
+      if(nur>=0 && nur!==i) continue;
       // Scharnier auch in Mischbildern. Die Korrektur um die Beinachse
       // erhält den Knöchel und die Weltlage des Schuhs.
       const o=q.copy(becken.quaternion).multiply(oben.quaternion);
@@ -307,7 +375,10 @@ export class Ausweichaufnahme {
   /** Nach dem Griff auch Mischbilder auf die Achsen von kimodo12
    * zurückführen. Vor dem nächsten Mixer wieder lösen. */
   gelenke(dt:number, halter?:T.Object3D, waffe?:WaffenArt) {
-    if(this.zeit<0 && this.ausklang<=0) return;
+    if(this.zeit<0 && this.ausklang<=0) {
+      this.merke(dt);
+      return;
+    }
     const {becken,ort,q,bild,glieder}=this;
     this.stand.copy(becken.position);
     for(const [b,r] of this.zuletzt) r.copy(b.quaternion);
@@ -373,15 +444,26 @@ export class Ausweichaufnahme {
     }
     // Wechsel auf einen anderen Standfuß am Hang und aus dem letzten
     // Aufnahmebild heraus. Gleiche Weggrenze wie Kimodowechsel.
-    if(!this.neu && dt>0) {
+    if(this.bereit && dt>0) {
+      const soll=becken.getWorldQuaternion(this.lage);
+      // Neigt sich die Beckenachse, verkürzt sich ihre Projektion
+      // im Grundriss. Auch dort die Drehgrenze halten.
+      const projektion=Math.sqrt(Math.max(0,1-ort.copy(quer).applyQuaternion(this.welt).y**2));
+      this.dreh.copy(this.welt).rotateTowards(soll,FIGUR.kimodo.gelenke.schritt*GRAD*60*dt*projektion);
+      becken.quaternion.copy(becken.parent!.getWorldQuaternion(q).invert().multiply(this.dreh));
       glieder[0].alt.copy(becken.parent!.getWorldQuaternion(q).invert()).multiply(this.welt);
       for(const g of glieder) g.soll.copy(g.b.quaternion);
-      const grenze=FIGUR.kimodo.bereit.grenze*dt;
+      const grenze=Math.min(FIGUR.kimodo.bereit.grenze,grenzeWelt.glied-grenzeWelt.tempo)*dt;
       let f=1;
       for(let n=0;n<8;n++) {
         becken.getWorldPosition(this.mitte);
         let weg=0;
-        for(const g of glieder) weg=Math.max(weg,g.b.getWorldPosition(ort).sub(this.mitte).distanceTo(g.ort));
+        for(const g of glieder) {
+          // Die Stiefel folgen nach dem Schultergriff ihren eigenen
+          // Weltbahnen. Ihre Korrektur darf die Arme nicht zurückhalten.
+          if(this.zeit>=0 && g.bein) continue;
+          weg=Math.max(weg,g.b.getWorldPosition(ort).sub(this.mitte).distanceTo(g.ort));
+        }
         if(weg<=grenze) break;
         f*=.97*grenze/weg;
         for(const g of glieder) g.b.quaternion.slerpQuaternions(g.alt,g.soll,f);
@@ -395,26 +477,163 @@ export class Ausweichaufnahme {
         this.freistellen(halter,waffe,true);
         this.begrenzeDrall(this.schulter.quaternion,vorher,dt);
       }
-      // Die Projektion auf die Gelenkachsen kann die Sohle noch
-      // verschieben. Am endgültigen Ballen nachsetzen.
       this.beinachsen();
-      const inv=becken.parent!.getWorldQuaternion(this.dreh).invert();
-      const rest=this.beine[this.fuss].ball.getWorldPosition(ort).sub(this.anker).setY(0).negate();
-      becken.position.add(rest.applyQuaternion(inv));
-      let hub=-Infinity;
-      for(const [i,{f,ball}] of this.beine.entries()) {
-        f.getWorldPosition(ort);
-        hub=Math.max(hub,this.sohle.knoechelhoehe(i,ort.x,ort.z,f.getWorldQuaternion(q),ball,this.boden)-ort.y);
-      }
-      becken.position.add(ort.set(0,hub,0).applyQuaternion(inv));
     }
-    becken.getWorldPosition(this.mitte);
-    becken.getWorldQuaternion(this.welt);
-    for(const g of glieder) {
-      g.alt.copy(g.b.quaternion);
-      g.b.getWorldPosition(g.ort).sub(this.mitte);
-    }
+    this.uebertrage(dt);
+    this.merke(dt);
     this.neu=false;
+  }
+
+  private merke(dt:number) {
+    const {becken,mitte}=this;
+    becken.getWorldPosition(mitte);
+    if(this.bereit && dt>0) this.tempo.subVectors(mitte,this.beckenVor).divideScalar(dt);
+    this.beckenVor.copy(mitte);
+    becken.getWorldQuaternion(this.welt);
+    for(const b of this.beine) {
+      b.ball.getWorldPosition(this.ort);
+      if(this.bereit && dt>0) b.geschwindigkeit.subVectors(this.ort,b.zuvor).divideScalar(dt);
+      b.zuvor.copy(this.ort);
+    }
+    for(const g of this.glieder) {
+      g.alt.copy(g.b.quaternion);
+      g.b.getWorldPosition(g.ort).sub(mitte);
+    }
+    this.bereit=true;
+  }
+
+  private bodenabstand(i:number) {
+    const {f,ball}=this.beine[i], p=f.getWorldPosition(this.ort);
+    return p.y-this.sohle.knoechelhoehe(i,p.x,p.z,f.getWorldQuaternion(this.q),ball,this.boden);
+  }
+
+  private beckenweg(dt:number,roh:T.Vector3,aktiv:boolean) {
+    const {regel,regelVor,beckenVor,tempo,ziel,schritt,ort}=this;
+    ziel.copy(aktiv?regel:roh);
+    if(this.neu && !this.fortsetzung)
+      regelVor.copy(regel).addScaledVector(this.bahn,-schrittweg(BEWEGUNG.schritt,this.zeit));
+    if(aktiv) {
+      // Gegen Ende des Abdrucks ist der Stützfuß hinter der Hüfte.
+      // Den Restweg auf den Aufsatz verteilen, ehe das Knie durchstreckt.
+      const last=ort.copy(this.lastweg).add(regel);
+      last.subVectors(this.anker,last).setY(0).clampLength(0,w.spiel);
+      ziel.addScaledVector(last,T.MathUtils.smoothstep(this.zeit,0,w.ein));
+    } else ziel.sub(regel).setY(0).clampLength(0,w.spiel).add(regel);
+    schritt.subVectors(regel,regelVor);
+    regelVor.copy(regel);
+    this.korrektur.subVectors(ziel,beckenVor).sub(schritt);
+    const zeitfenster=aktiv?w.ein:Math.min(w.ein,Math.max(dt,this.ausklang));
+    schritt.addScaledVector(this.korrektur,dt/zeitfenster).setY(0);
+    tempo.setY(0);
+    if(this.neu) {
+      this.bremszeit=0;
+      this.bremsen.setScalar(0);
+      // n gleiche Bremsimpulse verändern den Ort um a · dt² · n(n+1)/2.
+      // Bei vollem Lauftempo ist der Umkehrweg sonst länger als das Spiel.
+      if(tempo.length()>grenzeWelt.tempo) for(let n=1;n<=Math.ceil(w.ein/dt);n++) {
+        const d=ort.subVectors(beckenVor,regel).setY(0).addScaledVector(tempo,n*dt)
+          .addScaledVector(this.bahn,schrittweg(BEWEGUNG.schritt,this.zeit)-schrittweg(BEWEGUNG.schritt,this.zeit+(n-1)*dt));
+        const a=2*(d.length()-w.spiel+reserve)/(n*(n+1)*dt*dt);
+        if(a>Math.max(grenzeWelt.beschleunigung,this.bremsen.length())) {
+          this.bremsen.copy(d).setLength(a);
+          this.bremszeit=n*dt;
+        }
+      }
+    }
+    if(this.bremszeit>1e-6) {
+      schritt.copy(tempo).addScaledVector(this.bremsen,-dt);
+      this.bremszeit-=dt;
+    } else schritt.divideScalar(dt).sub(tempo).clampLength(0,grenzeWelt.beschleunigung*dt).add(tempo).clampLength(0,grenzeWelt.tempo);
+    ziel.copy(beckenVor).addScaledVector(schritt,dt);
+    if(this.neu) ziel.sub(regel).setY(0).clampLength(0,w.spiel).add(regel).setY(beckenVor.y);
+  }
+
+  private beckenhoehe(dt:number,roh:T.Vector3,aktiv:boolean) {
+    const {ziel,ort}=this;
+    let hoehe=roh.y-(aktiv?this.bodenabstand(this.fuss):0);
+    if(aktiv) {
+      const b=this.beine[this.fuss];
+      const rest=Math.max(0,Math.min(w.ein,this.ende-this.zeit));
+      const gefaelle=this.boden(this.landung.x,this.landung.z)-this.boden(this.anker.x,this.anker.z);
+      hoehe+=Math.min(0,gefaelle)*(1-T.MathUtils.smoothstep(rest,0,w.ein));
+      const weg=schrittweg(BEWEGUNG.schritt,this.zeit+rest)-schrittweg(BEWEGUNG.schritt,this.zeit);
+      // Bis zum Abheben muss der Ballen in Reichweite bleiben.
+      const last=b.oben.getWorldPosition(ort).sub(roh).add(ziel).addScaledVector(this.bahn,weg);
+      const knoechel=b.f.getWorldPosition(this.korrektur).sub(b.ball.getWorldPosition(this.differenz)).add(this.anker);
+      const laenge=b.unten.position.length()+b.f.position.length()-FIGUR.kimodo.kniereserve;
+      const h=this.sohle.knoechelhoehe(this.fuss,knoechel.x,knoechel.z,b.f.getWorldQuaternion(this.q),b.ball,this.boden);
+      const spaeter=streckhoehe(laenge,last,knoechel)+rest*grenzeWelt.hub;
+      last.addScaledVector(this.bahn,-weg);
+      hoehe=Math.min(hoehe,h+Math.min(spaeter,streckhoehe(laenge,last,knoechel))+ziel.y-last.y);
+    }
+    // Vor der letzten Sohlenprojektion die Streckreserve freihalten.
+    const hubMax=Math.max(0,grenzeWelt.hub*dt-(aktiv?reserve:0));
+    ziel.y+=T.MathUtils.clamp(hoehe-ziel.y,-hubMax,hubMax);
+  }
+
+  private setzeFuesse(dt:number) {
+    const {ort,schritt}=this;
+    this.vor.set(0,0,-1).applyAxisAngle(hoch,this.richtung);
+    for(const i of [this.fuss,1-this.fuss]) {
+      const b=this.beine[i], fest=i===this.fuss;
+      const punkt=fest?this.anker:b.schwung;
+      if(!fest) {
+        this.differenz.copy(b.zuvor).addScaledVector(schritt,dt);
+        punkt.sub(this.differenz).setY(0).clampLength(0,FIGUR.kimodo.bereit.grenze*dt).add(this.differenz);
+        punkt.sub(b.zuvor).setY(0).clampLength(0,FIGUR.kimodo.bereit.grenze*dt).add(b.zuvor);
+      }
+      let hub=fest?0:Math.max(0,this.bodenabstand(i))*this.hubFaktor;
+      if(!fest) {
+        const laenge=b.unten.position.length()+b.f.position.length()-FIGUR.kimodo.kniereserve;
+        b.oben.getWorldPosition(ort);
+        const knoechel=b.f.getWorldPosition(this.korrektur).sub(b.ball.getWorldPosition(this.differenz)).add(punkt);
+        const h=this.sohle.knoechelhoehe(i,knoechel.x,knoechel.z,b.f.getWorldQuaternion(this.q),b.ball,this.boden);
+        const tiefe=streckhoehe(laenge,ort,knoechel);
+        // Vor dem Aufsetzen den Schritt verkürzen, falls die Zielsohle
+        // außerhalb der Reichweite läge. Im Stand bleibt der Anker fest.
+        const fehlend=ort.y-h-tiefe;
+        if(fehlend>0 && this.hubFaktor<1) {
+          const radius=Math.sqrt(Math.max(0,laenge**2-(ort.y-h)**2));
+          const horizontal=this.differenz.subVectors(knoechel,ort).setY(0);
+          punkt.addScaledVector(horizontal,(1-this.hubFaktor)*(Math.min(1,radius/Math.max(1e-8,horizontal.length()))-1));
+        }
+        hub=Math.max(hub,fehlend*this.hubFaktor);
+      }
+      for(let n=0;n<24;n++) {
+        const dy=hub-this.bodenabstand(i);
+        this.korrektur.subVectors(punkt,b.ball.getWorldPosition(ort)).setY(dy);
+        if(this.korrektur.lengthSq()<1e-14) break;
+        b.f.getWorldPosition(ort).add(this.korrektur);
+        zweiKnochen(b.oben,b.unten,b.f,ort,this.vor);
+        this.beinachsen(i);
+      }
+    }
+  }
+
+  private uebertrage(dt:number) {
+    if(!this.bereit || dt<=0 || !this.gruppe) return;
+    const {becken,regel,ziel,ort}=this;
+    const aktiv=this.zeit>=0;
+    if(!aktiv) this.gruppe.getWorldPosition(regel);
+    const roh=becken.getWorldPosition(this.mitte);
+    this.beckenweg(dt,roh,aktiv);
+    this.beckenhoehe(dt,roh,aktiv);
+    const inv=becken.parent!.getWorldQuaternion(this.dreh).invert();
+    ort.subVectors(ziel,roh);
+    // Im freien Teil des Schwungs bleibt die aufgenommene Lage zum
+    // Becken erhalten. Die Weltbindung gilt nur an den beiden Enden.
+    if(aktiv) this.beine[1-this.fuss].schwung.addScaledVector(ort,this.freiheit);
+    becken.position.add(ort.applyQuaternion(inv));
+    if(!aktiv) {
+      // Insbesondere der Vorschritt der Klinge kann beim Ablauf der
+      // Blende noch außerhalb des Spiels liegen. Erst ohne Sprung lösen.
+      if(ziel.distanceTo(roh)>grenzeWelt.beschleunigung*dt*dt)
+        this.ausklang=Math.max(this.ausklang,dt*2);
+      return;
+    }
+    this.setzeFuesse(dt);
+    const hub=Math.min(this.bodenabstand(0),this.bodenabstand(1));
+    if(hub<0) becken.position.add(ort.set(0,-hub,0).applyQuaternion(inv));
   }
 
   loese() {
@@ -424,13 +643,11 @@ export class Ausweichaufnahme {
     this.gebunden=false;
   }
 
-  aus(dt:number, rolle=false) {
+  aus(dt:number, rolle=false, hieb=false) {
+    if(hieb && this.ausklang>0) this.ausklang=w.ein+dt;
     this.zeit=-1;
     this.anlauf=-1;
     if(this.ausklang<=0) return;
-    const rest=this.ausklang;
-    this.ausklang=rolle?0:Math.max(0,rest-dt);
-    this.versatz.multiplyScalar(this.ausklang/rest);
-    this.becken.position.add(this.ort.copy(this.versatz).applyQuaternion(this.becken.parent!.getWorldQuaternion(this.q).invert()));
+    this.ausklang=rolle?0:Math.max(0,this.ausklang-dt);
   }
 }

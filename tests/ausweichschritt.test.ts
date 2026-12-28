@@ -10,7 +10,7 @@ import {
 } from '../src/kampf/echtzeit.js';
 import { neuerKampfdruck, rollrichtung } from '../src/kampf/freieaktionen.js';
 import { drueckeReinigen, rolleImGriff } from '../src/kampf/markengriff.js';
-import { ausweichtaste, restlicherRollendruck } from '../src/kampf/rollenvorrang.js';
+import { ausweichhalt, ausweichtaste, restlicherRollendruck } from '../src/kampf/rollenvorrang.js';
 import { gerolltBeiLandung } from '../src/spieler/bewegung.js';
 import { aktionenVon, setzeBelegung } from '../src/spieler/eingabe.js';
 import { Doppelknopf } from '../src/spieler/gamepad.js';
@@ -92,6 +92,34 @@ test('Dauer, Ausdauer und Schutzgrenzen einschließlich tatsächlichem Treffer',
   schrittKaempfer(s, SCHRITT);
   assert.ok(frei(s));
   nah(s.x, r.strecke);
+});
+
+test('K aus dem Stand wartet ohne Antritt, im Lauf bleibt der Blick beim Druck für den Schritt maßgeblich', () => {
+  const code = 'KeyK', blick = 0;
+  const { druck } = ausweichtaste(null, { art: 'druck', code }, 0, r.halteschwelle, blick);
+  assert.equal(druck?.blick, blick);
+  for (let i = 0; i < 5; i++) {
+    const n = ausweichtaste(druck, { art: 'bild' }, i * 1000 / 60, r.halteschwelle, Math.PI / 2);
+    assert.equal(n.aktion, undefined);
+    assert.equal(n.druck?.blick, blick);
+    assert.ok(ausweichhalt(0, n.druck?.blick));
+    for (const tempo of [1.4, 4.2, 8.5]) assert.ok(!ausweichhalt(tempo, n.druck?.blick));
+  }
+  const s = figur(Math.PI / 2);
+  const los = ausweichtaste(druck, { art: 'los', code }, 80, r.halteschwelle, s.blick);
+  assert.equal(los.aktion, 'schritt');
+  assert.equal(los.blick, blick);
+  assert.ok(!ausweichhalt(0, los.druck?.blick));
+  // Links beim Druck wäre nach der Drehung vorwärts und damit eine Rolle.
+  const [x,z] = rollrichtung(los.blick, 0, -1);
+  const w = welt(s);
+  rolleImGriff(w, x, z, los.aktion, los.blick);
+  simuliere(w, SCHRITT);
+  assert.equal(s.phase, 'schritt');
+  nah(s.zeit, SCHRITT);
+  assert.equal(s.schrittBlick, blick);
+  nah(s.rolleX, -1);
+  nah(s.rolleZ, 0);
 });
 
 test('Kurzer Druck vorwärts rollt beim Loslassen, auch am Rand des Sektors und mit gedrehtem Blick', () => {

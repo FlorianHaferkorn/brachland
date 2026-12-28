@@ -101,10 +101,10 @@ export function drueckeReinigen(w: Kampfwelt): GriffAntwort {
 /**
  * Vor Rolle oder Schritt erst den Griff lösen. Der Puffer überdauert das Lösen.
  */
-export function rolleImGriff(w: Kampfwelt, rx: number, rz: number, art: 'rolle' | 'schritt' = 'rolle'): void {
+export function rolleImGriff(w: Kampfwelt, rx: number, rz: number, art: 'rolle' | 'schritt' = 'rolle', blick?: number): void {
   if (art === 'schritt' && !w.spielerin.werte.schritt) return;
   if (w.marke && w.spielerin.phase === 'reinigen') loeseReinigen(w);
-  puffere(w.spielerin, art, rx, rz);
+  puffere(w.spielerin, art, rx, rz, blick);
 }
 
 /** Was die Anzeige über die Marke wissen muss. */

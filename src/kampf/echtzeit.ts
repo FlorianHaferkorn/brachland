@@ -744,12 +744,12 @@ function beginneSchlag(k: Kaempfer, s: Schlag): void {
  * geht — in der Erholung also schon ab `KOMBO_AB`, statt verloren zu gehen, weil sie 80 ms zu früh
  * kam. Das ist der Unterschied zwischen „reagiert nicht" und „flüssig".
  */
-export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle' | 'schritt', rx = 0, rz = 0): void {
+export function puffere(k: Kaempfer, art: 'leicht' | 'schwer' | 'rolle' | 'schritt', rx = 0, rz = 0, blick = k.blick): void {
   if (art === 'schritt') {
     if (!k.werte.schritt) return;
-    if (schrittSektor(k.blick, rx, rz) === 0) art = 'rolle';
+    if (schrittSektor(blick, rx, rz) === 0) art = 'rolle';
     else {
-      k.puffer = { art, rest: PUFFER, rx, rz, blick: k.blick };
+      k.puffer = { art, rest: PUFFER, rx, rz, blick };
       return;
     }
   }

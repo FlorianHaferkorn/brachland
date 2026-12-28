@@ -3,6 +3,9 @@ export type Rollenzustand = {
   landung: boolean;
   druck: () => number;
   verbrauche: (zeit: number) => void;
+  /** Bis zur Auswertung durch den Kampf, auch im Bild des Loslassens. */
+  warteblick?: () => number | undefined;
+  wartetImStand?: boolean;
 };
 
 /** Eine neuere Eingabe in der Luft bleibt für die nächste Landung verfügbar. */
@@ -14,20 +17,25 @@ export function restlicherRollendruck(aktuell: number, verwendet: number): numbe
 export const KIMODO_EINGABE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kimodo') === '1';
 
 export type Ausweichen = 'schritt' | 'rolle';
-export type Ausweichdruck = { code: string; seit: number } | null;
+export type Ausweichdruck = { code: string; seit: number; blick?: number } | null;
 export type Ausweichwechsel = { art: 'druck' | 'los'; code: string } | { art: 'bild' | 'abbruch' };
+
+/** Wie die Standwahl in SpielerFigur (m/s). Einen laufenden Gang nicht abbremsen. */
+export function ausweichhalt(tempo: number, blick?: number): boolean {
+  return blick !== undefined && tempo < .15;
+}
 
 /** Druck und Bildzeit in ms, Halteschwelle aus den Bewegungsdaten in s.
  * Das Loslassen kann vor dem ersten Bild nach Überschreiten der Schwelle eintreffen. */
-export function ausweichtaste(druck: Ausweichdruck, wechsel: Ausweichwechsel, jetzt: number, schwelle?: number):
-    { druck: Ausweichdruck; aktion?: Ausweichen } {
+export function ausweichtaste(druck: Ausweichdruck, wechsel: Ausweichwechsel, jetzt: number, schwelle?: number, blick?: number):
+    { druck: Ausweichdruck; aktion?: Ausweichen; blick?: number } {
   if (wechsel.art === 'abbruch') return { druck: null };
   if (wechsel.art === 'druck') {
     if (druck) return { druck };
     if (schwelle === undefined) return { druck: null, aktion: 'rolle' };
-    return { druck: { code: wechsel.code, seit: jetzt } };
+    return { druck: { code: wechsel.code, seit: jetzt, blick } };
   }
   if (!druck || (wechsel.art === 'los' && wechsel.code !== druck.code)) return { druck };
   if (jetzt >= druck.seit + 1000 * (schwelle ?? 0)) return { druck: null, aktion: 'rolle' };
-  return wechsel.art === 'los' ? { druck: null, aktion: 'schritt' } : { druck };
+  return wechsel.art === 'los' ? { druck: null, aktion: 'schritt', blick: druck.blick } : { druck };
 }

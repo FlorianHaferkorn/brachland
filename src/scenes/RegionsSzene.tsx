@@ -176,7 +176,7 @@ import { meldeSpiegelflaeche, Spiegelbild } from '../world/spiegelbild.js';
 import { Felsmuldenbecken } from '../world/felsmuldenbecken.js';
 import { baueWeiher } from '../world/weiher.js';
 import { istAus } from './abschalter.js';
-import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
+import { ausweichhalt, restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorrang.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, type Regentenbild } from '../spiel/regentenkampf.js';
@@ -5165,9 +5165,12 @@ function Spieler({ erholung = 1, feld, ziel, gier, neigung, schritt, kollision, 
     // D864: Im Gespräch läuft das Bild weiter, die Spielfigur steht.
     const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || ANKUNFTSBLENDE.zu || (LADEBILD_AN && ladezeit() === null);
     const zielt = kampfZielt?.current ?? false;
-    const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
-    if (sperre) e0.springen = false;
-    if (!zielt && kampfFigur?.current?.phase !== 'schritt') gier.current += e0.drehRate * dt + e0.drehDelta;
+    // Der Kampf hat oben die echten Achsen erhalten. Im Stand gelten sie
+    // bis zur Entscheidung über K nur für die Richtung des Ausweichens.
+    if (KIMODO) rollen.wartetImStand = ausweichhalt(schritt.current.tempo, rollen.warteblick?.());
+    const e = sperre || rollen.wartetImStand ? { ...e0, vor: 0, seit: 0, springen: !sperre && e0.springen, rennen: false } : e0;
+    if (e !== e0) e0.springen = false;
+    if (!zielt && !rollen.wartetImStand && kampfFigur?.current?.phase !== 'schritt') gier.current += e0.drehRate * dt + e0.drehDelta;
     if (LAGE.gespraech !== null && ziel.current) gier.current = blickImGespraech(gier.current, ziel.current.position, dt);
     neigeBlick(neigung.current, e0, dt, !zielt && (e.vor !== 0 || e.seit !== 0));
     e0.drehDelta = 0;
@@ -6766,8 +6769,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       const frei = !reittier && fusskontaktErlaubt && (!k || k.phase==='bereit')
         && (art==='gang' || art==='stand' || art==='luft' || art==='wende' || art==='hut');
       zusatz.sprung.schritt(dtK,luft?.current,tempo,blick,frei,hoeheAn);
-      if (tritt && k) zusatz.schritt.pose(dtK,tritt.sektor,k.zeit,blick,k.fokus,hoeheAn,handwaffe);
-      else zusatz.schritt.aus(dtK,art==='rolle');
+      if (tritt && k) zusatz.schritt.pose(dtK,tritt.sektor,k.zeit,blick,k.fokus,hoeheAn,handwaffe,gruppe.current ?? undefined,tritt.blick);
+      else zusatz.schritt.aus(dtK,art==='rolle',art==='hieb');
       const tragen = (frei && (!k || freiBewaffnet)) || ausschwingen!==undefined;
       zusatz.last.schritt(dtK,tragen ? handwaffe : undefined,handwaffe && waffen[handwaffe],
         zusatz.sprung.flugrichtung ?? blick,art==='gang',hoeheAn,ausschwingen,kimodo?.sprintAnteil,!!k?.fokus);

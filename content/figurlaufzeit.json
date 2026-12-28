@@ -20,8 +20,9 @@
     "ausweichschritt": {
       "schaft": { "klinge": [-0.765,0.135], "axt": [-0.35,0.65], "speer": [-1.81,0.45] },
       "rumpf": 0.235,
+      "welt": { "tempo": 3.6, "beschleunigung": 54, "hub": 1.5, "glied": 9.6 },
       "ein": 0.1, "seitGrad": 38, "spiel": 0.12, "seite": [19, 22, 43], "schraeg": [19, 22, 43], "zurueck": [10, 30, 34],
-      "warum": "D1462. Schaftenden in m entlang lokal Y ab Ursprung der gepackten Waffen auf Stufe 0, Rumpfabstand aus D1329. Einstieg in s nach Vorgabe. Hüftachse bei Bild 24 von 102_24 um rund 38 Grad gegen die Bahn gedreht, für die Beinachsen in der Gruppe geführt. Spiel am Becken in m als Setzung für den Unterschied der Wege von Gruppe und Aufnahme. Bildmarken ab null bei 60 Hz für Ende des Abdrucks, ersten Aufsatz und zweiten Fußwechsel. CMU 102_24, 102_25 und 76_03 (Nachziehen), 76_11 rückwärts (Stützwechsel vor und nach dem großen Schritt). Zeit an den gemeinsamen Beckenweg angepasst."
+      "warum": "D1462. Schaftenden in m entlang lokal Y ab Ursprung der gepackten Waffen auf Stufe 0, Rumpfabstand aus D1329. Einstieg in s nach Vorgabe. Hüftachse bei Bild 24 von 102_24 um rund 38 Grad gegen die Bahn gedreht, Drehpunkt am Becken. Weltgrenzen aus Flos Auftrag kimodo19 bei 60 Hz. 6 cm je Bild waagrecht, 2,5 cm senkrecht und 16 cm für Hand und Fuß ergeben 3,6, 1,5 und 9,6 m/s. 1,5 cm je Bild² ergeben 54 m/s² als Grenze der Übertragung, keine physikalische Bremskraft. Beim Abbruch aus vollem Lauf erzwingt die sofortige Umkehr der Regel für die ersten Bilder eine größere Verzögerung aus dem gemessenen Anlauftempo und dem verfügbaren Spiel. Spiel am Becken in m als Setzung für den Unterschied der Wege von Gruppe und Aufnahme. Bildmarken ab null bei 60 Hz für Ende des Abdrucks, ersten Aufsatz und zweiten Fußwechsel. CMU 102_24, 102_25 und 76_03 (Nachziehen), 76_11 rückwärts (Stützwechsel vor und nach dem großen Schritt). Zeit an den gemeinsamen Beckenweg angepasst."
     },
     "scheide": {
       "leder": 0.0035, "spiel": 0.0015, "riemen": 0.013, "stich": 0.010,
