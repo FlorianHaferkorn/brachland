@@ -154,7 +154,8 @@ import { Musterhalle } from './Musterhalle.js';
 import dorfheute from '../../content/dorfheute.json';
 import { hofbirke } from '../world/dorfwuchs.js';
 import { Dorfteile } from './Dorfteile.js';
-import { DORFHEUTE_AN, mitDorfumrissen } from '../world/dorfheute.js';
+import { blendeFerne } from './Dorfpfannen.js';
+import { DORFHEUTE_AN, DORF_NACHLAUF, DORF_SICHT, DORF_STUFEN, mitDorfumrissen } from '../world/dorfheute.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
@@ -613,7 +614,11 @@ const WEHR_ZELLEN = WEHRUFER_AN && ORTSPARAMETER.get('wehrzellen') !== '0';
 const HANGSICHT = WEHRUFER_AN && ORTSPARAMETER.get('hangsicht') !== '0';
 const WEHR_INDEX = WEHRUFER_AN && ORTSPARAMETER.get('wehrindex') !== '0';
 const HAUS_PUFFER = KACHELPUFFER_AN || WEHR_ZELLEN;
-const KACHEL_FRIST_MS = 3;
+// Setzung D1700. Im Gang früher an die Bildausgabe zurückgeben.
+const KACHEL_FRIST_MS = DORF_NACHLAUF ? 1 : 3;
+function nutzeFeinbereiche(netz: THREE.Mesh | null) {
+  nutzeKachelbereiche(netz, dorfheute.tempo.feinteileM[1]);
+}
 
 type Sichtkachel = { kachel: Kachel; lod: number };
 type Kachelbau = Generator<void, () => void>;
@@ -983,10 +988,21 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
     return { ...hof, milbingerBaeume: milbinger.lokaleBaeume };
   }, [props, wiesenbereich]);
   /* Wand, Holz, Fenster, Sockel, Gesims, Tür und Garten stecken als Vertexfarben
-     in der Geometrie. Ein Material für alles davon bleibt es trotzdem. */
+     in der Geometrie. D1700 blendet die Feinteile gesondert aus. */
   const abfluss = ORTSHAUS_AN && istMilbingerRegion(welt);
-  const hausMaterial = useMemo(() => mitRegenfilm(mitRegionslicht(baueHausMaterial(wiesenbereich, abfluss, moor)), 'haus'), [wiesenbereich, abfluss, moor]);
-  useEffect(() => () => hausMaterial.dispose(), [hausMaterial]);
+  const [hausMaterial, feinMaterial] = useMemo(() => {
+    const haus = mitRegionslicht(baueHausMaterial(wiesenbereich, abfluss, moor));
+    if (!DORF_STUFEN || !HAUS_PUFFER || moor) return [mitRegenfilm(haus,'haus'), undefined] as const;
+    // Dieselben Texturen und Uniforms für Kalk, Nachtlicht und Wetter.
+    // Nur Feinteile brauchen den zusätzlichen Deckungstest.
+    const fein = haus.clone();
+    fein.onBeforeCompile = haus.onBeforeCompile;
+    fein.customProgramCacheKey = haus.customProgramCacheKey;
+    const [von,bis] = dorfheute.tempo.feinteileM;
+    blendeFerne(fein,von,bis);
+    return [mitRegenfilm(haus,'haus'), mitRegenfilm(fein,'haus')] as const;
+  }, [wiesenbereich, abfluss, moor]);
+  useEffect(() => () => { feinMaterial?.dispose(); hausMaterial.dispose(); }, [hausMaterial,feinMaterial]);
   useEffect(() => { (hausMaterial.userData.glut as { value: number }).value = fenster; }, [hausMaterial, fenster]);
   const wasserProbe = useMemo<WasserReflexProbe | null>(() => {
     if (typeof location === 'undefined') return null;
@@ -1195,7 +1211,7 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
       <LodBaender zugaenge={zugaenge} regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
-                  fallMaterial={fallMaterial} hausMaterial={hausMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
+                  fallMaterial={fallMaterial} hausMaterial={hausMaterial} feinMaterial={feinMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
                   strassenwuchs={strassenwuchs} />
       {strassen && <Strassenkulissen welt={welt} feld={feld} abschnitte={strassen} strassenwuchs={strassenwuchs} />}
       {region && WELTMOBILIAR_AN && <WeltStrassenmobiliar region={region} welt={welt} feld={feld} bewohnt={bewohnt} abschnitte={strassen} />}
@@ -1300,7 +1316,7 @@ function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
  * nächsten Bild nachgezogen.
  */
 function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
-                     wegMaterial, wasserMaterial, fallMaterial, hausMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
+                     wegMaterial, wasserMaterial, fallMaterial, hausMaterial, feinMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
   zugaenge?: ReturnType<typeof rasenzugaenge>;
   regenschutz?: Regenschutz;
   kameradach?: Kameradach;
@@ -1316,12 +1332,14 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
   ziel: React.RefObject<THREE.Object3D | null>;
   boden: ReturnType<typeof aufsatzboden>;
   wegMaterial: THREE.Material; wasserMaterial: THREE.Material;
-  fallMaterial: THREE.Material; hausMaterial: THREE.Material;
+  fallMaterial: THREE.Material; hausMaterial: THREE.Material; feinMaterial?: THREE.Material;
   nachlauf: Kachelnachlauf;
 }) {
   const cache = useRef(new Map<string, THREE.BufferGeometry | null>());
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
   const hausPuffer = useRef<Kachelpuffer>(new Map());
+  const haussicht = TEILSICHT_AN || (DORF_SICHT && !moor);
+  const sichtgrenzen = haussicht || !!feinMaterial;
   /** D358: Efeukarten je Hauskachel; `stand` zählt Änderungen, die Schicht baut danach neu. */
   const dorfteile = useRef({ je: new Map<string, Dorfgruppe[]>(), stand: 0 });
   const fensterplaetze = useRef({ je: new Map<string, Fensterplatz[]>(), stand: 0 });
@@ -1520,10 +1538,18 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
           g = bauen(feld, satz, k, lod);
           if (art === 'garten' && lod === 0) regenschutz?.erfasseZaun(g, id);
           if (g && art === 'garten') g.name = `Garten (Kachel ${id})`;
+          // Generator, Trennung und Indizierung können je eine Frist ausschöpfen.
+          if (DORF_NACHLAUF && gestaffelt && g && art === 'haus') yield;
           if (g && art === 'haus' && (HAUSAUSBAU_AN || DORFHEUTE_AN) && HAUS_PUFFER) {
             const roh = g, { koerper, fein } = trenneFeinteile(roh);
             g = koerper;
-            if (fein) { g.userData.fein = HAUS_KOMPAKT_AN || WEHR_ZELLEN ? indexiereHausGeometrie(fein) : fein; roh.dispose(); }
+            if (fein) {
+              roh.dispose();
+              if (DORF_NACHLAUF && gestaffelt) yield;
+              g.userData.fein = HAUS_KOMPAKT_AN || WEHR_ZELLEN ? indexiereHausGeometrie(fein) : fein;
+              if (feinMaterial) g.userData.fein.computeBoundingBox();
+              if (DORF_NACHLAUF && gestaffelt) yield;
+            }
           }
           // Vor dem Cache, auch für Gärten: mergeGeometries verlangt einheitliche Indizes.
           // Normalen sind bereits fertig; nur vollständig identische Eckattribute teilen Speicher.
@@ -1542,7 +1568,12 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
         if (HAUS_PUFFER && (art === 'haus' || art === 'garten')) {
           sammleKachel(hausGruppen, k, g, HOF_BILDFLUSS_AN || FELS_BILDTAKT_AN ? art : 'haus', (WEHR_ZELLEN || TEILSICHT_AN) ? 2 : 4);
           // D759: Ab 220 m ist eine Fasche schmaler als ein Bildpunkt.
-          if (lod <= 1 && g.userData.fein) sammleKachel(hausGruppen, k, g.userData.fein, FEINTEILE, 2);
+          const fein = g.userData.fein as THREE.BufferGeometry | undefined;
+          // Zwei Nachlaufstrecken plus 12 m Kameravorrat (Setzung). Erst
+          // nach vollständiger Abblendung den Quellpuffer auslassen.
+          if (fein && (feinMaterial
+            ? fein.boundingBox!.distanceToPoint(anker) <= dorfheute.tempo.feinteileM[1] + 2*NEUAUFBAU_AB + 12
+            : lod <= 1)) sammleKachel(hausGruppen, k, fein, FEINTEILE, 2);
         }
         else sammeln[art === 'garten' ? 'haus' : art].push(g);
       }
@@ -1553,8 +1584,8 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     const fassen = (gs: THREE.BufferGeometry[]) =>
       gs.length ? [mergeGeometries(gs, false)].filter(Boolean) as THREE.BufferGeometry[] : [];
     const hausNeu = !HAUS_PUFFER ? hausPuffer.current
-      : gestaffelt ? yield* bereiteKachelpuffer(hausPuffer.current, hausGruppen, vorladen, HOF_BILDSPITZEN_AN || FELS_BILDTAKT_AN, TEILSICHT_AN)
-      : aktualisiereKachelpuffer(hausPuffer.current, hausGruppen, TEILSICHT_AN);
+      : gestaffelt ? yield* bereiteKachelpuffer(hausPuffer.current, hausGruppen, vorladen, HOF_BILDSPITZEN_AN || FELS_BILDTAKT_AN || DORF_NACHLAUF, sichtgrenzen)
+      : aktualisiereKachelpuffer(hausPuffer.current, hausGruppen, sichtgrenzen);
     const haus = HAUS_PUFFER ? geometrienAusKachelpuffern(hausNeu) : sammeln.haus.length
       ? [verlangeKachelgeometrie(mergeGeometries(sammeln.haus, false), sammeln.haus, 'Haus und Garten')] : [];
     const baenderNeu = new Map<string, { quellen: THREE.BufferGeometry[]; geometrien: THREE.BufferGeometry[] }>();
@@ -1621,9 +1652,14 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     {wasserMaterial.userData.bachlicht && teile.wasser.map((g, i) => <Bachfilter key={i} band={g} />)}
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
-    {teile.haus.map((g, i) => (
-      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />
-    ))}
+    {teile.haus.map((g, i) => {
+      // Bei geänderter Kachelreihenfolge darf der Rohbau im Gegenlauf
+      // ohne Teilsicht keinen Entfernungsfilter der Feinteile erben.
+      const fein = g.userData.ohneSchatten ? feinMaterial : undefined;
+      return <mesh ref={fein ? nutzeFeinbereiche : haussicht ? nutzeKachelbereiche : undefined}
+        key={fein ? `fein${i}` : `h${i}`} geometry={g} material={fein || hausMaterial}
+        renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />;
+    })}
     {DORFHEUTE_AN && <Dorfteile hausMaterial={hausMaterial} quelle={dorfteile} licht={mitRegionslicht} />}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}

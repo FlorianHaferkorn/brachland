@@ -22,8 +22,9 @@ const bereiche = new WeakMap<BufferGeometry, Kachelbereich[]>();
 
 /** Die Teilkacheln liegen in zusammenhängenden Index-/Vertexbereichen. Ihre Hüllen bleiben nach
  * dem Bau fest, auch wenn das Rendernetz später ein anderer Bänder- oder Terrainpuffer nutzt. */
-function* merkeBereiche(gesamt: BufferGeometry, quellen: BufferGeometry[]): Generator<void> {
-  if (quellen.length < 2) return;
+function* merkeBereiche(gesamt: BufferGeometry, quellen: BufferGeometry[], fein: boolean): Generator<void> {
+  // D1700 prüft auch für eine einzelne Feinkachel die Entfernung.
+  if (quellen.length < 2 && !fein) return;
   const kacheln: Kachelbereich[] = [];
   let start = 0;
   for (const quelle of quellen) {
@@ -40,11 +41,16 @@ function* merkeBereiche(gesamt: BufferGeometry, quellen: BufferGeometry[]): Gene
 
 /** Bei Teilsicht reicht der bisherige Zeichenaufruf vom ersten bis zum letzten sichtbaren
  * Quellstück. Dazwischen bleiben Dreiecksreihenfolge, Tiefe und Material unverändert. */
-export function nutzeKachelbereiche(netz: Mesh | null): void {
+export function nutzeKachelbereiche(netz: Mesh | null, bisMeter = Infinity): void {
   if (!netz) return;
   const matrix = new Matrix4(), sicht = new Frustum();
   const welt = new Box3();
   let geaendert = false, start = 0, anzahl = Infinity;
+  // D1700. Starre Hauskacheln liegen in Weltmetern. Die Entfernung
+  // zur nächsten Kante unterschätzt den Abstand jedes Fragments.
+  const trifft = (box: Box3, eng: unknown, kamera: Camera) =>
+    (bisMeter === Infinity || box.distanceToPoint(kamera.position) <= bisMeter) &&
+    (eng instanceof Frustum ? eng.intersectsBox(welt.copy(box).applyMatrix4(netz.matrixWorld)) : sicht.intersectsBox(box));
   const setze = (kamera: Camera, g: BufferGeometry) => {
     const kacheln = bereiche.get(g);
     if (!kacheln || kamera instanceof ArrayCamera) return;
@@ -53,11 +59,9 @@ export function nutzeKachelbereiche(netz: Mesh | null): void {
     matrix.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse).multiply(netz.matrixWorld);
     sicht.setFromProjectionMatrix(matrix, kamera.coordinateSystem, kamera.reversedDepth);
     const eng = kamera.userData.werfersicht;
-    const trifft = (box: Box3) => eng instanceof Frustum
-      ? eng.intersectsBox(welt.copy(box).applyMatrix4(netz.matrixWorld)) : sicht.intersectsBox(box);
     let links = 0, rechts = kacheln.length - 1;
-    while (links <= rechts && !trifft(kacheln[links].box)) links++;
-    while (rechts > links && !trifft(kacheln[rechts].box)) rechts--;
+    while (links <= rechts && !trifft(kacheln[links].box, eng, kamera)) links++;
+    while (rechts > links && !trifft(kacheln[rechts].box, eng, kamera)) rechts--;
     if (links === 0 && rechts === kacheln.length - 1) return;
     const ab = links <= rechts ? Math.max(start, kacheln[links].start) : start;
     g.setDrawRange(ab, links <= rechts ? Math.max(0, Math.min(start + anzahl, kacheln[rechts].ende) - ab) : 0);
@@ -149,7 +153,7 @@ export function* bereiteKachelpuffer(alt: Kachelpuffer, sammlung: Kachelsammlung
       geometrie.computeBoundingSphere();
       yield;
     }
-    if (sichtgrenzen) yield* merkeBereiche(geometrie, quellen);
+    if (sichtgrenzen) yield* merkeBereiche(geometrie, quellen, schluessel.startsWith(FEINTEILE + ':') && !!quellen[0].boundingBox);
     if (vorladen?.(geometrie)) yield;
   }
   return neu;

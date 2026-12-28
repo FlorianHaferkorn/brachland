@@ -531,17 +531,17 @@ owns: *.ts, *.tsx
 | `world/tageslicht.ts` | D1532 · Tageslauf nach Uhr, mit `?sonnenstand=1` nach Sonnenhöhe, Dämmerungssaum und Mondlicht. |
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
 | `world/dorfdeckung.ts` | D1621 · Dachfelder, überdeckte Pfannen und Rinnenquerschnitt in Metern. |
-| `world/dorfheute.ts` | D1621–D1635 · Schalter, Bauzeit und Pflegezone nach ADR-0017. |
+| `world/dorfheute.ts` | D1621–D1635 · Schalter, Bauzeit und Pflegezone nach ADR-0017. D1700–D1702 mit Einzelvergleichen über `dorfmess`. |
 | `world/dorfkalk.ts` | D1635 · Kalkschollen und Setzrisse an den geschlossenen Wandfeldern im Dorf. |
 | `world/dorfteil.ts` | Instanzachsen in Weltmetern und Aufnahme je Haus. |
 | `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
-| `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. |
+| `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. D1701 ergänzt verzweigte Hafttriebe mit freien Spitzen an 506. |
 | `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |
 | `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen in sechs Puffern und aktualisiert geänderte Bereiche. |
 | `scenes/Musterhalle.tsx` | D1635 · Nur Œntal 1684 bei `?dorfheute=1`. Bestand als Fernfassung, laden in Tornähe. |
 | `scenes/Musterhaus.ts` | Fügt die Teile im lokalen System der Toröffnung zusammen. |
 | `scenes/Dorfgras.ts` | D1635 · Gescannte Begleitpflanzen in zwei Stufen mit Wind und Schattenempfang bis 14 m. |
-| `scenes/Rasenstufen.ts` | D1635 · Kamerawahl der Rasenstücke, drei Instanzpuffer, Wind, Blattlicht und Höhenübergänge bis 40 m. |
+| `scenes/Rasenstufen.ts` | D1635 · Kamerawahl der Rasenstücke, drei Instanzpuffer, Wind, Blattlicht und Höhenübergänge bis 40 m. D1700 wechselt die Profile im selben Stück. |
 | `scenes/Musterstufen.ts` | D1635 · Schattenhülle mit offenen Fenstern und Tor, zwei Entfernungsstufen für Halle 1684. |
 | `scenes/Musterbau.ts` | Geteilte Formen, Fasen, Materialkarten, Instanzlisten, gebündelte Nahmodelle und lokales Werkstattlicht. |
 | `scenes/Musterwand.ts` | Wandraster mit echten Öffnungen, Putzbruch, Fensterprofilen und Rissen. |
@@ -551,10 +551,11 @@ owns: *.ts, *.tsx
 | `world/putzbruch.ts` | D1635 · Renderfreie Putzschichten, Schollen, Höhenkarte und Schutt in Wandmetern. |
 | `scenes/Putzrelief.ts` | D1635 · Gemeinsame Putzkarte, Nahparallaxe aus hauspom, Schatten und gefilterte Rissdeckung. |
 | `scenes/Blockputz.ts` | D1635 · Schneidet geschlossene Felder von 1709 und setzt die Bruchstücke auf das Gelände. |
-| `scenes/Dorflaub.ts` | D1635 · Beidseitiges Himmelslicht für die Kletterpflanzen. |
+| `scenes/Dorflaub.ts` | D1635 · Beidseitiges Himmelslicht für die Kletterpflanzen. D1701 · Auslichten der Efeukarten, Blattadern, Streulicht und Himmelsglanz an 506. |
 | `scenes/Dorfblock.ts` | D1635 · Altputz, Blattbüschel, Laubverdeckung, Hasel und Hartriegel am Wohnblock 1709. |
-| `scenes/Dorfteile.tsx` | D1621 · Instanzpuffer für vollständige Hausgruppen und Wohnblock 1709, nur mit `?dorfheute=1`. |
-| `scenes/Dorfputz.ts` | D1635 · Gemeinsame Kalkscans, Fernzeichnung und ein Nahpuffer für alle Hauskacheln. |
+| `scenes/Dorfteile.tsx` | D1621 · Instanzpuffer für vollständige Hausgruppen und Wohnblock 1709. D1700 prüft Pfannen und Ranklaub auch an der Straße. |
+| `scenes/Dorfputz.ts` | D1635 · Gemeinsame Kalkscans, Fernzeichnung und ein Nahpuffer für alle Hauskacheln. D1702 mit gedrehtem Altputz, Höhenmischung und nicht periodischen Feuchtespuren. |
+| `world/kalkfilter.ts`, `scenes/kalkarbeiter.ts` | D1702 · 25-cm-Hochpass für zwei Kalkfarben im Nebenprozess, außerhalb des intakten Fensters gespiegelt. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
 | `world/hausaufnahme.ts` | D1410: Aufmaß eines Hauses (Umriss, Dach, Fenster, Tür), gemeldet vom Hausgenerator in `terrain.ts`. |
 | `world/altbau.ts` | D1410: Altbau-Baukasten für jedes aufgemessene Haus: Wände mit Öffnungen, Fenster, Tür, Pfannendach, Rinne, Fallrohr. |

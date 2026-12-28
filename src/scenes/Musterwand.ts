@@ -3,7 +3,7 @@
 import * as T from 'three';
 import daten from '../../content/dorfheute.json';
 import { mulberry } from '../world/wandschaden.js';
-import { dorfmessAus } from '../world/dorfheute.js';
+import { DORF_TIEFE, dorfmessAus } from '../world/dorfheute.js';
 import { nagelbrett, type Musterbau, type Punkt, type Vorrat } from './Musterbau.js';
 
 import { ausbruch, schutt, schuttUV, aufbau, LAGE, type Feld, type Flaeche } from '../world/putzbruch.js';
@@ -63,7 +63,7 @@ export function musterwand(b: Musterbau,vorrat:Vorrat) {
     const m=putz;
     m.customProgramCacheKey=()=>'hofhimmel-1684';
     m.onBeforeCompile=sh=>{
-      putzrelief(sh,bilder,false,!dorfmessAus('putzpom'));
+      putzrelief(sh,bilder,false,!dorfmessAus('putzpom'),DORF_TIEFE);
       sh.uniforms.uHofhimmel={value:daten.muster.himmelsanteil};
       sh.vertexShader='varying float vHofwand;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vHofwand = step(-.04,position.z) * step(.5,normal.z);`);

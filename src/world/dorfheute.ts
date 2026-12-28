@@ -6,11 +6,29 @@ const parameter = new URLSearchParams(typeof location === 'undefined' ? '' : loc
 export const dorfheuteAn = (suche: URLSearchParams) => suche.get('dorfheute') !== '0';
 export const DORFHEUTE_AN = dorfheuteAn(parameter);
 
-type Messgruppe = 'gras' | 'putzpom' | 'ranken' | 'dach' | 'block' | 'halle' | 'kleinteile';
+type Tempogruppe = 'sicht' | 'stufen' | 'tiefe' | 'schatten' | 'graslast' | 'laub' | 'pfannen' | 'puffer' | 'nachlauf';
+type Messgruppe = 'gras' | 'putzpom' | 'ranken' | 'dach' | 'block' | 'halle' | 'kleinteile'
+  | Tempogruppe | 'efeu' | 'putzmuster';
 /** Nur die benannte Gruppe für den Gegenlauf weglassen. Ohne Dorf bleibt jede Angabe wirkungslos. */
 export function dorfmessAus(gruppe: Messgruppe, suche = parameter): boolean {
   return dorfheuteAn(suche) && suche.get('dorfmess') === gruppe;
 }
+/** D1700–D1702. Gegenlauf immer mit demselben Dorf und genau einer Änderung weniger. */
+export function dorfversuch(gruppe: Tempogruppe | 'efeu' | 'putzmuster', suche = parameter) {
+  const name = gruppe === 'efeu' ? 'dorfefeu' : gruppe === 'putzmuster' ? 'dorfputz' : 'dorftempo';
+  return dorfheuteAn(suche) && suche.get(name) === '1' && !dorfmessAus(gruppe, suche);
+}
+export const DORF_SICHT = dorfversuch('sicht');
+export const DORF_STUFEN = dorfversuch('stufen');
+export const DORF_TIEFE = dorfversuch('tiefe');
+export const DORF_SCHATTEN = dorfversuch('schatten');
+export const DORF_GRAS = dorfversuch('graslast');
+export const DORF_LAUB = dorfversuch('laub');
+export const DORF_PFANNEN = dorfversuch('pfannen');
+export const DORF_PUFFER = dorfversuch('puffer');
+export const DORF_NACHLAUF = dorfversuch('nachlauf');
+export const DORFEFEU_AN = dorfversuch('efeu');
+export const DORFPUTZ_AN = dorfversuch('putzmuster');
 export const DORFSTRASSE = dorf.strasse;
 export type Bauzeit = keyof typeof dorf.epochen;
 
