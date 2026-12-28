@@ -114,6 +114,7 @@ const schraegerSprung:Plan = {name:'sprung_schraeg',bilder:156,lauf:150,ab:72};
 
 export async function anatomielauf(bild:Bild, vorher=false) {
   const einhaengen = spielbild();
+  const bahnfehler:string[]=[];
   const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   lader.register(()=>({name:'OhneTextur',loadMaterial:async()=>new THREE.MeshStandardMaterial()}));
   const glb = (pfad:string)=>lader.parseAsync(Uint8Array.from(readFileSync('public'+pfad)).buffer,'');
@@ -154,6 +155,7 @@ export async function anatomielauf(bild:Bild, vorher=false) {
   // Im Vergleichslauf denselben Spielbild-Aufruf unverändert ausführen.
   // Nur die neue Korrektur auslassen und die alten Fingerspuren einsetzen.
   class OhneKorrektur {
+    fuehrung={schritt:()=>0};
     loese() {}
     schritt() {}
   }
@@ -162,7 +164,7 @@ export async function anatomielauf(bild:Bild, vorher=false) {
   // Knotenmatrix einschließlich des gleitenden Axtgriffs mitnehmen.
   const spitze = (art:WaffenArt)=>waffen[art].localToWorld(
     new THREE.Vector3(0,FIGUR.kimodo.ausweichschritt.schaft[art][0],0));
-  let vorKorrektur:THREE.Vector3|undefined;
+  let vorKorrektur:THREE.Vector3|undefined, vorGriff:THREE.Vector3|undefined;
   const blaetter=['l','r'].map(s=>scene.getObjectByName('clavicle_'+s)!);
   const glieder:THREE.Object3D[]=[];
   scene.traverse(b=>{ if(/^(thumb|index|middle|ring|pinky)_0[123]_/.test(b.name)) glieder.push(b); });
@@ -170,6 +172,14 @@ export async function anatomielauf(bild:Bild, vorher=false) {
   const roh:Vorher={stielgriff:false,blatt:blaetter.map(()=>new THREE.Quaternion()),finger:glieder.map(()=>new THREE.Quaternion()),
     ort:new THREE.Vector3(),lage:new THREE.Quaternion()};
   class MitVergleich extends Kimodoanatomie {
+    constructor(...args:ConstructorParameters<typeof Kimodoanatomie>) {
+      super(...args);
+      const schritt=this.fuehrung.schritt.bind(this.fuehrung);
+      this.fuehrung.schritt=(...werte)=>{
+        vorGriff=werte[1]?spitze(werte[1]):undefined;
+        return schritt(...werte);
+      };
+    }
     override schritt(...werte:Parameters<Kimodoanatomie['schritt']>) {
       blaetter.forEach((b,i)=>roh.blatt[i].copy(b.quaternion).normalize());
       glieder.forEach((b,i)=>roh.finger[i].copy(b.quaternion));
@@ -177,7 +187,7 @@ export async function anatomielauf(bild:Bild, vorher=false) {
       roh.stielgriff=griff>0;
       vorKorrektur=undefined;
       if(waffe && art==='hieb') {
-        vorKorrektur=spitze(waffe);
+        vorKorrektur=vorGriff;
         hand('r').getWorldPosition(roh.ort);
         hand('r').getWorldQuaternion(roh.lage).normalize();
       }
@@ -206,6 +216,33 @@ export async function anatomielauf(bild:Bild, vorher=false) {
     const p=o.position.clone(), q=o.quaternion.clone();
     ruhe.push(()=>{ o.position.copy(p); o.quaternion.copy(q); });
   });
+  // D1463, Blatt 1 Nr. 23. Nur ein Abstand zwischen Daumen und
+  // Zeigefinger sagt nichts über die Öffnung zum Handteller aus.
+  const haut=new Map<string,(()=>THREE.Vector3)[]>();
+  const rumpf:(()=>THREE.Vector3)[]=[];
+  if(!vorher) scene.traverse(m=>{
+    if(!(m instanceof THREE.SkinnedMesh) || /Schatten/.test(m.name)) return;
+    const {skinIndex}=m.geometry.attributes;
+    for(let i=0;i<skinIndex.count;i++) {
+      const n=m.skeleton.bones[skinIndex.getX(i)].name;
+      const ort=()=>m.getVertexPosition(i,new THREE.Vector3()).applyMatrix4(m.matrixWorld);
+      if(/^(pelvis|spine_0[123]|thigh_r|calf_r)$/.test(n)) rumpf.push(ort);
+      if(!/^(hand|(?:index|middle|ring|pinky)_03)_[lr]$/.test(n)) continue;
+      if(!haut.has(n)) haut.set(n,[]);
+      haut.get(n)!.push(ort);
+    }
+  });
+  const hautpunkte=(name:string)=>haut.get(name)!.map(p=>p());
+  const sprintfaust=new Set<string>();
+  const pruefeFaust=(s:string)=>{
+    const teller=hautpunkte('hand_'+s);
+    const kuppen=['index','middle','ring','pinky'].map(n=>hautpunkte(n+'_03_'+s));
+    const quer=new THREE.Vector3(1,0,0).applyQuaternion(scene.getObjectByName('index_03_'+s)!.getWorldQuaternion(new THREE.Quaternion()));
+    const breite=kuppen[0].map(v=>v.dot(quer));
+    const luecke=Math.max(...kuppen.map(ps=>Math.sqrt(Math.min(...ps.flatMap(v=>teller.map(p=>v.distanceToSquared(p)))))));
+    if(luecke<(Math.max(...breite)-Math.min(...breite))/2) sprintfaust.add(s);
+  };
+  const vorherLinks=new THREE.Quaternion();
   for (const waffe of ['ohne',...arten] as const) {
     griffe.forEach(g=>g.loese());
     ruhe.forEach(zurueck=>zurueck());
@@ -290,10 +327,54 @@ export async function anatomielauf(bild:Bild, vorher=false) {
         if (i<0) continue;
         gruppe.updateMatrixWorld(true);
         const [art,clip]=lies();
-        if(!vorher && waffe!=='ohne' && s.phase==='aktiv') {
-          assert.ok(vorKorrektur,waffe+' '+name+' Bild '+i+' ohne Hiebbahn');
-          const weg=spitze(waffe).distanceTo(vorKorrektur);
-          assert.ok(weg<=.05,waffe+' '+name+' Bild '+i+' Spitze '+weg+' m');
+        if(!vorher && gezogen) {
+          const schaft=new THREE.Vector3(0,-1,0).applyQuaternion(waffen[waffe].quaternion);
+          assert.ok(Math.abs(schaft.y)<=Math.sin(anatomie.tragen.schraeg*Math.PI/180)+1e-8,waffe+' Griffschräge '+name+' '+i);
+        }
+        if(!vorher && waffe==='ohne' && name==='sprint_halt' && i>=140 && i<=158)
+          for(const s of ['l','r']) if(!sprintfaust.has(s)) pruefeFaust(s);
+        if(!vorher && (waffe==='klinge' || waffe==='axt') && (name==='stand'||name==='gehen_laufen'||name==='sprint_halt')) {
+          const g=waffen[waffe], lage=g.getWorldQuaternion(new THREE.Quaternion());
+          const schneide=new THREE.Vector3(-1,0,0).applyQuaternion(lage);
+          const blatt=new THREE.Vector3(0,-1,0).applyQuaternion(lage);
+          const h=hand('r').getWorldQuaternion(new THREE.Quaternion());
+          assert.ok(schneide.y<0 && schneide.x>0 && blatt.z<0,waffe+' Schneide '+name+' '+i);
+          assert.ok(new THREE.Vector3(0,0,1).applyQuaternion(h).z<0 && new THREE.Vector3(-1,0,0).applyQuaternion(h).x<0);
+          if(name==='stand') {
+            assert.ok(Math.abs(Math.atan2(-blatt.y,-blatt.z)*180/Math.PI-anatomie.tragen[waffe])<3);
+            if(waffe==='axt') assert.ok(g.worldToLocal(hand('r').getWorldPosition(new THREE.Vector3())).y<0);
+          }
+          // Vertikale Trennebene zwischen der verformten rechten
+          // Körperseite und dem geladenen Waffennetz auf der Geraden.
+          if(i===32 || name!=='stand' && i>=100 && i<=160 && i%4===0) {
+            assert.ok(rumpf.length);
+            const innen=new THREE.Box3().setFromObject(g,true).min.x;
+            assert.ok(rumpf.every(p=>p().x<innen),waffe+' Abstand '+name+' '+i);
+          }
+        }
+        if(!vorher && waffe==='speer' && (name==='stand'||name==='gehen_laufen'||name==='sprint_halt')) {
+          assert.ok(vorGriff && spitze('speer').distanceTo(vorGriff)<1e-6,'Speerspitze beim Tragen '+name+' '+i);
+        }
+        if(!vorher && waffe==='speer' && (name==='leicht'||name==='schwer')) {
+          const links=hand('l').getWorldQuaternion(new THREE.Quaternion()).normalize();
+          const grenze=anatomie.schulter.tempo+anatomie.ellbogen.tempo+anatomie.unterarm.tempo+anatomie.handwechsel.schlag;
+          if(i) assert.ok(links.angleTo(vorherLinks)*60*180/Math.PI<grenze,'Umschlagen '+name+' '+i);
+          vorherLinks.copy(links);
+          if(i===74 || s.phase==='aktiv') {
+            const griff=griffe.find(g=>g.waffe===waffen.speer)!;
+            const [a,b]=griff.lagen.l!;
+            const p=new THREE.Vector3().fromArray(a.ort).lerp(new THREE.Vector3().fromArray(b.ort),griff.schraegLinks);
+            waffen.speer.worldToLocal(hand('l').localToWorld(p));
+            const radius=p.y<-.745?.0142:.0165; // tools/waffenentwurf.py, Fanggabel
+            assert.ok(roh.stielgriff && Math.hypot(p.x,p.z)<radius,'Speergriff '+name+' '+i+' '+Math.hypot(p.x,p.z));
+          }
+        }
+        if(!vorher && gezogen && (art==='hieb'||art==='block'||art==='rolle'||tritt||s.phase==='aktiv')) {
+          const vorher=art==='hieb'||s.phase==='aktiv'?vorKorrektur:vorGriff;
+          assert.ok(vorher,waffe+' '+name+' Bild '+i+' ohne Waffenbahn');
+          const weg=spitze(waffe).distanceTo(vorher);
+          const grenze=s.phase==='aktiv'?.05:.25;
+          if(weg>grenze) bahnfehler.push(waffe+' '+name+' Bild '+i+' '+s.phase+' Spitze '+weg+' m');
         }
         if(schraeg && !vorher && i>=80 && i<=112) {
           if(art==='luft') assert.equal(sw.laufwinkel,0);
@@ -313,4 +394,6 @@ export async function anatomielauf(bild:Bild, vorher=false) {
       if(plan.ab!==undefined) assert.ok(luft.nr>0,name);
     }
   }
+  if(!vorher) assert.equal(sprintfaust.size,2,'Sprintfaust beidseits, alle Kuppen innerhalb einer halben Fingerbreite');
+  assert.deepEqual(bahnfehler,[],'Waffenbahn vor und nach Griff und Anatomie\n'+bahnfehler.join('\n'));
 }

@@ -1608,6 +1608,7 @@ export const Anatomie=z.object({
   schulter:z.object({...segment,heben:umfang(),zurueck:umfang(50)}).strict(),
   ellbogen:z.object({...segment,beugen:umfang(150),achse:umfang(90)}).strict(),
   unterarm:z.object({...segment,ein:umfang(80),aus:umfang(80)}).strict(),
+  tragen:z.object({klinge:umfang(90),axt:umfang(90),kopf:z.number().positive(),faust:z.number().positive(),schraeg:umfang(25),quelle:quelleAnatomie}).strict(),
   handwechsel:z.object({schlag:umfang(900),sonst:umfang(300),quelle:quelleAnatomie}).strict(),
   hand:z.object({...segment,beugen:umfang(70),strecken:umfang(60),daumen:umfang(20),kleinfinger:umfang(30)}).strict(),
   huefte:z.object({...segment,beugen:umfang(120),strecken:umfang(25),ab:umfang(45),an:umfang(30)}).strict(),
@@ -1616,6 +1617,8 @@ export const Anatomie=z.object({
   ballen:z.object({...segment,heben:umfang(45)}).strict(),
   wirbel:wirbelgrenzen,hals:wirbelgrenzen,
   finger:fingerglied.extend({
+    sprint:z.array(umfang(90)).length(4),sprintquelle:quelleAnatomie,
+    handhoehe:z.tuple([z.number().min(0),z.number().max(1)]).refine(([a,b])=>a<b),
     ringGriff:umfang(),anlegen:z.array(z.number().min(-30).max(30)).length(4),
     daumenAuf:umfang(90),laufquelle:quelleAnatomie,
   }),daumen:fingerglied,

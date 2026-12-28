@@ -6789,7 +6789,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     if (fein) lz!.traegheit.ende(kimodo?.angepassterSprint && kimodo.verzoegert && kimodo.cmu);
     // D924: Zuletzt der Arm mit dem Eimer, damit keine Blende von der Haltung ausgeht.
     trage?.schritt(dt, schritt.current.haende.traegt);
-    const stielgriff = gleiteAxt();
+    let stielgriff = gleiteAxt();
     const ausweichen = KIMODO && held && art === 'rolle' && ziel === clips.rolle;
     if (zusatz && fein) {
       if (ausweichen && rollgruppe && hoeheAn)
@@ -6806,6 +6806,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         // die Richtung des Absprungs, die Bahn folgt dem wirklichen Weg.
         const frei = !tritt && (!k || k.phase==='bereit');
         const koerper = zusatz.sprung.flugrichtung ?? gruppe.current?.rotation.y ?? laufblick;
+        stielgriff = zusatz.anatomie.fuehrung.schritt(griffe.current.find(g=>g.waffe.visible),handwaffe,
+          frei && freiBewaffnet && (art==='gang'||art==='stand'||art==='wende'),koerper,zusatz.last.armschwung,stielgriff,
+          Math.min(dt,.1)*ZEITLUPE,!tritt && (art==='gang'||art==='stand'||art==='hut'),art==='hieb',k?.vorlauf ?? FIGUR.kimodo.bereit.wechsel,k?.phase==='aktiv');
         zusatz.anatomie.schritt(handwaffe,stielgriff,hoeheAn,tempo,Math.min(dt,.1)*ZEITLUPE,art,tritt?.blick ?? (frei ? koerper : laufblick),
           waffenpose?.fokus ?? null,!!tritt,!!probe && art!=='stand',!!handwaffe,ausweichen ? ziel.time : undefined,
           frei && tempo>0 ? schritt.current.bahn : undefined);

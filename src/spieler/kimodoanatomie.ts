@@ -5,6 +5,7 @@ import type { baueSohlenkontakt } from './sohlenkontakt.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import A from '../../content/anatomie.json';
 import { GRAD } from '../figur/werte.js';
+import { Kimodofuehrung } from './kimodofuehrung.js';
 import { Kimodoblick } from './kimodoblick.js';
 import { BEWEGUNG, GEHEN } from './tempo.js';
 import { LAUFHAND } from './leerehaende.js';
@@ -24,9 +25,10 @@ function seite(figur:Object3D,s:string,vz:number) {
   const basis=new Q().setFromAxisAngle(y,-vz*A.ellbogen.achse*GRAD);
   const finger=['index','middle','ring','pinky'].flatMap((n,f)=>[1,2,3].map((j,i)=>({
     ...kn(n+'_0'+j),grund:j===1,max:[A.finger.grund,A.finger.mitte,A.finger.ende][i],
+    sprint:A.finger.sprint[f]/A.finger.grund,
     beugen:LAUFHAND[i]*GRAD,anlegen:vz*A.finger.anlegen[f]*grad
   })));
-  return {finger,daumen:kn('thumb_01'),vz,basis,achse:x.clone().applyQuaternion(basis),o:kn('thigh'),u:kn('calf'),f:kn('foot'),
+  return {finger,bund:figur.getObjectByName('spine_01')!,daumen:kn('thumb_01'),vz,basis,achse:x.clone().applyQuaternion(basis),o:kn('thigh'),u:kn('calf'),f:kn('foot'),
     ball:kn('ball'),blatt:kn('clavicle'),arm:kn('upperarm'),elle:kn('lowerarm'),hand:kn('hand'),
     alt:new Map<string,number>(),dauer:new Map<string,number>()};
 }
@@ -306,12 +308,25 @@ function arm(s:Seite,dt:number,arbeit:boolean,waffe?:WaffenArt) {
 // Finger an die Breiten der Haut am Waldläufer-Rig an.
 // Der sofortige Wechsel in den Klingenhalt braucht am rechten Ringfinger
 // eine Vorbeugung von mindestens Griffwinkel minus einem 60-Hz-Schritt.
-function freieFinger(s:Seite,schluss:number) {
-  for(const {b,ruhe,max,grund,beugen,anlegen} of s.finger) {
+function freieFinger(s:Seite,schluss:number,dt:number) {
+  // Blatt 1 Nr. 23 und 35. Die Höhe kommt aus dem jeweiligen
+  // Armschwung, auch ohne eine eigene Fingerspur im Sprintclip.
+  let faust=0;
+  if(schluss>.5) {
+    const bund=s.bund.getWorldPosition(v).y;
+    const hoehe=(s.hand.b.getWorldPosition(v).y-bund)/Math.max(1e-6,s.arm.b.getWorldPosition(v).y-bund);
+    const [unten,oben]=A.finger.handhoehe;
+    faust=(2*schluss-1)*(1-MathUtils.smoothstep(hoehe,unten,oben));
+  }
+  for(const {b,ruhe,max,grund,beugen,anlegen,sprint} of s.finger) {
     const min=b.name==='ring_01_r' ? A.finger.ringGriff-A.finger.tempo/60 : 0;
     const k=b.quaternion;
     e.setFromQuaternion(grund ? q.copy(ruhe).invert().multiply(k).normalize() : k,'XZY');
     e.x=clamp(e.x+beugen*schluss,min*GRAD,max*A.arbeit*grad);
+    if(grund || b.name.includes('_02_')) {
+      const soll=MathUtils.lerp(e.x,max*sprint*grad,faust);
+      e.x=folge(s,b.name,soll,0,max,A.finger.tempo,dt,true);
+    }
     if(grund) e.z=anlegen;
     k.setFromEuler(e);
     if(grund) k.premultiply(ruhe);
@@ -324,11 +339,13 @@ function freieFinger(s:Seite,schluss:number) {
 }
 
 export class Kimodoanatomie {
+  readonly fuehrung;
   private readonly blick;
   private readonly seiten;
   private readonly glieder;
   private gesetzt=false;
   constructor(figur:Object3D,private readonly sohle:Sohle) {
+    this.fuehrung=new Kimodofuehrung(figur);
     this.blick=new Kimodoblick(figur);
     this.seiten=[seite(figur,'l',1),seite(figur,'r',-1)];
     this.glieder=this.seiten.flatMap(s=>[s.o,s.u,s.f,s.ball,s.blatt,s.arm,s.elle,s.hand,s.daumen,...s.finger]);
@@ -336,6 +353,7 @@ export class Kimodoanatomie {
   loese() {
     this.blick.loese();
     if(this.gesetzt) for(const {b,alt} of this.glieder) b.quaternion.copy(alt);
+    this.fuehrung.loese();
     this.gesetzt=false;
   }
   schritt(waffe:WaffenArt|undefined,stielgriff:number,boden:Boden|undefined,tempo:number,...werte:Parameters<Kimodoblick['schritt']>) {
@@ -346,11 +364,22 @@ export class Kimodoanatomie {
     for(const {b,alt} of this.glieder) alt.copy(b.quaternion);
     this.gesetzt=true;
     for(const s of this.seiten) {
-      if(arbeit && (s.vz===1 ? !stielgriff : !waffe)) freieFinger(s,schluss);
+      if(arbeit && (s.vz===1 ? !stielgriff : !waffe)) freieFinger(s,schluss,dt);
       const vorher=[s.alt.get('vor')??0,s.alt.get('knie')??0,s.alt.get('fuss')??0];
       bein(s,dt,arbeit);
       if(boden && art!=='luft') aufsetzen(s,this.sohle,boden,dt,vorher,arbeit);
-      arm(s,dt,arbeit,waffe);
+      if(this.fuehrung.aktiv) {
+        // Das Schlüsselbein trägt die D1463-Mitbewegung zusätzlich
+        // zur bereits gelösten Schulterlage. Die Hand bleibt im Raum.
+        const c=s.blatt.b.quaternion,a=s.arm.b.quaternion;
+        oben.copy(brust).multiply(c).multiply(a);
+        const hub=acos(-v.copy(y).applyQuaternion(oben).y);
+        const anteil=Math.max(0,hub-A.mitbewegung.schulterAb*GRAD)*A.mitbewegung.schulterAnteil;
+        q.setFromAxisAngle(v.copy(s.arm.b.position).normalize(),s.vz*anteil);
+        c.multiply(q);
+        a.premultiply(q.invert());
+      } else arm(s,dt,arbeit,waffe);
+      (s.vz>0?this.fuehrung.links:this.fuehrung.rechts).merke();
     }
     this.blick.schritt(...werte);
   }

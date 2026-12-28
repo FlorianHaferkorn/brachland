@@ -18,6 +18,7 @@
   "schulter":{"heben":180,"zurueck":50,"tempo":1800,"quelle":"Setzung, Auftrag kimodo23, ohne Beleg"},
   "ellbogen":{"beugen":150,"achse":30,"tempo":1800,"quelle":"Setzung, Auftrag kimodo23, ohne Beleg, Scharnierachse aus Auf_Lauf (D1338)"},
   "unterarm":{"ein":80,"aus":80,"tempo":1800,"quelle":"sncc.ca, aus Suchergebnis, Seite nicht selbst gelesen. Null bei Daumen oben"},
+  "tragen":{"klinge":42,"axt":13,"kopf":0.124,"faust":0.105,"schraeg":25,"quelle":"kimodo25, Foto 1 (Lehner) in der Bildebene von (884,211) nach (543,522), rechts gespiegelt. Foto 3 (Pacific Southwest Region 5) (271,424) bis (514,481). Größter Kopf in m aus waffenentwurf.py Spalthammer, Stufe 2, Faustbreite in m aus D1329. Schräggriff bis 25 Grad laut Auftrag zu Foto 4."},
   "handwechsel":{"schlag":900,"sonst":300,"quelle":"Setzung, Auftrag kimodo24, ohne Beleg. Handgelenk relativ zum Unterarmende in Grad/s, einschließlich Clipwechsel."},
   "hand":{"beugen":70,"strecken":60,"daumen":20,"kleinfinger":30,"tempo":1800,"quelle":"DVA GARP 3.5.1, aus Suchergebnis, Seite nicht selbst gelesen"},
   "huefte":{"beugen":120,"strecken":25,"ab":45,"an":30,"tempo":1800,"quelle":"Setzung, Auftrag kimodo23, ohne Beleg"},
@@ -27,6 +28,9 @@
   "wirbel":{"beugen":90,"strecken":45,"drehen":45,"neigen":45,"tempo":1500,"quelle":"Setzung, Auftrag kimodo23, ohne Beleg. Für die drei Rigsegmente nach knochen1/2, keine Einzelwirbel eines Menschen"},
   "hals":{"beugen":45,"strecken":45,"drehen":70,"neigen":45,"tempo":350,"quelle":"Teil der gemeinsamen Kopfgrenze, DVA GARP 3.5.1, aus Suchergebnis, Seite nicht selbst gelesen"},
   "finger":{
+    "sprint":[78,80,78,78],
+    "handhoehe":[0.17,0.33],
+    "sprintquelle":"Blatt 1 Nr. 23 (Faust) und 35 (halb offen), Handgelenk über Bund im Verhältnis zu Schulter über Bund, rund 19/110 und 42/128. Am Rig ab spine_01. Grundwinkel in Grad bis auf etwa ein Viertel Fingerbreite an den Handteller, Mitte im Verhältnis der Gelenkbereiche. Endglied wie kimodo24.",
     "anlegen":[-16,-6,6,18],
     "daumenAuf":8.65,
     "laufquelle":"kimodo24, blatt1.jpg Nr. 35 halb offen, blatt2.jpg Nr. 39 und 52 Finger dicht und Daumen aufliegend. Grad im Rig w-waldlaeufer-fein aus Hautabstand, Grundgelenke Z links ab Bindung und Daumenwurzel X. Keine gemessenen Menschenwinkel.",

@@ -11,6 +11,8 @@ import { blickImRaum, kopfGegenBrust } from '../src/spieler/kimodoblick.js';
 import { anatomielauf } from './anatomielauf.js';
 
 assert.ok(Anatomie.safeParse(A).success);
+assert.equal(Anatomie.safeParse({...A,tragen:{...A.tragen,schraeg:26}}).success,false);
+assert.equal(Anatomie.safeParse({...A,finger:{...A.finger,sprint:[78,80,78]}}).success,false);
 assert.equal(Anatomie.safeParse({...A,scharnier:9}).success,false);
 assert.equal(Anatomie.safeParse({...A,knie:{...A.knie,beugen:151}}).success,false);
 assert.equal(Anatomie.safeParse({...A,finger:{...A.finger,anlegen:[0,0,0]}}).success,false);
@@ -226,7 +228,7 @@ if(bericht) {
 // Kimodo24: je Waffe, Folge, Seite, Achse und Richtung ein Istwert.
 // Keine neue Position, kein größerer Ausschlag, keine Karteileichen.
 // Verbesserungen unmittelbar in der Liste nachführen.
-const rest=new Map(Object.entries(altlasten));
+const rest=new Map(Object.entries<{bild:number,wert:number,grenze:number}>(altlasten));
 for(const [id,a] of offen) {
   const alt=rest.get(id);
   if(!alt || alt.grenze!==a.grenze || Math.abs(a.wert-alt.wert)>1e-6) {

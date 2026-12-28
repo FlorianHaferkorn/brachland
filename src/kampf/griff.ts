@@ -249,7 +249,20 @@ class Halt {
 /** Mittelhand im Raum der Hand (vom Handgelenk zum Mittelfingeransatz) und grösster Schritt der Winkel je Bild, rad. */
 const MITTELHAND = new THREE.Vector3(0, 1, 0), SCHNELL = 0.24;
 
-export interface Griff { /** Vor dem Mixer: gibt die Bewegung des Clips zurück. */ loese(): void; /** Nach Mixer und Gleiten. Rückgabe: wie fest die linke Hand liegt, 0..1. */ schritt(): number; /** Stellt die Waffe zurück. */ weg(): void }
+export interface Griff {
+  readonly waffe: THREE.Object3D;
+  /** D1463. Dieselben Kontaktpunkte und Fingerglieder wie beim Greifen. */
+  readonly endeLinks: number;
+  readonly schraegLinks: number;
+  readonly schraegRechts: number;
+  readonly lagen: { r: Hand[]; l?: Hand[] };
+  finger(rechts: number, links: number, gewicht: number): void;
+  /** Gibt dem Mixer die Bewegung des Clips zurück. */
+  loese(): void;
+  /** Liefert nach Mixer und Gleiten das Gewicht der linken Hand von 0 bis 1. */
+  schritt(): number;
+  weg(): void;
+}
 
 /** D1348: Schlüssel in `griffe.json` ist der Dateiname der Figur. Die feine Fassung hat andere Hände als die alte gleicher Gestalt. */
 export const griffgestalt = (pfad: string): string => pfad.replace(/^.*\/|\.glb$/g, '');
@@ -321,6 +334,14 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
   const _qW = new THREE.Quaternion(), pW = new THREE.Vector3(), schub = new THREE.Vector3();
 
   return {
+    waffe, lagen: { r: g.r, l: g.l },
+    get endeLinks() { return sitz?.ende ?? 0; },
+    get schraegLinks() { return L?.schraeg ?? 0; },
+    get schraegRechts() { return R.schraeg; },
+    finger(r, l, w) {
+      for (const t of rechts) lege(t, r, 1);
+      for (const t of links) lege(t, l, w);
+    },
     loese() { for (const t of alle) if (t.q.equals(t.gesetzt)) t.q.copy(t.frei); zurueck(); },
     schritt() {
       if (!waffe.visible || waffe.parent !== handR) { R.neu = true; if (L) L.neu = true; return 0; }

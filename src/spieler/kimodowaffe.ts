@@ -183,6 +183,7 @@ export class Kimodowaffe {
   private readonly frei: T.Object3D;
   private readonly links: T.Object3D;
   private readonly last = neueFeder();
+  armschwung = 0;
   private readonly koerper = { klinge:waffenkoerper('klinge'), axt:waffenkoerper('axt'), speer:waffenkoerper('speer') };
   private readonly bremszeit = schwung(this.koerper.klinge).bremszeit;
 
@@ -220,6 +221,7 @@ export class Kimodowaffe {
     const schulter = this.arm.getWorldPosition(p);
     const weg = -this.hand.getWorldPosition(ziel).sub(schulter).dot(hinten);
     const hub = federSchritt(this.last,gang ? w.weg*weg : 0,w.halbwert*Math.sqrt(this.koerper[art].masse),dt);
+    this.armschwung = hub;
     const vor = w.vor+hub;
     ziel.copy(schulter).addScaledVector(hinten,-vor);
     ziel.y -= Math.sqrt(Math.max(0,w.tief**2+w.vor**2-vor**2));
