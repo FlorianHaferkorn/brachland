@@ -339,6 +339,10 @@ export function saumkarten(baum: BaumRaster) {
         if(!ort) continue;
         const abstand=Math.hypot(ort.x-mx,ort.z-mz);
         if(abstand<=radius) ringe[Math.floor(abstand)].push(ort);
+        if(ort.weiter) {
+          const d=Math.hypot(ort.weiter.x-mx,ort.weiter.z-mz);
+          if(d<=radius) ringe[Math.floor(d)].push(ort.weiter);
+        }
       }
     }
     for(const k of cache.keys()) {

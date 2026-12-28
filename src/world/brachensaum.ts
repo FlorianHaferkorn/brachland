@@ -3,6 +3,7 @@
 import wild from '../../content/wildwuchs.json';
 import { DORFSTRASSE } from './dorfheute.js';
 import { fugenabstand } from './strassenbrache.js';
+import { WILDWUCHS4_AN } from './wildwuchs.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import type { HoehenFeld } from './lod.js';
 import type { baueWildwechsel } from './wildwechsel.js';
@@ -26,23 +27,51 @@ export function baueBrachensaum(bewohnt: readonly Punkt[], frei: Freiheit, feld:
         !(zwischenraum && (wand <= hof.hofM || rand <= hof.wegrandM)) && !dickicht?.(x,z)) return;
     if (bewohnt.some(([u,v])=>(x-u)**2+(z-v)**2 < wild.pflegeM**2)
       || feld.wasserTiefe(x,z)>wild.wasserM || (feld.trittweg?.deckung(x,z)??0)>.25
-      || frei.hauptweg(x,z) || frei.wechsel(x,z)) return;
+      || ((!WILDWUCHS4_AN || rand > 0) && frei.hauptweg(x,z)) || frei.wechsel(x,z)) return;
     if (weg && rand <= 0) {
       // Bei Querungen und gepflegten Fahrspuren setzt der Wegbau selbst gras=0.
-      if (weg.gras<=0 || 1+rand/weg.halbbreite <= DORFSTRASSE.fahrspurAnteil) return;
+      if (weg.gras<=0) return;
+      if (WILDWUCHS4_AN) {
+        // Nur flache Streu und Grashorste im 2,5-m-Korridor. Mit der
+        // halben Diagonale der größten Kreuzkarte bleibt der Tritt frei.
+        const achse=weg.halbbreite+rand;
+        if (achse <= wild.freiraum.wechselM/2 + hof.halmM*1.08/Math.SQRT2
+          || fugenabstand(x,z)>DORFSTRASSE.fugenbreiteM/2) return;
+        return {keim:false,fuge:true,gras:true};
+      }
+      if (1+rand/weg.halbbreite <= DORFSTRASSE.fahrspurAnteil) return;
       if (fugenabstand(x,z) > DORFSTRASSE.fugenbreiteM/2) return;
     }
     const keim = wand > wild.freiraum.wandM && !frei.gesperrt(x,z,.5);
     return {keim,fuge:rand<=0,gras:keim || (rand<=0 && !frei.gesperrt(x,z,hof.halmM))};
   }
   const platz=(x:number,z:number,dickicht?:Probe)=>standort(x,z,strassen?.probe(x,z),dickicht);
-  function zelle(ix:number,iz:number,dickicht?:Probe) {
+  function fugenhorst(x:number,z:number,r:()=>number) {
+    // Ein Horst hält Altlaub fest. Die feuchte Fuge bleibt darunter grün.
+    return {x,z,laub:r()<b.laub,moos:true,keimling:true,gras:true,brombeere:false,
+      winkel:2*Math.PI*r(),mass:.82+.26*r()};
+  }
+  type Horst=ReturnType<typeof fugenhorst>;
+  function zelle(ix:number,iz:number,dickicht?:Probe): (Horst & {weiter?:Horst})|undefined {
     const r=mulberry(Math.imul(ix,73856093)^Math.imul(iz,19349663)^wild.saat);
     let x=ix+r(), z=iz+r();
     const weg=strassen?.probe(x,z);
     let ort=standort(x,z,weg,dickicht,true);
     // Bei 8 cm Fugenbreite trifft ein einziger Wurf je m² selten die Risse.
     // Nur über der Fahrbahn nachsuchen, jede Wurzel erneut gegen alle Sperren prüfen.
+    if (WILDWUCHS4_AN && weg && weg.rand<=0) {
+      // Dieselben sieben Versuche wie zuvor. Wo die Platte mehrere Risse
+      // hat, kann ein zweiter Horst außerhalb des ersten wurzeln.
+      let erster=ort ? fugenhorst(x,z,r) : undefined;
+      for (let i=1;i<hof.fugenproben;i++) {
+        x=ix+r(); z=iz+r();
+        if (erster && (x-erster.x)**2+(z-erster.z)**2 < (2*hof.halmM)**2) continue;
+        if (fugenabstand(x,z)>DORFSTRASSE.fugenbreiteM/2 || !platz(x,z,dickicht)?.fuge) continue;
+        if (erster) return {...erster,weiter:fugenhorst(x,z,r)};
+        erster=fugenhorst(x,z,r);
+      }
+      return erster;
+    }
     if (!ort && weg && weg.rand<=0) {
       for (let i=1;i<hof.fugenproben;i++) {
         x=ix+r(); z=iz+r();

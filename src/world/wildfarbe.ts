@@ -1,6 +1,7 @@
 /** D1724 · Reflexionsfarben für Birke und Streu. Keine eigene Lichtquelle. */
 import wild from '../../content/wildwuchs.json';
 import { kartenMaterial } from './efeukarten.js';
+import { WILDWUCHS4_AN } from './wildwuchs.js';
 
 const f = wild.farbe3;
 const rgb = (farbe: number[]) => `vec3(${farbe.map(k => k.toFixed(4)).join(',')})`;
@@ -19,6 +20,26 @@ export const WILDBIRKE_GLSL = /* glsl */ `
       birke = mix(birke,${rgb(f.borke)}*(.6+.8*rindeScan.a),max(schwarz,riss));
       holzFarbe = mix(birke,uRindeMoos*(.50+1.7*rindeScan.a),moos);`;
 
+/** D1724 · Der Fernatlas trägt keine Holzmaske. tools/baumbau.py
+ * (impostor_material) hellt nur die Rinde per SCREEN auf. In linearem
+ * RGB gilt damit Atlas = Sockel + (1 − Sockel) × Rinde. Der Blaukanal
+ * trennt diesen Sockel vom Laub. Der weiche Rand für gemischte Mip-Texel
+ * und die mittlere Reliefhöhe 0,5 als Ersatz für den fehlenden Höhenkanal
+ * sind Setzungen. Jede Ansicht vor der Winkelmischung behandeln. */
+export const WILDBIRKE_FERN_GLSL = /* glsl */ `
+varying float vBirkenHoehe;
+vec3 birkenAtlas(vec3 farbe) {
+  const vec3 sockel = .68 * vec3(.61,.58,.52);
+  float holz = smoothstep(.08, sockel.b, farbe.b);
+  vec3 rinde = max(vec3(0.), (farbe-sockel)/(1.-sockel));
+  float grau = dot(rinde, vec3(.2126,.7152,.0722));
+  float kork = smoothstep(.08,.38,grau*.75 + .5*.25);
+  vec3 schale = mix(${rgb(f.grau)},${rgb(f.kork)},kork);
+  float hoehe = smoothstep(${f.borkeM[0].toFixed(3)},${f.borkeM[1].toFixed(3)},vBirkenHoehe);
+  return mix(farbe, mix(${rgb(f.borke)},schale,hoehe), holz);
+}
+`;
+
 /** Die Laubpalette aus tools/streukarten.py ist im Atlas bereits mit 0,55
  * gewichtet. Nur die gegenseitige Abschattung der Lagen hinzunehmen.
  * Der Mindestwert für altes Laub aus D742 gilt vor der Beleuchtung.
@@ -26,6 +47,7 @@ export const WILDBIRKE_GLSL = /* glsl */ `
  * den Kartenrand auf. Weder weitere Texturen noch zusätzliche Geometrie. */
 export function wildstreuMaterial() {
   const m = kartenMaterial('streu', f.streuTiefe);
+  const streu = wild.streu4;
   const karte = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
   m.onBeforeCompile = (shader, renderer) => {
     karte.call(m, shader, renderer);
@@ -51,9 +73,16 @@ export function wildstreuMaterial() {
       `)
       .replace('#include <lights_physical_fragment>', /* glsl */ `
         diffuseColor.rgb = max(diffuseColor.rgb, ${rgb(f.altlaub)});
+${WILDWUCHS4_AN ? `        // Die linke untere Kachel trägt Kies und Moos. Nur
+        // organische Streu über ihre Helligkeit auf Braun bis Ocker abbilden.
+        if (vMapUv.y > .5 || vMapUv.x > .5) {
+          float laubwert = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+          diffuseColor.rgb = mix(${rgb(streu.braun)},${rgb(streu.ocker)},smoothstep(.025,.19,laubwert));
+          roughnessFactor = ${streu.rauheit.toFixed(3)};
+        }` : ''}
         #include <lights_physical_fragment>
       `);
   };
-  m.customProgramCacheKey = () => schluessel + '-wild';
+  m.customProgramCacheKey = () => schluessel + (WILDWUCHS4_AN ? '-wild4' : '-wild');
   return m;
 }

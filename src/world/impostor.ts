@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three';
 import { UEBERBLEND_GLSL } from './windmaterial.js';
+import { WILDBIRKE_FERN_GLSL } from './wildfarbe.js';
 import { kronenHoehe, type Kronenform } from './baum.js';
 
 /** D367: Breite des Übergabebandes Mittelstufe → Impostor in Metern, vor `ATTRAPPE_AB · weite`. */
@@ -87,11 +88,19 @@ const IMPOSTOR_PROJEKTION = /* glsl */ `
   float impSkala = length(instanceMatrix[0].xyz);
   mat3 impR = mat3(instanceMatrix) / impSkala;
   float impHoehe = length(instanceMatrix[1].xyz);
+  #ifndef LICHTNEIGUNG
   impR[1] = vec3(0.,1.,0.);
+  #endif
   vec3 zuKam = cameraPosition - impMitte;
   vec2 d = normalize(zuKam.xz + vec2(1e-5, 0.0));
   vec3 rechts = vec3(d.y, 0.0, -d.x);
+  #ifdef LICHTNEIGUNG
+  // Die Wurzel bleibt fest. Auch die Fernkarte dreht um die lokale Stammachse.
+  rechts = normalize(cross(impR[1],zuKam));
+  vec3 welt = impMitte + rechts * (transformed.x * impSkala) + impM[1].xyz * transformed.y;
+  #else
   vec3 welt = impMitte + rechts * (transformed.x * impSkala) + vec3(0.0, transformed.y * impHoehe, 0.0);
+  #endif
   vec4 mvPosition = viewMatrix * vec4(welt, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   // Kamera in Modellrichtung: R^T · d (Instanzdrehung ist reine Drehung um y)
@@ -137,7 +146,7 @@ varying vec2 vImpRechts;
 ` + UEBERBLEND_GLSL;
 
 /** Farbe und Deckung: zwei Ansichten gemischt; Alpha-Test wie das Laubloch; im Übergabeband das Gegenraster. */
-const IMPOSTOR_FARBE = /* glsl */ `
+const impostorFarbe = (wildbirke: boolean) => /* glsl */ `
   vec2 impUvA = vUvA, impUvB = vUvB;
   #ifdef KRONENFORM
   // Inverse der Kronenverformung des Netzes. Derselbe Atlas, weiter zwei Dreiecke pro Baum.
@@ -183,6 +192,8 @@ const IMPOSTOR_FARBE = /* glsl */ `
   #else
   vec4 impA = texture2D(uImpFarbe, impUvA), impB = texture2D(uImpFarbe, impUvB);
   #endif
+  ${wildbirke ? `impA.rgb = birkenAtlas(impA.rgb);
+  impB.rgb = birkenAtlas(impB.rgb);` : ''}
   vec4 impF = mix(impA, impB, vMisch);
   // Mip-Erosion ausgleichen: In der Ferne mittelt das Mip-Level dünne Stämme und Klumpen unter 0,5, der Wald
   // wurde licht (Bildpaar D367, erster Lauf). Deckung je Mip-Stufe um 25 % anheben (Golus, „Anti-aliased Alpha Test").
@@ -240,12 +251,14 @@ function karte(datei: string, farbe: boolean): THREE.Texture {
  */
 const MATERIALIEN = new Map<string, THREE.MeshStandardMaterial>();
 export function impostorMaterial(
-  datei: string, rahmen: ImpostorRahmen, ueberblend: { value: THREE.Vector2 }, form?: Kronenform,
+  datei: string, rahmen: ImpostorRahmen, ueberblend: { value: THREE.Vector2 }, form?: Kronenform, wildbirke = false, geneigt = false,
 ): THREE.MeshStandardMaterial {
-  const schluessel = form ? `${datei}:weltkrone` : datei;
+  const zusatz = (wildbirke ? '-wildbirke' : '') + (geneigt ? '-geneigt' : '');
+  const schluessel = (form ? `${datei}:weltkrone` : datei) + zusatz;
   let m = MATERIALIEN.get(schluessel);
   if (m) return m;
   m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  if (geneigt) m.defines = { ...m.defines, LICHTNEIGUNG: 1 };
   if (form) m.defines = { ...m.defines, KRONENFORM: 1 };
   const farbe = karte(`${datei}-farbe`, true), normal = karte(`${datei}-normal`, false);
   m.onBeforeCompile = (shader) => {
@@ -262,17 +275,18 @@ export function impostorMaterial(
       shader.uniforms.uBreitenfaktor = { value: rahmenbreite(rahmen, form) / rahmen.breite };
       shader.uniforms.uKroneEtage = { value: new THREE.Vector2(form.astEnde, form.fuelle) };
     }
+    const hoehe = wildbirke ? 'vBirkenHoehe = transformed.y * impHoehe;' : '';
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + IMPOSTOR_PARS_VERTEX)
-      .replace('#include <project_vertex>', '#ifdef USE_INSTANCING\n' + IMPOSTOR_PROJEKTION + '\n#else\n#include <project_vertex>\n#endif')
+      .replace('#include <common>', '#include <common>\n' + IMPOSTOR_PARS_VERTEX + (wildbirke ? 'varying float vBirkenHoehe;' : ''))
+      .replace('#include <project_vertex>', '#ifdef USE_INSTANCING\n' + IMPOSTOR_PROJEKTION + hoehe + '\n#else\n#include <project_vertex>\n#endif')
       // Schatten/Nebel/Weltlage lesen danach `mvPosition`; `worldpos_vertex` nimmt sonst die ungedrehte Lage.
       .replace('#include <worldpos_vertex>', '#ifdef USE_INSTANCING\nvec4 worldPosition = vec4(welt, 1.0);\n#else\n#include <worldpos_vertex>\n#endif');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + IMPOSTOR_PARS_FRAGMENT)
-      .replace('#include <map_fragment>', '#include <map_fragment>' + IMPOSTOR_FARBE)
+      .replace('#include <common>', '#include <common>\n' + IMPOSTOR_PARS_FRAGMENT + (wildbirke ? WILDBIRKE_FERN_GLSL : ''))
+      .replace('#include <map_fragment>', '#include <map_fragment>' + impostorFarbe(wildbirke))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + IMPOSTOR_NORMALE);
   };
-  m.customProgramCacheKey = () => form ? 'brachland-impostor-weltkrone' : 'brachland-impostor-v1';
+  m.customProgramCacheKey = () => (form ? 'brachland-impostor-weltkrone' : 'brachland-impostor-v1') + zusatz;
   MATERIALIEN.set(schluessel, m);
   return m;
 }

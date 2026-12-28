@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NodeIO } from '@gltf-transform/core';
+import sharp from 'sharp';
 import { Color, ImageLoader, ShaderLib, Texture, type Material, type WebGLRenderer } from 'three';
 import plan from '../content/wildwuchs.json';
 import { baueWindMaterial } from '../src/world/windmaterial.js';
@@ -9,6 +10,8 @@ import { wildstreuMaterial } from '../src/world/wildfarbe.js';
 import { baueBrachensaum } from '../src/world/brachensaum.js';
 import { baumRaster, streuDeckung, streuMatrizen, streuMatrizenSchritte } from '../src/world/streukarten.js';
 import { baumdatei } from '../src/world/wildmodell.js';
+import { weltKronenform } from '../src/world/baum.js';
+import { BAUM_UEBERBLEND, impostorMaterial } from '../src/world/impostor.js';
 
 function shader(m:Material) {
   const stand = {...ShaderLib.standard, uniforms:{}};
@@ -49,6 +52,39 @@ test('Nur Birken wechseln die Grundfarbe, Licht, Schatten, Relief und Blattdurch
   assert.equal(danach(wild.fragmentShader),danach(normal.fragmentShader));
   const {borke,grau,kork} = plan.farbe3;
   for (let i=0; i<3; i++) assert(0<borke[i] && borke[i]<grau[i] && grau[i]<kork[i] && kork[i]<.5);
+});
+
+test('Junge und alte Fernbirken korrigieren beide Ansichten vor der Mischung, auch im Altbestand', async t => {
+  t.mock.method(ImageLoader.prototype,'load',()=>({}));
+  for (const art of ['moorbirke','jungmoorbirke'] as const) {
+    const b = baumdatei(art,'fern'), r = b.impostor!;
+    const {data,info} = await sharp(`public/material/${b.datei}-farbe.webp`).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const [breite,hoehe] = r.zelle;
+    // Schaft unter dem ersten Ast laut tools/baumbau.py. Auch nach WebP
+    // muss der SCREEN-Sockel die Rinde vom blauen Anteil des Laubs trennen.
+    const y = Math.floor(hoehe*(1-(.10*b.hoehe-r.unten)/r.hoehe));
+    for (let i=0;i<r.ansichten;i++) {
+      let erkannt = false;
+      for (let x=0;x<breite;x++) {
+        const k = (y*info.width+i*breite+x)*4;
+        const blau = ((data[k+2]/255+.055)/1.055)**2.4;
+        if (data[k+3]>245 && blau>=.68*.52) erkannt = true;
+      }
+      assert(erkannt,`${b.datei} Schaft ${i}`);
+    }
+    for (const form of [undefined,weltKronenform(b.art,b.hoehe,b.variante)]) {
+      const standard = impostorMaterial(b.datei,r,BAUM_UEBERBLEND,form);
+      const birke = impostorMaterial(b.datei,r,BAUM_UEBERBLEND,form,true);
+      assert.notEqual(standard.customProgramCacheKey(),birke.customProgramCacheKey());
+      assert.doesNotMatch(shader(standard).fragmentShader,/birkenAtlas/);
+      const {vertexShader,fragmentShader} = shader(birke);
+      assert.match(vertexShader,/vBirkenHoehe = transformed.y \* impHoehe/);
+      assert.match(fragmentShader,/impA.rgb = birkenAtlas\(impA.rgb\);\s+impB.rgb = birkenAtlas\(impB.rgb\);\s+vec4 impF = mix/);
+      assert.match(fragmentShader,/smoothstep\(\.08, sockel.b, farbe.b\)/);
+      for (const farbe of [plan.farbe3.grau,plan.farbe3.kork,plan.farbe3.borke])
+        assert(fragmentShader.includes(`vec3(${farbe.map(k=>k.toFixed(4)).join(',')})`));
+    }
+  }
 });
 
 test('Streu behält den Atlas und löst seine Deckung vor dem Alpha-Test auf', t => {

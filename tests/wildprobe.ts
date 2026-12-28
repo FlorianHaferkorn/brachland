@@ -1,8 +1,8 @@
 import { ladeSpielwelt } from '../tools/spielwelt.js';
 
 /** Der D893-Aufbau mit den Grundvorkommen vor Heilung und dem Wildbachbett. */
-export async function wildprobe(id='oental') {
-  const spiel=await ladeSpielwelt(id,'wildwuchs=1'+(id==='aschefeld'?'&aschefeld=1':''));
+export async function wildbasis(id:string,schalter:string) {
+  const spiel=await ladeSpielwelt(id,schalter+(id==='aschefeld'?'&aschefeld=1':''));
   const {welt,region,bewohnt}=spiel;
   const {ankunft}=await import('../src/spiel/region.js');
   const {mitMoorgehoelz,torfrelief}=await import('../src/world/torfstadel.js');
@@ -46,9 +46,15 @@ export async function wildprobe(id='oental') {
   const heim=berichtigeHeimatplaetze(tiere,welt,feld);
   const eingabe=[region,welt,feld,bestand,heim,strassen,
     (x:number,z:number)=>!!klause?.freihalten(x,z)||!!maske?.enthaelt(x,z),lager] as const;
-  const wild=wildstand(...eingabe);
+  const gesamt=()=>wildstand(...eingabe);
   const start=(karte:import('../src/data/schema.js').Wildboden)=>wildstart(...eingabe,karte);
   maske?.textur.dispose();
   const anreise=id==='oental'?undefined:ankunft(region,region.nachbarn[0].region,feld.breiteMeter,feld.tiefeMeter);
-  return {spiel,feld,wild,start,anreise,heim,freiraum:wild.frei,ziele:wild.ziele,staemme:[...wild.alt,...wild.staemme]};
+  return {spiel,feld,gesamt,start,anreise,heim};
+}
+
+export async function wildprobe(id='oental') {
+  const {gesamt,...basis}=await wildbasis(id,'wildwuchs=1');
+  const wild=gesamt();
+  return {...basis,wild,freiraum:wild.frei,ziele:wild.ziele,staemme:[...wild.alt,...wild.staemme]};
 }

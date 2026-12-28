@@ -60,6 +60,11 @@ export function wildstart(region:Region, welt:Weltdaten, feld:HoehenFeld, bestan
     boden:(x,z)=>hoeheAufFlaeche(feld,x,z),
     seehoehe:y=>welt.hoeheMin+y*MASSSTAB.stauchung/MASSSTAB.ueberhoehung,
     strasse:(x,z)=>strassen?.probe(x,z)?.rand??Infinity,
+    einfahrt:(x,z)=>{
+      const rand=strassen?.probe(x,z);
+      // Die Wurzel sitzt im Boden unter der gebrochenen Decke.
+      return !!rand && welt.wege[rand.wegIndex].art==='service' && rand.strauch>0 && rand.gras>0;
+    },
     schutz:(x,z)=>gesperrt(x,z,'props') || !!schutz?.(x,z) || (region.id==='oental'
       && (beet(x,z) || !!hofwuchs(x,z) || !!einfahrtwuchs(x,z) || aufDecke(x,z))) || !!torfsperre(x,z),
     altradius:p=>stammabstand(p.art==='laubbaum'?'laubbaum':'nadelbaum',p.skalierung)-SPIELER_RADIUS,

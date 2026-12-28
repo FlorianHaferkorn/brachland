@@ -544,6 +544,8 @@ owns: *.ts, *.tsx
 | `world/wildmodell.ts` | Modellwahl, gleichmäßiger Maßstab und Dreipunktauflage des Scanholzes. |
 | `world/wildsicht.ts` | Distanzringe und Kosten je Netz und Sonnenpass für Spiel und Kartenprobe. |
 | `world/brachensaum.ts` | D1724 · Fugen, Ränder und Dickicht im aufgegebenen Dorf. |
+| `world/ortsgehoelz.ts` | D1724 · Hausgärten mit gemischten Altersstufen, Totholz und Strauchgruppen. |
+| `world/wildefeu.ts` | D1724 · Hafttriebe vom Sockel über die Laibung und Traufe zum Dach. |
 | `world/wildwuchs.ts` | D1722–D1724 · Saat, Standort, Altersgruppen, Kronenlicht und Windwurf. |
 | `world/wildwechsel.ts` | Wegachsen, Türsäume, Reviere und Spielziele in Metern. |
 | `world/wildstand.ts` | Verbindet Regionsdaten und Altbestand mit der Aussaat. |

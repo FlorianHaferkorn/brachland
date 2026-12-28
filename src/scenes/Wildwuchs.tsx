@@ -9,9 +9,11 @@ import type { wildstart } from '../world/wildstand.js';
 import { meldeAufbau } from './ladezeit.js';
 import { SPIELPAUSE, useSpielbild } from './spielbild.js';
 import { baueWindMaterial, windAusHoehe } from '../world/windmaterial.js';
+import { landschaftsStrauchGeometrie, hofStrauchMaterial } from '../world/hofstrauch.js';
+import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import { mitKameralaub } from '../world/kameralaub.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
-import { baumdatei, istScan, type Scan } from '../world/wildmodell.js';
+import { baumdatei, istBaum, type Scan } from '../world/wildmodell.js';
 import { wildindex, stufen, type Wildgruppe, type Stufe } from '../world/wildsicht.js';
 import type { Stamm, Wildpflanze } from '../world/wildwuchs.js';
 import type { PropChunk, PropInstanz } from '../world/props.js';
@@ -25,7 +27,8 @@ export function scanmatrix(ort:THREE.Object3D,p:Wildpflanze) {
   const tiefe=p.form==='keimling'?.008:0;
   ort.position.set(p.x,p.y+(p.versatz??-tiefe*p.faktor),p.z);
   ort.rotation.set(p.rolle??0,p.drehung,p.neigung,'YZX');
-  ort.scale.setScalar(p.faktor);
+  // Die regionale Hasel ist auf einen Meter normiert, die Scans auf ihr Originalmaß.
+  ort.scale.setScalar(p.form==='hasel'?p.hoehe:p.faktor);
   ort.updateMatrix();
   return ort.matrix;
 }
@@ -37,10 +40,13 @@ function scanmaterial(szene:THREE.Group) {
   const wind=baueWindMaterial({amplitude:.054,durchlass:.32,randFarbe:new THREE.Color(0),randStaerke:0},basis);
   mitKameralaub(wind.material);
   mitRegenfilm(wind.material,'blatt');
+  const einheit=new THREE.Matrix4();
   const geometrien=new Map<string,THREE.BufferGeometry>();
   for(const form of Object.keys(daten.scan) as Scan[]) for(const k of [0,1,2]) {
     const id=form+'_'+k;
-    const g=(szene.getObjectByName(id) as THREE.Mesh).geometry;
+    const knoten=szene.getObjectByName(id) as THREE.Mesh;
+    knoten.updateWorldMatrix(true,false);
+    const g=knoten.matrixWorld.equals(einheit)?knoten.geometry:knoten.geometry.clone().applyMatrix4(knoten.matrixWorld);
     if(!g.hasAttribute('aWind') && form!=='stamm' && form!=='aeste') {
       // Setzung bei vollem Wind: höchstens 5,4 cm bzw. 5,4 % der Höhe.
       // So knickt ein 7-cm-Keimling nicht um denselben Weg wie ein Strauch.
@@ -58,8 +64,11 @@ function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scan
   const {form,stufe,pflanzen}=gruppe;
   const kapazitaet=useRef(1);
   const max=Math.max(kapazitaet.current,2**Math.ceil(Math.log2(pflanzen.length)));
-  const geo=bild.geometrien.get(form+'_'+stufen.indexOf(stufe))!;
+  const hasel=STRAUCH_BEGINN+1;
+  const geo=form==='hasel'?landschaftsStrauchGeometrie(hasel,stufe):bild.geometrien.get(form+'_'+stufen.indexOf(stufe))!;
   const holz=form==='aeste'||form==='stamm';
+  const material=useMemo(()=>form==='hasel'?mitRegenfilm(hofStrauchMaterial(hasel),'laubkarte')
+    :holz?bild.holz:bild.wind.material,[form,hasel,holz,bild]);
   useLayoutEffect(()=>{
     const mesh=ref.current!, ort=new THREE.Object3D(), ton=new THREE.Color();
     kapazitaet.current=max;
@@ -71,18 +80,19 @@ function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scan
     });
     mesh.boundingSphere=null;
   },[pflanzen,max]);
-  return <instancedMesh ref={ref} args={[geo,holz?bild.holz:bild.wind.material,max]}
+  return <instancedMesh ref={ref} args={[geo,material,max]}
     name={'Wildwuchs '+form+' '+stufe} frustumCulled={false} receiveShadow />;
 }
 
 const baeume=new WeakMap<Wildpflanze,PropInstanz>();
 export function baumgruppe(g:Wildgruppe):PropChunk {
-  if(istScan(g.form)) throw Error('Scan im Baumweg');
+  if(!istBaum(g.form)) throw Error('Scan im Baumweg');
   const b=baumdatei(g.form,g.stufe), art=b.art==='buche'?'laubbaum':'nadelbaum';
   const instanzen=g.pflanzen.map(p=>{
     let baum=baeume.get(p);
     if(!baum) {
       baum={art,variante:b.variante,position:[p.x,p.y,p.z],drehung:p.drehung,skalierung:p.faktor,wild:true};
+      if(p.neigung) baum.bodenwinkel=[p.neigung,0];
       baeume.set(p,baum);
     }
     return baum;
@@ -96,7 +106,7 @@ function Stammplaetze({wald,gruppen}:{wald:Wald;gruppen:Wildgruppe[]}) {
   const bekannt=useMemo(()=>new WeakSet<Wildpflanze>(),[wald]);
   useLayoutEffect(()=>{
     const neu:Stamm[]=[];
-    for(const g of gruppen) if(!istScan(g.form)) for(const p of g.pflanzen) {
+    for(const g of gruppen) if(istBaum(g.form)) for(const p of g.pflanzen) {
       if(bekannt.has(p)) continue;
       bekannt.add(p);
       neu.push([p.x,p.z,p.radius]);
@@ -105,7 +115,7 @@ function Stammplaetze({wald,gruppen}:{wald:Wald;gruppen:Wildgruppe[]}) {
   },[wald,gruppen,bekannt]);
   return null;
 }
-type Baum=(c:PropChunk,stufe:Stufe,schatten:boolean)=>ReactNode;
+type Baum=(c:PropChunk,stufe:Stufe,schatten:boolean,duerr:boolean)=>ReactNode;
 
 function Scanbestand({gruppen,uhr}:{gruppen:Wildgruppe[];uhr:{current:number}}) {
   const {scene}=useLoader(GLTFLoader,WILDPAKET,wildlader);
@@ -113,7 +123,7 @@ function Scanbestand({gruppen,uhr}:{gruppen:Wildgruppe[];uhr:{current:number}}) 
   useEffect(()=>()=>{bild.wind.material.dispose();bild.holz.dispose();},[bild]);
   // Dieselbe Windphase wie die Bestandsbäume, auch bei später geladenem Scan.
   useSpielbild(()=>bild.wind.setzeZeit(uhr.current));
-  return <>{gruppen.map(g=>istScan(g.form) &&
+  return <>{gruppen.map(g=>!istBaum(g.form) &&
     <ScanGruppe key={g.form+g.stufe} gruppe={g} bild={bild} />)}</>;
 }
 
@@ -148,7 +158,7 @@ export function Wildwuchs({wald,baum,uhr}:{wald:Wald;baum:Baum;uhr:{current:numb
   // Die Grenze liegt INNERHALB des aufgeschobenen Wechsels. Suspense hält die
   // gezeichneten Gruppen, bis sämtliche Stufen des Nachfolgers geladen sind.
   const gruppen=useDeferredValue(neu);
-  const teile=useMemo(()=>gruppen.flatMap(g=>istScan(g.form)?[]:[{g,c:baumgruppe(g)}]),[gruppen]);
+  const teile=useMemo(()=>gruppen.flatMap(g=>!istBaum(g.form)?[]:[{g,c:baumgruppe(g)}]),[gruppen]);
 
   useEffect(()=>()=>meldeAufbau('wildwuchs',false),[]);
   useFrame(({camera})=>{
@@ -181,7 +191,7 @@ export function Wildwuchs({wald,baum,uhr}:{wald:Wald;baum:Baum;uhr:{current:numb
   return <>
     <Suspense fallback={null}><Scanbestand gruppen={gruppen} uhr={uhr} /></Suspense>
     <Suspense fallback={null}>
-      {teile.map(({g,c})=>baum(c,g.stufe,g.schatten))}
+      {teile.map(({g,c})=>baum(c,g.stufe,g.schatten,g.form==='duerr'))}
       <Stammplaetze wald={wald} gruppen={gruppen} />
     </Suspense>
   </>;

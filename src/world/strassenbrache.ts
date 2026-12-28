@@ -1,4 +1,6 @@
 import { DORFHEUTE_AN, DORFSTRASSE } from './dorfheute.js';
+import { WILDWUCHS4_AN } from './wildwuchs.js';
+import wild from '../../content/wildwuchs.json';
 
 /** Stellwinkel des Kombis relativ zur Senkrechten auf die Zufahrt.
  * Setzung in rad. Der Vorbau zeigt zur Straße. */
@@ -157,7 +159,8 @@ vec3 altereStrassenbelag(inout vec4 farbe, vec3 welt, float quer, float aufgabe,
                           float deckungsAbtrag, vec3 kiesScan, bool offenesBankett${DORFHEUTE_AN ? ', bool asphaltdecke, float hofweg' : ''}) {
   vec2 ort = welt.xz;
   float pixel = length(fwidth(ort));
-${DORFHEUTE_AN ? `  float ruhe = mix(smoothstep(${DORFSTRASSE.fahrspurAnteil}, .83, quer), 1., aufgabe);
+${DORFHEUTE_AN ? `${WILDWUCHS4_AN ? '  float ungepflegt = aufgabe;' : ''}
+  float ruhe = mix(smoothstep(${DORFSTRASSE.fahrspurAnteil}, .83, quer), 1., aufgabe);
   // Auch eine gekehrte Spur hat Frostschäden, nur die Fugen bleiben frei.
   if (asphaltdecke) aufgabe = .52 + .48*ruhe;` : ''}
   if (aufgabe <= .005) return vec3(0.);
@@ -187,6 +190,8 @@ ${DORFHEUTE_AN ? `  float ruhe = mix(smoothstep(${DORFSTRASSE.fahrspurAnteil}, .
   // bestimmen, damit in flachen Bereichen kein breiter schwarzer Saum entsteht.
   vec2 dx = dFdx(ort), dy = dFdy(ort);
   float flaeche = max(abs(dx.x * dy.y - dx.y * dy.x), 1e-8);
+${WILDWUCHS4_AN && DORFHEUTE_AN ? `  // Wie am Bankett aus dem Gradienten in Weltmeter zurückrechnen.
+  float achsabstand = quer * flaeche / max(length(dFdx(quer)*dy - dFdy(quer)*dx), 1e-8);` : ''}
   vec2 hang = dFdx(trennwert) * dy - dFdy(trennwert) * dx;
   float randMeter = trennwert / max(.035, length(hang) / flaeche);
   float saum = .035 + min(.12, pixel * .5);
@@ -272,6 +277,16 @@ ${DORFHEUTE_AN ? `  if (asphaltdecke && pixel < 1.4) {
     fuge *= offen;
     kante *= offen;
     float moos = ruhe * max(fuge, smoothstep(.20,.73,aufbruch)*(.6+.4*bucht));
+${WILDWUCHS4_AN ? `    // Die Fuge speichert Feuchte. Am Rand läuft der Bewuchs
+    // auf den Belag aus und verfüllt den Absatz zwischen den Schollen.
+    float tritt = ${(wild.freiraum.wechselM/2).toFixed(3)};
+    float ruhezone = ungepflegt * smoothstep(tritt,tritt+.35,achsabstand) * sichtbar;
+    float polster = 1.-smoothstep(kern,kern+.08+.14*aufbruch+raster,abstand);
+    float einwuchs = smoothstep(.46,.93,quer + .32*(bucht-.5) + .22*(brocken-.5));
+    float wurzelfilz = ruhezone * max(polster, einwuchs);
+    moos = moos * (1.-ungepflegt*sichtbar) + wurzelfilz;
+    kante *= 1.-wurzelfilz;
+    fuge *= 1.-.78*wurzelfilz;` : ''}
     vec3 nasseErde = mix(vec3(.026,.019,.012), vec3(.011,.010,.008), feucht);
     vec3 bodengruen = mix(vec3(.091,.090,.034), vec3(.042,.057,.024), bucht);
     farbe.rgb *= 1. + (1.-hofweg)*(.42*(f.y-.5) + .28*kante)*sichtbar*(1.-freigelegt);

@@ -4,12 +4,15 @@ import daten from '../../content/wildwuchs.json';
 import { baumgruppen, blenderBaum, type Baumform } from './baumregister.js';
 
 export type Scan = keyof typeof daten.scan;
-export type Modell = Baumform | Scan;
+export type Modell = Baumform | Scan | 'hasel' | 'duerr';
+export const istBaum = (form:Modell):form is Baumform|'duerr' => form==='duerr' || Object.hasOwn(baumgruppen,form);
 type Baum = keyof typeof daten.kronenbreite;
 export const istScan = (form:Modell):form is Scan => Object.hasOwn(daten.scan,form);
 export const massstab = (wunsch:number, vorlage:number) => Math.min(1.25,Math.max(.8,wunsch/vorlage));
 
-export function baumdatei(form:Baumform,stufe:'nah'|'mittel'|'fern') {
+export function baumdatei(form:Baumform|'duerr',stufe:'nah'|'mittel'|'fern') {
+  // Für den Dürrständer nur Holz aus einer Netzstufe, kein belaubter Fernatlas.
+  if(form==='duerr') return blenderBaum('buche',baumgruppen.jungbuche[1],'mittel')!;
   const [art,nr]=baumgruppen[form];
   // Die kleinste ausgewachsene Buche schließt an die Jungbuche an.
   return blenderBaum(art,form==='buche'?3:nr,stufe)!;

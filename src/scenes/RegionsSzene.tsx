@@ -128,7 +128,7 @@ import { WIRTSHAUS, hofwuchs } from '../world/wirtshof.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
 import { SAUM_MAX } from '../world/brachensaum.js';
 import { FLACH, saumkarten, saumGeometrie, saumMaterial, pflanzenfeld, BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
-import { efeuvorrat, efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
+import { efeuvorrat, efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte, type Efeusatz } from '../world/efeukarten.js';
 import { baueWindMaterial, rindenLadekarten, windAusHoehe, setzeHimmelStaerke, type RollenSlot, type RindenArt } from '../world/windmaterial.js';
 import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial } from '../world/impostor.js';
 import { PALETTE } from '../world/palette.js';
@@ -179,10 +179,10 @@ import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, SPIELER_RADIUS, type Kollisionsfeld } from '../spieler/kollision.js';
 import { Wildwuchs, type Wald } from './Wildwuchs.js';
-import { WILDWUCHS_AN } from '../world/wildwuchs.js';
+import { WILDWUCHS_AN, WILDWUCHS4_AN } from '../world/wildwuchs.js';
 import { wildstart } from '../world/wildstand.js';
 import { Wildboden } from '../data/schema.js';
-import { wildlaub } from './wildlader.js';
+import { duerrstaender, wildlaub } from './wildlader.js';
 import { wildstreuMaterial } from '../world/wildfarbe.js';
 import { ordne, schreibeKarten, schreibePflanzen, wildbild } from './wildpuffer.js';
 import { propsWieSzene } from '../world/szenenprops.js';
@@ -1222,12 +1222,12 @@ const Terrain = memo(function Terrain({ wild, kameradach, gras, zwischen, region
         baumTiefe={baumWind.tiefe} baumWindNadel={baumWindNadel.material} baumTiefeNadel={baumWindNadel.tiefe} />}
       <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={bodenfeld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
                   wiesenbereich={wiesenbereich} beckenLod0={beckenLod0} becken={becken} beckenMaterial={wasserMaterial} beckenLive={beckenLive} />
-      {wild && <Wildwuchs wald={wild} uhr={uhr} baum={(c,stufe,schatten)=>{
-        const id=c.art+':'+c.variante+':'+stufe;
+      {wild && <Wildwuchs wald={wild} uhr={uhr} baum={(c,stufe,schatten,duerr)=>{
+        const id=c.art+':'+c.variante+':'+stufe+(duerr?':duerr':'');
         if(stufe==='fern') return <PropFernMesh key={id} art={c.art} variante={c.variante}
           instanzen={c.instanzen} zellCulling={false} />;
         const material=c.art==='laubbaum'?baumWind:c.variante>=5?baumWindTanne:baumWindNadel;
-        return <PropChunkMesh key={id} chunk={c} stufe={stufe} ohneSchatten={!schatten}
+        return <PropChunkMesh key={id} chunk={c} stufe={stufe} duerr={duerr} ohneSchatten={!schatten}
           wind={wind.material} farnWind={farnWind.material} baumWind={material.material} baumTiefe={material.tiefe} />;
       }} />}
       {kronen?.brache && (BODEN_AN || STREU_AN) && <Brachenschicht ziel={ziel} baeume={kronen} feld={feld} />}
@@ -1468,8 +1468,9 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     const indizes = hofbauErsetzt.size || wirtshausmass || putzmass || muster ? alle?.filter(i => !(muster && i === dorfheute.muster.haus) && !hofbauErsetzt.has(i) && !(putzmass && i === putzhaus) && !(wirtshausmass && i === wirtshaus)) : alle;
     if (!indizes?.length) return null;
     // D290: LoD2-Silhouette je Gebäude (gleiche Reihenfolge wie `welt.gebaeude`; nur für die Region, zu der die Datei passt).
-    const karten: EfeuKarte[] = [];
-    if (EFEUKARTEN_AN) setzeEfeuSammler(kk => { karten.push(kk); });
+    const karten: Efeusatz = [];
+    if (WILDWUCHS4_AN) karten.waende = [];
+    if (EFEUKARTEN_AN) setzeEfeuSammler(kk => { karten.push(kk); }, karten.waende);
     const fenster: Fensterplatz[] = [];
     if (HAUSAUSBAU_AN) setzeFenstersammler(f => { fenster.push(f); });
     const gruppen: Dorfgruppe[] | undefined = DORFHEUTE_AN ? [] : undefined;
@@ -1496,7 +1497,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     if (EFEUKARTEN_AN) {
       setzeEfeuSammler(null);
       const feld = `${k.ix}:${k.iz}`;
-      if (karten.length) {
+      if (karten.length || karten.waende?.length) {
         efeuKarten.current.je.set(feld, karten);
         efeuKarten.current.stand++;
       } else if (efeuKarten.current.je.delete(feld)) efeuKarten.current.stand++;
@@ -2353,7 +2354,8 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     return impostorGeometrie(rahmen, form);
   }, [art, rahmen, form, hofStrauch, variante]);
   useEffect(() => () => { if (rahmen) geo.dispose(); }, [geo, rahmen]);
-  const impMaterial = useMemo(() => blender && rahmen ? mitRegenfilm(impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form), 'laubkarte') : null, [blender, rahmen, form]);
+  const impMaterial = useMemo(() => blender && rahmen ? mitRegenfilm(impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form,
+    WILDWUCHS4_AN && blender.art === 'buche' && (blender.variante === 5 || blender.variante === 6), WILDWUCHS4_AN && wild), 'laubkarte') : null, [blender, rahmen, form, wild]);
   const strauchMaterial = useMemo(() => art === 'busch' ? mitRegenfilm(hofStrauchMaterial(variante), 'laubkarte') : null, [art, variante]);
   const ref = useRef<THREE.InstancedMesh>(null);
   const [vorrat, setKapazitaet] = useState(() => Math.ceil(instanzen.length * 1.4) + 64);
@@ -2790,6 +2792,7 @@ function setzePropMass(skala: THREE.Vector3, p: PropInstanz, leichterStrauch: bo
 }
 
 type PropChunkEigenschaften = {
+  duerr?: boolean;
   chunk: PropChunk; stufe: PropStufe; ohneSchatten?: boolean; hofBaum?: boolean; milbingerBaum?: boolean; wind: THREE.MeshStandardMaterial;
   findlingReduziert?: boolean;
   farnWind: THREE.MeshStandardMaterial;
@@ -2806,7 +2809,7 @@ function GeladenesPropChunkMesh(e: PropChunkEigenschaften) {
   return <PropChunkDarstellung {...e} {...modell} />;
 }
 
-function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = false, milbingerBaum = false, wind, farnWind, baumWind, baumTiefe,
+function PropChunkDarstellung({ chunk, stufe, duerr, ohneSchatten = false, hofBaum = false, milbingerBaum = false, wind, farnWind, baumWind, baumTiefe,
   normalisiert, blender = false, findlingReduziert = false }: PropChunkEigenschaften & { normalisiert?: () => THREE.BufferGeometry; blender?: boolean }) {
   const fern = stufe === 'fern';
   const wild = !!chunk.instanzen[0]?.wild;
@@ -2821,7 +2824,7 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
   const attrappe = fern && !blender && !strauchGeo && !feldblume;
   const fernGeo = useMemo(() => attrappe ? attrappeGeometrie(chunk.art, chunk.variante) : null, [attrappe, chunk.art, chunk.variante]);
   const grundnetz = feldblume ? feldblumeGeometrie(chunk.variante, !fern) : strauchGeo ?? fernGeo ?? (ezOriginal ? LEERES_PROP_NETZ : normalisiert!());
-  const netz = wild && blender && chunk.art==='laubbaum' ? wildlaub(grundnetz,chunk.variante)
+  const netz = duerr ? duerrstaender(grundnetz) : wild && blender && chunk.art==='laubbaum' ? wildlaub(grundnetz,chunk.variante)
     : findlingReduziert ? findlingMittel(grundnetz) : grundnetz;
   // Nur was sich biegen kann, bekommt das Windmaterial. Findlinge und Totholz
   // schwingen nicht, und ein wackelnder Findling zerstört mehr Glaubwürdigkeit,

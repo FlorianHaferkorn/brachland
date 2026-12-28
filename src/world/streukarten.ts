@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import type { Brachensaum } from './brachensaum.js';
 import type { Biom } from './osm.js';
-import { restlicht } from './wildwuchs.js';
+import { restlicht, WILDWUCHS4_AN } from './wildwuchs.js';
 import { LAUB_NUR_AM_BAUM } from './echt.js';
 import wild from '../../content/wildwuchs.json';
 
@@ -63,6 +63,8 @@ export interface StreuBaum { x: number; z: number; nadel: boolean; krone: number
 export const KRONE_RADIUS = { laub: 4.9, nadel: 2.3 } as const;
 /** Breite des Übergangs am Kronenrand (Befund: 1–2 m). */
 export const KRONE_UEBERGANG = 1.5;
+const streuBreite = (brache?: Brachensaum) =>
+  WILDWUCHS4_AN && brache ? wild.streu4.uebergangM : KRONE_UEBERGANG;
 /** Kartenabstand der geschlossenen Decke: rund 5 Karten je m², damit die ausfransenden Felder lückenlos überlappen. */
 export const DECKE_RASTER = 0.45;
 
@@ -107,13 +109,15 @@ export function baumRaster(baeume: readonly StreuBaum[], raster: BaumRaster = ne
 export function naechsteKrone(raster: BaumRaster, x: number, z: number, nurDeckung = false): { rand: number; nadel: boolean } | null {
   const liste = raster.get(Math.floor(x / 8))?.get(Math.floor(z / 8));
   if (!liste) return null;
-  let besterRand = nurDeckung ? KRONE_UEBERGANG / 2 : Infinity;
+  const breite = streuBreite(raster.brache);
+  const suche = WILDWUCHS4_AN ? breite / 2 : KRONE_UEBERGANG;
+  let besterRand = nurDeckung ? breite / 2 : Infinity;
   let baum: StreuBaum | undefined;
   for (const b of liste) {
     const dx = b.x - x, dz = b.z - z;
     // Ein Quadrat um die Krone genügt zum Ausschluss. Der genaue Abstand
     // verwendet weiterhin hypot, auch bei überlappenden Kronen.
-    if (nurDeckung && (Math.abs(dx) > b.krone + KRONE_UEBERGANG || Math.abs(dz) > b.krone + KRONE_UEBERGANG)) continue;
+    if (nurDeckung && (Math.abs(dx) > b.krone + suche || Math.abs(dz) > b.krone + suche)) continue;
     const rand = Math.hypot(dx, dz) - b.krone;
     if (rand < besterRand) { besterRand = rand; baum = b; }
   }
@@ -130,10 +134,12 @@ export function kronenDeckung(rand: number): number {
  * Im Kronenkern bleibt die ganze Decke, am Außenrand läuft der Versatz aus.
  * Inseln und Decke teilen dieselbe ortsfeste Grenze. */
 export function streuDeckung(rand: number, x: number, z: number, brache?: Brachensaum): number {
-  if (!brache || Math.abs(rand) >= KRONE_UEBERGANG / 2) return kronenDeckung(rand);
-  const u = 2 * rand / KRONE_UEBERGANG;
+  const breite = streuBreite(brache);
+  if (!brache || Math.abs(rand) >= breite / 2) return kronenDeckung(rand);
+  const u = 2 * rand / breite;
   const versatz = .65 * haeufung(x, z, 1.9) + .35 * haeufung(x, z, .65);
-  return kronenDeckung(rand + (2 * versatz - 1) * (1 - u * u) * wild.farbe3.verwehungM);
+  const ort = rand + (2 * versatz - 1) * (1 - u * u) * wild.farbe3.verwehungM;
+  return kronenDeckung(ort * (KRONE_UEBERGANG / breite));
 }
 
 type StreuKarte = { art: number; matrix: THREE.Matrix4 };

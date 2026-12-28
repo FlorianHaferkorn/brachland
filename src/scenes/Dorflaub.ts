@@ -1,41 +1,8 @@
-import { InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderChunk, type MeshStandardMaterial } from 'three';
+import { InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, type MeshStandardMaterial } from 'three';
 import dorf from '../../content/dorfheute.json';
 import type { Giebelwuchs } from '../world/dorfteil.js';
-import { kartenMaterial } from '../world/efeukarten.js';
-
-/** Dünne Spreiten streuen auch Himmelslicht der Rückseite. 30 % Durchlass
- * als Setzung. Die Summe beider Anteile bleibt eins, Sonne und Schatten
- * kommen unverändert aus dem Lichtdurchgang. */
-export function blattlicht(m:MeshStandardMaterial) {
-  const vorher=m.onBeforeCompile, key=m.customProgramCacheKey();
-  m.customProgramCacheKey=()=>key+'-blattlicht';
-  m.onBeforeCompile=function(sh,renderer) {
-    vorher.call(this,sh,renderer);
-    sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>',`
-      #if NUM_HEMI_LIGHTS > 0 && defined(RE_IndirectDiffuse)
-        vec3 vorn=getHemisphereLightIrradiance(hemisphereLights[0],geometryNormal);
-        vec3 hinten=getHemisphereLightIrradiance(hemisphereLights[0],-geometryNormal);
-        irradiance+=.30*(hinten-vorn);
-      #endif
-      #include <lights_fragment_end>`);
-  };
-  return m;
-}
-
-
-// Durchlass der dünnen Blattfläche nach der Schattenprobe. Das direkte
-// Licht wird für jede Lichtquelle auf Vorder- und Rückseite verteilt.
-function gegenlicht(shader:string,anteil:string) {
-  const licht=ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,',`
-    gegenlicht += max(0.,-dot(geometryNormal,directLight.direction))
-      * directLight.color * BRDF_Lambert(material.diffuseColor);
-    RE_Direct( directLight,`);
-  // GEGENLICHT hält die Schattenprobe auch auf Rückseiten offen (sonnenschatten.ts).
-  return '#define GEGENLICHT\n'+shader.replace('#include <lights_fragment_begin>',`
-    vec3 gegenlicht=vec3(0.);
-    ${licht}
-    reflectedLight.directDiffuse=mix(reflectedLight.directDiffuse,gegenlicht,${anteil});`);
-}
+import { blattlicht, gegenlicht, kartenMaterial } from '../world/efeukarten.js';
+export { blattlicht };
 
 // Ortslicht trifft nur den offenen Himmelsanteil. Wie DORFLICHT in hausmaterial.ts
 // kommt das diffuse Streulicht im Straßenraum danach hinzu. Glanz der Wachsschicht

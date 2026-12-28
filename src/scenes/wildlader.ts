@@ -40,3 +40,19 @@ export function wildlaub(grundnetz:BufferGeometry,variante:number) {
   triebe.set(grundnetz,netz);
   return netz;
 }
+
+/** D1724 · Das mittlere Netz der Jungbuche liefert auch die abgestorbenen
+ * Stämme. Keine Karte aus der lebenden Krone darf im Schattenpass bleiben. */
+const gerippe=new WeakMap<BufferGeometry,BufferGeometry>();
+export function duerrstaender(quelle:BufferGeometry) {
+  const alt=gerippe.get(quelle);
+  if(alt) return alt;
+  const g=quelle.clone(), holz:number[]=[];
+  const farbe=g.attributes.color, index=g.index!;
+  for(let i=0;i<index.count;i+=3) {
+    if(farbe.getW(index.getX(i))<.5) holz.push(index.getX(i),index.getX(i+1),index.getX(i+2));
+  }
+  g.setIndex(holz);
+  gerippe.set(quelle,g);
+  return g;
+}

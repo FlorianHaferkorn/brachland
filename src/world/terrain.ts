@@ -4,8 +4,9 @@ import { baueWasserfeld } from './wasserfeld.js';
 import { kalkfelder, eckriss, type Putzstelle } from './dorfkalk.js';
 import dorf from '../../content/dorfheute.json';
 import wild from '../../content/wildwuchs.json';
-import { meldeEfeuKarte } from './efeukarten.js';
-import { WILDWUCHS_AN } from './wildwuchs.js';
+import { meldeEfeuKarte, meldeWildwand } from './efeukarten.js';
+import { WILDWUCHS4_AN, WILDWUCHS_AN } from './wildwuchs.js';
+import type { Efeuwand } from './wildefeu.js';
 import { aufgegebenerBlock, balkonfugen, bauzeit, dorfstufe, dorfmessAus, DORFHEUTE_AN, DORF_SCHATTEN, DORFEFEU_AN } from './dorfheute.js';
 import { blockgruen, dorfRanke, dorfGehoelz, giebelefeu } from './dorfwuchs.js';
 import { halbrinne, type Deckfeld } from './dorfdeckung.js';
@@ -1049,6 +1050,9 @@ export function baueGebaeude(
     if(kalk && hauptkoerper!==false) aufnahme?.kalk?.(stark);
     const bewohntHaus = stufeJetzt === 0;
     const wildkarte = WILDWUCHS_AN && !bewohntHaus && pflegeabstand >= wild.pflegeM ? meldeEfeuKarte : undefined;
+    // Das Haus teilt sich das Alter. Erst nach Wahl des Dachkörpers
+    // ist klar, welche Triebe die Traufe überschreiten dürfen.
+    const wildwaende:Efeuwand[] | undefined = WILDWUCHS4_AN && wildkarte && teile && !dorfmessAus('ranken') ? [] : undefined;
     const werkstatt = !!modern && bewohntHaus && g.art === 'garage' && breite >= dorf.werkstatt.breiteAbM && klein >= dorf.werkstatt.tiefeAbM;
     const geflickt = werkstatt || heute && bewohntHaus && glutHash(mx0, 16.8, mz0) < dorf.flicken;
     const grund = nahboden ?? terrain.hoeheAn;
@@ -2009,7 +2013,7 @@ export function baueGebaeude(
         if (giebelwuchs) {
           const [x3,z3]=p[(k+2)%(p.length-1)];
           giebelefeu(teile,efeu,wand,holzAb,(x3-x2)*wx+(z3-z2)*wz>.1);
-        } else dorfRanke(teile,wand);
+        } else if(!wildwaende) dorfRanke(teile,wand);
       }
       if (!dorfrankenJetzt && efeuecke >= 0 && (k === efeuecke || k === (efeuecke + p.length - 2) % (p.length - 1)) && !stallWand && !einsturz && !spalt) {
         const vorn = k === efeuecke, lage = glutHash(mx0 + k, 7.79, mz0);
@@ -2106,7 +2110,12 @@ export function baueGebaeude(
       if (teile && werkstatt && hatTuer) werkstatthof(teile,{x:x1,z:z1,nx:wx,nz:wz,
         laenge:wandLaenge,eingangU,tuerBreite,grund,frei});
       const blockfront = wohnblock && wz>.25 && wandLaenge>=dorf.wohnblock.wandAbM && !zugang;
-      if (teile && !giebelwuchs && !stallWand && !bewohntHaus && wandLaenge>=4 && !spalt && !einsturz && !rankenWand &&
+      if (wildwaende && !giebelwuchs && !stallWand && !spalt && !einsturz && !blockfront && wandLaenge>=1.5) {
+        wildwaende.push({start:[x1,z1],normal:[wx,wz],laenge:wandLaenge,boden:grund,
+          oeffnungen:wandLoch,traufe:oben,hausprobe:glutHash(mx0,17.24,mz0),
+          saat:Math.floor(glutHash(x1,oben+.41,z1)*0x7fffffff)});
+      }
+      if (!wildwaende && teile && !giebelwuchs && !stallWand && !bewohntHaus && wandLaenge>=4 && !spalt && !einsturz && !rankenWand &&
           !blockfront && (zugang || (stufeJetzt===2 && wz<-.2))) {
         // Feuchte Wandstreifen neben den Öffnungen. Die Kellerfeuchte allein
         // entscheidet nicht über den Wuchs an einem defekten Dachablauf.
@@ -2125,7 +2134,7 @@ export function baueGebaeude(
         }
         // Sonne und Feuchte entscheiden über den Standort. Erst nach Wahl des
         // tatsächlichen Dachkörpers darf die Pflanze über die Traufe greifen.
-        if (!giebelwuchs && !blockfront && !bewohntHaus && !spalt && !einsturz && k !== verfallWand && !rankenWand && !bauSchaden) {
+        if (!wildwaende && !giebelwuchs && !blockfront && !bewohntHaus && !spalt && !einsturz && k !== verfallWand && !rankenWand && !bauSchaden) {
           const feuchte = Math.min(1, ortsprofil!.feuchte + (durchfeuchtet ? .23 : 0) - .07*wz);
           const wert = feuchte + (traufseitig ? .23 : 0) + .19*glutHash(x1,oben,z1);
           if (wert > rang && feuchte >= dorf.wuchs.feuchteMin) {
@@ -2646,6 +2655,7 @@ export function baueGebaeude(
       };
       const dachbruch = hauptkoerper && stufeJetzt >= 2 ? hausverfall?.dach ?? (tragwerk
         ? waehleLoD2Dachbruch(amtlich, zuWelt, tragwerk.dachschaden, Math.floor(schadSaat * 0x7fffffff), kollapsDach) : undefined) : undefined;
+      if (wildwaende) for(const wand of wildwaende) meldeWildwand(wand);
       if (teile && rankwand) dorfRanke(teile,rankwand);
       if (teile && !dachbruch && (solar || schuessel)) amtlichesZubehoer(teile,amtlich,zuWelt,boden,solar,schuessel);
       baueLoD2Dach(amtlich, zuWelt, boden, traufe, (a, b, c, rolle, farbe) => {
@@ -2788,6 +2798,7 @@ export function baueGebaeude(
           meldeDach({ umriss: p, boden, fuss, dach: dachform, fluegel, ring, welt: wand.welt });
           const huelle=block ? blockdach(block,dachFarbe,traufe+dachform.dick,quadNach) : quadNach;
           const hoeheAuf = baueHausfluegel(ring, fluegel, dachform, wand.welt, huelle, { deckung: dachFarbe, untersicht: SCHALUNG_TOENE[1], stirn: HAUSAUSBAU_AN ? SPARREN : TUER, wand: Number.isFinite(holzAb) ? SCHALUNG : WAND });
+          if (wildwaende) for(const wand of wildwaende) meldeWildwand(wand);
           if (teile && rankwand) dorfRanke(teile,rankwand);
           if (teile && !wohnblock && (solar || schuessel) && haupt.laengsU && !dachform.flach && !dachform.walm) {
             dachzubehoer(teile, { minU:haupt.u0, maxU:haupt.u1, minV:haupt.v0, maxV:haupt.v1,
@@ -3077,6 +3088,15 @@ export function baueGebaeude(
       if (bruch && schadSeite===s) continue;
       deckung.push({ first:dachpunkt(aU0,firstH+dick,mv), laenge:aU1-aU0, lauf:mv-aV0, fall:firstH-traufe,
         ux,uz,seite:s,saat:Math.floor(schadSaat*2147483647)+s,ton:'#'+dachFarbe.getHexString() });
+    }
+    if(wildwaende) for(const wand of wildwaende) {
+      const [nx,nz]=wand.normal, seite=nx*vx+nz*vz;
+      const [x,z]=wand.start, rand=seite>0 ? maxV : minV;
+      if(!walm && !westDach && !garage && Math.abs(seite)>.99999 &&
+        Math.abs(x*vx+z*vz-rand)<.02 && (!bruch || seite*schadSeite<0)) {
+        wand.dach={ueber,dick,neigung:(firstH-traufe)/(mv-aV0),laufM:mv-aV0};
+      }
+      meldeWildwand(wand);
     }
     if (teile && rankwand) {
       const [nx,nz] = rankwand.normal, seite = nx*vx+nz*vz;
