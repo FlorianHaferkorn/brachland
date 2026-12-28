@@ -17,6 +17,12 @@
     "luft": 0.1
   },
   "kimodo": {
+    "aermel": {
+      "lauf": [1.17,1.397], "sprint": [1.4,1.43], "wende": [1.28,1.35], "wechsel": [1.36,1.387], "halt": [1.32,1.387],
+      "hand": 0.337, "einzug": 0.15, "drallGrad": 48, "laufAnteil": 0.56, "sprintDrallGrad": [6,23],
+      "rueckGrad": 39, "anschlussGrad": 10, "kinnGrad": 2, "abGrad": 20, "wendeGrad": 14,
+      "warum": "D1338, Runde 13. Setzungen für die weite Jacke am weiblichen Spielrig. Ellbogenabstand ab Schultermitte in halben Schulterbreiten vorn und hinten. Orientierung am Rückschwung von CMU 104_54 (1,30 bis 1,33 laut ellbogen.py). Handziel und Einzug vor der Brust in m. Drall um die Oberarmachse in Grad nur anteilig übernehmen, damit die Übergänge zu den Sprungaufnahmen innerhalb der alten Drallgrenze bleiben. Im Sprint bei stark gebeugtem Ellbogen die Auswärtsdrehung in Grad vom Vorder- zum Rückschwung steigern. Rückschwung und Abspreizung am Anschluss des Antritts, Absenkung vor dem Kinn und Grenzen der Abspreizung in Grad. Die Wende lässt Raum für die seitliche Neigung."
+    },
     "gelenke": {
       "ebene": 12, "spitze": 15, "seite": 12, "senken": 50, "heben": 25, "ballen": 45,
       "elle": 145, "drall": 80, "starr": 35, "schritt": 8, "hand": 15,
@@ -42,11 +48,12 @@
       "warum": "D1338/1339. CMU 104_54 ab Bild 84, 60 Hz. Setzungen für die Darstellung. Anteil für Takt und Schrittweite höchstens 20 Prozent, Rest am Stützpunkt. Tempovorschau in s über knapp einen Schritt. Ab dem dritten Schwung bis zu 8 Prozent zusätzlichen Takt für den kürzeren Anschluss an den Lauf, bei gröberer Abtastung weniger. Drei Viertel des Kippwinkels von Bild 36 bis 84 zusätzlich während der Standblende. Ausgleich der früheren Aufrichtung von Auf_Lauf in Grad. Sprint mit zusätzlicher Vorlage in Grad während des Aufrichtens. Nachsetzen bei Abbruch bis 0,4 s. Rückzug des Schwungfußes vor dem Sprintaufsatz ab 7 m/s mit Faktor und Abklingzeit in s, Streckreserve des Beins in m und Winkelbeschleunigung des Stiefels in rad/s². Wie bisher im Sprintantritt wegen der Beinreichweite bis 22 ms später aufsetzen. Grenze für den Hub aus der Ruhe relativ zur Sohle mit 110 m/s² für den aktiv bewegten Fuß. Im Auslauf und bei der Wende bis 1,26 m/s Ballenhub über Grund mit Reserve für das Abrollen."
     },
     "rolle": {
-      "zeiten": [[0,26],[6,40],[7,44],[8,47],[10,50.75],[13,54],[15,58],[19,62.5],[21,66],[27,81],[31,91],[33,96],[45,114]],
-      "wegMax": 0.12, "vorlast": 0.02, "auftritt": 30, "bindung": 3, "hubMax": 0.059, "anlegen": 0.1,
-      "vorgriff": 0.59, "tiefe": 0.394, "aufstieg": 1.98, "bogen": 0.13, "loesen": 10,
-      "stange": 0.19, "hammer": 0.09, "seite": 0.085, "schulter": 0.26,
-      "warum": "D1338/1339. CMU 127_24 ab BVH-Bild 5. Gesetzte Zeiten in Bildpaaren bei 60 Hz (Spiel, Aufnahme). Weggrenze in Rollrichtung und Hubgrenze über Grund in m je 1/60 s. Schneller durch die angeschnittene Hechtphase, langsamer über Schulter und Rücken, schneller in die Hocke für den Anschluss an die Regel. Auftritt des linken Stiefels und Dauer der Bindeblende in Bildern, 2 cm Vorlast für den Wechsel von der Hand auf den Ballen. Setzungen zur letzten Stütze am Spielrig in m gegen die Hüfte der Kontaktmitte. Vorgriff 0,59, Tiefe 0,394 plus Vorlast, Hub des Schwungbogens 0,13. Aufstieg mit 1,98 m/s über drei Bilder, Lösen über zehn Bilder. Waffen über die Dauer in s an die Rückenachse und zurück. Angenommene Beweglichkeit des Gurtes in m je Schaft längs und gemeinsam seitwärts, Wechsel des Anschlags um die Schulterphase in s. Keine Kraftmessung, Bodendurchdringung der Waffen bleibt."
+      "einstieg": 0.31666666666666665,
+      "zeiten": [[0,26],[19,37.7],[20,39.2],[21,40.6],[22,42.1],[23,43.7],[24,45.4],[26,49],[27,50.6],[28,51.9],[30,54.1],[33,57.7],[35,59.9],[36,61.1],[37,62.1],[38,63],[39,64.32],[40,66.1],[41,67.7],[43,70.7],[44,72.3],[47,78.6],[48,80.8],[60,107]],
+      "wegMax": 0.12, "vorlast": 0.02, "auftritt": 45, "bindung": 5.25, "hubMax": 0.059, "anlegen": 0.16,
+      "vorgriff": 0.47, "tiefe": 0.31, "aufstieg": 1.5, "bogen": 0.03, "loesen": 10,
+      "stange": 0.19, "hammer": 0.09, "seite": 0.085, "schulter": 0.6166666666666667, "eng": 0.053, "schraegGrad": 31, "neigungGrad": 18.5,
+      "warum": "D1338/1339. CMU 127_24 ab BVH-Bild 5. Gesetzte Zeiten in Bildpaaren bei 60 Hz (Spiel, Aufnahme), bis zum Handkontakt 19 Bilder Einstieg in s, Schulter und Rücken langsamer, durch die Hocke bis 2,2-fach. Zwölf Bilder Auslauf nach Ende der Regel. Weggrenze in Rollrichtung und Hubgrenze über Grund in m je 1/60 s. Linker Stützfuß nach dem gebremsten Weg der Regel, Auftritt, Bindung und Lösen in Bildern. Vorgriff, Tiefe, Vorlast und Bogen in m gegen die Hüfte der Kontaktmitte, Aufstieg in m/s. Waffen im Gurt diagonal zur Rückenachse und vorübergehend aus der Rückenebene geneigt, Winkel in Grad. Anlegen und Schulterzeit in s. Spielraum längs, seitwärts und zum Rücken in m. Gesetzte Gurtbewegung ohne Kraftmessung. Fester Regelweg auch bei kurzem Anlauf erzwingt Schlupf."
     },
     "stand": {
       "breite": 0.25, "ausGrad": 11, "versatz": 0.043, "senken": 0.009, "kippenGrad": 3,

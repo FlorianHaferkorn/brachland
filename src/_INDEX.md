@@ -293,7 +293,7 @@ owns: *.ts, *.tsx
 | `spieler/leerehaende.ts` | D1335 · Lockere Hände ohne Waffe und gespiegelter Sprintarm bei `?lebendig=1`. D1338 · Fingerhaltung für Stand und Lauf bei `?kimodo=1`. |
 | `figur/nachschwung.ts` | D1335 · Feder für alles mit Masse: Speer und Axt am Rücken, Klinge am Gürtel, freie Hände; dazu ungleiche Schritte bei `?lebendig=1`. D1338 verwendet die Lasten parallel zu Rücken und Hüfte sowie die Handfeder bei `?kimodo=1`. |
 | `spieler/kimodosprint.ts` | D1338 · Sprintpose aus beiden Doppelschritten von Auf_Lauf mit zeitversetzten Wirbeln, Armschwung und Schwungbein. D1339 · Stütze und Flug in `figur/kimodo.ts`. |
-| `spieler/kimodogelenke.ts` | D1338/1339 · Achsen, Scharniere, weiche Grenzen und Stiefelbindung beim Bau der Kimodo-Clips und in der Fußsperre. |
+| `spieler/kimodogelenke.ts` | D1338/1339 · Achsen, Scharniere, weiche Grenzen und Stiefelbindung beim Bau der Kimodo-Clips und in der Fußsperre. Ärmelbahn bei freier Bewegung ab Runde 13. |
 | `spieler/kimodolauf.ts` | D1338 · Zwei Doppelschritte aus Auf_Lauf am ganzen Körper, Stützpunkte am Spielrig, Ballenbahnen zum Sprint und Arme nach Fußphase für Auslauf und Wende. |
 | `figur/kimodo.ts` | D1338 · `?kimodo=1` führt den Antritt aus CMU 104_54 nach Geschwindigkeit, Lauf, Auslauf, Wende und Sprint nach Weg, Steigung und Fußphase. |
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |

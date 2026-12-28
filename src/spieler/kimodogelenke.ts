@@ -1,6 +1,7 @@
 /** D1338/1339 · Gelenkachsen des Spielrigs. +Y längs jedes Segments.
  * Im Raum von root ist +X links, −Y vorwärts und +Z oben. */
 import { AnimationClip, Euler, MathUtils, Quaternion as Q, QuaternionKeyframeTrack, Vector3 as V, type Object3D } from 'three';
+import { MASSE } from './koerpermass.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
 
 const w=FIGUR.kimodo.gelenke;
@@ -110,7 +111,7 @@ export function gelenkfolge(bilder:Lage[],ruhe:Ruhe,laenge:(k:string)=>number,na
       const auf=name==='Kim_Rolle' && j ? 14*GRAD*Math.exp(-.5*((i-40)/4)**2) : 0;
       // Zwei nacheinander ausgeführte Handbeugungen tragen selbst
       // einen kleinen Drall. Vor dem Aufprägen der Zieldrehung abziehen.
-      const max=Math.min(w.drall,w.starr);
+      const max=Math.min(w.drall,w.starr)-(name.startsWith('Kim_Auslauf') ? 1 : 0);
       hand.y=0;
       q[h].setFromEuler(hand);
       q[h].premultiply(um(y,weich(t-auf,-max,max)-drall(q[h]))).multiply(rh);
@@ -126,19 +127,118 @@ export function gelenkfolge(bilder:Lage[],ruhe:Ruhe,laenge:(k:string)=>number,na
   }
 }
 
+// Eigene Ärmelbahn nur für die freie Bewegung. Im Raum der Wurzel
+// dem Vor-/Rückwinkel der Aufnahme folgen. Beide Schlüsselbeine bleiben
+// stehen. Die Clipbank ist für beide Figuren geteilt, der kurze Oberarm
+// der Waldläuferin bestimmt die Reserve für den Ärmel.
+function armfreiheit(bilder:Lage[],rig:Object3D,name:string) {
+  const m=MASSE.w, kn=(k:string)=>rig.getObjectByName(k)!;
+  const lauf=name==='Kim_Lauf'||name==='Kim_Trab';
+  const wende=name==='Kim_Links'||name==='Kim_Rechts';
+  const sprint=name==='Kim_Sprint', zyklus=lauf||sprint;
+  const antritt=name.startsWith('Kim_Antritt');
+  const gewicht=(i:number)=>name.startsWith('Kim_An') ? MathUtils.smoothstep(i,0,20) : 1;
+  const h=FIGUR.kimodo.aermel;
+  const bahn=lauf?h.lauf:wende?h.wende:sprint?h.sprint:name.startsWith('Kim_Auslauf')?h.halt:h.wechsel;
+  for(const [i,q] of bilder.entries()) {
+    const brust=q.pelvis.clone().multiply(q.spine_01).multiply(q.spine_02).multiply(q.spine_03);
+    const schultern=['l','r'].map(s=>{
+      const c='clavicle_'+s, a='upperarm_'+s, l='lowerarm_'+s;
+      const basis=brust.clone().multiply(q[c]);
+      const ort=kn(c).position.clone().applyQuaternion(brust).add(kn(a).position.clone().applyQuaternion(basis));
+      return {a,l,basis,ort};
+    });
+    const [links,rechts]=schultern.map(b=>b.ort);
+    const halb=links.distanceTo(rechts)/2;
+    const mitte=links.clone().lerp(rechts,.5);
+    for(const [j,{a,l,basis,ort}] of schultern.entries()) {
+      const s=j?-1:1, arm=basis.clone().multiply(q[a]), v=y.clone().applyQuaternion(arm);
+      const original=v.clone(), schulter=ort.sub(mitte);
+      const hinten=(schulter.y+m.oberarm*v.y)/halb;
+      // Erst am Rumpf vorbeiführen, dann im Rückschwung öffnen.
+      const rueck=lauf ? .18*MathUtils.smoothstep(hinten,.3,.64)+.82*MathUtils.smoothstep(hinten,.89,1.24)
+        : MathUtils.smoothstep(hinten,.7,1.3);
+      const ziel=MathUtils.lerp(...bahn,rueck);
+      let seit=weich(Math.asin((halb*ziel-s*schulter.x)/m.oberarm),0,wende?h.wendeGrad:h.abGrad);
+      if(wende) {
+        // Setzung am Wendeclip in s. Die Seitenneigung baut sich bis
+        // zum Gegenkurs auf. Die Arme nehmen 8° davon zurück. Um die
+        // beiden Stützen enger führen (Standardabweichung 90/105 ms).
+        const innen=(name==='Kim_Links'?1:-1)*s;
+        const t=i/60;
+        const quer=MathUtils.smoothstep(t,1.32,1.62)*(1-MathUtils.smoothstep(t,1.62,1.99));
+        seit+=GRAD*(innen*8*quer-4*Math.exp(-.5*((t-1.32)/.09)**2)
+          -2*Math.exp(-.5*((t-.43)/.105)**2));
+      }
+      if(antritt) {
+        // Übergang von 104_54 in Auf_Lauf. Den weit nach oben
+        // reichenden Ellbogen über den dritten Aufsatz zurückführen.
+        const ende=MathUtils.smoothstep(i,49,66);
+        const bogen=Math.atan2(v.y,-v.z);
+        v.applyAxisAngle(x,ende*(weich(bogen,-110,h.rueckGrad,8)-bogen));
+        seit=MathUtils.lerp(seit,Math.min(seit,h.anschlussGrad*GRAD),ende);
+      }
+      if(sprint) v.applyAxisAngle(x,h.kinnGrad*GRAD*MathUtils.smoothstep(-v.y,0,.4));
+      const richtung=v.clone().setX(0).setLength(Math.cos(seit)).setX(s*Math.sin(seit));
+      arm.premultiply(new Q().setFromUnitVectors(original,richtung));
+      // Durch Drehung um die neue Oberarmachse die Hand nach außen
+      // führen. Der Ellbogen bleibt ein Scharnier mit derselben Beugung.
+      const unter=y.clone().applyQuaternion(q[l]).applyQuaternion(arm);
+      const vor=-m.oberarm*richtung.y-m.unterarm*unter.y;
+      const hand=h.hand-h.einzug*MathUtils.smoothstep(vor,.12,.35);
+      const hebel=richtung.clone().cross(unter).x;
+      const fehlt=(s*(hand-halb*ziel)/m.unterarm-unter.x);
+      // Gedämpfter Schritt auf die seitliche Handposition. Bei
+      // gestrecktem Arm verschwindet der Hebel. Dämpfung 0,2 als
+      // Anteil der Unterarmlänge, Setzung gegen Überdrehen.
+      const d=fehlt*hebel/(hebel*hebel+.04);
+      const frei=lauf ? h.laufAnteil*(1-MathUtils.smoothstep(vor,.13,.34))
+        : antritt ? 1-.65*MathUtils.smoothstep(i,54,70) : 1;
+      // Im Sprint den Unterarm schon vor dem Passieren der Hüfte
+      // ausdrehen. Ein Nachregeln am fast gestreckten Arm käme zu spät.
+      const drehen=sprint ? -s*GRAD*MathUtils.lerp(...h.sprintDrallGrad,MathUtils.smoothstep(hinten,-.9,.8))
+        : frei*weich(d,-h.drallGrad,h.drallGrad,8);
+      arm.multiply(um(y,drehen));
+      q[a].slerp(lokal(basis,arm),gewicht(i));
+      if(sprint) {
+        const hand=q[j?'hand_r':'hand_l'];
+        const unten=arm.multiply(q[l]);
+        const finger=y.clone().applyQuaternion(hand);
+        const aus=x.clone().multiplyScalar(s).applyQuaternion(unten.invert());
+        const neigung=(w.hand-5)*GRAD*(1-MathUtils.smoothstep(vor,.08,.28));
+        hand.premultiply(um(finger.cross(aus).normalize(),neigung));
+      }
+    }
+  }
+  // Den Drall über Nachbarbilder verteilen, auch über die Naht hinweg.
+  for(const a of ['upperarm_l','upperarm_r']) {
+    const n=bilder.length-1;
+    for(let k=0;k<(name.startsWith('Kim_Auslauf')?32:12);k++) {
+      const d=bilder.map((q,i)=>{
+        const vor=bilder[i?i-1:zyklus?n-1:0][a], nach=bilder[i<n?i+1:zyklus?1:n][a];
+        return (drall(lokal(q[a],vor))+drall(lokal(q[a],nach)))*.25;
+      });
+      bilder.forEach((q,i)=>q[a].multiply(um(y,d[i]*gewicht(i))));
+    }
+  }
+}
+
 /** Einmal beim Bau der Kimodo-Bank. Eigene Spuren, damit die
  * gemeinsame Aufnahmen-GLB und die übrigen Modi unverändert bleiben. */
 export function gelenkclip(c:AnimationClip,rig:Object3D) {
-  const spuren=c.tracks.filter(t=>/^(pelvis|thigh_[lr]|calf_[lr]|foot_[lr]|ball_[lr]|upperarm_[lr]|lowerarm_[lr]|hand_[lr])\.quaternion$/.test(t.name))
+  const frei=/^Kim_(An|Lauf|Trab|Sprint|Aus|Links|Rechts)/.test(c.name);
+  const rumpf=/^(spine_0[123]|clavicle_[lr])\.quaternion$/;
+  const spuren=c.tracks.filter(t=>frei && rumpf.test(t.name) || /^(pelvis|thigh_[lr]|calf_[lr]|foot_[lr]|ball_[lr]|upperarm_[lr]|lowerarm_[lr]|hand_[lr])\.quaternion$/.test(t.name))
     .map(t=>({name:t.name.split('.')[0],lese:t.InterpolantFactoryMethodLinear(new Float32Array(4))}));
   const n=Math.round(c.duration*60), zeiten=Array.from({length:n+1},(_,i)=>i*c.duration/n);
   const bilder=zeiten.map(t=>Object.fromEntries(spuren.map(({name,lese})=>[name,new Q().fromArray(lese.evaluate(t)).normalize()])));
   const kn=(k:string)=>rig.getObjectByName(k)!;
   const knoten=new Map(spuren.map(({name})=>[name,kn(name)]));
   gelenkfolge(bilder,k=>knoten.get(k)!.quaternion.clone().normalize(),k=>knoten.get(k)!.position.length(),c.name);
+  if(frei) armfreiheit(bilder,rig,c.name);
   const neu=new AnimationClip(c.name,c.duration,c.tracks.map(t=>{
     const k=t.name.split('.')[0];
-    if(k==='pelvis'||!knoten.has(k)) return t;
+    if(k==='pelvis'||rumpf.test(t.name)||!knoten.has(k)) return t;
     return new QuaternionKeyframeTrack(t.name,zeiten,bilder.flatMap(q=>q[k].toArray()));
   }));
   neu.userData={...c.userData};

@@ -44,6 +44,7 @@ import AXTMANN_ROH from '../../content/gegner/axtmann.json';
 import AUFGABE_ROH from '../../content/aufgabe.json';
 import TRINKEN_ROH from '../../content/trinken.json';
 import { AufgabeDaten, TrinkenDaten } from '../data/schema.js';
+import { BEWEGUNG } from '../spieler/tempo.js';
 import { neueAusdauer, reicht, schritt as ausdauerSchritt, verbrauche, type Ausdauer } from '../spieler/ausdauer.js';
 // D427: Trefferstopp nach Wucht. `gewicht.ts` nimmt aus diesem Modul nur Typen — kein Kreis zur Laufzeit.
 import { schlagWucht, trefferImpuls, trefferstopp } from './gewicht.js';
@@ -111,6 +112,8 @@ export interface Schlag {
 /** Die Ausweichrolle. */
 export interface Rolle {
   dauer: number;
+  /** D1338: Bremsbetrag (m/s²), ohne Angabe wie bisher gleichförmig. */
+  bremsen?: number;
   /** Unverwundbar von … bis, Sekunden ab Beginn der Rolle. */
   unverwundbarVon: number;
   unverwundbarBis: number;
@@ -232,10 +235,29 @@ export const SPIELERIN: KampfWerte = {
   schlag: (({ vorlauf, aktiv, erholung, reichweite, halbwinkel, schaden, haltungsschaden, kosten, nachdrehen }) =>
     ({ vorlauf, aktiv, erholung, reichweite, halbwinkel, schaden, haltungsschaden, kosten, nachdrehen }))(
     schlagAusDaten(WAFFEN_DATEN.klinge.leicht[0])),
-  rolle: { dauer: 0.55, unverwundbarVon: 0.05, unverwundbarBis: 0.35, strecke: 3.8, kosten: 24 },
+  rolle: { dauer: BEWEGUNG.ausweichen.standard, ...BEWEGUNG.ausweichen.gemeinsam },
   lebenMax: 100, haltungMax: 60, haltungErholung: 30, haltungRuhe: 1.2, betaeubt: 0.45,
   radius: 0.4, hoehe: 1.7, zucken: 0.3,
 };
+
+/** D1338: Dieselbe Regel für Welt, Arena, Regenten, Clip und Bot. */
+export const KIMODO_SPIELERIN: KampfWerte = {
+  ...SPIELERIN,
+  rolle: { ...SPIELERIN.rolle, dauer: BEWEGUNG.ausweichen.kimodo, bremsen: BEWEGUNG.ausweichen.bremsen },
+};
+
+/** Mittlere Geschwindigkeit über ein Teilstück bei konstanter Bremskraft.
+ * Ohne Probe bleibt auch die Reihenfolge der Gleitkommaoperationen erhalten. */
+function rolltempo(r: Rolle, ab: number, dt: number): number {
+  const mittel = r.strecke / r.dauer;
+  return r.bremsen ? mittel + r.bremsen * ((r.dauer - dt) / 2 - ab) : mittel;
+}
+
+/** Weg in m ab Beginn bis zur gegebenen Zeit (s), vor Kollision. */
+export function rollenweg(r: Rolle, zeit: number): number {
+  const t = Math.min(r.dauer, Math.max(0, zeit));
+  return t > 0 ? t * rolltempo(r, 0, t) : 0;
+}
 
 /**
  * Das Waffenwerk (ADR-0008): zwei Klassen, jede mit **eigenem Fenster**.
@@ -1045,7 +1067,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   if (k.phase === 'rolle' && (k.rolleX !== 0 || k.rolleZ !== 0)) {
     const t = Math.min(dt, Math.max(0, w.rolle.dauer - k.zeit));
     if (t > 0) {
-      const v = w.rolle.strecke / w.rolle.dauer;
+      const v = rolltempo(w.rolle, k.zeit, t);
       let nx = k.x + k.rolleX * v * t, nz = k.z + k.rolleZ * v * t;
       if (schiebe) [nx, nz] = schiebe(nx, nz);
       k.x = nx; k.z = nz;
@@ -1068,6 +1090,14 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   }
 
   k.zeit += dt;
+  // 96 · 1/120 s summiert sich knapp unter 0,8 s. Keine zusätzliche
+  // Sperre für den Puffer und kein zu spät beginnendes Schutzfenster.
+  if (k.phase === 'rolle' && w.rolle.bremsen) {
+    const r = w.rolle;
+    if (Math.abs(k.zeit-r.unverwundbarVon) < 1e-12) k.zeit = r.unverwundbarVon;
+    if (Math.abs(k.zeit-r.unverwundbarBis) < 1e-12) k.zeit = r.unverwundbarBis;
+    if (Math.abs(k.zeit-r.dauer) < 1e-12) k.zeit = r.dauer;
+  }
   for (;;) {
     const dauer = phasenDauer(k);
     if (k.zeit < dauer) break;

@@ -96,6 +96,11 @@ for (const hz of [30, 50, 60, 75, 90, 120, 144]) {
   const r = Bewegung.safeParse(BEWEGUNG);
   pruefe('content/bewegung.json passt zum Schema', r.success,
          r.success ? '' : r.error.issues.map(i => i.path.join('.')).join(', '));
+  const rolle = BEWEGUNG.ausweichen;
+  pruefe('Ausweichrolle ohne Richtungsumkehr und mit Schutz innerhalb der Dauer',
+    [{ standard: rolle.gemeinsam.unverwundbarBis }, { kimodo: rolle.standard }, { bremsen: 0 },
+      { bremsen: 2*rolle.gemeinsam.strecke/rolle.kimodo**2 + .1 }].every(abweichung =>
+      !Bewegung.safeParse({ ...BEWEGUNG, ausweichen: { ...rolle, ...abweichung } }).success));
   pruefe('Tauchen und Tragtier sind als Entwurf markiert',
          BEWEGUNG.tauchen.status === 'entwurf' && BEWEGUNG.tragtier.status === 'entwurf');
   pruefe('Tragtier hat keine Kampfwerte', BEWEGUNG.tragtier.kampfwerte === null);

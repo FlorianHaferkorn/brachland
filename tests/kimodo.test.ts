@@ -9,11 +9,12 @@ import { RIG_MENSCH } from '../src/figur/ebenen.js';
 import { sohlenpunkte } from '../src/figur/fortbewegung.js';
 import { Kimodoschritt } from '../src/figur/kimodo.js';
 import { Koerperfein, PosenTraegheit } from '../src/figur/laufzeit.js';
+import { uebergangsDauer } from '../src/figur/kette.js';
 import { FIGUR } from '../src/figur/werte.js';
 import { Figurlaufzeit } from '../src/data/schema.js';
-import { neuerKaempfer, setzeRolleAn, simuliere, SPIELERIN } from '../src/kampf/echtzeit.js';
+import { neuerKaempfer, setzeRolleAn, simuliere, SPIELERIN, KIMODO_SPIELERIN } from '../src/kampf/echtzeit.js';
 import { aufnahmewahl, AUFNAHMEN, KIMODO, LEBENDIG, mitWegtabelle, STANDCLIP } from '../src/spieler/aufnahmen.js';
-import { GEHEN, RENNEN } from '../src/spieler/tempo.js';
+import { BEWEGUNG, GEHEN, RENNEN } from '../src/spieler/tempo.js';
 
 Figurlaufzeit.parse(FIGUR);
 assert.ok(AUFNAHMEN && !KIMODO && !LEBENDIG && STANDCLIP === 'Auf_Stand');
@@ -186,9 +187,12 @@ assert.equal(wechsel.pose(bank, false, GEHEN, 0, false), null);
 
 // Ausweichrolle wie im freien Spiel. Die Regel verschiebt die Figur nach
 // der Laufsteuerung, auch im halben Schlussbild bei 30 Hz.
-const rolle = SPIELERIN.rolle;
-assert.deepEqual(rolle, {dauer: .55, strecke: 3.8, kosten: 24, unverwundbarVon: .05, unverwundbarBis: .35});
-for (const links of [true, false]) {
+assert.equal(uebergangsDauer('gang','rolle',FIGUR.uebergang), FIGUR.uebergang.rolle);
+assert.equal(uebergangsDauer('gang','rolle',FIGUR.uebergang,FIGUR.kimodo.rolle.einstieg), FIGUR.kimodo.rolle.einstieg);
+assert.deepEqual(SPIELERIN.rolle, {dauer: .55, strecke: 3.8, kosten: 24, unverwundbarVon: .05, unverwundbarBis: .35});
+assert.deepEqual(KIMODO_SPIELERIN.rolle, { ...SPIELERIN.rolle, dauer: BEWEGUNG.ausweichen.kimodo, bremsen: BEWEGUNG.ausweichen.bremsen });
+for (const werte of [SPIELERIN, KIMODO_SPIELERIN]) for (const links of [true, false]) {
+  const rolle = werte.rolle;
   const datei = await lade(links ? 'video' : '');
   const roll = datei.animations.find(c => c.name === 'Roll')!;
   const mx = new T.AnimationMixer(datei.scene), aktion = mx.clipAction(roll).play();
@@ -198,7 +202,7 @@ for (const links of [true, false]) {
   assert.equal(vor('l') > vor('r'), links, 'Vorderfuß der jeweiligen Rollaufnahme');
   for (const hz of [30, 60]) for (const ziel of [0, GEHEN, RENNEN]) {
     const dt = 1/hz, k = new Kimodoschritt(), v = { x: 0, z: 0 };
-    const s = neuerKaempfer('Test', SPIELERIN, 0, 0), welt = { spielerin: s, gegner: [], ziel: null };
+    const s = neuerKaempfer('Test', werte, 0, 0), welt = { spielerin: s, gegner: [], ziel: null };
     s.ausdauerFremd = true;
     const vorher = s.ausdauer.wert;
     assert.ok(setzeRolleAn(s,.6,-.8));
@@ -215,7 +219,9 @@ for (const links of [true, false]) {
     assert.equal(k.rollenschritt(v,s,0,!!ziel,links), !!ziel);
     k.lenke(v,.6*ziel,-.8*ziel,dt,false,false);
     const tempo = Math.hypot(v.x,v.z);
-    assert.ok(Math.abs(tempo - Math.min(GEHEN,ziel)) < 1e-9);
+    // Mittleres Tempo im letzten Rollbild plus erster freier Antritt.
+    const rest = rolle.strecke/rolle.dauer - (rolle.bremsen ?? 0)*(rolle.dauer-dt)/2;
+    assert.ok(Math.abs(tempo - Math.min(GEHEN,ziel,rest+BEWEGUNG.laufen.kimodo.antritt*dt)) < 1e-9);
     assert.ok(Math.abs(v.x - tempo*.6) + Math.abs(v.z + tempo*.8) < 1e-9);
     const a = k.pose(bank,true,tempo,Math.atan2(-v.x,-v.z),!ziel);
     if (ziel) {

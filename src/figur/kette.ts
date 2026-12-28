@@ -27,7 +27,7 @@ export type Bewegungsart = 'stand' | 'gang' | 'hut' | 'hieb' | 'block' | 'rolle'
  * Dauer, über die der Versatz beim Wechsel `von` → `nach` abklingt, aus den Daten. `gleicheArt` meint einen
  * Neustart innerhalb derselben Art (Hieb → Hieb ist die Kette, Rolle → Rolle eine zweite Rolle).
  */
-export function uebergangsDauer(von: Bewegungsart, nach: Bewegungsart, u: Figurlaufzeit['uebergang']): number {
+export function uebergangsDauer(von: Bewegungsart, nach: Bewegungsart, u: Figurlaufzeit['uebergang'], rolleneinstieg?: number): number {
   if (nach === 'fall') return u.fall;
   if (nach === 'treffer') return u.treffer;
   // D458: in die Landung so schnell wie in einen Treffer — der Aufprall wartet nicht; heraus wie aus dem Treffer.
@@ -36,7 +36,8 @@ export function uebergangsDauer(von: Bewegungsart, nach: Bewegungsart, u: Figurl
   if (nach === 'luft') return u.luft;
   // D461: Wendeclip im Stand — der Oberkörper klingt aus, die Beine wechseln hart (`laufzeit.ts` `wechsel(…, hart)`).
   if (nach === 'wende') return u.standard;
-  if (nach === 'rolle') return u.rolle;
+  // Eigener Einstieg nur beim Ausweichen mit Kimodo. Die Landerolle bleibt unverändert.
+  if (nach === 'rolle') return rolleneinstieg ?? u.rolle;
   if (nach === 'block') return u.block;
   if (nach === 'hieb') return von === 'hieb' ? u.kette : u.hutHieb;
   // Ab hier: zurück in Stand, Hut oder Gang.

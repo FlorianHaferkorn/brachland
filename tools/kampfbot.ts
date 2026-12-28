@@ -13,13 +13,13 @@
  *     einen taumelnden Gegner schwer.
  *   * Er verschätzt sich: Mit `patzer` Wahrscheinlichkeit rollt er zu spät oder gar nicht.
  *
- *   npx tsx tools/kampfbot.ts [kämpfe=200]
+ *   node --import tsx tools/kampfbot.ts [kämpfe=200] [optionen] [--rollendauer=Sekunden]
  */
 import { RENNEN } from '../src/spieler/tempo.js';
 import { AUSDAUER_MAX, schritt as ausdauerSchritt } from '../src/spieler/ausdauer.js';
 import type { Kleidungswerte } from '../src/spiel/kleidung.js';
 import { linieFuer, type Linie,  PARADE,
-  SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
+  SPIELERIN, KIMODO_SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
   TRINKEN, neueFlasche, setzeTrinkenAn, neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte, type Kampftechnik,
@@ -124,6 +124,8 @@ export type BotEreignis = { t: number } & (
  * (`tests/kampfbot.test.ts` hält das fest). Sie sind Spielweisen, keine Spielwerte.
  */
 export interface BotOptionen {
+  /** D1338: Dauer in s wählt die zugehörige Spielregel einschließlich Wegverlauf. */
+  rollendauer?: number;
   /** D959: Folgeschläge mit eigenem Ausholen (`folgeVorlauf`), wie im Spiel. */
   folgeAnsage?: boolean;
   /** D1247: Nach einer Parade steht der Gegner so lange (s) offen, wie im Spiel mit Zeichen. */
@@ -222,6 +224,12 @@ const KAMPFFELDER: Partial<Record<keyof Kaempfer, undefined>> = {
 };
 const vollstaendig = (k: Kaempfer): Kaempfer => ({ ...KAMPFFELDER, ...k });
 
+function spielregel(dauer?: number): KampfWerte {
+  if (dauer === undefined || dauer === SPIELERIN.rolle.dauer) return SPIELERIN;
+  if (dauer === KIMODO_SPIELERIN.rolle.dauer) return KIMODO_SPIELERIN;
+  throw new Error(`Rollendauer in s muss ${SPIELERIN.rolle.dauer} oder ${KIMODO_SPIELERIN.rolle.dauer} sein`);
+}
+
 export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, saat: number,
                       beobachte?: (e: Einschlag) => void, schadenFaktor = 1, element?: 'wasser' | 'stein', markenSpiel?: MarkenSpiel,
                       opt: BotOptionen = {}): Ergebnis {
@@ -229,7 +237,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   if (opt.paradeOffen) aufstellung = aufstellung.map(g => mitParadeLohn(g, opt.paradeOffen!));
   if (opt.feste) aufstellung = aufstellung.map(g => ({ ...g, koerperfest: true }));
   const z = zufall(saat);
-  const s = vollstaendig(neuerKaempfer('s', SPIELERIN, 0, 0, 0));
+  const s = vollstaendig(neuerKaempfer('s', spielregel(opt.rollendauer), 0, 0, 0));
   ruesteAus(s, waffe);
   s.schadenFaktor = schadenFaktor;
   if (opt.technik) s.technik = opt.technik;
@@ -569,17 +577,21 @@ export function messe(kaempfe = 200, opt?: BotOptionen): Zeile[] {
 }
 
 if (process.argv[1]?.endsWith('kampfbot.ts')) {
-  const n = Number(process.argv[2] ?? 200);
+  const argumente = process.argv.slice(2);
+  const angabe = argumente.find(a => a.startsWith('--rollendauer='));
+  const [anzahl, optionen = ''] = argumente.filter(a => a !== angabe);
+  const n = Number(anzahl ?? 200);
+  const rollendauer = spielregel(angabe ? Number(angabe.split('=')[1].replace(',', '.')) : undefined).rolle.dauer;
   // D1246: Gemessen wird wie im Spiel, mit Folgeansage, festen Körpern und 0,7 s nach der Parade; `parade45` ohne diese, `altbild` ganz ohne (`?zeichen=0&kampfbild=0`).
   // D407: `alt` misst mit dem Bot von D171 (geht nur, kein Laufangriff) — für den Vergleich davor/danach.
-  const w = (process.argv[3] ?? '').split(',');
+  const w = optionen.split(',');
   const bild: BotOptionen = w.includes('altbild') ? {} : { folgeAnsage: true, feste: true, ...(w.includes('parade45') ? {} : { paradeOffen: GEGNERBILD.zeichen.paradeOffen }) };
   const opt: BotOptionen = w.includes('alt') ? BOT_D171
     : { ...bild, ...(w.includes('lauf') ? { nachsetzen: 'lauf' as const } : {}), ...(w.includes('abbruch') ? { abbruch: true } : {}),
         ...(w.includes('schritt') ? { reichweite: 'schritt' as const } : {}) };
-  console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m${process.argv[3] ? `, Bot: ${process.argv[3]}` : ''}`);
+  console.log(`Kampfbot — ${n} Kämpfe je Zeile, Start 8 m, Rollendauer ${rollendauer} s${optionen ? `, Bot: ${optionen}` : ''}`);
   console.log('Gegner           Waffe   Profil       Siege   Zeit bis Sieg   Schaden erlitten');
-  for (const z of messe(n, opt)) {
+  for (const z of messe(n, { ...opt, rollendauer })) {
     console.log(`${z.gegner.padEnd(16)} ${z.waffe.padEnd(7)} ${z.profil.padEnd(12)} ${(z.siege * 100).toFixed(0).padStart(4)} %`
       + `   ${Number.isNaN(z.zeit) ? '   –' : z.zeit.toFixed(1).padStart(5) + ' s'}        ${z.erlitten.toFixed(0).padStart(4)}`);
   }

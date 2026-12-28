@@ -6338,8 +6338,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       } else if (k.phase === 'rolle') {
         ziel = clips.rolle; blende = 0.06; art = 'rolle';
         neu = k.rollen !== kv.rollen;
-        // Der Clip ist 1,67 s lang, die Rolle 0,55 s. Voll gestreckt wäre das ein Wischer; also
-        // läuft er 0,2 s über die Rolle hinaus aus und wird dabei in die Fortbewegung überblendet.
+        // Die Videorolle der Vorgabe ist länger als die Kampfphase. Bei beiden Varianten
+        // läuft der Clip noch 0,2 s weiter und geht dabei in die Fortbewegung über.
         clips.rolle.timeScale = clips.rolle.getClip().duration / (k.rolleDauer + 0.2);
       } else if (k.phase === 'vorlauf' || k.phase === 'aktiv' || k.phase === 'erholung') {
         // Der Clip des Schlags (D171), sonst der Hieb der Waffe aus der Figur.
@@ -6562,11 +6562,12 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       if (schluessel !== L.schluessel || neu || obenNeu) {
         // D461, Wende: Der Clip beginnt um seinen Winkel zurückgedreht, die Hüfte springt gegenläufig (unten) — in der
         // Welt steht das Bild. Wurzel, Becken und Beine wechseln deshalb hart; nur der Oberkörper klingt aus.
-        const dauer = obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang);
+        const dauer = obenNeu ? FIGUR.landung.uebergang : uebergangsDauer(L.art, art, FIGUR.uebergang,
+          zusatz && ziel === clips.rolle && k?.phase === 'rolle' ? FIGUR.kimodo.rolle.einstieg : undefined);
         if (KIMODO && !probe && L.schluessel?.startsWith('Kim_Antritt')) L.traegheit.ausAntritt();
         if (KIMODO && art === 'rolle' && gruppe.current && hoeheAn && ziel === clips.rolle) {
           L.traegheit.rollbeginn(gruppe.current, hoeheAn);
-          zusatz?.rolle.beginn(gruppe.current,k?.rolleBlick ?? laufblick);
+          zusatz?.rolle.beginn(gruppe.current,k?.rolleBlick ?? laufblick,hoeheAn);
         }
         L.traegheit.wechsel(zusatz ? kimodoDauer(L.art,art,dauer,!!probe) : dauer, wendeWinkel !== 0 ? L.unterKnochen : undefined,
           KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine }

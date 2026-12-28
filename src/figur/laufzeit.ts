@@ -637,7 +637,9 @@ function richteAntritt(b: Bein, i: number, kim: Kimodo, g: number, dt: number, k
     }
     const u = THREE.MathUtils.smoothstep(plan.u,0,1);
     _q.copy(f.ablage).multiply(_qp.identity().slerp(f.drehImpuls,1-Math.exp(-kim.abbruch/.02)));
-    _q.slerp(_qp.copy(f.lage).premultiply(_hang.setFromAxisAngle(_auf,g-f.gier)),u);
+    // Nach Abbruch die Spitze vor dem Aufsetzen in die Standrichtung
+    // bringen. Der Ballen behält seine Bahn, das Knie fängt weicher ab.
+    _q.slerp(_qp.copy(f.lage).premultiply(_hang.setFromAxisAngle(_auf,g-f.gier)),u*(2-u));
     f.ziel.copy(f.stand).applyAxisAngle(_auf,g).add(_mitte);
     const nachlauf=dt>0 ? 2*(1-Math.exp(-kim.abbruch/(2*dt))) : 0;
     plan.hub = kontakt ? 0 : (f.abhub+f.hubImpuls*nachlauf)*(1-u)+FIGUR.kimodo.wendefreiheit*Math.sin(Math.PI*plan.u)**2;
@@ -742,11 +744,50 @@ function stuetzeStiefel(b: Bein, i: number, e: FeinEingabe, hoeheAn: Bodenprobe)
 // jeder Änderung mit denselben Stiefelproben erneut lösen.
 const _oben=new THREE.Quaternion(), _unten=new THREE.Quaternion(), _welt=new THREE.Quaternion();
 const _gelenk=new THREE.Quaternion(), _wunsch=new THREE.Quaternion(), _anker=new THREE.Vector3();
+const _fusswinkel=new THREE.Euler(0,0,0,'YXZ');
+// Die lokale Knöcheldrehung addiert sich zur Beinebene. Zusätzlich
+// den waagerechten Vektor Knöchel → Ballen gegen die Laufrichtung
+// begrenzen. Bei senkrechtem Schuh nur den kurzen Hebel korrigieren.
+function spitzeImAntritt(b:Bein,i:number,g:number,anteil:number) {
+  const c=Math.cos(g), s=Math.sin(g), w=FIGUR.kimodo.gelenke;
+  const ball=b.ballen!, ruhe=b.ruheF!, f=b.fuss.quaternion;
+  _a.copy(ball.position).applyQuaternion(b.pq);
+  const vor=-_a.x*s-_a.z*c, seit=-_a.x*c+_a.z*s;
+  if(vor<=0) return;
+  // Filmkoordinaten sind auf 0,1 mm gerundet. Je Differenz zweier
+  // Punkte bleiben quer höchstens √2 × 0,1 mm Rundungsfehler.
+  // Mindestens ein halbes Grad Reserve für die Stiefelbindung (Setzung).
+  const rand=Math.max(.5,Math.atan2(.00015,Math.hypot(vor,seit))/GRAD);
+  const max=Math.max(0,w.spitze-rand);
+  const a=Math.atan2(seit,vor), ziel=weich(a,-max,max,3);
+  if(a===ziel) return;
+  _n.set(-Math.cos(g+ziel),0,Math.sin(g+ziel));
+  const winkel=_fusswinkel.setFromQuaternion(_qp.copy(f).multiply(_hang.copy(ruhe).invert()));
+  // Newton-Schritte auf die Zielebene. Der Hebel um die jeweilige
+  // Achse ist Achse × Fuß. Erst die Auswärtsdrehung, bei Anschlag
+  // auch die Kantung nutzen. Die Beugung beim Abrollen bleibt fest.
+  for(let n=0;n<3;n++) for(let k=0;k<2;k++) {
+    const rest=_a.dot(_n);
+    if(Math.abs(rest)<1e-7) return;
+    if(k) _ansatz.set(0,0,1).applyQuaternion(_qp.setFromEuler(winkel));
+    else _ansatz.copy(_auf);
+    const hebel=_ansatz.applyQuaternion(_gelenk).cross(_a).dot(_n);
+    if(Math.abs(hebel)<.01) continue;
+    const schritt=anteil*rest/hebel;
+    if(k) winkel.z=klemme(winkel.z-schritt,-w.seite*GRAD,w.seite*GRAD);
+    else winkel.y=klemme(winkel.y-schritt,i?0:-w.spitze*GRAD,i?w.spitze*GRAD:0);
+    f.setFromEuler(winkel).multiply(ruhe);
+    b.pq.multiplyQuaternions(_gelenk,f);
+    _a.copy(ball.position).applyQuaternion(b.pq);
+  }
+}
 function bindeSchuh(b:Bein,i:number,e:FeinEingabe,grund:Bodenprobe,rest:number) {
   const ball=b.ballen, auf=e.knoechelhoehe;
   if (!ball || !auf || !b.ruheF || !b.ruheB) return;
   const o=b.ober.quaternion,u=b.unter.quaternion,f=b.fuss.quaternion,p=b.ober.parent!;
   const a=b.unter.position.length(), l=b.fuss.position.length();
+  // Im Anschluss an Auf_Lauf mit der bisherigen Fußbindung ausblenden.
+  const antritt=e.kimodo!.abbruch ? 0 : THREE.MathUtils.smoothstep(e.kimodo!.antritt[i].gewicht,.6,.85);
   _welt.setFromRotationMatrix(p.matrixWorld).normalize();
   _anker.copy(ball.position).applyQuaternion(b.pq).add(_a.set(b.zx,b.zy,b.zz));
   _wunsch.copy(b.pq);
@@ -764,6 +805,7 @@ function bindeSchuh(b:Bein,i:number,e:FeinEingabe,grund:Bodenprobe,rest:number) 
     f.copy(_gelenk).invert().multiply(_wunsch);
     schuh(f,ball.quaternion,i?-1:1,b.ruheF,b.ruheB,.4);
     b.pq.multiplyQuaternions(_gelenk,f);
+    if(antritt) spitzeImAntritt(b,i,e.gier,antritt);
     if(b.kontakt===3) {
       // Bei voller Auflage liegt die Längsachse der Zehen in der
       // Hangfläche. Erst nach der neuen Schienbeinlage projizieren.
@@ -921,7 +963,7 @@ export class Koerperfein {
       if (this.begonnen) this.ruhe();
       this.blickruhe.x = this.blickruhe.v = 0;
       const rest = e.gier - this.aus.huefte;
-      const schritt = Math.PI*d/FIGUR.uebergang.rolle;
+      const schritt = Math.PI*d/FIGUR.kimodo.rolle.einstieg;
       this.aus.huefte += klemme(Math.atan2(Math.sin(rest),Math.cos(rest)),-schritt,schritt);
       this.aus.nicken = this.aus.rollen = 0;
       return this.aus;

@@ -1,5 +1,5 @@
 /** D1338/1339 · Filmprotokoll bei 30 und 60 Hz am Spielmodell einschließlich Stiefel. */
-import { netzpruefung } from '../tools/kimodonetz.js';
+import { armpruefung, netzpruefung } from '../tools/kimodonetz.js';
 import { winkelprobe, beide, erweitere, pruefeGelenke, netzwerte, clipprobe } from '../tools/kimodowinkel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { hiebClipzeit, uebergangsDauer, type Bewegungsart } from '../src/figur/k
 import { rollwaffen } from './kimodowaffen.js';
 import { kimodorolle, rollwechsel, rollzeit, rollhang, rollauslauf, rollantritt } from '../src/spieler/kimodorolle.js';
 import { Kimodostand } from '../src/spieler/kimodostand.js';
-import { neuerKaempfer, setzeRolleAn, simuliere, SPIELERIN, KOMBO_AB } from '../src/kampf/echtzeit.js';
+import { neuerKaempfer, setzeRolleAn, simuliere, SPIELERIN, KIMODO_SPIELERIN, KOMBO_AB } from '../src/kampf/echtzeit.js';
 import klinge from '../content/waffen/klinge.json';
 import marken from '../content/clipmarken.json';
 import { baueHoehenfeld } from '../src/world/lod.js';
@@ -38,6 +38,8 @@ const lade = (name: string) => lader.parseAsync(Uint8Array.from(readFileSync('pu
 const figur = (await lade('w-waldlaeufer-fein')).scene;
 menschlicheMasse(figur, 'w'); // Im Browser Vorgabe an, in Node sonst aus.
 bereiteSkelett(figur, 'w');
+const klingenmodell=(await lader.parseAsync(Uint8Array.from(readFileSync('public'+feinePfad('klinge',0))).buffer,'')).scene;
+const aermel=armpruefung(figur,klingenmodell);
 const schnitte=netzpruefung(figur), winkel12=winkelprobe(figur);
 const bericht12:Record<string,Record<string,[number,number]>>={};
 function bild12(name:string,anfang:boolean) {
@@ -135,13 +137,18 @@ const video = haltungFuer((await lade('held-clips-video')).animations,figur,'w',
 const altrolle = video.find(c=>c.name==='Roll')!;
 const rollquelle=clip('Kim_Rolle');
 const neurolle=kimodorolle(figur,rollquelle);
+assert.equal(neurolle.duration,KIMODO_SPIELERIN.rolle.dauer+.2);
+for(let i=1;i<=Math.round(neurolle.duration/dt);i++)
+  assert.ok((rollzeit(i)-rollzeit(i-1))/dt<=2.2+1e-8,'Tempo der Aufnahme 127_24 bei Bild '+i);
 const rollspuren=rollquelle.tracks.filter(t=>t.name.endsWith('.quaternion')).map(t=>({
   knochen:kn(t.name.split('.')[0]), lage:t.InterpolantFactoryMethodLinear(new Float32Array(4)),
 }));
 const haut:T.SkinnedMesh[]=[];
 figur.traverse(o=>{ if(o instanceof T.SkinnedMesh && o.name!=='Schattenhuelle') haut.push(o); });
 function rollenfilm(neu:boolean, richtung:number, hang:number, anlauf=90) {
-  const regel = SPIELERIN.rolle, s = neuerKaempfer('Test',SPIELERIN,0,0);
+  const werte = neu ? KIMODO_SPIELERIN : SPIELERIN;
+  const regel = werte.rolle, s = neuerKaempfer('Test',werte,0,0);
+  const einstieg = neu ? FIGUR.kimodo.rolle.einstieg : FIGUR.uebergang.rolle;
   s.ausdauerFremd=true;
   const welt = {spielerin:s,gegner:[],ziel:null};
   const boden = (_x:number,z:number)=>-z*Math.tan(hang*GRAD);
@@ -165,6 +172,7 @@ function rollenfilm(neu:boolean, richtung:number, hang:number, anlauf=90) {
   let punkt:T.SkinnedMesh|undefined, index=0, kopf=Infinity;
   const vorherWelt=new T.Vector3(), achse=new T.Vector3(-Math.sin(gier),0,-Math.cos(gier));
   const weg:number[]=[], fehler:number[]=[], ein:number[]=[], aus:number[]=[];
+  const kern:number[]=[];
   const glieder=['hand_l','hand_r','foot_l','foot_r','Head','lowerarm_r','lowerarm_l','calf_l','calf_r']
     .map(n=>({b:kn(n),punkt:new T.Vector3()}));
   const blende=rollwechsel(figur,neurolle);
@@ -189,8 +197,8 @@ function rollenfilm(neu:boolean, richtung:number, hang:number, anlauf=90) {
     const probe=k.pose(bank,!rollt,tempo,blick,false,.3);
     const ziel=probe??(rollt?rolle:bank(STANDCLIP));
     if(ziel!==aktiv){
-      if(neu && rollt) { tr.rollbeginn(gruppe,boden); blende.beginn(gruppe,gier); }
-      tr.wechsel(rollt?FIGUR.uebergang.rolle:FIGUR.uebergang.gang);
+      if(neu && rollt) { tr.rollbeginn(gruppe,boden); blende.beginn(gruppe,gier,boden); }
+      tr.wechsel(rollt?einstieg:FIGUR.uebergang.gang);
       aktiv.stop(); aktiv=ziel.reset().play();
     }
     if(probe){ probe.timeScale=0; probe.time=Math.min(k.zeit,probe.getClip().duration-1e-7); }
@@ -225,12 +233,12 @@ function rollenfilm(neu:boolean, richtung:number, hang:number, anlauf=90) {
     vorherWelt.copy(weltort);
     for(const {b,punkt} of glieder){
       const rel=b.getWorldPosition(new T.Vector3()).sub(weltort);
-      if(i>=0 && (!rollt || rolle.time<=FIGUR.uebergang.rolle)) (rollt?ein:aus).push(rel.distanceTo(punkt));
+      if(i>=0) (!rollt?aus:rolle.time<=einstieg?ein:kern).push(rel.distanceTo(punkt));
       punkt.copy(rel);
     }
     // Nach der Eintrittsblende bis zum Beginn des Fußankers kommt
     // jede Gelenkdrehung aus derselben Zeit der CMU-Aufnahme.
-    if(neu && rollt && i>=6 && i+1<=FIGUR.kimodo.rolle.auftritt-FIGUR.kimodo.rolle.bindung){
+    if(neu && rollt && i>=Math.round(einstieg/dt) && i+1<=FIGUR.kimodo.rolle.auftritt-FIGUR.kimodo.rolle.bindung){
       for(const {knochen,lage} of rollspuren) {
         const referenz=new T.Quaternion().fromArray(lage.evaluate(rollzeit(i+1))).normalize();
         fehler.push(knochen.quaternion.clone().normalize().angleTo(referenz)/GRAD);
@@ -276,25 +284,25 @@ function rollenfilm(neu:boolean, richtung:number, hang:number, anlauf=90) {
     'Ecke weiter am Boden',tragend.length,mittel(tragend),Math.max(...tragend));
   if(!neu) return;
   console.log('Rolle CMU, größter Winkel °',Math.max(...fehler),'Weltweg m',Math.max(...weg),
-    'Glieder Eintritt/Auslauf m',Math.max(...ein),Math.max(...aus));
+    'Glieder Eintritt/Kern/Auslauf m',Math.max(...ein),Math.max(...kern),Math.max(...aus));
   assert.ok(fehler.length && Math.max(...fehler)<.01,'Abweichung zu CMU 127_24');
   assert.ok(Math.max(...weg)<=.12+1e-6,'Becken in Rollrichtung '+Math.max(...weg));
-  if (Math.max(...ein)>.12) console.log('Rolle Eintritt über 12 cm',Math.max(...ein));
+  assert.ok(Math.max(...ein,...kern)<=.14,'Rolle gegen das Becken '+Math.max(...ein,...kern));
   assert.ok(Math.max(...aus)<=.12,'Auslauf aus der Rolle '+Math.max(...aus));
   assert.equal(reihe.length,Math.round(regel.dauer/dt));
   assert.ok(reihe.every(h=>Math.abs(h)<=.02) && kopf>0, 'Bodenabstand oder Kopf '+kopf);
-  // Die Spielregel legt schon 11,5 cm pro Bild zurück. Jede Differenz
+  // Die Regel bewegt die Gruppe bereits vorwärts. Jede Differenz
   // relativ zur Gruppe, einschließlich beider Wechsel mit der Laufbahn.
   assert.ok(Math.max(...sprung)<=.06,'Beckensprung '+Math.max(...sprung));
   // 127_24 rollt auf der rechten Schulter, über den Rücken und
   // die linke Oberschenkelseite in die Hocke, linker Stützfuß.
   assert.match(kontakt.join(' '),/ring_.*index_.*upperarm_r.*spine_03.*spine_01.*thigh_l.*foot_l/);
-  const quelleAb=Math.round(FIGUR.uebergang.rolle/dt);
+  const quelleAb=Math.round(einstieg/dt);
   const spitze=drehen.indexOf(Math.max(...drehen.slice(quelleAb)),quelleAb);
   // Der größte Drehschritt sitzt in 127_24 beim Aufrollen
   // von der linken Seite. Schulter und Rücken tragen davor.
   assert.equal(kontakt[spitze],'thigh_l');
-  if(waffen.some(h=>h<-.05)) console.log('Rolle Rest über 5 cm, Stange/Hammer in m',waffen);
+  assert.ok(waffen.every(h=>h>=-.05),'Rolle Stange/Hammer in m '+waffen);
   // Das letzte Stützbein läuft schon im Takt der vorgegebenen Strecke.
   // Auf dem Rumpf reicht der Umfang nicht. Den Rest oben ausgeben.
   if(!hang) assert.ok(gleiten.slice(-3).every(v=>v<.30),'Abdruck '+gleiten.slice(-3));
@@ -762,12 +770,13 @@ const zeiten = { scheitel: marke.scheitel/hz, durchzug: marke.durchzug/hz, konta
 // über die komplette Folge, lokal und in der Welt (inklusive Figurgruppe).
 const gelenke = ['pelvis','spine_03','upperarm_l','upperarm_r','thigh_l','thigh_r'].map(kn);
 const aktionen = { rolle: 'Roll', block: 'Klinge_Block', hieb: hieb.clip, luft: FIGUR.sprung.clipAb, sprint: 'Koerper_Sprint' };
-const dauer = { rolle: .55, block: .5, hieb: hieb.vorlauf+hieb.aktiv+hieb.erholung, luft: 2*ABSPRUNG/SCHWERKRAFT, sprint: 3 };
 type Aktion = keyof typeof aktionen;
 const boden = () => 0;
 
 function wechsel(an: boolean, start: number, aus: string, aktion: Aktion, zieltempo = RENNEN,
   folge?: ReturnType<typeof sprintbild>[]) {
+  const dauer = { rolle: (an?KIMODO_SPIELERIN:SPIELERIN).rolle.dauer, block: .5,
+    hieb: hieb.vorlauf+hieb.aktiv+hieb.erholung, luft: 2*ABSPRUNG/SCHWERKRAFT, sprint: 3 };
   const aktivBis = folge ? 6.5 : dauer[aktion];
   const haende = folge ? ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand)) : [];
   gruppe.position.set(0,0,0); gruppe.rotation.y = 0; neigung.rotation.set(0,0,0); figur.position.y = 0;
@@ -806,7 +815,7 @@ function wechsel(an: boolean, start: number, aus: string, aktion: Aktion, zielte
     const n = probe ? probe.getClip().name : neu === 'stand' ? STANDCLIP : frei ? 'gang'
       : aktion === 'luft' && u > clip(FIGUR.sprung.clipAb).duration ? FIGUR.sprung.clipFlug : aktionen[aktion];
     if (name !== n) {
-      const zeit = uebergangsDauer(art,neu,FIGUR.uebergang);
+      const zeit = uebergangsDauer(art,neu,FIGUR.uebergang,an?FIGUR.kimodo.rolle.einstieg:undefined);
       if (!probe && name.startsWith('Kim_Antritt')) tr.ausAntritt();
       tr.wechsel(probe ? kimodoRueckkehr(art,zeit) : zeit);
       mixer.stopAllAction();
@@ -1165,8 +1174,10 @@ standprobe(true,35);
 
 // D1338/1339 · Wie start.py in Weltachsen, 60 Hz. Die zweite Differenz
 // bezieht sich auf das Becken, die Ballengeschwindigkeit auf den Boden.
-function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=Infinity) {
+function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=Infinity, filmweg=false, arme=false) {
   gruppe.position.set(0,0,0); gruppe.rotation.y=0; neigung.rotation.set(0,0,0); figur.position.y=0;
+  const boden=filmweg?filmBoden:()=>0;
+  if(filmweg) gruppe.position.set(1020,boden(1020,-1460),-1460);
   const mixer = new T.AnimationMixer(figur);
   const bank = (n:string)=>mixer.clipAction(clip(n)), k = new Kimodoschritt(), v = { x:0, z:0 };
   const fein = new Koerperfein(figur,RIG_MENSCH,mess[0].tief), tr = new PosenTraegheit(sammleKnochen(figur));
@@ -1180,7 +1191,8 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
   const namen = ['hand_l','hand_r','foot_l','foot_r','calf_l','calf_r','lowerarm_l','lowerarm_r','Head','spine_03'];
   const vor = new T.Vector3(-Math.sin(grad*GRAD),0,-Math.cos(grad*GRAD));
   const reihe: {i:number; p:T.Vector3; tempo:number; clip:Kimodoschritt['clip']; kontakt:number; neigung:number; vorlage:number; blick:number; kurs:number; rel:T.Vector3[]; b:T.Vector3[]; f:T.Vector3[]}[] = [];
-  for(let i=-30;i<los+Math.ceil(ziel/3.2*60)+36;i++) {
+  const anfang=filmweg?-24:-30;
+  for(let i=anfang;i<los+Math.ceil(ziel/3.2*60)+36;i++) {
     const soll = i<0 || i>=los ? 0 : i<umkehr ? ziel : -ziel;
     const bahn=!!soll || Math.hypot(v.x,v.z)>.001;
     if (bahn) k.lenke(v,soll*vor.x,soll*vor.z,dt,false,false);
@@ -1188,6 +1200,11 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
     if (bahn) {
       gruppe.position.x+=v.x*dt;
       gruppe.position.z+=v.z*dt;
+      if(filmweg) {
+        gruppe.position.y=boden(gruppe.position.x,gruppe.position.z);
+        k.steigung=(boden(x,z-1.4)-boden(x,z))/1.4;
+        k.quersteigung=(boden(x+1.4,z)-boden(x,z))/1.4;
+      }
     }
     // Wie in RegionsSzene zählt nach der Kollision der zurückgelegte Weg.
     v.x=(gruppe.position.x-x)/dt;
@@ -1221,8 +1238,13 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
     if(probe) sohle.loeseStand(); else sohle.setze(boden,dt,true,false,FIGUR.fuss.hang.becken);
     haende.forEach(h=>h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand));
     tr.ende();
+    if(arme && i>=-1) {
+      const name=k.sprintAnteil>.3?'Sprint':a.getClip().name;
+      const werte=aermel(gruppe,tempo,i===-1);
+      werte.forEach((b,j)=>armbilder.push({...b,name,i,seite:j?'r':'l'}));
+    }
     bild12(los<120?'Abbruch':grad?'Richtungsstart':i<0 || !probe ? 'Stand' : k.clip==='Kim_Anlauf' ? 'Start' :
-      k.sprintAnteil ? 'Sprint' : k.clip??'Stand',i===-30);
+      k.sprintAnteil ? 'Sprint' : k.clip??'Stand',i===anfang);
     const p=ort('pelvis'), brust=ort('neck_01').sub(p), kopf=ort('Head').sub(p);
     const achse=new T.Vector3(0,0,1).applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion()));
     if (k.startzeit && !k.abbruch) {
@@ -1248,6 +1270,20 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
 }
 
 type Startfilm = ReturnType<typeof antritt>['bilder'];
+// Anders als Spitze in der Gelenkprobe (lokal zum Schienbein) hier
+// Knöchel → Ballen im Grundriss, W nach −Z. Auch bei fast senkrechtem
+// Fuß jedes Bild mitnehmen. Film 26…84, W ab 24 bei 60 Hz.
+function fussrichtung(name:string,bilder:Pick<Startfilm[number],'b'|'f'>[],pruefen=true) {
+  assert.equal(bilder.length,59);
+  for(const [j,seite] of ['links','rechts'].entries()) {
+    const winkel=bilder.map(({b,f})=>{
+      const d=b[j].clone().sub(f[j]);
+      return Math.atan2((j?1:-1)*d.x,-d.z)/GRAD;
+    });
+    console.log('Fußspitze °',name,seite,runde(Math.min(...winkel)),runde(Math.max(...winkel)));
+    if(pruefen) winkel.forEach((a,i)=>assert.ok(Math.abs(a)<=15,name+' '+seite+' Bild '+(26+i)+' '+a));
+  }
+}
 function kontaktwerte(bilder:Startfilm, von:number, bis=bilder.length) {
   const teil=bilder.slice(von,bis), gleiten:number[]=[];
   let sprung=0, wechsel=0;
@@ -1270,6 +1306,7 @@ function pruefeAntritt(grad:number,rechts:boolean,ziel:number) {
   // Beim Sprint bis zum Lösen nach der ersten vollen Stütze
   // bei Zieltempo, im Lauf wie bisher bis mindestens Bild 145.
   const {bilder:b,start,vor}=antritt(grad,ziel,148,rechts);
+  if(!grad) fussrichtung('Ebene '+ziel+' m/s, rechts belastet '+rechts,b.slice(2,61));
   const vorlauf=b[2].p.clone().sub(start.p);
   assert.ok(vorlauf.dot(vor)>0 && vorlauf.add(b[2].rel[9]).sub(start.rel[9]).dot(vor)>0,'Reaktion bis Bild drei');
   let hoch=0;
@@ -1337,6 +1374,15 @@ function pruefeAntritt(grad:number,rechts:boolean,ziel:number) {
   return {senke,neigung,spaet:b[71].vorlage,...werte,anschluss};
 }
 const starts:ReturnType<typeof pruefeAntritt>[]=[];
+fussrichtung('Filmweg',antritt(0,GEHEN,148,false,Infinity,true).bilder.slice(2,61));
+// Optional die historischen Filmwerte mit exakt derselben Rechnung ausgeben.
+if(process.env.KIMODO_STARTFILM) {
+  const daten:Record<string,number[]>[]=JSON.parse(readFileSync(process.env.KIMODO_STARTFILM,'utf8'));
+  fussrichtung('Vergleichsfilm',daten.slice(26,85).map(t=>({
+    b:['l','r'].map(s=>new T.Vector3().fromArray(t['ball_'+s])),
+    f:['l','r'].map(s=>new T.Vector3().fromArray(t['foot_'+s])),
+  })),false);
+}
 for (let grad=0;grad<360;grad+=45) for (const rechts of [false,true]) {
   const lauf=pruefeAntritt(grad,rechts,GEHEN), schnell=pruefeAntritt(grad,rechts,RENNEN);
   if (!grad) assert.ok(schnell.neigung>lauf.neigung && schnell.spaet>lauf.spaet);
@@ -1652,3 +1698,54 @@ for (const [name,b] of Object.entries(bericht12))
 for (const name of ['Dauerstand','Stand','Start','Richtungsstart','Abbruch','Kim_Lauf','Sprint','Kim_Auslauf','Kim_AuslaufR','Kim_Links','Kim_Rechts','Rolle','Rollenauslauf','Gang nach Aufstehen','Laufsprung','Standsprung','Nach Landung'])
   assert.ok(bericht12[name],name+' fehlt in der Spielprobe');
 for (const [name,b] of Object.entries(bericht12)) pruefeGelenke(name,b);
+
+
+// Runde 13 · Von Bild zu Bild einschließlich Eintritt und Abbremsen.
+// Bei 60 Hz beide Standbeine, beide Wenden, freier Lauf, Sprint und Trab.
+// Rückschwung wie ellbogen.py im hintersten Viertel der Verteilung.
+type Armbild=ReturnType<typeof aermel>[number] & {name:string;i:number;seite:string};
+const armbilder:Armbild[]=[];
+let handspitze=0, beschleunigung=0;
+for(const b of [antritt(0,RENNEN,200,false,Infinity,false,true),
+  antritt(0,GEHEN,280,true,100,false,true), antritt(0,GEHEN,280,false,100,false,true),
+  antritt(0,GEHEN,280,false,Infinity,false,true),antritt(0,.65*GEHEN,190,false,Infinity,false,true)]) {
+  for(const [i,t] of b.bilder.entries()) for(const j of [0,1,6,7]) {
+    const alt=i?b.bilder[i-1]:b.start;
+    handspitze=Math.max(handspitze,t.rel[j].distanceTo(alt.rel[j])*100);
+    if(i) {
+      const davor=i>1?b.bilder[i-2]:b.start;
+      beschleunigung=Math.max(beschleunigung,100*t.rel[j].clone().addScaledVector(alt.rel[j],-2).add(davor.rel[j]).length());
+    }
+  }
+}
+console.log('Arme cm/Bild, cm/Bild²',handspitze,beschleunigung);
+// Maxima der ersten beiden Folgen vor Runde 13, aufgerundet. Für alle fünf einhalten.
+assert.ok(handspitze<=10.045 && beschleunigung<=3.901);
+for(const name of new Set(armbilder.map(b=>b.name))) {
+  const reihe=armbilder.filter(b=>b.name===name);
+  const aussen=quantil(reihe.map(b=>b.hinten),.75);
+  const hinten=reihe.filter(b=>b.hinten>=aussen);
+  const elle=hinten.map(b=>b.elle);
+  const rand=(n:'tiefe'|'gurt')=>[0,1,2].map(j=>{
+    const b=reihe.reduce((a,b)=>a[n][j]>b[n][j]?a:b);
+    return runde(b[n][j])+'@'+b.i+b.seite;
+  });
+  const ab=Math.max(...reihe.map(b=>Math.abs(b.ab)));
+  const sicht=reihe.map(b=>100*b.sicht);
+  console.log('Ärmel',name,'Abspreizung °',runde(ab),'Ellbogen min/median/max',
+    [Math.min(...elle),quantil(elle,.5),Math.max(...elle)].map(runde),
+    'frei % min/mittel/Rückschwung',runde(Math.min(...sicht)),runde(mittel(sicht)),runde(100*mittel(hinten.map(b=>b.sicht))),
+    'Oberarm, Unterarm, Hand cm@Bild',rand('tiefe'),'Gürtel links/rechts, Klinge',rand('gurt'));
+  assert.ok(ab<=22 && sicht.every(v=>v>=0 && v<=100));
+  assert.ok(elle.every(x=>x>=1.2 && x<=1.45),name+' Rückschwung '+Math.min(...elle)+'…'+Math.max(...elle));
+  // Vor Runde 13 waren im Rückschwung von Kim_Lauf 16,7 % frei.
+  // Die 1-cm-Vorgabe separat ausweisen. Keine der drei Spitzen darf
+  // über die alten Messwerte aus den fünf Folgen steigen.
+  if(name==='Kim_Lauf') assert.ok(mittel(hinten.map(b=>b.sicht))>.167);
+  const vorher=[8.19,7.02,7.14];
+  assert.ok(reihe.every(b=>b.tiefe.every((d,i)=>d<=vorher[i])),name+' Eindringtiefe');
+  const fehlt=reihe.filter(b=>b.tiefe.some(d=>d>1) || b.gurt.some(d=>d>0));
+  const ausreisser=hinten.filter(b=>b.elle<1.2 || b.elle>1.45);
+  if(fehlt.length || ausreisser.length)
+    console.log('Rest je Arm und Bild',name,'Eindringen',fehlt.length,'von',reihe.length,'Ellbogen',ausreisser.length,'von',hinten.length);
+}

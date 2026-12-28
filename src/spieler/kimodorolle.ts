@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { SPEERTRAGE } from '../kampf/speertragepose.js';
-import { SPIELERIN } from '../kampf/echtzeit.js';
+import { KIMODO_SPIELERIN, rollenweg } from '../kampf/echtzeit.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import type { baueSohlenkontakt } from './sohlenkontakt.js';
 import { bodenNormale } from '../figur/fussboden.js';
@@ -42,8 +42,9 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
   // Für die letzte Stütze bleibt der linke Stiefel in der Raumlage
   // der Kontaktmitte. Der Weltweg der Regel ist länger als der der BVH.
   const fuss=kn('foot_l'), ball=kn('ball_l'), knie=fuss.parent!;
-  const ende=60*SPIELERIN.rolle.dauer, mitte=(ende+w.auftritt)/2;
-  const schrittweg=SPIELERIN.rolle.strecke/ende;
+  const ende=60*KIMODO_SPIELERIN.rolle.dauer, mitte=(ende+w.auftritt)/2;
+  const strecke=(t:number)=>rollenweg(KIMODO_SPIELERIN.rolle,t/60);
+  const auslauf=w.zeiten.at(-1)![0];
   const ruheF=fuss.quaternion.clone(), ruheB=ball.quaternion.clone();
   a.time=rollzeit(mitte); mixer.update(0);
   becken.position.setScalar(0);
@@ -51,9 +52,9 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
   const anker=huefte.getWorldPosition(new T.Vector3());
   const flach=new T.Quaternion().set(0,-Math.sin(Math.PI/4-.18),Math.cos(Math.PI/4-.18),0);
   const l1=knie.position.length(), l2=fuss.position.length();
-  // Die Marken beschreiben 45 Intervalle bei 60 Hz. Auch die
+  // Die Marken beschreiben die Intervalle bei 60 Hz. Auch die
   // Zwischenlagen auswerten, weil die Berührstelle wandert.
-  for(let i=0;i<=90;i++){
+  for(let i=0;i<=2*auslauf;i++){
     const t=i/2;
     a.time=rollzeit(t);
     mixer.update(0);
@@ -71,7 +72,7 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
       const u=anteil/(1-rand)*(1-T.MathUtils.smoothstep(t,ende,ende+w.loesen));
       const ziel=huefte.getWorldPosition(new T.Vector3());
       const abstand=T.MathUtils.clamp(t-w.auftritt,0,ende-w.auftritt);
-      const dz=-w.vorgriff+schrittweg*abstand;
+      const dz=-w.vorgriff+strecke(w.auftritt+abstand)-strecke(w.auftritt);
       const ort=new T.Vector3(anker.x,-w.tiefe-w.vorlast-w.aufstieg*abstand/60,dz+anker.z).sub(ziel);
       const d=ort.length();
       const kniewinkel=Math.acos(T.MathUtils.clamp((d*d-l1*l1-l2*l2)/(2*l1*l2),-1,1));
@@ -113,7 +114,7 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
   const spur=spuren.find(({s})=>s.name==='pelvis.position')!.werte;
   // Vor dem Handaufsatz trägt noch die Sohle (rollantritt). Die
   // Höhe aus dem Hechtsprung würde den Einstieg wieder anheben.
-  const auf=Math.round(FIGUR.uebergang.rolle*120);
+  const auf=Math.round(w.einstieg*120);
   for(let i=0;i<auf;i++) spur[3*i+2]=spur[3*auf+2];
   const oben=zeiten.map((_,i)=>spur[3*i+2]), unten=oben.slice();
   const schritt=w.hubMax*Math.cos(15*GRAD)/2;
@@ -126,7 +127,7 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
     for(let i=reihe.length-2;i>=0;i--) kante(i,i+1);
   }
   oben.forEach((v,i)=>{spur[3*i+2]=(v+unten[i])/2;});
-  return new T.AnimationClip('Roll',SPIELERIN.rolle.dauer+.2,spuren.filter(({b})=>b).map(({s,werte})=>
+  return new T.AnimationClip('Roll',auslauf/60,spuren.filter(({b})=>b).map(({s,werte})=>
     s.name.endsWith('.position')?new T.VectorKeyframeTrack(s.name,zeiten,werte):new T.QuaternionKeyframeTrack(s.name,zeiten,werte)));
 }
 
@@ -136,7 +137,7 @@ const stiefel=new WeakMap<T.Object3D,ReturnType<typeof schuhbindung>>();
  * Den Beckenwinkel deshalb vor und nach der Blende umrechnen. */
 export function rollwechsel(figur:T.Object3D, clip:T.AnimationClip) {
   stiefel.set(figur,schuhbindung(figur));
-  const dauer=FIGUR.uebergang.rolle, becken=figur.getObjectByName('pelvis')!;
+  const dauer=FIGUR.kimodo.rolle.einstieg, becken=figur.getObjectByName('pelvis')!;
   const spuren=clip.tracks.filter(t=>t.name.endsWith('.quaternion')).map(t=>{
     const lese=t.InterpolantFactoryMethodLinear(new Float32Array(4));
     return { knochen:figur.getObjectByName(t.name.split('.')[0])!, lese,
@@ -148,28 +149,38 @@ export function rollwechsel(figur:T.Object3D, clip:T.AnimationClip) {
     becken.parent!.getWorldQuaternion(eltern);
     return lage.setFromAxisAngle(y,winkel).multiply(eltern).premultiply(eltern.invert());
   }
-  function beginn(gruppe:T.Object3D, winkel:number) {
+  function beginn(gruppe:T.Object3D, winkel:number, boden:(x:number,z:number)=>number) {
     richtung=winkel;
     rollstart(gruppe,becken);
+    const punkt=gruppe.getWorldPosition(new T.Vector3());
+    // Ausgangslage des Beckens in die spätere Hangfläche umrechnen.
+    const hang=new T.Quaternion().setFromUnitVectors(
+      new T.Vector3(...bodenNormale(boden,punkt.x,punkt.z)).normalize(),y);
+    const korrektur=becken.parent!.getWorldQuaternion(eltern).clone().invert()
+      .multiply(new T.Quaternion().setFromAxisAngle(y,gruppe.rotation.y-richtung))
+      .multiply(hang).multiply(eltern);
     for(const s of spuren) {
       s.anfang.copy(s.knochen.quaternion);
-      if(s.knochen===becken) s.anfang.premultiply(gier(gruppe.rotation.y-richtung));
+      if(s.knochen===becken) s.anfang.premultiply(korrektur);
     }
   }
   function ein(gruppe:T.Object3D, t:number) {
     if(t>=dauer) return;
-    for(const s of spuren) s.knochen.quaternion.slerpQuaternions(s.anfang,s.ziel,t/dauer);
+    // Beim Einfedern und vor dem Handkontakt knapp 9 % langsamer
+    // als in der linearen Blende, die Mitte holt diese Zeit wieder auf.
+    const u=t/dauer, anteil=u-.014*Math.sin(2*Math.PI*u);
+    for(const s of spuren) s.knochen.quaternion.slerpQuaternions(s.anfang,s.ziel,anteil);
     becken.quaternion.premultiply(gier(richtung-gruppe.rotation.y));
   }
   // Die Kampfuhr endet in der Hocke. Die letzten zwölf Bilder der
   // Aufnahme parallel zum Gang ausspielen. Die vertikale Trägheit im
   // Becken läuft bereits seit der Stütze. Neue Aktionen haben Vorrang.
   function aus(dt:number, rolle:boolean, frei:boolean) {
-    if (rolle || !frei) { zeit=rolle ? SPIELERIN.rolle.dauer : Infinity; return; }
+    if (rolle || !frei) { zeit=rolle ? KIMODO_SPIELERIN.rolle.dauer : Infinity; return; }
     if (zeit>=clip.duration) return;
     zeit+=dt;
-    const loesen=T.MathUtils.smoothstep(zeit-SPIELERIN.rolle.dauer,0,dauer);
-    const gewicht=loesen*(1-T.MathUtils.smoothstep(zeit,SPIELERIN.rolle.dauer,clip.duration));
+    const loesen=T.MathUtils.smoothstep(zeit-KIMODO_SPIELERIN.rolle.dauer,0,FIGUR.uebergang.rolle);
+    const gewicht=loesen*(1-T.MathUtils.smoothstep(zeit,KIMODO_SPIELERIN.rolle.dauer,clip.duration));
     for(const s of spuren) s.knochen.quaternion.slerp(lage.fromArray(s.lese.evaluate(zeit)).normalize(),gewicht);
   }
   return {beginn,ein,aus};
@@ -178,14 +189,14 @@ export function rollwechsel(figur:T.Object3D, clip:T.AnimationClip) {
 // Die gesamte Kontaktfläche mit dem Gelände drehen. Das Lot im
 // Elternraum der Ansicht ermitteln, auch bei seitlichem Ausweichen.
 const lot=new T.Vector3(), ort=new T.Vector3(), q=new T.Quaternion();
-const versatz=new WeakMap<T.Object3D,{rest:T.Vector3; becken:T.Object3D; aus:number}>();
+const versatz=new WeakMap<T.Object3D,{rest:T.Vector3; becken:T.Object3D; aus:number; zeit:number}>();
 
 /** Waagerechten Versatz aus dem Lauf vor dem Richtungswechsel
  * festhalten. Die Gruppe ist schon auf der neuen Wegmarke. */
 function rollstart(gruppe:T.Object3D, becken:T.Object3D) {
   const punkt=becken.getWorldPosition(new T.Vector3());
   const rest=punkt.sub(gruppe.getWorldPosition(ort)).setY(0);
-  versatz.set(gruppe,{rest,becken,aus:0});
+  versatz.set(gruppe,{rest,becken,aus:0,zeit:0});
 }
 
 export function rollhang(ansicht:T.Object3D, boden:(x:number,z:number)=>number, becken:T.Object3D, dt:number) {
@@ -200,10 +211,12 @@ export function rollhang(ansicht:T.Object3D, boden:(x:number,z:number)=>number, 
   const start=versatz.get(gruppe);
   if(start) {
     const rest=start.rest;
-    // Bei 3,8 m in 0,55 s bleiben bis 12 cm pro Bild nur 4,85 mm
-    // je 1/60 s für den Abbau. In der Hangfläche verschieben.
-    const tempo=SPIELERIN.rolle.strecke/SPIELERIN.rolle.dauer;
-    rest.setLength(Math.max(0,rest.length()-dt*(FIGUR.kimodo.rolle.wegMax*60-tempo)));
+    // Nur den nach dem aktuellen Rollweg verbleibenden Spielraum
+    // für den Abbau des horizontalen Versatzes nutzen.
+    const r=KIMODO_SPIELERIN.rolle;
+    const schritt=rollenweg(r,start.zeit+dt)-rollenweg(r,start.zeit);
+    start.zeit+=dt;
+    rest.setLength(Math.max(0,rest.length()-Math.max(0,dt*FIGUR.kimodo.rolle.wegMax*60-schritt)));
     const delta=ort.copy(rest).applyQuaternion(q);
     delta.y=-delta.dot(lot)/lot.y;
     becken.getWorldPosition(vor);
@@ -235,7 +248,7 @@ export function rollauslauf(ansicht:T.Object3D, dt:number,
 const ebene=()=>0;
 const vor=new T.Vector3(0,0,-1);
 export function rollantritt(figur:T.Object3D, sohle:NonNullable<ReturnType<typeof baueSohlenkontakt>>, zeit:number, links:boolean) {
-  if (zeit>=FIGUR.uebergang.rolle-1e-6) return;
+  if (zeit>=FIGUR.kimodo.rolle.einstieg-1e-6) return;
   // Nur im Übergang mischen sich die Beine des letzten Laufschritts
   // in die Hocke. Knöchel aus den vorhandenen Stiefelproben stellen.
   const a=figur.getObjectByName('foot_l')!, b=figur.getObjectByName('foot_r')!;
@@ -250,10 +263,18 @@ export function rollantritt(figur:T.Object3D, sohle:NonNullable<ReturnType<typeo
   // Der hintere Fuß trägt bis zur Handauflage. Der Schwungfuß
   // streicht sonst mitten in der Überblendung durch den Boden.
   const stand = links ? 1 : 0;
-  const tragend = ziel[stand].spalt <= ziel[1-stand].spalt+.08 ? stand : 1-stand;
+  // Trägt noch die Gegenseite, den hinteren Fuß im ersten Siebtel
+  // aufsetzen. Danach kein erneuter Stützbeinwechsel bis zur Hand.
+  const dauer=FIGUR.kimodo.rolle.einstieg;
+  const lastwechsel=1-T.MathUtils.smoothstep(zeit,0,dauer/7);
+  const gegenfuss=ziel[stand].spalt>ziel[1-stand].spalt && lastwechsel>0;
   for (const [j,{f,p,h,spalt}] of ziel.entries()) {
-    const frei = j===tragend ? 0 : .025*(1-T.MathUtils.smoothstep(zeit,0,FIGUR.uebergang.rolle));
-    if(frei && spalt>=frei) continue;
+    let frei=0;
+    if(j===stand && gegenfuss) frei=Math.max(0,spalt)*lastwechsel;
+    if(j!==stand && !gegenfuss) {
+      frei=.025*(1-T.MathUtils.smoothstep(zeit,0,dauer));
+      if(spalt>=frei) continue;
+    }
     const knie=f.parent!, ob=knie.parent!;
     const ansatz=figur.worldToLocal(ob.getWorldPosition(new T.Vector3()));
     const radius=Math.sqrt(Math.max(0,(knie.position.length()+f.position.length()-.001)**2-(ansatz.y-h-frei)**2));
@@ -263,8 +284,9 @@ export function rollantritt(figur:T.Object3D, sohle:NonNullable<ReturnType<typeo
   }
 }
 
-/** Beim Rollen beide Schäfte im Tragegurt parallel zur Längsachse
- * des Rückens drehen. Anker in der Ruhelage des Trageknochens. */
+/** Beim Rollen die Schäfte auf dieselbe Diagonale am Rücken legen.
+ * Anker in der Ruhelage des Trageknochens. Der Gurt gibt beim
+ * Übergang auf den Rücken auch quer zur Rückenebene nach. */
 export function rollwaffen(ruecken:Partial<Record<'speer'|'axt',T.Object3D>>) {
   const w=FIGUR.kimodo.rolle;
   const lasten=(['speer','axt'] as const).flatMap(art=>{
@@ -273,27 +295,33 @@ export function rollwaffen(ruecken:Partial<Record<'speer'|'axt',T.Object3D>>) {
     const richtung=art==='speer'?new T.Vector3(...SPEERTRAGE.dir):new T.Vector3(.42,.9,0).normalize();
     const ruhe=last.quaternion.clone();
     const basis=ruhe.clone().multiply(new T.Quaternion().setFromUnitVectors(y.clone().negate(),richtung).invert());
+    const winkel=w.schraegGrad*GRAD;
     const achse=y.clone().applyQuaternion(basis);
-    const stelle=ruhe.clone().premultiply(new T.Quaternion().setFromUnitVectors(richtung.applyQuaternion(basis),achse));
+    const diagonal=new T.Vector3(-Math.sin(winkel),Math.cos(winkel),0).applyQuaternion(basis);
+    const kippen=new T.Vector3(Math.cos(winkel),Math.sin(winkel),0).applyQuaternion(basis);
+    const eng=new T.Vector3(0,0,-1).applyQuaternion(basis);
+    const stelle=ruhe.clone().premultiply(new T.Quaternion().setFromUnitVectors(richtung.applyQuaternion(basis),diagonal));
     const anker=new T.Vector3(0,art==='speer'?-SPEERTRAGE.auf:-.36,0).multiply(last.scale);
     const gurt=anker.clone().applyQuaternion(ruhe).add(last.position);
     const quer=new T.Vector3(-1,0,0).applyQuaternion(basis);
     const weg=art==='speer'?w.stange:w.hammer;
-    return [{last,ruhe,stelle,anker,gurt,achse,quer,weg}];
+    return [{last,ruhe,stelle,anker,gurt,achse,quer,weg,eng,kippen}];
   });
   const dauer=FIGUR.kimodo.rolle.anlegen;
   let vorher=0;
   return (zeit:number)=>{
-    const u=T.MathUtils.smoothstep(zeit,0,dauer)*(1-T.MathUtils.smoothstep(zeit,SPIELERIN.rolle.dauer-dauer,SPIELERIN.rolle.dauer));
+    const u=T.MathUtils.smoothstep(zeit,0,dauer)*(1-T.MathUtils.smoothstep(zeit,KIMODO_SPIELERIN.rolle.dauer-dauer,KIMODO_SPIELERIN.rolle.dauer));
     if(!u && !vorher) return;
     vorher=u;
     // Begrenztes Gleiten im Gurt. Beim Wechsel von der Schulter
     // auf den Rücken tauschen Spitze und Fuß ihre Rollen.
     const wechsel=2*T.MathUtils.smoothstep(zeit,w.schulter-dauer/2,w.schulter+dauer/2)-1;
-    for(const {last,ruhe,stelle,anker,gurt,achse,quer,weg} of lasten){
-      last.quaternion.copy(ruhe).slerp(stelle,u);
+    const druck=T.MathUtils.smoothstep(zeit,w.schulter-dauer,w.schulter)
+      *(1-T.MathUtils.smoothstep(zeit,w.schulter,w.schulter+dauer*.6));
+    for(const {last,ruhe,stelle,anker,gurt,achse,quer,weg,eng,kippen} of lasten){
+      last.quaternion.copy(ruhe).slerp(stelle,u).premultiply(q.setFromAxisAngle(kippen,w.neigungGrad*GRAD*druck));
       last.position.copy(anker).applyQuaternion(last.quaternion).negate().add(gurt)
-        .addScaledVector(achse,weg*u*wechsel).addScaledVector(quer,w.seite*u);
+        .addScaledVector(achse,weg*u*wechsel).addScaledVector(quer,w.seite*u).addScaledVector(eng,w.eng*u);
     }
   };
 }

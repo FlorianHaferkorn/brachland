@@ -1,5 +1,12 @@
 {
   "stand": "D412, 22.11.2026: Entscheidungen D411 (Flo, A-34). Arbeitswerte bis zum Lauf am M1, nichts davon gespielt. Herleitung docs/design/BRACHLAND_Physik-Pruefung_v1.md",
+  "ausweichen": {
+    "standard": 0.55, "kimodo": 0.8, "bremsen": 4.375,
+    "gemeinsam": { "unverwundbarVon": 0.05, "unverwundbarBis": 0.35, "strecke": 3.8, "kosten": 24 },
+    "real": "Bei konstanter Verzögerung a gilt v(t) = Strecke/Dauer + a · (Dauer/2 − t). Für 3,8 m in 0,8 s sind 6,5 auf 3 m/s mit 4,375 m/s² gesetzt. Entspricht horizontal einer Reibzahl von mindestens 0,446 bei g = 9,81 m/s² und Gewichtskraft als Normalkraft.",
+    "warum": "Der Gegenimpuls der Bodenstützen bremst bis zum Aufrichten. Vereinfachung für die feste Ausweichstrecke auch aus dem Stand, ohne zeitlich aufgelösten Abdruck, Hang- oder Nässekorrektur. Nur bei ?kimodo=1. Die Vorgabe bleibt gleichförmig.",
+    "quelle": "D1338, Flo 28.12.2026. Dauer und Schutz in s, Strecke in m, Kosten in Ausdauerpunkten, Vorgabe aus kampf/echtzeit.ts, Bremsbetrag in m/s² als Setzung."
+  },
   "sprung": {
     "standard": 5.4,
     "kimodo": 3.2, "vorlaufStand": 0.1, "standBis": 0.15,

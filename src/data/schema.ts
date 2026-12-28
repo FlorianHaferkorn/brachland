@@ -6,6 +6,7 @@
  * geändert — unbemerktes Abdriften ist damit ausgeschlossen.
  */
 import { z } from 'zod';
+import BEWEGUNG_ROH from '../../content/bewegung.json';
 import FIGUREN_REGISTER from '../../public/figuren/register.json';
 
 // ---------------------------------------------------------------- Elemente
@@ -1594,6 +1595,10 @@ const Sprungaufnahme = z.object({
   const flug = (s.auf-s.ab)/s.rate;
   return flug >= .45 && flug <= .55 && s.druck+flug < 2*3.2/9.81;
 }, 'Sichtbarer Flug 0,45 bis 0,55 s innerhalb der Kimodo-Wurfbahn');
+// 60-Hz-Schnitt einschließlich der 0,2 s Auslauf nach der Kampfphase.
+const rollenbilder = BEWEGUNG_ROH.ausweichen.kimodo * 60;
+const ellbogenbahn = z.tuple([z.number().min(1).max(1.45),z.number().min(1.2).max(1.45)])
+  .refine(([vorn,hinten])=>hinten>=vorn);
 export const Figurlaufzeit = z.object({
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
@@ -1605,6 +1610,13 @@ export const Figurlaufzeit = z.object({
     luft: sek(0.3),
   }).strict(),
   kimodo: z.object({
+    aermel: z.object({
+      lauf: ellbogenbahn, sprint: ellbogenbahn, wende: ellbogenbahn, wechsel: ellbogenbahn, halt: ellbogenbahn,
+      hand: z.number().positive().max(.4), einzug: z.number().nonnegative().max(.2), drallGrad: grad(50),
+      laufAnteil: z.number().min(0).max(1), sprintDrallGrad: z.tuple([grad(25),grad(25)]),
+      rueckGrad: grad(60), anschlussGrad: grad(22), kinnGrad: grad(5), abGrad: grad(22), wendeGrad: grad(22),
+      warum: z.string().min(1),
+    }).strict(),
     gelenke: z.object({
       ebene: grad(12), spitze: grad(15), seite: grad(12), senken: grad(50), heben: grad(25), ballen: grad(45),
       elle: grad(145), drall: grad(80), starr: grad(35), schritt: grad(8), hand: grad(15), warum: z.string().min(1),
@@ -1629,14 +1641,18 @@ export const Figurlaufzeit = z.object({
       hubTempo: z.number().positive().max(1.5), warum: z.string().min(1),
     }).strict(),
     rolle: z.object({
-      zeiten: z.array(z.tuple([z.number().min(0).max(45),z.number().min(0).max(160)])).min(2)
-        .refine(a=>a[0][0]===0 && a.at(-1)![0]===45 && a.every(([t,b],i)=>!i || t>a[i-1][0] && b>a[i-1][1])),
+      einstieg: z.number().positive().max(.4),
+      zeiten: z.array(z.tuple([z.number().min(0).max(rollenbilder+12),z.number().min(0).max(160)])).min(2)
+        .refine(a => a[0][0] === 0 && a.at(-1)![0] === rollenbilder+12 && a.every(([t,b],i) =>
+          !i || t > a[i-1][0] && b > a[i-1][1] && (b-a[i-1][1]) <= 2.2*(t-a[i-1][0])+1e-9),
+        'Rollzeit bis zum Ende des Auslaufs, Aufnahme höchstens 2,2-fach'),
       wegMax: z.number().min(.116).max(.12), vorlast: z.number().min(0).max(.04),
-      auftritt: z.number().min(1).max(33), bindung: z.number().positive().max(6),
+      auftritt: z.number().min(1).max(rollenbilder), bindung: z.number().positive().max(6),
       vorgriff: z.number().positive().max(.8), tiefe: z.number().positive().max(.6),
       aufstieg: z.number().positive().max(3), bogen: z.number().positive().max(.2), loesen: z.number().int().min(1).max(12),
       stange: z.number().positive().max(.25), hammer: z.number().positive().max(.15),
-      seite: z.number().positive().max(.12), schulter: sek(.4),
+      seite: z.number().positive().max(.12), schulter: sek(.65),
+      eng: z.number().min(0).max(.2), schraegGrad: grad(75), neigungGrad: grad(25),
       hubMax: z.number().positive().max(.06), anlegen: sek(.2), warum: z.string().min(1),
     }).strict(),
     stand: z.object({
@@ -2861,6 +2877,15 @@ const Benannt = {
 };
 const Tempo = z.number().positive().max(60);
 export const Bewegung = z.object({
+  ausweichen: z.object({
+    standard: z.number().positive(), kimodo: z.number().positive(), bremsen: z.number().positive(), ...Benannt,
+    gemeinsam: z.object({
+      unverwundbarVon: z.number().nonnegative(), unverwundbarBis: z.number().positive(),
+      strecke: z.number().positive(), kosten: z.number().positive(),
+    }).strict(),
+  }).strict().refine(r => r.gemeinsam.unverwundbarVon < r.gemeinsam.unverwundbarBis &&
+    r.standard > r.gemeinsam.unverwundbarBis && r.kimodo > r.standard && r.bremsen*r.kimodo**2 < 2*r.gemeinsam.strecke,
+    'Schutzfenster innerhalb der Rolle, längere Kimodo-Rolle ohne Richtungsumkehr'),
   sprung: z.object({ standard: Tempo, kimodo: Tempo, vorlaufStand: z.number().min(0).max(.1), standBis: Tempo, ...Benannt }).strict()
     .refine(s => s.kimodo < s.standard, 'Die Kimodo-Probe senkt den Absprung'),
   stand: z.string(),

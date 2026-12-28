@@ -9,6 +9,7 @@ import { schwung, waffenkoerper } from '../kampf/gewicht.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import type { Bewegungsart } from '../figur/kette.js';
 import { zweiKnochen } from './fussik.js';
+import { schuhbindung } from './kimodogelenke.js';
 
 const w = FIGUR.kimodo.bereit;
 const hoch = new T.Vector3(0,1,0), quer = new T.Vector3(1,0,0);
@@ -103,6 +104,8 @@ export class Kimodowaffe {
  * der Glieder bleiben gleich. Die Gruppe darf sich dabei weiterdrehen. */
 export class Kimodowechsel {
   private readonly glieder;
+  private readonly schuhe;
+  private aufstehen = false;
   private readonly becken:T.Object3D;
   private readonly lage = new T.Quaternion();
   // Der Mixer kennt die Arme vor dem Griff. Die zweite Blende erfasst
@@ -122,6 +125,7 @@ export class Kimodowechsel {
 
   constructor(figur:T.Object3D) {
     this.becken = figur.getObjectByName('pelvis')!;
+    this.schuhe = schuhbindung(figur);
     const namen = ['pelvis','spine_01','spine_02','spine_03','neck_01','Head',
       ...['l','r'].flatMap(s=>['clavicle','upperarm','lowerarm','hand','thigh','calf','foot','ball'].map(n=>n+'_'+s))];
     this.glieder = namen.map(n=>({ b:figur.getObjectByName(n)!, alt:new T.Quaternion(),
@@ -152,6 +156,7 @@ export class Kimodowechsel {
     this.vorher = waffe;
     this.art = art;
     const pruefen = (this.bereit || ausRolle) && !aktiv && art!=='rolle' && this.nachlauf>0;
+    this.aufstehen = ausRolle || this.aufstehen && pruefen && art==='gang';
     this.bereit = art!=='rolle';
     const mitte = this.becken.getWorldPosition(p);
     const grenze = w.grenze*dt;
@@ -171,6 +176,14 @@ export class Kimodowechsel {
         let max = 0;
         for (const g of this.glieder)
           max = Math.max(max,g.b.getWorldPosition(ziel).sub(mitte).distanceToSquared(g.punkt));
+        // Beim Aufstehen kann schon wenig Handweg viel Drall bedeuten.
+        // Dieselbe Blende begrenzt beides, bevor die Pose übernommen wird.
+        if (this.aufstehen) for (const g of this.arme) {
+          if (!g.b.name.startsWith('upperarm')) continue;
+          q.copy(g.alt).invert().multiply(g.b.quaternion);
+          const drall = 2*Math.atan2(Math.abs(q.y),Math.abs(q.w));
+          max = Math.max(max,(w.grenze*drall/(FIGUR.kimodo.gelenke.schritt*GRAD*60))**2);
+        }
         return Math.sqrt(max);
       };
       let weg = sprung();
@@ -187,6 +200,12 @@ export class Kimodowechsel {
           for (const g of this.glieder) g.b.quaternion.slerpQuaternions(g.alt,g.zwischen,f);
           weg = sprung();
         } while (weg>grenze && f>1e-5);
+      }
+      // Eine Kugelinterpolation zwischen zwei zulässigen Fußlagen
+      // kann die Grenze der Auswärtsdrehung kurz unterschreiten.
+      if (this.aufstehen) {
+        this.korrigiert=true;
+        this.schuhe(0); this.schuhe(1);
       }
     }
     this.davor.set(this.zuletzt);

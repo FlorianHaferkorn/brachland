@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
  */
 import {
   WACHWOLF, denkeGegner, randAbstand,
-  SPIELERIN, UEBUNGSGEGNER, SCHRITT, ZIELEN,
+  SPIELERIN, KIMODO_SPIELERIN, rollenweg, unverwundbar, UEBUNGSGEGNER, SCHRITT, ZIELEN,
   neuerKaempfer, setzeSchlagAn, setzeRolleAn, kannSchlagen, kannRollen,
   imBogen, loeseTreffer, schrittKaempfer, simuliere, waehleZiel, blickAuf, vorwaerts,
   WAFFEN, ruesteAus, wechsleZiel, KEILER, GRATHORN, WOLF,
@@ -124,6 +124,34 @@ let fensterVon = NaN, fensterBis = NaN, zusammenhaengend = true;
   pruefe(`es endet mindestens 150 ms nach einer Reaktionszeit von ${REAKTION} s — erreichbar`,
     fensterBis >= REAKTION + 0.15 - 1e-9, `endet bei ${f3(fensterBis)} s`);
   pruefe('eine Panikrolle beim ersten Zucken schützt nicht — Timing zählt', !geschuetzt(0));
+}
+
+// D1338. 60 Bilder/s mit den Teilschritten der Regel, inklusive der Grenzbilder.
+for (const werte of [SPIELERIN, KIMODO_SPIELERIN]) {
+  const s = neuerKaempfer('s', werte, 0, 0), w = { spielerin: s, gegner: [], ziel: null };
+  const r = werte.rolle, n = Math.round(r.dauer*60), vorher = s.ausdauer.wert;
+  const name = werte === SPIELERIN ? 'Vorgabe' : 'Kimodo';
+  pruefe(name+' Rolle ansetzen, Kosten bleiben 24', setzeRolleAn(s,1,0) && vorher-s.ausdauer.wert === 24);
+  let weg = true, schutz = true, dauer = true, bremsen = true, letztes = Infinity;
+  for (let i=1; i<=n; i++) {
+    // Ein knapp vor dem Ende gedrückter Hieb muss warten.
+    if (i===n-1) puffere(s,'leicht');
+    const x = s.x;
+    simuliere(w,1/60);
+    const t = i/60, tempo = 60*(s.x-x);
+    weg &&= Math.abs(s.x-rollenweg(r,t)) < 1e-9;
+    bremsen &&= werte === SPIELERIN ? Math.abs(tempo-r.strecke/r.dauer) < 1e-9
+      : i===1 || Math.abs((letztes-tempo)*60-r.bremsen!) < 1e-8;
+    letztes = tempo;
+    dauer &&= s.phase === (i<n ? 'rolle' : 'bereit');
+    // Die Vorgabe summiert sechs Teilschritte knapp unter 0,05 s.
+    schutz &&= unverwundbar(s) === ((werte === SPIELERIN ? s.zeit : t) >= .05 && t < .35);
+  }
+  pruefe(name+' Strecke 3,8 m und Tempoverlauf', weg && bremsen && Math.abs(s.x-3.8) < 1e-9);
+  pruefe(name+' Schutz 0,05 bis 0,35 s', schutz && r.unverwundbarVon===.05 && r.unverwundbarBis===.35);
+  pruefe(name+' Dauer und Sperre bis zum letzten Bild', dauer && s.puffer?.art === 'leicht');
+  simuliere(w,1/60);
+  pruefe(name+' gepufferter Hieb im ersten freien Schritt', s.phase==='vorlauf' && !s.puffer);
 }
 
 // ---------------------------------------------------- 6. Aus dem Bogen rollen
