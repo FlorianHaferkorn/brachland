@@ -767,3 +767,23 @@ Bauprobe steht links. Bilder und Kamerafahrt bei der Leitung unter
 `.cache/bilder/D1721/haus12-vergleich.jpg`, `haus12-bau.jpg`, `haus12-dachblick.jpg`
 und `haus12-fahrt.mp4`. Für den Dachblick Standort (6,85 / −15,5 / 12,25),
 Ziel (3,1 / −3,15 / 6,85) in Metern, 50 mm. Keine Aussage über die Bildzeit.
+
+### Reihenende 1018 · Raumtiefe und Umgebungslicht (D1720/D1721)
+
+Der Ablauf oben bleibt gültig. Für jede Probe einen neuen Zielordner verwenden.
+Mit `--umfeld --vorlage` entsteht zusätzlich die Frontansicht für den Zielbildvergleich.
+`--dachblick` ohne Umgebung wiederholt die erhöhte Kamera der Vorfassung.
+`--umfeld --fahrt` schreibt zwei Fahrten mit je 36 Einzelbildern in 720 × 480
+bei sieben Samples. Schnitt bei Bild 036, 15 Bilder pro Sekunde im Vergleich.
+Beide Kameras bleiben auf 1,58 m Höhe. Die Folge ist ein Offline-Render.
+
+| Vorlage | Umsetzung und Grenzen |
+|---|---|
+| Dach rechts in `siedlung-1.png`, offene Schalung in `foersterhaus-nah-1.png` | Scharten aus der lokalen Aufnahme roof_tiles_14. Die Abrissprofile übertragen die Umrisse von totholz_bruchstamm und totholz_moderstamm auf die Enden der 35 mm starken Bohlen. Die Abplatzungen sitzen über den beiden Öffnungen. Keine neue First- oder Traufhöhe. |
+| [Grundriss C6 in Immenstadt-Seifen](https://mapio.net/expose/14729693/) und Fenster des Försterhauses | Diele und seitliche Zimmer als Typvergleich. Übertragene Maße für 1018 sind 3,54 m Tiefe, 11,5 cm Trennwände und 94 cm Durchgang. Keine Aufnahme des Hauses. Im Nahmodell schlagen drei offene Restflügel nach innen auf. Leinenvorhänge, Beschläge und die Fenster hinter Glas bleiben von den Durchgängen getrennt. Das Modell dient der Ansicht, die Räume sind kein spielbarer Innenausbau. |
+| Schadstelle und Aufwuchs im rechten Siedlungsbild, Kalk- und Ziegelscans | Auskragende Putzlippe, unterbrochener zweiter Anstrich und Verfärbung entlang der Kante. Das Fallrohr verläuft rechts vom Ausbruch. Ein Seitentrieb wächst unter der Bank nach links und zwischen Fenster und Vordach hoch. Lage der Entwässerung nach dem Bild übertragen. |
+| [Moorbirke im Wald](https://www.waldkulturerbe.de/aktuelles/aktuelles/moor-birke-als-raedchen-im-oekosystem-wald), Hofkraut, Wurzelscans und Alpenpanorama aus dem [Bestand](../../assets/HERKUNFT.md) | Birkenkontrast angenähert mit chinese_hackberry_bark und knotted_pine_bark, kein Birken-Scan. Zweite Baumreihe, Wurzelstücke und Kraut aus kraut_scan_hof ergänzen den Unterwuchs. Der Himmel nutzt alps_field_1k mit begrenzter Sonnenspitze und einer wärmeren separaten Sonne, für weiche Schatten im Vergleich verbreitert. Keine Messung am Ort. |
+
+59.245 / 9.545 / 244 Dreiecke am Haus ohne Siedlungsrand.
+Vergleiche bei der Leitung unter `.cache/bilder/D1721/haus13-vergleich.jpg`,
+`haus13-ziel.jpg`, `haus13-dach.jpg` und `haus13-fahrt.mp4`. Kein Spiel-Export.

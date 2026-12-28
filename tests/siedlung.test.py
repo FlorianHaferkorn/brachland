@@ -62,6 +62,48 @@ class Reihenende(unittest.TestCase):
             if t.art in ('Vordach','Satteldach'):
                 self.assertTrue({'moos','ziegel'} <= {s for s,_,_ in t.netz.flaechen})
 
+    def test_ausgerissene_bohlen(self):
+        zahlen = [next(t.netz.dreiecke for t in a.teile if t.art=='Satteldach') for a in self.stufen]
+        self.assertLessEqual(zahlen[0],7313+1350)
+        self.assertEqual(zahlen[1:],[1453,28])
+        b,d = self.b,self.b['dach']
+        l = b['laenge']
+        dx = l/19
+        dy = math.hypot((b['breite']+b['ueberstand'])/2-d['first'],
+                        b['first']-d['first']-d['falz']/2-b['traufe'])/16
+        rand = d['ortgang']+d['sparren']/2
+        anzahl = math.ceil(l/d['abstand'])
+        achsen = [rand+i*(l-2*rand)/anzahl for i in range(anzahl+1)]
+        for j,reihe in enumerate(b['dachbruch']['reihen']):
+            if 'x' not in reihe:
+                continue
+            n = siedlung.Netz(b,0,'heil','Bruchprobe')
+            siedlung.dachausbruch(n,reihe,j,dx,dy)
+            anfaenge = sorted({nr for nr,_,_ in n.brettteile.values()})
+            self.assertEqual(len(anfaenge),4)
+            enden = []
+            for start,ende in zip(anfaenge,anfaenge[1:]+[len(n.flaechen)]):
+                kanten = []
+                for i in range(start,ende):
+                    stoff,ring,uv = n.flaechen[i]
+                    kanten.extend(zip(ring,ring[1:]+ring[:1]))
+                    if stoff=='brett' and all(z==0 for x,y,z in ring):
+                        self.assertEqual(n.brett_uv(i)[0],start)
+                        for (x,y,z),(u,v) in zip(ring,uv):
+                            self.assertAlmostEqual(v,x if len(enden)%2==0 else l-x)
+                # Geschlossener Körper, alle Kanten paarweise gegenläufig.
+                self.assertCountEqual(kanten,[(q,p) for p,q in kanten])
+                self.assertEqual({p[2] for p,q in kanten},{-d['schalung'],0})
+                schnitt = {p[0] for p,q in kanten if 0<p[0]<l}
+                self.assertGreater(len(schnitt),2)
+                links = len(enden)%2==0
+                wurzel = min(schnitt) if links else max(schnitt)
+                self.assertAlmostEqual(wurzel,dx*(reihe.index('x') if links else reihe.rindex('x')+1))
+                self.assertGreaterEqual(sum((x<wurzel if links else x>wurzel) for x in achsen),2)
+                enden.append(max(schnitt) if links else min(schnitt))
+            for links,rechts in zip(enden[::2],enden[1::2]):
+                self.assertLess(links,rechts)
+
     def test_rinne_und_fallrohr(self):
         b = self.b
         dach = next(t.netz for t in self.stufen[0].teile if t.art=='Satteldach')
@@ -242,6 +284,45 @@ class Reihenende(unittest.TestCase):
             self.assertTrue(0<x and w<0 and z>0)
             for l,r,unten,oben in [(.442,1.858,.88,2.2),(2.23,3.97,0,2.57),(2.392,3.808,4.195,5.515)]:
                 self.assertFalse(x<r and l<u and z<oben and unten<h)
+
+    def test_diele_mit_durchgang(self):
+        for a in self.stufen[:2]:
+            t = next(t for t in a.teile if t.art=='Raumgruppe')
+            frei = ((2.9,3.3),(-5.3,-1.7),(.1,2.1))
+            self.assertFalse(any(schneidet(frei,r) for r in flaechen(t)))
+            # Die Querwand schließt den seitlichen Raum auch oben ab.
+            for h in (1.5,1.5+self.b['geschoss']):
+                wand = ((1.,1.2),(-2.2,-2.),(h,h+.1))
+                self.assertTrue(any(schneidet(wand,r) for r in flaechen(t)))
+        b = dict(self.b,raum=dict(self.b['raum'],tiefeM=2.4-self.b['mauer']))
+        with self.assertRaisesRegex(ValueError,'Querwand trifft Fenster'):
+            siedlung.innenwaende(siedlung.Netz(b,0,'heil','Probe'))
+
+    def test_fluegel_und_vorhaenge(self):
+        def reste(a):
+            return [t for t in a.teile if t.art=='Fensterrest']
+        teile = reste(self.stufen[0])
+        self.assertEqual(len(teile),7)
+        self.assertFalse(any(reste(a) for a in self.stufen[1:]))
+        stoffe = [{k for k,_,_ in t.netz.flaechen} for t in teile]
+        self.assertTrue(all('eisen' in s for s in stoffe))
+        self.assertEqual(sum('altleinen' in s for s in stoffe),6)
+        for t in teile:
+            rahmen = [p for k,r,_ in t.netz.flaechen if k=='brett' for p in r]
+            if rahmen:
+                self.assertGreater(max(p[1] for p in rahmen),self.b['mauer'])
+        self.assertEqual(sum('brett' in s for s in stoffe),3)
+
+    def test_fahrt_auf_augenhoehe(self):
+        kameras = self.b['kameras']
+        f = siedlung.kamerafahrt(kameras)
+        self.assertEqual(list(f),[f'{i:03d}' for i in range(72)])
+        for i,(ort,blick,mm) in enumerate(f.values()):
+            self.assertAlmostEqual(ort[2],1.58)
+            self.assertEqual(mm,kameras['ganz' if i<36 else 'nah'][2])
+            if i%36:
+                alt = f[f'{i-1:03d}'][0]
+                self.assertTrue(.11 < math.dist(alt,ort) < .16)
 
     def test_bildausschnitt(self):
         for name,(ort,ziel,mm) in self.b['kameras'].items():

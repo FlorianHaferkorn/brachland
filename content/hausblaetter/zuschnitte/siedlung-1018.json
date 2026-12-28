@@ -7,23 +7,31 @@
     "giebel": [2.4, 6.1, 9.8],
     "rueckseite": [1.15, 5.05]
   },
+  "raum": {
+    "quelle": "Vorderer Flur mit seitlichen Räumen nach Grundriss C6, Immenstadt-Seifen. Nur Typologie, keine Bestandsaufnahme. Fensterrest und Vorhang nach Försterhaus. Maße als Übertragung ins vorhandene Achsraster.",
+    "tiefeM": 3.54, "durchgangM": 0.94, "staerkeM": 0.115, "winkelGrad": 63
+  },
   "verglasung": {
     "quelle": "siedlung-1.png, rechtes Haus EG rechts. Achsnummern ab 0 je Geschoss EG/OG. Giebelbelegung als Übertragung. Heller Altanstrich nach dem rechten Rahmen, Aufhellung wie Försterhaus Runde 5a.",
     "sued": [[2],[]], "ost": [[0,2],[1]], "nord": [[],[]],
-    "aufhellung": 1.62
+    "aufhellung": 2.03
   },
   "efeu": {
     "quelle": "siedlung-1.png, rechtes Haus. Sockel links sowie zweiter Aufwuchs bei der Entwässerung rechts neben der Tür, enger Hals neben der Bank, Fächer um die Traufe und Ausläufer zur oberen Fensterbank. Abgezeichnete Triebe in x,z ab Ecke 3 in m, an die Öffnungen angepasst. Jeder Seitenast beginnt an einem früheren Knoten. Blatt und Trieb nach foersterhaus.json, vorplatz.efeu.",
     "rohrM": [
-      [[4.12,0],[4.12,0.22],[4.16,0.44],[4.12,0.65],[4.15,0.91],[4.11,1.15],[4.16,1.36],[4.13,1.59],[4.19,1.81],[4.14,2.1],[4.19,2.37],[4.13,2.66],[4.2,2.81]],
-      [[4.12,0.22],[4.32,0.32],[4.53,0.3],[4.63,0.47],[4.88,0.54],[5.01,0.73]],
-      [[4.53,0.3],[4.75,0.24],[4.91,0.37],[5.15,0.31],[5.19,0.48],[5.34,0.59]],
-      [[4.12,0.65],[4.3,0.52],[4.42,0.67],[4.61,0.69]],
-      [[4.15,0.91],[4.23,1.06],[4.21,1.26],[4.27,1.43],[4.23,1.61]],
-      [[4.16,1.36],[4.08,1.47],[4.09,1.72],[4.06,1.9]],
-      [[4.19,1.81],[4.25,2.03],[4.24,2.30],[4.49,2.41],[4.7,2.44],[4.79,2.58],[4.96,2.55],[5.12,2.74]],
-      [[4.7,2.44],[4.92,2.35],[5.06,2.45],[5.19,2.41],[5.38,2.49]],
-      [[4.19,2.37],[4.31,2.57],[4.49,2.66],[4.59,2.84]]
+      [[5.96,0],[5.96,0.22],[5.92,0.44],[5.96,0.65],[5.93,0.91],[5.97,1.15],[5.92,1.36],[5.95,1.59],[5.89,1.81],[5.94,2.1],[5.89,2.37],[5.95,2.66],[5.88,2.81]],
+      [[5.96,0.22],[5.76,0.32],[5.55,0.3],[5.45,0.47],[5.2,0.54],[5.07,0.73]],
+      [[5.55,0.3],[5.33,0.24],[5.17,0.37],[4.93,0.31],[4.89,0.48],[4.74,0.59]],
+      [[5.96,0.65],[5.78,0.52],[5.66,0.67],[5.47,0.69]],
+      [[5.93,0.91],[5.85,1.06],[5.87,1.26],[5.86,1.43],[5.85,1.61]],
+      [[5.92,1.36],[6.0,1.47],[5.99,1.72],[6.02,1.9]],
+      [[5.89,1.81],[5.83,2.03],[5.84,2.3],[5.59,2.41],[5.38,2.44],[5.29,2.58],[5.12,2.55],[4.96,2.74]],
+      [[5.38,2.44],[5.16,2.35],[5.02,2.45],[4.89,2.41],[4.7,2.49]],
+      [[5.89,2.37],[5.77,2.57],[5.59,2.66],[5.49,2.84]],
+      [[4.74,0.59],[4.54,0.57],[4.38,0.69],[4.19,0.71],[4.13,0.95],[4.18,1.18],[4.11,1.39],[4.15,1.62],[4.12,1.88],[4.17,2.1],[4.11,2.28],[4.24,2.44],[4.46,2.53]],
+      [[4.19,0.71],[4.11,0.56],[4.15,0.36],[4.29,0.22]],
+      [[4.18,1.18],[4.22,1.44],[4.19,1.72],[4.23,1.89]],
+      [[4.11,2.28],[4.17,2.53],[4.11,2.69]]
     ],
     "triebeM": [
       [[0.29,0],[0.29,0.28],[0.22,0.61],[0.31,0.93],[0.24,1.30],[0.33,1.68],[0.28,2.06],[0.39,2.36],[0.58,2.70],[0.55,3.04],[0.72,3.42],[0.64,3.81],[0.82,4.15],[0.72,4.49],[0.79,4.88],[0.68,5.23],[0.81,5.61],[0.72,5.98],[0.87,6.31],[0.83,6.48]],
@@ -62,8 +70,8 @@
     ]
   },
   "dachbruch": {
-    "quelle": "siedlung-1.png, rechtes Haus. Beide offenen Felder im linken und mittleren Dachbereich durch einen Steg mit bemoosten Pfannen getrennt. Raster ab Südtraufe von links nach rechts, . Ziegel, m Moospolster, h freie Schalung, x Durchbruch. Fallrohr zwischen Tür und rechtem Fenster. Maße der Werkstücke aus foersterhaus.json.",
-    "fallrohrM": 4.12,
+    "quelle": "siedlung-1.png, rechtes Haus. Beide offenen Felder im linken und mittleren Dachbereich durch einen Steg mit bemoosten Pfannen getrennt. Raster ab Südtraufe von links nach rechts, . Ziegel, m Moospolster, h freie Schalung, x Durchbruch. Fallrohr rechts am Bruchrand, neben dem erhaltenen Fenster. Maße der Werkstücke aus foersterhaus.json.",
+    "fallrohrM": 5.94,
     "reihen": [
       "mmmm.mm..mhmm...mmm",
       "mm.mmm.hmmmxhm..mm.",
@@ -92,11 +100,10 @@
                [0.17,0.63],[0.24,0.56],[0.12,0.53],[0.2,0.28]]
   },
   "bruch": {
-    "rahmenM": [3.88, 5.78, 2.85, 5.78],
-    "kontur": [[0.08,0.07],[0.29,0.04],[0.42,0.13],[0.58,0.10],[0.91,0.21],
-                [0.85,0.37],[0.94,0.56],[0.88,0.69],[0.96,0.95],
-                [0.75,0.90],[0.52,0.79],[0.32,0.71],[0.16,0.54],
-                [0.21,0.45],[0.10,0.32],[0.18,0.23]],
+    "rahmenM": [3.77, 5.86, 2.76, 6.13],
+    "kontur": [[0.065,0.07],[0.18,0.08],[0.32,0.05],[0.47,0.09],[0.52,0.16],
+               [0.63,0.21],[0.77,0.36],[0.86,0.48],[0.91,0.65],[0.86,0.78],
+               [0.97,0.94],[0.58,0.88],[0.35,0.76],[0.12,0.65],[0.065,0.37],[0.17,0.22]],
     "abplatzungenM": [[4.12,0.14,0.11],[4.30,0.24,0.07],[4.19,0.38,0.08]]
   },
   "kameras": {

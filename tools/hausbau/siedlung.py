@@ -96,7 +96,7 @@ def fenster(n: Netz, verglast: bool) -> None:
 
 def geschossdecken(n: Netz) -> None:
     # Die Decken trennen die Geschosse auch im Blick durchs Dach. Gleiche
-    # Balkenstärke und Schalung wie im Holzbausatz. Keine erfundenen Zimmer.
+    # Balkenstärke und Schalung wie im Holzbausatz. Die Zwischenwände folgen separat.
     b = n.b
     l,w,m = b['laenge'],b['breite'],b['mauer']
     d = b['holz']['schalung']
@@ -110,6 +110,75 @@ def geschossdecken(n: Netz) -> None:
                 y = (i+.5)*feld/anzahl-feld/2
                 n.box('holz',(l/2,y,z-d-balken/2),(l-2*m,balken,balken))
 
+
+
+def innenwaende(n: Netz) -> None:
+    """Vordere Raumgruppe. Sichtmodell nach C6 Seifen und den Fensterachsen."""
+    b = n.b
+    m, l, w = b['mauer'], b['laenge'], b['breite']/2
+    flur = b['raum']
+    d = flur['staerkeM']
+    anfang = m-w
+    ende = anfang+flur['tiefeM']
+    x0,tuer,x1 = b['achsen']['eingang']
+    mitte = ((x0+tuer)/2,(tuer+x1)/2)
+    if not b['achsen']['giebel'][0]+b['fenster']['breite']/2 < ende+w-d/2 < ende+w+d/2 < b['achsen']['giebel'][1]-b['fenster']['breite']/2:
+        raise ValueError('Querwand trifft Fenster')
+    durchgang = flur['durchgangM']
+    sturz = b['tuer']['hoehe']
+    for i in range(2):
+        z = b['geschoss']*i if i else b['holz']['schalung']
+        h = (i+1)*b['geschoss']-z-b['holz']['schalung']-b['dach']['sparren']
+        # Zwei Türleibungen und ein Sturz in der Querwand. Oben sitzt der
+        # Durchgang seitlich, damit das einzelne Frontfenster Licht einfängt.
+        x = x1-.27 if i else tuer
+        r = durchgang/2
+        for a,c in ((m,x-r),(x+r,l-m)):
+            n.box('innenkalk',((a+c)/2,ende,z+h/2),(c-a,d,h))
+        n.box('innenkalk',(x,ende,z+(h+sturz)/2),(durchgang,d,h-sturz))
+        # Diele im Erdgeschoss mit zwei seitlichen Türen.
+        if not i:
+            for x in mitte:
+                y = ende-d/2
+                n.box('innenkalk',(x,(anfang+y-durchgang)/2,z+h/2),(d,y-durchgang-anfang,h))
+                n.box('innenkalk',(x,y-r,z+(h+sturz)/2),(d,durchgang,h-sturz))
+
+
+def reste(n: Netz, glas: bool, anschlag: int) -> None:
+    """Kloben und schmaler Restflügel, bei Glas die Gardine des Försterhauses."""
+    f = n.b['fenster']
+    w,h,r,t,s = (f[k] for k in ('breite','hoehe','stock','tiefe','sprosse'))
+    y = f['ruecksprung']+t
+    if glas or anschlag>0:
+        # Leinen am inneren Anschlag, beide Vorhänge bleiben hinter dem Glas.
+        n.stab('eisen',(-w/2+r/2,y+s,h-r),(w/2-r/2,y+s,h-r),s/2,6)
+        for k in (-1,1):
+            n.box('eisen',(k*(w-r)/2,y+s/2,h-r),(s,s,s))
+            if not glas and k>0:
+                continue
+            def saum(j):
+                return (k*(w/2-r-j*f['gardine']/10), y+s+s*.8*math.cos(j*2.35),
+                        f['bank']+r+s*(1+.35*math.sin(j)))
+            for j in range(10):
+                a,c = saum(j),saum(j+1)
+                n.flaeche('altleinen',[a,c,(c[0],y+s,h-r),(a[0],y+s,h-r)])
+        if glas:
+            return
+    x = anschlag*(w/2-r)
+    for z in (f['bank']+r*3,h-r*3):
+        n.stab('eisen',(x,y,z-r/2),(x,y,z+r/2),s*.39,6)
+    # Der verbliebene Rahmen ist wie im Muster zweiflügelig angeschlagen.
+    # Die Glasfüllung fehlt, der Flügel schwenkt in den Raum.
+    winkel = math.radians(n.b['raum']['winkelGrad'])
+    u = (-anschlag*math.cos(winkel),math.sin(winkel),0)
+    v = (-math.sin(winkel),-anschlag*math.cos(winkel),0)
+    n.lage = Lage((x,y+s/3,f['bank']+r),(u,v,Z))
+    hoch,breit = h-f['bank']-2*r,w/2-r
+    for px in (s/2,breit-s/2):
+        n.box('brett',(px,0,hoch/2),(s,s,hoch))
+    for pz in (s/2,hoch-s/2):
+        n.box('brett',(breit/2,0,pz),(breit-2*s,s,s))
+    n.lage = Lage()
 
 
 def efeublatt(n: Netz, grund: tuple, laenge: float, winkel: float) -> None:
@@ -212,8 +281,8 @@ def ausbruch(n: Netz, giebel=False) -> None:
             det = dx*dv-dz*du
             if abs(det)<1e-10:
                 continue
-            t = ((u-.42)*dv-(v-.36)*du)/det
-            h = ((u-.42)*dz-(v-.36)*dx)/det
+            t = ((u-.346)*dv-(v-.292)*du)/det
+            h = ((u-.346)*dz-(v-.292)*dx)/det
             if 0<t<1 and -1e-9<=h<=1+1e-9:
                 treffer.append(t)
         if not treffer:
@@ -222,7 +291,7 @@ def ausbruch(n: Netz, giebel=False) -> None:
 
     strahlen = []
     for x,_,z in rand:
-        dx,dz = (x-x0)/(x1-x0)-.42,(z-z0)/(z1-z0)-.36
+        dx,dz = (x-x0)/(x1-x0)-.346,(z-z0)/(z1-z0)-.292
         strahlen.append((dx,dz,schnitt(dx,dz)))
 
     def ring(faktor,y):
@@ -231,22 +300,28 @@ def ausbruch(n: Netz, giebel=False) -> None:
             f = t*faktor
             if faktor<1 and not giebel:
                 # Der Ziegel liegt unterhalb des größten Putzschadens.
-                f *= 1-.61*max(0,dz)/math.hypot(dx,dz)
-            x,_,z = punkt(.42+dx*f,.36+dz*f,y)
-            korn = (hoehe(x,z)-.49)*.31+(hoehe(1.7*x,1.7*z)-.49)*.15
+                f *= 1-.76*max(0,dz)/math.hypot(dx,dz)
+            x,_,z = punkt(.346+dx*f,.292+dz*f,y)
+            # Echte Höhenunterschiede auf einige Zentimeter begrenzen.
+            # Die Störung hängt nicht von der Länge des Strahls ab.
+            meter = math.hypot(dx*(x1-x0),dz*(z1-z0))
+            korn = ((hoehe(x,z)-.49)*.099+(hoehe(1.7*x,1.7*z)-.49)*.047)/(meter*f)
             f = min(.975,f*(1+max(-.086,min(.086,korn))))
-            punkte.append(punkt(.42+dx*f,.36+dz*f,y))
+            # Die Putzlippe ist ausgebrochen, keine rechtwinklige Fräskante.
+            if (faktor==1 and y==fein) or y==tief:
+                f += (.002+.005*hoehe(x,z))/meter
+            punkte.append(punkt(.346+dx*f,.292+dz*f,y))
         return punkte
     def band(stoff, a, b):
         for j in range(len(a)):
             n.flaeche(stoff,[a[j-1],a[j],b[j],b[j-1]])
     band('putz',rand,ring(1,0))
     band('bruchkante',ring(1,0),ring(1,fein))
-    band('unterputz',ring(1,fein),ring(.57,fein))
-    band('bruchkante',ring(.57,fein),ring(.57,tief))
-    innen = ring(.57,tief)
+    band('unterputz',ring(1,fein),ring(.69,fein))
+    band('bruchkante',ring(.69,fein),ring(.69,tief))
+    innen = ring(.69,tief)
     for j in range(len(innen)):
-        n.flaeche('ziegelkern',[innen[j-1],innen[j],punkt(.42,.36,tief)])
+        n.flaeche('ziegelkern',[innen[j-1],innen[j],punkt(.346,.292,tief)])
     n.flaeche('kalk',[punkt(u,v,b['mauer']) for u,v in reversed(ecken)])
 
 
@@ -288,7 +363,10 @@ def fassade(a: Bau, seite: str, lage: Lage, laenge: float, achsen: list) -> int:
             oeffnung(a,lage,x,z,nr,tuer=True)
         else:
             ort = lage.punkt((x,0,z))
-            a.setze('Fenster',ort,nr,fenster,verglast,achsen=lage.achsen,fuellung=len(a.oeffnungen))
+            fenster_id = a.setze('Fenster',ort,nr,fenster,verglast,achsen=lage.achsen,fuellung=len(a.oeffnungen))
+            if a.stufe==0 and (vorne or seite=='ost' and (verglast or x==achsen[-1])):
+                a.setze('Fensterrest',ort,fenster_id,reste,verglast,1 if z>f['bruestung'] else -1,
+                        achsen=lage.achsen,fuellung=len(a.oeffnungen))
             a.oeffnungen.append((Lage(ort,lage.achsen),f['breite'],f['hoehe'],b['mauer']))
     if vorne and a.stufe == 0:
         a.setze('Putzbruch',lage.ort,nr,ausbruch)
@@ -335,17 +413,101 @@ def vordach(n: Netz) -> None:
     n.lage = Lage()
 
 
-def bruchpfanne(n,dx,dy,h,links):
-    """Der abgebrochene Rand liegt auf der noch vorhandenen Schalung."""
-    rand = [(0,0),(.38,.025),(.30,.21),(.53,.43),(.51,.68),(.84,.9),(.73,1),(0,1)]
+def bruchpfanne(n: Netz, dx: float, dy: float, h: float, links: bool) -> None:
+    """Abgeplatzte Ecken von roof_tiles_14 (Rob Tuytel, CC0), auf den
+    bisherigen Bruch im Dachfeld vergrößert. Pixel ab (480,256) im
+    1280er Scan dorf-1684-roof_tiles_14-Diffuse, Ausschnitt dreifach.
+    """
+    kante = ([(458,815),(466,807),(473,790),(493,771),(502,766),(507,754)] if links else
+             [(230,246),(237,241),(246,226),(251,223),(277,222)])
+    x0,y0 = kante[0]
+    x1,y1 = kante[-1]
+    rand = [((.38+.46*(x-x0)/(x1-x0))*dx,dy*((y0-y)/(y0-y1))) for x,y in kante]
     if not links:
-        rand = [(1-u,v) for u,v in reversed(rand)]
-    oben = [(u*dx,v*dy,h*(1-v)+.003) for u,v in rand]
-    unten = [(u*dx,v*dy,0) for u,v in rand]
-    mitte = ((.14 if links else .86)*dx,.54*dy,h*.46+.003)
-    for i,p in enumerate(oben):
-        n.flaeche('ziegel',[oben[i-1],p,mitte])
-        n.flaeche('ziegel',[unten[i-1],unten[i],p,oben[i-1]])
+        rand = [(dx-x,y) for x,y in rand]
+    def seite(punkte):
+        n.flaeche('ziegel',punkte if links else punkte[::-1])
+    # Wie bei falzziegel läuft der Kopf auf der Schalung auf Null aus.
+    # Die offene Unterseite liegt vollständig auf der Bohle.
+    a = 0 if links else dx
+    seite([(a,0,0),(rand[0][0],0,0),(rand[0][0],0,h),(a,0,h)])
+    for (x,y),(u,v) in zip(rand,rand[1:]):
+        z,w = h*(1-y/dy),h*(1-v/dy)
+        seite([(a,y,z),(x,y,z),(u,v,w),(a,v,w)])
+        seite([(x,y,0),(u,v,0)]+([(u,v,w)] if w else [])+[(x,y,z)])
+
+
+def bruchbohle(n: Netz, anfang: float, ende: float, y: float, breite: float,
+               profil: tuple) -> None:
+    """Profil quer zur Faser, in beiden Achsen gleich auf Brettbreite skaliert.
+    Die kürzeste Faser reicht noch bis zur letzten gedeckten Pfannenkante.
+    """
+    t = n.b['dach']['schalung']
+    richtung = 1 if ende>anfang else -1
+    mass = breite/(profil[-1][0]-profil[0][0])
+    kurz = min(x for _,x in profil)
+    laenge = abs(ende-anfang)+mass*(max(x for _,x in profil)-kurz)
+    nummer = len(n.flaechen)
+    def flaeche(stoff,ring):
+        if richtung<0:
+            ring = ring[::-1]
+        if stoff=='hirn':
+            n.flaeche(stoff,ring,[(v-y,z+t) for _,v,z in ring])
+        else:
+            # Ein durchgehender Zuschnitt aus haus6/holz (wood_planks_grey)
+            # über alle Streifen. V in Metern entlang der Faser.
+            quer = len({v for _,v,_ in ring})>1
+            n.brettteile[len(n.flaechen)] = (nummer,breite if quer else t,laenge)
+            n.flaeche(stoff,ring,[(v-y if quer else z+t,abs(x-anfang)) for x,v,z in ring])
+
+    ringe = []
+    for u,x in profil:
+        v = y+mass*(u-profil[0][0])
+        spitze = ende+richtung*mass*(x-kurz)
+        ringe.append([(anfang,v,0),(spitze,v,0),(spitze,v,-t),(anfang,v,-t)])
+    flaeche('brett',ringe[0][::-1])
+    flaeche('brett',ringe[-1])
+    for a,b in zip(ringe,ringe[1:]):
+        for i in range(4):
+            flaeche('hirn' if i in (0,2) else 'brett',[a[i-1],a[i],b[i],b[i-1]])
+
+
+def dachausbruch(n: Netz, reihe: str, j: int, dx: float, dy: float) -> None:
+    """Siedlung-1 rechts. Pro Öffnung bleibt eine schmale Latte durchgehend
+    auf allen Sparren. Zwei getrennte Bohlen stoßen je Seite an den Bruch.
+    """
+    # Silhouetten der CC0-Scans unter public/props, Abtastung in mm.
+    # totholz_bruchstamm.glb (J. van Heerden und R. Cilliers), Y gegen
+    # -min X bzw. max X und Z gegen max X. Keine Stammtextur auf dem Brett.
+    kurz = ((-40,1811),(-10,1863),(50,1839),(120,2001),(300,2068))
+    flach = ((-40,2002),(-10,2057),(210,2003),(310,1845),(460,1747))
+    schulter = ((-40,1450),(-10,1739),(0,2018),(140,2059),(310,1781))
+    # totholz_moderstamm.glb (Rob Tuytel), Z gegen -min X bzw. max X.
+    spalt = ((-130,1222),(-100,1125),(-60,1383),(-40,1338),(-30,1465),
+             (20,1570),(80,1276))
+    keil = ((-60,1255),(-50,1535),(0,1570),(70,1532),(120,1496))
+    l = n.b['laenge']
+    d = n.b['dach']
+    links,rechts = reihe.index('x'),reihe.rindex('x')+1
+    latte = d['ortgang'] if j in (4,10) else 0
+    if latte:
+        t = d['schalung']
+        n.box('holz',(l/2,(j+.5)*dy,-t/2),(l,latte,t),achse=0)
+    # Nur die breiten Fehlstellen nehmen zwei lange Splitter auf. Bei einer
+    # einzelnen fehlenden Pfanne dürfen sich die Enden nicht berühren.
+    if rechts-links==1:
+        paare = ((kurz,flach),(flach,kurz))
+    elif rechts-links==2:
+        paare = ((keil,kurz),(flach,schulter))
+    elif j in (3,5,9,11):
+        paare = ((spalt,flach),(kurz,schulter))
+    else:
+        paare = ((schulter,keil),(spalt,kurz))
+    breite = (dy-latte)/2
+    for i,(a,b) in enumerate(paare):
+        y = j*dy+i*(breite+latte)
+        bruchbohle(n,0,links*dx,y,breite,a)
+        bruchbohle(n,l,rechts*dx,y,breite,b)
 
 
 def dachfeld(n: Netz, lage: Lage, lauf: float, laenge: float, vorne: bool) -> None:
@@ -377,18 +539,25 @@ def dachfeld(n: Netz, lage: Lage, lauf: float, laenge: float, vorne: bool) -> No
 
     for j,reihe in enumerate(reihen):
         n.lage = lage
-        # Durchgehende Bohlen bis zum Ausbruch, quer über den Sparren.
-        links = 0
-        for i,zeichen in enumerate(reihe+'x'):
-            if zeichen!='x':
-                continue
-            if i>links:
-                n.box('brett',((links+i)*dx/2,(j+.5)*dy,-t/2),((i-links)*dx,dy,t),achse=0)
-            links = i+1
-        if 'x' in reihe and j%2==0:
-            # Einzelne Latten bleiben zwischen den abgebrochenen Brettenden.
-            links,rechts = reihe.index('x'),reihe.rindex('x')+1
-            n.box('holz',((links+rechts)*dx/2,(j+.5)*dy,-t/2),((rechts-links)*dx,o,t),True)
+        if not n.stufe and 'x' in reihe:
+            dachausbruch(n,reihe,j,dx,dy)
+            # Die wegfallenden Boxen zogen je zwei UV-Werte. Die folgenden
+            # intakten Falzziegel und Moospolster behalten ihre bisherige Saat.
+            for _ in range(2*(2+int(j%2==0)-int(j in (4,10)))):
+                n.rng.random()
+        else:
+            # Durchgehende Bohlen bis zum Ausbruch, quer über den Sparren.
+            links = 0
+            for i,zeichen in enumerate(reihe+'x'):
+                if zeichen!='x':
+                    continue
+                if i>links:
+                    n.box('brett',((links+i)*dx/2,(j+.5)*dy,-t/2),((i-links)*dx,dy,t),achse=0)
+                links = i+1
+            if 'x' in reihe and j%2==0:
+                # Einzelne Latten bleiben zwischen den abgebrochenen Brettenden.
+                links,rechts = reihe.index('x'),reihe.rindex('x')+1
+                n.box('holz',((links+rechts)*dx/2,(j+.5)*dy,-t/2),((rechts-links)*dx,o,t),True)
         if n.stufe:
             # Eine gemeinsame Tropfnase je ununterbrochener Deckreihe.
             links = 0
@@ -501,7 +670,8 @@ def baue(b: dict, stufe: int) -> Bau:
         tuer = next(i for i,teil in enumerate(a.teile) if teil.art=='Haustuer')
         a.setze('Vordach',(b['tuer']['x'],-w,0),tuer,vordach)
     if stufe < 2:
-        a.setze('Geschossdecken',(0,0,0),mauern,geschossdecken)
+        boeden = a.setze('Geschossdecken',(0,0,0),mauern,geschossdecken)
+        a.setze('Raumgruppe',(0,0,0),boeden,innenwaende)
         wurzel = a.setze('Efeu',(0,-w,0),mauern[0],efeu)
         if stufe==0:
             a.setze('Rohrefeu',(0,-w,0),mauern[0],efeu,True)
@@ -522,8 +692,22 @@ def pruefe(a: Bau) -> dict:
 
 def siedlungsstoffe(material, b):
     """Kalk, verwitterte Unterlage und Ziegel aus den drei lokalen Aufnahmen."""
+    import stoffe
     from stoffe import Graph
     karten = {}
+    g = Graph('Innenkalk',karten)
+    uv = g.skala(g.uv,(1/1.8,)*3)
+    kalk = g.bild('haus6/kalk-farbe',uv)
+    g.fertig(g.mische(1,kalk,(.78,.65,.49),'MULTIPLY'),.93)
+    material['innenkalk'] = g.material
+    g = Graph('Altleinen',karten)
+    # Matte, lichtdurchlässige Restgardine aus gealtertem Flachs.
+    farbe = (.19,.132,.093)
+    stoff = g.neu('BsdfDiffuse',Color=farbe)
+    licht = g.neu('BsdfTranslucent',Color=farbe)
+    gewebe = g.neu('MixShader',.36,stoff.outputs[0],licht.outputs[0])
+    g.neu('OutputMaterial',Surface=gewebe.outputs[0])
+    material['altleinen'] = g.material
     # Der Dachscan liegt über der gesamten Fläche. Die dachparallelen
     # Koordinaten halten Flechten über mehrere einzelne Pfannen zusammen.
     g = Graph('Dachton',karten)
@@ -532,17 +716,34 @@ def siedlungsstoffe(material, b):
     ort = g.neu('CombineXYZ',g.x,u,0).outputs[0]
     uv = g.skala(ort,(.245,.23,1))
     scan = g.bild('dorf-1684-roof_tiles_14-Diffuse',uv)
-    ton = g.mische(1,scan,(.46,.395,.36),'MULTIPLY')
+    ton = g.mische(1,scan,(.355,.33,.31),'MULTIPLY')
     gruen = g.bild('waldboden-farbe',g.skala(ort,(.52,.47,1)))
     rot,gr,blau = g.neu('SeparateXYZ',gruen).outputs
-    anteil = g.rampe(r('SUBTRACT',gr,blau),.015,.088,0,.78)
+    anteil = g.rampe(r('SUBTRACT',gr,blau),.012,.071,0,.74)
     farbe = g.mische(anteil,ton,g.mische(1,gruen,(.27,.238,.126),'MULTIPLY'))
     n = g.neu('Bump',Height=anteil,Strength=.57,Distance=.006)
     g.fertig(farbe,.88,n.outputs[0])
     material['ziegel'] = g.material
+    # Braune, längs gemaserte Bohlen. Spuren von Nässe vor allem an
+    # den offenen Stirnenden über der Schwelle und an der Traufe.
+    for name in ('holz','brett'):
+        g = Graph(name,karten)
+        o = dict(b['oberflaechen'],braun=[1.28,1.03,.82],grau=[1.54,1.37,1.15])
+        o['saettigung'] = dict(o['saettigung'],braun=.78)
+        stoffe.holz(g,name,dict(b,oberflaechen=o))
+        bsdf = next(k for k in g.baum.nodes if k.type=='BSDF_PRINCIPLED')
+        grund = bsdf.inputs['Base Color']
+        sockel = g.rampe(g.z,.04,.64,1,0)
+        farbe = g.mische(sockel,grund.links[0].from_socket,(.38,.42,.29),'MULTIPLY')
+        g.baum.links.new(farbe,grund)
+        material[name] = g.material
     g = Graph('Efeublatt',karten)
     blatt = g.bild('hof-efeu-farbe',g.uv)
-    g.fertig(g.mische(1,blatt,(1.6,1.73,1.28),'MULTIPLY'),.65)
+    # Lichtdurchlass wie an den Blattkarten des Försterhauses.
+    farbe = g.mische(1,blatt,(1.2,1.54,1.15),'MULTIPLY')
+    haut = g.neu('BsdfPrincipled',**{'Base Color':farbe,'Roughness':.59})
+    durch = g.neu('BsdfTranslucent',Color=farbe)
+    g.neu('OutputMaterial',Surface=g.neu('MixShader',.23,haut.outputs[0],durch.outputs[0]).outputs[0])
     material['efeu'] = g.material
     for name in ('putz','unterputz','bruchkante','ziegelkern'):
         g = Graph(name,karten)
@@ -557,7 +758,7 @@ def siedlungsstoffe(material, b):
             return [g.bild('dorf11/'+scan+'-'+ende,uv,ende!='diff') for ende in ('diff','nor')]
         if name=='ziegelkern':
             farbe,normal = kachel('red_brick_plaster_patch_02',1.64)
-            farbe = g.mische(1,farbe,(.78,.51,.405),'MULTIPLY')
+            farbe = g.mische(1,farbe,(.71,.48,.41),'MULTIPLY')
         else:
             kalk,n1 = kachel('worn_plaster_wall',1.80)
             narben,n2 = kachel('damaged_plaster',1.85)
@@ -567,7 +768,7 @@ def siedlungsstoffe(material, b):
             traufe = r('MULTIPLY',g.rampe(g.z,b['traufe']-1.1,b['traufe'],0,1),
                        g.rampe(kante,.01,1.,1,.16))
             streifen = r('ABSOLUTE',r('SUBTRACT',g.x,b['dachbruch']['fallrohrM']))
-            rohr = r('MULTIPLY',g.rampe(streifen,.1,.76,1,0),r('LESS_THAN',g.y,0))
+            rohr = r('MULTIPLY',g.rampe(streifen,.1,.76,1,0),g.rampe(kante,.02,.28,1,0))
             nass = r('MAXIMUM',r('MAXIMUM',sockel,traufe),rohr)
             # Höhe und Rauheit aus derselben Abtastung wie der Putz.
             profil = g.bild('dorf11/damaged_plaster-hvr',g.skala(g.uv,(1/1.85,)*3),True)
@@ -575,7 +776,7 @@ def siedlungsstoffe(material, b):
             anteil = g.rampe(r('SUBTRACT',tiefe,r('MULTIPLY',nass,.29)),.29,.75,.93,.12)
             farbe = g.mische(anteil,kalk,narben)
             normal = g.mische(anteil,n1,n2)
-            ton = {'putz':(.83,.78,.70),'unterputz':(.46,.395,.285),'bruchkante':(.31,.22,.11)}[name]
+            ton = {'putz':(.63,.53,.398),'unterputz':(.54,.467,.36),'bruchkante':(.18,.13,.084)}[name]
             farbe = g.mische(1,farbe,ton,'MULTIPLY')
             saum = g.bild('dorf11/damaged_plaster-hvr',g.skala(g.uv,(1.13,.32,1)),True)
             ablauf = g.neu('SeparateXYZ',saum).outputs[0]
@@ -583,10 +784,119 @@ def siedlungsstoffe(material, b):
             farbe = g.mische(belag,farbe,(.31,.33,.18),'MULTIPLY')
         relief = g.neu('NormalMap',Strength=1.,Color=normal)
         if name=='unterputz':
-            rest = g.rampe(tiefe,.24,.68)
-            farbe = g.mische(rest,farbe,(.45,.50,.61),'MULTIPLY')
+            # Der obere Rand ist noch verkalkt, die tiefer liegende
+            # Lage darunter hat den kühlen Mörtelton der Vorlage.
+            schwelle = r('ADD',g.z,r('MULTIPLY',g.x,-.73))
+            grenze = r('ADD',schwelle,r('MULTIPLY',tiefe,.52))
+            rest = g.rampe(grenze,1.30,1.385)
+            farbe = g.mische(1,farbe,g.mische(rest,(.52,.59,.73),(1.42,1.52,1.69)),'MULTIPLY')
+            # Ockerfarbene Restlage neben der Regenrinne wie an der
+            # rechten Abbruchkante der Siedlungsvorlage.
+            haut = r('SUBTRACT',g.x,r('MULTIPLY',g.z,.22))
+            ocker = g.rampe(r('ADD',haut,r('MULTIPLY',tiefe,.28)),4.36,4.49)
+            deckung = r('MULTIPLY',ocker,g.rampe(kante,.06,.24,1,0))
+            farbe = g.mische(deckung,farbe,(1.28,.97,.45),'MULTIPLY')
+            lippe = g.neu('Bump',Height=r('ADD',rest,deckung),Strength=.8,Distance=.009,Normal=relief.outputs[0])
+            relief = lippe
+        if name=='ziegelkern':
+            hoehen = g.bild('dorf11/red_brick_plaster_patch_02-hvr',g.skala(g.uv,(1/1.64,)*3),True)
+            fugen = g.neu('SeparateXYZ',hoehen).outputs[0]
+            relief = g.neu('Bump',Height=fugen,Distance=.015,Strength=.85,Normal=relief.outputs[0])
+            farbe = g.mische(g.rampe(fugen,.04,.47,.65,0),farbe,(.21,.17,.13))
+        if name=='putz':
+            relief = g.neu('Bump',Height=tiefe,Strength=.74,Distance=.009,Normal=relief.outputs[0])
+        if name in ('putz','unterputz','ziegelkern'):
+            # Streiflicht an der offenen Kante und Schmutz im tieferen Saum.
+            # Die Distanz folgt dem tatsächlichen Schnitt auf jedem Dreieck.
+            rand = g.neu('Attribute')
+            rand.attribute_name = 'Abbruch'
+            abstand = rand.outputs['Fac']
+            if name=='putz':
+                anteil = r('MULTIPLY',r('LESS_THAN',abstand,0),g.rampe(abstand,-.039,-.001,0,.59))
+                farbe = g.mische(anteil,farbe,(.32,.22,.11),'MULTIPLY')
+            else:
+                ab = r('ABSOLUTE',abstand)
+                anteil = g.rampe(ab,.003,.037,.77,0.)
+                farbe = g.mische(anteil,farbe,(.16,.124,.081),'MULTIPLY')
         g.fertig(farbe,.88,relief.outputs[0])
         material[name] = g.material
+
+
+def kantenabstand(mesh,netz):
+    # Querabstand in Metern am Übergang von Ober- zu Unterputz. Bei den
+    # Ziegeln läuft das Maß vom Rand zur Mitte der geöffneten Fläche.
+    werte = []
+    for stoff,r,_ in netz.flaechen:
+        if stoff=='putz':
+            werte.extend((-math.dist(r[0],r[3]),-math.dist(r[1],r[2]),-.0001,-.0001))
+        elif stoff=='unterputz':
+            werte.extend((0.,0.,math.dist(r[1],r[2]),math.dist(r[0],r[3])))
+        elif stoff=='ziegelkern':
+            werte.extend((0.,0.,math.dist(r[0],r[2])))
+        else:
+            werte.extend([1.]*len(r))
+    mesh.attributes.new('Abbruch','FLOAT','CORNER').data.foreach_set('value',werte)
+
+
+def siedlungslicht(bpy,szene,licht):
+    """Himmelsaufnahme alps_field. Direkte Sonne nur einmal berücksichtigen."""
+    from mathutils import Vector
+    szene.view_settings.look = 'AgX - Base Contrast'
+    szene.cycles.diffuse_bounces = 4
+    welt = bpy.data.worlds.new('Alpenlicht')
+    szene.world = welt
+    if welt.node_tree is None:
+        welt.use_nodes = True
+    nt = welt.node_tree
+    nt.nodes.clear()
+    def neu(art):
+        return nt.nodes.new('ShaderNode'+art)
+    ort = neu('TexCoord')
+    lage = neu('Mapping')
+    bild = neu('TexEnvironment')
+    bild.image = bpy.data.images.load(str(HIER.parents[1]/'public/himmel/alps_field_1k.hdr'))
+    # Sonnenscheibe in der HDR-Aufnahme bei (614,136). Die Ausrichtung
+    # bleibt im Grundriss dieselbe wie am Försterhaus.
+    x,y,_ = licht['richtung']
+    azimut = math.atan2(y,x)
+    lage.inputs['Rotation'].default_value[2] = math.tau*(.5-614.5/1024)-azimut
+    nt.links.new(ort.outputs['Generated'],lage.inputs['Vector'])
+    nt.links.new(lage.outputs[0],bild.inputs[0])
+    grenze = neu('VectorMath')
+    grenze.operation = 'MINIMUM'
+    grenze.inputs[1].default_value = (2.,2.,2.)
+    nt.links.new(bild.outputs[0],grenze.inputs[0])
+    ton = neu('VectorMath')
+    ton.operation = 'MULTIPLY'
+    ton.inputs[1].default_value = (1.24,1.10,.96)
+    nt.links.new(grenze.outputs[0],ton.inputs[0])
+    himmel = neu('Background')
+    himmel.inputs['Strength'].default_value = 2.45
+    nt.links.new(ton.outputs[0],himmel.inputs[0])
+    nt.links.new(himmel.outputs[0],neu('OutputWorld').inputs['Surface'])
+    sonne = bpy.data.lights.new('Waldsonne','SUN')
+    sonne.energy,sonne.angle = 4.1,math.radians(5.3)
+    sonne.color = (1.,.844,.63)
+    o = bpy.data.objects.new('Waldsonne',sonne)
+    szene.collection.objects.link(o)
+    richtung = Vector((math.cos(azimut),math.sin(azimut),math.tan(math.pi*(.5-136.5/512))))
+    o.rotation_euler = (-richtung).to_track_quat('-Z','Y').to_euler()
+
+
+def kamerafahrt(kameras: dict) -> dict:
+    """Je 36 Bilder auf Augenhöhe für Gesamtansicht und Tür, Schnitt bei 036."""
+    folge = {}
+    for i in range(72):
+        u = (i%36)/35
+        if i<36:
+            (x,y,h),blick,mm = kameras['ganz']
+            ort = (x-5*u,y-2*u,h)
+        else:
+            (x,y,h),blick,mm = kameras['nah']
+            ort = (x+1.5-4*u,y+.35*u,h)
+            blick = (x+.1-2*u,blick[1],blick[2])
+        folge[f'{i:03d}'] = (ort,blick,mm)
+    return folge
 
 
 def bilder(a: Bau, ziel: Path) -> None:
@@ -598,7 +908,11 @@ def bilder(a: Bau, ziel: Path) -> None:
     for o in szene.objects:
         o.hide_render = True
     haus.cycles(bpy,szene,a.b,print)
-    haus.beleuchte(bpy,szene,a.b['licht'],print)
+    if '--fahrt' in sys.argv:
+        szene.render.use_persistent_data = True
+        szene.render.resolution_x,szene.render.resolution_y = 720,480
+        szene.render.image_settings.compression = 8
+    siedlungslicht(bpy,szene,a.b['licht'])
     material = stoffe.erzeuge(a.b,print)
     siedlungsstoffe(material,a.b)
     # Derselbe verwitterte Brettscan, hellerer Anstrich nur am erhaltenen Fenster.
@@ -611,6 +925,8 @@ def bilder(a: Bau, ziel: Path) -> None:
     for i,teil in enumerate(a.teile):
         if teil.netz not in netze:
             netze[teil.netz] = haus.netzdaten(bpy,teil.art,teil.netz,material)
+            if teil.art in ('Putzbruch','Giebelbruch'):
+                kantenabstand(netze[teil.netz],teil.netz)
         o = bpy.data.objects.new(teil.art,netze[teil.netz])
         szene.collection.objects.link(o)
         o.pass_index = i
@@ -640,6 +956,14 @@ def bilder(a: Bau, ziel: Path) -> None:
 
 def start() -> None:
     b = lese()
+    if '--fahrt' in sys.argv:
+        b['samples'] = 7
+        b['kameras'] = kamerafahrt(b['kameras'])
+    elif '--dachblick' in sys.argv:
+        b['samples'] = 16
+        b['kameras'] = {'dach':[(6.85,-15.5,12.25),(3.1,-3.15,6.85),50]}
+    elif '--vorlage' in sys.argv:
+        b['kameras']['vorlage'] = [(2.35,-25.5,1.58),(3.1,-6.1,3.8),39]
     stufen = [baue(b,i) for i in range(3)]
     info = {name:pruefe(a)['dreiecke'] for name,a in zip(('nah','mittel','fern'),stufen)}
     print(info)

@@ -64,20 +64,42 @@ def laub(name, bild, ton):
 def stamm(birke):
     g = Graph('Birkenstamm' if birke else 'Buchenstamm',{})
     ort = g.neu('TexCoord').outputs['Object']
-    scan = g.bild('rinde-buche-farbe',g.skala(ort,(1.,1.,.5)))
-    scan.node.projection = 'BOX'
-    scan.node.projection_blend = .25
-    # Bei der Moorbirke nur die hellere Borkenfarbe nach der Bildvorlage.
-    ton = (3.3,3.2,3.05) if birke else (.94,.87,.79)
-    relief = g.neu('Bump',Height=scan.node.outputs['Alpha'],Strength=.6,Distance=.015)
-    g.fertig(g.mische(1,scan,ton,'MULTIPLY'),.89,relief.outputs[0])
+    # Maserung am Stamm im Objektmaß. Die hellen Korkbänder liegen quer,
+    # die rauen, dunklen Partien werden zur Stammbasis breiter.
+    def borke(name,masse):
+        bild = g.bild(name,g.skala(ort,masse))
+        bild.node.projection = 'BOX'
+        bild.node.projection_blend = .32
+        return bild
+    hell = borke('rinde-buche-farbe',(1/1.8,1/1.8,1/3.6))
+    knoten = borke('rinde-farbe',(1/1.7,)*3)
+    r = g.rechne
+    fuss = g.rampe(g.z,0,2.1,1,0)
+    alter = g.rampe(knoten.node.outputs['Alpha'],.448,.565,1.,0.)
+    band = borke('rinde-buche-farbe',(1.68,1.68,4.2))
+    kork = g.rampe(band.node.outputs['Alpha'],.304,.37,1.,0.)
+    patina = r('MAXIMUM',alter,r('MULTIPLY',fuss,.82))
+    if birke:
+        patina = r('MAXIMUM',patina,kork)
+    grund = g.mische(1,hell,(2.94,2.85,2.59) if birke else (.91,.86,.75),'MULTIPLY')
+    dunkel = g.mische(1,knoten,(.16,.18,.11),'MULTIPLY')
+    relief = g.neu('Bump',Height=knoten.node.outputs['Alpha'],Strength=.85,Distance=.021)
+    fein = g.neu('Bump',Height=band.node.outputs['Alpha'] if birke else hell.node.outputs['Alpha'],
+                 Strength=.76,Distance=.006,Normal=relief.outputs[0])
+    g.fertig(g.mische(patina,grund,dunkel),.88,fein.outputs[0])
     return g.material
 
 
 def wald(rng):
     rinde = [stamm(False),stamm(True)]
-    krone = [laub('Buchenlaub','laub-bueschel',(1.46,1.22,.77)),
-             laub('Birkenlaub','laub-bueschel',(1.9,1.5,.92))]
+    krone = [laub('Buchenlaub','laub-bueschel',(1.76,1.39,.75)),
+             laub('Birkenlaub','laub-bueschel',(2.,1.61,.92))]
+    # Zweite Staffel im Durchblick. Eigene Drehfolge erhält die vordere
+    # Staffel und die Wiese bei Änderungen an der Baumkulisse.
+    hinten = random.Random(rng.getstate()[1][1])
+    rand = {'moorbirke-0':[(-4,3),(-7,12),(-10,6),(5,13),(0,10),(19,4),(22,-2)],
+            'jungbuche-0':[(-5,-3),(-4,-6),(-2.8,-1),(8,6),(11,4)],
+            'buche-1':[(3,16),(-4,13),(14,12),(-14,-3),(22,7)]}
     for art,orte in BAEUME.items():
         baum, = lade('props/baum-'+art+'-nah.glb')
         m = baum.data
@@ -92,6 +114,8 @@ def wald(rng):
             p.material_index = int(farbe.data[p.loop_start].color[3]>.5)
         for x,y in orte:
             pflanze(baum,x,y,0,rng.uniform(0,math.tau))
+        for x,y in rand.get(art,[]):
+            pflanze(baum,x,y,0,hinten.uniform(0,math.tau))
 
 
 def streu():
@@ -178,13 +202,15 @@ def aufbau(b):
     gebuesch(rng,daten['netze'])
     zugang(b,daten['paare'])
     totholz()
+    wurzeln()
+    hochstauden(b)
     bpy.context.scene.cycles.transparent_max_bounces = 24
 
 
 def gebuesch(rng,daten):
     # Dieselben Netze und UV wie im Spiel. Keine Kugeln, keine Kameradrehung.
     holz = stamm(False)
-    gruen = laub('Hartriegel und Hasel','strauchzweige',(1.51,1.33,.86))
+    gruen = laub('Hartriegel und Hasel','strauchzweige',(1.92,1.61,.91))
     pflanzen = []
     for i,d in enumerate(daten):
         netz = bpy.data.meshes.new(f'Unterholz {i}')
@@ -206,6 +232,12 @@ def gebuesch(rng,daten):
                   (4,7.8,-5.7),(7,8.4,.4),(4,7.2,2),(0,10,-8),(6,6,-7),
                   (3,2,-12),(3,3,-14),(0,14,-13),(3,10,-17),(0,4,-8),
                   (7,-2,-10),(3,7,-9),(6,7.2,-4),(4,8,-3),(0,6.8,-2)]:
+        pflanze(pflanzen[i],x,y,0,rng.uniform(0,math.tau))
+    # Unterbrochene Gehölzgruppen wie am rechten Eingang im Siedlungsbild.
+    for i,x,y in [(1,-.38,-7.2),(4,.67,-7.55),(6,1.95,-7.15),(4,4.36,-7.17),
+                  (0,5.74,-6.95),(7,6.51,-7.65),(4,6.8,-7.25),(7,7.63,-4.75),(1,8.35,1.4),
+                  (4,.7,-10.65),(7,-1.2,-11.2),(6,4.85,-10.3),(4,8,-11.5),
+                  (1,-2.55,-15),(6,6.15,-13.7),(1,12,-9),(7,11,3.5)]:
         pflanze(pflanzen[i],x,y,0,rng.uniform(0,math.tau))
     for j in range(420):
         x,y = rng.uniform(-18,24),rng.uniform(-14,22)
@@ -261,3 +293,45 @@ def totholz():
         o.data.materials.append(stein_oder_holz(karte,True,(.16,.135,.087)))
         for x,y,a in orte:
             pflanze(o,x,y,0,a)
+
+
+def hochstauden(b):
+    """Felsmulde-Scans mit eingebettetem Atlas. Maßstab nach hofkraut.ts."""
+    rng = random.Random(b['saat'])
+    pfad = stoffe.ORDNER.parent/'props/kraut_scan_hof.glb'
+    bpy.ops.import_scene.gltf(filepath=str(pfad))
+    arten = {}
+    for o in bpy.context.selected_objects:
+        o.hide_render = True
+        if o.type=='MESH' and o.name.endswith('_nah'):
+            # Die GLB enthält Quantisierung und Versatz pro Knoten.
+            o.data.transform(o.matrix_world)
+            o.matrix_world.identity()
+            arten[o.name] = o
+    abstand = b['breite']/2
+    for x,y,zahl in [(.37,-6.98,11),(1.6,-7.05,10),(-1.3,-8,17),
+                     (4.38,-6.9,11),(5.96,-7.2,15),(7.22,-5.27,19),
+                     (7.5,-2.3,11),(7.24,2.4,14),(8.2,-9.6,14),
+                     (2.1,-10.1,11),(1.2,-13,15),(6.1,-11.2,10),
+                     (10.4,-12,16),(5.8,-15.65,13),(12,-15.5,13)]:
+        for i in range(zahl):
+            u,v = x+rng.uniform(-.88,.88),y+rng.uniform(-.73,.73)
+            weg = b['tuer']['x']+max(0,-v-abstand-1)*.52
+            if max(u-b['laenge'],abs(v)-abstand)<.55 or abs(u-weg)<1.02 and v<0:
+                continue
+            nessel = i%3!=0
+            name = ('nessel_' if nessel else 'kraut_')+rng.choice(('a','b'))+'_nah'
+            o = arten[name]
+            breite = max(abs(p[0]) for p in o.bound_box)*2
+            h = max(p[2] for p in o.bound_box)
+            faktor = rng.uniform(.63,1.18)/h if nessel else rng.uniform(.52,.78)/breite
+            pflanze(o,u,v,0,rng.uniform(0,math.tau),faktor)
+
+
+def wurzeln():
+    # Poly-Haven-Wurzelteller in Spielmaßen am Fuß der beiden vorderen Birken.
+    for name,karte,ort in [('wurzel','wurzel-a',(1.05,-18,.0,.22)),
+                           ('wurzel2','wurzel-b',(-2.95,-8,.0,1.13))]:
+        wurzel, = lade('props/totholz_scan_'+name+'.glb')
+        wurzel.data.materials.append(stein_oder_holz(karte,True,(.34,.32,.24)))
+        pflanze(wurzel,*ort)

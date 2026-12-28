@@ -363,6 +363,8 @@ const putzfeld = z.object({
 export const Reihenende = z.object({
   quelle: z.string().min(3), gebaeude: hausIndex, nachbar: hausIndex, teilesatz: z.literal('foersterhaus.json'),
   achsen: z.object({ eingang: hausAchsen, obenEingang: hausAchsen, giebel: hausAchsen, rueckseite: hausAchsen }).strict(),
+  raum: z.object({ quelle:z.string().min(3), tiefeM:hausMeter, durchgangM:hausMeter,
+    staerkeM:hausMeter, winkelGrad:z.number().min(5).max(85) }).strict(),
   dachbruch: z.object({ quelle:z.string().min(3), fallrohrM:hausMeter,
     reihen:z.array(z.string().regex(/^[.mxh]{19}$/)).length(16) }).strict(),
   verglasung: z.object({ quelle: z.string().min(3), sued: glasGeschosse, ost: glasGeschosse, nord: glasGeschosse,
