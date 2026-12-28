@@ -44,7 +44,9 @@ export class Kimodokontakt {
   frei(arm:Kimodoarm,waffe:Object3D,radius:number,griff?:Vector3) {
     // In der Ebene quer zum Stiel die kleinste freie Verschiebung
     // suchen. Für jede Ecke ist die verbotene Menge ein Kreis.
-    const r=radius-A.waffenarm.eindringen/2;
+    // Beim Öffnen wandert der nächste Kantenpunkt beim Freiführen
+    // über das Glied. Eine halbe Eindringtoleranz Luft lassen.
+    const r=radius+(griff?-1:1)*A.waffenarm.eindringen/2;
     const p=this.punkte;
     let n=0, eng=false;
     arm.hand.b.updateWorldMatrix(true,true);
@@ -60,12 +62,14 @@ export class Kimodokontakt {
         p[n++]=x; p[n++]=z;
       }
     }
-    // Auch die Kantenmitte kann im Stiel liegen, obwohl beide
+    // Auch das Kanteninnere kann im Stiel liegen, obwohl beide
     // Endpunkte frei sind.
     const k=this.kanten;
     for(let i=0;i<k.length;i+=2) {
       const a=k[i], b=k[i+1];
-      const x=(p[a]+p[b])/2, z=(p[a+1]+p[b+1])/2;
+      const dx=p[b]-p[a],dz=p[b+1]-p[a+1];
+      const t=Math.max(0,Math.min(1,-(p[a]*dx+p[a+1]*dz)/(dx*dx+dz*dz || 1)));
+      const x=p[a]+t*dx, z=p[a+1]+t*dz;
       if(x*x+z*z<r*r) eng=true;
       p[n++]=x; p[n++]=z;
     }

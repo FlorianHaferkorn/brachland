@@ -286,7 +286,8 @@ owns: *.ts, *.tsx
 | `spieler/nutzeVideoclips.ts` | D953 · legt die Clips nach Aufnahmen über die alten; Vorgabe seit D1246, `?videoclips=0` lässt sie weg |
 | `spieler/aufnahmen.ts` | D1338/1339 · Separate GLB für Antritt, Sprünge und Ausweichrolle nur mit `?kimodo=1`. D1331 · Stand, Gang und Lauf nach echten Aufnahmen, Vorgabe seit D1334, `?aufnahmen=0` schaltet ab; `?kampfschritte=1` für D1333; hängt die Clips an, ersetzt keinen |
 | `spieler/kimodokontakt.ts` | D1463 · Haut der linken Finger beim Zugreifen gegen die Schafthülle prüfen und am Schlüsselbein freiführen. |
-| `spieler/kimodoarm.ts` | D1463 · Gelenkbereiche und bisherige Waffenbahn am Spielrig, Schwenk von Schulter und Ellbogen und Gleiten am Speer. |
+| `spieler/kimodonachlauf.ts` | D1463 · Lokale Gelenkänderungen beider Arme bei vorgegebenen Winkelgrenzen, gedämpfte kleinste Quadrate. |
+| `spieler/kimodoarm.ts` | D1463 · Kimodo28 führt die Beugeebenen vom vorigen Bild nach. Gelenkbereiche und bisherige Waffenbahn am Spielrig, Schwenk von Schulter und Ellbogen und Gleiten am Speer. |
 | `spieler/kimodofuehrung.ts` | D1463 · Tragen nach Fotos, Wechsel zum Schlaggriff und Kontakt der zweiten Hand am Schaft unter `?kimodo=1`. |
 | `spieler/kimodoanatomie.ts` | D1463 · `?kimodo=1`. Knie aus dem Knöchelziel und Stiefelkontakt lösen, Ellbogen und Schulter über dem Griff ausrichten, freie Finger und Unterarm nachführen. |
 | `spieler/kimodoblick.ts` | D1463 · Blick auf Ziel oder Kurs, Nicken der Rolle nach CMU 127_24, Verteilung auf Wirbel, Hals und Kopf. |

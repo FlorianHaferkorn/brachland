@@ -3,6 +3,7 @@
  * bekannt. Die Schulter liegt auf dem Schnitt zweier Kugeln, der
  * Oberarm darf noch um die Verbindung Schulter–Spitze schwenken. */
 import { MathUtils, Quaternion as Q, Vector3 as V, type Object3D } from 'three';
+import { Nachlauf } from './kimodonachlauf.js';
 import A from '../../content/anatomie.json';
 import { GRAD } from '../figur/werte.js';
 
@@ -16,7 +17,6 @@ const q=new Q(), r=new Q(), v=new V(), u=new V();
 const arm=new Q(), elle=new Q(), hand=new Q(), gelenk=new Q(), blatt=new Q();
 const ziel=new V(), faust=new V(), achse=new V(), pol=new V();
 const ausgang=new Q(), delta=new Q();
-const laengsGriff=new V(),laengsZiel=new V();
 const hebel=new V(), mitte=new V(), punkt=new V(), radial=new V(), richtung=new V();
 const hebung=(v:V)=>acos(-v.y);
 const rueck=(v:V)=>Math.max(0,Math.asin(clamp(-v.z,-1,1)));
@@ -40,13 +40,12 @@ function abstand(a:V,b:V,c:V,d:V) {
   return ac.addScaledVector(cd,s).addScaledVector(ab,-t).length();
 }
 const seitlich=x.clone().applyQuaternion(brust), vorn=z.clone().applyQuaternion(brust);
-const lot=new V(),ellbogen=new V(),ende=new V(),nullpunkt=new V();
+const rumpfachse=new V(),lot=new V(),ellbogen=new V(),ende=new V(),nullpunkt=new V();
 const andereSchulter=new V(),andereElle=new V(),andereHand=new V();
 function abstandRechts(s:V,e:V,h:V) {
   return Math.min(abstand(s,e,andereSchulter,andereElle),abstand(s,e,andereElle,andereHand),
     abstand(e,h,andereSchulter,andereElle),abstand(e,h,andereElle,andereHand));
 }
-const startwinkel=[[1,0],[-1,0],[1,Math.PI/2],[-1,-Math.PI/2]];
 const griffsuche=[2,0,1,3,4,5,6];
 const ausweichsuche=[7,8,9,10,11,12,...griffsuche];
 const verschoben=new V(), elleNeu=new V(), handNeu=new V(), zumBrustraum=new Q();
@@ -67,6 +66,10 @@ export class Kimodoarm {
     if(!rechts) return;
     const lies=(b:Object3D,p:V)=>rumpf.worldToLocal(b.getWorldPosition(p)).sub(blatt.position).applyQuaternion(brust);
     lies(rechts.arm.b,andereSchulter);
+    const altMitte=pol.addVectors(this.altSchulter,rechts.altSchulter).multiplyScalar(.5);
+    this.raum.copy(brust).multiply(rumpf.getWorldQuaternion(q).invert()).multiply(this.altBrust);
+    this.schritt.subVectors(this.altElle,altMitte).applyQuaternion(this.raum);
+    this.weg.subVectors(this.altHand,altMitte).applyQuaternion(this.raum);
     lies(rechts.elle.b,andereElle);
     lies(rechts.hand.b,andereHand);
     andereHand.addScaledVector(v.subVectors(andereElle,andereHand).normalize(),A.armfreiheit.radius);
@@ -132,7 +135,6 @@ export class Kimodoarm {
   private readonly min=new Float64Array(6);
   private readonly max=new Float64Array(6);
   private readonly werte=new Float64Array(13);
-  private readonly beste=new Float64Array(13);
   readonly schaft=new V();
   private dauer=0;
 
@@ -160,6 +162,11 @@ export class Kimodoarm {
     v.copy(y).applyQuaternion(q).applyAxisAngle(y,-drall);
     alt[4]=Math.atan2(vz*v.x,v.y);
     alt[5]=Math.asin(clamp(v.z,-1,1));
+    this.altBrust.copy(blatt.b.parent!.getWorldQuaternion(q)).multiply(r.copy(brust).invert());
+    this.altSchulter.copy(arm.b.position).applyQuaternion(blatt.b.quaternion).add(blatt.b.position).applyQuaternion(brust);
+    this.altElle.copy(elle.b.position).applyQuaternion(this.vorher).add(this.altSchulter);
+    this.altHand.copy(hand.b.position).applyQuaternion(elle.b.quaternion).applyQuaternion(this.vorher).add(this.altElle);
+    this.altLage.copy(this.vorher).multiply(elle.b.quaternion).multiply(hand.b.quaternion);
     this.bekannt=true;
   }
 
@@ -183,9 +190,8 @@ export class Kimodoarm {
     this.faust.copy(this.griff).applyQuaternion(lage).add(ort);
   }
 
-  stelle(dt:number,arbeit:boolean,hieb:boolean,gebunden:boolean,gleiten=0,vorschub=0) {
-    const {basis,vorlage,lage,ort,schulter}=this;
-    const {vz,alt,min,max,werte:t,scharnier}=this;
+  private fenster(dt:number,arbeit:boolean) {
+    const {alt,min,max}=this;
     this.dauer=arbeit?this.dauer+dt:0;
     const band=1-(1-A.arbeit)*MathUtils.smoothstep(this.dauer,A.dauer/2,A.dauer);
     const fenster=(i:number,unten:number,oben:number,tempo:number)=>{
@@ -202,6 +208,288 @@ export class Kimodoarm {
     fenster(3,-A.unterarm.aus,A.unterarm.ein,A.unterarm.tempo);
     fenster(4,-A.hand.strecken,A.hand.beugen,A.hand.tempo);
     fenster(5,-A.hand.kleinfinger,A.hand.daumen,A.hand.tempo);
+  }
+
+  private readonly altSchulter=new V();
+  private readonly altElle=new V();
+  private readonly altHand=new V();
+  private readonly altBrust=new Q();
+  private readonly altLage=new Q();
+  private readonly ursprung=new V();
+  private readonly oben=new V();
+  private readonly knick=new V();
+  private readonly gelenk=new V();
+  private readonly kuerzer=new V();
+  private readonly griffpunkt=new V();
+  private readonly linie=new V();
+  private readonly dreh=new Q();
+  private readonly beuge=new Q();
+  private readonly knicke=new Q();
+  private readonly altAchse=new V();
+  private readonly altNormal=new V();
+  private readonly handAlt=new Q();
+  private readonly handNeu=new Q();
+  private handTempo=0;
+  private ueberschuss=0;
+  private readonly grenze=new V();
+  private readonly schritt=new V();
+  private readonly weg=new V();
+
+  private readonly raum=new Q();
+  private nachlauf?:Nachlauf;
+
+  private vorbereiten(s:Nachlauf,i:number,dt:number) {
+    const {t,min,max}=s;
+    this.ursprung.copy(this.blatt.b.position).applyQuaternion(brust);
+    this.raum.copy(brust).multiply(this.blatt.b.parent!.getWorldQuaternion(q).invert()).multiply(this.altBrust);
+    this.altAchse.subVectors(this.altHand,this.altSchulter).normalize();
+    this.altNormal.copy(this.scharnier).applyQuaternion(this.vorher);
+    schwenke(this.handAlt,this.vz,this.alt[4],this.alt[5]);
+    for(let j=2;j<=5;j++) {
+      min[i+j]=this.min[j]; max[i+j]=this.max[j];
+      t[i+j]=clamp(this.alt[j],this.min[j],this.max[j]);
+    }
+    max[i+6]=(i?A.armfreiheit.schwenkLinks:A.armfreiheit.schwenkRechts)*dt*g;
+    min[i+6]=-max[i+6];
+  }
+
+  private lageArm(t:Float64Array,i:number) {
+    const {dreh,beuge,knicke,scharnier,oben,knick,gelenk,linie,griffpunkt,ursprung,vz}=this;
+    // Das Scharnier mit der Achse Schulter–Hand parallel transportieren.
+    // Auf diesem Kreis bleibt nur der begrenzte Schwenk t[6] frei.
+    const w=Math.hypot(t[i],t[i+1]),sin=w?Math.sin(w)/w:1;
+    achse.copy(this.altAchse).multiplyScalar(Math.cos(w)).addScaledVector(this.altNormal,t[i]*sin)
+      .addScaledVector(v.crossVectors(this.altAchse,this.altNormal),t[i+1]*sin);
+    beuge.setFromAxisAngle(scharnier,t[i+2]);
+    mitte.copy(this.hand.b.position).applyQuaternion(beuge).add(this.elle.b.position);
+    dreh.copy(this.vorher).premultiply(q.setFromUnitVectors(
+      v.copy(mitte).normalize().applyQuaternion(this.vorher),this.altAchse))
+      .premultiply(q.setFromUnitVectors(this.altAchse,achse)).premultiply(q.setFromAxisAngle(achse,t[i+6]));
+    // Schlüsselbein auf der Kugel, unveränderte Länge.
+    oben.copy(this.altSchulter).sub(ursprung).add(v.fromArray(t,i+7))
+      .setLength(this.arm.b.position.length()).add(ursprung);
+    knick.copy(this.elle.b.position).applyQuaternion(dreh).add(oben);
+    gelenk.copy(mitte).applyQuaternion(dreh).add(oben);
+    this.kuerzer.subVectors(knick,gelenk).setLength(A.armfreiheit.radius).add(gelenk);
+    schwenke(this.handNeu,vz,t[i+4],t[i+5]);
+    this.ueberschuss=Math.max(0,this.handNeu.angleTo(this.handAlt)-this.handTempo);
+    if(this.ueberschuss>0) {
+      let anteil=1;
+      for(let j=0;j<12;j++) {
+        const weg=this.handNeu.angleTo(this.handAlt);
+        if(weg<=this.handTempo) break;
+        anteil*=.999*this.handTempo/weg;
+        schwenke(this.handNeu,vz,
+          MathUtils.lerp(clamp(this.alt[4],this.min[4],this.max[4]),t[i+4],anteil),
+          MathUtils.lerp(clamp(this.alt[5],this.min[5],this.max[5]),t[i+5],anteil));
+      }
+    }
+    knicke.setFromAxisAngle(y,vz*(t[i+3]-A.ellbogen.achse*GRAD)).multiply(this.handNeu).multiply(this.hand.ruhe);
+    q.copy(dreh).multiply(beuge).multiply(knicke);
+    linie.copy(this.schaft).applyQuaternion(q);
+    griffpunkt.copy(this.spitze).applyQuaternion(q).add(gelenk);
+    this.grenze.copy(y).applyQuaternion(dreh);
+  }
+
+  private uebernehme() {
+    // Grenzen auch bei vorzeitigem Ende der Iteration einhalten.
+    const {min,max,grenze:n}=this;
+    const hub=clamp(hebung(n),min[0],max[0]),seit=Math.sin(hub);
+    const hinten=clamp(n.z*seit/Math.max(1e-10,Math.hypot(n.x,n.z)),-Math.min(seit,Math.sin(max[1])),min[1]>0?-Math.sin(min[1]):seit);
+    u.set((Math.sign(n.x)||this.vz)*Math.sqrt(Math.max(0,seit*seit-hinten*hinten)),-Math.cos(hub),hinten);
+    this.dreh.premultiply(q.setFromUnitVectors(n,u)).normalize();
+    blatt.copy(this.basis).premultiply(q.setFromUnitVectors(v.copy(this.schulter).normalize(),u.subVectors(this.oben,this.ursprung).normalize()));
+    this.blatt.b.quaternion.copy(brust).invert().multiply(blatt);
+    this.arm.b.quaternion.copy(blatt).invert().multiply(this.dreh);
+    this.elle.b.quaternion.copy(this.beuge);
+    this.hand.b.quaternion.copy(this.knicke);
+  }
+
+  /** Eine gemeinsame Korrektur ab der letzten fertigen Pose, ohne
+   * zweite Lösung für links. Je Arm zehn Variablen, rechts ab 0,
+   * links ab 10. Die ersten beiden kippen die Achse Schulter–Hand.
+   * Es folgen vier Gelenkwinkel wie in fenster(), der Schwenk um
+   * diese Achse (alles rad) und der Schulterversatz in Metern.
+   * Bei festem Tragegriff dürfen nur die linken Variablen mitgehen. */
+  gemeinsam(R:Kimodoarm,dt:number,arbeit:boolean,hieb:boolean,aktiv:boolean,bindung:number,
+    stiel:number,nahgriff:number,fest:boolean,gleiten:number,rueckkehr:boolean) {
+    const L=this,s=this.nachlauf??=new Nachlauf(),{t,min,max}=s;
+    // Beim Einstieg mitten in der Bewegung gibt es noch kein Vorgängerbild.
+    for(const arm of [R,L]) if(!arm.bekannt) {
+      arm.merke();
+      arm.bekannt=false;
+    }
+    const a=A.armfreiheit;
+    t.fill(0); min.fill(-Infinity); max.fill(Infinity);
+    L.fenster(dt,arbeit);
+    // Bei großem Spitzenweg zuerst die bisherige rechte Lösung
+    // auf dem Schulterkreis als Startwert für die gemeinsame Suche.
+    const sprung=!rueckkehr && !fest && v.copy(R.spitze).applyQuaternion(R.altLage).add(R.altHand)
+      .sub(u.copy(R.blatt.b.position).applyQuaternion(brust)).distanceTo(R.ziel)>(hieb ? .55:.26);
+    if(sprung) {
+      R.pruefeSeite(true);
+      R.zweiterGriff=stiel;
+      R.stelle(dt,arbeit,hieb,true,gleiten);
+    } else if(!fest) R.fenster(dt,arbeit);
+    L.vorbereiten(s,10,dt); R.vorbereiten(s,0,dt);
+    const tempo=(hieb?A.handwechsel.schlag:A.handwechsel.sonst)*dt*g*(1-1e-4);
+    R.handTempo=L.handTempo=tempo;
+    if(!hieb) {
+      max[6]=max[16]=A.schulter.tempo*g*dt;
+      min[6]=min[16]=-max[6];
+    } else {
+      // Beim Anlegen den Arm nicht in einem Schritt vom Saum bis
+      // zum Schaft versetzen. Das Schultertempo gilt auch im Raum.
+      min[10]=min[11]=-A.schulter.tempo*g*dt;
+      max[10]=max[11]=-min[10];
+    }
+    if(rueckkehr) {
+      // Der Speer kehrt in die Hut zurück. Auch bei einer sprunghaften
+      // Zieländerung bleibt der rechte Arm im Schulterfenster.
+      max[0]=max[1]=max[10]=max[11]=A.schulter.tempo*g*dt;
+      min[0]=min[1]=min[10]=min[11]=-max[0];
+    }
+    if(sprung) {
+      for(let j=2;j<=5;j++) t[j]=R.werte[j];
+      v.subVectors(punkt,R.altSchulter).add(R.ursprung).toArray(t,7);
+      achse.copy(R.hand.b.position).applyQuaternion(elle).add(R.elle.b.position).applyQuaternion(arm).normalize();
+      const winkel=achse.angleTo(R.altAchse);
+      v.copy(achse).projectOnPlane(R.altAchse).setLength(winkel);
+      t[0]=v.dot(R.altNormal);
+      t[1]=v.dot(u.crossVectors(R.altAchse,R.altNormal));
+      u.copy(R.altNormal).applyQuaternion(q.setFromUnitVectors(R.altAchse,achse));
+      v.copy(R.scharnier).applyQuaternion(arm);
+      t[6]=clamp(Math.atan2(radial.crossVectors(u,v).dot(achse),u.dot(v)),min[6],max[6]);
+    }
+    if(fest) {
+      R.oben.copy(R.schulter).add(R.ursprung);
+      R.knick.copy(R.elle.b.position).applyQuaternion(R.vorlage).add(R.oben);
+      R.gelenk.copy(R.ort).add(R.ursprung);
+      R.kuerzer.subVectors(R.knick,R.gelenk).setLength(a.radius).add(R.gelenk);
+      R.griffpunkt.copy(R.spitze).applyQuaternion(R.lage).add(R.gelenk);
+      R.linie.copy(R.schaft).applyQuaternion(R.lage);
+    }
+    const altMitte=pol.addVectors(R.altSchulter,L.altSchulter).multiplyScalar(.5);
+    for(const arm of [R,L]) {
+      arm.schritt.subVectors(arm.altElle,altMitte).applyQuaternion(arm.raum);
+      arm.weg.subVectors(arm.altHand,altMitte).applyQuaternion(arm.raum);
+    }
+    lot.copy(y).applyQuaternion(L.blatt.b.parent!.getWorldQuaternion(q).invert()).applyQuaternion(brust);
+    const spitze=ziel.copy(R.ziel).add(R.ursprung);
+    const stielziel=faust.copy(R.faust).add(R.ursprung);
+    const laenge=R.spitze.distanceTo(R.griff);
+    let schub=0;
+    const hoch=L.blatt.b.parent!.parent!;
+    const oben=hoch.worldToLocal(hoch.getObjectByName('neck_01')!.getWorldPosition(rumpfachse)).normalize()
+      .applyQuaternion(q.copy(L.blatt.b.parent!.quaternion).invert()).applyQuaternion(brust);
+    // Fehler in m bzw. rad. Gewichte und Reserven sind numerische
+    // Setzungen. Zunächst die Aufnahme nachführen, bei Restfehler
+    // die Nebenbedingungen für die Pose zurücknehmen. Griff, Tempo,
+    // Gelenkgrenzen und Kapseln laufen in derselben Rechnung weiter.
+    let genau=false,fehler=false;
+    const messe=(f:Float64Array,spalte:number)=>{
+      // Differenzenquotienten nur am bewegten Arm bilden.
+      // Bei Spalte 10 rechts zur Ausgangsstellung zurückkehren.
+      if(!fest && spalte<=10) R.lageArm(t,0);
+      if(spalte<0 || spalte>=10) L.lageArm(t,10);
+      fehler=false;
+      let j=0;
+      const vektor=(v:V,w:number)=>{f[j++]=w*v.x; f[j++]=w*v.y; f[j++]=w*v.z;};
+      mitte.addVectors(R.oben,L.oben).multiplyScalar(.5);
+      const pruefe=(arm:Kimodoarm,i:number)=>{
+        const {knick,oben,gelenk,grenze:n,vz}=arm;
+        const seite=knick.dot(seitlich)*vz, hub=v.subVectors(knick,oben).dot(lot);
+        f[j++]=12*Math.min(0,seite-(i && !bindung ? .17:.035));
+        f[j++]=12*Math.max(0,hub-a.hub+.02);
+        f[j++]=6*Math.max(0,Math.min(.16-seite,hub-.02));
+        const e=v.subVectors(knick,mitte).distanceTo(arm.schritt);
+        const h=u.subVectors(gelenk,mitte).distanceTo(arm.weg);
+        f[j++]=6*Math.max(0,e-1.08*h-(rueckkehr ? .6:1.25)*dt);
+        if(seite<(i && !bindung ? .12:.015) || hub>a.hub-.004 || e>1.15*h+1.75*dt) fehler=true;
+        const start=j;
+        vektor(v.sub(arm.schritt),.12);
+        vektor(u.sub(arm.weg),.06);
+        vektor(v.subVectors(oben,arm.altSchulter),.14);
+        vektor(v.subVectors(oben,arm.ursprung).sub(arm.schulter),.04);
+        const gelenkgrenzen=j;
+        const hoch=hebung(n), rueckwaerts=rueck(n);
+        f[j++]=5*(hoch-clamp(hoch,arm.min[0],arm.max[0]));
+        f[j++]=5*(rueckwaerts-clamp(rueckwaerts,arm.min[1],arm.max[1]));
+        f[j++]=.08*arm.ueberschuss;
+        f[j++]=(i ? .08:hieb ? .16:.035)*t[i+6];
+        // Foto 6, nach unten und zur eigenen Seite des Brustkorbs.
+        f[j++]=.025*(n.y-vz*n.x);
+        f[j++]=.5*Math.min(0,seite-.14);
+        // Ruhelage im Schwenkkreis, auch bei fast gestrecktem Arm.
+        const radial=v.subVectors(gelenk,oben).normalize();
+        u.copy(arm.scharnier).applyQuaternion(arm.dreh).cross(radial);
+        f[j++]=.013*(1-u.y+vz*u.x);
+        f[j++]=.006*(t[i+2]-arm.alt[2]);
+        f[j++]=.006*t[i+3];
+        f[j++]=(i ? .006:.035)*t[i+4];
+        f[j++]=(i ? .006:.035)*t[i+5];
+        if(genau) {
+          for(let k=start;k<gelenkgrenzen;k++) f[k]*=.03;
+          for(let k=gelenkgrenzen+2;k<j;k++) f[k]*=.03;
+        }
+      };
+      if(!fest) pruefe(R,0);
+      pruefe(L,10);
+      const quer=v.subVectors(L.oben,R.oben).normalize();
+      const links=u.subVectors(L.knick,mitte).dot(quer);
+      const hoehe=u.subVectors(L.knick,L.oben).dot(radial.copy(oben).projectOnPlane(quer).normalize());
+      f[j++]=10*Math.max(0,Math.min((bindung ? .15:.18)-links,bindung?hoehe-.01:1));
+      if(L.knick.dot(seitlich)<.14 && v.subVectors(L.knick,L.oben).dot(lot)>.04) fehler=true;
+      const luft=Math.min(abstand(R.oben,R.knick,L.oben,L.knick),abstand(R.knick,R.kuerzer,L.oben,L.knick),
+        abstand(R.oben,R.knick,L.knick,L.kuerzer),abstand(R.knick,R.kuerzer,L.knick,L.kuerzer));
+      f[j++]=10*Math.max(0,2*a.radius+.008-luft);
+      if(luft<2*a.radius+.003 || links<.14 && hoehe>.03) fehler=true;
+      // Beide Hände dürfen am Stiel gleiten. Die Bahn der Spitze bleibt
+      // auch beim Nachgreifen der hinteren Hand an die Aufnahme gebunden.
+      schub=clamp(v.subVectors(spitze,R.griffpunkt).dot(R.linie),-gleiten,gleiten);
+      punkt.copy(R.griffpunkt).addScaledVector(R.linie,schub);
+      if(!fest) {
+        const abweichung=v.subVectors(punkt,spitze).length();
+        if(abweichung>(aktiv ? .03:.19)) fehler=true;
+        vektor(v,rueckkehr ? .24:genau?(aktiv?2:.45):aktiv?3:sprung?2:.85);
+        vektor(v.copy(punkt).addScaledVector(R.linie,laenge).sub(stielziel),genau ? .015:.18);
+        f[j++]=(genau ? .003:.08)*schub;
+      }
+      if(bindung>0) {
+        const ort=v.subVectors(L.griffpunkt,punkt).dot(R.linie)-laenge;
+        const nah=nahgriff-schub;
+        const platz=stiel>0?Math.max(nah,Math.min(ort,stiel)):Math.min(nah,Math.max(ort,stiel));
+        const gewicht=hieb && bindung===1?(genau?10:2):bindung*(genau ? .05:1);
+        f[j++]=(genau ? .01:.45)*Math.min(0,L.griffpunkt.dot(seitlich));
+        f[j++]=(genau ? .01:.35)*Math.min(0,L.griffpunkt.dot(vorn)-.20);
+        vektor(v.subVectors(L.griffpunkt,punkt).addScaledVector(R.linie,-laenge-platz),gewicht);
+        vektor(u.addVectors(L.linie,R.linie),gewicht*.075);
+        if(bindung===1 && hieb && (v.length()>.0004 || u.length()>.01)) fehler=true;
+      }
+      if(bindung<1) {
+        vektor(v.subVectors(L.gelenk,L.ursprung).sub(L.ort),(1-bindung)*(genau ? .1:1));
+        vektor(u.copy(y).applyQuaternion(L.vorlage).sub(L.grenze),.1*(1-bindung));
+      }
+      return j;
+    };
+    s.loese(messe,fest?10:0,sprung?6:3);
+    if(fehler) {
+      genau=true;
+      s.loese(messe,fest?10:0,hieb?7:10);
+    }
+    if(!fest) R.uebernehme();
+    L.uebernehme();
+    L.pruefeSeite(true,R);
+    punkt.copy(L.oben).sub(L.ursprung);
+    ellbogen.copy(L.knick).sub(L.ursprung);
+    ende.copy(L.kuerzer).sub(L.ursprung);
+    return schub;
+  }
+
+  stelle(dt:number,arbeit:boolean,hieb:boolean,gebunden:boolean,gleiten=0,tragen=false) {
+    const {basis,vorlage,lage,ort,schulter}=this;
+    const {vz,alt,min,max,werte:t,scharnier}=this;
+    this.fenster(dt,arbeit);
     // Numerische Reserve für die Zerlegung am Unterarmende.
     const tempo=(hieb?A.handwechsel.schlag:A.handwechsel.sonst)*dt*g*(1-1e-4);
     schwenke(zuletzt,vz,alt[4],alt[5]);
@@ -247,20 +535,20 @@ export class Kimodoarm {
       t[5]=MathUtils.lerp(startK,t[5],.999*tempo/weg);
     }
     ziel.copy(this.ziel); faust.copy(this.faust);
-    let d=ziel.length();
-    const fuehren=gebunden && vz>0;
-    if(fuehren) {
-      laengsGriff.subVectors(this.griff,this.spitze).normalize();
-      laengsZiel.subVectors(faust,ziel).normalize();
-    }
+    const d=ziel.length();
     richtung.copy(ziel).normalize();
     pol.copy(schulter).projectOnPlane(richtung).normalize();
-    // Gewichte und Suchweiten sind numerische Setzungen. Erst
-    // innerhalb der Griffbindung suchen. Bei einer verbleibenden
-    // Überschneidung hat die Trennung Vorrang vor dem Griffziel.
-    let ast=1, trennen=false;
+    // Einzelarm für Tragen, freie Hand oder rechten Startwert.
+    // Die gebundene linke Hand läuft ausschließlich über gemeinsam().
+    let trennen=false;
     let freiheit=0, schnitt=0;
     const reserve=A.waffenarm.eindringen;
+    const auslauf=vz>0 && this.beidhaendig && this.bekannt;
+    if(tragen) {
+      nullpunkt.copy(this.blatt.b.position).applyQuaternion(brust);
+      this.schritt.subVectors(this.altElle,this.altSchulter).add(schulter);
+      this.weg.subVectors(this.altHand,this.altSchulter).add(schulter);
+    }
     const versuch=()=>{
       schwenke(rest,vz,t[4],t[5]);
       if(this.bekannt && rest.angleTo(zuletzt)>tempo+1e-8) return Infinity;
@@ -272,41 +560,16 @@ export class Kimodoarm {
       punkt.copy(schulter);
       arm.copy(ausgang);
       if(gebunden) {
-        if(fuehren) {
-          // Längs des Stiels darf die Faust gleiten. Quer dazu
-          // müssen Griffmitte und Schaftrichtung zugleich passen.
-          ziel.copy(this.ziel).addScaledVector(laengsZiel,t[6]);
-          faust.copy(this.faust).addScaledVector(laengsZiel,t[6]);
-          d=ziel.length();
-          richtung.copy(ziel).normalize();
-          pol.copy(schulter).projectOnPlane(richtung).normalize();
-        }
         const laengs=clamp((c*c+d*d-hebel.lengthSq())/(2*Math.max(d,1e-8)),-c,c);
         const radius=Math.sqrt(Math.max(0,c*c-laengs*laengs));
-        let bogen=t[1];
-        if(fuehren && radius>1e-8) {
-          // Auf dem Schulterkreis die Projektion des Hebels auf die
-          // Stielachse erhalten. Dann genügt eine Drehung um den
-          // Hebel, um die Faust auch längs des Stiels auszurichten.
-          const quer=radial.crossVectors(richtung,pol);
-          const x=pol.dot(laengsZiel), z=quer.dot(laengsZiel);
-          const ort=ziel.dot(laengsZiel)-hebel.dot(v.copy(laengsGriff).applyQuaternion(gelenk));
-          const soll=(ort-laengs*richtung.dot(laengsZiel))/(radius*Math.max(1e-8,Math.hypot(x,z)));
-          const mitte=Math.atan2(z,x);
-          bogen+=mitte-ast*Math.sign(mitte||1)*acos(soll);
-        }
-        punkt.copy(richtung).multiplyScalar(laengs).addScaledVector(pol,radius).applyAxisAngle(richtung,bogen);
+        punkt.copy(richtung).multiplyScalar(laengs).addScaledVector(pol,radius).applyAxisAngle(richtung,t[1]);
         achse.subVectors(ziel,punkt).normalize();
         arm.premultiply(q.setFromUnitVectors(v.copy(hebel).normalize().applyQuaternion(arm),achse));
         // Wähle auf dem Kreis den Ast des vorigen Ellbogens. Die
         // Projektion des relativen Quaternions ist unabhängig von
         // dessen Vorzeichen, auch wenn die Clipspur bei π wechselt.
         let winkel=t[0];
-        if(fuehren) {
-          v.copy(laengsGriff).applyQuaternion(gelenk).applyQuaternion(arm).projectOnPlane(achse);
-          u.copy(laengsZiel).projectOnPlane(achse);
-          winkel+=Math.atan2(radial.crossVectors(v,u).dot(achse),v.dot(u));
-        } else if(this.bekannt && vz<0) {
+        if(this.bekannt && vz<0) {
           r.copy(this.vorher).multiply(q.copy(arm).invert());
           winkel+=2*Math.atan2(achse.dot(v.set(r.x,r.y,r.z)),r.w);
         }
@@ -369,6 +632,18 @@ export class Kimodoarm {
           freiheit+=Math.max(0,2*radius+reserve-platz)**2;
         }
       }
+      if(auslauf) {
+        const zentrum=radial.addVectors(punkt,andereSchulter).multiplyScalar(.5);
+        const e=v.subVectors(ellbogen,zentrum).distanceTo(this.schritt);
+        const h=u.copy(mitte).applyQuaternion(arm).add(punkt).sub(zentrum).distanceTo(this.weg);
+        freiheit+=.02*Math.max(0,e-1.18*h-1.8*dt)**2;
+      }
+      if(tragen) {
+        const e=v.copy(y).applyQuaternion(arm).multiplyScalar(a).add(punkt).distanceTo(this.schritt);
+        const h=u.copy(mitte).applyQuaternion(arm).add(punkt).distanceTo(this.weg);
+        freiheit+=Math.max(0,v.add(nullpunkt).dot(seitlich)+.015)**2;
+        freiheit+=.02*Math.max(0,e-h-dt)**2;
+      }
       if(trennen) freiheit+=1000*schnitt;
       if(!gebunden) return 1000*freiheit+.001*(t[0]**2+t[1]**2);
       const spitzenfehler=hebel.applyQuaternion(arm).add(punkt).distanceToSquared(ziel);
@@ -376,24 +651,21 @@ export class Kimodoarm {
       const dreh=this.bekannt?arm.angleTo(this.vorher):0;
       // Fehlerquadrate in m². Bei gleicher Spitzenbahn zählt
       // der Weg des Ellbogens über dem Schultertempo am Oberarm.
-      if(vz>0) return 1000*freiheit+100*spitzenfehler+grifffehler+.0001*(punkt.distanceToSquared(schulter)+t[6]**2)
-        +.000001*((t[2]-beugung)**2+t[0]**2+dreh*dreh);
       return 1000*freiheit+100*spitzenfehler+grifffehler+t[6]**2+punkt.distanceToSquared(schulter)
         +(a*Math.max(0,dreh-A.schulter.tempo*g*dt))**2
         +.002*((t[2]-beugung)**2+t[0]**2+dreh*dreh)+.0001*(t[3]**2+t[4]**2+t[5]**2);
     };
     // Numerische Schrittweite in rad bzw. m. Nur die Winkel und
     // der Schaftversatz variieren. Die Segmentlängen bleiben fest.
-    const grenze=fuehren?vorschub:gleiten;
     let preis=versuch();
     const suche=(frei=false)=>{
-      for(let schritt=.40;schritt>(vz>0?.0002:.004);schritt/=2) for(const i of frei?ausweichsuche:griffsuche) {
+      for(let schritt=.40;schritt>(vz>0 ? .0002:.004);schritt/=2) for(const i of frei?ausweichsuche:griffsuche) {
         if(!gebunden && i>=2 && i<=6) continue;
-        if(i===6 && !gleiten && !vorschub) continue;
+        if(i===6 && !gleiten) continue;
         const vorher=t[i];
         for(const vor of [1,-1]) {
           const wert=vorher+vor*schritt;
-          t[i]=i===6?clamp(wert,-gleiten,grenze):i>=2 && i<=5?clamp(wert,min[i],max[i]):wert;
+          t[i]=i===6?clamp(wert,-gleiten,gleiten):i>=2 && i<=5?clamp(wert,min[i],max[i]):wert;
           const p=versuch();
           if(p<preis) {preis=p;break;}
           t[i]=vorher;
@@ -402,33 +674,8 @@ export class Kimodoarm {
     };
     if(preis>1e-6) {
       suche();
-      if(fuehren && this.bekannt && preis>A.waffenarm.eindringen**2*100) {
-        // Beim Wechsel der Hiebrichtung kann der andere Schnittpunkt
-        // näher am vorigen Arm liegen. Von dort noch einmal anlegen.
-        let wahl=ast;
-        this.beste.set(t);
-        let bestpreis=preis;
-        // Beide Äste von der letzten Pose und bei Restfehler
-        // zusätzlich mit einer Vierteldrehung um den Hebel prüfen.
-        for(const [seite,start] of startwinkel) {
-          if(bestpreis<reserve**2) break;
-          ast=seite;
-          t.fill(0);
-          for(let i=2;i<=5;i++) t[i]=clamp(alt[i],min[i],max[i]);
-          t[0]=start;
-          preis=versuch();
-          suche();
-          if(preis<bestpreis) {
-            wahl=ast;
-            this.beste.set(t);
-            bestpreis=preis;
-          }
-        }
-        t.set(this.beste);
-        ast=wahl;
-      }
       preis=versuch();
-      if(this.beidhaendig && (freiheit>0 || fuehren && preis>reserve**2*100)) {
+      if(this.beidhaendig && freiheit>0) {
         suche();
         versuch();
       }

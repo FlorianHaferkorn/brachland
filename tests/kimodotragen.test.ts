@@ -9,6 +9,8 @@ import { anatomielauf, fingerhaut } from './anatomielauf.js';
 
 for(const a of [{seitentempo:201},{eindringen:.0011},{pendeln:16},{lauf:[120,100]}])
   assert.equal(Anatomie.safeParse({...A,waffenarm:{...A.waffenarm,...a}}).success,false);
+for(const a of [{schwenkLinks:901},{schwenkRechts:601}])
+  assert.equal(Anatomie.safeParse({...A,armfreiheit:{...A.armfreiheit,...a}}).success,false);
 const fehler:string[]=[];
 const spanne=(a:number[])=>Math.max(...a)-Math.min(...a);
 const mittel=(a:number[])=>a.reduce((s,v)=>s+v,0)/a.length;
@@ -130,4 +132,4 @@ for(const [id,bilder] of griffe) {
   }
 }
 assert.deepEqual(fehler,[]);
-console.log('D1463 · acht Tragefolgen, Axt und Speer leicht, schwer und wie in nah.png sowie die Folgen aus kz2.png geprüft.');
+console.log('D1463 · acht Tragefolgen, Axt und Speer leicht, schwer und wie in nah.png sowie die Folgen aus kz2.png und la2.png geprüft.');

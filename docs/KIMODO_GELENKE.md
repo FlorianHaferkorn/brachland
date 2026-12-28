@@ -398,3 +398,33 @@ Die seitliche Abweichung ist der vorzeichenbehaftete Winkel der Schaftachse zur 
 | Speer_Weit | links 15 / 9,34 | – | 15 / 6,60 |
 | Speer_Lauf | links 10 / 3,85 | – | – |
 | Roll | – | links 16 / 21,20 und rechts 13 / 15,75 | – |
+
+## Runde 28 am 29.12.2026 · D1463
+
+Die [Armführung](../src/spieler/kimodoarm.ts) unter `?kimodo=1` beginnt beim zuletzt ausgegebenen Gelenkstand. Beim Anlegen bestimmt der bisherige Arm die Seite der Beugeebene. Die kürzeste Drehung zwischen alter und neuer Schulter-Hand-Achse nimmt das Scharnier mit. Auch in Streckung bleibt die Seite definiert. Der verbleibende Schwenk um die Achse zieht den Ellbogen nach unten und leicht nach außen.
+
+| Vorlage mit Fundstelle | Merkmal und Maßstab | Umsetzung und Abweichung |
+|---|---|---|
+| Foto 6, Shixart1985, CC BY 2.0, `.cache/referenz/waffenhaltung/6-axt-hieb.jpg` | Im Durchzug beide Ellbogen unter der eigenen Schulter und seitlich der Brustmitte. Längen am gepackten Spielrig, Griffstellen aus D1329. | Die Axt gleitet zwischen den Griffgrenzen. Beide Arme können zusammen Platz schaffen. Im Durchzug der Filmfolge müssen die Ellbogen in Bild 116 unten bleiben. Die räumliche Schwenkgeschwindigkeit ist aus dem Foto nicht ablesbar. |
+| Foto 5, Dushan Hanuska, CC BY-SA 2.0, `.cache/referenz/waffenhaltung/5-speer-stoss.jpg` | Vordere Hand am Schaft, Unterarm in Richtung der Hand. Faustbreite am Modell 0,105 m. | Der Kontaktpunkt ist die Projektion auf den erreichbaren Schaftabschnitt. Die Faust darf längs gleiten. Beim Anlegen bleibt Zeit zum Öffnen der Finger, beim Loslassen zur Rückkehr in die Tragehaltung. Reibung und Muskelmomente werden nicht simuliert. |
+| Waffenclips und CMU 127_24 aus D1338, Rechte und Nutzung im [Herkunftsregister](../assets/HERKUNFT.md). Fehlerbeleg der Leitung in `.cache/bewegung/anatomie/neu/`, `knochen2.json`, `ellbogen.py` und `la2.png` Zeilen 1 und 3 | Spitze und Zeit aus der Aufnahme. Bisherige linke Spitzenwerte relativ zur Schultermitte im Spiel bei 60 Hz aus den Knochenorten, Axt leicht 16,85 m/s in Bild 56 und Speer Block 12,32 m/s in Bild 15. | Der Vergleich läuft in Node am Rig. In der Schulterrolle löst die Nähe der Hände allein keinen zweiten Griff mehr aus. Die aktive Spitzenbahn bleibt auf 5 cm begrenzt. Die Umrechnung der Aufnahme ist kinematisch. Der Test ersetzt die Kontrolle im laufenden Spiel nicht. |
+
+Beide Fotos wurden vor Ort erneut geprüft und dienen nur der Anschauung. Keine neuen Dateien oder Daten Dritter im Spiel. Der [numerische Löser](../src/spieler/kimodonachlauf.ts) korrigiert beide Arme auf demselben Ast. Beim großen Spitzenweg liefert der bisherige rechte Schulterkreis den Startwert rechts. Nur bei Restfehler folgt ein zweiter Durchgang mit geringerem Gewicht der Haltungsvorlieben. Die Gelenkfenster bleiben bestehen. Die Grenzwerte für den Schwenk im Hieb von links 900 und rechts 600 Grad/s sind Übertragungswerte aus [anatomie.json](../content/anatomie.json). Sonst gilt das vorhandene Schultertempo. Gewichte, Suchschritte, die Umschaltung bei 0,55 m Spitzenweg im Hieb und 0,26 m sonst sowie die inneren Sicherheitsabstände sind numerische Setzungen. Beim Öffnen bleibt eine halbe Eindringtoleranz von 0,5 mm als Reserve am Finger.
+
+Der [60-Hz-Test](../tests/anatomielauf.ts) prüft in jedem Bildpaar die Weltorte nach Abzug der jeweiligen Schultermitte wie in `ellbogen.py`. Je Seite gilt höchstens das 1,2-Fache des Handgelenktempos in m/s plus 2 m/s. Ab dem Vorlauf zählen Richtungswechsel nach mehr als 15° Weg vom letzten Extremwert, höchstens zwei je Schlag. Zusätzlich zur Kapselprüfung von Runde 27 wird die Gesichtshöhe sowohl im Schulterrahmen als auch gegen die Brustebene und Welthöhe geprüft. Mehr als 5 cm über Schulterhöhe bei weniger als 12 cm seitlichem Abstand ist nur beim Ausholen über Kopf erlaubt. Quer zum Stiel gelten höchstens 2 cm. Greifbefehl und die Stellung aller 15 Fingerglieder werden getrennt bis zum Ende der aktiven Phase verfolgt. Diese Grenzen stammen aus dem Auftrag kimodo28.
+
+Die [Filmprobe](../tests/kimodotragen.test.ts) verwendet je 300 Bilder ab null. In Bild 18 Taste 2 oder 3, in 90 J, in 192 I. Dazu bleiben die kürzeren Folgen aus Runde 27 erhalten. Beide Trefferphasen müssen tatsächlich eintreten. Die Kapselprüfung hat keine Ausnahmen für einzelne Bilder.
+
+### CPU-Vergleich und verbleibende schnelle Bewegungen
+
+Ein lokaler Durchlauf je Stand in Node mit `performance.now()` um die Aufrufe von `Kimodoarm.stelle` und in Runde 28 zusätzlich `gemeinsam`. Die darin aufgerufene rechte Suche zählt nur einmal. Jeweils die Summe für beide Arme ab Bild 1 in `leicht`, `schwer`, `block`, `schritt_seite` und `rolle` des Anatomietests für Axt und Speer. Über 1.406 Bilder im Mittel 285,83 µs auf `5952591e` und 219,83 µs mit kimodo28. Die Messung erfasst weder die Hautprüfung noch die gesamte Bildzeit im Spiel.
+
+| Linker Ellbogen gegen die Schultermitte im Test | Axt, m/s und Bild | Speer, m/s und Bild |
+|---|---|---|
+| Leicht | 8,08 in 23 | 10,24 in 127 |
+| Schwer | 10,35 in 112 | 11,04 in 86 |
+| Block | 7,19 in 60 | 7,83 in 7 |
+| Seitlicher Schritt | 4,19 in 116 | 8,90 in 116 |
+| Rolle | 10,21 in 88 | 12,97 in 87 |
+
+Das Tempo bleibt in jedem geprüften Bild innerhalb der Grenze relativ zur Hand. Die absoluten Spitzen beim Lösen und in der Rolle bleiben für die Filmkontrolle relevant. Die Bildnummern gehören zur CPU-Folge und lassen sich nicht direkt mit den Spielaufnahmen der Leitung gleichsetzen.
