@@ -90,10 +90,16 @@ def holzstapel(a, lage, mitte, raster):
     r,_ = a.b['vorplatz']['scheit']
     zufall = random.Random(f"{a.b['saat']}/Scheite/{mitte}")
     vor = [None]*zahl
+    spiel = a.b.get('spiel',{}).get('runde') == 2
+    auflage = [0.]*zahl
+    # Unterschiedliche Durchmesser versetzen die Lagerhöhen. Auch zu
+    # Nachbarscheiten anderer Lagen bleibt deshalb mindestens 1/5 Fuge.
+    schritt = math.sqrt(3)*r
+    streuung = .4*a.b['holz']['fuge']/schritt if spiel else .032
     for j in range(reihen):
         # Versatz in der ganzen Lage, damit keine benachbarten Rinden
         # ineinanderlaufen. Höchstens 6,4 % Rastermaß zwischen zwei Lagen.
-        versatz = zufall.uniform(-.032,.032)
+        versatz = zufall.uniform(-streuung,streuung)
         for i in range(zahl):
             # In den obersten Lagen einzelne Randstücke weglassen.
             if j >= reihen-2 and i in (0,zahl-1) and (vor[i] is None or zufall.random() < .6):
@@ -101,8 +107,12 @@ def holzstapel(a, lage, mitte, raster):
                 continue
             x = mitte + (i-(zahl-1)/2+versatz)*math.sqrt(3)*r
             y = -a.b['stein']['tiefe']-r*zufall.random()
-            ort = lage.punkt((x,y,j*1.5*r))
-            vor[i] = a.setze('Scheit',ort,vor[i],teile.scheit,zufall.randrange(12),achsen=lage.achsen)
+            ort = lage.punkt((x,y,auflage[i] if spiel else j*1.5*r))
+            variante = zufall.randrange(24 if spiel else 12)
+            vor[i] = a.setze('Scheit',ort,vor[i],teile.scheit,variante,achsen=lage.achsen)
+            if spiel:
+                stirn = a.teile[vor[i]].netz.flaechen[0][1]
+                auflage[i] += max(p[2] for p in stirn)
 
 
 def rumpf(a):

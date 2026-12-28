@@ -100,6 +100,7 @@ export default defineConfig({
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.startsWith('/hausbau/') || url.pathname.startsWith('/material/hof-scans')
             || url.pathname === '/material/hof-boden-farbe.webp'
+            || (url.searchParams.get('musterhaus') === '2' && /^\/material\/hof-kies-(farbe|normal)\.webp$/.test(url.pathname))
             || /^\/material\/dorf-1684-(white_rough_plaster|grey_plaster_02)-(Diffuse|nor_gl)\.webp$/.test(url.pathname),
           handler: 'NetworkFirst',
           options: { cacheName: 'brachland-hausbau', expiration: { maxEntries: 24 } },

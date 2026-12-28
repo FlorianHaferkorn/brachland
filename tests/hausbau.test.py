@@ -108,7 +108,9 @@ class Hausprobe(unittest.TestCase):
         b = deepcopy(self.blatt)
         b['spiel']['runde'] = 2
         bau,info = haus.plan(b,lambda _:None)
-        self.assertLessEqual(info['nah']['dreiecke'],60000)
+        # D1721 Runde 3, Vorgabe Flo. Der gepackte Satz einschließlich
+        # Saum und Farnen wird in hausblatt.test.ts gegen dieselbe Grenze geprüft.
+        self.assertLessEqual(info['nah']['dreiecke'],90_000)
         self.pruefe_mauern(bau)
         # Bruch bis zum Grobputz. Die Welligkeit der unversehrten
         # Oberfläche darf den Sprung von 1–2 cm nicht vortäuschen.

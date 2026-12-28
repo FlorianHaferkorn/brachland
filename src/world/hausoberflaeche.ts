@@ -1,4 +1,4 @@
-/** D1721 Runde 2. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
+/** D1721 Runde 3. Zuordnung wie tools/hausbau/stoffe.py und D298/D365.
  * Farbe in sRGB, alle übrigen Kanäle linear, V nach oben (OpenGL). */
 import * as THREE from 'three';
 import type { Hausblatt } from '../data/schema.js';
@@ -30,7 +30,7 @@ async function karten(basis: string) {
 }
 const vorrat = new Map<string,ReturnType<typeof karten>>();
 
-/** Je Haus vier Wände à 256 × 128. R Bankablauf, G Schlagregenflecken,
+/** Je Haus vier Wände à 256 × 128. R Bank- und Balkenablauf, G Schlagregenflecken,
  * B Höhe der Kalkkruste, A kapillarer Saum. 0,135 m und 0,83 m aus
  * stoffe.py/fensterlauf, Frequenzen in 1/m wie dort optische Setzungen. */
 function wandkarte(b:Hausblatt) {
@@ -38,8 +38,12 @@ function wandkarte(b:Hausblatt) {
   const eg = b.raster.filter(x=>x!==b.tuer.x), f=b.fenster;
   for (let seite=0;seite<4;seite++) {
     const breite = seite%2 ? b.breite : b.laenge, saat=b.saat+seite*7;
+    // Gleiche Teilung wie in bau.py. Laufspuren nur unter den eingespannten
+    // Köpfen an Süd- und Westwand, ab Unterkante abwärts (Setzung 0,68 m).
+    const feld = breite/Math.max(1,Math.round(breite/b.laube.feld));
     for (let j=0;j<128;j++) {
       const h = (j+.5)/128*b.traufe, oben = h>b.geschoss;
+      const fall = b.geschoss-b.laube.balken-h;
       const bank = oben ? b.geschoss+f.oben : f.bruestung;
       const achsen = !seite ? (oben ? b.raster : eg) : seite===1 && !oben ? [breite/2] : [];
       for (let i=0;i<256;i++) {
@@ -49,9 +53,14 @@ function wandkarte(b:Hausblatt) {
           const rand=Math.abs(Math.abs(mitte-x)-f.breite/2);
           lauf=Math.max(lauf,(1-THREE.MathUtils.smoothstep(rand,.014,.135))*(1-THREE.MathUtils.smoothstep(bank-h,.07,.83)));
         }
+        if (seite<2 && fall>=0 && fall<.68) {
+          const rand = Math.abs(x-Math.round(x/feld)*feld);
+          lauf=Math.max(lauf,(1-THREE.MathUtils.smoothstep(rand,.025,b.laube.balken))
+            *(1-THREE.MathUtils.smoothstep(fall,.04,.68)));
+        }
         const grob=wertrauschen(1.75*x,1.75*h,saat), fein=wertrauschen(14*x,14*h,saat+1);
         const k=4*(512*(j+128*(seite>>1))+i+256*(seite%2));
-        daten[k]=Math.round(255*lauf*(.35+.65*wertrauschen(13*x,2*h,saat+2)));
+        daten[k]=Math.round(255*lauf*(.46+.54*wertrauschen(13*x,2*h,saat+2)));
         daten[k+1]=Math.round(255*(.72*grob+.28*fein));
         daten[k+2]=Math.round(255*fein);
         daten[k+3]=Math.round(255*(1-THREE.MathUtils.smoothstep(h-.42*grob,.02,.56)));
@@ -71,6 +80,8 @@ uniform vec3 uMasse;
 uniform vec4 uNaegel;
 uniform sampler2D uHausmaske;
 uniform sampler2D uHaushoehe;
+uniform sampler2D uUnterputz;
+uniform float uGrobM;
 uniform float uGlut;
 `;
 
@@ -87,18 +98,37 @@ const PUTZ = /* glsl */ `
 vec2 ort = uvM/uKachelM;
 vec3 scan = texture2D(map,ort).rgb;
 float hell = dot(scan,vec3(.2126,.7152,.0722));
-float kruste = smoothstep(.54,.79,wand.b*.63+hell*.74);
-float poren = 1.-smoothstep(.055,.29,hell);
-vec3 grund = art==2 ? vec3(1.04,.91,.73) : art==1 ? vec3(1.,.95,.84) : vec3(1.16,1.08,.96);
-vec3 ton = scan*grund;
-ton *= mix(vec3(1.),vec3(.58,.53,.47),regen*wand.g);
-ton *= mix(vec3(1.),vec3(.31,.28,.21),wand.r);
-ton *= 1.+(art==2 ? .64 : .21)*kruste-.45*poren;
-float rau = .88;
+// Hausmeter statt der je Dreieck verschobenen UV für den zweiten Scan.
+// So stehen Ausbrüche auch über den Kachelgrenzen des Kalks zusammen.
+vec2 wandM = vec2(giebel ? vHaus.z : vHaus.x,vHaus.y);
+vec3 grob = texture2D(uUnterputz,wandM/uGrobM).rgb;
+float korn = dot(grob,vec3(.2126,.7152,.0722));
+float poren = 1.-smoothstep(.07,.28,min(korn,hell));
+float schaden = .61*wand.g+.23*wand.b+.16*(1.-korn)+.12*wand.r+.09*feucht;
+float pixel = max(.008,.5*fwidth(schaden));
+// Zwei Schichtgrenzen im Relief. Der tiefe Ausbruch bleibt Geometrie.
+float kreide = smoothstep(.636-pixel,.636+pixel,schaden);
+float abtrag = smoothstep(.714-pixel,.714+pixel,schaden);
+float lippe = (kreide*(1.-kreide)+abtrag*(1.-abtrag))*4.*min(1.,.018/pixel);
+// Risse entlang unregelmäßiger Feuchtegrenzen (Setzung 1,6 mm).
+// Unter einem Pixel bleibt nur der überdeckte Anteil der Breite.
+float naht = wand.g-.56+.07*(wand.b-.5)+.028*(korn-.25);
+float deckung = .0016/max(.0004,.7071*length(fwidth(wandM)));
+float breite = max(.0001,fwidth(naht))*max(1.,deckung);
+float riss = (1.-smoothstep(0.,breite,abs(naht)))*min(1.,deckung)*smoothstep(.33,.64,wand.b);
+vec3 kalk = scan*vec3(.84,.765,.635);
+vec3 sand = grob*vec3(1.12,.97,.78);
+vec3 ton = art==2 ? scan*vec3(1.09,.93,.74) :
+  mix(kalk*mix(vec3(1.),vec3(.78,.74,.66),kreide),sand,abtrag);
+ton *= mix(vec3(1.),vec3(.56,.51,.43),(.35+.65*regen)*wand.g);
+ton *= mix(vec3(1.),vec3(.29,.25,.19),wand.r);
+ton *= (1.-.39*lippe)*(1.-.82*riss)*(1.-.35*poren);
+float rau = .88+.10*abtrag;
 float metall = 0.;
-float ao = 1.-.33*poren;
-// Wie Cycles: zusätzlich zur Tangentennormale 2,8 mm Kruste und Poren.
-float hoeheM = .0028*.66*(kruste*.65-poren);
+float ao = (1.-.33*poren)*(1.-.39*lippe);
+// Setzungen in m. Kalkhaut 0,9 mm, abgeplatzte Lage weitere 2,8 mm.
+float hoeheM = .0016*(korn-poren-riss)-.0009*kreide-.0028*abtrag;
+float moos = feucht*smoothstep(.48,.75,wand.g)*max(lippe,riss);
 #ifdef HAUS_RELIEF
   vec3 relief = texture2D(normalMap,ort).xyz*2.-1.;
   relief.xy *= art==2 ? 1.38 : art==1 ? .74 : 1.42;
@@ -128,11 +158,36 @@ float hoeheM = hoch*(brett ? .007*.87 : .002);
   relief.xy *= brett ? 1.28 : art>=16 ? .16 : 1.;
 #endif
 vec3 ton;
+float moos = 0.;
 if (brett) {
+  // Das Los bleibt auf dem Brett konstant. Ast und Spalt laufen mit
+  // der Faser, auch bei gedrehten Holmen. U ist der Anteil der Breite.
+  float quer = uvM.x;
+  float laengs = vColor.a;
+  float astX = .2+.6*fract(17.39*los);
+  float astY = .16+.68*fract(47.17*los);
+  float astR = length(vec2(quer-astX,2.85*(laengs-astY)));
+  float ast = (1.-smoothstep(.055,.105,astR))*step(.59,fract(63.17*los));
+  float ader = quer+.014*sin(19.*uvM.y+los*45.)+.024*(hoch-.5);
+  float phase = ader*117.+3.*sin(ader*31.)+ast*5.;
+  float faser = sin(phase)*(1.-smoothstep(1.,3.14,fwidth(phase)));
+  float rissU = ader-.12-.76*fract(los*29.);
+  float pixelU = max(.009,fwidth(rissU));
+  float riss = (1.-smoothstep(0.,pixelU,abs(rissU)))*(.009/pixelU)
+    *(1.-smoothstep(.03,.13+.56*los,laengs));
+  float splitter = (1.-smoothstep(.0,.08,laengs))*smoothstep(.47,.73,1.-hoch+.16*faser);
   float grau = (art==9 ? .55 : .32)+regen*(art==9 ? .45 : .68);
-  ton = mix(vec3(.096,.065,.044),vec3(.177,.159,.137),grau);
+  ton = mix(vec3(.132,.082,.048),vec3(.141,.122,.098),grau);
   if (art==10) ton = vec3(.29,.187,.103);
-  if (art==13) ton = vec3(.105,.058,.032);
+  if (art==13) {
+    // Rinde mit tiefen Längsfurchen auf den erhaltenen Mantelflächen.
+    float furche = 1.-smoothstep(.24,.51,hoch+.12*faser);
+    ton = mix(vec3(.117,.067,.039),vec3(.032,.023,.014),furche);
+    hoeheM -= .003*furche;
+  }
+  ton *= mix(.64,1.34,los)*clamp(.19+hell*5.25+.64*(hoch-.5),.31,1.91);
+  ton *= (1.+.18*faser)*(1.-.69*ast)*(1.-.67*riss)*(1.-.49*splitter);
+  hoeheM += .00038*faser-.0018*ast-.0023*riss-.003*splitter;
   if (art==11 || art==12 || art==26) {
     float kante = 1.-smoothstep(.002,.095,min(uvM.x,1.-uvM.x));
     float unten = 1.-smoothstep(.01,.18,vColor.a);
@@ -143,11 +198,12 @@ if (brett) {
       unten = kante;
     }
     // Farbverlust folgt derselben Rille wie das Relief, auch ohne Normalenprobe.
-    float riss = .43*(1.-hoch)+.37*(1.-ao)+.34*smoothstep(.10,.24,hell);
-    float blank = smoothstep(.53,.67,riss+.19*kante+.14*unten+.14*regen+.42*nagel);
-    ton = mix(art==12 ? vec3(.056,.096,.119) : vec3(.038,.071,.047),ton,blank);
+    float abrieb = .43*(1.-hoch)+.37*(1.-ao)+.25*smoothstep(.10,.24,hell);
+    float blank = smoothstep(.46,.52,abrieb+.19*kante+.14*unten+.10*regen+.42*nagel+.42*riss+.11*ast);
+    vec3 lack = art==12 ? vec3(.056,.096,.119) : vec3(.038,.071,.047);
+    ton = mix(lack*(.71+.53*hoch+.09*faser),ton,blank);
+    hoeheM += .00042*(1.-blank);
   }
-  ton *= mix(.74,1.26,los)*clamp(.17+hell*6.2+.49*(hoch-.5),.18,1.94);
   ton *= 1.-.49*wand.r;
 } else if (ziegel) {
   // Inneres Pfannenfeld: wie teile.falzziegel fällt der Grat zum Kopf
@@ -161,11 +217,20 @@ if (brett) {
   ton = mix(mix(lehm,vec3(hell),.37),vec3(.061,.076,.013)*(.68+hoch),polster);
   rau = mix(.84,.97,polster);
 } else if (art<=4) {
-  ton = mix(vec3(hell)*vec3(1.13,1.02,.87),vec3(.184,.157,.125),.42);
+  ton = mix(vec3(hell)*vec3(1.13,1.02,.87),vec3(.184,.157,.125),.21);
+  // Der Scan liefert die Fugen und gebrochenen Kanten, die Wandkarte
+  // nur deren Feuchte. Kein flächiger Grünauftrag auf Bruchstein.
+  moos = feucht*smoothstep(.36,.67,1.-ao+.52*(1.-hoch))*smoothstep(.23,.66,wand.g);
 } else if (art<=15) {
-  float radius = length(mod(uvM+2.,4.)-2.+vec2(.08*los-.04,-.018));
-  float ring = sin(radius*590.+hell*4.)*(1.-smoothstep(.001,.006,fwidth(radius)));
-  ton = (art==14 ? vec3(.14,.099,.063) : vec3(.34,.22,.11))*(.68+hell+.14*ring);
+  // Die Scheite haben den UV-Ursprung im Mark des Stamms. Nur an
+  // Balkenköpfen ist der Markversatz eine gestalterische Setzung.
+  vec2 mark = mod(uvM+2.,4.)-2.;
+  if (art==14) mark += vec2(.08*los-.04,-.018);
+  float radius = length(mark);
+  // Mittlere Ringbreite 4 mm (Setzung), oberhalb der Auflösung ausmitteln.
+  float ring = sin(radius*1570.8+hell*3.+1.4*sin(radius*131.))*(1.-smoothstep(.0007,.002,fwidth(radius)));
+  ton = (art==14 ? vec3(.095,.062,.039) : vec3(.34,.22,.11))*(.68+hell+.25*ring);
+  hoeheM += .00028*ring;
 } else if (art<=19) {
   ton = art==16 ? vec3(.116,.053,.025) : art==17 ? vec3(.074,.060,.048) :
         art==18 ? vec3(.32,.35,.36) : vec3(.42,.4,.37);
@@ -225,10 +290,11 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
       : probe.karte==='hoehe' ? 'vec3(clamp(.5+hoeheM/0.008,0.,1.))'
       : probe.karte==='maske' ? 'wand.rga' : probe.karte==='ao' ? 'vec3(vHimmelHaus)' : '';
     Object.assign(m.userData,{glut,hausmaske:karte});
-    m.customProgramCacheKey=()=>['haus-r2',art,relief,probe.ao,ansicht].join('-');
+    m.customProgramCacheKey=()=>['haus-r3',art,relief,probe.ao,ansicht].join('-');
     m.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,{
         uHausLage:{value:lage}, uHausmaske:{value:karte}, uHaushoehe:{value:bilder.hoehe},
+        uUnterputz:{value:bilder.grob.map}, uGrobM:{value:PUTZ_M.grob},
         uGlut:glut, uNaegel:{value:new THREE.Vector4().fromArray(naegel)},
         uMasse:{value:new THREE.Vector3(b.laenge,b.breite,b.traufe)},
         uKachelM:{value:putz ? PUTZ_M[art] : 1}, uDachstreckung:{value:1/Math.cos(b.neigung*Math.PI/180)},
@@ -246,22 +312,28 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
         float regen = vColor.g;
         ${MASKE}
         ${putz ? PUTZ : BAUTEILE}
-        if (art<=4 || (art>=8 && art<=13)) {
-          ton *= mix(vec3(1.),vec3(.37,.44,.23),feucht);
-          ton = mix(ton,vec3(.044,.067,.014),feucht*smoothstep(.3,.72,wand.g));
-        }
+        if (art<=4 || (art>=8 && art<=13)) ton *= 1.-.24*feucht;
+        ton = mix(ton,vec3(.044,.067,.014),moos);
         diffuseColor.rgb = ton;`;
       sh.fragmentShader = KOPF+'uniform float uKachelM, uDachstreckung;\n'+sh.fragmentShader
         .replace('#include <map_fragment>',`
           int art = int(floor(vColor.r*255.+.5));
-          float los = vColor.b;
+          float los = floor(vColor.b*255.+.5)/255.;
           ${farbe}
-          ${probe.ao ? 'ao *= mix(.18,1.,vHimmelHaus);' : ''}`)
+          ${probe.ao ? 'ao *= mix(.35,1.,vHimmelHaus);' : ''}`)
         .replace('#include <color_fragment>','')
-        .replace('#include <roughnessmap_fragment>','float roughnessFactor = mix(rau,min(.32,rau),feucht);')
+        .replace('#include <roughnessmap_fragment>','float roughnessFactor = mix(rau,min(.65,rau),feucht);')
         .replace('#include <metalnessmap_fragment>','float metalnessFactor = metall;')
         .replace('#include <normal_fragment_maps>',relief ? RELIEF : '')
-        .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao;')
+        // Vor mitRegionslicht die unverdeckte diffuse Umgebung sichern.
+        // Setzung für fehlende Mehrfachreflexionen unter der Laube: mind.
+        // 45 % davon erhalten, auch wenn Scan, Haus und Ortsfeld überlappen.
+        // Bei Nacht folgt die Untergrenze dem Himmel, kein Eigenleuchten.
+        .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+          vec3 hausUmgebung = reflectedLight.indirectDiffuse;`)
+        .replace('#include <aomap_fragment>',`#include <aomap_fragment>
+          reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung);
+          reflectedLight.indirectSpecular *= max(.35,ao);`)
         .replace('#include <emissivemap_fragment>','if (art==20 || art==21) totalEmissiveRadiance += vec3(.30,.21,.11)*los*uGlut;');
       if (ansicht) sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>',
         `gl_FragColor.rgb = ${ansicht};`);

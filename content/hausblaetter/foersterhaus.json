@@ -4,8 +4,9 @@
     "name": "foersterhaus", "region": "oental", "gebaeude": 1683, "ort": "dorf-foerster",
     "fundamentM": 4, "auslaufM": 6, "stufenM": [28, 42, 100, 140],
     "hang": {"gefaelle": 0.55, "wegGrenze": 0.45},
+    "umfeld": {"radiusM": 8, "pfadM": 1.05, "horste": 3200, "stauden": 66, "wein": [0.13, 0.53]},
     "saum": {"gras": 26, "farn": 6, "breiteM": 0.64, "abstandM": 0.16},
-    "quelle": "D1721, Flo, Zuordnung und Stufenzahl. Setzungen in m für Fundamentschürze, Böschung, Übergangsbänder ab Hausmitte und Pflanzsaum. Stückzahlen nach Zielbild. Vorderseite zum Ort."
+    "quelle": "D1721, Flo, Zuordnung und Stufenzahl. Setzungen in m für Fundamentschürze, Böschung, Übergangsbänder ab Hausmitte und Pflanzsaum. Runde 3, 8 m um das Haus nach Flo. Pfadbreite in m, Stückzahlen und Weinwurzeln in m ab der Ecke als Setzung nach Zielbild. Vorderseite zum Ort."
   },
   "saat": 1720,
   "laenge": 16.8, "breite": 8.8, "geschosse": 2, "geschoss": 2.88, "traufe": 5.52,

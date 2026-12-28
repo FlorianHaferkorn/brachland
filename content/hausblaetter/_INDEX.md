@@ -36,4 +36,7 @@ Nur für `?musterhaus=2` gelten die Setzungen unter `spiel.hang`. Je waagerechte
 das Zielprofil vor den Auflagern um `gefaelle` m. Der zulässige Höhenunterschied zum Bestand
 wächst ab dem Fahrbahnrand um `wegGrenze` m je Meter Abstand. `--spiel` ergänzt `spiel.runde` beim Bau.
 `saum` enthält Stückzahlen sowie Abstand und Breite des Pflanzstreifens in m.
+`umfeld` gilt ab Spielrunde 3 unter demselben Schalter. Der Radius von 8 m ab der Außenwand
+kommt von Flo. Setzungen sind der 1,05 m breite Pfad, 3.200 zusätzliche niedrige Grashorste,
+66 Stauden und zwei Weinwurzeln mit 0,13 und 0,53 m Abstand von der linken Ecke.
 [Einbau und Prüfung](../../tools/hausbau/_INDEX.md) verwenden dasselbe Blatt.

@@ -1,4 +1,4 @@
-/** D1721. Der echte Export und der GLTFLoader im Speicher. Keine Vorbedingung unter public/hausbau. */
+/** D1721. Der echte Export und der GLTFLoader im Speicher. Runde 3 prüft zusätzlich die tatsächliche Auslieferung. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -72,6 +72,7 @@ b = json.loads(haus.BLATT.read_text(encoding='utf8'))
 if ${runde} == 2:
     b['spiel']['runde']=2
 else:
+    b['spiel'].pop('umfeld',None)
     b['spiel'].pop('hang',None)  # gesicherter Satz vor Runde 2
 dateien, info = spiel.ausgabe(haus.baue(b,0))
 print(json.dumps(info),file=sys.stderr)
@@ -91,7 +92,11 @@ for daten in dateien.values():
         assert(glb.bufferViews[ort.bufferView].extensions.EXT_meshopt_compression);
       }
     }
-    dateien.set('/hausbau/'+b.spiel.name+(neu?'-r2-':'-')+name+'.glb',bytes.subarray(i,ende));
+    const pfad='/hausbau/'+b.spiel.name+(neu?'-r3-':'-')+name+'.glb';
+    const exportiert=bytes.subarray(i,ende);
+    const geliefert=neu ? readFileSync('public'+pfad) : exportiert;
+    assert(geliefert.equals(exportiert),pfad+' weicht vom aktuellen Bau ab');
+    dateien.set(pfad,geliefert);
     i=ende;
   }
   assert.equal(i,bytes.length);
@@ -174,6 +179,7 @@ for daten in dateien.values():
   });
   // Triebe, Blätter und Grashorste dazu, eine Farnvariante im Weltpuffer.
   assert(aufrufe[0]+aufrufe[1]+4<=14 && aufrufe[2]<=4);
+  if (neu) assert.deepEqual(aufrufe,[5,3,2],'Zeichenaufrufe des gesicherten Satzes');
   assert.equal(stufen[0].stoffe.filter(m=>m.transparent).length,1);
   const masken = new Set();
   for(const stufe of stufen) for(const stoff of stufe.stoffe) {
@@ -200,8 +206,12 @@ for daten in dateien.values():
     for (const netz of glb.meshes) for (const teil of netz.primitives)
       kosten+=farne.length*glb.accessors[teil.indices].count/3;
     console.log(kosten+' Dreiecke mit Saum und Farnen');
-    assert(kosten<=60_000,kosten+' Dreiecke mit Saum und Farnen');
+    // D1721 Runde 3, Flo einschließlich der Weltinstanzen.
+    assert.equal(saum.gruppe.children.length,4,'Kies, Ranken, Blätter und Horste');
+    assert(kosten+5600<=90_000,kosten+' Dreiecke mit Saum und Farnen, 5.600 für das Gelände reserviert');
     pruefeOberflaeche(nah);
+    pruefeAuflager(nah,l,bau.feld,true);
+    pruefeAuflager(stufen[1].gruppe,l,bau.feld,false);
     const probe = await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,suche+'&hausrelief=0&hauskarte=maske');
     assert(probe);
     t.after(()=>probe.entsorge());
@@ -241,6 +251,8 @@ function pruefeOberflaeche(nah: THREE.Group) {
     netze.add(gruppe);
     const shader = {...THREE.ShaderLib.standard,uniforms:THREE.UniformsUtils.clone(THREE.ShaderLib.standard.uniforms)};
     m.onBeforeCompile(shader as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+    assert(shader.fragmentShader.includes('reflectedLight.indirectDiffuse = max('));
+    assert(!shader.fragmentShader.includes('reflectedLight.directDiffuse *= ao'));
     const lage: THREE.Matrix4=shader.uniforms.uHausLage.value;
     assert(lage.equals(o.matrixWorld) && !lage.equals(new THREE.Matrix4()));
     const ort = g.getAttribute('position'), regen = g.getAttribute('zustand'), uv = g.getAttribute('uv');
@@ -267,6 +279,11 @@ function pruefeOberflaeche(nah: THREE.Group) {
       assert(!maske.flipY);
       const kanal = (x:number,y:number,k:number) => Number((maske.image.data as Uint8Array)[
         4*(Math.floor(128*y/b.traufe)*512+Math.floor(256*x/b.laenge))+k]);
+      const kopf=b.geschoss-b.laube.balken, achse=b.laube.feld;
+      assert(kanal(achse,kopf-.08,0)>40);
+      assert.equal(kanal(achse+.35,kopf-.08,0),0);
+      assert.equal(kanal(achse,kopf+.16,0),0);
+      assert.equal(shader.uniforms.uUnterputz.value.image.src,'/material/dorf-1684-grey_plaster_02-Diffuse.webp');
       const bank = b.raster[0]-b.fenster.breite/2;
       assert(kanal(bank,.74,0)>48 && kanal(bank,1.1,0)===0);
       assert(kanal(bank,.74,2)!==kanal(bank+.4,.74,2));
@@ -298,4 +315,49 @@ function pruefeOberflaeche(nah: THREE.Group) {
   assert(front>500,'Zusammenhängende Kalkfläche mit aufrechter UV in Metern');
   assert(hell-dunkel>.35);
   assert(grat>0,'18-mm-Falz im gepackten Farbattribut');
+}
+
+/** Tragkette nach Meshopt und Knotentransformation. Das Gelände wird auf
+ * den Dreiecken des Œntals unter den einzelnen Steinecken abgefragt. */
+function pruefeAuflager(gruppe: THREE.Group, l: import('../src/world/hauslage.js').Hauslage,
+  feld: import('../src/world/lod.js').HoehenFeld, nah: boolean) {
+  gruppe.updateMatrixWorld(true);
+  const teile = l.teile.filter(t=>t.art==='Laubenständer' || (nah && t.art==='Regentonne'));
+  assert.equal(teile.length,nah ? 4 : 3);
+  for (const t of teile) {
+    const tonne = t.art==='Regentonne', stein = tonne ? b.stein.tiefe/2 : b.stein.hoehe;
+    const unten = new Set<string>(), oben = new Set<string>();
+    let holz = Infinity, auslauf = Infinity, deckel = -Infinity;
+    gruppe.traverse(o=>{
+      if (!(o instanceof THREE.Mesh) || o.geometry.userData.gruppe!=='fest') return;
+      const ort = o.geometry.getAttribute('position'), farbe = o.geometry.getAttribute('color');
+      const p = new THREE.Vector3();
+      for (let i=0;i<ort.count;i++) {
+        p.fromBufferAttribute(ort,i).applyMatrix4(o.matrixWorld);
+        if (p.x<t.x0-.001 || p.x>t.x1+.001 || p.z<t.z0-.001 || p.z>t.z1+.001) continue;
+        const art = Math.round(farbe.getX(i)*255);
+        if (art===(tonne ? 12 : 8)) holz=Math.min(holz,p.y);
+        if (tonne && (art===18 || art===16)) {
+          auslauf=Math.min(auslauf,p.y);
+          if (p.y<t.hoehe+3*blatt.rinne.rohr)
+            assert(Math.hypot(p.x-blatt.rinne.x,p.z-b.breite/2-blatt.vorplatz.fassstand)<blatt.vorplatz.fass[0]);
+        }
+        if (art!==4) continue;
+        const schluessel = p.x+','+p.z;
+        if (p.y<-.001) {
+          unten.add(schluessel);
+          const [x,z] = l.welt(p.x,p.z);
+          for (const {schritt} of LOD_STUFEN.slice(0,2))
+            assert(l.y+p.y<hoeheAufFlaeche(feld,x,z,schritt),'Stein reicht nicht ins Gelände');
+        }
+        if (Math.abs(p.y-stein)<.001) {
+          oben.add(schluessel);
+          deckel=Math.max(deckel,p.y);
+        }
+      }
+    });
+    assert.equal(unten.size,tonne ? 14 : 4);
+    assert(oben.size>=4 && Math.abs(holz-deckel)<.001,'Holz liegt auf dem Stein');
+    if (tonne) assert(auslauf>t.hoehe && auslauf<t.hoehe+2*blatt.rinne.rohr,'Freier Einlauf über der Tonne');
+  }
 }

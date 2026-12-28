@@ -1,6 +1,7 @@
 """D1721. GLB-Schreibweg im Speicher, ohne Blender und ohne vorhandenen Haus-Export."""
 from collections import Counter
 import json
+import math
 from pathlib import Path
 import struct
 import sys
@@ -8,6 +9,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools/hausbau'))
 import haus
+import pruefung
 import spiel
 
 
@@ -93,6 +95,47 @@ class Hausspiel(unittest.TestCase):
         self.assertLess(oben, unten)
         self.assertLess(spiel.bewitterung(b, (x, y, b['geschoss'])),
                         spiel.bewitterung(b, (0, y, b['geschoss'])))
+
+    def test_spaltholz_und_bruestung(self) -> None:
+        b = dict(self.blatt,spiel=dict(self.blatt['spiel'],runde=2))
+        bau = haus.baue(b,0)
+        pruefung.pruefe_stapel(bau.teile,lambda _: None)
+        formen, hoehen = set(), set()
+        for teil in bau.teile:
+            if teil.art != 'Scheit':
+                continue
+            stirn, _, *mantel = teil.netz.flaechen
+            _, ring, uv = stirn
+            formen.add(len(ring))
+            hoehen.add(max(p[2] for p in ring))
+            # Jede Rindenfacette liegt mit beiden Kanten auf dem Kreis
+            # um das echte Mark, auch am umgedrehten Spaltkeil.
+            radien = [math.hypot(*uv[j]) for i,(stoff,_,_) in enumerate(mantel)
+                      if stoff == 'rinde' for j in (i-1,i)]
+            self.assertAlmostEqual(max(radien),min(radien))
+            self.assertEqual(len(radien),16 if len(ring)==10 else 8)
+            for punkt,(u,v) in zip(ring,uv):
+                self.assertAlmostEqual(u,punkt[0])
+                self.assertAlmostEqual(v-uv[0][1],punkt[2]-ring[0][2])
+        self.assertEqual(formen,{8,10})
+        self.assertGreater(len(hoehen),12)
+
+        bruestung = [t.netz for t in bau.teile if t.art=='Laubenfeld']
+        self.assertTrue(bruestung)
+        for netz in bruestung:
+            # Vorderkante über dem Holm, Hinterkante trägt durchgehend.
+            laube = b['laube']
+            unten = laube['diele']+laube['holm']
+            vorne = -laube['tiefe']+laube['pfosten']/2
+            kanten = [ring for stoff,ring,_ in netz.flaechen if stoff=='hirn'
+                      and laube['diele']<max(p[2] for p in ring)<unten+.05]
+            self.assertTrue(kanten)
+            self.assertGreater(max(p[2] for ring in kanten for p in ring),unten)
+            for ring in kanten:
+                for _,y,z in ring:
+                    self.assertGreaterEqual(z,unten)
+                    if y>vorne:
+                        self.assertAlmostEqual(z,unten)
 
 
 if __name__ == '__main__':

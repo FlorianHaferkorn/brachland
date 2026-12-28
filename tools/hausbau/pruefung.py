@@ -8,6 +8,11 @@ from netz import minus, kreuz
 
 LUFT = .005  # m, D1720
 GRENZEN = (60000,12000,1500)
+SPIEL_NAH = 90_000  # Flo, D1721 Runde 3. Im Spiel zählt der Saum mit (hausblatt.test.ts).
+
+
+def grenze(b, stufe):
+    return SPIEL_NAH if stufe == 0 and b.get('spiel',{}).get('runde') == 2 else GRENZEN[stufe]
 
 
 def statistik(a):
@@ -15,8 +20,9 @@ def statistik(a):
     for teil in a.teile:
         zaehler[teil.art] += teil.netz.dreiecke
     zahl = sum(zaehler.values())
-    if zahl > GRENZEN[a.stufe]:
-        raise ValueError(f'Stufe {a.stufe}: {zahl} über {GRENZEN[a.stufe]} Dreiecken')
+    limit = grenze(a.b, a.stufe)
+    if zahl > limit:
+        raise ValueError(f'Stufe {a.stufe}: {zahl} über {limit} Dreiecken')
     benutzung = Counter(t.netz for t in a.teile)
     zuschnitte = [dict(art=art, fassung=fassung, dreiecke=n.dreiecke, anzahl=benutzung[n])
                   for (art, fassung, _), n in a.vorrat.items()]

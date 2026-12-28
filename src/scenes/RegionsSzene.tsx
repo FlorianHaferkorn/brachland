@@ -737,8 +737,12 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   const [lochOffen, setzeLochOffen] = useState(true);
   // D722: Blöcke am gebackenen Zielboden brauchen das ausgeschnittene Programm, alle übrigen das schnelle.
   const spurwerte = useContext(Spurkontext)?.uniformen;
-  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => mitRegenfilm(mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
-    !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte)), 'erde')), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
+  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => {
+    const m = baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
+      !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte);
+    feld.hausboden?.(m);
+    return mitRegenfilm(mitRegionslicht(m), 'erde');
+  }), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett, feld.hausboden]);
   useEffect(() => () => { material.dispose(); lochmaterial.dispose(); }, [material, lochmaterial]);
   // Dasselbe Programm wie der Boden, nur ohne Farbe: Beide Durchgänge treffen dadurch bitgleiche Tiefen.
   const tiefenmaterial = useMemo(() => {

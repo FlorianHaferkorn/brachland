@@ -6,7 +6,9 @@ import blatt from '../content/hausblaetter/foersterhaus.json';
 import { Hausblatt } from '../src/data/schema.js';
 import { hauslage } from '../src/world/hauslage.js';
 import { freierHaussaum, hausfarne, haussaum } from '../src/world/haussaum.js';
-import { ranken, saumplan } from '../src/world/haussaumplan.js';
+import { baueBodenMaterial } from '../src/world/bodenmaterial.js';
+import { hausboden } from '../src/world/hausboden.js';
+import { hausabstand, hauswiese, pfadabstand, ranken, saumplan } from '../src/world/haussaumplan.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../src/world/lod.js';
 
 const b = Hausblatt.parse(blatt), w = b.breite/2, { bankachse,bank } = blatt.vorplatz;
@@ -87,5 +89,71 @@ test('Kies in Weltmetern, Grasfüße auf dem Boden, Schalter und Dreieckkosten',
     const kosten = netze.reduce((n,m)=>n+m.geometry.index!.count/3*(m instanceof THREE.InstancedMesh ? m.count : 1),0);
     // Setzung für den separaten Saum ohne D229-Weltpuffer.
     assert(kosten<=2200);
+  }
+});
+
+const spiel=Hausblatt.parse({...blatt,spiel:{...blatt.spiel,runde:2}});
+const neu=hauslage(spiel,[4,3],.61,[0,20],2,l.teile);
+test('Der Vorplatz hat acht Meter Radius und der Trittpfad bleibt bis zum Weg frei',()=>{
+  const umfeld=spiel.spiel.umfeld!, frei=freierHaussaum([neu]);
+  const weg=(x:number,z:number)=>Math.max(0,7+w-neu.lokal(x,z)[1]);
+  const stellen=hauswiese(neu,weg);
+  assert.deepEqual(stellen,hauswiese(neu,weg));
+  assert.equal(stellen.filter(a=>a.kraut).length,umfeld.stauden);
+  assert.equal(stellen.filter(a=>!a.kraut).length,umfeld.horste);
+  assert.equal(umfeld.radiusM,8);
+  for (const {u,v,mass,kraut} of stellen) {
+    const d=hausabstand(spiel,u,v), rand=mass*(kraut ? .5 : .84);
+    assert(d>rand && d<=8);
+    assert(pfadabstand(spiel,u,v)>=umfeld.pfadM/2+rand);
+    assert(weg(...neu.welt(u,v))>=rand);
+    assert(l.teile.every(t=>u<=t.x0-rand || u>=t.x1+rand || v<=t.z0-rand || v>=t.z1+rand));
+  }
+  for(let d=0;d<7;d+=.1) assert(frei(...neu.welt(b.tuer.x-.12*d*(1-Math.exp(-d/2)),w+d)));
+  assert(!frei(...neu.welt(b.tuer.x,w+9)));
+  for(const an of [false,true]) {
+    const m=baueBodenMaterial();
+    if (an) hausboden([neu])(m);
+    const sh={...THREE.ShaderLib.standard,uniforms:THREE.UniformsUtils.clone(THREE.ShaderLib.standard.uniforms)};
+    m.onBeforeCompile(sh as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+    assert.equal(sh.fragmentShader.includes('uHausort0'),an);
+    if(an) {
+      const o=sh.uniforms.uHausort0.value, [x,z]=neu.welt(2,w+1);
+      assert(Math.abs((x-o.x)*o.z+(z-o.y)*o.w+b.laenge/2-2)<1e-8);
+      assert(Math.abs((z-o.y)*o.z-(x-o.x)*o.w-w-1)<1e-8);
+      assert.equal(sh.uniforms.uGrundriss0.value.z,8);
+      assert.equal(sh.uniforms.uPfad0.value.y*2,umfeld.pfadM);
+    }
+    m.dispose();
+  }
+});
+
+test('Wein am Giebel wächst aus dem Boden und bleibt an der untersten Laube',()=>{
+  const erreicht=new Set(), zweige=ranken(spiel).filter(a=>a.wein);
+  const grenze=spiel.geschoss-spiel.laube.balken;
+  for (const {von,bis} of zweige) {
+    assert(erreicht.has(von) || (von.y===0 && spiel.spiel.umfeld!.wein.includes(von.u)));
+    assert(von.u*bis.u>=0 && bis.y>0 && bis.y<grenze);
+    assert(bis.u<spiel.raster[0]-spiel.fenster.breite || bis.y<spiel.fenster.bruestung ||
+      bis.y>spiel.fenster.bruestung+spiel.fenster.hoehe);
+    erreicht.add(bis);
+  }
+  assert(zweige.some(a=>a.bis.u<-.5));
+  assert(zweige.some(a=>a.bis.y>grenze-spiel.vorplatz.efeu.blatt));
+});
+
+test('Beide Enden jeder Windkarte schließen auf geneigten Geländedreiecken an',t=>{
+  t.mock.method(THREE.ImageLoader.prototype,'load',()=>({}));
+  const s=haussaum(neu,feld,{value:0},new THREE.Vector2(0,1),()=>{},m=>m.clone(),true,true);
+  t.after(()=>s.entsorge());
+  const gras=s.gruppe.children[3] as THREE.InstancedMesh;
+  const fuss=gras.geometry.getAttribute('fusskante'), m=new THREE.Matrix4(), p=new THREE.Vector3();
+  assert.equal(gras.count,2*(b.spiel.saum.gras+spiel.spiel.umfeld!.horste+spiel.spiel.umfeld!.stauden));
+  for (let i=0;i<gras.count;i++) {
+    gras.getMatrixAt(i,m);
+    for(const seite of [-1,1]) {
+      p.set(seite/2,seite<0 ? fuss.getX(i) : fuss.getY(i),0).applyMatrix4(m);
+      assert(Math.abs(p.y-hoeheAufFlaeche(feld,p.x,p.z))<.00001);
+    }
   }
 });

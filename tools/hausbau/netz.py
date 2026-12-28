@@ -62,6 +62,8 @@ class Netz:
         self.fase = blatt['holz']['fase'] if stufe == 0 else 0
         self.fugen = blatt['holz']['fuge']
         self.flaechen = []
+        # Teilflächen eines längs unterteilten Bretts teilen Los und UV-Maße.
+        self.brettteile = {}
         self.lage = Lage()
         self.brettlage = Lage()
 

@@ -246,9 +246,10 @@ owns: *.ts, *.tsx
 | `scenes/Hausmodell.tsx` | D1721 · Mit `?musterhaus=1` oder `?musterhaus=2` vollständigen GLB-Satz laden, Boden anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
 | `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
+| `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
 | `world/haussaumplan.ts` | D1721 · Hafttriebe, Gras- und Farnplätze aus der Haussaat, Durchgang frei halten. |
-| `world/haussaum.ts` | D1721 · Kies, Efeublätter, Haftwurzeln, Windkarten und Farninstanzen. |
-| `world/hausoberflaeche.ts` | D1721 · Zweite Runde mit Cycles-Putz, lokaler Höhenkarte, D365 und gebackener Verdeckung. |
+| `world/haussaum.ts` | D1721 · Kies, Efeu, wilder Wein, Haftwurzeln, Windkarten und Farninstanzen. |
+| `world/hausoberflaeche.ts` | D1721 · Dritte Spielrunde mit geschichtetem Putz, Brettfasern, Hirnholz, D365 und begrenzter Verdeckung. |
 | `world/hausstoffe.ts` | D1721 · Gemeinsame D298-Werkstoffe, Verwitterung aus Eckfarben, Fensterbankspuren und Nachtlicht. |
 | `world/hofbau.ts` | D363: Höfe aus dem Hof-Baukasten im Spiel — Lage aus dem OSM-Grundriss (orientierte Hülle, Ursprung Wohngiebel, gemeinsame Hofterrasse für Modell und Höhenfeld (D488)), Laden per GLTFLoader/Meshopt, `ersetzteGebaeude` für den Ausfall des erzeugten Hauses in `hausKachel`. Schalter `HOFBAU_AN` (`?hofbau=1`). |
 | `world/streukarten.ts` | D361: Bodenstreu als gebackene Karten — je Meter-Zelle Seed-Wurf, Art und Dichte nach Biom (Wald Laub/Nadel/Zweige, Siedlung/Fels Kies, Wiese spärlich, Wasser frei), nach Geländeneigung gekippt. D366: unter jeder Krone (Radius `KRONE_RADIUS` × Skalierung, `streuBaeume`) eine geschlossene Decke im 0,45-m-Raster mit 1,5 m Übergang am Rand; Inseln nur ausserhalb, auf Wiese/Acker dort nichts. `RegionsSzene` (`StreuSchicht`) legt 45 m um die Figur, neu ab 15 m Weg (`streu=0` schaltet ab). |

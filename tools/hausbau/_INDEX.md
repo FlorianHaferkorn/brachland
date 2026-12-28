@@ -40,12 +40,12 @@ python3 -B tests/hausspiel.test.py
 node --import tsx tests/hausblatt.test.ts
 node --import tsx tests/haussaum.test.ts
 node --import tsx tests/hausweg.test.ts
-blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r2 --spiel public/hausbau
+blender --background --factory-startup --python tools/hausbau/haus.py -- .cache/hausbau/einbau-r3 --spiel public/hausbau
 ```
 
-Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r2-` im Namen.
+Der letzte Aufruf prüft die Auflager und schreibt die drei GLB mit `-r3-` im Namen.
 Er braucht das lokale Node mit den Projektpaketen im Suchpfad von Blender.
-Der gesicherte erste Satz bleibt erhalten. Die Größen und Netzstatistiken stehen in
+Die beiden gesicherten Sätze bleiben erhalten. Die Größen und Netzstatistiken stehen in
 `info.json` unter `spiel` und in `log.txt` im ersten Ordner. Ohne `--spiel` bleibt es beim Bildlauf.
 Für einen weiteren Bau desselben Typs ein Blatt in `content/hausblaetter/` eintragen und dessen Pfad zwischen
 Laufordner und `--spiel` übergeben. Der Dateistamm kommt aus `spiel.name`. Das Spiel lädt je Region
@@ -55,7 +55,61 @@ Die Lage folgt der langen Grundrissachse, mit der Eingangswand zum Ort. Die Sch�
 dem Planum, die Böschung schließt außerhalb der Auflager stetig an. Tür und festes Zubehör bleiben
 in jeder Ansicht an der Lage des Nahnetzes. Die geschlossene Stube öffnet sich am Tritt mit F.
 Die Kollisionshüllen umschließen die festen Teile, auch die Zwischenräume im Holzstoß und unter der Bank.
-## Zweite Spielrunde zu D1720/D1721 am 28.12.2026
+
+## Dritte Spielrunde zu D1720/D1721 am 28.12.2026
+
+Der Adressschalter bleibt bei 2. Die Spielprobe vergleicht die gelieferten drei Dateien byteweise
+mit dem Neubau und lädt sie über Meshopt. Der Bau ohne Bilder funktioniert aus dem Projektordner so.
+
+```sh
+python3 -B - <<'PYTHON'
+import json, sys
+from pathlib import Path
+sys.path.insert(0,'tools/hausbau')
+import haus, spiel
+blatt = json.loads(haus.BLATT.read_text(encoding='utf8'))
+blatt['spiel']['runde'] = 2
+bau, info = haus.plan(blatt)
+spiel.schreibe(bau, Path('public/hausbau'))
+PYTHON
+```
+
+| Probe mit Saat 1720 | Byte | Dreiecke | GLB-Aufrufe je Farbpass |
+|---|---:|---:|---:|
+| nah | 834.300 | 59.154 | 5 |
+| mittel | 114.264 | 5.966 | 3 |
+| fern | 13.352 | 326 | 2 |
+
+Die elf Werkstoffkarten einschließlich D272 und D298 belegen 7.562.678 Byte als Dateien.
+Das Limit von 8 MB bezieht sich wie in Runde 2 auf die Dateien. Entpackt mit Mipstufen
+ergeben sich rechnerisch 137.708.312 Byte RGBA8 zuzüglich 524.288 Byte für die Wandmaske.
+[Hausprobe](../../tests/hausblatt.test.ts) und [Wegprobe](../../tests/hausweg.test.ts)
+zählen 83.830 Dreiecke mit Saum und Farnen sowie 3.600 zusätzliche Bodendreiecke und
+1.939 zusätzliche Wegdreiecke gegenüber dem groben Raster der geprüften Kacheln.
+Zusammen 89.369 bei Flos Grenze von 90.000 nah. Die vier Saumgruppen und die eine Farnvariante
+bleiben erhalten. Das ist eine Geometrieprüfung ohne GPU. Bild und Bildzeiten prüft die Leitung.
+
+- Die Grasnarbe nutzt die vorhandenen Gelände-Scans für Helligkeit und Relief. Der Verlauf
+  des 1,05 m breiten Pfads gilt auch für die Wuchssperre. Am Sockel liegt der D298-Kies
+  aus `gravel_floor_02` mit 2 m je Wiederholung. D272-Gräser und Kräuter stehen auf zwei
+  gekreuzten Windkarten, beide Enden jeder Fußkante sitzen auf dem Gelände. Wilder Wein
+  wächst aus zwei Wurzelstöcken bis unter die Laube. Hafttriebe und Weinlaub bleiben
+  wegen der Wandbindung starr. Maße und Stückzahlen aus dem [Blatt](../../content/hausblaetter/_INDEX.md).
+- Setzungen nach Flos Zielbildern sind 0,9 und 2,8 mm zusätzlicher Kalkabtrag im Relief,
+  1,6 mm Haarrisse und 0,68 m Wasserlauf unter den Balkenköpfen. Die tieferen Brüche bleiben
+  Geometrie. Fugen und Kanten tragen Moos. Als Näherung für mehrfache Lichtreflexionen
+  bleiben mindestens 45 % des diffusen Umgebungslichts nach lokaler und regionaler Verdeckung.
+  Die direkte Sonne folgt der Schattenkarte.
+- Bretter erhalten Unterkanten mit Ausbrüchen bis 32 mm, die Auflage am Holm bleibt erhalten.
+  Je nach Profil haben die Scheite 81 bis 100 % von 0,123 m Höhe und 81 bis 113 % von 0,44 m Länge.
+  Setzung für Jahresringe sind 4 mm. Abgeflachte Rundlinge verhindern Wegrollen.
+  Die Stapelprobe verwendet ruhende Lasten bei gleicher Holzdichte.
+- Nagelfluh reicht zwei Steinlagen (0,48 m) tief ins Gelände. Die Tonne steht 4 cm über
+  dem Planum. Der Auslauf steigt mit ihr. Der symmetrische Filter über 2 m glättet die
+  Böschung auf dem 0,5-m-Raster, das auch die Wegplatten verwenden. Die Auflager bleiben fest.
+  Mit abgeschaltetem Feldwegrelief (`&erdwege=0`) bleibt das 2-m-Raster.
+
+### Adressen und Vergleichsschalter
 
 Nach dem Bau im Œntal `?musterhaus=2&absetzen=406.65,-808.67,54.77&zeit=0.45&messung=1` öffnen.
 `musterhaus=1` lädt die gesicherte Runde, ohne Schalter bleibt der Bestand. WASD bewegt die Figur,
@@ -82,6 +136,8 @@ Teile lassen sich erst am M1 bestimmen. Die Schalter wirken nur auf das neue Hau
 | `&hausao=0` | Ohne gebackene Verdeckung der Bauteile |
 | `&hausglas=0` | Ohne durchsichtige Scheiben |
 | `&hauskarte=farbe`, `normale`, `hoehe`, `maske` oder `ao` | Einzeln den Grundton, die Tangentennormale, Höhe, Laufspuren/Flecken/Sockel in RGB oder freien Himmel kontrollieren. Bei Höhe ist Mittelgrau 0 mm, Weiß ab 4 mm. |
+
+## Gesicherte zweite Spielrunde
 
 Der Putz folgt den beiden Cycles-Scans in `stoffe.py` mit 1,65 und 1,45 m je Kachel.
 Farbe ist sRGB, OpenGL-Normale und D365-Höhen sind linear. Eine RGBA8-Karte je Haus

@@ -296,7 +296,7 @@ export const Hausblatt = z.object({
   raster: z.array(hausMeter).nonempty(),
   tuer: z.object({ x: hausMeter, breite: hausMeter, tritt: hausMeter, schwelle: hausMeter }),
   fenster: z.object({ breite: hausMeter, hoehe: hausMeter, oben: hausMeter, bruestung: hausMeter }),
-  laube: z.object({ tiefe: hausMeter, balken: hausMeter }),
+  laube: z.object({ tiefe: hausMeter, balken: hausMeter, feld: hausMeter }),
   vorplatz: z.object({ efeu: z.object({ wurzeln: z.array(hausMeter).nonempty(), trieb: hausMeter, blatt: hausMeter }) }),
   spiel: z.object({
     runde: z.literal(2).optional(),
@@ -306,9 +306,13 @@ export const Hausblatt = z.object({
     fundamentM: hausMeter, auslaufM: hausMeter,
     stufenM: z.tuple([hausMeter, hausMeter, hausMeter, hausMeter])
       .refine(a => a.every((t,i) => !i || t > a[i-1]), 'Übergänge müssen aufsteigen'),
+    umfeld: z.object({
+      radiusM: hausMeter, pfadM: hausMeter, horste: z.number().int().positive(),
+      stauden: z.number().int().nonnegative(), wein: z.array(hausMeter),
+    }).strict().optional(),
     saum: z.object({ gras: z.number().int().nonnegative(), farn: z.number().int().nonnegative(),
       breiteM: hausMeter, abstandM: hausMeter }).strict(),
-  }).strict().refine(s => s.runde !== 2 || s.hang, 'Böschung der zweiten Runde fehlt'),
+  }).strict().refine(s => s.runde !== 2 || (s.hang && s.umfeld), 'Böschung oder Hausumfeld fehlt'),
 }).refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
 export type Hausblatt = z.infer<typeof Hausblatt>;
 

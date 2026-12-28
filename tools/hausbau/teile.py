@@ -256,6 +256,42 @@ def _falzbohlen(n, breite, tiefe, dicke, zahl, anfang, ende):
     n.flaeche('holz',links[::-1],[(z,x) for x,_,z in links[::-1]])
 
 
+def _bruestungsbrett(n, stoff, x, y, z, breite, dicke, hoehe):
+    """Die Vorderkante ist entlang der Faser gesplittert, hinten bleibt
+    eine durchgehende Auflage auf dem unteren Holm. Maße in m.
+    """
+    # Setzung: Ausbrüche bis vier Fasen tief, an Flicken nur leichter Abrieb.
+    abrieb = n.fase*(.3 if stoff == 'frisch' else 1)
+    stelle = n.rng.uniform(.13,.87)*breite
+    kerbe = n.rng.uniform(.35,1.3)*abrieb
+    if stoff == 'frisch' or n.rng.random() < .48:
+        schnitte = [(0,n.rng.uniform(.3,2.1)),(stelle,.25),(breite,n.rng.uniform(.3,1.8))]
+    else:
+        schnitte = [(0,.75),(stelle-kerbe,.3),(stelle,n.rng.uniform(1.7,4)),
+                    (stelle+kerbe,.25),(breite,.6)]
+    nummer = len(n.flaechen)
+    def schnitt(u, ausbruch):
+        return [(x+u,y+v,z+w) for v,w in (
+            (-dicke/2,ausbruch*abrieb),(-.19*dicke,0),(dicke/2,0),
+            (dicke/2,hoehe),(-dicke/2,hoehe))]
+    def laengs(ring, seite=False):
+        n.brettteile[len(n.flaechen)] = (nummer,dicke if seite else breite,hoehe)
+        n.flaeche(stoff,ring,[(v-y+dicke/2 if seite else u-x,w-z) for u,v,w in ring])
+
+    links = schnitt(*schnitte[0])
+    laengs(links[::-1],True)
+    for punkt in schnitte[1:]:
+        rechts = schnitt(*punkt)
+        for i in range(len(links)):
+            ring = [links[i-1],links[i],rechts[i],rechts[i-1]]
+            if i in (0,3):
+                laengs(ring)
+            else:
+                n.flaeche('hirn',ring,[(u-x-breite/2,v-y) for u,v,_ in ring])
+        links = rechts
+    laengs(links,True)
+
+
 def laubenfeld(n, breite, ende=False, anfang=False):
     l = n.b['laube']
     t, d, a, p, h = (l[k] for k in ('tiefe','diele','holm','pfosten','bruestung'))
@@ -283,8 +319,12 @@ def laubenfeld(n, breite, ende=False, anfang=False):
         if n.bruch and i == count//2 and count > 1:
             continue
         neu = n.flick and count*.2 <= i <= count*.8
-        n.box('frisch' if neu else 'brett',(p+w*(i+.5),y+n.rng.uniform(-1,1)*n.fugen,d+h/2),
-              (w-n.fugen, d, h-2*a),achse=2)
+        stoff = 'frisch' if neu else 'brett'
+        mitte = y+n.rng.uniform(-1,1)*n.fugen
+        if not n.stufe and n.b.get('spiel',{}).get('runde') == 2:
+            _bruestungsbrett(n,stoff,p+w*i+n.fugen/2,mitte,d+a,w-n.fugen,d,h-2*a)
+        else:
+            n.box(stoff,(p+w*(i+.5),mitte,d+h/2),(w-n.fugen,d,h-2*a),achse=2)
 
 
 def balkenkopf(n):
@@ -473,6 +513,11 @@ def wellblechflicken(n, b, l):
             n.flaeche(stoff,[p[a],p[(a+1)%4],q[(a+1)%4],q[a]])
 
 
+def fassplatte(b):
+    """Die oberen 4 cm des Steins liegen frei (halbe Steintiefe als Setzung)."""
+    return b['stein']['tiefe']/2 if b.get('spiel',{}).get('runde') == 2 else 0
+
+
 def rinne(n, laenge, ausladung, hoehe, zum_fass):
     """Öffnung nach oben. Beide Äste entwässern zur Fallrohrmündung."""
     g = n.b['rinne']
@@ -498,15 +543,20 @@ def rinne(n, laenge, ausladung, hoehe, zum_fass):
         zahl = math.ceil(laenge/g['abstand'])
         for j in range(zahl):
             u = (j+.5)*laenge/zahl
+            # Das Rinneisen greift an der Schalung ein. Am tiefsten Punkt
+            # liegt die Zinkrinne auf dem Eisen statt 4 mm darüber.
+            def eisen(x,i):
+                sitzt = i == 3 and n.b.get('spiel',{}).get('runde') == 2
+                return bogen(x,i,r if sitzt else r+a/8)
             for i in range(6):
-                n.flaeche('eisen',[bogen(u-a/2,i,r+a/8),bogen(u+a/2,i,r+a/8),
-                                   bogen(u+a/2,i+1,r+a/8),bogen(u-a/2,i+1,r+a/8)])
+                n.flaeche('eisen',[eisen(u-a/2,i),eisen(u+a/2,i),
+                                   eisen(u+a/2,i+1),eisen(u-a/2,i+1)])
             n.box('eisen',(u,r,z(u)/2),(a,a,abs(z(u))+a*2))
     # Das Fallrohr läuft außen am letzten Querbalken des Giebels vorbei.
     if g['wandabstand'] <= n.b['laube']['balken']/2+t:
         raise ValueError('Fallrohr schneidet den Balkenkopf an der Hausecke')
     ziel = ausladung-g['wandabstand']
-    austritt = n.b['vorplatz']['fass'][1]+2*t if zum_fass else g['knie']*.64
+    austritt = n.b['vorplatz']['fass'][1]+fassplatte(n.b)+2*t if zum_fass else g['knie']*.64
     mund = ausladung-n.b['vorplatz']['fassstand'] if zum_fass else ziel-t*3
     punkte = [(x,0,z(x)-r*1.7),(x,0,z(x)-g['knie']), (x,ziel,z(x)-2*g['knie']),
               (x,ziel,-hoehe+austritt+g['knie']), (x,mund,-hoehe+austritt)]
@@ -642,6 +692,42 @@ def vorplatz(n):
     n.lage = Lage()
 
 
+def _brennholz(n, variante, k, h):
+    """Spielprofil in m. Die zwei ebenen Auflagen verhindern Wegrollen.
+
+    Setzung nach den Zielbildern: ein Drittel Rundlinge, sonst radial
+    gespaltene Keile mit gekappter Spitze. Rinde sitzt auf dem Kreisbogen,
+    die Jahresringe laufen konzentrisch zum Mark des ursprünglichen Stamms.
+    """
+    if variante%3 == 0:
+        # Zehneck, an Stand- und Lastseite bis zur Sehne abgeflacht.
+        halber_winkel = math.pi/10
+        radius = min(k,h/2/math.cos(halber_winkel))
+        lager = math.sqrt(radius**2-(h/2)**2)
+        profil = [(-lager,0),(lager,0)]
+        for i in (-2,0,2):
+            profil.append((radius*math.cos(i*halber_winkel),h/2+radius*math.sin(i*halber_winkel)))
+        profil.extend([(lager,h),(-lager,h)])
+        profil.extend([(-x,z) for x,z in profil[2:5][::-1]])
+        return profil, {0,2,3,4,5,7,8,9}, h/2
+
+    # Der Schnitt durch die Stammachse ergibt die seitlichen Spaltflächen.
+    # An der Waldkante bleiben je zwei Facetten vor und nach dem Auflager.
+    mark = -n.rng.uniform(.49,.85)*h
+    oben = n.rng.uniform(.37,.54)*k
+    radius = math.hypot(oben,h-mark)
+    rand = math.sqrt(radius**2-k**2)
+    unten = -mark*k/rand
+    winkel = (math.asin(k/radius)+math.asin(oben/radius))/2
+    x,z = radius*math.sin(winkel),mark+radius*math.cos(winkel)
+    profil = [(-unten,0),(unten,0),(k,rand+mark),(x,z),(oben,h),
+              (-oben,h),(-x,z),(-k,rand+mark)]
+    if variante%2:
+        profil = [(-u,h-v) for u,v in profil]
+        mark = h-mark
+    return profil, {3,4,6,7}, mark
+
+
 def scheit(n, variante):
     """Seitlicher Rindenbogen, gegenüber ein glatter Spalt oder ein zweiter Bogen."""
     r,l = n.b['vorplatz']['scheit']
@@ -651,25 +737,31 @@ def scheit(n, variante):
     # Das Drehen des Scheits um die Hochachse vertauscht beide Waldkanten.
     def rand():
         return k*n.rng.uniform(.44,.72)
-    rund = variante%3 == 0
-    profil = [(-rand(),0),(rand(),0),(k,h*n.rng.uniform(.32,.67)),
-              (rand(),h),(-rand(),h)]
-    if rund:
-        profil.append((-k,h*n.rng.uniform(.31,.7)))
-    spiegel = -1 if variante%2 else 1
-    profil = [(spiegel*x,z) for x,z in profil]
-    laenge = l*n.rng.uniform(.87,1.13)
+    if n.b.get('spiel',{}).get('runde') == 2:
+        h *= n.rng.uniform(.81,1)
+        profil, rinde, kern = _brennholz(n,variante,k,h)
+        spiegel, mark = 1, 0
+        laenge = l*n.rng.uniform(.81,1.13)
+    else:
+        rund = variante%3 == 0
+        profil = [(-rand(),0),(rand(),0),(k,h*n.rng.uniform(.32,.67)),
+                  (rand(),h),(-rand(),h)]
+        if rund:
+            profil.append((-k,h*n.rng.uniform(.31,.7)))
+        spiegel = -1 if variante%2 else 1
+        profil = [(spiegel*x,z) for x,z in profil]
+        laenge = l*n.rng.uniform(.87,1.13)
+        mark, kern = n.rng.uniform(-r,r), r
+        rinde = {0,2,3,5} if rund else {2,3}
     vorne,hinten = [[(u,y,v) for u,v in profil] for y in (-laenge,0)]
-    mark = n.rng.uniform(-r,r)
-    uv = [(u+mark,v-r) for u,v in profil]
+    uv = [(u+mark,v-kern) for u,v in profil]
     n.flaeche('spaltholz',vorne[::spiegel],uv[::spiegel])
     n.flaeche('spaltholz',hinten[::-spiegel],uv[::-spiegel])
     for i in range(len(profil)):
-        rinde = i in (2,3) or rund and i in (0,5)
         breite = math.dist(profil[i],profil[i-1])
         ring = [vorne[i],vorne[i-1],hinten[i-1],hinten[i]]
         uv = [(mark,0),(mark+breite,0),(mark+breite,laenge),(mark,laenge)]
-        n.flaeche('rinde' if rinde else 'frisch',ring[::spiegel],uv[::spiegel])
+        n.flaeche('rinde' if i in rinde else 'frisch',ring[::spiegel],uv[::spiegel])
 
 
 def efeu(n, wurzel):
@@ -745,15 +837,18 @@ def regentonne(n):
     v = n.b['vorplatz']
     r,h = v['fass']
     t = n.b['laden']['eisen']
+    fuss = fassplatte(n.b)
+    if fuss:
+        n.stab('nagelfluh',(0,0,0),(0,0,fuss),r+fuss,14)
     for i in range(14):
         w = i*math.tau/14
         c,s = math.cos(w), math.sin(w)
-        n.lage = Lage((c*r,s*r,0),((-s,c,0),(-c,-s,0),(0,0,1)))
+        n.lage = Lage((c*r,s*r,fuss),((-s,c,0),(-c,-s,0),(0,0,1)))
         n.box('daube',(0,0,h/2),(2*r*math.tan(math.pi/14),t*3,h))
         for z in (.14,.53,.9):
             n.box('eisen',(0,-t*1.5,z*h),(2*(r+2*t)*math.tan(math.pi/14),t,t*4))
     n.lage = Lage()
-    n.stab('dunkel',(0,0,0),(0,0,h*.8),r-t,14)
+    n.stab('dunkel',(0,0,fuss),(0,0,fuss+h*.8),r-t,14)
 
 
 def aussparen(x0,x1,y0,y1,loch):

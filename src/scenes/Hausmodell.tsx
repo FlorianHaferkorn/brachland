@@ -5,6 +5,7 @@ import { useLayoutEffect, useMemo } from 'react';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { musterhausRunde } from '../spiel/region.js';
+import { hausboden } from '../world/hausboden.js';
 import { hausanschluss } from '../world/hausanschluss.js';
 import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
 import { Hausblatt } from '../data/schema.js';
@@ -74,7 +75,7 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
   const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gruppen: THREE.Group[] = [];
   for (const art of ['nah','mittel','fern']) {
-    const url = '/hausbau/' + b.spiel.name + (b.spiel.runde === 2 ? '-r2-' : '-') + art + '.glb';
+    const url = '/hausbau/' + b.spiel.name + (b.spiel.runde === 2 ? '-r3-' : '-') + art + '.glb';
     const antwort = await fetch(url);
     if (!antwort.ok) throw Error(url + ' fehlt');
     const daten = await antwort.arrayBuffer();
@@ -86,6 +87,7 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
   }
   // Der gesicherte erste Satz enthält noch keine Böschungswerte.
   if (!b.spiel.runde && !gruppen[0].userData.blatt?.spiel?.hang) delete quelle.spiel.hang;
+  if (!b.spiel.runde && !gruppen[0].userData.blatt?.spiel?.umfeld) delete quelle.spiel.umfeld;
   const { teile, tritt } = pruefeHausdaten(quelle, gruppen.map(g=>g.userData));
   const stoff = await ladeHausstoffe('/material/',b.spiel.runde===2 ? probe : undefined);
   const stufen = gruppen.map(g=>stufe(g,stoff(g)));
@@ -159,7 +161,7 @@ function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortsla
   const lagen = haeuser.map(h=>h.lage);
   const boden = hausanschluss(welt,feld,lagen);
   return { haeuser, koerper, tueren, Schicht, pflanzen,
-    feld: lagen[0].b.spiel.runde===2 ? { ...boden, haussaum:freierHaussaum(lagen) } : boden };
+    feld: lagen[0].b.spiel.runde===2 ? { ...boden, haussaum:freierHaussaum(lagen), hausboden:hausboden(lagen) } : boden };
 }
 export type Hausbestand = ReturnType<typeof aufstellen>;
 

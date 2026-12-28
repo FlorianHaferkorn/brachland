@@ -722,7 +722,10 @@ function schliesseWegsaum(feld: HoehenFeld, schritt: number, positionen: number[
   const ecken: number[][] = [];
   const pos = positionen.splice(-18), uv = uvs.splice(-12);
   for (let i = 0; i < 6; i++) ecken.push([pos[3*i], pos[3*i+2], pos[3*i+1], uv[2*i], uv[2*i+1]]);
-  const raster = { ursprung: [-feld.breiteMeter/2, -feld.tiefeMeter/2] as [number,number], schritt };
+  // Am Haus trifft die geglättete Böschung direkt auf die Platten.
+  const fein = st?.vorplatz && feld.feldwegrelief && schritt===LOD_STUFEN[0].schritt;
+  const raster = { ursprung: [-feld.breiteMeter/2, -feld.tiefeMeter/2] as [number,number],
+    schritt: fein ? schritt/FELDWEG_TEILE : schritt };
   // Am äußeren Anschluss bleibt die Kante des Bestands ungeteilt.
   // Sonst erzeugen zusätzliche Float32-Punkte einen Spalt im Trittlot.
   const aussen = st?.vorplatz && !st.vorplatz.every(Boolean)
@@ -1127,6 +1130,14 @@ function liegendesBand(
     const bruch = aufgabe && asphalt && !geschmiegt && !bodensaum && !konkav && lod < 2
       ? schneideAsphaltbruch(st, feld, s, positionen, uvs, aufgabe.lies, aufgabe.bruchpegel) : undefined;
     const ecken = bodensaum ? schliesseWegsaum(feld, s, positionen, uvs, st.vorplatz ? st : undefined) : geschmiegt || (bruch?.length ?? 6);
+    if (st.vorplatz && !lod && feldweghub && feld.feldwegrelief) {
+      // Dieselbe Höhenkorrektur wie der Boden beim Ausblenden des Feinreliefs.
+      const hub = { ...feld, hoehe:feld.feldwegrelief.versatz };
+      for (let j=anfang; j<positionen.length; j+=3) {
+        const x=positionen[j], z=positionen[j+2];
+        feldweghub[j/3] = Math.round(1000*hoeheAufFlaeche(hub,x,z,s/FELDWEG_TEILE));
+      }
+    }
     if (farben && belaege) belagSchreiben(deckfarbe, ecken, farben, belaege);
 
     // Schürze nur gegen die Naht zur nächstgröberen Kachel. Innerhalb der eigenen
