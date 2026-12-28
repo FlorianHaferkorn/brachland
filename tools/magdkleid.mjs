@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
 import { ladeSkelett, mische, normalen, raster, TAILLE, traeger, verdichte } from './kleidbau.mjs';
 import { MPFB } from './menschkopf.mjs';
+import { filz, knitter, tweed } from './stoffarten.mjs';
 import { baender, band, gewichteVon, hemdbrust, hemdkragen, netz, richteAus, stiefel, verbinde } from './magdteile.mjs';
 
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -26,8 +27,16 @@ export const mischeFarbe = (a, b, t) => a.map((v, k) => v * (1 - t) + b[k] * t),
 
 // ---- Stoffe. Kachel in Metern: Maschen 5 mm, Fäden 1,3 mm, wie echt.
 export const LAGEN = [['Strick', .12], ['Rippe', .12], ['Leinen', .16], ['Hemd', .1], ['Gummi', .3], ['Hose', .14]];
-export function stoffbild(art, b, { wolken, gewebe }) {
+export function stoffbild(art, b, { wolken, gewebe, flachs = false }) {
   const h = new Float32Array(b * b), ton = new Float32Array(b * b).fill(1), farbe = Buffer.alloc(b * b * 3), normale = Buffer.alloc(b * b * 3), rau = Buffer.alloc(b * b * 3);
+  if (art === 'Filz' || art === 'Knitter' || art === 'Tweed') { // D1406
+    const e = art === 'Filz' ? filz(b, wolken) : art === 'Tweed' ? tweed(b, wolken) : knitter(b, flachs); let m = 0; for (const t of e.ton) m += t / e.ton.length;
+    for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) {
+      const i = y * b + x, o = 3 * i, g = (a, c) => e.h[((y + c + b) % b) * b + (x + a + b) % b], n = eins([(g(-1, 0) - g(1, 0)) * e.steil, (g(0, 1) - g(0, -1)) * e.steil, 1]);
+      for (let q = 0; q < 3; q++) { farbe[o + q] = klemme(Math.round(e.grund * e.ton[i] / m), 0, 255); normale[o + q] = Math.round((n[q] + 1) * 127.5); } rau.set([Math.round(255 * (1 - e.flaum)) /* Flaum, siehe `lagenstoff.ts` */, Math.round(255 * e.rau), 0], o);
+    }
+    return { farbe, normale, rau };
+  }
   const strick = art === 'Strick' || art === 'Rippe', tuch = art === 'Leinen' ? gewebe(b, 124) : art === 'Hemd' ? gewebe(b, 100) : null, SP = 24, RE = 32;
   for (let y = 0; y < b; y++) for (let x = 0; x < b; x++) {
     const i = y * b + x, u = x / b, v = y / b, w = wolken(u, v, 7), fein = wolken(u, v, 13, 14);
@@ -170,11 +179,39 @@ export function haende(k, s, ab = .43) {
 }
 /** Knochenlinien einer Hand für das Bemalen. */
 function knochen(orte, s) { const o = n => orte.get(n + (s < 0 ? '_l' : '_r')), L = []; for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) { const K = [o(f + '_01'), o(f + '_02'), o(f + '_03'), orte.get(`${f}_04_leaf_${s < 0 ? 'l' : 'r'}`)]; for (let i = 0; i < 3; i++) L.push({ f, i, a: K[i], b: K[i + 1] }); } return { L, hand: o('hand') }; }
+function handebene(K) {
+  const gelenk = (f, i = 0) => K.L.find(q => q.f === f && q.i === i).a;
+  const laengs = eins(sub(gelenk('middle'), K.hand));
+  const oben = eins(kreuz(laengs, sub(gelenk('index'), gelenk('pinky'))));
+  const seite = dot(oben, sub(gelenk('thumb', 1), gelenk('index'))) > 0 ? -1 : 1;
+  const quer = kreuz(oben, laengs);
+  // D1575: Oberflächliche Venen zwischen den Strecksehnen. Sie laufen
+  // aus den Zwischenräumen der Grundknöchel zum Handgelenk zusammen.
+  // Setzungen in der Bindepose, 1,6 bis 2,1 mm halbe Reliefbreite.
+  const finger = ['index', 'middle', 'ring', 'pinky'].map(f => sub(gelenk(f), K.hand));
+  const adern = finger.slice(1).map((p, i) => {
+    const mitte = plus(p, finger[i]).map(v => v / 2);
+    return { ende: dot(mitte, laengs), ziel: dot(mitte, quer), wurzel: i === 2 ? -.017 : .011 };
+  });
+  return { laengs, quer, oben: oben.map(v => v * seite), adern };
+}
+function handader(p, ursprung, achsen) {
+  const d = sub(p, ursprung), x = dot(d, achsen.laengs), y = dot(d, achsen.quer);
+  const bogen = .004 * (krume(p, .017, 36) - .5);
+  let ader = 0;
+  for (const { ende, ziel, wurzel } of achsen.adern) {
+    const t = stufe(.022, ende, x);
+    const abstand = y - (wurzel + (ziel - wurzel) * t + bogen);
+    const form = Math.exp(-((abstand / (.0021 - .0005 * t)) ** 2));
+    ader = Math.max(ader, form * stufe(.002, .023, x) * stufe(ende, ende - .025, x));
+  }
+  return ader;
+}
 /**
  * Malt die Hände: gerötete Knöchel und Finger, Querfalten über den Gelenken, Risse, Adern, kurze Nägel mit Rand. Arbeit in kaltem Wasser, keine Krankheit.
- * `arbeit` senkt Rötung und Risse (Brachgängerin .4). `felder` ist der Atlas (`farbe normale rau`, Breite `AB`), `grund` der Hautton des Gesichts in sRGB; je Insel steht in `platz` [x, y, Massstab in Bildpunkten je UV].
+ * `arbeit` senkt Rötung und Risse (Brachgängerin .4). `alter` 0 bis 1 (D1407, Förster): dünne Haut über Sehnen und Adern, Querfältchen, Flecken; 0 lässt das Bild, wie es war. `felder` ist der Atlas (`farbe normale rau`, Breite `AB`), `grund` der Hautton des Gesichts in sRGB; je Insel steht in `platz` [x, y, Massstab in Bildpunkten je UV].
  */
-export async function maleHaende({ g, inseln }, orte, felder, AB, grund, platz, arbeit = 1) {
+export async function maleHaende({ g, inseln }, orte, felder, AB, grund, platz, arbeit = 1, alter = 0, foerster = false) {
   const roh = await sharp(join(MPFB, 'textures/mpfb_fingernails.jpg')).extractChannel(0).raw().toBuffer({ resolveWithObject: true }), NB = roh.info.width, naegel = [];
   { const frei = Uint8Array.from(roh.data, v => v > 128 ? 1 : 0); for (let i = 0; i < frei.length; i++) if (frei[i]) { const F = [i], a = [0, 0, 0, 0, 0]; frei[i] = 0; for (let q = 0; q < F.length; q++) for (const d of [1, -1, NB, -NB]) if (frei[F[q] + d]) { frei[F[q] + d] = 0; F.push(F[q] + d); } if (F.length < 30) continue; for (const e of F) { a[0] += e % NB / F.length; a[1] += Math.floor(e / NB) / F.length; } for (const e of F) { const x = e % NB - a[0], y = Math.floor(e / NB) - a[1]; a[2] += x * x / F.length; a[3] += x * y / F.length; a[4] += y * y / F.length; }
     // Die Maske ist etwas knapp: 1,22-fach. Aus den zweiten Momenten folgt die Ellipse, `d` = 1 am Rand.
@@ -183,30 +220,64 @@ export async function maleHaende({ g, inseln }, orte, felder, AB, grund, platz, 
   const N = normalen(g.F, g.P), zufall = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
   for (const [nr, insel] of inseln.entries()) {
     const { seite, arm, feld } = insel, [X, Y, M] = platz[nr], b = Math.ceil((feld[2] - feld[0]) * M) + 12, h = Math.ceil((feld[3] - feld[1]) * M) + 12, hoehe = new Float32Array(b * h), farbe = new Float32Array(b * h * 3), rauh = new Float32Array(b * h), voll = new Uint8Array(b * h), K = knochen(orte, seite), ort = ([u, v]) => [(u - feld[0]) * M + 6, (feld[3] - v) * M + 6];
+    // D1573: Handebene aus dem Skelett, unabhängig von der Drehung
+    // der Hand. Der Daumen liegt auf der Hohlhandseite (wie RUHEHAND).
+    const achsen = foerster && !arm ? handebene(K) : null;
     const flaechen = g.F.map((_, i) => i).filter(i => Math.sign(g.P[g.F[i][0]][0]) === seite && (g.karte[i][0][1] > .5 ? 1 : 0) === arm);
     // Risse quer zur Faser: an Fingerkuppen, Gelenken und am Daumenballen.
     const risse = []; if (!arm) for (let i = 0; i < 46 * arbeit; i++) { const l = K.L[Math.floor(zufall(i + 90 * nr) * 15)], t = zufall(i + 200 + nr) < .5 ? zufall(i + 300) * .25 : .55 + .4 * zufall(i + 400), d = eins(sub(l.b, l.a)), q = eins(kreuz(d, [zufall(i + 7) - .5, zufall(i + 8) - .5, zufall(i + 9) - .5])), p = plus(plus(l.a, sub(l.b, l.a), t), kreuz(d, q), .008); risse.push({ p, q, l: .002 + .0035 * zufall(i + 500), t: .6 + .4 * zufall(i + 600) }); }
-    const adern = arm ? [] : [[-.012, .02], [.004, .028], [.014, .016]].map(([quer, bog]) => ({ quer, bog }));
+    const adern = arm ? [] : (alter ? [[-.017, .1], [-.008, -.06], [.004, .09], [.012, -.12], [.019, .04]] : [[-.012, .02], [.004, .028], [.014, .016]]).map(([quer, bog]) => ({ quer, bog }));
     for (const f of flaechen) for (const e of g.F[f].length > 3 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 2]]) {
       const U = e.map(j => ort(g.karte[f][j])), I = e.map(j => g.F[f][j]), A = (U[1][0] - U[0][0]) * (U[2][1] - U[0][1]) - (U[2][0] - U[0][0]) * (U[1][1] - U[0][1]); if (!A) continue;
       for (let y = Math.max(0, Math.floor(Math.min(...U.map(u => u[1])))); y <= Math.min(h - 1, Math.max(...U.map(u => u[1]))); y++) for (let x = Math.max(0, Math.floor(Math.min(...U.map(u => u[0])))); x <= Math.min(b - 1, Math.max(...U.map(u => u[0]))); x++) {
         const B = ((x + .5 - U[0][0]) * (U[2][1] - U[0][1]) - (U[2][0] - U[0][0]) * (y + .5 - U[0][1])) / A, C = ((U[1][0] - U[0][0]) * (y + .5 - U[0][1]) - (x + .5 - U[0][0]) * (U[1][1] - U[0][1])) / A, a = 1 - B - C; if (a < -.02 || B < -.02 || C < -.02) continue;
-        const p = [0, 1, 2].map(k => a * g.P[I[0]][k] + B * g.P[I[1]][k] + C * g.P[I[2]][k]), n = eins([0, 1, 2].map(k => a * N[I[0]][k] + B * N[I[1]][k] + C * N[I[2]][k])), i = y * b + x, ruecken = stufe(-.15, .35, n[1]);
+        const p = [0, 1, 2].map(k => a * g.P[I[0]][k] + B * g.P[I[1]][k] + C * g.P[I[2]][k]), n = eins([0, 1, 2].map(k => a * N[I[0]][k] + B * N[I[1]][k] + C * N[I[2]][k])), i = y * b + x, ruecken = stufe(-.15, .35, achsen ? dot(n, achsen.oben) : n[1]);
         const u = feld[0] + (x + .5 - 6) / M, v = feld[3] - (y + .5 - 6) / M, nag = arm ? null : nagel(u, v); let ader = 0, H = .5 * krume(p, .0011, 3) + .4 * krume(p, .0024, 7) + .5 * krume(p, .007, 4), rot = .08, dunkel = 0, best = [9, null, 0];
         if (!arm) { for (const l of K.L) { const d = sub(l.b, l.a), t = klemme(dot(sub(p, l.a), d) / dot(d, d), -.15, 1), w = laenge(sub(p, plus(l.a, d, t))); if (w < best[0]) best = [w, l, t]; }
           const [, l, t] = best, finger = l.i || t > .5; rot += .16 * stufe(.63, .72, Math.abs(p[0])) + (l.i === 2 ? .14 * stufe(.3, 1, t) : 0);
           for (const q of K.L) { const r = laenge(sub(p, q.a)), weit = q.i ? .010 : .014; rot += (q.i ? .42 : .5) * ruecken * Math.exp(-((r / weit) ** 2)) * (q.f === 'thumb' && !q.i ? .3 : 1); }
+          if (achsen && ruecken > 0) for (const q of K.L) {
+            if (q.i || q.f === 'thumb') continue;
+            // Grundknöchel und zwei Querfalten. Setzungen 8 mm
+            // Halbmesser und 2,8 mm Abstand auf der Haut.
+            const d = sub(p, q.a), u = dot(d, achsen.laengs), v = dot(d, achsen.quer);
+            const knochen = ruecken * Math.exp(-((u / .01) ** 2 + (v / .008) ** 2));
+            const quer = u + .18 * v + .0007 * (krume(p, .003, 8) - .5);
+            const falte = o => Math.exp(-(((quer - o) / .00076) ** 2));
+            const rille = 1.3 * falte(.002) + .96 * falte(-.0008);
+            H += knochen * (2.6 - rille);
+            dunkel += knochen * (.12 * rille - .045);
+            rot += .31 * knochen;
+          }
           // Querfalten über den Gelenken: auf dem Handrücken mehrere, innen eine Beugefalte.
-          for (const q of K.L) if (q.i) { const d = eins(sub(q.b, q.a)), s = dot(sub(p, q.a), d) + .0012 * (krume(p, .004, 11) - .5), r = laenge(sub(p, q.a)); if (r > .016) continue; const nahe = stufe(.0155, .008, r); for (const [o, st] of ruecken > .5 ? [[-.0052, .5], [-.0032, .8], [-.0012, 1], [.001, .9], [.003, .7]] : [[0, 1.2], [.002, .4]]) { const z = Math.exp(-(((s - o) / .00042) ** 2)) * st * nahe; H -= 1.1 * z; dunkel += .34 * z; } }
+          for (const q of K.L) if (q.i) { const d = eins(sub(q.b, q.a)), s = dot(sub(p, q.a), d) + .0012 * (krume(p, .004, 11) - .5), r = laenge(sub(p, q.a)); if (r > .016) continue; const nahe = stufe(.0155, .008, r); for (const [o, st] of ruecken > .5 ? [[-.0052, .5], [-.0032, .8], [-.0012, 1], [.001, .9], [.003, .7]] : [[0, 1.2], [.002, .4]]) { const z = Math.exp(-(((s - o) / (.00042 + .00018 * alter)) ** 2)) * st * nahe * (1 + .6 * alter); H -= 1.1 * z; dunkel += .34 * z; } }
           for (const q of risse) { const d = sub(p, q.p), s = dot(d, q.q); if (laenge(d) > .008 || Math.abs(s) > q.l) continue; const quer = laenge(sub(d, q.q.map(v => v * s))), tief = Math.abs(quer); if (tief > .006) continue; const f1 = eins(sub(l.b, l.a)), z = Math.exp(-((dot(d, f1) / .00038) ** 2)) * q.t * stufe(q.l, q.l * .5, Math.abs(s)); H -= 1.4 * z; dunkel += .62 * z; rot += .5 * z; }
-          if (ruecken > .3 && !finger) { const L = sub(p, K.hand), l1 = Math.abs(L[0]), z = L[2]; for (const q of adern) { const m = q.quer + q.bog * (l1 - .03) + .0035 * Math.sin(l1 * 90 + q.quer * 400), w = Math.exp(-(((z - m) / .0022) ** 2)) * stufe(.004, .02, l1) * stufe(.085, .06, l1); H += 1.1 * w; ader = Math.max(ader, .05 * w); } }
+          if (achsen && ruecken > 0) {
+            const w = handader(p, K.hand, achsen) * ruecken;
+            H += (1.1 + 1.5 * alter) * w;
+            // Die blaugraue Färbung unter der Haut ist breiter und
+            // schwächer als das Relief der Vene (optische Setzung).
+            ader = .038 * Math.sqrt(w);
+          }
+          if (ruecken > .3 && !finger) {
+            if (!achsen) {
+              const L = sub(p, K.hand), l1 = Math.abs(L[0]), z = L[2];
+              for (const q of adern) { const m = q.quer + q.bog * (l1 - .03) + .0035 * Math.sin(l1 * 90 + q.quer * 400), w = Math.exp(-(((z - m) / .0022) ** 2)) * stufe(.004, .02, l1) * stufe(.085, .06, l1); H += (1.1 + 1.5 * alter) * w; ader = Math.max(ader, (.05 - .02 * alter) * w); }
+            }
+            // Strecksehnen vom Handgelenk zu den Grundgelenken, dazwischen fällt die Haut ein.
+            if (alter) for (const q of K.L) if (!q.i && q.f !== 'thumb') { const d = sub(q.a, K.hand), t = klemme(dot(sub(p, K.hand), d) / dot(d, d)), r = laenge(sub(p, plus(K.hand, d, t))), seit = sub(p, plus(K.hand, d, t)), neben = achsen ? Math.hypot(dot(seit, achsen.laengs), dot(seit, achsen.quer)) : Math.hypot(seit[0], seit[2]); if (r < .03) { const w = Math.exp(-((neben / .0026) ** 2)) * stufe(.25, .5, t) * stufe(1, .88, t); H += 1.7 * alter * w; dunkel -= .05 * alter * w; } } }
+          if (alter && ruecken > .1) { // Querfältchen: Rauschen, in Richtung der Finger gestaucht; darüber ein feineres schräges Netz.
+            const a1 = krume([p[0] * 3.2, p[1], p[2]], .0062, 51), a2 = krume([(p[0] + .6 * p[2]) * 3, p[1], (p[2] - .6 * p[0])], .0036, 52), z = stufe(.56, .8, a1), z2 = stufe(.58, .82, a2); H -= alter * ruecken * (.8 * z + .3 * z2); dunkel += alter * ruecken * .03 * z; /* nur Relief: Mit Farbe sahen die Fältchen wie Ausschlag aus */ }
           if (ruecken < .5) { rot += .12; const L = sub(p, K.hand), l1 = Math.abs(L[0]); for (const [x0, bog] of [[.068, 2.2], [.054, -1.4], [.036, 9]]) { const z = Math.exp(-(((l1 - x0 - bog * (L[2] + .01) ** 2 * 6) / .0006) ** 2)); H -= .8 * z * stufe(.55, .3, ruecken); dunkel += .2 * z * stufe(.55, .3, ruecken); } }
         }
-        const fl = krume(p, .012, 21) - .5, sommer = stufe(.8, .9, krume(p, .0035, 33)) * ruecken; rot = klemme(rot * (.3 + .7 * arbeit) + .22 * fl, 0, .95);
+        const fl = krume(p, .012, 21) - .5, sommer = (stufe(.8, .9, krume(p, .0035, 33)) + .5 * alter * stufe(.7, .85, krume(p, .0045, 34))) * ruecken; rot += alter * ruecken * (.06 + .16 * (krume(p, .014, 35) - .5)); rot = klemme(rot * (.3 + .7 * arbeit) + .22 * fl, 0, .95);
+        // D1575: Der Grundton aus Wange und Kiefer enthält schon die
+        // Hautröte. Zusätzliche Rötung nur an stark beanspruchten Stellen.
+        if (foerster) rot *= .42 * stufe(.18, .56, rot);
         let c = [grund[0] * (1 + .02 * rot), grund[1] * (1 - .3 * rot), grund[2] * (1 - .3 * rot)].map(v => v * (.95 + .1 * krume(p, .005, 2)) * (1 - .55 * klemme(dunkel)) * (1 - .1 * sommer)); c = [c[0] * (1 - 2.2 * ader), c[1] * (1 - .4 * ader), c[2] * (1 + .6 * ader)];
         let r = .62 - .06 * rot + .1 * krume(p, .003, 5); if (nag) { // Nagel: heller als die gerötete Haut, vorn kurz und sauber geschrubbt mit hellem Rand, am Falz eine dunkle Rille und ein rauer Wulst.
           const l = best[1], frei = l ? dot(sub(p, nag.e.ort), eins(sub(l.b, l.a))) : 0, w = stufe(1.04, .94, nag.d), falz = Math.exp(-(((nag.d - 1.03) / .07) ** 2)), kante = stufe(.0014, .0028, frei) * stufe(.86, .94, nag.d) * stufe(1.1, 1.02, nag.d);
-          c = mischeFarbe(c, [grund[0] * 1.12, grund[1] * 1.22, grund[2] * 1.4].map(v => v * (.95 + .07 * Math.sin(u * NB * 2.1))), .85 * w); c = mischeFarbe(c, [96, 60, 42], .4 * falz); c = mischeFarbe(c, [214, 196, 172], .5 * kante); r = r * (1 - w) + .4 * w; H = H * (1 - w) + 1.2 * w - .8 * falz; }
+          c = mischeFarbe(c, [grund[0] * 1.12, grund[1] * 1.22, grund[2] * 1.4].map(v => v * (.955 + .015 * Math.sin(u * NB * 2.1)) /* D1401: Die Rillen standen nah als Zebrastreifen auf dem Daumennagel */), .85 * w); c = mischeFarbe(c, [96, 60, 42], .4 * falz); c = mischeFarbe(c, [214, 196, 172], .5 * kante); r = r * (1 - w) + .4 * w; H = H * (1 - w) + 1.2 * w - .8 * falz; }
         voll[i] = 1; hoehe[i] = H; farbe.set(c, 3 * i); rauh[i] = r;
       }
     }

@@ -44,6 +44,12 @@ export function anteile(s: number): [number, number, number] {
   return t <= 1 ? [1 - t, t, 0] : [0, 2 - t, t - 1];
 }
 
+/** D1690 · Die steife Manschette (rund 70 mm bei 284 mm Unterarm)
+ * dreht als Ganzes. Setzung mit Reserve für die obere Naht bei 72 %. */
+export function manschettenanteile(s: number): [number, number, number] {
+  return anteile(s * .92 / .72);
+}
+
 const umgehaengt = new WeakSet<THREE.BufferGeometry>();
 function haengeUm(netz: THREE.SkinnedMesh, arme: { arm: number; mitte: number; ende: number; achse: THREE.Vector3; laenge: number; invers: THREE.Matrix4 }[]): void {
   const g = netz.geometry, P = g.getAttribute('position'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight');
@@ -52,7 +58,8 @@ function haengeUm(netz: THREE.SkinnedMesh, arme: { arm: number; mitte: number; e
   // Schuhe, Hose, Rock: Ohne Ecke am Unterarm bleiben die Felder, wie sie sind.
   const amArm = () => { for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > 0 && arme.some(a => a.arm === J.getComponent(i, k))) return true; return false; };
   if (!amArm()) return;
-  const n = P.count, j = new Uint8Array(n * 4), w = new Uint16Array(n * 4), summe = new Map<number, number>();
+  const manschette = netz.userData.bau === 'foersterSchneider';
+  const n = P.count, j = new Uint8Array(n * 4), w = manschette ? new Float32Array(n * 4) : new Uint16Array(n * 4), summe = new Map<number, number>();
   for (let i = 0; i < n; i++) {
     summe.clear();
     for (let k = 0; k < 4; k++) {
@@ -61,14 +68,96 @@ function haengeUm(netz: THREE.SkinnedMesh, arme: { arm: number; mitte: number; e
       const a = arme.find(e => e.arm === b);
       if (!a) { summe.set(b, (summe.get(b) ?? 0) + v); continue; }
       const s = _p.fromBufferAttribute(P, i).applyMatrix4(netz.bindMatrix).applyMatrix4(a.invers).dot(a.achse) / a.laenge;
-      anteile(s).forEach((t, q) => { if (t > 0) { const z = [a.arm, a.mitte, a.ende][q]; summe.set(z, (summe.get(z) ?? 0) + v * t); } });
+      (manschette ? manschettenanteile(s) : anteile(s)).forEach((t, q) => { if (t > 0) { const z = [a.arm, a.mitte, a.ende][q]; summe.set(z, (summe.get(z) ?? 0) + v * t); } });
     }
     const beste = [...summe].sort((x, y) => y[1] - x[1]).slice(0, 4), ganz = beste.reduce((x, y) => x + y[1], 0) || 1;
+    // Die Schneiderbahn wird beim Bau iterativ aus dem Stand zurückgerechnet.
+    // Eine zweite 16-Bit-Rundung im Drall kann zwischen zwei Werten pendeln.
+    if (manschette) {
+      beste.forEach(([b, v], k) => { j[i * 4 + k] = b; w[i * 4 + k] = v / ganz; });
+      continue;
+    }
     let rest = 65535;
     beste.forEach(([b, v], k) => { const r = Math.min(rest, Math.round(v / ganz * 65535)); j[i * 4 + k] = b; w[i * 4 + k] = r; rest -= r; });
     w[i * 4] += rest;
   }
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(j, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(j, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, !manschette));
+}
+
+// D1690 · Quasistatische Auflage auf dem Spann, ohne Reibverzug.
+// R5, Kontaktprobe am langen Bein in 5-mm-Schritten. Bei 44° zwischen
+// Knöchel–Knie und Knöchel–Ballen braucht der Umschlag 140 mm Hub,
+// bei 61° noch 85 mm. Im gestreckten Fuß drückt die Ferse von hinten.
+// Stetige Näherung in m, mit Reserve für die seitliche Fußdrehung.
+class Saumknochen extends THREE.Bone {
+  fuss = '';
+  readonly zumKnie = new THREE.Vector3();
+  readonly zumBallen = new THREE.Vector3();
+  override updateMatrix(): void {
+    const fuss = this.parent?.children.find(k => k.name === this.fuss);
+    if (fuss) {
+      const cos = _p.copy(this.zumBallen).applyQuaternion(fuss.quaternion).dot(this.zumKnie);
+      const winkel = Math.acos(THREE.MathUtils.clamp(cos, -1, 1)) * THREE.MathUtils.RAD2DEG;
+      const hub = .043 * THREE.MathUtils.smoothstep(104 - winkel, 0, 36)
+        + .105 * THREE.MathUtils.smoothstep(74 - winkel, 0, 32)
+        + .016 * THREE.MathUtils.smoothstep(winkel, 111.5, 123);
+      this.position.copy(this.zumKnie).multiplyScalar(hub);
+    }
+    super.updateMatrix();
+  }
+  override copy(quelle: this, tief?: boolean): this {
+    super.copy(quelle, tief);
+    this.fuss = quelle.fuss;
+    this.zumKnie.copy(quelle.zumKnie);
+    this.zumBallen.copy(quelle.zumBallen);
+    return this;
+  }
+}
+
+const amSchaft = new WeakSet<THREE.BufferGeometry>();
+function saumAnlegen(m: THREE.SkinnedMesh): void {
+  // Das Nahmodell teilt die Knochen der Fernfigur. Die zusätzlichen
+  // Matrizen braucht nur das Netz der drei Schnittteile.
+  const g = m.geometry, { bones, boneInverses } = m.skeleton;
+  const j = g.getAttribute('skinIndex'), w = g.getAttribute('skinWeight'), p = g.getAttribute('position');
+  const neu = [...bones], invers = [...boneInverses];
+  for (const s of ['l', 'r']) {
+    const a = bones.findIndex(b => b.name === 'calf_' + s);
+    const fuss = bones.find(b => b.name === 'foot_' + s);
+    const ballen = bones.find(b => b.name === 'ball_' + s);
+    if (!fuss || !ballen || fuss.parent !== bones[a] || ballen.parent !== fuss) continue;
+    const name = 'hosensaum_' + s;
+    let k = bones[a].children.find(b => b.name === name);
+    if (!(k instanceof Saumknochen)) {
+      const saum = new Saumknochen();
+      saum.name = name;
+      saum.fuss = fuss.name;
+      saum.zumKnie.copy(fuss.position).normalize().negate();
+      saum.zumBallen.copy(ballen.position).normalize();
+      bones[a].add(saum);
+      k = saum;
+    }
+    const nr = neu.length;
+    neu.push(k as THREE.Bone);
+    invers.push(boneInverses[a].clone());
+    if (amSchaft.has(g)) continue;
+    const achse = fuss.position.clone().normalize().negate();
+    for (let i = 0; i < p.count; i++) {
+      if (j.getX(i) !== a || w.getW(i) !== 0) continue;
+      const h = _p.fromBufferAttribute(p, i).applyMatrix4(m.bindMatrix)
+        .applyMatrix4(boneInverses[a]).sub(fuss.position).dot(achse);
+      // Der Umschlag bleibt starr, die Stauchung verteilt sich bis
+      // 31,5 cm über dem Knöchel über den Gewichtsanteil der Wade.
+      const fest = THREE.MathUtils.smoothstep(h, .085, .315);
+      if (fest === 1) continue;
+      const anteil = w.getX(i) * (1 - fest);
+      j.setW(i, nr);
+      w.setX(i, w.getX(i) - anteil);
+      w.setW(i, anteil);
+    }
+  }
+  amSchaft.add(g);
+  m.skeleton = new THREE.Skeleton(neu, invers);
 }
 
 /** Setzt die Zwischenknochen in alle Skelette unter `figur`. Mehrfach aufgerufen geschieht nichts. Netze gleicher Knochen behalten ihr gemeinsames Skelett. */
@@ -102,5 +191,6 @@ export function drehtMit(figur: THREE.Object3D): void {
     }
     if (!e) return;
     haengeUm(m, e.arme); m.skeleton = e.sk;
+    if (m.userData.bau === 'foersterSchneider' && m.name === 'SchneiderKleid') saumAnlegen(m);
   });
 }

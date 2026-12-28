@@ -1,0 +1,652 @@
+/** D1690 · node --import tsx tests/schneiderbewegung.test.ts
+ * Künstliche Stoffstücke am echten Försterskelett, zusätzlich die Ausgabe von einkleiden.mjs, sobald sie vorliegt. */
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
+import * as T from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshBVH } from 'three-mesh-bvh';
+import { haltungFuer, menschlicheMasse } from '../src/spieler/koerpermass.js';
+import { drehtMit } from '../src/spieler/unterarm.js';
+import { schneiderShader } from '../src/spieler/schneiderstoff.js';
+
+const datei = (process.env.SCHNEIDER_ORDNER ?? 'public/figuren/held') + '/m-foerster-schneider.glb';
+const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+lader.register(parser => {
+  parser.loadTextureImage = async () => new T.Texture();
+  return { name: 'Schnittprobe' };
+});
+const lade = (pfad: string) => lader.parseAsync(Uint8Array.from(readFileSync(pfad)).buffer, '');
+const { animations } = await lade('public/figuren/held/held-clips.glb');
+
+// Auftrag D1690. Alle Positionen in Metern, relative Längenzunahme gegenüber dem angezogenen Stand.
+const HAUT = .003, ZUG = .60;
+const teile = ['hemd', 'weste', 'hose', 'stiefel'] as const;
+type Bereiche = Record<typeof teile[number], [number, number]>;
+type Bahnen = Record<string, [number, number]>;
+type Punkte = T.Vector3[];
+
+function netzeVon(figur: T.Object3D) {
+  const netze: T.SkinnedMesh[] = [];
+  figur.traverse(o => { if (o instanceof T.SkinnedMesh) netze.push(o); });
+  return netze;
+}
+
+function budget(pfad: string, netze: T.SkinnedMesh[], grenze: number) {
+  const bytes = statSync(pfad).size;
+  const anzahl = (netz: T.SkinnedMesh) => netz.geometry.index!.count / 3;
+  const schatten = netze.filter(n => n.name === 'Schattenhuelle');
+  assert.equal(schatten.length, 1, pfad + ' braucht eine Schattenhülle');
+  const huelle = anzahl(schatten[0]);
+  const sichtbar = netze.reduce((summe, n) => summe + anzahl(n), 0) - huelle;
+  console.log(`${pfad} · ${bytes} B · ${sichtbar} Dreiecke sichtbar, ${huelle} Schatten`);
+  assert(bytes <= 5_000_000, pfad + ' über 5 MB');
+  assert(huelle > 0 && huelle <= 4000, pfad + ' Schattenhülle');
+  assert(sichtbar > 0 && sichtbar <= grenze, pfad + ' Dreieckszahl');
+}
+
+function gewichtsfehler(netz: T.SkinnedMesh) {
+  const w = netz.geometry.getAttribute('skinWeight'), j = netz.geometry.getAttribute('skinIndex');
+  let max = 0;
+  assert.equal(w.count, netz.geometry.getAttribute('position').count);
+  for (let i = 0; i < w.count; i++) {
+    let summe = 0;
+    for (let k = 0; k < 4; k++) {
+      const anteil = w.getComponent(i, k);
+      assert(anteil >= 0 && anteil <= 1 && netz.skeleton.bones[j.getComponent(i, k)], 'Ungültiges Hautgewicht oder Gelenk');
+      summe += anteil;
+    }
+    max = Math.max(max, Math.abs(summe - 1));
+  }
+  return max;
+}
+
+// GLTFLoader normalisiert schon beim Laden. Deshalb die Summen auch vor dieser Reparatur prüfen.
+async function roherFehler() {
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const modell = (await io.read(datei)).getRoot();
+  const kleid = modell.listMeshes().flatMap(m => m.listPrimitives()).find(p => p.getMaterial()?.getName() === 'Schneider');
+  const w = kleid?.getAttribute('WEIGHTS_0');
+  assert(w && w.getCount() > 0);
+  const werte: number[] = [];
+  let max = 0;
+  for (let i = 0; i < w.getCount(); i++) {
+    w.getElement(i, werte);
+    assert(werte.every(x => x >= 0 && x <= 1));
+    max = Math.max(max, Math.abs(werte.reduce((s, x) => s + x, 0) - 1));
+  }
+  return max;
+}
+
+function welt(netz: T.SkinnedMesh): Punkte {
+  return Array.from({ length: netz.geometry.getAttribute('position').count }, (_, i) =>
+    netz.getVertexPosition(i, new T.Vector3()).applyMatrix4(netz.matrixWorld));
+}
+
+/** Größte Hauptstreckung. Das Maximum von |Fu| / |u| über ALLE Richtungen der Dreiecksfläche.
+ * F hat in der orthonormalen Basis entlang AB und quer dazu die Spalten x, y.
+ * Der größte Eigenwert von FᵀF erfasst auch Scherung zwischen den drei Kantenrichtungen. */
+function zug(stand: Punkte, lage: Punkte, index: number[]) {
+  const u = new T.Vector3(), v = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3();
+  let max = 0, dreieck = -1, darueber = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i], b = index[i + 1], c = index[i + 2];
+    u.subVectors(stand[b], stand[a]);
+    v.subVectors(stand[c], stand[a]);
+    const breite = u.length(), fuss = v.dot(u.normalize()), hoehe = v.addScaledVector(u, -fuss).length();
+    assert(breite > 0 && hoehe > 0, 'Entartetes Standdreieck ' + i / 3);
+    x.subVectors(lage[b], lage[a]).divideScalar(breite);
+    y.subVectors(lage[c], lage[a]).addScaledVector(x, -fuss).divideScalar(hoehe);
+    const p = x.lengthSq(), q = y.lengthSq();
+    const dehnung = Math.sqrt((p + q + Math.hypot(p - q, 2 * x.dot(y))) / 2) - 1;
+    assert(Number.isFinite(dehnung));
+    if (dehnung > ZUG) darueber++;
+    if (dehnung > max) { max = dehnung; dreieck = i / 3; }
+  }
+  return { max, dreieck, darueber };
+}
+
+function baum(punkte: Punkte, index: number[]) {
+  const g = new T.BufferGeometry().setFromPoints(punkte);
+  g.setIndex([...index]); // MeshBVH darf seine Dreiecke umsortieren.
+  return new MeshBVH(g);
+}
+
+function schnitte(hemd: MeshBVH, weste: MeshBVH) {
+  let paare = 0;
+  hemd.bvhcast(weste, new T.Matrix4(), {
+    intersectsTriangles(a, b) { if (a.intersectsTriangle(b)) paare++; return false; },
+  });
+  return paare;
+}
+
+const mm = (x: number) => (1000 * x).toFixed(2);
+const ortMm = (p: T.Vector3) => p.toArray().map(mm).join('/') + ' mm';
+
+// Alle Ecken und Flächenschwerpunkte gegen das nächste Dreieck der Unterlage.
+// Die Auswahl stammt aus dem Stand, damit sich die Probe in der Hocke mitbewegt.
+function luft(lage: Punkte, index: number[], ziel: MeshBVH, gilt = (_p: T.Vector3) => true, stand = lage) {
+  const ort = new T.Vector3(), ursprung = new T.Vector3(), mitte = new T.Vector3(), m0 = new T.Vector3();
+  let min = Infinity, max = -Infinity;
+  const pruefe = (p: T.Vector3, p0: T.Vector3) => {
+    const h = ziel.closestPointToPoint(p);
+    assert(h, 'Unterlage fehlt');
+    min = Math.min(min, h.distance);
+    if (h.distance > max) { max = h.distance; ort.copy(p); ursprung.copy(p0); }
+  };
+  for (const i of new Set(index)) if (gilt(stand[i])) pruefe(lage[i], stand[i]);
+  for (let i = 0; i < index.length; i += 3) {
+    const zentrum = (p: Punkte) => mitte.copy(p[index[i]]).add(p[index[i + 1]]).add(p[index[i + 2]]).divideScalar(3);
+    if (gilt(m0.copy(zentrum(stand)))) pruefe(zentrum(lage), m0);
+  }
+  assert(Number.isFinite(max), 'Keine Abstandsproben');
+  return { min, max, ort, ursprung };
+}
+
+// Die bloße Differenz der Höhen übersieht einen zu engen Umschlag. Im
+// Überlappungsbereich zählt der Abschnitt, wo der Stiefel vor der Hose liegt.
+// 32 radiale Blickrichtungen, Höhenraster 1 mm (Setzungen). Je Fuß getrennt,
+// damit das andere Hosenbein einen freiliegenden Schaft nicht verdeckt.
+function schaft(schuhe: Punkte, sohlen: number[], hose: Punkte, beine: number[], saum: number[], seite: number) {
+  const aufSeite = (p: Punkte, i: number[]) => i.filter(k => seite * p[k].x > 0);
+  const leder = aufSeite(schuhe, sohlen), rand = aufSeite(hose, saum);
+  assert(leder.length && rand.length && leder.length % 3 === 0, 'Schaft oder Umschlag fehlt');
+  const stiefel = baum(schuhe, leder);
+  const bein: number[] = [];
+  for (let i = 0; i < beine.length; i += 3) {
+    const f = beine.slice(i, i + 3);
+    if (f.every(k => seite * hose[k].x > 0)) bein.push(...f);
+  }
+  const tuch = baum(hose, bein);
+  const oben = Math.max(...leder.map(k => schuhe[k].y));
+  const mitte = new T.Box3().setFromPoints(leder.map(k => schuhe[k]).filter(p => p.y > oben - .015)).getCenter(new T.Vector3());
+  const unten = Math.min(...rand.map(k => hose[k].y));
+  const strahl = new T.Ray();
+  let frei = Math.max(0, unten - oben);
+  for (let i = 0; i < 32; i++) {
+    const winkel = i * Math.PI / 16;
+    strahl.direction.set(Math.sin(winkel), 0, Math.cos(winkel));
+    strahl.origin.copy(mitte).addScaledVector(strahl.direction, -.3);
+    let millimeter = 0;
+    for (let y = oben - .0005; y > unten; y -= .001) {
+      strahl.origin.y = y;
+      const schuh = stiefel.raycastFirst(strahl, T.DoubleSide);
+      if (schuh && !tuch.raycastFirst(strahl, T.DoubleSide, 0, schuh.distance)) millimeter++;
+    }
+    frei = Math.max(frei, millimeter / 1000);
+  }
+  return { frei, ueberdeckung: oben - unten };
+}
+
+// Die umgelegte Spitze kann in Richtung Hals zeigen. Daher die orientierte
+// Fläche der ganzen Bahn am Hals prüfen und lokal den gegensinnigen Umlauf
+// jeder geteilten Kante, unabhängig vom Faltwinkel.
+function umschlag(stand: Punkte, index: number[], hals: T.Vector3) {
+  const n = new T.Vector3(), radial = new T.Vector3(), v = new T.Vector3();
+  const kanten = new Set<string>();
+  let orientierung = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    const a = stand[index[i]], b = stand[index[i + 1]], c = stand[index[i + 2]];
+    radial.copy(a).add(b).add(c).divideScalar(3).sub(hals).setY(0).normalize();
+    orientierung += n.subVectors(b, a).cross(v.subVectors(c, a)).dot(radial);
+    for (let j = 0; j < 3; j++) {
+      const kante = index[i + j] + '/' + index[i + (j + 1) % 3];
+      if (kanten.has(kante)) return false;
+      kanten.add(kante);
+    }
+  }
+  return orientierung > 0;
+}
+
+// R5 · Beide Spitzen müssen aus der Front vor dem Hemd liegen. Ein
+// korrekt orientierter Umschlag allein kann im Hemd verschwinden.
+// Sichtprobe an Flächenschwerpunkten unterhalb der vorderen Stegkante.
+function spitzen(p: Punkte, kragen: number[], ziel: MeshBVH, seite: number, hoehe: number) {
+  const strahl = new T.Ray(new T.Vector3(), new T.Vector3(0, 0, 1));
+  let frei = 0, gesamt = 0;
+  for (let i = 0; i < kragen.length; i += 3) {
+    const t = new T.Triangle(p[kragen[i]], p[kragen[i + 1]], p[kragen[i + 2]]);
+    const m = t.getMidpoint(strahl.origin);
+    if (m.x * seite <= 0 || m.y >= hoehe) continue;
+    const flaeche = t.getArea();
+    gesamt += flaeche;
+    m.z -= 1;
+    if (!ziel.raycastFirst(strahl, T.DoubleSide, 0, 1 - 1e-5)) frei += flaeche;
+  }
+  return { frei, gesamt };
+}
+
+// Geometrische Sichtprobe statt Bildaussage. Bei einem offenen Armloch
+// darf die Innenseite sichtbar sein, sie braucht dort eigenes Stofflicht.
+function rueckseiten(lage: Punkte, stoff: number[], bahnen: Bahnen, haut: MeshBVH) {
+  // indirect lässt die GLB-Reihenfolge der Bahnen unangetastet.
+  const optionen = { indirect: true, maxLeafTris: 10 };
+  const kleid = new MeshBVH(new T.BufferGeometry().setFromPoints(lage).setIndex(stoff), optionen);
+  assert.deepEqual(Array.from(kleid.geometry.index!.array), stoff);
+  const n = new T.Vector3(), m = new T.Vector3(), strahl = new T.Ray();
+  const blicke = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4).flatMap(a =>
+    [0, .55].map(b => new T.Vector3(Math.sin(a), b, Math.cos(a)).normalize()));
+  const sichtbar = new Set<number>();
+  for (const [teil, [start, l]] of Object.entries(bahnen)) {
+    if (!/^(weste-(ruecken|vorderteil|stehkragen)|hemd-(steg|kragen|vorderteil|passe|aermel))/.test(teil)) continue;
+    for (let i = start; i < start + l; i += 3) {
+      const a = lage[stoff[i]], b = lage[stoff[i + 1]], c = lage[stoff[i + 2]];
+      T.Triangle.getNormal(a, b, c, n);
+      m.copy(a).add(b).add(c).divideScalar(3);
+      for (const d of blicke) {
+        if (d.dot(n) >= 0) continue;
+        strahl.origin.copy(m).addScaledVector(d, 3);
+        strahl.direction.copy(d).negate();
+        const h = kleid.raycastFirst(strahl, T.DoubleSide);
+        if (h?.faceIndex === i / 3 && !haut.raycastFirst(strahl, T.DoubleSide, 0, h.distance)) {
+          sichtbar.add(i);
+          break;
+        }
+      }
+    }
+  }
+  return sichtbar;
+}
+
+function innenstoff(mat: T.Material | T.Material[]) {
+  if (!(mat instanceof T.MeshStandardMaterial) || mat.side !== T.DoubleSide || !mat.vertexColors || !mat.map || !mat.emissiveMap) return false;
+  schneiderShader(mat);
+  const sh = { ...T.ShaderLib.standard, uniforms: {} } as Parameters<T.Material['onBeforeCompile']>[0];
+  mat.onBeforeCompile(sh, {} as T.WebGLRenderer);
+  return sh.fragmentShader.includes('!gl_FrontFacing') && sh.fragmentShader.includes('diffuseColor.rgb = vColor.rgb;');
+}
+
+function mitFutter(farbe: T.BufferAttribute | T.InterleavedBufferAttribute, i: number) {
+  // Weiße Multiplikatoren gehören zum Besatz, Schwarz ist kein Innenstoff.
+  const v = new T.Vector3().fromBufferAttribute(farbe, i);
+  return v.x < .99 && Math.min(...v.toArray()) > 0 && Math.max(...v.toArray()) < 1;
+}
+
+function passprobe(kleid: T.SkinnedMesh, stoff: number[], stand: Punkte, lage: Punkte, haut: MeshBVH,
+                    name: string, befunde: string[], sichtbar: boolean) {
+  const bahnen: Bahnen = kleid.userData.bahnen;
+  const bahn = (...namen: string[]) => namen.flatMap(n => {
+    const [ab, l] = bahnen[n];
+    assert(l > 0 && ab + l <= stoff.length, 'Ungültige Bahn ' + n);
+    return stoff.slice(ab, ab + l);
+  });
+  const oben = Math.max(...bahn('hose-besatz-lederguertel').map(i => stand[i].y));
+  const leinen = baum(lage, bahn('hemd-ruecken', 'hemd-passe', 'hemd-vorderteil-p', 'hemd-vorderteil-m',
+    'hemd-aermel-m', 'hemd-aermel-p'));
+  const r = luft(lage, bahn('weste-ruecken-m', 'weste-ruecken-p'), leinen, p => p.y > oben, stand);
+  const k = luft(lage, bahn('hemd-steg'), haut, undefined, stand);
+  const fehler = (text: string, mass: typeof r) => befunde.push(name + ' ' + text + ' ' + mm(mass.max) +
+    ' mm bei ' + ortMm(mass.ort) + ' (Stand ' + ortMm(mass.ursprung) + ')');
+  if (r.max > .03) fehler('Westenrücken', r);
+  if (k.max > .015) fehler('Kragenluft', k);
+  let bericht = 'Westenrücken ' + mm(r.min) + '–' + mm(r.max) + ' mm · Kragenluft ' + mm(k.min) + '–' + mm(k.max) + ' mm';
+  if (sichtbar) {
+    const innen = rueckseiten(lage, stoff, bahnen, haut), aktiv = innenstoff(kleid.material);
+    const farbe = kleid.geometry.getAttribute('color');
+    let offen = 0;
+    for (const i of innen) {
+      if (!aktiv || !farbe || stoff.slice(i, i + 3).some(j => !mitFutter(farbe, j))) offen++;
+    }
+    bericht += ' · Rückseiten ' + innen.size + ' davon ohne Innenstoff ' + offen;
+    if (offen) befunde.push(name + ' ' + offen + ' Rückseiten ohne Innenstoff');
+  }
+  return bericht;
+}
+
+/** Abstand des Stoffes unter der erhaltenen Haut, positiv nach innen. Keine künstliche Haut
+ * über den offenen Abschnitten an Hals und Händen ergänzen. Deshalb muss das Lot wirklich
+ * die nächste Hautfläche treffen. Proben an allen Ecken und Schwerpunkten, in Berührungsnähe
+ * zusätzlich ein Dreiecksgitter mit höchstens 2 mm Schritt (Setzung). Zwischen den Proben
+ * und bei Lotfuß jenseits eines Schnittrands ist das keine geschlossene Volumenprüfung. */
+function hauttiefe(haut: MeshBVH, stoff: Punkte, index: number[], mitRandtest = false) {
+  const g = haut.geometry, p = g.getAttribute('position'), ix = g.index!;
+  const t = new T.Triangle(), n = new T.Vector3(), delta = new T.Vector3();
+  const treffer = { point: new T.Vector3(), faceIndex: 0, distance: 0 };
+  let max = 0, roh = 0;
+  const ort = new T.Vector3();
+  // Ein Lot auf die Rückseite z.B. der Ohrmuschel oder durch die offene
+  // Halsunterseite beweist noch keine Durchdringung. Bei den ausgeschnittenen
+  // Spielnetzen prüfen wir zusätzlich, ob die gezeichnete Haut den Punkt
+  // umschließt. Raumwinkel nach van Oosterom/Strackee, durch 4π geteilt.
+  // Keine künstlichen Deckelflächen. Das bisherige Lot bleibt im Bericht.
+  function umschlossen(v: T.Vector3) {
+    const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), kreuz = new T.Vector3();
+    let summe = 0;
+    for (let i = 0; i < ix.count; i += 3) {
+      a.fromBufferAttribute(p, ix.getX(i)).sub(v).normalize();
+      b.fromBufferAttribute(p, ix.getX(i + 1)).sub(v).normalize();
+      c.fromBufferAttribute(p, ix.getX(i + 2)).sub(v).normalize();
+      summe += Math.atan2(a.dot(kreuz.crossVectors(b, c)), 1 + a.dot(b) + b.dot(c) + c.dot(a));
+    }
+    return summe > Math.PI;
+  }
+  const pruefe = (v: T.Vector3) => {
+    const h = haut.closestPointToPoint(v, treffer);
+    assert(h, 'Haut fehlt');
+    if (h.distance > max) {
+      const i = h.faceIndex * 3;
+      t.a.fromBufferAttribute(p, ix.getX(i));
+      t.b.fromBufferAttribute(p, ix.getX(i + 1));
+      t.c.fromBufferAttribute(p, ix.getX(i + 2));
+      const innen = delta.subVectors(h.point, v).dot(t.getNormal(n));
+      if (innen > max && h.distance - innen < 1e-9) {
+        roh = Math.max(roh, innen);
+        if (!mitRandtest || umschlossen(v)) { max = innen; ort.copy(v); }
+      }
+    }
+    return h.distance;
+  };
+  for (const i of new Set(index)) pruefe(stoff[i]);
+  const m = new T.Vector3(), u = new T.Vector3(), v = new T.Vector3();
+  for (let i = 0; i < index.length; i += 3) {
+    const a = stoff[index[i]], b = stoff[index[i + 1]], c = stoff[index[i + 2]];
+    m.copy(a).add(b).add(c).divideScalar(3);
+    if (pruefe(m) > HAUT + Math.max(m.distanceTo(a), m.distanceTo(b), m.distanceTo(c))) continue;
+    u.subVectors(b, a);
+    v.subVectors(c, a);
+    const reihen = Math.ceil(Math.max(u.length(), v.length(), b.distanceTo(c)) / .002);
+    for (let j = 0; j <= reihen; j++) for (let k = 0; k <= reihen - j; k++) {
+      if (j === reihen || k === reihen || j + k === 0) continue;
+      pruefe(m.copy(a).addScaledVector(u, j / reihen).addScaledVector(v, k / reihen));
+    }
+  }
+  return { max, roh, ort };
+}
+
+// Gegenproben. Bei dieser Scherung wachsen die drei Kanten um höchstens 41,5 %,
+// die Hauptstreckung liegt aber bei (1 + √5) / 2. Die schneidende Fläche trifft keine Ecke.
+{
+  const flaeche = (z: number) => [new T.Vector3(0, 0, z), new T.Vector3(.01, 0, z), new T.Vector3(0, .01, z)];
+  const basis = flaeche(0), index = [0, 1, 2], schief = flaeche(0);
+  schief[2].x = .01;
+  assert(Math.abs(zug(basis, schief, index).max - (Math.sqrt(5) - 1) / 2) < 1e-9);
+  assert(zug(basis, schief, index).max > ZUG);
+  const haut = baum(basis, index);
+  assert(luft(flaeche(.016), index, haut).max > .015, 'Kragenluft über 15 mm');
+  assert(luft(flaeche(.031), index, haut).max > .03, 'Rücken über 30 mm');
+  assert.equal(spitzen(flaeche(.016), index, haut, 1, .01).frei, 0);
+  assert(spitzen(flaeche(-.016), index, haut, 1, .01).frei > 0);
+  assert(umschlag(flaeche(.016), index, new T.Vector3()));
+  assert(!umschlag(flaeche(.016), [0, 2, 1], new T.Vector3()));
+  const falte = [...flaeche(.016), new T.Vector3(.002, .0085, .012)];
+  assert(umschlag(falte, [0, 1, 2, 2, 1, 3], new T.Vector3()));
+  assert(!umschlag(falte, [0, 1, 2, 1, 2, 3], new T.Vector3()));
+  const hinterseite = { 'hemd-steg': [0, 3] } satisfies Bahnen;
+  assert.equal(rueckseiten(flaeche(-.016), index, hinterseite, haut).size, 1);
+  const farben = new T.Float32BufferAttribute([1, 1, 1, 0, 0, 0, .016, .02, .012], 3);
+  assert.deepEqual([0, 1, 2].map(i => mitFutter(farben, i)), [false, false, true]);
+  const schacht = (radius: number, saum: number, rand: number) => {
+    const g = new T.CylinderGeometry(radius, radius, rand - saum, 32, 1, true).translate(.1, (saum + rand) / 2, 0);
+    return { p: Array.from({ length: g.attributes.position.count }, (_, i) =>
+      new T.Vector3().fromBufferAttribute(g.attributes.position, i)), i: Array.from(g.index!.array) };
+  };
+  const schuh = schacht(.05, 0, .2);
+  function frei(radius: number, saum: number) {
+    const h = schacht(radius, saum, .4);
+    return schaft(schuh.p, schuh.i, h.p, h.i, h.i, 1).frei;
+  }
+  assert.equal(frei(.06, .16), 0);
+  assert(frei(.04, .16) > .03, 'Zu enger Umschlag');
+  assert(frei(.06, .24) > .03, 'Zu kurze Hose');
+  assert.equal(hauttiefe(haut, flaeche(.004), index).max, 0);
+  assert(hauttiefe(haut, flaeche(-.004), index).max > HAUT);
+  const innen = flaeche(.004).map(p => p.multiplyScalar(.25).setZ(.004).add(new T.Vector3(.001, .001, 0)));
+  assert(hauttiefe(baum(innen, index), basis, index).max > HAUT, 'Kleine Hautfläche zwischen den Stoffecken');
+  const ecken = new T.BoxGeometry(.04, .04, .04);
+  const kasten = new MeshBVH(ecken);
+  assert(hauttiefe(kasten, flaeche(.016), index, true).max > HAUT, '4 mm in gezeichneter Haut');
+  const rand = hauttiefe(haut, flaeche(-.004), index, true);
+  assert(rand.roh > HAUT && rand.max === 0, 'Eine offene Ebene allein schließt kein Volumen ein');
+  const quer = flaeche(.004);
+  quer[0].z = -.004;
+  assert.equal(schnitte(haut, baum(quer, index)), 1);
+}
+
+// Künstliche Lagen am Skelett der Fernfigur. Gleiche Gewichte auf einer Probe, an der
+// Hüfte mit zwei Gelenken. Die Abstände sind Testdaten und keine Materialkennwerte.
+function probe(vorlage: T.SkinnedMesh, haut: boolean) {
+  const s = vorlage.skeleton, punkte: Punkte = [], gelenke: number[] = [], gewichte: number[] = [];
+  const nummer = (name: string) => s.bones.findIndex(b => b.name === name);
+  function stueck(name: string, abstand: number, zweites = name) {
+    const i = nummer(name), j = nummer(zweites);
+    const ort = new T.Vector3().setFromMatrixPosition(s.boneInverses[i].clone().invert());
+    for (const [x, y] of [[-.01, -.01], [.01, -.01], [0, .01]]) {
+      punkte.push(new T.Vector3(x, y, abstand).add(ort));
+      gelenke.push(i, j, 0, 0);
+      gewichte.push(.75, .25, 0, 0);
+    }
+  }
+  stueck('spine_03', haut ? 0 : .002);
+  stueck('lowerarm_l', haut ? 0 : .002);
+  if (!haut) stueck('spine_03', .005);
+  for (const s of ['l', 'r']) stueck('thigh_' + s, haut ? 0 : .002, 'pelvis');
+  if (!haut) stueck('foot_l', .002);
+  const g = new T.BufferGeometry().setFromPoints(punkte).setIndex(punkte.map((_, i) => i));
+  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(gelenke, 4));
+  g.setAttribute('skinWeight', new T.Float32BufferAttribute(gewichte, 4));
+  const netz = new T.SkinnedMesh(g);
+  netz.bind(s, new T.Matrix4());
+  netz.userData.bau = 'foersterSchnitt';
+  if (!haut) netz.userData.schneider = { hemd: [0, 6], weste: [6, 3], hose: [9, 6], stiefel: [15, 3] };
+  return netz;
+}
+
+const haltungen = [
+  ['Stand', 'Idle', 0],
+  ['Gehen links vor', 'Koerper_Gang', 0],
+  ['Gehen rechts vor', 'Koerper_Gang', .5],
+  ['Laufen', 'Koerper_Laufschritt', .25],
+  ['Arm vorn', 'Koerper_Griff', .99],
+  ['Hocke', 'Koerper_Landung_Hart', .25],
+] as const;
+
+// Das Schermaß bleibt die Prüfgröße. Die zehn am stärksten verlängerten
+// Einzelkanten dienen der Fehlersuche. Eine gemeinsame Kante nur einmal zählen.
+function kantenbericht(kleid: T.SkinnedMesh, index: number[], stand: Punkte) {
+  const { skinIndex, skinWeight } = kleid.geometry.attributes;
+  const bahnen: Record<string, [number, number]> = kleid.userData.bahnen ?? kleid.userData.schneider;
+  const ort = (i: number) => stand[i].toArray().map(x => (1000 * x).toFixed(2)).join('/');
+  const gewichte = (i: number) => [0, 1, 2, 3].filter(k => skinWeight.getComponent(i, k) > 0)
+    .map(k => kleid.skeleton.bones[skinIndex.getComponent(i, k)].name + '=' + skinWeight.getComponent(i, k).toFixed(5)).join(' ');
+  // UV-Nähte können dieselbe Kante mit zwei Indexpaaren führen.
+  const ortId = stand.map(p => p.toArray().map(x => Math.round(x * 1e6)).join('/'));
+  const kanten = new Map<string, { a: number; b: number; teil: string; laenge: number; zug: number; pose: string }>();
+  for (const [teil, [ab, n]] of Object.entries(bahnen)) for (let i = ab; i < Math.min(index.length, ab + n); i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = index[i + j], b = index[i + (j + 1) % 3];
+      const id = [ortId[a], ortId[b]].sort().join('–');
+      kanten.set(id, { a, b, teil, laenge: stand[a].distanceTo(stand[b]), zug: 0, pose: 'Stand' });
+    }
+  }
+  return {
+    ergaenze(pose: string, lage: Punkte) {
+      for (const k of kanten.values()) {
+        const zug = lage[k.a].distanceTo(lage[k.b]) / k.laenge - 1;
+        if (zug > k.zug) { k.zug = zug; k.pose = pose; }
+      }
+    },
+    ausgabe() {
+      console.log('Zehn größte Kantenverlängerungen, Standorte in mm, Knochen nach dem Laden');
+      for (const k of [...kanten.values()].sort((a, b) => b.zug - a.zug).slice(0, 10)) {
+        console.log(k.pose, k.teil, (100 * k.zug).toFixed(3) + '%', ort(k.a), gewichte(k.a), '–', ort(k.b), gewichte(k.b));
+      }
+    },
+  };
+}
+
+async function pruefe(kunst: boolean) {
+  const { scene } = await lade(kunst ? 'public/figuren/held/m-foerster-fern.glb' : datei);
+  const netze = netzeVon(scene);
+  let kleid: T.SkinnedMesh, haut: T.SkinnedMesh;
+  if (kunst) {
+    for (const netz of netze) netz.userData.bau = 'foersterSchnitt';
+    kleid = probe(netze[0], false);
+    haut = probe(netze[0], true);
+    scene.add(kleid, haut);
+    const w = kleid.geometry.getAttribute('skinWeight');
+    w.setX(0, .5);
+    assert.equal(gewichtsfehler(kleid), .25);
+    w.setX(0, .75);
+  } else {
+    budget(datei, netze, 90_000);
+    const fern = datei.replace('.glb', '-fern.glb');
+    budget(fern, netzeVon((await lade(fern)).scene), 9000);
+    kleid = netze.find(o => !Array.isArray(o.material) && o.material.name === 'Schneider')!;
+    haut = netze.find(o => o.name === 'Kopf')!;
+    assert(kleid && haut, 'Kleid oder sichtbare Haut fehlt');
+  }
+  const bereiche: Bereiche = kleid.userData.schneider, index = Array.from(kleid.geometry.index!.array);
+  const stiefel = netze.find(n => n.name === 'Stiefel_Feet');
+  if (!kunst) assert(stiefel || bereiche.stiefel, 'Stiefel fehlen');
+  let bis = 0;
+  for (const teil of teile) {
+    if (teil === 'stiefel' && stiefel) continue;
+    const [start, anzahl] = bereiche[teil];
+    assert(start === bis && anzahl > 0 && anzahl % 3 === 0, 'Ungültiger Bereich ' + teil);
+    bis += anzahl;
+  }
+  assert.equal(bis, index.length);
+  const stoff = index.slice(0, bereiche.stiefel?.[0] ?? index.length);
+  assert(stoff.length / 3 <= 42_000, 'Kleidung über 42.000 Dreiecke');
+  const teilIndex = (teil: keyof Bereiche) => {
+    const [start, anzahl] = bereiche[teil];
+    return index.slice(start, start + anzahl);
+  };
+  function pruefeBundUndSchaft(lage: Punkte, name: string) {
+    if (!stiefel || kunst) return;
+    const bahnen: Bahnen = kleid.userData.bahnen;
+    const [start, n] = bahnen['hose-besatz-lederguertel'];
+    const hose = baum(lage, teilIndex('hose'));
+    const weste = baum(lage, teilIndex('weste'));
+    const guertel = schnitte(baum(lage, stoff.slice(start, start + n)), weste);
+    const uebergriff = schnitte(hose, weste);
+    const bahn = (teil: string) => stoff.slice(bahnen[teil][0], bahnen[teil][0] + bahnen[teil][1]);
+    const leinen = ['hemd-passe', 'hemd-vorderteil-p', 'hemd-vorderteil-m'].flatMap(bahn);
+    const kragen = schnitte(baum(lage, bahn('hemd-kragen')), baum(lage, leinen));
+    if (kragen) befunde.push(name + ' Kragen/Passe oder Vorderteil ' + kragen);
+    if (uebergriff) befunde.push(name + ' Weste/Hose ' + uebergriff);
+    const bund = schnitte(baum(lage, teilIndex('hemd')), hose);
+    const schuh = schnitte(baum(welt(stiefel), Array.from(stiefel.geometry.index!.array)), hose);
+    if (guertel || bund || schuh) befunde.push(name + ' Weste/Gürtel ' + guertel + ', Hemd/Hose ' + bund + ', Stiefel/Hose ' + schuh);
+  }
+  const vorher = Math.max(gewichtsfehler(kleid), stiefel ? gewichtsfehler(stiefel) : 0, kunst ? 0 : await roherFehler());
+  menschlicheMasse(scene, 'm');
+  drehtMit(scene);
+  const fehler = Math.max(vorher, gewichtsfehler(kleid));
+  const clips = haltungFuer(animations, scene, 'm', true);
+  const mixer = new T.AnimationMixer(scene);
+  let stand: Punkte | undefined, bericht: ReturnType<typeof kantenbericht> | undefined;
+  const befunde: string[] = [];
+  console.log((kunst ? 'Künstliche Flächen' : datei) + ' · größte Abweichung der Gewichtssumme von 1', fehler);
+  if (fehler > 1e-6) befunde.push('Gewichtssumme'); // Float32-Rundung
+  for (const [name, clipname, anteil] of haltungen) {
+    const clip = clips.find(c => c.name === clipname)!;
+    mixer.stopAllAction();
+    mixer.clipAction(clip).reset().play();
+    mixer.setTime(clip.duration * anteil);
+    scene.updateMatrixWorld(true);
+    const ort = (n: string) => scene.getObjectByName(n)!.getWorldPosition(new T.Vector3());
+    // Verhindert einen scheinbar grünen Durchlauf bei stehendem Skelett. Spielblick entlang −Z.
+    const schritt = ort('foot_l').z - ort('foot_r').z;
+    if (name === 'Gehen links vor') assert(schritt < -.3);
+    if (name === 'Gehen rechts vor' || name === 'Laufen') assert(schritt > .3);
+    if (name === 'Arm vorn') assert(ort('hand_l').z < ort('upperarm_l').z - .35);
+    if (name === 'Hocke') assert(ort('pelvis').y < .6);
+
+    const lage = welt(kleid);
+    stand ??= lage;
+    pruefeBundUndSchaft(lage, name);
+    if (!kunst) {
+      bericht ??= kantenbericht(kleid, stoff, stand);
+      bericht.ergaenze(name, lage);
+    }
+    const dehnung = zug(stand, lage, stoff);
+    const hautnetz = baum(welt(haut), Array.from(haut.geometry.index!.array));
+    if (!kunst) {
+      if (name === 'Stand') {
+        const bahnen: Bahnen = kleid.userData.bahnen;
+        const bahn = (n: string) => stoff.slice(bahnen[n][0], bahnen[n][0] + bahnen[n][1]);
+        if (!umschlag(stand, bahn('hemd-kragen'), ort('neck_01'))) befunde.push('Umlaufsinn am Kragenumschlag');
+        const mantel = baum(stand, stoff);
+        const auflage = baum(stand, [...bahn('hemd-vorderteil-p'), ...bahn('hemd-vorderteil-m'),
+          ...bahn('hemd-aermel-p'), ...bahn('hemd-aermel-m'), ...bahn('hemd-passe')]);
+        const hosenstoff = baum(stand, ['vorderteil-p', 'vorderteil-m', 'hinterteil-p', 'hinterteil-m']
+          .flatMap(n => bahn('hose-' + n)));
+        for (const n of ['saumbruch', 'umschlagkante']) {
+          const besatz = bahn('hose-besatz-' + n);
+          const farbe = kleid.geometry.getAttribute('color');
+          assert(besatz.every(i => Math.abs(farbe.getX(i) - .060) < .001), 'Wollköper fehlt am ' + n);
+          if (schnitte(hosenstoff, baum(stand, besatz))) befunde.push('Schnitt am ' + n);
+        }
+        for (const seite of [-1, 1]) {
+          const schuh = seite < 0 ? 'links' : 'rechts';
+          const s = schaft(stiefel ? welt(stiefel) : stand, stiefel ? Array.from(stiefel.geometry.index!.array) : teilIndex('stiefel'),
+            stand, teilIndex('hose'), bahn('hose-besatz-saumbruch'), seite);
+          console.log('Schaft', schuh, mm(s.frei), 'mm frei, Saum', mm(s.ueberdeckung), 'mm unter Schaftrand');
+          // R4 lag der Saum im Stand 31,07 bzw. 31,10 mm unter der
+          // Schaftkante. Auftrag R5 verlängert genau diese Beine um 50–60 mm.
+          const vorher = seite < 0 ? .03107 : .03110;
+          const laenger = s.ueberdeckung - vorher;
+          if (laenger < .05 || laenger > .06) befunde.push('Saum ' + schuh + ' Zugabe außerhalb 50–60 mm');
+          if (s.frei > .03) befunde.push('Schaft ' + schuh + ' über 30 mm frei');
+          const vorn = bahn('weste-vorderteil-' + (seite < 0 ? 'p' : 'm'));
+          const zugabe = (seite < 0 ? .969 : .977) - Math.min(...vorn.map(i => stand![i].y));
+          const spitze = spitzen(stand, bahn('hemd-kragen'), mantel, seite, 1.47);
+          const schulter = luft(stand, vorn, auflage, p => p.y > 1.46 && (p.x + .014) * seite > .16);
+          console.log(schuh, 'Westenzugabe', mm(zugabe), 'mm · Schulterluft bis', mm(schulter.max),
+            'mm · Kragenspitze frei', Math.round(spitze.frei * 1e6), 'von', Math.round(spitze.gesamt * 1e6), 'mm²');
+          // Setzungen zur Formkontrolle am R4-Schnitt. Je Spitze
+          // mindestens 8 cm² und zwei Drittel der Fläche frei.
+          if (spitze.frei < .0008 || spitze.frei < spitze.gesamt * 2 / 3) befunde.push('Kragenspitze ' + schuh);
+          if (schulter.max > .012) befunde.push('Schulter ' + schuh + ' über 12 mm');
+          if (Math.abs(zugabe - .030) > .003) befunde.push('Westenzugabe ' + schuh);
+        }
+      }
+      console.log(name, passprobe(kleid, stoff, stand, lage, hautnetz, name, befunde, true));
+    }
+    const tiefe = hauttiefe(hautnetz, lage, stoff, !kunst);
+    // Am ausgeschnittenen Hals ist der Lotabstand kein geschlossenes
+    // Volumen. Die wirklichen Dreiecksschnitte daher zusätzlich zählen.
+    const hautpaare = schnitte(hautnetz, baum(lage, stoff));
+    const paare = schnitte(baum(lage, teilIndex('hemd')), baum(lage, teilIndex('weste')));
+    console.log(`${name} · ${clipname} ${anteil * 100} % · Haut ${(tiefe.max * 1000).toFixed(3)} mm (Lot bisher ${(tiefe.roh * 1000).toFixed(3)} mm, ${hautpaare} Schnittpaare) · Hemd/Weste ${paare} Schnittpaare · Zug ${(100 * dehnung.max).toFixed(3)} % (${dehnung.darueber} Dreiecke über 60 %)`);
+    if (tiefe.max > HAUT) befunde.push(name + ' Haut über 3 mm bei ' + tiefe.ort.toArray().map(x => x.toFixed(4)).join('/') + ' m');
+    if (paare) befunde.push(name + ' Hemd/Weste');
+    if (dehnung.max > ZUG) befunde.push(name + ' Zug über 60 % im Dreieck ' + dehnung.dreieck);
+  }
+  if (!kunst && stand && process.argv.includes('--schritte')) {
+    // Übergänge mitprüfen. Neben den Stützstellen der Gewichtssuche auch
+    // Zwischenbilder, die der Bau nicht gesehen hat.
+    for (const clipname of ['Koerper_Gang', 'Koerper_Laufschritt']) {
+      const clip = clips.find(c => c.name === clipname)!;
+      mixer.stopAllAction();
+      mixer.clipAction(clip).reset().play();
+      for (let i = 0; i < 24; i++) {
+        mixer.setTime(clip.duration * i / 24);
+        scene.updateMatrixWorld(true);
+        const lage = welt(kleid), dehnung = zug(stand, lage, stoff);
+        const paare = schnitte(baum(lage, teilIndex('hemd')), baum(lage, teilIndex('weste')));
+        const hautnetz = baum(welt(haut), Array.from(haut.geometry.index!.array));
+        const hautpaare = schnitte(hautnetz, baum(lage, stoff));
+        const kontakt = hautpaare ? hauttiefe(hautnetz, lage, stoff, true) : undefined;
+        const name = clipname + ' ' + i + '/24';
+        pruefeBundUndSchaft(lage, name);
+        const masse = passprobe(kleid, stoff, stand, lage, hautnetz, name, befunde, false);
+        bericht?.ergaenze(name, lage);
+        console.log(name, masse, 'Hautpaare', hautpaare, 'Hemd/Weste', paare, 'Zug', (100 * dehnung.max).toFixed(3) + ' %',
+          kontakt ? 'Haut ' + (kontakt.max * 1000).toFixed(3) + ' mm' : '');
+        if (paare) befunde.push(name + ' Hemd/Weste');
+        if (dehnung.max > ZUG) befunde.push(name + ' Zug über 60 % im Dreieck ' + dehnung.dreieck);
+        if (kontakt && kontakt.max > HAUT) befunde.push(name + ' Haut über 3 mm');
+      }
+    }
+  }
+  bericht?.ausgabe();
+  assert.deepEqual(befunde, []);
+}
+
+await pruefe(true);
+if (existsSync(datei)) await pruefe(false);
+else console.log('Echte Schnittprüfung ausstehend, ' + datei + ' fehlt.');

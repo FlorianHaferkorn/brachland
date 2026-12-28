@@ -2,6 +2,7 @@
  * D920: Teile der Magd ohne Simulation: Gummistiefel, Hemdkragen, Schürzenbänder, Unterarme und Hände. Alle in der Bindepose, Meter, vorn −z.
  * Jedes Teil liefert `pos nor uv far gel gew idx` wie `heldfein.mjs`; `uv` in Metern Stoff, damit jede Kachel ihre wahre Grösse behält.
  */
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { gewichte, raster, spannweite, TAILLE } from './kleidbau.mjs';
 
 const klemme = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), stufe = (a, b, v) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -20,6 +21,19 @@ export function netz(P, F, karte, G, nr, farbe = () => [1, 1, 1], steh) {
   const aus = { pos: [], nor: [], uv: [], far: [], gel: [], gew: [], idx: [], ...(steh ? { steh: [] } : {}) }, m = new Map(), ecke = (i, u) => { const s = i + ':' + u.map(v => v.toFixed(4)).join(); if (m.has(s)) return m.get(s); const j = aus.pos.length / 3; m.set(s, j); aus.pos.push(...P[i]); if (steh) aus.steh.push(...Q[i]); aus.nor.push(...eins(N[i])); aus.uv.push(...u); aus.far.push(...farbe(P[i], eins(N[i]), i)); for (let k = 0; k < 4; k++) { aus.gel.push(G[i][k] ? nr.get(G[i][k][0]) : 0); aus.gew.push(G[i][k]?.[1] ?? 0); } return j; };
   F.forEach((q, f) => { const e = q.map((i, j) => ecke(i, karte[f][j])); aus.idx.push(e[0], e[1], e[2]); if (q.length > 3) aus.idx.push(e[0], e[2], e[3]); }); return aus;
 }
+/** Wie im Figurenbau. MeshoptSimplifier.ready vor dem Aufruf abwarten.
+ * n.fest schützt ausgewählte Ecken wie den vorderen Hemdkragen. */
+export function verringere(n, dreiecke) {
+  if (n.idx.length / 3 <= dreiecke) return n;
+  const z = n.pos.length / 3, b = 11, merk = new Float32Array(z * b);
+  // Der Lidschluss zählt als Merkmal mit (in cm), sonst reisst das geschlossene Lid an ausgedünnten Stellen auf.
+  for (let i = 0; i < z; i++) merk.set([...n.nor.slice(3 * i, 3 * i + 3), ...n.uv.slice(2 * i, 2 * i + 2), ...n.far.slice(3 * i, 3 * i + 3),
+    ...(n.lid ? n.lid.slice(3 * i, 3 * i + 3).map(v => v * 100) : [0, 0, 0])], b * i);
+  const [idx, fehler] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(n.idx), Float32Array.from(n.steh ?? n.pos), 3,
+    merk, b, [.35, .35, .35, .6, .6, .25, .25, .25, .5, .5, .5], n.fest ?? null, dreiecke * 3, .05, []);
+  return { ...n, idx: [...idx], fehler };
+}
+
 /** Gitter aus Ringen gleicher Länge. `zu` schliesst jeden Ring. */
 function ringe(R, zu, uv) {
   const b = R[0].length, P = R.flat(), F = [], karte = []; for (let i = 0; i + 1 < R.length; i++) for (let j = 0; j < (zu ? b : b - 1); j++) { const k = (j + 1) % b; F.push([i * b + j, i * b + k, (i + 1) * b + k, (i + 1) * b + j]); karte.push([uv(i, j), uv(i, j + 1), uv(i + 1, j + 1), uv(i + 1, j)]); }

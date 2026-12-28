@@ -1,6 +1,7 @@
 /**
  * BRACHLAND — Stoff fallen lassen, ohne Blender (D923)
  *
+ *   node tools/stofffall.mjs foerster [blender]    D1575, bewegter Körper und Nähte
  *   node tools/stofffall.mjs <ordner> [sekunden=2]
  *
  * Liest, was `kleidbau.mjs vor` schreibt (Körper und Teile in der Standhaltung, Schnitt, Halt), und schreibt je Teil
@@ -48,7 +49,7 @@ class Grund {
     const l = Math.hypot(e[3], e[4], e[5]) || 1; for (let k = 0; k < 3; k++) { aus[o + k] = e[k] / s; aus[o + 3 + k] = e[3 + k] / l; }
   }
 }
-function faeden(F, R, z, flach) {
+export function faeden(F, R, z, flach) {
   const kante = new Map(), nachbar = Array.from({ length: z }, () => new Set()), feind = Array.from({ length: z }, () => new Set()), zug = [], schraeg = [], bieg = [], weit = [], l = (a, b) => Math.hypot(R[a][0] - R[b][0], R[a][1] - R[b][1], R[a][2] - R[b][2]);
   for (const q of F) { q.forEach((a, j) => { const b = q[(j + 1) % q.length]; if (a === b) return; nachbar[a].add(b); nachbar[b].add(a); kante.set(a < b ? a * 1e6 + b : b * 1e6 + a, [a, b]); }); if (q.length === 4) { schraeg.push([q[0], q[2]], [q[1], q[3]]); feind[q[0]].add(q[2]); feind[q[2]].add(q[0]); feind[q[1]].add(q[3]); feind[q[3]].add(q[1]); } }
   zug.push(...kante.values());
@@ -88,10 +89,19 @@ function selbst(P, W, z, R, r) {
   for (let i = 0; i < z; i++) { const k = key(...c(i)); if (!g.has(k)) g.set(k, []); g.get(k).push(i); }
   for (let i = 0; i < z; i++) { const [a, b, d] = c(i); for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let w = -1; w <= 1; w++) for (const j of g.get(key(a + x, b + y, d + w)) ?? []) { if (j <= i || !(W[i] + W[j])) continue; const u = P[3 * i] - P[3 * j], v = P[3 * i + 1] - P[3 * j + 1], q = P[3 * i + 2] - P[3 * j + 2], l = Math.hypot(u, v, q); if (l >= r || l < 1e-7 || Math.hypot(R[i][0] - R[j][0], R[i][1] - R[j][1], R[i][2] - R[j][2]) < 2.2 * r) continue; const k = (r - l) / l * .5 / (W[i] + W[j]); for (const [e, n] of [[0, u], [1, v], [2, q]]) { P[3 * i + e] += W[i] * k * n; P[3 * j + e] -= W[j] * k * n; } } }
 }
-const t0 = performance.now(), koerper = lies('koerper'), grund = new Grund(); grund.dazu(koerper.info.F, koerper.P);
-for (const name of (wahl.teile ?? Object.keys(STOFF).join(',')).split(',')) { if (!existsSync(join(ordner, name + '.json'))) continue; const teil = lies(name), ruhe = Float64Array.from(teil.P), P = falle(name, teil, grund), { fein, ...s } = STOFF[name]; writeFileSync(join(ordner, name + '-aus.f32'), Float32Array.from(P)); let F = teil.info.F, Q = P;
-  if (fein) { // Ruheform: der geteilte Zuschnitt. Reihenfolge der Ecken wie in `verfeinere` (kleidbau.mjs).
-    const drei = A => Array.from({ length: A.length / 3 }, (_, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]]), t = teile(F, drei(P)), r = teile(F, drei(ruhe)).X, h = teile(F, teil.info.halt.map(v => [v, 0, 0])).X.map(p => p[0]), g = fein.laenge * s.imStand;
-    let saat = 5; const zufall = () => (saat = (saat * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - .5; F = t.F; Q = falle(name, { info: { F, schnitt: r.map(p => p.map(v => v * g)), halt: h, z: r.length }, P: Float64Array.from(t.X.flat().map(v => v + .001 * zufall())) }, grund, { ...s, ...fein, imStand: 0 }, fein.dauer); writeFileSync(join(ordner, name + '-fein.f32'), Float32Array.from(Q)); }
-  grund.dazu(F, Q); }
-console.log(((performance.now() - t0) / 1000).toFixed(1) + ' s');
+if (process.argv[1]?.endsWith('/stofffall.mjs')) {
+  if (ordner === 'foerster') {
+    const { berechne } = await import('./foersterfall.mjs');
+    await berechne(faeden, rest[0]);
+  } else bisher();
+}
+
+function bisher() {
+  const t0 = performance.now(), koerper = lies('koerper'), grund = new Grund(); grund.dazu(koerper.info.F, koerper.P);
+  for (const name of (wahl.teile ?? Object.keys(STOFF).join(',')).split(',')) { if (!existsSync(join(ordner, name + '.json'))) continue; const teil = lies(name), ruhe = Float64Array.from(teil.P), P = falle(name, teil, grund), { fein, ...s } = STOFF[name]; writeFileSync(join(ordner, name + '-aus.f32'), Float32Array.from(P)); let F = teil.info.F, Q = P;
+    if (fein) { // Ruheform: der geteilte Zuschnitt. Reihenfolge der Ecken wie in `verfeinere` (kleidbau.mjs).
+      const drei = A => Array.from({ length: A.length / 3 }, (_, i) => [A[3 * i], A[3 * i + 1], A[3 * i + 2]]), t = teile(F, drei(P)), r = teile(F, drei(ruhe)).X, h = teile(F, teil.info.halt.map(v => [v, 0, 0])).X.map(p => p[0]), g = fein.laenge * s.imStand;
+      let saat = 5; const zufall = () => (saat = (saat * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - .5; F = t.F; Q = falle(name, { info: { F, schnitt: r.map(p => p.map(v => v * g)), halt: h, z: r.length }, P: Float64Array.from(t.X.flat().map(v => v + .001 * zufall())) }, grund, { ...s, ...fein, imStand: 0 }, fein.dauer); writeFileSync(join(ordner, name + '-fein.f32'), Float32Array.from(Q)); }
+    grund.dazu(F, Q); }
+  console.log(((performance.now() - t0) / 1000).toFixed(1) + ' s');
+}

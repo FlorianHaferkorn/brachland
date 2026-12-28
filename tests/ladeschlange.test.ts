@@ -18,6 +18,13 @@ assert.equal(b.map, a.map, 'Haarfoto geteilt'); assert.equal(hb.weg(), 1); asser
 gibBilderFrei(a); assert.equal(ha.weg(), 0, 'die zweite Figur braucht sie noch'); gibBilderFrei(b); assert.equal(ha.weg(), 1, 'mit der letzten Figur frei'); gibBilderFrei(c); assert.equal(ka.weg(), 1); assert.equal(kb.weg(), 0);
 const neu = bild('Haarfoto'), e = m(neu.t); teileBilder(e); assert.equal(e.map, neu.t, 'nach dem Freigeben beginnt es von vorn');
 
+// D1575: Nur die Försterprobe besitzt die ungeteilte Faltenkarte.
+const falten = bild('Förster Falten');
+const filz = new THREE.MeshStandardMaterial({ aoMap: falten.t });
+filz.userData.stofffall = true;
+gibBilderFrei(filz);
+assert.equal(falten.weg(), 1);
+
 // D930
 { // Übersetzt wird für das Ziel der Hauptkamera, nicht für das des Spiegelbilds; danach steht alles wieder wie vorher.
   const szene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(), spiegel = new THREE.PerspectiveCamera(), haupt = new THREE.WebGLRenderTarget(4, 4), nebenan = new THREE.WebGLRenderTarget(2, 2), vorher = szene.onBeforeRender; let ziel: THREE.WebGLRenderTarget | null = null, uebersetztFuer: unknown;
