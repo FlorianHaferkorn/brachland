@@ -463,11 +463,11 @@ owns: *.test.ts
 | `brachensaum.test.ts` | Fugen, Wegefreiheit, Kartenmaßstab und Auflage nach dem Laden. |
 | `wildwand.test.ts` | D1724 · Ablaufspuren und Moos an aufgegebenen Häusern. |
 | `wildefeu.test.ts` | D1724 · Haftstellen, Fenster, Deckung, Dachanschluss und Durchlicht im Efeuatlas. |
-| `ortsgehoelz.test.ts` | D1724 · Blattlagen, Hecken an Einfahrten und vor Öffnungen, Altgras, freie Wege, Neigung, Dürrständer und Auswahl an vier Kartenpunkten. |
+| `ortsgehoelz.test.ts` | D1724 · Hecken, Altgras, Neigung, Dürrständer, Saum vor echten Öffnungen, Kampfkreis, freie Wege und Bestand an vier Kartenpunkten. |
 | `wildplatten.test.ts` | D1724 · Fugen, Tritt und Auflage, Übergang zur Streu und Laubpalette. |
 | `wildfarbe.test.ts` | D1724 · Holzmaske, Lichtweg, Randverlauf und Kronendecke. |
-| `wildpuffer.test.ts` | D1724 · Bildfrist mit Prüfuhr, Teilübertragungen, Fernbestand und Wurzelfächer. |
-| `wildmodell.test.ts` | GLB im Spiel-Lader mit Meshopt und WebP, Blattmaß, UV-Verhältnis, Holzauflage und Stufenbudget. |
+| `wildpuffer.test.ts` | D1724 · Bildfrist mit Prüfuhr, Teilübertragungen nach Sichtwechsel, Fernbestand und Wurzelfächer. |
+| `wildmodell.test.ts` | GLB im Spiel-Lader mit Meshopt und WebP, lokale Scanmaße, Horstatlas, Blattmaß, UV-Verhältnis, Holzauflage und Stufenbudget. |
 | `wildprobe.ts` | D1724 · Kartenaufbau für die Prüfung in jeder Region. |
 | `wildwechsel.test.ts` | Schneisen, Türseiten, Rasterweg zu Aufträgen, Vorkommen und Rastplätzen. |
 | `wildwuchs.test.ts` | D1722–D1724 · Stammplan, Wuchshöhen, Flächen, Bodenauflage, Licht und Dreiecksschätzung. |

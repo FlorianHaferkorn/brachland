@@ -97,7 +97,8 @@ test('D1722–1724 · Spielkarte, Pflanzenfüße, Licht, freie Wege und Rechenbu
   assert(wildwuchsBudget.dreiecke<=900000 && wildwuchsBudget.aufrufe<=45);
   console.log(id,'· m² je Zone',wild.flaeche,'Bäume vorher, erhalten, neu, gesamt',wild.zuvor,wild.alt.length,wild.staemme.length,staemme.length);
   if(id==='oental') for(const [x,z] of [[1330,-215],[688,-680],[1346.55,420.43],[1486,-702]]) {
-    const kosten=wildwuchsKosten(wild.pflanzen,x,z);
+    const kosten=wildwuchsKosten(wild.pflanzen,x,z,wild.saum);
+    assert.equal(kosten.mitSaum,x===1330);
     console.log('Zusatznetze inkl. Sonnenpass',x,z,kosten);
     assert.equal(kosten.ausgelassen,0);
     assert(kosten.mitReserve.dreiecke<=900000 && kosten.mitReserve.aufrufe<=45);
@@ -114,7 +115,8 @@ test('D1722–1724 · Spielkarte, Pflanzenfüße, Licht, freie Wege und Rechenbu
     const erwartet=innerhalb(wild.pflanzen), erreicht=innerhalb(nachzug);
     assert.equal(erreicht.length,erwartet.length);
     assert.deepEqual(erreicht,erwartet);
-    const kosten=wildwuchsKosten(nachzug,1330,-215);
+    assert.deepEqual(lauf.saum,wild.saum);
+    const kosten=wildwuchsKosten(nachzug,1330,-215,lauf.saum);
     console.log('Gestaffelt am Startpunkt',kosten);
     assert.equal(kosten.ausgelassen,0);
     assert(kosten.mitReserve.dreiecke<=900000 && kosten.mitReserve.aufrufe<=45);

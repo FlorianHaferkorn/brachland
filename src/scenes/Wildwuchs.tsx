@@ -4,13 +4,15 @@ import { Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef
 import { useFrame, useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { WILDPAKET, wildlader } from './wildlader.js';
-import { wildbild, ordne, schreibePflanzen } from './wildpuffer.js';
+import { wildbild, ordne, schreibePflanzen, sichteWildpflanzen } from './wildpuffer.js';
 import type { wildstart } from '../world/wildstand.js';
 import { meldeAufbau } from './ladezeit.js';
 import { SPIELPAUSE, useSpielbild } from './spielbild.js';
 import { baueWindMaterial, windAusHoehe } from '../world/windmaterial.js';
 import { landschaftsStrauchGeometrie, hofStrauchMaterial } from '../world/hofstrauch.js';
 import { heckenform } from './Heckenform.js';
+import { Haussaum } from './Haussaum.js';
+import { SAUMWIND } from '../world/haussaum.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import { mitKameralaub } from '../world/kameralaub.js';
@@ -39,7 +41,7 @@ function scanmaterial(szene:THREE.Group) {
   const netz=szene.getObjectByName('strauch1_0') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
   const basis=netz.material.clone();
   basis.alphaToCoverage=true;
-  const wind=baueWindMaterial({amplitude:.054,durchlass:.32,randFarbe:new THREE.Color(0),randStaerke:0},basis);
+  const wind=baueWindMaterial({amplitude:SAUMWIND,durchlass:.32,randFarbe:new THREE.Color(0),randStaerke:0},basis);
   mitKameralaub(wind.material);
   mitRegenfilm(wind.material,'blatt');
   const einheit=new THREE.Matrix4();
@@ -83,15 +85,21 @@ function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scan
       const warm=.035*Math.sin(p.x*3.1+p.z*1.7);
       mesh.setColorAt(i,ton.setRGB(1+warm,1+warm*.25,1-warm));
     });
+    // D736 prüft die volle Windhülle vor dem Upload. Die Rückgabe stellt
+    // die feste Reihenfolge vor dem nächsten Teilupdate wieder her.
     mesh.boundingSphere=null;
+    return sichteWildpflanzen(mesh);
   },[pflanzen,max]);
   return <instancedMesh ref={ref} args={[geo,material,max]}
     name={'Wildwuchs '+form+' '+stufe} frustumCulled={false} receiveShadow />;
 }
 
 const baeume=new WeakMap<Wildpflanze,PropInstanz>();
+const baumteile=new WeakMap<Wildgruppe,PropChunk>();
 export function baumgruppe(g:Wildgruppe):PropChunk {
   if(!istBaum(g.form)) throw Error('Scan im Baumweg');
+  const alt=baumteile.get(g);
+  if(alt) return alt;
   const b=baumdatei(g.form,g.stufe), art=b.art==='buche'?'laubbaum':'nadelbaum';
   const instanzen=g.pflanzen.map(p=>{
     let baum=baeume.get(p);
@@ -102,8 +110,10 @@ export function baumgruppe(g:Wildgruppe):PropChunk {
     }
     return baum;
   });
-  return {art,variante:b.variante,instanzen,mitte:[g.pflanzen[0].x,g.pflanzen[0].z],
+  const teil:PropChunk={art,variante:b.variante,instanzen,mitte:[g.pflanzen[0].x,g.pflanzen[0].z],
     radius:daten.sichtM.baumFern*2,sichtweite:daten.sichtM.baumFern};
+  baumteile.set(g,teil);
+  return teil;
 }
 
 export type Wald=ReturnType<typeof wildstart> & {anmelden:(staemme:Stamm[])=>void};
@@ -122,13 +132,14 @@ function Stammplaetze({wald,gruppen}:{wald:Wald;gruppen:Wildgruppe[]}) {
 }
 type Baum=(c:PropChunk,stufe:Stufe,schatten:boolean,duerr:boolean)=>ReactNode;
 
-function Scanbestand({gruppen,uhr}:{gruppen:Wildgruppe[];uhr:{current:number}}) {
+function Scanbestand({gruppen,uhr,saum}:{gruppen:Wildgruppe[];uhr:{current:number};saum?:Wald['saum']}) {
   const {scene}=useLoader(GLTFLoader,WILDPAKET,wildlader);
   const bild=useMemo(()=>scanmaterial(scene),[scene]);
   useEffect(()=>()=>{bild.wind.material.dispose();bild.holz.dispose();bild.gras.dispose();bild.geometrien.get('altgras_1')?.dispose();},[bild]);
   // Dieselbe Windphase wie die Bestandsbäume, auch bei später geladenem Scan.
   useSpielbild(()=>{ bild.wind.setzeZeit(uhr.current); bild.zeit.value=uhr.current; });
-  return <>{gruppen.map(g=>!istBaum(g.form) &&
+  return <>{saum && <Haussaum pflanzen={saum} netze={bild.geometrien} basis={bild.holz} zeit={bild.zeit} />}
+    {gruppen.map(g=>!istBaum(g.form) &&
     <ScanGruppe key={g.form+g.stufe} gruppe={g} bild={bild} />)}</>;
 }
 
@@ -145,13 +156,16 @@ function nachwuchs(wald:Wald) {
     return teil.staemme;
   }
   function* auswahl(x:number,z:number) {
-    const {gruppen}=yield* index.waehle(x,z);
-    for(const g of gruppen) {
+    const {gruppen,mitSaum}=yield* index.waehle(x,z,wald.saum);
+    for(const [i,g] of gruppen.entries()) {
       const alt=letzte.find(a=>a.form===g.form && a.stufe===g.stufe);
-      if(alt) g.pflanzen=yield* ordne(alt.pflanzen,g.pflanzen);
+      if(!alt) continue;
+      g.pflanzen=yield* ordne(alt.pflanzen,g.pflanzen);
+      if(g.pflanzen.length===alt.pflanzen.length && g.pflanzen.every((p,j)=>p===alt.pflanzen[j]))
+        gruppen[i]=alt;
     }
     letzte=gruppen;
-    return gruppen;
+    return {gruppen,mitSaum};
   }
   return {x:Infinity,z:Infinity,mx:Infinity,mz:Infinity,nah:false,erweitere,auswahl,
     saat:null as ReturnType<typeof erweitere>|null, sicht:null as ReturnType<typeof auswahl>|null};
@@ -159,10 +173,10 @@ function nachwuchs(wald:Wald) {
 
 export function Wildwuchs({wald,baum,uhr}:{wald:Wald;baum:Baum;uhr:{current:number}}) {
   const lauf=useMemo(()=>nachwuchs(wald),[wald]);
-  const [neu,setze]=useState<Wildgruppe[]>([]);
+  const [neu,setze]=useState<{gruppen:Wildgruppe[];mitSaum:boolean}>({gruppen:[],mitSaum:false});
   // Die Grenze liegt INNERHALB des aufgeschobenen Wechsels. Suspense hält die
   // gezeichneten Gruppen, bis sämtliche Stufen des Nachfolgers geladen sind.
-  const gruppen=useDeferredValue(neu);
+  const {gruppen,mitSaum}=useDeferredValue(neu);
   const teile=useMemo(()=>gruppen.flatMap(g=>!istBaum(g.form)?[]:[{g,c:baumgruppe(g)}]),[gruppen]);
 
   useEffect(()=>()=>meldeAufbau('wildwuchs',false),[]);
@@ -194,7 +208,7 @@ export function Wildwuchs({wald,baum,uhr}:{wald:Wald;baum:Baum;uhr:{current:numb
     meldeAufbau('wildwuchs',!!lauf.saat || !!lauf.sicht || !Number.isFinite(lauf.mx));
   });
   return <>
-    <Suspense fallback={null}><Scanbestand gruppen={gruppen} uhr={uhr} /></Suspense>
+    <Suspense fallback={null}><Scanbestand gruppen={gruppen} uhr={uhr} saum={mitSaum?wald.saum:undefined} /></Suspense>
     <Suspense fallback={null}>
       {teile.map(({g,c})=>baum(c,g.stufe,g.schatten,g.form==='duerr'))}
       <Stammplaetze wald={wald} gruppen={gruppen} />

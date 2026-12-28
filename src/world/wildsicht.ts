@@ -1,6 +1,7 @@
 /** D1724. Die Kartenprobe und der Renderer verwenden dieselbe Auswahl.
  * Keine Sichtkegelannahme: Der ganze Ring einschließlich Sonnenpass zählt. */
 import daten from '../../content/wildwuchs.json';
+import type { Saumpflanze } from './haussaum.js';
 import { baumdatei, istBaum, istGebuesch, istScan, type Modell, type Scan } from './wildmodell.js';
 import { fertigstellen, type Wildpflanze } from './wildwuchs.js';
 
@@ -58,7 +59,7 @@ export function wildindex() {
     if(liste) liste.push(p); else flaeche.set(k,[p]);
   }
 
-  function* waehle(x:number,z:number) {
+  function* waehle(x:number,z:number,saum:readonly Saumpflanze[]=[]) {
     let anzahl=0;
     const rest=new Map<Modell,number>();
     let mindestkosten=0, zahl=0;
@@ -136,19 +137,30 @@ export function wildindex() {
       }
       if(!gesetzt) ausgelassen++;
     }
-    return {gruppen:[...gruppen.values()],dreiecke,aufrufe,ausgelassen};
+    // Ein ortsfestes Netz. Erst nach der unveränderten Bestandswahl buchen,
+    // nie einen Baum, einen Schatten oder eine Nahstufe dafür verdrängen.
+    let mitSaum=false;
+    if(saum.some(p=>(p.x-x)**2+(p.z-z)**2<daten.ort4.rutenFernM**2)) {
+      const kosten=saum.reduce((s,p)=>s+(typeof p.form==='number'?8:dreieckeJeNetz(p.form,'mittel')),0);
+      if(aufrufe<grenzen.aufrufe && dreiecke+kosten<=grenzen.dreiecke) {
+        mitSaum=true;
+        aufrufe++;
+        dreiecke+=kosten;
+      } else ausgelassen+=saum.length;
+    }
+    return {gruppen:[...gruppen.values()],dreiecke,aufrufe,ausgelassen,mitSaum};
   }
   return {waehle,ergaenze};
 }
 
-export function wildsicht(pflanzen:readonly Wildpflanze[]) {
+export function wildsicht(pflanzen:readonly Wildpflanze[],saum?:readonly Saumpflanze[]) {
   const index=wildindex();
   for(const p of pflanzen) index.ergaenze(p);
-  return (x:number,z:number)=>fertigstellen(index.waehle(x,z));
+  return (x:number,z:number)=>fertigstellen(index.waehle(x,z,saum));
 }
 
-export function wildwuchsKosten(pflanzen:readonly Wildpflanze[],x:number,z:number) {
-  const {gruppen,...kosten}=wildsicht(pflanzen)(x,z);
+export function wildwuchsKosten(pflanzen:readonly Wildpflanze[],x:number,z:number,saum?:readonly Saumpflanze[]) {
+  const {gruppen,...kosten}=wildsicht(pflanzen,saum)(x,z);
   const anzahl=stufen.map(stufe=>gruppen.reduce((s,g)=>s+(g.stufe===stufe?g.pflanzen.length:0),0));
   return {...kosten,anzahl,mitReserve:{dreiecke:kosten.dreiecke+reserve.dreiecke,aufrufe:kosten.aufrufe+reserve.aufrufe}};
 }

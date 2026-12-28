@@ -3390,6 +3390,19 @@ export const Wildboden = z.object({
 export type Wildboden=z.infer<typeof Wildboden>;
 
 export const Wildwuchsplan = z.object({
+  haussaum:z.object({
+    quelle:z.string().min(1),ecken:z.tuple([wildPunkt,wildPunkt,wildPunkt,wildPunkt]),zufahrt:wildMeter.int(),
+    schnittM:z.object({strauch1:wildMeter,strauch4:wildMeter,nessel:wildMeter,farn:wildMeter}).strict(),
+    wandPx:wildSpanne(wildMeter),wiesePx:z.tuple([wildMeter,wildMeter,wildMeter]),
+    sockelPx:z.array(z.tuple([wildMeter,z.number().int().nonnegative()])),
+    wand:z.object({strauch1:z.array(wildMeter),strauch4:z.array(wildMeter),nessel:z.array(wildMeter),farn:z.array(wildMeter)}).strict(),
+    wiese:z.object({strauch1:z.array(wildMass),strauch4:z.array(wildMass),nessel:z.array(wildMass),farn:z.array(wildMass)}).strict(),
+    horste:z.array(z.tuple([z.string().min(1),wildMeter,z.tuple([wildMeter,wildMeter,wildMeter,wildMeter])])),
+    gruppenPx:z.array(z.tuple([wildMeter,wildMeter,z.number().int().nonnegative()])),
+  }).strict().refine(s=>s.wiesePx[1]<s.wiesePx[2] &&
+    s.sockelPx.every(([x,i])=>i<s.horste.length && x>=s.wandPx[0] && x<=s.wandPx[1]) &&
+    s.gruppenPx.every(([x,y,i])=>
+    i<s.horste.length && x<=s.wiesePx[0] && y>=s.wiesePx[1] && y<=s.wiesePx[2])),
   blatt3:z.object({quelle:z.string().min(1), jungM:wildSpanne(wildMeter), referenzPx:wildMass, zielM:wildMeter,
     strauchM:wildSpanne(wildMeter), nesselM:wildSpanne(wildMeter)}).strict()
     .refine(b => b.strauchM[0]/.8 <= b.strauchM[1]/1.25 && b.nesselM[0]/.8 <= b.nesselM[1]/1.25

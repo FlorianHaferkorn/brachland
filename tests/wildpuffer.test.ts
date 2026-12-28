@@ -1,9 +1,9 @@
 /** D1724 · Synthetische Uhr und die echten three-Attribute, keine GPU-Messung. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Color, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { BoxGeometry, Color, Frustum, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { SPIELPAUSE } from '../src/scenes/spielbild.js';
-import { bildvorrat, ordne, schreibeKarten, schreibePflanzen } from '../src/scenes/wildpuffer.js';
+import { bildvorrat, ordne, schreibeKarten, schreibePflanzen, sichteWildpflanzen } from '../src/scenes/wildpuffer.js';
 import { KARTEN_JE_BILD, WILDPLAETZE, wildsicht } from '../src/world/wildsicht.js';
 import { fertigstellen, type Wildpflanze } from '../src/world/wildwuchs.js';
 import { efeuvorrat, type EfeuKarte } from '../src/world/efeukarten.js';
@@ -41,6 +41,36 @@ test('Platzwechsel und Auszug ändern nur die betroffenen Matrizen und Farben',(
   assert.equal(netz.count,3);
   assert.deepEqual(netz.instanceMatrix.updateRanges,[{start:16,count:16}]);
   assert.deepEqual(netz.instanceColor!.updateRanges,[{start:3,count:3}]);
+});
+
+test('Wildwuchs · Sichtwechsel und Teilupdate behalten Windrand, Reihenfolge und Farben',()=>{
+  const mesh=new InstancedMesh(new BoxGeometry(.1,.1,.1),undefined,256);
+  const liste=Array.from({length:128},(_,i)=>i===127?1.5:20+i);
+  const setze=(x:number,i:number)=>{
+    mesh.setMatrixAt(i,new Matrix4().makeTranslation(x,0,0));
+    mesh.setColorAt(i,new Color(x,1,1));
+  };
+  schreibePflanzen(mesh,liste,setze);
+  mesh.castShadow=true;
+  assert.equal(sichteWildpflanzen(mesh),undefined);
+  mesh.castShadow=false;
+  const loese=sichteWildpflanzen(mesh)!;
+  const f=new Frustum().setFromProjectionMatrix(new Matrix4());
+  assert(mesh.intersectsFrustum(f));
+  assert.equal(mesh.count,1);
+  assert.equal(mesh.instanceColor!.getX(0),1.5);
+  const stand=mesh.instanceMatrix.version;
+  assert(mesh.intersectsFrustum(f));
+  assert.equal(mesh.instanceMatrix.version,stand);
+  loese();
+  const neu=liste.slice();
+  neu[3]=11;
+  schreibePflanzen(mesh,neu,setze);
+  for(const a of [mesh.instanceMatrix,mesh.instanceColor!]) {
+    assert(a.updateRanges.some(r=>r.start===0 && r.count===a.itemSize*liste.length));
+    for(let i=0;i<neu.length;i++) assert.equal(a.array[a.itemSize*i+(a.itemSize===16?12:0)],neu[i]);
+  }
+  mesh.geometry.dispose();
 });
 
 test('Mehrere Kartenlagen teilen sich 512 Änderungen, ein gedrehter Platz kostet 64 Byte',()=>{

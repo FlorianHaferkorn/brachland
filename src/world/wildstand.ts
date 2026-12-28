@@ -2,6 +2,7 @@
 import daten from '../../content/wildwuchs.json';
 import { scanvorlage } from './wildmodell.js';
 import { altgras } from './ortsgehoelz.js';
+import { haussaum, hofkanten, type Saumpflanze } from './haussaum.js';
 import milbinger from '../../content/milbinger-substanz.json';
 import { BEWOHNER, FRAGMENTE, ORTE, REVIERKARTEN, nachMetern, regentOrt } from '../data/inhalte.js';
 import type { Region, Wildboden } from '../data/schema.js';
@@ -75,6 +76,9 @@ export function wildstart(region:Region, welt:Weltdaten, feld:HoehenFeld, bestan
   const baeume=streuBaeume(TORFSTADEL_AN && region.id==='fahlmoos'
     ? wild.bestand.filter(p=>!istMoorgehoelz(p)) : wild.bestand);
   const raster=baumRaster(baeume);
+  const kanten=region.id==='oental'?hofkanten(welt,meter):undefined;
+  const saum:Saumpflanze[]=[];
+  let angelegt=false;
   raster.wechsel=frei.wechsel;
   raster.hauswiese=wild.hauswiese;
   const straeucher=new Map<number,Wildpflanze[]>();
@@ -115,10 +119,17 @@ export function wildstart(region:Region, welt:Weltdaten, feld:HoehenFeld, bestan
       }
       yield;
     }
+    if(kanten && !angelegt && (x===undefined || z===undefined ||
+      Math.hypot(x-kanten.a[0],z-kanten.a[1])<=(unterholz??radius??Infinity))) {
+      const gruppe=yield* haussaum(kanten,wild.saumplan,wild.saumfrei,
+        (u,v)=>hoeheAufFlaeche(feld,u,v),(u,v)=>kronenlicht(raster,u,v));
+      saum.push(...gruppe);
+      angelegt=true;
+    }
     raster.saatBereit=true;
     return {...neu,pflanzen};
   }
-  return {...wild,raster,ziele,erweitere};
+  return {...wild,raster,ziele,erweitere,saum};
 }
 
 /** Die Kartenprobe wertet alle Scheiben ohne Bildfrist aus. */

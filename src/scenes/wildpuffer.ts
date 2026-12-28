@@ -2,6 +2,7 @@
  * Die Frist gilt pro Spielbild, auch mit Schattenpass und Spiegelung. */
 import * as THREE from 'three';
 import { KARTEN_JE_BILD } from '../world/wildsicht.js';
+import { sichteInstanzen } from '../world/instanzsicht.js';
 import { SPIELPAUSE } from './spielbild.js';
 
 export function bildvorrat(uhr=()=>performance.now()) {
@@ -66,6 +67,18 @@ export function markiere(a:THREE.InstancedBufferAttribute, i:number) {
 }
 
 const belegt=new WeakMap<THREE.InstancedMesh,readonly unknown[]>();
+/** D736 kürzt nur vor dem Zeichnen. Nach dem Rückbau muss der gesamte
+ * umgepackte Teil zum nächsten Upload, auch wenn schreibePflanzen danach
+ * nur einen neuen Platz meldet. Freie Kapazität nie mit übertragen. */
+export function sichteWildpflanzen(mesh:THREE.InstancedMesh) {
+  if(mesh.count<24 || mesh.castShadow) return;
+  const loese=sichteInstanzen(mesh);
+  return ()=>{
+    loese();
+    for(const a of [mesh.instanceMatrix,mesh.instanceColor]) if(a) a.addUpdateRange(0,mesh.count*a.itemSize);
+  };
+}
+
 export function schreibePflanzen<T>(mesh:THREE.InstancedMesh, neu:readonly T[],
   setze:(p:T,i:number)=>void) {
   const alt=belegt.get(mesh);

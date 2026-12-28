@@ -1,6 +1,32 @@
 {
   "quelle": "D1722–1724, Flo 28.12.2026 und ADR-0017. Rund 50 Jahre Sukzession, Pflegeabstände, Höhen, Schneisen und Lichtungsanteil laut Auftrag. Scanmaße [Höhe bzw. Länge, Radius bzw. Halbbreite] und Auflage [x,z] in m aus der lokalen Umrechnung der Poly-Haven-Vorlagen. Vorgabe für Exemplare 0,8–1,25. Alle übrigen Zahlen sind Setzungen. Längen in m, Stamm- und Horstzahlen je ha vor Standortausfällen, Alter als relativer Anteil der Wuchsspanne. Kampf 18 m nach REGENT_AB, Ort 9 m einschließlich Rand.",
   "brachensaum": {"restfugeM":0.003,"randM":0.65,"wandM":3,"laub":0.82,"moos":0.58},
+  "haussaum": {
+    "quelle":"Œntal, OSM-Ecken an den gegenüberliegenden Wänden 1018/1019 und Zufahrt. Gruppen und Lücken nach Flo, siedlung-1 und wiese-1 (Bildspalten und Zeilen in px). Radien der sechs Schnitte in m aufgerundet. Horste aus gras-horste.json mit Kantenmaß und einschließenden Pixelgrenzen aus dem WebP bei Alpha >= 0,30.",
+    "ecken":[[47.7350708,12.0993766],[47.7351214,12.0995211],[47.7350038,12.0994713],[47.7350581,12.0996161]],
+    "zufahrt":214444867,
+    "schnittM":{"strauch1":0.477,"strauch4":0.585,"nessel":0.160,"farn":0.709},
+    "wandPx":[70,778],
+    "wand":{"strauch1":[123,385,693,760],"strauch4":[195,429,612,733],"nessel":[92,160,215,357,443,471,639,711,751],"farn":[119,201,383,478,594,662,750]},
+    "sockelPx":[[105,4],[147,5],[182,4],[217,1],[336,5],[376,2],[402,4],[449,1],[462,4],[518,2],[573,5],[619,4],[655,2],[684,5],[741,0],[763,4]],
+    "wiesePx":[1536,470,1024],
+    "wiese":{"strauch1":[[710,672]],"strauch4":[[423,681],[827,674],[1008,646]],"nessel":[[350,677],[470,672],[649,706],[871,693],[1067,680]],"farn":[[365,708],[460,710],[665,728],[790,716],[938,724],[1031,693]]},
+    "horste":[
+      ["grass_medium_01#00",0.1864,[11,365,99,370]],
+      ["grass_medium_01#02",0.1914,[11,362,31,372]],
+      ["grass_medium_01#09",0.3098,[11,372,206,371]],
+      ["grass_medium_01#04",0.3294,[102,280,13,371]],
+      ["weed_plant_02#00",0.2079,[12,372,253,371]],
+      ["nettle_plant#04",0.2214,[106,276,13,372]],
+      ["dandelion_01#01",0.2002,[11,372,169,372]]
+    ],
+    "gruppenPx":[[255,640,0],[318,625,3],[369,638,1],[506,617,4],[547,610,6],[591,615,2],[636,608,3],
+      [216,773,1],[281,794,3],[324,775,0],[370,764,4],[436,743,1],[475,767,2],[529,777,3],
+      [274,913,3],[351,933,1],[415,964,0],[465,934,2],[523,925,3],[578,936,4],[635,960,1],
+      [866,569,3],[914,581,0],[948,575,6],[1005,581,1],[1062,562,2],[1117,573,3],
+      [872,801,3],[920,807,0],[969,786,2],[1011,772,1],[1068,769,3],[1128,774,4],[1180,767,6],
+      [816,991,1],[863,981,3],[921,976,0],[975,968,2],[1028,967,3]]
+  },
   "wand": {"quelle":"Setzungen D1724 nach Zielbild. Länge sichtbarer Ablaufspuren in m, lineare Reflexionsfaktoren für Algen und Moos. Sockel bis 0,60 m nach Flo. Halbbreite der Läufe in m.",
     "traufM":2.25,"bankM":1.15,"sockelM":0.6,"breiteM":0.23,"algen":[0.12,0.22,0.06],"moos":[0.065,0.32,0.035]},
   "efeu4": {"quelle":"D1724, jedes vierte verlassene Haus und 90–125 Grad Blattton nach Flo. Setzungen für Wuchs in m, Winkel zur Senkrechten, Traufanteil nur an intakten Dachseiten. Rot und Blau relativ zu Grün (linear), Streuung im Rotanteil. Helligkeitsvorlage und Verdeckung aus D1701.",

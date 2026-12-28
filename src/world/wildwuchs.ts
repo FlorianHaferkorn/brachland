@@ -497,7 +497,10 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
     return {pflanzen,staemme,kronen,flaeche};
   }
   const hauswiese=(x:number,z:number)=>!!ortsnah[zelle(x,z)] && abstand(x,z)>=w.pflegeM && !frei.hauptweg(x,z);
-  return {bestand,alt,zuvor,frei,arten,ortsnah,nx,nz,sae,konkurrenz,hauswiese};
+  const saumfrei=(x:number,z:number,r:number,holz:boolean)=>abstand(x,z)>=w.pflegeM+r &&
+    !(holz?frei.gesperrt:frei.amSockelGesperrt)(x,z,r) && strasse(x,z)>=r &&
+    trocken(x,z) && halt(x,z) && !nachbar(x,z,r,true);
+  return {bestand,alt,zuvor,frei,arten,ortsnah,nx,nz,sae,konkurrenz,hauswiese,saumfrei,saumplan:w.haussaum};
 }
 
 export function fertigstellen<T>(lauf:Generator<void,T>) {

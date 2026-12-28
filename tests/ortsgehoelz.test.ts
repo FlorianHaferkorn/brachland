@@ -22,7 +22,7 @@ const {scanmatrix,baumgruppe}=await import('../src/scenes/Wildwuchs.js');
 const {landschaftsStrauchGeometrie}=await import('../src/world/hofstrauch.js');
 const {STRAUCH_BEGINN,strauchHoehe}=await import('../src/world/straucharten.js');
 
-test('Nur der eigene Schalter wählt Runde 6 und lädt dabei den Bestand',()=>{
+test('Nur der eigene Schalter wählt den Wildwuchs und lädt dabei den Bestand',()=>{
   assert(WILDWUCHS_AN);
   for(const adr of ['','wildwuchs4=1','wildwuchs=0','wildwuchs=true'])
     assert(!wildwuchsAn(new URLSearchParams(adr)));
@@ -169,7 +169,11 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
   const nah=fertigstellen(start.erweitere(1330,-215,132,80));
   const fern=fertigstellen(start.erweitere(1330,-215,234,120));
   const pflanzen=nah.pflanzen.concat(fern.pflanzen);
-  const hier=wildsicht(pflanzen)(1330,-215);
+  const hier=wildsicht(pflanzen,start.saum)(1330,-215);
+  const bestand=wildsicht(pflanzen)(1330,-215);
+  assert(hier.mitSaum && !bestand.mitSaum);
+  assert.deepEqual(hier.gruppen,bestand.gruppen,'Der Saum darf keine Stufe oder Instanz verdrängen');
+  assert.equal(hier.aufrufe,bestand.aufrufe+1);
   const ort=hier.gruppen.flatMap(g=>g.pflanzen).filter(p=>Math.hypot(p.x-1330,p.z+215)<35);
   const {kronenlicht}=await import('../src/world/streukarten.js');
   const hecken=ort.filter(p=>p.form==='brombeere');
@@ -203,6 +207,38 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
   setzeEfeuSammler(null,waende);
   try { probe.spiel.baueHauskachel(haeuser,undefined,{gruppen:[]})?.dispose(); }
   finally { setzeEfeuSammler(null); }
+  const schichten=new Set<string|number>(start.saum.map(p=>p.form));
+  for(const form of ['strauch1','strauch4','nessel','farn',...daten.haussaum.horste.keys()]) assert(schichten.has(form),String(form));
+  const sockel=start.saum.filter(p=>start.frei.gesperrt(p.x,p.z,p.radius));
+  assert(sockel.some(p=>typeof p.form==='number') && sockel.some(p=>p.form==='farn') && sockel.some(p=>p.form==='nessel'));
+  const tier=start.ziele.vorkommen.find(([x,z])=>Math.hypot(x-1329.06,z+242.93)<.01);
+  assert(tier && waende.length);
+  // Von der Zufahrt aus sichtbare Stirnwände. Sind alle vier Ecken des
+  // Saumrechtecks im selben Kampfkreis, ist auch dessen Inneres gesperrt.
+  const fronten=waende.filter(w=>w.start[0]<1340 && w.start[1]<-230 && w.normal[0]<-.8 && w.laenge>4);
+  assert.equal(fronten.length,4);
+  for(const w of fronten) for(const u of [0,w.laenge]) for(const q of [0,plan.wandM[1]]) {
+    const [nx,nz]=w.normal;
+    const x=w.start[0]-nz*u+nx*q,z=w.start[1]+nx*u+nz*q;
+    assert(Math.hypot(x-tier[0],z-tier[1])<daten.freiraum.kampfM);
+  }
+  for(const p of start.saum) {
+    assert.equal(p.y,hoeheAufFlaeche(probe.feld,p.x,p.z));
+    assert(!start.frei.amSockelGesperrt(p.x,p.z,p.radius));
+    if(p.form==='strauch1'||p.form==='strauch4') assert(!start.frei.gesperrt(p.x,p.z,p.radius));
+    assert(!start.frei.wechsel(p.x,p.z,p.radius) && !start.frei.hauptweg(p.x,p.z,p.radius));
+    assert(Math.hypot(p.x-tier[0],p.z-tier[1])>daten.freiraum.kampfM+p.radius);
+    for(const [x,z] of probe.spiel.bewohnt) assert(Math.hypot(p.x-x,p.z-z)>=daten.pflegeM+p.radius);
+    const h=typeof p.form==='number'?Number(daten.haussaum.horste[p.form][1]):daten.scan[p.form][0];
+    for(const w of waende) {
+      const [nx,nz]=w.normal,dx=p.x-w.start[0],dz=p.z-w.start[1];
+      const lot=dx*nx+dz*nz,u=dz*nx-dx*nz;
+      if(lot<=0 || lot>plan.wandM[1]+p.radius) continue;
+      for(const o of w.oeffnungen) assert(u+p.radius<=o.u0 || u-p.radius>=o.u1 ||
+        p.y+h<=o.y0 || p.y>=o.y1,'Neue Pflanze vor Tür oder Fenster '+JSON.stringify(p));
+    }
+  }
+  console.log('Haussaum gesamt, Sockel, Zusatzdreiecke',start.saum.length,sockel.length,hier.dreiecke-bestand.dreiecke);
   const vorBau=new Set<string>();
   for(const w of waende) for(const o of w.oeffnungen) {
     const [nx,nz]=w.normal;
@@ -228,9 +264,11 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
     }
   }
   for(const [x,z] of [[1330,-215],[688,-680],[1346.55,420.43],[1486,-702]]) {
-    const alle=x===1330?pflanzen:fertigstellen(probe.start(karte).erweitere(x,z,234,120)).pflanzen;
-    const kosten=wildwuchsKosten(alle,x,z);
-    const gruppen=wildsicht(alle)(x,z).gruppen;
+    const lauf=x===1330?start:probe.start(karte);
+    const alle=x===1330?pflanzen:fertigstellen(lauf.erweitere(x,z,234,120)).pflanzen;
+    const kosten=wildwuchsKosten(alle,x,z,lauf.saum);
+    assert.equal(kosten.mitSaum,x===1330);
+    const gruppen=wildsicht(alle,lauf.saum)(x,z).gruppen;
     const erspart=gruppen.filter(g=>g.form==='brombeere' && g.stufe==='fern').reduce((s,g)=>s+g.pflanzen.length,0)
       *(dreieckeJeNetz('brombeere','mittel')-dreieckeJeNetz('brombeere','fern'));
     const zahl=gruppen.find(g=>g.form==='altgras')?.pflanzen.length??0;

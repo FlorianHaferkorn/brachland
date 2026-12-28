@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
-import { Mesh, Object3D, Vector3, type BufferGeometry } from 'three';
+import { DataTexture, Mesh, Object3D, ShaderLib, Vector3, type BufferGeometry, type MeshStandardMaterial, type WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import sharp from 'sharp';
 import { WILDPAKET, wildlader, wildlaub } from '../src/scenes/wildlader.js';
 import daten from '../content/wildwuchs.json';
 import { baumgruppe, scanmatrix } from '../src/scenes/Wildwuchs.js';
+import { saumnetz, saumstoff } from '../src/scenes/Haussaum.js';
+import { HORST_SCHWELLE, type HorstAtlas } from '../src/world/grashorst.js';
+import { windAusHoehe } from '../src/world/windmaterial.js';
 import { baumgruppen, type Baumform } from '../src/world/baumregister.js';
 import { baumdatei, baumvorlage, holzauflage, scanvorlage, type Scan } from '../src/world/wildmodell.js';
 import { dreieckeJeNetz, stufen, wildsicht } from '../src/world/wildsicht.js';
@@ -20,6 +23,62 @@ const ort={x:3,y:0,z:-2,drehung:.53,neigung:0};
 const io=new NodeIO().registerExtensions([EXTTextureWebP,EXTMeshoptCompression])
   .registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
 const pfad='public'+WILDPAKET;
+const atlas:HorstAtlas={...JSON.parse(readFileSync('public/material/gras-horste.json','utf8')),textur:new DataTexture()};
+
+// Rohdaten sind lokal, der Test unten prüft das Spielpaket auch in CI.
+if(existsSync('.cache/vorlage/scans/shrub_01')) test('Rohscans · dieselben Exemplare und Maße wie in wildscans.mjs',async()=>{
+  for(const [art,nr,hoehe,form] of [
+    ['shrub_01',0,.372064,'strauch1'],['shrub_04',0,.162341,'strauch4'],
+    ['nettle_plant',4,.216775,'nessel'],['fern_02',0,.427695,'farn'],
+  ] as const) {
+    const quelle=await io.read('.cache/vorlage/scans/'+art+'/'+art+'_2k.gltf');
+    let min=Infinity,max=-Infinity;
+    for(const g of quelle.getRoot().listMeshes()[nr].listPrimitives()) {
+      const position=g.getAttribute('POSITION')!;
+      assert.equal(position.getElementSize(),3);
+      const punkt:[number,number,number]=[0,0,0];
+      for(const i of g.getIndices()!.getArray()!) {
+        const [x,y]=position.getElement(i,punkt);
+        if(form==='strauch1' && x<=-.15 || form==='strauch4' && (x<=-.415 || x>=-.25)) continue;
+        min=Math.min(min,y); max=Math.max(max,y);
+      }
+    }
+    assert(Math.abs(max-min-hoehe)<1e-6,art);
+    assert.equal(daten.scan[form][0],{strauch1:1.9,strauch4:1.25,nessel:1.1,farn:hoehe}[form]);
+  }
+});
+
+test('Haussaum · Scan-ID, Alpha-Hülle und zwei rechtwinklige Flanken im Atlasmaß',async()=>{
+  const {data,info}=await sharp('public/material/gras-horste.webp').extractChannel(3).raw().toBuffer({resolveWithObject:true});
+  for(const [form,[quelle,mass,grenzen]] of daten.haussaum.horste.entries()) {
+    const k=atlas.kacheln.find(t=>t.quelle===quelle);
+    assert(k && k.groesse===mass);
+    const [u,v,b,h]=k.rect,n=info.width*b;
+    assert.equal(n,384);
+    const x0=Math.round(u*info.width),y0=Math.round((1-v-h)*info.height);
+    let links=n,rechts=0,oben=n,unten=0;
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(data[(y0+y)*info.width+x0+x]>=255*HORST_SCHWELLE) {
+      links=Math.min(links,x); rechts=Math.max(rechts,x); oben=Math.min(oben,y); unten=Math.max(unten,y);
+    }
+    assert.deepEqual(grenzen,[links,rechts,oben,unten]);
+    const netz=saumnetz([{...ort,form,radius:1}],new Map(),atlas);
+    const {position,uv,saumFuss}=netz.attributes;
+    assert.equal(netz.index!.count/3,8);
+    const punkt=(i:number)=>new Vector3().fromBufferAttribute(position,i);
+    const flanke=(i:number)=>punkt(i+1).sub(punkt(i));
+    assert(Math.abs(flanke(0).dot(flanke(6)))<1e-6);
+    for(const i of [0,6]) {
+      assert.equal(position.getY(i),0);
+      assert.equal(saumFuss.getZ(i),0);
+      assert(Math.abs(position.getY(i+4)-(unten+1-oben)*mass/n)<1e-6);
+      assert(Math.abs(flanke(i).length()-(rechts+1-links)*mass/n)<1e-6);
+      assert.equal(Math.round(uv.getX(i)*info.width),x0+links);
+      assert.equal(Math.round(uv.getY(i)*info.height),y0+unten+1);
+      assert.equal(Math.round(uv.getY(i+4)*info.height),y0+oben);
+    }
+    netz.dispose();
+  }
+});
 
 test('Spiel-Lader öffnet alle Wildwuchs-GLB samt WebP und eine Meshopt-Fassung des Spielpakets',async()=>{
   await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready]);
@@ -43,13 +102,45 @@ test('Spiel-Lader öffnet alle Wildwuchs-GLB samt WebP und eine Meshopt-Fassung 
         assert(netz instanceof Mesh && netz.geometry.index.count>0);
         assert.equal(netz.material.map.image.width,4096);
       }
+      return scene;
     };
     for(const datei of glb) await lade(readFileSync(datei));
     const paket=await io.read(pfad);
     paket.createExtension(EXTMeshoptCompression).setRequired(true);
     const gepackt=await io.writeBinary(paket);
     assert(Buffer.from(gepackt).includes('EXT_meshopt_compression'));
-    await lade(gepackt);
+    const scene=await lade(gepackt);
+    scene.updateMatrixWorld(true);
+    const plan=daten.haussaum;
+    const netze=new Map<string,BufferGeometry>();
+    for(const form of ['strauch1','strauch4','nessel','farn'] as const) {
+      const id=form+'_1',m=scene.getObjectByName(id);
+      assert(m instanceof Mesh);
+      const g=windAusHoehe(m.geometry.clone().applyMatrix4(m.matrixWorld),daten.scan[form][0]);
+      netze.set(id,g);
+      const teil=saumnetz([{...ort,form,radius:plan.schnittM[form]}],netze,atlas);
+      assert.deepEqual([...teil.index!.array],[...g.index!.array]);
+      const {position,uv}=teil.attributes;
+      let radius=0;
+      for(let i=0;i<position.count;i++) {
+        const p=new Vector3().fromBufferAttribute(g.attributes.position,i).applyAxisAngle(new Vector3(0,1,0),ort.drehung);
+        radius=Math.max(radius,Math.hypot(p.x,p.z));
+        p.add(new Vector3(ort.x,ort.y,ort.z));
+        assert(p.distanceTo(new Vector3().fromBufferAttribute(position,i))<1e-6);
+        assert.equal(uv.getX(i),g.attributes.uv.getX(i));
+        assert.equal(uv.getY(i),g.attributes.uv.getY(i));
+      }
+      assert.equal(Math.ceil(radius*1000)/1000,plan.schnittM[form]);
+      teil.dispose();
+    }
+    const basis=scene.getObjectByName('farn_1') as Mesh<BufferGeometry,MeshStandardMaterial>;
+    const stoff=saumstoff(basis.material,atlas,{value:0});
+    const s={...ShaderLib.standard,uniforms:{}} as Parameters<typeof stoff.onBeforeCompile>[0];
+    stoff.onBeforeCompile(s,{} as WebGLRenderer);
+    assert.equal(s.uniforms.uHorste.value,atlas.textur);
+    assert(stoff.alphaToCoverage && stoff.alphaTest>0);
+    assert(s.fragmentShader.includes('texture2D(uHorste,vMapUv)') && s.fragmentShader.includes('texture2D(map,vMapUv)'));
+    stoff.dispose();
   } finally {
     Reflect.deleteProperty(globalThis,'self');
     Reflect.deleteProperty(globalThis,'createImageBitmap');
