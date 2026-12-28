@@ -9,6 +9,8 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { haltungFuer, menschlicheMasse } from '../src/spieler/koerpermass.js';
+import { bewohnerClips } from '../src/spieler/bewohnerclips.js';
+import { seitenprobe } from './schneiderseite.js';
 import { drehtMit } from '../src/spieler/unterarm.js';
 import { schneiderShader } from '../src/spieler/schneiderstoff.js';
 
@@ -382,6 +384,13 @@ function hauttiefe(haut: MeshBVH, stoff: Punkte, index: number[], mitRandtest = 
     return { p: Array.from({ length: g.attributes.position.count }, (_, i) =>
       new T.Vector3().fromBufferAttribute(g.attributes.position, i)), i: Array.from(g.index!.array) };
   };
+  const rohr = schacht(.05, -.15, .15), mitte = new T.Vector3(.1, 0, 0), achse = new T.Vector3(0, 1, 0);
+  assert(umfang(rohr.p, rohr.i, mitte, achse) > .99);
+  assert(umfang(rohr.p, rohr.i, new T.Vector3(.16, 0, 0), achse) < .01);
+  const flach = rohr.p.map(p => p.clone().setZ(.5 * p.z));
+  const kreis = flaecheAmGelenk(baum(rohr.p, rohr.i), mitte, achse);
+  assert(Math.abs(kreis / (Math.PI * .05 ** 2) - 1) < .01);
+  assert(flaecheAmGelenk(baum(flach, rohr.i), mitte, achse) / kreis < .55);
   const schuh = schacht(.05, 0, .2);
   function frei(radius: number, saum: number) {
     const h = schacht(radius, saum, .4);
@@ -476,6 +485,173 @@ function kantenbericht(kleid: T.SkinnedMesh, index: number[], stand: Punkte) {
   };
 }
 
+// R6 · Die Ebene durch den Ellbogen halbiert den Winkel zwischen den
+// Längsachsen. Im Unterarm schneiden wir senkrecht zur Elle. Die Summe
+// der orientierten Schnittsegmente zählt den Umlauf um den Achsenpunkt.
+// So verfälscht eine nach innen geschlagene Falte mit drei Treffern die
+// Innenprobe nicht. Offene Ärmelenden können Teilbögen beitragen.
+function umfang(lage: Punkte, index: number[], ort: T.Vector3, achse: T.Vector3) {
+  const x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3();
+  let umlauf = 0;
+  const ebene = achse.dot(ort);
+  for (let i = 0; i < index.length; i += 3) {
+    const a = lage[index[i]], b = lage[index[i + 1]], c = lage[index[i + 2]];
+    const u = achse.dot(a) - ebene, v = achse.dot(b) - ebene, w = achse.dot(c) - ebene;
+    if ((u < 0) === (v < 0) && (u < 0) === (w < 0)) continue;
+    if ((u < 0) !== (v < 0)) (u < 0 ? x : y).lerpVectors(a, b, u / (u - v));
+    if ((v < 0) !== (w < 0)) (v < 0 ? x : y).lerpVectors(b, c, v / (v - w));
+    if ((w < 0) !== (u < 0)) (w < 0 ? x : y).lerpVectors(c, a, w / (w - u));
+    x.sub(ort); y.sub(ort);
+    umlauf += Math.atan2(z.crossVectors(x, y).dot(achse), x.dot(y));
+  }
+  return Math.abs(umlauf) / (2 * Math.PI);
+}
+
+// Polarintegral ½ ∫ r² dφ bis zur ersten Stofflage, 64 Strahlen als
+// Setzung. Fehlende Treffer zählen als null. Prüft nur den eigenen Ärmel.
+function flaecheAmGelenk(netz: MeshBVH, ort: T.Vector3, achse: T.Vector3) {
+  const x = new T.Vector3(1, 0, 0);
+  if (Math.abs(achse.x) > .9) x.set(0, 1, 0);
+  x.cross(achse).normalize();
+  const y = new T.Vector3().crossVectors(achse, x);
+  const strahl = new T.Ray(ort);
+  let summe = 0;
+  for (let i = 0; i < 64; i++) {
+    const w = i * Math.PI / 32;
+    strahl.direction.copy(x).multiplyScalar(Math.cos(w)).addScaledVector(y, Math.sin(w));
+    const r = netz.raycastFirst(strahl, T.DoubleSide)?.distance ?? 0;
+    summe += r * r;
+  }
+  return summe * Math.PI / 64;
+}
+
+// Die Haut am Ellbogen fehlt im Spielnetz. Ein 40 mm breiter Streifen
+// der MPFB-Standhaut bewegt sich als starre Näherung um den halben
+// Beugewinkel. Kein Weichteilmodell. Die sichtbare Haut prüfen wir separat.
+async function schnitthaut() {
+  const modell = await lade('.cache/schneiderei/koerper.glb');
+  const g = (modell.scene.getObjectByName('Förster') as T.Mesh).geometry;
+  const stand = g.morphAttributes.position?.[0];
+  assert(stand, 'Standhaltung am Schnittkörper fehlt');
+  return Array.from({ length: g.attributes.position.count }, (_, i) =>
+    new T.Vector3().fromBufferAttribute(g.attributes.position, i)
+      .add(new T.Vector3().fromBufferAttribute(stand, i))
+      .multiply(new T.Vector3(-1, 1, -1)));
+}
+
+async function armprobe(scene: T.Object3D, kleid: T.SkinnedMesh, haut: T.SkinnedMesh, stand: Punkte,
+  clips: T.AnimationClip[], mixer: T.AnimationMixer) {
+  const bahnen: Bahnen = kleid.userData.bahnen, stoff = Array.from(kleid.geometry.index!.array);
+  const hautindex = Array.from(haut.geometry.index!.array);
+  const alle = process.argv.includes('--arme');
+  assert(kleid.geometry.userData.aermelEigen, 'Ärmelkorrektur fehlt');
+  const figur = alle ? await schnitthaut() : [];
+  const arme = ['l', 'r'].map(seite => {
+    const [ab, n] = bahnen['hemd-aermel-' + (seite === 'l' ? 'p' : 'm')];
+    const index = stoff.slice(ab, ab + n);
+    const [bund, laenge] = bahnen['hemd-manschette-' + (seite === 'l' ? 'p' : 'm')];
+    const mitBund = [...index, ...stoff.slice(bund, bund + laenge)];
+    const knochen = (name: string) => scene.getObjectByName(name + '_' + seite)!;
+    const o = knochen('upperarm'), u = knochen('lowerarm'), h = knochen('hand');
+    function lage() {
+      const ell = u.getWorldPosition(new T.Vector3());
+      const oben = ell.clone().sub(o.getWorldPosition(new T.Vector3())).normalize();
+      const unten = h.getWorldPosition(new T.Vector3()).sub(ell).normalize();
+      const mitte = oben.clone().add(unten).normalize();
+      const dreh = new T.Quaternion().setFromUnitVectors(oben, mitte).multiply(o.getWorldQuaternion(new T.Quaternion()));
+      return { ell, oben, unten, mitte, dreh };
+    }
+    const ruhe = lage(), invers = ruhe.dreh.clone().invert();
+    const ring = figur.map(p => p.clone().sub(ruhe.ell))
+      .filter(p => Math.abs(p.dot(ruhe.mitte)) < .020 && p.length() < .070)
+      .map(p => p.applyQuaternion(invers));
+    if (alle) assert(ring.length > 20);
+    const basis = flaecheAmGelenk(baum(stand, index), ruhe.ell, ruhe.mitte);
+    assert(basis > .004 && basis < .014);
+    console.log(seite, 'Ruhefläche mm²', Math.round(basis * 1e6), 'Hautproben', ring.length);
+    return { lage, ring, basis, index, mitBund, seite };
+  });
+  const aermel = arme.flatMap(a => a.mitBund);
+  // Die beiden Manschettenkanten teilen eine Bahn mit der Brustleiste.
+  // Zuordnung nach der Standlage am Handgelenk. Knöpfe mitprüfen.
+  for (const [teil, [ab, n]] of Object.entries(bahnen)) if (teil.startsWith('hemd-besatz-') && teil.includes('manschette')) {
+    for (let i = ab; i < ab + n; i += 3) if (Math.abs(stand[stoff[i]].x) > .16 && stand[stoff[i]].y < 1.03) {
+      aermel.push(stoff[i], stoff[i + 1], stoff[i + 2]);
+    }
+  }
+  const seite = seitenprobe(stand, stoff, bahnen, scene);
+  type Ergebnis = {
+    loch: number; sichtbar: number; zugGrenze: number; flaechenGrenze: number;
+    umlauf: number; flaeche: number; abstand: number; tiefe: number; dehnung: number;
+    gesamt: number; zeile: string; ok: boolean;
+  };
+  const ergebnisse: Ergebnis[] = [];
+  for (const clip of clips) {
+    mixer.stopAllAction();
+    mixer.clipAction(clip).reset().play();
+    for (let i = 0; i < 8; i++) {
+      mixer.setTime(clip.duration * i / 8);
+      scene.updateMatrixWorld(true);
+      const p = welt(kleid);
+      const name = clip.name + ' ' + i + '/8';
+      let flaeche = Infinity, abstand = 0, umlauf = Infinity, winkel = 0;
+      for (const arm of arme) {
+        const { ell, oben, unten, mitte, dreh } = arm.lage();
+        winkel = Math.max(winkel, oben.angleTo(unten) * 180 / Math.PI);
+        const netz = baum(p, arm.index);
+        flaeche = Math.min(flaeche, flaecheAmGelenk(netz, ell, mitte) / arm.basis);
+        umlauf = Math.min(umlauf, umfang(p, arm.index, ell, mitte));
+        for (let k = 1; k <= 12; k++) {
+          const ort = ell.clone().addScaledVector(unten, k * .020);
+          umlauf = Math.min(umlauf, umfang(p, arm.mitBund, ort, unten));
+        }
+        for (const punkt of arm.ring) {
+          const h = netz.closestPointToPoint(punkt.clone().applyQuaternion(dreh).add(ell));
+          assert(h);
+          abstand = Math.max(abstand, h.distance);
+        }
+      }
+      if (clip.name === 'Idle_Ruhig') {
+        assert(winkel > 90, 'Arme nicht verschränkt');
+        const hand = (s: string) => scene.getObjectByName('hand_' + s)!.getWorldPosition(new T.Vector3());
+        assert(hand('l').x > hand('r').x, 'Hände nicht gekreuzt');
+      }
+      const dehnung = zug(stand, p, aermel).max;
+      const gross = zug(stand, p, stoff), gesamt = gross.max;
+      if (clip.name === 'Idle_Ruhig') {
+        assert.equal(kleid.morphTargetInfluences?.at(-1), 1, 'Entlastung der Passe fehlt');
+        assert(gesamt <= .75, name + ' Gesamtdehnung über 75 %');
+      }
+      const ort = Object.entries(bahnen).find(([, [a, n]]) => a <= gross.dreieck * 3 && gross.dreieck * 3 < a + n)?.[0];
+      const hautnetz = baum(welt(haut), hautindex);
+      const paare = schnitte(hautnetz, baum(p, aermel));
+      const tiefe = paare ? hauttiefe(hautnetz, p, aermel, true).max : 0;
+      const { tiefe: loch, sichtbar } = seite(p);
+      const kampf = /^(Axt|Klinge|Messer|Hirsch|Speer|Kampf)_/.test(clip.name);
+      const zugGrenze = kampf ? 1 : .75, flaechenGrenze = kampf ? .40 : .55;
+      const ok = umlauf > .5 && flaeche >= flaechenGrenze && abstand <= .035 && tiefe <= HAUT &&
+        dehnung <= zugGrenze && loch <= .060 && sichtbar === 0;
+      const zeile = [name, 'Beugung', winkel.toFixed(1), 'Umlauf', umlauf.toFixed(2), 'Fläche %', (flaeche * 100).toFixed(2),
+        'Abstand mm', alle ? mm(abstand) : '–', 'Haut mm', mm(tiefe), 'Paare', paare, 'Zug %', (dehnung * 100).toFixed(2), 'Armloch mm', mm(loch), 'frei', sichtbar, 'Gesamtkleid %', (gesamt * 100).toFixed(2), ort, ok ? 'Arm/Seite OK' : 'Arm/Seite ROT'].join(' ');
+      console.log(zeile);
+      ergebnisse.push({ loch, sichtbar, zugGrenze, flaechenGrenze, umlauf, flaeche, abstand, tiefe, dehnung, gesamt, zeile, ok });
+    }
+  }
+  assert(clips.some(c => c.name === 'Idle_Ruhig'));
+  assert.equal(ergebnisse.length, 8 * clips.length);
+  const schlecht = ergebnisse.filter(e => !e.ok);
+  console.log('Armprobe', clips.length, 'Clips', ergebnisse.length, 'Haltungen', schlecht.length, 'rot',
+    'Achse', ergebnisse.filter(e => e.umlauf <= .5).length, 'Fläche', ergebnisse.filter(e => e.flaeche < e.flaechenGrenze).length,
+    'Abstand', ergebnisse.filter(e => e.abstand > .035).length, 'Haut', ergebnisse.filter(e => e.tiefe > HAUT).length,
+    'Ärmelzug', ergebnisse.filter(e => e.dehnung > e.zugGrenze).length,
+    'Armloch mm', mm(Math.max(...ergebnisse.map(e => e.loch))), 'frei', ergebnisse.reduce((summe, e) => summe + e.sichtbar, 0),
+    '· zusätzlich Gesamtkleid über 75 %', ergebnisse.filter(e => e.gesamt > .75).length,
+    'über jeweiliger Grenze', ergebnisse.filter(e => e.gesamt > e.zugGrenze).length);
+  const wert = (e: Ergebnis) => Math.max(e.umlauf <= .5 ? 2 : 0, e.flaechenGrenze / e.flaeche, e.abstand / .035, e.tiefe / HAUT, e.dehnung / e.zugGrenze, e.loch / .060, Number(e.sichtbar > 0) * 2);
+  for (const e of ergebnisse.sort((a, b) => wert(b) - wert(a)).slice(0, 5)) console.log('Maximum', e.zeile);
+  assert.equal(schlecht.length, 0);
+}
+
 async function pruefe(kunst: boolean) {
   const { scene } = await lade(kunst ? 'public/figuren/held/m-foerster-fern.glb' : datei);
   const netze = netzeVon(scene);
@@ -557,6 +733,21 @@ async function pruefe(kunst: boolean) {
 
     const lage = welt(kleid);
     stand ??= lage;
+    if (!kunst && process.argv.includes('--arme')) {
+      assert.deepEqual(befunde, []);
+      const fern = await lade(datei.replace('.glb', '-fern.glb'));
+      menschlicheMasse(fern.scene, 'm');
+      drehtMit(fern.scene);
+      for (const [figur, teile] of [[scene, ['SchneiderKleid', 'Schattenhuelle']],
+        [fern.scene, ['Fernfigur_Feet', 'Schattenhuelle']]] as const) {
+        for (const teil of teile) {
+          const netz = figur.getObjectByName(teil);
+          assert(netz instanceof T.SkinnedMesh && netz.geometry.userData.aermelEigen, teil + ' ohne Ärmelbindung');
+          assert(gewichtsfehler(netz) <= 1e-6);
+        }
+      }
+      return armprobe(scene, kleid, haut, stand, bewohnerClips(clips, fern.animations), mixer);
+    }
     pruefeBundUndSchaft(lage, name);
     if (!kunst) {
       bericht ??= kantenbericht(kleid, stoff, stand);
@@ -616,9 +807,18 @@ async function pruefe(kunst: boolean) {
     if (paare) befunde.push(name + ' Hemd/Weste');
     if (dehnung.max > ZUG) befunde.push(name + ' Zug über 60 % im Dreieck ' + dehnung.dreieck);
   }
+  if (!kunst && stand && kleid.userData.aermelstand) {
+    // Die Stubenhaltung auch im normalen Prüflauf ohne lokalen Schnittkörper.
+    const idle = clips.find(c => c.name === 'Idle')!;
+    mixer.stopAllAction();
+    mixer.clipAction(idle).reset().play();
+    mixer.setTime(0);
+    scene.updateMatrixWorld(true);
+    await armprobe(scene, kleid, haut, stand, clips.filter(c => c.name === 'Idle_Ruhig'), mixer);
+  }
   if (!kunst && stand && process.argv.includes('--schritte')) {
-    // Übergänge mitprüfen. Neben den Stützstellen der Gewichtssuche auch
-    // Zwischenbilder, die der Bau nicht gesehen hat.
+    // Alle 24 Phasen nach Packen und Laden erneut prüfen. Die Ärmelkorrektur
+    // nutzt diese Zeitpunkte beim Bau, die ursprüngliche Gewichtssuche nur einen Teil.
     for (const clipname of ['Koerper_Gang', 'Koerper_Laufschritt']) {
       const clip = clips.find(c => c.name === clipname)!;
       mixer.stopAllAction();
@@ -648,5 +848,6 @@ async function pruefe(kunst: boolean) {
 }
 
 await pruefe(true);
+if (process.argv.includes('--arme')) assert(existsSync(datei), datei);
 if (existsSync(datei)) await pruefe(false);
 else console.log('Echte Schnittprüfung ausstehend, ' + datei + ' fehlt.');

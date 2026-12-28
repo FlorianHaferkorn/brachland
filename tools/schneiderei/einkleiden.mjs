@@ -1,5 +1,5 @@
 /**
- * D1690 · node tools/schneiderei/einkleiden.mjs .cache/schneiderei/tragbar-r4
+ * D1690 · node --import tsx tools/schneiderei/einkleiden.mjs .cache/schneiderei/tragbar-r6
  * Alle Längen in m. Stand und Ruhelage im Binderaum des Spiels (vorn −Z).
  * Der Schneider sieht die Figur um Y um 180° gedreht, siehe koerper.mjs.
  */
@@ -274,6 +274,19 @@ export function uebertrage(teile, haut, rig, frei = 42000) {
   if (rig && schnittmodell) {
     for (const e of naht.values()) if (e.zonen.has('kragen')) e.g = halsgewicht(e.p.y);
     hemdrand(teile);
+    // Seitlich unter dem Arm läuft der Stoff über die Rippen. Die
+    // Schulter zieht nur den oberen Rand mit. Setzung aus der Probe
+    // beim Vorgriff, am Ärmelansatz ist die Korrektur ausgelaufen.
+    for (const e of naht.values()) if (e.b.includes('spine_02')) {
+      const p = e.p;
+      const brust = .64 * stufe(1.10, 1.216, p.y) * (1 - stufe(1.234, 1.266, p.y))
+        * stufe(.115, .14, Math.abs(p.x + .014)) * (1 - stufe(.03, .085, Math.abs(p.z - .005)));
+      if (brust) {
+        const w = new Map([['spine_02', brust]]);
+        addiere(w, e.g, 1 - brust);
+        e.g = normiere(w);
+      }
+    }
     // Vor der Zugrechnung ausdünnen. Neue lange Kanten nach der
     // Rechnung würden die kontrollierte Hauptstreckung verändern.
     for (const t of teile) if (t.name.startsWith('hemd-vorderteil')) {
@@ -744,6 +757,95 @@ function teileBogen(t) {
   t.I = aus;
 }
 
+// In R3 endet die Lodennaht bereits auf Gürtelhöhe. Zwischen ihren beiden
+// freien Kanten einen Zwickel einsetzen. Rundung der Achsel aus dem
+// tiefsten Ansatz der Ärmelkugel (Setzung 50 mm Luft, Maße in m).
+function seitenteile(teile) {
+  function rand(t) {
+    const frei = new Set();
+    for (let i = 0; i < t.I.length; i += 3) for (let k = 0; k < 3; k++) {
+      const a = t.I[i + k], b = t.I[i + (k + 1) % 3];
+      if (!frei.delete(b + '/' + a)) frei.add(a + '/' + b);
+    }
+    const p = Array.from(frei, k => t.P[Number(k.split('/')[0])]);
+    return p.filter(p => p.y > 1 && p.y < 1.28 && Math.abs(p.x + .014) > .12).sort((a, b) => a.y - b.y);
+  }
+  for (const [seite, vorzeichen] of [['m', 1], ['p', -1]]) {
+    const bahn = name => teile.find(t => t.name === name + '-' + seite);
+    const ruecken = bahn('weste-ruecken'), vorn = rand(bahn('weste-vorderteil')), hinten = rand(ruecken);
+    const naht = vorn.findLast(a => hinten.some(b => a.distanceToSquared(b) < 1e-12));
+    assert(naht && naht.y < 1.11, 'Erwartete Seitennaht am Loden fehlt');
+    const ansatz = bahn('hemd-vorderteil').P;
+    const achsel = Math.min(...bahn('hemd-aermel').P.filter(p => ansatz.some(a => a.distanceToSquared(p) < 1e-12)).map(p => p.y));
+    assert(achsel > 1.25 && achsel < 1.30, 'Ärmelansatz fehlt');
+    const oben = achsel - .050;
+    const kante = a => a.filter(p => p.y > naht.y + 1e-5 && p.y <= oben + .039);
+    const links = kante(vorn), rechts = kante(hinten);
+    const t = { name: 'weste-seite-' + seite, art: 'weste', P: [naht], I: [], N: [], faden: [], uv: [] };
+    const reihen = [];
+    for (let k = 0; k <= 4; k++) {
+      const u = k / 4, punkte = [];
+      if (k === 0 || k === 4) punkte.push(...(k === 0 ? links : rechts));
+      else {
+        const ende = oben + .037 * (1 - Math.sqrt(4 * u * (1 - u)));
+        const anzahl = Math.ceil((ende - naht.y) / .019);
+        for (let j = 1; j <= anzahl; j++) {
+          const y = naht.y + (ende - naht.y) * j / anzahl;
+          const randpunkt = a => {
+            const b = a.findIndex(p => p.y >= y);
+            assert(b >= 0, 'Seitenbahn reicht nicht bis zur Rundung des Armlochs');
+            const von = a[b - 1] ?? naht;
+            return von.clone().lerp(a[b], (y - von.y) / (a[b].y - von.y));
+          };
+          const p = randpunkt(links).lerp(randpunkt(rechts), u);
+          // Engstelle im Stand zwischen Leinen und Ellbogenfalte.
+          // Je Seite ca. 165 mm halbe Weite um die Körpermitte x=-14 mm.
+          const ziel = (vorzeichen > 0 ? .152 : .179) - .006 * stufe(1.165, 1.22, y);
+          p.x = vorzeichen * ziel;
+          punkte.push(p);
+        }
+      }
+      reihen.push([0, ...punkte.map(p => t.P.push(p) - 1)]);
+    }
+    for (let k = 0; k < 4; k++) {
+      const a = reihen[k], b = reihen[k + 1];
+      let i = 1, j = 1;
+      t.I.push(0, a[i], b[j]);
+      while (i + 1 < a.length || j + 1 < b.length) {
+        if (j + 1 === b.length || i + 1 < a.length && t.P[a[i + 1]].y < t.P[b[j + 1]].y) {
+          t.I.push(a[i], a[i + 1], b[j]);
+          i++;
+        } else {
+          t.I.push(a[i], b[j + 1], b[j]);
+          j++;
+        }
+      }
+    }
+    if (vorzeichen < 0) t.I.reverse();
+    // Loden aus der glatten Mitte der zugehörigen Rückenbahn. UV0
+    // ist dort affin zu den Fadenkoordinaten, UV1 bleibt metrisch.
+    const q = ruecken.faden.findIndex(([u]) => Math.abs(u) > .12);
+    const mass = [0, 1].map(k => (ruecken.uv[q][k] - ruecken.uv[0][k]) / (ruecken.faden[q][k] - ruecken.faden[0][k]));
+    const g = baum(t.P, t.I).geometry;
+    g.computeVertexNormals();
+    for (const [i, p] of t.P.entries()) {
+      t.N.push(new T.Vector3().fromBufferAttribute(g.attributes.normal, i));
+      const f = [vorzeichen * (p.z - .110), p.y - .58];
+      t.faden.push(f);
+      t.uv.push(f.map((x, k) => ruecken.uv[0][k] + mass[k] * (x - ruecken.faden[0][k])));
+    }
+    teile.push(t);
+  }
+  // Unter dem Zwickel die verdeckten Falten um bis zu 27 mm vorn und
+  // 22 mm hinten einlegen (Setzungen aus der Kontaktprobe). Die Ansatznaht
+  // des Ärmels und dessen gesamte Außenform bleiben dabei stehen.
+  for (const t of teile) if (/^hemd-(vorderteil|ruecken)/.test(t.name)) for (const p of t.P) {
+    const f = stufe(1.101, 1.160, p.y) * (1 - stufe(1.23, 1.264, p.y))
+      * stufe(-.083, -.028, p.z) * (1 - stufe(.025, .075, p.z)) * stufe(.115, .151, Math.abs(p.x + .014));
+    p.x -= Math.sign(p.x) * f * (.027 - .005 * stufe(-.018, .008, p.z));
+  }
+}
+
 function passform(teile, von, rig, alt) {
   const beine = beinlage(von, rig.bein, rig, alt);
   function lege(p, hemd, faden, name) {
@@ -861,6 +963,7 @@ function passform(teile, von, rig, alt) {
     g.computeVertexNormals();
     for (const [i, n] of t.N.entries()) n.fromBufferAttribute(g.attributes.normal, i);
   }
+  seitenteile(teile);
   // Bei einer tiefen Kellerfalte springt das nächste Lot zwischen den
   // beiden Faltenkanten. Den verdeckten Faltengrund ebenfalls nachführen.
   const R = [], I = [];
@@ -1143,6 +1246,16 @@ function fernfassung(fern, nah, bereiche, bilder) {
   }
 }
 
+// Die alte Rückbindung mischt am Ellbogen drei weit auseinanderliegende
+// Drehzentren. Für die neue Ärmelbindung den tatsächlichen Stand beilegen,
+// einschließlich der beiden Drallstufen. Auch Fernnetz und Schatten verwenden
+// dieselben Standmatrizen. Die Haut der Hände bleibt an ihren alten Knochen.
+export function aermelstand(rig) {
+  return Object.fromEntries([...rig.lagen[0]]
+    .filter(([name]) => /^(?:(?:clavicle|upperarm|lowerarm|unterarm_mitte|unterarm_ende)_[lr]|spine_0[123]|pelvis|neck_01)$/.test(name))
+    .map(([name, matrix]) => [name, matrix.toArray()]));
+}
+
 async function vorbereiten(d) {
   await d.transform(prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: true }));
   d.createExtension(EXTMeshoptCompression).setRequired(true)
@@ -1170,6 +1283,14 @@ export async function einkleiden(teile, bilder, quelle = hautquelle) {
   n.setExtras({ ...n.getExtras(), schneider: bereiche, bahnen });
   n.getMesh().setExtras({ schneider: bereiche, bahnen });
   fernfassung(fern, nah, bereiche, bilder);
+  if (bahnen['hemd-passe']) {
+    const stand = aermelstand(rig);
+    for (const d of [nah, fern]) for (const o of d.getRoot().listNodes()) {
+      if (['SchneiderKleid', 'Fernfigur_Feet', 'Schattenhuelle'].includes(o.getName())) {
+        o.setExtras({ ...o.getExtras(), aermelstand: stand });
+      }
+    }
+  }
   const packe = await material(nah, kleid, bilder);
   await vorbereiten(fern);
   const weit = await io.writeBinary(fern);
@@ -1181,14 +1302,16 @@ export async function einkleiden(teile, bilder, quelle = hautquelle) {
       console.log('D1690 · Dreiecke', Object.fromEntries(Object.entries(bereiche).map(([k, [, n]]) => [k, n / 3])),
         'sichtbar', rest + zahl(kleid), 'Schatten', zahl(netz(nah, 'Schattenhuelle')), 'fern', zahl(netz(fern, 'Fernfigur_Feet')),
         'WebP-Qualität', guete, 'Byte nah/fern', fein.length, weit.length);
-      return { fein, weit };
+      if (!bahnen['hemd-passe']) return { fein, weit };
+      const { backeArmzug } = await import('./armzug.mjs');
+      return { fein: await backeArmzug(fein), weit };
     }
   }
   throw new Error('5 MB überschritten, keine Ausgabe');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const ordner = process.argv[2] ?? join(ORT, 'tragbar-r4');
+  const ordner = process.argv[2] ?? join(ORT, 'tragbar-r6');
   const teile = schnitt(await io.read(join(ordner, 'tragbar.glb')));
   const { fein, weit } = await einkleiden(teile, await karten(ordner));
   await writeFile(join(process.argv[3] ?? ORT, 'm-foerster-schneider-fern.glb'), weit);

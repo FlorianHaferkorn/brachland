@@ -156,6 +156,9 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     return () => {
       schuerze.current?.loese();
       schuerze.current = null;
+      if (SCHNEIDER_AN) scene.traverse(o => {
+        if (o instanceof THREE.SkinnedMesh && o.geometry.userData.aermelEigen) o.geometry.dispose();
+      });
       if (!hatStubenbild(ortId)) return;
       // Nur die geklonten Materialien und Knochenpaletten gehören diesem Canvas.
       // Bilddaten, Ausgangsnetze und Clips bleiben im gemeinsamen Vorrat der Welt.
@@ -174,7 +177,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     const clips = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
     // D1575: Nur im direkten Aufruf der Probe beide Hände wie im Fotolauf
     // neben der Hose zeigen. Idle_Ruhig verschränkt die Arme vor der Weste.
-    const probe = (SCHNEIDER_AN || FOERSTERSTOFF_STUFE === 5) && wahl?.eigen === 'm-foerster'
+    const probe = !SCHNEIDER_AN && FOERSTERSTOFF_STUFE === 5 && wahl?.eigen === 'm-foerster'
       && new URLSearchParams(location.search).get('stube') === ortId;
     const stand = probe ? 'Idle' : wahl ? 'Idle_Ruhig' : 'Idle_Neutral';
     const c = clips.find(a => a.name === stand) ?? clips.find(a => a.name === 'Idle') ?? clips[0];

@@ -5,6 +5,7 @@
  * Die Ecken werden beim Laden umgehängt, die Figurdateien bleiben, wie sie sind. In der Ruhelage ändert sich keine Ecke.
  */
 import * as THREE from 'three';
+import { legeAermelAn } from './aermel.js';
 
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3();
 const VOLL = 2 * Math.PI;
@@ -22,12 +23,18 @@ export function handdrall(hand: THREE.Quaternion, ruheInvers: THREE.Quaternion, 
   return Math.abs(nah) <= GRENZE ? nah : kurz;
 }
 
+// Im Bildpfad keinen Such-Callback pro Gelenk erzeugen.
+function geschwister(k: THREE.Bone, name: string) {
+  const kinder = k.parent?.children;
+  if (kinder) for (let i = 0; i < kinder.length; i++) if (kinder[i].name === name) return kinder[i];
+}
+
 /** Folgt der Hand neben ihm im Baum, sobald seine Matrix gebraucht wird; niemand muss ihn stellen. */
 export class Drallknochen extends THREE.Bone {
   hand = ''; anteil = 0; private drall = 0;
   readonly achse = new THREE.Vector3(0, 1, 0); readonly ruheInvers = new THREE.Quaternion();
   override updateMatrix(): void {
-    const h = this.parent?.children.find(c => c.name === this.hand);
+    const h = geschwister(this, this.hand);
     if (h) this.quaternion.setFromAxisAngle(this.achse, this.anteil * (this.drall = handdrall(h.quaternion, this.ruheInvers, this.achse, this.drall)));
     super.updateMatrix();
   }
@@ -94,7 +101,7 @@ class Saumknochen extends THREE.Bone {
   readonly zumKnie = new THREE.Vector3();
   readonly zumBallen = new THREE.Vector3();
   override updateMatrix(): void {
-    const fuss = this.parent?.children.find(k => k.name === this.fuss);
+    const fuss = geschwister(this, this.fuss);
     if (fuss) {
       const cos = _p.copy(this.zumBallen).applyQuaternion(fuss.quaternion).dot(this.zumKnie);
       const winkel = Math.acos(THREE.MathUtils.clamp(cos, -1, 1)) * THREE.MathUtils.RAD2DEG;
@@ -192,5 +199,6 @@ export function drehtMit(figur: THREE.Object3D): void {
     if (!e) return;
     haengeUm(m, e.arme); m.skeleton = e.sk;
     if (m.userData.bau === 'foersterSchneider' && m.name === 'SchneiderKleid') saumAnlegen(m);
+    if (m.userData.aermelstand && m.skeleton.bones.some(b => b.userData.menschlich)) legeAermelAn(m, m.userData.aermelstand);
   });
 }

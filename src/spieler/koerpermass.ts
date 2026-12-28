@@ -252,20 +252,135 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
     });
   };
   const westenarm = eigen?.westenarm;
-  return clips.map(c => {
-    const steht = c.name === 'Idle' || c.name === 'Idle_Ruhig'; if (!steht && !FREIE_HAND.includes(c.name)) return c;
+  // D1690 · Die Hand einiger Waffenclips klappt bis 158° zurück in
+  // die eigene Manschette. Nur am Bewohner die Abweichung der Mittelhand
+  // von der Unterarmachse begrenzen. 68° als Setzung nach der Kontaktprobe,
+  // die Drehung um die Achse bleibt erhalten. Die Clipbank bleibt gemeinsam.
+  function handAmBund(clip: THREE.AnimationClip) {
+    const neu = clip.clone();
+    for (const s of ['l', 'r']) {
+      const hand = 'hand_' + s, arm = 'lowerarm_' + s;
+      const spur = neu.tracks.find(t => t.name === hand + '.quaternion');
+      if (!spur || !b.has('middle_01_' + s)) continue;
+      const achse = richtung(arm, hand).normalize().applyQuaternion(b.get(arm)!.dreh.clone().invert());
+      const ruecken = richtung(hand, 'middle_01_' + s).normalize().applyQuaternion(b.get(hand)!.dreh.clone().invert());
+      const q = new THREE.Quaternion(), ziel = new THREE.Vector3(), korrektur = new THREE.Quaternion();
+      for (let i = 0; i < spur.values.length; i += 4) {
+        q.fromArray(spur.values, i);
+        ziel.copy(ruecken).applyQuaternion(q);
+        const winkel = ziel.angleTo(achse);
+        if (winkel <= 68 * grad) continue;
+        korrektur.setFromUnitVectors(ziel, achse).rotateTowards(new THREE.Quaternion(), 68 * grad);
+        q.premultiply(korrektur).normalize().toArray(spur.values, i);
+      }
+    }
+    return neu;
+  }
+  // Nur beim Förster. Die gemeinsame Waffenbank führt den Arm teilweise
+  // durch den Schädel oder die andere Faust. Ausweichbewegung der Schulter
+  // um den kürzesten Hebelwinkel, Knochenlängen und Beugewinkel bleiben.
+  // Hüllradien in m als Setzung am bekleideten Schnittkörper.
+  function armraum(h: Haltung) {
+    const kopf = ort(h, 'Head'), hals = ort(h, 'neck_01');
+    const scheitel = kopf.clone().sub(hals).normalize();
+    const mitte = kopf.clone().addScaledVector(scheitel, .080);
+    const arme = ['l', 'r'].map(s => {
+      const name = 'upperarm_' + s, a = ort(h, name), e = ort(h, 'lowerarm_' + s), w = ort(h, 'hand_' + s);
+      const hand = [w, ort(h, 'middle_01_' + s), ort(h, 'middle_03_' + s), ort(h, 'thumb_03_' + s), ort(h, 'pinky_03_' + s)];
+      return { name, a, e, w, hand, punkte: [e, ...hand], dreh: new THREE.Quaternion(), ziel: new THREE.Quaternion() };
+    });
+    const weg = new THREE.Vector3(), achse = new THREE.Vector3(), delta = new THREE.Quaternion();
+    const lot = new THREE.Vector3(), strecke = new THREE.Line3();
+    function schiebe(arm: typeof arme[number], punkt: THREE.Vector3, ziel: THREE.Vector3, radius: number) {
+      const abstand = weg.subVectors(punkt, ziel).length();
+      if (abstand >= radius) return;
+      weg.normalize();
+      achse.subVectors(punkt, arm.a).cross(weg);
+      const hebel = achse.length();
+      if (hebel < .025) return;
+      delta.setFromAxisAngle(achse.normalize(), Math.min(.09, (radius - abstand) / hebel));
+      arm.dreh.premultiply(delta);
+      for (const p of arm.punkte) p.sub(arm.a).applyQuaternion(delta).add(arm.a);
+    }
+    function loese() {
+      for (const arm of arme) {
+        delta.copy(arm.dreh).invert().premultiply(arm.ziel);
+        arm.dreh.copy(arm.ziel);
+        for (const p of arm.punkte) p.sub(arm.a).applyQuaternion(delta).add(arm.a);
+      }
+      for (let i = 0; i < 3; i++) for (const arm of arme) {
+        const andere = arme[arm === arme[0] ? 1 : 0];
+        // Die freie Hand weicht dem anderen Ärmel aus.
+        for (const p of arm.hand) for (const a of [andere.a, andere.w]) {
+          strecke.set(a, andere.e).closestPointToPoint(p, true, lot);
+          schiebe(arm, p, lot, p === arm.w ? .120 : .128);
+        }
+        for (const p of [kopf, mitte]) for (const a of [arm.a, arm.w]) {
+          strecke.set(a, arm.e).closestPointToPoint(p, true, lot);
+          schiebe(arm, lot, p, .195);
+        }
+      }
+    }
+    function uebertrage() {
+      for (const arm of arme) setzeWelt(h, arm.name, arm.ziel.multiply(welt(h, arm.name)));
+    }
+    return { arme, loese, uebertrage };
+  }
+  // Den Ausweichweg über benachbarte Zeitpunkte verteilen. Bei einer
+  // Kreuzung könnte die kürzeste Seite sonst zwischen zwei Bildern wechseln.
+  function ausweichen(hs: Haltung[]) {
+    const folge = hs.map(armraum), neutral = new THREE.Quaternion();
+    const ende = folge.length - 1;
+    const schleife = folge[0].arme.every(({ name }) => hs[0].q.get(name)!.angleTo(hs[ende].q.get(name)!) < .01);
+    let vorher = folge[ende];
+    for (const f of folge) {
+      f.arme.forEach((arm, j) => arm.ziel.copy(vorher.arme[j].dreh).slerp(neutral, .35));
+      f.loese();
+      vorher = f;
+    }
+    for (let r = 0; r < 24; r++) {
+      for (const f of folge) f.loese();
+      for (let i = 0; i <= ende; i++) {
+        const a = folge[i ? i - 1 : schleife ? ende - 1 : 0], b = folge[i < ende ? i + 1 : schleife ? 1 : ende];
+        folge[i].arme.forEach((arm, j) => {
+          arm.ziel.slerpQuaternions(a.arme[j].dreh, b.arme[j].dreh, .5)
+            .slerp(arm.dreh, .25).slerp(neutral, .035);
+        });
+      }
+    }
+    for (const f of folge) f.uebertrage();
+  }
+  return clips.map(original => {
+    const waffe = westenarm && /^(Axt|Klinge|Messer|Hirsch|Speer)_/.test(original.name);
+    const c = westenarm && (waffe || original.name === 'Koerper_Schwimmen') ? handAmBund(original) : original;
+    const steht = c.name === 'Idle' || c.name === 'Idle_Ruhig'; if (!steht && !waffe && !FREIE_HAND.includes(c.name)) return c;
     const laufarm = westenarm && c.name === 'Koerper_Laufschritt';
     const spuren = new Map(c.tracks.map(t => [t.name, t])), leser = new Map<string, THREE.Interpolant>(), neu = c.clone();
     const lies = (n: string, t: number): THREE.Quaternion => { const sp = spuren.get(n + '.quaternion'); if (!sp) return ruhe.get(n)!.clone(); let l = leser.get(n); if (!l) leser.set(n, l = new THREE.QuaternionLinearInterpolant(sp.times, sp.values, 4, new Float32Array(4))); return new THREE.Quaternion().fromArray(l.evaluate(t) as unknown as number[]).normalize(); };
     const beckenspur = spuren.get('pelvis.position'), bl = beckenspur && new THREE.LinearInterpolant(beckenspur.times, beckenspur.values, 3, new Float32Array(3)), beckenBei = (t: number) => bl ? new THREE.Vector3().fromArray(bl.evaluate(t) as unknown as number[]).applyMatrix4(wurzelWelt) : b.get('pelvis')!.ort.clone();
-    const zahl = Math.max(2, Math.round(c.duration * (steht ? 15 : 30)) + 1), geht = GEHT.includes(c.name), zeiten = Float32Array.from({ length: zahl }, (_, i) => i / (zahl - 1) * c.duration), mitte = new THREE.Vector3(); for (const t of zeiten) mitte.addScaledVector(beckenBei(t), 1 / zahl);
+    const zahl = Math.max(2, Math.round(c.duration * (steht ? 15 : waffe ? 60 : 30)) + 1), geht = GEHT.includes(c.name), zeiten = Float32Array.from({ length: zahl }, (_, i) => i / (zahl - 1) * c.duration), mitte = new THREE.Vector3(); for (const t of zeiten) mitte.addScaledVector(beckenBei(t), 1 / zahl);
     const werte = new Map([...b.keys()].map(n => [n, new Float32Array(4 * zahl)])), becken = new Float32Array(3 * zahl), vor = new Map<string, THREE.Quaternion>();
     const vorlage = (t: number): Haltung => ({ q: new Map([...b].map(([n, l]) => [n, l.eltern ? lies(n, t) : l.dreh.clone() /* Über der Wurzel sitzt noch ein gedrehter Halter: Sie zählt mit ihrer Ruhelage und behält ihre Spur. */])), becken: beckenBei(t) });
     const hs = [...zeiten].map(t => {
       const h = vorlage(t);
+      if (waffe) return h;
       if (steht) {
         const wiege = h.becken.clone().sub(mitte).multiplyScalar(.6), q = welt(h, 'pelvis'), soll = b.get('pelvis')!.dreh; setzeWelt(h, 'pelvis', q.slerp(soll, .85)); stelleBeine(h, wiege);
         h.q.set('spine_01', um(Z, -Math.sign(b.get('thigh_l')!.ort.x) * STAND.becken * 1.3).multiply(new THREE.Quaternion())); setzeWelt(h, 'spine_01', h.q.get('spine_01')!.clone().multiply(welt(h, 'pelvis')).multiply(lies('spine_01', t)));
+        // D1690 · Die beiden Hände lagen in den gegenüberliegenden Ärmeln.
+        // Setzungen aus der Kontaktprobe am ersten Bild, Korrekturen als
+        // Einheitsquaternionen im Figurenraum. Links unter dem rechten Arm,
+        // rechts darüber. Die vorhandene Atembewegung läuft weiter.
+        if (westenarm && c.name === 'Idle_Ruhig') {
+          for (const [knochen, x, y, z, w] of [
+            ['upperarm_l', -.04300, .00305, -.00661, .99905],
+            ['lowerarm_l', .02419, .03796, -.14982, .98769],
+            ['upperarm_r', .10659, -.04556, .06962, .99082],
+            ['lowerarm_r', .00674, .05186, -.05320, .99721],
+          ] as const) {
+            setzeWelt(h, knochen, new THREE.Quaternion(x, y, z, w).normalize().multiply(welt(h, knochen)));
+          }
+        }
         if (c.name === 'Idle') { stelleArme(h, STAND.atem * Math.sin(2 * Math.PI * t / c.duration)); setzeFinger(h, standfinger); }
       } else {
         // D1690 · Die dicken Ärmel brauchen beim Pendeln Platz am Armloch
@@ -282,12 +397,13 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
       }
       return h;
     });
+    if (waffe) ausweichen(hs);
     if (geht) richteGang(hs);
     hs.forEach((h, i) => {
       h.becken.applyMatrix4(wurzelInvers).toArray(becken, 3 * i);
       for (const [n, q] of h.q) { const v = vor.get(n); if (v && v.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); vor.set(n, q); q.toArray(werte.get(n)!, 4 * i); }
     });
-    const eigen = steht ? [...b].filter(([n, l]) => l.eltern && spuren.has(n + '.quaternion')).map(([n]) => n) : [...finger.map(n => n.replace(/_l$/, '_r')), ...(c.name === 'Gruss' ? [] : finger), 'upperarm_l', 'upperarm_r', ...(laufarm ? ['lowerarm_l', 'lowerarm_r'] : []), ...(HAND_GERADE(c.name) ? ['hand_l', 'hand_r'] : []), ...(geht ? ['thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r'] : [])].filter(n => b.has(n));
+    const eigen = waffe ? ['upperarm_l', 'upperarm_r'] : steht ? [...b].filter(([n, l]) => l.eltern && spuren.has(n + '.quaternion')).map(([n]) => n) : [...finger.map(n => n.replace(/_l$/, '_r')), ...(c.name === 'Gruss' ? [] : finger), 'upperarm_l', 'upperarm_r', ...(laufarm ? ['lowerarm_l', 'lowerarm_r'] : []), ...(HAND_GERADE(c.name) ? ['hand_l', 'hand_r'] : []), ...(geht ? ['thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r'] : [])].filter(n => b.has(n));
     const ersetzt = new Set([...eigen.map(n => n + '.quaternion'), ...(steht || geht ? ['pelvis.position'] : [])]);
     neu.tracks = [...c.tracks.filter(t => !ersetzt.has(t.name)), ...eigen.map(n => new THREE.QuaternionKeyframeTrack(n + '.quaternion', zeiten as unknown as number[], werte.get(n)! as unknown as number[])), ...(steht || geht ? [new THREE.VectorKeyframeTrack('pelvis.position', zeiten as unknown as number[], becken as unknown as number[])] : [])];
     if (laufarm) {
