@@ -5865,6 +5865,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   // Material tauschen und Schatten setzen — einmal je Szene. Die neue Figur behält ihre Texturen
   // und bekommt die Wahl aus dem Editor (Frisur, Haut, Haar).
   const fuss = useRef<FussZustand>(neuerFussZustand());
+  const rollte = useRef(false);
   const stoff = useRef<ReturnType<typeof baueKleiderfall>>(null);
   const lid = useRef<ReturnType<typeof baueLidschlag>>(null);
   useEffect(() => {
@@ -6428,6 +6429,11 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         luftVor.current = luft.current.nr;
       }
     }
+    // D1338: Der Kampf beendet die Rolle erst, nachdem der Spieler gelaufen ist. In diesem einen Bild ist das Tempo noch 0;
+    // die Figur stünde für ein Bild aufrecht. Der Clip reicht 0,2 s über die Rolle hinaus und füllt es.
+    const rollrest = KIMODO && rollte.current && !k && art === 'stand' && clips.aktiv === clips.rolle;
+    if (rollrest) { ziel = clips.rolle; art = 'rolle'; }
+    rollte.current = k?.phase === 'rolle';
     const kimodo = KIMODO ? schritt.current.kimodo : undefined;
     // Nach kurzem Antippen endet der Spielweg vor dem letzten Aufsatz.
     const nachsetzen = !!kimodo?.abbruch && !schritt.current.sprintbahn && art === 'stand';
@@ -6663,7 +6669,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
           e.kimodo = probe ? kimodo : undefined;
           e.knoechelhoehe = probe ? sohle?.knoechelhoehe : undefined;
         }
-        e.gier = probe ? kimodo!.blick : k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
+        if (!rollrest) e.gier = probe ? kimodo!.blick : k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
         e.hang = (k ? KAMPFSCHRITTE : AUFNAHMEN) && !reittier && art !== 'rolle' && art !== 'fall' && art !== 'treffer';
         e.schrittHuefte = beinweg?.huefte; e.schrittQuer = beinweg?.rest;
         e.sanfteBahn = !k && !!schritt.current.sprintbahn && (art === 'gang' || art === 'bremsen');
