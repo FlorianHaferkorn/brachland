@@ -76,6 +76,24 @@ export function nutzeKachelbereiche(netz: Mesh | null, bisMeter = Infinity): voi
   netz.onAfterRender = netz.onAfterShadow = zurueck;
 }
 
+/** Hauskacheln bereits in der Projektion prüfen. Der Zeichenbereich im
+ * onBeforeRender kommt zu spät, um den ersten Upload zu vermeiden. Nur
+ * für starre Netze. Die Sonne liefert ihren eigenen, erweiterten Blick. */
+export function nutzeHausbereiche(netz: Mesh | null): void {
+  if (!netz) return;
+  nutzeKachelbereiche(netz);
+  const welt = new Box3();
+  netz.intersectsFrustum = f => {
+    if (!f.intersectsObject(netz)) return false;
+    const teile = bereiche.get(netz.geometry);
+    if (!teile || !(f instanceof Frustum)) return true;
+    for (const teil of teile) {
+      if (f.intersectsBox(welt.copy(teil.box).applyMatrix4(netz.matrixWorld))) return true;
+    }
+    return false;
+  };
+}
+
 /** Auch die Reihenfolge der Quellen bleibt bei einer anderen Spielerposition stabil. */
 export function aktualisiereKachelpuffer(alt: Kachelpuffer, sammlung: Kachelsammlung, sichtgrenzen = false): Kachelpuffer {
   const arbeit = bereiteKachelpuffer(alt, sammlung, undefined, false, sichtgrenzen);

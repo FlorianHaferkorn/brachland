@@ -137,7 +137,7 @@ import type { NebelKasten } from './Kontur.js';
 import { BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin } from './tonwert.js';
-import { begrenzeSonnenwerfer, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
+import { begrenzeSonnenwerfer, dreheSchattenmuster, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
 import { haengeNebelEin } from './nebel.js';
 import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
@@ -191,7 +191,7 @@ import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad
 import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
 import { richteHofPropEin } from '../world/hofmaterial.js';
 import { indexiereHausGeometrie, trenneFeinteile } from '../world/hausindex.js';
-import { FEINTEILE, FesteNetzgruppe, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel, verlangeKachelgeometrie } from '../world/kachelgruppen.js';
+import { FEINTEILE, FesteNetzgruppe, nutzeHausbereiche, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel, verlangeKachelgeometrie } from '../world/kachelgruppen.js';
 import { Hangprofil, begrenzeBauwerk, begrenzeStraeucher } from '../world/hangsicht.js';
 import { ladeStauwehrSchatten, nutzeStauwehrSchatten, passendeStauwehrfelder, teileStauwehrnetz } from '../world/stauwehrfelder.js';
 import type { Kachelpuffer, Kachelsammlung } from '../world/kachelgruppen.js';
@@ -199,7 +199,7 @@ import { baueKachelupload } from '../world/kachelupload.js';
 import { bestimmeHof, waehleHof, HOF_UNIFORM } from '../world/hofplatz.js';
 import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
-import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
+import { STRAUCH_BEGINN, latsche, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
 import { baueMargeriten } from '../world/margeriten.js';
 import { MITTAGSHIMMEL_AN } from '../world/echt.js';
@@ -235,6 +235,7 @@ import { baueGeraetfuehrung, type Geraetfuehrung } from '../kampf/abflammgeraet.
 import { Waffenlicht } from '../kampf/Waffenlicht.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
+import { BILDZEIT_AN, meldePflanzenblick, sichteGehoelz } from '../world/pflanzensicht.js';
 import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
@@ -440,6 +441,10 @@ haengeDeckungEin();
  * D729: auch im normalen Spiel, bis dahin nur in den Ortsbildern. `?schattentakt=0` zeigt den alten Weg. */
 const PCF_SPAR_AN = (ORTS_BILDTAKT_AN || ECHT || WELTLOOK_AN) && ORTSPARAMETER.get('schattentakt') !== '0';
 if (PCF_SPAR_AN) kuerzeSonnenlicht();
+if (BILDZEIT_AN && PCF_SPAR_AN) {
+  const teile = THREE.ShaderChunk;
+  teile.shadowmap_pars_fragment = dreheSchattenmuster(teile.shadowmap_pars_fragment);
+}
 
 /** Kurve ohne Adresse: der Look des Renders (D164). */
 const KURVE_VORGABE: THREE.ToneMapping = THREE.CustomToneMapping;
@@ -1370,7 +1375,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
   const cache = useRef(new Map<string, THREE.BufferGeometry | null>());
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
   const hausPuffer = useRef<Kachelpuffer>(new Map());
-  const haussicht = TEILSICHT_AN || (DORF_SICHT && !moor);
+  const haussicht = BILDZEIT_AN || TEILSICHT_AN || (DORF_SICHT && !moor);
   const sichtgrenzen = haussicht || !!feinMaterial;
   /** D358: Efeukarten je Hauskachel; `stand` zählt Änderungen, die Schicht baut danach neu. */
   const dorfteile = useRef({ je: new Map<string, Dorfgruppe[]>(), stand: 0 });
@@ -1693,7 +1698,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
       // Bei geänderter Kachelreihenfolge darf der Rohbau im Gegenlauf
       // ohne Teilsicht keinen Entfernungsfilter der Feinteile erben.
       const fein = g.userData.ohneSchatten ? feinMaterial : undefined;
-      return <mesh ref={fein ? nutzeFeinbereiche : haussicht ? nutzeKachelbereiche : undefined}
+      return <mesh ref={fein ? nutzeFeinbereiche : BILDZEIT_AN ? nutzeHausbereiche : haussicht ? nutzeKachelbereiche : undefined}
         key={fein ? `fein${i}` : `h${i}`} geometry={g} material={fein || hausMaterial}
         renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />;
     })}
@@ -2374,6 +2379,7 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     if (mesh && blender && !wild && uebernimmtEzVariante(variante, hofBaum)) mesh.visible = false;
   }, [blender, hofBaum, milbingerBaum, hofStrauch, variante, wild]);
 
+  const strauchsicht = BILDZEIT_AN && art === 'busch' && !latsche(variante) && !hofStrauch && !(HANGSICHT && zellCulling);
   const belegeFern = WILDWUCHS_AN ? useLayoutEffect : useEffect;
   belegeFern(() => {
     if (instanzen.length > kapazitaet) {
@@ -2426,8 +2432,11 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     if (HANGSICHT && zellCulling && leichterStrauch) begrenzeStraeucher(m);
     if (HOF_BILDFLUSS_AN && anfang && m.count > 0 && !ezErsetzt) m.visible = true;
     // Ein Fernbaum hat nur zwei Dreiecke, dort lohnt das Umpacken nicht.
-    if (INSTANZSICHT_AN && !blender && !(HANGSICHT && zellCulling) && m.count >= INSTANZSICHT_AB) return sichteInstanzen(m);
-  }, [instanzen, kapazitaet, zellCulling, hofBaum, hofStrauch, rahmen, geo, band, art, wild]);
+    if (!strauchsicht && INSTANZSICHT_AN && !blender && !(HANGSICHT && zellCulling) && m.count >= INSTANZSICHT_AB) return sichteInstanzen(m);
+  }, [instanzen, kapazitaet, zellCulling, hofBaum, hofStrauch, rahmen, geo, band, art, wild, strauchsicht]);
+  belegeFern(() => {
+    if (strauchsicht && ref.current?.instanceColor) return sichteGehoelz(ref.current);
+  }, [strauchsicht, kapazitaet, geo]);
 
   return (
     <instancedMesh
@@ -2885,10 +2894,17 @@ function PropChunkDarstellung({ chunk, stufe, duerr, ohneSchatten = false, hofBa
     }
     if (!HOF_BILDSPITZEN_AN) mesh.computeBoundingSphere();
     if (HOF_BILDFLUSS_AN && anfang && mesh.count > 0 && !ezErsetzt) mesh.visible = true;
+    if (BILDZEIT_AN && blender && !ezOriginal) return;
     if (blender && !ezOriginal && mesh.count > 0) return begrenzeBaumgruppe(mesh, BAUM_UEBERBLEND.value);
     // D736: Farn, Strauch und Totholz werfen keinen Schatten, ihr Puffer gehört der Kamera allein.
     if (INSTANZSICHT_AN && !blender && !mesh.castShadow && mesh.count >= INSTANZSICHT_AB) return sichteInstanzen(mesh);
   }, [chunk, hofBaum, leichterStrauch, kapazitaet, blender, ezOriginal, netz, wild]);
+
+  // Instanzwechsel im selben Puffer lassen beide Zeichenlisten bestehen.
+  useLayoutEffect(() => {
+    if (BILDZEIT_AN && blender && !ezOriginal && ref.current?.instanceColor)
+      return sichteGehoelz(ref.current, BAUM_UEBERBLEND.value);
+  }, [blender, ezOriginal, kapazitaet, netz, ohneSchatten, baumWind, baumTiefe, fern]);
 
   // Der Umriss ändert sich beim Wechsel auf die Attrappe; ohne Neuberechnung
   // schneidet das Frustum-Culling falsch.
@@ -5001,8 +5017,11 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   s: Stimmung; ziel: React.RefObject<THREE.Object3D | null>; wiesenbereich?: Wiesenbereich;
   hofgiebel?: HofbauLage; fernMaterial: THREE.ShaderMaterial; geheilt: boolean; tallicht: boolean;
 }) {
-  const { scene, gl } = useThree();
+  const { scene, gl, camera: spielkamera } = useThree();
   const sonne = useRef<THREE.DirectionalLight>(null);
+  useLayoutEffect(() => {
+    if (BILDZEIT_AN && sonne.current) return meldePflanzenblick(spielkamera, sonne.current);
+  }, [spielkamera]);
   useEffect(() => {
     // Die optionale Wasseraufnahme verwendet die Sonnenkarte für sechs weitere Blickrichtungen.
     if (PCF_SPAR_AN && !WASSERREFLEX_AN && SCHATTENART === 'percentage' && sonne.current)

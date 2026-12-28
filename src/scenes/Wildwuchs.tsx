@@ -18,6 +18,7 @@ import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import { mitKameralaub } from '../world/kameralaub.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
 import { baumdatei, istBaum, istGebuesch, type Scan } from '../world/wildmodell.js';
+import { BILDZEIT_AN, sichteGehoelz } from '../world/pflanzensicht.js';
 import { wildindex, stufen, type Wildgruppe, type Stufe } from '../world/wildsicht.js';
 import type { Stamm, Wildpflanze } from '../world/wildwuchs.js';
 import type { PropChunk, PropInstanz } from '../world/props.js';
@@ -88,8 +89,11 @@ function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scan
     // D736 prüft die volle Windhülle vor dem Upload. Die Rückgabe stellt
     // die feste Reihenfolge vor dem nächsten Teilupdate wieder her.
     mesh.boundingSphere=null;
-    return sichteWildpflanzen(mesh);
-  },[pflanzen,max]);
+    if (!BILDZEIT_AN || !istGebuesch(form)) return sichteWildpflanzen(mesh);
+  },[pflanzen,max,form]);
+  useLayoutEffect(()=>{
+    if (BILDZEIT_AN && istGebuesch(form)) return sichteGehoelz(ref.current!);
+  },[form,geo,material,max]);
   return <instancedMesh ref={ref} args={[geo,material,max]}
     name={'Wildwuchs '+form+' '+stufe} frustumCulled={false} receiveShadow />;
 }

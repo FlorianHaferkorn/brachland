@@ -257,6 +257,7 @@ owns: *.ts, *.tsx
 | `world/bodenpom.ts` | D559: Parallax Occlusion Mapping am Boden (`?bodenpom=0` aus): Strahl durch die Höhe im Alpha der planaren Bodenscans (Wiese/Grasnarbe, Waldboden, Schutt), danach folgen `uvWiese`/`uvWald`/`uvSchutt` dem Versatz. 4–12 Lagen + 3 Verfeinerungen, bis 10 m, nur auf Gelände unter ~37°, schwache Schichten (<20 %) aus dem Strahl. `BODEN_POM`-Werte für `../tests/bodenpom.test.ts`. D563: Eigenschatten im Relief zur Sonne (`?pomschatten=1`, Vorgabe aus). D564: Relief am triplanaren Fels (`FELS_POM`, `?felspom=0` aus). |
 | `world/volumennebel.ts` | D560: Volumennebel mit Lichtbahnen über der Felsmulde (`?volnebel=0` aus): Hofdunst des Zielbilds (Kasten 100 m, 0,0009/m · exp(−h/12 m), g = 0,5), Strahl je Pixel in halber Auflösung mit 24 Proben, Sichtbarkeit aus der Schattenkarte der Sonne, nur Sonnen-Einfachstreuung. Pass in `scenes/Kontur.tsx`, Kasten aus `RegionsSzene.tsx` (`felsNebel`). Werte für `../tests/volumennebel.test.ts`. |
 | `world/figurgrenze.ts` | D735: Bewohner und Flussvater mit fester Kugel gegen Haupt- und Schattenkamera prüfen, in der Ferne ruhen lassen. `?figurgrenze=0` = alt. |
+| `world/pflanzensicht.ts` | D1724 · `?bildzeit=1` prüft Windhüllen und verdichtet Gehölze getrennt für Spielkamera und Sonne. Andere Kameras behalten den Quellpuffer. |
 | `world/instanzsicht.ts` | D736: Farn-, Strauch- und Totholzbündel auf die Instanzen im Bild kürzen. `?instanzsicht=0` = alt. D737: 12-m-Pflanzenfelder nur zeichnen, wenn eine Pflanze darin im Bild steht. `?feldsicht=0` = alt. |
 | `world/figurschatten.ts` | D1060: Figuren stehen in der groben Schattenkarte etwas breiter und näher am Licht, damit auch Füße und Waden Schatten werfen; `?figurschatten=dicke,wurf,empfang`, 0 schaltet ab. |
 | `world/kantenglaettung.ts` | D739: Kantenglättung zum Vergleich, `?kanten=msaa2\|msaa4\|smaa\|taa` (mit Komma kombinierbar), Vorgabe aus. MSAA mit zentrierter Kantendeckung an allen ausgestanzten Karten, SMAA auf dem fertigen Bild, TAA über den Verlauf aus D721. |
@@ -424,7 +425,7 @@ owns: *.ts, *.tsx
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
 | `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
-| `scenes/vorladen.ts`, `scenes/bildarbeiter.ts` | D930 · Bilder im Nebenprozess aufbereiten und Programme für das wirkliche Zeichenziel übersetzen, damit Laden und erstes Zeigen nicht stocken. |
+| `scenes/vorladen.ts`, `scenes/bildarbeiter.ts` | D930 · Bilder im Nebenprozess aufbereiten und Programme für das wirkliche Zeichenziel übersetzen, damit Laden und erstes Zeigen nicht stocken. D1724 · Mit `?bildzeit=1` Wimpern der Nahfigur einmal im separaten Zeichenziel vorbereiten. |
 | `scenes/nahfigur.ts` | D920 · Feines Modell eines Bewohners erst in der Nähe laden, an dasselbe Skelett binden und gegen das leichte tauschen, ohne Sprung in der Bewegung. |
 | `scenes/Wassereimer.ts` | D864 · Zwei Blecheimer mit blauem Garn, ein Netz, ein Material. |
 | `scenes/Eimertraeger.tsx` | D797 · Der Eimer an der linken Hand der Spielfigur oder abgestellt am Boden. |

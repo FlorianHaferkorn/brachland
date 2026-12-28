@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { InterleavedBuffer, InterleavedBufferAttribute } from 'three';
 import { BoxGeometry, BufferAttribute, Frustum, Group, Mesh, MeshBasicMaterial, Object3D, OrthographicCamera, BufferGeometry } from 'three';
-import { FesteNetzgruppe, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, nutzeKachelbereiche, sammleKachel } from '../src/world/kachelgruppen.js';
+import { FesteNetzgruppe, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, nutzeKachelbereiche, nutzeHausbereiche, sammleKachel } from '../src/world/kachelgruppen.js';
 import type { Kachelpuffer, Kachelsammlung } from '../src/world/kachelgruppen.js';
 
 import { teileNetzfelder } from '../src/world/stauwehrfelder.js';
@@ -117,6 +117,18 @@ for (const indiziert of [true, false]) {
     kamera.updateMatrixWorld();
     return kamera;
   };
+  // Eine breite Kugel erreicht die Lücke, keine Teilkachel tut es.
+  const volumen = (x: number) => {
+    const k = blick(x);
+    return new Frustum().setFromProjectionMatrix(k.projectionMatrix.clone().multiply(k.matrixWorldInverse));
+  };
+  const luecke = volumen(15);
+  assert(netz.intersectsFrustum(luecke));
+  nutzeHausbereiche(netz);
+  assert(!netz.intersectsFrustum(luecke));
+  assert(netz.intersectsFrustum(volumen(10)));
+  assert(netz.intersectsFrustum(volumen(30)));
+  assert(!netz.intersectsFrustum(luecke));
   const kamera = blick(10), licht = blick(30);
   g.setDrawRange(12, 120);
   netz.onBeforeRender(null!, null!, kamera, g, netz.material, null!);
