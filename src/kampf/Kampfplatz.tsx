@@ -36,7 +36,7 @@ import { KIMODO } from '../spieler/aufnahmen.js';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
   SPIELERIN, KIMODO_SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
-  puffere, schrittSektor, kannSchreiten, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
+  puffere, kannSchreiten, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, waehleZiel, drehe, blickAuf, frei,
   WAFFEN, ruesteAus, wechsleZiel, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
 } from './echtzeit.js';
@@ -1291,6 +1291,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     // Rennen wie in `steuerung.ts`: Rennen und eine Richtung. Dann wird J zum Laufangriff.
     const rennt = einstellungen().wert('rennen-modus') as Haltemodus === 'umschalten' ? umgeschaltet.rennen : aktiv('rennen', t);
     s.rennt = (bewegung?.rennen ?? rennt) && (vor !== 0 || seit !== 0);
+    if (KIMODO) s.gehwunsch = vor !== 0 || seit !== 0;
     // Gepuffert (D171): ausgeführt im nächsten Teilschritt, in dem es geht — auch aus der Erholung.
     if (a.linie) { s.linie = a.linie; a.linie = null; }
     s.technik = kleidung?.technik; // D914
@@ -1389,7 +1390,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (w.geraet && w.geraet.fuellung !== gasVorher) melde(`Gas ${w.geraet.fuellung} von ${w.geraet.geraet.betriebsstoff.jeFuellung}${w.geraet.fuellung ? '' : `, noch ${w.geraet.vorrat} Kartuschen`}`);
     if (freiInWelt && !s.schlag.geraet && (s.phase === 'vorlauf' || s.phase === 'aktiv' || s.phase === 'block')) gezogen.current = true;
     const ausweichschritt = s.phase === 'schritt' ? {
-      sektor: schrittSektor(s.schrittBlick ?? s.blick, s.rolleX, s.rolleZ), blick: s.schrittBlick ?? s.blick,
+      sektor: s.schrittSektor!, blick: s.schrittBlick!,
     } : undefined;
     p.x = s.x; p.z = s.z;
     gesperrt.current = !frei(s) || s.phase === 'gefallen';
@@ -1491,7 +1492,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     }
     if (ausweichschritt) {
       const w = FIGUR.kimodo.ausweichschritt, d = Math.abs(ausweichschritt.sektor);
-      const auf = (d === 1 ? w.schraeg : d === 2 ? w.seite : w.zurueck)[1] / 60;
+      const auf = (d === 1 ? w.schraeg[0] : d === 2 ? w.seite[0] : w.zurueck[1]) / 60;
       if ((schrittBegonnen || schrittZeit + 1e-9 < auf) && s.zeit + 1e-9 >= auf) spieleKampfton({ art: 'schritt' });
     }
     tz.phase = s.phase;

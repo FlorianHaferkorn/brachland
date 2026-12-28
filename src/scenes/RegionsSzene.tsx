@@ -6613,7 +6613,8 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
           zusatz?.rolle.beginn(gruppe.current,k?.rolleBlick ?? laufblick,hoeheAn);
         }
         if (tritt && L.art === 'gang') zusatz?.schritt.ausGang();
-        L.traegheit.wechsel(tritt ? FIGUR.kimodo.ausweichschritt.ein : zusatz ? kimodoDauer(L.art,art,dauer,!!probe) : dauer, wendeWinkel !== 0 ? L.unterKnochen : undefined,
+        const ruheNachSchritt = zusatz?.schritt.aktiv && (art === 'stand' || art === 'hut');
+        L.traegheit.wechsel(tritt ? FIGUR.kimodo.ausweichschritt.anschluss : ruheNachSchritt ? FIGUR.kimodo.ausweichschritt.aus : zusatz ? kimodoDauer(L.art,art,dauer,!!probe) : dauer, wendeWinkel !== 0 ? L.unterKnochen : undefined,
           KAMPFSCHRITTE && art === 'hieb' && L.art === 'gang' ? { knochen: L.unterKnochen, dauer: FIGUR.uebergang.laufHiebBeine }
             : LEBENDIG && !k && art === 'stand' && L.art === 'gang' ? { knochen: ARMKNOCHEN, dauer: FIGUR.nachschwung.arme.auspendeln } : undefined);
         if (KIMODO && !probe && L.schluessel.startsWith('Kim_Antritt'))
@@ -6771,7 +6772,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         && (art==='gang' || art==='stand' || art==='luft' || art==='wende' || art==='hut');
       zusatz.sprung.schritt(dtK,luft?.current,tempo,blick,frei,hoeheAn);
       if (tritt && k) zusatz.schritt.pose(dtK,tritt.sektor,k.zeit,blick,k.fokus,hoeheAn,handwaffe,gruppe.current ?? undefined,tritt.blick);
-      else zusatz.schritt.aus(dtK,art==='rolle',art==='hieb');
+      else zusatz.schritt.aus(dtK,art==='rolle',art==='hieb',art==='stand'||art==='hut');
       const tragen = (frei && (!k || freiBewaffnet)) || ausschwingen!==undefined;
       zusatz.last.schritt(dtK,tragen ? handwaffe : undefined,handwaffe && waffen[handwaffe],
         zusatz.sprung.flugrichtung ?? blick,art==='gang',hoeheAn,ausschwingen,kimodo?.sprintAnteil,!!k?.fokus);

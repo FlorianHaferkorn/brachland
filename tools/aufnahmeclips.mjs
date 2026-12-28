@@ -32,7 +32,7 @@ for(const s of seiten) for(const [k,q] of Object.entries({clavicle:'Collar',uppe
 const namen=Object.keys(standard);
 
 // Nur Hierarchie, Kanalreihenfolge und endliche Zahlen aus BVH lesen.
-function einlesen(datei,karte,aufnahmeHz){
+function einlesen(datei,karte,aufnahmeHz,hals=false){
   const [kopf,daten]=readFileSync(datei,'utf8').split(/\bMOTION\s+/);
   const stapel=[], gelenke=new Map();
   let aktuell,anzahl=0;
@@ -67,6 +67,8 @@ function einlesen(datei,karte,aufnahmeHz){
         new V(...['X','Y','Z'].map(x=>wert(x+'position'))).multiplyScalar(faktor);
     }
     const p=ziel('pelvis').p;
+    if(hals) ziel('neck_01').p=gelenke.get('Neck').p;
+
     return {p,orte:karte===cmu?Object.fromEntries(namen.map(k=>[k,ziel(k).p])):undefined,q:Object.fromEntries(namen.map(k=>[k,ziel(k).q])),f:seiten.map(s=>minus(ziel('foot_'+s).p,p)),
       links:minus(ziel('upperarm_l').p,ziel('upperarm_r').p)};
   });
@@ -553,7 +555,7 @@ function laufBeine(B,job){
 const {gelenkfolge}=await tsImport('../src/spieler/kimodogelenke.ts',import.meta.url);
 const gelenkeKim=(B,name)=>gelenkfolge(B.map(r=>r.q),lokal,k=>versatz(k).length(),name);
 const puffer=wurzel.listBuffers()[0];
-function schreibe(name,B,hz=30,offen=false){
+function schreibe(name,B,hz=30,offen=false,auswahl=spuren){
   const clip=d.createAnimation(name);
   const daten=(typ,x)=>d.createAccessor().setType(typ).setArray(Float32Array.from(x)).setBuffer(puffer);
   const zeit=daten('SCALAR',folge(B.length+Number(!offen),i=>i/hz));
@@ -563,7 +565,7 @@ function schreibe(name,B,hz=30,offen=false){
   }
   const reihe=offen?B:[...B,B[0]];
   spur('pelvis','translation',reihe.flatMap(r=>r.p.toArray()));
-  for(const k of spuren){
+  for(const k of auswahl){
     let zuletzt;
     spur(k,'rotation',reihe.flatMap(r=>{
       const q=r.q[k].clone();
@@ -587,9 +589,11 @@ function entferneBestandsclips(){
 // als Vergleich in Modellmetern im Clip, unabhängig von den Gelenkspuren.
 if(process.argv.includes('--ausweichen')){
   entferneBestandsclips();
-  const paar=k=>k.replace(/_[lr]$/,s=>s==='_l'?'_r':'_l');
+  const {binde}=await import('./ausweichbindung.mjs');
+  const {MASSE}=await tsImport('../src/spieler/koerpermass.ts',import.meta.url);
+  const {schrittwinkel,schrittbereiche}=await tsImport('../tools/kimodowinkel.ts',import.meta.url);
   const punkte=['calf_l','calf_r','foot_l','foot_r','lowerarm_l','lowerarm_r','Head'];
-  function teil(id,von,bis,richtung,spiegel=false){
+  function teil(id,von,bis,richtung){
     const t=abschnitt([id,von,bis],true,'.cache/referenz/cmu-ausweichen/'+id+'.bvh');
     // abschnitt richtet den Weg auf -Z aus. Zurück in die gewählte
     // Richtung drehen, dabei das Becken nur vertikal im Clip bewegen.
@@ -605,40 +609,66 @@ if(process.argv.includes('--ausweichen')){
       // anatomischen Beckenmittelpunkt zwischen den Hüftgelenken.
       const mitte=r.quelle.thigh_l.clone().lerp(r.quelle.thigh_r,.5);
       for(const k of namen) r.quelle[k].sub(mitte);
-      const huefte=versatz('thigh_l').lerp(versatz('thigh_r'),.5).applyQuaternion(r.w.pelvis);
-      r.rumpf.copy(r.quelle.Head).add(huefte).sub(versatz('Head').applyQuaternion(r.w.neck_01));
+      // CMU Hips liegt oberhalb der Hüftgelenke. Vom Mittelpunkt
+      // aus den ersten Wirbel dorthin richten, ohne die Querachse
+      // oder die Weltrotationen der Oberschenkel mitzudrehen.
+      const quer=minus(r.quelle.thigh_r,r.quelle.thigh_l).normalize();
+      const huefte=versatz('thigh_l').lerp(versatz('thigh_r'),.5);
+      const unten=versatz('spine_01').sub(huefte).applyQuaternion(r.w.pelvis);
+      r.w.pelvis.premultiply(differenz(unten.projectOnPlane(quer),r.quelle.pelvis.clone().projectOnPlane(quer)));
+      r.rumpf.copy(r.quelle.neck_01).add(huefte.applyQuaternion(r.w.pelvis));
       r.p.set(0,r.p.y,0);
       return r;
     });
     richteRumpf(B);
-    for(const r of B){
-      const ort=k=>k==='pelvis'?new V():ort(eltern(k)).add(versatz(k).applyQuaternion(r.w[eltern(k)]));
-      const mitte=ort('thigh_l').lerp(ort('thigh_r'),.5);
-      // Nur den Abstand der Gelenke auf das Modell übertragen. Den
-      // Kopfstrahl ab Beckenmitte mit der Kugel um den ersten Wirbel schneiden.
-      const basis=ort('spine_01').sub(mitte);
-      const ziel=r.quelle.Head.clone().normalize(),lot=basis.dot(ziel);
-      const jetzt=ort('Head').sub(mitte).sub(basis);
-      ziel.multiplyScalar(lot+Math.sqrt(jetzt.lengthSq()-basis.lengthSq()+lot*lot)).sub(basis);
-      const kipp=differenz(jetzt,ziel);
-      for(const k of ['spine_01','spine_02','spine_03','neck_01']) r.w[k].premultiply(kipp);
+    for(const [nr,r] of B.entries()){
+      // Die fertige Figur hat die Maße der Waldläuferin, insbesondere
+      // kürzere Schlüsselbeine und Oberarme als die Clipbank.
+      const ort=k=>{
+        if(k==='pelvis')return new V();
+        const d=versatz(k);
+        if(k.startsWith('upperarm')) d.multiplyScalar((MASSE.w.schultern/2-Math.abs(pos(eltern(k)).x))/(Math.abs(pos(k).x)-Math.abs(pos(eltern(k)).x)));
+        if(k.startsWith('lowerarm')) d.setLength(MASSE.w.oberarm);
+        return ort(eltern(k)).add(d.applyQuaternion(r.w[eltern(k)]));
+      };
+      let mitte=ort('thigh_l').lerp(ort('thigh_r'),.5);
+      const blick=differenz(minus(ort('Head'),ort('neck_01')),minus(r.quelle.Head,r.quelle.neck_01));
+      r.w.neck_01.premultiply(blick);
+      // Kopf und Hüftmitte bleiben Messpunkte. Die Länge der Kette
+      // durch den Bogen anpassen, nie durch Skalieren der Wirbel.
+      const ziel=r.quelle.Head.clone().sub(minus(ort('Head'),ort('neck_01')));
+      const unten=ort('spine_02').sub(mitte),oben=minus(ort('neck_01'),ort('spine_02'));
+      const d=ziel.length(), l=unten.length(), h=(l*l+d*d-oben.lengthSq())/(2*d);
+      const pol=unten.clone().projectOnPlane(ziel);
+      const soll=pol.setLength(Math.sqrt(Math.max(0,l*l-h*h))).add(ziel.clone().setLength(h));
+      const bogen=differenz(unten,soll);
+      const kipp=new Q().rotateTowards(bogen,id==='76_11'?20*grad:22*grad);
+      for(const k of ['pelvis','spine_01'])r.w[k].premultiply(kipp);
+      mitte=ort('thigh_l').lerp(ort('thigh_r'),.5);
+      const richtung=differenz(oben,ziel.sub(ort('spine_02')).add(mitte));
+      for(const k of ['spine_02','spine_03'])r.w[k].premultiply(richtung);
       for(const s of seiten){
         const o='upperarm_'+s, u='lowerarm_'+s;
         const c='clavicle_'+s;
-        r.w[c].premultiply(differenz(ort(o).sub(ort(c)),r.quelle[o].clone().add(mitte).sub(ort(c))));
-        const korrektur=differenz(minus(ort(u),ort(o)),minus(r.quelle[u].clone().add(mitte),ort(o)));
-        r.w[o].premultiply(korrektur);
+        const ziel=r.quelle[u].clone().add(mitte);
+        const hebel=ort(o).sub(ort(c)), achse=ziel.clone().sub(ort(c));
+        const l=hebel.length(), d=achse.length();
+        // Schnitt der Kugeln um Brust und Ellbogen. Die aufgenommene
+        // Schulter wählt die nähere Seite des Schnittkreises.
+        const h=Math.min(l,(l*l+d*d-MASSE.w.oberarm**2)/(2*d));
+        const quer=r.quelle[o].clone().add(mitte).sub(ort(c)).projectOnPlane(achse);
+        quer.setLength(Math.sqrt(Math.max(0,l*l-h*h))).add(achse.setLength(h));
+        const quelle=minus(r.quelle[o].clone().add(mitte),ort(c)).setLength(l);
+        // Beim schrägen Abdruck den Schulterort stärker gewichten.
+        // Zum Abfangen wieder das Ellbogenziel am kürzeren Arm führen.
+        const haltung=id==='102_25'?1-sanft((nr-20)/20):0;
+        r.w[c].premultiply(differenz(hebel,quelle.lerp(quer,.84-.54*haltung)));
+        const arm=minus(r.quelle[u],r.quelle[o]);
+        const korrektur=differenz(minus(ort(u),ort(o)),minus(ziel,ort(o)).setLength(arm.length()).lerp(arm,.08+.16*haltung));
+        for(const k of [o,u,'hand_'+s]) r.w[k].premultiply(korrektur);
       }
     }
     lokalisiere(B);
-    if(spiegel) for(const r of B){
-      const {q,quelle}=r;
-      r.q=Object.fromEntries(spuren.map(k=>{
-        const u=q[paar(k)];
-        return [k,new Q(u.x,-u.y,-u.z,u.w)];
-      }));
-      r.quelle=Object.fromEntries(namen.map(k=>[k,quelle[paar(k)].multiply(new V(-1,1,1))]));
-    }
     return bild=>{
       const i=Math.max(0,Math.min(t.n,(bild-von)/2)),j=Math.floor(i);
       return mische(B[j],B[Math.ceil(i)],i-j);
@@ -649,27 +679,98 @@ if(process.argv.includes('--ausweichen')){
       q:Object.fromEntries(spuren.map(k=>[k,u.q[k].clone().slerp(v.q[k],f)])),
       quelle:Object.fromEntries(punkte.map(k=>[k,u.quelle[k].clone().lerp(v.quelle[k],f)]))};
   }
-  const seite=teil('102_24',24,84,90-json('content/figurlaufzeit.json').kimodo.ausweichschritt.seitGrad);
-  const diagonal=teil('102_25',54,108,-45);
-  const fang=teil('76_03',674,728,-90);
-  const links=teil('76_03',674,728,-90,true);
-  const rueck=teil('76_11',76,230,180);
-  for(const [name,aufnahme] of [['Seite',seite],['Schraeg',diagonal],['Zurueck',rueck]]){
-    const B=folge(46,i=>{
-      // Ein großer Rückwärtsschritt. Rechts abheben, wieder aufsetzen,
-      // links nur bis unter die Hüfte nachziehen (kein zweiter Ausfall).
-      if(aufnahme===rueck) return rueck(i<=30?76+114*i/30:190+40*(i-30)/15);
-      // Beim Abfangen trägt in beiden Stücken derselbe Ballen.
-      // Linker Aufsatz 66 bzw. rechter 84, Fang ab Bild 674.
-      const seit=aufnahme===seite;
-      const an=aufnahme(i<=22 ? (seit?24+42*i/22:54+30*i/22)
-        : (seit?66+18*(i-22)/10:84+24*(i-22)/10));
-      const aus=(seit?links:fang)(674+54*(i-22)/23);
-      return mische(an,aus,sanft((i-20)/16));
+  // CMU, 120 Hz, nullbasiert. Die letzte und erste Flugprobe der
+  // Teilstücke überlappen sich um zehn Spielbilder (1/6 s).
+  const schritt=json('content/figurlaufzeit.json').kimodo.ausweichschritt;
+  const schnitte=[
+    ['Seite','102_24',24,96,168,300,90-schritt.seitGrad],
+    ['Schraeg','102_25',54,120,190,292,-45],
+    ['Zurueck','76_11',42,198,198,198,180],
+  ];
+  for(const [name,id,von,ab,an,bis,richtung] of schnitte){
+    const roh=einlesen('.cache/referenz/cmu-ausweichen/'+id+'.bvh',cmu,120,true).bilder;
+    const sprung=ab!==an, luecke=sprung?an-ab+20:0;
+    if(sprung) {
+      // RMS von sechs Orten relativ zu Hips und dem Weg aus der
+      // Tempodifferenz über 80 ms (rund die halbe Blende). Geschwindigkeit in m/s.
+      const beine=seiten.flatMap(s=>['calf_','foot_','ball_'].map(k=>k+s));
+      const ort=(j,k)=>minus(roh[j].orte[k],roh[j].p);
+      const tempo=(j,k)=>minus(ort(j+2,k),ort(j-2,k)).multiplyScalar(30);
+      const fehler=(i,j)=>Math.sqrt(mittel(beine.map(k=>
+        ort(i,k).distanceToSquared(ort(j,k))+.08**2*tempo(i,k).distanceToSquared(tempo(j,k)))));
+      // Flugfenster an beiden Ballen, auf 60 Hz. Die Mitte der Blende
+      // liegt zehn BVH-Bilder vor bzw. nach den beiden Randbildern.
+      const seit=name==='Seite', versatz=seit?0:24;
+      const paare=[];
+      for(let i=96+versatz;i<=110+versatz;i+=2)for(let j=152+versatz;j<=(seit?170:190);j+=2){
+        const d=minus(roh[i-10].p,roh[von].p).add(minus(roh[bis].p,roh[j+10].p)).setY(0);
+        // 1 cm Rundung beim seitlichen Richtwert, diagonal der Weg
+        // des vorgeschlagenen Schnitts 108/198 einschließlich Rundung.
+        if(seit?-d.x<=1.41:d.length()<=1.65) paare.push({i,j,fehler:fehler(i,j)});
+      }
+      paare.sort((a,b)=>a.fehler-b.fehler);
+      console.log(id,paare,'Vorschlag',fehler(84+versatz,174+versatz));
+      if(paare[0]?.i!==ab || paare[0]?.j!==an)throw Error('Fluganschluss prüfen '+id);
+    }
+    const n=(bis-von-luecke)/2;
+    const gewicht=i=>sprung?sanft((i-ab+20)/20):0;
+    if(sprung){
+      // Abstand je Messpunkt zum eigenen Boden des Teilstücks. Erst
+      // überblenden, dann den tiefsten Punkt beider Schuhe bestimmen.
+      const art=name.toLowerCase(), [,abheben,landen]=schritt[art];
+      const sohle=i=>seiten.flatMap(s=>[roh[i].orte['ball_'+s].y,roh[i].orte['foot_'+s].y-.06]);
+      const start=von+2*abheben,ende=von+2*landen+luecke;
+      const unten=Math.min(...sohle(start)),oben=Math.min(...sohle(ende));
+      const flug=folge(landen-abheben+1,j=>{
+        const i=start+2*j,u=gewicht(i),nach=sohle(i+luecke);
+        const hub=sohle(i).map((y,k)=>(1-u)*Math.max(0,y-unten)+u*Math.max(0,nach[k]-oben));
+        return Math.round(1000*Math.min(...hub));
+      });
+      if(JSON.stringify(flug)!==JSON.stringify(schritt.bindung.flug[art]))
+        throw Error(id+' Flug in mm prüfen '+JSON.stringify(flug));
+    }
+    // In der Naht die Geschwindigkeiten überblenden. Eine Interpolation
+    // der absoluten Orte würde den übersprungenen Weg hineinziehen.
+    const delta=i=>minus(roh[i+4].p,roh[i-4].p).setY(0).multiplyScalar(15);
+    const v=folge(n+1,j=>{
+      const i=von+2*j;
+      const a=gewicht(i);
+      return a===1?delta(i+luecke):a===0?delta(i):delta(i).lerp(delta(i+luecke),a);
     });
+    const weg=summiere(v).multiplyScalar(1/60);
+    const kurs=weg.clone().normalize();
+    const beckentempo=v.map((u,j)=>+(
+      Math.max(0,u.dot(kurs))*sanft(j/6)*sanft((n-j)/10)).toFixed(4));
+    const strecke=+(name==='Seite'?-(weg.x-(v[0].x+v[n].x)/120):beckentempo.reduce((s,x)=>s+x,0)/60).toFixed(5);
+    console.log(name,JSON.stringify({dauer:n/60,strecke,beckentempo}));
+
+    const bahn=teil(id,von,bis,richtung);
+    const B=folge(n+1,j=>{
+      const i=von+2*j;
+      return sprung?mische(bahn(i),bahn(i+luecke),gewicht(i)):bahn(i);
+    });
+    const bereich=(a,b)=>folge(1+(b-a)/2,j=>schrittwinkel(k=>roh[a+2*j].orte[k]));
+    const winkel=schrittbereiche(sprung?[bereich(von,ab),bereich(an,bis)]:[bereich(von,bis)]);
     const ziel='Kim_Schritt'+name;
     gelenkeKim(B,ziel);
-    schreibe(ziel,B,60,true).setExtras({punkte,vergleich:B.map(r=>punkte.flatMap(k=>r.quelle[k].toArray().map(x=>Math.round(x*1000))))});
+    // Symmetrisches Fenster ohne Zeitversatz. Verhindert Überschwingen
+    // der Gelenkachsen beim Strecken in der Flugnaht.
+    for(const k of namen){
+      const spur=B.map(r=>r.q[k]);
+      const radius=6;
+      for(const [i,r] of B.entries()){
+        const q=spur[i].clone();
+        let summe=0;
+        for(let j=-radius;j<=radius;j++){
+          const g=radius+1-Math.abs(j);
+          q.slerp(spur[Math.max(0,Math.min(n,i+j))],g/(summe+=g));
+        }
+        r.q[k]=q;
+      }
+    }
+    gelenkeKim(B,ziel);
+    binde(ziel,B,schreibe,basis,versatz,lokal);
+    schreibe(ziel,B,60,true).setExtras({id,von,ab,an,bis,winkel,punkte,vergleich:B.map(r=>punkte.flatMap(k=>r.quelle[k].toArray().map(x=>Math.round(x*1000))))});
   }
   await d.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}),meshopt({encoder:MeshoptEncoder,level:'high'}));
   await io.write('public/figuren/held/held-clips-schritt.glb',d);

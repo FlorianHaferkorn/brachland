@@ -249,10 +249,19 @@ export const KIMODO_SPIELERIN: KampfWerte = {
   rolle: { ...SPIELERIN.rolle, dauer: BEWEGUNG.ausweichen.kimodo, bremsen: BEWEGUNG.ausweichen.bremsen },
 };
 
+type Schrittbahn = typeof BEWEGUNG.schritt.bahnen.seite;
+
+/** D1462 · Beide Seiten teilen sich dieselbe Aufnahme. Schräg zurück
+ * ist der Rückwärtsschritt um 45° gedreht. Sektor 0 führt zur Rolle. */
+export function schrittBahn(sektor: number, werte = BEWEGUNG.schritt): Schrittbahn {
+  const d = Math.abs(sektor);
+  return d === 1 ? werte.bahnen.schraeg : d === 2 ? werte.bahnen.seite : werte.bahnen.zurueck;
+}
+
 /** D1462 · Integrierte CMU-Stützen. Gleich breite Intervalle, darin
  * lineares Tempo, zum und vom Stillstand ein halber Kosinus. Beide
  * ergeben über ein ganzes Intervall die gleiche Trapezfläche. */
-function beckenbahn(s: typeof BEWEGUNG.schritt, zeit: number, tempo: boolean): number {
+function beckenbahn(s: Schrittbahn, zeit: number, tempo: boolean): number {
   if (zeit <= 0) return 0;
   if (zeit >= s.dauer) return tempo ? 0 : s.strecke;
   const v = s.beckentempo, n = v.length - 1, h = s.dauer / n;
@@ -269,11 +278,11 @@ function beckenbahn(s: typeof BEWEGUNG.schritt, zeit: number, tempo: boolean): n
   return faktor * (bis + v[i]*u + dv*flaeche);
 }
 
-export function schrittweg(s: typeof BEWEGUNG.schritt, zeit: number): number {
+export function schrittweg(s: Schrittbahn, zeit: number): number {
   return beckenbahn(s, zeit, false);
 }
 
-export function schritttempo(s: typeof BEWEGUNG.schritt, zeit: number): number {
+export function schritttempo(s: Schrittbahn, zeit: number): number {
   return beckenbahn(s, zeit, true);
 }
 
@@ -580,6 +589,9 @@ export interface Kaempfer {
   rolleX: number; rolleZ: number;
   /** D1462 · Gier der Eingabe, auch beim Nachführen des Blicks fest. */
   schrittBlick?: number;
+  schrittSektor?: number;
+  /** Richtungstaste oder Stick trotz der Bewegungssperre gehalten. */
+  gehwunsch?: boolean;
   /** Bewegungsrichtung nach Kollision, Länge höchstens eins. */
   schrittX?: number; schrittZ?: number;
   /** Horizontales Tempo in m/s nach dem Abkürzen des Schritts. */
@@ -695,9 +707,18 @@ export function drehe(k: Kaempfer, ziel: number, rate: number, dt: number): void
   k.blick += Math.abs(d) <= max ? d : Math.sign(d) * max;
 }
 
-/** Nur Schlag, Block und erneutes Ausweichen dürfen den Schritt abkürzen. */
-function schrittAbbrechbar(k: Kaempfer): boolean {
+/** Schlag, Block, erneutes Ausweichen und Losgehen dürfen den Schritt abkürzen. */
+export function schrittAbbrechbar(k: Kaempfer): boolean {
   return k.phase === 'schritt' && k.zeit >= k.werte.schritt!.folgeAb;
+}
+
+/** Die freie Bewegung setzt am aktuellen Ort ein. Der Restschwung geht
+ * wie bei einem Folgeschlag weiter durch die Kollision. */
+export function geheAusSchritt(k: Kaempfer): boolean {
+  if (!schrittAbbrechbar(k)) return false;
+  uebernimmSchwung(k);
+  k.phase = 'bereit'; k.zeit = 0;
+  return true;
 }
 
 /** Darf ein Schlag beginnen? Aus dem Stand oder am Ende des Schritts, mit Ausdauer. */
@@ -812,7 +833,7 @@ export function schrittSektor(blick: number, x: number, z: number): number {
 
 /** Vor dem Phasenwechsel sichern, bevor eine neue Richtung die alte ersetzt. */
 function uebernimmSchwung(k: Kaempfer): void {
-  const v = schritttempo(k.werte.schritt!, k.zeit);
+  const v = schritttempo(schrittBahn(k.schrittSektor!, k.werte.schritt), k.zeit);
   const x = (k.schrittX ?? k.rolleX) * v, z = (k.schrittZ ?? k.rolleZ) * v;
   if (x || z) k.restschwung = { x, z };
 }
@@ -820,10 +841,12 @@ function uebernimmSchwung(k: Kaempfer): void {
 /** Die Richtung bleibt im Raum fest, auch wenn sich der Blick zum Ziel weiterdreht. */
 export function setzeSchrittAn(k: Kaempfer, richtX: number, richtZ: number, blick = k.blick): boolean {
   if (!k.werte.schritt) return false;
-  if (schrittSektor(blick, richtX, richtZ) === 0) return setzeRolleAn(k, richtX, richtZ);
+  const sektor = schrittSektor(blick, richtX, richtZ);
+  if (sektor === 0) return setzeRolleAn(k, richtX, richtZ);
   if (!kannSchreiten(k)) return false;
   if (k.phase === 'schritt') uebernimmSchwung(k);
   k.schrittBlick = blick;
+  k.schrittSektor = sektor;
   k.schrittX = k.schrittZ = undefined;
   k.ausdauer = verbrauche(k.ausdauer, k.werte.schritt!.kosten);
   const l = Math.hypot(richtX, richtZ);
@@ -1085,7 +1108,7 @@ function phasenDauer(k: Kaempfer): number {
     case 'aktiv': return k.schlag.aktiv;
     case 'erholung': return k.schlag.erholung;
     case 'rolle': return w.rolle.dauer;
-    case 'schritt': return w.schritt!.dauer;
+    case 'schritt': return schrittBahn(k.schrittSektor!, w.schritt).dauer;
     case 'betaeubt': return k.betaeubtFuer ?? w.betaeubt;
     case 'zucken': return w.zucken ?? 0;
     case 'trinken': return TRINKEN.bisSchluck + TRINKEN.absetzen;
@@ -1164,6 +1187,9 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
   if (k.seitTreffer >= w.haltungRuhe) k.haltung = Math.min(w.haltungMax, k.haltung + w.haltungErholung * dt);
   if (k.phase === 'gefallen') { k.zeit += dt; return; }
 
+  // Später Tastendruck im Ausklang. Bei durchgehend gehaltener Richtung
+  // wird bereits unten beim Erreichen von folgeAb freigegeben.
+  if (k.phase === 'schritt' && k.gehwunsch) geheAusSchritt(k);
   // D1462 · Die Folgeaktion behält ihre eigene Uhr und ihren Vorschritt.
   // Restweg = mittleres Tempo × Zeit bis zum Halt, auch im letzten Teilbild.
   if (k.restschwung) {
@@ -1181,7 +1207,7 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
     k.x = nx; k.z = nz;
   }
   if (k.phase === 'schritt') {
-    const r = w.schritt!;
+    const r = schrittBahn(k.schrittSektor!, w.schritt);
     const weg = schrittweg(r, k.zeit + dt) - schrittweg(r, k.zeit);
     let nx = k.x + k.rolleX * weg, nz = k.z + k.rolleZ * weg;
     if (schiebe) [nx, nz] = schiebe(nx, nz);
@@ -1222,7 +1248,9 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber): vo
     if (k.phase === 'schritt' && Math.abs(k.zeit - w.schritt!.folgeAb) < 1e-12) k.zeit = w.schritt!.folgeAb;
     if (Math.abs(k.zeit-r.unverwundbarVon) < 1e-12) k.zeit = r.unverwundbarVon;
     if (Math.abs(k.zeit-r.unverwundbarBis) < 1e-12) k.zeit = r.unverwundbarBis;
-    if (Math.abs(k.zeit-r.dauer) < 1e-12) k.zeit = r.dauer;
+    const dauer = phasenDauer(k);
+    if (Math.abs(k.zeit-dauer) < 1e-12) k.zeit = dauer;
+    if (k.phase === 'schritt' && k.gehwunsch) geheAusSchritt(k);
   }
   for (;;) {
     const dauer = phasenDauer(k);

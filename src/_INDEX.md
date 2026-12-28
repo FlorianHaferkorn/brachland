@@ -285,7 +285,7 @@ owns: *.ts, *.tsx
 | `spieler/held.ts` | Hauptfigur (D175): Wahl aus dem Charakter-Editor (`HeldWahl`: Name, Geschlecht getrennt vom Körper, Kleidung, Frisur, Bart, Haut, Haar), Pfade der Gestalten unter `/figuren/held/`, `legeWahlAn` (Frisur zeigen, Haut/Haar tönen, Materialien je Figur klonen), Knochennamen des neuen Skeletts, kleiner Speicher mit `useHeldWahl` |
 | `spieler/nutzeVideoclips.ts` | D953 · legt die Clips nach Aufnahmen über die alten; Vorgabe seit D1246, `?videoclips=0` lässt sie weg |
 | `spieler/aufnahmen.ts` | D1338/1339 · Separate GLB für Antritt, Sprünge und Ausweichrolle nur mit `?kimodo=1`. D1331 · Stand, Gang und Lauf nach echten Aufnahmen, Vorgabe seit D1334, `?aufnahmen=0` schaltet ab; `?kampfschritte=1` für D1333; hängt die Clips an, ersetzt keinen |
-| `spieler/kimodoausweichen.ts` | D1462 · CMU-Ausweichschritte, Spiegelung, Fußkontakte, Blick und Waffenhaltung für `?kimodo=1`. |
+| `spieler/kimodoausweichen.ts` | D1462 · CMU-Ausweichschritte, Spiegelung, Fußkontakte, Rückkehr in Stand oder Hut, Blick und Waffenhaltung für `?kimodo=1`. |
 | `spieler/kimodokraft.ts` | D1339 · Beschleunigungsvektor und Haftgrenze im freien Lauf, nur `?kimodo=1`. |
 | `spieler/kimodorolle.ts` | D1338/1339 · Ausweichrolle aus CMU 127_24. Auflage bei der Umrechnung am Hautnetz, im Spiel Hang, Stützfuß, Aufstehen und Rückenwaffen. |
 | `spieler/kimodostand.ts` | D1338/1339 · Freier Stand und versetzte Bereitschaft mit Waffe aus Auf_Stand, Standbeinwechsel und Atem nach Belastung. |

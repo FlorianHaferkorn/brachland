@@ -21,7 +21,7 @@ import type { Kleidungswerte } from '../src/spiel/kleidung.js';
 import { linieFuer, type Linie,  PARADE,
   SPIELERIN, KIMODO_SPIELERIN, KEILER, GRATHORN, WOLF, WACHWOLF, istLahm, FUCHS, GAMS, WEGELAGERER, andereLinie, UEBUNGSGEGNER, SCHRITT, WAFFEN,
   neuerKaempfer, blickAuf, puffere, setzeBlockAn, loeseBlock, ruesteAus, simuliere, frei, naechsterSchlag,
-  denkeGegner, schrittKaempfer, trenneKoerper, imBogen, verarbeitePuffer, kannSchreiten, kannRollen,
+  denkeGegner, schrittKaempfer, trenneKoerper, imBogen, verarbeitePuffer, kannSchreiten, kannRollen, geheAusSchritt, schrittAbbrechbar,
   TRINKEN, neueFlasche, setzeTrinkenAn, neueMarke, istBefallen, kannReinigen, setzeReinigenAn, loeseReinigen, randAbstand, reinigenFenster, REINIGEN, imKampf, AUFGABE, GEGNER_KI,
   type KampfWerte, type Kampfwelt, type Kaempfer, type WaffenArt, type ReinigenWerte, type Kampftechnik,
 } from '../src/kampf/echtzeit.js';
@@ -317,7 +317,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
         continue;
       }
       if (!f) { f = { t0: t, phase: g.phase, hiebe: 0, frei: 0, spiel: -Infinity, reserve: true }; fenster.set(g.id, f); }
-      if (!frei(s)) continue;
+      if (!frei(s) && !schrittAbbrechbar(s)) continue;
       f.frei += SCHRITT;
       const n = naechsterSchlag(s, 'leicht').schlag;
       const rand = Math.hypot(g.x - s.x, g.z - s.z) - g.werte.radius - (g.werte.halbLaenge ?? 0) * 0.5;
@@ -330,6 +330,11 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
   // kosteten sie messbar Laufzeit, weil tsx jeder benannten Funktion beim Anlegen einen Namen einträgt.
   let lebend = alle;
   const falsch = (l: Linie): Linie => l === 'links' ? 'rechts' : 'links';
+  // Wie eine gehaltene Richtung im Spiel. Beim Warten läuft der Schritt aus.
+  const gehe = (x: number, z: number) => {
+    if (s.phase === 'schritt') geheAusSchritt(s);
+    s.x += x; s.z += z;
+  };
   // D376: Will er dieses Tier reinigen? `sicher` nur den Letzten.
   const will = (k: Kaempfer) => !!w.marke && istBefallen(k) && (k.zustand !== 'verhaertet' || !!w.marke.reinkultur)
     && (markenSpiel!.modus === 'immer' || lebend.length === 1);
@@ -406,6 +411,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
     // D407 `abbruch`: Der Angriff, auf den die Rolle wartete, ist geplatzt — und er hat es gesehen.
     if (opt.abbruch && rolleUm < Infinity && a.id === angreifer
         && (a.phase === 'gefallen' || (a.phase === 'betaeubt' && a.zeit >= p.reaktion))) rolleUm = Infinity;
+    const kannGehen = frei(s) || schrittAbbrechbar(s);
     if (t >= blockUm) {
       // Linie lesen (D174): Der Bot deckt die Linie, aus der der Mensch kommt.
       const vorab = kommend[alle.indexOf(a)];
@@ -456,23 +462,24 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       }
     } else if (w.marke && will(g) && reinigenFenster(w.marke.werte, g, lauert) && (!frei(s) || randAbstand(s, g) > w.marke.werte.reichweite)) {
       // D376: Offen für die Marke, aber zu weit (oder noch in der eigenen Erholung) — herangehen statt zuschlagen.
-      if (frei(s)) {
+      if (kannGehen && randAbstand(s, g) > w.marke.werte.reichweite) {
         s.blick = blickAuf(s.x, s.z, g.x, g.z);
-        const v = Math.min(4.5 * SCHRITT, randAbstand(s, g) - w.marke.werte.reichweite + 0.05); s.x += dx / d * v; s.z += dz / d * v;
+        const v = Math.min(4.5 * SCHRITT, randAbstand(s, g) - w.marke.werte.reichweite + 0.05);
+        gehe(dx / d * v, dz / d * v);
       }
-    } else if ((opt.aufgabe || p.jedenSchlag || p.stecktEin) && frei(s) && d > GEGNER_KI.wachAb) {
+    } else if ((opt.aufgabe || p.jedenSchlag || p.stecktEin) && kannGehen && d > GEGNER_KI.wachAb) {
       // D1111: Auch wer pariert oder einsteckt, geht zum Letzten hin; sonst schlief der dritte Wolf 11 m entfernt bis zur Zeitgrenze.
       // D426: Haben die Menschen aufgegeben, kann der letzte Gegner (Wolf im Almsteig) noch schlafend am Rand stehen —
       // der Bot von D171 wartete dort bis zur Zeitgrenze. Hingehen, wie ein Mensch es täte. Nur mit `aufgabe`.
       s.blick = blickAuf(s.x, s.z, g.x, g.z);
-      s.x += dx / d * 4.5 * SCHRITT; s.z += dz / d * 4.5 * SCHRITT;
-    } else if (g.werte.wache && g.posten && g.phase === 'bereit' && frei(s)
+      gehe(dx / d * 4.5 * SCHRITT, dz / d * 4.5 * SCHRITT);
+    } else if (g.werte.wache && g.posten && g.phase === 'bereit' && kannGehen
         && Math.hypot(s.x - g.posten.x, s.z - g.posten.z) > g.werte.wache.linie - 0.5) {
       // D791: Jenseits der Wachlinie geschieht nichts — wer kämpfen will, geht wieder hinein.
       const px = g.posten.x - s.x, pz = g.posten.z - s.z, pd = Math.hypot(px, pz) || 1;
       s.blick = blickAuf(s.x, s.z, g.posten.x, g.posten.z);
-      s.x += px / pd * 4.5 * SCHRITT; s.z += pz / pd * 4.5 * SCHRITT;
-    } else if (frei(s) || s.phase === 'erholung') {
+      gehe(px / pd * 4.5 * SCHRITT, pz / pd * 4.5 * SCHRITT);
+    } else if (kannGehen || s.phase === 'erholung') {
       if (frei(s)) s.blick = blickAuf(s.x, s.z, g.x, g.z);
       if (opt.fuerOffene) { const soll = g.phase === 'betaeubt' ? opt.fuerOffene : waffe; if (s.waffe !== soll) ruesteAus(s, soll); }
       // D426 `gnadenlos`: Wer aufgab, wehrt sich nicht — er steht offen, bis er geht.
@@ -519,7 +526,7 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       // D407 `nachsetzen: 'lauf'`: Der Hieb aus dem Stand kommt zu spät — rennen und den Laufangriff setzen.
       const lauf = WAFFEN[waffe].lauf;
       // Nur, wenn der Weg das Hindernis ist (`rand > reich`) — nicht als Ersatz für einen schweren Schlag, der nicht passt.
-      const laufPasst = opt.nachsetzen === 'lauf' && offen && !reicht && rand > reich && !schont && !wartet && frei(s) && s.komboOffen <= 0
+      const laufPasst = opt.nachsetzen === 'lauf' && offen && !reicht && rand > reich && !schont && !wartet && kannGehen && s.komboOffen <= 0
         && s.ausdauer.wert - lauf.kosten >= s.werte.rolle.kosten
         && !(opt.sanft && will(g) && lauf.schaden * (s.schadenFaktor ?? 1) >= g.leben - 1e-9)
         && rest > Math.max(0, rand - lauf.reichweite * 0.9) / RENNEN + lauf.vorlauf;
@@ -530,14 +537,14 @@ export function kampf(aufstellung: KampfWerte[], waffe: WaffenArt, p: Profil, sa
       if (t < gegenAb) wartet = true;
       if (schont || wartet) { /* warten, bis es sich verausgabt hat — dann greift der Zweig oben */ }
       else if ((offen || durch) && reicht && rand <= reich) hieb(false, art, naechster, g, rand, restD);
-      else if (!frei(s)) { /* in der Erholung: nicht nachsetzen, sie läuft aus */ }
+      else if (!kannGehen) { /* in der Erholung: nicht nachsetzen, sie läuft aus */ }
       // Nachsetzen, wenn er offen steht; sonst stehen und auf das Telegraf warten. (Zurückweichen
       // gab es in der ersten Fassung — der Gegner rückte nach, schlug nie, 90 s Patt.)
-      else if (offen && reicht && frei(s)) { const v = 4.5 * SCHRITT; s.x += dx / d * v; s.z += dz / d * v; }
+      else if (offen && reicht) { const v = 4.5 * SCHRITT; gehe(dx / d * v, dz / d * v); }
       else if (laufPasst) {
         s.rennt = true;
         if (rand <= lauf.reichweite * 0.9) hieb(true, art, naechster, g, rand, restD);
-        else { const v = Math.min(RENNEN * SCHRITT, rand - lauf.reichweite * 0.9 + 0.02); s.x += dx / d * v; s.z += dz / d * v; }
+        else { const v = Math.min(RENNEN * SCHRITT, rand - lauf.reichweite * 0.9 + 0.02); gehe(dx / d * v, dz / d * v); }
       }
     }
     const phaseVorher = s.phase;

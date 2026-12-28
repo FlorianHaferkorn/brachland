@@ -148,3 +148,45 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     .map(([k,r])=>k+' '+r.map(x=>+x.toFixed(k.startsWith('Netz_')?3:2)).join('…')).join('  '));
   for (const [name,b] of Object.entries(bericht)) if(!name.startsWith('Auf_')) pruefeGelenke(name,b);
 }
+
+// D1462. Nur Gelenkorte, unabhängig von IK, Bindepose und Euler-Reihenfolge.
+// Horizontale Blickachse wie in gelenkkurven.py, zum Schuh hin orientiert.
+export function schrittwinkel(ort:(k:string)=>T.Vector3) {
+  const d=(a:string,b:string)=>ort(a).clone().sub(ort(b));
+  const achse=d('thigh_r','thigh_l').setY(0).normalize();
+  const vor=new T.Vector3(0,1,0).cross(achse);
+  if(vor.dot(d('ball_l','foot_l').add(d('ball_r','foot_r')))<0) vor.negate();
+  const schulter=d('upperarm_r','upperarm_l').setY(0);
+  const rumpf=d('neck_01','pelvis');
+  const neigung=(v:T.Vector3)=>Math.atan2(v.dot(vor),-v.y)/GRAD;
+  const w:Record<string,number>={
+    Vorlage:rumpf.angleTo(new T.Vector3(0,1,0))/GRAD,
+    Verdrehung:Math.atan2(schulter.dot(vor),schulter.dot(achse))/GRAD,
+  };
+  for(const s of ['_l','_r']) {
+    const winkel=(a:string,b:string,c:string)=>d(a+s,b+s).angleTo(d(c+s,b+s))/GRAD;
+    w['Knie'+s]=180-winkel('thigh','calf','foot');
+    w['Knoechel'+s]=winkel('calf','foot','ball');
+    w['Huefte'+s]=neigung(d('calf'+s,'thigh'+s));
+    w['Elle'+s]=180-winkel('upperarm','lowerarm','hand');
+    w['Oberarm'+s]=neigung(d('lowerarm'+s,'upperarm'+s));
+    w['Schulter'+s]=w['Oberarm'+s]-neigung(rumpf.clone().negate());
+  }
+  return w;
+}
+
+export function schrittbereiche(teile:Record<string,number>[][]) {
+  return Object.fromEntries(Object.keys(teile[0][0]).map(k=>{
+    const werte=teile.flat().map(b=>b[k]);
+    let sprung=0,bild=0;
+    for(const teil of teile) {
+      // Zweite Differenz nach gleitendem Dreiermittel. Kein Vergleich
+      // über die ausgelassenen Bilder hinweg.
+      for(let j=2;j<teil.length-2;j++) {
+        const a=Math.abs(teil[j+2][k]-teil[j+1][k]-teil[j-1][k]+teil[j-2][k])/3;
+        if(a>sprung) { sprung=a; bild=j; }
+      }
+    }
+    return [k,{min:Math.min(...werte),max:Math.max(...werte),sprung,bild}];
+  }));
+}

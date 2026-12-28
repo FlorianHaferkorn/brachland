@@ -1613,6 +1613,27 @@ export const Figurlaufzeit = z.object({
   }).strict(),
   kimodo: z.object({
     ausweichschritt: z.object({
+      bindung: z.object({
+        drehzeit: z.number().positive(),
+        rumpf: z.object({ seite: sek(.45), schraeg: sek(.45), zurueck: sek(.45) }).strict(),
+        vorgriff: z.number().min(0).max(1),
+        neigung: z.object({
+          seite: z.number().int().positive(), schraeg: z.number().int().positive(), radius: z.number().int().positive(),
+        }).strict(),
+        schlussfaktor: z.number().min(1), hebel: z.number().positive().max(1),
+        flug: z.object({
+          seite: z.array(z.number().nonnegative()).length(13),
+          schraeg: z.array(z.number().nonnegative()).length(19),
+        }).strict(),
+      }).strict(),
+      nachlauf: z.object({
+        flug: z.number().positive(), ruhe: z.number().positive(), zuwachs: z.number().nonnegative(), ende: sek(.45),
+      }).strict(),
+      schliessen: z.object({
+        seite: z.object({ weg: z.number().positive(), hub: z.array(z.number().nonnegative()).length(13) }).strict(),
+        schraeg: z.object({ weg: z.number().positive(), hub: z.array(z.number().nonnegative()).length(13) }).strict(),
+        zurueck: z.object({ weg: z.number().positive(), hub: z.array(z.number().nonnegative()).length(13) }).strict(),
+      }).strict(),
       schaft: z.object({
         klinge: z.tuple([z.number().negative(),z.number().positive()]),
         axt: z.tuple([z.number().negative(),z.number().positive()]),
@@ -1623,7 +1644,7 @@ export const Figurlaufzeit = z.object({
         tempo: z.number().positive(), beschleunigung: z.number().positive(),
         hub: z.number().positive(), glied: z.number().positive(),
       }).strict(),
-      ein: z.number().min(.06).max(.1), seitGrad: grad(45), spiel: z.number().positive(),
+      ein: z.number().min(.06).max(.1), seitGrad: grad(45), anschluss: sek(.45), aus: z.number().min(.3).max(.45), spiel: z.number().positive(),
       seite: z.tuple([z.number(),z.number(),z.number()]),
       schraeg: z.tuple([z.number(),z.number(),z.number()]),
       zurueck: z.tuple([z.number(),z.number(),z.number()]), warum: z.string().min(1),
@@ -2934,6 +2955,11 @@ const Benannt = {
   quelle: z.string().min(1),
 };
 const Tempo = z.number().positive().max(60);
+const Schrittbahn = z.object({
+  dauer: z.number().positive(), strecke: z.number().positive(),
+  beckentempo: z.array(z.number().nonnegative()).min(3)
+    .refine(v => v[0] === 0 && v.at(-1) === 0 && v.some(x => x > 0), 'Der Schritt führt aus der Ruhe wieder in die Ruhe'),
+}).strict();
 export const Bewegung = z.object({
   ausweichen: z.object({
     standard: z.number().positive(), kimodo: z.number().positive(), bremsen: z.number().positive(), ...Benannt,
@@ -2945,13 +2971,13 @@ export const Bewegung = z.object({
     r.standard > r.gemeinsam.unverwundbarBis && r.kimodo > r.standard && r.bremsen*r.kimodo**2 < 2*r.gemeinsam.strecke,
     'Schutzfenster innerhalb der Rolle, längere Kimodo-Rolle ohne Richtungsumkehr'),
   schritt: z.object({
-    dauer: z.number().positive(), strecke: z.number().positive(), kosten: z.number().positive(),
+    kosten: z.number().positive(),
     unverwundbarVon: z.number().nonnegative(), unverwundbarBis: z.number().positive(),
     folgeAb: z.number().positive(), halteschwelle: z.number().positive(), haltBis: z.number().positive().max(1.2), ...Benannt,
     bremsen: z.number().positive().max(6),
-    beckentempo: z.array(z.number().nonnegative()).min(3)
-      .refine(v => v[0] === 0 && v.at(-1) === 0 && v.some(x => x > 0), 'Der Schritt führt aus der Ruhe wieder in die Ruhe'),
-  }).strict().refine(s => s.unverwundbarVon < s.unverwundbarBis && s.unverwundbarBis <= s.folgeAb && s.folgeAb < s.dauer,
+    bahnen: z.object({ seite: Schrittbahn, schraeg: Schrittbahn, zurueck: Schrittbahn }).strict(),
+  }).strict().refine(s => s.unverwundbarVon < s.unverwundbarBis && s.unverwundbarBis <= s.folgeAb
+    && Object.values(s.bahnen).every(b => s.folgeAb < b.dauer),
     'Im Ausweichschritt endet der Schutz vor der Folgeaktion'),
   sprung: z.object({ standard: Tempo, kimodo: Tempo, vorlaufStand: z.number().min(0).max(.1), standBis: Tempo, ...Benannt }).strict()
     .refine(s => s.kimodo < s.standard, 'Die Kimodo-Probe senkt den Absprung'),
@@ -3030,6 +3056,7 @@ export const Bewegung = z.object({
     .refine(t => t.masse.min <= t.masse.max, 'masse.min über masse.max')
     // Physik (D398): Das leichteste Tier dieser Art muss den Reiter beim Traglastanteil tragen.
     .refine(t => t.masse.min * t.traglastAnteil >= t.reiterLast - 1e-9, 'das leichteste Tier trägt den Reiter nicht'),
-}).strict().refine(b => b.schritt.strecke < b.ausweichen.gemeinsam.strecke && b.schritt.kosten < b.ausweichen.gemeinsam.kosten,
+}).strict().refine(b => Object.values(b.schritt.bahnen).every(s => s.strecke < b.ausweichen.gemeinsam.strecke)
+  && b.schritt.kosten < b.ausweichen.gemeinsam.kosten,
   'Der Ausweichschritt führt weniger weit als die Rolle und kostet weniger Ausdauer');
 export type Bewegung = z.infer<typeof Bewegung>;
