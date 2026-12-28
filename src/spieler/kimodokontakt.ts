@@ -41,7 +41,7 @@ export class Kimodokontakt {
     this.punkte=new Float64Array(2*n+this.kanten.length);
   }
 
-  frei(arm:Kimodoarm,waffe:Object3D,radius:number) {
+  frei(arm:Kimodoarm,waffe:Object3D,radius:number,griff?:Vector3) {
     // In der Ebene quer zum Stiel die kleinste freie Verschiebung
     // suchen. Für jede Ecke ist die verbotene Menge ein Kreis.
     const r=radius-A.waffenarm.eindringen/2;
@@ -69,11 +69,12 @@ export class Kimodokontakt {
       if(x*x+z*z<r*r) eng=true;
       p[n++]=x; p[n++]=z;
     }
-    if(!eng) return;
+    if(!eng) return true;
     const blatt=arm.blatt.b, oben=arm.arm.b;
     ort.setFromMatrixPosition(oben.matrixWorld).applyMatrix4(invers)
       .sub(haut.setFromMatrixPosition(blatt.matrixWorld).applyMatrix4(invers));
     const laenge=ort.lengthSq();
+    arm.kontaktRaum(waffe);
     let best=Infinity;
     for(const [x,z] of richtungen) {
       let weg=0;
@@ -92,11 +93,20 @@ export class Kimodokontakt {
       const dx=ort.x+x*weg, dz=ort.z+z*weg;
       const h=laenge-dx*dx-dz*dz;
       if(h<0) continue;
-      const dy=Math.sign(ort.y||1)*Math.sqrt(h);
-      const preis=weg*weg+(dy-ort.y)**2;
-      if(preis<best) {best=preis;ziel.set(dx,dy,dz);}
+      // Am selben Strahl gibt es längs des Stiels zwei mögliche
+      // Schulterorte. Nur bei Kollision auch den ferneren prüfen.
+      const nah=Math.sign(ort.y||1)*Math.sqrt(h);
+      for(let i=0;i<2;i++) {
+        const dy=i?-nah:nah;
+        const schnitt=arm.schnitt(dx-ort.x,dy-ort.y,dz-ort.z);
+        const preis=weg*weg+(dy-ort.y)**2+1e6*schnitt*schnitt;
+        if(preis<best) {best=preis;ziel.set(dx,dy,dz);}
+        if(!schnitt) break;
+      }
     }
-    if(!Number.isFinite(best)) return;
+    if(!Number.isFinite(best)) return false;
+    // Eine geschlossene Hand darf nicht neben dem Schaft landen.
+    if(griff && Math.hypot(griff.x+ziel.x-ort.x,griff.z+ziel.z-ort.z)>radius) return false;
     // Die fehlende Komponente längs des Schafts folgt aus der
     // Schlüsselbeinlänge. Der Oberarm behält seine Raumdrehung.
     basis.copy(blatt.quaternion).multiply(oben.quaternion);
@@ -105,5 +115,6 @@ export class Kimodokontakt {
     ort.copy(oben.position).normalize().applyQuaternion(blatt.quaternion);
     blatt.quaternion.premultiply(dreh.setFromUnitVectors(ort,achse));
     oben.quaternion.copy(blatt.quaternion).invert().multiply(basis);
+    return true;
   }
 }

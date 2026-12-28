@@ -7,7 +7,7 @@ import { Anatomie } from '../src/data/schema.js';
 import { GRAD } from '../src/figur/werte.js';
 import { anatomielauf, fingerhaut } from './anatomielauf.js';
 
-for(const a of [{eindringen:.0011},{pendeln:16},{lauf:[120,100]}])
+for(const a of [{seitentempo:201},{eindringen:.0011},{pendeln:16},{lauf:[120,100]}])
   assert.equal(Anatomie.safeParse({...A,waffenarm:{...A.waffenarm,...a}}).success,false);
 const fehler:string[]=[];
 const spanne=(a:number[])=>Math.max(...a)-Math.min(...a);
@@ -27,11 +27,26 @@ function vergleich(clip:number[],arm:number[]) {
 type Reihe={ober:number;elle:number;rechts:number;links:number;beugung:number;schaft:V};
 const reihen=new Map<string,Reihe[]>();
 const griffe=new Map<string,{abstand:number;offen:boolean;zu:boolean}[]>();
+const handAlt=new Map<string,Q>();
 const haut=new Map<string,ReturnType<typeof fingerhaut>>();
 await anatomielauf((name,w,i,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,roh)=>{
   const g=roh.griff;
   if(!waffe || !g) return;
   const id=w+' '+name;
+  if(name.startsWith('kz_')) {
+    // Die Filmfolgen kommen zu den 14 244 Bildern des Anatomietests
+    // hinzu. Dasselbe räumliche Handtempo gegen das Unterarmende.
+    for(const s of ['l','r']) {
+      const key=id+s;
+      const rest=figur.getObjectByName('unterarm_ende_'+s)!.quaternion.clone().invert()
+        .multiply(figur.getObjectByName('hand_'+s)!.quaternion).multiply(ruhe['hand_'+s].clone().invert()).normalize();
+      const alt=handAlt.get(key);
+      const grenze=art==='hieb'?A.handwechsel.schlag:A.handwechsel.sonst;
+      if(alt) assert.ok(alt.angleTo(rest)*60/GRAD<=grenze+1e-6,key+' Handtempo '+i);
+      handAlt.set(key,rest);
+    }
+    return;
+  }
   const hieb=name==='leicht'||name==='schwer'||name==='nah';
   for(const seite of ['r','l'] as const) {
     if(seite==='l' && (w==='klinge'||!hieb)) continue;
@@ -115,4 +130,4 @@ for(const [id,bilder] of griffe) {
   }
 }
 assert.deepEqual(fehler,[]);
-console.log('D1463 · acht Tragefolgen, Axt und Speer leicht, schwer und wie in nah.png geprüft.');
+console.log('D1463 · acht Tragefolgen, Axt und Speer leicht, schwer und wie in nah.png sowie die Folgen aus kz2.png geprüft.');

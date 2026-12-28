@@ -22,9 +22,10 @@
   "waffenarm":{
     "gang":[2,12],"trab":[90,138],"lauf":[103,141],"sprint":[97,137],
     "radius":{"klinge":0.0156,"axt":0.0184,"speer":0.0188},"eindringen":0.001,
-    "gehen":[10,35],"rennen":[25,70],"pendeln":15,
-    "quelle":"D1463 kimodo26. Grad am rechten Ellbogen. Auf_Gang aus held-clips-aufnahmen, Kim_Trab mit Laufarmen, Kim_Lauf und Sprintmischung vor der Waffen-IK am Spielrig bei 1,4 / 4,2 / 6,5 m/s, gerundet. Hüllradien in m aus waffenentwurf.py (Rippen bzw. Schellen). Zielbereiche, gesamter Pendelweg und maximale Eindringtiefe in m laut Auftrag."
+    "gehen":[10,35],"rennen":[25,70],"pendeln":15,"seitentempo":200,
+    "quelle":"D1463 kimodo27 begrenzt die seitliche Drehung laut Auftrag in Grad/s. Kimodo26. Grad am rechten Ellbogen. Auf_Gang aus held-clips-aufnahmen, Kim_Trab mit Laufarmen, Kim_Lauf und Sprintmischung vor der Waffen-IK am Spielrig bei 1,4 / 4,2 / 6,5 m/s, gerundet. Hüllradien in m aus waffenentwurf.py (Rippen bzw. Schellen). Zielbereiche, gesamter Pendelweg und maximale Eindringtiefe in m laut Auftrag."
   },
+  "armfreiheit":{"radius":0.045,"hub":0.10,"quelle":"D1463 kimodo27, Auftrag vom 28.12.2026. Prüfkapsel und zulässiger Ellbogenhub über Schulterhöhe in m. Foto 6 belegt nur die Seite und Richtung."},
   "handwechsel":{"schlag":900,"sonst":300,"quelle":"Setzung, Auftrag kimodo24, ohne Beleg. Handgelenk relativ zum Unterarmende in Grad/s, einschließlich Clipwechsel."},
   "hand":{"beugen":70,"strecken":60,"daumen":20,"kleinfinger":30,"tempo":1800,"quelle":"DVA GARP 3.5.1, aus Suchergebnis, Seite nicht selbst gelesen"},
   "huefte":{"beugen":120,"strecken":25,"ab":45,"an":30,"tempo":1800,"quelle":"Setzung, Auftrag kimodo23, ohne Beleg"},

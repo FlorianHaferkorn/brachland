@@ -1,8 +1,8 @@
 ---
-last-reviewed: 2026-12-28
+last-reviewed: 2026-12-29
 shelf-life-days: 90
 ---
-# Kimodo · Gelenke und Querschnitte, Runden 12, 21, 23 und 24
+# Kimodo · Gelenke und Querschnitte, Runden 12, 21 und 23 bis 27
 
 Rechenprotokoll vom 28.12.2026 zu D1338, D1339 und D1463. Alle Angaben gelten für die Probe `?kimodo=1` am weiblichen Waldläufermodell mit menschlichen Maßen. Die Messung läuft in Node auf der CPU. Sie belegt weder die Wirkung im Film noch die Bildzeit.
 
@@ -366,3 +366,35 @@ Die vorhandenen Aufnahmen und ihre Bearbeitung sind im [Herkunftsregister](../as
 Der [Tragetest](../tests/kimodotragen.test.ts) vergleicht bei 60 Hz am gepackten Rig die fertige Bewegung mit der rechten Armspur vor der Waffenführung. Als Prüfkriterien für die Kurvenform gelten eine Korrelation über 0,8 und ein Nachlauf von einem bis sechs Bildern. Dazu kommen die Auftragsgrenzen für Ellbogen, Oberarmschwung, Handgelenk und Pendelweg sowie die Trennung von Waffe, rechter Körperseite und Boden. Die Folge aus `nah.png` zieht in Bild 6 und schlägt in Bild 60 leicht. In Bild 66 muss die linke Hand an der Axt noch offen und am Speer schon geschlossen sein. Auch leichte und schwere Folgen einschließlich Lösen werden geprüft.
 
 Der [Grifftest](../tests/kimodogriff.test.ts) prüft fünf Hand-Waffen-Kombinationen in jeweils elf Stellungen. Mehr als 25° Beugung am Daumenendglied und höchstens 3 mm Abstand zum Zeigefinger sind Prüfkriterien für Foto 4. Die Grenze von 1 mm aus dem Auftrag gilt an den verformten Fingerkanten gegen die Griffhülle. Die Tests decken die genannten Folgen auf der Ebene ab. Vollständige Dreiecksüberschneidungen, alle Schmiedestufen, Hänge und die Sichtprüfung im Spiel bleiben offen.
+
+## Runde 27 am 29.12.2026 · D1463
+
+Ausgangspunkt ist `.cache/bewegung/anatomie/neu/kz2.png`, Zeile 1 aus kimodo25, Zeilen 2 und 3 aus kimodo26. Die Bildfolge zeigt die Fehlerstellen. Die seitliche Auslenkung prüft der Test am räumlichen Schaft, weil die Frontansicht die Ausrichtung nach vorn verkürzt.
+
+| Vorlage und Fundstelle | Merkmal und Maßstab | Übertragung und Abweichung |
+|---|---|---|
+| Foto 6, `.cache/referenz/waffenhaltung/6-axt-hieb.jpg`, und Foto 5 aus demselben Ordner, `5-speer-stoss.jpg` | Im Durchzug beide Ellbogen unter der jeweiligen Schulter und seitlich der Brustmitte. Beim Speer führt die vordere Hand den Schaft. Maßstab sind die Knochenlängen der gepackten Waldläuferin und die Griffstellen aus D1329. | Die [Armführung](../src/spieler/kimodoarm.ts) bewertet beide Lösungen am Schulterkreis nach Ellbogenseite, Höhe und Abstand der Arme. Rechts zählt auch, ob die linke Hand den Schaft erreicht. Am Speer darf der Griff längs vom letzten Kontakt weitergleiten. Ist keine freie Lage am Griff erreichbar, hat die Trennung Vorrang. Die Finger bleiben offen, wenn die [Hautkorrektur](../src/spieler/kimodokontakt.ts) die Faust vom Stiel schieben würde. |
+| Fotos 1 und 3, `1-machete-tragen.jpg` und `3-axt-tragen.jpg`, dazu die Armspur aus Runde 26 | Machete gespiegelt etwa 42° abwärts, Axt am Kopf mit etwa 13° Stielneigung in der Seitenansicht. Die senkrechte Laufebene neben der Hüfte stammt aus dem Auftrag. | Die [Waffenführung](../src/spieler/kimodofuehrung.ts) projiziert die Neigung auf den seitlich ausgestellten Unterarm. Nach den Gelenkgrenzen wird der Drall um die Unterarmachse am tatsächlichen Schaft nachgeführt. Die massenabhängige Feder und der Pendelbereich von 15° bleiben. Beim Ziehen begrenzen Unterarm und Handgelenk die Annäherung an die Ebene. |
+
+Fotos 1, 3, 5 und 6 wurden erneut örtlich geprüft. Urheber und Lizenzen stehen in Runde 25. Die Bilder dienen ausschließlich der Anschauung. Keine neuen Fremddaten oder Spielassets. Die bisherigen Clips und deren Nutzungsrechte sind im [Herkunftsregister](../assets/HERKUNFT.md) unter `held-clips.glb` und `held-clips-aufnahmen.glb` belegt. Die Übertragung ist kinematisch. Es gibt keine Simulation von Muskelmomenten, Reibung am Schaft oder Verformung der Ärmel. Kreiswinkel, zusätzliche Suchrichtungen, Fehlergewichte und Rundungsreserven sind numerische Setzungen für die Anpassung am Rig.
+
+### Prüfung am Spielrig
+
+Die Vorgaben von kimodo27 gelten bei 60 Hz. Die Brustmitte liegt auf der mitgedrehten Ebene durch `spine_03` mit dessen X-Achse als Normale. Höchstens 10 cm über dem eigenen Schultergelenk in der Welt, ausgenommen Ausholen mit einem Handgelenk über dem Kopf im Vorlauf. Die vier Paarungen von Ober- und Unterarm prüfen je zwei Kapseln mit 4,5 cm Radius. Als Handnähe gilt der letzte Radius vor dem Handgelenk. Die [Trageprobe](../tests/kimodotragen.test.ts) wiederholt auch die Tastentermine aus `kz2.png`. In Bild 116 des Axthiebs verlangt sie zusätzlich den Zweihandgriff und beide Ellbogen unter den Schultern wie in Foto 6.
+
+Die seitliche Abweichung ist der vorzeichenbehaftete Winkel der Schaftachse zur senkrechten Laufebene. Auf der Geraden ergeben sich die 25° und die 200°/s aus dem Auftrag, das Tempo aus der Winkeldifferenz zum vorigen Bild. Für die durchgehende Laufphase der beiden `kz_lauf`-Folgen ab Bild 108 kommt die Winkeltoleranz der Standprobe von 3° als strengere Prüfsetzung hinzu. Auf `8f97420c` erreichte die Machete dort 19,92° in Bild 196, die Axt 5,75° in Bild 176. Das seitliche Tempo überschritt die Grenze beim Ziehen in Bild 7 mit 846,59 bzw. 639,72°/s. Der Test belegt keine 90° seitliche Drehung im Lauf. Beim Axthieb überschnitten sich die Kapseln im Ausgangsstand in Testbild 143 um 8,94 cm.
+
+### Einzelclips vor der Korrektur
+
+`node --import tsx tests/anatomie.test.ts --abnahme --clip` prüft zusätzlich die unverblendeten Clips am Rig. Die Tabelle nennt je Verstoß das Extrembild und den Wert in cm. Die Waffenclips zählen laut [Clipmarken](../content/clipmarken.json) ab 1 mit 24 Hz, die Rolle ab 0 mit 60 Hz. Höhe ist die Differenz zur Schulter, Schnitt die Überdeckung der Kapseln. Diese Befunde sind keine Ausnahmen für das fertige Spielbild.
+
+| Clip | Über die Brustmitte | Höhe über der Schulter | Schnitt |
+|---|---|---|---|
+| Axt_Hieb | links 15 / 10,17 | rechts 13 / 25,27 | 15 / 5,38 |
+| Axt_Quer | links 28 / 4,35 und rechts 22 / 5,80 | – | 20 / 8,65 |
+| Axt_Schwer | links 22 / 7,01 | links 23 / 22,65 und rechts 22 / 26,28 | 35 / 5,03 |
+| Axt_Lauf | links 10 / 4,23 und rechts 18 / 1,17 | rechts 8 / 20,56 | 18 / 7,23 |
+| Speer_Stoss | links 12 / 1,10 | – | – |
+| Speer_Weit | links 15 / 9,34 | – | 15 / 6,60 |
+| Speer_Lauf | links 10 / 3,85 | – | – |
+| Roll | – | links 16 / 21,20 und rechts 13 / 15,75 | – |

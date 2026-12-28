@@ -257,7 +257,7 @@ export interface Griff {
   readonly schraegRechts: number;
   readonly lagen: { r: Hand[]; l?: Hand[] };
   readonly kimodoLagen: Griff['lagen'];
-  finger(rechts: number, links: number, gewicht: number, oeffnen?: number, maxWeg?: number): void;
+  finger(rechts: number, links: number, gewicht: number, oeffnen?: number, maxWeg?: number, probe?: boolean): void;
   /** Gibt dem Mixer die Bewegung des Clips zurück. */
   loese(): void;
   /** Liefert nach Mixer und Gleiten das Gewicht der linken Hand von 0 bis 1. */
@@ -354,7 +354,7 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
     get endeLinks() { return sitz?.ende ?? 0; },
     get schraegLinks() { return L?.schraeg ?? 0; },
     get schraegRechts() { return R.schraeg; },
-    finger(r, l, w, oeffnen = 0, maxWeg = Infinity) {
+    finger(r, l, w, oeffnen = 0, maxWeg = Infinity, probe = false) {
       const k = zusatz();
       for (const t of k.rechts) lege(t, r, 1);
       for (const [i, t] of k.links.entries()) {
@@ -362,9 +362,10 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
         const vorher = k.zuletzt[i];
         t.q.slerpQuaternions(t.frei, offen[i], oeffnen).slerp(_q, w);
         if (oeffnen > 0 && Number.isFinite(maxWeg)) {
-          vorher.rotateTowards(t.q, maxWeg);
-          t.q.copy(vorher);
-        } else vorher.copy(t.q);
+          // Die Kontaktprobe darf den Weg dieses Bilds nur einmal verbrauchen.
+          t.q.copy(_qe.copy(vorher).rotateTowards(t.q, maxWeg));
+        }
+        if (!probe) vorher.copy(t.q);
         t.gesetzt.copy(t.q);
       }
     },
