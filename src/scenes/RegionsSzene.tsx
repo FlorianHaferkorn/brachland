@@ -6772,7 +6772,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         && (art==='gang' || art==='stand' || art==='luft' || art==='wende' || art==='hut');
       zusatz.sprung.schritt(dtK,luft?.current,tempo,blick,frei,hoeheAn);
       if (tritt && k) zusatz.schritt.pose(dtK,tritt.sektor,k.zeit,blick,k.fokus,hoeheAn,handwaffe,gruppe.current ?? undefined,tritt.blick);
-      else zusatz.schritt.aus(dtK,art==='rolle',art==='hieb',art==='stand'||art==='hut');
+      else zusatz.schritt.aus(dtK,art==='rolle',art==='hieb',art==='stand'||art==='hut',
+        gruppe.current ?? undefined,hoeheAn,art==='block' && k?.phase==='block' ? 0 : art==='hieb' ? k?.vorlauf : undefined);
+      if(k && art==='hieb' && (k.phase==='vorlauf'||k.phase==='aktiv'))
+        zusatz.schritt.vorgriff(ziel.getClip(),k.phase==='vorlauf'?k.zeit:k.vorlauf+k.zeit,k,lz!.marke);
       const tragen = (frei && (!k || freiBewaffnet)) || ausschwingen!==undefined;
       zusatz.last.schritt(dtK,tragen ? handwaffe : undefined,handwaffe && waffen[handwaffe],
         zusatz.sprung.flugrichtung ?? blick,art==='gang',hoeheAn,ausschwingen,kimodo?.sprintAnteil,!!k?.fokus);
@@ -6786,6 +6789,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     if (zusatz && fein) {
       if (ausweichen && rollgruppe && hoeheAn)
         rollhang(rollgruppe, hoeheAn, scene.getObjectByName('pelvis')!, Math.min(dt,.1)*ZEITLUPE);
+      // Den Sohlenrest vor dem Speichern der Lage berücksichtigen.
+      // Beim Anschluss übernimmt die Stützbindung beider Füße.
+      if(!ausweichen && zusatz.schritt.rollrestAktiv && rollgruppe && sohle && hoeheAn)
+        rollauslauf(rollgruppe, Math.min(dt,.1)*ZEITLUPE, sohle, hoeheAn, zusatz.schritt.rollanschluss);
       zusatz.wechsel.schritt(Math.min(dt,.1)*ZEITLUPE,art,handwaffe,k?.phase==='aktiv',schritt.current.bremst,!!zusatz.sprung.landeballen);
       zusatz.schritt.gelenke(Math.min(dt,.1)*ZEITLUPE,handwaffe && waffen[handwaffe],handwaffe);
       zusatz.sprung.ausgleich();
@@ -6830,7 +6837,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     for (const l of waffen.lasten) l.loese();
     waffen.speertragepose?.stelle(ausweichen ? 0 : anteil);
     if (!ausweichen && rollgruppe && hoeheAn && anteil > 0) waffen.speertragepose?.stuetze(rollgruppe, hoeheAn, anteil);
-    else if (!ausweichen && KIMODO && held && rollgruppe && sohle && hoeheAn)
+    else if (!ausweichen && KIMODO && held && rollgruppe && sohle && hoeheAn && !zusatz?.schritt.rollrestAktiv)
       rollauslauf(rollgruppe, Math.min(dt,.1)*ZEITLUPE, sohle, hoeheAn);
     waffen.rollenlast?.(ausweichen ? ziel.time : 0);
     waffen.gurt?.(ausweichen ? ziel.time : 0, !ausweichen && anteil > 0);

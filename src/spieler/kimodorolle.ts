@@ -230,12 +230,12 @@ export function rollhang(ansicht:T.Object3D, boden:(x:number,z:number)=>number, 
  * Kimodowechsel. Solange diese Blende noch nach der Bein-IK wirkt,
  * den Rest unter der tragenden Sohle am visuellen Ursprung auffangen. */
 export function rollauslauf(ansicht:T.Object3D, dt:number,
-    sohle:NonNullable<ReturnType<typeof baueSohlenkontakt>>, boden:(x:number,z:number)=>number) {
+    sohle:NonNullable<ReturnType<typeof baueSohlenkontakt>>, boden:(x:number,z:number)=>number, anschluss=false) {
   const gruppe=ansicht.parent!, start=versatz.get(gruppe);
   if(!start) return;
   start.aus+=dt;
   const dauer=FIGUR.uebergang.rolle;
-  if(start.aus>=2*dauer) { versatz.delete(gruppe); return; }
+  if(anschluss || start.aus>=2*dauer) { versatz.delete(gruppe); return; }
   let hub=-Infinity;
   for(let i=0;i<2;i++) {
     const ball=start.becken.getObjectByName(i?'ball_r':'ball_l')!, fuss=ball.parent!;

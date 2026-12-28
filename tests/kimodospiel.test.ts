@@ -1,6 +1,6 @@
 /** D1338/1339 · Filmprotokoll bei 30 und 60 Hz am Spielmodell einschließlich Stiefel. */
 import { armpruefung, netzpruefung, tragpruefung } from '../tools/kimodonetz.js';
-import { winkelprobe, gelenkgrenzen, beide, erweitere, pruefeGelenke, netzwerte, clipprobe } from '../tools/kimodowinkel.js';
+import { gelenkbild, winkelprobe, gelenkgrenzen, beide, erweitere, pruefeGelenke, netzwerte, clipprobe } from '../tools/kimodowinkel.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from 'three';
@@ -1887,30 +1887,6 @@ function pruefePhasen() {
 }
 pruefePhasen();
 
-// D1338/1339 · gkv.py und gkpop.py. Nur Gelenkorte, kein Bezug auf
-// lokale Knochenachsen. Vorwärts aus Hüftquerachse und beiden Ballen.
-function gelenkbild(p:(name:string)=>T.Vector3) {
-  const achse=(n:string)=>p(n+'_r').sub(p(n+'_l'));
-  const quer=achse('thigh'), oben=achse('upperarm');
-  const hoch=new T.Vector3(0,1,0);
-  const vor=hoch.clone().cross(quer).normalize();
-  const zehen=p('ball_l').sub(p('foot_l')).add(p('ball_r')).sub(p('foot_r'));
-  const winkel:Record<string,number>={richtung:vor.dot(zehen)};
-  for(const s of ['l','r']) {
-    const d=(a:string,b:string)=>p(a+'_'+s).sub(p(b+'_'+s));
-    const bein=d('calf','thigh'), schienbein=d('foot','calf'), arm=d('lowerarm','upperarm');
-    winkel['Knie '+s]=bein.angleTo(schienbein)/GRAD;
-    winkel['Knöchel '+s]=schienbein.negate().angleTo(d('ball','foot'))/GRAD;
-    winkel['Ellbogen '+s]=arm.angleTo(d('hand','lowerarm'))/GRAD;
-    winkel['Hüfte '+s]=Math.atan2(bein.dot(vor),-bein.y)/GRAD;
-    winkel['Schulter '+s]=Math.atan2(arm.dot(vor),-arm.y)/GRAD;
-  }
-  winkel.Verdrehung=(Math.atan2(oben.z,oben.x)-Math.atan2(quer.z,quer.x))/GRAD;
-  winkel.Beckenkipp=Math.asin(quer.y/quer.length())/GRAD;
-  winkel.Schulterkipp=Math.asin(oben.y/oben.length())/GRAD;
-  winkel.Rumpf=p('neck_01').sub(p('pelvis')).angleTo(hoch)/GRAD;
-  return winkel;
-}
 function spruenge21(name:string,reihe:Record<string,number>[]) {
   const richtung=Math.sign(mittel(reihe.map(b=>b.richtung)));
   const werte=Object.keys(reihe[0]).filter(k=>k!=='richtung').map(k=>{

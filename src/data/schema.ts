@@ -1613,6 +1613,7 @@ export const Figurlaufzeit = z.object({
   }).strict(),
   kimodo: z.object({
     ausweichschritt: z.object({
+      folgeHub: z.number().positive(), folgeWinkel: z.number().positive(),
       bindung: z.object({
         drehzeit: z.number().positive(),
         rumpf: z.object({ seite: sek(.45), schraeg: sek(.45), zurueck: sek(.45) }).strict(),

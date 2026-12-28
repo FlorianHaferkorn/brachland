@@ -5,11 +5,11 @@ import * as T from 'three';
 import { GLTFLoader } from 'three-stdlib';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { Ausweichaufnahme, schrittwahl, schrittgier } from '../src/spieler/kimodoausweichen.js';
-import { kimodorolle, rollwechsel, rollantritt } from '../src/spieler/kimodorolle.js';
+import { kimodorolle, rollwechsel, rollantritt, rollhang, rollauslauf } from '../src/spieler/kimodorolle.js';
 import { Kimodowechsel, kimodoDauer, tascheAmGurt } from '../src/spieler/kimodowaffe.js';
 import { ausweichhalt, ausweichtaste, type Ausweichdruck } from '../src/kampf/rollenvorrang.js';
 import { rollrichtung } from '../src/kampf/freieaktionen.js';
-import { schrittBahn, schrittweg, KOMBO_AB, KIMODO_SPIELERIN, neuerKaempfer, puffere, ruesteAus, schrittSektor, simuliere, WAFFEN, type WaffenArt } from '../src/kampf/echtzeit.js';
+import { setzeBlockAn, schrittBahn, schrittweg, KOMBO_AB, KIMODO_SPIELERIN, neuerKaempfer, puffere, ruesteAus, schrittSektor, simuliere, WAFFEN, type WaffenArt } from '../src/kampf/echtzeit.js';
 import { RIG_MENSCH } from '../src/figur/ebenen.js';
 import { Koerperfein, PosenTraegheit, sammleKnochen, messeGang } from '../src/figur/laufzeit.js';
 import { FIGUR, GRAD } from '../src/figur/werte.js';
@@ -22,7 +22,9 @@ import { baueGriff, GREIFT } from '../src/kampf/griff.js';
 import { legeAnHeldHand, gleiteAmStiel } from '../src/kampf/waffenhand.js';
 import { feinePfad } from '../src/kampf/waffenfein.js';
 import { hiebClipzeit, uebergangsDauer, type Bewegungsart } from '../src/figur/kette.js';
-import { schrittwinkel, schrittbereiche, winkelprobe, erweitere, pruefeGelenke, netzwerte } from '../tools/kimodowinkel.js';
+import marken from '../content/clipmarken.json';
+import { leseClipmarken } from '../src/figur/clipmarken.js';
+import { gelenkbild, schrittwinkel, schrittbereiche, winkelprobe, erweitere, pruefeGelenke, netzwerte } from '../tools/kimodowinkel.js';
 import { netzpruefung, tragpruefung } from '../tools/kimodonetz.js';
 import { ladeTragteile } from './kimodowaffen.js';
 
@@ -48,7 +50,8 @@ const g=FIGUR.gang, gang=g.aufnahmen[0];
 const tief=messeGang(figur,ersterZyklus(clip(gang.clip),gang.zyklen),['foot_l','foot_r'].map(kn),
   g.standHoehe,64,{ballen:['ball_l','ball_r'].map(kn),mass:g.sohle}).tief;
 const gruppe=new T.Group(), neigung=new T.Group();
-gruppe.add(neigung); neigung.add(figur);
+const ansicht=new T.Group();
+gruppe.add(ansicht); ansicht.add(neigung); neigung.add(figur);
 const rolle=kimodorolle(figur,clip('Kim_Rolle'));
 const dt=1/60, w=FIGUR.kimodo.ausweichschritt;
 const winkel=winkelprobe(figur), netz=netzpruefung(figur);
@@ -84,8 +87,11 @@ function bremsgrenze(p:T.Vector3,delta:T.Vector3,x:number,z:number,sektor:number
   }
   return a;
 }
+const anschluss=leseClipmarken(marken);
+type Messbild={gier:number; sohlen:number[]; winkel:Record<string,number>; p:T.Vector3; regel:T.Vector3; spitze:T.Vector3; aktiv:boolean; punkte:T.Vector3[]};
+type Probe={aktion:'leicht'|'schwer'|'block'; ab:number; stand:boolean; bilder:Messbild[]};
 type Folge='Ende'|'Schlag'|'Schritt';
-function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Erholung', folge?:Folge) {
+function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Erholung', folge?:Folge, probe?:Probe) {
   gruppe.position.setScalar(0); gruppe.rotation.y=0; neigung.rotation.set(0,0,0); figur.position.y=0;
   const boden=(x:number,z:number)=>Math.tan(hang*GRAD)*x;
   const mixer=new T.AnimationMixer(figur);
@@ -136,9 +142,12 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
     const erster=Math.abs(sektor)>=3 || sektor>0?1:0;
     return bild<a||bild>=b?erster:1-erster;
   };
-  const bis=ende+30;
+  const schlag=probe?.aktion==='schwer'?WAFFEN[waffe!].schwer:leicht;
+  const standdauer=probe?.stand && probe.aktion==='leicht' ? schlag.vorlauf+schlag.aktiv+schlag.erholung : 0;
+  const bis=probe?probe.ab+Math.max(32,Math.ceil((schlag.vorlauf+schlag.aktiv)/dt),Math.ceil(standdauer/dt)+2):ende+30;
   for(let i=-21;i<=bis;i++) {
     tritt.loese(); wechsel.loese(); griff?.loese();
+    if(probe && !sektor) ansicht.position.setScalar(0);
     if(von==='Erholung' && i===-21) puffere(s,'leicht');
     const vorlauf=i<=0 && von && von!=='Erholung';
     if(vorlauf) s.z-=(von==='Lauf'?4.2:1.4)*dt;
@@ -149,7 +158,11 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
     const warten:boolean=druck!==null && i<=0 && ausweichhalt(von==='Lauf'?4.2:von?1.4:0,druck.blick);
     const antritt:boolean=druck!==null && i<=0 && !warten && !von;
     if(druck && i<=0) assert.equal(warten,!von);
-    if(i===1 || folge==='Schritt' && i===31) {
+    if(probe && i===probe.ab+1) {
+      if(probe.aktion==='block') assert.ok(setzeBlockAn(s));
+      else puffere(s,probe.aktion);
+    }
+    if((!probe?.stand && i===1) || folge==='Schritt' && i===31) {
       const d=sektor*Math.PI/4;
       if(folge) {
         const los:ReturnType<typeof ausweichtaste>=ausweichtaste(druck,{art:'los',code},80,schwelle,s.blick);
@@ -165,12 +178,14 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
     if(von==='Erholung' && i===0) assert.equal(s.phase,'erholung');
     if(von==='Erholung' && i===31) assert.equal(s.phase,'vorlauf');
     if(folge && i===31 && folge!=='Ende') assert.equal(s.phase,folge==='Schlag'?'vorlauf':'schritt');
-    if(i>=1 && i<(!sektor?48:von==='Erholung' || folge==='Schlag'?31:folge==='Schritt'?30+dauer:dauer)) assert.equal(s.phase,sektor?'schritt':'rolle');
+    if(probe && i===probe.ab+1) assert.equal(s.phase,probe.aktion==='block'?'block':'vorlauf');
+    if(!probe && i>=1 && i<(!sektor?48:von==='Erholung' || folge==='Schlag'?31:folge==='Schritt'?30+dauer:dauer)) assert.equal(s.phase,sektor?'schritt':'rolle');
     if(aktiv) assert.equal(schrittSektor(s.schrittBlick!,s.rolleX,s.rolleZ),sektor);
     const hieb=s.phase==='vorlauf'||s.phase==='aktiv'||s.phase==='erholung';
     const gang=antritt || vorlauf || !folge && i>=dauer && von==='Gang';
-    const ziel=gang?mixer.clipAction(clip(von==='Lauf'?'Kim_Lauf':'Auf_Gang')):hieb?mixer.clipAction(clip(s.schlag.clip!)):aktiv ? tritt.aktion(mixer,clips,sektor,hut,waffe) : mixer.clipAction(rollt?rolle:hut??clip(STANDCLIP));
-    const neu:Bewegungsart=gang?'gang':hieb?'hieb':rollt?'rolle':aktiv || hut?'hut':'stand';
+    const block=s.phase==='block';
+    const ziel=block?mixer.clipAction(clip({klinge:'Klinge_Block',axt:'Axt_Block',speer:'Speer_Block'}[waffe!])):gang?mixer.clipAction(clip(von==='Lauf'?'Kim_Lauf':'Auf_Gang')):hieb?mixer.clipAction(clip(s.schlag.clip!)):aktiv ? tritt.aktion(mixer,clips,sektor,hut,waffe) : mixer.clipAction(rollt?rolle:hut??clip(STANDCLIP));
+    const neu:Bewegungsart=block?'block':gang?'gang':hieb?'hieb':rollt?'rolle':aktiv || hut?'hut':'stand';
     if(a!==ziel || aktiv && a.time>s.zeit) {
       if(aktiv && art==='gang') {
         anlauf=ort('ball_l').y<ort('ball_r').y?0:1;
@@ -181,29 +196,50 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
       mixer.stopAllAction(); a=ziel.reset().play();
     }
     art=neu;
+    if(block) { a.setLoop(T.LoopOnce,1); a.clampWhenFinished=true; a.timeScale=2; }
     if(aktiv) { a.timeScale=0; a.time=s.zeit; }
     if(s.phase==='vorlauf'||s.phase==='aktiv'||s.phase==='erholung'){
       a.timeScale=0;
-      a.time=hiebClipzeit(s.phase,s.zeit,s.schlag,{...s.schlag.hieb!,dauer:a.getClip().duration},false,KOMBO_AB);
+      a.time=hiebClipzeit(s.phase,s.zeit,s.schlag,{...s.schlag.hieb!,...(probe && anschluss.get(s.schlag.clip!)),dauer:a.getClip().duration},false,KOMBO_AB);
     }
     if(rollt) a.timeScale=rolle.duration/(s.werte.rolle.dauer+.2);
     mixer.update(dt); tr.nachMixer(dt);
     blende.aus(dt,rollt,art==='stand');
     const e={schulterrolle:rollt,gier:aktiv?schrittgier(sektor,s.zeit):antritt?sektor*Math.PI/4:0,tempo:0,rennen:RENNEN,
-      straff:aktiv||rollt?1:.5,fokus:null,steht:art==='stand'||art==='hut',hoeheAn:boden,fuesse:!aktiv,halten:!rollt,hang:false,staerke:1,weite:1};
+      straff:aktiv||rollt||probe && hieb?1:.5,fokus:null,steht:art==='stand'||art==='hut',hoeheAn:boden,fuesse:!aktiv,halten:!rollt,hang:false,staerke:1,weite:1};
     const lage=fein.schritt(dt,e);
     gruppe.rotation.y=lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen); fein.knochen(dt,e);
     if(rollt) { blende.ein(gruppe,a.time); rollantritt(figur,sohle,a.time,true); }
     if(aktiv) tritt.pose(dt,sektor,s.zeit,lage.huefte,{x:0,y:1.4,z:-4},boden,waffe,gruppe,s.schrittBlick);
-    else tritt.aus(dt,rollt,hieb,art==='stand'||art==='hut');
+    else tritt.aus(dt,rollt,hieb,art==='stand'||art==='hut',gruppe,boden,block?0:hieb?s.schlag.vorlauf:undefined);
     tr.ende();
     if(waffe==='axt') gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
-    griff?.schritt(); wechsel.schritt(dt,art,waffe,!!folge && s.phase==='aktiv');
+    griff?.schritt();
+    if(probe && !sektor) {
+      if(rollt) rollhang(ansicht,boden,kn('pelvis'),dt);
+      else rollauslauf(ansicht,dt,sohle,boden,tritt.rollanschluss);
+    }
+    wechsel.schritt(dt,art,waffe,!!(folge||probe) && s.phase==='aktiv');
+    if(s.phase==='vorlauf'||s.phase==='aktiv')
+      tritt.vorgriff(a.getClip(),s.phase==='vorlauf'?s.zeit:s.schlag.vorlauf+s.zeit,s.schlag,
+        {...s.schlag.hieb!,...(probe && anschluss.get(s.schlag.clip!)),dauer:a.getClip().duration});
     // D1338 bleibt bitgleich. Die Vorwärtsrolle und der Vorlauf
     // werden an ihren eigenen Weltorten vor der Schrittkorrektur geprüft.
     const frei=folge && (!sektor || i<=0)?['pelvis','Head','hand_l','hand_r','foot_l','foot_r'].map(ort):null;
     const drehung=frei && kn('pelvis').getWorldQuaternion(new T.Quaternion());
     tritt.gelenke(dt,halter,waffe);
+    if(probe) {
+      if(i<probe.ab-2) continue;
+      const achse=new T.Vector3(1,0,0).applyQuaternion(kn('pelvis').getWorldQuaternion(new T.Quaternion()));
+      const sohlen=['l','r'].map((seite,j)=>{
+        const f=kn('foot_'+seite), v=ort(f.name);
+        return v.y-sohle.knoechelhoehe(j,v.x,v.z,f.getWorldQuaternion(new T.Quaternion()),kn('ball_'+seite),boden);
+      });
+      probe.bilder.push({gier:Math.atan2(-achse.z,achse.x),sohlen,winkel:gelenkbild(ort),p:ort('pelvis'),regel:gruppe.position.clone(),
+        spitze:halter.localToWorld(new T.Vector3(0,w.schaft[waffe!][0],0)).sub(gruppe.position),aktiv:s.phase==='aktiv',
+        punkte:['ball_l','ball_r','hand_l','hand_r','foot_l','foot_r'].map(ort)});
+      continue;
+    }
     if(!folge && sektor && !von && !hang) kurve.push(schrittwinkel(ort));
     const p=ort('pelvis'), rel=glieder.map(k=>ort(k).sub(p));
     const weg=Math.max(...rel.map((v,j)=>v.distanceTo(vorher[j]??v)));
@@ -300,8 +336,9 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
     }
 
   }
+  ansicht.position.setScalar(0);
   tritt.loese(); wechsel.loese(); griff?.loese(); mixer.stopAllAction(); halter.removeFromParent();
-  if(folge) return;
+  if(folge || probe) return;
   if(!sektor) { assert.equal(s.phase,'bereit'); return; }
   const fall=[name,sektor,waffe,hang,von].join(' ');
   if(process.env.DETAIL) console.log(fall,Math.round(summe*1000/anzahl),Math.round(wurzel*100),Math.round(abw*100));
@@ -335,6 +372,90 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
   bericht.boden=Math.min(bericht.boden,minimum);
   if(lasten) console.log(fall,eng);
 }
+
+// Kimodo22. Zwei Stützstellen beiderseits des ersten und letzten
+// Messbilds. Phasen und Vorschritt kommen aus der echten Kampfuhr.
+function vergleich(waffe:WaffenArt,aktion:Probe['aktion'],sektor:number,ab:number,stand=false) {
+  const bilder:Messbild[]=[];
+  film(sektor,0,waffe,undefined,undefined,{aktion,ab,stand,bilder});
+  for(let i=1;i<bilder.length;i++) {
+    const w=bilder[i].winkel;
+    for(const k of Object.keys(w)) w[k]-=360*Math.round((w[k]-bilder[i-1].winkel[k])/360);
+  }
+  return bilder;
+}
+function sprung22(r:Messbild[],i:number,k:string) {
+  const a=(j:number)=>r[i+j].winkel[k];
+  return Math.abs(a(2)-a(1)-a(-1)+a(-2))/3;
+}
+const fehler22:string[]=[], bahnfehler:string[]=[];
+const hoechste:Record<string,number>={};
+for(const art of ['klinge','axt','speer'] as const) for(const aktion of ['leicht','schwer','block'] as const) {
+  const stand=vergleich(art,aktion,2,30,true);
+  const gelenke=Object.keys(stand[0].winkel).filter(k=>k!=='richtung');
+  if(aktion==='leicht') {
+    const spitzen:string[]=[];
+    for(let i=3;i<stand.length-2;i++) for(const k of gelenke) {
+      const v=sprung22(stand,i,k);
+      if(v>4) spitzen.push(k+' '+(i-3)+'/'+v.toFixed(2));
+    }
+    console.log(art,'Stand ab 0, Bild/Grad je Bild²',spitzen.join(', '));
+  }
+  let spitze=0, schlechtester='', verfehlt=0;
+  for(const d of [2,-1,4,0]) for(const ab of d?[30,48]:[48,54]) {
+    const r=vergleich(art,aktion,d,ab), id=[art,aktion,d,ab].join(' ');
+    const fehler:string[]=[];
+    let daneben=false;
+    const abgehoben=stand[0].sohlen.map((_,j)=>r[2].sohlen[j]>1e-6);
+    const pruefe=(k:string,v:number,g:number,i:number)=>{
+      hoechste[k]=Math.max(hoechste[k]??0,v);
+      if(!(v<=g+1e-6)) fehler.push(k+' '+(i-3)+'/'+v.toFixed(2)+'>'+g.toFixed(2));
+    };
+    for(let i=3;i<r.length;i++) {
+      const b=r[i],a=r[i-1];
+      assert.equal(b.aktiv,stand[i].aktiv);
+      if(b.aktiv) {
+        const d=100*b.spitze.distanceTo(stand[i].spitze);
+        assert.ok(Number.isFinite(d));
+        if(d>spitze) { spitze=d; schlechtester=id+' Bild '+(i-3); }
+        if(d>5) daneben=true;
+      }
+      if(i>32) continue;
+      for(const k of gelenke) pruefe(k,sprung22(r,i,k),Math.max(5,sprung22(stand,i,k)+1),i);
+      const weg=b.p.clone().sub(a.p);
+      pruefe('Hub',100*Math.abs(weg.y),2,i);
+      const davor=a.p.y-r[i-2].p.y, danach=r[i+1].p.y-b.p.y;
+      if(Math.min(Math.abs(davor),Math.abs(danach))>1e-10 && davor*weg.y<0 && weg.y*danach<0) pruefe('Umkehr',100*Math.abs(weg.y),0,i);
+      pruefe('Versatz',100*b.p.clone().sub(b.regel).setY(0).length(),grenzen.versatz,i);
+      const fuss=!d || d===4 && ab===48 || d===-1?0:1;
+      if((!d||d===4||ab===48) && i<12)
+        pruefe('Stütze',100*b.punkte[fuss].clone().sub(r[2].punkte[fuss]).setY(0).length(),grenzen.gleiten,i);
+      const gier=b.gier-a.gier;
+      pruefe('Gier',Math.abs(Math.atan2(Math.sin(gier),Math.cos(gier)))/GRAD,grenzen.gier,i);
+      for(const j of [0,1]) {
+        if(b.sohlen[j]>1e-6) abgehoben[j]=true;
+        if(!abgehoben[j]) pruefe('Abheben',100*b.punkte[j].clone().sub(r[2].punkte[j]).setY(0).length(),grenzen.gleiten,i);
+      }
+      pruefe('Weg',100*weg.setY(0).length(),grenzen.weg,i);
+      pruefe('Wechsel',100*weg.sub(a.p).add(r[i-2].p).setY(0).length(),grenzen.wechsel,i);
+      for(const j of [2,3,4,5]) pruefe(j<4?'Hand':'Fuß',100*b.punkte[j].distanceTo(a.punkte[j]),16,i);
+    }
+    if(daneben) verfehlt++;
+    if(fehler.length) fehler22.push(id+' '+fehler.join(', '));
+  }
+  if(aktion!=='block') {
+    const aktiv=stand.slice(3).filter(b=>b.aktiv);
+    assert.ok(aktiv.length);
+    const hand=Math.max(...aktiv.map(b=>b.punkte[3].distanceTo(stand[stand.indexOf(b)-1].punkte[3])));
+    const versatz=Math.max(...aktiv.map(b=>b.p.clone().sub(b.regel).setY(0).length()));
+    const text=schlechtester+' Spitze '+spitze.toFixed(2)+' cm, '+verfehlt+'/8 über 5 cm';
+    console.log(text,'Stand Hand cm/Bild', (100*hand).toFixed(2),'Versatz cm',(100*versatz).toFixed(2));
+    if(verfehlt) bahnfehler.push(text);
+  }
+}
+console.log('Kimodo22, Maxima in cm und Grad bei 60 Hz',hoechste);
+assert.deepEqual(fehler22,[]);
+if(abnahme || process.argv.includes('--waffenbahn')) assert.deepEqual(bahnfehler,[],'Waffenspitze im Trefferfenster');
 for(const art of [undefined,'klinge','axt','speer'] as const) {
   for(const d of richtungen) for(const hang of [0,15]) film(d,hang,art);
 }
