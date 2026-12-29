@@ -54,7 +54,7 @@ import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
 import { baueStufen, teileSkelett, TIERFEIN } from '../world/gelenktier.js';
 import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
-import { WOLF_IM_SPIEL } from '../world/wolf-bewegung.js';
+import { WOLF_IM_SPIEL, WOLFWILD } from '../world/wolf-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
 import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
@@ -1992,10 +1992,16 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
   }
   // D795: Eigener Clip der Wachlinie — er trägt Ausholen, Haken und Sturz selbst; die Zusatzposen darüber entfallen.
   // Vom Leib bleibt nur der Satz, so weit, dass das Maul die Spielerin im Augenblick des Schadens erreicht.
-  const wach = pu.wach = pu.rig ? wachBild(g, g.phase === 'gefallen' ? pu.weg.v : v, !!pu.gehalten, n => !!pu.rig!.aktion(n)) : null;
+  const rudel = WOLFWILD && g.werte.gegnerart === 'wolf' && !g.werte.wache;
+  const wach = pu.wach = pu.rig ? wachBild(g, g.phase === 'gefallen' ? pu.weg.v : v, !!pu.gehalten, n => !!pu.rig!.aktion(n), rudel) : null;
   if (wach) {
-    leereZusatz(zu);
+    // Der Clip trägt das Ducken. Seitliches Gewicht und die Ansage links/rechts bleiben dem Rudel erhalten.
+    if (rudel) zu.rumpfZ = zu.rumpfY = zu.rumpfNick = zu.kopfNick = 0;
+    else leereZusatz(zu);
     l.position.set(0, 0, -fuehreSatz(pu.satz, g, Math.hypot(sp.x - g.x, sp.z - g.z), sp.werte.radius, dt)); l.rotation.set(0, 0, 0);
+  } else if (rudel) {
+    // Auch nach abgebrochenem Biss beginnt der nächste Satz am neuen Standort.
+    pu.satz.weite = pu.satz.von = pu.satz.ziel = 0;
   }
   const zuck = wach ? zuckStaerke(g) : 0;
   if (zuck > 0) {
@@ -2209,7 +2215,10 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
     return schleife(mensch ? F.teil(name)?.unter ?? r.aktion(name) : r.aktion(name));
   };
 
-  const wach = wachJetzt(pu, g, jetzt);
+  const rueckzug = !mensch && g.phase === 'erholung' && !g.folge.length && g.jagd && v >= 0.15
+      && g.jagd.vx * Math.sin(g.blick) + g.jagd.vz * Math.cos(g.blick) > 0;
+  // Der Leib federt noch vom Satz zurück, die Läufe treten bereits rückwärts.
+  const wach = rueckzug && !g.werte.wache ? null : wachJetzt(pu, g, jetzt);
   if (wach) {
     unten = wach.schleife ? schleife(r.aktion(wach.clip)) : einmal(r.aktion(wach.clip));
     zeit = wach.zeit; rate = wach.rate; schluessel = `wach:${wach.clip}`; F.gleiten = 0;
@@ -2232,8 +2241,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
   } else if (g.phase === 'gefallen') {
     unten = einmal(r.aktion('Death') ?? r.aktion('Kampf_Taumeln')); schluessel = 'tod'; dauer = ub.tod;
     fuesse = false; halten = false; straff = 1; blick = false;
-  } else if (!mensch && g.phase === 'erholung' && !g.folge.length && g.jagd && v >= 0.15
-      && g.jagd.vx * Math.sin(g.blick) + g.jagd.vz * Math.cos(g.blick) > 0) {
+  } else if (rueckzug) {
     // Nach einem Fehlbiss oder einer Wunde treten die Tiere schon in der Erholung zurück.
     unten = gehe(v, true); dauer = ub.gang;
   } else if (g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung') {

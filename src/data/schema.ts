@@ -2502,6 +2502,10 @@ export type Fussspuren = z.infer<typeof Fussspuren>;
 
 /** D1057: Wie schnell frei laufende Tiere wenden (`content/tiergang.json`, Regel in `src/world/tierkurs.ts`). */
 export const Tiergang = z.object({
+  wolfSchritt: z.object({
+    stand: z.number().positive().max(1),
+    start: z.record(z.string(), z.number().min(0).lt(1)).refine(s => ['FFL', 'FFBL', 'FFR', 'FFBR'].every(n => n in s)),
+  }).strict().describe('Nur K7 Walk aus wolfbau.mjs, Kontaktzeiten in Umlaufanteilen'),
   groessen: z.object({ klein: Wendetempo, mittel: Wendetempo, gross: Wendetempo }).strict()
     .refine(g => g.klein.schreck >= g.mittel.schreck && g.mittel.schreck >= g.gross.schreck, 'grosse Tiere wenden nicht schneller als kleine'),
   arten: z.record(Kennung, z.enum(['klein', 'mittel', 'gross'])),

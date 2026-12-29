@@ -35,20 +35,30 @@ const fest = (clip: string, zeit: number, ende: number): Wachbild => ({ clip, ze
 const lauf = (clip: string, rate: number): Wachbild => ({ clip, zeit: null, rate, schleife: true });
 
 /** `gehalten`: Die Marke der Spielerin liegt gerade auf ihm. `v`: gezeichnetes Tempo (m/s). */
-export function wachBild(g: Kaempfer, v: number, gehalten: boolean, hat: (clip: string) => boolean): Wachbild | null {
-  const w = g.werte.wache;
-  if (!w) return null;
+export function wachBild(g: Kaempfer, v: number, gehalten: boolean, hat: (clip: string) => boolean, wild = false): Wachbild | null {
+  if (!g.werte.wache && !(wild && g.werte.gegnerart === 'wolf')) return null;
   const b = waehle(g, v, gehalten);
   return b && hat(b.clip) ? b : null;
 }
 
 function waehle(g: Kaempfer, v: number, gehalten: boolean): Wachbild | null {
-  const s = g.schlag, w = g.werte.wache!;
+  const s = g.schlag, w = g.werte.wache;
+  // Das Rudel übernimmt nur den Sprungbiss. Gang, Rückzug und Trefferreaktion bleiben seine eigenen.
+  if (!w && g.phase !== 'vorlauf' && g.phase !== 'aktiv' && g.phase !== 'erholung') return null;
   switch (g.phase) {
     case 'vorlauf': case 'aktiv': case 'erholung': {
-      const auf = s.name === w.aufbaeumen.name, c = auf ? WACHCLIP.Aufbaeumen : WACHCLIP.Biss;
-      // Der Nachbiss kommt aus der Bewegung: Er steigt halb im Ausholen ein (wie D172).
-      const start = !auf && s.name !== g.werte.schlag.name ? c.scheitel / 2 : 0;
+      const auf = s.name === w?.aufbaeumen.name, c = auf ? WACHCLIP.Aufbaeumen : WACHCLIP.Biss;
+      // D959: Mit langer Folgeansage holt das Rudel neu aus. Der kurze Nachbiss beginnt mitten im Ducken.
+      const holtAus = !w && g.werte.folgeVorlauf !== undefined && s.vorlauf >= g.werte.folgeVorlauf;
+      const start = !auf && !holtAus && s.name !== g.werte.schlag.name ? c.scheitel / 2 : 0;
+      // D953: Das Rudel nimmt die Vorderläufe im Sprung hoch. Ab Kontakt läuft der Clip weiter,
+      // auch während des Trefferfensters. Erst nach dem letzten Biss strecken wir die Landung.
+      if (!w && g.phase !== 'vorlauf') {
+        const nach = c.vorn + s.aktiv;
+        const t = g.phase === 'aktiv' ? c.vorn + g.zeit
+          : g.folge.length ? nach + g.zeit : nach + (c.ende - nach) * Math.min(1, g.zeit / s.erholung);
+        return fest('Biss', t, c.ende);
+      }
       const kp = satzZeit(g.phase, g.zeit, s);
       // Steht noch ein Nachbiss aus, zieht er nur an; sonst füllt der Rückweg die Erholung.
       const t = kp.phase === 'vorlauf' ? start + (c.scheitel - start) * Math.min(1, kp.zeit / s.vorlauf)

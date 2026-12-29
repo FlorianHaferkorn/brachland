@@ -152,6 +152,17 @@ for (const fein of [false, true]) test(`Flussvater${fein ? ', feine Fassung' : '
   }
 });
 
+test('K7-Wolf, D953: wolfwild übernimmt Schritt und Weite nur am feinen Tier', async () => {
+  const { WOLF_K7, WOLF_K7_FEIN, wolfImSpiel } = await import('../src/world/wolf-bewegung.js');
+  assert.equal(wolfImSpiel(false, true), WOLF_K7);
+  assert.equal(wolfImSpiel(true, false), WOLF_K7_FEIN);
+  const g = wolfImSpiel(true, true).gaenge!;
+  assert.deepEqual(g.krank[0], { clip: 'Walk', ab: 0, weite: 1.04 });
+  assert.equal(WOLF_K7_FEIN.gaenge!.krank[0].clip, 'Wachgang');
+  assert.deepEqual(g.krank.slice(1), WOLF_K7_FEIN.gaenge!.krank.slice(1));
+  assert.equal(g.rueck, WOLF_K7_FEIN.gaenge!.rueck);
+});
+
 test('K7-Wolf, D845: krank eine Maschine, gesund ein Tier, vor der Magd drei kleine Schritte', async () => {
   const { baueGelenktier } = await import('../src/world/gelenktier.js'), { WOLF_K7_FEIN } = await import('../src/world/wolf-bewegung.js'), { baueZurueckweichen, WOLF_WEICHT } = await import('../src/world/zurueckweichen.js');
   const modell = await lade('k7-wolf-fein'), dt = 1 / 100, PFOTEN = ['FFL', 'FFR', 'FFBL', 'FFBR'];
