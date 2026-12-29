@@ -92,7 +92,7 @@ import { Geraete } from '../data/schema.js';
 import { schadenFaktor } from '../spiel/schmiede.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { nutzeVideoclips } from '../spieler/nutzeVideoclips.js';
-import { LEBENSBALKEN } from '../ui/balkenlauf.js';
+import { LEBENSBALKEN, REGENTENHINWEIS, regentenzeile } from '../ui/balkenlauf.js';
 import { deckungsart, VIDEOCLIPS, VIDEO_HELD, VIDEO_WOLF, type Deckungsart } from '../spieler/videoclips.js';
 import { gestaltPfad, HELD_CLIPS, legeGestaltAn, type HeldWahl } from '../spieler/held.js';
 import { kampfdruck, neueKampfabsicht, zielEingabe } from './kampfeingabe.js';
@@ -1675,7 +1675,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
           return {
             id: g.id, ort: balkenOrt.z < 1 ? { x: (balkenOrt.x + 1) / 2, y: (1 - balkenOrt.y) / 2 } : null, ziel: g.id === zk?.id, gefallen: g.phase === 'gefallen',
             leben: Math.max(0, g.leben / g.werte.lebenMax), haltung: Math.max(0, g.haltung / g.werte.haltungMax), betaeubt: g.phase === 'betaeubt',
-            wund: !g.werte.mensch && !regent && !!w.marke, name: regent?.daten.name,
+            wund: !g.werte.mensch && !regent && !!w.marke,
+            name: REGENTENHINWEIS && rl && regent && s.phase !== 'gefallen' ? regentenzeile(regent.daten, rl, g) : regent?.daten.name,
           };
         }) : undefined,
         gegnerUebrig: w.gegner.filter(g => g.phase !== 'gefallen').length,

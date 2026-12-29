@@ -9,14 +9,14 @@ export interface Einbau {
 }
 export interface Hauskoerper { ring: Punkt[]; oben?: number }
 
-export function hauslage(b: Hausblatt, mitte: Punkt, achse: number, ort: Punkt, y: number, teile: readonly Einbau[]) {
+export function hauslage(b: Hausblatt, mitte: Punkt, achse: number, ort: Punkt, y: number, teile: readonly Einbau[], offen=false) {
   const [mx, mz] = mitte, l = b.laenge/2, w = b.breite/2;
   if ((ort[1]-mz)*Math.cos(achse) - (ort[0]-mx)*Math.sin(achse) < 0) achse += Math.PI;
   const c = Math.cos(achse), s = Math.sin(achse);
   const welt = (u: number, v: number): Punkt => [mx + c*(u-l) - s*v, mz + s*(u-l) + c*v];
   const lokal = (x: number, z: number): Punkt => [l + c*(x-mx) + s*(z-mz), c*(z-mz) - s*(x-mx)];
   const rechteck = (a: number, d: number, v: number, h: number) => [welt(a,v),welt(d,v),welt(d,h),welt(a,h)];
-  const koerper: Hauskoerper[] = [{ ring: rechteck(0,b.laenge,-w,w) }];
+  const koerper: Hauskoerper[] = offen ? [] : [{ ring: rechteck(0,b.laenge,-w,w) }];
   for (const t of teile) koerper.push({ ring: rechteck(t.x0,t.x1,t.z0,t.z1), oben: y+t.hoehe });
   // Die Ortsaktion liegt am Tritt vor dem geschlossenen Türblatt, die Figur bleibt an ihrem Platz.
   const [tx,tz] = welt(b.tuer.x, w+b.tuer.tritt/2);

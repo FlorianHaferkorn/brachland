@@ -28,7 +28,9 @@ function hausattribute(g: THREE.BufferGeometry, lage: THREE.Matrix4, b:Hausblatt
     // Streulicht. Setzung 8 % innen. Leinen und Fensterstock stehen im Licht.
     const innen=art===0 || art===1 || art===2 || art===8
       ? THREE.MathUtils.smoothstep(tiefe,wand*.6,wand-.001) : 0;
-    licht[3*i+2]=Math.round(255*(1-.92*innen));
+    // Die offene Diele hat keine geschlossene Rückwand vor der Tür.
+    // Ihre Sicht zum Himmel ist bereits im gepackten Netz enthalten.
+    licht[3*i+2]=b.spiel.name==='reihe-1018' ? 255 : Math.round(255*(1-.92*innen));
     // teile.py: Stock und Sprossen sind Bretter in der Laibung. 1 mm
     // Spiel für Meshopt. Türflicken und außen aufgenagelte Bretter auslassen.
     if (art===9) {

@@ -6,10 +6,10 @@ import { mitHauslicht } from './hauslicht.js';
 import { glasbaumkarte, mitHausglas } from './hausglas.js';
 import { ladeBild } from './bildspeicher.js';
 
-export interface Stoffprobe { detail: boolean; relief: boolean; ao: boolean; stoff: boolean; karte: string|null }
+export interface Stoffprobe { reihe?:boolean; detail: boolean; relief: boolean; ao: boolean; stoff: boolean; karte: string|null }
 
 
-async function karten(basis: string) {
+async function karten(basis: string, reihe=false) {
   function bild(name: string, farbe: boolean) {
     return new Promise<THREE.Texture>((fertig,fehlt)=>ladeBild(basis+name+'.webp',t=>{
       t.colorSpace = farbe ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -28,7 +28,8 @@ async function karten(basis: string) {
   }
   const [fest,kalk,bruch,holz,mauer] = await Promise.all(['rest','kalk','bruch','holz','mauer'].map(paar));
   mauer.map.wrapS=mauer.map.wrapT=mauer.normalMap.wrapS=mauer.normalMap.wrapT=THREE.ClampToEdgeWrapping;
-  return {fest,kalk,bruch,holz,mauer,glas:{}};
+  const kern = reihe ? await bild('dorf11/red_brick_plaster_patch_02-diff',true) : undefined;
+  return {fest,kalk,bruch,holz,mauer,kern,glas:{}};
 }
 const vorrat = new Map<string,ReturnType<typeof karten>>();
 
@@ -313,6 +314,18 @@ if (brett) {
   if (art==6) lehm = vec3(.161,.091,.053);
   ton = mix(mix(lehm,vec3(hell),.37),vec3(.061,.076,.013)*(.68+hoch),polster);
   rau = mix(.84,.97,polster);
+  #ifdef REIHENKERN
+    // Originalmaß und Farbkorrektur aus siedlung.py. Giebel und Front
+    // nehmen die jeweils horizontale Achse, keine Projektion vom Dach.
+    if (art==6 && vColor.a>.999) {
+      vec2 stein = vec2(giebel ? vHaus.z : vHaus.x,vHaus.y)/1.64;
+      ton = texture2D(uKern,stein).rgb*vec3(.71,.48,.41);
+      hoeheM=0.;
+      #ifdef HAUS_RELIEF
+        relief=vec3(0.,0.,1.);
+      #endif
+    }
+  #endif
 } else if (art<=4) {
   ton = mix(vec3(hell)*vec3(1.13,1.02,.87),vec3(.184,.157,.125),.21);
 } else if (art<=19) {
@@ -355,8 +368,9 @@ normal = normalize(hausTbn*vec3(relief.xy*faceDirection,relief.z)-gefaelle);
 type Gruppe = 'fest'|'glas'|'kalk';
 export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
   if (probe.stoff) glasbaumkarte();
-  if (!vorrat.has(basis)) vorrat.set(basis,karten(basis).catch(e=>{ vorrat.delete(basis); throw e; }));
-  const bilder = await vorrat.get(basis)!;
+  const key = probe.reihe ? basis+'reihe' : basis;
+  if (!vorrat.has(key)) vorrat.set(key,karten(basis,probe.reihe).catch(e=>{ vorrat.delete(key); throw e; }));
+  const bilder = await vorrat.get(key)!;
   let maske: THREE.DataTexture | undefined;
   return (art:Gruppe,b:Hausblatt,lage:THREE.Matrix4,stufe:string,abdruck?:THREE.DataTexture)=>{
     if (!['fest','glas','kalk'].includes(art)) throw Error('Unbekannte Werkstoffgruppe');
@@ -386,7 +400,7 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
     Object.assign(m.userData,{glut,hausmaske:karte,abdruck});
     const stellen=abdruck ? b.putz.schaeden.map(s=>new THREE.Vector2(...s.ortM)) : [];
     const rest=putz ? bilder.mauer : bilder.fest;
-    m.customProgramCacheKey=()=>['haus-r8',stellen.length,art,nah,!!abdruck,probe.relief,probe.ao,ansicht].join('-');
+    m.customProgramCacheKey=()=>['haus-r8',!!bilder.kern,stellen.length,art,nah,!!abdruck,probe.relief,probe.ao,ansicht].join('-');
     m.onBeforeCompile=sh=>{
       const o=b.oberflaechen, v=o.verteilung;
       Object.assign(sh.uniforms,{
@@ -448,6 +462,10 @@ export async function ladeOberflaeche(basis:string,probe:Stoffprobe) {
           reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse * ao, .45 * hausUmgebung) * vHausLicht.z;
           reflectedLight.indirectSpecular *= max(.35,ao);`)
         .replace('#include <emissivemap_fragment>','if (art==20 || art==21) totalEmissiveRadiance += vec3(.30,.21,.11)*los*uGlut;');
+      if (bilder.kern && art==='fest') {
+        sh.uniforms.uKern={value:bilder.kern};
+        sh.fragmentShader='#define REIHENKERN\nuniform sampler2D uKern;\n'+sh.fragmentShader;
+      }
       if (stellen.length) sh.fragmentShader='#define HAUS_STELLEN '+stellen.length+'\n'+sh.fragmentShader;
       if (abdruck) sh.fragmentShader='#define HAUS_ABDRUCK\n'+sh.fragmentShader;
       if (nah) {

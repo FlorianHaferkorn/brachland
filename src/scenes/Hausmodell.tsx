@@ -9,7 +9,7 @@ import { hausboden } from '../world/hausboden.js';
 import { hausanschluss } from '../world/hausanschluss.js';
 import { spiegelbaeume } from '../world/hausglas.js';
 import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
-import { Hausblatt } from '../data/schema.js';
+import { Hausblatt, Reihenblatt } from '../data/schema.js';
 import type { Kameradach } from '../spieler/kameradach.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
 import { hausabstand } from '../world/haussaumplan.js';
@@ -85,7 +85,8 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
     gruppen.push(scene);
   }
   const { teile, tritt } = pruefeHausdaten(quelle, gruppen.map(g=>g.userData));
-  const stoff = await ladeHausstoffe('/material/',probe);
+  const reihe = b.spiel.name==='reihe-1018';
+  const stoff = await ladeHausstoffe('/material/',{...probe,reihe});
   const stufen = gruppen.map(g=>stufe(g,stoff(g)));
   for (const s of stufen) {
     if (!probe.schatten || !probe.glas) s.gruppe.traverse(o=>{
@@ -94,7 +95,33 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
       if (!probe.glas && o.material.transparent) o.visible = false;
     });
   }
-  return { b, teile, tritt, stufen, probe };
+  // D1721. Derselbe CC0-Satz wie im Stubenbild. Die Regalwand bleibt
+  // hinter dem Flur, die Zimmerzugänge und die Achse des Eingangs frei.
+  const funde: THREE.Group[] = [];
+  if (reihe) {
+    const {holz,raum} = quelle as Hausblatt & {holz:{schalung:number};raum:{tiefeM:number}};
+    const querwand = b.breite/2-b.mauer-raum.tiefeM;
+    const regalX = b.tuer.x + (b.laenge-b.mauer-b.tuer.x)/2;
+    const anker = [
+      ['regal',regalX,-b.breite/2+b.mauer,0],
+      ['werkzeugkasten',b.tuer.x-(b.tuer.breite/2),querwand-b.mauer,Math.PI],
+      ['eimer',regalX,-b.breite/2+b.mauer,0],
+    ] as const;
+    for (const [name,x,z,drehung] of anker) {
+      const {scene} = await lader.loadAsync('/stuben/'+name+'.glb');
+      scene.rotation.y=drehung;
+      const rahmen=new THREE.Box3().setFromObject(scene,true);
+      // Das Werkzeug liegt auf den Dielen. Der Eimer steht vor dem Regal.
+      const tiefe = name==='eimer' ? teile.find(t=>t.art==='regal')!.z1-z : 0;
+      scene.position.set(x,holz.schalung-rahmen.min.y,z-rahmen.min.z+tiefe);
+      rahmen.translate(scene.position);
+      teile.push({art:name,x0:rahmen.min.x,x1:rahmen.max.x,z0:rahmen.min.z,z1:rahmen.max.z,hoehe:rahmen.max.y});
+      scene.traverse(o=>{ if(o instanceof THREE.Mesh) o.receiveShadow=o.castShadow=true; });
+      scene.name='fund-'+name;
+      funde.push(scene);
+    }
+  }
+  return { b, teile, tritt, stufen, probe, funde };
 }
 type Modell = Awaited<ReturnType<typeof laden>>;
 
@@ -104,7 +131,20 @@ export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
   if (!musterhausRunde(suche) || istAus('haeuser')) return;
   const modelle: Modell[] = [];
   const probe = hausprobe(suche);
-  for (const quelle of Object.values(blaetter)) {
+  if (new URLSearchParams(suche).get('reihenende')==='1' && region==='oental') {
+    try {
+      const quelle = await (await fetch('/hausbau/reihe-1018.json')).json();
+      if (quelle.spiel.name!=='reihe-1018' || quelle.spiel.gebaeude!==1018 || quelle.nachbar!==1017 ||
+          !quelle.offeneTuer || quelle.spiel.hang.gefaelle!==0 || quelle.laube.tiefe!==0)
+        throw Error('Falscher Zuschnitt für das Reihenende');
+      // Ein Haus ohne Laube oder Gefälle. Die Pflichtmaße der Laube und des
+      // Vorplatzes am Försterhaus bleiben für alle anderen Blätter bestehen.
+      const b = Reihenblatt.parse(quelle);
+      modelle.push(await laden(quelle,b,probe));
+    } catch (e) {
+      console.warn('Reihenende nicht vollständig, Bestand bleibt stehen',e);
+    }
+  } else for (const quelle of Object.values(blaetter)) {
     // Für den vollständigen GLB-Abgleich auch die Blender-Felder behalten.
     const blatt = structuredClone(quelle) as Hausblatt;
     if (blatt?.spiel && typeof blatt.spiel==='object') blatt.spiel.runde=2;
@@ -127,6 +167,14 @@ export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
           s.tiefe.dispose();
           for (const m of s.stoffe) { masken.add(m.userData.hausmaske); masken.add(m.userData.abdruck); m.dispose(); }
         }
+        for (const gruppe of modell.funde) gruppe.traverse(o=>{
+          if (!(o instanceof THREE.Mesh)) return;
+          o.geometry.dispose();
+          for(const m of Array.isArray(o.material)?o.material:[o.material]) {
+            for(const t of Object.values(m)) if(t instanceof THREE.Texture) t.dispose();
+            m.dispose();
+          }
+        });
         for (const m of masken) m?.dispose();
       }
     },
@@ -167,7 +215,8 @@ function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortsla
   const haeuser: Haus[] = [];
   for (const modell of modelle) {
     const { b, teile } = modell, g = welt.gebaeude[b.spiel.gebaeude], ort = ortslage(b.spiel.ort);
-    if (!g || !ort) continue;
+    const reihe = b.spiel.name==='reihe-1018';
+    if (!g || (!ort && !reihe)) continue;
     const [sued,west,nord,ost] = welt.bbox;
     const ring = g.punkte.map(([lat,lon]): [number,number]=>[
       ((lon-west)/(ost-west)-.5)*feld.breiteMeter, ((nord-lat)/(nord-sued)-.5)*feld.tiefeMeter,
@@ -176,7 +225,12 @@ function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortsla
     const mitte = h.welt((h.minU+h.maxU)/2,(h.minV+h.maxV)/2);
     // Modellnull ist die Aufstandsfläche. Die Schwelle sitzt bereits im GLB darüber.
     const y = feld.hausplanum?.platz(g.punkte)?.y ?? hoeheAufFlaeche(feld,...mitte);
-    const lage = hauslage(b,mitte,h.achse,ort,y,teile);
+    // Brandwand 0–3 statt der längeren Achse des umschließenden Rechtecks.
+    const [x,z] = ring[3], dx=x-ring[0][0], dz=z-ring[0][1];
+    if (reihe && (ring.length!==5 || Math.abs(Math.hypot(dx,dz)-b.breite)>.02 ||
+        Math.abs(Math.hypot(ring[2][0]-x,ring[2][1]-z)-b.laenge)>.02)) continue;
+    const lage = reihe ? hauslage(b,mitte,Math.atan2(-dx,dz),ring[3],y,teile,true)
+      : hauslage(b,mitte,h.achse,ort!,y,teile);
     haeuser.push({ lage, modell });
   }
   if (!haeuser.length) return;
@@ -201,7 +255,7 @@ function pflanzen(haeuser: Haus[], props: PropInstanz[], feld: HoehenFeld) {
       return u < -b.laube.tiefe || u > b.laenge+b.ueberstand || v < -b.breite/2-b.ueberstand
         || v > b.breite/2+b.laube.tiefe+b.tuer.breite;
     });
-    if (modell.probe.pflanzen) props.push(...hausfarne(l,feld));
+    if (modell.probe.pflanzen && b.laube.tiefe>0) props.push(...hausfarne(l,feld));
     if (modell.probe.stoff && modell.probe.glas) {
       const baeume = spiegelbaeume(l,props);
       for (const s of modell.stufen) for (const m of s.stoffe) {
@@ -256,11 +310,11 @@ function Glashimmel({stoff}: {stoff: THREE.MeshStandardMaterial}) {
 
 interface Ansicht { haus: Haus; feld: HoehenFeld; fenster: number; regenschutz?: Regenschutz; kameradach?: Kameradach }
 function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
-  const {lage:l,modell:{stufen,probe}} = haus;
+  const {lage:l,modell:{stufen,probe,funde}} = haus;
   const bau = useMemo(()=>{
     const { tritt,dach,matrix } = hausauflage(haus);
     const zeit = { value:0 };
-    const gruen = haussaum(l,feld,zeit,stufen[0].bereich,blende,krautMaterial,probe.pflanzen && !istAus('gras'),probe.pflanzen);
+    const gruen = l.b.laube.tiefe===0 ? { gruppe:new THREE.Group(), entsorge() {} } : haussaum(l,feld,zeit,stufen[0].bereich,blende,krautMaterial,probe.pflanzen && !istAus('gras'),probe.pflanzen);
     return { tritt,dach,matrix,zeit,gruen };
   },[haus,feld,l,stufen,probe]);
   useLayoutEffect(()=>{
@@ -295,11 +349,13 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
     }
     if (!probe.detail) stufen[0].bereich.set(Math.min(1,anteil),1);
     bau.gruen.gruppe.visible = anteil<1;
+    for (const fund of funde) fund.visible = anteil<1;
   });
   return <>
     {probe.stoff && probe.glas && stufen.map(s=>s.stoffe.map(m=>
       m.transparent && <Glashimmel key={m.uuid} stoff={m} />))}
     <group name={l.b.spiel.name} matrix={bau.matrix} matrixAutoUpdate={false} dispose={null}>
+      {funde.map(g=><primitive key={g.uuid} object={g} />)}
       {stufen.map(s=><primitive key={s.gruppe.uuid} object={s.gruppe} />)}
     </group>
     <primitive object={bau.gruen.gruppe} />

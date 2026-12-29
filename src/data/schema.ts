@@ -291,7 +291,7 @@ const hausMeter = z.number().positive().finite();
 const wuchshoeheM = z.tuple([hausMeter, hausMeter]).refine(([von,bis]) => von < bis, 'Höhenbereich muss aufsteigen');
 const hausTon = z.tuple([hausMeter,hausMeter,hausMeter]);
 const anteilHaus = z.number().min(0).max(1);
-export const Hausblatt = z.object({
+const Hausform = z.object({
   rinne: z.object({ x:z.number().finite() }),
   oberflaechen: z.object({
     quelle:z.string().min(3), kalk:hausTon, bruch:hausTon, grau:hausTon, braun:hausTon,
@@ -342,7 +342,12 @@ export const Hausblatt = z.object({
     saum: z.object({ gras: z.number().int().nonnegative(), farn: z.number().int().nonnegative(),
       breiteM: hausMeter, abstandM: hausMeter }).strict(),
   }).strict(),
-}).refine(b => b.putz.schaeden.every(({seite,ortM:[x,z]}) =>
+});
+export const Reihenblatt = Hausform.extend({
+  laube:Hausform.shape.laube.extend({tiefe:z.literal(0)}),
+  spiel:Hausform.shape.spiel.extend({hang:Hausform.shape.spiel.shape.hang.extend({gefaelle:z.literal(0)})}),
+}).refine(b=>b.raster.includes(b.tuer.x) && b.raster.every(x=>x<b.laenge));
+export const Hausblatt = Hausform.refine(b => b.putz.schaeden.every(({seite,ortM:[x,z]}) =>
   x <= (seite==='sued'||seite==='nord' ? b.laenge : b.breite-2*b.mauer) && z<=b.geschoss),
   'Schadensmitte außerhalb der Wand').refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
 export type Hausblatt = z.infer<typeof Hausblatt>;

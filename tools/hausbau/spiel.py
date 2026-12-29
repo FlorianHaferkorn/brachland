@@ -61,6 +61,29 @@ def bildspeicher(pfad: Path) -> int:
 
 def hindernisse(haus: Bau) -> list[dict]:
     """Achsparallele Hüllen der festen Einbauten. Ohne lose Späne, Axt und Textilien."""
+    if 'nachbar' in haus.b:
+        # Wandstücke und Türdurchgänge aus denselben Maßen wie innenwaende().
+        b = haus.b
+        l,w,m = b['laenge'],b['breite']/2,b['mauer']
+        t,r = b['tuer'], b['raum']
+        x = t['x']
+        spalt = t['breite']/2 - b['fenster']['stock']
+        ende = w-m-r['tiefeM']
+        d,a = r['staerkeM']/2,r['durchgangM']/2
+        teile = []
+        def wand(x0,x1,z0,z1):
+            teile.append(dict(art='Wand',x0=x0,x1=x1,z0=z0,z1=z1,hoehe=b['geschoss']))
+        wand(0,l,-w,-w+m)
+        for u in (0,l-m):
+            wand(u,u+m,-w+m,w-m)
+        wand(0,x-spalt,w-m,w)
+        wand(x+spalt,l,w-m,w)
+        wand(m,x-a,ende-d,ende+d)
+        wand(x+a,l-m,ende-d,ende+d)
+        for u in b['achsen']['eingang'][::2]:
+            mitte = (u+x)/2
+            wand(mitte-d,mitte+d,ende+d+2*a,w-m)
+        return teile
     gruppen = defaultdict(list)
     for teil in haus.teile:
         art, lage = teil.art, teil.lage
@@ -110,10 +133,10 @@ def schuerze(haus: Bau) -> Netz:
 
 def flaechenteile(haus: Bau):
     for nr,teil in enumerate(haus.teile):
-        if teil.art == 'Efeu':  # Spielpflanzen stehen im selben Koordinatensystem.
+        if teil.art == 'Efeu' and 'nachbar' not in haus.b:  # Spielpflanzen stehen im selben Koordinatensystem.
             continue
         glut = 0
-        if teil.art == 'Fenster':
+        if teil.art == 'Fenster' and 'nachbar' not in haus.b:
             # D134 (terrain.ts), 45 % im Wohnhaus. Dieselbe Raumwahl
             # pro Fensterposition in allen Stufen. Die Tonne bleibt dunkel.
             b = haus.b
@@ -122,7 +145,11 @@ def flaechenteile(haus: Bau):
             if not vernagelt and random.Random(f"{b['saat']}/Glut/{x}/{y}/{z}").random() < .45:
                 glut = 255
         for index,(stoff, ring, uv) in enumerate(teil.netz.flaechen):
+            kern = stoff == 'ziegelkern'
             kennwert = glut
+            if 'nachbar' in haus.b:
+                stoff = {'innenkalk':'kalk','fensterholz':'laden','altleinen':'leinen',
+                         'ziegelkern':'ersatzton','efeu':'moos'}.get(stoff,stoff)
             if teil.art=='Mauer' and stoff in ('putz','unterputz','bruchstein','fuge'):
                 if not haus.stufe or all(y==0 for x,y,z in ring):
                     kennwert = 1+('sued','west','nord','ost').index(teil.netz.seite)
@@ -136,6 +163,9 @@ def flaechenteile(haus: Bau):
                 # Deckfläche: Grat in Zehntelmillimetern, Nase: kein Grat.
                 grat = haus.b['dach']['falz']*(.19 if teil.fassung == 'kaputt' else 1)
                 kennwert = round(10000*grat) if ring[2][1] else 0
+            if kern:
+                # Kennung im unbenutzten Falzkanal der senkrechten Ziegelwand.
+                kennwert = 255
             if stoff == 'hirn':
                 # Alle Facetten am selben Kopf teilen den Zuschnitt.
                 kennwert = (haus.b['saat']+nr*157) % 256
@@ -148,7 +178,7 @@ def flaechenteile(haus: Bau):
                 nummer, brett = teil.netz.brett_uv(index)
                 kennwert = (haus.b['saat']+nr*157+nummer*71)%256
             yield stoff, [teil.lage.punkt(p) for p in ring], uv, kennwert, brett
-    if haus.stufe==0:
+    if haus.stufe==0 and 'nachbar' not in haus.b:
         for stoff, ring, uv in schutt(haus,hindernisse(haus)).flaechen:
             yield stoff,ring,uv,0,None
     for stoff, ring, uv in schuerze(haus).flaechen:
@@ -193,6 +223,12 @@ def zuschnitt(haus: Bau):
                 uu,vv = u-math.floor(min(us)/4)*4,v-math.floor(min(vs)/4)*4
             ecken.append((p, (round(1024*uu), round(1024*vv)),
                           (rolle, 0 if staub else bewitterung(b, (x,y,z)), los, laengs)))
+        if 'nachbar' in b:
+            # Beim tieferen Giebel können Meter-UV negativ werden. Immer das
+            # ganze Polygon verschieben, nie eine einzelne Ecke abschneiden.
+            du,dv = (max(0,-min(e[1][k] for e in ecken)) for k in (0,1))
+            if du or dv:
+                ecken = [(p,(u+du,v+dv),c) for p,(u,v),c in ecken]
         for j in range(2, len(ecken)):
             a, c, d = ecken[0], ecken[j-1], ecken[j]
             if any(kreuz(minus(c[0], a[0]), minus(d[0], a[0]))):
@@ -248,6 +284,14 @@ def glb(haus: Bau, abdruck: bytearray) -> tuple[bytes, dict]:
                            for stoff, ring, _ in t.netz.flaechen if stoff == 'nagelfluh'
                            for i in range(2,len(ring)) for p in (ring[0],ring[i-1],ring[i])
                            for x,y,z in (t.lage.punkt(p),) for k in (x,z,-y)]
+        if b.get('offeneTuer'):
+            for t in haus.teile:
+                if t.art != 'Geschossdecken':
+                    continue
+                for _,ring,_ in t.netz.flaechen:
+                    if all(abs(p[2]-b['holz']['schalung'])<1e-6 for p in ring):
+                        extras['tritt'].extend(k for i in range(2,len(ring))
+                            for x,y,z in (ring[0],ring[i-1],ring[i]) for k in (x,z,-y))
     g = dict(asset=dict(version='2.0', generator='BRACHLAND D1721'), scene=0,
              scenes=[dict(nodes=[0], extras=extras)],
              nodes=[dict(mesh=0)],

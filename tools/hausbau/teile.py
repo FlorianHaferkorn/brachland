@@ -245,7 +245,7 @@ def haustuer(n):
     t, f = n.b['tuer'], n.b['fenster']
     b, h, a, r = t['breite'], t['hoehe'], t['schwelle'], f['stock']
     y, d = f['ruecksprung'], f['tiefe']
-    if n.stufe == 2:
+    if n.stufe == 2 and not n.b.get('offeneTuer'):
         n.box('holz',(0,-r/4,h/2),(b,r/2,h))
         return
     if n.stufe:
@@ -255,6 +255,8 @@ def haustuer(n):
     for s in (-1,1):
         n.box('holz',(s*(b-r)/2,y,(h+a)/2),(r,d,h-a), True)
     n.box('holz',(0,y,h-r/2),(b-2*r,d,r), True)
+    if n.b.get('offeneTuer'):
+        return
     anz = 1 if n.stufe else t['bohlen']
     w = (b-2*r)/anz
     for i in range(anz):

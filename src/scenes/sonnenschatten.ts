@@ -43,11 +43,39 @@ export function legePcfKarteAn(licht: THREE.DirectionalLight, gl: THREE.WebGLRen
   schatten.camera.updateProjectionMatrix();
 }
 
+// Wie Frustum.intersectsObject in three r187. Auch neu befüllte Instanzpuffer
+// können dieselbe Kugel und dieselbe Matrix weiterverwenden, daher Werte prüfen.
+function merkeWeltkugeln(sicht: THREE.Frustum) {
+  const alt = sicht.intersectsObject;
+  const bestand = new WeakMap<THREE.Mesh, { lokal: THREE.Sphere; welt: THREE.Sphere; matrix: THREE.Matrix4 }>();
+  sicht.intersectsObject = function (objekt) {
+    if (!(objekt instanceof THREE.Mesh)) return alt.call(this, objekt);
+    const eigene = (objekt as THREE.Mesh & { boundingSphere?: THREE.Sphere | null }).boundingSphere;
+    const lokal = eigene === undefined ? objekt.geometry.boundingSphere : eigene;
+    // three erzeugt fehlende Kugeln selbst, insbesondere nach einem Pufferwechsel.
+    if (!lokal) return alt.call(this, objekt);
+    let eintrag = bestand.get(objekt);
+    if (!eintrag) {
+      eintrag = { lokal: lokal.clone(), matrix: objekt.matrixWorld.clone(), welt: lokal.clone().applyMatrix4(objekt.matrixWorld) };
+      bestand.set(objekt, eintrag);
+    } else if (!eintrag.lokal.equals(lokal) || !eintrag.matrix.equals(objekt.matrixWorld)) {
+      eintrag.lokal.copy(lokal);
+      eintrag.matrix.copy(objekt.matrixWorld);
+      eintrag.welt.copy(lokal).applyMatrix4(objekt.matrixWorld);
+    }
+    // Sonnenstand, Spielblick und Spiegelung können sich unabhängig bewegen.
+    return this.intersectsSphere(eintrag.welt);
+  };
+  return () => { sicht.intersectsObject = alt; };
+}
+
 /** Liegt ein Werfer ganz jenseits einer Bildebene und läuft sein Sonnenstrahl von
  * dieser Ebene weg, kann sein Schatten keinen sichtbaren Empfänger erreichen.
  * Die sechs Ebenen der Sonnenkarte begrenzen weiterhin alle übrigen Werfer. */
-export function begrenzeSonnenwerfer(licht: THREE.DirectionalLight, gl?: THREE.WebGLRenderer): () => void {
+export function begrenzeSonnenwerfer(licht: THREE.DirectionalLight, gl?: THREE.WebGLRenderer,
+  suche = typeof location === 'undefined' ? '' : location.search): () => void {
   const schatten = licht.shadow, sicht = schatten.getFrustum();
+  const loeseKugeln = new URLSearchParams(suche).get('schattenlauf') === '1' ? merkeWeltkugeln(sicht) : undefined;
   const aktualisiere = schatten.updateMatrices, kugel = sicht.intersectsSphere, box = sicht.intersectsBox;
   const bild = new THREE.Frustum(), matrix = new THREE.Matrix4(), strahl = new THREE.Vector3(), ecke = new THREE.Vector3();
   const fenster = new THREE.Box2(), ausschnitt = new THREE.Vector4();
@@ -174,6 +202,7 @@ export function begrenzeSonnenwerfer(licht: THREE.DirectionalLight, gl?: THREE.W
   kronenschatten.add(sicht);
   schatten.camera.userData.werfersicht = sicht;
   return () => {
+    loeseKugeln?.();
     kronenschatten.delete(sicht);
     delete schatten.camera.userData.werfersicht;
     schatten.getFrustum = frustum;

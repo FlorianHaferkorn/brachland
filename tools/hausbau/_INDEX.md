@@ -10,7 +10,7 @@ owns: *.py, *.mjs
 | Reihenendhaus 1018 aus dem [Hausblatt](../../content/hausblaetter/zuschnitte/siedlung-1018.json), drei Stufen und [Geometrieprobe](../../tests/siedlung.test.py) | `siedlung.py` |
 | Siedlungsrand als eigene Blender-Kulisse, regionale Sträucher und Hofplatten aus dem Spiel | `siedlungsrand.py`, `strauchprobe.mjs` |
 | Vier PNG, Laufprotokoll und Netzstatistik erzeugen | `haus.py` |
-| Drei Spielstufen, Masken und Hüllen ausgeben | `spiel.py`, [Exportprobe](../../tests/hausspiel.test.py) und [Einbauprobe](../../tests/hausblatt.test.ts) |
+| Drei Spielstufen, Masken und Hüllen ausgeben | `spiel.py`, `reihenspiel.py` (Reihenende 1018), [Exportprobe](../../tests/hausspiel.test.py) und [Einbauprobe](../../tests/hausblatt.test.ts) |
 | Fünf lokale CC0-Scans prüfen, ausschneiden, drehen und als WebP packen | `scans.mjs` |
 | Lokale Verdeckung, 16-Bit-Positionen und Meshopt beim Spielbau | `packen.mjs` |
 | Stecken, Wandachsen und Auflager ändern | `bau.py` |

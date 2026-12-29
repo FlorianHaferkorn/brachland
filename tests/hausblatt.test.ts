@@ -623,3 +623,26 @@ function pruefeAuflager(gruppe: THREE.Group, l: import('../src/world/hauslage.js
     if (tonne) assert(auslauf>t.hoehe && auslauf<t.hoehe+2*blatt.rinne.rohr,'Freier Einlauf über der Tonne');
   }
 }
+
+test('Reihenende 1018 · gepackte Wände, Dielen und freier Gang durch beide Türöffnungen',async()=>{
+  const roh=JSON.parse(readFileSync('public/hausbau/reihe-1018.json','utf8'));
+  const {Reihenblatt}=await import('../src/data/schema.js');
+  const {hauslage}=await import('../src/world/hauslage.js');
+  const blatt=Reihenblatt.parse(roh);
+  const stufen=['nah','mittel','fern'].map(art=>{
+    const d=readFileSync('public/hausbau/reihe-1018-r8-'+art+'.glb');
+    return JSON.parse(d.toString('utf8',20,20+d.readUInt32LE(12))).scenes[0].extras;
+  });
+  const {teile,tritt}=pruefeHausdaten(roh,stufen);
+  assert(tritt.some((v,i)=>i%3===1 && Math.abs(v-roh.holz.schalung)<1e-6));
+  const ring=welt.gebaeude[1018].punkte.map(meter);
+  const [x,z]=ring[3], dx=x-ring[0][0], dz=z-ring[0][1];
+  const l=hauslage(blatt,[(ring[0][0]+ring[2][0])/2,(ring[0][1]+ring[2][1])/2],Math.atan2(-dx,dz),ring[3],0,teile,true);
+  const k=baueKollision([],welt,feld.breiteMeter,feld.tiefeMeter,[],false,[],new Map([[1018,l.koerper]]));
+  for(let v=blatt.breite/2+1;v>=-blatt.breite/2+1;v-=.03) {
+    const p=l.welt(blatt.tuer.x,v);
+    assert.deepEqual(k.schiebeRaus(...p,0),p,'Durchgang bei '+v);
+  }
+  const [wx,wz]=l.welt(1,blatt.breite/2-.1);
+  assert(k.trifftKugel(wx,1,wz,.1,0));
+});
