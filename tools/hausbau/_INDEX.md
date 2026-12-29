@@ -787,3 +787,25 @@ Beide Kameras bleiben auf 1,58 m Höhe. Die Folge ist ein Offline-Render.
 59.245 / 9.545 / 244 Dreiecke am Haus ohne Siedlungsrand.
 Vergleiche bei der Leitung unter `.cache/bilder/D1721/haus13-vergleich.jpg`,
 `haus13-ziel.jpg`, `haus13-dach.jpg` und `haus13-fahrt.mp4`. Kein Spiel-Export.
+
+#### Siedlung 14 · Reihenende 1018 vom 29.12.2026
+
+Ausgang c203af64. Vergleich aus `.cache/vorlagen14/` mit `nah.png` und
+`vorlage.png`. Für die Leitung gelten dieselben Aufrufe mit neuem Zielordner,
+`--umfeld --vorlage` und separat `--umfeld --fahrt`. Nur Blender.
+
+| Fundstelle | Übertragung und Abweichung |
+|---|---|
+| `siedlung-1.png` rechts oben und links unten, `foersterhaus-nah-1.png` am Fenster | Als Setzung bleibt jeweils die Hälfte offen. Gegenflügel mit drei Scheiben à 4 mm und 29 mm Sprossen nach dem Försterhaus. Der vorhandene Glas-Shader mit IOR 1,52 spiegelt die Umgebung, Schattenstrahlen gehen näherungsweise gerade durch. Vier Glasdurchtritte und vier diffuse Reflexionen passen in acht Streuschritte. Trennwände mit Farbe und Normale von worn_plaster_wall auf 1,80 m. Nah je Decke 30 Dielen quer zu den Balken nach 18 cm Laubenbrett, auf lichte Breite verteilt. Keine zusätzlichen Lichtquellen. |
+| `siedlung-1.png` beidseits der Tür, Blatt aus dem Försterhaus | Triebe im Achsraster der Fassade, links schmalere Verzweigungen und hängende Spitzen, rechts zehn Überhänge mit drei Blattlängen Fall. Blattmaß 7 cm, Triebmaß 17 mm wie bisher. Wuchsbild übertragen, keine Wachstumsrechnung. |
+| `siedlung-1.png` weiße Gruppen rechts und vereinzelte Köpfe links, [Bergwiese](../../src/world/bergwiesenbau.ts), [Horste](../../src/world/margeriten.ts), [Hofwiese](../../src/world/dorfwiese.ts) | Dreizehn Horste Schafgarbe (davon fünf im Vordergrund der Frontansicht) mit vier Stängeln von 52–76 cm, 15 Verzweigungen mit je sieben Körbchen ([10 bis über 100 pro Blütenstand](https://www.minnesotaseasons.com/Plants/common_yarrow.html), [4–6 mm und etwa fünf Zungenblüten](https://plantnet.rbgsyd.nsw.gov.au/cgi-bin/NSWfl.pl?lvl=sp&name=Achillea~millefolium&page=nswfl), hier 6 mm), vereinfachtem Grundlaub und Farben aus dem Projekt. Art als Bildvergleich. Scharbockskraut, Löwenzahn und Sauerampfer aus wiese.glb mit 13, 4 und 13 cm. Lücken im hohen Kraut entlang der projizierten Sonne mit 42 cm Horstradius. Gehölze und Äste vom Plattenweg abgerückt. Kronenschatten und Wirkung in beiden Fahrten bleiben zu prüfen. |
+
+[Bestandsnachweise](../../assets/HERKUNFT.md) für D1635 (Poly Haven,
+worn_plaster_wall, celandine_01, dandelion_01, shrub_sorrel_01, Einzelurheber dort
+nicht ausgewiesen) und haus6 (wood_planks_grey von Rob Tuytel). CC0, im Spiel
+nutzbar. Bilder nur zur Anschauung. Haus ohne Saum 57.345 / 9.545 / 244 Dreiecke.
+
+Zur Abnahme mit identischer Kamera dienen `.cache/bilder/D1721/haus14-vergleich.jpg`,
+`haus14-ziel.jpg` und `haus14-fahrt.mp4`. Die Blütenstände gehören zur optionalen
+Blender-Umgebung. Ihre 78.156 Dreiecke zählen separat und sind nur für die Offline-Ansicht bestimmt. Die Fassadenprobe ersetzt keine
+Messung im Spiel.

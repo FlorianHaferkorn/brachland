@@ -175,7 +175,15 @@ def saum(b,rng):
         h = rng.uniform(*b['spiel']['umfeld']['wuchshoeheM'][groesse])
         if art in ('loewenzahn','scharbock','bermuda'):
             h *= .43
+        # Niedrige Rosetten in den Lücken vor den Blüten. Um die Horste
+        # und auf deren Sonnenseite bleibt der hohe Bewuchs ausgespart.
+        if any(math.hypot(x-u,y-v)<.42 for u,v,_ in b['saum']['horste']):
+            h = min(h,.13)
         gruppen[art].append((x,y,-.008,rng.uniform(0,math.tau),min(h,d)))
+    for x,y,winkel in b['saum']['horste']:
+        for art,h,a in [('scharbock',.13,0),('loewenzahn',.04,2.4),('sauerampfer',.13,4.8)]:
+            drehung = winkel+a
+            gruppen[art].append((x+.28*math.cos(drehung),y+.28*math.sin(drehung),0,drehung,h))
     for art,v in saetze.items():
         staffel(v,gruppen[art],gras)
     farn = stoffe.blattkarte('Waldfarn','hof-farn-farbe')
@@ -230,14 +238,14 @@ def gebuesch(rng,daten):
     # Lücken vor dem Eingang wie auf der Siedlungsvorlage.
     for i,x,y in [(2,-2.8,-8),(1,-1.7,-8),(4,-.9,-8.6),(0,.3,-6.8),(6,2,-6.7),
                   (4,7.8,-5.7),(7,8.4,.4),(4,7.2,2),(0,10,-8),(6,6,-7),
-                  (3,2,-12),(3,3,-14),(0,14,-13),(3,10,-17),(0,4,-8),
+                  (3,2,-12),(3,3,-14),(0,14,-13),(3,10,-17),(0,5.25,-8.25),
                   (7,-2,-10),(3,7,-9),(6,7.2,-4),(4,8,-3),(0,6.8,-2)]:
         pflanze(pflanzen[i],x,y,0,rng.uniform(0,math.tau))
     # Unterbrochene Gehölzgruppen wie am rechten Eingang im Siedlungsbild.
     for i,x,y in [(1,-.38,-7.2),(4,.67,-7.55),(6,1.95,-7.15),(4,4.36,-7.17),
                   (0,5.74,-6.95),(7,6.51,-7.65),(4,6.8,-7.25),(7,7.63,-4.75),(1,8.35,1.4),
-                  (4,.7,-10.65),(7,-1.2,-11.2),(6,4.85,-10.3),(4,8,-11.5),
-                  (1,-2.55,-15),(6,6.15,-13.7),(1,12,-9),(7,11,3.5)]:
+                  (4,.7,-10.65),(7,-1.2,-11.2),(6,7.8,-10.3),(4,8,-11.5),
+                  (1,-2.55,-15),(6,8.85,-13.7),(1,12,-9),(7,11,3.5)]:
         pflanze(pflanzen[i],x,y,0,rng.uniform(0,math.tau))
     for j in range(420):
         x,y = rng.uniform(-18,24),rng.uniform(-14,22)
@@ -287,7 +295,7 @@ def totholz():
     # von siedlung-1.png. Die GLB aus props.ts sind bereits in Metern.
     for datei,karte,orte in [
         ('moderstamm','moderholz',[(2.04,-10.65,.43),(12,-4,.56),(-1.5,-8.7,1.3)]),
-        ('scan_ast','ast',[(5.6,-10.9,.45),(9.2,-7.2,-.54),(.87,-9.6,.33),(8.3,-13.6,-.8)]),
+        ('scan_ast','ast',[(7.5,-10.9,.45),(9.2,-7.2,-.54),(.87,-9.6,.33),(9.4,-13.6,-.8)]),
     ]:
         o, = lade('props/totholz_'+datei+'.glb')
         o.data.materials.append(stein_oder_holz(karte,True,(.16,.135,.087)))
@@ -309,6 +317,16 @@ def hochstauden(b):
             o.matrix_world.identity()
             arten[o.name] = o
     abstand = b['breite']/2
+    sx,sy,_ = b['licht']['richtung']
+    def im_lichtweg(x,y,hoehe):
+        # Projektion auf den Boden mit Sonnenhöhe aus siedlungslicht.
+        reichweite = hoehe/math.tan(math.pi*(.5-136.5/512))
+        for a,c,_ in b['saum']['horste']:
+            t = min(reichweite/math.hypot(sx,sy),max(0,((x-a)*sx+(y-c)*sy)/(sx*sx+sy*sy)))
+            if math.hypot(x-a-t*sx,y-c-t*sy)<.42:
+                return True
+        return False
+
     for x,y,zahl in [(.37,-6.98,11),(1.6,-7.05,10),(-1.3,-8,17),
                      (4.38,-6.9,11),(5.96,-7.2,15),(7.22,-5.27,19),
                      (7.5,-2.3,11),(7.24,2.4,14),(8.2,-9.6,14),
@@ -325,7 +343,21 @@ def hochstauden(b):
             breite = max(abs(p[0]) for p in o.bound_box)*2
             h = max(p[2] for p in o.bound_box)
             faktor = rng.uniform(.63,1.18)/h if nessel else rng.uniform(.52,.78)/breite
-            pflanze(o,u,v,0,rng.uniform(0,math.tau),faktor)
+            winkel = rng.uniform(0,math.tau)
+            if im_lichtweg(u,v,h*faktor):
+                continue
+            pflanze(o,u,v,0,winkel,faktor)
+
+
+def blueten(n):
+    import haus
+    stoff = {}
+    for name,farbe in [('gruen',(.05,.09,.02)),('weiss',(.94,.94,.90))]:
+        g = Graph(name,{})
+        g.fertig(farbe,1.)
+        stoff[name] = g.material
+    netz = haus.netzdaten(bpy,'Schafgarbe',n,stoff)
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new(netz.name,netz))
 
 
 def wurzeln():

@@ -369,8 +369,10 @@ export const Reihenende = z.object({
     reihen:z.array(z.string().regex(/^[.mxh]{19}$/)).length(16) }).strict(),
   verglasung: z.object({ quelle: z.string().min(3), sued: glasGeschosse, ost: glasGeschosse, nord: glasGeschosse,
     aufhellung: hausMeter }).strict(),
+  saum: z.object({ quelle: z.string().min(3), horste: z.array(hausPunkt).min(2),
+    staengel: z.array(z.tuple([hausMeter,z.number().finite(),z.number().finite()])).length(4) }).strict(),
   efeu: z.object({ quelle: z.string().min(3),
-    triebeM: ranken, rohrM: ranken }).strict(),
+    triebeM: ranken, rohrM: ranken, ueberhangM: z.array(hausPunkt).min(1) }).strict(),
   giebelbruch: putzfeld.extend({ quelle:z.string().min(3) }),
   bruch: putzfeld.extend({
     abplatzungenM: z.array(hausTon).min(1),

@@ -29,6 +29,7 @@ def lese() -> dict:
     b['putz'].pop('schaeden')
     b['efeu'].update({k:satz['vorplatz']['efeu'][k] for k in ('blatt','trieb')})
     b.update(spiel={"umfeld":satz["spiel"]["umfeld"]}, fassungen={}, raster=b['achsen']['eingang'])
+    b['dielenbreite'] = satz['laube']['brett']
     b['tuer']['x'] = b['raster'][1]
     welt = json.loads((WELT/'oental.json').read_text(encoding='utf8'))['welt']
     i = b['gebaeude']
@@ -104,7 +105,12 @@ def geschossdecken(n: Netz) -> None:
     feld = w-2*m
     anzahl = math.ceil(feld/b['dach']['abstand'])
     for z in (d,b['geschoss'],b['traufe']-b['dach']['schalung']):
-        n.box('brett',(l/2,0,z-d/2),(l-2*m,feld,d))
+        # Die Dielen laufen quer zu den Balken. Ein Brett je Streifen
+        # des Holzscans, damit die Maserung nicht über das Zimmer gedehnt wird.
+        zahl = 1 if n.stufe else math.ceil((l-2*m)/b['dielenbreite'])
+        breite = (l-2*m)/zahl
+        for j in range(zahl):
+            n.box('brett',(m+(j+.5)*breite,0,z-d/2),(breite,feld,d))
         if z>d:
             for i in range(anzahl):
                 y = (i+.5)*feld/anzahl-feld/2
@@ -144,7 +150,7 @@ def innenwaende(n: Netz) -> None:
                 n.box('innenkalk',(x,y-r,z+(h+sturz)/2),(d,durchgang,h-sturz))
 
 
-def reste(n: Netz, glas: bool, anschlag: int) -> None:
+def reste(n: Netz, glas: bool, anschlag: int, front: bool) -> None:
     """Kloben und schmaler Restflügel, bei Glas die Gardine des Försterhauses."""
     f = n.b['fenster']
     w,h,r,t,s = (f[k] for k in ('breite','hoehe','stock','tiefe','sprosse'))
@@ -164,6 +170,21 @@ def reste(n: Netz, glas: bool, anschlag: int) -> None:
                 n.flaeche('altleinen',[a,c,(c[0],y+s,h-r),(a[0],y+s,h-r)])
         if glas:
             return
+    if front:
+        # Gegenflügel am Falz wie am Försterhaus. Der offene Flügel bleibt
+        # leer, die Gegenseite spiegelt den realen Außenraum in drei Feldern.
+        breit = w/2-r
+        hoch = h-f['bank']-2*r
+        mitte = -anschlag*breit/2
+        tiefe = f['ruecksprung']+t/2-f['glas']/2+s/2
+        feld = (hoch-4*s)/3
+        for k in (-1,1):
+            n.box('brett',(mitte+k*(breit-s)/2,tiefe,(h+f['bank'])/2),(s,s,hoch))
+        for i in range(4):
+            unten = f['bank']+r+i*(feld+s)
+            n.box('brett',(mitte,tiefe,unten+s/2),(breit-2*s,s,s))
+            if i<3:
+                n.box('glas',(mitte,tiefe,unten+s+feld/2),(breit-2*s,f['glas'],feld))
     x = anschlag*(w/2-r)
     for z in (f['bank']+r*3,h-r*3):
         n.stab('eisen',(x,y,z-r/2),(x,y,z+r/2),s*.39,6)
@@ -230,6 +251,20 @@ def efeu(n: Netz, am_rohr=False) -> None:
                     efeublatt(n,grund,blatt*n.rng.uniform(.82,1.48),
                               (-1)**j*n.rng.uniform(.18,1.27))
 
+    if am_rohr:
+        # Am Eingang hängen kurze Triebenden frei vor dem Putz. Ansatz
+        # jeweils an einem vorhandenen Knoten, Spitze unter dem Ansatz.
+        for x,z,dx in v['ueberhangM']:
+            if (x,z) not in knoten:
+                raise ValueError('Überhang ohne Anschluss')
+            p = (x,-r,z)
+            for j in range(1,4):
+                q = (x+dx*j/3,-r-j*r,z-j*blatt)
+                n.stab('rinde',p,q,r*.17,3)
+                for w in (-.87,.08,1.04):
+                    efeublatt(n,q,blatt,w)
+                p = q
+
 
 def faecher(n: Netz) -> None:
     """Seitentriebe in mehreren Tiefen, getragen vom selben Wurzelnetz."""
@@ -238,12 +273,18 @@ def faecher(n: Netz) -> None:
     frei = [(.442,1.858,.88,2.2),(2.23,3.97,0,2.57),(2.392,3.808,4.195,5.515)]
     for tr in v['triebeM']:
         for (x,z),(u,h) in zip(tr,tr[1:]):
-            for j in range(5):
-                t = (j+n.rng.uniform(.15,.85))/5
+            # Unter der Traufe und am Sockel Büschel, zwischen den
+            # Fensterbänken nur schmale Ausläufer wie rechts im Zielbild.
+            zahl = 2 if 2.7<z<5.56 and x>.55 else 5
+            for j in range(zahl):
+                t = (j+n.rng.uniform(.15,.85))/zahl
                 a,b = x+t*(u-x),z+t*(h-z)
                 f = (a,-r,b)
                 seite = (-1)**j
                 q = (a+seite*n.rng.uniform(.04,.235),-n.rng.uniform(.055,.185),b+n.rng.uniform(-.135,.12))
+                if h<z and x>1.25:
+                    # Freie Spitzen unter der Traufe hängen vor den Hafttrieben.
+                    q = (q[0],q[1],b-abs(q[2]-b)-blatt)
                 m = 1.52*blatt
                 l,re = min(a-.01,q[0]-m),max(a+.01,q[0]+m)
                 unten,oben = min(b-.01,q[2]-m),max(b+.01,q[2]+m)
@@ -365,7 +406,7 @@ def fassade(a: Bau, seite: str, lage: Lage, laenge: float, achsen: list) -> int:
             ort = lage.punkt((x,0,z))
             fenster_id = a.setze('Fenster',ort,nr,fenster,verglast,achsen=lage.achsen,fuellung=len(a.oeffnungen))
             if a.stufe==0 and (vorne or seite=='ost' and (verglast or x==achsen[-1])):
-                a.setze('Fensterrest',ort,fenster_id,reste,verglast,1 if z>f['bruestung'] else -1,
+                a.setze('Fensterrest',ort,fenster_id,reste,verglast,1 if z>f['bruestung'] else -1,vorne,
                         achsen=lage.achsen,fuellung=len(a.oeffnungen))
             a.oeffnungen.append((Lage(ort,lage.achsen),f['breite'],f['hoehe'],b['mauer']))
     if vorne and a.stufe == 0:
@@ -697,8 +738,10 @@ def siedlungsstoffe(material, b):
     karten = {}
     g = Graph('Innenkalk',karten)
     uv = g.skala(g.uv,(1/1.8,)*3)
-    kalk = g.bild('haus6/kalk-farbe',uv)
-    g.fertig(g.mische(1,kalk,(.78,.65,.49),'MULTIPLY'),.93)
+    kalk = g.bild('dorf11/worn_plaster_wall-diff',uv)
+    relief = g.bild('dorf11/worn_plaster_wall-nor',uv,True)
+    normal = g.neu('NormalMap',Color=relief)
+    g.fertig(kalk,.93,normal.outputs[0])
     material['innenkalk'] = g.material
     g = Graph('Altleinen',karten)
     # Matte, lichtdurchlässige Restgardine aus gealtertem Flachs.
@@ -842,7 +885,9 @@ def siedlungslicht(bpy,szene,licht):
     """Himmelsaufnahme alps_field. Direkte Sonne nur einmal berücksichtigen."""
     from mathutils import Vector
     szene.view_settings.look = 'AgX - Base Contrast'
+    # Zwei Glasflächen vor und zwei hinter dem Raum plus diffuse Streuung.
     szene.cycles.diffuse_bounces = 4
+    szene.cycles.max_bounces = szene.cycles.transmission_bounces + szene.cycles.diffuse_bounces
     welt = bpy.data.worlds.new('Alpenlicht')
     szene.world = welt
     if welt.node_tree is None:
@@ -881,6 +926,40 @@ def siedlungslicht(bpy,szene,licht):
     szene.collection.objects.link(o)
     richtung = Vector((math.cos(azimut),math.sin(azimut),math.tan(math.pi*(.5-136.5/512))))
     o.rotation_euler = (-richtung).to_track_quat('-Z','Y').to_euler()
+
+
+def schafgarbe(n: Netz) -> None:
+    """Hofsaum nach bergwiesenbau.ts, Schafgarbe mit vier Stängeln pro Horst."""
+    for x,y,w in n.b['saum']['horste']:
+        fuss = (x,y,0)
+        for i in range(12):
+            a = w+i*2.4
+            c,s = math.cos(a),math.sin(a)
+            n.flaeche('gruen',[fuss,(x+.1*c-.005*s,y+.1*s+.005*c,.08),
+                               (x+.2*c,y+.2*s,.16),(x+.1*c+.005*s,y+.1*s-.005*c,.08)])
+        for h,u,v in n.b['saum']['staengel']:
+            dx,dy = u*math.cos(w)-v*math.sin(w),u*math.sin(w)+v*math.cos(w)
+            kopf = (x+dx,y+dy,h)
+            hals = (x+dx,y+dy,h-.05)
+            n.stab('gruen',fuss,hals,.0045/2,4)
+            # Die Körbchen sitzen auf Strahlen statt frei über dem Stängel.
+            for k in range(15):
+                a = w+k*2.4
+                q = .04*math.sqrt((k+.5)/15)
+                m = (kopf[0]+q*math.cos(a),kopf[1]+q*math.sin(a),h+.01-5*q*q)
+                n.stab('gruen',hals,m,.0016/2,3)
+                # Dichte Teilstände mit je sieben 6-mm-Körbchen statt drei
+                # 9-mm-Strahlen. Die kurzen Zweige tragen die äußeren sechs.
+                for j in range(7):
+                    t = a+j*math.tau/6
+                    d = .006 if j else 0
+                    punkt = (m[0]+d*math.cos(t),m[1]+d*math.sin(t),m[2]+(.003 if j else .004))
+                    n.stab('gruen',m,punkt,.00045,3)
+                    for l in range(5):
+                        def rand(seite):
+                            u = t+(l+seite)*math.tau/5
+                            return (punkt[0]+.003*math.cos(u),punkt[1]+.003*math.sin(u),punkt[2]+.001)
+                        n.flaeche('weiss',[punkt,rand(-.48),rand(.48)])
 
 
 def kamerafahrt(kameras: dict) -> dict:
@@ -934,6 +1013,9 @@ def bilder(a: Bau, ziel: Path) -> None:
     if '--umfeld' in sys.argv:
         import siedlungsrand
         siedlungsrand.aufbau(a.b)
+        horste = Netz(a.b,0,'heil','Schafgarbe')
+        schafgarbe(horste)
+        siedlungsrand.blueten(horste)
     else:
         boden = Netz(a.b,0,'heil','Wiese')
         r = 5*a.b['breite']

@@ -313,6 +313,57 @@ class Reihenende(unittest.TestCase):
                 self.assertGreater(max(p[1] for p in rahmen),self.b['mauer'])
         self.assertEqual(sum('brett' in s for s in stoffe),3)
 
+    def test_gegenfluegel_mit_freiem_blick(self):
+        front = {}
+        for t in self.stufen[0].teile:
+            if t.art!='Fensterrest':
+                continue
+            glas = [r for k,r,_ in t.netz.flaechen if k=='glas']
+            if glas:
+                front[t.lage.ort[0]] = t,glas
+        self.assertEqual(set(front),{1.15,3.10})
+        for x,(teil,glas) in front.items():
+            self.assertAlmostEqual(teil.lage.ort[1],-self.b['breite']/2)
+            self.assertEqual(len(glas),18)
+            offen = -1 if x==1.15 else 1
+            felder = set()
+            for i in range(0,18,6):
+                (l,r),(v,h),(u,o) = hülle([p for ring in glas[i:i+6] for p in ring])
+                self.assertAlmostEqual(h-v,.004)
+                self.assertGreater(r-l,.50)
+                self.assertLess(offen*(r+l),0)
+                felder.add((u,o))
+            self.assertEqual(len(felder),3)
+            for unten,oben in zip(sorted(felder),sorted(felder)[1:]):
+                self.assertAlmostEqual(oben[0]-unten[1],self.b['fenster']['sprosse'])
+            blick = ((offen*.13-.05,offen*.13+.05),(0,.75),(.3,1.))
+            self.assertFalse(any(schneidet(blick,r) for _,r,_ in teil.netz.flaechen))
+
+    def test_ueberhaenge(self):
+        v = self.b['efeu']
+        t = next(t for t in self.stufen[0].teile if t.art=='Rohrefeu')
+        ansatz = {r[0] for k,r,_ in t.netz.flaechen if k=='efeu'}
+        for x,z,dx in v['ueberhangM']:
+            self.assertTrue(any([x,z] in tr for tr in v['rohrM']))
+            self.assertIn((x+dx*3/3,-v['trieb']*4,z-3*v['blatt']),ansatz)
+        self.assertTrue(any(x<4.3 and z>3 for x,z,_ in v['ueberhangM']))
+
+    def test_schafgarbe_am_wegrand(self):
+        n = siedlung.Netz(self.b,0,'heil','Schafgarbe')
+        siedlung.schafgarbe(n)
+        horste = self.b['saum']['horste']
+        self.assertEqual(sum(k=='weiss' for k,_,_ in n.flaechen),len(horste)*4*15*7*5)
+        seiten = set()
+        for k,ring,_ in n.flaechen:
+            for x,y,z in ring:
+                weg = self.b['tuer']['x']+max(0,-y-self.b['breite']/2-1)*.52
+                self.assertGreater(abs(x-weg),1.02)
+                seiten.add(x>weg)
+                if k=='weiss':
+                    self.assertTrue(.52<=z<=.78)
+                    self.assertAlmostEqual(math.dist(ring[0][:2],ring[1][:2]),.003)
+        self.assertEqual(seiten,{True,False})
+
     def test_fahrt_auf_augenhoehe(self):
         kameras = self.b['kameras']
         f = siedlung.kamerafahrt(kameras)
