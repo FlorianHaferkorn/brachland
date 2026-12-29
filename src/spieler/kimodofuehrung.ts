@@ -45,6 +45,10 @@ export class Kimodofuehrung {
   private griffzeit=0;
   private zuletzt?:WaffenArt;
   private gesetzt?:Object3D;
+  private readonly clipLage=new Q();
+  private drall=0;
+  private hiebzeit=0;
+  private startdrall=0;
   private readonly vorher=new V();
   private readonly drehung=new Q();
 
@@ -87,11 +91,13 @@ export class Kimodofuehrung {
     const willTragen=tragen && art!=='speer';
     const dauer=hieb && vorlauf>0?Math.min(w.wechsel,vorlauf):w.wechsel;
     if(art!==this.zuletzt) {
+      this.drall=this.hiebzeit=this.startdrall=0;
       this.seitenwinkel=this.oeffnen=this.griffzeit=this.nachlauf=0;
       this.anteil=willTragen?1:0;
       this.gefasst=R.folgt=false;
     }
     this.zuletzt=art;
+    if(hieb) waffe.getWorldQuaternion(this.clipLage);
     this.anteil=aktiv?0:MathUtils.clamp(this.anteil+(willTragen?dt:-dt)/dauer,0,1);
     const an=MathUtils.smoothstep(this.anteil,0,1);
     const spitze=FIGUR.kimodo.ausweichschritt.schaft[art][0];
@@ -175,6 +181,7 @@ export class Kimodofuehrung {
     }
     if(!linksLage) {
       griff.finger(f,0,0);
+      this.blatt(waffe,hieb,vorlauf,dt);
       return 0;
     }
     // Die unbelegte Schlaghand ist im Clip bereits eine Faust.
@@ -210,7 +217,32 @@ export class Kimodofuehrung {
         .sub(R.blatt.b.position).applyQuaternion(brust);
     }
     this.gefasst=!!schluss;
+    this.blatt(waffe,hieb,vorlauf,dt);
     return schluss;
+  }
+
+  // Erst nach der Hautprüfung. Die Projektion des relativen Quaternions
+  // auf (y,w) lässt nur die Drehung um den Stiel übrig. Damit gleitet
+  // die Faust um den Griff, ohne Spitze, Schaft oder Finger zu versetzen.
+  private blatt(waffe:Object3D,hieb:boolean,vorlauf:number,dt:number) {
+    if(hieb) {
+      const d=waffe.getWorldQuaternion(q).invert().multiply(this.clipLage);
+      // Bei entgegengesetzten Achsen ist die Kippung nicht eindeutig.
+      // In diesem Grenzfall den bisherigen Griffwinkel beibehalten.
+      const winkel=d.y*d.y+d.w*d.w<1e-12?this.drall:2*Math.atan2(d.y,d.w);
+      if(!this.hiebzeit) this.startdrall=MathUtils.euclideanModulo(this.drall-winkel+Math.PI,2*Math.PI)-Math.PI;
+      this.hiebzeit+=dt;
+      // Vor dem Scheitel aus dem letzten Griff in die Clipstellung.
+      const anteil=vorlauf>0?MathUtils.smoothstep(this.hiebzeit,0,vorlauf/2):1;
+      this.drall=winkel+this.startdrall*(1-anteil);
+    } else {
+      this.hiebzeit=0;
+      if(!this.drall) return;
+      const rest=Math.atan2(Math.sin(this.drall),Math.cos(this.drall));
+      const weg=A.handwechsel.schlag*GRAD*dt;
+      this.drall=rest-MathUtils.clamp(rest,-weg,weg);
+    }
+    waffe.rotateY(this.drall);
   }
 
   private trage(griff:Griff,art:'axt'|'klinge',gier:number,schwung:Kimodowaffe['armschwung']) {

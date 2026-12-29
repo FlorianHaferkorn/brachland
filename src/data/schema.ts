@@ -1615,7 +1615,7 @@ export const Anatomie=z.object({
     radius:z.object({klinge:z.number().positive(),axt:z.number().positive(),speer:z.number().positive()}).strict(),
     eindringen:z.number().positive().max(.001),gehen:armBereich,rennen:armBereich,pendeln:umfang(15),seitentempo:umfang(200),quelle:quelleAnatomie,
   }).strict(),
-  armfreiheit:z.object({radius:z.literal(.045),hub:z.literal(.10),schwenkLinks:umfang(900),schwenkRechts:umfang(600),quelle:quelleAnatomie}).strict(),
+  armfreiheit:z.object({radius:z.literal(.045),hub:z.literal(.10),schwenkLinks:umfang(900),schwenkRechts:umfang(600),speertiefe:z.literal(.20),quelle:quelleAnatomie}).strict(),
   handwechsel:z.object({schlag:umfang(900),sonst:umfang(300),quelle:quelleAnatomie}).strict(),
   hand:z.object({...segment,beugen:umfang(70),strecken:umfang(60),daumen:umfang(20),kleinfinger:umfang(30)}).strict(),
   huefte:z.object({...segment,beugen:umfang(120),strecken:umfang(25),ab:umfang(45),an:umfang(30)}).strict(),

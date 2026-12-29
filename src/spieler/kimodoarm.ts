@@ -439,6 +439,18 @@ export class Kimodoarm {
       const links=u.subVectors(L.knick,mitte).dot(quer);
       const hoehe=u.subVectors(L.knick,L.oben).dot(radial.copy(oben).projectOnPlane(quer).normalize());
       f[j++]=10*Math.max(0,Math.min((bindung ? .15:.18)-links,bindung?hoehe-.01:1));
+      if(stiel<0 && !fest) {
+        // Speer (vorderer Griff bei negativem Y), Foto 5 und rechts.py.
+        // Beim Vorbeugen zählt die Höhe im Raum und am Schultergürtel.
+        const arm=u.subVectors(R.knick,R.oben);
+        const hub=arm.dot(lot), relativerHub=arm.dot(radial);
+        f[j++]=12*Math.max(0,hub+.02);
+        f[j++]=12*Math.max(0,relativerHub+.02);
+        if(hub>-.005 || relativerHub>-.005) fehler=true;
+        const aussen=u.subVectors(R.gelenk,R.knick).dot(quer);
+        f[j++]=2*Math.min(0,aussen-.02);
+        f[j++]=(genau ? .01:.3)*Math.max(0,relativerHub+a.speertiefe);
+      }
       if(L.knick.dot(seitlich)<.14 && v.subVectors(L.knick,L.oben).dot(lot)>.04) fehler=true;
       const luft=Math.min(abstand(R.oben,R.knick,L.oben,L.knick),abstand(R.knick,R.kuerzer,L.oben,L.knick),
         abstand(R.oben,R.knick,L.knick,L.kuerzer),abstand(R.knick,R.kuerzer,L.knick,L.kuerzer));
