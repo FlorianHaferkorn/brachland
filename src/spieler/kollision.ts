@@ -9,6 +9,7 @@
  * lineare Prüfung je Bild nicht bezahlbar; über die Rasterzelle sind es eine
  * Handvoll Kandidaten.
  */
+import type { Hauskoerper } from '../world/hauslage.js';
 import dorf from '../../content/dorfheute.json';
 import milbing from '../../content/milbinger-substanz.json';
 import { DORFHEUTE_AN } from '../world/dorfheute.js';
@@ -54,6 +55,7 @@ interface Grundriss {
   x0: number; x1: number; z0: number; z1: number;
   umlauf: number;
   rolltor?: Grundriss;
+  oben?: number;
 }
 
 export interface Kollisionsfeld {
@@ -86,13 +88,25 @@ function wandgrenzen(ring: [number,number][]): Grundriss | undefined {
 }
 
 /** Grundrisse in Weltmetern. Die Rastergrenzen schließen die Schulterbreite ein. */
-function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number, hochrunstOffen: boolean) {
+type Hausersatz = ReadonlyMap<number, readonly Hauskoerper[]>;
+function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number, hochrunstOffen: boolean, ersatz?: Hausersatz) {
   const [sued, west, nord, ost] = welt.bbox;
   const aus: Grundriss[] = [];
   const stuerze: { g: Grundriss; hoehe: number }[] = [];
   const halle = DORFHEUTE_AN && welt.bbox.every((v,i)=>v===milbing.bbox[i]) ? welt.gebaeude?.[dorf.muster.haus] : undefined;
   let anzahl=0;
+  let nummer = -1;
   for (const g of welt.gebaeude ?? []) {
+    nummer++;
+    const modell = ersatz?.get(nummer);
+    if (modell) {
+      for (const { ring, oben } of modell) {
+        const teil = wandgrenzen(ring);
+        if (teil) aus.push({ ...teil, oben });
+      }
+      anzahl++;
+      continue;
+    }
     if (g.punkte.length < 3) continue;
     const schieberhaus = schieberhausKoerper(g.punkte);
     const ring: [number, number][] = (schieberhaus?.grundriss ?? g.punkte).map(([lat, lon]) => [
@@ -185,12 +199,13 @@ export function baueKollision(
   szenenStaemme: readonly (readonly [number, number, number])[] = SZENEN_STAEMME,
   hochrunstOffen = false,
   koerper: readonly (readonly [number, number, number])[] = szenenStaemme === SZENEN_STAEMME ? SZENEN_KOERPER : [],
+  ersatz?: Hausersatz,
 ): Kollisionsfeld & { ergaenze(koerper: readonly (readonly [number, number, number])[]): void } {
   const raster = new Map<number, Hindernis[]>();
   const bauten = new Map<number, Grundriss[]>();
   let anzahl = 0;
 
-  const grundrisse = welt ? baueGrundrisse(welt, breiteMeter, tiefeMeter, hochrunstOffen) : {ringe:[],anzahl:0,stuerze:[]};
+  const grundrisse = welt ? baueGrundrisse(welt, breiteMeter, tiefeMeter, hochrunstOffen, ersatz) : {ringe:[],anzahl:0,stuerze:[]};
   for (const r of grundrisse.ringe) {
     // In jede berührte Zelle eintragen — Gebäude sind größer als eine Zelle.
     for (let iz = Math.floor(r.z0 / ZELLE); iz <= Math.floor(r.z1 / ZELLE); iz++)
@@ -244,8 +259,10 @@ export function baueKollision(
     trifftKugel(x, y, z, r, boden) {
       const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
       const waende = bauten.get(schluessel(ix, iz));
-      if (waende) for (let i = 0; i < waende.length; i++)
-        if (trifftWand(x, z, r * r, waende[i])) return true;
+      if (waende) for (let i = 0; i < waende.length; i++) {
+        const g = waende[i], dy = g.oben === undefined ? 0 : Math.max(0, y - g.oben);
+        if (dy <= r && trifftWand(x, z, r * r - dy * dy, g)) return true;
+      }
       for (let i = 0; i < grundrisse.stuerze.length; i++) {
         const s = grundrisse.stuerze[i], dy = Math.max(0, boden + s.hoehe - y);
         if (dy <= r && trifftWand(x, z, r * r - dy * dy, s.g)) return true;
@@ -312,6 +329,7 @@ export function baueKollision(
         // Häuser liegen in jeder von ihnen berührten Rasterzelle, auch in Zellen ohne Stamm.
         const haeuser = bauten.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE)));
         if (haeuser) for (const haus of haeuser) {
+          if (haus.oben !== undefined && fuss > haus.oben) continue;
           // Die Kamerahöhe und Kugeln prüfen den Panzer separat.
           const korrigiert = vonWandAbruecken(x, z, haus) ??
             (haus.rolltor && !geduckt && fuss!==Infinity ? vonWandAbruecken(x,z,haus.rolltor) : null);

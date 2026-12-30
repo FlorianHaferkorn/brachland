@@ -234,6 +234,11 @@ function karte(datei: string, farbe: boolean): THREE.Texture {
   return t;
 }
 
+/** D1721 teilt die Farbkarte samt Deckung mit der Fernstufe. */
+export function impostorFarbe(datei: string) {
+  return karte(`${datei}-farbe`, true);
+}
+
 /**
  * Material eines Impostors. `datei` = Registername (`baum-buche-0-fern`), die Karten heissen `<datei>-farbe/-normal`.
  * Geteilt wird je Datei (Cache), `ueberblend` ist das Uniform der Szene (dasselbe Objekt wie im Netzmaterial).
@@ -247,7 +252,7 @@ export function impostorMaterial(
   if (m) return m;
   m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   if (form) m.defines = { ...m.defines, KRONENFORM: 1 };
-  const farbe = karte(`${datei}-farbe`, true), normal = karte(`${datei}-normal`, false);
+  const farbe = impostorFarbe(datei), normal = karte(`${datei}-normal`, false);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uImpFarbe = { value: farbe };
     shader.uniforms.uImpNormal = { value: normal };
