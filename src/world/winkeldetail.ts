@@ -119,7 +119,7 @@ export function baueWinkeldetails(ring: readonly Lage[], fluegel: readonly Flueg
     }
   }
   if (o.wohnhaus && !d.flach && !d.walm) for (const t of teile) for (const s of [-1, 1] as const) {
-    if (s < 0 ? t.f.innenA : t.f.innenB) continue;
+    if (s < 0 ? t.f.innenA || t.f.stossA : t.f.innenB || t.f.stossB) continue;
     const a = s < 0 ? t.a0 : t.a1, halb = t.m - t.q0;
     // Schmale Anbauten tragen nur die Firstpfette.
     for (const q of halb > 4 ? [t.m, t.m - halb * .55, t.m + halb * .55] : [t.m]) {

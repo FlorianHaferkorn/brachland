@@ -90,7 +90,7 @@ import { grasflaeche } from '../world/grasfluss.js';
 import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js';
 import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
-import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
+import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
 import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
@@ -98,7 +98,7 @@ import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
 import { mitTorfhuettenGrundrissen } from '../world/torfhuette.js';
 import { baueMilbingerBeete, baueMilbingerSandkasten, istMilbingerRegion } from '../world/milbingersubstanz.js';
 import { ersetzteGebaeude, hofbauLagen, ladeHofbauten, mitHofterrassen, type HofbauLage } from '../world/hofbau.js';
-import { AKTIVE_REGION } from '../spiel/region.js';
+import { AKTIVE_REGION, musterhausRunde } from '../spiel/region.js';
 import { ORTE, FASSADEN, FRAGMENTE, REGIONEN, nachMetern } from '../data/inhalte.js';
 import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessung, leseBeckenSpielmodus,
          waehleBeckenstufen, naheAmBecken, beckenNachRast, istRegulaeresBecken, beckenPropHoehe,
@@ -136,7 +136,7 @@ import { HOFDUNST } from '../world/volumennebel.js';
 import type { NebelKasten } from './Kontur.js';
 import { BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
-import { haengeAgxLookEin } from './tonwert.js';
+import { haengeAgxLookEin, LOOK_MILDE } from './tonwert.js';
 import { begrenzeSonnenwerfer, dreheSchattenmuster, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
 import { haengeNebelEin } from './nebel.js';
 import { baueRoehricht } from '../world/roehricht.js';
@@ -157,6 +157,7 @@ import { hofbirke } from '../world/dorfwuchs.js';
 import { Dorfteile } from './Dorfteile.js';
 import { blendeFerne } from './Dorfpfannen.js';
 import { DORFHEUTE_AN, DORF_NACHLAUF, DORF_SICHT, DORF_STUFEN, mitDorfumrissen } from '../world/dorfheute.js';
+import { merkeTraufen } from '../world/winkeldach.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
@@ -167,7 +168,7 @@ import { baueRestkacheln } from '../world/restmodelle.js';
 import { baueMobiliarVorlauf, baueWeltStrassenmobiliar, MOBILIAR_SICHTWEITE } from '../world/weltmobiliar.js';
 import { baueStrassenwuchsfeld, liesStrassenprobe, type Strassenwuchsfeld } from '../world/strassenwuchs.js';
 import { strassenpflege } from '../world/strassenbrache.js';
-import { BODEN_AN, EFEUKARTEN_AN, HOFBAU_AN, STREU_AN, FERNHALB_AN, LOD2_AN, MILBINGERBODEN_AN, MILBINGERKLAR_AN, MILBINGERLICHT_AN, MILBINGERMASSE_AN, MILBINGERSUBSTANZ_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from '../world/echt.js';
+import { BODEN_AN, EFEUKARTEN_AN, HOFBAU_AN, STREU_AN, FERNHALB_AN, LOD2_AN, MILBINGERBODEN_AN, MILBINGERKLAR_AN, MILBINGERLICHT_AN, MILBINGERMASSE_AN, SIEDLUNGSLICHT_AN, MILBINGERSUBSTANZ_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from '../world/echt.js';
 import { baueQuerschnittGrasmaske, querschnittFreihaltung, type QuerschnittGrasmaske } from '../world/strassenquerschnitt.js';
 import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
@@ -3637,6 +3638,7 @@ const Bauwerke = memo(function Bauwerke({ rand, ziel, feld, tageszeit }: {
                   && teil === (FERNHANG_AN && b.dateien.includes('fernhang') ? 'fernhang' : 'bergruecken')
                   && <BauwerkFernruecken bauwerk={b} teil={teil} />)
                 : teil === 'boden' ? <BauwerkBoden bauwerk={b} feld={feld} />
+                : teil === 'efeu' ? null /* Einzelhäuser laden ihre Instanzen mit den Hüllen in Hausmodell. */
                 : teil === 'schatten' ? <BauwerkSchatten bauwerk={b} />
                 : teil === 'bueschel' || teil === 'baeume' || teil === 'zweige' ? (SCAN_BAEUME_AN && !istAus('kronen') && teil === (KRONENDICHT_AN && b.dateien.includes('zweige') ? 'zweige' : SCAN_BUESCHEL_AN && b.dateien.includes('bueschel') ? 'bueschel' : 'baeume') && <BauwerkBaeume bauwerk={b} teil={teil} hoehe={bauwerkHoehe(b, hoeheAn)} />)
                 : teil === 'pflanzen' ? (istAus('pflanzen') ? null : <BauwerkPflanzen bauwerk={b} hoehe={bauwerkHoehe(b, hoeheAn)} />)
@@ -4832,6 +4834,8 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   const strassenlicht = tallicht ? (wolkendecke ? TAL_ORTSLICHT.bedeckt : TAL_ORTSLICHT.klar)
     : (wolkendecke ? MILBINGER_WOLKENLICHT : MILBINGER_TAGESLICHT);
   const hoflicht = tallicht ? TAL_ORTSLICHT.hof : MODELLHOF_LICHT;
+  const siedlungslicht = useMemo(() => AKTIVE_REGION === 'oental' && musterhausRunde() && SIEDLUNGSLICHT_AN
+    ? { ...SIEDLUNG_LICHT, sonnenstand: new THREE.Vector3(...s.sonnenstand) } : undefined, [s.sonnenstand]);
   const ortsfoto = !s.kalender && (ortslicht || hofgiebel) ? (wolkendecke ? 'bedeckt' : 'klar') : undefined;
   const bodenfarbe = HEMIBODEN_MESSLAUF ?? s.hemiBoden ?? HEMI_BODEN;
   const fuelllicht = (UMGEBUNG_MESSLAUF ?? s.umgebungStaerke) * (HDRI_AN ? .25 : UMLICHT_AN ? .35 : 1);
@@ -4839,11 +4843,11 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   const umfeldlicht = HDRI_AN ? HDRI_STAERKE : UMLICHT_STAERKE;
   const schatten = SCHATTEN_MESSLAUF ?? s.schatten ?? 1;
   const belichtung = BELICHTUNG_MESSLAUF ?? s.belichtung;
-  const lichtbasis = useMemo(() => ortslicht || hofgiebel || moorzeit !== undefined ? {
+  const lichtbasis = useMemo(() => ortslicht || hofgiebel || siedlungslicht || moorzeit !== undefined ? {
     sonne: new THREE.Color(s.sonne), himmel: new THREE.Color(s.umgebung),
     erde: new THREE.Color(bodenfarbe), nebel: new THREE.Color(s.nebel),
     horizont: new THREE.Color(s.horizont), zenit: new THREE.Color(s.zenit),
-  } : null, [ortslicht, hofgiebel, s, bodenfarbe, moorzeit]);
+  } : null, [ortslicht, hofgiebel, siedlungslicht, s, bodenfarbe, moorzeit]);
   const [takramBereit, setzeTakramBereit] = useState(false);
   const takramAn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('takram') === '1';
 
@@ -4917,8 +4921,10 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
     const amMoor = moorzeit === undefined ? 0 : abendstunde(moorzeit) * abendnaehe(p.x, p.z);
-    const ort = s.kalender ? 0 : amMoor || amHof || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
-    const tageslicht = amMoor ? MOORABEND : amHof ? hoflicht : strassenlicht;
+    const anSiedlung = siedlungslicht ? milbingerLichtanteil(SIEDLUNG_RAHMEN, p.x, p.z, s.sonneStaerke) : 0;
+    const ort = s.kalender ? 0 : amMoor || amHof || anSiedlung || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
+    LOOK_MILDE.value = amMoor || amHof ? 0 : anSiedlung;
+    const tageslicht = amMoor ? MOORABEND : amHof ? hoflicht : anSiedlung && siedlungslicht ? siedlungslicht : strassenlicht;
     const misch = THREE.MathUtils.lerp;
     l.position.set(p.x + misch(s.sonnenstand[0], tageslicht.sonnenstand.x, ort),
       p.y + misch(s.sonnenstand[1], tageslicht.sonnenstand.y, ort), p.z + misch(s.sonnenstand[2], tageslicht.sonnenstand.z, ort));
@@ -4944,6 +4950,8 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       l.intensity = misch(direktlicht, tageslicht.direkt, ort);
       l.shadow.intensity = misch(schatten, tageslicht.schatten, ort);
       l.shadow.normalBias = .035 * ort;
+      // Dachüberstand und Vordach der Siedlung liegen näher an der Wand als der allgemeine Versatz.
+      l.shadow.bias = -misch(SCHATTENVERSATZ, Math.min(SCHATTENVERSATZ, .15), anSiedlung) / SCHATTENFERNE;
       const zoom = misch(1, 1.56, ort);
       if (l.shadow.camera.zoom !== zoom) {
         l.shadow.camera.zoom = zoom;
@@ -7800,7 +7808,10 @@ export function RegionsSzene({
         || !!(WESTVERFALL_AN && regionsinhalt.hausnutzung?.some(n=>imPolygon(n.ort,g.punkte)));
     });
   }, [rohWelt, moor, lod2, regionsinhalt]);
-  const terrain = useMemo(() => baueTerrain(welt), [welt]);
+  const terrain = useMemo(() => {
+    merkeTraufen(welt.gebaeude, lod2);
+    return baueTerrain(welt);
+  }, [welt, lod2]);
 
   // Höhenfeld mit Mikrorelief — die gemeinsame Wahrheit für Boden, Props und Spawn.
   const nahhoehen = MILBINGERMASSE_AN ? regionsinhalt?.nahhoehen : undefined;

@@ -3,10 +3,10 @@
 import { ortsakten } from '#ortsakten';
 
 interface Kamera {
-  name: string; bildstart?: readonly number[]; ort: readonly number[]; blick: readonly number[]; brennweite: number; sensor: number;
+  name: string; format?: readonly number[]; bildstart?: readonly number[]; ort: readonly number[]; blick: readonly number[]; brennweite: number; sensor: number;
 }
 export interface Ortsprobe {
-  id: string; region: string; ursprung: { x: number; z: number }; h0: number; hoehenversatz?: number;
+  hausbau?: {drehung:number; haus:number; name:string; stand:string; vorlage?:string; bestand:{dreiecke:number; doppelt?: number}}; id: string; region: string; ursprung: { x: number; z: number }; h0: number; hoehenversatz?: number;
   kameras: readonly Kamera[];
   spiel: { stimmung: string; schalterNachher: readonly string[]; bildschalter?: readonly string[]; messstimmungNurKamera?: boolean };
   laufzeit: {
@@ -16,7 +16,11 @@ export interface Ortsprobe {
 }
 const ORTE = new Map(ortsakten.filter(ort => ort.laufzeit).map(ort => [ort.id, ort]));
 
-export function weltpunkt(a: Pick<Ortsprobe, 'ursprung' | 'h0' | 'hoehenversatz'>, p: readonly number[]): [number, number, number] {
+export function weltpunkt(a: Pick<Ortsprobe, 'ursprung' | 'h0' | 'hoehenversatz' | 'hausbau'>, p: readonly number[]): [number, number, number] {
+  if (a.hausbau) {
+    const c=Math.cos(a.hausbau.drehung), s=Math.sin(a.hausbau.drehung);
+    return [a.ursprung.x+c*p[0]-s*p[1],a.h0+p[2],a.ursprung.z-s*p[0]-c*p[1]];
+  }
   return [a.ursprung.x + p[0], a.h0 + (a.hoehenversatz ?? 0) + p[2], a.ursprung.z - p[1]];
 }
 
@@ -35,12 +39,12 @@ export function waehleZielort(suche: string) {
   for (const [name, wert] of new URLSearchParams(ort.spiel.schalterNachher.join('&'))) setze(name, wert);
   const ansicht = parameter.get('zielkamera');
   const kamera = ansicht === '1' ? ort.kameras[0] : ort.kameras.find(k => k.name === ansicht);
-  if (kamera || !ort.spiel.messstimmungNurKamera) setze('stimmung', ort.spiel.stimmung);
+  if (!ort.hausbau && (kamera || !ort.spiel.messstimmungNurKamera)) setze('stimmung', ort.spiel.stimmung);
   if (kamera) {
     for (const [name, wert] of new URLSearchParams(ort.spiel.bildschalter?.join('&'))) setze(name, wert);
     const werte = [...weltpunkt(ort, kamera.ort), ...weltpunkt(ort, kamera.blick)];
     setze('kamera', werte.map(v => Number(v.toFixed(ort.laufzeit.kamerastellen ?? 2))).join(','));
-    setze('fov', String(Number(bildwinkel(kamera.brennweite, kamera.sensor).toFixed(2))));
+    setze('fov', String(Number(bildwinkel(kamera.brennweite, kamera.sensor,kamera.format && kamera.format[0]/kamera.format[1]).toFixed(kamera.format ? 8 : 2))));
   }
   setze('absetzen', (kamera?.bildstart ?? (kamera && ort.laufzeit.bildstart) ?? ort.laufzeit.start).join(','));
   return { ort, parameter };

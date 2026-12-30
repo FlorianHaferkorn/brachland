@@ -51,6 +51,11 @@ export const LOOK_GAMMA = 1.12;
 export const LOOK_S = 0.70;
 
 let eingehaengt = false;
+/**
+ * 0 = Look „Medium High Contrast“ (Vorgabe), 1 = AgX ohne Look. Die Blender-Vorlage der Siedlung rendert mit
+ * „AgX - Base Contrast“ (D1721). Nur das Schlussbild bindet den Wert; ungebunden steht er in jedem Programm auf 0.
+ */
+export const LOOK_MILDE = { value: 0 };
 
 /**
  * Haengt `THREE.CustomToneMapping` als „AgX plus Look" ein: three.js' eigenes AgX, danach der
@@ -64,6 +69,7 @@ export function haengeAgxLookEin(hofziel = false, zieltreue = false): void {
   THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
     'vec3 CustomToneMapping( vec3 color ) { return color; }',
     /* glsl */ `
+    uniform float uLookMilde;
     vec3 CustomToneMapping( vec3 color ) {
       color = AgXToneMapping( color );
       // Look "AgX - Medium High Contrast", gemessen statt umgerechnet (D161).
@@ -79,8 +85,10 @@ export function haengeAgxLookEin(hofziel = false, zieltreue = false): void {
                    1.055 * pow(max(color, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055,
                    step(vec3(0.0031308), color));
       s = clamp(s, 0.0, 1.0);
+      vec3 ohneLook = s;
       s = pow(s, vec3(${LOOK_GAMMA.toFixed(2)}));
       s = s + ${LOOK_S.toFixed(2)} * s * (1.0 - s) * (2.0 * s - 1.0);
+      s = mix(s, ohneLook, uLookMilde);
       ${hofziel ? /* glsl */ `
       // D317: Bäume und Wiese erhalten die gedämpften Olivtöne des Hof-Zielbilds.
       float gruen = smoothstep(.01, .16, s.g - max(s.r, s.b));
