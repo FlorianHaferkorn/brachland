@@ -28,6 +28,8 @@
   letter-spacing: .035em;
   overflow-wrap: anywhere;
   hyphens: auto;
+  /* Nur lange Wörter trennen, sonst steht „au-ßen“ im Satz. */
+  hyphenate-limit-chars: 14 6 5;
 }
 .oberflaeche .ort-spalte > * { flex: none; }
 .oberflaeche .ort-bild .ort-spalte:focus {

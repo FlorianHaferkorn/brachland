@@ -52,7 +52,7 @@ test('Der Beutel verspricht keine Wirkung im Rundenkampf', () => {
   }
 });
 
-test('D1364: `?pixel=` wählt 1 bis 2 Bildpunkte je Bildschirmpunkt, sonst bleibt die volle Dichte', () => {
-  assert.match(haupt, /get\('pixel'\)\);\n\s*return \{ \.\.\.QUALITAET_STANDARD, .*\.\.\.\(p >= 1 && p <= 2 && \{ dpr: p \}\) \};/);
+test('D1364: `?pixel=` wählt 1 bis 2 Bildpunkte je Bildschirmpunkt, sonst gilt die Dichte für das Gerät', () => {
+  assert.match(haupt, /get\('pixel'\)\);\n\s*const vorgabe = \{ \.\.\.QUALITAET_STANDARD, dpr: pixeldichteFuer\(leseGeraet\(\), QUALITAET_STANDARD\.dpr\) \};\n\s*return \{ \.\.\.vorgabe, .*\.\.\.\(p >= 1 && p <= 2 && \{ dpr: p \}\) \};/);
   assert.match(readFileSync('src/scenes/RegionsSzene.tsx', 'utf8'), /QUALITAET_STANDARD: Qualitaet = \{ dpr: 2,/);
 });

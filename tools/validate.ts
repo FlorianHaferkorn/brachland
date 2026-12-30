@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
-import { FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
+import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
 import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
@@ -48,6 +48,18 @@ const fragmente = pruefe<any>('content/fragmente', Fragment);
 }
 console.log('\nOrte:');
 const orte = pruefe<any>('content/orte', Ort);
+pruefe<Reihenende>('content/hausblaetter/zuschnitte', Reihenende);
+const hausnamen = new Set<string>(), hausorte = new Set<string>();
+for (const { spiel } of pruefe<Hausblatt>('content/hausblaetter', Hausblatt)) {
+  const ort = spiel.region + '/' + spiel.gebaeude;
+  if (hausnamen.has(spiel.name) || hausorte.has(ort) ||
+      !orte.some(o => o.id === spiel.ort && o.region === spiel.region && o.innen)) {
+    console.log('  ✗ Hausblatt doppelt oder ohne Innenraum am Ort', spiel.name, ort);
+    fehler++;
+  }
+  hausnamen.add(spiel.name);
+  hausorte.add(ort);
+}
 console.log('\nFassaden:');
 pruefe<any>('content/fassaden', Fassade);
 {

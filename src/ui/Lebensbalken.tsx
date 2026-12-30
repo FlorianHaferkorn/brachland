@@ -2,7 +2,7 @@ import { OBERFLAECHE } from './oberflaeche.js';
 /** D1245: zeichnet die Lebensbalken der Gegner; Regeln in `balkenlauf.ts`. Die Knoten hängen am Bildtakt, nicht am React-Zustand. */
 import { useEffect, useRef } from 'react';
 import { PALETTE } from '../world/palette.js';
-import { balkenSicht, laufeBalken, type Balkengegner, type Balkenlauf } from './balkenlauf.js';
+import { REGENTENHINWEIS, balkenSicht, laufeBalken, type Balkengegner, type Balkenlauf } from './balkenlauf.js';
 
 const LEBEN = '#a0392e', VERLUST = '#d8cdb4', HALTUNG = OBERFLAECHE ? 'var(--zink)' : '#b89a5a', TAUMELT = '#6f8fb0', SIGNAL = PALETTE.befall.signal;
 
@@ -37,6 +37,7 @@ export function Lebensbalken({ stand, wundAb }: { stand: React.RefObject<{ gegne
           b = { k, l: undefined, teil: Object.fromEntries([...k.querySelectorAll<HTMLElement>('[data-t]')].map(e => [e.dataset.t!, e])) };
           alle.set(g.id, b);
         }
+        if (REGENTENHINWEIS && g.name && b.teil.name.textContent !== g.name) b.teil.name.textContent = g.name;
         b.l = laufeBalken(b.l, g.leben, dt);
         b.k.style.opacity = String(g.name || g.ort ? balkenSicht(g, b.l) : 0);
         if (!g.name && g.ort) b.k.style.transform = `translate(${(g.ort.x * innerWidth).toFixed(1)}px, ${(g.ort.y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;

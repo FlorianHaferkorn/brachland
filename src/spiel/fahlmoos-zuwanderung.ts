@@ -6,6 +6,7 @@ import brutmutterRoh from '../../content/regenten/brutmutter.json';
 import flussvaterRoh from '../../content/regenten/flussvater.json';
 import reinigung from '../../content/reinigen.json';
 import kapitelwege from '../../content/orte/torfhuette-stecherin/kapitelwege.json';
+import { schalterAn } from './region.js';
 import { Auftrag, Regent } from '../data/schema.js';
 import { lokaleVorkommenVermerke } from '../world/vorkommen-id.js';
 import { werteZiel } from './auftraege.js';
@@ -14,6 +15,8 @@ import { markenLadung } from './marke.js';
 import { werteRastAus, type Revierregeln, type Revierstand, type Revierwelt, type Zuwanderer } from './reviere.js';
 import type { Spielstand } from './spielstand.js';
 
+const warnung = schalterAn('questsprache') ? z.string().min(1).parse(kapitelwege.eiprobe.questsprache.letzteMolche)
+  : kapitelwege.eiprobe.letzteMolche;
 const GELEGE = Auftrag.parse(auftragRoh);
 const BRUTMUTTER = Regent.parse(brutmutterRoh);
 const FLUSSVATER = Regent.parse(flussvaterRoh);
@@ -124,7 +127,7 @@ export function fahlmoosMolchhinweis(stand: Spielstand, vorkommen: string): stri
   if (!knapp && !ladungFehlt) return;
   const texte = kapitelwege.eiprobe;
   const handlung = ladungFehlt ? texte.ladungFehlt : texte.reinigung;
-  return knapp ? `${texte.letzteMolche} ${handlung}` : handlung;
+  return knapp ? `${warnung} ${handlung}` : handlung;
 }
 
 /**

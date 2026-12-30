@@ -3,6 +3,8 @@
 .PHONY: check check-index ledger-ids test typecheck validate quality geometrie massstab maschen patches roi-check install dev build preview ort help
 
 PY := $(shell command -v python3 2>/dev/null || command -v python)
+# Unter Windows schreibt Python sonst cp1252: Umlaute werden unlesbar, ✓ bricht ab.
+export PYTHONUTF8 := 1
 
 help:   ## Verfügbare Targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'

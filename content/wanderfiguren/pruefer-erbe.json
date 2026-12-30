@@ -62,5 +62,12 @@
       "blick": -19,
       "text": "Die Liste hat er zugeklappt. „Das wäre erledigt“, sagt er, „egal, wie es im Tal ausgegangen ist. Weiter unten gibt es noch eine Anlage, die hat nie jemand abgenommen. Da fragt man Sie noch einmal.“"
     }
-  ]
+  ],
+  "questsprache": {
+    "stationen": {
+      "3": {
+        "text": "Die Liste hat er zugeklappt. „Das wäre erledigt“, sagt er, „egal, wie es im Tal ausgegangen ist. Weiter unten gibt es noch eine Anlage, die hat nie jemand abgenommen. Da hat man eine Frage an Sie.“"
+      }
+    }
+  }
 }

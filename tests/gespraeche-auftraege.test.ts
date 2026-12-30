@@ -3,11 +3,11 @@
  * Ortsfenster. Die Rückkehr (Knoten `nach-…`, D1103) prüft `rueckkehrgespraeche.test.ts`.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { Bewohner, Gespraech, type Gespraechsantwort } from '../src/data/schema.js';
+import { Bewohner, Gespraech, questfassung, type Gespraechsantwort } from '../src/data/schema.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
-import { antworte, beende, beginne, hatAnliegen, type Schritt } from '../src/bewohner/gespraech.js';
+import { antworte, antwortenVon, beende, beginne, hatAnliegen, type Schritt } from '../src/bewohner/gespraech.js';
 import type { Augenblick } from '../src/bewohner/bedingungen.js';
 
 /** Uhrzeit eines neuen Spiels, aus der Quelle gelesen, damit eine Änderung dort hier auffällt. */
@@ -36,8 +36,8 @@ const WELT = { fragmente: [], regenten: [], geheilt: [], auftraege: {}, besiegt:
 const lage = (quest: string, z: Partial<Augenblick> = {}): Augenblick => ({ welt: WELT, auftrag: id => (id === quest ? 'offen' : 'gesperrt'),
   gedaechtnis: NEUES_GEDAECHTNIS, tag: .5, jetztMs: 1e9, waffe: false, tut: 'stehen', ...z });
 
-for (const [id, quest, geber, schon] of LISTE) test(`${id}: alle Wege enden, die Zusage nimmt „${quest}“ an`, () => {
-  const d = Gespraech.parse(lies(`content/gespraeche/${id}.json`)), a = lage(quest);
+for (const neu of [false, true]) for (const [id, quest, geber, schon] of LISTE) test(`${neu ? 'Questsprache' : 'Bestand'} · ${id}: alle Wege enden, die Zusage nimmt „${quest}“ an`, () => {
+  const d = Gespraech.parse(questfassung(lies(`content/gespraeche/${id}.json`), neu)), a = lage(quest);
   assert.equal(lies(`content/auftraege/${quest}.json`).geber, geber);
   let wege = 0, zusagen = 0, absagen = 0;
   const besucht = new Set<string>();
@@ -88,4 +88,52 @@ test('Verknüpft mit Fenster: Anliegen nur beim ersten Mal, danach sind Aufträg
   }
   const quelle = readFileSync('src/bewohner/benutzeBewohner.ts', 'utf8');
   assert.match(quelle, /if \(b\?\.fenster && \(STUECK \|\| !hatAnliegen\(d, augenblick\(id\)\)\)\) return false;/);
+});
+
+test('Zwei angebotene Antworten unterscheiden sich im Gespräch oder in der Folge', () => {
+  const doppelte = (neu: boolean) => {
+    const stellen: string[] = [];
+    for (const datei of readdirSync('content/gespraeche').filter(f => f.endsWith('.json'))) {
+      const d = Gespraech.parse(questfassung(lies('content/gespraeche/' + datei), neu));
+      for (const [id, knoten] of Object.entries(d.knoten)) {
+        const wahl = antwortenVon(d, knoten);
+        for (const [i, a] of wahl.entries()) for (const b of wahl.slice(i + 1)) {
+          if (a.nach !== b.nach || JSON.stringify(a.folgen) !== JSON.stringify(b.folgen)) continue;
+          // Etwa die Frage nach dem Dachs vor und nach dem Fund am Bau.
+          const gegensatz = a.wenn?.some(x => b.wenn?.some(y =>
+            (x.art === 'nicht' && JSON.stringify(x.b) === JSON.stringify(y)) ||
+            (y.art === 'nicht' && JSON.stringify(y.b) === JSON.stringify(x))));
+          if (!gegensatz) stellen.push(d.id + '/' + id);
+        }
+      }
+    }
+    return stellen.sort();
+  };
+  assert.deepEqual(doppelte(false), [
+    'aschesammlerin/s3-wieder', 'bursche/wann', 'hinterauer/anfang', 'hinterauer/nach-kalt-da',
+    'kolbinger/nach-feuer-aus', 'kuester/helfen', 'loferer/pumpe', 'stille/nach-schalen-da',
+    'werkstor/anfang', 'werkstor/nach-runde-da',
+  ]);
+  assert.deepEqual(doppelte(true), []);
+});
+
+test('Mitwarten am Tor und Mithorchen am Hang bleiben der Figur bis zur Rückkehr im Gedächtnis', () => {
+  for (const [figur, bitte, weg, rueckkehr, erinnerung] of [
+    ['werkstor', 'das-stehende-wasser', ['verspaetet'], 'die-runde', /mit mir gewartet/],
+    ['bursche', 'wer-wirklich-kommt', ['was', 'warten', 'wann', 'horchen'], 'wer-wirklich-kommt', /gestanden/],
+  ] as const) {
+    const d = Gespraech.parse(questfassung(lies('content/gespraeche/' + figur + '.json'), true));
+    const a = lage(bitte);
+    let s = beginne(d, a);
+    for (const nach of weg) {
+      const wahl = s.lauf?.antworten.find(x => x.nach === nach);
+      assert(wahl, nach);
+      s = antworte(d, wahl, { ...a, gedaechtnis: s.gedaechtnis });
+    }
+    const rueckblick = (gedaechtnis: Augenblick['gedaechtnis']) => beginne(d, {
+      ...a, gedaechtnis, tag: 1.5, auftrag: id => id === rueckkehr ? 'erfuellt' : 'abgeholt',
+    }).lauf!.fassung.zeilen.map(z => z.sagt).join(' ');
+    assert.match(rueckblick(beende({ ...a, gedaechtnis: s.gedaechtnis }).gedaechtnis), erinnerung);
+    assert.doesNotMatch(rueckblick(NEUES_GEDAECHTNIS), erinnerung);
+  }
 });

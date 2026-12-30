@@ -63,13 +63,9 @@ def zu_mesh(o):
     return bpy.context.view_layer.objects.active
 
 def cycles_gpu():
-    try:
-        prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'METAL'; prefs.get_devices()
-        for d in prefs.devices: d.use = True
-        sc.cycles.device = 'GPU'
-    except Exception as e:
-        print('CPU:', e)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from geraetewahl import waehle_geraet
+    waehle_geraet(sc)
     sc.render.engine = 'CYCLES'; sc.cycles.samples = 16; sc.cycles.use_denoising = False
     # AO-Reichweite fuer den Bake: 0,35 m — **Mikroverdeckung**, nicht die grosse (D159).
     # Mit 8 m sah ein Stein in einer Mauer fast nur Mauer: ao ~ 0 ueber die ganze Flaeche, Faktor 0,35,

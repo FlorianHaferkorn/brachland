@@ -420,5 +420,35 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "nach-hasen-da": {"antworten": {"0": {"text": "„Also wieder neunzehn.“"}}},
+      "nach-heft-da": {"antworten": {"0": {"text": "„Datum und Zahl. Was gezählt wird, steht nicht dabei.“"}}},
+      "nach-heft-satz": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Sätze. Dann lesen Sie mir einen vor."}}}},
+        "antworten": {"0": {"text": "„Den Fuchs am Hang hab ich gestern noch mitgezählt. Heut ist er ausgeblieben.“"}}
+      },
+      "nach-heft-kleiner": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "1": {"sagt": "Dann zählt er noch. Da, das Quellwasser hat mir der Bursche gebracht. Den Zunder nehmen Sie auch mit."},
+              "0": {"sagt": "Dann zählt er noch."}
+            }
+          }
+        }
+      },
+      "wer": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Dem hab ich das Zählen gezeigt."},
+              "1": {"sagt": "Schauen Sie hinten ins Heft. Ich würd gern wissen, ob meine Zahlen noch drinstehen."}
+            }
+          }
+        }
+      }
+    }
   }
 }

@@ -18,11 +18,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { oeffne, verpacke } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND } from '../src/spiel/spielstand.js';
-import { HeftGespraeche } from '../src/ui/HeftGespraeche.js';
+import brutmutter from '../content/regenten/brutmutter.json';
+import { holeAb, lage, nimmAn } from '../src/spiel/auftraege.js';
+import { heile } from '../src/spiel/heilung.js';
+import { HeftGespraeche, OffenesHeft } from '../src/ui/HeftGespraeche.js';
 import { Heftbild } from '../src/ui/Heftbild.js';
 import heftnotizen from '../content/heftnotizen.json';
 import { menueeingabe, menueFokusindex } from '../src/ui/karte.js';
-import { Auftrag, Fragment, Heftnotizen, Ort, Wanderfigur, LOHNKATEGORIEN } from '../src/data/schema.js';
+import { Auftrag, Fragment, Heftnotizen, Ort, questfassung, Wanderfigur, LOHNKATEGORIEN } from '../src/data/schema.js';
 import { gehoerteStationen, heftAbsaetze, notizbuch, type Heftinhalt, type Heftstand } from '../src/spiel/notizbuch.js';
 
 let ok = 0, fehler = 0;
@@ -137,6 +140,34 @@ console.log('Gehörte Gespräche im Heft:');
     && menueeingabe('Enter', 'Enter', false, []) === 'bestaetigen'
     && menueeingabe('Pad:A', '', false, []) === 'bestaetigen'
     && menueeingabe('Pad:Runter', '', false, []) === 'runter');
+}
+
+// Die Stille kann den Auftrag auch erst nach der Heilung geben.
+for (const frueh of [true, false]) {
+  const weg = frueh ? 'Heilung vor Annahme' : 'Heilung nach Annahme';
+  const auftragsdaten = lade('content/auftraege', { parse: roh => Auftrag.parse(questfassung(roh, true)) });
+  const feder = auftragsdaten.find(a => a.id === 'wer-zurueckkommt')!;
+  const schalen = auftragsdaten.find(a => a.id === feder.vorher)!;
+  const start = { ...LEERER_STAND, region: feder.region, orte: [feder.geber], fragmente: ['leere-schalen'],
+    regenten: [brutmutter.id], beutel: Object.fromEntries(brutmutter.reinkulturen.filter(id => !(id in schalen.belohnung)).map(id => [id, 1])) };
+  const vorher = { ...start, ...holeAb(start, schalen)! };
+  const bereit = frueh ? { ...vorher, ...heile(brutmutter, vorher)! } : vorher;
+  const angenommen = { ...bereit, ...nimmAn(bereit, feder.id)! };
+  const erfuellt = frueh ? angenommen : { ...angenommen, ...heile(brutmutter, angenommen)! };
+  pruefe(weg + ': Zielstand bei Annahme und vor Abholung',
+    lage(feder, angenommen.auftraege, angenommen) === (frueh ? 'erfuellt' : 'angenommen') &&
+    lage(feder, erfuellt.auftraege, erfuellt) === 'erfuellt');
+  const abgeholt = { ...erfuellt, ...holeAb(erfuellt, feder)! };
+  for (const [stand, status] of [[angenommen, 'Offen'], [abgeholt, 'Abgeholt']] as const) {
+    const html = renderToStaticMarkup(createElement(OffenesHeft, {
+      orte: stand.orte, ortsdaten: inhalt.orte, figuren: inhalt.figuren, auftraege: stand.auftraege,
+      auftragsdaten, funde: [], anzahl: inhalt.fragmente.length, herkunft: null,
+    }));
+    const eintrag = html.split('<section>').find(s => s.includes('>' + feder.titel + '</h2>'))?.split('</section>')[0] ?? '';
+    pruefe(weg + ': Feder im Heft, ' + status, eintrag.includes(feder.text) && eintrag.includes('>' + status + '</p>') &&
+      eintrag.includes('Ohne die Brutwärme kommt vielleicht zurück, wem sie gehört.') &&
+      eintrag.includes('Das „vielleicht“ streicht sie durch. Dann überlegt sie und schreibt es noch einmal hin.'));
+  }
 }
 
 console.log('\nAufträge aus D392 (content/auftraege):');

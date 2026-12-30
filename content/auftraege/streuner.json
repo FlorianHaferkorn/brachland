@@ -5,5 +5,8 @@
   "titel": "Was am Zaun frisst",
   "text": "Drei Sporenhähne gehen mir jede Nacht an die Silage, und wo Luft hinkommt, kann ich alles auf den Mist fahren. Gestern war ich mit der Gabel draußen, da hat der eine kurz geschaut und weitergefressen. Erschlagen müssen Sie die nicht. Wenn die einmal richtig erschrecken, kommen sie nicht wieder.",
   "ziel": { "art": "besiege", "kreatur": "sporenhahn", "anzahl": 3 },
-  "belohnung": { "kraeutersud": 3, "koeder": 1 }
+  "belohnung": { "kraeutersud": 3, "koeder": 1 },
+  "questsprache": {
+    "text": "Drei Sporenhähne gehen mir jede Nacht an die Silage, und wo Luft hinkommt, kann ich alles auf den Mist fahren. Gestern war ich mit der Gabel draußen, da hat der eine kurz geschaut und weitergefressen. Erschlagen müssen Sie die nicht. Rennen Sie auf die drei los, dass sie ausreißen. Oder nehmen Sie ihnen den Befall ab."
+  }
 }

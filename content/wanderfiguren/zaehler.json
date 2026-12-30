@@ -42,5 +42,13 @@
       "blick": 160,
       "text": "Er sitzt auf der Kirchenstufe und hat das Heft zugeklappt. „Für Sie reichen die Schrauben nicht mehr“, sagt er. „Ich weiß schon, dass Sie es gut meinen. Aber ob Sie ein Vieh umbringen oder sauber machen, das ist dem Land gleich.“ Dann schaut er hinunter aufs Moos, bis Sie gehen."
     }
-  ]
+  ],
+  "questsprache": {
+    "stationen": {
+      "0": {
+        "danach": {"text": "Er sitzt über dem Stau und hat keinen Kiesel in der Hand. „Ein Reh war da und ist wieder umgekehrt“, sagt er."}
+      },
+      "3": {"nachTalwandel": true}
+    }
+  }
 }

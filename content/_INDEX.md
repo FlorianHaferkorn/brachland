@@ -14,6 +14,7 @@ owns: *.json
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| D1720 · Maße und Fassungen für das Blender-Musterhaus ändern | [Hausblätter](hausblaetter/_INDEX.md) |
 | Lage und Abmessungen der modellierten Biberklause bearbeiten | `biberklause.json` |
 | Den abgestorbenen Spürfuchs prüfen | `spuerfuchs-endzustand.json` bestimmt Vorkommen und Beobachtungstext. `spuerfuchs-bau06.json` enthält die Bodenbahn und Pfotenkontakte der Animationen. |
 | Eine Kreatur anlegen | `../docs/design/BRACHLAND_Roster_Kapitel1.md` → `creatures/grathorn.json` als Muster |

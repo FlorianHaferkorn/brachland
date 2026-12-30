@@ -5,8 +5,14 @@ import { test } from 'node:test';
 import { act, createElement, type ReactElement } from 'react';
 import { name, probe } from './standardpad.js';
 import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
-import { Auftrag, Ort } from '../src/data/schema.js';
-import { beiGeber } from '../src/spiel/auftraege.js';
+import { Auftrag, Ort, questfassung } from '../src/data/schema.js';
+import { beiGeber, holeAb, nimmAn, type Auftragsstand } from '../src/spiel/auftraege.js';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { OffenesHeft } from '../src/ui/HeftGespraeche.js';
+import estner from '../content/orte/kieswerk-kranfuehrerin.json';
+import kies from '../content/auftraege/kies-ohne-rechnung.json';
+import anbau from '../content/auftraege/der-baut-an.json';
+import zettel from '../content/fragmente/wiegezettel.json';
 import kerbe from '../content/auftraege/die-letzte-kerbe.json';
 import wirt from '../content/orte/dorf-wirt.json';
 import schmied from '../content/orte/dorf-schmied.json';
@@ -25,6 +31,64 @@ const ersatz = registerHooks({
 const { Ortsfenster } = await import('../src/ui/Ortsfenster.js').finally(() => ersatz.deregister());
 const { Gespraech } = await import('../src/ui/Gespraech.js');
 const { OrtsEingabe, ortsFokus } = await import('../src/ui/ortsEingabe.js');
+
+test('Kies ohne Rechnung: Vorfund erlaubt sofortiges Abschließen, das Heft wartet auf die Abholung', async t => {
+  // Das normale Ortsfenster lädt das Porträt per React.lazy. Wie in buehnenkamera.test.ts
+  // die echten Grafikmodule in Node fertig laden, bevor die Probe ihr kurzes DOM einsetzt.
+  await import('../src/ui/Figurenbilder.js');
+  const ui = await probe(t);
+  const ort = Ort.parse(questfassung(estner, true));
+  const auftrag = Auftrag.parse(questfassung(kies, true)), folge = Auftrag.parse(questfassung(anbau, true));
+  assert.match(auftrag.text, /Mich würd interessieren, wer da bestellt/);
+  const auftragsdaten = [auftrag, folge];
+  const taten = { besiegt: [], gefangen: [], gereinigt: [], fragmente: [zettel.id], regenten: [], geheilt: [] };
+  const auftraege: Record<string, Exclude<Auftragsstand, 'unbekannt'>> = {};
+  const buch = { auftraege, beutel: {} };
+  const heft = () => renderToStaticMarkup(createElement(OffenesHeft, {
+    orte: [ort.id], ortsdaten: [ort], figuren: [], auftragsdaten, auftraege: buch.auftraege,
+    funde: [zettel], anzahl: 1, herkunft: null,
+  }));
+  async function zeige() {
+    const auftraege = beiGeber(auftragsdaten, ort.id, buch.auftraege, taten);
+    await act(() => ui.root.render(createElement(Ortsfenster, {
+      ort, auftraege, onSchliessen: () => assert.fail(), onRasten: () => assert.fail(),
+      onAnnehmen: id => {
+        assert.equal(id, auftrag.id);
+        const neu = nimmAn(buch, id);
+        assert(neu);
+        Object.assign(buch, neu);
+      },
+      onAbholen: id => {
+        assert.equal(id, auftrag.id);
+        const neu = holeAb(buch, auftrag);
+        assert(neu);
+        Object.assign(buch, neu);
+      },
+    })));
+    return auftraege.map(a => [a.auftrag.id, a.lage]);
+  }
+  async function waehle(text: string) {
+    const knopf = ui.anker.querySelectorAll('button').find(k => name(k) === text);
+    assert(knopf && !knopf.disabled, text);
+    await act(() => knopf.click());
+  }
+
+  assert.deepEqual(await zeige(), [[auftrag.id, 'offen']]);
+  assert(ui.anker.textContent.includes(auftrag.text) && ui.anker.textContent.includes('Fundstück gelesen'));
+  assert(!heft().includes(auftrag.titel));
+  await waehle('Annehmen');
+  assert.equal(buch.auftraege[auftrag.id], 'angenommen');
+  assert.deepEqual(await zeige(), [[auftrag.id, 'erfuellt']]);
+  const abholbereit = heft();
+  assert(abholbereit.includes(auftrag.text) && abholbereit.includes('<p>Offen</p>'));
+  await waehle('Abschließen');
+  assert.deepEqual(await zeige(), [[folge.id, 'offen']]);
+  assert(!ui.anker.textContent.includes(auftrag.titel) && ui.anker.textContent.includes(folge.titel));
+  const abgeholt = heft();
+  assert(abgeholt.includes(auftrag.text) && abgeholt.includes('<p>Abgeholt</p>'));
+  assert.deepEqual(buch.beutel, auftrag.belohnung);
+  assert.equal(holeAb(buch, auftrag), null);
+});
 
 test('Wirt, Schmiedin, Rast und Gespräch behalten Texte, Fokus und Rückweg', async t => {
   const ui = await probe(t);

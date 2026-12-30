@@ -1,0 +1,74 @@
+{
+  "quelle": "D1720, Flo: Länge, Breite, Geschosse, Dachneigung, Überstand, Mauerstärke, Mindesttiefe, Kontaktgrenze, Bildformat und Budgets. Alle weiteren Maße und Kameras sind Setzungen nach den beiden Zielbildern. Längen in m, Winkel in Grad, Brennweite in mm.",
+  "spiel": {
+    "name": "foersterhaus", "region": "oental", "gebaeude": 1683, "ort": "dorf-foerster",
+    "fundamentM": 4, "auslaufM": 6, "stufenM": [15, 25, 100, 140],
+    "laubenholz": {"fugeM": 0.014, "stichM": 0.018, "fehlstellen": [2, 8, 12]},
+    "hang": {"gefaelle": 0.55, "wegGrenze": 0.45},
+    "umfeld": {"radiusM": 8, "pfadM": 1.05, "horste": 6000, "stauden": 96, "wein": [0.13, 0.53],
+      "wuchshoeheM": {"aussen": [0.18, 0.36], "sockel": [0.32, 0.56], "staude": [0.38, 0.68], "farn": [0.48, 0.60]}},
+    "saum": {"gras": 26, "farn": 6, "breiteM": 0.64, "abstandM": 0.16},
+    "quelle": "D1721, Flo, Zuordnung und Stufenzahl. Setzungen in m für Fundamentschürze, Böschung, Übergangsbänder ab Außenwand, fern ab Hausmitte und Pflanzsaum. Runde 4, 8 m um das Haus nach Flo. Pfadbreite und Wuchshöhen in m, Stückzahlen und Weinwurzeln in m ab der Ecke als Setzung nach Zielbild. Fuge und maximale Biegung in m, Felder mit je einer Lücke ab 0 als Setzungen. Vorderseite zum Ort."
+  },
+  "oberflaechen": {
+    "quelle": "D1720/D1721 Runde 6, Scanmaße nach Flo, Runde 7 mit 8 m Körnung und graugrünem Altanstrich. Setzungen nach Zielbild in m, lineare RGB-Faktoren und Sättigungsanteile. Achsen ab Südwestecke, lokale Nordseite hinten.",
+    "kalk": [1.92, 1.80, 1.56], "bruch": [1.32, 1.27, 1.13],
+    "grau": [2.28, 2.06, 1.88], "braun": [1.42, 1.39, 1.33], "gruen": [0.44, 0.53, 0.48],
+    "frisch": [2.7, 2.06, 1.45], "daube": [0.87, 1.56, 1.97],
+    "saettigung": {"bruch": 0.09, "braun": 0.32, "kalk": 0.23},
+    "verteilung": {"sockelM": 0.91, "eckeM": 0.72, "rohrM": 1.07, "bankM": 0.68,
+      "feldM": 3.2, "versatzM": [0.79, 1.17], "nord": 0.72, "grund": 0.09,
+      "hebung": 0.91, "uebergang": 0.034, "reliefM": 0.0024}
+  },
+  "saat": 1720,
+  "laenge": 16.8, "breite": 8.8, "geschosse": 2, "geschoss": 2.88, "traufe": 5.52,
+  "neigung": 22, "ueberstand": 1.2, "mauer": 0.45,
+  "putz": {"oberputz": 0.008, "unterputz": 0.018, "welle": 0.020, "raster": 0.32,
+    "quelle": "Runde 7, Schichtstärken, Bruchraster, Welle und Fugen nach Flo. Setzungen nach Zielbildern, Mitte und volle Ausdehnung in Wandmetern, Stärke relativ zum Höhenprofil.",
+    "bruchrasterM": 0.024, "fugeM": 0.020,
+    "schaeden": [
+      {"seite":"sued","ortM":[0.04,0.93],"massM":[0.62,0.68],"staerke":0.92,"ursache":"Rinne"},
+      {"seite":"sued","ortM":[1.52,0.43],"massM":[1.26,0.72],"staerke":0.99,"ursache":"Spritzwasser"},
+      {"seite":"sued","ortM":[2.62,0.93],"massM":[0.49,0.57],"staerke":0.81,"ursache":"Fensterbank"},
+      {"seite":"sued","ortM":[4.58,0.50],"massM":[0.48,0.63],"staerke":0.76,"ursache":"Fensterbank"},
+      {"seite":"sued","ortM":[5.82,0.64],"massM":[0.72,0.42],"staerke":0.90,"ursache":"Fensterbank"},
+      {"seite":"sued","ortM":[6.88,1.22],"massM":[0.94,1.16],"staerke":1.00,"ursache":"Spritzwasser am Hackstock"},
+      {"seite":"sued","ortM":[7.48,0.52],"massM":[0.68,0.64],"staerke":0.93,"ursache":"Spritzwasser"},
+      {"seite":"sued","ortM":[7.80,1.13],"massM":[0.35,0.53],"staerke":0.83,"ursache":"Stoß an der Türlaibung"},
+      {"seite":"sued","ortM":[11.30,0.48],"massM":[1.03,0.55],"staerke":0.84,"ursache":"Spritzwasser"},
+      {"seite":"sued","ortM":[16.76,1.51],"massM":[0.39,0.75],"staerke":0.89,"ursache":"Schlagregen"}
+    ]},
+  "raster": [2, 5.2, 8.4, 11.6, 14.8],
+  "vernagelt": [14.8],
+  "fenster": {"breite": 1.28, "hoehe": 1.32, "bruestung": 0.88, "oben": 1.1, "stock": 0.068, "tiefe": 0.09, "ruecksprung": 0.105, "glas": 0.004, "falztiefe": 0.012, "gardine": 0.19, "sprosse": 0.029, "bank": 0.05, "sturz": 0.1},
+  "laden": {"dicke": 0.036, "luft": 0.012, "achse": 0.081, "band": 0.066, "eisen": 0.009, "stift": 0.013, "bretter": 4, "laubenholz": {"fugeM": 0.014, "stichM": 0.018, "fehlstellen": [2, 8, 12]},
+    "hang": 6, "abstandLoseGrad": 6, "anker": 0.038},
+  "tuer": {"x": 8.4, "breite": 1.16, "hoehe": 2.32, "bohlen": 7, "schwelle": 0.16, "tritt": 0.52, "ring": 0.064, "vordach": 0.8, "geweih": 0.43},
+  "laube": {"zugang": [14.8, 4.4], "tiefe": 1.35, "feld": 1.68, "diele": 0.055, "brett": 0.18, "bruestung": 0.92, "holm": 0.085, "pfosten": 0.115, "balken": 0.23, "kopf": 0.13, "einband": 0.9},
+  "holz": {"lagen": 12, "block": 0.2, "vorkopf": 0.18, "giebelbrett": 0.24, "schalung": 0.036, "fase": 0.008, "fuge": 0.004},
+  "stein": {"breite": 0.42, "hoehe": 0.24, "tiefe": 0.08},
+  "dach": {"pfette": 0.24, "stuetzweite": 4.2, "abstand": 0.83, "sparren": 0.16, "schalung": 0.035, "ortgang": 0.046, "ziegel": [0.32, 0.4, 0.025], "falz": 0.018, "flicken": [0.64, 0.52, 7, 6], "welle": 0.105, "blech": 0.002, "first": 0.14, "kamin": [10.38, -1.5, 0.56, 1.18], "hut": 0.085},
+  "rinne": {"radius": 0.082, "rohr": 0.059, "wandabstand": 0.22, "gefaelle": 0.003, "abstand": 0.86, "schelle": 0.032, "x": -0.26, "knie": 0.46},
+  "vorplatz": {
+    "bankachse": 5.2, "bank": [2.05, 0.42, 0.48], "lehne": 0.83, "decke": 0.52, "wolle": 0.008, "fransen": 0.065, "klotz": [0.28, 0.72], "axt": [0.51, 0.16], "spalt": 0.20, "fassstand": 0.62, "scheit": [0.082, 0.44],
+    "stapelachse": 7.3, "stapel": [13, 11], "tuerstapel": [6, 12], "efeu": {"blatt": 0.07, "trieb": 0.017, "wurzeln": [0.35]}, "fass": [0.32, 0.92]},
+  "fassungen": {
+    "Fenster": ["heil","kaputt","heil","heil","geflickt"],
+    "Klappladen": ["heil","geflickt","heil","kaputt","heil","heil","heil","geflickt"],
+    "Haustuer": ["geflickt"], "Laubenfeld": ["heil","heil","heil","heil","heil","heil","geflickt","heil","kaputt","heil"],
+    "Balkenkopf": ["heil","kaputt","heil","geflickt"], "Pfette": ["heil","geflickt","heil"],
+    "Sparren": ["heil","heil","kaputt","heil","geflickt"], "Ortgang": ["heil","geflickt"],
+    "Falzziegel": ["heil","heil","heil","kaputt","heil","geflickt","heil","heil"],
+    "Wellblechflicken": ["geflickt"], "Rinne": ["geflickt","heil"], "Kamin": ["geflickt"],
+    "Blockbalken": ["heil","heil","geflickt","heil","kaputt"], "Giebelbrett": ["heil","heil","heil","heil","heil","kaputt","heil","heil","heil","geflickt","heil","heil","heil"],
+    "Sockelstein": ["heil","kaputt","geflickt"], "Hausecke": ["heil","geflickt","kaputt","heil"]
+  },
+  "kameras": {
+    "ganz": [[-7.7,-26,1.58],[7.35,-1.7,3.54],43],
+    "detail": [[6.37,-6.4,1.44],[6.36,-4.4,1.39],27],
+    "nah": [[5.96,-10.25,1.36],[6.49,-4.4,1.54],34],
+    "giebel": [[-16,-7,1.65],[0,0,3.52],36]
+  },
+  "licht": {"richtung": [0.69,-0.91,0.56], "sonne": 2.45, "winkel": 2.6, "himmel": 0.86},
+  "samples": 32
+}

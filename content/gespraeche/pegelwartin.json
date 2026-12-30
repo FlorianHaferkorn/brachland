@@ -1356,5 +1356,88 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "s1-leer": {
+        "fassungen": {
+          "0": {
+            "zeilen": {"1": {"sagt": "Die Latte hab ich schon zweimal abgelesen."}, "2": {"sagt": "Was schreib ich denn jetzt hin?"}}
+          }
+        },
+        "antworten": {"0": {"text": "„Der Flussvater ist tot. Das können Sie hinschreiben.“"}}
+      },
+      "s1-tot": {
+        "fassungen": {"0": {"zeilen": {"1": {"sagt": "Sobald der Weg frei ist, muss ich hinunter. Im alten Dorf ist noch was von mir."}}}}
+      },
+      "s4-klinge": {
+        "fassungen": [
+          {
+            "zeilen": [{"sagt": "Ja. Und jetzt lebt er noch. Wenn das wiederkommt wie bei unserem Kalb?"}],
+            "wenn": [{"art": "heile", "regent": "flussvater", "direkt": true}]
+          },
+          {
+            "zeilen": [{"sagt": "Haben Sie ja auch. Warum sind Sie nachher mit den Proben noch einmal hin?"}],
+            "wenn": [{"art": "nicht", "b": {"art": "heile", "regent": "flussvater", "direkt": true}}]
+          }
+        ],
+        "antworten": {"0": {"text": "„Ich wollte, dass das Wasser wieder sauber wird.“"}}
+      },
+      "s4-herbst": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Jetzt ist es sauber. Im Herbst schau ich noch mal nach."}}}}},
+      "s1-wieder": {
+        "antworten": [
+          {
+            "text": "„Er will’s den anderen sagen. Aber erst nach der Suppe.“",
+            "wenn": [
+              {"art": "merker", "merker": "wirt"},
+              {"art": "auftrag", "auftrag": "die-letzte-kerbe", "lage": "abgeholt"},
+              {"art": "merker", "bei": "dorf-wirt", "merker": "suppe"}
+            ],
+            "nach": "s1-gesagt"
+          },
+          {
+            "text": "„Er weiß jetzt, dass die Kerben gleich hoch sind.“",
+            "wenn": [
+              {"art": "merker", "merker": "wirt"},
+              {"art": "auftrag", "auftrag": "die-letzte-kerbe", "lage": "abgeholt"},
+              {"art": "nicht", "b": {"art": "merker", "bei": "dorf-wirt", "merker": "suppe"}}
+            ],
+            "nach": "s1-gesagt"
+          },
+          {
+            "text": "„Nur dem Wirt.“",
+            "wenn": [
+              {"art": "merker", "merker": "latte"},
+              {"art": "nicht", "b": {"art": "merker", "merker": "wirt"}},
+              {"art": "auftrag", "auftrag": "die-letzte-kerbe", "lage": "abgeholt"}
+            ],
+            "nach": "s1-dem-wirt"
+          },
+          {
+            "text": "„Nein.“",
+            "wenn": [
+              {"art": "merker", "merker": "latte"},
+              {"art": "nicht", "b": {"art": "auftrag", "auftrag": "die-letzte-kerbe", "lage": "abgeholt"}}
+            ],
+            "nach": "s1-nein"
+          }
+        ]
+      },
+      "s1-gesagt": {
+        "fassungen": [
+          {
+            "wenn": [{"art": "merker", "bei": "dorf-wirt", "merker": "suppe"}],
+            "zeilen": [{"sagt": "Die Suppe. Freilich. Erst sollen sie ihm noch die Schüsseln ausleeren."}]
+          },
+          {
+            "wenn": [{"art": "nicht", "b": {"art": "merker", "bei": "dorf-wirt", "merker": "suppe"}}],
+            "zeilen": [
+              {"tut": "Sie schaut hinauf zum Wirtshaus."},
+              {"sagt": "Und morgen steht er wieder am Fenster und schaut auf die Stufe."}
+            ]
+          }
+        ]
+      }
+    }
   }
 }

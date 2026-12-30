@@ -12,18 +12,20 @@ import flussvater from '../../content/regenten/flussvater.json';
 import saalRoh from '../../content/orte/terrasse-saal.json';
 import streckeRoh from '../../content/strecken/weg-nach-brannburg.json';
 import texte from '../../content/strecken/weg-nach-brannburg/heimkehr.json';
-import { Auftrag, Ort, Strecke } from '../data/schema.js';
+import { schalterAn } from './region.js';
+import { Auftrag, Ort, Strecke, questfassung } from '../data/schema.js';
 import { lage, type Auftragsstand, type Taten } from './auftraege.js';
 import { fehlende, regentAbgeschlossen } from './heilung.js';
 import { protokollAmRegenten } from './regentenprotokoll.js';
 
+const leseAuftrag = (roh: unknown) => Auftrag.parse(questfassung(roh, schalterAn('questsprache')));
 const STRECKE = Strecke.parse(streckeRoh);
 const SAAL = Ort.parse(saalRoh);
-const KERBE = Auftrag.parse(kerbeRoh);
-const NORDPROBE = Auftrag.parse(nordprobeRoh);
-const WEHR = Auftrag.parse(wehrRoh);
-const IM_STAU = Auftrag.parse(imStauRoh);
-const DANACH = Auftrag.parse(danachRoh);
+const KERBE = leseAuftrag(kerbeRoh);
+const NORDPROBE = leseAuftrag(nordprobeRoh);
+const WEHR = leseAuftrag(wehrRoh);
+const IM_STAU = leseAuftrag(imStauRoh);
+const DANACH = leseAuftrag(danachRoh);
 
 type Wegstand = Taten & {
   beutel: Readonly<Record<string, number>>;
@@ -36,8 +38,8 @@ interface Probenzeile { name: string; hinweis: string; vorhanden: boolean }
 export type Wegtext = { titel: string; text: string; proben?: Probenzeile[] };
 
 const QUELLEN = [
-  { stoff: saatgut, weg: texte.probenwege['saatgut-rein'], auftrag: Auftrag.parse(saatRoh) },
-  { stoff: katalysator, weg: texte.probenwege['katalysator-v3'], auftrag: Auftrag.parse(stollenRoh) },
+  { stoff: saatgut, weg: texte.probenwege['saatgut-rein'], auftrag: leseAuftrag(saatRoh) },
+  { stoff: katalysator, weg: texte.probenwege['katalysator-v3'], auftrag: leseAuftrag(stollenRoh) },
   { stoff: wasserprobe, weg: texte.probenwege['wasserprobe-quell'], auftrag: NORDPROBE },
 ];
 

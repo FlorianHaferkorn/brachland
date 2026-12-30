@@ -757,5 +757,48 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "anfang": {"antworten": {"1": {"nach": "rand"}}},
+      "helles": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Da trägt’s Sie nicht. Gehen Sie aufs Braune, wo kein Wasser steht. Beim Heidekraut kommen Sie auch durch."}
+            }
+          }
+        }
+      },
+      "nach-karte-da": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Und, was haben Sie da drinnen gesehen?"}}}},
+        "antworten": {"0": {"text": "„Auf der Karte steht: Temperatur halten, nicht öffnen.“"}}
+      },
+      "nach-karte-karte": {"antworten": {"0": {"text": "„Auf der Karte steht Brutanlage. Was haben die da ausgebrütet?“"}}},
+      "nach-karte-molche": {
+        "fassungen": {
+          "0": {
+            "zeilen": {"0": {"sagt": "Ja, das möchte ich jetzt auch wissen. Die Molche in den Gräben sind schon krank, wenn sie schlüpfen."}}
+          }
+        },
+        "antworten": {"1": {"text": "„Ich schau nach den Molchen.“"}}
+      },
+      "nach-molche-schon": {
+        "fassungen": {
+          "0": {
+            "zeilen": {"0": {"sagt": "Dann bleibt es vielleicht weg! So einen dunklen hab ich gesehen, wie sie früher alle waren."}}
+          }
+        }
+      },
+      "nach-kalt-da": {"antworten": {"1": {"nach": "nach-kalt-hand"}}},
+      "rand": {
+        "fassungen": [{"zeilen": [{"sagt": "Gut so. Jetzt einen Schritt zu mir, aufs Braune."}]}],
+        "antworten": [{"nach": "helles", "text": "„Was ist denn da Helles?“"}]
+      },
+      "nach-kalt-hand": {
+        "fassungen": [{"zeilen": [{"sagt": "Sie glauben mir’s ja doch erst, wenn Sie’s selber spüren. Da neben dem Gras."}]}],
+        "antworten": [{"nach": "nach-kalt-kalt", "text": "[Den Boden prüfen.]"}]
+      }
+    }
   }
 }

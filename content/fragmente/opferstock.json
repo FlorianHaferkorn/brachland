@@ -4,5 +4,8 @@
   "ort": [47.74906, 12.07765],
   "titel": "Das Heft im Opferstock",
   "text": "Unter den Schrauben liegt ein Heft, liniert. Datum, Zahl. Datum, Zahl. Kein Wort dazu, was gezählt wird. Die Zahlen werden kleiner, seit dem Frühjahr schneller. Auf der letzten Seite steht eine Zeile in derselben Schrift: Wer tötet, nimmt. Wer heilt, nimmt auch. Der Dritte geht vorbei.",
-  "fundstelle": "ruine"
+  "fundstelle": "ruine",
+  "questsprache": {
+    "text": "Unter den Schrauben liegt ein liniertes Heft. Links das Datum, rechts eine Zahl. Was gezählt wird, steht nirgends. Die Zahlen sinken, seit dem Frühjahr schneller. Auf der letzten Seite steht in derselben Schrift: Den Fuchs am Hang hab ich gestern noch mitgezählt. Heut ist er ausgeblieben."
+  }
 }

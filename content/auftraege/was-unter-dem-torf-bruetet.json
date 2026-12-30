@@ -6,5 +6,8 @@
   "text": "Mitten in den Filzen ist es warm, sogar im Winter. Da liegt die Brutmutter auf ihren Eiern, und das muss aufhören. Gehen Sie erst nach Westen um die tiefen Gräben herum und dann nach Süden ins Moor. Geradeaus stecken Sie gleich bis zum Bauch drin. Wenn Sie mit ihr fertig sind, kommen Sie wieder zu mir.",
   "ziel": { "art": "regent", "regent": "brutmutter" },
   "belohnung": { "torfkern": 1 },
-  "vorher": "ein-gelege-ohne-fahl"
+  "vorher": "ein-gelege-ohne-fahl",
+  "questsprache": {
+    "text": "Die Brutmutter hält ihre Eier auch im Winter warm. Das muss aufhören, sonst hilft das mit den Molchen nichts. Gehen Sie erst nach Westen um die tiefen Gräben herum und dann nach Süden ins Moor, geradeaus sinken Sie bis zum Bauch ein. Wenn Sie mit ihr fertig sind, kommen Sie wieder zu mir."
+  }
 }
