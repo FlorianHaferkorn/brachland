@@ -10,6 +10,7 @@ import { fahlmoosHeimwegVorOrt, fahlmoosNordhangweg } from './spiel/fahlmoos-weg
 import { fahlmoosAnkunftshinweis } from './spiel/fahlmoos-einstieg.js';
 import type { Hauspaket } from './scenes/Hausmodell.js';
 import { ORTSPARAMETER } from './spiel/zielort.js';
+import { leseGeraet, pixeldichteFuer } from './spiel/qualitaetsvorschlag.js';
 import { lazy, Suspense, StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
@@ -402,9 +403,10 @@ function App() {
   // `?weite=1|1.6|2` (D247): Sichtweite für den Vergleich am M1 vorwählen, ohne das Messmenü.
   const [qualitaet, setQualitaet] = useState<Qualitaet>(() => {
     const w = Number(new URLSearchParams(location.search).get('weite'));
-    // `?pixel=1.78`: Bildpunkte je Bildschirmpunkt, 1 bis 2 (D1364). Vorgabe bleibt 2.
+    // `?pixel=1.78`: Bildpunkte je Bildschirmpunkt, 1 bis 2 (D1364). Ohne Angabe 2, auf dem M1 1,5.
     const p = Number(new URLSearchParams(location.search).get('pixel'));
-    return { ...QUALITAET_STANDARD, ...(w > 0 && { weite: w }), ...(p >= 1 && p <= 2 && { dpr: p }) };
+    const vorgabe = { ...QUALITAET_STANDARD, dpr: pixeldichteFuer(leseGeraet(), QUALITAET_STANDARD.dpr) };
+    return { ...vorgabe, ...(w > 0 && { weite: w }), ...(p >= 1 && p <= 2 && { dpr: p }) };
   });
   const [schalterOffen, setSchalterOffen] = useState(false);
   // Läuft immer — auch im Kampf, wenn die Szene steht. Der Vergleich beider Zahlen

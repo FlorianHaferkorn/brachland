@@ -207,6 +207,9 @@
     }
   ],
   "automatik": {
+    "pixeldichte": [
+      { "muster": "apple m1(?! (pro|max|ultra))\\b", "hoechstens": 1.5, "warum": "M1 am 30.12.2026 in Retina gemessen: Försterhaus und Reihenhaus p95 34 → 18 ms, Schatten bringen nichts. Schnellere Rechner behalten 2" }
+    ],
     "regeln": [
       { "muster": "swiftshader|llvmpipe|softpipe|software|microsoft basic", "stufe": "niedrig", "warum": "Software-Rasterung ohne Grafikkarte" },
       { "muster": "intel.*(hd|uhd) graphics|mali|adreno [1-6]|powervr", "stufe": "niedrig", "warum": "ältere eingebaute oder Handy-Grafik" },
