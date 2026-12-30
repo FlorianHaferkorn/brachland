@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { AnimationMixer, Group, MeshStandardMaterial, Quaternion, Ray, ShaderLib, Vector3, type WebGLRenderer, type WebGLProgramParametersWithUniforms, type AnimationClip, type Object3D, type SkinnedMesh } from 'three';
 import { lade } from './tierlader.js';
-import { blickAuf } from '../src/kampf/echtzeit.js';
-import { baueRegentenkampf, regentenbild, simuliereRegent } from '../src/spiel/regentenkampf.js';
+import { blickAuf, SCHRITT } from '../src/kampf/echtzeit.js';
+import { baueRegentenkampf, grosseFassung, regentenbild, simuliereRegent } from '../src/spiel/regentenkampf.js';
 import { ladeRegent } from '../tools/regentsim.js';
 
 const { armzug, drehe, fallmass, kampfclip, kampfzusatz, mischerstand, WEHRCLIP, ZEITMASS, zielzug } = await import('../src/scenes/Flussvater.js'), { FELD, GISCHT, nasserGlanz, welswasser, WELLENFELD, WELSKUGEL } = await import('../src/world/welswasser.js');
@@ -86,6 +86,8 @@ test('D1021 Nasse Haut: Beide Zusätze greifen im Programm dieser three-Fassung'
   const m = nasserGlanz(new MeshStandardMaterial()), sh = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
   m.onBeforeCompile(sh, null as unknown as WebGLRenderer); assert(sh.fragmentShader.includes('radiance *= mix('), 'Spiegelung nicht verdeckt'); assert(sh.fragmentShader.includes('totalEmissiveRadiance += vColor.rgb'), 'Köpfe leuchten nicht');
   assert(sh.fragmentShader.indexOf('radiance *= mix(') < sh.fragmentShader.indexOf('#include <lights_fragment_end>'), 'Zusatz steht hinter der Beleuchtung'); assert.equal(nasserGlanz(m), m);
+  const w = nasserGlanz(new MeshStandardMaterial(), true), sw = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+  w.onBeforeCompile(sw, null as unknown as WebGLRenderer); assert(sw.fragmentShader.includes('material.specularColorBlended = vec3(.02)'), 'D1370: Wasserfilm fehlt'); assert(!sh.fragmentShader.includes('vec3(.02)'), 'Vorgabe verändert'); assert.notEqual(w.customProgramCacheKey(), m.customProgramCacheKey());
 });
 
 test('D1022 Arme und Kopf fahren aus der Ruhe an, schwingen nicht nach, die Anteile der Lagen bleiben zusammen 1', () => {
@@ -245,6 +247,41 @@ test('D1024 Kampf: Rechts und links schlägt der Arm, der dort liegt, nach hinte
   console.log(orte.join('\n')); assert.equal(daneben.length, 0, daneben.join('; '));
 });
 
+test('Regententakt: beim Nachdrehen über die Mitte bleibt der angekündigte Arm bis zur Erholung im selben Clip', () => {
+  const { regent, daten } = ladeRegent('flussvater'), gross = grosseFassung(daten);
+  for (const seite of [-1, 1]) {
+    const { welt, lauf } = baueRegentenkampf(gross, regent, { x: 0, z: 0, achse: 0 }, { x: seite * .005, z: -5.7, blick: 0 });
+    lauf.bildtakt = { schritte: 0 }; lauf.pause = 0;
+    const g = welt.gegner[0], bild = () => regentenbild(lauf, g);
+    simuliereRegent(welt, lauf, SCHRITT);
+    const name = seite < 0 ? 'Wehrschlag_L' : 'Wehrschlag_R';
+    assert.equal(kampfclip(bild(), zeiten)?.name, name);
+    welt.spielerin.x *= -1;
+    simuliereRegent(welt, lauf, SCHRITT);
+    const b = bild();
+    assert.equal(b.achse, 0);
+    assert(b.ansageziel! * b.ziel < 0);
+    assert.notEqual(kampfclip({ ...b, ansageziel: undefined }, zeiten, name)?.name, name);
+    const [vorlauf, aktiv, erholung] = zeiten[name];
+    let treffer = 0, ende = 0;
+    for (let i = 0; i < 5 / SCHRITT && g.phase !== 'bereit'; i++) {
+      const jetzt = bild(), clip = kampfclip(jetzt, zeiten, name)!;
+      assert.equal(clip.name, name);
+      const ab = jetzt.phase === 'vorlauf' ? 0 : jetzt.phase === 'aktiv' ? vorlauf : vorlauf + aktiv;
+      assert.equal(clip.t, ab + g.zeit / gross.takt!);
+      ende = clip.t;
+      if (simuliereRegent(welt, lauf, SCHRITT).treffer.length) {
+        treffer++;
+        const t = kampfclip(bild(), zeiten, name)!.t;
+        assert(t >= vorlauf && t < vorlauf + SCHRITT / gross.takt!);
+      }
+    }
+    assert.equal(treffer, 1);
+    assert(Math.abs(ende - vorlauf - aktiv - erholung) <= SCHRITT / gross.takt!);
+    assert.equal(kampfclip(bild(), zeiten, name), null);
+  }
+});
+
 test('D1311 Im laufenden Kampf: Jeder Schlag des Regenten bewegt ihn, und der Aufschlag fällt auf den ersten Augenblick, in dem er trifft', () => {
   trage(); const { regent, daten } = ladeRegent('flussvater'), gesehen = new Set<string>(), mist: string[] = [];
   for (const [saat, phase, x, z] of [[1, 0, 2.6, -2.5], [2, 1, -2.6, -2.5], [3, 2, 2.4, 3], [4, 2, 0, -6.5]] as const) {
@@ -264,4 +301,13 @@ test('D1311 Steht die Zeit, steht auch er: Nachgedrehte Gelenke bleiben in Pause
   trage(); const mixer = new AnimationMixer(scene), wehr = mixer.clipAction(animations.find(c => c.name === 'Wehrhaltung')!).play(), schlag = mixer.clipAction(kampfzusatz(animations, zeiten).get('Wehrschlag_R')!).play(); schlag.paused = true; schlag.time = .6;
   const g = ['Filterbogen_R', 'Kopf'].map(n => scene.getObjectByName(n)!), stand = mischerstand(g), dreh = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), .3), bild = (dt: number) => { stand.vor(); mixer.update(dt); stand.nach(); for (const o of g) o.quaternion.premultiply(dreh); return g.map(o => o.quaternion.clone()); };
   bild(.02); const vorher = bild(.02); for (let i = 0; i < 5; i++) bild(0).forEach((q, k) => assert(q.angleTo(vorher[k]) < 1e-6, `${g[k].name} springt um ${(q.angleTo(vorher[k]) * 57.3).toFixed(1)}°`)); wehr.stop(); mixer.stopAllAction();
+});
+
+test('D1370: Die zweite Hautkarte passt auf dasselbe Netz und ist ohne Schalter aus', async () => {
+  const { default: sharp } = await import('sharp'), { NodeIO } = await import('@gltf-transform/core'), { ALL_EXTENSIONS } = await import('@gltf-transform/extensions'), { MeshoptDecoder } = await import('meshoptimizer');
+  const { WELSHAUT } = await import('../src/scenes/Flussvater.js'); assert.equal(WELSHAUT, null);
+  const d = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read('public/creatures/flussvater-fein.glb');
+  const alt = d.getRoot().listNodes().find(n => n.getName() === 'Haut')!.getMesh()!.listPrimitives()[0].getMaterial()!.getBaseColorTexture()!.getImage()!;
+  const neu = readFileSync('public/creatures/flussvater-haut.webp'), a = await sharp(alt).metadata(), b = await sharp(neu).metadata();
+  assert.deepEqual([b.width, b.height], [a.width, a.height]); assert(neu.length < 200 * 1024, `${neu.length} Byte`);
 });

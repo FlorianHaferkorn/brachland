@@ -1,6 +1,22 @@
 {
   "stand": "D458, 23.11.2026 — Körpersprache der Tiere und Gegner über den Clips, nur Darstellung, kein Kampfwert. Arbeitswerte aus Rechnung und Formvergleich (SwiftShader); am M1 in Bewegung noch nicht gesehen (ADR-0005).",
   "lies": "Gelesen von src/figur/gegnerwerte.ts; Formeln in src/figur/vierbeiner.ts und src/figur/ansage.ts, geprüft von tests/gegnerbewegung.test.ts. Längen in m, Winkel in Grad, Zeiten in s. Achsen: vorn −Z, rechts +X; Rumpf-Nicken positiv = vorn hoch, Kopf-Nicken positiv = Kopf senkt sich, Rollen positiv = nach links. Die Ansage liest Phase und Zeit der Regel (src/kampf/echtzeit.ts) und ändert keinen Zeitpunkt.",
+  "klingenprobe": {
+    "quelle": "CMU 02_08, 120 Hz, nullbasiert 228..528 in Zehnerschritten, fünf Bilder gemittelt (±2), Beinlänge m-bauer.glb 0,887589 m. Quer = −Hips.Z, Hub rechts = RightFoot.Y bis 378. Jeweils die Gerade zwischen den Endwerten abgezogen. Meter. Siehe assets/HERKUNFT.md.",
+    "quer": [0, -0.0191, -0.0392, -0.0596, -0.0786, -0.0921, -0.099, -0.0977, -0.0909, -0.0779, -0.0619, -0.0442, -0.0267, -0.0075, 0.0136, 0.0387, 0.0683, 0.0992, 0.126, 0.1474, 0.1613, 0.1677, 0.1663, 0.1574, 0.1429, 0.1229, 0.098, 0.0706, 0.0429, 0.0197, 0],
+    "kontakt": 15, "durchzug": 21,
+    "warum": "Stand und Kettenpose aus Gegner_Hieb_B, Knöchel x/z in m bei 0 und 12/24 s. Weganteile aus dem z-Verlauf rechts Bilder 1–4 und links 4–8, Hub links aus der tieferen Sohlenkante über der Endpunktgeraden, je 96 Hz. Der Spielschritt verlangt den rechten Aufsatz schon zur Mitte des Vorlaufs und den linken zum Treffer.",
+    "rechts": {
+      "start": [0.17126, 0.16357], "ende": [0.28895, 0.43462],
+      "weg": [0, 0.157, 0.308, 0.452, 0.587, 0.670, 0.752, 0.835, 0.919, 0.939, 0.959, 0.980, 1],
+      "hub": [0, 0.0174, 0.0337, 0.0513, 0.0662, 0.0776, 0.0846, 0.0868, 0.0862, 0.0796, 0.0688, 0.0558, 0.0413, 0.0269, 0.0101, 0]
+    },
+    "links": {
+      "start": [-0.18803, -0.11811], "ende": [-0.22761, -0.56215],
+      "weg": [0, 0.031, 0.060, 0.089, 0.118, 0.263, 0.407, 0.551, 0.694, 0.761, 0.829, 0.895, 0.962, 0.973, 0.984, 0.993, 1],
+      "hub": [0, 0.009, 0.018, 0.027, 0.036, 0.039, 0.043, 0.049, 0.056, 0.047, 0.037, 0.029, 0.020, 0.014, 0.009, 0.004, 0]
+    }
+  },
   "vierbeiner": {
     "drehen": { "kopf": 0.05, "schulter": 0.12, "huefte": 0.2, "maxGrad": 40 },
     "nickMaxGrad": 28,

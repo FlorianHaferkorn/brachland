@@ -56,7 +56,11 @@ export function wasserstand(szene: Object3D, traeger: Object3D): number[] | null
 const VERDECKT = .8, LEUCHTEN = .30, FILMUHR = { value: 0 };
 /** Höhe des Wasserfilms gegenüber der Rechnung in Metern: 1 = 7 mm in den Lachen. */
 const FILMTIEFE = 1;
-export function nasserGlanz(m: MeshStandardMaterial): MeshStandardMaterial {
+/**
+ * D1370: `wasserfilm` rechnet die nasse Haut nach Wasser: Brechzahl 1,33 gibt senkrecht 2 % Spiegelung statt 4 %, und unter rund 25° steht am Wehr Wald und Hang,
+ * kein Himmel. Vorher war der Himmel im Film bis 2,9-fach verstärkt, der Kopf glänzte im Regen wie Blech.
+ */
+export function nasserGlanz(m: MeshStandardMaterial, wasserfilm = false): MeshStandardMaterial {
   if (m.userData.nass) return m; m.userData.nass = true; const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => { vorher.call(m, sh, r); sh.uniforms.filmuhr = FILMUHR;
     sh.vertexShader = 'varying vec3 vFilm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFilm = position;');
@@ -69,7 +73,7 @@ export function nasserGlanz(m: MeshStandardMaterial): MeshStandardMaterial {
 `).replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     iblIrradiance = vec3(0.); vec3 spiegelung = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
-    radiance *= mix(.10, ${VERDECKT.toFixed(2)} * (1. + 2.6 * film), smoothstep(-.12, .40, spiegelung.y))
+    radiance *= mix(${wasserfilm ? '.05' : '.10'}, ${VERDECKT.toFixed(2)} * (1. + ${wasserfilm ? '.25' : '2.6'} * film), smoothstep(${wasserfilm ? '.10, .62' : '-.12, .40'}, spiegelung.y))
     #ifdef USE_COLOR
       * smoothstep(.25, .85, vColor.r)
     #endif
@@ -79,7 +83,8 @@ export function nasserGlanz(m: MeshStandardMaterial): MeshStandardMaterial {
     // Köpfe der Fruchtkörper: Nur sie tragen eine bläuliche Eckenfarbe (Signalfarbe), sie leuchten matt aus sich.
     totalEmissiveRadiance += vColor.rgb * smoothstep(.12, .22, vColor.b - vColor.r) * ${LEUCHTEN.toFixed(2)};
   #endif`); };
-  m.customProgramCacheKey = () => schluessel + 'nass'; m.needsUpdate = true; return m;
+  if (wasserfilm) { const ohne = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { ohne.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = vec3(.02); material.specularColorBlended = vec3(.02);'); }; }
+  m.customProgramCacheKey = () => schluessel + (wasserfilm ? 'wasserfilm' : 'nass'); m.needsUpdate = true; return m;
 }
 
 /**

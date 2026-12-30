@@ -52,16 +52,17 @@ import { WACHCLIP, fuehreSatz, IM_FELL, neuerSatz, wachBild, zuckStaerke, ZUCKEN
 import { useMarionette } from '../scenes/Marionette.js';
 import { useGelenktier } from '../scenes/Gelenktier.js';
 import { MOLCH, molchTat } from '../world/molch-bewegung.js';
-import { baueStufen, teileSkelett, TIERFEIN } from '../world/gelenktier.js';
+import { baueStufen, teileSkelett, TIERFEIN, type Gelenkart } from '../world/gelenktier.js';
 import { ziehHaare, ziehHaareSanft } from '../world/haarzug.js';
 import { WOLF_IM_SPIEL, WOLFWILD } from '../world/wolf-bewegung.js';
+import { KEILER_FEIN } from '../world/keiler-bewegung.js';
 import { MARIONETTE } from '../spiel/befall.js';
 import type { Regent, Regentenkampf, Verhaerteter } from '../data/schema.js';
 import { REGENT_WASSER, amKoerper, baueRegentenkampf, regentenbild, simuliereRegent, type Regentenbild, type Regentenlauf } from '../spiel/regentenkampf.js';
 import { legeAn, neuerGurt, waehleGeraet, wirfKoeder, type Gurt } from './geraeteeinsatz.js';
 import { Geraetebild } from './Geraetebild.js';
 import { kameraVersperrt } from './sichtlinie.js';
-import { GERAETEPROBE, AUSRUESTUNG_AN, WAFFENBAU_AN, GEGNERSINN, KAMPFPROBE, KAMPFFLUSS } from '../spiel/region.js';
+import { schalterAn, GERAETEPROBE, AUSRUESTUNG_AN, WAFFENBAU_AN, GEGNERSINN, KAMPFPROBE, KAMPFFLUSS } from '../spiel/region.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
@@ -104,6 +105,8 @@ import type { Rollenzustand } from './rollenvorrang.js';
 import { padAchsen, verwerfePadTipp } from '../spieler/gamepad.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { Koerperfein, PosenTraegheit, elternkarte, fussKnoten, messeGang, sammleKnochen, teileClip, type FeinEingabe } from '../figur/laufzeit.js';
+import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
+import { baueKlingenprobe } from '../figur/klingenprobe.js';
 import { figurfeinAn } from '../figur/schalter.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { hangLage, RIG_VIERBEINER, tierGang } from '../figur/vierbeiner.js';
@@ -123,7 +126,7 @@ import CLIPMARKEN_ROH from '../../content/clipmarken.json';
  */
 const LINIEN_TASTEN = () => new Set(['linie_oben', 'linie_unten', 'linie_links', 'linie_rechts'].flatMap(tastenVon));
 /** Aussehen des Wegelagerers (D175). */
-const WEGELAGERER_WAHL: HeldWahl = {
+export const WEGELAGERER_WAHL: HeldWahl = {
   name: 'Wegelagerer', geschlecht: 'm', koerper: 'm', kleid: 'bauer', haar: 'Buzzed', bart: true,
   haut: 0.55, haarfarbe: '#2a1d15',
   // D187: Bauernkleidung, rostrot getönt — als Waldläufer trug er dasselbe wie die Spielerin und war im
@@ -131,11 +134,11 @@ const WEGELAGERER_WAHL: HeldWahl = {
   kleidfarbe: '#a8452a',
 };
 /** D184: Speerfrau und Axtmann — andere Gestalt, damit die Waffe schon von Weitem zu lesen ist. */
-const SPEERMANN_WAHL: HeldWahl = {
+export const SPEERMANN_WAHL: HeldWahl = {
   name: 'Speerfrau', geschlecht: 'w', koerper: 'w', kleid: 'bauer', haar: 'Buns', bart: false,
   haut: 0.3, haarfarbe: '#6b4a2a', kleidfarbe: '#4a6a8f',
 };
-const AXTMANN_WAHL: HeldWahl = {
+export const AXTMANN_WAHL: HeldWahl = {
   name: 'Axtmann', geschlecht: 'm', koerper: 'm', kleid: 'bauer', haar: 'Kahl', bart: true,
   haut: 0.7, haarfarbe: '#1a1410',
 };
@@ -177,6 +180,7 @@ const hiebAus = (clip: string, scheitel: number, durchzug: number) => {
 };
 /** D957: Waffenfamilie eines Gegners für den Ton. */
 const GEGNERWAFFE: Partial<Record<GegnerArt, WaffenArt>> = { wegelagerer: 'klinge', speermann: 'speer', axtmann: 'axt' };
+const KLINGENPROBE = schalterAn('klingenprobe');
 /** D458: Kettenmarken (Einstieg, Kettenpose) wie bei der Spielfigur (`figur/kette.ts`). */
 const KETTENMARKEN = leseClipmarken(CLIPMARKEN_ROH);
 const RIG: Partial<Record<GegnerArt, RigCfg>> = {
@@ -204,11 +208,15 @@ const RIG: Partial<Record<GegnerArt, RigCfg>> = {
     unten: { clip: 'Axt_Lauf', scheitel: 7 / 24, durchzug: 11 / 24 },
   } },
   wolf: { datei: 'k7-wolf', angriff: 'Attack', scheitel: 6 / 24, durchzug: 10 / 24 },
+  // D1369: Skelett nur mit `?tierfein=1`. Für den Hauerstoss fehlt eine Aufnahme: Er steht im Clip still, Ansage und Stoss bleiben die von D169/D458.
+  keiler: { datei: 'wurzelkeiler', angriff: 'Idle', scheitel: 0, durchzug: 0 },
   grathorn: { datei: 'grathorn', angriff: 'Attack_Headbutt', scheitel: 2 / 24, durchzug: 6 / 24 },
   // D173: Fuchs zieht den Kopf bis Bild 4 zurück und ist bei 8 vorn; das Reh stösst von 1 bis 4.
   fuchs: { datei: 'spuerfuchs', angriff: 'Attack', scheitel: 4 / 24, durchzug: 8 / 24 },
   gams: { datei: 'nebelgams', angriff: 'Attack_Headbutt', scheitel: 1 / 24, durchzug: 4 / 24 },
 };
+/** Feine Tiere mit Nah- und Fernstufe (`?tierfein=1`), nach dem Namen ihrer Kreatur. */
+const STUFENTIERE: Readonly<Record<string, Gelenkart>> = { 'k7-wolf': WOLF_IM_SPIEL, wurzelkeiler: KEILER_FEIN };
 interface RigVorlage {
   scene: THREE.Object3D; clips: THREE.AnimationClip[];
   /** Mensch (D174): eigenes Material behalten, diese Waffe an die Hand. */
@@ -246,6 +254,8 @@ interface Rig {
  * Rumpflage je Beinpaar), Gang nach dem **gemessenen** Tempo der Clips. Beim Bau angelegt, im Bild ohne neue Objekte.
  */
 interface PuppeFein {
+  sohle?: ReturnType<typeof baueSohlenkontakt>;
+  klingenprobe?: ReturnType<typeof baueKlingenprobe>;
   koerper: Koerperfein; traegheit: PosenTraegheit; eingabe: FeinEingabe;
   /** Schritt und Galopp (Mensch: Gehen und Laufen): Tempo am Clip gemessen, Dauer des Zyklus. */
   schritt: Gang; galopp: Gang | null; imGalopp: boolean; gleiten: number;
@@ -552,7 +562,7 @@ function KampfplatzMitMolch(props: PlatzProps & { aufstellung: readonly GegnerAr
 /** D1324: Jeder trägt sein eigenes Stück (`mensch.waffe` in `content/gegner/`); mit `?waffenfein=0` die gemeinsame Datei, die ohnehin geladen ist. */
 /** Knoten der Gegnerwaffe → Griff in `griffe.json`. */
 const GEGNERGRIFF: Record<string, string> = { Klinge: 'gatterblatt', Axt: 'einsatzaxt', Speer: 'jagdspiess' };
-const GEGNERWAFFEN = WAFFENFEIN ? ([[WEGELAGERER, 'klinge'], [AXTMANN, 'axt'], [SPEERMANN, 'speer']] as const).map(([g, sonst]) => feinePfad(g.mensch?.waffe?.modell ?? sonst, 0)) : ['/figuren/kampf/waffen.glb'];
+export const GEGNERWAFFEN = WAFFENFEIN ? ([[WEGELAGERER, 'klinge'], [AXTMANN, 'axt'], [SPEERMANN, 'speer']] as const).map(([g, sonst]) => feinePfad(g.mensch?.waffe?.modell ?? sonst, 0)) : ['/figuren/kampf/waffen.glb'];
 
 /** Die vorhandenen Rig-Modelle und ihre Rückfälle laden gemeinsam. */
 function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib | null }) {
@@ -563,6 +573,8 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   const wolfRig = useGLTF(WOLF_IM_SPIEL.datei), haare = ziehHaareSanft(wolfRig.scene);
   if (haare) throw haare; // D859: wie beim Laden warten (Suspense), bis die Haarkarten stehen
   const grathornRig = useGLTF('/creatures/kampf/grathorn.glb');
+  const keilerRig = TIERFEIN ? useGLTF(KEILER_FEIN.datei) : null;   // Der Schalter steht beim Laden fest, die Reihenfolge der Hooks bleibt gleich.
+  const borsten = keilerRig && ziehHaareSanft(keilerRig.scene); if (borsten) throw borsten;
   const fuchs = useGLTF('/creatures/spuerfuchs.glb').scene, gams = useGLTF('/creatures/nebelgams.glb').scene;
   const fuchsRig = useGLTF('/creatures/kampf/spuerfuchs.glb'), gamsRig = useGLTF('/creatures/kampf/nebelgams.glb');
   // D174: der Wegelagerer; seit D175 eine Gestalt aus `heldbau.py` (Waldläufer, Bart) mit den
@@ -582,6 +594,7 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
   }), [keiler, grathorn, wolf, fuchs, gams, molch]);
   const rigs = useMemo<Partial<Record<GegnerArt, RigVorlage>>>(() => (RIG_AUS ? {} : {
     wolf: { scene: wolfRig.scene, clips: TIERFEIN ? wolfClips : wolfRig.animations },
+    ...(keilerRig && { keiler: { scene: keilerRig.scene, clips: keilerRig.animations } }),
     grathorn: { scene: grathornRig.scene, clips: grathornRig.animations },
     fuchs: { scene: fuchsRig.scene, clips: fuchsRig.animations },
     gams: { scene: gamsRig.scene, clips: gamsRig.animations },
@@ -591,7 +604,7 @@ function KampfplatzMitModellen({ molch, ...props }: PlatzProps & { molch?: Leib 
     speermann: { scene: bauerW.scene, clips: waffenClips, waffe: spiess ?? speer, wahl: SPEERMANN_WAHL },
     axtmann: { scene: bauerM.scene, clips: waffenClips,
                waffe: axt ?? undefined, wahl: AXTMANN_WAHL },
-  }), [wolfRig, wolfClips, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, klinge, axt, spiess]);
+  }), [wolfRig, wolfClips, keilerRig, grathornRig, fuchsRig, gamsRig, wanderer, bauerW, bauerM, speer, waffenClips, klinge, axt, spiess]);
   return <KampfplatzKern {...props} leiber={leiber} rigs={rigs} />;
 }
 
@@ -666,13 +679,36 @@ function rigFuer(obj: THREE.Object3D, clips: readonly THREE.AnimationClip[]): Ri
   };
 }
 
+/** D1241 · Meshopt steckt die Entquantisierung jedes Netzes in die inversen
+ * Bindematrizen. Vor menschlicheMasse gehört sie in die Netzbindung. So liest
+ * der Umbau die echten Gelenke des noch unbespielten Klons in Metern.
+ * Die Geometrieänderungen (Maße, Unterarm) bleiben im Cache der Probe. */
+const gegnerNetze = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function bindeGegnermass(obj: THREE.Object3D): void {
+  obj.updateMatrixWorld(true);
+  let gemeinsam: THREE.Skeleton | undefined;
+  obj.traverse(m => {
+    if (!(m instanceof THREE.SkinnedMesh)) return;
+    const { bones, boneInverses } = m.skeleton;
+    gemeinsam ??= new THREE.Skeleton(bones);
+    // Gleiche Knochenreihenfolge in allen Netzen von m-bauer und w-bauer.
+    // Inverse neu × (Knochenwelt × Inverse alt) × Bindung = Inverse alt × Bindung.
+    const bindung = bones[0].matrixWorld.clone().multiply(boneInverses[0]).multiply(m.bindMatrix);
+    m.bind(gemeinsam, bindung);
+    let netz = gegnerNetze.get(m.geometry);
+    if (!netz) gegnerNetze.set(m.geometry, netz = m.geometry.clone());
+    m.geometry = netz;
+  });
+}
+
 /** Ein Tier mit Rig bauen: Skelett geklont, Material je Tier, Anbau am nächsten Knochen. */
-function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeometry | undefined) {
+function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeometry | undefined, mitMass: boolean) {
   const obj = klonSkelett(v.scene);
   if (v.waffe) {
     // Mensch (D174): Farben der Figur (Vertexfarben) behalten — ein Material je Puppe fürs Aufblitzen.
     // D175: Texturierte Gestalt — jedes Netz behält sein Material (`legeGestaltAn` klont sie); fürs
     // Aufblitzen nimmt die Puppe das Material des grössten Netzes (Kleidung).
+    if (mitMass && v.wahl) bindeGegnermass(obj);
     if (v.wahl) legeGestaltAn(obj, v.wahl);
     let material: THREE.MeshStandardMaterial | null = null, koerper: THREE.SkinnedMesh | null = null, groesse = 0;
     obj.traverse(o => {
@@ -734,8 +770,8 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
     }
     const rig = rigFuer(obj, v.clips);
     rig.befall = obj.getObjectByName('Befall');
-    if (TIERFEIN && kreatur === 'k7-wolf') {
-      rig.stufe = baueStufen(WOLF_IM_SPIEL, obj);
+    if (TIERFEIN && STUFENTIERE[kreatur]) {
+      rig.stufe = baueStufen(STUFENTIERE[kreatur], obj);
       // D940: Das Leuchten folgt der Fellzeichnung statt als glatte Fläche darüberzuliegen.
       for (const n of ['Fell', 'Haare', 'Fell_fern']) {
         const f = (obj.getObjectByName(n) as THREE.SkinnedMesh | undefined)?.material as THREE.MeshStandardMaterial | undefined;
@@ -780,6 +816,8 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
 }
 
+const REGENTENTAKT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('regententakt') === '1';
+
 /** D905. `phase` (1, 2) beginnt kurz vor dieser Schwelle, zum Ansehen. */
 export interface Regentengegner { daten: Regent; kampf: Regentenkampf; ort: { x: number; z: number; achse: number }; phase?: number; /** D1313: Tiefgang des Modells im Wasser, sonst der des kleinen. */ tiefgang?: Tiefgang; name: (move: string) => string; bild: React.RefObject<Regentenbild | null> }
 /** So weit (m, über `wach` hinaus) und so lange (s) entfernt gilt der Kampf als verlassen. */
@@ -787,6 +825,101 @@ const REGENT_RUECKZUG = { weit: 8, dauer: 1.5 };
 
 const fuelle = (f: { schlucke: number; staerke: number; nachheilung?: { anteil: number; dauerS: number; schlucke: number } }) =>
   ({ ...neueFlasche(f.schlucke, f.staerke), ...(f.nachheilung ? { nachheilung: { ...f.nachheilung, offen: 0 } } : {}) });
+
+/** Aufbau für Spiel und Skelettprüfung, vor dem ersten Bild. */
+export function baueKampfzeichnung(aufstellung: readonly GegnerArt[], leiber: Partial<Record<GegnerArt, Leib | null>>,
+  rigs: Partial<Record<GegnerArt, RigVorlage>>, istRegent: boolean) {
+  const mitMass = !istRegent && schalterAn('gegnermass');
+  const wurzel = new THREE.Group();
+  wurzel.name = 'kampfplatz';
+  const puppen: Puppe[] = [];
+  const koerperGeo = new THREE.CapsuleGeometry(UEBUNGSGEGNER.radius, UEBUNGSGEGNER.hoehe - 2 * UEBUNGSGEGNER.radius, 4, 12);
+  koerperGeo.translate(0, UEBUNGSGEGNER.hoehe / 2, 0);
+  const naseGeo = new THREE.BoxGeometry(0.22, 0.12, 0.3);
+  naseGeo.translate(0, UEBUNGSGEGNER.hoehe * 0.8, -UEBUNGSGEGNER.radius - 0.08);
+  // 0,1 m: kleiner gingen sie neben der Zielmarke unter (im Bild geprüft, D169).
+  const rauteGeo = new THREE.OctahedronGeometry(0.1, 0);
+  for (let i = 0; i < Math.min(3, aufstellung.length); i++) {
+    // D791: Die Wachlinie hat eigene Regeln, aber denselben Leib wie der Wolf.
+    const gewaehlt = aufstellung[i] ?? 'kapsel', art: GegnerArt = gewaehlt === 'wachwolf' ? 'wolf' : gewaehlt;
+    const werte = GEGNER_WERTE[gewaehlt];
+    const leib = leiber[art] ?? null;
+    const vorlage = rigs[art];
+    const gruppe = new THREE.Group();
+    const leibGruppe = new THREE.Group();
+    let koerper: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    let gang: ((g: number) => void) | undefined, zeit: ((t: number) => void) | undefined;
+    let rig: Rig | undefined, fein: PuppeFein | undefined;
+    const mass = mitMass && KOERPER_AN && !!GEGNERWAFFE[art];
+    const rl = vorlage && RIG[art] ? baueRigLeib(vorlage, RIG[art]!.datei, leib?.geometrie, mass) : null;
+    if (rl && rl.koerper) {
+      koerper = rl.koerper as unknown as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      leibGruppe.add(rl.obj);
+      rig = rl.rig; zeit = rl.setzeZeit;
+      fein = baueFein(rl.obj, rl.rig, vorlage!.clips, !!RIG[art]!.linien);
+      if (mass && fein) fein.sohle = baueSohlenkontakt(leibGruppe);
+      // Nur Platz eins. Ein zweiter Wegelagerer daneben bleibt beim Original.
+      if (KLINGENPROBE && i === 0 && art === 'wegelagerer' && fein) fein.klingenprobe = baueKlingenprobe(rl.obj);
+    } else if (leib) {
+      const m = leib.baue();
+      koerper = new THREE.Mesh(leib.geometrie, m.material);
+      gang = m.setzeGang; zeit = m.setzeZeit;
+    } else {
+      koerper = new THREE.Mesh(koerperGeo, new THREE.MeshStandardMaterial({
+        color: FARBE.koerper, roughness: 0.85, emissive: new THREE.Color(0, 0, 0),
+      }));
+      const nase = new THREE.Mesh(naseGeo, koerper.material);
+      nase.castShadow = true;
+      leibGruppe.add(nase);
+    }
+    koerper.castShadow = true; koerper.receiveShadow = true;
+    if (!rig) leibGruppe.add(koerper);
+    const bogen = new THREE.Mesh(faecherNetz(), new THREE.MeshBasicMaterial({
+      color: FARBE.telegraf, transparent: true, opacity: 0, depthWrite: false,
+    }));
+    bogen.renderOrder = 2; bogen.frustumCulled = false;
+    const kranz = new THREE.Group();
+    const rauteMat = new THREE.MeshBasicMaterial({ color: '#f3f0e6' });
+    for (let k = 0; k < 3; k++) {
+      const r = new THREE.Mesh(rauteGeo, rauteMat);
+      const a = (k / 3) * Math.PI * 2;
+      r.position.set(Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38);
+      kranz.add(r);
+    }
+    kranz.position.y = werte.hoehe + 0.3;
+    kranz.visible = false;
+    gruppe.add(leibGruppe, bogen, kranz);
+    wurzel.add(gruppe);
+    puppen.push({ gruppe, leib: leibGruppe, koerper, bogen, kranz, blitz: -1, seite: 'Right', art, satz: neuerSatz(), rig, gang, zeit, vorher: { x: NaN, z: NaN }, abgang: 0,
+      fein, zusatz: neuerZusatz(), ansage: { ...neuerZusatz(), spannung: 0 }, hang: { nick: 0, roll: 0, hub: 0 }, wende: null, weg: { x: 0, z: 0, v: 0 },
+      gedeckt: -1e9, stossSeit: -1, fokus: { x: 0, y: 0, z: 0 } });
+  }
+  // Der Fächer der Spielerin: sichtbar im Vorlauf blass, im Aktiven hell.
+  const schwung = new THREE.Mesh(
+    faecherNetz(),
+    new THREE.MeshBasicMaterial({ color: FARBE.faecher, transparent: true, opacity: 0, depthWrite: false }),
+  );
+  schwung.renderOrder = 2; schwung.frustumCulled = false;
+  wurzel.add(schwung);
+  // Die Zielmarke über dem aufgeschalteten Gegner.
+  const marke = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0),
+    new THREE.MeshBasicMaterial({ color: '#cfe9f2' }));
+  marke.visible = false;
+  wurzel.add(marke);
+  // D417: Das Zeichen der Marke am Boden um das greifbare Tier — ein dünner Ring in der einen
+  // Signalfarbe (`PALETTE.befall.signal`, dieselbe wie die Zielmarke), nicht am Tier selbst. Darin ein
+  // Bogen für den Fortschritt der Reinigung (je 1/48 einmal gebaut, nicht je Bild).
+  const signal = PALETTE.befall.signal;
+  const ring = new THREE.Mesh(bodenzeichenNetz(1, 56), new THREE.MeshBasicMaterial({ color: signal, transparent: true, opacity: 0, depthWrite: false }));
+  ring.renderOrder = 2; ring.visible = false; ring.frustumCulled = false;
+  const bogen = new THREE.Mesh(bodenzeichenNetz(1, 48), new THREE.MeshBasicMaterial({ color: signal, transparent: true, opacity: 0.7, depthWrite: false }));
+  bogen.renderOrder = 3; bogen.visible = false; bogen.frustumCulled = false;
+  wurzel.add(ring, bogen);
+  // D190: Elementwirkung sichtbar (Tropfen / Staub, Ring am Boden).
+  const spritzer = baueSpritzer();
+  wurzel.add(spritzer.gruppe);
+  return { wurzel, puppen, schwung, marke, spritzer, ring, bogen };
+}
 
 function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, wildplaetze, lernbogen, marionette, verhaertet, regent, kleidung, leiber, rigs, onEnde, abschluss,
   rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, flasche, gurt, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
@@ -840,6 +973,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (r.phase) k.welt.gegner[0].leben = r.daten.phasen[r.phase].abKpAnteil * r.kampf.leben + 1;
     if (r.phase === 2) { k.lauf.phase = 1; k.welt.gegner[0].werte = { ...k.welt.gegner[0].werte, elemente: k.lauf.elemente[1] }; }
     if (flasche) k.welt.flasche = fuelle(flasche);
+    if (REGENTENTAKT) k.lauf.bildtakt = { schritte: 0 };
     regentenlauf.current = k.lauf;
     return k.welt;
   };
@@ -982,95 +1116,10 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     };
   }, [freiInWelt, rollenzustand]);
 
-  const zeichnung = useMemo(() => {
-    if (freiInWelt) return null;
-    const wurzel = new THREE.Group();
-    wurzel.name = 'kampfplatz';
-    const puppen: Puppe[] = [];
-    const koerperGeo = new THREE.CapsuleGeometry(UEBUNGSGEGNER.radius, UEBUNGSGEGNER.hoehe - 2 * UEBUNGSGEGNER.radius, 4, 12);
-    koerperGeo.translate(0, UEBUNGSGEGNER.hoehe / 2, 0);
-    const naseGeo = new THREE.BoxGeometry(0.22, 0.12, 0.3);
-    naseGeo.translate(0, UEBUNGSGEGNER.hoehe * 0.8, -UEBUNGSGEGNER.radius - 0.08);
-    // 0,1 m: kleiner gingen sie neben der Zielmarke unter (im Bild geprüft, D169).
-    const rauteGeo = new THREE.OctahedronGeometry(0.1, 0);
-    for (let i = 0; i < Math.min(3, aufstellung.length); i++) {
-      // D791: Die Wachlinie hat eigene Regeln, aber denselben Leib wie der Wolf.
-      const gewaehlt = aufstellung[i] ?? 'kapsel', art: GegnerArt = gewaehlt === 'wachwolf' ? 'wolf' : gewaehlt;
-      const werte = GEGNER_WERTE[gewaehlt];
-      const leib = leiber[art] ?? null;
-      const vorlage = rigs[art];
-      const gruppe = new THREE.Group();
-      const leibGruppe = new THREE.Group();
-      let koerper: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-      let gang: ((g: number) => void) | undefined, zeit: ((t: number) => void) | undefined;
-      let rig: Rig | undefined, fein: PuppeFein | undefined;
-      const rl = vorlage && RIG[art] ? baueRigLeib(vorlage, RIG[art]!.datei, leib?.geometrie) : null;
-      if (rl && rl.koerper) {
-        koerper = rl.koerper as unknown as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-        leibGruppe.add(rl.obj);
-        rig = rl.rig; zeit = rl.setzeZeit;
-        fein = baueFein(rl.obj, rl.rig, vorlage!.clips, !!RIG[art]!.linien);
-      } else if (leib) {
-        const m = leib.baue();
-        koerper = new THREE.Mesh(leib.geometrie, m.material);
-        gang = m.setzeGang; zeit = m.setzeZeit;
-      } else {
-        koerper = new THREE.Mesh(koerperGeo, new THREE.MeshStandardMaterial({
-          color: FARBE.koerper, roughness: 0.85, emissive: new THREE.Color(0, 0, 0),
-        }));
-        const nase = new THREE.Mesh(naseGeo, koerper.material);
-        nase.castShadow = true;
-        leibGruppe.add(nase);
-      }
-      koerper.castShadow = true; koerper.receiveShadow = true;
-      if (!rig) leibGruppe.add(koerper);
-      const bogen = new THREE.Mesh(faecherNetz(), new THREE.MeshBasicMaterial({
-        color: FARBE.telegraf, transparent: true, opacity: 0, depthWrite: false,
-      }));
-      bogen.renderOrder = 2; bogen.frustumCulled = false;
-      const kranz = new THREE.Group();
-      const rauteMat = new THREE.MeshBasicMaterial({ color: '#f3f0e6' });
-      for (let k = 0; k < 3; k++) {
-        const r = new THREE.Mesh(rauteGeo, rauteMat);
-        const a = (k / 3) * Math.PI * 2;
-        r.position.set(Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38);
-        kranz.add(r);
-      }
-      kranz.position.y = werte.hoehe + 0.3;
-      kranz.visible = false;
-      gruppe.add(leibGruppe, bogen, kranz);
-      wurzel.add(gruppe);
-      puppen.push({ gruppe, leib: leibGruppe, koerper, bogen, kranz, blitz: -1, seite: 'Right', art, satz: neuerSatz(), rig, gang, zeit, vorher: { x: NaN, z: NaN }, abgang: 0,
-        fein, zusatz: neuerZusatz(), ansage: { ...neuerZusatz(), spannung: 0 }, hang: { nick: 0, roll: 0, hub: 0 }, wende: null, weg: { x: 0, z: 0, v: 0 },
-        gedeckt: -1e9, stossSeit: -1, fokus: { x: 0, y: 0, z: 0 } });
-    }
-    // Der Fächer der Spielerin: sichtbar im Vorlauf blass, im Aktiven hell.
-    const schwung = new THREE.Mesh(
-      faecherNetz(),
-      new THREE.MeshBasicMaterial({ color: FARBE.faecher, transparent: true, opacity: 0, depthWrite: false }),
-    );
-    schwung.renderOrder = 2; schwung.frustumCulled = false;
-    wurzel.add(schwung);
-    // Die Zielmarke über dem aufgeschalteten Gegner.
-    const marke = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0),
-      new THREE.MeshBasicMaterial({ color: '#cfe9f2' }));
-    marke.visible = false;
-    wurzel.add(marke);
-    // D417: Das Zeichen der Marke am Boden um das greifbare Tier — ein dünner Ring in der einen
-    // Signalfarbe (`PALETTE.befall.signal`, dieselbe wie die Zielmarke), nicht am Tier selbst. Darin ein
-    // Bogen für den Fortschritt der Reinigung (je 1/48 einmal gebaut, nicht je Bild).
-    const signal = PALETTE.befall.signal;
-    const ring = new THREE.Mesh(bodenzeichenNetz(1, 56), new THREE.MeshBasicMaterial({ color: signal, transparent: true, opacity: 0, depthWrite: false }));
-    ring.renderOrder = 2; ring.visible = false; ring.frustumCulled = false;
-    const bogen = new THREE.Mesh(bodenzeichenNetz(1, 48), new THREE.MeshBasicMaterial({ color: signal, transparent: true, opacity: 0.7, depthWrite: false }));
-    bogen.renderOrder = 3; bogen.visible = false; bogen.frustumCulled = false;
-    wurzel.add(ring, bogen);
-    // D190: Elementwirkung sichtbar (Tropfen / Staub, Ring am Boden).
-    const spritzer = baueSpritzer();
-    wurzel.add(spritzer.gruppe);
-    return { wurzel, puppen, schwung, marke, spritzer, ring, bogen };
-    // `aufKey` statt `aufstellung`: Ein neues Feld mit demselben Inhalt soll den Platz nicht neu bauen.
-  }, [leiber, rigs, aufKey, freiInWelt]);
+  // `aufKey` statt `aufstellung`: Ein neues Feld mit demselben Inhalt soll den Platz nicht neu bauen.
+  const istRegent = !!regent;
+  const zeichnung = useMemo(() => freiInWelt ? null : baueKampfzeichnung(aufstellung, leiber, rigs, istRegent),
+    [leiber, rigs, aufKey, freiInWelt, istRegent]);
 
   useEffect(() => () => {
     // Die Geometrie des Keilers gehört dem Modell-Cache (useGLTF), nicht dem Platz.
@@ -1560,7 +1609,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         zeichnung.puppen[i].leib.visible = false;
         g.blick = achse;
         // D1244: Mit dem Zeichen geht ein Ruck durch den Leib, bei jedem Schlag gleich lange vor dem Treffer.
-        regent.bild.current = regentenbild(rl, g, g.phase === 'vorlauf' ? REGENTENZEICHEN ? zeichenSpannung(g.zeit, g.schlag.vorlauf, GEGNERBILD.zeichen) : Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0);
+        regent.bild.current = regentenbild(rl, g, REGENTENZEICHEN && g.phase === 'vorlauf'
+          ? zeichenSpannung(g.zeit, g.schlag.vorlauf, GEGNERBILD.zeichen) : undefined);
       });
       if (wirt && w.gegner[0]?.zustand === 'wirtTot') {
         const g = w.gegner[0], pu = zeichnung.puppen[0], l = lauf.current;
@@ -1700,7 +1750,8 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         } : null,
       };
     }
-  });
+  // Nach der Spielfigur (−1), vor Regentenort und Flussvater (0), auch bei späterem Kampfbeginn.
+  }, regent && REGENTENTAKT ? -0.05 : 0);
 
   if (!zeichnung && !gurt) return null;
   return <>
@@ -1766,7 +1817,7 @@ function zeigeReflex(pu: Puppe, g: Kaempfer, s: Schlag): void {
   for (const m of stahl) m.emissive.copy(FARBE.treffer).multiplyScalar(w.reflex * k);
 }
 
-function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: number, z: number) => number, jetzt: number, dt: number, sp: Kaempfer, kamera: THREE.Vector3): void {
+export function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: number, z: number) => number, jetzt: number, dt: number, sp: Kaempfer, kamera: THREE.Vector3): void {
   g.y = trittflaeche(feld).hoehe(g.x, g.z);
   pu.gruppe.position.set(g.x, g.y, g.z);
   pu.gruppe.rotation.y = g.blick;
@@ -1977,7 +2028,8 @@ function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: (x: num
     // der starre Leib (Keiler, Kapsel) kippt beschleunigt statt gleichmässig und federt einmal nach (`sturzVerlauf`).
     // D951: Der Mensch kippt nicht mehr mit — sein `Death` legt ihn schon waagerecht, das Kippen obendrauf steckte ihn
     // kopfüber in die Erde. Ihn legt unten `legeAufBoden` auf das Gelände.
-    if (!vierRig && !pu.rig?.liegende) {
+    // D1369: Ohne eigenen `Death` (Wurzelkeiler) kippt der Leib auch mit Skelett wie bisher.
+    if (!(vierRig && pu.rig?.aktion('Death')) && !pu.rig?.liegende) {
       const st = GEGNERBILD.sturz;
       const t = fein ? sturzVerlauf(g.zeit, st.dauer, st.prall, st.nach) : Math.min(1, g.zeit / 0.6);
       if (tier) {
@@ -2239,7 +2291,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
       unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); oben = haendeHoch(F); schluessel = 'aufgabe'; dauer = ub.aufgabe;
     } else { unten = schleife(r.aktion('Idle')); schluessel = 'ruhe'; dauer = ub.abgang; steht = true; }
   } else if (g.phase === 'gefallen') {
-    unten = einmal(r.aktion('Death') ?? r.aktion('Kampf_Taumeln')); schluessel = 'tod'; dauer = ub.tod;
+    unten = einmal(r.aktion('Death') ?? r.aktion('Kampf_Taumeln') ?? r.aktion('Idle')); schluessel = 'tod'; dauer = ub.tod;
     fuesse = false; halten = false; straff = 1; blick = false;
   } else if (rueckzug) {
     // Nach einem Fehlbiss oder einer Wunde treten die Tiere schon in der Erholung zurück.
@@ -2271,7 +2323,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
     // Im Vorlauf dreht die Regel noch nach (`nachdrehen`) — der Körper folgt halb straff; im Schlag zeigt er genau hin.
     straff = g.phase === 'vorlauf' ? 0.5 : 1; halten = g.phase === 'vorlauf';
   } else if (g.phase === 'betaeubt') {
-    unten = schleife(r.aktion(`Idle_HitReact_${pu.seite}`) ?? r.aktion('Kampf_Taumeln')); rate = 0.55;
+    unten = schleife(r.aktion(`Idle_HitReact_${pu.seite}`) ?? r.aktion('Kampf_Taumeln') ?? r.aktion('Idle')); rate = 0.55;
     schluessel = 'taumel'; dauer = ub.treffer; halten = false; blick = false;
   } else if (aufgegeben) {
     // D426: Er weicht zurück, die Spielerin im Blick (Regel) — Hände oben; steht er, geht er aufs Knie.
@@ -2281,7 +2333,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
     else { unten = einmal(r.aktion('Koerper_Aufgabe')) ?? r.aktion('Idle'); oben = haendeHoch(F); schluessel = 'aufgabe'; steht = true; }
     dauer = ub.aufgabe;
   } else if (jetzt - pu.blitz < 450) {
-    unten = einmal(r.aktion(`Idle_HitReact_${pu.seite}`) ?? r.aktion('HitRecieve') ?? r.aktion('Kampf_Rueckstoss'), false);
+    unten = einmal(r.aktion(`Idle_HitReact_${pu.seite}`) ?? r.aktion('HitRecieve') ?? r.aktion('Kampf_Rueckstoss') ?? r.aktion('Idle'), false);
     schluessel = 'treffer'; dauer = ub.treffer; halten = false;
     if (pu.blitz !== r.treffer) { r.treffer = pu.blitz; neu = true; }
   } else if (mensch && cfg.deckung && jetzt - pu.gedeckt < 380 && r.aktion(cfg.deckung)) {
@@ -2320,6 +2372,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
   r.loese?.();
   r.mixer.update(dtK);
   F.traegheit.nachMixer(dtK);
+  if (F.sohle && schluessel === 'stand') F.sohle.liesSchritt();
 
   // ---- Körper über den Clips
   const e = F.eingabe;
@@ -2347,6 +2400,14 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
   l.rotation.y = lage.huefte - pu.gruppe.rotation.y;
   l.rotation.x += lage.nicken; l.rotation.z += lage.rollen;
   F.koerper.knochen(dtK, e);
+  F.klingenprobe?.(g, unten.getClip().name, hoeheAn);
+  // In der Hut tragen beide Stiefel. Beim Hieb nur den Leib am Standbein
+  // ausrichten, damit der Hub des freien Fußes erhalten bleibt. Die Leibgruppe
+  // beginnt in zeichnePuppe jedes Bild wieder bei null.
+  if (F.sohle) {
+    if (schluessel === 'stand') F.sohle.setze(hoeheAn);
+    else if (schluessel.startsWith('hieb:')) l.position.y -= F.sohle.bodenabstand(hoeheAn);
+  }
   F.traegheit.ende();
   if (!r.waffe?.liegt) r.gleite?.();
 }

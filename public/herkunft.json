@@ -161,6 +161,13 @@
   "quelle": "docs/design/BRACHLAND_Waffenbewegungen_v1.md §11"
  },
  {
+  "datei": "../content/figurgegner.json → klingenprobe (D1241, aus)",
+  "rolle": "Wegelagerer, Querverlagerung und rechter Knöchelhub über Gegner_Hieb_B. 31 und 16 abgeleitete Werte in Metern, keine BVH, keine Finger oder Waffendaten.",
+  "autor": "Carnegie Mellon University Graphics Lab, BVH von Bruce Hahne (cgspeed)",
+  "lizenz": "CMU-Nutzungsbedingungen laut lokalem Quellenblatt, Spielnutzung auch kommerziell erlaubt, kein Weiterverkauf der Daten auch in umgerechneter Form. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "quelle": "[CMU](https://mocap.cs.cmu.edu/), [02_08](https://github.com/una-dinosauria/cmu-mocap/blob/master/data/002/02_08.bvh), SHA-256 6b0e2dfc0d3f5085851952673c295057e3586961ec91a78f8ea52ec7b2ba85da. Lokale Freigabe und Quellen in .cache/belege/cmu-klinge-alltag/QUELLEN.md, pruefung.json und .cache/belege/UEBERGABE.md vom 29.12.2026. Bilder 228–528 ab null bei 120 Hz, alle zehn Bilder Mittel über ±2, linkes Bein auf 0,887589 m von m-bauer.glb normiert, linearen Versatz der Endpunkte abgezogen. −Hips.Z bei 288/378/438 ergibt −0,0990/+0,0387/+0,1677 m zusätzlich quer. Die Vorstreckung bei 378 ist die Zuordnung zum Spieltreffer, kein gemessener Klingenkontakt. RightFoot.Y aus 228–378 als Hub der rechten Sohle auf die ersten 0,25 s verkürzt, danach linker Schritt bis 0,50 s. Schrittwege, linker Hub und Kettenanschluss aus dem gepackten Spielclip, 0,30 m Vorschritt für die bestehende Reichweite. Becken und Standbein zeigen die Verlagerung, Bodenkräfte wurden nicht gemessen."
+ },
+ {
   "datei": "held/held-clips-aufnahmen.glb (D1331, Vorgabe, ?aufnahmen=0 schaltet ab)",
   "rolle": "Stand, Gang und Lauf der Spielfigur nach echten Aufnahmen, auf dem Skelett von held-clips.glb",
   "autor": "100STYLE: Ian Mason, Sebastian Starke, Taku Komura (Stand, Gang); Carnegie Mellon University Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, BVH-Fassung von Bruce Hahne (Lauf)",
