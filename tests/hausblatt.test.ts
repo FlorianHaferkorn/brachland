@@ -1089,7 +1089,16 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
     const uebrig=bau.pflanzen(bau.haeuser,vorn,bau.feld).filter(p=>vorn.includes(p));
     assert.deepEqual(uebrig.map(p=>p.art),['busch','busch']);
     assert(haus.modell.teile.some(t=>t.art==='Tuerblatt'));
-    assert(haus.modell.stufen[0].stoffe.some(m=>m instanceof THREE.MeshPhysicalMaterial && m.transmission>0));
+    // D1752: `transmission` zeichnet die ganze Szene ein zweites Mal. Die Scheiben mischen den Raum dahinter ein.
+    const scheiben=haus.modell.stufen[0].stoffe.filter(m=>m.name.endsWith('_Glas'));
+    assert.equal(scheiben.length,6);
+    for(const m of scheiben) {
+      assert(m instanceof THREE.MeshPhysicalMaterial && m.transmission===0 && m.transparent && !m.depthWrite && m.side===THREE.FrontSide);
+      const sh={uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader};
+      m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms,undefined as unknown as THREE.WebGLRenderer);
+      const durch=sh.fragmentShader.indexOf('float durchGlas'), deckung=sh.fragmentShader.indexOf('diffuseColor.a = 1.-(1.-2.*fScheibe');
+      assert(durch>0 && deckung>durch && deckung<sh.fragmentShader.indexOf('#include <opaque_fragment>'));
+    }
     const {dach,tritt}=hausauflage(haus);
     assert(dach.attributes.position.count>0 && tritt.attributes.position.count>0);
     dach.dispose();

@@ -130,3 +130,34 @@ export function mitHausglas(sh: THREE.WebGLProgramParametersWithUniforms,
     .replace('#include <lights_fragment_maps>', '')
     .replace('#include <opaque_fragment>', SPIEGEL+'\n#include <opaque_fragment>');
 }
+
+/** D1752: Scheibe aus der Blender-Vorlage als einfache Überblendung.
+ * `transmission` lässt three.js die ganze Szene ein zweites Mal zeichnen, im Zielbild
+ * rund 20 ms auf dem M1. Hier bleibt der gerechnete Glanz des Werkstoffs, der Raum dahinter
+ * scheint mit (1-R)*T durch. T ist die Helligkeit der gebackenen Farbkarte samt Schmutz.
+ * Abweichungen: Der Farbton des Schmutzes tönt den Durchblick nicht, raue Stellen
+ * verwischen ihn nicht. Die 4 mm Scheibe versetzt den Strahl ohnehin nicht sichtbar. */
+export function alsScheibe(m: THREE.MeshPhysicalMaterial) {
+  m.transmission = 0;
+  m.userData.scheibe = true;
+  m.transparent = true;
+  m.depthWrite = false;
+  // Vorder- und Rückseite der Scheibe liegen 4 mm auseinander. Je Blick zählt nur die zugewandte.
+  m.side = THREE.FrontSide;
+  const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => schluessel + '-scheibe';
+  m.onBeforeCompile = (sh, gl) => {
+    vorher.call(m, sh, gl);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float durchGlas = clamp(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)),0.,1.);
+        diffuseColor.rgb = vec3(0.);`)
+      .replace('#include <opaque_fragment>', `
+        // Beide Grenzflächen wie oben: R = 2F/(1+F). Das Alphamischen multipliziert die Ausgabe mit der Deckung.
+        float streifScheibe = 1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.);
+        float fScheibe = mix(${GLAS_F0.toFixed(9)},1.,pow4(streifScheibe)*streifScheibe);
+        diffuseColor.a = 1.-(1.-2.*fScheibe/(1.+fScheibe))*durchGlas;
+        outgoingLight *= 2./((1.+fScheibe)*diffuseColor.a);
+        #include <opaque_fragment>`);
+  };
+}
