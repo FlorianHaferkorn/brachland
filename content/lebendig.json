@@ -3,7 +3,8 @@
   "licht": {
     "fensterCd": 62,
     "halbwinkelRad": 0.62,
-    "rueckwurf": 0.35
+    "rueckwurf": 0.35,
+    "wandfarbe": "#e9dfcf"
   },
   "platzradius": 0.35,
   "schrittMin": 0.9,

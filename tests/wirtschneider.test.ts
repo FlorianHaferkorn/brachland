@@ -54,6 +54,13 @@ test('Kragen liegt auf der Weste, Ausschnitt und Spitzen nach der Vorlage', asyn
     return !!baum.raycastFirst(new T.Ray(ort[i], n), T.DoubleSide, .0005, .05);
   });
   assert(unter.length / blatt.length < .04, `${unter.length} von ${blatt.length} Ecken des Kragens unter der Weste`);
+  // D1737: schmaler, höher stehend. Maße aus g150-wirt-ganz-01, seitlich ab der Halsmitte: Spitze 131, über der Schulter 101 mm (vorher 116).
+  const quer = (q: T.Vector3) => Math.abs(q.x + .0145), kragen = blatt.map(i => ort[i]);
+  const breit = Math.max(...kragen.map(quer)), umbruch = Math.max(...kragen.map(q => q.y));
+  const schulter = Math.max(...kragen.filter(q => q.y > 1.53).map(quer));
+  assert(Math.abs(breit - .131) < .012, `Kragenspitze ${breit.toFixed(3)} statt 0,131 m neben der Mitte`);
+  assert(schulter < .105, `Kragen über der Schulter ${schulter.toFixed(3)} m breit`);
+  assert(umbruch > 1.558, `Umbruch nur ${umbruch.toFixed(3)} m hoch`);
   for (const s of ['m', 'p']) {
     const vorn = ids('weste-vorderteil-' + s).map(i => ort[i]);
     const kante = (y: number) => Math.min(...vorn.filter(q => Math.abs(q.y - y) < .015).map(q => Math.abs(q.x)));

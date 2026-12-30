@@ -20,37 +20,61 @@ const marken = [
   [57, 78], [60, 72], [63, 55], [66, 47], [68, 45], [70, 41], [72, 42],
 ];
 
-// D1735 · Kragen, der auf der Weste liegt (g150-wirt-ganz-01). Das Blatt fällt je Marke so steil wie möglich, ohne
-// die Kleidung darunter zu berühren. Vorn weisen die Spitzen zur Seite statt nach vorn, Spitzen dort 80 mm.
-const LAENGE = .080, ABSTAND = .0045;
-const vorderanteil = k => 1 - stufe(3, 17, Math.min(k, 72 - k));
-function blattrichtung(p, k, winkel) {
-  const seite = v().set(k < 36 ? -1 : 1, 0, -.45).normalize();
-  const flach = radial(p).lerp(seite, .88 * vorderanteil(k)).normalize(), a = T.MathUtils.degToRad(winkel);
-  return flach.multiplyScalar(Math.sin(a)).setY(-Math.cos(a)).normalize();
-}
-function liegewinkel(P, bahnen, reihen) {
+// D1737 · Kragen, der auf der Weste liegt. Abgelesen an g150-wirt-ganz-01 (1,70 mm je Bildpunkt): Umbruch seitlich 77 mm
+// neben der Mitte, Außenkante auf der Schulter 109 mm, Spitzen 131 mm und 76 mm unter dem Kinn. Das Blatt beginnt erst
+// 70 mm neben der Mitte, davor steht der Steg allein. Saumpunkte je Marke, seitlich in m: vorn mit der Höhe des Bildes,
+// ab der Schulterwölbung mit der Tiefe, weil unsere Schultern 25 bis 30 mm tiefer sitzen als im Bild (Höhe folgt dem Stoff).
+const MITTE = -.0145, ABSTAND = .0045, STEG_FREI = 6, SCHULTER = 21;
+const saumbild = [[6, .131, 1.473], [9, .127, , -.020], [12, .122, , -.001], [15, .117, , .016], [18, .111, , .032], [21, .103, , .047], [24, .092, , .061]];
+const vornan = k => Math.min(k, 72 - k);
+function blatt(P, bahnen, reihen) {
   const I = Object.entries(bahnen).filter(([n]) => /^weste-/.test(n) || /^hemd-(vorderteil|ruecken|passe)/.test(n)).flatMap(([, i]) => i);
-  const baum = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(I)), strahl = new T.Ray();
-  const frei = reihen.map(({ ab, k }) => {
-    for (let w = 14; w < 100; w += 1.5) {
-      strahl.set(ab, blattrichtung(ab, k, w));
-      if (baum.raycastFirst(strahl, T.DoubleSide, 0, LAENGE + .01)) continue;
-      const nah = [.25, .5, .75, 1].every(f => baum.closestPointToPoint(strahl.at(f * LAENGE, v())).distance > ABSTAND * (1 + 1.4 * vorderanteil(k)));
-      if (nah) return w;
+  const baum = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(I)), dreieck = new T.Triangle();
+  // Außenseite des Stoffs unabhängig vom Umlaufsinn: weg von der Körperachse oder nach oben.
+  function heraus(p, luft) {
+    for (let n = 0; n < 4; n++) {
+      const c = baum.closestPointToPoint(p), f = baum.geometry.index.array;
+      dreieck.setFromPointsAndIndices(P, f[3 * c.faceIndex], f[3 * c.faceIndex + 1], f[3 * c.faceIndex + 2]);
+      const normal = dreieck.getNormal(v());
+      if (normal.dot(radial(c.point).multiplyScalar(.7).add(v().set(0, .6, 0))) < 0) normal.negate();
+      const d = p.clone().sub(c.point).dot(normal);
+      if (d >= luft || c.distance > .03 && d > 0) break;
+      p.addScaledVector(normal, luft - d);
     }
-    return 95;
+    return p;
+  }
+  const saum = reihen.map(({ ab, k }) => {
+    const n = vornan(k), seite = k < 36 ? Math.sign(ab.x - MITTE) || -1 : Math.sign(ab.x - MITTE) || 1;
+    if (n < STEG_FREI) return null;
+    const hier = saumbild.find(([m]) => m === n);
+    if (hier) {
+      const [, a, y, z] = hier, x = MITTE + seite * a;
+      const t = baum.raycastFirst(y ? new T.Ray(v().set(x, y, -1), v().set(0, 0, 1)) : new T.Ray(v().set(x, 2, z), v().set(0, -1, 0)), T.DoubleSide);
+      if (t) return heraus(t.point.clone(), ABSTAND);
+    }
+    // Schulter und Nacken: das Blatt fällt so steil, wie es der Stoff darunter zulässt.
+    const lang = .052 + .014 * stufe(SCHULTER, 33, n), p = ab.clone(), aus = radial(ab);
+    for (let j = 0; j < 8; j++) heraus(p.addScaledVector(aus, .10 * lang / 8).add(v().set(0, -lang / 8, 0)), ABSTAND);
+    return p.sub(ab).setLength(lang).add(ab);
   });
-  // Erst der Höchstwert der Nachbarn, dann glätten: Der Stoff überbrückt, er knickt nicht an jeder Marke.
-  const hoch = frei.map((_, i) => Math.max(...frei.slice(Math.max(0, i - 1), i + 2)));
-  return hoch.map((_, i) => { const f = hoch.slice(Math.max(0, i - 1), i + 2); return f.reduce((a, b) => a + b) / f.length; });
+  // Der Saum ist eine Kante aus einem Stück, einzelne Marken dürfen nicht ausscheren. Die Spitzen bleiben stehen.
+  for (let lauf = 0; lauf < 3; lauf++) {
+    const alt = saum.map(p => p?.clone());
+    for (let i = 1; i < saum.length - 1; i++) if (alt[i - 1] && alt[i] && alt[i + 1]) saum[i].lerp(alt[i - 1].clone().add(alt[i + 1]).multiplyScalar(.5), .5);
+  }
+  return saum.map((p, i) => {
+    const { ab, k } = reihen[i];
+    if (!p) return null;
+    const luft = radial(ab).multiplyScalar(.6).add(v().set(0, .5, vornan(k) < 18 ? -.6 : 0)).normalize();
+    return [.12, .32, .55, .78, 1].map(f => heraus(ab.clone().lerp(p, f).addScaledVector(luft, .0045 * Math.sin(Math.PI * f)), ABSTAND));
+  });
 }
 
-function querschnitt(p, oben, k, winkel, liegt = false) {
+function querschnitt(p, oben, k, winkel, liegt = false, flaeche = null) {
   const senkrecht = oben.clone().sub(p).normalize();
   if (!k || k === 72) senkrecht.addScaledVector(radial(p), -.090).normalize();
   const aussen = radial(p).projectOnPlane(senkrecht).normalize();
-  const an = p.clone().addScaledVector(senkrecht, steg);
+  const an = p.clone().addScaledVector(senkrecht, liegt ? .034 - .010 * (1 - stufe(0, STEG_FREI, vornan(k))) : steg);
   const reihe = [p];
   for (let j = 0; j <= 4; j++) {
     const a = Math.PI * j / 4;
@@ -59,8 +83,8 @@ function querschnitt(p, oben, k, winkel, liegt = false) {
   }
   const bruch = reihe.at(-1), spitze = 1 - stufe(0, 8, Math.min(k, 72 - k));
   if (liegt) {
-    const lang = .066 + (LAENGE - .066) * spitze, richtung = blattrichtung(p, k, winkel);
-    for (const f of [.15, .4, .7, 1]) reihe.push(bruch.clone().addScaledVector(richtung, f * lang));
+    // Vor dem Blatt endet der Steg in einer 2 mm schmalen Umschlagkante.
+    reihe.push(...flaeche ?? [.2, .4, .6, .8, 1].map(f => bruch.clone().addScaledVector(senkrecht, -.002 * f).addScaledVector(aussen, .0004 * f)));
     return reihe;
   }
   const zwischen = p.clone().addScaledVector(aussen, .008);
@@ -125,13 +149,13 @@ export function kragen(P, bahnen, wert, punkt, G, liegt = false) {
   const alt = ids('hemd-steg');
   const unten = alt.filter(i => uv(i)[1] === 1).sort((a, b) => uv(a)[0] - uv(b)[0]);
   assert.equal(unten.length, 73, 'Halsausschnitt R8 erwartet');
-  const lage = winkel => marken.map(([k, fest], n) => {
+  const lage = flaechen => marken.map(([k, fest], n) => {
     const i = unten[k];
     const oben = alt.filter(j => uv(j)[0] === uv(i)[0]).reduce((a, b) => uv(a)[1] < uv(b)[1] ? a : b);
-    return querschnitt(P[i], P[oben], k, winkel?.[n] ?? fest, liegt);
+    return querschnitt(P[i], P[oben], k, fest, liegt, flaechen?.[n]);
   });
   let reihen = lage();
-  if (liegt) reihen = lage(liegewinkel(P, bahnen, reihen.map((r, n) => ({ ab: r[5], k: marken[n][0] }))));
+  if (liegt) reihen = lage(blatt(P, bahnen, reihen.map((r, n) => ({ ab: r[5], k: marken[n][0] }))));
   const bahnenSteg = [], aussen = [], innen = [], saume = [];
   const breite = reihen[0].length - 1, ende = reihen.length - 1;
   const abstand = reihe => {

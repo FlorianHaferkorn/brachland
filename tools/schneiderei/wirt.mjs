@@ -74,12 +74,37 @@ const linie = (tab, y) => {
 const linear = Float32Array.from({ length: 256 }, (_, i) => i <= 10 ? i / 255 / 12.92 : ((i / 255 + .055) / 1.055) ** 2.4);
 
 /** Abrieb, Flicken und Stopfstellen der Vorlage als Faktor je Atlaspunkt. Hinten nur der weiche Anteil der Hose. */
+const LODEN = [.01641, .01967, .01253], LODEN_Y = .2126 * LODEN[0] + .7152 * LODEN[1] + .0722 * LODEN[2]; // wie schneiderstoff.ts
+/** Bildstellen (Index im RGB-Feld) unter den Dreiecken einer Bahn, mit einem Bildpunkt Rand. */
+function texel(uv, I, ab, laenge, breite) {
+  const aus = new Set();
+  for (let k = ab; k < ab + laenge; k += 3) {
+    const [A, B, C] = [I[k], I[k + 1], I[k + 2]].map(i => uv[i].map(v => v * breite));
+    const f = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (!f) continue;
+    const luft = 1.5 / Math.sqrt(Math.abs(f));
+    for (let y = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]) - 1)); y <= Math.min(breite - 1, Math.max(A[1], B[1], C[1]) + 1); y++)
+      for (let x = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]) - 1)); x <= Math.min(breite - 1, Math.max(A[0], B[0], C[0]) + 1); x++) {
+        const u = ((x + .5 - A[0]) * (C[1] - A[1]) - (y + .5 - A[1]) * (C[0] - A[0])) / f, v = ((B[0] - A[0]) * (y + .5 - A[1]) - (B[1] - A[1]) * (x + .5 - A[0])) / f;
+        if (Math.min(u, v, 1 - u - v) >= -luft) aus.add(3 * (y * breite + x));
+      }
+  }
+  return aus;
+}
+
 async function abrieb(P, N, uv, I, bahnen, { farbe, orm, breite }, entfernt) {
   const unter = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(entfernt)), treffer = {};
   const lies = async weich => { let b = sharp(VORLAGE).removeAlpha(); if (weich) b = b.blur(weich); return b.raw().toBuffer({ resolveWithObject: true }); };
   const scharf = await lies(0), weich = await lies(9), { width: w, height: h } = scharf.info;
   const probe = ({ data }, x, y) => { const o = 3 * (Math.min(h - 1, Math.round(y)) * w + Math.min(w - 1, Math.round(x))); return [linear[data[o]], linear[data[o + 1]], linear[data[o + 2]]]; };
   const aus = Buffer.from(farbe);
+  // Die Fasern des Lodens streuen grün und violett. Der Wirt trägt schwarzbraunes Tuch: gleiche Helligkeit, ein Farbton (D1737).
+  const srgb = v => 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055);
+  farbe = Buffer.from(farbe);
+  for (const [name, [ab, laenge]] of Object.entries(bahnen)) if (name.startsWith('weste-') && !name.includes('knoepfe')) for (const q of texel(uv, I, ab, laenge, breite)) {
+    const y = (.2126 * linear[aus[q]] + .7152 * linear[aus[q + 1]] + .0722 * linear[aus[q + 2]]) / LODEN_Y;
+    for (let j = 0; j < 3; j++) farbe[q + j] = Math.round(srgb(LODEN[j] * y));
+  }
+  farbe.copy(aus);
   for (const [teil, tab] of Object.entries(UMRISS)) {
     const [art, seite] = teil.split('-');
     const teile = Object.keys(bahnen).filter(n => art === 'weste' ? n === 'weste-vorderteil-' + seite : ['hose-vorderteil-' + seite, 'hose-hinterteil-' + seite].includes(n));
@@ -96,6 +121,8 @@ async function abrieb(P, N, uv, I, bahnen, { farbe, orm, breite }, entfernt) {
     const mittel = [0, 0, 0]; let zahl = 0;
     for (let y = tab[0][0]; y < tab.at(-1)[0]; y += 3) { const [l, r] = linie(tab, y); for (let x = l; x < r; x += 3) { probe(scharf, x, y).forEach((v, k) => { mittel[k] += v; }); zahl++; } }
     mittel.forEach((v, k) => { mittel[k] = v / zahl; });
+    const hellwert = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+    const bunt = g => { const f = hellwert(g) / hellwert(mittel); return g.map((v, k) => mittel[k] * f * (v / (mittel[k] * f)) ** .5); };
     for (const name of teile) {
       const [ab, laenge] = bahnen[name];
       for (let k = ab; k < ab + laenge; k += 3) {
@@ -112,7 +139,8 @@ async function abrieb(P, N, uv, I, bahnen, { farbe, orm, breite }, entfernt) {
             const anKante = art === 'weste' && (seite === 'm' ? linie(tab, by)[1] - bx : bx - linie(tab, by)[0]) < 24, s = hinten || anKante ? null : probe(scharf, bx, by), g = probe(weich, bx, by), q = 3 * (y * breite + x);
             for (let j = 0; j < 3; j++) {
               const hell = s ? (.2126 * s[0] + .7152 * s[1] + .0722 * s[2]) / (.2126 * g[0] + .7152 * g[1] + .0722 * g[2]) : 1; // Farbe nur aus dem weichen Bild, sonst streut das Bildrauschen bunt
-              const wert = T.MathUtils.clamp((nah * g[j] * hell + (1 - nah) * (hinten ? mittel[j] : .6 * g[j] + .4 * mittel[j])) / mittel[j], .35, 2.6);
+              // Buntheit der Vorlage nur zur Hälfte: In den dunklen Flächen ist sie meist Bildrauschen (D1737).
+              const wert = T.MathUtils.clamp((nah * bunt(g)[j] * hell + (1 - nah) * (hinten ? mittel[j] : .6 * bunt(g)[j] + .4 * mittel[j])) / mittel[j], .35, 2.6);
               // Potenz statt Umrechnung nach linear und zurück, Fehler bei diesen dunklen Tönen unter einer Stufe.
               aus[q + j] = Math.min(255, Math.round((farbe[q + j] + 14.025) * wert ** (HAERTE / 2.4) - 14.025));
             }
@@ -152,7 +180,21 @@ const nah = await io.read(HELD + 'm-wirt-fein.glb'), fern = await io.read(HELD +
 const gelenke = d => d.getRoot().listSkins()[0].listJoints();
 const nr = new Map(gelenke(nah).map((b, i) => [b.getName(), i])), alt = gelenke(fertig).map(b => nr.get(b.getName()));
 assert(alt.every(i => i !== undefined));
+const skelettWirt = await skelett(nah, BAU);
 const kleid = trenneStiefel(nah, netz(nah, 'Magd_Kleid_Feet')), puffer = nah.getRoot().listBuffers()[0];
+dunkleStiefel();
+/** D1737: Schaft fast schwarz, nur die abgestossene Kappe bleibt braun (g150-wirt-ganz-01, je Kanal in linearem Licht). */
+function dunkleStiefel() {
+  const p = netz(nah, 'Stiefel_Feet'), a = k => p.getAttribute(k), C = a('COLOR_0'), r = Array.from({ length: C.getCount() }, (_, i) => i);
+  const rig = skelettWirt, m = rig.ziehe(r.map(i => vektor(a('POSITION'), i)), r.map(i => a('JOINTS_0').getElement(i, []).map((b, k) => [rig.gelenke[b].getName(), a('WEIGHTS_0').getElement(i, [])[k]]).filter(([, w]) => w)));
+  const Q = r.map(i => m.getVertexPosition(i, new T.Vector3())), spitze = [-1, 1].map(s => Math.min(...Q.filter(q => q.x * s > 0).map(q => q.z)));
+  const farbe = a('COLOR_0').clone();
+  for (const i of r) {
+    const q = Q[i], kappe = (1 - T.MathUtils.smoothstep(q.z - spitze[q.x > 0 ? 1 : 0], .05, .12)) * T.MathUtils.smoothstep(q.y, .03, .05);
+    farbe.setElement(i, C.getElement(i, []).map((v, k) => k > 2 ? v : v * ([.42, .5, .54][k] + kappe * [.36, .36, .35][k])));
+  }
+  p.setAttribute('COLOR_0', farbe);
+}
 const kopie = a => nah.createAccessor().setType(a.getType()).setArray(a.getArray().slice()).setNormalized(a.getNormalized()).setBuffer(puffer);
 kleid.setIndices(kopie(vorlage.getIndices()));
 for (const s of vorlage.listSemantics()) kleid.setAttribute(s, kopie(vorlage.getAttribute(s)));
@@ -200,12 +242,22 @@ function verdeckteHaut() {
   const m = rigW.ziehe(r.map(i => vektor(A, i)), r.map(i => JK.getElement(i, []).map((b, k) => [rigW.gelenke[b].getName(), WK.getElement(i, [])[k]]).filter(([, w]) => w))), M = matrizen(m);
   const I = kleid.getIndices().getArray(), feld = Object.entries(extras.bahnen).filter(([k]) => /^(hemd|weste)-/.test(k)).flatMap(([, [ab, l]]) => Array.from(I.subarray(ab, ab + l)));
   const baum = new MeshBVH(new T.BufferGeometry().setFromPoints(stand).setIndex(feld));
+  // Am Hals nur, wo das Vorderteil unmittelbar anliegt: Dort stach die Haut bis 3,4 mm durch (D1737).
+  const vorn = new MeshBVH(new T.BufferGeometry().setFromPoints(stand).setIndex(Object.entries(extras.bahnen).filter(([k]) => k.startsWith('hemd-vorderteil')).flatMap(([, [ab, l]]) => Array.from(I.subarray(ab, ab + l)))));
   const zu = r.map(i => {
     const q = m.getVertexPosition(i, new T.Vector3()); if (q.y > 1.56 || Math.abs(q.x) > .25 || q.y < 1.1) return false;
-    if (q.y > 1.475 && Math.abs(q.x) < (q.z > .03 ? .09 : .042 + .7 * (q.y - 1.475))) return false; // Hals im offenen Kragen
     const n = vektor(NK, i).transformDirection(M(i));
+    // Am Ausschnitt schaut man schräg unter die Hemdkante. Dort bleibt die Haut, solange sie nicht durchsticht (D1737).
+    if (q.y > 1.437 && Math.abs(q.x + .0145) < .05 && q.z < -.02) return !!vorn.raycastFirst(new T.Ray(q.clone().addScaledVector(n, -.006), n), T.DoubleSide, 0, .0075);
+    // Hals im offenen Kragen
+    if (q.y > 1.475 && Math.abs(q.x) < (q.z > .03 ? .09 : .042 + .7 * (q.y - 1.475))) return Math.abs(q.x + .0145) > .032 && !!vorn.raycastFirst(new T.Ray(q.clone().addScaledVector(n, -.008), n), T.DoubleSide, 0, .02);
     return !!baum.raycastFirst(new T.Ray(q.clone().addScaledVector(n, -.04), n), T.DoubleSide, 0, .11);
   });
+  // An der Naht zum Steg bleiben angeschnittene Dreiecke stehen: Die Haut weicht dort 7 mm, seitlich 13 mm nach innen, auslaufend über 18 mm.
+  for (const i of r) {
+    const q = m.getVertexPosition(i, new T.Vector3()); if (q.y < 1.41 || q.y > 1.56 || Math.abs(q.x) > .12) continue;
+    const c = vorn.closestPointToPoint(q, {}, 0, .018); if (c) A.setElement(i, vektor(A, i).addScaledVector(vektor(NK, i), -(Math.abs(q.x + .0145) > .04 ? .013 : .007) * (1 - T.MathUtils.smoothstep(c.distance, .006, .018))).toArray());
+  }
   const alt = p.getIndices().getArray(), neu = [];
   for (let k = 0; k < alt.length; k += 3) if (!(zu[alt[k]] && zu[alt[k + 1]] && zu[alt[k + 2]])) neu.push(alt[k], alt[k + 1], alt[k + 2]);
   console.log('Verdeckte Hautdreiecke', (alt.length - neu.length) / 3);

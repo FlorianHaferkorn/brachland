@@ -71,6 +71,20 @@ test('D1711 · Kein zweites Werkzeug auf der Werkbank der Schmiedin', () => {
   ohne.geometrie.dispose();
 });
 
+test('D1737 · Graues Tuch bleibt mit den Aufnahmen am Tag grau, ohne Schalter unverändert', () => {
+  const verhaeltnis = (c: THREE.Color) => c.r / c.b;
+  const lichter = (lebendig: boolean) => {
+    const { gruppe } = baueStubenbild('dorf-wirt', .39, 0, false, lebendig);
+    return [gruppe.children.find(o => o instanceof THREE.SpotLight && o.castShadow), gruppe.children.find(o => o instanceof THREE.HemisphereLight)] as [THREE.SpotLight, THREE.HemisphereLight];
+  };
+  const [fenster, streu] = lichter(true), [altesFenster, alteStreu] = lichter(false);
+  assert.ok(verhaeltnis(fenster.color) > .75, 'Fenster ' + verhaeltnis(fenster.color));
+  // Einmal am Kalkputz zurückgeworfen ist das Licht wärmer als am Fenster, nicht blauer.
+  assert.ok(verhaeltnis(streu.color) > verhaeltnis(fenster.color));
+  assert.ok(verhaeltnis(altesFenster.color) < verhaeltnis(fenster.color) - .08);
+  assert.equal(alteStreu.color.getHex(), 0xe4eeff);
+});
+
 test('D1711 · Vorderes Fenster erreicht Wange und Arbeitshände, Rückwurf folgt dem Tageslicht', () => {
   for (const id of ['dorf-wirt', 'dorf-schmied']) for (const zeit of [.39, 0]) {
     const b = baueStubenbild(id, zeit, 0, false, true);

@@ -1145,7 +1145,7 @@ const Schnitt = z.tuple([z.number().int().nonnegative(), z.number().int().positi
 export const LebendigDaten = z.object({
   herkunft: z.string().min(1),
   licht: z.object({ fensterCd: z.number().positive(), halbwinkelRad: z.number().positive().lt(Math.PI / 2),
-    rueckwurf: z.number().min(0).max(1) }).strict(),
+    rueckwurf: z.number().min(0).max(1), wandfarbe: z.string().regex(/^#[0-9a-f]{6}$/) }).strict(),
   platzradius: z.literal(.35),
   ruheMin: z.literal(5),
   schrittMin: z.literal(.9),

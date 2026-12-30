@@ -94,8 +94,10 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
     if (wirt) schenke(b);
     else schmiede(b, !lebendig && anDerWerkbank(id));
     const licht = stubenlicht(zeit, tag, geheilt);
-    const farbe = licht.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .8);
     const nahlicht = lebendig && (wirt || id === 'dorf-schmied') ? PLAN.licht : undefined;
+    // D1737: Durch das Fenster kommt bedeckter Himmel, bei Rot zu Blau rund 0,93 fast neutral. Mit dem Blau der
+    // Vorgabe (0,72) und dem zweiten Mal im Rückwurf stand graues Tuch bei 0,55.
+    const farbe = nahlicht ? licht.farbe.clone().lerp(new THREE.Color(0xdce9f5), .5) : licht.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .8);
     // Setzungen nach D1609 in m, cd und rad. Das Seitenfenster streift die
     // linke Wange und erreicht noch den Unterarm. Die ausgedehnte Scheibe
     // bleibt im Halbschatten teilweise sichtbar, angenähert mit 32 % Restlicht.
@@ -128,7 +130,8 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
       // von Decke, Wänden und Boden als Anteil davon (Setzung, kein
       // Strahlentransport). Auch das Fülllicht folgt Wetter und Nacht.
       streu.intensity = nahlicht.rueckwurf * fenster.intensity / fenster.position.distanceToSquared(fenster.target.position);
-      streu.color.multiply(farbe);
+      // Der Rückwurf trägt die Farbe von Kalkputz und Decke, nicht ein zweites Mal die des Himmels (D1737).
+      streu.color.set(nahlicht.wandfarbe).multiply(farbe);
       streu.groundColor.multiply(farbe);
     }
     b.gruppe.add(fenster, fenster.target, saum, saum.target, streu);

@@ -89,7 +89,9 @@ SCHNEIDER_ORDNER=.cache/schneiderei/wirt node --import tsx tests/wirtschneider.t
 Mit `--neu` rund fünf Minuten auf einem Kern (Armzug), ohne nutzt der Lauf `roh.glb` und braucht 5 s. Blender ist nicht nötig: Förster und Wirt teilen Skelett und Grundnetz, der Stofffall bleibt der gerechnete aus R9.
 
 - **Umpassen im Stand**, nicht in der Ruhelage: Weg vom Förster- zum Wirtskörper je Ecke über 22 mm gemittelt, höchstens 11 mm. Der breitere Rumpf (Faktor 1,05 statt 0,96) steht als `wirtSchneider` in [koerpermass.ts](../../src/spieler/koerpermass.ts).
-- **Kragen** liegt auf der Weste: je Marke der steilste Winkel, bei dem das Blatt die Kleidung nicht berührt. Spitzen 80 mm, Setzung nach dem Bild.
+- **Kragen** (D1737) nach Maßen aus dem Bild (1,70 mm je Bildpunkt): Spitzen 131 mm und Außenkante auf der Schulter 101 mm neben der Halsmitte, dort vorher 116. Das Blatt beginnt 58 mm neben der Mitte, davor steht der Steg allein. Unsere Schultern liegen 25 bis 30 mm tiefer als im Bild, dort folgt der Saum dem Stoff.
+- **Haut am Ausschnitt** (D1737) bleibt unter der Hemdkante stehen, sonst klafft von der Seite ein Loch. Wo sie durch das Hemd stach (bis 3,4 mm), weicht sie nach innen.
+- **Weste einfarbig, Stiefel dunkler** (D1737): Die Fasern des Lodens streuten grün und violett, der Wirt behält nur ihre Helligkeit. Stiefelschaft und Kappe je Kanal nach dem Bild.
 - **Weste** ohne Stehkragen, Ausschnitt unten bis 34 mm weiter, Vorderteile mit Spitze. Unter der Weste bleiben 70 statt 25 mm Hemd stehen.
 - **Abrieb, Flicken und Stopfstellen** stammen aus `g150-wirt-ganz-01.jpg`: Umrisse von Hand abgelesen, je Zeile von Kante zu Kante gestreckt, als Faktor auf den Stoffatlas. Das Bild enthält auch Falten und Schatten seines Lichts, sie sind mit eingerechnet. Hinten nur der weiche Anteil der Hose, Setzung ohne Vorlage. Der Westenrücken hat keine Vorlage und bleibt gleichmäßig.
 - **Stofftöne** als Verhältnis der linearen Mittel beider Vorlagen, `SCHNEIDER_TOENE` in [schneiderstoff.ts](../../src/spieler/schneiderstoff.ts).

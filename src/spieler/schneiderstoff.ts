@@ -16,7 +16,7 @@ export interface Toene { leinen: Ton; loden: Ton; koeper: Ton; knopf: Ton; /** A
  * geteilt durch das Verhältnis der Bildhintergründe (0,70), Mittel aus linker und rechter Seite.
  */
 export const SCHNEIDER_TOENE: Readonly<Record<string, Toene>> = {
-  'm-wirt': { leinen: [.165, .183, .235], loden: [1.7, 1.53, 1.75], koeper: [.72, .78, .82], knopf: [.22, .2, .19], melierung: 1 },
+  'm-wirt': { leinen: [.165, .183, .235], loden: [1.5, 1.32, 1.46], koeper: [.72, .78, .82], knopf: [.22, .2, .19], melierung: 1 },
 };
 const OHNE_TON: Toene = { leinen: [1, 1, 1], loden: [1, 1, 1], koeper: [1, 1, 1], knopf: [1, 1, 1], melierung: .5 };
 const mal = (a: Ton, b: Ton): THREE.Vector3 => new THREE.Vector3(a[0] * b[0], a[1] * b[1], a[2] * b[2]);
