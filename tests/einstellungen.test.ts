@@ -8,7 +8,7 @@
  * am Gerät.
  */
 import { EINSTELLUNGS_DATEN, EINSTELLUNGS_SCHLUESSEL, erzeugeSpeicher, wertAusAdresse, type Speicher } from '../src/spiel/einstellungen.js';
-import { passeNachBildzeit, schlageStufeVor } from '../src/spiel/qualitaetsvorschlag.js';
+import { passeNachBildzeit, pixeldichteFuer, schlageStufeVor } from '../src/spiel/qualitaetsvorschlag.js';
 import { einstellungsWertGueltig } from '../src/data/schema.js';
 
 let bestanden = 0, fehlgeschlagen = 0;
@@ -110,6 +110,10 @@ pruefe('Unbekannte Grafik → Mittel, mit Grund', (() => { const v = schlageStuf
 pruefe('Name nicht lesbar → Mittel', schlageStufeVor({ ...m1, renderer: null }).stufe === 'mittel');
 pruefe('Handy höchstens Mittel', schlageStufeVor({ ...m1, mobil: true }).stufe === 'mittel');
 pruefe('4 Kerne höchstens Mittel', schlageStufeVor({ ...rtx, webgpuSpielpfad: true, kerne: 4 }).stufe === 'mittel');
+const chip = (n: string) => ({ renderer: `ANGLE (Apple, ANGLE Metal Renderer: ${n}, Unspecified Version)` });
+pruefe('Einfacher M1 höchstens 1,5 Bildpunkte, nie über der Vorgabe', pixeldichteFuer(chip('Apple M1'), 2) === 1.5 && pixeldichteFuer(chip('Apple M1'), 1) === 1);
+pruefe('Schnellere Chips behalten 2 Bildpunkte', ['Apple M1 Pro', 'Apple M1 Max', 'Apple M1 Ultra', 'Apple M2', 'Apple M4 Max'].every(n => pixeldichteFuer(chip(n), 2) === 2));
+pruefe('Name nicht eindeutig oder nicht lesbar: 2 Bildpunkte', pixeldichteFuer({ renderer: 'Apple GPU' }, 2) === 2 && pixeldichteFuer({ renderer: null }, 2) === 2);
 pruefe('Bildzeit: Hoch mit p95 25 ms → Mittel', passeNachBildzeit('hoch', 25).stufe === 'mittel');
 pruefe('Bildzeit: Hoch mit p95 8 ms bleibt Hoch (Ultra braucht WebGPU)', passeNachBildzeit('hoch', 8).stufe === 'hoch');
 pruefe('Bildzeit: Mittel mit p95 8 ms → Hoch', passeNachBildzeit('mittel', 8).stufe === 'hoch');

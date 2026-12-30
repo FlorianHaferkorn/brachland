@@ -2853,6 +2853,11 @@ export const QualitaetsAutomatik = z.object({
     stufe: z.enum(QUALITAETSSTUFEN),
     warum: z.string().min(1),
   }).strict()),
+  pixeldichte: z.array(z.object({
+    muster: z.string().min(1).describe('regulärer Ausdruck wie bei den Stufenregeln'),
+    hoechstens: z.number().min(1).max(2).describe('Bildpunkte je Bildschirmpunkt, Obergrenze'),
+    warum: z.string().min(1),
+  }).strict()).optional().describe('Obergrenze der Bildpunkte für einzelne Grafikchips; ohne Treffer gilt die volle Dichte'),
   ohneTreffer: z.enum(QUALITAETSSTUFEN).describe('Stufe, wenn keine Regel greift oder der Name fehlt'),
   mobilHoechstens: z.enum(QUALITAETSSTUFEN).describe('Handy/Tablet (grober Zeiger) nie darüber — ADR-0006: das Handy ist eine spätere eigene Stufe'),
   wenigKerneHoechstens: z.object({ kerne: z.number().int().positive(), stufe: z.enum(QUALITAETSSTUFEN) }).strict(),
