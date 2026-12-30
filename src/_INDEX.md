@@ -156,7 +156,7 @@ owns: *.ts, *.tsx
 | `scenes/Marionette.tsx` | G-150, D995 · Geteiltes Spürfuchsmodell in der Landschaft und im Kampf; `baueFuchs` legt die Skelette aller Netze zusammen. |
 | `scenes/Fussspuren.tsx` | D1450 · Verbindet bei `?fussspuren=1` die Auftritte mit Gelände, Torfdecke und Schlammfleck. |
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
-| `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. D905 Regenten21 · `kampfspiel` auch für die Netzprüfung am Wehr zugänglich. D1370 · zweite Farbkarte der Haut mit `?welshaut=1`. |
+| `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. D905 Regenten21 · `kampfspiel` auch für die Netzprüfung am Wehr zugänglich. D1370 · zweite Farbkarte und Wasserfilm der Haut, Vorgabe, zurück mit `?welshaut=0`. |
 | `scenes/Flutholz.tsx` | D1367 (`?flut=1`): zeichnet das Treibholz aus den vorhandenen Stammmodellen, lässt es treiben, sich am Verhau stauen und beim Auslaufen aufsetzen; `Flutgang` senkt den Pegel und meldet die Spiegelebene. |
 | `world/fuchslaeufe.ts` | D1054 · Hält beim ausgelieferten Fuchs den Ellbogen in jedem Schlüsselbild hinten, einmal je geladenem Clip. |
 | `world/heimatplatz.ts` | D1280 · Heimatplätze aus Häusern, Wasser und von Steilhängen auf die nächste freie Stelle. |

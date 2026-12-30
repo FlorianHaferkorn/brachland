@@ -303,9 +303,9 @@ test('D1311 Steht die Zeit, steht auch er: Nachgedrehte Gelenke bleiben in Pause
   bild(.02); const vorher = bild(.02); for (let i = 0; i < 5; i++) bild(0).forEach((q, k) => assert(q.angleTo(vorher[k]) < 1e-6, `${g[k].name} springt um ${(q.angleTo(vorher[k]) * 57.3).toFixed(1)}°`)); wehr.stop(); mixer.stopAllAction();
 });
 
-test('D1370: Die zweite Hautkarte passt auf dasselbe Netz und ist ohne Schalter aus', async () => {
+test('D1370: Die zweite Hautkarte passt auf dasselbe Netz, ist Vorgabe und liegt im Vorrat', async () => {
   const { default: sharp } = await import('sharp'), { NodeIO } = await import('@gltf-transform/core'), { ALL_EXTENSIONS } = await import('@gltf-transform/extensions'), { MeshoptDecoder } = await import('meshoptimizer');
-  const { WELSHAUT } = await import('../src/scenes/Flussvater.js'); assert.equal(WELSHAUT, null);
+  const { vorgabeAn } = await import('../src/spiel/region.js'); assert(vorgabeAn('welshaut', '')); assert(!vorgabeAn('welshaut', '?welshaut=0')); assert.match(readFileSync('src/scenes/Flussvater.tsx', 'utf8'), /WELSHAUT = WELSFEIN && vorgabeAn\('welshaut'\)/); assert(!readFileSync('vite.config.ts', 'utf8').includes('flussvater-haut'), 'Vorgabe gehört in den Vorratsspeicher');
   const d = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read('public/creatures/flussvater-fein.glb');
   const alt = d.getRoot().listNodes().find(n => n.getName() === 'Haut')!.getMesh()!.listPrimitives()[0].getMaterial()!.getBaseColorTexture()!.getImage()!;
   const neu = readFileSync('public/creatures/flussvater-haut.webp'), a = await sharp(alt).metadata(), b = await sharp(neu).metadata();

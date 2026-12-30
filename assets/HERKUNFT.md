@@ -61,7 +61,7 @@ National Gallery of Art, gemeinfrei (https://www.nga.gov/artworks/220582-plate-n
 
 `public/creatures/flussvater-fein.glb` (D843, gleicher Schalter) entsteht mit `tools/tiere/welsfein.mjs`: Körper, Arme und
 Karten gerechnet, Gelenke und Clips aus `flussvater-wehr.glb`, um 1,2 vergrössert. `public/creatures/flussvater-haut.webp`
-(D1370, `?welshaut=1`) ist eine zweite, ebenso gerechnete Farbkarte aus demselben Werkzeug (`haut=`), ohne Foto.
+(D1370, Vorgabe seit 30.12.2026) ist eine zweite, ebenso gerechnete Farbkarte aus demselben Werkzeug (`haut=`), ohne Foto.
 
 `public/kraeutersud.webp` ist ein für BRACHLAND mit OpenAI ImageGen erzeugtes
 Inventarbild ohne fremde Bildvorlage. Die Flasche wird nur im Beutel beim

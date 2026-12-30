@@ -10,7 +10,7 @@ import { useGLTF } from '@react-three/drei';
 import { AnimationMixer, AnimationUtils, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, type AnimationAction, type AnimationClip, type Group, type Object3D } from 'three';
 import { teileSkelett } from '../world/gelenktier.js';
 import { WELSFEIN } from '../world/echt.js';
-import { schalterAn } from '../spiel/region.js';
+import { vorgabeAn } from '../spiel/region.js';
 import { begrenzeFigur, FIGURGRENZE_AN, FLUSSVATER_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { ladezeit } from './ladezeit.js';
 import { nasserGlanz, SPIEGEL, wasserstand, welswasser, WELSKUGEL, type Wasserdaten, type Wurf } from '../world/welswasser.js';
@@ -22,8 +22,8 @@ import { useWasserUmgebung } from './WasserUmgebung.js';
  * ziehen sie sich zurück. Er taucht nicht ab wie die alte Fassung (D243): Unter ihm liegt das Bachbett.
  */
 export const FLUSSVATER_MODELL = WELSFEIN ? '/creatures/flussvater-fein.glb' : '/creatures/flussvater-wehr.glb';
-/** D1370 `?welshaut=1`: zweite Farbkarte für die feine Fassung (dunkler Rücken, helle Lippen, Rachen) und Spiegelung wie ein Wasserfilm. Netz, Normalen und Bewegung bleiben. */
-export const WELSHAUT = WELSFEIN && schalterAn('welshaut') ? '/creatures/flussvater-haut.webp' : null;
+/** D1370, Vorgabe seit 30.12.2026 (Flo), zurück mit `?welshaut=0`: zweite Farbkarte für die feine Fassung (dunkler Rücken, helle Lippen, Rachen) und Spiegelung wie ein Wasserfilm. Netz, Normalen und Bewegung bleiben. */
+export const WELSHAUT = WELSFEIN && vorgabeAn('welshaut') ? '/creatures/flussvater-haut.webp' : null;
 export type Wehrlage = 'fern' | 'nah' | 'geheilt';
 /** Fern staut er, beim Herankommen stellt er sich, gereinigt liegt er ruhig in der Strömung. */
 export const WEHRCLIP: Record<Wehrlage, string> = { fern: 'Stauen', nah: 'Wehrhaltung', geheilt: 'Geheilt' };

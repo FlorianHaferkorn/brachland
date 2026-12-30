@@ -155,7 +155,7 @@ console.log(`Körper: ${koerper.idx.length / 3} Dreiecke, ${Date.now() - t0} ms`
 // ---- Haut: oliv und braun marmoriert, Bauch hell mit Sprenkeln, Narben, Lippen
 /** Eigenfarben ohne Glanzlicht (linear). Den Glanz der Nässe gibt im Spiel der gespiegelte Himmel (`Flussvater.tsx`), nicht die Farbe. */
 const TON = { tief: [.021, .022, .019], mitte: [.060, .058, .040], strich: [.310, .268, .165], bauch: [.32, .277, .206], fleck: [.052, .048, .031], roh: [.215, .100, .072] };
-/** D1370, `haut=<datei.webp>`: nur eine zweite Farbkarte für dasselbe Netz (`?welshaut=1`). Rücken geschlossen dunkel statt gestreift, Lippen fleischig hell, dahinter das Band der Bürstenzähne und ein dunkler Rachen (Zieltafel Flussvater und Studie 02). */
+/** D1370, `haut=<datei.webp>`: nur eine zweite Farbkarte für dasselbe Netz (Vorgabe, zurück mit `?welshaut=0`). Rücken geschlossen dunkel statt gestreift, Lippen fleischig hell, dahinter das Band der Bürstenzähne und ein dunkler Rachen (Zieltafel Flussvater und Studie 02). */
 const HAUTKARTE = process.argv.find(a => a.startsWith('haut='))?.slice(5);
 const FRISCH = { rahm: [.300, .228, .142], rosig: [.205, .128, .086], zahn: [.46, .37, .28], gaumen: [.115, .042, .036], rachen: [.009, .005, .004] };
 const NARBEN = [[.42, -.22, -.35, .30, .05], [-.40, -.20, -.25, .30, .05], [-.38, -.52, .02, .16, .05], [.32, -.45, .7, .22, .04], [-.50, -.42, -2.75, .16, .03]];
