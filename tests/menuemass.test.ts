@@ -17,7 +17,7 @@ for wert in (grenze, replace(grenze, kasten=(3, 10, 70, 20)),
              replace(grenze, farbe=(100, 101, 120)), replace(grenze, hoehe=22),
              replace(grenze, lauf=10.6), replace(grenze, rand=True), None):
     print(m.vergleich(suchfeld, soll, wert)[1])
-`).split('\n');
+`).split(/\r?\n/);
   assert.equal(gruende[0], '');
   for (const [i, wort] of ['Geometrie', 'Farbe', 'Höhe', 'Lauf', 'Suchfeldrand', 'nicht erkannt'].entries()) {
     assert.ok(gruende[i + 1].includes(wort), wort);
