@@ -32,7 +32,7 @@
   "kameras":[{"name":"vorlage","ort":[2.35,-25.5,1.58],"blick":[3.1,-6.1,3.8],"brennweite":39,"sensor":36,"format":[768,511]}],
   "sonne":{"azimut":205.32594727966818,"hoehe":42.01171875},
   "laufzeit":{"start":[1317.692481,-224.065629,0],"bildstart":[1317.692481,-224.065629,0],"pixeldichte":1.5,"kamerastellen":6},
-  "spiel":{"ordner":"hausbau","stimmung":"zielbild","schalterVorher":["held=1"],"schalterNachher":["held=1","musterhaus=2","reihenende=1"],"bildschalter":["zeit=0.586027276","wetter=0","pixel=1.5"],"messstimmungNurKamera":true},
+  "spiel":{"ordner":"hausbau","stimmung":"zielbild","schalterVorher":["held=1"],"schalterNachher":["held=1","bau=1","lod2=1","musterhaus=2","reihenende=1"],"bildschalter":["zeit=0.586027276","wetter=0","pixel=1.5"],"messstimmungNurKamera":true},
   "bauteile":[
     {"id":"haus","art":"wand","weg":"szenenexport","datei":"reihe-bauten.glb"},
     {"id":"efeu","art":"pflanzen","weg":"spielbestand","datei":"reihe-efeu.glb"},

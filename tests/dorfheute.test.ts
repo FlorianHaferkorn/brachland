@@ -11,7 +11,7 @@ import { Dorfheute } from '../src/data/schema.js';
 import dorf from '../content/dorfheute.json';
 
 async function bestand(an: boolean) {
-  const spiel = await ladeSpielwelt('oental','dorfheute='+Number(an));
+  const spiel = await ladeSpielwelt('oental','dorfheute='+Number(an)+(an ? '' : '&reihendach=0'));
   const { DORFHEUTE_AN } = await import('../src/world/dorfheute.js');
   assert.equal(DORFHEUTE_AN, an);
   const {baueKollision}=await import('../src/spieler/kollision.js');
