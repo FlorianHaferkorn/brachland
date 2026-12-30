@@ -3,6 +3,7 @@
 import { type KeyframeTrack, type Object3D, MathUtils, AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import { FIGUR, G, GRAD } from '../figur/werte.js';
 import { GEHEN } from './tempo.js';
+import { MASSE } from './koerpermass.js';
 
 const spuren = (c: AnimationClip) => new Map(c.tracks.map(t =>
   [t.name, t.InterpolantFactoryMethodLinear(new Float32Array(t.getValueSize()))]));
@@ -93,12 +94,32 @@ export function kimodolauf(aufnahme: AnimationClip, trab: AnimationClip, rig: Ob
       ['spine_01.quaternion',lokal(becken[i],unten.premultiply(vor))],
       ['neck_01.quaternion',lokal(neu,blick.clone().multiply(brust).multiply(spur('neck_01')))],
     ]);
-    for (const [j,s] of ['l','r'].entries()) {
+    const arme=['l','r'].map((s,j)=>{
       const seite = j ? -1 : 1;
       const schulter = brust.clone().multiply(spur('clavicle_'+s));
-      const arm = um(y,-seite*h.abGrad[j]).multiply(schulter).multiply(spur('upperarm_'+s));
+      const arm = schulter.clone().multiply(spur('upperarm_'+s));
       schulter.premultiply(um(z,-seite*h.schulterGrad)).premultiply(um(y,seite*h.tiefGrad[j]));
       lage.set('clavicle_'+s+'.quaternion',lokal(neu,schulter));
+      const ort=rig.getObjectByName('upperarm_'+s)!.position.clone().applyQuaternion(schulter)
+        .add(rig.getObjectByName('clavicle_'+s)!.position.clone().applyQuaternion(neu));
+      return {s,seite,schulter,arm,ort};
+    });
+    // CMU 16_45 und 16_46 haben breitere Schultern und längere
+    // Oberarme als die Läuferin. Den Querweg des Ellbogens in Metern
+    // übertragen, den Schwung in der dazu senkrechten Ebene erhalten.
+    const achse=arme[0].ort.clone().sub(arme[1].ort);
+    const versatz=(w.vorlage.schulterbreite-achse.length())/2;
+    achse.normalize();
+    for (const [j,{s,seite,schulter,arm}] of arme.entries()) {
+      const alt=y.clone().applyQuaternion(arm);
+      const seit=alt.dot(achse);
+      // Liegt der Arm innerhalb der Schulterbreite, führt der
+      // Ellbogen. Sonst den Versatz über den ganzen Arm verteilen.
+      const weg=seite*alt.x*MASSE.w.oberarm;
+      const anteil=MathUtils.smoothstep(weg,0,versatz);
+      const quer=seit+(seit*(w.vorlage.oberarm[j]-MASSE.w.oberarm)+seite*versatz)/(MASSE.w.oberarm+anteil*MASSE.w.unterarm);
+      const ziel=alt.clone().projectOnPlane(achse).setLength(Math.sqrt(1-quer**2)).addScaledVector(achse,quer);
+      arm.premultiply(new Quaternion().setFromUnitVectors(alt,ziel));
       lage.set('upperarm_'+s+'.quaternion',lokal(schulter,arm));
     }
     return lage;
@@ -128,6 +149,15 @@ export function kimodolauf(aufnahme: AnimationClip, trab: AnimationClip, rig: Ob
     const kontakt = Math.abs(d*dauer) < stand/2-1/120 ? (d < -2/zyklus ? 3 : 2) << seite : 0;
     return [t*GEHEN, i/zyklus + 1-links+stand/(2*dauer), kontakt, 0, 0];
   });
+  // Die Scharnierübertragung verschiebt den Kniewinkel gegenüber
+  // der CMU-Spur. Auch zwischen zwei Schlüsseln die Vorlage abfragen.
+  clip.userData.knieQuelle=(zeit:number,seite:number)=>{
+    const t=zeit*60, i=Math.max(0,Math.min(n-1,Math.floor(t)));
+    let bis=zeitenCMU[i+1];
+    if(bis<zeitenCMU[i]) bis+=aufnahme.duration;
+    const sekunde=MathUtils.lerp(zeitenCMU[i],bis,t-i)%aufnahme.duration;
+    return cmu.get(seite?'calf_r.quaternion':'calf_l.quaternion')!.evaluate(sekunde);
+  };
   clip.userData.hub = zeiten.map((_,i)=>hub(i));
   clip.userData.cmuZyklen = n/zyklus;
   return clip;
@@ -205,31 +235,33 @@ export function laufarme(wechsel: AnimationClip, lauf: AnimationClip, stand: Ani
   });
   const neu = new AnimationClip(wechsel.name,wechsel.duration,spurenNeu);
   neu.userData = wechsel.userData;
-  return neu;
-}
-
-/** Ballenorte in der Sagittalebene relativ zum Becken. Nur beim Laden
- * aus den beiden Zielclips für die Beschleunigung zum Sprint abtasten.
- * Symmetrischer Binomialfilter vor der IK, ohne zeitlichen Nachlauf. */
-export function ballenbahn(clip: AnimationClip, rig: Object3D) {
-  const kanal=spuren(clip), n=Math.round(clip.duration*60);
-  return ['l','r'].map(s=>{
-    const punkte=Array.from({length:n},(_,i)=>{
-      const p=new Vector3(), q=new Quaternion();
-      const lese=(name:string)=>new Quaternion().fromArray(kanal.get(name+'.quaternion')!.evaluate(i/60)).normalize();
-      q.copy(lese('pelvis'));
-      for (const k of ['thigh_','calf_','foot_','ball_']) {
-        const name=k+s;
-        p.add(rig.getObjectByName(name)!.position.clone().applyQuaternion(q));
-        if (k!=='ball_') q.multiply(lese(name));
+  if(wende) {
+    // Die Wende ist synthetisch und spreizt den äußeren Arm um 41° ab.
+    // Den Seitenanteil in der mitdrehenden Laufebene von CMU übernehmen.
+    // Vor- und Rückschwung, Beugung und Drall bleiben bei der Wende.
+    const wendespur=spuren(neu);
+    for(const s of ['l','r']) {
+      const name='upperarm_'+s+'.quaternion';
+      const armspur=spurenNeu.find(t=>t.name===name)!;
+      const schulter=(sp:typeof kanal,t:number)=>{
+        const q=new Quaternion();
+        for(const k of ['pelvis','spine_01','spine_02','spine_03','clavicle_'+s])
+          q.multiply(new Quaternion().fromArray(sp.get(k+'.quaternion')!.evaluate(t)));
+        return q.normalize();
+      };
+      for(const [i,t] of zeiten.entries()) {
+        const zeit=kreis(marken[i][1]-anfang,2)*lauf.duration/2;
+        const vorlage=schulter(kanal,zeit).multiply(new Quaternion().fromArray(kanal.get(name)!.evaluate(zeit))).normalize();
+        const quer=new Vector3(0,1,0).applyQuaternion(vorlage).x;
+        const basis=schulter(wendespur,t);
+        const q=new Quaternion().fromArray(armspur.values,4*i);
+        const alt=new Vector3(0,1,0).applyQuaternion(q).applyQuaternion(basis);
+        const ziel=alt.clone().setX(0).setLength(Math.sqrt(1-quer**2)).setX(quer);
+        basis.invert();
+        q.premultiply(new Quaternion().setFromUnitVectors(alt.applyQuaternion(basis),ziel.applyQuaternion(basis)));
+        q.toArray(armspur.values,4*i);
       }
-      return p;
-    });
-    for(let j=0;j<14;j++){
-      const alt=punkte.slice();
-      for(let i=0;i<n;i++)punkte[i]=alt[i].clone().multiplyScalar(.5)
-        .addScaledVector(alt[(i+n-1)%n],.25).addScaledVector(alt[(i+1)%n],.25);
     }
-    return punkte.map(p=>[-p.y,p.z]);
-  });
+  }
+  return neu;
 }

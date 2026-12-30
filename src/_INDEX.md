@@ -284,13 +284,13 @@ owns: *.ts, *.tsx
 | `spieler/bewohnergesicht.ts` | D709 · Getrennte Gesichtsformen von Magd, Wart und Wirt mit gemeinsamen Hautgewichten. |
 | `spieler/held.ts` | Hauptfigur (D175): Wahl aus dem Charakter-Editor (`HeldWahl`: Name, Geschlecht getrennt vom Körper, Kleidung, Frisur, Bart, Haut, Haar), Pfade der Gestalten unter `/figuren/held/`, `legeWahlAn` (Frisur zeigen, Haut/Haar tönen, Materialien je Figur klonen), Knochennamen des neuen Skeletts, kleiner Speicher mit `useHeldWahl` |
 | `spieler/nutzeVideoclips.ts` | D953 · legt die Clips nach Aufnahmen über die alten; Vorgabe seit D1246, `?videoclips=0` lässt sie weg |
-| `spieler/aufnahmen.ts` | D1338/1339 · Separate GLB für Antritt, Sprünge und Ausweichrolle nur mit `?kimodo=1`. D1331 · Stand, Gang und Lauf nach echten Aufnahmen, Vorgabe seit D1334, `?aufnahmen=0` schaltet ab; `?kampfschritte=1` für D1333; hängt die Clips an, ersetzt keinen |
+| `spieler/aufnahmen.ts` | D1338/1339 · Separate GLB für Antritt, Sprint, Sprünge und Ausweichrolle nur mit `?kimodo=1`. D1331 · Stand, Gang und Lauf nach echten Aufnahmen, Vorgabe seit D1334, `?aufnahmen=0` schaltet ab; `?kampfschritte=1` für D1333; hängt die Clips an, ersetzt keinen |
 | `spieler/kimodokontakt.ts` | D1463 · Haut der linken Finger beim Zugreifen gegen die Schafthülle prüfen und am Schlüsselbein freiführen. |
 | `spieler/kimodonachlauf.ts` | D1463 · Lokale Gelenkänderungen beider Arme bei vorgegebenen Winkelgrenzen, gedämpfte kleinste Quadrate. |
 | `spieler/kimodoarm.ts` | D1463 · Kimodo28 führt die Beugeebenen vom vorigen Bild nach. Gelenkbereiche und bisherige Waffenbahn am Spielrig, Schwenk von Schulter und Ellbogen und Gleiten am Speer. |
 | `spieler/kimodofuehrung.ts` | D1463 · Tragen nach Fotos, Wechsel zum Schlaggriff und Kontakt der zweiten Hand am Schaft unter `?kimodo=1`. |
 | `spieler/kimodoanatomie.ts` | D1463 · `?kimodo=1`. Knie aus dem Knöchelziel und Stiefelkontakt lösen, Ellbogen und Schulter über dem Griff ausrichten, freie Finger und Unterarm nachführen. |
-| `spieler/kimodoblick.ts` | D1463 · Blick auf Ziel oder Kurs, Nicken der Rolle nach CMU 127_24, Verteilung auf Wirbel, Hals und Kopf. |
+| `spieler/kimodoblick.ts` | D1463 · Kopfspur der Aufnahme, begrenzte Blickhilfe und Verteilung auf Wirbel, Hals und Kopf. |
 | `spieler/kimodoausweichen.ts` | D1462 · CMU-Ausweichschritte, Spiegelung, Fußkontakte, Rückkehr in Stand oder Hut, Blick und Waffenhaltung für `?kimodo=1`. Kimodo22 übernimmt die Gelenkgeschwindigkeit und den Stützfuß aus Schritt und Rolle in Schlag und Block. |
 | `spieler/kimodokraft.ts` | D1339 · Beschleunigungsvektor und Haftgrenze im freien Lauf, nur `?kimodo=1`. |
 | `spieler/kimodorolle.ts` | D1338/1339 · Ausweichrolle aus CMU 127_24. Auflage bei der Umrechnung am Hautnetz, im Spiel Hang, Stützfuß, Aufstehen und Rückenwaffen. |
@@ -300,8 +300,10 @@ owns: *.ts, *.tsx
 | `spieler/kimodowaffe.ts` | D1338/1339 · Tasche an der Jacke hinten rechts, Klingenhalter hinten links an der verformten Jackenkante, Nachschwung der Klinge und Waffenführung nach Masse, Abfangen der schweren Klinge, Trägheit und Begrenzung der Gelenkwege nach Griff und Sohlenkontakt. |
 | `spieler/leerehaende.ts` | D1335 · Lockere Hände ohne Waffe und gespiegelter Sprintarm bei `?lebendig=1`. D1338 · Fingerhaltung für Stand und Lauf bei `?kimodo=1`. |
 | `figur/nachschwung.ts` | D1335 · Feder für alles mit Masse: Speer und Axt am Rücken, Klinge am Gürtel, freie Hände; dazu ungleiche Schritte bei `?lebendig=1`. D1338 verwendet die Lasten parallel zu Rücken und Hüfte sowie die Handfeder bei `?kimodo=1`. |
-| `spieler/kimodosprint.ts` | D1338 · Sprintpose aus beiden Doppelschritten von Auf_Lauf mit zeitversetzten Wirbeln, Armschwung und Schwungbein. D1339 · Stütze und Flug in `figur/kimodo.ts`. |
-| `spieler/kimodogelenke.ts` | D1338/1339 · Achsen, Scharniere, weiche Grenzen und Stiefelbindung beim Bau der Kimodo-Clips und in der Fußsperre. Ärmelbahn bei freier Bewegung ab Runde 13. |
+| `spieler/kimodostuetze.ts` | D1463 · Stützweg und Abrollen aus CMU 104_53 und den Laufaufnahmen auf das Spielrig übertragen. |
+| `spieler/kimodosprint.ts` | D1463 · Ganzkörperaufnahme CMU 104_53 mit zwei Wiederholungen in der Fußphase von Auf_Lauf. D1339 · Stütze und Flug in `figur/kimodo.ts`. |
+| `spieler/kimodogelenke.ts` | D1338/1339 · Achsen, Scharniere, Gelenkgrenzen und Stiefelbindung beim Bau der Kimodo-Clips und in der Fußsperre. Volle Grenzen für Aufnahmen ab kimodo30. |
+| `spieler/kimodojacke.ts` | D1463 · Dreieckskontakt von Unterarm und Hand mit der verformten Feldjacke. |
 | `spieler/kimodolauf.ts` | D1338 · Zwei Doppelschritte aus Auf_Lauf am ganzen Körper, Stützpunkte am Spielrig, Ballenbahnen zum Sprint und Arme nach Fußphase für Auslauf und Wende. |
 | `figur/kimodo.ts` | D1338 · `?kimodo=1` führt den Antritt aus CMU 143_03 nach zurückgelegtem Weg, Lauf, Auslauf, Wende und Sprint nach Weg, Steigung und Fußphase. |
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |

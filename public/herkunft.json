@@ -165,7 +165,7 @@
   "rolle": "Ganzkörperantritt aus CMU 143_03, Bilder 122 bis 239 (nullbasiert), 60 Hz nativ laut Fallprobe in .cache/referenz/cmu-lauf/QUELLEN.md trotz 120 Hz im BVH-Kopf, alle 118 Bilder gefiltert und übertragen, gespiegelt für den anderen Startfuß, Meshopt mit Quantisierung",
   "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH-Fassung von Bruce Hahne (cgspeed). The data used in this project was obtained from mocap.cs.cmu.edu.",
   "lizenz": "CMU erlaubt die Nutzung auch in verkauften Produkten. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
-  "quelle": "tools/aufnahmeclips.mjs --antritt, Beleg .cache/referenz/cmu-lauf/QUELLEN.md. Die lokale Quellennotiz vermutet für Serie 143 echte 60 Hz. Für den Wegabgleich gilt die deklarierte Zeitbasis, keine Beschleunigung aus der BVH übernehmen. 104_54 bis Runde 14, 104_53 und 127_03 nur zum Vergleich."
+  "quelle": "tools/aufnahmeclips.mjs --antritt, Beleg .cache/referenz/cmu-lauf/QUELLEN.md. Die Zeitbasis beträgt 60 Hz. 104_54 bis Runde 14, 104_53 und 127_03 beim Antritt nur zum Vergleich."
  },
  {
   "datei": "held/held-clips-schritt.glb und Beckenstützen in content/bewegung.json (D1462, nur ?kimodo=1)",
@@ -187,6 +187,13 @@
   "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH-Fassung von Bruce Hahne (cgspeed). The data used in this project was obtained from mocap.cs.cmu.edu.",
   "lizenz": "CMU erlaubt die Nutzung auch in verkauften Produkten. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
   "quelle": "node tools/aufnahmeclips.mjs --sprung, Beleg .cache/referenz/cmu-sprung/QUELLEN.md. Geladen mit Flos Ja am 27.12.2026."
+ },
+ {
+  "datei": "held/held-clips-sprung.glb → Auf_Sprint (D1463, nur ?kimodo=1)",
+  "rolle": "CMU 104_53, Doppelschritt [209,286) nullbasiert bei 120 Hz, Beinlänge 0,876 m, T-Kalibrierung, Übertragung aller Körpersegmente, Finger in Ruhe aus Idle (Quaternius, CC0). Schnitt mit zwölf überblendeten Bildern, Meshopt, Rotationen auf 16 Bit quantisiert.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/104. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "Nutzung im Spiel auch in verkauften Produkten erlaubt. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "Lokal mit Flos Ja vom 26.12.2026, .cache/referenz/cmu-lauf/QUELLEN.md. node tools/aufnahmeclips.mjs --sprint. Die Fallprobe ergibt bei 143_01, 143_02, 141_01, 141_02 60 statt deklarierter 120 Hz. Alle vier zeigen Trab. Die alte Werkzeugauswahl 143_01 ist in der ausgelieferten Laufbank nicht enthalten."
  },
  {
   "datei": "held/held-clips-kimodo.glb (D1338, nur ?kimodo=1)",

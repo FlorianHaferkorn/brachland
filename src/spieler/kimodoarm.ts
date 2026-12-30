@@ -5,7 +5,8 @@
 import { MathUtils, Quaternion as Q, Vector3 as V, type Object3D } from 'three';
 import { Nachlauf } from './kimodonachlauf.js';
 import A from '../../content/anatomie.json';
-import { GRAD } from '../figur/werte.js';
+import { FIGUR, GRAD } from '../figur/werte.js';
+import { Kimodojacke } from './kimodojacke.js';
 
 const {clamp}=MathUtils;
 const g=GRAD*(1-2**-18);
@@ -49,6 +50,12 @@ function abstandRechts(s:V,e:V,h:V) {
 const griffsuche=[2,0,1,3,4,5,6];
 const ausweichsuche=[7,8,9,10,11,12,...griffsuche];
 const verschoben=new V(), elleNeu=new V(), handNeu=new V(), zumBrustraum=new Q();
+const jacken=new WeakMap<Object3D,Kimodojacke>();
+function jackeAmRig(figur:Object3D) {
+  let jacke=jacken.get(figur);
+  if(!jacke) jacken.set(figur,jacke=new Kimodojacke(figur));
+  return jacke;
+}
 export class Kimodoarm {
   private beidhaendig=false;
   zweiterGriff=0;
@@ -138,7 +145,7 @@ export class Kimodoarm {
   readonly schaft=new V();
   private dauer=0;
 
-  constructor(figur:Object3D,seite:'l'|'r') {
+  constructor(private readonly figur:Object3D,seite:'l'|'r') {
     const kn=(n:string)=>knoten(figur.getObjectByName(n+'_'+seite)!);
     this.blatt=kn('clavicle');
     this.arm=kn('upperarm');
@@ -312,7 +319,7 @@ export class Kimodoarm {
    * diese Achse (alles rad) und der Schulterversatz in Metern.
    * Bei festem Tragegriff dürfen nur die linken Variablen mitgehen. */
   gemeinsam(R:Kimodoarm,dt:number,arbeit:boolean,hieb:boolean,aktiv:boolean,bindung:number,
-    stiel:number,nahgriff:number,fest:boolean,gleiten:number,rueckkehr:boolean) {
+    stiel:number,nahgriff:number,fest:boolean,gleiten:number,rueckkehr:boolean,tragen:number) {
     const L=this,s=this.nachlauf??=new Nachlauf(),{t,min,max}=s;
     // Beim Einstieg mitten in der Bewegung gibt es noch kein Vorgängerbild.
     for(const arm of [R,L]) if(!arm.bekannt) {
@@ -466,6 +473,13 @@ export class Kimodoarm {
         vektor(v,rueckkehr ? .24:genau?(aktiv?2:.45):aktiv?3:sprung?2:.85);
         vektor(v.copy(punkt).addScaledVector(R.linie,laenge).sub(stielziel),genau ? .015:.18);
         f[j++]=(genau ? .003:.08)*schub;
+        // Nach dem Lösen der zweiten Hand den Ellbogen in dieselbe
+        // Tragestellung überführen wie die Faust. Die Spitze allein
+        // lässt die Schwenkebene im letzten Mischbild unbestimmt.
+        if(tragen>0 && !bindung) {
+          vektor(v.copy(y).applyQuaternion(R.vorlage).sub(R.grenze),tragen*R.elle.b.position.length());
+          vektor(v.subVectors(R.oben,R.ursprung).sub(R.schulter),tragen);
+        }
       }
       if(bindung>0) {
         const ort=v.subVectors(L.griffpunkt,punkt).dot(R.linie)-laenge;
@@ -496,6 +510,85 @@ export class Kimodoarm {
     ellbogen.copy(L.knick).sub(L.ursprung);
     ende.copy(L.kuerzer).sub(L.ursprung);
     return schub;
+  }
+
+  /** Freie Spur. Kein Griffziel, keine Abstands- oder Haltungsvorgabe. */
+  aufnahme(dt:number,jacke:Kimodojacke|false=jackeAmRig(this.figur)) {
+    this.pruefeSeite(false);
+    this.spitze.setScalar(0);
+    this.griff.setScalar(0);
+    this.lies();
+    this.stelle(dt,false,false,false);
+    if(jacke) this.stoff(jacke);
+  }
+
+  /** Auch beim Ausweichen vor der Jacke gilt das Bewegungsfenster
+   * der gerade gelösten Aufnahme, insbesondere nach der Landung. */
+  imFenster(oben:V,ellbogen:Q) {
+    const hub=hebung(oben), hinten=rueck(oben), beuge=acos(1-2*(ellbogen.x**2+ellbogen.z**2));
+    const {min,max}=this;
+    return hub>=min[0] && hub<=max[0] && hinten>=min[1] && hinten<=max[1]
+      && beuge>=min[2] && beuge<=max[2];
+  }
+
+  /** Beim Lösen der zweiten Hand in den Ausweichschritt darf der
+   * Ellbogen der Hand nicht vorauseilen. Wie beim Zweihandgriff beide
+   * Wege im Raum ab Schultermitte messen. Nur den überzähligen Weg
+   * auf dem Oberarmbogen kürzen, der Ellbogenwinkel bleibt erhalten. */
+  loesen(rechts:Kimodoarm,dt:number) {
+    if(!this.bekannt || !rechts.bekannt)return;
+    mitte.addVectors(this.altSchulter,rechts.altSchulter).multiplyScalar(.5);
+    this.schritt.subVectors(this.altElle,mitte).applyQuaternion(this.altBrust);
+    this.weg.subVectors(this.altHand,mitte).applyQuaternion(this.altBrust);
+    this.arm.b.getWorldPosition(punkt);
+    mitte.addVectors(punkt,rechts.arm.b.getWorldPosition(v)).multiplyScalar(.5);
+    this.hand.b.getWorldPosition(ende).sub(mitte);
+    this.elle.b.getWorldPosition(ellbogen).sub(mitte);
+    const weg=ellbogen.distanceTo(this.schritt);
+    const rand=A.armfreiheit.handanteil*ende.distanceTo(this.weg)+dt*A.armfreiheit.vorlauf;
+    if(weg<=rand)return;
+    punkt.sub(mitte);
+    ziel.copy(ellbogen).lerp(this.schritt,1-rand/weg).sub(punkt).normalize();
+    delta.setFromUnitVectors(ellbogen.sub(punkt).normalize(),ziel);
+    this.blatt.b.getWorldQuaternion(q);
+    this.arm.b.quaternion.premultiply(delta.multiply(q).premultiply(q.invert()));
+  }
+
+  /** Beim Durchschwingen des Unterarms den Punkt der größten Annäherung
+   * an die Brustachse suchen. Die Schulterbreite liefert nur den Suchraum.
+   * Erst ein tatsächlicher Schnitt mit dem Stoff löst eine Drehung aus. */
+  private stoff(jacke:Kimodojacke) {
+    jacke.seitenweg=0;
+    const b=this.blatt.b,a=this.arm.b,seite=this.vz>0?'l':'r';
+    const achse=arm.copy(b.quaternion).multiply(a.quaternion);
+    punkt.copy(a.position).applyQuaternion(b.quaternion).add(b.position);
+    elleNeu.copy(this.elle.b.position).applyQuaternion(achse).add(punkt);
+    handNeu.copy(this.hand.b.position).applyQuaternion(achse.multiply(this.elle.b.quaternion)).add(elleNeu);
+    v.subVectors(handNeu,elleNeu).setY(0);
+    const t=clamp(-elleNeu.dot(v)/Math.max(1e-10,v.lengthSq()),0,1);
+    const nah=radial.copy(elleNeu).lerp(handNeu,t);
+    const r=Math.hypot(nah.x,nah.z),tiefe=Math.abs(punkt.x)-r;
+    if(tiefe<=0 || !jacke.schneidet(seite)) return;
+    // Nach vorn ausweichen, seitlich nur so weit, wie der Abstand
+    // zum Rumpf noch fehlt. Der Netztest übernimmt den letzten Rest.
+    const laenge=punkt.y-nah.y;
+    if(laenge<=0) return;
+    const max=FIGUR.kimodo.jacke;
+    const alpha=Math.min(max.medianGrad*GRAD,Math.atan2(tiefe,laenge));
+    const vor=clamp(nah.z/Math.max(1e-10,r),0,1);
+    const seit=this.vz*Math.sqrt(1-vor*vor);
+    q.setFromAxisAngle(v.set(-vor,0,seit),alpha);
+    // Ist der Ellbogen schon außen, kann die Beugeebene um den
+    // Oberarm drehen, ohne diesen noch weiter nach außen zu führen.
+    const frei=MathUtils.smoothstep(this.vz*(elleNeu.x-punkt.x),0,A.armfreiheit.radius);
+    if(frei) {
+      v.subVectors(elleNeu,punkt).normalize();
+      const hebel=u.subVectors(handNeu,elleNeu).cross(v).x;
+      q.slerp(rest.setFromAxisAngle(v,-Math.sign(hebel*this.vz)*alpha),frei);
+    }
+    const weg=(p:V)=>Math.abs(u.subVectors(p,punkt).applyQuaternion(q).add(punkt).x-p.x);
+    jacke.seitenweg=Math.max(weg(elleNeu),weg(handNeu));
+    a.quaternion.premultiply(q.multiply(b.quaternion).premultiply(rest.copy(b.quaternion).invert()));
   }
 
   stelle(dt:number,arbeit:boolean,hieb:boolean,gebunden:boolean,gleiten=0,tragen=false) {
@@ -601,13 +694,17 @@ export class Kimodoarm {
       }
       // Am vorderen Griff gilt die Schultergrenze auch für den
       // Ellbogenschwenk um die Schulter-Hand-Achse beim Loslassen.
-      if(vz>0 && this.bekannt) arm.copy(q.copy(this.vorher).rotateTowards(arm,A.schulter.tempo*g*dt));
+      if(vz>0 && this.beidhaendig && this.bekannt) arm.copy(q.copy(this.vorher).rotateTowards(arm,A.schulter.tempo*g*dt));
       v.copy(y).applyQuaternion(arm);
       const hub=clamp(hebung(v),min[0],max[0]), seit=Math.sin(hub);
       const tief=Math.min(seit,Math.sin(max[1]));
       const hoch=min[1]>0?-Math.sin(min[1]):seit;
       const hinten=clamp(v.z*seit/Math.max(1e-10,Math.hypot(v.x,v.z)),-tief,hoch);
       u.set((Math.sign(v.x)||vz)*Math.sqrt(Math.max(0,seit*seit-hinten*hinten)),-Math.cos(hub),hinten);
+      // Rückführgrenze auf dem kürzesten Bogen erreichen. Bei
+      // unveränderter Hebung würde der Ellbogen seitwärts ausbrechen.
+      if(!gebunden && !this.beidhaendig && -v.z>tief && hub===hebung(v))
+        u.set(v.x,v.y,0).setLength(Math.sqrt(1-tief*tief)).setZ(-tief);
       arm.premultiply(q.setFromUnitVectors(v,u)).normalize();
       freiheit=0;
       if(this.beidhaendig) {

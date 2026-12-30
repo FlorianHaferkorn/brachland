@@ -192,8 +192,7 @@ export class Kimodosprung {
       this.kante = fall;
       this.schnitt = hocke || this.tempo<regel.standBis ? this.bank.stand
         : this.tempo<=w.langsamBis ? this.bank.langsam : this.bank.lauf;
-      this.ausSprint = this.schnitt===this.bank.lauf && this.tempo>BEWEGUNG.laufen.gehen+1e-6
-        && this.tempo<BEWEGUNG.laufen.rennen.standard-1e-6;
+      this.ausSprint = this.schnitt===this.bank.lauf && this.tempo>BEWEGUNG.laufen.gehen+1e-6;
       this.spiegel = this.schnitt===this.bank.lauf && this.links;
       this.richtung = this.gier;
     }
@@ -219,9 +218,13 @@ export class Kimodosprung {
     if (luft.inLuft && !luft.seit) this.ersterSchritt=dt;
     this.t = hocke ? luft.einfedern!-vorlauf : aktiv ? luft.seit+this.ersterSchritt : flugzeit+this.seit;
     const ein = fall ? luft.seit-FIGUR.sprung.fallAb : this.t+vorlauf;
-    // Bei kürzerem Sprint die Kniebeugung von 49_05 bis zur Mitte des Abfangens erhalten.
+    // Beim Sprint die Kniebeugung von 49_05 bis zum tiefsten Bild
+    // des Abfangens erhalten (BVH-Bild 121, 0,967 s nach Bild 5).
     const auf = aktiv ? 1 : 1-smoothstep(this.seit,this.ausSprint ? daten.aus/2 : 0,daten.aus);
-    this.gewicht = auf*smoothstep(ein,0,w.ein);
+    // Bei 16_07 läuft der Abdruck mit 1,1-fachem Tempo. Entsprechend
+    // länger aus der Antrittsbewegung überblenden, damit die Hand beim
+    // gemeinsamen Vorschwingen nicht schon vor dem Abdruck umkehrt.
+    this.gewicht = auf*smoothstep(ein,0,w.ein*Math.max(1,daten.rate));
     if (!this.gewicht) return;
     const u = this.t-daten.druck;
     let zeit = daten.ab + u*daten.rate;
@@ -238,7 +241,11 @@ export class Kimodosprung {
       // Den Längsdrall aus 49_05 ab dem ersten Bild des Abdrucks
       // übernehmen. Kimodowechsel verteilt ihn über die verfügbare Zeit.
       const arm=aktiv && !fall && this.schnitt===this.bank.lauf && knochen.name.startsWith('upperarm');
-      knochen.quaternion.slerp(q,this.gewicht);
+      // Kimodowechsel begrenzt den Weg der Beine zur Aufnahme bereits.
+      // Zwei Blenden nacheinander verschieben den Abdruck in den Flug.
+      if (this.ausSprint && aktiv && !fall && /^(thigh|calf|foot|ball)_/.test(knochen.name))
+        knochen.quaternion.copy(q);
+      else knochen.quaternion.slerp(q,this.gewicht);
       if (arm && this.gewicht<1) {
         dreh.copy(knochen.quaternion).invert().multiply(q);
         knochen.quaternion.multiply(dreh.setFromAxisAngle(hoch,2*Math.atan2(dreh.y,dreh.w)));

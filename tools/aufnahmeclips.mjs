@@ -1,6 +1,6 @@
 /** node tools/aufnahmeclips.mjs — BVH in der T-Ruhe, Y oben, linke Seite +X.
  * liste.json enthält Ziel→Quelle unter karte und nullbasierte Bereiche [von,bis).
- * 100style mit 30 Hz, CMU mit 60 Hz (143_03 nativ, sonst aus 120 Hz). Keine Änderungen am Spiel.
+ * 100style mit 30 Hz, CMU mit 60 Hz (143_03 nativ, sonst aus 120 Hz), Auf_Sprint mit 120 Hz.
  */
 import {tsImport} from 'tsx/esm/api';
 import {NodeIO, PropertyType} from '@gltf-transform/core';
@@ -324,15 +324,13 @@ const richtung=(p,k,s)=>minus(p[segmente[k]+'_'+s],p[k+'_'+s]);
 const summiere=A=>A.reduce((v,u)=>v.add(u),new V());
 const laeufe=[
   ['Auf_Lauf',[['16_45',38,120],['16_46',42,128]]],
-  ['Auf_Sprint',[['143_01',29,71]]],
   ['Auf_Anlauf',[['127_03',81,293]],true],
   ['Auf_Abstoppen',[['127_05',1,387]],true]
 ];
 const referenzen=new Map();
-function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false){
-  // 143_03 trägt die falsche Taktangabe. Fallprobe bei 60 Hz
-  // in .cache/referenz/cmu-lauf/QUELLEN.md. Alle Schlüssel behalten.
-  const hz=id==='143_03'?60:120, schritt=hz/60;
+function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false,raster=60){
+  // Falsche Taktangabe. Fallprobe in .cache/referenz/cmu-lauf/QUELLEN.md.
+  const hz=['143_01','143_02','143_03','141_01','141_02'].includes(id)?60:120, schritt=hz/raster;
   const {bilder:B,faktor,deklaration}=einlesen(datei,cmu,hz);
   const t=B[0], ende=B[Math.min(bis,B.length-1)];
   const delta=flach(minus(ende.p,B[von].p));
@@ -387,11 +385,11 @@ function abschnitt([id,von,bis],offen,datei=pfad(id),stand=false){
     [hz===120?'kontakt120':'kontakt60']:folge(schritt*n,i=>seiten.map(s=>kontakt(von+i,s)))}};
 }
 
-function laufbilder(job,teile){
+function laufbilder(job,teile,hz=60){
   const B=teile.flatMap(t=>folge(t.n,t.bild));
   const n=B.length;
   if(!job.offen){
-    job.solltempo=teile.reduce((v,t)=>v+t.weg,0)*60/n;
+    job.solltempo=teile.reduce((v,t)=>v+t.weg,0)*hz/n;
     let anfang=0;
     for(const [j,t] of teile.entries()){
       const vor=ring(teile,j-1);
@@ -399,6 +397,7 @@ function laufbilder(job,teile){
         const r=ring(B,anfang+h),u=vor.bild(vor.n+h),v=t.bild(h),g=sanft((h+7)/12);
         r.p=u.p.lerp(v.p,g);
         r.rumpf=u.rumpf.lerp(v.rumpf,g);
+        if(job.ziel==='Auf_Sprint') r.armquelle=Object.fromEntries(namen.map(k=>[k,u.quelle[k].lerp(v.quelle[k],g)]));
         for(const k of namen)r.w[k]=u.w[k].slerp(v.w[k],g);
       }
       anfang+=t.n;
@@ -554,14 +553,21 @@ function laufBeine(B,job){
 
 const {gelenkfolge}=await tsImport('../src/spieler/kimodogelenke.ts',import.meta.url);
 const gelenkeKim=(B,name)=>gelenkfolge(B.map(r=>r.q),lokal,k=>versatz(k).length(),name);
-const puffer=wurzel.listBuffers()[0];
-function schreibe(name,B,hz=30,offen=false,auswahl=spuren){
-  const clip=d.createAnimation(name);
-  const daten=(typ,x)=>d.createAccessor().setType(typ).setArray(Float32Array.from(x)).setBuffer(puffer);
+function schreibe(name,B,hz=30,offen=false,auswahl=spuren,bank=d){
+  const ziel=bank.getRoot(),puffer=ziel.listBuffers()[0];
+  const karten=Object.fromEntries(ziel.listNodes().map(n=>[n.getName(),n]));
+  const clip=bank.createAnimation(name);
+  // Die Sprungbank bleibt im Meshopt-Modus QUANTIZE. Die neuen
+  // Rotationen explizit als normierte vorzeichenbehaftete 16 Bit packen.
+  const daten=(typ,x)=>{
+    const a=bank.createAccessor().setType(typ).setBuffer(puffer);
+    if(name==='Auf_Sprint' && typ==='VEC4')return a.setArray(Int16Array.from(x,v=>Math.round(32767*v))).setNormalized(true);
+    return a.setArray(Float32Array.from(x));
+  };
   const zeit=daten('SCALAR',folge(B.length+Number(!offen),i=>i/hz));
   function spur(k,pfad,werte){
-    const sampler=d.createAnimationSampler().setInput(zeit).setOutput(daten(pfad==='rotation'?'VEC4':'VEC3',werte));
-    clip.addSampler(sampler).addChannel(d.createAnimationChannel().setSampler(sampler).setTargetNode(knoten[k]).setTargetPath(pfad));
+    const sampler=bank.createAnimationSampler().setInput(zeit).setOutput(daten(pfad==='rotation'?'VEC4':'VEC3',werte));
+    clip.addSampler(sampler).addChannel(bank.createAnimationChannel().setSampler(sampler).setTargetNode(karten[k]).setTargetPath(pfad));
   }
   const reihe=offen?B:[...B,B[0]];
   spur('pelvis','translation',reihe.flatMap(r=>r.p.toArray()));
@@ -777,11 +783,112 @@ if(process.argv.includes('--ausweichen')){
   process.exit(0);
 }
 
+// Schulterbreite und Armlängen der Spielfigur statt des BVH-Rigs.
+// Die Schultermitte liegt bei 104_53 im Mittel 1 cm vor Neck1.
+// Die Beugeebene um die Oberarmachse drehen, bis der Handabstand
+// im selben Verhältnis zur Schulterbreite steht wie in der BVH.
+// Der Ellbogenwinkel bleibt erhalten. Der Oberarm folgt bis zum Anschlag.
+const {MASSE}=await tsImport('../src/spieler/koerpermass.ts',import.meta.url);
+function sprintarme(B){
+  const m=MASSE.w,halb=m.schultern/2;
+  const anatomie=json('content/anatomie.json');
+  const neutral=new Q().fromArray(anatomie.neutral.spine_03).normalize();
+  const hinten=-Math.sin(anatomie.schulter.zurueck*grad);
+  const mittelpunkt=p=>p.upperarm_l.clone().lerp(p.upperarm_r,.5);
+  const vor=mittel(B.map(r=>r.quelle.neck_01.z-mittelpunkt(r.quelle).z));
+  const arm=seiten.map(s=>{
+    const a=pos('clavicle_'+s).x,b=pos('upperarm_'+s).x;
+    return versatz('upperarm_'+s).multiplyScalar((Math.sign(b)*halb-a)/(b-a));
+  });
+  const schultern=({w},winkel)=>seiten.map((s,i)=>arm[i].clone()
+    .applyQuaternion(w['clavicle_'+s]).applyQuaternion(um(i?winkel:-winkel))
+    .add(minus(versatz('clavicle_'+s),versatz('neck_01')).applyQuaternion(w.spine_03)));
+  let winkel=0;
+  for(let i=0;i<6;i++) winkel+=(vor+mittel(B.flatMap(r=>schultern(r,winkel).map(v=>v.z))))/halb;
+  for(const r of B){
+    const {w,armquelle:p=r.quelle}=r,[l,rechts]=schultern(r,winkel),breite=l.distanceTo(rechts);
+    const quer=flach(minus(versatz('thigh_l'),versatz('thigh_r')).applyQuaternion(w.pelvis)).normalize();
+    const achse=flach(minus(p.thigh_l,p.thigh_r)).normalize();
+    for(const [i,s] of seiten.entries()){
+      w['clavicle_'+s].premultiply(um(i?winkel:-winkel));
+      const oben=versatz('lowerarm_'+s).applyQuaternion(w['upperarm_'+s]).normalize();
+      // Nur den Überschuss jenseits der anatomischen Rückführgrenze
+      // am Zielrig abtragen, bevor die Beugeebene übertragen wird.
+      const brust=neutral.clone().multiply(w.spine_03.clone().invert());
+      const lokal=oben.clone().applyQuaternion(brust);
+      if(lokal.z<hinten){
+        const ziel=lokal.setZ(0).setLength(Math.sqrt(1-hinten*hinten)).setZ(hinten).applyQuaternion(brust.invert());
+        const d=new Q().setFromUnitVectors(oben,ziel);
+        for(const k of ['upperarm','lowerarm','hand'])w[k+'_'+s].premultiply(d);
+        oben.copy(ziel);
+      }
+      const unten=versatz('hand_'+s).applyQuaternion(w['lowerarm_'+s]).normalize();
+      const ort=minus(p['hand_'+s],mittelpunkt(p)).dot(achse)/p.upperarm_l.distanceTo(p.upperarm_r);
+      const ziel=Math.sign(ort)*Math.max(.5,Math.min(1.35,2*Math.abs(ort)))*breite/2;
+      const schulter=minus(l,rechts).dot(quer)*(i?-.5:.5);
+      const mitte=oben.dot(quer)*oben.dot(unten);
+      const cos=unten.dot(quer)-mitte,sin=new V().crossVectors(oben,unten).dot(quer);
+      const phase=Math.atan2(sin,cos);
+      const wert=((ziel-schulter-m.oberarm*oben.dot(quer))/m.unterarm-mitte)/Math.hypot(sin,cos);
+      const drall=phase-Math.sign(phase)*Math.acos(Math.max(-1,Math.min(1,wert)));
+      const d=new Q().setFromAxisAngle(oben,drall);
+      for(const k of ['upperarm','lowerarm','hand'])w[k+'_'+s].premultiply(d);
+    }
+  }
+  console.log('Schultermitte vor Neck1 in m und Drehung in Grad',vor,winkel/grad);
+}
+// D1463. Ein ganzer Doppelschritt um 0,64 s, im gleichmäßigen
+// Abschnitt ab 1,70 s. Minimale mittlere quadratische Abweichung
+// der 22 beckenrelativen Gelenkorte, vor Kalibrierung und Nahtblende.
+function sprintaufnahme(bank){
+  const id='104_53',hz=120;
+  const {bilder}=einlesen(pfad(id),cmu,hz);
+  let von,bis,fehler=Infinity;
+  for(let i=1.70*hz;i<bilder.length;i++){
+    for(let j=i+70;j<=i+84 && j<bilder.length;j++){
+      const u=bilder[i],v=bilder[j];
+      const kosten=mittel(namen.map(k=>minus(u.orte[k],u.p).distanceToSquared(minus(v.orte[k],v.p))));
+      if(kosten<fehler){von=i;bis=j;fehler=kosten;}
+    }
+  }
+  const ziel='Auf_Sprint',job={ziel};
+  const teil=abschnitt([id,von,bis],false,pfad(id),false,hz);
+  const B=laufbilder(job,[teil],hz);
+  richteRumpf(B);
+  sprintarme(B);
+  lokalisiere(B);
+  schreibe(ziel,B,hz,false,spuren,bank).setExtras({cmu:id,von,bis,hz,tempo:job.solltempo});
+  console.log(ziel,{id,von,bis,hz,tempo:job.solltempo,nahtVorBlendeM:Math.sqrt(fehler)});
+}
+
+const sprungdatei='public/figuren/held/held-clips-sprung.glb';
+async function sprungbank(bank){
+  sprintaufnahme(bank);
+  await bank.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}),meshopt({encoder:MeshoptEncoder,level:'medium'}));
+  const aus=await io.writeBinary(bank);
+  const neu=(await io.readBinary(aus)).getRoot();
+  const B=referenzen.get('Auf_Sprint'),R=abtasten(neu,'Auf_Sprint',120);
+  if(R.length!==B.length+1||R.some((r,i)=>namen.some(k=>r.q[k].angleTo(ring(B,i).q[k])>.01*grad)))
+    throw Error('Gelenkspuren prüfen Auf_Sprint');
+  console.log('Auf_Sprint gegen BVH in Grad',abweichung(B,R.slice(0,-1)));
+  return {aus,neu};
+}
+// Einzelbau lässt die vier bisherigen Animationen unverändert.
+if(process.argv.includes('--sprint')){
+  const bank=await io.read(sprungdatei);
+  for(const c of bank.getRoot().listAnimations())if(c.getName()==='Auf_Sprint'){
+    for(const s of [...c.listSamplers(),...c.listChannels()])s.dispose();
+    c.dispose();
+  }
+  writeFileSync(sprungdatei,(await sprungbank(bank)).aus);
+  process.exit(0);
+}
+
 // Die fünf ersten Bilder (einschließlich der T-Kalibrierung) entfallen
 // wie in sprungmess.py. Zeit 0 entspricht damit BVH-Bild 5, nullbasiert.
 // Nur jedes zweite Bild übernehmen, kein Schnitt zwischen Aufnahmen.
 if(process.argv.includes('--sprung')){
-  const ausgabe='public/figuren/held/held-clips-sprung.glb';
+  const ausgabe=sprungdatei;
   const auswahl=[
     ['Kim_SprungStand','16_02',467],
     ['Kim_SprungLangsam','16_07',423],
@@ -832,8 +939,7 @@ if(process.argv.includes('--sprung')){
     gelenkeKim(B,ziel);
     schreibe(ziel,B,60,true);
   }
-  await d.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}));
-  const aus=await io.writeBinary(d), bank=(await io.readBinary(aus)).getRoot();
+  const {aus,neu:bank}=await sprungbank(d);
   for(const [ziel] of auswahl){
     const B=referenzen.get(ziel),R=abtasten(bank,ziel,60);
     if(R.length!==B.length||R.some((r,i)=>namen.some(k=>r.q[k].angleTo(B[i].q[k])>.01*grad)))
@@ -1191,7 +1297,7 @@ const spitze=[...neue].sort((a,b)=>b.winkelruck-a.winkelruck)[0];
 const bericht=[
   '# Aufnahmen auf dem Held-Skelett',
   'Mit `node tools/aufnahmeclips.mjs` aus dem Repo-Stamm erzeugt. '+neue.length+
-  ' Clips, davon vier CMU-Clips mit 60 Hz und die übrigen mit 30 Hz. NodeIO hat die Meshopt-GLB zurückgelesen und alle Accessor-Werte auf Endlichkeit geprüft. Die vier Bestandsclips dienen nur dem Vergleich.',
+  ' Clips, davon drei CMU-Clips mit 60 Hz und die übrigen mit 30 Hz. NodeIO hat die Meshopt-GLB zurückgelesen und alle Accessor-Werte auf Endlichkeit geprüft. Die vier Bestandsclips dienen nur dem Vergleich.',
   '## Bodenkontakt und Schnitt',
   tabelle(['Clip','Quelle · Bilder','s','m/s','Schritte/min','Gleiten mm','Sohle mm','Naht ° / cm','Letzter Schritt ° / cm'],r=>[
     r.quellen?r.quellen.map(q=>q.datei.split('/').at(-1)+' '+q.bereich.join('–')).join(' + '):r.bereich?r.datei.split('/').at(-1)+' '+r.bereich.join('–'):'held-clips.glb komplett',
@@ -1217,7 +1323,7 @@ const bericht=[
   'Kontakt und Flug sind Gesamtdauern je Clip. Doppelstütze zählt einmal. Links und rechts stehen separat in messung.json. Die Aufnahme liefert eine Schätzung ohne Kraftplatte. Pro Fuß zählen Knöchel minus 6 cm und ToeBase. Der tiefere Punkt muss unter 6,8 cm liegen. Einer der Punkte höchstens 2,5 cm über diesem Minimum muss sich in der Welt langsamer als 0,78 m/s bewegen (Differenz über bis zu vier Quellintervalle, auf Beinlänge des Helden skaliert). Die engen Grenzen erfassen vor allem die ruhige Stützphase und können den Flug überschätzen. Im Clip zählt der gemessene Sohlenabstand nach Rücklesen. Das 60-Hz-Raster und verworfene isolierte Kontaktbilder erklären Zeitunterschiede.',
   'Winkel als Mittel / Maximum der absoluten Abweichung über jedes ausgegebene Bild gegen die unverblendeten Gelenkorte der Aufnahme in Laufrichtung. Knie und Oberschenkel umfassen beide Seiten. Gemessen werden die Beugung, der räumliche Winkel zwischen den Oberschenkelrichtungen und die Neigung Becken–Hals gegen die Vertikale. Knieruck misst die Änderung der lokalen Drehschritte am Unterschenkel.',
   'Bild 0 wurde auf seitlich gestreckte Oberarme, senkrechte Oberschenkel und identischen Startort geprüft und ausgeschlossen. CMU liefert 120 Hz und 0,0564444 m je Einheit. Das Verhältnis der linken Beinlängen skaliert die Orte. Die T-Pose kalibriert Weltrotationen sowie Arm-, Bein- und Fußrichtungen. Die Wirbelkette richtet den Hals auf die gemessene Rumpfachse aus. Oberkörper, Kopf, Hände und Becken bleiben außerhalb der Schnitte ungefiltert. Finger stammen aus Idle.',
-  'Auf_Lauf enthält zwei Doppelschritte. 143_01 bietet für Auf_Sprint mehr Platz zum Überblenden als 141_01. Die Schleifen übernehmen den skalierten Weg pro Dauer ohne Taktänderung. Jeder Schnitt mischt zwölf Bilder (0,20 s, sieben davor und fünf ab Schnitt) mit dem benachbarten Take. Das Sprintertempo bleibt bei '+format(neue.find(r=>r.ziel==='Auf_Sprint').solltempo,2)+' m/s. Die hohe Schrittfrequenz folgt dem kurzen Quellzyklus.',
+  'Auf_Lauf enthält zwei Doppelschritte. Jeder Schnitt mischt zwölf Bilder (0,20 s, sieben davor und fünf ab Schnitt) mit dem benachbarten Take. Auf_Sprint entsteht mit --sprung aus CMU 104_53. Die falsch beschrifteten 141_01, 141_02, 143_01 und 143_02 haben 60 Hz und zeigen Trab.',
   'Die Fußneigung folgt der Aufnahme. Der tiefere Sohlenpunkt bestimmt den Auftritt. Die IK optimiert den Anker je Kontakt und einen konstanten Höhenversatz pro Clip auf die gemessene Beinbeugung. Im Flug gibt es keine Bindung oder zusätzliche Beckenabsenkung. Die Korrektur klingt über bis zu sieben Bilder aus. Freie Sohlen erhalten 7 mm Mindestabstand, die Beine mindestens 1,2 mm Streckreserve. Eine leichte Glättung (1:2:1) betrifft nur Zehen und freie Ober- und Unterschenkel zwischen kontaktfreien Nachbarbildern.',
   ...neue.filter(r=>r.offen).map(r=>r.ziel+' bewegt sich von '+format(r.weg[1]*60,2)+' auf '+format(r.weg.at(-1)*60,2)+' m/s (erstes und letztes Intervall), insgesamt '+format(r.weg.reduce((a,b)=>a+b,0),3)+' m. Anschluss '+(r.ziel==='Auf_Anlauf'?'am Ende':'am Anfang')+' bei Phase '+format(r.phase,5)+' von Auf_Lauf.'),
   'Die Übergänge sind offen. weg[i] in messung.json ist der Vorwärtsweg in Metern seit dem vorherigen Bild, weg[0] = 0. Nur die entnommene Bahn wird über 25 Quellbilder gemittelt. Gleiten wird gegen das jeweilige Intervall geprüft. Das Tabellentempo ist die Messung am Fuß einschließlich der Standzeiten. Die Phase liegt zwischen 0 und 1 über beide Doppelschritte, bestimmt über vier benachbarte Posen mit dreifachem Gewicht der Beinrichtungen. Sie ist eine Annäherung. Der tiefe Bremsschritt in 127_05 führt zu einem großen Hub und zur größten Abweichung der Kniebeugung. Die Anschlussposen sind nicht identisch.',

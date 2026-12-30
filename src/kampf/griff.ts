@@ -261,7 +261,7 @@ export interface Griff {
   /** Gibt dem Mixer die Bewegung des Clips zurück. */
   loese(): void;
   /** Liefert nach Mixer und Gleiten das Gewicht der linken Hand von 0 bis 1. */
-  schritt(): number;
+  schritt(einhaendig?:boolean): number;
   weg(): void;
 }
 
@@ -370,7 +370,7 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
       }
     },
     loese() { for (const t of alle) if (t.q.equals(t.gesetzt)) t.q.copy(t.frei); zurueck(); },
-    schritt() {
+    schritt(einhaendig=false) {
       if (!waffe.visible || waffe.parent !== handR) { R.neu = true; if (L) L.neu = true; return 0; }
       for (const t of alle) t.frei.copy(t.q);
       lage.p.copy(waffe.position); lage.q.copy(waffe.quaternion);
@@ -378,7 +378,10 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
       // Griffstelle der rechten Hand am Stiel, wie im Clip.
       waffe.worldToLocal(_r.fromArray(g.r![0].ort).applyMatrix4(handR.matrixWorld)); const yR = _r.y;
       let w = 0;
-      if (L) {
+      // D1463. Das Kreuzen der Hände im aufgenommenen Ausweichschritt
+      // ist kein Griffbefehl. Die zweite Hand bleibt an ihrer Spur.
+      if (L && einhaendig) L.neu = true;
+      else if (L) {
         L.hand.updateWorldMatrix(true, false);
         waffe.worldToLocal(handR.getWorldPosition(_h)); waffe.worldToLocal(L.hand.getWorldPosition(_l));
         const w0 = Math.min(1, Math.max(0, (GREIFT.los - Math.hypot(_l.x - _h.x, _l.z - _h.z)) / (GREIFT.los - GREIFT.fest))); w = w0 * w0 * (3 - 2 * w0);

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 
 const an = typeof location === 'undefined' || new URLSearchParams(location.search).get('kleiderfall') !== '0';
 const formen = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** Erster Index der beiden zusätzlichen Kimodo-Formen für Stoffdruck. */
+export const druckformen = new WeakMap<THREE.BufferGeometry, number>();
 /** Maximale Auslenkung in der Bindepose für die bewegte Sicht- und Schattenhülle. */
 export const saumRadius = new WeakMap<THREE.BufferGeometry, number>();
 
@@ -35,8 +37,15 @@ function saumGeometrie(original: THREE.BufferGeometry): THREE.BufferGeometry {
     return aus.set(dx * .115 * f, .035 * f, dz * .115 * f);
   };
   geo.morphTargetsRelative = true;
-  geo.morphAttributes.position = [];
-  geo.morphAttributes.normal = [];
+  geo.morphAttributes.position ??= [];
+  geo.morphAttributes.normal ??= [];
+  if (druckformen.get(original) === 0) {
+    // Beim erneuten Einhängen am selben Rig liegen die Druckformen
+    // vor den sechs Saumformen. Ihre Indizes am Arm bleiben gültig.
+    druckformen.set(geo, 0);
+    while (geo.morphAttributes.normal.length < geo.morphAttributes.position.length)
+      geo.morphAttributes.normal.push(new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
+  }
   const maxima = new Float32Array(6);
   for (let art = 0; art < 6; art++) {
     const xyz = new Float32Array(pos.count * 3), normalen = new Float32Array(pos.count * 3);
@@ -77,9 +86,15 @@ export function baueKleiderfall(figur: THREE.Object3D) {
     ?? figur.getObjectByName('Female_Peasant_Body') ?? figur.getObjectByName('Male_Peasant_Body') ?? mitSaum(figur);
   if (!(rock instanceof THREE.SkinnedMesh)) return null;
   const original = rock.geometry;
-  if (original.morphAttributes.position?.length) return null;
+  const anfang = original.morphAttributes.position?.length ?? 0;
+  if (anfang && (anfang !== 2 || druckformen.get(original) !== 0)) return null;
+  const alt = rock.morphTargetInfluences, namen = rock.morphTargetDictionary;
   rock.geometry = saumGeometrie(original);
   rock.updateMorphTargets();
+  if (anfang && alt) {
+    alt.push(0,0,0,0,0,0);
+    rock.morphTargetInfluences = alt;
+  }
   const gewicht = rock.morphTargetInfluences!;
   const links = figur.getObjectByName('thigh_l')?.quaternion, rechts = figur.getObjectByName('thigh_r')?.quaternion;
   let altX = NaN, altY = 0, altZ = 0, altGier = 0, altHubtempo = 0;
@@ -91,7 +106,7 @@ export function baueKleiderfall(figur: THREE.Object3D) {
       altX = x; altY = y; altZ = z; altGier = gier;
       const weg = Math.hypot(dx, dz);
       if (!Number.isFinite(weg) || dt <= 0 || dt > .25 || weg > 2.5 || Math.abs(dy) > 2.5) {
-        gewicht.fill(0); lage.fill(0); tempo.fill(0); altHubtempo = 0; return;
+        gewicht.fill(0, anfang, anfang + 6); lage.fill(0); tempo.fill(0); altHubtempo = 0; return;
       }
       if (weg === 0 && dy === 0 && dreh === 0 && !altHubtempo && !lage[0] && !lage[1] && !lage[2] && !lage[3]) return;
       const c = Math.cos(gier), s = Math.sin(gier);
@@ -121,14 +136,15 @@ export function baueKleiderfall(figur: THREE.Object3D) {
         if (!ziel && Math.abs(lage[i]) < .0001 && Math.abs(tempo[i]) < .001) lage[i] = tempo[i] = 0;
       }
       const quer = c * lage[0] - s * lage[1], laengs = s * lage[0] + c * lage[1];
-      gewicht[0] = Math.max(0, quer); gewicht[1] = Math.max(0, -quer);
-      gewicht[2] = Math.max(0, laengs); gewicht[3] = Math.max(0, -laengs);
-      gewicht[4] = THREE.MathUtils.clamp(lage[2], -1, 1); gewicht[5] = THREE.MathUtils.clamp(lage[3], -1, 1);
+      gewicht[anfang] = Math.max(0, quer); gewicht[anfang+1] = Math.max(0, -quer);
+      gewicht[anfang+2] = Math.max(0, laengs); gewicht[anfang+3] = Math.max(0, -laengs);
+      gewicht[anfang+4] = THREE.MathUtils.clamp(lage[2], -1, 1); gewicht[anfang+5] = THREE.MathUtils.clamp(lage[3], -1, 1);
     },
     loese() {
       rock.geometry = original;
-      rock.morphTargetInfluences = undefined;
-      rock.morphTargetDictionary = undefined;
+      if (anfang && alt) alt.length = anfang;
+      rock.morphTargetInfluences = alt;
+      rock.morphTargetDictionary = namen;
     },
   };
 }

@@ -1,6 +1,8 @@
 /** Kontaktpunkte des echten Stiefelnetzes. Ferse, Ballen und Seitenkanten folgen dem Original-Skinning. */
 import * as THREE from 'three';
 import { zweiKnochen } from './fussik.js';
+import { beinebene } from './kimodogelenke.js';
+import { FIGUR, GRAD } from '../figur/werte.js';
 import { federSchritt, neueFeder } from '../figur/feder.js';
 
 type Bindepunkt = { knochen: THREE.Object3D; x: number; y: number; z: number; gewicht: number };
@@ -79,6 +81,8 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
   for (const k of knochen) einordnen(k);
   const beteiligte = [...kette], clip = [0,0], spalt = [0,0], hub = [0,0], last = [0,0];
   const ziel = new THREE.Vector3(), vorne = new THREE.Vector3(), drehung = new THREE.Quaternion();
+  const oben = new THREE.Quaternion(), schuh = new THREE.Quaternion();
+  const ballen = kimodo ? ['ball_l','ball_r'].map(n=>figur.getObjectByName(n)!) : undefined;
   const standorte = beine.map(() => new THREE.Vector3());
   const versatz = beine.map(() => new THREE.Vector2());
   const tiefsteProbe = [0, 0];
@@ -118,7 +122,7 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
       trug[i] = traegt;
       if (!ober || !unter || !fuss || (!gebunden && v.lengthSq() === 0)) continue;
       fuss.getWorldPosition(ziel);
-      liesPunkt(i);
+      if(steht && ballen) ballen[i].getWorldPosition(aufstand); else liesPunkt(i);
       if (traegt && warGebunden && !imStand) {
         let dx = 0, dz = 0, gewicht = 0;
         const alt = zuvor[i], neu = aktuell[i];
@@ -134,14 +138,14 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
         if (gewicht > 0) v.set(dx / gewicht, dz / gewicht).multiplyScalar(1 - nachgeben).clampLength(0,.18);
         else v.multiplyScalar(1 - nachgeben);
       } else if (steht && warGebunden) {
-        if (tiefsteProbe[i] !== letzterPunkt[i]) ort.set(aufstand.x + v.x, 0, aufstand.z + v.y);
+        if (!ballen && tiefsteProbe[i] !== letzterPunkt[i]) ort.set(aufstand.x + v.x, 0, aufstand.z + v.y);
         const kontakt = 1 - THREE.MathUtils.smoothstep(clip[i] - Math.min(clip[0], clip[1]), .012, .05);
-        v.set(ort.x - aufstand.x, ort.z - aufstand.z).multiplyScalar(kontakt * (1 - nachgeben)).clampLength(0, .18);
+        v.set(ort.x - aufstand.x, ort.z - aufstand.z).multiplyScalar(ballen ? 1 : kontakt * (1 - nachgeben)).clampLength(0, .18);
       } else v.multiplyScalar(1 - nachgeben);
-      if (v.lengthSq() > .000001) {
+      if (v.lengthSq() > (kimodo && steht ? 1e-12 : .000001)) {
         ziel.x += v.x; ziel.z += v.y;
         zweiKnochen(ober, unter, fuss, ziel, vorne);
-        liesPunkt(i);
+        if(steht && ballen) ballen[i].getWorldPosition(aufstand); else liesPunkt(i);
       } else {
         v.set(0, 0);
       }
@@ -181,6 +185,9 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
   };
   // D1338: Dieselben Hautproben am Ziel des Knöchels auswerten. Nur Fuß und
   // Ballen tragen die Sohle. So genügt eine IK, auch wenn die Zehen abrollen.
+  // Rundungsreserve für die iterative Sohlenlösung. Deren Abbruch
+  // liegt bei 10 µm je Achse, auch nach dem zweiten IK-Schritt.
+  const reserve=kimodo ? .00005 : 0;
   function knoechelhoehe(i: number, x: number, z: number, q: THREE.Quaternion, ballen: THREE.Object3D,
     hoehe: (x: number, z: number) => number): number {
     let hoch = -Infinity;
@@ -197,7 +204,7 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
       ziel.applyQuaternion(q);
       hoch = Math.max(hoch, hoehe(x + ziel.x, z + ziel.z) - ziel.y);
     }
-    return hoch;
+    return hoch+reserve;
   }
   return {
     knoechelhoehe,
@@ -224,13 +231,28 @@ export function baueSohlenkontakt(figur: THREE.Object3D, kimodo = false) {
       const becken = weich > 0 && dt > 0 ? federSchritt(beckenFeder, ganz, weich, dt) : ganz;
       figur.position.y += becken;
       for (let i = 0; i < 2; i++) {
-        let anheben = hub[i] - becken;
+        let anheben = hub[i] - becken + reserve;
         if (weich > 0 && anheben < 0) anheben *= last[i];
-        if ((weich > 0 ? Math.abs(anheben) : anheben) <= .0005 || (last[i] < .01 && spalt[i] + becken >= 0)) continue;
+        if ((weich > 0 ? Math.abs(anheben) : anheben) <= (kimodo ? 0 : .0005) || (last[i] < .01 && spalt[i] + becken >= 0)) continue;
         const [ober, unter, fuss] = beine[i];
         if (!ober || !unter || !fuss) continue;
         fuss.getWorldPosition(ziel); ziel.y += anheben;
         zweiKnochen(ober, unter, fuss, ziel, vorne);
+      }
+      if (kimodo && steht) {
+        // Beim Halt kann die letzte Sohlenkorrektur das Scharnier aus
+        // der zulässigen Ebene drehen. Knöchel und Stiefellage erhalten.
+        for (const [ober, unter, fuss] of beine) {
+          if (!ober || !unter || !fuss) continue;
+          const becken = ober.parent!.quaternion;
+          oben.multiplyQuaternions(becken, ober.quaternion).normalize();
+          ziel.set(1,0,0).applyQuaternion(oben);
+          if (Math.abs(Math.atan2(ziel.y,ziel.x)) <= FIGUR.kimodo.gelenke.ebene*GRAD) continue;
+          schuh.copy(oben).multiply(unter.quaternion).multiply(fuss.quaternion);
+          beinebene(oben,unter.quaternion,unter.position.length(),fuss.position.length());
+          ober.quaternion.copy(becken).invert().multiply(oben);
+          fuss.quaternion.copy(oben).multiply(unter.quaternion).invert().multiply(schuh);
+        }
       }
       if (kurve) messen(spalt, hoehe, zuvor);
     },

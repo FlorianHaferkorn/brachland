@@ -40,7 +40,7 @@ export function winkelprobe(figur:T.Object3D) {
       const knie=new T.Euler().setFromQuaternion(q('calf'),'XZY'), fuss=winkel(delta('foot')), zehe=winkel(delta('ball'));
       const ellbogen=new T.Euler().setFromQuaternion(basis.clone().invert().multiply(q('lowerarm')).multiply(basis),'XZY');
       const hand=delta('hand'), d=drall(hand);
-      const h=winkel(um(y,-d).multiply(hand));
+      const h=y.clone().applyQuaternion(hand).applyAxisAngle(y,-d);
       const arm=ruhe.upperarm.clone().invert().multiply(q('upperarm'));
       const schritt=anfang || !vorher ? 0 : drall(vorher.invert().multiply(arm));
       vorher=arm.clone();
@@ -53,7 +53,7 @@ export function winkelprobe(figur:T.Object3D) {
         Knie:knie.x, KnieSeit:knie.z, KnieDrall:knie.y,
         Fuss:-fuss.x, FussSeit:fuss.z, Spitze:-seite*fuss.y,
         Ballen:-zehe.x, BallenSeit:zehe.z, BallenDrall:zehe.y,
-        Hand:-h.z, HandSeit:h.x, Unterarm:d+ellbogen.y,
+        Hand:Math.atan2(seite*h.x,h.y), HandSeit:Math.asin(T.MathUtils.clamp(h.z,-1,1)), Unterarm:d+ellbogen.y,
         Elle:ellbogen.x, ElleSeit:ellbogen.z, ElleDrall:ellbogen.y,
         Oberarm:v.x, OberarmSeit:v.z, OberarmDrall:drall(arm), OberarmSchritt:schritt,
       };
@@ -76,15 +76,14 @@ export function beide(b:Bereich) {
   return gesamt;
 }
 
-// Unabhängige Sollwerte aus dem Auftrag in Grad. Die gemeinsame Bank
-// muss auch bei ausgeschalteten Drehknochen verwendbar sein. Die Schulter
-// ist ein zusätzlicher Befund neben dem Schnitt in der Oberarmmitte.
+// D1463. Volle Grenzen am Spielrig in Grad, auch beim Rückschwung.
+// D1351 verteilt den Drall zwischen Ellbogen und Handgelenk.
 export function gelenkgrenzen(name:string) {
   const soll:Bereich={
     Knie:[0,180], KnieSeit:[0,0], KnieDrall:[0,0],
     Fuss:[-50,25], FussSeit:[-12,12], Spitze:[0,15], Ballen:[0,45],
-    Elle:[0,145], ElleSeit:[0,0], ElleDrall:[0,0],
-    Hand:[-14.99,14.99], HandSeit:[-14.99,14.99], Unterarm:[-35,35], OberarmSchritt:[-8,8],
+    Elle:[0,150], ElleSeit:[0,0], ElleDrall:[0,0],
+    Hand:[-60,70], HandSeit:[-30,20], Unterarm:[-80,80], OberarmSchritt:[-8,8],
   };
   if(!name.includes('Rolle')) soll.Beinebene=[-12,12];
   return soll;

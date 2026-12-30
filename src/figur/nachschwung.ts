@@ -117,7 +117,7 @@ export class Handschwung {
   constructor(private readonly hand: Object3D, private readonly w: Figurlaufzeit['nachschwung']['hand']) {
     this.finger = hand.children.filter(o => /^(index|middle|ring|pinky)_/.test(o.name));
   }
-  schritt(dt: number, anteil: number): void {
+  schritt(dt: number, anteil: number, nurFinger = false): void {
     const { hand, w, finger } = this, mitte = finger[1] ?? finger[0], arm = hand.parent;
     if (!mitte || !arm || !(anteil > 0)) { this.richtung.ruhe(); return; }
     arm.updateWorldMatrix(true, false);
@@ -131,7 +131,7 @@ export class Handschwung {
     _r.setFromUnitVectors(_d, _b.copy(_d).add(_e).normalize());
     // Finger: dieselbe Drehung, umgerechnet in den Raum der Hand.
     _q.copy(hand.quaternion).invert().multiply(_r).multiply(hand.quaternion);
-    hand.quaternion.premultiply(_r);
+    if (!nurFinger) hand.quaternion.premultiply(_r);
     _i.identity().slerp(_q, w.finger);
     for (const f of finger) f.quaternion.premultiply(_i);
   }

@@ -6129,13 +6129,13 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
   }, [scene]);
   const griffe = useRef<Griff[]>([]);   // D1327: Hände am Stiel, je Waffe
   const geraet = useRef<Geraetfuehrung | null>(null);   // D1380: Abflammgerät am Gurt und in der linken Hand
-  const gleiteAxt = () => {
+  const gleiteAxt = (einhaendig = false) => {
     geraet.current?.loese();
     for (const g of griffe.current) g.loese();
     const links = waffen.axt.userData.griffLinks as number | undefined;
-    if (held && stielHaende && waffen.axt.visible && typeof links === 'number') gleiteAmStiel(waffen.axt, stielHaende.r, stielHaende.l, links, griffe.current.length ? GREIFT : undefined);
+    if (!einhaendig && held && stielHaende && waffen.axt.visible && typeof links === 'number') gleiteAmStiel(waffen.axt, stielHaende.r, stielHaende.l, links, griffe.current.length ? GREIFT : undefined);
     let stielgriff = 0;
-    for (const g of griffe.current) stielgriff = g.schritt() || stielgriff;
+    for (const g of griffe.current) stielgriff = g.schritt(einhaendig) || stielgriff;
     return stielgriff;
   };
   // D178: Aussehen nach Schmiedestufe. Stufe 1/2: Stahl heller und glänzender (geschliffen, gehärtet),
@@ -6265,6 +6265,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       rollgruppe.position.set(0, 0, 0);
       rollgruppe.quaternion.identity();
     }
+    // Vor dem Lösen den tatsächlichen Griff an die Eintrittsblende übergeben.
+    if (zusatz && lz && kampf?.current?.waffe && !kampf.current.waffeVerstaut &&
+        ((kampf.current.ausweichschritt && !zusatz.schritt.aktiv) || (kampf.current.phase==='rolle' && lz.art!=='rolle')))
+      lz.traegheit.ausGriff();
     // Die vorige Wasserpose darf weder den Mixer noch die Inertialisierung im Landpfad beeinflussen.
     zusatz?.anatomie.loese();
     zusatz?.sprung.loese();
@@ -6363,7 +6367,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         kv.getroffen = k.getroffen;
       }
       if (tritt && zusatz) {
-        ziel = zusatz.schritt.aktion(mixer,heldClips,tritt.sektor,handwaffe ? aktionen(k.haltung,false)?.getClip() : undefined,handwaffe);
+        ziel = zusatz.schritt.aktion(mixer,heldClips,tritt.sektor,handwaffe);
         art = 'hut'; blende = FIGUR.kimodo.ausweichschritt.ein;
         neu = ziel === clips.aktiv && ziel.time > k.zeit;
       } else if (k.phase === 'gefallen') {
@@ -6680,6 +6684,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       mixer.update(dtK);
       const t0 = performance.now();
       L.traegheit.nachMixer(dtK);
+      zusatz?.anatomie.fuehrung.lies(!!tritt || art==='rolle',art==='gang',!!tritt);
       zusatz?.rolle.aus(dtK,art === 'rolle' && ziel === clips.rolle,art === 'gang' || art === 'stand');
       L.messung.ms += performance.now() - t0;
     }
@@ -6712,8 +6717,10 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
       } else {
         const e = L.eingabe;
         if (KIMODO) {
+          e.aufnahmeblick = !!tritt || !!probe || art === 'luft' || art === 'rolle' || art === 'gang';
           e.schulterrolle = art === 'rolle' && ziel === clips.rolle;
           e.kimodo = probe ? kimodo : undefined;
+          e.waffenarm = !!handwaffe;
           e.knoechelhoehe = probe ? sohle?.knoechelhoehe : undefined;
         }
         if (!rollrest) e.gier = probe ? kimodo!.blick : k?.phase === 'rolle' && k.rolleBlick !== null ? k.rolleBlick : laufblick;
@@ -6755,6 +6762,7 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
           reiter.current.position.x = vx; reiter.current.position.z = vz;
         }
         L.fein.knochen(dtK, e);
+        if (e.kimodo?.cmu && e.kimodo.sprintAnteil) zusatz?.anatomie.fuehrung.lies(false,true);
       }
       const m = L.messung;
       m.ms += performance.now() - t0; m.bilder++;
@@ -6769,14 +6777,19 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     // D1335: freie Hände geben im Gelenk nach (rechts nur ohne Waffe, links nie mit Eimer oder im Kampf).
     if (waffen.haende.length) {
       const frei = !k && !reittier && !handwaffe && !geraet.current && (art === 'gang' || art === 'bremsen' || art === 'stand') ? 1 : 0;
-      waffen.haende.forEach((h, i) => h.schritt(Math.min(dt, 0.1) * ZEITLUPE, i === 0 && schritt.current.haende.traegt ? 0 : frei * (KIMODO ? FIGUR.kimodo.lauf.haltung.hand : 1)));
+      waffen.haende.forEach((h, i) => {
+        const links = KIMODO && i === 0 && freiBewaffnet && art === 'gang';
+        const anteil = i === 0 && schritt.current.haende.traegt ? 0 : links || frei ? 1 : 0;
+        h.schritt(Math.min(dt, 0.1) * ZEITLUPE, anteil * (KIMODO ? FIGUR.kimodo.lauf.haltung.hand : 1), KIMODO);
+      });
     }
     if (zusatz && fein) {
       const dtK = Math.min(dt,.1)*ZEITLUPE, blick = gruppe.current?.rotation.y ?? laufblick;
       const frei = !reittier && fusskontaktErlaubt && (!k || k.phase==='bereit')
         && (art==='gang' || art==='stand' || art==='luft' || art==='wende' || art==='hut');
       zusatz.sprung.schritt(dtK,luft?.current,tempo,blick,frei,hoeheAn);
-      if (tritt && k) zusatz.schritt.pose(dtK,tritt.sektor,k.zeit,blick,k.fokus,hoeheAn,handwaffe,gruppe.current ?? undefined,tritt.blick);
+      if (art==='luft') zusatz.anatomie.fuehrung.lies(true,false);
+      if (tritt && k) zusatz.schritt.pose(dtK,tritt.sektor,k.zeit,blick,hoeheAn,handwaffe,gruppe.current ?? undefined,tritt.blick);
       else zusatz.schritt.aus(dtK,art==='rolle',art==='hieb',art==='stand'||art==='hut',
         gruppe.current ?? undefined,hoeheAn,art==='block' && k?.phase==='block' ? 0 : art==='hieb' ? k?.vorlauf : undefined);
       if(k && art==='hieb' && (k.phase==='vorlauf'||k.phase==='aktiv'))
@@ -6789,7 +6802,9 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
     if (fein) lz!.traegheit.ende(kimodo?.angepassterSprint && kimodo.verzoegert && kimodo.cmu);
     // D924: Zuletzt der Arm mit dem Eimer, damit keine Blende von der Haltung ausgeht.
     trage?.schritt(dt, schritt.current.haende.traegt);
-    let stielgriff = gleiteAxt();
+    const einhaendig = !!zusatz && !!fein && (!!tritt || art === 'rolle' || art === 'luft'
+      || freiBewaffnet && (art === 'gang' || art === 'bremsen' || art === 'wende'));
+    let stielgriff = gleiteAxt(einhaendig);
     const ausweichen = KIMODO && held && art === 'rolle' && ziel === clips.rolle;
     if (zusatz && fein) {
       if (ausweichen && rollgruppe && hoeheAn)
@@ -6808,12 +6823,12 @@ function SpielerFigur({ gier, schritt, rand, reittier, kampf, waffenStufen, hoeh
         const koerper = zusatz.sprung.flugrichtung ?? gruppe.current?.rotation.y ?? laufblick;
         stielgriff = zusatz.anatomie.fuehrung.schritt(griffe.current.find(g=>g.waffe.visible),handwaffe,
           frei && freiBewaffnet && (art==='gang'||art==='stand'||art==='wende'),koerper,zusatz.last.armschwung,
-          // In der CMU-Rolle kommen die Hände auch ohne Griff zusammen.
-          ausweichen && handwaffe!=='klinge' ? 0 : stielgriff,
+          stielgriff,
           Math.min(dt,.1)*ZEITLUPE,!tritt && (art==='gang'||art==='stand'||art==='hut'),art==='hieb',k?.vorlauf ?? FIGUR.kimodo.bereit.wechsel,k?.phase==='aktiv');
         zusatz.anatomie.schritt(handwaffe,stielgriff,hoeheAn,tempo,Math.min(dt,.1)*ZEITLUPE,art,tritt?.blick ?? (frei ? koerper : laufblick),
           waffenpose?.fokus ?? null,!!tritt,!!probe && art!=='stand',!!handwaffe,ausweichen ? ziel.time : undefined,
           frei && tempo>0 ? schritt.current.bahn : undefined);
+        if (tritt || ausweichen) zusatz.schritt.armeUebernehmen();
       }
     }
     geraet.current?.schritt(Math.min(dt, 0.1) * ZEITLUPE, _.camera, _.gl);

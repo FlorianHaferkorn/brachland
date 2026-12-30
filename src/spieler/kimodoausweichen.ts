@@ -1,14 +1,13 @@
 /** D1462. Die Spielregel führt die Gruppe, der Aufsatz stammt aus dem
  * jeweiligen CMU-Schnitt. Die Beine arbeiten im selben Raum wie beim Lauf. */
 import * as T from 'three';
+import { schrittkopf } from './kimodoblick.js';
 import { BEWEGUNG } from './tempo.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
-import { blickWinkel } from '../figur/fortbewegung.js';
 import { geraetAmGurt, MASS, ROHR } from '../kampf/abflammgeraet.js';
-import { waffenkoerper } from '../kampf/gewicht.js';
 import { hiebClipzeit, type Schlagzeiten, type Hiebmarken } from '../figur/kette.js';
 import { KOMBO_AB, schrittBahn, schritttempo, schrittweg, type WaffenArt } from '../kampf/echtzeit.js';
-import { beinebene, schuhbindung, gelenkfolge } from './kimodogelenke.js';
+import { beinebene, schuhbindung, gelenkfolge, armscharnier } from './kimodogelenke.js';
 import { zweiKnochen } from './fussik.js';
 import type { baueSohlenkontakt } from './sohlenkontakt.js';
 
@@ -37,9 +36,9 @@ export function schrittgier(sektor:number, zeit:number) {
   return (Math.abs(sektor)===2?Math.sign(sektor)*w.seitGrad*GRAD:schrittwahl(sektor).drehung)*gewicht;
 }
 
-/** Beim Spiegeln die Waffenseite der Spielerin beibehalten. Die
- * Kampfhaltung liefert auch die Finger beider Hände am langen Schaft. */
-export function schrittclip(quelle:T.AnimationClip, sektor:number, hut?:T.AnimationClip, waffe?:WaffenArt) {
+/** Die Hände folgen auch mit Waffe dem aufgenommenen Schritt.
+ * Den Griff setzt Kimodofuehrung erst am fertigen Arm. */
+export function schrittclip(quelle:T.AnimationClip, sektor:number, waffe?:WaffenArt) {
   const {spiegel} = schrittwahl(sektor);
   const spuren = quelle.tracks.map(t=>{
     if(!spiegel) return t;
@@ -52,37 +51,13 @@ export function schrittclip(quelle:T.AnimationClip, sektor:number, hut?:T.Animat
     }
     return s;
   });
-  const arm=(s:T.KeyframeTrack)=>/^(clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)_/.test(s.name)
-    && (waffe!=='klinge' || s.name.includes('_r.'));
-  const name=quelle.name+'_'+sektor+'_'+(waffe??'frei');
-  if(!hut) return new T.AnimationClip(name,quelle.duration,spuren);
-  // Bei vorgebeugter Brust bliebe ein lokal kopierter Schaft nach unten
-  // gerichtet. Die Hut in den Raum des bewegten Schlüsselbeins übertragen.
-  const spur=(reihe:T.KeyframeTrack[],k:string)=>{
-    const t=reihe.find(s=>s.name===k+'.quaternion')!;
-    const lese=t.InterpolantFactoryMethodLinear(new Float32Array(4));
-    return (zeit:number)=>new T.Quaternion().fromArray(lese.evaluate(zeit)).normalize();
-  };
-  const brust=(reihe:T.KeyframeTrack[])=>{
-    const wirbel=['pelvis','spine_01','spine_02','spine_03'].map(k=>spur(reihe,k));
-    return (zeit:number)=>wirbel.reduce((q,f)=>q.multiply(f(zeit)),new T.Quaternion());
-  };
-  const von=brust(hut.tracks), nach=brust(spuren);
-  const zeiten=Array.from({length:Math.round(quelle.duration*60)+1},(_,i)=>i/60);
-  const waffenarm=hut.tracks.filter(arm).map(t=>{
-    if(!t.name.startsWith('upperarm_')) return t;
-    const c=spur(hut.tracks,t.name.replace('upperarm','clavicle').split('.')[0]);
-    const o=spur(hut.tracks,t.name.split('.')[0]);
-    return new T.QuaternionKeyframeTrack(t.name,zeiten,zeiten.flatMap(z=>
-      nach(z).multiply(c(z)).invert().multiply(von(z)).multiply(c(z)).multiply(o(z)).toArray()));
-  });
-  return new T.AnimationClip(name,quelle.duration,[...spuren.filter(t=>!arm(t)),...waffenarm]);
+  if(quelle.name.startsWith('Kim_Schritt')) schrittkopf(spuren,quelle.duration);
+  return new T.AnimationClip(quelle.name+'_'+sektor+'_'+(waffe??'frei'),quelle.duration,spuren);
 }
 
 type Stuetzspur = { b:T.Object3D; spur:T.Interpolant; ort:boolean };
 type Boden = (x:number,z:number)=>number;
 type Sohle = NonNullable<ReturnType<typeof baueSohlenkontakt>>;
-type Fokus = {x:number;y:number;z:number}|null;
 
 function hubInMetern(hub:number[],bild:number) {
   const t=T.MathUtils.clamp(bild,0,hub.length-1), i=Math.min(hub.length-2,Math.floor(t));
@@ -97,13 +72,13 @@ export class Ausweichaufnahme {
   private bank = new Map<string,T.AnimationAction>();
   private readonly stuetzen = new Map<string,Stuetzspur[]>();
   private stuetze?: Stuetzspur[];
-  private readonly winkel=new Map<string,number[]>();
-  private rumpf:number[]=[];
+  private readonly achsen=new Map<string,{richtung:T.Vector3;neigung:number}[]>();
+  private rumpf:{richtung:T.Vector3;neigung:number}[]=[];
   private neigung=0;
   private passend=false;
+  private schultergier=0;
 
   private readonly becken;
-  private readonly kopf;
   private readonly beine;
   private readonly bindung;
   private readonly schulter;
@@ -111,7 +86,6 @@ export class Ausweichaufnahme {
   private readonly punkt=new T.Vector3();
   private readonly differenz=new T.Vector3();
   private readonly normal=new T.Vector3();
-  private readonly last = new T.Quaternion();
   private readonly anker = new T.Vector3();
   private readonly lastweg=new T.Vector3();
   private readonly basis=new T.Quaternion();
@@ -219,7 +193,6 @@ export class Ausweichaufnahme {
     // Nur die Knoten der GLB. Ein bereits gedrehter Darsteller darf
     // den späteren Druckblick nicht ein zweites Mal einrechnen.
     for(let b=this.becken.parent;b && b!==figur.parent;b=b.parent) this.basis.premultiply(b.quaternion);
-    this.kopf=kn('Head');
     // Wie die Geräteführung vom Gurt aus rechnen. Deren sichtbares
     // Modell wird erst nach dem Waffengriff an den Körper gesetzt.
     const netz=figur.getObjectByProperty('isSkinnedMesh',true) as T.SkinnedMesh | undefined;
@@ -234,12 +207,12 @@ export class Ausweichaufnahme {
       zuvor:new T.Vector3(),geschwindigkeit:new T.Vector3(),start:new T.Vector3(),stand:new T.Vector3(),hoehe:0,rest:0,mindesthub:0,schwung:new T.Vector3()}));
   }
 
-  aktion(mixer:T.AnimationMixer, clips:T.AnimationClip[], sektor:number, hut?:T.AnimationClip, waffe?:WaffenArt) {
+  aktion(mixer:T.AnimationMixer, clips:T.AnimationClip[], sektor:number, waffe?:WaffenArt) {
     const name=sektor+'_'+waffe;
     let a=this.bank.get(name);
     if(!a) {
       const c=clips.find(c=>c.name===schrittwahl(sektor).clip)!;
-      a=mixer.clipAction(schrittclip(c,sektor,hut,waffe)).setLoop(T.LoopOnce,1);
+      a=mixer.clipAction(schrittclip(c,sektor,waffe)).setLoop(T.LoopOnce,1);
       a.clampWhenFinished=true;
       this.bank.set(name,a);
       // Zusatzspuren der gleichen Aufnahme berücksichtigen den unterschiedlichen
@@ -253,20 +226,20 @@ export class Ausweichaufnahme {
         const spur=['pelvis','spine_01','spine_02','spine_03'].map(k=>lage.find(v=>v.b.name===k && !v.ort)!.spur);
         const stuecke=['spine_01','spine_02','spine_03','neck_01'].map(k=>this.knoten[k].position);
         const q=new T.Quaternion(),r=new T.Quaternion(),p=new T.Vector3(),v=new T.Vector3();
-        const winkel=Array.from({length:Math.round(c.duration*60)+1},(_,i)=>{
+        const achsen=Array.from({length:Math.round(c.duration*60)+1},(_,i)=>{
           q.copy(this.basis);p.setScalar(0);
           for(let j=0;j<4;j++){
             q.multiply(r.fromArray(spur[j].evaluate(i/60)).normalize());
             p.add(v.copy(stuecke[j]).applyQuaternion(q));
           }
-          return p.angleTo(hoch);
+          return {richtung:p.clone(),neigung:p.angleTo(hoch)};
         });
-        this.winkel.set(name,winkel);
+        this.achsen.set(name,achsen);
       }
       if(!this.aufsaetze.has(sektor)) this.messeAufsaetze(a.getClip(),sektor);
     }
     this.stuetze=this.stuetzen.get(name);
-    this.rumpf=this.winkel.get(name)??[];
+    this.rumpf=this.achsen.get(name)??[];
     return a;
   }
 
@@ -307,10 +280,9 @@ export class Ausweichaufnahme {
     this.anlauf=this.beine[0].zuvor.y<this.beine[1].zuvor.y ? 0:1;
   }
 
-  /** Nach dem Mixer und vor der Bindung am Griff. Die Schulter der Hut
-   * folgt der Brust verzögert mit der vorhandenen massenabhängigen Halbwertszeit. */
-  pose(dt:number, sektor:number, zeit:number, richtung:number, fokus:Fokus, boden:Boden=bodenNull, waffe?:WaffenArt, gruppe?:T.Object3D, blick=richtung-schrittgier(sektor,zeit)) {
-    const {q,ort,lage,becken}=this;
+  /** Nach dem Mixer und vor der Bindung am Griff. */
+  pose(dt:number, sektor:number, zeit:number, richtung:number, boden:Boden=bodenNull, waffe?:WaffenArt, gruppe?:T.Object3D, blick=richtung-schrittgier(sektor,zeit)) {
+    const {q,ort,becken}=this;
     const neu=this.zeit<0 || zeit<this.zeit;
     this.rollrest=0;
     this.folge=-1;
@@ -340,31 +312,16 @@ export class Ausweichaufnahme {
       }
     }
     if(this.passend && this.stuetze){
+      this.schultergier=this.verdrehung();
       const zurueck=Math.abs(sektor)>=3;
       const {rumpf,vorgriff}=w.bindung;
       const fenster=zurueck?rumpf.zurueck:Math.abs(sektor)===2?rumpf.seite:rumpf.schraeg;
       const anteil=T.MathUtils.smoothstep(zeit,0,fenster);
       const probe=zeit+(zurueck?0:fenster*vorgriff*(1-anteil));
       for(const {b,spur,ort} of this.stuetze) {
-        if(ort || !/^(pelvis|spine_|neck_)/.test(b.name))continue;
+        if(ort || !/^(pelvis|spine_)/.test(b.name))continue;
         const start=this.glieder.find(g=>g.b===b)!.start;
         b.quaternion.slerpQuaternions(start,q.fromArray(spur.evaluate(probe)).normalize(),anteil);
-      }
-    }
-    if(waffe) {
-      this.schulter.getWorldQuaternion(lage);
-      if(neu) this.last.copy(lage);
-      const halbwert=FIGUR.kimodo.bereit.halbwert*Math.sqrt(waffenkoerper(waffe).masse);
-      this.last.slerp(lage,1-2**(-dt/halbwert));
-      this.schulter.quaternion.copy(this.schulter.parent!.getWorldQuaternion(q).invert().multiply(this.last));
-    }
-    if(fokus) {
-      this.kopf.getWorldPosition(ort);
-      const b=blickWinkel([ort.x,ort.y,ort.z],[fokus.x,fokus.y,fokus.z],richtung,FIGUR.blick);
-      if(b.gilt) {
-        lage.setFromAxisAngle(hoch,richtung+b.gier+Math.PI)
-          .multiply(q.setFromAxisAngle(quer,FIGUR.kimodo.kopf.vorGrad*GRAD-b.nick));
-        this.kopf.quaternion.slerp(this.kopf.parent!.getWorldQuaternion(q).invert().multiply(lage),T.MathUtils.smoothstep(zeit,0,w.ein));
       }
     }
     const bild=zeit*60+1e-6, {marken}=schrittwahl(sektor);
@@ -517,14 +474,6 @@ export class Ausweichaufnahme {
       return;
     }
     if(this.zeit>=0) {
-      if(halter && waffe && waffe!=='klinge') {
-        // Den bereits angelegten Griff im Raum der Hand sichern. Beide
-        // Arme müssen der Korrektur des Stiels am Knie folgen.
-        const hand=this.knoten.hand_l;
-        halter.worldToLocal(hand.getWorldPosition(this.griffpunkt));
-        this.griffpunkt.x=this.griffpunkt.z=0;
-        hand.worldToLocal(halter.localToWorld(this.faust.copy(this.griffpunkt)));
-      }
       // Die Griffbindung verdreht die Unterarme. Scharnier und
       // Handdrall erst danach auf dieselben Grenzen wie beim Bau bringen.
       for(const {b} of glieder) bild[b.name].copy(b.quaternion);
@@ -535,15 +484,7 @@ export class Ausweichaufnahme {
         b.quaternion.copy(soll);
       }
       if(halter && waffe) {
-        if(waffe!=='klinge') {
-          // Erst den Stiel an die linke Faust zurückführen. Die Hand
-          // soll nur den Restweg ausgleichen.
-          this.schulter.getWorldPosition(this.mitte);
-          halter.localToWorld(ort.copy(this.griffpunkt)).sub(this.mitte);
-          this.knoten.hand_l.localToWorld(this.vor.copy(this.faust)).sub(this.mitte);
-          q.setFromUnitVectors(ort.normalize(),this.vor.normalize()).multiply(this.schulter.getWorldQuaternion(this.lage));
-          this.schulter.quaternion.slerp(this.schulter.parent!.getWorldQuaternion(this.lage).invert().multiply(q),T.MathUtils.smoothstep(this.zeit,0,w.ein));
-        }
+        // Im Schritt führt die rechte Hand allein. Die linke bleibt frei.
         this.freistellen(halter,waffe);
         // Wie in Kimodowaffe den ganzen Arm um die Schulter anheben.
         // Der Abstand zur Spitze schließt den Griffvorlauf ein.
@@ -561,20 +502,6 @@ export class Ausweichaufnahme {
     }
     const vorher=glieder.find(g=>g.b===this.schulter)!.alt;
     if(this.zeit>=0) this.begrenzeDrall(this.schulter.quaternion,vorher,dt);
-    if(this.zeit>=0 && halter && waffe && waffe!=='klinge') {
-      const {upperarm_l:arm,lowerarm_l:elle,hand_l:hand}=this.knoten;
-      const ziel=halter.localToWorld(this.punkt.copy(this.griffpunkt));
-      ziel.lerp(hand.localToWorld(this.vor.copy(this.faust)),1-T.MathUtils.smoothstep(this.zeit,0,w.ein));
-      this.lage.copy(hand.quaternion);
-      const alt=glieder.find(g=>g.b===arm)!.alt;
-      for(let i=0;i<5;i++) {
-        hand.localToWorld(this.vor.copy(this.faust));
-        hand.getWorldPosition(ort).add(ziel).sub(this.vor);
-        zweiKnochen(arm,elle,hand,ort,this.normal.set(0,-1,0));
-        hand.quaternion.copy(this.lage);
-        this.begrenzeDrall(arm.quaternion,alt,dt);
-      }
-    }
     // Wechsel auf einen anderen Standfuß am Hang und aus dem letzten
     // Aufnahmebild heraus. Gleiche Weggrenze wie Kimodowechsel.
     if(this.bereit && dt>0) {
@@ -611,12 +538,6 @@ export class Ausweichaufnahme {
         this.begrenzeDrall(this.schulter.quaternion,vorher,dt);
       }
       this.beinachsen();
-      if(halter && waffe && waffe!=='klinge') {
-        // Nach der Griff-IK auch Rundungsfehler quer zum Scharnier entfernen.
-        const elle=this.knoten.lowerarm_l.quaternion;
-        const achse=this.normal.set(1,0,0).applyAxisAngle(hoch,-30*GRAD);
-        elle.setFromAxisAngle(achse,2*Math.acos(Math.min(1,Math.abs(elle.normalize().w))));
-      }
     }
     if(this.schliesst && this.passend && dt>0) {
       // Drehimpuls des letzten Bildes auslaufen lassen und die
@@ -624,7 +545,12 @@ export class Ausweichaufnahme {
       const t=1-this.ausklang/w.aus, u=t<.5?2*t*t:1-2*(1-t)*(1-t);
       for(const g of glieder){
         if(g.bein && this.schluss!==w.schliessen.zurueck)continue;
-        this.lage.copy(g.start).slerp(g.b.quaternion,T.MathUtils.smoothstep(t,.75,1));
+        // Die Hut ist am Ellbogen statisch. Ihre Rückkehr ist in u
+        // bereits enthalten. Die noch auslaufende Mischerspur würde
+        // den Ellenbogen kurz vor dem Ende ein zweites Mal strecken.
+        this.lage.copy(g.start);
+        if(!waffe || !g.b.name.startsWith('lowerarm_'))
+          this.lage.slerp(g.b.quaternion,T.MathUtils.smoothstep(t,.75,1));
         const v=q.identity().slerp(g.schwung,t*(1-t)**3*w.aus/dt);
         g.b.quaternion.copy(g.ende).multiply(v).slerp(this.lage,u);
       }
@@ -632,6 +558,14 @@ export class Ausweichaufnahme {
     if(this.zeit>=0 && this.stuetze && this.passend){
       this.standbindung(dt,this.stuetze);
     }else this.uebertrage(dt);
+    // Die letzte Mischung kann das Ellbogenscharnier wieder verdrehen
+    // und beim Handgelenk trotz gültiger Endlagen die Grenze schneiden.
+    for(const {b} of glieder) bild[b.name].copy(b.quaternion);
+    for(const s of ['l','r']) armscharnier(bild,k=>this.ruhe[k],s);
+    for(const {b,alt} of glieder) if(/^(upperarm|lowerarm|hand)_/.test(b.name)) {
+      if(b.name.startsWith('upperarm')) this.begrenzeDrall(bild[b.name],alt,dt);
+      b.quaternion.copy(bild[b.name]);
+    }
     this.merke(dt);
     this.neu=false;
   }
@@ -702,24 +636,46 @@ export class Ausweichaufnahme {
     // Am seitlich ausgestreckten Arm kann die Wegbegrenzung den
     // Winkel in der Sagittalebene stark drehen. Den Oberarm um
     // den kürzesten Bogen auf diese Ebene zurückführen.
-    const achse=this.knoten.thigh_r.getWorldPosition(this.normal).sub(this.knoten.thigh_l.getWorldPosition(ort)).setY(0).normalize();
-    let nachgesetzt=false;
-    for(const s of ['l','r']) {
-      const o=this.knoten['upperarm_'+s];
-      const alt=this.arme[s], neu=this.winkelArm(s,achse);
-      const diff=neu.hebung-alt.hebung-alt.tempo*dt;
-      const d=Math.atan2(Math.sin(diff),Math.cos(diff));
-      const rand=w.folgeWinkel*GRAD*(60*dt)**2;
-      if(Math.abs(d)<=rand) continue;
-      const ziel=neu.hebung-d+Math.sign(d)*rand;
-      const v=this.armOrt.normalize();
-      this.vor.copy(hoch).negate().applyAxisAngle(achse,ziel);
-      ort.copy(achse).multiplyScalar(v.dot(achse)).addScaledVector(this.vor,Math.max(reserve,v.dot(this.vor)));
-      q.setFromUnitVectors(v,ort.normalize()).multiply(o.getWorldQuaternion(lage));
-      o.quaternion.copy(o.parent!.getWorldQuaternion(lage).invert().multiply(q));
-      nachgesetzt=true;
+    for(let i=0;i<32;i++) {
+      const achse=this.knoten.thigh_r.getWorldPosition(this.normal).sub(this.knoten.thigh_l.getWorldPosition(ort)).setY(0).normalize();
+      let nachgesetzt=false;
+      for(const s of ['l','r']) {
+        const o=this.knoten['upperarm_'+s];
+        const alt=this.arme[s], neu=this.winkelArm(s,achse);
+        const diff=neu.hebung-alt.hebung-alt.tempo*dt;
+        const d=Math.atan2(Math.sin(diff),Math.cos(diff));
+        const rand=w.folgeWinkel*GRAD*(60*dt)**2;
+        if(Math.abs(d)<=rand) continue;
+        const ziel=neu.hebung-d+Math.sign(d)*rand;
+        const v=this.armOrt.normalize();
+        this.vor.copy(hoch).negate().applyAxisAngle(achse,ziel);
+        ort.copy(achse).multiplyScalar(v.dot(achse)).addScaledVector(this.vor,Math.max(reserve,v.dot(this.vor)));
+        q.setFromUnitVectors(v,ort.normalize()).multiply(o.getWorldQuaternion(lage));
+        o.quaternion.copy(o.parent!.getWorldQuaternion(lage).invert().multiply(q));
+        nachgesetzt=true;
+      }
+      // Beim Aufstehen aus der Rolle darf das Lösen der zweiten Hand
+      // die Knie nicht über die gemeinsame Winkelgrenze beschleunigen.
+      // Während der Übergabe den Boden weiter als Anschlag behalten.
+      if(this.ausRolle && t<=dauer) for(const [j,g] of this.beine.entries()) {
+        const knie=glieder.find(v=>v.b===g.unten)!;
+        const rand=w.folgeWinkel*GRAD*(60*dt)**2;
+        q.copy(knie.davor).invert().multiply(knie.alt).premultiply(knie.alt);
+        if(q.angleTo(g.unten.quaternion)>rand+1e-8) {
+          g.unten.quaternion.copy(q.rotateTowards(g.unten.quaternion,rand));
+          nachgesetzt=true;
+        }
+        const hub=-this.bodenabstand(j);
+        if(hub>1e-6) {
+          this.vor.set(0,0,-1).applyQuaternion(this.welt);
+          g.f.getWorldPosition(ort).y+=hub;
+          zweiKnochen(g.oben,g.unten,g.f,ort,this.vor);
+          nachgesetzt=true;
+        }
+      }
+      if(!nachgesetzt) break;
+      this.sichereWege(dt);
     }
-    if(nachgesetzt) this.sichereWege(dt);
     if(this.schlag && halter && waffe) {
       const h=this.knoten.hand_r;
       h.getWorldPosition(this.mitte);
@@ -973,6 +929,10 @@ export class Ausweichaufnahme {
     for(const b of this.beine)b.oben.quaternion.premultiply(q);
     becken.quaternion.copy(korr);
     if(this.schluss!==w.schliessen.zurueck) this.richteBrust();
+    // D1463. Der Stützclip berücksichtigt den anderen Fußabstand im
+    // Stand. Nur die Verdrehung zwischen den beiden Querachsen aus
+    // dem gleichzeitigen Mixerbild wiederherstellen.
+    this.schultern();
     this.beinachsen();
     const hub=Math.min(this.bodenabstand(0),this.bodenabstand(1));
     becken.getWorldPosition(this.mitte);
@@ -987,6 +947,28 @@ export class Ausweichaufnahme {
     this.gruppe?.getWorldPosition(this.regelVor);
   }
 
+  private verdrehung() {
+    const {upperarm_l,upperarm_r,thigh_l,thigh_r}=this.knoten;
+    const huefte=thigh_r.getWorldPosition(this.vor).sub(thigh_l.getWorldPosition(this.ort)).setY(0);
+    const schultern=upperarm_r.getWorldPosition(this.punkt).sub(upperarm_l.getWorldPosition(this.ort)).setY(0);
+    return Math.atan2(schultern.dot(this.normal.crossVectors(hoch,huefte)),schultern.dot(huefte));
+  }
+
+  private schultern() {
+    const {upperarm_l,upperarm_r,spine_03}=this.knoten;
+    const winkel=this.schultergier-this.verdrehung();
+    if(Math.abs(winkel)<1e-8) return;
+    const achse=this.vor.copy(hoch).applyQuaternion(spine_03.getWorldQuaternion(this.lage).invert());
+    const dreh=this.q.setFromAxisAngle(achse,winkel);
+    // Gegenrotation um die Schulter hält die Ausrichtung beider Arme.
+    for(const arm of [upperarm_l,upperarm_r]){
+      const blatt=arm.parent!;
+      this.lage.copy(blatt.quaternion).multiply(arm.quaternion);
+      blatt.quaternion.premultiply(dreh);
+      arm.quaternion.copy(blatt.quaternion).invert().multiply(this.lage);
+    }
+  }
+
   /** Den Strahl von der Hüftmitte zum Hals mit der Kugel um den ersten
    * Wirbel schneiden. So bleibt die gemessene Halsentfernung erhalten. */
   private richteBrust(){
@@ -997,17 +979,42 @@ export class Ausweichaufnahme {
     let ziel=0;
     for(let i=-radius;i<=radius;i++){
       const u=T.MathUtils.clamp(t+i,0,n),j=Math.min(n-1,Math.floor(u));
-      ziel+=T.MathUtils.lerp(this.neigung,T.MathUtils.lerp(this.rumpf[j],this.rumpf[j+1],u-j),T.MathUtils.smoothstep(u,0,fenster))/(2*radius+1);
+      ziel+=T.MathUtils.lerp(this.neigung,T.MathUtils.lerp(this.rumpf[j].neigung,this.rumpf[j+1].neigung,u-j),T.MathUtils.smoothstep(u,0,fenster))/(2*radius+1);
     }
     const b=this.knoten.spine_01;
     becken.getWorldPosition(mitte);
     const ursprung=b.getWorldPosition(this.punkt).sub(mitte);
     const hals=this.knoten.neck_01.getWorldPosition(ort).sub(mitte).sub(ursprung);
-    const achse=vor.copy(hals).add(ursprung).setY(0).setLength(Math.sin(ziel)).setY(Math.cos(ziel));
+    // Mit der Neigung auch die Richtung zum Hals aus derselben
+    // Aufnahme übernehmen. Sonst zieht die andere Auslage der Hut
+    // den Kopf seitlich aus seiner Bahn.
+    const u=Math.min(n,t),j=Math.min(n-1,Math.floor(u)),f=T.MathUtils.smoothstep(u,0,fenster);
+    const soll=this.differenz.copy(this.rumpf[j].richtung).lerp(this.rumpf[j+1].richtung,u-j).applyAxisAngle(hoch,this.richtung);
+    const achse=vor.copy(hals).add(ursprung).lerp(soll,f).setY(0).setLength(Math.sin(ziel)).setY(Math.cos(ziel));
     const lot=ursprung.dot(achse);
     achse.multiplyScalar(lot+Math.sqrt(hals.lengthSq()-ursprung.lengthSq()+lot*lot)).sub(ursprung);
     q.setFromUnitVectors(hals.normalize(),achse.normalize()).multiply(b.getWorldQuaternion(lage));
     b.quaternion.copy(becken.getWorldQuaternion(lage).invert().multiply(q));
+  }
+
+  /** Die Griffkorrektur kommt nach der Stützbindung. Der anschließende
+   * Hieb muss von den wirklich gezeigten Armen ausgehen. */
+  armeUebernehmen() {
+    const quer=this.knoten.thigh_r.getWorldPosition(this.normal).sub(this.knoten.thigh_l.getWorldPosition(this.ort)).setY(0).normalize();
+    for(const s of ['l','r']) {
+      const {hebung,beugung}=this.winkelArm(s,quer);
+      const alt=this.arme[s];
+      if(!alt || !this.dtVor) continue;
+      const d=hebung-alt.hebung;
+      alt.tempo+=Math.atan2(Math.sin(d),Math.cos(d))/this.dtVor;
+      alt.beugen+=(beugung-alt.beugung)/this.dtVor;
+      alt.hebung=hebung;
+      alt.beugung=beugung;
+    }
+    for(const g of this.glieder) if(/^(clavicle|upperarm|lowerarm|hand)_/.test(g.b.name)) {
+      g.alt.copy(g.b.quaternion);
+      g.b.getWorldPosition(g.ort).sub(this.beckenVor);
+    }
   }
 
   private merke(dt:number) {

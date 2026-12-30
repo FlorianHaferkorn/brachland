@@ -123,7 +123,11 @@ export function klingeAmGurt(klinge:T.Object3D, figur:T.Object3D) {
       nachVorn.copy(achse).applyQuaternion(becken.getWorldQuaternion(lageBecken));
       const druck = (1-T.MathUtils.smoothstep(abstand.y,lage.knoechelVoll,lage.knoechelAb))
         * T.MathUtils.smoothstep(abstand.dot(nachVorn),0,lage.knoechelHinten);
-      klinge.quaternion.copy(ruhe).premultiply(q.setFromAxisAngle(achse,lage.auslenkungGrad*GRAD*druck));
+      // Bei gezogener Klinge folgt nur die leere Scheide dem Halter.
+      // Im Lauf begrenzen die Schlaufen den seitlichen Weg am Gürtel.
+      const ausschlag = klinge.visible ? lage.auslenkungGrad
+        : T.MathUtils.lerp(lage.auslenkungGrad,lage.leerGrad,anteil);
+      klinge.quaternion.copy(ruhe).premultiply(q.setFromAxisAngle(achse,ausschlag*GRAD*druck));
       klinge.position.copy(anker).applyQuaternion(klinge.quaternion).negate().add(gurt()).add(versatz);
       feder.schritt(dt,anteil);
       if(netz) {
@@ -183,19 +187,17 @@ export class Kimodowaffe {
   private readonly arm: T.Object3D;
   private readonly elle: T.Object3D;
   private readonly hand: T.Object3D;
-  private readonly frei: T.Object3D;
-  private readonly links: T.Object3D;
   private readonly last = neueFeder();
-  readonly armschwung = {oben:neueFeder(),elle:neueFeder(),pendel:0};
+  readonly armschwung = {oben:neueFeder(),elle:neueFeder(),pendel:0,lauf:0,sprint:0,vor:0,beuge:0};
   private traegt=false;
+  private vorAlt=0;
+  private beugeAlt=0;
   private readonly koerper = { klinge:waffenkoerper('klinge'), axt:waffenkoerper('axt'), speer:waffenkoerper('speer') };
   private readonly bremszeit = schwung(this.koerper.klinge).bremszeit;
 
   constructor(figur:T.Object3D) {
     this.becken = figur.getObjectByName('pelvis')!;
     this.arm = figur.getObjectByName('upperarm_r')!;
-    this.frei = figur.getObjectByName('upperarm_l')!;
-    this.links = figur.getObjectByName('lowerarm_l')!;
     this.elle = figur.getObjectByName('lowerarm_r')!;
     this.hand = figur.getObjectByName('hand_r')!;
   }
@@ -213,9 +215,21 @@ export class Kimodowaffe {
     const lauf=T.MathUtils.smoothstep(tempo,GEHEN*FIGUR.kimodo.lauf.ab,GEHEN);
     const grenze=(i:number)=>T.MathUtils.lerp(clip==='Auf_Gang'?a.gang[i]:a.trab[i],
       T.MathUtils.lerp(a.lauf[i],a.sprint[i],sprint),lauf);
-    const zielwinkel=(i:number)=>T.MathUtils.lerp(a.gehen[i],a.rennen[i],lauf);
+    // Am gemischten Rig lesen, vor Greifen und Lastfeder. Der
+    // Aufnahmeanteil steigt über mindestens einen Schritt an.
+    const schwung=this.armschwung;
+    const zielAnteil=gang?T.MathUtils.smoothstep(tempo,GEHEN/2,GEHEN):0;
+    schwung.lauf+=T.MathUtils.clamp(zielAnteil-schwung.lauf,-dt/a.schritt,dt/a.schritt);
+    // Ein Aufnahmeschlüssel Nachlauf. Bei gröberem Spieltakt
+    // zwischen zwei echten Proben interpolieren, ohne Nachschwingen.
+    const anteilLast=this.traegt && dt>0?Math.min(1,a.nachlauf/dt):0;
+    schwung.sprint=sprint;
+    schwung.vor=T.MathUtils.lerp(vor,this.vorAlt,anteilLast);
+    schwung.beuge=T.MathUtils.lerp(roh*GRAD,this.beugeAlt,anteilLast);
+    this.vorAlt=vor;
+    this.beugeAlt=roh*GRAD;
     const anteil=T.MathUtils.clamp((roh-grenze(0))/(grenze(1)-grenze(0)),0,1);
-    const beugung=(gang ? T.MathUtils.lerp(zielwinkel(0),zielwinkel(1),anteil)
+    const beugung=(gang ? T.MathUtils.lerp(a.gehen[0],a.gehen[1],anteil)
       : FIGUR.kimodo.stand.elleGrad)*GRAD;
     // Bei ruhender Last liegt der Unterarm lotrecht. Im Lauf
     // den Rückschwung um den halben Standwinkel nach vorn versetzen.
@@ -240,23 +254,16 @@ export class Kimodowaffe {
   schritt(dt:number, art:WaffenArt|undefined, halter:T.Object3D|undefined, gier:number,
     gang:boolean, boden?: (x:number,z:number)=>number, ausschwingen?:number, sprint=0, fokus=false, tempo=0, clip='') {
     if (!art || !halter) {
+      this.armschwung.lauf=0;
       this.traegt=false;
       this.last.x = this.last.v = 0;
       return;
     }
     kurs.setFromAxisAngle(hoch,gier);
     hinten.set(0,0,1).applyQuaternion(kurs);
-    // Am freien Arm wirkt der Gegenschwung der getragenen Last. In
-    // der Sprintaufnahme ist der Schulterweg schon voll ausgeschöpft.
-    if (gang && sprint<1) {
-      const weg = this.becken.getWorldPosition(p).sub(this.links.getWorldPosition(ziel)).dot(hinten);
-      const winkel = T.MathUtils.clamp(weg*w.gegenarm,-.3,.3)*(1-sprint);
-      const achse = ziel.copy(quer).applyQuaternion(kurs).applyQuaternion(this.frei.parent!.getWorldQuaternion(q).invert());
-      this.frei.quaternion.premultiply(q.setFromAxisAngle(achse,winkel));
-    }
     const halbwert=w.halbwert*Math.sqrt(this.koerper[art].masse);
-    if(art!=='speer') this.uebertrage(dt,halbwert,gang,tempo,sprint,clip);
-    else this.traegt=false;
+    this.uebertrage(dt,halbwert,gang,tempo,sprint,clip);
+    if(this.armschwung.lauf===1 && ausschwingen===undefined) return;
     const schulter = this.arm.getWorldPosition(p);
     const weg = -this.hand.getWorldPosition(ziel).sub(schulter).dot(hinten);
     const hub = federSchritt(this.last,gang ? w.weg*weg : 0,halbwert,dt);
@@ -310,6 +317,7 @@ export class Kimodowechsel {
   // Der Mixer kennt die Arme vor dem Griff. Die zweite Blende erfasst
   // nur dessen Restversatz und übernimmt das Tempo aus zwei Endposen.
   private readonly arme;
+  private readonly beine;
   private readonly versatz = neueTraegheit(6);
   private readonly ziel = new Float64Array(24);
   private readonly zuletzt = new Float64Array(24);
@@ -330,6 +338,7 @@ export class Kimodowechsel {
     this.glieder = namen.map(n=>({ b:figur.getObjectByName(n)!, alt:new T.Quaternion(),
       soll:new T.Quaternion(), zwischen:new T.Quaternion(), punkt:new T.Vector3() }));
     this.arme = this.glieder.filter(g=>/^(upperarm|lowerarm|hand)_/.test(g.b.name));
+    this.beine = ['l','r'].map(s=>this.glieder.filter(g=>/^(thigh|calf|foot|ball)_/.test(g.b.name) && g.b.name.endsWith(s)));
   }
 
   /** Vor Griff.loese, damit dieser seine eigene Endpose wiederfindet. */
@@ -372,25 +381,29 @@ export class Kimodowechsel {
         }
       }
       const sprung = () => {
-        // Bei einem Laufsprung kann der Oberarm trotz kurzem Handweg
-        // um seine Längsachse schnellen. Nur die Restdrehung um Y
-        // mitnehmen. Die übrigen Gelenke erreichen 49_05 unverzögert.
-        if (laufsprung && art==='luft' && !waffe) for (const g of this.arme) {
+        // Auch beim Rückweg aus 49_05 in den Lauf kann der Oberarm
+        // trotz kurzem Handweg um seine Längsachse schnellen. Nur die
+        // Restdrehung um Y mitnehmen, die übrigen Gelenke folgen direkt.
+        if (!waffe && (laufsprung && art==='luft' || this.gelandet && art==='gang')) for (const g of this.arme) {
           if (!g.b.name.startsWith('upperarm')) continue;
           q.copy(g.alt).invert().multiply(g.b.quaternion);
           const drall = 2*Math.atan2(q.y*Math.sign(q.w),Math.abs(q.w));
           const rand = FIGUR.kimodo.gelenke.schritt*GRAD*60*dt;
           q.copy(g.alt).invert().multiply(g.soll);
           const soll = 2*Math.atan2(q.y*Math.sign(q.w),Math.abs(q.w));
-          const ziel = T.MathUtils.clamp(soll,-rand,rand);
+          // In der Luft muss der Drall den Schlüssel der Aufnahme
+          // erreichen. Am Boden genügt es, die fertige Blende zu begrenzen.
+          const ziel = T.MathUtils.clamp(art==='luft' ? soll : drall,-rand,rand);
           if (Math.abs(ziel-drall)>1e-8) {
             this.korrigiert=true;
             g.b.quaternion.multiply(q.setFromAxisAngle(hoch,ziel-drall));
           }
         }
         let max = 0;
-        for (const g of this.glieder)
+        for (const g of this.glieder) {
+          if(art==='luft' && (g.b.name==='neck_01'||g.b.name==='Head')) continue;
           max = Math.max(max,g.b.getWorldPosition(ziel).sub(mitte).distanceToSquared(g.punkt));
+        }
         // Beim Aufstehen kann schon wenig Handweg viel Drall bedeuten.
         // Dieselbe Blende begrenzt beides, bevor die Pose übernommen wird.
         if (this.aufstehen) for (const g of this.arme) {
@@ -412,9 +425,29 @@ export class Kimodowechsel {
         let f = 1;
         do {
           f *= .97*grenze/weg;
-          for (const g of this.glieder) g.b.quaternion.slerpQuaternions(g.alt,g.zwischen,f);
+          for (const g of this.glieder) {
+            if(art==='luft' && (g.b.name==='neck_01'||g.b.name==='Head')) continue;
+            g.b.quaternion.slerpQuaternions(g.alt,g.zwischen,f);
+          }
           weg = sprung();
         } while (weg>grenze && f>1e-5);
+        // Beim Abdruck kann der lange Weg des Schwungbeins das
+        // Standknie bis in den Flug zurückhalten. Mit dem erreichten
+        // Becken beide Beine getrennt bis zur selben Weggrenze führen.
+        if (laufsprung && art==='luft' && !waffe) for (const bein of this.beine) {
+          let a=f,b=1;
+          for(let i=0;i<8;i++) {
+            const anteil=i ? (a+b)/2 : 1;
+            for(const g of bein) g.b.quaternion.slerpQuaternions(g.alt,g.zwischen,anteil);
+            ziel.copy(quer).applyQuaternion(bein[0].b.quaternion).applyQuaternion(this.becken.quaternion);
+            if(Math.abs(Math.atan2(ziel.y,ziel.x))>FIGUR.kimodo.gelenke.ebene*GRAD ||
+              bein.some(g=>g.b.getWorldPosition(ziel).sub(mitte).distanceToSquared(g.punkt)>grenze*grenze))
+              b=anteil;
+            else a=anteil;
+            if(a===1)break;
+          }
+          if(a<1) for(const g of bein) g.b.quaternion.slerpQuaternions(g.alt,g.zwischen,a);
+        }
       }
       // Eine Kugelinterpolation zwischen zwei zulässigen Fußlagen
       // kann die Grenze der Auswärtsdrehung kurz unterschreiten.

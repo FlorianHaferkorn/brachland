@@ -39,13 +39,13 @@ const schlagblick=new Map<string,{bild:number,grad:number}>();
 const vorher=new Map<string,Spanne>(), nachher=new Map<string,Spanne>();
 async function durchlauf(alt:boolean) {
   const reihen=alt?vorher:nachher;
-  let kn:Record<string,Object3D>={},kopfAlt:Q|undefined,weltAlt:Q|undefined;
+  let kn:Record<string,Object3D>={},kopfAlt:Q|undefined;
   const handAlt=new Map<string,Q>();
   let bilder=0;
   await anatomielauf((bewegung,waffe,nr,figur,art,blick,phase,tritt,tempo,clip,handwaffe,ruhe,roh,fokus)=>{
     if(!nr) {
       handAlt.clear();
-      kopfAlt=weltAlt=undefined;
+      kopfAlt=undefined;
       kn={};
       figur.traverse(b=>{if(b.type==='Bone')kn[b.name]=b;});
     }
@@ -75,7 +75,7 @@ async function durchlauf(alt:boolean) {
       if(w<min-1e-6) ausfall(g+' −',w,min);
       if(rate>limit+1e-6) ausfall(g+' Tempo',rate,limit);
       const rand=(w>0?max:min)*A.arbeit;
-      z.dauer=dauer && arbeit && Math.abs(w)>Math.abs(rand)+1e-6 ? (z.letzt*w>0?z.dauer:0)+1 : 0;
+      z.dauer=dauer && arbeit && /^(thumb|index|middle|ring|pinky) /.test(g) && Math.abs(w)>Math.abs(rand)+1e-6 ? (z.letzt*w>0?z.dauer:0)+1 : 0;
       if(z.dauer>=A.dauer*60) ausfall(g+' Arbeit'+(w>0?' +':' −'),w,rand);
       z.letzt=w;
     }
@@ -87,23 +87,8 @@ async function durchlauf(alt:boolean) {
     pruefe('Kopf drehen',r.y,-k.drehen,k.drehen,k.tempo);
     pruefe('Kopf neigen',r.z,-k.neigen,k.neigen,k.tempo);
     pruefe('Kopf Raumwinkel',gegen.angleTo(new Q()),0,180,k.tempo,false,d);
-    if(tritt) {
-      const ziel=new Q().setFromAxisAngle(y,blick);
-      if(fokus) {
-        const d=fokus.clone().sub(kn.Head.getWorldPosition(new V()));
-        ziel.setFromEuler(new Euler(Math.atan2(-d.y,Math.hypot(d.x,d.z)),Math.atan2(-d.x,-d.z),0,'YXZ'));
-      }
-      const abweichung=ziel.invert().multiply(blickImRaum(kopf));
-      const t=euler(abweichung);
-      // Auch das erste Bild gegen den letzten Stand prüfen. Ein
-      // verlorenes Ziel kann sonst einen Sprung über die Brust auslösen.
-      pruefe('Welt Raumwinkel',abweichung.angleTo(new Q()),0,180,k.tempo,false,weltAlt?weltAlt.angleTo(kopf)*60/GRAD:0);
-      const a=A.ausweichen;
-      pruefe('Welt nicken',t.x,-a.heben,a.senken,Infinity,false);
-      pruefe('Welt drehen',t.y,-a.drehen,a.drehen,Infinity,false);
-      pruefe('Welt neigen',t.z,-a.neigen,a.neigen,Infinity,false);
-    }
-    weltAlt=kopf;
+    // Ausweichen und Rolle prüft kimodoaufnahme am Mixer. Die volle
+    // Kopfgrenze gilt gegen die Brust, unabhängig von deren Weltkurs.
     if(art==='hieb' && handwaffe && !fokus) {
       // Abweichung der Blickachse von der Zielrichtung in der Welt.
       // Die Neigung um die Blickachse selbst zählt dabei nicht mit.
@@ -197,18 +182,8 @@ async function durchlauf(alt:boolean) {
   },alt);
   assert.equal(bilder,14244);
   if(!alt) {
-    // CMU 127_24: vom Aufsetzen bis zum Einrollen nimmt die Beugung
-    // um 37,31° zu. Die Laufzeit tastet zwischen den 120-Hz-Bildern ab.
-    const kinn=reihen.get('ohne/rolle/Kopf nicken')!;
-    assert.ok(Math.abs(kinn.max-37.31)<.5,'Kinnweg 127_24 '+kinn.max);
     const stand=['index','middle','ring','pinky'].map(f=>reihen.get('ohne/stand/'+f+' Grund l')!.max);
     assert.ok(stand.every((w,i)=>!i || w>stand[i-1]),'Fingerfolge '+stand);
-    // Die Gegenprobe ist die tatsächlich übertragene Auf_Lauf-Spur.
-    if(bericht) for(const n of ['nicken','drehen','neigen']) {
-      const id='ohne/gehen_laufen/Kopf '+n;
-      const a=vorher.get(id)!,b=nachher.get(id)!;
-      assert.ok(Math.abs((a.max-a.min)-(b.max-b.min))<.01,id+' Bewegungsumfang');
-    }
   }
 }
 if(bericht)await durchlauf(true);

@@ -1,22 +1,28 @@
 /** D1463. Die Fotos bestimmen den Tragegriff, die Clipbahn den Hieb.
  * Vor der nächsten Mixerprobe auch die Lage der Waffe zurückgeben. */
-import { Matrix4, MathUtils, Quaternion as Q, Vector3 as V, type Object3D } from 'three';
+import { Mesh, Matrix4, MathUtils, Quaternion as Q, Vector3 as V, type Object3D } from 'three';
 import A from '../../content/anatomie.json';
 import { FIGUR, GRAD } from '../figur/werte.js';
 import { GREIFT, type Griff } from '../kampf/griff.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import type { Kimodowaffe } from './kimodowaffe.js';
 import { Kimodokontakt } from './kimodokontakt.js';
+import { koerper } from '../kampf/baukasten.js';
+import teile from '../../content/waffenteile.json';
+import type { Waffenbaukasten } from '../data/schema.js';
 import { Kimodoarm } from './kimodoarm.js';
 
 const x=new V(1,0,0), y=new V(0,1,0), z=new V(0,0,1);
 const q=new Q(), lage=new Q(), achse=new V(), quer=new V(), normal=new V(), rahmen=new Matrix4();
 const ort=new V(), punkt=new V(), kurs=new Q();
 const w=FIGUR.kimodo.bereit;
+const schwerpunkt=koerper(teile as unknown as Waffenbaukasten,'speer',teile.familien.speer.referenz).schwerpunkt;
+const axt=koerper(teile as unknown as Waffenbaukasten,'axt',teile.familien.axt.referenz);
 const schliessen=A.finger.mitte/(A.finger.tempo*Math.cos(A.finger.spreizen*GRAD));
 const brust=new Q().fromArray(A.neutral.spine_03).normalize();
 const linie=new V(), clipspitze=new V(), clipgriff=new V();
 const schaft=new V(), kante=new V();
+const ober=new V(),unter=new V(),seite=new V(),ebene=new V();
 function schraeg(l:Griff['lagen']['r'],grad:number) {
   // Die Kontaktpunkte werden linear gemischt. Der Winkel der
   // normierten Mischachse ist dabei nicht linear im Mischgewicht.
@@ -31,12 +37,62 @@ function schraeg(l:Griff['lagen']['r'],grad:number) {
 }
 const zuHand=(v:V,l:Griff['lagen']['r'],anteil:number)=>v.fromArray(l[0].ort).lerp(quer.fromArray(l[1].ort),anteil);
 
+const griffLage=new Q(),griffOrt=new V(),griffVor=new V(),innen=new V();
+const zurHand=new Matrix4(),teilLage=new Matrix4();
+const profile=new WeakMap<Object3D,number>();
+// An der Axt ragt die Haube, an der Machete der Handschutz über
+// den Schaftradius. Die Stützebene in der endgültigen Blattlage
+// am gepackten Netz ablesen. Ein Wechsel der Waffe lädt neue Teile.
+function innenkante(waffe:Object3D,roll:number,radius:number) {
+  innen.set(-Math.sin(roll),0,Math.cos(roll));
+  zurHand.copy(waffe.matrixWorld).invert();
+  let breite=radius;
+  waffe.traverse(o=>{
+    if(!(o instanceof Mesh))return;
+    let wert=profile.get(o);
+    if(wert===undefined) {
+      wert=0;
+      teilLage.multiplyMatrices(zurHand,o.matrixWorld);
+      const p=o.geometry.attributes.position;
+      for(let i=0;i<p.count;i++) wert=Math.max(wert,-punkt.fromBufferAttribute(p,i).applyMatrix4(teilLage).dot(innen));
+      profile.set(o,wert);
+    }
+    breite=Math.max(breite,wert*waffe.scale.y);
+  });
+  return breite;
+}
+
+// Die Querachse im Unterarmraum steht senkrecht auf der Griffachse.
+// Ihr Y-Anteil ist die seitliche Auslage des Unterarms. Die positive
+// Lösung hält den Handrücken nach außen.
+function handbreite(aus:number) {
+  const {x,y,z}=griffVor;
+  const r=x*x+z*z;
+  const d=Math.sqrt(Math.max(0,r-aus*aus));
+  return innen.set((z*d-x*aus*y)/r,aus,(-x*d-z*aus*y)/r).dot(griffOrt);
+}
+
 export class Kimodofuehrung {
   private readonly becken;
   private readonly kontakt;
   readonly rechts;
   readonly links;
   private readonly glieder;
+  private readonly spur;
+  private readonly blick;
+  private readonly figur;
+  private ausweichspur=false;
+  private tritt=false;
+  private readonly rumpf=new Q();
+  private readonly huefte;
+  private readonly wirbel;
+  private readonly untenAlt=new Q();
+  private readonly obenAlt=new Q();
+  private ausgewichen=false;
+  private seitenweg=0;
+  private trenne=false;
+  private gang=false;
+  private freiLinks=false;
   private anteil=0;
   private seitenwinkel=0;
   private oeffnen=0;
@@ -51,21 +107,127 @@ export class Kimodofuehrung {
   private startdrall=0;
   private readonly vorher=new V();
   private readonly drehung=new Q();
+  private readonly dreh=new Q();
 
   constructor(figur:Object3D) {
+    this.figur=figur;
     this.kontakt=new Kimodokontakt(figur);
     this.becken=figur.getObjectByName('pelvis')!;
+    this.huefte=['l','r'].map(s=>figur.getObjectByName('thigh_'+s)!);
+    this.wirbel=A.mitbewegung.rumpf.map(n=>figur.getObjectByName(n)!);
     this.rechts=new Kimodoarm(figur,'r');
     this.links=new Kimodoarm(figur,'l');
     this.glieder=[...this.rechts.glieder,...this.links.glieder];
+    this.blick=['neck_01','Head'].map(n=>({b:figur.getObjectByName(n)!,q:new Q(),alt:new Q()}));
+    this.spur=this.glieder.map(({b})=>({b,q:new Q()}));
   }
 
+  // Orientierung der Brust gegen die waagerechte Hüftachse. Die
+  // Fußbindung versetzt den Rumpf nach dem Mixer, die aufgenommene
+  // Verdrehung und beide Armschwünge im selben Bezugsraum erhalten.
+  private brustlage(ziel:Q) {
+    this.huefte[1].getWorldPosition(quer).sub(this.huefte[0].getWorldPosition(punkt));
+    return ziel.setFromAxisAngle(y,Math.atan2(quer.z,quer.x))
+      .multiply(this.rechts.blatt.b.parent!.getWorldQuaternion(lage));
+  }
+
+  // Unmittelbar nach dem Mixer bzw. dem Einsetzen der Sprungaufnahme.
+  lies(ausweichen:boolean,gang:boolean,tritt=false) {
+    this.ausweichspur=ausweichen;
+    this.tritt=tritt;
+    if(tritt) {
+      this.brustlage(this.rumpf);
+      for(const g of this.blick) g.q.copy(g.b.quaternion);
+    }
+    this.gang=gang;
+    if(gang || ausweichen) for(const g of this.spur) g.q.copy(g.b.quaternion);
+  }
+
+  aufgenommen(links:boolean) {return this.ausweichspur || links && this.freiLinks;}
+
   loese() {
-    if(!this.gesetzt) return;
-    this.gesetzt.position.copy(this.vorher);
-    this.gesetzt.quaternion.copy(this.drehung);
+    if(!this.gesetzt && !this.ausweichspur) return;
+    if(this.ausgewichen) {
+      this.wirbel[0].quaternion.copy(this.untenAlt);
+      this.wirbel[2].quaternion.copy(this.obenAlt);
+      this.ausgewichen=false;
+    }
+    if(this.gesetzt) {
+      this.gesetzt.position.copy(this.vorher);
+      this.gesetzt.quaternion.copy(this.drehung);
+    }
     for(const g of this.glieder) g.b.quaternion.copy(g.alt);
+    if(this.tritt) for(const g of this.blick) g.b.quaternion.copy(g.alt);
     this.gesetzt=undefined;
+    this.ausweichspur=false;
+    this.tritt=false;
+  }
+
+  // Wenn der Schritt das Schienbein unter den Griff führt, muss der
+  // Schultergürtel mitgehen. Den fehlenden Querweg durch Seitneigung
+  // unter der Brust gewinnen. Oben gegenläufig drehen, damit beide
+  // Arme und der Kopf ihre Orientierung im Raum behalten.
+  ausweichen() {
+    const weg=this.seitenweg;
+    const [unten,,oben]=this.wirbel;
+    // Auch die freie Aufnahme trägt quantisierte Quaternionen.
+    // Dieselbe orthogonale Basis vor und nach der Gegenrotation.
+    if(this.gang)for(const wirbel of this.wirbel)wirbel.quaternion.normalize();
+    if(weg<=0 && !this.trenne)return;
+    this.untenAlt.copy(unten.quaternion);
+    this.obenAlt.copy(oben.quaternion);
+    this.ausgewichen=true;
+    if(weg>0)this.neige(weg);
+    if(!this.trenne || !this.gesetzt)return;
+    this.figur.updateWorldMatrix(true,true);
+    const winkel=this.kontakt.brustwinkel(this.rechts,this.gesetzt,seite);
+    if(winkel<=0)return;
+    achse.copy(y).applyQuaternion(oben.getWorldQuaternion(q).invert());
+    lage.setFromAxisAngle(achse,-Math.min(winkel,A.wirbel.drehen*GRAD));
+    // Beim Rückschwung links kann die Gegenbewegung den Anschlag
+    // erreichen. Nur den Überschuss um die Querachse abtragen.
+    // Diese Drehung lässt alle Querabstände unverändert.
+    achse.copy(seite).applyQuaternion(q);
+    normal.copy(z).negate().applyQuaternion(this.dreh.copy(brust).invert()).applyQuaternion(lage);
+    punkt.copy(y).applyQuaternion(this.links.arm.b.quaternion).applyQuaternion(this.links.blatt.b.quaternion).normalize();
+    const grenze=Math.sin(A.schulter.zurueck*GRAD);
+    if(punkt.dot(normal)>grenze) {
+      const mitte=punkt.dot(achse)*normal.dot(achse);
+      const cos=punkt.dot(normal)-mitte,sin=punkt.dot(quer.crossVectors(achse,normal));
+      const rand=Math.acos(MathUtils.clamp((grenze-mitte)/Math.hypot(cos,sin),-1,1));
+      const winkel=Math.atan2(sin,cos)-(sin<0?-rand:rand);
+      lage.premultiply(this.dreh.setFromAxisAngle(achse,winkel));
+    }
+    oben.quaternion.multiply(lage);
+    lage.invert();
+    // Die Gegenbewegung am Schlüsselbein ohne zusätzlichen Drall.
+    // Die Orientierung beider Arme einschließlich Griff bleibt erhalten.
+    for(const arm of [this.links,this.rechts]) {
+      const c=arm.blatt.b.quaternion,a=arm.arm.b.quaternion;
+      q.multiplyQuaternions(lage,c);
+      achse.copy(arm.arm.b.position).normalize();
+      normal.copy(arm.arm.b.position).applyQuaternion(c);
+      // Rechts sitzt die Trennebene am Ansatz des Schlüsselbeins.
+      // Links die gemessene Schulterlinie auf den erreichbaren
+      // Bereich um den mitgedrehten Ansatz zurückführen.
+      quer.subVectors(arm.blatt.b.position,this.rechts.blatt.b.position);
+      normal.add(quer).applyQuaternion(lage).sub(quer).normalize();
+      c.premultiply(this.dreh.setFromUnitVectors(achse.applyQuaternion(c),normal));
+      a.premultiply(this.dreh.copy(c).invert().multiply(q));
+    }
+  }
+
+  private neige(weg:number) {
+    const [unten,mitte,oben]=this.wirbel;
+    const hebel=oben.getWorldPosition(ort).sub(unten.getWorldPosition(punkt));
+    const alt=hebel.dot(seite);
+    const ziel=Math.min(1,(alt+weg)/hebel.length());
+    const alpha=Math.asin(ziel)-Math.asin(alt/hebel.length());
+    const achse=normal.crossVectors(hebel,seite).normalize();
+    lage.copy(unten.quaternion).multiply(mitte.quaternion).multiply(oben.quaternion);
+    achse.applyQuaternion(unten.parent!.getWorldQuaternion(q).invert());
+    unten.quaternion.premultiply(q.setFromAxisAngle(achse,alpha));
+    oben.quaternion.copy(unten.quaternion).multiply(mitte.quaternion).normalize().invert().multiply(lage).normalize();
   }
 
   get legtAn() {return this.oeffnen>0;}
@@ -74,6 +236,26 @@ export class Kimodofuehrung {
 
   schritt(griff:Griff|undefined,art:WaffenArt|undefined,tragen:boolean,gier:number,schwung:Kimodowaffe['armschwung'],links:number,
     dt:number,arbeit:boolean,hieb:boolean,vorlauf:number,aktiv:boolean) {
+    this.seitenweg=0;
+    this.trenne=false;
+    this.freiLinks=tragen && this.gang;
+    const R=this.rechts,L=this.links;
+    if(this.ausweichspur || griff && art) {
+      for(const g of this.glieder) g.alt.copy(g.b.quaternion);
+      for(const g of this.spur)
+        if(this.ausweichspur || this.freiLinks && g.b.name.endsWith('_l')) g.b.quaternion.copy(g.q);
+      if(this.tritt) {
+        // Die Trägheit des Waffenwechsels betrifft nicht die
+        // Kopfspur des Ausweichschritts.
+        for(const g of this.blick) {
+          g.alt.copy(g.b.quaternion);
+          g.b.quaternion.copy(g.q);
+        }
+        this.brustlage(q).invert().multiply(this.rumpf);
+        R.blatt.b.quaternion.premultiply(q);
+        L.blatt.b.quaternion.premultiply(q);
+      }
+    }
     if(!griff || !art) {
       this.griffzeit=this.nachlauf=0;
       this.gefasst=false;
@@ -86,11 +268,10 @@ export class Kimodofuehrung {
     this.gesetzt=waffe;
     this.vorher.copy(waffe.position);
     this.drehung.copy(waffe.quaternion);
-    for(const g of this.glieder) g.alt.copy(g.b.quaternion);
-    const R=this.rechts,L=this.links;
     const willTragen=tragen && art!=='speer';
     const dauer=hieb && vorlauf>0?Math.min(w.wechsel,vorlauf):w.wechsel;
-    if(art!==this.zuletzt) {
+    const ziehen=art!==this.zuletzt;
+    if(ziehen) {
       this.drall=this.hiebzeit=this.startdrall=0;
       this.seitenwinkel=this.oeffnen=this.griffzeit=this.nachlauf=0;
       this.anteil=willTragen?1:0;
@@ -104,6 +285,18 @@ export class Kimodofuehrung {
     const lagen=griff.kimodoLagen;
     const kampf=Math.min(griff.schraegRechts,schraeg(lagen.r,A.tragen.schraeg));
     const linksSchraeg=lagen.l?Math.min(griff.schraegLinks,schraeg(lagen.l,A.tragen.schraeg)):0;
+    if(this.ausweichspur) {
+      // Die Aufnahme trägt die Arme, nur die Finger an den Griff legen.
+      const ort=zuHand(punkt,lagen.r,griff.schraegRechts).sub(waffe.position).dot(kante.copy(y).applyQuaternion(waffe.quaternion));
+      achse.fromArray(lagen.r[0].vorn).lerp(quer.fromArray(lagen.r[1].vorn),kampf).normalize().negate();
+      waffe.quaternion.premultiply(q.setFromUnitVectors(kante,achse));
+      zuHand(waffe.position,lagen.r,kampf).addScaledVector(achse,-ort);
+      griff.finger(kampf,0,0);
+      this.gefasst=R.folgt=false;
+      this.oeffnen=this.griffzeit=0;
+      return 0;
+    }
+    const lauf=tragen?schwung.lauf:0;
     let f=kampf;
     const lesen=()=>{
       R.spitze.set(0,spitze*waffe.scale.y,0).applyQuaternion(waffe.quaternion).add(waffe.position);
@@ -127,13 +320,151 @@ export class Kimodofuehrung {
       // Der Weg bis zur geschlossenen Faust gehört zum Anlegen.
       links*=hieb && this.anteil<=schliessen/dauer ? 1 : 1-an;
     }
-    if(lagen!==griff.lagen || an>0 || f!==griff.schraegRechts || Math.abs(schaft.y)>Math.sin(A.tragen.schraeg*GRAD)) {
+    const anlegenAmGriff=()=>{
       achse.fromArray(lagen.r[0].vorn).lerp(quer.fromArray(lagen.r[1].vorn),f).normalize().negate();
       kante.copy(y).applyQuaternion(waffe.quaternion);
       waffe.quaternion.premultiply(q.setFromUnitVectors(kante,achse));
       zuHand(waffe.position,lagen.r,f).addScaledVector(achse,-stelle);
       lesen();
-      if(tragen && art==='speer') {
+    };
+    const roll=art==='klinge'?A.tragen.schraeg*GRAD:Math.atan(A.waffenarm.eindringen/A.tragen.faust);
+    if(lauf>0) {
+      kurs.setFromAxisAngle(y,gier);
+      const speer=art==='speer';
+      // Während des Griffwechsels (etwa nach der Landung) liegt
+      // die Axt noch quer vor dem Körper. Erst am Tragegriff gilt
+      // die seitliche Trennebene.
+      this.trenne=!speer && an===1;
+      if(speer && lauf<1) {
+        // Die Aufnahme aus der gelösten Gehhaltung einblenden. Ohne
+        // diesen Schritt springt der Ellbogen schon beim kleinsten
+        // Laufanteil auf die andere Seite des Schulter-Hand-Kreises.
+        anlegenAmGriff();
+        R.ziel.copy(clipspitze);
+        R.faust.copy(clipgriff);
+        R.schaft.copy(y).applyQuaternion(waffe.quaternion);
+        R.pruefeSeite(false);
+        R.stelle(dt,false,hieb,true,0,true);
+        // Mit dem Übergang zum Lauf auch das am Speer gebundene
+        // Schlüsselbein an die Aufnahme zurückgeben.
+        if(this.gang)R.blatt.b.quaternion.slerp(this.spur[0].q,lauf);
+      }
+      const regeln=A.waffenarm, sprint=schwung.sprint;
+      const klinge=art==='klinge';
+      const mische=(a:number,b:number)=>MathUtils.lerp(a,b,sprint);
+      const min=mische(regeln.lauf[0],regeln.sprint[0]);
+      const max=mische(regeln.lauf[1],regeln.sprint[1]);
+      // Die aufgenommenen Extremwerte begrenzen die Übertragung.
+      // Bei der Klinge höchstens 35° gegenüber der Vorlage öffnen.
+      const roh=schwung.beuge/GRAD;
+      const klingeOben=Math.max(regeln.klingeMin+(max-min)*regeln.ausschlag,max-regeln.klingeAb);
+      const beugung=klinge?Math.max(regeln.klingeMin,klingeOben+(roh-max)*regeln.ausschlag)
+        :(speer?FIGUR.kimodo.stand.elleGrad:regeln.axtMin)+(roh-min)*(speer?regeln.speer:regeln.ausschlag);
+      const [gangVor,sprintVor]=regeln.versatz[art];
+      const vorlage=schwung.vor*(speer?regeln.speer:klinge?regeln.oberarm:regeln.axt)+mische(gangVor,sprintVor)*GRAD;
+      const flach=Math.asin(lagen.r[0].vorn[1])/GRAD;
+      const schraeggriff=klinge?mische(A.tragen.schraeg,regeln.neutral):A.tragen.schraeg;
+      const neutral=2*Math.atan2(R.hand.ruhe.x,R.hand.ruhe.w)/GRAD;
+      const tief=speer?flach-neutral-regeln.neutral:klinge?schraeggriff-neutral-sprint*regeln.neutral/2:schraeggriff-regeln.pendeln/2-regeln.stiel;
+      const hoch=speer?A.tragen.schraeg-neutral+regeln.neutral:tief+regeln.pendeln+(klinge?regeln.blatt:2*regeln.stiel);
+      let beuge=beugung*GRAD;
+      // Das Waffennetz muss außerhalb der Jacke und des laufenden
+      // Beins bleiben. Maß in Metern aus dem jeweiligen Schaftprofil.
+      this.figur.updateWorldMatrix(true,true);
+      seite.copy(x).applyQuaternion(kurs);
+      const rand=this.kontakt.aussen(seite,R.arm.b.getWorldPosition(punkt));
+      const a=R.elle.b.position.length(), b=R.hand.b.position.length();
+      const radius=A.waffenarm.radius[art],grenze=A.waffenarm.abGrad*GRAD;
+      let frei=Math.min(rand+radius,A.armfreiheit.radius);
+      const abstand=(d:number)=>Math.min(grenze,Math.max(Math.asin(MathUtils.clamp((d-b*Math.sin(grenze))/a,-1,1)),
+        Math.asin(MathUtils.clamp(d/(a+b),0,1))-(speer?0:beuge*Math.sin(A.tragen.schraeg*GRAD/2)*lauf)));
+      const randHand=speer?0:rand+innenkante(waffe,roll,radius)+regeln.eindringen;
+      // Bei gleichsinnigem Ausschlag überschreitet der Unterarm die
+      // Neigungsgrenze. Erst die Beugung korrigieren, nur den Rest am
+      // Oberarm. 1° Reserve für die Projektion, vorn an der Axt 2°.
+      const beugeMin=speer?0:klinge?Math.max(roh-regeln.klingeAb,regeln.klingeMin):regeln.axtMin;
+      const beugeMax=speer?A.ellbogen.beugen:klinge?Math.max(regeln.klingeMin,roh):regeln.axtMax;
+      let t=speer?0:schraeg(lagen.r,schraeggriff);
+      const auslegen=()=>{
+        let vor=vorlage,winkel=0,rest=0;
+        beuge=beugung*GRAD;
+        for(let i=0;i<3;i++) {
+          const ab=abstand(frei),seit=Math.sin(ab);
+          const aus=MathUtils.clamp((frei-a*seit)/b,Math.sin(ab-beuge),Math.sin(Math.min(Math.PI/2,ab+beuge)));
+          rest=Math.sqrt(1-aus*aus);
+          winkel=vor+Math.acos(MathUtils.clamp((Math.cos(beuge)-seit*aus)/(Math.cos(ab)*rest),-1,1));
+          const soll=MathUtils.clamp(winkel,(tief+1)*GRAD,(hoch-(art==='axt'?2:1))*GRAD);
+          if(i<2 && winkel!==soll) {
+            // Im Sprint würde allein die Beugung den Wechsel aus
+            // 104_53 verlieren. Die Reserve des Oberarms für die
+            // Neigung mitnutzen. Der Speer bleibt in seiner Führung.
+            const ausgleich=soll-winkel;
+            const oben=speer?0:ausgleich*sprint*(1-regeln.oberarm);
+            vor+=oben;
+            beuge=MathUtils.clamp(beuge+ausgleich-oben,beugeMin*GRAD,beugeMax*GRAD);
+            continue;
+          }
+          vor+=soll-winkel;
+          winkel=soll;
+          ober.set(seit,-Math.cos(ab)*Math.cos(vor),-Math.cos(ab)*Math.sin(vor));
+          unter.set(aus,-rest*Math.cos(winkel),-rest*Math.sin(winkel));
+          break;
+        }
+        // Im Unterarmraum bleibt die Achse des Griffs in einem
+        // Pendelweg von 15°. Bei seitlicher Auslage zählt die Projektion.
+        const weg=(winkel/GRAD-tief)/(hoch-tief);
+        const neigung=(speer?0:klinge?weg*regeln.blatt:(2*weg-1)*regeln.stiel)*GRAD;
+        const innen=Math.asin(rest*Math.sin(winkel-neigung))/GRAD;
+        if(speer)t=schraeg(lagen.r,MathUtils.lerp(flach,A.tragen.schraeg,weg));
+        griffVor.fromArray(lagen.r[0].vorn).lerp(quer.fromArray(lagen.r[1].vorn),t).normalize();
+        const knick=MathUtils.clamp(Math.asin(griffVor.y)/GRAD-innen-neutral,-regeln.neutral,regeln.neutral);
+        if(speer) griffLage.setFromAxisAngle(x,(knick+neutral)*GRAD);
+        else {
+          const k=knick*GRAD,strecken=regeln.neutral*GRAD;
+          normal.set(Math.sin(strecken)*Math.cos(k),Math.cos(strecken)*Math.cos(k),Math.sin(k));
+          griffLage.setFromUnitVectors(y,normal).multiply(R.hand.ruhe);
+        }
+        griffVor.applyQuaternion(griffLage);
+        zuHand(griffOrt,lagen.r,t).applyQuaternion(griffLage);
+      };
+      if(!speer) {
+        for(let i=0;i<5;i++) {
+          auslegen();
+          frei=randHand-handbreite(unter.x);
+        }
+        frei=MathUtils.lerp(rand+radius+A.tragen.faust/2,frei,lauf);
+      }
+      auslegen();
+      if(lauf===1) {
+        this.huefte[1].getWorldPosition(quer).sub(this.huefte[0].getWorldPosition(punkt)).setY(0).normalize();
+        const halb=R.arm.b.getWorldPosition(ort).sub(L.arm.b.getWorldPosition(punkt)).multiplyScalar(.5);
+        // Nach der Projektion korrigiert die Jacke noch die linke
+        // Schulter. Deren Restversatz bei CMU 104_53 einbeziehen.
+        const reserve=(2+(klinge?5*sprint:0))*A.waffenarm.eindringen;
+        const grenze=A.waffenarm.handweg*halb.length()-halb.dot(quer)-reserve;
+        const weg=punkt.copy(ober).multiplyScalar(a).addScaledVector(unter,b).applyQuaternion(kurs).dot(quer)-grenze;
+        if(weg>0) {
+          frei-=weg/Math.max(.5,quer.dot(seite));
+          auslegen();
+          if(!speer) this.seitenweg=Math.max(0,randHand-frei-handbreite(unter.x));
+        }
+      }
+      ebene.crossVectors(ober,unter).normalize();
+      const basis=lage.setFromAxisAngle(y,A.ellbogen.achse*GRAD);
+      const schulter=R.arm.b.parent!.getWorldQuaternion(q).invert().multiply(kurs)
+        .multiply(this.dreh.setFromRotationMatrix(rahmen.makeBasis(ebene,ober,normal.crossVectors(ebene,ober))))
+        .multiply(this.dreh.copy(basis).invert());
+      R.arm.b.quaternion.slerp(schulter,lauf);
+      R.elle.b.quaternion.slerp(q.setFromAxisAngle(achse.copy(x).applyQuaternion(basis),beuge),lauf);
+      f=MathUtils.lerp(f,t,lauf);
+      R.hand.b.quaternion.slerp(basis.multiply(griffLage),lauf);
+      if(speer) stelle=MathUtils.lerp(sitz,-schwerpunkt*waffe.scale.y,lauf);
+      if(art==='axt') stelle=MathUtils.lerp(stelle,(spitze+axt.spitze-axt.schwerpunkt)*waffe.scale.y,lauf);
+      links=0;
+    }
+    if(lagen!==griff.lagen || an>0 || lauf>0 || f!==griff.schraegRechts || Math.abs(schaft.y)>Math.sin(A.tragen.schraeg*GRAD)) {
+      anlegenAmGriff();
+      if(tragen && art==='speer' && !lauf) {
         // Auch wenn die Griffschräge an die Grenze kommt, behalten
         // beide Enden des getragenen Speers ihre bisherigen Ziele.
         R.ziel.copy(clipspitze);
@@ -152,7 +483,7 @@ export class Kimodofuehrung {
     const linksLage=lagen.l;
     // Auch beim unvermittelten Stoß erst öffnen, dann zugreifen.
     this.griffzeit=links>0?this.griffzeit+dt:0;
-    if(art==='speer' && hieb && !this.gefasst)
+    if(linksLage && hieb && !this.gefasst)
       links*=MathUtils.smoothstep(this.griffzeit,0,(1+A.arbeit)*schliessen);
     if(art==='speer' && !tragen) this.nachlauf=w.wechsel;
     else this.nachlauf=Math.max(0,this.nachlauf-dt);
@@ -160,9 +491,30 @@ export class Kimodofuehrung {
     if(linksLage && !tragen) R.ziel.copy(clipspitze);
     R.pruefeSeite(false);
     if(fest || !linksLage) {
-      R.stelle(dt,arbeit,hieb,an<1,0,art==='speer');
-      this.seitenwinkel=an===1 ? R.trageEbene(quer.copy(x).applyQuaternion(kurs),this.seitenwinkel,dt) : 0;
+      R.stelle(dt,arbeit && !lauf,hieb,an<1 && !lauf,0,art==='speer' && !lauf);
+      this.seitenwinkel=an===1 || lauf ? R.trageEbene(quer.copy(x).applyQuaternion(kurs),this.seitenwinkel,dt) : 0;
+      if(ziehen && willTragen && an===1 && !lauf) {
+        this.figur.updateWorldMatrix(true,true);
+        this.kontakt.ziehen(R,waffe,seite.copy(x).applyQuaternion(kurs));
+      }
       if(linksLage && links>0) R.lies();
+    }
+    if(lauf && art!=='speer') {
+      // Die Schneide bleibt auf der Unterseite des Schafts. Drehen
+      // um den Stiel verändert weder Griffachse noch Kontaktpunkt.
+      waffe.getWorldQuaternion(lage);
+      schaft.copy(y).applyQuaternion(lage);
+      kante.copy(x).negate().applyQuaternion(lage);
+      normal.copy(y).negate().projectOnPlane(schaft).normalize();
+      normal.addScaledVector(seite,Math.tan(roll)).normalize();
+      waffe.rotateY(Math.atan2(quer.crossVectors(kante,normal).dot(schaft),kante.dot(normal)));
+    }
+    if(this.freiLinks && fest) {
+      griff.finger(f,0,0);
+      this.gefasst=R.folgt=false;
+      this.oeffnen=this.griffzeit=0;
+      this.blatt(waffe,hieb,vorlauf,dt);
+      return 0;
     }
     if(linksLage && (!fest || links>0)) {
       zuHand(L.spitze,linksLage,linksSchraeg);
@@ -171,7 +523,7 @@ export class Kimodofuehrung {
       L.lies();
       const nah=zuHand(ort,lagen.r,f).sub(R.griff).dot(R.schaft)+(art==='speer'?-1:1)*A.tragen.faust;
       const gleiten=L.gemeinsam(R,dt,arbeit,hieb,aktiv,links,griff.endeLinks*waffe.scale.y,nah,fest,
-        art==='speer' && hieb?FIGUR.kimodo.ausweichschritt.schaft.speer[1]-A.tragen.faust:0,tragen && !fest && art==='speer');
+        art==='speer' && hieb?FIGUR.kimodo.ausweichschritt.schaft.speer[1]-A.tragen.faust:0,tragen && !fest && art==='speer',willTragen?an:0);
       waffe.position.addScaledVector(R.schaft,gleiten);
     } else {
       L.pruefeSeite(beidhaendig,R);
@@ -182,6 +534,7 @@ export class Kimodofuehrung {
     if(!linksLage) {
       griff.finger(f,0,0);
       this.blatt(waffe,hieb,vorlauf,dt);
+      if(hieb && !aktiv)this.kontakt.klinge(R,waffe);
       return 0;
     }
     // Die unbelegte Schlaghand ist im Clip bereits eine Faust.

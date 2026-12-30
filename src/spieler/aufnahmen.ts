@@ -3,8 +3,9 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { useGLTF } from '@react-three/drei';
 import { AnimationClip, MathUtils, Quaternion, Vector3 } from 'three';
 import { gelenkclip } from './kimodogelenke.js';
+import { stuetzbahnen } from './kimodostuetze.js';
 import { kimodosprint } from './kimodosprint.js';
-import { ballenbahn, kimodolauf, laufarme, ruhemarken } from './kimodolauf.js';
+import { kimodolauf, laufarme, ruhemarken } from './kimodolauf.js';
 import { kimodoHaende, leereHaende } from './leerehaende.js';
 
 /** Nur die ausdrücklich gewählte Probe lädt die zusätzliche Bank. Die
@@ -85,8 +86,16 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
   hang.userData = trab.userData;
   const stand = bestand.find(c=>c.name===STANDCLIP)!;
   const wechsel = [...kim.filter(c=>c!==trab),hang].map(c=>laufarme(c,lauf,stand));
-  const sprint=kimodosprint(lauf);
-  lauf.userData.ballenbahn=[ballenbahn(lauf,datei.scene),ballenbahn(sprint,datei.scene)];
+  const quelle=spruenge.find(c=>c.name==='Auf_Sprint')!;
+  const sprint=kimodosprint(lauf,quelle,datei.scene);
+  lauf.userData.sprintdauer=quelle.duration;
+  const knie=['l','r'].map(s=>quelle.tracks.find(t=>t.name==='calf_'+s+'.quaternion')!
+    .InterpolantFactoryMethodLinear(new Float32Array(4)));
+  lauf.userData.sprintknie=(seite:number,t:number)=>{
+    const q=knie[seite].evaluate((t+quelle.duration)%quelle.duration);
+    return 1-2*(q[0]**2+q[2]**2);
+  };
+  lauf.userData.stuetzbahnen=stuetzbahnen(lauf,sprint,datei.scene);
   const neu=[...wechsel,antritt,rechts,lauf,sprint].map(c=>gelenkclip(c,datei.scene));
   // Diese Spuren liegen während der Ein- und Ausblendung unter dem CMU-Sprung.
   const grund=bestand.map(c=>/^Koerper_(Sprung|Landung)_/.test(c.name) ? gelenkclip(c,datei.scene) : c);
@@ -98,7 +107,7 @@ export const nutzeAufnahmen: (vorgabe: AnimationClip[]) => AnimationClip[] = !AU
   : KIMODO ? vorgabe => {
     const aufnahmen = useGLTF(AUFNAHMEN_HELD).animations, kimodo = useGLTF(KIMODO_HELD) as unknown as Clipdatei;
     const start = useGLTF('/figuren/held/held-clips-antritt.glb',false,false,lader=>lader.setMeshoptDecoder(MeshoptDecoder)) as unknown as Clipdatei;
-    const spruenge = useGLTF('/figuren/held/held-clips-sprung.glb').animations;
+    const spruenge = useGLTF('/figuren/held/held-clips-sprung.glb',false,false,lader=>lader.setMeshoptDecoder(MeshoptDecoder)).animations;
     const schritte = useGLTF('/figuren/held/held-clips-schritt.glb',false,false,lader=>lader.setMeshoptDecoder(MeshoptDecoder)).animations;
     return useMemo(() => [...kimodoBank([...vorgabe, ...aufnahmen], kimodo, start, spruenge), ...schritte], [vorgabe, aufnahmen, kimodo, start, spruenge, schritte]);
   }

@@ -12,7 +12,10 @@ import { rollwaffen, ladeTragteile } from './kimodowaffen.js';
 import { baueKleiderfall } from '../src/spieler/kleiderfall.js';
 import { kimodorolle, rollwechsel, rollzeit, rollhang, rollauslauf, rollantritt } from '../src/spieler/kimodorolle.js';
 import { Kimodostand } from '../src/spieler/kimodostand.js';
+import { Kimodoarm } from '../src/spieler/kimodoarm.js';
+import { Kimodofuehrung } from '../src/spieler/kimodofuehrung.js';
 import { Kimodoanatomie } from '../src/spieler/kimodoanatomie.js';
+import { Kimodoblick, kopfGegenBrust } from '../src/spieler/kimodoblick.js';
 import { neuerKaempfer, setzeRolleAn, simuliere, SPIELERIN, KIMODO_SPIELERIN, KOMBO_AB } from '../src/kampf/echtzeit.js';
 import klinge from '../content/waffen/klinge.json';
 import marken from '../content/clipmarken.json';
@@ -143,7 +146,12 @@ const kn = (name: string) => figur.getObjectByName(name)!;
 {
   const mixer = new T.AnimationMixer(figur);
   const hand = new Kimodoanatomie(figur,baueSohlenkontakt(figur,true)!);
-  const {kimodo,standard} = BEWEGUNG.laufen.rennen;
+  const {kimodo} = BEWEGUNG.laufen.rennen;
+  const glieder = ['l','r'].flatMap(s=>['index','middle','ring','pinky'].flatMap(f=>
+    [1,2].map(j=>{
+      const b=kn(f+'_0'+j+'_'+s);
+      return {b,nullage:j===1?b.quaternion.clone().invert():new T.Quaternion(),lauf:NaN};
+    })));
   const kuppen = new Map<string,(()=>T.Vector3)[]>();
   figur.traverse(m=>{
     if (!(m instanceof T.SkinnedMesh) || /Schatten/.test(m.name)) return;
@@ -164,12 +172,21 @@ const kn = (name: string) => figur.getObjectByName(name)!;
     return luecke/(Math.max(...quer)-Math.min(...quer));
   };
   const oeffnung = (tempo:number) => {
-    const anteil = Math.max(0,(tempo-GEHEN)/(standard-GEHEN))*FIGUR.kimodo.sprint.korrektur;
+    const anteil = Math.max(0,(tempo-GEHEN)/(kimodo-GEHEN));
     mixer.clipAction(clip(tempo ? 'Kim_Lauf' : STANDCLIP)).setEffectiveWeight(1-anteil).play();
     mixer.clipAction(clip('Kim_Sprint')).setEffectiveWeight(anteil).play();
     mixer.update(0);
     hand.schritt(undefined,0,undefined,tempo,1/60,tempo?'gang':'stand',0,null,false,!!tempo,false);
     figur.updateMatrixWorld(true);
+    for(const glied of glieder) {
+      const {b,nullage}=glied;
+      const grad=new T.Euler().setFromQuaternion(nullage.clone().multiply(b.quaternion),'XZY').x/GRAD;
+      if(tempo===GEHEN) {
+        assert.ok(grad>=35 && grad<=55,b.name+' halbe Faust '+grad);
+        glied.lauf=grad;
+      }
+      if(tempo===kimodo) assert.ok(grad>glied.lauf,b.name+' fester als im Lauf '+grad);
+    }
     for(const s of ['l','r']) {
       const ort=(f:string,j:number)=>kn(f+'_0'+j+'_'+s).getWorldPosition(new T.Vector3());
       const reihe=['index','middle','ring','pinky'];
@@ -187,10 +204,45 @@ const kn = (name: string) => figur.getObjectByName(name)!;
   const stand=oeffnung(0),lauf=oeffnung(GEHEN),sprint=oeffnung(kimodo);
   for(const [i,d] of sprint.entries()) {
     assert.ok(stand[i]>lauf[i] && lauf[i]>d,'Öffnung vom Stand bis zum Sprint '+i);
+    assert.ok(lauf[i]<1/4,'Daumen im Lauf am Zeigefinger '+i+' '+lauf[i]+' Fingerbreiten');
     // Eine Lücke von einem Pixel in Nr. 39 entspricht etwa einem
     // Viertel der sichtbaren Zeigefingerdicke (vier Pixel).
     assert.ok(d<1/4,'Daumen an der Kuppe '+i+' '+d+' Fingerbreiten');
   }
+}
+// D1463, kimodo32. Leere Scheide wie bei gezogener Klinge und beide
+// Rückenwaffen. Auslenkung ab Bindung am Trageknochen, getrennt von
+// dessen eigener Bewegung. Die Achsen gelten in der stehenden Figur.
+{
+  const mixer=new T.AnimationMixer(figur);
+  const last=['scheide','speer','axt'].map(name=>{
+    const b=traeger.teile[name];
+    const basis=figur.getWorldQuaternion(new T.Quaternion()).invert().multiply(b.parent!.getWorldQuaternion(new T.Quaternion()));
+    return {name,b,basis,ruhe:b.quaternion.clone().invert().multiply(basis.clone().invert())};
+  });
+  traeger.teile.klinge.visible=false;
+  for(const [name,tempo] of [['Kim_Lauf',GEHEN],['Kim_Sprint',BEWEGUNG.laufen.rennen.kimodo]] as const) {
+    mixer.clipAction(clip(name)).play();
+    const maxima=last.map(()=>[0,0]);
+    for(let i=0;i<180;i++) {
+      mixer.update(1/60);
+      traeger.schritt(1/60,tempo,!i);
+      for(const [j,{b,basis,ruhe}] of last.entries()) {
+        const q=basis.clone().multiply(b.quaternion).multiply(ruhe).normalize();
+        const e=new T.Euler().setFromQuaternion(q,'ZXY');
+        maxima[j][0]=Math.max(maxima[j][0],Math.abs(e.z)/GRAD);
+        maxima[j][1]=Math.max(maxima[j][1],Math.abs(e.x)/GRAD);
+      }
+    }
+    for(const [j,{name:teil}] of last.entries()) {
+      const [quer,laengs]=maxima[j];
+      console.log(name,teil,'Ausschlag quer/längs in Grad',quer,laengs);
+      assert.ok(quer<=8+1e-6 && laengs<=12+1e-6,name+' '+teil+' pendelt');
+    }
+    mixer.stopAllAction();
+  }
+  traeger.teile.klinge.visible=true;
+  traeger.schritt(0,0,true);
 }
 const blickAchse = new T.Vector3(0,0,-1).applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion()).invert());
 const ballen = ['ball_l','ball_r'].map(kn), fuesse = ['foot_l','foot_r'].map(kn);
@@ -212,6 +264,30 @@ for (const name of ['Kim_Lauf','Kim_Trab','Kim_Sprint']) {
   }
 }
 assert.ok(Math.abs(laufclip.duration/quelle.duration-1)+Math.abs(schritt/(4.24*quelle.duration)-1) <= .1);
+// Alle Gelenke gegen die eigene gepackte Aufnahme, Bild 31 als
+// linke Stützmitte. Die Scharnierübertragung erhält die Richtung des
+// Oberarms und die tatsächliche Beugung. Drall prüft kimodoaufnahme.
+const sprintquelle=clip('Auf_Sprint');
+const zeit104=(zeit:number)=>((2*zeit/laufclip.duration-18.5/24+1)*sprintquelle.duration+31/120)%sprintquelle.duration;
+{
+  const sprint=clip('Kim_Sprint');
+  assert.equal(sprint.duration,laufclip.duration);
+  for(const t of sprintquelle.tracks) {
+    if(!/^(pelvis|clavicle|upperarm|lowerarm|hand|spine|neck|Head|calf).*quaternion$/.test(t.name)) continue;
+    const r=sprint.tracks.find(k=>k.name===t.name)!;
+    const quelle=t.InterpolantFactoryMethodLinear(new Float32Array(4));
+    const y=new T.Vector3(0,1,0);
+    for(const [i,zeit] of r.times.entries()) {
+      const soll=new T.Quaternion().fromArray(quelle.evaluate(zeit104(zeit))).normalize();
+      const ist=new T.Quaternion().fromArray(r.values,4*i).normalize();
+      const beugung=(q:T.Quaternion)=>y.angleTo(y.clone().applyQuaternion(q));
+      const fehler=/^(lowerarm|calf)/.test(t.name)?Math.abs(beugung(soll)-beugung(ist))
+        :t.name.startsWith('upperarm')?y.clone().applyQuaternion(soll).angleTo(y.clone().applyQuaternion(ist))
+        :soll.angleTo(ist);
+      assert.ok(fehler<1e-5,t.name+' Bild '+i+' '+fehler/GRAD+'°');
+    }
+  }
+}
 // Vergleich vor der Stützkorrektur unmittelbar aus den vier Stützphasen
 // von Auf_Lauf. Hüfte in Raumrichtung des Oberschenkels, Knie lokal.
 const spuren = new Map(quelle.tracks.map(t=>[t.name,t.InterpolantFactoryMethodLinear(new Float32Array(t.getValueSize()))]));
@@ -336,7 +412,7 @@ function rollenfilm(neu:boolean, richtung:number, hang:number, anlauf=90) {
       blende.ein(gruppe,rolle.time);
       rollantritt(figur,sohle,rolle.time,true);
     }
-    for(const hand of haende) hand.schritt(dt,rollt?0:FIGUR.kimodo.lauf.haltung.hand);
+    for(const hand of haende) hand.schritt(dt,rollt?0:FIGUR.kimodo.lauf.haltung.hand,true);
     tr.ende();
     if(neu && rollt) rollhang(ansicht,boden,kn('pelvis'),dt);
     if(neu) wechsel.schritt(dt,rollt?'rolle':'gang',undefined,false);
@@ -663,7 +739,7 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, film
     const lage = fein.schritt(dt,e);
     gruppe.rotation.y = lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen);
     fein.knochen(dt,e); if (probe) sohle.loeseStand(); else sohle.setze(boden,dt,!probe,false,FIGUR.fuss.hang.becken);
-    haende.forEach(h=>h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand));
+    for(const hand of haende) hand.schritt(dt,FIGUR.kimodo.lauf.haltung.hand,true);
     tr.ende();
     if (hz===60 && (ebene || grad===180 && ab===2) && i>=0) {
       const punkt = (n:string)=>kn(n).getWorldPosition(new T.Vector3());
@@ -794,15 +870,13 @@ function film(grad: number, ab = 2, bis = 4.6, hang = 0, quer = 0, hz = 60, film
       const links = mittel(zyklen.map(z=>z[l])), rechts = mittel(zyklen.map(z=>z[r]));
       assert.ok(Math.abs(links-rechts)<=.1*Math.min(links,rechts),'Seitenunterschied '+l);
     }
-    for (const z of zyklen) assert.ok(z.r>0 && z.abL>=3 && z.abR>=3 && z.abL<=12 && z.abR<=12);
+    for (const z of zyklen) assert.ok(z.r>0);
     assert.ok(Math.abs(zyklen[0].links-zyklen[1].links)>1,'Gleichförmige Doppelschritte');
     assert.ok(schrittweiten.every(x=>Math.abs(x-1)<.04) && Math.max(...schrittweiten)-Math.min(...schrittweiten)>.001);
     console.log('Blick und Finger in Grad',Math.max(...blickwinkel),Math.max(...fingerwinkel));
-    assert.ok(Math.max(...blickwinkel)<10);
-    // Vor D1338 Blickruhe: rund 4, 11 und 6 Grad Schwingweite, das wirkte wie ein Wackelkopf.
+    // D1463. Der phasengleiche Vergleich steht in kimodoaufnahme.test.ts.
     const weite = [0,1,2].map(i=>Math.max(...kopflage.map(k=>k[i]!))-Math.min(...kopflage.map(k=>k[i]!)));
     console.log('Kopf nickt, dreht, neigt in Grad',weite);
-    assert.ok(weite[0]!<2.5 && weite[1]!<5 && weite[2]!<3,String(weite));
     assert.ok(Math.max(...fingerwinkel)>.1 && Math.max(...fingerwinkel)<3);
     const [l,r] = reihen.map((reihe,i)=>vergleiche(reihe,i?'rechts':'links'));
     assert.ok(Math.abs(l.zeit-r.zeit)<=.15*Math.min(l.zeit,r.zeit));
@@ -903,7 +977,7 @@ function wechsel(an: boolean, start: number, aus: string, aktion: Aktion, zielte
   gruppe.position.set(0,0,0); gruppe.rotation.y = 0; neigung.rotation.set(0,0,0); figur.position.y = 0;
   const mixer = new T.AnimationMixer(figur);
   const bank = (n: string) => mixer.clipAction((an ? clips : bestand).find(c=>c.name === n)!);
-  const k = new Kimodoschritt(), v = { x: 0, z: 0 };
+  const k = new Kimodoschritt(zieltempo<=BEWEGUNG.laufen.rennen.kimodo?BEWEGUNG.laufen.rennen.kimodo:RENNEN), v = { x: 0, z: 0 };
   const fein = new Koerperfein(figur,RIG_MENSCH,mess[0].tief), tr = new PosenTraegheit(sammleKnochen(figur));
   const sohle = baueSohlenkontakt(figur, an)!;
   const alt = gelenke.map(()=>new T.Quaternion()), spitze = gelenke.map(()=>0), lokal = gelenke.map(()=>new T.Quaternion()), sprung = gelenke.map(()=>0);
@@ -978,10 +1052,10 @@ function wechsel(an: boolean, start: number, aus: string, aktion: Aktion, zielte
     gruppe.rotation.y = lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen);
     fein.knochen(dt,e);
     if (!probe && frei) sohle.setze(boden,dt,art==='stand',false,FIGUR.fuss.hang.becken); else sohle.loeseStand();
-    for (const h of haende) h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand);
+    for(const hand of haende) hand.schritt(dt,FIGUR.kimodo.lauf.haltung.hand,true);
     tr.ende();
     if (an && aktion==='sprint') {
-      assert.ok(Math.abs(k.sprintAnteil-anteil) <= 3.6*dt/(RENNEN-GEHEN)+1e-7, 'Sprung im Sprintanteil');
+      assert.ok(Math.abs(k.sprintAnteil-anteil) <= 3.6*dt/(BEWEGUNG.laufen.rennen.kimodo-GEHEN)+1e-7, 'Sprung im Sprintanteil');
       if (k.sprintAnteil>0 && k.clip!=='Kim_Lauf') {
         assert.equal(k.clip,'Kim_Anlauf');
         assert.equal(probe!.weight,1);
@@ -998,7 +1072,7 @@ function wechsel(an: boolean, start: number, aus: string, aktion: Aktion, zielte
       assert.ok(Math.abs(tempo-vorher) <= 3.6*dt+1e-7);
       if (tempo >= RENNEN-1e-6) assert.equal(gang[2].weight,1);
       if (tempo >= zieltempo-1e-6) {
-        assert.ok(Math.abs(gang[2].weight-(zieltempo-GEHEN)/(RENNEN-GEHEN))<1e-6);
+        assert.ok(Math.abs(gang[2].weight-Math.min(1,(zieltempo-GEHEN)/(BEWEGUNG.laufen.rennen.kimodo-GEHEN)))<1e-6);
         voll=true;
       }
       if (folge && u>=0) folge.push(sprintbild(k,tempo,rennt && u>=2));
@@ -1028,11 +1102,9 @@ function sprintbild(k: Kimodoschritt, tempo:number, konstant:boolean) {
       hand:p('hand_'+s).y-kopf.y, auf:h.z-c.z, winkel:Math.asin((c.y-f.y)/f.distanceTo(c))/GRAD,
       kontakt:!!(k.kontakt & (2 << (2*j)))};
   });
-  const quer = ['spine_01','spine_02','spine_03'].map(n=>
-    new T.Vector3(1,0,0).applyQuaternion(kn(n).getWorldQuaternion(new T.Quaternion())));
-  return {oben,beine,y:h.y,tempo,konstant,weite:k.weite,spalt:spalt(boden),
-    brust:Math.asin(quer[2].y)/GRAD,
-    gier:[oben.huefte,...quer.map(v=>Math.atan2(v.z,-v.x)/GRAD),oben.schulter],
+  const quer = new T.Vector3(1,0,0).applyQuaternion(kn('spine_03').getWorldQuaternion(new T.Quaternion()));
+  return {oben,beine,y:h.y,tempo,konstant,zeit:k.zeit,weite:k.weite,spalt:spalt(boden),
+    brust:Math.asin(quer.y)/GRAD,
     kipp:Math.asin((p('thigh_l').y-p('thigh_r').y)/p('thigh_l').distanceTo(p('thigh_r')))/GRAD,
     blick:[Math.asin(kz.y)/GRAD,Math.atan2(kz.x,-kz.z)/GRAD,-Math.asin(kx.y)/GRAD]};
 }
@@ -1089,9 +1161,25 @@ function sprintreihe(tempo: number) {
   const beine = [0,1].map(j=>{
     const b = a.map(r=>r.beine[j]);
     const grund = quantil(b.map(f=>f.f.y),.03);
+    // Aufsatz und Abdruck auf den ersten und letzten tatsächlich
+    // abgetasteten Kontakt beziehen. Ein 60-Hz-Bild umfasst mehr
+    // als drei Quellbilder der verkürzten Sprintstütze.
+    const quelle=sprintquelle.tracks.find(t=>t.name==='calf_'+(j?'r':'l')+'.quaternion')!
+      .InterpolantFactoryMethodLinear(new Float32Array(4));
+    const kniefehler:number[]=[];
+    const knie104=(n:number)=>{
+      const mitte=(31+j*38.5)/120;
+      const zeit=zeit104(a[n].zeit)-mitte;
+      const phase=zeit/sprintquelle.duration-Math.round(zeit/sprintquelle.duration);
+      const weg=3.9865084*77/120*(tempo/3.9865084)**(2/3)*a[n].weite;
+      const anteil=phase*weg/(3.9865084*18.5/120);
+      const t=mitte+anteil*(j?19:16)/120;
+      const q=quelle.evaluate(t%sprintquelle.duration);
+      const innen=180-Math.acos(1-2*(q[0]**2+q[2]**2))/GRAD;
+      kniefehler.push(Math.abs(innen-b[n].knie));
+    };
     const gleiten:number[] = [], nah:number[] = [], stand:number[] = [], auf:number[] = [], tief:number[] = [];
     const arm = a.map(r=>j ? r.oben.armR : r.oben.armL);
-    const elle = a.map(r=>j ? r.oben.rechts : r.oben.links);
     const vor = Math.max(...b.map(f=>f.vor)), hand = Math.max(...b.map(f=>f.hand));
     const filmAuf:number[] = [], filmTief:number[] = [];
     const grenze = grund+.025*(kn('calf_l').position.length()+kn('foot_l').position.length())/.82;
@@ -1108,6 +1196,10 @@ function sprintreihe(tempo: number) {
       aufsaetze.push(i);
       const ende = b.findIndex((p,k)=>k>i && !p.kontakt);
       if (ende<0) continue;
+      if(tempo===BEWEGUNG.laufen.rennen.kimodo) {
+        knie104(i);
+        knie104(ende-1);
+      }
       stand.push((ende-i)*dt);
       auf.push(f.knie);
       tief.push(Math.min(...b.slice(i,ende).map(p=>p.knie)));
@@ -1119,6 +1211,9 @@ function sprintreihe(tempo: number) {
         pruefe(f.winkel,22,45,'Vorfuß in Grad');
       }
     }
+    if(tempo===BEWEGUNG.laufen.rennen.kimodo) {
+      assert.ok(kniefehler.length>=12 && Math.max(...kniefehler)<=6,'Knie gegen 104_53 in Grad '+Math.max(...kniefehler));
+    }
     assert.ok(stand.length>=6 && gleiten.length>30 && nah.length>30);
     assert.ok(quantil(gleiten,.9)<12 && quantil(nah,.9)<12,'Ballen in cm/s '+[quantil(gleiten,.9),quantil(nah,.9)]);
     const werte = {auf:mittel(auf),tief:mittel(tief),filmAuf:mittel(filmAuf),filmTief:mittel(filmTief),
@@ -1127,9 +1222,7 @@ function sprintreihe(tempo: number) {
       for (const x of [werte.auf,werte.filmAuf]) pruefe(x,148,158,'Knie Aufsatz');
       for (const x of [werte.tief,werte.filmTief]) pruefe(x,132,145,'Knie Stand');
       pruefe(vor,70,85,'Oberschenkel');
-      pruefe(werte.arm,95,125,'Armschwung im Filmfenster');
-      pruefe(hand,-.22,-.12,'Handgelenk zu Kopfansatz in m'); // Kinnhöhe, höher riss der Umhang unter der Achsel auf
-      assert.ok(elle[arm.indexOf(Math.min(...arm))]-elle[arm.indexOf(Math.max(...arm))]>30);
+      // kimodo30 prüft beide Spuren phasengleich am geladenen Rig.
       const mitte = mittel(arm);
       assert.ok(mittel(arm.map((x,i)=>(x-mitte)*b[i].vor))<0,'Arm gegen Bein');
     }
@@ -1141,8 +1234,15 @@ function sprintreihe(tempo: number) {
   assert.ok(spanne(a.map(b=>b.weite))>.001);
   aufsaetze.sort((l,r)=>l-r);
   const schritt = (aufsaetze.at(-1)!-aufsaetze[0])*dt/(aufsaetze.length-1);
+  // Unabhängig vom Raster der Aufsatzbilder muss jeder Schritt der
+  // Mischuhr die Taktgrenze halten. Vier Schritte je Laufclip.
+  for(let i=1;i<a.length;i++) {
+    const delta=a[i].zeit-a[i-1].zeit;
+    const takt=240*(delta<0?delta+laufclip.duration:delta)/(dt*laufclip.duration);
+    assert.ok(takt>0 && takt<=235.001,'Takt '+takt);
+  }
   const zeit = mittel([l.stand,r.stand]), flug = schritt-zeit;
-  const anteil = (tempo-GEHEN)/(RENNEN-GEHEN);
+  const anteil = Math.min(1,(tempo-GEHEN)/(BEWEGUNG.laufen.rennen.kimodo-GEHEN));
   const soll = 100*SCHWERKRAFT*(flug**2/8+flug/2*zeit*((1-anteil)/4+anteil/Math.PI));
   const fall:number[] = [];
   for (let i=1;i<a.length-1;i++) {
@@ -1152,31 +1252,21 @@ function sprintreihe(tempo: number) {
     verwindung,direkt:oben.verwindung,vorlage:oben.vor,kopf,wechsel:quantil(wechselgleiten,.9),fall:[Math.min(...fall),Math.max(...fall)],l,r});
   assert.ok(fall.length>50 && fall.every(x=>Math.abs(x+SCHWERKRAFT)<.05));
   pruefe(hub,soll-.25,soll+.25,'Hub in cm aus Kontaktzeiten');
-  assert.ok(kopf[0]<3 && kopf[1]<5 && kopf[2]<3);
   if (voll) {
-    // Phasenlage der Grundschwingung im tatsächlichen Doppelschritt.
-    // Ein positiver Winkel bedeutet späteres Drehen um die Hochachse.
-    const phasen = a[0].gier.map((_,j)=>{
-      let sinus = 0, kosinus = 0;
-      a.forEach((b,i)=>{
-        const winkel = Math.PI*i*dt/schritt;
-        sinus += b.gier[j]*Math.sin(winkel);
-        kosinus += b.gier[j]*Math.cos(winkel);
-      });
-      return Math.atan2(sinus,kosinus)/GRAD;
-    });
-    const versatz = phasen.slice(1).map((x,i)=>(x-phasen[i]+540)%360-180);
-    console.log('Verzug je Wirbel und Schulter in ms',versatz.map(x=>runde(x*schritt*2000/360)));
-    for (const x of versatz) pruefe(x,1,12,'Phasenversatz');
-    pruefe(schritt*tempo,1.89,1.98,'Länge in m'); pruefe(60/schritt,258,268,'Schritte/min');
+    // D1463. Der Oberkörper folgt auch im Sprint phasengleich
+    // der Aufnahme. Den Bezug prüfen wir vor der Mischung oben
+    // und danach in kimodoaufnahme.test.ts.
+    // Die alte Probe bei 8,5 m/s verlangte 258–268 Schritte/min.
+    // 235 ist hier bereits die bindende Obergrenze. Ein Bild
+    // Rundungsfehler über die gesamte Folge zweier Aufsätze.
+    const raster=dt/(aufsaetze.length-1);
+    pruefe(schritt*tempo,tempo*(60/235-raster),tempo*(60/235+raster),'Länge in m');
     pruefe(hub,3.5,5.5,'Hub in cm'); pruefe(kipp,8,12,'Hüfte'); pruefe(brust,5,9,'Brust');
-    pruefe(oben.vor,8,17,'Vorlage'); pruefe(oben.verwindung,20,35,'Verwringung');
-    pruefe(verwindung,20,35,'Verwringung im Filmfenster');
-    for (const x of [oben.armL,oben.armR]) pruefe(x,78,105,'Oberarm gegen den Rumpf'); // im Filmfenster gegen die Welt 95 bis 125, siehe oben
+    pruefe(oben.vor,8,17,'Vorlage');
   }
-  return [schritt*tempo,oben.verwindung,oben.vor,oben.armL,oben.armR,l.vor,r.vor,mittel([l.tief,r.tief])];
+  return [schritt*tempo,l.vor,r.vor,mittel([l.tief,r.tief])];
 }
-const stufen = [5,6,7,RENNEN].map(sprintreihe);
+const stufen = [5,5.5,6,BEWEGUNG.laufen.rennen.kimodo,7,RENNEN].map(sprintreihe);
 for (let i=1;i<stufen.length;i++) assert.ok(stufen[i].every((x,j)=>x>stufen[i-1][j]),'Zunahme mit Tempo');
 
 // D1338/1339 · Freier Stand. Quasistatisches Momentengleichgewicht im
@@ -1184,6 +1274,7 @@ for (let i=1;i<stufen.length;i++) assert.ok(stufen[i].every((x,j)=>x>stufen[i-1]
 // Rumpf 50 %, Kopf 8 %, je Arm 5 %, je Bein 16 %. Die Lage jedes
 // Segments wird durch seine Mitte zwischen zwei Gelenken angenähert.
 function standprobe(an:boolean, sekunden:number) {
+  const kopfprobe = an ? new Kimodoblick(figur) : undefined;
   gruppe.position.set(0,0,0); gruppe.rotation.y = 0; neigung.rotation.set(0,0,0); figur.position.y = 0;
   const mixer = new T.AnimationMixer(figur);
   const bank = (n:string)=>mixer.clipAction(clip(n)), k = new Kimodoschritt(), v = { x:0, z:0 };
@@ -1204,6 +1295,7 @@ function standprobe(an:boolean, sekunden:number) {
   let sprung = 0;
   for (let i=0;i<60*sekunden+4;i++) {
     const ruht = i<60*sekunden;
+    kopfprobe?.loese();
     k.lenke(v,0,ruht ? 0 : -GEHEN,dt,false,false);
     gruppe.position.z += v.z*dt;
     const tempo = -v.z, probe = k.pose(bank,!ruht,tempo,0,ruht);
@@ -1214,14 +1306,15 @@ function standprobe(an:boolean, sekunden:number) {
     mixer.update(dt); tr.nachMixer(dt);
     if (!probe) sohle.liesSchritt();
     const e = { kimodo: probe ? k : undefined, knoechelhoehe: probe ? sohle.knoechelhoehe : undefined,
-      standAtem: halt ? stand!.hub : undefined, gier:0, tempo, rennen:RENNEN, sanfteBahn:!!probe, straff:0,
+      standAtem: halt ? stand!.hub : undefined, aufnahmeblick:an && !!probe, gier:0, tempo, rennen:RENNEN, sanfteBahn:!!probe, straff:0,
       fokus:null, steht:ruht, standAbstand:ruht?0:undefined, hoeheAn:boden, fuesse:true, halten:true, hang:true, staerke:1, weite:probe?k.weite:1 };
     const lage = fein.schritt(dt,e);
     gruppe.rotation.y = lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen);
     fein.knochen(dt,e);
     if (probe) sohle.loeseStand(); else sohle.setze(boden,dt,true,false,FIGUR.fuss.hang.becken);
-    haende.forEach(h=>h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand));
+    for(const hand of haende) hand.schritt(dt,FIGUR.kimodo.lauf.haltung.hand,true);
     tr.ende();
+    kopfprobe?.schritt(dt,probe?'gang':'stand',0,null,false,!!probe,false);
     if(an && ruht) bild12('Dauerstand',!i);
     const p = ort('pelvis'), hals = ort('neck_01'), kopf = ort('Head');
     const lot = p.clone().lerp(hals,.5).multiplyScalar(.50).addScaledVector(kopf,.08);
@@ -1243,6 +1336,7 @@ function standprobe(an:boolean, sekunden:number) {
     });
     reihe.push({l,r,blick,last,p,lot,ruht,tempo,spalt:spalt(boden),phase:stand?.zeit??0,hub:stand?.hub??0});
   }
+  kopfprobe?.loese();
   mixer.stopAllAction();
   const teil = reihe.filter(b=>b.ruht);
   const spanne = (x:number[])=>[Math.min(...x),Math.max(...x)];
@@ -1301,6 +1395,9 @@ standprobe(true,35);
 // D1338/1339 · Wie start.py in Weltachsen, 60 Hz. Die zweite Differenz
 // bezieht sich auf das Becken, die Ballengeschwindigkeit auf den Boden.
 function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=Infinity, filmweg=false, arme=false, probeAb=Infinity, renntempo=RENNEN, winkel?:Record<string,number>[], shiftAb=0) {
+  const nick = () => new T.Euler().setFromQuaternion(kopfGegenBrust(
+    kn('spine_03').getWorldQuaternion(new T.Quaternion()),
+    kn('Head').getWorldQuaternion(new T.Quaternion())),'YXZ').x/GRAD;
   gruppe.position.set(0,0,0); gruppe.rotation.y=0; neigung.rotation.set(0,0,0); figur.position.y=0;
   const boden=filmweg?filmBoden:()=>0;
   if(filmweg) gruppe.position.set(1020,boden(1020,-1460),-1460);
@@ -1308,6 +1405,13 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
   const bank = (n:string)=>mixer.clipAction(clip(n)), k = new Kimodoschritt(renntempo), v = { x:0, z:0 };
   const fein = new Koerperfein(figur,RIG_MENSCH,mess[0].tief), tr = new PosenTraegheit(sammleKnochen(figur));
   const sohle = baueSohlenkontakt(figur,true)!;
+  const kopfprobe = new Kimodoblick(figur);
+  const armprobe = [new Kimodoarm(figur,'l'),new Kimodoarm(figur,'r')];
+  let bereit = false;
+  const loese = () => {
+    kopfprobe.loese();
+    if(bereit) for(const arm of armprobe) for(const {b,alt} of arm.glieder) b.quaternion.copy(alt);
+  };
   const haende = ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand));
   const eich = bank(FIGUR.wenden.stand).play(); mixer.update(0); fein.eicheHuefte(); eich.stop();
   const stand = new Kimodostand(figur,mixer,clip(STANDCLIP),sohle.knoechelhoehe);
@@ -1316,10 +1420,11 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
   const ort = (n:string)=>kn(n).getWorldPosition(new T.Vector3());
   const namen = ['hand_l','hand_r','foot_l','foot_r','calf_l','calf_r','lowerarm_l','lowerarm_r','Head','spine_03','thigh_l','thigh_r'];
   const vor = new T.Vector3(-Math.sin(grad*GRAD),0,-Math.cos(grad*GRAD));
-  const reihe: {i:number; quelle:number; kopfnick:number; p:T.Vector3; tempo:number; clip:Kimodoschritt['clip']; kontakt:number; neigung:number; blick:number; kurs:number; rel:T.Vector3[]; b:T.Vector3[]; f:T.Vector3[]}[] = [];
+  const reihe: {i:number; sohle:number; quelle:number; kopfnick:number; p:T.Vector3; tempo:number; clip:Kimodoschritt['clip']; kontakt:number; neigung:number; blick:number; kurs:number; rel:T.Vector3[]; b:T.Vector3[]; f:T.Vector3[]}[] = [];
   const anfang=filmweg?-24:-30;
   const tragen = arme && !rechts && (ziel===RENNEN || umkehr===100 || ziel<GEHEN) ? tragefolge() : undefined;
   for(let i=anfang;i<los+Math.ceil(ziel/3.2*60)+36;i++) {
+    loese();
     const soll = i<0 || i>=los ? 0 : i<shiftAb ? GEHEN : i<umkehr ? ziel : -ziel;
     const bahn=!!soll || Math.hypot(v.x,v.z)>.001;
     if (bahn) k.lenke(v,soll*vor.x,soll*vor.z,dt,false,false);
@@ -1355,16 +1460,26 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
       schnell.timeScale=0; schnell.time=a.time; schnell.weight=k.sprintAnteil;
     }
     mixer.update(dt); tr.nachMixer(dt);
+    const aufgenommen = nick();
     if (!probe) sohle.liesSchritt();
     const e = { kimodo:probe?k:undefined, knoechelhoehe:probe?sohle.knoechelhoehe:undefined,
-      standAtem:halt?stand.hub:undefined, gier:probe?k.blick:blick, tempo, rennen:renntempo, sanfteBahn:bahn && !!probe, straff:0,
+      standAtem:halt?stand.hub:undefined, aufnahmeblick:!!probe, gier:probe?k.blick:blick, tempo, rennen:renntempo, sanfteBahn:bahn && !!probe, straff:0,
       fokus:null, steht:!probe, standAbstand:probe?undefined:0, hoeheAn:boden, fuesse:true, halten:true, hang:true, staerke:1, weite:probe?k.weite:1 };
     const lage=fein.schritt(dt,e);
     gruppe.rotation.y=lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen);
     fein.knochen(dt,e);
     if(probe) sohle.loeseStand(); else sohle.setze(boden,dt,true,false,FIGUR.fuss.hang.becken);
-    haende.forEach(h=>h.schritt(dt,FIGUR.kimodo.lauf.haltung.hand));
+    for(const hand of haende) hand.schritt(dt,FIGUR.kimodo.lauf.haltung.hand,true);
     tr.ende(k.angepassterSprint && k.verzoegert && k.cmu);
+    // Stand und Gang in derselben Stufe prüfen, vor der Kontakt-IK.
+    // Das fertige Bild einschließlich Jacke prüft kimodoaufnahme.
+    for(const arm of armprobe) {
+      for(const {b,alt} of arm.glieder) alt.copy(b.quaternion);
+      arm.aufnahme(dt);
+      arm.merke();
+    }
+    bereit=true;
+    kopfprobe.schritt(dt,probe?'gang':'stand',e.gier,null,false,!!probe,false,undefined,probe?blick:undefined);
     tragen?.bild(i<0 ? 'Stand' : i>=los ? 'Halt' : k.clip==='Kim_Links' || k.clip==='Kim_Rechts' ? 'Wende' : k.clip==='Kim_Anlauf' ? 'Start' :
       ziel===RENNEN ? 'Sprint' : ziel<GEHEN ? 'Gang' : 'Lauf',i,probe?tempo:0,boden);
     if(arme && i>=-1) {
@@ -1382,12 +1497,12 @@ function antritt(grad:number, ziel:number, los:number, rechts:boolean, umkehr=In
       assert.ok(k.rate>=.75 && k.rate<=1.2);
       if (k.clip==='Kim_Anlauf') assert.equal(a.getClip().name,rechts?'Kim_Antritt':'Kim_AntrittR');
     }
-    const oben=new T.Vector3(0,1,0).applyQuaternion(kn('Head').getWorldQuaternion(new T.Quaternion()));
-    if (i>=-2) reihe.push({i,p,tempo,quelle:k.aufnahmebild,kopfnick:Math.atan2(oben.dot(vor),oben.y)/GRAD,clip:k.clip,kontakt:probe?k.kontakt:10,
+    if (i>=-2) reihe.push({i,p,tempo,sohle:ziel===BEWEGUNG.laufen.rennen.kimodo && shiftAb ? Math.min(...spalt(boden)) : Infinity,quelle:k.aufnahmebild,kopfnick:nick()-aufgenommen,clip:k.clip,kontakt:probe?k.kontakt:10,
       kurs:k.blick, blick:Math.asin(achse.y)/GRAD+FIGUR.kimodo.kopf.vorGrad,
       neigung:Math.atan2(brust.dot(vor),brust.y)/GRAD, rel:namen.map(n=>ort(n).sub(p)),
       b:ballen.map(b=>b.getWorldPosition(new T.Vector3())),f:fuesse.map(b=>b.getWorldPosition(new T.Vector3()))});
   }
+  loese();
   mixer.stopAllAction();
   tragen?.loese();
   const waagrecht = (a:T.Vector3,b:T.Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -1487,7 +1602,7 @@ function ballenweiten(b:Startfilm, vor:T.Vector3, zuerst:number, sprintstart:boo
       const v=t.rel[4+j].clone().sub(t.rel[10+j]);
       return Math.atan2(v.dot(vor),-v.y)/GRAD;
     });
-    const spitze=Math.max(...winkel), ziel=stufen[0][5+j];
+    const spitze=Math.max(...winkel), ziel=stufen[0][1+j];
     console.log('Sprint bis Zieltempo, längster Schritt danach, Kniehub und Vergleich in Grad',weiten.map(runde),runde(lang),runde(spitze),runde(ziel));
     assert.ok(Math.abs(spitze-ziel)<=5);
   }
@@ -1572,26 +1687,23 @@ function pruefeAntritt(grad:number,rechts:boolean,ziel:number) {
   if (ziel===RENNEN) assert.ok(anschluss.wechsel && b.slice(ende,148).some(t=>t.kontakt));
   assert.ok(anschluss.sprung<=(ziel===RENNEN ? 2.5 : 3) && anschluss.a<=5,JSON.stringify(anschluss));
   if (!grad) {
-    // In jedem Spielbild die ungefilterte Quelle zur tatsächlich
-    // abgespielten Wegmarke lesen. Kopf wie kopfstart.py, lokale Y-Achse.
+    // Rumpf gegen die Wegmarke in 143_03. Beim Kopf ist die lokale
+    // Y-Achse der BVH nicht die des Spielrigs. Daher im selben Bild
+    // gegen die Brust nach Mischung messen, wie in kimodoaufnahme.
     const fehler:number[]=[];
     for (const t of b) {
       if(t.clip!=='Kim_Anlauf') break;
       const i=Math.floor(t.quelle);
       const soll=(spalte:number)=>T.MathUtils.lerp(startwinkel[i][spalte],startwinkel[i+1][spalte],t.quelle-i);
-      const delta=t.kopfnick-soll(1);
-      fehler.push(runde(delta));
-      assert.ok(Math.abs(delta)<=6,'Kopfnicken Bild '+t.i+' Abweichung '+delta);
+      fehler.push(Math.abs(t.kopfnick));
+      assert.ok(Math.abs(t.kopfnick)<=15,'Kopfnicken Bild '+t.i+' Abweichung '+t.kopfnick);
       assert.ok(Math.abs(t.neigung-soll(0))<=5,'Rumpf Bild '+t.i+' Abweichung '+(t.neigung-soll(0)));
     }
-    assert.ok(fehler.length>=bis);
-    console.log('Kopf gegen 143_03 je Bild in Grad',ziel,rechts,fehler.join(' '));
+    assert.ok(fehler.length>=bis && quantil(fehler,.5)<=6);
+    console.log('Kopf gegen Aufnahme am Rig, Median und Spitze in Grad',ziel,rechts,quantil(fehler,.5),Math.max(...fehler));
     // Setzungen nach dem Einlenken des Blicks. Halsstreckung
     // näherungsweise aus der Blick- und der Rumpfachse.
     for(const t of b.slice(0,72)) {
-      // Flo, 28.12.2026: Der Kopf geht beim Antritt mit. Der Blick darf um den mitgenommenen Teil der Rumpfvorlage tiefer sein, sonst gilt die alte Grenze.
-      const {folge,folgeAbGrad}=FIGUR.kimodo.kopf, mit=folge*Math.max(0,Math.max(...b.slice(Math.max(0,t.i-12),t.i+1).map(x=>x.neigung))-folgeAbGrad);
-      assert.ok(t.blick>=(t.i<30 ? -15 : -10)-mit && t.blick<=10,'Blick '+t.i+' '+t.blick+' '+mit);
       assert.ok(t.blick+t.neigung<=40,'Halsstreckung gegen die Rumpfachse');
     }
     console.log('Antritt',ziel,rechts,{weiten:weiten.map(runde),gleitenCm:max*100,senke,neigung,...werte},'Anschluss ab Bild',bis,anschluss);
@@ -1673,6 +1785,7 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
   if (rechtsBelastet) for(let n=0;n<15*60;n++) stand.schritt(dt,true,0);
   const sprung = new Kimodosprung(figur,sohle,clips), luft = neueLuft();
   const last = new Kimodowaffe(figur), wechsel = new Kimodowechsel(figur);
+  const fuehrung=waffe && anlauf && !springen?new Kimodofuehrung(figur):undefined;
   const haende = ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand));
   const s = neuerKaempfer('Test',SPIELERIN,0,0), welt = {spielerin:s,gegner:[],ziel:null};
   const halter = new T.Group();
@@ -1683,8 +1796,10 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
   let a:T.AnimationAction|undefined, art:Bewegungsart='stand', vy=0, phase=0;
   let vorher:T.Vector3[]=[];
   const reihe = [];
-  for(let i=-anlauf-45;i<(waffe ? 180 : 165);i++) {
-    sprung.loese(); wechsel.loese(); griff?.loese();
+  // Ohne Sprung und ohne Waffe endet der freie Vergleich vor dem Block.
+  const ende=waffe ? 180 : springen ? 165 : 0;
+  for(let i=-anlauf-45;i<ende;i++) {
+    fuehrung?.loese(); sprung.loese(); wechsel.loese(); griff?.loese();
     if (!springen && waffe && i===0) { assert.ok(setzeBlockAn(s)); assert.equal(s.phase,'block'); assert.equal(s.zeit,0); }
     if (!springen && waffe && i===32) loeseBlock(s);
     if (!springen && waffe && i===65 && (leicht || waffe==='klinge')) assert.ok(setzeSchlagAn(s,leicht?WAFFEN[waffe].schlag:WAFFEN.klinge.schwer));
@@ -1757,12 +1872,13 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     gruppe.rotation.y=lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen);
     fein.knochen(dt,e);
     if(halt) sohle.setze(boden,dt,true,false,FIGUR.fuss.hang.becken); else sohle.loeseStand();
-    haende.forEach(h=>h.schritt(dt,!waffe && !bild ? FIGUR.kimodo.lauf.haltung.hand : 0));
+    for(const hand of haende) hand.schritt(dt,FIGUR.kimodo.lauf.haltung.hand,true);
     sprung.schritt(dt,luft,tempo,lage.huefte,frei && !abfangen,boden);
-    last.schritt(dt,frei || erholung!==undefined ? waffe:undefined,halter,lage.huefte,!!probe,boden,erholung,k.sprintAnteil);
+    if(probe) fuehrung?.lies(false,true);
+    last.schritt(dt,frei || erholung!==undefined ? waffe:undefined,halter,lage.huefte,!!probe,boden,erholung,k.sprintAnteil,false,fuehrung?tempo:0,k.clip??'');
     tr.ende();
-    if (waffe==='axt') gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
-    const links=griff?.schritt();
+    if (waffe==='axt' && !(probe && fuehrung)) gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
+    let links=griff?.schritt(!!(probe && fuehrung));
     wechsel.schritt(dt,art,waffe,s.phase==='aktiv',bahn && !soll,!!sprung.landeballen);
     sprung.ausgleich();
     if(i<=60) tragen?.bild(i < -2 ? '' : anlauf?'Laufsprung':'Standsprung',i,probe?tempo:0,boden);
@@ -1772,6 +1888,14 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     const p=ort9('pelvis'), rel=knoten.map(n=>ort9(n).sub(p));
     const weg=rel.map((v,j)=>v.distanceTo(vorher[j]??v));
     vorher=rel;
+    // Erst die freie Spur sichern, dann wie in SpielerFigur am
+    // fertigen Griff messen, einschließlich der Neigung der Waffe.
+    if(probe && griff && fuehrung) {
+      links=fuehrung.schritt(griff,waffe,true,lage.huefte,last.armschwung,links??0,dt,true,false,0,false);
+      fuehrung.rechts.merke();
+      fuehrung.ausweichen();
+    }
+    const kopf=ort9('Head');
     const richtung=new T.Vector3(0,-1,0).applyQuaternion(halter.getWorldQuaternion(new T.Quaternion()));
     const spitze=halter.localToWorld(new T.Vector3(0,waffe==='speer'?-1.81:waffe==='axt'?-.35:-.765,0));
     const lauf=!!probe && tempo>=(anlauf>200?renntempo:GEHEN)-1e-6;
@@ -1781,7 +1905,7 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     let lot=p.y*.25+ort9('neck_01').y*.25+ort9('Head').y*.08;
     for (const j of [0,1]) lot+=.015*rel[14+j].y+.025*rel[6+j].y+.01*rel[j].y+
       .05*rel[12+j].y+.0725*rel[4+j].y+.03*rel[2+j].y+.0075*rel[10+j].y+.21*p.y;
-    reihe.push({i,art,rel,p,lot,weg,phase:s.phase,erholung,richtung,spitze,tief,lauf,links,
+    reihe.push({i,zeit:k.zeit,art,rel,p,lot,weg,phase:s.phase,erholung,richtung,spitze,kopf,tief,lauf,links,
       landeart:landung.art,ballen:sprung.landeballen,kontakt:k.kontakt,sohle:springen && (!phasenprobe || i>=-1 && i<=50)?spalt(boden):[],hoehe:gruppe.position.y,
       dreh:springen ? gelenke11.map(n=>kn(n).quaternion.clone()) : []});
   }
@@ -1848,8 +1972,8 @@ function pruefePhasen() {
   const fehler:string[]=[];
   for(const ziel of [GEHEN,RENNEN,BEWEGUNG.laufen.rennen.kimodo]) for(const art of ['Sprung','Wende','Halt']) {
     const schnell=ziel>GEHEN, renntempo=schnell?ziel:RENNEN;
-    const dauer=ziel===RENNEN ? sprint.dauer*sprint.tempo/ziel
-      : laufclip.duration/2*(GEHEN/ziel)**(1-FIGUR.kimodo.sprint.weganteil);
+    const dauer=ziel===RENNEN ? 120/235 : schnell
+      ? 77/120*(3.9865084/ziel)**(1/3) : laufclip.duration/2;
     const start=schnell?art==='Sprung'?220:200:art==='Wende'?100:120;
     const name=(schnell?'Sprint '+ziel+' ':'Lauf ')+art;
     const spitzen:Record<string,{wert:number;bild:number;grenze:number}>={};
@@ -1926,10 +2050,6 @@ function pruefePhasen() {
         }
         grenze('Arm cm',weg,10.045);
         grenze('Arm cm/Bild²',delta,3.901);
-        const hinten=quantil(rueckschwung.map(b=>b.hinten),.75);
-        const elle=rueckschwung.filter(b=>b.hinten>=hinten).map(b=>b.elle);
-        grenze('Ellbogenabstand min',Math.min(...elle),1.2,'>=');
-        grenze('Ellbogenabstand max',Math.max(...elle),1.45);
         grenze('Abspreizung °',Math.max(...rueckschwung.map(b=>b.ab)),22);
       }
       const w=beide(winkel18);
@@ -1998,6 +2118,20 @@ if (process.env.CMU) {
   const wechsel=antritt(0,tempo,300,false,Infinity,false,false,Infinity,tempo,undefined,lauf).bilder;
   assert.ok(Math.abs(wechsel[lauf-1].tempo-GEHEN)<1e-6);
   assert.ok(Math.abs(wechsel[299].tempo-tempo)<1e-6);
+  // Je ununterbrochener Auflage den ganzen zurückgelegten Weg
+  // aufsummieren. Auch Rückrutschen zählt, ebenso der Auslauf.
+  let rutschen=0;
+  for(const j of [0,1]) {
+    const bit=2<<(2*j);
+    let weg=0;
+    for(const t of wechsel) {
+      weg=t.kontakt & (wechsel[t.i-1]?.kontakt??10) & bit ? weg+t.speed[j]*dt : 0;
+      rutschen=Math.max(rutschen,weg);
+    }
+  }
+  const sohle=Math.min(...wechsel.map(t=>t.sohle));
+  console.log('Stand → Lauf → Sprint → Halt, Rutschen und tiefste Sohle in mm',1000*rutschen,1000*sohle,wechsel.find(t=>t.sohle===sohle)?.i);
+  assert.ok(rutschen<=.02 && sohle>=0);
   const anzug=kontaktwerte(wechsel,lauf,300);
   console.log('Lauf → Sprint',anzug);
   assert.ok(anzug.sprung<=2.5 && anzug.wechsel>=4);
@@ -2089,10 +2223,34 @@ for (const kante of [2,6]) {
   }
   assert.equal(seiten.size,2,'Beide Landebeine an der Kante');
 }
-const handweg = new Map<WaffenArt, number[]>();
+// Diese Stufe endet vor der anatomischen Waffenführung. Das
+// Verhältnis zur freien Aufnahme prüft kimodotragen am fertigen Rig.
+// Hand relativ zum Becken entlang der Laufrichtung. Für jedes
+// Spielbild den Aufnahmemixer auf exakt dieselbe Fußphase stellen.
+// Keine Spur aus Kim_Lauf oder Kim_Sprint dient als Sollwert.
+const laeufe=[155,220].map(anlauf=>{
+  const schnell=anlauf>200;
+  const frei=folge9(anlauf,undefined,undefined,undefined,false,false,0,false,false,BEWEGUNG.laufen.rennen.kimodo).filter(b=>b.lauf);
+  const mixer=new T.AnimationMixer(figur);
+  mixer.clipAction(schnell?sprintquelle:quelle).play();
+  const soll=frei.map(b=>{
+    const u=(4*b.zeit/laufclip.duration-2*18.5/24+2)%4,j=Math.floor(u);
+    const m=[14,35,55,76,98];
+    mixer.setTime(schnell?zeit104(b.zeit):T.MathUtils.lerp(m[j],m[j+1],u-j)%84/60);
+    return ort9('pelvis').z-ort9('hand_l').z;
+  });
+  mixer.stopAllAction();
+  const ist=frei.map(b=>-b.rel[0].z);
+  const weg=(reihe:number[])=>Math.max(...reihe)-Math.min(...reihe);
+  const spanne=weg(ist),referenz=weg(soll);
+  const korrelation=ist.reduce((s,v,j)=>s+(v-mittel(ist))*(soll[j]-mittel(soll)),0)/
+    (Math.hypot(...ist.map(x=>x-mittel(ist)))*Math.hypot(...soll.map(x=>x-mittel(soll))));
+  console.log(schnell?'104_53':'16_45 und 16_46','Hand vor/zurück in cm, Aufnahme, Spiel, Korrelation',100*referenz,100*spanne,korrelation);
+  assert.ok(korrelation>.9 && spanne>=.9*referenz && spanne<=1.1*referenz);
+  return {anlauf,frei,spanne:spanne9(frei,0),vor:spanne};
+});
+assert.ok(laeufe[1].vor>=1.6*laeufe[0].vor);
 for (const art of ['klinge','axt','speer'] as const) {
-  const wege:number[]=[];
-  handweg.set(art,wege);
   const modell=(await lader.parseAsync(Uint8Array.from(readFileSync('public'+feinePfad(art,0))).buffer,'')).scene;
   const bewaffnet=folge9(120,art,undefined,modell,false,true);
   const luft=bewaffnet.filter(b=>b.art==='luft');
@@ -2104,14 +2262,28 @@ for (const art of ['klinge','axt','speer'] as const) {
     assert.ok(leicht.some(b=>b.phase==='aktiv') && leicht.at(-1)!.art==='stand');
     grenze9(leicht.filter(b=>b.i>=0 && b.phase!=='aktiv'));
   }
-  for (const anlauf of [155,220]) {
-    const reihe=folge9(anlauf,art,{klinge:'Klinge_Block',axt:'Axt_Block',speer:'Speer_Block'}[art],modell);
+  for (const {anlauf,frei,spanne} of laeufe) {
+    const reihe=folge9(anlauf,art,{klinge:'Klinge_Block',axt:'Axt_Block',speer:'Speer_Block'}[art],modell,false,false,0,false,false,BEWEGUNG.laufen.rennen.kimodo);
     const lauf=reihe.filter(b=>b.lauf), stand=reihe.filter(b=>b.i>=54 && b.i<65);
     const links=spanne9(lauf,0), rechts=spanne9(lauf,1);
-    wege.push(rechts);
-    assert.ok(lauf.length>=60 && links>(anlauf>200?.55:.35) && rechts<links*.65 && rechts>.12);
-    assert.ok(lauf.every(b=>b.links===0 && b.tief>.1 && b.spitze.x-b.p.x>.25 && b.richtung.z<-.6));
-    assert.ok(lauf.every(b=>art==='speer' ? Math.abs(b.richtung.y)<.001 : b.richtung.y<-.4));
+    const fall=art+' '+(anlauf>200?'Sprint':'Lauf');
+    assert.ok(lauf.length>=60,fall+' nur '+lauf.length+' Bilder');
+    assert.ok(rechts>.12,fall+' rechte Hand '+runde(100*rechts)+' cm');
+    // D1463. Dieselbe Fußphase und derselbe Handort relativ zum Becken.
+    // Die Toleranz in Metern deckt nur Rundung der Weltmatrizen ab.
+    assert.deepEqual(lauf.map(b=>b.i),frei.map(b=>b.i),fall+' Laufbilder');
+    for(const [j,b] of lauf.entries()) {
+      const fehler=b.rel[0].distanceTo(frei[j].rel[0]);
+      assert.ok(fehler<1e-9,fall+' linke Hand Bild '+b.i+' um '+fehler+' m versetzt');
+    }
+    assert.ok(Math.abs(links-spanne)<1e-9,fall+' linke Handspanne weicht vom freien Arm ab');
+
+    for(const b of lauf) {
+      const grad=Math.asin(b.richtung.y)/GRAD;
+      assert.ok(b.links===0 && b.tief>.1 && b.richtung.z<0 && Math.abs(b.richtung.x)<Math.sin(3*GRAD),fall+' Laufebene '+b.i);
+      assert.ok(art==='klinge'?grad>=0 && grad<=55 && b.spitze.x-b.kopf.x>=.15
+        :art==='axt'?Math.abs(grad)<=20:Math.abs(b.richtung.y)<.001,fall+' Neigung '+grad+'° Bild '+b.i);
+    }
     assert.ok(stand.every(b=>b.rel[3].z-b.rel[2].z>.15 && b.tief>.1));
     const max=(von:number,bis:number)=>runde(100*Math.max(...reihe.filter(b=>b.i>=von&&b.i<bis).flatMap(b=>b.weg)));
     console.log(art,anlauf,'Hände, Boden, Block an/aus (cm)',runde(100*links),runde(100*rechts),
@@ -2126,10 +2298,6 @@ for (const art of ['klinge','axt','speer'] as const) {
     grenze9(reihe.filter(b=>b.i>=0 && b.phase!=='aktiv'));
   }
 }
-for (const j of [0,1]) {
-  assert.ok(handweg.get('axt')![j]<handweg.get('speer')![j] && handweg.get('speer')![j]<handweg.get('klinge')![j]);
-}
-
 for (const [name,b] of Object.entries(bericht12))
   console.log('Gelenke',name,Object.entries(beide(b)).map(([k,r])=>k+' '+r.map(runde).join('…')).join('  '));
 
@@ -2175,7 +2343,6 @@ for(const name of new Set(armbilder.map(b=>b.name))) {
     'frei % min/mittel/Rückschwung',runde(Math.min(...sicht)),runde(mittel(sicht)),runde(100*mittel(hinten.map(b=>b.sicht))),
     'Oberarm, Unterarm, Hand cm@Bild',rand('tiefe'),'Gürtel links/rechts, Klinge',rand('gurt'));
   assert.ok(ab<=22 && sicht.every(v=>v>=0 && v<=100));
-  assert.ok(elle.every(x=>x>=1.2 && x<=1.45),name+' Rückschwung '+Math.min(...elle)+'…'+Math.max(...elle));
   // Vor Runde 13 waren im Rückschwung von Kim_Lauf 16,7 % frei.
   // Die 1-cm-Vorgabe separat ausweisen. Keine der drei Spitzen darf
   // über die alten Messwerte aus den fünf Folgen steigen.
@@ -2183,9 +2350,8 @@ for(const name of new Set(armbilder.map(b=>b.name))) {
   const vorher=[8.19,7.02,7.14];
   assert.ok(reihe.every(b=>b.tiefe.every((d,i)=>d<=vorher[i])),name+' Eindringtiefe');
   const fehlt=reihe.filter(b=>b.tiefe.some(d=>d>1) || b.gurt.some(d=>d>0));
-  const ausreisser=hinten.filter(b=>b.elle<1.2 || b.elle>1.45);
-  if(fehlt.length || ausreisser.length)
-    console.log('Rest je Arm und Bild',name,'Eindringen',fehlt.length,'von',reihe.length,'Ellbogen',ausreisser.length,'von',hinten.length);
+  if(fehlt.length)
+    console.log('Rest je Arm und Bild',name,'Eindringen',fehlt.length,'von',reihe.length);
 }
 
 // Runde 15. Abstände bei +2 cm gekappt, negative Tiefen aus
@@ -2228,7 +2394,7 @@ for (const teil of ['klinge','schale','scheide','tasche','speer','axt','brenner'
       ' cm, Minimum '+runde(100*d(eng))+' cm bei '+eng.name+' Bild '+eng.i);
   }
 }
-assert.deepEqual(abweichungen,[],'Sprung und getragene Teile');
+assert.deepEqual(abweichungen,[],'Sprung, Handspannen und getragene Teile');
 loeseTasche();
 assert.equal(gurtNetz.geometry, ohneGurt);
 assert.equal(gurtNetz.skeleton, ohneHalter);

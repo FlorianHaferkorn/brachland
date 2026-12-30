@@ -93,7 +93,7 @@ export function kimodorolle(vorlage:T.Object3D, quelle:T.AnimationClip) {
       huefte.quaternion.copy(lage(huefte.parent!).invert().multiply(aus).multiply(lage(huefte)));
       fuss.quaternion.slerp(f,u);
       ball.quaternion.slerp(ruheB,u);
-      schuh(fuss.quaternion,ball.quaternion,1,ruheF,ruheB,.5);
+      schuh(fuss.quaternion,ball.quaternion,1,ruheF,ruheB);
     }
     figur.updateMatrixWorld(true);
     // Knochen allein lassen die Dicke von Schulter und Rücken aus.

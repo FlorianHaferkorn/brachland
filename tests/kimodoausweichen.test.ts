@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import * as T from 'three';
 import { GLTFLoader } from 'three-stdlib';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { Ausweichaufnahme, schrittwahl, schrittgier } from '../src/spieler/kimodoausweichen.js';
+import A from '../content/anatomie.json';
+import { Ausweichaufnahme, schrittwahl, schrittgier, schrittclip } from '../src/spieler/kimodoausweichen.js';
 import { kimodorolle, rollwechsel, rollantritt, rollhang, rollauslauf } from '../src/spieler/kimodorolle.js';
 import { Kimodowechsel, kimodoDauer, tascheAmGurt } from '../src/spieler/kimodowaffe.js';
 import { ausweichhalt, ausweichtaste, type Ausweichdruck } from '../src/kampf/rollenvorrang.js';
@@ -46,6 +47,35 @@ type Datei=Parameters<typeof kimodoBank>[1];
 const clips=[...schritte.animations,...video,...kimodoBank([...quelle,...(await lade('held-clips-aufnahmen')).animations],
   await lade('held-clips-kimodo') as unknown as Datei,await lade('held-clips-antritt') as unknown as Datei,(await lade('held-clips-sprung')).animations)];
 const clip=(name:string)=>clips.find(c=>c.name===name)!;
+// D1463. Der Spielrig-Vergleich beginnt am Mixer. Vor der Blende
+// zusätzlich jeden übertragenen Schlüssel direkt mit der gepackten
+// Quelle vergleichen. Nur Überschüsse über den vollen Umfang abtragen.
+const neutral=(n:keyof typeof A.neutral)=>new T.Quaternion().fromArray(A.neutral[n]).normalize();
+const winkelKopf=(clip:T.AnimationClip)=>{
+  const spuren=['neck_01','Head'].map(n=>clip.tracks.find(t=>t.name===n+'.quaternion')!
+    .InterpolantFactoryMethodLinear(new Float32Array(4)));
+  return (t:number)=>{
+    const q=neutral('spine_03');
+    for(const spur of spuren) q.multiply(new T.Quaternion().fromArray(spur.evaluate(t)));
+    const e=new T.Euler().setFromQuaternion(q.multiply(neutral('Head').invert()).normalize(),'YXZ');
+    return [e.x/GRAD,e.y/GRAD,e.z/GRAD];
+  };
+};
+for(const sektor of [2,-1,4]) {
+  const glb=clip(schrittwahl(sektor).clip);
+  const roh=winkelKopf(glb), rig=winkelKopf(schrittclip(glb,sektor));
+  const min=[-A.kopf.heben,-A.kopf.drehen,-A.kopf.neigen],max=[A.kopf.senken,A.kopf.drehen,A.kopf.neigen];
+  const spitze=[0,0,0];
+  for(let i=0;i<=Math.round(60*glb.duration);i++) {
+    const quelle=roh(i/60), uebertragen=rig(i/60);
+    quelle.forEach((v,j)=>{
+      const soll=T.MathUtils.clamp(v,min[j],max[j]);
+      if(Math.abs(v)>Math.abs(spitze[j])) spitze[j]=v;
+      assert.ok(Math.abs(uebertragen[j]-soll)<.001,glb.name+' Kopf '+i+' Achse '+j+' '+uebertragen[j]+' statt '+soll);
+    });
+  }
+  console.log(glb.name,'Rohspitzen Nicken, Drehen, Neigen in Grad',spitze);
+}
 const g=FIGUR.gang, gang=g.aufnahmen[0];
 const tief=messeGang(figur,ersterZyklus(clip(gang.clip),gang.zyklen),['foot_l','foot_r'].map(kn),
   g.standHoehe,64,{ballen:['ball_l','ball_r'].map(kn),mass:g.sohle}).tief;
@@ -182,9 +212,9 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
     if(!probe && i>=1 && i<(!sektor?48:von==='Erholung' || folge==='Schlag'?31:folge==='Schritt'?30+dauer:dauer)) assert.equal(s.phase,sektor?'schritt':'rolle');
     if(aktiv) assert.equal(schrittSektor(s.schrittBlick!,s.rolleX,s.rolleZ),sektor);
     const hieb=s.phase==='vorlauf'||s.phase==='aktiv'||s.phase==='erholung';
-    const gang=antritt || vorlauf || !folge && i>=dauer && von==='Gang';
+    const gang:boolean=!!antritt || !!vorlauf || !folge && i>=dauer && von==='Gang';
     const block=s.phase==='block';
-    const ziel=block?mixer.clipAction(clip({klinge:'Klinge_Block',axt:'Axt_Block',speer:'Speer_Block'}[waffe!])):gang?mixer.clipAction(clip(von==='Lauf'?'Kim_Lauf':'Auf_Gang')):hieb?mixer.clipAction(clip(s.schlag.clip!)):aktiv ? tritt.aktion(mixer,clips,sektor,hut,waffe) : mixer.clipAction(rollt?rolle:hut??clip(STANDCLIP));
+    const ziel=block?mixer.clipAction(clip({klinge:'Klinge_Block',axt:'Axt_Block',speer:'Speer_Block'}[waffe!])):gang?mixer.clipAction(clip(von==='Lauf'?'Kim_Lauf':'Auf_Gang')):hieb?mixer.clipAction(clip(s.schlag.clip!)):aktiv ? tritt.aktion(mixer,clips,sektor,waffe) : mixer.clipAction(rollt?rolle:hut??clip(STANDCLIP));
     const neu:Bewegungsart=block?'block':gang?'gang':hieb?'hieb':rollt?'rolle':aktiv || hut?'hut':'stand';
     if(a!==ziel || aktiv && a.time>s.zeit) {
       if(aktiv && art==='gang') {
@@ -205,16 +235,18 @@ function film(sektor:number,hang:number,waffe?:WaffenArt, von?:'Gang'|'Lauf'|'Er
     if(rollt) a.timeScale=rolle.duration/(s.werte.rolle.dauer+.2);
     mixer.update(dt); tr.nachMixer(dt);
     blende.aus(dt,rollt,art==='stand');
-    const e={schulterrolle:rollt,gier:aktiv?schrittgier(sektor,s.zeit):antritt?sektor*Math.PI/4:0,tempo:0,rennen:RENNEN,
+    const einhaendig:boolean=aktiv||rollt||gang;
+    const e={aufnahmeblick:einhaendig,schulterrolle:rollt,gier:aktiv?schrittgier(sektor,s.zeit):antritt?sektor*Math.PI/4:0,tempo:0,rennen:RENNEN,
       straff:aktiv||rollt||probe && hieb?1:.5,fokus:null,steht:art==='stand'||art==='hut',hoeheAn:boden,fuesse:!aktiv,halten:!rollt,hang:false,staerke:1,weite:1};
     const lage=fein.schritt(dt,e);
     gruppe.rotation.y=lage.huefte; neigung.rotation.set(lage.nicken,0,lage.rollen); fein.knochen(dt,e);
     if(rollt) { blende.ein(gruppe,a.time); rollantritt(figur,sohle,a.time,true); }
-    if(aktiv) tritt.pose(dt,sektor,s.zeit,lage.huefte,{x:0,y:1.4,z:-4},boden,waffe,gruppe,s.schrittBlick);
+    if(aktiv) tritt.pose(dt,sektor,s.zeit,lage.huefte,boden,waffe,gruppe,s.schrittBlick);
     else tritt.aus(dt,rollt,hieb,art==='stand'||art==='hut',gruppe,boden,block?0:hieb?s.schlag.vorlauf:undefined);
     tr.ende();
-    if(waffe==='axt') gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
-    griff?.schritt();
+    if(!einhaendig && waffe==='axt') gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
+    const gewicht:number|undefined=griff?.schritt(einhaendig);
+    if(griff && einhaendig) assert.equal(gewicht,0,'Die zweite Hand bleibt frei');
     if(probe && !sektor) {
       if(rollt) rollhang(ansicht,boden,kn('pelvis'),dt);
       else rollauslauf(ansicht,dt,sohle,boden,tritt.rollanschluss);

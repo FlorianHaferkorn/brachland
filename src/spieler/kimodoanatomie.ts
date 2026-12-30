@@ -4,8 +4,10 @@ import { Euler, Quaternion as Q, Vector3 as V, MathUtils, type Object3D } from '
 import type { baueSohlenkontakt } from './sohlenkontakt.js';
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import A from '../../content/anatomie.json';
-import { GRAD } from '../figur/werte.js';
+import { FIGUR, GRAD } from '../figur/werte.js';
 import { Kimodofuehrung } from './kimodofuehrung.js';
+import type { Kimodoarm } from './kimodoarm.js';
+import { Kimodojacke } from './kimodojacke.js';
 import { Kimodoblick } from './kimodoblick.js';
 import { BEWEGUNG, GEHEN } from './tempo.js';
 import { LAUFHAND } from './leerehaende.js';
@@ -22,17 +24,81 @@ const begrenze=(a:number,b:number,c:number)=>clamp(a,b*grad,c*grad);
 const knoten=(b:Object3D)=>({b,alt:new Q(),ruhe:b.quaternion.clone().normalize()});
 function seite(figur:Object3D,s:string,vz:number) {
   const kn=(n:string)=>knoten(figur.getObjectByName(n+'_'+s)!);
-  const basis=new Q().setFromAxisAngle(y,-vz*A.ellbogen.achse*GRAD);
   const finger=['index','middle','ring','pinky'].flatMap((n,f)=>[1,2,3].map((j,i)=>({
     ...kn(n+'_0'+j),grund:j===1,max:[A.finger.grund,A.finger.mitte,A.finger.ende][i],
     sprint:A.finger.sprint[f]/A.finger.grund,
     beugen:LAUFHAND[i]*GRAD,anlegen:vz*A.finger.anlegen[f]*grad
   })));
-  return {finger,bund:figur.getObjectByName('spine_01')!,daumen:kn('thumb_01'),vz,basis,achse:x.clone().applyQuaternion(basis),o:kn('thigh'),u:kn('calf'),f:kn('foot'),
+  return {finger,bund:figur.getObjectByName('pelvis')!,mittelfinger:figur.getObjectByName('middle_01_'+s)!,
+    daumen:kn('thumb_01'),vz,o:kn('thigh'),u:kn('calf'),f:kn('foot'),
     ball:kn('ball'),blatt:kn('clavicle'),arm:kn('upperarm'),elle:kn('lowerarm'),hand:kn('hand'),
     alt:new Map<string,number>(),dauer:new Map<string,number>()};
 }
 type Seite=ReturnType<typeof seite>;
+
+// Nach der Stoffkorrektur den freien Teil des Kreisbogens um
+// den Oberarm nutzen. Erst bei Restkontakt das Scharnier mitnehmen.
+const quer=new V(), schulter=new V(), achse=new V(), elle=new V(), beugung=new Q(), scharnier=new V(), stofflage=new Q();
+function handabstand(s:Seite,andere:Seite,jacke:Kimodojacke,blatt:Q,tempo:number,arm:Kimodoarm) {
+  quer.subVectors(s.o.b.getWorldPosition(v),andere.o.b.getWorldPosition(ziel)).setY(0).normalize();
+  const a=s.arm.b;
+  // Die Schulterbreite vor der Waffenführung verwenden. Eine
+  // Griffkorrektur rechts darf die freie Hand links nie verschieben.
+  ziel.copy(andere.arm.b.position).applyQuaternion(blatt).add(andere.blatt.b.position);
+  andere.blatt.b.parent!.localToWorld(ziel);
+  schulter.subVectors(a.getWorldPosition(v),ziel).multiplyScalar(.5);
+  // Dieselben inneren und äußeren Grenzen wie beim Übertragen der
+  // BVH in aufnahmeclips.mjs. Innen genügt der Drall um den Oberarm.
+  const breite=schulter.length(), reserve=2*A.waffenarm.eindringen;
+  const ort=s.hand.b.getWorldPosition(ziel).sub(v).dot(quer)+schulter.dot(quer);
+  const grenze=clamp(ort,breite/2+reserve,A.waffenarm.handweg*breite-reserve);
+  if(ort===grenze) return;
+  const innen=ort<grenze, rand=grenze-schulter.dot(quer);
+  stofflage.copy(a.quaternion);
+  lage.copy(innen?stofflage:s.arm.alt);
+  const seite=s.vz>0?'l':'r';
+  quer.applyQuaternion(s.blatt.b.getWorldQuaternion(q).invert());
+  // Die Beugeebene um den Oberarm drehen. Bei Restkontakt auch
+  // den Ellbogen in kleinen Schritten verschieben. Immer den
+  // kürzesten freien Bogen innerhalb der Schultergrenze wählen.
+  const seit=FIGUR.kimodo.jacke.medianGrad;
+  beugung.copy(s.elle.b.quaternion);
+  scharnier.set(beugung.x,beugung.y,beugung.z).normalize();
+  // In der Sprintmischung den Vorgriff zum Ausweichen enger führen.
+  // Ab der mittleren Toleranz zuerst alle seitlichen Lösungen der
+  // Aufnahme prüfen, bevor der Arm ein weiteres Grad nach vorn geht.
+  const sprint=MathUtils.smoothstep(tempo,GEHEN,BEWEGUNG.laufen.rennen.kimodo);
+  const max=innen?0:FIGUR.kimodo.jacke.drehGrad-1;
+  const start=innen?0:Math.round(MathUtils.lerp(max,seit,sprint));
+  // Vor dem vollen seitlichen Ausweichen auch die kleineren
+  // Kombinationen mit einer Beugung im Ellbogen prüfen.
+  const fein=[0,seit/6,-seit/6,seit/3,-seit/3,seit/2,-seit/2,2*seit/3,-2*seit/3];
+  for(let bis=start;bis<=max;bis++) for(const weit of [false,true])
+    for(const delta of [0,seit/2,-seit/2,2*seit/3,-2*seit/3])
+    for(const ab of weit ? [seit-1,1-seit,seit,-seit] : fein) {
+    if(innen && (ab||delta)) continue;
+    s.elle.b.quaternion.copy(beugung).multiply(q.setFromAxisAngle(scharnier,delta*grad));
+    achse.copy(y).applyQuaternion(lage);
+    ziel.copy(achse).projectOnPlane(quer).normalize();
+    const winkel=ab*GRAD+Math.asin(clamp(achse.dot(quer),-1,1));
+    ziel.multiplyScalar(Math.cos(winkel)).addScaledVector(quer,Math.sin(winkel));
+    oben.copy(lage).premultiply(q.setFromUnitVectors(achse,ziel));
+    v.copy(s.hand.b.position).applyQuaternion(s.elle.b.quaternion).applyQuaternion(oben);
+    const mitte=v.dot(ziel)*ziel.dot(quer), cos=v.dot(quer)-mitte, sin=elle.crossVectors(ziel,v).dot(quer);
+    const phase=Math.atan2(sin,cos);
+    const rest=rand-s.elle.b.position.length()*ziel.dot(quer);
+    const drall=phase-(phase<0?-1:1)*acos((rest-mitte)/Math.max(1e-9,Math.hypot(sin,cos)));
+    oben.multiply(q.setFromAxisAngle(y,drall));
+    for(let i=bis===start?0:bis;i<=bis;i++) for(const vor of [1,-1]) {
+      a.quaternion.copy(oben).premultiply(q.setFromAxisAngle(quer,s.vz*vor*i*GRAD));
+      v.copy(y).applyQuaternion(a.quaternion).applyQuaternion(s.blatt.b.quaternion).applyQuaternion(brust);
+      if(arm.imFenster(v,s.elle.b.quaternion) && !jacke.schneidet(seite)) return;
+      if(!i) break;
+    }
+  }
+  a.quaternion.copy(stofflage);
+  s.elle.b.quaternion.copy(beugung);
+}
 
 // Kurze Spitzen bleiben erhalten. Hält eine Auslenkung über 60 % an,
 // den Überschuss bis zum Ende des Zeitfensters stetig zurücknehmen.
@@ -53,7 +119,7 @@ function folge(s:Seite,n:string,a:number,min:number,max:number,tempo:number,dt:n
  * aus der Verbindung Hüfte–Knöchel erneut lösen, wie beim CMU-Schritt.
  * Die Übergangsblende muss ihre unveränderten Zielorte behalten, sonst
  * verschiebt die Beinänderung die Waffe beim folgenden Schlag. */
-function bein(s:Seite,dt:number,arbeit:boolean) {
+function bein(s:Seite,dt:number) {
   const {o:{b:o},u:{b:u},f,ball,vz}=s;
   const h=o.quaternion,k=u.quaternion,schuh=f.b.quaternion;
   const a=u.position.length(), b=f.b.position.length();
@@ -65,7 +131,7 @@ function bein(s:Seite,dt:number,arbeit:boolean) {
   // Bei zu engem Anziehen folgt der Knöchel derselben Richtung bis
   // zum Mindestabstand, beide Segmentlängen bleiben erhalten.
   const winkel=2*Math.atan2(Math.abs(k.x),Math.abs(k.w));
-  const knie=folge(s,'knie',winkel,0,A.knie.beugen,A.knie.tempo,dt,arbeit);
+  const knie=folge(s,'knie',winkel,0,A.knie.beugen,A.knie.tempo,dt);
   const phase=(w:number)=>Math.atan2(b*Math.sin(w),a+b*Math.cos(w));
   oben.multiply(q.setFromAxisAngle(x,phase(winkel)-phase(knie)));
   k.setFromAxisAngle(x,knie);
@@ -74,17 +140,17 @@ function bein(s:Seite,dt:number,arbeit:boolean) {
   // Über π hinaus auf dem näheren Ast bleiben (kein Wechsel zur Streckung).
   const winkelVor=Math.atan2(v.z,-v.y);
   const vor=folge(s,'vor',winkelVor<(-180+(A.huefte.beugen-A.huefte.strecken)/2)*GRAD ?
-    winkelVor+2*Math.PI:winkelVor,-A.huefte.strecken,A.huefte.beugen,A.huefte.tempo,dt,arbeit);
-  const ab=vz*folge(s,'ab',Math.asin(clamp(vz*v.x,-1,1)),-A.huefte.an,A.huefte.ab,A.huefte.tempo,dt,arbeit);
+    winkelVor+2*Math.PI:winkelVor,-A.huefte.strecken,A.huefte.beugen,A.huefte.tempo,dt);
+  const ab=vz*folge(s,'ab',Math.asin(clamp(vz*v.x,-1,1)),-A.huefte.an,A.huefte.ab,A.huefte.tempo,dt);
   ziel.set(Math.sin(ab),-Math.cos(ab)*Math.cos(vor),Math.cos(ab)*Math.sin(vor));
   oben.premultiply(q.setFromUnitVectors(v,ziel));
   h.copy(becken).invert().multiply(oben);
   schuh.copy(q.copy(h).multiply(k).invert()).multiply(lage);
   e.setFromQuaternion(q.copy(schuh).multiply(oben.copy(f.ruhe).invert()));
-  e.x=folge(s,'fuss',e.x,-A.fuss.hoch,A.fuss.runter,A.fuss.tempo,dt,arbeit);
+  e.x=folge(s,'fuss',e.x,-A.fuss.hoch,A.fuss.runter,A.fuss.tempo,dt);
   schuh.setFromEuler(e).multiply(f.ruhe);
   e.setFromQuaternion(q.copy(ball.b.quaternion).multiply(oben.copy(ball.ruhe).invert()));
-  e.x=folge(s,'ball',e.x,-A.ballen.heben,0,A.ballen.tempo,dt,arbeit);
+  e.x=folge(s,'ball',e.x,-A.ballen.heben,0,A.ballen.tempo,dt);
   ball.b.quaternion.setFromEuler(e).multiply(ball.ruhe);
 }
 
@@ -97,7 +163,7 @@ const beste=[0,0,0], altOrt=new V();
  * ursprünglichen Schritt nicht erreicht. Steht das hintere Bein zu weit
  * zurück, beugt es sich beim kürzeren Setzen stärker. Kein Versatz des
  * Beckens, der den Waffengriff aus der bereits gelösten Bahn zieht. */
-function aufsetzen(s:Seite,sohle:Sohle,boden:Boden,dt:number,vorher:number[],arbeit:boolean) {
+function aufsetzen(s:Seite,sohle:Sohle,boden:Boden,dt:number,vorher:number[]) {
   const {o,u,f,ball,vz}=s;
   const h=o.b.quaternion,k=u.b.quaternion,schuh=f.b.quaternion;
   const i=vz===1?0:1;
@@ -120,18 +186,16 @@ function aufsetzen(s:Seite,sohle:Sohle,boden:Boden,dt:number,vorher:number[],arb
   // Drehung der Hüfte um die Querachse im Beckenraum. Die Abspreizung
   // bleibt gleich. Die Fußlage auf der Weltbahn mitführen, solange es
   // das Sprunggelenk erlaubt. Alle Schritte innerhalb der Tempogrenzen.
-  const vor=s.alt.get('vor')!, knie=s.alt.get('knie')!, fuss=s.alt.get('fuss')!;
+  const vor=s.alt.get('vor')!, knie=s.alt.get('knie')!;
   start.copy(becken).multiply(h);
   ende.copy(o.alt).multiply(u.alt).multiply(f.alt).normalize();
-  const fenster=(n:string,min:number,max:number,tempo:number,j:number)=>{
-    const faktor=n!=='fuss' && arbeit && (s.dauer.get(n)??0)+1e-8>=A.dauer?A.arbeit:1;
+  const fenster=(min:number,max:number,tempo:number,j:number)=>{
     const schritt=tempo*dt*grad;
-    return [Math.max(min*grad*faktor,vorher[j]-schritt),Math.min(max*grad*faktor,vorher[j]+schritt)];
+    return [Math.max(min*grad,vorher[j]-schritt),Math.min(max*grad,vorher[j]+schritt)];
   };
-  const [v0,v1]=fenster('vor',-A.huefte.strecken,A.huefte.beugen,A.huefte.tempo,0);
-  const [k0,k1]=fenster('knie',0,A.knie.beugen,A.knie.tempo,1);
-  const [f0,f1]=fenster('fuss',arbeit?Math.min(fuss/grad,-A.fuss.hoch*A.arbeit):-A.fuss.hoch,
-    arbeit?Math.max(fuss/grad,A.fuss.runter*A.arbeit):A.fuss.runter,A.fuss.tempo,2);
+  const [v0,v1]=fenster(-A.huefte.strecken,A.huefte.beugen,A.huefte.tempo,0);
+  const [k0,k1]=fenster(0,A.knie.beugen,A.knie.tempo,1);
+  const [f0,f1]=fenster(-A.fuss.hoch,A.fuss.runter,A.fuss.tempo,2);
   function stelle(a:number,b:number) {
     h.copy(becken).invert().multiply(q.setFromAxisAngle(x,vor-a)).multiply(start);
     k.setFromAxisAngle(x,b);
@@ -182,141 +246,25 @@ function aufsetzen(s:Seite,sohle:Sohle,boden:Boden,dt:number,vorher:number[],arb
   s.alt.set('vor',beste[0]); s.alt.set('knie',beste[1]); s.alt.set('fuss',beste[2]);
 }
 
-const ober=new V(),unter=new V(),schulter=new V(),griff=new V(),hebel=new V(),richtung=new V();
-const querarm=new V(), richtungAlt=new V();
-const armwelt=new Q(),basis=new Q(),rest=new Q();
 const acos=(x:number)=>Math.acos(clamp(x,-1,1));
 
-/** Der Ellbogen liegt auf dem Kreis um Schulter–Griff. Bei Änderung der
- * Beugung liegt auch die Schulter auf einem Kreis um Schlüsselbein–Griff.
- * Jeweils die der Aufnahme nächstliegende Lage wählen. */
-function arm(s:Seite,dt:number,arbeit:boolean,waffe?:WaffenArt) {
-  const {vz,blatt,arm,elle,hand,achse}=s;
-  const c=blatt.b.quaternion,a=arm.b.quaternion,l=elle.b.quaternion,r=hand.b.quaternion;
-  const la=elle.b.position.length(),lb=hand.b.position.length(),lc=arm.b.position.length();
-  basis.copy(brust).multiply(c).normalize();
-  schulter.copy(arm.b.position).applyQuaternion(basis);
-  armwelt.copy(basis).multiply(a).normalize();
-  ober.copy(y).applyQuaternion(armwelt);
-  unter.copy(y).applyQuaternion(l).applyQuaternion(armwelt).normalize();
-  lage.copy(armwelt).multiply(l).multiply(r).normalize();
-  griff.copy(schulter).addScaledVector(ober,la).addScaledVector(unter,lb);
-  const beuge=acos(ober.dot(unter));
-  // Beim Tragen führt Kimodowaffe die Waffe einhändig rechts.
-  // Im Hieb bleiben bei Stangenwaffen beide Handziele im Raum.
-  const bewaffnet=!!waffe && (vz<0 || waffe!=='klinge' && !arbeit);
-  const alt=s.alt.get('elle')??beuge, hAlt=s.alt.get('heben')??acos(-ober.y);
-  const rAlt=s.alt.get('hinten')??Math.max(0,Math.asin(-ober.z));
-  const weg=A.schulter.tempo*grad*dt;
-  let winkel=folge(s,'elle',beuge,0,A.ellbogen.beugen,A.ellbogen.tempo,dt,arbeit && (!bewaffnet || vz>0));
-  const heben=folge(s,'heben',acos(-ober.y),0,A.schulter.heben,A.schulter.tempo,dt,arbeit);
-  const hinten=folge(s,'hinten',Math.max(0,Math.asin(clamp(-ober.z,-1,1))),0,A.schulter.zurueck,A.schulter.tempo,dt,arbeit && ober.z<0);
-  // Schnitt von zwei Kugeln. Für eine Oberarmrichtung bleibt vom
-  // Griffweg P = Griff − Oberarm. P ist die Summe aus Schlüsselbein
-  // und Unterarm. Der Kosinussatz liefert beide möglichen Ellbogenlagen.
-  const maxRueck=Math.min(A.schulter.zurueck*grad,rAlt+weg);
-  const minRueck=Math.max(0,rAlt-weg);
-  const minElle=Math.max(0,alt-A.ellbogen.tempo*grad*dt);
-  const maxElle=Math.min(A.ellbogen.beugen*grad,alt+A.ellbogen.tempo*grad*dt);
-  const wunsch=winkel;
-  let kosten=Infinity;
-  function versuch(hub:number,z:number,seite:number) {
-    const seit=Math.sin(hub);
-    if(seit+1e-10<Math.abs(z))return;
-    v.set(seite*Math.sqrt(Math.max(0,seit*seit-z*z)),-Math.cos(hub),z);
-    const abstand=v.distanceToSquared(ober);
-    if(abstand>kosten) return;
-    if(!bewaffnet) { ziel.copy(v); kosten=abstand; return; }
-    hebel.copy(griff).addScaledVector(v,-la);
-    const d=hebel.length();
-    if(d>lb+lc || d<Math.abs(lb-lc)) return;
-    hebel.divideScalar(d);
-    const alpha=acos(hebel.dot(v)), beta=acos((d*d+lb*lb-lc*lc)/(2*d*lb));
-    const lo=Math.max(Math.abs(alpha-beta),minElle);
-    const hi=Math.min(Math.PI-Math.abs(Math.PI-alpha-beta),maxElle);
-    if(hi<lo) return;
-    const w=clamp(wunsch,lo,hi);
-    const preis=abstand+(w-wunsch)**2;
-    if(preis>=kosten)return;
-    const u=Math.cos(w), f=(Math.cos(beta)-Math.cos(alpha)*u)/Math.max(1e-12,Math.sin(alpha));
-    richtung.copy(hebel).projectOnPlane(v).normalize();
-    const quer=querarm.crossVectors(v,richtung);
-    quer.multiplyScalar((quer.dot(richtungAlt)<0?-1:1)*Math.sqrt(Math.max(0,1-u*u-f*f)));
-    unter.copy(quer).addScaledVector(v,u).addScaledVector(richtung,f).normalize();
-    ziel.copy(v);
-    winkel=w;
-    kosten=preis;
-  }
-  richtungAlt.copy(unter);
-  const seit=Math.sin(heben);
-  const z=ober.z>=0 && !minRueck ? ober.z*seit/Math.max(1e-12,Math.hypot(ober.x,ober.z)) : -Math.min(seit,Math.sin(hinten));
-  versuch(heben,z,Math.sign(ober.x)||vz);
-  if(kosten>1e-10 && bewaffnet) {
-    // Nur an einer Grenze: im erreichbaren Kegel die nächstliegende
-    // Richtung suchen. Das Raster ist eine numerische Auflösung.
-    const von=Math.max(0,hAlt-weg), bis=Math.min(Math.PI,hAlt+weg);
-    for(let i=0;i<=24;i++) {
-      const an=von+(bis-von)*i/24;
-      const r=Math.sin(an), tief=-Math.min(r,Math.sin(maxRueck)), hoch=minRueck?-Math.sin(minRueck):r;
-      if(hoch<tief)continue;
-      for(let j=0;j<=32;j++) {
-        const w=tief+(hoch-tief)*j/32;
-        versuch(an,w,1); versuch(an,w,-1);
-      }
-    }
-  }
-  if(kosten===Infinity) {
-    // Unvereinbare Ziele: Griff erhalten, nächsten erreichbaren
-    // Gelenkwinkel im Tor als Fehler ausweisen.
-    ziel.copy(ober); winkel=beuge;
-  }
-  if(bewaffnet) {
-    schulter.copy(griff).addScaledVector(ziel,-la).addScaledVector(unter,-lb);
-    v.copy(arm.b.position).applyQuaternion(basis).normalize();
-    basis.premultiply(q.setFromUnitVectors(v,richtung.copy(schulter).normalize()));
-  }
-  s.alt.set('elle',winkel); s.alt.set('heben',acos(-ziel.y));
-  s.alt.set('hinten',Math.max(0,Math.asin(clamp(-ziel.z,-1,1))));
-  // Den Oberarm um seine eigene Achse ausrichten. Aus der Unterarmbahn
-  // folgt die Beugeseite. Die Gegenrotation hält die Hand im Raum.
-  armwelt.premultiply(q.setFromUnitVectors(ober,ziel));
-  v.copy(unter).applyQuaternion(q.copy(armwelt).invert()).applyQuaternion(q.copy(s.basis).invert());
-  if(Math.hypot(v.x,v.z)>1e-7) armwelt.multiply(q.setFromAxisAngle(y,Math.atan2(v.x,v.z)));
-  // Das Rig hat kein separates Schulterblatt. Die rotatorische Kopplung
-  // auf dem Schlüsselbein um dessen Längsachse abbilden. Die Gegenrotation
-  // im Oberarm erhält Schulterort und Waffenbahn.
-  const anteil=Math.max(0,acos(-ziel.y)-A.mitbewegung.schulterAb*GRAD)*A.mitbewegung.schulterAnteil;
-  basis.multiply(q.setFromAxisAngle(v.copy(arm.b.position).normalize(),vz*anteil));
-  c.copy(brust).invert().multiply(basis);
-  a.copy(basis).invert().multiply(armwelt);
-  l.setFromAxisAngle(achse,winkel);
-  if(bewaffnet) r.copy(q.copy(armwelt).multiply(l).invert()).multiply(lage).normalize();
-  if(!bewaffnet) {
-    // Der Daumen liegt bei neutraler Pronation in der Beugeebene.
-    rest.copy(r).multiply(q.copy(hand.ruhe).invert());
-    const drall=2*Math.atan2(rest.y,rest.w);
-    const t=vz*drall+A.ellbogen.achse*GRAD;
-    const soll=folge(s,'drall',Math.atan2(Math.sin(t),Math.cos(t)),-A.unterarm.aus,A.unterarm.ein,A.unterarm.tempo,dt,arbeit);
-    r.premultiply(q.setFromAxisAngle(y,vz*(soll-t)));
-  }
-}
-
 // Blatt 1 Nr. 35 halb offen, Blatt 2 Nr. 39/52 Finger beieinander.
-// Die Beugung aus D1335 nach dem tatsächlichen Tempo ergänzen. Der
-// Sprintclip allein hat bei 6,5 m/s nur rund 24 % Gewicht (Runde 21).
-// Die Spur liefert auch die Nachbewegung. Die Querwinkel passen die
-// Finger an die Breiten der Haut am Waldläufer-Rig an.
+// Vom entspannten Stand über die halbe Faust im Lauf zum festeren
+// Sprintgriff. Die Querwinkel folgen den Fingerbreiten am Waldläufer-Rig.
 // Der sofortige Wechsel in den Klingenhalt braucht am rechten Ringfinger
 // eine Vorbeugung von mindestens Griffwinkel minus einem 60-Hz-Schritt.
 function freieFinger(s:Seite,schluss:number,dt:number) {
-  // Blatt 1 Nr. 23 und 35. Die Höhe kommt aus dem jeweiligen
-  // Armschwung, auch ohne eine eigene Fingerspur im Sprintclip.
+  const lauf=Math.min(1,2*schluss), sprintanteil=Math.max(0,2*schluss-1);
+  // Blatt 1 Nr. 23 und 35 zeigen die Höhe der Handmitte über
+  // dem Bund. Am Rig liegt sie zwischen dem Handgelenk und dem
+  // Grundgelenk des Mittelfingers, unabhängig von dessen Beugung.
   let faust=0;
   if(schluss>.5) {
     const bund=s.bund.getWorldPosition(v).y;
-    const hoehe=(s.hand.b.getWorldPosition(v).y-bund)/Math.max(1e-6,s.arm.b.getWorldPosition(v).y-bund);
+    const mitte=(s.hand.b.getWorldPosition(v).y+s.mittelfinger.getWorldPosition(v).y)/2;
+    const hoehe=(mitte-bund)/Math.max(1e-6,s.arm.b.getWorldPosition(v).y-bund);
     const [unten,oben]=A.finger.handhoehe;
-    faust=(2*schluss-1)*(1-MathUtils.smoothstep(hoehe,unten,oben));
+    faust=sprintanteil*(1-MathUtils.smoothstep(hoehe,unten,oben));
   }
   for(const {b,ruhe,max,grund,beugen,anlegen,sprint} of s.finger) {
     const min=b.name==='ring_01_r' ? A.finger.ringGriff-A.finger.tempo/60 : 0;
@@ -324,7 +272,8 @@ function freieFinger(s:Seite,schluss:number,dt:number) {
     e.setFromQuaternion(grund ? q.copy(ruhe).invert().multiply(k).normalize() : k,'XZY');
     e.x=clamp(e.x+beugen*schluss,min*GRAD,max*A.arbeit*grad);
     if(grund || b.name.includes('_02_')) {
-      const soll=MathUtils.lerp(e.x,max*sprint*grad,faust);
+      const halb=MathUtils.lerp(e.x,A.finger.halbfaust*GRAD,lauf);
+      const soll=MathUtils.lerp(MathUtils.lerp(halb,e.x,sprintanteil),max*sprint*grad,faust);
       e.x=folge(s,b.name,soll,0,max,A.finger.tempo,dt,true);
     }
     if(grund) e.z=anlegen;
@@ -333,7 +282,7 @@ function freieFinger(s:Seite,schluss:number,dt:number) {
   }
   const {b,ruhe}=s.daumen;
   e.setFromQuaternion(q.copy(ruhe).invert().multiply(b.quaternion).normalize(),'XZY');
-  e.x=MathUtils.lerp(e.x,A.finger.daumenAuf*GRAD,schluss);
+  e.x=MathUtils.lerp(MathUtils.lerp(e.x,A.finger.daumenLauf*GRAD,lauf),A.finger.daumenAuf*GRAD,sprintanteil);
   b.quaternion.setFromEuler(e).premultiply(ruhe);
   e.order='YXZ';
 }
@@ -341,46 +290,66 @@ function freieFinger(s:Seite,schluss:number,dt:number) {
 export class Kimodoanatomie {
   readonly fuehrung;
   private readonly blick;
+  readonly jacke;
   private readonly seiten;
   private readonly glieder;
   private gesetzt=false;
   constructor(figur:Object3D,private readonly sohle:Sohle) {
     this.fuehrung=new Kimodofuehrung(figur);
     this.blick=new Kimodoblick(figur);
+    this.jacke=new Kimodojacke(figur,true);
     this.seiten=[seite(figur,'l',1),seite(figur,'r',-1)];
     this.glieder=this.seiten.flatMap(s=>[s.o,s.u,s.f,s.ball,s.blatt,s.arm,s.elle,s.hand,s.daumen,...s.finger]);
   }
   loese() {
     this.blick.loese();
+    this.jacke.loese();
     if(this.gesetzt) for(const {b,alt} of this.glieder) b.quaternion.copy(alt);
     this.fuehrung.loese();
     this.gesetzt=false;
   }
   schritt(waffe:WaffenArt|undefined,stielgriff:number,boden:Boden|undefined,tempo:number,...werte:Parameters<Kimodoblick['schritt']>) {
     const [dt,art,,,tritt]=werte;
-    const arbeit=!tritt && (art==='stand'||art==='gang'||art==='hut');
+    this.jacke.bewegung=tritt?'tritt':art==='rolle'?'rolle':art==='gang'?'gang':undefined;
+    this.jacke.sprint=art==='gang' && tempo>=BEWEGUNG.laufen.rennen.kimodo-1e-6;
+    const fingerhaltung=!tritt && (art==='stand'||art==='gang'||art==='hut');
     const schluss=art==='gang' ? (MathUtils.smoothstep(tempo,0,GEHEN)
       +MathUtils.smoothstep(tempo,GEHEN,BEWEGUNG.laufen.rennen.kimodo))/2 : 0;
     for(const {b,alt} of this.glieder) alt.copy(b.quaternion);
     this.gesetzt=true;
     for(const s of this.seiten) {
-      if(arbeit && (s.vz===1 ? !stielgriff && !this.fuehrung.legtAn : !waffe)) freieFinger(s,schluss,dt);
+      if(fingerhaltung && (s.vz===1 ? !stielgriff && !this.fuehrung.legtAn : !waffe)) freieFinger(s,schluss,dt);
       const vorher=[s.alt.get('vor')??0,s.alt.get('knie')??0,s.alt.get('fuss')??0];
-      bein(s,dt,arbeit);
-      if(boden && art!=='luft') aufsetzen(s,this.sohle,boden,dt,vorher,arbeit);
-      if(this.fuehrung.aktiv) {
-        // Das Schlüsselbein trägt die D1463-Mitbewegung zusätzlich
-        // zur bereits gelösten Schulterlage. Die Hand bleibt im Raum.
-        const c=s.blatt.b.quaternion,a=s.arm.b.quaternion;
-        oben.copy(brust).multiply(c).multiply(a);
-        const hub=acos(-v.copy(y).applyQuaternion(oben).y);
-        const anteil=Math.max(0,hub-A.mitbewegung.schulterAb*GRAD)*A.mitbewegung.schulterAnteil;
+      bein(s,dt);
+      if(boden && art!=='luft') aufsetzen(s,this.sohle,boden,dt,vorher);
+      const links=s.vz>0;
+      const arm=links?this.fuehrung.links:this.fuehrung.rechts;
+      if(!this.fuehrung.aktiv || this.fuehrung.aufgenommen(links)) {
+        this.jacke.seitenweg=0;
+        arm.aufnahme(dt,this.jacke.bewegung==='gang'?this.jacke:false);
+        // Die Netzkorrektur kann die Schulter bis zur Rückführgrenze
+        // bewegen. Auch dann gelten Tempo und voller Gelenkumfang.
+        q.copy(s.arm.b.quaternion);
+        this.jacke.frei(links?'l':'r');
+        if(!q.equals(s.arm.b.quaternion)) arm.aufnahme(dt,false);
+        if(links && tritt && (waffe==='axt'||waffe==='speer')) arm.loesen(this.fuehrung.rechts,dt);
+        if(art==='gang' && tempo>GEHEN) handabstand(s,this.seiten[Number(links)],this.jacke,
+          links && this.fuehrung.aktiv ? this.fuehrung.rechts.blatt.alt : this.seiten[Number(links)].blatt.b.quaternion,tempo,arm);
+      }
+      // Die Gegenrotation erhält die erreichte Arm- und Handbahn.
+      const c=s.blatt.b.quaternion,a=s.arm.b.quaternion;
+      oben.copy(brust).multiply(c).multiply(a);
+      const hub=acos(-v.copy(y).applyQuaternion(oben).y);
+      const anteil=Math.max(0,hub-A.mitbewegung.schulterAb*GRAD)*A.mitbewegung.schulterAnteil;
+      if(anteil>0) {
         q.setFromAxisAngle(v.copy(s.arm.b.position).normalize(),s.vz*anteil);
         c.multiply(q);
         a.premultiply(q.invert());
-      } else arm(s,dt,arbeit,waffe);
-      (s.vz>0?this.fuehrung.links:this.fuehrung.rechts).merke();
+      }
+      arm.merke();
     }
+    // Die freie Hand führt dieselbe Jackenkorrektur wie ohne Last.
+    this.fuehrung.ausweichen();
     this.blick.schritt(...werte);
   }
 }

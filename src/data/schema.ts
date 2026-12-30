@@ -1595,11 +1595,10 @@ const armBereich=z.tuple([umfang(150),umfang(150)]).refine(([von,bis])=>von<bis)
 export const Anatomie=z.object({
   einheit:quelleAnatomie,beleg:quelleAnatomie,tempoquelle:quelleAnatomie,
   arbeit:z.number().positive().max(.6),dauer:z.number().positive().max(.5),scharnier:umfang(8),
-  kopf:z.object({quelle:quelleAnatomie,heben:umfang(45),senken:umfang(45),neigen:umfang(45),drehen:umfang(70),tempo:umfang(350)}).strict(),
-  ausweichen:z.object({drehen:umfang(25),heben:umfang(10),senken:umfang(25),neigen:umfang(15)}).strict(),
+  kopf:z.object({hilfe:umfang(15),quelle:quelleAnatomie,heben:umfang(45),senken:umfang(45),neigen:umfang(45),drehen:umfang(70),tempo:umfang(350)}).strict(),
+  ausweichen:z.object({drehen:umfang(25)}).strict(),
   neutral:z.object({pelvis:ruhedrehung,spine_01:ruhedrehung,spine_02:ruhedrehung,spine_03:ruhedrehung,
     neck_01:ruhedrehung,Head:ruhedrehung}).strict(),
-  rollnicken:z.array(z.number().min(-45).max(45)).length(29),
   mitbewegung:z.object({
     schulterAb:z.literal(60),schulterAnteil:z.literal(1/3),
     rumpf:z.tuple([z.literal('spine_01'),z.literal('spine_02'),z.literal('spine_03')]),
@@ -1612,10 +1611,13 @@ export const Anatomie=z.object({
   tragen:z.object({klinge:umfang(90),axt:umfang(90),kopf:z.number().positive(),faust:z.number().positive(),schraeg:umfang(25),quelle:quelleAnatomie}).strict(),
   waffenarm:z.object({
     gang:armBereich,trab:armBereich,lauf:armBereich,sprint:armBereich,
+    axt:z.number().min(.6).max(.8),klingeAb:umfang(35),klingeMin:umfang(60),axtMin:z.literal(25),axtMax:z.literal(65),
+    neutral:umfang(15),blatt:umfang(55),stiel:umfang(20),
+    versatz:z.object({klinge:z.tuple([z.number(),z.number()]),axt:z.tuple([z.number(),z.number()]),speer:z.tuple([z.number(),z.number()])}).strict(),
     radius:z.object({klinge:z.number().positive(),axt:z.number().positive(),speer:z.number().positive()}).strict(),
-    eindringen:z.number().positive().max(.001),gehen:armBereich,rennen:armBereich,pendeln:umfang(15),seitentempo:umfang(200),quelle:quelleAnatomie,
+    eindringen:z.number().positive().max(.001),gehen:armBereich,nachlauf:z.number().min(0).max(.04),ausschlag:z.number().min(.8).max(.9),oberarm:z.number().min(.8).max(.9),speer:z.number().min(.5).max(.7),abGrad:umfang(20),handweg:z.number().min(.5).max(1.35),schritt:z.number().min(.4),pendeln:umfang(15),seitentempo:umfang(200),quelle:quelleAnatomie,
   }).strict(),
-  armfreiheit:z.object({radius:z.literal(.045),hub:z.literal(.10),schwenkLinks:umfang(900),schwenkRechts:umfang(600),speertiefe:z.literal(.20),quelle:quelleAnatomie}).strict(),
+  armfreiheit:z.object({radius:z.literal(.045),hub:z.literal(.10),schwenkLinks:umfang(900),schwenkRechts:umfang(600),speertiefe:z.literal(.20),handanteil:z.literal(1.2),vorlauf:z.literal(2),quelle:quelleAnatomie}).strict(),
   handwechsel:z.object({schlag:umfang(900),sonst:umfang(300),quelle:quelleAnatomie}).strict(),
   hand:z.object({...segment,beugen:umfang(70),strecken:umfang(60),daumen:umfang(20),kleinfinger:umfang(30)}).strict(),
   huefte:z.object({...segment,beugen:umfang(120),strecken:umfang(25),ab:umfang(45),an:umfang(30)}).strict(),
@@ -1624,6 +1626,7 @@ export const Anatomie=z.object({
   ballen:z.object({...segment,heben:umfang(45)}).strict(),
   wirbel:wirbelgrenzen,hals:wirbelgrenzen,
   finger:fingerglied.extend({
+    halbfaust:z.number().min(35).max(55),daumenLauf:umfang(90),
     sprint:z.array(umfang(90)).length(4),sprintquelle:quelleAnatomie,
     handhoehe:z.tuple([z.number().min(0),z.number().max(1)]).refine(([a,b])=>a<b),
     ringGriff:umfang(),anlegen:z.array(z.number().min(-30).max(30)).length(4),
@@ -1649,8 +1652,6 @@ const Sprungaufnahme = z.object({
 const rollenbilder = BEWEGUNG_ROH.ausweichen.kimodo * 60;
 const Tragevektor = z.tuple([z.number(),z.number(),z.number()]);
 const Rueckenlage = z.object({ mitte:Tragevektor, dir:Tragevektor.refine((v)=>v[1]>0) }).strict();
-const ellbogenbahn = z.tuple([z.number().min(1).max(1.45),z.number().min(1.2).max(1.45)])
-  .refine(([vorn,hinten])=>hinten>=vorn);
 export const Figurlaufzeit = z.object({
   stand: z.string(),
   /** Sekunden, über die der Versatz zur neuen Pose abklingt, je Übergangsart. */
@@ -1714,6 +1715,7 @@ export const Figurlaufzeit = z.object({
         auf: z.number().positive().max(.3), drehGrad: grad(180), spielGrad: grad(9),
         drehfeder: z.number().positive(), hubfeder: z.number().positive(),
         knoechelAb: z.number().positive().max(.8), knoechelVoll: z.number().positive(), knoechelHinten: z.number().positive().max(.3), auslenkungGrad: grad(25),
+        leerGrad: grad(8), leerQuelle: z.string().min(1),
         hubMax: z.number().positive(), knauf: z.number().positive(), radius: z.number().positive(),
         spiel: z.number().positive(), kippen: z.number().positive(), zug: z.number().positive(),
         stau: z.object({ bein: z.tuple([z.number(),z.number()]), knauf: z.tuple([z.number(),z.number()]),
@@ -1728,16 +1730,10 @@ export const Figurlaufzeit = z.object({
       }).strict(),
       warum: z.string().min(1),
     }).strict(),
-    aermel: z.object({
-      lauf: ellbogenbahn, sprint: ellbogenbahn, wende: ellbogenbahn, wechsel: ellbogenbahn, halt: ellbogenbahn,
-      hand: z.number().positive().max(.4), einzug: z.number().nonnegative().max(.2), drallGrad: grad(50),
-      laufAnteil: z.number().min(0).max(1), sprintDrallGrad: z.tuple([grad(25),grad(25)]),
-      rueckGrad: grad(60), anschlussGrad: grad(22), kinnGrad: grad(5), abGrad: grad(22), wendeGrad: grad(22),
-      warum: z.string().min(1),
-    }).strict(),
+    jacke: z.object({ mehrweite: z.number().positive().max(.07), rumpf: z.number().positive().max(.021), aermel: z.number().positive().max(.013), seitlich: z.number().positive().max(.06), medianGrad: grad(6), drehGrad: grad(15), warum: z.string().min(1) }).strict(),
     gelenke: z.object({
       ebene: grad(12), spitze: grad(15), seite: grad(12), senken: grad(50), heben: grad(25), ballen: grad(45),
-      elle: grad(145), drall: grad(80), starr: grad(35), schritt: grad(8), hand: grad(15), warum: z.string().min(1),
+      elle: grad(150), drall: grad(80), schritt: grad(8), warum: z.string().min(1),
     }).strict(),
     sprung: z.object({
       langsamBis: z.number().positive().max(3), senken: z.number().positive().max(3.6), ein: sek(.2), fall: sek(.5),
@@ -1747,24 +1743,22 @@ export const Figurlaufzeit = z.object({
       versatz: z.number().positive().max(.2), senken: z.number().positive().max(.08),
       seit: z.number().positive().max(.45), vor: z.number().positive().max(.3), tief: z.number().positive().max(.55),
       neigung: z.object({ klinge: grad(65), axt: grad(70), speer: grad(15) }).strict(),
-      halbwert: sek(.1), gegenarm: z.number().positive().max(3), weg: z.number().positive().max(1), wechsel: sek(.3),
+      halbwert: sek(.1), weg: z.number().positive().max(1), wechsel: sek(.3),
       auslauf: z.number().min(.25).max(.4), grenze: z.number().positive().max(7.2), warum: z.string().min(1),
     }).strict(),
     antritt: z.object({
       aufschub: sek(.03), hubBeschleunigung: z.number().positive().max(150),
       anschluss: z.object({
         nachlauf: z.number().int().min(0).max(21), nachlaufSprint: z.number().int().min(0).max(21),
-        aufsatzSprint: z.number().min(0).max(10), takt: z.number().min(1).max(1.2),
-        reichweite: z.number().positive().max(1), abdruck: z.number().min(0).max(1),
+        aufsatzSprint: z.number().min(0).max(10),
         vorlaufLauf: z.number().min(-10).max(10), vorlaufSprint: z.number().min(-10).max(10), vorlaufGrob: z.number().min(0).max(1),
       }).strict(),
       ausklangAbsprung: z.number().positive().max(.1),
-      drehreserve: z.number().min(0).max(.05), sprintreserve: z.number().min(0).max(.05), ersteStuetzeBis: sek(2),
+      drehreserve: z.number().min(0).max(.05), sprintreserve: z.number().min(0).max(.05),
       druck: z.tuple([z.number().positive().max(1.25), z.number().positive().max(1.25)]),
-      frei: sek(.2), versatz: z.number().min(0).max(4),
+      versatz: z.number().min(0).max(4),
       vorlauf: z.number().min(0).max(10), stand: z.number().min(0).max(12), beschleunigung: z.number().positive(), weganteil: z.literal(1), vorgriff: z.number().min(-.1).max(.1),
       rateMin: z.number().min(.75).max(1), rateMax: z.number().min(1).max(1.2),
-      rueckzugAb: z.number().positive(), rueckzug: z.number().positive(), rueckzugZeit: z.number().positive().max(.1),
       kniereserve: z.number().positive().max(.1), drehBeschleunigung: z.number().positive(),
       abbruch: sek(.5),
       hubTempo: z.number().positive().max(1.5), warum: z.string().min(1),
@@ -1795,32 +1789,52 @@ export const Figurlaufzeit = z.object({
       atemGrad: grad(4), erholung: z.number().min(5).max(8), warum: z.string().min(1),
     }).strict(),
     sprint: z.object({
-      weganteil: z.number().positive().lt(1), korrektur: z.number().min(0).max(1),
-      stuetzweg: z.number().positive().max(1), loesen: sek(.2), vor: z.number().min(-.05).max(.1),
-      stand: z.number().min(.07).max(.12), anheben: z.number().min(0).max(.05),
+      weganteil: z.number().positive().lt(1), mitte: sek(1), tempo: z.number().positive().max(10), taktMax: z.number().positive().max(235),
+      kontaktBilder: z.tuple([z.number().int().positive(),z.number().int().positive()]), aufsatzGrad: z.number().positive().max(45),
+      gegenseite: z.number().min(0).max(.5), armAbGrad: z.number().positive().max(22),
+      stuetze: sek(.3), loesen: sek(.2), vor: z.number().min(-.05).max(.1),
       ballenVor: z.number().min(-.05).max(.1), spur: z.number().min(0).max(.12),
-      binden: z.number().positive().max(1), abheben: z.number().positive().max(1),
-      vorGrad: z.number().min(0).max(10), verwindung: z.number().min(1).max(2),
-      verzug: z.tuple([z.number(),z.number(),z.number(),z.number(),z.number()]).refine(v=>v.every((x,j)=>x>=-.1 && x<=.2 && (!j || x>=v[j-1]))),
-      kippGrad: z.number().min(0).max(10), armAbGrad: z.number().min(0).max(20), beinAbGrad: z.number().min(0).max(10),
-      armGrad: z.tuple([z.number().negative().min(-90),z.number().positive().max(90)]),
-      elleGrad: z.tuple([z.number().min(90).max(160),z.number().min(40).max(90)]),
-      bein: z.array(z.tuple([z.number().min(0).lt(1), z.number().min(-60).max(90),
-        z.number().positive().max(180), z.number().min(0).max(150)])).min(4)
-        .refine(b => b[0][0] === 0 && b.every(([t],i) => !i || t > b[i-1][0]), 'Aufsteigende Phasen ab Stützmitte'),
+      binden: z.number().positive().max(1), knieAnteil: z.number().min(0).max(1), frei: sek(.3), vorlageGrad: z.number().min(0).max(15),
+      glaettung: z.object({
+        arme: z.number().int().positive(), ellen: z.number().int().positive(),
+        rollen: z.number().int().positive(), nicken: z.number().int().positive(), hebel: z.number().positive(), waffenarm: z.number().min(0).max(1),
+        schuh: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
+      }).strict(),
+      schwung: z.object({
+        abstand: z.tuple([z.number().positive(),z.number().positive()]),
+        loesen: sek(.1), halt: sek(.1), angleichen: sek(.1),
+      }).strict(),
+      beschleunigen: z.object({
+        frei: sek(1), ausklang: sek(.5), loesen: sek(.1), vorfuss: z.number().min(0).max(Math.PI/4),
+        glaetten: z.number().min(0).max(1), bis: z.number().min(0).max(1), fenster: z.number().positive(),
+        vorgriff: z.tuple([z.number().positive(),z.number().positive()]),
+      }).strict(),
+      schneller: z.object({
+        gurtGrad: grad(25), stand: z.number().positive().max(1), impuls: z.number().min(0).max(1), hoehe: z.number().min(0).max(.05),
+        vor: z.number().min(-.05).max(.1), kippen: z.number().min(0).max(1), strecken: z.number().min(0).max(1),
+        abrollen: sek(.1), vorfussGrad: z.number().positive().max(45), abdruckGrad: z.number().positive().max(180),
+      }).strict(),
+      bremsen: z.object({
+        aufsatz: z.tuple([sek(.25),sek(.25)]), einzug: sek(.2), loesen: z.tuple([sek(.1),sek(.1)]),
+        knie: z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)]),
+        hub: z.number().positive().max(1), warten: z.number().positive(), beschleunigung: z.number().positive().max(1),
+      }).strict(),
       warum: z.string().min(1),
     }).strict(),
-    kopf: z.object({ halt: z.number().min(0).max(1), hals: z.number().min(0).max(1), vorGrad: z.number().min(-30).max(40), halbwert: sek(0.5),
-      folge: z.number().min(0).max(1), folgeAbGrad: z.number().min(0).max(45), folgeHalbwert: sek(0.5), warum: z.string().min(1) }).strict(),
+    kopf: z.object({ hals: z.number().min(0).max(1), vorGrad: z.number().min(-30).max(40), halbwert: sek(0.5),
+      warum: z.string().min(1) }).strict(),
     lauf: z.object({
       haltung: z.object({
         vorGrad: z.number().min(0).max(10), schulterGrad: z.number().min(0).max(30),
         tiefGrad: z.tuple([z.number().min(0).max(15), z.number().min(0).max(15)]),
-        abGrad: z.tuple([z.number().min(0).max(12), z.number().min(0).max(12)]),
         blickGrad: z.tuple([z.number().min(-15).max(15), z.number().min(-15).max(15)]), hand: z.number().min(0).max(1),
-        seed: z.number().int(), streuung: z.number().min(0).lt(.04), schritt: z.number().min(0).lt(.04),
-        periode: z.object({schritt: z.number().min(2), arm: z.number().min(2), kopf: z.number().min(2)}).strict(),
+        seed: z.number().int(), schritt: z.number().min(0).lt(.04),
+        periode: z.object({schritt: z.number().min(2)}).strict(),
         anlauf: z.number().positive().max(2), auslauf: z.number().positive().max(2),
+        warum: z.string().min(1),
+      }).strict(),
+      vorlage: z.object({
+        schulterbreite: z.number().positive(), oberarm: z.tuple([z.number().positive(), z.number().positive()]),
         warum: z.string().min(1),
       }).strict(),
       mitten: z.tuple([z.number(), z.number(), z.number(), z.number()]), mitteKim: z.number().min(0).max(24),

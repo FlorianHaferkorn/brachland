@@ -7,7 +7,7 @@ import { Anatomie } from '../src/data/schema.js';
 import { GRAD } from '../src/figur/werte.js';
 import { anatomielauf, fingerhaut } from './anatomielauf.js';
 
-for(const a of [{seitentempo:201},{eindringen:.0011},{pendeln:16},{lauf:[120,100]}])
+for(const a of [{nachlauf:.041},{seitentempo:201},{eindringen:.0011},{pendeln:16},{lauf:[120,100]},{ausschlag:.91},{speer:.49},{schritt:.39},{abGrad:21}])
   assert.equal(Anatomie.safeParse({...A,waffenarm:{...A.waffenarm,...a}}).success,false);
 for(const a of [{schwenkLinks:901},{schwenkRechts:601}])
   assert.equal(Anatomie.safeParse({...A,armfreiheit:{...A.armfreiheit,...a}}).success,false);
@@ -86,8 +86,7 @@ await anatomielauf((name,w,i,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,r
       zu:geschlossen});
     return;
   }
-  if(w==='speer') return;
-  assert.ok(new Box3().setFromObject(g.waffe,true).min.y>0,id+' Boden '+i);
+  if(w!=='speer')assert.ok(new Box3().setFromObject(g.waffe,true).min.y>0,id+' Boden '+i);
   if(name!=='stand' && i<108) return;
   const oben=(s:string)=>ort('lowerarm_'+s).sub(ort('upperarm_'+s));
   const vor=(v:V)=>Math.atan2(-v.z,-v.y)/GRAD;
@@ -97,8 +96,11 @@ await anatomielauf((name,w,i,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,r
   const schaft=y.clone().applyQuaternion(g.waffe.quaternion).applyQuaternion(hand);
   const richtung=y.applyQuaternion(hand.multiply(ruhe.hand_r.clone().invert()));
   const seit=Math.asin(richtung.z)/GRAD, beuge=Math.atan2(-richtung.x,richtung.y)/GRAD;
-  assert.ok(seit>=-A.arbeit*A.hand.kleinfinger && seit<=A.arbeit*A.hand.daumen &&
-    beuge>=-A.arbeit*A.hand.strecken && beuge<=A.arbeit*A.hand.beugen,id+' Hand '+i);
+  const band=name==='stand'||name==='gehen'?A.arbeit:1;
+  if(band===1)assert.ok(Math.max(Math.abs(seit),Math.abs(beuge))<=15.001,id+' Hand neutral '+i);
+  if(w==='speer')return;
+  assert.ok(seit>=-band*A.hand.kleinfinger && seit<=band*A.hand.daumen &&
+    beuge>=-band*A.hand.strecken && beuge<=band*A.hand.beugen,id+' Hand '+i);
   if(!reihen.has(id)) reihen.set(id,[]);
   reihen.get(id)!.push({ober:roh.ober,elle:roh.elle,rechts:vor(oben('r')),links:vor(oben('l')),
     beugung:oben('r').angleTo(unten)/GRAD,schaft});
@@ -106,7 +108,8 @@ await anatomielauf((name,w,i,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,r
 assert.equal(reihen.size,8);
 for(const [id,bilder] of reihen) {
   const stand=id.endsWith('stand'), gehen=id.endsWith('gehen');
-  const [min,max,wechsel]=stand?[10,25,0]:gehen?[10,35,10]:[25,70,20];
+  const axt=id.startsWith('axt');
+  const [min,max,wechsel]=stand?[10,25,0]:gehen?[10,35,10]:axt?[25,65,0]:[60,A.ellbogen.beugen,0];
   const winkel=bilder.map(b=>b.beugung);
   const rechts=bilder.map(b=>b.rechts), links=bilder.map(b=>b.links);
   if(Math.min(...winkel)<min || Math.max(...winkel)>max || spanne(winkel)<wechsel)
@@ -115,7 +118,17 @@ for(const [id,bilder] of reihen) {
     if(spanne(rechts)<spanne(links)/2) fehler.push(id+' Schwung '+spanne(rechts)+' zu '+spanne(links));
     for(const [gelenk,folge] of [['ober',rechts],['elle',winkel]] as const) {
       const {r,versatz}=vergleich(bilder.map(b=>b[gelenk]),folge);
-      if(!(r>.8 && versatz>=1)) fehler.push(id+' '+gelenk+' Korrelation '+r+' Versatz '+versatz);
+      // Nur korrespondierende Schlüssel vergleichen. Sonst kann
+      // der Umkehrpunkt am Fensterrand nur in einer Spur liegen.
+      const anteil=spanne(folge.slice(versatz))*GRAD/spanne(bilder.slice(0,bilder.length-versatz).map(b=>b[gelenk]));
+      const passt=axt && gelenk==='ober'?anteil>=.6 && anteil<=.8:anteil>=.8 && anteil<=.9;
+      if(!gehen && !axt && gelenk==='elle') {
+        const bild=Math.round(A.waffenarm.nachlauf*60);
+        for(let i=bild;i<bilder.length;i++)
+          assert.ok(bilder[i-bild].elle/GRAD-folge[i]<=35.001,id+' Öffnung gegenüber der Aufnahme '+i);
+      }
+      if(process.argv.includes('--bericht'))console.log(id,gelenk,Math.min(...folge),Math.max(...folge),anteil,r,versatz);
+      if(!(r>.8 && (gehen?versatz>=1:versatz/60<=.04 && passt))) fehler.push(id+' '+gelenk+' Korrelation '+r+' Versatz '+versatz+' Ausschlag '+anteil);
     }
   }
   for(const a of bilder) for(const b of bilder)
