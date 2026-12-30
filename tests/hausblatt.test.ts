@@ -1143,7 +1143,9 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
           zeichne(rinde || spreite ? ist.Efeu : ist.Haus,d);
           if(spreite) zeichne(ist.Blätter,d);
           if((name==='Mauer' || name==='Putzbruch') && index.every(k=>ecken[k].z>halb-blatt.mauer/2)) {
-            zeichne(ist.Öffnungen,d,0);
+            // Das Lichtraster (D1753) teilt auch die Leibungen. Quer stehende Flächen gehören nicht zum äußeren Putz.
+            const [a,b,c]=index.map(k=>ecken[k]), lot=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+            if(name!=='Mauer' || Math.abs(lot.z)>.7) zeichne(ist.Öffnungen,d,0);
             // szenenexport.atlas_zuordnen fasst genau Bruchkante,
             // Unterputz und Ziegelkern zu einer Primitive zusammen.
             if(o.material.name==='Putzbruch_Bruch') zeichne(ist.Putzbruch,d);

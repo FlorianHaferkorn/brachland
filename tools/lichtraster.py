@@ -1,6 +1,8 @@
 """D1753. Licht liegt im Spiel an den Ecken eines Netzes. An den Fächern um eine Bruchstelle sind Dreiecke bis
 4,4 m lang und wenige Zentimeter breit: Zwischen fernen Ecken entstehen daraus helle und dunkle Strahlen.
-Hier schneiden gerade Ebenen das Netz vor dem Lichtbacken in ein Raster. Umriss, Flächen und Bildkoordinaten bleiben."""
+Hier schneiden gerade Ebenen das Netz vor dem Lichtbacken in ein Raster. Umriss, Flächen und Bildkoordinaten bleiben.
+An scharfen Kanten bekommt danach jede Seite eigene Ecken. Sonst mittelt der Export die helle Wand mit der dunklen
+Leibung, und um jede Öffnung liegt ein zu dunkler Rand."""
 import bmesh, math
 
 def dreiecke(me):
@@ -24,6 +26,8 @@ def raste(o, weite):
         for i in range(1,schritte):
             ort = [0.,0.,0.]; ort[achse] = lo+(hi-lo)*i/schritte
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], dist=1e-5, plane_co=ort, plane_no=normale)
+    scharf = [k for k in bm.edges if len(k.link_faces) != 2 or k.calc_face_angle(math.pi) > math.radians(45)]
+    bmesh.ops.split_edges(bm, edges=scharf)
     bm.to_mesh(me)
     bm.free()
     me.update()
