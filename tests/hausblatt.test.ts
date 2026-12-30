@@ -1096,7 +1096,7 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
       assert(m instanceof THREE.MeshPhysicalMaterial && m.transmission===0 && m.transparent && !m.depthWrite && m.side===THREE.FrontSide);
       const sh={uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader};
       m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms,undefined as unknown as THREE.WebGLRenderer);
-      const durch=sh.fragmentShader.indexOf('float durchGlas'), deckung=sh.fragmentShader.indexOf('diffuseColor.a = 1.-(1.-2.*fScheibe');
+      const durch=sh.fragmentShader.indexOf('float durchGlas'), deckung=sh.fragmentShader.indexOf('diffuseColor.a = 1.-offenScheibe');
       assert(durch>0 && deckung>durch && deckung<sh.fragmentShader.indexOf('#include <opaque_fragment>'));
     }
     const {dach,tritt}=hausauflage(haus);
@@ -1152,7 +1152,7 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
       }
     });
     t.diagnostic(teil+' · '+zahl+' Dreiecke');
-    assert.equal(zahl,teil==='efeu' ? 4061*6 : akte.hausbau.bestand.dreiecke-akte.hausbau.bestand.doppelt-4061*6);
+    assert.equal(zahl,teil==='efeu' ? 4061*6 : akte.hausbau.bestand.dreiecke-akte.hausbau.bestand.doppelt+akte.hausbau.bestand.raster-4061*6);
   }
   const gruppen:Maske[]=mitHaus ? ['Blätter','Efeu','Haus','Öffnungen','Putzbruch'] : ['Blätter'];
   if(!mitHaus) t.diagnostic('Hausexport steht aus. Nur die Einzelblätter sind geprüft.');

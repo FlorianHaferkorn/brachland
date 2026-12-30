@@ -319,14 +319,13 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     stoffe.add(m);
     mitVerdeckung(m);
     // Glas streut kaum, sein gebackenes Umlicht ist null. Es behält Himmel und Rückstrahlung aus dem Lichtfeld.
-    if(m.name.endsWith('_Glas')) {
-      bindeGlas(m);
-      if(m instanceof THREE.MeshPhysicalMaterial && !probe.brechung) alsScheibe(m);
-    } else binde(m);
+    (m.name.endsWith('_Glas') ? bindeGlas : binde)(m);
     mitRegenfilm(m,'haus');
+    // Nach dem Regenfilm, damit die Scheibe dessen Deckung kennt.
+    if(m.name.endsWith('_Glas') && m instanceof THREE.MeshPhysicalMaterial && !probe.brechung) alsScheibe(m);
   });
   // Rücken an Rücken liegende Flächen auf denselben Ecken schreibt der glTF-Export nur einmal, der Werkstoff ist beidseitig.
-  if(dreiecke!==akte.bestand.dreiecke-(akte.bestand.doppelt ?? 0)) throw Error('Unvollständige Hausgeometrie: '+dreiecke);
+  if(dreiecke!==akte.bestand.dreiecke-(akte.bestand.doppelt ?? 0)+(akte.bestand.raster ?? 0)) throw Error('Unvollständige Hausgeometrie: '+dreiecke);
   const tiefe=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,colorWrite:false,depthWrite:false});
   // Dach und Vordach sind dünne, offene Lagen. Die Schattenkarte zeichnet sonst nur Rückseiten und ließe sie weg.
   // Die Mauern sind geschlossen; beidseitig gezeichnet lägen Streifen auf ihnen.

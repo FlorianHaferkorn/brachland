@@ -7,7 +7,7 @@
     "ort": "reihenende",
     "quelle": "../codex-siedlung14",
     "stand": "281296d2c63b4e384a4e41c9576d5bd8be6cd155",
-    "bestand": {"teile": 39, "dreiecke": 104214, "doppelt": 701, "oeffnungen": 4},
+    "bestand": {"teile": 39, "dreiecke": 104214, "doppelt": 701, "raster": 13716, "oeffnungen": 4},
     "steildach": true,
     "drehung": -1.0907761671230853,
     "vorlage": "content/hausblaetter/zuschnitte/vorlage-1018.json"
@@ -21,6 +21,7 @@
     "inselrand": {"Satteldach": 0.0015, "SatteldachMoos": 0.0015, "SatteldachHolz": 0.003},
     "atlas": {"Mauer": 2048, "Putzbruch": 2048, "Giebelbruch": 1024, "Satteldach": 2048, "SatteldachMoos": 1024, "SatteldachHolz": 1024, "Haustuer": 1024, "Fenster": 512, "Fensterrest": 512, "Putzstück": 128, "Vordach": 512, "Geschossdecken": 1024, "Raumgruppe": 1024, "Efeu": 512, "Rohrefeu": 512, "Seitentriebe": 512},
     "auslassen": ["Efeublatt"],
+    "lichtraster": {"Putzbruch": 0.2, "Giebelbruch": 0.2},
     "tuer": {"name": "Haustuer", "bereich": [75, 334]}
   },
   "zielbild": {

@@ -156,8 +156,15 @@ export function alsScheibe(m: THREE.MeshPhysicalMaterial) {
         // Beide Grenzflächen wie oben: R = 2F/(1+F). Das Alphamischen multipliziert die Ausgabe mit der Deckung.
         float streifScheibe = 1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.);
         float fScheibe = mix(${GLAS_F0.toFixed(9)},1.,pow4(streifScheibe)*streifScheibe);
-        diffuseColor.a = 1.-(1.-2.*fScheibe/(1.+fScheibe))*durchGlas;
-        outgoingLight *= 2./((1.+fScheibe)*diffuseColor.a);
+        float doppelScheibe = 2./(1.+fScheibe), offenScheibe = (1.-doppelScheibe*fScheibe)*durchGlas;
+        ${sh.fragmentShader.includes('float glattNass') ? `
+        // Der Regenfilm hat seinen Spiegel schon eingemischt. Wo er liegt, deckt er auch den Raum dahinter,
+        // sonst schwächt die Durchsicht die Wasserläufe mit ab.
+        float filmScheibe = clamp(glattNass*fresnelNass,0.,1.);
+        outgoingLight = outgoingLight*doppelScheibe-regenLicht*filmScheibe*(doppelScheibe-1.);
+        offenScheibe *= 1.-filmScheibe;` : 'outgoingLight *= doppelScheibe;'}
+        diffuseColor.a = 1.-offenScheibe;
+        outgoingLight /= max(.0001,diffuseColor.a);
         #include <opaque_fragment>`);
   };
 }

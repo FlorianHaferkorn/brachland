@@ -538,7 +538,17 @@ for gname, objs in gruppen.items():
     if ZIELSZENE: print('VEREINT', gname, len(objs), len(o.data.polygons), 'Fl, ausgewählt waren', len(bpy.context.selected_objects),
                         '%.0f MB' % (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20), flush=True)
 if ZIELSZENE and os.environ.get('SZENE_NURGRUPPEN') == '1': sys.exit(0)
-if EINZELN: verdeckung(zusammen, umlicht(zusammen, UMFELD))
+if EINZELN:
+    raster = EXPORT.get('lichtraster', {})
+    if raster:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from lichtraster import raste
+        gezielt = [o for o in zusammen if grundname(o.name) in raster]
+        if {grundname(o.name) for o in gezielt} != set(raster): raise ValueError(f'Netze für das Lichtraster fehlen: {sorted(raster)}')
+        mehr = sum(raste(o, raster[grundname(o.name)]) for o in gezielt)
+        soll = AKTE.get('hausbau',{}).get('bestand',{}).get('raster', 0)
+        if mehr != soll: raise ValueError(f'Lichtraster ergibt {mehr} zusätzliche Dreiecke, Ortsakte nennt {soll}')
+    verdeckung(zusammen, umlicht(zusammen, UMFELD))
 bauten = []
 for o in zusammen:
     gr = GROESSE * 4 if o.name == 'WaldHolz' else GROESSE * 2 if o.name.startswith(('MauerA', 'MauerB', 'Stuetzmauer', 'Hof', 'Geroell', 'Moosbloecke', 'Wurzeln')) or o.name.endswith('Holz') else GROESSE
