@@ -8,13 +8,15 @@ import { NodeIO } from '@gltf-transform/core';
 import { getBounds } from '@gltf-transform/functions';
 import { baueStubenbild, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
 import { MONDSPALT } from '../src/world/stadellager.js';
+import { Stubenbau } from '../src/world/stubenbau.js';
 import { ladeTalaufnahme, stubenlicht } from '../src/world/stubental.js';
 import { weltablauf } from '../src/scenes/spielbild.js';
-import { hatStubenbild } from '../src/ui/oberflaeche.js';
+import { hatStubenbild, STUBENMODELLE } from '../src/ui/oberflaeche.js';
 
 const orte = ['dorf-wirt', 'dorf-schmied', 'torfstadel'];
 test('Vorgabe aus, nur das Raumfenster unterbricht einen laufenden Aufbau', () => {
   for (const id of orte) assert.equal(hatStubenbild(id), false);
+  assert.equal(STUBENMODELLE, false);
   assert.equal(weltablauf(true, true, true), 'never');
   assert.equal(weltablauf(true, false, true), 'never');
   assert.equal(weltablauf(true, true, false), 'always');
@@ -235,7 +237,7 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
     if (pfad === '/material/dorf-menueausblick.webp') return new Response('x', { headers: { 'Content-Type': 'image/webp' } });
     return new Response(new Uint8Array(readFileSync('public' + pfad)));
   });
-  const { richteEin } = await import('../src/world/stubenbild.js');
+  const { ladeModell, richteEin } = await import('../src/world/stubenbild.js');
   for (const id of orte) {
     for (const sofort of [false, true]) {
       const bau = baueStubenbild(id, .39, 0, false);
@@ -260,5 +262,19 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
       assert.equal(bau.gruppe.children.length, 0);
       assert.ok(bilder.length && bilder.every(b => b.geschlossen === 1));
     }
+  }
+  // D1746: So liegt jedes Modell im fertigen Bau. `packe` ist der Schritt aus `vite.config.ts`.
+  const { packe } = await import('../tools/modellpacken.js');
+  ersetze('fetch', async (url: string | Request) => typeof url !== 'string' || url.startsWith('blob:') ? hole(url)
+    : new Response(Uint8Array.from(await packe(readFileSync('public' + url)))));
+  for (const name of new Set(orte.flatMap(stellplaetze).map(([n]) => n))) {
+    const bau = new Stubenbau(1), signal = new AbortController().signal;
+    await assert.rejects(ladeModell(bau, [name, 0, 0, 0], signal, false), /setMeshoptDecoder/, name + ' kommt gepackt an');
+    assert.equal(bau.gruppe.children.length, 0);
+    await ladeModell(bau, [name, 0, 0, 0], signal, true);
+    let ecken = 0;
+    bau.gruppe.traverse(o => { if (o instanceof THREE.Mesh) ecken += o.geometry.attributes.position.count; });
+    assert.ok(ecken > 0, name);
+    bau.loese();
   }
 });

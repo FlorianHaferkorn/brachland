@@ -466,7 +466,7 @@ owns: *.ts, *.tsx
 | `ui/Stubenbild.tsx` | D1655 · Aufbau und Freigabe der Raumgruppe im offenen Fenster, Stadel nur bei Änderungen neu zeichnen. |
 | `ui/stubenstart.tsx` | D1729 · `?stubenstart=1`: Raum und Person verborgen aufbauen, Programme nebenher übersetzen, dann zusammen zeigen; Frist 8 s, Abbruch, Ladefehler trifft nur die Person. |
 | `ui/Stubenspalte.tsx` | D1652–D1654 · Auswahl, Seiten mit vollem Wortlaut und feste Befehle im Ortsfenster. |
-| `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle. |
+| `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle; Entpacker für die im Bau gepackten GLB hinter `?stubenmodelle=1` (D1746). |
 | `world/stubendatei.ts` | D1729 · Dateien des Stubenbilds holen, vorab bestellte einmal bereithalten. |
 | `world/stubenbau.ts` | D1646 · Werkstoffe und Holzmaserung, Geometrie zusammenfassen und freigeben. |
 | `world/stubenausstattung.ts` | D1646–D1648 · Raumhülle, Fenster, Tresen, Zapfanlage, kalte Esse und Werkbank. |

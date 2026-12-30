@@ -6,6 +6,10 @@ export const OBERFLAECHE = typeof location !== 'undefined'
 export const STUBENSTART = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('stubenstart') === '1';
 
+/** D1746: Möbelmodelle der drei freigegebenen Räume auch im Bau zeigen, der sie packt. Vorgabe aus, Freigabe durch Flo. */
+export const STUBENMODELLE = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('stubenmodelle') === '1';
+
 /** D1646–D1655. Nur die drei freigegebenen Räume samt Ortswahl. */
 export function hatStubenbild(id: string | undefined): boolean {
   return OBERFLAECHE && (id === 'dorf-wirt' || id === 'dorf-schmied' || id === 'torfstadel');

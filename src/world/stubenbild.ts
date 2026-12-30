@@ -1,11 +1,13 @@
 /** D1646–D1655. Nur durch das geöffnete Ortsfenster geladen. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { LATERNE } from './torfstadel.js';
 import { baueLager, FLAMME, MONDSPALT } from './stadellager.js';
 import { entsorgeRaum, Stubenbau } from './stubenbau.js';
 import { rohbau, schenke, schmiede } from './stubenausstattung.js';
 import { datei } from './stubendatei.js';
+import { STUBENMODELLE } from '../ui/oberflaeche.js';
 import { ladeTalaufnahme, moornacht, stubenlicht, talbild } from './stubental.js';
 
 const STADELAUGE = new THREE.Vector3(0, 1.12, 3.8);
@@ -110,9 +112,13 @@ export function raumdateien(id: string): string[] {
     ...stellplaetze(id).map(([name]) => '/stuben/' + name + '.glb')];
 }
 
-async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stellplatz, signal: AbortSignal) {
+/** Der Bau packt jedes GLB mit Meshopt (D895). Ohne Entpacker fehlten im fertigen Spiel alle Modelle dieser Räume (D1746). */
+export async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stellplatz, signal: AbortSignal,
+  entpacken = STUBENMODELLE) {
   const daten = await (await datei('/stuben/' + name + '.glb', signal)).arrayBuffer();
-  const { scene } = await new GLTFLoader().parseAsync(daten, '');
+  const lader = new GLTFLoader();
+  if (entpacken) lader.setMeshoptDecoder(MeshoptDecoder);
+  const { scene } = await lader.parseAsync(daten, '');
   if (signal.aborted) { entsorgeRaum(scene); return; }
   scene.position.set(x, y, z);
   scene.rotation.y = winkel;
