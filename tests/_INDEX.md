@@ -386,7 +386,7 @@ owns: *.test.ts
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
 | `tageswege.test.ts` | D1493–D1495 · Alle Fußwege, Abendgänge und Wanderstationen gegen Gewässer, Steilhang, Häuser, Zäune und Stämme. Ankünfte aus Lauflänge und Tempo. |
 | `bewohner-alltag.test.ts` | D1100, D1102 · Tagesabläufe in allen drei Regionen: jeder Fußweg ist in der Welt frei, niemand springt oder verschwindet, Uhrzeiten passen zu den Texten; „Abholen“ zeigt auf den Geber. D1205: drei Wege halten Abstand von Büschen. |
-| `gespraeche-auftraege.test.ts` | D919, D1102 · Sechzehn Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. |
+| `gespraeche-auftraege.test.ts` | D919, D1102 · Sechzehn Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. D1726 vergleicht Antwortfolgen und prüft das Gedächtnis. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
 | `nachlauf.test.ts` | D1204 · Nach einem Halt holt jeder Bewohner auf seinem eigenen Weg auf, nicht in der Luftlinie; an allen eingetragenen Wegen. |
 | `vorlagen/bewohner-eimer.json` | D862 · Platzhalter-IDs für das Stück „Der Eimer“. |
@@ -440,14 +440,14 @@ owns: *.test.ts
 | `trinken.test.ts` | D903: Trinken im Kampf. Schluck nach 1 s, Absetzen durch Rolle abkürzbar, Treffer davor kostet den Schluck, Taste in Welt und Kampf, Bot mit und ohne Lücke |
 | `kampftechniken.test.ts` | D914: Nachsetzen nach der Parade, Waffenwechsel in der Erholung |
 | `gesamtlauf.test.ts` | D902: Aufträge, Marke, Rast, Reviere, Schmiede, Tausch, Flasche, Kleintiere und Verhärtete zugleich über drei Regionen; keine Sackgasse, haltbarer Spielstand, Töten und Reinigen lohnen sich beide. D1103: dasselbe mit Gesprächen, Tagesabläufen und abgebrochenen Gesprächen. |
-| `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. |
+| `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. D1726 prüft beide Fassungen. |
 | `wandergespraeche.test.ts` | D1108: jedes Gespräch einer Wanderfigur an jeder Station und in jeder erreichbaren Weltlage. Jeder Weg endet, kein Knoten ist tot, was das Heft zitiert, wird auch gesagt, und nach dem Tod des Flussvaters redet niemand mehr von ihm wie vorher. |
 | `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
 | `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
 | `testlauf_test.py` | D880, D892: Der Prüflauf führt die Typprüfung einzeln aus, verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
-| `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. |
+| `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. D1726 prüft zusätzlich 240 Wege durchs Œntal samt Rast, Proben, Verweisen und Rückkehr. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
 | `musterlicht.test.ts` | D1635 · Rückstrahlung und Verdeckung an Halle 1684 aus den WebP-Karten, AgX-Näherung, Glasreflex, Anstrich und Licht auf der Werkbank. |
 | `putzbruch.test.ts` | D1635 · Schnittflächen, Rundung und Unterhöhlung, zwei Haftpunkte je Scholle, Schuttvolumen und Einbettung im Boden. |

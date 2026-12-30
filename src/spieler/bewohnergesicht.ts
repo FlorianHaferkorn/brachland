@@ -15,16 +15,18 @@ const weich = THREE.MathUtils.smoothstep;
 const fenster = (x: number, a: number, b: number, c: number, d: number) =>
   weich(x, a, b) * (1 - weich(x, c, d));
 
-/** Nur die vermessenen quantisierten Köpfe der beiden leichten Bauernmodelle. */
+/** Nur die vermessenen Köpfe der beiden leichten Bauernmodelle, gepackt oder vom Körpermaß
+ * schon in Meter gebracht (D1728). */
 function form(quelle: THREE.BufferGeometry, profil: Gesichtsprofil): THREE.BufferGeometry | undefined {
   const pos = quelle.getAttribute('position'), norm = quelle.getAttribute('normal');
   const weiblich = profil === 'magd';
   const anzahl = weiblich ? 1019 : 1021;
-  if (!pos || !norm || pos.count !== anzahl || !pos.normalized || !(pos.array instanceof Int16Array)
+  const meter = quelle.userData.meter === true;
+  if (!pos || !norm || pos.count !== anzahl || !(meter || pos.normalized && pos.array instanceof Int16Array)
     || quelle.morphAttributes.position?.length) return;
-  const mass = weiblich ? .14041948 : .13773489;
-  const mitteY = weiblich ? 1.62637580 : 1.67234188;
-  const mitteZ = weiblich ? .00049684 : .00400088;
+  const mass = meter ? 1 : weiblich ? .14041948 : .13773489;
+  const mitteY = meter ? 0 : weiblich ? 1.62637580 : 1.67234188;
+  const mitteZ = meter ? 0 : weiblich ? .00049684 : .00400088;
   const nachUnten = weiblich ? 0 : .044;
   const { kiefer, wange, nase } = PROFILE[profil];
 
@@ -45,7 +47,7 @@ function form(quelle: THREE.BufferGeometry, profil: Gesichtsprofil): THREE.Buffe
   const geo = quelle.clone();
   const punkte = new Float32Array(anzahl * 3), normalen = new Float32Array(anzahl * 3);
   const delta = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3();
-  const ableitung = new THREE.Matrix3(), eps = .0001;
+  const ableitung = new THREE.Matrix3(), eps = .000014 / mass;
   for (let i = 0; i < anzahl; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     versatz(x, y, z, delta);

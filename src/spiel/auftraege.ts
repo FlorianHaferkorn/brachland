@@ -76,6 +76,11 @@ function gegenTiere(soll: number, gezaehlt: number, t: Taten): Fortschritt {
   return { ist: Math.min(soll, gezaehlt), soll, erfuellt: gezaehlt >= soll };
 }
 
+/** Eine spätere Heilung der Region ändert die Tat am Regenten nicht. */
+export function direktGereinigt(id: string, t: Pick<Taten, 'regenten' | 'geheilt'> & Partial<Pick<Taten, 'besiegt'>>): boolean {
+  return t.regenten.includes(id) && t.geheilt.includes(id) && !t.besiegt?.includes('regent:' + id);
+}
+
 export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
   switch (ziel.art) {
     // Der Auftrag verlangt verschiedene Vorkommen. Ein wiederholter Bericht zählt einmal.
@@ -91,7 +96,7 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
     }
     case 'regent': {
       const ist = t.regenten.includes(ziel.regent) ? 1 : 0;
-      if (ist && t.geheilt.includes(ziel.regent) && !t.besiegt.includes('regent:' + ziel.regent)) {
+      if (direktGereinigt(ziel.regent, t)) {
         return { ist, soll: 1, erfuellt: true, direktGereinigt: true };
       }
       return { ist, soll: 1, erfuellt: ist === 1 };

@@ -452,5 +452,30 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "merker": {"mitgehorcht": "Am Hang zusammen auf den Bruder gewartet."},
+    "knoten": {
+      "wann": {"antworten": {"1": {"nach": "horchen", "folgen": [{"art": "merke", "merker": "mitgehorcht"}]}}},
+      "nach-stadel-da": {
+        "fassungen": [
+          {
+            "zeilen": [{"sagt": "Wissen Sie noch, wie wir da gestanden sind? Ich hör ihn jede Nacht. War im Stadel was von ihm?"}],
+            "wenn": [{"art": "merker", "merker": "mitgehorcht"}]
+          },
+          {
+            "zeilen": [{"sagt": "Waren Sie im Stadel?"}],
+            "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "mitgehorcht"}}]
+          }
+        ],
+        "antworten": {"1": {"text": "„Da liegt ein Spieß. Frisch geschliffen, aber gebrochen.“"}}
+      },
+      "nach-stadel-heu": {"antworten": {"0": {"text": "„Daneben liegt ein Spieß. Frisch geschliffen, aber gebrochen.“"}}},
+      "nach-stadel-spiess": {"antworten": {"0": {"text": "„Vier Fuchsfährten führen hinein. Keine führt heraus.“"}}},
+      "horchen": {
+        "fassungen": [{"zeilen": [{"sagt": "Jetzt hört man’s besser, gell? Ich hab schon gemeint, das wär sein Schritt."}]}],
+        "antworten": [{"nach": "wo", "text": "„Wo hätte er übernachten können?“"}]
+      }
+    }
   }
 }

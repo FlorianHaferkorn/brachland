@@ -623,5 +623,20 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "s4": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "1": {
+                "sagt": "Das wäre erledigt, egal, wie es im Tal ausgegangen ist. Weiter unten gibt es noch eine Anlage, die hat nie jemand abgenommen. Da hat man eine Frage an Sie."
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

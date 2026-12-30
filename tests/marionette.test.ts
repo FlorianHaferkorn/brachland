@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { lade } from './tierlader.js';
 import { Box3, Vector3, type SkinnedMesh } from 'three';
 import { baueKampfwelt } from '../src/kampf/gegnerregister.js';
+import { neuerKampfabschluss } from '../src/kampf/kampfabschluss.js';
+import federstahl from '../content/gegenstaende/federstahl.json';
 import { neueMarke, kannReinigen } from '../src/kampf/echtzeit.js';
 import { drueckeReinigen, reinigenLage, GRIFF_MELDUNG } from '../src/kampf/markengriff.js';
 import { kampfbericht } from '../src/kampf/kampfende.js';
-import { folgenDerBegegnung } from '../src/spiel/begegnungen.js';
+import { folgenDerBegegnung, materialVonGetoeteten } from '../src/spiel/begegnungen.js';
 import { LEERER_STAND, ergaenzeStand } from '../src/spiel/spielstand.js';
 import { verpacke, oeffne } from '../src/spiel/speicherformat.js';
 import { MARIONETTE, marionettenLage } from '../src/spiel/befall.js';
@@ -60,6 +62,37 @@ test('Nur der neue Endwirt im Œntal erlischt. Keine Jagd, Heilung oder Revierbu
   assert.equal(marionettenLage(altLaden.huelle.spiel, 'oental'), 'bestand');
   assert.equal(folgenDerBegegnung(altLaden.huelle.spiel, bericht, rahmen).getoetet, 1);
   assert.equal(folgenDerBegegnung(vorher, bericht, { ...rahmen, vorkommen: 'spuerfuchs:269:313' }).getoetet, 1);
+});
+
+test('Endwirt bei vollem Stapel: kein Fund durch Sieg, Rückzug, Umwelt oder Talheilung', () => {
+  const rahmen = { region: 'oental', zeit: 1, vorkommen: MARIONETTE.id, begegnung: MARIONETTE.id };
+  for (const art of ['regulaer', 'rueckzug', 'umwelt', 'heilung'] as const) {
+    const s = structuredClone(LEERER_STAND);
+    s.beutel[federstahl.id] = federstahl.traglast;
+    s.funde = ['stollenmund'];
+    const erwartet = structuredClone(s);
+    let stand = s;
+    if (art === 'heilung') {
+      stand = { ...s, regenten: ['flussvater'], geheilt: ['flussvater'] };
+    } else {
+      const w = begegnung(true), abschluss = neuerKampfabschluss();
+      const lese = () => kampfbericht(w, ['fuchs']);
+      abschluss.bindeLeser(lese);
+      if (art === 'regulaer') w.gegner[0].phase = 'gefallen';
+      const ende = abschluss.uebernimm(art === 'regulaer' ? { art, sieg: true, bericht: lese() } : { art });
+      assert(ende?.bericht);
+      const folgen = folgenDerBegegnung(s, ende.bericht, rahmen);
+      assert.deepEqual(materialVonGetoeteten(folgen.ereignisse), {});
+      assert.equal(abschluss.uebernimm({ art: 'regulaer', sieg: true, bericht: lese() }), undefined);
+      stand = folgen.stand;
+    }
+    const geladen = oeffne(JSON.parse(JSON.stringify(verpacke(stand))), ergaenzeStand);
+    assert(geladen.art === 'ok');
+    const neu = geladen.huelle.spiel;
+    assert.equal(marionettenLage(neu, 'oental'), art === 'regulaer' || art === 'heilung' ? 'erloschen' : 'aktiv');
+    for (const k of ['beutel', 'funde', 'besiegt', 'gereinigt', 'begegnungen', 'marke'] as const)
+      assert.deepEqual(neu[k], erwartet[k], `${art} · ${k}`);
+  }
 });
 
 for (const [datei, nah] of [['spuerfuchs-endwirt', ['Fell', 'Geflecht', 'Glanz']], ['spuerfuchs-marionette', ['Fell', 'Geflecht', 'Haare']]] as const) test(`${datei}: Körper folgt derselben Bodenbahn in Welt und Kampf`, async () => {

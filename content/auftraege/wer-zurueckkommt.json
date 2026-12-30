@@ -12,5 +12,8 @@
     "meisterwurz": 1,
     "quellwasser": 1
   },
-  "vorher": "was-schon-geschluepft-ist"
+  "vorher": "was-schon-geschluepft-ist",
+  "questsprache": {
+    "text": "Sie schreibt in den Schlamm: Die Feder war vor dem Moor da. Ohne die Brutwärme kommt vielleicht zurück, wem sie gehört. Das „vielleicht“ streicht sie durch. Dann überlegt sie und schreibt es noch einmal hin."
+  }
 }

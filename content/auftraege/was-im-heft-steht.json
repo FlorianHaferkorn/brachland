@@ -7,5 +7,11 @@
   "ziel": {"art": "finde", "fragment": "opferstock"},
   "belohnung": {"quellwasser": 1, "zunder": 1},
   "vorher": "die-zahl-am-morgen",
-  "lohn": ["marke", "wissen"]
+  "lohn": ["marke", "wissen"],
+  "questsprache": {
+    "zielsatz": {
+      "offen": "Welche Zahlen stehen hinten im Heft im Opferstock?",
+      "erfuellt": "Die Zahlen sinken. Was gezählt wird, steht nicht dabei."
+    }
+  }
 }

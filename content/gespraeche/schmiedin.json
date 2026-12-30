@@ -342,6 +342,7 @@
               "art": "nicht",
               "b": {
                 "art": "heile",
+                "direkt": true,
                 "regent": "flussvater"
               }
             }
@@ -353,6 +354,7 @@
           "wenn": [
             {
               "art": "heile",
+              "direkt": true,
               "regent": "flussvater"
             }
           ]
@@ -382,6 +384,7 @@
               "art": "nicht",
               "b": {
                 "art": "heile",
+                "direkt": true,
                 "regent": "flussvater"
               }
             }
@@ -393,6 +396,7 @@
           "wenn": [
             {
               "art": "heile",
+              "direkt": true,
               "regent": "flussvater"
             }
           ]
@@ -668,6 +672,69 @@
           ]
         }
       ]
+    }
+  },
+  "questsprache": {
+    "knoten": {
+      "glas": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "So groß wie ein Ei. Der Flussvater soll eins in der Brust haben."},
+              "1": {
+                "sagt": "Wenn Sie ihn reinigen, lassen Sie’s drin. Sonst bringen Sie’s mir ganz. Ich gieß es in Harz, damit der Draht hält."
+              }
+            }
+          }
+        },
+        "antworten": {"1": {"text": "„Ich schau, ob ich’s mitbringen kann.“"}}
+      },
+      "dran": {"antworten": {"0": {"text": "„Wenn er’s entbehren kann, bring ich’s mit.“"}}},
+      "nach-kern-da": {"antworten": {"2": {"text": "„Was hätten Sie mit dem Glas vor?“"}}},
+      "nach-kern-fertig": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Ich würd’s in Harz gießen. Schön wird der Klotz nicht, aber der Draht bleibt ganz."}}}}
+      },
+      "nach-kern-glas": {
+        "fassungen": {
+          "0": {
+            "zeilen": {"2": {"sagt": "Das Glas muss erst trocknen. Sonst zieht das Harz Blasen. Zwei Verbände hab ich hier für Sie."}}
+          }
+        }
+      },
+      "nach-kern-dauer": {
+        "fassungen": {
+          "0": {
+            "zeilen": {"0": {"sagt": "Bis das trocken ist? Zwei Wochen, wenn’s warm bleibt. Die Verbände können Sie gleich brauchen."}}
+          }
+        },
+        "antworten": {"1": {"text": "„Dann nehm ich erst mal die Verbände.“"}}
+      },
+      "nach-kern-gelassen": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Gut. Beim Rausschneiden wär der Draht hin gewesen."}}}}},
+      "nach-kern-bitte": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Mein Vater hat elf Armklammern fürs Werk geschmiedet. Die Nieten hat er von innen gesetzt. Wie die an Ihrem Arm. Am Werkstor hängt die Liste im Kasten."
+              }
+            }
+          }
+        },
+        "antworten": {"2": {"wenn": [{"art": "nicht", "b": {"art": "finde", "fragment": "werkstor-aushang"}}]}}
+      },
+      "nach-liste-elfte": {
+        "fassungen": {
+          "0": {"zeilen": {"1": {"sagt": "Innen vernietet, damit nichts hängen bleibt. Genau wie beim Rossgeschirr von meinem Vater."}}}
+        }
+      },
+      "nach-liste-arbeit": {
+        "fassungen": {
+          "0": {
+            "zeilen": {"0": {"sagt": "Gut möglich. Halten Sie still, die zweite Niete hat Spiel. Da liegen zwei Verbände für drunter."}}
+          }
+        }
+      },
+      "nach-harz-da": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Komm ich jetzt an die Kiefern? Den Kübel hab ich schon hergerichtet."}}}}}
     }
   }
 }

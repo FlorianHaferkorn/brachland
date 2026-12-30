@@ -8,6 +8,32 @@
 import { z } from 'zod';
 import FIGUREN_REGISTER from '../../public/figuren/register.json';
 
+/** Nur die abweichenden Stellen stehen neben dem Bestand. Objekte ergänzen,
+ * Listen ersetzen, nummerierte Einträge ändern einzelne Stationen oder Zeilen.
+ * Die fertige Fassung läuft durch dasselbe Schema wie die Vorgabe. */
+export function questfassung(roh: unknown, an: boolean): unknown {
+  if (!roh || typeof roh !== 'object' || !('questsprache' in roh)) return roh;
+  const { questsprache, ...basis } = roh;
+  return an ? ergaenzeText(basis, questsprache) : basis;
+}
+
+function ergaenzeText(basis: unknown, neu: unknown): unknown {
+  if (!neu || typeof neu !== 'object' || Array.isArray(neu)) return neu;
+  if (Array.isArray(basis)) {
+    const liste = basis.slice();
+    for (const [nr, wert] of Object.entries(neu)) {
+      if (!/^\d+$/.test(nr) || +nr >= liste.length) throw Error('Fehlende Textstelle ' + nr);
+      liste[+nr] = ergaenzeText(liste[+nr], wert);
+    }
+    return liste;
+  }
+  const alt: Record<string, unknown> = basis && typeof basis === 'object' ? { ...basis } : {};
+  return { ...alt, ...Object.fromEntries(Object.entries(neu).map(([k, v]) => [k, ergaenzeText(alt[k], v)])) };
+}
+
+/** Auch Werkzeuge, die direkt JSON lesen, sehen ohne Schalter nur den Bestand. */
+const grundfassung = (roh: unknown) => questfassung(roh, false);
+
 // ---------------------------------------------------------------- Elemente
 
 export const ELEMENTE = [
@@ -767,7 +793,7 @@ export type Stationsbedingung = z.infer<typeof Stationsbedingung>;
  *
  * Kein `Ort`, damit sie weder den Bewohnt-Radius der Häuser (D289) verschiebt noch einen Auftrag braucht.
  */
-export const Wanderfigur = z.object({
+export const Wanderfigur = z.preprocess(grundfassung, z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   region: z.string(),
   fraktion: z.enum(['enklave', 'moenche', 'erbe']),
@@ -783,6 +809,8 @@ export const Wanderfigur = z.object({
   stationen: z.array(z.object({
     /** Wo das ist, in zwei, drei Worten — für Notiz und Prüfausgabe, nicht für eine Kartenmarke. */
     wo: z.string().max(40),
+    /** Erst nach der Rast ist der Standort trocken. */
+    nachTalwandel: z.literal(true).optional(),
     ort: z.tuple([z.number(), z.number()]),
     /** Wie bei Fundstücken bis 400 Zeichen (D918): eine Szene mit wörtlicher Rede braucht mehr als einen Satz. */
     text: z.string().max(400),
@@ -795,7 +823,7 @@ export const Wanderfigur = z.object({
     bis: Stationsbedingung.optional(),
   }).strict()).min(3).max(5),
 }).strict().refine(f => f.stationen.slice(0, -1).every(s => s.bis),
-  'Jede Station ausser der letzten braucht `bis` — sonst zieht die Figur nie weiter.');
+  'Jede Station ausser der letzten braucht `bis` — sonst zieht die Figur nie weiter.'));
 export type Wanderfigur = z.infer<typeof Wanderfigur>;
 
 // ------------------------------------------------------------- Das Stück
@@ -921,7 +949,7 @@ export type Taetigkeit = z.infer<typeof Taetigkeit>;
 const Einzelbedingung = z.discriminatedUnion('art', [
   z.object({ art: z.literal('finde'),  fragment: z.string() }).strict(),
   z.object({ art: z.literal('regent'), regent: z.string() }).strict(),
-  z.object({ art: z.literal('heile'),  regent: z.string() }).strict(),
+  z.object({ art: z.literal('heile'),  regent: z.string(), direkt: z.literal(true).optional() }).strict(),
   z.object({ art: z.literal('auftrag'), auftrag: z.string(),
     lage: z.enum(['gesperrt', 'offen', 'angenommen', 'erfuellt', 'abgeholt']) }).strict(),
   /**
@@ -1010,7 +1038,7 @@ export type Gespraechsknoten = z.infer<typeof Gespraechsknoten>;
 const Bezug = z.record(z.string(), z.string().nullable()).default({});
 
 /** Gespräch eines Bewohners als Graph (ADR-0022, D862). Regeln in `src/bewohner/gespraech.ts`. */
-export const Gespraech = z.object({
+export const Gespraech = z.preprocess(grundfassung, z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   stand: z.string().describe('Herkunft der Figur und Fassung des Texts'),
   /**
@@ -1025,7 +1053,7 @@ export const Gespraech = z.object({
   einstiege: z.array(z.object({ wenn: Wenn, knoten: z.string(), einmal: z.literal(true).optional() }).strict()).min(1),
   listen: z.record(z.string(), z.array(Gespraechsantwort).min(1)).default({}),
   knoten: z.record(z.string().regex(/^[a-z0-9-]+$/), Gespraechsknoten),
-}).strict();
+}).strict());
 export type Gespraech = z.infer<typeof Gespraech>;
 
 const Anteil = z.number().min(0).lt(1);
@@ -1104,7 +1132,7 @@ const Endenort = z.object({
   still: z.string().max(320), offen: z.string().max(320),
 }).strict();
 
-export const Enden = z.object({
+export const Enden = z.preprocess(grundfassung, z.object({
   stand: z.string(),
   /** Vorgabe aus, bis A-59 entschieden ist. `?enden=1` öffnet das Finale zur Probe. */
   aktiv: z.boolean(),
@@ -1137,7 +1165,7 @@ export const Enden = z.object({
       vollenden: z.array(Endenweg).min(1).max(4),
     }).strict(),
   }).strict().optional(),
-}).strict();
+}).strict());
 export type Enden = z.infer<typeof Enden>;
 export type Ende = Enden['enden'][number];
 

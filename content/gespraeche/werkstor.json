@@ -752,5 +752,182 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "merker": {"mitgewartet": "Am Tor gemeinsam auf die Runde gewartet."},
+    "knoten": {
+      "anfang": {"antworten": {"1": {"nach": "verspaetet", "folgen": [{"art": "merke", "merker": "mitgewartet"}]}}},
+      "zulauf": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Der ist im Frühjahr auf einmal rückwärts gegangen. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt. Geholfen hat es nichts."
+              }
+            }
+          }
+        }
+      },
+      "wehr": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Das will ich ja wissen. Gehen Sie vom Tor nach Nordwesten zum Stauwehr. Schauen Sie sich die Schieber an und sagen Sie mir, was davor liegt."
+              }
+            }
+          }
+        }
+      },
+      "nach-wehr-da": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Waren Sie am Wehr? Was haben Sie an den Schiebern gesehen?"}}}},
+        "antworten": {"0": {"text": "„Im Gitter hängt Holz bis oben hin.“"}}
+      },
+      "nach-wehr-schieber": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Offen hab ich sie auch im Buch stehen. Und was war davor?"}}}},
+        "antworten": {"0": {"text": "„Im Gitter hängt Treibholz.“"}}
+      },
+      "nach-wehr-gross": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Quer über alle Schieber?"}}}},
+        "antworten": {"0": {"text": "„In der Mitte ist eine Lücke, breit wie ein Rücken. Die Äste am Rand sind glatt gescheuert.“"}}
+      },
+      "nach-wehr-schnauft": {
+        "fassungen": {
+          "0": {
+            "zeilen": [
+              {"sagt": "Ein Rücken. Dann passen meine Zahlen."},
+              {"sagt": "Der Flussvater. Jedes Mal, wenn der sich gerührt hat, ist bei mir der Pegel gestiegen."},
+              {"sagt": "Zwei Flaschen Quellwasser und zweimal Kräutersud. Die hab ich für die nächste Schicht zurückgelegt."}
+            ]
+          }
+        },
+        "antworten": {"0": {"text": "„Und der Zulauf?“"}}
+      },
+      "nach-wehr-weg": {
+        "fassungen": {
+          "0": {"zeilen": {"0": {"sagt": "Der läuft wieder richtig. Was ist mit dem Flussvater?"}}},
+          "1": {
+            "zeilen": {
+              "0": {
+                "sagt": "Der läuft verkehrt, solang der Flussvater davorliegt. Stellen Sie ihn am Wehr. Wenn Sie ihn reinigen wollen, holen Sie vorher die drei Proben."
+              }
+            }
+          }
+        },
+        "antworten": [
+          {
+            "text": "„Ich versuche es.“",
+            "nach": "ende",
+            "wenn": [{"art": "nicht", "b": {"art": "regent", "regent": "flussvater"}}],
+            "folgen": [{"art": "auftrag", "auftrag": "was-im-stau-liegt", "tat": "annehmen"}]
+          },
+          {
+            "text": "„Ich hab ihn gereinigt. Er lebt.“",
+            "nach": "nach-stau-laeuft",
+            "wenn": [{"art": "heile", "regent": "flussvater", "direkt": true}],
+            "folgen": [{"art": "auftrag", "auftrag": "was-im-stau-liegt", "tat": "annehmen"}]
+          },
+          {
+            "text": "„Ich hab ihn getötet.“",
+            "nach": "nach-stau-laeuft",
+            "wenn": [
+              {"art": "regent", "regent": "flussvater"},
+              {"art": "nicht", "b": {"art": "heile", "regent": "flussvater", "direkt": true}}
+            ],
+            "folgen": [{"art": "auftrag", "auftrag": "was-im-stau-liegt", "tat": "annehmen"}]
+          },
+          {
+            "text": "„Das ist mir zu groß.“",
+            "nach": "ende",
+            "wenn": [{"art": "nicht", "b": {"art": "regent", "regent": "flussvater"}}]
+          }
+        ]
+      },
+      "nach-stau-laeuft": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "1": {
+                "sagt": "Das Akkuherz war für die dritte Pumpe. Nehmen Sie es. In der Kiste liegen noch zwei Reinkulturen und drei Flaschen Quellwasser für Sie."
+              }
+            }
+          }
+        }
+      },
+      "nach-stau-vorbei": {
+        "fassungen": {
+          "0": {"zeilen": {"0": {"sagt": "Am Zulauf riecht’s bloß noch nach nassem Laub. Was haben Sie am Wehr gemacht?"}}},
+          "1": {
+            "zeilen": [
+              {
+                "sagt": "Im Handbuch steht, was ans Wehr muss. Das Saatgut hat die Magd, die Quellwasserprobe der Wirt. Fragen Sie den Wart im Steinbruch nach dem Katalysator V3. Sagen Sie mir nachher, was sich am Stau tut."
+              }
+            ]
+          }
+        },
+        "antworten": {"1": {"text": "„Ich hab die drei Proben eingesetzt.“"}}
+      },
+      "nach-danach-schreibt": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "2": {
+                "sagt": "Im Schrank ist noch eine Reinkultur. Nehmen Sie die und drei Flaschen Quellwasser. Die trag ich gleich mit ein."
+              }
+            }
+          }
+        },
+        "antworten": {"0": {"text": "„Dann nehmen Sie zwei Zeilen.“"}}
+      },
+      "nach-danach-zwei": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Dann stimmt meine Einteilung nimmer."}}}}},
+      "nach-runde-da": {
+        "fassungen": [
+          {
+            "zeilen": [
+              {
+                "sagt": "Sie haben doch neulich mit mir gewartet. Heute ist einer pünktlich durch das Tor gekommen. An der Halle bleibt er stehen."
+              }
+            ],
+            "wenn": [{"art": "merker", "merker": "mitgewartet"}]
+          },
+          {
+            "zeilen": [
+              {
+                "sagt": "Einen hab ich gesehen. Zum Tor herein, links am Kesselhaus vorbei, wie früher. Und dann ist er stehen geblieben."
+              }
+            ],
+            "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "mitgewartet"}}]
+          }
+        ],
+        "antworten": {"1": {"nach": "nach-runde-buch"}}
+      },
+      "verspaetet": {
+        "fassungen": [{"zeilen": [{"sagt": "Jetzt hab ich den Strich schon gemacht. Dabei ist er noch gar nicht da."}]}],
+        "antworten": [{"nach": "hund", "text": "„Auf wen warten Sie?“"}]
+      },
+      "nach-runde-buch": {
+        "fassungen": [{"zeilen": [{"tut": "Sie setzt den Stift an. In der Spalte für die nächste Runde bleibt das Feld leer."}]}],
+        "antworten": [{"nach": "nach-runde-liegt", "text": "„Was hat der Hund gemacht?“"}]
+      },
+      "nach-stau-pumpen": {
+        "fassungen": {
+          "0": {"zeilen": {"0": {"sagt": "Die gehen beide. Zwei Pumpen umsonst getauscht. Und der Daumen tut mir immer noch weh."}}}
+        }
+      },
+      "nach-danach-da": {"antworten": {"1": {"text": "„Ich hab die Proben am Wehr eingesetzt.“"}}},
+      "nach-danach-dunst": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Aufgerissen. Gleich, wie Sie die Proben eingesetzt haben?"}}}},
+        "antworten": {"0": {"text": "„Danach. Dann hat’s am Ufer wieder geraschelt.“"}}
+      },
+      "nach-runde-liegt": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "1": {"sagt": "Die zwei Flaschen Sud sind für Sie. Die Reinkultur hab ich für die Hunde aufgehoben. Nehmen Sie die auch."}
+            }
+          }
+        }
+      }
+    }
   }
 }

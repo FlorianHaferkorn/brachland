@@ -1146,5 +1146,27 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "s1-leer": {
+        "fassungen": {"0": {"zeilen": {"0": {"tut": "Er sitzt über dem Stau und hat keinen Kiesel in der Hand."}}}},
+        "antworten": {"0": {"text": "„Das Dorf muss wieder aus dem Wasser.“"}}
+      },
+      "s3-sachen": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Die Magd hat Saatgut. Der Wirt hat noch ein Glas Quellwasser von vor dem Stau. Und beim Wart im Steinbruch kriegen Sie den Katalysator V3."
+              },
+              "1": {
+                "sagt": "Die Frau am Werkstor hat ein Handbuch. Fragen Sie bloß nicht nach dem Zulauf, wenn Sie heute noch weiterwollen."
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

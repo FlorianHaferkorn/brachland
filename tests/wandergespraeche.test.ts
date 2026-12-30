@@ -5,17 +5,23 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Gespraech, Wanderfigur, type Gespraechsantwort, type Stationsbedingung } from '../src/data/schema.js';
-import { NEUES_GEDAECHTNIS } from '../src/bewohner/gedaechtnis.js';
-import { antworte, beginne, type Schritt } from '../src/bewohner/gespraech.js';
+import { Auftrag, Gespraech, Ort, questfassung, Wanderfigur, type Gespraechsantwort, type Stationsbedingung } from '../src/data/schema.js';
+import { lage } from '../src/spiel/auftraege.js';
+import { exportiere, importiere } from '../src/spiel/speicherformat.js';
+import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
+import { talwandelBeiRast } from '../src/spiel/talwandel.js';
+import { mitBewohner, NEUES_GEDAECHTNIS, vonBewohner } from '../src/bewohner/gedaechtnis.js';
+import { antworte, beende, beginne, type Schritt } from '../src/bewohner/gespraech.js';
 import { pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
 import { alleGelten, type Augenblick } from '../src/bewohner/bedingungen.js';
 import { stationstext, stationVon, type Weltstand } from '../src/spiel/wanderfiguren.js';
 import { notizbuch } from '../src/spiel/notizbuch.js';
 
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
-const FIGUREN = readdirSync('content/wanderfiguren').filter(f => f.endsWith('.json')).map(f => Wanderfigur.parse(lies(`content/wanderfiguren/${f}`)));
-const gespraech = (id: string) => Gespraech.parse(lies(`content/gespraeche/${id}.json`));
+const figuren = (neu: boolean) => readdirSync('content/wanderfiguren').filter(f => f.endsWith('.json'))
+  .map(f => Wanderfigur.parse(questfassung(lies(`content/wanderfiguren/${f}`), neu)));
+const FIGUREN = figuren(false), NEUE_FIGUREN = figuren(true);
+const gespraech = (id: string, neu = false) => Gespraech.parse(questfassung(lies(`content/gespraeche/${id}.json`), neu));
 const LEER: Weltstand = { fragmente: [], regenten: [], geheilt: [], auftraege: {}, besiegt: [], gereinigt: [], begegnungen: [] };
 const TIERE = Array.from({ length: 60 }, (_, i) => `fuchs:${i}:0`);
 
@@ -48,8 +54,8 @@ test('alle neun Wanderfiguren haben ein Gespräch', () => {
   for (const f of FIGUREN) assert.equal(f.gespraech, f.id);
 });
 
-for (const f of FIGUREN) test(`${f.id}: jede Station spricht, jeder Weg endet, kein Knoten ist tot`, () => {
-  const d = gespraech(f.gespraech!), besucht = new Set<string>(), stationen = new Set<number>(), gesehen = new Set<string>();
+for (const neu of [false, true]) for (const f of neu ? NEUE_FIGUREN : FIGUREN) test(`${neu ? 'Questsprache' : 'Bestand'} · ${f.id}: jede Station spricht, jeder Weg endet, kein Knoten ist tot`, () => {
+  const d = gespraech(f.gespraech!, neu), besucht = new Set<string>(), stationen = new Set<number>(), gesehen = new Set<string>();
   const gehe = (s: Schritt, a: Augenblick, bisher: string[]) => {
     assert.deepEqual(s.wirkungen, [], 'eine Wanderfigur vergibt keinen Auftrag und nichts zum Mitnehmen');
     if (!s.lauf) return;
@@ -61,11 +67,12 @@ for (const f of FIGUREN) test(`${f.id}: jede Station spricht, jeder Weg endet, k
     assert.equal(new Set(antworten.map(x => x.text)).size, antworten.length, knoten);
     for (const w of antworten as Gespraechsantwort[]) gehe(antworte(d, w, { ...a, gedaechtnis: s.gedaechtnis }), a, [...bisher, knoten]);
   };
-  for (const welt of lagen(f, d)) {
+  for (const davor of lagen(f, d)) for (const rast of neu && davor.regenten.includes('flussvater') ? [false, true] : [false]) {
+    const welt = rast ? { ...davor, ...talwandelBeiRast(davor) } : davor;
     const i = stationVon(f, welt);
     if (i === null) continue;
     stationen.add(i);
-    const kennung = JSON.stringify([i, [...welt.fragmente].sort(), [...new Set(welt.regenten)].sort(), welt.geheilt, welt.besiegt!.length]);
+    const kennung = JSON.stringify([i, rast, [...welt.fragmente].sort(), [...new Set(welt.regenten)].sort(), welt.geheilt, welt.besiegt!.length]);
     if (gesehen.has(kennung)) continue;
     gesehen.add(kennung);
     for (const m of gemerkt(d)) for (const spaet of [false, true]) {
@@ -87,11 +94,11 @@ for (const f of FIGUREN) test(`${f.id}: jede Station spricht, jeder Weg endet, k
   assert.deepEqual(Object.keys(d.knoten).filter(k => !besucht.has(k)), ['still'], 'nie erreichte Knoten');
 });
 
-test('was das Heft als gesagt vermerkt, sagt die Figur im ersten Knoten der Station', () => {
+for (const neu of [false, true]) test(`${neu ? 'Questsprache' : 'Bestand'} · was das Heft als gesagt vermerkt, sagt die Figur im ersten Knoten der Station`, () => {
   const glatt = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   let saetze = 0;
-  for (const f of FIGUREN) for (const [i, s] of f.stationen.entries()) {
-    const gesagt = glatt(gespraech(f.gespraech!).knoten[`s${i + 1}`].fassungen[0].zeilen.map(z => z.sagt ?? '').join(' '));
+  for (const f of neu ? NEUE_FIGUREN : FIGUREN) for (const [i, s] of f.stationen.entries()) {
+    const gesagt = glatt(gespraech(f.gespraech!, neu).knoten[`s${i + 1}`].fassungen[0].zeilen.map(z => z.sagt ?? '').join(' '));
     for (const [, zitat] of s.text.matchAll(/„([^“]+)“/g)) { saetze++; assert(gesagt.includes(glatt(zitat)), `${f.id} ${i + 1}: „${zitat}“`); }
   }
   assert(saetze > 40);
@@ -156,6 +163,64 @@ test('es spricht sich herum: Gruß an die Eizählerin, Nachricht an den Wirt', (
   assert(nach(bei('dienstag')).includes('nach-tafel-kirche'));
 });
 
+function lade(s: Spielstand) {
+  const r = importiere(exportiere(s).text, ergaenzeStand);
+  assert.ok(r.ok);
+  return r.stand;
+}
+
+test('Gruß von der Wehrkrone überlebt das Laden, am Schalenbrett bleibt der frühere Heftvermerk erhalten', () => {
+  const auftrag = Auftrag.parse(questfassung(lies('content/auftraege/was-im-heft-steht.json'), true));
+  const alte = Ort.parse(lies('content/orte/dorf-alte.json'));
+  let stand: Spielstand = { ...LEERER_STAND, regenten: ['flussvater'], geheilt: ['flussvater'], talwandel: true,
+    orte: [alte.id], auftraege: { [auftrag.vorher!]: 'abgeholt', [auftrag.id]: 'angenommen' } };
+  function besuch(id: string, station: number, ziel?: string) {
+    const f = NEUE_FIGUREN.find(x => x.id === id)!, d = gespraech(f.gespraech!, true), ort = `wanderfigur-${id}`;
+    stand = { ...stand, region: f.region };
+    assert.equal(stationVon(f, stand), station);
+    const a = augenblick(d, stand, station, [], { gedaechtnis: vonBewohner(stand.bewohner, ort),
+      auftrag: wer => wer === auftrag.id ? lage(auftrag, stand.auftraege, stand) : 'gesperrt',
+      andere: wer => vonBewohner(stand.bewohner, wer) });
+    const einstieg = beginne(d, a);
+    assert.equal(einstieg.lauf?.knoten, `s${station + 1}`);
+    const antwort = einstieg.lauf!.antworten.find(w => w.nach === ziel);
+    if (ziel) assert.ok(antwort, ziel);
+    const s = antwort ? antworte(d, antwort, { ...a, gedaechtnis: einstieg.gedaechtnis }) : einstieg;
+    assert.deepEqual(s.wirkungen, []);
+    const ende = beende({ ...a, gedaechtnis: s.gedaechtnis });
+    stand = lade({ ...stand, orte: [...new Set([...stand.orte, ort, `${ort}:${station}`])],
+      bewohner: mitBewohner(stand.bewohner, a.tag, ort, ende.gedaechtnis) });
+    return s.lauf!;
+  }
+
+  const gruss = besuch('zaehler', 3, 's4-weiter');
+  assert.match(gruss.fassung.zeilen[0].sagt!, /Sagen Sie ihr einen Gruß/);
+  const empfang = besuch('eizaehlerin', 0, 's1-gruss');
+  assert.match(empfang.fassung.zeilen[1].sagt!, /bei mir sind es elf/);
+  assert.ok('gruss-gehoert' in vonBewohner(stand.bewohner, 'wanderfigur-eizaehlerin').merker);
+  const liesHeft = () => notizbuch(stand, { figuren: NEUE_FIGUREN, orte: [alte], auftraege: [auftrag], fragmente: [] });
+  const vorher = liesHeft().filter(n => n.station);
+  assert.deepEqual(vorher.map(n => n.text), [
+    NEUE_FIGUREN.find(f => f.id === 'zaehler')!.stationen[3].text,
+    NEUE_FIGUREN.find(f => f.id === 'eizaehlerin')!.stationen[0].text,
+  ]);
+  stand = lade({ ...stand, fragmente: [...stand.fragmente, 'leere-schalen'] });
+  const brett = besuch('eizaehlerin', 1);
+  assert.ok(!brett.antworten.some(w => w.nach === 's1-gruss'));
+  const heft = liesHeft(), stationen = heft.filter(n => n.station);
+  assert.deepEqual(stationen.map(n => n.wo), ['Wehrkrone', 'Kranichrain', 'Am Brett mit den Schalen']);
+  assert.deepEqual(stationen.slice(0, 2), vorher);
+  const eintrag = stationen[2];
+  assert.deepEqual(eintrag.station, { figur: 'eizaehlerin', nummer: 1 });
+  assert.equal(eintrag.text, NEUE_FIGUREN.find(f => f.id === 'eizaehlerin')!.stationen[1].text);
+  // Im Heft unterbricht „sagt sie“ die direkte Rede. Nur diesen Einschub zurücknehmen.
+  const [rede, handlung] = brett.fassung.zeilen;
+  assert.equal(eintrag.text.replace('“, sagt sie, „', ', '), `„${rede.sagt}“ ${handlung.tut}`);
+  assert.deepEqual(heft.filter(n => n.auftrag), [
+    { art: 'gesagt', quelle: alte.name, text: auftrag.text, auftrag: auftrag.titel, erledigt: false },
+  ]);
+});
+
 test('was man erst später erfährt, kann man an derselben Station noch sagen', () => {
   const zweites = (id: string, station: number, vorher: Augenblick, z: Partial<Augenblick>) => {
     const d = gespraech(id), s = beginne(d, vorher);
@@ -174,4 +239,93 @@ test('die Prüfung findet eine Station ohne Gespräch und eine, die es nicht gib
   assert.equal(mit({ ...d, einstiege: d.einstiege.filter(e => e.knoten !== 's2') }).length, 1);
   assert.equal(mit({ ...d, einstiege: [{ wenn: [{ art: 'platz', platz: 'station-9' }], knoten: 's2' }, ...d.einstiege] }).length, 1);
   assert.equal(pruefeWanderfigur(f, { gespraeche: new Map() } as unknown as Bestand).length, 1);
+});
+
+test('Bote am Silo: Erstkontakt, Angebot und Zusage bleiben auseinander', () => {
+  const d = gespraech('bote-erbe', true), bote = NEUE_FIGUREN.find(f => f.id === d.id)!;
+  const vorRast = { ...LEER, regenten: ['flussvater'] };
+  const sieg = { ...vorRast, ...talwandelBeiRast(vorRast) }, heil = { ...sieg, geheilt: ['flussvater'] };
+  assert.equal(stationVon(bote, vorRast), null);
+  assert.equal(stationVon(bote, sieg), 0);
+  assert.equal(stationVon(bote, heil), 1);
+  const bahnhof = augenblick(d, sieg, stationVon(bote, sieg)!);
+  const silo = augenblick(d, heil, stationVon(bote, heil)!);
+  const sage = (a: Augenblick, s: Schritt, nach: string) => {
+    const wahl = s.lauf?.antworten.find(w => w.nach === nach);
+    assert(wahl, nach);
+    return antworte(d, wahl, { ...a, gedaechtnis: s.gedaechtnis });
+  };
+  const wortlaut = (s: Schritt) => s.lauf!.fassung.zeilen.map(z => z.sagt).join(' ');
+  const erst = beginne(d, silo);
+  assert.match(wortlaut(erst), /wollte ich Ihnen am Bahnhof einen Handel anbieten/);
+  assert(!erst.lauf!.antworten.some(w => w.nach === 's2-zusage'));
+  const erklaert = sage(silo, erst, 's2-welcher');
+  assert.match(wortlaut(erklaert), /Dafür hört hier wieder etwas auf Sie/);
+  const fort = sage(silo, erklaert, 'ende');
+  const wieder = beginne(d, { ...silo, gedaechtnis: fort.gedaechtnis, tag: silo.tag + 1 });
+  assert.equal(wieder.lauf!.knoten, 's2-wieder');
+  for (const s of [erklaert, wieder]) {
+    assert.equal(s.gedaechtnis.merker.handel, undefined);
+    assert.equal(s.gedaechtnis.merker.zugesagt, undefined);
+    assert.doesNotMatch(wortlaut(s), /Angebot vom Bahnhof|So war der Handel nicht/);
+  }
+
+  const angebot = sage(bahnhof, beginne(d, bahnhof), 's1-hoeren');
+  for (const zusage of [false, true]) {
+    const antwort = sage(bahnhof, angebot, zusage ? 's1-ja' : 's1-nein');
+    const ort = `wanderfigur-${bote.id}`;
+    const g = sage(bahnhof, antwort, 'ende').gedaechtnis;
+    const stand = lade({ ...LEERER_STAND, regenten: heil.regenten, geheilt: heil.geheilt, talwandel: heil.talwandel, besiegt: ['regent:flussvater'],
+      bewohner: mitBewohner(undefined, bahnhof.tag, ort, g) });
+    const amSilo = beginne(d, { ...silo, welt: stand, gedaechtnis: vonBewohner(stand.bewohner, ort) });
+    assert.match(wortlaut(amSilo), zusage ? /So war der Handel nicht/ : /Angebot vom Bahnhof erledigt/);
+    assert.equal(amSilo.lauf!.antworten.some(w => w.nach === 's2-zusage'), zusage);
+    assert(!amSilo.lauf!.antworten.some(w => w.nach === 's2-welcher'));
+  }
+});
+
+test('Pegelwartin nach dem Laden – nur wer den Wirt gedrängt hat, kennt seinen Aufschub', () => {
+  const d = gespraech('pegelwartin', true), wirt = gespraech('wirt', true);
+  const a = augenblick(wirt, { ...LEER, fragmente: ['pegellatte'] }, 0, [], {
+    auftrag: id => id === 'die-letzte-kerbe' ? 'erfuellt' : 'gesperrt',
+  });
+  const start = beginne(wirt, a);
+  const zahl = antworte(wirt, start.lauf!.antworten.find(x => x.nach === 'nach-kerbe-neunzehn')!,
+    { ...a, gedaechtnis: start.gedaechtnis });
+  for (const draengen of [false, true]) {
+    const wahl = zahl.lauf!.antworten.find(x => x.nach === (draengen ? 'nach-kerbe-andere' : 'nach-kerbe-warum'))!;
+    const reaktion = antworte(wirt, wahl, { ...a, gedaechtnis: zahl.gedaechtnis });
+    const stand = lade({ ...LEERER_STAND, fragmente: ['pegellatte'], auftraege: { 'die-letzte-kerbe': 'abgeholt' },
+      bewohner: mitBewohner(undefined, a.tag, 'dorf-wirt', reaktion.gedaechtnis) });
+    const b = augenblick(d, stand, 0, ['latte', 'wirt', 'einstieg:s1'], {
+      auftrag: () => 'abgeholt', andere: id => vonBewohner(stand.bewohner, id),
+    });
+    const frage = beginne(d, b);
+    assert.equal(frage.lauf?.knoten, 's1-wieder');
+    const antwort = frage.lauf.antworten;
+    assert.equal(antwort.length, 1);
+    assert.equal(antwort[0].text.includes('Suppe'), draengen);
+    const folge = antworte(d, antwort[0], { ...b, gedaechtnis: frage.gedaechtnis });
+    assert.equal(folge.lauf?.fassung.zeilen.some(z => z.sagt?.includes('Suppe')), draengen);
+  }
+});
+
+test('Versprechen am Gleis – bei späterer Heilung weiß die Pegelwartin noch vom Tod', () => {
+  const d = gespraech('pegelwartin', true);
+  const a = augenblick(d, { ...LEER, fragmente: ['stauwehr'] }, 1);
+  let s = beginne(d, a);
+  for (const nach of ['s2-heilen', 's2-klinge']) {
+    const wahl = s.lauf!.antworten.find(w => w.nach === nach)!;
+    s = antworte(d, wahl, { ...a, gedaechtnis: s.gedaechtnis });
+  }
+  for (const direkt of [true, false]) {
+    const stand = lade({ ...LEERER_STAND, fragmente: ['stauwehr'], regenten: ['flussvater'], geheilt: ['flussvater'],
+      besiegt: direkt ? [] : ['regent:flussvater'], talwandel: true,
+      bewohner: mitBewohner(undefined, a.tag, 'wanderfigur-pegelwartin', s.gedaechtnis) });
+    const b = augenblick(d, stand, 3, [], { gedaechtnis: vonBewohner(stand.bewohner, 'wanderfigur-pegelwartin') });
+    const wieder = beginne(d, b);
+    const wahl = wieder.lauf!.antworten.find(w => w.nach === 's4-klinge')!;
+    const antwort = antworte(d, wahl, { ...b, gedaechtnis: wieder.gedaechtnis });
+    assert.match(antwort.lauf!.fassung.zeilen[0].sagt!, direkt ? /lebt er noch/ : /nachher mit den Proben/);
+  }
 });

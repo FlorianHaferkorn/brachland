@@ -878,5 +878,26 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "nach-dachs-feuer": {
+        "fassungen": {
+          "0": {"zeilen": {"0": {"sagt": "Und das Feuer?"}}},
+          "1": {
+            "zeilen": {
+              "1": {
+                "sagt": "Das Speisewasser, das Winterhaar und die Stammkarte, die würd ich mitnehmen. Vielleicht geht’s dann auch ohne Gewalt."
+              }
+            }
+          }
+        }
+      },
+      "nach-feuer-aus": {"antworten": {"1": {"nach": "nach-feuer-vorhin"}}},
+      "nach-feuer-vorhin": {
+        "fassungen": [{"zeilen": [{"sagt": "Vorhin. Und was trag ich bei den Minuten ein?"}]}],
+        "antworten": [{"nach": "nach-feuer-uhr", "text": "„Ich hab nicht auf die Uhr geschaut.“"}]
+      }
+    }
   }
 }
