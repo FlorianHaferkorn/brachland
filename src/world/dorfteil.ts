@@ -1,5 +1,26 @@
 /** D1621. Mittelpunkte und drei vollständige Achsen in Weltmetern je Instanz. */
 export type Achse = [number, number, number];
+/** D1701 · Wandparalleles Polster, an den Laibungen zugeschnitten.
+ * Der Ausschnitt in Kartenmetern erhält die Blattgröße beim Zuschnitt. */
+export interface Efeupolster {
+  ort: Achse;
+  normal: readonly [number,number];
+  breite: number;
+  hoehe: number;
+  kante: number;
+  versatz: [number,number];
+  winkel: number;
+  kachel: number;
+  /** Querachse in Wandmetern, normiert auf die halbe Zungenbreite. Null am Sockel. */
+  quer: [number,number];
+  /** Mit der Höhe steigende Schwelle für das Auslichten im Blattatlas. */
+  lichtung: number;
+}
+export interface Giebelwuchs {
+  karten: Efeupolster[];
+  nah: Set<Dorfteil>;
+  waende: {start: readonly [number,number]; normal: readonly [number,number]; laenge:number}[];
+}
 export interface Dorfteil {
   form: 'quader' | 'rohr' | 'fass' | 'blatt' | 'kugel';
   ort: Achse;
@@ -28,6 +49,7 @@ export interface Dorfgruppe {
   teile: Dorfteil[];
   deckung?: import('./dorfdeckung.js').Deckfeld[];
   ranklaub?: boolean;
+  efeu?: Giebelwuchs;
   putz?: import('./dorfkalk.js').Putzstelle[];
 }
 export interface Dorfaufnahme {

@@ -1422,6 +1422,8 @@ ${fluss && !fernbild ? `  // Wo der Mittelring durchsichtig wird, sind in der Pr
         // Negative Werte enthalten Sperren oder die 24 Bits der Ufermaske.
         if (hf > 0) hf *= rand <= kiessaum ? 0 : .42 + .58 * wiese;
       }
+      // D1721. Im Kies und am Tritt bleibt nur der gezielt gesetzte Hausbewuchs.
+      if (feld.haussaum?.(x,z)) { d = 0; wuchshoehe = 0; if (hf > 0) hf = 0; }
       datenNeu[k] = uferprofil && (uferprofil.gewicht || uferprofil.abtrag) ? hoeheAufFlaeche(feld,x,z) : h;
       datenNeu[k + 1] = d; datenNeu[k + 2] = wuchshoehe; datenNeu[k + 3] = hf;
       if (foto) continue;

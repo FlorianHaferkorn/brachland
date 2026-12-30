@@ -16,7 +16,8 @@ import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
-import { haltungFuer } from '../spieler/koerpermass.js';
+import { FOERSTERSTOFF_STUFE, haltungFuer } from '../spieler/koerpermass.js';
+import { SCHNEIDER_AN } from '../spieler/schneiderstoff.js';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -155,6 +156,9 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     return () => {
       schuerze.current?.loese();
       schuerze.current = null;
+      if (SCHNEIDER_AN) scene.traverse(o => {
+        if (o instanceof THREE.SkinnedMesh && o.geometry.userData.aermelEigen) o.geometry.dispose();
+      });
       if (!hatStubenbild(ortId)) return;
       // Nur die geklonten Materialien und Knochenpaletten gehören diesem Canvas.
       // Bilddaten, Ausgangsnetze und Clips bleiben im gemeinsamen Vorrat der Welt.
@@ -171,7 +175,12 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   useEffect(() => {
     const clips = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
-    const c = clips.find(a => a.name === (wahl ? 'Idle_Ruhig' : 'Idle_Neutral')) ?? clips.find(a => a.name === 'Idle') ?? clips[0];
+    // D1575: Nur im direkten Aufruf der Probe beide Hände wie im Fotolauf
+    // neben der Hose zeigen. Idle_Ruhig verschränkt die Arme vor der Weste.
+    const probe = !SCHNEIDER_AN && FOERSTERSTOFF_STUFE === 5 && wahl?.eigen === 'm-foerster'
+      && new URLSearchParams(location.search).get('stube') === ortId;
+    const stand = probe ? 'Idle' : wahl ? 'Idle_Ruhig' : 'Idle_Neutral';
+    const c = clips.find(a => a.name === stand) ?? clips.find(a => a.name === 'Idle') ?? clips[0];
     if (c) mixer.clipAction(c).play();
     return () => { mixer.stopAllAction(); if (hatStubenbild(ortId)) mixer.uncacheRoot(scene); };
   }, [mixer, scene, g1.animations, g2.animations, wahl, ortId]);

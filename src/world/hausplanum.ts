@@ -51,6 +51,8 @@ export interface Hausplatz {
 
 export interface Hausplanum {
   hoehe: Hoehe;
+  /** D1721. Derselbe Wegindex für zusätzliche örtliche Auflager. */
+  wegabstand?: Hoehe;
   /** Meter bis zur nächsten Hauswand, im Haus 0, ohne Haus in der Nähe unendlich. */
   wandabstand: Hoehe;
   /** Gewachsenes Gelände ohne Bauplätze. */
@@ -222,5 +224,7 @@ export function baueWeltplanum(
       || raster && x > raster.x0 && x < raster.x1 && z > raster.z0 && z < raster.z1) return [];
     return [{ ring, punkte }];
   });
-  return baueHausplanum(ringe, feld.hoehe, formbar, (x, z) => amWeg(x, z) * WEG_NEIGUNG);
+  const planum = baueHausplanum(ringe, feld.hoehe, formbar, (x, z) => amWeg(x, z) * WEG_NEIGUNG);
+  planum.wegabstand = amWeg;
+  return planum;
 }

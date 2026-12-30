@@ -1,8 +1,11 @@
 /** D905: Regenten im Echtzeitkampf — Regeln und Fairness. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Move } from '../src/data/schema.js';
+import { REGENTENHINWEIS, regentenzeile } from '../src/ui/balkenlauf.js';
 import { test } from 'node:test';
 import { SCHRITT, blickAuf, loeseTreffer, vorwaerts } from '../src/kampf/echtzeit.js';
-import { amKoerper, baueRegentenkampf, moeglich, simuliereRegent } from '../src/spiel/regentenkampf.js';
+import { amKoerper, baueRegentenkampf, grosseFassung, moeglich, simuliereRegent } from '../src/spiel/regentenkampf.js';
 import { REGENTEN, ladeRegent, regentenkampf } from '../tools/regentsim.js';
 import { PROFILE } from '../tools/kampfbot.js';
 
@@ -71,6 +74,71 @@ test('Wahl der Schläge: nach Winkel, Abstand, Phase und Wasser; neben dem Fisch
   assert.deepEqual(namen(true), ['stauwelle']);
   s.z = 8;
   assert.deepEqual(namen(true), []);
+});
+
+test('D905: Die Namenszeile nennt jeden Hieb nur während seines eigenen Vorlaufs, auch beim großen Wels', () => {
+  assert.equal(REGENTENHINWEIS, false);
+  for (const id of REGENTEN) {
+    const { daten, regent } = ladeRegent(id);
+    const namen = new Map(daten.schlaege.map(({ move }) => [move, Move.parse(JSON.parse(readFileSync(`content/moves/${move}.json`, 'utf8'))).name]));
+    for (const d of daten.gross ? [daten, grosseFassung(daten)] : [daten]) {
+      for (const [phase, p] of regent.phasen.entries()) {
+        const offen = new Set(d.schlaege.filter(h => h.phasen[0] <= phase + 1 && phase + 1 <= h.phasen[1]).map(h => h.move));
+        // Frontal in Reichweite, beim kleinen Wels zusätzlich seitlich am Leib. Die Kampfregel wählt selbst.
+        for (const [x, z] of d.fest ? [[0, -8], [d.koerper.radius + 1, 0]] : [[0, -3.5]]) {
+          for (let saat = 1; saat <= 32 && offen.size; saat++) {
+            const { lauf, welt } = baueRegentenkampf(d, regent, { x: 0, z: 0, achse: 0 }, { x, z, blick: 0 }, saat, m => namen.get(m)!);
+            const g = welt.gegner[0], zeile = () => regentenzeile(regent, lauf, g);
+            const weiter = () => simuliereRegent(welt, lauf, SCHRITT, { imWasser: () => true });
+            lauf.phase = phase; lauf.pause = 0;
+            g.leben = p.abKpAnteil * d.leben;
+            g.werte = { ...g.werte, elemente: p.elemente };
+            assert.equal(zeile(), regent.name);
+            const e = weiter().ereignisse[0];
+            if (e?.art !== 'ansage' || !offen.delete(e.move)) continue;
+            const h = d.schlaege.find(a => a.move === e.move)!;
+            assert.equal(e.dauer, h.vorlauf);
+            const hiebe = [h, ...(h.kette ?? [])];
+            let gezaehlt = 0;
+            for (let i = 0; i < 10 / SCHRITT && g.phase !== 'bereit'; i++) {
+              if (g.phase === 'vorlauf') {
+                const nr = g.schwung - 1, soll = hiebe[nr];
+                assert.equal(zeile(), `${namen.get(h.move)}${nr ? ' (' + (nr + 1) + ')' : ''} · Phase ${phase + 1} · ${regent.name} ${p.verhalten}`);
+                assert.equal(g.schlag.vorlauf, soll.vorlauf);
+                assert.equal(g.schlag.reichweite, soll.reichweite);
+                assert.equal(g.schlag.halbwinkel, soll.halbwinkelGrad * (Math.PI / 180));
+                assert(g.zeit < soll.vorlauf);
+                if (nr === gezaehlt) { assert(g.zeit <= SCHRITT); gezaehlt++; }
+                if (g.zeit + SCHRITT < soll.vorlauf) {
+                  weiter();
+                  assert.equal(g.phase, 'vorlauf');
+                  continue;
+                }
+              } else assert.equal(zeile(), regent.name);
+              weiter();
+            }
+            assert.equal(gezaehlt, hiebe.length);
+            assert.equal(g.phase, 'bereit');
+            assert.equal(zeile(), regent.name);
+          }
+        }
+        assert.deepEqual([...offen], [], `${id} Phase ${phase + 1}`);
+      }
+    }
+  }
+});
+
+test('Eine unterbrochene Ansage verschwindet beim Phasenwechsel sofort', () => {
+  for (const id of REGENTEN) {
+    const { lauf, welt, g, regent, daten } = steht(id, 0, id === 'flussvater' ? -8 : -3.5);
+    lauf.pause = 0;
+    simuliereRegent(welt, lauf, SCHRITT);
+    assert.notEqual(regentenzeile(regent, lauf, g), regent.name);
+    g.leben = lauf.schwellen[0] * daten.leben;
+    simuliereRegent(welt, lauf, SCHRITT);
+    assert.equal(lauf.phase, 1);
+    assert.equal(regentenzeile(regent, lauf, g), regent.name);
+  }
 });
 
 test('Der Klärstrom trifft nur im Wasser, und wer während der Ansage hinausgeht, steht sicher', () => {

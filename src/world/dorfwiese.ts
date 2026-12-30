@@ -2,7 +2,7 @@
  * Abstände und Bewuchsstärken sind Setzungen für die Darstellung. */
 import dorf from '../../content/dorfheute.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
-import { DORFHEUTE_AN, dorfmessAus } from './dorfheute.js';
+import { DORFHEUTE_AN, DORF_GRAS, dorfmessAus } from './dorfheute.js';
 import { BERGWIESE_AN } from './echt.js';
 import type { Krautstandort } from './hofkraut.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
@@ -129,13 +129,15 @@ export const DORFWIESEN_RAND_GLSL = DORFWIESE_AN ? `
 const scan = dorf.muster.wiese.scan;
 export const SCAN_AUSLAUF = scan.auslaufM;
 const rasenEnde = dorf.muster.wiese.rasen.wechselM[2];
+const tempoEnde = dorf.muster.wiese.rasen.wechselTempoM[2];
 // Die alten Graskarten weichen erst dort, wo die wandernde Schicht
 // tatsächlich steht. Roter Kanal je 37-cm-Zelle im ortsfesten Ring.
 export const RASENWECHSEL = { value:null as import('three').Texture|null };
 export const HOFNARBE_GLSL = DORFWIESE_AN ? `
   float hofDistanz = distance(vec3(ort.x,boden.r,ort.y), cameraPosition);
   float dorfRasen = texture2D(uRasenwechsel, fract(ort / (${dorf.muster.wiese.rasen.rasterM} * 256.))).r;
-  float narbeHof = max(werkstatt, dorfRasen) * (1. - smoothstep(${rasenEnde.map(n=>n.toFixed(2)).join(',')}, hofDistanz));
+  float narbeHof = ${DORF_GRAS ? 'werkstatt' : 'max(werkstatt, dorfRasen)'} * (1. - smoothstep(${rasenEnde.map(n=>n.toFixed(2)).join(',')}, hofDistanz));${DORF_GRAS ? `
+  narbeHof = max(narbeHof, dorfRasen * (1. - smoothstep(${tempoEnde.map(n=>n.toFixed(2)).join(',')}, hofDistanz)));` : ''}
   if (narbeHof > 0.) {
     // Vor Wind und Atlasprobe aussteigen. Im Übergang wächst nur die
     // projizierte Breite der Ersatzkarten, die Standhöhe bleibt erhalten.

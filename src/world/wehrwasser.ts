@@ -1,3 +1,4 @@
+import { BACHFEIN, bachstand } from '../spiel/bachfein.js';
 import type { BufferGeometry } from 'three';
 import { KACHEL, hoeheAufFlaeche, type HoehenFeld, type Kachel } from './lod.js';
 import { baueWasserlot } from './trittflaeche.js';
@@ -100,7 +101,7 @@ function kachellot(feld: HoehenFeld, erforderlich: ReadonlySet<string>) {
       if (treffer.tiefe === 0) return TROCKEN;
       const profil = feld.wildbach?.profil(x,z);
       if (profil && profil.watpegel < profil.pegel) {
-        const pegelY = profil.watpegel;
+        const pegelY = profil.watpegel + (BACHFEIN.pegel ? profil.anteil * bachstand().hub : 0);
         return { pegelY, tiefe: Math.max(0,pegelY-treffer.bodenY),
           watTiefe: Math.max(0,pegelY-Math.max(treffer.bodenY,trittY)) };
       }

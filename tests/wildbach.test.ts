@@ -245,6 +245,7 @@ test('Wasserprogramm bindet Reisezeit, Luft und Aufprall nur im Bachband ein', (
   const shader = { ...ShaderLib.physical, uniforms: {} } as Parameters<typeof m.onBeforeCompile>[0];
   m.onBeforeCompile(shader, null!);
   assert.match(shader.fragmentShader, /bool kaskade/);
+  assert.doesNotMatch(shader.fragmentShader, /uFlocken|uSchauer|tropfenring|uBachHub/);
   assert.match(shader.fragmentShader, /float luft =/);
   assert.match(shader.fragmentShader, /float ring =/);
   assert.match(shader.fragmentShader, /outgoingLight = glanz.*\+ diffus/);

@@ -77,11 +77,28 @@ export function pomVersatz(hoehe: (u: number, v: number) => number, blick: [numb
 
 const f = (x: number) => x.toFixed(4);
 
+// D1700. Ab 5 m weich zum Bildschirmmaß wechseln. Setzung wie am
+// Hallenputz: bis ¼ Pixel kein Strahl, ab 0,65 Pixel volle Reichweite.
+// Ziel ¼ Pixel je Suchschritt bis zur bisherigen Obergrenze.
+export const PUTZ_PIXEL = { abM:5, bisM:6, aus:.25, voll:.65, lagen:3, jePixel:4 } as const;
+
 /** Dieselbe Schichtung und Intervallsuche für Hausatlas und freien
  * Kalkputz. p0, vt, w und meter liegen jeweils im Raum der Karte. */
 export function pomStrahl(lesen='pomLies',tiefe='pomTiefe(r)',abbruch='return;',
-  suche: Record<'schritteMin'|'schritteMax'|'verfeinerung',number>=POM) {
-  return `  float schritte = mix(${f(suche.schritteMax)}, ${f(suche.schritteMin)}, vt.z);
+  suche: Record<'schritteMin'|'schritteMax'|'verfeinerung',number>=POM, putz=false) {
+  const s=PUTZ_PIXEL;
+  return `  float schritte = mix(${f(suche.schritteMax)}, ${f(suche.schritteMin)}, vt.z);${putz ? `
+  if (putzAbstand > ${f(s.abM)}) {
+    // Inverse der beiden Bildableitungen. Bei schrägem Blick zählt
+    // die Verkürzung entlang des Strahls, nicht die kürzere Pixelkante.
+    vec2 weg = vt.xy / max(vt.z, .05) * (${tiefe} * w / meter);
+    float flaeche = abs(dx.x*dy.y - dx.y*dy.x);
+    float pixel = length(vec2(weg.x*dy.y-weg.y*dy.x, dx.x*weg.y-dx.y*weg.x)) / max(flaeche, 1.e-12);
+    float wechsel = smoothstep(${f(s.abM)}, ${f(s.bisM)}, putzAbstand);
+    w *= mix(1., smoothstep(${f(s.aus)}, ${f(s.voll)}, pixel), wechsel);
+    if (w <= 0.) ${abbruch}
+    schritte = mix(schritte, clamp(pixel*${f(s.jePixel)}, ${f(s.lagen)}, schritte), wechsel);
+  }` : ''}
   float lage = 1.0 / schritte;
   vec2 d = vt.xy / max(vt.z, 0.05) * (${tiefe} * w / meter) * lage;
   vec2 p = p0;
@@ -101,7 +118,7 @@ export function pomStrahl(lesen='pomLies',tiefe='pomTiefe(r)',abbruch='return;',
 }
 
 /** Deklarationen; `rolleMeter` und Quellen je nach Schaltern. Muss direkt nach `varying vec3 vHausPos;` stehen. */
-export function pomPars(hof: boolean, ziel: boolean, dorf=false): string {
+export function pomPars(hof: boolean, ziel: boolean, dorf=false, putztiefe=false): string {
   return /* glsl */ `
 vec3 hausPosRoh() { return vHausPos; }
 vec3 pomPos;
@@ -126,7 +143,7 @@ float pomTiefe(float r) {
   return r < 0.5 ? ${f(POM.tiefe[0])} : r < 1.5 ? ${f(POM.tiefe[1])} : r < 2.5 ? ${f(POM.tiefe[2])} : ${f(POM.tiefe[3])};
 }
 // Strahl gegen die Höhenkarte in der Wandebene; Ergebnis als verschobene Weltlage.
-void pomRechne(vec3 roh, vec3 dRohX, vec3 dRohY, vec3 n, int q, vec3 ursprung, float meter, float r${dorf ? ', float dorfGewicht' : ''}) {
+void pomRechne(vec3 roh, vec3 dRohX, vec3 dRohY, vec3 n, int q, vec3 ursprung, float meter, float r${dorf ? ', float dorfGewicht' : ''}${putztiefe ? ', float putzAbstand' : ''}) {
   vec3 t = abs(n.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
   vec3 b = cross(n, t);
   vec3 v = normalize(cameraPosition - roh);
@@ -137,7 +154,7 @@ void pomRechne(vec3 roh, vec3 dRohX, vec3 dRohY, vec3 n, int q, vec3 ursprung, f
   vec3 lokal = roh - ursprung;
   vec2 p0 = vec2(dot(lokal, t), dot(lokal, b)) / meter;
   vec2 dx = vec2(dot(dRohX, t), dot(dRohX, b)) / meter, dy = vec2(dot(dRohY, t), dot(dRohY, b)) / meter;
-${pomStrahl()}
+${pomStrahl('pomLies','pomTiefe(r)','return;',POM,putztiefe)}
   vec2 versatz = ((pa + pb) * 0.5 - p0) * meter;
   pomPos = roh + t * versatz.x + b * versatz.y;
   pomFuge = (la + lb) * 0.5 * w;
@@ -149,7 +166,7 @@ ${pomStrahl()}
  * Wahl der Höhenquelle in derselben Reihenfolge, in der die Farbschichten einander überdecken
  * (Hausscan → Hofscan → Zielbild → Weststraße → Milbinger). Steht in `color_fragment` nach `scanR`/`zielHaus`.
  */
-export function pomWahl(o: { hof: boolean; ziel: boolean; west: boolean; milbinger: boolean; normale: boolean; dorf?: boolean }): string {
+export function pomWahl(o: { hof: boolean; ziel: boolean; west: boolean; milbinger: boolean; normale: boolean; dorf?: boolean; putztiefe?: boolean }): string {
   const hofMeter = 'float pomHm = r < .5 ? uHofMeter.x : r < 1.5 ? uHofMeter.y : r < 2.5 ? uHofMeter.z : uHofMeter.w;';
   return /* glsl */ `
   pomPos = hausPosRoh();
@@ -175,7 +192,7 @@ export function pomWahl(o: { hof: boolean; ziel: boolean; west: boolean; milbing
     if (pomMa > 0.5) { q = 1; n = hn; o = vec3(uWiesenbereich.x, 0.0, uWiesenbereich.y); m = pomHm; }` : ''}
     ` : ''}
     // Waagerechte Trittplatten (Sockelrolle, liegend) bleiben eben.
-    if (!(r > 2.5 && n.y > 0.7)) pomRechne(pomPos, pomDx, pomDy, n, q, o, m, r${o.dorf ? ', dorfGewicht' : ''});
+    if (!(r > 2.5 && n.y > 0.7)) pomRechne(pomPos, pomDx, pomDy, n, q, o, m, r${o.dorf ? ', dorfGewicht' : ''}${o.putztiefe ? ', dorfPutz ? length(vViewPosition) : 0.' : ''});
   }
 `;
 }

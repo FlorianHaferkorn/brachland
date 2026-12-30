@@ -16,6 +16,36 @@ export const MASSE: Readonly<Record<Koerperart, { schultern: number; hueften: nu
 export const MIT_MASS = '+mass';
 export const koerperGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('koerper') !== '0';
 export const KOERPER_AN = typeof location !== 'undefined' && koerperGewaehlt(location.search);
+export function foersterstoffStufe(suche: string): 4 | 5 | false {
+  const wert = new URLSearchParams(suche).get('foersterstoff');
+  return wert === '5' ? 5 : wert === '4' ? 4 : false;
+}
+export const foersterstoffGewaehlt = (suche: string): boolean => !!foersterstoffStufe(suche);
+export const FOERSTERSTOFF_STUFE = typeof location !== 'undefined' && foersterstoffStufe(location.search);
+export const FOERSTERSTOFF_AN = !!FOERSTERSTOFF_STUFE;
+
+/**
+ * D1405: Eigener Bau einer Figur, auf die Maße oben. Am Förster gegen das Vorlagenbild gemessen (26.12.2026, Anteil an der Körperhöhe): Seine Schulterlinie lief waagrecht, der Kopf
+ * samt Ohren war 9,4 statt 11,6 % breit, der Rumpf auf Brusthöhe 21,9 statt 20,7 %. `abfall` = so weit sinken die Schultern (Meter), `brust` = Faktor für Breite und Tiefe
+ * zwischen Taille und Achsel, `kopf` = Faktor um das Kopfgelenk, `hals` = so viel länger wird der Hals. Die Figurdatei nennt ihren Bau (`extras.bau`).
+ */
+/** D1407: `arm` = Faktor für Ober- und Unterarm. Seine Fingerspitzen enden im Bild auf 38 % der Körperhöhe, unsere endeten auf 41 %. */
+export type Bau = { abfall: number; brust: number; kopf: number; hals: number; arm: number; /** Eigener Stand: Abstand der Knöchel (Meter), Drehung der Hand nach innen (Grad); er steht im Bild breit und zeigt den Handrücken. */ stand: { knoechel: number; drall: number; finger?: number; westenarm?: boolean } };
+const FOERSTER = { abfall: .034, brust: .96, kopf: 1.17, hals: -.014, arm: 1.07, stand: { knoechel: .25, drall: -20 } };
+const FINGER_FOERSTER = .9;
+export const BAUTEN: Readonly<Record<string, Bau>> = {
+  foerster: FOERSTER,
+  // D1573: Nur die neue Schnittprobe. Setzung 220 mm einschliesslich
+  // STAND.aussen am Spielbein. In Ruhe 10 % weniger Fingerbeugung.
+  foersterSchnitt: { ...FOERSTER, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER } },
+  // D1690 · Nur die lokale Schneiderfigur hat die breiten Westentaschen.
+  foersterSchneider: { ...FOERSTER, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
+};
+/** Verschiebt einen Punkt der Ruhelage (Arme waagrecht). Gelenke und Ecken gehen durch dieselbe Funktion und bleiben so beieinander; neben den Schultern ist sie eine reine Verschiebung. */
+export function baue(p: THREE.Vector3, b: Bau): THREE.Vector3 {
+  const x = Math.abs(p.x), rumpf = (1 - b.brust) * weich(1, 1.14, p.y) * (1 - weich(1.28, 1.4, p.y)) * (1 - weich(.2, .3, x));
+  p.y -= b.abfall * weich(.05, .17, x) * weich(1.24, 1.4, p.y); p.x -= p.x * rumpf; p.z -= (p.z - .03) * rumpf; return p;
+}
 
 type Lage = { ort: THREE.Vector3; dreh: THREE.Quaternion; eltern: string | null };
 /** Ruhelage je Knochen im Raum der Bindung, Eltern vor Kindern. */
@@ -33,26 +63,28 @@ export function leseBindung(sk: THREE.Skeleton): Bindung {
   sk.bones.forEach(nimm); return aus;
 }
 
-type Umbau = { neu: Bindung; strecke: Map<string, { achse: THREE.Vector3 | null; mal: number }> };
+type Umbau = { neu: Bindung; /** Ruhelage vor `baue`: Die Ecken folgen erst ihr, dann gehen sie selbst durch `baue`. */ vor: Bindung; strecke: Map<string, { achse: THREE.Vector3 | null; mal: number }> };
 /** Neue Ruhelage: gleiche Drehungen, andere Orte. `strecke` sagt, wie sich die Ecken eines Knochens um sein Gelenk dehnen, entlang der Achse oder (`null`) rundum. */
-export function neueBindung(alt: Bindung, art: Koerperart): Umbau {
+export function neueBindung(alt: Bindung, art: Koerperart, bau?: Bau): Umbau {
   const M = MASSE[art], neu: Bindung = new Map(), strecke: Umbau['strecke'] = new Map();
   const ort = (n: string) => alt.get(n)!.ort, setze = (n: string, nach: string, laenge: number) => { const a = ort(nach).clone().sub(ort(n)), l = a.length(); strecke.set(n, { achse: a.normalize(), mal: laenge / l }); };
   for (const s of ['l', 'r']) {
-    if (!['clavicle_', 'upperarm_', 'lowerarm_', 'hand_', 'thigh_'].every(n => alt.has(n + s))) return { neu: alt, strecke };
+    if (!['clavicle_', 'upperarm_', 'lowerarm_', 'hand_', 'thigh_'].every(n => alt.has(n + s))) return { neu: alt, vor: alt, strecke };
     // Das Schlüsselbein wird so weit gekürzt, dass die Schulter seitlich auf ihrem Mass liegt.
     const k = ort('clavicle_' + s), o = ort('upperarm_' + s), mal = (M.schultern / 2 - Math.abs(k.x)) / (Math.abs(o.x) - Math.abs(k.x));
     strecke.set('clavicle_' + s, { achse: o.clone().sub(k).normalize(), mal });
-    setze('upperarm_' + s, 'lowerarm_' + s, M.oberarm); setze('lowerarm_' + s, 'hand_' + s, M.unterarm);
+    setze('upperarm_' + s, 'lowerarm_' + s, M.oberarm * (bau?.arm ?? 1)); setze('lowerarm_' + s, 'hand_' + s, M.unterarm * (bau?.arm ?? 1));
     for (const n of alt.keys()) if (n === 'hand_' + s || new RegExp(`^(index|middle|ring|pinky|thumb)_.*_${s}$`).test(n)) strecke.set(n, { achse: null, mal: M.hand });
   }
+  if (bau && alt.has('Head')) strecke.set('Head', { achse: null, mal: bau.kopf });
   for (const [n, l] of alt) {
     const p = new THREE.Vector3();
     if (!l.eltern) p.copy(l.ort);
-    else { p.copy(l.ort).sub(ort(l.eltern)); dehne(p, strecke.get(l.eltern)); p.add(neu.get(l.eltern)!.ort); if (/^thigh_/.test(n)) p.x = Math.sign(l.ort.x) * M.hueften / 2; }
+    else { p.copy(l.ort).sub(ort(l.eltern)); dehne(p, strecke.get(l.eltern)); p.add(neu.get(l.eltern)!.ort); if (/^thigh_/.test(n)) p.x = Math.sign(l.ort.x) * M.hueften / 2; if (bau && n === 'Head') p.y += bau.hals; }
     neu.set(n, { ort: p, dreh: l.dreh, eltern: l.eltern });
   }
-  return { neu, strecke };
+  if (!bau) return { neu, vor: neu, strecke };
+  return { neu: new Map([...neu].map(([n, l]) => [n, { ...l, ort: baue(l.ort.clone(), bau) }])), vor: neu, strecke };
 }
 function dehne(v: THREE.Vector3, d?: { achse: THREE.Vector3 | null; mal: number }): THREE.Vector3 { return !d ? v : d.achse ? v.addScaledVector(d.achse, (d.mal - 1) * v.dot(d.achse)) : v.multiplyScalar(d.mal); }
 
@@ -64,9 +96,9 @@ export function menschlicheMasse(figur: THREE.Object3D, art: Koerperart): void {
   const neu = new Map<THREE.Skeleton, { sk: THREE.Skeleton; alt: Bindung; um: Umbau } | null>();
   figur.traverse(o => {
     const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return;
-    let e = neu.get(m.skeleton);
+    let e = neu.get(m.skeleton); const bau = BAUTEN[(m.userData.bau ?? m.parent?.userData.bau) as string];
     if (e === undefined) {
-      const { bones, boneInverses } = m.skeleton, alt = leseBindung(m.skeleton), um = neueBindung(alt, art); e = null;
+      const { bones, boneInverses } = m.skeleton, alt = leseBindung(m.skeleton), um = neueBindung(alt, art, bau); e = null;
       if (um.neu !== alt && !boneInverses.some(i => umgebaut.has(i))) {
         const eins = new THREE.Vector3(1, 1, 1), welt = (l: Lage) => new THREE.Matrix4().compose(l.ort, l.dreh, eins);
         for (const b of bones) { // Das Nahmodell hängt an den Knochen des Fernmodells; die sind dann schon versetzt.
@@ -78,7 +110,7 @@ export function menschlicheMasse(figur: THREE.Object3D, art: Koerperart): void {
       neu.set(m.skeleton, e);
     }
     if (!e) return;
-    zieheMit(m, e.alt, e.um); m.skeleton = e.sk;
+    zieheMit(m, e.alt, e.um, bau); m.skeleton = e.sk;
   });
 }
 
@@ -87,7 +119,7 @@ const weich = (a: number, b: number, x: number) => { const t = Math.min(1, Math.
  * Jede Ecke folgt ihren Knochen in die neue Ruhelage, gewichtet wie in der Bewegung. Nur an der Hüfte zählt der Ort und nicht das Gewicht: Jacke und Hose
  * hängen dort verschieden an Becken und Schenkel und rückten sonst verschieden weit, die Hose stach durch.
  */
-function zieheMit(m: THREE.SkinnedMesh, alt: Bindung, { neu, strecke }: Umbau): void {
+function zieheMit(m: THREE.SkinnedMesh, alt: Bindung, { vor: neu, strecke }: Umbau, bau?: Bau): void {
   const g = m.geometry, P = g.getAttribute('position'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight');
   if (!P || !J || !W || gezogen.has(g)) return; gezogen.add(g);
   const unter = (n: string | null, art: RegExp): boolean => !!n && (art.test(n) || unter(alt.get(n)!.eltern, art)), bein = (n: string) => unter(n, /^thigh_/);
@@ -101,7 +133,7 @@ function zieheMit(m: THREE.SkinnedMesh, alt: Bindung, { neu, strecke }: Umbau): 
       dehne(q.copy(v).sub(b.a), b.d).add(b.n).sub(v); s.addScaledVector(q, w); bewegt = true;
     }
     const seitlich = enger * (1 - weich(.02, .2, v.y - huefte.y)) * weich(.01, .08, Math.abs(v.x)) * (1 - arm / (summe || 1)); if (seitlich) { s.x -= Math.sign(v.x) * seitlich * (summe || 1); bewegt = true; }
-    v.addScaledVector(s, 1 / (summe || 1)).applyMatrix4(zurueck).toArray(aus, 3 * i);
+    v.addScaledVector(s, 1 / (summe || 1)); if (bau) { baue(v, bau); bewegt = true; } v.applyMatrix4(zurueck).toArray(aus, 3 * i);
   }
   if (!bewegt) return;
   g.setAttribute('position', new THREE.BufferAttribute(aus, 3)); g.boundingBox = null; g.boundingSphere = null;
@@ -122,12 +154,23 @@ const HAND_GERADE = (clip: string) => clip !== 'Gruss';
 /** Gehen mit fast gestrecktem Standbein: So weit bleibt das Knie des tragenden Beins mindestens gebeugt, Grad. In den Dateien ging jeder in halber Hocke. */
 const GEHT = ['Walk', 'Koerper_Gang'], GEHKNIE = 9;
 
+/**
+ * D1401: Eine ruhende Hand schliesst sich vom Zeige- zum kleinen Finger zunehmend, weil die Beugesehnen sie halten; keine zwei Finger stehen gleich. In den Dateien waren alle gestreckt und gespreizt.
+ * Beugung je Gelenk in Grad (Grund, Mitte, Ende), `quer` = Neigung zum Daumen. Am Bild eingestellt, eine Messquelle liegt nicht vor. Im Lauf schliesst sich die Hand weiter.
+ */
+export const RUHEHAND = { index: { beuge: [17, 25, 11], quer: 2 }, middle: { beuge: [23, 32, 15], quer: 0 }, ring: { beuge: [27, 38, 17], quer: -2 }, pinky: { beuge: [31, 37, 16], quer: -5 } } as const;
+const LAUFFAUST = 1.6;
+// D1690 · Idle_Ruhig, linke Hand auf dem rechten Oberarm. Setzungen
+// aus der Kontaktprobe am angezogenen Förster. Die Wölbung des Ärmels
+// verlangt je Finger einen anderen Anteil der Ruhebeugung.
+const AUFLAGE: Record<keyof typeof RUHEHAND, number> = { index: 1.47, middle: .902, ring: .722, pinky: .90 };
+
 type Haltung = { q: Map<string, THREE.Quaternion>; becken: THREE.Vector3 };
 const grad = Math.PI / 180, um = (a: THREE.Vector3, g: number) => new THREE.Quaternion().setFromAxisAngle(a, g * grad);
 const hin = (a: THREE.Vector3, b: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
 
 /** Clips, in denen die Figur steht und geht wie ein Mensch; alle anderen gehen unverändert durch. `b` = Ruhelage mit den neuen Maßen. */
-export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, art: Koerperart): THREE.AnimationClip[] {
+export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, art: Koerperart, eigen?: Bau['stand'], foersterhand: boolean | 4 | 5 = false): THREE.AnimationClip[] {
   const lokal = (n: string) => { const l = b.get(n)!, e = l.eltern ? b.get(l.eltern)! : null; return e ? e.dreh.clone().invert().multiply(l.dreh) : l.dreh.clone(); };
   const ruhe = new Map([...b.keys()].map(n => [n, lokal(n)])), finger = [...b.keys()].filter(n => /^(index|middle|ring|pinky|thumb)_.*_l$/.test(n));
   const welt = (h: Haltung, n: string): THREE.Quaternion => { const l = b.get(n)!; return l.eltern ? welt(h, l.eltern).multiply(h.q.get(n)!) : h.q.get(n)!.clone(); };
@@ -136,10 +179,46 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
   const ort = (h: Haltung, n: string): THREE.Vector3 => { const l = b.get(n)!; if (n === 'pelvis' || !l.eltern) return h.becken.clone(); const e = b.get(l.eltern)!; return l.ort.clone().sub(e.ort).applyQuaternion(welt(h, l.eltern).multiply(e.dreh.clone().invert())).add(ort(h, l.eltern)); };
   /** Finger der linken Hand gespiegelt auf die rechte: Die Drehung gegen die Ruhelage wird an der Körpermitte gespiegelt. */
   const spiegleFinger = (h: Haltung) => { for (const n of finger) { const r = n.replace(/_l$/, '_r'); if (!b.has(r)) continue; const pl = b.get(b.get(n)!.eltern!)!.dreh, pr = b.get(b.get(r)!.eltern!)!.dreh, d = pl.clone().multiply(h.q.get(n)!).multiply(ruhe.get(n)!.clone().invert()).multiply(pl.clone().invert()); d.set(d.x, -d.y, -d.z, d.w); h.q.set(r, pr.clone().invert().multiply(d).multiply(pr).multiply(ruhe.get(r)!)); } };
+  /** Fingerstellung der ruhenden Hand je Seite, `mal` = wie weit geschlossen. Beide Hände unterscheiden sich leicht. */
+  const ruhehand = (s: 'l' | 'r', mal: number | 'auflage', anliegend = false): Map<string, THREE.Quaternion> => {
+    const aus = new Map<string, THREE.Quaternion>(), o = (n: string) => b.get(n + '_' + s)?.ort; if (!o('middle_01') || !o('index_01') || !o('pinky_01') || !o('thumb_02')) return aus;
+    const f = o('middle_01')!.clone().sub(o('hand')!).normalize(), quer = o('index_01')!.clone().sub(o('pinky_01')!); quer.addScaledVector(f, -quer.dot(f)).normalize();
+    const hohl = f.clone().cross(quer); hohl.multiplyScalar(Math.sign(o('thumb_02')!.clone().sub(o('index_01')!).dot(hohl)) || 1);
+    const angelegt = anliegend && foersterhand === 5;
+    const stelle = (name: string, ziele: THREE.Vector3[]) => { let elter = b.get('hand_' + s)!.dreh.clone(), weg = f; ziele.forEach((z, k) => {
+      const n = `${name}_0${k + 1}_${s}`, l = b.get(n); if (!l) return;
+      // Das Endglied zeigt zur Fingerkuppe, seine Achse kann vom Mittelglied abweichen.
+      const kind = angelegt && k === 2 ? b.get(`${name}_04_leaf_${s}`) : b.get(`${name}_0${k + 2}_${s}`);
+      if (kind) weg = kind.ort.clone().sub(l.ort);
+      const q = hin(weg, z).multiply(l.dreh); aus.set(n, elter.clone().invert().multiply(q)); elter = q; }); };
+    // D1575: Nur im Stand des Försters die Finger fast parallel hängen lassen.
+    // Setzungen zur Vorlage: 1/5 der Spreizung und Daumenrichtungen im Handrahmen
+    // (längs, zum Daumen, in die Hohlhand). Die Gliedlängen bleiben erhalten.
+    for (const [name, { beuge, quer: neig }] of Object.entries(RUHEHAND)) {
+      const winkel = neig * grad * (angelegt ? 0 : anliegend ? .2 : 1);
+      const gerade = f.clone().multiplyScalar(Math.cos(winkel)).addScaledVector(quer, Math.sin(winkel));
+      const anteil = mal === 'auflage' ? AUFLAGE[name as keyof typeof RUHEHAND] : mal;
+      let g = 0;
+      stelle(name, beuge.map(w => { g += w * anteil * (s === 'r' ? 1.1 : 1); return gerade.clone().multiplyScalar(Math.cos(g * grad)).addScaledVector(hohl, Math.sin(g * grad)); }));
+    }
+    const daumen = (v: number, q: number, h: number) => f.clone().multiplyScalar(v).addScaledVector(quer, q).addScaledVector(hohl, h);
+    // Folgeprobe: weniger Abspreizung am Sattelgelenk, Kuppe leicht zur Hohlhand.
+    stelle('thumb', mal === 'auflage' ? [daumen(.94, .18, .12), daumen(.99, -.095, .495), daumen(.96, -.15, .57)]
+      : angelegt ? [daumen(.97, .23, .065), daumen(.99, .02, .075), daumen(.96, -.16, .16)]
+      : anliegend ? [daumen(.94, .36, .12), daumen(.99, .06, .12), daumen(.96, -.15, .16)]
+      : [daumen(.72, .5, .48), daumen(.86, .2, .46), daumen(.88, -.05, .47)]);
+    return aus;
+  };
+  const locker = new Map([1, LAUFFAUST].map(m => {
+    const beugung = m === 1 ? eigen?.finger ?? 1 : m;
+    return [m, new Map([...ruhehand('l', beugung), ...ruhehand('r', beugung)])] as const;
+  }));
+  const standfinger = foersterhand ? new Map([...ruhehand('l', FINGER_FOERSTER, true), ...ruhehand('r', FINGER_FOERSTER, true)]) : locker.get(1)!;
+  const setzeFinger = (h: Haltung, hand: Map<string, THREE.Quaternion>) => { for (const [n, q] of hand) h.q.set(n, q.clone()); };
   const richtung = (von: string, nach: string) => b.get(nach)!.ort.clone().sub(b.get(von)!.ort);
   const stelleBeine = (h: Haltung, wiege: THREE.Vector3) => {
     const a = richtung('thigh_l', 'calf_l').length(), u = richtung('calf_l', 'foot_l').length(), hoch = b.get('foot_l')!.ort.y, seite = Math.sign(b.get('thigh_l')!.ort.x), S = STAND;
-    const lang = Math.sqrt(a * a + u * u + 2 * a * u * Math.cos(S.knie * grad)), knoechel = S.knoechel[art] / 2;
+    const lang = Math.sqrt(a * a + u * u + 2 * a * u * Math.cos(S.knie * grad)), knoechel = (eigen?.knoechel ?? S.knoechel[art]) / 2;
     // Links trägt: Das Becken schiebt sich darüber und sinkt auf der Seite des Spielbeins.
     h.becken.set(seite * S.schub + wiege.x, 0, b.get('pelvis')!.ort.z + wiege.z); setzeWelt(h, 'pelvis', um(Z, seite * S.becken).multiply(welt(h, 'pelvis')));
     const hl = ort(h, 'thigh_l'), fl = new THREE.Vector3(seite * knoechel, hoch, b.get('foot_l')!.ort.z); h.becken.y = hoch - hl.y + Math.sqrt(Math.max(.01, lang * lang - (hl.x - fl.x) ** 2 - (hl.z - fl.z) ** 2));
@@ -152,7 +231,7 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
     }
   };
   const stelleArme = (h: Haltung, atem: number) => {
-    const S = STAND; for (const s of ['l', 'r'] as const) {
+    const S = { ...STAND, drall: eigen?.drall ?? STAND.drall }; for (const s of ['l', 'r'] as const) {
       const v = Math.sign(b.get('upperarm_' + s)!.ort.x), ab = (S.armAb[art] + atem) * grad, ober = new THREE.Vector3(v * Math.sin(ab), -Math.cos(ab), -Math.sin(S.armVor * grad)).normalize();
       h.q.get('clavicle_' + s)!.slerp(ruhe.get('clavicle_' + s)!, .7);
       const unter = ober.clone().applyQuaternion(um(X, S.ellbogen)).applyQuaternion(um(Z, -v * S.einwaerts));
@@ -162,6 +241,46 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
       setzeWelt(h, 'hand_' + s, innen(unter, S.drall).multiply(uq).multiply(b.get('hand_' + s)!.dreh));
     }
   };
+  // D1690 · Das unveränderte Idle_Ruhig liefert Handorte, Ellbogenebene
+  // und Drall des bisherigen Försters. Im Brustraum die Auflagen um
+  // Stoffstärke und Handballen versetzen (Setzungen in m). Der Schnitt
+  // teilt dessen Körperbau. Die Längen kommen aus der Bindung.
+  function verschraenke(h: Haltung, lies: (name: string, t: number) => THREE.Quaternion) {
+    const brust = welt(h, 'spine_03');
+    for (const s of ['l', 'r'] as const) {
+      const o = 'upperarm_' + s, u = 'lowerarm_' + s, hand = 'hand_' + s;
+      for (const n of ['clavicle_' + s, o, u]) h.q.set(n, lies(n, 0));
+      const a = ort(h, o), e = ort(h, u), w = ort(h, hand);
+      const oben = e.clone().sub(a), unten = w.clone().sub(e);
+      const lang = oben.length(), kurz = unten.length();
+      const links = s === 'l';
+      const ziel = w.add((links ? new THREE.Vector3(.022, -.040, -.009)
+        : new THREE.Vector3(-.054, -.062, -.003)).applyQuaternion(brust));
+      const achse = ziel.clone().sub(a), d = achse.length();
+      achse.normalize();
+      const pol = oben.clone().add(new THREE.Vector3(0, links ? -.017 : -.018, 0).applyQuaternion(brust));
+      pol.addScaledVector(achse, -pol.dot(achse)).normalize();
+      const fuss = (lang * lang + d * d - kurz * kurz) / (2 * d);
+      const neu = achse.multiplyScalar(fuss).addScaledVector(pol, Math.sqrt(Math.max(0, lang * lang - fuss * fuss)));
+      const oq = hin(oben, neu).multiply(welt(h, o));
+      const uq = hin(unten, ziel.sub(a).sub(neu)).multiply(welt(h, u));
+      setzeWelt(h, o, oq);
+      setzeWelt(h, u, uq);
+      // Die Knöchel bestimmen die Handebene. Die linke Hand liegt
+      // am Ärmel an, die rechte schließt sich unter dem Gegenarm.
+      // Setzung der linken Handachsen nach Kuppenkontakt, ohne den
+      // Ort des Handgelenks oder den Unterarm zu verändern.
+      const achsen = (f: THREE.Vector3, quer: THREE.Vector3) => {
+        const z = f.normalize().clone().cross(quer).normalize();
+        return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, z.clone().cross(f), z));
+      };
+      const basis = achsen(richtung(hand, 'middle_01_' + s), richtung('pinky_01_' + s, 'index_01_' + s));
+      const griff = links ? achsen(new THREE.Vector3(-1, .457, -.21), new THREE.Vector3(0, .32, -1))
+        : achsen(new THREE.Vector3(1, .44, .012), new THREE.Vector3(0, 1, .22));
+      setzeWelt(h, hand, brust.clone().multiply(griff).multiply(basis.invert()).multiply(b.get(hand)!.dreh));
+      setzeFinger(h, ruhehand(s, links ? 'auflage' : 1.28, true));
+    }
+  }
   /** Hebt das Becken je Bild so weit, wie das kürzere der beiden Beine reicht, glättet das über den Schritt und streckt die Knie; die Füsse bleiben, wo sie sind. */
   const richteGang = (hs: Haltung[]) => {
     const a = richtung('thigh_l', 'calf_l').length(), u = richtung('calf_l', 'foot_l').length(), lang = Math.sqrt(a * a + u * u + 2 * a * u * Math.cos(GEHKNIE * grad)), n = hs.length - 1, S = ['l', 'r'] as const;
@@ -178,45 +297,188 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
       });
     });
   };
-  return clips.map(c => {
-    const steht = c.name === 'Idle' || c.name === 'Idle_Ruhig'; if (!steht && !FREIE_HAND.includes(c.name)) return c;
+  const westenarm = eigen?.westenarm;
+  // D1690 · Die Hand einiger Waffenclips klappt bis 158° zurück in
+  // die eigene Manschette. Nur am Bewohner die Abweichung der Mittelhand
+  // von der Unterarmachse begrenzen. 68° als Setzung nach der Kontaktprobe,
+  // die Drehung um die Achse bleibt erhalten. Die Clipbank bleibt gemeinsam.
+  function handAmBund(clip: THREE.AnimationClip) {
+    const neu = clip.clone();
+    for (const s of ['l', 'r']) {
+      const hand = 'hand_' + s, arm = 'lowerarm_' + s;
+      const spur = neu.tracks.find(t => t.name === hand + '.quaternion');
+      if (!spur || !b.has('middle_01_' + s)) continue;
+      const achse = richtung(arm, hand).normalize().applyQuaternion(b.get(arm)!.dreh.clone().invert());
+      const ruecken = richtung(hand, 'middle_01_' + s).normalize().applyQuaternion(b.get(hand)!.dreh.clone().invert());
+      const q = new THREE.Quaternion(), ziel = new THREE.Vector3(), korrektur = new THREE.Quaternion();
+      for (let i = 0; i < spur.values.length; i += 4) {
+        q.fromArray(spur.values, i);
+        ziel.copy(ruecken).applyQuaternion(q);
+        const winkel = ziel.angleTo(achse);
+        if (winkel <= 68 * grad) continue;
+        korrektur.setFromUnitVectors(ziel, achse).rotateTowards(new THREE.Quaternion(), 68 * grad);
+        q.premultiply(korrektur).normalize().toArray(spur.values, i);
+      }
+    }
+    return neu;
+  }
+  // Nur beim Förster. Die gemeinsame Waffenbank führt den Arm teilweise
+  // durch den Schädel oder die andere Faust. Ausweichbewegung der Schulter
+  // um den kürzesten Hebelwinkel, Knochenlängen und Beugewinkel bleiben.
+  // Hüllradien in m als Setzung am bekleideten Schnittkörper.
+  function armraum(h: Haltung) {
+    const kopf = ort(h, 'Head'), hals = ort(h, 'neck_01');
+    const scheitel = kopf.clone().sub(hals).normalize();
+    const mitte = kopf.clone().addScaledVector(scheitel, .080);
+    const arme = ['l', 'r'].map(s => {
+      const name = 'upperarm_' + s, a = ort(h, name), e = ort(h, 'lowerarm_' + s), w = ort(h, 'hand_' + s);
+      const hand = [w, ort(h, 'middle_01_' + s), ort(h, 'middle_03_' + s), ort(h, 'thumb_03_' + s), ort(h, 'pinky_03_' + s)];
+      return { name, a, e, w, hand, punkte: [e, ...hand], dreh: new THREE.Quaternion(), ziel: new THREE.Quaternion() };
+    });
+    const weg = new THREE.Vector3(), achse = new THREE.Vector3(), delta = new THREE.Quaternion();
+    const lot = new THREE.Vector3(), strecke = new THREE.Line3();
+    function schiebe(arm: typeof arme[number], punkt: THREE.Vector3, ziel: THREE.Vector3, radius: number) {
+      const abstand = weg.subVectors(punkt, ziel).length();
+      if (abstand >= radius) return;
+      weg.normalize();
+      achse.subVectors(punkt, arm.a).cross(weg);
+      const hebel = achse.length();
+      if (hebel < .025) return;
+      delta.setFromAxisAngle(achse.normalize(), Math.min(.09, (radius - abstand) / hebel));
+      arm.dreh.premultiply(delta);
+      for (const p of arm.punkte) p.sub(arm.a).applyQuaternion(delta).add(arm.a);
+    }
+    function loese() {
+      for (const arm of arme) {
+        delta.copy(arm.dreh).invert().premultiply(arm.ziel);
+        arm.dreh.copy(arm.ziel);
+        for (const p of arm.punkte) p.sub(arm.a).applyQuaternion(delta).add(arm.a);
+      }
+      for (let i = 0; i < 3; i++) for (const arm of arme) {
+        const andere = arme[arm === arme[0] ? 1 : 0];
+        // Die freie Hand weicht dem anderen Ärmel aus.
+        for (const p of arm.hand) for (const a of [andere.a, andere.w]) {
+          strecke.set(a, andere.e).closestPointToPoint(p, true, lot);
+          schiebe(arm, p, lot, p === arm.w ? .120 : .128);
+        }
+        for (const p of [kopf, mitte]) for (const a of [arm.a, arm.w]) {
+          strecke.set(a, arm.e).closestPointToPoint(p, true, lot);
+          schiebe(arm, lot, p, .195);
+        }
+      }
+    }
+    function uebertrage() {
+      for (const arm of arme) setzeWelt(h, arm.name, arm.ziel.multiply(welt(h, arm.name)));
+    }
+    return { arme, loese, uebertrage };
+  }
+  // Den Ausweichweg über benachbarte Zeitpunkte verteilen. Bei einer
+  // Kreuzung könnte die kürzeste Seite sonst zwischen zwei Bildern wechseln.
+  function ausweichen(hs: Haltung[]) {
+    const folge = hs.map(armraum), neutral = new THREE.Quaternion();
+    const ende = folge.length - 1;
+    const schleife = folge[0].arme.every(({ name }) => hs[0].q.get(name)!.angleTo(hs[ende].q.get(name)!) < .01);
+    let vorher = folge[ende];
+    for (const f of folge) {
+      f.arme.forEach((arm, j) => arm.ziel.copy(vorher.arme[j].dreh).slerp(neutral, .35));
+      f.loese();
+      vorher = f;
+    }
+    for (let r = 0; r < 24; r++) {
+      for (const f of folge) f.loese();
+      for (let i = 0; i <= ende; i++) {
+        const a = folge[i ? i - 1 : schleife ? ende - 1 : 0], b = folge[i < ende ? i + 1 : schleife ? 1 : ende];
+        folge[i].arme.forEach((arm, j) => {
+          arm.ziel.slerpQuaternions(a.arme[j].dreh, b.arme[j].dreh, .5)
+            .slerp(arm.dreh, .25).slerp(neutral, .035);
+        });
+      }
+    }
+    for (const f of folge) f.uebertrage();
+  }
+  return clips.map(original => {
+    const waffe = westenarm && /^(Axt|Klinge|Messer|Hirsch|Speer)_/.test(original.name);
+    const c = westenarm && (waffe || original.name === 'Koerper_Schwimmen') ? handAmBund(original) : original;
+    const steht = c.name === 'Idle' || c.name === 'Idle_Ruhig'; if (!steht && !waffe && !FREIE_HAND.includes(c.name)) return c;
+    const laufarm = westenarm && c.name === 'Koerper_Laufschritt';
     const spuren = new Map(c.tracks.map(t => [t.name, t])), leser = new Map<string, THREE.Interpolant>(), neu = c.clone();
     const lies = (n: string, t: number): THREE.Quaternion => { const sp = spuren.get(n + '.quaternion'); if (!sp) return ruhe.get(n)!.clone(); let l = leser.get(n); if (!l) leser.set(n, l = new THREE.QuaternionLinearInterpolant(sp.times, sp.values, 4, new Float32Array(4))); return new THREE.Quaternion().fromArray(l.evaluate(t) as unknown as number[]).normalize(); };
     const beckenspur = spuren.get('pelvis.position'), bl = beckenspur && new THREE.LinearInterpolant(beckenspur.times, beckenspur.values, 3, new Float32Array(3)), beckenBei = (t: number) => bl ? new THREE.Vector3().fromArray(bl.evaluate(t) as unknown as number[]).applyMatrix4(wurzelWelt) : b.get('pelvis')!.ort.clone();
-    const zahl = Math.max(2, Math.round(c.duration * (steht ? 15 : 30)) + 1), geht = GEHT.includes(c.name), zeiten = Float32Array.from({ length: zahl }, (_, i) => i / (zahl - 1) * c.duration), mitte = new THREE.Vector3(); for (const t of zeiten) mitte.addScaledVector(beckenBei(t), 1 / zahl);
+    const zahl = Math.max(2, Math.round(c.duration * (steht ? 15 : waffe ? 60 : 30)) + 1), geht = GEHT.includes(c.name), zeiten = Float32Array.from({ length: zahl }, (_, i) => i / (zahl - 1) * c.duration), mitte = new THREE.Vector3(); for (const t of zeiten) mitte.addScaledVector(beckenBei(t), 1 / zahl);
     const werte = new Map([...b.keys()].map(n => [n, new Float32Array(4 * zahl)])), becken = new Float32Array(3 * zahl), vor = new Map<string, THREE.Quaternion>();
+    const vorlage = (t: number): Haltung => ({ q: new Map([...b].map(([n, l]) => [n, l.eltern ? lies(n, t) : l.dreh.clone() /* Über der Wurzel sitzt noch ein gedrehter Halter: Sie zählt mit ihrer Ruhelage und behält ihre Spur. */])), becken: beckenBei(t) });
+    let gekreuzt: Map<string, THREE.Quaternion> | undefined;
     const hs = [...zeiten].map(t => {
-      const h: Haltung = { q: new Map([...b].map(([n, l]) => [n, l.eltern ? lies(n, t) : l.dreh.clone() /* Über der Wurzel sitzt noch ein gedrehter Halter: Sie zählt mit ihrer Ruhelage und behält ihre Spur. */])), becken: beckenBei(t) };
+      const h = vorlage(t);
+      if (waffe) return h;
       if (steht) {
         const wiege = h.becken.clone().sub(mitte).multiplyScalar(.6), q = welt(h, 'pelvis'), soll = b.get('pelvis')!.dreh; setzeWelt(h, 'pelvis', q.slerp(soll, .85)); stelleBeine(h, wiege);
         h.q.set('spine_01', um(Z, -Math.sign(b.get('thigh_l')!.ort.x) * STAND.becken * 1.3).multiply(new THREE.Quaternion())); setzeWelt(h, 'spine_01', h.q.get('spine_01')!.clone().multiply(welt(h, 'pelvis')).multiply(lies('spine_01', t)));
-        if (c.name === 'Idle') { stelleArme(h, STAND.atem * Math.sin(2 * Math.PI * t / c.duration)); spiegleFinger(h); }
+        if (westenarm && c.name === 'Idle_Ruhig') {
+          // Einmal im Brustraum lösen. Beim Atmen trägt der Brustkorb
+          // die aufgelegten Arme mit, die Kontaktstellen bleiben beisammen.
+          if (!gekreuzt) {
+            verschraenke(h, lies);
+            gekreuzt = new Map([...h.q].filter(([n]) =>
+              /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/.test(n)));
+          } else for (const [n, q] of gekreuzt) h.q.set(n, q.clone());
+        }
+        if (c.name === 'Idle') { stelleArme(h, STAND.atem * Math.sin(2 * Math.PI * t / c.duration)); setzeFinger(h, standfinger); }
       } else {
-        for (const s of ['l', 'r'] as const) if (GANG_ARM[c.name]) setzeWelt(h, 'upperarm_' + s, um(Z, -Math.sign(b.get('upperarm_' + s)!.ort.x) * GANG_ARM[c.name]!).multiply(welt(h, 'upperarm_' + s)));
+        // D1690 · Die dicken Ärmel brauchen beim Pendeln Platz am Armloch
+        // und an den Taschen. Setzung nach der Schnittprobe in Grad. Die
+        // Schulter dreht den ganzen Arm, Gelenklängen und Schritt bleiben.
+        const einwaerts = westenarm && GANG_ARM[c.name] ? -5 : GANG_ARM[c.name];
+        for (const s of ['l', 'r'] as const) if (einwaerts) setzeWelt(h, 'upperarm_' + s, um(Z, -Math.sign(b.get('upperarm_' + s)!.ort.x) * einwaerts).multiply(welt(h, 'upperarm_' + s)));
+        // Die Faust braucht beim Rückschwung Abstand zur eigenen Armbeuge.
+        // Setzung nach der Kontaktprobe. Den Ellenbogen um 12 % des
+        // Winkels zur Bindelage öffnen, den Takt des Arms beibehalten.
+        if (laufarm) for (const n of ['lowerarm_l', 'lowerarm_r']) h.q.get(n)!.slerp(ruhe.get(n)!, .12);
         if (HAND_GERADE(c.name)) for (const s of ['l', 'r']) h.q.set('hand_' + s, ruhe.get('hand_' + s)!.clone());
-        spiegleFinger(h);
+        if (c.name === 'Gruss') spiegleFinger(h); else setzeFinger(h, locker.get(/Run|Laufschritt|Sprint|Anlauf/.test(c.name) ? LAUFFAUST : 1)!);
       }
       return h;
     });
+    if (waffe) ausweichen(hs);
     if (geht) richteGang(hs);
     hs.forEach((h, i) => {
       h.becken.applyMatrix4(wurzelInvers).toArray(becken, 3 * i);
       for (const [n, q] of h.q) { const v = vor.get(n); if (v && v.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); vor.set(n, q); q.toArray(werte.get(n)!, 4 * i); }
     });
-    const eigen = steht ? [...b].filter(([n, l]) => l.eltern && spuren.has(n + '.quaternion')).map(([n]) => n) : [...finger.map(n => n.replace(/_l$/, '_r')), 'upperarm_l', 'upperarm_r', ...(HAND_GERADE(c.name) ? ['hand_l', 'hand_r'] : []), ...(geht ? ['thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r'] : [])].filter(n => b.has(n));
+    const eigen = waffe ? ['upperarm_l', 'upperarm_r'] : steht ? [...b].filter(([n, l]) => l.eltern && spuren.has(n + '.quaternion')).map(([n]) => n) : [...finger.map(n => n.replace(/_l$/, '_r')), ...(c.name === 'Gruss' ? [] : finger), 'upperarm_l', 'upperarm_r', ...(laufarm ? ['lowerarm_l', 'lowerarm_r'] : []), ...(HAND_GERADE(c.name) ? ['hand_l', 'hand_r'] : []), ...(geht ? ['thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r'] : [])].filter(n => b.has(n));
     const ersetzt = new Set([...eigen.map(n => n + '.quaternion'), ...(steht || geht ? ['pelvis.position'] : [])]);
     neu.tracks = [...c.tracks.filter(t => !ersetzt.has(t.name)), ...eigen.map(n => new THREE.QuaternionKeyframeTrack(n + '.quaternion', zeiten as unknown as number[], werte.get(n)! as unknown as number[])), ...(steht || geht ? [new THREE.VectorKeyframeTrack('pelvis.position', zeiten as unknown as number[], becken as unknown as number[])] : [])];
+    if (laufarm) {
+      // D1690 · Der rechte Stiefel streift im Vorschwung die linke Wade.
+      // Bei 11–14/96 des Laufschritts braucht er bis 1,5° Abduktion.
+      // Setzung mit Reserve 2° nur am freien Bein. Originalzeiten erhalten.
+      neu.tracks = neu.tracks.map(spur => {
+        if (spur.name !== 'thigh_r.quaternion') return spur;
+        const bein = spur.clone();
+        bein.times.forEach((t, i) => {
+          const phase = t / c.duration;
+          const frei = THREE.MathUtils.smoothstep(phase, .02, .10) * (1 - THREE.MathUtils.smoothstep(phase, .16, .24));
+          if (!frei) return;
+          const h = vorlage(t);
+          setzeWelt(h, 'thigh_r', um(Z, 2 * frei).multiply(welt(h, 'thigh_r')));
+          h.q.get('thigh_r')!.toArray(bein.values, 4 * i);
+        });
+        return bein;
+      });
+    }
     return neu;
   });
 }
 
-const fertig = new WeakMap<readonly THREE.AnimationClip[], Map<Koerperart, THREE.AnimationClip[]>>();
+const fertig = new WeakMap<readonly THREE.AnimationClip[], Map<string, THREE.AnimationClip[]>>();
 /** Die Clips für eine Figur dieser Körperart; ohne Schalter die Vorlage selbst. `figur` liefert die Ruhelage, umgebaut oder nicht. */
-export function haltungFuer(clips: THREE.AnimationClip[], figur: THREE.Object3D, art: Koerperart, an = KOERPER_AN): THREE.AnimationClip[] {
+export function haltungFuer(clips: THREE.AnimationClip[], figur: THREE.Object3D, art: Koerperart, an = KOERPER_AN, stoffprobe: boolean | 4 | 5 = FOERSTERSTOFF_STUFE): THREE.AnimationClip[] {
   if (!an) return clips;
-  let je = fertig.get(clips); if (!je) fertig.set(clips, je = new Map()); const da = je.get(art); if (da) return da;
+  let je = fertig.get(clips); if (!je) fertig.set(clips, je = new Map()); let kennung: unknown; figur.traverse(o => { kennung ??= o.userData.bau; });
+  const foersterhand = art === 'm' && (kennung === 'foerster' || kennung === 'foersterSchnitt') && stoffprobe;
+  const eigen = BAUTEN[kennung as string]?.stand, wer = art + (eigen ? kennung : '') + (foersterhand === 5 ? '+standhand5' : foersterhand ? '+standhand' : ''), da = je.get(wer); if (da) return da;
   let sk: THREE.Skeleton | undefined; figur.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && m.skeleton.bones.some(b => b.name === 'thigh_l') && m.skeleton.bones.some(b => b.name === 'hand_l')) sk ??= m.skeleton; });
   if (!sk) return clips;
-  const alt = leseBindung(sk), b = sk.boneInverses.some(i => umgebaut.has(i)) ? alt : neueBindung(alt, art).neu, neu = b.get('pelvis')?.eltern ? baueHaltung(clips, b, art) : clips;
-  je.set(art, neu); return neu;
+  const alt = leseBindung(sk), b = sk.boneInverses.some(i => umgebaut.has(i)) ? alt : neueBindung(alt, art).neu, neu = b.get('pelvis')?.eltern ? baueHaltung(clips, b, art, eigen, foersterhand) : clips;
+  je.set(wer, neu); return neu;
 }

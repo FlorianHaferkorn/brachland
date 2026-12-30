@@ -17,6 +17,11 @@ import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import { wellenfrequenz } from '../engine/wasserphysik.js';
 import { WIND_GLSL, WIND_FUNKTIONEN, WINDZEIT } from './windfeld.js';
 import { FLUTPEGEL } from './flutpegel.js';
+import { BACHFEIN } from '../spiel/bachfein.js';
+import { REGENDECKE, SPIEGELHIMMEL } from './regenlicht.js';
+import { bachschaum, beckenwellenGlsl, bindeBachschaum } from './bachoberflaeche.js';
+import { bindeTropfenringe } from './regenmaterial.js';
+import { BACHUNIFORMEN, BACHWEG_GLSL, BACHPEGEL_GLSL, BACHKONZENTRATION_GLSL } from './bachlicht.js';
 import wildbach from '../../content/wildbach.json';
 import { normalabfluss } from './wildbach.js';
 import { WILDBACH_AN, BERGWIESE_AN, FLUT_AN, WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
@@ -183,6 +188,7 @@ const FLUTWELLEN = `
 
 // D1636. vBand.y ist die Reisezeit eines Wasserteilchens, auch im
 // beschleunigten Strahl. Gischt streut das vorhandene Licht vor der BRDF.
+const BACHGANG = BACHFEIN.pegel || BACHFEIN.schaum;
 const WILDBACH_LUFT = WILDBACH_AN ? /* glsl */ `
   float luft = 0.;
   vec3 bachwelle = vec3(0.);
@@ -217,7 +223,7 @@ const WILDBACH_LUFT = WILDBACH_AN ? /* glsl */ `
       luft = belueftet * (.22+.78*aufbruch);
       diffuseColor.a = strahlkern*mix(1.,.62+.38*smoothstep(.18,.45,faden),aufbruch);
     } else {
-      // Die Walze bleibt am Einschlag. Mitgerissene dünne Ränder eines
+      ${BACHFEIN.schaum ? bachschaum() : `// Die Walze bleibt am Einschlag. Mitgerissene dünne Ränder eines
       // Blasenfelds behalten überall dieselbe Zeitphase und zerfallen.
       float alter = vBand.y / ${wildbach.schaumSekunden.toFixed(3)};
       float wirbel = bandRauschen(vec2(quer*6.2+saat,phase*2.7+zug));
@@ -249,11 +255,13 @@ const WILDBACH_LUFT = WILDBACH_AN ? /* glsl */ `
           vec3(strom,vWasserPos.y+.10),uhr);
         luft = max(luft, min(.94,bachwelle.z*(.7+2.7*perlen+1.4*saum)));
       }
-      diffuseColor.a = smoothstep(.0,.105,dicke);
+      diffuseColor.a = smoothstep(.0,.105,dicke);`}
     }
     // Lineare Streufarben, an den offenen Flächen der drei Kolke
     // abgeglichen. Der helle Himmel kommt getrennt über die Spiegelung.
-    diffuseColor.rgb = mix(vec3(.029,.053,.063),vec3(.76,.84,.91),luft*luft);
+    ${BACHFEIN.licht ? `vec3 streu = mix(vec3(.028,.039,.041),vec3(.089,.071,.047),uBachTruebe);
+    diffuseColor.rgb = mix(streu,vec3(.82),luft*luft);` :
+    'diffuseColor.rgb = mix(vec3(.029,.053,.063),vec3(.76,.84,.91),luft*luft);'}
   }
 ` : '';
 
@@ -272,7 +280,7 @@ const WILDBACH_WELLEN = /* glsl */ `
       vec2 fall = strom * (${PHYSIK.schwerkraft.toFixed(4)}*vBand.y);
       normal = mat3(viewMatrix)*normalize(vec3(fall.x,tempoWasser,fall.y))*(gl_FrontFacing ? 1. : -1.);
     } else {
-      // Zwei versetzte Aufprallzonen. Die Richtung der Wellen folgt
+      ${BACHFEIN.licht ? beckenwellenGlsl() : `// Zwei versetzte Aufprallzonen. Die Richtung der Wellen folgt
       // dem Abstand zur jeweils näheren Zone am Fuß des geteilten Strahls.
       // Wellenlänge und Abklingstrecke sind Setzungen, Frequenz aus g k.
       float weg = vWasserlauf.w-6.;
@@ -284,7 +292,7 @@ const WILDBACH_WELLEN = /* glsl */ `
       float ring = cos(k*radius-omega*zeit+paket)*exp(-1.32*radius);
       vec2 rippel = dreh*bandGefaelle(transpose(dreh)*vec2(vBand.x*16.+paket,laufzeit*12.+kraus.x*.31));
       neigungswechsel += (richtung*ring*.31*gross + (strom*rippel.y*.075+quer*rippel.x*.035)*fein)
-        * smoothstep(.02,.24,dicke);
+        * smoothstep(.02,.24,dicke);`}
     }
     neigung = neigungswechsel + bachwelle.xy*gross;
   }
@@ -491,6 +499,33 @@ export function baueWasserMaterial(
       shader.vertexShader = 'attribute vec4 bachwirbel; varying vec4 vBachwirbel;\n' + shader.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBachwirbel = bachwirbel;');
       shader.fragmentShader = 'varying vec4 vBachwirbel;\n' + shader.fragmentShader;
+      if (BACHGANG || BACHFEIN.licht) {
+        Object.assign(shader.uniforms, BACHUNIFORMEN);
+        const werte = 'uniform float uBachHub, uBachTempo, uBachFluss, uBachTruebe;\n';
+        shader.fragmentShader = werte + shader.fragmentShader;
+        if (BACHGANG) {
+          shader.vertexShader = werte + (BACHFEIN.pegel ? 'attribute vec4 bachprofil;\n' : '') +
+            'attribute vec4 bachgang; varying vec4 vBachgang;\n' +
+            shader.vertexShader.replace('#include <project_vertex>', `
+              vBachgang = bachgang;
+              ${BACHPEGEL_GLSL}
+              ${BACHFEIN.schaum && BACHFEIN.pegel ? `if (wasserlauf.w >= 6.) {
+                vBachgang.y *= exp((uv.y-vBand.y)/${wildbach.schaumSekunden.toFixed(3)});
+              }` : ''}
+              vWasserPos = (modelMatrix * vec4(transformed,1.)).xyz;
+              #include <project_vertex>`);
+          shader.fragmentShader = 'varying vec4 vBachgang;\n' + shader.fragmentShader;
+        }
+        if (BACHFEIN.schaum) bindeBachschaum(shader);
+        if (BACHFEIN.licht) {
+          bindeTropfenringe(shader);
+          shader.uniforms.uBachDecke = REGENDECKE;
+          shader.uniforms.uBachZenit = { value: SPIEGELHIMMEL.zenit };
+          shader.uniforms.uBachHorizont = { value: SPIEGELHIMMEL.horizont };
+          shader.fragmentShader = BACHWEG_GLSL +
+            'uniform vec3 uBachZenit, uBachHorizont; uniform float uBachDecke;\n' + shader.fragmentShader;
+        }
+      }
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (FLUT_AN ? FLUTRAUSCHEN : '') + 'uniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (PHYSIK_AKTIV && standort ? WIND_FUNKTIONEN + WASSERPHYSIK_GLSL : '') + (felsaufrufe || wild ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
@@ -543,7 +578,7 @@ float wehrAnteil(vec3 p) {
   ${standort ? `vec4 gewaesser = ${mitFlussachse ? 'vWasserlauf' : 'vec4(0.0,0.0,2.4,0.0)'};
   ${wild ? `bool kaskade = gewaesser.w > 3.5;
   bool strahl = kaskade && gewaesser.w < 5.5;
-  if (kaskade) gewaesser.w = -1.;` : ''}
+  if (kaskade) gewaesser.w = -1.;${BACHFEIN.pegel ? '\n  if (kaskade) gewaesser.z = max(0.,gewaesser.z);' : ''}` : ''}
   float torfgraben = step(1.5,gewaesser.w);
   bool kiesarm = gewaesser.w < -.5;
   ${STAUBECKEN_AN ? 'float trueb = clamp(-1.-gewaesser.w,0.,1.); bool steht = trueb > .995;' : ''}
@@ -592,7 +627,7 @@ float wehrAnteil(vec3 p) {
   }` : ''}
   ${wild ? WILDBACH_LUFT : ''}
   ${mitFlussachse ? `// D1081: Schaum unter den Stufen; so schnell fließt nur stürzendes Wasser.
-  if (kiesarm && tempoWasser > 2.4) {
+  if (kiesarm && ${wild && BACHFEIN.schaum ? '!kaskade && ' : ''}tempoWasser > 2.4) {
     vec2 lauf = gewaesser.xy / tempoWasser, ort = vec2(dot(vWasserPos.xz, lauf) * 3.1 - zeit * 2.6, dot(vWasserPos.xz, vec2(-lauf.y, lauf.x)) * 8.5);
     float schaum = smoothstep(2.4, 3.4, tempoWasser) * smoothstep(.40, .72, .65 * bandRauschen(ort) + .35 * bandRauschen(ort * 2.7));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .54, .52), schaum * .85);
@@ -650,7 +685,12 @@ float wehrAnteil(vec3 p) {
     ${wild ? `if (kaskade) {
       // Offene Rinne. Die Umgebungsaufnahme bleibt auch knapp über dem
       // Horizont sichtbar. Die BRDF gewichtet Fresnel genau einmal.
-      radiance *= mix(vec3(.23,.28,.31),vec3(1.18,1.35,1.59),smoothstep(-.09,.12,spiegelWelt.y));
+      ${BACHFEIN.licht ? `// Die Himmelskarte folgt der Tageszeit. Bei Regen ändern sich
+      // Horizont und Zenit nach der Aufnahme direkt an der Kuppel.
+      vec3 decke = mix(uBachHorizont,uBachZenit,sqrt(clamp(spiegelWelt.y,0.,1.)));
+      radiance = mix(radiance,decke*envMapIntensity,uBachDecke)
+        *mix(.24,1.,smoothstep(-.09,.12,spiegelWelt.y));`
+        : 'radiance *= mix(vec3(.23,.28,.31),vec3(1.18,1.35,1.59),smoothstep(-.09,.12,spiegelWelt.y));'}
     } else` : ''}
     radiance *= mix(${wehrUfer ? 'vec3(0.30, 0.36, 0.32)' : standort ? 'mix(vec3(.09,.115,.07),vec3(.55,.57,.53),torfgraben)' : 'vec3(.09,.115,.07)'}, vec3(1.0), ueberKante);
   }
@@ -704,13 +744,13 @@ float wehrAnteil(vec3 p) {
     // gestreutes Sonnen- und Himmelslicht bleibt davon ausgenommen.
     vec3 glanz = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
     vec3 diffus = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
-    // Snellius, Blickweg im Wasser. Der Strahl ist quer zur Bahn dünn.
+    ${BACHFEIN.licht ? BACHKONZENTRATION_GLSL : `// Snellius, Blickweg im Wasser. Der Strahl ist quer zur Bahn dünn.
     float weg = dicke * inversesqrt(1.-(1.-cosBlick*cosBlick)/(1.333*1.333));
     // Grundlicht durchquert das Wasser zweimal. Senkrechter Einfall
     // als kürzester Hinweg, gebrochener Rückweg zum Auge. Effektiver
     // Verlust durch Streuung und Absorption in 1/m (Setzung).
     float lichtweg = strahl ? weg : dicke + weg;
-    float durchlass = exp(-${wildbach.extinktion.toFixed(4)}*lichtweg)*(1.-luft);
+    float durchlass = exp(-${wildbach.extinktion.toFixed(4)}*lichtweg)*(1.-luft);`}
     deckung = 1.-(1.-reflexion)*durchlass;
     diffus *= (1.-reflexion)*(1.-durchlass);
     diffus /= 1.+.38*diffus;
@@ -744,7 +784,9 @@ ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himme
         'material.diffuseColor = mix(material.diffuseColor, vec3(.48,.54,.49), nachlauf.z);\n#include <lights_fragment_begin>');
     }
   };
-  material.customProgramCacheKey = () => `${standort ? 'standort-' : ''}brachland-wasser-v9${wild ? '-wildbach-r5' : ''}${PHYSIK_AKTIV ? '-physik' : ''}${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
+  if (wild && BACHFEIN.licht) material.userData.bachlicht = true;
+  const fein = wild && (BACHFEIN.licht || BACHGANG) ? `-fein${+BACHFEIN.licht}${+BACHFEIN.schaum}${+BACHFEIN.pegel}` : '';
+  material.customProgramCacheKey = () => `${fein}${standort ? 'standort-' : ''}brachland-wasser-v9${wild ? '-wildbach-r5' : ''}${PHYSIK_AKTIV ? '-physik' : ''}${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
   return material;
 }
 

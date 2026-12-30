@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
 import { kalkvorrat, KALK_PARS, KALK_FARBE, KALK_VERTEX } from '../scenes/Dorfputz.js';
-import { DORFHEUTE_AN, dorfmessAus } from './dorfheute.js';
+import { DORFHEUTE_AN, DORF_TIEFE, DORFPUTZ_AN, dorfmessAus } from './dorfheute.js';
 import { AUSBAU_FARBE, AUSBAU_RAUSCHEN } from './hausausbau.js';
 import { HAUSAUSBAU_AN, BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
 import { bueschelTextur } from './laubkarten.js';
@@ -942,6 +942,11 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
   const deckziegel = WELTLOOK_AN && BAUWELT_AN;
   const putzbruch = deckziegel && WELTVERFALL_AN;
   const nahrelief = WELTLOOK_AN && !pom && !!scans?.hoehe;
+  // D1700. Das Zwei-Proben-Relief verschiebt nur scanP. Der Dorfputz
+  // ersetzt Farbe und Normale vollständig aus vHausPos. Die lange
+  // POM-Suche dagegen versetzt vHausPos selbst und bleibt in der Nähe.
+  const putztiefe = dorf && DORF_TIEFE;
+  const ohneGrundputz = putztiefe ? ' && !dorfPutz' : '';
   const zustand = BAUWELT_AN || moor;
   const milbinger = HOF_ZIEL_AN && MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
@@ -971,7 +976,7 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
       if (mass > 0.01`) : VERFALL_FARBE;
   // D365: POM verschiebt die Weltlage in der Wandebene. D387: Die Wandnormale kommt aus dem Eckenattribut und
   // hängt damit nicht mehr an der (verschobenen oder unverschobenen) Lage.
-  const scanPars = pom ? SCAN_PARS.replace('varying vec3 vHausPos;', 'varying vec3 vHausPos;' + pomPars(HOF_AN, HOF_ZIEL_AN, dorf))
+  const scanPars = pom ? SCAN_PARS.replace('varying vec3 vHausPos;', 'varying vec3 vHausPos;' + pomPars(HOF_AN, HOF_ZIEL_AN, dorf, putztiefe))
     : SCAN_PARS;
   material.onBeforeCompile = (shader) => {
     // Hinter der Wand sieht man sonst die Brüstung von innen, obwohl die Fassade
@@ -1028,9 +1033,9 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
   bool dorfHaus = vZustand.x < 3. && abs(fract(vZustand.x)-.5)<.001;
   bool dorfKalk = scanR < .5 && floor(vRaumUv.z + .5) >= 8.;
   bool dorfPutz = dorfKalk || (dorfHaus && scanR < .5);
-  float dorfGewicht = dorfHaus ? 1.-smoothstep(5.,8.,length(vViewPosition)) : 1.;
+  float dorfGewicht = dorfHaus${putztiefe?' || dorfKalk':''} ? 1.-smoothstep(5.,8.,length(vViewPosition)) : 1.;
   ${dorfmessAus('putzpom') ? 'if(dorfPutz) dorfGewicht=0.;' : ''}` : ''}
-  ${pom ? pomWahl({ dorf, hof: HOF_AN, ziel: HOF_ZIEL_AN, west: WESTDETAIL_AN, milbinger: !!milbinger, normale: HAUSFRONT_AN }) : ''}
+  ${pom ? pomWahl({ dorf, putztiefe, hof: HOF_AN, ziel: HOF_ZIEL_AN, west: WESTDETAIL_AN, milbinger: !!milbinger, normale: HAUSFRONT_AN }) : ''}
   vec2 scanP = vec2(0.0);
   ${WELTLOOK_AN && BAUWELT_AN ? 'bool blockwand = abs(vRolle-1.25) < .02; float blockFlanke = 0.0;' : ''}
   ${deckziegel ? 'float ziegelLicht = 1.0, ziegelSicht = 0.0, ziegelScan = 0.0, ziegelTasche = 0.0; vec2 ziegelFlanke = vec2(0.0);' : ''}
@@ -1054,7 +1059,7 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
     float meter = scanR < .5 ? uScanMeter.x : scanR < 1.5 ? uScanMeter.y : scanR < 2.5 ? uScanMeter.z : uScanMeter.w;
     float sicht = ${dorf ? 'dorfGewicht * ' : ''}(1.0-smoothstep(12.,32.,length(vViewPosition))) *
       (1.0-smoothstep(.018,.064,max(length(dx),length(dy))*meter));
-    if (sicht > 0.0) {
+    if (sicht > 0.0${ohneGrundputz}) {
       vec3 blick = normalize(cameraPosition - vHausPos);
       float frontal = dot(blick,scanN);
       float tiefe = scanR < .5 ? .012 : scanR < 1.5 ? .015 : scanR < 2.5 ? .043 : .055;
@@ -1067,11 +1072,11 @@ float zielMassstab(float r) { return r < .5 ? 1.0 : r < 1.5 ? .92 : r < 2.5 ? 1.
       scanP -= strahl*tal;
       fugenschatten = smoothstep(.45,.90,tal)*sicht;
     }` : ''}
-    ${HAUS_SHADER_SPAR_AN ? '' : `vec3 scanFarbe = scanLies(uScanFarbe, scanP, scanR).rgb * 2.0;
-    diffuseColor.rgb *= ${deckziegel ? 'mix(scanFarbe,vec3(.76)+.24*scanFarbe,ziegelScan*.80)' : 'scanFarbe'};`}
+    ${HAUS_SHADER_SPAR_AN ? '' : `${putztiefe?'if (!dorfPutz) { ':''}vec3 scanFarbe = scanLies(uScanFarbe, scanP, scanR).rgb * 2.0;
+    diffuseColor.rgb *= ${deckziegel ? 'mix(scanFarbe,vec3(.76)+.24*scanFarbe,ziegelScan*.80)' : 'scanFarbe'};${putztiefe?' }':''}`}
   }
   ${HAUS_SHADER_SPAR_AN ? `vec2 scanGradX = dFdx(scanP), scanGradY = dFdy(scanP);
-  if (scanR < 3.5 && !hofVoll) diffuseColor.rgb *= scanLiesGrad(uScanFarbe, scanP, scanR, scanGradX, scanGradY).rgb * 2.0;` : ''}
+  if (scanR < 3.5 && !hofVoll${ohneGrundputz}) diffuseColor.rgb *= scanLiesGrad(uScanFarbe, scanP, scanR, scanGradX, scanGradY).rgb * 2.0;` : ''}
   ${HAUSAUSBAU_AN ? `// Der Putzscan wiederholt sich alle paar Meter; seine Flecken treten zurück, die großen Lagen kommen aus AUSBAU_FARBE.
   if (scanR < .5) diffuseColor.rgb = mix(vColor.rgb, diffuseColor.rgb, .14);` : ''}
 ${nahrelief ? `diffuseColor.rgb *= 1.0 - fugenschatten*${HAUSAUSBAU_AN ? '(scanR < .5 ? .06 : .39)' : '.39'};` : ''}
@@ -1125,7 +1130,7 @@ ${deckziegel ? WERKSTOFF_FARBE : ''}
 ${pom ? POM_FUGE : ''}
 ${dorf ? DORFFARBE : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  if (scanR < 3.5${HAUS_SHADER_SPAR_AN ? ' && !hofVoll' : ''}${WESTDETAIL_AN ? ' && !westMaterial' : ''}) {
+  if (scanR < 3.5${HAUS_SHADER_SPAR_AN ? ' && !hofVoll' : ''}${WESTDETAIL_AN ? ' && !westMaterial' : ''}${ohneGrundputz}) {
     vec3 sn = ${HAUS_SHADER_SPAR_AN ? 'scanLiesGrad(uScanNormal, scanP, scanR, scanGradX, scanGradY)' : 'scanLies(uScanNormal, scanP, scanR)'}.xyz * 2.0 - 1.0;
     ${WELTVERFALL_AN && BAUWELT_AN ? /* glsl */ `
     if (wandAusbruch > .08 && verfallPixel < .090) {
@@ -1235,6 +1240,10 @@ ${dorf ? DORFLICHT : ''}`)
   if (milbinger) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-milbingerdetail' + (substrat ? '-substrat' : '');
+  }
+  if (dorf && (putztiefe || DORFPUTZ_AN)) {
+    const basis = material.customProgramCacheKey;
+    material.customProgramCacheKey = () => basis() + (putztiefe ? '-putztiefe' : '') + (DORFPUTZ_AN ? '-putzmuster' : '');
   }
   return material;
 }

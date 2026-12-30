@@ -2,6 +2,7 @@
  * Gestalten so, wie das Spiel sie zeigt: Loader, `legeGestaltAn` und Clipbank wie in `RegionsSzene`, ohne Welt.
  *   node tools/mess/heldbild.mjs <ziel> "<name>=<pfad.glb>[,…]" "<ansicht>[@Clip:zeit[:Lidschluss]][,…]" [haar]
  * Heisst ein Modell `mass-…`, trägt es menschliche Maße und Haltung (D1400, sonst `?koerper=1`); Mann oder Frau sagt der Dateiname.
+ * `LICHT=foto` davor stellt das weisse Studiolicht der Vorlagen ein, für den Vergleich daneben (D1401).
  * `haar` darf eine Farbe tragen (`Long:#3a2c24`). Ansichten: kopf, schraeg (22 Grad, dort fallen volle Wangen auf, D777), profil, drei, hinten, stand, ruecken, seite, hand (rechte Hand von Nahem), brust, spiel (3,4 m hinter der Figur). Alles in einer Browsersitzung, Dichte 2 wie im Spiel: Die Bilder sind doppelt so gross wie die Masse unten.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -29,9 +30,10 @@ const { outputFiles } = await build({
     r.setPixelRatio(2); document.body.appendChild(r.domElement);
     const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const szene = new T.Scene(), kamera = new T.PerspectiveCamera(28, 1, .05, 50);
-    szene.background = new T.Color('#77706a');
-    szene.add(new T.AmbientLight(new T.Color(.39, .44, .51), Math.PI));
-    for (const [ort, staerke, farbe] of [[[-3, 4, -4], 2.4, [1, .96, .9]], [[3.2, 1.1, -3.3], .65, [.84, .92, 1]], [[2, 2.4, 2.6], 1.4, [.94, .96, 1]]]) {
+    const FOTO = ${process.env.LICHT === 'foto'}; // D1401: weisses weiches Licht wie auf den Vorlagen (g150-*), grosse Fläche vorn oben links, Aufheller, grauer Grund
+    szene.background = new T.Color(FOTO ? '#7f7f80' : '#77706a');
+    szene.add(FOTO ? new T.HemisphereLight('#ffffff', '#8c8a88', 1.55) : new T.AmbientLight(new T.Color(.39, .44, .51), Math.PI));
+    for (const [ort, staerke, farbe] of FOTO ? [[[.9, 3.3, -3.4], .62, [1, 1, 1]], [[1.9, 2.9, -2.9], .62, [1, 1, 1]], [[-.2, 3.6, -3.2], .5, [1, 1, 1]], [[-2.6, 2, -2.6], .4, [1, 1, 1]]] : [[[-3, 4, -4], 2.4, [1, .96, .9]], [[3.2, 1.1, -3.3], .65, [.84, .92, 1]], [[2, 2.4, 2.6], 1.4, [.94, .96, 1]]]) {
       const l = new T.DirectionalLight(new T.Color(...farbe), staerke);
       l.position.fromArray(ort); l.target.position.set(0, .92, 0); l.castShadow = true;
       l.shadow.mapSize.set(2048, 2048); l.shadow.normalBias = .002; l.shadow.bias = -.0001; l.shadow.radius = 3;
@@ -43,6 +45,12 @@ const { outputFiles } = await build({
       bank ??= (await lader.loadAsync('/clips.glb')).animations;
       if (figur) szene.remove(figur);
       const modell = await lader.loadAsync(pfad); figur = modell.scene; const mass = pfad.startsWith('/mass-'); if (mass) menschlicheMasse(figur, koerper); clips = bewohnerClips(haltungFuer(bank, figur, koerper, mass), modell.animations);
+      // Kein Vergleich mit dem ungeschalteten Bau oder der falschen Standhand.
+      if (pfad.includes('foerster')) {
+        const probe = modell.parser.json.materials.some(m => m.extras?.foersterstoff === 5);
+        if (probe !== (new URLSearchParams(location.search).get('foersterstoff') === '5'))
+          throw Error('Försterprobe und FOERSTERSTOFF=5 stimmen nicht überein');
+      }
       const [art, farbe, haut] = haar.split(':');
       legeGestaltAn(figur, { ...STANDARD_HELD, koerper, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
       szene.add(figur); mixer = new T.AnimationMixer(figur);
@@ -57,6 +65,7 @@ const { outputFiles } = await build({
       halb: [[0, 1.25, 0], [-1.4, .2, -2.4], 1.0, 800, 800], schuh: [[0, .18, 0], [-.8, .35, -1.3], .5, 800, 600],
       hand: [[0, .8, 0], [-.45, .25, -1], .30, 800, 700], brust: [[0, 1.36, 0], [-.5, .1, -1.9], .62, 800, 800],
       spiel: [[0, 1.15, 0], [.6, .9, 3.4], 2.2, 1000, 700],
+      abstand3m: [[0,.90,0], [0,0,-3], 1.95, 640, 1100],
     };
     window.bild = (name, clip, zeit, lid = 0) => {
       figur.traverse(o => { const i = o.morphTargetDictionary?.Lidschluss; if (i !== undefined) o.morphTargetInfluences[i] = lid; });
@@ -90,12 +99,16 @@ try {
     const p = new URL(r.request().url()).pathname, m = liste.find(([n]) => p === '/' + n + '.glb');
     if (p === '/clips.glb') return r.fulfill({ body: await readFile(process.env.CLIPS ?? 'public/figuren/held/held-clips.glb') });
     if (m) return r.fulfill({ body: await readFile(resolve(m[1])) });
+    // D1690: Stoffkarten der Schneiderei, `SCHNEIDER=1` davor.
+    if (/^\/figuren\/held\/schneider\/[\w-]+\.webp$/.test(p)) return r.fulfill({ body: await readFile("public" + p), contentType: 'image/webp' });
     return r.fulfill({ body: '<!doctype html><body></body>', contentType: 'text/html' });
   });
-  await s.goto('http://localhost/');
+  const stufe = process.env.FOERSTERSTOFF;
+  await s.goto('http://localhost/' + (process.env.SCHNEIDER === '1' ? '?schneider=1' : ['4','5'].includes(stufe) ? '?foersterstoff=' + stufe : ''));
   await s.addScriptTag({ content: outputFiles[0].text });
   for (const [name, datei] of liste) {
-    await s.evaluate(([p, h, k]) => window.lade(p, h, k), ['/' + name + '.glb', haar, /\/m-[^/]*$/.test(datei) ? 'm' : 'w']);
+    await s.evaluate(([p, h, k]) => window.lade(p, h, k), ['/' + name + '.glb', haar, /(\/m-|foerster|wirt|bursche|brachgaenger\.)[^/]*$/.test(datei) ? 'm' : 'w']);
+    if (process.env.SCHNEIDER === '1') await s.waitForTimeout(1500); // Stoffkarten laden nach
     for (const a of ansichten.split(',')) {
       const [sicht, wann = 'Idle:0.5'] = a.split('@'), [clip, zeit, lid] = wann.split(':');
       const [bild, dreiecke, aufrufe] = await s.evaluate(p => window.bild(...p), [sicht, clip, Number(zeit), Number(lid ?? 0)]);
@@ -103,5 +116,10 @@ try {
       console.log(name, a, dreiecke, 'Dreiecke', aufrufe, 'Aufrufe (Hauptbild und Schatten zusammen)');
     }
     if (fehler.length) throw Error(fehler.join('\n'));
+    if (stufe === '5' && name === 'mass-m-foerster' && process.env.LICHT === 'foto' && ansichten.split(',').includes('stand')) {
+      const { farbvergleich, VORHER } = await import('./foersterstoff.mjs');
+      const werte = await farbvergleich(VORHER, join(ziel, name + '-stand.png'));
+      console.log('Westenmittel, sRGB 0–255 und linear, Helligkeit Y', JSON.stringify(werte, null, 2));
+    }
   }
 } finally { await browser.close(); }

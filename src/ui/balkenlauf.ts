@@ -3,6 +3,20 @@
  * Getroffenen, breit mit Namen am unteren Rand beim Regenten. Der Verlust eines Treffers bleibt kurz hell stehen und läuft dann nach.
  * Nur Rechnung, ohne DOM; gezeichnet in `Lebensbalken.tsx`.
  */
+import type { Regent } from '../data/schema.js';
+import type { Kaempfer } from '../kampf/echtzeit.js';
+import type { Regentenlauf } from '../spiel/regentenkampf.js';
+
+export const REGENTENHINWEIS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('regentenhinweis') === '1';
+
+/** D905: Nur der aktuelle Vorlauf zählt. Auch ein Folgeglied holt selbst aus, ohne neues Ansageereignis. */
+export function regentenzeile(r: Regent, lauf: Regentenlauf, g: Kaempfer): string {
+  if (g.phase !== 'vorlauf' || !lauf.laufend || !g.schlag.name) return r.name;
+  const folge = lauf.laufend.kette.indexOf(g.schlag);
+  const hieb = folge < 0 ? g.schlag.name : `${g.schlag.name} (${folge + 2})`;
+  return `${hieb} · Phase ${lauf.phase + 1} · ${r.name} ${r.phasen[lauf.phase].verhalten}`;
+}
+
 export const LEBENSBALKEN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lebensbalken') !== '0';
 
 /** Ein Gegner für die Anzeige. `x`, `y` in Anteilen des Bildes, von links oben; `null` hinter der Kamera. */

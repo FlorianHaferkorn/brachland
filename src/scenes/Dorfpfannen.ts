@@ -147,18 +147,21 @@ export function pfannensatz(licht:(m:THREE.MeshStandardMaterial)=>THREE.MeshStan
   netz.count=0;
   const cache=new WeakMap<Deckfeld,Pfanne[]>(), m=new THREE.Matrix4(), farbe=new THREE.Color();
   let hof:ReturnType<typeof hofauswahl>|undefined, imHof=false;
-  function setze(gruppen:Dorfgruppe[], blick:THREE.Vector3, ortsprobe=false) {
+  const grundton=new THREE.Color();
+  function setze(gruppen:Dorfgruppe[], blick:THREE.Vector3, ortsprobe=false, vorrechnen=false) {
     netz.count=0;
     for(const g of gruppen) for(const f of g.deckung??[]) {
+      if(vorrechnen && netz.count>=netz.instanceMatrix.count) break;
       const [a,b,c]=f.first;
       if(Math.hypot(a-blick.x,b-blick.y,c-blick.z)>38+Math.hypot(f.laenge,f.lauf,f.fall)) continue;
       let pfannen=cache.get(f);
       if(!pfannen) { pfannen=deckeFeld(f); cache.set(f,pfannen); }
+      if(vorrechnen) grundton.set(f.ton);
       for(const {ort:[u,v,w],x,y,z,folge} of pfannen) {
         if((u-blick.x)**2+(v-blick.y)**2+(w-blick.z)**2>38**2 || netz.count>=netz.instanceMatrix.count) continue;
         m.set(x[0],y[0],z[0],u,x[1],y[1],z[1],v,x[2],y[2],z[2],w,0,0,0,1);
         netz.setMatrixAt(netz.count,m);
-        netz.setColorAt(netz.count++,farbe.set(f.ton).multiplyScalar(.82+.39*folge));
+        netz.setColorAt(netz.count++,(vorrechnen ? farbe.copy(grundton) : farbe.set(f.ton)).multiplyScalar(.82+.39*folge));
       }
     }
     imHof=ortsprobe;

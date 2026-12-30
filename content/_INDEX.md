@@ -14,6 +14,7 @@ owns: *.json
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| D1720 · Maße und Fassungen für das Blender-Musterhaus ändern | [Hausblätter](hausblaetter/_INDEX.md) |
 | Lage und Abmessungen der modellierten Biberklause bearbeiten | `biberklause.json` |
 | Den abgestorbenen Spürfuchs prüfen | `spuerfuchs-endzustand.json` bestimmt Vorkommen und Beobachtungstext. `spuerfuchs-bau06.json` enthält die Bodenbahn und Pfotenkontakte der Animationen. |
 | Eine Kreatur anlegen | `../docs/design/BRACHLAND_Roster_Kapitel1.md` → `creatures/grathorn.json` als Muster |
@@ -60,7 +61,7 @@ owns: *.json
 | `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
 | `staubecken.json` | D1028: Masse des Staubeckens am Stauwehr in Spielmetern: Umriss, Zuläufe, Riegel mit Scharten, Rinne, Kiesbank und Wendekolk. Der Pegel steht nicht hier, er kommt aus `flutlinie` in `regions/oental.json`; nur die Überschwemmung (`flut`, D1366) hat ihren eigenen. `flut.auslauf` (D1367) sagt, wie tief und wie schnell er nach dem Sieg fällt. |
 | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |
-| `dorfheute.json` | D1621–D1635 · Annahmen für Epochen, Pflege und Verfall, Bewuchs, Ausrüstung und Asphalt. `muster` benennt Halle 1684, Saat, Nahabstand, Werkbankleuchte, Fotokarten, Putzaufbau, Wiesenmaße, Halmdichten und Wechsel der Rasenstufen. Schema `Dorfheute`. |
+| `dorfheute.json` | D1621–D1635 · Annahmen für Epochen, Pflege und Verfall, Bewuchs, Ausrüstung und Asphalt. `muster` benennt Halle 1684, Saat, Nahabstand, Werkbankleuchte, Fotokarten, Putzaufbau, Wiesenmaße, Halmdichten und Wechsel der Rasenstufen. D1700–D1702 ergänzen Ausblendweiten, Giebelefeu und Maße für Hochpass, Regen und Ausbesserung. Schema `Dorfheute`. |
 | `massstab.json` | D352: reale Referenzmaße mit Quelle (Efeublatt, Figur, Bordhöhe, Baumhöhen), Schema `MassReferenz`; `../tools/massstab.ts` prüft die gebaute Geometrie dagegen, `../src/world/hausbewuchs.ts` liest die Efeugrösse daraus. Neue Zeile: Spanne, Quelle, `belegt`. |
 | `geraetewerte.json` | D1586–D1590 · Physik und Setzungen für die Geräteprobe, Rauch und Kältenebel, Betriebsstoffe und Übungsbestand. Einsätze in `geraete.json`, Schema `Geraetewerte`. |
 | `gegnersinn.json` | D1556–D1560 · Kraft, Reibung, Abstand und Reaktion je Jagdweise mit `?gegnersinn=1`. Massen aus `fussspuren.json`. |

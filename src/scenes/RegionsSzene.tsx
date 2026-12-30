@@ -1,3 +1,4 @@
+import type { Hausbestand, Hauspaket } from './Hausmodell.js';
 import { PHYSIK_AKTIV, LICHTABFALL_AN } from '../engine/physik.js';
 import { windtempo } from '../engine/windphysik.js';
 import { WINDZEIT } from '../world/windfeld.js';
@@ -30,6 +31,8 @@ import * as THREE from 'three';
 import type { Weltdaten } from '../world/osm.js';
 import { fahrbahnbreite, imPolygon } from '../world/osm.js';
 import { baueTerrain, baueGebaeude, GROESSE, MASSSTAB, type TerrainErgebnis } from '../world/terrain.js';
+import { bachfilter } from '../world/bachlicht.js';
+import { BACHFEIN } from '../spiel/bachfein.js';
 import { mitWildbach } from '../world/wildbach.js';
 import { WILDBACH_AN } from '../world/echt.js';
 import { Wildbach } from './Wildbach.js';
@@ -45,7 +48,7 @@ import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
 import { offenerFund, type Fundstelle } from '../spiel/fundstelle.js';
-import { AKTIONSBLICK_AN, freieMarke, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
+import { TUERAKTION, AKTIONSBLICK_AN, freieMarke, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
@@ -134,7 +137,7 @@ import type { NebelKasten } from './Kontur.js';
 import { BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin } from './tonwert.js';
-import { begrenzeSonnenwerfer, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
+import { begrenzeSonnenwerfer, dreheSchattenmuster, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
 import { haengeNebelEin } from './nebel.js';
 import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
@@ -152,7 +155,8 @@ import { Musterhalle } from './Musterhalle.js';
 import dorfheute from '../../content/dorfheute.json';
 import { hofbirke } from '../world/dorfwuchs.js';
 import { Dorfteile } from './Dorfteile.js';
-import { DORFHEUTE_AN, mitDorfumrissen } from '../world/dorfheute.js';
+import { blendeFerne } from './Dorfpfannen.js';
+import { DORFHEUTE_AN, DORF_NACHLAUF, DORF_SICHT, DORF_STUFEN, mitDorfumrissen } from '../world/dorfheute.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
@@ -180,7 +184,7 @@ import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad
 import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
 import { richteHofPropEin } from '../world/hofmaterial.js';
 import { indexiereHausGeometrie, trenneFeinteile } from '../world/hausindex.js';
-import { FEINTEILE, FesteNetzgruppe, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel, verlangeKachelgeometrie } from '../world/kachelgruppen.js';
+import { FEINTEILE, FesteNetzgruppe, nutzeHausbereiche, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel, verlangeKachelgeometrie } from '../world/kachelgruppen.js';
 import { Hangprofil, begrenzeBauwerk, begrenzeStraeucher } from '../world/hangsicht.js';
 import { ladeStauwehrSchatten, nutzeStauwehrSchatten, passendeStauwehrfelder, teileStauwehrnetz } from '../world/stauwehrfelder.js';
 import type { Kachelpuffer, Kachelsammlung } from '../world/kachelgruppen.js';
@@ -188,7 +192,7 @@ import { baueKachelupload } from '../world/kachelupload.js';
 import { bestimmeHof, waehleHof, HOF_UNIFORM } from '../world/hofplatz.js';
 import { bestimmeHofhaeuser } from '../world/hofhaeuser.js';
 import { teileHofBaeume, teileMilbingerBaeume, istHofBusch } from '../world/hofgruenwahl.js';
-import { STRAUCH_BEGINN, strauchHoehe } from '../world/straucharten.js';
+import { STRAUCH_BEGINN, latsche, strauchHoehe } from '../world/straucharten.js';
 import { landschaftsStrauchGeometrie, hofStrauchGeometrie, hofStrauchMaterial, setzeHofStrauchZeit } from '../world/hofstrauch.js';
 import { baueMargeriten } from '../world/margeriten.js';
 import { MITTAGSHIMMEL_AN } from '../world/echt.js';
@@ -224,6 +228,7 @@ import { baueGeraetfuehrung, type Geraetfuehrung } from '../kampf/abflammgeraet.
 import { Waffenlicht } from '../kampf/Waffenlicht.js';
 import { baueKleiderfall } from '../spieler/kleiderfall.js';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
+import { BILDZEIT_AN, meldePflanzenblick, sichteGehoelz } from '../world/pflanzensicht.js';
 import { FELDSICHT_AN, INSTANZSICHT_AN, pruefeFeld, sichteInstanzen } from '../world/instanzsicht.js';
 import { begrenzeFigur, FIGURGRENZE_AN, MENSCH_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { KLEINTIERE } from '../spiel/kleintiere.js';
@@ -429,6 +434,10 @@ haengeDeckungEin();
  * D729: auch im normalen Spiel, bis dahin nur in den Ortsbildern. `?schattentakt=0` zeigt den alten Weg. */
 const PCF_SPAR_AN = (ORTS_BILDTAKT_AN || ECHT || WELTLOOK_AN) && ORTSPARAMETER.get('schattentakt') !== '0';
 if (PCF_SPAR_AN) kuerzeSonnenlicht();
+if (BILDZEIT_AN && PCF_SPAR_AN) {
+  const teile = THREE.ShaderChunk;
+  teile.shadowmap_pars_fragment = dreheSchattenmuster(teile.shadowmap_pars_fragment);
+}
 
 /** Kurve ohne Adresse: der Look des Renders (D164). */
 const KURVE_VORGABE: THREE.ToneMapping = THREE.CustomToneMapping;
@@ -611,7 +620,11 @@ const WEHR_ZELLEN = WEHRUFER_AN && ORTSPARAMETER.get('wehrzellen') !== '0';
 const HANGSICHT = WEHRUFER_AN && ORTSPARAMETER.get('hangsicht') !== '0';
 const WEHR_INDEX = WEHRUFER_AN && ORTSPARAMETER.get('wehrindex') !== '0';
 const HAUS_PUFFER = KACHELPUFFER_AN || WEHR_ZELLEN;
-const KACHEL_FRIST_MS = 3;
+// Setzung D1700. Im Gang früher an die Bildausgabe zurückgeben.
+const KACHEL_FRIST_MS = DORF_NACHLAUF ? 1 : 3;
+function nutzeFeinbereiche(netz: THREE.Mesh | null) {
+  nutzeKachelbereiche(netz, dorfheute.tempo.feinteileM[1]);
+}
 
 type Sichtkachel = { kachel: Kachel; lod: number };
 type Kachelbau = Generator<void, () => void>;
@@ -652,6 +665,12 @@ function fülleKachelbau(arbeit: Kachelbau, frist: number, vorgeladen?: readonly
 function entsorgeErsetzteKacheln(vorher: readonly THREE.BufferGeometry[], nachher: readonly THREE.BufferGeometry[]): void {
   const erhalten = new Set(nachher);
   for (const g of vorher) if (!erhalten.has(g)) g.dispose();
+}
+
+function Bachfilter({ band }: { band: THREE.BufferGeometry }) {
+  const netz = useMemo(() => bachfilter(band), [band]);
+  useEffect(() => () => { netz?.geometry.dispose(); netz?.material.dispose(); }, [netz]);
+  return netz ? <primitive object={netz} /> : null;
 }
 
 function FesteNetze({ children, trocken = false }: { children: React.ReactNode; trocken?: boolean }) {
@@ -723,8 +742,12 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   const [lochOffen, setzeLochOffen] = useState(true);
   // D722: Blöcke am gebackenen Zielboden brauchen das ausgeschnittene Programm, alle übrigen das schnelle.
   const spurwerte = useContext(Spurkontext)?.uniformen;
-  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => mitRegenfilm(mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
-    !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte)), 'erde')), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
+  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => {
+    const m = baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
+      !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte);
+    feld.hausboden?.(m);
+    return mitRegenfilm(mitRegionslicht(m), 'erde');
+  }), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett, feld.hausboden]);
   useEffect(() => () => { material.dispose(); lochmaterial.dispose(); }, [material, lochmaterial]);
   // Dasselbe Programm wie der Boden, nur ohne Farbe: Beide Durchgänge treffen dadurch bitgleiche Tiefen.
   const tiefenmaterial = useMemo(() => {
@@ -921,7 +944,8 @@ const LOD2_DATEN = import.meta.glob<LaenderDachmasse>('../../public/world/*-lod2
 
 // Die Probe braucht die hohen Pflanzen auch ohne den übrigen Bergwiesen-Look.
 const HOHE_WIESE = BERGWIESE_AN || (SCHLEICHEN_AN && ORTSPARAMETER.get('bergwiese') !== '0');
-const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+const Terrain = memo(function Terrain({ hausbestand, kameradach, gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+  hausbestand?: Hausbestand;
   kameradach?: Kameradach;
   gras?: Grasbestand;
   zwischen?: ReturnType<typeof baueZwischenland>;
@@ -975,10 +999,21 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
     return { ...hof, milbingerBaeume: milbinger.lokaleBaeume };
   }, [props, wiesenbereich]);
   /* Wand, Holz, Fenster, Sockel, Gesims, Tür und Garten stecken als Vertexfarben
-     in der Geometrie. Ein Material für alles davon bleibt es trotzdem. */
+     in der Geometrie. D1700 blendet die Feinteile gesondert aus. */
   const abfluss = ORTSHAUS_AN && istMilbingerRegion(welt);
-  const hausMaterial = useMemo(() => mitRegenfilm(mitRegionslicht(baueHausMaterial(wiesenbereich, abfluss, moor)), 'haus'), [wiesenbereich, abfluss, moor]);
-  useEffect(() => () => hausMaterial.dispose(), [hausMaterial]);
+  const [hausMaterial, feinMaterial] = useMemo(() => {
+    const haus = mitRegionslicht(baueHausMaterial(wiesenbereich, abfluss, moor));
+    if (!DORF_STUFEN || !HAUS_PUFFER || moor) return [mitRegenfilm(haus,'haus'), undefined] as const;
+    // Dieselben Texturen und Uniforms für Kalk, Nachtlicht und Wetter.
+    // Nur Feinteile brauchen den zusätzlichen Deckungstest.
+    const fein = haus.clone();
+    fein.onBeforeCompile = haus.onBeforeCompile;
+    fein.customProgramCacheKey = haus.customProgramCacheKey;
+    const [von,bis] = dorfheute.tempo.feinteileM;
+    blendeFerne(fein,von,bis);
+    return [mitRegenfilm(haus,'haus'), mitRegenfilm(fein,'haus')] as const;
+  }, [wiesenbereich, abfluss, moor]);
+  useEffect(() => () => { feinMaterial?.dispose(); hausMaterial.dispose(); }, [hausMaterial,feinMaterial]);
   useEffect(() => { (hausMaterial.userData.glut as { value: number }).value = fenster; }, [hausMaterial, fenster]);
   const wasserProbe = useMemo<WasserReflexProbe | null>(() => {
     if (typeof location === 'undefined') return null;
@@ -1125,7 +1160,7 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02
-      || !!feld.wildbach?.hochgrasGesperrt(x, z) || bauplatzGesperrt(x, z, 'streu'),
+      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu'),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   const zugaenge = useMemo(() => DORFWIESE_AN ? rasenzugaenge() : undefined, [feld]);
   const rasenort = useMemo(() => zugaenge && pflanzort && aufWeg.zurWegkante ? {
@@ -1145,8 +1180,8 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
    */
   const satz = useMemo(() => {
     const zustand = strassen && new Map(strassen.flatMap(s => s.wege.map(w => [w.osmWeg, w] as const)));
-    return zerlegeBaender(welt, feld, zustand, WELTLOOK_AN ? bewohnt : undefined, moor, talwege);
-  }, [welt, feld, strassen, bewohnt, moor, talwege]);
+    return zerlegeBaender(welt, feld, zustand, WELTLOOK_AN ? bewohnt : undefined, moor, talwege, hausbestand?.koerper);
+  }, [welt, feld, strassen, bewohnt, moor, talwege, hausbestand]);
   const nachlauf = useMemo<Kachelnachlauf>(() => ({ bodenFertig: false, baenderFertig: false, pegelNeu: false }), [feld, satz]);
   const reflexMitte = useMemo(() => {
     if (!wasserProbe) return null;
@@ -1184,10 +1219,12 @@ const Terrain = memo(function Terrain({ kameradach, gras, zwischen, region, klau
       {DORFWIESE_AN && wiesenort && aufWeg.zurWegkante && <Suspense fallback={null}><Blocksaum ort={wiesenort} wegkante={aufWeg.zurWegkante} /></Suspense>}
       {wiesenort && <Bergwiese rasenort={rasenort} gras={gras} ort={wiesenort} ziel={ziel} />}
       {regenschutz && <Regenbild schutz={regenschutz} feld={feld} kronen={istAus('baeume') ? null : kronen} />}
+      {hausbestand?.haeuser.map(haus => <hausbestand.Schicht key={haus.lage.b.spiel.name} haus={haus}
+        feld={feld} regenschutz={regenschutz} kameradach={kameradach} fenster={fenster} />)}
       <LodBaender zugaenge={zugaenge} regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
-                  fallMaterial={fallMaterial} hausMaterial={hausMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
+                  fallMaterial={fallMaterial} hausMaterial={hausMaterial} feinMaterial={feinMaterial} senke={senke ?? null} moor={moor} lod2={lod2} bewohnt={bewohnt}
                   strassenwuchs={strassenwuchs} />
       {strassen && <Strassenkulissen welt={welt} feld={feld} abschnitte={strassen} strassenwuchs={strassenwuchs} />}
       {region && WELTMOBILIAR_AN && <WeltStrassenmobiliar region={region} welt={welt} feld={feld} bewohnt={bewohnt} abschnitte={strassen} />}
@@ -1292,7 +1329,7 @@ function WeltStrassenmobiliar({ region, welt, feld, bewohnt, abschnitte }: {
  * nächsten Bild nachgezogen.
  */
 function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz, kacheln, ziel, boden,
-                     wegMaterial, wasserMaterial, fallMaterial, hausMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
+                     wegMaterial, wasserMaterial, fallMaterial, hausMaterial, feinMaterial, senke, nachlauf, moor, lod2, bewohnt, strassenwuchs, beckenLod0, wehrwasser }: {
   zugaenge?: ReturnType<typeof rasenzugaenge>;
   regenschutz?: Regenschutz;
   kameradach?: Kameradach;
@@ -1308,12 +1345,14 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
   ziel: React.RefObject<THREE.Object3D | null>;
   boden: ReturnType<typeof aufsatzboden>;
   wegMaterial: THREE.Material; wasserMaterial: THREE.Material;
-  fallMaterial: THREE.Material; hausMaterial: THREE.Material;
+  fallMaterial: THREE.Material; hausMaterial: THREE.Material; feinMaterial?: THREE.Material;
   nachlauf: Kachelnachlauf;
 }) {
   const cache = useRef(new Map<string, THREE.BufferGeometry | null>());
   const letzte = useRef(new THREE.Vector3(NaN, NaN, NaN));
   const hausPuffer = useRef<Kachelpuffer>(new Map());
+  const haussicht = BILDZEIT_AN || TEILSICHT_AN || (DORF_SICHT && !moor);
+  const sichtgrenzen = haussicht || !!feinMaterial;
   /** D358: Efeukarten je Hauskachel; `stand` zählt Änderungen, die Schicht baut danach neu. */
   const dorfteile = useRef({ je: new Map<string, Dorfgruppe[]>(), stand: 0 });
   const fensterplaetze = useRef({ je: new Map<string, Fensterplatz[]>(), stand: 0 });
@@ -1512,10 +1551,18 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
           g = bauen(feld, satz, k, lod);
           if (art === 'garten' && lod === 0) regenschutz?.erfasseZaun(g, id);
           if (g && art === 'garten') g.name = `Garten (Kachel ${id})`;
+          // Generator, Trennung und Indizierung können je eine Frist ausschöpfen.
+          if (DORF_NACHLAUF && gestaffelt && g && art === 'haus') yield;
           if (g && art === 'haus' && (HAUSAUSBAU_AN || DORFHEUTE_AN) && HAUS_PUFFER) {
             const roh = g, { koerper, fein } = trenneFeinteile(roh);
             g = koerper;
-            if (fein) { g.userData.fein = HAUS_KOMPAKT_AN || WEHR_ZELLEN ? indexiereHausGeometrie(fein) : fein; roh.dispose(); }
+            if (fein) {
+              roh.dispose();
+              if (DORF_NACHLAUF && gestaffelt) yield;
+              g.userData.fein = HAUS_KOMPAKT_AN || WEHR_ZELLEN ? indexiereHausGeometrie(fein) : fein;
+              if (feinMaterial) g.userData.fein.computeBoundingBox();
+              if (DORF_NACHLAUF && gestaffelt) yield;
+            }
           }
           // Vor dem Cache, auch für Gärten: mergeGeometries verlangt einheitliche Indizes.
           // Normalen sind bereits fertig; nur vollständig identische Eckattribute teilen Speicher.
@@ -1534,7 +1581,12 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
         if (HAUS_PUFFER && (art === 'haus' || art === 'garten')) {
           sammleKachel(hausGruppen, k, g, HOF_BILDFLUSS_AN || FELS_BILDTAKT_AN ? art : 'haus', (WEHR_ZELLEN || TEILSICHT_AN) ? 2 : 4);
           // D759: Ab 220 m ist eine Fasche schmaler als ein Bildpunkt.
-          if (lod <= 1 && g.userData.fein) sammleKachel(hausGruppen, k, g.userData.fein, FEINTEILE, 2);
+          const fein = g.userData.fein as THREE.BufferGeometry | undefined;
+          // Zwei Nachlaufstrecken plus 12 m Kameravorrat (Setzung). Erst
+          // nach vollständiger Abblendung den Quellpuffer auslassen.
+          if (fein && (feinMaterial
+            ? fein.boundingBox!.distanceToPoint(anker) <= dorfheute.tempo.feinteileM[1] + 2*NEUAUFBAU_AB + 12
+            : lod <= 1)) sammleKachel(hausGruppen, k, fein, FEINTEILE, 2);
         }
         else sammeln[art === 'garten' ? 'haus' : art].push(g);
       }
@@ -1545,8 +1597,8 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     const fassen = (gs: THREE.BufferGeometry[]) =>
       gs.length ? [mergeGeometries(gs, false)].filter(Boolean) as THREE.BufferGeometry[] : [];
     const hausNeu = !HAUS_PUFFER ? hausPuffer.current
-      : gestaffelt ? yield* bereiteKachelpuffer(hausPuffer.current, hausGruppen, vorladen, HOF_BILDSPITZEN_AN || FELS_BILDTAKT_AN, TEILSICHT_AN)
-      : aktualisiereKachelpuffer(hausPuffer.current, hausGruppen, TEILSICHT_AN);
+      : gestaffelt ? yield* bereiteKachelpuffer(hausPuffer.current, hausGruppen, vorladen, HOF_BILDSPITZEN_AN || FELS_BILDTAKT_AN || DORF_NACHLAUF, sichtgrenzen)
+      : aktualisiereKachelpuffer(hausPuffer.current, hausGruppen, sichtgrenzen);
     const haus = HAUS_PUFFER ? geometrienAusKachelpuffern(hausNeu) : sammeln.haus.length
       ? [verlangeKachelgeometrie(mergeGeometries(sammeln.haus, false), sammeln.haus, 'Haus und Garten')] : [];
     const baenderNeu = new Map<string, { quellen: THREE.BufferGeometry[]; geometrien: THREE.BufferGeometry[] }>();
@@ -1610,11 +1662,17 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
   useLayoutEffect(() => () => wehrwasser?.zeige(undefined), [wehrwasser]);
   return <><FesteNetze>
     {teile.weg.map((g, i) => <mesh key={`w${i}`} geometry={g} material={wegMaterial} receiveShadow />)}
+    {wasserMaterial.userData.bachlicht && teile.wasser.map((g, i) => <Bachfilter key={i} band={g} />)}
     {teile.wasser.map((g, i) => <mesh key={`b${i}`} geometry={g} material={wasserMaterial} />)}
     {teile.fall.map((g, i) => <mesh key={`f${i}`} geometry={g} material={fallMaterial} />)}
-    {teile.haus.map((g, i) => (
-      <mesh ref={TEILSICHT_AN ? nutzeKachelbereiche : undefined} key={`h${i}`} geometry={g} material={hausMaterial} renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />
-    ))}
+    {teile.haus.map((g, i) => {
+      // Bei geänderter Kachelreihenfolge darf der Rohbau im Gegenlauf
+      // ohne Teilsicht keinen Entfernungsfilter der Feinteile erben.
+      const fein = g.userData.ohneSchatten ? feinMaterial : undefined;
+      return <mesh ref={fein ? nutzeFeinbereiche : BILDZEIT_AN ? nutzeHausbereiche : haussicht ? nutzeKachelbereiche : undefined}
+        key={fein ? `fein${i}` : `h${i}`} geometry={g} material={fein || hausMaterial}
+        renderOrder={ZEICHENFOLGE.haus} castShadow={!g.userData.ohneSchatten} receiveShadow />;
+    })}
     {DORFHEUTE_AN && <Dorfteile hausMaterial={hausMaterial} quelle={dorfteile} licht={mitRegionslicht} />}
     {HAUSAUSBAU_AN && <Hausnahschicht quelle={fensterplaetze} licht={mitRegionslicht} />}
     {EFEUKARTEN_AN && <EfeuKartenSchicht quelle={efeuKarten} />}
@@ -2126,7 +2184,9 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     if (mesh && blender && uebernimmtEzVariante(variante, hofBaum)) mesh.visible = false;
   }, [blender, hofBaum, milbingerBaum, hofStrauch, variante]);
 
-  useEffect(() => {
+  const strauchsicht = BILDZEIT_AN && art === 'busch' && !latsche(variante) && !hofStrauch && !(HANGSICHT && zellCulling);
+  const belegeFern = BILDZEIT_AN ? useLayoutEffect : useEffect;
+  belegeFern(() => {
     if (instanzen.length > kapazitaet) {
       setKapazitaet(Math.ceil(instanzen.length * 1.4) + 64);
       return;
@@ -2174,8 +2234,11 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     if (HANGSICHT && zellCulling && leichterStrauch) begrenzeStraeucher(m);
     if (HOF_BILDFLUSS_AN && anfang && m.count > 0 && !ezErsetzt) m.visible = true;
     // Ein Fernbaum hat nur zwei Dreiecke, dort lohnt das Umpacken nicht.
-    if (INSTANZSICHT_AN && !blender && !(HANGSICHT && zellCulling) && m.count >= INSTANZSICHT_AB) return sichteInstanzen(m);
-  }, [instanzen, kapazitaet, zellCulling, hofBaum, hofStrauch, rahmen, geo, band, art]);
+    if (!strauchsicht && INSTANZSICHT_AN && !blender && !(HANGSICHT && zellCulling) && m.count >= INSTANZSICHT_AB) return sichteInstanzen(m);
+  }, [instanzen, kapazitaet, zellCulling, hofBaum, hofStrauch, rahmen, geo, band, art, strauchsicht]);
+  useLayoutEffect(() => {
+    if (strauchsicht && ref.current?.instanceColor) return sichteGehoelz(ref.current);
+  }, [strauchsicht, kapazitaet, geo]);
 
   return (
     <instancedMesh
@@ -2625,10 +2688,17 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
     }
     if (!HOF_BILDSPITZEN_AN) mesh.computeBoundingSphere();
     if (HOF_BILDFLUSS_AN && anfang && mesh.count > 0 && !ezErsetzt) mesh.visible = true;
+    if (BILDZEIT_AN && blender && !ezOriginal) return;
     if (blender && !ezOriginal && mesh.count > 0) return begrenzeBaumgruppe(mesh, BAUM_UEBERBLEND.value);
     // D736: Farn, Strauch und Totholz werfen keinen Schatten, ihr Puffer gehört der Kamera allein.
     if (INSTANZSICHT_AN && !blender && !mesh.castShadow && mesh.count >= INSTANZSICHT_AB) return sichteInstanzen(mesh);
   }, [chunk, hofBaum, leichterStrauch, kapazitaet, blender, ezOriginal, netz]);
+
+  // Instanzwechsel im selben Puffer lassen beide Zeichenlisten bestehen.
+  useLayoutEffect(() => {
+    if (BILDZEIT_AN && blender && !ezOriginal && ref.current?.instanceColor)
+      return sichteGehoelz(ref.current, BAUM_UEBERBLEND.value);
+  }, [blender, ezOriginal, kapazitaet, netz, ohneSchatten, baumWind, baumTiefe, fern]);
 
   // Der Umriss ändert sich beim Wechsel auf die Attrappe; ohne Neuberechnung
   // schneidet das Frustum-Culling falsch.
@@ -3439,6 +3509,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
 
 export type OrtsArt = 'zuflucht' | 'bewohner';
 export interface Ortsmarke {
+  tuer?: [number, number, number];
   id: string; art: OrtsArt; position: [number, number, number];
   /** D864: Bewohner mit eigenem Tagesablauf. */
   tag?: Bewohnergang;
@@ -4387,6 +4458,10 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
     let naechster: string | null = null, beste = ORT_AB;
     for (const o of orte) {
       const f = o.tag && LAGE.figuren.get(o.id);
+      if (o.tuer) {
+        const d = Math.hypot(o.tuer[0]-p.x,o.tuer[2]-p.z);
+        if (d < beste) { beste = d; naechster = TUERAKTION+o.id; }
+      }
       if (f && f.zu) continue;
       const [ox, oz] = f ? [f.x, f.z] : lage.current.get(o.id) ?? [o.position[0], o.position[2]];
       const d = Math.hypot(ox - p.x, oz - p.z);
@@ -4741,8 +4816,11 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   s: Stimmung; ziel: React.RefObject<THREE.Object3D | null>; wiesenbereich?: Wiesenbereich;
   hofgiebel?: HofbauLage; fernMaterial: THREE.ShaderMaterial; geheilt: boolean; tallicht: boolean;
 }) {
-  const { scene, gl } = useThree();
+  const { scene, gl, camera: spielkamera } = useThree();
   const sonne = useRef<THREE.DirectionalLight>(null);
+  useLayoutEffect(() => {
+    if (BILDZEIT_AN && sonne.current) return meldePflanzenblick(spielkamera, sonne.current);
+  }, [spielkamera]);
   useEffect(() => {
     // Die optionale Wasseraufnahme verwendet die Sonnenkarte für sechs weitere Blickrichtungen.
     if (PCF_SPAR_AN && !WASSERREFLEX_AN && SCHATTENART === 'percentage' && sonne.current)
@@ -5393,6 +5471,10 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     // Bewegungsrichtung in der Ebene, normiert. Getastet wird dorthin, wohin man
     // geht — beim Seitwärtsgehen an einer Wand entlang ist das nicht der Blick.
     const wasserfeld = beckenStufe?.feld ?? feld;
+    // D1707. Ortswetter vor dem ersten Lot festlegen, damit beide Lote
+    // und das nachfolgende Bild auch beim Wetterwechsel zusammenpassen.
+    const bachwetter = BACHFEIN.pegel && WETTER_AN
+      ? WETTER.amOrt(p.x, p.z, p.y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung) : undefined;
     const wasserAmStart = nahwasser(p.x, p.z, bodenAlt);
     const sw = schritt.current;
     const imTauchgang = tauchgang.current.modus !== 'oberflaeche';
@@ -5413,7 +5495,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     const freierSprint = !imKampf && !reitet.current && amBoden && tiefe < WATEN_AB
       && !klettert.current && !e.springen && !sperre && !zielt;
     // Nur an Land. Gebundenes Wasser wiegt auch im abgelegten Stück mit.
-    const wetter = WETTER_AN ? WETTER.amOrt(p.x, p.z, p.y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung) : undefined;
+    const wetter = BACHFEIN.pegel ? bachwetter : WETTER_AN ? WETTER.amOrt(p.x, p.z, p.y * MASSSTAB.stauchung / MASSSTAB.ueberhoehung) : undefined;
     const tritt = wetter && freierSprint ? trittBeiNaesse(wetter.bodennaesse, feld.biom(p.x, p.z)) : undefined;
     const gepaeck = naesse ? lastKg + naesse.kg : lastKg;
     const schrittweite = (stoff?.schritt ?? 1) * (tritt?.tempo ?? 1);
@@ -7469,6 +7551,7 @@ const LEERE_PROPS: PropInstanz[] = [];
 export const QUALITAET_STANDARD: Qualitaet = { dpr: 2, schatten: true, gras: 1, weite: WEITE_WEIT };
 
 export interface RegionsSzeneProps {
+  musterbau?: Hauspaket;
   lastKg?: number;
   kleidernaesse?: Kleidernaesse;
   kalendertag?: number;
@@ -7642,7 +7725,7 @@ export interface RegionsSzeneProps {
 }
 
 export function RegionsSzene({
-  welt: rohWelt, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
+  welt: rohWelt, musterbau, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
@@ -7747,8 +7830,10 @@ export function RegionsSzene({
     const feldwegrelief = baueFeldwegrelief(welt,ortsfeld,ausgebaut,moor);
     return { ...ortsfeld, feldwegrelief, ...(TORFSTADEL_AN && moor ? { feinrelief: torfrelief(feldwegrelief) } : {}) };
   }, [regionsinhalt, ortsfeld, welt, moor]);
-  const basisfeld = useMemo(() => mitWildbach(WILDBACH_AN, regionsinhalt?.id, welt, ohneWildbach,
+  const grundfeld = useMemo(() => mitWildbach(WILDBACH_AN, regionsinhalt?.id, welt, ohneWildbach,
     hoeheAufFlaeche, spiegelAufFlaeche, WASSER_UEBER_GRUND), [welt, ohneWildbach, regionsinhalt]);
+  const hausbestand = useMemo(()=>musterbau?.aufstellen(welt,grundfeld),[musterbau,welt,grundfeld]);
+  const basisfeld = hausbestand?.feld ?? grundfeld;
   const beckenProbe = useMemo(() => {
     if (!GEWAESSER_ECHT || typeof location === 'undefined') return;
     const phase = leseBeckenmessung(location.search, regionsinhalt?.id);
@@ -7857,6 +7942,7 @@ export function RegionsSzene({
   }, [feld, hochrunstBoden]);
   const props = useMemo(() => {
     let alle = propsWieSzene(welt, terrain, basisfeld, strassenmaske?.enthaelt, LOD2_AN ? lod2 : undefined, hoflagen, strassenwuchs);
+    if (hausbestand) alle = hausbestand.pflanzen(hausbestand.haeuser,alle,basisfeld);
     if (beckenProbe?.regulaer && beckenAktiv) {
       const { rahmen, probe: { vorher } } = beckenProbe;
       alle = alle.filter(p => {
@@ -7883,20 +7969,20 @@ export function RegionsSzene({
       const [u,v] = klause.lokal(x,z);
       return !(Math.abs(u)<3.05 && v>0 && v<8.5);
     });
-  }, [welt, terrain, basisfeld, feld, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
+  }, [welt, terrain, basisfeld, feld, hausbestand, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
   const flutholz = useMemo(() => treibholz(feld), [feld]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
   const { kollision, siedlungsreste } = useMemo(() => {
-    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe));
+    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe), hausbestand?.koerper);
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
     if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, flutholz));
     return { kollision: feldtest, siedlungsreste: orte };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld, hausbestand]);
 
 
   // Ohne Startposition steht der Spieler im Ursprung (y = 0) — im Œntal sind das
@@ -8034,9 +8120,10 @@ export function RegionsSzene({
   const ortsmarken = useMemo<Ortsmarke[]>(
     () => (orte ?? []).map(o => ({
       id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends, abendweg: o.abendweg, tag: o.tag,
+      tuer: hausbestand?.tueren.get(o.id),
       position: rastmarken?.get(o.id) ?? [o.ort[0], hoeheAufFlaeche(feld, o.ort[0], o.ort[1]), o.ort[1]],
     })),
-    [orte, feld, rastmarken],
+    [orte, feld, rastmarken, hausbestand],
   );
 
   const start = useMemo<[number, number, number]>(() => {
@@ -8108,7 +8195,7 @@ export function RegionsSzene({
       )}
       {beckentiefe && <primitive object={beckentiefe} />}
       {beckendeckel && <primitive object={beckendeckel} />}
-      <Terrain kameradach={kameradach} gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
+      <Terrain hausbestand={hausbestand} kameradach={kameradach} gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
                strassen={strassen} strassenmaske={strassenmaske} strassenwuchs={strassenwuchs} bewohnt={bewohnt} wiesenbereich={wiesenbereich}
                becken={beckenStufe} beckenLod0={beckenLod0 || undefined} beckenLive={beckenLive}
                beckenBewuchs={beckenSpielstufen?.bewuchs} wehrwasser={wehrwasser}

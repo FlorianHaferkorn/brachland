@@ -22,8 +22,9 @@ const bereiche = new WeakMap<BufferGeometry, Kachelbereich[]>();
 
 /** Die Teilkacheln liegen in zusammenhängenden Index-/Vertexbereichen. Ihre Hüllen bleiben nach
  * dem Bau fest, auch wenn das Rendernetz später ein anderer Bänder- oder Terrainpuffer nutzt. */
-function* merkeBereiche(gesamt: BufferGeometry, quellen: BufferGeometry[]): Generator<void> {
-  if (quellen.length < 2) return;
+function* merkeBereiche(gesamt: BufferGeometry, quellen: BufferGeometry[], fein: boolean): Generator<void> {
+  // D1700 prüft auch für eine einzelne Feinkachel die Entfernung.
+  if (quellen.length < 2 && !fein) return;
   const kacheln: Kachelbereich[] = [];
   let start = 0;
   for (const quelle of quellen) {
@@ -40,11 +41,16 @@ function* merkeBereiche(gesamt: BufferGeometry, quellen: BufferGeometry[]): Gene
 
 /** Bei Teilsicht reicht der bisherige Zeichenaufruf vom ersten bis zum letzten sichtbaren
  * Quellstück. Dazwischen bleiben Dreiecksreihenfolge, Tiefe und Material unverändert. */
-export function nutzeKachelbereiche(netz: Mesh | null): void {
+export function nutzeKachelbereiche(netz: Mesh | null, bisMeter = Infinity): void {
   if (!netz) return;
   const matrix = new Matrix4(), sicht = new Frustum();
   const welt = new Box3();
   let geaendert = false, start = 0, anzahl = Infinity;
+  // D1700. Starre Hauskacheln liegen in Weltmetern. Die Entfernung
+  // zur nächsten Kante unterschätzt den Abstand jedes Fragments.
+  const trifft = (box: Box3, eng: unknown, kamera: Camera) =>
+    (bisMeter === Infinity || box.distanceToPoint(kamera.position) <= bisMeter) &&
+    (eng instanceof Frustum ? eng.intersectsBox(welt.copy(box).applyMatrix4(netz.matrixWorld)) : sicht.intersectsBox(box));
   const setze = (kamera: Camera, g: BufferGeometry) => {
     const kacheln = bereiche.get(g);
     if (!kacheln || kamera instanceof ArrayCamera) return;
@@ -53,11 +59,9 @@ export function nutzeKachelbereiche(netz: Mesh | null): void {
     matrix.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse).multiply(netz.matrixWorld);
     sicht.setFromProjectionMatrix(matrix, kamera.coordinateSystem, kamera.reversedDepth);
     const eng = kamera.userData.werfersicht;
-    const trifft = (box: Box3) => eng instanceof Frustum
-      ? eng.intersectsBox(welt.copy(box).applyMatrix4(netz.matrixWorld)) : sicht.intersectsBox(box);
     let links = 0, rechts = kacheln.length - 1;
-    while (links <= rechts && !trifft(kacheln[links].box)) links++;
-    while (rechts > links && !trifft(kacheln[rechts].box)) rechts--;
+    while (links <= rechts && !trifft(kacheln[links].box, eng, kamera)) links++;
+    while (rechts > links && !trifft(kacheln[rechts].box, eng, kamera)) rechts--;
     if (links === 0 && rechts === kacheln.length - 1) return;
     const ab = links <= rechts ? Math.max(start, kacheln[links].start) : start;
     g.setDrawRange(ab, links <= rechts ? Math.max(0, Math.min(start + anzahl, kacheln[rechts].ende) - ab) : 0);
@@ -70,6 +74,24 @@ export function nutzeKachelbereiche(netz: Mesh | null): void {
   netz.onBeforeRender = (_gl, _szene, kamera, g) => setze(kamera, g);
   netz.onBeforeShadow = (_gl, _szene, _kamera, sonne, g) => setze(sonne, g);
   netz.onAfterRender = netz.onAfterShadow = zurueck;
+}
+
+/** Hauskacheln bereits in der Projektion prüfen. Der Zeichenbereich im
+ * onBeforeRender kommt zu spät, um den ersten Upload zu vermeiden. Nur
+ * für starre Netze. Die Sonne liefert ihren eigenen, erweiterten Blick. */
+export function nutzeHausbereiche(netz: Mesh | null): void {
+  if (!netz) return;
+  nutzeKachelbereiche(netz);
+  const welt = new Box3();
+  netz.intersectsFrustum = f => {
+    if (!f.intersectsObject(netz)) return false;
+    const teile = bereiche.get(netz.geometry);
+    if (!teile || !(f instanceof Frustum)) return true;
+    for (const teil of teile) {
+      if (f.intersectsBox(welt.copy(teil.box).applyMatrix4(netz.matrixWorld))) return true;
+    }
+    return false;
+  };
 }
 
 /** Auch die Reihenfolge der Quellen bleibt bei einer anderen Spielerposition stabil. */
@@ -149,7 +171,7 @@ export function* bereiteKachelpuffer(alt: Kachelpuffer, sammlung: Kachelsammlung
       geometrie.computeBoundingSphere();
       yield;
     }
-    if (sichtgrenzen) yield* merkeBereiche(geometrie, quellen);
+    if (sichtgrenzen) yield* merkeBereiche(geometrie, quellen, schluessel.startsWith(FEINTEILE + ':') && !!quellen[0].boundingBox);
     if (vorladen?.(geometrie)) yield;
   }
   return neu;

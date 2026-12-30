@@ -52,7 +52,7 @@ export function putzmaterial(bilder:T.Texture[],block=false) {
 }
 
 type Shader=Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0];
-export function putzrelief(sh:Shader,bilder:T.Texture[],block=false,pom=true) {
+export function putzrelief(sh:Shader,bilder:T.Texture[],block=false,pom=true,putztiefe=false) {
   for(const [i,name] of ['uSchollen','uAlt','uAltNormal','uAltHvr','uZiegel'].entries())
     sh.uniforms[name]={value:bilder[i+2]};
   sh.vertexShader='attribute vec4 putz; varying vec4 vPutz;\n'+sh.vertexShader.replace(
@@ -84,7 +84,7 @@ export function putzrelief(sh:Shader,bilder:T.Texture[],block=false,pom=true) {
     float weg=length(sicht.xy)*${POM.tiefe[0]}*gewicht/max(sicht.z,.05);
     float pixelM=max(.00001,min(length(gx),length(gy)));
     gewicht*=smoothstep(.25,.65,weg/pixelM);
-    if(kalk && gewicht>.001${block?' && uPutzBereit':''}) ort=schnitt(feld,gx,gy,sicht,gewicht,altAnteil);
+    if(kalk && gewicht>.001${block?' && uPutzBereit':''}) ort=schnitt(feld,gx,gy,sicht,gewicht,altAnteil${putztiefe?',abstandPutz':''});
     ` : ''}
     vec2 verschiebung=ort-feld;
     float eigenschatten=1., verdeckung=1.;
@@ -115,10 +115,10 @@ export function putzrelief(sh:Shader,bilder:T.Texture[],block=false,pom=true) {
     ${pom?`float scholle(int q, vec2 p, float r, vec2 dx, vec2 dy) {
       return hvr(p,r,dx,dy).r;
     }
-    vec2 schnitt(vec2 p0, vec2 dx, vec2 dy, vec3 vt, float w,float r) {
+    vec2 schnitt(vec2 p0, vec2 dx, vec2 dy, vec3 vt, float w,float r${putztiefe?',float putzAbstand':''}) {
       float meter=1.;
       int q=0;
-      ${pomStrahl('scholle',String(POM.tiefe[0]),'return p0;',putzSuche)}
+      ${pomStrahl('scholle',String(POM.tiefe[0]),'return p0;',putzSuche,putztiefe)}
       return .5*(pa+pb);
     }` : ''}
   `+sh.fragmentShader.replace('#include <normal_fragment_maps>',`

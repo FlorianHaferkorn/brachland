@@ -286,6 +286,111 @@ export const MassReferenz = z.object({
 export const Massstab = z.object({ referenzen: z.array(MassReferenz).min(1) });
 export type MassReferenz = z.infer<typeof MassReferenz>;
 
+/** D1721. Spielanteil des Hausblatts. Zuschnitt und Auflager prüft zusätzlich hausbau/pruefung.py. */
+const hausMeter = z.number().positive().finite();
+const wuchshoeheM = z.tuple([hausMeter, hausMeter]).refine(([von,bis]) => von < bis, 'Höhenbereich muss aufsteigen');
+const hausTon = z.tuple([hausMeter,hausMeter,hausMeter]);
+const anteilHaus = z.number().min(0).max(1);
+const Hausform = z.object({
+  rinne: z.object({ x:z.number().finite() }),
+  oberflaechen: z.object({
+    quelle:z.string().min(3), kalk:hausTon, bruch:hausTon, grau:hausTon, braun:hausTon,
+    gruen:hausTon, frisch:hausTon, daube:hausTon,
+    saettigung:z.object({bruch:anteilHaus,braun:anteilHaus,kalk:anteilHaus}).strict(),
+    verteilung:z.object({
+      sockelM:hausMeter,eckeM:hausMeter,rohrM:hausMeter,bankM:hausMeter,feldM:hausMeter,
+      versatzM:z.tuple([hausMeter,hausMeter]),nord:anteilHaus,grund:anteilHaus,
+      hebung:hausMeter,uebergang:hausMeter.max(1),reliefM:hausMeter,
+    }).strict(),
+  }).strict(),
+  quelle: z.string().min(3), saat: z.number().int(), laenge: hausMeter, breite: hausMeter,
+  geschoss: hausMeter, traufe: hausMeter, ueberstand: hausMeter, neigung: hausMeter.lt(90),
+  putz: z.object({
+    oberputz: hausMeter.min(.003).max(.008), unterputz: hausMeter.min(.015).max(.030),
+    welle: hausMeter.min(.01).max(.03), raster: hausMeter, quelle: z.string().min(3),
+    bruchrasterM: hausMeter.min(.02).max(.04), fugeM: hausMeter.min(.010).max(.025),
+    schaeden: z.array(z.object({
+      seite: z.enum(['sued','west','nord','ost']), ortM: z.tuple([z.number().nonnegative(),hausMeter]),
+      massM: z.tuple([hausMeter,hausMeter]), staerke: hausMeter.max(1), ursache: z.string().min(3),
+    }).strict()),
+  }).strict(),
+  stein: z.object({ tiefe: hausMeter, hoehe: hausMeter }),
+  raster: z.array(hausMeter).nonempty(),
+  tuer: z.object({ x: hausMeter, breite: hausMeter, tritt: hausMeter, schwelle: hausMeter }),
+  fenster: z.object({ breite: hausMeter, hoehe: hausMeter, oben: hausMeter, bruestung: hausMeter,
+    ruecksprung: hausMeter, tiefe: hausMeter }),
+  dach: z.object({ pfette: hausMeter }),
+  mauer: hausMeter, holz: z.object({ block: hausMeter }),
+  laube: z.object({ tiefe: hausMeter, balken: hausMeter, feld: hausMeter, diele: hausMeter, bruestung: hausMeter }),
+  vorplatz: z.object({ efeu: z.object({ wurzeln: z.array(hausMeter).nonempty(), trieb: hausMeter, blatt: hausMeter }) }),
+  spiel: z.object({
+    runde: z.literal(2).optional(),
+    laubenholz: z.object({
+      fugeM: hausMeter, stichM: hausMeter, fehlstellen: z.array(z.number().int().nonnegative()),
+    }).strict(),
+    hang: z.object({ gefaelle: hausMeter.max(1), wegGrenze: hausMeter.max(1) }).strict(),
+    name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), region: z.string().min(1),
+    gebaeude: z.number().int().nonnegative(), ort: z.string().min(1), quelle: z.string().min(3),
+    fundamentM: hausMeter, auslaufM: hausMeter,
+    stufenM: z.tuple([hausMeter, hausMeter, hausMeter, hausMeter])
+      .refine(a => a.every((t,i) => !i || t > a[i-1]), 'Übergänge müssen aufsteigen'),
+    umfeld: z.object({
+      radiusM: hausMeter, pfadM: hausMeter, horste: z.number().int().positive(),
+      stauden: z.number().int().nonnegative(), wein: z.array(hausMeter),
+      wuchshoeheM: z.object({ aussen: wuchshoeheM, sockel: wuchshoeheM, staude: wuchshoeheM, farn: wuchshoeheM }).strict(),
+    }).strict(),
+    saum: z.object({ gras: z.number().int().nonnegative(), farn: z.number().int().nonnegative(),
+      breiteM: hausMeter, abstandM: hausMeter }).strict(),
+  }).strict(),
+});
+export const Reihenblatt = Hausform.extend({
+  laube:Hausform.shape.laube.extend({tiefe:z.literal(0)}),
+  spiel:Hausform.shape.spiel.extend({hang:Hausform.shape.spiel.shape.hang.extend({gefaelle:z.literal(0)})}),
+}).refine(b=>b.raster.includes(b.tuer.x) && b.raster.every(x=>x<b.laenge));
+export const Hausblatt = Hausform.refine(b => b.putz.schaeden.every(({seite,ortM:[x,z]}) =>
+  x <= (seite==='sued'||seite==='nord' ? b.laenge : b.breite-2*b.mauer) && z<=b.geschoss),
+  'Schadensmitte außerhalb der Wand').refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
+export type Hausblatt = z.infer<typeof Hausblatt>;
+
+/** D1720/D1721. Reine Blender-Zuschnitte ohne Spielort, niemals Ersatz für ein Hausblatt. */
+const hausIndex = z.number().int().nonnegative();
+const hausAchsen = z.array(hausMeter).min(1).refine(xs => xs.every((x,i) => !i || x > xs[i-1]));
+const glasAchsen = z.array(hausIndex).refine(xs => new Set(xs).size === xs.length);
+const glasGeschosse = z.tuple([glasAchsen,glasAchsen]);
+const hausPunkt = z.tuple([z.number().finite(),z.number().finite(),z.number().finite()]);
+const hausBlick = z.tuple([hausPunkt,hausPunkt,hausMeter]).refine(([ort,ziel]) =>
+  ort.some((x,i) => x !== ziel[i]), 'Kamera steht im Ziel');
+const ranken = z.array(z.array(z.tuple([hausMeter,z.number().finite().nonnegative()])).min(2)).min(1);
+const putzfeld = z.object({
+  rahmenM: z.tuple([hausMeter,hausMeter,hausMeter,hausMeter]).refine(([l,r,u,o]) => l < r && u < o),
+  kontur: z.array(z.tuple([anteilHaus,anteilHaus])).length(16),
+}).strict();
+export const Reihenende = z.object({
+  quelle: z.string().min(3), gebaeude: hausIndex, nachbar: hausIndex, teilesatz: z.literal('foersterhaus.json'),
+  achsen: z.object({ eingang: hausAchsen, obenEingang: hausAchsen, giebel: hausAchsen, rueckseite: hausAchsen }).strict(),
+  raum: z.object({ quelle:z.string().min(3), tiefeM:hausMeter, durchgangM:hausMeter,
+    staerkeM:hausMeter, winkelGrad:z.number().min(5).max(85) }).strict(),
+  dachbruch: z.object({ quelle:z.string().min(3), fallrohrM:hausMeter,
+    reihen:z.array(z.string().regex(/^[.mxh]{19}$/)).length(16) }).strict(),
+  verglasung: z.object({ quelle: z.string().min(3), sued: glasGeschosse, ost: glasGeschosse, nord: glasGeschosse,
+    aufhellung: hausMeter }).strict(),
+  saum: z.object({ quelle: z.string().min(3), horste: z.array(hausPunkt).min(2),
+    staengel: z.array(z.tuple([hausMeter,z.number().finite(),z.number().finite()])).length(4) }).strict(),
+  efeu: z.object({ quelle: z.string().min(3),
+    triebeM: ranken, rohrM: ranken, ueberhangM: z.array(hausPunkt).min(1) }).strict(),
+  giebelbruch: putzfeld.extend({ quelle:z.string().min(3) }),
+  bruch: putzfeld.extend({
+    abplatzungenM: z.array(hausTon).min(1),
+  }).strict(),
+  kameras: z.object({ ganz: hausBlick, nah: hausBlick }).strict(),
+}).strict().refine(b => b.gebaeude !== b.nachbar, 'Brandwand braucht ein Nachbarhaus')
+  .refine(({achsen:a,verglasung:v}) => a.eingang.length >= 2 && !v.sued[0].includes(1)
+    && v.sued[0].every(i => i < a.eingang.length) && v.sued[1].every(i => i < a.obenEingang.length)
+    && v.ost.every(xs => xs.every(i => i < a.giebel.length))
+    && v.nord.every(xs => xs.every(i => i < a.rueckseite.length)), 'Glasachse liegt auf der Tür oder fehlt');
+export type Reihenende = z.infer<typeof Reihenende>;
+
+
 /**
  * D360: Hof-Baukasten für den Inntaler Einfirsthof (`content/hofbaukasten.json`, gelesen von
  * `tools/hofbaukasten.py`). Jede Zahl trägt ihre Quelle; was die Bauwelt-Notiz nicht nennt, ist
@@ -369,7 +474,9 @@ const epocheDorf = z.object({
   balkon: anteilDorf, solar: anteilDorf, schuessel: anteilDorf,
 }).strict();
 const fotoname = z.string().regex(/^[a-z0-9_]+$/);
+const dorfBlende = z.tuple([massDorf.int().min(5), massDorf.int().max(82)]).refine(([a,b]) => a < b);
 export const Dorfheute = z.object({
+  tempo: z.object({ quelle: z.string().min(1), feinteileM: dorfBlende, ranklaubM: dorfBlende }).strict(),
   muster: z.object({
     haus: z.literal(1684), block: z.literal(1709), wrack: z.tuple([z.number(),z.number()]),
     pfuetze: z.tuple([z.number(),z.number()]), strassen: z.tuple([z.number().int(),z.number().int()]),
@@ -410,6 +517,8 @@ export const Dorfheute = z.object({
         halme: z.tuple([z.number().int().min(50).max(140),z.number().int().min(15).max(48),z.number().int().min(3).max(14)]),
         breite: z.tuple([z.literal(1),massDorf,massDorf]).refine(([a,b,c])=>a<b && b<c),
         wechselM: z.tuple([spanneDorf,spanneDorf,spanneDorf]).refine(([a,b,c])=>a[0]<a[1] && a[1]<=b[0] && b[0]<b[1] && b[1]<=c[0] && c[0]<c[1] && c[1]<=40),
+        wechselTempoM: z.tuple([spanneDorf,spanneDorf,spanneDorf]).refine(([a,b,c])=>
+          a[0]>=6 && a[0]<a[1] && a[1]<=b[0] && b[0]<b[1] && b[1]+.5<=c[0] && c[0]<c[1] && c[1]<=40),
         rosettenJeM2: massDorf.max(.5),
       }).strict(),
       scan: z.object({
@@ -443,13 +552,30 @@ export const Dorfheute = z.object({
     tuerBreiteM: massDorf.min(.95).max(1.1), tuerHoeheM: massDorf.min(2).max(2.2), laibungM: massDorf.min(.15).max(.20),
   }).strict(),
   kalk: z.object({ warmgrau: Hex, sand: Hex, stark: anteilDorf.max(.25),
-    stellen: z.tuple([massDorf.int(),massDorf.int(),massDorf.int()]) }).strict(),
+    stellen: z.tuple([massDorf.int(),massDorf.int(),massDorf.int()]),
+    hochpassM: massDorf.max(.35), kalkgrund: z.number().min(.95).max(1.05), flickenM: z.tuple([massDorf,massDorf]),
+    regenM: spanneDorf, spritzM: spanneDorf,
+  }).strict(),
   werkstatt: z.object({ breiteAbM: massDorf, tiefeAbM: massDorf, laibungM: massDorf.min(.20).max(.30) }).strict(),
   brennholz: anteilDorf,
   randAbM: massDorf, aufgabeAmRand: anteilDorf, verlassen: anteilDorf, dachbruch: anteilDorf,
   scheibenverlust: z.tuple([z.literal(0), anteilDorf, anteilDorf]), bretter: anteilDorf, flicken: anteilDorf,
   epochen: z.object({ hof: epocheDorf, nachkrieg: epocheDorf, siebziger: epocheDorf, neu: epocheDorf }).strict(),
-  wuchs: z.object({ feuchteMin: anteilDorf, weinblatt: spanneDorf, balkonHoehe: spanneDorf, dachHoehe: spanneDorf }).strict(),
+  wuchs: z.object({ feuchteMin: anteilDorf, weinblatt: spanneDorf, balkonHoehe: spanneDorf, dachHoehe: spanneDorf,
+    giebelefeu: z.object({
+      haus: z.literal(506), stammM: massDorf.max(.04), haftwurzelM: massDorf.max(.009),
+      bodenEinstandM: massDorf.max(.05), bueschelabstandM: spanneDorf.refine(([a])=>a>=.10),
+      hangM: spanneDorf.refine(([a,b])=>a>=.10 && b<=.40),
+      zungeM: spanneDorf.refine(([a,b])=>a>=.05 && b<=.40), lichtsucheM: massDorf,
+      tief: anteilDorf, blattton: z.array(massDorf.max(3)).length(3),
+      laub: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).length(3), sockelzoneM: massDorf,
+      sockelBreiteM: spanneDorf.refine(([a,b])=>a>=1.5 && b<=2.5),
+      polsterM: spanneDorf.refine(([a,b])=>a>=.025 && b<=.05),
+      triebM: spanneDorf.refine(([a,b])=>a>.05 && b<=.1),
+      kartenkanteM: spanneDorf.refine(([a,b])=>a>=.6 && b<=1.1),
+      reihenabstandM: massDorf.min(.32).max(.45), ferneM: massDorf.int().min(25).max(52),
+    }).strict(),
+  }).strict(),
   zubehoer: z.object({ modulBreite: massDorf, modulLaenge: massDorf, spiegel: massDorf, fassHoehe: massDorf,
     fassDurchmesser: massDorf, beetBreite: massDorf, beetTiefe: massDorf }).strict(),
 }).strict().refine(d => d.randAbM < d.strasse.radiusM);
@@ -3232,6 +3358,22 @@ export const Wildbachplan = z.object({
   krautJeMeter: positivSI, wurzelJeMeter: positivSI,
   kiesJeMeter: positivSI, farnJeMeter: positivSI, totholz: z.array(z.number().int().nonnegative()),
   gischtJeFall: z.number().int().positive(), nah: positivSI, tonBezug: positivSI,
+  fein: z.object({
+    absorptionProM: z.tuple([positivSI, positivSI, positivSI]).refine(([r,g,b]) => r > g && g > b,
+      'Im klaren Wildbach wird Rot stärker als Grün und Grün stärker als Blau absorbiert'),
+    streuungProM: positivSI, schluffProM: positivSI, gebietKm2: positivSI, speicherMmH: positivSI,
+    hubMaxM: positivSI.max(.08), welleM: positivSI, welleMaxM: positivSI,
+    filmM: positivSI.max(.08), nachlaufM: positivSI.min(1).max(2),
+    aufprallM: z.tuple([positivSI.min(.20), positivSI.max(.60)]).refine(([a,b]) => a < b),
+    gischtMm: z.tuple([positivSI, positivSI]).refine(([a,b]) => a < b),
+    spannungNProM: positivSI,
+    // Wellenlänge und Höhe (Tal bis Kamm) in m, Winkel zur Strömung in Grad.
+    wellen: z.array(z.tuple([positivSI.min(.05).max(.40), positivSI, z.number().min(-90).max(90)]))
+      .length(3).refine(w => w.reduce((s,[,h]) => s+h,0) < .02),
+    seggenJeMeter: positivSI,
+    ton: z.object({ fallHz: positivSI, laufHz: positivSI, bezugMeter: positivSI, gleitSekunden: positivSI })
+      .strict().refine(t => t.fallHz < t.laufHz),
+  }).strict().refine(f => f.welleM <= f.welleMaxM),
 }).strict().refine(b => b.totholz.every(i => i < b.stufen.length), 'Totholz braucht eine Stufe')
   .refine(b => b.rauschsteine.every(([i]) => i < b.stufen.length)
     && new Set(b.rauschsteine.map(([i]) => i)).size === b.rauschsteine.length, 'Höchstens ein Rauschstein je Kolk')

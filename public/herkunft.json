@@ -133,6 +133,13 @@
   "quelle": "Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Mimik und Augen seit D773 aus Grundnetz und Formzielen von MPFB (CC0) mit tools/menschkopf.mjs, Kopfform seit D779 mit dem statistischen Kopfmodell GNM Head v4 von Google (github.com/google/GNM, Apache 2.0) aus je zwei eigenen Bildern frei erfundener Menschen berechnet (tools/gesicht; Bilder am 26.12.2026 mit ChatGPT (OpenAI) erzeugt, docs/bilder/zielbild/g150-<figur>-vorn-01.jpg und -profil-01.jpg), kein Scan und kein Foto einer wirklichen Person, Hautfarbe aus denselben beiden Bildern, verdeckte Stellen aus der Studie, Kleidung, Stiefel, Hände und Stoffe eigene Arbeit (tools/bewohnerschnitt.mjs, tools/bewohnerkleid.mjs, tools/brustbein.mjs, Stoffsimulation tools/kleidbau.py), Haar und Bart aus tools/haarbau.mjs, tools/haarfoto.mjs und tools/bartfoto.mjs berechnet; gebaut mit FIGUR=<figur> tools/heldfein.mjs, die ferne Fassung mit tools/fernfigur.mjs; Skelett aus assets/referenz/brachgaengerin.glb"
  },
  {
+  "datei": "held/m-foerster-schneider.glb, held/m-foerster-schneider-fern.glb und held/schneider/*.webp",
+  "rolle": "Förster mit Kleidung aus Schnittmustern, nah und fern, hinter ?schneider=1 (D1690)",
+  "autor": "BRACHLAND-Eigenbau, Körper, Kopf, Haar und Stiefel wie held/m-foerster-fein.glb",
+  "lizenz": "wie held/m-foerster-fein.glb, Kleidung eigene Arbeit, Stoffscans CC0",
+  "quelle": "Hemd, Weste und Hose eigene Schnitte und Stoffsimulation unter tools/schneiderei, Stoffscans von Poly Haven und ambientCG (Tabelle zu D1690 weiter unten)"
+ },
+ {
   "datei": "held/held-clips.glb",
   "rolle": "Clips der Hauptfigur (D175, nur Knochen)",
   "autor": "Quaternius",

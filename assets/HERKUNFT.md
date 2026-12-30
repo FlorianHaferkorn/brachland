@@ -224,6 +224,7 @@ Die drei aufbereiteten Modelle in `assets/referenz/` bleiben außerhalb des PWA-
 | `held/w-magd-fein.glb` und `held/w-magd-fern.glb` | Magd, nah und fern (D920) | BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner, Alexander Antipov und Google (GNM Head) | CC BY 4.0 (Kopf), Apache 2.0 (Kopfform), übrige Teile CC0 | Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Mimik und Augen seit D773 aus Grundnetz und Formzielen von MPFB (CC0) mit `tools/menschkopf.mjs`, Kopfform seit D779 mit dem statistischen Kopfmodell GNM Head v4 von Google (github.com/google/GNM, Apache 2.0) aus zwei eigenen Bildern einer frei erfundenen Frau berechnet (`tools/gesicht`; Bilder am 22.12.2026 von Flo mit Googles Bild-KI erzeugt, Herkunftssiegel C2PA in der Datei, `docs/bilder/zielbild/g150-magd-vorn-01.jpg` und `-profil-01.jpg`), kein Scan und kein Foto einer wirklichen Person, Hautfarbe aus denselben beiden Bildern, verdeckte Stellen aus der Studie, Kleidung, Stiefel, Hände und Stoffe eigene Arbeit (`tools/magdteile.mjs`, `tools/magdkleid.mjs`, Stoffsimulation `tools/kleidbau.py`), Haar aus `tools/haarbau.mjs` berechnet, Bewegungen am Bach von Hand gesetzt (`assets/clips/magd-bach.json`); gebaut mit `FIGUR=magd tools/heldfein.mjs`, die ferne Fassung mit `tools/fernfigur.mjs`; Skelett aus `assets/referenz/brachgaengerin.glb` |
 | `held/m-bursche-fein.glb`, `held/m-bursche-fern.glb`, `held/m-wirt-fein.glb`, `held/m-wirt-fern.glb`, `held/w-alte-fein.glb` und `held/w-alte-fern.glb` | Bursche, Wirt und die Alte, nah und fern (D929) | BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner, Alexander Antipov und Google (GNM Head) | CC BY 4.0 (Kopf), Apache 2.0 (Kopfform), übrige Teile CC0 | Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Mimik und Augen seit D773 aus Grundnetz und Formzielen von MPFB (CC0) mit `tools/menschkopf.mjs`, Kopfform seit D779 mit dem statistischen Kopfmodell GNM Head v4 von Google (github.com/google/GNM, Apache 2.0) aus je zwei eigenen Bildern frei erfundener Menschen berechnet (`tools/gesicht`; Bilder am 23.12.2026 von Flo mit Googles Bild-KI erzeugt, Herkunftssiegel C2PA in der Datei, `docs/bilder/zielbild/g150-<figur>-vorn-01.jpg` und `-profil-01.jpg`), kein Scan und kein Foto einer wirklichen Person, Hautfarbe aus denselben beiden Bildern, verdeckte Stellen aus der Studie, Kleidung, Stiefel, Hände und Stoffe eigene Arbeit (`tools/bewohnerschnitt.mjs`, `tools/bewohnerkleid.mjs`, `tools/brustbein.mjs`, Stoffsimulation `tools/kleidbau.py`), Haar aus `tools/haarbau.mjs` und `tools/haarkurz.mjs` berechnet; gebaut mit `FIGUR=<figur> tools/heldfein.mjs`, die ferne Fassung mit `tools/fernfigur.mjs`; Skelett aus `assets/referenz/brachgaengerin.glb` |
 | `held/m-foerster-fein.glb`, `held/m-foerster-fern.glb`, `held/w-schmiedin-fein.glb` und `held/w-schmiedin-fern.glb` | Förster und Schmiedin, nah und fern (D1353, D1354) | BRACHLAND-Eigenbau auf Quaternius, MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier), thunk3d.scanner, Alexander Antipov und Google (GNM Head) | CC BY 4.0 (Kopf), Apache 2.0 (Kopfform), übrige Teile CC0 | Kopf stark verändert nach „Human“ von thunk3d.scanner (sketchfab.com/3d-models/human-ba56b4630f77467f9df8beec32772860) und „Female Head Textured“ von Alexander Antipov (sketchfab.com/3d-models/female-head-textured-e774147bf2224e6f83ec89f67ec2ecb6) auf dem CC0-Grundnetz von MPFB, Mimik und Augen seit D773 aus Grundnetz und Formzielen von MPFB (CC0) mit `tools/menschkopf.mjs`, Kopfform seit D779 mit dem statistischen Kopfmodell GNM Head v4 von Google (github.com/google/GNM, Apache 2.0) aus je zwei eigenen Bildern frei erfundener Menschen berechnet (`tools/gesicht`; Bilder am 26.12.2026 mit ChatGPT (OpenAI) erzeugt, `docs/bilder/zielbild/g150-<figur>-vorn-01.jpg` und `-profil-01.jpg`), kein Scan und kein Foto einer wirklichen Person, Hautfarbe aus denselben beiden Bildern, verdeckte Stellen aus der Studie, Kleidung, Stiefel, Hände und Stoffe eigene Arbeit (`tools/bewohnerschnitt.mjs`, `tools/bewohnerkleid.mjs`, `tools/brustbein.mjs`, Stoffsimulation `tools/kleidbau.py`), Haar und Bart aus `tools/haarbau.mjs`, `tools/haarfoto.mjs` und `tools/bartfoto.mjs` berechnet; gebaut mit `FIGUR=<figur> tools/heldfein.mjs`, die ferne Fassung mit `tools/fernfigur.mjs`; Skelett aus `assets/referenz/brachgaengerin.glb` |
+| `held/m-foerster-schneider.glb`, `held/m-foerster-schneider-fern.glb` und `held/schneider/*.webp` | Förster mit Kleidung aus Schnittmustern, nah und fern, hinter `?schneider=1` (D1690) | BRACHLAND-Eigenbau, Körper, Kopf, Haar und Stiefel wie `held/m-foerster-fein.glb` | wie `held/m-foerster-fein.glb`, Kleidung eigene Arbeit, Stoffscans CC0 | Hemd, Weste und Hose eigene Schnitte und Stoffsimulation unter `tools/schneiderei`, Stoffscans von Poly Haven und ambientCG (Tabelle zu D1690 weiter unten) |
 | `held/held-clips.glb` | Clips der Hauptfigur (D175, nur Knochen) | Quaternius | CC0 | Universal Animation Library 2 (Schwertkombos, Block, Rückstoss, Taumeln) und die Clips der alten Wanderin (Quaternius-Rig, eigene Waffenclips), übertragen mit `tools/heldbau.py` |
 | `held/held-clips.glb` (Clips `Messer_*`, `Geraet_Blasebalg`; seit D429 `Axt_*`, `Axt_Hieb` statt `Axe_Overhead`) | Langes Messer und Räucherkanne (D414), Zweihand-Fällaxt (D429); D452: Körper von `Axt_Hieb`/`Axt_Schwer` von Hand nachgezogen nach Messwerten (Becken, Rumpfneigung, Zeiten) aus dem Commons-Video *Wood cleaving - 2016* (CC BY-SA 4.0, Jarek Tuszyński) — Zahlen als Vorlage, keine Pose übernommen | eigene Arbeit (BRACHLAND), Rig Quaternius | CC0 | Schlüsselbilder in `tools/waffenclips.py` auf der alten Wanderin (`public/figuren/wanderin.glb`), über die Weltformel auf die Hauptfigur mit `tools/clipnachbau.py`, eingefügt mit `tools/clipnachbau.mjs` D456: alle Clips aus Schlüsselbildern neu gebaut (eigene Arbeit, `tools/waffenclips.py`), dazu `Klinge_Hieb_A/B`, `Klinge_Schwer`, `Klinge_Lauf`, `Klinge_Block`, `Hirsch_*`, `Koerper_*` — Vorlagen: Fechtbücher (Liechtenauer/Ringeck, Meyer; gemeinfrei) und USDA *An Ax to Grind*; keine fremde Animation; 45 Clips, 1024 KB D460: Fortbewegung (`Koerper_Gang`, `_Laufschritt` = `Run`, `_Sprint`, `_Anlauf`, `_Abstoppen`, `_Wenden_*`, `_Kehrt_*`, `_Rolle` = `Roll`, `_Sprung_*`, `_Klettern`, `_Schwimmen`) und Trage-Huten (`Axt_Trage`, `Speer_Trage`, `Messer_Trage`) — eigene Arbeit, gerechnet in `tools/waffenclips.py` nach Kennwerten der Ganganalyse (Zahlen als Anker, keine fremde Animation); `Run_Paket`, `Roll_Paket` sind die umbenannten Paketclips (Quaternius, CC0); 68 Clips, 1339 KB |
 | `held/held-clips-video.glb` (D953, D955, nur `?videoclips=1`) | Elf Clips nach Aufnahmen und drei eigene ohne Aufnahme, `Koerper_Ergeben` (D957) sowie `Gegner_Hieb_A` und `Gegner_Hieb_B` (D1241, geladen auch mit `?kampfbild=1`), auf dem Skelett von `held-clips.glb` | Schlüsselposen BRACHLAND nach: „Tameshigiri“, Jan Weiss (CC0); Touché, University of Bath, Javier Dehesa, Andrew Vidler, Christof Lutteroth, Julian Padget (CC BY 4.0, doi.org/10.15125/BATH-00754, bearbeitet); US Army TF-25 (gemeinfrei); US Marine Corps, DVIDS 756766 und 756798, Bruce Hardcastle, DVIDS 759307, GySgt Travis Titopace (gemeinfrei) | wie Quellen | `docs/design/BRACHLAND_Waffenbewegungen_v1.md` §11 |
@@ -506,3 +507,60 @@ Alle Ausgangsdateien lokal von Flo am 27.12.2026 freigegeben. `tools/mustermater
 Dateien: dorf-1684-concrete_wall_008-Diffuse.webp, dorf-1684-concrete_wall_008-arm.webp, dorf-1684-concrete_wall_008-nor_gl.webp, dorf-1684-corrugated_iron_02-Diffuse.webp, dorf-1684-corrugated_iron_02-arm.webp, dorf-1684-corrugated_iron_02-nor_gl.webp, dorf-1684-grey_plaster_02-Diffuse.webp, dorf-1684-grey_plaster_02-arm.webp, dorf-1684-grey_plaster_02-nor_gl.webp, dorf-1684-roof_tiles_14-Diffuse.webp, dorf-1684-roof_tiles_14-arm.webp, dorf-1684-roof_tiles_14-nor_gl.webp, dorf-1684-rusty_metal_shutter-Diffuse.webp, dorf-1684-rusty_metal_shutter-arm.webp, dorf-1684-rusty_metal_shutter-nor_gl.webp, dorf-1684-white_rough_plaster-Diffuse.webp, dorf-1684-white_rough_plaster-arm.webp, dorf-1684-white_rough_plaster-nor_gl.webp.
 
 Urheber bei Poly Haven: Rob Tuytel (white_rough_plaster, grey_plaster_02, plaster_grey_04, roof_tiles_14), Dario Barresi und Charlotte Baglioni (concrete_wall_008), Jenelle van Heerden und Sergej Majboroda (corrugated_iron_02), Charlotte Baglioni (rusty_metal_shutter).
+
+## Kleidung des Försters (D1690, abgerufen am 27.12.2026)
+
+Flo hat die lokalen Scans unter `.cache/stoffscans/` freigegeben.
+[Poly Haven](https://polyhaven.com/license) und [ambientCG](https://ambientcg.com/index.php#license)
+stellen das Material unter [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) bereit.
+`tools/schneiderei/stoffkarten.mjs` kombiniert die Helligkeitsstreuung mit den Grundfarben
+der eigenen Schnitte und packt sie zusammen mit OpenGL-Normale XY und Rauheit in vier
+WebP-Dateien, im Spiel unter `public/figuren/held/schneider/`. Die Kachelmaße stammen aus der
+Übergabe der Leitung, die Maße für ambientCG sind Setzungen.
+
+| Datei | Scan | Kachel in cm |
+|---|---|---|
+| `leinen.webp` | [Poly Haven · rough_linen](https://polyhaven.com/a/rough_linen), colormass und Rico Cilliers | 27,1 × 27,1 |
+| `loden.webp` | [Poly Haven · caban](https://polyhaven.com/a/caban), colormass und Rico Cilliers, mit schwachen Filzwolken aus [ambientCG · Fabric034](https://ambientcg.com/view?id=Fabric034) | 27,4 × 27,4 und 30 × 30 für die Filzwolken mit Übergang zum Kachelrand |
+| `wollkoeper.webp` | [Poly Haven · poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone), colormass und Rico Cilliers | 27,0 × 27,6 |
+| `leder.webp` | [ambientCG · Leather014](https://ambientcg.com/view?id=Leather014) | 40 × 40 |
+
+[Poly Haven · brown_leather](https://polyhaven.com/a/brown_leather) von Rob Tuytel
+(40 × 40 cm) bleibt die freigegebene Reserve und wird nicht in die vier Karten eingerechnet.
+
+## Oberflächen des Försterhauses (D1720/D1721, 28.12.2026)
+
+Die fünf Freigaben, CC0 und Kantenlängen stammen von Flo. Die lokale Quellenliste
+`.cache/hausscans/quellen.json` belegt je Rohkarte die URL, Dateigröße und SHA-256.
+Die Urheberangaben stammen aus der Projektübergabe vom 28.12.2026. Die Rohdateien bleiben lokal.
+
+| Scan und Quelle | Autorennachweis | Lizenz | Kante | Dateien unter `public/material/haus6/` |
+|---|---|---|---|---|
+| [worn_mossy_plasterwall](https://polyhaven.com/a/worn_mossy_plasterwall) | Amal Kumar (Poly Haven) | CC0 | 1,80 m | `kalk-farbe.webp`, `kalk-relief.webp` |
+| [damaged_plaster](https://polyhaven.com/a/damaged_plaster) | Amal Kumar (Poly Haven) | CC0 | 1,85 m | `bruch-farbe.webp`, `bruch-relief.webp` |
+| [wood_planks_grey](https://polyhaven.com/a/wood_planks_grey) | Rob Tuytel (Poly Haven) | CC0 | 1,50 m | `holz-farbe.webp`, `holz-relief.webp`, Streifen 1–2 |
+| [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva und Rico Cilliers (Poly Haven) | CC0 | 1,80 m | `holz-farbe.webp`, `holz-relief.webp`, Streifen 3–4 |
+| [green_rough_planks](https://polyhaven.com/a/green_rough_planks) | Rob Tuytel (Poly Haven) | CC0 | 1,50 m | `holz-farbe.webp`, `holz-relief.webp`, Streifen 5–6 |
+
+[Packwerkzeug](../tools/hausbau/scans.mjs) für sRGB-Farbe und lineare OpenGL-Normale mit
+Höhe im Alphakanal des Putzes und Rauheit im Alphakanal des Holzes. `rest-farbe.webp` und
+`rest-relief.webp` verwenden den Dach- und Steinausschnitt von D298/D365, CC0,
+[Quellen und Autoren](../public/material/hof-scans.json). Die Spielnetze
+`hausbau/foersterhaus-r7-nah.glb`, `hausbau/foersterhaus-r7-mittel.glb`,
+`hausbau/foersterhaus-r7-fern.glb` sowie
+`hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb` und
+`hausbau/foersterhaus-r6-fern.glb` sind Eigenbauten aus dem [Hausblatt](../content/hausblaetter/foersterhaus.json).
+
+**Runde 8** ergänzt `hausbau/foersterhaus-r8-nah.glb`, `hausbau/foersterhaus-r8-mittel.glb`
+und `hausbau/foersterhaus-r8-fern.glb`. Beide Vorlagen von Poly Haven stehen unter
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Bearbeitung und Weitergabe
+im Spiel sind erlaubt. Die Bildanhänge dienen nur dem Vergleich.
+
+- [old_stone_wall](https://polyhaven.com/a/old_stone_wall), Charlotte Baglioni, 2 × 2 m.
+  Unteres rechtes Feld gemäß [Hausatlas](../public/material/haus-scans.json) und
+  [Höhenbeleg](../public/material/hoehe.json). Der [Zuschnitt](../tools/hausbau/mauer.mjs)
+  liefert `material/haus8/mauer-farbe.webp` und `material/haus8/mauer-relief.webp`.
+  [Bruchnetz](../tools/hausbau/bruch.py) aus der relativen Scan-Höhe, 1 m² Ausschnitt.
+- [rocks_ground_01](https://polyhaven.com/a/rocks_ground_01), Rob Tuytel, 2 × 2 m.
+  Die vorhandenen Karten `schutt-farbe.webp` und `schutt-normal.webp` liefern Umrisse und
+  Gruppenabstände für die Nahstufe. Modellierte Kalkstücke mit angenäherter Dicke.

@@ -127,6 +127,14 @@ const ringe = (natur: boolean) => /* glsl */ `
   }
 `;
 
+/** Derselbe Regen und dieselbe Ringfront wie auf der Straße. Im Bach
+ * liefert der Aufrufer die mit dem Wasser wandernden Koordinaten. */
+export function bindeTropfenringe(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.uniforms.uRegenzeit = u.uRegenzeit;
+  shader.uniforms.uSchauer = u.uSchauer;
+  shader.fragmentShader = 'uniform float uRegenzeit, uSchauer;\n' + wasserort + ringe(false) + shader.fragmentShader;
+}
+
 const muldenkarte = 'uniform sampler2D uMulden; uniform vec3 uMuldenort;\n';
 const ortsbild = /* glsl */ `
   uniform samplerCube uOrtsbild;

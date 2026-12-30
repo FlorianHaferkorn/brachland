@@ -12,6 +12,9 @@ import { baueLidschlag } from '../src/spieler/lidschlag.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
 
 const ORDNER = process.env.FIGUREN ?? 'public/figuren/held';
+// D1570: Eine einzelne Nahprobe mit dem unveränderten Dorf gemeinsam prüfen.
+const probe = process.env.FOERSTERPROBE;
+const nahdatei = (d: string) => d === 'm-foerster' && probe ? probe : `${ORDNER}/${d}-fein.glb`;
 const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 lader.register(parser => { parser.loadTextureImage = async () => new THREE.Texture(); return { name: 'Netzprobe' }; });
 const lade = (p: string) => lader.parseAsync(Uint8Array.from(readFileSync(p)).buffer, '');
@@ -31,21 +34,44 @@ const SCHEITEL: Record<string, number> = { bursche: 1.795, wirt: 1.792, alte: 1.
 /** Bilder einer Datei: Name und Prüfsumme, mit `deckung` nur die mit Deckkraft (WebP: Merker im Kopf `VP8X`). */
 const bilderVon = (f: string, deckung = false) => { const r = readFileSync(f), n = r.readUInt32LE(12), j = JSON.parse(r.subarray(20, 20 + n).toString()); return new Map<string, string>(j.images.map((q: { name: string; bufferView: number }) => { const v = j.bufferViews[q.bufferView], o = 28 + n + (v.byteOffset ?? 0); if (deckung && !(r.toString('latin1', o + 12, o + 16) === 'VP8X' && r[o + 20]! & 16)) return ['', '']; return [q.name, createHash('sha1').update(r.subarray(o, o + v.byteLength)).digest('hex')]; })); };
 { // Geteilt wird nach Namen: Dahinter muss in jeder Datei dasselbe Bild stehen.
-  const alle = ['w-magd', 'w-waldlaeufer', ...Object.values(FIGUREN).map(f => f.datei)].map(d => [d, bilderVon(`${ORDNER}/${d}-fein.glb`)] as const);
+  const alle = ['w-magd', 'w-waldlaeufer', ...Object.values(FIGUREN).map(f => f.datei)].map(d => [d, bilderVon(nahdatei(d))] as const);
   for (const name of GETEILTE_BILDER) { const mit = alle.filter(([, b]) => b.has(name)); for (const [d, b] of mit) assert.equal(b.get(name), mit[0]![1].get(name), `${d}: ${name} weicht von ${mit[0]![0]} ab`); }
   // D1226: Ein Bild mit Deckkraft, das nicht auf der Liste steht, verliert sie beim Hochladen.
-  for (const datei of ['w-magd', 'w-waldlaeufer', ...Object.values(FIGUREN).map(f => f.datei)]) { const mit = [...bilderVon(`${ORDNER}/${datei}-fein.glb`, true).keys()].filter(Boolean); assert.equal(mit.length, 1, `${datei}: genau ein Haarbild mit Deckkraft`); assert(BILDER_MIT_DECKUNG.has(mit[0]!), `${datei}: ${mit[0]} fehlt in BILDER_MIT_DECKUNG`); }
+  for (const datei of ['w-magd', 'w-waldlaeufer', ...Object.values(FIGUREN).map(f => f.datei)]) { const mit = [...bilderVon(nahdatei(datei), true).keys()].filter(Boolean); assert.equal(mit.length, 1, `${datei}: genau ein Haarbild mit Deckkraft`); assert(BILDER_MIT_DECKUNG.has(mit[0]!), `${datei}: ${mit[0]} fehlt in BILDER_MIT_DECKUNG`); }
 }
 { // D1342: Das Fernmodell backt dieselben Stoffwerte, die der Schattierer in der Nähe rechnet.
   const s = readFileSync('tools/fernfigur.mjs', 'utf8').match(/STOFFLICHT = (\{[^}]*\})/)![1]!; assert.deepEqual(Object.fromEntries([...s.matchAll(/(\w+): ([\d.]+)/g)].map(m => [m[1], +m[2]!])), { ...STOFFLICHT });
 }
 for (const [figur, { datei, treffer, ort }] of Object.entries(FIGUREN)) {
   const wahl = bewohnerWahl(figur, 0, undefined, ort ?? 'dorf-' + figur)!; assert.equal(bewohnerNahPfad(wahl), `/figuren/held/${datei}-fein.glb`); assert.equal(bewohnerPfad(wahl), `/figuren/held/${datei}-fern.glb`); assert.equal(bewohnerNahPfad(bewohnerWahl(figur, 0, undefined, 'anderswo')), null, 'nur am eigenen Ort');
-  const { scene } = await lade(`${ORDNER}/${datei}-fein.glb`); legeGestaltAn(scene, { ...wahl, haar: 'Long' });
+  assert.equal(bewohnerNahPfad(wahl, true), figur === 'foerster' ? '/.cache/d1575-foerster-4.glb' : bewohnerNahPfad(wahl));
+  assert.equal(bewohnerNahPfad(wahl, 5), figur === 'foerster' ? '/.cache/d1575-foerster-5.glb' : bewohnerNahPfad(wahl));
+  const { scene, animations: eigeneClips } = await lade(nahdatei(datei)); legeGestaltAn(scene, { ...wahl, haar: 'Long' });
   const netze = netzeVon(scene), sichtbar = netze.filter(o => o.visible && o.name !== 'Wimpern') /* entstehen erst im Spiel (D1237), im Modell zählen sie nicht */, dreiecke = sichtbar.reduce((s, o) => s + o.geometry.index!.count / 3, 0);
   assert.equal(new Set(netze.map(o => o.skeleton)).size, 1, figur + ': eine Knochenpalette');
   assert.deepEqual(sichtbar.map(o => o.name).sort(), ['Haar_Long', 'Kopf', 'Magd_Kleid_Feet'], figur);
-  assert(dreiecke > 40_000 && dreiecke <= 76_000, `${figur}: ${dreiecke} Dreiecke`);
+  // Mehr Dreiecke für den Faltenwurf nur in der beauftragten Försterprobe.
+  const zuschnitt = figur === 'foerster' && (probe || process.env.FIGUREN);
+  if (zuschnitt) {
+    assert(readFileSync(nahdatei(datei)).length <= 3200 * 1024, 'Försterprobe über 3.200 KB');
+    if (probe) {
+      const kleid = sichtbar.find(n => n.name === 'Magd_Kleid_Feet')!;
+      const material = kleid.material as THREE.MeshStandardMaterial;
+      assert.equal(eigeneClips.length, 0, 'Eigene Clips würden die Standhand überlagern');
+      if (process.env.FOERSTERSTOFF === '5') {
+        assert.equal(material.userData.foersterstoff, 5, 'Falsche Försterprobe');
+        assert.equal(material.userData.filzabgleich.length, 3);
+        assert(material.userData.filzabgleich.every((v: number) => v >= .35 && v <= 1.8));
+      }
+      assert(material.userData.stofffall && material.aoMap, 'Faltenkarte fehlt');
+      const uv = kleid.geometry.getAttribute('uv1');
+      assert.equal(uv.count, kleid.geometry.getAttribute('position').count);
+      for (let i = 0; i < uv.count; i++) {
+        assert(uv.getX(i) >= 0 && uv.getX(i) <= 1 && uv.getY(i) >= 0 && uv.getY(i) <= 1);
+      }
+    }
+  }
+  assert(dreiecke > 40_000 && dreiecke <= (zuschnitt ? 90_000 : 76_000), `${figur}: ${dreiecke} Dreiecke`);
   for (const o of netze) { const g = o.geometry.getAttribute('skinWeight'); for (let i = 0; i < g.count; i++) assert(Math.abs(g.getX(i) + g.getY(i) + g.getZ(i) + g.getW(i) - 1) < .02, `${figur} ${o.name} Gewichtssumme`); }
   const huelle = netze.find(o => o.name === 'Schattenhuelle')!; assert(huelle.geometry.index!.count / 3 <= 4000); assert(nutzeSchattenhuelle(scene, 1)); assert.deepEqual(netze.filter(o => o.castShadow).map(o => o.name), ['Schattenhuelle']);
   assert(baueLidschlag(scene, () => 0), figur + ': Lidschluss fehlt'); assert(baueSohlenkontakt(scene), figur + ': Sohlenkontakt findet keine Stiefel');
@@ -68,6 +94,6 @@ for (const [figur, { datei, treffer, ort }] of Object.entries(FIGUREN)) {
     assert(tief < unten, `${figur} ${name}: Sohle ${tief.toFixed(3)} m über dem Boden`);
   }
   const fern = (await lade(`${ORDNER}/${datei}-fern.glb`)).scene, leicht = netzeVon(fern).sort((a, b) => a.name < b.name ? -1 : 1); assert.deepEqual(leicht.map(o => o.name), ['Fernfigur_Feet', 'Schattenhuelle']);
-  assert(leicht[0]!.geometry.index!.count / 3 <= 9000); assert(baueSohlenkontakt(fern), figur + ': Sohlenkontakt fern'); assert(bindeAnSkelett((await lade(`${ORDNER}/${datei}-fein.glb`)).scene, fern), figur + ': Knochen fehlen');
+  assert(leicht[0]!.geometry.index!.count / 3 <= 9000); assert(baueSohlenkontakt(fern), figur + ': Sohlenkontakt fern'); assert(bindeAnSkelett((await lade(nahdatei(datei))).scene, fern), figur + ': Knochen fehlen');
   console.log(`✓ ${figur}: ${dreiecke} Dreiecke, ${sichtbar.length} Netze, Schattenhülle ${huelle.geometry.index!.count / 3}, fern ${leicht[0]!.geometry.index!.count / 3}`);
 }
