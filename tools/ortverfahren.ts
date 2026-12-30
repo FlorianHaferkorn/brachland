@@ -236,7 +236,11 @@ if (ort === 'inventar') {
 const a = ladeAkte(ort);
 let ok = true;
 
-if (befehl === 'hausdaten') {
+if (befehl === 'auftrag') {
+  const args=ortsexport(a);
+  if (!args || args.some(s=>s.includes('\n'))) throw Error('Kein Exportauftrag für '+ort);
+  console.log(args.join('\n'));
+} else if (befehl === 'hausdaten') {
   console.log(JSON.stringify(hausdaten(a.region, rest)));
 } else if (befehl === 'strassenprobe') {
   console.log(JSON.stringify(strassenprobe(a.region, rest[0], rest[1], rest[2])));
@@ -279,7 +283,13 @@ if (befehl === 'hausdaten') {
   const ist = ortslicht
     ? (ortslicht === 'wolken' ? MILBINGER_WOLKENLICHT : MILBINGER_TAGESLICHT).sonnenstand.clone().normalize().multiplyScalar(100).toArray()
     : sonnenstandImQuelltext(readFileSync('src/world/stimmung.ts', 'utf8'), a.spiel.stimmung);
-  if (!ist) { ok = false; console.log(`STIMMUNG FEHLT: \`${a.spiel.stimmung}\` steht nicht in src/world/stimmung.ts. Diesen Block unverändert einfügen:\n\n${stimmungsVorlage(a)}\n`); }
+  if (a.hausbau) {
+    const zeit=Number(new URLSearchParams(a.spiel.bildschalter?.join('&')).get('zeit'));
+    const {himmelslicht}=await import('../src/world/sonnenlauf.js');
+    const v=himmelslicht(zeit).stand;
+    const cos=soll.reduce((s,n,i)=>s+n*v[i],0)/(100*Math.hypot(...v));
+    console.log('Sonnenbahn Tag 0 bei zeit='+zeit+', Winkelabstand '+(Math.acos(cos)*180/Math.PI).toFixed(6)+'°');
+  } else if (!ist) { ok = false; console.log(`STIMMUNG FEHLT: \`${a.spiel.stimmung}\` steht nicht in src/world/stimmung.ts. Diesen Block unverändert einfügen:\n\n${stimmungsVorlage(a)}\n`); }
   else if (ist.some((n, i) => Math.abs(n - soll[i]) > 0.5)) { ok = false; console.log(`STIMMUNG WEICHT AB: \`${a.spiel.stimmung}\` hat sonnenstand [${ist.join(', ')}] — nicht überschreiben, melden.`); }
   else console.log('STIMMUNG PASST');
 } else if (befehl === 'abnahme') {

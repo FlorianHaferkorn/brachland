@@ -25,7 +25,7 @@ export function blattlicht(m:MeshStandardMaterial) {
 
 // Durchlass der dünnen Blattfläche nach der Schattenprobe. Das direkte
 // Licht wird für jede Lichtquelle auf Vorder- und Rückseite verteilt.
-function gegenlicht(shader:string,anteil:string) {
+export function gegenlicht(shader:string,anteil:string) {
   const licht=ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,',`
     gegenlicht += max(0.,-dot(geometryNormal,directLight.direction))
       * directLight.color * BRDF_Lambert(material.diffuseColor);

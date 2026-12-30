@@ -83,6 +83,11 @@ def hindernisse(haus: Bau) -> list[dict]:
         for u in b['achsen']['eingang'][::2]:
             mitte = (u+x)/2
             wand(mitte-d,mitte+d,ende+d+2*a,w-m)
+        if b.get('reihenbau'):
+            # Das geöffnete Türblatt liegt innen am rechten Pfosten.
+            blatt = b['holz']['schalung']
+            achse = w-b['fenster']['ruecksprung']-b['fenster']['tiefe']
+            wand(x+spalt-blatt,x+spalt+blatt,achse-2*spalt,achse)
         return teile
     gruppen = defaultdict(list)
     for teil in haus.teile:
@@ -145,8 +150,13 @@ def flaechenteile(haus: Bau):
             if not vernagelt and random.Random(f"{b['saat']}/Glut/{x}/{y}/{z}").random() < .45:
                 glut = 255
         for index,(stoff, ring, uv) in enumerate(teil.netz.flaechen):
+            if haus.b.get('reihenbau') and stoff in ('efeu','efeujung'):
+                continue  # Ein gemeinsames Instanznetz in der Nahdatei.
             kern = stoff == 'ziegelkern'
             kennwert = glut
+            if stoff=='efeu' and haus.b.get('efeu',{}).get('blattkarte312'):
+                # Rolle 7 teilt sich Efeu mit Dachmoos. Nur Blatt-UV markieren.
+                kennwert = 255
             if 'nachbar' in haus.b:
                 stoff = {'innenkalk':'kalk','fensterholz':'laden','altleinen':'leinen',
                          'ziegelkern':'ersatzton','efeu':'moos'}.get(stoff,stoff)
@@ -240,13 +250,14 @@ def zuschnitt(haus: Bau):
 
 class Puffer:
     """Ein indexierter Zeichenaufruf. Getrennte Sichten vermeiden dreifache GPU-Kopien."""
-    def __init__(self) -> None:
+    def __init__(self, gross: bool = False) -> None:
+        self.gross = gross
         self.ecken = {}
         self.indizes = bytearray()
 
     def dreieck(self, dreieck: tuple) -> None:
         for ecke in dreieck:
-            self.indizes.extend(struct.pack('<H', self.ecken.setdefault(ecke, len(self.ecken))))
+            self.indizes.extend(struct.pack('<I' if self.gross else '<H', self.ecken.setdefault(ecke, len(self.ecken))))
 
     def schreiben(self, g: dict, daten: bytearray, gruppe: str) -> None:
         anzahl = len(self.ecken)
@@ -257,7 +268,7 @@ class Puffer:
             g['bufferViews'].append(dict(buffer=0, byteOffset=len(daten), byteLength=len(inhalt),
                                          target=34963 if index else 34962))
             g['accessors'].append(dict(bufferView=idx, componentType=typ, type=format,
-                                       count=len(inhalt)//2 if index else anzahl, **werte))
+                                       count=len(inhalt)//(4 if typ==5125 else 2) if index else anzahl, **werte))
             daten.extend(inhalt)
             daten.extend(bytes(-len(daten)%4))
             return idx
@@ -268,15 +279,37 @@ class Puffer:
         kartierung = feld(b''.join(struct.pack('<HH', *p) for p in uv), 5123, 'VEC2', normalized=True)
         maske = feld(b''.join(map(bytes, farbe)), 5121, 'VEC4', normalized=True)
         attribute = dict(POSITION=position, TEXCOORD_0=kartierung, COLOR_0=maske)
-        g['meshes'][0]['primitives'].append(dict(attributes=attribute, indices=feld(self.indizes, 5123, 'SCALAR'),
+        g['meshes'][0]['primitives'].append(dict(attributes=attribute, indices=feld(self.indizes, 5125 if self.gross else 5123, 'SCALAR'),
                                                extras=dict(scheibe=gruppe == 'glas', gruppe=gruppe)))
+
+
+def laubdaten(haus: Bau) -> dict:
+    """Eine Vorlage und ihre Lage je Blatt, ohne Streuung beim Laden."""
+    from wandefeu import blatt,kartensicht,karten
+    n = Netz(haus.b,0,'heil','Efeu')
+    blatt(n,(0,0,0),1,0,0,False)
+    muster = [(x,z,-y) for _,ring,_ in n.flaechen for i in range(2,len(ring))
+              for x,y,z in (ring[0],ring[i-1],ring[i])]
+    orte = []
+    for teil in haus.teile:
+        for grund,laenge,neigung,winkel,jung in getattr(teil.netz,'blaetter',()):
+            x,y,z = teil.lage.punkt(grund)
+            orte.append((x,z,-y,laenge,neigung,winkel,jung))
+    if not orte or not muster:
+        raise ValueError('Kein Wandefeu')
+    teile = karten(haus.b)
+    sicht = base64.b64encode(kartensicht(teile,haus.b)).decode()
+    return dict(muster=muster,orte=orte,karten=teile,sicht=sicht)
 
 
 def glb(haus: Bau, abdruck: bytearray) -> tuple[bytes, dict]:
     """Spielmodell als vollständiges GLB im Speicher. Erst nach allen Budgetprüfungen schreiben."""
     b = haus.b
     extras = dict(stufe=STUFEN[haus.stufe], blatt=b)
-    if haus.stufe == 1:
+    reihe = b.get('reihenbau')
+    if reihe and haus.stufe==0:
+        extras['laub'] = laubdaten(haus)
+    if haus.stufe == 1 and not reihe:
         extras['abdruck'] = dict(breite=ABDRUCK[0],hoehe=ABDRUCK[1],rgba=base64.b64encode(abdruck).decode())
     if haus.stufe == 0:
         extras['hindernisse'] = hindernisse(haus)
@@ -297,12 +330,12 @@ def glb(haus: Bau, abdruck: bytearray) -> tuple[bytes, dict]:
              nodes=[dict(mesh=0)],
              accessors=[], bufferViews=[], meshes=[dict(primitives=[])])
     daten = bytearray()
-    gruppen = {k: Puffer() for k in ('fest', 'kalk', 'glas')}
+    gruppen = {k: Puffer(bool(reihe)) for k in ('fest', 'kalk', 'glas')}
     dreiecke = 0
     for art, dreieck in zuschnitt(haus):
         # Ab 65.535 Ecken wechselt der Packer auf 32-Bit-Indizes.
         # Vor dem nächsten Dreieck bis zu drei neue Ecken einplanen.
-        if len(gruppen[art].ecken) > 65531:
+        if not gruppen[art].gross and len(gruppen[art].ecken) > 65531:
             gruppen[art].schreiben(g, daten, art)
             gruppen[art] = Puffer()
         gruppen[art].dreieck(dreieck)
@@ -317,13 +350,20 @@ def glb(haus: Bau, abdruck: bytearray) -> tuple[bytes, dict]:
     datei = struct.pack('<4sIII4s', b'glTF', 2, laenge, len(kopf), b'JSON') + kopf
     datei += struct.pack('<I4s', len(daten), b'BIN\0') + daten
     aufrufe = len(g['meshes'][0]['primitives'])
-    if aufrufe > (5,3,2)[haus.stufe]:
-        raise ValueError(f'Zu viele Zeichenaufrufe: {aufrufe}')
+    # Das Haus selbst bleibt bei Kalk, Holz und Glas, auch in der Ferne.
+    if aufrufe > (3 if reihe else (5,3,2)[haus.stufe]):
+        raise ValueError(f'Zu viele Zeichenaufrufe am Hauskörper: {aufrufe}')
+    if reihe:
+        # Karten gelten durchgehend. Die Vorblätter enden mit der Mittelstufe.
+        from wandefeu import FORM,karten
+        dreiecke += 2*len(karten(b))
+        dreiecke += len(FORM)*sum(len(getattr(t.netz,'blaetter',())) for t in haus.teile)
+        aufrufe += 2 if haus.stufe<2 else 1
     befehl = ['node', str(Path(__file__).with_name('packen.mjs'))]
-    if not haus.stufe:
+    if not haus.stufe and not reihe:
         befehl.extend(map(str,ABDRUCK))
     datei = subprocess.run(befehl,input=datei, stdout=subprocess.PIPE, check=True).stdout
-    if not haus.stufe:
+    if not haus.stufe and not reihe:
         ende = struct.unpack_from('<I',datei,8)[0]
         abdruck.extend(datei[ende:])
         datei = datei[:ende]

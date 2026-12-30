@@ -46,6 +46,20 @@ export const MODELLHOF_LICHT = {
   belichtung: 1.95, schatten: .96,
 } as const;
 
+/**
+ * Siedlung am Reihenende (D1721). Sonne und Himmel aus `siedlungslicht` in `tools/hausbau/siedlung.py`: Sonne 4,1 mit
+ * (1 · 0,844 · 0,63), Himmel aus `alps_field_1k.hdr` über die Halbkugel gerechnet (2,25 · 2,96 · 4,23 auf waagerechtem Boden).
+ * Stärke mal Belichtung ergibt die Blender-Werte. Den Sonnenstand gibt die Tageszeit vor, das gebackene Licht hängt daran.
+ */
+export const SIEDLUNG_LICHT = {
+  sonne: new THREE.Color(1, .844, .63),
+  himmel: new THREE.Color(.53, .70, 1), erde: new THREE.Color(.42, .39, .26),
+  dunst: new THREE.Color('#b9c2c4'), nebelNah: 40, nebelFern: 420,
+  direkt: 2.48, hemisphaere: 2.56, umfeld: .30, belichtung: 1.65, schatten: 1,
+} as const;
+/** Weltausschnitt der Siedlung (x0, z0, x1, z1), Auslauf wie am Milbinger Straßenraum. */
+export const SIEDLUNG_RAHMEN = new THREE.Vector4(1296, -276, 1392, -196);
+
 const leuchtdichte = (farbe: THREE.Color) => .2126 * farbe.r + .7152 * farbe.g + .0722 * farbe.b;
 
 /** Streulicht im offenen Tal. Die Himmelsfarbe wechselt bei gleicher Leuchtdichte.

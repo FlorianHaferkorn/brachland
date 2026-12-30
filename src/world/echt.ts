@@ -221,6 +221,8 @@ export const MILBINGERBODEN_AN = MILBINGERDETAIL_AN && (weltteil('milbingerboden
 export const MILBINGERLICHT_AN = MILBINGERBODEN_AN && an('milbingerlicht');
 /** D344: D343-Tageslicht für den direkten Vergleich zur Wolkendecke. */
 export const MILBINGERKLAR_AN = an('milbingerklar');
+/** D1721: Licht der Blender-Vorlage an der Siedlung, nur mit `?musterhaus=2`. `?siedlungslicht=0` zeigt die Tagesstimmung. */
+export const SIEDLUNGSLICHT_AN = suche.get('siedlungslicht') !== '0';
 /** D345: DGM1-Fernrelief. Der Nullschalter erhält die D344-Kulisse für den Vergleich. */
 export const MILBINGERFERN_AN = MILBINGERLICHT_AN && suche.get('milbingerfern') !== '0';
 /**
