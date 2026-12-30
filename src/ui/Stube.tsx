@@ -10,14 +10,16 @@
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
-import { hatStubenbild, OBERFLAECHE } from './oberflaeche.js';
+import { hatStubenbild, OBERFLAECHE, STUBENSTART } from './oberflaeche.js';
+import { baueStubenmeldung, Stubengrenze, Stubentor, type Stubenstufe } from './stubenstart.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { FOERSTERSTOFF_STUFE, haltungFuer } from '../spieler/koerpermass.js';
-import { SCHNEIDER_AN } from '../spieler/schneiderstoff.js';
+import { SCHNEIDER_AN, schneiderBild } from '../spieler/schneiderstoff.js';
+import { straehnenBereit } from '../spieler/straehnen.js';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -30,6 +32,8 @@ import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett
 
 const S = PALETTE.stube;
 const Stubenbild = lazy(() => import('./Stubenbild.js'));
+/** D1729: Gestalt und Haltung hängen vor dem ersten Bild, sonst steht die Person kurz mit ausgebreiteten Armen und Rohstoffen da. */
+const nutzeVorBild = STUBENSTART ? useLayoutEffect : useEffect;
 
 /** Fensterlicht über den Tag: Morgen und Abend golden, Mittag kühl, Nacht ein Rest Mond. */
 function fensterLicht(tageszeit: number): { farbe: THREE.Color; staerke: number } {
@@ -43,6 +47,18 @@ type Bewohnerbild = { ortId: string; figur: string; blick: number; farben?: Ort[
 
 const nahPfad = (b: Bewohnerbild | null): string | null => { const w = b && bewohnerWahl(b.figur, b.blick, b.farben, b.ortId); return w ? bewohnerNahPfad(w) ?? null : null; };
 
+const vorgeladen = new Set<string>();
+/** D1729: Raumcode, Möbel und Person holen, sobald der Ortsknopf steht. Einmal je Ort, nur Räume mit Stubenbild. */
+export function ladeStubeVor(ort: Ort): void {
+  if (!STUBENSTART || !hatStubenbild(ort.id) || vorgeladen.has(ort.id)) return;
+  vorgeladen.add(ort.id);
+  import('./Stubenbild.js').then(m => m.ladeRaumVor(ort.id)).catch(() => { vorgeladen.delete(ort.id); });
+  const wahl = ort.art === 'bewohner' && ort.figur ? bewohnerWahl(ort.figur, ort.blick ?? 0, ort.farben, ort.id) : null;
+  if (!wahl) return;
+  useGLTF.preload(bewohnerNahPfad(wahl) ?? bewohnerPfad(wahl));
+  useGLTF.preload(HELD_CLIPS);
+}
+
 /** D1609: Vom selben Standort aus 1,70 m Bildhöhe auf Brusthöhe (Setzung).
  * Die optische Achse liegt bei 31 % der Bildbreite, auch im schmaleren Format. */
 export function stubenObjektiv(cam: THREE.PerspectiveCamera, ziel: [number, number, number], bildformat: number) {
@@ -51,8 +67,8 @@ export function stubenObjektiv(cam: THREE.PerspectiveCamera, ziel: [number, numb
   cam.filmOffset = (.5 - .31) * 2 * tangens * bildformat * cam.getFilmWidth();
 }
 
-function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
-  spindOffen?: boolean;
+function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa }: {
+  spindOffen?: boolean; personDa?: () => void;
   art: InnenArt; id: string; tageszeit: number;
   /** Wer hier wohnt; `null` bei einer Zuflucht — die ist leer. */
   bewohner: Bewohnerbild | null;
@@ -123,15 +139,25 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
         <pointLight position={[-0.3, 1.8, 1.75]} color={licht.farbe} intensity={licht.staerke * 4.5} distance={5} />
       )}
       {bewohner && (
-        <Suspense fallback={null}>
-          <Bewohner {...bewohner} ort={bau.figur.ort} drehung={bau.figur.drehung} />
-        </Suspense>
+        <Personenplatz bewohner={bewohner} personDa={personDa}>
+          <Bewohner {...bewohner} ort={bau.figur.ort} drehung={bau.figur.drehung} fertig={personDa} />
+        </Personenplatz>
       )}
     </>
   );
 }
 
-function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
+/** D1729: Mit dem Schalter fehlt bei einem Ladefehler nur die Person, der nächste Besuch versucht es neu. */
+function Personenplatz({ bewohner, personDa, children }: { bewohner: Bewohnerbild; personDa?: () => void; children: ReactNode }) {
+  const platz = <Suspense fallback={null}>{children}</Suspense>;
+  if (!personDa) return platz;
+  // Nur die feine Fassung vergessen: Die leichte und die Clips benutzt auch die Welt.
+  const fehlt = () => { const pfad = nahPfad(bewohner); if (pfad) useGLTF.clear(pfad); personDa(); };
+  return <Stubengrenze beiFehler={fehlt}>{platz}</Stubengrenze>;
+}
+
+function Bewohner({ ortId, figur, blick, farben, ort, drehung, fertig }: {
+  fertig?: () => void;
   ortId: string;
   figur: string; blick: number; farben?: Ort['farben'];
   ort: [number, number, number]; drehung: number;
@@ -144,7 +170,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   const scene = useMemo(() => { const k = klonSkelett(g1.scene); return wahl ? bereiteSkelett(k, wahl.koerper) : k; }, [g1.scene, wahl]);
   const schuerze = useRef<ReturnType<typeof baueWirtSchuerze>>(null);
   const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
-  useEffect(() => {
+  nutzeVorBild(() => {
     if (wahl) legeGestaltAn(scene, wahl);
     if (GELENKE_AN && wahl) bereiteGelenke(scene);
     scene.traverse(o => {
@@ -173,7 +199,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     };
   }, [scene, wahl, ortId]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
-  useEffect(() => {
+  nutzeVorBild(() => {
     const clips = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
     // D1575: Nur im direkten Aufruf der Probe beide Hände wie im Fotolauf
     // neben der Hose zeigen. Idle_Ruhig verschränkt die Arme vor der Weste.
@@ -184,6 +210,14 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     if (c) mixer.clipAction(c).play();
     return () => { mixer.stopAllAction(); if (hatStubenbild(ortId)) mixer.uncacheRoot(scene); };
   }, [mixer, scene, g1.animations, g2.animations, wahl, ortId]);
+  useEffect(() => {
+    if (!fertig) return;
+    let lebt = true;
+    const bilder: (Promise<unknown> | null)[] = [];
+    if (SCHNEIDER_AN) scene.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) bilder.push(schneiderBild(m)); });
+    void Promise.allSettled([straehnenBereit(), ...bilder]).then(() => { if (lebt) fertig(); });
+    return () => { lebt = false; };
+  }, [scene, fertig]);
   useFrame((_, dt) => {
     mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
     if (GELENKE_AN) stelleGelenke(scene, _.camera.position);
@@ -197,10 +231,15 @@ export function Stube({ ort, tageszeit, spindOffen, kalendertag = 0, geheilt = f
 }) {
   const bewohner = useMemo<Bewohnerbild | null>(() => (ort.art === 'bewohner' && ort.figur
     ? { ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort]);
+  // D1729: Ohne Schalter steht die Stufe von Beginn an auf „offen“ und nichts wartet.
+  const [stufe, setStufe] = useState<Stubenstufe>(STUBENSTART ? 'baut' : 'offen');
+  const meldung = useMemo(() => STUBENSTART ? baueStubenmeldung(!!bewohner) : null, [bewohner]);
   if (!ort.innen) return null;
+  const huelle = { position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c', visibility: stufe === 'offen' ? undefined : 'hidden' } as const;
+  const tor = meldung && <Stubentor meldung={meldung} stufe={stufe} setze={setStufe} />;
   if (hatStubenbild(ort.id)) return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c' }}>
-      <Canvas key={ort.id} frameloop={bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
+    <div style={huelle}>
+      <Canvas key={ort.id} frameloop={stufe === 'baut' ? 'never' : bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
               onCreated={({ gl }) => {
                 // Setzung für die feste Nachtaufnahme. Die Flamme bleibt bei 10 cd,
                 // die kürzere Belichtung fängt die nahen Reflexe am Brenner ab.
@@ -208,18 +247,20 @@ export function Stube({ ort, tageszeit, spindOffen, kalendertag = 0, geheilt = f
               }}
               dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ antialias: true }}>
         <Suspense fallback={null}>
-          <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} />
-          {bewohner && <Suspense fallback={null}><Bewohner {...bewohner} ort={[0, 0, 0]} drehung={0} /></Suspense>}
+          <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} />
+          {bewohner && <Personenplatz bewohner={bewohner} personDa={meldung?.personDa}><Bewohner {...bewohner} ort={[0, 0, 0]} drehung={0} fertig={meldung?.personDa} /></Personenplatz>}
         </Suspense>
+        {tor}
       </Canvas>
     </div>
   );
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c' }}>
-      <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 52, near: 0.05, far: 40 }}
+    <div style={huelle}>
+      <Canvas shadows dpr={[1, 1.5]} frameloop={stufe === 'baut' ? 'never' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
               gl={{ antialias: true }}
-              onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); }}>
-        <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} bewohner={bewohner} />
+              onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); meldung?.raumDa(); }}>
+        <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} bewohner={bewohner} personDa={meldung?.personDa} />
+        {tor}
       </Canvas>
     </div>
   );

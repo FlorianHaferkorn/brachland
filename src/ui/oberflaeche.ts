@@ -2,6 +2,10 @@
 export const OBERFLAECHE = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('oberflaeche') !== '0';
 
+/** D1729: Stube erst zeigen, wenn Raum und Person fertig sind. Vorgabe aus, Freigabe durch Flo. */
+export const STUBENSTART = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('stubenstart') === '1';
+
 /** D1646–D1655. Nur die drei freigegebenen Räume samt Ortswahl. */
 export function hatStubenbild(id: string | undefined): boolean {
   return OBERFLAECHE && (id === 'dorf-wirt' || id === 'dorf-schmied' || id === 'torfstadel');

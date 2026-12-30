@@ -70,7 +70,7 @@ import { Reisedialog } from './ui/Reisedialog.js';
 import { RegentenDialog } from './ui/RegentenDialog.js';
 import { RegentenPad } from './ui/regentenPad.js';
 import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
-import { Stube } from './ui/Stube.js';
+import { ladeStubeVor, Stube } from './ui/Stube.js';
 import { beiGeber, holeAb, nimmAn } from './spiel/auftraege.js';
 import { auftragsmarke, beimGeber } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
@@ -2140,6 +2140,8 @@ function App() {
   const ortAngebot = ortHudFrei && !ortOffen
     ? nah && typeof nah !== 'string' && !gelesen.has(nah.id) ? { art: 'fund' as const, id: nah.id } : ortVon(ortNah)
     : undefined;
+  const vorladeOrt = ortAngebot?.art === 'fund' ? undefined : ortAngebot;
+  useEffect(() => { if (vorladeOrt) ladeStubeVor(vorladeOrt); }, [vorladeOrt]);
   // D901: Vögel und Kleintiere nehmen die Marke ohne Kampf an. D904: Will ein Auftrag sie los sein, genügt Losrennen.
   const kleintier = benutzeKleintier(KLEINTIERE_AN, {
     spieler: spielerRef,

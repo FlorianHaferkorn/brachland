@@ -5,6 +5,7 @@ import { LATERNE } from './torfstadel.js';
 import { baueLager, FLAMME, MONDSPALT } from './stadellager.js';
 import { entsorgeRaum, Stubenbau } from './stubenbau.js';
 import { rohbau, schenke, schmiede } from './stubenausstattung.js';
+import { datei } from './stubendatei.js';
 import { ladeTalaufnahme, moornacht, stubenlicht, talbild } from './stubental.js';
 
 const STADELAUGE = new THREE.Vector3(0, 1.12, 3.8);
@@ -101,10 +102,12 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
   return b;
 }
 
-async function datei(pfad: string, signal: AbortSignal) {
-  const antwort = await fetch(pfad, { signal });
-  if (!antwort.ok) throw new Error(pfad + ' ' + antwort.status);
-  return antwort;
+/** D1729. Was `richteEin` für diesen Raum holt; `tests/stubenstart.test.ts` hält beides gleich. */
+export function raumdateien(id: string): string[] {
+  const bilder = id === 'torfstadel' ? ['/material/dorf-erde.webp']
+    : ['/material/dorf-menueausblick.webp', '/stuben/putz.webp', '/stuben/putz-normal.webp'];
+  return ['/material/dorf-holz.webp', '/material/dorf-holz-relief.webp', ...bilder,
+    ...stellplaetze(id).map(([name]) => '/stuben/' + name + '.glb')];
 }
 
 async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stellplatz, signal: AbortSignal) {
