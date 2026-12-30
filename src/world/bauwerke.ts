@@ -54,10 +54,10 @@ export const Bauwerk = z.object({
     x: z.number(), z: z.number(),
     props: z.number().nonnegative(), streu: z.number().nonnegative(), haeuser: z.number().nonnegative().default(0),
   }).optional(),
-  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel', 'zweige'])),
+  dateien: z.array(z.enum(['bauten', 'gruen', 'wasser', 'boden', 'pflanzen', 'schatten', 'baeume', 'bergruecken', 'fernhang', 'bueschel', 'zweige', 'efeu'])),
   objekte: z.record(z.array(z.string())).optional(),
   /** Ordner unter `public/`: `bauten` (Szenenbau) oder `bauten-ziel` (Zielbild-Szene, D448, `?lookfels=1`). */
-  ordner: z.enum(['bauten', 'bauten-ziel']).default('bauten'),
+  ordner: z.enum(['bauten', 'bauten-ziel', 'hausbau']).default('bauten'),
   /**
    * Aus dem Zielbild gebackener Boden (D448, `tools/bodenexport.py`): Kreis um `mitte` (Blender-Meter X, Y) mit
    * `radius`, Terrassenhöhe `zt` im Render. Das Spiel setzt das ganze Bauwerk so, dass `zt` auf seiner eigenen

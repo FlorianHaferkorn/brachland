@@ -63,7 +63,8 @@ def fenster(n: Netz, verglast: bool) -> None:
     """Offener Stock oder zwei Scheiben. Innen umlaufende Schattenfuge."""
     f = n.b['fenster']
     w,h,r,t,a = (f[k] for k in ('breite','hoehe','stock','tiefe','bank'))
-    if n.stufe == 2:
+    neu = n.b.get('reihenbau')
+    if n.stufe == 2 and not neu:
         teile.fenster(n)
         return
     y = f['ruecksprung']+t/2
@@ -84,7 +85,17 @@ def fenster(n: Netz, verglast: bool) -> None:
         licht,hoch = (w-3*r)/2,h-a-2*r
         n.box(holz,(0,y,(h+a)/2),(r,t,hoch),True)
         for s in (-1,1):
-            n.box('glas',(s*(licht+r)/2,y,(h+a)/2),(licht,f['glas'],hoch))
+            x = s*(licht+r)/2
+            if neu:
+                # Dieselben sechs Felder wie am Försterhaus, auch aus der Ferne.
+                feld = (hoch-2*steg)/3
+                for i in range(3):
+                    unten = a+r+i*(feld+steg)
+                    if i:
+                        n.box(holz,(x,y-f['falztiefe'],unten-steg/2),(licht,2*steg,steg))
+                    n.box('glas',(x,y,unten+feld/2),(licht,f['glas'],feld))
+            else:
+                n.box('glas',(x,y,(h+a)/2),(licht,f['glas'],hoch))
     innen = n.b['mauer']
     # Die innere Schattenfuge ist durchbrochen. Der Blick geht bis zur
     # echten Rückwand und kann Licht aus den übrigen Öffnungen aufnehmen.
@@ -155,12 +166,19 @@ def reste(n: Netz, glas: bool, anschlag: int, front: bool) -> None:
     f = n.b['fenster']
     w,h,r,t,s = (f[k] for k in ('breite','hoehe','stock','tiefe','sprosse'))
     y = f['ruecksprung']+t
+    if n.b.get('reihenbau') and front and not glas:
+        # Am offenen Stock bleiben nur die Kloben. Die beiden Frontöffnungen
+        # sind in der Vorlage vollständig leer.
+        x = anschlag*(w/2-r)
+        for z in (f['bank']+r*3,h-r*3):
+            n.stab('eisen',(x,y,z-r/2),(x,y,z+r/2),s*.39,6)
+        return
     if glas or anschlag>0:
         # Leinen am inneren Anschlag, beide Vorhänge bleiben hinter dem Glas.
         n.stab('eisen',(-w/2+r/2,y+s,h-r),(w/2-r/2,y+s,h-r),s/2,6)
         for k in (-1,1):
             n.box('eisen',(k*(w-r)/2,y+s/2,h-r),(s,s,s))
-            if not glas and k>0:
+            if k>0 and (not glas or n.b.get('reihenbau') and front):
                 continue
             def saum(j):
                 return (k*(w/2-r-j*f['gardine']/10), y+s+s*.8*math.cos(j*2.35),
@@ -202,56 +220,166 @@ def reste(n: Netz, glas: bool, anschlag: int, front: bool) -> None:
     n.lage = Lage()
 
 
-def efeublatt(n: Netz, grund: tuple, laenge: float, winkel: float) -> None:
+def efeublatt(n: Netz, grund: tuple, laenge: float, winkel: float, breite: float | None = None) -> None:
     """Faltung und Lappen aus teile.efeu, nur an der Eingangswand."""
     x,y,z = grund
     c,s = math.cos(winkel),math.sin(winkel)
+    quer = breite/(.86*laenge) if breite else 1
     def punkt(dx,dz,aus):
+        dx *= quer
         return x+laenge*(dx*c+dz*s),y-laenge*aus,z+laenge*(dx*s-dz*c)
-    def blatt(punkte):
+    def blatt(punkte,k):
         def uv(p):
             dx,dz = (p[0]-x)/laenge,(p[2]-z)/laenge
+            if breite:
+                return .5+(dx*c+dz*s)/quer,1-(dx*s-dz*c)
             return .5+dx*c+dz*s,1-(dx*s-dz*c)
+        if k>0:
+            punkte = [punkte[0],punkte[2],punkte[1]]
         n.flaeche('efeu',punkte,[uv(p) for p in punkte])
     spitze = punkt(0,.92,.44)
     for k in (-1,1):
         d = punkt(k*.43,.56,.52)
         if n.stufe:
-            blatt([grund,d,spitze])
+            blatt([grund,d,spitze],k)
             continue
         b = punkt(k*.27,.33,.41)
-        blatt([grund,punkt(k*.38,.1,.32),b])
-        blatt([grund,b,spitze])
-        blatt([b,d,spitze])
+        blatt([grund,punkt(k*.38,.1,.32),b],k)
+        blatt([grund,b,spitze],k)
+        blatt([b,d,spitze],k)
+
+
+def wurzelhals(n: Netz, p, q, r):
+    """Trostburg, untere Grenze 10 cm. Rückkante bleibt an der Wand."""
+    x,_,z = p
+    if z or q[0]!=x:
+        raise ValueError('Kein senkrechter Stammfuß am Planum')
+    def ring(radius,h):
+        return [(x+radius*math.cos(i*math.tau/8),radius*(math.sin(i*math.tau/8)-1),h)
+                for i in range(8)]
+    unten,oben = ring(.10/2,0),ring(r,q[2])
+    n.flaeche('rinde',unten[::-1])
+    n.flaeche('rinde',oben)
+    for i in range(8):
+        n.flaeche('rinde',[unten[i-1],unten[i],oben[i],oben[i-1]])
+
+
+def blattgruppe(n: Netz, p: tuple, q: tuple, art: str, blatt: float, breite: float | None = None) -> None:
+    """Vorhandene Siebtelplätze und Dreierfächer, Lücken zwischen den Gruppen."""
+    links,mitte,rechts = -.87,.08,1.04
+    voll = (links,mitte,rechts)
+    gegen = tuple(-w for w in voll)
+    gruppen = {
+        '-': (),
+        's': ((5,(rechts if q[0]>p[0] else links,)),),
+        'r': ((4,voll),),
+        'b': ((1,gegen),(2,voll),(5,gegen)),
+        'k': ((0,voll),(2,gegen),(4,voll),(5,gegen)),
+    }
+    for platz,winkel in gruppen[art]:
+        t = (platz+.5)/7
+        grund = tuple(a+(b-a)*t for a,b in zip(p,q))
+        for w in winkel:
+            efeublatt(n,grund,blatt,w,breite)
 
 
 def efeu(n: Netz, am_rohr=False) -> None:
     v = n.b['efeu']
     r,blatt = v['trieb'],v['blatt']
     # Haftwurzeln reichen auch im Wellental durch die Kalkhaut.
-    haft = n.b['putz']['welle']+n.b['putz']['oberputz']
+    putz = n.b['putz']
+    haft = putz['welle']+putz['oberputz']+putz['unterputz']
     knoten,haftstellen = set(),set()
-    for nr,tr in enumerate(v['rohrM' if am_rohr else 'triebeM']):
+    art = 'rohrM' if am_rohr else 'triebeM'
+    gruppen = v.get('gruppen')
+    tiefe = {(x,z):-d for x,z,d in gruppen['kreuzungenM']} if gruppen else {}
+    aussen = {} if am_rohr else v.get('aussenlaub',{})
+    polster = set(map(tuple,aussen.get('polsterM',[])))
+    paare = aussen.get('wechselM',[])
+    wechsel = {(x,z):(u,h) for x,z,u,h in paare}
+    ziele = set(wechsel.values())
+    if len(ziele)!=len(wechsel) or len(wechsel)!=len(paare):
+        raise ValueError('Doppelter Blattwechsel')
+    traufe = {}
+    if gruppen and len(gruppen[art])!=len(v[art]):
+        raise ValueError('Besatz je Trieb fehlt')
+    for nr,tr in enumerate(v[art]):
+        if gruppen and len(gruppen[art][nr])!=len(tr)-1:
+            raise ValueError(f'Besatz je Abschnitt fehlt bei {art} {nr}')
         if nr and tuple(tr[0]) not in knoten:
             raise ValueError('Efeutrieb ohne Anschluss')
         for i,((x,z),(u,h)) in enumerate(zip(tr,tr[1:])):
-            p,q = (x,-r,z),(u,-r,h)
+            p,q = (x,tiefe.get((x,z),-r),z),(u,tiefe.get((u,h),-r),h)
+            if (u,h) in ziele:
+                traufe[u,h] = p,q
             radius = r*(1-.77*i/len(tr))*(.51 if nr else 1)
-            n.stab('rinde',p,q,radius,3)
+            if not nr and not i:
+                wurzelhals(n,p,q,r)
+            else:
+                n.stab('rinde',p,q,radius,6 if gruppen and not nr and not n.stufe else 3)
             knoten.add((u,h))
-            if (i%2 or i == len(tr)-2) and (u,h) not in haftstellen:
+            if (not nr or i%2 or i == len(tr)-2) and (u,h) not in haftstellen:
                 n.stab('rinde',q,(u,haft,h),r*.32,3)
                 haftstellen.add((u,h))
+            if gruppen:
+                besatz = gruppen[art][nr][i]
+                if (u,h) in polster:
+                    polster.remove((u,h))
+                    blattgruppe(n,p,q,besatz,aussen['laengeM'],aussen['breiteM'])
+                else:
+                    blattgruppe(n,p,q,besatz,blatt)
+                continue
             # Försterhaus: sieben wechselständige Blätter pro Triebabschnitt.
             # Dieselben Ansatzpunkte in beiden Stufen, mittel ohne Seitenlappen.
             for j in range(7):
-                t = (j+n.rng.uniform(.28,.78))/7
+                t = (j+.5)/7
                 grund = (x+(u-x)*t,-r,z+(h-z)*t)
-                if grund[2] >= 2*blatt:
-                    efeublatt(n,grund,blatt*n.rng.uniform(.82,1.48),
-                              (-1)**j*n.rng.uniform(.18,1.27))
+                if grund[2] > 2*blatt:
+                    efeublatt(n,grund,blatt,1.04 if j%2 else -.87)
 
-    if am_rohr:
+    if polster:
+        raise ValueError('Blattpolster ohne tragenden Trieb')
+    if not am_rohr and 'aussenlaub' in v:
+        # Die Endpunkte zeichnen die Lappen der Silhouette nach. Alle
+        # Blattbasen liegen auf dem Holz, auch am vorgelagerten Sockel.
+        a = v['aussenlaub']
+        anschluss = {(x,z):(x,tiefe.get((x,z),-r),z) for x,z in knoten}
+        for x,z,u,h,d in a['zweigeM']:
+            if (x,z) not in anschluss:
+                raise ValueError('Außenlaub ohne Anschluss')
+            if (u,h) in anschluss:
+                raise ValueError('Mehrdeutiger Außenlaubknoten')
+            # Fortsetzungen wachsen am räumlichen Ende des vorigen Holzes.
+            p,q = anschluss[x,z],(u,-d,h)
+            anschluss[u,h] = q
+            n.stab('rinde',p,q,r*.17,3)
+            # Drei Dreiergruppen wechseln aufs Traufholz. Die letzte bleibt
+            # an der alten Spitze. Mittel behält jeweils jedes dritte Blatt.
+            ziel = wechsel.pop((u,h),None)
+            if ziel is None:
+                aussenblaetter(n,a,p,q,0,12)
+            else:
+                if ziel not in traufe:
+                    raise ValueError('Trauflaub ohne tragenden Trieb')
+                aussenblaetter(n,a,*traufe[ziel],0,9)
+                aussenblaetter(n,a,p,q,9,12)
+        if wechsel:
+            raise ValueError('Blattwechsel ohne Außenast')
+
+    if not am_rohr and v.get('ecklaub34'):
+        import ecklaub34
+        ecklaub34.baue(n,efeublatt)
+    if not am_rohr and v.get('ranklaub303'):
+        import ranklaub303
+        ranklaub303.baue(n,efeublatt)
+    if not am_rohr and v.get('laubinseln307'):
+        import laubinseln307
+        laubinseln307.baue(n,efeublatt)
+    if not am_rohr and v.get('blattkarte312'):
+        import blattkarte312
+        blattkarte312.baue(n,efeublatt)
+
+    if am_rohr and not n.stufe:
         # Am Eingang hängen kurze Triebenden frei vor dem Putz. Ansatz
         # jeweils an einem vorhandenen Knoten, Spitze unter dem Ansatz.
         for x,z,dx in v['ueberhangM']:
@@ -266,34 +394,77 @@ def efeu(n: Netz, am_rohr=False) -> None:
                 p = q
 
 
+def aussenblaetter(n: Netz, a: dict, p: tuple, q: tuple, start: int, ende: int) -> None:
+    """Ausladung gegen die Fallrichtung bis höchstens zur Waagerechten."""
+    auslage = (q[0]-p[0])/math.dist(p,q)
+    links,mitte,rechts = -.87,.08,1.04
+    spielraum = math.pi/2-(rechts if auslage>0 else -links)
+    folge = (rechts,mitte,links, rechts,links,mitte,
+             links,mitte,rechts, links,rechts,mitte)
+    schritt = 3 if n.stufe else 1
+    for j in range(start+schritt,ende+1,schritt):
+        t = j/ende
+        grund = tuple(l+(m-l)*t for l,m in zip(p,q))
+        winkel = folge[j-1]+spielraum*auslage*t
+        efeublatt(n,grund,a['laengeM'],winkel,a['breiteM'])
+
+
 def faecher(n: Netz) -> None:
-    """Seitentriebe in mehreren Tiefen, getragen vom selben Wurzelnetz."""
-    v = n.b['efeu']
+    """Den dreiteiligen Überhang an den Knoten des Zuschnitts auffächern."""
+    b,v = n.b,n.b['efeu']
     blatt,r = v['blatt'],v['trieb']
-    frei = [(.442,1.858,.88,2.2),(2.23,3.97,0,2.57),(2.392,3.808,4.195,5.515)]
-    for tr in v['triebeM']:
+    f,t = b['fenster'],b['tuer']
+    bank = f['breite']/2+f['stock']
+    dach = t['breite']*1.5/2
+    frei = [(t['x']-dach,t['x']+dach,0,t['hoehe']+3*f['stock']+f['bank'])]
+    for stock,achsen in enumerate((b['achsen']['eingang'],b['achsen']['obenEingang'])):
+        for x in achsen:
+            if not stock and x==t['x']:
+                continue
+            z = stock*b['geschoss']+f['bruestung']
+            frei.append((x-bank,x+bank,z,z+f['hoehe']))
+    grenze = b['rinne']['wandabstand']-b['rinne']['rohr']
+    gruppen = v.get('gruppen')
+    ansaetze = {}
+    abstand = {}
+    if gruppen:
+        for x,z,dx in gruppen['faecherM']:
+            ansaetze.setdefault((x,z),[]).append(dx)
+        abstand = {(x,z):d for x,z,d in gruppen['kreuzungenM']}
+    benutzt = {(x,z) for x,z,_ in v['ueberhangM']}
+    for tr in v['triebeM']+v['rohrM']:
         for (x,z),(u,h) in zip(tr,tr[1:]):
-            # Unter der Traufe und am Sockel Büschel, zwischen den
-            # Fensterbänken nur schmale Ausläufer wie rechts im Zielbild.
-            zahl = 2 if 2.7<z<5.56 and x>.55 else 5
-            for j in range(zahl):
-                t = (j+n.rng.uniform(.15,.85))/zahl
-                a,b = x+t*(u-x),z+t*(h-z)
-                f = (a,-r,b)
-                seite = (-1)**j
-                q = (a+seite*n.rng.uniform(.04,.235),-n.rng.uniform(.055,.185),b+n.rng.uniform(-.135,.12))
-                if h<z and x>1.25:
-                    # Freie Spitzen unter der Traufe hängen vor den Hafttrieben.
-                    q = (q[0],q[1],b-abs(q[2]-b)-blatt)
-                m = 1.52*blatt
-                l,re = min(a-.01,q[0]-m),max(a+.01,q[0]+m)
-                unten,oben = min(b-.01,q[2]-m),max(b+.01,q[2]+m)
-                if l<0 or unten<0 or oben>n.b['traufe']-.08 or any(
-                        l<r1 and re>l1 and unten<o and oben>u1 for l1,r1,u1,o in frei):
-                    continue
-                n.stab('rinde',f,q,r*.17,3)
-                for w in (-.87,.08,1.04):
-                    efeublatt(n,q,blatt*n.rng.uniform(1,1.48),w*seite+n.rng.uniform(-.33,.33))
+            if (u,h) in benutzt:
+                continue
+            benutzt.add((u,h))
+            d = abstand.get((u,h),r)
+            p0 = (u,-d,h)
+            ausladung = 3*blatt-(d-r)
+            for dx in ansaetze.pop((u,h),[]) if gruppen else [u-x]:
+                p = p0
+                # Pöggstall / Lebenberg, 10–30 cm. Die Länge des letzten
+                # Abschnitts begrenzt die Ausladung. Am Rohr dahinter bleiben.
+                tiefe = min(ausladung,math.hypot(u-x,h-z))
+                if max(u,u+dx)+blatt>b['dachbruch']['fallrohrM']-b['rinne']['rohr']:
+                    tiefe = min(tiefe,grenze-d-blatt)
+                for j in range(1,4):
+                    # Seitlich laut Zuschnitt oder letzter Kante, freie Spitze
+                    # wie beim Überhang um drei Blattlängen gesenkt (Parabel).
+                    anteil = j/3
+                    q = (u+dx*anteil,p0[1]-tiefe*anteil,h-3*blatt*anteil**2)
+                    l,re = q[0]-blatt,q[0]+blatt
+                    unten,oben = q[2]-blatt,q[2]+blatt
+                    if (l<=0 or re>=b['laenge'] or unten<=0 or
+                            oben>=b['traufe']-b['rinne']['radius'] or any(
+                            min(p[0],l)<r1 and max(p[0],re)>l1 and
+                            unten<o and max(p[2],oben)>u1 for l1,r1,u1,o in frei)):
+                        break
+                    n.stab('rinde',p,q,r*.17,3)
+                    for w in (-.87,.08,1.04):
+                        efeublatt(n,q,blatt,w if dx>0 else -w)
+                    p = q
+    if ansaetze or abstand.keys()-benutzt:
+        raise ValueError('Freier Fächer oder Kreuzung ohne Knoten')
 
 
 def ausbruch(n: Netz, giebel=False) -> None:
@@ -377,10 +548,50 @@ def splitter(n: Netz, mass: float) -> None:
         n.flaeche('bruchkante',[unten[i-1],unten[i],oben[i],oben[i-1]])
 
 
+def reihentuer(n: Netz) -> None:
+    """Türblatt, innen an der rechten Zarge angeschlagen, der Flur bleibt frei."""
+    b = n.b
+    t,f = b['tuer'], b['fenster']
+    r,h,z = f['stock'],t['hoehe'],t['schwelle']
+    breit = t['breite']-2*r
+    d = b['holz']['schalung']
+    x,y = breit/2,f['ruecksprung']+f['tiefe']
+    e = b['laden']['eisen']
+    # 90° zur geschlossenen Tür, damit die freie Breite mindestens
+    # dem hinteren Durchgang des Flurs entspricht.
+    n.lage = Lage((x-d/2,y,0),(Y,mal(X,-1),Z))
+    zahl = t['bohlen']
+    for i in range(zahl):
+        n.box('brett',((i+.5)*breit/zahl,0,(h+z-r)/2),
+              (breit/zahl-n.fugen,d,h-z-r),True,2)
+    for hoch in (z+2*r,h-4*r):
+        n.box('holz',(breit/2,-d,hoch),(breit,d,r))
+        n.box('rost',(.16*breit,-1.5*d-e/2,hoch),(.32*breit,e,r))
+        n.stab('eisen',(0,-d/2,hoch-r),(0,-d/2,hoch+r),2*e,6)
+    griff = breit-r*2
+    n.box('rost',(griff,-(d/2+e),h*.49),(2*r,2*e,5*r),True)
+    n.stab('eisen',(griff,-d/2,h*.49),(griff,-r,h*.49),2*e)
+    n.stab('eisen',(griff,-r,h*.49),(griff-r*2,-r,h*.49+r*.12),1.5*e,7)
+    n.lage = Lage()
+
+
+def reihenwand(n: Netz, b: dict, laenge: float, loecher: list, seite: str) -> None:
+    from reihenbruch import suedwand
+    if seite=='sued':
+        suedwand(n,b,laenge,loecher,seite)
+    else:
+        # Die grobe Wand mit Laibungen ersetzt auch fern den massiven Block.
+        stufe = n.stufe
+        n.stufe = min(1,stufe)
+        wand(n,b,laenge,loecher,seite)
+        n.stufe = stufe
+
+
 def fassade(a: Bau, seite: str, lage: Lage, laenge: float, achsen: list) -> int:
     b = a.b
     f,t = b['fenster'],b['tuer']
     vorne = seite == 'sued'
+    neu = b.get('reihenbau')
     loecher, einbau = [], []
     for stock in range(2):
         for spalte,x in enumerate(b['achsen']['obenEingang'] if vorne and stock else achsen):
@@ -390,32 +601,76 @@ def fassade(a: Bau, seite: str, lage: Lage, laenge: float, achsen: list) -> int:
             r = teil['breite']/2
             loecher.append((x-r,x+r,z,z+teil['hoehe']))
             einbau.append((x,z,tuer,spalte in b['verglasung'][seite][stock]))
-    if vorne and a.stufe == 0:
+    if vorne and a.stufe == 0 and not neu:
         loecher.append(tuple(b['bruch']['rahmenM']))
-    if seite=='ost' and a.stufe==0:
+    if seite=='ost' and a.stufe==0 and not neu:
         loecher.append(tuple(b['giebelbruch']['rahmenM']))
     for i,(x,y,u,v) in enumerate(loecher):
         if any(x<d and y>c and u<h and v>g for c,d,g,h in loecher[:i]):
             raise ValueError('Überlappende Wandfelder')
     wandblatt = dict(b,geschoss=b['traufe']-b['dach']['schalung'])
-    nr = a.setze('Mauer',lage.ort,None,wand,wandblatt,laenge,loecher,seite,achsen=lage.achsen)
+    nr = a.setze('Mauer',lage.ort,None,reihenwand if neu else wand,wandblatt,laenge,loecher,seite,achsen=lage.achsen)
     for x,z,tuer,verglast in einbau:
         if tuer:
             oeffnung(a,lage,x,z,nr,tuer=True)
+            if neu:
+                # teile.haustuer rechnet ab der Stockmitte, Fenster ab der
+                # Vorderkante. Gleiche äußere Laibung und hinterer Drehpunkt.
+                stock = a.teile[-1].netz
+                for stoff,ring,_ in stock.flaechen:
+                    if stoff=='holz':
+                        ring[:] = [(u,v+f['tiefe']/2,h) for u,v,h in ring]
+                # Der vorgelagerte Trittstein reicht nur eine halbe Tritttiefe
+                # ins Haus. Unter dem inneren Anschlag schließt die Schwelle
+                # bündig an die Dielen an der inneren Mauerflucht an.
+                y = t['tritt']/2
+                h = t['schwelle']
+                stock.box('nagelfluh',(0,(b['mauer']+y)/2,h/2),(t['breite'],b['mauer']-y,h))
+                a.setze('Türblatt',lage.punkt((x,0,z)),len(a.teile)-1,reihentuer,
+                        achsen=lage.achsen,fuellung=len(a.oeffnungen)-1)
         else:
             ort = lage.punkt((x,0,z))
             fenster_id = a.setze('Fenster',ort,nr,fenster,verglast,achsen=lage.achsen,fuellung=len(a.oeffnungen))
-            if a.stufe==0 and (vorne or seite=='ost' and (verglast or x==achsen[-1])):
+            if vorne and (neu or a.stufe==0) or a.stufe==0 and seite=='ost' and (verglast or x==achsen[-1]):
                 a.setze('Fensterrest',ort,fenster_id,reste,verglast,1 if z>f['bruestung'] else -1,vorne,
                         achsen=lage.achsen,fuellung=len(a.oeffnungen))
             a.oeffnungen.append((Lage(ort,lage.achsen),f['breite'],f['hoehe'],b['mauer']))
-    if vorne and a.stufe == 0:
+    if vorne and neu and a.stufe==0:
+        from reihenbruch import brocken
+        a.setze('Putzstück',lage.ort,None,brocken)
+    if vorne and a.stufe == 0 and not neu:
         a.setze('Putzbruch',lage.ort,nr,ausbruch)
         for x,y,mass in b['bruch']['abplatzungenM']:
             a.setze('Putzstück',lage.punkt((x,-y,0)),None,splitter,mass)
-    if seite=='ost' and a.stufe==0:
+    if seite=='ost' and a.stufe==0 and not neu:
         a.setze('Giebelbruch',lage.ort,nr,ausbruch,True,achsen=lage.achsen)
     return nr
+
+
+def rinnenlaub(n: Netz, g: dict, laenge: float, rohr: float) -> None:
+    """Buchenblatt aus tools/streukarten.py, auf dem gefalteten Rinnenboden.
+    Der Wasserlauf aus bemoosten Traufpfannen markiert die Ablagerungsorte.
+    """
+    refs = json.loads((HIER.parents[1]/'content/massstab.json').read_text(encoding='utf8'))
+    mass = next(r['ziel'] for r in refs['referenzen'] if r['id']=='buchenblatt')
+    traufe = n.b['dachbruch']['reihen'][0]
+    neigung = math.tan(math.pi/12)  # Unterste Facette aus teile.rinne.
+    for i,zeichen in enumerate(traufe):
+        x = (i+.5)*laenge/len(traufe)
+        if zeichen!='m' or abs(x-rohr)<g['rohr']+mass/2:
+            continue
+        def grund(u):
+            return (abs(u-rohr)-(laenge-rohr))*g['gefaelle']-g['radius']
+        rand = []
+        for j in range(16):
+            w = j*math.tau/16
+            r = (.5+.02*math.sin(9*w))*mass
+            u = x+r*math.cos(w)*(1.12 if math.cos(w)>0 else 1)
+            v = .68*r*math.sin(w)
+            rand.append((u,v,grund(u)+abs(v)*neigung+.72*v*v/mass))
+        for j,v in enumerate(rand):
+            # Braunton der Hornrolle im Hausatlas.
+            n.flaeche('horn',[(x,0,grund(x)),rand[j-1],v])
 
 
 def entwaesserung(n: Netz, laenge: float, ausladung: float, hoehe: float) -> None:
@@ -427,20 +682,34 @@ def entwaesserung(n: Netz, laenge: float, ausladung: float, hoehe: float) -> Non
         raise ValueError('Fallrohr außerhalb der Traufe')
     # Kein Balkenkopf der Laube. Runde 2 setzt das Rinneisen auf das Blech.
     blatt = dict(b,rinne=g,laube={'balken':0},spiel={'runde':2})
-    rinne = Netz(blatt,n.stufe,'heil','Rinne')
+    laub = b.get('reihenbau') and n.lage.achsen[0][0]>0
+    rinne = Netz(blatt,0 if laub else n.stufe,'heil','Rinne')
     teile.rinne(rinne,laenge,ausladung,hoehe,False)
     for stoff,ring,uv in rinne.flaechen:
         n.flaeche(stoff,ring,uv)
+    if laub:
+        rinnenlaub(n,g,laenge,x)
 
 
 def vordach(n: Netz) -> None:
-    """Die neun Bohlen und ihre Streben stehen bereits in teile.haustuer."""
+    """Deckung und bei offener Tür auch die Tragkonstruktion."""
     t,r = n.b['tuer'],n.b['fenster']['stock']
     breite,laenge = t['breite']*1.5,t['vordach']
     dx,dy,_ = n.b['dach']['ziegel']
     nx,ny = round(breite/dx),round(laenge/dy)
     dx,dy = breite/nx,laenge/ny
     lage = Lage((0,0,t['hoehe']+3*r),(X,(0,.96,.28),(0,-.28,.96)))
+    if n.b.get('reihenbau'):
+        # Die offene Variante von teile.haustuer endet schon am Stock.
+        # Die Tragbohlen und beide Konsolen bleiben auch bei offener Tür.
+        for s in (-1,1):
+            x = s*(t['breite']/2+r)
+            n.stab('holz',(x,r,t['hoehe']-6*r),lage.punkt((x,-.82*laenge,-r)),r*.6,5)
+        n.lage = lage
+        for u in (-laenge*.82,-r/2):
+            n.box('holz',(0,u,-r*.8),(t['breite']*1.48,r,r),True)
+        for i in range(9):
+            n.box('brett',((i-4)*breite/9,-laenge/2,0),(breite/9-n.fugen,laenge,r*.6),True)
     for j in range(ny):
         for i in range(nx):
             ort = lage.punkt((i*dx-breite/2,j*dy-laenge,r*.3))
@@ -599,7 +868,7 @@ def dachfeld(n: Netz, lage: Lage, lauf: float, laenge: float, vorne: bool) -> No
                 # Einzelne Latten bleiben zwischen den abgebrochenen Brettenden.
                 links,rechts = reihe.index('x'),reihe.rindex('x')+1
                 n.box('holz',((links+rechts)*dx/2,(j+.5)*dy,-t/2),((rechts-links)*dx,o,t),True)
-        if n.stufe:
+        if n.stufe and not (b.get('reihenbau') and vorne and j==0):
             # Eine gemeinsame Tropfnase je ununterbrochener Deckreihe.
             links = 0
             for i,zeichen in enumerate(reihe+'x'):
@@ -608,11 +877,16 @@ def dachfeld(n: Netz, lage: Lage, lauf: float, laenge: float, vorne: bool) -> No
                         n.lage = Lage(lage.punkt((links*dx,j*dy,0)),lage.achsen)
                         teile.falzziegel(n,(i-links)*dx,dy,innen=True)
                     links = i+1
+            if b.get('reihenbau') and vorne:
+                for i,zeichen in enumerate(reihe):
+                    if zeichen=='m':
+                        n.lage = Lage(lage.punkt((i*dx,j*dy,0)),lage.achsen)
+                        teile.moospolster(n,dx,dy,i)
             continue
         for i,zeichen in enumerate(reihe):
             n.lage = Lage(lage.punkt((i*dx,j*dy,0)),lage.achsen)
             if zeichen in 'xh':
-                if zeichen=='h' and j not in (0,3,7,9,13):
+                if zeichen=='h' and (j not in (0,3,7,9,13) or b.get('reihenbau') and j==0):
                     bruchpfanne(n,dx,dy,h,reihe[i-1]!='x')
                 continue
             teile.falzziegel(n,dx,dy)
@@ -634,7 +908,7 @@ def dach(n: Netz) -> None:
     l,w,k = b['laenge'],b['breite']/2,b['schraege']
     d,t,f = b['dach'],b['traufe'],b['first']
     lauf = w+b['ueberstand']/2
-    r = d['first'] if n.stufe<2 else 0
+    r = d['first'] if n.stufe<2 or b.get('reihenbau') else 0
     fusspunkt = f-r-d['falz']/2 if r else f
     steigung = (fusspunkt-t)/(lauf-r)
     spitze = t+lauf*steigung
@@ -647,7 +921,7 @@ def dach(n: Netz) -> None:
         return x,y,spitze-abs(y-achse(x))*steigung-schalung
 
     # Außenhaut der beiden Giebel und der schmalen Zwickel über den Traufwänden.
-    for x in (0,l-d['ortgang'] if n.stufe<2 else l):
+    for x in (0,l-d['ortgang'] if r else l):
         for y in (-w,w):
             ecke = kopf(x,y)
             first = kopf(x,achse(x))
@@ -670,7 +944,7 @@ def dach(n: Netz) -> None:
         def ort(x,v,z):
             xx = a+u*x
             return xx,achse(xx)+s*(lauf-v),z
-        if n.stufe==2:
+        if n.stufe==2 and not b.get('reihenbau'):
             oben = [ort(0,0,t),ort(l,0,t),ort(l,lauf,spitze),ort(0,lauf,spitze)]
             unten = [(x,y,z-schalung) for x,y,z in oben]
             n.flaeche('holz',unten[::-1])
@@ -707,16 +981,22 @@ def baue(b: dict, stufe: int) -> Bau:
         fassade(a,'nord',Lage((l,w,0),(mal(X,-1),mal(Y,-1),Z)),l,achsen['rueckseite']),
         fassade(a,'west',Lage((0,w-m,0),(mal(Y,-1),X,Z)),2*(w-m),[]))
     a.setze('Satteldach',(0,0,0),mauern,dach)
-    if stufe==0:
+    if stufe==0 or b.get('reihenbau'):
         tuer = next(i for i,teil in enumerate(a.teile) if teil.art=='Haustuer')
-        a.setze('Vordach',(b['tuer']['x'],-w,0),tuer,vordach)
-    if stufe < 2:
+        traeger = mauern[0] if b.get('reihenbau') else tuer
+        a.setze('Vordach',(b['tuer']['x'],-w,0),traeger,vordach)
+    if stufe < 2 or b.get('reihenbau'):
         boeden = a.setze('Geschossdecken',(0,0,0),mauern,geschossdecken)
         a.setze('Raumgruppe',(0,0,0),boeden,innenwaende)
+        if b.get('reihenbau'):
+            from wandefeu import efeu as wandlaub
+            a.setze('Efeu',(0,-w,0),mauern[0],wandlaub)
+            a.setze('Rohrefeu',(0,-w,0),mauern[0],wandlaub,True)
+            return a
         wurzel = a.setze('Efeu',(0,-w,0),mauern[0],efeu)
+        rohr = a.setze('Rohrefeu',(0,-w,0),mauern[0],efeu,True)
         if stufe==0:
-            a.setze('Rohrefeu',(0,-w,0),mauern[0],efeu,True)
-            a.setze('Seitentriebe',(0,-w,0),wurzel,faecher)
+            a.setze('Seitentriebe',(0,-w,0),(wurzel,rohr),faecher)
     return a
 
 

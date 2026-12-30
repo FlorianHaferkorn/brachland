@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools/hausbau'))
 import siedlung
+import reihenspiel
 from netz import Lage, kreuz, minus, einheit, Z
 from pruefung import hülle, kontakt, nah, schneidet, skalar
 
@@ -233,6 +234,87 @@ class Reihenende(unittest.TestCase):
                 self.assertTrue(any(abs(math.dist(u,p)+math.dist(p,v)-math.dist(u,v))<1e-10
                                     for u,v in achsen))
 
+    def test_haftwurzeln_und_blattgruppen(self):
+        def mitte(ring):
+            return tuple(round(sum(k)/len(k),10) for k in zip(*ring))
+
+        def durchstoss(p,q):
+            # Lot auf die wirklichen Dreiecke, auch im abgesenkten Ziegelfeld.
+            x,y,z = p
+            for (a,b,c),(d,e,f),(g,h,i) in wand:
+                det = (d-a)*(i-c)-(g-a)*(f-c)
+                if abs(det)<1e-12:
+                    continue
+                u = ((x-a)*(i-c)-(g-a)*(z-c))/det
+                v = ((d-a)*(z-c)-(x-a)*(f-c))/det
+                if min(u,v,1-u-v)>=-1e-9 and y<b+u*(e-b)+v*(h-b)<q[1]:
+                    return True
+            return False
+
+        for haus in self.stufen[:2]:
+            wand = [(r[0],r[j-1],r[j]) for t in haus.teile
+                    if t.art in ('Mauer','Putzbruch') and t.lage.ort==(0,-self.b['breite']/2,0)
+                    for _,r,_ in t.netz.flaechen for j in range(2,len(r))]
+            knoten = set()
+            for t in haus.teile:
+                if t.art not in ('Efeu','Rohrefeu','Seitentriebe'):
+                    continue
+                rinde = [r for m,r,_ in t.netz.flaechen if m=='rinde']
+                if t.art!='Seitentriebe':
+                    # Stammfuß, dann die Deckel jedes Stabs in Wachstumsrichtung.
+                    self.assertEqual({z for _,_,z in rinde[0]},{0})
+                    self.assertAlmostEqual(hülle(rinde[0])[0][1]-hülle(rinde[0])[0][0],.10)
+                    knoten.add(mitte(rinde[1]))
+                    rinde = rinde[10:]
+                haupttrieb = self.b['efeu'].get('gruppen') and not haus.stufe and t.art!='Seitentriebe'
+                if not haupttrieb:
+                    self.assertEqual(len(rinde)%5,0)
+                haft = set()
+                j = 0
+                while j<len(rinde):
+                    # In der Kernlaubprobe hat der alte Haupttrieb sechs Mantelflächen.
+                    seiten = len(rinde[j])
+                    self.assertIn(seiten,(3,6) if haupttrieb else (3,))
+                    self.assertEqual(len(rinde[j+1]),seiten)
+                    p,q = map(mitte,rinde[j:j+2])
+                    j += seiten+2
+                    self.assertIn(p,knoten)
+                    if q[1]>0:
+                        self.assertTrue(durchstoss(p,q),(p,q))
+                        haft.add(p)
+                    else:
+                        knoten.add(q)
+                self.assertEqual(j,len(rinde))
+                if t.art!='Seitentriebe':
+                    tr = self.b['efeu']['triebeM' if t.art=='Efeu' else 'rohrM'][0]
+                    self.assertTrue(all((x,-self.b['efeu']['trieb'],z) in haft for x,z in tr[1:]))
+                    continue
+                laub = [r for m,r,_ in t.netz.flaechen if m=='efeu']
+                self.assertEqual(len(laub),len(rinde)//5*3*6)
+                for j in range(0,len(laub),6):
+                    grund = laub[j][0]
+                    self.assertEqual(tuple(round(x,10) for x in grund),mitte(rinde[j//18*5+1]))
+                    punkte = set(p for r in laub[j:j+6] for p in r)
+                    self.assertEqual(len(punkte),8)
+                    self.assertTrue(.04<=max(math.dist(grund,p) for p in punkte)<=.12)
+                    for a,b,c in laub[j:j+6]:
+                        self.assertLess(kreuz(minus(b,a),minus(c,a))[1],0)
+
+    def test_grenzen_der_eingangswand(self):
+        b = self.b
+        for haus in self.stufen[:2]:
+            for t in haus.teile:
+                if t.art not in ('Efeu','Rohrefeu','Seitentriebe'):
+                    continue
+                for _,ring,_ in t.netz.flaechen:
+                    (x,u),(y,_),(z,h) = hülle(ring)
+                    self.assertTrue(0<x<=u<b['laenge'] and 0<=z<=h<b['traufe']-b['rinne']['radius'])
+                    if u>b['dachbruch']['fallrohrM']-b['rinne']['rohr']:
+                        self.assertGreater(y,b['rinne']['rohr']-b['rinne']['wandabstand'])
+                    for l,r,unten,oben in [(2.23,3.97,0,2.57),(4.342,5.758,.88,2.2),
+                                           (.442,1.858,.88,.93),(.51,1.79,.93,2.2),(2.392,3.808,4.195,5.515)]:
+                        self.assertFalse(x<r and l<u and z<oben and unten<h,(t.art,ring))
+
     def test_blick_durchs_haus(self):
         for a in self.stufen[:2]:
             decke = next(t for t in a.teile if t.art=='Geschossdecken')
@@ -395,6 +477,601 @@ class Reihenende(unittest.TestCase):
         a.teile[-1].lage = Lage((-.001,0,0))
         with self.assertRaisesRegex(ValueError,'Satteldach'):
             siedlung.pruefe(a)
+
+
+class Bewuchs1018(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.b = reihenspiel.zuschnitt(bewuchs16=True)
+        cls.stufen = [siedlung.baue(cls.b,i) for i in range(3)]
+
+    test_haftwurzeln_und_blattgruppen = Reihenende.test_haftwurzeln_und_blattgruppen
+    test_grenzen_der_eingangswand = Reihenende.test_grenzen_der_eingangswand
+    test_brandwand_und_stufen = Reihenende.test_brandwand_und_stufen
+    test_ueberhaenge = Reihenende.test_ueberhaenge
+
+    def test_offene_gabel(self):
+        alt = reihenspiel.zuschnitt()
+        self.assertEqual(alt,siedlung.lese())
+        self.assertEqual({k:v for k,v in self.b.items() if k!='efeu'},
+                         {k:v for k,v in alt.items() if k!='efeu'})
+        for art in ('triebeM','rohrM'):
+            knoten = set()
+            for i,tr in enumerate(self.b['efeu'][art]):
+                if i:
+                    self.assertIn(tuple(tr[0]),knoten)
+                else:
+                    self.assertEqual(tr[0][1],0)
+                    knoten.add(tuple(tr[0]))
+                for p in tr[1:]:
+                    self.assertNotIn(tuple(p),knoten)
+                    knoten.add(tuple(p))
+            self.assertLess(len(knoten)-1,sum(len(tr)-1 for tr in alt['efeu'][art]))
+        for a in self.stufen[:2]:
+            # Rechts bleiben Sockel und Außenkante ab Fenstermitte frei.
+            rechts = [p for t in a.teile if t.art in ('Rohrefeu','Seitentriebe')
+                      for _,ring,_ in t.netz.flaechen for p in ring if p[0]>self.b['tuer']['x']]
+            self.assertTrue(all(x<self.b['achsen']['eingang'][-1] or z>2.2 for x,_,z in rechts))
+            self.assertTrue(any(x<3.97 and z>2.57 for x,_,z in rechts))
+            self.assertTrue(any(x>5.05 and z>2.57 for x,_,z in rechts))
+
+
+class Kernlaub1018(Bewuchs1018):
+    @classmethod
+    def setUpClass(cls):
+        cls.b = reihenspiel.zuschnitt(kernlaub=True)
+        cls.stufen = [siedlung.baue(cls.b,i) for i in range(3)]
+
+    def test_isolierung_und_besatz(self):
+        self.assertNotIn('gruppen',reihenspiel.zuschnitt(bewuchs16=True)['efeu'])
+        with self.assertRaises(ValueError):
+            reihenspiel.zuschnitt(bewuchs16=True,kernlaub=True)
+        v = self.b['efeu']
+        for art,teil in [('triebeM','Efeu'),('rohrM','Rohrefeu')]:
+            reihen = v['gruppen'][art]
+            self.assertEqual(set(''.join(reihen)),set('-srbk'))
+            self.assertTrue(reihen[0].startswith('--'))
+            anzahl = sum({'-':0,'s':1,'r':3,'b':9,'k':12}[k] for k in ''.join(reihen))
+            for haus in self.stufen[:2]:
+                netz = next(t.netz for t in haus.teile if t.art==teil)
+                laub = [r for m,r,_ in netz.flaechen if m=='efeu']
+                zusatz = 9*len(v['ueberhangM']) if art=='rohrM' and not haus.stufe else 0
+                self.assertEqual(len(laub),(anzahl+zusatz)*(2 if haus.stufe else 6))
+                self.assertTrue(all(p[2]>.22 for r in laub for p in r))
+                if not haus.stufe:
+                    self.assertTrue(any(m=='rinde' and len(r)==6 for m,r,_ in netz.flaechen))
+        for haus in self.stufen[:2]:
+            enden = {tuple(round(sum(k)/len(k),6) for k in zip(*ring))
+                     for t in haus.teile if t.art in ('Efeu','Rohrefeu')
+                     for m,ring,_ in t.netz.flaechen if m=='rinde' and len(ring)==3}
+            for x,z,d in v['gruppen']['kreuzungenM']:
+                self.assertIn((x,-d,z),enden)
+        frei = next(t.netz for t in self.stufen[0].teile if t.art=='Seitentriebe')
+        for links in (True,False):
+            tiefe = [-y for m,r,_ in frei.flaechen if m=='efeu'
+                     for x,y,z in r if (x<self.b['tuer']['x'])==links]
+            self.assertTrue(.20<max(tiefe)<.30)
+
+
+class Trauflaub1018(Bewuchs1018):
+    @classmethod
+    def setUpClass(cls):
+        cls.b = reihenspiel.zuschnitt(trauflaub=True)
+        cls.stufen = [siedlung.baue(cls.b,i) for i in range(3)]
+
+    def test_aussenholz_und_einzelblaetter(self):
+        a = self.b['efeu']['aussenlaub']
+        self.assertEqual((a['laengeM'],a['breiteM']),(.115,.07))
+        self.assertEqual(len(a['zweigeM']),100)
+        kanten = {((x,z),(u,h)) for x,z,u,h,_ in a['zweigeM']}
+        # EG-Laibung, Unterkante am Quertrieb und die Gabeln der Krone.
+        for zug in [
+            [(.24,1.13),(.38,1.36),(.37,1.53),(.3,1.84)],
+            [(1.17,3.51),(1.12,3.83),(1.45,3.81),(1.73,3.87),(1.97,3.93)],
+            [(.76,4.68),(.6,4.88)],
+            [(.76,4.68),(.97,4.96),(.93,5.35),(1.13,5.54),(1.03,5.68),(1.26,5.92),(1.4,6.12)],
+            [(1.21,6.42),(1.54,6.37),(1.73,6.14)],
+        ]:
+            self.assertTrue(set(zip(zug,zug[1:])) <= kanten)
+        for haus in self.stufen[:2]:
+            netz = next(t.netz for t in haus.teile if t.art=='Efeu')
+            pro_blatt,besatz = (2,4) if haus.stufe else (6,12)
+            laub = [r for m,r,_ in netz.flaechen if m=='efeu']
+            innen = sum({'-':0,'s':1,'r':3,'b':9,'k':12}[k]
+                        for k in ''.join(self.b['efeu']['gruppen']['triebeM']))
+            self.assertEqual(len(laub),(innen+100*besatz)*pro_blatt)
+            # Helle Einzüge über dem EG-Sturz und zwischen Krone und Diagonale.
+            for l,r,u,o in [(.92,1.18,2.71,2.84),(1.41,1.62,5.55,5.85)]:
+                self.assertFalse(any(l<x<r and u<z<o for ring in laub for x,_,z in ring))
+            grund = [tuple(round(k,8) for k in r[0])
+                     for r in laub[-100*besatz*pro_blatt::pro_blatt]]
+            for i in range(100):
+                self.assertEqual(len(set(grund[i*besatz:(i+1)*besatz])),besatz)
+            if not haus.stufe:
+                nah = grund
+            else:
+                self.assertEqual(grund,nah[2::3])
+
+    def test_wechsel_zur_traufe(self):
+        alt = reihenspiel.zuschnitt(trauflaub=True)
+        alt['efeu']['aussenlaub']['wechselM'] = []
+        for haus in self.stufen[:2]:
+            vorher = siedlung.Netz(alt,haus.stufe,'heil','Efeu')
+            siedlung.efeu(vorher)
+            jetzt = next(t.netz for t in haus.teile if t.art=='Efeu')
+            self.assertEqual([m for m,_,_ in vorher.flaechen],[m for m,_,_ in jetzt.flaechen])
+            pro_blatt = 2 if haus.stufe else 6
+            def ansatz(n):
+                return [ring[0] for m,ring,_ in n.flaechen if m=='efeu'][::pro_blatt]
+            versetzt = [(p,q) for p,q in zip(ansatz(vorher),ansatz(jetzt)) if p!=q]
+            self.assertEqual(len(versetzt),48 if haus.stufe else 144)
+            for (x,_,z),(u,y,h) in versetzt:
+                self.assertTrue(x<=2.04 and 2.4<=z<=5.515)
+                self.assertTrue(0<u<=2.43 and 5.64<h<=6.48)
+                self.assertAlmostEqual(y,-self.b['efeu']['trieb'])
+
+    def test_kontur_und_sockel(self):
+        alt = reihenspiel.zuschnitt(kernlaub=True)['efeu']
+        self.assertNotIn('aussenlaub',alt)
+        with self.assertRaises(ValueError):
+            reihenspiel.zuschnitt(kernlaub=True,trauflaub=True)
+        v = self.b['efeu']
+        self.assertEqual(v['rohrM'],alt['rohrM'])
+        self.assertEqual(v['gruppen']['rohrM'],alt['gruppen']['rohrM'])
+        for haus in self.stufen[:2]:
+            netz = next(t.netz for t in haus.teile if t.art=='Efeu')
+            laub = [r for m,r,_ in netz.flaechen if m=='efeu']
+            spitzen = {(x,-d,z) for _,_,x,z,d in v['aussenlaub']['zweigeM']}
+            ansatz = {tuple(round(k,8) for k in r[0]) for r in laub}
+            self.assertTrue(spitzen <= ansatz)
+            # Putz unter der Diagonale und zwischen den zwei Quertrieben.
+            for l,r,u,o in [(1.89,2.25,4.34,5.04),(1.35,1.78,2.72,3.55)]:
+                self.assertFalse(any(l<x<r and u<z<o for ring in laub for x,_,z in ring))
+            self.assertTrue(all(-.30<y<0 and z>0 for ring in laub for _,y,z in ring))
+            self.assertTrue(any(x<.5 and z<.05 and y<-.15 for ring in laub for x,y,z in ring))
+            # Kein blattloses Höhenband im Kern zwischen Fuß und Traufe.
+            for i in range(1,65):
+                self.assertTrue(any(x<1.2 and i/10<=z<(i+1)/10 for x,_,z in ansatz),i)
+            for x,z in [(.14,.14),(1.25,.16),(.38,2.06),(1.17,3.51),(1.21,6.42)]:
+                self.assertTrue(any(math.hypot(u-x,h-z)<.04 for u,_,h in ansatz))
+        self.assertFalse(self.stufen[2].anzahl['Efeu'])
+
+
+class Ranklaub303(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.b = reihenspiel.zuschnitt(ranklaub303=True)
+        cls.stufen = [siedlung.baue(cls.b,i) for i in range(3)]
+
+    test_haftwurzeln_und_blattgruppen = Reihenende.test_haftwurzeln_und_blattgruppen
+    test_grenzen_der_eingangswand = Reihenende.test_grenzen_der_eingangswand
+    test_brandwand_und_stufen = Reihenende.test_brandwand_und_stufen
+
+    def test_getrennte_probe(self):
+        with self.assertRaises(ValueError):
+            reihenspiel.zuschnitt(ranklaub303=True,ecklaub34=True)
+        self.assertNotIn('ecklaub34',self.b['efeu'])
+        for option in ({},{'ecklaub34':True},{'trauflaub':True}):
+            self.assertNotIn('ranklaub303',reihenspiel.zuschnitt(**option)['efeu'])
+        self.assertFalse(self.stufen[2].anzahl['Efeu'])
+
+    def test_ansatz_und_wiederholung(self):
+        import ranklaub303
+        from netz import Netz
+
+        # Wirkliche Stabdeckel und Blattbasen der Ergänzung, ohne Altlaub.
+        def mitte(ring):
+            return tuple(round(sum(k)/len(k),10) for k in zip(*ring))
+
+        v = self.b['efeu']
+        for stufe in (0,1):
+            n = Netz(self.b,stufe,'heil','')
+            ranklaub303.baue(n,siedlung.efeublatt)
+            knoten = {(x,-v['trieb'],z) for x,z in v['triebeM'][0]}
+            rinde = [r for m,r,_ in n.flaechen if m=='rinde']
+            aeste = []
+            for j in range(0,len(rinde),5):
+                p,q = map(mitte,rinde[j:j+2])
+                self.assertIn(p,knoten)
+                if q[1]<0:
+                    self.assertNotIn(q,knoten)
+                    knoten.add(q)
+                    aeste.append((p,q))
+            self.assertTrue(any(x>3.45 and z>6.3 for x,_,z in knoten))
+            self.assertTrue(any(x>2.85 and 3.8<z<4.19 for x,_,z in knoten))
+            self.assertTrue(any(2.2<x<2.39 and z>4.5 for x,_,z in knoten))
+            laub = [r for m,r,_ in n.flaechen if m=='efeu']
+            schritt = 1 if stufe else 18  # drei Faltblätter zu je sechs Flächen
+            grund = [r[0] for r in laub[::schritt]]
+            self.assertEqual(len(laub),len(grund)*schritt)
+            self.assertEqual(len(set(grund)),len(grund))
+            for i,g in enumerate(grund):
+                for ring in laub[i*schritt:(i+1)*schritt:6]:
+                    self.assertEqual(g,ring[0])
+                self.assertTrue(any(abs(math.dist(p,g)+math.dist(g,q)-math.dist(p,q))<1e-10
+                                    for p,q in aeste),g)
+            if not stufe:
+                nah = grund
+            else:
+                self.assertEqual(grund,nah)
+
+            self.assertFalse(self.wiederholung(grund))
+
+    @staticmethod
+    def wiederholung(grund):
+        # Sieben Basen in einer Flucht, auch diagonal. Die Endpunkte
+        # bestimmen den Schritt, damit sich Rundungsfehler nicht addieren.
+        punkte = {(round(x*1000),round(z*1000)) for x,_,z in grund}
+        def belegt(x,z):
+            return any((round(x)+i,round(z)+j) in punkte
+                       for i in (-1,0,1) for j in (-1,0,1))
+        for x,z in punkte:
+            for u,h in punkte:
+                if (u,h)<=(x,z) or math.hypot(u-x,h-z)>6*115:
+                    continue
+                if all(belegt(x+j*(u-x)/6,z+j*(h-z)/6) for j in (3,1,5,2,4)):
+                    return True
+        return False
+
+    def test_reihen_erkennen(self):
+        for dz in (0,.013,-.013):
+            self.assertTrue(self.wiederholung([(.043*i,-.12,dz*i) for i in range(7)]))
+
+
+class Laubinseln307(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.b = reihenspiel.zuschnitt(laubinseln307=True)
+        cls.stufen = [siedlung.baue(cls.b,i) for i in range(3)]
+
+    test_haftwurzeln_und_blattgruppen = Reihenende.test_haftwurzeln_und_blattgruppen
+    test_grenzen_der_eingangswand = Reihenende.test_grenzen_der_eingangswand
+    test_brandwand_und_stufen = Reihenende.test_brandwand_und_stufen
+
+    def test_isoliert(self):
+        with self.assertRaises(ValueError):
+            reihenspiel.zuschnitt(ranklaub303=True,laubinseln307=True)
+        for option in ({},{'ecklaub34':True},{'trauflaub':True},{'ranklaub303':True}):
+            self.assertNotIn('laubinseln307',reihenspiel.zuschnitt(**option)['efeu'])
+        self.assertNotIn('ranklaub303',self.b['efeu'])
+        self.assertNotIn('ecklaub34',self.b['efeu'])
+        self.assertFalse(self.stufen[2].anzahl['Efeu'])
+
+    def test_traeger_und_deckung(self):
+        import laubinseln307
+        import ranklaub303
+        from netz import Netz
+
+        def liegt_auf(g,p,q):
+            return abs(math.dist(p,g)+math.dist(g,q)-math.dist(p,q))<1e-10
+
+        def belegt(x,y,dreiecke):
+            u = (x-232)*self.b['laenge']/230
+            h = 4.195+(218-y)*((6.48-4.195)/84 if y<=218 else (4.195-2.20)/77)
+            for ring in dreiecke:
+                if all((c-a)*(h-b)>=(d-b)*(u-a)-1e-10
+                       for (a,_,b),(c,_,d) in zip(ring,ring[1:]+ring[:1])):
+                    return True
+            return False
+
+        for stufe in (1,0):
+            alt = Netz(self.b,stufe,'heil','')
+            neu = Netz(self.b,stufe,'heil','')
+            ranklaub303.baue(alt,siedlung.efeublatt)
+            laubinseln307.baue(neu,siedlung.efeublatt)
+            def holz(n):
+                return [r for m,r,_ in n.flaechen if m=='rinde']
+            self.assertEqual(holz(alt),holz(neu))
+            self.assertLessEqual(neu.dreiecke,alt.dreiecke)
+            laub = [r for m,r,_ in neu.flaechen if m=='efeu']
+            if stufe:
+                kern = laub
+                aeste = list(ranklaub303.holz(self.b))
+                for g in set(r[0] for r in kern):
+                    self.assertTrue(any(liegt_auf(g,p,q) for p,q,_ in aeste))
+                self.assertFalse(Ranklaub303.wiederholung(set(r[0] for r in kern)))
+            else:
+                falten = {tuple(r) for r in kern}
+                self.assertTrue(falten.issubset(map(tuple,laub)))
+                saum = [r for r in laub if tuple(r) not in falten]
+                self.assertGreater(len(saum),0)
+                self.assertEqual(len(saum)%6,0)
+                for r in saum[::6]:
+                    self.assertTrue(any(liegt_auf(r[0],p,q) for p,q,_ in kern))
+            # Innere Querschnitte der drei Massen. Höchstens eine
+            # Blattlänge Putz je Schnitt, das große Putzfeld bleibt offen.
+            for y,l,r in ((141,238,350),(185,239,274),(232,238,300),(278,238,278)):
+                fehlt = sum(not belegt(x,y,laub) for x in range(l,r))
+                self.assertLessEqual(fehlt*self.b['laenge']/230,self.b['efeu']['aussenlaub']['laengeM'],y)
+            for x,y in ((263,206.4),(296,190),(294,259)):
+                self.assertFalse(belegt(x,y,laub),(x,y))
+
+
+class Blattkarte312(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.b = reihenspiel.zuschnitt(blattkarte312=True)
+        cls.stufen = [siedlung.baue(cls.b,i) for i in range(3)]
+
+    test_haftwurzeln_und_blattgruppen = Reihenende.test_haftwurzeln_und_blattgruppen
+    test_grenzen_der_eingangswand = Reihenende.test_grenzen_der_eingangswand
+    test_brandwand_und_stufen = Reihenende.test_brandwand_und_stufen
+
+    def test_isoliert(self):
+        with self.assertRaises(ValueError):
+            reihenspiel.zuschnitt(laubinseln307=True,blattkarte312=True)
+        alt = reihenspiel.zuschnitt(laubinseln307=True)['efeu']
+        self.assertNotIn('blattkarte312',alt)
+        self.assertNotIn('laubinseln307',self.b['efeu'])
+        self.assertEqual(alt['laubinseln307'],self.b['efeu']['blattkarte312'])
+        self.assertFalse(self.stufen[2].anzahl['Efeu'])
+
+    def test_blattachsen(self):
+        import blattkarte312
+        import ranklaub303
+        from netz import Netz
+
+        a = self.b['efeu']['aussenlaub']
+        l,b = a['laengeM'],a['breiteM']
+        for stufe in (0,1):
+            n = Netz(self.b,stufe,'heil','')
+            blattkarte312.baue(n,siedlung.efeublatt)
+            holz = list(ranklaub303.holz(self.b))
+            achsen = set()
+            for stoff,ring,uv in n.flaechen:
+                if stoff!='efeu':
+                    continue
+                self.assertEqual(len(ring),3)
+                # Jede Kante in der Wandprojektion muss der gedrehten
+                # lokalen Blattkarte entsprechen, auch quer zur Ader.
+                for i,(u,v) in enumerate(uv):
+                    self.assertTrue(0<=u<=1 and 0<=v<=1)
+                    x,_,z = ring[i]
+                    h,_,k = ring[i-1]
+                    du,dv = u-uv[i-1][0],v-uv[i-1][1]
+                    self.assertAlmostEqual(math.hypot(x-h,z-k),math.hypot(du*b/.86,dv*l))
+                    self.assertLess(math.dist(ring[i],ring[i-1]),.12)
+                if uv[0]!=(.5,1.):
+                    continue
+                g = ring[0]
+                self.assertTrue(any(abs(math.dist(p,g)+math.dist(g,q)-math.dist(p,q))<1e-10
+                                    for p,q,_ in holz))
+                for (x,_,z),(u,v) in zip(ring,uv):
+                    if abs(u-.5)<1e-9 and v<.1:
+                        achsen.add(round(math.atan2(z-g[2],x-g[0])%math.pi,3))
+            self.assertGreater(len(achsen),len(ranklaub303.RANKEN))
+            # Wie 307 auf den vier inneren Schnitten prüfen. In 312
+            # sollen zwischen Blattgruppen auch kleine Putzstellen bleiben.
+            def bedeckt(x,y):
+                u = (x-232)*self.b['laenge']/230
+                h = 4.195+(218-y)*((6.48-4.195)/84 if y<=218 else (4.195-2.20)/77)
+                return any(all((c-a)*(h-b)>=(d-b)*(u-a)-1e-10
+                               for (a,_,b),(c,_,d) in zip(r,r[1:]+r[:1]))
+                           for stoff,r,_ in n.flaechen if stoff=='efeu')
+
+            for x,y in ((263,206.4),(296,190),(294,259)):
+                self.assertFalse(bedeckt(x,y))
+            for y,links,rechts in ((141,238,350),(185,239,274),(232,238,300),(278,238,278)):
+                schnitt = [bedeckt(x,y) for x in range(links,rechts)]
+                self.assertTrue(any(schnitt),y)
+                self.assertFalse(all(schnitt),y)
+
+
+class Blattdeckung326(unittest.TestCase):
+    def test_mittelprofil(self):
+        import json
+        import os
+        import blattdeckung326 as versuch
+        import blattkarte312
+        from netz import Netz
+
+        b = reihenspiel.zuschnitt(blattkarte312=True)
+        with self.assertRaises(ValueError):
+            versuch.profil(b,[])
+        if 'BLATTPROFIL326' not in os.environ:
+            self.skipTest('Nahprofil der lokalen Ortungsprobe 321 fehlt')
+        zeilen = json.loads(Path(os.environ['BLATTPROFIL326']).read_text(encoding='utf8'))['zeilen']
+        haus = siedlung.baue(b,1)
+        netz = next(t.netz for t in haus.teile if t.art=='Efeu')
+        alt = list(netz.flaechen)
+        nah = Netz(b,0,'heil','')
+        blattkarte312.baue(nah,siedlung.efeublatt)
+        spitzen = {}
+        for stoff,ring,uv in nah.flaechen:
+            if stoff=='efeu' and uv[0]==(.5,1.):
+                spitzen.setdefault(ring[0],set()).update(p for p,(_,v) in zip(ring,uv) if v<.1)
+        versuch.verdichte(haus,siedlung.efeublatt,zeilen)
+        self.assertEqual(len(alt),len(netz.flaechen))
+        self.assertNotEqual(alt,netz.flaechen)
+        for vorher,nachher in zip(alt,netz.flaechen):
+            if vorher==nachher:
+                continue
+            stoff,(g,p,q),uv = nachher
+            self.assertEqual((stoff,g),('efeu',vorher[1][0]))
+            self.assertEqual(vorher[0],'efeu')
+            self.assertTrue({p,q}<=spitzen[g])
+            self.assertLess(kreuz(minus(p,g),minus(q,g))[1],0)
+            self.assertLess(max(math.dist(g,p),math.dist(g,q),math.dist(p,q)),.12)
+            self.assertTrue(all(0<=u<=1 and 0<=v<=1 for u,v in uv))
+
+
+class Laubgruppen336(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls, *, verteilen=True):
+        import json
+        import os
+        import blattdeckung326
+        import laubgruppen336
+        if 'BLATTPROFIL326' not in os.environ:
+            raise unittest.SkipTest('Nahprofil der lokalen Ortungsprobe 321 fehlt')
+        zeilen = json.loads(Path(os.environ['BLATTPROFIL326']).read_text(encoding='utf8'))['zeilen']
+        cls.b = reihenspiel.zuschnitt(blattkarte312=True)
+        cls.stufen = [siedlung.baue(cls.b,i) for i in range(3)]
+        blattdeckung326.verdichte(cls.stufen[1],siedlung.efeublatt,zeilen)
+        cls.budget = []
+        for haus in cls.stufen[:2]:
+            cls.budget.append(siedlung.pruefe(haus)['dreiecke'])
+            if verteilen:
+                laubgruppen336.verteile(haus,siedlung.efeublatt)
+
+    test_haftwurzeln_und_blattgruppen = Reihenende.test_haftwurzeln_und_blattgruppen
+    test_grenzen_der_eingangswand = Reihenende.test_grenzen_der_eingangswand
+    test_brandwand_und_stufen = Reihenende.test_brandwand_und_stufen
+
+    def test_bueschel(self):
+        import laubgruppen336
+        from laubinseln307 import kanten
+        v = self.b['efeu']
+        rand = kanten(dict(self.b,efeu=dict(v,laubinseln307=v['blattkarte312'])))
+        stufen = []
+        for i,haus in enumerate(self.stufen[:2]):
+            self.assertEqual(self.budget[i],siedlung.pruefe(haus)['dreiecke'])
+            n = laubgruppen336.bueschel(self.b,i,siedlung.efeublatt,rand)
+            teile = next(t.netz.flaechen for t in haus.teile if t.art=='Efeu')
+            self.assertEqual(teile[-len(n.flaechen):],n.flaechen)
+            spitzen = {}
+            for stoff,ring,uv in n.flaechen:
+                if stoff!='efeu':
+                    continue
+                g,p,q = ring
+                self.assertLess(kreuz(minus(p,g),minus(q,g))[1],0)
+                self.assertLess(max(math.dist(g,p),math.dist(g,q),math.dist(p,q)),.12)
+                spitzen.setdefault(g,set()).update([p,q] if i else [x for x,(_,t) in zip(ring,uv) if t<.1])
+            self.assertTrue(spitzen)
+            self.assertEqual({len(s) for s in spitzen.values()},{6})
+            stufen.append(spitzen)
+        self.assertEqual(*stufen)
+        with self.assertRaises(ValueError):
+            laubgruppen336.verteile(self.stufen[2],siedlung.efeublatt)
+
+
+class Trieblage348(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import trieblage348
+        # Eigener Satz, damit die Probe 336 ihre unveränderten Netze behält.
+        Laubgruppen336.setUpClass.__func__(cls)
+        cls.lagen = []
+        cls.vorher = []
+        for haus in cls.stufen[:2]:
+            netz = next(t.netz for t in haus.teile if t.art=='Efeu')
+            cls.vorher.append(netz.flaechen.copy())
+            cls.lagen.append(trieblage348.versetze(haus))
+
+    test_haftwurzeln_und_blattgruppen = Reihenende.test_haftwurzeln_und_blattgruppen
+    test_grenzen_der_eingangswand = Reihenende.test_grenzen_der_eingangswand
+    test_brandwand_und_stufen = Reihenende.test_brandwand_und_stufen
+
+    def test_lage_und_blattform(self):
+        import trieblage348
+        self.assertEqual(*self.lagen)
+        bank = self.b['geschoss']+self.b['fenster']['bruestung']
+        for i,haus in enumerate(self.stufen[:2]):
+            self.assertEqual(self.budget[i],siedlung.pruefe(haus)['dreiecke'])
+            netz = next(t.netz for t in haus.teile if t.art=='Efeu')
+            bereiche = set()
+            for (stoff,alt,uv),(material,neu,karte) in zip(self.vorher[i],netz.flaechen,strict=True):
+                self.assertEqual(stoff,material)
+                if stoff!='efeu':
+                    continue
+                self.assertEqual(uv,karte)
+                delta = minus(neu[0],alt[0])
+                self.assertEqual(delta[1],0)
+                for p,q in zip(alt,neu,strict=True):
+                    self.assertLess(math.dist(minus(q,p),delta),1e-12)
+                if alt!=neu:
+                    bereiche.add(alt[0][2]>bank)
+            self.assertEqual(bereiche,{False,True})
+        with self.assertRaises(ValueError):
+            trieblage348.versetze(self.stufen[2])
+
+
+class Efeudach375(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import laubgruppen336
+        Laubgruppen336.setUpClass.__func__(cls,verteilen=False)
+        cls.neu = laubgruppen336.efeudach375(cls.stufen[:2],siedlung.efeublatt)
+
+    test_haftwurzeln_und_blattgruppen = Reihenende.test_haftwurzeln_und_blattgruppen
+    test_grenzen_der_eingangswand = Reihenende.test_grenzen_der_eingangswand
+    test_brandwand_und_stufen = Reihenende.test_brandwand_und_stufen
+
+    def test_innenlage_und_gleiche_faecher(self):
+        import laubgruppen336
+        import ranklaub303
+        import trieblage348
+        alt = trieblage348.punkte('laubgruppen')
+        alle = alt+trieblage348.punkte('efeudach')
+        holz = list(ranklaub303.holz(self.b,alle,innen_ab=len(alt)))
+        neu = holz[len(list(ranklaub303.holz(self.b,alt))):]
+        for i,haus in enumerate(self.stufen[:2]):
+            self.assertEqual(self.budget[i]+56,siedlung.pruefe(haus)['dreiecke'])
+            netz = next(t.netz for t in haus.teile if t.art=='Efeu')
+            self.assertEqual(netz.flaechen[-len(self.neu):],self.neu)
+        formen = {}
+        for stoff,ring,_ in self.neu:
+            if stoff!='efeu':
+                continue
+            g,p,q = ring
+            self.assertTrue(any(abs(math.dist(a,g)+math.dist(g,b)-math.dist(a,b))<1e-12
+                                for a,b,_ in neu))
+            self.assertLess(kreuz(minus(p,g),minus(q,g))[1],0)
+            for x in (p,q):
+                self.assertAlmostEqual(g[1]-x[1],.44*.115)
+                self.assertLess(math.dist(g,x),.12)
+            formen.setdefault(g,set()).update((p,q))
+        self.assertEqual({len(f) for f in formen.values()},{6})
+        self.assertTrue(any(g[1]>-.17 for g in formen))
+        with self.assertRaises(ValueError):
+            laubgruppen336.efeudach375(self.stufen,siedlung.efeublatt)
+
+
+class Efeupolster359(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import json
+        import os
+        import efeupolster359
+        Laubgruppen336.setUpClass.__func__(cls)
+        profil = json.loads(Path(os.environ['BLATTPROFIL326']).read_text(encoding='utf8'))['zeilen']
+        cls.teile = [next(t.netz.flaechen for t in h.teile if t.art=='Efeu') for h in cls.stufen[:2]]
+        cls.alt = [t.copy() for t in cls.teile]
+        cls.plan = efeupolster359.verlege(cls.stufen[:2],profil)
+
+    test_haftwurzeln_und_blattgruppen = Reihenende.test_haftwurzeln_und_blattgruppen
+    test_grenzen_der_eingangswand = Reihenende.test_grenzen_der_eingangswand
+    test_brandwand_und_stufen = Reihenende.test_brandwand_und_stufen
+
+    def test_anschluss_und_gemeinsamer_plan(self):
+        import ranklaub303
+        import trieblage348
+        import efeupolster359
+        aeste = list(ranklaub303.holz(self.b,trieblage348.punkte('laubgruppen')))
+        self.assertTrue(self.plan)
+        self.assertEqual(len(set(self.plan.values())),len(self.plan))
+        for ziel in self.plan.values():
+            self.assertTrue(any(abs(math.dist(p,ziel)+math.dist(ziel,q)-math.dist(p,q))<1e-12
+                                for p,q,_ in aeste))
+        for i,(alt,neu) in enumerate(zip(self.alt,self.teile)):
+            self.assertEqual(self.budget[i],siedlung.pruefe(self.stufen[i])['dreiecke'])
+            gesehen = set()
+            for (art,ring,uv),(stoff,form,karte) in zip(alt,neu,strict=True):
+                self.assertEqual((art,uv),(stoff,karte))
+                if art!='efeu':
+                    self.assertEqual(ring,form)
+                if ring[0] in self.plan:
+                    gesehen.add(ring[0])
+                    self.assertLess(math.dist(form[0],self.plan[ring[0]]),1e-12)
+                for p,q in zip(ring,form,strict=True):
+                    self.assertLess(math.dist(minus(q,p),minus(form[0],ring[0])),1e-12)
+            self.assertEqual(gesehen,set(self.plan))
+        with self.assertRaises(ValueError):
+            efeupolster359.verlege(self.stufen,[])
+
+    def test_ueberlagerung_und_getrennte_lappen(self):
+        from efeupolster359 import werte
+        self.assertEqual(werte([(0,2),(1,3),(4,5),(8,9)],[(0,5),(8,9)]),(5/6,1,11))
 
 
 if __name__ == '__main__':

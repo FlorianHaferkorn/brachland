@@ -12,6 +12,9 @@ SPIEL_NAH = 170_000  # Flo, D1721 Runde 7. Im Spiel zählt der Saum mit (hausbla
 
 
 def grenze(b, stufe):
+    if b.get("reihenbau") and b["gebaeude"] == 1018:
+        # Das instanzierte Blattwerk bleibt über beide Übergänge stehen.
+        return SPIEL_NAH
     return SPIEL_NAH if stufe == 0 and b.get('spiel',{}).get('runde') == 2 else GRENZEN[stufe]
 
 

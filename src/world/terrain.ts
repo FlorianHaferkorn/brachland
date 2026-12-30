@@ -27,10 +27,10 @@ import type { Weltdaten, Biom, LoD2Koerper } from './osm.js';
 import { imPolygon } from './osm.js';
 import { PALETTE } from './palette.js';
 import { efeuEcke, baueSchaulaube, laubentiefe, fluegeltiefe, ladenanstrich, meldeFenster, naechsteStrasse, vergraut, ziegelfarbe, type Ladenfluegel } from './hausausbau.js';
-import { DACHFARBE_AN, HAUS_HEIL, HAUSEFEU_AN, HAUSAUSBAU_AN, HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
+import { REIHENDACH_AN, DACHFARBE_AN, HAUS_HEIL, HAUSEFEU_AN, HAUSAUSBAU_AN, HAUSPLANUM_AN, KIRCHEN_AN, WINKELDACH_AN, WINKELDETAIL_AN, WELTLOOK_AN, WELTVERFALL_AN, KOLLAPS_AN, BAUWELT_AN, LOD2_AN, FENSTERTIEFE_AN, HAUSFRONT_AN, HOF_LAUBEN_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_RANKE_AN, HOF_RUINE_AN, HOF_EINSTURZ_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, HOF_SILHOUETTE_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTDACH_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN, MILBINGERMASSE_AN, MILBINGERDETAIL_AN, MILBINGERBODEN_AN } from './echt.js';
 import { baueBetontor, baueBlockwand, type HausReferenz, type HausQuad } from './hausbauteil.js';
 import { baueTraufspur, type Traufmaske } from './traufspur.js';
-import { dachteile, baueHausfluegel, wandprofil, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss } from './winkeldach.js';
+import { dachteile, baueHausfluegel, wandprofil, DACH_REICHWEITE, ueberhang, wandrichtung, zerlegeGrundriss, anNachbarwand, nebenhaeuser, traufhoehe, STOSS } from './winkeldach.js';
 import type { Winkeldach } from './winkeldach.js';
 import { baueWinkeldetails } from './winkeldetail.js';
 import { AUFNAHME, meldeDach, type Oeffnung, type Zugang } from './hausaufnahme.js';
@@ -906,7 +906,26 @@ export function baueGebaeude(
      * Richtung, und an den Ecken klaffte es (G-71).
      */
     const firstWinkel = dachWinkel ?? echt2?.w;
-    const hu = orientierteHuelle(p, firstWinkel == null ? undefined : firstWinkel * Math.PI / 180);
+    let hu = orientierteHuelle(p, firstWinkel == null ? undefined : firstWinkel * Math.PI / 180);
+    // D1751: Im Reihenhaus endet das Dach an der gemeinsamen Wand, statt über das Nachbarhaus zu ragen.
+    const nebenan = REIHENDACH_AN && !amtlich && !hausReferenz
+      ? nebenhaeuser(welt.gebaeude, zuWelt, p, traufhoehe(g, echt2)) : [];
+    const stoesst = (h: Huelle, seite: number, giebel = true) => {
+      if (!nebenan.length) return false;
+      const w = seite < 0 ? (giebel ? h.minU : h.minV) : giebel ? h.maxU : h.maxV;
+      return giebel ? anNachbarwand(h.welt(w, h.minV), h.welt(w, h.maxV), [h.cos * seite, h.sin * seite], nebenan)
+        : anNachbarwand(h.welt(h.minU, w), h.welt(h.maxU, w), [-h.sin * seite, h.cos * seite], nebenan);
+    };
+    // Ein Walmdach fällt an beiden Enden ab, dort bleibt der einfache Dachkörper, wie er ist.
+    const walmform = echt2?.d === 3200 || echt2?.d === 3300;
+    // Höfe ab 380 m² behalten ihre Achse, an deren Maßen hängen Wohnteil, Tenne und Tore.
+    const drehbar = !walmform && (hu.maxU - hu.minU) * (hu.maxV - hu.minV) < 380;
+    // Ohne vermessenen First läuft er in einer Häuserreihe von Haus zu Haus, nicht quer dazu.
+    const reihenfirst = drehbar && firstWinkel == null && !NUTZBAU.has(g.art) && hu.maxU - hu.minU <= 16
+      && !stoesst(hu, -1) && !stoesst(hu, 1) && (stoesst(hu, -1, false) || stoesst(hu, 1, false));
+    if (reihenfirst) hu = orientierteHuelle(p, hu.achse + Math.PI / 2);
+    else if (firstWinkel != null && drehbar && (stoesst(hu, -1) || stoesst(hu, 1))) hu = orientierteHuelle(p, wandrichtung(p, hu.achse));
+    const stossA = !walmform && stoesst(hu, -1), stossB = !walmform && stoesst(hu, 1);
     const { minU, maxU, minV, maxV } = hu;
     /** Punkt im Hüllensystem zurück nach Welt, mit Höhe. */
     const welt3 = (u: number, y: number, v: number): [number, number, number] => {
@@ -2702,7 +2721,13 @@ export function baueGebaeude(
       if (ueberhang({ u0: minU - ueber, u1: maxU + ueber, v0: minV - ueber, v1: maxV + ueber }, inHuelle(hu)) > DACH_REICHWEITE + 1) {
         // Die amtliche Firstrichtung weicht um einige Grad von den Wänden ab; zerlegt wird entlang der Wände.
         const wand = orientierteHuelle(p, wandrichtung(p, hu.achse)), ring = inHuelle(wand);
-        const fluegel = zerlegeGrundriss(ring, firstWinkel == null ? undefined : true);
+        const fluegel = zerlegeGrundriss(ring, firstWinkel == null && !reihenfirst ? undefined : true, reihenfirst);
+        if (nebenan.length) for (const f of fluegel) for (const s of [-1, 1] as const) {
+          const a = f.laengsU ? (s < 0 ? f.u0 : f.u1) : s < 0 ? f.v0 : f.v1;
+          const stoss = f.laengsU ? anNachbarwand(wand.welt(a, f.v0), wand.welt(a, f.v1), [wand.cos * s, wand.sin * s], nebenan)
+            : anNachbarwand(wand.welt(f.u0, a), wand.welt(f.u1, a), [-wand.sin * s, wand.cos * s], nebenan);
+          if (s < 0) f.stossA = stoss; else f.stossB = stoss;
+        }
         if (fluegel.length > 0) {
           const haupt = fluegel[0], spanne = haupt.laengsU ? haupt.v1 - haupt.v0 : haupt.u1 - haupt.u0;
           // Gemessene Dachhöhe auf den Hauptflügel bezogen, höchstens 40°: Der höchste Punkt kann ein Aufbau sein.
@@ -2820,7 +2845,7 @@ export function baueGebaeude(
     const giebelfuge = HOF_SILHOUETTE_AN && hausReferenz?.gebaeudeIndex === 346 && echt2?.d === 3100
       && p.some(([x,z]) => Math.hypot(x - 1429.17, z - 415.179) < .15)
       && p.some(([x,z]) => Math.hypot(x - 1418.905, z - 420.634) < .15);
-    const aU0 = minU - (giebelfuge ? .32 : ueberGiebel), aU1 = maxU + ueberGiebel;
+    const aU0 = minU - (stossA ? STOSS : giebelfuge ? .32 : ueberGiebel), aU1 = maxU + (stossB ? STOSS : ueberGiebel);
     const aV0 = minV - ueber, aV1 = maxV + ueber;
     const sattel = westDach ? echt2?.teile?.filter(teil => teil[0] === 3100) : undefined;
     const [ersterTeil, zweiterTeil] = sattel?.length === 2 ? sattel : [];
@@ -2834,7 +2859,7 @@ export function baueGebaeude(
     ] : [{ u0: aU0, u1: aU1, traufe, first: firstH }];
     if (AUFNAHME.laeuft && dachfelder.length === 1) meldeDach({ umriss: p, boden, fuss, welt: hu.welt,
       ring: p.map(([x, z]): [number, number] => [x * hu.cos + z * hu.sin, -x * hu.sin + z * hu.cos]),
-      fluegel: [{ u0: minU, u1: maxU, v0: minV, v1: maxV, laengsU: true, innenA: false, innenB: false }],
+      fluegel: [{ u0: minU, u1: maxU, v0: minV, v1: maxV, laengsU: true, innenA: false, innenB: false, stossA, stossB }],
       dach: { traufe, first: firstH, ueber, ueberGiebel, dick: .22, neigung: () => (firstH - traufe) / ((maxV - minV) / 2 + ueber),
         flach: !!echt2 && (echt2.d === 1000 || echt2.d === 2100), walm: !!echt2 && (echt2.d === 3200 || echt2.d === 3300) } });
     const dachfeld = (u: number) => dachfuge !== undefined && u >= dachfuge ? dachfelder[1] : dachfelder[0];
@@ -2891,7 +2916,7 @@ export function baueGebaeude(
     const dachY = (v: number, u = aU0) => feldHoehe(v, dachfeld(u));
     const schadTraufe = schadSeite === -1 ? aV0 : aV1;
     const eckbruch = traufVerlust && hausEckbruch;
-    const ausfallBreite = eckbruch ? eckbreite + ueberGiebel : schadBreite;
+    const ausfallBreite = eckbruch ? eckbreite + ((amAnfang ? stossA : stossB) ? STOSS : ueberGiebel) : schadBreite;
     const ausfallVon = eckbruch ? (amAnfang ? aU0 : aU1-ausfallBreite) : schadStart;
     const ausfallBis = ausfallVon + ausfallBreite;
     const bruchDachY = (u: number, v: number) => {

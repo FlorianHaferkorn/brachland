@@ -1,0 +1,634 @@
+diff --git a/src/scenes/Hausmodell.tsx b/src/scenes/Hausmodell.tsx
+--- a/src/scenes/Hausmodell.tsx
++++ b/src/scenes/Hausmodell.tsx
+@@ -2,5 +2,5 @@
+  * Ein Haus wird erst nach allen drei Stufen und Werkstoffen freigegeben. */
+ import * as THREE from 'three';
+-import { useLayoutEffect, useMemo } from 'react';
++import { Suspense, useLayoutEffect, useMemo } from 'react';
+ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+@@ -66,4 +66,5 @@
+   const parameter = new URLSearchParams(suche);
+   const an = (name:string) => parameter.get('haus'+name)!=='0';
++  const hauswald = parameter.get('hauswald392')==='1' && parameter.get('efeudach375')!=='1';
+   const karte = parameter.get('hauskarte');
+   const blattdeckung326 = parameter.get('blattdeckung326')==='1';
+@@ -72,5 +73,5 @@
+     : parameter.get('trieblage348')==='1' ? '/hausbau/trieblage348/'
+     : parameter.get('laubgruppen336')==='1' ? '/hausbau/laubgruppen336/' : '';
+-  return { karte, blattdeckung326, gruppenpfad, blattkarte312:!!gruppenpfad || blattdeckung326 || parameter.get('blattkarte312')==='1', stoff:an('stoff'), pflanzen:an('pflanzen'), relief:an('relief'), schatten:an('schatten'),
++  return { hauswald, karte, blattdeckung326, gruppenpfad, blattkarte312:!!gruppenpfad || blattdeckung326 || parameter.get('blattkarte312')==='1', stoff:an('stoff'), pflanzen:an('pflanzen'), relief:an('relief'), schatten:an('schatten'),
+     glas:an('glas'), ao:an('ao'), detail:an('detail') };
+ }
+@@ -129,5 +130,7 @@
+     }
+   }
+-  return { b, teile, tritt, stufen, probe, funde };
++  const Garten = reihe && probe.hauswald && probe.pflanzen && !istAus('gras')
++    ? (await import('./Hauswald.js')).Hauswald : undefined;
++  return { b, teile, tritt, stufen, probe, funde, Garten };
+ }
+ type Modell = Awaited<ReturnType<typeof laden>>;
+@@ -320,5 +323,5 @@
+ interface Ansicht { haus: Haus; feld: HoehenFeld; fenster: number; regenschutz?: Regenschutz; kameradach?: Kameradach }
+ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
+-  const {lage:l,modell:{stufen,probe,funde}} = haus;
++  const {lage:l,modell:{stufen,probe,funde,Garten}} = haus;
+   const bau = useMemo(()=>{
+     const { tritt,dach,matrix } = hausauflage(haus);
+@@ -368,4 +371,7 @@
+       {stufen.map(s=><primitive key={s.gruppe.uuid} object={s.gruppe} />)}
+     </group>
++    {Garten && <Suspense fallback={null}>
++      <Garten lage={l} feld={feld} zeit={bau.zeit} schatten={probe.schatten} blende={blende}/>
++    </Suspense>}
+     <primitive object={bau.gruen.gruppe} />
+   </>;
+diff --git a/src/data/schema.ts b/src/data/schema.ts
+--- a/src/data/schema.ts
++++ b/src/data/schema.ts
+@@ -344,4 +344,16 @@
+   }).strict(),
+ });
++/** D1721 · Bezugspunkte des Vorgartens, keine absoluten Weltkoordinaten. */
++const gartenGruppe = z.object({
++  art:z.enum(['holz0','holz1','nessel','rosette']),
++  stellen:z.array(z.tuple([hausMeter,z.number().finite().nonnegative(),hausMeter])).min(1),
++});
++export const Hauswald392 = z.object({
++  quelle:z.string().min(1), bezug:z.string().min(1),
++  frontPx:z.tuple([hausMeter,hausMeter,hausMeter]).refine(([a,b,c])=>a<b && b<c),
++  bankPx:hausMeter, einbindungM:hausMeter.max(.03),
++  gruppen:z.array(gartenGruppe).min(1), flanke:z.array(gartenGruppe).min(1),
++});
++
+ export const Reihenblatt = Hausform.extend({
+   laube:Hausform.shape.laube.extend({tiefe:z.literal(0)}),
+diff --git a/src/_INDEX.md b/src/_INDEX.md
+--- a/src/_INDEX.md
++++ b/src/_INDEX.md
+@@ -250,4 +250,6 @@
+ | `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
+ | `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
++| `world/hauswaldplan.ts` | D1721 · Hauswald392, Formanker, freier Zugang und Einpassung in die Hausachsen. |
++| `scenes/Hauswald.tsx` | D1721 · Vier Instanznetze am Reihenende mit Bodenanschluss, Wind und Schatten. |
+ | `world/haussaumplan.ts` | D1721 · Hafttriebe, Gras- und Farnplätze aus der Haussaat, Durchgang frei halten. |
+ | `world/haussaum.ts` | D1721 · Kies, Efeu, wilder Wein, Haftwurzeln, Windkarten und Farninstanzen. |
+diff --git a/tests/_INDEX.md b/tests/_INDEX.md
+--- a/tests/_INDEX.md
++++ b/tests/_INDEX.md
+@@ -203,4 +203,5 @@
+ | `haussaum.test.ts` | D1721 · Wuchshöhen, D272-Ausschnitte, Farnscan, Kiesraster, Ranken, Lichtgrenze bei 8 m, freier Pfad, Fußkanten und Hangnormalen der Windkarten. |
+ | `hausweg.test.ts` | D1721 · Wegknick, Plattenüberdeckung, Auflager, Krümmung und Dreieckzuwachs an Gebäude 1683. |
++| `hauswald392.test.ts` | D1721 · Reihenende 1018, gepacktes Kraut, Kronenhüllen, Fuß, Zugänge und Budget. |
+ | `hausblatt.test.ts` | D1721 · Gelieferte GLB gegen Export, Kernlaub, Trauflaub, Ranklaub303, Laubinseln307 und Blattkarte312 mit gepackten Blatt-UV an 1018 mit eigener Aufruf- und Dreiecksgrenze, GLTFLoader mit Meshopt, Knotenmatrix, Sockelkontakt, Schuttauflage, Pfadfreiheit, Mauer-UV, gebackene Wandkarte, Werkstoffprobe, Masken, Budget mit Saum, fehlende Stufen, Œntal, Tür und Standplatz, Boden, Kameradach, Regen, Tageslicht, Sichtfaktor, Glasreflexion und Tonkurve. |
+ | `hofbau.test.ts` | D363: Hof-Baukasten-Lage aus dem Grundriss — gedrehtes Rechteck 36 × 14 m: Masse, Modellmitte auf der Grundrissmitte (< 0,1 m), Höhe an der tiefsten Ecke, Gebäude als ersetzt gemeldet. |
+diff --git a/content/hausblaetter/zuschnitte/_INDEX.md b/content/hausblaetter/zuschnitte/_INDEX.md
+--- a/content/hausblaetter/zuschnitte/_INDEX.md
++++ b/content/hausblaetter/zuschnitte/_INDEX.md
+@@ -12,4 +12,5 @@
+ | Bauprobe | Zuschnitt |
+ |---|---|
++| D1721 · Vorgarten, Bildanker und Staffelung für das Spiel, Schema `Hauswald392` | `hauswald392.json` |
+ | Œntal, Reihenende 1018 neben 1017 | `siedlung-1018.json` |
+ | D1721 · Blattgruppen, Kreuzungen und freie Fächer für `--kernlaub`, Schema `Reihenende.efeu` | `kernlaub-1018.json` |
+diff --git a/tools/_INDEX.md b/tools/_INDEX.md
+--- a/tools/_INDEX.md
++++ b/tools/_INDEX.md
+@@ -472,4 +472,5 @@
+ | `mess/blattferne321.mjs` | D1721 · Lokale Ortung an 1018, [Efeupolster 359](hausbau/_INDEX.md#d1721--efeupolster359), [Trieblage 348](hausbau/_INDEX.md#d1721--trieblage348), [Putzstreifen 336](hausbau/_INDEX.md#d1721--laubgruppen336), [Deckungsvergleich 326](hausbau/_INDEX.md#d1721--blattdeckung326), Stufen der Fahrt 318 und Blattquerschnitte im [Hausbau](hausbau/_INDEX.md#d1721--blattferne321). |
+ | `mess/efeudach375.mjs` | D1721 · [Fassadenanker und Putzanteil](hausbau/_INDEX.md#d1721--efeudach375) in Vorlage und Fahrten 336/359/375. |
++| `mess/hauswald392.mjs` | D1721 · Separate Spielprüfung gegen 359 mit 76 Kameralagen, [Aufruf und Herkunft](hausbau/_INDEX.md#d1721--hauswald392). |
+ | `mess/blattkarte312.mjs` | D1721 · Vergleich 307/312/326/336/348 in 76 Kameralagen wie Prüfung 310, Aufruf im [Hausbau](hausbau/_INDEX.md#d1721--blattkarte312). |
+ | `mess/trauf31.py` | D1721 · Offline mit `python3 tools/mess/trauf31.py [--vorher-gleiche-kamera PFAD]`. Anschauung `.cache/vorlagen16/vorlage.png` → Traufkern und Quertrieb in Vorlagenpixeln → projektiv auf die Putzebene in `.cache/ef31-nach/sicht.png`. Vorher nur bei deckungsgleichen Wandkanten. Fensterkontrollen und Feldecken in beiden Aufnahmen am Original prüfen, besonders am verdeckten Traufanschluss. Abweichende Fensterlagen und vorstehendes Laub begrenzen die Zuordnung. Grün als stärkster RGB-Kanal ist ein Farbanteil, kein Blattnachweis. Keine Bildübernahme ins Spiel. |
+diff --git a/tools/hausbau/_INDEX.md b/tools/hausbau/_INDEX.md
+--- a/tools/hausbau/_INDEX.md
++++ b/tools/hausbau/_INDEX.md
+@@ -1655,2 +1655,51 @@
+ node tools/mess/efeudach375.mjs "$K" .cache/fahrt375-alt .cache/fahrt375-neu .cache/ecke375
+ ```
++
++## D1721 · Hauswald392
++
++Vorgarten auf dem Spielsatz 359, nur mit `hauswald392=1` zusätzlich zu
++`musterhaus=2&reihenende=1` im Œntal. Auch mit dem öffentlichen Haus ohne
++Efeuprobe aufrufbar. Die Variante 375 bleibt getrennt.
++
++| Fundstelle | Maßstab und Merkmal | Umsetzung und Grenze |
++|---|---|---|
++| Leitung16, vorlage-siedlung90.jpg, 700 × 466, EG links x 230–325 und rechts ab 380, y 339–415 | x 230/350/470 auf Brandwand, Tür und freie Ecke. Rund 33 px bis zur Bank entsprechen 0,88 m im Hausblatt. | Zwei überlappende Bestände, einzelne höhere Triebe, rechts um die Ecke. Pixelwerte sind gerundete Formanker, keine Vermessung einzelner Pflanzen. Verdeckungen als Staffelung in halben Fensterbreiten (0,64 m), Rosetten nach D747. Hinterer Rand und fünf Jahrzehnte Verwilderung sind eine Bildinterpretation, kein Wachstumsmodell. |
++| Leitung16, pruefung372/Efeu-Nah.jpg und Stufen.jpg, Bilder 004/020/032/043 | 1017 links, Spieler vor der Tür, beide Fenster und der Weg bleiben erreichbar. | Bestandspfad 1,05 m, mindestens Türbreite 1,16 m an der Achse, freier Sockel 0,64 + 0,16 m. Windhüllen verschieben kritische Füße. Keine neuen Kollisionskörper. Kein Bewuchs dieses Plans an gepflegten Häusern. Die drei Bilder dienen nur der Anschauung. |
++| public/world/oental.json, Ring 1018 ab Punkt 3, 1017 und Weg 654. OSM-Mitwirkende, ODbL. DGM1 bearbeitet, Bayerische Vermessungsverwaltung, CC BY 4.0, www.geodaten.bayern.de | Front 6,215 m, Wegachse etwa 14,47 m davor, Breite 4 m. | Bestehende Spielwelt mit Quellenangabe, Hauslage und Höhe je Fuß auf dem angeschlossenen Geländenetz, 3 cm Einbindung wie D747. Kein örtlich vermessener Waldrand. Auslauf nur zum sichtbaren Gehölzsaum rechts, links endet er an 1017. |
++| assets/HERKUNFT.md, D299 und D282, laub-bueschel.webp | BRACHLAND-Mehrstämmer 0/1 mit 16 Blattbüscheln im Atlas, Poly Haven, Rico Cilliers und Rob Tuytel, tree_small_02 und island_tree_02, CC0 1.0 | Originalnetze auf 1 m normiert und gleichförmig skaliert, bestehendes Windmaterial. |
++| Ebenda D747, kraut_scan_hof.glb | Poly Haven, nettle_plant und weed_plant_02, Aufbereitung BRACHLAND, CC0 1.0. Beide CC0-Familien im Spiel frei nutzbar. | Nessel B und Blattkraut B mit Knotenmatrix und Alpha. Wind aus Hofkraut, feste Wurzeln, keine zusätzliche Berührungsphysik. Vier Instanznetze mit Sonnenwurf und Empfang. Durchgehende Nahformen, Ausblendung wie Hausferne 100–140 m. |
++
++### Serielle Abnahme durch die Leitung
++
++Nach Anwendung im getrennten Prüfaufbau mit vorhandenem Satz .cache/efeupolster359,
++Vergleich 372 und gehaltener M1-Sperre. Beide Ausgaben und der Bau müssen neu sein.
++
++```sh
++set -eu
++test "$M1_SPERRE" = 1
++K=/Users/Flo/brachland-sicherung/codex/leitung16
++B=.cache/bau-hauswald392
++Z=.cache/bilder/D1721/hauswald392
++test ! -e "$B" && test ! -e "$Z" || exit 1
++git diff --check
++npx tsc --noEmit
++node --import tsx tests/hauswald392.test.ts
++node --import tsx tests/hofstrauch.test.ts
++node --import tsx tests/hofkraut.test.ts
++REIHENPROBE=.cache/efeupolster359 REIHENFASSUNG=blattkarte312 node --import tsx --test-name-pattern='Reihenende 1018' tests/hausblatt.test.ts
++python3 scripts/check_index.py --strict
++python3 scripts/check_ledger_ids.py
++node_modules/.bin/vite build --outDir "$B" --no-emptyOutDir
++node tools/mess/blattkarte312.mjs "$B" "$Z/vorher" efeupolster359 "$K/pruefung372/neu"
++node tools/mess/hauswald392.mjs "$B" "$Z/nachher" "$Z/vorher"
++```
++
++Die eigene Fassung von blattkarte312.mjs hält alle 76 Kamerapositionen,
++2304 × 1536, 10 s Wartezeit und beide 7,2-s-Fahrten fest. Start, Bahn und
++Altbestand müssen exakt übereinstimmen. Vier neue Netze, höchstens 31 000
++Dreiecke je Durchgang als Prüfgrenze, mindestens 50 FPS je Fahrt, p95 und
++Ausreißer in werte.json mitprüfen. 1 mm Rechentoleranz für Aufstand und
++Kameralage, ±10 cm am Brüstungsziel als Bildtoleranz. Der Test ersetzt nur
++das Dekodieren der Krautbilder. Blattalpha, Schattenkontakt, Sicht auf den
++Spieler und Wechsel bei 15–25 m im Film prüfen. Für den Fernübergang und
++die Zugänge ohne feste Kamera mit WASD gehen, Q/E drehen und T/G neigen.
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -24,5 +24,5 @@
+     "last": "tsx tools/lastcheck.ts",
+     "vorkommen": "tsx tools/vorkommencheck.ts",
+-    "test": "tsx tests/heimatplatz.test.ts && tsx tests/seitenzeichen.test.ts && tsx tests/kampfpause.test.ts && tsx tests/battle.test.ts && tsx tests/echtzeit.test.ts && tsx tests/waffenclips.test.ts && tsx tests/waffenmodelle.test.ts && tsx tests/waffenfein.test.ts && tsx tests/axtgriff.test.ts && tsx tests/clipguete.test.ts && tsx tests/heldmaterial.test.ts && tsx tests/kampfbot.test.ts D171 && tsx tests/kampfbot.test.ts D407 && tsx tests/kampfprotokoll.test.ts && tsx tests/reinigen.test.ts && tsx tests/markengriff.test.ts && tsx tests/aufgabe.test.ts && tsx tests/schmiede.test.ts && tsx tests/peilung.test.ts && tsx tests/sichtlinie.test.ts && tsx tests/tonwert.test.ts && tsx tests/nebel.test.ts && tsx tests/staemme.test.ts && tsx tests/wehrwald.test.ts && node tests/wehrspur.test.mjs && tsx tests/wehrbett.test.ts && tsx tests/wehrbett.test.ts --welt && tsx tests/wehrwald.test.ts --welt && tsx tests/seggen.test.ts && tsx tests/uferholz.test.ts stauwehr && tsx tests/uferholz.test.ts oental && tsx tests/uferholz.test.ts fahlmoos && tsx tests/kies.test.ts && tsx tests/roehricht.test.ts && tsx tests/bachbett.test.ts && tsx tests/bachbett.test.ts fahlmoos && tsx tests/fenstertiefe.test.ts && tsx tests/hausfront.test.ts && tsx tests/hauspom.test.ts && tsx tests/bodenpom.test.ts && tsx tests/volumennebel.test.ts && tsx tests/wandlage.test.ts && tsx tests/referenzhaus.test.ts && tsx tests/hofhaeuser.test.ts && tsx tests/hausindex.test.ts && tsx tests/kachelgruppen.test.ts && tsx tests/spiegelausschnitt.test.ts && tsx tests/spiegelschatten.test.ts && tsx tests/pflanzensicht.test.ts && tsx tests/hausspar.test.ts && tsx tests/laubenkasten.test.ts && tsx tests/hofbodenintegration.test.ts && tsx tests/hofbodenkontakt.test.ts && tsx tests/hofboden.test.ts && tsx tests/hofsockel.test.ts && tsx tests/strassenquerschnitt.test.ts && tsx tests/strassenwuchs.test.ts && tsx tests/fernring.test.ts && tsx tests/efeuwuchs.test.ts && tsx tests/streukarten.test.ts && tsx tests/atmosphaere.test.ts && tsx tests/bodenpflanzen.test.ts && tsx tests/hofbau.test.ts && tsx tests/hoftrittplatten.test.ts && tsx tests/hofplatz.test.ts && tsx tests/hofgruen.test.ts && tsx tests/grasreihen.test.mjs && tsx tests/grasreihen.test.mjs stauwehr && tsx tests/hofstrauch.test.ts && tsx tests/fortschritt.test.ts && tsx tests/ausdauer.test.ts && tsx tests/auftraege.test.ts && tsx tests/oental-frueher-sieg.test.ts && tsx tests/wanderfiguren.test.ts && tsx tests/notizbuch.test.ts && tsx tests/oekonomie.test.ts && tsx tests/baukasten.test.ts && tsx tests/gewicht.test.ts && tsx tests/trefferwucht.test.ts && tsx tests/figurlaufzeit.test.ts && tsx tests/niederlage.test.ts && tsx tests/gegnerbewegung.test.ts && tsx tests/gangclips.test.ts && tsx tests/aufnahmeclips.test.ts && tsx tests/nachschwung.test.ts && tsx tests/kampfton.test.ts && tsx tests/geraete.test.ts && tsx tests/strecken.test.ts && tsx tests/lehrstrecke-einstieg.test.ts && tsx tests/fundtextEingabe.test.ts && tsx tests/reiten.test.ts && tsx tests/zustaende.test.ts && tsx tests/gleiten.test.ts && tsx tests/bewegung.test.ts && tsx tests/siedlung.test.ts && tsx tests/menue.test.ts && tsx tests/speicherformat.test.ts && tsx tests/speicherersatz-abbruch.test.ts && tsx tests/reviere.test.ts && tsx tests/einstellungen.test.ts && tsx tests/blickneigung.test.ts && node --import tsx --test tests/altstaende.test.mjs tests/endwirt-abnahme.test.mjs && tsx tests/eingabe.test.ts && tsx tests/ortsEingabe.test.ts && tsx tests/reiseEingabe.test.ts && tsx tests/regentenEingabe.test.ts && tsx tests/regentenPad.test.ts && tsx tests/aufwachdialog.test.ts && tsx tests/kampfabschluss.test.ts && tsx tests/kampfabschluss-einbau.test.ts && tsx tests/bewohnerzeichen.test.ts && node --import tsx --test tests/positionsschreibung-platzwechsel.test.ts && node --import tsx --test tests/mooruebergang.test.ts && node --import tsx --test tests/torfstadel-wandel.test.ts && node --import tsx --test tests/spiegelland-weg.test.ts && node --import tsx --test tests/weidensicht.test.ts tests/kampfsicht.test.ts tests/bodenzeichen.test.ts tests/szenenkoerper.test.ts tests/tragebeine.test.ts && node --import tsx --test --experimental-test-isolation=none tests/wehrkampf.test.ts tests/wehrfang.test.ts tests/oental-antritt.test.ts tests/pegellatte.test.ts && node --import tsx --test tests/wehrfang-anschluss.test.mjs && node --import tsx --test tests/regionsstand-wiederaufnahme.test.ts && node --import tsx --test tests/werkstor-heimkehr.test.ts && node --import tsx --test tests/kampfmenue-eingabe.test.ts && node --import tsx --test tests/wehrblock.test.ts && node --import tsx --test --experimental-test-isolation=none tests/moorabschluss.test.ts tests/fahlmoos-ressourcen.test.ts tests/moorbegegnung.test.mjs tests/moorweg.test.mjs tests/moorfang.test.ts tests/wildrueckzug.test.ts && node --import tsx --test tests/spiegelland-bruecke.test.ts && node --import tsx --test tests/wildrueckzug-abschluss.test.ts && node --import tsx --test tests/offline-weltdaten.test.ts && node --import tsx --test tests/heldeditor-eingabe.test.ts && node --import tsx --test tests/fahlmoos-rueckkehr-wegtext.test.ts && node --import tsx --test tests/spiegelland-anschluss.test.ts && node tests/wehrpause.test.mjs && node --import tsx --test tests/fahlmoos-nordhang-eiprobe.test.ts && node tests/wehrdialog.test.mjs && node --import tsx --test tests/spiegelland-wegprobe.test.ts && node --import tsx --test tests/wehr-rastabbruch.test.ts && node --import tsx --test tests/bote-nach-fahlmoos.test.ts && node --import tsx --test tests/spiegelland-terrain.test.ts && node --import tsx --test tests/brutgelege.test.ts && tsx tests/oental-wegtext.test.ts && tsx tests/fahlmoos-einstieg.test.ts && tsx tests/fahlmoos-wegtext.test.ts && tsx tests/oental-probenstand.test.ts && tsx tests/vorkommen-region.test.ts && node tests/spielweg.test.mjs && node tests/torfspur.test.mjs && tsx tests/fahlmoos-heilweg.test.ts && tsx tests/fahlmoos-rueckmeldung.test.ts && tsx tests/fahlmoos-kapitelweg.test.ts && tsx tests/auftragspeilung.test.ts && tsx tests/myzelmolch-reinigung.test.ts && tsx tests/absetzbecken.test.ts && tsx tests/schwimmpose.test.ts && node tests/hofaufnahme.test.mjs && tsx tests/fahlmoos-molchauftrag.test.ts && node tests/hofspur.test.mjs && tsx tests/regentenfortschritt.test.ts && tsx tests/regentenprotokoll.test.ts && tsx tests/oental-saal.test.ts && tsx tests/wasserlot.test.ts && tsx tests/wasserhimmel.test.ts && tsx tests/spielphase.test.ts && tsx tests/propauswahl.test.ts && tsx tests/ezlod.test.ts && tsx tests/ezblattschatten.test.ts && tsx tests/lagerton.test.ts && tsx tests/lagerton-gesamt.test.ts && tsx tests/bautenpack.test.ts && tsx tests/heilung.test.ts && tsx tests/stube.test.ts && tsx tests/talwandel-reise-einbau.test.ts && tsx tests/fahlmoos-probenstand.test.ts && tsx tests/fahlmoos-zuwanderung.test.ts && tsx tests/zuwandernde-vorkommen.test.ts && tsx tests/zuwanderung-speicher.test.ts && tsx tests/menueSchalter.test.ts && tsx tests/wehrwasser.test.ts && tsx tests/tauch-nahwasser.test.ts && tsx tests/tauchen.test.ts && tsx tests/tauchlot-oental.test.ts && tsx tests/tauchluft-rast.test.ts && tsx tests/tauchanzeige.test.ts && tsx tests/tauchzeug-spind.test.ts && tsx tests/spielplatzwechsel.test.ts && tsx tests/menueUnterseiten.test.ts && tsx tests/kartenlayout.test.ts && node tests/torfanlauf.test.mjs && tsx tests/talwandel-rast.test.ts && tsx tests/wiederaufnahme.test.ts && tsx tests/region.test.ts && tsx tests/weltbau.test.ts && node tests/siedlungsreste.test.mjs && tsx tests/impostor.test.ts && tsx tests/felskammer.test.ts && tsx tests/ortverfahren.test.ts && tsx tests/ortsnetze.test.ts && node --test tests/gangwache.test.mjs tests/lichtgang.test.mjs && node tests/hofwertung.test.mjs && node --import tsx --test tests/enden.test.ts tests/auftragsbestand.test.ts && node --import tsx --test tests/klanglage.test.ts && tsx tests/hochskalierung.test.ts && tsx tests/bodenloch.test.ts && tsx tests/bildpunkte.test.ts && tsx tests/heldfein.test.ts && tsx tests/tiergelenke.test.ts && tsx tests/figurentor.test.ts && tsx tests/kachelupload.test.ts && tsx tests/waffenhand.test.ts && tsx tests/griff.test.ts && tsx tests/flamme.test.ts && tsx tests/unterarm.test.ts && tsx tests/koerpermass.test.ts && node --import tsx --test --test-concurrency=1 tests/freieaktionen.test.ts tests/kampfwechsel.test.ts tests/speertragepose.test.ts tests/bahnwendung.test.ts tests/spielerwerte.test.ts tests/schlankeanzeige.test.ts tests/haustuerstandort.test.ts tests/haussitz.test.ts tests/hausplanum.test.ts tests/atlasrand.test.ts tests/durchlicht.test.ts tests/laubstreu.test.ts tests/zwischenland.test.ts tests/lebensvorrat.test.ts tests/spielabnahme-offline.test.mjs && tsx tests/pausenuhr.test.ts && tsx tests/tuersturz.test.ts && tsx tests/nahlaub.test.ts && tsx tests/taglicht.test.ts && tsx tests/marionette.test.ts && node --import tsx --test tests/figurenmaterial.test.mjs tests/figurenmaterial-kanaele.test.mjs tests/figurenvergleich-spiel.test.mjs tests/beutelZeilen.test.ts tests/beutelkontext.test.ts && python3 tests/testlauf_test.py && node --import tsx --test tests/durchspielen.test.ts && node --import tsx --test tests/material.test.ts && tsx tests/wachlinie.test.ts && node --import tsx --test tests/bewohner.test.ts && node --import tsx --test tests/eimer.test.ts && tsx tests/begleiter.test.ts && tsx tests/eimertragen.test.ts && tsx tests/wehrlager.test.ts && tsx tests/zurueckweichen.test.ts && tsx tests/hofkraut.test.ts && tsx tests/koerpertrennung.test.ts && tsx tests/wachclip.test.ts && tsx tests/beckenspiegel.test.ts && node --import tsx --test tests/fuehrung.test.ts && tsx tests/stueck.test.ts && tsx tests/stuecklage.test.ts && tsx tests/bewohnerclips.test.ts && tsx tests/magdfein.test.ts && tsx tests/bewohnerfein.test.ts && tsx tests/ladeschlange.test.ts && tsx tests/aufwachen.test.ts && tsx tests/tragehaltung.test.ts && tsx tests/kirche.test.ts && tsx tests/winkeldach.test.ts && tsx tests/figurgrenze.test.ts && tsx tests/instanzsicht.test.ts && tsx tests/lichtung.test.ts && tsx tests/uferlicht.test.ts && tsx tests/gespraechsbild.test.ts && tsx tests/sonnenlauf.test.ts && tsx tests/kantenglaettung.test.ts && tsx tests/figurschatten.test.ts && node tests/strom.test.mjs && node --import tsx --test tests/verhaertete.test.ts && tsx tests/hausmessung.test.ts && tsx tests/stueck-durchspielen.test.ts && tsx tests/modellpacken.test.ts && tsx tests/startregion.test.ts && tsx tests/bauwerkstand.test.ts && node --import tsx --test tests/tausch.test.ts && node --import tsx --test tests/sudflasche.test.ts && node --import tsx --test tests/regentenkampf.test.ts && node --import tsx --test tests/kleidung.test.ts && node --import tsx --test tests/kraeuter.test.ts && node --import tsx --test tests/dauersude.test.ts && node --import tsx --test tests/techniken.test.ts && node --import tsx --test tests/trinken.test.ts && node --import tsx --test tests/gesamtlauf.test.ts && tsx tests/muldenhang.test.ts && tsx tests/bachsteg.test.ts && tsx tests/hausausbau.test.ts && tsx tests/gespraechskamera.test.ts && tsx tests/sprechen.test.ts && tsx tests/mimik.test.ts && tsx tests/bildstapel.test.ts && tsx tests/bachplatz.test.ts && node --import tsx --test tests/klettern.test.ts && tsx tests/videoclips.test.ts && tsx tests/fuchsfein.test.ts && tsx --test tests/ankunftsblende.test.ts && node --import tsx --test tests/bewohner-alltag.test.ts && node --import tsx --test tests/gespraeche-auftraege.test.ts && node --import tsx --test tests/rueckkehrgespraeche.test.ts && node --import tsx --test tests/buendel.test.ts && node --import tsx --test tests/funde.test.ts && node --import tsx --test tests/kartenwissen.test.ts && node --import tsx --test tests/fundwaffen.test.ts && node --import tsx --test tests/kampftechniken.test.ts && tsx tests/eingabeart.test.ts && tsx tests/feldblumen.test.ts && tsx tests/wegsaum.test.ts && tsx tests/flaechenbild.test.ts && tsx tests/ruecklicht.test.ts && node --import tsx --test tests/wandergespraeche.test.ts && tsx tests/programmwache.test.ts && tsx tests/ladestand.test.ts && tsx tests/klarluft.test.ts && tsx tests/schattenblick.test.ts && tsx tests/selbstschatten.test.ts && tsx tests/straehnen.test.ts && tsx tests/wimpern.test.ts && tsx tests/lidhaut.test.ts && tsx tests/fundstelle.test.ts && tsx tests/kampfbild.test.ts && DAZU= tsx tests/niederlage.test.ts && tsx tests/lebensbalken.test.ts && DAZU= tsx tests/clipguete.test.ts && node --import tsx --test tests/bildspeicher.test.ts && node --test tests/speicherbuch.test.mjs && node --import tsx --test tests/parade.test.ts && tsx tests/spielbild.test.ts && tsx tests/tierkurs.test.ts && node --import tsx --test tests/nachlauf.test.ts && tsx tests/molchfein.test.ts && tsx tests/flussvaterfein.test.ts tests/grosserwels.test.ts && tsx tests/staubecken.test.ts && node --import tsx --test tests/kleintiere.test.ts tests/nur-echtzeitkampf.test.ts && tsx tests/ueberschwemmung.test.ts && tsx tests/altbau.test.ts && tsx tests/torfstadel.test.ts && tsx tests/hofzufahrt.test.ts && tsx tests/bergwiese.test.ts && tsx tests/grasfluss.test.mjs && tsx tests/physik.test.ts && tsx tests/himmelsphysik.test.ts && tsx tests/wasserphysik.test.ts && tsx tests/windphysik.test.ts && tsx tests/kampfprobe.test.ts && tsx tests/wehrsieg.test.ts && tsx tests/kamerafrei.test.ts && tsx tests/kameradach.test.ts && tsx tests/kameralaub.test.ts && tsx tests/lernbogen.test.ts && node --import tsx --test tests/gamepad-wechsel.test.ts tests/controller.test.ts tests/controller-menues.test.ts tests/aktionsblick.test.ts && tsx tests/gelenke.test.ts && tsx tests/hausanschluss.test.ts && tsx tests/hauszugang.test.ts && tsx tests/dorfmuster.test.ts && tsx tests/putzbruch.test.ts && tsx tests/musterhaus.test.ts && tsx tests/musterlicht.test.ts && tsx tests/dorfheute.test.ts && tsx tests/dorfoeffnung.test.ts && tsx tests/dorfkalk.test.ts && tsx tests/dorfstrasse.test.ts && tsx tests/dorfwiese.test.ts && tsx tests/dorfboden.test.ts && tsx tests/dorfscans.test.ts && tsx tests/dorfwuchs.test.ts && tsx tests/dorfzubehoer.test.ts && tsx tests/hauskacheln.test.ts && tsx tests/geschichte.test.ts && node --import tsx --test tests/tageswege.test.ts && tsx tests/schleichen.test.ts && tsx tests/fussspuren.test.ts && tsx tests/gegnersinn.test.ts && tsx tests/lernbogen-aufstellung.test.ts && tsx tests/lernbogen-ufer.test.ts && tsx tests/mittagshimmel.test.ts && tsx tests/spurkarte.test.ts && tsx tests/oberflaeche.test.ts && tsx tests/menuemass.test.ts && tsx tests/ortsbilder.test.ts && tsx tests/ortsspalte.test.ts && tsx tests/stubenbild.test.ts && tsx tests/wanderkarte.test.ts && tsx tests/platzvorschau.test.ts && tsx tests/wartezeit.test.ts && tsx tests/figureneditor.test.ts && tsx tests/gesichtsform.test.ts && tsx tests/buehnenkamera.test.ts && tsx tests/wetter.test.ts && tsx tests/regenbild.test.ts && tsx tests/wetterelemente.test.ts && tsx tests/wetterschutz.test.ts && tsx tests/kampffluss.test.ts && tsx tests/waffenbau.test.ts && tsx tests/waffenentwuerfe.test.ts && tsx tests/waffenbau-kampfprobe.test.ts && tsx tests/geraeteeinsatz.test.ts && tsx tests/schwaden.test.ts && node --import tsx --test tests/ausruestung.test.ts && tsx tests/regenstrasse.test.ts && tsx tests/wildbach.test.ts && tsx tests/bachfein.test.ts && tsx tests/bachoberflaeche.test.ts && tsx tests/dorftempo.test.ts && tsx tests/dorfgras.test.ts && tsx tests/dorfefeu.test.ts && tsx tests/dorfefeulicht.test.ts && tsx tests/dorfputz.test.ts && tsx tests/kalkmuster.test.ts && python3 -B tests/schneiderei.test.py && python3 -B tests/weste.test.py && python3 -B tests/hose.test.py && python3 -B tests/bund.test.py && python3 -B tests/hausbau.test.py && python3 -B tests/siedlung.test.py && python3 -B tests/hausspiel.test.py && node --import tsx tests/hausblatt.test.ts && node --import tsx tests/haussaum.test.ts && node --import tsx tests/hausweg.test.ts && python3 -B tests/tragbar.test.py && node --import tsx tests/einkleiden.test.mjs && node --import tsx tests/schneiderstoff.test.ts && node --import tsx tests/schneiderbewegung.test.ts && node --import tsx tests/schneidertempo.test.ts && node tests/stofffall.test.mjs && node tests/foersterschnitt.test.mjs && FOERSTERSTOFF=4 node --import tsx tests/foersterschnitt.test.mjs && FOERSTERSTOFF=5 node --import tsx tests/foersterschnitt.test.mjs",
++    "test": "tsx tests/heimatplatz.test.ts && tsx tests/seitenzeichen.test.ts && tsx tests/kampfpause.test.ts && tsx tests/battle.test.ts && tsx tests/echtzeit.test.ts && tsx tests/waffenclips.test.ts && tsx tests/waffenmodelle.test.ts && tsx tests/waffenfein.test.ts && tsx tests/axtgriff.test.ts && tsx tests/clipguete.test.ts && tsx tests/heldmaterial.test.ts && tsx tests/kampfbot.test.ts D171 && tsx tests/kampfbot.test.ts D407 && tsx tests/kampfprotokoll.test.ts && tsx tests/reinigen.test.ts && tsx tests/markengriff.test.ts && tsx tests/aufgabe.test.ts && tsx tests/schmiede.test.ts && tsx tests/peilung.test.ts && tsx tests/sichtlinie.test.ts && tsx tests/tonwert.test.ts && tsx tests/nebel.test.ts && tsx tests/staemme.test.ts && tsx tests/wehrwald.test.ts && node tests/wehrspur.test.mjs && tsx tests/wehrbett.test.ts && tsx tests/wehrbett.test.ts --welt && tsx tests/wehrwald.test.ts --welt && tsx tests/seggen.test.ts && tsx tests/uferholz.test.ts stauwehr && tsx tests/uferholz.test.ts oental && tsx tests/uferholz.test.ts fahlmoos && tsx tests/kies.test.ts && tsx tests/roehricht.test.ts && tsx tests/bachbett.test.ts && tsx tests/bachbett.test.ts fahlmoos && tsx tests/fenstertiefe.test.ts && tsx tests/hausfront.test.ts && tsx tests/hauspom.test.ts && tsx tests/bodenpom.test.ts && tsx tests/volumennebel.test.ts && tsx tests/wandlage.test.ts && tsx tests/referenzhaus.test.ts && tsx tests/hofhaeuser.test.ts && tsx tests/hausindex.test.ts && tsx tests/kachelgruppen.test.ts && tsx tests/spiegelausschnitt.test.ts && tsx tests/spiegelschatten.test.ts && tsx tests/pflanzensicht.test.ts && tsx tests/hausspar.test.ts && tsx tests/laubenkasten.test.ts && tsx tests/hofbodenintegration.test.ts && tsx tests/hofbodenkontakt.test.ts && tsx tests/hofboden.test.ts && tsx tests/hofsockel.test.ts && tsx tests/strassenquerschnitt.test.ts && tsx tests/strassenwuchs.test.ts && tsx tests/fernring.test.ts && tsx tests/efeuwuchs.test.ts && tsx tests/streukarten.test.ts && tsx tests/atmosphaere.test.ts && tsx tests/bodenpflanzen.test.ts && tsx tests/hofbau.test.ts && tsx tests/hoftrittplatten.test.ts && tsx tests/hofplatz.test.ts && tsx tests/hofgruen.test.ts && tsx tests/grasreihen.test.mjs && tsx tests/grasreihen.test.mjs stauwehr && tsx tests/hauswald392.test.ts && tsx tests/hofstrauch.test.ts && tsx tests/fortschritt.test.ts && tsx tests/ausdauer.test.ts && tsx tests/auftraege.test.ts && tsx tests/oental-frueher-sieg.test.ts && tsx tests/wanderfiguren.test.ts && tsx tests/notizbuch.test.ts && tsx tests/oekonomie.test.ts && tsx tests/baukasten.test.ts && tsx tests/gewicht.test.ts && tsx tests/trefferwucht.test.ts && tsx tests/figurlaufzeit.test.ts && tsx tests/niederlage.test.ts && tsx tests/gegnerbewegung.test.ts && tsx tests/gangclips.test.ts && tsx tests/aufnahmeclips.test.ts && tsx tests/nachschwung.test.ts && tsx tests/kampfton.test.ts && tsx tests/geraete.test.ts && tsx tests/strecken.test.ts && tsx tests/lehrstrecke-einstieg.test.ts && tsx tests/fundtextEingabe.test.ts && tsx tests/reiten.test.ts && tsx tests/zustaende.test.ts && tsx tests/gleiten.test.ts && tsx tests/bewegung.test.ts && tsx tests/siedlung.test.ts && tsx tests/menue.test.ts && tsx tests/speicherformat.test.ts && tsx tests/speicherersatz-abbruch.test.ts && tsx tests/reviere.test.ts && tsx tests/einstellungen.test.ts && tsx tests/blickneigung.test.ts && node --import tsx --test tests/altstaende.test.mjs tests/endwirt-abnahme.test.mjs && tsx tests/eingabe.test.ts && tsx tests/ortsEingabe.test.ts && tsx tests/reiseEingabe.test.ts && tsx tests/regentenEingabe.test.ts && tsx tests/regentenPad.test.ts && tsx tests/aufwachdialog.test.ts && tsx tests/kampfabschluss.test.ts && tsx tests/kampfabschluss-einbau.test.ts && tsx tests/bewohnerzeichen.test.ts && node --import tsx --test tests/positionsschreibung-platzwechsel.test.ts && node --import tsx --test tests/mooruebergang.test.ts && node --import tsx --test tests/torfstadel-wandel.test.ts && node --import tsx --test tests/spiegelland-weg.test.ts && node --import tsx --test tests/weidensicht.test.ts tests/kampfsicht.test.ts tests/bodenzeichen.test.ts tests/szenenkoerper.test.ts tests/tragebeine.test.ts && node --import tsx --test --experimental-test-isolation=none tests/wehrkampf.test.ts tests/wehrfang.test.ts tests/oental-antritt.test.ts tests/pegellatte.test.ts && node --import tsx --test tests/wehrfang-anschluss.test.mjs && node --import tsx --test tests/regionsstand-wiederaufnahme.test.ts && node --import tsx --test tests/werkstor-heimkehr.test.ts && node --import tsx --test tests/kampfmenue-eingabe.test.ts && node --import tsx --test tests/wehrblock.test.ts && node --import tsx --test --experimental-test-isolation=none tests/moorabschluss.test.ts tests/fahlmoos-ressourcen.test.ts tests/moorbegegnung.test.mjs tests/moorweg.test.mjs tests/moorfang.test.ts tests/wildrueckzug.test.ts && node --import tsx --test tests/spiegelland-bruecke.test.ts && node --import tsx --test tests/wildrueckzug-abschluss.test.ts && node --import tsx --test tests/offline-weltdaten.test.ts && node --import tsx --test tests/heldeditor-eingabe.test.ts && node --import tsx --test tests/fahlmoos-rueckkehr-wegtext.test.ts && node --import tsx --test tests/spiegelland-anschluss.test.ts && node tests/wehrpause.test.mjs && node --import tsx --test tests/fahlmoos-nordhang-eiprobe.test.ts && node tests/wehrdialog.test.mjs && node --import tsx --test tests/spiegelland-wegprobe.test.ts && node --import tsx --test tests/wehr-rastabbruch.test.ts && node --import tsx --test tests/bote-nach-fahlmoos.test.ts && node --import tsx --test tests/spiegelland-terrain.test.ts && node --import tsx --test tests/brutgelege.test.ts && tsx tests/oental-wegtext.test.ts && tsx tests/fahlmoos-einstieg.test.ts && tsx tests/fahlmoos-wegtext.test.ts && tsx tests/oental-probenstand.test.ts && tsx tests/vorkommen-region.test.ts && node tests/spielweg.test.mjs && node tests/torfspur.test.mjs && tsx tests/fahlmoos-heilweg.test.ts && tsx tests/fahlmoos-rueckmeldung.test.ts && tsx tests/fahlmoos-kapitelweg.test.ts && tsx tests/auftragspeilung.test.ts && tsx tests/myzelmolch-reinigung.test.ts && tsx tests/absetzbecken.test.ts && tsx tests/schwimmpose.test.ts && node tests/hofaufnahme.test.mjs && tsx tests/fahlmoos-molchauftrag.test.ts && node tests/hofspur.test.mjs && tsx tests/regentenfortschritt.test.ts && tsx tests/regentenprotokoll.test.ts && tsx tests/oental-saal.test.ts && tsx tests/wasserlot.test.ts && tsx tests/wasserhimmel.test.ts && tsx tests/spielphase.test.ts && tsx tests/propauswahl.test.ts && tsx tests/ezlod.test.ts && tsx tests/ezblattschatten.test.ts && tsx tests/lagerton.test.ts && tsx tests/lagerton-gesamt.test.ts && tsx tests/bautenpack.test.ts && tsx tests/heilung.test.ts && tsx tests/stube.test.ts && tsx tests/talwandel-reise-einbau.test.ts && tsx tests/fahlmoos-probenstand.test.ts && tsx tests/fahlmoos-zuwanderung.test.ts && tsx tests/zuwandernde-vorkommen.test.ts && tsx tests/zuwanderung-speicher.test.ts && tsx tests/menueSchalter.test.ts && tsx tests/wehrwasser.test.ts && tsx tests/tauch-nahwasser.test.ts && tsx tests/tauchen.test.ts && tsx tests/tauchlot-oental.test.ts && tsx tests/tauchluft-rast.test.ts && tsx tests/tauchanzeige.test.ts && tsx tests/tauchzeug-spind.test.ts && tsx tests/spielplatzwechsel.test.ts && tsx tests/menueUnterseiten.test.ts && tsx tests/kartenlayout.test.ts && node tests/torfanlauf.test.mjs && tsx tests/talwandel-rast.test.ts && tsx tests/wiederaufnahme.test.ts && tsx tests/region.test.ts && tsx tests/weltbau.test.ts && node tests/siedlungsreste.test.mjs && tsx tests/impostor.test.ts && tsx tests/felskammer.test.ts && tsx tests/ortverfahren.test.ts && tsx tests/ortsnetze.test.ts && node --test tests/gangwache.test.mjs tests/lichtgang.test.mjs && node tests/hofwertung.test.mjs && node --import tsx --test tests/enden.test.ts tests/auftragsbestand.test.ts && node --import tsx --test tests/klanglage.test.ts && tsx tests/hochskalierung.test.ts && tsx tests/bodenloch.test.ts && tsx tests/bildpunkte.test.ts && tsx tests/heldfein.test.ts && tsx tests/tiergelenke.test.ts && tsx tests/figurentor.test.ts && tsx tests/kachelupload.test.ts && tsx tests/waffenhand.test.ts && tsx tests/griff.test.ts && tsx tests/flamme.test.ts && tsx tests/unterarm.test.ts && tsx tests/koerpermass.test.ts && node --import tsx --test --test-concurrency=1 tests/freieaktionen.test.ts tests/kampfwechsel.test.ts tests/speertragepose.test.ts tests/bahnwendung.test.ts tests/spielerwerte.test.ts tests/schlankeanzeige.test.ts tests/haustuerstandort.test.ts tests/haussitz.test.ts tests/hausplanum.test.ts tests/atlasrand.test.ts tests/durchlicht.test.ts tests/laubstreu.test.ts tests/zwischenland.test.ts tests/lebensvorrat.test.ts tests/spielabnahme-offline.test.mjs && tsx tests/pausenuhr.test.ts && tsx tests/tuersturz.test.ts && tsx tests/nahlaub.test.ts && tsx tests/taglicht.test.ts && tsx tests/marionette.test.ts && node --import tsx --test tests/figurenmaterial.test.mjs tests/figurenmaterial-kanaele.test.mjs tests/figurenvergleich-spiel.test.mjs tests/beutelZeilen.test.ts tests/beutelkontext.test.ts && python3 tests/testlauf_test.py && node --import tsx --test tests/durchspielen.test.ts && node --import tsx --test tests/material.test.ts && tsx tests/wachlinie.test.ts && node --import tsx --test tests/bewohner.test.ts && node --import tsx --test tests/eimer.test.ts && tsx tests/begleiter.test.ts && tsx tests/eimertragen.test.ts && tsx tests/wehrlager.test.ts && tsx tests/zurueckweichen.test.ts && tsx tests/hofkraut.test.ts && tsx tests/koerpertrennung.test.ts && tsx tests/wachclip.test.ts && tsx tests/beckenspiegel.test.ts && node --import tsx --test tests/fuehrung.test.ts && tsx tests/stueck.test.ts && tsx tests/stuecklage.test.ts && tsx tests/bewohnerclips.test.ts && tsx tests/magdfein.test.ts && tsx tests/bewohnerfein.test.ts && tsx tests/ladeschlange.test.ts && tsx tests/aufwachen.test.ts && tsx tests/tragehaltung.test.ts && tsx tests/kirche.test.ts && tsx tests/winkeldach.test.ts && tsx tests/figurgrenze.test.ts && tsx tests/instanzsicht.test.ts && tsx tests/lichtung.test.ts && tsx tests/uferlicht.test.ts && tsx tests/gespraechsbild.test.ts && tsx tests/sonnenlauf.test.ts && tsx tests/kantenglaettung.test.ts && tsx tests/figurschatten.test.ts && node tests/strom.test.mjs && node --import tsx --test tests/verhaertete.test.ts && tsx tests/hausmessung.test.ts && tsx tests/stueck-durchspielen.test.ts && tsx tests/modellpacken.test.ts && tsx tests/startregion.test.ts && tsx tests/bauwerkstand.test.ts && node --import tsx --test tests/tausch.test.ts && node --import tsx --test tests/sudflasche.test.ts && node --import tsx --test tests/regentenkampf.test.ts && node --import tsx --test tests/kleidung.test.ts && node --import tsx --test tests/kraeuter.test.ts && node --import tsx --test tests/dauersude.test.ts && node --import tsx --test tests/techniken.test.ts && node --import tsx --test tests/trinken.test.ts && node --import tsx --test tests/gesamtlauf.test.ts && tsx tests/muldenhang.test.ts && tsx tests/bachsteg.test.ts && tsx tests/hausausbau.test.ts && tsx tests/gespraechskamera.test.ts && tsx tests/sprechen.test.ts && tsx tests/mimik.test.ts && tsx tests/bildstapel.test.ts && tsx tests/bachplatz.test.ts && node --import tsx --test tests/klettern.test.ts && tsx tests/videoclips.test.ts && tsx tests/fuchsfein.test.ts && tsx --test tests/ankunftsblende.test.ts && node --import tsx --test tests/bewohner-alltag.test.ts && node --import tsx --test tests/gespraeche-auftraege.test.ts && node --import tsx --test tests/rueckkehrgespraeche.test.ts && node --import tsx --test tests/buendel.test.ts && node --import tsx --test tests/funde.test.ts && node --import tsx --test tests/kartenwissen.test.ts && node --import tsx --test tests/fundwaffen.test.ts && node --import tsx --test tests/kampftechniken.test.ts && tsx tests/eingabeart.test.ts && tsx tests/feldblumen.test.ts && tsx tests/wegsaum.test.ts && tsx tests/flaechenbild.test.ts && tsx tests/ruecklicht.test.ts && node --import tsx --test tests/wandergespraeche.test.ts && tsx tests/programmwache.test.ts && tsx tests/ladestand.test.ts && tsx tests/klarluft.test.ts && tsx tests/schattenblick.test.ts && tsx tests/selbstschatten.test.ts && tsx tests/straehnen.test.ts && tsx tests/wimpern.test.ts && tsx tests/lidhaut.test.ts && tsx tests/fundstelle.test.ts && tsx tests/kampfbild.test.ts && DAZU= tsx tests/niederlage.test.ts && tsx tests/lebensbalken.test.ts && DAZU= tsx tests/clipguete.test.ts && node --import tsx --test tests/bildspeicher.test.ts && node --test tests/speicherbuch.test.mjs && node --import tsx --test tests/parade.test.ts && tsx tests/spielbild.test.ts && tsx tests/tierkurs.test.ts && node --import tsx --test tests/nachlauf.test.ts && tsx tests/molchfein.test.ts && tsx tests/flussvaterfein.test.ts tests/grosserwels.test.ts && tsx tests/staubecken.test.ts && node --import tsx --test tests/kleintiere.test.ts tests/nur-echtzeitkampf.test.ts && tsx tests/ueberschwemmung.test.ts && tsx tests/altbau.test.ts && tsx tests/torfstadel.test.ts && tsx tests/hofzufahrt.test.ts && tsx tests/bergwiese.test.ts && tsx tests/grasfluss.test.mjs && tsx tests/physik.test.ts && tsx tests/himmelsphysik.test.ts && tsx tests/wasserphysik.test.ts && tsx tests/windphysik.test.ts && tsx tests/kampfprobe.test.ts && tsx tests/wehrsieg.test.ts && tsx tests/kamerafrei.test.ts && tsx tests/kameradach.test.ts && tsx tests/kameralaub.test.ts && tsx tests/lernbogen.test.ts && node --import tsx --test tests/gamepad-wechsel.test.ts tests/controller.test.ts tests/controller-menues.test.ts tests/aktionsblick.test.ts && tsx tests/gelenke.test.ts && tsx tests/hausanschluss.test.ts && tsx tests/hauszugang.test.ts && tsx tests/dorfmuster.test.ts && tsx tests/putzbruch.test.ts && tsx tests/musterhaus.test.ts && tsx tests/musterlicht.test.ts && tsx tests/dorfheute.test.ts && tsx tests/dorfoeffnung.test.ts && tsx tests/dorfkalk.test.ts && tsx tests/dorfstrasse.test.ts && tsx tests/dorfwiese.test.ts && tsx tests/dorfboden.test.ts && tsx tests/dorfscans.test.ts && tsx tests/dorfwuchs.test.ts && tsx tests/dorfzubehoer.test.ts && tsx tests/hauskacheln.test.ts && tsx tests/geschichte.test.ts && node --import tsx --test tests/tageswege.test.ts && tsx tests/schleichen.test.ts && tsx tests/fussspuren.test.ts && tsx tests/gegnersinn.test.ts && tsx tests/lernbogen-aufstellung.test.ts && tsx tests/lernbogen-ufer.test.ts && tsx tests/mittagshimmel.test.ts && tsx tests/spurkarte.test.ts && tsx tests/oberflaeche.test.ts && tsx tests/menuemass.test.ts && tsx tests/ortsbilder.test.ts && tsx tests/ortsspalte.test.ts && tsx tests/stubenbild.test.ts && tsx tests/wanderkarte.test.ts && tsx tests/platzvorschau.test.ts && tsx tests/wartezeit.test.ts && tsx tests/figureneditor.test.ts && tsx tests/gesichtsform.test.ts && tsx tests/buehnenkamera.test.ts && tsx tests/wetter.test.ts && tsx tests/regenbild.test.ts && tsx tests/wetterelemente.test.ts && tsx tests/wetterschutz.test.ts && tsx tests/kampffluss.test.ts && tsx tests/waffenbau.test.ts && tsx tests/waffenentwuerfe.test.ts && tsx tests/waffenbau-kampfprobe.test.ts && tsx tests/geraeteeinsatz.test.ts && tsx tests/schwaden.test.ts && node --import tsx --test tests/ausruestung.test.ts && tsx tests/regenstrasse.test.ts && tsx tests/wildbach.test.ts && tsx tests/bachfein.test.ts && tsx tests/bachoberflaeche.test.ts && tsx tests/dorftempo.test.ts && tsx tests/dorfgras.test.ts && tsx tests/dorfefeu.test.ts && tsx tests/dorfefeulicht.test.ts && tsx tests/dorfputz.test.ts && tsx tests/kalkmuster.test.ts && python3 -B tests/schneiderei.test.py && python3 -B tests/weste.test.py && python3 -B tests/hose.test.py && python3 -B tests/bund.test.py && python3 -B tests/hausbau.test.py && python3 -B tests/siedlung.test.py && python3 -B tests/hausspiel.test.py && node --import tsx tests/hausblatt.test.ts && node --import tsx tests/haussaum.test.ts && node --import tsx tests/hausweg.test.ts && python3 -B tests/tragbar.test.py && node --import tsx tests/einkleiden.test.mjs && node --import tsx tests/schneiderstoff.test.ts && node --import tsx tests/schneiderbewegung.test.ts && node --import tsx tests/schneidertempo.test.ts && node tests/stofffall.test.mjs && node tests/foersterschnitt.test.mjs && FOERSTERSTOFF=4 node --import tsx tests/foersterschnitt.test.mjs && FOERSTERSTOFF=5 node --import tsx tests/foersterschnitt.test.mjs",
+     "world": "tsx tools/buildworld.ts",
+     "fernland": "tsx tools/fernland.ts",
+diff --git a/docs/_INDEX.md b/docs/_INDEX.md
+--- a/docs/_INDEX.md
++++ b/docs/_INDEX.md
+@@ -908,5 +908,5 @@
+ | D1655 | **D1646–D1655 · [Wirtshaus, Schmiede und Torfstadel](../src/world/stubenbild.ts) seit 27.12.2026 Vorgabe (Freigabe Flo), `?oberflaeche=0` ohne** | Durchgespielt am 27.12.2026 ohne Schalter: Figur, Menüs, Rasten, Warten, Abbrechen und Löschen, 0 Fehler. Stadellicht am Zielbild in vier Stufen verglichen (Himmel 14, Mond 3, Laternenrückwurf 8, Setzungen). Flo, 27.12.2026 nach D1609 Gespräch und Rast. Nur bei `dorf-wirt`, `dorf-schmied` und `torfstadel` ruht auch der Aufbau der Außenwelt. [CC0-Paket](../tools/stubenpack.mjs) unter 8 MB (Vorgabe Flo), beim Öffnen ortsweise. Maßsetzungen in m, Bildhöhen 1,06 / 1,09 / 2,15 m, unveränderte Figuren. Seitenfenster als Lichtkegel mit quadratischem Abfall, indirektes Licht für Lesbarkeit angenähert. Innenlaterne durchgehend mit 10 cd nach D1430. Statische Stofffalten und gemaltes Tal mit Uhr und Bewölkung für die feste Kamera. [Textspalte](../src/ui/Stubenspalte.tsx) mit eigenem Rollbereich und Seiten bis 108 Zeichen (Setzung). [Geometrie und Freigabe](../tests/stubenbild.test.ts), [Wortlaut und Platz](../tests/ortsspalte.test.ts). Sichtprüfung, echter Umbruch und Ziel unter 12 ms bei der Leitung. | 27.12.2026 | ADR-0007, ADR-0013 |
+ | D1720 | **Försterhaus als Blender-Musterhaus**, 28.12.2026 · [Werkzeug](../tools/hausbau/_INDEX.md), [Hausblatt](../content/hausblaetter/foersterhaus.json), [Probe](../tests/hausbau.test.py) | Flo gibt 16,8 × 8,8 m, zwei Geschosse, 45 cm Mauer, 22° Dach und 1,2 m Überstand vor. Runde 3 nach den vier Aufnahmen der Leitung. D360-Wandachsen und D373-Regenmasken, feiner gebrochener Spritzwassersockel, D298-Holzrelief, Ton statt Kalk auf Ersatzpfannen, gestützte Giebellaube, Efeu und zwei Scheitstapel. Setzung 1,35 m Laubentiefe, rechnerisch 1,033 m lichte Breite vor dem abgesackten Laden. Python-Probe mit Saat 1720 ergibt 58.330 / 6.068 / 278 Dreiecke nah / mittel / fern. Kontakt- und Kippprüfung der Scheite bei gleicher Holzdichte, kein Tragfähigkeitsnachweis. Vergleichskameras unverändert, optional `--zwei-meter` für das Fassadendetail. Nur Werkzeugdaten, kein Spielpfad. Bilder und M1-Prüfung bei der Leitung. **D1720/D1721 · Reihenende 1018, 28.12.2026.** [Bauprobe und Quellen](../tools/hausbau/_INDEX.md), [Blatt](../content/hausblaetter/zuschnitte/siedlung-1018.json), [Test](../tests/siedlung.test.py). OSM 12,198 × 6,215 m, LoD2 3100 mit Querfirst 57,8°, Traufe 6,63 m und First 8,87 m. Geschlossene Grenze zu 1017, Eingang an 3–2 als Setzung. Vier Doppelfenster, neun leere Stöcke, Raumabschluss bei 0,45 m und Efeu an der Eingangswand. Zweite Fassung 23.098 / 7.550 / 244 Dreiecke. Nach Dachbruch, Efeu, Putzschichten und offenen Geschossen 56.213 / 9.425 / 244. Mit gebrochenen Bohlen, Raumgruppe, Fensterflügeln und Putzlippen 59.245 / 9.545 / 244. Blender-Umgebung mit Hofkraut und Alpenlicht separat, Kamerafahrt über `--umfeld --fahrt`. Nur Werkzeug, Bilder bei der Leitung. |
+-| D1721 | **Försterhaus im Œntal**, 28.12.2026 · [Einbau](../tools/hausbau/_INDEX.md), [Hausblatt](../content/hausblaetter/foersterhaus.json), [Probe](../tests/hausblatt.test.ts) | Runde 1 galt für Gebäude 1683, Vorgabe aus. Erst drei passende GLB und D298-Werkstoffe ersetzen Haus und Zubehör. Faser- und Kantenabrieb, Fugenmoos, Firstziegel, Spaltholz und Pflanzsaum. Lage am Grundriss, Tür zur Stube `dorf-foerster`, Standplatz erhalten. Setzungen 4 m Schürze, 6 m Böschung, Übergänge 28–42 und 100–140 m. Exportprobe im Speicher mit Saat 1720 ergibt 2.627.900 Byte, 57.066 / 5.982 / 326 Dreiecke und 3 / 2 / 1 GLB-Aufrufe je Farbpass. Gemeinsame Karten 3.183.734 Byte. Blender-Ausgabe und Bildprüfung in Bewegung bei der Leitung. **Runde 2 zu D1720/D1721, 28.12.2026** · `?musterhaus=2` lädt den separaten Meshopt-Satz aus `--spiel`. Zwei Cycles-Putzkarten, Bruchstufen 14 und 12 mm, Faserabrieb, gealterte Pfannen, überfälzte Laube und lokale Verdeckung. Verzweigter Efeu, Kies und Windkarten. Flacherer Vorplatz, geteilte Kante am Wegknick, [Trittprobe](../tests/hausweg.test.ts). Setzung für das innere Dachfeld ist ein optischer Falz. [Exportprobe](../tests/hausblatt.test.ts) mit Saat 1720 ergibt 894.080 Byte für drei GLB, 5.727.752 Byte für neun Karten und 59.800 Dreiecke nah einschließlich Saum und sechs Farnen. [Vergleichsschalter und Kameras](../tools/hausbau/_INDEX.md) für die Leitung. Ziel 20 ms laut Flo, Bild und Laufzeit ungeprüft. **D1720/D1721, Spielrunde 3 vom 28.12.2026** · [Bau und Setzungen](../tools/hausbau/_INDEX.md) unter `?musterhaus=2`, Vorgabe aus. Drei neue Meshopt-Dateien mit `-r3-`, beide alten Sätze erhalten. Flos 8-m-Umfeld mit Pfad, Kies und Windkarten, Wein am Giebel, Schichtputz, abgeriebene Bretter und Scheite mit Lastprobe. Setzung für fehlende Mehrfachreflexionen ist eine Untergrenze von 45 % beim diffusen Umgebungslicht. [Gepackte Sockel und Tonne](../tests/hausblatt.test.ts) gegen das Œntaler Gelände, [Böschung](../tests/hausweg.test.ts) im 0,5-m-Raster. Mit Saat 1720 insgesamt 83.830 Dreiecke nah mit Saum und Farnen, einschließlich Geländezuwachs 89.369 von 90.000. Elf Karten mit 7.562.678 von 8.000.000 Byte, GLB-Aufrufe weiterhin 5/3/2. Bild, Bewegung und Laufzeit bei der Leitung. **D1720/D1721, Spielrunde 4 vom 28.12.2026** · Nur `?musterhaus=2` lädt die drei quantisierten Meshopt-GLB mit `-r4-`. Die Sätze 1 und 2 sind aus der Auslieferung genommen. [Lichtrechnung und Bau](../tools/hausbau/_INDEX.md) erklären die dunkle Wand durch vollständigen Sonnenschatten, schwache diffuse Füllung, Verdeckung und AgX. Lokale Rückstrahlung bis 8 m, 19 % als Setzung für offenen Mittagsschatten relativ zur sonnenzugewandten Fläche. Gebogene Brüstung mit drei Lücken, Holzfasern, Moos, Stirnrisse, Lackverlust, höherer Bewuchs, Kies auf dem Geländeraster und gerundete Böschung. [Einbau](../tests/hausblatt.test.ts) und [Weg](../tests/hausweg.test.ts) mit Saat 1720 ergeben 104.597 von 110.000 Dreiecken nah, 7.562.678 von 10.000.000 Byte für Karten und 5/3/2 GLB-Aufrufe. Bild, Bewegung und Laufzeit bei der Leitung. **D1720/D1721, Spielrunde 5a vom 28.12.2026** · Nur `?musterhaus=2`, Vorgabe aus. [Setzungen und Prüfweg](../tools/hausbau/_INDEX.md) für D272-Horste mit beidseitiger Hangbeleuchtung und Übergang in die Weltwiese, Glas mit Wasserhimmel und D367-Bäumen, entsättigte Grundfarben, hellere Rahmen und Streulicht unter Laube und Dach. [Einbauprobe](../tests/hausblatt.test.ts) am unveränderten Meshopt-Satz der Runde 4, [Pflanzprobe](../tests/haussaum.test.ts) mit denselben Stückzahlen. Bilder und Messungen bei der Leitung mit `pixel=2`. Referenz 24 ms und Grenze +0,5 ms laut Flo, ungeprüft. **D1720/D1721, Runde 6 vom 28.12.2026** · [Bau, Setzungen und Grenzen](../tools/hausbau/_INDEX.md) unter `?musterhaus=2`, Vorgabe aus. Fünf von Flo freigegebene CC0-Scans mit Höhenwahl am Putz, Brettzuschnitten und Tönen aus dem Hausblatt für Spiel und Cycles. Wiese bis 8 m und Bodenreflex im Glas. [Exportprobe](../tests/hausspiel.test.py) mit Saat 1720 ergibt 9.491.474 von 14.000.000 Byte neu, 135.409.432 von 137.000.000 Byte rechnerisch mit Mipstufen und Maske. Drei Meshopt-GLB mit 4/3/2 Aufrufen. Autorennamen in den lokalen Quellen unbelegt. Bild und Retina-Grenze +0,5 ms bei der Leitung. **D1720/D1721, Runde 7 vom 28.12.2026** · [Bau, Setzungen und Bruchpositionen](../tools/hausbau/_INDEX.md) unter `?musterhaus=2`, Vorgabe aus. Zehn Stellen aus dem Hausblatt mit Höhenlinien aus damaged_plaster, Putzlagen, Steinköpfen, Fugen, Schutt und Holzkerben. Die Mittelstufe übernimmt Normalen und Verdeckung aus der Nahwand. [Einbauprobe](../tests/hausblatt.test.ts) und [Wegprobe](../tests/hausweg.test.ts) ergeben 148.499 von 170.000 Dreiecken einschließlich Umfeld, 4/3/2 GLB-Aufrufe. Nachbesserung im selben Schalter mit einer Tangentenbasis, getrennter Kartenwahl je Schicht und unverändert vier Tiefenintervallen. Zwei wirksame Sonnenproben, die dritte lag über dem Relief. D298-Steinfarbe und Relief, Fugenmoos in feuchten Poren, Kontaktverdeckung am Bruch, getrennter Leistenton und gedämpfter Rost. M1 Retina im Wechseltest mit 54,0 → 57,0 Bildern/s in Fahrt und 42,9 → 41,7 vor der Fassade. Streuung unter wechselnder Last, Grenze von +1 ms nicht sicher belegt. Vergleich vorgelegt, Vorgabe bleibt aus. **D1720/D1721, Runde 8 vom 28.12.2026** · Nur `?musterhaus=2`, Vorgabe aus. [Scanübertragung und Prüfweg](../tools/hausbau/_INDEX.md) für old_stone_wall im Netz unter der bisherigen damaged_plaster-Kontur und 218 geometrische Splitter nach rocks_ground_01, beide CC0. Relative Höhen mit der bisherigen Grenze von 20 mm, 2,43 l modellierter Rest. [Einbauprobe](../tests/hausblatt.test.ts) mit Meshopt und [Wegprobe](../tests/hausweg.test.ts) ergeben 155.831 von 170.000 Dreiecken mit Umfeld und 4/3/2 Aufrufe. Karten samt Maske 136.911.296 von 137.000.000 Byte. Zwei Messpaare am M1, 2304 × 1536. Front 44,7 → 40,8 Bilder/s, Bank und Sockel zusammen 59,2 → 57,9, p95 17,7 → 18,7 ms. Spitze an der Bank 66,9 ms. Unter dem Fenster blasser, Efeu kantig. Vorgabe aus. Vergleich in der Bildablage `.cache/bilder/D1721/haus8-paar.jpg` und `.cache/bilder/D1721/haus8.mp4`. **D1721, Bankfahrt vom 28.12.2026** · Nur mit `?bildzeit=1` bereitet die Ladeschlange die Morphtextur der Bewohnerwimpern vor dem Einhängen im eigenen 1 × 1-Ziel vor. [Vorlagen und Prüfweg](../tools/hausbau/_INDEX.md), [Ladeprobe](../tests/ladeschlange.test.ts). Vorgabe aus. Gehölze nach Blick und Sonne trennen, Schattenproben zusammen drehen. Am M1 mit `musterhaus=2` in 2304 × 1536 über je zwei Läufe Gesamtansicht 48,5 → 50,9 Bilder/s, p95 33,4 ms. Fahrt 60,0 → 59,9, Spitze 33,4 ms. 50 durchgängig verfehlt. Erste sichtbare Wimpern ohne neue Textur. Bildablage `.cache/bilder/D1721/bildzeit9.jpg` und `.cache/bilder/D1721/bildzeit-haus9.mp4`. **Siedlung 14, 29.12.2026** · [Blender-Probe 1018](../tools/hausbau/_INDEX.md) mit zwei teilverglasten Frontfenstern, Kalkscan, einzelnen Dielen, Efeuüberhängen und Schafgarben am Weg. 57.345 / 9.545 / 244 Dreiecke ohne Umgebung. Fahrten unverändert, Bildprüfung bei der Leitung. **Schattenlauf 29.12.2026** · `?schattenlauf=1` (Vorgabe aus) merkt im [Sonnenpass](../src/scenes/sonnenschatten.ts) die Weltkugel je Mesh nach three r187 Frustum.intersectsObject bei exakt gleicher lokaler Kugel und Weltmatrix. [Pflanzentest](../tests/pflanzensicht.test.ts) mit zwei Werfern über sieben Durchgänge einschließlich Umbau und Neuberechnung der Instanzkugel ergibt 16 → 7 Aufrufe von Sphere.applyMatrix4 bei identischen Weltkugeln und Sichtentscheidungen. M1 vor 1018, zwei Fahrten mit neuem Haus und Kugelspeicher 52,36/52,22 FPS, p95 33,4/33,7 ms. Ohne Speicher 52,18/52,54 FPS, p95 33,4/33,4 ms. Kein belegter Gewinn. [Reihenende](../tools/hausbau/reihenspiel.py) aus demselben Zuschnitt wie die Blender-Probe als drei Spielstufen, offener Durchgang mit neun Wandstücken und drei Stubenobjekten bei `?musterhaus=2&reihenende=1`. Vergleich unter `.cache/bilder/D1721/reihenende15.mp4`. Weitere Häuser, Fundstück, Licht im Inneren und stabile 50 FPS offen. **Reihenende 1018, Runde 16 vom 29.12.2026** · [Quellen und Exportprobe](../tools/hausbau/_INDEX.md) unter `?musterhaus=2&reihenende=1`. Zwei Wurzelhälse am Planum, Haftstellen durch Putz und Bruch, gefaltete Blattgruppen bis 0,2634 m vor der Wand. Hofkarte D320 aus ImageGen, CC0-Efeuscan unbelegt. Zwei bytegleiche Probesätze mit 56.183 / 11.549 / 292 Dreiecken, 2.151.504 Byte. Nur Cache, Spielabnahme bei der Leitung. **Nacharbeit 1018** · [Offene Gabel](../content/hausblaetter/zuschnitte/bewuchs-1018.json) nur mit `--bewuchs16 --ziel .cache/reihe16-gabel`. Eigene Zielbilder und Maßübertragung im [Register](../tools/hausbau/_INDEX.md). Zweiter Fuß neben der Tür, Fenster rechts ohne umlaufenden Rand. Vor Meshopt 47.517 / 9.583 / 292 Dreiecke, 3 / 3 / 2 Primitive. Laut Leitung zuvor 52,36/52,22 und mit erster Bewuchsprobe 50,94/49,27 FPS im Mittel. Gepackte Gabel, Bild und Laufzeit noch ungeprüft. **1018 nach Gabel 22** · [Kernlaub](../content/hausblaetter/zuschnitte/kernlaub-1018.json) für beide Pflanzen nur mit `--kernlaub --ziel .cache/reihe16-kernlaub`. [Vorlagen und Export](../tools/hausbau/_INDEX.md). Freie Rinde, versetzte Kreuzungen und Blattgruppen. Grenzen 47.517 / 9.583 / 292 Dreiecke und 3 / 3 / 2 Aufrufe laut Auftrag. 29.12.2026 · Laut `.cache/belege/kern23-paar.log` 34/35 vor Korrektur. Wie in `.cache/vorlagen16/bewuchs22.jpg` rechts steigt der Zweig neben der linken Fensterbank auf. Knoten und Fächer bei z 0,66 m von x 1,84 auf 1,87 m versetzt (Modellmaß für Rindenfreiheit ab x 1,858 m). Nachprüfung, Export und Bildvergleich bei der Leitung offen. **Siedlung 25 · 1018** · [Trauflaub](../content/hausblaetter/zuschnitte/trauflaub-1018.json) nur mit `--trauflaub --ziel .cache/reihe16-trauflaub25`. [Kontur, Putzfelder und Sockel](../tools/hausbau/_INDEX.md) nach den Zielbildern, rechte Gabel und Kernlaub erhalten. Gabelgrenzen unverändert. Sandbox blockiert die M1-Wartemarke. Tests, gepackter Export, Bildpaar und Fahrt bei der Leitung offen. **Siedlung 26 · 1018** · Nur im Trauflaub zwei [Außenzweige](../tools/hausbau/_INDEX.md#d1721--siedlung-26-sturz-und-quertrieb-an-1018) am EG-Sturz und Quertrieb neu ausgerichtet. Mittel verlor beim Wegfall der Viertelpunkte die Bänder 21 und 39. Rechnerisch jetzt 64/64 je Stufe nah und mittel bei gleicher Blattzahl. M1-Wartemarke gesperrt. Netztests, Export mit Budgetprüfung und Film bei der Leitung offen. **Siedlung 27 · 1018** · Tests für 26 laut Leitung grün. Nur `--trauflaub` bündelt die [Blattpolster an Traufe und EG-Bank](../tools/hausbau/_INDEX.md#d1721--siedlung-27-blattpolster-an-1018) und richtet Fächer nach dem Zweig aus. Höhen, Blattmaß und Anzahl bleiben. Wandgrenze verhindert Übergriff um die Ecke. Prüfung, Export und Lichtvergleich für 27 bei der Leitung offen. **Siedlung 28 · 1018** · Das Fischgrätenmuster blieb in 27 sichtbar. Nur `--trauflaub` führt [Außentriebe an Fenster und Traufe](../tools/hausbau/_INDEX.md#d1721--siedlung-28-eckbewuchs-an-1018) räumlich an den Spitzen weiter und verteilt Einzelblätter auf dem Holz. Blattmaß, Besatz und Budget bleiben. Netzprobe, Packgrenzen, Dichte und Fahrt bei der Leitung offen. **Siedlung 29 · 1018** · Nur `--trauflaub` verschiebt nach [Vorlage und Kontaktserie](../tools/hausbau/_INDEX.md#d1721--siedlung-29-traufgruppen-an-1018) von 16 Seitenästen je 9/3 Blätter nah/mittel unter die Traufe. Holz, Spitzen und Blattzahl bleiben. Korrektur 29.12.2026 nach Leitungslog, Zeile 634. Die Gruppe für (0,44/6,48) m kommt vom Quertrieb außerhalb des Kerns bis (1,73/3,87) m. Damit bleiben die Viertelpunkte der Eckranke aus 28 bei z 2,925 und 2,9675 m erhalten. Bandbelegung im Werkstattregister hergeleitet. Tests, Export und Fahrt bei der Leitung offen. **Siedlung 31 · 1018** · [Offlinevergleich](../tools/mess/trauf31.py) für Traufkern und Quertrieb über Putzkante und Fensterfluchten. Traufe als Sichtkontrolle wegen Dachüberstand. Registrierung und Grünanteile durch Leitung offen. **Siedlung 32 · 1018** · Nur `--trauflaub` bündelt gefaltete Außenblätter an zwei neuen Gabeln im Efeunetz. [Vorlagen und Prüfweg](../tools/hausbau/_INDEX.md#d1721--siedlung-32-traufe-und-quertrieb) nach `siedlung32-leitung.log`. B ungeprüft. **Siedlung 33 · Versuch 1018** · Nur Flächenrechnung nach „siedlung33-leitung.log“ (extern in leitung16), kein Umbau. Anschauung `.cache/vorlagen16/vorlage.png`, Putzlücken in `.cache/ef33-b/sicht.png` und `.cache/ef33-nach/000.jpg`. Ab x 425 rechte Umrisspunkte (y/x in px) 245/670, 260/660, 275/600, 295/550, 320/520, 355/510, 390/490, 405/505, 430/505, 455/495, 480/480, 495/490, 505/530, 520/495. Trapeze bis y 405 ergeben 19.287,5 px², darunter mit Querfeld 505–635 × 405–430 weitere 11.750 px². Näherung 6,215 m je 422 px und 2,435 m je 155 px von Traufe bis Bank. Übertragung der Grünanteile 4252/4950 oben und 1497/3250 unten ergibt 5,085 m² von 7,181 m², keine gemessene Deckung. [Projektblatt](../tools/hausbau/siedlung.py) 115 × 70 mm nach Runde 25 projiziert mittel 0,003703 m². Ideal ohne Überlappung mindestens 1.374 Blätter zu je zwei Dreiecken. Selbst alle 284 Gerüst- und 400 Außenblätter links in voller Größe plus (9.583 − 8.957)/2 reichen nur für 997. Mindestens 754 Dreiecke fehlen vor zusätzlichem Holz. **Siedlung 34 · 1018** · [Ecklaub und Prüfaufruf mit Hofsaum34](../tools/hausbau/_INDEX.md#d1721--siedlung-34-ecklaub-an-1018) nur im separaten Export `--ecklaub34`. Linke Traufe und Quertrieb mit Faltblättern, mittel gruppenweise projiziert. Altstand `--trauflaub`, Material und Grenzen unverändert. Export, Sicht und Messung bei der Leitung offen. **Ranklaub303 · 1018**, 30.12.2026 · Nach dem Rasterbefund in Leitung16/pruefung302 bleibt Ecklaub36 verworfen. [Verzweigte Triebe und Prüfweg](../tools/hausbau/_INDEX.md#d1721--ranklaub303) nur mit `--ranklaub303` im eigenen Export. Gleiche Ansätze nah und mittel, keine Aktivierung. Budget, Bild und Fahrt bei der Leitung offen. **Laubinseln307 · 1018**, 30.12.2026 · Nach Ablehnung der schmalen Laubzüge in Prüfung 304 nur separater Export `--laubinseln307`. [Kontur, Blattgruppen und Vergleich mit 303](../tools/hausbau/_INDEX.md#d1721--laubinseln307) auf demselben Holz. Obergrenzen aus Prüfung 304. Keine Aktivierung, Lauf und Sichtprüfung bei der Leitung offen. **Blattkarte312 · 1018**, 30.12.2026 · Prüfung 310 verwirft 307 wegen Streifen. Rolle 7 projizierte die Dachkarte unabhängig von Blatt-UV. [Getrennte Blattfalten und D320-Karte](../tools/hausbau/_INDEX.md#d1721--blattkarte312) nur mit `--blattkarte312` und `blattkarte312=1`. 307 bleibt Vergleich. Budget, Lücken und Fahrt ungeprüft. **Blattferne321 · 1018**, 30.12.2026 · [Ortungsprobe und Fehlergrenzen](../tools/hausbau/_INDEX.md#d1721--blattferne321) für vorprobe318. Rechnerisch 000–009 mittel, 010–038 Übergang, 039–075 nah. Fern in der Fahrt nicht erreicht. Keine neue Wuchsvariante oder Aktivierung. **Blattdeckung326 · 1018**, 30.12.2026 · [Mittelstufe und Prüfaufrufe](../tools/hausbau/_INDEX.md#d1721--blattdeckung326) nur mit `blattdeckung326=1` und separater Zuspielung. Nahprofil 321 steuert Fächer am Holz von 312. Budgetvergleich, Putzauge und 76er Fahrt durch Leitung ausstehend. **Laubgruppen336 · 1018**, 30.12.2026 · [Vorlage, Grenzen und Prüfaufrufe](../tools/hausbau/_INDEX.md#d1721--laubgruppen336). Leitung meldet aus Prüfung333 für 326 zwei Fahrten, Traufkeil mittel 21,22 → 42,04 %, nah 53,47 %. Ein separater Versuch mit zwölf Seitentrieben, nur mit `laubgruppen336=1`. **Trieblage348 · 1018**, 30.12.2026 · Leitung lehnt 336 nach Prüfung 344 wegen langer Reihen ab, mittel 42,04 → 43,52 %, Lücke 16,95 → 13,57 px, 44,34 bis 45,83 FPS und p95 34,4 ms. [Registrierung und Prüfaufrufe](../tools/hausbau/_INDEX.md#d1721--trieblage348) für Versetzung bestehender Blattgruppen mit Holz in Nah und Mittel. Nur separater Satz mit `trieblage348=1`, Vorgabe aus. Leitung verwirft 348 nach Prüfung350, 29/36 Knoten, Mittel 41,48 % unter 336 und 326. **Efeupolster359 · 1018**, 30.12.2026 · [Flächenbilanz, Grenzen und Prüfaufrufe](../tools/hausbau/_INDEX.md#d1721--efeupolster359). Gemeinsame Belegung am Holz von 336 nur mit `efeupolster359=1`, Vorgabe aus. Prüfung 372 durch Leitung abgeschlossen. **Efeudach375 · 1018**, 30.12.2026 · Leitung Prüfung 372 meldet 43,52 → 43,89 % Mittel, optisch fast gleich. [Vorlage, Anker und Prüfung](../tools/hausbau/_INDEX.md#d1721--efeudach375) für gemeinsame innere Seitentriebe, nur separater Satz mit `efeudach375=1`, Vorgabe aus. 56 Dreiecke Reserve je Stufe, unveränderte Grenzen. Laufprüfung durch Leitung ausstehend. |
++| D1721 | **Försterhaus im Œntal**, 28.12.2026 · [Einbau](../tools/hausbau/_INDEX.md), [Hausblatt](../content/hausblaetter/foersterhaus.json), [Probe](../tests/hausblatt.test.ts) | Runde 1 galt für Gebäude 1683, Vorgabe aus. Erst drei passende GLB und D298-Werkstoffe ersetzen Haus und Zubehör. Faser- und Kantenabrieb, Fugenmoos, Firstziegel, Spaltholz und Pflanzsaum. Lage am Grundriss, Tür zur Stube `dorf-foerster`, Standplatz erhalten. Setzungen 4 m Schürze, 6 m Böschung, Übergänge 28–42 und 100–140 m. Exportprobe im Speicher mit Saat 1720 ergibt 2.627.900 Byte, 57.066 / 5.982 / 326 Dreiecke und 3 / 2 / 1 GLB-Aufrufe je Farbpass. Gemeinsame Karten 3.183.734 Byte. Blender-Ausgabe und Bildprüfung in Bewegung bei der Leitung. **Runde 2 zu D1720/D1721, 28.12.2026** · `?musterhaus=2` lädt den separaten Meshopt-Satz aus `--spiel`. Zwei Cycles-Putzkarten, Bruchstufen 14 und 12 mm, Faserabrieb, gealterte Pfannen, überfälzte Laube und lokale Verdeckung. Verzweigter Efeu, Kies und Windkarten. Flacherer Vorplatz, geteilte Kante am Wegknick, [Trittprobe](../tests/hausweg.test.ts). Setzung für das innere Dachfeld ist ein optischer Falz. [Exportprobe](../tests/hausblatt.test.ts) mit Saat 1720 ergibt 894.080 Byte für drei GLB, 5.727.752 Byte für neun Karten und 59.800 Dreiecke nah einschließlich Saum und sechs Farnen. [Vergleichsschalter und Kameras](../tools/hausbau/_INDEX.md) für die Leitung. Ziel 20 ms laut Flo, Bild und Laufzeit ungeprüft. **D1720/D1721, Spielrunde 3 vom 28.12.2026** · [Bau und Setzungen](../tools/hausbau/_INDEX.md) unter `?musterhaus=2`, Vorgabe aus. Drei neue Meshopt-Dateien mit `-r3-`, beide alten Sätze erhalten. Flos 8-m-Umfeld mit Pfad, Kies und Windkarten, Wein am Giebel, Schichtputz, abgeriebene Bretter und Scheite mit Lastprobe. Setzung für fehlende Mehrfachreflexionen ist eine Untergrenze von 45 % beim diffusen Umgebungslicht. [Gepackte Sockel und Tonne](../tests/hausblatt.test.ts) gegen das Œntaler Gelände, [Böschung](../tests/hausweg.test.ts) im 0,5-m-Raster. Mit Saat 1720 insgesamt 83.830 Dreiecke nah mit Saum und Farnen, einschließlich Geländezuwachs 89.369 von 90.000. Elf Karten mit 7.562.678 von 8.000.000 Byte, GLB-Aufrufe weiterhin 5/3/2. Bild, Bewegung und Laufzeit bei der Leitung. **D1720/D1721, Spielrunde 4 vom 28.12.2026** · Nur `?musterhaus=2` lädt die drei quantisierten Meshopt-GLB mit `-r4-`. Die Sätze 1 und 2 sind aus der Auslieferung genommen. [Lichtrechnung und Bau](../tools/hausbau/_INDEX.md) erklären die dunkle Wand durch vollständigen Sonnenschatten, schwache diffuse Füllung, Verdeckung und AgX. Lokale Rückstrahlung bis 8 m, 19 % als Setzung für offenen Mittagsschatten relativ zur sonnenzugewandten Fläche. Gebogene Brüstung mit drei Lücken, Holzfasern, Moos, Stirnrisse, Lackverlust, höherer Bewuchs, Kies auf dem Geländeraster und gerundete Böschung. [Einbau](../tests/hausblatt.test.ts) und [Weg](../tests/hausweg.test.ts) mit Saat 1720 ergeben 104.597 von 110.000 Dreiecken nah, 7.562.678 von 10.000.000 Byte für Karten und 5/3/2 GLB-Aufrufe. Bild, Bewegung und Laufzeit bei der Leitung. **D1720/D1721, Spielrunde 5a vom 28.12.2026** · Nur `?musterhaus=2`, Vorgabe aus. [Setzungen und Prüfweg](../tools/hausbau/_INDEX.md) für D272-Horste mit beidseitiger Hangbeleuchtung und Übergang in die Weltwiese, Glas mit Wasserhimmel und D367-Bäumen, entsättigte Grundfarben, hellere Rahmen und Streulicht unter Laube und Dach. [Einbauprobe](../tests/hausblatt.test.ts) am unveränderten Meshopt-Satz der Runde 4, [Pflanzprobe](../tests/haussaum.test.ts) mit denselben Stückzahlen. Bilder und Messungen bei der Leitung mit `pixel=2`. Referenz 24 ms und Grenze +0,5 ms laut Flo, ungeprüft. **D1720/D1721, Runde 6 vom 28.12.2026** · [Bau, Setzungen und Grenzen](../tools/hausbau/_INDEX.md) unter `?musterhaus=2`, Vorgabe aus. Fünf von Flo freigegebene CC0-Scans mit Höhenwahl am Putz, Brettzuschnitten und Tönen aus dem Hausblatt für Spiel und Cycles. Wiese bis 8 m und Bodenreflex im Glas. [Exportprobe](../tests/hausspiel.test.py) mit Saat 1720 ergibt 9.491.474 von 14.000.000 Byte neu, 135.409.432 von 137.000.000 Byte rechnerisch mit Mipstufen und Maske. Drei Meshopt-GLB mit 4/3/2 Aufrufen. Autorennamen in den lokalen Quellen unbelegt. Bild und Retina-Grenze +0,5 ms bei der Leitung. **D1720/D1721, Runde 7 vom 28.12.2026** · [Bau, Setzungen und Bruchpositionen](../tools/hausbau/_INDEX.md) unter `?musterhaus=2`, Vorgabe aus. Zehn Stellen aus dem Hausblatt mit Höhenlinien aus damaged_plaster, Putzlagen, Steinköpfen, Fugen, Schutt und Holzkerben. Die Mittelstufe übernimmt Normalen und Verdeckung aus der Nahwand. [Einbauprobe](../tests/hausblatt.test.ts) und [Wegprobe](../tests/hausweg.test.ts) ergeben 148.499 von 170.000 Dreiecken einschließlich Umfeld, 4/3/2 GLB-Aufrufe. Nachbesserung im selben Schalter mit einer Tangentenbasis, getrennter Kartenwahl je Schicht und unverändert vier Tiefenintervallen. Zwei wirksame Sonnenproben, die dritte lag über dem Relief. D298-Steinfarbe und Relief, Fugenmoos in feuchten Poren, Kontaktverdeckung am Bruch, getrennter Leistenton und gedämpfter Rost. M1 Retina im Wechseltest mit 54,0 → 57,0 Bildern/s in Fahrt und 42,9 → 41,7 vor der Fassade. Streuung unter wechselnder Last, Grenze von +1 ms nicht sicher belegt. Vergleich vorgelegt, Vorgabe bleibt aus. **D1720/D1721, Runde 8 vom 28.12.2026** · Nur `?musterhaus=2`, Vorgabe aus. [Scanübertragung und Prüfweg](../tools/hausbau/_INDEX.md) für old_stone_wall im Netz unter der bisherigen damaged_plaster-Kontur und 218 geometrische Splitter nach rocks_ground_01, beide CC0. Relative Höhen mit der bisherigen Grenze von 20 mm, 2,43 l modellierter Rest. [Einbauprobe](../tests/hausblatt.test.ts) mit Meshopt und [Wegprobe](../tests/hausweg.test.ts) ergeben 155.831 von 170.000 Dreiecken mit Umfeld und 4/3/2 Aufrufe. Karten samt Maske 136.911.296 von 137.000.000 Byte. Zwei Messpaare am M1, 2304 × 1536. Front 44,7 → 40,8 Bilder/s, Bank und Sockel zusammen 59,2 → 57,9, p95 17,7 → 18,7 ms. Spitze an der Bank 66,9 ms. Unter dem Fenster blasser, Efeu kantig. Vorgabe aus. Vergleich in der Bildablage `.cache/bilder/D1721/haus8-paar.jpg` und `.cache/bilder/D1721/haus8.mp4`. **D1721, Bankfahrt vom 28.12.2026** · Nur mit `?bildzeit=1` bereitet die Ladeschlange die Morphtextur der Bewohnerwimpern vor dem Einhängen im eigenen 1 × 1-Ziel vor. [Vorlagen und Prüfweg](../tools/hausbau/_INDEX.md), [Ladeprobe](../tests/ladeschlange.test.ts). Vorgabe aus. Gehölze nach Blick und Sonne trennen, Schattenproben zusammen drehen. Am M1 mit `musterhaus=2` in 2304 × 1536 über je zwei Läufe Gesamtansicht 48,5 → 50,9 Bilder/s, p95 33,4 ms. Fahrt 60,0 → 59,9, Spitze 33,4 ms. 50 durchgängig verfehlt. Erste sichtbare Wimpern ohne neue Textur. Bildablage `.cache/bilder/D1721/bildzeit9.jpg` und `.cache/bilder/D1721/bildzeit-haus9.mp4`. **Siedlung 14, 29.12.2026** · [Blender-Probe 1018](../tools/hausbau/_INDEX.md) mit zwei teilverglasten Frontfenstern, Kalkscan, einzelnen Dielen, Efeuüberhängen und Schafgarben am Weg. 57.345 / 9.545 / 244 Dreiecke ohne Umgebung. Fahrten unverändert, Bildprüfung bei der Leitung. **Schattenlauf 29.12.2026** · `?schattenlauf=1` (Vorgabe aus) merkt im [Sonnenpass](../src/scenes/sonnenschatten.ts) die Weltkugel je Mesh nach three r187 Frustum.intersectsObject bei exakt gleicher lokaler Kugel und Weltmatrix. [Pflanzentest](../tests/pflanzensicht.test.ts) mit zwei Werfern über sieben Durchgänge einschließlich Umbau und Neuberechnung der Instanzkugel ergibt 16 → 7 Aufrufe von Sphere.applyMatrix4 bei identischen Weltkugeln und Sichtentscheidungen. M1 vor 1018, zwei Fahrten mit neuem Haus und Kugelspeicher 52,36/52,22 FPS, p95 33,4/33,7 ms. Ohne Speicher 52,18/52,54 FPS, p95 33,4/33,4 ms. Kein belegter Gewinn. [Reihenende](../tools/hausbau/reihenspiel.py) aus demselben Zuschnitt wie die Blender-Probe als drei Spielstufen, offener Durchgang mit neun Wandstücken und drei Stubenobjekten bei `?musterhaus=2&reihenende=1`. Vergleich unter `.cache/bilder/D1721/reihenende15.mp4`. Weitere Häuser, Fundstück, Licht im Inneren und stabile 50 FPS offen. **Reihenende 1018, Runde 16 vom 29.12.2026** · [Quellen und Exportprobe](../tools/hausbau/_INDEX.md) unter `?musterhaus=2&reihenende=1`. Zwei Wurzelhälse am Planum, Haftstellen durch Putz und Bruch, gefaltete Blattgruppen bis 0,2634 m vor der Wand. Hofkarte D320 aus ImageGen, CC0-Efeuscan unbelegt. Zwei bytegleiche Probesätze mit 56.183 / 11.549 / 292 Dreiecken, 2.151.504 Byte. Nur Cache, Spielabnahme bei der Leitung. **Nacharbeit 1018** · [Offene Gabel](../content/hausblaetter/zuschnitte/bewuchs-1018.json) nur mit `--bewuchs16 --ziel .cache/reihe16-gabel`. Eigene Zielbilder und Maßübertragung im [Register](../tools/hausbau/_INDEX.md). Zweiter Fuß neben der Tür, Fenster rechts ohne umlaufenden Rand. Vor Meshopt 47.517 / 9.583 / 292 Dreiecke, 3 / 3 / 2 Primitive. Laut Leitung zuvor 52,36/52,22 und mit erster Bewuchsprobe 50,94/49,27 FPS im Mittel. Gepackte Gabel, Bild und Laufzeit noch ungeprüft. **1018 nach Gabel 22** · [Kernlaub](../content/hausblaetter/zuschnitte/kernlaub-1018.json) für beide Pflanzen nur mit `--kernlaub --ziel .cache/reihe16-kernlaub`. [Vorlagen und Export](../tools/hausbau/_INDEX.md). Freie Rinde, versetzte Kreuzungen und Blattgruppen. Grenzen 47.517 / 9.583 / 292 Dreiecke und 3 / 3 / 2 Aufrufe laut Auftrag. 29.12.2026 · Laut `.cache/belege/kern23-paar.log` 34/35 vor Korrektur. Wie in `.cache/vorlagen16/bewuchs22.jpg` rechts steigt der Zweig neben der linken Fensterbank auf. Knoten und Fächer bei z 0,66 m von x 1,84 auf 1,87 m versetzt (Modellmaß für Rindenfreiheit ab x 1,858 m). Nachprüfung, Export und Bildvergleich bei der Leitung offen. **Siedlung 25 · 1018** · [Trauflaub](../content/hausblaetter/zuschnitte/trauflaub-1018.json) nur mit `--trauflaub --ziel .cache/reihe16-trauflaub25`. [Kontur, Putzfelder und Sockel](../tools/hausbau/_INDEX.md) nach den Zielbildern, rechte Gabel und Kernlaub erhalten. Gabelgrenzen unverändert. Sandbox blockiert die M1-Wartemarke. Tests, gepackter Export, Bildpaar und Fahrt bei der Leitung offen. **Siedlung 26 · 1018** · Nur im Trauflaub zwei [Außenzweige](../tools/hausbau/_INDEX.md#d1721--siedlung-26-sturz-und-quertrieb-an-1018) am EG-Sturz und Quertrieb neu ausgerichtet. Mittel verlor beim Wegfall der Viertelpunkte die Bänder 21 und 39. Rechnerisch jetzt 64/64 je Stufe nah und mittel bei gleicher Blattzahl. M1-Wartemarke gesperrt. Netztests, Export mit Budgetprüfung und Film bei der Leitung offen. **Siedlung 27 · 1018** · Tests für 26 laut Leitung grün. Nur `--trauflaub` bündelt die [Blattpolster an Traufe und EG-Bank](../tools/hausbau/_INDEX.md#d1721--siedlung-27-blattpolster-an-1018) und richtet Fächer nach dem Zweig aus. Höhen, Blattmaß und Anzahl bleiben. Wandgrenze verhindert Übergriff um die Ecke. Prüfung, Export und Lichtvergleich für 27 bei der Leitung offen. **Siedlung 28 · 1018** · Das Fischgrätenmuster blieb in 27 sichtbar. Nur `--trauflaub` führt [Außentriebe an Fenster und Traufe](../tools/hausbau/_INDEX.md#d1721--siedlung-28-eckbewuchs-an-1018) räumlich an den Spitzen weiter und verteilt Einzelblätter auf dem Holz. Blattmaß, Besatz und Budget bleiben. Netzprobe, Packgrenzen, Dichte und Fahrt bei der Leitung offen. **Siedlung 29 · 1018** · Nur `--trauflaub` verschiebt nach [Vorlage und Kontaktserie](../tools/hausbau/_INDEX.md#d1721--siedlung-29-traufgruppen-an-1018) von 16 Seitenästen je 9/3 Blätter nah/mittel unter die Traufe. Holz, Spitzen und Blattzahl bleiben. Korrektur 29.12.2026 nach Leitungslog, Zeile 634. Die Gruppe für (0,44/6,48) m kommt vom Quertrieb außerhalb des Kerns bis (1,73/3,87) m. Damit bleiben die Viertelpunkte der Eckranke aus 28 bei z 2,925 und 2,9675 m erhalten. Bandbelegung im Werkstattregister hergeleitet. Tests, Export und Fahrt bei der Leitung offen. **Siedlung 31 · 1018** · [Offlinevergleich](../tools/mess/trauf31.py) für Traufkern und Quertrieb über Putzkante und Fensterfluchten. Traufe als Sichtkontrolle wegen Dachüberstand. Registrierung und Grünanteile durch Leitung offen. **Siedlung 32 · 1018** · Nur `--trauflaub` bündelt gefaltete Außenblätter an zwei neuen Gabeln im Efeunetz. [Vorlagen und Prüfweg](../tools/hausbau/_INDEX.md#d1721--siedlung-32-traufe-und-quertrieb) nach `siedlung32-leitung.log`. B ungeprüft. **Siedlung 33 · Versuch 1018** · Nur Flächenrechnung nach „siedlung33-leitung.log“ (extern in leitung16), kein Umbau. Anschauung `.cache/vorlagen16/vorlage.png`, Putzlücken in `.cache/ef33-b/sicht.png` und `.cache/ef33-nach/000.jpg`. Ab x 425 rechte Umrisspunkte (y/x in px) 245/670, 260/660, 275/600, 295/550, 320/520, 355/510, 390/490, 405/505, 430/505, 455/495, 480/480, 495/490, 505/530, 520/495. Trapeze bis y 405 ergeben 19.287,5 px², darunter mit Querfeld 505–635 × 405–430 weitere 11.750 px². Näherung 6,215 m je 422 px und 2,435 m je 155 px von Traufe bis Bank. Übertragung der Grünanteile 4252/4950 oben und 1497/3250 unten ergibt 5,085 m² von 7,181 m², keine gemessene Deckung. [Projektblatt](../tools/hausbau/siedlung.py) 115 × 70 mm nach Runde 25 projiziert mittel 0,003703 m². Ideal ohne Überlappung mindestens 1.374 Blätter zu je zwei Dreiecken. Selbst alle 284 Gerüst- und 400 Außenblätter links in voller Größe plus (9.583 − 8.957)/2 reichen nur für 997. Mindestens 754 Dreiecke fehlen vor zusätzlichem Holz. **Siedlung 34 · 1018** · [Ecklaub und Prüfaufruf mit Hofsaum34](../tools/hausbau/_INDEX.md#d1721--siedlung-34-ecklaub-an-1018) nur im separaten Export `--ecklaub34`. Linke Traufe und Quertrieb mit Faltblättern, mittel gruppenweise projiziert. Altstand `--trauflaub`, Material und Grenzen unverändert. Export, Sicht und Messung bei der Leitung offen. **Ranklaub303 · 1018**, 30.12.2026 · Nach dem Rasterbefund in Leitung16/pruefung302 bleibt Ecklaub36 verworfen. [Verzweigte Triebe und Prüfweg](../tools/hausbau/_INDEX.md#d1721--ranklaub303) nur mit `--ranklaub303` im eigenen Export. Gleiche Ansätze nah und mittel, keine Aktivierung. Budget, Bild und Fahrt bei der Leitung offen. **Laubinseln307 · 1018**, 30.12.2026 · Nach Ablehnung der schmalen Laubzüge in Prüfung 304 nur separater Export `--laubinseln307`. [Kontur, Blattgruppen und Vergleich mit 303](../tools/hausbau/_INDEX.md#d1721--laubinseln307) auf demselben Holz. Obergrenzen aus Prüfung 304. Keine Aktivierung, Lauf und Sichtprüfung bei der Leitung offen. **Blattkarte312 · 1018**, 30.12.2026 · Prüfung 310 verwirft 307 wegen Streifen. Rolle 7 projizierte die Dachkarte unabhängig von Blatt-UV. [Getrennte Blattfalten und D320-Karte](../tools/hausbau/_INDEX.md#d1721--blattkarte312) nur mit `--blattkarte312` und `blattkarte312=1`. 307 bleibt Vergleich. Budget, Lücken und Fahrt ungeprüft. **Blattferne321 · 1018**, 30.12.2026 · [Ortungsprobe und Fehlergrenzen](../tools/hausbau/_INDEX.md#d1721--blattferne321) für vorprobe318. Rechnerisch 000–009 mittel, 010–038 Übergang, 039–075 nah. Fern in der Fahrt nicht erreicht. Keine neue Wuchsvariante oder Aktivierung. **Blattdeckung326 · 1018**, 30.12.2026 · [Mittelstufe und Prüfaufrufe](../tools/hausbau/_INDEX.md#d1721--blattdeckung326) nur mit `blattdeckung326=1` und separater Zuspielung. Nahprofil 321 steuert Fächer am Holz von 312. Budgetvergleich, Putzauge und 76er Fahrt durch Leitung ausstehend. **Laubgruppen336 · 1018**, 30.12.2026 · [Vorlage, Grenzen und Prüfaufrufe](../tools/hausbau/_INDEX.md#d1721--laubgruppen336). Leitung meldet aus Prüfung333 für 326 zwei Fahrten, Traufkeil mittel 21,22 → 42,04 %, nah 53,47 %. Ein separater Versuch mit zwölf Seitentrieben, nur mit `laubgruppen336=1`. **Trieblage348 · 1018**, 30.12.2026 · Leitung lehnt 336 nach Prüfung 344 wegen langer Reihen ab, mittel 42,04 → 43,52 %, Lücke 16,95 → 13,57 px, 44,34 bis 45,83 FPS und p95 34,4 ms. [Registrierung und Prüfaufrufe](../tools/hausbau/_INDEX.md#d1721--trieblage348) für Versetzung bestehender Blattgruppen mit Holz in Nah und Mittel. Nur separater Satz mit `trieblage348=1`, Vorgabe aus. Leitung verwirft 348 nach Prüfung350, 29/36 Knoten, Mittel 41,48 % unter 336 und 326. **Efeupolster359 · 1018**, 30.12.2026 · [Flächenbilanz, Grenzen und Prüfaufrufe](../tools/hausbau/_INDEX.md#d1721--efeupolster359). Gemeinsame Belegung am Holz von 336 nur mit `efeupolster359=1`, Vorgabe aus. Prüfung 372 durch Leitung abgeschlossen. **Efeudach375 · 1018**, 30.12.2026 · Leitung Prüfung 372 meldet 43,52 → 43,89 % Mittel, optisch fast gleich. [Vorlage, Anker und Prüfung](../tools/hausbau/_INDEX.md#d1721--efeudach375) für gemeinsame innere Seitentriebe, nur separater Satz mit `efeudach375=1`, Vorgabe aus. 56 Dreiecke Reserve je Stufe, unveränderte Grenzen. Laufprüfung durch Leitung ausstehend. **Hauswald392 · 1018**, 30.12.2026 · [Vorlage und Spielvergleich](../tools/hausbau/_INDEX.md#d1721--hauswald392). Vorgarten mit D299/D747 nur unter `hauswald392=1`, Vorgabe aus. Getrennte Vorbereitung für 359, vier Instanznetze ohne Kollisionsänderung. Bild und 50 FPS durch Leitung zu prüfen. |
+ | D1708 | **D1705–D1708 · Wildbach bei Regen**, `?bachfein=1`, Vorgabe aus. [Sechs Messgruppen und Setzungen](MESSLAUF.md#d1705-bis-d1708--wildbach-bei-regen), [Regeln](../src/engine/bachfein.ts), [Abfluss und Ufer](../tests/bachfein.test.ts), [Oberflächentests](../tests/bachoberflaeche.test.ts) | RGB-Lichtweg, Regenhimmel, Schaumtransport, nasse Steine, Schwemmsand und Seggen. Kalenderregen speist nach 1,5 h den Gebietsspeicher. Manning-Hub bis +8 cm bei 1,4941 m³/s für Furt und Aufgaben. Bild, Lot und Tritt teilen den Hub. Feste Strahlbahn bei wachsender Schichtdicke. Zwei Filter der bestehenden Rauschschleife. Runde 2 vom 28.12.2026 entfernt die feste Sammellinie und die Aufhellung der Bugmaske. Schaumfeld mit Reisezeit, 20–60 cm Aufprallzone, feine Spritzer, gerichtete Wellen und Regenringe im bestehenden Zeichenpfad. Bildpaare, Bewegung, Aufgabenwege, Hörvergleich und Bildzeit am M1 prüft die Leitung. Ziele sind höchstens 1 ms Mehrzeit insgesamt und 0,5 ms gegenüber Runde 1 bei gleicher Zahl der Zeichenaufrufe. | 28.12.2026 | – |
+ | D1645 | **D1636–D1645 · Wildbach im Œntal**, Vorgabe seit 27.12.2026 (Freigabe Flo), `?wildbach=0` ohne. [Bildvergleich und Prüfweg](MESSLAUF.md#d1636-bis-d1645--wildbach), [Profil](../src/world/wildbach.ts), [Test](../tests/wildbach.test.ts) | Freigabe Flo. Kartierter Bach D131/D133 mit 10,40 m Gefälle auf 36,49 m. Elf Stufen, 1,15 m³/s, Manning mit n = 0,045 s/m⅓ aus D1530, freier Wurf, Wasserlot und Ausstieg beim Waten bleiben. R5 nach RGB-Vergleich dreier Becken in Ziel und R4. Kühle Streufarbe und Himmelsreflex, aufreißender Wasserfilm, Schaum und acht Wehrwellen nach Reisezeit, niedrige Gischt. Findlinge und Bruchstamm auf gemeinsamen Sicht- und Trittnetzen. Hangbank, Farn, Nessel, Seggen und Wurzeln. Setzungen und Grenzen im Prüfweg. Ferne behält das Bestandsband. Bildabgleich R5 samt Seitenblick, Bewegung, Ton und höchstens 2 ms Mehrzeit prüft die Leitung. | 27.12.2026 | – |
+diff --git a/src/scenes/Hauswald.tsx b/src/scenes/Hauswald.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/scenes/Hauswald.tsx
+@@ -0,0 +1,140 @@
++/** D1721 · Ein Bestand in Weltmetern für alle drei Hausstufen. */
++import * as THREE from 'three';
++import { useLayoutEffect, useMemo } from 'react';
++import { useGLTF } from '@react-three/drei';
++import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
++import { gartenstellen, einpassen, type Wuchs } from '../world/hauswaldplan.js';
++import { hofStrauchGeometrie, hofStrauchMaterial } from '../world/hofstrauch.js';
++import { type Hauslage, stufenanteil } from '../world/hauslage.js';
++import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
++import { mitKameralaub } from '../world/kameralaub.js';
++import { krautMaterial } from './Hofkraut.js';
++import { useSpielbild } from './spielbild.js';
++
++type Blende = (m:THREE.Material,bereich:THREE.Vector2)=>void;
++type Zeit = {value:number};
++
++/** Quantisierte Knoten zunächst in echte Modellmeter auflösen. Erst dann
++ * kennt der Wind den Fuß bei y=0. Die Scan-UV bleiben unverändert. */
++export function krautnetz(quelle:THREE.Mesh) {
++  quelle.updateWorldMatrix(true,false);
++  const g:THREE.BufferGeometry = quelle.geometry.clone();
++  const a = g.getAttribute('position'), p = new THREE.Vector3();
++  const ort = new THREE.BufferAttribute(new Float32Array(3*a.count),3);
++  for (let i=0;i<a.count;i++) {
++    p.fromBufferAttribute(a,i).applyMatrix4(quelle.matrixWorld);
++    ort.setXYZ(i,p.x,p.y,p.z);
++  }
++  g.setAttribute('position',ort);
++  g.computeBoundingBox();
++  g.translate(0,-g.boundingBox!.min.y,0);
++  g.computeBoundingSphere();
++  return g;
++}
++
++/** Derselbe Wind im Tiefenpass. Das Holz bleibt dort auch zwischen den
++ * Blättern massiv. Nur den Vertex-Teil des Materialprogramms übernehmen. */
++function schattentiefe(m:THREE.MeshStandardMaterial,holz:boolean) {
++  const tiefe = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,
++    map:m.map,alphaTest:m.alphaTest,side:THREE.DoubleSide});
++  const wind = m.onBeforeCompile;
++  tiefe.customProgramCacheKey = ()=>holz ? 'hauswald-holz' : 'hauswald-kraut';
++  tiefe.onBeforeCompile = (sh,gl)=>{
++    const fragment = sh.fragmentShader;
++    wind.call(m,sh,gl);
++    sh.fragmentShader = holz ? 'varying float vStrauchBlatt;\n'+fragment.replace('#include <map_fragment>',
++      'diffuseColor.a *= mix(1.,texture2D(map,vMapUv).a,vStrauchBlatt);') : fragment;
++  };
++  return tiefe;
++}
++
++/** Hülle in Fassadenachsen. Maximale Amplituden aus hofstrauch.ts,
++ * windmaterial.ts und Hofkraut.tsx einschließlich der zweiten Böe. */
++export function huelle(g:THREE.BufferGeometry,winkel:number,mass:number) {
++  const a = g.getAttribute('position'), wind = g.getAttribute('aWind');
++  const p = new THREE.Vector3(), auf = new THREE.Vector3(0,1,0);
++  let links=0,rechts=0,hinten=0,vorne=0;
++  for (let i=0;i<a.count;i++) {
++    p.fromBufferAttribute(a,i).applyAxisAngle(auf,winkel);
++    const r = wind ? .12*Math.hypot(1,.5)*wind.getX(i) : .035*1.4*Math.SQRT2*p.y*p.y;
++    links=Math.max(links,(r-p.x)*mass); rechts=Math.max(rechts,(r+p.x)*mass);
++    hinten=Math.max(hinten,(r-p.z)*mass); vorne=Math.max(vorne,(r+p.z)*mass);
++  }
++  return {links,rechts,hinten,vorne};
++}
++
++/** Bei Mehrstämmern kann eine Blattkarte tiefer liegen als der Stammfuß.
++ * Jede Gabel mit Windgewicht null muss in das jeweilige Bodendreieck reichen. */
++export function wurzel(l:Hauslage,feld:HoehenFeld,g:THREE.BufferGeometry,p:ReturnType<typeof gartenstellen>[number]) {
++  const {u,v} = einpassen(l.b,p,huelle(g,p.winkel,p.hoehe));
++  const [x,z] = l.welt(u,v), drehung = l.drehung+p.winkel;
++  const a = g.getAttribute('position'), wind = g.getAttribute('aWind'), blatt = g.getAttribute('blatt');
++  let y = hoeheAufFlaeche(feld,x,z);
++  if (wind && blatt) {
++    const punkt = new THREE.Vector3(), auf = new THREE.Vector3(0,1,0);
++    y = Infinity;
++    for (let i=0;i<a.count;i++) if (!blatt.getX(i) && !wind.getX(i)) {
++      punkt.fromBufferAttribute(a,i).applyAxisAngle(auf,drehung).multiplyScalar(p.hoehe);
++      y = Math.min(y,hoeheAufFlaeche(feld,x+punkt.x,z+punkt.z)-punkt.y);
++    }
++    if (!Number.isFinite(y)) throw Error('Strauch ohne Fuß');
++  }
++  return {x,y:y-p.einbindung,z,drehung};
++}
++
++function bestand(l:Hauslage,feld:HoehenFeld,szene:THREE.Group,zeit:Zeit,schatten:boolean,blende:Blende) {
++  const gruppe = new THREE.Group(), bereich = new THREE.Vector2(0,1);
++  gruppe.name = 'hauswald392';
++  const stellen = gartenstellen(l.b), entsorgen:(()=>void)[] = [];
++  function pflanze(art:Wuchs,g:THREE.BufferGeometry,m:THREE.MeshStandardMaterial,holz:boolean) {
++    const reihe = stellen.filter(p=>p.art===art);
++    const n = new THREE.InstancedMesh(g,m,reihe.length), o = new THREE.Object3D();
++    n.name = 'hauswald392-'+art;
++    n.castShadow = schatten; n.receiveShadow = true;
++    const tiefe = schattentiefe(m,holz);
++    n.customDepthMaterial = tiefe;
++    blende(m,bereich); blende(tiefe,bereich);
++    reihe.forEach((p,i)=>{
++      const {x,y,z,drehung} = wurzel(l,feld,g,p);
++      o.position.set(x,y,z);
++      o.rotation.y = drehung;
++      o.scale.setScalar(p.hoehe);
++      o.updateMatrix(); n.setMatrixAt(i,o.matrix);
++    });
++    n.computeBoundingSphere();
++    n.boundingSphere!.radius += .25; // Windreserve wie D299
++    gruppe.add(n);
++    entsorgen.push(()=>{ n.dispose(); tiefe.dispose(); m.dispose(); if (!holz) g.dispose(); });
++  }
++  for (const i of [0,1] as const) {
++    const basis = hofStrauchMaterial(i), m = basis.clone();
++    m.onBeforeCompile = basis.onBeforeCompile;
++    m.onBeforeRender = basis.onBeforeRender;
++    m.customProgramCacheKey = ()=>basis.customProgramCacheKey();
++    pflanze(i ? 'holz1' : 'holz0',hofStrauchGeometrie(i,1),m,true);
++  }
++  for (const [art,name] of [['nessel','nessel_b_nah'],['rosette','kraut_b_nah']] as const) {
++    const quelle = szene.getObjectByName(name);
++    if (!(quelle instanceof THREE.Mesh) || !(quelle.material instanceof THREE.MeshStandardMaterial) || !quelle.material.map)
++      throw Error('Hofkraut fehlt: '+name);
++    const m = krautMaterial(quelle.material,zeit);
++    mitKameralaub(m);
++    pflanze(art,krautnetz(quelle),m,false);
++  }
++  return { gruppe,bereich,entsorge:()=>entsorgen.forEach(f=>f()) };
++}
++
++export function Hauswald({lage,feld,zeit,schatten,blende}:{
++  lage:Hauslage; feld:HoehenFeld; zeit:Zeit; schatten:boolean; blende:Blende;
++}) {
++  const {scene} = useGLTF('/props/kraut_scan_hof.glb?v=747',false,false,lader=>lader.setMeshoptDecoder(MeshoptDecoder));
++  const bau = useMemo(()=>bestand(lage,feld,scene,zeit,schatten,blende),[lage,feld,scene,zeit,schatten,blende]);
++  useLayoutEffect(()=>bau.entsorge,[bau]);
++  useSpielbild(({camera})=>{
++    const p = camera.position, grenze = lage.b.spiel.stufenM;
++    const d = Math.hypot(p.x-lage.mx,p.y-lage.y-lage.b.geschoss,p.z-lage.mz);
++    bau.bereich.x = Math.max(0,stufenanteil(d,grenze)-1);
++    bau.gruppe.visible = d<grenze[3];
++  });
++  return <primitive object={bau.gruppe} dispose={null}/>;
++}
+diff --git a/src/world/hauswaldplan.ts b/src/world/hauswaldplan.ts
+new file mode 100644
+--- /dev/null
++++ b/src/world/hauswaldplan.ts
+@@ -0,0 +1,43 @@
++/** D1721 · Hausmeter ab Brandwand und Eingang, ohne Zufall oder Kamerabezug. */
++import { Hauswald392, type Hausblatt } from '../data/schema.js';
++import daten from '../../content/hausblaetter/zuschnitte/hauswald392.json';
++import { pfadabstand } from './haussaumplan.js';
++
++const plan = Hauswald392.parse(daten);
++export type Wuchs = typeof plan.gruppen[number]['art'];
++
++export function gartenstellen(b:Hausblatt) {
++  if (b.spiel.region!=='oental' || b.spiel.gebaeude!==1018 || b.spiel.name!=='reihe-1018') return [];
++  const [links,mitte,rechts] = plan.frontPx;
++  const { fenster:f, tuer, spiel } = b;
++  const schritt = f.breite/2, wand = b.breite/2;
++  const stellen = (gruppen:typeof plan.gruppen, seitlich:boolean) => gruppen.flatMap(({art,stellen}) =>
++    stellen.map(([x,stufe,mass],i)=>{
++      const u = x<mitte ? tuer.x*(x-links)/(mitte-links)
++        : tuer.x+(x-mitte)*(b.laenge-tuer.x)/(rechts-mitte);
++      const d = seitlich ? -stufe*schritt : spiel.saum.breiteM+stufe*schritt;
++      const v = wand+d;
++      const hoehe = art==='rosette' ? mass/100 : mass*f.bruestung/plan.bankPx;
++      // Horste an der Verbindung zum nächsten Silhouettenpunkt ausrichten.
++      const [x2,s2] = stellen[(i+1)%stellen.length];
++      const winkel = Math.atan2((seitlich ? 1 : -1)*(s2-stufe)*schritt,(x2-x)*b.laenge/(rechts-links));
++      return { art,seitlich,u,v,hoehe,winkel,einbindung:plan.einbindungM };
++    }));
++  return [...stellen(plan.gruppen,false),...stellen(plan.flanke,true)];
++}
++
++/** Hülle relativ zur Wurzel in Hausmetern, einschließlich Windreserve.
++ * An der Brandwand bleibt die ganze Pflanze auf der Seite von 1018.
++ * Der Weg biegt nach links, am linken Beet zählt sein vorderster Punkt. */
++export function einpassen(b:Hausblatt,p:ReturnType<typeof gartenstellen>[number],
++  rand:{links:number; rechts:number; hinten:number; vorne:number}) {
++  const saum = b.spiel.saum.breiteM+b.spiel.saum.abstandM;
++  if (p.seitlich) return {u:Math.max(p.u,b.laenge+saum+rand.links),v:p.v};
++  const v = Math.max(p.v,b.breite/2+saum+rand.hinten);
++  const halb = Math.max(b.spiel.umfeld.pfadM,b.tuer.breite)/2;
++  const ende = pfadabstand(b,0,v+rand.vorne)-halb-rand.rechts;
++  const anfang = rand.links+b.spiel.saum.abstandM;
++  if (p.u<b.tuer.x && ende<anfang) throw Error('Beet zu eng für die Krone');
++  const u = p.u<b.tuer.x ? Math.max(anfang,Math.min(p.u,ende)) : Math.max(b.tuer.x+halb+rand.links,p.u);
++  return {u,v};
++}
+diff --git a/content/hausblaetter/zuschnitte/hauswald392.json b/content/hausblaetter/zuschnitte/hauswald392.json
+new file mode 100644
+--- /dev/null
++++ b/content/hausblaetter/zuschnitte/hauswald392.json
+@@ -0,0 +1,18 @@
++{
++  "quelle": "vorlage-siedlung90.jpg (700 × 466), Front x 230–470, Türmitte 350, EG-Bänke um y 346, Fuß um y 379. Von links nach rechts abgelesene Büschelmitten und Oberkanten, auf Fenstermaß gerundet. Keine Tiefenmessung. Zweite und dritte Reihe aus den Überdeckungen unten links und rechts. Rechts Außenkontur zum freien Giebel eingeschlagen. Efeu-Nah und Stufen aus pruefung372 begrenzen links an der Brandwand.",
++  "bezug": "Je Stelle Bild-x, Tiefenstufe ab freiem Sockel in halben Fensterbreiten, Höhe in Bildpixeln relativ zum Fuß. Für die Flanke ab der Ecke nach hinten. Vordergrund ohne perspektivische Vergrößerung der Pflanzen. Rosetten am unteren Rand nach D747 in cm.",
++  "frontPx": [230,350,470],
++  "bankPx": 33,
++  "einbindungM": 0.03,
++  "gruppen": [
++    {"art":"holz0","stellen":[[262,1,32],[297,1.5,29],[277,2.4,32],[400,1.6,27],[440,1,32],[465,2.4,32],[508,1.5,37],[533,3,31],[488,4,27],[554,5,34],[527,6,30]]},
++    {"art":"holz1","stellen":[[283,1,30],[259,2,34],[293,2.8,25],[419,1,31],[453,1.5,30],[424,2.5,26],[487,1.7,35],[517,2.6,28],[505,3.7,32],[545,4,32],[569,6,28]]},
++    {"art":"nessel","stellen":[[253,1.2,38],[270,1.6,30],[299,2,25],[406,1,26],[431,1.7,30],[456,1,33],[476,1,39],[499,2.4,38],[532,2,40],[519,4.7,31],[553,5.6,33]]},
++    {"art":"rosette","stellen":[[261,3,22],[285,3.6,19],[407,2.6,20],[439,3.3,25],[478,3,21],[494,5,20],[536,5,24],[563,4.5,19]]}
++  ],
++  "flanke": [
++    {"art":"holz0","stellen":[[500,0,38],[514,1.7,39],[547,3.2,31],[525,5,32]]},
++    {"art":"holz1","stellen":[[532,0.5,35],[507,3.1,36],[549,4.4,29]]},
++    {"art":"nessel","stellen":[[517,0,40],[540,2.1,39],[519,3.6,35]]}
++  ]
++}
+diff --git a/tests/hauswald392.test.ts b/tests/hauswald392.test.ts
+new file mode 100644
+--- /dev/null
++++ b/tests/hauswald392.test.ts
+@@ -0,0 +1,92 @@
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { test } from 'node:test';
++import * as THREE from 'three';
++import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
++import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
++import { Reihenblatt } from '../src/data/schema.js';
++import { hauslage, pruefeHausdaten } from '../src/world/hauslage.js';
++import { hausanschluss } from '../src/world/hausanschluss.js';
++import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
++import { baueHoehenfeld, hoeheAufFlaeche } from '../src/world/lod.js';
++import { entpackeWelt, fahrbahnbreite } from '../src/world/osm.js';
++import { baueWegabstand } from '../src/world/hausplanum.js';
++import { pfadabstand } from '../src/world/haussaumplan.js';
++import { gartenstellen, einpassen } from '../src/world/hauswaldplan.js';
++import { hofStrauchGeometrie } from '../src/world/hofstrauch.js';
++import { huelle, krautnetz, wurzel } from '../src/scenes/Hauswald.js';
++import { SPIELER_RADIUS } from '../src/spieler/kollision.js';
++
++test('Hauswald392 · echte Kronen, Weg, Giebel und Fuß auf dem angeschlossenen Gelände',async t=>{
++  const roh = JSON.parse(readFileSync('public/hausbau/reihe-1018.json','utf8'));
++  const b = Reihenblatt.parse(roh);
++  const stufen = ['nah','mittel','fern'].map(art=>{
++    const d = readFileSync('public/hausbau/reihe-1018-r8-'+art+'.glb');
++    return JSON.parse(d.toString('utf8',20,20+d.readUInt32LE(12))).scenes[0].extras;
++  });
++  const {teile} = pruefeHausdaten(roh,stufen);
++  const welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json','utf8')).welt);
++  const feld = baueHoehenfeld(welt);
++  feld.feldwegrelief = baueFeldwegrelief(welt,feld);
++  const [s,w,n,o] = welt.bbox, ring = welt.gebaeude[1018].punkte;
++  const meter = ([lat,lon]:readonly number[]):[number,number]=>[
++    ((lon-w)/(o-w)-.5)*feld.breiteMeter,((n-lat)/(n-s)-.5)*feld.tiefeMeter];
++  const r = ring.map(meter);
++  const weg = baueWegabstand(welt.wege.map(w=>({punkte:w.punkte.map(meter),halb:fahrbahnbreite(w)/2})));
++  const mitte:[number,number] = [(r[0][0]+r[2][0])/2,(r[0][1]+r[2][1])/2];
++  const y = feld.hausplanum?.platz(ring)?.y ?? hoeheAufFlaeche(feld,...mitte);
++  const l = hauslage(b,mitte,Math.atan2(r[0][0]-r[3][0],r[3][1]-r[0][1]),r[3],y,teile,true);
++  const boden = hausanschluss(welt,feld,[l]);
++  assert.equal(gartenstellen({...b,spiel:{...b.spiel,gebaeude:1017}}).length,0);
++  // Nur die Bilddekodierung ersetzen. Netz, Knoten und Kompression stammen aus public.
++  if (typeof self==='undefined') {
++    Object.defineProperty(globalThis,'self',{value:globalThis,configurable:true});
++    t.after(()=>{ Reflect.deleteProperty(globalThis,'self'); });
++  }
++  t.mock.method(THREE.ImageLoader.prototype,'load',(_url:string,fertig:(bild:unknown)=>void)=>{
++    queueMicrotask(()=>fertig({src:_url,width:1,height:1}));
++  });
++  const lader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
++  const {scene} = await lader.parseAsync(Uint8Array.from(readFileSync('public/props/kraut_scan_hof.glb')).buffer,'');
++  const netze = {
++    holz0:hofStrauchGeometrie(0,1),holz1:hofStrauchGeometrie(1,1),
++    nessel:krautnetz(scene.getObjectByName('nessel_b_nah') as THREE.Mesh),
++    rosette:krautnetz(scene.getObjectByName('kraut_b_nah') as THREE.Mesh),
++  };
++  const stellen = gartenstellen(b);
++  assert.equal(new Set(stellen.map(p=>p.art)).size,4);
++  const [heldU,heldV] = l.lokal(1333,-231);
++  let dreiecke=0;
++  const kronen = stellen.map(p=>{
++    const g = netze[p.art], rand = huelle(g,p.winkel,p.hoehe);
++    const {u,v} = einpassen(b,p,rand), [x,z] = l.welt(u,v);
++    const links=u-rand.links,rechts=u+rand.rechts,hinten=v-rand.hinten,vorne=v+rand.vorne;
++    const fuss = wurzel(l,boden,g,p);
++    assert(Math.hypot(fuss.x-x,fuss.z-z)<.001);
++    g.computeBoundingBox();
++    const wind = g.getAttribute('aWind'), a = g.getAttribute('position');
++    if (!wind) assert(Math.abs(fuss.y+g.boundingBox!.min.y*p.hoehe-hoeheAufFlaeche(boden,x,z)+.03)<.001);
++    else for (let i=0;i<a.count;i++) if (!wind.getX(i) && !g.getAttribute('blatt').getX(i)) {
++      const q = new THREE.Vector3().fromBufferAttribute(a,i).applyAxisAngle(new THREE.Vector3(0,1,0),fuss.drehung).multiplyScalar(p.hoehe);
++      assert(fuss.y+q.y<=hoeheAufFlaeche(boden,x+q.x,z+q.z)+.001);
++    }
++    assert(links>=-1e-6);
++    assert(hinten>=b.breite/2+2*SPIELER_RADIUS || links>=b.laenge+2*SPIELER_RADIUS);
++    assert(Math.hypot(Math.max(0,links-heldU,heldU-rechts),Math.max(0,hinten-heldV,heldV-vorne))>SPIELER_RADIUS);
++    if (!p.seitlich) {
++      assert(rechts<b.tuer.x || links>b.tuer.x);
++      assert(pfadabstand(b,rechts<b.tuer.x ? rechts : links,rechts<b.tuer.x ? vorne : hinten)>=b.spiel.umfeld.pfadM/2);
++    }
++    assert(weg(x,z)>Math.hypot(Math.max(rand.links,rand.rechts),Math.max(rand.hinten,rand.vorne)));
++    dreiecke += (g.index?.count ?? g.getAttribute('position').count)/3;
++    return {u,v,links,rechts,oben:fuss.y-y+g.boundingBox!.max.y*p.hoehe};
++  });
++  assert(dreiecke<=31000);
++  for (const achse of [b.raster[0],b.raster[2]]) {
++    const beet = kronen.filter(k=>k.links<achse && k.rechts>achse);
++    assert(beet.length>=3 && Math.max(...beet.map(k=>k.v))-Math.min(...beet.map(k=>k.v))>b.fenster.breite/2);
++    assert(beet.some(k=>Math.abs(k.oben-b.fenster.bruestung)<.10));
++    assert(beet.every(k=>k.oben<b.fenster.bruestung+b.fenster.hoehe/4));
++  }
++  assert(kronen.some(k=>k.u>b.laenge && k.v<b.breite/2-b.fenster.breite));
++});
+diff --git a/tools/mess/hauswald392.mjs b/tools/mess/hauswald392.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/mess/hauswald392.mjs
+@@ -0,0 +1,137 @@
++import {deepStrictEqual} from 'node:assert/strict'
++import {playwright} from './pw.mjs'
++import {mkdirSync,writeFileSync,existsSync,readFileSync} from 'node:fs'
++import {preview} from 'vite'
++// Isolierte Fassung von blattkarte312.mjs, Prüfung 372. Nur 359 ± Hauswald.
++const [bau,ord,vergleich]=process.argv.slice(2)
++if(!existsSync(vergleich+'/werte.json'))throw Error('Vergleich 359 fehlt')
++if(process.env.M1_SPERRE!=='1' || !existsSync(bau+'/index.html') || !ord || existsSync(ord))throw Error('Sperre, Bau und Ausgabe prüfen')
++mkdirSync(ord,{recursive:true})
++const {chromium}=await playwright()
++const port=4216
++const server=await preview({build:{outDir:bau},preview:{host:'127.0.0.1',strictPort:true,port}})
++const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu-rasterization','--ignore-gpu-blocklist']})
++const fehler=[],werte={},bilder=76
++const wache=setTimeout(()=>process.exit(4),295000)
++try{
++const s=await browser.newPage({viewport:{width:1152,height:768},deviceScaleFactor:2,serviceWorkers:'block'})
++s.on('pageerror',e=>fehler.push(e.message));s.on('console',e=>{if(e.type()==='error')fehler.push(e.text().slice(0,250))})
++s.on('console',e=>{if(/Reihenende|Musterhaus|Pflanzsaum/.test(e.text()))console.log(e.text().slice(0,320))})
++s.on('response',x=>{if(/reihe-1018/.test(x.url()))console.log(x.status(),x.url())})
++await s.route('**/*',r=>/^(https?:\/\/127\.0\.0\.1:4216\/|data:|blob:)/.test(r.request().url())?r.continue():r.abort())
++
++let hofkarte=false
++const quellen=new Set()
++s.on('response',r=>{
++ const pfad=new URL(r.url()).pathname
++ if(r.ok() && ['/material/laub-bueschel.webp','/props/kraut_scan_hof.glb'].includes(pfad))quellen.add(pfad)
++})
++s.on('response',r=>{if(r.url().endsWith('/material/hof-efeu-farbe.webp') && r.ok())hofkarte=true})
++werte.geladen=[]
++await s.route('http://127.0.0.1:4216/hausbau/efeupolster359/reihe-1018*',async r=>{
++ const name=new URL(r.request().url()).pathname.split('/').pop()
++ if(!/^reihe-1018(?:-r8-(?:nah|mittel|fern)[.]glb|[.]json)$/.test(name))throw Error(name)
++ werte.geladen.push(name)
++ await r.fulfill({path:'.cache/efeupolster359/'+name,contentType:name.endsWith('glb')?'model/gltf-binary':'application/json'})
++})
++await s.addInitScript(()=>{
++ const echt=requestAnimationFrame.bind(window),ab=cancelAnimationFrame.bind(window),wartend=new Map();let nr=1e7
++ window.requestAnimationFrame=f=>{if(!window.halt)return echt(f);wartend.set(++nr,f);return nr}
++ window.cancelAnimationFrame=i=>{if(!wartend.delete(i))ab(i)}
++ window.schritt=()=>new Promise(ok=>echt(n=>{const l=[...wartend.values()];wartend.clear();for(const f of l)f(n);ok(l.length)}))
++})
++await s.goto('http://127.0.0.1:'+port+'/?bildzeit=1&held=1&region=oental&kamera=1331.5,37.14,-230.4,1342,38.4,-236&fov=55&absetzen=1333,-231,0&wetter=0&zeit=.4'+'&musterhaus=2&reihenende=1&schattenlauf=1'+'&efeupolster359=1&hauswald392=1',{waitUntil:'domcontentloaded'})
++await s.waitForFunction(()=>window.__szene&&document.body.innerText.includes('Ladezeit'),null,{timeout:85000})
++await s.waitForTimeout(10000)
++werte.start=await s.evaluate(async()=>{
++ const sz=window.__szene,haus=sz.getObjectByName('reihe-1018'),canvas=document.querySelector('canvas')
++ let gefunden=false
++ haus?.traverse(o=>{if(o.isMesh && o.material.customProgramCacheKey?.().includes('haus-r8-312-'))gefunden=true})
++ if(!gefunden || !sz.getObjectByName('hauswald392'))throw Error('Haus oder Pflanzen fehlen')
++ const k=await new Promise(ok=>{const alt=sz.onBeforeRender;sz.onBeforeRender=function(...a){alt.apply(this,a);if(a[2].isPerspectiveCamera && Math.abs(a[2].position.x-1331.5)<.01){sz.onBeforeRender=alt;ok(a[2])}}})
++ const punkt=(x,y,z)=>[1335.5874+.46179*x-.88699*(z-6.098774),35.5522+y,-236.0318+.88699*x+.46179*(z-6.098774)]
++ const p=k.position.set.bind(k.position),b=k.lookAt.bind(k)
++ k.position.set=(x,y,z)=>x===1331.5&&y===37.14&&window.blick?p(...window.blick[0]):p(x,y,z)
++ k.lookAt=(x,y,z)=>x===1342&&y===38.4&&window.blick?b(...window.blick[1]):b(x,y,z)
++ window.punkt=punkt;window.fahrt=i=>{
++   const t=Math.min(1,i/75)
++   window.blick=[punkt(6.75-3.65*t,1.58,34.3-26*t),punkt(3.1,3.8-2.2*t,6.1)]
++ }
++ window.k=k
++ return {breite:canvas.width,hoehe:canvas.height,haus:haus?.matrixWorld.toArray(),kamera:k.position.toArray(),fov:k.fov}
++})
++console.log(werte.start)
++if(!werte.start.haus)throw Error('Haus fehlt')
++if(werte.start.breite!==2304||werte.start.hoehe!==1536)throw Error('Falsche Auflösung')
++if(!hofkarte)throw Error('Hofkarte fehlt, Spielbau prüfen')
++if(new Set(werte.geladen).size!==4)throw Error('Unvollständiger Vergleichssatz')
++{
++ for(const [name,anfang,dauer] of [['gang',0,7200],['wiederholung',0,7200]]){
++  await s.evaluate(i=>{if(i>=0)window.fahrt(i)},anfang)
++  await s.waitForTimeout(2500)
++  const zeiten=await s.evaluate(([i,d])=>new Promise(ok=>{
++   let start,alt;const a=[]
++   function tick(n){start??=n;if(alt)a.push(n-alt);alt=n
++    if(i>=0) window.fahrt(i+75*Math.min(1,(n-start)/d))
++    if(n-start>=d)ok(a);else requestAnimationFrame(tick)}
++   requestAnimationFrame(tick)
++  }),[anfang,dauer])
++  const z=zeiten.slice().sort((a,b)=>a-b),ms=z.reduce((a,b)=>a+b)/z.length
++  const w={n:z.length,ms,fps:1000/ms,p95:z[Math.floor(.95*z.length)],max:z.at(-1),lang:z.filter(t=>t>50.05).length}
++  console.log(name,w);werte[name]={...w,zeiten}
++ }
++}
++werte.pflanzen=await s.evaluate(()=>{
++ const n=window.__szene.getObjectByName('reihe-1018')
++ const gruppen=[]
++ for(const gruppe of n.parent.children) {
++   if(gruppe.name==='hauswald392')continue
++   const kinder=gruppe.children.filter(m=>m.isInstancedMesh)
++   if (kinder.length<4||kinder.length>5) continue
++   gruppen.push(kinder.map(m=>({name:m.name,anzahl:m.count,punkte:m.geometry.getAttribute('position').count})))
++ }
++ return gruppen
++})
++console.log('Pflanzengruppen',JSON.stringify(werte.pflanzen))
++werte.quellen=[...quellen].sort()
++deepStrictEqual(werte.quellen,['/material/laub-bueschel.webp','/props/kraut_scan_hof.glb'])
++werte.garten=await s.evaluate(()=>{
++ const g=window.__szene.getObjectByName('hauswald392')
++ if(!g.visible)throw Error('Garten unsichtbar')
++ return g.children.map(m=>{
++   if(!m.isInstancedMesh || !m.castShadow || !m.receiveShadow || !m.customDepthMaterial ||
++     !m.material.map?.version || m.customDepthMaterial.map!==m.material.map || !m.material.alphaTest)
++     throw Error('Schatten oder Blattkarte fehlt: '+m.name)
++   return [m.name,m.count,m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3]
++ })
++})
++deepStrictEqual(werte.garten.map(([name,n])=>[name,n]),[
++ ['hauswald392-holz0',15],['hauswald392-holz1',14],['hauswald392-nessel',14],['hauswald392-rosette',8]])
++if(werte.garten.reduce((summe,a)=>summe+a[2],0)>31000)throw Error('Dreiecksgrenze überschritten')
++werte.bahn=[]
++{
++ for(const i of [0,22,44,55,66,75]) {
++ await s.evaluate(i=>window.fahrt(i),i)
++ await s.waitForTimeout(360)
++ await s.screenshot({path:ord+'/bild-'+i+'.jpg',type:'jpeg',quality:94})
++ }
++
++ await s.evaluate(()=>{for(const e of document.querySelectorAll('body *'))if(e.tagName!=='CANVAS'&&!e.querySelector('canvas')) e.style.visibility='hidden';window.halt=true})
++ await s.waitForTimeout(140)
++ const reihe=Array.from({length:bilder},(_,i)=>i)
++ for(const i of reihe){
++   const lage=await s.evaluate(async i=>{window.fahrt(i);for(let n=0;n<((i===0||i===96)?9:1);n++)await window.schritt()
++     return [window.k.position.toArray(),window.blick[0]]},i)
++   werte.bahn.push(lage[0]);if(lage[0].some((v,j)=>Math.abs(v-lage[1][j])>.001))throw Error('Kamera '+i+' '+JSON.stringify(lage))
++   await s.screenshot({path:ord+'/'+String(i).padStart(3,'0')+'.jpg',type:'jpeg',quality:94})
++   if(i%48===0)console.log('Aufnahme',i,lage[0])
++ }
++}
++{
++ const alt=JSON.parse(readFileSync(vergleich+'/werte.json','utf8'))
++ for(const feld of ['start','pflanzen','bahn'])deepStrictEqual(werte[feld],alt[feld],feld)
++}
++werte.fehler=fehler;writeFileSync(ord+'/werte.json',JSON.stringify(werte));console.log('Fehler',fehler.length)
++if(![werte.gang,werte.wiederholung].every(w=>w.fps>=50))throw Error('Unter 50 FPS')
++if(fehler.length)throw Error(fehler.join(' ').slice(0,600))
++}finally{clearTimeout(wache);console.log(fehler.slice(0,2));await browser.close();await new Promise(ok=>server.httpServer.close(ok))}
