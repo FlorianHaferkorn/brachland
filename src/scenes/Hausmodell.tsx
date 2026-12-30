@@ -340,6 +340,9 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
   return {b,teile,tritt,stufen,probe,funde:[],efeu:undefined,laub:undefined,garten,vorlage:{licht,grenzen:daten?.grenzen}};
 }
 
+/** Diese Schalter kleiden nur die Umgebung der Ortsprobe, im Spiel gelten sie ohnehin. */
+const UMGEBUNG = new Set(['held','bau','lod2']);
+
 export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
   blaetter = import.meta.glob('../../content/hausblaetter/*.json', { eager: true, import: 'default' }),
   suche = ORTSPARAMETER.toString()) {
@@ -348,7 +351,7 @@ export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
   const probe = hausprobe(suche);
   const parameter=new URLSearchParams(suche);
   const ort=ortsakten.find(a=>a.hausbau && a.region===region &&
-    [...new URLSearchParams(a.spiel.schalterNachher.join('&'))].every(([k,v])=>k==='held'||parameter.get(k)===v));
+    [...new URLSearchParams(a.spiel.schalterNachher.join('&'))].every(([k,v])=>UMGEBUNG.has(k)||parameter.get(k)===v));
   if (ort) {
     try {
       modelle.push(await ladeVorlage(ort,probe,blaetter));

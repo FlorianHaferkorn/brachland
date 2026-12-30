@@ -6,6 +6,7 @@
  * gleicher Traufe und Neigung und läuft bis zur Mitte des Nachbarflügels. Die Kehlen entstehen aus der Durchdringung.
  */
 import { offeneDeckung, type Dachloch } from './dorfdeckung.js';
+import { imPolygon } from './osm.js';
 import type { Color } from 'three';
 import type { HausQuad } from './hausbauteil.js';
 
@@ -18,6 +19,8 @@ export interface Fluegel {
   laengsU: boolean;
   /** Dieses Ende (kleiner, großer Wert der Firstachse) steckt im Nachbarflügel. */
   innenA: boolean; innenB: boolean;
+  /** Dieses Ende stößt an ein Nachbarhaus: Das Dach endet an der Wand (D1751). */
+  stossA?: boolean; stossB?: boolean;
 }
 
 /** Weiter als so ragt kein Dach über die Wand hinaus. */
@@ -66,7 +69,7 @@ function stuetzen(werte: number[]): number[] {
 }
 
 /** Zerlegt einen Grundriss (Hüllenkoordinaten, geschlossener Ring) in Flügel, größter zuerst. */
-export function zerlegeGrundriss(ring: readonly Lage[], firstLaengsU?: boolean): Fluegel[] {
+export function zerlegeGrundriss(ring: readonly Lage[], firstLaengsU?: boolean, fest = false): Fluegel[] {
   const us = stuetzen(ring.map(p => p[0])), vs = stuetzen(ring.map(p => p[1]));
   const nu = us.length - 1, nv = vs.length - 1;
   if (nu < 1 || nv < 1) return [];
@@ -109,7 +112,7 @@ export function zerlegeGrundriss(ring: readonly Lage[], firstLaengsU?: boolean):
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) offen[j * nu + i] = false;
     const r = { u0: us[i0], u1: us[i1], v0: vs[j0], v1: vs[j1] }, bu = r.u1 - r.u0, bv = r.v1 - r.v0;
     if (!fluegel.length) {
-      const laengsU = firstLaengsU !== undefined && Math.min(bu, bv) / Math.max(bu, bv) > .6 ? firstLaengsU : bu >= bv;
+      const laengsU = firstLaengsU !== undefined && (fest || Math.min(bu, bv) / Math.max(bu, bv) > .6) ? firstLaengsU : bu >= bv;
       fluegel.push({ ...r, laengsU, innenA: false, innenB: false });
       continue;
     }
@@ -151,6 +154,46 @@ export function wandrichtung(ring: readonly Lage[], wunsch: number): number {
   return w + Math.round((wunsch - w) / viertel) * viertel;
 }
 
+/** So weit reicht ein Dach über die gemeinsame Wand, damit keine Fuge aufgeht. */
+export const STOSS = .01;
+type Ring = [number, number][];
+type Traufen = readonly ({ t: number } | null)[];
+interface Nebenhaus { ring: Ring; traufe: number }
+interface Reihenhaus { punkte: Ring; ebenen: number; art: string; lod2?: { t: number } | null }
+const reihenringe = new WeakMap<object, (Nebenhaus & { x0: number; x1: number; z0: number; z1: number })[]>();
+const reihentraufen = new WeakMap<object, Traufen>();
+/** Vermessene Traufhöhen zur Gebäudeliste. Ohne sie zählen die Geschosse. */
+export function merkeTraufen(liste: object, traufen: Traufen | undefined) {
+  if (!traufen || reihentraufen.get(liste) === traufen) return;
+  reihentraufen.set(liste, traufen); reihenringe.delete(liste);
+}
+const ANBAU = new Set(['garage', 'garages', 'carport', 'shed', 'hut', 'roof', 'greenhouse', 'service', 'transformer_tower']);
+export const traufhoehe = (g: Reihenhaus, lod2 = g.lod2) => lod2?.t ?? (ANBAU.has(g.art) ? 2.4 : g.ebenen * 2.8);
+/** Fremde Häuser nahe an `ring`, die mindestens bis `traufe` reichen. Über einen niedrigen Anbau darf ein Dach ragen. */
+export function nebenhaeuser(liste: readonly Reihenhaus[], meter: (a: number, b: number) => [number, number], ring: Ring, traufe: number): Ring[] {
+  let alle = reihenringe.get(liste);
+  if (!alle) {
+    const lod2 = reihentraufen.get(liste);
+    reihenringe.set(liste, alle = liste.map((g, i) => {
+      const r = g.punkte.map(([a, b]) => meter(a, b)), xs = r.map(p => p[0]), zs = r.map(p => p[1]);
+      return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), ring: r, traufe: traufhoehe(g, lod2?.[i] ?? g.lod2) };
+    }));
+  }
+  const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
+  const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, z0 = Math.min(...zs) - 1, z1 = Math.max(...zs) + 1;
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+  return alle.filter(g => g.x0 < x1 && g.x1 > x0 && g.z0 < z1 && g.z1 > z0 && g.traufe >= traufe - 1.2)
+    // Das eigene Haus steht mit in der Liste, gleicher Rahmen heißt gleiches Haus.
+    .filter(g => Math.abs((g.x0 + g.x1) / 2 - mx) + Math.abs((g.z0 + g.z1) / 2 - mz) > .05).map(g => g.ring);
+}
+
+/** Steht vor dieser Wand (von a nach b, Normale nach außen) auf mindestens zwei Dritteln ein Nachbarhaus? */
+export function anNachbarwand(a: Lage, b: Lage, normale: Lage, nachbarn: readonly Ring[]): boolean {
+  const treffer = [1 / 6, .5, 5 / 6].filter(t => nachbarn.some(r => imPolygon(
+    [a[0] + (b[0] - a[0]) * t + normale[0] * .4, a[1] + (b[1] - a[1]) * t + normale[1] * .4], r)));
+  return treffer.length >= 2;
+}
+
 export interface Winkeldach {
   schaden?: Dachloch;
   nebenschaden?: Dachloch;
@@ -164,10 +207,11 @@ export function dachteile(fluegel: readonly Fluegel[], d: Winkeldach): Dachteil[
   return fluegel.map(f => {
     const [a, b, c, e] = f.laengsU ? [f.u0, f.u1, f.v0, f.v1] : [f.v0, f.v1, f.u0, f.u1];
     const halb = (e - c) / 2 + d.ueber, steigung = d.flach ? .15 / halb : Math.min(d.neigung(e - c), Math.max(.05, (d.first - d.traufe) / halb));
-    const a0 = a - (f.innenA ? 0 : d.walm ? d.ueber : d.ueberGiebel), a1 = b + (f.innenB ? 0 : d.walm ? d.ueber : d.ueberGiebel);
+    const frei = d.walm ? d.ueber : d.ueberGiebel;
+    const a0 = a - (f.innenA ? 0 : f.stossA ? STOSS : frei), a1 = b + (f.innenB ? 0 : f.stossB ? STOSS : frei);
     const einzug = d.walm && !d.flach ? Math.min((a1 - a0) / 2 - .05, halb) : 0;
     return { f, a0, a1, q0: c - d.ueber, q1: e + d.ueber, m: (c + e) / 2, steigung, first: d.traufe + halb * steigung,
-      e0: f.innenA ? 0 : einzug, e1: f.innenB ? 0 : einzug };
+      e0: f.innenA || f.stossA ? 0 : einzug, e1: f.innenB || f.stossB ? 0 : einzug };
   });
 }
 
@@ -327,7 +371,7 @@ function dachschalen(teile: Dachteil[], ring: readonly Lage[], d: Winkeldach,
         for (const q of [t.q0, t.q1])
           quad(P(a, q, d.traufe), P(a, t.m, t.first), P(a, t.m, t.first + d.dick), P(a, q, d.traufe + d.dick), f.stirn, N(s, 0, 0));
         // Steht vor diesem Giebel ein niedrigerer Flügel, trägt keine Außenwand das Dreieck darüber.
-        const wand = a - s * d.ueberGiebel, tiefe = t.q1 - t.q0;
+        const wand = a - s * ((s < 0 ? t.f.stossA : t.f.stossB) ? STOSS : d.ueberGiebel), tiefe = t.q1 - t.q0;
         const verdeckt = [.12, .3, .5, .7, .88].some(q => {
           const u = wand + s * .4, v = t.q0 + tiefe * q;
           return t.f.laengsU ? imRing(u, v, ring) : imRing(v, u, ring);

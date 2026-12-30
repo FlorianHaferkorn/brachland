@@ -158,6 +158,7 @@ import { hofbirke } from '../world/dorfwuchs.js';
 import { Dorfteile } from './Dorfteile.js';
 import { blendeFerne } from './Dorfpfannen.js';
 import { DORFHEUTE_AN, DORF_NACHLAUF, DORF_SICHT, DORF_STUFEN, mitDorfumrissen } from '../world/dorfheute.js';
+import { merkeTraufen } from '../world/winkeldach.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
 import { Hausnahschicht } from './Hausnahschicht.js';
 import { baueHausMaterial } from '../world/hausmaterial.js';
@@ -8025,7 +8026,10 @@ export function RegionsSzene({
         || !!(WESTVERFALL_AN && regionsinhalt.hausnutzung?.some(n=>imPolygon(n.ort,g.punkte)));
     });
   }, [rohWelt, moor, lod2, regionsinhalt]);
-  const terrain = useMemo(() => baueTerrain(welt), [welt]);
+  const terrain = useMemo(() => {
+    merkeTraufen(welt.gebaeude, lod2);
+    return baueTerrain(welt);
+  }, [welt, lod2]);
 
   // Höhenfeld mit Mikrorelief — die gemeinsame Wahrheit für Boden, Props und Spawn.
   const nahhoehen = MILBINGERMASSE_AN ? regionsinhalt?.nahhoehen : undefined;
