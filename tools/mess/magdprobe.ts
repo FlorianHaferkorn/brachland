@@ -23,6 +23,8 @@
  * gespraech Gespräch mit der Magd ohne und mit `?gespraechsnah=1`: Bilder und Film von der Hinfahrt bis zum Weggehen (D933); gespraechzeit misst die Bildzeit dazu
  * wirthaar  Haar des Wirts draussen (D1226): Portraits rundum in der Sonne und ohne sie, Gesprächsabstand, nah gegen fern; wirtstube: am Tresen; wirtfilm: Kopfdrehung und Wechsel nah/fern, wirtgang: Gehen als Film; wirtzeit: Bildzeit am Kopf; wirtfarbe: Haar gegen Haut je Farbkanal. `--wirt=<pfad ohne -fein.glb>` ist die frühere Fassung
  * ortzeit   Bildzeit mit und ohne Einzelsträhnen an langsamen Orten; uebergang prüft das Haar beim Näherkommen auf Sprünge (D1233)
+ * kopfzeit  Spielkamera und Nahsicht am Bach mit sichtbarer Umgebung, Gerätepixeldichte 2
+ * kopfbogen 49 feste Kamerawinkel um die Brachgängerin von −30 bis 90 Grad, mit --als= und --mehr=kopflicht=1
  * neutral   Kopf wie im Foto: weisses Licht, grauer Grund, gleiche Blickrichtung, Augen offen, zum Farbvergleich (D1236)
  * dorfneu   Förster und Schmiedin (`--wer=foerster|schmied --mehr=dorfneu=1`): Portraits, ganze Figur, Spielkamera, Gespräch als Film; dorfneuzeit: Bildzeit mit und ohne `?dorfneu=1` (D1353, D1354)
  * netz      welche Dateien ohne und mit `?straehnen=1` geladen werden (D1233)
@@ -72,14 +74,29 @@ const MEHR = process.argv.find(a => a.startsWith('--mehr='))?.slice(7);
 const FRUEHER: [string, string][] = [['#403a33', '#252223'], ['#625644', '#453b31'], ['#857f76', '#8d867a']];
 /** Textersatz im gebauten Spiel, siehe `wirtfarbe`. */
 let tausch: [string, string][] = [];
-async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = ''): Promise<Page> {
-  const kontext = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1,
+async function lade(b: any, s: Spielstand, ohneFein = false, zusatz = '', retina = false): Promise<Page> {
+  const kontext = await b.newContext({ ...(retina ? {viewport:{width:1152,height:768},deviceScaleFactor:2} : {viewport:{width:1440,height:900}}), serviceWorkers: 'block', storageState: { cookies: [], origins: [{ origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1,
     stores: [{ name: 'spielstand', autoIncrement: false, indexes: [], records: S.map(key => ({ key, value: verpacke(s) })) }] }] }] } });
   kontext.setDefaultTimeout(60_000);
   await kontext.addInitScript('globalThis.__name = f => f');
   // Jeder Grafikaufruf über 5 ms: Name, Größe, Dauer, Zeitpunkt.
   await kontext.addInitScript(() => { const w = window as any, P = WebGL2RenderingContext.prototype as any; w.__zaeh = []; for (const n of ['texSubImage2D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'generateMipmap', 'getProgramInfoLog', 'getProgramParameter', 'linkProgram', 'bufferData', 'drawElements', 'getParameter']) { const alt = P[n]; P[n] = function (...a: any[]) { const t = performance.now(), r = alt.apply(this, a), d = performance.now() - t; if (d > 5) { const q = a[a.length - 1]; w.__zaeh.push([Math.round(t), n, +d.toFixed(1), q?.width ? `${q.constructor.name} ${q.width}x${q.height}` : q?.byteLength ? `${q.byteLength} Byte` : a.filter(x => typeof x === 'number').slice(0, 5).join('/')]); } return r; }; } });
+  if (faelle.includes('kopfbogen')) await kontext.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype, link = gl.linkProgram;
+    gl.linkProgram = function(p: WebGLProgram) {
+      link.call(this,p);
+      for (const sh of this.getAttachedShaders(p) ?? []) {
+        const code = this.getShaderSource(sh) ?? '';
+        if (!code.includes('rueckwurf')) continue;
+        const fehler = !this.getProgramParameter(p,this.LINK_STATUS);
+        const info = this.getShaderInfoLog(sh);
+        (window as any).__kopfshader = fehler ? (info || this.getProgramInfoLog(p) || 'Linkfehler') : 'ok';
+        if (fehler) console.error('Shader', info);
+      }
+    };
+  });
   const seite = await kontext.newPage(); seite.on('pageerror', (e: Error) => melde('SEITENFEHLER', String(e.stack ?? e.message).split('\n').slice(0, 6).join(' < ')));
+  seite.on('console', (m: any) => { if (m.type()==='error' && /shader|webgl/i.test(m.text())) melde('GRAFIKFEHLER',m.text().slice(0,2400)); });
   seite.on('request', (r: any) => (globalThis as any).__netz?.push(r.url())); let geladen = 0; seite.on('response', (r: any) => { if (r.url().includes(FEIN)) geladen++; }); seite.geladen = () => geladen;
   if (ersatz) { const pfad = ersatz; await kontext.route('**/w-waldlaeufer-fein.glb', (r: any) => r.fulfill({ path: pfad, contentType: 'model/gltf-binary' })); }
   if (magdalt) await kontext.route('**/w-magd-fein.glb', (r: any) => r.fulfill({ path: MAGDALT!, contentType: 'model/gltf-binary' }));
@@ -529,6 +546,72 @@ const FAELLE: Record<string, () => Promise<void>> = {
       }
     }
     await b.close();
+  },
+  /** Retina am Bach mit sichtbarer Umgebung. Für das Paar nur --mehr=kopflicht=0/1 wechseln. */
+  async kopfzeit() {
+    const b = await starte(false);
+    try {
+      const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag', true);
+      await s.waitForFunction(() => (window as any).__figur('held')?.getObjectByName('Head'));
+      await s.waitForTimeout(9000);
+      for (const [name, blick] of [['spiel',null],['nah',{wer:'held',kopf:true,weg:[.4,0,1],ab:1.8,fov:14}]] as const) {
+        await blicke(s, blick);
+        await s.waitForTimeout(2000);
+        const probe = await s.evaluate(async () => {
+          const w = window as any, r = w.__r, c = r.domElement;
+          let material: any;
+          w.__figur('held').traverse((o: any) => { if (o.material?.name?.endsWith('Kopfatlas')) material = o.material; });
+          if (!material?.name.endsWith('Kopfatlas')) throw Error('Feiner Kopf fehlt');
+          const takt = () => new Promise<number>(ok => requestAnimationFrame(ok));
+          const start = await takt(), zeiten: number[] = [];
+          let vorher = start;
+          do { const jetzt = await takt(); zeiten.push(jetzt-vorher); vorher = jetzt; } while (vorher-start < 8000);
+          const sortiert = [...zeiten].sort((a,b) => a-b);
+          return { name:material.customProgramCacheKey(), dpr:devicePixelRatio, breite:c.width, hoehe:c.height,
+            fps:1000*zeiten.length/(vorher-start), p95:sortiert[Math.ceil(.95*zeiten.length)-1],
+            ueber50:zeiten.filter(t=>t>50).length, zeiten };
+        });
+        if (probe.dpr!==2 || probe.name.includes('kopflicht') !== (MEHR?.includes('kopflicht=1') ?? false)) throw Error('Falsche Stufe ' + probe.name);
+        writeFileSync(ziel+'/'+ALS+'-'+name+'.json',JSON.stringify(probe));
+        melde(name, {...probe, zeiten:probe.zeiten.length});
+        await s.screenshot({path:ziel+'/'+ALS+'-'+name+'.png'});
+      }
+    } finally { await b.close(); }
+  },
+  /** Gleicher Kamerabogen um die unbewegte Figur. Kein Eingriff in Licht und Material. */
+  async kopfbogen() {
+    const b = await starte(false);
+    try {
+      const s = await lade(b, amBach([5, 5]), false, '&stimmung=klartag');
+      await leinwand(s);
+      await s.waitForFunction(() => (window as any).__figur('held')?.getObjectByName('Head'));
+      await s.waitForTimeout(3500);
+      await freiInDerSonne(s, 35, 'held');
+      const teile = await s.evaluate(() => {
+        const w = window as any, z = w.__szene, alt = z.onBeforeRender, namen: string[] = [];
+        const held = w.__figur('held'), netze = new Set<any>();
+        held.traverse((o: any) => { if (o.isMesh) { netze.add(o); namen.push(o.material.name); } });
+        // Gleiche Augenöffnung auf allen Einzelbildern, auch beim langsamen Aufnehmen.
+        z.onBeforeRender = (...a: any[]) => {
+          alt.apply(z, a);
+          for (const o of netze) {
+            const lid = o.morphTargetDictionary?.Lidschluss;
+            if (lid !== undefined) o.morphTargetInfluences[lid] = 0;
+          }
+        };
+        return namen;
+      });
+      melde('Kopf', teile.filter((t: string) => /Kopfatlas/i.test(t)));
+      const status = await s.evaluate(() => (window as any).__kopfshader);
+      if (MEHR?.includes('kopflicht=1') && status !== 'ok') throw Error('Kopfshader: '+status);
+      if (!teile.some((n: string) => /Kopfatlas/i.test(n))) throw Error('Feiner Kopf fehlt');
+      for (let i = 0; i <= 48; i++) {
+        const winkel = (i - 12) * Math.PI / 72;
+        await blicke(s, { wer: 'held', kopf: true, weg: [Math.sin(winkel), 0, Math.cos(winkel)], ab: 1.8, fov: 10.6 });
+        await s.evaluate(() => new Promise<void>(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok()))));
+        await s.screenshot({path: ziel + '/' + ALS + '-' + String(i).padStart(3,'0') + '.png', clip: {x:270,y:0,width:900,height:900}});
+      }
+    } finally { await b.close(); }
   },
   /** D1228: Köpfe rundum, jeder allein auf freiem Feld: in der Sonne und mit ihr im Rücken. Mit `--vorher=` dieselben Kameras für die frühere Fassung. */
   async haarbilder() {

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { useEffect, useMemo, useState } from 'react';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
-import { SAUMWIND, type Saumpflanze } from '../world/haussaum.js';
+import { SAUMWIND, type Saumpflanze } from '../world/siedlungssaum.js';
 import { HORST_SCHWELLE, horstRechteckAbWurzel, ladeHorstAtlas, type HorstAtlas } from '../world/grashorst.js';
 import { mitWindfeld, WIND_GLSL } from '../world/windfeld.js';
 import { mitKameralaub } from '../world/kameralaub.js';

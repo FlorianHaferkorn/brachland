@@ -41,7 +41,7 @@ assert.equal(falten.weg(), 1);
 }
 console.log('✓ Ladeschlange: nacheinander, die nächste zuerst; Haarfoto einmal auf der Karte; Programme für das richtige Ziel');
 
-// D1724. Derselbe Weg vom Meshopt-Modell bis zum Wimpernnetz wie in useNahfigur.
+// D1721. Derselbe Weg vom Meshopt-Modell bis zum Wimpernnetz wie in useNahfigur.
 {
   for (const suche of ['', '?musterhaus=2', '?bildzeit=0', '?bildzeit=2']) assert(!bildzeitAn(new URLSearchParams(suche)));
   assert(bildzeitAn(new URLSearchParams('?bildzeit=1')) && bildzeitAn(new URLSearchParams('?musterhaus=2&bildzeit=1')));
@@ -190,5 +190,5 @@ console.log('✓ Ladeschlange: nacheinander, die nächste zuerst; Haarfoto einma
   assert.notEqual(karten.at(-1), karten.at(-2));
   assert.equal(frei, erzeugt);
   stufe.remove(anderes); anderes.geometry.dispose();
-  console.log('✓ D1724 · Wimpern am Bewohner, Morphtextur, Wiederholung, Abbruch, Fehler und Kontextwechsel');
+  console.log('✓ D1721 · Wimpern am Bewohner, Morphtextur, Wiederholung, Abbruch, Fehler und Kontextwechsel');
 }

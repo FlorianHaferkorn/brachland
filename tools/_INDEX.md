@@ -16,6 +16,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| D1720 · Försterhaus aus einem Teilesatz in Blender bauen | [Hausbau](hausbau/_INDEX.md) |
 | Wiederkehrende Maschen in den Spieltexten zählen (D811, nur Hinweis) | `maschen.py` (`--alle` zeigt jeden Satz, Teilpfad grenzt ein) |
 | Acht lokale Poly-Haven-Scans für Wildwuchs mit je drei Stufen und Blattmaßen aus `content/wildwuchs.json` aufbereiten | `node tools/wildscans.mjs` → `public/wildwuchs-blatt.glb` (D1722–D1724) |
 | Spieltexte gegen echte Dialogzeilen prüfen und Beispiele suchen (D890, nur Hinweis) | `sprechprobe.py` (einmal `--bauen`, 476 MB Download; `--wie "…"` zeigt Beispiele) |

@@ -146,7 +146,7 @@ varying vec2 vImpRechts;
 ` + UEBERBLEND_GLSL;
 
 /** Farbe und Deckung: zwei Ansichten gemischt; Alpha-Test wie das Laubloch; im Übergabeband das Gegenraster. */
-const impostorFarbe = (wildbirke: boolean) => /* glsl */ `
+const impostorFarbschritt = (wildbirke: boolean) => /* glsl */ `
   vec2 impUvA = vUvA, impUvB = vUvB;
   #ifdef KRONENFORM
   // Inverse der Kronenverformung des Netzes. Derselbe Atlas, weiter zwei Dreiecke pro Baum.
@@ -245,6 +245,11 @@ function karte(datei: string, farbe: boolean): THREE.Texture {
   return t;
 }
 
+/** D1721 teilt die Farbkarte samt Deckung mit der Fernstufe. */
+export function impostorFarbe(datei: string) {
+  return karte(`${datei}-farbe`, true);
+}
+
 /**
  * Material eines Impostors. `datei` = Registername (`baum-buche-0-fern`), die Karten heissen `<datei>-farbe/-normal`.
  * Geteilt wird je Datei (Cache), `ueberblend` ist das Uniform der Szene (dasselbe Objekt wie im Netzmaterial).
@@ -260,7 +265,7 @@ export function impostorMaterial(
   m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   if (geneigt) m.defines = { ...m.defines, LICHTNEIGUNG: 1 };
   if (form) m.defines = { ...m.defines, KRONENFORM: 1 };
-  const farbe = karte(`${datei}-farbe`, true), normal = karte(`${datei}-normal`, false);
+  const farbe = impostorFarbe(datei), normal = karte(`${datei}-normal`, false);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uImpFarbe = { value: farbe };
     shader.uniforms.uImpNormal = { value: normal };
@@ -283,7 +288,7 @@ export function impostorMaterial(
       .replace('#include <worldpos_vertex>', '#ifdef USE_INSTANCING\nvec4 worldPosition = vec4(welt, 1.0);\n#else\n#include <worldpos_vertex>\n#endif');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + IMPOSTOR_PARS_FRAGMENT + (wildbirke ? WILDBIRKE_FERN_GLSL : ''))
-      .replace('#include <map_fragment>', '#include <map_fragment>' + impostorFarbe(wildbirke))
+      .replace('#include <map_fragment>', '#include <map_fragment>' + impostorFarbschritt(wildbirke))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + IMPOSTOR_NORMALE);
   };
   m.customProgramCacheKey = () => (form ? 'brachland-impostor-weltkrone' : 'brachland-impostor-v1') + zusatz;

@@ -12,7 +12,7 @@ import { baueWindMaterial, windAusHoehe } from '../world/windmaterial.js';
 import { landschaftsStrauchGeometrie, hofStrauchMaterial } from '../world/hofstrauch.js';
 import { heckenform } from './Heckenform.js';
 import { Haussaum } from './Haussaum.js';
-import { SAUMWIND } from '../world/haussaum.js';
+import { SAUMWIND } from '../world/siedlungssaum.js';
 import { wiesenmaterial, wiesennetz } from '../world/bergwiesenbau.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import { mitKameralaub } from '../world/kameralaub.js';

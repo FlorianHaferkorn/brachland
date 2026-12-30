@@ -88,6 +88,10 @@ export interface Feinrelief {
 const RELIEF_TEILE = 8;
 export const FELDWEG_TEILE = 4;
 export interface HoehenFeld {
+  /** D1721. Nur bei vollständigem Haus unter ?musterhaus=2. */
+  hausboden?: (material: THREE.MeshStandardMaterial) => void;
+  haussaum?: (x: number, z: number) => boolean;
+  hausweg?: (x: number, z: number) => boolean;
   /** Historische Standortneigung der regionalen Aussaat. Lokale Bodenarbeit
    * darf den gemeinsamen Zufallsstrom späterer Vegetationszellen nicht verschieben. */
   bestandshoehe?: (x: number, z: number) => number;

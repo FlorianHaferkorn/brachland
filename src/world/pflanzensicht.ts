@@ -1,4 +1,4 @@
-/** D1724 · Vollständige Instanzliste für die Spiellogik und fremde Kameras,
+/** D1721 · Vollständige Instanzliste für die Spiellogik und fremde Kameras,
  * getrennte Zeichenlisten für Spielblick und Sonne. three r187 lädt die
  * Instanzattribute je Objekt nur einmal, bereits vor onBeforeShadow. */
 import * as T from 'three';

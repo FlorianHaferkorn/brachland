@@ -327,3 +327,54 @@ test('PCF-Drehung erhält alle fünf Schattenproben und lässt unbekannte Fassun
     }
   }
 });
+
+test('Schattenlauf behält Weltkugeln und Werfer bei Schwenk, Lichtwechsel und Umbau exakt bei', () => {
+  function probe(suche: string) {
+    const kamera = new T.PerspectiveCamera(50,1,.1,100), sonne = new T.DirectionalLight();
+    const k = sonne.shadow.camera;
+    k.left = k.bottom = -100; k.right = k.top = 100; k.updateProjectionMatrix();
+    const f = sonne.shadow.getFrustum(), vorher = f.intersectsObject;
+    const loese = begrenzeSonnenwerfer(sonne,undefined,suche);
+    const geo = new T.BoxGeometry(1,1,1);
+    geo.computeBoundingSphere();
+    const einzel = new T.Mesh(geo), feld = new T.InstancedMesh(geo,undefined,2);
+    einzel.position.z = -15;
+    feld.setMatrixAt(0,new T.Matrix4().makeTranslation(0,0,15));
+    feld.setMatrixAt(1,new T.Matrix4().makeTranslation(0,0,30));
+    feld.computeBoundingSphere();
+    const kugeln: T.Sphere[] = [], ausgabe: boolean[][] = [], zahlen: number[] = [];
+    const pruefe = f.intersectsSphere;
+    f.intersectsSphere = function (h) { kugeln.push(h.clone()); return pruefe.call(this,h); };
+    const anwenden = T.Sphere.prototype.applyMatrix4;
+    function bild(z: number) {
+      kamera.updateMatrixWorld();
+      sonne.position.set(0,1,z); sonne.updateMatrixWorld();
+      (sonne.shadow.updateMatrices as (l:T.DirectionalLight,k:T.Camera)=>void)(sonne,kamera);
+      let zahl = 0;
+      T.Sphere.prototype.applyMatrix4 = function (m) { zahl++; return anwenden.call(this,m); };
+      try {
+        ausgabe.push([einzel,feld].map(n => { n.updateMatrixWorld(); return n.intersectsFrustum(f); }));
+      } finally { T.Sphere.prototype.applyMatrix4 = anwenden; }
+      zahlen.push(zahl);
+    }
+    bild(100); bild(100); bild(-100);
+    kamera.rotation.y = Math.PI;
+    bild(-100);
+    einzel.scale.set(2,3,1); einzel.rotation.y = .3;
+    bild(-100);
+    feld.setMatrixAt(1,new T.Matrix4().makeTranslation(4,0,10));
+    feld.computeBoundingSphere();
+    bild(-100);
+    feld.boundingSphere = null;
+    bild(-100);
+    loese();
+    assert.equal(f.intersectsObject,vorher);
+    return {zahlen, daten:{kugeln,ausgabe}};
+  }
+  const alt = probe(''), neu = probe('?schattenlauf=1');
+  assert.deepEqual(alt.zahlen,[2,2,2,2,2,2,4]);
+  assert.deepEqual(neu.zahlen,[2,0,0,0,1,1,3]);
+  assert.deepEqual(neu.daten,alt.daten);
+  assert.notDeepEqual(alt.daten.ausgabe[1],alt.daten.ausgabe[2]);
+  assert.notDeepEqual(alt.daten.ausgabe[2],alt.daten.ausgabe[3]);
+});

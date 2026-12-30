@@ -1,3 +1,4 @@
+import type { Hausbestand, Hauspaket } from './Hausmodell.js';
 import { PHYSIK_AKTIV, LICHTABFALL_AN } from '../engine/physik.js';
 import { windtempo } from '../engine/windphysik.js';
 import { WINDZEIT } from '../world/windfeld.js';
@@ -47,7 +48,7 @@ import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
 import { offenerFund, type Fundstelle } from '../spiel/fundstelle.js';
-import { AKTIONSBLICK_AN, freieMarke, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
+import { TUERAKTION, AKTIONSBLICK_AN, freieMarke, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
@@ -749,8 +750,12 @@ function LodTerrain({ zwischen, feld, kacheln, ziel, nachlauf, wiesenbereich, ab
   const [lochOffen, setzeLochOffen] = useState(true);
   // D722: Blöcke am gebackenen Zielboden brauchen das ausgeschnittene Programm, alle übrigen das schnelle.
   const spurwerte = useContext(Spurkontext)?.uniformen;
-  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => mitRegenfilm(mitRegionslicht(baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
-    !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte)), 'erde')), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett]);
+  const [material, lochmaterial] = useMemo(() => [false, true].map(loch => {
+    const m = baueBodenMaterial(wiesenbereich, feld.trittweg, abfluss, moor,
+      !!feld.feldwegrelief, !!feld.bachbett, loch, spurwerte);
+    feld.hausboden?.(m);
+    return mitRegenfilm(mitRegionslicht(m), 'erde');
+  }), [spurwerte, wiesenbereich, feld.trittweg, abfluss, moor, feld.feldwegrelief, feld.bachbett, feld.hausboden]);
   useEffect(() => () => { material.dispose(); lochmaterial.dispose(); }, [material, lochmaterial]);
   // Dasselbe Programm wie der Boden, nur ohne Farbe: Beide Durchgänge treffen dadurch bitgleiche Tiefen.
   const tiefenmaterial = useMemo(() => {
@@ -959,8 +964,9 @@ const LOD2_DATEN = import.meta.glob<LaenderDachmasse>('../../public/world/*-lod2
 
 // Die Probe braucht die hohen Pflanzen auch ohne den übrigen Bergwiesen-Look.
 const HOHE_WIESE = BERGWIESE_AN || (SCHLEICHEN_AN && ORTSPARAMETER.get('bergwiese') !== '0');
-const Terrain = memo(function Terrain({ wild, kameradach, gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
   wild?: Wald;
+  hausbestand?: Hausbestand;
   kameradach?: Kameradach;
   gras?: Grasbestand;
   zwischen?: ReturnType<typeof baueZwischenland>;
@@ -1177,7 +1183,7 @@ const Terrain = memo(function Terrain({ wild, kameradach, gras, zwischen, region
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02
-      || !!feld.wildbach?.hochgrasGesperrt(x, z) || bauplatzGesperrt(x, z, 'streu'),
+      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu'),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   const zugaenge = useMemo(() => DORFWIESE_AN ? rasenzugaenge() : undefined, [feld]);
   const rasenort = useMemo(() => zugaenge && pflanzort && aufWeg.zurWegkante ? {
@@ -1197,8 +1203,8 @@ const Terrain = memo(function Terrain({ wild, kameradach, gras, zwischen, region
    */
   const satz = useMemo(() => {
     const zustand = strassen && new Map(strassen.flatMap(s => s.wege.map(w => [w.osmWeg, w] as const)));
-    return zerlegeBaender(welt, feld, zustand, WELTLOOK_AN ? bewohnt : undefined, moor, talwege);
-  }, [welt, feld, strassen, bewohnt, moor, talwege]);
+    return zerlegeBaender(welt, feld, zustand, WELTLOOK_AN ? bewohnt : undefined, moor, talwege, hausbestand?.koerper);
+  }, [welt, feld, strassen, bewohnt, moor, talwege, hausbestand]);
   const nachlauf = useMemo<Kachelnachlauf>(() => ({ bodenFertig: false, baenderFertig: false, pegelNeu: false }), [feld, satz]);
   const reflexMitte = useMemo(() => {
     if (!wasserProbe) return null;
@@ -1245,6 +1251,8 @@ const Terrain = memo(function Terrain({ wild, kameradach, gras, zwischen, region
       {DORFWIESE_AN && wiesenort && aufWeg.zurWegkante && <Suspense fallback={null}><Blocksaum ort={wiesenort} wegkante={aufWeg.zurWegkante} /></Suspense>}
       {wiesenort && <Bergwiese rasenort={rasenort} gras={gras} ort={wiesenort} ziel={ziel} />}
       {regenschutz && <Regenbild schutz={regenschutz} feld={feld} kronen={istAus('baeume') ? null : kronen} />}
+      {hausbestand?.haeuser.map(haus => <hausbestand.Schicht key={haus.lage.b.spiel.name} haus={haus}
+        feld={feld} regenschutz={regenschutz} kameradach={kameradach} fenster={fenster} />)}
       <LodBaender zugaenge={zugaenge} regenschutz={regenschutz} kameradach={kameradach} gras={gras} welt={welt} feld={feld} satz={satz} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf} beckenLod0={beckenLod0}
                   boden={aufBoden} wehrwasser={wehrwasser}
                   wegMaterial={wegMaterial} wasserMaterial={wasserMaterial}
@@ -2380,7 +2388,7 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
   }, [blender, hofBaum, milbingerBaum, hofStrauch, variante, wild]);
 
   const strauchsicht = BILDZEIT_AN && art === 'busch' && !latsche(variante) && !hofStrauch && !(HANGSICHT && zellCulling);
-  const belegeFern = WILDWUCHS_AN ? useLayoutEffect : useEffect;
+  const belegeFern = WILDWUCHS_AN || BILDZEIT_AN ? useLayoutEffect : useEffect;
   belegeFern(() => {
     if (instanzen.length > kapazitaet) {
       setKapazitaet(Math.ceil(instanzen.length * 1.4) + 64);
@@ -3715,6 +3723,7 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
 
 export type OrtsArt = 'zuflucht' | 'bewohner';
 export interface Ortsmarke {
+  tuer?: [number, number, number];
   id: string; art: OrtsArt; position: [number, number, number];
   /** D864: Bewohner mit eigenem Tagesablauf. */
   tag?: Bewohnergang;
@@ -4663,6 +4672,10 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
     let naechster: string | null = null, beste = ORT_AB;
     for (const o of orte) {
       const f = o.tag && LAGE.figuren.get(o.id);
+      if (o.tuer) {
+        const d = Math.hypot(o.tuer[0]-p.x,o.tuer[2]-p.z);
+        if (d < beste) { beste = d; naechster = TUERAKTION+o.id; }
+      }
       if (f && f.zu) continue;
       const [ox, oz] = f ? [f.x, f.z] : lage.current.get(o.id) ?? [o.position[0], o.position[2]];
       const d = Math.hypot(ox - p.x, oz - p.z);
@@ -7753,6 +7766,7 @@ const LEERE_PROPS: PropInstanz[] = [];
 export const QUALITAET_STANDARD: Qualitaet = { dpr: 2, schatten: true, gras: 1, weite: WEITE_WEIT };
 
 export interface RegionsSzeneProps {
+  musterbau?: Hauspaket;
   lastKg?: number;
   kleidernaesse?: Kleidernaesse;
   kalendertag?: number;
@@ -7928,7 +7942,7 @@ export interface RegionsSzeneProps {
 }
 
 export function RegionsSzene({
-  welt: rohWelt, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
+  welt: rohWelt, musterbau, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
@@ -8034,8 +8048,10 @@ export function RegionsSzene({
     const feldwegrelief = baueFeldwegrelief(welt,ortsfeld,ausgebaut,moor);
     return { ...ortsfeld, feldwegrelief, ...(TORFSTADEL_AN && moor ? { feinrelief: torfrelief(feldwegrelief) } : {}) };
   }, [regionsinhalt, ortsfeld, welt, moor]);
-  const basisfeld = useMemo(() => mitWildbach(WILDBACH_AN, regionsinhalt?.id, welt, ohneWildbach,
+  const grundfeld = useMemo(() => mitWildbach(WILDBACH_AN, regionsinhalt?.id, welt, ohneWildbach,
     hoeheAufFlaeche, spiegelAufFlaeche, WASSER_UEBER_GRUND), [welt, ohneWildbach, regionsinhalt]);
+  const hausbestand = useMemo(()=>musterbau?.aufstellen(welt,grundfeld),[musterbau,welt,grundfeld]);
+  const basisfeld = hausbestand?.feld ?? grundfeld;
   const beckenProbe = useMemo(() => {
     if (!GEWAESSER_ECHT || typeof location === 'undefined') return;
     const phase = leseBeckenmessung(location.search, regionsinhalt?.id);
@@ -8144,6 +8160,7 @@ export function RegionsSzene({
   }, [feld, hochrunstBoden]);
   const altbestand = useMemo(() => {
     let alle = propsWieSzene(welt, terrain, basisfeld, strassenmaske?.enthaelt, LOD2_AN ? lod2 : undefined, hoflagen, strassenwuchs);
+    if (hausbestand) alle = hausbestand.pflanzen(hausbestand.haeuser,alle,basisfeld);
     if (beckenProbe?.regulaer && beckenAktiv) {
       const { rahmen, probe: { vorher } } = beckenProbe;
       alle = alle.filter(p => {
@@ -8170,7 +8187,7 @@ export function RegionsSzene({
       const [u,v] = klause.lokal(x,z);
       return !(Math.abs(u)<3.05 && v>0 && v<8.5);
     });
-  }, [welt, terrain, basisfeld, feld, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
+  }, [welt, terrain, basisfeld, feld, hausbestand, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
   // Kreaturen auf derselben Fläche wie der Spieler — hoeheAufFlaeche liest die
   // gezeichnete LOD-Oberfläche, feld.hoehe nur das grobe Raster.
   const grundvorkommen = useMemo(
@@ -8203,14 +8220,14 @@ export function RegionsSzene({
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
   const { kollision, siedlungsreste } = useMemo(() => {
-    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe));
+    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe), hausbestand?.koerper);
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
     if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, flutholz));
     return { kollision: feldtest, siedlungsreste: orte };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld, hausbestand]);
   const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
 
 
@@ -8327,9 +8344,10 @@ export function RegionsSzene({
   const ortsmarken = useMemo<Ortsmarke[]>(
     () => (orte ?? []).map(o => ({
       id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends, abendweg: o.abendweg, tag: o.tag,
+      tuer: hausbestand?.tueren.get(o.id),
       position: rastmarken?.get(o.id) ?? [o.ort[0], hoeheAufFlaeche(feld, o.ort[0], o.ort[1]), o.ort[1]],
     })),
-    [orte, feld, rastmarken],
+    [orte, feld, rastmarken, hausbestand],
   );
 
   const start = useMemo<[number, number, number]>(() => {
@@ -8401,7 +8419,7 @@ export function RegionsSzene({
       )}
       {beckentiefe && <primitive object={beckentiefe} />}
       {beckendeckel && <primitive object={beckendeckel} />}
-      <Terrain wild={istAus('baeume') ? undefined : wild} kameradach={kameradach} gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
+      <Terrain hausbestand={hausbestand} wild={istAus('baeume') ? undefined : wild} kameradach={kameradach} gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
                strassen={strassen} strassenmaske={strassenmaske} strassenwuchs={strassenwuchs} bewohnt={bewohnt} wiesenbereich={wiesenbereich}
                becken={beckenStufe} beckenLod0={beckenLod0 || undefined} beckenLive={beckenLive}
                beckenBewuchs={beckenSpielstufen?.bewuchs} wehrwasser={wehrwasser}

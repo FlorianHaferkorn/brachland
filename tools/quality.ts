@@ -330,6 +330,18 @@ if (existsSync('public/material')) {
     console.log(`  · [Materialien] ${dateien.length} Bilder mit Herkunft, zusammen ${(gesamt / 1024).toFixed(1)} MB`);
 }
 
+// D1721 Runde 6. Eigene Laufzeitdateien außerhalb des Precache.
+// Das Exporttor in hausbau/spiel.py berücksichtigt zusätzlich die geteilten Karten und Mipstufen.
+if (existsSync('public/material/haus6')) {
+  const karten = readdirSync('public/material/haus6');
+  const stufen = readdirSync('public/hausbau').filter(f=>/-r6-(nah|mittel|fern)\.glb$/.test(f));
+  const quelle = readFileSync('assets/HERKUNFT.md','utf8');
+  for (const datei of karten) if (!quelle.includes(datei)) stop('Musterhaus','Herkunft fehlt für '+datei);
+  const bytes = karten.reduce((n,f)=>n+statSync(join('public/material/haus6',f)).size,0)
+    + stufen.reduce((n,f)=>n+statSync(join('public/hausbau',f)).size,0);
+  if (bytes>14_000_000) stop('Musterhaus',bytes+' Byte überschreiten 14 MB für Runde 6');
+}
+
 /**
  * Kampfton (`public/ton`, D427, ADR-0013): Herkunft je Datei wie bei den Materialien, Budget 400 KB — kurze
  * Opus-Aufnahmen, die im Precache stehen (`vite.config.ts`).

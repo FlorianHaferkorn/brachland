@@ -1,7 +1,7 @@
 /** D1724. Die Kartenprobe und der Renderer verwenden dieselbe Auswahl.
  * Keine Sichtkegelannahme: Der ganze Ring einschließlich Sonnenpass zählt. */
 import daten from '../../content/wildwuchs.json';
-import type { Saumpflanze } from './haussaum.js';
+import type { Saumpflanze } from './siedlungssaum.js';
 import { baumdatei, istBaum, istGebuesch, istScan, type Modell, type Scan } from './wildmodell.js';
 import { fertigstellen, type Wildpflanze } from './wildwuchs.js';
 

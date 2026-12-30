@@ -8,7 +8,9 @@ import { mooruebergang } from './spiel/mooruebergang.js';
 import { fahlmoosKapitelweg } from './spiel/fahlmoos-kapitelweg.js';
 import { fahlmoosHeimwegVorOrt, fahlmoosNordhangweg } from './spiel/fahlmoos-wegtext.js';
 import { fahlmoosAnkunftshinweis } from './spiel/fahlmoos-einstieg.js';
+import type { Hauspaket } from './scenes/Hausmodell.js';
 import { ORTSPARAMETER } from './spiel/zielort.js';
+import { leseGeraet, pixeldichteFuer } from './spiel/qualitaetsvorschlag.js';
 import { lazy, Suspense, StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
@@ -31,7 +33,7 @@ import './ui/Spielmenue.css';
 import { Kampfanzeige, type KampfStand } from './ui/Kampfanzeige.js';
 import { Stockanzeige } from './ui/Stockanzeige.js';
 import { FundtextEingabe } from './ui/fundtextEingabe.js';
-import { AKTIONSBLICK_AN, type NaheAktion } from './spieler/aktionsblick.js';
+import { TUERAKTION, AKTIONSBLICK_AN, type NaheAktion } from './spieler/aktionsblick.js';
 import { abgeschaltet } from './scenes/abschalter.js';
 import { bindeReitprobe, type Stoecke } from './spieler/steuerung.js';
 import { AUSDAUER_MAX, neueAusdauer, type Ausdauer } from './spieler/ausdauer.js';
@@ -134,7 +136,7 @@ import { entnimmTauchzeug, TAUCHZEUG_ENTNOMMEN, tauchzeugSpind } from './spiel/t
 import { oentalWegtext } from './spiel/oental-wegtext.js';
 import { inReichweite, wehrhinweis, wehrsieg } from './spiel/wehrsieg.js';
 import { neuerGurt } from './kampf/geraeteeinsatz.js';
-import { GERAETEPROBE, AKTIVE_REGION, AUSRUESTUNG_AN, WETTER_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn } from './spiel/region.js';
+import { GERAETEPROBE, AKTIVE_REGION, AUSRUESTUNG_AN, WETTER_AN, WAFFENBAU_AN, KAMPFPROBE, adresseFuer, ankunft, inRegion, nachbarAn, type Seite, schalterAn, vorgabeAn, musterhausRunde } from './spiel/region.js';
 import { Tauchanzeige } from './ui/Tauchanzeige.js';
 import { neueTauchluft, type Tauchlage } from './spieler/tauchen.js';
 import { neueRastschreibung, uebernimmRastErholung } from './spiel/rastschreibung.js';
@@ -370,6 +372,7 @@ function App() {
     starteAufwachPad(window);
     return bindePadListe(window, ausweg.current);
   });
+  const musterbau = useRef<Hauspaket>(undefined);
   const [welt, setWelt] = useState<Weltdaten | null>(null);
   /** Kulisse jenseits der Region. `null` heisst „nicht da" und ist kein Fehler. */
   const [fernland, setFernland] = useState<Fernland | null>(null);
@@ -400,9 +403,10 @@ function App() {
   // `?weite=1|1.6|2` (D247): Sichtweite für den Vergleich am M1 vorwählen, ohne das Messmenü.
   const [qualitaet, setQualitaet] = useState<Qualitaet>(() => {
     const w = Number(new URLSearchParams(location.search).get('weite'));
-    // `?pixel=1.78`: Bildpunkte je Bildschirmpunkt, 1 bis 2 (D1364). Vorgabe bleibt 2.
+    // `?pixel=1.78`: Bildpunkte je Bildschirmpunkt, 1 bis 2 (D1364). Ohne Angabe 2, auf dem M1 1,5.
     const p = Number(new URLSearchParams(location.search).get('pixel'));
-    return { ...QUALITAET_STANDARD, ...(w > 0 && { weite: w }), ...(p >= 1 && p <= 2 && { dpr: p }) };
+    const vorgabe = { ...QUALITAET_STANDARD, dpr: pixeldichteFuer(leseGeraet(), QUALITAET_STANDARD.dpr) };
+    return { ...vorgabe, ...(w > 0 && { weite: w }), ...(p >= 1 && p <= 2 && { dpr: p }) };
   });
   const [schalterOffen, setSchalterOffen] = useState(false);
   // Läuft immer — auch im Kampf, wenn die Szene steht. Der Vergleich beider Zahlen
@@ -443,7 +447,8 @@ function App() {
     letzteWahl.current = { ziel, marke };
     setNah(ziel);
   }, []);
-  const ortNah = typeof nah === 'string' ? nah : null;
+  const eintreten = typeof nah === 'string' && nah.startsWith(TUERAKTION);
+  const ortNah = typeof nah === 'string' ? (eintreten ? nah.slice(TUERAKTION.length) : nah) : null;
   /** Offenes Ortsfenster. Getrennt von `ortNah`: Nähe ist kein Grund, etwas aufzumachen. */
   // `?stube=<ortId>` öffnet das Ortsfenster samt Raum gleich beim Start (D242) — zum Ansehen.
   const [ortOffen, setOrtOffen] = useState<string | null>(() => new URLSearchParams(location.search).get('stube'));
@@ -616,9 +621,25 @@ function App() {
     // zweimal über die Leitung (G-92), und eine Laufzeitregel greift hier nicht,
     // weil diese Zeile läuft, bevor ein Service Worker die Seite kontrolliert.
     if (!REGION) return;
-    holeWeltdaten(`/world/${REGION.id}.json`)
-      .then(d => setWelt(entpackeWelt((d as { welt: unknown }).welt as never)))
-      .catch(e => setFehler(String(e)));
+    const laden = holeWeltdaten(`/world/${REGION.id}.json`);
+    const bereit = (d: unknown) => setWelt(entpackeWelt((d as { welt: unknown }).welt as never));
+    if (!musterhausRunde()) {
+      laden.then(bereit).catch(e => setFehler(String(e)));
+      return;
+    }
+    // Erst mit vollständigem Ersatz aufbauen. Kein Umbau unter einer laufenden Figur.
+    let beendet = false;
+    const haus = import('./scenes/Hausmodell.js').then(m=>m.ladeMusterhaeuser(AKTIVE_REGION, id=>{
+      const ort = ORTE.get(id);
+      return ort?.region === AKTIVE_REGION ? nachMetern(ort.ort,REGION!.bbox) : undefined;
+    }))
+      .catch(e=>{ console.warn('Musterhaus nicht geladen',e); return undefined; });
+    Promise.all([laden,haus]).then(([d,paket])=>{
+      if (beendet) { paket?.entsorge(); return; }
+      musterbau.current = paket;
+      bereit(d);
+    }).catch(e=>setFehler(String(e)));
+    return ()=>{ beendet = true; musterbau.current?.entsorge(); };
   }, []);
 
   // Die Kulisse jenseits der Region. Eigener Ladevorgang und **ohne** `catch` in
@@ -2339,7 +2360,7 @@ function App() {
           {schreibwarnung}
         </div>
       )}
-      <RegionsSzene
+      <RegionsSzene musterbau={musterbau.current}
         kalendertag={kalendertag}
         kleidernaesse={kleidernaesse}
         lastKg={PHYSIK_AKTIV ? beutellast(stand.beutel, GEGENSTAENDE)
@@ -2690,13 +2711,13 @@ function App() {
               if (!orttasten.beginne()) return;
               ortRueckkehr.current = ortAngebot.id;
               oeffneOrt(ortAngebot.id);
-              bewohner.sprichAn(ortAngebot.id);
+              if (!eintreten) bewohner.sprichAn(ortAngebot.id);
             }} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
             }}>
               {AKTIONSBLICK_AN && ortAngebot.art === 'bewohner' && ortAngebot.name + ' · '}
-              {ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
+              {eintreten ? 'Eintreten' : ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
               <span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
             </button>
           )}

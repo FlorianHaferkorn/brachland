@@ -2,7 +2,7 @@
 import daten from '../../content/wildwuchs.json';
 import { scanvorlage } from './wildmodell.js';
 import { altgras } from './ortsgehoelz.js';
-import { haussaum, hofkanten, type Saumpflanze } from './haussaum.js';
+import { haussaum, hofkanten, type Saumpflanze } from './siedlungssaum.js';
 import milbinger from '../../content/milbinger-substanz.json';
 import { BEWOHNER, FRAGMENTE, ORTE, REVIERKARTEN, nachMetern, regentOrt } from '../data/inhalte.js';
 import type { Region, Wildboden } from '../data/schema.js';

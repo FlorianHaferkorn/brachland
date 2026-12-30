@@ -78,7 +78,7 @@ async function programmBereit(auftrag: Promise<unknown>, warte: () => Promise<bo
 export async function uebersetze(gl: THREE.WebGLRenderer, o: THREE.Object3D, kamera: THREE.Camera, szene: THREE.Scene,
   ziel: THREE.WebGLRenderTarget | null, warte?: () => Promise<boolean>): Promise<void> {
   if (warte) {
-    // D1724. Vor dem Einhängen in der seriellen Schlange, nie beim Abstandstest.
+    // D1721. Vor dem Einhängen in der seriellen Schlange, nie beim Abstandstest.
     const kontext = gl.properties;
     try {
       if (!await programmBereit(imZiel(gl, ziel, () => gl.compileAsync(o, kamera, szene)), warte) || gl.properties !== kontext) return;
@@ -94,7 +94,7 @@ export async function uebersetze(gl: THREE.WebGLRenderer, o: THREE.Object3D, kam
   await fertig.catch(() => undefined);
 }
 
-// D1724. Bei Kontextwiederkehr ersetzt three die WebGLProperties. Eine neue
+// D1721. Bei Kontextwiederkehr ersetzt three die WebGLProperties. Eine neue
 // Geometrie braucht auch bei identischem Programm ihre eigene Morphtextur.
 const vorbereitet = new WeakMap<THREE.WebGLRenderer['properties'], WeakMap<THREE.BufferGeometry, THREE.Material>>();
 
@@ -111,7 +111,7 @@ function lichtprobe(szene: THREE.Scene, kamera: THREE.Camera): THREE.Scene {
   return probe;
 }
 
-/** D1724. WebGLMorphtargets legt die DataArrayTexture erst beim Zeichnen an.
+/** D1721. WebGLMorphtargets legt die DataArrayTexture erst beim Zeichnen an.
  * Die Ladeschlange ruft dies vor dem Einhängen auf, auch bei einem Start direkt
  * neben der Figur. Kein Eingriff in die LOD oder den abstandsabhängigen Lidstrich. */
 export async function bereiteWimpern(gl: THREE.WebGLRenderer, fein: THREE.Object3D, kamera: THREE.Camera,
