@@ -5,7 +5,7 @@ import {
   frei, loeseBlock, naechsterSchlag, puffere, ruesteAus, setzeBlockAn, simuliere, type Kampfwelt,
 } from '../src/kampf/echtzeit.js';
 import {
-  freieWaffenwahl, kampfEntschieden, naechsteWaffe, rollrichtung, unterbrichFreieAktion,
+  freieWaffenwahl, haengtAmKoerper, kampfEntschieden, naechsteWaffe, rollrichtung, unterbrichFreieAktion,
 } from '../src/kampf/freieaktionen.js';
 import { neueAusdauer, verbrauche } from '../src/spieler/ausdauer.js';
 
@@ -111,4 +111,14 @@ test('D912: Was man nicht gefunden hat, lässt sich weder wählen noch durchtaus
   assert.deepEqual(freieWaffenwahl('klinge', true, 'tausch', ['axt']), { waffe: 'speer', gezogen: true });
   assert.deepEqual(freieWaffenwahl('axt', true, 'tausch', ['speer']), { waffe: 'axt', gezogen: false });
   assert.deepEqual([naechsteWaffe('klinge', ohne), naechsteWaffe('klinge', ['axt']), naechsteWaffe('axt', ['speer']), naechsteWaffe('klinge')], ['klinge', 'speer', 'klinge', 'axt']);
+});
+
+test('D1543: Zu sehen ist immer nur die ausgerüstete Waffe', () => {
+  const alle = ['klinge', 'axt', 'speer'] as const;
+  for (const wahl of alle) {
+    assert.deepEqual(alle.filter(a => haengtAmKoerper(a, wahl, undefined, false)), [wahl], 'weggesteckt hängt genau eine');
+    assert.deepEqual(alle.filter(a => haengtAmKoerper(a, wahl, wahl, false)), [], 'in der Hand hängt keine');
+    assert.deepEqual(alle.filter(a => haengtAmKoerper(a, wahl, undefined, true)), [], 'im Sattel hängt keine');
+  }
+  assert.equal(haengtAmKoerper('axt', 'axt', undefined, false, ['axt']), false);
 });

@@ -14,13 +14,16 @@ owns: *.ts, *.tsx
 | Deine Aufgabe ist … | Lies | NICHT nötig |
 |---|---|---|
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
+| Figur erstellen D1601–D1608, Vorgabe, `?figureneditor=0` ohne | `ui/Figureneditor.tsx`, `ui/Figureneditor.css`, `ui/heldEditorEingabe.ts`, `ui/Figurenbuehne.tsx`, `ui/buehnenkamera.ts`, `ui/buehnengeraet.ts`, `ui/Figurenbilder.tsx`, `spieler/figurenwahl.ts`, `spieler/gesichtsform.ts`, `spieler/held.ts` | `engine/` |
+| Gemeinsame Spieloberfläche D1609–D1620, Vorgabe, `?oberflaeche=0` ohne | `ui/oberflaeche.ts`, `start.ts`, `ui/Oberflaeche.css`, `ui/klebeband.svg`, `ui/menueberg.svg`, `ui/Register.css`, `ui/Ortsbild.css`, `ui/Heftbild.tsx`, `ui/Pegelstab.tsx` | `ui/menueGestaltung.ts` (bisherige Fassung) |
+| Wanderkarte und Fundbilder | `ui/Wanderkarte.tsx`, `ui/kartendruck.ts`, `ui/kartenumriss.ts`, `ui/Wanderkarte.css`, `ui/Beutel.css`, `ui/Beutelbild.tsx`, `ui/fundmodell.ts` | `engine/` |
 | Eine Farbe ändern, egal wo sie steht | `world/palette.ts` | alles andere |
 | Welche Tasten die Kampfhinweise zeigen, Pad oder Tastatur (D831) | `ui/eingabeart.ts` → `ui/Kampfanzeige.tsx`, `ui/Sudflasche.tsx`; `../tests/eingabeart.test.ts` | `engine/` |
 | Schriftprobe hinter `?schrift=linie` (D830) | `ui/schrift.ts`, `ui/schrift.css` | `engine/` |
 | Wie eine Figur zwischen Clips wechselt, geht, sich neigt, dreht, schaut, auf Treffer antwortet, die Füsse setzt (D457) | `figur/laufzeit.ts` → das reine Modul daneben (`inertial`, `kette`, `fortbewegung`, `fussboden`, `trefferantwort`) → `../content/figurlaufzeit.json` | `kampf/echtzeit.ts` (Regeln bleiben), `spieler/tempo.ts` (Tempo bleibt) |
 | Wie die Spielfigur geht, läuft, sprintet (drei Gangclips nach Tempo), springt, in die Landung rollt und im Stand wendet (D461) | `figur/fortbewegung.ts` `gangStufen`, `figur/sprung.ts`, `figur/wende.ts`, `figur/landung.ts` → `scenes/RegionsSzene.tsx` `SpielerFigur` → `../content/figurlaufzeit.json` (`gang.stufen`, `sprung`, `wenden`, `landung`) | `../content/bewegung.json` (Tempi, Sprung bleiben), `../tools/waffenclips.py` (Clips bleiben), Gegner und Bewohner (`Walk`) |
 | Wie Tiere und Gegner sich über ihren Clips bewegen: Vierbeiner am Hang (Rumpf je Beinpaar), Gang nach gemessenem Cliptempo, Ansage des Angriffs am Körper, Taumeln, Schütteln, Abgang, Aufgabe; Landung der Spielfigur (D458) | `figur/vierbeiner.ts`, `figur/ansage.ts`, `figur/landung.ts` → `kampf/Kampfplatz.tsx` `zeichnePuppe`/`spieleRigFein` → `../content/figurgegner.json` | Regeln (`kampf/echtzeit.ts` — Phasen und Zeiten werden nur gelesen), Clips (`../tools/kampftierbau.py`, `../tools/waffenclips.py`) |
-| Licht, Nebel, Stimmung, Kamera ändern | `world/stimmung.ts` (Stimmungswerte) → `scenes/RegionsSzene.tsx` | world/, engine/ Messparameter seit D142 auch `?spiegel=1` (Kamera vor der Figur), seit D145 als Winkel (`?spiegel=90` seitlich). Spielerfigur seit D143 als SkinnedMesh mit `AnimationMixer` (Idle/Walk/Run nach Tempo — G-133: Walk/Run nicht mit Gewicht 0 vorhalten), im Sattel mit `sitzpose` über die Beinknochen und dem Reittier als `ReittierModell` (D145), Bewohner mit `figur` als `Mensch` (Idle, Winken bei 8 m, D144; seit D146 Idle-Wechsel, Wegstück `gang`, Laufzeitfarben `farben` über `uRollen` in `world/windmaterial.ts`). `scenes/ladezeit.ts`: Sekunden bis Gelände und Bänder standen, im HUD (D146). Kreaturen gehen seit D138 (`Lauf`, Zufallsgang um den Spawn, Aufmerken unter 9 m) und stossen seit D141 an Stämme und Grundrisse **Seit D164 ist `agxlook` die Vorgabe-Tonwertkurve**, ACES nur noch per `?kurve=aces`; `haengeAgxLookEin()` läuft deshalb beim Laden des Moduls, nicht mehr als Nebenwirkung des Adressparsens. Das Fülllicht bleibt bei 4,0 — weniger bringt zwar jeden Messwert näher an den Render, macht aber die sonnenabgewandte Mauerfläche schwarz (D159 hält). |
+| Licht, Nebel, Stimmung, Kamera ändern | `world/stimmung.ts` (Stimmungswerte) → `world/tageslicht.ts` → `scenes/RegionsSzene.tsx` | world/, engine/ Messparameter seit D142 auch `?spiegel=1` (Kamera vor der Figur), seit D145 als Winkel (`?spiegel=90` seitlich). Spielerfigur seit D143 als SkinnedMesh mit `AnimationMixer` (Idle/Walk/Run nach Tempo — G-133: Walk/Run nicht mit Gewicht 0 vorhalten), im Sattel mit `sitzpose` über die Beinknochen und dem Reittier als `ReittierModell` (D145), Bewohner mit `figur` als `Mensch` (Idle, Winken bei 8 m, D144; seit D146 Idle-Wechsel, Wegstück `gang`, Laufzeitfarben `farben` über `uRollen` in `world/windmaterial.ts`). `scenes/ladezeit.ts`: Sekunden bis Gelände und Bänder standen, im HUD (D146). Kreaturen gehen seit D138 (`Lauf`, Zufallsgang um den Spawn, Aufmerken unter 9 m) und stossen seit D141 an Stämme und Grundrisse **Seit D164 ist `agxlook` die Vorgabe-Tonwertkurve**, ACES nur noch per `?kurve=aces`; `haengeAgxLookEin()` läuft deshalb beim Laden des Moduls, nicht mehr als Nebenwirkung des Adressparsens. Das Fülllicht bleibt bei 4,0 — weniger bringt zwar jeden Messwert näher an den Render, macht aber die sonnenabgewandte Mauerfläche schwarz (D159 hält). |
 | EZ-Baum-LOD bei schnell aufeinanderfolgenden Wechseln | `scenes/ezlod.ts` → `scenes/EzBaumProbe.tsx` | `../tests/ezlod.test.ts` |
 | Kontur, Kanten, Verdeckung (AO), Nachbearbeitung | `scenes/Kontur.tsx` (`?kontur=`, `?ao=`) | world/, engine/ |
 | Kreaturen in der Welt oder Begegnungen ändern | `world/vorkommen.ts` → `scenes/RegionsSzene.tsx` | data/inhalte.ts |
@@ -99,6 +102,7 @@ owns: *.ts, *.tsx
 | `ui/ortsEingabe.ts` | D606 · Ortsfenster mit Tastatur und Controller öffnen, bedienen und den Fokus zurückgeben. |
 | `ui/eingabeart.ts` | D831 · Zuletzt benutztes Gerät; Kampfhinweise in Pad- oder Tastaturnamen. |
 | `ui/schrift.ts` | D830 · Schaltet die Schriftprobe `?schrift=linie` ein. |
+| `spiel/lernbogen.ts` | D1544–D1546 · Vorübungen und Gegner an den Stationen, feste Plätze je Tier, ausgeführte Aktionen für die schlanke Anzeige. D1553–D1555 ergänzen den wartenden Hoffuchs, die Führung zum Weiher und einzelne Übungshinweise. Nur im Œntal mit `?lernbogen=1`. |
 | `spiel/lehrstrecke.ts` | D604 · Start am Talweg und erster Satz der Magd aus den geprüften Streckendaten. |
 | `spiel/fahlmoos-einstieg.ts` | D611 · Weg zum Torfstadel nach bestätigter Ankunft. |
 | `spiel/fahlmoos-heilweg.ts` | D613 · Hinterauer und Gelege, alter Siegschlüssel bei der Abholung. |
@@ -110,6 +114,20 @@ owns: *.ts, *.tsx
 | `spiel/auftragspeilung.ts` | D613 · Ortsziel oder Rückweg zum Auftraggeber für die Karte. |
 | `kampf/gegnerregister.ts` | D613 · Gemeinsame Zuordnung der Wildbegegnung und Aufstellung im Spiel und Regeltest. |
 | `world/absetzbecken.ts` | D614 · Örtliche Messprobe für zwei Pegel über derselben Beckensohle. |
+| `engine/regenbild.ts` | D1666 · Stoffnässe, Muldenrückhalt, Normalabfluss im Radlauf und Fresnelwert, renderfrei. |
+| `world/regenschutz.ts` | D1666 · Dächer, Traufen, Fensterbänke, Zäune, Kronen und Gefälle der gefüllten Fahrspur. |
+| `world/regenmaterial.ts` | D1666 · Wasserfilm, Spiegelung, Ringe, nasse Pflanzen und Wände. Trocken bleibt das Programm unverändert. |
+| `world/regenlicht.ts` | D1666 · Regenlicht und Dunst am Horizont, mittlere Himmelsstrahlung für Wasser. |
+| `scenes/Regenfall.tsx` | D1666 · Instanzierte Regenstriche, Spritzer und Traufentropfen, Bewegungsreduktion. |
+| `engine/wetter.ts` | D1596–D1598 · Wetter aus Saat und Kalender, Temperaturgradient, Boden und Bach, Haftung, Erholung. |
+| `engine/wetterelemente.ts` | D1599 · Regen und Nachbrand, Zunder, Bodenleitung, Pollenflug. |
+| `spiel/wetter.ts` | D1596 · Einziger Zustand für die Darstellung über `WETTER.aktuell`, festes Wetter für Lehrweg und Regenten. |
+| `spiel/wetterschutz.ts` | D1600 · Tiere unter Baumkronen, Bewohner auf ihren Fußwegen zum Schutzort. |
+| `engine/physik.ts` | D1528 · SI-Werte, Schalter und gedämpftes Pendel. |
+| `spieler/wegphysik.ts` | D1529 · Fall mit Luftwiderstand, Last, Steigung, Drift und Gleiter. |
+| `engine/wasserphysik.ts` | D1530 · Auftrieb, Manning-Strickler, Wellen und Flut. |
+| `engine/windphysik.ts` | D1531 · Windrichtung, Böe, Staudruck und Niederschlag. |
+| `world/windfeld.ts` | D1531 · Windzeit und dieselbe Böe für die Shader. |
 | `spieler/tauchen.ts` | D650 · Gemessenes Wasserlot, Abstieg, Rückkehr zur Oberfläche, Flaschenluft und Füllgeneration. |
 | `spieler/schwimmpose.ts` | D624 · Sichtbare Haltung beim Waten, Treiben und Schwimmen über dem Bewegungsanker. |
 | `spiel/fahlmoos-zuwanderung.ts` | D639 · Bestätigte Wanderung vom Nordhang ins Fahlmoos bei fehlenden Molchen. |
@@ -127,7 +145,7 @@ owns: *.ts, *.tsx
 | `ui/kartenwissen.ts` | D916: Flurkarte und Pegelbuch zeichnen Almweg und Wasserstände in die Karte |
 | `ui/karte.ts` | Zeichnet die Region auf ein Canvas: Biomraster als Grund, Höhenlinien alle 100 m, Wege nach Klasse, Bäche, Gebäude als Punkthaufen. **Biome statt Schummerung**, weil eine Schummerung auf 300 px Handybreite ein grauer Fleck ist. Eingezeichnet wird nur, was der Spieler selbst gefunden hat — besuchte Orte (`spielstand.orte`), gelesene Fundstücke, das verfolgte Auftragsziel |
 | `spiel/team.ts` | `verschiebe(liste, von, nach)` — Teamreihenfolge; `zustandsAnzeige(zustand, narbe)` — Befall/Narbe als Text fürs Menü und die Teamzeile (D244). Eigene Datei für sechs Zeilen, weil die Reihenfolge an **zwei** Stellen steht (Team und `erfahrungRef`, weil die Engine keinen Fortschritt kennt) und beide dieselbe Bewegung machen müssen. Getrennt bewegt, trägt die falsche Kreatur die falsche Erfahrung, und man sieht es erst beim nächsten Stufenaufstieg |
-| `data/schema.ts` | Zod-Schemas für Kreatur, Move, Region, Waffe (`WaffenDaten`, D191), Gegner (`GegnerDaten`, D194), Lehrstrecke (`Strecke`, `LEKTIONEN`, D390 — nur Datum, kein Lader) **plus Elementmatrix** — der Drift-Schutz. `npm run validate` prüft alle Inhalte dagegen **D460:** `Clipmarke.bildrate` (eigene Bildrate gerechneter Clips, Beginn bei 0 s) |
+| `data/schema.ts` | Zod-Schemas für Kreatur, Move, Region, Waffe (`WaffenDaten`, D191), Gegner (`GegnerDaten`, D194), Lehrstrecke (`Strecke`, `LEKTIONEN`, D390, Ergänzung `LernbogenDaten` ab D1544) **plus Elementmatrix** — der Drift-Schutz. `npm run validate` prüft alle Inhalte dagegen **D460:** `Clipmarke.bildrate` (eigene Bildrate gerechneter Clips, Beginn bei 0 s) |
 | `data/inhalte.ts` | Lädt `content/` ins Spiel und macht aus Kreatur + Stufe einen `Kaempfer` der Engine. Prüft die Daten auch im Browser |
 | `spiel/rastschreibung.ts` | D605 · Serialisiert Folgeaufträge hinter einer Rast. Der bestätigte Zustand bleibt bei verspätet eintreffenden Positionssicherungen erhalten. |
 | `spiel/talwandel.ts` | D605 · Bestimmt den einmaligen Rastwechsel nach dem Sieg über den Flussvater. Die Wasserfläche ist davon getrennt. |
@@ -136,6 +154,7 @@ owns: *.ts, *.tsx
 | `spiel/marke.ts` | D417: die Marke im Spielstand — gespeichert nur `marke.ladung` und `gereinigt`; abgeleitet `laeuterung`, `stufeDerMarke`, `markenFassung` (4 + 2 je Regent + 1 je Stufe), `markenLadung`, `fuelleMarke` (Rast); `hebeMarke` ist der idempotente Migrationsschritt v3 → v4 (alte `gefangen` → `gereinigt`). Rein |
 | `spiel/befall.ts` | G-150 · Abgestorbener Wirt am Abzweig im Œntal, frühere Stände und Talheilung. |
 | `scenes/Marionette.tsx` | G-150, D995 · Geteiltes Spürfuchsmodell in der Landschaft und im Kampf; `baueFuchs` legt die Skelette aller Netze zusammen. |
+| `scenes/Fussspuren.tsx` | D1450 · Verbindet bei `?fussspuren=1` die Auftritte mit Gelände, Torfdecke und Schlammfleck. |
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. |
 | `scenes/Flutholz.tsx` | D1367 (`?flut=1`): zeichnet das Treibholz aus den vorhandenen Stammmodellen, lässt es treiben, sich am Verhau stauen und beim Auslaufen aufsetzen; `Flutgang` senkt den Pegel und meldet die Spiegelebene. |
@@ -146,6 +165,7 @@ owns: *.ts, *.tsx
 | `world/spuerfuchs-bewegung.ts` | G-150 · Schrittlänge, Standwende, Pfotenauflage und Schnappen des Endwirts. |
 | `world/gelenktier.ts` | D763/D764 · Tiere mit Skelett in der Welt: Schritt nach Weg, Gangwechsel, Befall und Fernstufe. D845: eigene Gänge für krank und gesund, Blick, Stehclip, Schütteln nach der Reinigung. D858: ein Skelett je Tier. D1310: Schwimmen. |
 | `world/tierblick.ts` | D845 · Wohin ein gesundes Tier schaut, wenn es nichts zu tun hat: geradeaus, zur Seite, Nase am Boden. |
+| `world/spurnetz.ts` | D1551 · Gemeinsame Datentextur, Nahabfrage und Anschluss an die Bodenmaterialien. D1450-Netz entfernt. |
 | `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. D859: Läufe behalten beim Überblenden ihre Länge. |
 | `world/haarzug.ts` | D859, D972, D1046 · Licht im Pelz (`streulicht`, nur wenn das Material es nennt); Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`) und vor allem anderen gezeichnet; `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |
 | `world/fellschmutz.ts` | D1052 · Schlamm an Pfoten und Schnauze des befallenen Tiers als Faktor auf die Fellfarbe, nach Höhe in der Bindehaltung; geht beim Reinigen mit dem Befall ; D1056: nasses Fell um die Wunde (`beschmutze`, `schmutzAn`, `naesseAn`) |
@@ -160,10 +180,14 @@ owns: *.ts, *.tsx
 | `spiel/tausch.ts` | D899: Tausch bei den Bewohnern (`tauscheBei`, `tausche`) und einmaliger Lohn je ruhigem Revier (`ruhelohn`), beides aus `content/oekonomie.json`, im Spiel mit `?tausch=1` (`TAUSCH_AN`). |
 | `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, Vorgabe seit D1363 (`FLASCHE_AN`), `?flasche=0` schaltet ab. |
 | `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); Vorgabe seit D1363 (`KLEINTIERE_AN`). |
+| `spiel/wehrsieg.ts` | D1518 · Prüfung des Kampfberichts am Wehr, Lage des Regenten und Hinweis zu Lohn, Mark und Markenfassung mit `?kampfprobe=1`. |
 | `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf |
-| `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. Im Spiel erst mit dem Patch und `?kleidung=1` |
+| `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. D1576–D1580 ergänzen Schnitt, Masse, Nässe und Kälteschutz sowie die Wirkungen auf Schleichen und Funken mit `?ausruestung=1`. Der alte Versuch `?kleidung=1` bleibt getrennt. |
 | `spiel/kraeuter.ts` | D907: Sammelstellen, pflücken und nachwachsen. Die Beigabe selbst steht in `spiel/sudflasche.ts` (`gibBei`, `krautwirkung`). Vorgabe seit D1363 |
 | `spiel/dauersude.ts` | D908: Dauersude der Alten (`sudeBei`, `koche`), Teile aus besiegten und gereinigten Verhärteten und Regenten, `vitalwerte`. Vorgabe seit D1363 |
+| `spiel/fussspuren.ts` | D1550 · Gewichtskraft, Sohlenfläche, Bodenwiderstand, Feuchte, Lastwechsel und Aufsetzpunkte der Tiere. |
+| `spiel/spurkarte.ts` | D1551 · Renderfreie Stempel im weltfesten Ringraster, Neigungen und zeitliches Zulaufen. |
+| `spiel/schleichen.ts` | D1441 · Ducken, Deckung an Halmspitzen, Wind und Spur des Wolfs vor der Begegnung (`?schleichen=1`). |
 | `spiel/techniken.ts` | D909: Einsicht (folgt aus dem Stand), Lernen an der Rast, Fährte und Sammlerblick als reine Regeln. `?techniken=1`; Anschluss an die Anzeige in `ui/benutzeTechniken.ts` |
 | `spiel/buendel.ts` | D911: loses Material bleibt beim Tod am Ort (`falle`, `hebeAuf`, `vomTraeger`). `?buendel=1`; Knopf über `ui/benutzeNaehe.ts`, Wegweiser über `ui/benutzeTechniken.ts` |
 | `spiel/funde.ts` | D915: Was bei den Fundstücken liegt, `?funde=1` |
@@ -173,6 +197,11 @@ owns: *.ts, *.tsx
 | `spiel/qualitaetsvorschlag.ts` | D415: Qualitätsstufe aus übergebenen Geräte-Kennwerten (`schlageStufeVor`: Renderer-Name, WebGPU-Pfad, Kerne, Handy) und nach dem p95 der Bildzeit (`passeNachBildzeit`); Regeln als Arbeitswerte in `../content/einstellungen.json` `automatik`, ohne Messlauf. `leseGeraet` liest im Browser, unverdrahtet |
 | `spiel/spielphase.ts` | D415: Spielphasen `laedt`/`spielt`/`pausiert`/`menue` mit Pausengründen (Spieler, Tab verborgen, Kontextverlust, Gamepad, Zeiger), `naechste`, `simulationLaeuft`, `tonStumm`, `sollSichern` (nie im Kampf). Rein (`../tests/spielphase.test.ts`); verdrahtet nur Sichern beim Verbergen und die Kontextmeldung in `main.tsx` |
 | `spieler/eingabe.ts` | D415: **Aktionen statt Tasten** aus `../content/belegung.json` — Kontexte (`frei`/`ziel`/`welt`/`kampf`/`immer`) als Spielzustände, `kollisionen`, `belege` (freie Belegung mit Kollisionsmeldung, Sperrliste, feste Aktionen), `aktionenVon`/`aktiv`/`tastenVon` für die Aufrufer, `halteZustand` + `umgeschaltet` (Halten/Umschalten für Rennen und Block), Belegung in `localStorage` `brachland.belegung`. Rein (`../tests/eingabe.test.ts`) |
+| `spieler/controller.ts` | D1511 · Schalter für die Controllerbedienung und Erhalt der Bedienhilfen beim Spielstart. |
+| `kampf/kampfeingabe.ts` | D1511 · Knöpfe und Tasten in Absichten für Echtzeitkampf und freie Aktionen übersetzen. |
+| `ui/padHinweise.ts` | D1512 · Geräteabhängige Hinweise für Dialoge und Feldbuch. |
+| `ui/padListe.ts` | D1512 · Knopfwahl und Rückweg für Galerie und Ladefehler. |
+| `spieler/aktionsblick.ts` | D1514 · Orte und Funde nach Reichweite, Blick und freier Sicht auswählen. |
 | `spieler/gamepad.ts` | D415: Gamepad API (Standardzuordnung): Knöpfe als `Pad:…`-Tastenereignisse am `window` (derselbe Weg wie Galerie und Touch-Knöpfe), Sticks über `padAchsen()`; radiale `totzone`, `Doppelknopf` (B tippen = Rolle, halten = Rennen), `ruck` (Stickruck = Zielwechsel). Schleife nur bei verbundenem Pad. Nicht an echten Geräten erprobt |
 | `spiel/zielort.ts` | Wählt die spielbare Ortsprobe und ergänzt ihre Parameter. `?ziel=<ort>` startet den Gang, `&zielkamera=1` die eingemessene Ansicht. Kamera und Abnahme verwenden dieselbe Ortsakte. |
 | `spiel/ortsakten.ts` | Vite-Katalog aller Ortsakten aus `tools/ort/` für den Offlinebetrieb. |
@@ -214,6 +243,16 @@ owns: *.ts, *.tsx
 | `world/efeukarten.ts` | D358: Efeu als gebackene Karten (`?efeukarten=1`). Die Efeu-Bauer melden Kartenplätze an einen Sammler (`setzeEfeuSammler`), `RegionsSzene` (`EfeuKartenSchicht`) zeichnet sie als vier InstancedMesh, ein bis zwei Schichten je Platz, Alpha-Test, Normalen, Tiefenschatten aus dem Wandabstand. |
 | `world/efeuwuchs.ts` | D359: natürlicher Efeuwuchs je Wand, ohne three.js — Wurzeln am Boden (Ecken bevorzugt), Triebe zum Licht, Verzweigung 35–75°, Fenster und Tür umwachsen (verfallen: gelegentlich überwachsen), Traufe als Grenze, Alter 1 → 0 zur Spitze. `hausbewuchs.ts` zeichnet daraus Stämme, Karten und Spitzenblätter. |
 | `world/hoftrittweg.ts` | Trittspuren des Modellhofs in lokalen Hausmetern. Dieselbe Deckung steuert Bodentiefe, Erdoberfläche und Bewuchs im Spiel. |
+| `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 8 laden, Boden und Schutt anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
+| `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
+| `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
+| `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
+| `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
+| `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
+| `world/haussaumplan.ts` | D1721 · Hafttriebe, Gras- und Farnplätze aus der Haussaat, Durchgang frei halten. |
+| `world/haussaum.ts` | D1721 · Kies, Efeu, wilder Wein, Haftwurzeln, Windkarten und Farninstanzen. |
+| `world/hausoberflaeche.ts` | D1721 · Scans für Holz, Schichtputz und freigelegtes Mauerwerk, Ortsmaske, Putzparallaxe und Selbstschatten. |
+| `world/hausstoffe.ts` | D1721 · Werkstoffe und Regenattribute an den entpackten Knoten anbringen. |
 | `world/hofbau.ts` | D363: Höfe aus dem Hof-Baukasten im Spiel — Lage aus dem OSM-Grundriss (orientierte Hülle, Ursprung Wohngiebel, gemeinsame Hofterrasse für Modell und Höhenfeld (D488)), Laden per GLTFLoader/Meshopt, `ersetzteGebaeude` für den Ausfall des erzeugten Hauses in `hausKachel`. Schalter `HOFBAU_AN` (`?hofbau=1`). |
 | `world/streukarten.ts` | D361: Bodenstreu als gebackene Karten — je Meter-Zelle Seed-Wurf, Art und Dichte nach Biom (Wald Laub/Nadel/Zweige, Siedlung/Fels Kies, Wiese spärlich, Wasser frei), nach Geländeneigung gekippt. D366: unter jeder Krone (Radius `KRONE_RADIUS` × Skalierung, `streuBaeume`) eine geschlossene Decke im 0,45-m-Raster mit 1,5 m Übergang am Rand; Inseln nur ausserhalb, auf Wiese/Acker dort nichts. `RegionsSzene` (`StreuSchicht`) legt 45 m um die Figur, neu ab 15 m Weg (`streu=0` schaltet ab). |
 | `world/bodenpflanzen.ts` | D366: Bodenpflanzen als gebackene Karten — Sauerklee, Moospolster, Waldmeister, Kräuter liegend (Atlas `bodenflach`), Waldmeister-Büschel, junge Brombeere, Jungbuche, Jungfichte stehend als gekreuzte Karten (`bodenbusch`). Je Meter-Zelle Seed-Wurf nach Biom (Wald, Gebüsch, Moor nur Moos), Licht (Abstand zum nächsten Kronenrand), Buckeln (Moos) und Farnbestand (tritt zurück). `RegionsSzene` (`BodenSchicht`) baut 48 m um die Figur, Pflanzen schrumpfen ab 30 m im Shader bis 40 m auf null (`boden=0` schaltet ab). D1083: `pflanzensperre` hält Wege und Radspuren frei, `?bodenlicht=1` lässt Gegenlicht durch die Büschel. |
@@ -228,6 +267,7 @@ owns: *.ts, *.tsx
 | `world/bodenpom.ts` | D559: Parallax Occlusion Mapping am Boden (`?bodenpom=0` aus): Strahl durch die Höhe im Alpha der planaren Bodenscans (Wiese/Grasnarbe, Waldboden, Schutt), danach folgen `uvWiese`/`uvWald`/`uvSchutt` dem Versatz. 4–12 Lagen + 3 Verfeinerungen, bis 10 m, nur auf Gelände unter ~37°, schwache Schichten (<20 %) aus dem Strahl. `BODEN_POM`-Werte für `../tests/bodenpom.test.ts`. D563: Eigenschatten im Relief zur Sonne (`?pomschatten=1`, Vorgabe aus). D564: Relief am triplanaren Fels (`FELS_POM`, `?felspom=0` aus). |
 | `world/volumennebel.ts` | D560: Volumennebel mit Lichtbahnen über der Felsmulde (`?volnebel=0` aus): Hofdunst des Zielbilds (Kasten 100 m, 0,0009/m · exp(−h/12 m), g = 0,5), Strahl je Pixel in halber Auflösung mit 24 Proben, Sichtbarkeit aus der Schattenkarte der Sonne, nur Sonnen-Einfachstreuung. Pass in `scenes/Kontur.tsx`, Kasten aus `RegionsSzene.tsx` (`felsNebel`). Werte für `../tests/volumennebel.test.ts`. |
 | `world/figurgrenze.ts` | D735: Bewohner und Flussvater mit fester Kugel gegen Haupt- und Schattenkamera prüfen, in der Ferne ruhen lassen. `?figurgrenze=0` = alt. |
+| `world/pflanzensicht.ts` | D1721 · Baumbestand nach Spielblick und Sonne getrennt zeichnen, mit Windhüllen und vollständigem Bestand im Spiegel. Versuch mit `?bildzeit=1`. |
 | `world/instanzsicht.ts` | D736: Farn-, Strauch- und Totholzbündel auf die Instanzen im Bild kürzen. `?instanzsicht=0` = alt. D737: 12-m-Pflanzenfelder nur zeichnen, wenn eine Pflanze darin im Bild steht. `?feldsicht=0` = alt. |
 | `world/figurschatten.ts` | D1060: Figuren stehen in der groben Schattenkarte etwas breiter und näher am Licht, damit auch Füße und Waden Schatten werfen; `?figurschatten=dicke,wurf,empfang`, 0 schaltet ab. |
 | `world/kantenglaettung.ts` | D739: Kantenglättung zum Vergleich, `?kanten=msaa2\|msaa4\|smaa\|taa` (mit Komma kombinierbar), Vorgabe aus. MSAA mit zentrierter Kantendeckung an allen ausgestanzten Karten, SMAA auf dem fertigen Bild, TAA über den Verlauf aus D721. |
@@ -239,6 +279,7 @@ owns: *.ts, *.tsx
 | `world/bandmaterial.ts` | Wasser und Wege: weiche Ränder, Strömung, Gischt und Spurrinnen im Shader. Ruhiges Wasser nutzt Absorption/Fresnel und gedämpfte Himmelsreflexion; optionale lokale Szenenreflexion für die Stauwehrprobe (D255), Transmission zum Vergleich. D346 ergänzt Sediment und verzweigte Randrisse im Querschnitt. |
 | `world/baum.ts` | Fichte und Buche als Geometrie statt als Datei. 872 bzw. 782 Dreiecke, null Bytes Download — EZ-Tree hätte 4 MB gekostet. Seit D92 teilen sich Ast und Laub **eine** Richtung — vorher legten sie denselben Winkel komplementär aus, was bei der Buche haardünne Antennen aus der Krone stehen liess. Die Buche hat jetzt eine Kuppel statt eines V |
 | `world/himmel.ts` | Verlaufshimmel im Shader: Zenit zu Horizont, Dunstband in Nebelfarbe, Sonnenscheibe mit Hof, Gegenlicht. Projektion nur mit Blickrotation verhindert Lücken durch zeitversetzte Kamerabewegung (D253). D320 legt im Hofvergleich eine Wolkenkarte auf dieselbe Himmelskuppel. D343 blendet darüber an der Milbinger Straße den fotografierten Alpenhimmel ein. | D368: `?himmel=physik` (`HIMMEL_PHYSIK_AN`) leitet `baueHimmel` an `physikhimmel.ts` weiter.
+| `world/mittagshimmel.ts` | D1561–D1563 · Vorgabe, `?mittagshimmel=0` aus: berechnet im Tagesfenster der D758-Bahn die Himmelskuppel und ihr Licht aus derselben Luftsäule. |
 | `world/atmosphaere.ts` | D368: physikalischer Himmel als reine Rechnung ohne three.js (Hillaire 2020: Durchlass-, Mehrfachstreu- und Himmelsansichts-Tabelle auf der CPU, einmal je Stimmung). `koppleStimmung` färbt Nebel, Fernland-Dunst, Sonne und Fülllicht aus demselben Himmel, Stärken bleiben. |
 | `world/physikhimmel.ts` | D368: Himmelskugel für `?himmel=physik` — Himmelsansicht als Textur, Sonnenscheibe, Wolkenschicht mit Selbstschatten und Luftperspektive, Bodendunstband in Nebelfarbe. |
 | `world/milbingerlicht.ts` | D343: Tageslichtwerte, Sonnenrichtung und Ortsübergang für die Milbinger Straße. D344 ergänzt die Wolkendecke vor der Heilung. D552 stimmt Himmelsstreulicht und Bodenreflexion für Œntal und Fahlmoos ab. |
@@ -253,6 +294,12 @@ owns: *.ts, *.tsx
 | `ui/Witterung.tsx` | Richtung und Abstand zur nächsten Kreatur. Notwendig, weil eine Kreatur auf 62 m nur zwölf Pixel hoch ist |
 | `spieler/peilung.ts` | Richtung zu einem Punkt relativ zum Blick. Rein und getestet — hier steckte ein Vorzeichenfehler |
 | `kampf/speertragepose.ts` | G-150 · Rückenspeer während der Rolle am Tragepunkt führen und an der Böschung abstützen. |
+| `kampf/geraeteeinsatz.ts` | D1586–D1590 · Gurt, Rauchtransport, CO₂-Vorrat und Kältenebel, Zaunimpuls und Köder für Welt und Kampf. Schlinge und Treffer in `kampf/echtzeit.ts`. |
+| `kampf/Geraetebild.tsx` | D1589 · Symbol mit Restmenge, nur mit `kampfprobe=1` auch Tafel mit Wind und Wirkung. |
+| `kampf/schwaden.ts` | D1586–D1587 · Renderfreie Verteilung von Rauch und Kältenebel auf bis zu 48 Karten nach Masse, Strömung und Verdünnung. |
+| `kampf/rauchkarten.ts` | D1586–D1587 · Instanzierte Karten, eigene Rauschtextur, Himmelslicht, Sonne und weicher Übergang am Boden. |
+| `kampf/gegnersinn.ts` | D1556–D1560 · Freier Gang mit Kraft und Drehmoment, Flanken, Fehlbiss, Verletzung, Wolfsrudel und Deckung. Nur `?gegnersinn=1`, [Werte](../content/gegnersinn.json), [Probe](../docs/KAMPFPROBE.md). |
+| `kampf/kampffluss.ts` | D1594 · Wirksame Masse am Treffpunkt, gerichteter unelastischer Stoß und Reibweg für `?kampffluss=1`. Eingaberegeln in `kampf/echtzeit.ts`. |
 | `kampf/echtzeit.ts` | Echtzeitkampf ohne 3D (D166): feste Unterschritte 1/120 s, Phasen Vorlauf/aktiv/Erholung, Rolle mit Unverwundbarkeitsfenster, Haltung, Waffenbogen gegen Kapsel, Zielwahl, Waffenklassen `WAFFEN` mit Moveset je Waffe (leichte Kette, schwer, Lauf; Puffer, Vorschritt, Rückstoss, Trefferstopp, D171), Gegnerwerte `KEILER`/`GRATHORN`/`WOLF` (Stufe 2, D169–D171, der Wolf mit Doppelbiss als `kette`), Rudel mit Umzingeln (`wartePlaetze`) und Atempause nach jedem Angriff (D172), Zucken und Tiere als Pille (D170), Zielwechsel, Übungsgegner-KI mit **Angriffsrecht** (höchstens einer schlägt, die anderen kreisen ausser Reichweite, D167). Zehrt aus derselben Ausdauer wie Klettern. Rein und getestet Seit D376 **Reinigen** hinter dem Schalter `Kampfwelt.marke` (ohne Marke rechnet der Kampf wie zuvor): `setzeReinigenAn`/`loeseReinigen`/`kannReinigen`, Phase `reinigen`, Fortschritt `Kaempfer.reinigung`, Ergebnis `ausgang: 'gereinigt'` (Phase `gefallen` heisst seitdem „aus dem Kampf“), Werte aus `content/reinigen.json`; Tor `../tests/reinigen.test.ts`, Messreihe `../tools/reinigensim.ts`. Seit D417 im Kampfplatz verdrahtet (`kampf/markengriff.ts`), die Regeln hier unverändert. **D426: Aufgabe** — ein Mensch gibt beim ersten Haltungsbruch der Spielerin auf (`gibtAuf`, `gibAuf`, `imKampf`, Werte `AUFGABE` aus `content/aufgabe.json`): kein Angriff, keine Deckung, Rückzug; nach der Frist `ausgang: 'verschont'`, bis dahin tötbar. Schalter `Kampfwelt.aufgabe` (ohne Angabe an; der Kampfbot schaltet ihn ohne Option `aufgabe` ab). Tor `../tests/aufgabe.test.ts`. **D427:** `Treffer` trägt `waffe`/`wucht` der Spielerin, `trefferstoppVon` hält nach Wucht an (`gewicht.ts`), Gegner 60 ms |
 | `kampf/markengriff.ts` | D417: Reinigen aus der Eingabe — `drueckeReinigen` (F / Pad X: beginnt den Griff oder sagt warum nicht: Schwelle, Reichweite, Ladung, Mensch, Verhärtet, Fenster), `rolleImGriff` (Rolle im Kanal = lösen, dann rollen), `reinigenLage` (Anzeige: aus/nah/greifbar/Kanal, Fortschritt, Ladung). Renderfrei, ruft nur die Regeln aus `echtzeit.ts` |
 | `kampf/kampfende.ts` | D417: `kampfbericht` je Gegner (getötet / gereinigt / steht, Kreatur der Welt hinter der Art `KREATUR_DER_ART`, Markenladung am Ende). Renderfrei |
@@ -270,7 +317,7 @@ owns: *.ts, *.tsx
 | `kampf/Waffenlicht.tsx` | D1320: kleine Umgebungskarte nur für die feinen Waffen (Himmel, Baumlinie, Wiese); Stärke folgt dem Halbkugellicht |
 | `spieler/ausdauer.ts` | Ausdauer für Klettern und Springen. **Rennen zehrt bewusst nicht** — die Begründung steht in der Datei. Rein und getestet |
 | `spieler/klettern.ts` | Gehgrenze (41°, gleich `KLIPPE_AB_GRAD`) und wann eine Wand geklettert wird (`wandVoraus`, D954). Rein und getestet |
-| `spieler/sohlenkontakt.ts` | Stützpunkte aus den Stiefeln der sichtbaren Spielfigur für die Fußsetzung. |
+| `spieler/sohlenkontakt.ts` | D1550 · Stützpunkte der sichtbaren Stiefel für die Fußsetzung, Richtung und Ausdehnung der korrigierten Sohlen. |
 | `world/hausprofil.ts` | Maßstäbliche Firstdeckung und Giebelabschluss aus den örtlichen LoD2-Flächen. |
 | `world/schieberhaus.ts` | Betriebsfassade auf dem amtlichen, vierteiligen Dachkörper am Westufer. |
 | `world/kirche.ts` | D751 baut Kirchen aus Schiff, Chor und Turm; begrenzt Dächer aus dem amtlichen Modell auf 50°. |
@@ -307,7 +354,8 @@ owns: *.ts, *.tsx
 | `spieler/kimodolauf.ts` | D1338 · Zwei Doppelschritte aus Auf_Lauf am ganzen Körper, Stützpunkte am Spielrig, Ballenbahnen zum Sprint und Arme nach Fußphase für Auslauf und Wende. |
 | `figur/kimodo.ts` | D1338 · `?kimodo=1` führt den Antritt aus CMU 143_03 nach zurückgelegtem Weg, Lauf, Auslauf, Wende und Sprint nach Weg, Steigung und Fußphase. |
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |
-| `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader. |
+| `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader; läuft unter acht Bildpunkten je Faden aus (D1403). |
+| `spieler/schneiderstoff.ts` | D1690 · Förster unter `?schneider=1`, lokale Nah- und Fernfassung über `spieler/held.ts`. Gebackener Atlas, Stoffmaske, optionale Scans im Fadenlauf, Innenstoff und separate Stiefel mit dem bisherigen Lagenstoff. Stand in `?stube=dorf-foerster&schneider=1`. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. D1342: Umgebungslicht der dunklen Stoffe (`STOFFLICHT`) und gewählte Farbe des Oberteils (`faerbeOberteil`). |
@@ -315,22 +363,26 @@ owns: *.ts, *.tsx
 | `spieler/straehnen.ts` | D1230, Vorgabe seit D1346 (`?straehnen=0` ohne) · Einzelne Haarsträhnen als Bänder, die der Shader zur Kamera dreht, starr am Kopf, seit D1232 je feiner Figur eine Datei und auch an Dorfleuten (eingetragen: Brachgängerin, Magd, seit D1343 Brachgänger); aus der Ferne ein kleinerer Teil. Dünnt die Haarkarten darunter aus. `../tests/straehnen.test.ts` |
 | `spieler/wimpern.ts` | D1237 · Feine, gebogene Wimpern für alle feinen Köpfe statt der deckenden Bänder im Kopfnetz, gezeichnet wie die Kopfsträhnen, Wurzeln und Lidschlag aus dem Modell; ab 5 m nicht mehr gezeichnet (D1238) |
 | `spieler/haarmitte.ts` | D1230 · Mitte des Haars der Brachgängerin im Binderaum, für die Wölbung der Strähnen. |
-| `spieler/unterarm.ts` | D1351: zwei Zwischenknochen je Unterarm verteilen die Drehung der Hand bis zum Ellbogen, sonst schnürt der Ärmel am Handgelenk ein. Beim Laden aus `legeGestaltAn` (`held.ts`), Figurdateien unverändert; `?unterarm=0` zeigt den starren Arm. `../tests/unterarm.test.ts` |
+| `spieler/aermel.ts` | D1690 · Schneiderhemd des Försters aus dem Stand am Schlüsselbein binden, Beugung am Ellbogen halbieren, Handdrehung verteilen und vorberechnete Korrekturformen über Hilfsknochen und Shader steuern. [Bewegungstest](../tests/schneiderbewegung.test.ts) |
+| `spieler/unterarm.ts` | D1351: zwei Zwischenknochen je Unterarm verteilen die Drehung der Hand bis zum Ellbogen, sonst schnürt der Ärmel am Handgelenk ein. D1690 ergänzt am Schneiderhemd die Manschettendrehung und an der Hose je einen beweglichen Umschlag über dem Spann. Beim Laden aus `legeGestaltAn` (`held.ts`), Figurdateien unverändert; `?unterarm=0` zeigt den starren Arm. `../tests/unterarm.test.ts` |
 | `spieler/koerpermass.ts` | D1400: menschliche Maße (Schultern, Hüften, Arme, Hände) und entspannter Stand, beim Laden aus `legeGestaltAn` bzw. `haltungFuer`; Figur- und Bewegungsdateien unverändert. Vorgabe, `?koerper=0` zeigt den alten Stand. `../tests/koerpermass.test.ts` |
 | `spieler/fussik.ts` | **Füsse auf dem Boden** (D214): `loeseFuesse` vor dem Mixer aufrufen (D926), sonst addiert sich die Korrektur bei stillstehenden Beinkanälen auf; nach dem Mixer Hüfte senken und beide Beine per analytischer Zwei-Knochen-IK auf die Bodenhöhe unter dem jeweiligen Fuss beugen; Fussdrehung des Clips bleibt. Nur am Boden, nicht im Sattel. `?fuesse=0` schaltet ab. **D457:** `zweiKnochen` exportiert; mit `figurfein` setzt `figur/laufzeit.ts` `Koerperfein` die Füsse der Spielfigur (dazu Sohlenneigung, Standfuss, Schrittweite), `setzeFuesse` bleibt für Bewohner und als Weg bei `?figurfein=0` |
 | `spiel/reiten.ts` | Wer trägt (nur `quadruped` ab Mutation 2), Reittempo (seit D412 5 / 13 m/s aus `../content/bewegung.json`), Steigungsgrenze im Sattel, und ein Satz dazu, warum es noch nicht geht. Das Reittier aus D411 (Tragtier des Försterhofs) ist nur Entwurf in den Daten. **Seit D413** trägt nur ein tragfähiges Tier aus den Daten (`tragfaehig`, `traegt`), also heute keines — `?reitprobe=1` setzt die alte Regel (`traegtAlteRegel`) für den Test am M1 ein |
 | `spiel/schmiede.ts` | Schmiede (D177): Angebote je Waffe (3 Stufen, Harzverband/Herzfunke), bezahlen, `schadenFaktor` (+12 % je Stufe) — der Echtzeitkampf multipliziert Schaden und Haltungsschaden der Spielerin damit. Rein und getestet |
 | `spiel/belohnung.ts` | D393: löst Belohnungs-Kategorien (`aufwertung-1..4`, `verbrauch`, `werkzeug`, …) aus `content/belohnungen.json` in Gegenstand und Menge auf — `loeseMenge` für Mengenware, `verteile` über alle Vergabestellen, damit kein Unikat zweimal vergeben wird. Rein, vom Spiel noch nicht gelesen |
 | `spiel/oekonomie.ts` | D393: die zwei Aufwertungsachsen als Rechnung über `content/oekonomie.json` — `markenStufe`, `fassung`, `revierRuhig`, `schmiedeAus`, `flasche`, `todesverlust` (das Bündel) `braue` (D400: Dauersude aus Bruchstücken und Bossteil) `zaehlerStand` (D405: Eingriffe mit den Gewichten des Zählers) und `bilanz` je Spielweise (seit D405 mit Anteil der Ladungen fürs Wirken) für `tools/oekonomiesim.ts`. Rein, Entwurf: die Schmiede im Spiel läuft weiter über `schmiede.ts` **D416:** `bilanzMitRevieren` über die echten Reviere (`SimRevier`), gemeinsamer Schluss `abschluss`; Spielweise `meidet` (Umgeher meidet die äussere Hälfte). |
-| `kampf/baukasten.ts` | D403, Entwurf: leitet aus `content/waffenteile.json` eine Waffe ab — `koerper` (Masse, Trägheit, Spitze aus Kopf und Schaft), `faktoren` (Schlagzeit ∝ Trägheit^⅓, Energie, Impuls, Kosten, Reichweite gegen den Referenzbau), `leiteAb` (Format von `content/waffen/`), `regelWaffe` (Format von `WAFFEN`), `bauPreis`. Renderfrei, rein; importiert aus `echtzeit.ts` nur Typen. Vom Spiel nicht gelesen |
-| `kampf/geraete.ts` | D410, seit D1380 im Kampf (`geraetSchlag`, `entzuende`, `brenne`; `echtzeit.ts` `setzeGeraetAn`): Geräte mit Elementangriffen über `content/geraete.json` — `elementFaktor` (Wurzel des Kreisfaktors, dieselbe Dämpfung wie `funkenFaktor`), `wirkung`, `trifft`, `einsaetze`, `toetet`, `staerkste`. Renderfrei, rein; vom Spiel nicht gelesen, `echtzeit.ts` kennt keine Geräte |
-| `kampf/abflammgeraet.ts` | D1380: das Abflammgerät im Bild — Modell, linke Hand am Pistolengriff, Weg vom Gurt in den Anschlag, Kartuschentausch. `GERAETEBILD` meldet der Kampf, die Figur zeigt es. Nur mit `?geraete=1`; `../tests/flamme.test.ts`, `../tests/griff.test.ts`. |
+| `spiel/waffenbau.ts` | D1581–D1585 · `?waffenbau=1` verbindet Fundwaffen, Material und Verhärtete mit der Schmiedin. Teile und bezahlte Einsätze in `waffenStufen.werkstatt`, Schläge für Ortsfenster und Echtzeitkampf aus Haltemoment, Antriebsarbeit, Impuls, Kontaktbreite und Reichweite. `werkvergleich` liefert die geänderten Anzeigewerte. |
+| `kampf/baukasten.ts` | D403, Entwurf: leitet aus `content/waffenteile.json` eine Waffe ab — `koerper` (Masse, Trägheit, Spitze aus Kopf und Schaft), `faktoren` (Schlagzeit ∝ Trägheit^⅓, Energie, Impuls, Kosten, Reichweite gegen den Referenzbau), `leiteAb` (Format von `content/waffen/`), `regelWaffe` (Format von `WAFFEN`), `bauPreis`. Renderfrei, rein; importiert aus `echtzeit.ts` nur Typen. D1582 nutzt Körper und Schlagumrechnung im Spiel. |
+| `kampf/geraete.ts` | D410, seit D1380 im Kampf (`geraetSchlag`, `entzuende`, `brenne`; `echtzeit.ts` `setzeGeraetAn`): Geräte mit Elementangriffen über `content/geraete.json` — `elementFaktor` (Wurzel des Kreisfaktors, dieselbe Dämpfung wie `funkenFaktor`), `wirkung`, `trifft`, `einsaetze`, `toetet`, `staerkste`. Renderfrei, seit D1380 in `echtzeit.ts` |
+| `kampf/abflammgeraet.ts` | D1380: das Abflammgerät im Bild — Modell, linke Hand am Pistolengriff, Weg vom Gurt in den Anschlag, Kartuschentausch. `GERAETEBILD` meldet der Kampf, die Figur zeigt es. Seit D1586 gesperrt. `../tests/flamme.test.ts`, `../tests/griff.test.ts`. |
 | `kampf/flamme.ts` | D1381: Gasflamme als Raumkörper, Zungen am Getroffenen, Funken, Glutfetzen, Rauch. Zeichnet nur, solange etwas brennt. |
 | `kampf/flammenlicht.ts` | D1381: Schalter `GERAETE_AN` und das Licht der Flamme im Schlussbild (`scenes/Kontur.tsx`), ohne Lampe in der Szene. |
 | `kampf/gewicht.ts` | D420: Gewicht spürbar machen, nur Darstellung — `waffenkoerper` (Masse, Trägheit aus dem Baukasten-Referenzbau oder dem Modell), `schwung` (Baukasten-Schlagzeit absolut: Zeit, Tempo, Energie, Impuls, Bremszeit, Bremsweg), `schlagWucht`, `trefferImpuls`, `trefferstopp`, `kameraGesetzt`/`kameraErlitten`/`schlagRichtung`, `reaktion`, `toene`, `nachschwung` (Soll der Clips), `trefferBild` (alles für ein Ereignis). Daten `../content/gewicht.json`. Renderfrei, rein (`../tests/gewicht.test.ts`); importiert aus `echtzeit.ts` nur Typen. **Seit D427 verdrahtet** (Baukasten §27): Trefferstopp in `echtzeit.ts` `trefferstoppVon`, Kamerastoss über `kampf/kamerastoss.ts`, Reaktion des Leibs (`reaktionsVerlauf`, `wegVomAngreifer`) in `Kampfplatz.tsx` `zeichnePuppe`, Ton in `ton/kampfton.ts` (`../tests/trefferwucht.test.ts`) |
 | `kampf/bodenzeichen.ts` | D943: Warnfächer, Schwungfächer, Markenring und Fortschrittsbogen als eigenes Netz auf dem Gelände. |
 | `kampf/kamerastoss.ts` | D427: Kamerastoss bei Treffern, rein — `stosse` (der stärkere gewinnt, × Einstellung `kamerawackeln`), `klingeAb` (e-fach über `abklingen`), `stossVersatz` (Anteil in Schlagrichtung, Rest Zittern wie D171, Kameraraum). Gelesen von der Kamera in `scenes/RegionsSzene.tsx` (`../tests/trefferwucht.test.ts`) |
 | `kampf/kampfbild.ts` | D957/D958, rein: Schalter `KAMPFBILD` und `ZEICHEN`, Vorgabe seit D1246 (`?kampfbild=0`, `?zeichen=0`), `REGENTENZEICHEN` (`?regentenzeichen=1`, aus); `bisTreffer` und `zeichenSpannung` (Zeichen bei jedem Schlag gleich lange vor dem Treffer, auch vor Folgeschlägen), `ausholWelle` (Rumpf im Ausholen), `gangHuefte` (Hüfte in Laufrichtung), `klingenreflex`, `mitFestenKoerpern`. Werte in `content/figurgegner.json` `zeichen` und `kampfbild` |
+| `figur/gelenke.ts` | D1485–D1489 · Gewichte und Beugung der Hilfsknochen aus der Endpose, renderfrei. |
+| `spieler/gelenkbindung.ts` | D1485–D1489 · Bindet Haut und Kleidung im Nahbereich an die Hilfsknochen (`?gelenke=1`). |
 | `figur/inertial.ts` | D457: **Inertialisierung** der Clipwechsel (Bollo, GDC 2018), rein — `abklingKurve`/`abklingWert` (Polynom fünften Grades: beginnt mit Lage und Tempo des Versatzes, endet mit Lage, Tempo, Beschleunigung null; kein Überschwingen), `starteUebergang` (Versatz je Knochen als Achse + Winkel und Richtung + Betrag, Tempo aus den zwei letzten Posen), `wendeAn`. Flache Felder, nichts wird im Bild angelegt (`../tests/figurlaufzeit.test.ts`) |
 | `figur/kette.ts` | D457: `uebergangsDauer` (je Übergangsart aus `../content/figurlaufzeit.json`) und `hiebClipzeit` — Clipsekunde eines Hiebs aus Phase und Zeit der Regel; mit Kettenmarken steht der Clip bei `KOMBO_AB` in der Kettenpose und der gekettete Hieb steigt am Einstieg ein, ohne Marken die Zuordnung von D168/D171. Ändert keine Regel |
 | `figur/clipmarken.ts` | D457: Leser für die Clipmarken von D456 (`../content/clipmarken.json`, Schema `Clipmarken`) → `einstieg`, `kettenpose` (`kette`), `halt` in Clipsekunden; ohne Datei oder Clip leer, Unbekanntes wird übergangen. Kein zweites Schema |
@@ -372,6 +424,14 @@ owns: *.ts, *.tsx
 | `world/wehrwasser.ts` | D660 · Nahwasser aus den veröffentlichten Wasserbändern und Fallstreifen. |
 | `world/wehrblock.ts` | D684 · Einstand des ersten Wasserblocks am Wehr. |
 | `ui/heldVorschauKamera.ts` | D709 · Abstand und Bildausschnitt für Gesicht und ganze Figur im Editor. |
+| `spieler/figurenwahl.ts` | D1601–D1608 · Vorlagen, Größenmaß, Zufall und alte Spielstände. |
+| `spieler/gesichtsform.ts` | D1601–D1608 · Verformung am gebundenen Kopf, Iris und Hautmerkmale. |
+| `ui/Figureneditor.tsx` | D1601–D1608 · Sieben Gruppen mit Tastatur, Maus und Standardpad. |
+| `ui/Figureneditor.css` | D1601–D1608 · Editoraufteilung, Auswahl und Fokus auf der gemeinsamen Oberfläche. |
+| `ui/Figurenbuehne.tsx` | D1601–D1608 · Stadel, Beleuchtung und Standbewegung. |
+| `ui/buehnengeraet.ts` | D1608 · Gebundene Heuballen mit instanzierten Halmen und verbeulte Milchkanne mit Tragebügel. |
+| `ui/buehnenkamera.ts` | D1601–D1608 · Kamerafahrt und Ausschnitte in Metern. |
+| `ui/Figurenbilder.tsx` | D1601–D1608 · Vorlagenreihe und Spielerporträt im Ortsfenster. |
 | `ui/heldEditorEingabe.ts` | D691 · Steuerkreuz und Bestätigung bei der Figurenwahl. |
 | `ui/kampfmenueEingabe.ts` | D683 · Knopffokus, Richtung und Bestätigung im Kampf. |
 | `world/nahlaub.ts` | D727 · Laub dicht vor der Kamera gerastert ausblenden. |
@@ -394,7 +454,7 @@ owns: *.ts, *.tsx
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
 | `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
-| `scenes/vorladen.ts`, `scenes/bildarbeiter.ts` | D930 · Bilder im Nebenprozess aufbereiten und Programme für das wirkliche Zeichenziel übersetzen, damit Laden und erstes Zeigen nicht stocken. |
+| `scenes/vorladen.ts`, `scenes/bildarbeiter.ts` | D930 · Bilder im Nebenprozess aufbereiten und Programme für das wirkliche Zeichenziel übersetzen, damit Laden und erstes Zeigen nicht stocken. D1721 · Mit `?bildzeit=1` Wimpern der Nahfigur einmal im separaten Zeichenziel vorbereiten. |
 | `scenes/nahfigur.ts` | D920 · Feines Modell eines Bewohners erst in der Nähe laden, an dasselbe Skelett binden und gegen das leichte tauschen, ohne Sprung in der Bewegung. |
 | `scenes/Wassereimer.ts` | D864 · Zwei Blecheimer mit blauem Garn, ein Netz, ein Material. |
 | `scenes/Eimertraeger.tsx` | D797 · Der Eimer an der linken Hand der Spielfigur oder abgestellt am Boden. |
@@ -420,6 +480,13 @@ owns: *.ts, *.tsx
 | `ui/Ortsfenster.tsx` | Zuflucht und Bewohner in einem Fenster: rasten oder Aufträge annehmen und abschließen. Kein Dialogbaum |
 | `world/norduferboot.ts` | D646 · Kahn und Werksspind im Schuppen, geschlossen und nach Entnahme. |
 | `ui/Stube.tsx` | Raum hinter dem Ortsfenster (D242): eigener Canvas mit dem Raum aus `world/stube.ts`, Fenster- und Glutlicht, Bewohner in seiner Weltgestalt; Welt steht still. `?stube=<ortId>` |
+| `ui/Stubenbild.tsx` | D1655 · Aufbau und Freigabe der Raumgruppe im offenen Fenster, Stadel nur bei Änderungen neu zeichnen. |
+| `ui/Stubenspalte.tsx` | D1652–D1654 · Auswahl, Seiten mit vollem Wortlaut und feste Befehle im Ortsfenster. |
+| `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle. |
+| `world/stubenbau.ts` | D1646 · Werkstoffe und Holzmaserung, Geometrie zusammenfassen und freigeben. |
+| `world/stubenausstattung.ts` | D1646–D1648 · Raumhülle, Fenster, Tresen, Zapfanlage, kalte Esse und Werkbank. |
+| `world/stadellager.ts` | D1649, D1620 · Torfwand, Feldbett, Segeltuchrucksack, Stroh, Brettkiste und Petroleumlicht. |
+| `world/stubental.ts` | D1650, D1620 · Optionale Spielaufnahme hinter Fenster und Tor, gemaltes Ersatzbild und feste Mondnacht für die Rast. |
 | `ui/Stockanzeige.tsx` | Zwei Daumenknüppel, die dem Finger folgen statt in einer Ecke zu stehen — sichtbar nur, solange ein Finger liegt. Rückmeldung vom Gerät war „kein sichtbarer Stick“: Ohne Anzeige sieht man weder, wo der Stock angesetzt hat, noch ob der Finger noch greift. Liest einen Ref über `requestAnimationFrame`, `pointerEvents: none` (D89) |
 | `ui/Kampfanzeige.tsx` | Kampf-HUD für `?kampf=1`: eigenes Leben, Leben und Haltung des aufgeschalteten Ziels, kurze Meldung. Liest `KampfStand` per requestAnimationFrame, kein React-State je Bild. Legt Phase/Abstand als data-Attribut ab — das liest `tools/mess/kampf.mjs` |
 | `ui/Lebensbalken.tsx` | D1245 · zeichnet die Lebensbalken über den Gegnern und den breiten beim Regenten, Vorgabe an, `?lebensbalken=0` schaltet ab |
@@ -443,7 +510,7 @@ owns: *.ts, *.tsx
 | `world/osm.ts` | OSM- und EU-DEM-Abruf, Weltdatentypen (`Weltdaten`, `Biom`), Biom-Ableitung, Spawn-Zonen |
 | `world/palette.ts` | **Die eine Palette** (D117): jede Materialfarbe der Welt — Biome, Haus, Bäume, Attrappen, Materialrollen der Attrappen (Gruppe `kenney`, D74 → D120), Wege, Wasser, Fels, Streu, Elemente, Befall, Chitin, Figur, Hemisphärenboden und das Kreaturband für Fremdmodelle. Alle Generatoren lesen daraus; kein Hex-Literal mehr in `terrain.ts`, `props.ts`, `baum.ts`, `baender.ts`, `klippen.ts`, `streuung.ts`, `kreaturgestalt.ts`, `figur.ts`. Zahlen dazu mit `npm run palette` (101 Farben, Leuchtdichte Median 0,141, Sättigung Median 0,50) |
 | `world/stube.ts` | Innenräume (D242): `baueStube(art, id)` — Stube, Wirtsstube, Stadel, Schuppen, Werkstatt aus Kisten mit Vertexfarbe, Saat = Ort-Id; liefert Fenster, Glut, Figurplatz, Kamera |
-| `world/stimmung.ts` | D198: Stimmungen (`STIMMUNG`, `Stimmung`, `HEMI_BODEN`, `HEMI_BODEN_TAG`) als reine Daten ohne Szene — `RegionsSzene.tsx` und `../tools/lichtcheck.ts` importieren von hier. Tageslauf und Messparameter (`?stimmung=`) bleiben in der Szene |
+| `world/stimmung.ts` | D198: Stimmungen (`STIMMUNG`, `Stimmung`, `HEMI_BODEN`, `HEMI_BODEN_TAG`) als reine Daten ohne Szene — `RegionsSzene.tsx` und `../tools/lichtcheck.ts` importieren von hier. Tageslauf in `world/tageslicht.ts`, Messparameter (`?stimmung=`) in der Szene |
 | `world/terrain.ts` | Terrain-Mesh mit Vertex-Farben und **Gebäude**: orientiertes Dach, Sockelband, Gesims je Geschoss, Haustür mit Vordach, Fenster mit Fasche, Bank und Läden, Geranien, Bretterschalung, Sparren- und Pfettenköpfe, Ziegelreihen, First, Rinne, Fallrohr, Kamin, Balkon, Holzstapel (D119). **Umlaufrichtung (G-128):** `quad` nimmt Punkte im Uhrzeigersinn von aussen, der Grundriss wird je Gebäude vereinheitlicht, und alles ohne Grundrisskante geht über `quadNach(…, aussen)`. `orientierteHuelle()` ist die eine Achse, aus der Dach, Balkon und Garten kommen. Wände reichen bis `FUNDAMENT_MAX` unter den Sockel (G-71). Wege und Gewässer sind seit D73 nicht mehr hier. **Seit D90 ein Giebelfeld je Grundrisskante** statt zwei fester an den Hüllenenden — jede Kante eines Winkelgrundrisses endete vorher unter einem höheren Dach, und dazwischen war nichts. Der Balkon sitzt an der gefundenen Wand statt an der Hüllenkante, seine Stützen reichen bis zum Boden, und seine Tiefe ist auf den Dachüberstand begrenzt Seit D162: **Giebelfelder an der Firstlinie geteilt** — davor war das Feld ein Viereck über die ganze Kante, also eine Sehne unter dem Dachzelt, und bei 2.020 von 2.020 Gebäuden fehlte der Giebel (Klaffmass p50 3,23 m). Dazu die **Hanghebung**: 16 Häuser auf Steilhang werden angehoben, bis die Traufe das bergseitige Gelände erreicht, mit passend tieferer Stützmauer. ; D296: `?fenstertiefe=1` stanzt Fenster aus Putz/Brettern, Scheibe 18 cm zurück, vier Laibungen und Faschenring. |
 | `world/osm.ts` | OSM → Weltdaten: Höhen, Biomraster, Linien, Wege, Gebäude, Spawnzonen. Das Biomraster stempelt **Siedlung aus Gebäuden** (zwei in 20 m, D77) — ohne das standen 79 % der Häuser auf Wiese (G-81) |
 | `world/props.ts` | Verteilung, Varianten und Farben der Vegetation. `VARIANTEN` trägt Datei und **reale Höhe** je Variante (der Bauplan steht in `tools/propbau.ts`, D120) — Gras reicht damit von 0,18 bis 0,85 m statt einer wegnormierten Einheitshöhe (G-77). `KENNEY_FARBE` bildet Kenneys Materialrollen auf die Projektpalette ab. `verteileProps` setzt nichts mehr in einen Grundriss (G-82) |
@@ -457,7 +524,7 @@ owns: *.ts, *.tsx
 | `world/wehrbett.ts` | D568 berechnet für beide Bacharme am Stauwehr den Pegel, die Rinne, das Querprofil und den Übergang in das Höhenfeld. |
 | `world/staubecken.ts` | D1028: Staubecken des Flussvaters (Vorgabe seit D1365, `?staubecken=0` zeigt den alten Bach): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. D1313: breitere Rinne für den grossen Flussvater; D1315: Fundstück ans Ufer versetzt. D1361: Vorgabe hängt an `WELSVORGABE` in `echt.ts`. D1366 (`?flut=1`): derselbe Bau mit dem Plan `flut` überschwemmt den Talboden. Ohne three.js. |
 | `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. D1366: Schwemmsaum der Überschwemmung; der Verhau steht seit D1367 in `world/treibholz.ts`. |
-| `world/treibholz.ts` | D1367 (`?flut=1`): Lage der Stämme, Wurzelteller, Äste und Stäbe im Holzverhau und auf dem Hochwasser, mit Treibweg, Ruhelage nach dem Auslaufen und Sperrkreisen für die Kollision. Ohne three.js. |
+| `world/treibholz.ts` | D1367 (`?flut=1`): Lage der Stämme, Wurzelteller, Äste und Stäbe im Holzverhau und auf dem Hochwasser, mit Treibweg, Ruhelage nach dem Auslaufen und Sperrkreisen für die Kollision. D1530 ergänzt die gemeinsame Fahrt und den Kontakt beim Schwimmen. Ohne three.js. |
 | `world/flutpegel.ts` | D1367 (`?flut=1`): gemeinsamer Pegel der Überschwemmung und sein Fall nach dem Sieg; Wasser, Schlammrand und Deckel lesen denselben Wert. Ohne three.js. |
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
@@ -467,25 +534,60 @@ owns: *.ts, *.tsx
 | `world/regionslicht.ts` | D567 liest das gemeinsame Binärformat und packt Himmelslicht und Sonnenreflexe der aktuellen Karte in eine 3D-Textur. |
 | `world/feldwegrelief.ts` | Standortfeste Höhe von Fahrspuren, Rücken und Schultern auf unbefestigten Feldwegen. |
 | `world/wiesenrelief.ts` | Standortabhängige Höhe der Wiesen zwischen Wegen, Gebäuden und Gewässern. |
-| `world/halmsohle.ts` | Kontakt der Graswurzeln mit den Dreiecken im ausgefahrenen Weg. |
+| `world/halmsohle.ts` | Kontakt der Graswurzeln mit den Dreiecken im ausgefahrenen Weg und auf der Fernwiese (D1540). |
 | `world/lod.ts` | Terrain-Detail: 5 LOD-Stufen (2/4/8/16/32 m), hangabhängiges Mikrorelief in 4 Oktaven (<1,2 m), Schürzen gegen Kachelrisse. `hoeheAufFlaeche` und `spiegelAufFlaeche` geben die **gezeichnete** Fläche auf einer wählbaren Stufe — auf dem Dreieck, nicht bilinear (G-74). `aufsatzboden()` ist die einzige Höhenquelle für Gebäude; Szene und Werkzeuge hatten vorher je eine eigene (G-73) **Höhe seit D162 wirklich bilinear** — die Gewichte liefen durch `glaetten`, und Smoothstep hat Steigung null an den Enden: waagerechte Terrasse an jeder DEM-Rasterlinie, gemessen Steigung 0,003 an der Linie gegen 0,54 dazwischen. Das war das Karo auf den Hängen. Ausserdem `bodenfarbe()`: Biomfarbe je Vertex, vier Rasterzellen weich gemischt statt der nächsten genommen; der Vertex-Jitter ist gestrichen. |
 | `world/boeschung.ts` | D528: gemeinsame Geländegewichte für Fels, Hangschutt, Moos und Ufersaum in Spiel und Blender-Export. |
 | `world/bodenmaterial.ts` | Seit D201 glatt schattiert (Normalen aus dem Höhenfeld, `lod.ts`), Fels und Schutt nach Hangneigung; `?bodenkantig=1` stellt das alte Flat Shading für den Vergleich her. Bodenmaterial mit prozeduraler Oberflächenvariation im Shader — zwei Oktaven Rauschen aus der Weltposition, null Bytes Textur; D157: gefiltertes Normalenrelief von 8 mm |
-| `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. |
+| `scenes/WasserUmgebung.tsx` | D157: Spielhimmel als gefilterte Reflexionskarte. Optionale Stauwehr-Probe `?wasserreflex=1`: gedrosselte lokale Szenen-Cubemap, Standard bleibt Himmel; kein parallaxenkorrekter Spiegel. D1666 · Lokale Aufnahme der Regenumgebung über sechs Bilder. |
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
-| `scenes/Hofkraut.tsx` | D747: zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
-| `scenes/Bergwiese.tsx` | D1461 (Vorgabe, `?bergwiese=0` aus): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. |
+| `scenes/Hofkraut.tsx` | D1635 · Hoher Saum am Wohnblock mit `dorfheute=1`. D747 zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
+| `scenes/Bergwiese.tsx` | D1461 (Vorgabe, `?bergwiese=0` aus): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. D1536 mit Grasfluss eigener Auslauf für Rispen und Altgras. |
 | `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe aus, `?wirtshof=1`). |
+| `engine/bachfein.ts` | D1705–D1708 · Gebietsspeicher, Abflussgrenze, Lichtverlust und Schaumtransport. |
+| `spiel/bachfein.ts` | D1705–D1708 · Sechs Messgruppen und gemeinsamer Pegel aus dem Wetterkalender. |
+| `world/bachoberflaeche.ts` | D1705–D1708 · Schaumfeld in Fließkoordinaten, Aufprall, Wellenneigung und Regenringe im Wasserband. |
+| `world/bachlicht.ts` | D1705 · Lichtweg, RGB-Durchlass über Kies und Pegelversatz im Wasserband. |
+| `world/wildbach.ts` | D1636–D1645 · Kartenanschlüsse, Abfluss, Stufen, Nahrelief und Wasserband bei `?wildbach=1`. |
+| `world/wildbachform.ts` | D1636 · Findlingsscans, Geschiebe und Bruchstamm für sichtbare Körper und Tritte. |
+| `world/wildbachufer.ts` | D1636 · Setzt Fels, Kies, Bruchholz, Wurzeln und Uferpflanzen an die gezeichnete Sohle. |
+| `scenes/Wildbach.tsx` | D1636 · Uferinstanzen, Trittflächen und Gischttropfen im Nahbereich. |
 | `world/bachplatz.ts` | D1081: Bett, Stufen und Schöpfbecken des Bachs am Unterstand, renderfrei (`?stueck=1`). |
 | `world/bachplatzbau.ts` | D1081: Lagen von Stufenblöcken, Kies, Kniesteinen, Durchlass, Zaunrest und Bewuchs, renderfrei. |
 | `scenes/Bachplatz.tsx` | D1081: zeichnet diese Lagen, Platten sind Trittfläche. |
-| `world/bachsteg.ts` | D1080: zwei Bohlen auf Flachsteinen über den Bach, Maße, Lage und Netze (`?stueck=1`). |
+| `world/bachsteg.ts` | D1080: zwei Bohlen auf Flachsteinen über den Bach, Maße, Lage und Netze (`?stueck=1`, seit D1494 auch `?bewohner=1`). |
 | `scenes/Stuecksachen.tsx` | D756: großer Eimer am Becken, drei Hasen und Spuren im Schlamm für „Der Eimer“, statt der Fundsäulen (`?stueck=1`). |
 | `world/lichtung.ts` | D756: Lichtung um den Wolfsposten: Altbäume weichen, Jungwuchs und liegendes Holz bleiben (`?stueck=1`). |
 | `world/kronenzweig.ts` | D755: Laub der dichten Felsmuldenkronen: gewölbtes Licht, Durchlicht, Wind, Schatten (`?kronendicht=1`). |
 | `world/muldenhang.ts` | D755: Sträucher und junge Buchen am Hang über der Felsmulde, eigener Zufallsstrom (`?muldenstoff=1`). |
 | `world/uferlicht.ts` | D757: Kaustik am Grund und Nassrand der Ufersteine im Felsmuldenbecken (`?uferlicht=1`). |
+| `world/tageslicht.ts` | D1532 · Tageslauf nach Uhr, mit `?sonnenstand=1` nach Sonnenhöhe, Dämmerungssaum und Mondlicht. |
 | `world/sonnenlauf.ts` | D758: Bahn von Sonne und Vollmond nach Breitengrad, Jahreszeit und Uhr; liefert Richtung, Lichtanteil und Sichtbarkeit der Scheibe. |
+| `world/dorfdeckung.ts` | D1621 · Dachfelder, überdeckte Pfannen und Rinnenquerschnitt in Metern. |
+| `world/dorfheute.ts` | D1621–D1635 · Schalter, Bauzeit und Pflegezone nach ADR-0017. D1700–D1702 mit Einzelvergleichen über `dorfmess`. |
+| `world/dorfkalk.ts` | D1635 · Kalkschollen und Setzrisse an den geschlossenen Wandfeldern im Dorf. |
+| `world/dorfteil.ts` | Instanzachsen in Weltmetern und Aufnahme je Haus. |
+| `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
+| `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. D1701 ergänzt verzweigte Hafttriebe mit freien Spitzen an 506. |
+| `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |
+| `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen in sechs Puffern und aktualisiert geänderte Bereiche. |
+| `scenes/Musterhalle.tsx` | D1635 · Nur Œntal 1684 bei `?dorfheute=1`. Bestand als Fernfassung, laden in Tornähe. |
+| `scenes/Musterhaus.ts` | Fügt die Teile im lokalen System der Toröffnung zusammen. |
+| `scenes/Dorfgras.ts` | D1635 · Gescannte Begleitpflanzen in zwei Stufen mit Wind und Schattenempfang bis 14 m. |
+| `scenes/Rasenstufen.ts` | D1635 · Kamerawahl der Rasenstücke, drei Instanzpuffer, Wind, Blattlicht und Höhenübergänge bis 40 m. D1700 wechselt die Profile im selben Stück. |
+| `scenes/Musterstufen.ts` | D1635 · Schattenhülle mit offenen Fenstern und Tor, zwei Entfernungsstufen für Halle 1684. |
+| `scenes/Musterbau.ts` | Geteilte Formen, Fasen, Materialkarten, Instanzlisten, gebündelte Nahmodelle und lokales Werkstattlicht. |
+| `scenes/Musterwand.ts` | Wandraster mit echten Öffnungen, Putzbruch, Fensterprofilen und Rissen. |
+| `scenes/Musterdach.ts` | Deckung, Reparaturblech, Solaranlage und Entwässerung. |
+| `scenes/Musterwerkstatt.ts` | Rolltor, eingerichtete Werkstatt, Arbeitslicht und Wassertonne. |
+| `scenes/Mustergarten.ts` | Brennholz, Beet, Kräuter, Ranken und Trittspur am Tor. |
+| `world/putzbruch.ts` | D1635 · Renderfreie Putzschichten, Schollen, Höhenkarte und Schutt in Wandmetern. |
+| `scenes/Putzrelief.ts` | D1635 · Gemeinsame Putzkarte, Nahparallaxe aus hauspom, Schatten und gefilterte Rissdeckung. |
+| `scenes/Blockputz.ts` | D1635 · Schneidet geschlossene Felder von 1709 und setzt die Bruchstücke auf das Gelände. |
+| `scenes/Dorflaub.ts` | D1635 · Beidseitiges Himmelslicht für die Kletterpflanzen. D1701 · Auslichten der Efeukarten, Blattadern, Streulicht und Himmelsglanz an 506. |
+| `scenes/Dorfblock.ts` | D1635 · Altputz, Blattbüschel, Laubverdeckung, Hasel und Hartriegel am Wohnblock 1709. |
+| `scenes/Dorfteile.tsx` | D1621 · Instanzpuffer für vollständige Hausgruppen und Wohnblock 1709. D1700 prüft Pfannen und Ranklaub auch an der Straße. |
+| `scenes/Dorfputz.ts` | D1635 · Gemeinsame Kalkscans, Fernzeichnung und ein Nahpuffer für alle Hauskacheln. D1702 mit gedrehtem Altputz, Höhenmischung und nicht periodischen Feuchtespuren. |
+| `world/kalkfilter.ts`, `scenes/kalkarbeiter.ts` | D1702 · 25-cm-Hochpass für zwei Kalkfarben im Nebenprozess, außerhalb des intakten Fensters gespiegelt. |
 | `world/hausausbau.ts` | D759: Fensterplätze, Läden, Kreuzstock, Laube, Straßenseite, Anstrich, Dachfarbe und Schlusslage des Hausmaterials (`?hausausbau=1`). |
 | `world/hausaufnahme.ts` | D1410: Aufmaß eines Hauses (Umriss, Dach, Fenster, Tür), gemeldet vom Hausgenerator in `terrain.ts`. |
 | `world/altbau.ts` | D1410: Altbau-Baukasten für jedes aufgemessene Haus: Wände mit Öffnungen, Fenster, Tür, Pfannendach, Rinne, Fallrohr. |
@@ -499,6 +601,9 @@ owns: *.ts, *.tsx
 | `scenes/Torfstadel.tsx` | D1430: Torfstadel am Filzenrand bei Dämmerung samt Laterne, Pfützen und Horsten (Vorgabe an, `?torfstadel=0` aus). |
 | `world/torfstadel.ts` | D1430: Lagen am Torfstadel: Torwand, Tor, Laterne, Torfstapel, Bank, Werkzeug, Kerben, frischer Torf, Mulden mit Wasserstand, blanker Torf, Horste, Gehölz, Hindernisse, Stunden. |
 | `world/torfstadelbau.ts` | D1430: Netze dazu: Bretterwände mit Fugen, Brettertor, Legschindeldach, Torfsoden, Laterne, Torfboden, Horste. |
+| `world/dorfboden.ts` | D1635 · Gescannte Grasnarbe mit Höhen, Normalen, Verdeckung und Rauheit im vorhandenen Geländematerial. |
+| `world/dorfwiese.ts` | D1635 · Standorte, Halmhöhe und Dichte auf drei Wuchsskalen vor Halle 1684, Trittspur und hoher Saum vor 1709. |
+| `world/dorfrasen.ts` | D1635 · Vier gespiegelte und gedrehte Grundrisse, Geländeprobe je Halm und Querschnitte der drei Stufen. |
 | `world/bergwiese.ts` | D1461: Bestand der Bergwiese je Zelle (Rispen, Altgras, fünf Blumen in Gruppen, Höhenzüge); renderfrei. |
 | `world/bergwiesenbau.ts` | D1461: Netze dazu, nah und fern, und das Material mit der Windwelle des Halmteppichs. |
 | `world/trittboden.ts` | D1436: Kachel mit Schuhtritten und Fasern (Neigung, Höhe, Fasern) für weichen Boden an Torfstadel und Wirtshaus; renderfrei, aus fester Saat. |
@@ -517,6 +622,8 @@ owns: *.ts, *.tsx
 | `world/strassengehoelz.ts` | Versetzt vorhandene regionale Sträucher und Jungbäume in offene Straßenbankette. Schützt Fahrspur, Zugänge, Torf, Steilhänge und belegte Stammplätze. |
 | `world/streuung.ts` | Nahfeld-Streuschicht: deterministische Steine und Äste im 22-m-Umkreis, beim Gehen nachgezogen. Antwort auf „0 Props im 10-m-Umkreis“. D366: die Grasbüschel (sechs breite gebogene Halme, D121/D336, Hof-Vorfeldhorste D308ff.) sind entfernt — Gras trägt nur noch der Grasteppich. |
 | `world/waldholz.ts` | Ordnet Waldholz auf trockenem, freiem Waldboden an. Verankert freigespülte Wurzeln am nächsten ausgewachsenen Stamm und richtet die beiden Totholzscans an der Hangneigung aus. |
+| `world/grasfluss.ts` | D1535–D1542 · Übergabe über 30 m, Halmdeckung, Ufermaske, Blattneigung und sichtbarer Anteil des linearen D1461-Mittels für Fernkarten, Spitzen und Gelände (Wiese 12 m, Hof 8 m). |
+| `world/grasspitzen.ts` | D1535 · Instanzierte Halmspitzen an den Kanten des aktiven Geländerasters und am Gegenhang. |
 | `world/grasteppich.ts` | **Einzelhalme im Nahbereich auf der GPU** (D211): eine `InstancedBufferGeometry` (Halm mit 5 Dreiecken, ~67.600 Instanzen bei 0,2 m Zelle in 52 × 52 m), Lage/Höhe/Drehung/Farbe/Wind aus der Weltzelle im Vertex-Shader, Boden und Dichte aus einer 1-m-Feldtextur, die die CPU alle 4 m neu füllt (Biom, Wasser, Hang, `wegTest` aus `props.ts`, `gesperrt`). Wind als laufende Welle plus Böen. `?aus=teppich` schaltet ab. `?grasstruktur=1` aktiviert die Wiesenvariation (D255). Das Stauwehrprofil zeigt Grasbüschel (`uferhalme=3`, D534). `uferhalme=2` ruft D533 als Vergleich auf. |
 | `world/laubkarten.ts` | **Foto-Blattkarten auf Kronenhüllen** (Vertikalschnitt Stauwehr, `?laubkarten=1` oder `?echt=1`): streut instanzierte CC0-Zweigkarten flächengewichtet auf Blender-Kronen (Laub, Nadel, Weide), schattiert mit der Hüllnormale, Durchlass im Gegenlicht; der Klumpen wird 40 cm innen zum dunklen Kern (`schrumpfeHuelle`). Seed-deterministisch, höchstens 60.000 Karten je Hülle |
 | `world/echt.ts` | **Schalter des Vertikalschnitts „so echt wie möglich“** (11.11.2026): `?echt=1` schaltet alles ein; einzeln `?laubkarten=1` (Foto-Blattkarten), `?ufer=1` (gestempelte, trockene Bachzellen zählen in `lod.ts` als Wiese: Farbe, Gras, Streu), `?stamm=1` (Rinde + Stammfuss an Szenenstämmen), `?abgleich=1` (Farbabgleich im Zwischenbild), `?aoruhig=1` (Bayer-AO + 4×4-Weichzeichnung), `?bett=1` (Querbett, `lod.ts`), Schattenkarte 4096 unter `echt=1`, `?msaa=`; `?wasserreflex=1` (D255) nur einzeln, nicht in `echt=1`. `?x=0` nimmt einen Teil aus `echt=1` heraus. Vorgabe unverändert · **D269:** `?malerei=1` = `echt=1` + `pinsel` (Weg B) + `kuwahara` (Weg C, Malfilter in `Kontur.tsx`); `&pinsel=0` / `&kuwahara=0` trennen D433: `?aframe=1` (`AFRAME_AN`) = `?echt=1` plus A-Frame-Darstellung. |
@@ -554,17 +661,39 @@ owns: *.ts, *.tsx
 | `ui/schlankeSicht.ts` | D1440 · Wann die schlanke Anzeige zu sehen ist. |
 | `ui/Spielerwerte.css` | D712 · Gemeinsame Anzeige für Leben, Ausdauer, Sprint und Beutel. |
 | `ui/Spielerwerte.tsx` | D712 · Leben und Ausdauer in der Welt und im Echtzeitkampf. |
+| `ui/oberflaeche.ts` | D1609–D1620 · Adressschalter für die gemeinsame Oberfläche. |
+| `ui/Oberflaeche.css` | D1609–D1620 · Jost, Farben, Auswahl, Eingabe, Dialoge und Anzeigen. |
+| `ui/klebeband.svg` | D1609–D1620 · Gerissener Klebestreifen für Auswahl und Kartenfalze. |
+| `ui/Register.css` | D1609–D1620 · Seitenaufteilung für Menü, Heft und Einstellungen. |
+| `ui/Ortsbild.css` | D1609–D1620 · Lesespalte im Raum, Gespräch und Untertitel. |
+| `ui/Heftbild.tsx` | D1609–D1620 · Kariertes Ringheft und Bleistiftskizze. |
+| `ui/Pegelstab.tsx` | D1609–D1620 · Emaillelatte für das Ladebild. |
+| `ui/Wanderkarte.tsx` | D1609–D1620 · Kartenblatt, Legende und bekannte Wegtexte. |
+| `ui/Wanderkarte.css` | D1609–D1620 · Falze, Maßstab und Kartensignaturen. |
+| `ui/kartenausschnitt.ts` | D1609–D1620 · Maßstäblicher Ausschnitt aus der Begehung und Lichteinfall auf das Höhenraster. |
+| `ui/Spielbildspeicher.tsx` | D1609–D1620 · WebP aus der Regionsszene beim Schreiben, nur mit Oberflächenschalter. |
+| `spiel/platzvorschau.ts` | D1609–D1620 · Aktive Spielzeit in Millisekunden und Zeitangabe für die Platzliste. |
+| `ui/kartenumriss.ts` | D1620 · Geschlossene Biomgrenzen, Glättung mit festem Höchstabstand, Ufer und Strichbreiten. |
+| `ui/kartendruck.ts` | D1609–D1620 · Geländedruck, Wegspur, Begehungsmaske und Kartenwissen. |
+| `ui/Beutel.css` | D1609–D1620 · Aufteilung von Vorrat, Vorschau und Wirkung. |
+| `ui/buegelflasche.ts` | D1620 · Eigene Sachzeichnung der Bügelflasche für Vorschau und Auswahl. |
+| `ui/Beutelbild.tsx` | D1609–D1620 · Sachzeichnungen, Sudbild und Modellvorschau. |
+| `ui/Fundzeichnung.tsx` | D1609–D1620 · Freigestellte Sachzeichnungen von Funden ohne eigenes Modell. |
+| `ui/fundmodell.ts` | D1609–D1620 · Einmalige Aufnahme der Waffen und der Schafgarbe. |
 | `ui/MenueBeutel.tsx` | D712 · Beutelauswahl und Gegenstandswirkung. |
 | `ui/Sudflasche.tsx` | D900 · Schlucke der Sudflasche unter den Lebenswerten, zugleich Knopf zum Trinken. |
 | `ui/benutzeKleintier.ts` | D901 · Anschluss der Kleintiere an die Szene: sammelt nahe Tiere, misst das Tempo der Figur, führt den Griff. |
 | `ui/benutzeKraeuter.ts` | D907 · Anschluss der Kräuter: meldet die Sammelstelle in Griffweite, zählt die Wirkung nach dem Schluck herunter und heilt außerhalb des Kampfs nach. |
 | `world/hausplanum.ts` | D740 · Bauplätze: Gelände und Fußbodenhöhe jedes Hauses gemeinsam, Wege und Gewässer unberührt. |
-| `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. |
+| `world/freitreppe.ts` | D740 · Stufen und Rampen vor Türen über dem Gelände. D1498 · `?hauszugang=1` prüft das Vorfeld und gründet Podeste, Stufen und Rampen im Geländenetz. |
 | `world/haussitz.ts` | D712 · Antritt auf festen, trockenen Boden und vorhandenes Fundament begrenzen. |
 | `world/haustuerstandort.ts` | D712 · Prüft den Antritt an alternativen Eingangswänden. |
 | `world/zwischenland.ts` | D712 · Geländerelief zwischen Nahkacheln und Fernring. |
 | `spieler/steuerung.ts` | Eingabe für Bewegung, Blick und **Sprung** (Leertaste, Tippen unter 12 px auf der rechten Hälfte). Touch **und** Tastatur/Maus. Zustand im Ref statt im State — 60 Re-Renders je Sekunde wären sinnlos. **Seit D89 zwei Ratenstöcke statt Wischen** (nur für Touch — die Maus zieht weiter, sie hat unbegrenzten Weg): Der Ausschlag setzt `drehRate`/`neigRate`, also dieselben Felder wie die Tastatur; vorher lief der Blick über die zurückgelegte **Strecke**, und eine halbe Drehung brauchte bei 320 px/rad drei bis vier volle Wischer. `touch-action: none` und `pointermove`/`up` am `window` statt `setPointerCapture` am Element — das war die Ursache dafür, dass zwei Finger nicht gleichzeitig ankamen |
 | `spieler/figur.ts` | Spielerfigur, 1,8 m: eine **Wanderin** mit Kapuze, Jacke, Halstuch (der eine Akzent), Rucksack mit Rolle, Hose und Stiefeln, acht Töne aus `PALETTE.figur`, unter 700 Dreiecke (D126). Teile Rumpf/Bein/Arm mit Drehpunkt im Gelenk, damit die Szene sie gehen lässt |
+| `spieler/kamerafrei.ts` | D1506–D1510 · `?kamerafrei=1` prüft den Kameraarm und die Fahrt als Kugel, hält den Ausweg an Kanten und rahmt beide Kämpfer. |
+| `spieler/kameradach.ts` | D1508 · Dreiecke aus den Hauskacheln, Kugel gegen Traufe und Vordach. |
+| `world/kameralaub.ts` | D1509 · Sicht auf Figur und Ziel durch gerastertes Laub, Halme und gekennzeichnete Zweige im Farbbild. |
 | `spieler/kollision.ts` | Kollision über ein Raster: Kreise für Stämme, Findlinge, Totholz; Rechtecke für Gebäudegrundrisse. Büsche und Gras bleiben durchlässig |
 | `spieler/pausenuhr.ts` | D788 · Das übrige Bild nach dem Anhalten dauert 1 ms statt Stunden, kein Kamera- und Figurensprung. |
 

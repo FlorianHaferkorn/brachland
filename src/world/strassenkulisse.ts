@@ -1,3 +1,4 @@
+import { mitRegenfilm } from './regenmaterial.js';
 import * as THREE from 'three';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { nachMetern, ORTE, REGIONEN } from '../data/inhalte.js';
@@ -5,6 +6,7 @@ import type { Strassenalterung, Strassenkulisse } from '../data/schema.js';
 import type { Strassenwuchsfeld } from './strassenwuchs.js';
 import { aufDecke, ohneAlteEinfahrt } from './hofzufahrt.js';
 import { baueStrassenbewuchs } from './strassenbewuchs.js';
+import { DORFHEUTE_AN } from './dorfheute.js';
 import { baueQuerschnittMaterial } from './bandmaterial.js';
 import { baueStrassenmobiliar } from './strassenmobiliar.js';
 import type { Strassenmobiliar } from './strassenmobiliar.js';
@@ -14,7 +16,7 @@ import { fahrbahnbreite, imPolygon } from './osm.js';
 import type { Weltdaten } from './osm.js';
 import {
   MILBINGERBELAG_AN, MILBINGERDETAIL_AN, MILBINGERFINALE_AN, MILBINGEROBEN_AN, MILBINGERMASSE_AN, MILBINGERRAND_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN,
-  KOLLAPS_AN, WESTANSCHLUSS_AN, WOHNWEGQUERSCHNITT_AN, WELTMOBILIAR_AN,
+  BODEN_ENDE, KOLLAPS_AN, WESTANSCHLUSS_AN, WOHNWEGQUERSCHNITT_AN, WELTMOBILIAR_AN,
 } from './echt.js';
 import { baueStrassenquerschnitt, querschnittGrenzen } from './strassenquerschnitt.js';
 
@@ -72,14 +74,14 @@ export function baueStrassenkulissen(
       const alt = MILBINGERFINALE_AN && randverfall ? vermessen?.alterung : undefined;
       const hofzufahrt = !!alt && hofzufahrtAktiv;
       // Die fünf früher gestalteten Baustellenstreifen haben keinen Luftbildbeleg.
-      const alterung = hofzufahrt && alt ? { ...alt, farbreste: [] } : alt;
+      const alterung = (hofzufahrt || DORFHEUTE_AN) && alt ? { ...alt, farbreste: [] } : alt;
       if (vermessen) {
         const geometrie = baueStrassenquerschnitt(punkte, boden, vermessen, fahrbahnbreite(weg), verwitterung, schotterspuren, bodenraster, randverfall, !!alterung, hofzufahrt);
         const alt = geometrie.getIndex();
         if (alt) { const ort = geometrie.getAttribute('position'), neu = ohneAlteEinfahrt(alt.array, i => [ort.getX(i), ort.getZ(i)]); if (neu) geometrie.setIndex(neu); }
         if (wuchs && verwitterung && KOLLAPS_AN) {
           const ort = geometrie.getAttribute('position');
-          const aufgabe = Float32Array.from({ length: ort.count }, (_, i) => wuchs.aufgabeFuer(osmWeg, ort.getX(i), ort.getZ(i)));
+          const aufgabe = Float32Array.from({ length: ort.count }, (_, i) => wuchs.aufgabeFuer(osmWeg, ort.getX(i), ort.getZ(i), true));
           geometrie.setAttribute('aufgabe', new THREE.BufferAttribute(aufgabe, 1));
         }
         querschnitte.push({ geometrie, verwittert: !!verwitterung, alterung });
@@ -99,7 +101,7 @@ export function baueStrassenkulissen(
         bodenpassend: !!bodenraster,
         wohnwegZugaenge: WESTANSCHLUSS_AN && wohnwegrand ? wohnwegZugaenge : undefined,
         fahrbahnprofil: STRASSENPROFIL_AN,
-        markierungen: STRASSENPROFIL_AN ? profil?.markierungen : undefined,
+        markierungen: STRASSENPROFIL_AN && !DORFHEUTE_AN ? profil?.markierungen : undefined,
         gebundenerBelag: belag === 'asphalt' || belag === 'concrete',
       }];
     });
@@ -152,6 +154,7 @@ export function baueStrassenkulissen(
       if (!material) {
         material = verwittert ? baueQuerschnittMaterial(MILBINGEROBEN_AN, MILBINGERDETAIL_AN, MILBINGERRAND_AN, alterung, hofzufahrtAktiv, !!wuchs && KOLLAPS_AN)
           : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94 });
+        mitRegenfilm(material, 'strasse');
         materialien.set(schluessel, material);
       }
       const mesh = new THREE.Mesh(geometrie, material);
@@ -159,7 +162,8 @@ export function baueStrassenkulissen(
       mesh.receiveShadow = true;
       // Saumpixel mischen sich mit der Wiese. Ihr Farbwert muss bereits im
       // Ziel stehen; spätere transparente Objekte brauchen die Tiefe der Straße.
-      if (alterung) mesh.renderOrder = 1;
+      // CustomBlending ohne transparent bleibt in der undurchsichtigen Liste.
+      if (alterung) mesh.renderOrder = material.blending === THREE.CustomBlending ? BODEN_ENDE + 1 : 1;
       gruppe.add(mesh);
     }
     gruppe.userData.strassen = { wege: wege.length, objekte: objekte.length, querschnitte: querschnitte.length };

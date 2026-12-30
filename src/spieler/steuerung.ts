@@ -12,6 +12,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 import { aktionenVon, aktiv, halteZustand, umgeschaltet, type Haltemodus } from './eingabe.js';
 import { KIMODO_EINGABE } from '../kampf/rollenvorrang.js';
+import { CONTROLLER } from './controller.js';
 import { padAchsen, starteGamepad } from './gamepad.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 
@@ -31,6 +32,7 @@ export interface Eingabe {
   rennen: boolean;
   /** Tatsächlich gehaltene Renntaste, unabhängig vom eingestellten Umschaltmodus. */
   renntaste: boolean;
+  ducken?: boolean;
   /** Einmaliger Sprungwunsch. Wird beim Verbrauchen zurückgesetzt. */
   springen: boolean;
   /**
@@ -67,6 +69,15 @@ export interface Stock { x: number; y: number; dx: number; dy: number }
 /** Was gerade unter den Daumen liegt. `null` heißt: kein Finger auf dieser Seite. */
 export interface Stoecke { links: Stock | null; rechts: Stock | null }
 
+export function bindeReitprobe(fenster: EventTarget, frei: () => boolean, wechseln: () => void) {
+  const sattel = (e: Event) => {
+    const taste = e as KeyboardEvent;
+    if (!taste.repeat && aktionenVon(taste.code).includes('reiten') && frei()) wechseln();
+  };
+  fenster.addEventListener('keydown', sattel);
+  return () => fenster.removeEventListener('keydown', sattel);
+}
+
 export function benutzeSteuerung(
   element: HTMLElement | null, stoecke?: RefObject<Stoecke>,
 ): RefObject<Eingabe> {
@@ -92,6 +103,7 @@ export function benutzeSteuerung(
       e.drehRate = (t('drehen_links') - t('drehen_rechts')) * TASTEN_DREHRATE;
       e.neigRate = (t('blick_heben') - t('blick_senken')) * TASTEN_NEIGRATE;
       e.renntaste = aktiv('rennen', tasten);
+      e.ducken = aktiv('ducken', tasten);
       e.rennen = rennModus() === 'umschalten' ? umgeschaltet.rennen : e.renntaste;
     };
 
@@ -117,12 +129,22 @@ export function benutzeSteuerung(
       totzoneLinks: (einstellungen().wert('gamepad-totzone-links') as number) / 100,
       totzoneRechts: (einstellungen().wert('gamepad-totzone-rechts') as number) / 100,
     }));
+    const padVerloren = () => {
+      for (const code of tasten) if (code.startsWith('Pad:')) tasten.delete(code);
+      e.springen = false;
+      e.rolleUm = -Infinity;
+      ausTasten();
+    };
+    if (CONTROLLER) window.addEventListener('padverlust', padVerloren);
     let padLinks = false, padRechts = false, padBild = 0;
     const padSchritt = () => {
       padBild = requestAnimationFrame(padSchritt);
       const a = padAchsen();
       if (!a.verbunden && !padLinks && !padRechts) return;
       const links = a.lx !== 0 || a.ly !== 0, rechts = a.rx !== 0 || a.ry !== 0;
+      const zurueck = (padLinks && !links) || (padRechts && !rechts);
+      // Erst die Tasten wiederherstellen, dann den weiterhin ausgelenkten Stick übernehmen.
+      if (CONTROLLER && zurueck) ausTasten();
       if (links) { e.seit = a.lx; e.vor = -a.ly; }
       if (rechts) {
         const y = einstellungen().wert('blick-y-umkehren') ? -1 : 1;
@@ -130,7 +152,7 @@ export function benutzeSteuerung(
         e.neigRate = -a.ry * y * ZEIGER_NEIGRATE;
       }
       // Stick zurück in die Ruhe: Felder wieder aus den Tasten, sonst bliebe der letzte Ausschlag stehen.
-      if ((padLinks && !links) || (padRechts && !rechts)) ausTasten();
+      if (!CONTROLLER && zurueck) ausTasten();
       padLinks = links; padRechts = rechts;
     };
     padBild = requestAnimationFrame(padSchritt);
@@ -289,6 +311,7 @@ export function benutzeSteuerung(
 
     return () => {
       cancelAnimationFrame(padBild);
+      if (CONTROLLER) window.removeEventListener('padverlust', padVerloren);
       window.removeEventListener('keydown', runter);
       window.removeEventListener('keyup', hoch);
       window.removeEventListener('blur', verlassen);

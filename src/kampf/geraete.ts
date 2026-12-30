@@ -9,11 +9,19 @@
  * Daten), danach brennt das Getroffene weiter. Es brennt nur das Getroffene, nie die Fläche (D411).
  */
 import { schadensfaktor, type Element, type Geraete } from '../data/schema.js';
+import { bodenleitung, nachbrandAnteil, type Bodenwetter } from '../engine/wetterelemente.js';
 
 import type { Schlag } from './echtzeit.js';
 
 export type Geraet = Geraete[number];
 export type Aufsatz = Geraet['aufsaetze'][number];
+
+/** D1596–D1600. Die liegende Litze leitet über feuchten Boden. Der Treibstab
+ * bleibt ein Kontaktgerät. Die Länge des Drahts selbst ändert sich nie. */
+export function geraeteReichweite(g: Geraet, a: Aufsatz, bodenkontakt: boolean, wetter?: Bodenwetter): number {
+  return wetter && bodenkontakt && g.id === 'zaungeraet' && a.form === 'linie'
+    ? a.reichweite + bodenleitung(wetter) : a.reichweite;
+}
 
 /** Faktor eines Elements gegen ein Ziel mit diesen Elementen: √ des Kreisfaktors (1,41 · 1 · 0,71). Ohne Element 1. */
 export function elementFaktor(element: Element, ziel: readonly Element[] | undefined): number {
@@ -58,13 +66,15 @@ const CLIP = { name: 'Geraet_Blasebalg', hieb: { scheitel: 0.2, durchzug: 0.45 }
  * Der Stoss als Schlag. `leicht` ist der leichte Klingenhieb, in dessen Einheiten die Daten zählen. Der Schaden der Daten ist der **ganze**:
  * `nachbrand` davon fällt erst im Brennen an. Eine Klinge hält keine Flamme auf (`durch`), und Gas schiebt niemanden zurück.
  */
-export function geraetSchlag(g: Geraet, a: Aufsatz, leicht: Pick<Schlag, 'schaden' | 'haltungsschaden'>, zweihand = false, wechsel = false): Schlag {
+export function geraetSchlag(g: Geraet, a: Aufsatz, leicht: Pick<Schlag, 'schaden' | 'haltungsschaden'>, zweihand = false, wechsel = false, regenMmH = 0): Schlag {
   const e = a.einsatz!, h = g.handhabung ?? { wechselSek: 2, zweihandVorlauf: 2 }, grund = { nachdrehen: 0, rueckstoss: 0, durch: true, clip: CLIP.name, hieb: CLIP.hieb };
   if (wechsel) return { ...grund, name: 'Kartusche', vorlauf: h.wechselSek, aktiv: 0, erholung: 0.2, reichweite: 0, halbwinkel: 0, schaden: 0, haltungsschaden: 0, kosten: 0, geraet: { element: g.element, nachbrand: 0, dauer: 0, wechsel: true } };
   const schaden = a.schaden * leicht.schaden;
+  // Kürzerer Nachbrand bei gleicher Wärmeabgabe je Sekunde. Der Gasstoß bleibt gleich.
+  const glimmt = regenMmH && a.zustand === 'brennt' ? nachbrandAnteil({ regenMmH }) : 1;
   return { ...grund, name: a.name, vorlauf: e.vorlauf * (zweihand ? h.zweihandVorlauf : 1), aktiv: e.stoss, erholung: e.erholung, reichweite: a.reichweite, halbwinkel: e.halbwinkelGrad * GRAD,
     schaden: schaden * (1 - e.nachbrand), haltungsschaden: a.haltung * leicht.haltungsschaden, kosten: e.ausdauer,
-    geraet: { element: g.element, nachbrand: schaden * e.nachbrand, dauer: a.zustand === 'brennt' ? a.dauerSek : 0 } };
+    geraet: { element: g.element, nachbrand: schaden * e.nachbrand * glimmt, dauer: a.zustand === 'brennt' ? a.dauerSek * glimmt : 0 } };
 }
 
 export interface Brand { rest: number; jeSek: number; offen: number; seit: number }

@@ -1,0 +1,176 @@
+/* Ortsangabe und Legende neben dem maßstäblichen Querformat. */
+.oberflaeche .wanderkarte {
+  display: grid;
+  grid-template-columns: min(60vw, 106.66vh) minmax(0, 24vw);
+  grid-template-areas: 'blatt weg' 'blatt legende';
+  justify-content: center;
+  align-content: center;
+  gap: 2.7vh 4vw;
+  min-height: 100%;
+  color: var(--emaille);
+  font: 400 var(--satz)/1.44 var(--schrift);
+  letter-spacing: .045em;
+  overflow-wrap: anywhere;
+}
+.oberflaeche .kartenweg { grid-area: weg; align-self: end; }
+.oberflaeche .kartenweg .of-titel { font-size: clamp(26px, 2.45vw, 58px) !important; }
+.oberflaeche .kartenweg p:not(.of-rubrik), .oberflaeche .kartenlegende p { margin: 0; }
+.oberflaeche .kartenweg ul { margin: 1vh 0 0; padding: 0; list-style: none; }
+.oberflaeche .kartenweg li { padding: .3em 0; border-top: 1px solid var(--linie); font-size: var(--klein); }
+.oberflaeche .kartenlegende {
+  grid-area: legende;
+  display: flex;
+  flex-direction: column;
+  gap: .55em 1.3em;
+  align-self: start;
+}
+.oberflaeche .kartenlegende span { display: flex; align-items: center; gap: .55em; }
+.oberflaeche .kartenlegende p { font-size: var(--klein); color: var(--zink); }
+.oberflaeche .kartenzeichen { display: block; width: 1.36em; flex: none; color: #ee9484; }
+.oberflaeche .kartenzeichen.pegel { color: #9ebcd6; }
+.oberflaeche .kartenzeichen.spieler { color: var(--emaille); }
+.oberflaeche .kartenblatt {
+  position: relative;
+  grid-area: blatt;
+  place-self: center;
+  width: 100%;
+  margin-block: 1.5vh;
+  filter: drop-shadow(0 .7em .55em #000a);
+}
+.oberflaeche .kartenblatt canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
+  outline: 2px solid var(--emaille);
+  outline-offset: .42em;
+}
+.oberflaeche .kartenmarke {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  padding: .12em;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.oberflaeche .kartenmarke:is(:hover, :focus, [aria-pressed=true]) {
+  z-index: 1;
+  outline: none !important;
+  background: #e4d1a878;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #4c2719, 0 0 0 3px #f4e3bf;
+}
+.oberflaeche .kartenweg section { margin-bottom: 1em; font-size: var(--klein); }
+.oberflaeche .kartenweg section h2 { font-size: var(--satz); }
+.oberflaeche .kartenblatt .kartenzeichen {
+  color: #721912;
+  filter: drop-shadow(0 0 1px #ffefce) drop-shadow(0 0 1px #ffefce);
+}
+.oberflaeche .kartenblatt .kartenzeichen.ziel { width: 2.05em; }
+.oberflaeche .kartenblatt .kartenzeichen.spieler {
+  color: var(--emaille);
+  filter: drop-shadow(0 0 1px #111) drop-shadow(0 0 2px #111);
+}
+.oberflaeche .kartenfalz {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.oberflaeche .kartenfalz i {
+  position: absolute;
+  width: 10%;
+  height: 4.5%;
+  background: var(--klebeband);
+  opacity: .8;
+  filter: brightness(.8) drop-shadow(1px 2px 2px #261707a6);
+}
+.oberflaeche .kartenfalz i:nth-child(1) { left: 28.9%; top: 2%; transform: rotate(97deg); }
+.oberflaeche .kartenfalz i:nth-child(2) { left: 27%; bottom: 1.6%; transform: rotate(88deg); }
+.oberflaeche .kartenfalz i:nth-child(3) { left: -3.1%; top: 47%; transform: rotate(93deg); }
+.oberflaeche .kartenfalz i:nth-child(4) { right: -3.8%; top: 48.5%; transform: rotate(86deg); }
+/* Beim Blatt im Querformat stehen 80 vh für das Papier und 3 vh für
+   die überstehenden Bänder zur Verfügung. Schließen bleibt rechts frei. */
+@media (aspect-ratio > 6/5) and (min-height: 640px) {
+  .oberflaeche .of-rahmen .feldbuch-band[data-feldbuch-seite=karte] {
+    grid-template-rows: 7vh 83vh 3vh;
+    gap: .5vh;
+  }
+  .oberflaeche [data-feldbuch-seite=karte] .of-schliessen { z-index: 1; }
+  .oberflaeche .kartenlegende { margin-bottom: 9vh; }
+}
+@media (max-height: 639px) {
+  .oberflaeche .wanderkarte { grid-template-columns: min(60vw, 91vh) minmax(0, 27vw); }
+}
+@media (max-aspect-ratio: 6/5) {
+  .oberflaeche .wanderkarte { grid-template-columns: 94%; grid-template-areas: 'weg' 'blatt' 'legende'; }
+}
+
+@media (min-aspect-ratio: 3/2) and (min-height: 650px) and (min-width: 1152px) {
+  .oberflaeche .of-rahmen .feldbuch-band[data-feldbuch-seite=karte] {
+    grid-template-rows: calc(58 * var(--u)) calc(726 * var(--u)) auto;
+    gap: calc(16 * var(--u));
+  }
+  .oberflaeche .wanderkarte {
+    grid-template-columns: calc(922 * var(--u)) calc(361 * var(--u));
+    grid-template-rows: auto 1fr;
+    align-content: start;
+    justify-content: end;
+    gap: calc(34 * var(--u)) calc(60 * var(--u));
+  }
+  .oberflaeche .kartenblatt {
+    align-self: start;
+    margin: calc(32 * var(--u)) 0 0;
+  }
+  .oberflaeche .kartenfalz i { width: 7%; height: 4.5%; }
+  .oberflaeche .kartenfalz i:nth-child(1) { left: 34%; top: 2%; }
+  .oberflaeche .kartenfalz i:nth-child(2) { left: 33%; bottom: 2%; }
+  .oberflaeche .kartenfalz i:nth-child(3) { left: -1.6%; top: 55%; }
+  .oberflaeche .kartenfalz i:nth-child(4) { right: -1.6%; top: 44%; }
+  /* Unterkante beim bisherigen Einzeiler festhalten. Die volle Zeilenhöhe
+     gehört ins Layout, deshalb nur in der Breite stauchen. */
+  .oberflaeche .kartenweg > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    /* Bisheriger Abstand, Rubrik, Abstand zum Titel, Titel, Steg und Linie. */
+    min-height: calc((122 + 19 * 1.55 + 31 + 38 * 1.18 + 16) * var(--u) + 1px);
+    overflow-x: clip;
+  }
+  .oberflaeche .kartenweg > div .of-rubrik { margin: 0; }
+  .oberflaeche .kartenweg .of-rubrik {
+    font: 440 calc(19 * var(--u))/1.55 var(--schrift);
+    letter-spacing: .24em;
+    transform: scaleY(1.34);
+  }
+  .oberflaeche .kartenweg .of-titel {
+    font: 550 calc(38 * 1.42 * var(--u))/1.18 var(--schrift) !important;
+    width: 142%;
+    transform: scaleX(calc(1 / 1.42));
+    transform-origin: left;
+    letter-spacing: .19em;
+    padding-bottom: calc(16 * 1.42 * var(--u));
+    margin: calc(5 * var(--u)) 0 0 !important;
+  }
+  .oberflaeche .kartenlegende {
+    gap: calc(12 * var(--u));
+    margin-bottom: calc(60 * var(--u));
+    letter-spacing: .19em;
+  }
+  .oberflaeche .kartenlegende span { gap: calc(38 * var(--u)); padding-left: calc(20 * var(--u)); }
+  .oberflaeche .kartenlegende .kartenzeichen { width: calc(41 * var(--u)); color: #a13628; }
+  .oberflaeche .kartenlegende .kartenzeichen.spieler { color: var(--emaille); }
+  .oberflaeche .kartenlegende .kartenzeichen.pegel { color: #9ebcd6; }
+  .oberflaeche .kartenlegende .weg { transform: scaleX(1.55); }
+  /* Mit Wegbeschreibung braucht die Spalte Platz: Die Legende rückt zusammen
+     und bleibt über „Schließen“. */
+  .oberflaeche .wanderkarte:has(.kartenweg section) .kartenweg > div {
+    min-height: calc((50 + 19 * 1.55 + 31 + 38 * 1.18 + 16) * var(--u) + 1px);
+  }
+  .oberflaeche .wanderkarte:has(.kartenweg section) .kartenlegende { gap: calc(3 * var(--u)); }
+  .oberflaeche .wanderkarte:has(.kartenweg section) .kartenlegende .kartenzeichen { width: calc(28 * var(--u)); }
+  .oberflaeche .kartenlegende span:has(.weg) { order: -3; }
+  .oberflaeche .kartenlegende span:has(.fund) { order: -2; letter-spacing: .095em; }
+  .oberflaeche .kartenlegende span:has(.ort) { order: -1; }
+}

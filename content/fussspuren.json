@@ -1,0 +1,30 @@
+{
+  "grenze": 384, "umkreisM": 3.5, "uferAb": 0.18, "moorfeuchte": 0.48,
+  "wattiefeM": 0.035, "hangMax": 0.7, "trockenS": 110, "nassS": 28,
+  "boden": { "bezugPa": 50000, "torfM": 0.026, "erdeM": 0.012, "schlammM": 0.029,
+    "trockenAnteil": 0.65, "grenzeM": 0.036 },
+  "schritt": { "hubM": 0.03, "entlastet": 0.8, "traegt": 0.95, "spaltM": 0.012, "abstandZyklen": 0.25 },
+  "relief": {
+    "saat": 1450,
+    "wulstBreiteM": 0.012, "wulstAnteil": 0.18, "profilabstandM": 0.032,
+    "wandTrockenM": 0.011, "wandNassM": 0.006,
+    "verdeckung": 0.22, "feuchteanteil": 0.28, "rauheitNass": 0.62
+  },
+  "pfote": [[0, -0.02, 0.036, 0.03], [-0.034, 0.028, 0.014, 0.02], [-0.013, 0.048, 0.014, 0.021], [0.013, 0.048, 0.014, 0.021], [0.034, 0.028, 0.014, 0.02]],
+  "arten": {
+    "spieler":       { "form": "schuh",  "kg": 90,  "langM": 0.295, "beine": 2 },
+    "k7-wolf":       { "form": "pfote",  "kg": 42,  "langM": 0.119, "beine": 4 },
+    "spuerfuchs":    { "form": "pfote",  "kg": 9,   "langM": 0.06,  "beine": 4 },
+    "trafomarder":   { "form": "pfote",  "kg": 3,   "langM": 0.045, "beine": 4 },
+    "alpenmurmel":   { "form": "pfote",  "kg": 6,   "langM": 0.055, "beine": 4 },
+    "firnhase":      { "form": "pfote",  "kg": 4,   "langM": 0.085, "beine": 4 },
+    "kiemenbiber":   { "form": "pfote",  "kg": 25,  "langM": 0.12,  "beine": 4 },
+    "myzelmolch":    { "form": "faecher","kg": 80,  "langM": 0.14,  "beine": 4 },
+    "nebelgams":     { "form": "schale", "kg": 35,  "langM": 0.065, "beine": 4 },
+    "grathorn":      { "form": "schale", "kg": 180, "langM": 0.105, "beine": 4 },
+    "wurzelkeiler":  { "form": "schale", "kg": 110, "langM": 0.085, "beine": 4 },
+    "linsenuhu":     { "form": "zehen",  "kg": 3,   "langM": 0.09,  "beine": 2 },
+    "schneehuhn":    { "form": "zehen",  "kg": 0.6, "langM": 0.05,  "beine": 2 },
+    "sporenhahn":    { "form": "zehen",  "kg": 4,   "langM": 0.08,  "beine": 2 }
+  }
+}

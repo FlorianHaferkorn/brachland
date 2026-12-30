@@ -1,5 +1,21 @@
 type Punkt = readonly [number, number];
 
+type Oeffnung = { art: string; x: number; z: number; nx: number; nz: number; halb: number; y: number };
+/** D740: in Metern über der Schwelle im Antritt bzw. über der Fensterbank vor der Wand. */
+export function antrittshoehen(q: Oeffnung, hoehe: (x: number, z: number) => number) {
+  let hoch = -Infinity, tief = Infinity;
+  for (const u of [-q.halb, 0, q.halb]) for (const v of q.art === 'tuer' ? [.12, .42, .72] : [.30]) {
+    const y = hoehe(q.x - q.nz * u + q.nx * v, q.z + q.nx * u + q.nz * v);
+    hoch = Math.max(hoch, y);
+    tief = Math.min(tief, y);
+  }
+  return { ueberdeckung: hoch - q.y, luft: q.y - tief };
+}
+
+export function ueberdeckung(q: Oeffnung, hoehe: (x: number, z: number) => number) {
+  return antrittshoehen(q, hoehe).ueberdeckung;
+}
+
 /** Das ganze Geschoss folgt dem bestehenden Eingang. Die Wandfüße bleiben
  * auf den bisherigen Fundamenthöhen. Ein Gefälle mit unpassender Schwelle
  * lässt sich erst mit einem vor Ort belegten Antritt lösen. */

@@ -14,7 +14,7 @@ owns: *.json
 | Einen neuen Bewohner anlegen | `../gespraeche/FORMAT.md` |
 | Tageslauf oder Bemerkung ändern | die Datei hier → `../../src/data/schema.ts` (`Bewohner`) → `npm run validate` |
 | Verstehen, wann wer wo ist | `../../src/bewohner/tageslauf.ts` → `../../tests/bewohner.test.ts`, `../../tests/bewohner-alltag.test.ts` |
-| Fußwege nach einem Umbau neu rechnen | `../../tools/bewohnerwege.ts` |
+| Fußwege nach einem Umbau prüfen | `../../tests/tageswege.test.ts` (D1493–D1495). `../../tools/bewohnerwege.ts` liefert Vorschläge, kennt aber die Grenze von 0,2 m und die Gartenzäune nicht. |
 | Jemand geht ein Stück mit dem Spieler | `geleit` in der Datei hier (`nachMerker` aus dem Gespräch) → `../../src/bewohner/fuehrung.ts` |
 | Stimme und Geheimnis einer Figur | Entwurf von story: `BRACHLAND_Bewohner_v1` (D861) |
 

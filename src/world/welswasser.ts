@@ -11,6 +11,7 @@
  * jeder Schlag schickt eine Welle hindurch. Hebt, senkt oder dreht er den Vorderleib, schäumt es von selbst stärker (`regung`).
  * Spanten und Ansatzpunkte stehen in der Modelldatei (`userData.wasser`), geschrieben von `tools/tiere/welsfein.mjs`.
  */
+import { PHYSIK } from '../engine/physik.js';
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, Raycaster, Sphere, Vector3, type Object3D, type SkinnedMesh } from 'three';
 
 /** [z, Mitte, halbe Breite oben, Höhe oben, Tiefe unten, Exponent, halbe Breite unten] in Metern der Bindelage; `gelenke` [Name, Gewicht] je Spant; `faeden` [Gelenk, x, y, z, Länge höchstens]. */
@@ -26,7 +27,7 @@ const TROPFEN = 260, TROPFEN_GROSS = 460;
 export const FELD = [[0, 1], [.10, 1], [.50, .74], [1.10, .40], [2.0, 0]] as const, GISCHT = { anzahl: 112, tempo: [1.3, 3.0] } as const;
 /** D1319: Ringe des Felds im Staubecken, dicht genug für die Bugwelle, und die Gischt dazu; die ersten `fuss` Ballen stehen, wo ein Ablauf aufschlägt. */
 export const WELLENFELD = [[0, 1], [.08, 1], [.20, .96], [.33, .88], [.48, .76], [.68, .62], [.95, .46], [1.30, .28], [1.75, .10], [2.3, 0]] as const, GISCHT_GROSS = { anzahl: 200, tempo: [1.6, 3.9], fuss: 66 } as const;
-const RINGE = [[-.05, .0], [.04, 1], [.16, .8], [.46, 0]] as const, G = 9.81;
+const RINGE = [[-.05, .0], [.04, 1], [.16, .8], [.46, 0]] as const, G = PHYSIK.schwerkraft;
 // Leere Bildpunkte enden mit `discard; return;`: `discard` allein rechnet auf dem M1 die ganze Beleuchtung noch zu Ende.
 const RAUSCHEN = /* glsl */ `
 float wwHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }

@@ -15,6 +15,8 @@
  * Tiefen sind Schätzungen aus den Scans, keine Messwerte (benannt nach D398): Erde mit Halmresten und
  * Laubstreu tragen 2–3 cm, Hangschutt mit faustgrossen Steinen 6 cm.
  */
+import { DORFBODEN_AN } from './dorfboden.js';
+
 export { BODEN_POM_AN } from './echt.js';
 
 /** Erarbeitbare Werte, eine Quelle für Shader und Test. Längen in Metern. */
@@ -101,7 +103,11 @@ export const BODEN_POM_GLSL = /* glsl */ `
     float pomGewicht = (1.0 - smoothstep(${f(BODEN_POM.nahVoll)}, ${f(BODEN_POM.nahEnde)}, pomAbstand))
                      * smoothstep(${f(BODEN_POM.flachAus)}, ${f(BODEN_POM.flachVoll)}, pomBlick.y)
                      * smoothstep(${f(BODEN_POM.hangAus)}, ${f(BODEN_POM.hangVoll)}, vWeltNormal.y);
-    if (pomGewicht > 0.01 && pomSumme > 0.002) {
+${DORFBODEN_AN ? `    // Der Hofscan endet bei 8 m. Am weichen Außenrand auf den
+    // unveränderten Talboden überblenden. Die Felsstufe bleibt eigenständig.
+    float hof = smoothstep(0.,.08,dorfMaske);
+    pomGewicht *= 1.-hof*smoothstep(5.,8.,pomAbstand);
+` : ''}    if (pomGewicht > 0.01 && pomSumme > 0.002) {
       // Schwache Schichten fallen aus dem Strahl (je Lage eine Abtastung weniger); ihr Anteil geht an die übrigen.
       vec3 pomAnteil = pomTiefe / pomSumme;
       pomAnteil *= step(0.2, pomAnteil);
@@ -109,7 +115,10 @@ export const BODEN_POM_GLSL = /* glsl */ `
       // Ganzer Weg in Weltmetern (x, z), wenn der Strahl die volle Tiefe erreicht.
       vec2 pomWeg = -pomBlick.xz / max(pomBlick.y, 0.06) * pomSumme * pomGewicht;
       float pomLagen = mix(${f(BODEN_POM.schritteMax)}, ${f(BODEN_POM.schritteMin)}, clamp(pomBlick.y, 0.0, 1.0));
-      float pomLage = 1.0 / pomLagen;
+${DORFBODEN_AN ? `      // Unter den Halmen genügen vier Schichten über 25 mm.
+      // Drei Halbierungen belassen höchstens 0,79 mm Höhenspanne.
+      pomLagen = mix(pomLagen,4.,dorfMaske*pomAnteil.x);
+` : ''}      float pomLage = 1.0 / pomLagen;
       vec2 o = vec2(0.0); float l = 0.0;
       float h = 1.0 - bodenPomHoehe(uvWiese, uvWald, uvSchutt, vec2(0.0), pomZweit, pomAnteil, pomDxW, pomDyW, pomDxL, pomDyL);
       for (int i = 0; i < ${BODEN_POM.schritteMax}; i++) {
@@ -127,7 +136,8 @@ export const BODEN_POM_GLSL = /* glsl */ `
         o = (oa + ob) * 0.5;
         uvWiese += o * 0.5; uvWald += o / 3.0; uvSchutt += o * 0.5;
         pomSchattenTiefe = (la + lb) * 0.5; pomSchattenWeg = pomSumme * pomGewicht;
-        pomSW = uvWiese; pomSL = uvWald; pomSS = uvSchutt; pomSAnteil = pomAnteil; pomSZweit = pomZweit;
+${DORFBODEN_AN ? `        pomSchattenWeg *= 1.-hof*smoothstep(3.5,5.,pomAbstand);
+` : ''}        pomSW = uvWiese; pomSL = uvWald; pomSS = uvSchutt; pomSAnteil = pomAnteil; pomSZweit = pomZweit;
         pomSDxW = pomDxW; pomSDyW = pomDyW; pomSDxL = pomDxL; pomSDyL = pomDyL;
         // Nur was deutlich unter der mittleren Scanhöhe liegt, dunkelt ab — die Fläche als Ganzes behält ihre Helligkeit.
         diffuseColor.rgb *= 1.0 - ${f(BODEN_POM.fuge)} * smoothstep(0.6, 0.95, (la + lb) * 0.5) * pomGewicht;
@@ -145,7 +155,7 @@ float bodenPomHoehe(vec2 uvW, vec2 uvL, vec2 uvS, vec2 o, bool zweit, vec3 antei
   vec2 w = uvW + o * 0.5, lw = uvL + o / 3.0, s = uvS + o * 0.5;
   if (zweit) { w = scanZweit(w); lw = scanZweit(lw); s = scanZweit(s); }
   float hoehe = 0.0;
-  if (anteil.x > 0.01) hoehe += textureGrad(uWieseFarbe, w, dxW, dyW).a * anteil.x;
+  if (anteil.x > 0.01) hoehe += ${DORFBODEN_AN ? 'dorfHoehe(w, dxW, dyW)' : 'textureGrad(uWieseFarbe, w, dxW, dyW).a'} * anteil.x;
   if (anteil.y > 0.01) hoehe += textureGrad(uWaldbodenFarbe, lw, dxL, dyL).a * anteil.y;
   if (anteil.z > 0.01) hoehe += textureGrad(uSchuttFarbe, s, dxW, dyW).a * anteil.z;
   return hoehe;

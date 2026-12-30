@@ -23,6 +23,7 @@
  * Realwert und Begründung der Abweichung (D398). Wer eine ändert, ändert sie dort, und
  * Spiel wie Messung ziehen mit; dieses Modul reicht sie nur unter den alten Namen weiter.
  */
+import { PHYSIK } from '../engine/physik.js';
 import BEWEGUNG_ROH from '../../content/bewegung.json';
 import type { Bewegung } from '../data/schema.js';
 
@@ -59,6 +60,27 @@ export function renntempoAusAdresse(suche: string, laufen = BEWEGUNG.laufen): nu
  */
 export const GEHEN = BEWEGUNG.laufen.gehen;
 
+/**
+ * Waten.
+ *
+ * Waten greift auf 39,5 km Bachlauf — jeden Bach der Region, denn ein Gebirgsbach
+ * ist mit 4 m Breite und 85 cm Tiefe genau das: watbar, nicht schwimmbar. Für
+ * schwimmbar sorgen die Weiher (`SCHWIMMEN_AB`).
+ *
+ * Was Waten kostet, ist genau das, was
+ * einen Bach zu einem Hindernis macht: Tempo, ein bisschen Ausdauer, und **kein
+ * Sprung**. Wer über den Bach will, sucht die schmale Stelle oder springt vorher ab.
+ */
+export const WATEN_AB = 0.30;
+export const WATEN_TEMPO = 1.9;
+export const WATEN_JE_SEK = 7;
+
+/** Brusttiefe in m (RegionsSzene). */
+export const SCHWIMMEN_AB = 1.35;
+/** Vorhandene Spielwerte aus RegionsSzene, m/s und Ausdauerpunkte/s ohne Tauchzeug. */
+export const SCHWIMMEN_TEMPO = 1.6;
+export const SCHWIMMEN_JE_SEK = 9;
+
 /** Meldet Sprint aus dem Bodenschritt nach der Kollisionsauflösung. */
 export function istBodensprint(sprintVortrieb: boolean, trockenerBoden: boolean, tempo: number): boolean {
   return sprintVortrieb && trockenerBoden && tempo > GEHEN + 0.02;
@@ -90,7 +112,7 @@ export function bremseUmkreisen(dx: number, dz: number, zumX: number, zumZ: numb
 }
 
 /** Schwerkraft in m/s² und Absprunggeschwindigkeit in m/s. */
-export const SCHWERKRAFT = 9.81;
+export const SCHWERKRAFT = PHYSIK.schwerkraft;
 export function absprungAusAdresse(suche: string): number {
   const s = BEWEGUNG.sprung;
   return new URLSearchParams(suche).get('kimodo') === '1' ? s.kimodo : s.standard;

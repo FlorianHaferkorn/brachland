@@ -1,0 +1,17 @@
+{
+  "herkunft": "D1515, Setzungen für Einzelduelle. Reaktion und Streuung in s, Fehler je Ansage, Ausdauerreserve in Rollenkosten. Anker D171 und D905, keine Personendaten. Startabstände, Zugabe zum letzten Schritt und halbe Bachbreite in m, Zeitgrenzen in s.",
+  "profile": [
+    { "name": "mittelmäßig", "reaktion": 0.38, "streuung": 0.08, "fehler": 0.25, "reserve": 0 },
+    { "name": "gut", "reaktion": 0.25, "streuung": 0.05, "fehler": 0.10, "reserve": 1 },
+    { "name": "sehr gut", "reaktion": 0.18, "streuung": 0.025, "fehler": 0.03, "reserve": 1.5 }
+  ],
+  "gegenproben": [
+    { "gegner": "flussvater-gross", "waffe": "klinge", "profil": "mittelmäßig", "reserve": 1 },
+    { "gegner": "werksleib", "waffe": "speer", "profil": "gut", "reserve": 1.5 },
+    { "gegner": "werksleib", "waffe": "speer", "profil": "gut", "reserve": 2 }
+  ],
+  "saat": 1515000, "laeufe": 400, "mindestens": 0.12,
+  "reichweitenanteil": 0.9, "zugabe": 0.01,
+  "start": 8, "regentenstart": 12, "bachHalbbreite": 2.1,
+  "grenze": 120, "regentengrenze": 300
+}

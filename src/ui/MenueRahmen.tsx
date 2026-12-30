@@ -1,3 +1,6 @@
+import { OBERFLAECHE } from './oberflaeche.js';
+import { CONTROLLER } from '../spieler/controller.js';
+import { PAD_WAHL, usePadHinweise } from './padHinweise.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { aktionenVon } from '../spieler/eingabe.js';
 import type { Platz } from '../spiel/speicherformat.js';
@@ -5,7 +8,7 @@ import { bindeMenueeingabe, menueFokusindex, menueScrollschritt, type Menueeinga
 import { bindeMenueRueckweg, leiteMenueeingabe } from './menueSchalter.js';
 import { liesRegentenPad } from './regentenPad.js';
 import { aktionsfokus, istFortsetzbarerPlatz, istLeererZielplatz, MenueEinstellungen, MenueSpielstandFrage, MenueSpielstaende,
-  type LeerenPlatzStarten, type MenuePlatzKopf, type PlatzFortsetzen, type SpielstandAktion, type SpielstandAktionen, type SpielstandFrage } from './MenueUnterseiten.js';
+  type Gruppe, type LeerenPlatzStarten, type MenuePlatzKopf, type PlatzFortsetzen, type SpielstandAktion, type SpielstandAktionen, type SpielstandFrage } from './MenueUnterseiten.js';
 
 import { FELDBUCH_CSS } from './menueGestaltung.js';
 
@@ -14,7 +17,8 @@ type Unterseite = 'einstellungen' | 'spielstaende';
 
 const REITER: [Reiter, string][] = [['karte', 'Karte'], ['beutel', 'Beutel'], ['heft', 'Heft']];
 export const INNENABSTAND = 10;
-const BEDIENBAR = 'button:not(:disabled), summary, a[href], [data-menue-inhalt], [data-menue-leseziel]';
+const BEDIENBAR = 'button:not(:disabled), summary, a[href], [data-menue-inhalt], [data-menue-leseziel]'
+  + (OBERFLAECHE ? ', input[data-menue-regler]:not(:disabled)' : '');
 const SCHNELLWAHL = { einstellungen: 'Einstellungen', spielstaende: 'Spielstände' };
 
 export const MENUEFARBE = {
@@ -41,6 +45,7 @@ interface MenueRahmenProps {
 }
 
 export function MenueRahmen(p: MenueRahmenProps) {
+  const padHinweise = usePadHinweise();
   const [reiter, setReiter] = useState<Reiter>('karte');
   const [unterseite, setUnterseite] = useState<Unterseite>();
   const [frage, setFrage] = useState<SpielstandFrage>();
@@ -50,6 +55,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
   const [leerstartFehler, setLeerstartFehler] = useState<string>();
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string }>();
   const [plaetze, setPlaetze] = useState<MenuePlatzKopf[] | null>(null);
+  const [platzwahl, setPlatzwahl] = useState<Platz>();
   const [standVersion, setStandVersion] = useState(0);
   const rahmen = useRef<HTMLDivElement>(null);
   const inhalt = useRef<HTMLDivElement>(null);
@@ -58,6 +64,8 @@ export function MenueRahmen(p: MenueRahmenProps) {
   const wechselt = useRef(false);
   const schreibend = useRef(false);
   const fokusziel = useRef<string | undefined>(undefined);
+  const ausEinstellungen = useRef(false);
+  const letzteGruppe = useRef<Gruppe | undefined>(undefined);
   const unterseitenAusloeser = useRef<string | undefined>(undefined);
   const bVonVorher = useRef(false);
   const aktuell = useRef<{
@@ -80,7 +88,9 @@ export function MenueRahmen(p: MenueRahmenProps) {
 
   function zeigeUnterseite(seite: Unterseite, fokus = 'zurueck') {
     if (wechselt.current || schreibend.current) return;
-    unterseitenAusloeser.current = fokus === 'steuerung' ? 'steuerung' : seite;
+    ausEinstellungen.current = unterseite === 'einstellungen' && seite === 'spielstaende';
+    if (!ausEinstellungen.current) letzteGruppe.current = undefined;
+    if (!ausEinstellungen.current) unterseitenAusloeser.current = fokus === 'steuerung' ? 'steuerung' : seite;
     planeFokus(fokus);
     setMeldung(undefined);
     if (seite === 'spielstaende') setPlaetze(null);
@@ -102,6 +112,12 @@ export function MenueRahmen(p: MenueRahmenProps) {
       return true;
     }
     if (!unterseite) return false;
+    if (ausEinstellungen.current) {
+      ausEinstellungen.current = false;
+      setUnterseite('einstellungen');
+      planeFokus('platzliste');
+      return true;
+    }
     planeFokus(unterseitenAusloeser.current ?? unterseite);
     setUnterseite(undefined);
     return true;
@@ -117,7 +133,7 @@ export function MenueRahmen(p: MenueRahmenProps) {
       setFrage({ platz, quelle, aktion, region: ziel.region && p.regionname(ziel.region) });
     } else {
       if (!p.spielstandAktionen?.[aktion]) return;
-      setFrage({ platz, aktion, stufe: 1 });
+      setFrage({ platz, aktion, stufe: 1, aktiv: OBERFLAECHE && platz === p.aktiverPlatz() });
     }
     planeFokus('abbrechen');
     setMeldung(undefined);
@@ -202,7 +218,9 @@ export function MenueRahmen(p: MenueRahmenProps) {
     setWarte(true);
     let ok = false;
     try {
-      ok = await aktion(frage.platz);
+      ok = OBERFLAECHE && frage.aktion === 'loeschen'
+        ? await aktion(frage.platz, plaetze?.find(p => p.platz === frage.platz)?.loeschbeleg)
+        : await aktion(frage.platz);
     } catch { /* Die Ansicht zeigt den Fehler und gibt die Auswahl wieder frei. */ }
     if (!rahmen.current) return;
     schreibend.current = false;
@@ -286,9 +304,19 @@ export function MenueRahmen(p: MenueRahmenProps) {
             && aktiv.matches('button:not(:disabled), summary, a[href]')) aktiv.click();
           return;
         }
+        // Die Pfeile am Regler ändern den Wert, Tab und Hoch/Runter verlassen ihn.
+        if (OBERFLAECHE && aktiv?.matches('input[data-menue-regler]') && menue?.contains(aktiv)
+          && ['ArrowLeft', 'ArrowRight', 'Pad:Links', 'Pad:Rechts'].includes(ereignis.code)) {
+          if (frisch || !ereignis.code.startsWith('Pad:')) {
+            // Gleiche Schrittweite und Grenzen wie bei den beiden Tasten neben dem Regler.
+            const tasten = aktiv.parentElement?.querySelectorAll('button');
+            tasten?.[art === 'vor' ? 1 : 0]?.click();
+          }
+          return;
+        }
         const nurReiter = art === 'reiterVor' || art === 'reiterZurueck';
         const fokusRichtung = art === 'vor' || art === 'zurueck' || nurReiter
-          || (!!unterseite && (art === 'hoch' || art === 'runter'));
+          || ((!!unterseite || (CONTROLLER && ereignis.code.startsWith('Pad:'))) && (art === 'hoch' || art === 'runter'));
         if (fokusRichtung) {
           if (!frisch || (nurReiter && unterseite)) return;
           const knoepfe = Array.from(menue?.querySelectorAll<HTMLElement>(nurReiter ? '[data-menue-reiter]' : BEDIENBAR) ?? [])
@@ -307,6 +335,11 @@ export function MenueRahmen(p: MenueRahmenProps) {
         const scrollziel = (panel.contains(aktiv) ? aktiv?.closest<HTMLElement>('[data-menue-scrollziel]') : null)
           ?? panel.querySelector<HTMLElement>('[data-menue-scrollziel="detail"]')
           ?? panel;
+        // Beim Blättern nie einen aus dem Bild gerollten Knopf mit A auslösen.
+        if (CONTROLLER && ereignis.code.startsWith('Pad:')) {
+          if (scrollziel !== panel && scrollziel.tabIndex < 0) scrollziel.setAttribute('tabindex', '-1');
+          scrollziel.focus({ preventScroll: true });
+        }
         if (art === 'anfang') scrollziel.scrollTop = 0;
         else if (art === 'ende') scrollziel.scrollTop = scrollziel.scrollHeight;
         else {
@@ -345,10 +378,31 @@ export function MenueRahmen(p: MenueRahmenProps) {
       aria-labelledby={frage ? 'spielstand-frage' : unterseite ? 'menue-unterseite' : undefined}
       aria-describedby={frage
         ? (frageFehler ? 'spielstand-folge spielstand-fehler' : 'spielstand-folge')
-        : undefined} className="feldbuch brach-schleier" style={{ overflowY: 'auto' }}>
-      <style>{FELDBUCH_CSS}</style>
+        : undefined} className={OBERFLAECHE ? 'of-rahmen brach-schleier' : 'feldbuch brach-schleier'} style={{ overflowY: 'auto' }}>
+      {!OBERFLAECHE && <style>{FELDBUCH_CSS}</style>}
       <div className="feldbuch-band" data-feldbuch-seite={unterseite ?? (p.nurPause ? 'pause' : reiter)}>
-        {!frage && (unterseite ? (
+        {!frage && OBERFLAECHE && <header className="of-kopf">
+          {unterseite && <button className="of-knopf of-zurueck" type="button" data-menue-fokus="zurueck"
+            onClick={zurueck}>Zurück</button>}
+          {p.nurPause ? <h2 className="of-rubrik">Pause</h2> :
+            <nav aria-label="Feldbuchregister">
+              {REITER.map(([id, name]) => <button key={id} type="button" className="of-knopf"
+                data-menue-reiter={id} aria-pressed={!unterseite && reiter === id}
+                onClick={() => {
+                  if (unterseite) setUnterseite(undefined);
+                  if (inhalt.current && (unterseite || reiter !== id)) inhalt.current.scrollTop = 0;
+                  setReiter(id);
+                }}>{name}</button>)}
+            </nav>}
+          <button type="button" className="of-knopf" data-menue-fokus="einstellungen"
+            aria-pressed={!!unterseite} onClick={() => unterseite === 'einstellungen' ? zurueck() : zeigeUnterseite('einstellungen')}>
+            Einstellungen
+          </button>
+          <button type="button" className="of-knopf of-schliessen" onClick={schliessen} aria-label="Menü schließen">
+            {p.nurPause ? 'Fortsetzen' : 'Schließen'}
+          </button>
+        </header>}
+        {!frage && !OBERFLAECHE && (unterseite ? (
           <header className="feldbuch-unterkopf">
             <button type="button" data-menue-fokus="zurueck" onClick={zurueck}>Zurück</button>
             <h2 id="menue-unterseite">{SCHNELLWAHL[unterseite]}</h2>
@@ -381,25 +435,46 @@ export function MenueRahmen(p: MenueRahmenProps) {
           </header>
         ))}
         <div ref={inhalt} data-menue-inhalt tabIndex={unterseite ? -1 : 0} role="region" aria-label="Menüinhalt"
-          className="feldbuch-inhalt" style={{ minHeight: 96, padding: INNENABSTAND }}>
+          className="feldbuch-inhalt" style={{ minHeight: 96, padding: OBERFLAECHE ? 0 : INNENABSTAND }}>
+          {OBERFLAECHE && unterseite && !frage && <h2 id="menue-unterseite" className={unterseite === 'spielstaende' ? 'of-titel' : 'of-vorlesen'}>{SCHNELLWAHL[unterseite]}</h2>}
           {frage ? <MenueSpielstandFrage frage={frage} wartet={warte}
             fehler={frageFehler} abbrechen={zurueck} bestaetigen={bestaetigeSpielstand} />
-            : unterseite === 'einstellungen' ? <MenueEinstellungen />
+            : unterseite === 'einstellungen' ? <MenueEinstellungen zurSteuerung={unterseitenAusloeser.current === 'steuerung'}
+                onFigur={p.nurPause ? undefined : p.onFigur}
+                onRichtung={p.nurPause ? undefined : p.onRichtung} richtung={p.richtung}
+                startgruppe={letzteGruppe.current} spielstaende={p.nurPause ? undefined : gruppe => {
+                  letzteGruppe.current = gruppe;
+                  zeigeUnterseite('spielstaende');
+                }} />
               : unterseite === 'spielstaende' ? <>
                 {meldung && <p role={meldung.ok ? 'status' : 'alert'}>{meldung.text}</p>}
-                <MenueSpielstaende plaetze={plaetze} aktiv={p.aktiverPlatz()} aktionen={p.spielstandAktionen}
+                <MenueSpielstaende auswahl={platzwahl} waehle={setPlatzwahl} plaetze={plaetze} aktiv={p.aktiverPlatz()} aktionen={p.spielstandAktionen}
                   fortsetzen={!!p.onPlatzFortsetzen} regionname={p.regionname} frage={frageSpielstand}
                   frageLeerstart={p.onLeerenPlatzStarten ? frageLeerstart : undefined} />
-              </> : p.nurPause ? <p>Der Kampf steht still. Beutel und Heilung sind erst danach wieder offen.</p> : p.kinder(reiter)}
+              </> : p.nurPause && OBERFLAECHE ? <section className="of-pause">
+                <h2 className="of-titel">{p.aktuelleRegion ?? 'Kampfpause'}</h2>
+                <p>Beutel und Heilung sind nach dem Kampf wieder verfügbar.</p>
+              </section> : p.nurPause ? <p>Der Kampf steht still. Beutel und Heilung sind erst danach wieder offen.</p> : p.kinder(reiter)}
         </div>
-        <footer className="feldbuch-hilfe">
-          <span>{unterseite ? 'Tab / Steuerkreuz wählen' : 'Tab / Steuerkreuz ← → wählen'}</span>
-          {!unterseite && !p.nurPause && <span>↑ ↓ scrollen · LB / RB Register</span>}
-          <span>Eingabe / A bestätigen</span>
-          <span>{unterseite ? 'Esc / B zurück' : 'Esc / B / Start schließen'}</span>
+        {OBERFLAECHE ? <footer className="of-hilfe of-taste">
+          <span>{padHinweise ? PAD_WAHL : 'Tab wählen · Eingabe bestätigen'}</span>
+          <span>{padHinweise ? 'LT / RT blättern' : 'Bild ↑ / ↓ blättern'}</span>
+          <span>{padHinweise ? 'B' : 'Esc'} {unterseite ? 'zurück' : 'schließen'}</span>
+        </footer> : <footer className="feldbuch-hilfe">
+          {padHinweise ? <>
+            <span>{PAD_WAHL}</span>
+            {!unterseite && !p.nurPause && <span>LB / RB Register</span>}
+            <span>LT / RT blättern</span>
+            <span>{unterseite ? 'B zurück' : 'B / Start schließen'}</span>
+          </> : <>
+            <span>{unterseite ? 'Tab / Steuerkreuz wählen' : 'Tab / Steuerkreuz ← → wählen'}</span>
+            {!unterseite && !p.nurPause && <span>↑ ↓ scrollen · LB / RB Register</span>}
+            <span>Eingabe / A bestätigen</span>
+            <span>{unterseite ? 'Esc / B zurück' : 'Esc / B / Start schließen'}</span>
+          </>}
           {!unterseite && <button type="button" className="feldbuch-steuerung-hilfe" data-menue-fokus="steuerung"
             onClick={() => zeigeUnterseite('einstellungen', 'steuerung')}>Steuerung</button>}
-        </footer>
+        </footer>}
       </div>
     </div>
   );

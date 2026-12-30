@@ -17,6 +17,8 @@ import { SCHRITT, SPIELERIN, blickAuf, neuerKaempfer, setzeSchlagAn, simuliere, 
   type Kaempfer, type Kampfwelt, type KampfWerte, type Schieber, type Treffer } from '../kampf/echtzeit.js';
 import type { Regent, Regentenkampf } from '../data/schema.js';
 
+/** Wassertiefe in m, oberhalb derer die Wasserangriffe treffen können. */
+export const REGENT_WASSER = 0.15;
 const GRAD = Math.PI / 180;
 type Schlag = KampfWerte['schlag'];
 type Hieb = Regentenkampf['schlaege'][number];

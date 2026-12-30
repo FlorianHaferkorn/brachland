@@ -1,5 +1,7 @@
 /** D299: Mehrstämmige Sträucher mit Blattbüscheln statt bemalter Knollenkörper. */
+import { KAMERAFREI_AN } from '../spieler/kamerafrei.js';
 import * as THREE from 'three';
+import { mitKameralaub } from './kameralaub.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { baueWindMaterial } from './windmaterial.js';
 import { STRAUCH_BEGINN, baueRegionalstrauch, latsche } from './straucharten.js';
@@ -25,13 +27,14 @@ export function baueHofStrauch(variante: number, hoehe: number, leicht = false):
   const rnd = zufall(3071 + variante * 137), teile: THREE.BufferGeometry[] = [];
   const natur = leicht && (WALDWUCHS_AN || WEHRUFER_AN);
   const farbe = new THREE.Color('#4a4033');
-  const ast = (von: THREE.Vector3, bis: THREE.Vector3, dicke: number) => {
+  const ast = (von: THREE.Vector3, bis: THREE.Vector3, dicke: number, zweig = false) => {
     const d = bis.clone().sub(von), g = new THREE.CylinderGeometry(dicke * 0.38, dicke, d.length(), leicht ? 3 : 5, 1, leicht);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
     g.translate(...von.clone().add(bis).multiplyScalar(0.5).toArray());
     const n = g.getAttribute('position').count;
     g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => farbe.toArray()).flat(), 3));
     g.setAttribute('blatt', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
+    if (KAMERAFREI_AN) g.setAttribute('aKamerazweig', new THREE.Uint8BufferAttribute(new Uint8Array(n).fill(+zweig), 1));
     const wind = new Float32Array(n), p = g.getAttribute('position');
     for (let i = 0; i < n; i++) wind[i] = Math.max(0, p.getY(i)) ** 1.5;
     g.setAttribute('aWind', new THREE.Float32BufferAttribute(wind, 1));
@@ -53,6 +56,7 @@ export function baueHofStrauch(variante: number, hoehe: number, leicht = false):
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normen, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
     g.setAttribute('blatt', new THREE.Float32BufferAttribute(new Float32Array(n).fill(1), 1));
+    if (KAMERAFREI_AN) g.setAttribute('aKamerazweig', new THREE.Uint8BufferAttribute(new Uint8Array(n).fill(1), 1));
     g.setAttribute('aWind', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => Math.max(0, p.getY(i)) ** 1.5), 1));
     const uv = g.getAttribute('uv'), kachel = Math.floor(rnd() * 16);
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (0.005 + uv.getX(i) * 0.99 + kachel % 4) / 4,
@@ -71,7 +75,7 @@ export function baueHofStrauch(variante: number, hoehe: number, leicht = false):
     for (let zweig = 0; zweig < (leicht ? 2 : 3); zweig++) {
       const a = winkel + (rnd() - 0.5) * 2.6;
       const ende = new THREE.Vector3(Math.cos(a) * laenge, gabel.y + 0.08 + rnd() * 0.24, Math.sin(a) * laenge);
-      ast(gabel, ende, 0.008);
+      ast(gabel, ende, 0.008, true);
       for (let blatt = 0; blatt < (leicht ? 3 : 12); blatt++) {
         if (natur) {
           // Laub sitzt gestaffelt am Endtrieb. Der mittlere Trieb trägt
@@ -165,6 +169,7 @@ export function hofStrauchMaterial(variante = 0): THREE.MeshStandardMaterial {
     };
     m.customProgramCacheKey = () => regional ? 'regionalstrauch-karten-v2' : 'hofstrauch-karten-v1';
     material = baueWindMaterial({ amplitude: 0.12, randFarbe: new THREE.Color(0, 0, 0), randStaerke: 0, durchlass: 0.22, nahlaub: true }, m);
+    mitKameralaub(material.material, 'strauch');
     materialien.set(regional, material);
     m.dispose();
   }

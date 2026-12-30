@@ -184,22 +184,38 @@ function gehe(geleit: NonNullable<typeof s.geleit>, start: P, tempo: number, sek
   let weit = 0, vorbei = 0, spieler = aufWeg(weg, 0).ort;
   const g = baueGeleitgang(geleit, weg, { spieler: () => spieler, figur: id => (id === geleit.wer ? figur : andere), imKampf: () => false,
     ruht: () => false, bereit: () => vorbei === 0, sagt: t => gesagt.push(t), vorbei: () => { vorbei++; } });
-  const spur: { abstand: number; seite: number; s: number }[] = [];
+  const spur: { abstand: number; seite: number; s: number }[] = [], gang: P[] = [];
   for (let t = 0; t < sekunden; t += 1 / 30) {
     weit += tempo / 30; spieler = aufWeg(weg, weit).ort;
     const a = g(t * 1000);
     if (!a) continue;
     const fern = d([a.x, a.z], figur), schritt = Math.min(fern, a.tempo * (fern > .6 ? 1.3 : 1) / 30);
     if (fern > 1e-9) { figur[0] += (a.x - figur[0]) / fern * schritt; figur[1] += (a.z - figur[1]) / fern * schritt; }
+    gang.push([...figur]);
     if (!vorbei) spur.push({ abstand: d(figur, spieler), seite: wegseite(weg, Math.min(weit, 1e9), figur), s: weit });
   }
-  return { gesagt, spur, vorbei, weg };
+  return { gesagt, spur, vorbei, weg, gang };
 }
 test('Der Bursche geht in der Szene bis zu den Spuren mit und danach nicht noch einmal', () => {
   const x = gehe(s.geleit!, m(bursche.plaetze.bach.ort), 4.2, 260, amBach);
   assert.deepEqual(x.gesagt, [s.geleit!.anfang, ...s.geleit!.saetze.map(y => y.sagt), s.geleit!.abschied]);
   assert.equal(x.vorbei, 1);
   assert(x.spur.every(p => p.abstand < 9), `${Math.max(...x.spur.map(p => p.abstand))}`);
+});
+test('D1494: Das Geleit bleibt auf Hin- und Rückweg auf den Bohlen, auch mit seitlichem Versatz', () => {
+  const { gang } = gehe(s.geleit!, m(bursche.plaetze.bach.ort), 4.2, 260, amBach);
+  const querungen: number[] = [];
+  let davor = 0;
+  for (const [x, z] of gang) {
+    const laengs = (x - STEG.x) * STEG.dx + (z - STEG.z) * STEG.dz;
+    const quer = Math.abs((x - STEG.x) * STEG.dz - (z - STEG.z) * STEG.dx);
+    if (Math.abs(laengs) <= STEG.lang / 2 && quer < 3) {
+      assert(quer < STEG.breit / 2, `dorf-bursche bei ${x}/${z} neben den Bohlen`);
+      if (laengs * davor < 0) querungen.push(Math.sign(laengs));
+    }
+    davor = laengs;
+  }
+  assert.deepEqual(querungen, [1, -1]);
 });
 test('Die Magd geht wirklich neben ihm und wechselt auf die Seite, die der Bursche nicht sieht', () => {
   const g = magd.geleit!, b = m(bursche.plaetze.bach.ort), x = gehe(g, amBach, 4.2, 60, b);

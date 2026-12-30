@@ -22,24 +22,30 @@ export interface Hausmass {
   tuer?: Oeffnung;
 }
 
-interface Aufnahme { fenster: Oeffnung[]; tuer?: Oeffnung; hausmass?: Hausmass }
+export interface Zugang { ab: number; bis: number; art: 'platten' | 'treppe' | 'rampe' | 'podest' }
+interface Aufnahme { zugaenge?: Zugang[]; fenster: Oeffnung[]; tuer?: Oeffnung; hausmass?: Hausmass; altbau?: boolean }
 /** Gesetzt nur während `nimmHausAuf`; sonst kosten die Meldungen im Hausgenerator einen Vergleich. */
 export const AUFNAHME: { laeuft: Aufnahme | null } = { laeuft: null };
 
 /** Baut mit `bau` genau ein Haus und gibt sein Aufmaß zurück; `null`, wenn es kein geneigtes oder flaches Dach auf Wänden ist. */
 export function nimmHausAuf(bau: () => { dispose(): void } | null): Hausmass | null {
-  const a: Aufnahme = { fenster: [] };
+  const a: Aufnahme = { fenster: [], altbau: true };
   AUFNAHME.laeuft = a;
   try { bau()?.dispose(); } finally { AUFNAHME.laeuft = null; }
   return a.hausmass ? { ...a.hausmass, fenster: a.fenster, tuer: a.tuer } : null;
 }
 
-/** Nur Fenster und Tür, für Häuser, deren Dachform der Generator nicht meldet. */
-export function nimmOeffnungen(bau: () => { dispose(): void } | null): Pick<Hausmass, 'fenster' | 'tuer'> {
-  const a: Aufnahme = { fenster: [] };
+/** Eigene Altbauten übernehmen das historische Aufmaß, Rastmarken die Tür der aktiven Hülle. */
+export function nimmOeffnungen(bau: () => { dispose(): void } | null, altbau = true): Pick<Hausmass, 'fenster' | 'tuer'> {
+  // Am Stadel können noch mehrere Tennentore nach der Haustür gemeldet
+  // werden. Die Rastmarke bleibt bei der schmalen Fußgängertür.
+  let tuer: Oeffnung | undefined;
+  const a: Aufnahme = { fenster: [], altbau, set tuer(t: Oeffnung | undefined) {
+    if (altbau || !tuer || (t && t.breite < tuer.breite)) tuer=t;
+  } };
   AUFNAHME.laeuft = a;
   try { bau()?.dispose(); } finally { AUFNAHME.laeuft = null; }
-  return { fenster: a.fenster, tuer: a.tuer };
+  return { fenster: a.fenster, tuer };
 }
 
 export function meldeDach(m: Omit<Hausmass, 'fenster' | 'tuer'>): void {

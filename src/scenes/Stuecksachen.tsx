@@ -5,13 +5,16 @@
  * Fundstellen in `content/stueck/der-eimer.json`; gezeichnet wird nur mit `?stueck=1`.
  */
 import { useGLTF } from '@react-three/drei';
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ladeBild } from '../world/bildspeicher.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
-import { bohle, flachstein, legeSteg, stegLagen, steingrau } from '../world/bachsteg.js';
-import { trittflaeche, trittnetz } from '../world/trittflaeche.js';
+import { legeSteg, stegTeile, steingrau } from '../world/bachsteg.js';
+import { Spurkontext, useSpurauflage } from './Fussspuren.js';
+import { mitSpurrelief } from '../world/spurnetz.js';
+import SPUREN from '../../content/fussspuren.json';
+import { indiziere, trittflaeche, trittnetz } from '../world/trittflaeche.js';
 import { baueEimer } from './Wassereimer.js';
 
 /** Diese Fundstellen zeigen die Sache selbst, keine Fundsäule. */
@@ -24,12 +27,14 @@ const EIMER_MASS = 1.35, HASE_LANG = .55;
 /** Flacher Abdruck aus Ellipsen [quer, längs, Halbbreite, Halblänge]; Laufrichtung ist +z. */
 const abdruck = (teile: readonly (readonly number[])[]) => mergeGeometries(teile.map(([x, z, b, l]) =>
   new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2).scale(b, 1, l).translate(x, 0, z)))!;
-const PFOTE = [[0, -.02, .036, .03], [-.034, .028, .014, .02], [-.013, .048, .014, .021], [.013, .048, .014, .021], [.034, .028, .014, .02]];
+const PFOTE = SPUREN.pfote;
 const SCHUH = [[0, .055, .042, .075], [0, -.085, .032, .04]];
 
 export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly Fundort[] }) {
   const { scene: hase } = useGLTF('/creatures/firnhase.glb');
-  const { gruppe, tritt, entsorge } = useMemo(() => {
+  const mitSpuren = useContext(Spurkontext)?.uniformen;
+  const { gruppe, entsorge, probe } = useMemo(() => {
+    let probe;
     const gruppe = new THREE.Group(), weg: { dispose(): void }[] = [];
     const boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
     const lot = (x: number, z: number, aus = new THREE.Vector3()) =>
@@ -79,8 +84,16 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
       schlamm.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 4));
       schlamm.setIndex(index);
       schlamm.computeVertexNormals();
+      if (mitSpuren) {
+        const lot = indiziere(schlamm);
+        probe = (x: number, z: number) => {
+          const y = lot(x, z, -Infinity);
+          return Number.isFinite(y) ? { y, nass: 0, wasser: 0, art: 'schlamm' as const } : undefined;
+        };
+      }
       const matsch = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, transparent: true, depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      if (mitSpuren) mitSpurrelief(matsch, mitSpuren, false);
       const lache = new THREE.Mesh(schlamm, matsch);
       lache.receiveShadow = true;
       lache.renderOrder = 1;
@@ -111,36 +124,45 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
       lege(ring, [[spur.x + s * .9 + c * .4, spur.z + c * .9 - s * .4, 0], [spur.x + s * .86 - c * .4, spur.z + c * .86 + s * .4, 0]]);
       weg.push(nass);
     }
-    // D1080: Bohlen über den Bach auf dem Weg der Magd zum Schuppen.
+    return { gruppe, probe, entsorge: () => { for (const w of weg) w.dispose(); } };
+  }, [feld, orte, hase, mitSpuren]);
+  useSpurauflage(probe);
+  useEffect(() => entsorge, [entsorge]);
+  return <primitive object={gruppe} />;
+}
+
+/** Die Trittfläche ist unabhängig von Fundstellen und vom Laden der Hasen. */
+export function Bachsteg({ feld }: { feld: HoehenFeld }) {
+  const { gruppe, tritt, entsorge } = useMemo(() => {
+    const gruppe = new THREE.Group(), weg: { dispose(): void }[] = [];
     const tritt: THREE.BufferGeometry[] = [];
-    if (am) {
-      const stoff = (name: string, farbe: string, relief: number) => {
-        const [map, normalMap] = ['farbe', 'normal'].map(art => {
-          const t = ladeBild(`/material/${name}-${art}.webp`);
-          t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-          if (art === 'farbe') t.colorSpace = THREE.SRGBColorSpace;
-          weg.push(t);
-          return t;
-        });
-        const m = new THREE.MeshStandardMaterial({ map, normalMap, color: farbe, vertexColors: true, roughness: .9 });
-        m.normalScale.setScalar(relief);
-        weg.push(m);
-        return m;
-      };
-      const holz = stoff('moderholz', '#e2d3bd', .45), stein = steingrau(stoff('fels', '#c8c2b5', 1)), lagen = stegLagen(boden);
-      const lege = (g: THREE.BufferGeometry, m: THREE.Material, lage: THREE.Matrix4) => {
-        const netz = new THREE.Mesh(g, m);
-        netz.matrixAutoUpdate = false; netz.matrix.copy(lage);
-        netz.castShadow = netz.receiveShadow = true;
-        gruppe.add(netz); weg.push(g);
-        const flaeche = trittnetz(g, lage);
-        tritt.push(flaeche); weg.push(flaeche);
-      };
-      lagen.bohlen.forEach((l, i) => lege(bohle(1080 + i), holz, l));
-      lagen.steine.forEach((l, i) => lege(flachstein(1090 + i, .92, .46, .30), stein, l));
+    const stoff = (name: string, farbe: string, relief: number) => {
+      const [map, normalMap] = ['farbe', 'normal'].map(art => {
+        const t = ladeBild(`/material/${name}-${art}.webp`);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+        if (art === 'farbe') t.colorSpace = THREE.SRGBColorSpace;
+        weg.push(t);
+        return t;
+      });
+      const m = new THREE.MeshStandardMaterial({ map, normalMap, color: farbe, vertexColors: true, roughness: .9 });
+      m.normalScale.setScalar(relief);
+      weg.push(m);
+      return m;
+    };
+    const holz = stoff('moderholz', '#e2d3bd', .45), stein = steingrau(stoff('fels', '#c8c2b5', 1));
+    const lege = (g: THREE.BufferGeometry, m: THREE.Material, lage: THREE.Matrix4) => {
+      const netz = new THREE.Mesh(g, m);
+      netz.matrixAutoUpdate = false; netz.matrix.copy(lage);
+      netz.castShadow = netz.receiveShadow = true;
+      gruppe.add(netz); weg.push(g);
+      const flaeche = trittnetz(g, lage);
+      tritt.push(flaeche); weg.push(flaeche);
+    };
+    for (const teil of stegTeile((x, z) => hoeheAufFlaeche(feld, x, z))) {
+      lege(teil.netz, teil.holz ? holz : stein, teil.lage);
     }
     return { gruppe, tritt, entsorge: () => { for (const w of weg) w.dispose(); } };
-  }, [feld, orte, hase]);
+  }, [feld]);
   // Füße, Wolf und Eimer stehen auf den Bohlen, nicht im Bach.
   useLayoutEffect(() => {
     if (!tritt.length) return;

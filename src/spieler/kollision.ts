@@ -9,6 +9,10 @@
  * lineare Prüfung je Bild nicht bezahlbar; über die Rasterzelle sind es eine
  * Handvoll Kandidaten.
  */
+import type { Hauskoerper } from '../world/hauslage.js';
+import dorf from '../../content/dorfheute.json';
+import milbing from '../../content/milbinger-substanz.json';
+import { DORFHEUTE_AN } from '../world/dorfheute.js';
 import type { PropArt, PropInstanz } from '../world/props.js';
 import { imPolygon, type Weltdaten } from '../world/osm.js';
 import { schieberhausKoerper } from '../world/schieberhaus.js';
@@ -29,6 +33,10 @@ const ZELLE = 8;
 /** Halbe Schulterbreite der Figur. */
 export const SPIELER_RADIUS = 0.35;
 
+export function stammabstand(art:'laubbaum'|'nadelbaum',skalierung:number) {
+  return SPIELER_RADIUS+RADIUS[art]!*skalierung;
+}
+
 /** D944: Säulen im 0,4-m-Raster (`tools/szenenkoerper.ts`), so breit, dass eine Mauer keine Zähne hat. */
 const KOERPER_RADIUS = 0.25;
 /** So viel höher als die Füsse ist noch eine Stufe, kein Hindernis (kniehoch, wie `GEH_VON` im Werkzeug, abzüglich Raster). */
@@ -46,6 +54,8 @@ interface Grundriss {
   ring: [number, number][];
   x0: number; x1: number; z0: number; z1: number;
   umlauf: number;
+  rolltor?: Grundriss;
+  oben?: number;
 }
 
 export interface Kollisionsfeld {
@@ -54,10 +64,12 @@ export interface Kollisionsfeld {
    * oder über einem Körper der Zielbild-Szenen ist, kommt darüber (D944): die Kante der Stützmauer hinunter, im Sprung über eine
    * niedrige Mauer. Die Kamera übergeht sie mit `Infinity`: In der Mulde stehen sie so eng, dass ihr Arm sonst springt.
    */
-  schiebeRaus(x: number, z: number, fuss?: number): [number, number];
+  schiebeRaus(x: number, z: number, fuss?: number, geduckt?: boolean): [number, number];
+  /** D1506: Kugel gegen die festen Körper, r bis SPIELER_RADIUS. Bodenhöhe für den Türsturz. */
+  trifftKugel(x: number, y: number, z: number, r: number, boden: number): boolean;
   anzahl: number;
   gebaeude: number;
-  /** D789: Lichte Höhe, falls (x, z) unter einem Türsturz liegt — darüber steht Wand. Nur die Kamera fragt. */
+  /** D789: Lichte Höhe, falls (x, z) unter einem Türsturz liegt — darüber steht Wand oder der Rolltorpanzer. */
   sturzHoehe?(x: number, z: number): number | null;
 }
 
@@ -76,12 +88,25 @@ function wandgrenzen(ring: [number,number][]): Grundriss | undefined {
 }
 
 /** Grundrisse in Weltmetern. Die Rastergrenzen schließen die Schulterbreite ein. */
-function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number, hochrunstOffen: boolean) {
+type Hausersatz = ReadonlyMap<number, readonly Hauskoerper[]>;
+function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number, hochrunstOffen: boolean, ersatz?: Hausersatz) {
   const [sued, west, nord, ost] = welt.bbox;
   const aus: Grundriss[] = [];
   const stuerze: { g: Grundriss; hoehe: number }[] = [];
+  const halle = DORFHEUTE_AN && welt.bbox.every((v,i)=>v===milbing.bbox[i]) ? welt.gebaeude?.[dorf.muster.haus] : undefined;
   let anzahl=0;
+  let nummer = -1;
   for (const g of welt.gebaeude ?? []) {
+    nummer++;
+    const modell = ersatz?.get(nummer);
+    if (modell) {
+      for (const { ring, oben } of modell) {
+        const teil = wandgrenzen(ring);
+        if (teil) aus.push({ ...teil, oben });
+      }
+      anzahl++;
+      continue;
+    }
     if (g.punkte.length < 3) continue;
     const schieberhaus = schieberhausKoerper(g.punkte);
     const ring: [number, number][] = (schieberhaus?.grundriss ?? g.punkte).map(([lat, lon]) => [
@@ -90,7 +115,29 @@ function baueGrundrisse(welt: Weltdaten, breiteMeter: number, tiefeMeter: number
     ]);
     const ganz = wandgrenzen(ring);
     if (!ganz || !schieberhaus && gesperrt((ganz.x0+ganz.x1)/2,(ganz.z0+ganz.z1)/2,'haeuser')) continue;
-    if (hochrunstOffen && istHochrunst(g.art,g.punkte)) {
+    if (DORFHEUTE_AN && !schieberhaus && g.lod2?.koerper?.length) {
+      // Bei den amtlichen Mehrteilern liegt die Eingangswand mitunter
+      // über einen Meter hinter dem vereinfachten OSM-Umriss.
+      for (const k of g.lod2.koerper) {
+        const teil=wandgrenzen(k.grundriss.map(([lat,lon])=>[
+          ((lon-west)/(ost-west)-.5)*breiteMeter, ((nord-lat)/(nord-sued)-.5)*tiefeMeter,
+        ]));
+        if(teil) aus.push(teil);
+      }
+    } else if (g===halle && g.art==='garage') {
+      // Die OSM-Kante läuft von rechts nach links. Die Wand bleibt bis
+      // auf die Bucht zwischen den Schienen und vor der Werkbank massiv.
+      const m=dorf.muster.torwand, [ax,az]=ring[m.kante], [bx,bz]=ring[m.kante+1];
+      const l=Math.hypot(ax-bx,az-bz), ux=(ax-bx)/l, uz=(az-bz)/l;
+      const ort=(u:number,t:number):[number,number]=>[(ax+bx)/2+ux*u+uz*t,(az+bz)/2+uz*u-ux*t];
+      const a=m.torBreiteM/2-.054;
+      const unten=wandgrenzen([...ring.slice(0,m.kante+1),ort(a,0),ort(a,.99),
+        ort(-a,.99),ort(-a,0),...ring.slice(m.kante+1)])!;
+      const panzer=wandgrenzen([ort(a,.05),ort(a,.14),ort(-a,.14),ort(-a,.05)])!;
+      unten.rolltor=panzer;
+      aus.push(unten);
+      stuerze.push({g:panzer,hoehe:m.durchlassM+.01});
+    } else if (hochrunstOffen && istHochrunst(g.art,g.punkte)) {
       for (const wand of hochrunstWandteile(ring)) {
         const teil = wandgrenzen(wand);
         if (teil) aus.push(teil);
@@ -127,6 +174,21 @@ function vonWandAbruecken(x: number, z: number, g: Grundriss): [number, number] 
   return [randX + nx * schub, randZ + nz * schub];
 }
 
+/** Kreis gegen Polygon, Randabstand und Innenlage im selben Umlauf, ohne Ergebnistupel. */
+function trifftWand(x: number, z: number, r2: number, g: Grundriss): boolean {
+  if (x < g.x0 || x > g.x1 || z < g.z0 || z > g.z1) return false;
+  let innen = false;
+  for (let i = 0, j = g.ring.length - 1; i < g.ring.length; j = i++) {
+    const a = g.ring[j], b = g.ring[i], dx = b[0] - a[0], dz = b[1] - a[1];
+    const px = x - a[0], pz = z - a[1], l2 = dx * dx + dz * dz;
+    if (!l2) continue;
+    if ((a[1] > z) !== (b[1] > z) && px < pz * dx / dz) innen = !innen;
+    const t = Math.max(0, Math.min(1, (px * dx + pz * dz) / l2));
+    if ((px - t * dx) ** 2 + (pz - t * dz) ** 2 <= r2) return true;
+  }
+  return innen;
+}
+
 export function baueKollision(
   props: readonly PropInstanz[],
   welt?: Weltdaten, breiteMeter = 0, tiefeMeter = 0,
@@ -137,12 +199,13 @@ export function baueKollision(
   szenenStaemme: readonly (readonly [number, number, number])[] = SZENEN_STAEMME,
   hochrunstOffen = false,
   koerper: readonly (readonly [number, number, number])[] = szenenStaemme === SZENEN_STAEMME ? SZENEN_KOERPER : [],
+  ersatz?: Hausersatz,
 ): Kollisionsfeld & { ergaenze(koerper: readonly (readonly [number, number, number])[]): void } {
   const raster = new Map<number, Hindernis[]>();
   const bauten = new Map<number, Grundriss[]>();
   let anzahl = 0;
 
-  const grundrisse = welt ? baueGrundrisse(welt, breiteMeter, tiefeMeter, hochrunstOffen) : {ringe:[],anzahl:0,stuerze:[]};
+  const grundrisse = welt ? baueGrundrisse(welt, breiteMeter, tiefeMeter, hochrunstOffen, ersatz) : {ringe:[],anzahl:0,stuerze:[]};
   for (const r of grundrisse.ringe) {
     // In jede berührte Zelle eintragen — Gebäude sind größer als eine Zelle.
     for (let iz = Math.floor(r.z0 / ZELLE); iz <= Math.floor(r.z1 / ZELLE); iz++)
@@ -193,10 +256,40 @@ export function baueKollision(
     ergaenze,
     get anzahl() { return anzahl; },
     gebaeude: grundrisse.anzahl,
+    trifftKugel(x, y, z, r, boden) {
+      const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
+      const waende = bauten.get(schluessel(ix, iz));
+      if (waende) for (let i = 0; i < waende.length; i++) {
+        const g = waende[i], dy = g.oben === undefined ? 0 : Math.max(0, y - g.oben);
+        if (dy <= r && trifftWand(x, z, r * r - dy * dy, g)) return true;
+      }
+      for (let i = 0; i < grundrisse.stuerze.length; i++) {
+        const s = grundrisse.stuerze[i], dy = Math.max(0, boden + s.hoehe - y);
+        if (dy <= r && trifftWand(x, z, r * r - dy * dy, s.g)) return true;
+      }
+      for (let j = iz - 1; j <= iz + 1; j++) for (let i = ix - 1; i <= ix + 1; i++) {
+        const liste = raster.get(schluessel(i, j));
+        if (!liste) continue;
+        for (let n = 0; n < liste.length; n++) {
+          const h = liste[n];
+          let dx = x - h.x, dz = z - h.z;
+          if (h.schaft) {
+            const s = h.schaft, t = Math.max(-s.halb, Math.min(s.halb, dx * s.dx + dz * s.dz));
+            dx -= t * s.dx; dz -= t * s.dz;
+          }
+          // Zylinder mit ebener Deckfläche. Über der Kante zählt der räumliche Abstand.
+          const dy = h.oben === undefined ? 0 : Math.max(0, y - h.oben);
+          if (dy > r || Math.abs(dx) > r + h.r || Math.abs(dz) > r + h.r) continue;
+          const reichweite = h.r + (dy === 0 ? r : Math.sqrt(r * r - dy * dy));
+          if (dx * dx + dz * dz <= reichweite * reichweite) return true;
+        }
+      }
+      return false;
+    },
     sturzHoehe(x, z) {
       return grundrisse.stuerze.find(s => vonWandAbruecken(x, z, s.g))?.hoehe ?? null;
     },
-    schiebeRaus(x, z, fuss = -Infinity) {
+    schiebeRaus(x, z, fuss = -Infinity, geduckt = false) {
       const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
       // Zwei Durchgänge: Wer zwischen zwei Stämmen steckt, wird sonst in den
       // zweiten hineingeschoben, während er aus dem ersten herauskommt.
@@ -236,7 +329,10 @@ export function baueKollision(
         // Häuser liegen in jeder von ihnen berührten Rasterzelle, auch in Zellen ohne Stamm.
         const haeuser = bauten.get(schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE)));
         if (haeuser) for (const haus of haeuser) {
-          const korrigiert = vonWandAbruecken(x, z, haus);
+          if (haus.oben !== undefined && fuss > haus.oben) continue;
+          // Die Kamerahöhe und Kugeln prüfen den Panzer separat.
+          const korrigiert = vonWandAbruecken(x, z, haus) ??
+            (haus.rolltor && !geduckt && fuss!==Infinity ? vonWandAbruecken(x,z,haus.rolltor) : null);
           if (korrigiert) { [x, z] = korrigiert; bewegt = true; }
         }
         if (!bewegt) break;

@@ -50,6 +50,15 @@
     "warum": "D1339, Flo 28.12.2026. Nur Kimodo senkt den Sprint auf 6,5 m/s (Spielwert), weiter ohne Ermüdung. Laufschritt mit Faktor 3 (G-27, D18). Rennen 11 -> 8,5 (D411): unter dem Weltrekord, Faktor 2 zum Laufschritt, zehrt weiter nicht (D55). ?renntempo=7 schaltet zum Vergleich am M1 auf 7,0",
     "quelle": "Physik-Prüfung v1 Q1, Q3, §4.7"
   },
+  "schleichen": {
+    "tempo": 1.0, "duckenS": 0.45, "hoehe": 0.96, "beckenTiefer": 0.55, "vorGrad": 62,
+    "halmAbstand": 0.55, "aufmerken": 9, "sichtGedeckt": 2.25, "leiserTritt": 0.8,
+    "geruch": 4.5, "windanteil": 0.4, "rascheln": 16,
+    "hinsehenS": 0.8, "losgehenGrad": 45, "spurS": 12, "nachsehenTempo": 1.6, "suchradius": 20,
+    "real": "Der Wind trägt Geruch von der Figur zum Tier. Distanzen, Zeiten, Tempo und Haltung sind Setzungen, keine biologischen Messwerte.",
+    "warum": "Tiefe Hocke mit vorgeneigtem Rumpf. Die Spielhöhe ersetzt die wechselnde Silhouette. Der höchste Horst in Schrittweite zählt als Deckung. Kurze Reichweiten und eine gleichmässige Windwirkung ohne Turbulenz halten Annäherung und Reaktion ablesbar.",
+    "quelle": "D1441. Aufmerken wie bisher in RegionsSzene (9 m). Wind aus dem Halmteppich. Alle übrigen Werte als Spielprobe gesetzt, in Metern, Sekunden, m/s und Grad."
+  },
   "umkreisen": {
     "gradJeSekunde": 90,
     "mindest": 1.6,

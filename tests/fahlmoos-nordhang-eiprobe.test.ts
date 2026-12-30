@@ -200,6 +200,7 @@ test('Eine echte Nordhangreinigung ergänzt 1/2 und bleibt bei der Rückkehr im 
   const beginne = ausMain<(tier: typeof donor, x: number, z: number) => boolean>('beginneKampf', {
     rastSchreibt, menueSchalter: { aktiv: () => false }, kampfLaeuftRef: bereit, weltKampfRef: bereit,
     ausstehendeUmweltniederlage: bereit, aufwachSperre: bereit, KAMPFPLATZ: false,
+    lernbogen: undefined, verbraucht: new Set(nord.besiegt),
     gereinigte: new Set(nord.gereinigt), nordhang, AKTIVE_REGION: oental.id,
     MARIONETTE, fadenwirt: marionettenLage(nord, oental.id),
     verhaerteterZu, istBefallen: (id: string) => wildZustand(vorkommenSaatId(id), flussvater.befall, false) === 'befallen',

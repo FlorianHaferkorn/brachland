@@ -133,7 +133,7 @@ export function loeseFuesse(k: BeinKnochen, z: FussZustand): void {
  */
 export function setzeFuesse(
   k: BeinKnochen, figur: THREE.Object3D, hoeheAn: (x: number, z: number) => number,
-  z: FussZustand, dt: number, aktiv: boolean,
+  z: FussZustand, dt: number, aktiv: boolean, tiefer = 0,
 ): void {
   if (!k.ol || !k.ul || !k.fl || !k.or || !k.ur || !k.fr) return;
   z.clip = beinliste(k).map((b, i) => (z.clip?.[i] ?? new THREE.Quaternion()).copy(b!.quaternion));
@@ -154,12 +154,13 @@ export function setzeFuesse(
   z.rechts += (zielR - z.rechts) * glatt;
   z.becken += (Math.max(-BECKEN_MAX, Math.min(0, z.links, z.rechts)) - z.becken) * glatt;
 
-  const becken = z.becken * z.an;
+  // D1441: Auch bei abgeschalteter Feinbewegung gehen die Knie tief, die Füsse behalten ihr Ziel.
+  const becken = (z.becken - tiefer) * z.an;
   figur.position.y = becken;
   vor.set(0, 0, 1).applyQuaternion(figur.getWorldQuaternion(qa));
 
   for (const [o, u, f, versatz] of [[k.ol, k.ul, k.fl, z.links], [k.or, k.ur, k.fr, z.rechts]] as const) {
-    const hub = (versatz - z.becken) * z.an;
+    const hub = (versatz - z.becken + tiefer) * z.an;
     if (Math.abs(hub) < 0.004) continue;
     f.getWorldPosition(vt);
     vt.y += hub;

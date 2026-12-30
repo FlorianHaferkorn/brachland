@@ -1,3 +1,5 @@
+import { KAMERAFREI_AN } from '../spieler/kamerafrei.js';
+
 /**
  * D727: Laub dicht vor der Kamera ausblenden.
  *
@@ -10,7 +12,7 @@
 export const NAHLAUB = { weg: 1.6, bis: 2.0 } as const;
 
 /** `?nahlaub=0` zeigt den alten Stand. */
-export const NAHLAUB_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('nahlaub') !== '0';
+export const NAHLAUB_AN = !KAMERAFREI_AN && (typeof location === 'undefined' || new URLSearchParams(location.search).get('nahlaub') !== '0');
 
 /** Hinter der Laubdeckung einsetzen; `maske` ist über 0,5 bei Laub. Braucht `vViewPosition` (beleuchtete Materialien). */
 export const nahlaubGlsl = (maske: string) => /* glsl */ `

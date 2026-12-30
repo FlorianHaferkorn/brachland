@@ -4,6 +4,8 @@ import type { Kaempfer } from '../kampf/echtzeit.js';
 import { TIERFEIN, baueGelenktier, type Gelenkart } from './gelenktier.js';
 
 export const MOLCH_ALT: Gelenkart = {
+  // Hand in tools/tiere/molchbau.mjs bei 45 mm, Toleranz wie in tiergelenke.test.ts.
+  auflage: { namen: ['vl', 'vr', 'hl', 'hr'].map(b => 'Fuss_' + b), stand: .0455 },
   name: 'Myzelmolch', datei: '/creatures/myzelmolch-gelenk.glb', koerper: ['Koerper', 'Augen'],
   // `SCHRITT` aus `tools/tiere/molchbau.mjs`. Ab 14 m misst eine Kante der Nahstufe rund anderthalb Bildpunkte.
   schritt: .36, stand: { lang: .4, breit: .36 }, fernAb: 14,

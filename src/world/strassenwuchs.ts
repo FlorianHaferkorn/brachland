@@ -3,7 +3,8 @@ import { wegoberflaeche } from './baender.js';
 import { STRASSENPROFIL_AN, WEGSAUM_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
 import { fahrbahnbreite, type Weltdaten } from './osm.js';
 import { istLoserFeldweg } from './feldwegrelief.js';
-import { feldwegNarbe, strassenaufbruch, strassenpflege } from './strassenbrache.js';
+import { feldwegNarbe, fugengras, strassenaufbruch, strassenpflege } from './strassenbrache.js';
+import { DORFHEUTE_AN, DORFSTRASSE } from './dorfheute.js';
 import { querschnittGrenzen, querschnittKanten, querschnittRandbreite } from './strassenquerschnitt.js';
 import { MASSSTAB } from './terrain.js';
 
@@ -30,7 +31,7 @@ export interface Strassenwuchsort {
 
 export interface Strassenwuchsfeld {
   probe: (x: number, z: number, mitFeldrain?: boolean) => Strassenwuchsort | undefined;
-  aufgabeFuer: (osmWeg: number | undefined, x: number, z: number) => number;
+  aufgabeFuer: (osmWeg: number | undefined, x: number, z: number, asphaltfarbe?: boolean) => number;
 }
 
 const SAUM = 5, ZELLE = 32;
@@ -53,10 +54,17 @@ export function baueStrassenwuchsfeld(
 ): Strassenwuchsfeld {
   const pflege = strassenpflege(bewohnt);
   const angaben = new Map(strassen.flatMap(s => s.wege.map(w => [w.osmWeg, w] as const)));
-  const aufgabeFuer = (id: number | undefined, x: number, z: number) => {
+  const bisher = (id: number | undefined, x: number, z: number) => {
     if (auswahl && id === auswahl.osmWeg) return auswahl.zustand === 'aufgegeben' ? 1 : 0;
     return (1 - pflege(x, z)) * (id ? angaben.get(id)?.verfall ?? 1 : 1);
   };
+  // Gehölze bestimmen Kollision und Sicht. Für sie, Gärten und Feldwege
+  // bleibt die alte Freihaltung bestehen. Nur Gras und Asphalt ändern sich.
+  const asphalt = DORFHEUTE_AN ? new Set<number>() : undefined;
+  const kehren = DORFHEUTE_AN && strassenpflege(bewohnt, DORFSTRASSE.radiusM);
+  const aufgabeFuer = kehren ? (id: number | undefined, x: number, z: number, asphaltfarbe = false) =>
+    asphaltfarbe && (!auswahl || id !== auswahl.osmWeg) ? 1 - kehren(x,z) : bisher(id,x,z)
+    : bisher;
   const raster = new Map<string, Abschnitt[]>();
   const [sued, west, nord, ost] = welt.bbox;
   const mitteLat = (nord + sued) * .5, mitteLon = (ost + west) * .5;
@@ -69,7 +77,10 @@ export function baueStrassenwuchsfeld(
     const messung = bau && { bau, grenzen: querschnittGrenzen(bau), kanten: querschnittKanten(bau, fahrbahnbreite(weg)) };
     const reichweite = SAUM + Math.max(halb + Math.abs(versatz), ...(bau?.stationen.flatMap(s => [Math.abs(s[1]), Math.abs(s[2])]) ?? []));
     // Wie vBelag.y im Fahrbahnshader: loser Grund trägt keine aufgebrochene Asphaltdecke.
-    const belag = 1 - weich(.49, .85, wegoberflaeche(weg, daten).franse);
+    const oberflaeche = wegoberflaeche(weg, daten);
+    const belag = 1 - weich(.49, .85, oberflaeche.franse);
+    if (asphalt && (oberflaeche.asphalt || oberflaeche.alteZufahrt)
+      && !['footway','path','pedestrian','cycleway'].includes(weg.art)) asphalt.add(wegIndex);
     const feldweg = !daten && istLoserFeldweg(weg);
     let station = 0;
     for (let i = 1; i < weg.punkte.length; i++) {
@@ -104,7 +115,7 @@ export function baueStrassenwuchsfeld(
       segmente = raster.get(ix + ':' + iz);
     }
     if (!segmente) return;
-    let ort: Strassenwuchsort | undefined, randMin = Infinity, sperre = false;
+    let ort: Strassenwuchsort | undefined, randMin = Infinity, sperre = false, kreuzung = false;
     for (const s of segmente) {
       const dx = x - s.ax, dz = z - s.az, meter = dx*s.tx + dz*s.tz;
       // Rechteckabschluss wie beim Wegband; ein längs fortgesetzter Saum gehörte zum nächsten Weg.
@@ -122,11 +133,13 @@ export function baueStrassenwuchsfeld(
       const seite = quer < mitte ? -1 : 1;
       const schutz = messung ? querschnittRandbreite(station, seite, messung.bau) : 0;
       const anteil = achsabstand / halb;
+      if (asphalt && rand < .60 && (!asphalt.has(s.wegIndex) || schutz > 0
+        || anteil <= DORFSTRASSE.fahrspurAnteil && aufgabeFuer(s.osmWeg,x,z,true) === 0)) kreuzung = true;
       // Selbst wenn eine größere Nachbarstraße näher kommt, bleiben deren Querungen frei.
       if (anteil <= .46 || (schutz > 0 && rand <= schutz + .20) || (s.belag === 0 && rand < .60)) sperre = true;
       if (mitFeldrain && s.feldweg) {
         if (rand < randMin) {
-          const aufgabe = aufgabeFuer(s.osmWeg, x, z);
+          const aufgabe = bisher(s.osmWeg, x, z);
           const narbe = feldwegNarbe(x, z);
           const strauch = weich(.45, .90, aufgabe) * narbe;
           ort = { wegIndex: s.wegIndex, osmWeg: s.osmWeg, rand, station, halbbreite: halb,
@@ -137,7 +150,7 @@ export function baueStrassenwuchsfeld(
         continue;
       }
       if (!s.belag) continue;
-      const aufgabe = aufgabeFuer(s.osmWeg, x, z);
+      const aufgabe = bisher(s.osmWeg, x, z);
       const decke = messung ? Number(!!messung.bau.verwitterung) : s.belag;
       const aufbruch = strassenaufbruch(x, z, Math.min(1, anteil)) * aufgabe * decke;
       if ((rand < 0 && aufbruch <= .47) || (rand <= (WEGSAUM_AN ? -.18 : .60) && aufgabe === 0)) sperre = true;
@@ -155,6 +168,17 @@ export function baueStrassenwuchsfeld(
       randMin = rand;
     }
     if (ort && sperre) { ort.gras = 0; ort.strauch = 0; ort.jungbaum = 0; }
+    if (ort && asphalt?.has(ort.wegIndex) && ort.rand < 1.8) {
+      // Die Narbe überbrückt auch den alten, bei Pflege 60 cm breiten kahlen Streifen.
+      // Am Gehweg und über kreuzenden Zufahrten bleibt die Freihaltung gültig.
+      if (kreuzung) ort.gras = 0;
+      else if (ort.rand <= 0) {
+        ort.gras = fugengras(x,z, 1 + ort.rand/ort.halbbreite, aufgabeFuer(ort.osmWeg,x,z,true));
+      } else if (!sperre || ort.rand < .60) {
+        const saum = strassenaufbruch(x * .33 + 19, z * .33 - 37, .82);
+        ort.gras = Math.max(ort.gras, (.62 + .37 * saum) * (1 - weich(.75, 1.8, ort.rand)));
+      }
+    }
     return ort;
   }
   // Wegfreihaltung und Grashöhe fragen ortsgleich ab, oft direkt hintereinander.

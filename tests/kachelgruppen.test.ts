@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { InterleavedBuffer, InterleavedBufferAttribute } from 'three';
 import { BoxGeometry, BufferAttribute, Frustum, Group, Mesh, MeshBasicMaterial, Object3D, OrthographicCamera, BufferGeometry } from 'three';
-import { FesteNetzgruppe, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, nutzeKachelbereiche, sammleKachel } from '../src/world/kachelgruppen.js';
+import { FesteNetzgruppe, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, nutzeKachelbereiche, nutzeHausbereiche, sammleKachel } from '../src/world/kachelgruppen.js';
 import type { Kachelpuffer, Kachelsammlung } from '../src/world/kachelgruppen.js';
 
 import { teileNetzfelder } from '../src/world/stauwehrfelder.js';
@@ -33,6 +33,30 @@ assert.equal(neu.get('haus:0:0')?.geometrie.index?.count, b.index?.count);
 assert.equal(neu.get('haus:1:0')?.geometrie, puffer.get('haus:1:0')?.geometrie);
 assert.equal(aktualisiereKachelpuffer(neu, new Map()).size, 0);
 console.log('Kachelgruppen: unveränderte Puffer bleiben, geänderte und entfallene Gruppen werden erkannt.');
+
+// D1500: Das fehlende Gartenattribut darf bei keiner Kopierart eine Hausgruppe verschlucken.
+{
+  const haus = new BoxGeometry(), garten = new BoxGeometry();
+  haus.name = 'Haus 1103 (Kachel 1:0)';
+  garten.name = 'Garten (Kachel 1:0)';
+  haus.setAttribute('laibung', new BufferAttribute(new Float32Array(haus.attributes.position.count * 3), 3));
+  const gruppe: Kachelsammlung = new Map();
+  sammleKachel(gruppe, kachel(1), haus, 'haus');
+  sammleKachel(gruppe, kachel(1), garten, 'haus');
+  const meldung = console.error;
+  try {
+    // Three meldet den absichtlich erzeugten Fehler zusätzlich auf der Konsole.
+    console.error = (...args) => { if (!String(args[0]).includes('mergeGeometries')) meldung(...args); };
+    for (const gestaffelt of [false, true]) {
+      assert.throws(() => Array.from(bereiteKachelpuffer(new Map(), gruppe, undefined, gestaffelt)),
+        /haus:0:0.*Teil 0 Haus 1103.*mit Index.*position.*laibung×3.*Teil 1 Garten.*position/);
+    }
+  } finally {
+    console.error = meldung;
+    haus.dispose();
+    garten.dispose();
+  }
+}
 
 function pruefeTeilkopien(sammlung: Kachelsammlung, breiterIndex: boolean): void {
   const referenz = aktualisiereKachelpuffer(new Map(), sammlung);
@@ -93,6 +117,18 @@ for (const indiziert of [true, false]) {
     kamera.updateMatrixWorld();
     return kamera;
   };
+  // Eine breite Kugel erreicht die Lücke, keine Teilkachel tut es.
+  const volumen = (x: number) => {
+    const k = blick(x);
+    return new Frustum().setFromProjectionMatrix(k.projectionMatrix.clone().multiply(k.matrixWorldInverse));
+  };
+  const luecke = volumen(15);
+  assert(netz.intersectsFrustum(luecke));
+  nutzeHausbereiche(netz);
+  assert(!netz.intersectsFrustum(luecke));
+  assert(netz.intersectsFrustum(volumen(10)));
+  assert(netz.intersectsFrustum(volumen(30)));
+  assert(!netz.intersectsFrustum(luecke));
   const kamera = blick(10), licht = blick(30);
   g.setDrawRange(12, 120);
   netz.onBeforeRender(null!, null!, kamera, g, netz.material, null!);

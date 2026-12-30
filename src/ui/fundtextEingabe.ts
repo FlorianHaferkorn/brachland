@@ -1,3 +1,6 @@
+import { CONTROLLER } from '../spieler/controller.js';
+import { blaettereDialog } from './karte.js';
+import { padNachrang } from './regentenPad.js';
 import { verwerfePadTipp } from '../spieler/gamepad.js';
 
 const SCHLIESSTASTEN = new Set(['Escape', 'Enter', 'NumpadEnter', 'Space', 'Pad:A']);
@@ -13,6 +16,7 @@ export class FundtextEingabe {
 
   oeffne(id: string): void {
     if (this.id === id) return;
+    if (CONTROLLER) verwerfePadTipp('Pad:B:tippen');
     this.id = id;
     this.phase = 'oeffnet';
   }
@@ -41,7 +45,9 @@ export class FundtextEingabe {
   binde(ziel: EventTarget, schliessen: () => void, abfangen = () => true): () => void {
     const runter = (ereignis: Event) => {
       const e = ereignis as KeyboardEvent;
-      if (!SCHLIESSTASTEN.has(e.code)) return;
+      const pad = CONTROLLER && e.code.startsWith('Pad:');
+      const schluss = SCHLIESSTASTEN.has(e.code) || (pad && (e.code === 'Pad:B:tippen' || e.code === 'Pad:Start'));
+      if (!schluss && !pad) return;
       const frisch = !e.repeat && !this.gedrueckt.has(e.code);
       this.gedrueckt.add(e.code);
       if (!abfangen()) return;
@@ -49,7 +55,8 @@ export class FundtextEingabe {
       this.verbraucht.add(e.code);
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (frisch && this.phase === 'lesbar') {
+      if (!frisch || this.phase !== 'lesbar' || padNachrang(e.code) || blaettereDialog(e.code)) return;
+      if (schluss) {
         this.schliesse();
         schliessen();
       }

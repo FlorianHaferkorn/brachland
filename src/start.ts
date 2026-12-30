@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './ui/oberflaeche.js';
 import {
   adresspfad, neueNavigationskennung, seitennavigation, startSuche, verlaufFuerFortsetzung, type Spieladresse,
 } from './spiel/wiederaufnahme.js';
@@ -33,6 +34,16 @@ export async function starteSpiel(
 }
 
 if (typeof window !== 'undefined') {
+  const figuren = new URLSearchParams(location.search).get('figureneditor') !== '0';
+  const editorstil = figuren ? import('./ui/Figureneditor.css') : undefined;
+  const gestaltung = OBERFLAECHE || figuren ? import('./ui/Oberflaeche.css') : undefined;
+  if (OBERFLAECHE) document.documentElement.classList.add('oberflaeche');
+  if (OBERFLAECHE || figuren) {
+    // Vor den Dialogen registrieren. Das Pad sendet synthetische Tasten, auch nach Mausklicks.
+    const fokus = (an: boolean) => document.documentElement.toggleAttribute('data-tastenfokus', an);
+    window.addEventListener('keydown', () => fokus(true), true);
+    window.addEventListener('pointerdown', () => fokus(false), true);
+  }
   try { seitennavigation.uebernimmDokument(sessionStorage, neueNavigationskennung()); }
   catch { /* Auch bei gesperrtem Sitzungsspeicher starten. */ }
   window.addEventListener('pagehide', ereignis => seitennavigation.seiteVerbergen(ereignis.persisted), { capture: true });
@@ -45,7 +56,11 @@ if (typeof window !== 'undefined') {
     (adresse, verlauf) => {
       if (seitennavigation.darfSchreiben()) history.replaceState(verlauf, '', adresse);
     },
-    () => seitennavigation.darfSchreiben() ? import('./main.js') : Promise.resolve(),
+    async () => {
+      if (gestaltung) await gestaltung;
+      if (editorstil) await editorstil;
+      if (seitennavigation.darfSchreiben()) return import('./main.js');
+    },
     () => {
       // Bei kontrollierter PWA und offline die Cache-API in weltladen nutzen.
       if (!seitennavigation.darfSchreiben() || !navigator.onLine || navigator.serviceWorker?.controller) return;

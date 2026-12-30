@@ -22,6 +22,15 @@ function bilder(h: Haltung, wasser: typeof tief, zeit: number, tempo: number, hz
   return h;
 }
 
+test('Strömung allein löst keinen Armzug aus, Gegenstrom bei gleicher Eigenfahrt schon', () => {
+  const treibt = bilder(neueSchwimmhaltung(), { ...tief, eigeneFahrt: 0, richtung: 1 }, 2, tempoSoll);
+  equal(treibt.zug, 0);
+  equal(treibt.kurs, 0);
+  const dagegen = bilder(neueSchwimmhaltung(), { ...tief, eigeneFahrt: tempoSoll, richtung: 1 }, 2, 0);
+  equal(dagegen.zug, 1);
+  ok(Math.abs(dagegen.kurs! - 1) < 0.001);
+});
+
 test('am Ufer wächst und fällt nur das sichtbare Schwimmgewicht stetig und unabhängig vom Bildtakt', () => {
   const h = bilder(neueSchwimmhaltung(), waten, 1, 1.9);
   equal(h.gewicht, 0);

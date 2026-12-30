@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import { ASPHALTRAND_GLSL, BAND_RAUSCHEN_GLSL } from './bandmaterial.js';
-import { WEG_UEBER_GRUND } from './baender.js';
+import { baueWegKachel, WEG_UEBER_GRUND, type Bandsatz, type Bandstueck } from './baender.js';
+import { baueKachelraster, hoeheAufFlaeche, LOD_STUFEN, type HoehenFeld } from './lod.js';
+import { fugenabstand, KOMBI_SCHRAEGE, offeneHoffuge } from './strassenbrache.js';
+import type { Strassenwuchsfeld } from './strassenwuchs.js';
+import dorf from '../../content/dorfheute.json';
 import { horstRechteckAbWurzel, ladeHorstAtlas, leereHorstTextur, HORST_SCHWELLE, type HorstKachel } from './grashorst.js';
 import { mulberry } from './props.js';
 import { WEG_TEILUNG } from './terrain.js';
 import { MILBINGERSUBSTANZ_AN } from './echt.js';
+import { DORFHEUTE_AN, DORFSTRASSE } from './dorfheute.js';
 import {
   BORD_ABSENKUNG, DECKE_UEBER_GRUND, GEHWEG_RANDABTRAG, ZUFAHRT_UEBER_GRUND,
   gehwegRandverfall, querschnittFreihaltung, querschnittSaum, wurzelinsel,
@@ -133,13 +138,14 @@ export function baueStrassenbewuchs(
   wege: readonly StrassenbewuchsWeg[],
   boden: Bodenhoehe,
   freierBoden: FreierBoden = () => true,
+  kraut?: Bewuchs[],
 ): { gruppe: THREE.Group; entsorge: () => void } {
   const gruppe = new THREE.Group();
   gruppe.name = 'Straßenbewuchs';
   const positionen: number[] = [], farben: number[] = [], indizes: number[] = [];
   const hatMarkierungen = wege.some(weg => weg.markierungen?.length);
   const lack: number[] = [];
-  const wildkraut: Bewuchs[] = [], splitt: Bewuchs[] = [];
+  const wildkraut: Bewuchs[] = kraut ?? [], splitt: Bewuchs[] = [];
   let risse = 0;
   let markierungsMeter = 0, markierungsDreiecke = 0, asphaltSchollen = 0;
 
@@ -556,7 +562,8 @@ export function baueStrassenbewuchs(
     const zufall = mulberry(weg.saat);
     const verfall = THREE.MathUtils.clamp(weg.verfall ?? 1, 0, 1);
     const halb = weg.breite / 2, versatz = weg.versatz ?? 0;
-    const freieSpur = Math.min(.90, halb * .70);
+    const freieSpur = DORFHEUTE_AN && weg.gebundenerBelag
+      ? halb * DORFSTRASSE.fahrspurAnteil : Math.min(.90, halb * .70);
     const markierungen = weg.markierungen ?? [];
     const fahrbahnprofil = !!weg.fahrbahnprofil && weg.gebundenerBelag !== false;
     if (halb < .45 || (verfall === 0 && markierungen.length === 0)) continue;
@@ -820,11 +827,13 @@ ${hatMarkierungen ? /* glsl */ `
         // Gemittelte Scan-Deckung bleibt bei subpixelbreiten Halmen erhalten.
         // RGB und Deckung stammen aus derselben gefilterten Fläche.
         if (diffuseColor.a < 1.0 / 255.0) discard;
+        ${kraut ? 'diffuseColor.rgb *= opacity;' : ''}
       `).replace('#include <normal_fragment_begin>',
         '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     };
     // Beide gekreuzten Karten mischen sich mit dem gezeichneten Straßenboden.
     // Durchsichtige Halmpixel dürfen die Tiefe des Untergrunds nicht verdecken.
+    if (kraut) mat.customProgramCacheKey = () => 'dorf-fugenkraut';
     const halme = instanzen(geo, mat, wildkraut, false);
     halme.renderOrder = 2;
     if (typeof document !== 'undefined') {
@@ -870,4 +879,139 @@ ${hatMarkierungen ? /* glsl */ `
       for (const kind of gruppe.children) if (kind instanceof THREE.InstancedMesh) kind.dispose();
     },
   };
+}
+
+/** D1635. Der Straßenkörper liegt stellenweise 12 cm über dem Gelände.
+ * Wurzeln und Falllaub deshalb direkt aus seinen Dreiecken ableiten.
+ * Die beiden Straßen vor der Halle bekommen zusammen je ein Instanznetz
+ * für Gras und Streu. Keine weiteren Schattendurchläufe. */
+export function baueDorfrand(feld: HoehenFeld, satz: Bandsatz, wuchs: Strassenwuchsfeld) {
+  const { wrack: [x0,z0], strassen, strassenRadiusM: radius, saat } = dorf.muster;
+  const boden = (x:number,z:number) => hoeheAufFlaeche(feld,x,z);
+  const zufall = mulberry(saat ^ 1635);
+  const kraut: Bewuchs[] = [], laub: THREE.Matrix4[] = [];
+  const oben = new THREE.Vector3(0,1,0), normale = new THREE.Vector3();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const neigung = new THREE.Quaternion();
+  // Am gemeinsamen Knoten liegen zwei Bänder übereinander. Die
+  // gekehrte Einmündung bleibt bis über beide Fahrbahnränder frei.
+  let muendung: Bandstueck | undefined;
+  for (const teile of satz.wege.values()) for (const s of teile) {
+    if (s.osmWeg===strassen[1] && (!muendung || s.v2>muendung.v2)) muendung=s;
+  }
+  const horst = (x:number,y:number,z:number,h:number) => {
+    kraut.push({ ort:[x,y-.012,z], groesse:h, breite:h*(.66+.43*zufall()),
+      drehung:zufall()*TAU, ton:.76+.42*zufall(), auswahl:zufall() });
+  };
+
+  for (const k of baueKachelraster(feld)) {
+    if (Math.hypot(k.mitte[0]-x0,k.mitte[1]-z0) > radius+k.radius) continue;
+    const id = k.ix+':'+k.iz;
+    const teile = satz.wege.get(id)?.filter(s => strassen.includes(s.osmWeg ?? 0)
+      && Math.hypot(s.ax-x0,s.az-z0) < radius+WEG_TEILUNG);
+    if (!teile?.length) continue;
+    const auszug = { ...satz, wege:new Map([[id,teile]]), erdpfadeUeberhang:undefined };
+    const netz = baueWegKachel(feld,auszug,k,0,true,wuchs.aufgabeFuer);
+    if (!netz) continue;
+    const { position:p, bruchschicht, uv } = netz.attributes;
+    for (let i=0; i<p.count; i+=3) {
+      if (bruchschicht.getX(i)!==0) continue;
+      a.fromBufferAttribute(p,i);
+      b.fromBufferAttribute(p,i+1).sub(a);
+      c.fromBufferAttribute(p,i+2).sub(a);
+      normale.crossVectors(b,c);
+      const flaeche = Math.abs(normale.y)*.5;
+      if (flaeche<1e-6) continue;
+      normale.normalize();
+      if (normale.y<0) normale.negate();
+      neigung.setFromUnitVectors(oben,normale);
+      const anzahl = Math.floor(flaeche*20+zufall());
+      for (let j=0; j<anzahl; j++) {
+        let u=zufall(),v=zufall();
+        if (u+v>1) { u=1-u; v=1-v; }
+        const x=a.x+b.x*u+c.x*v, y=a.y+b.y*u+c.y*v, z=a.z+b.z*u+c.z*v;
+        if (muendung && Math.hypot(x-muendung.bx,z-muendung.bz)<4) continue;
+        const abstand = Math.hypot(x-x0,z-z0);
+        if (abstand>=radius || zufall()<THREE.MathUtils.smoothstep(abstand,.72*radius,.87*radius)) continue;
+        const quer = Math.abs((1-u-v)*uv.getX(i)+u*uv.getX(i+1)+v*uv.getX(i+2));
+        if (quer<DORFSTRASSE.fahrspurAnteil+.07) continue;
+        const ort = wuchs.probe(x,z);
+        if (!ort || ort.gras<=0 || ort.rand>0 || !strassen.includes(ort.osmWeg)
+          || Math.abs(quer-1-ort.rand/ort.halbbreite)>.008) continue;
+        const fuge = fugenabstand(x,z);
+        const offen = offeneHoffuge(x,z,quer);
+        if ((fuge<.031*offen && offen>.42 || quer>.81) && zufall()<ort.gras) {
+          // An der ausgebrochenen Außenkante bis unter die Asphaltdecke
+          // wurzeln, wo sonst ein Horst über freiliegender Erde stünde.
+          const h = quer>.81 ? .18+.32*zufall() : .115+.16*zufall();
+          const fuss = quer>.81 ? Math.min(y,boden(x,z)) : y;
+          horst(x,fuss,z,h+y-fuss);
+        } else if (quer<.81 && zufall()<.23+.46*Number(fuge<.09)) {
+          // 6–13 cm lange, leicht gefaltete Blätter, der Mittelnerv
+          // liegt auf der Deckschicht. Hangneigung vor Eigendrehung.
+          const l=.06+.07*zufall();
+          laub.push(new THREE.Matrix4().makeRotationFromQuaternion(neigung)
+            .multiply(new THREE.Matrix4().makeRotationY(zufall()*TAU))
+            .scale(new THREE.Vector3(l*.68,l,l)).setPosition(x,y+.001,z));
+        }
+      }
+    }
+    netz.dispose();
+  }
+  // Unter Haube und Radkästen fehlt Licht. Zwischen den Trägern
+  // fällt es durch die ausgebauten Türen bis auf den Boden.
+  const zufahrt = wuchs.probe(x0,z0);
+  if (zufahrt && zufahrt.osmWeg===strassen[1]) {
+    const gier = Math.atan2(-zufahrt.nx,-zufahrt.nz)+KOMBI_SCHRAEGE;
+    const s = Math.sin(gier), c = Math.cos(gier);
+    for (let i=0;i<164;i++) {
+      const v=-1.98+3.89*zufall();
+      const rad = Math.abs(v-1.35)<.36 || Math.abs(v+1.4)<.36;
+      const u=(zufall()<.5?-1:1)*(.92+.62*zufall());
+      const x=x0+c*u+s*v, z=z0-s*u+c*v;
+      const ort = wuchs.probe(x,z);
+      if (ort && ort.rand<.4 || feld.wasserTiefe(x,z)>.01) continue;
+      // Im Schatten der Radkästen bleibt der Wuchs unter dem Blech.
+      horst(x,boden(x,z),z,.13+(rad?.10:.33)*zufall());
+    }
+    // Durch die offene Bodengruppe, seitlich der Längsträger
+    // und beidseits des verbliebenen B-Säulen-Querträgers.
+    for(let i=0;i<42;i++) {
+      const u=(.57+.135*zufall())*(zufall()<.5?-1:1);
+      const v=zufall()<.45?-.84+.46*zufall():-.05+.79*zufall();
+      const x=x0+c*u+s*v, z=z0-s*u+c*v;
+      if(feld.wasserTiefe(x,z)<=.01) horst(x,boden(x,z),z,.31+.29*zufall());
+    }
+  }
+  const { gruppe, entsorge } = baueStrassenbewuchs([],boden,undefined,kraut);
+  const blatt = new THREE.BufferGeometry();
+  blatt.setAttribute('position',new THREE.Float32BufferAttribute([
+    0,0,-.5, -.43,.09,-.13, -.33,.06,.22, 0,.03,.5, .37,.08,.23, .46,.04,-.1, 0,0,0,
+  ],3));
+  blatt.setIndex([6,0,1, 6,1,2, 6,2,3, 6,3,4, 6,4,5, 6,5,0]);
+  blatt.computeVertexNormals();
+  const streu = new THREE.MeshStandardMaterial({ roughness:.91, side:THREE.DoubleSide,
+    transparent:true, depthWrite:false, forceSinglePass:true,
+    polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
+  const blaetter = new THREE.InstancedMesh(blatt,streu,laub.length);
+  const farbe = new THREE.Color();
+  laub.forEach((m,i)=>{
+    blaetter.setMatrixAt(i,m);
+    blaetter.setColorAt(i,farbe.setRGB(.22+.22*zufall(),.11+.095*zufall(),.036));
+  });
+  blaetter.renderOrder=1;
+  gruppe.add(blaetter);
+  // Solange die Decke in Stufe 0 liegt. Zuvor weich ausblenden.
+  const bis = LOD_STUFEN[0].bisMeter-radius;
+  for (const o of gruppe.children) if (o instanceof THREE.InstancedMesh) o.receiveShadow = true;
+  return { gruppe, sichtbar(x:number,z:number) {
+    const d=Math.hypot(x-x0,z-z0);
+    const deckung=1-THREE.MathUtils.smoothstep(d,bis-15,bis);
+    for(const o of gruppe.children) if(o instanceof THREE.InstancedMesh) o.material.opacity=deckung;
+    return d<bis;
+  }, entsorge() {
+    entsorge();
+    streu.dispose();
+    blatt.dispose();
+  } };
 }

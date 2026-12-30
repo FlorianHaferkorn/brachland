@@ -13,8 +13,18 @@
  * - `uv.y` ist die Strecke in Metern flussabwärts. Daraus laufen die Wellen.
  */
 import { FELDWEG_FERNE_GLSL, FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
+import { wellenfrequenz } from '../engine/wasserphysik.js';
+import { WIND_GLSL, WIND_FUNKTIONEN, WINDZEIT } from './windfeld.js';
 import { FLUTPEGEL } from './flutpegel.js';
-import { BERGWIESE_AN, FLUT_AN, WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import { BACHFEIN } from '../spiel/bachfein.js';
+import { REGENDECKE, SPIEGELHIMMEL } from './regenlicht.js';
+import { bachschaum, beckenwellenGlsl, bindeBachschaum } from './bachoberflaeche.js';
+import { bindeTropfenringe } from './regenmaterial.js';
+import { BACHUNIFORMEN, BACHWEG_GLSL, BACHPEGEL_GLSL, BACHKONZENTRATION_GLSL } from './bachlicht.js';
+import wildbach from '../../content/wildbach.json';
+import { normalabfluss } from './wildbach.js';
+import { WILDBACH_AN, BERGWIESE_AN, FLUT_AN, WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
@@ -22,6 +32,8 @@ import { BODEN_HIMMEL } from './bodenmaterial.js';
 import { OBERFLAECHEN_GLSL } from './oberflaechen.js';
 import { STRASSENALTERUNG_GLSL } from './strassenalterung.js';
 import { STRASSENBRACHE_GLSL } from './strassenbrache.js';
+import { DORFHEUTE_AN } from './dorfheute.js';
+import dorf from '../../content/dorfheute.json';
 import type { Strassenalterung } from '../data/schema.js';
 import { PALETTE } from './palette.js';
 import { SPIEGELBILD, WEHR_SPIEGEL } from './spiegelbild.js';
@@ -137,7 +149,27 @@ vec3 felswasser(vec3 welt, vec4 block, vec3 lauf, float uhr) {
  * D1367: Hochwasser zieht. Die Kräuselung wandert als Ganzes mit dem Strom: Hätte jeder Ort seine eigene Drift, zerrisse das Muster mit der Zeit.
  * Dazwischen liegen glatte Quellkuppen und lange Fäden.
  */
-const FLUTZUG = 'vec2(.17,-.075)';
+const FLUTZUG = PHYSIK_AKTIV
+  ? `vec2(${PHYSIK.flutOst.toFixed(6)},-${PHYSIK.flutNord.toFixed(6)})`
+  : 'vec2(.17,-.075)';
+
+/** Mit dem Strom laufende Wellen und Schaum. Bei örtlich wechselndem Tempo
+ * würde ein unbeschränkt wachsender Zeitversatz die Oberfläche zerreißen.
+ * Zwei überblendete Phasen begrenzen die Verformung auf eine Sekunde. */
+const WASSERPHYSIK_GLSL = /* glsl */ `
+vec3 wasserVersatz(float zeit, float tempo) {
+  float t = fract(zeit);
+  return vec3(t * tempo, fract(t + .5) * tempo, smoothstep(0.,1.,abs(2.*t-1.)));
+}
+float wasserWelle(float phase, float k, vec3 zug) {
+  return mix(cos(phase-k*zug.x),cos(phase-k*zug.y),zug.z);
+}
+float wasserMuster(vec2 ort, vec2 tempo, float zeit) {
+  vec3 zug = wasserVersatz(zeit,1.);
+  return mix(bandRauschen(ort-tempo*zug.x),bandRauschen(ort-tempo*zug.y),zug.z);
+}
+`;
+const omega = (k: number, alt: string) => PHYSIK_AKTIV ? wellenfrequenz(k).toFixed(6) : alt;
 /** D1367: `bandHash` wiederholt sich alle 50 Gitterpunkte; im feinen Schaum stand das als Kachelmuster auf dem Wasser. */
 const FLUTRAUSCHEN = `float flutHash(vec2 p) { vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float flutRauschen(vec2 p) { p = mat2(.79,.613,-.613,.79)*p; vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -154,15 +186,127 @@ const FLUTWELLEN = `
         neigung = (bandGefaelle(mit*.55)*.062 + bandGefaelle(mit*1.9+vec2(5.1,0.))*.062)*gross*(.25+.75*kuppe) + bandGefaelle(mit*5.2-vec2(.3,.2)*zeit)*.044*fein*(.3+.7*kuppe)
           + qzug*(bandRauschen(vec2(dot(mit,zug)*.22, dot(mit,qzug)*1.7))-.5)*.065*gross;`;
 
-const GEWAESSER_WELLEN = /* glsl */ `
+// D1636. vBand.y ist die Reisezeit eines Wasserteilchens, auch im
+// beschleunigten Strahl. Gischt streut das vorhandene Licht vor der BRDF.
+const BACHGANG = BACHFEIN.pegel || BACHFEIN.schaum;
+const WILDBACH_LUFT = WILDBACH_AN ? /* glsl */ `
+  float luft = 0.;
+  vec3 bachwelle = vec3(0.);
+  if (kaskade) {
+    // Auf einer Stromlinie bleibt die Abwurfzeit konstant. Turbulenz
+    // beim Austritt gibt Gruppen feiner Fäden eine Querkomponente mit.
+    float quer = vBand.x, phase = vBand.y - zeit;
+    float weg = max(0.,vWasserlauf.w-6.);
+    float g = ${PHYSIK.schwerkraft.toFixed(4)};
+    float saat = (vWasserPos.y + (strahl ? .5*g*vBand.y*vBand.y : weg*${wildbach.beckengefaelle.toFixed(5)}))*2.17;
+    float zug = bandRauschen(vec2(quer*3.2+saat,phase*1.63));
+    // Kleinste Blasenfelder unter der Pixelbreite verlieren ihren Kontrast.
+    float aufloesung = 1.-smoothstep(.32,.92,length(fwidth(vBand*vec2(54.,19.))));
+    if (strahl) {
+      // Bei kritischer Anströmung ist Q/b = v³/g. Der Quotient aus
+      // örtlicher und mittlerer Schichtdicke bildet die Lücke hinter dem Fels ab.
+      float senkrecht = g*vBand.y;
+      float film = dicke*g*length(vec2(tempoWasser,senkrecht))/max(.001,tempoWasser*tempoWasser*tempoWasser);
+      float strahlkern = smoothstep(.025,.56,film) * (1.-smoothstep(.89,1.,abs(quer)));
+      float aufbruch = smoothstep(.1,2.6,senkrecht);
+      float rinne = bandRauschen(vec2(quer*5.7+saat,saat));
+      float drift = (zug-.5)*vBand.y*.47;
+      float buendel = bandRauschen(vec2((quer-drift)*11.4+saat,phase*4.3));
+      float ader = (quer-drift)*37. + saat + (buendel-.5)*2.1;
+      float riss = bandRauschen(vec2(ader,phase*8.2+rinne));
+      float tropfen = bandRauschen(vec2(ader*1.81+buendel,phase*21.+riss));
+      float faden = .17*rinne+.27*buendel+.37*riss+.19*mix(.5,tropfen,aufloesung);
+      // Auf der Krone bleibt der Film klarer. Die Strähnen dazwischen
+      // streuen mit zunehmendem Lufteintrag bis zum Aufprall mehr Licht.
+      float zerfall = smoothstep(.34,.66,faden);
+      float belueftet = mix(.09,.97,zerfall) * smoothstep(.05,.81,film);
+      luft = belueftet * (.22+.78*aufbruch);
+      diffuseColor.a = strahlkern*mix(1.,.62+.38*smoothstep(.18,.45,faden),aufbruch);
+    } else {
+      ${BACHFEIN.schaum ? bachschaum() : `// Die Walze bleibt am Einschlag. Mitgerissene dünne Ränder eines
+      // Blasenfelds behalten überall dieselbe Zeitphase und zerfallen.
+      float alter = vBand.y / ${wildbach.schaumSekunden.toFixed(3)};
+      float wirbel = bandRauschen(vec2(quer*6.2+saat,phase*2.7+zug));
+      vec2 spur = vec2(quer*21.+2.4*wirbel,phase*2.35+.91*zug);
+      float flocke = bandRauschen(spur+vec2(saat,0.));
+      float perlen = mix(.5,bandRauschen(spur*vec2(2.6,3.1)+wirbel),aufloesung);
+      float saum = 1.-smoothstep(.018,.138,abs(flocke-.49+.17*(perlen-.5)));
+      float spurlicht = saum*smoothstep(.23,.71,perlen+.26*zug)*(.64+.36*wirbel);
+      // Das Mischgebiet wächst mit dem vertikalen Auftrefftempo sqrt(2gh).
+      // Die Weißwasserlänge bei 1 m Fallhöhe ist eine Setzung in m.
+      float laenge = ${wildbach.walzeMeter.toFixed(3)}*clamp(sqrt(max(0.,vBachwirbel.w)),.61,1.14);
+      float walze = 1.-smoothstep(.09,1.,weg/laenge+.48*(wirbel-.5)+.29*(flocke-.5));
+      float kern = 1.-smoothstep(.46,.96,abs(quer)+.29*(zug-.5)+.09*weg);
+      // Große Fallhöhen mischen mehr Luft ein. Auch in der Walze
+      // liegen zwischen den weißen Kämmen klare Rückströmungen.
+      float gischt = smoothstep(.36,.66,.55*perlen+.45*flocke);
+      float schaum = mix(.08,1.,max(saum*.85,gischt))*mix(.65,1.,smoothstep(.22,1.,vBachwirbel.w));
+      float einschlag = (1.-smoothstep(.02,.31,weg))*(.63+.37*perlen);
+      luft = kern*max(spurlicht*exp(-alter),max(einschlag,schaum*walze))*step(.001,vBachwirbel.w);
+      if (vBachwirbel.z > .0) {
+        // Im Wehr ist die Phase 5,6 s − 3,8 t (s in m, t in Sekunden).
+        // Den Ortsanteil durch die Reisezeit ersetzen. Das lokale Tempo
+        // mal Weltzeit zöge die Kämme an der Krone immer enger zusammen.
+        vec2 strom = gewaesser.xy/max(.01,tempoWasser);
+        float ab = dot(vWasserPos.xz-vBachwirbel.xy,strom);
+        float normaltempo = ${normalabfluss(wildbach.abfluss,wildbach.beckenbreite,wildbach.beckengefaelle).tempo.toFixed(6)};
+        float uhr = (max(0.,ab)-phase*normaltempo)*(5.6/3.8);
+        bachwelle = felswasser(vWasserPos,vec4(vBachwirbel.xyz,vWasserPos.y-.20),
+          vec3(strom,vWasserPos.y+.10),uhr);
+        luft = max(luft, min(.94,bachwelle.z*(.7+2.7*perlen+1.4*saum)));
+      }
+      diffuseColor.a = smoothstep(.0,.105,dicke);`}
+    }
+    // Lineare Streufarben, an den offenen Flächen der drei Kolke
+    // abgeglichen. Der helle Himmel kommt getrennt über die Spiegelung.
+    ${BACHFEIN.licht ? `vec3 streu = mix(vec3(.028,.039,.041),vec3(.089,.071,.047),uBachTruebe);
+    diffuseColor.rgb = mix(streu,vec3(.82),luft*luft);` :
+    'diffuseColor.rgb = mix(vec3(.029,.053,.063),vec3(.76,.84,.91),luft*luft);'}
+  }
+` : '';
+
+const WILDBACH_WELLEN = /* glsl */ `
+  if (kaskade) {
+    vec2 strom = gewaesser.xy / max(.01,tempoWasser);
+    vec2 quer = vec2(-strom.y,strom.x);
+    float laufzeit = vBand.y - zeit;
+    // Die beiden Wellenfelder haben gegeneinander gedrehte Gitter.
+    // Ihre Gefälle zurück in die Quer- und Längsrichtung drehen.
+    mat2 dreh = mat2(.8,.6,-.6,.8);
+    vec2 kraus = transpose(dreh)*bandGefaelle(dreh*vec2(vBand.x*9.+vWasserPos.y,laufzeit*5.));
+    vec2 neigungswechsel = (quer*kraus.x*.079 + strom*kraus.y*.049)*fein;
+    if (strahl) {
+      // Tangente (v, -g t), damit keine waagerechten Facetten spiegeln.
+      vec2 fall = strom * (${PHYSIK.schwerkraft.toFixed(4)}*vBand.y);
+      normal = mat3(viewMatrix)*normalize(vec3(fall.x,tempoWasser,fall.y))*(gl_FrontFacing ? 1. : -1.);
+    } else {
+      ${BACHFEIN.licht ? beckenwellenGlsl() : `// Zwei versetzte Aufprallzonen. Die Richtung der Wellen folgt
+      // dem Abstand zur jeweils näheren Zone am Fuß des geteilten Strahls.
+      // Wellenlänge und Abklingstrecke sind Setzungen, Frequenz aus g k.
+      float weg = vWasserlauf.w-6.;
+      vec2 ort = vec2(weg,vBand.x*${(wildbach.beckenbreite / 2).toFixed(3)});
+      ort.y -= clamp(ort.y*4.,-1.,1.)*.42;
+      float radius = max(.01,length(ort));
+      vec2 richtung = (strom*ort.x + quer*ort.y)/radius;
+      float k = 18., omega = ${wellenfrequenz(18).toFixed(6)};
+      float ring = cos(k*radius-omega*zeit+paket)*exp(-1.32*radius);
+      vec2 rippel = dreh*bandGefaelle(transpose(dreh)*vec2(vBand.x*16.+paket,laufzeit*12.+kraus.x*.31));
+      neigungswechsel += (richtung*ring*.31*gross + (strom*rippel.y*.075+quer*rippel.x*.035)*fein)
+        * smoothstep(.02,.24,dicke);`}
+    }
+    neigung = neigungswechsel + bachwelle.xy*gross;
+  }
+`;
+
+const gewaesserWellen = (wild: boolean) => /* glsl */ `
   vec2 wp = vWasserPos.xz;
   float pixel = max(length(dFdx(wp)),length(dFdy(wp)));
-  vec2 wind = vec2(.8944,.4472), querwind = vec2(-wind.y,wind.x);
+  vec2 wind = ${PHYSIK_AKTIV ? WIND_GLSL : 'vec2(.8944,.4472)'}, querwind = vec2(-wind.y,wind.x);
   float paket = bandRauschen(wp * .16 - wind * zeit * .055);
   float gross = 1.0-smoothstep(.15,.43,pixel);
   float fein = 1.0-smoothstep(.025,.095,pixel);
   vec2 neigung;
-  if (tempoWasser > .01) {
+  ${wild ? WILDBACH_WELLEN + ' else ' : ''}if (tempoWasser > .01) {
     // Mittlere Wassernormale unterhalb der Brecher. Der Wechsel zwischen zwei
     // dreieckigen DEM-Facetten darf kein scharfes Himmelsband spiegeln.
     vec3 lot = mat3(viewMatrix) * vec3(0.0, gl_FrontFacing ? 1.0 : -1.0, 0.0);
@@ -174,8 +318,10 @@ const GEWAESSER_WELLEN = /* glsl */ `
     // Station in Spielmetern. Gleichbleibende Zeitphase hält die Oberfläche
     // an jedem Segmentende zusammen, auch wenn dort das Gefälle wechselt.
     float querlauf = dot(wp,querwind)*.28;
-    float w = cos(vBand.y*4.4 + querlauf + paket*4.3 - zeit*2.7);
-    float k = cos(vBand.y*15.3 - querlauf*2.1 + paket*5.7 - zeit*9.4);
+    ${PHYSIK_AKTIV ? `vec3 versatz = wasserVersatz(zeit,tempoWasser);
+    float w = wasserWelle(vBand.y*4.4 + querlauf + paket*4.3 - zeit*${omega(4.4,'2.7')},4.4,versatz);
+    float k = wasserWelle(vBand.y*15.3 - querlauf*2.1 + paket*5.7 - zeit*${omega(15.3,'9.4')},15.3,versatz);` : `float w = cos(vBand.y*4.4 + querlauf + paket*4.3 - zeit*2.7);
+    float k = cos(vBand.y*15.3 - querlauf*2.1 + paket*5.7 - zeit*9.4);`}
     neigung = strom * rinne * (w*(.024+.060*riffle)*gross + k*.055*riffle*fein)
       + quer * sin(vBand.y*2.7 + vBand.x*3.4 - zeit*1.6)*.024*riffle*gross;
     neigung *= clamp(tempoWasser*1.7,.32,1.5);${BACHPLATZ_AN ? `
@@ -202,10 +348,10 @@ const GEWAESSER_WELLEN = /* glsl */ `
     float windfeld = smoothstep(.27,.75,paket)*(.25+.75*smoothstep(.03,.93,ufer));
     float l = dot(wp,wind), q = dot(wp,querwind);
     float bogen = sin(q*1.63 + l*.32 - zeit*.34);
-    neigung = wind * (cos(l*6.8 + bogen*1.85 - zeit*2.9)*.055*gross
-      + cos(l*19.0 - q*.74 + bogen*2.6 - zeit*6.5)*.032*fein)
-      + querwind * cos(q*3.1 + l*.93 + paket*2.8 - zeit*1.2)*.018*gross;
-    neigung *= .12+.88*windfeld;
+    neigung = wind * (cos(l*6.8 + bogen*1.85 - zeit*${omega(6.8,'2.9')})*.055*gross
+      + cos(l*19.0 - q*.74 + bogen*2.6 - zeit*${omega(Math.hypot(19,.74),'6.5')})*.032*fein)
+      + querwind * cos(q*3.1 + l*.93 + paket*2.8 - zeit*${omega(Math.hypot(3.1,.93),'1.2')})*.018*gross;
+    neigung *= .12+.88*windfeld;${PHYSIK_AKTIV ? ' neigung *= windlast(wp);' : ''}
   }
   vec3 wellenNormale = vec3(neigung.x,0.0,neigung.y);
 `;
@@ -238,6 +384,7 @@ export function baueWasserMaterial(
   const stromschnelle = standort && fallend;
   const mitSpiegel = GEWAESSER_ECHT && (!fallend || stromschnelle);
   const mitFlussachse = standort && form === 'band';
+  const wild = WILDBACH_AN && mitFlussachse && !fallend;
   const material = fallend && !wehrFall && !stromschnelle ? new THREE.MeshStandardMaterial({
     color: PALETTE.wasser.fallend,
     // D131: Das Weiss kommt aus Gischt statt einem harten Sonnenfleck.
@@ -298,7 +445,7 @@ export function baueWasserMaterial(
   material.userData.spiegelEmpfang = mitSpiegel;
   // Nur dieser Pfad liest die Differenz zur Grundnormalen. Strömung und
   // Felsnachlauf addieren ausschließlich horizontale Weltkomponenten.
-  // D577. Maximaler horizontaler Beitrag von GEWAESSER_WELLEN:
+  // D577. Maximaler horizontaler Beitrag von gewaesserWellen am Wehr:
   // 1,12 · hypot(1,5 · (0,084+0,055), 1,5 · 0,024+0,068)
   // + hypot(0,062,0,034) < 0,34. Reserve bis 0,40. Pro Fels
   // zusätzlich 0,16 + 0,15 · hypot(1,0,52) < 0,34.
@@ -322,6 +469,7 @@ export function baueWasserMaterial(
   const WELLE_X = form === 'weiher' ? '(vWasserPos.z * 0.8 - vWasserPos.x * 0.3)' : 'vBand.x';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.zeit = zeit;
+    if (PHYSIK_AKTIV && standort) shader.uniforms.uWindzeit = WINDZEIT;
     if (FLUT_AN) { shader.uniforms.flutPegel = { value: FLUTPEGEL }; shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  vFlut.z = 0.;\n#endif'); }
     // Fallendes Wasser läuft schneller. Derselbe Shader, ein anderer Faktor.
     shader.uniforms.uTempo = { value: fallend ? 4.5 : 1 };
@@ -347,8 +495,40 @@ export function baueWasserMaterial(
         + (mitFlussachse ? `\n vWasserlauf = wasserlauf;${FLUT_AN ? ' vWasserlauf.z = max(.0, vWasserlauf.z - flutFall);' : ''}` : '')
         + (stromschnelle ? '\n vFallsaum = fallsaum;' : ''));
 
+    if (wild) {
+      shader.vertexShader = 'attribute vec4 bachwirbel; varying vec4 vBachwirbel;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vBachwirbel = bachwirbel;');
+      shader.fragmentShader = 'varying vec4 vBachwirbel;\n' + shader.fragmentShader;
+      if (BACHGANG || BACHFEIN.licht) {
+        Object.assign(shader.uniforms, BACHUNIFORMEN);
+        const werte = 'uniform float uBachHub, uBachTempo, uBachFluss, uBachTruebe;\n';
+        shader.fragmentShader = werte + shader.fragmentShader;
+        if (BACHGANG) {
+          shader.vertexShader = werte + (BACHFEIN.pegel ? 'attribute vec4 bachprofil;\n' : '') +
+            'attribute vec4 bachgang; varying vec4 vBachgang;\n' +
+            shader.vertexShader.replace('#include <project_vertex>', `
+              vBachgang = bachgang;
+              ${BACHPEGEL_GLSL}
+              ${BACHFEIN.schaum && BACHFEIN.pegel ? `if (wasserlauf.w >= 6.) {
+                vBachgang.y *= exp((uv.y-vBand.y)/${wildbach.schaumSekunden.toFixed(3)});
+              }` : ''}
+              vWasserPos = (modelMatrix * vec4(transformed,1.)).xyz;
+              #include <project_vertex>`);
+          shader.fragmentShader = 'varying vec4 vBachgang;\n' + shader.fragmentShader;
+        }
+        if (BACHFEIN.schaum) bindeBachschaum(shader);
+        if (BACHFEIN.licht) {
+          bindeTropfenringe(shader);
+          shader.uniforms.uBachDecke = REGENDECKE;
+          shader.uniforms.uBachZenit = { value: SPIEGELHIMMEL.zenit };
+          shader.uniforms.uBachHorizont = { value: SPIEGELHIMMEL.horizont };
+          shader.fragmentShader = BACHWEG_GLSL +
+            'uniform vec3 uBachZenit, uBachHorizont; uniform float uBachDecke;\n' + shader.fragmentShader;
+        }
+      }
+    }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (FLUT_AN ? FLUTRAUSCHEN : '') + 'uniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (felsaufrufe ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
+      .replace('#include <common>', '#include <common>\n' + (FLUT_AN ? FLUTRAUSCHEN : '') + 'uniform float zeit;\nuniform float uTempo;\nvarying vec2 vBand;\nvarying vec3 vWasserPos;\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\n' + (mitFlussachse ? 'centroid varying vec4 vWasserlauf;\n' : '') + (stromschnelle ? 'varying float vFallsaum;\n' : '') + BAND_RAUSCHEN_GLSL + (PHYSIK_AKTIV && standort ? WIND_FUNKTIONEN + WASSERPHYSIK_GLSL : '') + (felsaufrufe || wild ? FELSWASSER_GLSL : '') + (probe && !fallend ? /* glsl */ `
 uniform samplerCube uWehrReflex;
 uniform vec3 uWehrMitte;
 uniform float uWehrBereit;
@@ -396,6 +576,9 @@ float wehrAnteil(vec3 p) {
 ` + GISCHT_GLSL : /* glsl */ `#include <color_fragment>
   float ufer = ${UFER_AUSDRUCK};
   ${standort ? `vec4 gewaesser = ${mitFlussachse ? 'vWasserlauf' : 'vec4(0.0,0.0,2.4,0.0)'};
+  ${wild ? `bool kaskade = gewaesser.w > 3.5;
+  bool strahl = kaskade && gewaesser.w < 5.5;
+  if (kaskade) gewaesser.w = -1.;${BACHFEIN.pegel ? '\n  if (kaskade) gewaesser.z = max(0.,gewaesser.z);' : ''}` : ''}
   float torfgraben = step(1.5,gewaesser.w);
   bool kiesarm = gewaesser.w < -.5;
   ${STAUBECKEN_AN ? 'float trueb = clamp(-1.-gewaesser.w,0.,1.); bool steht = trueb > .995;' : ''}
@@ -414,14 +597,14 @@ float wehrAnteil(vec3 p) {
     diffuseColor.rgb = mix(vec3(.069,.065,.044),vec3(.014,.045,.041),smoothstep(.07,.82,dicke));
     ${STAUBECKEN_AN ? `// D1314: Aufgewühlter Schluff streut graugrün zurück, der Grund verschwindet nach gut einem halben Meter. In Schlieren zieht klareres Wasser durch.
     ${FLUT_AN ? '// D1368: Läuft das Wasser wieder, setzt sich der Schlamm: dunkler, klarer, nicht mehr lehmgelb.\n    float flutKlar = smoothstep(.3,1.,flutPegel[1]/2.9); trueb *= 1.-.12*flutKlar;' : ''}
-    trueb *= .78 + .44 * bandRauschen(vWasserPos.xz * .55 + gewaesser.xy * zeit * .3);
+    trueb *= .78 + .44 * ${PHYSIK_AKTIV ? 'wasserMuster(vWasserPos.xz*.55,gewaesser.xy*.55,zeit)' : 'bandRauschen(vWasserPos.xz * .55 + gewaesser.xy * zeit * .3)'};
     diffuseColor.rgb = mix(diffuseColor.rgb,${FLUT_AN ? 'mix(mix(vec3(.060,.046,.027),vec3(.034,.027,.017),smoothstep(.2,1.8,dicke)),mix(vec3(.036,.031,.021),vec3(.022,.021,.014),smoothstep(.1,.9,dicke)),flutKlar)' : 'vec3(.078,.098,.084)'},clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
   }
   diffuseColor.rgb *= mix(vec3(1.0),vec3(1.65,.83,.50),gewaesser.w);
   // Huminsäuren tönen den unteren Durchblick. Am flachen Rand scheint der Torf durch.
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.043,.026,.014),torfgraben);` : `float dicke = mix(${wehrUfer ? '0.035' : '0.08'}, ${GEWAESSER_ECHT ? (form === 'band' ? (wehrUfer ? '1.18' : '1.6') : '3.0') : '0.8'}, smoothstep(${wehrUfer ? '0.18, 0.84' : GEWAESSER_ECHT ? '0.0, 0.6' : '0.0, 0.75'}, ufer)); `}
   ${stromschnelle ? `// Luft dringt in Strähnen zwischen den schnellen Rinnen ein. Der Grund bleibt dazwischen sichtbar.
-  float wirbel = bandRauschen(vec2(vBand.x*3.1 + vWasserPos.x*.09, vBand.y*.74 - zeit*.98));
+  float wirbel = ${PHYSIK_AKTIV ? 'wasserMuster(vec2(vBand.x*3.1 + vWasserPos.x*.09, vBand.y*.74),vec2(0.,tempoWasser*.74),zeit)' : 'bandRauschen(vec2(vBand.x*3.1 + vWasserPos.x*.09, vBand.y*.74 - zeit*.98))'};
   float schaum = smoothstep(.51,.81,wirbel) * smoothstep(.08,.58,ufer) * smoothstep(0.0,1.0,vFallsaum);
   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.39,.43,.42),schaum*.63);` : ''}
   diffuseColor.a *= smoothstep(0.0, 0.28, ufer);
@@ -442,8 +625,9 @@ float wehrAnteil(vec3 p) {
     diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.030,.020,.010),vec3(.085,.050,.018),flutRauschen(wp*5.)),laub*.9);
     flutdecke = clamp(max(flutschaum,laub)*smoothstep(.0,.05,dicke),0.,1.);
   }` : ''}
+  ${wild ? WILDBACH_LUFT : ''}
   ${mitFlussachse ? `// D1081: Schaum unter den Stufen; so schnell fließt nur stürzendes Wasser.
-  if (kiesarm && tempoWasser > 2.4) {
+  if (kiesarm && ${wild && BACHFEIN.schaum ? '!kaskade && ' : ''}tempoWasser > 2.4) {
     vec2 lauf = gewaesser.xy / tempoWasser, ort = vec2(dot(vWasserPos.xz, lauf) * 3.1 - zeit * 2.6, dot(vWasserPos.xz, vec2(-lauf.y, lauf.x)) * 8.5);
     float schaum = smoothstep(2.4, 3.4, tempoWasser) * smoothstep(.40, .72, .65 * bandRauschen(ort) + .35 * bandRauschen(ort * 2.7));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .54, .52), schaum * .85);
@@ -451,7 +635,7 @@ float wehrAnteil(vec3 p) {
   }` : ''}
 `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
-  ${standort ? GEWAESSER_WELLEN : `  // Zwei Wellenzüge unterschiedlicher Länge und Geschwindigkeit. Der zweite läuft
+  ${standort ? gewaesserWellen(wild) : `  // Zwei Wellenzüge unterschiedlicher Länge und Geschwindigkeit. Der zweite läuft
   // schräg, sonst entsteht ein sichtbares Streifenmuster.
   float w1 = sin(${WELLE_Y} * 2.3 - zeit * uTempo * 1.7 + ${WELLE_X} * 1.1);
   float w2 = sin(${WELLE_Y} * 5.9 - zeit * uTempo * 2.9 - ${WELLE_X} * 2.7);
@@ -487,6 +671,7 @@ float wehrAnteil(vec3 p) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
         if (kiesarm) roughnessFactor = mix(.078,.132,smoothstep(.18,.8,tempoWasser));
+        ${wild ? 'if (kaskade) roughnessFactor = mix(.115,.68,luft);' : ''}
       `);
     }
     if (BACH_ECHT && (!fallend || stromschnelle)) {
@@ -497,6 +682,16 @@ float wehrAnteil(vec3 p) {
   {
     vec3 spiegelWelt = inverseTransformDirection(reflect(-geometryViewDir, normal), viewMatrix);
     float ueberKante = smoothstep(0.12, 0.45, spiegelWelt.y);
+    ${wild ? `if (kaskade) {
+      // Offene Rinne. Die Umgebungsaufnahme bleibt auch knapp über dem
+      // Horizont sichtbar. Die BRDF gewichtet Fresnel genau einmal.
+      ${BACHFEIN.licht ? `// Die Himmelskarte folgt der Tageszeit. Bei Regen ändern sich
+      // Horizont und Zenit nach der Aufnahme direkt an der Kuppel.
+      vec3 decke = mix(uBachHorizont,uBachZenit,sqrt(clamp(spiegelWelt.y,0.,1.)));
+      radiance = mix(radiance,decke*envMapIntensity,uBachDecke)
+        *mix(.24,1.,smoothstep(-.09,.12,spiegelWelt.y));`
+        : 'radiance *= mix(vec3(.23,.28,.31),vec3(1.18,1.35,1.59),smoothstep(-.09,.12,spiegelWelt.y));'}
+    } else` : ''}
     radiance *= mix(${wehrUfer ? 'vec3(0.30, 0.36, 0.32)' : standort ? 'mix(vec3(.09,.115,.07),vec3(.55,.57,.53),torfgraben)' : 'vec3(.09,.115,.07)'}, vec3(1.0), ueberKante);
   }
   #endif
@@ -544,6 +739,23 @@ float wehrAnteil(vec3 p) {
   float f0 = pow((1.333 - 1.0) / (1.333 + 1.0), 2.0);
   float reflexion = f0 + (1.0 - f0) * pow(1.0 - cosBlick, 5.0);
   float deckung = 1.0 - (1.0 - reflexion) * exp(-${standort ? 'mix(mix(.56,1.35,gewaesser.w),4.8,torfgraben)' : '0.6'} * dicke);
+  ${wild ? `if (kaskade) {
+    // D274 und der Kiesarm begrenzen Spitzlichter. Diffus an den Blasen
+    // gestreutes Sonnen- und Himmelslicht bleibt davon ausgenommen.
+    vec3 glanz = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+    vec3 diffus = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+    ${BACHFEIN.licht ? BACHKONZENTRATION_GLSL : `// Snellius, Blickweg im Wasser. Der Strahl ist quer zur Bahn dünn.
+    float weg = dicke * inversesqrt(1.-(1.-cosBlick*cosBlick)/(1.333*1.333));
+    // Grundlicht durchquert das Wasser zweimal. Senkrechter Einfall
+    // als kürzester Hinweg, gebrochener Rückweg zum Auge. Effektiver
+    // Verlust durch Streuung und Absorption in 1/m (Setzung).
+    float lichtweg = strahl ? weg : dicke + weg;
+    float durchlass = exp(-${wildbach.extinktion.toFixed(4)}*lichtweg)*(1.-luft);`}
+    deckung = 1.-(1.-reflexion)*durchlass;
+    diffus *= (1.-reflexion)*(1.-durchlass);
+    diffus /= 1.+.38*diffus;
+    outgoingLight = glanz/(1.+.58*glanz) + diffus;
+  } else {` : ''}
 ${BACH_ECHT ? `  // D274: Spitzen der Spiegelung weich begrenzen (Reinhard auf die Reflexion). Sonne und heller Himmel
   // spiegelten als harte weisse Platte mit Streifenmuster; die Spiegelung bleibt, brennt aber nicht aus.
   outgoingLight = outgoingLight / (1.0 + 0.6 * outgoingLight);
@@ -560,6 +772,7 @@ ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himme
     outgoingLight += reflectedLight.indirectDiffuse * streuung * ${FLUT_AN ? 'mix(.8,.34,trueb)' : '.8'};
     deckung = 1.-(1.-reflexion)*exp(-${STAUBECKEN_AN ? FLUT_AN ? '(.90+3.6*trueb)' : '(.90+8.5*trueb)' : '.90'}*dicke);${FLUT_AN ? ' deckung = max(deckung, flutdecke*.9);' : ''}
   }` : ''}
+  ${wild ? '}' : ''}
   outgoingLight /= max(deckung, 0.0001);
   diffuseColor.a *= ${wehrFall ? 'mix(deckung, 0.79, gischt)' : 'deckung'};
   #include <opaque_fragment>
@@ -571,7 +784,9 @@ ${BACHPLATZ_AN ? `    // D1081: Am Bachplatz liegt der Bach frei unter dem Himme
         'material.diffuseColor = mix(material.diffuseColor, vec3(.48,.54,.49), nachlauf.z);\n#include <lights_fragment_begin>');
     }
   };
-  material.customProgramCacheKey = () => `${standort ? 'standort-' : ''}brachland-wasser-v9${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
+  if (wild && BACHFEIN.licht) material.userData.bachlicht = true;
+  const fein = wild && (BACHFEIN.licht || BACHGANG) ? `-fein${+BACHFEIN.licht}${+BACHFEIN.schaum}${+BACHFEIN.pegel}` : '';
+  material.customProgramCacheKey = () => `${fein}${standort ? 'standort-' : ''}brachland-wasser-v9${wild ? '-wildbach-r5' : ''}${PHYSIK_AKTIV ? '-physik' : ''}${wehrFall ? '-wehrfall' : ''}${wehrUfer ? '-wehrufer' : ''}${felsaufrufe ? '-felsnachlauf' : ''}${GEWAESSER_ECHT ? '-gewaesser' : ''}${WELLEN_ECHT ? '-wellen' : ''}-${form}-${fallend ? 'fall' : physikalisch ? 'physikalisch' : 'lauf'}${probe && !fallend ? '-wehrprobe-v1' : ''}${BACH_ECHT && !fallend ? '-bach' : ''}`;
   return material;
 }
 
@@ -924,7 +1139,7 @@ ${endzustand ? STRASSENALTERUNG_GLSL + /* glsl */ `
 ${KOLLAPS_AN ? `float aufgegebeneDecke = asphalt * ${mitWuchs ? 'vAufgabe' : 'clamp(alter, 0.0, 1.0)'};
   vec3 schotterScan = vec3(.5);
   ${scans ? 'if (aufgegebeneDecke > .005) schotterScan = wegLiesAn(uWegFarbe, 1., welt).rgb;' : ''}
-  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, abs(2.0 * quer - 1.0), aufgegebeneDecke, .25, schotterScan, false);` : ''}
+  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, abs(2.0 * quer - 1.0), aufgegebeneDecke, .25, schotterScan, false${DORFHEUTE_AN ? ', asphalt > .5, 0.' : ''});` : ''}
 `)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
 ${mitStrassendetail ? 'roughnessFactor = clamp(mix(.98, .78, dunkel * 1.6 + spur * asphalt * .35) + .04 * (korn - .5), .76, .99);' : ''}
@@ -957,7 +1172,7 @@ ${mitStrassendetail ? /* glsl */ `
     if (KOLLAPS_AN) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
       '#include <normal_fragment_maps>\nnormal = substratNormale(normal, vViewPosition, strassenbruch.y, faceDirection);');
   };
-  material.customProgramCacheKey = () => 'brachland-querschnitt' + (mitWuchs ? '-wuchs' : '') + (scans ? '-scans' : '')
+  material.customProgramCacheKey = () => 'brachland-querschnitt' + (DORFHEUTE_AN ? '-dorf' : '') + (mitWuchs ? '-wuchs' : '') + (scans ? '-scans' : '')
     + (mitSchotterspuren ? '-schotterspuren' : '') + (mitStrassendetail ? '-strassendetail' : '')
     + (mitRandverfall ? '-randverfall' : '') + (substrat ? '-substrat' : '')
     + (endzustand ? '-strassenalterung' : '') + (mitHofzufahrt ? '-einfahrtsaum' : '') + (KOLLAPS_AN ? '-kollaps' : '');
@@ -1005,7 +1220,7 @@ function ladeAsphaltKorn() {
   return karte;
 }
 
-export function baueWegMaterial(moor = false, talwege = false, feldweghub = false): THREE.MeshStandardMaterial {
+export function baueWegMaterial(moor = false, talwege = false, feldweghub = false, werkstatthof = false): THREE.MeshStandardMaterial {
   // `vertexColors` statt einer festen Farbe: In den Weltdaten stehen neun
   // OSM-Klassen über 170,5 km, von 8 m Asphalt bis 1,6 m Trampelpfad. Sie
   // unterschieden sich bis jetzt nur in der Breite. Farbe, Spurrinne und
@@ -1020,6 +1235,7 @@ export function baueWegMaterial(moor = false, talwege = false, feldweghub = fals
   const scans = BELAG_ECHT || pfadsaum ? (wegScans ??= ladeWegScans()) : null;
   const kornkarte = scans && WEGBRACHE_AN ? ladeAsphaltKorn() : null;
   const erdsaum = pfadsaum || WELTLOOK_AN;
+  const hof = DORFHEUTE_AN && werkstatthof && WEGBRACHE_AN;
 
   material.onBeforeCompile = (shader) => {
     if (kornkarte) shader.uniforms.uAsphaltKorn = { value: kornkarte };
@@ -1031,10 +1247,12 @@ export function baueWegMaterial(moor = false, talwege = false, feldweghub = fals
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',
         `#include <common>\nattribute ${belagTyp} belag;\nvarying vec2 vBand;\nvarying ${belagTyp} vBelag;\nvarying vec3 vWeltPos;`
+        + (hof ? '\nattribute float hofweg; varying float vHofweg;' : '')
         + (pfadsaum ? '\nattribute vec3 pfadprofil; varying vec3 vPfadprofil;' : '')
         + (WEGBRACHE_AN ? '\nattribute float aufgabe; attribute float bruchschicht; varying float vAufgabe; varying float vBruchschicht;' : ''))
       .replace('#include <begin_vertex>',
         '#include <begin_vertex>\n  vBand = uv;\n  vBelag = belag;\n  vWeltPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+        + (hof ? '\nvHofweg = hofweg;' : '')
         + (pfadsaum ? '\nvPfadprofil = pfadprofil;' : '')
         + (WEGBRACHE_AN ? '\nvAufgabe = aufgabe; vBruchschicht = bruchschicht;' : ''));
 
@@ -1044,6 +1262,7 @@ export function baueWegMaterial(moor = false, talwege = false, feldweghub = fals
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vBand;\nvarying ${belagTyp} vBelag;\nvarying vec3 vWeltPos;\n`
+        + (hof ? 'varying float vHofweg;\n' : '')
         + (pfadsaum ? 'varying vec3 vPfadprofil;\n' : '')
         + BAND_RAUSCHEN_GLSL + (WEGBRACHE_AN ? 'varying float vAufgabe; varying float vBruchschicht;\n' + OBERFLAECHEN_GLSL + STRASSENBRACHE_GLSL : '')
         + (kornkarte ? 'uniform sampler2D uAsphaltKorn;\n' : '')
@@ -1215,7 +1434,8 @@ ${WEGBRACHE_AN ? /* glsl */ `
   // Nach Jahrzehnten stehen Deckenreste zwischen freigelegtem Untergrund.
   // Ein schmaler durchgehender Kern bleibt als begehbare Spur erkennbar.
   float aufgabe = vAufgabe * (1.0 - smoothstep(.49, .85, vBelag.y));
-  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, quer, aufgabe, .96, ${scans ? 'nebenFarbe' : 'vec3(.5)'}, true);
+  ${hof ? `float hofweg = vHofweg*(1.-smoothstep(.72, .87, distance(vWeltPos.xz, vec2(${dorf.muster.wrack})) / ${dorf.muster.strassenRadiusM.toFixed(3)}));` : ''}
+  vec3 strassenbruch = altereStrassenbelag(diffuseColor, vWeltPos, quer, aufgabe, .96, ${scans ? 'nebenFarbe' : 'vec3(.5)'}, true${DORFHEUTE_AN ? ', abs(vBruchschicht) < .5, ' + (hof ? 'hofweg' : '0.') : ''});
   // Heller gebrochener Splitt steckt auch in der Flanke. Der lockere Grund
   // enthält kantige Körner mit Feinmaterial in den Zwischenräumen.
   if (vBruchschicht > .5) {
@@ -1235,6 +1455,27 @@ ${WEGBRACHE_AN ? /* glsl */ `
   ${scans ? 'if (wegR < .5) wegNt = mix(wegNt, nebenNt, strassenbruch.x);' : ''}
 ` : ''}
 ${WEGSAUM_AN ? wegsaumGlsl(!!scans) : ''}
+${hof ? `  float hoffilm = 0.;
+  // Nur auf den beiden Asphaltbändern am Lager. Auslaufende Erde und
+  // Kraut zwischen den Schollen brechen den geraden Rand zur Grasnarbe.
+  vec3 ebene = cross(dFdx(vWeltPos),dFdy(vWeltPos));
+  if (hofweg > 0. && abs(vBruchschicht) < .5) {
+    float saum = smoothstep(.57, .97, quer + .24*(fleck-.5)) * hofweg;
+    diffuseColor.a *= 1. - .67*saum;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07,.063,.029), .42*saum);
+    // Ausgefahrener Topf, optisch 57 mm tief, auf einer einzelnen
+    // Straßenfacette. Wasserstand 30 mm unter der ursprünglichen Mitte.
+    // Die Projektion auf die Tangentialebene berücksichtigt das Gefälle.
+    vec2 delta = vWeltPos.xz - vec2(${dorf.muster.pfuetze});
+    if (dot(delta,delta)<1. && abs(ebene.y)>1.e-8) {
+      vec2 uvMulde = vec2(dot(delta,vec2(.8,.6))/.82,dot(delta,vec2(-.6,.8))/.36);
+      float tiefe = .057 * max(0.,1. - dot(uvMulde,uvMulde) + .36*(bandRauschen(delta*7.)-.5));
+      float pegel = tiefe - .030 + dot(ebene.xz/ebene.y,delta);
+      hoffilm = smoothstep(.002,.012,tiefe) * smoothstep(-.004,.004,pegel);
+      strassenbruch.y = mix(strassenbruch.y-tiefe,0.,hoffilm);
+      diffuseColor.rgb *= 1.-.49*smoothstep(.001,.02,tiefe);
+    }
+  }` : ''}
 `)
       .replace('#include <normal_fragment_maps>', scans ? `#include <normal_fragment_maps>
   {
@@ -1245,9 +1486,24 @@ ${WEGSAUM_AN ? wegsaumGlsl(!!scans) : ''}
     if (WEGBRACHE_AN) shader.fragmentShader = shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(' + (kornkarte ? 'mix(roughnessFactor, kornRauheit, asphaltAnteil * (1.0 - strassenbruch.x))' : 'roughnessFactor') + ', .71, strassenbruch.z);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = substratNormale(normal, vViewPosition, strassenbruch.y' + (pfadsaum ? ' + pfadSpurtiefe' : '') + ', faceDirection);');
+    if (hof) shader.fragmentShader = shader.fragmentShader
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.16,hoffilm);')
+      .replace('#include <lights_physical_fragment>', `
+        normal = normalize(mix(normal, viewMatrix[1].xyz, hoffilm));
+        #include <lights_physical_fragment>
+        material.specularColor = mix(material.specularColor,vec3(.02037),hoffilm);
+        material.specularColorBlended = mix(material.specularColorBlended,vec3(.02037),hoffilm);`)
+      .replace('#include <opaque_fragment>', `
+        // Wasser mit n=1,333 wie beim Bach. Annäherung des gespiegelten
+        // Himmels durch das vorhandene indirekte Licht, kein Reflexionspass.
+        #ifdef RE_IndirectDiffuse
+          float streiflicht = pow(1.-clamp(normalize(cameraPosition-vWeltPos).y,0.,1.),5.);
+          outgoingLight = mix(outgoingLight,irradiance*RECIPROCAL_PI,hoffilm*(.02037+.97963*streiflicht));
+        #endif
+        #include <opaque_fragment>`);
   };
 
-  material.customProgramCacheKey = () => 'brachland-weg-v3' + (WEGSAUM_AN ? '-saum' : '') + (feldweghub ? '-radrelief' : '') + (talwege ? '-talpfade' : moor ? '-moorpfade' : '') + (feldwegwuchs ? '-narbe' : '') + (scans ? '-scans' : '') + (erdsaum ? '-erdsaum' : '') + (WELTLOOK_AN ? '-deckschicht' : '')
-    + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '') + (WEGBRACHE_AN ? '-kollaps' : '');
+  material.customProgramCacheKey = () => 'brachland-weg-v3' + (hof ? '-werkstatthof' : '') + (WEGSAUM_AN ? '-saum' : '') + (feldweghub ? '-radrelief' : '') + (talwege ? '-talpfade' : moor ? '-moorpfade' : '') + (feldwegwuchs ? '-narbe' : '') + (scans ? '-scans' : '') + (erdsaum ? '-erdsaum' : '') + (WELTLOOK_AN ? '-deckschicht' : '')
+    + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '') + (WEGBRACHE_AN ? '-kollaps' : '') + (DORFHEUTE_AN ? '-dorf' : '');
   return material;
 }

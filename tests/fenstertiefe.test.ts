@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import type { Weltdaten } from '../src/world/osm.js';
 import type { Aufsatzboden } from '../src/world/terrain.js';
+import { mitOeffnungen, pruefeLaibungen } from '../tools/laibungen.js';
 
 // Die Schalter werden beim Modulimport gelesen; kein DOM/keine Texturlader im Geometrietest.
-Object.defineProperty(globalThis, 'location', { value: { search: '?fenstertiefe=1&bau=1' }, configurable: true });
+Object.defineProperty(globalThis, 'location', { value: { search: '?dorfheute=0&fenstertiefe=1&bau=1' }, configurable: true });
 const { baueGebaeude } = await import('../src/world/terrain.js');
 let ok = 0, fehler = 0;
 function pruefe(name: string, gut: boolean, info = '') {
@@ -27,7 +28,7 @@ for (const grad of [0, 37]) {
   const haus: Weltdaten['gebaeude'][number] = { punkte, ebenen: 2, art: 'house',
     fassade: { fensterachsen: { traufe: 3, giebel: 2 }, laube: 'keine', hochlaube: false,
       putz: '#ddddcc', holz: '#665544', laeden: '#335533', malerei: null, stufe: 0 } };
-  const g = baueGebaeude(welt, boden, [haus], [[200, 200]])!;
+  const { geo: g, oeffnungen } = mitOeffnungen(() => baueGebaeude(welt, boden, [haus], [[200, 200]]));
   pruefe(`${grad}°: Haus erzeugt`, !!g);
   if (!g) continue;
   const p = g.getAttribute('position'), n = g.getAttribute('normal'), r = g.getAttribute('rolle'), glut = g.getAttribute('glut');
@@ -41,6 +42,29 @@ for (const grad of [0, 37]) {
   pruefe(`${grad}°: keine entarteten Dreiecke`, entartet === 0, String(entartet));
   pruefe(`${grad}°: Positionen und Normalen endlich`, ungueltig === 0);
   const mesh = new THREE.Mesh(g, material); mesh.updateMatrixWorld();
+  const befund = pruefeLaibungen(g, oeffnungen);
+  pruefe(`${grad}°: Alle Laibungen bleiben im dauerhaften Netz`, befund.fenster === 20 && befund.tueren === 1
+    && !befund.fensterOhne && !befund.tuerenOhne);
+  const tuer = oeffnungen.tueren[0];
+  if (tuer) {
+    const richtung = new THREE.Vector3(tuer.nx, 0, tuer.nz);
+    const start = new THREE.Vector3(tuer.x, tuer.unten + .53, tuer.z).add(richtung);
+    strahl.set(start, richtung.negate());
+    const treffer = strahl.intersectObject(mesh, false)[0];
+    pruefe(`${grad}°: Türblatt 14 cm hinter der Wand und kein Fenster davor`, !!treffer &&
+      Math.abs(treffer.distance - 1.14) < .001 && oeffnungen.fenster.every(fenster =>
+        fenster.unten >= tuer.oben || Math.hypot(fenster.x-tuer.x, fenster.z-tuer.z) >= (fenster.breite + tuer.breite)/2));
+  }
+  // Gegenprobe: Je eine Seitenfläche von Fenster und Tür in die Nahschicht auslagern.
+  const fern = g.clone();
+  fern.userData.feinteile = [oeffnungen.fenster[0], tuer].flatMap(o => {
+    const start = new THREE.Vector3(o.x - .07 * o.nx, (o.oben + o.unten) / 2, o.z - .07 * o.nz);
+    strahl.set(start, new THREE.Vector3(-o.nz, 0, o.nx));
+    return strahl.intersectObject(mesh, false).filter(t => Math.abs(t.distance - o.breite / 2) < .001).map(t => t.faceIndex);
+  });
+  const ohne = pruefeLaibungen(fern, oeffnungen);
+  pruefe(`${grad}°: Genau die beiden in der Ferne offenen Laibungen fallen durch`, ohne.fensterOhne === 1 && ohne.tuerenOhne === 1);
+  fern.dispose();
   let scheiben = 0, tiefen = 0, laibungen = 0, normalRichtig = 0, leuchtet = 0, glutFalsch = 0;
   for (let i = 0; i < p.count; i++) if (glut.getX(i) > 0 && r.getX(i) !== 5) glutFalsch++;
   for (let i = 0; i + 5 < p.count; i++) {
@@ -80,6 +104,25 @@ for (const grad of [0, 37]) {
   pruefe(`${grad}°: Laibung/Fasche und Wand tragen keine Glut`, glutFalsch === 0, String(glutFalsch));
   g.dispose();
 }
+// D289: Einfirsthof mit einem Tor je Traufseite, an der längsten Wand zusätzlich eine Schlupftür.
+const hof: Weltdaten['gebaeude'][number] = { art: 'farmhouse', ebenen: 2,
+  punkte: [[-16,-8],[16,-8],[16,8],[-16,8],[-16,-8]].map(([x,z]) => [.5-z/1000,.5+x/1000]) };
+const tenne = mitOeffnungen(() => baueGebaeude(welt, boden, [hof], [[0,0]]));
+if (tenne.geo) {
+  const befund = pruefeLaibungen(tenne.geo, tenne.oeffnungen);
+  pruefe('Beide Tennentore und die Schlupftür haben eine Laibung', befund.tueren === 3 && !befund.tuerenOhne);
+  const tuer = tenne.oeffnungen.tueren.find(o => o.breite < 2)!;
+  const mesh = new THREE.Mesh(tenne.geo, material);
+  const n = new THREE.Vector3(tuer.nx, 0, tuer.nz);
+  const tiefe = (u: number) => {
+    const ort = new THREE.Vector3(tuer.x - u*tuer.nz, tuer.unten + .53, tuer.z + u*tuer.nx);
+    strahl.set(ort.add(n), n.clone().negate());
+    return strahl.intersectObject(mesh, false)[0]?.distance - 1;
+  };
+  pruefe('Torflügel 10 cm zurück, vor der 14 cm tiefen Schlupftür bleibt das Tor frei',
+    Math.abs(tiefe(.90) - .10) < .001 && Math.abs(tiefe(0) - .14) < .001);
+  tenne.geo.dispose();
+} else pruefe('Einfirsthof erzeugt', false);
 material.dispose();
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen`);
 if (fehler) process.exitCode = 1;

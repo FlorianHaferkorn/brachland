@@ -53,6 +53,17 @@ class Testlauf(unittest.TestCase):
         self.assertIn('Blocker', aus)
         self.assertIn('1 von 1 Testbefehlen bestanden, 0 von 1 Toren', aus)
 
+    def test_typpruefung_laeuft_einzeln_und_meldet_fehler(self) -> None:
+        with mock.patch.object(testlauf, 'fuehre_aus', wraps=testlauf.fuehre_aus) as parallel:
+            code, aus, spur = starte('echo Test >> spur', {
+                'typecheck': 'echo Typ >> spur; exit 3',
+                'validate': 'echo Inhalt >> spur',
+            })
+        parallel.assert_called_once()
+        self.assertCountEqual(parallel.call_args.args[0], ['echo Test >> spur', 'echo Inhalt >> spur'])
+        self.assertEqual((code, spur), (1, ['Inhalt', 'Test', 'Typ']))
+        self.assertIn('1 von 1 Testbefehlen bestanden, 1 von 2 Toren grün', aus)
+
     def test_haenger_wird_beendet_und_ist_rot(self) -> None:
         code, aus, _ = starte('sleep 20', grenze=0.3)
         self.assertEqual(code, 1)

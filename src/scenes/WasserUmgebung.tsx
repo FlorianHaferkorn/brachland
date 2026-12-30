@@ -86,15 +86,15 @@ export function WasserUmgebung({ werte, children }: { werte: HimmelWerte; childr
       puffer.freigeben();
     };
   }, [gl]);
-  const { zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, klarverlauf, atmosphaere } = werte;
+  const { zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, klarverlauf, atmosphaere, kalender, mittagslicht } = werte;
   useEffect(() => {
     const puffer = aufnahme.current;
     const ziel = baueWasserUmgebung(gl, {
-      zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, klarverlauf, atmosphaere,
+      zenit, horizont, dunst, sonne, sonnenstand: [x, y, z], scheibe, hof, wolken, klarverlauf, atmosphaere, kalender, mittagslicht,
     }, puffer);
     setzeTextur(ziel.texture);
     if (!puffer) return () => ziel.dispose();
-  }, [gl, zenit, horizont, dunst, sonne, x, y, z, scheibe, hof, wolken, klarverlauf, atmosphaere]);
+  }, [gl, zenit, horizont, dunst, sonne, x, y, z, scheibe, hof, wolken, klarverlauf, atmosphaere, kalender, mittagslicht]);
   return <WasserHimmel.Provider value={textur}>{children}</WasserHimmel.Provider>;
 }
 
@@ -115,6 +115,95 @@ export function useWasserUmgebung(material: THREE.MeshStandardMaterial, aktiv = 
   }, [material, textur, aktiv]);
 }
 
+function szenenwuerfel(weite = 500) {
+  const target = new THREE.WebGLCubeRenderTarget(128, {
+    type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace,
+    generateMipmaps: false, depthBuffer: true,
+  });
+  return { target, kamera: new THREE.CubeCamera(0.5, weite, target),
+    viewport: new THREE.Vector4(), scissor: new THREE.Vector4(), position: new THREE.Vector3(),
+    naechster: 0, gesperrt: false, statistik: { aufnahmen: 0, letzteCpuMs: 0, aufrufe: 0, dreiecke: 0 } };
+}
+
+/** Dieselbe lineare Aufnahme für Wehr und Regen. Während der Aufnahme
+ * dürfen Empfänger die gerade beschriebene Textur nicht lesen. */
+function zeichneUmgebung(gl: THREE.WebGLRenderer, scene: THREE.Scene, daten: ReturnType<typeof szenenwuerfel>,
+  auslassen: (m: THREE.Material) => boolean, flaeche?: number) {
+  const ausgeblendet = new Map<THREE.Material, boolean>();
+  scene.traverse(o => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (auslassen(m) && !ausgeblendet.has(m)) ausgeblendet.set(m, m.visible);
+    }
+  });
+  const vorher = gl.getRenderTarget(), seite = gl.getActiveCubeFace(), stufe = gl.getActiveMipmapLevel();
+  const xr = gl.xr.enabled, schatten = gl.shadowMap.autoUpdate, schattenUpdate = gl.shadowMap.needsUpdate;
+  const autoClear = gl.autoClear, scissorTest = gl.getScissorTest(), infoReset = gl.info.autoReset;
+  gl.getViewport(daten.viewport); gl.getScissor(daten.scissor);
+  try {
+    for (const m of ausgeblendet.keys()) m.visible = false;
+    gl.xr.enabled = false; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = false;
+    gl.info.autoReset = false; gl.autoClear = true; gl.setScissorTest(false);
+    const kamera = daten.kamera;
+    if (flaeche === undefined) kamera.update(gl, scene);
+    else {
+      kamera.updateMatrixWorld();
+      if (kamera.coordinateSystem !== gl.coordinateSystem) {
+        kamera.coordinateSystem = gl.coordinateSystem;
+        kamera.updateCoordinateSystem();
+      }
+      gl.setRenderTarget(daten.target, flaeche);
+      gl.render(scene, kamera.children[flaeche] as THREE.Camera);
+    }
+  } finally {
+    for (const [m, sichtbar] of ausgeblendet) m.visible = sichtbar;
+    gl.setRenderTarget(vorher, seite, stufe);
+    gl.setViewport(daten.viewport); gl.setScissor(daten.scissor); gl.setScissorTest(scissorTest);
+    gl.xr.enabled = xr; gl.shadowMap.autoUpdate = schatten; gl.shadowMap.needsUpdate = schattenUpdate;
+    gl.autoClear = autoClear; gl.info.autoReset = infoReset;
+  }
+}
+
+/** D1666. Eine Würfelseite pro Bild, erst den vollständigen Würfel
+ * veröffentlichen. Setzungen für die Nahaufnahme in m und s. */
+export function bauePfuetzenprobe(probe: WasserReflexProbe, sichtbar: WeakSet<THREE.Material>) {
+  const puffer = [szenenwuerfel(85), szenenwuerfel(85)];
+  let index = 0, seite = 0, naechster = 0, gesperrt = false;
+  const auslassen = (m: THREE.Material) => !sichtbar.has(m);
+  return {
+    schritt(gl: THREE.WebGLRenderer, szene: THREE.Scene, jetzt: number, ort: THREE.Vector3,
+      boden: (x: number, z: number) => number) {
+      if (gesperrt) return;
+      const daten = puffer[index], p = daten.kamera.position;
+      if (seite === 0) {
+        const d = Math.hypot(ort.x-probe.mitte.value.x, ort.z-probe.mitte.value.z);
+        if (jetzt < naechster && d < 3) return;
+        p.set(ort.x, boden(ort.x,ort.z)+.3, ort.z);
+      }
+      try {
+        zeichneUmgebung(gl, szene, daten, auslassen, seite);
+      } catch (fehler) {
+        gesperrt = true;
+        probe.bereit.value = 0;
+        console.error('Pfützenspiegel:', fehler);
+        return;
+      }
+      if (++seite < 6) return;
+      probe.mitte.value.copy(p);
+      probe.karte.value = daten.target.texture;
+      probe.bereit.value = 1;
+      index = 1-index;
+      seite = 0;
+      naechster = jetzt+1.5;
+    },
+    dispose() {
+      probe.bereit.value = 0;
+      probe.karte.value = null;
+      for (const daten of puffer) daten.target.dispose();
+    },
+  };
+}
+
 /**
  * Opt-in-Probe fuer einen begrenzten Abschnitt: Sechs lineare, gedrosselte
  * Szenenansichten direkt ueber dem Wasserspiegel, ohne scene.environment.
@@ -124,15 +213,7 @@ export function WasserSzeneProbe({ probe, mitte, ziel }: {
   probe: WasserReflexProbe; mitte: THREE.Vector3; ziel: RefObject<THREE.Object3D | null>;
 }) {
   const { gl, scene } = useThree();
-  const [daten] = useState(() => {
-    const target = new THREE.WebGLCubeRenderTarget(128, {
-      type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace,
-      generateMipmaps: false, depthBuffer: true,
-    });
-    return { target, kamera: new THREE.CubeCamera(0.5, 500, target),
-      viewport: new THREE.Vector4(), scissor: new THREE.Vector4(), position: new THREE.Vector3(),
-      naechster: 0, gesperrt: false, statistik: { aufnahmen: 0, letzteCpuMs: 0, aufrufe: 0, dreiecke: 0 } };
-  });
+  const [daten] = useState(() => szenenwuerfel());
   useEffect(() => {
     probe.mitte.value.copy(mitte);
     scene.userData.wasserReflexMessung = daten.statistik;
@@ -151,24 +232,9 @@ export function WasserSzeneProbe({ probe, mitte, ziel }: {
     daten.naechster = jetzt + 1.5;
     daten.kamera.position.copy(mitte); daten.kamera.position.y += 0.3;
 
-    // Auch spaeter geladene Becken und Wasserfaelle nicht mit aufnehmen.
-    const wasser = new Map<THREE.Material, boolean>();
-    scene.traverse(o => {
-      if (!(o instanceof THREE.Mesh)) return;
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (m.userData.istWasser && !wasser.has(m)) wasser.set(m, m.visible);
-      }
-    });
-    const vorher = gl.getRenderTarget(), seite = gl.getActiveCubeFace(), stufe = gl.getActiveMipmapLevel();
-    const xr = gl.xr.enabled, schatten = gl.shadowMap.autoUpdate, schattenUpdate = gl.shadowMap.needsUpdate;
-    const autoClear = gl.autoClear, scissorTest = gl.getScissorTest(), infoReset = gl.info.autoReset;
-    gl.getViewport(daten.viewport); gl.getScissor(daten.scissor);
     const beginn = performance.now(), aufrufe = gl.info.render.calls, dreiecke = gl.info.render.triangles;
     try {
-      for (const m of wasser.keys()) m.visible = false;
-      gl.xr.enabled = false; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = false;
-      gl.info.autoReset = false; gl.autoClear = true; gl.setScissorTest(false);
-      daten.kamera.update(gl, scene);
+      zeichneUmgebung(gl, scene, daten, m => m.userData.istWasser);
       daten.statistik.aufnahmen++;
       daten.statistik.letzteCpuMs = performance.now() - beginn;
       daten.statistik.aufrufe = gl.info.render.calls - aufrufe;
@@ -178,12 +244,6 @@ export function WasserSzeneProbe({ probe, mitte, ziel }: {
       // Ein fehlgeschlagener Capture darf weder Wasser noch Renderer lahmlegen.
       daten.gesperrt = true; probe.bereit.value = 0;
       console.error('Wasserreflex-Probe:', fehler);
-    } finally {
-      for (const [m, sichtbar] of wasser) m.visible = sichtbar;
-      gl.setRenderTarget(vorher, seite, stufe);
-      gl.setViewport(daten.viewport); gl.setScissor(daten.scissor); gl.setScissorTest(scissorTest);
-      gl.xr.enabled = xr; gl.shadowMap.autoUpdate = schatten; gl.shadowMap.needsUpdate = schattenUpdate;
-      gl.autoClear = autoClear; gl.info.autoReset = infoReset;
     }
   });
   return null;

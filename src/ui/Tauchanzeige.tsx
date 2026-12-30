@@ -1,3 +1,6 @@
+import { OBERFLAECHE } from './oberflaeche.js';
+import { CONTROLLER } from '../spieler/controller.js';
+import { eingabeart } from './eingabeart.js';
 import { useEffect, useRef, type RefObject } from 'react';
 import { tastenVon } from '../spieler/eingabe.js';
 import { TAUCHLUFT_MAX, type Tauchlage, type Tauchluft } from '../spieler/tauchen.js';
@@ -9,6 +12,7 @@ export function tauchhinweis(lage: Tauchlage, liter: number, codes = tastenVon('
   if (lage === 'taucht') return 'Zum Auftauchen loslassen';
   if (liter <= 0) return 'An einer Zuflucht auffüllen';
   if (lage === 'loslassen') return 'Loslassen und erneut halten';
+  if (CONTROLLER && eingabeart() === 'pad') codes = codes.filter(c => c.startsWith('Pad:'));
   const tasten = codes.map(code => code.replace(/^Key(?=[A-Z]$)|^Digit(?=[0-9]$)/, '')
     .replace(/^Shift(Left|Right)$/, 'Umschalt').replace(/^Pad:/, 'Pad ').replace(/:halten$/, ''));
   const belegung = [...new Set(tasten)].join(' / ');
@@ -44,7 +48,7 @@ export function Tauchanzeige({ luft, lage, rast }: {
   }, [luft, lage, rast]);
 
   return (
-    <div ref={huelle} hidden style={{
+    <div ref={huelle} className={OBERFLAECHE ? 'of-anzeige' : undefined} hidden style={{
       position: 'fixed', bottom: 'calc(env(safe-area-inset-bottom, 8px) + 77px)',
       left: '50%', transform: 'translateX(-50%)', zIndex: 10, pointerEvents: 'none',
       width: 'max-content', maxWidth: '90vw', textAlign: 'center',

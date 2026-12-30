@@ -8,6 +8,305 @@ Arbeitsrezept ab D156, erweitert in D157. Fachlicher Ausgangsstand: Ledger in `_
 Qualitätsmaßstab: ADR-0006. Offene Befunde und Entscheidungen werden ausschließlich
 im Ledger gepflegt. Alle Befehle laufen aus dem Repo-Root.
 
+## D1705 bis D1708 · Wildbach bei Regen
+
+**Prüfweg am M1.** `?region=oental&absetzen=907,672,0&bachfein=1&zeit=0.4` am ersten
+Kalendertag öffnet den Landregen. Zum Vergleich dieselbe Adresse ohne `bachfein=1` verwenden.
+`wildbach=0` entfernt auch die Kaskade. Bei festem Lehrwetter und mit `wetter=0` bleibt der Grundabfluss.
+Für die Zeitfolge am Tag 0 nacheinander `zeit=0.25`, `0.4`, `0.5`, `0.58333` und `0.8` laden.
+Die Messadresse hält die Tageszeit an. Spätere Spieltage haben eine andere Regenfolge.
+
+Mit WASD zur Furt, am Stamm vorbei und zum unteren Lauf gehen, mit Q/E drehen und T/G neigen.
+Mit W gegen den Hang aussteigen und am trockenen Ufer mit Leertaste springen. Jeweils dieselbe
+Kamera und Ladezeit wie in D1645 nehmen. Kies bei flachem Blick, Spiegelung im Regen und in der
+Dämmerung, abreißende Schaumspuren, beide Ufer, Tritt auf Holz und Stein und den Wechsel in die
+Ferne prüfen. Rauschen beim Annähern an die Stufen und Plätschern am Auslauf vergleichen.
+Ziel sind höchstens 1 ms zusätzlich pro Bild für alle sechs Gruppen zusammen.
+Für Runde 2 gilt außerdem die Grenze von 0,5 ms gegenüber Runde 1 mit demselben
+`bachfein=1` und gleicher Kamerafahrt. Zeichenaufrufe beider Stände vergleichen.
+Die beiden unteren Ausschnitte aus `.cache/bilder/bach/r7/zoom.jpg` zeigen die Prüfstellen
+für den ruhigen Saum, die Steinschultern und den Aufprall. Mit `&regenbild=0` die Ringe
+bei weiterhin aktivem Wetterkalender gegenprüfen.
+
+| Zusatz zu `bachfein=1` | Ausgeschalteter Teil |
+|---|---|
+| `&bachlicht=0` | RGB-Dämpfung, Streufarbe, Regenhimmel, kurze Wellen und Regenringe |
+| `&bachschaum=0` | Schaum aus Scharten und Kämmen, Randfilm und feine Spritzer |
+| `&bachrand=0` | Wellenabhängiger Nässefilm auf Ufer, Kies und Fels |
+| `&bachpegel=0` | Gebietsabfluss und alle Änderungen durch Hochwasser |
+| `&bachufer=0` | Schwemmsand, Moosübergang und zusätzliche Seggen |
+| `&bachton=0` | Getrennte Klanganteile für Stufen und flachen Lauf |
+
+**D1705 · Licht.** Die Werte in `content/wildbach.json` sind Setzungen für einen klaren Gebirgsbach,
+keine Messwerte des Œntals. Beer-Lambert mit Absorption RGB 0,34 / 0,065 / 0,025 m⁻¹ und
+gemeinsamer Streuung aus dem Lichtweg von 0,14 m⁻¹. Schluff erhöht die Extinktion um bis zu
+1,65 m⁻¹, proportional zum zusätzlichen Abfluss. Bei 1 cm Tiefe und senkrechtem Hin- und Rückweg
+bleiben ohne Schaum und Reflexion rund 99,0 / 99,6 / 99,7 % des Grundlichts, bei 50 cm rund
+61,9 / 81,5 / 84,8 %. Der Hinweg ist senkrecht angesetzt, der Rückweg nach Snellius mit
+n = 1,333 wie D1645. Der Freistrahl wird einmal durchquert. Das Grundbild bleibt ortsfest.
+Ein zusätzlicher Zeichenschritt multipliziert das Grundbild nur im Nahband mit dem relativen
+Farbverlust. Der gemeinsame Anteil bleibt in der Deckkraft. Das setzt lineare Farbmischung voraus.
+Die gefilterte Himmelskarte folgt der Tageszeit. Bei Regen gehen Horizont und Zenit aus D1666
+mit dem Bedeckungsgrad ein. Das nähert den Himmelsverlauf ohne neue Aufnahme der Wolken an.
+
+**D1705 · Beckenwellen, Runde 2 vom 28.12.2026.** Drei Wellenzüge mit 35 / 14,5 / 6,8 cm
+Länge, 8 / 4,8 / 2,4 mm Höhe von Tal bis Kamm und 14 / −31 / 43° zur Strömung sind
+Setzungen aus `content/wildbach.json`. Selbst bei gleichgerichteten Ausschlägen beträgt die
+Summe der Höhen 15,2 mm. Kreisfrequenz im bewegten Wasser nach ω² = g k + σ k³/ρ,
+k = 2π/λ. g und ρ aus `content/physik.json`, σ = 0,073 N/m als Setzung wie D1666.
+Tiefwassernäherung im Becken, am flachen Rand gedämpft. Bezugsbreite und mittleres
+Manning-Tempo bei Grundabfluss halten die Phase bei Pegelwechsel stetig. An Engstellen
+verzerrt sich der Maßstab. Die Wellen ändern nur die Normale für Licht und Fresnel,
+damit Pegel und Wasserlot übereinstimmen. Regenringe aus D1666 laufen mit der örtlichen
+Reisezeit. Die Front breitet sich mit 0,26 m/s relativ zum Wasser aus.
+
+**D1706 · Schaum und Ufer, Runde 2.** Die feste Sammellinie bei 81 % der halben Breite
+und die direkte Aufhellung durch die glatte Bugmaske entfallen. Der feste Uferkeil hat
+an beiden Seiten die gleiche Querkoordinate. Seine Fracht ist null. Die vorzeichenbehaftete
+Tiefe nach Pegelhub blendet die Deckkraft über die ersten 5,5 cm ein. Der vorhandene
+Nässefilm auf der Bank bleibt davon unabhängig. Die Schaumfracht beginnt an den Scharten
+entsprechend Strahlanteil und Fallgeschwindigkeit. Am Stein speisen brechende Kämme die
+beiden Spuren. Die Flocken reisen mit der Beckenströmung und zerfallen auf 1/e in 1,72 s
+wie D1645. Hinter dem Stein reißen dünne Verbindungen zuerst, nach 1,75 m endet sein Beitrag.
+
+Als Setzung schwankt die Länge der Aufprallzone zwischen 20 und 60 cm. Ihr Antrieb folgt
+dem senkrechten Impulsstrom ρ Q √(2 g h), normiert auf Grundabfluss und 1 m Fallhöhe,
+bei 1 begrenzt. Das gemeinsame Rauschfeld hat bei Bezugsströmung 1 cm Rasterweite.
+Es beschreibt Blasengruppen ohne Rückwirkung auf den Abfluss. Das vorhandene Punktnetz
+trägt Tropfen mit 1,5 bis 5 mm Durchmesser auf den bisherigen kurzen Wurfbahnen.
+Diese vernachlässigen weiterhin Luftwiderstand und Winddrift. Der Spritzbereich am Ufer
+verwendet unverändert die größere Wellenhöhe H von 3,5 bis 6 cm je nach Abfluss.
+Der dunkle Film geht von H/2 bis etwa 2H über dem lokalen Pegel in trockenes Gestein über.
+Poren verändern die Grenze, der Pegelbezug eines Steins liegt in seiner Mitte. Für die Bank
+gelten 3,8 zusätzliche Pflanzversuche je Meter. Die Wurzeln bleiben bei steigendem Pegel fest.
+
+**D1707 · Wasserstand.** Das Gebiet von 1,9 km² und K = 1,8 mm·h sind Setzungen.
+Effektivregen R = 30 % des Kalenderregens mit 1,5 h Verzögerung aus D1596.
+Für den Speicher S in mm gilt dS/dt = R − S²/K. Der quadratische Ausfluss lässt den
+trockenen Ast langsam auslaufen. Kalenderfeste Achtelstunden mit konstanter mittlerer Rate
+am Intervallmittelpunkt, Rückblick 72 h, älterer Rest vernachlässigt. Der Grundabfluss
+beträgt 1,15 m³/s. Manning aus D1530 mit n = 0,045 s/m⅓, I = 0,004 und 3,82 m Bezugsbreite
+liefert den Hub. Die Grenze von **+0,08 m** entspricht **1,4941 m³/s**. Überschuss entfällt
+zugunsten der Erreichbarkeit von Furt und Aufgaben. Die Enden blenden auf die festen Kartenanschlüsse aus.
+
+Im Becken gilt v = Q/A mit den beiden dreieckigen Uferkeilen. Die zusätzliche Reisezeit bei
+gegebenem Q folgt aus dem zusätzlichen Volumen geteilt durch Q. Die Rechnung ist quasistationär.
+Die Flugbahnen und Aufprallorte bleiben zur Deckung mit den festen Felsschwellen erhalten.
+Bei höherem Abfluss wächst die Strahldicke, der kritische Abwurf wird nur bei Grundabfluss gelöst.
+Unter dem freien Strahl bestimmt weiterhin der Kolk das Waten. Das Dreieckslot zieht für den
+Wasserstand über einem Tritt die höhere Fläche aus Terrain und Tritt ab. Die Spielphysik für
+Schwimmdrift bleibt wie bisher separat mit `physik=1` schaltbar.
+
+**D1708 · Ton.** Die vorhandene Rauschschleife speist Tiefpass bei 330 Hz und Bandpass
+bei 2 400 Hz. Der Schalldruck folgt näherungsweise der Wurzel aus der Fallleistung ρgQΔh
+mit Entfernungsabfall. 1,4 m Bezugsabstand, 0,12 s Glättung und Verdeckung des hellen
+Laufs durch die stärkste nahe Stufe sind Setzungen. Keine zusätzlichen Tondateien.
+
+## D1636 bis D1645 · Wildbach
+
+### Abgleich mit Runde 4 am 27.12.2026
+
+Grundlage sind `bilder/zielbild/d1636-wildbach.png` und die vorliegenden PNGs unter
+`.cache/bilder/bach/r4/`. Die Befunde der vorherigen Feinrunde beziehen sich auf R3.
+„Behoben“ bezeichnet die Umsetzung im Code. Für den neuen Stand liegt noch kein Spielbild vor.
+
+| Rang | Unterschied in R4 zum Ziel | Stand | Änderung und Prüfung |
+|---|---|---|---|
+| 1 | Die offene Wasserfläche ist stärker türkis, die unteren Becken sind heller. | teilweise | Grün und Blau der Streufarbe reduziert. Der doppelte Lichtweg zum Kies bleibt erhalten. Der RGB-Vergleich mit dem neuen Stand fehlt. |
+| 2 | Der Reflex zerfällt stellenweise in regelmäßige helle Striche. | teilweise | Schwächere Färbung der Himmelskarte, gegeneinander gedrehte Wellenfelder und stabile Phase am Stein. Fresnel der Wasseroberfläche bleibt in der BRDF. Den Blickwinkel im Gang wechseln. |
+| 3 | Die breiten Fälle sind fast geschlossen weiß, besonders in ort-1. | teilweise | Die Scharten behalten ihre Breite. Weniger Luft an der Lippe, stärkerer Kontrast zwischen Strähnen, nasser Fels statt losem Kies an steilen Stirnen. Durchblicke und Deckung im Seitenbild prüfen. |
+| 4 | Unter den Stufen liegen breite glatte Schaumflecken. | behoben | Ein dichter Aufprallsaum geht in aufgerissene Schaumkämme über. Niedrige Stufen tragen weniger Weißwasser. |
+| 5 | An Steinen ziehen sich parallele Linien bis zur nächsten Kante. | behoben | Die Hauptphase der Wehrwelle folgt der Reisezeit. Schaumstreifen treiben ab und zerfallen. Der Test vergleicht den Phasenabstand zu Beginn und nach 3 600 s. |
+| 6 | Einzelne sehr helle, freistehende Blöcke heben sich vom Ufer ab. | behoben | Vorhandene Findlinge tiefer und mit stärker wechselnder Drehung eingebettet. Gedämpfte Helligkeit, Spritzgrenze und geschützte Oberseiten mit Moos. |
+| 7 | Die gegenüberliegende Bank zeigt kahle Lücken und kantige Blätter. | teilweise | Farn näher am Rand, Seggen und Nahnesseln mit einzeln verankerten Ansätzen. Der Netztest prüft Farn und Seggen. Blattdeckung im Spiel prüfen. |
+| 8 | Der Querstamm ist dünn und längs gespalten. | behoben | D1367-Bruchstamm mit 0,14 m Schaftradius, dunklerer Rinde, kürzeren Aststümpfen und verjüngten Wurzeln. Beide Enden schneiden das Gelände. |
+| 9 | In ort-2 verdeckt der Vorderhang Teile des oberen Laufs. | teilweise | Flachere Hochwasserbank mit niedrigem Bewuchs. Drei Sichtlinien zum mittleren Lauf passieren das Gelände. Weiter oben bleiben Verdeckungen möglich. |
+| 10 | Ein niedriger Sprühsaum ist kaum zu erkennen. | teilweise | Feinere Tropfen und mehr lockere Sprühgruppen im selben Punktnetz. Die Deckung nimmt beim Eintauchen und unter einem Pixel ab. Sichtbarkeit am Gerät prüfen. |
+
+**Beckenmittel aus den gelieferten Bildern.** Arithmetische Mittel der 8-Bit-RGB-Werte in ort-0,
+jeweils bergab gezählt. Handumrisse folgen derselben Stelle am Bach und sparen Holz, Steine und Ufer
+so weit wie möglich aus. Die zweite Auswertung lässt helle Pixel ab
+`0,2126 R + 0,7152 G + 0,0722 B ≥ 120` weg. Die Schwelle ist eine Setzung. Sie trennt helle
+Schaumkämme und Reflexe gemeinsam ab und kann dunklen Schaum enthalten. Die Werte beschreiben
+Bildfarben, keine lineare Strahldichte.
+
+| Becken | Ziel gesamt | R4 gesamt | Ziel unter 120 | R4 unter 120 |
+|---|---|---|---|---|
+| 1 oberhalb des Stamms | 114 / 115 / 107 | 101 / 108 / 98 | 83 / 86 / 77 | 88 / 98 / 88 |
+| 2 unter dem Stamm | 80 / 85 / 81 | 85 / 98 / 90 | 65 / 70 / 66 | 72 / 88 / 81 |
+| 3 nächstes talwärts | 82 / 85 / 79 | 102 / 115 / 107 | 74 / 77 / 71 | 73 / 94 / 88 |
+
+Polygone bei 1536 × 1024, ganzzahlige x,y ab links oben, je Zeile links einschließlich und rechts
+ausschließlich. Für den Folgelauf zunächst dieselben R4-Umrisse nehmen und die Randlage kontrollieren.
+
+```text
+  Ziel 1     704,365 790,359 838,368 893,382 865,393 778,393 730,383
+  Ziel 2     894,484 954,474 1000,479 1054,515 1128,536 1151,568 1060,569 975,538 915,510
+  Ziel 3     1089,629 1161,621 1213,618 1318,661 1265,678 1170,658
+  R4 1     758,370 837,354 891,365 927,383 874,377 842,390 814,376 770,375
+  R4 2     883,459 980,460 1020,476 1034,491 1092,485 1097,506 1046,520 981,503 946,496 900,478
+  R4 3     1052,592 1140,560 1206,584 1268,605 1339,662 1283,653 1249,643 1207,647 1180,610 1147,619 1127,649
+```
+
+**Setzungen für Runde 5.** Klarwasser streut im Material linear mit RGB (0,029 / 0,053 / 0,063).
+Die Himmelskarte liefert die winkelabhängige Spiegelung. Die Farbe der lokalen Umgebung und die
+Luftblasen werden angenähert. Der mittlere Abfluss bestimmt die Referenzgeschwindigkeit der Wehrwelle,
+die örtliche Reisezeit ihre Phase. Wellenneigung und Schaummuster üben keine Kraft auf das Wasser aus.
+Die Gischt verwendet 8 mm große Punkte und 14,4 cm breite Gruppen als Darstellung vieler kleiner Tropfen.
+Die ballistischen Schwerpunkte steigen höchstens 18 cm. Die hangseitige Bank steigt mit 5,5 % an und
+geht bis 3,85 m vom Rand ins alte Gelände über. Dort setzt das hohe Gras wieder ein. Die Sichtprobe
+nimmt −0,55 rad Gier als Schrägblick an, mit Standardarm und Startneigung. Sie prüft die Stationen
+9, 11 und 15 m ohne Pflanzen, Felsen und Kamerakollision. Sie ersetzt die Abnahme von ort-2 nicht.
+
+### Feinrunde nach Runde 3 am 27.12.2026
+
+Ausgangsbilder sind `bilder/zielbild/d1636-wildbach.png` und `.cache/bilder/bach/r3/ort-0.png`.
+Die Folgeaufnahmen und die Seitenblicke ergänzen den Vergleich. Die Reihenfolge folgt der Wirkung im Bild.
+
+1. Im nahen Becken dominiert brauner Kies. Im Ziel bleibt der Grund nur am flachen Rand deutlich.
+2. Bei flachem Blick fehlen über dem dunklen Wasser die kühlen, hellen Himmelsreflexe.
+3. Die Fälle zerfallen in schmale parallele Fäden. In ort-1 scheint die rostbraune Wand durch.
+4. Am Fuß der Stufen fehlt das breite, ein bis zwei Meter lange Weißwasserfeld.
+5. Zwischen den Stufen fehlen auslaufende Schaumzüge und die hellen Rauschen an Steinen.
+6. Dunkle, flache Blöcke stehen wie Platten in einer Reihe. Das Ziel hat unterschiedlich große, teilweise eingewachsene Felsbrocken.
+7. Am rechten Ufer fehlt der Übergang über Erde und Wurzeln zu überhängenden Farnen, Kraut und Gras.
+8. Der Querstamm hat eine fast gerade, glatte Kontur. Im Ziel sind Rinde, Astreste und Bruch sichtbar.
+9. Bergauf verdecken Halme und Steine die Verbindung der Wasserflächen, besonders in ort-2.
+10. Über den Einschlägen fehlt ein niedriger, feiner Sprühsaum.
+
+**Stand der Feinrunde im Code.** Die Bildwirkung ist noch ungeprüft.
+
+| Rang | Stand | Umsetzung und Grenze |
+|---|---|---|
+| 1 | teilweise | Hinweg des Grundlichts und gebrochener Rückweg dämpfen den Kies. Der Bach erhält eine kühlere Streufarbe. Der Abgleich der drei Beckenmittelwerte steht aus. |
+| 2 | teilweise | Die Rinne erhält am Horizont mehr Licht aus der Himmelskarte. Die Fresnel-Gewichtung bleibt in der BRDF. Die Spiegelung ist keine neue Aufnahme der örtlichen Bäume. |
+| 3 | teilweise | Breiterer zusammenhängender Wasserfilm an beiden Scharten, kleinere Felsnasen, stärkere Streuung an Luftblasen. Rostfarbene Durchblicke in ort-1 prüfen. |
+| 4 | behoben | Die Länge der Schaumwalze richtet sich nach der Fallhöhe. Auf kurzen Strecken beendet die nächste Krone das Feld. |
+| 5 | behoben | Längere Schaumspuren treiben mit der Reisezeit ab. Acht Steine nutzen die Bugwelle und die Scherbänder vom Stauwehr. |
+| 6 | behoben | Drei Findlinge mit der Karte `fels-moos-2` und vorhandenes Bachgeschiebe. Nässe am Fuß, Moos auf geschützten Oberseiten. Die Tritte folgen denselben Netzen. |
+| 7 | behoben | Geneigte Farne, Blattkraut und Seggen, freigespülte Wurzeln und ein Übergang über feuchte Lauberde. |
+| 8 | behoben | Der Bruchstamm aus D1367 sitzt mit seiner Rindenkarte und seinen Bruchenden auf den bisherigen Auflagern. |
+| 9 | teilweise | Flachere hangseitige Bank bergauf, niedrigere Steine und kürzerer Aufwuchs. Ob die Sichtlinie in ort-2 reicht, bleibt am Gerät zu prüfen. |
+| 10 | behoben | Kleinere Tropfen und weich auslaufende Gruppen. Die maximale Wurfhöhe beträgt 0,18 m. |
+
+**Setzungen und Grenzen.** Bei 1 m Fallhöhe gelten 1,65 m Mischlänge. Die Länge skaliert mit der
+Auftreffgeschwindigkeit relativ zum 1-m-Fall, begrenzt auf das 0,61- bis 1,14-Fache. Schaum klingt in 1,72 s
+auf 1/e ab. `rauschsteine` enthält je Block den Stufenindex ab null, den Abstand vom Fallfuß in m, die
+Querposition in halben Bachbreiten und den Radius in m. Die Wellen ändern den gemittelten Abfluss nicht.
+Die Lichtschwächung von 2,45/m ist eine effektive Setzung für trübes, belüftetes Wasser. Senkrechter Einfall,
+Snellius auf dem Rückweg und Schlick für die Deckung mit n = 1,333 aus dem Wassermaterial nähern den Lichtweg an.
+Das Material verschiebt das Grundbild nicht. Die Gewichtung der Himmelsfarben ist eine örtliche Setzung.
+Tropfengruppen fliegen ohne Luftwiderstand und Seitenwind. Der Sprühsaum ersetzt eine Volumensimulation.
+
+Der Kiessaum reicht 0,34 m weit, Hochgras beginnt bei 2,78 m. Kleine Steine unter 0,43 m Breite
+verwenden das einfachere Geschiebe. Die Spritzgrenze an den Findlingen liegt bei rund 0,18 m über dem Pegel.
+Höhere Nachbarblöcke und die Hanghöhe dienen als Näherung für dauerhaften Wuchsschatten. Die Form des
+Bruchstamms wird zwischen den Auflagern eingepasst. Nebenäste und freiliegende Wurzeln bleiben ohne
+eigene Tritte, damit dünne Zweige keine Stufen erzeugen.
+
+**Bildprüfung durch die Leitung.** Für Zielbild, Runde 3 und Feinrunde in ort-0 die drei Becken einzeln
+vergleichen, von bergauf nach bergab das Becken oberhalb des Querholzes, das unter dem Querholz und das
+nächste talwärts. Jeweils die offene Wasserfläche zwischen Aufprall und nächster Lippe abgrenzen.
+Ufer, herausragende Steine, Holz und Fallwand ausnehmen. Die RGB-Mittel je Becken mit und ohne Weißwasser
+angeben, damit ein größerer Schaumanteil keinen braunen Wasserkörper verdeckt. Der Vergleich mit R4 steht oben.
+
+### Dritte Runde am 27.12.2026
+
+Verglichen wurden `bilder/zielbild/d1636-wildbach.png` und die Bilder unter `.cache/bilder/bach/r2/`.
+Die Folge ort-0 → t1 → t2 zeigt Änderungen der Muster. Aus den drei Aufnahmen allein lassen sich weder
+Geschwindigkeit noch Bewegungsrichtung sicher bestimmen.
+
+Die Einstufung beschreibt die Umsetzung. Es gibt noch keine Aufnahmen der dritten Runde.
+
+| Rang | Abweichung vor dem Umbau, nach Wirkung | Stand im Code | Änderung oder Grenze |
+|---|---|---|---|
+| 1 | Die Fälle sind fast durchgehend weiß mit scharf getrennten dunklen Linien. Im Ziel bleiben zwischen einzelnen Strähnen Wasser und nasser Fels sichtbar. | teilweise | Der Film dünnt hinter der Felsnase aus. Lufteintrag folgt der Fallgeschwindigkeit. Die Lichtstreuung ist begrenzt. Der Zerfall in Einzelfäden bleibt eine Näherung im Material. |
+| 2 | Gerade, ähnlich breite Kanten wiederholen sich wie Wehre, besonders in ort-1. Dem Ziel geben versetzte Felszungen und geteilte Überläufe die Form. | behoben | Beide Hälften jeder Lippe sind unterschiedlich weit vorgezogen. Der Versatz gilt für Fels, Abwurf, Aufprall, Ufer und Wasserlot. |
+| 3 | Im unteren Bilddrittel folgen weitere hohe Vorhänge. Dort zeigt das Ziel vor allem flache, steinige Rauschen und längere freie Wasserflächen. | teilweise | Elf Stufen ersetzen dreizehn. Bei Station 21,10 und 25,15 m sinken die Fallhöhen auf rund 0,30 und 0,22 m. Auch die flachen Rauschen verwenden einen freien Überfall. |
+| 4 | Zwischen ort-0, t1 und t2 wechseln helle Streifen auf denselben Bahnen. Quer aufreißende Strahlgruppen sind kaum zu erkennen. | teilweise | Jede Gruppe hat eine beim Abwurf gesetzte Querbewegung im Material. Der Strahl selbst fliegt als Netz entlang der mittleren Stromrichtung. |
+| 5 | Im unteren Becken wechseln große wolkige Schaumflecken ihre Form. Einzelne dünne, auslaufende Schaumspuren lassen sich in der Folge kaum verfolgen. | teilweise | Schmale Schaumränder reisen mit der Beckenzeit und klingen exponentiell ab. Die Kontaktzone bleibt am Fels. Die Folge in Bewegung prüfen. |
+| 6 | Der Fallfuß geht direkt ins Becken über. Dem Ziel geben Sprühsaum und kurze helle Wellen dort eine eigene Kontur. | teilweise | Zwei versetzte Wellenzentren nähern den Einschlag an. Tropfen und fein verteilte Sprühgruppen landen auf dem örtlichen Pegel. |
+| 7 | Die Becken sind fast schwarzgrün mit groben Flecken. Im Ziel schimmert der Grund zwischen feinen blaugrauen Reflexen durch. | teilweise | Die Streuung im klaren Wasser hängt vom Lichtweg ab. Feine Kräuselung überlagert die Wellen. Keine optische Verschiebung des Kiesgrunds durch Brechung. |
+| 8 | Hohes gelbes Gras verdeckt das nahe Ufer. Gegenüber liegen einzelne helle, rundliche Steine auf nackter Erde. Im Ziel greifen dunkler Fels, Moos, Farn und Wiese ineinander. | teilweise | Kurze feuchte Grasnarbe hinter dem Kies, breitere Sperre für Rispen, dichter verzahnte kantige Felsgruppen, feuchtere Steine und mehr Farn. Übergang im Gang prüfen. |
+| 9 | Der Stamm liegt tief im Bild fast waagerecht und gerade. Im Ziel verläuft er schräg weiter oben, mit gebrochenen Ästen und einem ausgefransten Ende. | behoben | Der Stamm überspannt bei Station 15,235 m eine Stufe. Die Auflager unterscheiden sich um rund 1,31 m in der Höhe. Wurzeln und Astbrüche setzen an der Stammachse an. |
+| 10 | Himmel und Weide sind gelblicher, in ort-2 endet der Bewuchs streifenförmig. | offen | Die regionale Farbkurve und die Übergänge der Fernwiese bleiben unverändert. Der Bachschalter greift nur am Gewässer ein. |
+
+**Setzungen der dritten Runde.** `content/wildbach.json` gibt je Stufe die Station in m, das relative Fallgewicht,
+die Breite in m, den Schrägversatz und den Knick in m sowie die Lage der Felsnase in Achteln der Breite ab Mitte vor.
+Die mittlere Beckenbreite beträgt 3,82 m. Der Abfluss bleibt bei 1,15 m³/s. Die acht Streifen des Wasserfilms
+werden über die Breite senkrecht zur Strömung integriert. An der Nase fehlt ein Achtel des Querschnitts.
+Der Faktor 8/7 verteilt den Abfluss auf die übrige Fläche. Der kritische Zustand gilt für den gemittelten
+Querschnitt. Die örtliche Beschleunigung um Einzelsteine bleibt unaufgelöst. Die Spritzer nutzen die spätere
+Lösung der Wurfparabel am geneigten Becken. Ein Teil der Punkte stellt ganze Sprühgruppen dar, um die Zahl
+der Partikel zu begrenzen. Luftwiderstand und Wind fehlen bei diesen kurzen Flügen. Weitere Setzungen sind
+1,28 s bis zum Abklingen auf 1/e, bis zu 144 Spritzbahnen je Stufe, 0,53 m Kiessaum, 2,45 m bis zum Hochgras
+und 0,121 m Stammradius am dicken Ende. Schaum, Glanz und Gischt sind Darstellungsnäherungen.
+
+### Zweite Runde am 27.12.2026
+
+Vergleich des Zielbilds mit `.cache/bilder/bach/r1/ort-0.png`, den beiden Folgeaufnahmen und den Seitenblicken.
+Die drei Zeitpunkte zeigen Unterschiede, erlauben aber keine Aussage über Tempo oder Bildrate.
+
+| Rang | Befund vor dem Umbau, nach Wirkung | Stand im Code | Änderung oder Grenze |
+|---|---|---|---|
+| 1 | Die Abstürze sind graubraune, durchsichtige Vorhänge. Im Ziel reißen helle Strähnen zwischen dunklen Felsnasen auf. | teilweise | Feste Scharten, bewegte Lufteinschlüsse und dünne Strahlen mit eigener Deckkraft. Das Material begrenzt nur den Glanz. Der Strahl bleibt ein zusammenhängendes Netz. |
+| 2 | Der Fuß jedes Falls bleibt fast ohne weiße Aufprallzone. Im Ziel sprüht Wasser über den Schaum. | teilweise | Am Fallfuß entsteht eine unregelmäßige Schaumwalze. Spritzer starten am Pegel und landen ballistisch im geneigten Becken. Einzelne Tropfen vertreten Tropfengruppen. |
+| 3 | Zwischen ort-0, t1 und t2 ändern sich Reflexe und Halme. Abtreibende, zerfallende Schaumgruppen sind kaum zu verfolgen. | teilweise | Die Zeit pro Abschnitt berücksichtigt jetzt auch die Beschleunigung unmittelbar vor der Krone. Im Becken treiben Flocken mit der errechneten Reisezeit und zerfallen. Lesbarkeit im Gang prüfen. |
+| 4 | Hohe gelbe Halme verdecken das linke Ufer bis weit bergauf. Einzelne Büschel stehen mitten im Lauf. | teilweise | Rispen und Seggen weichen aus dem Hochwasserbereich. Kurze Halme nutzen die Uferhöhe. Negative Sperren und die 24 Bits der Fernmaske bleiben erhalten. |
+| 5 | Im Seitenblick ort-1 folgen gleichartige gerade Kanten aufeinander. Im Ziel wechseln breite Becken, kurze Rauschen und versetzte Abstürze. | teilweise | Die 13 Schwellen variieren in Abstand, Breite, seitlicher Lage und Fallhöhe. Der einzelne Abwurf bleibt im Querschnitt gerade. |
+| 6 | Das Wasser in den Becken wirkt grau gefleckt. Tiefe, Kiesgrund und vom Einschlag ausgehende Wellen sind schwer zu unterscheiden. | teilweise | Blickweg nach Snellius, dunkler Grundton und gedämpfte Ringwelle. Die Brechung verschiebt den sichtbaren Grund im Bild weiterhin nicht. |
+| 7 | Die Randsteine bilden eine Reihe flach gekappter, kantiger Klötze mit gleichartigen Moosdeckeln. | behoben | Drei ungekappte Felsformen mit gemeinsamem Sicht- und Trittnetz. Steine liegen in Gruppen. Nässe und Moos folgen Pegel, Poren und Neigung. |
+| 8 | Ein heller glatter Stab liegt unten am Bildrand. Im Ziel überspannt ein dunkler Stamm mit Astbrüchen das mittlere Becken. | behoben | Der Querstamm liegt jetzt bei Station 18,36 m auf beiden Ufern. Fichtenrinde, Verjüngung und angeschlossene Aststummel ersetzen den glatten Zylinder. |
+| 9 | Zwischen Blöcken und Wiese fehlen zusammenhängende Kiesnester, feuchter Saum und deutlich gestaffelte Farne. | behoben | Kieszungen mit wechselnder Ausdehnung und Gruppen aus großen und kleinen Farnen verbinden die nasse Bank mit der Wiese. |
+| 10 | Himmel und Wiese sind gelbstichiger, die ferne Weide zeigt in ort-2 ein abruptes Ende der Grasbüschel. | offen | Tageslicht, Farbkurve und Fernwiese betreffen die ganze Region. Der örtliche Schalter verändert sie nicht. |
+
+Die Einstufung gilt für den Code. Die Leitung prüft Bild, Bewegung, Ton und Bildzeit am neuen Stand.
+Die Änderungen an Abständen und Breiten lassen die Endpunkte und den Gesamthub unverändert.
+Als Setzungen gelten 3,55 m mittlere Beckenbreite, 1,55 s Abklingzeit des Schaums, 0,53 m Kiessaum und
+1,65 m Abstand des Hochgrases. Die Ringwelle mit 18 rad/m nutzt die Tiefwassernäherung aus D1530 und klingt
+am flachen Rand aus. Die Gischt vernachlässigt wegen der kurzen Flugzeit Wind und Luftwiderstand.
+Die Äste sind fest mit dem Stamm verbunden und haben keine eigene Trittfläche.
+
+### Erste Runde
+
+Am 27.12.2026 verglichen wurden `.cache/bilder/bach/r0/ort-0.png` und `bilder/zielbild/d1636-wildbach.png`.
+Die Reihenfolge folgt der Wirkung im Ausgangsbild. Der Stand beschreibt die Umsetzung im Code. Eine Abnahme neuer Bilder steht aus.
+
+| Nr. | Abweichung im Ausgangsbild | Stand | Umsetzung oder Grenze |
+|---|---|---|---|
+| 1 | Durchgehende Rampe | behoben | 13 feste Abstürze auf der Kartenachse |
+| 2 | Keine flachen Becken | behoben | Zwischenstücke mit 0,4 % Gefälle und Auskolkung am Fuß |
+| 3 | Gerade Rinne gleicher Breite | behoben | Wechselnde Breite und seitlicher Versatz im eingeschnittenen Nahrelief |
+| 4 | Fehlende Felsriegel und Blöcke | behoben | Begehbare Schultern und Steine über die Kronenbreite |
+| 5 | Wandernde helle Flecken anstelle von Strähnen | teilweise | Feste Abwurfkanten, Strähnen nach Flugzeit. Zerreißen über Deckkraft im Material |
+| 6 | Aufprall ohne Schaum, Wellen und Gischt | teilweise | Schaum zerfällt entlang der Reisezeit, Ringwellen ändern die Normale, Spritzer folgen Wurfbahnen |
+| 7 | Gleichmäßig brauner Grund | teilweise | Kies, abgestufte Wassertiefe, Reflexion und Absorption aus dem Wehrwasser. Keine Brechung am Grund |
+| 8 | Gras bis an die scharfe Uferlinie | teilweise | Nasser Steinsockel, Moos, Farn und auslaufende Grasdichte. Übergang in Bewegung prüfen |
+| 9 | Querholz und Stufenholz fehlen | behoben | Stamm mit zwei Auflagern und drei verklemmte Hölzer an Stufen |
+| 10 | Gelbstich der gesamten Wiese, des Himmels und der Ferne | offen | Globales Licht und Farbkurve bleiben unverändert |
+
+### Gewässer und Prüfweg
+
+**Grundlage.** In `public/world/oental.json` bilden die Linien 170, 168, 169 und 179 (ab null gezählt) einen zusammenhängenden
+`stream` von 4 m Kartenbreite. Die Kaskade bei (907, 660) ist in D131 und D133 beschrieben. Die neue Strecke beginnt am Ende
+von Linie 170 bei (897,64 / 654,87) und endet innerhalb von Linie 179 bei (920,03 / 681,08). Die Anschlüsse übernehmen die
+tieferen Randhöhen der vorhandenen Bänder einschließlich 6 cm Bandversatz nach `baender.ts`. Die Spiegel liegen bei 57,50 und
+47,10 m in Spielkoordinaten. Der obere Weg quert die Rinne als Furt.
+
+**Modellgrenzen.** Die Maße der Stufen, Breiten, Bepflanzung, Abfluss und Mischzeiten in `content/wildbach.json` sind
+Setzungen nach dem Zielbild. Das Gefälle der Becken bestimmt mit der Rauheit aus [D1530](PHYSIK.md) das Normaltempo.
+Die Kronen erreichen die kritische Geschwindigkeit, der Strahl fällt mit 9,81 m/s². Der Abfluss bleibt in den rechnerischen
+Querschnitten erhalten. Das Modell mittelt die Strömung über den Querschnitt. Einzelsteine, Schaum und Tropfen werden
+für die Echtzeitdarstellung ohne Rückwirkung auf den Abfluss berechnet. Die Aufprallenergie geht im Kolk verloren.
+Der kurze Flug der Spritzer vernachlässigt Luftwiderstand. Hölzer sind fest eingeklemmt. Das Waten erlaubt im Wildbach
+den Griff an steile Ausstiege mit der üblichen Ausdauer, damit die Figur hinter einem Riegel herauskommt.
+
+**Prüfweg.** `?region=oental&absetzen=907,672,0` mit der gleichen Ladezeit wie bei R4 öffnen. Mit `wildbach=0`
+vergleichen. Erst `ort-0`, dann die Zeitfolge zu `ort-0-t1` und `ort-0-t2` und beide Seitenblicke prüfen. Mit WASD ans Ufer
+gehen, mit Q/E drehen, mit T/G neigen, mit W zum Klettern gegen den Hang laufen, mit Leertaste vom Trockenen springen.
+Beide Ufer, Furt und Stamm begehen, Rauschen beim Entfernen hören, Übergang vom Nahrelief auf das Bestandsband im Gang
+und die zusätzliche Bildzeit prüfen. Ziel sind höchstens 2 ms pro Bild. Die Leitung übernimmt Bilder und Messlauf.
+
 ## Spielabnahme im Browser (D606)
 
 ```sh
@@ -4616,3 +4915,65 @@ Das sind 25 bis 31 B/s in beiden Fassungen, das stärkere Netzteil ändert daran
 
 Frühes Ende leerer Laubpunkte (`discard; return;`, 138 Programme, in derselben Seite umgeschaltet, sechs bis acht Wechsel je Kamera): von vorn −0,6, Spielkamera 0,1, nah 0,0, Südarm −0,5, im Wald −0,1 und 0,1 ms
 gespart. Vier Bildpaare bei angehaltener Uhr ohne jede Abweichung. Kein Gewinn, wieder ausgebaut. Lehre: Seitenläufe nacheinander streuen hier um 3 ms, kleine Ersparnisse nur gepaart in einer Seite messen.
+
+## D1564 — Mittagshimmel
+
+**Rechenvergleich vom 27.12.2026.** [Test](../tests/mittagshimmel.test.ts) für
+`/?absetzen=62,228,0&zeit=.5` und `zeit=.4`, jeweils Bestand → `&mittagshimmel=1`.
+D758 ergibt 41,09° bzw. 26,53° Sonnenhöhe. Alle Farben unten sind berechnetes sRGB nach
+AgX mit Look bei Belichtung 1,95. Y ist die relative Leuchtdichte in linearem RGB nach dieser Kurve.
+Wolkenlücken ohne Bloom, Lichtschacht, Verdeckung und Filter der Nachbarpixel. Keine Bildschirmwerte.
+
+**D1561 · Ursache und Luft.** `klartag` und `mittag` erben aus `zielbildfels` den Zenit
+`#606e6c` mit weniger Blau als Grün. Der Wurzelverlauf mischt den warmen Horizont `#82755e`
+ein, das Dunstband nahe dem Horizont bis zu 85 % `#736a55`. Auf der Kuppel ist der
+Szenennebel aus. Bei .5 und 45° Abstand von der Sonne liegt Y vor AgX bei 0,1529 → 0,1965.
+Das fehlende Blau steckt bereits im Grundverlauf. Die Tonkurve bleibt gleich.
+
+[Streuung D368](../src/world/atmosphaere.ts) nach Hillaire (2020), *A Scalable and Production Ready Sky
+and Atmosphere Rendering Technique*. Rayleigh, Mie mit Cornette-Shanks-Phase, Ozon und angenäherte
+Mehrfachstreuung für 680, 550 und 440 nm. Die [Luftwerte](../content/physik.json) stammen aus D1068,
+einschließlich der als Trübung verwendeten senkrechten optischen Aerosoldicke 0,12 bei 550 nm.
+Das ist eine Setzung für klare Luft. Ångström-Exponent 1,3, Skalenhöhe 1 500 m, Streualbedo 0,97,
+Asymmetrieparameter 0,76. Die Tagesgrenzen folgen der Tagundnachtgleiche ohne Refraktion und Berge.
+Je 30 Spielminuten weiche Blende innerhalb der geforderten zwei Stunden Abstand sind gesetzt.
+
+**D1562 · Kuppel.** 13 Höhenstrahlen quer zur Sonne liefern je drei RGB-Vektoren.
+Die Kuppel wertet die Winkelabhängigkeit im vorhandenen Shader aus. Dabei entfällt die kleine
+Azimutabhängigkeit der lokalen Sonnenhöhe entlang des Strahls. 20 Richtungen je Zeit liegen
+kanalweise innerhalb 5 % der vollständigen Rechnung D368. Wolken und die übergroße Sonnenscheibe
+aus D758 bleiben als Bildgestaltung erhalten. Der künstliche Hof und Gegenlichtzuschlag
+weichen der Streuung. Bei .5 liegt die Probe auf 45° Höhe in Sonnenrichtung nur 3,91° neben der Sonne.
+
+| Blick | .5 · Farbe und Y | .4 · Farbe und Y |
+|---|---|---|
+| Zenit | #839492 0,281 → #7191b5 0,270 | #839492 0,281 → #50719b 0,159 |
+| 45° Höhe und 45° Winkelabstand zur Sonne | #8b958f 0,290 → #8da9c6 0,380 | #8b958f 0,290 → #7f99b7 0,307 |
+| 45° Höhe in Sonnenrichtung | #ebe6de 0,796 → #f8f9f9 0,945 | #959b94 0,320 → #d5dbe1 0,703 |
+| 45° Höhe im Gegenazimut | #8b958f 0,290 → #658ab5 0,244 | #8b958f 0,290 → #567aa5 0,187 |
+| Horizont im Gegenazimut | #a1937a 0,299 → #bdc3ca 0,541 | #aa9b81 0,337 → #acb1b7 0,437 |
+
+**D1563 · Licht und Tiefe.** [Himmelslicht](../src/world/mittagshimmel.ts) aus dem
+kosinusgewichteten Integral der klaren Kuppel ohne Wolkenabschattung. Direkte Normalbestrahlung
+geteilt durch diffuse Horizontalbestrahlung ergibt bei .5 rund 6,79 → 5,36 und bei .4 rund
+5,52 → 5,61. Die Tagesfarben werden nach dem Tallicht eingesetzt. Die Bodenhälfte behält
+ihre bisherige Rückstrahlung. Setzung für die Waldschatten und die Staffelung nach ADR-0018
+ist ein gemeinsamer Maßstab, der mindestens die alte direkte und diffuse Leuchtdichte erhält
+und beide im Verhältnis der Dunstaufhellung anhebt. Der Dunst übernimmt den mittleren Farbton
+am Horizont ohne Absenkung eines Kanals. D204 verkürzt die reale Sichtweite weiterhin für
+die Spielwelt. Die Nebelkurve und ihre Entfernungen bleiben gleich.
+
+Waagerechte Lambert-Fläche mit 18 % Reflexion als neutrale Probe auf Kamerahöhe, regulärer
+Geländenebel. Der Test prüft zusätzlich den Übergang in die Fernluft ab 620 m und den
+Rot- und Blauanteil relativ zu Grün für eine Probe mit der Halmfarbe aus D1461.
+
+| Zeit und Licht | 50 m | 200 m | 800 m |
+|---|---|---|---|
+| .5 Schatten | #353b40 0,042 → #42546b 0,086 | #444645 0,060 → #4e5e72 0,108 | #7f7461 0,179 → #81868f 0,237 |
+| .5 Sonne | #ab9f91 0,356 → #b3afac 0,433 | #aa9e8f 0,350 → #b2aeab 0,425 | #a29682 0,310 → #a6a5a5 0,378 |
+| .4 Schatten | #373d42 0,045 → #344355 0,054 | #4a4b49 0,069 → #48515e 0,081 | #877c66 0,205 → #868381 0,228 |
+| .4 Sonne | #938473 0,238 → #938c86 0,265 | #948573 0,242 → #938d87 0,269 | #988a73 0,262 → #98918d 0,290 |
+
+Die Abstände der Y-Werte zwischen den Entfernungen bleiben bei diesen Proben mindestens erhalten.
+Für die Bildprüfung am Gerät gleiche Kamera und Ladezeit verwenden, mit der Maus ziehen, mit WASD
+in den Schatten gehen und per F3 den Tagesregler über beide Übergänge führen.

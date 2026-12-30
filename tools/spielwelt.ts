@@ -7,6 +7,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import type { Dorfaufnahme } from '../src/world/dorfteil.js';
 import type { Weltdaten } from '../src/world/osm.js';
 
 type Haus = Weltdaten['gebaeude'][number];
@@ -31,12 +32,17 @@ function inhaltshaken() {
   });
 }
 
+/** Nur die Daten, auch für renderfreie Durchläufe. Je Schalterkombination ein eigener Prozess. */
+export async function ladeSpielinhalte() {
+  const haken = inhaltshaken();
+  return import('../src/data/inhalte.js').finally(() => haken.deregister());
+}
+
 /** `schalter` hängt an der Adresse, etwa `kollaps=0`; ohne ihn gilt die Vorgabe des Spiels. */
 export async function ladeSpielwelt(id: string, schalter = '') {
   Object.defineProperty(globalThis, 'location', {
     value: new URL(`http://localhost/?region=${id}&weltlook=1${schalter && '&' + schalter}`), configurable: true });
-  const haken = inhaltshaken();
-  const { FASSADEN, ORTE, REGIONEN, nachMetern } = await import('../src/data/inhalte.js').finally(() => haken.deregister());
+  const { FASSADEN, ORTE, REGIONEN, nachMetern } = await ladeSpielinhalte();
   const { entpackeWelt, imPolygon } = await import('../src/world/osm.js');
   const { aufsatzboden, baueHoehenfeld, baueKachelraster } = await import('../src/world/lod.js');
   const { baueGebaeude } = await import('../src/world/terrain.js');
@@ -47,14 +53,23 @@ export async function ladeSpielwelt(id: string, schalter = '') {
   const { istMilbingerRegion } = await import('../src/world/milbingersubstanz.js');
   const { baueFeldwegrelief } = await import('../src/world/feldwegrelief.js');
   const { zerlegeBaender } = await import('../src/world/baender.js');
-  const { HOFBAU_AN, MILBINGERMASSE_AN, STRASSENVERFALL_AN, WELTLOOK_AN, WESTVERFALL_AN } = await import('../src/world/echt.js');
+  const { HOFBAU_AN, LOD2_AN, MILBINGERMASSE_AN, MILBINGERHOF_AN, STRASSENVERFALL_AN, WELTLOOK_AN, WESTVERFALL_AN } = await import('../src/world/echt.js');
   if (!WELTLOOK_AN) throw Error('Weltstandard ist aus: Ein Weltmodul war vor ladeSpielwelt geladen');
 
   const region = REGIONEN.get(id);
   if (!region) throw Error('Unbekannte Region ' + id);
   const moor = id === 'fahlmoos', talwege = id === 'oental';
   const roh = entpackeWelt(JSON.parse(readFileSync(`public/world/${id}.json`, 'utf8')).welt);
-  const welt = moor ? mitTorfhuettenGrundrissen(roh) : roh;
+  const {mitDorfumrissen,DORFHEUTE_AN}=await import('../src/world/dorfheute.js');
+  let daecher: (Haus['lod2'] | null)[] | undefined;
+  try { daecher = JSON.parse(readFileSync(`public/world/${id}-lod2.json`, 'utf8')); } catch { /* Region ohne Dachmaße */ }
+  if (daecher?.length !== roh.gebaeude.length) daecher = undefined;
+  let welt = moor ? mitTorfhuettenGrundrissen(roh) : roh;
+  if (talwege && DORFHEUTE_AN && MILBINGERMASSE_AN && LOD2_AN) {
+    const {PUTZHAUS}=await import('../src/world/hofzufahrt.js');
+    welt=mitDorfumrissen(roh,daecher,g=>(MILBINGERHOF_AN && imPolygon([PUTZHAUS.x,PUTZHAUS.z],
+      g.punkte.map(p=>nachMetern(p,roh.bbox)))) || !!(WESTVERFALL_AN && region.hausnutzung?.some(n=>imPolygon(n.ort,g.punkte))));
+  }
   const rohfeld = baueHoehenfeld(welt, undefined, undefined, MILBINGERMASSE_AN ? region.nahhoehen : undefined);
   const terrassen = mitHofterrassen(rohfeld, HOFBAU_AN ? hofbauLagen(id, welt, aufsatzboden(rohfeld)) : []);
   const klause = talwege ? lageDerKlause(welt.bbox, rohfeld) : undefined;
@@ -71,24 +86,20 @@ export async function ladeSpielwelt(id: string, schalter = '') {
   const bewohnt = [...ORTE.values()].filter(o => o.region === id && (o.art === 'bewohner' || o.art === 'zuflucht'))
     .map(o => nachMetern(o.ort, welt.bbox));
 
-  let daecher: (Haus['lod2'] | null)[] | undefined;
-  try { daecher = JSON.parse(readFileSync(`public/world/${id}-lod2.json`, 'utf8')); } catch { /* Region ohne Dachmaße */ }
-  if (daecher?.length !== welt.gebaeude.length) daecher = undefined;
   const fassaden = [...FASSADEN.values()].filter(f => f.region === 'oental');
   const nutzungen = WESTVERFALL_AN ? region.hausnutzung : undefined;
   const ersetzt = HOFBAU_AN ? ersetzteGebaeude(id) : new Set<number>();
-  /** Haus Nummer `i` wie in `hausKachel` der Szene; `null`, wo ein Hof-Modell steht. */
-  const baueHaus = (i: number) => {
-    if (ersetzt.has(i)) return null;
+  /** Wie hausKachel in der Szene, mit den Eckbereichen der einzelnen Häuser für die Pufferprüfung. */
+  const baueHauskachel = (indizes: number[], hausanfaenge?: number[], aufnahme?: Dorfaufnahme) => baueGebaeude(welt, boden, indizes.map(i => {
     const g = welt.gebaeude[i];
-    return baueGebaeude(welt, boden, [{ ...g, lod2: daecher ? daecher[i] ?? undefined : g.lod2,
-      fassade: fassaden.find(f => imPolygon(f.ort, g.punkte)) ?? null, hausnutzung: nutzungen?.find(n => imPolygon(n.ort, g.punkte)),
-    }], bewohnt, undefined, moor);
-  };
+    return { ...g, lod2: daecher ? daecher[i] ?? undefined : g.lod2,
+      fassade: fassaden.find(f => imPolygon(f.ort, g.punkte)) ?? null, hausnutzung: nutzungen?.find(n => imPolygon(n.ort, g.punkte)) };
+  }), bewohnt, undefined, moor, hausanfaenge, aufnahme);
+  const baueHaus = (i: number) => ersetzt.has(i) ? null : baueHauskachel([i]);
   const baender = () => zerlegeBaender(welt, feld, strassen && new Map(wegdaten.map(w => [w.osmWeg, w] as const)), bewohnt, moor, talwege);
   /** Grundrisse, auf denen Haus `i` wirklich steht: die Teilkörper aus LoD2, wo es sie gibt, sonst der Umriss aus OSM. */
   const umrisse = (i: number) => (MILBINGERMASSE_AN && daecher?.[i]?.koerper?.map(k => k.grundriss) || [welt.gebaeude[i].punkte])
     .map(ring => ring.map(ort => nachMetern([ort[0], ort[1]], welt.bbox)));
-  return { id, region, welt, feld, boden, bewohnt, ersetzt, baueHaus, umrisse, baender, kacheln: () => baueKachelraster(feld),
+  return { id, region, welt, feld, boden, bewohnt, ersetzt, baueHaus, baueHauskachel, umrisse, baender, kacheln: () => baueKachelraster(feld),
     nachWelt: (ort: readonly [number, number]) => nachMetern(ort as [number, number], welt.bbox) };
 }

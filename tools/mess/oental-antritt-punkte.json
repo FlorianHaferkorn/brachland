@@ -2,7 +2,7 @@
   "region": "oental",
   "start": [0, 0],
   "blick": -1.3439035240356338,
-  "bisWehr": 107,
+  "bisWehr": 108,
   "punkte": [
     [0, 0],
     [44, 12],
@@ -51,6 +51,7 @@
     [656, -712],
     [672, -696],
     [668, -696],
+    [684, -684],
     [692, -672],
     [696, -660],
     [696, -672],
@@ -183,42 +184,42 @@
       "ausloeserRadius": 7,
       "aktion": "Saal öffnen und rasten"
     },
-    "48": {
+    "49": {
       "id": "dorf-wirt",
       "radius": 0.65,
       "art": "ort",
       "ausloeserRadius": 7,
       "aktion": "Die letzte Kerbe beim Wirt annehmen"
     },
-    "57": {
+    "58": {
       "id": "pegellatte",
       "radius": 0.65,
       "art": "fund",
       "ausloeserRadius": 9,
       "aktion": "Pegellatte nach dem Lesen schließen"
     },
-    "66": {
+    "67": {
       "id": "dorf-wirt",
       "radius": 0.65,
       "art": "ort",
       "ausloeserRadius": 7,
       "aktion": "Fund der Pegellatte beim Wirt abgeben"
     },
-    "107": {
+    "108": {
       "id": "stauwehr",
       "radius": 0.65,
       "art": "fund",
       "ausloeserRadius": 9,
       "aktion": "Wehrfragment nach dem Lesen schließen"
     },
-    "122": {
+    "123": {
       "id": "werk-schichtbuch",
       "radius": 0.65,
       "art": "ort",
       "ausloeserRadius": 7,
       "aktion": "Werkstor öffnen und Werk-Aufträge ansehen"
     },
-    "134": {
+    "135": {
       "id": "flussvater",
       "radius": 0.65,
       "art": "regent",
@@ -325,7 +326,7 @@
       "ausloeserRadius": 7,
       "aktion": "Die letzte Kerbe beim Wirt annehmen",
       "von": 46,
-      "bis": 48
+      "bis": 49
     },
     {
       "etappe": 11,
@@ -334,8 +335,8 @@
       "anker": [907.4525, -636.7504],
       "ausloeserRadius": 9,
       "aktion": "Pegellatte nach dem Lesen schließen",
-      "von": 48,
-      "bis": 57
+      "von": 49,
+      "bis": 58
     },
     {
       "etappe": 12,
@@ -344,8 +345,8 @@
       "anker": [696.3126, -656.788],
       "ausloeserRadius": 7,
       "aktion": "Fund der Pegellatte beim Wirt abgeben",
-      "von": 57,
-      "bis": 66
+      "von": 58,
+      "bis": 67
     },
     {
       "etappe": 13,
@@ -354,8 +355,8 @@
       "anker": [1072.1716, 870.5224],
       "ausloeserRadius": 9,
       "aktion": "Wehrfragment nach dem Lesen schließen",
-      "von": 66,
-      "bis": 107
+      "von": 67,
+      "bis": 108
     },
     {
       "etappe": 14,
@@ -364,8 +365,8 @@
       "anker": [1306.522, 1176.6524],
       "ausloeserRadius": 7,
       "aktion": "Werkstor öffnen und Werk-Aufträge ansehen",
-      "von": 107,
-      "bis": 122
+      "von": 108,
+      "bis": 123
     },
     {
       "etappe": 15,
@@ -374,8 +375,8 @@
       "anker": [1072.1716, 870.5224],
       "ausloeserRadius": 18,
       "aktion": "Regent ansprechen und die Auswahl öffnen",
-      "von": 122,
-      "bis": 134
+      "von": 123,
+      "bis": 135
     }
   ]
 }

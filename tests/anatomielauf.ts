@@ -20,7 +20,7 @@ import { koerper } from '../src/kampf/baukasten.js';
 import { feinePfad } from '../src/kampf/waffenfein.js';
 import { baueGriff, GREIFT, type Griff } from '../src/kampf/griff.js';
 import { fallhoeheAus } from '../src/spieler/bewegung.js';
-import { BEWEGUNG, GEHEN, RENNEN, SCHWERKRAFT, sprungweg } from '../src/spieler/tempo.js';
+import { BEWEGUNG, GEHEN, RENNEN, SCHWERKRAFT, SCHWIMMEN_AB, SCHWIMMEN_TEMPO, sprungweg } from '../src/spieler/tempo.js';
 import { Kimodoschritt } from '../src/figur/kimodo.js';
 import { Kimodoanatomie } from '../src/spieler/kimodoanatomie.js';
 import { blickImRaum } from '../src/spieler/kimodoblick.js';
@@ -43,6 +43,7 @@ import { Handschwung, neueSchrittwahl } from '../src/figur/nachschwung.js';
 import { neueWende, standVersatz, wendeSchritt } from '../src/figur/wende.js';
 import { KOMBO_AB, KIMODO_SPIELERIN, neuerKaempfer, ruesteAus, puffere, simuliere, setzeBlockAn,
   loeseBlock, frei, WAFFEN, type WaffenArt } from '../src/kampf/echtzeit.js';
+import { haengtAmKoerper } from '../src/kampf/freieaktionen.js';
 import { neueSchwimmhaltung, trockeneWasserbewegung, schwimmhaltung, richteSchwimmhaltung } from '../src/spieler/schwimmpose.js';
 import marken from '../content/clipmarken.json';
 
@@ -81,9 +82,9 @@ function spielbild() {
   const aufrufe = figur.statements.filter(s=>ts.isExpressionStatement(s) && s.getText().startsWith('useSpielbild('));
   assert.equal(aufrufe.length,1);
   const quelle = [
-    hole(datei.statements,['BLOCKCLIP','SCHWIMMEN_AB','SCHWIMMEN_TEMPO','SCHWIMM_TIEFGANG']),
+    hole(datei.statements,['BLOCKCLIP','SCHWIMM_TIEFGANG']),
     hole(figur.statements,['animations','rollte','mixer','clips','lz','aktionen','hiebe','kampfVor','landVor',
-      'luftVor','stielHaende','gleiteAxt','leuchtendeWaffe','sohle','zusatz','kimodostand','sitz','wasserHaltung']),
+      'luftVor','stielHaende','gleiteAxt','leuchtendeWaffe','ausgeruestet','sohle','spuren','schuh','wechsel','zusatz','kimodostand','sitz','wasserHaltung']),
     aufrufe[0].getText(),
     '() => [lz.art, clips.aktiv.getClip().name, clips.aktiv.time, lz.marke.scheitel]',
   ].join('\n');
@@ -101,6 +102,7 @@ const gemeinsam = {
   uebergangsDauer, CLIPMARKEN:leseClipmarken(marken), neueWende, standVersatz, wendeSchritt,
   luftBild, luftClip, landeClip, landungLaeuft, GEHEN, RENNEN, KOMBO_AB, gleiteAmStiel, GREIFT,
   neueSchwimmhaltung, schwimmhaltung, richteSchwimmhaltung, performance,
+  SCHWIMMEN_AB, SCHWIMMEN_TEMPO, BEWEGUNG, SCHLEICHEN_AN:false, GELENKE_AN:false, haengtAmKoerper, waffenwahl:undefined, Spurkontext:null, useContext:()=>undefined,
   useMemo:(f:()=>unknown)=>f(), useRef:(current:unknown)=>({current}),
   held:true, FUESSE_AN:true, ZEITLUPE:1, figurfeinAn:()=>true, hoeheAn:()=>0,
   reittier:null, waffenStufen:undefined, POSE_PROBE:null, eigeneClips:[], waffenClips:[], schwimmclip:null, trage:null,

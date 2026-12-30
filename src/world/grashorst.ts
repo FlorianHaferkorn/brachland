@@ -15,7 +15,8 @@
  * benachbarte Arten nicht ineinander laufen.
  */
 import * as THREE from 'three';
-import { ladeRgba, leereKarte, setzeHorstMips } from './alphamips.js';
+import { ladeRgba, leereKarte, setzeAlphaMips, setzeHorstMips } from './alphamips.js';
+import { DORFHEUTE_AN } from './dorfheute.js';
 import { nurAufDerKarte } from './bildspeicher.js';
 
 /** Alpha-Schwelle des Grasteppichs bei ausgeschnittenen Halmen. */
@@ -92,4 +93,20 @@ export function ladeHorstAtlas(): Promise<HorstAtlas> {
     return { textur: t, kacheln: daten.kacheln };
   })();
   return atlas;
+}
+
+// D1635. Ein Bild für die aufrechten Zwischentriebe im Teppich und
+// für alle sieben Netzarten. GLB-UV ab der oberen Zeile, ohne flipY.
+export function blattkarte({data,b,h}:Awaited<ReturnType<typeof ladeRgba>>) {
+  const karte=leereKarte();
+  karte.colorSpace=THREE.SRGBColorSpace;
+  karte.anisotropy=4;
+  setzeAlphaMips(karte,data,b,h,{schwelle:HORST_SCHWELLE,atlas:[4,2],stufen:6});
+  return karte;
+}
+let dorfkarte:Promise<THREE.DataTexture>|undefined;
+export function dorfatlas() {
+  if(!DORFHEUTE_AN) throw Error('Pflanzenatlas benötigt dorfheute=1');
+  return dorfkarte ??= ladeRgba('/material/dorf11/wiese-diff.webp').then(blattkarte)
+    .catch(f=>{ dorfkarte=undefined; throw f; });
 }

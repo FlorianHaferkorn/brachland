@@ -8,6 +8,14 @@
 /** Steiler geht es zu Fuss nicht mehr. Gleich `KLIPPE_AB_GRAD`: Wo eine Felsplatte steht, wird geklettert, und nur da. */
 export const GEHEN_MAX_GRAD = 41;
 export const STEIGUNG_MAX = Math.tan(GEHEN_MAX_GRAD * Math.PI / 180);
+/**
+ * So weit voraus wird der Boden getastet — für die Steigung UND fürs Klettern.
+ *
+ * Nicht über den Schritt eines Bildes messen: Bei 4,2 m/s und 60 Bildern sind das
+ * 7 cm, und auf 7 cm ist jede Mikrorelief-Beule ein Steilhang. Über 1,4 m mittelt
+ * sich das Rauschen heraus und übrig bleibt die Geländeform.
+ */
+export const TAST_WEITE = 1.4;
 /** Erst ab dieser Stufe voraus wird gegriffen, darunter steigt man einfach hoch. */
 export const KLETTER_STUFE = 0.9;
 /** Einmal am Fels, bleibt sie dran, bis sie so weit über der Kante ist. Sonst bricht der Aufstieg an jedem Absatz ab. */

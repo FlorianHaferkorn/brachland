@@ -15,7 +15,8 @@ const mische = (a: Ecke, b: Ecke, t: number): Ecke => [
 /** Schneidet eine Fehlstelle in eines der zwei bereits geschriebenen Dreiecke.
  * Außenkanten und ursprüngliche Diagonale bleiben durchgehende Meshkanten. */
 export function schneideAsphaltbruch(st: Bandstueck, feld: HoehenFeld, schritt: number,
-  position: number[], uv: number[], aufgabe: (id: number | undefined, x: number, z: number) => number) {
+  position: number[], uv: number[], aufgabe: (id: number | undefined, x: number, z: number) => number,
+  bruchpegel?: number[]) {
   const meter = st.v2 - st.v1;
   if (meter < 1.65 || Math.hypot(st.nx, st.nz) < 1.1) return;
   const saat = Math.imul(Math.round(st.ax * 10), 73856093) ^ Math.imul(Math.round(st.az * 10), 19349663);
@@ -93,6 +94,7 @@ export function schneideAsphaltbruch(st: Bandstueck, feld: HoehenFeld, schritt: 
   for (const [a,b,c] of dreiecke) schreibe(decke[a],decke[c],decke[b],0);
   const grund: Ecke = [...mitte];
   grund[2] -= tiefe;
+  const innenAb = position.length;
   for (let k = 0; k < lippe.length; k++) {
     const j = (k+1)%lippe.length;
     const steil = .5*(steilheit[k]+steilheit[j]);
@@ -103,6 +105,20 @@ export function schneideAsphaltbruch(st: Bandstueck, feld: HoehenFeld, schritt: 
     schreibe(fuss[k],fuss[j],grundrand[j],2);
     schreibe(fuss[k],grundrand[j],grundrand[k],2);
     schreibe(grundrand[k],grundrand[j],grund,2);
+  }
+  if (bruchpegel) {
+    // Auch flache Restschollen (Schicht 0) gehören zur Mulde. Der tiefste
+    // Punkt kann auf einer geneigten Straße seitlich der Mitte liegen.
+    const ueberlauf = Math.min(...lippe.map(e => e[2]));
+    let sohle = ueberlauf;
+    for (let i=innenAb+1; i<position.length; i+=3) sohle = Math.min(sohle,position[i]);
+    // Millimeter, Kapazität + 1 zur Unterscheidung vom ungeschnittenen
+    // Band (0). Auch Höhen oberhalb des Überlaufs linear interpolieren.
+    const kennung = 1 + Math.round(1000*(ueberlauf-sohle));
+    for (let i=innenAb; i<position.length; i+=3) {
+      bruchpegel[i/3*2] = kennung;
+      bruchpegel[i/3*2+1] = Math.round(1000*(position[i+1]-sohle));
+    }
   }
   return schichten;
 }

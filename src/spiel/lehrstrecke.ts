@@ -1,7 +1,8 @@
+import { istStartsuche } from '../spieler/controller.js';
 import wegRoh from '../../content/strecken/weg-nach-brannburg.json';
 import { Strecke } from '../data/schema.js';
 
-const WEG = Strecke.parse(wegRoh);
+export const WEG = Strecke.parse(wegRoh);
 const ERSTER_FUND = WEG.stationen.find(station => station.fragment)?.fragment;
 
 export function istErsterLehrfund(id: string | null): boolean {
@@ -14,7 +15,7 @@ export function lehrbeginn(
   adresse: Pick<Location, 'pathname' | 'search' | 'hash'>,
   leererPlatz: boolean,
 ): { ort: [number, number]; blick: number } | undefined {
-  const standardadresse = adresse.pathname === '/' && ['', '?held=editor'].includes(adresse.search) && !adresse.hash;
+  const standardadresse = adresse.pathname === '/' && istStartsuche(adresse.search) && !adresse.hash;
   if (!leererPlatz || region !== WEG.region || !standardadresse) return undefined;
   return { ort: WEG.start.ort, blick: WEG.start.blick * Math.PI / 180 };
 }

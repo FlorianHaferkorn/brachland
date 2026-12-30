@@ -1,3 +1,4 @@
+import { BACHFEIN, bachstand } from '../spiel/bachfein.js';
 import type { BufferGeometry } from 'three';
 import { KACHEL, hoeheAufFlaeche, type HoehenFeld, type Kachel } from './lod.js';
 import { baueWasserlot } from './trittflaeche.js';
@@ -10,6 +11,8 @@ const UEBERHANG = 12;
 
 export interface WehrwasserMessung {
   pegelY?: number;
+  /** Horizontale Komponenten in m/s am Ort des Lots, nur mit physik=1. */
+  strom?: readonly [number, number];
   tiefe: number;
   watTiefe: number;
 }
@@ -96,8 +99,14 @@ function kachellot(feld: HoehenFeld, erforderlich: ReadonlySet<string>) {
 
       if (!treffer) return Number.isFinite(boden(x, z)) ? TROCKEN : undefined;
       if (treffer.tiefe === 0) return TROCKEN;
-      const { pegelY, tiefe, watTiefe } = treffer;
-      return { pegelY, tiefe, watTiefe };
+      const profil = feld.wildbach?.profil(x,z);
+      if (profil && profil.watpegel < profil.pegel) {
+        const pegelY = profil.watpegel + (BACHFEIN.pegel ? profil.anteil * bachstand().hub : 0);
+        return { pegelY, tiefe: Math.max(0,pegelY-treffer.bodenY),
+          watTiefe: Math.max(0,pegelY-Math.max(treffer.bodenY,trittY)) };
+      }
+      const { pegelY, tiefe, watTiefe, strom } = treffer;
+      return strom ? { pegelY, tiefe, watTiefe, strom } : { pegelY, tiefe, watTiefe };
     },
   };
 }

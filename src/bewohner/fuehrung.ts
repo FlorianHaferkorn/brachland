@@ -103,7 +103,12 @@ export function baueGeleitgang(g: Geleit, weg: readonly Punkt[], u: Geleitumfeld
       if (seite === 0) seite = soll * 1e-3;
       [x, z] = nebenher(weg, lauf.s, s, seite, g.neben.abstand);
     } else if (g.neben && !heim) [x, z] = hier;
-    else if (lauf.phase === 'geht') [x, z] = nebenher(weg, lauf.s, ort, 1, VERSATZ);
+    else if (lauf.phase === 'geht') {
+      // Erst hinter den Bohlen wieder zur Seite treten, mit derselben Quergeschwindigkeit wie neben dem Spieler.
+      const seitlich = g.einspurigBis === undefined ? VERSATZ
+        : Math.min(VERSATZ, Math.max(0, lauf.s - g.einspurigBis) * SEITENWECHSEL / g.tempo);
+      [x, z] = nebenher(weg, lauf.s, ort, 1, seitlich);
+    }
     const v = heim ? -1 : 1;
     return { x, z, drehung: Math.atan2(-richtung[0] * v, -richtung[1] * v), tut: 'gehen', last: 'keine', platz: 'geleit',
       tempo: heim ? g.tempoHeim : g.tempo, gefuehrt: true };

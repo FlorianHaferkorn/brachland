@@ -1,4 +1,7 @@
 /** EZ-Tree-Vergleich: dieselben Baumpositionen und dieselbe LOD-Auswahl wie die Welt. */
+import { mitRegenfilm } from '../world/regenmaterial.js';
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_INSTANZ, mitWindfeld } from '../world/windfeld.js';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -85,7 +88,12 @@ export function uebernimmtEzVariante(variante: number, hofBaum: boolean): boolea
 
 // Die zwei Farb-/Tiefenpasses erhalten exakt dieselbe Verschiebung. Der eigene
 // EZ-Shader ersetzt project_vertex und unterstuetzt keine Instanzmatrix.
-const WIND = /* glsl */ `
+const WIND = PHYSIK_AKTIV ? /* glsl */ `
+  #ifdef USE_INSTANCING
+    ${WIND_INSTANZ}
+    transformed += windLokal * (.13 * uv.y);
+  #endif
+` : /* glsl */ `
   float phase = 0.0;
   #ifdef USE_INSTANCING
     phase = dot(instanceMatrix[3].xz, vec2(0.07, 0.11));
@@ -95,6 +103,7 @@ const WIND = /* glsl */ `
 
 function windEinbauen(material: THREE.Material, zeit: { value: number }): void {
   material.onBeforeCompile = shader => {
+    mitWindfeld(shader);
     shader.uniforms.uEzZeit = zeit;
     shader.vertexShader = 'uniform float uEzZeit;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WIND);
@@ -169,6 +178,7 @@ function blendeEinbauen(material: THREE.Material, zeit: { value: number }): void
   const schluessel = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     vorher.call(material, shader, renderer);
+    mitWindfeld(shader);
     shader.uniforms.uEzZeit = zeit;
     if (!shader.vertexShader.includes('uniform float uEzZeit;')) shader.vertexShader = 'uniform float uEzZeit;\n' + shader.vertexShader;
     shader.vertexShader = `attribute float aEzBlende; attribute vec4 aEzIntervall; varying vec2 vEzIntervall;\n` + shader.vertexShader;
@@ -329,6 +339,9 @@ export function EzBaumProbe({ ziel, lokal, milbinger = false }: {
         }
         if (ortsVariante) setzeKronentiefe(baum);
         blendeEinbauen(stammMaterial, windZeit);
+        mitRegenfilm(stammMaterial, 'rinde');
+        mitRegenfilm(laub, 'blatt');
+        mitRegenfilm(tiefe, 'blatt');
         const stammTiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
         blendeEinbauen(stammTiefe, windZeit);
         const box = new THREE.Box3().setFromObject(baum);

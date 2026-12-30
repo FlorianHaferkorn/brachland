@@ -37,6 +37,8 @@ export interface Wuchsvorgabe {
    * D1088: Bewuchs aus einer Hausecke, Zielbild D373. `seite` -1 = Ecke bei u = 0, 1 = Ecke bei u = `laenge`; `stock` ist
    * die Höhe des dichten Teppichs in Metern. An der Ecke selbst steigt ein Trieb bis unter die Traufe.
    */
+  /** Fester Wurzelstock aus dem Hausblatt, in Wandmetern. */
+  wurzel?: number;
   ecke?: { seite: -1 | 1; stock: number };
   zufall: () => number;
 }
@@ -55,8 +57,8 @@ export function wachseEfeu(v: Wuchsvorgabe): { knoten: WuchsKnoten[]; strecken: 
 
   // Wurzeln: an Ecken bevorzugt, sonst frei, nie in einer Öffnung (Tür).
   const zahl = Math.max(1, Math.min(5, Math.round(laenge / 3.2 * (0.5 + staerke))));
-  const wurzeln: number[] = [];
-  for (let i = 0; !v.ecke && i < zahl * 3 && wurzeln.length < zahl; i++) {
+  const wurzeln: number[] = v.wurzel === undefined ? [] : [v.wurzel];
+  for (let i = 0; v.wurzel === undefined && !v.ecke && i < zahl * 3 && wurzeln.length < zahl; i++) {
     const ecke = zufall() < 0.45;
     const u = ecke ? (zufall() < 0.5 ? 0.18 + zufall() * 0.5 : laenge - 0.18 - zufall() * 0.5) : 0.3 + zufall() * (laenge - 0.6);
     if (inOeffnung(u, v.bodenBei(u) + 0.3, 0.25) || wurzeln.some(w => Math.abs(w - u) < 0.7)) continue;

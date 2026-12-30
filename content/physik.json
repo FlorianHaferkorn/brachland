@@ -1,0 +1,29 @@
+{
+  "schwerkraft": 9.81,
+  "luftdichte": 1.225,
+  "wasserdichte": 1000,
+  "schalltempo": 343,
+  "startdatum": "2026-09-22",
+  "breitengrad": 47.7,
+  "licht": { "nacht": -12, "daemmerung": -6, "morgen": 6, "tag": 24.5, "mittag": 42.3, "saum": 6 },
+  "mittagshimmel": {
+    "randStunden": 2, "blendeStunden": 0.5,
+    "klarluft": {
+      "rayleigh": 1, "aerosol": 0.12, "angstroem": 1.3, "albedo": 0.97, "g": 0.76,
+      "aerosolHoehe": 1500, "ozon": 1, "bodenAlbedo": 0.2, "dunstTiefe": 0.02
+    },
+    "quelle": "D1561–D1564. Zwei Sonnenstunden Abstand laut Auftrag, halbe Stunde weiche Blende innerhalb des Fensters als Setzung. Luftwerte aus D1068 als Setzungen, keine Ortsmessung. Aerosol ist die optische Dicke bei 550 nm, aerosolHoehe die Skalenhöhe in m. Sonstige Faktoren dimensionslos. Streuung nach Hillaire (2020), D368."
+  },
+  "holzdichte": 900,
+  "holzCw": 1,
+  "gerinnerauheit": 0.045,
+  "flutOst": 0.17,
+  "flutNord": 0.075,
+  "wind": {
+    "x": 0.8, "z": 0.6, "tempo": 3, "boe": 0.25, "wellenlaenge": 18.5,
+    "bezugsdruck": 9, "haarspitze": 0.003, "wolkenfaktor": 3, "moorfaktor": 0.1
+  },
+  "laterne": { "masse": 0.85, "widerstandsflaeche": 0.035, "daempfung": 0.55 },
+  "weg": { "stufenhoehe": 0.22, "ebeneArbeit": 3.6, "eimermasse": 1.1, "stromflaeche": 0.45 },
+  "quelle": "D1528–D1534, docs/PHYSIK.md. g gerundet, Luft ISA Meereshöhe, Süßwasser gerundet, Schall bei 20 °C. Rest sind Orts- und Modellannahmen in SI."
+}

@@ -53,6 +53,13 @@ export function schlageStufeVor(g: Geraet, regeln: QualitaetsAutomatik = EINSTEL
   return { stufe, gruende };
 }
 
+/** Obergrenze der Bildpunkte je Bildschirmpunkt für diesen Grafikchip, sonst `standard`. */
+export function pixeldichteFuer(g: Pick<Geraet, 'renderer'>, standard: number,
+  regeln: QualitaetsAutomatik = EINSTELLUNGS_DATEN.automatik!): number {
+  const treffer = g.renderer ? regeln.pixeldichte?.find(r => new RegExp(r.muster, 'i').test(g.renderer!)) : undefined;
+  return treffer ? Math.min(standard, treffer.hoechstens) : standard;
+}
+
 /**
  * Eine Stufe hoch oder runter nach dem p95 der Bildzeit beim Vorwärmen. Nie über Hoch ohne WebGPU-Pfad
  * (dieselbe Regel wie beim Vorschlag), nie unter Niedrig.

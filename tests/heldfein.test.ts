@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { frisuren, gestaltPfad, gezeigteFrisur, HAARE, legeGestaltAn, nutzeSchattenhuelle, STANDARD_HELD } from '../src/spieler/held.js';
+import { frisuren, gestaltPfad, gezeigteFrisur, HAARE, hautFarbe, legeGestaltAn, nutzeSchattenhuelle, STANDARD_HELD } from '../src/spieler/held.js';
 import { baueKleiderfall } from '../src/spieler/kleiderfall.js';
 import { baueSohlenkontakt } from '../src/spieler/sohlenkontakt.js';
 import { baueLidschlag, lidform } from '../src/spieler/lidschlag.js';
@@ -19,7 +19,7 @@ assert.equal(gestaltPfad(STANDARD_HELD), '/figuren/held/w-waldlaeufer-fein.glb')
 const STUDIE = '/figuren/held/w-waldlaeufer-fein.glb';
 assert.equal(gestaltPfad({ koerper: 'm', kleid: 'waldlaeufer' }), '/figuren/held/m-waldlaeufer-fein.glb');
 assert.equal(gestaltPfad({ koerper: 'w', kleid: 'bauer' }), '/figuren/held/w-bauer.glb'); assert.deepEqual(frisuren(STANDARD_HELD), ['Long']); assert.deepEqual(frisuren({ koerper: 'w', kleid: 'bauer' }), HAARE);
-const { scene } = await lade(STUDIE), { animations } = await lade('/figuren/held/held-clips.glb');
+const { scene, parser } = await lade(STUDIE), { animations } = await lade('/figuren/held/held-clips.glb');
 legeGestaltAn(scene, STANDARD_HELD, 'oberflaeche');
 const netze: THREE.SkinnedMesh[] = [];
 scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) netze.push(o); });
@@ -209,4 +209,97 @@ console.log(`✓ Brachgängerin: ${dreiecke} Dreiecke, ${sichtbar.length} Netze,
   for (const k of teile[0]!.skeleton.bones) { if (zwischen.includes(k)) continue; const g = alt.scene.getObjectByName(k.name); assert(g, `Knochen ${k.name} fehlt im bisherigen Mann`); knochen++; assert(k.getWorldPosition(a).distanceTo(g.getWorldPosition(b)) < .001, `Knochen ${k.name} liegt anders`); }
   for (const o of teile) { const g = o.geometry.getAttribute('skinWeight'); for (let i = 0; i < g.count; i += 7) assert(Math.abs(g.getX(i) + g.getY(i) + g.getZ(i) + g.getW(i) - 1) < .02, `${o.name}: Gewichte`); }
   assert.equal(gezeigteFrisur({ ...wahl, haar: 'Buzzed' }, true).haar, 'Long', 'auch er zeigt nur die Frisur, die sitzt'); console.log(`✓ Brachgänger: ${summe} Dreiecke, ${knochen} Knochen am alten Ort`);
+}
+
+{ // D1239: derselbe gepackte Kopf, nur sein Standardmaterial bekommt einen anderen Shader.
+  const kopf = sichtbar.find(o => o.name === 'Kopf')!, mat = kopf.material as THREE.MeshStandardMaterial;
+  const shader = () => {
+    const s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    (mat.onBeforeCompile as unknown as (s: object) => void)(s);
+    return s;
+  };
+  const vorher = shader(), alt = mat.customProgramCacheKey(), geometrie = kopf.geometry;
+  assert.doesNotMatch(vorher.fragmentShader, /float wurzel/);
+  const pfad = '../src/spieler/held.js?vergleichD1239';
+  const ort = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: { search: '?heldfein=1&kopflicht=1' } });
+  try {
+    const variante: typeof import('../src/spieler/held.js') = await import(pfad);
+    variante.legeWahlAn(scene, STANDARD_HELD, 'oberflaeche');
+    const nachher = shader();
+    assert.notEqual(mat.customProgramCacheKey(), alt);
+    assert.equal(nachher.vertexShader, vorher.vertexShader);
+    assert.equal(kopf.geometry, geometrie);
+    const uv = geometrie.getAttribute('uv'), farbe = geometrie.getAttribute('color');
+    for (const seite of [-1, 1]) {
+      let haut = 0;
+      for (let i = 0; i < uv.count; i++) {
+        if (farbe.getW(i) <= .75 || Math.abs(uv.getX(i) * 2048 - 575) >= 32 || Math.abs(uv.getY(i) * 2048 - 965 - seite * 96) >= 56) continue;
+        haut++;
+        const frei = farbe.getY(i);
+        assert(frei > 0 && frei <= 1);
+        // Obergrenze beim ideal weissen Rückstrahler, einschliesslich eines Rückwurfs.
+        assert(frei * (1 + (1 - frei)) <= 1);
+      }
+      assert.equal(haut, 630, 'Lidbereich im gepackten Atlas verschoben');
+    }
+    assert.match(nachher.fragmentShader, /reflectedLight.indirectDiffuse \*= 1. \+ rueckwurf/);
+    assert.match(nachher.fragmentShader, /reflectedLight.directDiffuse \*= mix/);
+    assert.match(nachher.fragmentShader, /float wurzel/);
+    // gesichtsform.ts ergänzt uniform vec4 iris beim Laden der Editorwahl.
+    assert.doesNotMatch(nachher.fragmentShader, /\bfloat\s+iris\b/);
+    // D1239: Beide beweglichen Augäpfel teilen die Mitte des 440-Pixel-Felds.
+    // Farbgrenzen aus augenbild, nicht die weichere Reflexmaske der Hornhaut.
+    const blick = geometrie.morphAttributes.position![kopf.morphTargetDictionary!.BlickSeite!]!;
+    for (const seite of [-1, 1]) {
+      let mitte = Infinity;
+      for (let i = 0; i < uv.count; i++) {
+        if (farbe.getW(i) <= .25 || farbe.getW(i) >= .75 || !blick.getX(i)) continue;
+        if (kopf.getVertexPosition(i, p).applyMatrix4(kopf.matrixWorld).x * seite <= 0) continue;
+        mitte = Math.min(mitte, Math.hypot(uv.getX(i) * 2048 - 1284, uv.getY(i) * 2048 - 1060));
+      }
+      assert(mitte < .5, 'Pupillenmitte weicht um mindestens einen halben Bildpunkt ab');
+    }
+    assert(nachher.fragmentShader.includes('length(atlas - vec2(1284.,1060.)) * (26. / 440.)'));
+    assert(nachher.fragmentShader.includes('smoothstep(1.8, 2.1, augenabstandMm) * (1. - smoothstep(5.6, 6.4, augenabstandMm))'));
+    // Zwei dunkle Texel am Stirnansatz der gepackten Fassung. Der feste
+    // Mindestton war bei beiden gleich, der neue folgt ihrer linearen Helligkeit.
+    const { default: sharp } = await import('sharp');
+    const bild = parser.json.images.find((b: { name: string }) => b.name === 'Kopf Farbe');
+    const daten = await parser.getDependency('bufferView', bild.bufferView);
+    const { data, info } = await sharp(Buffer.from(daten)).raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height], [2048, 2048]);
+    const hell = (y: number) => {
+      const i = (y * info.width + 350) * info.channels;
+      const c = new THREE.Color().setRGB(data[i]! / 255, data[i + 1]! / 255, data[i + 2]! / 255, THREE.SRGBColorSpace);
+      return (.2126 * c.r + .7152 * c.g + .0722 * c.b) / .22;
+    };
+    const a = hell(951), b = hell(952);
+    assert(.04 < b && b < a && a < .22);
+    // Selbst wenn die gesamte Leuchtdichte im Grünkanal läge, greift
+    // bei der hellen Haarwahl an beiden Stellen die Untergrenze.
+    const haut = hautFarbe(STANDARD_HELD.haut), gruen = new THREE.Color('#c9a36a').g;
+    const grenze = (.2126 * haut.r + .7152 * haut.g + .0722 * haut.b) / .7152;
+    assert(grenze * a < gruen && grenze * .22 < gruen);
+    assert(gruen * a / .22 > gruen * b / .22);
+    assert(nachher.fragmentShader.includes('vec3 wurzelTon = brauenTon * min(1., wurzelHell / .22)'));
+    assert(nachher.fragmentShader.includes('max(diffuseColor.rgb, wurzelTon)'));
+    assert.match(nachher.fragmentShader, /float irisFasern/);
+    assert.match(nachher.fragmentShader, /dot\(spiegel, directionalLights\[0\].direction\)/);
+    assert.match(nachher.fragmentShader, /mapN.xy \*= normalScale \* \(1. \+ .14 \* gesicht\)/);
+    assert.match(nachher.fragmentShader, /float lid = gesicht/);
+    assert.match(nachher.fragmentShader, /#define RE_Direct hautlicht/);
+    assert.equal((nachher.fragmentShader.match(/texture2D\( normalMap/g) ?? []).length, (THREE.ShaderChunk.normal_fragment_maps.match(/texture2D\( normalMap/g) ?? []).length);
+    const teile: THREE.SkinnedMesh[] = [];
+    scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) teile.push(o); });
+    assert.deepEqual(teile.map(o => o.uuid), netze.map(o => o.uuid));
+    for (const w of [{ ...STANDARD_HELD, koerper: 'm' as const }, { ...STANDARD_HELD, eigen: 'w-magd' }]) {
+      variante.legeWahlAn(scene, w);
+      assert.equal(mat.customProgramCacheKey(), alt);
+      assert.equal(shader().fragmentShader, vorher.fragmentShader);
+    }
+  } finally {
+    if (ort) Object.defineProperty(globalThis, 'location', ort);
+    else Reflect.deleteProperty(globalThis, 'location');
+  }
 }

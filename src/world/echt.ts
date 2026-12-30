@@ -6,6 +6,7 @@
  * Bewegung verglichen werden kann (ADR-0005/0006). `?echt=1` schaltet alles zusammen ein,
  * die Einzelschalter erlauben den Vergleich Stück für Stück.
  */
+import { SONNENSTAND_AN } from '../engine/physik.js';
 import { waehleZielort } from '../spiel/zielort.js';
 import { KANTEN } from './kantenglaettung.js';
 
@@ -20,6 +21,8 @@ export const WELTVERFALL_AN = weltteil('weltverfall');
 export const WELTPROGRAMME_AN = weltteil('ortsvorlauf') && suche.get('programmvorlauf') !== '0';
 /** D540: Der reguläre Weltstandard zeigt den Zustand Jahrzehnte nach dem Kollaps. */
 export const KOLLAPS_AN = WELTVERFALL_AN && suche.get('kollaps') !== '0';
+/** D1498–D1500: Gegründete Zugänge. Die Sichtseite der Laibungen gilt immer. */
+export const HAUSZUGANG_AN = an('hauszugang');
 /** Messhilfe für `tools/geometrie.ts`: `?hausheil=1` baut jedes Haus unbeschädigt, auch Ruinen aus `content/`. Trennt gewollte Löcher von Baufehlern. */
 export const HAUS_HEIL = suche.get('hausheil') === '1';
 export const GARTENVERFALL_AN = (WELTVERFALL_AN && suche.get('gartenverfall') !== '0') || an('gartenverfall');
@@ -64,6 +67,9 @@ export const TORFLATERNE_AN = TORFSTADEL_AN && suche.get('torflaterne') !== '0';
 export const MILBINGERHOF_AN = suche.get('milbingerhof') === '1';
 /** D1461: Bergwiese nach Zielbild: dichtere, ungleich hohe Narbe, Boden im Ton der Halme, Rispen, Altgras und Blüten in Gruppen, Pfad aus festgetretener Erde. Vorgabe an seit der Freigabe vom 26.12.2026; `?bergwiese=0` zeigt den Stand davor. */
 export const BERGWIESE_AN = suche.get('bergwiese') !== '0';
+/** D1535–D1542: Fließender Übergang in Bewegung und Halme bis in die Ferne. Vorgabe seit der Freigabe vom 27.12.2026; `?grasfluss=0&grasfern=0` zeigt den Stand davor. */
+export const GRASFLUSS_AN = suche.get('grasfluss') !== '0';
+export const GRASFERN_AN = suche.get('grasfern') !== '0';
 /** D1434: Moospolster und Halme auf dem Stadeldach; `dachbewuchs=0` lässt nur die Moosfarbe. */
 export const DACHBEWUCHS_AN = TORFSTADEL_AN && suche.get('dachbewuchs') !== '0';
 /** D1091: Dächer in Ziegelfarben statt im Dunststich des Luftbilds. Fehlerbehebung, Vorgabe an; `?dachfarbe=0` zeigt vorher. */
@@ -73,6 +79,9 @@ export const LICHTUNGSGRAS_AN = suche.get('lichtungsgras') === '1';
 /** D1092: Falllaub liegt nur, wo Bäume in der Nähe stehen. Fehlerbehebung, Vorgabe an; `?laubfern=1` zeigt vorher. */
 export const LAUB_NUR_AM_BAUM = suche.get('laubfern') !== '1';
 /** D1081: Straßenband über Kuppen fein geteilt, erdige Uferböschung am Bachplatz. Beides mit dem Stück, das Band auch mit dem Hausausbau. */
+/** D1636–D1645: Wildbach mit elf Stufen im Œntal. Vorgabe seit der Freigabe vom 27.12.2026; `?wildbach=0` zeigt den Stand davor. */
+export const wildbachAn = (parameter: URLSearchParams) => parameter.get('wildbach') !== '0';
+export const WILDBACH_AN = wildbachAn(suche);
 export const BACHPLATZ_AN = suche.get('stueck') === '1';
 /** D1083: Triebe am Waldboden lassen Licht durch, der Bodenscan läuft in der Ferne in seinen Mittelton aus statt Rippen zu zeigen. Vorgabe aus, bis Flo den Vergleich gesehen hat (Bildregel); `?bodenlicht=1` zeigt es (im Stück an). */
 /** D1089: Nur der Lichtfehler der stehenden Bodenpflanzen aus D1083, als Fehlerbehebung Vorgabe an; `?bodenlicht=0` zeigt ihn. */
@@ -100,6 +109,32 @@ export const GELAENDEBILD_AN = weltteil('gelaendebild') || an('gelaendebild');
 export const BODENSCAN_AN = weltteil('bodenscan') || an('bodenscan');
 export const BODENVERBUND_AN = suche.get('bodenverbund') !== '0';
 export const WEHRUFER_AN = zielort?.id === 'stauwehr' && suche.get('wehrufer') !== '0';
+
+/** Setzungen für die deckende Liste. Bei gleichem Gruppenrang sortiert three nach
+ * Netzrang, Material-ID, Materialvariante und erst dann nach Tiefe der Hüllkugel.
+ * Rang 0 umfasst u. a. Nahgras, Kraut, Laub und Baumkarten. Die Transparenz folgt separat. */
+export function zeichenfolge(parameter: URLSearchParams, wehrufer: boolean) {
+  const horizont = parameter.get('horizontende') === '1';
+  const gras = parameter.get('grasringe') === '1';
+  return {
+    // D1480: Boden nach dem Bewuchs. Der mischende Straßenkörper folgt einen Rang später.
+    boden: parameter.get('bodenende') === '0' ? 0 : 500,
+    // D1490: Zwischenland vor Fernring, Himmelskugel auf der hinteren Ebene zuletzt.
+    zwischenland: horizont ? 900 : -499,
+    fernland: horizont ? 901 : -500,
+    himmel: horizont || (wehrufer && parameter.get('himmelspaet') !== '0') ? 1000 : -1000,
+    // D1491: Nahgras bleibt bei 0. Alpha-Test und Deckung aus Alpha können
+    // das frühe Verwerfen beim nächsten Ring einschränken.
+    fernkraut: gras ? 4 : 0,
+    teppich: gras ? 5 : 0,
+    ferngras: gras ? 6 : 0,
+    // D1492: Hauskacheln nach den Pflanzen mit Rang 0 bis 2, vor D1491.
+    haus: parameter.get('hausspaet') === '1' ? 3 : 0,
+  } as const;
+}
+export const ZEICHENFOLGE = zeichenfolge(suche, WEHRUFER_AN);
+export const BODEN_ENDE = ZEICHENFOLGE.boden;
+
 /** Lichte Wegböschungen der regulären Welt sowie im Stauwehrprofil. */
 export const HANGWIESE_AN = (WELTLOOK_AN || WEHRUFER_AN) && suche.get('hangwiese') !== '0';
 export const WEGBRACHE_AN = KOLLAPS_AN || (WEHRUFER_AN && HANGWIESE_AN && suche.get('kollaps') !== '0');
@@ -279,11 +314,15 @@ export const RUECKSTRAHL_AN = suche.get('rueckstrahl') === '1' || BACHPLATZ_AN &
 /** D757: Kaustik im Felsmuldenbecken und nasse Ufersteine. Vorgabe aus (Bildregel); `?uferlicht=1`. */
 export const UFERLICHT_AN = suche.get('uferlicht') === '1';
 /** D758: Sonne und Mond auf ihrer wirklichen Bahn. Fehlerbehebung, deshalb Vorgabe an; `?sonnenlauf=0` zeigt die alten Punkte. */
-export const SONNENLAUF_AN = typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
+export const SONNENLAUF_AN = SONNENSTAND_AN || typeof location === 'undefined' || new URLSearchParams(location.search).get('sonnenlauf') !== '0';
 /** D758: Nebelmorgen am Morgen statt um 12:30 Uhr, dafür Mittag und Nachmittag. Von Flo freigegeben, Vorgabe an; `?mittag=0` und das alte Licht `?taglicht=0` zeigen vorher. */
 export const MITTAG_AN = TAGLICHT_AN && suche.get('mittag') !== '0';
 /** D1068: Mittags kommen Horizont, Dunst und Himmelslicht aus der Rechnung für klare Luft statt vom Goldnebel. Vorgabe aus (Bildregel); `?klarluft=1`. */
 export const KLARLUFT_AN = MITTAG_AN && suche.get('klarluft') === '1';
+/** D1561: blauer Tageshimmel, von Flo am 27.12.2026 freigegeben, Vorgabe an; `?mittagshimmel=0` zeigt vorher. Nur der reguläre Tageslauf D758. Feste Lichtproben und der Moornebel behalten ihren Himmel. */
+export const MITTAGSHIMMEL_AN = suche.get('mittagshimmel') !== '0' && MITTAG_AN && SONNENLAUF_AN && !SONNENSTAND_AN
+  && !KLARLUFT_AN && !HOF_ZIELTREUE_AN && !suche.has('stimmung') && !zielort
+  && suche.get('region')?.trim().toLowerCase() !== 'fahlmoos' && suche.get('himmel') !== 'physik' && !an('takram');
 /**
  * D1071: Laub lässt auch Himmelslicht durch (`windmaterial.ts`). Bisher zog der Durchlass dem Fülllicht bis zu 45 % ab, nur Sonnenlicht
  * kam auf der Rückseite wieder an. Ändert jede Krone zu jeder Tageszeit, deshalb Vorgabe aus (Bildregel); `?laubhimmel=1`.

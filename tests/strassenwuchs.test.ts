@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Strassenkulisse } from '../src/data/schema.js';
 import type { Weltdaten } from '../src/world/osm.js';
-Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?weltlook=1') });
+Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?dorfheute=0&weltlook=1') });
 const { baueStrassenwuchsfeld, liesStrassenprobe } = await import('../src/world/strassenwuchs.js');
 const { entpackeWelt } = await import('../src/world/osm.js');
 const { baueHoehenfeld, baueKachelraster, KACHEL, hoeheAufFlaeche } = await import('../src/world/lod.js');

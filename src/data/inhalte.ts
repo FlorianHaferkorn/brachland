@@ -14,7 +14,7 @@ import { Kreatur, Move, Regent, Regentenkampf, Gegenstand, Fragment, Ort, Auftra
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { endenImAschefeld } from '../spiel/enden.js';
-import { schalterAn } from '../spiel/region.js';
+import { AUSRUESTUNG_AN, schalterAn } from '../spiel/region.js';
 import ENDEN_ROH from '../../content/enden.json';
 import EIMER_ROH from '../../content/stueck/der-eimer.json';
 import { stueckAktiv } from '../spiel/stueck.js';
@@ -57,6 +57,8 @@ export const REGENTEN = lade(regentRoh, Regent, 'Regent');
 /** D905: Körper, Schläge und Takt der Regenten im Echtzeitkampf. */
 export const REGENTENKAEMPFE = lade(regentkampfRoh, Regentenkampf, 'Regentenkampf');
 export const GEGENSTAENDE = lade(gegenstandRoh, Gegenstand, 'Gegenstand');
+// Auch nach einem Wechsel der Adresse bleiben Versuchsstücke im Spielstand, aber ruhen.
+if (!AUSRUESTUNG_AN) for (const [id, g] of GEGENSTAENDE) if (g.nurAusruestung) GEGENSTAENDE.delete(id);
 export const FRAGMENTE = lade(fragmentRoh, Fragment, 'Fragment');
 /** D809: „Der Eimer“, nur mit `?stueck=1`. Fundstücke und Auftrag stehen dann im normalen Bestand. */
 export const STUECK = stueckAktiv(typeof location === 'undefined' ? '' : location.search) ? Stueck.parse(EIMER_ROH) : null;
@@ -70,19 +72,19 @@ FUNDTEXTE.set(protokoll.id, protokoll);
 export const ORTE = lade(ortRoh, Ort, 'Ort');
 /** D862: Tageslauf, Gespräch und Bemerkungen je Bewohner. Die ID ist die des Orts. */
 export const BEWOHNER = lade(bewohnerRoh, Bewohner, 'Bewohner');
-for (const [id, { platz, text }] of Object.entries(STUECK?.plaetze ?? {})) {
+for (const [id, { platz, text, tritt }] of Object.entries(STUECK?.plaetze ?? {})) {
   // Draußen am Bach gibt es weder Stube noch Wirtshausabend. Derselbe Ort zieht um, niemand steht doppelt (D866).
   const { innen: _innen, abends: _abends, textAbend: _textAbend, ...ort } = ORTE.get(id)!;
   const p = BEWOHNER.get(id)?.plaetze[platz];
   if (!p) throw new Error(`Stück '${STUECK!.id}': Platz '${platz}' fehlt bei '${id}'.`);
-  ORTE.set(id, { ...ort, ort: p.ort, blick: p.blick, ...(text && { text }), gang: 1 });
+  ORTE.set(id, { ...ort, ort: p.ort, blick: p.blick, ...(text && { text }), gang: tritt });
   // Im Stück gelten seine Plätze am Bach, nicht der Tageslauf im Dorf (D1100).
   BEWOHNER.set(id, { ...BEWOHNER.get(id)!, ablaeufe: [] });
 }
 /** D291: Fassaden-Steckbriefe der story-relevanten Gebäude (leer, bis Fotos da sind). */
 export const FASSADEN = lade(fassadeRoh, Fassade, 'Fassade');
-export const AUFTRAEGE = [...(STUECK ? [STUECK.auftrag] : []), ...lade(auftragRoh, Auftrag, 'Auftrag').values()]
-  .filter(a => !STUECK || a === STUECK.auftrag || !(a.geber in STUECK.plaetze));
+/** D1501: Die drei am Bach behalten ihre Aufträge. Die Magd bittet zuerst um Wasser, danach um das Saatgut. */
+export const AUFTRAEGE = [...(STUECK ? [STUECK.auftrag] : []), ...lade(auftragRoh, Auftrag, 'Auftrag').values()];
 export const REGIONEN = lade(regionRoh, Region, 'Region');
 export const GESPRAECHE = lade(gespraechRoh, Gespraech, 'Gespräch');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */

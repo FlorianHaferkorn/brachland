@@ -11,7 +11,7 @@ const SEITE = 8;
 const METER = SEITE * SCHRITT;
 const umlauf = (a: number, n: number) => ((a % n) + n) % n;
 
-export function baueHalmsohle(feld: HoehenFeld, feldbreite: number) {
+export function baueHalmsohle(feld: HoehenFeld, feldbreite: number, fernwiese = false) {
   const relief = feld.feldwegrelief!;
   const anzahl = Math.ceil(feldbreite / METER) + 2, breite = anzahl * SEITE;
   const daten = new Float32Array(4 * breite * breite);
@@ -32,7 +32,8 @@ export function baueHalmsohle(feld: HoehenFeld, feldbreite: number) {
     if (vorher?.ix === ix && vorher.iz === iz) return;
     const x0 = ursprung.x + ix * METER, z0 = ursprung.y + iz * METER;
     const mx = x0 + METER / 2, mz = z0 + METER / 2;
-    const amWeg = relief.umfasst(mx, mz, METER * .71 + SCHRITT);
+    const amWeg = relief.umfasst(mx, mz, METER * .71 + SCHRITT)
+      || !!feld.wildbach?.umfasst(mx, mz, METER * .71 + SCHRITT);
     let amRain = false;
     if (!amWeg && feld.wiesenrelief && !feld.feinrelief?.umfasst(mx,mz,METER*.71)) {
       for (let j = 0; j <= grobseite && !amRain; j++) for (let i = 0; i <= grobseite && !amRain; i++)
@@ -58,6 +59,10 @@ export function baueHalmsohle(feld: HoehenFeld, feldbreite: number) {
         ecken[j * (SEITE + 1) + i] = hoeheAufFlaeche(feld, x0 + i * SCHRITT, z0 + j * SCHRITT);
       }
     }
+    // 128 kennzeichnet eine vermessene Zelle, auch auf Höhe null.
+    // Nur das zusätzliche Wegprofil läuft bei 25–50 m aus. Die
+    // Wiesendreiecke bleiben bis zum Ende des Fernrings bestehen.
+    const kennung = fernwiese && amRain ? 256 : 128;
     for (let j = 0; j < SEITE; j++) {
       const anfang = ((sz * SEITE + j) * breite + sx * SEITE) * 4;
       if (!belegt) daten.fill(0, anfang, anfang + 4 * SEITE);
@@ -66,8 +71,7 @@ export function baueHalmsohle(feld: HoehenFeld, feldbreite: number) {
         const dx = ecken[k + 1] - y, dz = ecken[k + SEITE + 1] - y;
         const o = anfang + 4 * i;
         daten[o] = y; daten[o + 1] = dx; daten[o + 2] = dz;
-        // 128 kennzeichnet eine vermessene Zelle, auch auf Höhe null.
-        daten[o + 3] = 128 + ecken[k + SEITE + 2] - y - dx - dz;
+        daten[o + 3] = kennung + ecken[k + SEITE + 2] - y - dx - dz;
       }
       karte.addUpdateRange(anfang, 4 * SEITE);
     }
@@ -90,7 +94,7 @@ export function baueHalmsohle(feld: HoehenFeld, feldbreite: number) {
   return { karte, rahmen, ursprung, fuelle, uebernehmen };
 }
 
-export const HALMSOHLE_GLSL = /* glsl */ `
+export const halmsohleGlsl = (fernwiese: boolean) => /* glsl */ `
 uniform sampler2D uHalmsohle;
 uniform vec2 uSohlenUrsprung;
 uniform vec4 uSohlenRahmen;
@@ -100,7 +104,7 @@ float halmSohle(vec2 fuss, float grob) {
   ivec2 adresse = ivec2(mod(floor(raster), vec2(textureSize(uHalmsohle, 0))));
   vec4 h = texelFetch(uHalmsohle, adresse, 0);
   vec2 f = fract(raster);
-  if (h.w < 1.0) return grob;
+  if (h.w < 1.0) return grob;${fernwiese ? '\n  if (h.w > 192.) return h.x + dot(h.yz, f) + (h.w-256.)*max(0., f.x+f.y-1.);' : ''}
   float nah = h.x + dot(h.yz, f) + (h.w-128.0)*max(0.0, f.x+f.y-1.0);
   return mix(nah, grob, smoothstep(25.0, 50.0, distance(cameraPosition.xz, fuss)));
 }`;

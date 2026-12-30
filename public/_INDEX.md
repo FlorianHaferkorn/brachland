@@ -15,9 +15,30 @@ shelf-life-days: 90
 
 ## Register
 
+D1721 · Für Gebäude 1018 lädt die Probe mit `?musterhaus=2&reihenende=1` zusätzlich `hausbau/reihe-1018.json`, `hausbau/reihe-1018-r8-nah.glb`, `hausbau/reihe-1018-r8-mittel.glb` und `hausbau/reihe-1018-r8-fern.glb`. [Der Hausbau](../tools/hausbau/_INDEX.md) erzeugt unter `hausbau/` drei quantisierte Meshopt-GLB je Hausblatt. Nur `?musterhaus=2` lädt `hausbau/foersterhaus-r8-nah.glb`, `hausbau/foersterhaus-r8-mittel.glb`, `hausbau/foersterhaus-r8-fern.glb` und die gemeinsamen Scankarten. Runde 7 bleibt mit `hausbau/foersterhaus-r7-nah.glb`, `hausbau/foersterhaus-r7-mittel.glb`, `hausbau/foersterhaus-r7-fern.glb` erhalten. Runde 6 bleibt mit `hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb`, `hausbau/foersterhaus-r6-fern.glb` erhalten. Archiviert sind `hausbau/foersterhaus-r4-nah.glb`, `hausbau/foersterhaus-r4-mittel.glb` und `hausbau/foersterhaus-r4-fern.glb` aus Runde 4. Die drei Dateien mit `-r3-` bleiben als Vergleichsstand erhalten. Kein Haus wird vorgeladen.
+
+| Musterhaus, nur zur Laufzeit | Inhalt |
+|---|---|
+| `material/haus8/mauer-farbe.webp`, `material/haus8/mauer-relief.webp` | D1721 Runde 8, 1 m aus old_stone_wall für die offenen Putzstellen |
+| `material/haus6/kalk-farbe.webp`, `material/haus6/kalk-relief.webp` | Moosiger Kalkputz |
+| `material/haus6/bruch-farbe.webp`, `material/haus6/bruch-relief.webp` | Bruchstellen mit Höhe |
+| `material/haus6/holz-farbe.webp`, `material/haus6/holz-relief.webp` | Graue, braune und grüne Bretter mit Rauheit |
+| `material/haus6/rest-farbe.webp`, `material/haus6/rest-relief.webp` | Kleiner Dach- und Steinausschnitt von D298/D365 |
+
+Halle 1684 und die Scans in `material/dorf11/` bleiben vom Vorladen ausgenommen. Mit `?dorfheute=1` nutzt die Werkstatt `props/muster/werkstatt.glb`, die bisherigen Karten für Ausstattung und Dach sowie die folgenden Scans für Putz und Wiese. [Quellen und Lizenzen](../assets/HERKUNFT.md#scans-für-werkstatthof-und-wohnblock-d1635-27122026).
+
 | Pfad | Inhalt |
 |---|---|
+| `material/dorf11/damaged_plaster-diff.webp`, `material/dorf11/damaged_plaster-hvr.webp`, `material/dorf11/damaged_plaster-nor.webp` | D1635 · Oberputz mit Schäden. |
+| `material/dorf11/worn_plaster_wall-diff.webp`, `material/dorf11/worn_plaster_wall-hvr.webp`, `material/dorf11/worn_plaster_wall-nor.webp` | D1635 · Abgenutzter Putz. |
+| `material/dorf11/red_brick_plaster_patch_02-diff.webp`, `material/dorf11/red_brick_plaster_patch_02-hvr.webp`, `material/dorf11/red_brick_plaster_patch_02-nor.webp` | D1635 · Ziegel mit Mörtel. |
+| `material/dorf11/leafy_grass-diff.webp`, `material/dorf11/leafy_grass-hvr.webp`, `material/dorf11/leafy_grass-nor.webp` | D1635 · Boden der Hofwiese. |
+| `material/dorf11/putz.bin` | D1635 · Höhen der beiden Putzkarten für den geometrischen Schnitt. |
+| `material/dorf11/wiese-arm.webp`, `material/dorf11/wiese-diff.webp`, `material/dorf11/wiese-nor.webp`, `material/dorf11/wiese.glb` | D1635 · Sieben Pflanzenarten, zwei Netzstufen und gemeinsamer Atlas. |
 | `creatures/spuerfuchs-endwirt.glb` | Eigene Spürfuchs-Marionette, 12 Materialgruppen und fünf Clips. Aufbau unter `tools/tiere/`. |
+| `stuben/regal.glb`, `stuben/fass.glb`, `stuben/kiste.glb`, `stuben/leiter.glb` | D1651 · Wirtshaus und Stadel, CC0 nach [Herkunft](../assets/HERKUNFT.md), erst beim Öffnen geladen. |
+| `stuben/werkzeugkasten.glb`, `stuben/hammer.glb`, `stuben/saege.glb`, `stuben/schluessel.glb`, `stuben/eimer.glb` | D1651 · Schmiede, CC0, Werkzeug in Auflagestellung. |
+| `stuben/putz.webp`, `stuben/putz-normal.webp` | D1651 · Putz für Schmiede und Wirtshaus, Farbe und Normale, CC0. |
 | `material/biberstein-farbe.webp`, `material/biberstein-normal.webp` | Nagelfluh der Biberklause, zwei 512-Pixel-Karten aus einem CC0-Foto. |
 | `material/strauchzweige.webp` | Eigene Zweige mit Blattspreiten und Rippen für drei heimische Laubstraucharten, mit Deckung je Mipstufe. [Herkunft](../assets/HERKUNFT.md#regionale-laubsträucher-d543). |
 | `vergleich/triposr-fels-d250.glb` | Experiment D250: TripoSR-Fels aus eigenem Render des CC0-Scans `findling_scan_e`; 31.948 Dreiecke, Herkunft und Erzeugung in `../assets/HERKUNFT.md`. Nur per `?felsprobe=ki` geladen. |
@@ -59,7 +80,7 @@ shelf-life-days: 90
 | `material/*.webp` | D223: vier gescannte Bodenschichten (Wiese, Waldboden, Schutt, Fels) je `-farbe` (Modulation + Höhe in A) und `-normal`, 1024², zusammen 5,1 MB, CC0 von Poly Haven; gelesen von `src/world/bodenmaterial.ts`; Herkunft in `../assets/HERKUNFT.md`. Im Precache (`webp` im Workbox-Glob) |
 | `schrift/*` | D830: Jost (SIL OFL) als WOFF2 mit Lizenztext, nur hinter `?schrift=linie`; [Herkunft](../assets/HERKUNFT.md). |
 | `material/grasnarbe-farbe.webp`, `material/grasnarbe-normal.webp` | Lückiger Wiesenboden in 2-m-Kacheln mit sRGB-Albedo, Höhe und linearer OpenGL-Normale (D555). |
-| `material/dorf-*.webp` | D1410: zehn gerechnete Kacheln für Altbau und Hof, zusammen 2,8 MB, geladen nur mit `?wirtshof=1`; erzeugt mit `tools/dorftexturen.py`. |
+| `material/dorf-*.webp` | D1410 · Zehn gerechnete Kacheln für Altbau und Hof, zusammen 2,8 MB, erzeugt mit `tools/dorftexturen.py`. D1620 · Zusätzlich erzeugt die Leitung bei Bedarf den Menüausblick für Fenster und Tor mit [menueausblick.mjs](../tools/menueausblick.mjs). |
 | `material/hof-ziel-farbe.webp`, `material/hof-ziel-normal.webp` | D317: Farb- und Reliefatlas für Kalkputz, Holzschalung, Schindeln und Feldsteine an Haus 308. 1280², zusammen rund 1,2 MB. [Herkunft](../assets/HERKUNFT.md#eigenes-material-für-haus-308-d317). |
 | `material/asphalt-korn.webp` | Eingebetteter Splitt und Poren von gebrauchtem Asphalt, mit Rauheit und Höhe aus derselben Aufnahme. |
 | `material/haus-werkstoff.webp` | Gemeinsamer linearer PBR-Atlas für Faserverlauf auf altem Bauholz und freiliegenden Schalbeton. |

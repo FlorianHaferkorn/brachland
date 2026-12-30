@@ -6,6 +6,17 @@
     "werte": {
       "bemerktAbstand": -0.3,
       "schadenErlitten": 0.1
+    },
+    "stoff": {
+      "schritt": 0.97,
+      "rascheln": 1.15,
+      "geruch": 1,
+      "kaelte": 1,
+      "wasserKg": 1.3,
+      "saugenS": 9,
+      "trocknenS": 330,
+      "quelle": "Setzung D1578, Trockenmasse D398",
+      "fundort": "opferstock"
     }
   },
   "imKampf": false,

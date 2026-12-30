@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Weltdaten } from '../src/world/osm.js';
 import type { Aufsatzboden } from '../src/world/terrain.js';
 
-Object.defineProperty(globalThis, 'location', { value: { search: '?hausfront=1&bau=1' }, configurable: true });
+Object.defineProperty(globalThis, 'location', { value: { search: '?dorfheute=0&hausfront=1&bau=1' }, configurable: true });
 const { baueGebaeude } = await import('../src/world/terrain.js');
 const { baueGartenKachel } = await import('../src/world/baender.js');
 const { baueHoehenfeld, baueKachelraster, baueKachelGeometrie, hoeheAufFlaeche } = await import('../src/world/lod.js');

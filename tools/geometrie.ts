@@ -3,17 +3,18 @@
  *
  *     npx tsx tools/geometrie.ts [oental|fahlmoos|aschefeld] [--verteilung] [--top N] [--liste datei.json]
  *
- * `--liste` schreibt alle auffälligen Häuser, `--bestand` trägt die heutigen Befunde als bekannt ein.
+ * Ohne Argumente beide Regionen. `--liste` enthält auch Wasserstellen. Nur Wasser hat einen Bestand.
  *
  * ## Welcher Stand gemessen wird (D893)
  *
  * Die Welt des regulären Spiels aus `spielwelt.ts`, mit LoD2-Dächern, Bauwelt und Verfall. Davor lief das Tor ohne
  * `weltlook` und prüfte Häuser, die niemand sieht (A-62). Verfallene Häuser haben mit Absicht Löcher. Deshalb wird
- * jedes auffällige Haus ein zweites Mal ohne Verfall gebaut: Ist es dort auch offen, ist es ein **Baufehler**, sonst
+ * jedes Haus ein zweites Mal ohne Verfall gebaut: Ist es dort auch offen, ist es ein **Baufehler**, sonst
  * **Verfall**. Verfall wird gezählt, nicht beanstandet. Ob ein Verfallsloch gut aussieht, sieht das Tor nicht.
  *
- * Bekannte Befunde stehen in `geometrie-bestand.json`. Rot wird das Tor bei jedem neuen und bei jedem, der größer
- * wird. Wer einen behebt, trägt den neuen Stand mit `--bestand` ein; die Datei soll nur schrumpfen.
+ * D1500: Nur Wasser darf bekannte Befunde haben. Am Haus blockiert schon eine neue offene Untersichtkante.
+ * Im heilen Vergleich zählen bei Standarddächern auch einzelne Strahlen. Bei Sonderbauten mit offenem
+ * Durchgang (Hochrunst) bleibt die D893-Schwelle bestehen.
  *
  * ## Warum es das gibt
  *
@@ -43,22 +44,36 @@
  * Grundgesamtheit, keine Stichprobe: alle Gebäude, alle Wasserkacheln, alle Orte und
  * Fundstellen der Region. Die Zahl steht im Ergebnis.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type * as THREE from 'three';
 import type { Weltdaten } from '../src/world/osm.js';
-import { innen, kantenbilanz, lochprobe, STRAHLEN } from './hausmessung.js';
+import { dachanschluss, innen, kantenbilanz, lochprobe, STRAHLEN } from './hausmessung.js';
+import { mitOeffnungen, pruefeLaibungen } from './laibungen.js';
+import { pruefeHangwiese, pruefeZugaenge } from './hauszugang.js';
+import { antrittshoehen } from '../src/world/haussitz.js';
 import { ladeSpielwelt } from './spielwelt.js';
 
 const ARGS = process.argv.slice(2);
+// Der reguläre Prüflauf umfasst beide bewohnten Regionen. Optionen ohne Region gelten weiter fürs Œntal.
+const zugang = ARGS.includes('--hauszugang');
+if (!ARGS.length || (zugang && ARGS.length === 1)) {
+  let fehler = false;
+  for (const id of ['oental', 'fahlmoos']) {
+    for (const schalter of zugang ? [['--hauszugang']] : [[], ['--hauszugang']]) {
+      const lauf = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), id, ...schalter], { stdio: 'inherit' });
+      if (lauf.status !== 0) fehler = true;
+    }
+  }
+  process.exit(fehler ? 1 : 0);
+}
 const REGION = ['oental', 'fahlmoos', 'aschefeld'].find(r => ARGS.includes(r)) ?? 'oental';
 /** Kindlauf: baut die genannten Häuser ohne Verfall und gibt ihre Offenheit als JSON aus. */
 const REFERENZ = ARGS.includes('--referenz') ? ARGS[ARGS.indexOf('--referenz') + 1].split(',').map(Number) : undefined;
 /** Ab diesem Anteil offenen Himmels gilt ein Haus als offen. */
 const OFFEN_AB = 0.02;
-/** So viel darf ein bekannter Baufehler wachsen: ein Strahl. */
-const OFFEN_SPIEL = 1.01 / STRAHLEN;
+
 const TOP = Number(ARGS[ARGS.indexOf('--top') + 1]) || 8;
 const VERTEILUNG = ARGS.includes('--verteilung');
 
@@ -87,20 +102,28 @@ const WASSER_TOLERANZ = 0.20;
 const MARKE_RAND = 15;
 
 // Erst die Adresse, dann die Weltmodule: Ihre Schalter sind Konstanten.
-const spiel = await ladeSpielwelt(REGION, REFERENZ ? 'weltverfall=0&hausheil=1' : '');
+const spiel = await ladeSpielwelt(REGION, [REFERENZ && 'weltverfall=0&hausheil=1', zugang && 'hauszugang=1'].filter(Boolean).join('&'));
 const { welt, feld, boden, nachWelt } = spiel;
 const { spiegelAufFlaeche } = await import('../src/world/lod.js');
 const { abstandZumRing } = await import('../src/world/hausplanum.js');
 const { baueWasserKachel, baueFallKachel } = await import('../src/world/baender.js');
 
+const { HAUSSITZPROBE } = await import('../src/world/terrain.js');
+type Vergleich = { offen: number | null; gleichlauf: number; dachrand: number; spalt: number; unbedeckt: number; aufmass: boolean };
+
 if (REFERENZ) {
-  const offen = REFERENZ.map(i => {
-    const geo = spiel.baueHaus(i);
-    const befund = geo && lochprobe(geo, welt.gebaeude[i].punkte.map(nachWelt), boden.hoeheAn);
-    geo?.dispose();
-    return [i, befund && 'offen' in befund ? befund.offen : null];
+  const antwort = REFERENZ.map(i => {
+    const { geo, hausmass } = mitOeffnungen(() => spiel.baueHaus(i));
+    if (!geo) throw Error(`Haus ${i} fehlt im Vergleichslauf`);
+    const befund = lochprobe(geo, welt.gebaeude[i].punkte.map(nachWelt), boden.hoeheAn);
+    const dach = hausmass && dachanschluss(geo, hausmass.umriss, hausmass.dach.traufe);
+    const { gleichlauf, dachrand } = kantenbilanz(geo, dach?.untersicht);
+    geo.dispose();
+    return [i, { offen: 'offen' in befund ? befund.offen : null, gleichlauf, dachrand, aufmass: !!hausmass,
+      spalt: dach?.spalt ?? 0, unbedeckt: dach?.unbedeckt ?? 0 } satisfies Vergleich];
   });
-  console.log(JSON.stringify(Object.fromEntries(offen)));
+  // Die Antwort kann größer sein als der Pipe-Puffer. Erst nach dem Schreiben beenden.
+  await new Promise<void>(ok => process.stdout.write(JSON.stringify(Object.fromEntries(antwort)), () => ok()));
   process.exit(0);
 }
 
@@ -119,7 +142,7 @@ interface Befund { id: string; wert: number; text: string }
 
 /** Rot bei jedem Befund, der nicht im Bestand steht oder dort um mehr als `spiel` kleiner war. */
 function gegenBestand(klasse: string, name: string, befunde: readonly Befund[], spiel: number) {
-  const alt = BESTAND[REGION]?.[klasse] ?? {};
+  const alt = klasse === 'wasser' ? BESTAND[REGION]?.[klasse] ?? {} : {};
   const neu = befunde.filter(b => b.wert > (alt[b.id] ?? -Infinity) + spiel);
   const behoben = Object.keys(alt).filter(id => !befunde.some(b => b.id === id));
   heute[klasse] = Object.fromEntries(befunde.map(b => [b.id, +b.wert.toFixed(4)]));
@@ -136,12 +159,17 @@ function gegenBestand(klasse: string, name: string, befunde: readonly Befund[], 
  *
  * Zwei Masse, weil zwei Fehler möglich sind:
  * - **Lücke** = tiefster Geländepunkt unter dem Haus − tiefster Hauspunkt.
- *   Positiv heisst: unter dem Haus ist Luft, es **schwebt**.
+ *   Positiv heißt, der Sockel reicht ins Gelände. Negativ heißt Luft unter dem Haus.
  * - **Einsenkung** = höchster Geländepunkt unter dem Haus − tiefster Hauspunkt.
  *   Ein Stück davon ist Absicht (die Schürze greift bergseitig ins Gelände), zu viel
  *   heisst, das Haus **versinkt**. Wieviel „zu viel" ist, sagt die Verteilung.
  */
 function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], geo: THREE.BufferGeometry) => void) {
+  const befunde = { wandluft: [] as number[], tuerTief: [] as number[], fensterTief: [] as number[],
+    ohneTreppe: [] as number[], fensterOhne: [] as number[], tuerenOhne: [] as number[] };
+  const anschluss = { verwaist: [] as number[], ohneBoden: [] as number[], ohneStein: [] as number[],
+    zuBreit: [] as number[], ohnePodest: [] as number[], rueckseitig: [] as number[] };
+  let fenster = 0, tueren = 0, sitze = 0, anzahl = 0;
   const luecken: number[] = [], senkungen: number[] = [], ueberstaende: number[] = [];
   const schlimmste: { i: number; art: string; ecken: number; luecke: number; senkung: number; ueberstand: number; hoehe: number; x: number; z: number }[] = [];
   const luft: number[] = [];
@@ -150,8 +178,33 @@ function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], ge
 
   for (const [i, g] of welt.gebaeude.entries()) {
     if (spiel.ersetzt.has(i)) { ersetzt++; continue; }
-    const geo = spiel.baueHaus(i);
+    HAUSSITZPROBE.liste = [];
+    const { geo, oeffnungen, zugaenge } = mitOeffnungen(() => spiel.baueHaus(i));
+    const sitzproben = HAUSSITZPROBE.liste;
+    HAUSSITZPROBE.liste = null;
     if (!geo) { ohneGeometrie++; continue; }
+    const laibung = pruefeLaibungen(geo, oeffnungen);
+    anzahl += zugaenge.length;
+    const antritt = { ...pruefeZugaenge(geo, oeffnungen.tueren, zugaenge, boden.oberflaeche!), rueckseitig: laibung.rueckseitig };
+    for (const art of Object.keys(anschluss) as (keyof typeof anschluss)[])
+      for (let j = 0; j < antritt[art]; j++) anschluss[art].push(i);
+    fenster += laibung.fenster; tueren += laibung.tueren;
+    for (let j = 0; j < laibung.fensterOhne; j++) befunde.fensterOhne.push(i);
+    for (let j = 0; j < laibung.tuerenOhne; j++) befunde.tuerenOhne.push(i);
+    if (sitzproben.some(q => q.art === 'haus')) sitze++;
+    for (const q of sitzproben) {
+      if (q.art === 'haus') {
+        const ring = q.haus.punkte.map(nachWelt);
+        if (q.fuss === undefined || ring.slice(1).some(([x,z], k) =>
+          q.fuss! > boden.tiefsteWand!(...ring[k], x, z) + .001)) befunde.wandluft.push(i);
+      } else {
+        const antritt = antrittshoehen(q, boden.oberflaeche!);
+        if (antritt.ueberdeckung > .25)
+          (q.art === 'tuer' ? befunde.tuerTief : befunde.fensterTief).push(i);
+        if (q.art === 'tuer' && !q.stufen && antritt.luft > .45)
+          befunde.ohneTreppe.push(i);
+      }
+    }
     geo.computeBoundingBox();
     const hausMin = geo.boundingBox!.min.y;
     const hausMax = geo.boundingBox!.max.y;
@@ -233,9 +286,29 @@ function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], ge
   }
 
   zeile(`\n[W1 Gebäude]  ${welt.gebaeude.length} Grundrisse geprüft (Grundgesamtheit)`);
+  zeile(`  · Aufmaß von ${sitze} Gebäuden, ${fenster} Fenster, ${tueren} Türen`);
+  for (const [art, name] of Object.entries({
+    wandluft: 'Wandfüße über 1 mm in der Luft', tuerTief: 'Türen über 25 cm verschüttet',
+    fensterTief: 'EG-Fenster über 25 cm verschüttet', ohneTreppe: 'Eingänge über 45 cm ohne Treppe oder Rampe',
+    fensterOhne: 'Fenster ohne Laibung', tuerenOhne: 'Türen ohne Laibung',
+  })) {
+    const liste = befunde[art as keyof typeof befunde];
+    if (liste.length) blocker++;
+    zeile(`  ${liste.length ? '✗' : '✓'} ${name}: ${liste.length}${liste.length ? ' · Häuser ' + [...new Set(liste)].slice(0,TOP).join(', ') : ''}`);
+  }
+  zeile(`  · ${anzahl} gebaute Zugänge · ${zugang ? 'hauszugang=1' : 'Vergleich ohne Schalter'}`);
+  for (const [art, name] of Object.entries({
+    rueckseitig: 'Fensterbrüstungen ohne Sichtseite', verwaist: 'Zugänge ohne passende Tür',
+    ohneBoden: 'Zugänge ohne Einbindung', ohneStein: 'Zugänge ohne Steinrolle',
+    zuBreit: 'Fußzugänge über 1,20 m im Wiesenstreifen', ohnePodest: 'Ausgänge am Hang oder über 25 cm ohne Podest oder Stufen',
+  })) {
+    const liste = anschluss[art as keyof typeof anschluss];
+    if (zugang && liste.length) blocker++;
+    zeile(`  ${!zugang ? '·' : liste.length ? '✗' : '✓'} ${name}: ${liste.length}${liste.length ? ' · Häuser ' + [...new Set(liste)].slice(0,TOP).join(', ') : ''}`);
+  }
   if (ersetzt) zeile(`  · ${ersetzt} durch ein Hof-Modell ersetzt`);
   if (ohneGeometrie) zeile(`  · ${ohneGeometrie} ohne Geometrie (zu klein, wird nicht gebaut)`);
-  zeile(`  Lücke unter dem Haus (positiv = schwebt):  p50 ${p(luecken, .5).toFixed(2)} m · p90 ${p(luecken, .9).toFixed(2)} m · max ${groesster(luecken).toFixed(2)} m`);
+  zeile(`  Sockeltiefe unter tiefstem Boden (m):  p50 ${p(luecken, .5).toFixed(2)} m · p90 ${p(luecken, .9).toFixed(2)} m · max ${groesster(luecken).toFixed(2)} m`);
   zeile(`  Luft unter der Wand:                       p50 ${p(luft, .5).toFixed(2)} m · max ${groesster(luft).toFixed(2)} m`);
   zeile(`  Einsenkung bergseitig:                     p50 ${p(senkungen, .5).toFixed(2)} m · p90 ${p(senkungen, .9).toFixed(2)} m · max ${groesster(senkungen).toFixed(2)} m`);
   zeile(`  Überstand bergseitig (was rausschaut):     p50 ${p(ueberstaende, .5).toFixed(2)} m · p10 ${p(ueberstaende, .1).toFixed(2)} m · min ${Math.min(...ueberstaende).toFixed(2)} m`);
@@ -262,6 +335,7 @@ function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], ge
     for (const s of schlimmste.sort((a, b) => b.senkung - a.senkung).slice(0, 12))
       zeile(`      ${s.art.padEnd(8)} bei ${s.x.toFixed(0)},${s.z.toFixed(0)} — ${s.senkung.toFixed(2)} m unter Grat`);
   }
+  return { ...befunde, ...anschluss };
 }
 
 // --------------------------------------------- W3: geschlossene Körper, Umlauf
@@ -269,10 +343,10 @@ function pruefeGebaeude(jeHaus: (i: number, g: Weltdaten['gebaeude'][number], ge
 type Haus = { i: number; art: string; x: number; z: number; offen: number | null; umgedreht: number };
 
 /** Dieselben Häuser ohne Verfall, in einem eigenen Prozess: Die Schalter sind Konstanten der Module. */
-function ohneVerfall(nummern: readonly number[]): Promise<Record<string, number | null>> {
+function ohneVerfall(nummern: readonly number[]): Promise<Record<string, Vergleich>> {
   if (!nummern.length) return Promise.resolve({});
   return new Promise((ok, fehler) => {
-    const kind = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), REGION, '--referenz', nummern.join(',')],
+    const kind = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), REGION, ...(zugang ? ['--hauszugang'] : []), '--referenz', nummern.join(',')],
       { stdio: ['ignore', 'pipe', 'inherit'] });
     let text = '';
     kind.stdout.on('data', stueck => { text += stueck; });
@@ -299,9 +373,12 @@ function koerperpruefung() {
   const berichte = async () => {
     const istOffen = (o: number | null | undefined) => o === null || (o ?? 0) > OFFEN_AB;
     const auffaellig = haeuser.filter(h => istOffen(h.offen));
-    const heil = await ohneVerfall(auffaellig.map(h => h.i));
-    const baufehler = auffaellig.filter(h => istOffen(heil[h.i])), verfall = auffaellig.filter(h => !baufehler.includes(h));
-    const umgedreht = haeuser.filter(h => h.umgedreht > 0);
+    const heil = await ohneVerfall(haeuser.map(h => h.i));
+    const baufehler = haeuser.filter(({ i }) => istOffen(heil[i].offen) || (heil[i].aufmass && heil[i].offen !== 0));
+    const verfall = auffaellig.filter(h => !baufehler.includes(h));
+    const kleineBrueche = haeuser.filter(h => h.offen && h.offen <= OFFEN_AB && heil[h.i].offen === 0);
+    const umgedreht = haeuser.filter(h => h.umgedreht > 0 || heil[h.i].gleichlauf > 0);
+    const anschluss = haeuser.filter(({ i }) => heil[i].spalt > .001 || heil[i].unbedeckt || heil[i].dachrand);
     const wert = (o: number | null) => o ?? 1;
     const satz = (h: Haus) => `Haus ${h.i} (${h.art}) bei ${h.x},${h.z}`;
 
@@ -310,15 +387,19 @@ function koerperpruefung() {
     zeile(`  Offener Himmel von innen:     p50 ${(p(offenheiten, .5) * 100).toFixed(1)} % · p90 ${(p(offenheiten, .9) * 100).toFixed(1)} % · max ${(groesster(offenheiten) * 100).toFixed(1)} %`);
     zeile(`  Offen über ${OFFEN_AB * 100} %:               ${auffaellig.length} Gebäude, davon ${verfall.length} nur durch Verfall (${verfall.filter(h => h.offen === null).length} ohne Dach über dem Auge)`);
 
-    gegenBestand('offen', 'Baufehler, offen auch ohne Verfall', baufehler.map(h => ({ id: String(h.i), wert: wert(h.offen),
-      text: `${satz(h)} — ${h.offen === null ? 'kein Dach über dem Auge' : `${(h.offen * 100).toFixed(1)} % offen`}` })), OFFEN_SPIEL);
-    gegenBestand('umgedreht', 'Umgedrehte Flächen (G-128)', umgedreht.map(h => ({ id: String(h.i), wert: h.umgedreht,
-      text: `${satz(h)} — ${h.umgedreht} Kanten` })), 0);
+    zeile(`  Dachaufmaß: ${haeuser.filter(h => heil[h.i].aufmass).length} · offene Dachränder: ${anschluss.filter(h => heil[h.i].dachrand).length} · Wandspalt > 1 mm: ${anschluss.filter(h => heil[h.i].spalt > .001).length} · Wand ohne Dach: ${anschluss.filter(h => heil[h.i].unbedeckt).length}`);
+    if (anschluss.length) blocker++;
+    for (const h of anschluss.slice(0,TOP)) zeile(`  ✗ ${satz(h)} — ${JSON.stringify(heil[h.i])}`);
+    gegenBestand('offen', 'Baufehler, offen ohne Verfall', baufehler.map(h => ({ id: String(h.i), wert: wert(heil[h.i].offen),
+      text: `${satz(h)} — ${heil[h.i].offen === null ? 'kein Dach über dem Auge' : (wert(heil[h.i].offen)*STRAHLEN) + ' Strahlen'}` })), 0);
+    gegenBestand('umgedreht', 'Umgedrehte Flächen (G-128)', umgedreht.map(h => ({ id: String(h.i), wert: Math.max(h.umgedreht, heil[h.i].gleichlauf),
+      text: `${satz(h)} — ${h.umgedreht} Kanten, heil ${heil[h.i].gleichlauf}` })), 0);
 
     if (ARGS.includes('--liste')) {
       const gruppe = (liste: readonly Haus[]) => [...liste].sort((a, b) => wert(b.offen) - wert(a.offen))
-        .map(h => ({ haus: h.i, art: h.art, x: h.x, z: h.z, ort: welt.gebaeude[h.i].punkte[0], offen: h.offen, ohneVerfall: heil[h.i], umgedreht: h.umgedreht }));
-      writeFileSync(ARGS[ARGS.indexOf('--liste') + 1], JSON.stringify({ region: REGION, baufehler: gruppe(baufehler), verfall: gruppe(verfall), umgedreht: gruppe(umgedreht) }, null, 1) + '\n');
+        .map(h => ({ haus: h.i, art: h.art, x: h.x, z: h.z, ort: welt.gebaeude[h.i].punkte[0], offen: h.offen, ohneVerfall: heil[h.i].offen, umgedreht: h.umgedreht }));
+      return { region: REGION, baufehler: gruppe(baufehler), verfall: gruppe(verfall), verfallBisZweiProzent: gruppe(kleineBrueche), umgedreht: gruppe(umgedreht),
+        anschluss: anschluss.map(h => ({ haus: h.i, ...heil[h.i] })) };
     }
   };
   return { miss, berichte };
@@ -380,7 +461,7 @@ function pruefeWasser() {
 
   const schwebend = ueber.filter(d => d > WASSER_TOLERANZ).length;
   zeile(`\n[W4 Wasser]   ${kachelnMitWasser} Kacheln mit Wasser, ${vertices} Vertices geprüft (Grundgesamtheit, LOD 0)`);
-  if (!vertices) { zeile('  (kein Wasser gebaut)'); return; }
+  if (!vertices) { zeile('  (kein Wasser gebaut)'); return []; }
   if (draussen) zeile(`  ! ${draussen} Vertices ausserhalb der Region (nicht messbar, Gelände dort extrapoliert)`);
   zeile(`  Höhe über Spiegel:  p50 ${p(ueber, .5).toFixed(2)} m · p90 ${p(ueber, .9).toFixed(2)} m · p99 ${p(ueber, .99).toFixed(2)} m · max ${groesster(ueber).toFixed(2)} m`);
   for (const art of ['bach', 'fall'] as const) {
@@ -397,6 +478,7 @@ function pruefeWasser() {
   }
   gegenBestand('wasser', `Stellen mit Wasser über ${WASSER_TOLERANZ} m über seinem Spiegel`, [...gruppen].map(([id, v]) => ({ id, wert: v.d,
     text: `bei ${v.x.toFixed(0)},${v.z.toFixed(0)} — ${v.d.toFixed(2)} m (${v.n} Vertices im Umkreis)` })), .02);
+  return [...gruppen].map(([id, v]) => ({ id, ...v }));
 }
 
 // --------------------------------------------- W1b: Orte und Fundstellen auf Boden
@@ -437,11 +519,21 @@ function pruefeMarken() {
 zeile('\nGeometrie-Tor — ADR-0005 W1/W3/W4/W5');
 zeile(`Region ${REGION} im Spielstand: ${welt.gebaeude.length} Gebäude · ${feld.breiteMeter.toFixed(0)}×${feld.tiefeMeter.toFixed(0)} m`);
 const koerper = koerperpruefung();
-pruefeGebaeude(koerper.miss);
-await koerper.berichte();
-pruefeWasser();
+const haussitz = pruefeGebaeude(koerper.miss);
+if (REGION === 'oental') {
+  const { gras, blueten } = await pruefeHangwiese(spiel);
+  // Vergleichsbestand im 8-m-Halbkreis neben dem Zugang, Zweigstand vor der Nachbesserung.
+  const fehlt = gras < 9 || blueten < 2;
+  if (fehlt) blocker++;
+  zeile(`  ${fehlt ? '✗' : '✓'} Bergwiesenprobe 1871 neben dem Zugang: ${gras} hohe Gräser, ${blueten} Blüten`);
+}
+const liste = await koerper.berichte();
+const wasser = pruefeWasser();
+if (liste) writeFileSync(ARGS[ARGS.indexOf('--liste') + 1], JSON.stringify({ ...liste, haussitz, wasser }, null, 1) + '\n');
 pruefeMarken();
 if (ARGS.includes('--bestand')) {
+  if (blocker && Object.entries(heute).some(([art, eintraege]) => art !== 'wasser' && Object.keys(eintraege).length))
+    throw Error('Hausbefunde dürfen nicht als Bestand eingetragen werden');
   BESTAND[REGION] = heute;
   writeFileSync(BESTAND_PFAD, JSON.stringify(BESTAND, null, 1) + '\n');
   zeile('\nBestand eingetragen: tools/geometrie-bestand.json');

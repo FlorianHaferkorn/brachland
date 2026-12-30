@@ -1,4 +1,5 @@
 /** D411. Wirkliches Schwimmen und Tauchen mit Ausrüstung, Flaschenluft und realem Wasserlot. */
+import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import { BEWEGUNG } from './tempo.js';
 
 const TAUCHEN = BEWEGUNG.tauchen;
@@ -75,7 +76,13 @@ export function neuerTauchgang(luft?: Tauchluft): Tauchgang {
   return { modus: 'oberflaeche', bereit: false, luft: neueTauchluft(luft) };
 }
 
+/** Druckverhältnis zu 1 bar Bezugsdruck der Flaschenliter, Süßwasser. */
+export function druckverhaeltnis(tiefe: number): number {
+  return 1 + PHYSIK.wasserdichte * PHYSIK.schwerkraft * tiefe / 100000;
+}
+
 function luftbedarf(d0: number, d1: number, dt: number): number {
+  if (PHYSIK_AKTIV) return LITER_PRO_SEKUNDE * druckverhaeltnis((d0 + d1) / 2) * dt;
   return LITER_PRO_SEKUNDE * (1 + (d0 + d1) / 20) * dt;
 }
 
@@ -110,7 +117,10 @@ export function tauchgangSchritt(alt: Tauchgang, y: number, dt: number, lot: Tau
   if (abtauchen && (alt.bereit || alt.modus === 'taucht') && y >= lot.sohle) {
     const naechstesY = Math.max(lot.sohle, y - SENKRECHT * dt);
     const naechsteTiefe = lot.schwimmY - naechstesY;
-    const bedarf = luftbedarf(tiefe, naechsteTiefe, dt);
+    // Beim Erreichen der Sohle gilt für den Rest des Schritts der volle Druck.
+    const sinkzeit = PHYSIK_AKTIV ? Math.min(dt, (naechsteTiefe - tiefe) / SENKRECHT) : dt;
+    const bedarf = luftbedarf(tiefe, naechsteTiefe, sinkzeit)
+      + (sinkzeit < dt ? luftbedarf(naechsteTiefe, naechsteTiefe, dt - sinkzeit) : 0);
     if (naechsteTiefe > 0 && alt.luft.liter >= bedarf + aufstiegsluft(naechsteTiefe)) {
       return { gang: { modus: 'taucht', bereit: false, luft: { ...alt.luft, liter: alt.luft.liter - bedarf } }, y: naechstesY };
     }

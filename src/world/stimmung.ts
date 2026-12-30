@@ -6,6 +6,7 @@
  * Hier hängt nichts davon: nur Farben, Zahlen und die Palette. Die Szene importiert von hier und
  * reicht `STIMMUNG` weiter.
  */
+import { PHYSIK } from '../engine/physik.js';
 import { PALETTE } from './palette.js';
 import { HAUFENWOLKEN_AN, KLARLUFT_AN, KRONENDICHT_AN, TAGLICHT_AN } from './echt.js';
 import { AKTIVE_REGION } from '../spiel/region.js';
@@ -64,6 +65,10 @@ export interface Atmosphaere {
 }
 
 export interface Stimmung {
+  /** D1561: nur im klaren Tagesfenster des laufenden Spiels. */
+  mittagslicht?: { anteil: number; profil: Float32Array };
+  /** Horizontale Richtung zur Sonne und Stärke des Dämmerungssaums. */
+  kalender?: { ost: number; sued: number; saum: number };
   himmel: string; nebel: string; nebelNah: number; nebelFern: number;
   sonne: string; sonneStaerke: number; umgebung: string; umgebungStaerke: number;
   sonnenstand: readonly [number, number, number];
@@ -447,8 +452,9 @@ STIMMUNG.mittag = { ...STIMMUNG.klartag, sonne: '#ffeacb', sonneStaerke: 5.2, um
  * D1068: Luft eines klaren Herbsttags in Mitteleuropa: wenig, feiner, fast weißer Dunst. Der Goldnebel der Zielbilder ist
  * dagegen dichter, schluckender Rauch (`zielbild.atmosphaere`); er gibt auch mittags einen gelbbraunen Horizont.
  */
+const klar = PHYSIK.mittagshimmel.klarluft;
 export const KLARLUFT: Atmosphaere = {
-  rayleigh: 1, aerosol: .12, angstroem: 1.3, albedo: [.97, .97, .97], g: .76, aerosolHoehe: 1500, ozon: 1, bodenAlbedo: .2, dunstTiefe: .02,
+  ...klar, albedo: [klar.albedo, klar.albedo, klar.albedo],
 };
 /**
  * D1068: `mittag` unter klarer Luft. Alle Farben und Stärken kommen aus **einer** Himmelsrechnung (`rechneHimmel`, Sonne 42,3°

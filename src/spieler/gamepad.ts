@@ -12,6 +12,7 @@
  * Nicht erprobt: Verhalten an echten Geräten (Xbox, DualSense, 8BitDo) und in Safari — nur
  * `mapping === 'standard'` wird gelesen, andere Geräte bleiben stumm (MDN „Gamepad.mapping“).
  */
+import { CONTROLLER } from './controller.js';
 import { BELEGUNG_DATEN, umgeschaltet } from './eingabe.js';
 
 /** Standardzuordnung der Gamepad API: Knopfindex → Name. */
@@ -76,7 +77,10 @@ export class Doppelknopf {
     }
     if (!gedrueckt && this.seit !== null) {
       if (this.haelt) hoch.push(this.halten);
-      else if (!this.tippVerworfen) { runter.push(this.tippen); hoch.push(this.tippen); }
+      // Bei einer langen Lücke zwischen zwei Abfragen darf ein gehaltener Knopf keine Rolle auslösen.
+      else if (!this.tippVerworfen && (!CONTROLLER || jetztS - this.seit < this.schwelleS)) {
+        runter.push(this.tippen); hoch.push(this.tippen);
+      }
       this.seit = null; this.haelt = false; this.tippVerworfen = false;
     }
     return { runter, hoch };
@@ -174,6 +178,16 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
   let aktivesPad: Gamepad | null = null;
   let padAbgemeldet = false;
   let schonVerbunden = false;
+  let linksGesperrt = false, rechtsGesperrt = false, stickAktiv = false;
+  const abmelden = () => {
+    if (padAbgemeldet) return;
+    padAbgemeldet = true;
+    if (!CONTROLLER) return;
+    achsen.lx = achsen.ly = achsen.rx = achsen.ry = 0;
+    achsen.verbunden = false;
+    umgeschaltet.rennen = umgeschaltet.blocken = false;
+    window.dispatchEvent(new Event('padverlust'));
+  };
   let bisLoslassen = new Set<string>();
   doppel = BELEGUNG_DATEN.doppel.map(d => ({ knopf: d.knopf, d: new Doppelknopf(d.tippen, d.halten, d.schwelleS) }));
   const doppelKnoepfe = new Set(doppel.map(d => d.knopf));
@@ -186,7 +200,7 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
     !!pad && !!aktivesPad && pad.index === aktivesPad.index && pad.id === aktivesPad.id;
   window.addEventListener('gamepaddisconnected', e => {
     // Ein erneut verbundenes Gerät kann denselben Slot und dieselbe Kennung haben.
-    if (istAktivesPad(e.gamepad)) padAbgemeldet = true;
+    if (istAktivesPad(e.gamepad)) abmelden();
     if (![...navigator.getGamepads()].some(p => p?.connected)) getrennt?.();
   });
   const anlaufen = () => { if (!laeuft) { laeuft = true; requestAnimationFrame(bild); } };
@@ -196,6 +210,8 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
     const pad = erstesPad();
     const gewechselt = !!aktivesPad && (padAbgemeldet || !istAktivesPad(pad));
     if (gewechselt) {
+      // Auch beim stillen Verschwinden aus getGamepads und bei Ersatz im selben Bild.
+      abmelden();
       for (const c of vorher) if (!doppelKnoepfe.has(c)) melde('keyup', c);
       for (const { d } of doppel) for (const c of d.trenne()) melde('keyup', c);
       vorher.clear();
@@ -211,11 +227,22 @@ export function starteGamepad(einstellung: () => PadEinstellung, getrennt?: () =
         // Ein neuer Anschluss übernimmt keine schon gehaltene Bestätigung.
         if (schonVerbunden) {
           bisLoslassen = new Set(jetzt);
+          linksGesperrt = rechtsGesperrt = CONTROLLER;
           ruckBereit = false;
         }
         schonVerbunden = true;
       }
     } else { achsen.lx = achsen.ly = achsen.rx = achsen.ry = 0; }
+    if (CONTROLLER && pad) {
+      // Beim Wiederanstecken wird jeder Stick erst in der Totzone freigegeben.
+      if (!achsen.lx && !achsen.ly) linksGesperrt = false;
+      if (!achsen.rx && !achsen.ry) rechtsGesperrt = false;
+      if (linksGesperrt) achsen.lx = achsen.ly = 0;
+      if (rechtsGesperrt) achsen.rx = achsen.ry = 0;
+      const bewegt = !!(achsen.lx || achsen.ly || achsen.rx || achsen.ry);
+      if (bewegt && !stickAktiv) window.dispatchEvent(new Event('padbewegung'));
+      stickAktiv = bewegt;
+    }
     aktivesPad = pad;
     padAbgemeldet = false;
     for (const c of bisLoslassen) {

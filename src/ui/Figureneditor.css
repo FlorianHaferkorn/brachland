@@ -1,0 +1,258 @@
+/* D1601–D1608. Die Spalte beginnt wie im Zielbild bei 44,6 %. Das Licht der
+   Bühne läuft dahinter aus. Nur der Editor selbst trägt die Oberflächenklasse. */
+.fe-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: var(--anthrazit);
+}
+.fe-buehne {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 53%;
+  cursor: grab;
+  touch-action: none;
+  mask-image: linear-gradient(to right, #000 62%, #000e 70%, #0007 80%, #0002 89%, transparent 98%);
+}
+.fe-buehne:active { cursor: grabbing; }
+.fe-spalte {
+  position: absolute;
+  inset: 6vh 2.8vw 6vh 44.6vw;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.fe-spalte > nav, .fe-reihe, .fe-kamera, .fe-feld {
+  display: flex;
+  align-items: center;
+  gap: .75vw;
+}
+.fe-reihe { flex-wrap: wrap; }
+.fe-spalte > nav { justify-content: space-between; gap: 0; }
+.oberflaeche .fe-editor .of-knopf {
+  font: 520 clamp(14px, 1.17vw, 29px)/1.28 var(--schrift) !important;
+  padding: .5em .65em;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.oberflaeche .fe-spalte nav .of-knopf {
+  flex: 1 1 auto;
+  padding-inline: .5em;
+}
+.oberflaeche .fe-spalte nav .of-knopf:not(:is(:hover,:focus,[aria-pressed=true])) {
+  color: var(--zink) !important;
+}
+html[data-tastenfokus] .fe-editor :is(button,input):focus {
+  outline-offset: 2px !important;
+  z-index: 2;
+}
+.fe-inhalt {
+  display: flex;
+  flex-direction: column;
+  /* Fester Beginn unter den Reitern, auch bei nur einer Auswahlzeile. */
+  justify-content: flex-start;
+  box-sizing: border-box;
+  margin-inline: -.6vw;
+  padding: 5vh .6vw .8vh;
+  overflow-y: auto;
+  align-items: flex-start;
+  gap: 3.2vh;
+  min-height: 0;
+}
+.fe-inhalt > * { flex-shrink: 0; }
+.fe-inhalt[aria-label="Gesicht"] { gap: 1.65vh; }
+.fe-bilder {
+  position: relative;
+  width: 100%;
+  height: min(22vh, 12vw);
+  display: flex;
+  gap: 3%;
+}
+.fe-inhalt[aria-label="Gesicht"] .fe-bilder { height: min(18vh, 12vw); }
+.fe-bilder > div { position: absolute; inset: 0; pointer-events: none; }
+.fe-bilder button {
+  position: relative;
+  flex: 1;
+  padding: 0;
+  cursor: pointer;
+  border: none;
+  background: #14151855;
+}
+.fe-bilder button:is(:hover, :focus, [aria-pressed=true]) {
+  background: radial-gradient(ellipse at bottom, #f1ede422, transparent);
+}
+.fe-bilder button[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 17% -3px;
+  height: max(6px, .7vh);
+  background: var(--klebeband);
+}
+.fe-feld { flex-wrap: wrap; }
+.fe-feld .of-rubrik, .fe-regler label, .fe-name {
+  font: 500 var(--satz)/1.3 var(--schrift);
+  letter-spacing: .095em;
+  color: var(--emaille);
+  text-transform: uppercase;
+}
+.fe-feld .of-rubrik { margin: 0; min-width: 13.75vw; }
+.fe-farbe {
+  box-sizing: border-box;
+  width: clamp(29px, 2.55vw, 58px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--zink);
+  color: var(--emaille);
+  background: transparent;
+  cursor: pointer;
+  font: 500 var(--satz)/1 var(--schrift);
+}
+.fe-farbe[aria-pressed=true] { box-shadow: 0 0 0 2px var(--anthrazit), 0 0 0 5px var(--emaille); }
+.fe-farbe[aria-pressed=true]::after {
+  content: '';
+  display: block;
+  width: 55%;
+  height: 3px;
+  background: var(--emaille);
+  box-shadow: 0 0 0 1px var(--anthrazit);
+  margin: auto;
+}
+.fe-farbe:hover { border-width: 3px; }
+.fe-regler { width: 100%; }
+.fe-regler label {
+  display: grid;
+  grid-template-columns: 14.5vw 1fr 7vw;
+  align-items: center;
+  min-height: max(33px, 4.85vh);
+}
+.fe-regler output { text-align: right; letter-spacing: .025em; }
+.fe-regler input { min-width: 0; }
+.fe-name {
+  box-sizing: border-box;
+  padding: .6em;
+  border: none;
+  border-bottom: 2px solid var(--zink);
+  background: transparent;
+  text-transform: none;
+  width: 100%;
+}
+.fe-spalte .of-fuss { position: relative; gap: 1vw; }
+.fe-spalte .of-fuss > button:nth-child(2) { margin-right: auto; }
+.oberflaeche .fe-spalte .of-fuss button:disabled { visibility: hidden; }
+.fe-kamera {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  flex-basis: 100%;
+}
+.oberflaeche .fe-editor .fe-kamera .of-knopf {
+  order: -1;
+  font: 450 var(--klein)/1.35 var(--schrift) !important;
+  letter-spacing: .045em;
+  text-transform: none;
+}
+.oberflaeche .fe-editor .fe-kamera .of-knopf:not(:is(:hover,:focus)) {
+  color: var(--zink) !important;
+  text-shadow: var(--schatten);
+}
+.ortsfigur { display: flex; align-items: center; gap: 1em; margin: 0 0 1em; font-size: max(14px, 1em); }
+.ortsfigur > div { width: 7vh; height: 8vh; flex-shrink: 0; }
+@media (max-aspect-ratio: 3/2), (max-width: 1160px) {
+  .fe-spalte { left: 40vw; }
+  .fe-buehne { width: 45vw; }
+  .fe-spalte > nav { flex-wrap: wrap; }
+  .fe-regler label { grid-template-columns: max(155px, 17vw) 1fr max(70px, 7vw); }
+}
+@media (max-width: 960px), (max-height: 650px) {
+  .fe-spalte { overflow: auto; display: block; padding: 5px; inset-block: 2vh; }
+  .fe-inhalt { margin: 4vh 0; padding: 0; overflow: visible; }
+}
+
+/* D1601. Die drei Hauptregler und die sechs Aufnahmen haben eine gemeinsame
+   Grundlinie pro Zeile. Zusätzliche Werkzeuge bleiben im selben Tabweg. */
+@media (min-aspect-ratio: 3/2) and (min-height: 650px) and (min-width: 1161px) {
+  .fe-editor .fe-spalte {
+    inset: calc(60 * var(--u)) calc(50vw - 725 * var(--u)) calc(53 * var(--u)) calc(50vw - 83 * var(--u));
+    grid-template-rows: calc(83 * var(--u)) calc(44 * var(--u)) minmax(0, 1fr) calc(44 * var(--u));
+  }
+  .fe-editor .fe-spalte .of-titel {
+    font: 480 calc(37 * var(--u))/1.12 var(--schrift) !important;
+    transform: scaleY(1.23);
+    transform-origin: bottom;
+    letter-spacing: .19em;
+    padding: calc(4 * var(--u)) 0 0;
+    margin-bottom: calc(28 * var(--u)) !important;
+  }
+  .fe-editor .fe-spalte nav {
+    display: grid;
+    grid-template-columns: 16% 14% 17% 12% 12% 18% 11%;
+  }
+  .fe-editor .fe-spalte nav .of-knopf {
+    font: 440 calc(18 * var(--u))/1.2 var(--schrift) !important;
+    letter-spacing: .135em;
+    padding: 0;
+    min-height: calc(35 * var(--u));
+    transform: scaleY(1.36);
+  }
+  .fe-editor .fe-spalte nav .of-knopf:first-child { text-align: left; }
+  .fe-editor .fe-spalte nav .of-knopf:last-child { text-align: right; }
+  .fe-inhalt[aria-label="Gesicht"] {
+    padding-top: calc(40 * var(--u));
+    gap: calc(17 * var(--u));
+  }
+  .fe-inhalt[aria-label="Gesicht"] .fe-bilder {
+    height: calc(183 * var(--u));
+    margin-bottom: calc(40 * var(--u));
+  }
+  .fe-bilder button[aria-pressed=true]::after { display: none; }
+  .fe-bilder button[aria-pressed=true] {
+    background: radial-gradient(ellipse at bottom, #f1ede425, transparent);
+    box-shadow: inset 0 0 1.5em #f1ede40d;
+  }
+  .fe-inhalt[aria-label="Gesicht"] .fe-bilder + .fe-regler label {
+    grid-template-columns: calc(152 * var(--u)) calc(440 * var(--u));
+    padding-left: calc(55 * var(--u));
+    min-height: calc(51 * var(--u));
+  }
+  .fe-editor .fe-regler label span {
+    font: 440 calc(18 * var(--u))/1.1 var(--schrift);
+    transform: scaleY(1.38);
+    letter-spacing: .14em;
+  }
+  .fe-editor .fe-regler input[type=range] {
+    background-image: linear-gradient(#858482,#858482);
+  }
+  .fe-editor .fe-regler input[type=range]::-webkit-slider-thumb {
+    background: #aca9a3;
+    width: calc(13 * var(--u));
+    height: calc(13 * var(--u));
+  }
+  .fe-editor .fe-regler input[type=range]::-moz-range-thumb {
+    background: #aca9a3;
+    width: calc(13 * var(--u));
+    height: calc(13 * var(--u));
+  }
+  .fe-editor .fe-weitere { margin-left: calc(40 * var(--u)); }
+  .fe-editor .fe-spalte .of-fuss > .of-knopf {
+    font: 450 calc(20 * var(--u))/1.2 var(--schrift) !important;
+    letter-spacing: .16em;
+    min-height: calc(32 * var(--u));
+    transform: scaleY(1.35);
+    padding-block: 0;
+  }
+  .fe-editor .fe-spalte .of-fuss > .of-knopf:last-of-type { padding-right: .25em; }
+  .fe-kamera {
+    position: absolute;
+    /* Linker Bildrand mit demselben Einzug wie rechts die Fußaktionen. */
+    left: calc(-642 * var(--u));
+    width: max-content;
+    align-self: center;
+  }
+  .fe-kamera .of-taste {
+    position: absolute;
+    bottom: 100%;
+    left: .65em;
+    width: max-content;
+    text-shadow: var(--schatten);
+  }
+  .fe-kamera:not(:hover,:focus-within) .of-taste { display: none; }
+}

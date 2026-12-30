@@ -2,7 +2,8 @@
  * D760: Haar der Brachgängerin als Karten entlang geführter Bahnen: vom Scheitel über die Schläfen zum Knoten, dazu lose
  * Locken und Flaum. Form nach dem Zielbild G-150, Kopfhaut und Ansatz aus dem Unterhaar der Studie. Reines Node, fester Saatwert.
  */
-export const FELDER = 8, VOLL = 7;
+/** D1402: Wer Vollbart trägt, hat zwei Felder mehr im Strähnenbild (`BARTHAAR` in `haarfoto.mjs`). */
+export const FELDER = process.env.FIGUR === 'foerster' ? 10 : 8, VOLL = 7;
 /** Gleicht die mittlere Helligkeit des Strähnenbilds an die Haarfarbe in `held.ts` an. */
 const HELL = 1;
 /** Helligkeitsunterschied zwischen einzelnen Haaren (1 = voll). Aus Gesprächsnähe fallen mehrere Haare auf einen Bildpunkt, mit vollem Unterschied sah das nach Draht aus (D922). */
@@ -260,8 +261,8 @@ const BUESCHEL = [ // Büschel, Strähnen je Büschel, Halbmesser, freie Strähn
   [5, 44, .125, 70, .034, 3.1, .11], [6, 38, .11, 70, .040, 3.7, .11], [5, 44, .13, 70, .046, 2.6, .11], [4, 30, .085, 34, .055, 3.3, .14], [4, 28, .08, 34, .065, 2.7, .14], [2, 26, .085, 12, .085, 2.2, .16], [2, 22, .075, 14, .10, 1.7, .16], [8, 44, .10, 160, .018, 2, 0],
 ];
 export async function haarbild(kb = 192, h = 1024) {
-  const b = kb * FELDER, d = new Uint8Array(b * h * 4), zufall = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
-  for (let k = 0; k < FELDER; k++) {
+  const b = kb * BUESCHEL.length, d = new Uint8Array(b * h * 4), zufall = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
+  for (let k = 0; k < BUESCHEL.length; k++) {
     const voll = k === VOLL, [nb, je, rb, frei, wh, wz, versatz] = BUESCHEL[k], hoehe = new Float32Array(kb * h).fill(-9), licht = new Float32Array(kb * h).fill(.3), deck = new Float32Array(kb * h), ph = 6.28 * zufall(k + 900); if (voll) deck.fill(1);
     for (let i = 0; i < frei + nb * je; i++) {
       const q = 1000 * k + i * 7.31, los = i < frei, c = los ? -1 : (i - frei) % nb, z = 500 + 31 * k + c * 3.7, mitte = los ? .06 + .88 * zufall(q) : (c + .5 + .5 * (zufall(z) - .5)) / nb, o = los ? 0 : (zufall(q + 1) + zufall(q + 2) - 1) * 1.15;

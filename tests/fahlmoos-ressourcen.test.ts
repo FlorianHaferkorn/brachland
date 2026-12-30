@@ -299,7 +299,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     const fundtasten = { oeffne() {}, istAktiv: () => false };
     const regentenPad = { schliesse() {} }, regententasten = new RegentenEingabe();
     const REGION = region, AKTIVE_REGION = REGION.id, REGENT_ID = REGION.regent;
-    const START_KREATUR = 'grathorn', TEAM_MAX = 6, KAMPFPLATZ = false, MESSADRESSE = false, BEWOHNER_AN = false, REGENT_PHASE = 0;
+    const START_KREATUR = 'grathorn', TEAM_MAX = 6, KAMPFPLATZ = false, MESSADRESSE = false, OBERFLAECHE = true, BEWOHNER_AN = false, WETTER_AN = false, REGENT_PHASE = 0;
     const weltRef = { current: weltdaten }, ZUFLUCHT_PROBE = null;
     const ORTSPARAMETER = new URLSearchParams(), REGENTENTEXTE = REGENTEN.get(REGENT_ID).ortstexte;
     let wartet = Promise.resolve();
@@ -315,6 +315,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
       weltKampfRef.current = weltKampf = { ...v, abschluss: neuerKampfabschluss() };
       return true;
     };
+    const lernbogen = undefined, verbraucht = new Set(stand.besiegt);
     const gereinigte = { has: id => stand.gereinigt.includes(id) };
     const auftragstiere = { jagd: new Set(), pflege: new Set() };
     const istBefallen = id => !stand.geheilt.includes(REGENT_ID)

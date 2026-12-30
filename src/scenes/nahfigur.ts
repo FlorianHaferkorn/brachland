@@ -7,6 +7,8 @@
  * Den Schatten wirft immer die Hülle des Fernmodells, er ändert sich beim Wechsel nicht.
  * Ohne Pfad (alle anderen Bewohner) tut der Haken nichts.
  */
+import { GELENKE_AN } from '../figur/gelenke.js';
+import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -14,10 +16,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { bindeAnSkelett, legeGestaltAn, nutzeSchattenhuelle, type HeldWahl } from '../spieler/held.js';
 import { bereiteLagen, lagenbilder } from '../spieler/lagenstoff.js';
+import { SCHNEIDER_AN, schneiderBild } from '../spieler/schneiderstoff.js';
 import { bereiteBild, uebersetze, zeichenziel } from './vorladen.js';
 import { straehnenBereit } from '../spieler/straehnen.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { begrenzeFigur, FIGURGRENZE_AN } from '../world/figurgrenze.js';
+import { BILDZEIT_AN } from '../world/pflanzensicht.js';
 
 /** Meter zur Kamera: laden, zeigen, wieder ablösen. Bei 18 m ist die Figur rund 90 von 900 Bildpunkten hoch. */
 export const NAH = { laden: 60, zeigen: 18, loesen: 22 } as const;
@@ -49,7 +53,7 @@ const naechstesBild = () => new Promise<void>(r => { requestAnimationFrame(() =>
 /** D929: Bilder, die in allen feinen Figuren gleich sind (`tests/bewohnerfein.test.ts` prüft das), liegen nur einmal auf der Karte. */
 export const GETEILTE_BILDER: ReadonlySet<string> = new Set(['Haarfoto', 'Haarfoto rein']);
 /** Bilder mit Deckkraft. `bereiteBild` wirft sie weg, das Haar stünde als schwarze Platten da (D1226). `tests/bewohnerfein.test.ts` prüft die Dateien dagegen. */
-export const BILDER_MIT_DECKUNG: ReadonlySet<string> = new Set([...GETEILTE_BILDER, 'Haarkarte']);
+export const BILDER_MIT_DECKUNG: ReadonlySet<string> = new Set([...GETEILTE_BILDER, 'Haarkarte', 'Haarfoto mit Bart']);
 const geteilt = new Map<string, { bild: THREE.Texture; nutzer: number }>();
 const BILDER = ['map', 'normalMap', 'roughnessMap', 'alphaMap'] as const;
 export function teileBilder(m: THREE.MeshStandardMaterial): void {
@@ -68,6 +72,10 @@ export function gibBilderFrei(m: THREE.MeshStandardMaterial): void {
     if (da?.bild === t) { if (--da.nutzer) continue; geteilt.delete(t.name + k); }
     t.dispose();
   }
+  // D1575: Die private Faltenkarte der Försterprobe liegt neben den Lagen.
+  if (m.userData.stofffall === true) m.aoMap?.dispose();
+  // D1690: Die Stoffmaske liegt im Emissionskanal, Verdeckung und Metall teilen die Rauheitskarte.
+  if (m.name === 'Schneider') m.emissiveMap?.dispose();
   for (const t of lagenbilder(m)) t.dispose();
 }
 
@@ -75,7 +83,7 @@ export interface Nahfigur { schritt(dt: number, abstand: number, gespraech: bool
 
 export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: THREE.Object3D, gruppe: RefObject<THREE.Group | null>, ebene: number): Nahfigur | null {
   const { gl, camera, scene } = useThree();
-  const stand = useRef<{ laedt: boolean; abstand: number; fein: THREE.Group | null; bereit: boolean; an: boolean; lid: ReturnType<typeof baueLidschlag>; satz: { text: string } | null; lauf: number }>(null);
+  const stand = useRef<{ laedt: boolean; abstand: number; fein: THREE.Group | null; bereit: boolean; an: boolean; lid: ReturnType<typeof baueLidschlag>; satz: { text: string } | null; lauf: number; paletten?: Set<THREE.Skeleton> }>(null);
   useEffect(() => {
     if (pfad) nutzeSchattenhuelle(fern, ebene);
     const s = stand.current = { laedt: false, abstand: Infinity, fein: null, bereit: false, an: false, lid: null, satz: null, lauf: 0 } as NonNullable<typeof stand.current>;
@@ -87,6 +95,10 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
         o.geometry.dispose();
         for (const m of new Set([o.material].flat() as THREE.MeshStandardMaterial[])) { gibBilderFrei(m); m.dispose(); }
       });
+      // bindeAnSkelett teilt die Knochen mit dem Fernmodell, die Palette
+      // gehört der Nahfigur. Der Vorlauf kann sie schon vor dem Zeigen anlegen.
+      s.paletten?.forEach(p => p.dispose());
+      s.paletten = undefined;
       for (const o of leichteNetze(fern)) o.visible = true;
       s.fein = null; s.lid = null; s.bereit = s.an = false; s.laedt = true;
     };
@@ -111,6 +123,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           const warte = async () => { await naechstesBild(); return lebt(); };
           if (!await bereiteLagen(fein, warte)) return;
           legeGestaltAn(fein, wahl);
+          if (GELENKE_AN) bereiteGelenke(fein);
           await straehnenBereit(); // D1232: mit `?straehnen=0` sofort
           if (!lebt()) return;
           fein.traverse(o => { o.castShadow = false; if (o.name === 'Schattenhuelle') o.visible = false; });
@@ -119,7 +132,10 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
           if (FIGURGRENZE_AN) begrenzeFigur(fein, new THREE.Vector3(0, 1, 0), 2.4);
           // Bilder und Programme vorher auf die Karte, sonst stockt das Bild beim ersten Zeigen.
           const stoffe = new Set<THREE.MeshStandardMaterial>();
-          fein.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) stoffe.add(m as THREE.MeshStandardMaterial); });
+          fein.traverse(o => {
+            if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) stoffe.add(m as THREE.MeshStandardMaterial);
+            if (BILDZEIT_AN && o instanceof THREE.SkinnedMesh) (s.paletten ??= new Set()).add(o.skeleton);
+          });
           for (const m of stoffe) teileBilder(m);
           s.fein = fein; // Ab hier räumt der Abbau oben mit auf.
           for (const t of new Set([...stoffe].flatMap(m => [...Object.values(m), ...lagenbilder(m)]).filter((t): t is THREE.Texture => t instanceof THREE.Texture && !!t.image))) {
@@ -128,9 +144,19 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
             gl.initTexture(t);
             if (eigen) (t.source.data as ImageBitmap).close();
           }
+          // D1690: Die gemeinsame RGBA-Reihe liegt nur am Shader. Ihr Alpha
+          // enthält die Rauheit und darf nicht durch die undurchsichtige Leinwand.
+          if (SCHNEIDER_AN) for (const m of stoffe) if (m.name === 'Schneider') {
+            const karte = await schneiderBild(m);
+            if (!lebt()) return;
+            if (karte) {
+              if (!await warte()) return;
+              gl.initTexture(karte);
+            }
+          }
           const ziel = await zeichenziel(scene, camera, warte);
           if (ziel === undefined || !lebt()) return;
-          await uebersetze(gl, fein, camera, scene, ziel);
+          await uebersetze(gl, fein, camera, scene, ziel, BILDZEIT_AN ? warte : undefined);
           if (!lebt() || !gruppe.current) return;
           fein.visible = false;
           gruppe.current.add(fein);
@@ -141,6 +167,7 @@ export function useNahfigur(pfad: string | null, wahl: HeldWahl | null, fern: TH
       const an = zeigtNah(abstand, s.an);
       if (an !== s.an) { s.an = an; s.fein.visible = an; for (const o of leichteNetze(fern)) o.visible = !an; }
       if (an) s.lid?.schritt(Math.min(dt, .1), gespraech);
+      if (GELENKE_AN) stelleGelenke(s.fein, camera.position, fern);
       // Nach `schritt`: Beim ersten Satz zögert sie, der Mund wartet so lange.
       if (an && satz !== s.satz) { s.satz = satz; s.lid?.sprich(satz?.text ?? null); }
     },

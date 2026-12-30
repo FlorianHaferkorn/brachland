@@ -1,3 +1,5 @@
+import { DORFHEUTE_AN } from './dorfheute.js';
+import dorf from '../../content/dorfheute.json';
 /**
  * BRACHLAND — Wege und Gewässer als Bänder auf den Kacheln
  *
@@ -18,6 +20,11 @@
  * Nebenwirkung, die genauso wichtig ist: Bänder werden jetzt wie das Gelände
  * nach Entfernung ausgeblendet.
  */
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { REGENBILD_AN } from '../spiel/region.js';
+import { BACHFEIN } from '../spiel/bachfein.js';
+import { wildbachband } from './wildbach.js';
+import { fliessTempo } from '../engine/wasserphysik.js';
 import * as THREE from 'three';
 import { BACHPLATZ_AN, BANDSCHMIEGE_AN, UFERSCHLUSS_AN, GARTENVERFALL_AN, GEWAESSER_ECHT, WEHRUFER_AN, WELTLOOK_AN, HAUSFRONT_AN, KOLLAPS_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from './echt.js';
 import type { Strassenkulisse, WohnwegQuerschnitt } from '../data/schema.js';
@@ -35,7 +42,7 @@ import { KACHEL, LOD_STUFEN, FELDWEG_TEILE, hoeheAufFlaeche, spiegelAufFlaeche,
          type HoehenFeld, type Kachel } from './lod.js';
 
 /** Wie hoch die Wasserfläche über dem Gelände liegt. */
-const WASSER_UEBER_GRUND = 0.06;
+export const WASSER_UEBER_GRUND = 0.06;
 export { WEG_UEBER_GRUND };
 
 /**
@@ -68,6 +75,8 @@ export interface Bandstueck {
   fall: boolean;
   /** Für Flächenfreihaltung erhalten, durch die Querschnittprobe gezeichnet. */
   querschnitt?: true;
+  /** D1721. Am Vorplatz liegen die Platten auf den einzelnen Geländedreiecken. */
+  vorplatz?: readonly [boolean, boolean];
   /** Fließachse mal Geschwindigkeit, Tiefenmaß und Wasserklasse (0 klar, 1 humos, 2 Moorgraben). */
   wasserlauf?: readonly [number, number, number, number];
   /** Kartierter Entwässerungsgraben. Bäche behalten ihr eigenes Ufer. */
@@ -106,6 +115,8 @@ export interface Wegbelag {
   erdpfad?: boolean;
   /** Kartierter Asphalt oder gebundene Straßenklasse ohne genauere Belagsangabe. */
   asphalt?: boolean;
+  /** Nur die Darstellung. Breite Zufahrt ohne Angabe zum Belag. */
+  alteZufahrt?: boolean;
   /** Halbe Wegbreite und freie Endstationen in Metern, -1 an angeschlossenen Enden. */
   pfadprofil?: [number, number, number];
 }
@@ -173,6 +184,11 @@ export function wegoberflaeche(weg: Weltdaten['wege'][number], zustand?: Strasse
   const belag = zustand ? { ...basis, verfall: zustand.verfall, bodensaum: zustand.bodensaum }
     : belagNachQuelle(basis, oberflaeche);
   const asphalt = oberflaeche ? oberflaeche === 'asphalt' : basis.franse < .3;
+  // Wie wegTest in props.ts ab 3,8 m eine befestigte Zufahrt annehmen.
+  // Die Quelle und die Abfrage für den geometrischen Asphaltbruch bleiben unverändert.
+  if (DORFHEUTE_AN && !zustand && !oberflaeche && weg.art === 'service' && fahrbahnbreite(weg) >= 3.8) {
+    return { ...belag, asphalt, alteZufahrt: true };
+  }
   return { ...belag, asphalt };
 }
 
@@ -262,6 +278,7 @@ function erdpfadeAnKachelraendern(feld: HoehenFeld, wege: Bandsatz['wege']): Map
 export function zerlegeBaender(
   welt: Weltdaten, feld: HoehenFeld, strassen?: ReadonlyMap<number, Strassenkulisse['wege'][number]>,
   bewohnteOrte?: readonly (readonly [number, number])[], moor = false, talwege = false,
+  hausmodelle?: ReadonlyMap<number, unknown>,
 ): Bandsatz {
   const [sued, west, nord, ost] = welt.bbox;
   const zuWelt = (lat: number, lon: number): [number, number] => [
@@ -336,7 +353,10 @@ export function zerlegeBaender(
         if (wasserart) {
           const graben = wasserart === 'ditch' || wasserart === 'drain';
           if (graben) stueck.graben = true;
-          const tempo = (graben ? .16 : .44) + Math.min(.95, Math.max(0, gefaelle)*5.5);
+          const tempo = PHYSIK_AKTIV
+            ? fliessTempo((spiegelAufFlaeche(feld,x1,z1)-spiegelAufFlaeche(feld,x2,z2))/(len/teile),
+                2*b, gewaesserTiefe(wasserart), len/teile)
+            : (graben ? .16 : .44) + Math.min(.95, Math.max(0, gefaelle)*5.5);
           const humus = feld.biom(x1 + 3*stueck.nx,z1 + 3*stueck.nz) === 'moor'
             || feld.biom(x1 - 3*stueck.nx,z1 - 3*stueck.nz) === 'moor';
           stueck.wasserlauf = [dx/len*tempo, dz/len*tempo, gewaesserTiefe(wasserart), moor && graben ? 2 : humus ? 1 : 0];
@@ -414,11 +434,12 @@ export function zerlegeBaender(
       WOHNWEGQUERSCHNITT_AN ? zustand?.querschnitt : undefined,
       weltbelag, undefined, weg.quelle?.osmId);
   }
+  if (feld.hausweg) schliesseVorplatz(satz.wege, feld.hausweg);
   satz.erdpfadeUeberhang = erdpfadeAnKachelraendern(feld, satz.wege);
 
   // Nach den Wegen, weil die Gartenprüfung sie braucht: Ein Beet auf der
   // Dorfstraße ist schlimmer als kein Beet.
-  gebaeudeUndGaerten(welt, feld, zuWelt, satz, bewohnteOrte);
+  gebaeudeUndGaerten(welt, feld, zuWelt, satz, bewohnteOrte, hausmodelle);
 
   for (const teich of feld.teiche) verteileStillwasser(feld, satz, teich);
   return satz;
@@ -522,7 +543,7 @@ const GARTEN_PFLEGE_RADIUS = 25;
 function gebaeudeUndGaerten(
   welt: Weltdaten, feld: HoehenFeld,
   zuWelt: (lat: number, lon: number) => [number, number], satz: Bandsatz,
-  bewohnteOrte?: readonly (readonly [number, number])[],
+  bewohnteOrte?: readonly (readonly [number, number])[], hausmodelle?: ReadonlyMap<number, unknown>,
 ): void {
   const huellen = welt.gebaeude.map(g => {
     const p = g.punkte.map(([lat, lon]) => zuWelt(lat, lon));
@@ -575,6 +596,8 @@ function gebaeudeUndGaerten(
   };
 
   welt.gebaeude.forEach((g, i) => {
+    // Der Umriss bleibt für Nachbargärten gesperrt. Eigenes Zubehör kommt aus dem Modell.
+    if (hausmodelle?.has(i)) return;
     const h = huellen[i];
     const mx = (h.minX + h.maxX) / 2, mz = (h.minZ + h.maxZ) / 2;
     const [kx, kz] = kachelAn(feld, mx, mz);
@@ -668,13 +691,48 @@ function verbindeWegknick(vor: Bandstueck, nach: Bandstueck, x: number, z: numbe
   vor.bz = nach.az = z + kz * versatz;
 }
 
+/** D1721. Ein Knick am Wechsel der OSM-Nummer braucht dieselbe Gehrung
+ * wie innerhalb eines Wegs. Nur Zweierknoten mit passender Breite verbinden. */
+function schliesseVorplatz(wege: Bandsatz['wege'], amHaus: (x: number,z: number)=>boolean) {
+  const knoten = new Map<string, Bandstueck[]>();
+  for (const stuecke of wege.values()) for (const st of stuecke) {
+    const a = amHaus(st.ax,st.az), b = amHaus(st.bx,st.bz);
+    if (!a && !b) continue;
+    if (!st.querschnitt && st.weltbelag?.asphalt && !st.weltbelag.bodensaum) st.vorplatz = [a,b];
+    for (const [x,z] of [[st.ax,st.az],[st.bx,st.bz]]) {
+      const key = x.toFixed(5)+','+z.toFixed(5);
+      const gruppe = knoten.get(key);
+      if (gruppe) gruppe.push(st); else knoten.set(key,[st]);
+    }
+  }
+  for (const gruppe of knoten.values()) {
+    if (gruppe.length !== 2) continue;
+    const [a,b] = gruppe;
+    if (!a.vorplatz || !b.vorplatz || a.osmWeg === b.osmWeg) continue;
+    const [vor,nach] = Math.hypot(a.bx-b.ax,a.bz-b.az)<.0001 ? [a,b] : [b,a];
+    const halb = Math.hypot(vor.nx,vor.nz);
+    if (Math.hypot(vor.bx-nach.ax,vor.bz-nach.az)>.0001 || Math.abs(halb-Math.hypot(nach.nx,nach.nz))>.0001) continue;
+    verbindeWegknick(vor,nach,vor.bx,vor.bz,halb,0,.49*Math.min(vor.v2-vor.v1,nach.v2-nach.v1));
+  }
+}
+
 /** Schließt die letzten 28 Prozent jeder Fahrbahnhälfte auf dem jeweiligen
  * Geländedreieck an. Die volle Deckung in der Mitte behält die bisherige Ebene. */
-function schliesseWegsaum(feld: HoehenFeld, schritt: number, positionen: number[], uvs: number[]): number {
+function schliesseWegsaum(feld: HoehenFeld, schritt: number, positionen: number[], uvs: number[], st?: Bandstueck): number {
   const ecken: number[][] = [];
   const pos = positionen.splice(-18), uv = uvs.splice(-12);
   for (let i = 0; i < 6; i++) ecken.push([pos[3*i], pos[3*i+2], pos[3*i+1], uv[2*i], uv[2*i+1]]);
-  const raster = { ursprung: [-feld.breiteMeter/2, -feld.tiefeMeter/2] as [number,number], schritt };
+  // Am Haus trifft die geglättete Böschung direkt auf die Platten.
+  const fein = st?.vorplatz && feld.feldwegrelief && schritt===LOD_STUFEN[0].schritt;
+  const raster = { ursprung: [-feld.breiteMeter/2, -feld.tiefeMeter/2] as [number,number],
+    schritt: fein ? schritt/FELDWEG_TEILE : schritt };
+  // Am äußeren Anschluss bleibt die Kante des Bestands ungeteilt.
+  // Sonst erzeugen zusätzliche Float32-Punkte einen Spalt im Trittlot.
+  const aussen = st?.vorplatz && !st.vorplatz.every(Boolean)
+    ? (st.vorplatz[0] ? st.v2 : st.v1) : undefined;
+  // Setzung 1 cm. Bei kürzeren Abschnitten höchstens die halbe Länge.
+  const anschluss = st ? Math.min(.01,(st.v2-st.v1)/2) : 0;
+  const naht: number[][] = [];
   let anzahl = 0;
   const schreibe = (polygon: number[][], seite: number) => {
     for (let i = 1; i + 1 < polygon.length; i++) {
@@ -682,7 +740,15 @@ function schliesseWegsaum(feld: HoehenFeld, schritt: number, positionen: number[
       if ((b[1]-a[1])*(c[0]-a[0]) - (b[0]-a[0])*(c[1]-a[1]) <= 1e-8) continue;
       for (const [x,z,y,u,v] of [a,b,c]) {
         const rand = THREE.MathUtils.clamp((u*seite-.72)/.28, 0, 1);
-        const h = rand ? THREE.MathUtils.lerp(y, hoeheAufFlaeche(feld,x,z,schritt) + .009, rand) : y;
+        let h = y;
+        if (st?.vorplatz) {
+          const [an,aus] = st.vorplatz;
+          const t = (v-st.v1)/(st.v2-st.v1);
+          const gewicht = (an ? 1-t : 0)+(aus ? t : 0);
+          const auftrag = THREE.MathUtils.lerp(WEG_UEBER_GRUND,.009,rand);
+          h = THREE.MathUtils.lerp(y,hoeheAufFlaeche(feld,x,z,schritt)+auftrag,gewicht);
+        } else if (rand) h = THREE.MathUtils.lerp(y, hoeheAufFlaeche(feld,x,z,schritt) + .009, rand);
+        if (aussen !== undefined && Math.abs(Math.abs(v-aussen)-anschluss)<1e-6) naht.push([x,z,h,u,v]);
         positionen.push(x,h,z);
         uvs.push(u,v);
       }
@@ -690,11 +756,28 @@ function schliesseWegsaum(feld: HoehenFeld, schritt: number, positionen: number[
     }
   };
   for (const i of [0,3]) {
-    const dreieck = ecken.slice(i,i+3);
-    schreibe(schneideEcke(schneideEcke(dreieck, e => e[3]+.72), e => .72-e[3]), 0);
+    const dreieck = aussen === undefined ? ecken.slice(i,i+3)
+      : schneideEcke(ecken.slice(i,i+3),e=>Math.abs(e[4]-aussen)-anschluss);
+    const mitte = schneideEcke(schneideEcke(dreieck, e => e[3]+.72), e => .72-e[3]);
+    if (st) teileAmBodenraster(mitte,raster,stueck=>schreibe(stueck,0));
+    else schreibe(mitte,0);
     for (const seite of [-1,1]) {
       const rand = schneideEcke(dreieck, e => seite*e[3]-.72);
       if (rand.length >= 3) teileAmBodenraster(rand, raster, stueck => schreibe(stueck, seite));
+    }
+  }
+  if (aussen !== undefined && naht.length) {
+    const links = ecken.find(e=>e[4]===aussen && e[3]===-1)!;
+    const rechts = ecken.find(e=>e[4]===aussen && e[3]===1)!;
+    naht.sort((a,b)=>b[3]-a[3]);
+    // Ein Fächer über den letzten Zentimeter bis zum ungeteilten Rand.
+    const reihe = [rechts,...naht];
+    for (let i=1;i<reihe.length;i++) {
+      if (i>1 && reihe[i-1][3]-reihe[i][3]<1e-7) continue;
+      const dreieck = [links,reihe[i-1],reihe[i]];
+      if (aussen===st!.v2) dreieck.reverse();
+      for (const [x,z,y,u,v] of dreieck) { positionen.push(x,y,z); uvs.push(u,v); }
+      anzahl += 3;
     }
   }
   return anzahl;
@@ -801,6 +884,7 @@ function bachstreifen(feld:HoehenFeld, st:Bandstueck, bach:Bachstueck,
     for(let s=.1;s<weit;s+=.1) if(hoeheAufFlaeche(feld,x0+(innen+seite*s)*nx,z0+(innen+seite*s)*nz)>=y) return innen+seite*s;
     return innen+seite*weit;
   };
+  const gefaelle = (mix(anfang,a.y,a.anteil) - mix(ende,b.y,b.anteil)) / laenge;
   function reihe(t:number) {
     const f=mix(a.anteil,b.anteil,t);
     let y=mix(mix(anfang,ende,t),mix(a.y,b.y,t),f);
@@ -822,9 +906,11 @@ function bachstreifen(feld:HoehenFeld, st:Bandstueck, bach:Bachstueck,
       const x=mix(a.x,b.x,t)+q*nx,z=mix(a.z,b.z,t)+q*nz;
       const grund=hoeheAufFlaeche(feld,x,z), tiefe=Math.max(.005,y-grund);
       const kern=Math.max(0,1-(u-.25*bogen)**2);
-      const fluss=v*mix(1,(.47+.61*kern)*Math.min(1,.54+tiefe*1.6),f);
+      const fluss=PHYSIK_AKTIV
+        ? fliessTempo(gefaelle, 2*breite, tiefe, laenge) / Math.hypot(dx,dz)
+        : v*mix(1,(.47+.61*kern)*Math.min(1,.54+tiefe*1.6),f);
       // D1081: Über eine Stufe stürzt das Wasser; ab 2,4 m/s zeichnet das Material Schaum.
-      const sturz = !BACHPLATZ_AN ? 1 : 1+3.4*Math.min(1,Math.max(0,((a.y-b.y)/laenge-.24)/.4));
+      const sturz = PHYSIK_AKTIV || !BACHPLATZ_AN ? 1 : 1+3.4*Math.min(1,Math.max(0,((a.y-b.y)/laenge-.24)/.4));
       const rand=UFERSCHLUSS_AN && Math.abs(u)===1;
       return [x,rand?Math.min(y,grund-.01):y,z,u,mix(a.s,b.s,t),rand?.005:tiefe,dx*fluss*sturz,dz*fluss*sturz];
     });
@@ -874,7 +960,10 @@ function wehrstreifen(feld: HoehenFeld, st: Bandstueck, anfang: number, ende: nu
       const u = j/4-1;
       const a = x+u*st.nx*(1-f), b = z+mitte+u*(st.nz*(1-f)+halb*f);
       const tiefe = Math.max(.005, y-hoeheAufFlaeche(feld,a,b));
-      const tempo = zug*(.33+.67*Math.min(1,tiefe/.56))*(1-(p?.sturz ?? 0))+3.4*(p?.sturz ?? 0);
+      const tempo = PHYSIK_AKTIV
+        ? fliessTempo(davor && danach ? (davor.pegel-danach.pegel)/Math.hypot(1.2,2*versatz)
+            : (anfang-ende)/Math.hypot(dx,dz), 2*(p?.halb ?? halb), tiefe, Math.hypot(dx,dz))
+        : zug*(.33+.67*Math.min(1,tiefe/.56))*(1-(p?.sturz ?? 0))+3.4*(p?.sturz ?? 0);
       return [a,y,b,u,st.v1+t*(st.v2-st.v1),Math.cos(richtung)*tempo,Math.sin(richtung)*tempo,tiefe,-1];
     });
   }
@@ -911,13 +1000,19 @@ function liegendesBand(
   /** Nur für Wege: Farbe und Oberfläche je Vertex. */
   farben?: number[], belaege?: number[],
   erdpfadKachel?: Kachel, wasserlauf?: number[],
-  aufgabe?: { werte: number[]; schichten: number[]; lies: (osmWeg: number | undefined, x: number, z: number) => number },
+  aufgabe?: { werte: number[]; schichten: number[]; hof?: number[]; bruchpegel?: number[]; lies: (osmWeg: number | undefined, x: number, z: number, asphaltfarbe?: boolean) => number },
   pfadprofile?: number[], feldweghub?: number[], radnormalen?: number[],
 ): void {
   const s = LOD_STUFEN[Math.min(lod, LOD_STUFEN.length - 1)].schritt;
   let erdpfadRaster: ErdpfadRaster | undefined;
   let radRaster: ErdpfadRaster | undefined;
   for (const st of stuecke) {
+    if (lod===0 && feld.wildbach) {
+      const p=feld.wildbach.profil((st.ax+st.bx)/2,(st.az+st.bz)/2);
+      if (quer && p) continue;
+      // D568: Auch die Furt braucht eine offene Sohle.
+      if (!quer && [0,.5,1].some(t => (feld.wildbach!.profil(st.ax+(st.bx-st.ax)*t,st.az+(st.bz-st.az)*t)?.rand ?? Infinity)<.10)) continue;
+    }
     // Ausgewaschene Überfahrten. Ein mit der Böschung abgesenktes
     // Straßenviereck würde mitten im Bach als schräger Damm stehen.
     if (!quer && feld.wehrbett?.umfasst((st.ax+st.bx)/2,(st.az+st.bz)/2,6)) {
@@ -1009,7 +1104,7 @@ function liegendesBand(
       continue;
     }
     // D1081: Zwischen zwei Querschnitten liegen vier Meter gerades Band. Ragt dort das Gelände durch, folgt das Band ihm.
-    const geschmiegt = BANDSCHMIEGE_AN && !quer && !konkav && lod === 0 && belag?.bodensaum !== true
+    const geschmiegt = BANDSCHMIEGE_AN && !st.vorplatz && !quer && !konkav && lod === 0 && belag?.bodensaum !== true
       ? schmiege(st, [anx, anz, bnx, bnz], [al, ar, bl, br], (x, z) => hoehe(feld, x, z, s), positionen, uvs) : 0;
     if (geschmiegt) { /* schon geschrieben */ } else if (konkav) {
       positionen.push(
@@ -1028,12 +1123,22 @@ function liegendesBand(
       );
       uvs.push(-1, st.v1, 1, st.v1, -1, st.v2, 1, st.v1, 1, st.v2, -1, st.v2);
     }
-    const bodensaum = belag?.bodensaum === true;
+    const bodensaum = belag?.bodensaum === true || !!st.vorplatz;
     const asphalt = st.weltbelag?.asphalt ?? false;
+    const altdecke = asphalt || !!st.weltbelag?.alteZufahrt;
+    const deckfarbe = st.weltbelag?.alteZufahrt ? WEGBELAG.residential : belag;
     const bruch = aufgabe && asphalt && !geschmiegt && !bodensaum && !konkav && lod < 2
-      ? schneideAsphaltbruch(st, feld, s, positionen, uvs, aufgabe.lies) : undefined;
-    const ecken = bodensaum ? schliesseWegsaum(feld, s, positionen, uvs) : geschmiegt || (bruch?.length ?? 6);
-    if (farben && belaege) belagSchreiben(belag, ecken, farben, belaege);
+      ? schneideAsphaltbruch(st, feld, s, positionen, uvs, aufgabe.lies, aufgabe.bruchpegel) : undefined;
+    const ecken = bodensaum ? schliesseWegsaum(feld, s, positionen, uvs, st.vorplatz ? st : undefined) : geschmiegt || (bruch?.length ?? 6);
+    if (st.vorplatz && !lod && feldweghub && feld.feldwegrelief) {
+      // Dieselbe Höhenkorrektur wie der Boden beim Ausblenden des Feinreliefs.
+      const hub = { ...feld, hoehe:feld.feldwegrelief.versatz };
+      for (let j=anfang; j<positionen.length; j+=3) {
+        const x=positionen[j], z=positionen[j+2];
+        feldweghub[j/3] = Math.round(1000*hoeheAufFlaeche(hub,x,z,s/FELDWEG_TEILE));
+      }
+    }
+    if (farben && belaege) belagSchreiben(deckfarbe, ecken, farben, belaege);
 
     // Schürze nur gegen die Naht zur nächstgröberen Kachel. Innerhalb der eigenen
     // Kachel gibt es nichts zu decken — dort ist die Abweichung null.
@@ -1053,11 +1158,18 @@ function liegendesBand(
         px, y1 - s1, pz,  qx, y2 - s2, qz,  qx, y2, qz,
       );
       uvs.push(u, st.v1,  u, st.v1,  u, st.v2,   u, st.v1,  u, st.v2,  u, st.v2);
-      if (farben && belaege) belagSchreiben(belag, 6, farben, belaege);
+      if (farben && belaege) belagSchreiben(deckfarbe, 6, farben, belaege);
+    }
+    // Der Hofradius schneidet eine dritte Zufahrt. Nur die beiden in
+    // den Ortsdaten benannten Asphaltbänder erhalten die örtliche Schicht.
+    if (aufgabe?.hof && altdecke && dorf.muster.strassen.includes(st.osmWeg ?? 0)) {
+      aufgabe.hof.push(anfang / 3, positionen.length / 3);
     }
     if (aufgabe) for (let j = anfang; j < positionen.length; j += 3) {
-      aufgabe.werte.push(belag && belag.franse < .85 ? aufgabe.lies(st.osmWeg, positionen[j], positionen[j+2]) : 0);
-      aufgabe.schichten.push(bruch?.[(j - anfang) / 3] ?? (asphalt ? 0 : -1));
+      // D1621: Die Pflege der Deckschicht ändert keine Trittfläche.
+      // schneideAsphaltbruch oben behält dafür den bisherigen Abfragewert.
+      aufgabe.werte.push(belag && belag.franse < .85 ? aufgabe.lies(st.osmWeg, positionen[j], positionen[j+2], altdecke) : 0);
+      aufgabe.schichten.push(bruch?.[(j - anfang) / 3] ?? (altdecke ? 0 : -1));
     }
     if (pfadprofile) for (let j = anfang; j < positionen.length; j += 3) pfadprofile.push(0, -1, -1);
     if (wasserlauf) {
@@ -1125,7 +1237,7 @@ function fertig(positionen: number[], uvs: number[]): THREE.BufferGeometry | nul
 
 export function baueWegKachel(
   feld: HoehenFeld, satz: Bandsatz, kachel: Kachel, lod: number, erdpfadeAmBoden = true,
-  aufgabeFuer?: (osmWeg: number | undefined, x: number, z: number) => number,
+  aufgabeFuer?: (osmWeg: number | undefined, x: number, z: number, asphaltfarbe?: boolean) => number,
 ): THREE.BufferGeometry | null {
   const k = schluessel(kachel.ix, kachel.iz);
   const eigene = satz.wege.get(k);
@@ -1137,7 +1249,9 @@ export function baueWegKachel(
   const radnormalen = lod === 0 && feld.feldwegrelief ? [] as number[] : undefined;
   const feldweghub = feld.feldwegrelief ? [] as number[] : undefined;
   const pfadprofile = satz.pfadsaum ? [] as number[] : undefined;
-  const aufgabe = aufgabeFuer && { werte: [] as number[], schichten: [] as number[], lies: aufgabeFuer };
+  const aufgabe = aufgabeFuer && { werte: [] as number[], schichten: [] as number[],
+    hof: DORFHEUTE_AN ? [] as number[] : undefined, lies: aufgabeFuer,
+    bruchpegel: REGENBILD_AN ? [] as number[] : undefined };
   liegendesBand(feld, WOHNWEGQUERSCHNITT_AN ? stuecke.filter(s => !s.querschnitt) : stuecke,
                 lod, WEG_UEBER_GRUND, hoeheAufFlaeche, false,
                 positionen, uvs, farben, belaege, erdpfadeAmBoden ? kachel : undefined, undefined, aufgabe, pfadprofile, feldweghub, radnormalen);
@@ -1158,6 +1272,15 @@ export function baueWegKachel(
   if (aufgabe) {
     g.setAttribute('aufgabe', new THREE.Float32BufferAttribute(aufgabe.werte, 1));
     g.setAttribute('bruchschicht', new THREE.Int8BufferAttribute(aufgabe.schichten, 1));
+    if (aufgabe.hof) {
+      const hof = new Uint8Array(positionen.length / 3);
+      for (let i=0; i<aufgabe.hof.length; i+=2) hof.fill(1,aufgabe.hof[i],aufgabe.hof[i+1]);
+      g.setAttribute('hofweg', new THREE.BufferAttribute(hof, 1));
+    }
+    if (aufgabe.bruchpegel) {
+      aufgabe.bruchpegel.length = positionen.length/3*2;
+      g.setAttribute('bruchpegel', new THREE.Int16BufferAttribute(aufgabe.bruchpegel, 2));
+    }
   }
   return g;
 }
@@ -1172,7 +1295,13 @@ export function baueWasserKachel(
   if (!stuecke && !teiche && !becken) return null;
   const positionen: number[] = [], uvs: number[] = [];
   const wasserlauf: number[] = [];
+  const wirbel: number[] | undefined = feld.wildbach ? [] : undefined;
+  const gang: number[] | undefined = wirbel && (BACHFEIN.pegel || BACHFEIN.schaum) ? [] : undefined;
+  const flaeche: number[] | undefined = gang && BACHFEIN.pegel ? [] : undefined;
   if (stuecke) {
+    const bach=feld.wildbach;
+    if (lod===0 && bach && stuecke.some(st=>Math.hypot(st.bx-bach.ende.x,st.bz-bach.ende.z)<.001))
+      wildbachband(bach,positionen,uvs,wasserlauf,wirbel!,gang,flaeche);
     liegendesBand(feld, stuecke, lod, WASSER_UEBER_GRUND, spiegelAufFlaeche, true,
       positionen, uvs, undefined, undefined, undefined, wasserlauf);
   }
@@ -1193,6 +1322,18 @@ export function baueWasserKachel(
   }
   const netz = fertig(positionen, uvs);
   netz?.setAttribute('wasserlauf', new THREE.Float32BufferAttribute(wasserlauf,4));
+  // Alle Kacheln einer Wassergruppe müssen dieselben Attribute tragen.
+  if (netz && wirbel) {
+    const werte = new Float32Array(wasserlauf.length);
+    werte.set(wirbel);
+    netz.setAttribute('bachwirbel', new THREE.BufferAttribute(werte, 4));
+    for (const [name, quelle] of [['bachgang',gang],['bachprofil',flaeche]] as const) {
+      if (!quelle) continue;
+      const antrieb = new Float32Array(wasserlauf.length);
+      antrieb.set(quelle);
+      netz.setAttribute(name, new THREE.BufferAttribute(antrieb, 4));
+    }
+  }
   return netz;
 }
 
@@ -1294,6 +1435,7 @@ export function baueFallKachel(
   // Ketten: das Ende eines Stücks ist der Anfang des nächsten.
   const ketten: Bandstueck[][] = [];
   for (const st of stuecke) {
+    if (lod===0 && feld.wildbach?.profil((st.ax+st.bx)/2,(st.az+st.bz)/2)) continue;
     const k = ketten[ketten.length - 1];
     const letztes = k?.[k.length - 1];
     if (letztes && endeKey(letztes.bx, letztes.bz) === endeKey(st.ax, st.az)) k.push(st);
@@ -1806,7 +1948,9 @@ export function baueGartenKachel(
   // D284: dieselbe Pflicht für die Materialrolle der Hausscans — Beete sind „keine“ (4).
   g.setAttribute('rolle', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3).fill(4), 1));
   g.setAttribute('zustand', new THREE.Float32BufferAttribute(new Float32Array(positionen.length / 3 * 2), 2));
-  if (HAUSFRONT_AN) g.setAttribute('raumUv', new THREE.Float32BufferAttribute(new Float32Array(positionen.length), 3));
+  // D1500: Dieselbe Fassadenebene wie im Hauspuffer. Bei (0,0,0) wird nie eine Ecke ausgeblendet.
+  g.setAttribute('laibung', new THREE.BufferAttribute(new Float32Array(positionen.length), 3));
+  if (HAUSFRONT_AN || DORFHEUTE_AN) g.setAttribute('raumUv', new THREE.Float32BufferAttribute(new Float32Array(positionen.length), 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
   return g;

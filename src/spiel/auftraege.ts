@@ -16,7 +16,7 @@
  *
  * Reines Modul ohne three.js und React (`tests/auftraege.test.ts`).
  */
-import type { Auftrag, Auftragsziel } from '../data/schema.js';
+import type { Auftrag, Auftragsziel, Kreatur } from '../data/schema.js';
 
 /** Was der Spielstand über einen Auftrag weiß. */
 export type Auftragsstand = 'unbekannt' | 'angenommen' | 'abgeholt';
@@ -103,13 +103,19 @@ export function werteZiel(ziel: Auftragsziel, t: Taten): Fortschritt {
   }
 }
 
-/** Ein Ziel in einem Satz — das, was unter dem Auftragstitel steht. */
-export function zielText(ziel: Auftragsziel, f: Fortschritt, satz?: Auftrag['zielsatz']): string {
+/** Ein Tierziel gilt für die ganze Linie, unabhängig von der Mutationsstufe. */
+export function zielText(
+  ziel: Auftragsziel, f: Fortschritt, satz?: Auftrag['zielsatz'],
+  kreaturen?: ReadonlyMap<string, Pick<Kreatur, 'linie'>>,
+): string {
   if (f.durchHeilung) return 'mit der Heilung erledigt';
   if (satz) return f.erfuellt ? satz.erfuellt : satz.offen;
   switch (ziel.art) {
-    case 'besiege': return `${ziel.kreatur} besiegen · ${f.ist}/${f.soll}`;
-    case 'reinige': return `${ziel.kreatur} reinigen · ${f.ist}/${f.soll}`;
+    case 'besiege':
+    case 'reinige': {
+      const name = kreaturen?.get(ziel.kreatur)?.linie ?? ziel.kreatur;
+      return `${name} ${ziel.art === 'besiege' ? 'besiegen' : 'reinigen'} · ${f.ist}/${f.soll}`;
+    }
     case 'finde':   return f.erfuellt ? 'Fundstück gelesen' : 'ein Fundstück lesen';
     case 'regent':
       if (f.direktGereinigt) return 'Regent gereinigt';

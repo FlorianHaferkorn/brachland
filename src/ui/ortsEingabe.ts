@@ -1,6 +1,8 @@
+import { CONTROLLER } from '../spieler/controller.js';
+import { blaettereDialog } from './karte.js';
 import { aktionenVon, tastenVon } from '../spieler/eingabe.js';
 import { verwerfePadTipp } from '../spieler/gamepad.js';
-import { liesRegentenPad } from './regentenPad.js';
+import { liesRegentenPad, padNachrang } from './regentenPad.js';
 
 type Knopf = Pick<HTMLElement, 'click' | 'focus' | 'hidden' | 'tabIndex' | 'dataset'> & { disabled?: boolean };
 
@@ -19,7 +21,17 @@ export function ortsFokus(liste: () => readonly Knopf[], aktiverKnopf: () => unk
       knoepfe[neu]?.focus();
     },
     bestaetige() {
-      bedienbar().find(b => b === aktiverKnopf())?.click();
+      const knoepfe = bedienbar();
+      const aktuell = knoepfe.find(b => b === aktiverKnopf());
+      const thema = aktuell?.dataset.ortThema;
+      const annahme = thema && knoepfe.find(b => b.dataset.ortAnnahme === thema);
+      (annahme || aktuell)?.click();
+    },
+    blaettere(schritt: -1 | 1) {
+      // Die beiden Seitenpfeile bleiben außerhalb der normalen Wahlfolge.
+      const pfeil = liste().find(b => b.dataset.ortSeite === String(schritt));
+      pfeil?.click();
+      return !!pfeil;
     },
   };
 }
@@ -70,6 +82,7 @@ export class OrtsEingabe {
     let bild = fenster.requestAnimationFrame(() => {
       bild = fenster.requestAnimationFrame(() => {
         if (this.phase !== 'oeffnet') return;
+        if (CONTROLLER) verwerfePadTipp('Pad:B:tippen');
         this.phase = 'offen';
         beiBereit?.();
       });
@@ -92,7 +105,8 @@ export class OrtsEingabe {
       }
       if (ort.fundAktiv()) return;
       const aktionen = aktionenVon(e.code);
-      const menue = e.code === 'Escape' || aktionen.includes('menue');
+      const menue = e.code === 'Escape' || aktionen.includes('menue')
+        || (CONTROLLER && e.code === 'Pad:B:tippen');
       const oeffnen = !this.aktiv() && !menue && aktionen.includes('interagieren') && ort.kannOeffnen()
         && !(typeof Element !== 'undefined' && e.target instanceof Element
           && e.target.closest('input, select, textarea, [contenteditable]:not([contenteditable="false"])'));
@@ -102,17 +116,21 @@ export class OrtsEingabe {
       const richtung = HOCH.has(e.code) || (e.code === 'Tab' && e.shiftKey) ? -1
         : RUNTER.has(e.code) || e.code === 'Tab' ? 1 : 0;
       const bestaetigen = BESTAETIGEN.has(e.code);
-      const imFenster = this.aktiv() && (menue || richtung !== 0 || bestaetigen || aktionen.length > 0);
+      const imFenster = this.aktiv() && (menue || richtung !== 0 || bestaetigen || aktionen.length > 0
+        || (CONTROLLER && e.code.startsWith('Pad:')));
       if (!this.verbraucht.has(e.code)) {
         if (e.altKey || e.ctrlKey || e.metaKey || (!oeffnen && !imFenster && !ortStattSprung)) return;
         this.verbraucht.add(e.code);
       }
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!frisch) return;
+      if (!frisch || (this.aktiv() && padNachrang(e.code))) return;
       if (oeffnen) ort.oeffne();
       else if (this.phase === 'offen') {
         if (menue) ort.schliesse();
+        else if ((e.code === 'ArrowRight' || e.code === 'Pad:RT' || e.code === 'Pad:Rechts') && ort.fokus.blaettere(1)) return;
+        else if ((e.code === 'ArrowLeft' || e.code === 'Pad:LT' || e.code === 'Pad:Links') && ort.fokus.blaettere(-1)) return;
+        else if (blaettereDialog(e.code)) return;
         else if (richtung) ort.fokus.wechsle(richtung);
         else if (bestaetigen) {
           // A wird im selben Pad-Bild vor Start und vor dem Steuerkreuz gemeldet.

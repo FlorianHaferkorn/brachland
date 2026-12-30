@@ -1,10 +1,16 @@
 /** D747: Nesselherde und Blattkraut an verlassenen Höfen. Gezeichnet wird nur, was im Bild steht. */
-import { useEffect, useMemo, useRef } from 'react';
+import { PHYSIK_AKTIV } from '../engine/physik.js';
+import { WIND_INSTANZ, mitWindfeld } from '../world/windfeld.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { SPIELPAUSE } from './spielbild.js';
+import { SPIELPAUSE, useSpielbild } from './spielbild.js';
 import { useGLTF } from '@react-three/drei';
 import { KRAUTARTEN, KRAUT_NAH, KRAUT_WEIT, krautInZelle, type Krautpflanze, type Krautstandort } from '../world/hofkraut.js';
+import dorf from '../../content/dorfheute.json';
+import { blockpflanzen } from '../world/dorfwiese.js';
+import { HORST_SCHWELLE, wiesengrasTextur } from '../world/grashorst.js';
+import { blendeFerne } from './Dorfpfannen.js';
 import { mitDurchlicht } from '../world/ortlicht.js';
 
 const PFAD = '/props/kraut_scan_hof.glb?v=747';
@@ -15,14 +21,16 @@ export function krautMaterial(basis: THREE.MeshStandardMaterial, zeit: { value: 
   const m = basis.clone();
   m.side = THREE.DoubleSide; m.transparent = false; m.depthWrite = true; m.alphaTest = .5;
   m.onBeforeCompile = sh => {
+    mitWindfeld(sh);
     sh.uniforms.uZeit = zeit;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uZeit;')
       .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
 #ifdef USE_INSTANCING
   // Der Stängel biegt sich quadratisch mit der Höhe; der Fuss steht fest.
-  vec3 fuss = instanceMatrix[3].xyz;
+  ${PHYSIK_AKTIV ? `${WIND_INSTANZ}
+  transformed += windLokal * (.035 * transformed.y * transformed.y);` : `vec3 fuss = instanceMatrix[3].xyz;
   float boe = sin(uZeit * 1.7 + dot(fuss.xz, vec2(.31, .23))) + .4 * sin(uZeit * 4.1 + dot(fuss.xz, vec2(1.7, 2.3)));
-  transformed.xz += .035 * boe * transformed.y * transformed.y;
+  transformed.xz += .035 * boe * transformed.y * transformed.y;`}
 #endif`);
     sh.fragmentShader = mitDurchlicht(sh.fragmentShader);
   };
@@ -96,4 +104,74 @@ export function Hofkraut({ ort, ziel }: { ort: Krautstandort; ziel: React.RefObj
     }
   });
   return <primitive object={gruppe} />;
+}
+
+type Saumort = { ort: Krautstandort; wegkante:(x:number,z:number)=>number };
+
+/** Erst nahe der Straße laden, die äußeren 24 m sind Vorlauf wie an der Halle. */
+export function Blocksaum(ort: Saumort) {
+  const [nah,setzeNah] = useState(false);
+  const {mitte,radienM} = dorf.muster.blocksaum;
+  const radius = Math.max(...radienM) + 85;
+  useFrame(({camera})=>{
+    const d = Math.hypot(camera.position.x-mitte[0],camera.position.z-mitte[1]);
+    if(!nah && d<radius+24) setzeNah(true);
+    if(nah && d>radius+40) setzeNah(false);
+  });
+  return nah ? <Blockpflanzen {...ort}/> : null;
+}
+
+/** Die hohe Schicht vor 1709 bleibt auch jenseits der bewegten Grasringe
+ * stehen. Zwei Nesselvarianten aus D747, ein Netz mit D1461-Grashorsten. */
+function Blockpflanzen({ ort, wegkante }: Saumort) {
+  const { scene } = useGLTF(PFAD);
+  const bau = useMemo(() => {
+    const zeit = { value: 0 }, gruppe = new THREE.Group(), pflanzen = blockpflanzen(ort,wegkante);
+    const lage = new THREE.Matrix4(), mass = new THREE.Vector3();
+    const karte = new THREE.PlaneGeometry(1,1).translate(0,.5,0);
+    const basis = new THREE.MeshStandardMaterial({map:wiesengrasTextur(),roughness:1});
+    const gras = krautMaterial(basis,zeit), wind = gras.onBeforeCompile;
+    basis.dispose();
+    gras.alphaTest = HORST_SCHWELLE;
+    gras.customProgramCacheKey = () => 'blocksaum-gras';
+    gras.onBeforeCompile = (sh,r) => {
+      wind.call(gras,sh,r);
+      sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+        // Dieselben vier Karten und derselbe Mip-Rand wie im Grasteppich.
+        float k = mod(floor(float(gl_InstanceID)/2.),4.);
+        vMapUv = (vec2(mod(k,2.),floor(.5*k)) + .008 + .984*vec2(uv.x,1.-uv.y))*vec2(.4,.5);`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        diffuseColor.rgb /= max(.002,diffuseColor.a);`);
+    };
+    scene.updateMatrixWorld(true);
+    const netze = [0,1,2].map(art => {
+      const auswahl = pflanzen.filter(p=>p.art===art);
+      const quelle = art===2 ? null : scene.getObjectByName(KRAUTARTEN[art]+'_fern') as THREE.Mesh;
+      const material = quelle ? krautMaterial(quelle.material as THREE.MeshStandardMaterial,zeit) : gras;
+      blendeFerne(material,68,85);
+      const anzahl = quelle ? 1 : 2;
+      const netz = new THREE.InstancedMesh(quelle?.geometry ?? karte,material,auswahl.length*anzahl);
+      let i=0;
+      for(const p of auswahl) for(let j=0;j<anzahl;j++) {
+        const h = p.hoehe;
+        lage.makeRotationY(p.drehung+j*Math.PI/2).scale(mass.set(quelle?h:1.55*h,h,h))
+          .setPosition(p.x,p.y-.025,p.z);
+        if(quelle) lage.multiply(quelle.matrixWorld);
+        netz.setMatrixAt(i++,lage);
+      }
+      netz.receiveShadow=true;
+      gruppe.add(netz);
+      return netz;
+    });
+    const grenze = new THREE.Box3().setFromObject(gruppe);
+    return {gruppe,grenze,zeit,entsorge() {
+      karte.dispose();
+      for(const n of netze) { n.material.dispose(); n.dispose(); }
+    }};
+  },[ort,scene,wegkante]);
+  useEffect(()=>()=>bau.entsorge(),[bau]);
+  // Die Sichtgrenze folgt der Kamera auch in der Pause, der Wind nur der Spielzeit.
+  useFrame(({camera})=>{ bau.gruppe.visible=bau.grenze.distanceToPoint(camera.position)<86; });
+  useSpielbild((_,dt)=>{ bau.zeit.value+=dt; });
+  return <primitive object={bau.gruppe}/>;
 }

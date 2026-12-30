@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /**
  * BRACHLAND — Witterungsanzeige
  *
@@ -18,6 +19,8 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Naehe } from '../scenes/RegionsSzene.js';
+import { WETTER } from '../spiel/wetter.js';
+import { WETTERWERTE } from '../engine/wetter.js';
 import { peilung } from '../spieler/peilung.js';
 import type { Spur } from './benutzeTechniken.js';
 
@@ -75,7 +78,7 @@ export function Witterung({ naehe, spur, ort }: {
   }, [naehe, spur, ort]);
 
   return (<>
-    <div ref={huelle} style={{
+    <div ref={huelle} className={OBERFLAECHE ? 'of-anzeige' : undefined} style={{
       position: 'fixed', left: '50%', transform: 'translateX(-50%)',
       bottom: 'calc(env(safe-area-inset-bottom, 8px) + 30px)',
       display: 'flex', alignItems: 'center', gap: 8, zIndex: 10,
@@ -97,10 +100,55 @@ export function Witterung({ naehe, spur, ort }: {
         letterSpacing: 0.3, minWidth: 42,
       }}>—</span>
     </div>
-    {spur && <div ref={spurHuelle} style={{
+    {spur && <div ref={spurHuelle} className={OBERFLAECHE ? 'of-spur' : undefined} style={{
       position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(env(safe-area-inset-bottom, 8px) + 6px)',
       zIndex: 10, pointerEvents: 'none', opacity: 0, transition: 'opacity 400ms ease', whiteSpace: 'nowrap',
       font: '11px/1.4 ui-monospace, monospace', color: '#e2d9c4', textShadow: '0 1px 2px #000',
     }}><span ref={spurText} /><span ref={spurPfeil} style={{ display: 'none', marginLeft: 6 }}>↑</span></div>}
   </>);
+}
+
+const WETTERSATZ: Partial<Record<string, string>> = {
+  nieselregen: 'Es nieselt.', landregen: 'Es regnet.', gewitter: 'Ein Gewitter zieht auf.', nebel: 'Nebel zieht auf.', foehn: 'Der Föhn kommt durch.',
+};
+const SATZ_MS = 5000;
+
+/** Was man beim Umschlag liest. Trocken und bedeckt sieht man, nur das Ende des Regens steht da. */
+export function wettersatz(vorher: { lage: string; rutschig: boolean } | undefined, jetzt: { lage: string; rutschig: boolean }): string {
+  const nass = (l?: string) => l === 'nieselregen' || l === 'landregen' || l === 'gewitter';
+  const lage = vorher?.lage === jetzt.lage ? '' : WETTERSATZ[jetzt.lage] ?? (nass(vorher?.lage) ? 'Der Regen hört auf.' : '');
+  return [lage, jetzt.rutschig && !vorher?.rutschig ? 'Der Boden ist rutschig.' : ''].filter(Boolean).join(' ');
+}
+
+/** Spieler lesen beim Wetterwechsel kurz einen Satz. Die Zahlen gehören zur Messansicht (F3). */
+export function Wetterzeile({ messung }: { messung: boolean }) {
+  const zeile = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let vorher: { lage: string; rutschig: boolean } | undefined, bis = 0;
+    const schreibe = () => {
+      const w = WETTER.aktuell, el = zeile.current;
+      if (!el) return;
+      if (!w) { el.hidden = true; return; }
+      if (!messung) {
+        const jetzt = { lage: w.lage, rutschig: w.bodennaesse > WETTERWERTE.tritt.matschAb };
+        const satz = wettersatz(vorher, jetzt);
+        vorher = jetzt;
+        if (satz) { el.textContent = satz; bis = performance.now() + SATZ_MS; }
+        el.hidden = performance.now() >= bis;
+        return;
+      }
+      const name = (art: string) => art === 'foehn' ? 'Föhn' : art[0].toUpperCase() + art.slice(1);
+      const lage = w.wechselanteil > 0 && w.wechselanteil < 1 && w.von !== w.nach
+        ? name(w.von) + ' → ' + name(w.nach) : name(w.lage);
+      const ziel = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(w.windX, -w.windZ) * 4 / Math.PI) + 8) % 8];
+      const regen = w.regenMmH > 0 ? ' · ' + w.regenMmH.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' mm/h' : '';
+      const boden = w.bodennaesse > WETTERWERTE.tritt.matschAb ? ' · Weniger Halt' : '';
+      el.hidden = false;
+      el.textContent = `${lage}${regen} · ${Math.round(w.temperaturC)} °C · Wind nach ${ziel} ${Math.round(w.windMs)} m/s${boden}`;
+    };
+    schreibe();
+    const takt = window.setInterval(schreibe, 1000);
+    return () => window.clearInterval(takt);
+  }, [messung]);
+  return <div ref={zeile} role="status" className="brach-tafel brach-meldung" style={{ top: 12, pointerEvents: 'none' }} />;
 }

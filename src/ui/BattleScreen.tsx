@@ -1,3 +1,4 @@
+import { OBERFLAECHE } from './oberflaeche.js';
 /**
  * BRACHLAND — Kampfbildschirm
  *
@@ -19,9 +20,14 @@ import { bindeKampfmenue, kampfKnoepfe } from './kampfmenueEingabe.js';
 import { fokussiereSpielfeld } from './menueSchalter.js';
 import { GEGENSTAENDE } from '../data/inhalte.js';
 import { wendeAn, wirktAuf } from '../spiel/gegenstaende.js';
+import { WETTER } from '../spiel/wetter.js';
+import { stromBonus, zunderFokus } from '../engine/wetterelemente.js';
 import type { Gegenstand, NarbenArt } from '../data/schema.js';
 
-const FARBE = {
+const FARBE = OBERFLAECHE ? {
+  hintergrund: 'var(--anthrazit)', flaeche: '#1e2023', rand: 'var(--linie)', text: 'var(--emaille)',
+  gedaempft: 'var(--zink)', signal: 'var(--emaille)', gefahr: 'var(--warnung)', kp: 'var(--emaille)',
+} : {
   hintergrund: '#0d1210',
   flaeche:     '#161d1a',
   rand:        '#2a3632',
@@ -78,7 +84,7 @@ function KaempferKarte({ k, gegner, oben }: { k: Kaempfer; gegner: Kaempfer; obe
             }}>{ELEMENT_KURZ[e] ?? e}</span>
           ))}
           {k.zustand === 'befallen' && (
-            <span style={{ color: FARBE.signal, fontSize: 10, border: `1px solid ${FARBE.signal}`,
+            <span style={{ color: OBERFLAECHE ? '#3fd9a0' : FARBE.signal, fontSize: 10, border: `1px solid ${OBERFLAECHE ? '#3fd9a0' : FARBE.signal}`,
                            borderRadius: 4, padding: '1px 4px' }}>BEFALLEN</span>
           )}
         </span>
@@ -179,6 +185,8 @@ export function Kampfbildschirm({
   const mittelBenutzt = useRef(false);
   const ergebnisId = useId();
   const regent = !!gegner.phasen?.length;
+  // Für die Dauer des Rundenkampfs gelten die Bedingungen beim Eintritt.
+  const [wetter] = useState(() => regent ? undefined : WETTER.aktuell);
   const [meldungen, setMeldungen] = useState<string[]>([regent && gegner.phasen![0].verhalten
     ? `${gegner.name} ${gegner.phasen![0].verhalten}.` : `${gegner.name} stellt sich.`]);
   /**
@@ -231,7 +239,7 @@ export function Kampfbildschirm({
 
     if (gewechselt) {
       const gm = waehleMove(gegner, ich);
-      const roh = gm ? schaden(gegner, ich, gm, zufall) : 0;
+      const roh = gm ? schaden(gegner, ich, gm, zufall, wetter) : 0;
       const d = Math.round(roh * REGELN.SHIELD_DR);
       ich.kp -= d;
       inszeniere(false, gm ?? undefined);
@@ -245,7 +253,7 @@ export function Kampfbildschirm({
         // Wirkungen zuerst: Ein Move, der die Verteidigung senkt, soll das im
         // eigenen Zug tun, nicht erst im nächsten.
         const wirkungen = wendeWirkungenAn(a, d, m, zufall, narbeFuer?.(a.id));
-        const t = schlag(a, d, m, zufall);
+        const t = schlag(a, d, m, zufall, wetter);
         d.kp -= t.wert;
         const f = elementFaktor(m.element, d.elemente);
         // Fehlschlag zeigt keinen Einschlag — sonst sieht "daneben" aus wie ein Treffer.
@@ -293,7 +301,7 @@ export function Kampfbildschirm({
     }
     neuZeichnen(x => x + 1);
     setBeschaeftigt(false);
-  }, [team, gegner, zufall]);
+  }, [team, gegner, zufall, wetter]);
 
   /**
    * Gegenstand benutzen. Kostet den Zug — der Gegner greift danach an.
@@ -303,7 +311,7 @@ export function Kampfbildschirm({
    */
   const benutze = useCallback((g: Gegenstand, ziel: Kaempfer) => {
     if (mittelBenutzt.current || beschaeftigt || ende !== null || !((beutel?.[g.id] ?? 0) > 0)) return;
-    const w = wendeAn(g, ziel, narbeFuer?.(ziel.id));
+    const w = wendeAn(g, ziel, narbeFuer?.(ziel.id), wetter?.regenMmH);
     melde(w.meldung);
     if (!w.gewirkt) { neuZeichnen(x => x + 1); return; }
     mittelBenutzt.current = true;
@@ -315,7 +323,7 @@ export function Kampfbildschirm({
     const ich = team.kaempfer[team.aktiv];
     const gm = waehleMove(gegner, ich);
     if (gm && ich.kp > 0) {
-      const s = schaden(gegner, ich, gm, zufall);
+      const s = schaden(gegner, ich, gm, zufall, wetter);
       ich.kp -= s;
       inszeniere(false, gm, elementFaktor(gm.element, ich.elemente));
       trefferSpieler.current = performance.now() / 1000;
@@ -330,7 +338,7 @@ export function Kampfbildschirm({
     onVerbraucht?.(g.id);
     neuZeichnen(x => x + 1);
     setBeschaeftigt(false);
-  }, [team, gegner, zufall, onVerbraucht, beutel, beschaeftigt, ende, narbeFuer]);
+  }, [team, gegner, zufall, onVerbraucht, beutel, beschaeftigt, ende, narbeFuer, wetter]);
 
   /** Fangversuch. Schlaegt er fehl, hat der Gegner trotzdem seinen Zug. */
   const fangen = useCallback(() => {
@@ -347,7 +355,7 @@ export function Kampfbildschirm({
     melde(`${gegner.name} entwindet sich (${Math.round(chance * 100)} %).`);
     const gm = waehleMove(gegner, ich);
     if (gm) {
-      const s = schaden(gegner, ich, gm, zufall);
+      const s = schaden(gegner, ich, gm, zufall, wetter);
       ich.kp -= s;
       inszeniere(false, gm, elementFaktor(gm.element, ich.elemente));
       trefferSpieler.current = performance.now() / 1000;
@@ -361,7 +369,7 @@ export function Kampfbildschirm({
     for (const k of [ich, gegner]) k.fokus = Math.min(REGELN.FOKUS_MAX, k.fokus + REGELN.FOKUS_REGEN);
     neuZeichnen(x => x + 1);
     setBeschaeftigt(false);
-  }, [team, gegner, zufall, fangBonus]);
+  }, [team, gegner, zufall, fangBonus, wetter]);
 
   const vorbei = ende !== null;
   const schnellmittel = GEGENSTAENDE.get('kraeutersud');
@@ -479,12 +487,13 @@ export function Kampfbildschirm({
                   minHeight: 56, borderRadius: 10, padding: '8px 10px', textAlign: 'left',
                   background: bezahlbar ? FARBE.flaeche : 'transparent',
                   border: `1px solid ${bezahlbar ? FARBE.rand : '#1d2522'}`,
-                  color: bezahlbar ? FARBE.text : '#4a544f',
+                  color: bezahlbar ? FARBE.text : OBERFLAECHE ? 'var(--zink)' : '#4a544f',
                   opacity: beschaeftigt ? 0.5 : 1,
                 }}>
                 <div style={{ fontSize: 14, fontWeight: 600 }}>{m.name}</div>
                 <div style={{ fontSize: 10, color: FARBE.gedaempft, marginTop: 2 }}>
                   {ELEMENT_KURZ[m.element]} · {kosten} Fokus
+                  {wetter && Math.round(100 * stromBonus(m.id, wetter)) > 0 && ' · Nasser Boden leitet'}
                   {f > 1 && <span style={{ color: FARBE.signal }}> · ×{f}</span>}
                   {f < 1 && <span style={{ color: FARBE.gefahr }}> · ×{f}</span>}
                 </div>
@@ -509,7 +518,7 @@ export function Kampfbildschirm({
             style={{
               minHeight: 48, borderRadius: 10, background: 'transparent',
               border: `1px solid ${fangbar ? FARBE.signal : FARBE.rand}`,
-              color: fangbar ? FARBE.signal : '#4a544f',
+              color: fangbar ? FARBE.signal : OBERFLAECHE ? 'var(--zink)' : '#4a544f',
             }}>
             {fangbar
               ? `${reinigt ? 'Reinigen' : 'Fangen'} — ${Math.round(Math.min(0.95, fangchance(gegner) + fangBonus) * 100)} %`
@@ -559,13 +568,14 @@ export function Kampfbildschirm({
                 style={{
                   minHeight: 52, borderRadius: 10, padding: '8px 12px', textAlign: 'left',
                   background: FARBE.flaeche, border: `1px solid ${FARBE.rand}`,
-                  color: sinnvoll ? FARBE.text : '#4a544f',
+                  color: sinnvoll ? FARBE.text : OBERFLAECHE ? 'var(--zink)' : '#4a544f',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
                 }}>
                 <span>
                   {g.name}
                   <span style={{ color: FARBE.gedaempft, fontSize: 11, display: 'block' }}>
-                    {g.beschreibung}
+                    {wetter && g.id === 'zunder' && g.wirkung.art === 'fokus' && zunderFokus(g.wirkung.punkte, wetter) < g.wirkung.punkte
+                      ? `Feuchter Zunder · nur ${zunderFokus(g.wirkung.punkte, wetter)} Fokus` : g.beschreibung}
                   </span>
                 </span>
                 <span style={{ color: FARBE.gedaempft, fontSize: 12 }}>×{n}</span>
@@ -591,7 +601,7 @@ export function Kampfbildschirm({
                 style={{
                   minHeight: 52, borderRadius: 10, padding: '8px 12px', textAlign: 'left',
                   background: FARBE.flaeche, border: `1px solid ${FARBE.rand}`,
-                  color: waehlbar ? FARBE.text : '#4a544f',
+                  color: waehlbar ? FARBE.text : OBERFLAECHE ? 'var(--zink)' : '#4a544f',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 }}>
                 <span>{k.name} <span style={{ color: FARBE.gedaempft, fontSize: 11 }}>

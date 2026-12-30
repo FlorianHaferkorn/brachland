@@ -6,6 +6,8 @@
  * Waffe gezogen ist; gelesen wird beim Ansprechen und einmal je Sekunde für Bemerkungen. Ohne three.js und React.
  */
 import type { Bewohner, Taetigkeit } from '../data/schema.js';
+import { Regenweg } from '../spiel/wetterschutz.js';
+import type { Platzwechsel } from './nachlauf.js';
 import { zuTagesbeginn, type Augenblick } from './bedingungen.js';
 import { ablaufVon, aufenthalt, baueFahrplan, gehtHeim, type Aufenthalt, type Fahrplan, type Punkt } from './tageslauf.js';
 import { TAG_SEKUNDEN, type Spieluhr } from './uhr.js';
@@ -15,6 +17,8 @@ const suche = new URLSearchParams(typeof location === 'undefined' ? '' : locatio
 export const BEWOHNER_AN = suche.get('bewohner') === '1' || suche.get('stueck') === '1';
 
 export const LAGE = {
+  /** Bestätigte Wartezeit in Spieltagen für Fahrplan und Abendweg. */
+  wartezeit: null as { von: number; bis: number } | null,
   waffe: false,
   /** Im Gespräch läuft das Bild weiter, aber die Spielfigur bleibt stehen. */
   gespraech: null as string | null,
@@ -36,13 +40,17 @@ export interface Gang {
   jetzt(jetztMs: number): Aufenthalt;
   /** Geht er gerade ins Haus oder ist schon darin (D876)? */
   heim?(jetztMs: number): boolean;
+  wechsel?: Platzwechsel;
 }
 
 export class Tagesgang implements Gang {
   private tag = NaN;
   private plan: Fahrplan | undefined;
+  private readonly regenweg?: Regenweg;
   constructor(readonly bewohner: Bewohner, private readonly uhr: Spieluhr, private readonly meter: (ll: Punkt) => Punkt,
-    private readonly augenblick: () => Augenblick) {}
+    private readonly augenblick: () => Augenblick, dach?: string, private readonly regen?: () => boolean) {
+    if (dach) this.regenweg = new Regenweg(bewohner, meter, dach);
+  }
 
   /** Der Ablauf von heute; für Anzeige und Prüfung. */
   get ablauf(): string | undefined { return this.plan?.ablauf; }
@@ -57,6 +65,7 @@ export class Tagesgang implements Gang {
       const a = zuTagesbeginn({ ...this.augenblick(), tag: t });
       this.plan = baueFahrplan(this.bewohner, ablaufVon(this.bewohner, a), this.meter);
     }
-    return aufenthalt(this.bewohner, this.plan, (t - heute) * TAG_SEKUNDEN, this.meter);
+    const ort = aufenthalt(this.bewohner, this.plan, (t - heute) * TAG_SEKUNDEN, this.meter);
+    return this.regenweg?.jetzt(ort, t * TAG_SEKUNDEN, !!this.regen?.()) ?? ort;
   }
 }

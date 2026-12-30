@@ -7,6 +7,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AUFTRAEGE, BEWOHNER, GESPRAECHE, ORTE, STUECK } from '../data/inhalte.js';
 import type { Fassung, Gespraechsantwort } from '../data/schema.js';
+import { WETTERWERTE } from '../engine/wetter.js';
+import { WETTER_AN } from '../spiel/region.js';
+import { WETTER } from '../spiel/wetter.js';
 import { lage as auftragslage, werteZiel, type Taten } from '../spiel/auftraege.js';
 import { getrunken, schuetteAus, stelleHin, wasserlage, weichtVor } from '../spiel/eimer.js';
 import { erwartetSpieler, stehtBeimWolf, stueckausgang, uebergabeziel, wolfUnterwegs, wolfWeichtVor, type Muldenstand } from '../spiel/stueck.js';
@@ -17,14 +20,17 @@ import { Abendgang, baueGeleitgang, Standgang } from './fuehrung.js';
 import { BEWOHNER_AN, LAGE, Tagesgang, type Gang } from './gang.js';
 import { hoere, merke, mitBewohner, vonBewohner } from './gedaechtnis.js';
 import { antworte, beende, beginne, hatAnliegen, type Gespraechslauf, type Schritt } from './gespraech.js';
-import type { Aufenthalt, Punkt } from './tageslauf.js';
+import { platzwechsel } from './nachlauf.js';
+import { letzterAbendweg, type Aufenthalt, type Punkt } from './tageslauf.js';
 import { Spieluhr } from './uhr.js';
+import { OBERFLAECHE } from '../ui/oberflaeche.js';
 
 /** Näher als so viele Meter fällt eine Bemerkung; weiter weg hört man sie nicht. */
 const HOERWEITE = 7;
 const ANZEIGE_MS = 6500;
 /** Aufwachen nach der Rast: in der Dämmerung, wenn die Ersten hinausgehen. */
 const MORGEN = 0.26;
+const DACH: Readonly<Record<string, string>> = WETTERWERTE.schutz.dach;
 
 /** Ab so vielen Metern hat sie den Wolf auf dem Weg im Blick. */
 const SIEHT_IHN = 45;
@@ -36,10 +42,12 @@ const ZUSAGE = .1;
 
 /** Eine Uhr je Seite. Sie gehört zum Spielstand, nicht zu einer Ansicht. */
 export const UHR = new Spieluhr(MORGEN);
+/** Auch ohne Tagesgänge braucht das Warten dieselbe gespeicherte Uhr wie das Licht. */
+export const SPIELUHR_AN = BEWOHNER_AN || OBERFLAECHE || WETTER_AN;
 
 /** Uhrzeit in den Stand, sobald er geschrieben wird. Ohne Schalter kommt er unverändert zurück. */
 export const mitUhr = (s: Spielstand): Spielstand =>
-  (BEWOHNER_AN ? { ...s, bewohner: { ...s.bewohner, uhr: UHR.stand, je: s.bewohner?.je ?? {} } } : s);
+  (SPIELUHR_AN ? { ...s, bewohner: { ...s.bewohner, uhr: UHR.stand, je: s.bewohner?.je ?? {} } } : s);
 
 /** D1108: Eine Wanderfigur, wie sie gerade steht. Schlüssel ist ihre Orts-ID `wanderfigur-<id>`, `platz` ihre Station. */
 export interface Wanderpartner { name: string; gespraech?: string; platz: string }
@@ -152,22 +160,26 @@ export function benutzeBewohner(p: {
   const gaenge = useMemo(() => {
     const m = new Map<string, Gang>();
     if (BEWOHNER_AN && p.meter) for (const b of BEWOHNER.values()) {
-      if (b.ablaeufe.length && ORTE.get(b.ort)?.region === p.region) m.set(b.ort, new Tagesgang(b, UHR, p.meter, () => augenblick(b.id)));
+      if (b.ablaeufe.length && ORTE.get(b.ort)?.region === p.region) m.set(b.ort, new Tagesgang(b, UHR, p.meter, () => augenblick(b.id),
+        WETTER_AN ? DACH[b.id] : undefined, () => !!WETTER.aktuell?.schutzSuchen));
     }
     // Im Stück stehen die anderen am Bach. Kommt der Gereinigte nach, treten sie an ihn heran (D868).
-    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf, abend }] of Object.entries(STUECK.plaetze)) {
+    if (STUECK && p.meter && STUECK.region === p.region) for (const [id, { platz, beimWolf, abend, tritt }] of Object.entries(STUECK.plaetze)) {
       const b = BEWOHNER.get(id);
       if (!b || m.has(id)) continue;
       const stueck = STUECK, wo = (name: string, tritt: number) => {
         const { ort, blick } = b.plaetze[name];
         return { ort: p.meter!(ort), drehung: blick * Math.PI / 180, platz: name, tritt };
       };
-      const sonst = wo(platz, 1), beim = beimWolf && wo(beimWolf, 1);
+      const sonst = wo(platz, tritt), beim = beimWolf && wo(beimWolf, tritt);
       const wohin = () => {
         const { standRef, mulde } = jetzt.current, s = standRef.current;
         return beim && s && stehtBeimWolf(stueck, s, mulde.verlassen, id, weichtVor(stueck, s, UHR.stand), UHR.stand) ? beim : sonst;
       }, stand = new Standgang(wohin, m.size * 9);
-      m.set(id, abend ? new Abendgang(b, abend, UHR, p.meter, () => wohin().platz, stand) : stand);
+      const gang: Gang = abend ? new Abendgang(b, abend, UHR, p.meter, () => wohin().platz, stand) : stand;
+      const nach = beimWolf ?? (stueck.uebergabe.wer === id ? stueck.uebergabe.platz : undefined);
+      if (nach) gang.wechsel = platzwechsel(b, platz, nach, p.meter);
+      m.set(id, gang);
     }
     return m;
   }, [p.meter, p.region, augenblick]);
@@ -248,8 +260,10 @@ export function benutzeBewohner(p: {
 }
 
 /** Nach dem Laden: Uhr aus dem Stand. Gibt die Tageszeit zurück. */
-export function stelleUhr(s: Spielstand): number {
+export function stelleUhr(s: Spielstand, wartebeginn?: number): number {
   UHR.stelle(s.bewohner?.uhr ?? MORGEN);
+  if (OBERFLAECHE) LAGE.wartezeit = wartebeginn === undefined
+    ? letzterAbendweg(UHR.stand) : { von: wartebeginn, bis: UHR.stand };
   return UHR.tageszeit;
 }
 /** Nach der Rast ist es Morgen. */

@@ -7,6 +7,12 @@
  * auseinander — `dichtecheck`, `propcheck` und Messkameras rechneten mit einer anderen Welt als der,
  * die man spielt (gefunden an der Findling-Kamera, D231).
  */
+import dorf from '../../content/dorfheute.json';
+import { DORFHEUTE_AN } from './dorfheute.js';
+import { stammabstand } from '../spieler/kollision.js';
+import { antrittsprobe } from './haustuerstandort.js';
+import { hofwuchs } from './wirtshof.js';
+import { einfahrtwuchs, aufDecke } from './hofzufahrt.js';
 import { LICHTUNG_AN, lichtungsholz } from './lichtung.js';
 import { MULDENHANG_AN, muldenhang } from './muldenhang.js';
 import type { HofbauLage } from './hofbau.js';
@@ -101,6 +107,20 @@ export function propsWieSzene(
   }
   // Art, Alter und Hofstaffelung stammen vom ursprünglichen Bestand. Auch die Kollision liest den neuen Fußpunkt.
   if (randorte) for (const [p, ort] of randorte) p.position = ort;
+  if (DORFHEUTE_AN && AKTIVE_REGION==='oental') {
+    // Nach der Standortwahl, damit die Zufallsfolge und alle übrigen
+    // Baumfüße erhalten bleiben. Der abgenommene Hof liegt außerhalb.
+    const antritt=antrittsprobe(welt,breiteMeter,tiefeMeter,dorf.wohnhaus.tuerBreiteM);
+    const [a,b]=dorf.muster.wiese.mitte;
+    let ziel=0;
+    for(const p of props) {
+      const [x,,z]=p.position;
+      if((p.art==='nadelbaum' || p.art==='laubbaum') && antritt(x,z,stammabstand(p.art,p.skalierung))
+        && Math.hypot(x-a,z-b)>dorf.muster.strassenRadiusM && !hofwuchs(x,z) && !einfahrtwuchs(x,z) && !aufDecke(x,z)) continue;
+      props[ziel++]=p;
+    }
+    props.length=ziel;
+  }
   if (MILBINGERSUBSTANZ_AN && freihalten) {
     props.push(...milbingerGartenprops(welt, (x, z) => hoeheAufFlaeche(feld, x, z), freihalten, lod2));
   }

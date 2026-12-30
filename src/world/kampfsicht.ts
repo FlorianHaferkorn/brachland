@@ -1,3 +1,4 @@
+import { KAMERAFREI_AN } from '../spieler/kamerafrei.js';
 import { TAA_AN } from './echt.js';
 import { Vector3, type Camera, type Material, type MeshStandardMaterial, type Object3D } from 'three';
 
@@ -18,7 +19,7 @@ export const KAMPFSICHT = {
   /** Mitte des Körpers über dem Boden. */
   figur: 0.95, zug: 3,
 } as const;
-export const KAMPFSICHT_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kampfsicht') === '1';
+export const KAMPFSICHT_AN = !KAMERAFREI_AN && typeof location !== 'undefined' && new URLSearchParams(location.search).get('kampfsicht') === '1';
 
 /** Von der Kamera je Bild gesetzt: Mitte der Figur, Mitte des Gegners (ohne Ziel dieselbe Stelle), Stärke 0…1. */
 export const kampfsicht: { kamera: Camera | null; staerke: number; bild: number; figur: Vector3; gegner: Vector3 } =
@@ -46,7 +47,7 @@ export const KAMPFSICHT_GLSL = /* glsl */ `
 `;
 
 /** Punkt in den Raum des Shaders: Bildstrahl (x/z, y/z) und Tiefe. Falsch, wenn er nicht vor der Kamera liegt. */
-function insBild(p: Vector3, kamera: Camera, aus: Vector3): boolean {
+export function insBild(p: Vector3, kamera: Camera, aus: Vector3): boolean {
   aus.copy(p).applyMatrix4(kamera.matrixWorldInverse);
   if (aus.z > -0.3) return false;
   aus.set(aus.x / -aus.z, aus.y / -aus.z, -aus.z);

@@ -22,7 +22,7 @@ import * as THREE from 'three';
  * teilen dort eine Kante von wenigen Millimetern. Umgedreht ist daran nichts, und zu sehen wäre es auch nicht.
  */
 const KURZ = .03;
-export function kantenbilanz(geo: THREE.BufferGeometry) {
+export function kantenbilanz(geo: THREE.BufferGeometry, untersicht?: ReadonlySet<number>) {
   const pos = geo.getAttribute('position');
   const idx = geo.getIndex();
   const n = idx ? idx.count : pos.count;
@@ -41,27 +41,32 @@ export function kantenbilanz(geo: THREE.BufferGeometry) {
   };
   const FAKTOR = 2 ** 26;
   const ort = new Map<number, number>();
+  const dach = new Set<number>();
   const gerichtet = new Map<number, number>();
   const zaehle = (u: number, v: number) => { const k = u * FAKTOR + v; gerichtet.set(k, (gerichtet.get(k) ?? 0) + 1); };
   for (let t = 0; t < n; t += 3) {
     const a = schluessel(t), b = schluessel(t + 1), c = schluessel(t + 2);
     if (a === b || b === c || c === a) continue;   // ohne Fläche keine Seite
     [a, b, c].forEach((nummer, e) => ort.set(nummer, idx ? idx.getX(t + e) : t + e));
+    if (untersicht?.has(t)) {
+      dach.add(a * FAKTOR + b); dach.add(b * FAKTOR + c); dach.add(c * FAKTOR + a);
+    }
     zaehle(a, b); zaehle(b, c); zaehle(c, a);
   }
   const lang = (u: number, v: number) => {
     const i = ort.get(u)!, j = ort.get(v)!;
     return Math.hypot(pos.getX(i) - pos.getX(j), pos.getY(i) - pos.getY(j), pos.getZ(i) - pos.getZ(j)) >= KURZ;
   };
-  let rand = 0, gleichlauf = 0, vielfach = 0;
+  let dachrand = 0, rand = 0, gleichlauf = 0, vielfach = 0;
   for (const [k, anzahl] of gerichtet) {
     const v = k % FAKTOR, u = (k - v) / FAKTOR;
     const zurueck = gerichtet.get(v * FAKTOR + u) ?? 0;
     if (anzahl - zurueck > 1 && lang(u, v)) gleichlauf += anzahl - zurueck - 1;
+    if (zurueck === 0 && dach.has(k)) dachrand++;
     if (zurueck === 0) rand += anzahl;              // kein Gegenstück
     if (anzahl + zurueck > 2) vielfach++;
   }
-  return { rand, gleichlauf, vielfach, dreiecke: n / 3 };
+  return { rand, dachrand, gleichlauf, vielfach, dreiecke: n / 3 };
 }
 
 /** Punkt im Polygon (Strahlverfahren) — für die Wahl eines Startpunkts im Haus. */
@@ -176,19 +181,34 @@ function dreiecksliste(geo: THREE.BufferGeometry): Float64Array {
   return liste;
 }
 
-export function lochprobe(geo: THREE.BufferGeometry, poly: [number, number][], hoeheAn: (x: number, z: number) => number): Lochbefund {
-  // Startpunkt: Schwerpunkt, falls er im Polygon liegt, sonst der erste Rasterpunkt darin.
+/** Das Auge muss hinter den intakten Scheiben (bis 23 cm, D335) stehen.
+ * 25 cm Mindestabstand als Prüfsetzung. Bei schmalen Grundrissen bleibt
+ * der am weitesten innen liegende Punkt die beste verfügbare Probe. */
+export function innenpunkt(poly: [number, number][]): [number, number] | undefined {
   const xs = poly.map(q => q[0]), zs = poly.map(q => q[1]);
-  let sx = xs.reduce((a, b) => a + b, 0) / xs.length, sz = zs.reduce((a, b) => a + b, 0) / zs.length;
-  if (!innen(poly, sx, sz)) {
-    const [x0, x1] = [Math.min(...xs), Math.max(...xs)], [z0, z1] = [Math.min(...zs), Math.max(...zs)];
-    let gefunden = false;
-    for (let i = 1; i < 8 && !gefunden; i++) for (let j = 1; j < 8 && !gefunden; j++) {
-      const x = x0 + (x1 - x0) * i / 8, z = z0 + (z1 - z0) * j / 8;
-      if (innen(poly, x, z)) { sx = x; sz = z; gefunden = true; }
+  const mx = xs.reduce((a,b) => a+b, 0) / xs.length, mz = zs.reduce((a,b) => a+b, 0) / zs.length;
+  let beste: [number, number] | undefined, abstand = -1;
+  const pruefe = (x: number, z: number) => {
+    if (!innen(poly,x,z)) return;
+    let d = Infinity;
+    for (let i = 0, j = poly.length-1; i < poly.length; j = i++) {
+      const [ax,az] = poly[j], dx = xs[i]-ax, dz = zs[i]-az;
+      const t = Math.max(0, Math.min(1, ((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz || 1)));
+      d = Math.min(d, Math.hypot(x-ax-t*dx, z-az-t*dz));
     }
-    if (!gefunden) return { nichtPruefbar: 'grundriss' };   // entartetes Polygon
-  }
+    if (d > abstand) { abstand = d; beste = [x,z]; }
+  };
+  pruefe(mx,mz);
+  if (abstand >= .25) return beste;
+  const x0 = Math.min(...xs), z0 = Math.min(...zs), dx = Math.max(...xs)-x0, dz = Math.max(...zs)-z0;
+  for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) pruefe(x0+dx*i/8, z0+dz*j/8);
+  return beste;
+}
+
+export function lochprobe(geo: THREE.BufferGeometry, poly: [number, number][], hoeheAn: (x: number, z: number) => number): Lochbefund {
+  const start = innenpunkt(poly);
+  if (!start) return { nichtPruefbar: 'grundriss' };
+  const [sx, sz] = start;
   // Augenhöhe **am Strahlursprung**, auf dem Boden, auf dem der Generator baut,
   // und in die Hüllbox geklemmt — siehe der Kommentar über dieser Funktion.
   geo.computeBoundingBox();
@@ -212,4 +232,62 @@ export function lochprobe(geo: THREE.BufferGeometry, poly: [number, number][], h
     if (offenNach(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))) offen++;
   }
   return { offen: offen / STRAHLEN };
+}
+
+/**
+ * D1496: Überstände verdecken eine Fuge in der Lochprobe. Deshalb die Wandlinie
+ * senkrecht mit den gebauten Dreiecken der Untersicht und des Giebels schneiden.
+ * Proben höchstens 25 cm auseinander. Prüfsetzungen in Weltmetern sind
+ * 1 mm für den Wandanschluss und 0,2 mm an einer Float32-Dreieckskante.
+ * Wie baueGebaeude liefert, vor der Indexierung. Die Untersicht hat Rolle 1.
+ */
+export function dachanschluss(geo: THREE.BufferGeometry, ring: readonly (readonly [number, number])[], traufe: number) {
+  const pos = geo.getAttribute('position'), rolle = geo.getAttribute('rolle'), normal = geo.getAttribute('normal');
+  const unten: number[] = [], wand: number[] = [];
+  for (let i = 0; i < pos.count; i += 3) {
+    if (rolle.getX(i) !== 1 && rolle.getX(i) !== 0) continue;
+    if (Math.max(pos.getY(i), pos.getY(i+1), pos.getY(i+2)) <= traufe + .001) continue;
+    if (normal.getY(i) < -.01 && rolle.getX(i) === 1) unten.push(i);
+    if (Math.abs(normal.getY(i)) < .001) wand.push(i);
+  }
+  let spalt = 0, unbedeckt = 0;
+  for (let k = 1; k < ring.length; k++) {
+    const [x0, z0] = ring[k-1], [x1, z1] = ring[k], l = Math.hypot(x1-x0, z1-z0);
+    if (!l) continue;
+    const dx = (x1-x0)/l, dz = (z1-z0)/l, n = Math.ceil(l/.25);
+    const abstand = (i: number) => (pos.getX(i)-x0)*dz - (pos.getZ(i)-z0)*dx;
+    const entlang = (i: number) => (pos.getX(i)-x0)*dx + (pos.getZ(i)-z0)*dz;
+    const giebel = wand.filter(i => normal.getX(i)*dz - normal.getZ(i)*dx > .99
+      && Math.max(Math.abs(abstand(i)), Math.abs(abstand(i+1)), Math.abs(abstand(i+2))) < .001);
+    for (let j = 0; j < n; j++) {
+      const t = l*(j+.5)/n, x = x0+dx*t, z = z0+dz*t;
+      let dach = -Infinity, rand = -Infinity, oben = traufe;
+      for (const i of unten) {
+        const ax = pos.getX(i), az = pos.getZ(i);
+        const bx = pos.getX(i+1)-ax, bz = pos.getZ(i+1)-az, cx = pos.getX(i+2)-ax, cz = pos.getZ(i+2)-az;
+        const det = bx*cz - bz*cx;
+        if (!det) continue;
+        const b = ((x-ax)*cz-(z-az)*cx)/det, c = (bx*(z-az)-bz*(x-ax))/det;
+        // Baryzentrische Gewichte mal Dreieckshöhe ergeben den Abstand zur Kante in Metern.
+        const mass = Math.abs(det);
+        if (b*mass >= -.0002*Math.hypot(cx,cz) && c*mass >= -.0002*Math.hypot(bx,bz)
+          && (1-b-c)*mass >= -.0002*Math.hypot(bx-cx,bz-cz)) {
+          const y = pos.getY(i)*(1-b-c) + pos.getY(i+1)*b + pos.getY(i+2)*c;
+          // An der Stirn kann ein zweiter, höherer Flügel unmittelbar daneben enden.
+          if (Math.min(b,c,1-b-c) >= -1e-7) dach = Math.max(dach,y);
+          else rand = Math.max(rand,y);
+        }
+      }
+      if (dach === -Infinity) dach = rand;
+      if (!Number.isFinite(dach)) { unbedeckt++; continue; }
+      for (const i of giebel) for (let e = 0; e < 3; e++) {
+        const a = i+e, b = i+(e+1)%3, u = entlang(a), v = entlang(b);
+        if (t < Math.min(u,v)-.0001 || t > Math.max(u,v)+.0001 || Math.abs(v-u) < .0001) continue;
+        const f = Math.max(0, Math.min(1, (t-u)/(v-u)));
+        oben = Math.max(oben, pos.getY(a)*(1-f) + pos.getY(b)*f);
+      }
+      spalt = Math.max(spalt, dach-oben);
+    }
+  }
+  return { spalt, unbedeckt, untersicht: new Set(unten) };
 }

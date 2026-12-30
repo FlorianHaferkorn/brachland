@@ -16,12 +16,17 @@
  * - grob (~9 m): Flecken, die auch auf Entfernung Struktur geben und die
  *   Kachelgrenzen optisch übertönen
  */
+import { mitSpurrelief, type Spuruniformen } from './spurnetz.js';
 import { FELDWEG_FERNE_GLSL } from './feldwegrelief.js';
 import { ORTSPARAMETER } from '../spiel/zielort.js';
-import { BERGWIESE_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { BACHFEIN, bachstand } from '../spiel/bachfein.js';
+import { WILDBACH_AN, BERGWIESE_AN, GRASFERN_AN, BACHPLATZ_AN, BODENLICHT_AN, STAUBECKEN_AN, WEHRBETT_AN, BODENSCAN_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN } from './echt.js';
+import { WIESE_UNVERAENDERT } from './bergwiese.js';
+import { BLATT_GLSL, BLATTFREI, WIESENBILD_GLSL } from './grasfluss.js';
 import * as THREE from 'three';
 import { BAUWERKE } from './bauwerke.js';
 import { ladeBild } from './bildspeicher.js';
+import { DORFBODEN_AN, DORFBODEN_NORMALE, DORFBODEN_PARS, DORFBODEN_SCAN, dorfboden } from './dorfboden.js';
 import { auswaschungGlsl, abflussUhr } from './hausabfluss.js';
 import { HIMMEL_UNIFORM } from './windmaterial.js';
 import { hofTextur, kiesSchichten, hofUniforms, HOF_BODEN_PARS, HOF_BODEN_FARBE, HOF_BODEN_NORMAL } from './hofmaterial.js';
@@ -432,7 +437,7 @@ uniform sampler2D uWaldbodenNormal;
 uniform sampler2D uSchuttFarbe;
 uniform sampler2D uSchuttNormal;
 uniform sampler2D uFelsFarbe;
-uniform sampler2D uFelsNormal;
+${DORFBODEN_PARS}
 
 ${BODENSCAN_LAGE_GLSL}
 
@@ -484,6 +489,68 @@ ${BODEN_POM_PARS}
 ${FELS_POM_PARS}
 `;
 
+/** Dieselbe Uhr in Sekunden wie die Halmringe. */
+export const grasZeit = { value: 0 };
+export const grasMitte = { value: new THREE.Vector2() };
+
+// D1538. Wiesenmaske vor dem Licht, nach den Bodenscans. Nur bewachsener
+// Grund geht in die Spitzenfarbe über. Wege, Kies und Nässe behalten ihr Material.
+const fernwiese = (trittweg: boolean) => /* glsl */ `
+  float grasLicht = 0.;
+  {
+    float weit = distance(vWeltPos.xz, uGrasMitte);
+    // Offene Wiese über 30 m, am Hof bleibt die Freigabe aus Runde 3.
+    float uebergang = smoothstep(${WIESE_UNVERAENDERT}., 34., weit);
+    #ifdef USE_COLOR
+      uebergang = mix(smoothstep(${WIESE_UNVERAENDERT}., 42., weit), uebergang,
+        smoothstep(.80, .92, vColor.r / max(.001, vColor.g)));
+    #endif
+    float anteil = smoothstep(.35, .91, vWiesenstand.x) * scanGewicht.x
+      * (1. - smoothstep(.55, .91, vNass)) * uebergang;
+    ${HOF_AN ? 'anteil *= 1. - smoothstep(0., .05, hofBodenAnteil);' : ''}
+    ${trittweg ? 'anteil *= 1. - smoothstep(-1., 0., spur);' : ''}
+    // Nur die Ableitung muss vor der Verzweigung stehen. Keine feinen
+    // Striche unter dichten Karten oder unterhalb der Pixelauflösung.
+    vec3 pixel = fwidth(vWeltPos);
+    vec2 fuss = pixel.xz;
+    if (anteil > 0.) {
+      // D1461: 0,34 rad/m, 1,4 rad/s, Phasengeschwindigkeit 4,12 m/s.
+      vec2 wind = vec2(.8,.6);
+      float boe = sin(dot(vWeltPos.xz,wind) * .34 - uGrasZeit * 1.4) * wiesenFilter(dot(fuss,wind) / 18.48);
+      // Gesperrte Ecken tragen Gewicht null und dunkeln keine Nachbarn ab.
+      vec3 ton = sichtbaresBlatt(vWiesenton / vWiesenstand.x) * wiesenBild(vWeltPos.xz, scanBasis.xz, fuss, weit, boe);
+      // Zwei ortsfeste Strichrichtungen, mit dem Gefälle gewichtet.
+      // 24 cm quer zum Büschel, 1,20 m längs, höchstens 45 cm Höhenhub
+      // (Setzungen). Tiefenverkürzung nur in der jeweiligen Achse filtern.
+      vec2 hang2 = scanBasis.xz * scanBasis.xz + .002;
+      vec2 zug = hang2 / (hang2.x + hang2.y);
+      vec2 fein = max(fuss.yx / .24, fuss / 1.20 + pixel.y / .45);
+      vec2 sichtbar = zug * (1. - smoothstep(vec2(.25), vec2(.50), fein));
+      float strich = 0.;
+      if (sichtbar.x > 0.) strich += sichtbar.x * (bodenRauschen(vec2(vWeltPos.z / .24, vWeltPos.x / 1.20 + vWeltPos.y / .45)) - .5);
+      if (sichtbar.y > 0.) strich += sichtbar.y * (bodenRauschen(vec2(vWeltPos.x / .24, vWeltPos.z / 1.20 + vWeltPos.y / .45)) - .5);
+      ton *= 1. + .28 * strich * (.6 + .4 * vWiesenstand.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, ton, anteil);
+      grasLicht = anteil;
+    }
+  }
+`;
+
+/** D1705. Wellen benetzen Stein und Böschung gemeinsam. Der mittlere Kamm
+ * erreicht H/2, bei Spritzern und in Poren reicht der Film bis etwa 2 H.
+ * Setzung für die Auslaufzone, keine Simulation einzelner Tropfen. */
+export function mitBachrand(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.uniforms.uBachHub = { get value() { return bachstand().hub; } };
+  shader.uniforms.uBachWelle = { get value() { return bachstand().welle; } };
+  shader.fragmentShader = `
+    uniform float uBachHub, uBachWelle;
+    float bachTrocken(float hoehe, float anteil, float korn) {
+      float ueberWasser = hoehe - anteil * uBachHub;
+      return smoothstep(.5, 2., ueberWasser / uBachWelle + .65 * (korn - .5));
+    }
+  ` + shader.fragmentShader;
+}
+
 /** Weltmasse der Scans in Metern (Poly Haven `dimensions`), Fels zweifach gestreckt: Hänge sind gross. */
 const scanGlsl = (alleLagen: string) => /* glsl */ `
   vec2 uvWiese = vWeltPos.xz / 2.0;
@@ -507,7 +574,7 @@ const scanGlsl = (alleLagen: string) => /* glsl */ `
   float kiesbett = ${WEHRBETT_AN && BAUWERKE.some(b=>b.name==='stauwehr')
     ? '1.-smoothstep(54.,62.,max(abs(vWeltPos.x-1116.),abs(vWeltPos.z-851.)*2.))' : '0.'};
 #ifdef BACHKIES
-  kiesbett = max(kiesbett,vBachkies);
+  kiesbett = max(kiesbett,${WILDBACH_AN ? 'abs(vBachkies)' : 'vBachkies'});
 #endif
   float geschiebe = smoothstep(.08,.75,vNass+.55*(fein-.5)+.28*(grob-.5)) * kiesbett;
 ${BACHPLATZ_AN ? `#ifdef BACHKIES
@@ -518,7 +585,42 @@ ${BACHPLATZ_AN ? `#ifdef BACHKIES
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.205, .150, .094) * (.72 + .56 * fein), anschnitt);
 #endif` : ''}
   ${STAUBECKEN_AN ? '// D1314: Kies hält nur bis zum Schüttwinkel. An der steilen Kante der Rinne zog der von oben gelegte Scan lange Streifen; dort liest die Wand von der Seite.\n  float kieslage = geschiebe * (1. - steil); scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),kieslage);' : 'scanGewicht = mix(scanGewicht,vec4(.0,.11,.89,.0),geschiebe);'}
-  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.238,.20)*(.72+fein*.68),geschiebe);${WILDBACH_AN ? `
+#ifdef BACHKIES
+  // D1636. Am Wechsel vom Kies zur Grasnarbe liegt feuchte Erde frei.
+  // Unter dem Wasser dämpft der nasse Kies den Rückweg des Grundlichts.
+  float wildbett = max(.0,-vBachkies);${BACHFEIN.ufer ? `
+  // Am mittleren Wasserrand sortiert der Bach das Geschiebe. In flachen
+  // Buchten bleibt Feinsand liegen, höher wurzelt die Moos- und Grasnarbe.
+  float bachSand = 0.;
+  if (wildbett > 0.) {
+    float lage = vNass + .38 * (fein-.5) + .21 * (grob-.5);
+    float sand = smoothstep(.12,.67,lage) * (1.-smoothstep(.71,1.,lage)) * (1.-steil);
+    float moos = (1.-smoothstep(.28,.78,lage)) * smoothstep(.23,.66,.62*grob+.38*fein);
+    float ufergras = (1.-smoothstep(.04,.40,lage)) * (1.-steil);
+    bachSand = wildbett * sand * (1.-moos) * (1.-ufergras);
+    vec4 bank = mix(scanGewicht, vec4(.04,.66,.30,0.), sand);
+    bank = mix(bank, vec4(.36,.64,0.,0.), moos);
+    bank = mix(bank, vec4(.84,.16,0.,0.), ufergras);
+    scanGewicht = mix(scanGewicht, bank, wildbett);
+    vec3 schwemmsand = mix(uSchutt, vec3(.13,.096,.066), .74) * (1.05+.72*fein);
+    vec3 bankton = mix(diffuseColor.rgb, schwemmsand, sand);
+    bankton = mix(bankton, uMoos*(.67+.55*fein), moos);
+    diffuseColor.rgb = mix(diffuseColor.rgb, bankton, wildbett);
+  }` : `
+  float erdbank = wildbett * (1.-smoothstep(.59,.98,vNass+.19*(fein-.5)));
+  scanGewicht = mix(scanGewicht,vec4(.06,.68,.26,.0),erdbank);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.13,.096,.066)*(.71+.58*fein),erdbank);`}
+  ${BACHFEIN.rand ? `
+  float bachfilm = wildbett > 0. ? 1. - bachTrocken(vBachsaum.x, vBachsaum.y, fein) : 0.;
+  diffuseColor.rgb *= 1.-.33*wildbett*bachfilm;`
+    : 'diffuseColor.rgb *= 1.-.33*wildbett*smoothstep(.72,.99,vNass);'}
+  // Auf steilen, überspülten Stirnen hält kein loser Kies. An den
+  // Lücken zwischen Strähnen liegt der nasse, seitlich gelesene Fels frei.
+  float fallfels = wildbett * steil * smoothstep(.65,.94,vNass);
+  scanGewicht = mix(scanGewicht,vec4(.0,.0,.0,1.),fallfels);
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.082,.079,.070)*(.71+.58*fein),fallfels);
+#endif` : ''}
 ${BACHPLATZ_AN ? `#ifdef BACHKIES
   // Nasser Kies schluckt gut ein Drittel mehr Licht als trockener.
   diffuseColor.rgb *= 1. - .40 * erdufer * geschiebe * smoothstep(.45, .9, vNass);
@@ -527,17 +629,24 @@ ${BACHPLATZ_AN ? `#ifdef BACHKIES
   // Der bestehende Lauberde-Scan liefert Fasern zwischen den Moospolstern.
   float torfAnteil = scanGewicht.x * moorAnteil * mix(.82, .22, moorBult);
   scanGewicht.xy += vec2(-torfAnteil, torfAnteil);
+#endif${DORFBODEN_AN ? `
+  dorfMaske = dorfBodenmaske(vWeltPos.xz);
+#ifdef USE_COLOR
+  dorfMaske *= 1.-smoothstep(.80,.98,vColor.r/max(.001,vColor.g));
 #endif
+  // Bei voller Deckung ersetzt der Hofscan Farbe und Höhe vollständig.
+  // Nur im Mischbereich ist die ursprüngliche Wiesenkarte nötig.
+  bool dorfGrund = dorfMaske < 1. || scanGewicht.x < 1.;` : ''}
 ${BODEN_POM_GLSL}
 #ifdef BODENSCAN_FARBE
   float gesicherteHoehe = max(max(scanGewicht.x, scanGewicht.y), max(scanGewicht.z, scanGewicht.w));
   // Zusatzschichten (Wiesenbereich, Mauerfuß, Trittweg) lesen Lagen auch ohne Gewicht, aber nur an ihrem Ort.
   bool alleLagen = ${alleLagen};
-  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, alleLagen || scanKannDecken(scanGewicht.x, gesicherteHoehe));
+  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, ${DORFBODEN_AN ? 'dorfGrund && (alleLagen || scanKannDecken(scanGewicht.x, gesicherteHoehe))' : 'alleLagen || scanKannDecken(scanGewicht.x, gesicherteHoehe)'});
   vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel, alleLagen || scanKannDecken(scanGewicht.y, gesicherteHoehe));
   vec4 sSchutt = scanLesen(uSchuttFarbe, uvSchutt, scanWechsel, alleLagen || scanKannDecken(scanGewicht.z, gesicherteHoehe));
 #else
-  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, true);
+  vec4 sWiese = scanLesen(uWieseFarbe, uvWiese, scanWechsel, ${DORFBODEN_AN ? 'dorfGrund' : 'true'});
   vec4 sWald = scanLesen(uWaldbodenFarbe, uvWald, scanWechsel, true);
   vec4 sSchutt = scanLesen(uSchuttFarbe, uvSchutt, scanWechsel, true);
 #endif
@@ -549,7 +658,7 @@ ${BODENLICHT_AN ? `  // D1083: Die Scans wiederholen sich alle paar Meter. Am fl
     sWald = mix(sWald, textureLod(uWaldbodenFarbe, vec2(.5), 16.0), .9 * kachelferne);
     sSchutt = mix(sSchutt, textureLod(uSchuttFarbe, vec2(.5), 16.0), .9 * kachelferne);
   }
-` : ''}  // Auch eine ungewichtete Felshöhe kann das Maximum der Höhenmischung
+` : ''}${DORFBODEN_SCAN}  // Auch eine ungewichtete Felshöhe kann das Maximum der Höhenmischung
   // anheben. Nur überspringen, wenn eine andere Höhe sicher über 0,6 liegt
   // (maximale Scan-Höhe bei Gewicht null, mit Reserve für die Achsenmischung).
   vec3 hoehen = scanGewicht.xyz + vec3(sWiese.a, sWald.a, sSchutt.a) * 0.6;
@@ -575,7 +684,12 @@ ${BODENLICHT_AN ? `    sFels = mix(sFels, textureLod(uFelsFarbe, vec2(.5), 16.0)
 #endif
   vec3 scanMod = sWiese.rgb * scanGewicht.x + sWald.rgb * scanGewicht.y
                + sSchutt.rgb * scanGewicht.z + sFels.rgb * scanGewicht.w;
-  scanMod *= 2.0;
+  scanMod *= 2.0;${BACHFEIN.ufer ? `
+#ifdef BACHKIES
+  // Schwemmsand füllt die Zwischenräume im Kies. In diesen Taschen
+  // verlieren die groben Körner Kontrast und Relief.
+  scanMod = mix(scanMod, vec3(.83+.34*fein), .62*bachSand);
+#endif` : ''}
   diffuseColor.rgb *= mix(vec3(1.0), scanMod, 0.85);
 #ifdef GRAS_ECHT
   // D266: Unter einer Wiese liegt kein heller Boden, sondern die untere Halmschicht und Streu —
@@ -648,7 +762,9 @@ ${HOFKRAUT_AN ? `#ifdef USE_COLOR
 #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.52, 0.4) + vec3(0.02, 0.015, 0.008), erde);
   }
-#endif
+#endif${DORFBODEN_AN ? `
+  dorfAnteil *= scanGewicht.x;
+  diffuseColor.rgb = mix(diffuseColor.rgb, dorfTon.rgb, dorfAnteil);` : ''}
 `;
 
 const GESTEIN_GLSL = /* glsl */ `
@@ -727,25 +843,28 @@ const SUBSTRAT_BODEN = /* glsl */ `
 `;
 
 const DETAIL_GLSL = /* glsl */ `
-  float detailNah = 1.0 - smoothstep(80.0, 180.0, length(vViewPosition));
+  float detailNah = 1.0 - smoothstep(80.0, 180.0, length(vViewPosition));${BACHFEIN.ufer ? `
+#ifdef BACHKIES
+  detailNah *= 1.-.62*bachSand;
+#endif` : ''}
 ${BODENLICHT_AN ? `  float lagenNah = detailNah * step(kachelferne, .999);
-  vec3 lagenN = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, scanGewicht.x, lagenNah)
+  vec3 lagenN = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, ${DORFBODEN_AN ? 'dorfAnteil == 1. ? 0. : scanGewicht.x' : 'scanGewicht.x'}, lagenNah)
               + scanNormalenbeitrag(uWaldbodenNormal, uvWald, scanWechsel, scanBasis, scanGewicht.y, lagenNah)
               + scanNormalenbeitrag(uSchuttNormal, uvSchutt, scanWechsel, scanBasis, scanGewicht.z, lagenNah);
   vec3 detailW = mix(lagenN, scanBasis * (scanGewicht.x + scanGewicht.y + scanGewicht.z), kachelferne);
-` : `  vec3 detailW = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, scanGewicht.x, detailNah)
+` : `  vec3 detailW = scanNormalenbeitrag(uWieseNormal, uvWiese, scanWechsel, scanBasis, ${DORFBODEN_AN ? 'dorfAnteil == 1. ? 0. : scanGewicht.x' : 'scanGewicht.x'}, detailNah)
                + scanNormalenbeitrag(uWaldbodenNormal, uvWald, scanWechsel, scanBasis, scanGewicht.y, detailNah)
                + scanNormalenbeitrag(uSchuttNormal, uvSchutt, scanWechsel, scanBasis, scanGewicht.z, detailNah);
 `}  if (detailNah > 0.0 && scanGewicht.w > 0.0) {
-    vec3 tX = textureGrad(uFelsNormal, felsUv.zy, felsDx.zy, felsDy.zy).xyz * 2.0 - 1.0;
-    vec3 tY = textureGrad(uFelsNormal, felsUv.xz, felsDx.xz, felsDy.xz).xyz * 2.0 - 1.0;
-    vec3 tZ = textureGrad(uFelsNormal, felsUv.xy, felsDx.xy, felsDy.xy).xyz * 2.0 - 1.0;
+    vec3 tX = textureGrad(uFelsNormal, ${DORFBODEN_AN ? 'vec3(felsUv.zy,0.)' : 'felsUv.zy'}, felsDx.zy, felsDy.zy).xyz * 2.0 - 1.0;
+    vec3 tY = textureGrad(uFelsNormal, ${DORFBODEN_AN ? 'vec3(felsUv.xz,0.)' : 'felsUv.xz'}, felsDx.xz, felsDy.xz).xyz * 2.0 - 1.0;
+    vec3 tZ = textureGrad(uFelsNormal, ${DORFBODEN_AN ? 'vec3(felsUv.xy,0.)' : 'felsUv.xy'}, felsDx.xy, felsDy.xy).xyz * 2.0 - 1.0;
     tX = vec3(tX.xy + scanBasis.zy, abs(tX.z) * scanBasis.x);
     tY = vec3(tY.xy + scanBasis.xz, abs(tY.z) * scanBasis.y);
     tZ = vec3(tZ.xy + scanBasis.xy, abs(tZ.z) * scanBasis.z);
     detailW += ${BODENLICHT_AN ? 'mix(' : ''}normalize(tX.zyx * felsAchse.x + tY.xzy * felsAchse.y + tZ.xyz * felsAchse.z)${BODENLICHT_AN ? ', scanBasis, .8 * felsferne)' : ''} * scanGewicht.w;
   }
-  if (detailNah > 0.0) normal += mat3(viewMatrix) * (normalize(detailW) - scanBasis) * detailNah;
+${DORFBODEN_NORMALE}  if (detailNah > 0.0) normal += mat3(viewMatrix) * (normalize(detailW) - scanBasis) * detailNah;
   normal = normalize(normal);
 `;
 
@@ -757,7 +876,10 @@ ${BODENLICHT_AN ? `  float lagenNah = detailNah * step(kachelferne, .999);
  */
 const NASS_GLSL = /* glsl */ `
   float nassFlecken = ${BODENVERBUND_AN ? 'fein' : 'bodenRauschen(vWeltPos.xz * 0.7)'};
-  float nassAnteil = smoothstep(0.0, 1.0, vNass * (0.7 + nassFlecken * 0.6));
+  float nassAnteil = smoothstep(0.0, 1.0, vNass * (0.7 + nassFlecken * 0.6));${BACHFEIN.rand ? `
+#ifdef BACHKIES
+  nassAnteil = mix(nassAnteil, bachfilm, wildbett);
+#endif` : ''}
   diffuseColor.rgb *= mix(1.0, 0.5, nassAnteil);
 `;
 
@@ -882,7 +1004,11 @@ export function beruehrtBodenloch(g: THREE.BufferGeometry): boolean {
 const SCANLAGEN_AN = ORTSPARAMETER.get('scanlagen') !== '0';
 const LOCH_UEBERALL = ORTSPARAMETER.get('bodenloch') === 'alle';
 
-export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false, loch = false): THREE.MeshStandardMaterial {
+export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: import('./hoftrittweg.js').Hoftrittweg, abfluss = false, moor = false, feldweghub = false, bachkies = false, loch = false, spuren?: Spuruniformen): THREE.MeshStandardMaterial {
+  const grasfern = GRASFERN_AN && !moor;
+  // D1461 dämpft den Bodenglanz bereits. Nur einmal gewichten.
+  const bodenglanz = 'mix(.15, 1.0, smoothstep(.80, .92, vColor.r / max(.001, vColor.g)))';
+  const glanz = grasfern ? `mix(${bodenglanz}, .18, grasLicht)` : bodenglanz;
   const wiesenScan = GRASNARBE_AN ? 'grasnarbe' : 'wiese';
   const milbinger = MILBINGERDETAIL_AN && wiesenbereich;
   const substrat = MILBINGERSUBSTANZ_AN && !!milbinger;
@@ -902,6 +1028,12 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
       shader.vertexShader = 'attribute float bachkies; varying float vBachkies;\n'+
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBachkies = bachkies;');
       shader.fragmentShader = 'varying float vBachkies;\n'+shader.fragmentShader;
+      if (BACHFEIN.rand) {
+        mitBachrand(shader);
+        shader.vertexShader = 'attribute vec2 bachsaum; varying vec2 vBachsaum;\n' +
+          shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBachsaum = vec2(.5-bachsaum.x,bachsaum.y);');
+        shader.fragmentShader = 'varying vec2 vBachsaum;\n' + shader.fragmentShader;
+      }
     }
     if (trittweg) Object.assign(shader.uniforms, trittweg.uniforms);
     if (wiesenbereich) shader.uniforms.uWiesenbereich = { value: wiesenbereich.rahmen };
@@ -963,23 +1095,56 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
           scanGewicht = mix(mix(scanGewicht,vec4(0.,1.,0.,0.),streu),vec4(0.,.78,.22,0.),erde);
         }` : ''))
       // D1461: Halme streuen; ohne diese Dämpfung glänzt die ferne Wiese bei tiefer Sonne blass.
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined(BERGWIESE) && defined(USE_COLOR)\n  reflectedLight.directSpecular *= mix(.15, 1.0, smoothstep(.80, .92, vColor.r / max(.001, vColor.g)));\n#endif')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if defined(BERGWIESE) && defined(USE_COLOR)\n  reflectedLight.directSpecular *= ' + glanz + ';\n#endif')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n'
         // D281 (`?gewaesser=1`): 0,55 spiegelte den hellen Himmel als weissen Reif-Streifen am Ufer; nasse Erde ist
         // dunkel und matter, glänzend nur der dünne Wasserfilm direkt an der Linie.
+        + (DORFBODEN_AN ? 'roughnessFactor = mix(roughnessFactor, dorfRelief.w, dorfAnteil);\n' : '')
         + (milbinger ? 'roughnessFactor = mix(roughnessFactor, .78, milbingerStreu * .68);\n' : '')
         + (substrat ? 'roughnessFactor = mix(roughnessFactor, substratRauheit, substratAnteil);\n' : '')
         + (HOF_AN ? 'roughnessFactor = mix(roughnessFactor, clamp(hofBodenArm.g, 0.6, 1.0), hofBodenAnteil);\n' : '')
         + (GELAENDEBILD_AN ? 'roughnessFactor = mix(roughnessFactor, mix(.67, .93, verwittert), felsAnteil * .63);\n' : '')
         + (MIT_UFER ? `  roughnessFactor = mix(roughnessFactor, ${GEWAESSER_ECHT ? 'mix(0.85, 0.5, smoothstep(0.85, 1.0, vNass))' : '0.55'}, nassAnteil);\n` : '')
         + 'roughnessFactor = mix(roughnessFactor, .84, geschiebe);\n'
+        + (bachkies && BACHFEIN.rand ? 'roughnessFactor = mix(roughnessFactor, mix(.92,.44,bachfilm), wildbett);\n' : '')
         + (moor ? 'roughnessFactor = mix(roughnessFactor, mix(.94 - .19 * torfufer, .98, moosdecke), moorBoden);\n' : ''))
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RELIEF_GLSL + DETAIL_GLSL + (HOF_AN ? HOF_BODEN_NORMAL : ''))
       .replace('#include <common>', '#include <common>\nuniform sampler2D uBodenHimmel;\nuniform vec4 uBodenRahmen;\nuniform float uHimmel;')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + HIMMEL_GLSL + (HOF_AN ? 'reflectedLight.indirectDiffuse *= mix(1.0, hofBodenArm.r, hofBodenAnteil * 0.5);' : ''))
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + HIMMEL_GLSL
+        + (DORFBODEN_AN ? 'reflectedLight.indirectDiffuse *= mix(1., dorfRelief.z, dorfAnteil);\n' : '')
+        + (HOF_AN ? 'reflectedLight.indirectDiffuse *= mix(1.0, hofBodenArm.r, hofBodenAnteil * 0.5);' : ''))
       // D563: Eigenschatten im Relief greift nur ins direkte Sonnenlicht, nicht ins Himmelslicht.
       .replace('#include <lights_fragment_begin>', !BODEN_POM_SCHATTEN_AN ? '#include <lights_fragment_begin>' : THREE.ShaderChunk.lights_fragment_begin.replace(
         'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n' + BODEN_POM_LICHT_GLSL));
+    if (grasfern) {
+      shader.uniforms.uGrasZeit = grasZeit;
+      shader.uniforms.uGrasMitte = grasMitte;
+      shader.vertexShader = 'attribute vec3 wiesenstand, wiesenton; varying vec3 vWiesenstand, vWiesenton;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWiesenstand = wiesenstand; vWiesenton = wiesenton;');
+      shader.fragmentShader = 'varying vec3 vWiesenstand, vWiesenton; uniform float uGrasZeit; uniform vec2 uGrasMitte;\n' +
+        shader.fragmentShader
+          .replace(BODENRAUSCHEN_GLSL, BODENRAUSCHEN_GLSL + WIESENBILD_GLSL + BLATT_GLSL)
+          .replace('#include <roughnessmap_fragment>', fernwiese(!!trittweg) + '#include <roughnessmap_fragment>')
+          .replace('#include <lights_physical_fragment>', /* glsl */ `
+        // Wo die Blattdecke sichtbar ist, beleuchtet die Sonne die Halme.
+        // Die Normalkarte der Erde darunter bleibt an Lücken und Wegen.
+        if (grasLicht > 0.) {
+          vec2 hang = blattHang(scanBasis.xz / max(.001, scanBasis.y));
+          vec3 blatt = normalize(mat3(viewMatrix) * vec3(hang.x, 1., hang.y));
+          normal = normalize(mix(normal, blatt, grasLicht));
+        }
+        #include <lights_physical_fragment>`)
+          .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+        // Gleiche diffuse Streuung wie bei den letzten Karten.
+        reflectedLight.indirectDiffuse *= mix(1., .92, grasLicht);
+        reflectedLight.indirectSpecular *= mix(1., .19, grasLicht);
+        #if NUM_DIR_LIGHTS > 0
+        {
+          float gegen = max(0., dot(-normalize(vViewPosition), directionalLights[0].direction));
+          reflectedLight.directDiffuse *= mix(1., .90 + .75 * gegen * gegen * ${BLATTFREI}, grasLicht);
+        }
+        #endif`);
+    }
     if (moor) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
         '#include <common>\nuniform vec3 uMoor;\nuniform vec3 uTorf;\nuniform vec3 uTorfmoos;');
@@ -1030,8 +1195,9 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
     shader.uniforms.uSchuttFarbe = SCAN.schutt.farbe;
     shader.uniforms.uSchuttNormal = SCAN.schutt.normal;
     shader.uniforms.uFelsFarbe = SCAN.fels.farbe;
-    shader.uniforms.uFelsNormal = SCAN.fels.normal;
+    shader.uniforms.uFelsNormal = DORFBODEN_AN ? dorfboden() : SCAN.fels.normal;
   };
+  if (DORFBODEN_AN) material.defines = { ...material.defines, DORFBODEN: '' };
   ladeScans(wiesenScan);
   if (wiesenScan === 'grasnarbe') material.defines = { ...material.defines, GRASNARBE: '' };
 
@@ -1050,8 +1216,16 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
   // D559: Parallax am Boden braucht die Scan-Höhen im Alpha; ohne Scans (DETAIL_AUS) bleibt der Boden flach.
   if (BODEN_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, BODENPOM: '' };
   if (FELS_POM_AN && !DETAIL_AUS) material.defines = { ...material.defines, FELSPOM: '' };
-  material.customProgramCacheKey = () => 'brachland-boden-v8' + (feldweghub ? '-radrelief' : '') + (BOESCHUNG_AN ? '-boeschung' : '') + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
+  material.customProgramCacheKey = () => 'brachland-boden-v8' + (WILDBACH_AN ? '-wildbett' : '') + (feldweghub ? '-radrelief' : '') + (BOESCHUNG_AN ? '-boeschung' : '') + (abfluss ? '-rohr' : '') + (trittweg ? '-trittweg' + trittweg.anzahl : '') + (GRAS_ECHT ? '-gras' : '') + (GRAS_VIEL ? '-viel' : '') + (GEWAESSER_ECHT ? '-gewaesser' : '') + (BODEN_KANTIG ? '-kantig' : '') + (MIT_UFER ? '' : '-trocken') + (HOF_AN ? '-scanhof' : '') + (HOF_BODEN_AN ? '-hofboden' : '') + (HOF_ZIELTREUE_AN ? '-zieltreue' : '') + (HOF_VERFALLVERLAUF_AN ? '-verfallverlauf' : '') + (HOF_ORTSALTERUNG_AN ? (HOF_GRAS_AN ? '-ortsalterung-pfad' : '-ortsalterung') : '') + (wiesenbereich ? '-wiesenbereich' : '');
 
+  if (bachkies && (BACHFEIN.rand || BACHFEIN.ufer)) {
+    const basis = material.customProgramCacheKey;
+    material.customProgramCacheKey = () => basis() + (BACHFEIN.rand ? '-bachrand' : '') + (BACHFEIN.ufer ? '-bachufer' : '');
+  }
+  if (grasfern) {
+    const basis = material.customProgramCacheKey;
+    material.customProgramCacheKey = () => basis() + '-grasfern';
+  }
   if (loch) {
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-loch';
@@ -1067,5 +1241,7 @@ export function baueBodenMaterial(wiesenbereich?: Wiesenbereich, trittweg?: impo
     material.customProgramCacheKey = () => basis() + (hofTeil ? '-kontaktatlas' : kontakt ? '-milbingerkontakt' : '-milbingerdetail')
       + (substrat ? '-substrat' : '');
   }
+  // D1551: Nach dem Scan, vor der Beleuchtung. Ohne Karte bleibt der Shadertext unverändert.
+  if (spuren) mitSpurrelief(material, spuren, true);
   return material;
 }
