@@ -130,7 +130,10 @@ const mitKaempfen = (s: Spielstand): Spielstand => {
 type Seite = any;
 const { chromium } = await playwright().catch(() => createRequire(import.meta.url)('playwright'));
 const server = await bereitstellen(wahl.dist, false);
-const browser = await chromium.launch({ args: wahl.gpu ? ['--enable-gpu-rasterization', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])]
+// Unter Windows mit --gpu das installierte Chrome über Direct3D 11 auf der Grafikkarte statt Playwrights Chromium.
+const windows = process.platform === 'win32';
+const browser = await chromium.launch({ ...(windows && wahl.gpu ? { channel: 'chrome' } : {}), args: wahl.gpu ? ['--enable-gpu-rasterization', '--ignore-gpu-blocklist',
+  ...(process.platform === 'darwin' ? ['--use-angle=metal'] : windows ? ['--use-angle=d3d11', '--force_high_performance_gpu'] : [])]
   : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const adresse = `${server.ursprung}/?region=${etappe.region}&bewohner=1&enden=1&aschefeld=1&detail=0&propweite=0.3${wahl.questsprache ? '&questsprache=1' : ''}`;
 const speicher = (s: Spielstand) => ({ cookies: [], origins: [{ origin: server.ursprung, localStorage: [], indexedDB: [{ name: 'brachland', version: 1, stores: [{

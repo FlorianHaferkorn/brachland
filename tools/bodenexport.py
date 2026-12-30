@@ -113,13 +113,9 @@ print('ZIELBODEN', len(netz.vertices), 'Ecken', len(netz.polygons), 'Flächen, z
 # deckungsgleichen Dreiecke würden sonst die AO der Materialmischung entlang
 # des alten Meterrasters abschatten. Das Backnetz selbst bleibt für AO sichtbar.
 ter.hide_render = True
-try:
-    prefs = bpy.context.preferences.addons['cycles'].preferences
-    prefs.compute_device_type = 'METAL'; prefs.get_devices()
-    for d in prefs.devices: d.use = True
-    sc.cycles.device = 'GPU'
-except Exception as e:
-    print('CPU:', e)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geraetewahl import waehle_geraet
+waehle_geraet(sc)
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 16; sc.cycles.use_denoising = False
 sc.render.bake.margin = 16; sc.render.bake.use_clear = True
 mat.displacement_method = 'BUMP'          # Verschiebung als Relief in die Normale, nicht in die Geometrie
