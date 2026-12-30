@@ -19,7 +19,7 @@ const ueberlappung = 9; // 0,3 s Setzung für Nähte innerhalb derselben Aufnahm
  * Gelenkorten und darf nicht ein zweites Mal herausgedreht werden. */
 export function vorlage(name) {
   if (!Object.hasOwn(schnitte, name) || !/^[a-zA-Z0-9_]+$/.test(name)) throw Error(name);
-  const cmu = !name.includes('_ID'), id = name.replace(/^(40_1[01]|.*_ID)[a-h]$/, '$1');
+  const cmu = !name.includes('_ID'), id = name.replace(/^(40_1[01]|.*_ID)[a-i]$/, '$1');
   if (!quellen.has(id)) quellen.set(id, bewohnerQuelle('.cache/vorlage/' + (cmu ? 'cmu/' : '100style/') + id + '.bvh', cmu));
   const { bilder, hz: takt } = quellen.get(id);
   const t = bilder[0];

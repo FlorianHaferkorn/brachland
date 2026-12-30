@@ -437,7 +437,7 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
   return namen.map(name => {
     const bilder = lese(daten, name, b);
     boden(b, bilder);
-    for (const r of bilder) kleidung(b, r, /^(ArmsBehindBack|HandsInPockets|ArmsFolded)/.test(name));
+    for (const r of bilder) kleidung(b, r, /^(HandsInPockets|ArmsFolded)/.test(name));
     const erlaubt = tisch === undefined || auflage(name, b, bilder, tisch);
     // Die alten Gehstücke sind reine Kontaktproben. Sie behalten ihre
     // einzelnen Stützphasen und werden nie in den Stand eingeblendet.
@@ -458,7 +458,7 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
     const roh = new T.AnimationClip(name, zeiten.at(-1), [new T.VectorKeyframeTrack('pelvis.position', zeiten, becken),
       ...spuren, ...finger(bank, werkzeug)]);
     // D1736: Die Aufnahmen haben keine Finger. Flach gestreckt standen sie von den verschränkten Armen ab.
-    const clip = werkzeug ? roh : leereHaende(roh, false, /^Arms(Folded|BehindBack)/.test(name));
+    const clip = werkzeug ? roh : leereHaende(roh, false, /^ArmsFolded/.test(name));
     nahtkontakt.set(clip, naht);
     if (bilder.every(({ p }) => Math.hypot(p.x, p.z) < PLAN.platzradius)) amPlatz.add(clip);
     if (!erlaubt || name === '22_18') gesperrt.add(clip);

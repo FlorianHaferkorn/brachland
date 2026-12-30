@@ -3,7 +3,7 @@
 import plan from '../../content/lebendig.json';
 import { rng } from '../engine/battle.js';
 
-const bewohner: Record<string, { tempo: number; frei: string[]; tisch: string[]; ohne?: string[] }> = plan.bewohner;
+const bewohner: Record<string, { tempo: number; frei: string[]; tisch: string[] }> = plan.bewohner;
 export const lebendigGewaehlt = (suche: string) => new URLSearchParams(suche).get('lebendig') === '1';
 export const LEBENDIG_AN = typeof location !== 'undefined' && lebendigGewaehlt(location.search);
 export const istRuhe = (name: string) => /_ID[bc]?$/.test(name);
@@ -13,8 +13,7 @@ export const hoertZu = (abstand: number) => abstand < plan.zuhoeren;
 export function auswahl(ortId: string, innen: boolean): string[] {
   if (!Object.hasOwn(bewohner, ortId)) return [];
   const f = bewohner[ortId];
-  // D1736: `ohne` nimmt einem Bewohner einzelne der gemeinsamen Gesten.
-  return [...(innen ? f.tisch : []), ...f.frei, ...plan.warten.filter(n => !f.ohne?.includes(n))];
+  return [...(innen ? f.tisch : []), ...f.frei, ...plan.warten];
 }
 
 export function sperrgrund(id: string, name: string, innen: boolean) {
@@ -55,7 +54,7 @@ export function neueFolge(ortId: string, innen: boolean, aufnahmen: Record<strin
   let clip = ruhe[((kennung + saat) >>> 0) % ruhe.length], alt = clip;
   let aktionen = 0, start = 0, seit = 0, naht = 0, blick = 0, rumpf = 0;
   const zuletzt = new Map([[clip, 0]]), wechsel = new Map<string, number>();
-  const familie = (n: string) => n.replace(/_ID[bcgh]?$/, '_ID');
+  const familie = (n: string) => n.replace(/_ID[bcghi]?$/, '_ID');
   const abwenden = (n: string) => n.startsWith('40_') || n.startsWith('62_');
   const vorher = (n: string) => zuletzt.get(n) ?? -Infinity;
   function anschluss() {

@@ -63,7 +63,7 @@ test('Vollständige Bindung, Griff aus D1327, nur erreichbare Tischabschnitte', 
         const ruhe = clips.find(k => k.name === 'Idle')!.tracks.find(t => t.name === 'index_01_l.quaternion')!;
         const q = new T.Quaternion().fromArray(spur('index_01_l').values as unknown as number[]);
         const grad = q.angleTo(new T.Quaternion().fromArray(ruhe.values as unknown as number[])) * 180 / Math.PI;
-        const soll = /^Arms(Folded|BehindBack)/.test(c.name) ? 38 : 6;
+        const soll = /^ArmsFolded/.test(c.name) ? 38 : 6;
         assert(Math.abs(grad - soll) < .1, id + ' ' + c.name + ' Finger ' + grad);
         assert.deepEqual([...spur('index_01_r').values], [...Float32Array.from([q.x, -q.y, -q.z, q.w])]);
       }

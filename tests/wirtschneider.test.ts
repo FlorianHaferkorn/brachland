@@ -23,13 +23,13 @@ test('Nur hinter dem Schalter, die anderen Figuren unverändert', () => {
   assert.equal(SCHNEIDER_TOENE['m-foerster'], undefined);
 });
 
-test('Der Wirt nimmt die Hände nie auf den Rücken, von vorn wirkte er dabei armlos', () => {
-  for (const innen of [true, false]) {
-    const alle = auswahl('dorf-wirt', innen);
+test('Kein Bewohner nimmt die Hände auf den Rücken, von vorn wirkte er dabei armlos', () => {
+  for (const id of ['dorf-wirt', 'dorf-foerster', 'dorf-schmied', 'dorf-alte', 'dorf-magd', 'dorf-bursche']) for (const innen of [true, false]) {
+    const alle = auswahl(id, innen), taschen = alle.includes('HandsInPockets_ID');
     assert(!alle.some(n => n.startsWith('ArmsBehindBack')));
-    assert.equal(alle.filter(istRuhe).length, 8);
+    assert.equal(alle.filter(istRuhe).length, taschen ? 8 : 6);
+    assert(alle.includes('ArmsFolded_IDi'));
   }
-  assert(auswahl('dorf-magd', true).includes('ArmsBehindBack_IDg'), 'die übrigen behalten ihre Gesten');
 });
 
 test('Kragen liegt auf der Weste, Ausschnitt und Spitzen nach der Vorlage', async () => {

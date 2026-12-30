@@ -1,5 +1,5 @@
 {
-  "herkunft": "D1711, Flo 28.12.2026 mit Nachtrag. Ruhe aus 100STYLE, dann eine einzelne Geste oder Werkstattaufnahme. Zeiten in s, Tempo als Faktor, Radius und Werkstückmaße in m. Überblendung 1,2 s und Anschlussstreuung in Grad sind Setzungen. Blick und Rumpf nach Flo, Zuhörabstand 3,2 m wie D864. Schnitte ab null einschließlich beider Grenzen bei 30 Hz. b/c an _ID bezeichnen weitere ruhige Fenster, g/h das Einnehmen bzw. Lösen einer Haltung, teils überlappend mit dem Stand derselben Aufnahme. 40_10e ist ein kurzes Standfenster nach 3D-Hüftweg und P95 der Weltdrehung von Becken und Kopf, je Standphase niedrigste Summe aus den Randgeschwindigkeiten (Kopf und Becken in rad/s, Hände in m/s jeweils mit Gewicht 1, Setzung). Knöchel innerhalb 45 mm vom Anfang als Ausschluss von Schritten (Setzung). 40_10b/c/d bleiben nur für Kontaktprüfungen. Kein durchgehend passender 40_11-Schnitt. Werktakt (jede dritte Geste), Werkzeugzuordnung und werkbankGrad zur Ausrichtung der Handbahn an der Tischkante als Setzungen, Werkstück als rechteckiger Rohling. Licht als Setzung für Innenbelichtung in cd, rad und Anteil der direkten Beleuchtungsstärke in lx, Zielpunkt (0, 1,36, 0,17) m zwischen Wange und Händen. Vorlagen und Lizenzen in assets/HERKUNFT.md. Der Stil „Old“ (100STYLE) entfällt für alle: gespielte Karikatur mit tief gebeugtem Rumpf, im Film wie außer Atem (Leitung, 28.12.2026). ArmsFolded_IDc und ArmsBySide_IDc überlappen mit _ID und _IDb. Ruhefenster 10 s, überlappend. 40_10a entfällt: Ausschau nach dem Bus, Rumpf 34 Grad geneigt in gut einer Sekunde, seither Grenze 12 Grad (Flo: „noch zu schnell“).",
+  "herkunft": "D1711, Flo 28.12.2026 mit Nachtrag. Ruhe aus 100STYLE, dann eine einzelne Geste oder Werkstattaufnahme. Zeiten in s, Tempo als Faktor, Radius und Werkstückmaße in m. Überblendung 1,2 s und Anschlussstreuung in Grad sind Setzungen. Blick und Rumpf nach Flo, Zuhörabstand 3,2 m wie D864. Schnitte ab null einschließlich beider Grenzen bei 30 Hz. b/c an _ID bezeichnen weitere ruhige Fenster, g/h das Einnehmen bzw. Lösen einer Haltung, teils überlappend mit dem Stand derselben Aufnahme. 40_10e ist ein kurzes Standfenster nach 3D-Hüftweg und P95 der Weltdrehung von Becken und Kopf, je Standphase niedrigste Summe aus den Randgeschwindigkeiten (Kopf und Becken in rad/s, Hände in m/s jeweils mit Gewicht 1, Setzung). Knöchel innerhalb 45 mm vom Anfang als Ausschluss von Schritten (Setzung). 40_10b/c/d bleiben nur für Kontaktprüfungen. Kein durchgehend passender 40_11-Schnitt. Werktakt (jede dritte Geste), Werkzeugzuordnung und werkbankGrad zur Ausrichtung der Handbahn an der Tischkante als Setzungen, Werkstück als rechteckiger Rohling. Licht als Setzung für Innenbelichtung in cd, rad und Anteil der direkten Beleuchtungsstärke in lx, Zielpunkt (0, 1,36, 0,17) m zwischen Wange und Händen. Vorlagen und Lizenzen in assets/HERKUNFT.md. Der Stil „Old“ (100STYLE) entfällt für alle: gespielte Karikatur mit tief gebeugtem Rumpf, im Film wie außer Atem (Leitung, 28.12.2026). ArmsFolded_IDc und ArmsBySide_IDc überlappen mit _ID und _IDb. Ruhefenster 10 s, überlappend. 40_10a entfällt: Ausschau nach dem Bus, Rumpf 34 Grad geneigt in gut einer Sekunde, seither Grenze 12 Grad (Flo: „noch zu schnell“). D1738: Hände auf dem Rücken entfallen für alle (von vorn wirken die Bewohner armlos). Neu dafür HandsInPockets_IDh und ArmsFolded_IDi, beide ruhiger Stand. Der Stand nach dem letzten Schritt von ArmsBySide (Bild 862 bis 938) entfällt: im Spiel zusammengesackt. Magd und Schmiedin 0,8, sonst wiederholt sich eine Geste vor 90 s.",
   "licht": {
     "fensterCd": 62,
     "halbwinkelRad": 0.62,
@@ -27,8 +27,7 @@
     "ArmsBySide_IDh",
     "ArmsFolded_IDg",
     "ArmsFolded_IDh",
-    "ArmsBehindBack_IDg",
-    "ArmsBehindBack_IDh"
+    "ArmsFolded_IDi"
   ],
   "bewohner": {
     "dorf-foerster": {
@@ -38,24 +37,21 @@
         "ArmsFolded_IDb",
         "HandsInPockets_ID",
         "HandsInPockets_IDb",
-        "ArmsBehindBack_ID",
-        "ArmsBehindBack_IDb",
-        "ArmsBehindBack_IDc",
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
-        "HandsInPockets_IDg"
+        "HandsInPockets_IDg",
+        "ArmsFolded_IDc",
+        "ArmsBySide_IDc",
+        "HandsInPockets_IDh"
       ],
       "tisch": []
     },
     "dorf-schmied": {
-      "tempo": 0.9,
+      "tempo": 0.8,
       "frei": [
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
         "ArmsBySide_IDc",
-        "ArmsBehindBack_ID",
-        "ArmsBehindBack_IDb",
-        "ArmsBehindBack_IDc",
         "ArmsFolded_ID",
         "ArmsFolded_IDb",
         "ArmsFolded_IDc"
@@ -78,39 +74,34 @@
         "ArmsFolded_IDc",
         "HandsInPockets_ID",
         "HandsInPockets_IDb",
-        "HandsInPockets_IDg"
+        "HandsInPockets_IDg",
+        "HandsInPockets_IDh"
       ],
       "tisch": [
         "22_18"
-      ],
-      "ohne": [
-        "ArmsBehindBack_IDg",
-        "ArmsBehindBack_IDh"
       ]
     },
     "dorf-alte": {
       "tempo": 0.75,
       "frei": [
-        "ArmsBehindBack_ID",
-        "ArmsBehindBack_IDb",
-        "ArmsBehindBack_IDc",
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
         "ArmsFolded_ID",
-        "ArmsFolded_IDb"
+        "ArmsFolded_IDb",
+        "ArmsFolded_IDc",
+        "ArmsBySide_IDc"
       ],
       "tisch": []
     },
     "dorf-magd": {
-      "tempo": 0.9,
+      "tempo": 0.8,
       "frei": [
-        "ArmsBehindBack_ID",
-        "ArmsBehindBack_IDb",
-        "ArmsBehindBack_IDc",
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
         "ArmsFolded_ID",
-        "ArmsFolded_IDb"
+        "ArmsFolded_IDb",
+        "ArmsFolded_IDc",
+        "ArmsBySide_IDc"
       ],
       "tisch": []
     },
@@ -119,14 +110,14 @@
       "frei": [
         "HandsInPockets_ID",
         "HandsInPockets_IDb",
-        "ArmsBehindBack_ID",
-        "ArmsBehindBack_IDb",
-        "ArmsBehindBack_IDc",
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
         "ArmsFolded_ID",
         "ArmsFolded_IDb",
-        "HandsInPockets_IDg"
+        "HandsInPockets_IDg",
+        "ArmsFolded_IDc",
+        "ArmsBySide_IDc",
+        "HandsInPockets_IDh"
       ],
       "tisch": []
     }
@@ -186,24 +177,6 @@
         836
       ]
     ],
-    "ArmsBehindBack_ID": [
-      [
-        189,
-        489
-      ]
-    ],
-    "ArmsBehindBack_IDb": [
-      [
-        355,
-        655
-      ]
-    ],
-    "ArmsBehindBack_IDc": [
-      [
-        521,
-        821
-      ]
-    ],
     "62_03": [
       [
         100,
@@ -258,18 +231,6 @@
         758
       ]
     ],
-    "ArmsBehindBack_IDg": [
-      [
-        185,
-        317
-      ]
-    ],
-    "ArmsBehindBack_IDh": [
-      [
-        705,
-        837
-      ]
-    ],
     "HandsInPockets_IDg": [
       [
         219,
@@ -298,6 +259,18 @@
       [
         1422,
         1485
+      ]
+    ],
+    "ArmsFolded_IDi": [
+      [
+        470,
+        602
+      ]
+    ],
+    "HandsInPockets_IDh": [
+      [
+        735,
+        867
       ]
     ]
   },

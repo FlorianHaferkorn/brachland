@@ -31,7 +31,7 @@ test('Vorgabe aus, nur die sechs Dorfbewohner und die passende Kleidung und Auss
   for (const id of bewohner) for (const name of ['22_18', '62_05', '40_10b', '40_10c', '40_10d', '40_11b', '40_11c', '40_11d'])
     assert(sperrgrund(id, name, true));
   assert.deepEqual(Object.fromEntries(bewohner.map(id => [id, plan.bewohner[id].tempo])), {
-    'dorf-alte': .75, 'dorf-foerster': .82, 'dorf-wirt': .8, 'dorf-magd': .9, 'dorf-schmied': .9, 'dorf-bursche': .95,
+    'dorf-alte': .75, 'dorf-foerster': .82, 'dorf-wirt': .8, 'dorf-magd': .8, 'dorf-schmied': .8, 'dorf-bursche': .95,
   });
   const kaputt = structuredClone(ROH);
   kaputt.bewohner['dorf-alte'].frei.push('62_07');
