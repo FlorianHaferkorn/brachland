@@ -12,10 +12,24 @@
 # (8 GB Arbeitsspeicher: nie zwei Blender gleichzeitig). Protokolle: .cache/ortkette/<name>/*.log
 set -eu
 set -o pipefail
+export PYTHONUTF8=1   # Umlaute in Akten und Registern auch unter Windows
+# Eine Akte liefert dieselben fünf Argumente wie der bisherige Handaufruf.
+if [ "${1:-}" = --akte ]; then
+  auftrag=$(cd "$(dirname "$0")/.." && node --import tsx tools/ortverfahren.ts "${2:?Ortskennung fehlt}" auftrag)
+  if [ "${3:-}" = --plan ]; then printf '%s\n' "$auftrag"; exit 0; fi
+  set --
+  while IFS= read -r wort; do set -- "$@" "$wort"; done <<< "$auftrag"
+fi
 BLEND="${1:?zielbild.blend fehlt}"; NAME="${2:?name fehlt}"; TERRAIN="${3:?terrain.json fehlt}"; SCHRITTE="${4:-pruefen,bauten,boden,pflanzen,schatten}"
 cd "$(dirname "$0")/.." || exit 1
 AUSGABE="${5:-public/bauten-ziel}"; LOG=.cache/ortkette/$NAME; SPERRE="$PWD/.cache/blender.sperre"
 [[ "$NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo "FEHLER: ungültiger Ortsname"; exit 1; }
+AKTE="tools/ort/$NAME.json"
+export SPIELBODEN=0
+if [ -f "$AKTE" ]; then
+  export SZENE_AKTE="$AKTE"
+  SPIELBODEN=$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("export",{}).get("boden") is False))' "$AKTE")
+fi
 IFS=, read -r -a teile <<< "$SCHRITTE"
 for t in "${teile[@]}"; do
   case "$t" in
@@ -27,7 +41,7 @@ done
 mkdir -p "$AUSGABE" "$LOG"
 if [ "$SCHRITTE" != ortlicht ]; then
   [ -f "$BLEND" ] || { echo "FEHLER: $BLEND gibt es nicht"; exit 1; }
-  [ -f "$TERRAIN" ] || { echo "FEHLER: $TERRAIN gibt es nicht"; exit 1; }
+  [ "$SPIELBODEN" = 1 ] || [ -f "$TERRAIN" ] || { echo "FEHLER: $TERRAIN gibt es nicht"; exit 1; }
 fi
 will() { case ",$SCHRITTE," in *",$1,"*) return 0;; *) return 1;; esac; }
 blender_lauf() {   # blender_lauf <protokoll> <argumente…>
@@ -41,14 +55,14 @@ blender_lauf() {   # blender_lauf <protokoll> <argumente…>
 }
 register_merke() {   # Register-Einträge, die szenenexport beim Neuschreiben verliert, wieder anhängen
   python3 - "$ZIEL/register.json" "$NAME" "$@" <<'PY'
-import json, sys
+import json, sys, os
 p, name, teile = sys.argv[1], sys.argv[2], sys.argv[3:]
 r = json.load(open(p))
 for b in r['bauwerke']:
     if b['name'] == name:
         for t in teile:
             if t not in b['dateien']: b['dateien'].append(t)
-        print('REGISTER', name, b['dateien'], 'boden' in b and 'boden ok' or 'boden FEHLT')
+        print('REGISTER', name, b['dateien'], 'Spielgelände' if os.environ['SPIELBODEN']=='1' else ('boden ok' if 'boden' in b else 'boden FEHLT'))
 json.dump(r, open(p, 'w'), indent=1, ensure_ascii=False)
 PY
 }
@@ -59,12 +73,12 @@ if will pruefen; then
 import bpy, os
 fehlt = [im.name for im in bpy.data.images if im.source == 'FILE' and not im.packed_file and not os.path.exists(bpy.path.abspath(im.filepath))]
 print('BILDER', len(bpy.data.images), 'fehlen', len(fehlt), fehlt[:8])
-print('OBJEKTE', len(bpy.data.objects), 'terrain' in bpy.data.objects and 'terrain ok' or 'terrain FEHLT')
+print('OBJEKTE', len(bpy.data.objects), 'Spielgelände' if os.environ['SPIELBODEN']=='1' else ('terrain ok' if 'terrain' in bpy.data.objects else 'terrain FEHLT'))
 PY
   blender_lauf "$LOG/pruefen.log" --python "$LOG/pruefen.py" || exit 1
   grep -a "^BILDER\|^OBJEKTE" "$LOG/pruefen.log"
   grep -aq "fehlen 0 " "$LOG/pruefen.log" || { echo "FEHLER: Bilder fehlen — Pfade in der .blend reparieren (docs/WELT_METHODE.md, Falle 1)"; exit 1; }
-  grep -aq "terrain ok" "$LOG/pruefen.log" || { echo "FEHLER: kein Objekt 'terrain' in der Szene"; exit 1; }
+  [ "$SPIELBODEN" = 1 ] || grep -aq "terrain ok" "$LOG/pruefen.log" || { echo "FEHLER: kein Objekt 'terrain' in der Szene"; exit 1; }
 fi
 
 [ "$SCHRITTE" != pruefen ] || exit 0
@@ -79,7 +93,7 @@ quelle() {
   if [ -f "$ZIEL/$NAME-$1.glb" ]; then echo "$ZIEL/$NAME-$1.glb"; else echo "$AUSGABE/$NAME-$1.glb"; fi
 }
 if will bauten; then
-  echo "== 2/5 bauten: Mauern, Felsen, Steine, Streu backen (25–35 min)"
+  echo "== 2/5 Bauten aus $BLEND backen"
   SZENE_ZIEL=1 SZENE_TERRAIN="$TERRAIN" blender_lauf "$LOG/bauten.log" --python tools/szenenexport.py -- "$ZIEL" "$NAME" 1024 || exit 1
   # Der Exporter trägt nur die vorhandenen Teile ein. Ein trockener Ort
   # braucht kein Wasser; eine alte Wasserdatei gehört nicht zum neuen Backlauf.
@@ -88,7 +102,26 @@ if will bauten; then
     if [ -f "$ZIEL/$NAME-$t.glb" ]; then teile+=("$ZIEL/$NAME-$t.glb"); fi
   done
   [ "${#teile[@]}" -gt 0 ] || { echo "FEHLER: keine Bauten-, Grün- oder Wassergeometrie exportiert"; exit 1; }
-  npx tsx tools/bautenpack.ts --kante 2048 "${teile[@]}"
+  if [ "$SPIELBODEN" = 1 ]; then
+    node --import tsx tools/bautenpack.ts --haus --kante 2048 "${teile[@]}"
+    if python3 -c 'import json,sys; sys.exit(not json.load(open(sys.argv[1]))["export"]["auslassen"])' "$AKTE"; then
+      [ -s "$ZIEL/$NAME-efeu-ao.json" ] || { echo "FEHLER: Verdeckung der Blätter fehlt"; exit 1; }
+      node --input-type=module -e "import sharp from 'sharp'; process.stdout.write(await sharp('public/material/haus6/bruch-relief.webp').extractChannel(3).resize(185,185).raw().toBuffer())" > "$ZIEL/hoehe.raw"
+      python3 -B tools/hausbau/vorlage.py "$AKTE" "$ZIEL/hoehe.raw" "$ZIEL/vorlage"
+      node --import tsx tools/bautenpack.ts --haus --instanz --blatt-ao "$ZIEL/$NAME-efeu-ao.json" --aus "$ZIEL/$NAME-efeu.glb" "$ZIEL/vorlage/efeu.json"
+      # Vorhandene Spielnetze und Zuschnitte gegen die Quelle prüfen. Die
+      # Veröffentlichung darf keine veralteten Standortdaten überspielen.
+      python3 -B tools/hausbau/vorlagerand.py "$AKTE" "$ZIEL/vorlage/rand.json" |
+        node tools/hausbau/vorlagerand.mjs "$ZIEL/vorlage/horste.glb"
+      nummer=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hausbau"]["haus"])' "$AKTE")
+      cmp "$ZIEL/vorlage/rand.json" "content/hausblaetter/zuschnitte/vorlagerand-$nummer.json"
+      cmp "$ZIEL/vorlage/horste.glb" "$AUSGABE/vorlage-blueten.glb"
+      register_merke efeu
+    fi
+    if [ -d "$ZIEL/backbilder" ]; then mv "$ZIEL/backbilder" "$ZIEL-backbilder"; fi
+  else
+    npx tsx tools/bautenpack.ts --kante 2048 "${teile[@]}"
+  fi
   python3 - "$ZIEL/register.json" "$ZIEL/vorher.json" "$NAME" <<'PYMETA'
 import json, os, sys
 neu, alt, name = sys.argv[1:]
@@ -104,7 +137,7 @@ if os.path.isfile(alt):
     with open(neu, 'w') as f: json.dump(register, f, ensure_ascii=False, indent=1)
 PYMETA
 fi
-if will boden; then
+if will boden && [ "$SPIELBODEN" = 0 ]; then
   echo "== 3/5 boden: Scan-Boden backen (10–12 min)"
   blender_lauf "$LOG/boden.log" --python tools/bodenexport.py -- "$ZIEL" "$NAME" 30 4096 || exit 1
   npx tsx tools/bautenpack.ts --kante 2048 "$ZIEL/$NAME-boden.glb"
@@ -153,7 +186,10 @@ fi
 if will ortlicht || will bauten || will boden || will pflanzen || will uferfelder || will bueschel; then
   # Alte GLBs können nach einem Teilbacklauf noch im Ordner liegen. Nur die
   # im neuen Register aktiven Netze dürfen zur Beleuchtung beitragen.
-  if [ -f "tools/ort/$NAME.json" ] && lichtteile=$(python3 - "$ZIEL/register.json" "$NAME" <<'PYLICHT'
+  if [ "$SPIELBODEN" = 1 ]; then
+    node --import tsx tools/ortlicht.ts "$NAME" "$(quelle bauten)" - "$ZIEL/$NAME-ortlicht.bin"
+    [ -s "$ZIEL/$NAME-ortlicht.bin" ] || { echo "FEHLER: Ortslicht fehlt"; exit 1; }
+  elif [ -f "tools/ort/$NAME.json" ] && lichtteile=$(python3 - "$ZIEL/register.json" "$NAME" <<'PYLICHT'
 import json, sys
 with open(sys.argv[1]) as f:
     ort = next(b for b in json.load(f)['bauwerke'] if b['name'] == sys.argv[2])
@@ -199,13 +235,23 @@ PYHASH
 fi
 # Die Ortseinträge anderer, parallel gebackener Orte beim Veröffentlichen erhalten.
 python3 - "$ZIEL" "$AUSGABE" "$LOG" "$NAME" <<'PYPUBLISH'
-import fcntl, hashlib, json, os, sys, tempfile
+import hashlib, json, os, sys, tempfile
 from pathlib import Path
+try:
+    import fcntl
+    def sperren(f): fcntl.flock(f, fcntl.LOCK_EX)
+except ImportError:   # Windows. Beide Sperren löst das System selbst, wenn der Lauf abbricht.
+    import msvcrt, time
+    def sperren(f):
+        f.seek(0)
+        while True:
+            try: return msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError: time.sleep(.2)
 quelle, ausgabe, log = map(Path, sys.argv[1:4])
 name = sys.argv[4]
 eintrag = next(b for b in json.loads((quelle / 'register.json').read_text())['bauwerke'] if b['name'] == name)
 with (log.parent / 'register.sperre').open('a') as sperre:
-    fcntl.flock(sperre, fcntl.LOCK_EX)
+    sperren(sperre)
     pfad = ausgabe / 'register.json'
     register = json.loads(pfad.read_text()) if pfad.exists() else {'bauwerke': []}
     vorher = quelle / 'vorher.json'

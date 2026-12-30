@@ -369,10 +369,59 @@ const Hausform = z.object({
       breiteM: hausMeter, abstandM: hausMeter }).strict(),
   }).strict(),
 });
+export { Reihengarten } from './reihengarten.js';
+const pflanzfeld = z.tuple([z.number(),z.number(),z.number(),z.number()]).refine(([a,b,c,d])=>a<b && c<d);
+export const Hausvorlage = z.object({
+  rand:z.object({moder:hausTon,wurzel:hausTon,stein:hausTon,wiese:hausTon,gruen:hausTon,weiss:hausTon,
+    rauheitHolzStein:anteilHaus,rauheitFarn:anteilHaus,steinM:hausMeter}).strict(),
+  /** `lichtung`: Hier steht in der Blender-Szene kein Baum. Fremde Kronen verschatten sonst die Fassade. */
+  grenzen:z.object({wald:pflanzfeld,lichtung:pflanzfeld.optional(),gruen:pflanzfeld,wiese:pflanzfeld}).strict(),
+  efeu:z.object({farbe:hausTon,rauheit:anteilHaus,durchlicht:anteilHaus,karte:z.string().regex(/^[a-z0-9-]+$/)}).strict(),
+}).strict();
+export type Hausvorlage = z.infer<typeof Hausvorlage>;
+export const Vorlagerand = z.object({
+  orte:z.record(z.string(),z.array(z.tuple([z.number(),z.number(),z.number(),z.number(),hausMeter]))),
+  platten:z.array(z.array(z.tuple([z.number(),z.number(),z.number()])).length(64)).length(12),
+  horste:z.array(z.tuple([z.number(),z.number(),z.number()])).length(13),
+  /** D1730: Himmelsöffnung im Bestand auf einem Raster in Hausmetern, Reihenfolge Höhe, v, u. */
+  himmel:z.object({quelle:z.string().min(3),von:z.tuple([z.number(),z.number()]),schrittM:hausMeter,
+    spalten:z.number().int().min(2),zeilen:z.number().int().min(2),
+    hoehenM:z.array(hausMeter).min(2).refine(a=>a.every((h,i)=>!i||h>a[i-1])),
+    prozent:z.array(z.number().int().min(0).max(100))}).strict()
+    .refine(h=>h.prozent.length===h.spalten*h.zeilen*h.hoehenM.length,'Himmelsraster unvollständig'),
+}).strict();
+const bruchpunkte = z.array(z.tuple([hausMeter,hausMeter])).min(3);
+export const Reihenlicht = z.object({
+  quelle:z.string().min(3), ruecksprungM:hausMeter.min(.14),
+  kalk:z.tuple([z.literal(.35),z.literal(.55)]),
+  holz:z.tuple([z.literal(.08),z.literal(.20)]),
+  bruchPx:z.object({
+    quelle:z.string().min(1), rahmen:z.tuple([hausMeter,hausMeter,hausMeter,hausMeter])
+      .refine(([l,r,u,o])=>l<r && o<u), aussen:bruchpunkte, kern:bruchpunkte,
+  }).strict(),
+  kalkMittel:hausTon, scanMittel:hausTon,
+  efeu:z.tuple([z.literal(.05),z.literal(.12)]),
+  blattM:z.tuple([z.literal(.05),z.literal(.09)]),
+  kartenM:z.array(z.tuple([hausMeter,hausMeter,z.number().int().min(0).max(3)])).nonempty(),
+  ecktriebM:z.array(z.tuple([hausMeter,hausMeter])).min(2),
+  alt:hausTon, jung:hausTon,
+}).strict().refine(b=>{
+  const y=([r,g,bl]:number[])=>.2126*r+.7152*g+.0722*bl;
+  return b.efeu[0]<=y(b.alt) && y(b.alt)<y(b.jung) && y(b.jung)<=b.efeu[1];
+},'Blattalbedo außerhalb der Vorgabe').refine(b=>{
+  const [r,g,bl]=b.kalkMittel, y=.2126*r+.7152*g+.0722*bl;
+  return b.kalk[0]<=y && y<=b.kalk[1];
+},'Kalkmittel außerhalb der Vorgabe');
+export type Reihenlicht = z.infer<typeof Reihenlicht>;
 export const Reihenblatt = Hausform.extend({
+  tuer:Hausform.shape.tuer.extend({hoehe:hausMeter}),
+  raum:z.object({tiefeM:hausMeter}),
+  reihenbau:z.literal(true).optional(), reihenlicht:Reihenlicht.optional(),
   laube:Hausform.shape.laube.extend({tiefe:z.literal(0)}),
   spiel:Hausform.shape.spiel.extend({hang:Hausform.shape.spiel.shape.hang.extend({gefaelle:z.literal(0)})}),
-}).refine(b=>b.raster.includes(b.tuer.x) && b.raster.every(x=>x<b.laenge));
+}).refine(b=>!b.reihenbau || (b.reihenlicht?.ruecksprungM===b.fenster.ruecksprung &&
+  b.fenster.ruecksprung-b.putz.welle>=.14),'Laibung zu flach').refine(b=>b.raster.includes(b.tuer.x) && b.raster.every(x=>x<b.laenge));
+export type Reihenblatt = z.infer<typeof Reihenblatt>;
 export const Hausblatt = Hausform.refine(b => b.putz.schaeden.every(({seite,ortM:[x,z]}) =>
   x <= (seite==='sued'||seite==='nord' ? b.laenge : b.breite-2*b.mauer) && z<=b.geschoss),
   'Schadensmitte außerhalb der Wand').refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
@@ -387,10 +436,28 @@ const hausPunkt = z.tuple([z.number().finite(),z.number().finite(),z.number().fi
 const hausBlick = z.tuple([hausPunkt,hausPunkt,hausMeter]).refine(([ort,ziel]) =>
   ort.some((x,i) => x !== ziel[i]), 'Kamera steht im Ziel');
 const ranken = z.array(z.array(z.tuple([hausMeter,z.number().finite().nonnegative()])).min(2)).min(1);
+const besatz = z.array(z.string().regex(/^[-srbk]+$/)).min(1);
+const efeugruppen = z.object({
+  triebeM: besatz, rohrM: besatz,
+  kreuzungenM: z.array(z.tuple([hausMeter,hausMeter,hausMeter])),
+  faecherM: z.array(hausPunkt).min(1),
+}).strict();
 const putzfeld = z.object({
   rahmenM: z.tuple([hausMeter,hausMeter,hausMeter,hausMeter]).refine(([l,r,u,o]) => l < r && u < o),
   kontur: z.array(z.tuple([anteilHaus,anteilHaus])).length(16),
 }).strict();
+const laubpunkt = z.tuple([z.number().int().min(233).max(374), z.number().int().min(133).max(293)]);
+export const Laubgruppen1018 = z.object({
+  quelle: z.string().min(3),
+  gruppenPx: z.array(z.tuple([laubpunkt,laubpunkt])).nonempty(),
+}).strict();
+
+export const Laubinseln1018 = z.object({
+  quelle: z.string().min(3),
+  randPx: z.array(laubpunkt).min(3),
+  lueckePx: z.array(laubpunkt).min(3),
+}).strict();
+
 export const Reihenende = z.object({
   quelle: z.string().min(3), gebaeude: hausIndex, nachbar: hausIndex, teilesatz: z.literal('foersterhaus.json'),
   achsen: z.object({ eingang: hausAchsen, obenEingang: hausAchsen, giebel: hausAchsen, rueckseite: hausAchsen }).strict(),
@@ -398,12 +465,30 @@ export const Reihenende = z.object({
     staerkeM:hausMeter, winkelGrad:z.number().min(5).max(85) }).strict(),
   dachbruch: z.object({ quelle:z.string().min(3), fallrohrM:hausMeter,
     reihen:z.array(z.string().regex(/^[.mxh]{19}$/)).length(16) }).strict(),
+  /** Steildach nach dem Zielbild (`tools/hausbau/reihendach.py`), ersetzt das flache Dach in der Szene. */
+  steildach: z.object({ quelle:z.string().min(3), neigungGrad:z.number().min(20).max(50), traufeM:hausMeter, giebelM:hausMeter, brandwandM:hausMeter,
+    kamin:z.object({ ort:z.tuple([z.number(),z.number()]), breite:hausMeter, ueberFirst:hausMeter.min(.4) }).strict(),
+    module:z.object({ mass:z.tuple([hausMeter,hausMeter]), abstand:hausMeter, felder:z.array(z.tuple([z.number(),z.number(),z.number().min(-10).max(10)])) }).strict(),
+    ranken:z.array(z.tuple([z.number(),z.number(),z.number(),hausMeter])), firstLuecken:z.array(z.number().int().nonnegative()),
+    reihen:z.array(z.string().regex(/^[.mxh]{22}$/)).length(20) }).strict().optional(),
   verglasung: z.object({ quelle: z.string().min(3), sued: glasGeschosse, ost: glasGeschosse, nord: glasGeschosse,
     aufhellung: hausMeter }).strict(),
   saum: z.object({ quelle: z.string().min(3), horste: z.array(hausPunkt).min(2),
     staengel: z.array(z.tuple([hausMeter,z.number().finite(),z.number().finite()])).length(4) }).strict(),
   efeu: z.object({ quelle: z.string().min(3),
-    triebeM: ranken, rohrM: ranken, ueberhangM: z.array(hausPunkt).min(1) }).strict(),
+    triebeM: ranken, rohrM: ranken, ueberhangM: z.array(hausPunkt).min(1),
+    gruppen: efeugruppen.optional(),
+    aussenlaub: z.object({
+      laengeM: z.number().min(.04).max(.12), breiteM: z.number().min(.04).max(.07),
+      polsterM: z.array(z.tuple([hausMeter,hausMeter])).min(1).optional(),
+      wechselM: z.array(z.tuple([hausMeter,hausMeter,hausMeter,hausMeter])).min(1).optional(),
+      zweigeM: z.array(z.tuple([hausMeter,hausMeter,hausMeter,hausMeter,hausMeter.max(.30)])).min(1),
+    }).strict().optional(),
+  }).strict().refine(v => (['triebeM','rohrM'] as const).every(art => {
+    const reihen = v.gruppen?.[art];
+    return !reihen || (reihen.length === v[art].length &&
+      reihen.every((reihe,i) => reihe.length === v[art][i].length-1));
+  }), 'Ein Blattbesatz pro Triebabschnitt erforderlich'),
   giebelbruch: putzfeld.extend({ quelle:z.string().min(3) }),
   bruch: putzfeld.extend({
     abplatzungenM: z.array(hausTon).min(1),

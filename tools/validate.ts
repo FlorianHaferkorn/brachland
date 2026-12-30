@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
+import { Reihengarten } from '../src/data/reihengarten.js';
+import { Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
 import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
@@ -13,11 +15,13 @@ import { AufgabeDaten, Bewegung, Physik, Wildboden, Wildwuchsplan, Wildbachplan,
 let ok = 0, fehler = 0;
 
 /** Ein Ordner gegen ein Schema. Gibt die geparsten Objekte zurueck. */
-function pruefe<T>(ordner: string, schema: { safeParse: (x: unknown) => any }): T[] {
+function pruefe<T>(ordner: string, schema: { safeParse: (x: unknown) => any }, je?: (datei: string) => typeof schema | undefined): T[] {
   const raus: T[] = [];
   for (const f of readdirSync(ordner).filter(f => f.endsWith('.json')).sort()) {
     const raw = JSON.parse(readFileSync(join(ordner, f), 'utf8'));
-    const r = schema.safeParse(raw);
+    const eigen = je ? je(f) : schema;
+    if (!eigen) { console.log(`  ✗ ${f}: kein Schema für diesen Dateinamen`); fehler++; continue; }
+    const r = eigen.safeParse(raw);
     if (r.success) { console.log(`  ✓ ${f}`); ok++; raus.push(r.data); }
     else {
       console.log(`  ✗ ${f}`);
@@ -48,7 +52,14 @@ const fragmente = pruefe<any>('content/fragmente', Fragment);
 }
 console.log('\nOrte:');
 const orte = pruefe<any>('content/orte', Ort);
-pruefe<Reihenende>('content/hausblaetter/zuschnitte', Reihenende);
+// Neben den Reihenenden liegen Bewuchs, Licht und Rand in eigenen Dateien. Das Schema folgt dem Dateinamen, Unbekanntes ist ein Fehler.
+const REIHENENDE = JSON.parse(readFileSync('content/hausblaetter/zuschnitte/siedlung-1018.json', 'utf8'));
+const alsEfeu = { safeParse: (x: unknown) => Reihenende.safeParse({ ...REIHENENDE, efeu: x }) };
+const ZUSCHNITTE: Record<string, { safeParse: (x: unknown) => any }> = {
+  siedlung: Reihenende, bewuchs: alsEfeu, kernlaub: alsEfeu, trauflaub: alsEfeu, efeudach: Laubgruppen1018, laubgruppen: Laubgruppen1018, trieblage: Laubgruppen1018,
+  laubinseln: Laubinseln1018, reihengarten: Reihengarten, reihenlicht: Reihenlicht, vorlage: Hausvorlage, vorlagerand: Vorlagerand,
+};
+pruefe('content/hausblaetter/zuschnitte', Reihenende, f => ZUSCHNITTE[f.split('-')[0]!]);
 const hausnamen = new Set<string>(), hausorte = new Set<string>();
 for (const { spiel } of pruefe<Hausblatt>('content/hausblaetter', Hausblatt)) {
   const ort = spiel.region + '/' + spiel.gebaeude;

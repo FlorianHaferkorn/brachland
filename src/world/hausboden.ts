@@ -6,7 +6,7 @@ import type { Hauslage } from './hauslage.js';
 
 // Dieselbe untere Blattlage wie D1461. Ablösung der alten Erd- und
 // Schuttmischung auf der gesamten Böschung. 2 m nach assets/HERKUNFT.md.
-const BELAG = /* glsl */ `
+const belagAmHaus = (garten:boolean) => /* glsl */ `
 {
   vec2 p = vWeltPos.xz - uHausort.xy;
   vec2 ort = vec2(dot(p,uHausort.zw),dot(p,vec2(-uHausort.w,uHausort.z)));
@@ -37,8 +37,8 @@ const BELAG = /* glsl */ `
       vec4 kies = textureGrad(uSchuttFarbe,scanUV*2.,dx*2.,dy*2.);
       float streu = .16*(gruen.a-.5)+.22*(kies.a-.5);
       float pfad = step(0.,ort.y)*(1.-smoothstep(-.19,.16,quer-uPfad.y+streu));
-      float saum = step(uGrundriss.y,ort.y)*step(abs(ort.x),uGrundriss.x)
-        *(1.-smoothstep(-.23,.16,abstand-uGrundriss.w+streu));
+      float saum = ${garten ? '0.' : `step(uGrundriss.y,ort.y)*step(abs(ort.x),uGrundriss.x)
+        *(1.-smoothstep(-.23,.16,abstand-uGrundriss.w+streu))`};
       float korn = dot(kies.rgb,vec3(.2126,.7152,.0722));
       vec3 splitt = mix(vec3(.135,.12,.093),vec3(.184,.172,.143),saum)
                  * clamp(.10+1.80*korn,.32,1.64);
@@ -53,19 +53,22 @@ const BELAG = /* glsl */ `
 `;
 
 export function hausboden(lagen:readonly Hauslage[]) {
+  // Am verlassenen Reihenende bleibt nur der Trittpfad frei. Die
+  // Schatten der Gehölze erhalten keinen Lichtzuschlag vom Försterhof.
+  const garten=lagen.length===1 && lagen[0].b.spiel.name==='reihe-1018' && 'reihenbau' in lagen[0].b;
   return (material:THREE.MeshStandardMaterial)=>{
     const vorher=material.onBeforeCompile, key=material.customProgramCacheKey();
-    material.customProgramCacheKey=()=>key+'-hausboden-'+lagen.length;
+    material.customProgramCacheKey=()=>key+'-hausboden-'+lagen.length+(garten ? '-garten' : '');
     material.onBeforeCompile=(sh,gl)=>{
       vorher.call(material,sh,gl);
-      sh.fragmentShader=mitHauslicht(sh.fragmentShader,'hausLichtrand')
+      sh.fragmentShader=(garten ? sh.fragmentShader : mitHauslicht(sh.fragmentShader,'hausLichtrand'))
         .replace('#include <lights_physical_fragment>', 'float hausLichtrand = 0.;\n#include <lights_physical_fragment>');
       for(const [i,l] of lagen.entries()) {
         const {b}=l, umfeld=b.spiel.umfeld;
         sh.uniforms['uHausort'+i]={value:new THREE.Vector4(l.mx,l.mz,Math.cos(l.drehung),-Math.sin(l.drehung))};
         sh.uniforms['uGrundriss'+i]={value:new THREE.Vector4(b.laenge/2,b.breite/2,umfeld.radiusM,b.spiel.saum.breiteM)};
         sh.uniforms['uPfad'+i]={value:new THREE.Vector2(b.tuer.x-b.laenge/2,umfeld.pfadM/2)};
-        const belag=BELAG.replace(/uHausort|uGrundriss|uPfad/g,name=>name+i);
+        const belag=belagAmHaus(garten).replace(/uHausort|uGrundriss|uPfad/g,name=>name+i);
         sh.fragmentShader=`uniform vec4 uHausort${i}, uGrundriss${i}; uniform vec2 uPfad${i};\n`+
           sh.fragmentShader.replace('#include <lights_physical_fragment>',belag+'\n#include <lights_physical_fragment>');
       }

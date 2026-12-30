@@ -18,14 +18,19 @@ const sonne = new THREE.Vector3(...sonnenstand(akte.sonne.azimut, akte.sonne.hoe
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const teile = [];
-for (const pfad of [bauten, boden]) {
+// Haus-GLBs bleiben in Hausmetern. Das Ortslicht liegt wie die Sonnenbahn
+// in Weltachsen. Die Verschiebung zum Planum übernimmt useOrtlicht.
+const ohneBoden = boden==='-' && akte.export?.boden===false;
+for (const pfad of ohneBoden ? [bauten] : [bauten, boden]) {
   const dokument = await io.read(pfad);
   for (const knoten of dokument.getRoot().listNodes()) {
     const netz = knoten.getMesh();
     if (!netz) continue;
     const welt = new THREE.Matrix4().fromArray(knoten.getWorldMatrix());
+    if (akte.hausbau) welt.premultiply(new THREE.Matrix4().makeRotationY(akte.hausbau.drehung));
     if (pfad === boden) welt.elements[13] += .02; // BauwerkBoden
     for (const prim of netz.listPrimitives()) {
+      if (akte.hausbau && prim.getMaterial()?.getName().endsWith('_Glas')) continue;
       const position = prim.getAttribute('POSITION')!;
       teile.push({ position, index: prim.getIndices(), material: prim.getMaterial(), welt, grund: pfad === boden });
     }

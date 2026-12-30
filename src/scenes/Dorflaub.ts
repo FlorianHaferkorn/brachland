@@ -2,7 +2,7 @@ import { InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, type M
 import dorf from '../../content/dorfheute.json';
 import type { Giebelwuchs } from '../world/dorfteil.js';
 import { blattlicht, gegenlicht, kartenMaterial } from '../world/efeukarten.js';
-export { blattlicht };
+export { blattlicht, gegenlicht };
 
 // Ortslicht trifft nur den offenen Himmelsanteil. Wie DORFLICHT in hausmaterial.ts
 // kommt das diffuse Streulicht im Straßenraum danach hinzu. Glanz der Wachsschicht

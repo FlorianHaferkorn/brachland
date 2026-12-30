@@ -243,9 +243,11 @@ owns: *.ts, *.tsx
 | `world/efeukarten.ts` | D358: Efeu als gebackene Karten (`?efeukarten=1`). Die Efeu-Bauer melden Kartenplätze an einen Sammler (`setzeEfeuSammler`), `RegionsSzene` (`EfeuKartenSchicht`) zeichnet sie als vier InstancedMesh, ein bis zwei Schichten je Platz, Alpha-Test, Normalen, Tiefenschatten aus dem Wandabstand. |
 | `world/efeuwuchs.ts` | D359: natürlicher Efeuwuchs je Wand, ohne three.js — Wurzeln am Boden (Ecken bevorzugt), Triebe zum Licht, Verzweigung 35–75°, Fenster und Tür umwachsen (verfallen: gelegentlich überwachsen), Traufe als Grenze, Alter 1 → 0 zur Spitze. `hausbewuchs.ts` zeichnet daraus Stämme, Karten und Spitzenblätter. |
 | `world/hoftrittweg.ts` | Trittspuren des Modellhofs in lokalen Hausmetern. Dieselbe Deckung steuert Bodentiefe, Erdoberfläche und Bewuchs im Spiel. |
+| `world/ortlicht.ts`, `world/reihengarten.ts` | D1721 · Materialbindung des Ortslichts und Instanzfelder für Einzelhäuser mit Ortsakte. |
 | `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 8 laden, Boden und Schutt anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
 | `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
+| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · `?vorlagelaub=1` mit Stoffen und Himmelsöffnung der Blender-Vorlage. |
 | `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
 | `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
 | `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |

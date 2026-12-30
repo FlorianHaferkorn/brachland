@@ -39,8 +39,21 @@ export function streulichtAmHaus(b:Hausblatt, ort:THREE.Vector3, traufkante:numb
  * bleibt der direkte Strahl einschließlich Schattenkarte unangetastet.
  * Unter der Laube und in Fugen weniger Rücklicht. Bei tief stehender
  * Sonne begrenzt der Einfallswinkel auf die Wiese die Rückstrahlung. */
-export function mitHauslicht(fragment: string, gewicht: string, sicht = '1.', haus = false) {
+export function mitHauslicht(fragment: string, gewicht: string, sicht = '1.', haus = false, reihe = false) {
   const stelle = 'vec3 totalDiffuse =';
+  if (reihe) {
+    // Gleicher warmer Rückwurf wie 1017 (hausmaterial.ts, DORFLICHT).
+    // Das Vorplatzmodell des Försterhauses hat eine andere freie Horizontlinie.
+    // Bei schwindender Sonne auch den Tageslichtanteil absenken.
+    return fragment.replace(stelle, `
+      #if NUM_DIR_LIGHTS > 0
+        float tagHaus = smoothstep(.45,1.65,directionalLights[0].color.r);
+        vec3 streuHaus = diffuseColor.rgb * vec3(.132,.118,.10)
+          * mix(.54,1.,smoothstep(.0,.68,vHaus.y)) * tagHaus;
+        reflectedLight.indirectDiffuse += streuHaus * ao * raumlicht;
+      #endif
+      ${stelle}`);
+  }
   return fragment.replace(stelle, /* glsl */ `
     #if NUM_DIR_LIGHTS > 0
       float hausAnteil = ${gewicht};
