@@ -155,3 +155,26 @@ for (const [datei, art] of [['m-waldlaeufer-fein.glb', 'm'], ['w-waldlaeufer-fei
   for (const c of clips) if (/^(Axt|Klinge|Speer|Messer|Hirsch)_/.test(c.name)) assert(bank.includes(c), `${c.name} bleibt, wie er ist`);
   console.log(`✓ ${datei}: Schultern ${(100 * M.schultern).toFixed(1)}, Arm bis Handgelenk ${(100 * (M.oberarm + M.unterarm)).toFixed(1)} cm, Stand geprüft`);
 }
+// D1728: Die gepackten Bewohner standen nach dem Umbau 27 m hoch da, weil ihr Rückweg in den Bindematrizen verloren ging. Hier zählen die echten Ecken, nicht nur die Gelenke.
+{
+  const netze = async (datei: string) => {
+    const w = (await io.read(`public/figuren/held/${datei}`)).getRoot(), figur = new T.Group(), je = new Map<unknown, T.Bone>();
+    const baue = (k: ReturnType<typeof w.listNodes>[number], e: T.Object3D): void => {
+      const b = new T.Bone(); b.name = k.getName(); b.position.fromArray(k.getTranslation()); b.quaternion.fromArray(k.getRotation()); b.scale.fromArray(k.getScale()); je.set(k, b); e.add(b); k.listChildren().forEach(c => baue(c, b)); };
+    w.listScenes()[0]!.listChildren().forEach(k => baue(k, figur));
+    const haeute: T.SkinnedMesh[] = [];
+    for (const k of w.listNodes()) { const haut = k.getSkin(), netz = k.getMesh(); if (!haut || !netz) continue;
+      const sk = new T.Skeleton(haut.listJoints().map(j => je.get(j)!), haut.listJoints().map((_, i) => new T.Matrix4().fromArray(haut.getInverseBindMatrices()!.getElement(i, []))));
+      for (const p of netz.listPrimitives()) { const g = new T.BufferGeometry(), feld = (n: string, z: number) => { const a = p.getAttribute(n)!, roh: number[] = []; for (let i = 0; i < a.getCount(); i++) roh.push(...a.getElement(i, [])); return new T.BufferAttribute(new Float32Array(roh), z); };
+        g.setAttribute('position', feld('POSITION', 3)); g.setAttribute('skinIndex', feld('JOINTS_0', 4)); g.setAttribute('skinWeight', feld('WEIGHTS_0', 4)); const m = new T.SkinnedMesh(g); figur.add(m); m.bind(sk, new T.Matrix4()); haeute.push(m); } }
+    return { figur, haeute };
+  };
+  const kasten = ({ figur, haeute }: Awaited<ReturnType<typeof netze>>) => { figur.updateMatrixWorld(true); const b = new T.Box3(), v = new T.Vector3(); for (const m of haeute) for (let i = 0; i < m.geometry.getAttribute('position').count; i++) b.expandByPoint(m.getVertexPosition(i, v)); return b; };
+  for (const datei of ['m-bauer-leicht.glb', 'm-waldlaeufer-leicht.glb', 'w-bauer-leicht.glb', 'w-waldlaeufer-leicht.glb', 'm-wirt-fern.glb', 'w-magd-fern.glb']) {
+    const f = await netze(datei), vor = kasten(f); menschlicheMasse(f.figur, datei[0] as Koerperart); const nach = kasten(f);
+    assert(vor.max.y > 1.6 && vor.max.y < 1.95, `${datei}: Datei ${vor.max.y.toFixed(2)} m`);
+    assert(Math.abs(nach.max.y - vor.max.y) < .005 && Math.abs(nach.min.y - vor.min.y) < .005, `${datei}: nach dem Körpermaß ${nach.min.y.toFixed(2)} bis ${nach.max.y.toFixed(2)} m`);
+    const clone_ = clone(f.figur) as T.Group; menschlicheMasse(clone_, datei[0] as Koerperart); const haeute: T.SkinnedMesh[] = []; clone_.traverse(o => { if ((o as T.SkinnedMesh).isSkinnedMesh) haeute.push(o as T.SkinnedMesh); });
+    assert(Math.abs(kasten({ figur: clone_, haeute }).max.y - nach.max.y) < 1e-3, `${datei}: Klon ändert sich noch einmal`);
+  }
+}

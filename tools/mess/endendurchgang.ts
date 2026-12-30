@@ -72,7 +72,9 @@ const WEGE: Record<string, Etappe[]> = {
       { fund: 'oberstollen' }, bring('steinbruch-wart', 'was-am-stollen-steht'), { reinige: 'flussvater' }] },
     { region: 'fahlmoos', kaempfe: { gereinigt: ['myzelmolch:9001', 'myzelmolch:9002'] }, schritte: [
       nimm('torfhuette-stecherin', 'die-karte-hinter-glas'), { fund: 'diensthuette-hochrunst' },
-      bring('torfhuette-stecherin', 'die-karte-hinter-glas', 'ein-gelege-ohne-fahl'), bring('torfhuette-stecherin', 'ein-gelege-ohne-fahl', 'was-unter-dem-torf-bruetet'),
+      // Beide Molche sind schon gereinigt. Dann nimmt sie den Zwischenauftrag im selben Gespräch an und zahlt ihn aus.
+      { wer: 'torfhuette-stecherin', ziele: [['abschliessen', 'die-karte-hinter-glas'], ['annehmen', 'ein-gelege-ohne-fahl'],
+        ['abschliessen', 'ein-gelege-ohne-fahl'], ['annehmen', 'was-unter-dem-torf-bruetet']] },
       nimm('kranichrain-stille', 'was-schon-geschluepft-ist'), { fund: 'leere-schalen' }, bring('kranichrain-stille', 'was-schon-geschluepft-ist', 'wer-zurueckkommt'),
       { reinige: 'brutmutter' }, bring('kranichrain-stille', 'wer-zurueckkommt'), bringUndGleich('torfhuette-stecherin', 'was-unter-dem-torf-bruetet', 'wenn-die-brutwaerme-nachlaesst')] },
     { region: 'aschefeld', schritte: [
@@ -183,8 +185,12 @@ async function versetze(seite: Seite, ziel: Punkt, abstand: number) {
   }
   await (await figurVon(seite)).evaluate((o: any, [x, y, z]: number[]) => { o.position.set(x, y, z); }, [p[0], welt.hoehe(p) + .3, p[1]]);
 }
-const ortsknopf = (seite: Seite, id: string) => seite.evaluate((i: string) => !!document.querySelector(`button[data-ort="${i}"]`), id);
-const klickeOrt = (seite: Seite, id: string) => seite.evaluate((i: string) => (document.querySelector(`button[data-ort="${i}"]`) as HTMLElement).click(), id);
+/** Sucht und klickt in einem Schritt: Wer unterwegs ist, kann zwischen zwei Abfragen schon weg sein. */
+const klickeOrt = (seite: Seite, id: string) => seite.evaluate((i: string) => {
+  const knopf = document.querySelector(`button[data-ort="${i}"]`) as HTMLElement | null;
+  knopf?.click();
+  return !!knopf;
+}, id);
 
 /** Wo der Bewohner nach der Uhr des Spielstands steht. */
 function platzVon(wer: string, uhr: number): Punkt {
@@ -224,10 +230,9 @@ async function einGespraech(seite: Seite, wer: string, ziele: readonly [Tat, str
   const orte = Object.values(LEUTE.get(wer)!.plaetze).map(p => meter(p.ort));
   for (let n = 0; n < 4 + 2 * orte.length && !da; n++) {
     await versetze(seite, n % 2 ? orte[(n >> 1) % orte.length] : platzVon(wer, (await stand(seite)).bewohner?.uhr ?? .26), 2);
-    da = await warte(wer, async () => await legeWeg(seite) && await ortsknopf(seite, wer), 9).then(() => true, () => false);
+    da = await warte(wer, async () => await legeWeg(seite) && await klickeOrt(seite, wer), 9).then(() => true, () => false);
   }
   assert(da, `${wer} ist nicht ansprechbar`);
-  await klickeOrt(seite, wer);
   let rest = ziele, zuletzt = '';
   // Kein Anliegen fürs Gespräch: Dann steht der Auftrag im Ortsfenster, wie ohne Bewohner.
   const [tat, id] = ziele[0], titel = lies(`content/auftraege/${id}.json`).titel, knopf = tat === 'annehmen' ? 'Annehmen' : 'Abschließen';
@@ -259,7 +264,7 @@ async function einGespraech(seite: Seite, wer: string, ziele: readonly [Tat, str
     if (!jetzt.knoten) break;
     zuletzt = jetzt.knoten + jetzt.text + jetzt.knoepfe.join();
     if (weg.at(-1) !== jetzt.knoten) { weg.push(jetzt.knoten); rest = nachFolgen(d, d.knoten[jetzt.knoten].folgen, rest); }
-    if (n === 1) await seite.screenshot({ path: `${ablage(ende)}/${nr}-${wer}-${ziele[0][0]}.png` });
+    if (n === 1) await seite.screenshot({ path: `${ablage(ende)}/${nr}-${wer}-${ziele[0].join('-')}.png` });
     let text = jetzt.knoepfe[0];
     // Die neue Anzeige nennt das Umblättern „Weiterlesen“.
     if (!/^Weiter(lesen)?$/.test(text)) {
@@ -311,8 +316,7 @@ async function entscheide(seite: Seite, id: (typeof ENDEN_IDS)[number]) {
   const vorher = await stand(seite), offen = endenlage(ENDEN, vorher).filter(l => l.offen).map(l => l.ende.id);
   assert(offen.includes(id), `${id} steht nicht offen, sondern ${offen.join(', ') || 'nichts'}`);
   await versetze(seite, meter(ENDEN.ort.ort), 1.5);
-  await warte(ENDEN.ort.name, async () => await legeWeg(seite) && await ortsknopf(seite, ENDEN.ort.id), 40);
-  await klickeOrt(seite, ENDEN.ort.id);
+  await warte(ENDEN.ort.name, async () => await legeWeg(seite) && await klickeOrt(seite, ENDEN.ort.id), 40);
   const dialog = seite.getByRole('dialog', { name: ENDEN.ort.name });
   await dialog.getByText(ENDEN.ort.offen, { exact: true }).waitFor();
   await seite.screenshot({ path: `${ablage(ende)}/${nr}-entscheidung.png` });

@@ -91,8 +91,43 @@ function dehne(v: THREE.Vector3, d?: { achse: THREE.Vector3 | null; mal: number 
 /** Bindungen mit neuen Maßen. Ein Klon teilt sie mit seiner Vorlage, daran wird ein schon umgebautes Skelett erkannt. */
 const umgebaut = new WeakSet<THREE.Matrix4>(), gezogen = new WeakSet<THREE.BufferGeometry>();
 
+const ausgepackt = new WeakSet<THREE.BufferGeometry>();
+/**
+ * D1728: Gepackte Netze (`KHR_mesh_quantization`, die `-leicht`-Bewohner) speichern ihre Ecken verkleinert und verschoben, der Rückweg steckt je Netz in den Bindematrizen. Das Körpermaß
+ * rechnet in Metern und verwarf ihn, die Leute standen 27 m hoch da. Hier kommen die Ecken in Meter, die Bindung wird starr. Netze ohne diesen Faktor bleiben unberührt.
+ */
+function packeAus(figur: THREE.Object3D): void {
+  const fertig = new Map<THREE.Skeleton, { sk: THREE.Skeleton; auf: THREE.Matrix4 } | null>(), welt = new THREE.Matrix4();
+  figur.updateWorldMatrix(true, true); welt.copy(figur.matrixWorld).invert();
+  figur.traverse(o => {
+    const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return;
+    let e = fertig.get(m.skeleton);
+    if (e === undefined) {
+      const { bones, boneInverses } = m.skeleton, i = bones.findIndex(b => !bones.includes(b.parent as THREE.Bone)); e = null;
+      if (Math.abs(Math.cbrt(boneInverses[i]!.determinant()) - 1) > 1e-3) {
+        // Die Wurzel steht beim Laden in Ruhe, dort ist Knochen mal Bindung genau der Rückweg der Packung.
+        const auf = welt.clone().multiply(bones[i]!.matrixWorld).multiply(boneInverses[i]!), zu = auf.clone().invert();
+        e = { sk: new THREE.Skeleton(bones, boneInverses.map(b => b.clone().multiply(zu))), auf };
+      }
+      fertig.set(m.skeleton, e);
+    }
+    if (!e) return;
+    m.skeleton = e.sk; const g = m.geometry; if (ausgepackt.has(g)) return; ausgepackt.add(g);
+    const lage = m.bindMatrix.clone().invert().multiply(e.auf).multiply(m.bindMatrix), v = new THREE.Vector3(), null_ = new THREE.Vector3().applyMatrix4(lage);
+    const wandle = (P: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, versatz: boolean) => {
+      const aus = new Float32Array(P.count * 3);
+      for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k).applyMatrix4(lage); if (!versatz) v.sub(null_); v.toArray(aus, 3 * k); }
+      return new THREE.BufferAttribute(aus, 3);
+    };
+    g.setAttribute('position', wandle(g.getAttribute('position'), true));
+    if (g.morphAttributes.position) g.morphAttributes.position = g.morphAttributes.position.map(P => wandle(P, !g.morphTargetsRelative) as THREE.BufferAttribute);
+    g.boundingBox = null; g.boundingSphere = null; g.userData.meter = true; // Die Gesichtsform rechnet sonst mit dem Maß der Packung.
+  });
+}
+
 /** Setzt die Gelenke aller Skelette unter `figur` auf menschliche Maße und zieht Haut und Kleid mit. Mehrfach aufgerufen geschieht nichts. */
 export function menschlicheMasse(figur: THREE.Object3D, art: Koerperart): void {
+  packeAus(figur);
   const neu = new Map<THREE.Skeleton, { sk: THREE.Skeleton; alt: Bindung; um: Umbau } | null>();
   figur.traverse(o => {
     const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return;

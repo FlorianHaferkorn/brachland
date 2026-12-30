@@ -45,6 +45,8 @@ for (const koerper of ['w', 'm'] as const) for (const kleid of ['waldlaeufer', '
   assert.deepEqual(scene.scale.toArray(), [1, 1, 1], 'Statur verzerrt weder Augen noch Ausrüstung');
   form(0);
   assert.deepEqual(kleidort.array, vorStatur);
+  // Mindestens 0,28 mm Unterschied, auch wenn das Netz noch gepackt ist.
+  const meter = kopf.geometry.userData.meter === true, kopfmass = fein || meter ? 1000 : 140;
   const formen: Float32Array[] = [];
   bereiteGelenke(scene);
   stelleGelenke(scene, new THREE.Vector3(0, 1.65, 1));
@@ -53,16 +55,16 @@ for (const koerper of ['w', 'm'] as const) for (const kleid of ['waldlaeufer', '
     assert.equal(p, neutral, 'Regler verwendet denselben eigenen Puffer');
     assert(p.array.every(Number.isFinite));
     const a = Float32Array.from(p.array);
-    for (const andere of formen) assert(a.some((x, j) => Math.abs(x - andere[j]) > .002), 'Vorlagen unterscheiden sich auch im Netz');
+    for (const andere of formen) assert(a.some((x, j) => Math.abs(x - andere[j]) * kopfmass > .28), 'Vorlagen unterscheiden sich auch im Netz');
     formen.push(a);
   }
   for (const feld of ['breite', 'kiefer', 'nase', 'augenabstand', 'brauen', 'alter'] as const) {
     legeGestaltAn(scene, { ...w, form: { ...w.form, [feld]: 1 } });
-    assert(neutral.array.some((x, j) => Math.abs(x - vorher[j]) > .001), feld + ' bewegt den Kopf');
+    assert(neutral.array.some((x, j) => Math.abs(x - vorher[j]) * kopfmass > .14), feld + ' bewegt den Kopf');
   }
   legeGestaltAn(scene, { ...w, form: { ...w.form, augenabstand: 1 } });
   const a = augen.geometry.getAttribute('position');
-  const mass = fein ? 1000 : koerper === 'w' ? 51.054 : 48.7488;
+  const mass = fein || meter ? 1000 : koerper === 'w' ? 51.054 : 48.7488;
   for (let i = 0; i < a.count; i++) {
     const dx = (a.getX(i) - ursprung.getX(i)) * mass;
     assert(Math.abs(dx - Math.sign(ursprung.getX(i)) * 3) < .001, 'Wimpern und Augen verschieben sich starr um 3 mm');
