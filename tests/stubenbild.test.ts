@@ -7,11 +7,11 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { NodeIO } from '@gltf-transform/core';
 import { getBounds } from '@gltf-transform/functions';
 import { baueStubenbild, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
-import { MONDSPALT } from '../src/world/stadellager.js';
+import { feldbett, MONDSPALT } from '../src/world/stadellager.js';
 import { Stubenbau } from '../src/world/stubenbau.js';
 import { ladeTalaufnahme, stubenlicht } from '../src/world/stubental.js';
 import { weltablauf } from '../src/scenes/spielbild.js';
-import { hatStubenbild, STUBENMODELLE } from '../src/ui/oberflaeche.js';
+import { FELDBETT, hatStubenbild, STUBENMODELLE } from '../src/ui/oberflaeche.js';
 
 const orte = ['dorf-wirt', 'dorf-schmied', 'torfstadel'];
 test('Vorgabe aus, nur das Raumfenster unterbricht einen laufenden Aufbau', () => {
@@ -183,6 +183,30 @@ for (const [i, id] of orte.entries()) {
     assert.equal(b.gruppe.children.length, 0);
   });
 }
+
+test('D1747 · Feldbett: Mit dem Schalter liegt die Decke überall über der Unterlage', () => {
+  /** Tiefste Stelle der liegenden Decke über der Oberseite der Unterlage, in m. */
+  const luft = (tief: boolean) => {
+    const b = new Stubenbau(1);
+    feldbett(b, tief);
+    const decke = b.gruppe.getObjectByName('Decke') as THREE.Mesh, unterlage = b.gruppe.getObjectByName('Unterlage')!;
+    b.gruppe.updateMatrixWorld(true);
+    const p = decke.geometry.attributes.position, strahl = new THREE.Raycaster(), ab = new THREE.Vector3(0, -1, 0);
+    let wenig = Infinity;
+    for (let i = 0; i < p.count; i += 7) {
+      if (Math.abs(p.getZ(i)) > .3) continue;
+      strahl.set(new THREE.Vector3(p.getX(i), 1, p.getZ(i)), ab);
+      const treffer = strahl.intersectObject(unterlage)[0];
+      if (treffer) wenig = Math.min(wenig, p.getY(i) - treffer.point.y);
+    }
+    b.loese();
+    return wenig;
+  };
+  assert.equal(FELDBETT, false);
+  assert.ok(luft(false) < 0, 'ohne Schalter unverändert');
+  const mit = luft(true);
+  assert.ok(mit > 0 && mit < .03, String(mit));
+});
 
 test('Ohne Talaufnahme bleibt die vorhandene Textur unverändert', async t => {
   const hole = globalThis.fetch;

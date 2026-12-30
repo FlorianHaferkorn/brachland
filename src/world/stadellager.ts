@@ -1,6 +1,7 @@
 /** D1646–D1655 · Nachtlager. Maße in m, als Setzungen nach dem Rastbild.
  * Die Flamme bezeichnet die Lichtmitte, nicht den Fuß der Laterne. */
 import * as THREE from 'three';
+import { FELDBETT } from '../ui/oberflaeche.js';
 import type { Stubenbau } from './stubenbau.js';
 
 type Punkt = [number, number, number];
@@ -44,7 +45,8 @@ function huelle(b: Stubenbau, m: THREE.Material, [x, y, z]: Punkt, [rx, ry, rz]:
   return b.teil(m, bahn(naht ? 64 : 96, naht ? 20 : 48, punkt), 0, 0, 0);
 }
 
-function feldbett(b: Stubenbau) {
+/** `tief` senkt die Unterlage um 22 mm (D1747): Sie ist oben eben, die Decke darüber hängt zur Mitte durch und wurde durchstoßen. */
+export function feldbett(b: Stubenbau, tief = FELDBETT) {
   const leinen = b.stoff.clone();
   leinen.color.set(0xb7a58d);
   // Drei Scheren unter den Holmen. Füße liegen auf y = 0, Gelenke verbinden
@@ -65,7 +67,7 @@ function feldbett(b: Stubenbau) {
     [1.06 - 1.90 * u, .468 - .025 * Math.sin(v * Math.PI) * Math.sin(u * Math.PI), (v - .5) * .70]), 0, 0, 0).name = 'Bett';
   // Gesteppte Unterlage auf dem Tuch. Die Oberseite greift um wenige mm
   // in die tiefen Falten, damit an den Rändern kein Lichtspalt bleibt.
-  const polster = b.kasten(leinen, .11, .476, 0, 1.89, .055, .695, .024);
+  const polster = b.kasten(leinen, .11, tief ? .454 : .476, 0, 1.89, .055, .695, .024);
   const p = polster.geometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const rand = Math.abs(p.getZ(i)) / .348;
@@ -73,6 +75,7 @@ function feldbett(b: Stubenbau) {
     p.setY(i, p.getY(i) + .012 * rand - senke);
   }
   polster.geometry.computeVertexNormals();
+  polster.name = 'Unterlage';
   huelle(b, leinen, [-.62, .592, .008], [.207, .093, .296], true);
 
   const wolle = b.stoff.clone();
@@ -106,7 +109,7 @@ function feldbett(b: Stubenbau) {
     farben.push(...ton.multiplyScalar(.82 + b.zufall() * .28).toArray());
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3));
-  b.teil(wolle, g, 0, 0, 0);
+  b.teil(wolle, g, 0, 0, 0).name = 'Decke';
   const saum = b.stoff.clone();
   saum.color.set(0x675948);
   bogen(b, saum, .005, Array.from({ length: 90 }, (_, i) => decke(i / 89, 1)));
