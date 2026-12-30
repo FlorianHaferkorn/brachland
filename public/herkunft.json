@@ -140,6 +140,13 @@
   "quelle": "Hemd, Weste und Hose eigene Schnitte und Stoffsimulation unter tools/schneiderei, Stoffscans von Poly Haven und ambientCG (Tabelle zu D1690 weiter unten)"
  },
  {
+  "datei": "held/m-wirt-schneider.glb und held/m-wirt-schneider-fern.glb",
+  "rolle": "Wirt mit derselben Kleidung, umgepasst, hinter ?schneider=1 (D1735)",
+  "autor": "BRACHLAND-Eigenbau, Körper, Kopf, Haar und Stiefel wie held/m-wirt-fein.glb",
+  "lizenz": "wie held/m-wirt-fein.glb, Kleidung eigene Arbeit, Stoffscans CC0",
+  "quelle": "tools/schneiderei/wirt.mjs, Abrieb und Flicken aus dem eigenen Zielbild docs/bilder/zielbild/g150-wirt-ganz-01.jpg"
+ },
+ {
   "datei": "held/held-clips.glb",
   "rolle": "Clips der Hauptfigur (D175, nur Knochen)",
   "autor": "Quaternius",

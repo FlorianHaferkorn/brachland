@@ -249,7 +249,7 @@ async function beugenormale(fein, bahnen, farbe) {
   }
 }
 
-export async function ausputz(fein, { rueckbindung, skelett }) {
+export async function ausputz(fein, { rueckbindung, skelett, kragenLiegt = false }) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -309,7 +309,7 @@ export async function ausputz(fein, { rueckbindung, skelett }) {
   halsweite(P, bahnen);
   umschlag(P, bahnen, punkt);
   stopfen(P, bahnen, i => wert('TEXCOORD_1', i), punkt, farbe);
-  const knopf = kragen(P, bahnen, wert, punkt, G);
+  const knopf = kragen(P, bahnen, wert, punkt, G, kragenLiegt);
   const oberstoff = Object.keys(bahnen).filter(n => loden.test(n) || /flicken(-links|-rechts)?$/.test(n));
   const N = normalfeld(P, [...oberstoff, 'hemd-besatz-knoepfe'].flatMap(n => bahnen[n]));
   const altzahl = P.length;

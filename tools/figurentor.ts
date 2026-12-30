@@ -13,6 +13,9 @@ export const HELD_NAH: ReadonlyMap<string, number> = new Map([
   // D1690: Förster mit Kleidung aus Schnittmustern, technische Entscheidung der Leitung vom 28.12.2026 (Bildqualität vor Bildrate, D716).
   // 4.530 KB mit den Korrekturformen der Ärmel, davon 1.166 KB Stoffbilder. Lädt nur nah und nur hinter `?schneider=1`, dann anstelle von `m-foerster-fein.glb`.
   ['m-foerster-schneider.glb', 4640],
+  // D1735: Wirt in derselben Kleidung, technische Entscheidung der Leitung vom 30.12.2026. Gemessen 3.918 KB, davon 839 KB Stoffbilder.
+  // Lädt nur nah und nur hinter `?schneider=1`, dann anstelle von `m-wirt-fein.glb`.
+  ['m-wirt-schneider.glb', 4100],
 ]);
 /**
  * D1231 (Flo, 25.12.2026): eigene Grenzen für die Brachgängerin mit Einzelsträhnen (Vorgabe seit D1346, `?straehnen=0` ohne). `kb` gilt für Modell und Strähnen zusammen,

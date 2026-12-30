@@ -21,13 +21,13 @@ import { drehtMit } from '../../src/spieler/unterarm.ts';
 
 const ORT = '.cache/schneiderei', HELD = 'public/figuren/held/', BAU = 'foersterSchneider';
 const TEILE = ['hemd', 'weste', 'hose'];
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
-const bereit = Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
-const knoten = (d, name) => d.getRoot().listNodes().find(n => n.getName() === name && n.getMesh());
-const netz = (d, name) => knoten(d, name).getMesh().listPrimitives()[0];
+export const bereit = Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+export const knoten = (d, name) => d.getRoot().listNodes().find(n => n.getName() === name && n.getMesh());
+export const netz = (d, name) => knoten(d, name).getMesh().listPrimitives()[0];
 const zahl = p => p.getIndices().getCount() / 3;
-const vektor = (a, i) => new T.Vector3().fromArray(a.getElement(i, []));
+export const vektor = (a, i) => new T.Vector3().fromArray(a.getElement(i, []));
 const drehe = p => p.set(-p.x, p.y, -p.z);
 const stufe = (a, b, x) => T.MathUtils.smoothstep(x, a, b);
 const addiere = (m, g, f) => { for (const [b, w] of g) m.set(b, (m.get(b) ?? 0) + f * w); };
@@ -230,7 +230,7 @@ function unterlage(teile) {
   return I.length ? hautsuche({ P, I, G }) : null;
 }
 
-export function uebertrage(teile, haut, rig, frei = 42000) {
+export function uebertrage(teile, haut, rig, frei = 42000, reserve = .025) {
   const suche = hautsuche(haut), naht = new Map();
   for (const t of teile) {
     t.punkte = t.P.map((p, i) => {
@@ -274,7 +274,7 @@ export function uebertrage(teile, haut, rig, frei = 42000) {
   glaetteGefalle(teile, naht);
   if (rig && schnittmodell) {
     for (const e of naht.values()) if (e.zonen.has('kragen')) e.g = halsgewicht(e.p.y);
-    hemdrand(teile);
+    hemdrand(teile, reserve);
     // Seitlich unter dem Arm läuft der Stoff über die Rippen. Die
     // Schulter zieht nur den oberen Rand mit. Setzung aus der Probe
     // beim Vorgriff, am Ärmelansatz ist die Korrektur ausgelaufen.
@@ -318,7 +318,7 @@ export function uebertrage(teile, haut, rig, frei = 42000) {
   }
 }
 
-export async function skelett(d) {
+export async function skelett(d, bau = BAU) {
   const gelenke = d.getRoot().listSkins()[0].listJoints();
   const knochen = gelenke.map(g => {
     const b = new T.Bone();
@@ -343,7 +343,7 @@ export async function skelett(d) {
     g.setAttribute('skinWeight', new T.Float32BufferAttribute(W, 4));
     const m = new T.SkinnedMesh(g);
     m.bind(alt, new T.Matrix4());
-    m.userData.bau = BAU;
+    m.userData.bau = bau;
     menschlicheMasse(m, 'm');
     drehtMit(m);
     return m;
@@ -366,7 +366,7 @@ export async function skelett(d) {
       const Spur = dreh ? T.QuaternionKeyframeTrack : T.VectorKeyframeTrack;
       return new Spur(c.getTargetNode().getName() + (dreh ? '.quaternion' : '.position'), s.getInput().getArray(), s.getOutput().getArray());
     });
-    const [pose] = baueHaltung([new T.AnimationClip(clip, -1, spuren)], bindung, 'm', BAUTEN[BAU].stand);
+    const [pose] = baueHaltung([new T.AnimationClip(clip, -1, spuren)], bindung, 'm', BAUTEN[bau].stand);
     for (const spur of pose.tracks) {
       const [name, feld] = spur.name.split('.');
       if (name !== 'root') knochen[nr.get(name)][feld].fromArray(spur.createInterpolant().evaluate(zeit * pose.duration));
@@ -381,7 +381,7 @@ export async function skelett(d) {
   return { ziehe, nr, gelenke, lagen, arm, bein };
 }
 
-function matrizen(m) {
+export function matrizen(m) {
   const { bones, boneInverses } = m.skeleton, { skinIndex: J, skinWeight: W } = m.geometry.attributes;
   const M = bones.map((b, i) => b.matrixWorld.clone().multiply(boneInverses[i]).elements);
   return i => {
@@ -983,7 +983,7 @@ function passform(teile, von, rig, alt) {
 // Abdeckung in der Richtung der glatten Rumpfhülle bestimmen. Die
 // Normalen einzelner Leinenfalten weisen bisweilen zurück zur Haut.
 // Die 25 mm ab dem offenen Rand entlang des Stoffnetzes reservieren.
-export function hemdrand(teile) {
+export function hemdrand(teile, reserve = .025) {
   const unter = deckung(teile, 'weste', 0);
   const armloch = teile.some(t => t.name.startsWith('hemd-aermel-'));
   const rumpf = teile.filter(t => /^hemd-(vorderteil|ruecken|passe)/.test(t.name));
@@ -998,13 +998,13 @@ export function hemdrand(teile) {
   for (const e of offen) for (const a of e.nachbarn) {
     if (!bahn.has(a)) continue;
     const d = e.rand + a.p.distanceTo(e.p);
-    if (a.rand > d && d <= .025) { a.rand = d; offen.push(a); }
+    if (a.rand > d && d <= reserve) { a.rand = d; offen.push(a); }
   }
   for (const t of rumpf) {
     if (!/^hemd-(ruecken|passe)/.test(t.name)) {
       // Unter dem tiefen Armloch kann man beim Rückschwung seitlich
       // bis zur Vorderbahn sehen. Dort das Leinen durchgehend lassen.
-      t.I = filter(t.I, f => f.some(i => t.punkte[i].rand <= .025 ||
+      t.I = filter(t.I, f => f.some(i => t.punkte[i].rand <= reserve ||
         (armloch && t.P[i].y > 1.11 && Math.abs(t.P[i].x + .013) > .112)));
     }
     for (const [i, e] of t.punkte.entries()) {
@@ -1053,7 +1053,7 @@ function vereinfache(P, I, ziel, rand = false) {
 
 // Die vollständigen Lagenbilder und UV der Stiefel bleiben am Originalmaterial.
 // Ausschließlich der Schuh trägt die Endung für den Sohlenkontakt.
-function trenneStiefel(d, alt) {
+export function trenneStiefel(d, alt) {
   const stiefel = filter(alt.getIndices().getArray(), f => f.every(i =>
     [2, 4].includes(Math.round(alt.getAttribute('_LAGE').getScalar(i))) && vektor(alt.getAttribute('POSITION'), i).y < .28));
   assert(stiefel.length > 0, 'Stiefel fehlen');
@@ -1154,7 +1154,7 @@ function schreibeNetz(d, p, z) {
   }
 }
 
-async function karten(ordner) {
+export async function karten(ordner) {
   const lies = async (name, grau = false) => {
     const bild = sharp(await readFile(join(ordner, name + '.png'))).removeAlpha();
     const { data, info } = await (grau ? bild.extractChannel(0) : bild.toColourspace('srgb')).raw().toBuffer({ resolveWithObject: true });
@@ -1214,24 +1214,24 @@ function fernhaut(p) {
   return aus;
 }
 
-function fernfassung(fern, nah, bereiche, bilder) {
+export function fernfassung(fern, nah, bereiche, bilder, { bau = BAU, ton = () => [1, 1, 1] } = {}) {
   const basis = netz(fern, 'Fernfigur_Feet'), kleid = netz(nah, 'SchneiderKleid');
   const z = zeichnung(), schatten = zeichnung(), I = fernhaut(basis);
   kopiere(z, basis, I);
   kopiere(schatten, basis, vereinfache(basis.getAttribute('POSITION').getArray(), I, 800));
   const breite = bilder.breite;
-  function farbe(i) {
+  const farbe = art => i => {
     const [x, y] = kleid.getAttribute('TEXCOORD_0').getElement(i, []).map(v => Math.min(breite - 1, Math.floor(v * breite)));
     const o = 3 * (y * breite + x);
     const f = bilder.farbe;
-    return new T.Color().setRGB(f[o] / 255, f[o + 1] / 255, f[o + 2] / 255, T.SRGBColorSpace).toArray();
-  }
+    return new T.Color().setRGB(f[o] / 255, f[o + 1] / 255, f[o + 2] / 255, T.SRGBColorSpace).toArray().map((v, k) => v * ton(art)[k]);
+  };
   // Außenbahnen im Fernmodell über UV-Nähte hinweg vereinfachen.
   const pos = kleid.getAttribute('POSITION').getArray(), gleich = MeshoptSimplifier.generatePositionRemap(pos, 3);
   for (const [art, weit, klein] of [['hemd', 1720, 900], ['weste', 1200, 630], ['hose', 1730, 950]]) {
     const [start, n] = bereiche[art];
     const idx = Uint32Array.from(kleid.getIndices().getArray().subarray(start, start + n), i => gleich[i]);
-    kopiere(z, kleid, vereinfache(pos, idx, weit), farbe);
+    kopiere(z, kleid, vereinfache(pos, idx, weit), farbe(art));
     kopiere(schatten, kleid, vereinfache(pos, idx, klein));
   }
   const schuh = netz(nah, 'Stiefel_Feet');
@@ -1243,7 +1243,7 @@ function fernfassung(fern, nah, bereiche, bilder) {
   schreibeNetz(fern, basis, z);
   for (const d of [fern, nah]) {
     schreibeNetz(d, netz(d, 'Schattenhuelle'), schatten);
-    for (const n of d.getRoot().listNodes()) if (n.getMesh()) n.setExtras({ ...n.getExtras(), bau: BAU });
+    for (const n of d.getRoot().listNodes()) if (n.getMesh()) n.setExtras({ ...n.getExtras(), bau });
   }
 }
 
@@ -1257,14 +1257,15 @@ export function aermelstand(rig) {
     .map(([name, matrix]) => [name, matrix.toArray()]));
 }
 
-async function vorbereiten(d) {
+export async function vorbereiten(d) {
   await d.transform(prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: true }));
   d.createExtension(EXTMeshoptCompression).setRequired(true)
     .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 }
 
 // Mit künstlichen Netzen auch ohne Blender und MPFB vollständig im Speicher prüfbar.
-export async function einkleiden(teile, bilder, quelle = hautquelle) {
+/** `reserve`: so weit bleibt das Hemd unter der Weste stehen (m). `roh`: Nahfigur nach dem Armzug, vor dem Ausputz (D1735). */
+export async function einkleiden(teile, bilder, quelle = hautquelle, { reserve = .025, roh = false } = {}) {
   await bereit;
   const nah = await io.read(HELD + 'm-foerster-fein.glb'), fern = await io.read(HELD + 'm-foerster-fern.glb');
   const rig = await skelett(nah), kopf = netz(nah, 'Kopf'), alt = netz(nah, 'Magd_Kleid_Feet');
@@ -1277,7 +1278,7 @@ export async function einkleiden(teile, bilder, quelle = hautquelle) {
   const haut = await quelle(rig.gelenke, rig, alt);
   const kleid = trenneStiefel(nah, alt);
   const rest = zahl(kopf) + zahl(netz(nah, 'Haar_Long')) + zahl(alt);
-  uebertrage(teile, haut, rig, 90000 - rest);
+  uebertrage(teile, haut, rig, 90000 - rest, reserve);
   const { z, bereiche, bahnen } = kleidnetz(teile, rig, 90000 - rest);
   schreibeNetz(nah, kleid, z);
   const n = knoten(nah, 'SchneiderKleid');
@@ -1305,6 +1306,7 @@ export async function einkleiden(teile, bilder, quelle = hautquelle) {
         'WebP-Qualität', guete, 'Byte nah/fern', fein.length, weit.length);
       if (!bahnen['hemd-passe']) return { fein, weit };
       const { backeArmzug } = await import('./armzug.mjs');
+      if (roh) return { fein: await backeArmzug(fein), weit };
       return { fein: await ausputz(await backeArmzug(fein), { rueckbindung, skelett }), weit };
     }
   }

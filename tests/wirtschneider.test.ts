@@ -1,0 +1,64 @@
+/** D1735, D1736 · Der Wirt im umgepassten Schnitt, gemessen am gepackten Modell in der angezogenen Standlage (m). */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
+import * as T from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { auswahl, istRuhe } from '../src/bewohner/lebendig.js';
+import { bewohnerNahPfad, bewohnerPfad } from '../src/spieler/held.js';
+import { SCHNEIDER_TOENE } from '../src/spieler/schneiderstoff.js';
+// @ts-expect-error Bauwerkzeug in JavaScript.
+import { skelett } from '../tools/schneiderei/einkleiden.mjs';
+
+const wirt = { koerper: 'm', kleid: 'bauer', eigen: 'm-wirt' } as const;
+
+test('Nur hinter dem Schalter, die anderen Figuren unverändert', () => {
+  assert.equal(bewohnerPfad(wirt, false), '/figuren/held/m-wirt-fern.glb');
+  assert.equal(bewohnerNahPfad(wirt, false, false), '/figuren/held/m-wirt-fein.glb');
+  assert.equal(bewohnerPfad(wirt, true), '/figuren/held/m-wirt-schneider-fern.glb');
+  assert.equal(bewohnerNahPfad(wirt, false, true), '/figuren/held/m-wirt-schneider.glb');
+  assert.equal(bewohnerNahPfad({ eigen: 'w-magd' }, false, true), '/figuren/held/w-magd-fein.glb');
+  assert.equal(SCHNEIDER_TOENE['m-foerster'], undefined);
+});
+
+test('Der Wirt nimmt die Hände nie auf den Rücken, von vorn wirkte er dabei armlos', () => {
+  for (const innen of [true, false]) {
+    const alle = auswahl('dorf-wirt', innen);
+    assert(!alle.some(n => n.startsWith('ArmsBehindBack')));
+    assert.equal(alle.filter(istRuhe).length, 8);
+  }
+  assert(auswahl('dorf-magd', true).includes('ArmsBehindBack_IDg'), 'die übrigen behalten ihre Gesten');
+});
+
+test('Kragen liegt auf der Weste, Ausschnitt und Spitzen nach der Vorlage', async () => {
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const d = await io.read((process.env.SCHNEIDER_ORDNER ?? 'public/figuren/held') + '/m-wirt-schneider.glb');
+  const rig = await skelett(d, 'wirtSchneider'), k = d.getRoot().listNodes().find(n => n.getName() === 'SchneiderKleid')!;
+  const p = k.getMesh()!.listPrimitives()[0], a = (n: string, i: number): number[] => p.getAttribute(n)!.getElement(i, []);
+  const alle = Array.from({ length: p.getAttribute('POSITION')!.getCount() }, (_, i) => i);
+  const netz = rig.ziehe(alle.map(i => new T.Vector3().fromArray(a('POSITION', i))), alle.map(i => a('JOINTS_0', i)
+    .map((b, j) => [rig.gelenke[b].getName(), a('WEIGHTS_0', i)[j]]).filter(([, w]) => (w as number) > 0)));
+  const ort = alle.map(i => netz.getVertexPosition(i, new T.Vector3()) as T.Vector3);
+  const { bahnen, bau } = k.getExtras() as { bahnen: Record<string, [number, number]>; bau: string };
+  assert.equal(bau, 'wirtSchneider');
+  assert(!Object.keys(bahnen).some(n => /stehkragen|flicken|huefttasche/.test(n)));
+  const I = p.getIndices()!.getArray()!, ids = (n: string) => [...new Set(I.slice(bahnen[n][0], bahnen[n][0] + bahnen[n][1]))];
+  const weste = Object.keys(bahnen).filter(n => n.startsWith('weste-vorder') || n.startsWith('weste-ruecken'));
+  const baum = new MeshBVH(new T.BufferGeometry().setFromPoints(ort).setIndex(weste.flatMap(n => Array.from(I.slice(bahnen[n][0], bahnen[n][0] + bahnen[n][1])))));
+  // Von jeder Ecke des Blatts nach außen darf keine Weste mehr kommen.
+  const blatt = ids('hemd-kragen'), unter = blatt.filter(i => {
+    const n = new T.Vector3(ort[i].x + .014, .06, ort[i].z - .012).normalize();
+    return !!baum.raycastFirst(new T.Ray(ort[i], n), T.DoubleSide, .0005, .05);
+  });
+  assert(unter.length / blatt.length < .04, `${unter.length} von ${blatt.length} Ecken des Kragens unter der Weste`);
+  for (const s of ['m', 'p']) {
+    const vorn = ids('weste-vorderteil-' + s).map(i => ort[i]);
+    const kante = (y: number) => Math.min(...vorn.filter(q => Math.abs(q.y - y) < .015).map(q => Math.abs(q.x)));
+    assert(kante(1.08) - kante(1.34) > .012, 'Ausschnitt öffnet sich nach unten');
+    const spitze = vorn.reduce((x, q) => q.y < x.y ? q : x), seite = Math.min(...vorn.filter(q => Math.abs(q.x) > .185).map(q => q.y));
+    assert(seite - spitze.y > .03, `Spitze ${spitze.y.toFixed(3)} unter dem Seitensaum ${seite.toFixed(3)}`);
+  }
+});

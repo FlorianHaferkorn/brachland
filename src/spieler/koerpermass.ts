@@ -39,6 +39,9 @@ export const BAUTEN: Readonly<Record<string, Bau>> = {
   // STAND.aussen am Spielbein. In Ruhe 10 % weniger Fingerbeugung.
   foersterSchnitt: { ...FOERSTER, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER } },
   // D1690 · Nur die lokale Schneiderfigur hat die breiten Westentaschen.
+  // D1735 · Der Wirt im umgepassten Schnitt. Im Vorlagenbild (g150-wirt-ganz-01) ist sein Rumpf auf Brusthöhe 23,4 %
+  // der Körperhöhe breit, der des Försters 20,7 %. Skelett und Stand sind dieselben.
+  wirtSchneider: { ...FOERSTER, brust: 1.05, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
   foersterSchneider: { ...FOERSTER, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
 };
 /** Verschiebt einen Punkt der Ruhelage (Arme waagrecht). Gelenke und Ecken gehen durch dieselbe Funktion und bleiben so beieinander; neben den Schultern ist sie eine reine Verschiebung. */

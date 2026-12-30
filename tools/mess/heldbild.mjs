@@ -52,7 +52,8 @@ const { outputFiles } = await build({
           throw Error('Försterprobe und FOERSTERSTOFF=5 stimmen nicht überein');
       }
       const [art, farbe, haut] = haar.split(':');
-      legeGestaltAn(figur, { ...STANDARD_HELD, koerper, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
+      const eigen = pfad.match(/^\\/mass-([mw]-[a-z]+)-schneider/)?.[1]; // D1735: Stofftöne je Figur
+      legeGestaltAn(figur, { ...STANDARD_HELD, ...(eigen ? { eigen } : {}), koerper, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
       szene.add(figur); mixer = new T.AnimationMixer(figur);
     };
     const SICHT = {

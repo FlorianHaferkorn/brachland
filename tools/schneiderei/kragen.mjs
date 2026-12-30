@@ -20,7 +20,33 @@ const marken = [
   [57, 78], [60, 72], [63, 55], [66, 47], [68, 45], [70, 41], [72, 42],
 ];
 
-function querschnitt(p, oben, k, winkel) {
+// D1735 · Kragen, der auf der Weste liegt (g150-wirt-ganz-01). Das Blatt fällt je Marke so steil wie möglich, ohne
+// die Kleidung darunter zu berühren. Vorn weisen die Spitzen zur Seite statt nach vorn, Spitzen dort 80 mm.
+const LAENGE = .080, ABSTAND = .0045;
+const vorderanteil = k => 1 - stufe(3, 17, Math.min(k, 72 - k));
+function blattrichtung(p, k, winkel) {
+  const seite = v().set(k < 36 ? -1 : 1, 0, -.45).normalize();
+  const flach = radial(p).lerp(seite, .88 * vorderanteil(k)).normalize(), a = T.MathUtils.degToRad(winkel);
+  return flach.multiplyScalar(Math.sin(a)).setY(-Math.cos(a)).normalize();
+}
+function liegewinkel(P, bahnen, reihen) {
+  const I = Object.entries(bahnen).filter(([n]) => /^weste-/.test(n) || /^hemd-(vorderteil|ruecken|passe)/.test(n)).flatMap(([, i]) => i);
+  const baum = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(I)), strahl = new T.Ray();
+  const frei = reihen.map(({ ab, k }) => {
+    for (let w = 14; w < 100; w += 1.5) {
+      strahl.set(ab, blattrichtung(ab, k, w));
+      if (baum.raycastFirst(strahl, T.DoubleSide, 0, LAENGE + .01)) continue;
+      const nah = [.25, .5, .75, 1].every(f => baum.closestPointToPoint(strahl.at(f * LAENGE, v())).distance > ABSTAND * (1 + 1.4 * vorderanteil(k)));
+      if (nah) return w;
+    }
+    return 95;
+  });
+  // Erst der Höchstwert der Nachbarn, dann glätten: Der Stoff überbrückt, er knickt nicht an jeder Marke.
+  const hoch = frei.map((_, i) => Math.max(...frei.slice(Math.max(0, i - 1), i + 2)));
+  return hoch.map((_, i) => { const f = hoch.slice(Math.max(0, i - 1), i + 2); return f.reduce((a, b) => a + b) / f.length; });
+}
+
+function querschnitt(p, oben, k, winkel, liegt = false) {
   const senkrecht = oben.clone().sub(p).normalize();
   if (!k || k === 72) senkrecht.addScaledVector(radial(p), -.090).normalize();
   const aussen = radial(p).projectOnPlane(senkrecht).normalize();
@@ -32,6 +58,11 @@ function querschnitt(p, oben, k, winkel) {
       .addScaledVector(senkrecht, radius * Math.sin(a)));
   }
   const bruch = reihe.at(-1), spitze = 1 - stufe(0, 8, Math.min(k, 72 - k));
+  if (liegt) {
+    const lang = .066 + (LAENGE - .066) * spitze, richtung = blattrichtung(p, k, winkel);
+    for (const f of [.15, .4, .7, 1]) reihe.push(bruch.clone().addScaledVector(richtung, f * lang));
+    return reihe;
+  }
   const zwischen = p.clone().addScaledVector(aussen, .008);
   reihe.push(bruch.clone().lerp(zwischen, .5).addScaledVector(aussen, .001), zwischen);
   // Die Breite wird am Stoff von der höchsten Linie des Umbruchs aus
@@ -87,18 +118,20 @@ function bindung(P, bahnen, G) {
   };
 }
 
-export function kragen(P, bahnen, wert, punkt, G) {
+export function kragen(P, bahnen, wert, punkt, G, liegt = false) {
   const gewichte = bindung(P, bahnen, G);
   const ids = name => [...new Set(bahnen[name])];
   const uv = i => wert('TEXCOORD_1', i);
   const alt = ids('hemd-steg');
   const unten = alt.filter(i => uv(i)[1] === 1).sort((a, b) => uv(a)[0] - uv(b)[0]);
   assert.equal(unten.length, 73, 'Halsausschnitt R8 erwartet');
-  const reihen = marken.map(([k, winkel]) => {
+  const lage = winkel => marken.map(([k, fest], n) => {
     const i = unten[k];
     const oben = alt.filter(j => uv(j)[0] === uv(i)[0]).reduce((a, b) => uv(a)[1] < uv(b)[1] ? a : b);
-    return querschnitt(P[i], P[oben], k, winkel);
+    return querschnitt(P[i], P[oben], k, winkel?.[n] ?? fest, liegt);
   });
+  let reihen = lage();
+  if (liegt) reihen = lage(liegewinkel(P, bahnen, reihen.map((r, n) => ({ ab: r[5], k: marken[n][0] }))));
   const bahnenSteg = [], aussen = [], innen = [], saume = [];
   const breite = reihen[0].length - 1, ende = reihen.length - 1;
   const abstand = reihe => {

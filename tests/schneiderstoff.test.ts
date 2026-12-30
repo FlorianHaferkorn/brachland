@@ -21,8 +21,10 @@ assert.equal(bewohnerNahPfad(foerster), '/figuren/held/m-foerster-fein.glb');
 assert.equal(bewohnerNahPfad(foerster, 5), '/.cache/d1575-foerster-5.glb');
 assert.equal(bewohnerPfad(foerster, an), '/figuren/held/m-foerster-schneider-fern.glb');
 assert.equal(bewohnerNahPfad(foerster, false, an), '/figuren/held/m-foerster-schneider.glb');
-assert.equal(bewohnerPfad(wirt, an), bewohnerPfad(wirt));
-assert.equal(bewohnerNahPfad(wirt, false, an), bewohnerNahPfad(wirt));
+// D1735: Der Wirt hat einen eigenen Schnitt (wirtschneider.test.ts), alle übrigen bleiben.
+const bursche = { ...wirt, eigen: 'm-bursche' };
+assert.equal(bewohnerPfad(bursche, an), bewohnerPfad(bursche));
+assert.equal(bewohnerNahPfad(bursche, false, an), bewohnerNahPfad(bursche));
 
 function programm(mat: T.MeshStandardMaterial) {
   const sh = {
@@ -78,7 +80,7 @@ const abgleich = mitte.clone().multiply(faerbung);
 const y = new T.Vector3(.2126, .7152, .0722);
 assert(abgleich.dot(y) < mitte.dot(y), 'Weste mit weniger mittlerem Rückwurf als in R4');
 assert(abgleich.y > abgleich.x && abgleich.x > abgleich.z && abgleich.z > mitte.z, 'Tannengrün mit weniger Gelb');
-assert.match(atlas.fragmentShader, /mix\(uLodenMitte, diffuseColor.rgb, \.5\) \* uLodenTon/);
+assert.match(atlas.fragmentShader, /mix\(uLodenMitte, diffuseColor.rgb, uMelierung\) \* uLodenTon/); assert.equal(atlas.uniforms.uMelierung.value, .5);
 
 // Näherung am frontalen Lambertstrahler ohne Glanz, Falten, Scan und
 // Verdeckung. Lampen, Zielpunkt und Belichtung aus heldbild mit LICHT=foto,

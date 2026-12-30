@@ -14,7 +14,7 @@ import { formeGesicht, formeRumpf } from './gesichtsform.js';
 import { drehtMit } from './unterarm.js';
 import { FOERSTERSTOFF_STUFE, KOERPER_AN, menschlicheMasse } from './koerpermass.js';
 import { faerbeOberteil, lagenShader } from './lagenstoff.js';
-import { SCHNEIDER_AN, schneiderShader } from './schneiderstoff.js';
+import { SCHNEIDER_AN, SCHNEIDER_FIGUREN, SCHNEIDER_TOENE, schneiderShader } from './schneiderstoff.js';
 import { webShader } from './webstoff.js';
 import * as THREE from 'three';
 import { legeGesichtsformAn, type Gesichtsprofil } from './bewohnergesicht.js';
@@ -115,12 +115,12 @@ export const STANDARD_HELD: HeldWahl = {
 
 /** D176: Bewohner tragen die leichten Gestalten. Die aus `FEINE_BEWOHNER` haben ihr eigenes leichtes Modell (D920, `tools/fernfigur.mjs`), die Magd samt ihren Bewegungen. */
 export function bewohnerPfad(w: Pick<HeldWahl, 'koerper' | 'kleid' | 'eigen'>, schneider = SCHNEIDER_AN): string {
-  if (schneider && w.eigen === 'm-foerster') return '/figuren/held/m-foerster-schneider-fern.glb';
+  if (schneider && SCHNEIDER_FIGUREN.has(w.eigen ?? '')) return `/figuren/held/${w.eigen}-schneider-fern.glb`;
   return w.eigen ? `/figuren/held/${w.eigen}-fern.glb` : `/figuren/held/${w.koerper}-${w.kleid}-leicht.glb`;
 }
 /** D920: feine Fassung für die Nähe (`src/scenes/nahfigur.ts`, Stube). `null` heisst, das leichte Modell gilt überall. */
 export function bewohnerNahPfad(w: Pick<HeldWahl, 'eigen'> | null, stoffprobe: boolean | 4 | 5 = FOERSTERSTOFF_STUFE, schneider = SCHNEIDER_AN): string | null {
-  if (schneider && w?.eigen === 'm-foerster') return '/figuren/held/m-foerster-schneider.glb';
+  if (schneider && SCHNEIDER_FIGUREN.has(w?.eigen ?? '')) return `/figuren/held/${w!.eigen}-schneider.glb`;
   // D1575: Lokaler Vite-Pfad, ausserhalb von Auslieferung und Precache.
   if (stoffprobe && w?.eigen === 'm-foerster') return `/.cache/d1575-foerster-${stoffprobe === 5 ? 5 : 4}.glb`;
   return w?.eigen ? `/figuren/held/${w.eigen}-fein.glb` : null;
@@ -779,7 +779,7 @@ export function legeWahlAn(obj: THREE.Object3D, w: HeldWahl, mitKleiderdetail: b
     }
     for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
       const mn = mat.name;
-      if (SCHNEIDER_AN && mn === 'Schneider') { schneiderShader(mat); continue; }
+      if (SCHNEIDER_AN && mn === 'Schneider') { schneiderShader(mat, undefined, SCHNEIDER_TOENE[w.eigen ?? '']); continue; }
       if (mn === 'Brachland Lagenstoff') { lagenShader(mat); faerbeOberteil(mat, w.eigen ?? `${w.koerper}-${w.kleid}`, w.kleidfarbe); continue; }
       if (/Superhero|Regular/.test(mn)) {
         const kopflicht = KOPFLICHT && HELDFEIN && !w.eigen && w.koerper === 'w' && w.kleid === 'waldlaeufer'

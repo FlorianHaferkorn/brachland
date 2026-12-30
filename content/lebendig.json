@@ -67,18 +67,24 @@
       ]
     },
     "dorf-wirt": {
-      "tempo": 0.85,
+      "tempo": 0.8,
       "frei": [
         "ArmsFolded_ID",
         "ArmsFolded_IDb",
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
-        "ArmsBehindBack_ID",
-        "ArmsBehindBack_IDb",
-        "ArmsBehindBack_IDc"
+        "ArmsBySide_IDc",
+        "ArmsFolded_IDc",
+        "HandsInPockets_ID",
+        "HandsInPockets_IDb",
+        "HandsInPockets_IDg"
       ],
       "tisch": [
         "22_18"
+      ],
+      "ohne": [
+        "ArmsBehindBack_IDg",
+        "ArmsBehindBack_IDh"
       ]
     },
     "dorf-alte": {

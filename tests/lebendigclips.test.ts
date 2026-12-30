@@ -55,11 +55,18 @@ test('Vollständige Bindung, Griff aus D1327, nur erreichbare Tischabschnitte', 
         assert(scene.getObjectByName(t.name.split('.')[0]));
         assert(t.values.every(Number.isFinite));
       }
-      const finger = 'index_01_r.quaternion';
-      const spur = c.tracks.find(t => t.name === finger)!;
-      const ruhe = clips.find(k => k.name === 'Idle')!.tracks.find(t => t.name === finger)!;
-      const griff = GRIFFE.griffe['w-waldlaeufer+mass'].axt.r.finger[0];
-      assert.deepEqual(spur.values, /^62_/.test(c.name) ? Float32Array.from(griff) : ruhe.values.slice(0, 4));
+      const spur = (n: string) => c.tracks.find(t => t.name === n + '.quaternion')!;
+      if (/^62_/.test(c.name)) {
+        assert.deepEqual(spur('index_01_r').values, Float32Array.from(GRIFFE.griffe['w-waldlaeufer+mass'].axt.r.finger[0]));
+      } else {
+        // D1736: 6 Grad lockere Hand (D1335), bei angelegten Armen 32 Grad mehr nach Fotos (D1337), beide Hände gleich.
+        const ruhe = clips.find(k => k.name === 'Idle')!.tracks.find(t => t.name === 'index_01_l.quaternion')!;
+        const q = new T.Quaternion().fromArray(spur('index_01_l').values as unknown as number[]);
+        const grad = q.angleTo(new T.Quaternion().fromArray(ruhe.values as unknown as number[])) * 180 / Math.PI;
+        const soll = /^Arms(Folded|BehindBack)/.test(c.name) ? 38 : 6;
+        assert(Math.abs(grad - soll) < .1, id + ' ' + c.name + ' Finger ' + grad);
+        assert.deepEqual([...spur('index_01_r').values], [...Float32Array.from([q.x, -q.y, -q.z, q.w])]);
+      }
       if (c.name === '22_18') assert(!tischErreichbar(c), 'Stützphase unterhalb des Tresens');
       else {
         assert(tischErreichbar(c), id + ' ' + c.name);

@@ -1,5 +1,6 @@
 /** D1711 · Bindung der 30-Hz-Aufnahmen am tatsächlich geladenen Skelett.
  * Alle Orte in m. Die Drehrichtung stammt aus der BVH, auch um die Längsachse. */
+import { leereHaende } from './leerehaende.js';
 import * as T from 'three';
 import PLAN from '../../content/lebendig.json';
 import GRIFFE from '../kampf/griffe.json';
@@ -453,8 +454,11 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
       return new T.QuaternionKeyframeTrack(k + '.quaternion', zeiten, werte);
     });
     const becken = bilder.flatMap(r => minus(r.p, wurzel.ort).applyQuaternion(wurzel.dreh.clone().invert()).toArray());
-    const clip = new T.AnimationClip(name, zeiten.at(-1), [new T.VectorKeyframeTrack('pelvis.position', zeiten, becken),
-      ...spuren, ...finger(bank, /^62_/.test(name))]);
+    const werkzeug = /^62_/.test(name);
+    const roh = new T.AnimationClip(name, zeiten.at(-1), [new T.VectorKeyframeTrack('pelvis.position', zeiten, becken),
+      ...spuren, ...finger(bank, werkzeug)]);
+    // D1736: Die Aufnahmen haben keine Finger. Flach gestreckt standen sie von den verschränkten Armen ab.
+    const clip = werkzeug ? roh : leereHaende(roh, false, /^Arms(Folded|BehindBack)/.test(name));
     nahtkontakt.set(clip, naht);
     if (bilder.every(({ p }) => Math.hypot(p.x, p.z) < PLAN.platzradius)) amPlatz.add(clip);
     if (!erlaubt || name === '22_18') gesperrt.add(clip);

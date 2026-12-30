@@ -24,14 +24,14 @@ test('Vorgabe aus, nur die sechs Dorfbewohner und die passende Kleidung und Auss
     const frei = auswahl(id, false);
     assert(frei.length >= 5);
     assert(!frei.some(n => /^22_|^62_/.test(n)));
-    assert.equal(frei.includes('HandsInPockets_ID'), id === 'dorf-bursche' || id === 'dorf-foerster');
+    assert.equal(frei.includes('HandsInPockets_ID'), ['dorf-bursche', 'dorf-foerster', 'dorf-wirt'].includes(id));
   }
   assert.deepEqual(plan.bewohner['dorf-schmied'].tisch, ['62_03', '62_05', '62_07', '62_11']);
   assert.deepEqual(plan.bewohner['dorf-wirt'].tisch, ['22_18']);
   for (const id of bewohner) for (const name of ['22_18', '62_05', '40_10b', '40_10c', '40_10d', '40_11b', '40_11c', '40_11d'])
     assert(sperrgrund(id, name, true));
   assert.deepEqual(Object.fromEntries(bewohner.map(id => [id, plan.bewohner[id].tempo])), {
-    'dorf-alte': .75, 'dorf-foerster': .82, 'dorf-wirt': .85, 'dorf-magd': .9, 'dorf-schmied': .9, 'dorf-bursche': .95,
+    'dorf-alte': .75, 'dorf-foerster': .82, 'dorf-wirt': .8, 'dorf-magd': .9, 'dorf-schmied': .9, 'dorf-bursche': .95,
   });
   const kaputt = structuredClone(ROH);
   kaputt.bewohner['dorf-alte'].frei.push('62_07');

@@ -1,9 +1,9 @@
 ---
-last-reviewed: 2026-12-28
+last-reviewed: 2026-12-30
 shelf-life-days: 90
 owns: *.mjs, *.py
 ---
-# D1656–D1663, D1680–D1682, D1686–D1688, D1690 und D1710 · Anprobe von Försterhemd, Weste und Hose
+# D1656–D1663, D1680–D1682, D1686–D1688, D1690, D1710 und D1735 · Anprobe von Försterhemd, Weste und Hose, umgepasst auf den Wirt
 
 Bauwerkzeuge für die Anprobe und die lokale Spielprobe. Alle Aufrufe im Repo-Stamm. Für jede Runde einen neuen Ausgabeordner verwenden.
 
@@ -22,6 +22,7 @@ Blender --background --factory-startup --python tools/schneiderei/hose.py -- .ca
 | `bund.py` | D1690 · Den Hemdrumpf am Formbund einstecken, verdeckte Dreiecke kürzen, Schnittpaare und radiale Eindringtiefe prüfen. |
 | `stoffkarten.mjs` | D1690 · Vier CC0-Stoffkarten aus sechs bereitgestellten Scans einschließlich Lederreserve. Herkunft und Maße in [HERKUNFT.md](../../assets/HERKUNFT.md). |
 | `tragbar.py` | D1690 · Hemd R8, Weste und Hose R3 auf den äußeren Schnittbahnen vereinfachen, Atlas und Fadenlauf in Metern, Cycles-CPU-Karten und Bildpaare. |
+| `wirt.mjs` | D1735 · Hemd, Weste und Hose des Försters auf den Wirt umpassen, mit liegendem Kragen, Ausschnitt und Abrieb aus der Vorlage. |
 | `kragen.mjs` | D1710 · Umlegekragen, offener Knopf und Leistenanschluss der Schneider-Nahfigur. Aufruf über `einkleiden.mjs --ausputz` oder den vollständigen Bau. |
 | `ausputz.mjs` | D1690 · Westenecken, Umschlag, Flicken, Druckstelle und Normalen der Ärmel nach der Kreuzform. Aufruf über `einkleiden.mjs`. |
 | `armzug.mjs` | D1690 · Korrekturformen über die Spielhaltungen berechnen und in die Nahdatei packen. |
@@ -75,6 +76,23 @@ Statt des gemeinsamen Blender-Laufs lässt sich derselbe Aufruf nacheinander mit
 - Obergrenzen laut Auftrag sind 42.000 Dreiecke vor dem Ausschneiden, 90.000 sichtbare Dreiecke einschließlich Kopf, Haar, Händen und Stiefeln und 5.000.000 Byte je GLB. Bei Platzmangel vereinfacht der Bau die inneren Kanten großer Bahnen zusätzlich. Fernmodell und Schatten folgen den Bestandsgrenzen von 9.000 und 4.000 Dreiecken. Die Stiefel behalten Geometrie, Eckfarbe, UV und das vollständige Lagenmaterial. Das kostet in der Nähe einen zusätzlichen Zeichenaufruf. Der Exporttest vergleicht die drei Bildstapel byteweise.
 - Die Spielprobe liest die beiden Schneider-GLBs und die Kacheln aus `public/figuren/held/`. Der Bau schreibt nach `.cache/schneiderei/`. Mit `SCHNEIDER_ORDNER=.cache/schneiderei` vor dem Test lässt sich ein Neubau vor der Übernahme prüfen. Im Vite-Spiel öffnet `/?stube=dorf-foerster&schneider=1` die Stube im Stand. Esc schließt sie. Draußen mit `/?schneider=1`, WASD und Ziehen mit der Maus den Abstand wechseln. Ohne Schalter bleiben die bisherigen Dateien aktiv.
 - Der Bewegungstest läuft immer an künstlichen Flächen und bei vorhandener Nahdatei zusätzlich an beiden GLBs. Die Dehnung bezieht sich auf den angezogenen Stand, die Hautprüfung auf die erhaltene Haut mit Proben an Ecken, Schwerpunkten und im Kontaktbereich auf einem 2-mm-Raster. Ein Lot allein kann durch die offene Unterseite des Halses oder auf die Rückseite einer Ohrmuschel fallen. In der ausgeschnittenen Haut zählt es nur bei einem orientierten Raumwinkel über 2π am Stoffpunkt. Die Berechnung folgt van Oosterom und Strackee. Keine künstlichen Deckel an Hals und Händen. Das bisherige Lot und alle direkten Dreiecksschnitte stehen daneben. Zwischen den Proben ist das kein vollständiger Volumennachweis. `--schritte` prüft zusätzlich je 24 Gang- und Laufzeitpunkte auf Hauptdehnung und Schnittpaare, bei Hautkontakt auch die Tiefe. Das Log enthält die zehn stärksten Kantenverlängerungen mit Haltung, Bahn, beiden Orten in mm und Knochenanteilen.
+
+### D1735 · Der Wirt am 30.12.2026
+
+```sh
+mkdir -p .cache/schneiderei/koerper-foerster
+node --import tsx tools/schneiderei/koerper.mjs .cache/schneiderei/koerper-foerster
+node --import tsx tools/schneiderei/wirt.mjs .cache/schneiderei/wirt .cache/schneiderei/tragbar-r9 --neu
+SCHNEIDER_ORDNER=.cache/schneiderei/wirt node --import tsx tests/wirtschneider.test.ts
+```
+
+Mit `--neu` rund fünf Minuten auf einem Kern (Armzug), ohne nutzt der Lauf `roh.glb` und braucht 5 s. Blender ist nicht nötig: Förster und Wirt teilen Skelett und Grundnetz, der Stofffall bleibt der gerechnete aus R9.
+
+- **Umpassen im Stand**, nicht in der Ruhelage: Weg vom Förster- zum Wirtskörper je Ecke über 22 mm gemittelt, höchstens 11 mm. Der breitere Rumpf (Faktor 1,05 statt 0,96) steht als `wirtSchneider` in [koerpermass.ts](../../src/spieler/koerpermass.ts).
+- **Kragen** liegt auf der Weste: je Marke der steilste Winkel, bei dem das Blatt die Kleidung nicht berührt. Spitzen 80 mm, Setzung nach dem Bild.
+- **Weste** ohne Stehkragen, Ausschnitt unten bis 34 mm weiter, Vorderteile mit Spitze. Unter der Weste bleiben 70 statt 25 mm Hemd stehen.
+- **Abrieb, Flicken und Stopfstellen** stammen aus `g150-wirt-ganz-01.jpg`: Umrisse von Hand abgelesen, je Zeile von Kante zu Kante gestreckt, als Faktor auf den Stoffatlas. Das Bild enthält auch Falten und Schatten seines Lichts, sie sind mit eingerechnet. Hinten nur der weiche Anteil der Hose, Setzung ohne Vorlage. Der Westenrücken hat keine Vorlage und bleibt gleichmäßig.
+- **Stofftöne** als Verhältnis der linearen Mittel beider Vorlagen, `SCHNEIDER_TOENE` in [schneiderstoff.ts](../../src/spieler/schneiderstoff.ts).
 
 ### D1710 · Umlegekragen am 28.12.2026
 

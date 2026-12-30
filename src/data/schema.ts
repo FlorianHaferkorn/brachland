@@ -1086,13 +1086,17 @@ export const LebendigDaten = z.object({
     tempo: z.number().min(.75).max(.95),
     frei: z.array(z.string().regex(/^(ArmsFolded|ArmsBehindBack|ArmsBySide|HandsInPockets)_ID[bcg]?$/)),
     tisch: z.array(z.enum(['22_18', '62_03', '62_05', '62_07', '62_11'])),
+    /** D1736: gemeinsame Gesten aus `warten`, die dieser Bewohner nicht zeigt. */
+    ohne: z.array(z.string()).min(1).optional(),
   }).strict()),
   werkbankGrad: z.record(z.string().regex(/^62_(0[357]|11)$/), z.number().min(-180).max(180)),
   schnitte: z.record(z.string(), z.array(Schnitt).min(1)),
 }).strict().superRefine(({ mindestens, warten, bewohner, schnitte }, ctx) => {
   for (const [id, figur] of Object.entries(bewohner)) {
     const frei = [...figur.frei, ...warten], alle = [...frei, ...figur.tisch];
-    if (frei.length < mindestens || new Set(alle).size !== alle.length || alle.some(name => !schnitte[name]))
+    if (figur.ohne?.some(n => !warten.includes(n)))
+      ctx.addIssue({ code: 'custom', path: ['bewohner', id, 'ohne'], message: 'Nur Gesten aus warten' });
+    if (frei.length - (figur.ohne?.length ?? 0) < mindestens || new Set(alle).size !== alle.length || alle.some(name => !schnitte[name]))
       ctx.addIssue({ code: 'custom', path: ['bewohner', id], message: 'Mindestens fünf freie Abschnitte, jeder eindeutig und mit Schnitt' });
   }
 });

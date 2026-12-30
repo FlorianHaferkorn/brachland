@@ -5,6 +5,22 @@ import { STOFFLICHT } from './lagenstoff.js';
 export const schneiderGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('schneider') === '1';
 export const SCHNEIDER_AN = typeof location !== 'undefined' && schneiderGewaehlt(location.search);
 
+/** D1690 Förster, D1735 Wirt: Figuren mit eigenem Schnitt aus `tools/schneiderei`. */
+export const SCHNEIDER_FIGUREN: ReadonlySet<string> = new Set(['m-foerster', 'm-wirt']);
+
+type Ton = readonly [number, number, number];
+/** Linearer Faktor je Stoff gegenüber dem Förster. */
+export interface Toene { leinen: Ton; loden: Ton; koeper: Ton; knopf: Ton; /** Anteil der Zeichnung im Atlas beim Westenstoff. */ melierung: number }
+/**
+ * D1735: Gleicher Stofffall, andere Färbung. Verhältnis der linearen Mittel in g150-wirt-ganz-01 zu g150-foerster-ganz-01,
+ * geteilt durch das Verhältnis der Bildhintergründe (0,70), Mittel aus linker und rechter Seite.
+ */
+export const SCHNEIDER_TOENE: Readonly<Record<string, Toene>> = {
+  'm-wirt': { leinen: [.165, .183, .235], loden: [1.7, 1.53, 1.75], koeper: [.72, .78, .82], knopf: [.22, .2, .19], melierung: 1 },
+};
+const OHNE_TON: Toene = { leinen: [1, 1, 1], loden: [1, 1, 1], koeper: [1, 1, 1], knopf: [1, 1, 1], melierung: .5 };
+const mal = (a: Ton, b: Ton): THREE.Vector3 => new THREE.Vector3(a[0] * b[0], a[1] * b[1], a[2] * b[2]);
+
 // Die Quellenmaße gelten auch nach dem Umrechnen auf quadratische Karten.
 // Leder 40 cm als Setzung. Die übrigen Maße stammen aus dem Scan-Auftrag.
 // Danach Y' der Vorlage und σ der Originalscans in sRGB-Bytes
@@ -174,7 +190,7 @@ export function schneiderBild(mat: THREE.Material): Promise<THREE.DataArrayTextu
 
 /** Emissionskarte als lineare Bytekennungen lesen. Kein Mischen oder Mitteln der Nummern:
  * zwischen Leinen und Messing darf keine dritte Stoffart entstehen. */
-export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScans): void {
+export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScans, ton: Toene = OHNE_TON): void {
   if (eingerichtet.has(mat) || !mat.emissiveMap) return;
   eingerichtet.add(mat);
   const maske = mat.emissiveMap;
@@ -190,11 +206,13 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
   let karten: Karten | null = null;
   mat.customProgramCacheKey = () => karten ? 'schneider-v10-scan' : 'schneider-v10';
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uLeinen = { value: new THREE.Vector3(...LEINEN_ABGLEICH) };
+    sh.uniforms.uLeinen = { value: mal(LEINEN_ABGLEICH, ton.leinen) };
     sh.uniforms.uLoden = { value: new THREE.Vector2(loden, himmel) };
     sh.uniforms.uLodenMitte = { value: new THREE.Vector3(...LODEN) };
-    sh.uniforms.uLodenTon = { value: new THREE.Vector3(...LODEN_ABGLEICH) };
-    sh.uniforms.uKoeper = { value: new THREE.Vector3(...KOEPER_ABGLEICH) };
+    sh.uniforms.uLodenTon = { value: mal(LODEN_ABGLEICH, ton.loden) };
+    sh.uniforms.uKoeper = { value: mal(KOEPER_ABGLEICH, ton.koeper) };
+    sh.uniforms.uMelierung = { value: ton.melierung };
+    sh.uniforms.uKnopf = { value: new THREE.Vector3(...ton.knopf) };
     if (karten) {
       sh.uniforms.uScan = { value: karten.stoff };
       sh.uniforms.uJeMeterX = { value: karten.jeMeterX };
@@ -228,7 +246,8 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
       .replace('#include <common>', `#include <common>
         uniform vec3 uLeinen;
         uniform vec2 uLoden;
-        uniform vec3 uLodenMitte, uLodenTon, uKoeper;
+        uniform vec3 uLodenMitte, uLodenTon, uKoeper, uKnopf;
+        uniform float uMelierung;
         varying vec2 vFaden;
         ${karten ? 'uniform sampler2DArray uScan; uniform vec4 uJeMeterX, uJeMeterY, uLichtmass, uFaserausgleich;' : ''}`)
       .replace('#include <emissivemap_fragment>', '')
@@ -336,9 +355,10 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
         #endif
         if (stoff == 0) diffuseColor.rgb *= uLeinen;
         if (stoff == 2) diffuseColor.rgb *= uKoeper;
+        if (stoff == 5) diffuseColor.rgb *= uKnopf;
         if (stoff == 1) {
           // Nur die 5–50-mm-Melierung halbieren, vor den Scanfasern.
-          diffuseColor.rgb = mix(uLodenMitte, diffuseColor.rgb, .5) * uLodenTon * uLoden.x;
+          diffuseColor.rgb = mix(uLodenMitte, diffuseColor.rgb, uMelierung) * uLodenTon * uLoden.x;
         }
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
