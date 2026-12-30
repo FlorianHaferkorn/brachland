@@ -9,13 +9,13 @@ type Punkt = [number, number, number];
 export const MONDSPALT = new THREE.Vector3(1.0525, 1.94, -2.5);
 export const FLAMME: Punkt = [-.797, .585, .825];
 
-function bogen(b: Stubenbau, m: THREE.Material, r: number, punkte: Punkt[], geschlossen = false) {
+export function bogen(b: Stubenbau, m: THREE.Material, r: number, punkte: Punkt[], geschlossen = false) {
   const kurve = new THREE.CatmullRomCurve3(punkte.map(p => new THREE.Vector3(...p)), geschlossen);
   return b.teil(m, new THREE.TubeGeometry(kurve, punkte.length * 3, r, 7, geschlossen), 0, 0, 0);
 }
 
 /** Gemeinsames Raster für Stoffbahnen und gefüllte Hüllen. */
-function bahn(nx: number, ny: number, punkt: (u: number, v: number) => Punkt) {
+export function bahn(nx: number, ny: number, punkt: (u: number, v: number) => Punkt) {
   const g = new THREE.PlaneGeometry(1, 1, nx, ny);
   for (let i = 0; i < g.attributes.position.count; i++) {
     g.attributes.position.setXYZ(i, ...punkt(g.attributes.uv.getX(i), g.attributes.uv.getY(i)));
@@ -25,7 +25,7 @@ function bahn(nx: number, ny: number, punkt: (u: number, v: number) => Punkt) {
 }
 
 /** Kissen und Sack mit abgeflachter Auflage, an der Naht eingezogen. */
-function huelle(b: Stubenbau, m: THREE.Material, [x, y, z]: Punkt, [rx, ry, rz]: Punkt, naht = false) {
+export function huelle(b: Stubenbau, m: THREE.Material, [x, y, z]: Punkt, [rx, ry, rz]: Punkt, naht = false) {
   const potenz = (a: number) => Math.sign(a) * Math.pow(Math.abs(a), .51);
   const punkt = (u: number, v: number): Punkt => {
     const winkel = u * Math.PI * 2, breite = (v - .5) * Math.PI;
@@ -132,7 +132,7 @@ export function feldbett(b: Stubenbau, tief = FELDBETT) {
   b.gruppe.add(fransen);
 }
 
-function rucksack(b: Stubenbau) {
+export function rucksack(b: Stubenbau) {
   const segeltuch = b.stoff.clone();
   segeltuch.color.set(0x796445);
   segeltuch.roughness = .97;
@@ -174,7 +174,7 @@ function rucksack(b: Stubenbau) {
   }
 }
 
-function laterneUndBecher(b: Stubenbau) {
+export function laterneUndBecher(b: Stubenbau) {
   const fuss = .40;
   const [x, y, z] = FLAMME;
   function profil(m: THREE.Material, radien: number[][], ort = x, tiefe = z) {
@@ -269,7 +269,7 @@ function torflager(b: Stubenbau) {
 
 /** Vernagelte Kiste 78 × 48 × 40 cm. Vier Eckleisten tragen den
  * Bretterdeckel. Die beiden Standringe liegen vollständig auf dem Mittelbrett. */
-function brettkiste(b: Stubenbau) {
+export function brettkiste(b: Stubenbau) {
   const x = -.84, z = FLAMME[2];
   const ton = () => new THREE.Color(0xe9c9a6).multiplyScalar(.68 + .32 * b.zufall()).getHex();
   for (const i of [-1, 0, 1]) {
@@ -290,7 +290,7 @@ function brettkiste(b: Stubenbau) {
 
 /** Trockene Halme in drei Streifen neben Kiste, Rucksack und Bettfüßen.
  * Setzungen: Länge 4–18 cm, Durchmesser 2–5 mm, untere Facette auf y = 0. */
-function stroh(b: Stubenbau) {
+export function stroh(b: Stubenbau) {
   const halm = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true, Math.PI / 6).rotateX(Math.PI / 2);
   const streu = new THREE.InstancedMesh(halm, new THREE.MeshStandardMaterial({ roughness: .97 }), 760);
   streu.name = 'Stroh';

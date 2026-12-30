@@ -30,7 +30,7 @@ export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, for
   cam.updateMatrixWorld();
 }
 
-type Stellplatz = [name: string, x: number, y: number, z: number, winkel?: number];
+export type Stellplatz = [name: string, x: number, y: number, z: number, winkel?: number];
 export function stellplaetze(id: string): Stellplatz[] {
   switch (id) {
     case 'torfstadel': return [['leiter', 1.33, 0, -1.26]];
@@ -129,7 +129,7 @@ export async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stel
 }
 
 /** Die drei Dorfbilder sind Bestand. Das Höhenfeld steckt im Blaukanal der Reliefkarte. */
-async function beziehe(materialien: THREE.MeshStandardMaterial[], pfad: string, kanal: 'map' | 'normalMap',
+export async function beziehe(materialien: THREE.MeshStandardMaterial[], pfad: string, kanal: 'map' | 'normalMap',
   signal: AbortSignal) {
   const blob = await (await datei(pfad, signal)).blob();
   const bild = await createImageBitmap(blob, { imageOrientation: 'flipY', colorSpaceConversion: 'none' });

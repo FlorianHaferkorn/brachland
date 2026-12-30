@@ -18,3 +18,9 @@ export const FELDBETT = typeof location !== 'undefined'
 export function hatStubenbild(id: string | undefined): boolean {
   return OBERFLAECHE && (id === 'dorf-wirt' || id === 'dorf-schmied' || id === 'torfstadel');
 }
+
+/** D1745: Einrichtung der einfachen Stuben bei gleicher Kamera. Vorgabe aus, Freigabe durch Flo. */
+export const EINRICHTUNG = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('einrichtung') === '1';
+export const EINGERICHTET: readonly string[] = ['dorf-foerster', 'dorf-alte', 'dorf-bursche', 'dorf-magd', 'hof-tremmel'];
+export const hatEinrichtung = (id: string): boolean => EINRICHTUNG && EINGERICHTET.includes(id);

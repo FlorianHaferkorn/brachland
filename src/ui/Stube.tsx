@@ -10,7 +10,7 @@
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
-import { hatStubenbild, OBERFLAECHE, STUBENSTART } from './oberflaeche.js';
+import { hatEinrichtung, hatStubenbild, OBERFLAECHE, STUBENSTART } from './oberflaeche.js';
 import { baueStubenmeldung, Stubengrenze, Stubentor, type Stubenstufe } from './stubenstart.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
@@ -32,6 +32,7 @@ import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett
 
 const S = PALETTE.stube;
 const Stubenbild = lazy(() => import('./Stubenbild.js'));
+const Stubenmoebel = lazy(() => import('./Stubenmoebel.js'));
 /** D1729: Gestalt und Haltung hängen vor dem ersten Bild, sonst steht die Person kurz mit ausgebreiteten Armen und Rohstoffen da. */
 const nutzeVorBild = STUBENSTART ? useLayoutEffect : useEffect;
 
@@ -67,8 +68,8 @@ export function stubenObjektiv(cam: THREE.PerspectiveCamera, ziel: [number, numb
   cam.filmOffset = (.5 - .31) * 2 * tangens * bildformat * cam.getFilmWidth();
 }
 
-function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa }: {
-  spindOffen?: boolean; personDa?: () => void;
+function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa, raumDa }: {
+  spindOffen?: boolean; personDa?: () => void; raumDa?: () => void;
   art: InnenArt; id: string; tageszeit: number;
   /** Wer hier wohnt; `null` bei einer Zuflucht — die ist leer. */
   bewohner: Bewohnerbild | null;
@@ -118,7 +119,9 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa }: {
   const [fx, fy, fz] = bau.fenster.mitte;
   return (
     <>
-      <mesh geometry={bau.geometrie} material={material} castShadow receiveShadow />
+      {hatEinrichtung(id)
+        ? <Suspense fallback={null}><Stubenmoebel id={id} art={art} fenster={bau.fenster} himmel={licht} fertig={raumDa} /></Suspense>
+        : <mesh geometry={bau.geometrie} material={material} castShadow receiveShadow />}
       {/* Die Scheibe: hell, nicht beleuchtet — das Draussen. */}
       <mesh position={[fx, fy, fz - 0.02]}>
         <planeGeometry args={[bau.fenster.breite, bau.fenster.hoehe]} />
@@ -258,8 +261,8 @@ export function Stube({ ort, tageszeit, spindOffen, kalendertag = 0, geheilt = f
     <div style={huelle}>
       <Canvas shadows dpr={[1, 1.5]} frameloop={stufe === 'baut' ? 'never' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
               gl={{ antialias: true }}
-              onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); meldung?.raumDa(); }}>
-        <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} bewohner={bewohner} personDa={meldung?.personDa} />
+              onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); if (!hatEinrichtung(ort.id)) meldung?.raumDa(); }}>
+        <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} bewohner={bewohner} personDa={meldung?.personDa} raumDa={meldung?.raumDa} />
         {tor}
       </Canvas>
     </div>
