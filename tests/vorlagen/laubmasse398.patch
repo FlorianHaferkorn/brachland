@@ -1,0 +1,730 @@
+diff --git a/tools/hausbau/laubmasse398.py b/tools/hausbau/laubmasse398.py
+new file mode 100644
+--- /dev/null
++++ b/tools/hausbau/laubmasse398.py
+@@ -0,0 +1,139 @@
++"""Übertragung der belegten Seitentriebe auf Putzlücken in der Fahrt 395."""
++import math
++from collections import Counter
++
++import laubgruppen336
++import ranklaub303
++from blattdeckung326 import schnitte
++from laubinseln307 import auslauf
++from netz import Netz
++from trieblage348 import punkte
++
++
++def fuelle(b, form, rand, basis, gemeinsam, umrisse, freie, messung):
++    from laubtiefe395 import traeger
++    v = b['efeu']
++    bank = b['geschoss']+b['fenster']['bruestung']
++    hoch = (v['triebeM'][0][-1][1]-bank)/84
++    zeilen = [(bank+(217.5-y)*hoch,y) for y in range(133,218)]
++    if [m['bild'] for m in messung]!=['004.jpg','012.jpg','032.jpg','039.jpg']:
++        raise ValueError('Vier Positionen von 395 erforderlich')
++    luecken = [set(m['frei']) for m in messung]
++    if not all(luecken):
++        raise ValueError('Kein sicherer Putz im Ziellaub')
++
++    def raster(teile, auge):
++        # Sehstrahl vom lokalen Auge durch die Blattspitze bis zur Wand.
++        # Das Messraster liegt auf der Wand, nicht auf den Blattspitzen.
++        u,h,d = auge
++        belegt = set()
++        for stoff,ring,_ in teile:
++            if stoff!='efeu' or max(z for _,_,z in ring)<bank:
++                continue
++            bild = [(u+(x-u)*d/(d+y),0,h+(z-h)*d/(d+y)) for x,y,z in ring]
++            for a,c,r in schnitte(bild,zeilen,b['laenge']):
++                belegt.update((r-133)*144+x-232 for x in
++                              range(max(232,math.ceil(a-.5)),min(376,math.ceil(c-.5))))
++        return belegt
++
++    # Nur die mittlere Stufe ist knapp. 312/326/336 haben hier einzelne
++    # Blattdreiecke. Nie Holz, Nahfalten oder die gemeinsamen Karten entfernen.
++    mittel = basis[1]
++    augen = [m['auge'] for m in messung]
++    deckung = [Counter() for _ in augen]
++    spenden = {}
++    for i,teil in enumerate(mittel):
++        stoff,ring,_ = teil
++        if stoff!='efeu' or max(p[2] for p in ring)<bank:
++            continue
++        spuren = [raster([teil],a) for a in augen]
++        for zaehler,spur in zip(deckung,spuren):
++            zaehler.update(spur)
++        if (len(ring)==3 and laubgruppen336.innen(ring[0],form[0],rand)
++                and all(p[2]>bank for p in ring)):
++            spenden[i] = spuren
++    for zaehler,a in zip(deckung,augen):
++        zaehler.update(raster(umrisse,a))
++    # Ausschließlich mehrfach belegte Rasterplätze abgeben. Bei jeder
++    # Entnahme die verbleibende Belegung in allen vier Ansichten nachführen.
++    ersatz = []
++    def reserve(i):
++        return min((z[k] for z,s in zip(deckung,spenden[i]) for k in s),default=0)
++    def entlaste():
++        for i in sorted(spenden,key=reserve,reverse=True):
++            if reserve(i)>1:
++                ersatz.append(i)
++                for z,s in zip(deckung,spenden.pop(i)):
++                    z.subtract(s)
++    entlaste()
++
++    alt = punkte('laubgruppen')
++    aeste = list(ranklaub303.holz(b,alt))
++    # 336 hält die Tiefe der Gabel, 375 liefert Vektoren und innere Endtiefe. Übertragung an andere
++    # Originalgabeln von 303. Die Haftprüfung läuft wie beim Original.
++    knoten = {(x,y) for _,*weg in ranklaub303.RANKEN for x,y,_ in weg}
++    besetzt = knoten | {tuple(q) for _,q in alt+punkte('efeudach')}
++    vektoren = sorted({(x-u,y-h,innen) for innen,vorlage in
++                       ((True,punkte('efeudach')),(False,alt))
++                       for (u,h),(x,y) in vorlage if max(h,y)<218})
++    fest = {p for p,_,haft in aeste if haft}
++    putz = sum(b['putz'][k] for k in ('welle','oberputz','unterputz'))
++    radius = v['trieb']*.17
++    moeglich = []
++    for x,y in sorted(knoten):
++        if y>=218:
++            continue
++        for dx,dy,innen in vektoren:
++            ziel = (x+dx,y+dy)
++            if ziel in besetzt or not (232<ziel[0]<376 and 133<ziel[1]<218):
++                continue
++            weg = alt+[((x,y),ziel)]
++            p,q,haft = list(ranklaub303.holz(b,weg,innen_ab=len(alt) if innen else None))[-1]
++            if not all(laubgruppen336.innen(g,radius,rand) for g in (p,q)):
++                continue
++            if auslauf(p,q[0]-p[0],q[2]-p[2],rand)<1:
++                continue
++            probe = traeger(b,p,q,form,rand)
++            if not probe:
++                continue
++            karten,laub = probe
++            treffer = [raster(laub,a)&frei for a,frei in zip(augen,luecken)]
++            if not any(treffer):
++                continue
++            n = Netz(b,1,'heil','')
++            n.stab('rinde',p,q,radius,3)
++            if haft and p not in fest:
++                n.stab('rinde',p,(p[0],putz,p[2]),radius,3)
++            moeglich.append((p,ziel,n.dreiecke+len(karten),n.flaechen+karten,laub,treffer))
++
++    anzahl = 0
++    while moeglich:
++        def rang(e):
++            _,_,kosten,_,_,treffer = e
++            if kosten>=min(freie[0],freie[1]+len(ersatz)):
++                return 0,0
++            nutzen = [len(t&frei) for t,frei in zip(treffer,luecken)]
++            return min(nutzen)/kosten,sum(nutzen)/kosten
++        wahl = max(moeglich,key=rang)
++        if not rang(wahl)[1]:
++            break
++        p,ziel,kosten,teile,laub,treffer = wahl
++        gemeinsam.extend(teile)
++        umrisse.extend(laub)
++        for t,frei in zip(treffer,luecken):
++            frei.difference_update(t)
++        # Erst nach der Wahl dürfen die neuen Blätter weitere Spender
++        # freigeben. Die Einlösung bleibt auf die benötigte Zahl begrenzt.
++        for z,a in zip(deckung,augen):
++            z.update(raster(laub,a))
++        entlaste()
++        for j in (0,1):
++            freie[j] -= kosten
++        anzahl += 1
++        moeglich = [e for e in moeglich if e[0]!=p and e[1]!=ziel]
++    if anzahl<2:
++        raise ValueError(f'Nur {anzahl} Triebe, Reserve {freie}, {len(ersatz)} Mittelblätter verfügbar')
++    abgabe = set(ersatz[:max(0,1-freie[1])])
++    basis[1] = [t for i,t in enumerate(mittel) if i not in abgabe]
++    freie[1] += len(abgabe)
++    print('398, neue Seitentriebe, abgegebene Mittelblätter',anzahl,len(abgabe))
+diff --git a/tools/hausbau/laubtiefe395.py b/tools/hausbau/laubtiefe395.py
+--- a/tools/hausbau/laubtiefe395.py
++++ b/tools/hausbau/laubtiefe395.py
+@@ -122,3 +122,3 @@
+ 
+-def verteile(paar, blatt):
++def verteile(paar, blatt, messung=None):
+     b = paar[0].b
+@@ -221,3 +221,5 @@
+         kandidaten.remove(k)
+-        kosten,teile,_,r = k
++        kosten,teile,laub,r = k
++        if messung is not None:
++            umrisse.extend(laub)
+         gemeinsam.extend(teile)
+@@ -227,2 +229,9 @@
+                 altprofil[y] = vereinige(altprofil[y]+s)
++
++    if messung is not None:
++        from laubmasse398 import fuelle
++        fuelle(b,form,rand,basis,gemeinsam,umrisse,freie,messung)
++        reihen = [profil(t+umrisse) for t in basis]
++        for plan in plaene:
++            plan[0].himmel398 = umrisse
+ 
+diff --git a/tools/hausbau/reihenspiel.py b/tools/hausbau/reihenspiel.py
+--- a/tools/hausbau/reihenspiel.py
++++ b/tools/hausbau/reihenspiel.py
+@@ -34,3 +34,3 @@
+ def ausgabe(*, bewuchs16: bool = False, kernlaub: bool = False, trauflaub: bool = False, ecklaub34: bool = False,
+-              ranklaub303: bool = False, laubinseln307: bool = False, blattkarte312: bool = False, profil326: list | None = None, laubgruppen336: bool = False, trieblage348: bool = False, efeupolster359: bool = False, efeudach375: bool = False, laubtiefe395: bool = False):
++              ranklaub303: bool = False, laubinseln307: bool = False, blattkarte312: bool = False, profil326: list | None = None, laubgruppen336: bool = False, trieblage348: bool = False, efeupolster359: bool = False, efeudach375: bool = False, laubtiefe395: bool = False, messung398=None):
+     b = zuschnitt(bewuchs16,kernlaub=kernlaub,trauflaub=trauflaub,ecklaub34=ecklaub34,
+@@ -66,3 +66,3 @@
+         paar = [vorbereiten(i,spiel.STUFEN[i]) for i in (0,1)]
+-        form = tiefe.verteile(paar,siedlung.efeublatt)
++        form = tiefe.verteile(paar,siedlung.efeublatt,messung398)
+         daten['bueschel.webp'] = tiefe.backe(form)
+@@ -82,2 +82,4 @@
+         datei,info = spiel.glb(haus,abdruck)
++        if messung398 is not None and info['dreiecke']>(38106,8888,292)[i]:
++            raise ValueError(f'{stufe} über Budget von 395')
+         if (kernlaub or trauflaub or ecklaub34 or ranklaub303 or laubinseln307 or blattkarte312) and (info['dreiecke'] > (47517,9583,292)[i] or info['aufrufe'] > (3,3,2)[i]):
+@@ -111,2 +113,3 @@
+     varianten = parser.add_mutually_exclusive_group()
++    varianten.add_argument('--laubmasse398',type=Path,nargs=2,metavar=('PROFIL','LUECKEN'))
+     varianten.add_argument('--laubtiefe395',type=Path,metavar='PROFIL',help='Gebogene Efeugruppen an 1018')
+@@ -140,2 +143,8 @@
+         parser.error('--blattkarte312 braucht ein neues Verzeichnis mit --ziel')
++    messung = None
++    if args.laubmasse398:
++        args.laubtiefe395,pfad = args.laubmasse398
++        messung = json.loads(pfad.read_text(encoding='utf8'))
++        if not messung:
++            parser.error('Lücken aus 395 fehlen')
+     profil = None
+@@ -148,3 +157,3 @@
+             parser.error('Nahprofil fehlt')
+-    satz = ausgabe(laubtiefe395=bool(args.laubtiefe395),efeudach375=bool(args.efeudach375),efeupolster359=bool(args.efeupolster359),trieblage348=bool(args.trieblage348),laubgruppen336=bool(args.laubgruppen336),profil326=profil,blattkarte312=args.blattkarte312 or profil is not None,
++    satz = ausgabe(messung398=messung,laubtiefe395=bool(args.laubtiefe395),efeudach375=bool(args.efeudach375),efeupolster359=bool(args.efeupolster359),trieblage348=bool(args.trieblage348),laubgruppen336=bool(args.laubgruppen336),profil326=profil,blattkarte312=args.blattkarte312 or profil is not None,
+                    laubinseln307=args.laubinseln307,ranklaub303=args.ranklaub303,ecklaub34=args.ecklaub34,
+diff --git a/tools/hausbau/spiel.py b/tools/hausbau/spiel.py
+--- a/tools/hausbau/spiel.py
++++ b/tools/hausbau/spiel.py
+@@ -284,2 +284,7 @@
+     extras = dict(stufe=STUFEN[haus.stufe], blatt=b)
++    for teil in haus.teile:
++        if hasattr(teil.netz,'himmel398'):
++            # Nur zum Backen. Dieselbe Lage und Achsenfolge wie zuschnitt.
++            extras['himmel398'] = [k for _,ring,_ in teil.netz.himmel398
++                for p in ring for x,y,z in (teil.lage.punkt(p),) for k in (x,z,-y)]
+     if haus.stufe == 1:
+diff --git a/tools/hausbau/packen.mjs b/tools/hausbau/packen.mjs
+--- a/tools/hausbau/packen.mjs
++++ b/tools/hausbau/packen.mjs
+@@ -23,2 +23,9 @@
+ const wand = [];
++const szene398 = haus.getRoot().listScenes()[0];
++const {himmel398,...rest398} = szene398.getExtras();
++if (himmel398) {
++  if (!himmel398.length || himmel398.length%9) throw Error('Blattumrisse fehlen');
++  for (const wert of himmel398) wand.push(wert);
++  szene398.setExtras(rest398);
++}
+ for (const [i,netz] of netze.entries()) {
+diff --git a/src/scenes/Hausmodell.tsx b/src/scenes/Hausmodell.tsx
+--- a/src/scenes/Hausmodell.tsx
++++ b/src/scenes/Hausmodell.tsx
+@@ -84,3 +84,4 @@
+   const blattdeckung326 = parameter.get('blattdeckung326')==='1';
+-  const gruppenpfad = parameter.get('laubtiefe395')==='1' ? '/hausbau/laubtiefe395/'
++  const gruppenpfad = parameter.get('laubmasse398')==='1' ? '/hausbau/laubmasse398/'
++    : parameter.get('laubtiefe395')==='1' ? '/hausbau/laubtiefe395/'
+     : parameter.get('efeudach375')==='1' ? '/hausbau/efeudach375/'
+@@ -111,3 +112,3 @@
+   const reihe = b.spiel.name==='reihe-1018';
+-  const laubtiefe = reihe && probe.gruppenpfad==='/hausbau/laubtiefe395/';
++  const laubtiefe = reihe && (probe.gruppenpfad==='/hausbau/laubtiefe395/' || probe.gruppenpfad==='/hausbau/laubmasse398/');
+   if (laubtiefe && !probe.stoff) throw Error('Laubtiefe395 braucht Blattalpha');
+diff --git a/tests/siedlung.test.py b/tests/siedlung.test.py
+--- a/tests/siedlung.test.py
++++ b/tests/siedlung.test.py
+@@ -988,2 +988,21 @@
+ 
++class Laubmasse398(unittest.TestCase):
++    def test_umrisse_und_budget(self):
++        import json
++        import os
++        import laubtiefe395
++        if not os.environ.get('LUECKEN398'):
++            self.skipTest('Braucht Messfahrt 395')
++        Laubgruppen336.setUpClass.__func__(type(self),verteilen=False)
++        paar = self.stufen[:2]
++        messung = json.loads(Path(os.environ['LUECKEN398']).read_text())
++        form = laubtiefe395.verteile(paar,siedlung.efeublatt,messung)
++        for h,grenze in zip(paar,self.budget):
++            self.assertLess(siedlung.pruefe(h)['dreiecke'],grenze)
++            n = next(t.netz for t in h.teile if t.art=='Efeu')
++            karten = [r for s,r,uv in n.flaechen if s=='efeu' and min(u for u,_ in uv)>=2]
++            self.assertEqual(len(n.himmel398)*4,len(form[2])*len(karten))
++            self.assertTrue(all(-.30<y<0 for _,r,_ in n.himmel398 for _,y,_ in r))
++
++
+ class Laubtiefe395(unittest.TestCase):
+diff --git a/tools/mess/laubfahrt398.mjs b/tools/mess/laubfahrt398.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/mess/laubfahrt398.mjs
+@@ -0,0 +1,138 @@
++import {deepStrictEqual} from 'node:assert/strict'
++import {playwright} from './pw.mjs'
++import {mkdirSync,writeFileSync,existsSync,readFileSync} from 'node:fs'
++import {preview} from 'vite'
++// Isolierte Fassung von blattkarte312.mjs, Prüfung 372. Kombination aus 398 und 392 gegen 395.
++const [bau,ord,vergleich]=process.argv.slice(2)
++if(!existsSync(vergleich+'/werte.json'))throw Error('Vergleich 395 fehlt')
++if(process.env.M1_SPERRE!=='1' || !existsSync(bau+'/index.html') || !ord || existsSync(ord))throw Error('Sperre, Bau und Ausgabe prüfen')
++mkdirSync(ord,{recursive:true})
++const {chromium}=await playwright()
++const port=4216
++const server=await preview({build:{outDir:bau},preview:{host:'127.0.0.1',strictPort:true,port}})
++const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu-rasterization','--ignore-gpu-blocklist']})
++const fehler=[],werte={},bilder=76
++const wache=setTimeout(()=>process.exit(4),295000)
++try{
++const s=await browser.newPage({viewport:{width:1152,height:768},deviceScaleFactor:2,serviceWorkers:'block'})
++s.on('pageerror',e=>fehler.push(e.message));s.on('console',e=>{if(e.type()==='error')fehler.push(e.text().slice(0,250))})
++s.on('console',e=>{if(/Reihenende|Musterhaus|Pflanzsaum/.test(e.text()))console.log(e.text().slice(0,320))})
++s.on('response',x=>{if(/reihe-1018/.test(x.url()))console.log(x.status(),x.url())})
++await s.route('**/*',r=>/^(https?:\/\/127\.0\.0\.1:4216\/|data:|blob:)/.test(r.request().url())?r.continue():r.abort())
++
++let hofkarte=false
++const quellen=new Set()
++s.on('response',r=>{
++ const pfad=new URL(r.url()).pathname
++ if(r.ok() && ['/material/laub-bueschel.webp','/props/kraut_scan_hof.glb'].includes(pfad))quellen.add(pfad)
++})
++s.on('response',r=>{if(r.url().endsWith('/material/hof-efeu-farbe.webp') && r.ok())hofkarte=true})
++werte.geladen=[]
++let atlas=false
++s.on('response', r=>{
++ const pfad=new URL(r.url()).pathname
++ if(!r.ok() || !pfad.startsWith('/hausbau/laubmasse398/'))return
++ if(pfad.endsWith('/bueschel.webp'))atlas=true
++ if(pfad.includes('/reihe-1018'))werte.geladen.push(pfad)
++})
++await s.addInitScript(()=>{
++ const echt=requestAnimationFrame.bind(window),ab=cancelAnimationFrame.bind(window),wartend=new Map();let nr=1e7
++ window.requestAnimationFrame=f=>{if(!window.halt)return echt(f);wartend.set(++nr,f);return nr}
++ window.cancelAnimationFrame=i=>{if(!wartend.delete(i))ab(i)}
++ window.schritt=()=>new Promise(ok=>echt(n=>{const l=[...wartend.values()];wartend.clear();for(const f of l)f(n);ok(l.length)}))
++})
++await s.goto('http://127.0.0.1:'+port+'/?bildzeit=1&held=1&region=oental&kamera=1331.5,37.14,-230.4,1342,38.4,-236&fov=55&absetzen=1333,-231,0&wetter=0&zeit=.4'+'&musterhaus=2&reihenende=1&schattenlauf=1'+'&laubmasse398=1&hauswald392=1',{waitUntil:'domcontentloaded'})
++await s.waitForFunction(()=>window.__szene&&document.body.innerText.includes('Ladezeit'),null,{timeout:85000})
++await s.waitForTimeout(10000)
++werte.start=await s.evaluate(async()=>{
++ const sz=window.__szene,haus=sz.getObjectByName('reihe-1018'),canvas=document.querySelector('canvas')
++ let gefunden=false
++ haus?.traverse(o=>{if(o.isMesh && o.material.customProgramCacheKey?.().includes('haus-r8-395-'))gefunden=true})
++ if(!gefunden || !sz.getObjectByName('hauswald392'))throw Error('Haus oder Pflanzen fehlen')
++ const k=await new Promise(ok=>{const alt=sz.onBeforeRender;sz.onBeforeRender=function(...a){alt.apply(this,a);if(a[2].isPerspectiveCamera && Math.abs(a[2].position.x-1331.5)<.01){sz.onBeforeRender=alt;ok(a[2])}}})
++ const punkt=(x,y,z)=>[1335.5874+.46179*x-.88699*(z-6.098774),35.5522+y,-236.0318+.88699*x+.46179*(z-6.098774)]
++ const p=k.position.set.bind(k.position),b=k.lookAt.bind(k)
++ k.position.set=(x,y,z)=>x===1331.5&&y===37.14&&window.blick?p(...window.blick[0]):p(x,y,z)
++ k.lookAt=(x,y,z)=>x===1342&&y===38.4&&window.blick?b(...window.blick[1]):b(x,y,z)
++ window.punkt=punkt;window.fahrt=i=>{
++   const t=Math.min(1,i/75)
++   window.blick=[punkt(6.75-3.65*t,1.58,34.3-26*t),punkt(3.1,3.8-2.2*t,6.1)]
++ }
++ window.k=k
++ return {breite:canvas.width,hoehe:canvas.height,haus:haus?.matrixWorld.toArray(),kamera:k.position.toArray(),fov:k.fov}
++})
++console.log(werte.start)
++if(!werte.start.haus)throw Error('Haus fehlt')
++if(werte.start.breite!==2304||werte.start.hoehe!==1536)throw Error('Falsche Auflösung')
++if(!atlas)throw Error('Atlas fehlt');if(!hofkarte)throw Error('Hofkarte fehlt, Spielbau prüfen')
++if(new Set(werte.geladen).size!==4)throw Error('Unvollständiger Vergleichssatz')
++{
++ for(const [name,anfang,dauer] of [['gang',0,7200],['wiederholung',0,7200]]){
++  await s.evaluate(i=>{if(i>=0)window.fahrt(i)},anfang)
++  await s.waitForTimeout(2500)
++  const zeiten=await s.evaluate(([i,d])=>new Promise(ok=>{
++   let start,alt;const a=[]
++   function tick(n){start??=n;if(alt)a.push(n-alt);alt=n
++    if(i>=0) window.fahrt(i+75*Math.min(1,(n-start)/d))
++    if(n-start>=d)ok(a);else requestAnimationFrame(tick)}
++   requestAnimationFrame(tick)
++  }),[anfang,dauer])
++  const z=zeiten.slice().sort((a,b)=>a-b),ms=z.reduce((a,b)=>a+b)/z.length
++  const w={n:z.length,ms,fps:1000/ms,p95:z[Math.floor(.95*z.length)],max:z.at(-1),lang:z.filter(t=>t>50.05).length}
++  console.log(name,w);werte[name]={...w,zeiten}
++ }
++}
++werte.pflanzen=await s.evaluate(()=>{
++ const n=window.__szene.getObjectByName('reihe-1018')
++ const gruppen=[]
++ for(const gruppe of n.parent.children) {
++   if(gruppe.name==='hauswald392')continue
++   const kinder=gruppe.children.filter(m=>m.isInstancedMesh)
++   if (kinder.length<4||kinder.length>5) continue
++   gruppen.push(kinder.map(m=>({name:m.name,anzahl:m.count,punkte:m.geometry.getAttribute('position').count})))
++ }
++ return gruppen
++})
++console.log('Pflanzengruppen',JSON.stringify(werte.pflanzen))
++werte.quellen=[...quellen].sort()
++deepStrictEqual(werte.quellen,['/material/laub-bueschel.webp','/props/kraut_scan_hof.glb'])
++werte.garten=await s.evaluate(()=>{
++ const g=window.__szene.getObjectByName('hauswald392')
++ if(!g.visible)throw Error('Garten unsichtbar')
++ return g.children.map(m=>{
++   if(!m.isInstancedMesh || !m.castShadow || !m.receiveShadow || !m.customDepthMaterial ||
++     !m.material.map?.version || m.customDepthMaterial.map!==m.material.map || !m.material.alphaTest)
++     throw Error('Schatten oder Blattkarte fehlt: '+m.name)
++   return [m.name,m.count,m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3]
++ })
++})
++deepStrictEqual(werte.garten.map(([name,n])=>[name,n]),[
++ ['hauswald392-holz0',15],['hauswald392-holz1',14],['hauswald392-nessel',14],['hauswald392-rosette',8]])
++if(werte.garten.reduce((summe,a)=>summe+a[2],0)>31000)throw Error('Dreiecksgrenze überschritten')
++werte.bahn=[]
++{
++ for(const i of [0,22,44,55,66,75]) {
++ await s.evaluate(i=>window.fahrt(i),i)
++ await s.waitForTimeout(360)
++ await s.screenshot({path:ord+'/bild-'+i+'.jpg',type:'jpeg',quality:94})
++ }
++
++ await s.evaluate(()=>{for(const e of document.querySelectorAll('body *'))if(e.tagName!=='CANVAS'&&!e.querySelector('canvas')) e.style.visibility='hidden';window.halt=true})
++ await s.waitForTimeout(140)
++ const reihe=Array.from({length:bilder},(_,i)=>i)
++ for(const i of reihe){
++   const lage=await s.evaluate(async i=>{window.fahrt(i);for(let n=0;n<((i===0||i===96)?9:1);n++)await window.schritt()
++     return [window.k.position.toArray(),window.blick[0]]},i)
++   werte.bahn.push(lage[0]);if(lage[0].some((v,j)=>Math.abs(v-lage[1][j])>.001))throw Error('Kamera '+i+' '+JSON.stringify(lage))
++   await s.screenshot({path:ord+'/'+String(i).padStart(3,'0')+'.jpg',type:'jpeg',quality:94})
++   if(i%48===0)console.log('Aufnahme',i,lage[0])
++ }
++}
++{
++ const alt=JSON.parse(readFileSync(vergleich+'/werte.json','utf8'))
++ for(const feld of ['start','pflanzen','bahn'])deepStrictEqual(werte[feld],alt[feld],feld)
++}
++werte.fehler=fehler;writeFileSync(ord+'/werte.json',JSON.stringify(werte));console.log('Fehler',fehler.length)
++if(![werte.gang,werte.wiederholung].every(w=>w.fps>=50))throw Error('Unter 50 FPS')
++if(fehler.length)throw Error(fehler.join(' ').slice(0,600))
++}finally{clearTimeout(wache);console.log(fehler.slice(0,2));await browser.close();await new Promise(ok=>server.httpServer.close(ok))}
+diff --git a/tools/mess/laubmaske398.mjs b/tools/mess/laubmaske398.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/mess/laubmaske398.mjs
+@@ -0,0 +1,212 @@
++// Nur vorhandene Bilder und Kameradaten. Keine Szene nachstellen.
++import assert from 'node:assert/strict'
++import {readFileSync, mkdirSync, writeFileSync} from 'node:fs'
++import {Matrix4, PerspectiveCamera, Vector3} from 'three'
++import sharp from 'sharp'
++
++const [leitung,ziel,neu] = process.argv.slice(2)
++const alt = leitung+'/pruefung372/dach384/alt'
++const bestand = leitung+'/verfall390/laub'
++const vorher = bestand+'/nachher'
++const lies = pfad => JSON.parse(readFileSync(pfad,'utf8'))
++const b = lies(bestand+'/.cache/laubtiefe395/reihe-1018.json')
++const {start,bahn} = lies(alt+'/werte.json')
++const projektion = lies(bestand+'/eckefahrt.json')
++const referenz = leitung+'/pruefung372/neu'
++for (const ordner of [referenz,vorher,...(neu?[neu]:[])]) {
++  const lauf = lies(ordner+'/werte.json')
++  assert.deepEqual(lauf.start,start)
++  assert.deepEqual(lauf.bahn,bahn)
++  assert.deepEqual(lauf.fehler,[])
++}
++assert.equal(bahn.length,76)
++assert.equal(projektion.fahrt.length,76)
++const vergleich = lies(bestand+'/eckefahrt/befund.json')
++const luecken = []
++if (neu) mkdirSync(ziel)
++const haus = new Matrix4().fromArray(start.haus)
++const bank = b.geschoss+b.fenster.bruestung
++const hoch = (b.efeu.triebeM[0].at(-1)[1]-bank)/84
++const breite = 144, hoehe = 85
++const raster = Array.from({length:breite*hoehe},(_,j)=>[232.5+j%breite,133.5+Math.floor(j/breite)])
++const maske = raster.map(([x,y])=>projektion.zeilen[y-133.5].soll.some(([l,r])=>x>=l && x<r))
++const anker = [[232,134],[462,134],[232,218],[462,218],[325,168],[375,218]]
++function kamera(i) {
++  const k = new PerspectiveCamera(start.fov,start.breite/start.hoehe)
++  k.position.fromArray(bahn[i])
++  // Ziel wie Fahrt 312. Die Messbahn verwendet gerundete Ortsachsen.
++  const z = 6.1-6.098774
++  k.lookAt(1335.5874+.46179*3.1-.88699*z,35.5522+3.8-2.2*i/75,-236.0318+.88699*3.1+.46179*z)
++  k.updateMatrixWorld()
++  return (x,y) => {
++    const p = new Vector3((x-232)*b.laenge/230,bank+(218-y)*hoch,b.breite/2)
++      .applyMatrix4(haus).project(k)
++    return [(1+p.x)*start.breite/2,(1-p.y)*start.hoehe/2]
++  }
++}
++
++async function lese(datei,abbildung,foto=false) {
++  const {data,info} = await sharp(datei).removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true})
++  assert.deepEqual([info.width,info.height,info.channels],foto?[700,466,3]:[start.breite,start.hoehe,3])
++  function pixel(x,y) {
++    const [u,v] = abbildung(x,y).map(Math.floor)
++    assert(u>=0 && v>=0 && u<info.width && v<info.height,datei+' außerhalb')
++    const j = 3*(u+v*info.width)
++    return [...data.subarray(j,j+3)]
++  }
++  return {pixel,anker:anker.map(p=>abbildung(...p))}
++}
++
++// Putz und Laub aus denselben kleinen Binnenfeldern der Vorlage und 336.
++// Helligkeit allein würde Schatten als Laub zählen. RGB-Abstand relativ
++// zur Helligkeit, mit einem zweiten Resultat nur aus der Helligkeit.
++const hell = ([r,g,b])=>(r+g+b)/3
++const gruen = ([r,g,b])=>(g-r)/Math.max(1,r+g+b)
++function eichung(bild) {
++  return [hell,gruen].map(f=>{
++    function median(x,y,blatt) {
++      const werte = raster.filter(([u,v])=>Math.abs(u-x)<4 && Math.abs(v-y)<4)
++        .map(p=>bild.pixel(...p))
++      // Im Versuch laufen Putzstreifen auch durch das Laubfeld.
++      // Als Blattprobe nur dessen dunklere Hälfte verwenden.
++      werte.sort((a,b)=>hell(a)-hell(b))
++      if (blatt) werte.length = Math.floor(werte.length/2)
++      return werte.map(f).sort((a,b)=>a-b)[Math.floor(werte.length/2)]
++    }
++    const laub = median(247,188,true), putz = median(304,186,false)
++    assert(f===hell?laub<putz:laub>putz,'Eichfelder am Bild kontrollieren')
++    return {laub,putz}
++  })
++}
++function befund(bild,eich,dx=0,dy=0) {
++  const farben = raster.map(([x,y])=>bild.pixel(x+dx,y+dy))
++  const klassen = [hell,gruen].map((f,i)=>farben.map(rgb=>{
++    const {laub,putz} = eich[i]
++    return Math.abs(f(rgb)-laub)<Math.abs(f(rgb)-putz)
++  }))
++  const innen = maske.filter(Boolean).length
++  const zaehle = f=>maske.filter((m,j)=>m && f(j)).length
++  const [dunkel,gruenlich] = klassen
++  const sicher = j=>dunkel[j] && gruenlich[j]
++  const frei = j=>!dunkel[j] && !gruenlich[j]
++  const rest = new Set(maske.flatMap((m,j)=>m && sicher(j)?[j]:[]))
++  let groesste = []
++  while (rest.size) {
++    const start = rest.values().next().value
++    rest.delete(start)
++    const insel = [start]
++    for (const j of insel) {
++      for (const k of [j-breite,j+breite,j-1,j+1]) {
++        if (Math.abs(k%breite-j%breite)<=1 && rest.delete(k)) insel.push(k)
++      }
++    }
++    if (insel.length>groesste.length) groesste=insel
++  }
++  const rand = Array(hoehe).fill(null)
++  for (const j of groesste) {
++    const y = Math.floor(j/breite)
++    rand[y]=Math.max(rand[y]??0,raster[j][0])
++  }
++  return {putzMin:zaehle(frei)/innen,putzMax:1-zaehle(sicher)/innen,
++    zusammen:groesste.length/innen,rechtsPx:rand,
++    rgb:Buffer.from(farben.flat()),maske:Buffer.from(farben.flatMap((_,j)=>
++      !maske[j]?[44,44,44]:frei(j)?[255,255,255]:sicher(j)?[30,91,47]:[211,148,62]))}
++}
++
++// Die Traufkante steigt im Foto von links nach rechts um rund 5 Bildzeilen.
++// An der Bank ist die Höhenkorrektur null. Keine unbekannte Brennweite fitten.
++const foto = await lese(leitung+'/vorlage-siedlung90.jpg',
++  (x,y)=>[x,y+(130+5*(x-232)/230-134)*(218-y)/84],true)
++
++// Handablesung an den linken Hälften der beiden Tafeln, rückgerechnet
++// nach pruefung372/fenster.cjs. Unabhängige Kontrolle der Kameraprojektion.
++function kontrolle(i,abbildung) {
++  if (i!==12 && i!==32) return null
++  const [links,oben,w,h,bildW,bildH,kopf,punkte] = i===12
++    ? [890,486,522,551,608,642,40,[[93,154],[526,153],[262,225],[351,314]]]
++    : [793,382,725,648,472,422,964,[[67,1018],[407,1013],[200,1071],[269,1138]]]
++  return punkte.map(([u,v],j)=>{
++    const [x,y] = anker[[0,1,4,5][j]]
++    const [a,d] = abbildung(x,y)
++    return [a-links-u*w/bildW,d-oben-(v-kopf)*h/bildH]
++  })
++}
++const bericht = {}
++const punkte = [4,12,32,39]
++for (const i of (neu ? bahn.keys() : punkte)) {
++  const {bild,nah,mittel} = projektion.fahrt[i]
++  const aufnahme = kamera(i)
++  // Unvollständige Bildfelder niemals zuschneiden oder hochrechnen.
++  const imBild = raster.every(([x,y])=>{
++    const [u,v] = aufnahme(x,y)
++    return u>=0 && v>=0 && u<start.breite && v<start.hoehe
++  })
++  if (!imBild) {
++    assert(!punkte.includes(i))
++    bericht[bild]={nah,mittel,ausfall:'Raster außerhalb der Aufnahme'}
++    continue
++  }
++  const bilder = [foto]
++  for (const ord of [alt,referenz,vorher,...(neu?[neu]:[])]) bilder.push(await lese(ord+'/'+bild,aufnahme))
++  const ebenen = []
++  const ergebnis = {nah,mittel,abweichungBildPx:kontrolle(i,aufnahme)}
++  const namen = ['Vorlage','336','359','395','398']
++  let basis
++  try {
++    basis = eichung(bilder[1])
++  } catch (fehler) {
++    if (punkte.includes(i)) throw fehler
++    bericht[bild]={nah,mittel,ausfall:String(fehler)}
++    continue
++  }
++  for (const [j,quelle] of bilder.entries()) {
++    const eich = j===0?eichung(foto):basis
++    const {rgb,maske:karte,...werte} = befund(quelle,eich)
++    if (punkte.includes(i)) {
++      for (const feld of ['putzMin','putzMax','zusammen']) {
++        if (j<4) assert.equal(werte[feld],vergleich[bild][namen[j]][feld],bild+' '+feld)
++      }
++      if (!neu && j===3) {
++        const auge = new Vector3().fromArray(bahn[i]).applyMatrix4(haus.clone().invert())
++        auge.z-=b.breite/2
++        // Weiß in 395 und sicher grün in der Vorlage, ausschließlich im Soll.
++        const soll = befund(foto,eichung(foto)).maske
++        const frei = raster.flatMap((_,k)=>karte[3*k]===255 && soll[3*k]===30 ? [k] : [])
++        luecken.push({bild,auge:auge.toArray(),frei})
++      }
++    }
++    const versatz = []
++    if (punkte.includes(i)) for (const x of [-2,0,2]) for (const y of [-2,0,2]) {
++      const {putzMin,putzMax,zusammen} = befund(quelle,eich,x,y)
++      versatz.push({x,y,putzMin,putzMax,zusammen})
++    }
++    ergebnis[namen[j]] = {anker:quelle.anker,eich,...werte,versatz}
++    if (!neu || !punkte.includes(i)) continue
++    const left = j*breite*3
++    ebenen.push({input:Buffer.from(`<svg width="432" height="32"><text x="8" y="23" font-size="18" fill="white">${namen[j]} · ${bild}</text></svg>`),left,top:0})
++    for (const [k,daten] of [rgb,karte].entries()) {
++      const input = await sharp(daten,{raw:{width:breite,height:hoehe,channels:3}})
++        .resize(breite*3,hoehe*3,{kernel:'nearest'}).png().toBuffer()
++      ebenen.push({input,left,top:32+k*hoehe*3})
++    }
++  }
++  bericht[bild] = ergebnis
++  if (neu && punkte.includes(i)) await sharp({create:{width:breite*15,height:32+hoehe*6,channels:3,background:'#252525'}})
++    .composite(ebenen).png().toFile(ziel+'/'+i+'.png')
++}
++if (!neu) {
++  writeFileSync(ziel,JSON.stringify(luecken),{flag:'wx'})
++} else {
++  assert.equal(Object.keys(bericht).length,76)
++  writeFileSync(ziel+'/befund.json',JSON.stringify(bericht,null,2),{flag:'wx'})
++  for (const [bild,r] of Object.entries(bericht)) {
++    if (r.ausfall) {
++      console.error(bild,r.ausfall)
++      process.exitCode=1
++      continue
++    }
++    const zielwert=r.Vorlage
++    console.log(bild,...['395','398'].flatMap(k=>[r[k].putzMin,r[k].putzMax]))
++    if (r['398'].putzMin>zielwert.putzMin || r['398'].putzMax>zielwert.putzMax) process.exitCode=1
++  }
++}
+diff --git a/tools/hausbau/_INDEX.md b/tools/hausbau/_INDEX.md
+--- a/tools/hausbau/_INDEX.md
++++ b/tools/hausbau/_INDEX.md
+@@ -10,2 +10,3 @@
+ | Reihenendhaus 1018 aus dem [Hausblatt](../../content/hausblaetter/zuschnitte/siedlung-1018.json), drei Stufen und [Geometrieprobe](../../tests/siedlung.test.py) | `siedlung.py` |
++| [Laubmasse398](#d1721--laubmasse398) zwischen den Gabeln | `laubmasse398.py` |
+ | [Laubtiefe395](#d1721--laubtiefe395) an 1018, lokales Fächerbild und Tragflächen | `laubtiefe395.py` |
+@@ -1578,2 +1579,72 @@
+ 
++## D1721 · Laubmasse398
++
++Am verlassenen Reihenende bleibt der gemauerte Fensterstock als Träger.
++Das Hausziel zeigt keinen Rückschnitt unter der Traufe. Wer hier etwas
++geborgen oder gepflegt hat, ist unbelegt. Nach Leitung16/verfall390/
++WELT_NACH_50_JAHREN.md den Übergang Wald, Garten 392, Fuß und Fenster,
++den benutzbaren Zugang und die Figur zusammen prüfen. Keine Fassadenarbeit.
++
++| Fundstelle | Maßstab und Umsetzung | Grenze |
++|---|---|---|
++| Leitung16/vorlage-siedlung90.jpg links unter der Traufe, verfall390/laub/Vorgarten-Nah.jpg rechts, eckefahrt/12.png und befund.json | 230 px auf 6,2153 m horizontal, 84 Zeilen von Bank bis Traufe wie 395. Weiß in 395 und sicher grün im Ziel innerhalb derselben Sollmaske. Durch die vier lokalen Augen auf der Messbahn passende Seitentriebe auswählen. | Nur Anschauung und Messdaten der Leitung. Keine Bildübertragung ins Spiel. ±2 Zielpixel horizontal rund 54 mm, Versatzprobe in beiden Achsen. Abweichung der Handanker separat in Bildpixeln. |
++| 303, Zuschnitte 336 und 375, [395](#d1721--laubtiefe395) | Ganze Versatzvektoren an vorhandene Gabeln versetzen, gleiche Tiefe wie der Ansatz oder 12 cm innen. Haftprüfung und Holzradius aus 303. Je neuer Gabel vier gefaltete Trägerdreiecke mit Originalfächern 115 × 70 mm in beiden Stufen. Überlagerte Mittelblätter finanzieren die Zweige. | Verdeckter Verlauf ist Übertragung. Die Rasterprobe nutzt Dreiecke vor Filterung. Sie kann kleine Lücken übersehen. Keine neue Wind- oder Wachstumsrechnung. |
++| [Hofkarte D320 und Büschel 395](../../assets/HERKUNFT.md), BRACHLAND mit ImageGen, projektinternes Spielmaterial | Oliv mit hellen Adern. Original-UV, sRGB, D320-Faktoren 1,2 / 1,54 / 1,15 und Alpha 0,5 für Sicht und Sonne bleiben. Gelappte Umrisse im bestehenden 16-Strahl-Himmelstest beim Packen. | Diffuse Verdeckung je Netzecke, Falte über den Grat angenähert. Keine zusätzliche Spieltextur. Abweichung von echter Lichtstreuung und Einzelblattparallaxe wie 395 prüfen. |
++
++### Serielle Prüfung durch die Leitung
++
++Aus dem Stand vor 392 und 395 in einer eigenen Prüfkopie mit den lokalen
++Abhängigkeiten. Die ersten zwei Patches jeweils nur einmal anwenden.
++Ohne Garten kann 398 direkt auf 395 liegen. Die Messfahrt verlangt 392.
++Der Python-Test und der Test der gepackten GLB verwenden bestehende Dateien.
++Nur die Leitung setzt die M1-Sperre. Alle Ausgaben in einem frischen Ordner.
++
++```sh
++set -eu
++test "$M1_SPERRE" = 1
++K=/Users/Flo/brachland-sicherung/codex/leitung16
++L="$K/verfall390/laub"
++git apply hauswald392.patch
++git apply "$L/laubtiefe395.patch"
++git apply tests/vorlagen/laubmasse398.patch
++git diff --check
++npx tsc --noEmit
++python3 scripts/check_index.py --strict
++python3 scripts/check_ledger_ids.py
++P="$K/pruefung350/profil348.json"
++R=.cache/laubmasse398
++mkdir "$R"
++B="$R/bau"
++Z="$R/satz"
++export BLATTPROFIL326="$P" LUECKEN398="$R/luecken.json"
++node tools/mess/laubmaske398.mjs "$K" "$LUECKEN398"
++python3 -B tests/siedlung.test.py Laubmasse398 Laubtiefe395 Laubgruppen336 Blattdeckung326 Blattkarte312
++python3 -B tools/hausbau/reihenspiel.py --laubmasse398 "$P" "$LUECKEN398" --ziel "$Z"
++LAUBTIEFE395=1 REIHENPROBE="$Z" REIHENFASSUNG=blattkarte312 node --import tsx --test-name-pattern='Reihenende 1018' tests/hausblatt.test.ts
++node --import tsx tests/hauswald392.test.ts
++node_modules/.bin/vite build --outDir "$B" --no-emptyOutDir
++mkdir "$B/hausbau/laubmasse398"
++cp "$Z"/*.glb "$Z"/reihe-1018.json "$Z"/bueschel.webp "$B/hausbau/laubmasse398/"
++fahrt=0
++node tools/mess/laubfahrt398.mjs "$B" "$R/nachher" "$L/nachher" || fahrt=$?
++test -f "$R/nachher/werte.json"
++node tools/mess/laubmaske398.mjs "$K" "$R/eckefahrt" "$R/nachher"
++test "$fahrt" = 0
++```
++
++Für die Sichtprüfung separat auch bei verfehlter Bildrate im selben Ordner.
++
++```sh
++node_modules/.bin/vite preview --outDir .cache/laubmasse398/bau --host 127.0.0.1 --port 4216 --strictPort
++```
++
++[Direkter Blick 012](http://127.0.0.1:4216/?bildzeit=1&held=1&region=oental&kamera=1317.11047009026,37.1322,-219.46062190546,1337.01786155026,39.0002,-233.28156484546&fov=55&absetzen=1333,-231,0&wetter=0&zeit=.4&musterhaus=2&reihenende=1&schattenlauf=1&laubmasse398=1&hauswald392=1).
++F3 für Werte. Ohne Kameravorgabe WASD, Q/E und T/G. 004, 012, 032, 039
++mit Versatzprobe und Tafeln. Alle 76 Positionen in eckefahrt/befund.json
++mit der Eichung von 336 wie Leitung16/verfall390/laub/tools/mess/gesamtmaske.mjs.
++Unvollständiges Bildfeld bleibt ein Fehler. Beide Putzgrenzen gegen die
++ungerundeten Zielwerte (rund 3,6 und 20,2 %) prüfen. Zusätzlich Sichtprüfung auf
++Überdeckung, Fenster, Randschatten, Feintriebe und Stufenwechsel in der
++Fahrt. Zwei Läufe mit je mindestens 50 FPS. Keine Freigabe anhand des Exports.
++
+ ## D1721 · Laubtiefe395
+diff --git a/tools/_INDEX.md b/tools/_INDEX.md
+--- a/tools/_INDEX.md
++++ b/tools/_INDEX.md
+@@ -472,2 +472,3 @@
+ | `mess/blattferne321.mjs` | D1721 · Lokale Ortung an 1018, [Efeupolster 359](hausbau/_INDEX.md#d1721--efeupolster359), [Trieblage 348](hausbau/_INDEX.md#d1721--trieblage348), [Putzstreifen 336](hausbau/_INDEX.md#d1721--laubgruppen336), [Deckungsvergleich 326](hausbau/_INDEX.md#d1721--blattdeckung326), Stufen der Fahrt 318 und Blattquerschnitte im [Hausbau](hausbau/_INDEX.md#d1721--blattferne321). |
++| `mess/laubfahrt398.mjs`, `mess/laubmaske398.mjs` | [Fahrt und Putzanteile 398](hausbau/_INDEX.md#d1721--laubmasse398) mit der Eichung von 336 |
+ | `mess/efeudach375.mjs` | D1721 · [Fassadenanker und Putzanteil](hausbau/_INDEX.md#d1721--efeudach375) in Vorlage und Fahrten 336/359/375. |
+diff --git a/tests/_INDEX.md b/tests/_INDEX.md
+--- a/tests/_INDEX.md
++++ b/tests/_INDEX.md
+@@ -20,3 +20,3 @@
+ | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
+-| D1720/D1721 · Laubtiefe395, Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse, Kernlaub mit Rindenkreuzungen, Trauflaub mit Sockel, Außenholz, Einzelblattansätzen und Aussparungen, Blattkarte312 mit lokalen Adern, Efeudach375 mit Innenlage und gemeinsamen Fächern, Efeupolster359 mit gemeinsamer Belegung und Überlagerung, Trieblage348 mit gemeinsamer Lage und formtreuer Versetzung, Laubgruppen336 mit Haftung, sechs gemeinsamen Spitzen und Dreiecksvergleich, Blattdeckung326 mit Nahprofil und Spitzen am selben Ansatz, Laubinseln307 mit Deckung und Trägervergleich, Ranklaub303 mit Anschluss und Wiederholungsprüfung und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
++| D1720/D1721 · Laubmasse398, Laubtiefe395, Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse, Kernlaub mit Rindenkreuzungen, Trauflaub mit Sockel, Außenholz, Einzelblattansätzen und Aussparungen, Blattkarte312 mit lokalen Adern, Efeudach375 mit Innenlage und gemeinsamen Fächern, Efeupolster359 mit gemeinsamer Belegung und Überlagerung, Trieblage348 mit gemeinsamer Lage und formtreuer Versetzung, Laubgruppen336 mit Haftung, sechs gemeinsamen Spitzen und Dreiecksvergleich, Blattdeckung326 mit Nahprofil und Spitzen am selben Ansatz, Laubinseln307 mit Deckung und Trägervergleich, Ranklaub303 mit Anschluss und Wiederholungsprüfung und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
+ | D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, geschlossene Bruchkanten, Mauertexel und Netztiefen, Splitterkonturen und Gruppierung, Putzvolumen, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
+diff --git a/docs/_INDEX.md b/docs/_INDEX.md
+--- a/docs/_INDEX.md
++++ b/docs/_INDEX.md
+@@ -903,2 +903,3 @@
+ | D1701 | **Giebelefeu an 506** · `dorfefeu=1`, Vorgabe aus | Runde 3 · Verzweigte Triebe mit freien Spitzen, Streulicht wie am Holz und Himmelsglanz. [CPU-Lichtprobe](../tests/dorfefeulicht.test.ts) relativ zum Holz 0,883–1,261. [Formprobe](../tests/dorfefeu.test.ts) mit 20,48 % Deckung, 4,47- und 3,63-fachem Außenumriss gegenüber Runde 2. Bei 15 m zusätzlich 3.263 Dreiecke und ein Aufruf. [Annahmen und Grenzen](DORFHEUTE.md). Spielbild und Übergänge offen. | 28.12.2026 | [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md) |
++| D1721 · Laubmasse398 | [Seitentriebe 1018](../tools/hausbau/_INDEX.md#d1721--laubmasse398), 30.12.2026 | 395 lässt in 012 noch 42,6–53,1 % Putz. Getrennter Versuch `laubmasse398=1` mit gemessenen Lücken und Himmelsverdeckung. Abnahme ausstehend. |
+ | D1721 · Laubtiefe395 | [Oberer Efeu an 1018](../tools/hausbau/_INDEX.md#d1721--laubtiefe395), 30.12.2026 | Bild 012 verwirft 375 optisch. Nur separate Probe mit `laubtiefe395=1`, gebackene Blattgruppen auf gefalteten Trägern, ohne Gartenänderung. Keine Freigabe. |

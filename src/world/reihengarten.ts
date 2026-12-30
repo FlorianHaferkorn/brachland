@@ -1,0 +1,691 @@
+/** D1721. Derselbe Bestand in Hausmetern von der Tür bis zum Waldrand. */
+import * as THREE from 'three';
+import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { Reihengarten, Reihenlicht, Vorlagerand, type Hausvorlage } from '../data/schema.js';
+import { gras } from './haussaum.js';
+import { hauswiese, pfadabstand } from './haussaumplan.js';
+import { abstandZumRing, baueWegabstand } from './hausplanum.js';
+import { type Hauslage, stufenanteil } from './hauslage.js';
+import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
+import { hofStrauchMaterial, landschaftsStrauchGeometrie } from './hofstrauch.js';
+import { STRAUCH_BEGINN, strauchHoehe } from './straucharten.js';
+import { BLENDER_BAEUME, blenderBaum, propPfad, type PropInstanz } from './props.js';
+import { baueWindMaterial, windAusHoehe } from './windmaterial.js';
+import { waldtriebTextur } from './laubkarten.js';
+import { BAUM_UEBERBLEND, impostorGeometrie, impostorMaterial } from './impostor.js';
+import { fahrbahnbreite, type Weltdaten } from './osm.js';
+import { ladeBild } from './bildspeicher.js';
+import karten from '../../public/material/boden-karten.json';
+
+const brombeere = karten.bodenbusch.find(k=>k.name==='brombeere-jung')!;
+type Altplan=ReturnType<typeof Reihengarten.parse>;
+const hartriegel = STRAUCH_BEGINN + 4; // siedlungsrand.py, gebuesch, Variante 4
+type Blende = (m:THREE.Material,bereich:THREE.Vector2)=>void;
+type Zeit = {value:number};
+type Punkt = [number,number];
+
+function richtung(plan:Altplan,orte:number[][],i:number) {
+  // Am seitlichen Durchblick wächst die geneigte Krone vom Dach weg.
+  if (orte===plan.birke && i===0) return Math.PI;
+  const [u,v] = orte[i], [x,z] = orte[(i+1)%orte.length];
+  return Math.atan2(v-z,x-u);
+}
+
+/** Bild-x in zwei Abschnitten über die Tür und die beiden Hauskanten.
+ * Hülle einschließlich beider Windkomponenten aus hofstrauch und windmaterial.
+ * Den ganzen Wurzelstock bis zur tiefsten berührten Bodenstelle einbinden. */
+function gebuesch(plan:Altplan,l:Hauslage,feld:HoehenFeld,g:THREE.BufferGeometry,nessel=false) {
+  const { b } = l, [links,tuer,rechts] = plan.frontPx;
+  const w = b.breite/2, weg = Math.max(b.spiel.umfeld.pfadM,b.tuer.breite)/2;
+  const a = g.getAttribute('position'), wind=g.getAttribute('aWind');
+  const auf = new THREE.Vector3(0,1,0), p = new THREE.Vector3();
+  const [klein,gross]=plan.nesselM;
+  const front=plan.front.filter(([x,stufe])=>x<rechts && stufe<=2.4);
+  return (nessel ? [front] : [plan.front,plan.flanke]).flatMap((satz,flanke)=>{
+    const orte = satz.map(([x,stufe,h])=>[
+      x<tuer ? b.tuer.x*(x-links)/(tuer-links) : b.tuer.x+(x-tuer)*(b.laenge-b.tuer.x)/(rechts-tuer),
+      w+(flanke ? -1 : 1)*stufe*b.fenster.breite/2,
+      nessel ? THREE.MathUtils.clamp(h*b.fenster.bruestung/plan.bankPx,klein,gross)+plan.einbindungM
+        : h*b.fenster.bruestung/plan.bankPx,
+    ]);
+    return orte.map(([u,v,mass],i)=>{
+      const winkel = richtung(plan,orte,i);
+      let links=0,rechts=0,hinten=0,vorne=0;
+      for(let j=0;j<a.count;j++) {
+        p.fromBufferAttribute(a,j).applyAxisAngle(auf,winkel);
+        // D747 im Windfeld, sonst die Amplitude des Hartriegels.
+        const r=nessel ? .035*1.4*p.y**2 : .12*Math.hypot(1,.5)*wind.getX(j);
+        links=Math.max(links,(r-p.x)*mass); rechts=Math.max(rechts,(r+p.x)*mass);
+        // Die Platte ragt um Rücksprung plus Stocktiefe vor den Putz.
+        const bank=nessel && p.y*mass-plan.einbindungM>=b.fenster.bruestung
+          ? b.fenster.ruecksprung+b.fenster.tiefe : 0;
+        hinten=Math.max(hinten,(r-p.z)*mass+bank); vorne=Math.max(vorne,(r+p.z)*mass);
+      }
+      const rand=nessel ? b.putz.welle : b.spiel.saum.abstandM;
+      if (flanke) u=Math.max(u,b.laenge+rand+links);
+      else {
+        v=nessel ? w+rand+hinten+(satz[i][1]-1)*b.fenster.tiefe : Math.max(v,w+rand+hinten);
+        u=u<b.tuer.x ? Math.max(links,Math.min(u,pfadabstand(b,0,v+vorne)-weg-rechts))
+          : Math.max(b.tuer.x+weg+links,u);
+      }
+      const [x,z]=l.welt(u,v), drehung=l.drehung+winkel;
+      let y=hoeheAufFlaeche(feld,x,z);
+      for(let j=0;!nessel && j<a.count;j++) if (!wind.getX(j)) {
+        p.fromBufferAttribute(a,j).applyAxisAngle(auf,drehung).multiplyScalar(mass);
+        y=Math.min(y,hoeheAufFlaeche(feld,x+p.x,z+p.z)-p.y);
+      }
+      return new THREE.Matrix4().makeRotationY(drehung).scale(p.setScalar(mass)).setPosition(x,y-plan.einbindungM,z);
+    });
+  });
+}
+
+/** D272. Die Horste der Hauswiese liefern den Bestand. Auf der ungemähten
+ * Seite der Sträucher gilt die höhere Sockellage. Kraut sitzt am Bestandsrand.
+ * Halbe Kartendiagonale vom schmalen Pfad, der Brandwand und den Wegen frei. */
+function krautschicht(plan:Altplan,l:Hauslage,feld:HoehenFeld) {
+  const { b }=l, w=b.breite/2, weg=feld.hausplanum?.wegabstand;
+  const {aussen,sockel,staude}=b.spiel.umfeld.wuchshoeheM;
+  const besetzt:Punkt[]=[];
+  return hauswiese(l,weg).filter(p=>{
+    if (p.v<w && p.u<b.laenge) return false;
+    const h=(p.mass-aussen[0])/(aussen[1]-aussen[0]);
+    const d=Math.min(...plan.streu.map(([u,v])=>Math.hypot(p.u-u,p.v-v)));
+    // Keine D272-Blüten. Einzelne D366-Büschel aus der Staffel an
+    // den Streuorten besetzen nur den Kern einer Triebgruppe.
+    p.kraut=d<brombeere.kante/2;
+    const [min,max]=p.kraut ? plan.brombeereM : [sockel[0],staude[1]];
+    p.mass=min+(max-min)*h;
+    const r=p.mass*(p.kraut ? .5*brombeere.kante/brombeere.hoehe : .84);
+    if (p.u<=r || (p.v<=w+r && p.u<=b.laenge+r) || p.v<=-w ||
+        pfadabstand(b,p.u,p.v)<=b.spiel.umfeld.pfadM/2+r || (weg && weg(...l.welt(p.u,p.v))<=r)) return false;
+    if (p.kraut) {
+      if (besetzt.some(([u,v])=>Math.hypot(p.u-u,p.v-v)<r)) return false;
+      besetzt.push([p.u,p.v]);
+    }
+    return true;
+  });
+}
+
+/** Blatt D358 wie wandefeu.py. Stielansatz bei null, Länge 1.
+ * D358 setzt die Glieder im Abstand von 3 cm. Die oberirdischen
+ * Ausläufer folgen der Beetkante jeweils eine Blattlänge voneinander. */
+function bodenlaub(plan:Altplan,altlaub:THREE.Color,l:Hauslage,feld:HoehenFeld,stellen:ReturnType<typeof krautschicht>) {
+  const g=new THREE.BufferGeometry(), aussaat:{u:number;v:number;winkel:number;alt:boolean}[]=[];
+  const ort:number[]=[], index:number[]=[], laenge=1.12*Math.hypot(1,.02);
+  for(const [u,v] of [[0,0],...plan.spreite]) {
+    const h=v+.44;
+    ort.push(u/laenge,(.02*h-.2*u*u)/laenge,h/laenge);
+  }
+  for(let i=1;i<=plan.spreite.length;i++) index.push(0,i,i%plan.spreite.length+1);
+  g.setAttribute('position',new THREE.Float32BufferAttribute(ort,3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  const blatt=l.b.vorplatz.efeu.blatt, schritt=plan.gliedM;
+  for (const ring of plan.decke) {
+    const geschlossen=[...ring,ring[0]], x=ring.map(p=>p[0]), z=ring.map(p=>p[1]);
+    const x0=Math.min(...x), x1=Math.max(...x), z0=Math.min(...z), z1=Math.max(...z);
+    const quer=x1-x0>z1-z0, breite=quer ? z1-z0 : x1-x0, lauf=quer ? x1-x0 : z1-z0;
+    for(let d=0,j=0;d<=breite;d+=blatt,j++) {
+      for(let s=(j%2)*schritt/2,i=0;s<=lauf;s+=schritt,i++) {
+        const u=x0+(quer?s:d), v=z0+(quer?d:s);
+        if (abstandZumRing(u,v,geschlossen)>0) continue;
+        // Wechselständiger Blattfächer an der Ausläuferachse wie wandefeu.py.
+        const winkel=(quer?Math.PI/2:0)+(i%2 ? .87 : -1.04)*(j%2 ? -1 : 1)
+          +(i%2 ? 1 : -1)*s/lauf*Math.PI/4;
+        aussaat.push({u,v,winkel,alt:false});
+      }
+    }
+  }
+  for(const p of stellen) if (p.kraut) aussaat.push({u:p.u,v:p.v,winkel:p.drehung,alt:true});
+  const n=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.7}),aussaat.length);
+  const o=new THREE.Object3D(), ton=new THREE.Color(), p=new THREE.Vector3(), a=g.getAttribute('position');
+  aussaat.forEach(({u,v,winkel,alt},i)=>{
+    const [x,z]=l.welt(u,v);
+    o.position.set(x,hoeheAufFlaeche(feld,x,z),z);
+    o.rotation.set(alt ? 0 : -Math.atan2(.44,.92),l.drehung+winkel,0,'YXZ');
+    o.scale.setScalar(blatt);
+    o.updateMatrix();
+    if(alt) {
+      // Das Falllaub auf die höchste berührte Bodenstelle absenken.
+      let hub=-Infinity;
+      for(let j=0;j<a.count;j++) {
+        p.fromBufferAttribute(a,j).applyMatrix4(o.matrix);
+        hub=Math.max(hub,hoeheAufFlaeche(feld,p.x,p.z)-p.y);
+      }
+      o.position.y+=hub;
+      o.updateMatrix();
+    }
+    n.setMatrixAt(i,o.matrix);
+    n.setColorAt(i,alt ? ton.setRGB(.040,.026,.014) : altlaub);
+  });
+  return n;
+}
+
+/** D229. Die Mittelpunkte folgen siedlungsrand.saum. Nur die freie
+ * Teilmenge, ohne Versatz in das Nachbarhaus und ohne Verdopplung am Pfad. */
+function farne(plan:Altplan,l:Hauslage,feld:HoehenFeld):PropInstanz[] {
+  const {b}=l, [min,max]=b.spiel.umfeld.wuchshoeheM.farn;
+  const liste:PropInstanz[]=[];
+  plan.farn.forEach(([u,v],i)=>{
+    // Alter und Breite aus der unveränderten D229-Karte. Größere
+    // Horste sitzen in den breiten, freien Lücken.
+    const frei=Math.min(u,Math.max(u-b.laenge,v-b.breite/2),pfadabstand(b,u,v)-b.spiel.umfeld.pfadM/2);
+    const mass=Math.min(max/.439,frei/Math.hypot(.442,.491));
+    if (mass<min/.439) return;
+    const r=mass*Math.hypot(.442,.491);
+    const [x,z]=l.welt(u,v);
+    if(u<r || (u<b.laenge+r && v<b.breite/2+r) || pfadabstand(b,u,v)<b.spiel.umfeld.pfadM/2+r
+        || (feld.hausplanum?.wegabstand?.(x,z)??Infinity)<r) return;
+    liste.push({art:'farn',variante:1,position:[x,hoeheAufFlaeche(feld,x,z),z],
+      drehung:l.drehung+richtung(plan,plan.farn,i),skalierung:mass});
+  });
+  return liste;
+}
+
+/** baumbau.py legt waagerechte Stammringe an. Im Schatten genügen
+ * Stamm und die größeren Kronenflächen. Alle Eckdaten bleiben geteilt.
+ * Nur den vorderen Teil des Index für den Sonnenpass freigeben. */
+function schattenbereich(g:THREE.BufferGeometry) {
+  const index=g.index!, a=g.getAttribute('position'), farbe=g.getAttribute('color');
+  const stamm:number[]=[], rest:number[]=[], laub:{flaeche:number; ecken:number[]}[]=[];
+  const dreieck=new THREE.Triangle();
+  for(let i=0;i<index.count;i+=3) {
+    const ecken=[index.getX(i),index.getX(i+1),index.getX(i+2)];
+    const [x,y,z]=ecken;
+    if (farbe.getW(x)>.5) {
+      dreieck.a.fromBufferAttribute(a,x);
+      dreieck.b.fromBufferAttribute(a,y);
+      dreieck.c.fromBufferAttribute(a,z);
+      laub.push({ecken,flaeche:dreieck.getArea()});
+    } else if (a.getY(x)===a.getY(y) || a.getY(y)===a.getY(z) || a.getY(z)===a.getY(x)) {
+      stamm.push(...ecken);
+    } else rest.push(...ecken);
+  }
+  laub.sort((a,b)=>b.flaeche-a.flaeche);
+  laub.forEach(({ecken},i)=>(i<laub.length/2 ? stamm : rest).push(...ecken));
+  g.setIndex([...stamm,...rest]);
+  return stamm.length;
+}
+
+/** Die Birke teilt die 1,8 × 3,6 m Rindenaufnahme mit der Buche.
+ * Verwitterung nach siedlungsrand.stamm, ohne das künstliche Porenraster.
+ * Die Mulden des Scans lassen am Fuß die dunkle Rinde durch. */
+function birkenrinde(g:THREE.BufferGeometry,skala:number) {
+  const a=g.getAttribute('position'), f=g.getAttribute('color'), uv=g.getAttribute('uv');
+  const ton=new THREE.Float32BufferAttribute(new Float32Array(4*a.count),4);
+  for (let i=0;i<a.count;i++) {
+    if (f.getW(i)>.5) ton.setXYZW(i,f.getX(i),f.getY(i),f.getZ(i),f.getW(i));
+    else {
+      uv.setX(i,0);
+      const fuss=.82*(1-THREE.MathUtils.smoothstep(a.getY(i)*skala,0,2.1));
+      ton.setXYZW(i,f.getX(i)*THREE.MathUtils.lerp(2.94,.16,fuss),f.getY(i)*THREE.MathUtils.lerp(2.85,.18,fuss),
+        f.getZ(i)*THREE.MathUtils.lerp(2.59,.11,fuss),0);
+    }
+  }
+  g.setAttribute('color',ton);
+}
+
+/** Die Stammringe der beiden Netze bei 0,65 / 1 / 1,50 m liegen
+ * seitlich versetzt. Ihre konvexe Hülle berücksichtigt auch die Neigung.
+ * Die flachen Ausläufer der Wurzeln bleiben für den Spieler übersteigbar. */
+function stammring(netz:THREE.BufferGeometry):Punkt[] {
+  const a=netz.getAttribute('position'), punkte:Punkt[]=[];
+  for(let i=0;i<a.count;i++) {
+    if (a.getY(i)>.6 && a.getY(i)<1.51) punkte.push([a.getX(i),a.getZ(i)]);
+  }
+  punkte.sort(([x,z],[u,v])=>x-u || z-v);
+  function rand() {
+    const k:Punkt[]=[];
+    for(const [x,z] of punkte) {
+      while(k.length>1) {
+        const [u,v]=k[k.length-2], [r,s]=k[k.length-1];
+        if ((r-u)*(z-v)>(s-v)*(x-u)) break;
+        k.pop();
+      }
+      k.push([x,z]);
+    }
+    return k.slice(0,-1);
+  }
+  const hin=rand();
+  punkte.reverse();
+  return [...hin,...rand()];
+}
+
+/** Originale von siedlungsrand.py mit der Baumzuordnung aus props.ts.
+ * Der Fuß reicht im GLB bereits 45 cm unter Gelände. */
+export async function ladeReihengarten(lader:GLTFLoader) {
+  // Alte Versuchsdaten nur bei der historischen Gegenprobe laden.
+  const plan=Reihengarten.parse((await import('../../content/hausblaetter/zuschnitte/reihengarten-1018.json')).default);
+  const licht=(await import('../../content/hausblaetter/zuschnitte/reihenlicht-1018.json')).default;
+  const altlaub=new THREE.Color(...Reihenlicht.parse(licht).alt);
+  lader.setMeshoptDecoder(MeshoptDecoder);
+  const baeume = await Promise.all(([['birke',5],['buche',4]] as const).map(async ([art,id])=>{
+    const baum=blenderBaum('buche',id,'nah')!;
+    const {scene}=await lader.loadAsync(propPfad(baum.datei));
+    scene.updateMatrixWorld(true);
+    const stamm=scene.getObjectByProperty('isMesh',true);
+    if(!(stamm instanceof THREE.Mesh) || !baum.bhd) throw Error('Baum fehlt: '+baum.datei);
+    const netz=windAusHoehe(stamm.geometry.applyMatrix4(stamm.matrixWorld),baum.hoehe);
+    for(const m of Array.isArray(stamm.material)?stamm.material:[stamm.material]) m.dispose();
+    const skala=art==='birke' ? plan.birkeBhdM/baum.bhd : 1;
+    if (art==='birke') birkenrinde(netz,skala);
+    const fern=blenderBaum('buche',id,'fern')!;
+    return {art,netz,fern,skala,werfer:schattenbereich(netz),fuss:stammring(netz),orte:plan[art]};
+  }));
+  // D747. Normalisierte 16-Bit-Positionen vor der Knotenmatrix
+  // entpacken, sonst schlägt oberhalb von 1 m die Spitze nach unten um.
+  const {scene}=await lader.loadAsync(propPfad('kraut_scan_hof'));
+  scene.updateMatrixWorld(true);
+  const trupp=scene.getObjectByName('nessel_a_nah');
+  if (!(trupp instanceof THREE.Mesh) || !(trupp.material instanceof THREE.MeshStandardMaterial))
+    throw Error('Brennnessel fehlt');
+  const staude:THREE.BufferGeometry=trupp.geometry;
+  const a=staude.getAttribute('position'), p=new THREE.Vector3();
+  const ort=new THREE.Float32BufferAttribute(new Float32Array(3*a.count),3);
+  let spitze=0;
+  for(let i=0;i<a.count;i++) {
+    p.fromBufferAttribute(a,i).applyMatrix4(trupp.matrixWorld);
+    ort.setXYZ(i,p.x,p.y,p.z);
+    spitze=Math.max(spitze,p.y);
+  }
+  staude.setAttribute('position',ort);
+  staude.scale(1/spitze,1/spitze,1/spitze);
+  staude.computeBoundingSphere();
+  const bereich = new THREE.Vector2(0,1);
+  const wechsel={value:new THREE.Vector2(plan.fernM,plan.fernM*.2)};
+  type Kamera=Pick<THREE.Vector3,'x'|'y'|'z'>;
+  type Wechsel=(kamera:Kamera)=>void;
+  let aktuell: {gruppe:THREE.Group; wind:(t:number)=>void; zeit:Zeit; wechsel:Wechsel[];
+    boden:THREE.Vector2; nah:THREE.Object3D[]} | undefined;
+  return {
+    farne:(l:Hauslage,feld:HoehenFeld)=>farne(plan,l,feld),
+    staemme(l:Hauslage) {
+      for(const {fuss,orte,skala} of baeume) orte.forEach(([u,v],i)=>{
+        const winkel=richtung(plan,orte,i), c=skala*Math.cos(winkel), s=skala*Math.sin(winkel);
+        l.koerper.push({ring:fuss.map(([x,z])=>l.welt(u+c*x+s*z,v-s*x+c*z))});
+      });
+    },
+    baue(l:Hauslage,feld:HoehenFeld,zeit:Zeit,schatten:boolean,blende:Blende,kraut:Parameters<typeof gras>[3]) {
+      const gruppe=new THREE.Group(), frei:(()=>void)[]=[];
+      gruppe.name='reihengarten';
+      function einbauen(name:string,n:THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>,tiefe?:THREE.MeshDepthMaterial) {
+        n.name=name; n.receiveShadow=true; n.castShadow=schatten && !!tiefe;
+        n.customDepthMaterial=tiefe;
+        n.computeBoundingSphere(); n.boundingSphere!.radius+=1;
+        gruppe.add(n);
+        frei.push(()=>n.dispose());
+      }
+      const basis=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide});
+      const auswahl:Wechsel[]=[], boden=new THREE.Vector2(0,1);
+      // D367, komplementäre Bildpunkte zwischen 20 und 25 m ab Stammfuß.
+      const wald=baueWindMaterial({amplitude:.55,randFarbe:new THREE.Color(0),randStaerke:0,
+        loecher:.42,loecherSkala:9,durchlass:.45,rinde:'buche',ueberblend:wechsel,
+        triebkarte:typeof document==='undefined' ? undefined : waldtriebTextur('buche')},basis);
+      basis.dispose();
+      blende(wald.material,bereich); blende(wald.tiefe!,bereich);
+      frei.push(()=>{wald.material.dispose();wald.tiefe?.dispose();});
+      for(const {art,netz,orte,skala,werfer,fern} of baeume) {
+        const n=new THREE.InstancedMesh(netz,wald.material,orte.length);
+        const rahmen=fern.impostor!;
+        const vorlage=impostorMaterial(fern.datei,rahmen,BAUM_UEBERBLEND);
+        const stoff=vorlage.clone(), karte=impostorGeometrie(rahmen);
+        // Das geteilte Material bleibt beim 110-m-Band der Welt.
+        stoff.customProgramCacheKey=()=>vorlage.customProgramCacheKey()+'-garten';
+        stoff.onBeforeCompile=(sh,gl)=>{
+          vorlage.onBeforeCompile(sh,gl);
+          sh.uniforms.uUeberblend=wechsel;
+        };
+        blende(stoff,bereich);
+        karte.setAttribute('aUeberblend',new THREE.InstancedBufferAttribute(new Float32Array(orte.length).fill(1),1));
+        const bild=new THREE.InstancedMesh(karte,stoff,orte.length);
+        const matrizen=orte.map(([u,v],i)=>{
+          const [x,z]=l.welt(u,v);
+          const m=new THREE.Matrix4().makeRotationY(l.drehung+richtung(plan,orte,i))
+            .scale(new THREE.Vector3().setScalar(skala)).setPosition(x,hoeheAufFlaeche(feld,x,z),z);
+          n.setMatrixAt(i,m);
+          bild.setMatrixAt(i,m);
+          n.getMatrixAt(i,m); // Die Entfernung auf dieselbe Float32-Lage wie im Shader beziehen.
+          return m;
+        });
+        einbauen(art,n,wald.tiefe);
+        einbauen(art+'-fern',bild);
+        bild.visible=false;
+        bild.count=0;
+        frei.push(()=>{karte.dispose();stoff.dispose();});
+        // Nahinstanzen zuerst, dahinter der Rest für den Sonnenpass.
+        // Ein entfernter Baum darf in dieselbe Schattenkarte fallen.
+        let nah=orte.length, vorher=-1;
+        n.onBeforeShadow=()=>{ n.count=orte.length; netz.setDrawRange(0,werfer); };
+        n.onAfterShadow=()=>{ n.count=nah; netz.setDrawRange(0,Infinity); };
+        auswahl.push(kamera=>{
+          let maske=0;
+          for(let i=0;i<matrizen.length;i++) {
+            const e=matrizen[i].elements;
+            const d=Math.hypot(e[12]-kamera.x,e[13]-kamera.y,e[14]-kamera.z);
+            if (d<wechsel.value.x) maske|=1<<(2*i);
+            if (d>wechsel.value.x-wechsel.value.y) maske|=2<<(2*i);
+          }
+          if (maske===vorher) return;
+          vorher=maske;
+          let hinten=orte.length;
+          nah=bild.count=0;
+          for(let i=0;i<matrizen.length;i++) {
+            n.setMatrixAt(maske & (1<<(2*i)) ? nah++ : --hinten,matrizen[i]);
+            if (maske & (2<<(2*i))) bild.setMatrixAt(bild.count++,matrizen[i]);
+          }
+          n.count=nah;
+          n.instanceMatrix.needsUpdate=bild.instanceMatrix.needsUpdate=true;
+          bild.visible=bild.count>0;
+        });
+      }
+      const g=landschaftsStrauchGeometrie(hartriegel), m=hofStrauchMaterial(hartriegel);
+      const stoff=m.clone();
+      stoff.onBeforeCompile=m.onBeforeCompile; stoff.onBeforeRender=m.onBeforeRender;
+      stoff.customProgramCacheKey=()=>m.customProgramCacheKey();
+      blende(stoff,bereich);
+      const plaetze=gebuesch(plan,l,feld,g), busch=new THREE.InstancedMesh(g,stoff,plaetze.length);
+      plaetze.forEach((ort,i)=>busch.setMatrixAt(i,ort));
+      einbauen('hartriegel',busch);
+      frei.push(()=>stoff.dispose());
+      const herde=gebuesch(plan,l,feld,staude,true), nesseln=new THREE.InstancedMesh(staude,kraut(trupp.material,zeit),herde.length);
+      herde.forEach((ort,i)=>nesseln.setMatrixAt(i,ort));
+      blende(nesseln.material,boden);
+      einbauen('brennnessel',nesseln);
+      frei.push(()=>nesseln.material.dispose());
+      const stellen=krautschicht(plan,l,feld);
+      const wiese=gras(l,feld,zeit,kraut,stellen,brombeere), laub=bodenlaub(plan,altlaub,l,feld,stellen);
+      for (const n of [wiese,laub]) {
+        blende(n.material,n===laub ? boden : bereich);
+        einbauen(n===wiese ? 'horste':'bodenefeu',n);
+        frei.push(()=>{n.material.dispose();n.geometry.dispose();});
+      }
+      aktuell={gruppe,wind:wald.setzeZeit,zeit,wechsel:auswahl,boden,nah:[laub,nesseln]};
+      return {gruppe,entsorge() {
+        frei.forEach(f=>f());
+      }};
+    },
+    sicht(d:number,grenzen:Hauslage['b']['spiel']['stufenM'],kamera?:Kamera) {
+      if(!aktuell) return;
+      bereich.x=Math.max(0,stufenanteil(d,grenzen)-1);
+      aktuell.gruppe.visible=d<grenzen[3];
+      // Dieselbe Nahblende wie die Stufe der Wand, bezogen auf die
+      // Hausmitte. Die Sträucher und Horste bleiben bis zur Hausferne.
+      aktuell.boden.x=Math.min(1,stufenanteil(d,grenzen));
+      for(const n of aktuell.nah) n.visible=d<grenzen[1];
+      if(kamera && aktuell.gruppe.visible) for (const waehle of aktuell.wechsel) waehle(kamera);
+      aktuell.wind(aktuell.zeit.value);
+    },
+    entsorge() {
+      aktuell=undefined;
+      for (const {netz} of baeume) netz.dispose();
+      scene.traverse(n=>{
+        if (!(n instanceof THREE.Mesh)) return;
+        n.geometry.dispose();
+        n.material.map?.dispose();
+        n.material.dispose();
+      });
+    },
+  };
+}
+
+/** D1721. siedlungsrand.staffel vereint alle Horste einer Art zu einem Netz.
+ * pflanzenexport.MUSTER kennt weder „mittel1“ noch „Unterholz 0“ und kürzt
+ * große Vorlagen auf 600 Flächen. Deshalb hier die Instanzen vor der Vereinigung
+ * und die ursprünglichen Spielnetze. Keine zusätzliche Aussaat. */
+type Stelle = [number,number,number,number,number];
+
+function freieOrte(l:Hauslage,welt:Weltdaten,feld:HoehenFeld,stellen:Record<string,Stelle[]>) {
+  const [s,w,n,o]=welt.bbox;
+  const meter=([lat,lon]:readonly number[]):Punkt=>[
+    ((lon-w)/(o-w)-.5)*feld.breiteMeter,((n-lat)/(n-s)-.5)*feld.tiefeMeter];
+  const weg=feld.hausplanum?.wegabstand ?? baueWegabstand(welt.wege.map(w=>({
+    punkte:w.punkte.map(meter),halb:fahrbahnbreite(w)/2,
+  })));
+  // Alle Grundrisse prüfen, auch solche ohne Planum. Nur überlappende
+  // Hüllrechtecke kommen für die Übertragung überhaupt infrage.
+  const bestand=new THREE.Box2(), p=new THREE.Vector2();
+  for(const orte of Object.values(stellen)) for(const [u,v] of orte)
+    bestand.expandByPoint(p.set(...l.welt(u,v)));
+  const ringe=welt.gebaeude.map(g=>g.punkte.map(meter)).filter(ring=>{
+    const rahmen=new THREE.Box2();
+    for(const [x,z] of ring) rahmen.expandByPoint(p.set(x,z));
+    return rahmen.intersectsBox(bestand);
+  });
+  const frei:Record<string,Stelle[]>={};
+  for(const [art,orte] of Object.entries(stellen)) frei[art]=orte.filter(([u,v])=>{
+    const [x,z]=l.welt(u,v);
+    return weg(x,z)>0 && ringe.every(r=>abstandZumRing(x,z,r)>0);
+  });
+  return frei;
+}
+
+/** Zwölf Tritte aus siedlungsrand.zugang. Die Geländehöhe trägt den
+ * Plattenmittelpunkt. Ein starres Stück kippt mit dem örtlichen Gefälle. */
+function trittplatten(l:Hauslage,feld:HoehenFeld,platten:[number,number,number][][],steinM:number) {
+  const position:number[]=[], uv:number[]=[], index:number[]=[];
+  const h=(x:number,z:number)=>hoeheAufFlaeche(feld,x,z);
+  const p=new THREE.Vector3(), oben=new THREE.Vector3(0,1,0);
+  for(const platte of platten) {
+    const punkte=platte.map(([u,v,y])=>{
+      const [x,z]=l.welt(u,-v);
+      return new THREE.Vector3(x,y,z);
+    });
+    const rahmen=new THREE.Box3().setFromPoints(punkte);
+    const {x,z}=rahmen.getCenter(p);
+    const {x:dx,z:dz}=rahmen.getSize(p).multiplyScalar(.5);
+    const senkrecht=new THREE.Vector3((h(x-dx,z)-h(x+dx,z))/(2*dx),1,(h(x,z-dz)-h(x,z+dz))/(2*dz));
+    const neigung=new THREE.Quaternion().setFromUnitVectors(oben,senkrecht.normalize());
+    const mitte=new THREE.Vector3(x,h(x,z),z);
+    for(const [i,punkt] of punkte.entries()) {
+      if(i%4===0) {
+        const j=position.length/3;
+        index.push(j,j+1,j+2,j,j+2,j+3);
+      }
+      punkt.sub(p.set(x,0,z)).applyQuaternion(neigung).add(mitte);
+      position.push(...punkt.toArray());
+      uv.push(platte[i][0]/steinM,platte[i][1]/steinM);
+    }
+  }
+  const g=new THREE.BufferGeometry().setIndex(index)
+    .setAttribute('position',new THREE.Float32BufferAttribute(position,3))
+    .setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Originale Knoten einschließlich der Meshopt-Entpackung übernehmen. Bei
+ * normierten Short-Positionen würde ein applyMatrix4 direkt ins Attribut
+ * die Spitzen und die Wurzeln jenseits von ±1 m abschneiden. */
+function spielnetz(o:THREE.Mesh) {
+  const g:THREE.BufferGeometry=o.geometry;
+  const a=g.getAttribute('position');
+  if (a.normalized) {
+    const p=new THREE.Vector3(), ort=new Float32Array(a.count*3);
+    for(let i=0;i<a.count;i++) p.fromBufferAttribute(a,i).toArray(ort,3*i);
+    g.setAttribute('position',new THREE.BufferAttribute(ort,3));
+  }
+  g.applyMatrix4(o.matrixWorld);
+  if(!g.hasAttribute('normal')) g.computeVertexNormals();
+  return g;
+}
+
+export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvorlage['rand']) {
+  const {orte,platten,horste}=Vorlagerand.parse(
+    (await import(`../../content/hausblaetter/zuschnitte/vorlagerand-${nummer}.json`)).default);
+  lader.setMeshoptDecoder(MeshoptDecoder);
+  const netze=new Map<string,THREE.BufferGeometry>(), wurzeln=new Map<string,Punkt[]>();
+  const stoffe=new Map<string,THREE.MeshStandardMaterial>(), bilder=new Set<THREE.Texture>();
+  const geladen=new Set<THREE.Material>(), geometrien=new Set<THREE.BufferGeometry>();
+  const laden=async (pfad:string,name?:string)=>{
+    const {scene}=await lader.loadAsync(pfad);
+    scene.updateMatrixWorld(true);
+    scene.traverse(o=>{
+      if(!(o instanceof THREE.Mesh)) return;
+      geometrien.add(o.geometry);
+      for(const m of Array.isArray(o.material)?o.material:[o.material]) {
+        geladen.add(m);
+        for(const t of Object.values(m)) if(t instanceof THREE.Texture) bilder.add(t);
+      }
+      const art=name??o.name;
+      if(!(art in orte)) return;
+      const g=spielnetz(o);
+      netze.set(art,g);
+      const baum=BLENDER_BAEUME.find(b=>b.datei===art);
+      if(baum) {
+        windAusHoehe(g,baum.hoehe);
+        if(art.includes('birke')) birkenrinde(g,1);
+        wurzeln.set(art,stammring(g));
+      }
+      if(art.endsWith('_nah')) stoffe.set(art,o.material);
+    });
+  };
+  orte.gruen=horste.map(([x,z,a])=>[x,z,0,a,1]);
+  orte.weiss=orte.gruen;
+  await Promise.all([laden('/material/dorf11/wiese.glb'),laden(propPfad('kraut_scan_hof')),
+    laden('/hausbau/vorlage-blueten.glb'),
+    ...Object.keys(orte).filter(k=>/^(baum-|farn_scan_|totholz_)/.test(k)).map(k=>laden(propPfad(k),k))]);
+  const strauch=(art:string)=>STRAUCH_BEGINN+Number(art.slice('strauch'.length));
+  for (const art in orte) {
+    if(art.startsWith('strauch')) netze.set(art,landschaftsStrauchGeometrie(strauch(art)));
+    if(!netze.has(art)) throw Error('Siedlungsrand ohne Spielnetz '+art);
+  }
+  const bild=(name:string,normal=false)=>{
+    const t=ladeBild('/material/'+name+'.webp');
+    if(!normal) t.colorSpace=THREE.SRGBColorSpace;
+    t.flipY=false;
+    t.wrapS=t.wrapT=THREE.RepeatWrapping;
+    bilder.add(t);
+    return t;
+  };
+  const farbe=(r:number,g:number,b:number)=>new THREE.Color(r,g,b);
+  const vorlage=(karte:string,ton:THREE.Color)=>new THREE.MeshStandardMaterial({
+    map:bild(karte+'-farbe'),normalMap:bild(karte+'-normal',true),roughness:rand.rauheitHolzStein,color:ton,side:THREE.DoubleSide,
+  });
+  // Die Farbfaktoren stammen aus siedlungsrand.stein_oder_holz, .saum und .blueten.
+  const moder=farbe(...rand.moder), wurzel=farbe(...rand.wurzel);
+  stoffe.set('totholz_moderstamm',vorlage('moderholz',moder));
+  stoffe.set('totholz_scan_ast',vorlage('ast',moder));
+  stoffe.set('totholz_scan_wurzel',vorlage('wurzel-a',wurzel));
+  stoffe.set('totholz_scan_wurzel2',vorlage('wurzel-b',wurzel));
+  const stein=vorlage('biberstein',farbe(...rand.stein));
+  stein.map!.flipY=stein.normalMap!.flipY=true;
+  const grasbasis=new THREE.MeshStandardMaterial({map:bild('dorf11/wiese-diff'),color:farbe(...rand.wiese),roughness:1});
+  const farnbasis=new THREE.MeshStandardMaterial({map:bild('hof-farn-farbe'),roughness:rand.rauheitFarn});
+  const gruen=new THREE.MeshStandardMaterial({color:farbe(...rand.gruen),roughness:1});
+  const weiss=new THREE.MeshStandardMaterial({color:farbe(...rand.weiss),roughness:1});
+  const plaetze=new WeakMap<Hauslage,Record<string,Stelle[]>>();
+  const fern=new THREE.Vector2(0,1);
+  let zeige: ((p:THREE.Vector3)=>void)|undefined;
+  const kamera=new THREE.Vector3();
+  return {
+    farne:(_lage:Hauslage,_feld:HoehenFeld):PropInstanz[]=>[],
+    staemme(l:Hauslage,welt:Weltdaten,feld:HoehenFeld) {
+      const frei=freieOrte(l,welt,feld,orte);
+      for(const [art,fuss] of wurzeln) for(const [u,v,,winkel,skala] of frei[art]) {
+        const c=skala*Math.cos(winkel),s=skala*Math.sin(winkel);
+        l.koerper.push({ring:fuss.map(([x,z])=>l.welt(u+c*x+s*z,v-s*x+c*z))});
+      }
+      plaetze.set(l,frei);
+    },
+    baue(l:Hauslage,feld:HoehenFeld,zeit:Zeit,schatten:boolean,blende:Blende,kraut:Parameters<typeof gras>[3]) {
+      const frei=plaetze.get(l);
+      if(!frei) throw Error('Standorte vor dem Aufbau prüfen');
+      const gruppe=new THREE.Group(), eigen=new Set<THREE.Material>();
+      const felder:{n:THREE.InstancedMesh;zahl:number}[]=[];
+      const basis=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide});
+      const wald=baueWindMaterial({amplitude:.55,randFarbe:new THREE.Color(0),randStaerke:0,
+        loecher:.42,loecherSkala:9,durchlass:.45,rinde:'buche',
+        triebkarte:typeof document==='undefined'?undefined:waldtriebTextur('buche')},basis);
+      basis.dispose();
+      eigen.add(wald.material);
+      if(wald.tiefe) eigen.add(wald.tiefe);
+      const beweglich=new Map<THREE.MeshStandardMaterial,THREE.MeshStandardMaterial>();
+      function krautstoff(m:THREE.MeshStandardMaterial) {
+        let blatt=beweglich.get(m);
+        if(!blatt) {
+          blatt=kraut(m,zeit);
+          beweglich.set(m,blatt);
+          eigen.add(blatt);
+        }
+        return blatt;
+      }
+      const tritt=trittplatten(l,feld,platten,rand.steinM);
+      const pfad=new THREE.Mesh(tritt,stein);
+      pfad.name='Tritte'; pfad.receiveShadow=true;
+      gruppe.add(pfad);
+      const m=new THREE.Matrix4(), skala=new THREE.Vector3(), fuss=new THREE.Vector3();
+      for(const [art,stellen] of Object.entries(frei)) {
+        const g=netze.get(art)!;
+        const baum=wurzeln.has(art), busch=art.startsWith('strauch'), holz=art.startsWith('totholz_');
+        const klein=!(baum||busch||holz);
+        const stoff=baum ? wald.material : busch ? hofStrauchMaterial(strauch(art)) : holz ? stoffe.get(art)! :
+          krautstoff(stoffe.get(art) ?? (art.startsWith('farn_')?farnbasis:art==='gruen'?gruen:art==='weiss'?weiss:grasbasis));
+        const teile=new Map<string,Stelle[]>();
+        for(const ort of stellen) {
+          // Feldgröße und Mischreihenfolge wie BauwerkPflanzen D450.
+          const k=klein ? Math.floor(ort[0]/12)+','+Math.floor(ort[1]/12) : art;
+          const liste=teile.get(k)??[];
+          liste.push(ort);
+          teile.set(k,liste);
+        }
+        for(const liste of teile.values()) {
+          if(klein) for(let k=liste.length-1;k>0;k--) {
+            const j=(k*7919+13)%(k+1);
+            [liste[k],liste[j]]=[liste[j],liste[k]];
+          }
+          const n=new THREE.InstancedMesh(g,stoff,liste.length);
+          n.name=art; n.receiveShadow=true;
+          n.castShadow=schatten&&(baum||holz);
+          if(baum) n.customDepthMaterial=wald.tiefe;
+          liste.forEach(([u,v,h,w,faktor],i)=>{
+            const [x,z]=l.welt(u,v), y=hoeheAufFlaeche(feld,x,z);
+            const mass=faktor*(busch ? strauchHoehe(strauch(art)) : 1);
+            m.makeRotationY(l.drehung+w).scale(skala.setScalar(mass)).setPosition(x,y+h,z);
+            if(busch) {
+              // An einem geneigten Standort liegen die Stockausschläge
+              // seitlich vom Mittelpunkt. Alle Füße bis zum Boden absenken.
+              const a=g.getAttribute('position'),wind=g.getAttribute('aWind');
+              let grund=y+h;
+              for(let j=0;j<a.count;j++) if(!wind.getX(j)) {
+                fuss.fromBufferAttribute(a,j).applyMatrix4(m);
+                grund=Math.min(grund,hoeheAufFlaeche(feld,fuss.x,fuss.z));
+              }
+              m.setPosition(x,grund,z);
+            }
+            n.setMatrixAt(i,m);
+          });
+          n.computeBoundingSphere();
+          gruppe.add(n);
+          if(klein) felder.push({n,zahl:liste.length});
+        }
+      }
+      for(const m of eigen) blende(m,fern);
+      zeige=p=>{
+        gruppe.visible=fern.x<1;
+        if(!gruppe.visible) return;
+        wald.setzeZeit(zeit.value);
+        for(const {n,zahl} of felder) {
+          // D464. Die Nahgrenze gilt ab Feldrand, damit der vollständige
+          // Laubgürtel an der Abnahmekamera (19,4 m zur Wand) erhalten bleibt.
+          const d=n.boundingSphere!.distanceToPoint(p);
+          n.count=d<l.b.spiel.stufenM[1]?zahl:Math.ceil(zahl/(d<35?3:8));
+        }
+      };
+      return {gruppe,platten:tritt,entsorge(){
+        gruppe.children.forEach(n=>{if(n instanceof THREE.InstancedMesh) n.dispose();});
+        for(const m of eigen) m.dispose();
+        tritt.dispose();
+      }};
+    },
+    sicht(d:number,grenzen:Hauslage['b']['spiel']['stufenM'],p?:Pick<THREE.Vector3,'x'|'y'|'z'>) {
+      fern.x=Math.max(0,stufenanteil(d,grenzen)-1);
+      if(p) zeige?.(kamera.set(p.x,p.y,p.z));
+    },
+    entsorge(){
+      for(const m of [...geladen,...stoffe.values(),stein,grasbasis,farnbasis,gruen,weiss]) m.dispose();
+      for(const g of geometrien) g.dispose();
+      for(const t of bilder) t.dispose();
+    },
+  };
+}

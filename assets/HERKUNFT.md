@@ -551,6 +551,12 @@ Höhe im Alphakanal des Putzes und Rauheit im Alphakanal des Holzes. `rest-farbe
 `hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb` und
 `hausbau/foersterhaus-r6-fern.glb` sind Eigenbauten aus dem [Hausblatt](../content/hausblaetter/foersterhaus.json).
 
+**Reihenhaus 1018 (D1750).** `hausbau/reihe-bauten.glb`, `hausbau/reihe-efeu.glb`, `hausbau/reihe-schatten.glb`,
+`hausbau/reihe-ortlicht.bin` und `hausbau/vorlage-blueten.glb` sind Eigenbauten aus der [Vorlage](../tools/hausbau/vorlage.py)
+und dem [Steildach](../tools/hausbau/reihendach.py). In die Farbkarten eingebacken sind nur Oberflächen aus diesem
+Verzeichnis: `material/haus6/`, `material/dorf11/`, `dorf-1684-*`, `waldboden-*`, `moderholz-*`, `hof-efeu-farbe.webp`,
+`strauchzweige.webp`, `laub-bueschel.webp`, Rinden und Wurzeln. Geprüft an den Bildverweisen der Blender-Szene am 30.12.2026.
+
 **Runde 8** ergänzt `hausbau/foersterhaus-r8-nah.glb`, `hausbau/foersterhaus-r8-mittel.glb`
 und `hausbau/foersterhaus-r8-fern.glb`. Beide Vorlagen von Poly Haven stehen unter
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Bearbeitung und Weitergabe

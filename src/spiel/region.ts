@@ -44,7 +44,7 @@ export function randSeite(x: number, z: number, halbB: number, halbT: number): S
 export const schalterAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
   new URLSearchParams(suche).get(schalter) === '1';
 
-export function musterhausRunde(suche = typeof location === 'undefined' ? '' : location.search) {
+export function musterhausRunde(suche = ORTSPARAMETER.toString()) {
   const wert = new URLSearchParams(suche).get('musterhaus');
   return wert === '2' ? 2 : 0;
 }

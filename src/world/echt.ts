@@ -221,6 +221,8 @@ export const MILBINGERBODEN_AN = MILBINGERDETAIL_AN && (weltteil('milbingerboden
 export const MILBINGERLICHT_AN = MILBINGERBODEN_AN && an('milbingerlicht');
 /** D344: D343-Tageslicht für den direkten Vergleich zur Wolkendecke. */
 export const MILBINGERKLAR_AN = an('milbingerklar');
+/** D1721: Licht der Blender-Vorlage an der Siedlung, nur mit `?musterhaus=2`. `?siedlungslicht=0` zeigt die Tagesstimmung. */
+export const SIEDLUNGSLICHT_AN = suche.get('siedlungslicht') !== '0';
 /** D345: DGM1-Fernrelief. Der Nullschalter erhält die D344-Kulisse für den Vergleich. */
 export const MILBINGERFERN_AN = MILBINGERLICHT_AN && suche.get('milbingerfern') !== '0';
 /**
@@ -413,6 +415,9 @@ export const BAUWELT_AN = weltbild('bau');
  * Trauf- und Firsthöhe, Dachform, Firstrichtung je Gebäude (`public/world/oental-lod2.json`, `tools/lod2import.py`).
  */
 export const LOD2_AN = weltbild('lod2');
+/** D1751: Reihenhausdächer enden an der gemeinsamen Wand. Vorgabe an (Flo 30.12.2026), `?reihendach=0` zeigt den Stand davor. */
+export const REIHENDACH_AN = weltbild('reihendach') ||
+  (suche.get('musterhaus') === '2' && an('reihenende') && suche.get('reihendach') !== '0');
 export const GRAS_FEIN = suche.get('gras') === '3';
 export const GRAS_VIEL = suche.get('gras') === '2' || GRAS_FEIN;
 export const GRAS_ECHT = teil('gras') || GRAS_VIEL;

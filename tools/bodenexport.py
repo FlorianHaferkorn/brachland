@@ -27,7 +27,11 @@ RADIUS = float(ARGS[2]) if len(ARGS) > 2 else 30.0
 GROESSE = int(ARGS[3]) if len(ARGS) > 3 else 4096
 NORMAL_GROESSE = int(ARGS[4]) if len(ARGS) > 4 else GROESSE // 2
 RAU_GROESSE = int(ARGS[5]) if len(ARGS) > 5 else GROESSE // 4
-MITTE = (-2.0, -1.0)          # Terrassenmitte im Render (`szenenbau.py`: zt = bodenhoehe(-2, -1))
+# Blender-XY wie beim Platzieren der Terrasse im Szenenexport.
+AKTE = json.load(open(os.environ['SZENE_AKTE'], encoding='utf8')) if os.environ.get('SZENE_AKTE') else {}
+EXPORT = AKTE.get('export') or json.load(open(os.path.join(
+    os.path.dirname(__file__), 'ort', 'felsmulde.json'), encoding='utf8'))['export']
+MITTE = tuple(EXPORT['mitte'])
 SCHRITT = 0.25
 os.makedirs(ZIEL, exist_ok=True)
 sc = bpy.context.scene

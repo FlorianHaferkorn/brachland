@@ -54,7 +54,10 @@ export function pruefeHausdaten(quelle: unknown, stufen: readonly Record<string,
   const blatt = norm(quelle);
   if (stufen.length !== 3 || stufen.some((s,i)=>s.stufe !== ['nah','mittel','fern'][i] || norm(s.blatt) !== blatt))
     throw Error('Hausblatt und Stufen passen nicht zusammen');
-  const { hindernisse, tritt } = stufen[0];
+  return pruefeEinbau(stufen[0]);
+}
+
+export function pruefeEinbau({ hindernisse, tritt }: Record<string,unknown>) {
   if (!Array.isArray(hindernisse) || !hindernisse.length || hindernisse.some(t =>
     !t || typeof t.art !== 'string' || ![t.x0,t.x1,t.z0,t.z1,t.hoehe].every(Number.isFinite)
     || t.x0 >= t.x1 || t.z0 >= t.z1 || t.hoehe <= 0)

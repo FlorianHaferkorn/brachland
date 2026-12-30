@@ -7,9 +7,17 @@ import * as THREE from 'three';
 import blatt from '../content/hausblaetter/foersterhaus.json';
 import ort from '../content/orte/dorf-foerster.json';
 import bewohner from '../content/bewohner/dorf-foerster.json';
+import licht1018 from '../content/hausblaetter/zuschnitte/reihenlicht-1018.json';
 import zuschnitt from '../content/hausblaetter/zuschnitte/siedlung-1018.json';
-import { Reihenende, Hausblatt } from '../src/data/schema.js';
-import { hausauflage, ladeMusterhaeuser } from '../src/scenes/Hausmodell.js';
+import dach375 from '../content/hausblaetter/zuschnitte/efeudach-1018.json';
+import lage348 from '../content/hausblaetter/zuschnitte/trieblage-1018.json';
+import gruppen336 from '../content/hausblaetter/zuschnitte/laubgruppen-1018.json';
+import inseln from '../content/hausblaetter/zuschnitte/laubinseln-1018.json';
+import trauflaub from '../content/hausblaetter/zuschnitte/trauflaub-1018.json';
+import kernlaub from '../content/hausblaetter/zuschnitte/kernlaub-1018.json';
+import bewuchs16 from '../content/hausblaetter/zuschnitte/bewuchs-1018.json';
+import { Reihenlicht, Laubgruppen1018, Laubinseln1018, Reihenende, Hausblatt } from '../src/data/schema.js';
+import { hausauflage, ladeMusterhaeuser, pruefeReihenarchiv } from '../src/scenes/Hausmodell.js';
 import { musterhausRunde } from '../src/spiel/region.js';
 import { TUERAKTION, waehleAktion } from '../src/spieler/aktionsblick.js';
 import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
@@ -32,7 +40,15 @@ import { Regenschutz } from '../src/world/regenschutz.js';
 import { indiziere } from '../src/world/trittflaeche.js';
 
 test('Werkstattzuschnitte sind keine Spielhäuser und benötigen freie Glasachsen', () => {
+  const licht = Reihenlicht.parse(licht1018);
+  assert(!Reihenlicht.safeParse({...licht,jung:[.2,.3,.2]}).success);
+  assert(!Reihenlicht.safeParse({...licht,kalk:[.35,.61]}).success);
   const r = Reihenende.parse(zuschnitt);
+  Reihenende.parse({...zuschnitt,efeu:bewuchs16});
+  Reihenende.parse({...zuschnitt,efeu:kernlaub});
+  Reihenende.parse({...zuschnitt,efeu:trauflaub});
+  assert(!Reihenende.safeParse({...zuschnitt,efeu:{...kernlaub,
+    gruppen:{...kernlaub.gruppen,rohrM:kernlaub.gruppen.rohrM.slice(1)}}}).success);
   assert(!Hausblatt.safeParse(zuschnitt).success);
   assert(!Reihenende.safeParse(blatt).success);
   for (const winkelGrad of [0,90]) {
@@ -121,6 +137,39 @@ test('Tageslicht am Försterhaus vor Verdeckung und Tonkurve',()=>{
   const vergleich=ausgabe(streu)/ausgabe(boden);
   assert(vergleich>=.1 && vergleich<=.2,'Grauprobe im offenen Schatten nach AgX');
   assert.equal(Math.max(0,streu-boden),0,'kein Zuschlag auf besonntem Boden');
+});
+
+test('1018 · offener Schatten gegen den Dorfputz 1017 und grünes Laub im Tageslicht',t=>{
+  const licht=Reihenlicht.parse(licht1018);
+  const zeit=.4, basis=tageslicht(zeit,0,(a,b,f)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),f).getHexString());
+  const s=mitMittagshimmel(mitTallicht(basis),zeit);
+  // Lambert, senkrechte freie Wand, DORFLICHT. Kein Ortsfeld,
+  // Spiegellicht, Nebel, Relief oder verdeckender Gegenstand im Modell.
+  const e=new THREE.Color(s.umgebung).add(new THREE.Color(s.hemiBoden))
+    .multiplyScalar(s.umgebungStaerke/(2*Math.PI)).add(new THREE.Color(.132,.118,.10));
+  const ausgabe=(a:THREE.Color)=>agxMitLook(a.multiply(e).toArray() as [number,number,number],s.belichtung);
+  const y=([r,g,b]:number[])=>.2126*r+.7152*g+.0722*b;
+  const front=ausgabe(new THREE.Color(...licht.kalkMittel));
+  // 1017 aus terrain.ts, glutHash am Ringmittel. Dorfputz.ts,
+  // mittlere Scanproben aus damaged_plaster (KALK_FELD) und worn_plaster_wall.
+  const ring=welt.gebaeude[1017].punkte.map(meter);
+  const [x,z]=[0,1].map(i=>ring.reduce((a,p)=>a+p[i],0)/ring.length);
+  const los=(j:number)=>{const a=Math.sin(x*12.9898+j*78.233+z*37.719)*43758.5453;return a-Math.floor(a);};
+  const grund=new THREE.Color('#ccc5b8').lerp(new THREE.Color('#d6c3a6'),los(56.9)).multiplyScalar(.92+.12*los(42.6));
+  grund.lerp(new THREE.Color().setScalar(y(grund.toArray())),.5).multiply(new THREE.Color(1.29,1.25,1.07));
+  let delta=0, ton=0;
+  for(const stufe of [0,1,2]) for(const scan of [.702287*.90,.63561]) for(const fern of [0,.72]) {
+    const nachbar=ausgabe(grund.clone().multiplyScalar(THREE.MathUtils.lerp(scan,.55,fern)*(1-.055*stufe)));
+    delta=Math.max(delta,Math.abs(y(front)/y(nachbar)-1));
+    ton=Math.max(ton,...front.map((x,i)=>Math.abs(x/y(front)*y(nachbar)/nachbar[i]-1)));
+  }
+  assert(delta<=.15 && ton<=.05);
+  const laub=[licht.alt,licht.jung,[.07109,.10960,.03470] as const].map(ton=>{
+    const f=ausgabe(new THREE.Color(...ton).multiply(new THREE.Color(1.8,1.95,1.4)));
+    assert(f[1]>f[0] && f[1]>f[2] && y(f)>=.05 && y(f)<=.12);
+    return y(f);
+  });
+  t.diagnostic('Nur Rechnung, Y-Differenz '+delta+', Kanal/Y '+ton+', Laub-Y '+laub);
 });
 
 test('Schattige Wand unter der Laube und zwei Grenzflächen der Fensterscheibe',()=>{
@@ -624,20 +673,281 @@ function pruefeAuflager(gruppe: THREE.Group, l: import('../src/world/hauslage.js
   }
 }
 
-test('Reihenende 1018 · gepackte Wände, Dielen und freier Gang durch beide Türöffnungen',async()=>{
-  const roh=JSON.parse(readFileSync('public/hausbau/reihe-1018.json','utf8'));
+// Schnittgrenzen in m aus ecklaub34.py, freistellen. Grundlage bleibt der
+// vollständige Traufzuschnitt. Nur der Stamm trägt die neuen Züge bis oben.
+function ecklaubSoll(kennung: 'ecklaub34' | 'ranklaub303' | 'laubinseln307' | 'blattkarte312') {
+  const {gruppen,aussenlaub}=trauflaub;
+  const grenze=2.42;
+  const bleibt=([x,z]:number[])=>x>4 || z<=grenze;
+  const triebeM:number[][][]=[];
+  const besatz:string[]=[];
+  trauflaub.triebeM.forEach((trieb,i)=>{
+    if (i && trieb[0][1]>=grenze) return;
+    const rest=i===0 ? trieb : trieb.filter(([,z])=>z<=grenze);
+    triebeM.push(rest);
+    besatz.push(rest.slice(1).map(([,z],j)=>z<=grenze ? gruppen.triebeM[i][j] : '-').join(''));
+  });
+  return {...trauflaub,[kennung]:kennung==='laubinseln307' || kennung==='blattkarte312' ? Laubinseln1018.parse(inseln) : true,triebeM,
+    gruppen:{...gruppen,triebeM:besatz,faecherM:gruppen.faecherM.filter(bleibt),
+      kreuzungenM:gruppen.kreuzungenM.filter(bleibt)},
+    aussenlaub:{...aussenlaub,polsterM:[],wechselM:[],
+      zweigeM:aussenlaub.zweigeM.filter(p=>p[3]<=2.41)}};
+}
+
+test('Reihenende 1018 · gepackte Wände, Dielen und freier Gang durch beide Türöffnungen',async t=>{
+  Laubgruppen1018.parse(gruppen336);
+  Laubgruppen1018.parse(lage348);
+  Laubgruppen1018.parse(dach375);
+  const ordner=process.env.REIHENPROBE ?? 'public/hausbau';
+  const roh=JSON.parse(readFileSync(ordner+'/reihe-1018.json','utf8'));
+  const fassung=process.env.REIHENFASSUNG;
+  if (fassung!==undefined) {
+    assert(process.env.REIHENPROBE && (fassung==='trauflaub' || fassung==='ecklaub34' || fassung==='ranklaub303' || fassung==='laubinseln307' || fassung==='blattkarte312'),
+      'REIHENFASSUNG braucht trauflaub, ecklaub34, ranklaub303, laubinseln307 oder blattkarte312 und einen eigenen REIHENPROBE-Ordner');
+    assert(roh.efeu?.gruppen && roh.efeu.aussenlaub,'Traufzuschnitt fehlt');
+  }
+  assert.equal(roh.efeu?.ecklaub34,fassung==='ecklaub34' ? true : undefined,
+    'Ecklaub nur mit REIHENFASSUNG=ecklaub34 und passendem Export prüfen');
+  assert.equal(roh.efeu?.ranklaub303,fassung==='ranklaub303' ? true : undefined,
+    'Ranklaub nur mit REIHENFASSUNG=ranklaub303 und passendem Export prüfen');
+  assert.deepEqual(roh.efeu?.laubinseln307,fassung==='laubinseln307' ? inseln : undefined);
+  assert.deepEqual(roh.efeu?.blattkarte312,fassung==='blattkarte312' ? inseln : undefined);
+  const ecke=fassung==='ecklaub34' || fassung==='ranklaub303' || fassung==='laubinseln307' || fassung==='blattkarte312' ? ecklaubSoll(fassung) : undefined;
   const {Reihenblatt}=await import('../src/data/schema.js');
   const {hauslage}=await import('../src/world/hauslage.js');
   const blatt=Reihenblatt.parse(roh);
-  const stufen=['nah','mittel','fern'].map(art=>{
-    const d=readFileSync('public/hausbau/reihe-1018-r8-'+art+'.glb');
-    return JSON.parse(d.toString('utf8',20,20+d.readUInt32LE(12))).scenes[0].extras;
+  const satz=['nah','mittel','fern'].map(art=>readFileSync(ordner+'/reihe-1018-r8-'+art+'.glb'));
+  assert(satz.reduce((summe,d)=>summe+d.length,0)<=3_000_000);
+  const stufen=satz.map((d,i)=>{
+    const datei=JSON.parse(d.toString('utf8',20,20+d.readUInt32LE(12)));
+    if (roh.reihenbau) {
+      for(const art of ['EXT_meshopt_compression','KHR_mesh_quantization']) assert(datei.extensionsRequired.includes(art));
+      assert.equal(datei.extensionsRequired.includes('EXT_mesh_gpu_instancing'),i===0);
+      for(const netz of datei.meshes) for(const teil of netz.primitives) {
+        const ort=datei.accessors[teil.attributes.POSITION];
+        assert(ort.normalized && ort.componentType!==5126);
+        assert(datei.bufferViews[ort.bufferView].extensions.EXT_meshopt_compression);
+      }
+    }
+    return datei.scenes[0].extras;
   });
   const {teile,tritt}=pruefeHausdaten(roh,stufen);
   assert(tritt.some((v,i)=>i%3===1 && Math.abs(v-roh.holz.schalung)<1e-6));
   const ring=welt.gebaeude[1018].punkte.map(meter);
   const [x,z]=ring[3], dx=x-ring[0][0], dz=z-ring[0][1];
-  const l=hauslage(blatt,[(ring[0][0]+ring[2][0])/2,(ring[0][1]+ring[2][1])/2],Math.atan2(-dx,dz),ring[3],0,teile,true);
+  const mitte:[number,number]=[(ring[0][0]+ring[2][0])/2,(ring[0][1]+ring[2][1])/2];
+  const y=feld.hausplanum?.platz(welt.gebaeude[1018].punkte)?.y ?? hoeheAufFlaeche(feld,...mitte);
+  const lage=hauslage(blatt,mitte,Math.atan2(-dx,dz),ring[3],y,teile,true);
+  const {hausanschluss}=await import('../src/world/hausanschluss.js');
+  const boden=hausanschluss(welt,feld,[lage]);
+  const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const {MeshoptDecoder}=await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+  const lader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const aufstand:number[][]=[];
+  const kosten:number[]=[];
+  let laub=0, karten=0;
+  let bruch: THREE.Box3 | undefined;
+  if (roh.reihenbau) {
+    assert.deepEqual(blatt.reihenlicht,licht1018);
+    const sicht=Buffer.from(stufen[0].frontsicht,'base64');
+    assert.equal(sicht.length,256**2);
+    const probe=(x:number,y:number)=>sicht[Math.floor(y*256/blatt.traufe)*256+Math.floor(x*256/blatt.laenge)];
+    // Himmelsanteil an Traufe, Vordach und unter dem Efeu gegen freie Wand.
+    for(const [x,y] of [[4.3,6.54],[3.1,2.4],[1,6]]) assert(probe(x,y)<probe(2.2,3.2));
+    // Gleicher Lader wie im Spiel, nur die Daten kommen aus dem Probeordner.
+    t.mock.method(globalThis,'fetch',async(url:string)=>new Response(Uint8Array.from(
+      readFileSync(url.replace('/hausbau/',ordner+'/')))));
+    t.mock.method(THREE.ImageLoader.prototype,'load',(_url:string,fertig:(bild:unknown)=>void)=>{
+      queueMicrotask(()=>fertig({src:_url,width:2048,height:2048}));
+    });
+    if (!('self' in globalThis)) {
+      Object.defineProperty(globalThis,'self',{value:globalThis,configurable:true});
+      t.after(()=>{Reflect.deleteProperty(globalThis,'self');});
+    }
+    const parse = lader.parseAsync.bind(lader);
+    t.mock.method(GLTFLoader.prototype,'loadAsync',async(url:string)=>parse(Uint8Array.from(readFileSync('public'+url)).buffer,''));
+    const paket=await pruefeReihenarchiv(ortslage);
+    assert(paket);
+    t.after(()=>paket.entsorge());
+    const bau=paket.aufstellen(welt,feld)!;
+    const modell=bau.haeuser[0].modell;
+    assert(modell.garten && modell.laub?.castShadow && modell.laub.receiveShadow);
+    assert.equal(modell.laub.parent,null);
+    assert(modell.efeu?.karten.castShadow && modell.efeu.karten.receiveShadow);
+    const tiefe=modell.efeu.karten.customDepthMaterial;
+    assert(tiefe instanceof THREE.MeshDepthMaterial);
+    assert.equal(tiefe.map,modell.efeu.karten.material.map);
+    for(const n of [modell.efeu.netz,modell.efeu.karten]) {
+      const sh={...THREE.ShaderLib.standard,uniforms:{}};
+      n.material.onBeforeCompile(sh,{} as THREE.WebGLRenderer);
+      assert(sh.fragmentShader.includes('#define GEGENLICHT'));
+      assert(sh.fragmentShader.includes('irradiance+=.30*(hinten-vorn)'));
+      assert(!sh.fragmentShader.includes('indirectDiffuse *= vColor.g'));
+    }
+    for(const stufe of modell.stufen) {
+      assert.equal(stufe.stoffe.length,3);
+      // Ein Prüfstrahl senkrecht zur Wand trifft hinter den leeren
+      // Stöcken erst die Querwand. Rechts versetzt, neben der Sprosse.
+      for (const [x,y,offen] of [[1.15,1.56,1],[3.1,4.86,1],[5.30,1.56,0]]) {
+        const strahl=new THREE.Raycaster(new THREE.Vector3(x,y,blatt.breite/2+1),new THREE.Vector3(0,0,-1));
+        const treffer=strahl.intersectObject(stufe.gruppe)[0];
+        assert(treffer);
+        if (offen) assert(treffer.distance>1+roh.raum.tiefeM,'Offene Laibung bis zum Zimmer');
+        else assert(treffer.object instanceof THREE.Mesh && treffer.object.material.transparent);
+      }
+      for(const m of stufe.stoffe) {
+        const sh={...THREE.ShaderLib.standard,uniforms:{}};
+        m.onBeforeCompile(sh as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+        assert(!sh.fragmentShader.includes('#define HAUS_ABDRUCK'));
+        if(!m.transparent) {
+          assert(sh.fragmentShader.includes('streuHaus * ao * raumlicht'));
+          assert(sh.fragmentShader.includes('fensterblick*offen'));
+          assert(sh.fragmentShader.includes('.45 * hausUmgebung) * raumlicht'));
+          assert(sh.fragmentShader.includes('kalk+=uKalkVersatz') || sh.fragmentShader.includes('mix(uHolzY.'));
+          assert(!sh.fragmentShader.includes('y/(y+.234)'));
+        }
+      }
+    }
+    const {tritt,dach}=hausauflage(bau.haeuser[0]);
+    tritt.dispose(); dach.dispose();
+  }
+  for (const [stufe,d] of satz.entries()) {
+    const {scene}=await lader.parseAsync(Uint8Array.from(d).buffer,'');
+    scene.updateMatrixWorld(true);
+    const kern=new THREE.Box3();
+    const fuss=[new Set<string>(),new Set<string>()];
+    let dreiecke=0, aufrufe=0, tiefe=0;
+    let traufe=false, bank=false, gabel=false;
+    let blattdreiecke=0;
+    scene.traverse(o=>{
+      if (!(o instanceof THREE.Mesh)) return;
+      const g:THREE.BufferGeometry=o.geometry;
+      if (o.name==='Efeukarten') {
+        assert(!stufe && !karten);
+        const uv=g.getAttribute('uv'), ort=g.getAttribute('position');
+        karten=g.index!.count/3;
+        const p=new THREE.Vector3();
+        for(let i=0;i<ort.count;i++) {
+          p.fromBufferAttribute(ort,i).applyMatrix4(o.matrixWorld);
+          assert(p.z>blatt.breite/2+.03 && p.z<blatt.breite/2+.10);
+          assert(p.x>=-.001 && p.x<=blatt.laenge+.001 && p.y>=-.001 && p.y<=blatt.traufe);
+          assert(uv.getX(i)>=0 && uv.getY(i)>=0 && uv.getX(i)<=1 && uv.getY(i)<=1);
+        }
+        return;
+      }
+      if (o instanceof THREE.InstancedMesh) {
+        assert(roh.reihenbau && !stufe && !laub && o.instanceColor);
+        const ort=g.getAttribute('position'), m=new THREE.Matrix4(), p=new THREE.Vector3();
+        laub=o.count*(g.index?.count ?? ort.count)/3;
+        assert(o.count>0 && o.instanceColor.count===o.count);
+        let jung=0;
+        for(let i=0;i<o.count;i++) {
+          o.getMatrixAt(i,m);
+          m.premultiply(o.matrixWorld);
+          const rahmen=new THREE.Box3();
+          for(let j=0;j<ort.count;j++) {
+            p.fromBufferAttribute(ort,j).applyMatrix4(m);
+            assert(p.z-blatt.breite/2>=.03 && p.z-blatt.breite/2<=.20);
+            rahmen.expandByPoint(p);
+          }
+          jung+=o.instanceColor.getX(i);
+          const mass=new THREE.Vector3().setFromMatrixScale(m).x;
+          // Der Knotenmaßstab enthält die Meshopt-Entquantisierung.
+          const uv=g.getAttribute('uv');
+          let oben=0,unten=0;
+          for(let j=1;j<ort.count;j++) {
+            if(uv.getY(j)>uv.getY(oben)) oben=j;
+            if(uv.getY(j)<uv.getY(unten)) unten=j;
+          }
+          const spitze=p.fromBufferAttribute(ort,unten).applyMatrix4(m);
+          const grund=new THREE.Vector3().fromBufferAttribute(ort,oben).applyMatrix4(m);
+          assert(mass>0 && grund.y>spitze.y && grund.z<spitze.z);
+          assert(spitze.distanceTo(grund)>=.04999 && spitze.distanceTo(grund)<=.09001);
+          assert(rahmen.getSize(p).length()<.09*Math.sqrt(3));
+        }
+        assert(jung>0 && jung<o.count);
+        return;
+      }
+      dreiecke+=g.index!.count/3;
+      aufrufe++;
+      const ort=g.getAttribute('position'), farbe=g.getAttribute('color');
+      const p=new THREE.Vector3();
+      if (fassung==='blattkarte312') {
+        const uv=g.getAttribute('uv'), index=g.index!;
+        const markiert=(i:number)=>Math.round(255*farbe.getX(i))===7 && farbe.getZ(i)>.999;
+        const punkt=(i:number)=>new THREE.Vector3().fromBufferAttribute(ort,i).applyMatrix4(o.matrixWorld);
+        for (let j=0;j<index.count;j+=3) {
+          const ids=[0,1,2].map(k=>index.getX(j+k));
+          if (!ids.some(markiert)) continue;
+          assert(ids.every(markiert));
+          const [a,b,c]=ids.map(i=>new THREE.Vector2(uv.getX(i),uv.getY(i)).multiplyScalar(65535/1024));
+          for (const t of [a,b,c]) assert(t.x>=0 && t.x<=1 && t.y>=0 && t.y<=1);
+          assert(Math.abs(b.sub(a).cross(c.sub(a)))>0,'Blatt-UV kollabiert');
+          const ring=ids.map(punkt);
+          for (let k=0;k<3;k++) assert(ring[k].distanceTo(ring[(k+1)%3])<.121,'Wandkante im Blatt');
+          blattdreiecke++;
+        }
+      }
+      for (let i=0;i<ort.count;i++) {
+        const rolle=Math.round(255*farbe.getX(i));
+        if (roh.reihenbau && rolle===6 && farbe.getW(i)===1) {
+          p.fromBufferAttribute(ort,i).applyMatrix4(o.matrixWorld);
+          assert(p.x>3.77 && p.x<5.86 && p.y>2.76 && p.y<6.13);
+          assert(blatt.breite/2-p.z>.02 && blatt.breite/2-p.z<.0402);
+          kern.expandByPoint(p);
+        }
+        if (rolle!==13 && rolle!==7) continue;
+        p.fromBufferAttribute(ort,i).applyMatrix4(o.matrixWorld);
+        const abstand=p.z-blatt.breite/2;
+        if ((fassung==='ranklaub303' || fassung==='laubinseln307' || fassung==='blattkarte312') && rolle===7 && abstand>.1) {
+          // Dach und Vordach tragen echtes Moos in derselben Rolle.
+          if (fassung==='blattkarte312' && farbe.getZ(i)<.999) continue;
+          traufe ||= p.x>3.4 && p.x<3.8 && p.y>6.3;
+          bank ||= p.x>2.8 && p.x<3.1 && p.y>3.8 && p.y<4.195;
+          gabel ||= p.x>2.15 && p.x<2.392 && p.y>4.4 && p.y<4.7;
+        }
+        if (rolle===7 && p.y<2 && p.x<2) tiefe=Math.max(tiefe,abstand);
+        if (rolle!==13 || p.y>.001 || abstand<-.001) continue;
+        const seite=p.x<blatt.tuer.x ? 0 : 1;
+        const grund=hoeheAufFlaeche(boden,...lage.welt(p.x,p.z));
+        assert(Math.abs(y+p.y-grund)<.001,'Stammfuß auf Geländedreieck');
+        fuss[seite].add(p.x+','+p.z);
+      }
+    });
+    if (roh.reihenbau) {
+      assert(laub && aufrufe===3 && !kern.isEmpty());
+      bruch ??= kern;
+      assert(kern.min.distanceTo(bruch.min)<.001 && kern.max.distanceTo(bruch.max)<.001);
+      kosten.push(dreiecke);
+      const gesamt=karten+dreiecke+(stufe===2 ? 0 : laub);
+      assert(karten>0 && gesamt<=[170000,60000,15000][stufe]);
+      assert(karten+laub+dreiecke+(kosten[stufe-1] ?? 0)<=170000,'Haus einschließlich Überblendung');
+      t.diagnostic(stufe+' '+gesamt+' Dreiecke, '+(aufrufe+(stufe===2 ? 1 : 2))+' Farbpass-Aufrufe');
+    } else assert(aufrufe>0 && aufrufe<=[5,3,2][stufe] && dreiecke<=[60000,12000,1500][stufe]);
+    if (roh.efeu?.gruppen) {
+      const probe = ecke ?? (roh.efeu.aussenlaub ? trauflaub : kernlaub);
+      for (const [feld,wert] of Object.entries(probe)) assert.deepEqual(roh.efeu[feld],wert);
+      if (!roh.reihenbau) assert(aufrufe<=[3,3,2][stufe] && dreiecke<=[47517,9583,292][stufe]);
+    }
+    if (roh.efeu?.quelle===bewuchs16.quelle) {
+      assert.deepEqual(roh.efeu.rohrM,bewuchs16.rohrM);
+      assert(aufrufe<=[4,3,2][stufe] && dreiecke<=[56183,11549,292][stufe]);
+    }
+    if (fassung==='ranklaub303' || fassung==='laubinseln307' || fassung==='blattkarte312') {
+      if (fassung==='blattkarte312') {
+        assert(dreiecke<=[38579,8945,292][stufe]);
+        assert.equal(blattdreiecke>0,stufe<2);
+      }
+      if (fassung==='laubinseln307') assert(dreiecke<=[39313,9124,292][stufe]);
+      assert.deepEqual([traufe,bank,gabel],Array(3).fill(stufe<2),'Rankenspitzen im gepackten Netz');
+    }
+    if (!stufe && !roh.reihenbau) assert(tiefe>.20 && tiefe<.30);
+    aufstand.push(fuss.map(f=>f.size));
+  }
+  // Nur der alte öffentliche Satz mit dreieckigem Fuß hat rechts allein die Nahstufe.
+  const alt=!process.env.REIHENPROBE && aufstand[0][0]===3;
+  assert.deepEqual(aufstand,roh.reihenbau ? [[8,8],[8,8],[8,8]] : alt ? [[3,3],[3,0],[0,0]] : [[8,8],[8,8],[0,0]]);
+  const l=hauslage(blatt,mitte,Math.atan2(-dx,dz),ring[3],0,teile,true);
   const k=baueKollision([],welt,feld.breiteMeter,feld.tiefeMeter,[],false,[],new Map([[1018,l.koerper]]));
   for(let v=blatt.breite/2+1;v>=-blatt.breite/2+1;v-=.03) {
     const p=l.welt(blatt.tuer.x,v);
@@ -645,4 +955,209 @@ test('Reihenende 1018 · gepackte Wände, Dielen und freier Gang durch beide Tü
   }
   const [wx,wz]=l.welt(1,blatt.breite/2-.1);
   assert(k.trifftKugel(wx,1,wz,.1,0));
+});
+
+// D1721. Die Referenz wird von vorlage.py in Blender-Koordinaten gebildet.
+// Die Gegenprobe liest die ausgelieferten Dreiecke samt Knoten- und Instanzmatrizen.
+test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',async t=>{
+  const { existsSync }=await import('node:fs');
+  const { inflateSync }=await import('node:zlib');
+  const { GLTFLoader }=await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const { MeshoptDecoder }=await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+  const { orientierteHuelle }=await import('../src/world/terrain.js');
+  const { himmelslicht }=await import('../src/world/sonnenlauf.js');
+  const { waehleZielort }=await import('../src/spiel/zielort.js');
+  const akte=JSON.parse(readFileSync('tools/ort/reihe.json','utf8'));
+  const { Akte,ortsexport }=await import('../tools/ortlogik.js');
+  const fels=Akte.parse(JSON.parse(readFileSync('tools/ort/felsmulde.json','utf8')));
+  assert.deepEqual(ortsexport(fels),['.cache/blender/felsmulde/szene4.blend','felsmulde',
+    '.cache/blender/felsmulde/terrain.json','pruefen,bauten,boden,pflanzen,bergruecken,bueschel,schatten','public/bauten-ziel']);
+  assert.deepEqual(ortsexport(Akte.parse(akte)),[akte.zielbild.blend,'reihe','-','pruefen,bauten,schatten','public/hausbau']);
+  const k=akte.kameras[0];
+  const { parameter }=waehleZielort('?ziel=reihe&zielkamera=vorlage');
+  for(const [name,wert] of new URLSearchParams('region=oental&held=1&musterhaus=2&reihenende=1&wetter=0&pixel=1.5'))
+    assert.equal(parameter.get(name),wert);
+  assert(!parameter.has('stimmung'),'Globale Spielbeleuchtung beibehalten');
+  const haus=welt.gebaeude[akte.hausbau.haus];
+  const ring=haus.punkte.map(meter), h=orientierteHuelle(ring);
+  const mitte=h.welt((h.minU+h.maxU)/2,(h.minV+h.maxV)/2);
+  const y=feld.hausplanum?.platz(haus.punkte)?.y ?? hoeheAufFlaeche(feld,...mitte);
+  const dx=ring[3][0]-ring[0][0], dz=ring[3][1]-ring[0][1];
+  const drehung=-Math.atan2(-dx,dz), halb=Math.hypot(dx,dz)/2;
+  const laenge=((ring[2][0]-ring[3][0])*dz-(ring[2][1]-ring[3][1])*dx)/(2*halb);
+  const ort=new THREE.Vector3(mitte[0]-laenge/2*Math.cos(drehung),y,mitte[1]+laenge/2*Math.sin(drehung));
+  assert(ort.distanceTo(new THREE.Vector3(akte.ursprung.x,akte.h0,akte.ursprung.z))<.001);
+  assert(Math.abs(drehung-akte.hausbau.drehung)<1e-7);
+  const aufstellung=new THREE.Matrix4().makeRotationY(drehung).setPosition(ort);
+  const weltpunkt=([x,y,z]:number[])=>new THREE.Vector3(x,z,-y).applyMatrix4(aufstellung);
+  const [breite,kante]=k.format;
+  const winkel=THREE.MathUtils.radToDeg(2*Math.atan(k.sensor*kante/(2*k.brennweite*breite)));
+  const kamera=new THREE.PerspectiveCamera(Number(parameter.get('fov')),1);
+  const ziel=parameter.get('kamera')!.split(',').map(Number);
+  kamera.position.fromArray(ziel);
+  const blick=new THREE.Vector3().fromArray(ziel,3);
+  kamera.lookAt(blick);
+  kamera.updateMatrixWorld(true);
+  assert(Math.abs(kamera.fov-winkel)<1e-6);
+  assert(kamera.position.distanceTo(weltpunkt(k.ort))<.001);
+  assert(blick.distanceTo(weltpunkt(k.blick))<.001);
+  assert(Math.abs(winkel-34.14253810)<1e-6);
+  assert(kamera.position.distanceTo(new THREE.Vector3(1319.466453,37.132201,-224.989223))<.001);
+  assert(blick.distanceTo(new THREE.Vector3(1337.020321,39.352201,-233.282847))<.001);
+  // siedlungslicht: Azimut aus der Hausvorgabe, Höhe aus Pixel 136 der HDR-Karte.
+  const [u,v]=blatt.licht.richtung;
+  const sonne=new THREE.Vector3(u,Math.hypot(u,v)*Math.tan(Math.PI*(.5-136.5/512)),-v)
+    .transformDirection(aufstellung);
+  const abweichung=(zeit:number)=>THREE.MathUtils.radToDeg(sonne.angleTo(new THREE.Vector3(...himmelslicht(zeit).stand)));
+  const zeit=Number(parameter.get('zeit')), rest=abweichung(zeit);
+  assert(Math.abs(rest-2.4661564)<.00001);
+  for(let i=0;i<1440;i++){
+    const licht=himmelslicht(i/1440);
+    if(!licht.mond && licht.staerke>0) assert(abweichung(i/1440)>=rest);
+  }
+  for(const s of [-1,1]) assert(abweichung(zeit+s/86400)>rest);
+  t.diagnostic('Tag 0, '+zeit+' · Sonnenabstand '+rest.toFixed(6)+'°');
+
+  type Maske='Haus'|'Öffnungen'|'Putzbruch'|'Efeu'|'Blätter';
+  const vorlage:Record<Maske,string>=JSON.parse(readFileSync('tests/vorlagen/vorlage-masken.json','utf8'));
+  const leer=()=>new Uint8Array(kante*kante);
+  const ist:Record<Maske,Uint8Array>={Haus:leer(),Öffnungen:leer(),Putzbruch:leer(),Efeu:leer(),Blätter:leer()};
+  const projektion=new THREE.Matrix4().multiplyMatrices(kamera.projectionMatrix,kamera.matrixWorldInverse).multiply(aufstellung);
+  const punkt=(p:THREE.Vector3)=>{
+    const q=p.clone().applyMatrix4(projektion);
+    return new THREE.Vector2((1+q.x)*kante/2,(1-q.y)*kante/2);
+  };
+  // Pixelmitten und halb offene Kanten, unabhängig vom Drehsinn der Dreiecke.
+  function zeichne(ziel:Uint8Array,d:THREE.Vector2[],wert=1) {
+    const y=d.map(p=>p.y);
+    for(let j=Math.max(0,Math.ceil(Math.min(...y)-.5));j<Math.min(kante,Math.ceil(Math.max(...y)-.5));j++){
+      const h=j+.5;
+      let l=Infinity,r=-Infinity;
+      for(let i=0;i<d.length;i++){
+        const a=d[i],b=d[(i+1)%d.length];
+        if((a.y>h)===(b.y>h)) continue;
+        const x=a.x+(b.x-a.x)*(h-a.y)/(b.y-a.y);
+        l=Math.min(l,x); r=Math.max(r,x);
+      }
+      if(l<r && r>0 && l<kante) ziel.fill(wert,j*kante+Math.max(0,Math.ceil(l-.5)),j*kante+Math.min(kante,Math.ceil(r-.5)));
+    }
+  }
+  // Die Öffnungen sind die Lücken im äußeren Putz. Einbauten und innere
+  // Leibungen zählen nicht zum Rohbaumaß. Den Bruch-Einsatz dabei mitfüllen.
+  assert.equal(haus.ebenen,2);
+  const traufe=JSON.parse(readFileSync('public/world/oental-lod2.json','utf8'))[akte.hausbau.haus].t;
+  const oben=traufe-blatt.dach.schalung;
+  zeichne(ist.Öffnungen,[[0,0],[laenge,0],[laenge,oben],[0,oben]].map(([x,y])=>punkt(new THREE.Vector3(x,y,halb))));
+  const lader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  // Node braucht für eingebettete WebP einen Bildempfänger. Die Geometrie
+  // wird unverändert dekodiert. Diese Probe macht keine Aussage zur Farbe.
+  if (!('self' in globalThis)) {
+    Object.defineProperty(globalThis,'self',{value:globalThis,configurable:true});
+    t.after(()=>{Reflect.deleteProperty(globalThis,'self');});
+  }
+  t.mock.method(THREE.ImageLoader.prototype,'load',(_url:string,fertig:(bild:unknown)=>void)=>{
+    queueMicrotask(()=>fertig({src:_url,width:1,height:1}));
+  });
+  const mitHaus=existsSync('public/hausbau/reihe-bauten.glb');
+  const anfragen:string[]=[];
+  t.mock.method(globalThis,'fetch',async(url:string)=>{
+    const pfad='public'+url.split('?')[0];
+    anfragen.push(pfad);
+    return existsSync(pfad) ? new Response(Uint8Array.from(readFileSync(pfad))) : new Response(null,{status:404});
+  });
+  const suche='?musterhaus=2&reihenende=1';
+  if(!mitHaus) {
+    t.mock.method(console,'warn',()=>{});
+    assert.equal(await ladeMusterhaeuser('oental',ortslage,quelle,suche),undefined);
+    assert.deepEqual(anfragen,['public/hausbau/register.json']);
+  } else {
+    t.mock.method(GLTFLoader.prototype,'loadAsync',async(url:string)=>
+      lader.parseAsync(Uint8Array.from(readFileSync('public'+url.split('?')[0])).buffer,''));
+    const paket=await ladeMusterhaeuser('oental',ortslage,quelle,suche);
+    assert(paket,'Echte Hausdaten im Spiel laden');
+    t.after(()=>paket.entsorge());
+    const bau=paket.aufstellen(welt,feld);
+    assert(bau && bau.haeuser.length===1);
+    const haus=bau.haeuser[0];
+    assert.equal(haus.lage.b.spiel.gebaeude,akte.hausbau.haus);
+    assert(haus.modell.vorlage && haus.modell.garten && haus.modell.stufen.length===1);
+    // Waldbäume vor der Fassade nehmen dem Efeu die Sonne, Büsche dort bleiben stehen.
+    const kronen=[[1320.8,-217.5],[1311.9,-203.3]];
+    for(const [x,z] of kronen) assert(haus.lage.lokal(x!,z!)[1]!>18,'Probebaum steht nicht vor dem Haus');
+    const vorn:PropInstanz[]=kronen.flatMap(([x,z])=>(['laubbaum','busch'] as const).map(art=>
+      ({art,position:[x!,0,z!] as [number,number,number],drehung:0,variante:0,skalierung:1})));
+    const uebrig=bau.pflanzen(bau.haeuser,vorn,bau.feld).filter(p=>vorn.includes(p));
+    assert.deepEqual(uebrig.map(p=>p.art),['busch','busch']);
+    assert(haus.modell.teile.some(t=>t.art==='Tuerblatt'));
+    assert(haus.modell.stufen[0].stoffe.some(m=>m instanceof THREE.MeshPhysicalMaterial && m.transmission>0));
+    const {dach,tritt}=hausauflage(haus);
+    assert(dach.attributes.position.count>0 && tritt.attributes.position.count>0);
+    dach.dispose();
+    tritt.dispose();
+    assert(!anfragen.some(p=>p.includes('-r8-')));
+  }
+  if (process.env.REIHENABNAHME==='1') assert(mitHaus,'Gepacktes Haus fehlt. Zuerst die Ortkette ausführen.');
+  for(const teil of mitHaus ? ['efeu','bauten'] : ['efeu']){
+    const daten=readFileSync('public/hausbau/reihe-'+teil+'.glb');
+    const kopf=JSON.parse(daten.toString('utf8',20,20+daten.readUInt32LE(12)));
+    for(const art of ['EXT_meshopt_compression','KHR_mesh_quantization']) assert(kopf.extensionsRequired.includes(art));
+    const {scene}=await lader.parseAsync(Uint8Array.from(daten).buffer,'');
+    scene.updateMatrixWorld(true);
+    let zahl=0;
+    scene.traverse(o=>{
+      if(!(o instanceof THREE.Mesh)) return;
+      const g:THREE.BufferGeometry=o.geometry, p=g.getAttribute('position');
+      assert(p.normalized && !(p.array instanceof Float32Array));
+      let teilknoten:THREE.Object3D=o;
+      while(teilknoten.parent && teilknoten.parent!==scene) teilknoten=teilknoten.parent;
+      const name=teilknoten.userData.name ?? teilknoten.name;
+      const rinde=/^(Efeu|Rohrefeu|Seitentriebe)/.test(name);
+      const spreite=teil==='efeu';
+      if(spreite) assert(o instanceof THREE.InstancedMesh && o.count===4061);
+      if(mitHaus){
+        if(!spreite) assert(o.material.map && o.material.normalMap && o.material.roughnessMap,'Backkarten fehlen an '+name);
+        const ao=o instanceof THREE.InstancedMesh ? o.instanceColor : g.getAttribute('_himmel');
+        assert(ao && ao.count===(spreite ? 4061 : p.count),'Verdeckung fehlt an '+name);
+        for(let i=0;i<ao.count;i++) assert(ao.getX(i)>=0 && ao.getX(i)<=1,'Verdeckung außerhalb 0…1 an '+name);
+      }
+      const matrix=new THREE.Matrix4();
+      const anzahl=o instanceof THREE.InstancedMesh ? o.count : 1;
+      for(let i=0;i<anzahl;i++){
+        if(o instanceof THREE.InstancedMesh) o.getMatrixAt(i,matrix);
+        matrix.premultiply(o.matrixWorld);
+        const ecken=Array.from({length:p.count},(_,j)=>new THREE.Vector3().fromBufferAttribute(p,j).applyMatrix4(matrix));
+        const bild=ecken.map(punkt);
+        for(let j=0;j<(g.index?.count ?? p.count);j+=3){
+          zahl++;
+          const index=[j,j+1,j+2].map(k=>g.index?.getX(k) ?? k);
+          const d=index.map(k=>bild[k]);
+          zeichne(rinde || spreite ? ist.Efeu : ist.Haus,d);
+          if(spreite) zeichne(ist.Blätter,d);
+          if((name==='Mauer' || name==='Putzbruch') && index.every(k=>ecken[k].z>halb-blatt.mauer/2)) {
+            zeichne(ist.Öffnungen,d,0);
+            // szenenexport.atlas_zuordnen fasst genau Bruchkante,
+            // Unterputz und Ziegelkern zu einer Primitive zusammen.
+            if(o.material.name==='Putzbruch_Bruch') zeichne(ist.Putzbruch,d);
+          }
+        }
+      }
+    });
+    t.diagnostic(teil+' · '+zahl+' Dreiecke');
+    assert.equal(zahl,teil==='efeu' ? 4061*6 : akte.hausbau.bestand.dreiecke-akte.hausbau.bestand.doppelt-4061*6);
+  }
+  const gruppen:Maske[]=mitHaus ? ['Blätter','Efeu','Haus','Öffnungen','Putzbruch'] : ['Blätter'];
+  if(!mitHaus) t.diagnostic('Hausexport steht aus. Nur die Einzelblätter sind geprüft.');
+  const verfehlt:Maske[]=[];
+  for(const name of gruppen){
+    const soll=inflateSync(Buffer.from(vorlage[name],'base64'));
+    assert.equal(soll.length,ist[name].length);
+    let schnitt=0,gesamt=0;
+    for(let i=0;i<soll.length;i++){
+      schnitt+=soll[i]&ist[name][i];
+      gesamt+=soll[i]|ist[name][i];
+    }
+    t.diagnostic(name+' · '+schnitt+'/'+gesamt+' px · '+(100*schnitt/gesamt).toFixed(4)+' %');
+    if(!gesamt || schnitt/gesamt<.97) verfehlt.push(name);
+  }
+  assert.equal(verfehlt.length,0,'Unter 97 % Deckung bei '+verfehlt.join(', '));
 });

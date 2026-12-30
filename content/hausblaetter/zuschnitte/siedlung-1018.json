@@ -117,5 +117,38 @@
   "kameras": {
     "ganz": [[15,-22,1.58],[3.1,-1.7,3.8],48],
     "nah": [[4.4,-13.6,1.58],[4.4,-6.1,2.7],26]
+  },
+  "steildach": {
+    "quelle": "siedlung-1.png, rechtes Haus. Neigung und Überstand aus dem Bild: Dach 73 px über einer Traufe von 300 px. Das LoD2-Dach misst 20 Grad, damit ist das Dach aus Augenhöhe nur ein Streifen; Abweichung zugunsten des Zielbilds. Raster ab Südtraufe wie dachbruch.",
+    "neigungGrad": 32,
+    "traufeM": 0.6,
+    "giebelM": 0.55,
+    "brandwandM": 0.12,
+    "kamin": {"ort": [1.9, -0.8], "breite": 0.56, "ueberFirst": 0.42},
+    "module": {"mass": [1.04, 1.72], "abstand": 0.15, "felder": [[3.55, 4.95, 0], [4.61, 4.95, 0], [4.72, 2.95, 0], [5.78, 2.86, 2.2]]},
+    "ranken": [[0.35, 0, 0.1, 3.4], [0.7, 0, 0.25, 2.6], [1.15, 0, -0.1, 2.9], [1.5, 0, 0.35, 2.2], [1.95, 0, 0.0, 1.9], [2.4, 0, 0.3, 1.6], [2.9, 0, -0.2, 1.2], [3.6, 0, 0.2, 0.6], [0.2, -1, 0.1, 1.9], [0.75, -1, 0.3, 1.5], [1.2, -1, -0.2, 1.0], [2.9, -1, 0.2, 0.8], [5.9, -1, 0.3, 1.3], [6.5, -1, -0.2, 2.1], [6.7, 1.2, 0.05, 2.0]],
+    "firstLuecken": [5, 13],
+    "reihen": [
+      "m.mmm.mmm..mm...m...m.",
+      ".mmmmmm.mmm..m....m..m",
+      "mmmm.mmmmm.mm..m.....m",
+      "mmmmmmm.mmmm.m....m...",
+      "mm.mmmmmmhh..h.m....m.",
+      "mmmm.mmmhxxxxhm..m...m",
+      "mmmmmm.hxxxxxxh.......",
+      "mm.mmmmhxxxxxxxh......",
+      "mmmmmmm.hxxxxxxh......",
+      "mmm.mmmmmhxxxhhm......",
+      "mm.mhhhmmmhhh.m.......",
+      "mmhxxxxhhm.m..........",
+      "mhxxxxxxh.m..m........",
+      "m.hxxxxxxhm...........",
+      "mmhxxxxxhhmm.........m",
+      "mm.hxxxhh.m..........m",
+      "mmm.mhh.mm...........m",
+      "mm.mmm.mmm........m.mm",
+      ".mmmm.mmm.mm....mm.mm.",
+      "mm.mm.mmmm.mm..m.mmm.m"
+    ]
   }
 }

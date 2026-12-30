@@ -1,0 +1,52 @@
+{
+  "id": "reihe", "name": "Reihenende am Siedlungsrand", "region": "oental",
+  "ursprung": {"x":1340.999363,"z":-238.849464}, "h0":35.552201,
+  "hausbau": {
+    "haus": 1018,
+    "name": "reihe-1018",
+    "ort": "reihenende",
+    "quelle": "../codex-siedlung14",
+    "stand": "281296d2c63b4e384a4e41c9576d5bd8be6cd155",
+    "bestand": {"teile": 39, "dreiecke": 104214, "doppelt": 701, "oeffnungen": 4},
+    "steildach": true,
+    "drehung": -1.0907761671230853,
+    "vorlage": "content/hausblaetter/zuschnitte/vorlage-1018.json"
+  },
+  "export": {
+    "bau": ["Mauer", "Fenster", "Fensterrest", "Haustuer", "Putzbruch", "Putzstück", "Giebelbruch", "Satteldach", "SatteldachMoos", "SatteldachHolz", "Vordach", "Geschossdecken", "Raumgruppe", "Efeu", "Rohrefeu", "Seitentriebe"],
+    "budget": {},
+    "mitte": [0, 0],
+    "boden": false,
+    "einzeln": true,
+    "inselrand": {"Satteldach": 0.0015, "SatteldachMoos": 0.0015, "SatteldachHolz": 0.003},
+    "atlas": {"Mauer": 2048, "Putzbruch": 2048, "Giebelbruch": 1024, "Satteldach": 2048, "SatteldachMoos": 1024, "SatteldachHolz": 1024, "Haustuer": 1024, "Fenster": 512, "Fensterrest": 512, "Putzstück": 128, "Vordach": 512, "Geschossdecken": 1024, "Raumgruppe": 1024, "Efeu": 512, "Rohrefeu": 512, "Seitentriebe": 512},
+    "auslassen": ["Efeublatt"],
+    "tuer": {"name": "Haustuer", "bereich": [75, 334]}
+  },
+  "zielbild": {
+    "freigabe":"D1721", "werkzeug":"tools/hausbau/siedlung.py", "modus":"--umfeld --vorlage",
+    "bild":".cache/hausbau/dach15/vorlage.png",
+    "blend":".cache/blender/reihe15/szene.blend", "terrain":"-",
+    "hinweis":"Verbindliche Blender-Vorlage laut Auftrag. Keine Freigabe des Spielbilds. Hausachsen, Drehung um Spiel-Y aus der Brandwand. Spielgelände bleibt."
+  },
+  "kameras":[{"name":"vorlage","ort":[2.35,-25.5,1.58],"blick":[3.1,-6.1,3.8],"brennweite":39,"sensor":36,"format":[768,511]}],
+  "sonne":{"azimut":205.32594727966818,"hoehe":42.01171875},
+  "laufzeit":{"start":[1317.692481,-224.065629,0],"bildstart":[1317.692481,-224.065629,0],"pixeldichte":1.5,"kamerastellen":6},
+  "spiel":{"ordner":"hausbau","stimmung":"zielbild","schalterVorher":["held=1"],"schalterNachher":["held=1","bau=1","lod2=1","musterhaus=2","reihenende=1"],"bildschalter":["zeit=0.586027276","wetter=0","pixel=1.5"],"messstimmungNurKamera":true},
+  "bauteile":[
+    {"id":"haus","art":"wand","weg":"szenenexport","datei":"reihe-bauten.glb"},
+    {"id":"efeu","art":"pflanzen","weg":"spielbestand","datei":"reihe-efeu.glb"},
+    {"id":"wald","art":"kronen","weg":"spielbestand"},
+    {"id":"weg","art":"boden","weg":"spielbestand"}
+  ],
+  "quellen":[
+    {"name":"BRACHLAND, Siedlung 14, Hausnetz und Zuschnitte","lizenz":"Projektbestand","imSpiel":true},
+    {"name":"Poly Haven gemäß assets/HERKUNFT.md","lizenz":"CC0","imSpiel":true},
+    {"name":"siedlung-1.png","lizenz":"Anschauung","imSpiel":false}
+  ],
+  "abnahme":{
+    "toleranz":{"mittel":0.05,"unter02":0.10,"ueber07":0.05,"rb_licht":0.08,"rb_schatten":0.05,"saett":0.08,"himmel":0.05},
+    "bildrate":{"min":50,"format":"511x511","dpr":1.5},
+    "budget":{"dateienMB":60,"dreieckeMio":1.3,"aufrufe":2000}
+  }
+}

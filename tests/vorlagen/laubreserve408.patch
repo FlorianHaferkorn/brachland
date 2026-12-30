@@ -1,0 +1,290 @@
+--- a/tools/hausbau/laubtiefe395.py
++++ b/tools/hausbau/laubtiefe395.py
+@@ -32,7 +32,7 @@
+     return l,span,n.flaechen
+ 
+ 
+-def backe(form):
++def backe(form, *, nur_maske=False):
+     """D320 in den UV der gelappten Blattdreiecke. Vorn gewinnt die äußere Falte."""
+     l,span,teile = form
+     pfad = Path(__file__).resolve().parents[2]/'public/material/hof-efeu-farbe.webp'
+@@ -40,9 +40,10 @@
+         return subprocess.run(['node','--input-type=module','-e',
+             "import sharp from 'sharp';import {readFileSync} from 'node:fs';"+code,str(pfad)],
+             input=daten,stdout=subprocess.PIPE,check=True).stdout
+-    quelle = sharp("process.stdout.write(await sharp(process.argv[1]).removeAlpha().raw().toBuffer())")
+-    if len(quelle)!=512*512*3:
+-        raise ValueError('Hofkarte D320 fehlt')
++    if not nur_maske:
++        quelle = sharp("process.stdout.write(await sharp(process.argv[1]).removeAlpha().raw().toBuffer())")
++        if len(quelle)!=512*512*3:
++            raise ValueError('Hofkarte D320 fehlt')
+     n = 128
+     bild = bytearray(n*n*4)
+     tiefe = [math.inf]*(n*n)
+@@ -66,15 +67,20 @@
+                 if h>=tiefe[index]:
+                     continue
+                 tiefe[index] = h
++                if nur_maske:
++                    bild[4*index+3] = 255
++                    continue
+                 tx,ty = (min(511,max(0,int(512*mix(achse)))) for achse in zip(*uv))
+                 start = 3*(512*ty+tx)
+                 bild[4*index:4*index+4] = quelle[start:start+3]+bytes([255])
+     if set(bild[3::4])!={0,255}:
+         raise ValueError('Keine durchbrochene Blattgruppe')
++    if nur_maske:
++        return bild[3::4]
+     return sharp("process.stdout.write(await sharp(readFileSync(0),{raw:{width:128,height:128,channels:4}}).webp({lossless:true}).toBuffer())",bild)
+ 
+ 
+-def traeger(b, p, q, form, rand):
++def traeger(b, p, q, form, rand, *, am_ansatz=False):
+     l,span,teile = form
+     dx,dz = q[0]-p[0],q[2]-p[2]
+     d = math.hypot(dx,dz)
+@@ -84,7 +90,8 @@
+     links = b['achsen']['obenEingang'][0]-b['fenster']['breite']/2-b['fenster']['stock']
+     grenze = b['traufe']-b['rinne']['radius']
+     def ort(x,s):
+-        t = .5+s/d
++        # 408 setzt den ersten der vier Fächer direkt auf die tragende Gabel.
++        t = (span/2+s)/d if am_ansatz else .5+s/d
+         # Grat auf der Holzachse. An den Seiten die Ausladung der Schulter
+         # von siedlung.efeublatt. Die Neigung läuft an den Spitzen weiter.
+         y = p[1]+(q[1]-p[1])*t
+--- a/tools/hausbau/laubmasse398.py
++++ b/tools/hausbau/laubmasse398.py
+@@ -11,7 +11,7 @@
+ 
+ 
+ def fuelle(b, form, rand, basis, gemeinsam, umrisse, freie, messung):
+-    from laubtiefe395 import traeger
++    from laubtiefe395 import backe, traeger
+     v = b['efeu']
+     bank = b['geschoss']+b['fenster']['bruestung']
+     hoch = (v['triebeM'][0][-1][1]-bank)/84
+@@ -22,18 +22,40 @@
+     if not all(luecken):
+         raise ValueError('Kein sicherer Putz im Ziellaub')
+ 
+-    def raster(teile, auge):
++    # Dieselben Texel wie beim verlustfreien Backen, ohne Bildausgabe.
++    alpha = backe(form,nur_maske=True)
++    def dicht(u,v):
++        x,y = math.floor(128*u-.5),math.floor(128*v-.5)
++        return (0<=x<127 and 0<=y<127 and
++                all(alpha[128*j+i]==255 for j in (y,y+1) for i in (x,x+1)))
++
++    def raster(teile, auge, karten=False):
+         # Sehstrahl vom lokalen Auge durch die Blattspitze bis zur Wand.
+         # Das Messraster liegt auf der Wand, nicht auf den Blattspitzen.
+         u,h,d = auge
+         belegt = set()
+-        for stoff,ring,_ in teile:
++        for stoff,ring,uv in teile:
+             if stoff!='efeu' or max(z for _,_,z in ring)<bank:
+                 continue
+             bild = [(u+(x-u)*d/(d+y),0,h+(z-h)*d/(d+y)) for x,y,z in ring]
++            if karten:
++                # Perspektivisch korrekte UV am Wandraster, flipY = false.
++                (x,_,z),(x1,_,z1),(x2,_,z2) = bild
++                dx,dz,ex,ez = x1-x,z1-z,x2-x,z2-z
++                det = dx*ez-ex*dz
++                if not det:
++                    continue
+             for a,c,r in schnitte(bild,zeilen,b['laenge']):
+-                belegt.update((r-133)*144+x-232 for x in
+-                              range(max(232,math.ceil(a-.5)),min(376,math.ceil(c-.5))))
++                for spalte in range(max(232,math.ceil(a-.5)),min(376,math.ceil(c-.5))):
++                    if karten:
++                        X = (spalte+.5-232)*b['laenge']/230-x
++                        Z = bank+(217.5-r)*hoch-z
++                        m,n = (X*ez-Z*ex)/det,(Z*dx-X*dz)/det
++                        w = [t/(d+p[1]) for t,p in zip((1-m-n,m,n),ring)]
++                        U,V = (sum(t*k for t,k in zip(w,achse))/sum(w) for achse in zip(*uv))
++                        if not dicht(U-2,V):
++                            continue
++                    belegt.add((r-133)*144+spalte-232)
+         return belegt
+ 
+     # Nur die mittlere Stufe ist knapp. 312/326/336 haben hier einzelne
+@@ -52,21 +74,25 @@
+         if (len(ring)==3 and laubgruppen336.innen(ring[0],form[0],rand)
+                 and all(p[2]>bank for p in ring)):
+             spenden[i] = spuren
++    traeger395 = [t for t in gemeinsam if t[0]=='efeu']
+     for zaehler,a in zip(deckung,augen):
+-        zaehler.update(raster(umrisse,a))
++        zaehler.update(raster(traeger395,a,karten=True))
+     # Ausschließlich mehrfach belegte Rasterplätze abgeben. Bei jeder
+     # Entnahme die verbleibende Belegung in allen vier Ansichten nachführen.
++    def abgeben(deckung,bedarf):
++        def reserve(i):
++            return min((z[k] for z,s in zip(deckung,spenden[i]) for k in s),default=0)
++        abgabe = []
++        for i in sorted(spenden,key=reserve,reverse=True):
++            if len(abgabe)>=bedarf:
++                break
++            if reserve(i)>1:
++                abgabe.append(i)
++                for z,s in zip(deckung,spenden[i]):
++                    z.subtract(s)
++        return abgabe
++
+     ersatz = []
+-    def reserve(i):
+-        return min((z[k] for z,s in zip(deckung,spenden[i]) for k in s),default=0)
+-    def entlaste():
+-        for i in sorted(spenden,key=reserve,reverse=True):
+-            if reserve(i)>1:
+-                ersatz.append(i)
+-                for z,s in zip(deckung,spenden.pop(i)):
+-                    z.subtract(s)
+-    entlaste()
+-
+     alt = punkte('laubgruppen')
+     aeste = list(ranklaub303.holz(b,alt))
+     # 336 hält die Tiefe der Gabel, 375 liefert Vektoren und innere Endtiefe. Übertragung an andere
+@@ -77,7 +103,10 @@
+                        ((True,punkte('efeudach')),(False,alt))
+                        for (u,h),(x,y) in vorlage if max(h,y)<218})
+     fest = {p for p,_,haft in aeste if haft}
+-    putz = sum(b['putz'][k] for k in ('welle','oberputz','unterputz'))
++    # Der erste Fächer muss auch auf der ausgeschnittenen Karte tragen.
++    l,span,_ = form
++    if not dicht(.5,l/(2*l+span)):
++        raise ValueError('Kein gedeckter Ansatz auf der Büschelmaske')
+     radius = v['trieb']*.17
+     moeglich = []
+     for x,y in sorted(knoten):
+@@ -93,44 +122,73 @@
+                 continue
+             if auslauf(p,q[0]-p[0],q[2]-p[2],rand)<1:
+                 continue
+-            probe = traeger(b,p,q,form,rand)
++            if haft and p not in fest:
++                continue
++            probe = traeger(b,p,q,form,rand,am_ansatz=True)
+             if not probe:
+                 continue
+             karten,laub = probe
+-            treffer = [raster(laub,a)&frei for a,frei in zip(augen,luecken)]
+-            if not any(treffer):
+-                continue
+-            n = Netz(b,1,'heil','')
+-            n.stab('rinde',p,q,radius,3)
+-            if haft and p not in fest:
+-                n.stab('rinde',p,(p[0],putz,p[2]),radius,3)
+-            moeglich.append((p,ziel,n.dreiecke+len(karten),n.flaechen+karten,laub,treffer))
++            spuren = [raster(karten,a,karten=True) for a in augen]
++            if any(s&frei for s,frei in zip(spuren,luecken)):
++                moeglich.append((p,q,ziel,karten,laub,spuren))
+ 
++    # Zwei verschiedene Originalrichtungen an derselben Gabel. Nah bleibt
++    # jeder Stab räumlich. Mittel trägt die Gabel beide gefalteten Gruppen
++    # direkt am ersten Fächer, ohne zwei weitere verdeckte Holzachsen.
+     anzahl = 0
+     while moeglich:
+-        def rang(e):
+-            _,_,kosten,_,_,treffer = e
+-            if kosten>=min(freie[0],freie[1]+len(ersatz)):
+-                return 0,0
+-            nutzen = [len(t&frei) for t,frei in zip(treffer,luecken)]
+-            return min(nutzen)/kosten,sum(nutzen)/kosten
+-        wahl = max(moeglich,key=rang)
+-        if not rang(wahl)[1]:
++        paare = []
++        for i,a in enumerate(moeglich):
++            p,q,ziel,_,_,sa = a
++            for bogen in moeglich[i+1:]:
++                g,r,ende,_,_,sb = bogen
++                if g!=p or ziel==ende:
++                    continue
++                if math.isclose((q[0]-p[0])*(r[2]-p[2]),(q[2]-p[2])*(r[0]-p[0])):
++                    continue
++                # Beide Triebe müssen eigene gemessene Lücken treffen.
++                treffer = [(s&frei,t&frei) for s,t,frei in zip(sa,sb,luecken)]
++                if not any(s-t for s,t in treffer) or not any(t-s for s,t in treffer):
++                    continue
++                nutzen = [len(s|t) for s,t in treffer]
++                rang = min(nutzen),sum(nutzen)
++                paare.append((rang,(a,bogen)))
++        # Nur die gewählte Kombination darf Spender freigeben. Ein gut
++        # treffendes, aber zu teures Paar schließt günstigere nicht aus.
++        for _,paar in sorted(paare,key=lambda e:e[0],reverse=True):
++            kosten = sum(len(e[3]) for e in paar)
++            bedarf = max(0,kosten+1-freie[1]-len(ersatz))
++            if bedarf>len(spenden):
++                continue
++            spuren = [s|t for s,t in zip(paar[0][-1],paar[1][-1])]
++            probe = [z.copy() for z in deckung]
++            for z,s in zip(probe,spuren):
++                z.update(s)
++            abgabe = abgeben(probe,bedarf)
++            if len(abgabe)==bedarf:
++                break
++        else:
+             break
+-        p,ziel,kosten,teile,laub,treffer = wahl
+-        gemeinsam.extend(teile)
+-        umrisse.extend(laub)
+-        for t,frei in zip(treffer,luecken):
+-            frei.difference_update(t)
+-        # Erst nach der Wahl dürfen die neuen Blätter weitere Spender
+-        # freigeben. Die Einlösung bleibt auf die benötigte Zahl begrenzt.
+-        for z,a in zip(deckung,augen):
+-            z.update(raster(laub,a))
+-        entlaste()
+-        for j in (0,1):
+-            freie[j] -= kosten
+-        anzahl += 1
+-        moeglich = [e for e in moeglich if e[0]!=p and e[1]!=ziel]
++        n = Netz(b,0,'heil','')
++        for p,q,_,karten,_,_ in paar:
++            n.stab('rinde',p,q,radius,3)
++        if freie[0]<=n.dreiecke+kosten:
++            break
++        deckung = probe
++        for i in abgabe:
++            spenden.pop(i)
++        ersatz.extend(abgabe)
++        basis[0].extend(n.flaechen)
++        for _,_,_,karten,laub,_ in paar:
++            gemeinsam.extend(karten)
++            umrisse.extend(laub)
++            anzahl += 1
++        freie[0] -= n.dreiecke+kosten
++        freie[1] -= kosten
++        for s,frei in zip(spuren,luecken):
++            frei.difference_update(s)
++        ziele = {e[2] for e in paar}
++        moeglich = [e for e in moeglich if e[0]!=p and e[2] not in ziele]
+     if anzahl<2:
+         raise ValueError(f'Nur {anzahl} Triebe, Reserve {freie}, {len(ersatz)} Mittelblätter verfügbar')
+     abgabe = set(ersatz[:max(0,1-freie[1])])
+--- a/tools/hausbau/_INDEX.md
++++ b/tools/hausbau/_INDEX.md
+@@ -1588,7 +1588,8 @@
+ | Fundstelle | Maßstab und Umsetzung | Grenze |
+ |---|---|---|
+ | Leitung16/vorlage-siedlung90.jpg links unter der Traufe, verfall390/laub/Vorgarten-Nah.jpg rechts, eckefahrt/12.png und befund.json | 230 px auf 6,2153 m horizontal, 84 Zeilen von Bank bis Traufe wie 395. Weiß in 395 und sicher grün im Ziel innerhalb derselben Sollmaske. Durch die vier lokalen Augen auf der Messbahn passende Seitentriebe auswählen. | Nur Anschauung und Messdaten der Leitung. Keine Bildübertragung ins Spiel. ±2 Zielpixel horizontal rund 54 mm, Versatzprobe in beiden Achsen. Abweichung der Handanker separat in Bildpixeln. |
+-| 303, Zuschnitte 336 und 375, [395](#d1721--laubtiefe395) | Ganze Versatzvektoren an vorhandene Gabeln versetzen, gleiche Tiefe wie der Ansatz oder 12 cm innen. Haftprüfung und Holzradius aus 303. Je neuer Gabel vier gefaltete Trägerdreiecke mit Originalfächern 115 × 70 mm in beiden Stufen. Überlagerte Mittelblätter finanzieren die Zweige. | Verdeckter Verlauf ist Übertragung. Die Rasterprobe nutzt Dreiecke vor Filterung. Sie kann kleine Lücken übersehen. Keine neue Wind- oder Wachstumsrechnung. |
++| 408 · 303, Zuschnitte 336 und 375, [395](#d1721--laubtiefe395) | Zwei vollständige Versatzvektoren pro Gabel, Haftung aus 303. Erster Fächer jeweils am Knoten, Blattmaß 115 × 70 mm. Nah zwei Holzstäbe und zwei gefaltete Gruppen, mittel dieselben Gruppen direkt am Holz. | Verdeckter Verlauf übertragen. Mittel entfällt das zusätzliche Innenholz. Je Paar 24/8 Dreiecke nah/mittel. Bei 36 695/8 881 in 395 und Grenzen 38 106/8 888 braucht das erste Paar mindestens ein überdecktes Mitteldreieck. |
++| 408 · Vier Augen aus luecken.json, Maske aus backe in laubtiefe395.py | Pro Trieb eigene Putztreffer. Nur mehrfach belegte Rastermitten abgeben. Bei Karten müssen alle vier benachbarten Alpha-Texel decken. | 144 × 85 Messpunkte pro Auge vor Packen und Mipfilterung. Kein Nachweis zwischen den Stützstellen oder für die Fahrt. |
+ | [Hofkarte D320 und Büschel 395](../../assets/HERKUNFT.md), BRACHLAND mit ImageGen, projektinternes Spielmaterial | Oliv mit hellen Adern. Original-UV, sRGB, D320-Faktoren 1,2 / 1,54 / 1,15 und Alpha 0,5 für Sicht und Sonne bleiben. Gelappte Umrisse im bestehenden 16-Strahl-Himmelstest beim Packen. | Diffuse Verdeckung je Netzecke, Falte über den Grat angenähert. Keine zusätzliche Spieltextur. Abweichung von echter Lichtstreuung und Einzelblattparallaxe wie 395 prüfen. |
+ 
+ ### Serielle Prüfung durch die Leitung
+--- a/docs/_INDEX.md
++++ b/docs/_INDEX.md
+@@ -901,7 +901,7 @@
+ | D1492 | **Zeichenreihenfolge, dritte Messreihe D1490–D1492**, alle drei Versuche einzeln schaltbar, Vorgabe aus | [Ränge als Setzungen](../src/world/echt.ts) für die [Spielszene](../src/scenes/RegionsSzene.tsx). D1490 `horizontende=1` zeichnet Zwischenland, Fernring und Himmel zuletzt in der deckenden Liste. D1491 `grasringe=1` zeichnet nach Nahgras und Kraut erst die fernen Wiesenpflanzen, dann Hauptteppich und äußeren Grasring. Alpha-Test und Deckung aus Alpha können das frühe Verwerfen begrenzen. D1492 `hausspaet=1` setzt die Hauskacheln hinter das Nahgras. Bildvergleich und Zeitmessung am M1 offen. | 26.12.2026 | – |
+ | D1700 | **Tempo im Dorf** · `dorftempo=1`, Vorgabe aus | [Gegenläufe](DORFHEUTE.md) für Sicht, Stufen, Schatten, Pfannen, Ranklaub, Gras, Putztiefe, Nachlauf und Puffer. [Hausprobe](../tests/dorftempo.test.ts) um 506/508 mit 493.115 → 294.107 Dreiecken und 14 → 11 Aufrufen im Ausschnitt. [Rasenprobe](../tests/dorfgras.test.ts) separat mit 855 → 0 doppelt eingereichten Stücken. Kleine Aufsätze verlieren den eigenen Schatten. Bildvergleich, Übergänge und p95 unter 20 ms am M1 ausstehend. | 27.12.2026 | [ADR-0006](adr/0006-zielbild-vor-zielgeraet.md) |
+ | D1701 | **Giebelefeu an 506** · `dorfefeu=1`, Vorgabe aus | Runde 3 · Verzweigte Triebe mit freien Spitzen, Streulicht wie am Holz und Himmelsglanz. [CPU-Lichtprobe](../tests/dorfefeulicht.test.ts) relativ zum Holz 0,883–1,261. [Formprobe](../tests/dorfefeu.test.ts) mit 20,48 % Deckung, 4,47- und 3,63-fachem Außenumriss gegenüber Runde 2. Bei 15 m zusätzlich 3.263 Dreiecke und ein Aufruf. [Annahmen und Grenzen](DORFHEUTE.md). Spielbild und Übergänge offen. | 28.12.2026 | [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md) |
+-| D1721 · Laubmasse398 | [Seitentriebe 1018](../tools/hausbau/_INDEX.md#d1721--laubmasse398), 30.12.2026 | 395 lässt in 012 noch 42,6–53,1 % Putz. Getrennter Versuch `laubmasse398=1` mit gemessenen Lücken und Himmelsverdeckung. Abnahme ausstehend. |
++| D1721 · Laubmasse398 | [Seitentriebe 1018](../tools/hausbau/_INDEX.md#d1721--laubmasse398), 30.12.2026 | 395 lässt in 012 noch 42,6–53,1 % Putz. Getrennter Versuch `laubmasse398=1` mit gemessenen Lücken und Himmelsverdeckung. 408 teilt den Ansatz zweier Triebe und prüft die Blattmaske. Abnahme ausstehend. |
+ | D1721 · Laubtiefe395 | [Oberer Efeu an 1018](../tools/hausbau/_INDEX.md#d1721--laubtiefe395), 30.12.2026 | Bild 012 verwirft 375 optisch. Nur separate Probe mit `laubtiefe395=1`, gebackene Blattgruppen auf gefalteten Trägern, ohne Gartenänderung. Keine Freigabe. |
+ | D1702 | **Kalkflächen im Schatten** · `dorfputz=1`, Vorgabe aus | Runde 2 · 25-cm-Hochpass beider Farbscans. Ortsfestes Rauschen für Regen, Spritzwasser und Flicken. [CPU-Probe](../tests/kalkmuster.test.ts) auf 12 × 6 m an 1871, stärkste Nebenspitze ab 0,5 m bei 5 / 15 m von 0,293 / 0,385 auf 0,112 / 0,093. RGB-Mittel je Kanal innerhalb 0,28 %. [Ursache und Setzungen](DORFHEUTE.md). Shaderübersetzung und Spielbild ausstehend. | 27.12.2026 | [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md) |
+ | D1635 | **D1621–D1635 · Der Ort von heute, rund 50 Jahre später** **Vorgabe seit 27.12.2026** (Flos Ja), `?dorfheute=0` zeigt den früheren Ort. Zielbild `bilder/zielbild/d1621-dorf.png` nur als Vorlage. | Bauzeit aus Bestand und Seed, Vorrang für Fassadensteckbriefe. Geflickte Häuser und freie Fahrspur bei Bewohnern, Dachbruch, Raumtiefe, Bewuchs, Asphaltschollen und Rostgerippe im Tal. [Bericht zum Dorf und zur Halle](DORFHEUTE.md), [Setzungen](../content/dorfheute.json) einschließlich 36 % Aufgabe am Rand von 115 bis 150 m. [Bestandstest](../tests/dorfheute.test.ts) im Œntal, 2 019 Hauptkörper nach Stufe 0/1/2/3 von 25/766/1081/147 auf 203/411/1268/137. [Ortsprobe](../tests/dorfmuster.test.ts) für Werkstatt 1684 und Wohnblock 1709. Straßenrelief und zusätzliche Wracks bleiben optisch. [Runde 15](DORFHEUTE.md#spielrunde-15--proportionen-der-halle-1684) ändert nur Halle 1684 mit 3,00 × 2,77 m Tor, 1,56 m Durchlass für geduckten Eintritt, größeren Fenstern und 200-l-Fass. [Projektion und Geometriekosten](../tests/musterhaus.test.ts) im Rahmen der Vorgabe außer beim Fass, dessen Realmaß am Fallrohr Vorrang hat. Flo hat die Nahfassung von 1684 aus Runde 5 abgenommen. [Runde 11](DORFHEUTE.md) verwendet [elf freigegebene CC0-Scans](../assets/HERKUNFT.md#scans-für-werkstatthof-und-wohnblock-d1635-27122026) für [Putz und Ausbrüche](../tests/putzbruch.test.ts) sowie [Boden und Pflanzen](../tests/dorfwiese.test.ts). [Dateiprobe](../tests/dorfscans.test.ts) mit 4.972.536 Byte und null Abrufen ohne Schalter. [Runde 12](DORFHEUTE.md#spielrunde-12--putz-gras-und-fünf-gegenläufe) korrigiert Putz, Schutt und Blattlicht. Parallaxe bis 8 m, Selbstschatten bis 5 m, Grasnetze damals bis 12 m. [Runde 13](DORFHEUTE.md#spielrunde-13--rasen-und-kosten-am-dorfplatz) setzt auf gebogene Halme von 6–15 cm, Fernübergabe bis 14 m, gemeinsames Material für Kleinteile, örtliches Werkstattlicht und zwei reine Schattenhüllen. Warmer Unterputz, Torlack, Zementsockel, begrenzte Ziegelflächen und cremefarbene Fensterprofile. Sieben Gegenläufe mit `dorfmess`. [Runde 14](DORFHEUTE.md#spielrunde-14--rasen-am-werkstatthof) ersetzt die Fünferbüschel durch 37-cm-Rasenstücke und wölbt das Falllaub. [Geländeprobe](../tests/dorfwiese.test.ts) mit 397 / 120 / 27 Halmen je m², maximal 2,5 mm Abstand an der Fußkante. Leitung prüft Bild, Bewegung, Rasen bis 3,0 ms und Gesamtmedian bis 17,0 ms bei 1536 × 864, p95 unter 20 ms und maximal 3,4 Mio. Dreiecke. [Runde 17](DORFHEUTE.md#spielrunde-17--putz-öffnungen-und-rasen-im-dorf) überträgt Kalkscans, Ausbrüche mit gemeinsamer Kontur, Wohnhausmaße, beleuchtete Ranken und die drei Rasenstufen ins Dorf. Kollisionsringe der amtlichen Teilkörper und freie Türantritte. [Kosten je Haus](DORFHEUTE_HAEUSER.csv). Ziel der Leitung für ort-0 bis ort-3 im Mittel bis 17,0 ms, p95 unter 20 ms, bis 3,4 Mio. Dreiecke und 480 Aufrufe. Bild und M1 ausstehend. | 27.12.2026 | [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md) |
