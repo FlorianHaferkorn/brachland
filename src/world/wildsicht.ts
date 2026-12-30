@@ -15,10 +15,11 @@ export interface Wildgruppe {
 const nah:Record<Scan,number>={
   strauch1:1300, strauch4:1137, nessel:799, farn:640, keimling:300, tanne:403, aeste:429, stamm:1476,
 };
-const hasel={nah:408,mittel:328,fern:248};
+const hasel={nah:408,mittel:328,fern:248}, faulbaum={nah:462,mittel:390,fern:318};
 export const dreieckeJeNetz=(form:Modell, stufe:Stufe)=>istScan(form)
   ? stufe==='nah'?nah[form]:stufe==='mittel'?12:6
   : form==='hasel'?hasel[stufe]
+  : form==='faulbaum'?faulbaum[stufe]
   : form==='altgras'?20*3*2
   : form==='brombeere'?4*(3*(stufe==='fern'?2:6)+10*2)
   : form==='holunder'?6*(3*6+16*2)

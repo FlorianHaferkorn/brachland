@@ -71,8 +71,8 @@ function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scan
   const {form,stufe,pflanzen}=gruppe;
   const kapazitaet=useRef(1);
   const max=Math.max(kapazitaet.current,2**Math.ceil(Math.log2(pflanzen.length)));
-  const hasel=STRAUCH_BEGINN+1;
-  const geo=form==='hasel'?landschaftsStrauchGeometrie(hasel,stufe)
+  const hasel=STRAUCH_BEGINN+1, faulbaum=STRAUCH_BEGINN+8;
+  const geo=form==='hasel'||form==='faulbaum'?landschaftsStrauchGeometrie(form==='hasel'?hasel:faulbaum,stufe)
     :form==='holunder'||form==='brombeere'?heckenform(form,stufe==='fern'):bild.geometrien.get(form+'_'+stufen.indexOf(stufe))!;
   const holz=form==='aeste'||form==='stamm';
   const material=useMemo(()=>istGebuesch(form)?mitRegenfilm(hofStrauchMaterial(hasel),'laubkarte')
@@ -84,13 +84,16 @@ function ScanGruppe({gruppe,bild}:{gruppe:Wildgruppe;bild:ReturnType<typeof scan
       mesh.setMatrixAt(i,scanmatrix(ort,p));
       // Kleine, ortsfeste Warm-Kalt-Streuung in linearer Farbe, keine Artfärbung.
       const warm=.035*Math.sin(p.x*3.1+p.z*1.7);
-      mesh.setColorAt(i,ton.setRGB(1+warm,1+warm*.25,1-warm));
+      // D1727. Schattenblätter lassen das Himmelslicht der Rückseite durch, das
+      // Netz rechnet nur die Vorderseite. Zuschlag je fehlendem Freilandlicht.
+      const d=holz||form==='altgras'?0:1-(p.licht??1), [r,g,b]=daten.ort4.schattenlaub;
+      mesh.setColorAt(i,ton.setRGB((1+warm)*(1+r*d),(1+warm*.25)*(1+g*d),(1-warm)*(1+b*d)));
     });
     // D736 prüft die volle Windhülle vor dem Upload. Die Rückgabe stellt
     // die feste Reihenfolge vor dem nächsten Teilupdate wieder her.
     mesh.boundingSphere=null;
     if (!BILDZEIT_AN || !istGebuesch(form)) return sichteWildpflanzen(mesh);
-  },[pflanzen,max,form]);
+  },[pflanzen,max,form,holz]);
   useLayoutEffect(()=>{
     if (BILDZEIT_AN && istGebuesch(form)) return sichteGehoelz(ref.current!);
   },[form,geo,material,max]);

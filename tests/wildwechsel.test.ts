@@ -25,7 +25,10 @@ test('D1724 · Breite bis zur Stammrinde, Lot und runde Enden, ein Anschluss auc
   }
   assert(feld.gesperrt(-37+wild.freiraum.kampfM+.2,48,r));
   assert(!feld.gesperrt(-37+wild.freiraum.kampfM+.3,48,r));
-  assert(feld.gesperrt(85,68+wild.freiraum.kampfM-.001));
+  // D1727. Streuner: Holz hält den Begegnungsabstand, Kraut beginnt am Lager.
+  const {begegnungM,lagerM}=wild.freiraum;
+  assert(feld.gesperrt(85,68+begegnungM+r-.001,r) && !feld.gesperrt(85,68+begegnungM+r+.001,r));
+  assert(feld.amSockelGesperrt(85,68+lagerM+r-.001,r) && !feld.amSockelGesperrt(85,68+lagerM+r+.001,r));
 });
 
 test('D1724 · Türantritt, Wand und Grundriss, auch bei umgekehrtem Umlauf', () => {
@@ -45,6 +48,18 @@ test('D1724 · Türantritt, Wand und Grundriss, auch bei umgekehrtem Umlauf', ()
     assert(feld.gesperrt(7.49,16,.3));
     assert(!feld.gesperrt(7.51,16,.3));
   }
+});
+
+test('D1727 · Am Haus der Hausspur gilt weiter der volle Kampfkreis, daneben nur der Begegnungskreis', () => {
+  const [lat,lon]=wild.hausspur.punkt, k=111320*Math.cos(lat*Math.PI/180);
+  const punkt=(x:number,z:number):[number,number]=>[lat-z/111320,lon+x/k];
+  const bau=(x:number)=>baueWildwechsel({
+    bbox:[lat-.001,lon-.001,lat+.001,lon+.001], wege:[],
+    gebaeude:[{art:'house',ebenen:2,punkte:[punkt(x-5,-5),punkt(x+5,-5),punkt(x+5,5),punkt(x-5,5),punkt(x-5,-5)]}],
+  },{...leer,vorkommen:[[x,18]]});
+  // 4 m vor der Wand und 9 m vom Tier.
+  assert(bau(0).gesperrt(0,9) && bau(0).amSockelGesperrt(0,9,0));
+  assert(!bau(40).gesperrt(40,9) && !bau(40).amSockelGesperrt(40,9,0));
 });
 
 type Punkt = readonly [number, number];

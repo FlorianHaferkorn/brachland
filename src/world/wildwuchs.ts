@@ -17,9 +17,11 @@ type Kraut = keyof typeof w.unterwuchsM;
 type Punkt = readonly [number, number];
 export type Stamm = [x:number, z:number, radius:number];
 export interface Wildpflanze {
-  art: Baum | Kraut | 'hasel' | 'duerr' | 'totholz' | 'wurf' | 'nessel' | 'keimling' | 'aeste';
+  art: Baum | Kraut | 'hasel' | 'faulbaum' | 'duerr' | 'totholz' | 'wurf' | 'nessel' | 'keimling' | 'aeste';
   form: Modell; faktor: number;
   rolle?: number; versatz?: number;
+  /** Anteil des Freilandlichts am Standort, für die Durchleuchtung der Schattenblätter. */
+  licht?: number;
   x: number; y: number; z: number;
   /** Ab Wurzel, bei Bruchholz Schaftlänge. Radius am Stamm, sonst halbe Breite. */
   hoehe: number; radius: number; drehung: number; neigung: number;
@@ -214,7 +216,18 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
       if(mischung) { art=mischung.art; drehung=mischung.drehung; }
       if(gasse(x,z)||frei.durchblick(x,z,r)||frei.gesperrt(x,z,r)||!trocken(x,z)||!halt(x,z)) return;
       const stamm:Stamm=[x,z,r], nadel=art==='fichte';
-      staemme.push(stamm); merke(stamm); neu.add(stamm);
+      merke(stamm); neu.add(stamm);
+      if(mischung?.form==='jungmoorbirke') {
+        // D1727. Stangenholz bis Mannshöhe über dem Kopf: Faulbaum aus D543 mit
+        // echten Zweigblättern statt der groben Kronenkarten der Jungbirke.
+        // Biegsame Ruten ohne Stammkollision, wie Hasel und Holunder.
+        const hoehe=mische(w.ort4.faulbaumM,einheit((mischung.hoehe-w.jungM[0])/(w.jungM[1]-w.jungM[0])));
+        const radius=hoehe*w.ort4.faulbaumRadius;
+        if(!frei.gesperrt(x,z,radius)) pflanzen.push({art:'faulbaum',form:'faulbaum',x,y:boden(x,z),z,
+          hoehe,radius,drehung,neigung:0,faktor:hoehe/w.ort4.faulbaumVorlageM});
+        return;
+      }
+      staemme.push(stamm);
       const breite=vorlage.form.includes('birke')?daten.kronenbreite.birke:1;
       const neigung=mischung?.neigung??0, duerr=vorlage.form==='duerr';
       // Mittelpunkt der Blattmasse bei 2/3 der Achslänge (Setzung).
@@ -295,7 +308,8 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
             const vorlage=staude?scanvorlage('nessel',mische(w.dickicht.nesselM,los()))
               :{form:'altgras' as const,faktor:1,hoehe:ort.wieseM[1],radius:ort.altgrasRadiusM};
             const drehung=staude?winkel*los():windwinkel+(los()-.5)*Math.PI/2;
-            if(!hauswiese(u,v)||frei.gesperrt(u,v,vorlage.radius)||strasse(u,v)<vorlage.radius
+            // D1727. Weiches Kraut reicht bis an den Sockel, nur Tritt, Wege und Lager bleiben frei.
+            if(!hauswiese(u,v)||frei.amSockelGesperrt(u,v,vorlage.radius)||strasse(u,v)<vorlage.radius
               || !trocken(u,v)||!halt(u,v)) continue;
             pflanzen.push({...vorlage,art:staude?'nessel':'gras',x:u,y:boden(u,v),z:v,drehung,neigung:0});
           }
@@ -317,7 +331,8 @@ export function bereiteWildwuchs(grund:Wildgrund, vorher:readonly PropInstanz[],
           const ziel=h*(.55+.45*rand.rand)*(verbiss?bewuchs.verbiss:1);
           // Standortnamen bleiben erhalten. Nur vorhandene Vorlagen zeichnen,
           // auch wenn diese eine andere Art der Gesellschaft vertreten.
-          const form:Scan=sorte==='thuja'?'tanne'
+          // D1727. Im Ort überwächst Hasel die alten Thujahecken (Zielbild siedlung-1).
+          const form:Scan=sorte==='thuja'?ortsnah[k]?'strauch1':'tanne'
             :sorte==='farn'||sorte==='pestwurz'?'farn'
             :sorte==='schilf'||sorte==='goldrute'||sorte==='gras'?verbiss?'keimling':'nessel'
             :sorte==='brombeere'||sorte==='rose'?'strauch4':'strauch1';

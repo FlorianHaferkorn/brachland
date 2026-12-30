@@ -1,6 +1,6 @@
 /** D1724. Dieselben Daten für den Spielstart und die Wegprüfung. */
 import daten from '../../content/wildwuchs.json';
-import { scanvorlage } from './wildmodell.js';
+import { istBaum, scanvorlage } from './wildmodell.js';
 import { altgras } from './ortsgehoelz.js';
 import { haussaum, hofkanten, type Saumpflanze } from './siedlungssaum.js';
 import milbinger from '../../content/milbinger-substanz.json';
@@ -93,14 +93,22 @@ export function wildstart(region:Region, welt:Weltdaten, feld:HoehenFeld, bestan
     }
     const pflanzen:Wildpflanze[]=[];
     for(let i=0;i<neu.pflanzen.length;i+=32) {
-      const teil=neu.pflanzen.slice(i,i+32);
+      const teil=neu.pflanzen.slice(i,i+32), von=pflanzen.length;
       strauchsaum(teil,straeucher);
       for(const p of teil) {
         if(p.art==='gras'||p.art==='goldrute'||p.art==='schilf') {
           const licht=kronenlicht(raster,p.x,p.z);
+          if(p.form==='altgras' && licht<daten.ort4.altgrasLicht) {
+            // D1727. Wo den Halmen das Licht fehlt, schließt Farn den Boden. Die
+            // zufällige Drehung des Horsts entscheidet, daher ohne neuen Zufallszug.
+            const los=(p.drehung*7.31%1+1)%1;
+            if(los>=daten.ort4.farnAnteil) continue;
+            const f=scanvorlage('farn',daten.scan.farn[0]*(.8+.45*los/daten.ort4.farnAnteil));
+            if(!frei.amSockelGesperrt(p.x,p.z,f.radius)) pflanzen.push({...p,...f,art:'farn',drehung:los*97});
+            continue;
+          }
           if(!graslicht(licht)) continue;
           if(p.form==='altgras') {
-            if(licht<daten.ort4.altgrasLicht) continue;
             p.faktor=Math.max(.8,altgras(p.x,p.z,licht)/p.hoehe);
             p.hoehe*=p.faktor;
             p.radius*=p.faktor;
@@ -116,6 +124,10 @@ export function wildstart(region:Region, welt:Weltdaten, feld:HoehenFeld, bestan
           }
         }
         pflanzen.push(p);
+      }
+      for(let k=von;k<pflanzen.length;k++) {
+        const p=pflanzen[k];
+        if(!istBaum(p.form)) p.licht=kronenlicht(raster,p.x,p.z);
       }
       yield;
     }

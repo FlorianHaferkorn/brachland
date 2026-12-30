@@ -181,7 +181,7 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
   const {hoeheAufFlaeche}=await import('../src/world/lod.js');
   assert(horste.length>50);
   for(const p of horste) {
-    assert(start.hauswiese(p.x,p.z) && !start.frei.gesperrt(p.x,p.z,p.radius));
+    assert(start.hauswiese(p.x,p.z) && !start.frei.amSockelGesperrt(p.x,p.z,p.radius));
     assert(kronenlicht(start.raster,p.x,p.z)>=plan.altgrasLicht);
     assert.equal(p.y,hoeheAufFlaeche(probe.feld,p.x,p.z));
     assert(p.hoehe>=.5 && p.hoehe<=plan.wieseM[1]);
@@ -213,21 +213,26 @@ test('Standortkarte der Siedlung, Durchgänge, Arten und vollständige Kosten mi
   assert(sockel.some(p=>typeof p.form==='number') && sockel.some(p=>p.form==='farn') && sockel.some(p=>p.form==='nessel'));
   const tier=start.ziele.vorkommen.find(([x,z])=>Math.hypot(x-1329.06,z+242.93)<.01);
   assert(tier && waende.length);
-  // Von der Zufahrt aus sichtbare Stirnwände. Sind alle vier Ecken des
-  // Saumrechtecks im selben Kampfkreis, ist auch dessen Inneres gesperrt.
+  // Von der Zufahrt aus sichtbare Wände. D1727: Nur am Haus der Hausspur
+  // bleibt der alte Kampfkreis, dort darf kein neuer Bewuchs stehen.
   const fronten=waende.filter(w=>w.start[0]<1340 && w.start[1]<-230 && w.normal[0]<-.8 && w.laenge>4);
   assert.equal(fronten.length,4);
-  for(const w of fronten) for(const u of [0,w.laenge]) for(const q of [0,plan.wandM[1]]) {
-    const [nx,nz]=w.normal;
-    const x=w.start[0]-nz*u+nx*q,z=w.start[1]+nx*u+nz*q;
-    assert(Math.hypot(x-tier[0],z-tier[1])<daten.freiraum.kampfM);
+  const spurhaus=probe.spiel.nachWelt(daten.hausspur.punkt as [number,number]);
+  const spurwand=waende.filter(w=>{
+    const [nx,nz]=w.normal,x=w.start[0]-nz*w.laenge/2,z=w.start[1]+nx*w.laenge/2;
+    return Math.hypot(x-spurhaus[0],z-spurhaus[1])<7;
+  });
+  assert(spurwand.length>=2);
+  for(const w of spurwand) for(let u=0;u<=w.laenge;u+=.5) for(const q of [.3,2,5]) {
+    const [nx,nz]=w.normal,x=w.start[0]-nz*u+nx*q,z=w.start[1]+nx*u+nz*q;
+    if(Math.hypot(x-tier[0],z-tier[1])<daten.freiraum.kampfM) assert(start.frei.amSockelGesperrt(x,z,0));
   }
   for(const p of start.saum) {
     assert.equal(p.y,hoeheAufFlaeche(probe.feld,p.x,p.z));
     assert(!start.frei.amSockelGesperrt(p.x,p.z,p.radius));
     if(p.form==='strauch1'||p.form==='strauch4') assert(!start.frei.gesperrt(p.x,p.z,p.radius));
     assert(!start.frei.wechsel(p.x,p.z,p.radius) && !start.frei.hauptweg(p.x,p.z,p.radius));
-    assert(Math.hypot(p.x-tier[0],p.z-tier[1])>daten.freiraum.kampfM+p.radius);
+    assert(Math.hypot(p.x-tier[0],p.z-tier[1])>daten.freiraum.lagerM+p.radius);
     for(const [x,z] of probe.spiel.bewohnt) assert(Math.hypot(p.x-x,p.z-z)>=daten.pflegeM+p.radius);
     const h=typeof p.form==='number'?Number(daten.haussaum.horste[p.form][1]):daten.scan[p.form][0];
     for(const w of waende) {

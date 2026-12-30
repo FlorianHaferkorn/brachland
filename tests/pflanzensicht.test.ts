@@ -231,7 +231,7 @@ test('Kartenprobe mit ausgelieferten Netzen, Dreiecke gegen die alte Auswahl',as
         if (g.form==='duerr') geo=duerrstaender(geo);
         else if (b.art==='buche') geo=wildlaub(geo,b.variante);
       } else if (istGebuesch(g.form)) {
-        geo=g.form==='hasel' ? landschaftsStrauchGeometrie(STRAUCH_BEGINN+1,g.stufe) : heckenform(g.form,g.stufe==='fern');
+        geo=g.form==='hasel'||g.form==='faulbaum' ? landschaftsStrauchGeometrie(STRAUCH_BEGINN+(g.form==='hasel'?1:8),g.stufe) : heckenform(g.form,g.stufe==='fern');
       } else continue;
       const n = new T.InstancedMesh(geo,undefined,g.pflanzen.length);
       n.castShadow=g.schatten;
@@ -304,7 +304,9 @@ test('Kartenprobe mit ausgelieferten Netzen, Dreiecke gegen die alte Auswahl',as
     if (x===688) assert.deepEqual([altFarbe,farbe,altTiefe,tiefe],[0,0,0,0]);
     else {
       assert(farbe < altFarbe && tiefe < altTiefe);
-      if (x===1330) assert(altFarbe-farbe>=300000 && altTiefe-tiefe>=60000);
+      // D1727. Beim Schatten zählt, was gezeichnet wird. Die Ersparnis sinkt schon,
+      // wenn weniger Werfer dastehen. 48.244 ist der Wert von 0e676f2e.
+      if (x===1330) assert(altFarbe-farbe>=300000 && tiefe<=48244);
     }
   }
   ende(); ab();

@@ -76,6 +76,7 @@ function schneisen() {
 export function baueWildwechsel(welt: Pick<Weltdaten, 'bbox' | 'wege' | 'gebaeude'>, ziele: Wildziele) {
   const wege = schneisen(), pfade = schneisen(), plaetze = schneisen(), waende = schneisen();
   const licht = schneisen(), mauer = schneisen();
+  const lager = schneisen(), tiere = schneisen(), weit = schneisen(), hausspur = schneisen();
   const zufahrten:{x:number;z:number;dx:number;dz:number;laenge:number;halb:number}[]=[];
   const wandseiten: {x:number; z:number; dx:number; dz:number; laenge:number; umlauf:number}[] = [];
   const haeuser = new Map<number, [number, number][][]>();
@@ -93,12 +94,15 @@ export function baueWildwechsel(welt: Pick<Weltdaten, 'bbox' | 'wege' | 'gebaeud
     }
   }
 
+  const [spurLat,spurLon] = wild.hausspur.punkt, spurhaus = meter([spurLat,spurLon]);
   const anschluss = (p: Punkt) => pfade.trageEin(p, wege.lotpunkt(p), frei.wechselM/2);
   for (const g of welt.gebaeude) {
     const teile = g.lod2?.koerper;
     for (const grund of teile?.length ? teile.map(k => k.grundriss) : [g.punkte]) {
       const ring = grund.map(meter);
       if (ring.length < 3) continue;
+      if (imPolygon(spurhaus,ring)) for (let i=0; i<ring.length; i++)
+        hausspur.trageEin(ring[i],ring[(i+1)%ring.length],wild.hausspur.umkreisM);
       const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
       for (let i=raster(Math.min(...xs)); i<=raster(Math.max(...xs)); i++)
         for (let j=raster(Math.min(...zs)); j<=raster(Math.max(...zs)); j++) {
@@ -156,7 +160,15 @@ export function baueWildwechsel(welt: Pick<Weltdaten, 'bbox' | 'wege' | 'gebaeud
     anschluss(p);
   }
   for (const p of ziele.funde) platz(p,frei.fundM);
-  for (const p of ziele.vorkommen) platz(p,frei.kampfM);
+  // D1727. Die Begegnung mit einem streunenden Tier beginnt bei 4,5 m
+  // (BEGEGNUNG_AB). Der Kreis der Regenten gehört hier nicht hin. Holz hält
+  // begegnungM Abstand, Kraut beginnt am zertretenen Lager.
+  for (const p of ziele.vorkommen) {
+    lager.trageEin(p,p,frei.lagerM);
+    tiere.trageEin(p,p,frei.begegnungM);
+    weit.trageEin(p,p,frei.kampfM);
+    anschluss(p);
+  }
   for (const p of ziele.kampf) platz(p,frei.kampfM);
   for (const r of ziele.reviere) platz(r.kern,frei.kampfM);
 
@@ -164,7 +176,9 @@ export function baueWildwechsel(welt: Pick<Weltdaten, 'bbox' | 'wege' | 'gebaeud
   // von Grundrissen, Wildwechseln, Straßenachsen und Spielzielen.
   function gesperrt(x: number, z: number, radius = 0, innenErlaubt = false, sockel = false) {
     if (wege.trifft(x,z,radius) || pfade.trifft(x,z,radius) ||
-        plaetze.trifft(x,z,radius) || (sockel ? mauer : waende).trifft(x,z,radius)) return true;
+        plaetze.trifft(x,z,radius) || (sockel ? lager : tiere).trifft(x,z,radius) ||
+        (hausspur.trifft(x,z,radius) && weit.trifft(x,z,radius)) ||
+        (sockel ? mauer : waende).trifft(x,z,radius)) return true;
     const liste = haeuser.get(fach(raster(x),raster(z)));
     if (!innenErlaubt && liste) for (const ring of liste) if (imPolygon([x,z],ring)) return true;
     return false;
