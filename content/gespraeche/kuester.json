@@ -507,5 +507,14 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "helfen": {"antworten": {"0": {"nach": "schrift"}}},
+      "schrift": {
+        "fassungen": [{"zeilen": [{"sagt": "Der Bleistift ist schon recht blass. Die anderen Einträge kann ich selber noch lesen."}]}],
+        "antworten": [{"nach": "buch", "text": "„Wo steht die Zeile?“"}]
+      }
+    }
   }
 }

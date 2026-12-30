@@ -8,23 +8,23 @@ import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ladeSpielinhalte } from '../tools/spielwelt.js';
-import { AUFTRAEGE as GRUNDBESTAND, ladeBestand, LAGER, spieleDurch, WESEN, type Tier } from '../tools/durchspielen.js';
-import type { Auftrag, Regent } from '../src/data/schema.js';
+import type { Tier } from '../tools/durchspielen.js';
+import { Strecke, type Auftrag, type Fassung, type Regent } from '../src/data/schema.js';
 import { type Augenblick, zuTagesbeginn } from '../src/bewohner/bedingungen.js';
 import { mitBewohner, RUHE_TAGE, vonBewohner, wortlaut } from '../src/bewohner/gedaechtnis.js';
-import { antworte, beginne, hatAnliegen, type Schritt } from '../src/bewohner/gespraech.js';
+import { antworte, beende, beginne, hatAnliegen, waehleFassung, type Schritt } from '../src/bewohner/gespraech.js';
+import { pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
 import { ablaufVon, aufenthalt, baueFahrplan, type Punkt } from '../src/bewohner/tageslauf.js';
 import { TAG_SEKUNDEN } from '../src/bewohner/uhr.js';
 import { wildbegegnungsArt } from '../src/kampf/gegnerregister.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { beiGeber, holeAb, lage, nimmAn, werteZiel } from '../src/spiel/auftraege.js';
-import { auftragstatenAus } from '../src/spiel/auftragstaten.js';
 import { folgenDerBegegnung } from '../src/spiel/begegnungen.js';
 import { getrunken, schoepfe, schuetteAus, stelleHin, trage, wasserlage, weichtVor } from '../src/spiel/eimer.js';
 import { endenAktiv, endenlage, entscheidungReif } from '../src/spiel/enden.js';
 import { reviereBeiRast } from '../src/spiel/fahlmoos-zuwanderung.js';
 import { offenerFund } from '../src/spiel/fundstelle.js';
-import { regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
+import { fehlende, regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
 import { istKleintier, reinigeKleintier, vertreibeKleintier } from '../src/spiel/kleintiere.js';
 import { fuelleMarke, markenLadung } from '../src/spiel/marke.js';
 import { adresseFuer, ankunft, inRegion, nachbarAn, regionAusSuche, schalterAn } from '../src/spiel/region.js';
@@ -33,14 +33,17 @@ import { unberuehrtAnteilVon, vermerkeBegegnung } from '../src/spiel/reviere.js'
 import { exportiere, importiere } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
 import { erwartetSpieler, stehtBeimWolf, stueckausgang, type Stueckausgang } from '../src/spiel/stueck.js';
+import { talwandelBeiRast } from '../src/spiel/talwandel.js';
 import { stationstext, stationVon } from '../src/spiel/wanderfiguren.js';
 import { regentenAktionen } from '../src/ui/regentenEingabe.js';
 import { vorkommenSaatId } from '../src/world/vorkommen-id.js';
 import reinigen from '../content/reinigen.json';
+import streckeRoh from '../content/strecken/weg-nach-brannburg.json';
 
 const suche = process.argv[2];
 if (!suche?.startsWith('?')) {
-  for (const zusatz of ['', '&stueck=1', '&aschefeld=1&bewohner=1', '&aschefeld=1', '&aschefeld=1&stueck=1']) {
+  for (const zusatz of ['', '&stueck=1', '&aschefeld=1&bewohner=1', '&aschefeld=1', '&aschefeld=1&stueck=1',
+    '&questsprache=1&aschefeld=1', '&questsprache=1&stueck=1']) {
     const adresse = '?enden=1' + zusatz;
     test(adresse, t => {
       const ausgabe = execFileSync(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url), adresse], { encoding: 'utf8' });
@@ -53,19 +56,49 @@ if (!suche?.startsWith('?')) {
 }
 
 async function durchgang() {
-  const { AUFTRAEGE, BEWOHNER, ENDEN, FRAGMENTE, FUNDTEXTE, GESPRAECHE, ORTE, REGIONEN, REGENTEN,
+  const { AUFTRAEGE: GRUNDBESTAND, ladeBestand, LAGER, spieleDurch, WESEN } = await import('../tools/durchspielen.js');
+  const { auftragstatenAus } = await import('../src/spiel/auftragstaten.js');
+  const { oentalWegtext } = await import('../src/spiel/oental-wegtext.js');
+  const { AUFTRAEGE, BEWOHNER, ENDEN, FRAGMENTE, FUNDTEXTE, GEGENSTAENDE, GESPRAECHE, ORTE, REGIONEN, REGENTEN,
     REVIERWELT, REVIERREGELN, STUECK, WANDERFIGUREN, nachMetern, regionsMasse } = await ladeSpielinhalte();
   const { BEWOHNER_AN } = await import('../src/bewohner/gang.js');
   const bestand = await ladeBestand();
   const regionen = ['oental', 'fahlmoos', ...(schalterAn('aschefeld', suche) ? ['aschefeld'] : [])];
   const auftraege = AUFTRAEGE.filter(a => regionen.includes(a.region));
   const je = new Map(auftraege.map(a => [a.id, a]));
+  const questsprache = schalterAn('questsprache', suche);
+  if (questsprache) assert(BEWOHNER_AN, 'Die Geschichten brauchen die Gespräche');
   assert.equal(!!STUECK, schalterAn('stueck', suche));
-  assert.deepEqual(AUFTRAEGE, STUECK ? [STUECK.auftrag, ...GRUNDBESTAND] : GRUNDBESTAND);
+  // Im Stück sind auch die Bezüge zum Eimer und seinen Trinkern auflösbar.
+  if (questsprache && STUECK) {
+    const daten: Bestand = {
+      orte: ORTE, auftraege: new Set(AUFTRAEGE.map(a => a.id)), fragmente: new Set(FRAGMENTE.keys()),
+      regenten: new Set(REGENTEN.keys()), gegenstaende: new Set(GEGENSTAENDE.keys()), gespraeche: GESPRAECHE,
+      begegnungen: new Set([STUECK.wolf.id]), trinkende: new Set(STUECK.eimer?.trinken.map(t => t.wer)),
+      lager: new Set(LAGER.map(l => l.id)),
+      merkerVon: id => {
+        const name = BEWOHNER.get(id)?.gespraech ?? WANDERFIGUREN.find(f => 'wanderfigur-' + f.id === id)?.gespraech;
+        const g = name && GESPRAECHE.get(name);
+        return g ? new Set(Object.keys(g.merker)) : undefined;
+      },
+    };
+    assert.deepEqual([...GESPRAECHE.values()].flatMap(g => pruefeGespraech(g, daten)), []);
+    assert.deepEqual(WANDERFIGUREN.flatMap(f => pruefeWanderfigur(f, daten)), []);
+  }
+  const basis = STUECK ? [STUECK.auftrag, ...GRUNDBESTAND] : GRUNDBESTAND;
+  if (!questsprache) assert.deepEqual(AUFTRAEGE, basis);
+  else {
+    const vertrag = ({ id, geber, region, vorher, ziel, belohnung }: Auftrag) => ({ id, geber, region, vorher, ziel, belohnung });
+    assert.deepEqual(AUFTRAEGE.map(vertrag), basis.map(vertrag));
+  }
   assert.equal(je.size, auftraege.length);
   assert(endenAktiv(ENDEN, suche));
   assert.equal(ENDEN.ort.region, regionen.at(-1));
   const fundorte = new Set<string>(), enden = new Set<string>(), knoten = new Set<string>();
+  const probenhinweis = 'Das Speisewasser, das Winterhaar und die Stammkarte, die würd ich mitnehmen. Vielleicht geht’s dann auch ohne Gewalt.';
+  const heizer = je.get('wo-der-dachs-war')?.geber;
+  let vorDemWerksleib: Fassung | undefined;
+  const heizerlagen = new Set<string>();
   let schritte = 0, wege = 0;
   function lade(s: Spielstand, wo: string): Spielstand {
     const r = importiere(exportiere(s).text, ergaenzeStand);
@@ -86,6 +119,7 @@ async function durchgang() {
     assert(von.nachbarn.some(n => nachbarAn(von, n.seite, suche) === region), s.region + ' → ' + region);
     const adresse = adresseFuer(region, suche);
     assert.equal(regionAusSuche(adresse), region);
+    assert.equal(schalterAn('questsprache', adresse), questsprache);
     assert.equal(schalterAn('stueck', adresse), !!STUECK);
     const { breite, tiefe } = regionsMasse(nach.bbox);
     return lade({ ...s, region, position: ankunft(nach, s.region, breite, tiefe) }, region);
@@ -163,6 +197,19 @@ async function durchgang() {
       const { knoten: k, antworten } = x.lauf;
       assert(!weg.includes(k) && antworten.length, id + ' Sackgasse ' + k);
       knoten.add(k);
+      if (questsprache && id === heizer) {
+        const zeilen = x.lauf.fassung.zeilen.map(z => z.sagt);
+        if (s.regenten.includes('werksleib')) {
+          assert(!zeilen.includes(probenhinweis), k);
+          if (k === 'nach-dachs-feuer') {
+            assert.deepEqual(zeilen, ['Und das Feuer?']);
+            if (s.besiegt.includes('regent:werksleib') && !s.geheilt.includes('werksleib')) heizerlagen.add('früher Sieg');
+          }
+        } else if (k === 'nach-dachs-feuer') {
+          assert(zeilen.includes(probenhinweis), k);
+          vorDemWerksleib = x.lauf.fassung;
+        }
+      }
       return antworten.flatMap(w => folge(s, antworte(d!, w, { ...jetzt, ...blick(s, id), tut: jetzt.tut }), [...weg, k]));
     }
     return { stand, wege: folge(stand, beginne(d, jetzt), []) };
@@ -286,6 +333,13 @@ async function durchgang() {
       for (const wasser of ['voll', 'leer', 'vor der Bitte']) {
         let s = wasser === 'vor der Bitte' ? start : zugesagt;
         if (ausgang !== 'umgangen') s = begegnung(s, { ...wolf, x, z }, wolf.gegnerart, ausgang === 'gereinigt');
+        if (questsprache && ausgang !== 'umgangen') {
+          // Der Kampf allein ist kein Fund. Es darf noch keinen Lohn geben.
+          for (const r of treffe(s, a).wege) {
+            assert.notEqual(r.auftraege[a.id], 'abgeholt', ausgang);
+            assert.equal(r.beutel.quellwasser, s.beutel.quellwasser);
+          }
+        }
         s = lies(s, a.ziel.fragment);
         assert.equal(stueckausgang(STUECK, s), ausgang);
         if (wasser !== 'vor der Bitte') {
@@ -301,6 +355,38 @@ async function durchgang() {
         }
         const rueckkehr = treffe(s, a).wege;
         assert(rueckkehr.length);
+        if (questsprache && wasser === 'voll') {
+          const d = GESPRAECHE.get('magd')!;
+          const amMorgen = (r: Spielstand) => {
+            const morgen = lade({ ...r, bewohner: { ...r.bewohner!, uhr: mittag + 1 } }, 'Am nächsten Morgen');
+            return beginne(d, blick(morgen, a.geber)).lauf?.knoten;
+          };
+          if (ausgang === 'gereinigt') {
+            // Fenster mitten in der Übergabe schließen und den gespeicherten Stand wieder öffnen.
+            const jetzt = blick(s, a.geber), einstieg = beginne(d, jetzt);
+            assert.equal(einstieg.lauf?.knoten, 'nach-rein');
+            assert(!einstieg.wirkungen.some(w => w.art === 'auftrag'));
+            const abbruch = beende({ ...jetzt, gedaechtnis: einstieg.gedaechtnis });
+            const neu = lade({ ...s, bewohner: mitBewohner(s.bewohner, jetzt.tag, a.geber, abbruch.gedaechtnis) }, 'Abbruch');
+            const wieder = treffe(neu, a).wege;
+            assert(wieder.some(r => r.auftraege[a.id] === 'abgeholt' && r.eimer?.wo === 'abgegeben'));
+            for (const r of wieder) assert.equal(vonBewohner(r.bewohner, a.geber).merker['wolf-geht'], undefined);
+          }
+          const kippt = rueckkehr.filter(r => vonBewohner(r.bewohner, a.geber).merker['wasser-weg'] !== undefined);
+          assert(kippt.length, ausgang + ' ohne Wahl beim Wasser');
+          for (const r of kippt) {
+            assert.equal(r.auftraege[a.id], 'abgeholt');
+            assert.equal(r.beutel.quellwasser, s.beutel.quellwasser, 'Lohn trotz Ausschütten nach ' + ausgang);
+            assert.equal(holeAb(r, a), null);
+            assert.equal(amMorgen(r), 'morgen-ohne-wasser');
+          }
+          for (const was of ['oben', 'unterwegs', 'geschwiegen']) {
+            const r = rueckkehr.find(r => r.eimer?.wo === 'abgegeben' &&
+              vonBewohner(r.bewohner, a.geber).merker['eimer-' + was] !== undefined);
+            assert(r, ausgang + ' ohne ' + was);
+            assert.equal(amMorgen(r), 'morgen-' + was);
+          }
+        }
         for (let r of rueckkehr) {
           if (r.auftraege[a.id] !== 'abgeholt') r = besuche(r, a, false);
           const saat = je.get('nach-vorher-schmecken')!;
@@ -342,6 +428,13 @@ async function durchgang() {
     const stand = lade({ ...s, ...neu, position: meter(s.region, r.ort, r.id) }, r.id + ' ' + tat);
     for (const k of r.reinkulturen) assert.equal(stand.beutel[k] ?? 0, (s.beutel[k] ?? 0) - Number(tat !== 'sieg'), k);
     assert.equal(regentenfortschritt(r, stand, tat), null);
+    if (questsprache && r.id === 'werksleib' && BEWOHNER_AN && !STUECK && tat !== 'umschreiben') {
+      // Das Winterhaar ist vor direkter Reinigung schon abgeholt. Die tatsächlich gehörte
+      // Fassung muss allein am Weltstand scheitern, auch ohne die Pause für gehörte Sätze.
+      assert(heizer && vorDemWerksleib, 'Probenhinweis vor dem Werksleib nicht erreicht');
+      assert.equal(waehleFassung([vorDemWerksleib], blick(stand, heizer), true), undefined, tat);
+      heizerlagen.add(tat);
+    }
     return stand;
   }
   function schliesseAb(s: Spielstand) {
@@ -402,9 +495,132 @@ async function durchgang() {
       }
     }
   }
+  // Die Hauptlinie auch ohne Nebenaufträge. Die Proben können in jeder Reihenfolge
+  // eintreffen, vor oder nach dem Sieg, mit und ohne vorherige Bitte des Gebers.
+  function hauptlinie() {
+    const strecke = Strecke.parse(streckeRoh), r = regent(strecke.region);
+    const kerbe = je.get('die-letzte-kerbe')!, wehr = je.get('das-stehende-wasser')!;
+    const stau = je.get('was-im-stau-liegt')!, danach = je.get('was-danach-waechst')!;
+    const proben = r.reinkulturen.map(stoff => {
+      const quellen = auftraege.filter(a => a.region === r.region && a.belohnung[stoff]);
+      assert.equal(quellen.length, 1, stoff);
+      const a = quellen[0];
+      assert(a.ziel.art === 'finde' && FRAGMENTE.has(a.ziel.fragment), stoff);
+      return { a, stoff, fund: a.ziel.fragment };
+    });
+    const hinweis = (s: Spielstand) => {
+      const weg = oentalWegtext(s.region, s);
+      assert(weg && weg.text.trim(), 'Kein Hinweis ' + JSON.stringify(s.auftraege));
+      return weg;
+    };
+    const saal = ORTE.get(strecke.ankunft.zuflucht)!;
+    const station = (id: string, stand: Spielstand) =>
+      stationVon(WANDERFIGUREN.find(f => f.id === id)!, stand);
+    function rast(s: Spielstand) {
+      return lade({ ...s, ...talwandelBeiRast(s), position: meter(s.region, saal.ort, saal.id),
+        letzteZuflucht: saal.id, orte: [...new Set([...s.orte, saal.id])] }, saal.id);
+    }
+    let s = lade(LEERER_STAND, 'Talweg');
+    assert.match(hinweis(s).text, /Furt.*Magd/);
+    for (const ort of strecke.stationen) {
+      s = lade({ ...s, position: meter(s.region, ort.ort, ort.id) }, ort.id);
+      if (ort.fragment) s = lies(s, ort.fragment);
+    }
+    const magd = proben.find(p => p.a.geber === strecke.ankunft.bewohner)!;
+    const ankunft = treffe(s, magd.a).wege;
+    assert(ankunft.length);
+    for (const weg of ankunft) assert.match(hinweis(weg).text, /Saal/);
+    s = rast(ankunft.at(-1)!);
+    assert.equal(hinweis(s).text, saal.text);
+    assert.match(saal.text, /Wirt/);
+    s = besuche(s, kerbe, true);
+    assert.equal(hinweis(s).text, kerbe.text);
+    s = besuche(lies(s, 'pegellatte'), kerbe, false);
+    assert.match(hinweis(s).text, /Werkstor/);
+    assert.equal(lage(stau, s.auftraege, taten(s)), 'gesperrt');
+    s = besuche(s, wehr, true);
+    assert.equal(hinweis(s).text, wehr.text);
+    for (const id of ['pegelwartin', 'zaehler']) assert.equal(station(id, s), 0);
+    s = besuche(lies(s, 'stauwehr'), wehr, false);
+    for (const id of ['pegelwartin', 'zaehler']) assert.equal(station(id, s), 1);
+    s = besuche(s, stau, true);
+    assert.equal(lage(danach, s.auftraege, taten(s)), 'gesperrt');
+
+    let abschluesse = 0;
+    function ausgang(stand: Spielstand, direkt: boolean) {
+      const neu = entscheide(stand, r, direkt ? 'reinigen' : 'umschreiben');
+      if (direkt) {
+        assert.equal(station('bote-erbe', neu), null, 'Das Silo steht noch im Wasser');
+        assert.equal(station('zaehler', neu), null, 'Das Becken ist noch voll');
+        const trocken = rast(neu);
+        assert.equal(station('bote-erbe', trocken), 1);
+        assert.equal(station('zaehler', trocken), 3);
+      }
+      const protokoll = protokollNachAnsprache(neu, r, true);
+      assert.equal(protokoll, FLUSSVATER_PROTOKOLL.id);
+      assert.match(hinweis(neu).text, direkt ? /Flussvater ansprechen/ : /Protokoll am Wehr lesen/);
+      let ende = lade({ ...neu, fragmente: [...neu.fragmente, protokoll] }, protokoll);
+      assert.equal(!!werteZiel(stau.ziel, taten(ende)).direktGereinigt, direkt);
+      if (direkt) ende = besuche(ende, stau, false);
+      if (!ende.auftraege[danach.id]) ende = besuche(ende, danach, true);
+      ende = besuche(ende, danach, false);
+      for (const a of [kerbe, wehr, stau, danach, ...proben.map(p => p.a)]) {
+        assert.equal(lage(a, ende.auftraege, taten(ende)), 'abgeholt', a.id);
+        assert.equal(holeAb(ende, a), null, a.id);
+      }
+      if (direkt) assert.match(hinweis(ende).text, /Saal/);
+      assert.equal(oentalWegtext(ende.region, rast(ende)), undefined);
+      abschluesse++;
+    }
+    function sucheProben(stand: Spielstand, rest: typeof proben) {
+      const fehlt = fehlende(r, stand), weg = hinweis(stand);
+      assert.deepEqual(new Set(fehlt), new Set(rest.map(p => p.stoff)));
+      assert.equal(weg.proben?.length, proben.length);
+      assert.equal(weg.proben?.filter(p => !p.vorhanden && p.hinweis.trim()).length, rest.length);
+      if (!stand.regenten.includes(r.id)) {
+        assert.equal(regentenAktionen(r, stand, false).includes('reinigen'), !rest.length);
+        if (!rest.length) ausgang(stand, true);
+        let sieg = entscheide(stand, r, 'sieg');
+        assert.equal(protokollNachAnsprache(sieg, r, true), undefined);
+        for (const id of ['pegelwartin', 'bote-erbe']) assert.equal(station(id, sieg), null, id + ' vor der Rast');
+        sieg = besuche(sieg, stau, false);
+        assert.match(hinweis(sieg).text, /Saal/);
+        sieg = besuche(rast(sieg), danach, true);
+        assert.equal(station('pegelwartin', sieg), 2);
+        assert.equal(station('bote-erbe', sieg), 0);
+        assert.equal(lage(danach, sieg.auftraege, taten(sieg)), 'angenommen');
+        sucheProben(sieg, rest);
+      } else {
+        assert.equal(regentenAktionen(r, stand, false).includes('umschreiben'), !rest.length);
+        if (!rest.length) ausgang(stand, false);
+      }
+      for (const p of rest) for (const vorher of [false, true]) {
+        let mit = vorher ? lies(stand, p.fund) : stand;
+        mit = besuche(mit, p.a, true);
+        if (!vorher) {
+          assert.equal(lage(p.a, mit.auftraege, taten(mit)), 'angenommen');
+          assert(hinweis(mit).proben?.some(z => !z.vorhanden && z.hinweis.trim()));
+          mit = lies(mit, p.fund);
+        }
+        assert.equal(lage(p.a, mit.auftraege, taten(mit)), 'erfuellt');
+        assert(!mit.beutel[p.stoff], 'Probe schon am Fundort ' + p.fund);
+        mit = besuche(mit, p.a, false);
+        assert.equal(mit.beutel[p.stoff], 1, p.stoff);
+        sucheProben(mit, rest.filter(x => x !== p));
+      }
+    }
+    sucheProben(s, proben);
+    // Sechs Reihenfolgen × acht Fundkombinationen × (direkt oder Sieg mit 0–3 Proben).
+    assert.equal(abschluesse, 6 * 8 * 5);
+    console.log(abschluesse, 'Abschlüsse im Œntal');
+  }
+  if (questsprache && !STUECK) hauptlinie();
   const startstaende = anfaenge();
   for (const s of startstaende) spiele(s, 0);
   assert.equal(wege, startstaende.length * 3 ** regionen.length);
+  if (questsprache && BEWOHNER_AN && !STUECK && regionen.includes('aschefeld')) {
+    assert.deepEqual(heizerlagen, new Set(['früher Sieg', 'sieg', 'reinigen']));
+  }
   assert.deepEqual([...enden].sort(), ['uebernehmen', 'vollenden', 'zurueckdrehen']);
   for (const [id] of FUNDTEXTE) if (regionen.includes(FRAGMENTE.get(id)?.region ?? FLUSSVATER_PROTOKOLL.region)) assert(fundorte.has(id), id);
 

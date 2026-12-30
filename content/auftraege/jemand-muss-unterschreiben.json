@@ -12,5 +12,8 @@
     "zaunbatterie": 1,
     "harzverband": 1
   },
-  "vorher": "fassung-null"
+  "vorher": "fassung-null",
+  "questsprache": {
+    "text": "72 Stunden. Und hinten lauter Haken. Verlängern ist nicht meine Abteilung. Falls Sie den Werksleib noch nicht gestellt haben, tun Sie das im Kesselhaus. Und melden Sie sich bei mir ab. Mir fehlt sonst wieder eine Uhrzeit im Buch."
+  }
 }

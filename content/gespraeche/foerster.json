@@ -458,5 +458,72 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "halfter": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "1": {"sagt": "Das Ross ist auch befallen. Solang das so ist, lässt es keinen hin."},
+              "0": {"sagt": "Dann probieren Sie’s. Wenn die drei Ruhe geben, gehört Ihnen das Halfter bei mir daheim."}
+            }
+          }
+        }
+      },
+      "schon": {
+        "fassungen": [
+          {
+            "zeilen": [
+              {"sagt": "Dann waren das die zwei, die ich oben gesehen hab. Jeder für sich, da hab ich mich schon gewundert."},
+              {
+                "sagt": "Ich hab da noch das Halfter vom letzten Ross vom Hof, das nehmen Sie. Bloß ist das Ross auch befallen, und vorher lässt es sich keins anlegen."
+              }
+            ],
+            "wenn": [{"art": "nicht", "b": {"art": "heile", "regent": "flussvater"}}]
+          },
+          {
+            "zeilen": [
+              {
+                "sagt": "Da ist das Halfter vom letzten Ross vom Hof. Jetzt, wo der Befall weg ist, können Sie’s ihm anlegen. Fetten sollt man’s halt noch."
+              }
+            ],
+            "wenn": [{"art": "heile", "regent": "flussvater"}]
+          }
+        ]
+      },
+      "nach-fels-kerben": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Drei Tage also. Und kein Feuer, das hätte man von hier gesehen."}}}}},
+      "nach-fels-hinauf": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Ist er dem Pfeil gefolgt, dann ist er aus meinem Revier draußen."}}}}},
+      "nach-keiler-halfter": {
+        "fassungen": [
+          {
+            "zeilen": [
+              {"sagt": "Das Halfter hab ich gleich mitgenommen. Fetten müsste man es noch."},
+              {
+                "sagt": "Das Ross geht weit herum, wo es heute steht, weiß ich nicht. Befallen ist es auch. Bevor das nicht heraus ist, lässt es sich kein Halfter anlegen."
+              }
+            ],
+            "wenn": [{"art": "nicht", "b": {"art": "heile", "regent": "flussvater"}}]
+          },
+          {
+            "zeilen": [
+              {
+                "sagt": "Da ist das Halfter vom letzten Ross vom Hof. Jetzt, wo der Befall weg ist, können Sie’s ihm anlegen. Fetten sollt man’s halt noch."
+              }
+            ],
+            "wenn": [{"art": "heile", "regent": "flussvater"}]
+          }
+        ]
+      },
+      "befall": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Eine gesunde Sau zieht weiter. Die drei bleiben, bis die letzte Tanne draußen ist. Das kommt vom Befall."}
+            }
+          }
+        }
+      }
+    }
   }
 }

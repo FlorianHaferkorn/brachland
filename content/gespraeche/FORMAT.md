@@ -61,7 +61,22 @@ Geprüft in `../../tests/wandergespraeche.test.ts`.
 - `tut` nimmt nur die Tätigkeiten aus `TAETIGKEITEN` in `src/data/schema.ts`. Eine neue braucht einen Clip und damit Code.
 - Ob ein Weg durch Mauern oder Wasser führt, prüft kein Schema. Vor der Abgabe mit `tools/mess/terrassenraster.ts` und im Spiel ansehen.
 
+## Questsprache (D1726)
+
+`?questsprache=1` schaltet die Bewohner ein. Das Stück bleibt separat zuschaltbar.
+In der vorhandenen JSON-Datei enthält `questsprache` nur die Änderungen. Objekte ergänzen Felder,
+Listen ersetzen die ganze Liste. Ein Objekt mit Ziffern als Schlüsseln ändert einzelne Listeneinträge
+(ab 0). So bleibt etwa bei Loferers zweiter Frage der Wortlaut stehen, nur Ziel und Merker ändern sich.
+`questfassung` in `src/data/schema.ts` setzt die Daten vor der Schemaprüfung zusammen.
+`tests/geschichte.test.ts` prüft auch die Verweise und Erreichbarkeit dieser Gesprächsfassung.
+
+| Vorlage im Projekt | Übernahme ins Spiel | Grenze oder Abweichung |
+|---|---|---|
+| `docs/design/BRACHLAND_Bewohner_v1.md` §3–5 und `pegelwartin.json` | Wortwahl und Beziehungen je Figur. Die Wartin fragt nach dem Versprechen am Gleis und nach der Auskunft des Wirts, wenn sie im Gedächtnis stehen. | Sie kennt keine ungewählten Antworten. |
+| `docs/design/BRACHLAND_Quests_v1.md` §2.7 und `content/gegenstaende/saatgut-rein.json` | Der trockene Bestand liegt noch plombiert im Hof. Die Magd will den Beutel vom jüngsten Sack, Spielgewicht 0,5 kg. | Nur die Probe geht mit. Wie bei Wasser und V3 erfolgt die Buchung beim Geber. |
+| `content/fragmente/stauwehr.json`, `src/world/staubecken.ts` und `src/spiel/talwandel.ts` | Hängengebliebenes Treibholz bezeugt den Stau auch nach einem frühen Sieg. Stationen im trockenen Tal gelten erst nach der Rast. | Die Lesestelle beschreibt die Spur. Den Wasserstand schaltet weiter die vorhandene Rastregel um. |
+
 ## Grenzen
 
-Eine Bemerkung hat genau eine Zeile. Zu sehen ist alles nur mit `?bewohner=1` oder `?stueck=1`. Das Muster spricht im Ton des
+Eine Bemerkung hat genau eine Zeile. Zu sehen ist alles mit `?bewohner=1`, `?questsprache=1` oder `?stueck=1`. Das Muster spricht im Ton des
 Schmieds, ist aber kein freigegebener Text; für den Wortlaut gelten Flos Sprachregel und die Stimmen aus `BRACHLAND_Bewohner_v1` (D861).

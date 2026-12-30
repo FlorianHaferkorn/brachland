@@ -5,5 +5,8 @@
   "titel": "Im Glockenstuhl",
   "text": "Die Glocke hängt noch. Darunter steht das Wasser bis zur dritten Sprosse. Jemand hat mit Kreide Striche an den Balken gemacht, einen je Tag, und nach dem einundvierzigsten aufgehört. Der Klöppel ist mit Draht festgebunden.",
   "fundstelle": "ruine",
-  "fund": { "gegenstand": "zettel-harz-auf-leinen", "menge": 1 }
+  "fund": { "gegenstand": "zettel-harz-auf-leinen", "menge": 1 },
+  "questsprache": {
+    "text": "Die Glocke hängt noch. Bis zur dritten Sprosse hängt Schlamm an der Leiter. Jemand hat mit Kreide Striche an den Balken gemacht, einen je Tag, und nach dem einundvierzigsten aufgehört. Der Klöppel ist mit Draht festgebunden."
+  }
 }

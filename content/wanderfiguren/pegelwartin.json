@@ -34,5 +34,15 @@
       "blick": 37,
       "text": "Unter der letzten Zahl an der Wand ist ein Strich. Sie grüßt, aber stehen bleibt sie nicht. „Ich hab noch zu tun“, sagt sie. Unten wird das Wasser klar. Sie geht auf der anderen Seite vom Haus vorbei, da sieht man es nicht."
     }
-  ]
+  ],
+  "questsprache": {
+    "stationen": {
+      "0": {
+        "danach": {
+          "text": "Sie hat die Kreide in der Hand, aber sie schreibt nicht. „Die Latte hab ich schon zweimal abgelesen. Was schreib ich denn jetzt hin?“"
+        }
+      },
+      "2": {"nachTalwandel": true}
+    }
+  }
 }

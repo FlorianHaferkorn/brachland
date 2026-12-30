@@ -12,5 +12,8 @@
     "reinkultur": 1,
     "quellwasser": 3
   },
-  "vorher": "was-im-stau-liegt"
+  "vorher": "was-im-stau-liegt",
+  "questsprache": {
+    "text": "Zum Umschreiben müssen die drei Proben ans Wehr. Das Saatgut hat die Magd, die Quellwasserprobe der Wirt. Nach dem Katalysator V3 fragen Sie den Wart im Steinbruch. Wenn Sie die Proben schon eingesetzt haben, erzählen Sie mir, was sich am Stau tut."
+  }
 }

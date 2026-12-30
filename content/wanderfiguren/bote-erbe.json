@@ -38,5 +38,17 @@
       "blick": -69,
       "text": "Er steht am Hof, die Stiefel sind immer noch sauber. Er nennt eine Zahl und wartet. Als von Ihnen nichts kommt, nickt er und schreibt sie sich selber auf."
     }
-  ]
+  ],
+  "questsprache": {
+    "stationen": {
+      "0": {"nachTalwandel": true},
+      "1": {
+        "text": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist. „Sie haben es also zu Ende geschrieben“, sagt er. Er misst weiter.",
+        "nachTalwandel": true
+      },
+      "2": {
+        "text": "Er wartet am Weg ins Moos, die Stiefel sind immer noch sauber. „Im Fahlmoos liegt eine, die brütet“, sagt er. „Unser Angebot am Wehr ist einfach. Sie lassen die drei Proben liegen, dafür hört wieder etwas auf Sie. Der Handel gilt dort weiter.“ Dann nennt er eine Zahl und schaut, ob Ihnen die etwas sagt."
+      }
+    }
+  }
 }

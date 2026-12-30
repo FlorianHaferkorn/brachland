@@ -148,8 +148,10 @@ export async function probe(t: TestContext, vorDemLaden?: number[], seitenPad = 
   let zeit = 0;
   let nummer = 0;
   const bilder = new Map<number, FrameRequestCallback>();
+  // Auch Bibliotheken, die über window.navigator lesen, sehen dasselbe Testgerät.
+  const navigator = { maxTouchPoints: 0, getGamepads: () => [aktuell && { ...aktuell }] };
   const fenster = Object.assign(new Fenster(), {
-    HTMLIFrameElement: class {},
+    navigator, HTMLIFrameElement: class {},
     requestAnimationFrame: (cb: FrameRequestCallback) => { bilder.set(++nummer, cb); return nummer; },
     cancelAnimationFrame: (id: number) => bilder.delete(id),
   });
@@ -167,16 +169,19 @@ export async function probe(t: TestContext, vorDemLaden?: number[], seitenPad = 
     requestAnimationFrame: fenster.requestAnimationFrame, cancelAnimationFrame: fenster.cancelAnimationFrame, IS_REACT_ACT_ENVIRONMENT: true,
   };
   Object.assign(globals, dom);
-  Object.defineProperty(globals, 'navigator', { configurable: true, value: { getGamepads: () => [aktuell && { ...aktuell }] } });
+  Object.defineProperty(globals, 'navigator', { configurable: true, value: navigator });
   t.mock.method(performance, 'now', () => zeit);
   const anker = dokument.body.appendChild(dokument.createElement('div'));
   anker.setAttribute('data-probewurzel', '');
   const root = createRoot(anker as unknown as Element);
   t.after(async () => {
-    await act(() => root.unmount());
-    for (const key of [...Object.keys(dom), 'navigator']) {
-      if (alt[key]) Object.defineProperty(globals, key, alt[key]);
-      else delete globals[key];
+    try {
+      await act(() => root.unmount());
+    } finally {
+      for (const key of [...Object.keys(dom), 'navigator']) {
+        if (alt[key]) Object.defineProperty(globals, key, alt[key]);
+        else delete globals[key];
+      }
     }
   });
 

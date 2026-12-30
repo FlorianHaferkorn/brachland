@@ -633,5 +633,11 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "s3-wieder": {"antworten": {"1": {"nach": "s3-schweigen"}}},
+      "s3-schweigen": {"fassungen": [{"zeilen": [{"tut": "Sie schiebt die Kiste mit dem Fuß zu Ihnen herüber. Dann siebt sie weiter."}]}]}
+    }
   }
 }
