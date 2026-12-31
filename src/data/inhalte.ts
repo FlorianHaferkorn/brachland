@@ -18,6 +18,7 @@ import { AUSRUESTUNG_AN, schalterAn } from '../spiel/region.js';
 import ENDEN_ROH from '../../content/enden.json';
 import EIMER_ROH from '../../content/stueck/der-eimer.json';
 import { stueckAktiv } from '../spiel/stueck.js';
+import { satzfassung } from '../spiel/saetze.js';
 import { erstelle, type Kaempfer, type MoveDef, type Band } from '../engine/battle.js';
 import { mutationBei, werteBei, STUFE_MAX } from '../spiel/fortschritt.js';
 
@@ -44,7 +45,7 @@ function lade<T>(roh: Roh, schema: { parse: (x: unknown) => T }, was: string): M
   const karte = new Map<string, T>();
   for (const [pfad, wert] of Object.entries(roh)) {
     try {
-      const geprueft = schema.parse(questfassung(wert, questsprache));
+      const geprueft = schema.parse(questfassung(satzfassung(pfad.replace(/^(\.\.\/)+/, ''), wert), questsprache));
       karte.set((geprueft as { id: string }).id, geprueft);
     } catch (e) {
       throw new Error(`${was} ${pfad} passt nicht ins Schema: ${String(e)}`);
@@ -63,7 +64,7 @@ export const GEGENSTAENDE = lade(gegenstandRoh, Gegenstand, 'Gegenstand');
 if (!AUSRUESTUNG_AN) for (const [id, g] of GEGENSTAENDE) if (g.nurAusruestung) GEGENSTAENDE.delete(id);
 export const FRAGMENTE = lade(fragmentRoh, Fragment, 'Fragment');
 /** D809: „Der Eimer“, nur mit `?stueck=1`. Fundstücke und Auftrag stehen dann im normalen Bestand. */
-export const STUECK = stueckAktiv(typeof location === 'undefined' ? '' : location.search) ? Stueck.parse(EIMER_ROH) : null;
+export const STUECK = stueckAktiv(typeof location === 'undefined' ? '' : location.search) ? Stueck.parse(satzfassung('content/stueck/der-eimer.json', EIMER_ROH)) : null;
 for (const f of STUECK?.fragmente ?? []) FRAGMENTE.set(f.id, f);
 const protokoll = FLUSSVATER_PROTOKOLL;
 if (FRAGMENTE.has(protokoll.id) || REGENTEN.get(protokoll.regent)?.region !== protokoll.region) {
@@ -92,7 +93,7 @@ export const GESPRAECHE = lade(gespraechRoh, Gespraech, 'Gespräch');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
 export const WANDERFIGUREN = [...lade(wanderfigurRoh, Wanderfigur, 'Wanderfigur').values()];
 /** D801: die drei Enden, ihre Fäden und der Ort der Entscheidung. Rechnung in `spiel/enden.ts`. */
-const ENDEN_DATEN = Enden.parse(questfassung(ENDEN_ROH, questsprache));
+const ENDEN_DATEN = Enden.parse(questfassung(satzfassung('content/enden.json', ENDEN_ROH), questsprache));
 /** Mit `?aschefeld=1` fällt die Entscheidung am Werksleib (ADR-0023), sonst am Steigrohr. */
 export const ENDEN = schalterAn('aschefeld') ? endenImAschefeld(ENDEN_DATEN) : ENDEN_DATEN;
 

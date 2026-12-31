@@ -595,7 +595,7 @@ export interface Kaempfer {
   seitWurf?: number;
   /**
    * D376: Zustand nach der Creature-Bible §3. Ohne Angabe gilt ein Tier (Gegner mit `elemente`) als
-   * befallen; `verhaertet` lässt sich nur mit Reinkultur reinigen, `rueckgefuehrt` ist gereinigt.
+   * befallen; `verhaertet` lässt sich nur mit Reinkultur reinigen, `rueckgefuehrt` trägt kein Geflecht mehr.
    */
   zustand?: 'befallen' | 'verhaertet' | 'rueckgefuehrt' | 'wirtTot';
   /** D376: Fortschritt der Reinigung, 0…1 — bleibt am Tier, verfällt ohne Kanal. */
@@ -611,7 +611,9 @@ export interface Kaempfer {
    * D376: Wie einer aus dem Kampf ging. `phase === 'gefallen'` heisst seit D376 „aus dem Kampf“;
    * gereinigt steht hier. Ohne Angabe: besiegt, wie bisher. D426: `verschont` — ein Mensch, der aufgab und ging.
    */
-  ausgang?: 'gereinigt' | 'verschont';
+  ausgang?: 'gereinigt' | 'erloest' | 'verschont';
+  /** D1802: Der gelungene Griff endet mit `erloest`, das Tier stirbt daran. Griff, Dauer und Kosten bleiben gleich. */
+  nurErloesen?: boolean;
   /** D426: Sekunden seit der Aufgabe (erster Haltungsbruch eines Menschen); ohne Angabe kämpft er. */
   aufgegeben?: number;
   /** D944: Umgeht gerade ein Hindernis: Seite, Meter bis zum Seitenwechsel, Länge dieses Versuchs, Kurs (rad). */
@@ -1704,7 +1706,7 @@ export const REINIGEN: ReinigenWerte = ReinigenDaten.parse(REINIGEN_ROH);
 
 export interface MarkenEreignis {
   /** `getroffen`: ein Treffer hat den Kanal gebrochen; `geloest`: die Spielerin hat selbst gelöst. */
-  art: 'begonnen' | 'gereinigt' | 'getroffen' | 'geloest';
+  art: 'begonnen' | 'gereinigt' | 'erloest' | 'getroffen' | 'geloest';
   ziel: string;
 }
 
@@ -1914,11 +1916,11 @@ function schrittReinigen(w: Kampfwelt, m: Marke, dt: number): void {
   }
   m.loest = undefined;
   m.ladung = Math.max(0, m.ladung - reinigungsLadung(m.werte, z));
-  z.reinigung = 1; z.zustand = 'rueckgefuehrt'; z.ausgang = 'gereinigt';
+  z.reinigung = 1; z.zustand = 'rueckgefuehrt'; z.ausgang = z.nurErloesen ? 'erloest' : 'gereinigt';
   z.phase = 'gefallen'; z.zeit = 0; z.folge = []; z.betaeubtFuer = undefined;
   s.phase = 'bereit'; s.zeit = 0;
   m.ziel = null;
-  m.ereignisse.push({ art: 'gereinigt', ziel: z.id });
+  m.ereignisse.push({ art: z.ausgang, ziel: z.id });
 }
 
 // ------------------------------------------------------------------ Aufgabe (D426)

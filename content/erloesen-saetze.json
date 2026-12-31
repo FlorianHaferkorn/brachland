@@ -1,0 +1,6 @@
+[
+  { "datei": "src/spiel/auftraege.ts", "alt": "den Regenten stellen oder reinigen", "neu": "den Regenten stellen" },
+  { "datei": "content/strecken/weg-nach-brannburg/heimkehr.json", "alt": "Sie können sich ihm stellen oder ihn mit drei Reinkulturen reinigen.", "neu": "Sie können sich ihm stellen. Drei Reinkulturen heilen danach das Tal." },
+  { "datei": "content/strecken/weg-nach-brannburg/heimkehr.json", "alt": "Dort können Sie den Flussvater direkt reinigen oder sich ihm stellen.", "neu": "Dort können Sie sich dem Flussvater stellen. Die Reinkulturen heilen danach das Tal." },
+  { "datei": "content/orte/torfhuette-stecherin/kapitelwege.json", "alt": "Dort können Sie die Brutmutter mit den Reinkulturen reinigen oder sich ihr stellen. Nach einem Sieg lassen sich die Reinkulturen auch später einsetzen.", "neu": "Dort können Sie sich der Brutmutter stellen. Danach lassen sich die Reinkulturen einsetzen." }
+]

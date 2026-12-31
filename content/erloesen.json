@@ -1,0 +1,12 @@
+{
+  "abBefallstufe": 3,
+  "ausgenommen": ["zuchtlinie"],
+  "zaehltAls": "eigen",
+  "zaehltFuerBesiege": true,
+  "bossteil": "abwurf",
+  "texte": {
+    "kampf": "erlöst",
+    "nachKampf": "Das Tier ist erlöst.",
+    "kleintier": "erlöst"
+  }
+}

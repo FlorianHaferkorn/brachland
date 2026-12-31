@@ -71,7 +71,7 @@ import { ReiseEingabe, ortsOderReiseknopf, sichtbaresReiseangebot, type Reiseang
 import { Reisedialog } from './ui/Reisedialog.js';
 import { RegentenDialog } from './ui/RegentenDialog.js';
 import { RegentenPad } from './ui/regentenPad.js';
-import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
+import { REGENTENAKTIONEN, RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
 import { ladeStubeVor, Stube } from './ui/Stube.js';
 import { beiGeber, holeAb, nimmAn } from './spiel/auftraege.js';
 import { auftragsmarke, beimGeber } from './spiel/auftragspeilung.js';
@@ -110,6 +110,8 @@ import { SAMMELSTELLEN, passtNoch, pfluecke, stellenIn } from './spiel/kraeuter.
 import { benutzeKraeuter } from './ui/benutzeKraeuter.js';
 import { beigabelage, beigabenIn, gibBei, krautwirkung, ausbauBei, baueAus, FLASCHE_AN, flascheninhalt, nimm, trinke } from './spiel/sudflasche.js';
 import { Sudflasche } from './ui/Sudflasche.js';
+import { ERLOESEN, nurErloesbar } from './spiel/erloesung.js';
+import { textfassung } from './spiel/saetze.js';
 import { istKleintier, KLEINTIERE, KLEINTIERE_AN, reinigeKleintier, vertreibeKleintier } from './spiel/kleintiere.js';
 import { benutzeKleintier } from './ui/benutzeKleintier.js';
 import { CONTROLLER, spielstartAdresse } from './spieler/controller.js';
@@ -346,6 +348,10 @@ interface Umweltniederlage {
 
 /** D898: Verhärtete an festen Plätzen. Ihre Härtlinge bezahlen die dritte Stufe (D1577). */
 const VERHAERTETE = (WAFFENBAU_AN || AUSRUESTUNG_AN || schalterAn('verhaertete')) ? verhaerteteIn(AKTIVE_REGION) : [];
+
+/** D1802: Rettet die Marke dieses Tier noch, oder erlöst sie es nur? */
+const erloesbar = (t: { id: string; kreatur: string; mutation?: number }, befallen: boolean) =>
+  nurErloesbar({ id: t.id, mutation: t.mutation ?? 0, ursprung: KREATUREN.get(t.kreatur)?.ursprung }, befallen);
 
 /** D905: Regenten im Echtzeitkampf, ohne Tierteam. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf. */
 const REGENTEN_ECHTZEIT = vorgabeAn('regenten');
@@ -1225,11 +1231,11 @@ function App() {
     const funde = (was: Record<string, number>) => Object.entries(was).map(([g, n]) => `${GEGENSTAENDE.get(g)?.name ?? g} ×${n}`).join(', ');
     const sichereFolgen = () => {
       if (!folgen || !st0) return;
-      const { gereinigt, besiegt, marke } = folgen.stand;
+      const { gereinigt, besiegt, marke, erloest } = folgen.stand;
       const gesehen = alt.wild ? [...new Set([...st0.gesehen, alt.wild.kreatur])] : st0.gesehen;
       const beutel = { ...folgen.stand.beutel };
       for (const [g, n] of Object.entries(material)) beutel[g] = (beutel[g] ?? 0) + n;
-      sichereRef.current?.({ gereinigt, besiegt, marke, gesehen, beutel,
+      sichereRef.current?.({ gereinigt, besiegt, marke, gesehen, beutel, ...(erloest && { erloest }),
         ...(alt.marionette ? { marionette: folgen.stand.marionette } : {}) }, teamRef.current);
       for (const e of folgen.ereignisse) meldeBegegnungRef.current(e);
     };
@@ -1262,7 +1268,7 @@ function App() {
         // Der Wolf des Stücks bleibt nicht im Revier, er geht mit (D798). Die kurze Meldung verschwindet von selbst.
         if (folgen?.gereinigt && alt.id === STUECK?.wolf.id) setQuittung({ text: 'Der Wolf ist gereinigt.' });
         else setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
-          : funde(material) ? `Sie nehmen: ${funde(material)}.` : null);
+          : [folgen?.hinweis, funde(material) && `Sie nehmen: ${funde(material)}.`].filter(Boolean).join(' ') || null);
       }
       return;
     }
@@ -1370,10 +1376,10 @@ function App() {
   const verbraucht = useMemo(
     () => lokaleVorkommenVermerke([
       ...(fadenwirt === 'erloschen' ? [MARIONETTE.id] : []),
-      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(stand?.vertrieben ?? []).filter(id => !flieht.has(id)),
+      ...(stand?.gefangen ?? []), ...(stand?.besiegt ?? []), ...(stand?.erloest ?? []), ...(stand?.vertrieben ?? []).filter(id => !flieht.has(id)),
       ...(weltKampf?.wildplaetze?.map(t => t.id) ?? (weltKampf?.wild ? [weltKampf.wild.id] : [])),
     ], AKTIVE_REGION),
-    [stand?.gefangen, stand?.besiegt, stand?.vertrieben, flieht, weltKampf?.wild, weltKampf?.wildplaetze, fadenwirt],
+    [stand?.gefangen, stand?.besiegt, stand?.erloest, stand?.vertrieben, flieht, weltKampf?.wild, weltKampf?.wildplaetze, fadenwirt],
   );
 
   /** Stand mit Änderung, aktueller Position und dem Team in Speicherform. */
@@ -2158,11 +2164,12 @@ function App() {
     frei: () => menueFrei.current() && !menueSchalter.aktiv() && !rastSchreibt.current,
     ladung: () => (standRef.current ? markenLadung(standRef.current) : 0),
     fertig: tier => {
-      const neu = standRef.current && reinigeKleintier(standRef.current, tier, AKTIVE_REGION, Date.now());
+      const erloest = erloesbar(tier, true);
+      const neu = standRef.current && reinigeKleintier(standRef.current, tier, AKTIVE_REGION, Date.now(), erloest);
       if (!neu) return;
       sichere(neu.stand, teamRef.current);
       for (const e of neu.ereignisse) meldeBegegnungRef.current(e);
-      setQuittung({ text: `${KREATUREN.get(tier.kreatur)?.stufen[0].name ?? tier.kreatur} gereinigt · Marke ${neu.stand.marke.ladung} von ${markenFassung({ ...standRef.current!, ...neu.stand })}` });
+      setQuittung({ text: `${KREATUREN.get(tier.kreatur)?.stufen[0].name ?? tier.kreatur} ${erloest ? ERLOESEN.texte.kleintier : 'gereinigt'} · Marke ${neu.stand.marke.ladung} von ${markenFassung({ ...standRef.current!, ...neu.stand })}` });
     },
     vertrieben: tier => {
       const neu = standRef.current && vertreibeKleintier(standRef.current, tier);
@@ -2180,7 +2187,7 @@ function App() {
     if (regentenvorbereitung || nordhang?.has(v.id) || (jagd ? !KLEINTIERE_AN || gereinigte.has(v.id) : gesund) || !istKleintier(v.kreatur, AKTIVE_REGION)) {
       return beginneKampf(v, x, z);
     }
-    meldeKleintier(v.id, v.kreatur, x, z, { jagd, gesund });
+    meldeKleintier(v.id, v.kreatur, x, z, { jagd, gesund, mutation: v.mutation });
     return false;
   }, [regentenvorbereitung, nordhang, auftragstiere, istBefallen, gereinigte, flieht, beginneKampf, meldeKleintier]);
   const inGriffweite = benutzeNaehe<'buendel' | 'waffe'>((BUENDEL_AN || FUNDWAFFEN_AN) && !MESSADRESSE, () => {
@@ -2396,6 +2403,7 @@ function App() {
         fadenwirt={fadenwirt === 'aktiv' ? MARIONETTE.id : undefined}
         marionettenkampf={weltKampf?.marionette}
         kampfVerhaertet={weltKampf?.verhaertet}
+        kampfErloesen={!!weltKampf?.wild && erloesbar(weltKampf.wild, istBefallen(weltKampf.wild.id))}
         onBegegnung={KLEINTIERE_AN ? begegne : beginneKampf}
         naehe={naehe}
         regent={regent}
@@ -2467,6 +2475,7 @@ function App() {
             team={kampfTeam}
             gegner={regentKampf ?? begegnung!.gegner}
             reinigt={!regentKampf && wirdGereinigt(auftragstiere, begegnung!.v.kreatur, istBefallen(begegnung!.v.id))}
+            nurErloesen={!regentKampf && erloesbar(begegnung!.v, istBefallen(begegnung!.v.id))}
             fangbar={regentenvorbereitung && !regentKampf && team.length < TEAM_MAX && (KREATUREN.get(begegnung!.v.kreatur)?.fangbar ?? false)}
             bild={bild}
             beutel={stand.beutel}
@@ -2804,13 +2813,13 @@ function App() {
                 </div>
                 <div className="brach-matt">
                   {lage === 'geheilt' ? r.ortstexte.rueckkehr
-                    : lage === 'bereit' ? 'Alle drei Reinkulturen sind dabei.'
+                    : lage === 'bereit' ? textfassung('Alle drei Reinkulturen sind dabei.')
                     : `Es fehlt noch: ${fehlt.join(', ')}.`}
                   {heilweg && ' ' + heilweg}
                   {KAMPFPROBE && r.id === 'flussvater' && <p>{wehrhinweis(stand, HIESIGE_AUFTRAEGE, auftragstaten, FLUT_AN)}</p>}
                 </div>
                 {lage === 'bereit' && (
-                  <button className="brach-knopf haupt" onClick={() => amRegenten('umschreiben')}>Reinkulturen einsetzen</button>
+                  <button className="brach-knopf haupt" onClick={() => amRegenten('umschreiben')}>{REGENTENAKTIONEN.umschreiben.text}</button>
                 )}
                 {lage === 'bereit' && (
                   <button type="button" ref={regentenwahlknopf} onClick={oeffneRegentenwahl} className="brach-knopf">
@@ -2843,11 +2852,11 @@ function App() {
               <div className="brach-matt">
                 {REGENTENTEXTE?.begegnung}
               </div>
-              <button className="brach-knopf gefahr" onClick={() => amRegenten('stellen')}>Stellen</button>
+              <button className="brach-knopf gefahr" onClick={() => amRegenten('stellen')}>{REGENTENAKTIONEN.stellen.text}</button>
               {kannReinigen && (
                 <button type="button" className="brach-knopf haupt" onClick={() => amRegenten('reinigen')}>
-                  Mit Reinkulturen reinigen
-                  <small>Verbraucht alle drei Proben</small>
+                  {REGENTENAKTIONEN.reinigen.text}
+                  <small>{REGENTENAKTIONEN.reinigen.zusatz}</small>
                 </button>
               )}
               {!regentenvorbereitung && !REGENTEN_ECHTZEIT && <button className="brach-knopf"

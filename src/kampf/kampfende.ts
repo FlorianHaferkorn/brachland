@@ -21,15 +21,20 @@ export const KREATUR_DER_ART: Readonly<Record<string, string>> = {
 
 /**
  * Wie ein Gegner aus dem Kampf ging. `steht`: noch im Kampf, als er endete (Niederlage der Spielerin). `verschont`
- * (D426): ein Mensch, der beim Haltungsbruch aufgab und ging, ohne getötet zu werden.
+ * (D426): ein Mensch, der beim Haltungsbruch aufgab und ging, ohne getötet zu werden. `erloest` (D1802): Die Marke hat
+ * das Geflecht gelöst, das Tier ist daran gestorben.
  */
-export type GegnerAusgang = 'getoetet' | 'gereinigt' | 'verschont' | 'steht';
+export type GegnerAusgang = 'getoetet' | 'gereinigt' | 'erloest' | 'verschont' | 'steht';
 
 export function ausgangVon(k: Kaempfer): GegnerAusgang {
-  if (k.ausgang === 'gereinigt') return 'gereinigt';
-  if (k.ausgang === 'verschont') return 'verschont';
+  if (k.ausgang) return k.ausgang;
   return k.phase === 'gefallen' ? 'getoetet' : 'steht';
 }
+
+/** Es lebt und verlässt den Platz. Ein Erlöster sinkt nieder wie ein Getöteter (D1802). */
+export const gehtAb = (k: Pick<Kaempfer, 'ausgang'>): boolean => k.ausgang === 'gereinigt' || k.ausgang === 'verschont';
+/** Die Marke hat das Geflecht gelöst, am Lebenden wie am Erlösten. */
+export const geflechtGeloest = (k: Pick<Kaempfer, 'ausgang'>): boolean => k.ausgang === 'gereinigt' || k.ausgang === 'erloest';
 
 export interface GegnerBericht {
   /** Id im Kampf (`wolf-2`). */

@@ -156,6 +156,11 @@ export interface Spielstand {
    */
   vertrieben?: string[];
   /**
+   * D1802: Tiere und Regenten (`regent:<id>`), die nur noch erlöst werden konnten. Sie sind tot und stehen nicht mehr in der
+   * Welt. Ob sie zusätzlich als gereinigt oder getötet zählen, sagt `content/erloesen.json`. Ohne Versionssprung.
+   */
+  erloest?: string[];
+  /**
    * D900: Sudflasche. `getrunken` gilt nur für die Rast `rast` (`reviere.rasten`), danach ist sie wieder voll;
    * `schlucke` und `staerke` zählen den Ausbau bei der Magd. Ohne Versionssprung.
    */

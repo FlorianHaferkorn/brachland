@@ -2735,6 +2735,32 @@ export const Kleintiere = z.object({
 }).strict();
 
 /**
+ * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, wirksam mit `?erloesen=1`.
+ * `zaehltAls` ist der eine Umstellpunkt: `eigen` zählt weder als geheilt noch als getötet, `gereinigt` wie geheilt,
+ * `getoetet` wie getötet.
+ */
+export const Erloesen = z.object({
+  abBefallstufe: z.number().int().min(2).max(3).describe('Creature-Bible §2: Stufe I bis III; ab hier rettet die Marke ein befallenes Tier nicht mehr'),
+  ausgenommen: z.array(Ursprung).describe('Bei Zuchtlinien sind die Stufen Baustände, kein Befall'),
+  zaehltAls: z.enum(['eigen', 'gereinigt', 'getoetet']),
+  zaehltFuerBesiege: z.boolean().describe('Aufträge, die ein Tier nur los sein wollen, zählen Erlöste mit (wie D904)'),
+  bossteil: Kennung.describe('Was ein erlöster Verhärteter für die Dauersude hinterlässt, ein Wert aus oekonomie.json brauen.bossteil'),
+  texte: z.object({
+    kampf: z.string().min(1).describe('Meldung im Kampf'),
+    nachKampf: z.string().min(1).describe('Hinweis nach dem Kampf'),
+    kleintier: z.string().min(1).describe('steht nach dem Namen des Kleintiers'),
+  }).strict().describe('Platzhalter, bis der Story-Chat die Sätze liefert'),
+}).strict();
+export type Erloesen = z.infer<typeof Erloesen>;
+
+/** D1802: Sätze, die erst mit `?erloesen=1` erscheinen. `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
+export const Satzliste = z.array(z.object({
+  datei: z.string().regex(/^(content\/.+\.json|src\/.+\.tsx?)$/),
+  alt: z.string().min(1), neu: z.string().min(1),
+}).strict());
+export type Satzliste = z.infer<typeof Satzliste>;
+
+/**
  * Ein verborgener Ort (Story-Bibel v2 §3, D375): kein Auftrag nennt ihn, kein Bewohner erwähnt ihn. Man findet ihn
  * über Gelände, Licht oder ein Fundstück. **Nur Datum** — das Spiel setzt den Verhärteten noch nicht; das Fundstück
  * (`fragment`) liegt wie jedes andere in der Welt.
@@ -3370,6 +3396,8 @@ export const SpielstandDaten = z.object({
   ruhelohn: z.array(kennung).optional(),
   /** D904: für einen Auftrag verscheuchte Kleintiere, Format wie `besiegt` (`src/spiel/kleintiere.ts`). */
   vertrieben: z.array(kennung).optional(),
+  /** D1802: erlöste Tiere und Regenten (`src/spiel/erloesung.ts`), Format wie `besiegt`. */
+  erloest: z.array(kennung).optional(),
   /** D900: Sudflasche (`src/spiel/sudflasche.ts`). */
   flasche: z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),

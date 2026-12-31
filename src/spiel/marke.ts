@@ -23,10 +23,13 @@
  * Renderfrei: `tests/markengriff.test.ts`.
  */
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
-import EICHSIEGEL from '../../content/gegenstaende/eichsiegel.json';
+import EICHSIEGEL_DATEI from '../../content/gegenstaende/eichsiegel.json';
 import REINIGEN_ROH from '../../content/reinigen.json';
 import { Oekonomie, ReinigenDaten } from '../data/schema.js';
 import { fassung, markenStufe } from './oekonomie.js';
+import { satzfassung } from './saetze.js';
+
+const EICHSIEGEL = satzfassung('content/gegenstaende/eichsiegel.json', EICHSIEGEL_DATEI);
 
 const OEKONOMIE = Oekonomie.parse(OEKONOMIE_ROH);
 const REINIGEN = ReinigenDaten.parse(REINIGEN_ROH);

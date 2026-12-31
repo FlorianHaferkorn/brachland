@@ -5,7 +5,7 @@ import auftragRoh from '../../content/auftraege/ein-gelege-ohne-fahl.json';
 import brutmutterRoh from '../../content/regenten/brutmutter.json';
 import flussvaterRoh from '../../content/regenten/flussvater.json';
 import reinigung from '../../content/reinigen.json';
-import kapitelwege from '../../content/orte/torfhuette-stecherin/kapitelwege.json';
+import kapitelwegeDatei from '../../content/orte/torfhuette-stecherin/kapitelwege.json';
 import { schalterAn } from './region.js';
 import { Auftrag, Regent } from '../data/schema.js';
 import { lokaleVorkommenVermerke } from '../world/vorkommen-id.js';
@@ -14,12 +14,15 @@ import { wildZustand } from './heilung.js';
 import { markenLadung } from './marke.js';
 import { werteRastAus, type Revierregeln, type Revierstand, type Revierwelt, type Zuwanderer } from './reviere.js';
 import type { Spielstand } from './spielstand.js';
+import { satzfassung } from './saetze.js';
+
+const kapitelwege = satzfassung('content/orte/torfhuette-stecherin/kapitelwege.json', kapitelwegeDatei);
 
 const warnung = schalterAn('questsprache') ? z.string().min(1).parse(kapitelwege.eiprobe.questsprache.letzteMolche)
   : kapitelwege.eiprobe.letzteMolche;
-const GELEGE = Auftrag.parse(auftragRoh);
-const BRUTMUTTER = Regent.parse(brutmutterRoh);
-const FLUSSVATER = Regent.parse(flussvaterRoh);
+const GELEGE = Auftrag.parse(satzfassung('content/auftraege/ein-gelege-ohne-fahl.json', auftragRoh));
+const BRUTMUTTER = Regent.parse(satzfassung('content/regenten/brutmutter.json', brutmutterRoh));
+const FLUSSVATER = Regent.parse(satzfassung('content/regenten/flussvater.json', flussvaterRoh));
 const ZIEL = 'fahlmoos-filze';
 const QUELLE = 'oental-nordhang';
 const MOLCH = 'myzelmolch';
@@ -32,12 +35,12 @@ const daten = z.object({
 const grundbestand = new Set(daten.bestand);
 const wanderId = (quellId: string) => `${MOLCH}:zuwanderung:${BRUTMUTTER.region}:${FLUSSVATER.region}:${quellId}`;
 
-type Vorkommensstand = Pick<Spielstand, 'besiegt' | 'gefangen' | 'gereinigt' | 'begegnungen'>;
+type Vorkommensstand = Pick<Spielstand, 'besiegt' | 'gefangen' | 'gereinigt' | 'begegnungen' | 'erloest'>;
 
 function vermerke(stand: Vorkommensstand, region: string) {
   const enden = stand.begegnungen.filter(b => !b.mensch && b.region === region);
   const entfernt = lokaleVorkommenVermerke([
-    ...stand.besiegt, ...stand.gefangen, ...enden.filter(b => b.art === 'getoetet').map(b => b.gegnerId),
+    ...stand.besiegt, ...stand.gefangen, ...stand.erloest ?? [], ...enden.filter(b => b.art === 'getoetet').map(b => b.gegnerId),
   ], region);
   const gereinigt = lokaleVorkommenVermerke([
     ...stand.gereinigt, ...enden.filter(b => b.art === 'gereinigt').map(b => b.gegnerId),

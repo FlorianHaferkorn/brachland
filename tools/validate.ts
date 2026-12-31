@@ -2,6 +2,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
+import { SAETZE } from '../src/spiel/saetze.js';
+import { ERLOESEN } from '../src/spiel/erloesung.js';
+import { pruefeSatzliste } from './satzliste.js';
 import { Reihengarten } from '../src/data/reihengarten.js';
 import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
@@ -1050,6 +1053,11 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   { const gang = Tiergang.parse(JSON.parse(readFileSync('content/tiergang.json', 'utf8')));   // D1057
     for (const art of [...Object.keys(gang.arten), ...gang.imWasser]) if (!existsSync(`content/creatures/${art}.json`)) meldeL(`tiergang.json: '${art}' gibt es nicht`); }
   const kleintiere = Kleintiere.parse(JSON.parse(readFileSync('content/kleintiere.json', 'utf8')));
+  // D1802: Nur noch erlösen. Was ein erlöster Verhärteter hinterlässt, muss ein Dauersud brauchen können.
+  const { bossteil, dauersude } = JSON.parse(readFileSync('content/oekonomie.json', 'utf8')).brauen;
+  if (!Object.values(bossteil).includes(ERLOESEN.bossteil) || !dauersude.some((s: any) => s.bossteile.includes(ERLOESEN.bossteil))) meldeL(`erloesen.json: Bossteil '${ERLOESEN.bossteil}' kennt kein Sud`);
+  for (const f of pruefeSatzliste(SAETZE, { auftraege: Auftrag, bewohner: Bewohner, creatures: Kreatur, fragmente: Fragment, gegenstaende: Gegenstand, gespraeche: Gespraech, moves: Move,
+    orte: Ort, regenten: Regent, regions: Region, wanderfiguren: Wanderfigur, stueck: Stueck, strecken: Strecke })) meldeL('erloesen-saetze.json: ' + f);
   const lernbogen = LernbogenDaten.parse(JSON.parse(readFileSync('content/strecken/weg-nach-brannburg/lernbogen.json', 'utf8')));
   const lehrweg = strecken.find(s => s.id === 'weg-nach-brannburg') as Strecke | undefined;
   for (const id of [lernbogen.talweg.station, lernbogen.hof.station, lernbogen.weiher.station, ...lernbogen.ohneAuftrag]) {
