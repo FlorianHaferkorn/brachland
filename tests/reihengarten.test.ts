@@ -415,7 +415,7 @@ test('Vorlagenlaub · gleiche Standorte, eigene Stoffe, alle Shaderstellen vorha
     assert(sh.fragmentShader.includes('reflectedLight.indirectDiffuse*=vFreierHimmel'),name);
     assert(stoff.customProgramCacheKey().includes('-vorlage-'),name);
     if(name.startsWith('baum')) {
-      assert(sh.fragmentShader.includes('float moos = 0.;'));
+      assert(!sh.fragmentShader.includes('uRindeMoos * ')&&sh.fragmentShader.includes('rWeite<14.'));
       const tiefe=neu.find(n=>n.name===name)!.customDepthMaterial!, schatten={vertexShader:THREE.ShaderLib.depth.vertexShader,fragmentShader:THREE.ShaderLib.depth.fragmentShader,uniforms:{}};
       tiefe.onBeforeCompile(schatten as never,undefined as never);
       for(const s of [sh,schatten]) assert(s.fragmentShader.includes('triebFarbe.a < 0.415'));

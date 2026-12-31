@@ -612,6 +612,53 @@ vFreierHimmel=mix(aHimmel.x,aHimmel.y,clamp(position.y/aHimmel.z,0.,1.));`);
   return m;
 }
 
+/** D1731. Rinde wie in windmaterial.ts, ohne Moos. Dort liest jeder Holzpunkt acht Karten, das war fast die Hälfte der
+ * Kosten des ganzen Vorlagerands. Ab 14 m genügt je Karte die Seite, die zur Kamera zeigt, ohne Relief. Das Relief blendet
+ * ab 9 m aus, damit am Wechsel nichts springt. */
+const rindeGlsl=/* glsl */ `  if (istHolz) {
+    vec3 rN=normalize(vRindeNormal);
+    vec2 rw=pow(abs(rN.xz)+1e-3,vec2(4.)); rw/=rw.x+rw.y;
+    float rWeite=length(vViewPosition), rHoehe=vRindePos.y, kork=1.;
+    vec3 bOrt=vRindePos/1.7, kOrt=vRindePos*vec3(1.68,4.2,1.68);
+    vec3 bZu=uRindeKachel.xyx/1.7, kZu=uRindeKachel.xyx*vec3(1.68,4.2,1.68);
+    vec4 rindeScan, knoten;
+    rindeNormale=rN; rindeRauheit=.9;
+    vec2 uvA=rindenOrt.zy, uvB=rindenOrt.xy+.5;
+    if(rWeite<14.) {
+      // Eine Seite unter 3 % sieht man nicht. Ein Quadrat aus vier Bildpunkten liegt immer ganz auf Holz, die Mips stimmen also.
+      rw=step(.03,rw)*rw; rw/=rw.x+rw.y;
+      rindeScan=knoten=vec4(0.);
+      vec4 rnA=vec4(.5,.5,1.,0.), rnB=rnA;
+      float k=0.;
+      if(rw.x>0.) {
+        rindeScan+=texture2D(uRindeFarbe,uvA)*rw.x; knoten+=texture2D(uBorke,bOrt.zy)*rw.x;
+        k+=texture2D(uRindeFarbe,kOrt.zy).a*rw.x; rnA=texture2D(uRindeNormal,uvA);
+      }
+      if(rw.y>0.) {
+        rindeScan+=texture2D(uRindeFarbe,uvB)*rw.y; knoten+=texture2D(uBorke,bOrt.xy)*rw.y;
+        k+=texture2D(uRindeFarbe,kOrt.xy).a*rw.y; rnB=texture2D(uRindeNormal,uvB);
+      }
+      kork=k;
+      float relief=1.-smoothstep(9.,14.,rWeite);
+      rindeRauheit=mix(.9,rnA.a*rw.x+rnB.a*rw.y,relief);
+      vec3 tA=rnA.xyz*2.-1., tB=rnB.xyz*2.-1.;
+      vec3 nA=vec3(tA.xy+rN.zy,abs(tA.z)*rN.x), nB=vec3(tB.xy+rN.xy,abs(tB.z)*rN.z);
+      rindeNormale=normalize(mix(rN,normalize(nA.zyx*rw.x+nB*rw.y),relief));
+    } else {
+      bool seite=rw.x>rw.y;
+      vec2 dx=seite ? rdx.zy : rdx.xy, dy=seite ? rdy.zy : rdy.xy, kachel=vec2(textureSize(uRindeFarbe,0));
+      float stufe=.5*log2(max(1e-8,max(dot(dx*kachel,dx*kachel),dot(dy*kachel,dy*kachel))))-.5;
+      rindeScan=textureLod(uRindeFarbe,seite ? uvA : uvB,stufe);
+      knoten=textureLod(uBorke,seite ? bOrt.zy : bOrt.xy,stufe+log2(bZu.y*float(textureSize(uBorke,0).y)/kachel.y));
+      if(vColor.r>1.5) kork=textureLod(uRindeFarbe,seite ? kOrt.zy : kOrt.xy,stufe+log2(kZu.y)).a;
+    }
+    float rinne=1.-smoothstep(.12,.43,rindeScan.a);
+    vec3 holzFarbe=rindeScan.rgb*(1.-(1.-smoothstep(5.,18.,rWeite))*rinne*(uRindeKachel.y<3. ? .31 : .12));
+    float dunkel=max(1.-smoothstep(.448,.565,knoten.a),.82*(1.-clamp(rHoehe/2.1,0.,1.)));
+    if(vColor.r>1.5) dunkel=max(dunkel,1.-clamp((kork-.304)/.066,0.,1.));
+    diffuseColor.rgb=mix(diffuseColor.rgb*holzFarbe,knoten.rgb*${vec(VORLAGE.borke)},dunkel);
+  }`;
+
 /** Laub und Rinde der Bäume wie `laub` und `stamm`. Die Moosregel D364 (Wetterseite bis 3,8 m) entfällt hier:
  * Der Aufhellfaktor der Birke traf das Moos mit und färbte den Stamm grün. Die Vorlage hat dunkle Borke statt Moos. */
 function vorlagenwald(m:THREE.MeshStandardMaterial,borke:THREE.Texture,tiefe?:THREE.Material) {
@@ -633,19 +680,7 @@ function vorlagenwald(m:THREE.MeshStandardMaterial,borke:THREE.Texture,tiefe?:TH
     let f=ersetze(licht(sh.fragmentShader),'#include <common>','#include <common>\nuniform sampler2D uBorke;');
     f=ersetze(f,'diffuseColor.rgb = triebFarbe.rgb *','diffuseColor.rgb = triebFarbe.rgb * vColor.rgb *');
     f=ersetze(f,'reflectedLight.indirectDiffuse *= 1.0 - uDurchlass;','');
-    f=ersetze(f,/float moos = clamp\([^;]*;/,'float moos = 0.;');
-    f=ersetze(f,'diffuseColor.rgb *= holzFarbe;',`
-    {
-      vec3 bOrt=vRindePos/1.7, bx=dFdx(bOrt), by=dFdy(bOrt);
-      vec4 knoten=textureGrad(uBorke,bOrt.zy,bx.zy,by.zy)*rw.x+textureGrad(uBorke,bOrt.xy,bx.xy,by.xy)*rw.y;
-      float dunkel=max(1.-smoothstep(.448,.565,knoten.a),.82*(1.-clamp(rHoehe/2.1,0.,1.)));
-      if(vColor.r>1.5) {
-        vec3 kOrt=vRindePos*vec3(1.68,4.2,1.68), kx=dFdx(kOrt), ky=dFdy(kOrt);
-        float kork=textureGrad(uRindeFarbe,kOrt.zy,kx.zy,ky.zy).a*rw.x+textureGrad(uRindeFarbe,kOrt.xy,kx.xy,ky.xy).a*rw.y;
-        dunkel=max(dunkel,1.-clamp((kork-.304)/.066,0.,1.));
-      }
-      diffuseColor.rgb=mix(diffuseColor.rgb*holzFarbe,knoten.rgb*${vec(VORLAGE.borke)},dunkel);
-    }`);
+    f=ersetze(f,/  if \(istHolz\) \{\s*vec3 rN = [\s\S]*?rindeNormale = normalize\([^;]*;\s*\}/,rindeGlsl);
     sh.fragmentShader=f;
   });
 }
