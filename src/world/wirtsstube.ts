@@ -102,13 +102,13 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
   for (let x = tx0 + .15; x < R.rechts; x += .31) b.walze(b.eisen, x, .0052, R.schwelle + .016, .005, .005, .002, 8);
 
   // --- Rückwand: Putz über Ölsockel, Kachelspiegel hinter der Anrichte, Tür zur Küche.
-  const boden = -.02, feld = [R.links - .02, boden, R.rechts, R.hoch] as const, KACHEL = [-1.37, 1.04, 1.18, 1.648] as const;
+  const boden = -.02, feld = [R.links - .02, boden, R.rechts, R.hoch] as const, KACHEL = [R.links + PUTZDICKE, 1.04, 1.18, 1.648] as const; // Bis in die Ecke, wie im Zielbild hinter der Zapfsäule.
   hinten(() => {
     const offen = beide(oeffnung([...TUER]), oeffnung([KACHEL[0] + .004, KACHEL[1] + .004, KACHEL[2] - .004, KACHEL[3] - .004]));
     const putz = putzwand(b, st, [...feld], [[-1.29, 1.83, .23, .085, .42], [1.6, 2.5, .2, .11, -.5], [1.72, 2.36, .1, .09], [1.53, 1.7, .085, .13, .2], [1.33, 1.19, .1, .055, .5], [4.35, .1, .2, .1], [3.02, .06, .1, .12]], 3, { offen, ...WAND });
     // Farbe blättert, wo Stuhllehnen, Schuhe und Wischwasser hinkommen: am Wandfuß neben der Tür und in Lehnenhöhe.
     oelsockel(b, st, [feld[0], boden, feld[2]], R.sockel, putz, [[3.44, .56, .11, .07, .9], [3.7, .77, .15, .075, 1.05], [3.62, .52, .035, .05], [3.12, .24, .05, .06, .5], [3.4, .13, .05, .03, .1], [4.2, .4, .05, .08, .6], [1.5, .5, .06, .2], [1.68, .9, .03, .11], [2.95, 1.0, .02, .05], [2.945, .74, .025, .06], [2.95, .3, .022, .05], [1.66, .45, .02, .06]], 5, OEL);
-    kachelspiegel(b, { glasur, bett }, { feld: [...KACHEL], mass: [.15, .152], ton: 0xa09281, fehlt: [[14, 2], [15, 2], [14, 1], [15, 1], [12, 1], [13, 0]], bruch: [[12.8, .95, .42, .42, .3], [14.15, .9, .42, .3, -.2], [13.96, 1.1, .2, .2], [13.08, 2.98, .12, .07], [14.02, 2.95, .07, .1], [4.03, 1.97, .07, .05], [7.95, 3.03, .05, .06], [16.06, 1.02, .1, .08]], spruenge: [[[12.25, 4], [11.9, 3.45], [11.5, 3.05], [11.35, 2.5], [11.1, 2.15]], [[10.3, 2.95], [10.75, 2.5], [11.1, 2.15], [11.4, 1.9], [11.95, 1.75]], [[12.0, 1.98], [11.85, 1.45], [11.5, 1.05]], [[11.85, 1.45], [12, .8], [11.9, .5]]] }, SAAT);
+    kachelspiegel(b, { glasur, bett }, { feld: [...KACHEL], mass: [(KACHEL[2] - KACHEL[0]) / 19, .152], ton: 0xa09281, fehlt: [[16, 2], [17, 2], [16, 1], [17, 1], [14, 1], [15, 0]], bruch: [[14.8, .95, .42, .42, .3], [16.15, .9, .42, .3, -.2], [15.96, 1.1, .2, .2], [15.08, 2.98, .12, .07], [16.02, 2.95, .07, .1], [6.03, 1.97, .07, .05], [9.95, 3.03, .05, .06], [18.06, 1.02, .1, .08]], spruenge: [[[14.25, 4], [13.9, 3.45], [13.5, 3.05], [13.35, 2.5], [13.1, 2.15]], [[12.3, 2.95], [12.75, 2.5], [13.1, 2.15], [13.4, 1.9], [13.95, 1.75]], [[14, 1.98], [13.85, 1.45], [13.5, 1.05]], [[13.85, 1.45], [14, .8], [13.9, .5]]] }, SAAT);
     // Abgehängte Bilder: Dahinter ist die Wand hell geblieben, die Nägel stecken noch.
     for (const [x, y, br, ho] of [[-1.31, 2.255, .33, .43], [.935, 2.49, .355, .3]] as const) {
       belag(b, b.putz, () => 1, [x - br / 2, y - ho / 2, x + br / 2, y + ho / 2], PUTZDICKE + ANSTRICH, { dick: .0006, farbe: 0x9a8968, uv: [3 * .37, 0], gerade: [x - br / 2, y - ho / 2, x + br / 2, y + ho / 2] });

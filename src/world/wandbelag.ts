@@ -161,7 +161,7 @@ export function kachelspiegel(b: Stubenbau, st: { glasur: THREE.Material; bett: 
   const pos: number[] = [], nor: number[] = [], risse = (k.spruenge ?? []).flatMap(z => z.slice(1).map((p, q) => [ort(z[q]!), ort(p)] as const));
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const l = x0 + i * kb, u = y0 + j * kh, mx = l + kb / 2, my = u + kh / 2, rand = fuge / 2 + fase, feld: Rechteck = [rand - kb / 2, rand - kh / 2, kb / 2 - rand, kh / 2 - rand], ganz: Rechteck = [-kb / 2, -kh / 2, kb / 2, kh / 2];
-    const farbe = new THREE.Color(ton).multiplyScalar((.87 + .13 * w()) * (j ? 1 : .93) * (i < 3 ? .88 + .04 * i : 1)).lerp(new THREE.Color(0xa8875c), .16 * w() * w()).getHex(), kipp = [(w() - .5) * .009, (w() - .5) * .009, (w() - .5) * .006] as const, vor = w() * .0008, leer = weg.has(`${i},${j}`);
+    const farbe = new THREE.Color(ton).multiplyScalar((.87 + .13 * w()) * (j ? 1 : .93) * (i < 5 ? .86 + .03 * i : 1)).lerp(new THREE.Color(0xa8875c), .16 * w() * w()).getHex(), kipp = [(w() - .5) * .009, (w() - .5) * .009, (w() - .5) * .006] as const, vor = w() * .0008, leer = weg.has(`${i},${j}`);
     let br = false; for (let q = 0; q <= 12 && !br; q++) for (let r = 0; r <= 12; r++) if (platzer(l + q / 12 * kb, u + r / 12 * kh) < 0) { br = true; break; }
     if (leer || br) {
       // Zahnkelle: kurze Züge, die an jeder Kachel neu ansetzen, mal längs, mal quer, mal aus dem Handgelenk im Bogen.
