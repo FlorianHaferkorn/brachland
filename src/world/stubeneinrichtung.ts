@@ -22,10 +22,9 @@ import {
 } from './hausrat.js';
 import { norduferboot } from './norduferboot.js';
 import { ANSICHT, RAUM, type InnenArt } from './stube.js';
-import { beziehe, ladeModell, type Stellplatz } from './stubenbild.js';
+import { beziehe, ladeKarte, ladeModell, type Stellplatz } from './stubenbild.js';
 import { Stubenbau } from './stubenbau.js';
 import { altere, fadenlauf, legeNaegel, naegel, neigung, putzflaeche, rauschkarte, schmutzscheibe, verlegeBretter, verziehe, verzugsfeld, type Alterart, type Raumlage } from './gebrauch.js';
-import { datei } from './stubendatei.js';
 import { mulberry } from './wandschaden.js';
 
 /** Wie ein Stoff aussieht und liegt. `muster`: 1 Streifen, 2 Karo in der Farbe `streif`. `mass` streckt das Modell, `tief: -1` spiegelt es für einen zweiten Faltenwurf. */
@@ -376,12 +375,7 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
   const wuerfe = plaetze.map(([name, , , , , farbe = 0x8a7c66, wie = {}]) => name.startsWith('tuch/') ? { Tuch: tuch(bau, farbe, wie.gewebe ?? 'loden', wie.grob ?? 1.8, wie.muster), Flicken: tuch(bau, wie.flicken ?? 0x5e2c22, 'leinen', 1.4) } : null);
   for (const [i, w] of wuerfe.entries()) if (w) { const g = plaetze[i]![6]?.gewebe ?? 'loden'; w.Tuch.userData.streif = plaetze[i]![6]?.streif; tuecher.set(g, [...tuecher.get(g) ?? [], w.Tuch]); tuecher.set('leinen', [...tuecher.get('leinen') ?? [], w.Flicken]); }
   const foto = fotos.get(bau);
-  /** Karten mit eigener Größe im Deckungskanal: unverrechnet lesen, sonst färbt die Deckung auf die anderen Kanäle ab. */
-  const bild = async (pfad: string, farbe: boolean) => {
-    const roh = await createImageBitmap(await (await datei(pfad, signal)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    if (signal.aborted) { roh.close(); signal.throwIfAborted(); }
-    const k = new THREE.Texture(roh); k.wrapS = k.wrapT = THREE.RepeatWrapping; k.anisotropy = 8; if (farbe) k.colorSpace = THREE.SRGBColorSpace; k.needsUpdate = true; return k;
-  };
+  const bild = (pfad: string, farbe: boolean) => ladeKarte(pfad, farbe, signal);
   const vorrat = new Map<string, Promise<THREE.Object3D | null>>();
   const fertig = await Promise.allSettled([
     bild('/material/haus6/holz-farbe.webp', true).then(k => { bau.holz.map = k; bau.holz.needsUpdate = true; }),

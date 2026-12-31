@@ -176,6 +176,12 @@ export async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stel
 }
 
 /** Die drei Dorfbilder sind Bestand. Das Höhenfeld steckt im Blaukanal der Reliefkarte. */
+/** Karten mit eigener Größe im Deckungskanal: unverrechnet lesen, sonst färbt die Deckung auf die anderen Kanäle ab. */
+export async function ladeKarte(pfad: string, farbe: boolean, signal: AbortSignal): Promise<THREE.Texture> {
+  const roh = await createImageBitmap(await (await datei(pfad, signal)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  if (signal.aborted) { roh.close(); signal.throwIfAborted(); }
+  const k = new THREE.Texture(roh); k.wrapS = k.wrapT = THREE.RepeatWrapping; k.anisotropy = 8; if (farbe) k.colorSpace = THREE.SRGBColorSpace; k.needsUpdate = true; return k;
+}
 export async function beziehe(materialien: THREE.MeshStandardMaterial[], pfad: string, kanal: 'map' | 'normalMap',
   signal: AbortSignal) {
   const blob = await (await datei(pfad, signal)).blob();

@@ -4,7 +4,7 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ANSICHT, type InnenArt } from '../world/stube.js';
 import { baueEinrichtung, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
-import { ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
+import { blaueStunde, daemmere, ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
 
 /** Himmelslicht: Die Fensterfläche strahlt in den ganzen Halbraum, am stärksten geradeaus. cd je Einheit von `helligkeit`, Setzung. */
 const HIMMEL = 7;
@@ -20,16 +20,6 @@ const TAFEL = { z: -8, breit: 12, hoch: 6, u: .59, v: .6 };
 function blickInsTal(g: THREE.BufferGeometry, lage: THREE.Matrix4, auge: THREE.Vector3, mitte: THREE.Vector3) {
   const p = g.attributes.position!, uv = g.attributes.uv!, v = new THREE.Vector3(), auf = (q: THREE.Vector3) => q.sub(auge).multiplyScalar((TAFEL.z - auge.z) / q.z).add(auge), m = auf(mitte.clone());
   for (let i = 0; i < p.count; i++) { auf(v.fromBufferAttribute(p, i).applyMatrix4(lage)); uv.setXY(i, TAFEL.u + (v.x - m.x) / TAFEL.breit, TAFEL.v + (v.y - m.y) / TAFEL.hoch); }
-}
-
-/** Blaue Stunde: Der graue Tageshimmel der Aufnahme wird oben violett und über dem Grat rötlich, das Land dunkel. Größte Wirkung kurz nach Sonnenuntergang und vor Sonnenaufgang. */
-const blaueStunde = (nacht: number) => Math.exp(-(((nacht - .46) / .13) ** 2));
-const TAL = [[0, '#5d5b86'], [.26, '#8b7396'], [.4, '#d99c8c'], [.5, '#a0808c'], [.6, '#3c3f4c'], [1, '#2b2d33']] as const;
-function daemmere(karte: THREE.CanvasTexture, nacht: number) {
-  const d = blaueStunde(nacht); if (d < .02) return;
-  const { width: w, height: h } = karte.image as HTMLCanvasElement, ctx = (karte.image as HTMLCanvasElement).getContext('2d')!, g = ctx.createLinearGradient(0, 0, 0, h);
-  for (const [o, f] of TAL) g.addColorStop(o, f);
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = d; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore(); karte.needsUpdate = true;
 }
 
 export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalendertag, geheilt, spindOffen, fertig }: {

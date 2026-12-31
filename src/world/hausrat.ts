@@ -1269,8 +1269,8 @@ export function holzpferd(b: Stubenbau, x: number, y: number, z: number, dreh = 
   bogen(b, lack(b, 0xa08a62, .95), .0014, [[.074, .027, 0], [.10, .010, .012], [.13, .003, -.004], [.155, .004, .018]]);
   const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
 }
-/** Angeschnittener Brotlaib, 24 cm: Kruste mit zwei Einschnitten, die Krume zeigt nach +x. Ursprung unten in der Mitte. */
-export function brotlaib(b: Stubenbau, x: number, y: number, z: number, dreh = 0) {
+/** Angeschnittener Brotlaib, 24 cm: Kruste mit zwei Einschnitten, die Krume zeigt nach +x. Ursprung unten in der Mitte; mit `brett` liegt er auf einem Schneidebrett. */
+export function brotlaib(b: Stubenbau, x: number, y: number, z: number, dreh = 0, brett = false) {
   const m = lack(b, 0xffffff, .92), ab = b.gruppe.children.length, c = new THREE.Color(), schnitt = .62, L = .125, B = .08, H = .095;
   const kruste = bahn(22, 16, (u, v) => { const w = u * Math.PI * 2, t = -1 + v * (1 + schnitt), r = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.6)), beule = 1 + .05 * (wertrauschen(u * 6, v * 5, 71) - .5) * Math.min(1, 6 * r) - (Math.sin(w) > .3 ? .05 * Math.exp(-((((t + .2 * Math.cos(w)) % .42 + .2) / .05) ** 2)) : 0); return [t * L, Math.max(.0015, .034 + r * beule * (Math.sin(w) > 0 ? H - .034 : .034) * Math.sin(w)), r * beule * B * Math.cos(w)]; });
   const farben = (g: THREE.BufferGeometry, f: (i: number) => number, hell: (i: number) => number) => { const p = g.attributes.position!, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(f(i)).multiplyScalar(hell(i)).toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
@@ -1278,6 +1278,7 @@ export function brotlaib(b: Stubenbau, x: number, y: number, z: number, dreh = 0
   const r = Math.sqrt(1 - schnitt ** 2.6), krume = bahn(16, 4, (u, v) => { const w = u * Math.PI * 2, k = v * r; return [schnitt * L + .002 * Math.sin(9 * w) * (1 - v) + .0005, Math.max(.0015, .034 + k * (Math.sin(w) > 0 ? H - .034 : .034) * Math.sin(w)), k * B * Math.cos(w)]; }), q = krume.attributes.uv!;
   b.teil(m, farben(krume, i => q.getY(i) > .9 ? 0x9a6a38 : 0xd9b987, i => .82 + .3 * wertrauschen(i * 1.7, 3, 73)), 0, 0, 0).name = 'Krume';
   for (let i = 0; i < 7; i++) { const g = .003 + .006 * b.zufall(); b.kasten(m, L * .8 + .07 * b.zufall(), g / 2, (b.zufall() - .5) * .12, g * 1.5, g, g * 1.2, 0, 0xc9a06a).rotation.y = 6 * b.zufall(); }
+  if (brett) { for (const o of b.gruppe.children.slice(ab)) o.position.y += .018; b.kasten(b.holz, .02, .009, -.01, .36, .018, .24, .004, 0xb98a58); }
   const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
 }
 /** Weiße Emailschale mit blauem Rand, 21 cm, ein Rest Suppe, darin ein Löffel. */

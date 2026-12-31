@@ -186,3 +186,13 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
   karte.colorSpace = THREE.SRGBColorSpace;
   return karte;
 }
+
+/** Blaue Stunde: Der graue Tageshimmel der Aufnahme wird oben violett und über dem Grat rötlich, das Land dunkel. Größte Wirkung kurz nach Sonnenuntergang und vor Sonnenaufgang. */
+export const blaueStunde = (nacht: number) => Math.exp(-(((nacht - .46) / .13) ** 2));
+const TAL = [[0, '#5d5b86'], [.26, '#8b7396'], [.4, '#d99c8c'], [.5, '#a0808c'], [.6, '#3c3f4c'], [1, '#2b2d33']] as const;
+export function daemmere(karte: THREE.CanvasTexture, nacht: number) {
+  const d = blaueStunde(nacht); if (d < .02) return;
+  const { width: w, height: h } = karte.image as HTMLCanvasElement, ctx = (karte.image as HTMLCanvasElement).getContext('2d')!, g = ctx.createLinearGradient(0, 0, 0, h);
+  for (const [o, f] of TAL) g.addColorStop(o, f);
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = d; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore(); karte.needsUpdate = true;
+}

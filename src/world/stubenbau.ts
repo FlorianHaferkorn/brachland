@@ -28,6 +28,8 @@ function gewebe() {
   return karte;
 }
 
+/** Lässt das Spiel ein Bild zeichnen, bevor der Bau weitergeht. Ohne Browser gleich weiter. */
+export const naechstesBild = () => typeof requestAnimationFrame !== 'function' ? Promise.resolve() : new Promise<void>(ok => { const uhr = setTimeout(ok, 100); requestAnimationFrame(() => { clearTimeout(uhr); setTimeout(ok, 0); }); });
 export class Stubenbau {
   readonly gruppe = new THREE.Group();
   readonly zufall: () => number;
@@ -56,9 +58,11 @@ export class Stubenbau {
     return netz;
   }
 
+  /** Kästen ohne gebrochene Kanten, 12 statt 108 Dreiecke: für Stücke, deren Kante im Bild unter einem Punkt breit ist. */
+  grob = false;
   kasten(material: THREE.Material, x: number, y: number, z: number, breite: number, hoehe: number, tiefe: number,
     rundung = 0, farbe = 0xffffff) {
-    const g = rundung ? new RoundedBoxGeometry(breite, hoehe, tiefe, 1, rundung) : new THREE.BoxGeometry(breite, hoehe, tiefe);
+    const g = rundung && !this.grob ? new RoundedBoxGeometry(breite, hoehe, tiefe, 1, rundung) : new THREE.BoxGeometry(breite, hoehe, tiefe);
     if (material === this.holz || material === this.putz) {
       // Die Faser der Dorfkarte läuft in v-Richtung. Stirn- und Längsseiten in Metern abwickeln.
       const { uv, position: p } = g.attributes;

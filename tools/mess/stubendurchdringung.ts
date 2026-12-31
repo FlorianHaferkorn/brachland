@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { RAEUME } from '../../src/world/stubeneinrichtung.js';
-import { raumteile } from './stubenstuecke.js';
+import { LANGSAAL, raumteile } from './stubenstuecke.js';
 const AB = .003;
 /** Stück in Stück bis zu so vielen mm. */
 const GEWOLLT: readonly [string, string, number, string][] = [
@@ -21,6 +21,7 @@ const GEWOLLT: readonly [string, string, number, string][] = [
   ['topf', 'MODELL regal', 5, 'Henkel am Pfosten'],
   ['theke', 'raum', 20, 'Sockelbrett läuft in den Boden, damit keine Fuge aufsteht'], ['haengelaterne', 'lampenschirm', 45, 'Haube und Kette stehen im hohlen Schirm'],
   ['schnur', 'raum', 9, 'fest um die Beinschiene gebunden'], ['schnur', 'MODELL raum/stuhl', 12, 'fest um das Stuhlbein gebunden'],
+  ['haengelaterne', 'raum', 8, 'Haken im Deckenbalken'], ['MODELL tuch/vorhang', 'gardinenstange', 9, 'Stoff liegt um die Stange'],
   ['seil', 'haken', 6, 'Seil liegt im Haken'], ['haken', 'seil', 6, 'Seil liegt im Haken'],
 ];
 let rot = 0;
@@ -43,7 +44,7 @@ function tiefe(p: THREE.Vector3, k: Koerper): number {
   for (const r of R) { ray.direction.copy(r); const h = k.bvh.raycast(ray, THREE.DoubleSide); const d = new Set(h.map(x => Math.round(x.distance * 1e6))); if (d.size % 2 === 0) return 0; }
   return k.bvh.closestPointToPoint(p)!.distance;
 }
-for (const id of (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(RAEUME))) {
+for (const id of (process.argv.length > 2 ? process.argv.slice(2) : [...Object.keys(RAEUME), LANGSAAL])) {
   const st = new Map<string, Stueck>();
   for (const { name, geo, lage } of await raumteile(id)) { const k = koerper(geo, lage), s = st.get(name) ?? { name, k: [], box: new THREE.Box3() }; s.k.push(k); s.box.union(k.box); st.set(name, s); }
   const l = [...st.values()]; console.log(`== ${id}: ${l.length} Stücke, ${l.reduce((n, s) => n + s.k.length, 0)} Teile`);
@@ -55,7 +56,7 @@ for (const id of (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(
   for (const s of l) if (!gehalten.has(s) && !s.name.startsWith('ohne:')) { rot++; console.log(`  SCHWEBT  ${s.name}, Unterkante ${(s.box.min.y * 1000).toFixed(0)} mm, bei ${s.box.getCenter(new THREE.Vector3()).toArray().map(v => v.toFixed(2))}`); }
   for (let i = 0; i < l.length; i++) for (let j = 0; j < l.length; j++) { if (i === j || !l[i].box.intersectsBox(l[j].box) || l[i].name === 'raum') continue;
     // Eine gefallene Decke ist eine offene Bahn ohne Inneres: Was unter ihr liegt, steckt nicht in ihr. Umgekehrt zählt jeder ihrer Punkte in einem anderen Stück.
-    if (l[j].name.startsWith('MODELL tuch/')) continue;
+    if (l[j].name.startsWith('MODELL tuch/') || l[j].name.startsWith('geschirrtuch')) continue;
     let best = 0, wo = new THREE.Vector3(), zahl = 0;
     for (const a of l[i].k) for (const b of l[j].k) { if (!a.box.intersectsBox(b.box)) continue; for (const p of a.punkte) { const t = tiefe(p, b); if (t > AB) zahl++; if (t > best) { best = t; wo.copy(p); } } }
     if (best <= AB) continue;

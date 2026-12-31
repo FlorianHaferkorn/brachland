@@ -368,14 +368,14 @@ const ARTEN: Record<Alterart, string> = {
 export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: THREE.Texture, gewebe?: { karte: { value: THREE.Texture | null }; jeMeter: number; muster: number; /** Farbe von Streifen und Karo. */ streif?: number }) {
   if (m.userData.gealtert || !(m instanceof THREE.MeshStandardMaterial)) return;
   m.userData.gealtert = true;
-  const vorher = m.onBeforeCompile, foto = !!m.userData.foto, bruch = !!(m.userData.bruch || m.userData.heil), streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = ['holz', 'stoff', 'glasur', 'patina', 'keramik', 'email'].includes(art), russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
+  const vorher = m.onBeforeCompile, instanz = m.userData.instanz ? ' * instanceMatrix' : '', foto = !!m.userData.foto, bruch = !!(m.userData.bruch || m.userData.heil), streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = ['holz', 'stoff', 'glasur', 'patina', 'keramik', 'email'].includes(art), russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
   const mitte = l.mitte ? ` vOrt -= vec3(${l.mitte[0].toFixed(3)}, 0., ${l.mitte[1].toFixed(3)});` : '';
   m.onBeforeCompile = function (s, r) {
     vorher.call(this, s, r);
     Object.assign(s.uniforms, { uRausch: { value: rausch }, uRuss: { value: russ }, uFensterort: { value: new THREE.Vector4(...l.fenster) }, uRaummass: { value: new THREE.Vector4(l.mass[0] / 2 - .06, l.mass[1] / 2 - .06, l.mass[2], l.stark) }, uTuer: { value: l.tuer }, ...(l.trocken ? { uStand: { value: Array.from({ length: 4 }, (_, i) => { const s = l.stand?.[i], [mx, mz] = l.mitte ?? [0, 0]; return s ? new THREE.Vector4(s[0] - mx, s[1] - mz, s[2] - mx, s[3] - mz) : new THREE.Vector4(99, 99, 99, 99); }) } } : {}) },
       art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster }, uStreif: { value: streif ?? new THREE.Color().setRGB(.36, .31, .22) }, uStreif2: { value: streif ?? new THREE.Color().setRGB(.42, .36, .25) } } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOrt, vRicht;${faser ? ' varying vec2 vFaser;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix) * normal;${faser ? ' vFaser = uv;' : ''}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix${instanz} * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix${instanz}) * normal;${faser ? ' vFaser = uv;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAGE}\n  {${ARTEN[art]}\n  }
   diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= (1. - .82 * clamp(aRuss, 0., 1.)) * aDunkel;
@@ -387,7 +387,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
   };
   // Als Eigenschaft am Werkstoff, damit `entsorgeRaum` die Kachel mit freigibt; beim nächsten Raum lädt sie neu.
   Object.assign(m, { rauschkachel: rausch });
-  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}`; m.needsUpdate = true;
+  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}${instanz ? '-instanz' : ''}`; m.needsUpdate = true;
 }
 
 /** Bretter der sechs Streifen aus `haus6/holz` (D1720): 0/1 grau verwittert, 2/3 braun mit offener Maserung, 4/5 abgeblätterter grüner Anstrich.
@@ -445,8 +445,8 @@ export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture {
 const ZIFFERN = ['1111110', '0110000', '1101101', '1111001', '0110011', '1011011', '1011111', '1110000', '1111111', '1111011'];
 export type Papierart = 'karte' | 'gelaende' | 'kalender' | 'zettel' | 'zeichnung';
 /** Bedrucktes, gealtertes Papier als Bild. Geländekarte 720, Karte 352, sonst 224 Bildpunkte breit. */
-export function papierbild(art: Papierart, saat: number, breit: number, hoch: number): THREE.DataTexture {
-  const n = art === 'gelaende' ? 720 : art === 'karte' ? 352 : 224, m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
+export function papierbild(art: Papierart, saat: number, breit: number, hoch: number, n = art === 'gelaende' ? 720 : art === 'karte' ? 352 : 224): THREE.DataTexture {
+  const m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
   const papier = art === 'gelaende' ? [224, 176, 108] : art === 'karte' ? [198, 184, 146] : [205, 192, 160];
   const setze = (i: number, j: number, f: readonly number[], d: number) => { if (i < 0 || j < 0 || i >= n || j >= m) return; const k = (j * n + i) * 3; for (let c = 0; c < 3; c++) bild[k + c]! += (f[c]! - bild[k + c]!) * d; };
   const strich = (p: readonly (readonly [number, number])[], f: readonly number[], dick: number, d = .8) => { for (let s = 1; s < p.length; s++) { const [ax, ay] = p[s - 1]!, [bx, by] = p[s]!, l = Math.max(1, Math.ceil(Math.hypot((bx - ax) * n, (by - ay) * m))); for (let q = 0; q <= l; q++) { const x = (ax + (bx - ax) * q / l) * n, y = (ay + (by - ay) * q / l) * m; for (let a = -Math.ceil(dick); a <= Math.ceil(dick); a++) for (let c = -Math.ceil(dick); c <= Math.ceil(dick); c++) { const e = Math.hypot(a, c); if (e <= dick) setze(Math.round(x + a), Math.round(y + c), f, d * (1 - .5 * e / (dick + .01)) * (.75 + .25 * w())); } } } };
