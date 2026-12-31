@@ -15,7 +15,7 @@ import texteDatei from '../../content/strecken/weg-nach-brannburg/heimkehr.json'
 import { schalterAn } from './region.js';
 import { Auftrag, Ort, Strecke, questfassung } from '../data/schema.js';
 import { lage, type Auftragsstand, type Taten } from './auftraege.js';
-import { fehlende, regentAbgeschlossen } from './heilung.js';
+import { fehlende, regentAbgeschlossen, regentLebt } from './heilung.js';
 import { protokollAmRegenten } from './regentenprotokoll.js';
 import { satzfassung } from './saetze.js';
 
@@ -85,7 +85,7 @@ export function oentalAuftragstaten(region: string, taten: Taten): Taten {
 function kapitelweg(region: string, stand: Wegstand): Wegtext | undefined {
   if (protokollAmRegenten(stand, flussvater) === 'ansprechbar') {
     // Dieselbe Unterscheidung wie am Wehr: direkte Reinigung oder Heilung nach einem Sieg.
-    return stand.besiegt.includes(`regent:${flussvater.id}`) ? texte.wehrprotokoll : texte.flussvaterAnsprache;
+    return regentLebt(flussvater.id, stand) ? texte.flussvaterAnsprache : texte.wehrprotokoll;
   }
 
   const regentErledigt = regentAbgeschlossen(flussvater.id, stand);

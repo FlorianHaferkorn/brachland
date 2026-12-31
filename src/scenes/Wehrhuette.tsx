@@ -1,0 +1,71 @@
+/** BRACHLAND — Kleines Schieberhaus am Wehr (D1786, `?flut=1&wehrziel=1`): zeichnet `world/wehrhuette.ts`. Beton und Stahl hängen am Wehr selbst, hier stehen Putz, Dach, Kleinteile, Glas, Schilder und Anzeige. */
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import { ANZEIGEBLATT, BILDFELD, BOGEN, type Wehrhuette } from '../world/wehrhuette.js';
+import { bestandsanzeige, blechtafel, firmenwelle, fischzaehlung, leuchtdioden, type Wehrtexte } from '../world/wehrschilder.js';
+
+const karte = (name: string, farbe = false) => { const t = new THREE.TextureLoader().load(`/material/dorf-1684-${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (farbe) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const RAUSCHEN = /* glsl */`
+float hutH(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float hutN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hutH(i),hutH(i+vec2(1,0)),f.x),mix(hutH(i+vec2(0,1)),hutH(i+vec2(1,1)),f.x),f.y); }
+`;
+function mitLage(m: THREE.MeshStandardMaterial, schluessel: string, farbe: string, kopf = '') {
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float bruch; varying float vInnen; varying vec3 vHut, vHutN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHut = (modelMatrix*vec4(position,1.)).xyz; vHutN = normal; vInnen = bruch;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vInnen; varying vec3 vHut, vHutN;${RAUSCHEN}${kopf}`).replace('#include <map_fragment>', `#include <map_fragment>\n${farbe}`);
+  };
+  m.customProgramCacheKey = () => schluessel; return m;
+}
+/** Verputztes Ziegelmauerwerk: Unten hat das Wasser den Putz abgenommen, darüber einzelne Schäden; Fahnen unter Traufe und Fensterbank, Moos am Boden. */
+const putzstoff = (spiegel: number, traufe: number) => mitLage(new THREE.MeshStandardMaterial({ map: karte('white_rough_plaster-Diffuse', true), normalMap: karte('white_rough_plaster-nor_gl'), roughness: .93, color: '#b9ae96' }), 'wehr-huette-putz-1786', /* glsl */`
+  { float laengs = abs(vHutN.x)>.5 ? vHut.z : vHut.x, h = vHut.y-${spiegel.toFixed(2)}, gross = hutN(vec2(laengs*.6,vHut.y*.8)+3.), fein = hutN(vec2(laengs*4.7,vHut.y*5.3));
+    diffuseColor.rgb *= .72+.42*gross;
+    float fahne = hutN(vec2(laengs*3.1,vHut.y*.18))*.6+hutN(vec2(laengs*8.3,vHut.y*.35))*.4, oben = smoothstep(-1.1,.1,vHut.y-${traufe.toFixed(2)});
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.42,.39,.32), smoothstep(.45,.78,fahne+.18*oben)*.75);
+    float reihe = floor(vHut.y/.083), zq = laengs/.26+.5*mod(reihe,2.), kante = hutN(vec2(floor(zq)*.31,reihe*.37)+9.)*.7+hutN(vec2(floor(zq)*1.3,reihe*1.1))*.3;
+    float unten = 1.-smoothstep(.10,.62,h-.45*(kante-.5)*2.), loch = smoothstep(.71,.76,kante+.10*(1.-smoothstep(.2,2.2,h)));
+    float ziegel = max(step(.5,unten)*step(.22,kante), loch);
+    vec2 zf = vec2(fract(zq)*.26,fract(vHut.y/.083)*.083); float stein = smoothstep(0.,.012,min(min(zf.x,.26-zf.x),min(zf.y,.083-zf.y))-.004), zt = hutH(vec2(floor(zq),reihe));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.19,.172,.145), mix(vec3(.150,.062,.042),vec3(.255,.118,.076),zt)*(.75+.5*fein), stein), ziegel);
+    float moos = smoothstep(.55,-.25,h-.5*(fein-.5))*smoothstep(.35,.65,hutN(vec2(laengs*1.7,vHut.y*1.3)+21.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.070,.080,.034)*(.7+.6*fein), moos*.72);
+    diffuseColor.rgb *= mix(1.,.62,smoothstep(.12,-.12,h));
+    if (vInnen > .5) diffuseColor.rgb = mix(vec3(.085,.088,.078),vec3(.13,.128,.112),gross); }`);
+/** Biberschwanzdach mit Moospolstern, die an der Traufe und auf der feuchten Seite dichter sitzen. */
+const dachstoff = (traufe: number) => mitLage(new THREE.MeshStandardMaterial({ map: karte('roof_tiles_14-Diffuse', true), normalMap: karte('roof_tiles_14-nor_gl'), roughness: .86, color: new THREE.Color(1.12, .92, .84), side: THREE.DoubleSide }), 'wehr-huette-dach-1786', /* glsl */`
+  { float gross = hutN(vHut.xz*.9+5.), mittel = hutN(vHut.xz*3.1), fein = hutN(vHut.xz*11.); diffuseColor.rgb *= .70+.5*gross;
+    float moos = smoothstep(.56,.74,gross*.55+mittel*.3+fein*.15+.16*(1.-smoothstep(0.,.9,vHut.y-${traufe.toFixed(2)}))); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.055,.066,.020),vec3(.155,.165,.050),fein), moos*.9);
+    float algen = smoothstep(.45,.75,hutN(vHut.xz*vec2(.5,2.3)+13.)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.55,.56,.48), algen*.6); }`);
+/** Blinde Scheiben: am Rand verstaubt, in der Mitte sieht man hinein. */
+function glasstoff() {
+  const m = new THREE.MeshStandardMaterial({ color: '#39423f', roughness: .22, transparent: true, depthWrite: false }); return mitLage(m, 'wehr-huette-glas-1786', /* glsl */`
+  { float staub = hutN(vHut.zy*vec2(3.1,2.3))*.6+hutN(vHut.zy*9.)*.4; diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.30,.29,.24),staub*.7); diffuseColor.a = .16+.34*smoothstep(.45,.85,staub); }`);
+}
+const flaeche = (b: number, h: number, male: (c: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = b; c.height = h; male(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+function schilderbogen(texte: Wehrtexte) {
+  const B = 1536, H = 1024; return flaeche(B, H, c => {
+    for (const [feld, male] of [[BOGEN.tafel, (b, h) => blechtafel(c, b, h, texte.tafel)], [BOGEN.zaehlung, (b, h) => fischzaehlung(c, b, h, texte.zaehlung)]] as [readonly [number, number, number, number], (b: number, h: number) => void][]) { c.save(); c.translate(feld[0] * B, feld[1] * H); c.beginPath(); c.rect(0, 0, feld[2] * B, feld[3] * H); c.clip(); male(feld[2] * B, feld[3] * H); c.restore(); }
+    // Die Welle schneidet Löcher in ihren Grund und braucht deshalb ein eigenes Blatt.
+    const w = document.createElement('canvas'), [u, v, b, h] = BOGEN.welle; w.width = Math.round(b * B); w.height = Math.round(h * H); firmenwelle(w.getContext('2d')!, w.width, w.height); c.drawImage(w, u * B, v * H);
+  });
+}
+
+export function Wehrhuettenbild({ huette, spiegel, traufe, texte, zeilen }: { huette: Wehrhuette; spiegel: number; traufe: number; texte: Wehrtexte; /** Meldung hinter dem Fenster, leer vor dem Sieg. */ zeilen: readonly string[] }) {
+  const gruppe = useMemo(() => {
+    const g = new THREE.Group(); g.name = 'Schieberhaus klein';
+    const bogen = schilderbogen(texte);
+    const netze: [string, THREE.BufferGeometry, THREE.MeshStandardMaterial, boolean][] = [
+      ['Putz', huette.putz, putzstoff(spiegel, traufe), true], ['Dach', huette.dach, dachstoff(traufe), true], ['Kleinteile', huette.teile, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), true],
+      ['Schilder', huette.schilder, new THREE.MeshStandardMaterial({ map: bogen, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .62 }), false], ['Glas', huette.glas, glasstoff(), false]];
+    for (const [name, geo, stoff, schatten] of netze) { const n = new THREE.Mesh(geo, stoff); n.name = `Schieberhaus ${name}`; n.castShadow = schatten; n.receiveShadow = true; n.matrixAutoUpdate = false; if (name === 'Glas') n.renderOrder = 2; g.add(n); }
+    return g;
+  }, [huette, spiegel, traufe, texte]);
+  useEffect(() => () => { for (const n of gruppe.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]) { n.geometry.dispose(); n.material.map?.dispose(); n.material.normalMap?.dispose(); n.material.dispose(); } }, [gruppe]);
+  const meldung = zeilen.join('\n');
+  // Bildschirm und Leuchtdioden leuchten kühl weiss, damit die einzige Signalfarbe dem Befall bleibt.
+  const anzeige = useMemo(() => {
+    const [B, H] = ANZEIGEBLATT, h = BILDFELD[3] * H, texte = meldung ? meldung.split('\n') : [], t = flaeche(B, H, c => { c.save(); c.beginPath(); c.rect(0, 0, B, h); c.clip(); bestandsanzeige(c, B, h, texte); c.restore(); c.translate(0, h); leuchtdioden(c, B, H - h, !!meldung); });
+    const n = new THREE.Mesh(huette.anzeige, new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#e8f4fa', emissiveIntensity: 1.2, roughness: .35 })); n.name = 'Schieberhaus Anzeige'; n.matrixAutoUpdate = false; return n;
+  }, [huette, meldung]);
+  useEffect(() => () => { anzeige.material.map?.dispose(); anzeige.material.dispose(); }, [anzeige]);
+  return <><primitive object={gruppe} /><primitive object={anzeige} /></>;
+}

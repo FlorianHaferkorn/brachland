@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { PHYSIK_AKTIV } from '../engine/physik.js';
 import { useSpielbild } from './spielbild.js';
 import { KAMPFPROBE } from '../spiel/region.js';
-import { anfangsstand, FLUTPEGEL, zieheFlutpegel } from '../world/flutpegel.js';
+import { anfangsstand, FELDOFFEN, FLUTPEGEL, zieheFlutpegel } from '../world/flutpegel.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { meldeSpiegelflaeche, type Spiegelflaeche } from '../world/spiegelbild.js';
 import { endhoehe, HOLZMASS, type Holzart, type Treibstamm } from '../world/treibholz.js';
@@ -20,16 +20,19 @@ const FEST = typeof location === 'undefined' ? null : new URLSearchParams(locati
 /** Spiegelbild der Flut in halber Kantenlänge; `?flutspiegel=1` rechnet es voll, `0` lässt es weg (zum Messen). */
 const SPIEGELTEILER = typeof location === 'undefined' ? 2 : Number(new URLSearchParams(location.search).get('flutspiegel') ?? 2);
 
+/** D1811: So viele Bilder lang entsteht ein Spiegelbild der Flut; `?flutscheiben=1` rechnet es wie zuvor in jedem Bild ganz. */
+const SPIEGELSCHEIBEN = typeof location === 'undefined' ? 3 : Number(new URLSearchParams(location.search).get('flutscheiben') ?? 3) || 1;
+
 export function Flutgang({ feld, offen }: { feld: HoehenFeld; offen: boolean }) {
   const plan = feld.staubecken!.plan, S = feld.staubecken!.spiegel, stand = useRef(anfangsstand(KAMPFPROBE && offen));
-  const spiegel = useMemo<Spiegelflaeche>(() => { const xs = plan.umriss.map(p => p[0]), zs = plan.umriss.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); return { teiler: SPIEGELTEILER || 1, x: (x0 + x1) / 2, z: (z0 + z1) / 2, hoehe: S, radius: Math.hypot(x1 - x0, z1 - z0) / 2 }; }, [plan, S]);
-  useEffect(() => { FLUTPEGEL[0] = S; const ab = SPIEGELTEILER ? meldeSpiegelflaeche(spiegel) : () => {}; return () => { ab(); FLUTPEGEL.fill(0); }; }, [S, spiegel]);
+  const spiegel = useMemo<Spiegelflaeche>(() => { const xs = plan.umriss.map(p => p[0]), zs = plan.umriss.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); return { teiler: SPIEGELTEILER || 1, scheiben: SPIEGELSCHEIBEN, x: (x0 + x1) / 2, z: (z0 + z1) / 2, hoehe: S, radius: Math.hypot(x1 - x0, z1 - z0) / 2 }; }, [plan, S]);
+  useEffect(() => { FLUTPEGEL[0] = S; const ab = SPIEGELTEILER ? meldeSpiegelflaeche(spiegel) : () => {}; return () => { ab(); FLUTPEGEL.fill(0); FELDOFFEN.fill(0); }; }, [S, spiegel]);
   useSpielbild((_, dt) => {
     const st = stand.current; st.seit += dt;
     // Steht der Sieg schon im Spielstand, ist das Wasser längst weg; sonst sieht man es fallen.
-    if (FEST !== null) st.t = Number(FEST); else if (!KAMPFPROBE && offen && st.seit < 3) st.t = 1;
-    zieheFlutpegel(st, FEST !== null ? 0 : Math.min(dt, .1), offen || FEST !== null, plan.auslauf!.tiefe, plan.auslauf!.dauer);
-    spiegel.hoehe = S - FLUTPEGEL[1];
+    if (!KAMPFPROBE && offen && st.seit < 3 && FEST === null) st.fertig = true;
+    if (FEST === null) zieheFlutpegel(st, Math.min(dt, .1), offen, plan.auslauf!, plan.wehr?.weite); else { FLUTPEGEL[1] = plan.auslauf!.tiefe * Number(FEST); FELDOFFEN.fill(Number(FEST) > 0 ? 1 : 0); }
+    spiegel.hoehe = S - FLUTPEGEL[1]; spiegel.gesunken = FLUTPEGEL[1] > 0;
   }, .2);
   return null;
 }
@@ -39,6 +42,8 @@ const ACHSE: Record<Holzart, THREE.Vector3> = { bruch: new THREE.Vector3(1, 0, 0
 const MITTE: Record<Holzart, number> = { bruch: .2, moder: .15, ast: .15, wurzel: .45, stab: 0 };
 /** Auftauchen, Liegen vor dem Verhau, Untergehen, in Sekunden. */
 const TAKT = { auf: 6, liegt: 80, ab: 9 };
+/** D1813: Der See fällt über Minuten; das Holz folgt ihm in Schritten von so vielen Metern, nicht in jedem Bild. */
+const HOLZSCHRITT = .003;
 
 export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: readonly Treibstamm[]; formen: Record<Holzart, Holzform> }) {
   const satz = useMemo(() => {
@@ -61,7 +66,7 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
     satz.gruppe.visible = Math.hypot(camera.position.x - mitte[0], camera.position.z - 860) < 190;
     if (!PHYSIK_AKTIV && tiefer === 0 && satz.gruppe.visible) l.uhr += Math.min(dt, .1);
     if (!satz.gruppe.visible) return;
-    const alles = l.erstes || tiefer !== l.gelegt; if (!alles && tiefer > 0) return;
+    const alles = l.erstes || (tiefer === 0) !== (l.gelegt === 0) || Math.abs(tiefer - l.gelegt) > HOLZSCHRITT; if (!alles && tiefer > 0) return;
     for (const n of satz.netze) {
       let neu = false;
       n.teile.forEach((h, i) => {
@@ -92,7 +97,7 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
       });
       if (neu) n.netz.instanceMatrix.needsUpdate = true;
     }
-    l.gelegt = tiefer; l.erstes = false;
+    if (alles) l.gelegt = tiefer; l.erstes = false;
   }, .3);
   return <primitive object={satz.gruppe} />;
 }
