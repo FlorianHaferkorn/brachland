@@ -4,6 +4,10 @@ shelf-life-days: 180
 ---
 # BRACHLAND — Traversal v2: Werkzeugweg statt Verbot
 
+> **D1772 (Flo, 31.12.2026): Die Stadt ist trocken.** Überschwemmt ist nur das Tal oberhalb des Wehrs. Der Tauchweg
+> zum Flussvater, die Insel mit der Kapelle und alle Wasserwege durch die Stadt entfallen hier. Es gilt
+> `BRACHLAND_Story-Bibel_v2.md` §4.
+
 > **Ersetzt v1** (Versionsregel `_INDEX.md`) in Fortschrittslogik und Freischaltung. Grund: Flo hat am 22.11.2026
 > entschieden (Ledger D374, Story-Bibel v2 §3): offene Welt, zu jedem Ziel zwei Wege — die Abkürzung mit einem neuen
 > Werkzeug **oder** ein längerer, schwierigerer, beschwerlicher Weg ohne. Nichts ist gesperrt. v1 arbeitete mit

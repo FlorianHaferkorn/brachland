@@ -1076,15 +1076,9 @@ def kamera(ort, ziel, brennweite=32):
 
 def rendern(sc, breite, hoehe, samples, pfad):
     sc.render.engine = 'CYCLES'
-    try:
-        prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'METAL'
-        prefs.get_devices()
-        for d in prefs.devices: d.use = True
-        sc.cycles.device = 'GPU'
-        print('Cycles: Metal', [d.name for d in prefs.devices])
-    except Exception as e:
-        print('Cycles: CPU —', e)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from geraetewahl import waehle_geraet
+    waehle_geraet(sc)
     sc.cycles.samples = samples; sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.02
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 3; sc.cycles.glossy_bounces = 3; sc.cycles.transmission_bounces = 6; sc.cycles.volume_bounces = 0; sc.cycles.transparent_max_bounces = 8

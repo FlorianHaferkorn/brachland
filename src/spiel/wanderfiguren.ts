@@ -13,10 +13,12 @@
  * Reines Modul ohne three.js und React (`tests/wanderfiguren.test.ts`).
  */
 import type { Stationsbedingung, Wanderfigur } from '../data/schema.js';
+import { talIstTrockengefallen } from './talwandel.js';
 import type { Begegnung } from './reviere.js';
 
 /** Der Teil des Spielstands, den die Auswertung braucht. */
 export interface Weltstand {
+  talwandel?: boolean;
   /** Gelesene Fragmente. */
   fragmente: readonly string[];
   /** Besiegte Regenten. */
@@ -107,6 +109,7 @@ export function stationVon(f: Wanderfigur, w: Weltstand): number | null {
     i++;
   }
   if (i >= f.stationen.length) return null;
+  if (f.stationen[i].nachTalwandel && !talIstTrockengefallen(w)) return null;
   const ab = f.stationen[i].ab;
   return ab && !gilt(ab, w) ? null : i;
 }

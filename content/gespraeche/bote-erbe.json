@@ -852,5 +852,66 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "s2": {
+        "fassungen": [
+          {
+            "wenn": [
+              {"art": "nicht", "b": {"art": "merker", "merker": "handel"}},
+              {"art": "nicht", "b": {"art": "merker", "merker": "zugesagt"}}
+            ],
+            "zeilen": [
+              {"tut": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist."},
+              {"sagt": "Sie haben es also zu Ende geschrieben."},
+              {"sagt": "Dabei wollte ich Ihnen am Bahnhof einen Handel anbieten."},
+              {"tut": "Er misst weiter."}
+            ]
+          },
+          {
+            "wenn": [{"art": "merker", "merker": "handel"}, {"art": "nicht", "b": {"art": "merker", "merker": "zugesagt"}}],
+            "zeilen": [
+              {"tut": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist."},
+              {"sagt": "Sie haben es also zu Ende geschrieben."},
+              {"sagt": "Dann hat sich mein Angebot vom Bahnhof erledigt."},
+              {"tut": "Er misst weiter."}
+            ]
+          },
+          {
+            "wenn": [{"art": "merker", "merker": "zugesagt"}],
+            "zeilen": [
+              {"tut": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist."},
+              {"sagt": "Sie haben es also zu Ende geschrieben."},
+              {"sagt": "So war der Handel nicht."},
+              {"tut": "Er misst weiter."}
+            ]
+          }
+        ]
+      },
+      "s2-welcher": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Sie lassen die drei Sachen liegen."},
+              "1": {"sagt": "Dafür hört hier wieder etwas auf Sie. So war das gedacht."}
+            }
+          }
+        },
+        "folgen": []
+      },
+      "s3": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "2": {
+                "sagt": "Unser Angebot am Wehr ist einfach. Sie lassen die drei Proben liegen, dafür hört wieder etwas auf Sie. Der Handel gilt dort weiter."
+              }
+            }
+          }
+        },
+        "antworten": {"2": {"text": "„Und wenn ich dort nicht mitmache?“"}}
+      }
+    }
   }
 }

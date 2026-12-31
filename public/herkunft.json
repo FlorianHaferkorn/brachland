@@ -140,6 +140,13 @@
   "quelle": "Hemd, Weste und Hose eigene Schnitte und Stoffsimulation unter tools/schneiderei, Stoffscans von Poly Haven und ambientCG (Tabelle zu D1690 weiter unten)"
  },
  {
+  "datei": "held/m-wirt-schneider.glb und held/m-wirt-schneider-fern.glb",
+  "rolle": "Wirt mit derselben Kleidung, umgepasst, hinter ?schneider=1 (D1735)",
+  "autor": "BRACHLAND-Eigenbau, Körper, Kopf, Haar und Stiefel wie held/m-wirt-fein.glb",
+  "lizenz": "wie held/m-wirt-fein.glb, Kleidung eigene Arbeit, Stoffscans CC0",
+  "quelle": "tools/schneiderei/wirt.mjs, Abrieb, Flicken, Taschen und Kragenlage aus dem eigenen Zielbild docs/bilder/zielbild/g150-wirt-ganz-01.jpg"
+ },
+ {
   "datei": "held/held-clips.glb",
   "rolle": "Clips der Hauptfigur (D175, nur Knochen)",
   "autor": "Quaternius",
@@ -166,6 +173,13 @@
   "autor": "Carnegie Mellon University Graphics Lab, BVH von Bruce Hahne (cgspeed)",
   "lizenz": "CMU-Nutzungsbedingungen laut lokalem Quellenblatt, Spielnutzung auch kommerziell erlaubt, kein Weiterverkauf der Daten auch in umgerechneter Form. The data used in this project was obtained from mocap.cs.cmu.edu.",
   "quelle": "[CMU](https://mocap.cs.cmu.edu/), [02_08](https://github.com/una-dinosauria/cmu-mocap/blob/master/data/002/02_08.bvh), SHA-256 6b0e2dfc0d3f5085851952673c295057e3586961ec91a78f8ea52ec7b2ba85da. Lokale Freigabe und Quellen in .cache/belege/cmu-klinge-alltag/QUELLEN.md, pruefung.json und .cache/belege/UEBERGABE.md vom 29.12.2026. Bilder 228–528 ab null bei 120 Hz, alle zehn Bilder Mittel über ±2, linkes Bein auf 0,887589 m von m-bauer.glb normiert, linearen Versatz der Endpunkte abgezogen. −Hips.Z bei 288/378/438 ergibt −0,0990/+0,0387/+0,1677 m zusätzlich quer. Die Vorstreckung bei 378 ist die Zuordnung zum Spieltreffer, kein gemessener Klingenkontakt. RightFoot.Y aus 228–378 als Hub der rechten Sohle auf die ersten 0,25 s verkürzt, danach linker Schritt bis 0,50 s. Schrittwege, linker Hub und Kettenanschluss aus dem gepackten Spielclip, 0,30 m Vorschritt für die bestehende Reichweite. Becken und Standbein zeigen die Verlagerung, Bodenkräfte wurden nicht gemessen."
+ },
+ {
+  "datei": "held/lebendig.bin (D1711, D1738, ?lebendig=1)",
+  "rolle": "Bewegungen der sechs Dorfbewohner, geschnitten, neu ausgerichtet, auf 30 Hz umgerechnet und quantisiert",
+  "autor": "100STYLE, Ian Mason, Sebastian Starke, Taku Komura (2022). CMU Graphics Lab Motion Capture Database, Carnegie Mellon University, BVH-Fassung Bruce Hahne (cgspeed)",
+  "lizenz": "100STYLE [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bearbeitet. CMU frei für alle Zwecke, kein separater Weiterverkauf der Daten",
+  "quelle": "doi.org/10.1145/3522618, zenodo.org/records/8127870 (ArmsBySide_ID, ArmsFolded_ID, HandsInPockets_ID). mocap.cs.cmu.edu, github.com/una-dinosauria/cmu-mocap (22_18, 40_10, 62_03, 62_05, 62_07, 62_11). Umrechnung mit tools/lebendig.mjs und tools/aufnahmeclips.mjs"
  },
  {
   "datei": "held/held-clips-aufnahmen.glb (D1331, Vorgabe, ?aufnahmen=0 schaltet ab)",
@@ -439,6 +453,20 @@
   "autor": "BRACHLAND",
   "lizenz": "Eigene Gestaltung",
   "quelle": "Eigene Blender-Szene aus tools/stilframes.py (Runde 4), aufbereitet mit tools/bergrueckenexport.py."
+ },
+ {
+  "datei": "./wildwuchs.glb",
+  "rolle": "D1722–D1724 · Sträucher, Kräuter, Jungtanne und Totholz in je drei Stufen",
+  "autor": "Poly Haven",
+  "lizenz": "CC0 1.0",
+  "quelle": "[Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 04](https://polyhaven.com/a/shrub_04), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Fir Sapling](https://polyhaven.com/a/fir_sapling), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02)"
+ },
+ {
+  "datei": "./wildwuchs-blatt.glb",
+  "rolle": "D1722–D1724 · Runde 3, acht Scans mit Blattmaß für Sträucher und Brennnessel in je drei Stufen",
+  "autor": "Poly Haven",
+  "lizenz": "CC0 1.0",
+  "quelle": "[Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 04](https://polyhaven.com/a/shrub_04), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Fir Sapling](https://polyhaven.com/a/fir_sapling), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02)"
  },
  {
   "datei": "props/totholz_bruchstamm.glb",

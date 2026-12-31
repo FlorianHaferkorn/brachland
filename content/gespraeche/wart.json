@@ -482,5 +482,50 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "mauer": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "3": {
+                "sagt": "Aber zum Nachschauen brauchen Sie die Stange nicht. Hält die Mauer überhaupt noch? Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
+              }
+            }
+          },
+          "1": {
+            "zeilen": {
+              "2": {
+                "sagt": "Aber zum Nachschauen brauchen Sie die Stange nicht. Hält die Mauer überhaupt noch? Außen herum geht es bei mir, aber da hinauf mag das Knie nicht."
+              }
+            }
+          }
+        }
+      },
+      "nach-mauer-oben": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Oben ist offen, gleich unterm Grat. Überm Mundloch hängt meine Tafel. Kann man die noch lesen?"},
+              "1": {"sagt": "Entweder die Wand hinauf oder von Brannburg aus auf dem alten Almweg außen herum."}
+            }
+          }
+        },
+        "antworten": {"2": {"wenn": [{"art": "nicht", "b": {"art": "finde", "fragment": "oberstollen"}}]}}
+      },
+      "nach-tafel-lesbar": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "1": {
+                "sagt": "In meiner Sonntagsjacke war noch die versiegelte Ampulle aus dem Stollenlager. Da, V3 steht drauf. Nehmen Sie die mit ans Wehr. Und die zwei Verbände."
+              }
+            }
+          }
+        }
+      },
+      "nach-tafel-jacke": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Achtzehn Jahre halt. So oft ist bei mir kein Sonntag."}}}}}
+    }
   }
 }

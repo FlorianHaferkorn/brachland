@@ -23,9 +23,11 @@ const alt = {
     Eyes: [48.7488, 1698.5721, -65.936], Haar_Beard: [80.7531, 1619.4438, -44.363],
   },
 };
-function binderaum(teil: Teil, art: HeldWahl['koerper'], fein: boolean) {
+/** `meter`: Das Körpermaß hat das gepackte Netz schon in Meter gebracht (D1728). */
+function binderaum(teil: Teil, art: HeldWahl['koerper'], fein: boolean, meter: boolean) {
   if (fein) return new THREE.Vector3(1000, art === 'w' ? -1652.4 : -1702.6, art === 'w' ? -76 : -69.5);
   const lage = alt[art], [mass, y, z] = lage[teil as keyof typeof lage];
+  if (meter) return new THREE.Vector3(1000, -lage.Eyes[1], lage.Eyes[2] - 15);
   return new THREE.Vector3(mass, y - lage.Eyes[1], lage.Eyes[2] - z - 15);
 }
 
@@ -73,6 +75,7 @@ function arbeitsnetz(m: THREE.SkinnedMesh) {
   g.setAttribute('position', p);
   g.setAttribute('normal', n);
   g.userData.gesichtsform = true;
+  g.userData.meter = basis.userData.meter;
   m.geometry = g;
   return { basis, g, p, n, schluessel: '' };
 }
@@ -243,7 +246,7 @@ export function formeGesicht(obj: THREE.Object3D, w: HeldWahl): void {
   for (const teil of teile) {
     const m = obj.getObjectByName(teil);
     if (!(m instanceof THREE.SkinnedMesh)) continue;
-    const raum = binderaum(teil, w.koerper, fein);
+    const raum = binderaum(teil, w.koerper, fein, m.geometry.userData.meter === true);
     // Die Strähnen dünnen die Haarkarten asynchron aus. Erst danach die
     // Brauen mitziehen, sonst wandert die erste Änderung in die Grundform.
     if (teil === 'Haar_Long' && STRAEHNEN_AN && !m.getObjectByName('Straehnen')) {

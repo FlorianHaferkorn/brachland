@@ -33,6 +33,7 @@
     "nordhangRueckfahrt": "Wählen Sie am Nordrand „Hinüber ins Fahlmoos“. Holen Sie bei Hinterauer die unbefallene Eiprobe ab.",
     "keinZuzug": "Im Moor fehlen befallene Molche. Vom Nordhang ziehen keine mehr nach. Eine Rast allein hilft hier nicht weiter.",
     "marke": "Eine Rast im Torfstadel lädt die Marke wieder auf.",
+    "questsprache": {"letzteMolche": "Töten Sie diesen Molch, könnte die Eiprobe unerreichbar werden."},
     "letzteMolche": "Für die Eiprobe brauchen Sie jeden noch lebenden befallenen Molch im Moor.",
     "reinigung": "Reinigen Sie ihn mit der Marke, sobald sie greifen kann.",
     "ladungFehlt": "Die Marke ist nicht genug geladen. Ziehen Sie sich aus dem Kampf zurück und rasten Sie im Torfstadel.",

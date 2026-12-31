@@ -33,6 +33,22 @@ export const Akte = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string().min(1),
   region: z.string().min(1),
+  export: z.object({
+    bau:z.array(z.string().min(1)).nonempty(), budget:z.record(z.number().int().positive()),
+    mitte:z.tuple([z.number(),z.number()]), boden:z.boolean(), einzeln:z.boolean(),
+    /** Abstand der UV-Inseln als Anteil der Atlasbreite, Vorgabe .012. Bei Tausenden Inseln kleiner wählen. */
+    inselrand:z.record(z.number().positive().max(.012)).optional(),
+    atlas:z.record(z.number().int().positive().max(2048)), auslassen:z.array(z.string()),
+    /** D1753: Netze mit langen, schmalen Dreiecken vor dem Lichtbacken in ein Raster dieser Weite (m) schneiden. */
+    lichtraster:z.record(z.number().min(.05)).optional(),
+    /** D1761: Baugruppen, deren Licht je Fläche statt an den verdeckten Ecken gemessen wird. */
+    messpunkte:z.array(z.string()).optional(),
+    tuer:z.object({name:z.string(),bereich:z.tuple([z.number().int(),z.number().int()])}).optional(),
+  }).strict().optional(),
+  hausbau:z.object({
+    haus:z.number().int(), name:z.string(), ort:z.string(), quelle:z.string(), stand:z.string().regex(/^[a-f0-9]{40}$/),
+    drehung:z.number(), steildach:z.boolean().default(false), vorlage:z.string().optional(), rand:z.literal(true).optional(), bestand:z.object({teile:z.number().int(),dreiecke:z.number().int(),doppelt:z.number().int().default(0),raster:z.number().int().default(0),oeffnungen:z.number().int()}),
+  }).optional(),
   /** Weltpunkt des Blender-Ursprungs (`tools/terrainexport.ts`: x = cx + X, z = cz − Y) und Geländehöhe dort. */
   ursprung: z.object({ x: z.number(), z: z.number() }),
   h0: z.number(),
@@ -51,7 +67,7 @@ export const Akte = z.object({
     hinweis: z.string().optional(),
   }),
   kameras: z.array(z.object({
-    name: z.string().regex(/^[a-z0-9]+$/), bildstart: Punkt3.optional(),
+    name: z.string().regex(/^[a-z0-9]+$/), format:z.tuple([z.number().positive(),z.number().positive()]).optional(), bildstart: Punkt3.optional(),
     /** Standort und Blickpunkt in Blender-Metern (X, Y, Z über der Terrasse), Brennweite auf `sensor` mm Breite. */
     ort: Punkt3, blick: Punkt3, brennweite: z.number().positive(), sensor: z.number().positive().default(36),
   })).min(1),
@@ -116,9 +132,9 @@ export function adresse(a: Akte, k: Kamera, abstand = 3): Adresse {
   if (l < 1e-6) throw new Error(`Kamera ${k.name}: Standort und Blickpunkt liegen übereinander`);
   const grad = Math.atan2(-dx / l, -dz / l) * 180 / Math.PI;
   const kamera = [...o, ...t].map(n => kurz(n, a.laufzeit?.kamerastellen ?? 2)).join(',');
-  const fov = kurz(bildwinkel(k.brennweite, k.sensor));
+  const fov = kurz(bildwinkel(k.brennweite, k.sensor, k.format && k.format[0]/k.format[1]), k.format ? 8 : 2);
   const absetzen = (k.bildstart ?? a.laufzeit?.bildstart)?.join(',') ?? [kurz(o[0] - dx / l * abstand, 1), kurz(o[2] - dz / l * abstand, 1), kurz(grad, 0)].join(',');
-  return { kamera, fov, absetzen, zusatz: schalter => `&stimmung=${a.spiel.stimmung}${[...(a.spiel.bildschalter ?? []), ...schalter].map(s => '&' + s).join('')}&kamera=${kamera}&fov=${fov}` };
+  return { kamera, fov, absetzen, zusatz: schalter => `${a.hausbau ? '' : '&stimmung='+a.spiel.stimmung}${[...(a.spiel.bildschalter ?? []), ...schalter].map(s => '&' + s).join('')}&kamera=${kamera}&fov=${fov}` };
 }
 
 /** Liest `sonnenstand: [x, y, z]` der Stimmung `name` aus dem Quelltext von `src/world/stimmung.ts`; null, wenn nicht da. */
@@ -270,7 +286,7 @@ export function ortsexport(a: Akte) {
   if (a.bauteile.some(b => b.datei === a.id + '-bauten.glb' && b.weg === 'szenenexport')) teile.push('schatten');
   if (!teile.length) return null;
   if (!a.zielbild.blend) throw Error(a.id + ': Blender-Datei fehlt in der Ortsakte');
-  return [a.zielbild.blend, a.id, a.zielbild.terrain + '/terrain.json', 'pruefen,' + teile.join(','), 'public/' + a.spiel.ordner];
+  return [a.zielbild.blend, a.id, a.export?.boden===false ? '-' : a.zielbild.terrain + '/terrain.json', 'pruefen,' + teile.join(','), 'public/' + a.spiel.ordner];
 }
 
 /** Die Schrittfolge für einen Ort mit ausgefüllten Befehlen. `d` ist die Ledger-Nummer der Runde (Bildordner). */

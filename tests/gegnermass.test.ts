@@ -127,11 +127,8 @@ function lauf(rigs: Vorlagen, arten: Art[], an: boolean, regent = false) {
       assert.deepEqual(knochen.map(laenge), vorher);
       vorher.forEach((v, i) => nah(v, soll[i]));
     } else {
-      // Bestandsfehler vor dem ersten Bild: Bindung des ersten Netzes statt Meter.
-      const sk = original[0].skeleton;
-      const bindung = (n: string) => new Vector3().setFromMatrixPosition(
-        sk.boneInverses[sk.bones.findIndex(b => b.name === n)].clone().invert());
-      nah(laenge(knochen[4]), bindung('pelvis').distanceTo(bindung('spine_01')));
+      // Seit D1728 packt das Körpermaß die Netze vorher in Meter aus; davor stand hier der Maßstab der Packung.
+      nah(laenge(knochen[4]), soll[4]);
     }
     return { knochen, soll, schuhe, clips: new Set<string>(), phasen: new Set<string>() };
   });
@@ -169,9 +166,9 @@ function lauf(rigs: Vorlagen, arten: Art[], an: boolean, regent = false) {
         kontakt = Math.max(kontakt, Math.abs(Math.min(...y)));
         if (i < beginn || i === 719) stand = Math.max(stand, ...y.map(Math.abs));
       } else if (pu.art === 'wegelagerer') {
-        assert.ok(hoehe > 22);
-        // Abstand pelvis → spine_01 beider Plätze in .cache/belege/mass17/0-takt0.json.
-        nah(laenge(knochen[4]), 2.054717759853);
+        // Seit D1728 auch ohne Schalter in Lebensgröße, vorher über 22 m hoch.
+        assert.ok(hoehe > 0 && hoehe < g.werte.hoehe);
+        nah(laenge(knochen[4]), soll[4]);
       }
       schrittKaempfer(g, SCHRITT);
     }

@@ -25,7 +25,6 @@ const ZEICHEN = {
   ziel: 'M12 2 22 12 12 22 2 12Z M12 11v2',
   weg: 'M1 15 6 13 9 13 16 10 22 9',
   blatt: 'M1 15 6 13 M11 12 15 11 M19 10 23 9',
-  pegel: 'M1 9H23 M1 15H23',
 };
 
 function Zeichen({ art }: { art: keyof typeof ZEICHEN }) {
@@ -96,7 +95,7 @@ export function Wanderkarte({ welt, marken, wissen, landschaft, wegtext, fundzah
       <span><Zeichen art="ort" />Bewohner</span>
       <span><Zeichen art="fund" />Fundstücke ({funde} von {fundzahl})</span>
       {wissenslegende(wissen, TINTE).map(l => <span key={l.text}>
-        <Zeichen art={l.farbe === TINTE.blatt ? 'blatt' : 'pegel'} />{l.text}
+        <Zeichen art="blatt" />{l.text}
       </span>)}
       {ziel && <span id="karten-auftragsziel" data-menue-leseziel tabIndex={0}><Zeichen art="ziel" />{ziel.name}</span>}
       <p id="karten-lesehinweis">Eigene Entdeckungen · Weg seit dem Laden</p>

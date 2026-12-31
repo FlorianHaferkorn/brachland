@@ -142,7 +142,7 @@ owns: *.ts, *.tsx
 | `ui/rastmeldung.ts` | D626 · Zeitlich begrenzte Bestätigung der Rast. |
 | `ui/Menue.tsx` | Karte mit besuchten Orten, Beutel mit Beständen und Heft mit gelesenen Fundstücken, gehörten Gesprächen und Lizenznachweisen. |
 | `ui/HeftGespraeche.tsx` | Im Heft nach Figur gruppierte Stationsworte aus `spiel/notizbuch.ts`. |
-| `ui/kartenwissen.ts` | D916: Flurkarte und Pegelbuch zeichnen Almweg und Wasserstände in die Karte |
+| `ui/kartenwissen.ts` | D916: Flurkarte und Pegelbuch zeichnen Almweg und Stauwasser in die Karte |
 | `ui/karte.ts` | Zeichnet die Region auf ein Canvas: Biomraster als Grund, Höhenlinien alle 100 m, Wege nach Klasse, Bäche, Gebäude als Punkthaufen. **Biome statt Schummerung**, weil eine Schummerung auf 300 px Handybreite ein grauer Fleck ist. Eingezeichnet wird nur, was der Spieler selbst gefunden hat — besuchte Orte (`spielstand.orte`), gelesene Fundstücke, das verfolgte Auftragsziel |
 | `spiel/team.ts` | `verschiebe(liste, von, nach)` — Teamreihenfolge; `zustandsAnzeige(zustand, narbe)` — Befall/Narbe als Text fürs Menü und die Teamzeile (D244). Eigene Datei für sechs Zeilen, weil die Reihenfolge an **zwei** Stellen steht (Team und `erfahrungRef`, weil die Engine keinen Fortschritt kennt) und beide dieselbe Bewegung machen müssen. Getrennt bewegt, trägt die falsche Kreatur die falsche Erfahrung, und man sieht es erst beim nächsten Stufenaufstieg |
 | `data/schema.ts` | Zod-Schemas für Kreatur, Move, Region, Waffe (`WaffenDaten`, D191), Gegner (`GegnerDaten`, D194), Lehrstrecke (`Strecke`, `LEKTIONEN`, D390, Ergänzung `LernbogenDaten` ab D1544) **plus Elementmatrix** — der Drift-Schutz. `npm run validate` prüft alle Inhalte dagegen **D460:** `Clipmarke.bildrate` (eigene Bildrate gerechneter Clips, Beginn bei 0 s) |
@@ -247,9 +247,11 @@ owns: *.ts, *.tsx
 | `world/efeukarten.ts` | D358: Efeu als gebackene Karten (`?efeukarten=1`). Die Efeu-Bauer melden Kartenplätze an einen Sammler (`setzeEfeuSammler`), `RegionsSzene` (`EfeuKartenSchicht`) zeichnet sie als vier InstancedMesh, ein bis zwei Schichten je Platz, Alpha-Test, Normalen, Tiefenschatten aus dem Wandabstand. |
 | `world/efeuwuchs.ts` | D359: natürlicher Efeuwuchs je Wand, ohne three.js — Wurzeln am Boden (Ecken bevorzugt), Triebe zum Licht, Verzweigung 35–75°, Fenster und Tür umwachsen (verfallen: gelegentlich überwachsen), Traufe als Grenze, Alter 1 → 0 zur Spitze. `hausbewuchs.ts` zeichnet daraus Stämme, Karten und Spitzenblätter. |
 | `world/hoftrittweg.ts` | Trittspuren des Modellhofs in lokalen Hausmetern. Dieselbe Deckung steuert Bodentiefe, Erdoberfläche und Bewuchs im Spiel. |
+| `world/ortlicht.ts`, `world/reihengarten.ts` | D1721 · Materialbindung des Ortslichts und Instanzfelder für Einzelhäuser mit Ortsakte. |
 | `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 8 laden, Boden und Schutt anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
 | `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
+| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · `?vorlagelaub=1` mit Stoffen und Himmelsöffnung der Blender-Vorlage. |
 | `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
 | `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
 | `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
@@ -341,6 +343,9 @@ owns: *.ts, *.tsx
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |
 | `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader; läuft unter acht Bildpunkten je Faden aus (D1403). |
 | `spieler/schneiderstoff.ts` | D1690 · Förster unter `?schneider=1`, lokale Nah- und Fernfassung über `spieler/held.ts`. Gebackener Atlas, Stoffmaske, optionale Scans im Fadenlauf, Innenstoff und separate Stiefel mit dem bisherigen Lagenstoff. Stand in `?stube=dorf-foerster&schneider=1`. |
+| `spieler/lebendigclips.ts` | D1711 · Lädt die 30-Hz-Daten aus `../public/figuren/held/lebendig.bin`, überträgt die Drehungen auf die Bindung der Bewohner und setzt die Füße. Hängende Arme weichen dem am Modell gemessenen Umriss von Schürze, Rock und Hose aus, verschränkte Arme kommen aus der geprüften Haltung `Idle_Ruhig` (D1739). |
+| `spieler/werkstattaufnahme.ts` | D1711 · Bindet Feile, Hammer und Säge an die Griffspur der Schmiedin und prüft den Kontakt am ruhenden Rohling. |
+| `spieler/bewohneraufnahme.ts` | D1711 · Spielt die Aufnahmen in der Stube und im Freien, Blick bei Ansprache. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |
 | `spieler/tragehaltung.ts` | D924 · Eimerhaltung aus der Clipbank über die laufende Bewegung legen, je Hand. Für Spielfigur und Bewohner. |
 | `spieler/lagenstoff.ts` | D760 · Mehrere gekachelte Stoffe in einem Zeichenaufruf: Bildstapel aus dem Modell als Bildreihe, Lage je Ecke. D1342: Umgebungslicht der dunklen Stoffe (`STOFFLICHT`) und gewählte Farbe des Oberteils (`faerbeOberteil`). |
@@ -350,6 +355,8 @@ owns: *.ts, *.tsx
 | `spieler/haarmitte.ts` | D1230 · Mitte des Haars der Brachgängerin im Binderaum, für die Wölbung der Strähnen. |
 | `spieler/aermel.ts` | D1690 · Schneiderhemd des Försters aus dem Stand am Schlüsselbein binden, Beugung am Ellbogen halbieren, Handdrehung verteilen und vorberechnete Korrekturformen über Hilfsknochen und Shader steuern. [Bewegungstest](../tests/schneiderbewegung.test.ts) |
 | `spieler/unterarm.ts` | D1351: zwei Zwischenknochen je Unterarm verteilen die Drehung der Hand bis zum Ellbogen, sonst schnürt der Ärmel am Handgelenk ein. D1690 ergänzt am Schneiderhemd die Manschettendrehung und an der Hose je einen beweglichen Umschlag über dem Spann. Beim Laden aus `legeGestaltAn` (`held.ts`), Figurdateien unverändert; `?unterarm=0` zeigt den starren Arm. `../tests/unterarm.test.ts` |
+| `spieler/standstoff.ts` | D1709/D1710 · Einmalige Anpassung von Westenweite, Ärmelfalten und verdeckten Hemdbahnen des Schneiders sowie der Schürzenriemen der Schmiedin. |
+| `spieler/standclips.ts` | D1709 · Standspuren beim Laden aus Bindung, Griffzielen, festen Fußpunkten und Tresenhöhe berechnen. |
 | `spieler/koerpermass.ts` | D1400: menschliche Maße (Schultern, Hüften, Arme, Hände) und entspannter Stand, beim Laden aus `legeGestaltAn` bzw. `haltungFuer`; Figur- und Bewegungsdateien unverändert. Vorgabe, `?koerper=0` zeigt den alten Stand. `../tests/koerpermass.test.ts` |
 | `spieler/fussik.ts` | **Füsse auf dem Boden** (D214): `loeseFuesse` vor dem Mixer aufrufen (D926), sonst addiert sich die Korrektur bei stillstehenden Beinkanälen auf; nach dem Mixer Hüfte senken und beide Beine per analytischer Zwei-Knochen-IK auf die Bodenhöhe unter dem jeweiligen Fuss beugen; Fussdrehung des Clips bleibt. Nur am Boden, nicht im Sattel. `?fuesse=0` schaltet ab. **D457:** `zweiKnochen` exportiert; mit `figurfein` setzt `figur/laufzeit.ts` `Koerperfein` die Füsse der Spielfigur (dazu Sohlenneigung, Standfuss, Schrittweite), `setzeFuesse` bleibt für Bewohner und als Weg bei `?figurfein=0` |
 | `spiel/reiten.ts` | Wer trägt (nur `quadruped` ab Mutation 2), Reittempo (seit D412 5 / 13 m/s aus `../content/bewegung.json`), Steigungsgrenze im Sattel, und ein Satz dazu, warum es noch nicht geht. Das Reittier aus D411 (Tragtier des Försterhofs) ist nur Entwurf in den Daten. **Seit D413** trägt nur ein tragfähiges Tier aus den Daten (`tragfaehig`, `traegt`), also heute keines — `?reitprobe=1` setzt die alte Regel (`traegtAlteRegel`) für den Test am M1 ein |
@@ -427,6 +434,8 @@ owns: *.ts, *.tsx
 | `world/pegellatte.ts` | D659 · Alter Pegel am Fundort mit Draht und 19 Kerben. |
 | `world/wasserfeld.ts` | `querAn` (D263): nächster Bachabschnitt mit Querrichtung für das Querbett. Wassertiefe an einem Punkt: 1.506 Bachsegmente in 32-m-Eimern **plus 11 Weiher als Polygone**, mit konservativem Rechteckvorfilter (D254). Grundlage von Waten, Schwimmen und dem aus dem Gelände geschnittenen Bett. |
 | `spiel/auftraege.ts` | Auftragsfortschritt, **abgeleitet** aus besiegten/gereinigten Vorkommen und gelesenen Fragmenten. Kein eigener Zähler, deshalb keine zweite Wahrheit. D375: Zielart `reinige` statt `fange`; `Taten.gereinigt` bekommt aus `main.tsx` vorerst `gefangen` |
+| `bewohner/lebendig.ts` | D1711 · `?lebendig=1`, Ruhe und Einzelgesten aus Aufnahmen, Anschlüsse und Zuwenden bei Ansprache. |
+| `bewohner/standhaltung.ts` | D1709 · `?standhaltung=1`, Gewichtsverlagerung, Atmung, Blick und Wischen. |
 | `bewohner/uhr.ts` | D862 · Spieluhr in Tagen, `TAG_SEKUNDEN`. Rein. |
 | `bewohner/bedingungen.ts` | D862 · Bedingungen gegen Welt, Gedächtnis und Augenblick; `zuTagesbeginn`. Rein. |
 | `bewohner/gedaechtnis.ts` | D862 · Merker, Gehörtes nach Wortlaut, Taten seit dem letzten Gespräch, Ausgang mit genau einem Tier. Rein. |
@@ -554,6 +563,22 @@ owns: *.ts, *.tsx
 | `world/dorfkalk.ts` | D1635 · Kalkschollen und Setzrisse an den geschlossenen Wandfeldern im Dorf. |
 | `world/dorfteil.ts` | Instanzachsen in Weltmetern und Aufnahme je Haus. |
 | `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
+| `world/baumregister.ts` | Modellhöhen, Brusthöhendurchmesser und Fernstufen der Bestandsbäume ohne Renderer. |
+| `world/wildfarbe.ts` | D1724 · Birkenborke, Altlaub und unregelmäßiger Streurand. |
+| `scenes/wildlader.ts` | Meshopt-Einrichtung des GLB-Laders und Blattmaß am Triebatlas. |
+| `scenes/wildpuffer.ts` | Gemeinsame Bildfrist, stabile Plätze und Teilbereiche von Instanzpuffern. |
+| `world/wildmodell.ts` | Modellwahl, gleichmäßiger Maßstab und Dreipunktauflage des Scanholzes. |
+| `world/wildsicht.ts` | Distanzringe und Kosten je Netz und Sonnenpass für Spiel und Kartenprobe. |
+| `world/brachensaum.ts` | D1724 · Fugen, Ränder und Dickicht im aufgegebenen Dorf. |
+| `world/ortsgehoelz.ts` | D1724 · Hausgärten mit gemischten Altersstufen, Totholz und Strauchgruppen. |
+| `world/siedlungssaum.ts` | D1724 · Œntaler Hauskanten und Wiesenkeil, Freiräume und Hüllen der Scanpflanzen. |
+| `scenes/Haussaum.tsx` | D1724 · Gemeinsames Netz aus GLB-Schnitten und zugeschnittenen Scanhorsten. |
+| `world/wildefeu.ts` | D1724 · Hafttriebe vom Sockel über die Laibung und Traufe zum Dach. |
+| `world/wildwuchs.ts` | D1722–D1724 · Saat, Standort, Altersgruppen, Kronenlicht und Windwurf. |
+| `world/wildwechsel.ts` | Wegachsen, Türsäume, Reviere und Spielziele in Metern. |
+| `world/wildstand.ts` | Verbindet Regionsdaten und Altbestand mit der Aussaat. |
+| `scenes/Heckenform.ts` | D1724 · Gebogene Brombeerruten und Holunder mit belaubten Endtrieben aus dem Strauchatlas. |
+| `scenes/Wildwuchs.tsx` | Instanzpuffer der acht Scans und Baumübergabe an die Prop-Gruppen. |
 | `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. D1701 ergänzt verzweigte Hafttriebe mit freien Spitzen an 506. |
 | `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |
 | `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen in sechs Puffern und aktualisiert geänderte Bereiche. |

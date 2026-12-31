@@ -650,5 +650,83 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "anfang": {"fassungen": {"0": {"zeilen": [{"sagt": "Tür zu, bitte. Sonst zieht’s mir bis hinter den Tresen."}]}}},
+      "tee": {
+        "fassungen": {"0": {"zeilen": [{"sagt": "Bier hab ich keins mehr. Tee schon. Passen Sie auf, bei der Tasse ist der Henkel locker."}]}}
+      },
+      "jacke": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Die gehört einem, der zum Absetzbecken wollte. Im Wasser liegt eine Tafel."},
+              "1": {"sagt": "Vom Werk, sag ich. Von der Gemeinde, sagen die da drüben. Um drei Runden geht’s."},
+              "2": {"sagt": "Dann soll halt einer hinschwimmen, hab ich gesagt."}
+            }
+          }
+        }
+      },
+      "dienstag": {"antworten": {"0": {"text": "„Und die Jacke hängt immer noch da.“"}}},
+      "freitag": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Ja. Ich hab seine Tasse auch noch da."}}}}},
+      "nach-tafel-da": {"antworten": {"0": {"text": "„Da steht was von der Betriebsleitung. Und Baden verboten.“"}}},
+      "nach-tafel-dienstag": {"antworten": {"0": {"text": "„Da steht was von der Betriebsleitung.“"}}},
+      "nach-tafel-kirche": {"antworten": {"0": {"text": "„Da steht was von der Betriebsleitung.“"}}},
+      "nach-tafel-recht": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Betriebsleitung! Dann schulden mir die da drüben drei Runden."},
+              "1": {
+                "sagt": "Da, zwei Flaschen Sud. Und das Glas aus dem Keller, das mit dem Datum. Quellwasser von vor dem Stau. Das brauchen Sie am Wehr. Lassen Sie’s zu."
+              }
+            }
+          }
+        }
+      },
+      "nach-tafel-bitte": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "1": {"sagt": "Eins noch. Die Pegelwartin hat jeden Morgen mehr angeschrieben. Bei mir war immer dieselbe Stufe nass."},
+              "2": {
+                "sagt": "Gehen Sie nach Osten zur Hangkante. Am Laternenmast hängt die Pegellatte. Schauen Sie sich die Kerben an. Sagen Sie’s aber mir. Die im Saal müssen das nicht hören."
+              }
+            }
+          },
+          "1": {
+            "zeilen": {
+              "1": {"sagt": "Also, eins noch. Die Pegelwartin schreibt jeden Morgen mehr an. Bei mir ist immer dieselbe Stufe nass."},
+              "2": {
+                "sagt": "Gehen Sie nach Osten zur Hangkante. Am Laternenmast hängt die Pegellatte. Schauen Sie sich die Kerben an. Sagen Sie’s aber mir. Die im Saal müssen das nicht hören."
+              }
+            }
+          }
+        },
+        "antworten": {
+          "1": {"text": "„Die hab ich gesehen. Die obersten neunzehn sind auf einer Höhe.“"},
+          "2": {"wenn": [{"art": "nicht", "b": {"art": "finde", "fragment": "pegellatte"}}]}
+        }
+      },
+      "nach-kerbe-andere": {"folgen": [{"art": "merke", "merker": "suppe"}]},
+      "nach-kerbe-neunzehn": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Neunzehn Tage. Und die hat jeden Morgen mehr angeschrieben."},
+              "1": {"sagt": "Nein, gewusst hab ich’s nicht. Ich hab halt die Stufe gesehen."}
+            }
+          },
+          "1": {
+            "zeilen": {
+              "0": {"sagt": "Neunzehn Tage. Und die schreibt jeden Morgen mehr an."},
+              "1": {"sagt": "Nein, gewusst hab ich’s nicht. Die Stufe ist mir halt aufgefallen."}
+            }
+          }
+        }
+      }
+    },
+    "merker": {"suppe": "Der Wirt wollte mit der Nachricht über die Kerben bis nach der Suppe warten."}
   }
 }

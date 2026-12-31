@@ -17,8 +17,16 @@ owns: *.test.ts
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| D1711 · Werkzeuggriff, Werkstückkontakt, Ablage und Freigabe der Modelle. | `werkstattaufnahme.test.ts` |
+| D1711 · Clipbindung aller sechs Gestalten, Werkbank, Finger, Mixerübergabe und Gespräch. Hängende Hände neben der Kleidung, verschränkte Arme aus der geprüften Haltung (D1739). | `lebendigclips.test.ts` |
+| D1711 · Auswahl nach Kleidung und Ort, 90 s Ruheanteil, Pausen, Einzel- und Paarsperre sowie Zuwenden. | `lebendig.test.ts` |
+| D1709/D1710 · 48 Phasen am gepackten Schneider-Förster und der Schmiedin. Dreiecksabstände einschließlich verdeckter Hemdflächen, Auflage der Feile und Handfreiheit. | `standstoff.test.ts` |
+| D1709 · Standclips, Sohlentreue, Schwerpunkt, Stützlast, Hand- und Stoffkontakte, Gelenkgrenzen, Armumfänge, Ellbogenvolumen und unveränderte Punktpuffer an sechs Bewohnern. Mit `--tempo` zusätzlich CPU-Grenze von 0,1 ms je Figur. | `standhaltung.test.ts` |
+| D1735 bis D1739 · Der Wirt im umgepassten Schnitt: Schalter, Kragen auf der Weste und am Hals, Taschen, Ausschnitt, Spitzen und Ruhehaltungen. Dazu die Gewichte der Schürze der Magd ohne Sprung. | `wirtschneider.test.ts` |
+| D1710 · Kragenmaße, Naht, Öffnung, Spitzenauflage, Knöpfe und Durchblick am V des gepackten Schneider-Modells | `kragen.test.mjs` |
 | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
-| D1720/D1721 · Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
+| D1721 · Reihenende 1018 mit Scanbruch, Laibung und Schwelle, Efeu am Holz, Stammhüllen, Kraut und freiem Weg. D1730 · Himmelsraster und Stoffe des Vorlagenlaubs | [reihenbau.test.py](reihenbau.test.py), [Steildach](reihendach.test.py), [wandefeu.test.py](wandefeu.test.py), `reihengarten.test.ts` |
+| D1720/D1721 · Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse, Kernlaub mit Rindenkreuzungen, Trauflaub mit Sockel, Außenholz, Einzelblattansätzen und Aussparungen, Blattkarte312 mit lokalen Adern, Efeudach375 mit Innenlage und gemeinsamen Fächern, Efeupolster359 mit gemeinsamer Belegung und Überlagerung, Trieblage348 mit gemeinsamer Lage und formtreuer Versetzung, Laubgruppen336 mit Haftung, sechs gemeinsamen Spitzen und Dreiecksvergleich, Blattdeckung326 mit Nahprofil und Spitzen am selben Ansatz, Laubinseln307 mit Deckung und Trägervergleich, Ranklaub303 mit Anschluss und Wiederholungsprüfung und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
 | D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, geschlossene Bruchkanten, Mauertexel und Netztiefen, Splitterkonturen und Gruppierung, Putzvolumen, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
 | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
 | D1690 · 5–50 mm Melierung, Scanstreuung, Farbgrenze, Außenlagen, Käfig, echte Bahnen falls vorhanden, Schnittkanten, Richtung der UV, Rückweg aus GLB in Meter, Dreiecksvorgaben und Fehlerfälle bei offener Naht | [tragbar.test.py](tragbar.test.py) |
@@ -125,6 +133,7 @@ owns: *.test.ts
 | `heldmaterial.test.ts` | D343: Kleiderprobe vor dem Skinning, ursprüngliche Farb- und Normalenkarten, getrennter Hautshader und Materialrückfall. |
 | `lagerton-gesamt.test.ts` | D602 prüft Gesamtregler, Tabwechsel und Entfernung am Ausgang des Lagers. |
 | `lagerton.test.ts` | Vorbereitung ohne Klangquellen und synchrones Resume bei Eingabegeste; eine Kontextinstanz bei mehreren Gesten sowie Fallback nach verweigerter Vorbereitung. |
+| `texturluecken.test.ts` | D1721: ungebackene Texel übernehmen die Umgebung, gebackene und volle Bilder bleiben unverändert. |
 | `bautenpack.test.ts` | Tatsächlicher Runtime-Decoder: Attribute, Weltmatrizen, Materialwerte/-gruppen, Namen und orientierte Dreiecke bleiben beim verlustfreien Meshopt-Roundtrip erhalten; Quellschutz und Größenstabilität bei Wiederkompression. Sichtfelder schließen jede GLB-Dreiecksecke ein. Schattenindex, Felder und Farbgeometrie ergeben eckengleiche Dreiecke, auch die Speichergröße wird geprüft. |
 | `schwaden.test.ts` | D1586–D1590 · Windversatz, Scherung, Verdünnung, Ventilabbruch, Sinken und ein gemeinsames Instanzfeld ohne Grafikkarte. |
 | `geraeteeinsatz.test.ts` | D1586–D1590 · Wind, Auftrieb, Verdünnung, Griff, Nachfüllen, CO₂-Massenbilanz, Kontaktimpuls und Nässe, Köderwurf, Schlinge, Heilmittel. |
@@ -174,7 +183,7 @@ owns: *.test.ts
 | `nebel.test.ts` | D204: `nebelAnteil` (CPU-Kopie des Nebel-Shaders) — Mittelbereich wie das alte `smoothstep`, Decke `NEBEL_MAX`, monoton, Höhendunst nur über der Kamera |
 | `hofgruen.test.ts` | D299: lokale Baumwahl ohne Verlust/Duplikate oder Seedänderungen; Strauchvarianten bleiben in der Mittelstufe erhalten. |
 | `hofstrauch.test.ts` | D299: deterministische Geometrie/UV, korrekte Meterhöhe und Bodenstand, gültige Attribute und Windgewichte. Prüft auch Gehölzstandorte nach Straßennutzung, Boden, Zugang und vorhandenem Bestand. |
-| `pflanzensicht.test.ts` | D1721 prüft die getrennten Listen für Licht und Spielblick, einschließlich Wind, Teilwechsel und Spiegelung. |
+| `pflanzensicht.test.ts` | D1721 prüft die getrennten Listen für Licht und Spielblick, einschließlich Wind, Teilwechsel und Spiegelung. D1724 · Sichtwechsel, Teilübertragungen, Fernwerfer, Spiegel und Gegenprobe je ausgelassenem Dreieck an vier Kartenpunkten. |
 | `spiegelschatten.test.ts` | D568 prüft diagonale Grenzen des Spiegelbilds und die Reichweite des Schattenfilters. |
 | `beckenspiegel.test.ts` | D731 prüft, wie lange das Spiegelbild der Felsmulde im Stand und in Bewegung stehen bleibt. |
 | `bachfein.test.ts` | D1705–D1708 · Schalter, Lichtweg, Abflussgang, Schaum, schaumfreier Uferkeil, Wasserlot und Klang der Kaskade. |
@@ -209,7 +218,8 @@ owns: *.test.ts
 | `bodenpflanzen.test.ts` | D366: Bodenpflanzen deterministisch, nur auf Waldböden (nicht Wiese, Wasser, Siedlung, Acker), Sauerklee im Schatten unter der Krone, Brombeere im Licht, Moos auf Kuppen statt in Mulden, Felder 3 cm über Grund, Büschel senkrecht und höchstens 25 % über der Massstab-Spanne. |
 | `haussaum.test.ts` | D1721 · Wuchshöhen, D272-Ausschnitte, Farnscan, Kiesraster, Ranken, Lichtgrenze bei 8 m, freier Pfad, Fußkanten und Hangnormalen der Windkarten. |
 | `hausweg.test.ts` | D1721 · Wegknick, Plattenüberdeckung, Auflager, Krümmung und Dreieckzuwachs an Gebäude 1683. |
-| `hausblatt.test.ts` | D1721 · Gelieferte GLB gegen Export, GLTFLoader mit Meshopt, Knotenmatrix, Sockelkontakt, Schuttauflage, Pfadfreiheit, Mauer-UV, gebackene Wandkarte, Werkstoffprobe, Masken, Budget mit Saum, fehlende Stufen, Œntal, Tür und Standplatz, Boden, Kameradach, Regen, Tageslicht, Sichtfaktor, Glasreflexion und Tonkurve. |
+| `vorlagen/vorlage-masken.json` | D1721 · Referenzmasken aus Siedlung 14. `hausblatt.test.ts` projiziert die gepackten Netze. `reihengarten.test.ts` prüft die Instanzen und den Bodenkontakt. |
+| `hausblatt.test.ts` | D1721 · Gelieferte GLB gegen Export, Kernlaub, Trauflaub, Ranklaub303, Laubinseln307 und Blattkarte312 mit gepackten Blatt-UV an 1018 mit eigener Aufruf- und Dreiecksgrenze, GLTFLoader mit Meshopt, Knotenmatrix, Sockelkontakt, Schuttauflage, Pfadfreiheit, Mauer-UV, gebackene Wandkarte, Werkstoffprobe, Masken, Budget mit Saum, fehlende Stufen, Œntal, Tür und Standplatz, Boden, Kameradach, Regen, Tageslicht, Sichtfaktor, Glasreflexion und Tonkurve. |
 | `hofbau.test.ts` | D363: Hof-Baukasten-Lage aus dem Grundriss — gedrehtes Rechteck 36 × 14 m: Masse, Modellmitte auf der Grundrissmitte (< 0,1 m), Höhe an der tiefsten Ecke, Gebäude als ersetzt gemeldet. |
 | `hoftrittplatten.test.ts` | D307: geschlossene Platten, Außennormalen, Schwellenabstand und Hangkontakt. |
 | `hofplatz.test.ts` | D298: Grundrissauswahl, Hofmaske und Ausschluss des Hausinneren; Scan-Shader-Hook bleibt beim Klonen für Wind erhalten (33 Prüfungen, einschliesslich deterministischer Randgruppen und gesperrter Wege). |
@@ -393,7 +403,8 @@ owns: *.test.ts
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
 | `tageswege.test.ts` | D1493–D1495 · Alle Fußwege, Abendgänge und Wanderstationen gegen Gewässer, Steilhang, Häuser, Zäune und Stämme. Ankünfte aus Lauflänge und Tempo. |
 | `bewohner-alltag.test.ts` | D1100, D1102 · Tagesabläufe in allen drei Regionen: jeder Fußweg ist in der Welt frei, niemand springt oder verschwindet, Uhrzeiten passen zu den Texten; „Abholen“ zeigt auf den Geber. D1205: drei Wege halten Abstand von Büschen. |
-| `gespraeche-auftraege.test.ts` | D919, D1102 · Sechzehn Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. |
+| `stammstuecke.test.ts` | D1771 · Kein Gegenstand wird ein weiteres Mal gebaut, jede Stelle im Register gibt es, jedes Stubenmodell gehört zu einem Stück, Gegenprobe mit zweitem Rucksack. |
+| `gespraeche-auftraege.test.ts` | D919, D1102 · Sechzehn Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. D1726 vergleicht Antwortfolgen und prüft das Gedächtnis. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
 | `nachlauf.test.ts` | D1204 · Nach einem Halt holt jeder Bewohner auf seinem eigenen Weg auf, nicht in der Luftlinie; an allen eingetragenen Wegen. |
 | `vorlagen/bewohner-eimer.json` | D862 · Platzhalter-IDs für das Stück „Der Eimer“. |
@@ -447,14 +458,14 @@ owns: *.test.ts
 | `trinken.test.ts` | D903: Trinken im Kampf. Schluck nach 1 s, Absetzen durch Rolle abkürzbar, Treffer davor kostet den Schluck, Taste in Welt und Kampf, Bot mit und ohne Lücke |
 | `kampftechniken.test.ts` | D914: Nachsetzen nach der Parade, Waffenwechsel in der Erholung |
 | `gesamtlauf.test.ts` | D902: Aufträge, Marke, Rast, Reviere, Schmiede, Tausch, Flasche, Kleintiere und Verhärtete zugleich über drei Regionen; keine Sackgasse, haltbarer Spielstand, Töten und Reinigen lohnen sich beide. D1103: dasselbe mit Gesprächen, Tagesabläufen und abgebrochenen Gesprächen. |
-| `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. |
+| `rueckkehrgespraeche.test.ts` | D1103: jedes Rückkehrgespräch über die echten Auftragsregeln in jeder Lage der Ziele. Jeder Weg endet, zahlt genau einmal und nimmt nur Offenes an; kein Knoten ist tot. D1726 prüft beide Fassungen. |
 | `wandergespraeche.test.ts` | D1108: jedes Gespräch einer Wanderfigur an jeder Station und in jeder erreichbaren Weltlage. Jeder Weg endet, kein Knoten ist tot, was das Heft zitiert, wird auch gesagt, und nach dem Tod des Flussvaters redet niemand mehr von ihm wie vorher. |
 | `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
 | `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
 | `testlauf_test.py` | D880, D892: Der Prüflauf führt die Typprüfung einzeln aus, verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
-| `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. |
+| `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. D1726 prüft zusätzlich 240 Wege durchs Œntal samt Rast, Proben, Verweisen und Rückkehr. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |
 | `musterlicht.test.ts` | D1635 · Rückstrahlung und Verdeckung an Halle 1684 aus den WebP-Karten, AgX-Näherung, Glasreflex, Anstrich und Licht auf der Werkbank. |
 | `putzbruch.test.ts` | D1635 · Schnittflächen, Rundung und Unterhöhlung, zwei Haftpunkte je Scholle, Schuttvolumen und Einbettung im Boden. |
@@ -473,6 +484,18 @@ owns: *.test.ts
 | `dorfboden.test.ts` | D1635 · Hofmaske und Bodenkarten im Geländematerial, Schalter und Bildabrufe. |
 | `dorfscans.test.ts` | D1635 · Dateigröße, Kanäle der Putzhöhen, Deckung je Bildstufe, Wurzelanschluss und ausbleibende Abrufe ohne Schalter. |
 | `dorfwiese.test.ts` | D1635 · Halmdichte, Wuchshöhe, Fußkanten und Lücken am Hof, projizierte Blattdeckung bei 2, 5 und 10 m, Blattlicht, Torweg, Sichtauswahl, Geometrieaufwand und Nesselherden am Wohnblock. |
+| `wildkamera.test.ts` | Kamerafahrt an Jungstämmen, Hang und Laubschnitt vor der Linse. |
+| `brachensaum.test.ts` | Fugen, Wegefreiheit, Kartenmaßstab und Auflage nach dem Laden. |
+| `wildwand.test.ts` | D1724 · Ablaufspuren und Moos an aufgegebenen Häusern. |
+| `wildefeu.test.ts` | D1724 · Haftstellen, Fenster, Deckung, Dachanschluss und Durchlicht im Efeuatlas. |
+| `ortsgehoelz.test.ts` | D1724 · Hecken, Altgras, Neigung, Dürrständer, Saum vor echten Öffnungen, Kampfkreis, freie Wege und Bestand an vier Kartenpunkten. |
+| `wildplatten.test.ts` | D1724 · Fugen, Tritt und Auflage, Übergang zur Streu und Laubpalette. |
+| `wildfarbe.test.ts` | D1724 · Holzmaske, Lichtweg, Randverlauf und Kronendecke. D1732 · Kartenzugriffe der sparsamen Rinde. |
+| `wildpuffer.test.ts` | D1724 · Bildfrist mit Prüfuhr, Teilübertragungen nach Sichtwechsel, Fernbestand und Wurzelfächer. |
+| `wildmodell.test.ts` | GLB im Spiel-Lader mit Meshopt und WebP, lokale Scanmaße, Horstatlas, Blattmaß, UV-Verhältnis, Holzauflage und Stufenbudget. |
+| `wildprobe.ts` | D1724 · Kartenaufbau für die Prüfung in jeder Region. |
+| `wildwechsel.test.ts` | Schneisen, Türseiten, Rasterweg zu Aufträgen, Vorkommen und Rastplätzen. |
+| `wildwuchs.test.ts` | D1722–D1724 · Stammplan, Wuchshöhen, Flächen, Bodenauflage, Licht und Dreiecksschätzung. |
 | `dorfwuchs.test.ts` | Triebe und Blätter mit Halt, Öffnungen und Wuchshöhe. |
 | `dorfzubehoer.test.ts` | Auflage, Neigung und Freihaltung an Dach und Boden. |
 | `hauskacheln.test.ts` | D1500 · Haus- und Gartenkacheln beider Regionen im gemeinsamen Zeichenpuffer, Attribute und Wandfläche je Haus mit und ohne Hauszugang, Modellhof gesondert. |
@@ -481,7 +504,7 @@ owns: *.test.ts
 | `hausmessung.test.ts` | D893: Umgedrehte Flächen fallen auf, sich berührende Körper nicht; die Lochprobe sieht fehlende Wände und Dächer. |
 | `beutelZeilen.test.ts` | Beutelbeschreibungen bleiben am Anfang und Ende zwischen ganzen Schriftzeilen. |
 | `beutelkontext.test.ts` | Gegenstandstexte gegen Rundenkampf, Schmiede, Traversal und reine Funddaten. |
-| `kartenwissen.test.ts` | D916: Almweg auf dem Wegenetz, Wasserstände, ohne Blatt keine Zeichnung |
+| `kartenwissen.test.ts` | D916, D1772: Almweg auf dem Wegenetz, Wasser nur hinter dem Wehr, ohne Blatt keine Zeichnung |
 | `kartenlayout.test.ts` | D632 · Text und Legende auf kleinen Karten, Reiter, Fokus und Scrollschritte. |
 | `klanglage.test.ts` | D821 · Ortsklang je Biom und Tageszeit, Schrittfolge, Regler, Untertitel-Sperrzeit. |
 | `stuecklage.test.ts` | D824 · Felsmulde passt zur Ortsakte, Ereignisse des Wolfs, Dorfklang. |
@@ -514,6 +537,7 @@ owns: *.test.ts
 | `gleiten.test.ts` | 34 Tests (D412: +3, der Testfall fällt jetzt mit Endgeschwindigkeit; „Aus 400 m > 80 m/s“ ersetzt durch „= 53 m/s und tödlich“). Prüft **die Regel, nicht die Reichweite** — die hängt am Gelände und misst `npm run gleit`. Der wichtigste Test ist der unauffälligste: dass ein Sprung auf ebener Fläche den Gleiter **nicht** öffnet. Läge die Schwelle unter der Sprunghöhe von 1,49 m, schwebte man über jede Geländestufe |
 | `reiten.test.ts` | 42 Tests für Reiten und Wasserfeld (D413: Tragen nach Tragfähigkeit — kein Wildtier trägt, das Tragtier schon, 140 kg nicht tragfähig; die alte Regel geprüft als Probe hinter `?reitprobe=1`). Hält fest, dass die Watbreite die **Linienbreite** ist (4 m) und nicht die Rasterweite (15,6 m) — genau diese Verwechslung hat `../tools/wassercheck.ts` im ersten Anlauf ruiniert |
 | `ortverfahren.test.ts` | D459, Verfahren Ort für Ort (`../tools/ortlogik.ts`): Akte Felsmulde ergibt Kamera, Bildwinkel und Absetzpunkt aus D445 und den Sonnenstand von `zielbildfels`; Abnahme an den Ledgerwerten D445–D448 (vorher: Helligkeit, Sättigung, Himmel; nach D448: Helligkeit, Fläche unter 0,2 und über 0,7 — A-46), Toleranzgrenze, Magenta und schwarzes Bild; Bildraten-Ausgabe lesen, Engpass Welt/Geometrie/Pixel (D450); zehn Schritte, nur Schritt 5 geht zurück, höchstens zwei Nachstellschritte, keine absoluten Pfade |
+| `reihenwand.test.ts` | D1751: Dächer der Reihe 1016 bis 1018 enden an der gemeinsamen Wand, freie Giebel und Dächer über Garagen behalten ihren Überstand, ohne Vermessung läuft der First von Haus zu Haus |
 | `ortsnetze.test.ts` | D566 prüft Export aller fünf prozeduralen Orte, Lesbarkeit, Lage und Größe sowie Erkennung beschädigter Zwischendateien. |
 | `fuchsfein.test.ts` | D980–D991, D995, D1053/D1054: Marionette hinter `?tierfein=1` gegen Zielbild Studie 06 (Kopf, Ohren, Lunte, Bogenhöhe am verformten Netz), Gang über der Welt (Umläufe je Sekunde, stehende Pfoten, Pfoten im Stand am Hang), Vorgriff des fernen Vorderlaufs, gebrochenes Rot, weisse Lunte, Fäden ohne Leuchten, Schulterhut, Krallen, ein Skelett je Bindung auch nach Neuaufbau; dazu Hang und Ellbogen des ausgelieferten Fuchses. Gegenprobe an anderer Datei: `env spuerfuchs-marionette=<datei.glb> npx tsx tests/fuchsfein.test.ts`. |
 | `keilerfein.test.ts` | D1369: Wurzelkeiler hinter `?tierfein=1`: geschlossener, einseitiger Körper, Gelenke des Kampfs, Masse und Budget, stehende Klauen und Fussfolge im Schritt, Nah- und Fernstufe |

@@ -377,5 +377,14 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "knoten": {
+      "nach-schalen-da": {"antworten": {"1": {"nach": "nach-schalen-zeigen"}}},
+      "nach-schalen-zeigen": {
+        "fassungen": [{"zeilen": [{"tut": "Sie wartet. Ihre eigenen Hände liegen offen auf den Knien."}]}],
+        "antworten": [{"nach": "nach-schalen-leer", "text": "[Die leeren Hände zeigen.]"}]
+      }
+    }
   }
 }

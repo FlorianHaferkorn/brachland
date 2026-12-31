@@ -1,0 +1,638 @@
+diff --git a/tools/hausbau/reihenspiel.py b/tools/hausbau/reihenspiel.py
+--- a/tools/hausbau/reihenspiel.py
++++ b/tools/hausbau/reihenspiel.py
+@@ -33,10 +33,10 @@
+ 
+ def ausgabe(*, bewuchs16: bool = False, kernlaub: bool = False, trauflaub: bool = False, ecklaub34: bool = False,
+-              ranklaub303: bool = False, laubinseln307: bool = False, blattkarte312: bool = False, profil326: list | None = None, laubgruppen336: bool = False, trieblage348: bool = False, efeupolster359: bool = False, efeudach375: bool = False):
++              ranklaub303: bool = False, laubinseln307: bool = False, blattkarte312: bool = False, profil326: list | None = None, laubgruppen336: bool = False, trieblage348: bool = False, efeupolster359: bool = False, efeudach375: bool = False, laubtiefe395: bool = False):
+     b = zuschnitt(bewuchs16,kernlaub=kernlaub,trauflaub=trauflaub,ecklaub34=ecklaub34,
+                   ranklaub303=ranklaub303,laubinseln307=laubinseln307,blattkarte312=blattkarte312)
+-    if sum((trieblage348,laubgruppen336,efeupolster359,efeudach375))>1:
++    if sum((trieblage348,laubgruppen336,efeupolster359,efeudach375,laubtiefe395))>1:
+         raise ValueError("Nur eine Gruppenvariante wählen")
+-    if (laubgruppen336 or trieblage348 or efeupolster359 or efeudach375) and (not blattkarte312 or not profil326):
++    if (laubgruppen336 or trieblage348 or efeupolster359 or efeudach375 or laubtiefe395) and (not blattkarte312 or not profil326):
+         raise ValueError('Laubgruppen brauchen den Vergleichssatz 326')
+     quelle = json.loads(siedlung.haus.BLATT.read_text(encoding='utf8'))
+@@ -62,4 +62,9 @@
+         return haus
+ 
++    if laubtiefe395:
++        import laubtiefe395 as tiefe
++        paar = [vorbereiten(i,spiel.STUFEN[i]) for i in (0,1)]
++        form = tiefe.verteile(paar,siedlung.efeublatt)
++        daten['bueschel.webp'] = tiefe.backe(form)
+     if efeudach375:
+         import laubgruppen336 as gruppen
+@@ -73,5 +78,5 @@
+         print('Efeupolster359, versetzte Ansätze in m',plan)
+     for i,stufe in enumerate(spiel.STUFEN):
+-        haus = paar[i] if (efeupolster359 or efeudach375) and i<2 else vorbereiten(i,stufe)
++        haus = paar[i] if (efeupolster359 or efeudach375 or laubtiefe395) and i<2 else vorbereiten(i,stufe)
+         siedlung.pruefe(haus)
+         datei,info = spiel.glb(haus,abdruck)
+@@ -88,4 +93,11 @@
+         daten[f"{b['spiel']['name']}-r8-{stufe}.glb"] = datei
+         print(stufe,info)
++    if laubtiefe395:
++        ordner = Path(__file__).resolve().parents[2]/'public/material'
++        mip = 4*sum((128>>i)**2 for i in range(8))
++        gesamt = sum(spiel.bildspeicher(ordner/k) for k in spiel.KARTEN)+len(abdruck)+512*256*4+mip
++        if gesamt>spiel.SPEICHER or sum(map(len,daten.values()))+sum((ordner/k).stat().st_size for k in spiel.SCANS)>spiel.NEU:
++            raise ValueError(f'Laubtiefe395 über Hausbudget, RGBA8 {gesamt}')
++        print('395, Hauskarten mit Maske und Büschel in Byte',gesamt)
+     if sum(map(len,daten.values())) > spiel.HAUSBUDGET:
+         raise ValueError('Haus über Bytebudget')
+@@ -98,4 +110,5 @@
+     parser.add_argument('--ziel',type=Path,help='Neues Verzeichnis für eine separate Bauprobe')
+     varianten = parser.add_mutually_exclusive_group()
++    varianten.add_argument('--laubtiefe395',type=Path,metavar='PROFIL',help='Gebogene Efeugruppen an 1018')
+     varianten.add_argument('--efeudach375',type=Path,metavar='PROFIL',help='Unterwuchs unter der linken Traufe von 1018')
+     varianten.add_argument('--efeupolster359',type=Path,metavar='PROFIL',help='Gemeinsame Belegung am Traufkeil von 336')
+@@ -127,12 +140,12 @@
+         parser.error('--blattkarte312 braucht ein neues Verzeichnis mit --ziel')
+     profil = None
+-    vergleich = args.blattdeckung326 or args.laubgruppen336 or args.trieblage348 or args.efeupolster359 or args.efeudach375
++    vergleich = args.blattdeckung326 or args.laubgruppen336 or args.trieblage348 or args.efeupolster359 or args.efeudach375 or args.laubtiefe395
+     if vergleich:
+         if ziel is None or ziel.exists():
+-            parser.error('326/336/348/359/375 braucht ein neues Verzeichnis mit --ziel')
++            parser.error('326/336/348/359/375/395 braucht ein neues Verzeichnis mit --ziel')
+         profil = json.loads(vergleich.read_text(encoding='utf8'))['zeilen']
+         if not profil:
+             parser.error('Nahprofil fehlt')
+-    satz = ausgabe(efeudach375=bool(args.efeudach375),efeupolster359=bool(args.efeupolster359),trieblage348=bool(args.trieblage348),laubgruppen336=bool(args.laubgruppen336),profil326=profil,blattkarte312=args.blattkarte312 or profil is not None,
++    satz = ausgabe(laubtiefe395=bool(args.laubtiefe395),efeudach375=bool(args.efeudach375),efeupolster359=bool(args.efeupolster359),trieblage348=bool(args.trieblage348),laubgruppen336=bool(args.laubgruppen336),profil326=profil,blattkarte312=args.blattkarte312 or profil is not None,
+                    laubinseln307=args.laubinseln307,ranklaub303=args.ranklaub303,ecklaub34=args.ecklaub34,
+                    bewuchs16=args.bewuchs16,kernlaub=args.kernlaub,trauflaub=args.trauflaub)
+diff --git a/tools/hausbau/spiel.py b/tools/hausbau/spiel.py
+--- a/tools/hausbau/spiel.py
++++ b/tools/hausbau/spiel.py
+@@ -150,5 +150,8 @@
+             if stoff=='efeu' and haus.b.get('efeu',{}).get('blattkarte312'):
+                 # Rolle 7 teilt sich Efeu mit Dachmoos. Nur Blatt-UV markieren.
+-                kennwert = 255
++                # 395 schreibt seine Gruppen-UV in 2..3, Blatt 312 in 0..1.
++                kennwert = 254 if min(u for u,_ in uv)>=2 and getattr(teil.netz,'laubtiefe395',False) else 255
++                if kennwert==254:
++                    uv = [(u-2,v) for u,v in uv]
+             if 'nachbar' in haus.b:
+                 stoff = {'innenkalk':'kalk','fensterholz':'laden','altleinen':'leinen',
+diff --git a/tools/hausbau/packen.mjs b/tools/hausbau/packen.mjs
+--- a/tools/hausbau/packen.mjs
++++ b/tools/hausbau/packen.mjs
+@@ -25,5 +25,11 @@
+   if (teile[i].getExtras().scheibe) continue;
+   const ort = netz.attributes.position;
+-  for (const j of netz.index.array) wand.push(ort.getX(j),ort.getY(j),ort.getZ(j));
++  // Die offenen Träger 395 sind keine geschlossenen Himmelsblocker.
++  // Sonnenwurf und Empfang bleiben im Spiel pixelgenau ausgeschnitten.
++  const farbe = teile[i].getAttribute('COLOR_0').getArray();
++  for (const j of netz.index.array) {
++    if (farbe[4*j]===7 && farbe[4*j+2]===254) continue;
++    wand.push(ort.getX(j),ort.getY(j),ort.getZ(j));
++  }
+ }
+ const baum = new MeshBVH(new BufferGeometry().setAttribute('position',new BufferAttribute(new Float32Array(wand),3)));
+diff --git a/src/scenes/Hausmodell.tsx b/src/scenes/Hausmodell.tsx
+--- a/src/scenes/Hausmodell.tsx
++++ b/src/scenes/Hausmodell.tsx
+@@ -47,5 +47,18 @@
+ 
+-function stufe(gruppe: THREE.Group, stoffe: THREE.MeshStandardMaterial[]) {
++function stufe(gruppe: THREE.Group, stoffe: THREE.MeshStandardMaterial[], bueschel?: THREE.Texture) {
+   const bereich = new THREE.Vector2(0,1);
+   const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
++  if (bueschel) {
++    tiefe.userData.bueschel=bueschel;
++    tiefe.customProgramCacheKey=()=>'haus-laubtiefe395';
++    tiefe.onBeforeCompile=sh=>{
++      sh.uniforms.uBueschel={value:bueschel};
++      sh.vertexShader='attribute vec4 kennung395; varying vec3 vLaub395;\n'+sh.vertexShader
++        .replace('#include <begin_vertex>',`#include <begin_vertex>
++          vLaub395=vec3(uv*(65535./1024.),all(equal(floor(kennung395.rb*255.+.5),vec2(7.,254.))) ? 1. : 0.);`);
++      sh.fragmentShader='uniform sampler2D uBueschel; varying vec3 vLaub395;\n'+sh.fragmentShader
++        .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
++          if (vLaub395.z>.5 && texture2D(uBueschel,vLaub395.xy).a<.5) discard;`);
++    };
++  }
+   blende(tiefe, bereich);
+@@ -59,2 +72,3 @@
+     o.castShadow = !o.material.transparent;
++    if (bueschel) o.geometry.setAttribute('kennung395',o.geometry.getAttribute('color'));
+     o.customDepthMaterial = tiefe;
+@@ -69,3 +83,4 @@
+   const blattdeckung326 = parameter.get('blattdeckung326')==='1';
+-  const gruppenpfad = parameter.get('efeudach375')==='1' ? '/hausbau/efeudach375/'
++  const gruppenpfad = parameter.get('laubtiefe395')==='1' ? '/hausbau/laubtiefe395/'
++    : parameter.get('efeudach375')==='1' ? '/hausbau/efeudach375/'
+     : parameter.get('efeupolster359')==='1' ? '/hausbau/efeupolster359/'
+@@ -95,4 +110,11 @@
+   const reihe = b.spiel.name==='reihe-1018';
+-  const stoff = await ladeHausstoffe('/material/',{...probe,reihe});
+-  const stufen = gruppen.map(g=>stufe(g,stoff(g)));
++  const laubtiefe = reihe && probe.gruppenpfad==='/hausbau/laubtiefe395/';
++  if (laubtiefe && !probe.stoff) throw Error('Laubtiefe395 braucht Blattalpha');
++  const bueschel = laubtiefe ? await new THREE.TextureLoader().loadAsync(probe.gruppenpfad+'bueschel.webp') : undefined;
++  if (bueschel) {
++    bueschel.colorSpace = THREE.SRGBColorSpace;
++    bueschel.flipY = false;
++  }
++  const stoff = await ladeHausstoffe('/material/',{...probe,reihe,bueschel});
++  const stufen = gruppen.map(g=>stufe(g,stoff(g),g.userData.stufe==='fern' ? undefined : bueschel));
+   for (const s of stufen) {
+@@ -175,2 +197,3 @@
+           s.gruppe.traverse(o=>{ if (o instanceof THREE.Mesh) o.geometry.dispose(); });
++          if (s.tiefe.userData.bueschel) masken.add(s.tiefe.userData.bueschel);
+           s.tiefe.dispose();
+diff --git a/src/world/hausoberflaeche.ts b/src/world/hausoberflaeche.ts
+--- a/src/world/hausoberflaeche.ts
++++ b/src/world/hausoberflaeche.ts
+@@ -7,5 +7,5 @@
+ import { ladeBild } from './bildspeicher.js';
+ 
+-export interface Stoffprobe { blattkarte312?:boolean; reihe?:boolean; detail: boolean; relief: boolean; ao: boolean; stoff: boolean; karte: string|null }
++export interface Stoffprobe { bueschel?:THREE.Texture; blattkarte312?:boolean; reihe?:boolean; detail: boolean; relief: boolean; ao: boolean; stoff: boolean; karte: string|null }
+ 
+ 
+@@ -277,4 +277,8 @@
+   // Spiel-GLB: nur Efeu trägt in Rolle 7 die Kennung 255 im Loskanal.
+   bool einzelblatt = art==7 && los==1.;
++#ifdef LAUBTIEFE395
++  bool gruppe395 = art==7 && abs(los*255.-254.)<.5;
++  einzelblatt = einzelblatt || gruppe395;
++#endif
+   if (einzelblatt) ort=uvM;
+ #endif
+@@ -297,4 +301,11 @@
+ #ifdef BLATTKARTE312
+ } else if (einzelblatt) {
++#ifdef LAUBTIEFE395
++  if (gruppe395) {
++    vec4 gruppe = textureGrad(uBueschel,uvM,du,dv);
++    if (gruppe.a<.5) discard;
++    scan = gruppe.rgb/gruppe.a;
++  } else
++#endif
+   scan = textureGrad(uBlattkarte,uvM,du,dv).rgb;
+   daten = vec4(.5,.5,1.,0.); // Nur die reale Faltung, kein Dachrelief.
+@@ -424,5 +435,6 @@
+     const stellen=abdruck ? b.putz.schaeden.map(s=>new THREE.Vector2(...s.ortM)) : [];
+     const rest=putz ? bilder.mauer : bilder.fest;
+-    m.customProgramCacheKey=()=>[bilder.efeu ? 'haus-r8-312' : 'haus-r8',!!bilder.kern,stellen.length,art,nah,!!abdruck,probe.relief,probe.ao,ansicht].join('-');
++    const bueschel = art==='fest' && stufe!=='fern' ? probe.bueschel : undefined;
++    m.customProgramCacheKey=()=>[bueschel ? 'haus-r8-395' : bilder.efeu ? 'haus-r8-312' : 'haus-r8',!!bilder.kern,stellen.length,art,nah,!!abdruck,probe.relief,probe.ao,ansicht].join('-');
+     m.onBeforeCompile=sh=>{
+       const o=b.oberflaechen, v=o.verteilung;
+@@ -487,4 +499,8 @@
+         .replace('#include <emissivemap_fragment>','if (art==20 || art==21) totalEmissiveRadiance += vec3(.30,.21,.11)*los*uGlut;');
+       if (bilder.efeu && art==='fest') {
++        if (bueschel) {
++          sh.uniforms.uBueschel={value:bueschel};
++          sh.fragmentShader='#define LAUBTIEFE395\nuniform sampler2D uBueschel;\n'+sh.fragmentShader;
++        }
+         sh.uniforms.uBlattkarte={value:bilder.efeu};
+         sh.fragmentShader='#define BLATTKARTE312\nuniform sampler2D uBlattkarte;\n'+sh.fragmentShader;
+diff --git a/tests/siedlung.test.py b/tests/siedlung.test.py
+--- a/tests/siedlung.test.py
++++ b/tests/siedlung.test.py
+@@ -987,4 +987,37 @@
+ 
+ 
++class Laubtiefe395(unittest.TestCase):
++    def test_staffelung_und_kosten(self):
++        import laubtiefe395
++        Laubgruppen336.setUpClass.__func__(type(self),verteilen=False)
++        paar = self.stufen[:2]
++        form = laubtiefe395.verteile(paar,siedlung.efeublatt)
++        self.assertEqual(len(form[2]),4*6*6)
++        self.assertTrue(laubtiefe395.backe(form).startswith(b'RIFF'))
++        from ranklaub303 import holz
++        from trieblage348 import punkte as vorlage
++        alt = vorlage('laubgruppen')
++        aeste = list(holz(self.b,alt+vorlage('efeudach'),innen_ab=len(alt)))
++        gemeinsam = []
++        for haus,grenze in zip(paar,self.budget):
++            self.assertLess(siedlung.pruefe(haus)['dreiecke'],grenze)
++            netz = next(t.netz for t in haus.teile if t.art=='Efeu')
++            karten = [(ring,uv) for art,ring,uv in netz.flaechen
++                      if art=='efeu' and min(u for u,_ in uv)>=2]
++            self.assertGreaterEqual(len(karten),8)
++            self.assertEqual(len(karten)%4,0)
++            gemeinsam.append(karten)
++            for i in range(0,len(karten),4):
++                punkte = {a:p for ring,uv in karten[i:i+4] for a,p in zip(uv,ring)}
++                self.assertEqual(len(punkte),6)
++                mitte = tuple((x+y)/2 for x,y in zip(punkte[2.5,0],punkte[2.5,1]))
++                self.assertTrue(any(math.dist(mitte,tuple((x+y)/2 for x,y in zip(p,q)))<1e-8
++                                    for p,q,_ in aeste))
++                for v in (0,1):
++                    self.assertAlmostEqual(punkte[2.5,v][1]-punkte[2,v][1],.52*form[0])
++                    self.assertAlmostEqual(punkte[2.5,v][1]-punkte[3,v][1],.52*form[0])
++        self.assertEqual(*gemeinsam)
++
++
+ class Efeudach375(unittest.TestCase):
+     @classmethod
+diff --git a/tests/hausblatt.test.ts b/tests/hausblatt.test.ts
+--- a/tests/hausblatt.test.ts
++++ b/tests/hausblatt.test.ts
+@@ -658,4 +658,51 @@
+ }
+ 
++test('Reihenende 1018 · Laubtiefe395 mit gepackten Trägern', {skip:process.env.LAUBTIEFE395!=='1'}, async()=>{
++  const pfad=process.env.REIHENPROBE;
++  assert(pfad && process.env.REIHENFASSUNG==='blattkarte312');
++  const {default:sharp}=await import('sharp');
++  const {data,info}=await sharp(pfad+'/bueschel.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
++  assert.deepEqual([info.width,info.height,info.channels],[128,128,4]);
++  const alpha=data.filter((_,i)=>i%4===3);
++  assert(alpha.includes(0) && alpha.includes(255));
++  const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js');
++  const {MeshoptDecoder}=await import('three/examples/jsm/libs/meshopt_decoder.module.js');
++  const lader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
++  const lagen:THREE.Vector3[][]=[];
++  for (const [i,art] of ['nah','mittel','fern'].entries()) {
++    const d=readFileSync(pfad+'/reihe-1018-r8-'+art+'.glb');
++    const {scene}=await lader.parseAsync(Uint8Array.from(d).buffer,'');
++    scene.updateMatrixWorld(true);
++    const punkte:THREE.Vector3[]=[];
++    let zahl=0;
++    scene.traverse(o=>{
++      if (!(o instanceof THREE.Mesh)) return;
++      const g:THREE.BufferGeometry=o.geometry, f=g.getAttribute('color'), uv=g.getAttribute('uv');
++      const index=g.index!;
++      zahl+=index.count/3;
++      for(let j=0;j<index.count;j+=3) {
++        const ids=[0,1,2].map(k=>index.getX(j+k));
++        const traeger=(k:number)=>Math.round(f.getX(k)*255)===7 && Math.round(f.getZ(k)*255)===254;
++        if(!ids.some(traeger)) continue;
++        assert(ids.every(traeger));
++        const [a,b,c]=ids.map(k=>{
++          const p=new THREE.Vector3().fromBufferAttribute(g.getAttribute('position'),k).applyMatrix4(o.matrixWorld);
++          assert(p.y>scene.userData.blatt.geschoss && p.z>scene.userData.blatt.breite/2);
++          punkte.push(p);
++          const t=new THREE.Vector2(uv.getX(k),uv.getY(k)).multiplyScalar(65535/1024);
++          assert([0,.5,1].includes(t.x) && [0,1].includes(t.y));
++          return t;
++        });
++        assert.equal(Math.abs(b.sub(a).cross(c.sub(a))),.5);
++      }
++    });
++    assert(zahl<=[38106,8888,292][i]);
++    assert(i===2 ? !punkte.length : punkte.length>=24 && punkte.length%12===0);
++    lagen.push(punkte);
++  }
++  assert.equal(lagen[0].length,lagen[1].length);
++  for (const p of lagen[0]) assert(lagen[1].some(q=>p.distanceTo(q)<.001));
++});
++
+ test('Reihenende 1018 · gepackte Wände, Dielen und freier Gang durch beide Türöffnungen',async()=>{
+   Laubgruppen1018.parse(gruppen336);
+diff --git a/tests/_INDEX.md b/tests/_INDEX.md
+--- a/tests/_INDEX.md
++++ b/tests/_INDEX.md
+@@ -19,5 +19,5 @@
+ |---|---|
+ | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
+-| D1720/D1721 · Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse, Kernlaub mit Rindenkreuzungen, Trauflaub mit Sockel, Außenholz, Einzelblattansätzen und Aussparungen, Blattkarte312 mit lokalen Adern, Efeudach375 mit Innenlage und gemeinsamen Fächern, Efeupolster359 mit gemeinsamer Belegung und Überlagerung, Trieblage348 mit gemeinsamer Lage und formtreuer Versetzung, Laubgruppen336 mit Haftung, sechs gemeinsamen Spitzen und Dreiecksvergleich, Blattdeckung326 mit Nahprofil und Spitzen am selben Ansatz, Laubinseln307 mit Deckung und Trägervergleich, Ranklaub303 mit Anschluss und Wiederholungsprüfung und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
++| D1720/D1721 · Laubtiefe395, Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse, Kernlaub mit Rindenkreuzungen, Trauflaub mit Sockel, Außenholz, Einzelblattansätzen und Aussparungen, Blattkarte312 mit lokalen Adern, Efeudach375 mit Innenlage und gemeinsamen Fächern, Efeupolster359 mit gemeinsamer Belegung und Überlagerung, Trieblage348 mit gemeinsamer Lage und formtreuer Versetzung, Laubgruppen336 mit Haftung, sechs gemeinsamen Spitzen und Dreiecksvergleich, Blattdeckung326 mit Nahprofil und Spitzen am selben Ansatz, Laubinseln307 mit Deckung und Trägervergleich, Ranklaub303 mit Anschluss und Wiederholungsprüfung und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
+ | D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, geschlossene Bruchkanten, Mauertexel und Netztiefen, Splitterkonturen und Gruppierung, Putzvolumen, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
+ | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
+diff --git a/tools/hausbau/_INDEX.md b/tools/hausbau/_INDEX.md
+--- a/tools/hausbau/_INDEX.md
++++ b/tools/hausbau/_INDEX.md
+@@ -9,4 +9,5 @@
+ |---|---|
+ | Reihenendhaus 1018 aus dem [Hausblatt](../../content/hausblaetter/zuschnitte/siedlung-1018.json), drei Stufen und [Geometrieprobe](../../tests/siedlung.test.py) | `siedlung.py` |
++| [Laubtiefe395](#d1721--laubtiefe395) an 1018, lokales Fächerbild und Tragflächen | `laubtiefe395.py` |
+ | [Efeudach375](#d1721--efeudach375) an 1018, gemeinsamer Unterwuchs | `laubgruppen336.py`, `ranklaub303.py` |
+ | [Efeupolster359](#d1721--efeupolster359) an 1018, gemeinsame Blattbelegung | `efeupolster359.py` |
+@@ -1576,4 +1577,68 @@
+ ```
+ 
++## D1721 · Laubtiefe395
++
++Am verlassenen Reihenende 1018 trägt das vorhandene verholzte Gerüst
++den Wuchs bis unter die Traufe. Das feste Mauerwerk mit dem Fensterstock
++bleibt als Träger stehen. Im Hausziel ist oberhalb der Bank kein Rückschnitt
++erkennbar. Eine konkrete Bergung oder Pflege ist dort nicht belegt.
++Leitung16, verfall390/WELT_NACH_50_JAHREN.md, Zeile „Verlassenes Reihenende“.
++Sockel, Waldanschluss, Zugänge und Vorgarten getrennt mit 392 prüfen.
++
++| Vorlage | Merkmal und Übertragung | Grenze |
++|---|---|---|
++| Leitung16/vorlage-siedlung90.jpg und pruefung372/dach384/ecke375/12.png, oben links | Keil y 133–171 bis zur Bank y 218, Hülle und Auge 307, 230 px auf 6,2153 m. Nur vorhandene Gabeln 303 und Bildpunkte aus den Zuschnitten 336 und 375. | ±2 px bzw. rund 54 mm nach 312. Reine Anschauung. Keine Bildpixel, keine Gartenänderung und keine Aktivierung von 375. |
++| [Traufzuschnitt](../../content/hausblaetter/zuschnitte/trauflaub-1018.json), [Holz](ranklaub303.py), [Blatt](siedlung.py), [D320](../../assets/HERKUNFT.md#eigenes-material-für-haus-308-d317) | 115 × 70 mm. Vier Ansätze des kürzesten passenden 336-Seitentriebs, je zwei gegenläufige Dreierfächer. Die vorderste Falte liefert pro Texel die UV der bestehenden Hofkarte. Ein transparentes 128²-WebP für alle Triebe. | BRACHLAND mit ImageGen, projektinternes Spielmaterial. Gerundete Abtastung, halber Texel je Achse des Büschels vor Filterung. Keine neue Fremdquelle. |
++| [Laubinseln](laubinseln307.py) und [336](laubgruppen336.py) | Vier Dreiecke pro Gruppe, Grat am geneigten Holz und Schultertiefe 0,52 × 115 mm. Vollständige Ansätze nur gegen Überdeckung tauschen. Freie Dreiecke für ganze innere Seitentriebe nach Gewinn in beiden Stufen. Kein Tausch unter der Bank. | Die Umrisse vor Rasterung zählen für den Entwurf. Die wiederholte Faltung ersetzt Einzelblattparallaxe innen. Statisch wie 312. Keine Windrechnung. Die Träger empfangen Licht, werfen ausgeschnittenen Sonnenschatten und zählen beim Backen nicht als massive Himmelsblocker. Dadurch fehlt ihr eigener diffuser Schatten. |
++
++Der Export verlangt gegenüber 336 in beiden Stufen mehr belegte Strecke
++im Keil und bis zur Bank, mehr zusammenhängende Fläche nach dem Kriterium
++von 375 und weniger Dreiecke. Das ist keine optische Abnahme.
++Rolle 7, Los 254 für Träger, 255 weiterhin für Einzelblätter. Setzung
++0,5 als Alphagrenze für Farbe und Tiefe. Ein weiterer Sampler im Festnetz.
++Im Hausbudget nach spiel.KARTEN mit Maske und Abdruck 136.911.296 Byte
++plus 87.380 Byte RGBA8 mit Mips. Gemeinsame Weltkarten wie bisher separat.
++1.324 Byte Rest, keine Aussage zum Speicher des gesamten Spiels.
++3/3/2 Aufrufe, höchstens 3 MB einschließlich Büschel. Test gegen gepackte
++Knoten, 1 mm Toleranz zwischen Stufen. Ohne Hausstoffe kein Versuch.
++
++### Serielle Prüfung 395 durch die Leitung
++
++Nach Anwendung im eigenen Prüfaufbau, M1-Sperre und freien Zielpfaden.
++Die Programme 312 und 375 haben fest benannte Vergleichssätze. Ihre
++Zuordnung und die Tests des Bestands bleiben unverändert.
++
++```sh
++set -eu
++test "$M1_SPERRE" = 1
++K=/Users/Flo/brachland-sicherung/codex/leitung16
++P="$K/pruefung350/profil348.json"
++B=.cache/bau-laubtiefe395
++Z=.cache/laubtiefe395
++test ! -e "$B" && test ! -e "$Z" || exit 1
++git diff --check
++npx tsc --noEmit
++BLATTPROFIL326="$P" python3 -B tests/siedlung.test.py Laubtiefe395 Laubgruppen336 Blattdeckung326 Blattkarte312
++python3 -B tools/hausbau/reihenspiel.py --laubtiefe395 "$P" --ziel "$Z"
++LAUBTIEFE395=1 REIHENPROBE="$Z" REIHENFASSUNG=blattkarte312 node --import tsx --test-name-pattern='Reihenende 1018' tests/hausblatt.test.ts
++python3 scripts/check_index.py --strict
++python3 scripts/check_ledger_ids.py
++node_modules/.bin/vite build --outDir "$B" --no-emptyOutDir
++mkdir "$B/hausbau/laubtiefe395"
++cp "$Z"/*.glb "$Z"/reihe-1018.json "$Z"/bueschel.webp "$B/hausbau/laubtiefe395/"
++node_modules/.bin/vite preview --outDir "$B" --host 127.0.0.1 --port 4216 --strictPort
++```
++
++[Direkter Blick 012](http://127.0.0.1:4216/?bildzeit=1&held=1&region=oental&kamera=1317.11047009026,37.1322,-219.46062190546,1337.01786155026,39.0002,-233.28156484546&fov=55&absetzen=1333,-231,0&wetter=0&zeit=.4&musterhaus=2&reihenende=1&schattenlauf=1&laubtiefe395=1).
++Position aus Leitung16/pruefung372/neu/werte.json, bahn[12], Blickziel aus
++[312](../mess/blattkarte312.mjs) bei 12/75. 2304 × 1536, 55°.
++Der direkte Einstieg ersetzt den zeitlichen Ablauf der Fahrt nicht.
++F3 für Werte. Ohne feste Kamera mit WASD gehen, Q/E drehen, T/G neigen.
++Bei vorhandenem Patch 392 getrennt zusätzlich mit `&hauswald392=1`.
++Bild 012 bei gleicher Kamera, Ladezeit und Beleuchtung durch die Leitung
++gegen Ziel 3,6–20,2 % und Ablehnung 55,6–71,0 % Putz prüfen. Ausschnitt,
++Bank, Holz, Schatten und Stufenwechsel in Bewegung, zwei Fahrten mit Ziel
++50 FPS. Bilder unter `.cache/bilder/D1721/laubtiefe395/`.
++
+ ## D1721 · Efeudach375
+ 
+diff --git a/docs/_INDEX.md b/docs/_INDEX.md
+--- a/docs/_INDEX.md
++++ b/docs/_INDEX.md
+@@ -903,2 +903,3 @@
+ | D1701 | **Giebelefeu an 506** · `dorfefeu=1`, Vorgabe aus | Runde 3 · Verzweigte Triebe mit freien Spitzen, Streulicht wie am Holz und Himmelsglanz. [CPU-Lichtprobe](../tests/dorfefeulicht.test.ts) relativ zum Holz 0,883–1,261. [Formprobe](../tests/dorfefeu.test.ts) mit 20,48 % Deckung, 4,47- und 3,63-fachem Außenumriss gegenüber Runde 2. Bei 15 m zusätzlich 3.263 Dreiecke und ein Aufruf. [Annahmen und Grenzen](DORFHEUTE.md). Spielbild und Übergänge offen. | 28.12.2026 | [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md) |
++| D1721 · Laubtiefe395 | [Oberer Efeu an 1018](../tools/hausbau/_INDEX.md#d1721--laubtiefe395), 30.12.2026 | Bild 012 verwirft 375 optisch. Nur separate Probe mit `laubtiefe395=1`, gebackene Blattgruppen auf gefalteten Trägern, ohne Gartenänderung. Keine Freigabe. |
+ | D1702 | **Kalkflächen im Schatten** · `dorfputz=1`, Vorgabe aus | Runde 2 · 25-cm-Hochpass beider Farbscans. Ortsfestes Rauschen für Regen, Spritzwasser und Flicken. [CPU-Probe](../tests/kalkmuster.test.ts) auf 12 × 6 m an 1871, stärkste Nebenspitze ab 0,5 m bei 5 / 15 m von 0,293 / 0,385 auf 0,112 / 0,093. RGB-Mittel je Kanal innerhalb 0,28 %. [Ursache und Setzungen](DORFHEUTE.md). Shaderübersetzung und Spielbild ausstehend. | 27.12.2026 | [ADR-0017](adr/0017-verfall-erzaehlt-zeit-flut-und-bewohnung.md) |
+diff --git a/assets/HERKUNFT.md b/assets/HERKUNFT.md
+--- a/assets/HERKUNFT.md
++++ b/assets/HERKUNFT.md
+@@ -117,4 +117,5 @@
+ | `hof-ziel-farbe.webp` | Farbwerte für Kalkputz, Holzschalung, Dachschindeln und Feldsteinsockel | Projektintern mit ImageGen aus dem [eigenen Hof-Zielbild](../docs/bilder/d315-hof-einsturz.webp) erzeugt. [Prompt und Aufbereitung](../docs/HOF_ZIELBILDER.md#spielbare-fassung-von-haus-308-d317). |
+ | `hof-ziel-normal.webp` | Relief derselben vier Materialien | Projektintern aus den Helligkeitsgradienten der Farbkarte abgeleitet. |
++| `bueschel.webp` (nur Prüfexport Laubtiefe395) | 128 × 128, vier Blattansätze aus 303/312 mit UV und Alpha aus der Blattgeometrie | BRACHLAND, eigene Hofkarte D320 mit ImageGen wie unten, projektinterne Spielnutzung, keine Fremdlizenz. [Backweg](../tools/hausbau/_INDEX.md#d1721--laubtiefe395). |
+ | `hof-efeu-farbe.webp` | Farbkarte für die modellierten Efeublätter an Haus 308, 512 × 512 | D320, eigenes [Hof-Zielbild](../docs/bilder/d315-hof-einsturz.webp) als Referenz für das eingebaute ImageGen. [Prompt](../docs/HOF_ZIELBILDER.md#ausarbeitung-am-zielbild-d320). |
+ | `hof-himmel-farbe.webp` | Panoramakarte für Wolken über der Hofruine, 1280 × 640 | D320, mit dem eingebauten ImageGen nach der Wolkendecke aus dem [eigenen Hof-Zielbild](../docs/bilder/d315-hof-einsturz.webp) erzeugt. [Prompt](../docs/HOF_ZIELBILDER.md#ausarbeitung-am-zielbild-d320). |
+diff --git a/tools/hausbau/laubtiefe395.py b/tools/hausbau/laubtiefe395.py
+new file mode 100644
+--- /dev/null
++++ b/tools/hausbau/laubtiefe395.py
+@@ -0,0 +1,237 @@
++"""1018 · Gebogene Träger am vorhandenen Holz, gemeinsame Belegung beider Stufen."""
++import math
++import subprocess
++from pathlib import Path
++
++import laubgruppen336 as gruppen
++import ranklaub303
++from blattdeckung326 import schnitte
++from efeupolster359 import vereinige, breite
++from netz import Netz
++from laubinseln307 import auslauf
++from trieblage348 import punkte
++
++
++def muster(b, blatt, holz):
++    # Kürzester Vierertrieb aus 336. Alle vier Siebtelplätze und beide
++    # Fächerrichtungen von 312. Starre Übertragung ohne Skalierung.
++    a = b['efeu']['aussenlaub']
++    l,w = a['laengeM'],a['breiteM']
++    def weite(p,q):
++        return math.hypot(p[0]-q[0],p[2]-q[2])
++    p,q = min(((p,q) for p,q,_ in holz if len(list(ranklaub303.faecher(p,q,w)))==4),
++              key=lambda paar:weite(*paar))
++    stellen = list(ranklaub303.faecher(p,q,w))
++    span = weite(stellen[0][0],stellen[-1][0])
++    n = Netz(b,0,'heil','')
++    for g,winkel in stellen:
++        s = weite(stellen[0][0],g)-span/2
++        for r in winkel:
++            for seite in (0,math.pi):
++                blatt(n,(0,0,-s),l,r+seite,w)
++    return l,span,n.flaechen
++
++
++def backe(form):
++    """D320 in den UV der gelappten Blattdreiecke. Vorn gewinnt die äußere Falte."""
++    l,span,teile = form
++    pfad = Path(__file__).resolve().parents[2]/'public/material/hof-efeu-farbe.webp'
++    def sharp(code, daten=b''):
++        return subprocess.run(['node','--input-type=module','-e',
++            "import sharp from 'sharp';import {readFileSync} from 'node:fs';"+code,str(pfad)],
++            input=daten,stdout=subprocess.PIPE,check=True).stdout
++    quelle = sharp("process.stdout.write(await sharp(process.argv[1]).removeAlpha().raw().toBuffer())")
++    if len(quelle)!=512*512*3:
++        raise ValueError('Hofkarte D320 fehlt')
++    n = 128
++    bild = bytearray(n*n*4)
++    tiefe = [math.inf]*(n*n)
++    for _,ring,uv in teile:
++        xy = [(n*(.5+x/(2*l))-.5,n*(.5-z/(2*l+span))-.5) for x,_,z in ring]
++        (x,y),(u,v),(r,s) = xy
++        det = (u-x)*(s-y)-(v-y)*(r-x)
++        def bereich(werte):
++            return range(max(0,math.ceil(min(werte))),min(n,math.floor(max(werte))+1))
++        for i in bereich([x,u,r]):
++            for j in bereich([y,v,s]):
++                a = ((i-x)*(s-y)-(j-y)*(r-x))/det
++                b = ((j-y)*(u-x)-(i-x)*(v-y))/det
++                gewichte = (1-a-b,a,b)
++                if min(gewichte)<0:
++                    continue
++                def mix(werte):
++                    return sum(k*t for k,t in zip(gewichte,werte))
++                h = mix(p[1] for p in ring)
++                index = n*j+i
++                if h>=tiefe[index]:
++                    continue
++                tiefe[index] = h
++                tx,ty = (min(511,max(0,int(512*mix(achse)))) for achse in zip(*uv))
++                start = 3*(512*ty+tx)
++                bild[4*index:4*index+4] = quelle[start:start+3]+bytes([255])
++    if set(bild[3::4])!={0,255}:
++        raise ValueError('Keine durchbrochene Blattgruppe')
++    return sharp("process.stdout.write(await sharp(readFileSync(0),{raw:{width:128,height:128,channels:4}}).webp({lossless:true}).toBuffer())",bild)
++
++
++def traeger(b, p, q, form, rand):
++    l,span,teile = form
++    dx,dz = q[0]-p[0],q[2]-p[2]
++    d = math.hypot(dx,dz)
++    if d<span:
++        return
++    bank = b['geschoss']+b['fenster']['bruestung']
++    links = b['achsen']['obenEingang'][0]-b['fenster']['breite']/2-b['fenster']['stock']
++    grenze = b['traufe']-b['rinne']['radius']
++    def ort(x,s):
++        t = .5+s/d
++        # Grat auf der Holzachse. An den Seiten die Ausladung der Schulter
++        # von siedlung.efeublatt. Die Neigung läuft an den Spitzen weiter.
++        y = p[1]+(q[1]-p[1])*t
++        return p[0]+t*dx-x*dz/d,y-.52*abs(x),p[2]+t*dz+x*dx/d
++    abstand = sum(b['putz'][k] for k in ('welle','oberputz','unterputz'))
++    # Mindestens eine halbe Texeldiagonale plus 1 mm Packreserve.
++    saum = .001+math.hypot(l,l+span/2)/128
++    for _,ring,_ in teile:
++        for x,_,z in ring:
++            u,_,h = ort(x,-z)
++            if not (bank+saum<h<grenze-saum) or (u>=links-saum and h<=bank+b['fenster']['hoehe']+saum):
++                return
++            if not gruppen.innen((u,0,h),saum,rand):
++                return
++        punkte3 = [ort(x,-z) for x,_,z in ring]
++        if any(auslauf(a,c[0]-a[0],c[2]-a[2],rand)<1
++               for a,c in zip(punkte3,punkte3[1:]+punkte3[:1])):
++            return
++    # Beide Hälften mit gemeinsamer Mittelachse. UV 2..3 reserviert
++    # im Export den eigenen Loswert für die Gruppe.
++    def punkt(u,v):
++        return ort((2*u-1)*l,(v-.5)*(2*l+span))
++    karten = []
++    for u in (0,.5):
++        ecken = [(u,0),(u+.5,0),(u+.5,1),(u,1)]
++        for ids in ((0,2,1),(0,3,2)):
++            uv = [ecken[i] for i in ids]
++            ring = [punkt(*a) for a in uv]
++            if any(not (0<x<b['laenge'] and 0<h<b['first'] and -.30<y<-abstand) for x,y,h in ring):
++                return
++            karten.append(('efeu',ring,[(2+x,y) for x,y in uv]))
++    umriss = [('efeu',[ort(x,-z) for x,_,z in r],uv) for _,r,uv in teile]
++    return karten,umriss
++
++
++def verteile(paar, blatt):
++    b = paar[0].b
++    v = b['efeu']
++    alt = punkte('laubgruppen')
++    bestand = list(ranklaub303.holz(b,alt))
++    aeste = list(ranklaub303.holz(b,alt+punkte('efeudach'),innen_ab=len(alt)))
++    form = muster(b,blatt,bestand[len(list(ranklaub303.holz(b))):])
++    plaene = [gruppen.vorbereitung(h,blatt) for h in paar]
++    basis = [gruppen.belegung(b,plan,[]) for plan in plaene]
++    rand = plaene[0][-1]
++    bank = b['geschoss']+b['fenster']['bruestung']
++    hoch = (v['triebeM'][0][-1][1]-bank)/84
++    zeilen = [(bank+(217.5-y)*hoch,y) for y in range(133,218)]
++
++    def profil(teile):
++        reihen = {y:[] for _,y in zeilen}
++        for stoff,ring,_ in teile:
++            if stoff=='efeu':
++                for l,r,y in schnitte(ring,zeilen,b['laenge']):
++                    reihen[y].append((l,r))
++        return {y:vereinige(r) for y,r in reihen.items()}
++
++    def wert(reihen):
++        return (sum(breite(r) for y,r in reihen.items() if y<171),
++                sum(breite(r) for r in reihen.values()),
++                sum((r-l)**2 for y,zeile in reihen.items() if y<171 for l,r in zeile))
++
++    vorher = [wert(profil(t)) for t in basis]
++    gemeinsam = []
++    umrisse = []
++    freie = [0,0]
++    kandidaten = []
++    # Bei ganzen Trieben bleiben alle Holzstücke stehen. Die gelappten
++    # Außenblätter eines Ansatzes bestehen aus sechs aufeinanderfolgenden
++    # Dreiecken, auch wenn der letzte Lappen den Stiel nicht berührt.
++    def spenden(teile,orte):
++        bleibt = []
++        i = 0
++        while i<len(teile):
++            stoff,ring,uv = teile[i]
++            if stoff=='efeu' and ring[0] in orte:
++                i += 6 if uv[0]==(.5,1.) and uv[1][1]>.8 else 1
++            else:
++                bleibt.append(teile[i])
++                i += 1
++        return bleibt
++
++    for j,(p,q,haft) in enumerate(aeste):
++        probe = traeger(b,p,q,form,rand)
++        if not probe:
++            continue
++        karten,laub = probe
++        if j>=len(bestand):
++            # Derselbe Anschluss und dieselbe Haftbedingung wie 336.
++            n = Netz(b,1,'heil','')
++            n.stab('rinde',p,q,v['trieb']*.17,3)
++            if haft and not any(g==p and fest for g,_,fest in bestand):
++                putz = b['putz']
++                h = putz['welle']+putz['oberputz']+putz['unterputz']
++                n.stab('rinde',p,(p[0],h,p[2]),v['trieb']*.17,3)
++            kandidaten.append((n.dreiecke+len(karten),n.flaechen+karten,laub,profil(laub)))
++            continue
++        orte = {g for g,_ in ranklaub303.faecher(p,q,v['aussenlaub']['breiteM'])
++                if g[2]>bank+form[0] and gruppen.innen(g,form[0],rand)}
++        if not orte:
++            continue
++        # Je Stufe außen möglichst echte Faltungen belassen. Nur ganze
++        # Ansätze aus der Überlagerung mit dem neuen Träger abgeben.
++        neu,erspart = [],[]
++        for t in basis:
++            vor = wert(profil(t+umrisse))
++            bleibt = t
++            for g in sorted(orte,key=lambda g:(abs(math.dist(g,p)-math.dist(g,q)),g)):
++                weniger = spenden(bleibt,{g})
++                nach = wert(profil(weniger+umrisse+laub))
++                if nach[0]>=vor[0] and nach[1]>=vor[1]:
++                    bleibt = weniger
++            neu.append(bleibt)
++            erspart.append(len(t)-len(bleibt)-len(karten))
++        if min(erspart)<0:
++            continue
++        basis = neu
++        freie = [f+e for f,e in zip(freie,erspart)]
++        gemeinsam.extend(karten)
++        umrisse.extend(laub)
++
++    reihen = [profil(t+umrisse) for t in basis]
++    while kandidaten:
++        def rang(k):
++            kosten,_,_,r = k
++            if kosten>=min(freie):
++                return (-1,-1)
++            return tuple(min(sum(breite(vereinige(alt[y]+s))-breite(alt[y])
++                                 for y,s in r.items() if y<ende) for alt in reihen)/kosten
++                         for ende in (171,218))
++        k = max(kandidaten,key=rang)
++        if rang(k)[1]<=0:
++            break
++        kandidaten.remove(k)
++        kosten,teile,_,r = k
++        gemeinsam.extend(teile)
++        freie = [f-kosten for f in freie]
++        for altprofil in reihen:
++            for y,s in r.items():
++                altprofil[y] = vereinige(altprofil[y]+s)
++
++    if len(umrisse)<2*len(form[2]):
++        raise ValueError("Keine gestaffelten Büschel")
++    for plan,t,f,altwert,r in zip(plaene,basis,freie,vorher,reihen):
++        if f<=0 or any(a<=bisher for a,bisher in zip(wert(r),altwert)):
++            raise ValueError(f'Kein günstigerer zusammenhängender Keil: {altwert} → {wert(r)}, frei {f}')
++        plan[0].laubtiefe395 = True
++        gruppen.einsetzen(plan,t+gemeinsam,-f)
++        print('395, Streifen 133–170, 133–217, Quadratsumme, freie Dreiecke',altwert,wert(r),f)
++    return form

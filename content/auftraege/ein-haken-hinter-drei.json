@@ -12,5 +12,8 @@
     "zaunbatterie": 1,
     "kraeutersud": 2
   },
-  "vorher": "die-zweite-anlage"
+  "vorher": "die-zweite-anlage",
+  "questsprache": {
+    "text": "Anlage drei brütet ohne Aufsicht. Das geht so nicht. Stellen Sie die Brutmutter, dann hört sie auch wieder auf jemanden. Für den Haken genügt mir ein „erledigt“. Für den Grund gibt es keine Spalte."
+  }
 }

@@ -24,7 +24,7 @@ auszulegen noch den Projektverlauf zu kennen; was davon gilt, steht in Abschnitt
 
 ## Qualitätsziel für alle Häuser (D487)
 
-Flo setzt den Blender-Hof 708 als Maßstab für die Häuser der gesamten Karte. Die freigegebene Gesamtansicht ist [D373](bilder/zielbild/d373-zielbild-haus.jpg), die [Nahansicht](bilder/zielbild/d373-nah-fassade.jpg) zeigt die Fassade. Die weiter ausgearbeitete Fassung D440 liegt am M1 unter `.cache/bilder/D440/nachher-haus.png` und `nachher-nah.png`.
+Flo setzt den Blender-Hof 708 als Maßstab für die Häuser der gesamten Karte. Die freigegebene Gesamtansicht ist [D373](bilder/messvorlage/d373-zielbild-haus.jpg), die Nahansicht (`d373-nah-fassade.jpg`, Archiv) zeigt die Fassade. Die weiter ausgearbeitete Fassung D440 liegt am M1 unter `.cache/bilder/D440/nachher-haus.png` und `nachher-nah.png`.
 
 Beim Einfirsthof werden Giebel und Traufseite desselben Gebäudes mit dem Blender-Modell verglichen. Für andere Haustypen gelten dessen Materialmaßstab und konstruktive Tiefe. Grundriss, Dachkörper, Fassadenangaben und Nutzungszustand stammen jeweils vom örtlichen Haus. Sichtbar zu prüfen sind Dachstärke und Überstand, Schatten in Laibungen und unter Balkonen, Holzfaser und Brettbreite, Putzabtrag und Bodenanschluss. Schäden folgen einer konstruktiv plausiblen Stelle. Ein bewohntes Haus darf intakt und gepflegt sein. Pro Haustyp dienen eine Gesamtansicht aus Spielhöhe, eine schräge Nahansicht und ein Gang entlang der Fassade zur Abnahme. Das Ziel gilt auch für separat geladene Modelle.
 

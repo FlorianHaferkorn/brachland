@@ -5,6 +5,7 @@ import { useLoader } from '@react-three/fiber';
 import type { Bauwerk } from './bauwerke.js';
 import { FELSLAUB_AN, KRONENLICHT_AN, RUECKSTRAHL_AN } from './echt.js';
 import { Rueckstrahlung } from './ruecklicht.js';
+import { SIEDLUNG_LICHT } from './milbingerlicht.js';
 
 import { dekodiereOrtlicht, type Lichtfeld } from './regionslicht.js';
 
@@ -76,13 +77,31 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
   }, [feld, stuetzen]);
   useEffect(() => {
     if (!feld) return;
-    const start = feld.start.clone().add(new THREE.Vector3(b.ursprung.x, hoehe, b.ursprung.z));
-    return meldeOrtsraum(new THREE.Box3(start, start.clone().addScaledVector(feld.masse, feld.schritt)));
+    return meldeOrtsraum(ortsraum(b, hoehe, feld));
   }, [feld, b, hoehe]);
-  return useMemo(() => feld && ((material: THREE.MeshStandardMaterial, art: 'fest' | 'blatt' | 'halm' | 'krone' = 'fest') => {
+  return useMemo(() => feld && bindeOrtlicht(b, hoehe, feld, rueck), [feld, rueck, b, hoehe]);
+}
+
+/** Gebacken ist Licht geteilt durch Pi und durch 4 (`UMLICHT_TEILER`). Im Spiel gilt es bei der Belichtung und dem Himmelslicht von `SIEDLUNG_LICHT`. */
+const UMLICHT_MASS = 4 / (SIEDLUNG_LICHT.belichtung * SIEDLUNG_LICHT.hemisphaere
+  * (.2126 * SIEDLUNG_LICHT.himmel.r + .7152 * SIEDLUNG_LICHT.himmel.g + .0722 * SIEDLUNG_LICHT.himmel.b));
+/** Weltraum eines Lichtfelds. */
+export const ortsraum = (b: Bauwerk, hoehe: number, feld: Lichtfeld) => {
+  const start = feld.start.clone().add(new THREE.Vector3(b.ursprung.x, hoehe, b.ursprung.z));
+  return new THREE.Box3(start, start.clone().addScaledVector(feld.masse, feld.schritt));
+};
+/**
+ * Auch für vor dem Weltaufbau geladene Einzelhäuser. `offen` nennt eine Shadervariable mit dem eigenen, feiner gebackenen
+ * Himmelsanteil des Netzes (D1721). Er ersetzt den des Felds, sonst zählt dieselbe Verdeckung doppelt; Rückstrahlung bleibt ungedämpft.
+ * `umlicht` nennt eine Shadervariable mit dem in Blender gebackenen Umgebungslicht (`umlicht` in `tools/szenenexport.py`: Himmel zwischen
+ * den Bäumen, Rückstrahlung, ohne direkte Sonne). Es ersetzt Himmel und Rückstrahlung des Felds und folgt dem Tag über die Helligkeit des Himmelslichts.
+ */
+export function bindeOrtlicht(b:Bauwerk, hoehe:number, feld:Lichtfeld, rueck?:Rueckstrahlung, offen?:string, umlicht?:string) {
+  const himmel = offen ?? 'ortHimmel.a', ausserhalb = offen ? ' * ' + offen : '';
+  return (material: THREE.MeshStandardMaterial, art: 'fest' | 'blatt' | 'halm' | 'krone' = 'fest') => {
     const vorher = material.onBeforeCompile;
     const schluessel = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => schluessel + '-ortlicht-' + art;
+    material.customProgramCacheKey = () => schluessel + '-ortlicht-' + art + (offen ?? '') + (umlicht ?? '');
     material.onBeforeCompile = (sh, renderer) => {
       vorher.call(material, sh, renderer);
       sh.uniforms.uLichtStart = { value: feld.start.clone().add(new THREE.Vector3(b.ursprung.x, hoehe, b.ursprung.z)) };
@@ -105,7 +124,7 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
         float ortAnteil = smoothstep(.5, 3., min(min(ortRand.x, ortRand.y), ortRand.z));
         vec3 ortUv = ortP / uLichtMasse;
         vec4 ortHimmel = texture(uLichtHimmel, ortUv);
-        vec3 streulicht = reflectedLight.indirectDiffuse * (ortHimmel.a + .5 * ortHimmel.rgb);
+        vec3 streulicht = reflectedLight.indirectDiffuse * (${himmel} + .5 * ortHimmel.rgb);
         #if NUM_DIR_LIGHTS > 0
           vec3 richtung = inverseTransformDirection(directionalLights[0].direction, viewMatrix);
           float passt = smoothstep(.85, .998, dot(richtung, uLichtSonne));
@@ -122,8 +141,13 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
           streulicht += BRDF_Lambert(diffuseColor.rgb) * directionalLights[0].color
             * ortReflex.rgb * (.5 * passt);
         #endif
-        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, streulicht, ortAnteil);
-        reflectedLight.indirectSpecular *= mix(1., ortHimmel.a, .75 * ortAnteil);
+        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse${ausserhalb}, streulicht, ortAnteil);
+        ${umlicht ? `
+        #if NUM_HEMI_LIGHTS > 0
+          reflectedLight.indirectDiffuse = ${umlicht} * diffuseColor.rgb
+            * dot(hemisphereLights[0].skyColor, vec3(.2126, .7152, .0722)) * float(${UMLICHT_MASS});
+        #endif` : ''}
+        reflectedLight.indirectSpecular *= ${offen ?? 'mix(1., ortHimmel.a, .75 * ortAnteil)'};
         ${RUECKSTRAHL_AN && (art === 'blatt' || art === 'halm') ? `
           // D1087: Im Laub verdecken Nachbarblätter und Mauer den gespiegelten Himmel; sonst flimmern im Schatten helle Punkte.
           // Flach gesehen spiegelte ein Blatt sonst den hellen Himmel hinter der Mauer, an der es wächst.
@@ -131,5 +155,5 @@ export function useOrtlicht(b: Bauwerk, hoehe: number) {
         #include <aomap_fragment>
       `);
     };
-  }), [feld, rueck, b, hoehe]);
+  };
 }

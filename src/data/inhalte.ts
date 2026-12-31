@@ -10,7 +10,7 @@
  * auseinanderläuft, fällt es beim Start auf statt mitten im Kampf.
  */
 import { FLUSSVATER_PROTOKOLL } from '../spiel/regentenprotokoll.js';
-import { Kreatur, Move, Regent, Regentenkampf, Gegenstand, Fragment, Ort, Auftrag, Region, Bewohner, Gespraech, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
+import { questfassung, Kreatur, Move, Regent, Regentenkampf, Gegenstand, Fragment, Ort, Auftrag, Region, Bewohner, Gespraech, NARBE, Fassade, Wanderfigur, Enden, Revierkarte, Oekonomie, Stueck } from './schema.js';
 import { baueRevierwelt, regelnAus } from '../spiel/reviere.js';
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { endenImAschefeld } from '../spiel/enden.js';
@@ -38,11 +38,13 @@ const bewohnerRoh = import.meta.glob('../../content/bewohner/*.json', { eager: t
 const gespraechRoh = import.meta.glob('../../content/gespraeche/*.json', { eager: true, import: 'default' }) as Roh;
 const revierRoh = import.meta.glob('../../content/reviere/*.json', { eager: true, import: 'default' }) as Roh;
 
+const questsprache = schalterAn('questsprache');
+
 function lade<T>(roh: Roh, schema: { parse: (x: unknown) => T }, was: string): Map<string, T> {
   const karte = new Map<string, T>();
   for (const [pfad, wert] of Object.entries(roh)) {
     try {
-      const geprueft = schema.parse(wert);
+      const geprueft = schema.parse(questfassung(wert, questsprache));
       karte.set((geprueft as { id: string }).id, geprueft);
     } catch (e) {
       throw new Error(`${was} ${pfad} passt nicht ins Schema: ${String(e)}`);
@@ -90,7 +92,7 @@ export const GESPRAECHE = lade(gespraechRoh, Gespraech, 'Gespräch');
 /** D375: Fraktionsfiguren mit Stationen (Story-Bibel v2 §5). Wo sie steht, sagt `spiel/wanderfiguren.ts`. */
 export const WANDERFIGUREN = [...lade(wanderfigurRoh, Wanderfigur, 'Wanderfigur').values()];
 /** D801: die drei Enden, ihre Fäden und der Ort der Entscheidung. Rechnung in `spiel/enden.ts`. */
-const ENDEN_DATEN = Enden.parse(ENDEN_ROH);
+const ENDEN_DATEN = Enden.parse(questfassung(ENDEN_ROH, questsprache));
 /** Mit `?aschefeld=1` fällt die Entscheidung am Werksleib (ADR-0023), sonst am Steigrohr. */
 export const ENDEN = schalterAn('aschefeld') ? endenImAschefeld(ENDEN_DATEN) : ENDEN_DATEN;
 

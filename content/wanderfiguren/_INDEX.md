@@ -24,9 +24,9 @@ owns: *.json
 
 | Datei | Fraktion | Weg |
 |---|---|---|
-| `pegelwartin.json` | Enklave | Die Pegelwartin — will den Flussvater tot. Pegel unter der Terrasse → Bahnhof am Wehr → altes Dorf (trockengefallen) → Terrasse |
+| `pegelwartin.json` | Enklave | Die Pegelwartin — will den Flussvater tot. Pegel unter der Terrasse → Bahnhof am Wehr → altes Dorf → Terrasse |
 | `zaehler.json` | Grüne Mönche | Der Zähler — „Er reinigt nur.“ Hof am Stau → Ufer am Absetzbecken → Hof am Stau → Wehrkrone (nur wenn die Region geheilt wurde, und nur bis 40 Eingriffe) → Kirche am Nordhang, Stufe (D392: wer zu oft eingegriffen hat, findet ihn abgewandt; Schwelle ist Annahme, `docs/design/BRACHLAND_Quests_v1.md` §2.6) **D416:** Die Krone hält er nur, solange er *vertraut* (`bis: misstraut` — gewichtet ≤ 40 **und** mindestens die Hälfte der Reviere unberührt, D406); wer wenig, aber überall eingreift, findet ihn an der Kirche. |
-| `bote-erbe.json` | Das Erbe | Der Bote — erscheint erst nach dem Wandel, mit einem Handel. Bahnhof → Silo drei (trockengefallen) → Hof über dem Nordufer, am Weg ins Fahlmoos |
+| `bote-erbe.json` | Das Erbe | Der Bote — erscheint erst nach dem Wandel, mit einem Handel. Bahnhof → Silo drei → Hof über dem Nordufer, am Weg ins Fahlmoos |
 | `dammgeher.json` | Enklave | **Fahlmoos** (D800). Damm bei der Torfhütte → Rand am Moosrain → stilles Gelege (nach dem Regenten) → ohne Stöcke am Moosrain (nach der Heilung) |
 | `eizaehlerin.json` | Grüne Mönche | **Fahlmoos** (D800). Kranichrain → Brett mit den Schalen → Gelege (nur geheilt und solange sie traut) → Kranichrain, Steine umgedreht |
 | `pruefer-erbe.json` | Das Erbe | **Fahlmoos** (D800). Torfstadel → Filzenkontor → offenes Gelege (nach dem Regenten) → Filzenkontor, Liste zu |
@@ -50,8 +50,8 @@ Bedingungen sind eine geschlossene Liste gegen den Spielstand, wie bei den Auftr
 - **Keine `Ort`e.** Sie verschieben den Bewohnt-Radius der Häuser (D289) nicht, brauchen keinen Auftrag und stehen
   nicht auf der Karte.
 - **Genau eine je Fraktion in einer Region mit Enklave** — `npm run validate` prüft das.
-- **Nicht im Grundriss, nicht unter der Flutlinie**, solange der Regent staut; Stationen nach dem Wandel dürfen im
-  trockengefallenen Talboden liegen.
+- **Nicht im Grundriss, nicht unter 499 m**, solange der Regent staut; Stationen nach dem Wandel dürfen im Talboden
+  liegen. Der ist trocken (D1772), aber verlassen.
 - **Jede Station muss erreichbar sein** — der Test spielt alle Kombinationen der Bedingungen einer Figur durch.
 
 ## Was das Spiel damit tut — und was nicht

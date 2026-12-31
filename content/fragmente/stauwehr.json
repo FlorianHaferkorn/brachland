@@ -8,5 +8,8 @@
   "titel": "Am Stauwehr",
   "text": "Seit dem Frühjahr steht das Wasser hier bis zur Krone, dabei sind am Wehr alle Schieber offen. Davor liegt etwas Großes. Die Äste, die angeschwommen kommen, treiben außen herum. An einer Stelle hebt sich das Wasser und senkt sich wieder.",
   "fundstelle": "bach",
-  "fund": { "gegenstand": "eichsiegel", "menge": 1 }
+  "fund": { "gegenstand": "eichsiegel", "menge": 1 },
+  "questsprache": {
+    "text": "Am Wehr sind alle Schieber offen. Bis zur Krone hängt Treibholz im Gitter. Mitten vor den Schiebern ist eine Lücke, breit wie ein Rücken. Die Äste links und rechts davon sind glatt gescheuert."
+  }
 }

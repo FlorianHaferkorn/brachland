@@ -6,8 +6,12 @@ import {
   schulterSchritt, schulterZug, sichtFrei, ZIEL_RAND,
 } from '../kampf/sichtlinie.js';
 import type { Kollisionsfeld } from './kollision.js';
+import { WILDWUCHS_AN } from '../world/wildwuchs.js';
 
-export const KAMERAFREI_AN = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kamerafrei') === '1';
+// D1724: Für das Dickicht brauchen wir auch unterhalb der Mindestlänge die Kugelprobe
+// und den Laubschnitt D1509. Feste Messkameras bleiben in RegionsSzene ausgenommen.
+export const KAMERAFREI_AN = WILDWUCHS_AN ||
+  (typeof location !== 'undefined' && new URLSearchParams(location.search).get('kamerafrei') === '1');
 export const KAMERAFREI = K;
 
 type Ort = { x: number; y: number; z: number };
@@ -130,6 +134,9 @@ export class Kamerafahrt {
     let beste = 0;
     Object.assign(this.wahl, this.probe);
     if (frei && !this.ausweg) return;
+    // Im Dickicht zuerst auf der Blickachse einziehen. Erst wenn die Kamera
+    // die Figur berühren könnte oder das Ziel verdeckt ist, seitlich ausweichen.
+    if (WILDWUCHS_AN && !this.ausweg && klar && weit >= minimum) return;
     if (this.ausweg) {
       const w = this.versuch(this.ausweg), gut = this.sieht(this.probe);
       if ((gut || !klar) && w + K.vorsprung >= weit) {
@@ -167,6 +174,20 @@ export class Kamerafahrt {
     if (this.gesetzt && abstand(a, brust) > abstand(a, b) + K.tempo * dt) {
       this.gesetzt = false; this.ausweg = 0; this.warten = 0;
     }
+    // Beim Gehen um die für einen vollen Einzug nötige Zeit vorausschauen.
+    // Blickrichtung und Höhe über Grund halten, auch auf einem ansteigenden Weg.
+    let vorgriff = 0;
+    if (WILDWUCHS_AN && this.gesetzt && dt > 0 && !this.ausweg) {
+      const dx = brust.x - a.x, dz = brust.z - a.z;
+      if (dx || dz) {
+        const d = abstand(brust, wunsch), t = d / (K.tempo * dt);
+        const x = brust.x + t * dx, z = brust.z + t * dz;
+        const dy = this.boden(x, z) - this.boden(brust.x, brust.z);
+        setze(this.probe, x, brust.y + dy, z);
+        setze(q, wunsch.x + t * dx, wunsch.y + dy, wunsch.z + t * dz);
+        vorgriff = (1 - this.reichweite(this.probe, q)) * d;
+      }
+    }
     setze(a, brust.x, brust.y, brust.z); setze(b, wunsch.x, wunsch.y, wunsch.z);
     this.ziel = !!fokus;
     if (fokus) {
@@ -180,8 +201,9 @@ export class Kamerafahrt {
     this.waehle(dt, minimum);
     // Einfahren schnell, Ausfahren langsam. Die Kugel darf nie zum Einhalten des Mindestarms
     // über die Wand hinaus. Auch der Zwischenweg vom letzten Bild wird geprüft.
-    const frei = abstand(a, this.wahl), soll = Math.max(0, voll - frei);
-    if (soll >= this.kuerzung && soll > 0) this.warten = K.haltezeit;
+    const frei = abstand(a, this.wahl), soll = Math.max(vorgriff, voll - frei);
+    if (vorgriff > 0) this.warten = voll / K.tempo + K.haltezeit;
+    else if (soll >= this.kuerzung && soll > 0) this.warten = K.haltezeit;
     else this.warten = Math.max(0, this.warten - dt);
     if (!this.gesetzt) this.kuerzung = soll;
     else if (soll >= this.kuerzung || !this.warten)
@@ -203,8 +225,12 @@ export class Kamerafahrt {
     } else {
       const weg = K.tempo * dt;
       if (this.einziehen) this.einziehen = this.reichweite(p, q) < 1;
-      zwischen(q, p, q, Math.min(1, weg / (abstand(p, q) || 1)));
-      if (this.einziehen || this.reichweite(p, q) < 1) {
+      const strecke = abstand(p, q), schritt = strecke > weg ? weg / strecke : 1;
+      zwischen(q, p, q, schritt);
+      // Eine freie Sollposition und freie Fahrt dorthin garantieren beim
+      // Queren eines Stamms noch keine Sicht vom Zwischenpunkt zur Figur.
+      if (this.einziehen || this.reichweite(p, q) < 1 ||
+          (WILDWUCHS_AN && schritt < 1 && this.reichweite(a, q) < 1)) {
         // Bis zur freien Verbindung zur Wunschlage am Hindernis entlang zurückziehen.
         // Auf einer Dachfläche waagerecht gleiten, an der Wand entlang einer freien Achse.
         this.einziehen = true;

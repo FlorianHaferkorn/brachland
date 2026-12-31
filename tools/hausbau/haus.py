@@ -54,20 +54,9 @@ def cycles(bpy, szene, blatt, log):
     c.use_adaptive_sampling = True
     c.adaptive_threshold = .035
     c.seed = blatt['saat']
-    c.device = 'CPU'
-    try:
-        prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'METAL'
-        if hasattr(prefs,'refresh_devices'):
-            prefs.refresh_devices()
-        else:
-            prefs.get_devices()
-        if any(d.type == 'METAL' for d in prefs.devices):
-            for d in prefs.devices:
-                d.use = d.type == 'METAL'
-            c.device = 'GPU'
-    except (AttributeError,KeyError,TypeError,RuntimeError) as e:
-        log(f'Metal nicht verfügbar, Cycles auf der CPU: {e}')
+    sys.path.append(str(HIER.parent))   # hinten: gleichnamige Module aus hausbau gehen vor
+    from geraetewahl import waehle_geraet
+    waehle_geraet(szene,metal_mit_cpu=False)
     # Die Namen verfügbarer AgX-Looks hängen von Blenders Farbkonfiguration ab.
     if szene.view_settings.view_transform == 'AgX':
         try:

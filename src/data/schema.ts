@@ -8,6 +8,32 @@
 import { z } from 'zod';
 import FIGUREN_REGISTER from '../../public/figuren/register.json';
 
+/** Nur die abweichenden Stellen stehen neben dem Bestand. Objekte ergänzen,
+ * Listen ersetzen, nummerierte Einträge ändern einzelne Stationen oder Zeilen.
+ * Die fertige Fassung läuft durch dasselbe Schema wie die Vorgabe. */
+export function questfassung(roh: unknown, an: boolean): unknown {
+  if (!roh || typeof roh !== 'object' || !('questsprache' in roh)) return roh;
+  const { questsprache, ...basis } = roh;
+  return an ? ergaenzeText(basis, questsprache) : basis;
+}
+
+function ergaenzeText(basis: unknown, neu: unknown): unknown {
+  if (!neu || typeof neu !== 'object' || Array.isArray(neu)) return neu;
+  if (Array.isArray(basis)) {
+    const liste = basis.slice();
+    for (const [nr, wert] of Object.entries(neu)) {
+      if (!/^\d+$/.test(nr) || +nr >= liste.length) throw Error('Fehlende Textstelle ' + nr);
+      liste[+nr] = ergaenzeText(liste[+nr], wert);
+    }
+    return liste;
+  }
+  const alt: Record<string, unknown> = basis && typeof basis === 'object' ? { ...basis } : {};
+  return { ...alt, ...Object.fromEntries(Object.entries(neu).map(([k, v]) => [k, ergaenzeText(alt[k], v)])) };
+}
+
+/** Auch Werkzeuge, die direkt JSON lesen, sehen ohne Schalter nur den Bestand. */
+const grundfassung = (roh: unknown) => questfassung(roh, false);
+
 // ---------------------------------------------------------------- Elemente
 
 export const ELEMENTE = [
@@ -343,10 +369,79 @@ const Hausform = z.object({
       breiteM: hausMeter, abstandM: hausMeter }).strict(),
   }).strict(),
 });
+export { Reihengarten } from './reihengarten.js';
+const pflanzfeld = z.tuple([z.number(),z.number(),z.number(),z.number()]).refine(([a,b,c,d])=>a<b && c<d);
+export const Hausvorlage = z.object({
+  rand:z.object({moder:hausTon,wurzel:hausTon,stein:hausTon,wiese:hausTon,gruen:hausTon,weiss:hausTon,
+    rauheitHolzStein:anteilHaus,rauheitFarn:anteilHaus,steinM:hausMeter}).strict(),
+  /** `lichtung`: Hier steht in der Blender-Szene kein Baum. Fremde Kronen verschatten sonst die Fassade. */
+  grenzen:z.object({wald:pflanzfeld,lichtung:pflanzfeld.optional(),gruen:pflanzfeld,wiese:pflanzfeld}).strict(),
+  efeu:z.object({farbe:hausTon,rauheit:anteilHaus,durchlicht:anteilHaus,karte:z.string().regex(/^[a-z0-9-]+$/)}).strict(),
+}).strict();
+/** D1765. Umfeld eines Hauses, dessen Efeu und Vorplatz aus dem Hausblatt kommen. `wiese` ersetzt den Grasteppich
+ * im Feld (links, rechts, hinten, vorn in Hausmetern) durch Halme aus dem Seed und den Boden der Blender-Szene. */
+const Hauswiese = z.object({
+  feldM:z.tuple([z.number(),z.number(),z.number(),z.number()]).refine(([l,r,h,v])=>l<r && h<v),
+  /** Auf dieser Breite löst sich der alte Grasteppich am Feldrand auf. */
+  randM:hausMeter,
+  saat:z.number().int(), halme:z.number().int().positive(), ton:hausTon,
+  /** Kleinster und größter Wuchs je Fleck gegenüber der Blender-Szene. Dort ist der Hof eben und wird flach gesehen, im Spiel
+   * fällt der Hang ab und man blickt von oben zwischen die Halme. */
+  wuchs:z.tuple([z.number().positive(),z.number().positive()]).refine(([a,b])=>a<=b),
+  /** Kiesstreifen unter der Traufe. Die Fahrspur der Blender-Szene entfällt, dort liegt im Spiel der echte Weg. */
+  kiesM:hausMeter,
+  /** Mittlere Bodenfarben, Scan mal Ton, linear. `unterGras`: Anteil von Himmel und Sonne, der durch die Halme bis zum Boden kommt. */
+  boden:z.object({gras:hausTon,laub:hausTon,kies:hausTon,unterGras:z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])}).strict(),
+}).strict();
+export type Hauswiese = z.infer<typeof Hauswiese>;
+export const Hausrand = Hausvorlage.omit({efeu:true}).extend({
+  grenzen:Hausvorlage.shape.grenzen.omit({wiese:true}).strict(), wiese:Hauswiese.optional(),
+}).strict();
+export type Hausrand = z.infer<typeof Hausrand>;
+export type Hausvorlage = z.infer<typeof Hausvorlage>;
+export const Vorlagerand = z.object({
+  orte:z.record(z.string(),z.array(z.tuple([z.number(),z.number(),z.number(),z.number(),hausMeter]))),
+  platten:z.array(z.array(z.tuple([z.number(),z.number(),z.number()])).length(64)).refine(p=>p.length===12 || !p.length,'Zwölf Trittplatten oder keine'),
+  horste:z.array(z.tuple([z.number(),z.number(),z.number()])).refine(h=>h.length===13 || !h.length,'Dreizehn Horste oder keine'),
+  /** D1730: Himmelsöffnung im Bestand auf einem Raster in Hausmetern, Reihenfolge Höhe, v, u. */
+  himmel:z.object({quelle:z.string().min(3),von:z.tuple([z.number(),z.number()]),schrittM:hausMeter,
+    spalten:z.number().int().min(2),zeilen:z.number().int().min(2),
+    hoehenM:z.array(hausMeter).min(2).refine(a=>a.every((h,i)=>!i||h>a[i-1])),
+    prozent:z.array(z.number().int().min(0).max(100))}).strict()
+    .refine(h=>h.prozent.length===h.spalten*h.zeilen*h.hoehenM.length,'Himmelsraster unvollständig'),
+}).strict();
+const bruchpunkte = z.array(z.tuple([hausMeter,hausMeter])).min(3);
+export const Reihenlicht = z.object({
+  quelle:z.string().min(3), ruecksprungM:hausMeter.min(.14),
+  kalk:z.tuple([z.literal(.35),z.literal(.55)]),
+  holz:z.tuple([z.literal(.08),z.literal(.20)]),
+  bruchPx:z.object({
+    quelle:z.string().min(1), rahmen:z.tuple([hausMeter,hausMeter,hausMeter,hausMeter])
+      .refine(([l,r,u,o])=>l<r && o<u), aussen:bruchpunkte, kern:bruchpunkte,
+  }).strict(),
+  kalkMittel:hausTon, scanMittel:hausTon,
+  efeu:z.tuple([z.literal(.05),z.literal(.12)]),
+  blattM:z.tuple([z.literal(.05),z.literal(.09)]),
+  kartenM:z.array(z.tuple([hausMeter,hausMeter,z.number().int().min(0).max(3)])).nonempty(),
+  ecktriebM:z.array(z.tuple([hausMeter,hausMeter])).min(2),
+  alt:hausTon, jung:hausTon,
+}).strict().refine(b=>{
+  const y=([r,g,bl]:number[])=>.2126*r+.7152*g+.0722*bl;
+  return b.efeu[0]<=y(b.alt) && y(b.alt)<y(b.jung) && y(b.jung)<=b.efeu[1];
+},'Blattalbedo außerhalb der Vorgabe').refine(b=>{
+  const [r,g,bl]=b.kalkMittel, y=.2126*r+.7152*g+.0722*bl;
+  return b.kalk[0]<=y && y<=b.kalk[1];
+},'Kalkmittel außerhalb der Vorgabe');
+export type Reihenlicht = z.infer<typeof Reihenlicht>;
 export const Reihenblatt = Hausform.extend({
+  tuer:Hausform.shape.tuer.extend({hoehe:hausMeter}),
+  raum:z.object({tiefeM:hausMeter}),
+  reihenbau:z.literal(true).optional(), reihenlicht:Reihenlicht.optional(),
   laube:Hausform.shape.laube.extend({tiefe:z.literal(0)}),
   spiel:Hausform.shape.spiel.extend({hang:Hausform.shape.spiel.shape.hang.extend({gefaelle:z.literal(0)})}),
-}).refine(b=>b.raster.includes(b.tuer.x) && b.raster.every(x=>x<b.laenge));
+}).refine(b=>!b.reihenbau || (b.reihenlicht?.ruecksprungM===b.fenster.ruecksprung &&
+  b.fenster.ruecksprung-b.putz.welle>=.14),'Laibung zu flach').refine(b=>b.raster.includes(b.tuer.x) && b.raster.every(x=>x<b.laenge));
+export type Reihenblatt = z.infer<typeof Reihenblatt>;
 export const Hausblatt = Hausform.refine(b => b.putz.schaeden.every(({seite,ortM:[x,z]}) =>
   x <= (seite==='sued'||seite==='nord' ? b.laenge : b.breite-2*b.mauer) && z<=b.geschoss),
   'Schadensmitte außerhalb der Wand').refine(b => b.raster.includes(b.tuer.x) && b.raster.every(x => x < b.laenge), 'Tür oder Fenster außerhalb der Wandachsen');
@@ -361,10 +456,28 @@ const hausPunkt = z.tuple([z.number().finite(),z.number().finite(),z.number().fi
 const hausBlick = z.tuple([hausPunkt,hausPunkt,hausMeter]).refine(([ort,ziel]) =>
   ort.some((x,i) => x !== ziel[i]), 'Kamera steht im Ziel');
 const ranken = z.array(z.array(z.tuple([hausMeter,z.number().finite().nonnegative()])).min(2)).min(1);
+const besatz = z.array(z.string().regex(/^[-srbk]+$/)).min(1);
+const efeugruppen = z.object({
+  triebeM: besatz, rohrM: besatz,
+  kreuzungenM: z.array(z.tuple([hausMeter,hausMeter,hausMeter])),
+  faecherM: z.array(hausPunkt).min(1),
+}).strict();
 const putzfeld = z.object({
   rahmenM: z.tuple([hausMeter,hausMeter,hausMeter,hausMeter]).refine(([l,r,u,o]) => l < r && u < o),
   kontur: z.array(z.tuple([anteilHaus,anteilHaus])).length(16),
 }).strict();
+const laubpunkt = z.tuple([z.number().int().min(233).max(374), z.number().int().min(133).max(293)]);
+export const Laubgruppen1018 = z.object({
+  quelle: z.string().min(3),
+  gruppenPx: z.array(z.tuple([laubpunkt,laubpunkt])).nonempty(),
+}).strict();
+
+export const Laubinseln1018 = z.object({
+  quelle: z.string().min(3),
+  randPx: z.array(laubpunkt).min(3),
+  lueckePx: z.array(laubpunkt).min(3),
+}).strict();
+
 export const Reihenende = z.object({
   quelle: z.string().min(3), gebaeude: hausIndex, nachbar: hausIndex, teilesatz: z.literal('foersterhaus.json'),
   achsen: z.object({ eingang: hausAchsen, obenEingang: hausAchsen, giebel: hausAchsen, rueckseite: hausAchsen }).strict(),
@@ -372,12 +485,30 @@ export const Reihenende = z.object({
     staerkeM:hausMeter, winkelGrad:z.number().min(5).max(85) }).strict(),
   dachbruch: z.object({ quelle:z.string().min(3), fallrohrM:hausMeter,
     reihen:z.array(z.string().regex(/^[.mxh]{19}$/)).length(16) }).strict(),
+  /** Steildach nach dem Zielbild (`tools/hausbau/reihendach.py`), ersetzt das flache Dach in der Szene. */
+  steildach: z.object({ quelle:z.string().min(3), neigungGrad:z.number().min(20).max(50), traufeM:hausMeter, giebelM:hausMeter, brandwandM:hausMeter,
+    kamin:z.object({ ort:z.tuple([z.number(),z.number()]), breite:hausMeter, ueberFirst:hausMeter.min(.4) }).strict(),
+    module:z.object({ mass:z.tuple([hausMeter,hausMeter]), abstand:hausMeter, felder:z.array(z.tuple([z.number(),z.number(),z.number().min(-10).max(10)])) }).strict(),
+    ranken:z.array(z.tuple([z.number(),z.number(),z.number(),hausMeter])), firstLuecken:z.array(z.number().int().nonnegative()),
+    reihen:z.array(z.string().regex(/^[.mxh]{22}$/)).length(20) }).strict().optional(),
   verglasung: z.object({ quelle: z.string().min(3), sued: glasGeschosse, ost: glasGeschosse, nord: glasGeschosse,
     aufhellung: hausMeter }).strict(),
   saum: z.object({ quelle: z.string().min(3), horste: z.array(hausPunkt).min(2),
     staengel: z.array(z.tuple([hausMeter,z.number().finite(),z.number().finite()])).length(4) }).strict(),
   efeu: z.object({ quelle: z.string().min(3),
-    triebeM: ranken, rohrM: ranken, ueberhangM: z.array(hausPunkt).min(1) }).strict(),
+    triebeM: ranken, rohrM: ranken, ueberhangM: z.array(hausPunkt).min(1),
+    gruppen: efeugruppen.optional(),
+    aussenlaub: z.object({
+      laengeM: z.number().min(.04).max(.12), breiteM: z.number().min(.04).max(.07),
+      polsterM: z.array(z.tuple([hausMeter,hausMeter])).min(1).optional(),
+      wechselM: z.array(z.tuple([hausMeter,hausMeter,hausMeter,hausMeter])).min(1).optional(),
+      zweigeM: z.array(z.tuple([hausMeter,hausMeter,hausMeter,hausMeter,hausMeter.max(.30)])).min(1),
+    }).strict().optional(),
+  }).strict().refine(v => (['triebeM','rohrM'] as const).every(art => {
+    const reihen = v.gruppen?.[art];
+    return !reihen || (reihen.length === v[art].length &&
+      reihen.every((reihe,i) => reihe.length === v[art][i].length-1));
+  }), 'Ein Blattbesatz pro Triebabschnitt erforderlich'),
   giebelbruch: putzfeld.extend({ quelle:z.string().min(3) }),
   bruch: putzfeld.extend({
     abplatzungenM: z.array(hausTon).min(1),
@@ -767,7 +898,7 @@ export type Stationsbedingung = z.infer<typeof Stationsbedingung>;
  *
  * Kein `Ort`, damit sie weder den Bewohnt-Radius der Häuser (D289) verschiebt noch einen Auftrag braucht.
  */
-export const Wanderfigur = z.object({
+export const Wanderfigur = z.preprocess(grundfassung, z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   region: z.string(),
   fraktion: z.enum(['enklave', 'moenche', 'erbe']),
@@ -783,6 +914,8 @@ export const Wanderfigur = z.object({
   stationen: z.array(z.object({
     /** Wo das ist, in zwei, drei Worten — für Notiz und Prüfausgabe, nicht für eine Kartenmarke. */
     wo: z.string().max(40),
+    /** Erst nach der Rast ist der Standort trocken. */
+    nachTalwandel: z.literal(true).optional(),
     ort: z.tuple([z.number(), z.number()]),
     /** Wie bei Fundstücken bis 400 Zeichen (D918): eine Szene mit wörtlicher Rede braucht mehr als einen Satz. */
     text: z.string().max(400),
@@ -795,7 +928,7 @@ export const Wanderfigur = z.object({
     bis: Stationsbedingung.optional(),
   }).strict()).min(3).max(5),
 }).strict().refine(f => f.stationen.slice(0, -1).every(s => s.bis),
-  'Jede Station ausser der letzten braucht `bis` — sonst zieht die Figur nie weiter.');
+  'Jede Station ausser der letzten braucht `bis` — sonst zieht die Figur nie weiter.'));
 export type Wanderfigur = z.infer<typeof Wanderfigur>;
 
 // ------------------------------------------------------------- Das Stück
@@ -921,7 +1054,7 @@ export type Taetigkeit = z.infer<typeof Taetigkeit>;
 const Einzelbedingung = z.discriminatedUnion('art', [
   z.object({ art: z.literal('finde'),  fragment: z.string() }).strict(),
   z.object({ art: z.literal('regent'), regent: z.string() }).strict(),
-  z.object({ art: z.literal('heile'),  regent: z.string() }).strict(),
+  z.object({ art: z.literal('heile'),  regent: z.string(), direkt: z.literal(true).optional() }).strict(),
   z.object({ art: z.literal('auftrag'), auftrag: z.string(),
     lage: z.enum(['gesperrt', 'offen', 'angenommen', 'erfuellt', 'abgeholt']) }).strict(),
   /**
@@ -1010,7 +1143,7 @@ export type Gespraechsknoten = z.infer<typeof Gespraechsknoten>;
 const Bezug = z.record(z.string(), z.string().nullable()).default({});
 
 /** Gespräch eines Bewohners als Graph (ADR-0022, D862). Regeln in `src/bewohner/gespraech.ts`. */
-export const Gespraech = z.object({
+export const Gespraech = z.preprocess(grundfassung, z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   stand: z.string().describe('Herkunft der Figur und Fassung des Texts'),
   /**
@@ -1025,11 +1158,58 @@ export const Gespraech = z.object({
   einstiege: z.array(z.object({ wenn: Wenn, knoten: z.string(), einmal: z.literal(true).optional() }).strict()).min(1),
   listen: z.record(z.string(), z.array(Gespraechsantwort).min(1)).default({}),
   knoten: z.record(z.string().regex(/^[a-z0-9-]+$/), Gespraechsknoten),
-}).strict();
+}).strict());
 export type Gespraech = z.infer<typeof Gespraech>;
 
 const Anteil = z.number().min(0).lt(1);
+export const Standhaltung = z.enum(['tresen', 'strickjacke', 'guertel', 'schuerze', 'werkbank', 'locker']);
+export type Standhaltung = z.infer<typeof Standhaltung>;
+
+/** D1711 · Nullbasierte, beidseitig geschlossene Ausschnitte bei 30 Hz. */
+const Schnitt = z.tuple([z.number().int().nonnegative(), z.number().int().positive()])
+  .refine(([von, bis]) => von < bis, 'Leerer Ausschnitt');
+export const LebendigDaten = z.object({
+  herkunft: z.string().min(1),
+  licht: z.object({ fensterCd: z.number().positive(), halbwinkelRad: z.number().positive().lt(Math.PI / 2),
+    rueckwurf: z.number().min(0).max(1), wandfarbe: z.string().regex(/^#[0-9a-f]{6}$/) }).strict(),
+  platzradius: z.literal(.35),
+  ruheMin: z.literal(5),
+  schrittMin: z.literal(.9),
+  werktakt: z.number().int().positive(),
+  zuhoeren: z.number().positive(),
+  werkstueck: z.object({ breite: z.number().positive(), tiefe: z.number().positive(), hoehe: z.number().positive() }).strict(),
+  werkzeug: z.object({ '62_03': z.literal('feile'), '62_05': z.literal('schraubendreher'),
+    '62_07': z.literal('hammer'), '62_11': z.literal('saege') }).strict(),
+  mindestens: z.literal(5),
+  sperrzeit: z.literal(90),
+  naht: z.number().min(1).max(1.4),
+  blickdauer: z.literal(.6),
+  rumpfdauer: z.literal(1),
+  spielraumGrad: z.number().min(0).max(180),
+  warten: z.array(z.string().regex(/^(40_10e|(ArmsFolded|ArmsBySide)_ID[gh]|ArmsFolded_IDi)$/)),
+  bewohner: z.record(z.string().regex(/^dorf-[a-z]+$/), z.object({
+    tempo: z.number().min(.75).max(.95),
+    frei: z.array(z.string().regex(/^(ArmsFolded|ArmsBySide|HandsInPockets)_ID[bcgh]?$/)),
+    tisch: z.array(z.enum(['22_18', '62_03', '62_05', '62_07', '62_11'])),
+    /** Haltungen aus `warten`, die an dieser Figur nicht passen (D1739). */
+    ohne: z.array(z.string()).optional(),
+    /** Verschränkte Arme: Beugung der linken Hand in Grad, bis sie am Ärmel dieser Figur aufliegt (D1739). */
+    handanlage: z.object({ hand: z.number().min(-12).max(12), index: z.number().min(0).max(35), middle: z.number().min(0).max(35),
+      ring: z.number().min(0).max(35), pinky: z.number().min(0).max(35), thumb: z.number().min(0).max(35) }).strict().optional(),
+  }).strict()),
+  werkbankGrad: z.record(z.string().regex(/^62_(0[357]|11)$/), z.number().min(-180).max(180)),
+  schnitte: z.record(z.string(), z.array(Schnitt).min(1)),
+}).strict().superRefine(({ mindestens, warten, bewohner, schnitte }, ctx) => {
+  for (const [id, figur] of Object.entries(bewohner)) {
+    const frei = [...figur.frei, ...warten.filter(n => !figur.ohne?.includes(n))], alle = [...frei, ...figur.tisch];
+    if (frei.length < mindestens || new Set(alle).size !== alle.length || alle.some(name => !schnitte[name]))
+      ctx.addIssue({ code: 'custom', path: ['bewohner', id], message: 'Mindestens fünf freie Abschnitte, jeder eindeutig und mit Schnitt' });
+  }
+});
+export type LebendigDaten = z.infer<typeof LebendigDaten>;
+
 export const Bewohner = z.object({
+  standhaltung: Standhaltung.optional(),
   id: z.string().regex(/^[a-z0-9-]+$/),
   /** Der `Ort` mit `art: bewohner`, dessen Gestalt, Name und Aufträge er trägt. */
   ort: z.string(),
@@ -1104,7 +1284,7 @@ const Endenort = z.object({
   still: z.string().max(320), offen: z.string().max(320),
 }).strict();
 
-export const Enden = z.object({
+export const Enden = z.preprocess(grundfassung, z.object({
   stand: z.string(),
   /** Vorgabe aus, bis A-59 entschieden ist. `?enden=1` öffnet das Finale zur Probe. */
   aktiv: z.boolean(),
@@ -1137,7 +1317,7 @@ export const Enden = z.object({
       vollenden: z.array(Endenweg).min(1).max(4),
     }).strict(),
   }).strict().optional(),
-}).strict();
+}).strict());
 export type Enden = z.infer<typeof Enden>;
 export type Ende = Enden['enden'][number];
 
@@ -1554,7 +1734,7 @@ export const Revier = z.object({
   zufluchten: z.array(Kennung).describe('Zufluchten (Orte mit `art: zuflucht`) in der Fläche'),
   verborgeneOrte: z.array(Kennung),
   flaecheKm2: z.number().positive(),
-  unterFlut: z.number().min(0).max(1).describe('Anteil der Fläche unter der Flutlinie'),
+  unterFlut: z.number().min(0).max(1).describe('Anteil der Fläche unter der 499-m-Linie, im Œntal der trockene Talboden (D1772)'),
   hoehe: z.tuple([z.number(), z.number()]).describe('kleinste und grösste Zellhöhe, m ü. NN'),
   tiere: z.record(Kennung, z.number().int().min(0)).describe('erwartete Tiere je Kreatur aus `verteileKreaturen` (Seed 7)'),
   nachbarn: z.array(Kennung).min(1).describe('Reviere mit gemeinsamer Kante; später auch über die Regionsgrenze (ADR-0020)'),
@@ -1898,7 +2078,28 @@ const sek = (max: number) => z.number().min(0).max(max);
 const grad = (max: number) => z.number().min(0).max(max);
 const gelenkform = z.object({ zuwachs: z.number().min(0).max(.3) }).strict();
 const scharnier = gelenkform.extend({ zone: z.number().positive().max(.25), spitze: z.number().min(0).max(.02) });
+const raumvektor = z.tuple([z.number(), z.number(), z.number()]);
+const handachsen = z.object({
+  ort: raumvektor, richtung: raumvektor, innen: raumvektor, finger: z.number().min(0).max(1.5),
+}).strict();
+function handebene({ richtung: [x, y, z], innen: [a, b, c] }: z.infer<typeof handachsen>) {
+  return Math.hypot(y * c - z * b, z * a - x * c, x * b - y * a) > .001;
+}
+const handlage = handachsen.refine(handebene, 'Handachsen bestimmen keine Ebene');
+const stuetzarm = z.object({ schulterVor: grad(35), senken: grad(10), pol: z.number().positive().max(3) }).strict();
+const abmessung = z.number().positive().max(3);
 export const Figurlaufzeit = z.object({
+  standbewegung: z.object({
+    herkunft: z.string().min(1), wechsel: z.number().min(8).max(20), weg: z.number().positive().max(.04),
+    kippen: grad(2), atem: grad(2), blick: grad(25), vorlage: grad(20), wischen: z.number().min(0).max(.08),
+    griffe: z.object({ tresen: handlage, strickjacke: handlage, guertel: handlage, schuerze: handlage,
+      werkbank: handlage, feile: handlage, vorWeste: handlage }).strict(),
+    platte: z.object({ hoehe: abmessung, mitte: abmessung, tiefe: abmessung, breite: abmessung }).strict(),
+    feile: z.object({ x: abmessung, z: abmessung, heft: abmessung, breite: abmessung, hoehe: abmessung,
+      rundung: abmessung, blatt: abmessung, blattbreite: abmessung, dicke: abmessung }).strict(),
+    stuetze: z.object({ l: stuetzarm, r: stuetzarm }).strict(),
+    standbein: z.number().min(0).max(.04), armoeffnung: grad(5), ruhefinger: z.number().min(.5).max(1.2),
+  }).strict(),
   gelenke: z.object({
     herkunft: z.string().min(1), nah: z.number().positive().max(30), ausblenden: z.number().positive(),
     pruefGrad: z.number().positive().max(150), flaechenreserve: z.number().positive().max(.5),
@@ -2589,6 +2790,7 @@ export const Region = z.object({
    * Regent staut. **Nur Datum** — Darstellung und Verfallsregel hängen noch nicht daran. `validate` prüft, dass
    * kein Bewohner und keine Zuflucht darunter liegt.
    */
+  /** Stauziel am Regentenort. Seit D1772 kein Wasserstand für die ganze Region. */
   flutlinie: z.number().optional(),
   /** Die Enklave der Region (D375): Name und Bezugspunkt, gegen den `validate` die Abstände der Reinkultur-Orte misst. */
   enklave: z.object({ name: z.string().max(40), ort: z.tuple([z.number(), z.number()]) }).strict().optional(),
@@ -3492,3 +3694,119 @@ export const Regenbilddaten = z.object({
   quelle: z.string().min(1),
 }).strict();
 export type Regenbilddaten = z.infer<typeof Regenbilddaten>;
+
+// D1722–D1724 · Maße im Weltmaßstab, relative Anteile einschließlich der Grenzen.
+const wildMeter = z.number().finite().positive();
+const wildAnteil = z.number().min(0).max(1);
+const wildSpanne = (wert: typeof wildMeter) => z.tuple([wert, wert]).refine(([a,b]) => a < b);
+const wildBaum = z.enum(['birke','weide','esche','ahorn','erle','obst','walnuss','fichte']);
+const wildBoden = z.enum(['thuja','hainbuche','flieder','rose','brombeere','holunder','waldrebe','farn','schilf','pestwurz','goldrute','gras']);
+const wildBestand = z.object({
+  baeume: z.array(wildBaum), boden: z.array(wildBoden).min(1), alter: wildSpanne(wildAnteil),
+  staemme: z.number().nonnegative(), horste: wildMeter,
+}).strict().refine(b => (b.staemme > 0) === (b.baeume.length > 0));
+const wildPunkt = z.tuple([z.number().finite(),z.number().finite()]);
+const wildAuflage = z.tuple([wildPunkt,wildPunkt,wildPunkt]);
+const wildMass = z.tuple([wildMeter,wildMeter]);
+const wildFarbe = z.tuple([wildAnteil,wildAnteil,wildAnteil]);
+export const Wildboden = z.object({
+  konkurrenz:z.array(z.number().int().nonnegative()),
+  nx:z.number().int().positive(), nz:z.number().int().positive(), rasterM:wildMeter,
+  saat:z.number().int(), folge:z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
+}).strict().refine(b=>b.folge.length*3/4-(b.folge.endsWith('==')?2:b.folge.endsWith('=')?1:0)===Math.ceil(b.nx*b.nz/2));
+export type Wildboden=z.infer<typeof Wildboden>;
+
+export const Wildwuchsplan = z.object({
+  haussaum:z.object({
+    quelle:z.string().min(1),ecken:z.tuple([wildPunkt,wildPunkt,wildPunkt,wildPunkt]),zufahrt:wildMeter.int(),
+    schnittM:z.object({strauch1:wildMeter,strauch4:wildMeter,nessel:wildMeter,farn:wildMeter}).strict(),
+    wandPx:wildSpanne(wildMeter),wiesePx:z.tuple([wildMeter,wildMeter,wildMeter]),
+    sockelPx:z.array(z.tuple([wildMeter,z.number().int().nonnegative()])),
+    wand:z.object({strauch1:z.array(wildMeter),strauch4:z.array(wildMeter),nessel:z.array(wildMeter),farn:z.array(wildMeter)}).strict(),
+    wiese:z.object({strauch1:z.array(wildMass),strauch4:z.array(wildMass),nessel:z.array(wildMass),farn:z.array(wildMass)}).strict(),
+    horste:z.array(z.tuple([z.string().min(1),wildMeter,z.tuple([wildMeter,wildMeter,wildMeter,wildMeter])])),
+    gruppenPx:z.array(z.tuple([wildMeter,wildMeter,z.number().int().nonnegative()])),
+  }).strict().refine(s=>s.wiesePx[1]<s.wiesePx[2] &&
+    s.sockelPx.every(([x,i])=>i<s.horste.length && x>=s.wandPx[0] && x<=s.wandPx[1]) &&
+    s.gruppenPx.every(([x,y,i])=>
+    i<s.horste.length && x<=s.wiesePx[0] && y>=s.wiesePx[1] && y<=s.wiesePx[2])),
+  blatt3:z.object({quelle:z.string().min(1), jungM:wildSpanne(wildMeter), referenzPx:wildMass, zielM:wildMeter,
+    strauchM:wildSpanne(wildMeter), nesselM:wildSpanne(wildMeter)}).strict()
+    .refine(b => b.strauchM[0]/.8 <= b.strauchM[1]/1.25 && b.nesselM[0]/.8 <= b.nesselM[1]/1.25
+      && b.zielM*.8 >= b.jungM[0] && b.zielM*1.25 <= b.jungM[1]),
+  farbe3: z.object({
+    quelle:z.string().min(1), kork:wildFarbe, grau:wildFarbe, borke:wildFarbe,
+    borkeM:wildSpanne(wildMeter), altlaub:wildFarbe, streuTiefe:wildAnteil,
+    streuRandM:wildMeter.max(.5), saumBreiteM:wildMeter, verwehungM:wildMeter,
+  }).strict().refine(f=>f.saumBreiteM<f.streuRandM),
+  scan: z.object({strauch1:wildMass, strauch4:wildMass, nessel:wildMass, keimling:wildMass,
+    farn:wildMass, tanne:wildMass, aeste:wildMass, stamm:wildMass}).strict(),
+  auflage: z.object({stamm:wildAuflage, aeste:wildAuflage}).strict(),
+  brachensaum: z.object({restfugeM:wildMeter, randM:wildMeter, wandM:wildMeter, laub:wildAnteil, moos:wildAnteil}).strict(),
+  wand:z.object({quelle:z.string().min(1),traufM:wildMeter,bankM:wildMeter,sockelM:wildMeter.max(.6),breiteM:wildMeter,algen:wildFarbe,moos:wildFarbe}).strict(),
+  efeu4:z.object({quelle:z.string().min(1),alt:wildAnteil,jung:wildAnteil,fussM:wildSpanne(wildMeter),
+    randM:wildMeter,gruenanteil:wildAnteil,rauheit:wildAnteil,helligkeit:wildSpanne(wildMeter),tonstreuung:wildAnteil,
+    rot:wildSpanne(wildAnteil),blau:wildAnteil,dichtM:wildMeter,stockM:wildMeter,
+    schrittM:wildMeter,dachAnteil:wildAnteil,durchlicht:wildAnteil,neigungGrad:wildSpanne(wildMeter.lt(90))})
+    .strict().refine(e=>e.alt+e.jung<=1 && e.dichtM<e.schrittM && e.rot[0]-e.tonstreuung>e.blau && e.rot[1]+e.tonstreuung<1),
+  streu4:z.object({quelle:z.string().min(1),braun:wildFarbe,ocker:wildFarbe,rauheit:wildAnteil,uebergangM:wildMeter}).strict(),
+  ort4:z.object({quelle:z.string().min(1),haselM:wildSpanne(wildMeter.min(2).max(3.0625)),haselVorlageM:z.literal(2.45),haselRadius:wildMeter.min(.965),
+    holunderM:wildSpanne(wildMeter.min(2.56).max(4)),holunderVorlageM:z.literal(3.2),holunderRadius:wildMeter.min(.52),
+    faulbaumM:wildSpanne(wildMeter.min(3.44).max(5.375)),faulbaumVorlageM:z.literal(4.3),faulbaumRadius:wildMeter.min(.3),schattenlaub:z.tuple([z.number().min(0).max(2),z.number().min(0).max(2),z.number().min(0).max(2)]),
+    brombeereM:wildSpanne(wildMeter.min(.96).max(1.5)),brombeereVorlageM:z.literal(1.2),brombeereRadius:wildMeter.min(.71),
+    wandM:wildSpanne(wildMeter),zufahrtSchrittM:wildMeter,heckenschrittM:wildMeter,stauden:wildMeter.int().max(8),
+    sockelM:wildSpanne(wildMeter),nesseln:wildMeter.int().max(10),farnLicht:wildAnteil,farnAnteil:wildAnteil,wieseM:wildSpanne(wildMeter),inselM:wildMeter,
+    altgrasJeHa:wildMeter.int(),altgrasFernM:wildMeter,altgrasRadiusM:wildMeter,altgrasLicht:wildAnteil,
+    stroh:wildAnteil,lager:wildAnteil,staudenAnteil:wildAnteil,rutenMittelM:wildMeter,
+    horstM:wildSpanne(wildMeter),gruppenanteil:wildAnteil,scanNahM:wildMeter,rutenFernM:wildMeter,saumSchrittM:wildMeter,triebe:wildMeter.int().max(12),
+    arten:z.array(wildBaum).nonempty(),lichtGrad:wildMeter.max(10),kopfM:wildMeter,jung:wildAnteil,
+    duerr:wildAnteil,duerrM:wildSpanne(wildMeter.min(6).max(9)),bruch:wildAnteil}).strict(),
+  saum3: z.object({hofM:wildMeter, wegrandM:wildMeter, unterwuchs:wildAnteil,
+    quelle:z.string().min(1), brombeereM:wildMeter, buchenMass:wildMeter.min(.8).max(1.25),
+    fugenproben:wildMeter.int().max(12), halmM:wildMeter}).strict(),
+  dickicht: z.object({wandAnteil:wildAnteil, versatzM:wildSpanne(wildMeter),
+    begleiter:wildMeter.int(), astAnteil:wildAnteil, nesselM:wildSpanne(wildMeter.min(.8).max(1.5)),
+    wurfLaub:wildAnteil, streurandM:wildMeter, tannenAnteil:wildAnteil}).strict(),
+  quelle: z.string().min(1), saat: z.number().int(),
+  saumM: wildMeter, pflegeM: wildMeter, waldM: wildMeter,
+  jungM: wildSpanne(wildMeter), hochM: wildSpanne(wildMeter), obstM: wildSpanne(wildMeter),
+  obstJeHa: wildMeter, rieseM: wildSpanne(wildMeter), dachM: wildSpanne(wildMeter),
+  rasterM: wildMeter, bestandM: wildMeter.min(30).max(120), gruppeM: wildMeter.min(30).max(120),
+  lichtung: z.number().min(.15).max(.25), lichtgrenze: wildAnteil, durchlass: wildAnteil, kronenrandM: wildMeter,
+  kronenbreite: z.record(wildBaum,wildMeter).refine(m => wildBaum.options.every(k => m[k])),
+  laubRadius: wildAnteil, nadelRadius: wildAnteil, stammRadius: wildAnteil, stammabstandM: wildMeter,
+  hangGrad: wildMeter.lt(90), hochlageM: wildMeter, senkeM: wildMeter, uferM: wildMeter, wasserM: wildMeter,
+  lichtfenster: z.object({ anteil: wildAnteil, tiefeM: wildMeter, abHoeheM: wildMeter }).strict(),
+  bewuchs: z.object({ waldrand: wildAnteil, forst: wildAnteil, flur: wildAnteil, aue: wildAnteil,
+    kraut: wildAnteil, jung: wildAnteil, saum: wildAnteil, heckenlaenge: wildMeter.int(), heckenschrittM: wildMeter,
+    heckenradius: wildAnteil, strauchradius: wildAnteil, verbiss: wildAnteil, wechselDichte: wildAnteil, wechselHoehe: wildAnteil }).strict(),
+  freiraum: z.object({ hauptwegM: wildMeter.min(2.5), wechselM: wildMeter.min(.8).max(1.2),
+    wandM: wildMeter, kampfM: wildMeter, begegnungM: wildMeter, lagerM: wildMeter, ortM: wildMeter, fundM: wildMeter }).strict(),
+  hausspur: z.object({ quelle: z.string().min(1), punkt: z.tuple([z.number(), z.number()]), umkreisM: wildMeter }).strict(),
+  sichtM: z.object({ baumNah: wildMeter, baumMittel: wildMeter, baumFern: wildMeter,
+    strauchFern: wildMeter, kraut: wildMeter, holz: wildMeter }).strict()
+    .refine(s => s.baumNah < s.baumMittel && s.baumMittel < s.baumFern),
+  ereignisse: z.object({ rasterM: wildMeter, wurfbreiteM: wildMeter, wurflaengeM: wildMeter,
+    wurf: wildAnteil, riese: wildAnteil, gruppe: wildAnteil, holzM: wildSpanne(wildMeter),
+    radiusM: wildSpanne(wildMeter), auflageM: wildMeter }).strict().refine(e => e.wurf + e.riese + e.gruppe <= 1),
+  gesellschaften: z.object({ schotter: wildBestand, hang: wildBestand, aue: wildBestand, garten: wildBestand,
+    schutt: wildBestand, anflug: wildBestand, lichtung: wildBestand }).strict(),
+  unterwuchsM: z.record(wildBoden, wildSpanne(wildMeter)).refine(m => wildBoden.options.every(k => m[k])),
+}).strict().refine(p => p.saumM < p.pflegeM && p.pflegeM < p.waldM && p.jungM[1] === p.hochM[0]
+  && p.durchlass < p.lichtgrenze && p.gesellschaften.lichtung.staemme === 0);
+export type Wildwuchsplan = z.infer<typeof Wildwuchsplan>;
+
+/** D1771: Jeder Gegenstand hat ein Stammstück, Orte und Figuren rufen es als Variante auf. */
+const bauort=z.string().regex(/^(src|tools)\/[^#]+#\w+$|^public\/.+\.glb$/);
+export const Stammstuecke=z.object({stuecke:z.array(z.object({
+  id:z.string().min(1),
+  /** Weitere Namen desselben Gegenstands. Unter ihnen darf nichts neu gebaut werden. */
+  auch:z.array(z.string()),
+  stamm:bauort,
+  /** Was eine Variante ändern darf. */
+  varianten:z.array(z.string()).min(1),
+  /** Weitere vorhandene Bauten mit dem Grund, warum es sie noch gibt. */
+  alt:z.array(z.object({wo:bauort,grund:z.string().min(20)}).strict()),
+  /** Funktionen, die nur so heißen und etwas anderes tun. */
+  fremd:z.array(bauort),
+}).strict())}).strict();

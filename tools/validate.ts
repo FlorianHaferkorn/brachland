@@ -2,22 +2,26 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
+import { Reihengarten } from '../src/data/reihengarten.js';
+import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
-import { Bewohner, Gespraech } from '../src/data/schema.js';
+import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Physik, Wildbachplan, Wetterdaten, Regenbilddaten, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraetewerte, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Dorfheute,
+import { AufgabeDaten, Bewegung, Physik, Wildboden, Wildwuchsplan, Wildbachplan, Wetterdaten, Regenbilddaten, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraetewerte, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Dorfheute,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
 
 /** Ein Ordner gegen ein Schema. Gibt die geparsten Objekte zurueck. */
-function pruefe<T>(ordner: string, schema: { safeParse: (x: unknown) => any }): T[] {
+function pruefe<T>(ordner: string, schema: { safeParse: (x: unknown) => any }, je?: (datei: string) => typeof schema | undefined): T[] {
   const raus: T[] = [];
   for (const f of readdirSync(ordner).filter(f => f.endsWith('.json')).sort()) {
     const raw = JSON.parse(readFileSync(join(ordner, f), 'utf8'));
-    const r = schema.safeParse(raw);
+    const eigen = je ? je(f) : schema;
+    if (!eigen) { console.log(`  ✗ ${f}: kein Schema für diesen Dateinamen`); fehler++; continue; }
+    const r = eigen.safeParse(raw);
     if (r.success) { console.log(`  ✓ ${f}`); ok++; raus.push(r.data); }
     else {
       console.log(`  ✗ ${f}`);
@@ -48,7 +52,14 @@ const fragmente = pruefe<any>('content/fragmente', Fragment);
 }
 console.log('\nOrte:');
 const orte = pruefe<any>('content/orte', Ort);
-pruefe<Reihenende>('content/hausblaetter/zuschnitte', Reihenende);
+// Neben den Reihenenden liegen Bewuchs, Licht und Rand in eigenen Dateien. Das Schema folgt dem Dateinamen, Unbekanntes ist ein Fehler.
+const REIHENENDE = JSON.parse(readFileSync('content/hausblaetter/zuschnitte/siedlung-1018.json', 'utf8'));
+const alsEfeu = { safeParse: (x: unknown) => Reihenende.safeParse({ ...REIHENENDE, efeu: x }) };
+const ZUSCHNITTE: Record<string, { safeParse: (x: unknown) => any }> = {
+  siedlung: Reihenende, bewuchs: alsEfeu, kernlaub: alsEfeu, trauflaub: alsEfeu, efeudach: Laubgruppen1018, laubgruppen: Laubgruppen1018, trieblage: Laubgruppen1018,
+  laubinseln: Laubinseln1018, reihengarten: Reihengarten, reihenlicht: Reihenlicht, vorlage: Hausvorlage, hausrand: Hausrand, vorlagerand: Vorlagerand,
+};
+pruefe('content/hausblaetter/zuschnitte', Reihenende, f => ZUSCHNITTE[f.split('-')[0]!]);
 const hausnamen = new Set<string>(), hausorte = new Set<string>();
 for (const { spiel } of pruefe<Hausblatt>('content/hausblaetter', Hausblatt)) {
   const ort = spiel.region + '/' + spiel.gebaeude;
@@ -262,6 +273,13 @@ console.log('\nBelegung (D415):');
   const r = Physik.safeParse(JSON.parse(readFileSync('content/physik.json', 'utf8')));
   if (!r.success) { console.log('  ✗ physik.json', r.error.issues); fehler++; }
   else console.log('  ✓ physik.json');
+  for(const id of ['oental','fahlmoos','aschefeld']) {
+    const datei='content/wildboden-'+id+'.json';
+    const karte=Wildboden.safeParse(JSON.parse(readFileSync(datei,'utf8')));
+    if(!karte.success) { console.log('  ✗ '+datei, JSON.stringify(karte.error.issues)); fehler++; }
+  }
+  const wild = Wildwuchsplan.safeParse(JSON.parse(readFileSync('content/wildwuchs.json', 'utf8')));
+  if (!wild.success) { console.log('  ✗ content/wildwuchs.json', JSON.stringify(wild.error.issues)); fehler++; }
   const bach = Wildbachplan.safeParse(JSON.parse(readFileSync('content/wildbach.json', 'utf8')));
   if (!bach.success) { console.log('  ✗ wildbach.json', bach.error.issues); fehler++; }
   else console.log('  ✓ wildbach.json');
@@ -307,6 +325,13 @@ console.log('\nLaufzeit der Bewegung (D457, nur Darstellung):');
     const u = r.data.uebergang;
     console.log(`  ✓ figurlaufzeit.json: ${Object.keys(u).length} Übergangsarten, ${Math.min(...Object.values(u)) * 1000}–${Math.max(...Object.values(u)) * 1000} ms`);
   }
+}
+
+{
+  const r = LebendigDaten.safeParse(JSON.parse(readFileSync('content/lebendig.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ lebendig.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else console.log(`  ✓ lebendig.json: ${Object.keys(r.data.bewohner).length} Bewohner, ${Object.keys(r.data.schnitte).length} Abschnitte`);
 }
 
 console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
@@ -484,7 +509,7 @@ const fragmentIds = new Set(fragmente.map((f: any) => f.id));
   if (!blaetter.success) schlecht.push(`kartenzeichnungen.json: ${blaetter.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
   else for (const b of blaetter.data) {
     const g = gegenstaende.find((x: any) => x.id === b.gegenstand), r = regionen.find((x: any) => x.id === b.region);
-    if (g?.wirkung.form !== 'karte') schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist keine Karte`);
+    if (!['karte', 'schrift'].includes(g?.wirkung.form)) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist weder Karte noch Schrift`);
     if (!r || [...b.linie, ...b.kreuz ? [b.kreuz] : []].some(([la, lo]) => la < r.bbox[0] || la > r.bbox[2] || lo < r.bbox[1] || lo > r.bbox[3])) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' liegt nicht in '${b.region}'`);
   }
   for (const s of schlecht) console.log(`  ✗ Fund ${s}`);
@@ -852,7 +877,7 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     const flut: number | undefined = region.flutlinie;
     if (flut !== undefined) {
       if (flut <= welt.hoeheMin || flut >= welt.hoeheMax) meldeL(`${region.id}: Flutlinie ${flut} m liegt ausserhalb des Geländes`);
-      // Wer wohnt oder rastet, tut es über dem Wasser.
+      // D1772: Der Talboden darunter ist trocken, aber verlassen. Wer wohnt oder rastet, tut es am Hang.
       const nass = hiesige.filter((o: any) => hoehe(o.ort) <= flut);
       nass.forEach((o: any) => meldeL(`${o.id}: liegt auf ${hoehe(o.ort)} m unter der Flutlinie ${flut} m`));
       const unter = welt.gebaeude.filter((g: any) => hoehe(g.punkte[0]) < flut).length;

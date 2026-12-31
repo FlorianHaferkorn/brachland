@@ -7,5 +7,8 @@
   "ziel": {"art": "finde", "fragment": "mulde-im-heu"},
   "belohnung": {"harzverband": 1, "kraeutersud": 1},
   "vorher": "schritte-auf-der-strasse",
-  "lohn": ["aufwertung-1", "wissen"]
+  "lohn": ["aufwertung-1", "wissen"],
+  "questsprache": {
+    "zielsatz": {"offen": "Ist im Stadel einer im Heu gelegen?", "erfuellt": "Der Schaft ist gebrochen, die Spitze frisch geschliffen."}
+  }
 }

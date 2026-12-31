@@ -1,6 +1,6 @@
 /** BRACHLAND — Bedingungen der Bewohner gegen Welt, Gedächtnis und Augenblick (D862). Rein. */
 import type { Bewohnerbedingung, Bewohnergedaechtnis, Gespraech, Taetigkeit } from '../data/schema.js';
-import type { Lage as Auftragslage } from '../spiel/auftraege.js';
+import { direktGereinigt, type Lage as Auftragslage } from '../spiel/auftraege.js';
 import type { Wasserlage } from '../spiel/eimer.js';
 import type { Weltstand } from '../spiel/wanderfiguren.js';
 import { ausgangVon, zaehleTaten } from './gedaechtnis.js';
@@ -58,7 +58,7 @@ export function gilt(b: Bewohnerbedingung, a: Augenblick): boolean {
     case 'nicht': return !gilt(b.b, a);
     case 'finde': return a.welt.fragmente.includes(loese(a, 'fragmente', b.fragment) ?? '');
     case 'regent': return a.welt.regenten.includes(b.regent);
-    case 'heile': return a.welt.geheilt.includes(b.regent);
+    case 'heile': return b.direkt ? direktGereinigt(b.regent, a.welt) : a.welt.geheilt.includes(b.regent);
     case 'auftrag': {
       const id = loese(a, 'auftraege', b.auftrag);
       return id !== null && a.auftrag(id) === b.lage;

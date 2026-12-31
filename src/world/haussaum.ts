@@ -172,7 +172,8 @@ export function wiesenausschnitt(k:HorstKachel & {hoehe?:number}) {
   return [x+w*4/384,y+h*4/384,w*innen,h*Math.min(innen,(k.hoehe ?? k.groesse)/k.groesse)] as const;
 }
 
-function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
+export function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut, vorgarten?: ReturnType<typeof hauswiese>,
+  brombeere?: { kante:number; hoehe:number; kachel:number }) {
   // D272. Beide Flanken nutzen dasselbe Foto. Die Fußkante erhält die
   // Höhe an beiden Enden aus dem Gelände, die Windbiegung bleibt darüber.
   const platzhalter = leereHorstTextur();
@@ -181,7 +182,17 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
   basis.dispose();
   m.alphaTest = HORST_SCHWELLE;
   m.alphaToCoverage = true;
-  m.customProgramCacheKey = ()=>'haussaum-horste-5a';
+  // D366, Kachel 1. Dieselben gekreuzten Horste, aber das Pflanzenbild
+  // von unten bis zur gemessenen Spitze kürzen und die Proportionen erhalten.
+  // Kachel oben rechts belegt bei Alpha >= .3 x=31…361 und
+  // y=202…511 von 512². Den Wurzelpunkt in der Kartenmitte belassen.
+  const rand=31/512;
+  const ranke = brombeere ? ladeBild('/material/bodenbusch-karten-farbe.webp') : undefined;
+  if (ranke) {
+    ranke.colorSpace=THREE.SRGBColorSpace;
+    m.addEventListener('dispose',()=>ranke.dispose());
+  }
+  m.customProgramCacheKey = ()=>ranke ? 'haus-horste-brombeere' : 'haussaum-horste-5a';
   m.onBeforeCompile = (sh,r)=>{
     wind.call(m,sh,r);
     sh.vertexShader = 'attribute vec4 ausschnitt, fusskante; varying float vSpitze;\n'+
@@ -213,8 +224,20 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
       // umgedrehte Flächennormale gehört zur Karte, nicht zu den Halmen.
       normal = normalize(vNormal);
       #include <lights_physical_fragment>`);
+    if (ranke) {
+      // Das Vorzeichen von U trennt die beiden Atlanten. Deckung der D366-
+      // Karte ist gerade, der D272-Pfad erwartet vormultiplizierte Farbe.
+      sh.uniforms.uBrombeere={value:ranke};
+      sh.fragmentShader='uniform sampler2D uBrombeere;\n'+sh.fragmentShader.replace('#include <map_fragment>',`
+        if (vMapUv.x<0.) {
+          vec4 beerblatt=texture2D(uBrombeere,abs(vMapUv));
+          diffuseColor*=vec4(beerblatt.rgb*beerblatt.a,beerblatt.a);
+        } else {
+          #include <map_fragment>
+        }`);
+    }
   };
-  const stellen = [
+  const stellen = vorgarten ?? [
     ...saumplan(l,'gras').map(p=>({...p,kraut:false})),
     ...hauswiese(l,feld.hausplanum?.wegabstand),
   ];
@@ -229,7 +252,11 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
   stellen.forEach(({u,v,mass,drehung,kraut},i)=>{
     const [x,z] = l.welt(u,v), y=hoeheAufFlaeche(feld,x,z);
     o.position.set(x,y,z);
-    o.scale.set(mass*(kraut ? 1 : 1.68),mass,mass);
+    if(kraut && brombeere) {
+      const {kachel,kante,hoehe}=brombeere;
+      ausschnitt.setXYZW(i,-(kachel%2+rand)/2,(1-Math.floor(kachel/2))/2,rand-.5,.5*hoehe/kante);
+    }
+    o.scale.set(mass*(kraut ? (brombeere ? (1-2*rand)*brombeere.kante/brombeere.hoehe : 1) : 1.68),mass,mass);
     let nx=0, nz=0;
     for (let j=0;j<2;j++) {
       o.rotation.y = drehung + j*Math.PI/2;
@@ -263,6 +290,7 @@ function gras(l: Hauslage, feld: HoehenFeld, zeit: Zeit, kraut: Kraut) {
     if (!aktiv) return;
     const {gruen,stauden,aehren,decke}=wiesenkarten(kacheln);
     stellen.forEach(({kraut,mass},i)=>{
+      if (kraut && brombeere) return;
       const hoch=mass>l.b.spiel.umfeld.wuchshoeheM.aussen[1];
       const auswahl=kraut ? stauden : hoch && wurf()<.42 ? aehren : decke.length && wurf()<.72 ? decke : gruen;
       ausschnitt.setXYZW(i,...wiesenausschnitt(auswahl[Math.floor(wurf()*auswahl.length)]));

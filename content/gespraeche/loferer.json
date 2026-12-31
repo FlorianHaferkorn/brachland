@@ -448,5 +448,37 @@
         }
       ]
     }
+  },
+  "questsprache": {
+    "merker": {"teile": "Sie haben nach einem Defekt gefragt."},
+    "knoten": {
+      "pumpe": {"antworten": {"1": {"nach": "defekt", "folgen": [{"art": "merke", "merker": "teile"}]}}},
+      "keiner": {
+        "fassungen": {
+          "0": {
+            "zeilen": [
+              {"tut": "Er kratzt sich den Schlamm vom Unterarm."},
+              {"sagt": "Mein Vater ist nicht mehr heimgekommen. Seither schaut keiner nach der Pumpe."},
+              {
+                "sagt": "Aber Buch hat er geführt. Das Heft liegt am Schöpfwerk, westlich von hier am großen Graben. In einer Blechdose."
+              }
+            ]
+          }
+        }
+      },
+      "nach-heft-da": {
+        "fassungen": [
+          {
+            "zeilen": [{"sagt": "Und? Muss ich Teile besorgen? Was steht auf der letzten Seite?"}],
+            "wenn": [{"art": "merker", "merker": "teile"}]
+          },
+          {"zeilen": [{"sagt": "Sie waren am Schöpfwerk."}], "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "teile"}}]}
+        ]
+      },
+      "defekt": {
+        "fassungen": [{"zeilen": [{"sagt": "Wenn ich das wüsst. Ich könnt Teile besorgen. Bloß welche?"}]}],
+        "antworten": [{"nach": "keiner", "text": "„Hat Ihr Vater nichts dazu aufgeschrieben?“"}]
+      }
+    }
   }
 }

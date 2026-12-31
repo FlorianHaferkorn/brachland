@@ -3111,5 +3111,453 @@
       ],
       "still": true
     }
+  },
+  "questsprache": {
+    "einstiege": [
+      {"wenn": [{"art": "waffe"}], "knoten": "waffe"},
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "voll"},
+          {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "finde", "fragment": "eimer"}
+        ],
+        "knoten": "wasser-bringen"
+      },
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "voll"},
+          {"art": "finde", "fragment": "eimer"},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"}}
+        ],
+        "knoten": "wasser-bringen"
+      },
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "leer"},
+          {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "finde", "fragment": "eimer"}
+        ],
+        "knoten": "wasser-leer"
+      },
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "leer"},
+          {"art": "finde", "fragment": "eimer"},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"}}
+        ],
+        "knoten": "wasser-leer"
+      },
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "voll"},
+          {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "finde", "fragment": "eimer"}
+        ],
+        "knoten": "wasser-bringen-still"
+      },
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "voll"},
+          {"art": "finde", "fragment": "eimer"},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"}}
+        ],
+        "knoten": "wasser-bringen-still"
+      },
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "leer"},
+          {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "finde", "fragment": "eimer"}
+        ],
+        "knoten": "wasser-leer-still"
+      },
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "leer"},
+          {"art": "finde", "fragment": "eimer"},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"}}
+        ],
+        "knoten": "wasser-leer-still"
+      },
+      {
+        "wenn": [{"art": "wasser", "lage": "voll"}, {"art": "auftrag", "auftrag": "mulde", "lage": "abgeholt"}],
+        "knoten": "wasser-nachgereicht"
+      },
+      {
+        "wenn": [
+          {"art": "wasser", "lage": "leer"},
+          {"art": "auftrag", "auftrag": "mulde", "lage": "abgeholt"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "eimer-steht"}}
+        ],
+        "knoten": "rest-nachgereicht"
+      },
+      {"wenn": [{"art": "merker", "merker": "wasser-weg", "vorHeute": true}], "knoten": "morgen-ohne-wasser", "einmal": true},
+      {
+        "wenn": [
+          {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "finde", "fragment": "eimer"},
+          {"art": "wasser", "lage": "keins"}
+        ],
+        "knoten": "nach-tot"
+      },
+      {
+        "wenn": [
+          {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"},
+          {"art": "merker", "merker": "wolf-rein"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}}
+        ],
+        "knoten": "nach-tot-spaeter"
+      },
+      {
+        "wenn": [
+          {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "platz", "platz": "schuppen"}
+        ],
+        "knoten": "rein-nachts"
+      },
+      {
+        "wenn": [
+          {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "platz", "platz": "schuppen"}
+        ],
+        "knoten": "rein-nachts-still"
+      },
+      {
+        "wenn": [
+          {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "wolfUnterwegs"}
+        ],
+        "knoten": "rein-wartet"
+      },
+      {
+        "wenn": [
+          {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "wolfUnterwegs"}
+        ],
+        "knoten": "rein-wartet-still"
+      },
+      {
+        "wenn": [
+          {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "finde", "fragment": "eimer"}
+        ],
+        "knoten": "nach-rein"
+      },
+      {
+        "wenn": [
+          {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "finde", "fragment": "eimer"}
+        ],
+        "knoten": "rein-noch-offen"
+      },
+      {
+        "wenn": [
+          {"art": "finde", "fragment": "eimer"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-geht"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-tot"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "wolf-rein"}},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "getoetet"}},
+          {"art": "nicht", "b": {"art": "ausgang", "begegnung": "wolf", "was": "gereinigt"}},
+          {"art": "wasser", "lage": "keins"}
+        ],
+        "knoten": "nach-umgangen"
+      },
+      {
+        "wenn": [
+          {"art": "finde", "fragment": "eimer"},
+          {"art": "nicht", "b": {"art": "merker", "merker": "eimer-oben"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "eimer-unterwegs"}},
+          {"art": "nicht", "b": {"art": "merker", "merker": "eimer-geschwiegen"}},
+          {"art": "auftrag", "auftrag": "mulde", "lage": "abgeholt"}
+        ],
+        "knoten": "eimer-nachgereicht"
+      },
+      {"wenn": [{"art": "blut", "minuten": 4}], "knoten": "blut"},
+      {"wenn": [{"art": "merker", "merker": "eimer-oben", "vorHeute": true}], "knoten": "morgen-oben", "einmal": true},
+      {
+        "wenn": [{"art": "merker", "merker": "eimer-unterwegs", "vorHeute": true}],
+        "knoten": "morgen-unterwegs",
+        "einmal": true
+      },
+      {
+        "wenn": [{"art": "merker", "merker": "eimer-geschwiegen", "vorHeute": true}],
+        "knoten": "morgen-geschwiegen",
+        "einmal": true
+      },
+      {
+        "wenn": [{"art": "taetigkeit", "eine": ["waschen"]}, {"art": "merker", "merker": "wolf-tot", "vorHeute": true}],
+        "knoten": "haende"
+      },
+      {"wenn": [{"art": "gespraeche", "max": 0}], "knoten": "ankunft"},
+      {
+        "wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "angenommen"}, {"art": "ausgang", "begegnung": "wolf", "was": "gesehen"}],
+        "knoten": "offen-gesehen"
+      },
+      {
+        "wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "angenommen"}, {"art": "ausgang", "begegnung": "wolf", "was": "keiner"}],
+        "knoten": "offen-keiner"
+      },
+      {"wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "offen"}], "knoten": "bitte"},
+      {"wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "offen"}], "knoten": "bitte-wieder"},
+      {"wenn": [{"art": "auftrag", "auftrag": "nach-vorher-schmecken", "lage": "erfuellt"}], "knoten": "saat-fertig"},
+      {"wenn": [{"art": "auftrag", "auftrag": "nach-vorher-schmecken", "lage": "offen"}], "knoten": "saat"},
+      {"wenn": [{"art": "auftrag", "auftrag": "nach-vorher-schmecken", "lage": "offen"}], "knoten": "saat-wieder"},
+      {"wenn": [{"art": "heile", "regent": "flussvater"}], "knoten": "fluss-rein", "einmal": true},
+      {
+        "wenn": [{"art": "regent", "regent": "flussvater"}, {"art": "nicht", "b": {"art": "heile", "regent": "flussvater"}}],
+        "knoten": "fluss-tot",
+        "einmal": true
+      },
+      {"wenn": [{"art": "merker", "merker": "eimer-unterwegs", "vorHeute": true}], "knoten": "ausweichen"},
+      {"wenn": [{"art": "tageszeit", "von": 0.74, "bis": 0.2}], "knoten": "abend"},
+      {"wenn": [{"art": "tageszeit", "von": 0.2, "bis": 0.74}], "knoten": "tag"},
+      {"knoten": "still"}
+    ],
+    "knoten": {
+      "ankunft": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "2": {
+                "sagt": "Die Straße rauf geht’s zum Wirtshaus. Gegenüber ist die Zufahrt zum Saal. Am Pfahl mit dem Querholz können Sie rasten."
+              }
+            }
+          }
+        }
+      },
+      "ankunft-wasser": {
+        "antworten": [
+          {"text": "„Brauchen Sie etwas?“", "wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "offen"}], "nach": "bitte"},
+          {
+            "text": "„Kann ich Ihnen was mitbringen?“",
+            "wenn": [
+              {"art": "auftrag", "auftrag": "mulde", "lage": "gesperrt"},
+              {"art": "auftrag", "auftrag": "nach-vorher-schmecken", "lage": "offen"}
+            ],
+            "nach": "saat"
+          },
+          {"text": "[Weitergehen.]", "nach": "ende"}
+        ]
+      },
+      "ankunft-leute": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Die im Dorf. Dem Wirt ist Ihr Arm wurscht. Die Schmiedin will gleich wissen, wer die Nieten gesetzt hat."}
+            }
+          }
+        },
+        "antworten": [
+          {"text": "„Brauchen Sie etwas?“", "wenn": [{"art": "auftrag", "auftrag": "mulde", "lage": "offen"}], "nach": "bitte"},
+          {
+            "text": "„Kann ich Ihnen was mitbringen?“",
+            "wenn": [
+              {"art": "auftrag", "auftrag": "mulde", "lage": "gesperrt"},
+              {"art": "auftrag", "auftrag": "nach-vorher-schmecken", "lage": "offen"}
+            ],
+            "nach": "saat"
+          },
+          {"text": "[Weitergehen.]", "nach": "ende"}
+        ]
+      },
+      "wasser-nachgereicht": {
+        "antworten": [
+          {"text": "[Den Eimer hinstellen.]", "nach": "wasser-danke", "folgen": [{"art": "wasser", "tat": "abgeben"}]},
+          {"text": "[Weitergehen.]", "nach": "ende"}
+        ]
+      },
+      "nach-tot": {"fassungen": {"0": {"wenn": [{"art": "wasser", "lage": "voll"}]}}},
+      "nach-umgangen": {"fassungen": {"0": {"wenn": [{"art": "wasser", "lage": "voll"}]}}},
+      "tot-liegt": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "2": {"sagt": "Zwei Eimer für den Wirt und einen für die Alte. Die Schmiedin kann sich ihren selber holen."},
+              "0": {"sagt": "Die Hasen da oben lass ich liegen. Wer weiß, wie lang die schon dort sind."}
+            }
+          }
+        }
+      },
+      "nach-rein": {
+        "fassungen": {"0": {"zeilen": {"1": {"sagt": "Stellen Sie den Eimer hin. Den Wolf lassen Sie, wo er ist."}}}},
+        "folgen": [],
+        "liste": "uebergabe",
+        "antworten": []
+      },
+      "rein-wen": {
+        "fassungen": {
+          "0": {"zeilen": {"0": {"sagt": "Da auf den Stein. Viel ist ja nicht mehr drin."}}},
+          "1": {"zeilen": {"0": {"sagt": "Auf den Stein da. Ich hol ihn mir dann."}}}
+        }
+      },
+      "morgen-garn": {
+        "fassungen": {
+          "0": {"zeilen": {"0": {"sagt": "Ja, das war durchgescheuert. Ich frag die Schmiedin, ob sie mir ein Stück Leder drumlegt."}}}
+        }
+      },
+      "saat": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Hinter dem Wehr, den Hang hinauf, steht ein Hof mit einer Saatkammer."},
+              "1": {
+                "sagt": "Mein Großvater hat sein Saatgut von dort gehabt. Auf jedem Sack steht ein Jahr. Ist da auch ein neuerer dabei?"
+              }
+            }
+          }
+        },
+        "antworten": {"0": {"text": "„Ich geb Ihnen Bescheid.“"}}
+      },
+      "saat-wieder": {"antworten": {"0": {"text": "„Ich geb Ihnen Bescheid.“"}}},
+      "saat-warum": {
+        "antworten": {"0": {"text": "„Ich geb Ihnen Bescheid.“"}},
+        "fassungen": {
+          "0": {
+            "zeilen": {"0": {"sagt": "Mit den Eimern rutsch ich auf dem Uferweg aus. Und vom Geruch unten am Stau wird mir schlecht."}}
+          }
+        }
+      },
+      "saat-ja": {
+        "fassungen": {"0": {"zeilen": {"0": {"sagt": "Bringen Sie den Probenbeutel vom jüngsten Sack mit. Lassen Sie die Plombe dran."}}}}
+      },
+      "saat-fertig": {
+        "fassungen": {
+          "0": {
+            "zeilen": [
+              {
+                "sagt": "Die Plombe ist noch dran. Gut. Nehmen Sie den Beutel mit ans Wehr. Ich geb Ihnen noch einen Sud und eine Reinkultur dazu."
+              },
+              {"sagt": "Und in der Kammer? War ein neuerer Sack dabei?"}
+            ]
+          }
+        },
+        "antworten": {
+          "0": {"text": "„Nein. Auch der jüngste Sack ist uralt.“"},
+          "1": {"text": "„Lauter alte. Auf dem obersten lag eine Schaufel.“"}
+        }
+      },
+      "saat-jahr": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Dann könnt das noch von ihm sein. Ich probier’s mit einer Handvoll am Zaun. Wenn die aufgeht, hol ich den Rest."
+              }
+            }
+          }
+        }
+      },
+      "saat-schaufel": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {"sagt": "Den Stiel hat er immer nach links gelegt. Mein Großvater war Linkshänder."},
+              "1": {"sagt": "In der Schule haben sie ihm dafür auf die Finger gehauen."}
+            }
+          }
+        }
+      },
+      "fluss-rein": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Jetzt probier ich’s unten am Hof noch mal. Wenn das Wasser nimmer nach Keller schmeckt, spar ich mir den ganzen Weg."
+              }
+            }
+          }
+        }
+      },
+      "fluss-tot": {
+        "fassungen": {
+          "0": {"zeilen": {"0": {"sagt": "Wenn der Stau ganz abgelaufen ist, probier ich’s unten mit den Rüben. Erst mal eine Reihe."}}}
+        }
+      },
+      "abend": {
+        "fassungen": {
+          "0": {
+            "zeilen": {
+              "0": {
+                "sagt": "Setzen Sie sich her, der umgedrehte Eimer hält schon. Beim Wirt ist es wärmer, aber da redet die Schmiedin den ganzen Abend von Schrauben."
+              },
+              "1": {"sagt": "Hier können Sie die Füße ausstrecken."}
+            }
+          }
+        }
+      },
+      "rein-noch-offen": {
+        "still": true,
+        "fassungen": [{"zeilen": [{"tut": "Sie zeigt auf den Eimer und schaut am Henkel vorbei zum Wolf."}]}],
+        "liste": "uebergabe"
+      },
+      "blut": {"fassungen": {"0": {"zeilen": {"0": {"sagt": "Weiter unten waschen, bitte. Ich hol hier das Trinkwasser."}}}}}
+    },
+    "listen": {
+      "uebergabe": [
+        {
+          "text": "„Wo soll der Eimer hin?“",
+          "nach": "rein-wen",
+          "folgen": [{"art": "merke", "merker": "wolf-rein"}, {"art": "auftrag", "auftrag": "mulde", "tat": "abschliessen"}]
+        },
+        {
+          "text": "„Er tut keinem mehr etwas.“",
+          "nach": "rein-harmlos",
+          "folgen": [{"art": "merke", "merker": "wolf-rein"}, {"art": "auftrag", "auftrag": "mulde", "tat": "abschliessen"}]
+        },
+        {
+          "text": "[Den großen Eimer hinstellen.]",
+          "wenn": [
+            {"art": "finde", "fragment": "eimer"},
+            {"art": "nicht", "b": {"art": "merker", "merker": "eimer-oben"}},
+            {"art": "nicht", "b": {"art": "merker", "merker": "eimer-unterwegs"}},
+            {"art": "nicht", "b": {"art": "merker", "merker": "eimer-geschwiegen"}}
+          ],
+          "nach": "eimer",
+          "folgen": [{"art": "merke", "merker": "wolf-rein"}, {"art": "auftrag", "auftrag": "mulde", "tat": "abschliessen"}]
+        },
+        {
+          "text": "[Das Wasser ausschütten.]",
+          "wenn": [{"art": "wasser", "lage": "voll"}],
+          "nach": "ausgeschuettet",
+          "folgen": [{"art": "merke", "merker": "wolf-rein"}]
+        }
+      ]
+    }
   }
 }

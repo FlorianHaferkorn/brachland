@@ -52,6 +52,7 @@ import { AO_LICHT_AN, KRONENLICHT_AN, SCHATTENBLICK_AN } from '../world/echt.js'
 import { SCHATTENBLICK, Schattenblick } from './schattenblick.js';
 import { ANKUNFTSBLENDE } from './ankunftsblende.js';
 import { ortsnaehe } from '../world/ortlicht.js';
+import { LOOK_MILDE } from './tonwert.js';
 import { AO_NORMAL_GLSL } from '../world/aonormale.js';
 import { TAA_MASKE_GLSL } from '../world/taamaske.js';
 import { VOLUMENNEBEL_FRAGMENT } from '../world/volumennebel.js';
@@ -686,6 +687,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
         .replace('__AO_FEINANTEIL__', BLATTVERLAUF_AN ? '1.0' : '0.85')
         .replace('__AUSGABETON__', VERLAUF_AN ? '' : ausgabeton),
       uniforms: {
+        uLookMilde: LOOK_MILDE,
         tFarbe: { value: null }, tTiefe: { value: null }, tAO: { value: null },
         uTexel: { value: new THREE.Vector2() }, uTexelAO: { value: new THREE.Vector2() },
         uNah: { value: 0.2 }, uFern: { value: 1000 },
@@ -823,7 +825,7 @@ export function Kontur({ an, felsAtmosphaere = false, staerke = 0.6, schwelle = 
       depthTest: false, depthWrite: false,
     }) : null;
     const ausgabeMaterial = VERLAUF_AN ? new THREE.ShaderMaterial({
-      vertexShader: SCHEITEL, fragmentShader: HOCHSKALIERUNG_AN ? HOCH_AUSGABE(SCHAERFE, ausgabeton) : TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { tQuelle: { value: null } },
+      vertexShader: SCHEITEL, fragmentShader: HOCHSKALIERUNG_AN ? HOCH_AUSGABE(SCHAERFE, ausgabeton) : TAA_AUSGABE.replace('__AUSGABETON__', ausgabeton), uniforms: { uLookMilde: LOOK_MILDE, tQuelle: { value: null } },
       depthTest: false, depthWrite: false,
     }) : null;
     return { dreieck, blick: SCHATTENBLICK_AN ? new Schattenblick(dreieck) : null, material, aoMaterial, hellMaterial, schachtMaterial, weichMaterial, nebelMaterial, bild, aoBild, grobMaterial, grobBild: grobMaterial ? vollbild(grobMaterial) : null,

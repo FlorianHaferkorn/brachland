@@ -4,6 +4,10 @@ shelf-life-days: 180
 ---
 # BRACHLAND — Gegenstände, Belohnungen und Aufwertung v1
 
+> **D1772 (Flo, 31.12.2026): Die Stadt ist trocken.** Überschwemmt ist nur das Tal oberhalb des Wehrs. Fundorte unter
+> Wasser gibt es nur noch am Absetzbecken und am Stau. Das Pegelbuch zeichnet das Wasser hinter dem Wehr in die Karte.
+> Es gilt `BRACHLAND_Story-Bibel_v2.md` §4.
+
 > **Entwurf (D393), nichts davon ist im Spiel verdrahtet.** Daten: `content/gegenstaende/` (25 neu),
 > `content/belohnungen.json`, `content/oekonomie.json`. Regeln: `src/spiel/belohnung.ts`, `src/spiel/oekonomie.ts`.
 > Rechnung: `npx tsx tools/oekonomiesim.ts`. Entscheidungen für Flo: Ledger **A-28**. Offen/erledigt steht im Ledger.
@@ -261,7 +265,7 @@ Wissen ist nur dann ein Gegenstand, wenn es etwas **öffnet**. Fundtexte ohne Nu
 | **Lieferbuch der Esse** | Schrift | Tausch 5 Span → 1 Federstahl; die letzte Seite nennt die Höfe, an denen noch Federn liegen |
 | **Zettel: Harz auf Leinen** | Rezept | Harzverband je Rast bei der Magd |
 | **Flurkarte, Blatt West** | Karte | zeigt den alten Almweg als Zeichnung im Beutel — keine Marke auf dem Bildschirm (Story-Struktur v1) |
-| **Pegelbuch** | Schrift | nennt, was bei welchem Wasserstand herausschaut: Vorschau auf den Wandel nach dem Flussvater |
+| **Pegelbuch** | Schrift | zeichnet ein, wie weit das Wasser hinter dem Wehr steht (D1772) |
 | **Wartungsblatt K7** | Schrift | zeigt beim K7-Wolf das Griff-Fenster an (Anzeige, kein Kampfwert) |
 
 ## 6. Belohnungsleiter
@@ -347,7 +351,7 @@ Die Texte stehen als `beschreibung` in den Daten.
 11. **Flechtenkutte** — „Grobes Tuch, von Flechten überwachsen. Die Tiere sehen einen später. Die Leute auf der Terrasse früher.“
 12. **Werkskluft** — „Jacke mit eingewebten Leitbahnen, Brustschild VERIDIA. Der Kern lädt schneller. Wer sie trägt, wird für jemanden gehalten.“
 13. **Zettel: Harz auf Leinen** — „Drei Zeilen in Bleistift. Fichte, nicht Kiefer. Warm auftragen, kalt binden. Darunter: Hat bei Sepp nicht mehr gereicht.“
-14. **Pegelbuch** — „Jeden Morgen eine Zahl, seit dem Frühjahr. Am Rand, mit anderem Stift: was bei welchem Stand wieder herausschaut.“
+14. **Pegelbuch** — „Jeden Morgen eine Zahl, seit dem Frühjahr. Am Rand, mit anderem Stift: wie weit das Wasser hinter dem Wehr schon steht.“
 15. **Brechstange vom Bruch** — „Sechskant, ein Ende flachgeschmiedet. Der Vorarbeiter hat sie mitgenommen, damit die Mauer zubleibt.“
 
 ## 10. Umsetzungsliste — was Schema und Code noch nicht können

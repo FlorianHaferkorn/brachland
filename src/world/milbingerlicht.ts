@@ -46,6 +46,29 @@ export const MODELLHOF_LICHT = {
   belichtung: 1.95, schatten: .96,
 } as const;
 
+/**
+ * Siedlung am Reihenende (D1721). Sonne und Himmel aus `siedlungslicht` in `tools/hausbau/siedlung.py`: Sonne 4,1 mit
+ * (1 · 0,844 · 0,63), Himmel aus `alps_field_1k.hdr` über die Halbkugel gerechnet (2,25 · 2,96 · 4,23 auf waagerechtem Boden).
+ * Stärke mal Belichtung ergibt die Blender-Werte. Den Sonnenstand gibt die Tageszeit vor, das gebackene Licht hängt daran.
+ */
+export const SIEDLUNG_LICHT = {
+  sonne: new THREE.Color(1, .844, .63),
+  himmel: new THREE.Color(.53, .70, 1), erde: new THREE.Color(.42, .39, .26),
+  dunst: new THREE.Color('#b9c2c4'), nebelNah: 40, nebelFern: 420,
+  direkt: 2.48, hemisphaere: 2.56, umfeld: .30, belichtung: 1.65, schatten: 1,
+} as const;
+/** Weltausschnitt der Siedlung (x0, z0, x1, z1), Auslauf wie am Milbinger Straßenraum. */
+export const SIEDLUNG_RAHMEN = new THREE.Vector4(1296, -276, 1392, -196);
+/** D1761: Hof des Försterhauses. Das gebackene Umlicht gilt bei `SIEDLUNG_LICHT`, unter der Tagesstimmung wurden Schatten schwarz. */
+export const FOERSTER_RAHMEN = new THREE.Vector4(372, -845, 425, -775);
+/** Sonne und Himmel wie am Reihenende. Die Sichtweite bleibt die der Tagesstimmung, der Wald steht hier gleich hinter dem Haus. */
+export const FOERSTER_LICHT = { ...SIEDLUNG_LICHT, dunst: new THREE.Color('#8b9499'), nebelNah: 60, nebelFern: 2400 } as const;
+
+/** D1765: Unter diesem Himmel wirken Halme und Boden der Region blass, weil sie sich nicht gegenseitig verschatten.
+ * Der Faktor nähert sie der gerechneten Wiese am Haus an. Die Szene stellt ihn mit dem Ortslicht, sonst ist er 1. */
+export const FOERSTER_WIESE = new THREE.Vector3(.50, .52, .34);
+export const ORTSWIESE = { value: new THREE.Vector3(1, 1, 1) };
+
 const leuchtdichte = (farbe: THREE.Color) => .2126 * farbe.r + .7152 * farbe.g + .0722 * farbe.b;
 
 /** Streulicht im offenen Tal. Die Himmelsfarbe wechselt bei gleicher Leuchtdichte.

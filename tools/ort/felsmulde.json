@@ -5,6 +5,15 @@
   "ursprung": { "x": -800, "z": 600 },
   "h0": 452.91191750150034,
   "hoehenversatz": 0.2,
+  "export": {
+    "bau": ["Stein", "Fels", "Versturz", "Kiesel", "Balken", "Stubben", "Kronmoos", "Moospolster", "Fallaub", "Zweig", "Rindenstreu", "Ast"],
+    "budget": {"Rindenstreu": 30000, "Wurzel": 30000, "Wurzelstock": 15000, "Versturz": 45000, "Becken": 45000, "Zweig": 20000, "Stein": 45000, "Kiesel": 15000, "Ast": 10000, "Stubben": 10000, "Kronmoos": 15000, "MauerA_Schutt": 25000, "MauerA_Kronstein": 25000, "MauerB_Schutt": 25000, "MauerB_Kronstein": 25000, "MauerC_Schutt": 25000, "MauerC_Kronstein": 25000, "Stuetzmauer_Schutt": 25000, "Stuetzmauer_Kronstein": 25000},
+    "mitte": [-2, -1],
+    "boden": true,
+    "einzeln": false,
+    "atlas": {},
+    "auslassen": []
+  },
   "zielbild": {
     "freigabe": "D397",
     "werkzeug": "tools/stilframes.py",
