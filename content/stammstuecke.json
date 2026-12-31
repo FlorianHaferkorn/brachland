@@ -266,6 +266,10 @@
         {
           "wo": "public/stuben/raum/pritsche.glb",
           "grund": "Andere Bauart: gezimmertes Bett mit vier Pfosten und Strohsack nach dem Zielbild des Saals (D1762)."
+        },
+        {
+          "wo": "public/stuben/raum/pritsche-fern.glb",
+          "grund": "Leichte Fassung derselben Vorlage für die hinteren Reihen des langen Saals (D1801)."
         }
       ],
       "fremd": [
@@ -317,6 +321,18 @@
         {
           "wo": "public/stuben/tuch/gefaltet.glb",
           "grund": "In Blender gefallen (D1762): Zusammengelegt für das freie Bett im Saal; Farbe und Streifen je Aufruf."
+        },
+        {
+          "wo": "public/stuben/tuch/decke-mittel.glb",
+          "grund": "Leichte Fassung derselben Vorlage für die hinteren Reihen des langen Saals (D1801), dritte und vierte Bettreihe."
+        },
+        {
+          "wo": "public/stuben/tuch/decke-fern.glb",
+          "grund": "Leichte Fassung derselben Vorlage für die hinteren Reihen des langen Saals (D1801)."
+        },
+        {
+          "wo": "public/stuben/tuch/decke-fern-b.glb",
+          "grund": "Leichte Fassung derselben Vorlage für die hinteren Reihen des langen Saals (D1801), anderer Faltenwurf, damit sich die Reihe nicht wiederholt."
         }
       ],
       "fremd": [
@@ -626,6 +642,18 @@
         {
           "wo": "public/stuben/raum/hocker.glb",
           "grund": "Dasselbe Gestell ohne Lehne, aus derselben Funktion."
+        },
+        {
+          "wo": "public/stuben/raum/stuhl-fern.glb",
+          "grund": "Leichte Fassung derselben Vorlage für den Platz an der Rückwand des langen Saals (D1801)."
+        },
+        {
+          "wo": "public/stuben/raum/leiterstuhl-fern.glb",
+          "grund": "Leichte Fassung derselben Vorlage für den Platz an der Rückwand des langen Saals (D1801)."
+        },
+        {
+          "wo": "public/stuben/raum/hocker-fern.glb",
+          "grund": "Leichte Fassung derselben Vorlage für den Platz an der Rückwand des langen Saals (D1801)."
         }
       ],
       "fremd": [
@@ -644,7 +672,12 @@
         "Drehung",
         "Maße"
       ],
-      "alt": [],
+      "alt": [
+        {
+          "wo": "public/stuben/tuch/kissen-fern.glb",
+          "grund": "Leichte Fassung derselben Vorlage für die hinteren Reihen des langen Saals (D1801)."
+        }
+      ],
       "fremd": [
         "tools/stubenstoffe.py#kissen"
       ]
@@ -660,7 +693,12 @@
         "Flicken",
         "Maße"
       ],
-      "alt": [],
+      "alt": [
+        {
+          "wo": "public/stuben/tuch/vorhang-leicht.glb",
+          "grund": "Leichte Fassung derselben Vorlage für die hinteren Reihen des langen Saals (D1801)."
+        }
+      ],
       "fremd": [
         "src/world/dorfwuchs.ts#vorhang",
         "src/world/hofbau.ts#haengeVorhangEin",
@@ -699,6 +737,10 @@
         {
           "wo": "public/stuben/tuch/mantel.glb",
           "grund": "Am Kragen aufgehängt und in Blender gefallen (D1762), dient im Saal dreimal mit eigener Länge, Farbe und Flicken."
+        },
+        {
+          "wo": "public/stuben/tuch/mantel-leicht.glb",
+          "grund": "Leichte Fassung derselben Vorlage für die Mäntel hinter dem vordersten im langen Saal (D1801)."
         }
       ],
       "fremd": [
@@ -871,7 +913,8 @@
       "stamm": "src/world/hausrat.ts#topf",
       "varianten": [
         "Farbe",
-        "Ort"
+        "Ort",
+        "Maß"
       ],
       "alt": [],
       "fremd": []
@@ -1665,6 +1708,114 @@
       "fremd": [
         "tools/stubenstoffe.py#wischtuch"
       ]
+    },
+    {
+      "id": "jacke",
+      "auch": [],
+      "stamm": "public/stuben/tuch/jacke.glb",
+      "varianten": [
+        "Ort und Drehung",
+        "Farbe",
+        "Gewebe"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/stubenstoffe.py#jacke",
+        "tools/kleidbau.mjs#jacke"
+      ]
+    },
+    {
+      "id": "bettlaken",
+      "auch": [
+        "laken"
+      ],
+      "stamm": "public/stuben/tuch/laken.glb",
+      "varianten": [
+        "Farbe",
+        "Gewebe"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/stubenstoffe.py#laken"
+      ]
+    },
+    {
+      "id": "blechschild",
+      "auch": [
+        "werbeschild",
+        "emailschild"
+      ],
+      "stamm": "src/world/hausrat.ts#blechschild",
+      "varianten": [
+        "Maß",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": [
+        "src/world/hausrat.ts#schildbild"
+      ]
+    },
+    {
+      "id": "holzpferd",
+      "auch": [
+        "spielpferd"
+      ],
+      "stamm": "src/world/hausrat.ts#holzpferd",
+      "varianten": [
+        "Ort und Drehung",
+        "Farbe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "brotlaib",
+      "auch": [
+        "brot"
+      ],
+      "stamm": "src/world/hausrat.ts#brotlaib",
+      "varianten": [
+        "Ort und Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "emailschale",
+      "auch": [
+        "suppenschale"
+      ],
+      "stamm": "src/world/hausrat.ts#emailschale",
+      "varianten": [
+        "Ort und Drehung",
+        "Maß"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "bleistift",
+      "auch": [],
+      "stamm": "src/world/hausrat.ts#bleistift",
+      "varianten": [
+        "Ort",
+        "Länge der Schnur"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "geschirrtuch",
+      "auch": [
+        "handtuch"
+      ],
+      "stamm": "src/world/hausrat.ts#geschirrtuch",
+      "varianten": [
+        "Breite",
+        "Länge auf und unter der Kante"
+      ],
+      "alt": [],
+      "fremd": []
     }
   ]
 }

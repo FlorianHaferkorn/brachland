@@ -31,9 +31,9 @@ const verschossen = (farbe: number, wie = 0) => new THREE.Color(farbe).lerp(new 
 const wurfphasen = (saat?: number): [number, number] => { if (saat === undefined) return [0, 0]; const w = mulberry(0x3a7 ^ saat * 7919); return [w() * 6.28, w() * 6.28]; };
 /** Lichtmitte der Laterne im Torfstadel, nicht ihr Fuß. */
 export const FLAMME: Punkt = [-.797, .585, .825];
-export function bogen(b: Stubenbau, m: THREE.Material, r: number, punkte: Punkt[], geschlossen = false) {
+export function bogen(b: Stubenbau, m: THREE.Material, r: number, punkte: Punkt[], geschlossen = false, seiten = 7) {
   const kurve = new THREE.CatmullRomCurve3(punkte.map(p => new THREE.Vector3(...p)), geschlossen);
-  return b.teil(m, new THREE.TubeGeometry(kurve, punkte.length * 3, r, 7, geschlossen), 0, 0, 0);
+  return b.teil(m, new THREE.TubeGeometry(kurve, punkte.length * 3, r, seiten, geschlossen), 0, 0, 0);
 }
 /** Gemeinsames Raster für Stoffbahnen und gefüllte Hüllen. */
 export function bahn(nx: number, ny: number, punkt: (u: number, v: number) => Punkt) {
@@ -203,11 +203,11 @@ export function rucksack(b: Stubenbau, { ort, dreh = 0, mass = 1, farbe = 0x7964
   for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
 }
 
-export function laterneUndBecher(b: Stubenbau, mitBecher = true, farbe = 0x35534b) {
-  const fuss = .40;
+export function laterneUndBecher(b: Stubenbau, mitBecher = true, farbe = 0x35534b, seg = 32) {
+  const fuss = .40, draht = seg < 20 ? 3 : 7;
   const [x, y, z] = FLAMME;
   function profil(m: THREE.Material, radien: number[][], ort = x, tiefe = z) {
-    return b.teil(m, new THREE.LatheGeometry(radien.map(([r, h]) => new THREE.Vector2(r, h)), 32), ort, fuss, tiefe);
+    return b.teil(m, new THREE.LatheGeometry(radien.map(([r, h]) => new THREE.Vector2(r, h)), seg), ort, fuss, tiefe);
   }
   const lack = new THREE.MeshStandardMaterial({ color: farbe, roughness: .47, metalness: .42 });
   profil(lack, [[.074, 0], [.078, .006], [.078, .012], [.072, .014], [.066, .077],
@@ -229,11 +229,11 @@ export function laterneUndBecher(b: Stubenbau, mitBecher = true, farbe = 0x35534
     [.057, .309], [.057, .314], [.021, .326], [0, .327]]);
   const russ = new THREE.MeshStandardMaterial({ color: 0x232621, roughness: .91, metalness: .83 });
   for (const s of [-1, 1]) {
-    bogen(b, russ, .009, [[x + s * .055, .467, z], [x + s * .087, .51, z], [x + s * .08, .63, z], [x + s * .036, .68, z]]).userData.draht = true;
-    bogen(b, russ, .0018, [[x - .083, .61, z], [x, .555, z + s * .062], [x + .083, .61, z]]).userData.draht = true;
+    bogen(b, russ, .009, [[x + s * .055, .467, z], [x + s * .087, .51, z], [x + s * .08, .63, z], [x + s * .036, .68, z]], false, draht).userData.draht = true;
+    bogen(b, russ, .0018, [[x - .083, .61, z], [x, .555, z + s * .062], [x + .083, .61, z]], false, draht).userData.draht = true;
   }
   bogen(b, b.eisen, .003, [[x - .08, .638, z], [x - .084, .73, z - .02], [x, .783, z - .03],
-    [x + .084, .73, z - .02], [x + .08, .638, z]]).userData.draht = true;
+    [x + .084, .73, z - .02], [x + .08, .638, z]], false, draht).userData.draht = true;
   if (!mitBecher) return;
   const emaille = new THREE.MeshStandardMaterial({ color: 0xd0c8b3, roughness: .34 });
   const becher = -.612;
@@ -479,11 +479,11 @@ export function buecher(b: Stubenbau, x: number, y: number, z: number, farben: n
   for (const f of farben) { const d = .022 + b.zufall() * .02, m = b.kasten(lack(b, f, .85), x, h + d / 2, z, .15 + b.zufall() * .03, d, .21 + b.zufall() * .03, .003); m.rotation.y = dreh + (b.zufall() - .5) * .4; h += d; }
 }
 /** Papier an der Wand bei z = 0, oben mit zwei Nägeln fest, unten wellt es sich ab. `rand`: untere Ecke eingerollt. */
-export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false) {
-  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
+export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false, { raster = [34, 28], bild }: { raster?: [number, number]; /** Breite der Zeichnung in Bildpunkten, für Karten in der Ferne. */ bild?: number } = {}) {
+  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch, bild); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
   const ecke = saat % 2 ? 1 : -1, ab = b.gruppe.children.length;
   // Große Karte: ausgefranster Rand, unten rechts ein Riss, das Papier beult zwischen den Nägeln.
-  if (rissig) b.teil(m, bahn(34, 28, (u, v) => {
+  if (rissig) b.teil(m, bahn(...raster, (u, v) => {
     const a = u - .5, c = v - .5, innen = (t: number) => Math.max(0, 1 - t / .04);
     return [a * breit * 1.03, c * hoch * 1.03, .003 + .014 * wertrauschen(u * 3.1 + saat, v * 2.7, 53) * (1 - .8 * v) + .03 * Math.max(0, u + (1 - v) - 1.72) + .012 * innen(v)];
   }), 0, 0, 0).name = 'Papier';
@@ -604,12 +604,12 @@ export function laterne(b: Stubenbau, x: number, y: number, z: number, staerke =
 }
 /** Merkt sich, wo es qualmt; darüber schwärzt `gebrauch.ts` Wand und Decke. */
 export const russ = (b: Stubenbau, x: number, y: number, z: number, stark: number) => { ((b.gruppe.userData.russ ??= []) as THREE.Vector4[]).push(new THREE.Vector4(x, y, z, stark)); };
-export function flamme(b: Stubenbau, x: number, y: number, z: number, staerke: number) {
+export function flamme(b: Stubenbau, x: number, y: number, z: number, staerke: number, schatten = true) {
   russ(b, x, y + .3, z, .6);
   const licht = new THREE.PointLight(0xffaf61, LATERNE.candela * staerke, 0, 2);
   licht.position.set(x, y + .185, z);
   // Schatten wie im Torfstadel, sonst überstrahlt die Flamme ihr eigenes Gehäuse.
-  licht.castShadow = true; licht.shadow.camera.near = .018; licht.shadow.camera.far = 6; licht.shadow.normalBias = .002; licht.shadow.mapSize.set(512, 512);
+  licht.castShadow = schatten; licht.shadow.camera.near = .018; licht.shadow.camera.far = 6; licht.shadow.normalBias = .002; licht.shadow.mapSize.set(512, 512);
   b.gruppe.add(licht);
 }
 /** Ofen aus einer Gasflasche, Ofenrohr durch die Wand bei x = `wand`. Die Tür steht einen Spalt offen, daraus kommt der Schein; `glutrest` unter 1: nur noch lau. */
@@ -632,7 +632,8 @@ export function flaschenofen(b: Stubenbau, x: number, z: number, wand = 2.56, gl
   const licht = new THREE.PointLight(0xff8f45, 2.6 * glutrest, 0, 2); licht.position.set(x - s * .16, .42, z + .32); b.gruppe.add(licht);
 }
 /** Emailletopf mit Deckel, Boden auf `y`. */
-export function topf(b: Stubenbau, x: number, y: number, z: number, farbe = 0x6f7f86) {
+export function topf(b: Stubenbau, x: number, y: number, z: number, farbe = 0x6f7f86, { mass, dreh = 0 }: { /** Breite und Höhe gegen die übliche Größe (21 × 17 cm). */ mass?: [number, number]; dreh?: number } = {}) {
+  if (mass) { const ab = b.gruppe.children.length; topf(b, 0, 0, 0, farbe); const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z).multiply(new THREE.Matrix4().makeScale(mass[0], mass[1], mass[0])); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage); return; }
   const email = lack(b, farbe, .4, .1), rand = lack(b, 0x23262a, .5);
   b.walze(email, x, y + .065, z, .105, .1, .13, 28); b.walze(rand, x, y + .131, z, .109, .109, .008, 28); b.walze(email, x, y + .142, z, .06, .106, .018, 28); b.walze(rand, x, y + .162, z, .014, .01, .022, 12);
   for (const s of [-1, 1]) bogen(b, rand, .006, [[x + s * .1, y + .1, z - .035], [x + s * .135, y + .1, z - .02], [x + s * .135, y + .1, z + .02], [x + s * .1, y + .1, z + .035]]);
@@ -1036,10 +1037,10 @@ export function pressheu(b: Stubenbau, x: number, z: number) {
   kern.dispose(); garn.dispose(); halme.name = 'Halme'; halme.position.set(dx, 0, dz); halme.receiveShadow = true; b.gruppe.add(halme);
 }
 /** Zufluchten: Die Flamme ist 7 cm hoch, ein dünner Draht davor wirft keinen Schlagschatten. Dazu der Rückwurf von Boden und Wänden ohne eigenen Schatten, wie im Torfstadel. */
-export function weich(b: Stubenbau, ab: number, x: number, y: number, z: number, staerke: number, klar = false) {
+export function weich(b: Stubenbau, ab: number, x: number, y: number, z: number, staerke: number, klar = false, zusatz = true) {
   // Tank, Haube und Draht werfen keinen Schatten: Eine Flamme als Punkt zöge daraus einen harten schwarzen Kreis auf Boden und Decke. In Wahrheit streuen Glas und Haube das Licht dorthin. Vereinfachung.
   for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) { o.shadow.intensity = .8; o.shadow.camera.near = .2; o.shadow.radius = 5; }
-  for (const [dx, dy, dz, teil] of klar ? [[.1, -.1, -1, .56], [.1, -.25, 1.9, .38]] as const : [[.35, -.45, 1.3, .7]] as const) { const licht = new THREE.PointLight(0xffa860, LATERNE.candela * staerke * teil, klar ? 4 : 0, 2); licht.position.set(x + dx, y + dy, z + dz); b.gruppe.add(licht); }
+  if (zusatz) for (const [dx, dy, dz, teil] of klar ? [[.1, -.1, -1, .56], [.1, -.25, 1.9, .38]] as const : [[.35, -.45, 1.3, .7]] as const) { const licht = new THREE.PointLight(0xffa860, LATERNE.candela * staerke * teil, klar ? 4 : 0, 2); licht.position.set(x + dx, y + dy, z + dz); b.gruppe.add(licht); }
   // Heller Kern im verrußten Glas und ein schwacher Hof im Dunst des Raums, immer zum Auge gedreht.
   for (const [breit, hoch, hell, vor] of [[.13, .17, .95, .02], [.62, .62, klar ? .1 : .3, .1]] as const) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: schein(), color: new THREE.Color(0xffb45c).multiplyScalar(hell), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
@@ -1053,8 +1054,8 @@ export function schein(): THREE.DataTexture {
   const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** Laterne ohne Becher an einem Draht, Fuß auf `y`, Haken bei `oben`. */
-export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4, { farbe, mass = 1, glut = .16, klar = false }: { /** Gehäuse lesbar statt Umriss, Kette statt Draht; das gestreute Licht geht in den Raum dahinter. */ klar?: boolean; farbe?: number; /** Größe; 1 = 34 cm hoch. */ mass?: number; /** Wie dicht das verrußte Glas leuchtet. */ glut?: number } = {}) {
-  const ab = b.gruppe.children.length, blech = new THREE.MeshBasicMaterial({ color: farbe === undefined ? 0x1b1410 : 0x2c1d13 }); laterneUndBecher(b, false);
+export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4, { farbe, mass = 1, glut = .16, klar = false, schatten = true, zusatz = true, seg = 32 }: { /** Wirft die Flamme Schatten? Im langen Saal nur die vorderste (D1801). */ schatten?: boolean; /** Zusatzlichter für das gestreute Licht. */ zusatz?: boolean; /** Ecken je Umlauf des Gehäuses, weniger in der Ferne. */ seg?: number; /** Gehäuse lesbar statt Umriss, Kette statt Draht; das gestreute Licht geht in den Raum dahinter. */ klar?: boolean; farbe?: number; /** Größe; 1 = 34 cm hoch. */ mass?: number; /** Wie dicht das verrußte Glas leuchtet. */ glut?: number } = {}) {
+  const ab = b.gruppe.children.length, blech = new THREE.MeshBasicMaterial({ color: farbe === undefined ? 0x1b1410 : 0x2c1d13 }); laterneUndBecher(b, false, undefined, seg);
   // Verrußtes Blech im Gegenlicht als Umriss: Drei Zentimeter neben der Flamme überstrahlt sonst jede Farbe.
   for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = blech;
   for (const o of b.gruppe.children.slice(ab)) {
@@ -1070,11 +1071,11 @@ export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, obe
       for (let i = 0; i < n.count; i++) { p.fromBufferAttribute(g.attributes.position!, i).applyMatrix4(o.matrix); q.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); const weg = licht.clone().sub(p), d = weg.length(), ein = Math.max(0, q.dot(weg) / d), s = .0019 * (ein + .1) / Math.max(.004, d * d) + .02 * Math.max(0, q.z) + .02 * Math.max(0, q.y); f.set([.012 + warm.r * s, .008 + warm.g * s, .006 + warm.b * s], i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(f, 3)); o.material = m;
     }
-    const von = y + .38 * mass, n = Math.round((oben - von) / .034); for (let i = 0; i < n; i++) { const k = b.teil(b.eisen, new THREE.TorusGeometry(.017, .0036, 5, 10), x, von + (i + .5) * (oben - von) / n, z - .032 * mass); k.scale.y = 1.35; k.rotation.y = i % 2 * Math.PI / 2 + .3; k.userData.draht = true; }
+    const von = y + .38 * mass, n = Math.round((oben - von) / .034); for (let i = 0; i < n; i++) { const k = b.teil(b.eisen, new THREE.TorusGeometry(.017, .0036, seg < 20 ? 3 : 5, seg < 20 ? 6 : 10), x, von + (i + .5) * (oben - von) / n, z - .032 * mass); k.scale.y = 1.35; k.rotation.y = i % 2 * Math.PI / 2 + .3; k.userData.draht = true; }
   }
   else bogen(b, b.eisen, .0022, [[x, y + .38 * mass, z - .032 * mass], [x + .006, y + (mass === 1 ? .41 : .38 * mass + .02), z - .03], [x, oben - .03, z - .03]]);
   bogen(b, b.eisen, .005, [[x, oben, z - .03], [x, oben - .03, z - .03], [x + .014, oben - .045, z - .03], [x + .022, oben - .025, z - .03]]);
-  const docht = y + .185 * (mass - 1); flamme(b, x, docht, z, staerke); weich(b, ab, x, docht, z, staerke, klar);
+  const docht = y + .185 * (mass - 1); flamme(b, x, docht, z, staerke, schatten); weich(b, ab, x, docht, z, staerke, klar, zusatz);
   if (farbe !== undefined) for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) o.color.set(farbe);
   for (const o of b.gruppe.children.slice(ab)) o.userData.lot = [x, oben, z];
 }
@@ -1212,4 +1213,96 @@ export function brotzeit(b: Stubenbau, x: number, y: number, z: number) {
 /** Milchkanne der Editorbühne (D1608), Boden auf 0. */
 export function kanne(b: Stubenbau, x: number, z: number, dreh: number) {
   const { korpus, buegel } = milchkanne(); b.teil(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .52, metalness: .5 }), korpus, x, 0, z).rotation.y = dreh; b.teil(b.eisen, buegel, x, 0, z).rotation.y = dreh;
+}
+
+// ---------------------------------------------------------------- Langer Saal (D1801)
+
+/** Blechschild eines erfundenen Bodenmittels: verblasste blaue Welle über einem Strich, darunter Name und Satz. Emaille auf Blech, Rost von den Rändern und Schrauben her.
+ * Gezeichnet wird erst, wenn `male` gerufen ist; vorher ist das Blech leer (Tests, langsame Schrift). */
+export function schildbild(breit: number, hoch: number, saat = 1801): { karte: THREE.CanvasTexture; male: (schrift: string) => void } {
+  const c = document.createElement('canvas'), W = c.width = 768, H = c.height = Math.round(768 * hoch / breit), karte = new THREE.CanvasTexture(c); karte.colorSpace = THREE.SRGBColorSpace; karte.anisotropy = 8;
+  const male = (schrift: string) => {
+    const x = c.getContext('2d', { willReadFrequently: true })!, blau = '#2f6684';
+    x.fillStyle = '#d6c8a8'; x.fillRect(0, 0, W, H);
+    // Einzelwelle: ein Berg, ein Tal, links hoch angesetzt und rechts flach auslaufend; der Strich darunter ist der Boden.
+    x.strokeStyle = blau; x.lineCap = 'butt'; x.lineWidth = H * .062; x.beginPath(); x.moveTo(W * .17, H * .30); x.bezierCurveTo(W * .24, H * .36, W * .30, H * .10, W * .42, H * .16); x.bezierCurveTo(W * .53, H * .22, W * .56, H * .40, W * .67, H * .36); x.bezierCurveTo(W * .75, H * .33, W * .78, H * .20, W * .83, H * .31); x.stroke();
+    x.fillStyle = blau; x.fillRect(W * .17, H * .475, W * .66, H * .05);
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#28536b'; x.font = `600 ${Math.round(H * .17)}px ${schrift}`;
+    const name = 'VERIDIA', weit = W * .018, breiten = [...name].map(z => x.measureText(z).width), ganz = breiten.reduce((a, b) => a + b + weit, -weit); let ab = (W - ganz) / 2; x.textAlign = 'left'; [...name].forEach((z, i) => { x.fillText(z, ab, H * .735); ab += breiten[i]! + weit; });
+    x.textAlign = 'center'; x.fillStyle = '#4c4a40'; x.font = `500 ${Math.round(H * .072)}px ${schrift}`; x.fillText('Wir machen Ihren Boden wieder gesund.', W / 2, H * .86, W * .84);
+    // Verwitterung: ausgeblichen, abgeplatzt, Rost frisst vom Rand und von den vier Schrauben.
+    const d = x.getImageData(0, 0, W, H), p = d.data, schrauben = [[.045, .09], [.955, .09], [.045, .91], [.955, .91]] as const;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const u = i / W * breit, v = j / H * hoch, rand = Math.min(u, breit - u, v, hoch - v), k = 4 * (j * W + i), g = wertrauschen(u * 14 + saat, v * 14, 61), f = wertrauschen(u * 60, v * 60 + saat, 62), n = wertrauschen(u * 5 + 3, v * 5 + saat, 63);
+      let naeh = 9; for (const [a, b] of schrauben) naeh = Math.min(naeh, Math.hypot(u - a * breit, v - b * hoch));
+      const rost = .05 * n + .022 * g + .010 * f - rand + .014 * (naeh < .03 ? 1 : 0) - .018, platz = g * .55 + f * .45 - .80, zahl = Math.max(rost / .012, platz / .02), blass = .16 + .30 * n;
+      for (let q = 0; q < 3; q++) p[k + q] = p[k + q]! * (1 - blass) + [214, 200, 168][q]! * blass;
+      const fahne = Math.max(0, wertrauschen(u * 26 + saat, v * 1.6, 64) - .62) * 1.5 * (1 - v / hoch * .3); for (let q = 0; q < 3; q++) p[k + q] = p[k + q]! * (1 - fahne) + [138, 88, 48][q]! * fahne;
+      if (zahl > 0) { const t = Math.min(1, zahl), dunkel = .55 + .7 * f; for (let q = 0; q < 3; q++) p[k + q] = p[k + q]! * (1 - t) + [112, 62, 34][q]! * dunkel * t; }
+    }
+    x.putImageData(d, 0, 0); karte.needsUpdate = true;
+  };
+  return { karte, male };
+}
+/** Das Schild an der Wand (z = 0): gerundete Ecken, leicht verbogen, vier Schrauben. Gibt die Zeichenfunktion zurück. */
+export function blechschild(b: Stubenbau, x: number, y: number, breit: number, hoch: number, dreh = 0): (schrift: string) => void {
+  const { karte, male } = schildbild(breit, hoch), m = stoff(0xffffff, .55, .1), ab = b.gruppe.children.length, r = .035; m.map = karte; m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart;
+  const g = bahn(16, 8, (u, v) => {
+    // Rechteck mit runden Ecken: Zeilen am Rand werden kürzer. Eine Ecke ist aufgebogen.
+    const a = (v - .5) * hoch, innen = Math.max(0, Math.abs(a) - (hoch / 2 - r)), ein = r - Math.sqrt(Math.max(0, r * r - innen * innen)), q = (u - .5) * (breit - 2 * ein);
+    return [q, a, .010 + .004 * Math.sin(7 * u + 2 * v) + .05 * Math.max(0, u + (1 - v) - 1.78) ** 1.4];
+  }), p = g.attributes.position!, uv = g.attributes.uv!;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / breit + .5, p.getY(i) / hoch + .5);
+  b.teil(m, g, 0, 0, 0).name = 'Blechschild';
+  for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) b.walze(b.eisen, i * breit * .455, j * hoch * .41, .013, .007, .007, .008, 7).rotation.x = Math.PI / 2;
+  const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, 0); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
+  return male;
+}
+/** Holzpferd zum Ziehen, 15 cm lang: aus einem Brett gesägt, Kanten gebrochen, auf vier Rädern, mit Schnur. Blick nach +x, Ursprung unten in der Mitte. */
+export function holzpferd(b: Stubenbau, x: number, y: number, z: number, dreh = 0, farbe = 0xd8b27c) {
+  const m = lack(b, farbe, .75), ab = b.gruppe.children.length, s = new THREE.Shape();
+  const umriss = [[-.050, .030], [-.036, .030], [-.032, .058], [.020, .058], [.026, .030], [.041, .030], [.042, .066], [.050, .088], [.072, .082], [.078, .092], [.060, .110], [.048, .122], [.044, .112], [.030, .100], [.016, .084], [-.044, .086], [-.062, .072], [-.064, .046], [-.058, .046], [-.055, .066]] as const;
+  s.moveTo(...umriss[0]); for (const [p, q] of umriss.slice(1)) s.lineTo(p, q); s.closePath();
+  b.teil(m, new THREE.ExtrudeGeometry(s, { depth: .016, bevelEnabled: true, bevelSize: .002, bevelThickness: .002, bevelSegments: 1 }), 0, 0, -.008).name = 'Holzpferd';
+  b.kasten(m, 0, .026, 0, .150, .009, .042, .002);
+  for (const a of [-.052, .052]) { b.walze(m, a, .016, 0, .0035, .0035, .062, 6).rotation.x = Math.PI / 2; for (const c of [-1, 1]) b.walze(m, a, .016, c * .028, .016, .016, .009, 14).rotation.x = Math.PI / 2; }
+  bogen(b, lack(b, 0xa08a62, .95), .0014, [[.074, .027, 0], [.10, .010, .012], [.13, .003, -.004], [.155, .004, .018]]);
+  const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
+}
+/** Angeschnittener Brotlaib, 24 cm: Kruste mit zwei Einschnitten, die Krume zeigt nach +x. Ursprung unten in der Mitte. */
+export function brotlaib(b: Stubenbau, x: number, y: number, z: number, dreh = 0) {
+  const m = lack(b, 0xffffff, .92), ab = b.gruppe.children.length, c = new THREE.Color(), schnitt = .62, L = .125, B = .08, H = .095;
+  const kruste = bahn(22, 16, (u, v) => { const w = u * Math.PI * 2, t = -1 + v * (1 + schnitt), r = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.6)), beule = 1 + .05 * (wertrauschen(u * 6, v * 5, 71) - .5) * Math.min(1, 6 * r) - (Math.sin(w) > .3 ? .05 * Math.exp(-((((t + .2 * Math.cos(w)) % .42 + .2) / .05) ** 2)) : 0); return [t * L, Math.max(.0015, .034 + r * beule * (Math.sin(w) > 0 ? H - .034 : .034) * Math.sin(w)), r * beule * B * Math.cos(w)]; });
+  const farben = (g: THREE.BufferGeometry, f: (i: number) => number, hell: (i: number) => number) => { const p = g.attributes.position!, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(f(i)).multiplyScalar(hell(i)).toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const p = kruste.attributes.position!; b.teil(m, farben(kruste, () => 0x9a5a28, i => .55 + .75 * wertrauschen(p.getX(i) * 40, p.getZ(i) * 40 + p.getY(i) * 30, 72)), 0, 0, 0).name = 'Brotlaib';
+  const r = Math.sqrt(1 - schnitt ** 2.6), krume = bahn(16, 4, (u, v) => { const w = u * Math.PI * 2, k = v * r; return [schnitt * L + .002 * Math.sin(9 * w) * (1 - v) + .0005, Math.max(.0015, .034 + k * (Math.sin(w) > 0 ? H - .034 : .034) * Math.sin(w)), k * B * Math.cos(w)]; }), q = krume.attributes.uv!;
+  b.teil(m, farben(krume, i => q.getY(i) > .9 ? 0x9a6a38 : 0xd9b987, i => .82 + .3 * wertrauschen(i * 1.7, 3, 73)), 0, 0, 0).name = 'Krume';
+  for (let i = 0; i < 7; i++) { const g = .003 + .006 * b.zufall(); b.kasten(m, L * .8 + .07 * b.zufall(), g / 2, (b.zufall() - .5) * .12, g * 1.5, g, g * 1.2, 0, 0xc9a06a).rotation.y = 6 * b.zufall(); }
+  const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
+}
+/** Weiße Emailschale mit blauem Rand, 21 cm, ein Rest Suppe, darin ein Löffel. */
+export function emailschale(b: Stubenbau, x: number, y: number, z: number, dreh = 0, mass = 1) {
+  const m = lack(b, 0xffffff, .36, .1), ab = b.gruppe.children.length, w = 0xd9d3c4, blau = 0x35506e;
+  gefaess(b, m, [[0, .003, .2], [.052, .003, .6], [.056, .007, .4], [.088, .036, .2], [.099, .047, .4, blau], [.106, .050, .9, blau], [.107, .052, .9, blau], [.101, .0515, .5, blau], [.094, .046, .2], [.080, .032, .2], [.058, .016, .2], [0, .013, .2]], w, 1, 18);
+  b.teil(lack(b, 0x8a6234, .5), new THREE.CircleGeometry(.0675, 18).rotateX(-Math.PI / 2), 0, .0225, 0);
+  const blech = b.eisen; bogen(b, blech, .0028, [[.035, .026, 0], [.07, .044, .002], [.10, .058, .004], [.148, .071, .005]]); b.teil(blech, new THREE.SphereGeometry(1, 10, 5, 0, 6.284, 1.571, 1.571).scale(.024, .008, .016), .02, .030, 0);
+  const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z).multiply(new THREE.Matrix4().makeScale(mass, mass, mass)); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
+}
+/** Bleistift an der Schnur, hängt vom Nagel (x/y) vor der Wand z = 0. `lang`: Länge der Schnur. */
+export function bleistift(b: Stubenbau, x: number, y: number, lang: number) {
+  const ab = b.gruppe.children.length, gelb = lack(b, 0xc58a35, .6), holz = lack(b, 0xd8b27c, .75), v = .014; nagel(b, x, y, .02);
+  bogen(b, lack(b, 0xa08a62, .95), .0013, [[x, y, v], [x + .004, y - lang * .5, v], [x, y - lang, v]]);
+  b.walze(b.eisen, x, y - lang - .004, v, .0045, .0045, .012, 8); b.walze(gelb, x, y - lang - .068, v, .0042, .0042, .118, 6); b.walze(holz, x, y - lang - .137, v, .0042, .001, .02, 6); b.walze(lack(b, 0x1c1714, .55, .5), x, y - lang - .149, v, .001, .0002, .005, 5);
+  for (const o of b.gruppe.children.slice(ab)) o.userData.lot = [x, y, 0];
+}
+/** Geschirrtuch über der Tischkante: Kante bei z = 0, der Tisch bei −z, Platte auf `y`. `auf` liegt oben, `ab` hängt; zwei rote Webstreifen an jedem Ende. */
+export function geschirrtuch(b: Stubenbau, x: number, y: number, breit: number, auf: number, ab: number) {
+  const m = tuch(b, 0xffffff, 'leinen', 1.1), lang = auf + ab, g = bahn(18, 32, (u, v) => {
+    const s = (1 - v) * lang, a = (u - .5) * breit, h = Math.max(0, s - auf), r = .012, falte = Math.min(1, h / .12), welle = .010 * Math.sin(15 * u + 1.2) + .006 * Math.sin(31 * u + 2 + 5 * h), eng = 1 - .10 * falte;
+    if (s < auf) { const t = auf - s; return [a + .10 * t * (u - .3), y + .0025 + .004 * Math.max(0, Math.sin(9 * u + 14 * t)) * Math.min(1, t / .06), -t + .004 * Math.sin(8 * u)]; }
+    const w = Math.min(Math.PI / 2, h / r), rest = Math.max(0, h - r * Math.PI / 2);
+    return [a * eng + .015 * h, y + .0025 - r * (1 - Math.cos(w)) - rest, r * Math.sin(w) + .003 + falte * (.012 + welle)];
+  }), uv = g.attributes.uv!, f = new Float32Array(uv.count * 3), c = new THREE.Color();
+  for (let i = 0; i < uv.count; i++) { const e = Math.min(uv.getX(i) * breit, (1 - uv.getX(i)) * breit), l = Math.min(uv.getY(i), 1 - uv.getY(i)) * lang, rot = l > .045 && l < .062 || l > .078 && l < .086 || e > .028 && e < .040; c.set(rot ? 0x8a3a30 : 0xb7a98e).toArray(f, i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(f, 3)); b.teil(m, g, x, 0, 0).name = 'Geschirrtuch';
 }

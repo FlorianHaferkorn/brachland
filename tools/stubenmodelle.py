@@ -110,8 +110,8 @@ def stoff(name, bau):
     return m
 
 
-def backe(fein, name, dreiecke, seite, abstand):
-    """Feine Teile zusammenlegen, verringern, abwickeln und Farbe, Relief, Rauheit übertragen."""
+def backe(fein, name, dreiecke, seite, abstand, grob=None):
+    """Feine Teile zusammenlegen, verringern, abwickeln und Farbe, Relief, Rauheit übertragen. `grob`: fertiges leichtes Netz statt der verringerten Fassung."""
     bpy.ops.object.select_all(action='DESELECT')
     for o in fein:
         o.select_set(True)
@@ -124,9 +124,12 @@ def backe(fein, name, dreiecke, seite, abstand):
     bpy.ops.object.select_all(action='DESELECT')
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
-    m = o.modifiers.new('weniger', 'DECIMATE')
-    m.ratio = min(1, dreiecke / sum(len(p.vertices) - 2 for p in o.data.polygons))
-    bpy.ops.object.modifier_apply(modifier='weniger')
+    if grob:
+        o.data = grob
+    else:
+        m = o.modifiers.new('weniger', 'DECIMATE')
+        m.ratio = min(1, dreiecke / sum(len(p.vertices) - 2 for p in o.data.polygons))
+        bpy.ops.object.modifier_apply(modifier='weniger')
     # Was auf dem Boden steht, sieht man von unten nie.
     bm = bmesh.new()
     bm.from_mesh(o.data)
@@ -635,8 +638,8 @@ def stoffbild(k, ton, _):
     return f, st(grob, .2, .8, .9, .98), r('ADD', r('MULTIPLY', faden, .0004), r('MULTIPLY', fein, .0012))
 
 
-def pritsche():
-    """Bettgestell mit Strohsack, 1,90 × 0,76 m. Kopf bei −x, Fuß bei +x; Pfosten 50 cm."""
+def pritsche(fern=False):
+    """Bettgestell mit Strohsack, 1,90 × 0,76 m. Kopf bei −x, Fuß bei +x; Pfosten 50 cm. `fern`: dieselben Maße als einfache Kästen mit gebackenem Holz (D1801)."""
     leere()
     brett, _, teile = werkholz(1801, KIEFER)
     for x in (-.915, .915):
@@ -673,12 +676,43 @@ def pritsche():
                 q = [ecken[oben, i, j], ecken[oben, i + 1, j], ecken[oben, i + 1, j + 1], ecken[oben, i, j + 1]]
                 bm.faces.new(q if oben else q[::-1])
     teile.append(netzteil(bm, 'sack', leinen, lambda p: (.215, .175, .13, 0)))
-    backe(teile, 'pritsche', 1350, 1024, .008)
+    if not fern:
+        return backe(teile, 'pritsche', 1350, 1024, .008)
+    bm = bmesh.new()
+
+    def quaderteil(mitte, mass, flaechen):
+        """Nur die Flächen, die man im Saal sehen kann. Achse und Richtung je Fläche."""
+        for a, r in flaechen:
+            u, v = (a + 1) % 3, (a + 2) % 3
+            q = []
+            for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                p = [0, 0, 0]
+                p[a], p[u], p[v] = r / 2, i / 2, j / 2
+                q.append(bm.verts.new([mitte[k] + p[k] * mass[k] for k in range(3)]))
+            bm.faces.new(q if r > 0 else q[::-1])
+    seiten = [(0, 1), (0, -1), (1, 1), (1, -1)]
+    for x in (-.915, .915):
+        for y in (-.345, .345):
+            quaderteil((x, y, .25 if x > 0 else .275), (.07, .07, .50 if x > 0 else .55), seiten + [(2, 1)])
+        quaderteil((x + (.012 if x > 0 else -.012), 0, .345), (.03, .62, .15), [(0, 1), (0, -1), (2, 1), (2, -1)])
+    for y in (-.352, .352):
+        quaderteil((0, y, .305), (1.76, .034, .135), [(1, 1 if y > 0 else -1), (2, 1), (2, -1)])
+    # Strohsack: Wölbung an den Rändern, wo man sie gegen das Licht sieht, sonst glatt.
+    us, vs = (0, .012, .05, .2, .4, .6, .8, .95, .988, 1), (0, .03, .12, .35, .65, .88, .97, 1)
+    netz = {(i, j): bm.verts.new(matratze(u, v, True)) for i, u in enumerate(us) for j, v in enumerate(vs)}
+    for i in range(len(us) - 1):
+        for j in range(len(vs) - 1):
+            bm.faces.new([netz[i, j], netz[i + 1, j], netz[i + 1, j + 1], netz[i, j + 1]]).smooth = True
+    grob = bpy.data.meshes.new('pritsche-fern')
+    bm.to_mesh(grob)
+    bm.free()
+    backe(teile, 'pritsche-fern', 0, 256, .02, grob)
 
 
-def stuhl(name):
-    """Wirtshausstuhl, Sitz 48 cm, Lehne nach hinten (+y). `leiterstuhl` hat Querleisten statt Sprossen, `hocker` keine Lehne und einen eckigen Sitz."""
+def stuhl(name, fern=False):
+    """Wirtshausstuhl, Sitz 48 cm, Lehne nach hinten (+y). `leiterstuhl` hat Querleisten statt Sprossen, `hocker` keine Lehne und einen eckigen Sitz. `fern`: leichte Fassung für zwölf Meter Abstand (D1801)."""
     leere()
+    datei = name + '-fern' * fern
     leiter, hocker = name == 'leiterstuhl', name == 'hocker'
     brett, stab, teile = werkholz(1810 + ['stuhl', 'leiterstuhl', 'hocker'].index(name), KIEFER)
     # Sitzbrett, vorn breiter und rund.
@@ -705,7 +739,7 @@ def stuhl(name):
     stab(am(-1, -1, .27), am(1, -1, .27), .022, 'x')
     stab(am(-1, 1, .25), am(1, 1, .25), .022, 'x')
     if hocker:
-        backe(teile, name, 1100, 512, .006)
+        backe(teile, datei, 260 if fern else 1100, 256 if fern else 512, .006)
         return
     oben = .965
     for s in (-1, 1):
@@ -725,7 +759,7 @@ def stuhl(name):
             v.co.z += .018 * (1 - (v.co.x / .22) ** 2) * (v.co.z > 0)
         bm.transform(Matrix.Translation((0, .268, .925)) @ Euler((-.2, 0, 0)).to_matrix().to_4x4())
         teile.append(netzteil(bm, 'kopf', hart, lambda p: (.15, .09, .048, .5 * max(0, (p.z - .94) / .03))))
-    backe(teile, name, 1700, 512, .006)
+    backe(teile, datei, 440 if fern else 1700, 256 if fern else 512, .006)
 
 
 def stiefel():
@@ -787,6 +821,6 @@ def stiefel():
     backe(teile, 'stiefel', 1800, 512, .006)
 
 
-STUECKE = {'feuerstelle': feuerstelle, 'fass': fass, 'schlitten': schlitten, 'pritsche': pritsche, 'stuhl': lambda: stuhl('stuhl'), 'leiterstuhl': lambda: stuhl('leiterstuhl'), 'hocker': lambda: stuhl('hocker'), 'stiefel': stiefel}
+STUECKE = {'feuerstelle': feuerstelle, 'fass': fass, 'schlitten': schlitten, 'pritsche': pritsche, 'pritsche-fern': lambda: pritsche(True), 'stuhl': lambda: stuhl('stuhl'), 'leiterstuhl': lambda: stuhl('leiterstuhl'), 'hocker': lambda: stuhl('hocker'), **{n + '-fern': lambda n=n: stuhl(n, True) for n in ('stuhl', 'leiterstuhl', 'hocker')}, 'stiefel': stiefel}
 for name in wahl or STUECKE:
     STUECKE[name]()
