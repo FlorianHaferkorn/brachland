@@ -223,6 +223,8 @@ export const MILBINGERLICHT_AN = MILBINGERBODEN_AN && an('milbingerlicht');
 export const MILBINGERKLAR_AN = an('milbingerklar');
 /** D1721: Licht der Blender-Vorlage an der Siedlung, nur mit `?musterhaus=2`. `?siedlungslicht=0` zeigt die Tagesstimmung. */
 export const SIEDLUNGSLICHT_AN = suche.get('siedlungslicht') !== '0';
+/** D1761: Försterhaus aus der Blender-Vorlage (`tools/ort/foersterhaus.json`), nur mit `?musterhaus=2`. Vorgabe aus. */
+export const FOERSTERVORLAGE_AN = suche.get('foerstervorlage') === '1';
 /** D345: DGM1-Fernrelief. Der Nullschalter erhält die D344-Kulisse für den Vergleich. */
 export const MILBINGERFERN_AN = MILBINGERLICHT_AN && suche.get('milbingerfern') !== '0';
 /**

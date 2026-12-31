@@ -1,0 +1,493 @@
+{
+  "stuecke": [
+    {
+      "id": "rucksack",
+      "auch": [
+        "ranzen",
+        "tornister"
+      ],
+      "stamm": "src/world/stadellager.ts#rucksack",
+      "varianten": [
+        "Maße",
+        "Stoff",
+        "Farbe",
+        "Flicken",
+        "Abnutzung",
+        "Riemen und Taschen an oder ab"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "laterne",
+      "auch": [
+        "petroleumlampe",
+        "handlampe"
+      ],
+      "stamm": "src/world/stadellager.ts#laterneUndBecher",
+      "varianten": [
+        "Größe",
+        "Metall",
+        "Ruß",
+        "brennt oder nicht",
+        "hängend oder stehend"
+      ],
+      "alt": [],
+      "fremd": [
+        "src/world/torfstadel.ts#laterneBrennt"
+      ]
+    },
+    {
+      "id": "becher",
+      "auch": [
+        "tasse",
+        "krug"
+      ],
+      "stamm": "src/world/stadellager.ts#laterneUndBecher",
+      "varianten": [
+        "Form",
+        "Farbe",
+        "Henkel ganz oder abgeschlagen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "ofen",
+      "auch": [
+        "kanonenofen",
+        "herdofen"
+      ],
+      "stamm": "src/world/stube.ts#ofen",
+      "varianten": [
+        "Bauform",
+        "Maße",
+        "Rohrlänge",
+        "Rost",
+        "Glut"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "eimer",
+      "auch": [
+        "wassereimer"
+      ],
+      "stamm": "public/stuben/eimer.glb",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Rost",
+        "Beulen",
+        "Bügel"
+      ],
+      "alt": [
+        {
+          "wo": "src/scenes/Wassereimer.ts#baueEimer",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/hofsachen.ts#eimer",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "fass",
+      "auch": [
+        "regenfass",
+        "tonne"
+      ],
+      "stamm": "public/stuben/fass.glb",
+      "varianten": [
+        "Maße",
+        "Holz oder Kunststoff",
+        "Farbe",
+        "Reifenrost"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/dorfzubehoer.ts#regenfass",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/hofsachen.ts#fass",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/stube.ts#fass",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": [
+        "tools/mustermodelle.mjs#oeffneFass"
+      ]
+    },
+    {
+      "id": "kiste",
+      "auch": [
+        "brettkiste",
+        "truhe"
+      ],
+      "stamm": "public/stuben/kiste.glb",
+      "varianten": [
+        "Maße",
+        "Holzart",
+        "Risse",
+        "Abnutzung",
+        "Deckel auf, zu oder fehlend"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/stadellager.ts#brettkiste",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "tisch",
+      "auch": [],
+      "stamm": "src/world/stubenausstattung.ts#tisch",
+      "varianten": [
+        "Maße",
+        "Holzart",
+        "Risse",
+        "Abnutzung",
+        "Schublade"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/stube.ts#tisch",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "bank",
+      "auch": [
+        "fassadenbank",
+        "sitzbank"
+      ],
+      "stamm": "src/world/hofsachen.ts#bank",
+      "varianten": [
+        "Maße",
+        "Holzart",
+        "Risse",
+        "Abnutzung",
+        "Lehne"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/hausbauteil.ts#baueFassadenbank",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/stube.ts#bank",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/hausbau/stoffe.py#bank",
+          "grund": "Teil der Blender-Vorlage des Försterhauses, als Ganzes ins Spiel übertragen."
+        }
+      ],
+      "fremd": [
+        "src/scenes/Musterwand.ts#bankM",
+        "src/world/staubecken.ts#bank"
+      ]
+    },
+    {
+      "id": "bett",
+      "auch": [
+        "feldbett",
+        "pritsche"
+      ],
+      "stamm": "src/world/stadellager.ts#feldbett",
+      "varianten": [
+        "Maße",
+        "Holz oder Metall",
+        "Bespannung",
+        "Strohsack"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/szenenbau.py#glaette_bett"
+      ]
+    },
+    {
+      "id": "wolldecke",
+      "auch": [
+        "decke"
+      ],
+      "stamm": "src/world/stadellager.ts#decke",
+      "varianten": [
+        "Maße",
+        "Stoff",
+        "Farbe",
+        "Flicken",
+        "Abnutzung",
+        "Streifen",
+        "Fransen",
+        "gefaltet oder hängend"
+      ],
+      "alt": [],
+      "fremd": [
+        "src/world/dorfdeckung.ts#deckeFeld",
+        "src/world/hofzufahrt.ts#aufDecke",
+        "src/world/hofzufahrtbau.ts#baueDecke",
+        "src/world/kantenglaettung.ts#deckeKarten",
+        "tools/atlasrand.ts#deckeAb"
+      ]
+    },
+    {
+      "id": "regal",
+      "auch": [],
+      "stamm": "public/stuben/regal.glb",
+      "varianten": [
+        "Maße",
+        "Holzart",
+        "Risse",
+        "Abnutzung",
+        "Böden"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/stube.ts#regal",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "leiter",
+      "auch": [],
+      "stamm": "public/stuben/leiter.glb",
+      "varianten": [
+        "Maße",
+        "Holzart",
+        "Risse",
+        "Abnutzung",
+        "Sprossen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "scheitholz",
+      "auch": [
+        "scheit",
+        "holzstoss",
+        "holzstapel",
+        "scheitkoerper"
+      ],
+      "stamm": "tools/hausbau/teile.py#scheit",
+      "varianten": [
+        "Länge",
+        "Dicke",
+        "Rinde",
+        "Stapelmaß"
+      ],
+      "alt": [
+        {
+          "wo": "src/scenes/Mustergarten.ts#holzstoss",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/hoftuch.ts#scheitkoerper",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": [
+        "tools/hausbau/bau.py#holzstapel"
+      ]
+    },
+    {
+      "id": "kamin",
+      "auch": [
+        "schornstein"
+      ],
+      "stamm": "tools/hausbau/teile.py#kamin",
+      "varianten": [
+        "Maße",
+        "Putz oder Ziegel",
+        "Schäden"
+      ],
+      "alt": [
+        {
+          "wo": "tools/hausbau/reihendach.py#kamin",
+          "grund": "Teil der Blender-Vorlage des Reihenhauses, als Ganzes ins Spiel übertragen."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "boot",
+      "auch": [
+        "norduferboot"
+      ],
+      "stamm": "src/world/norduferboot.ts#norduferboot",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Lecks"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "milchkanne",
+      "auch": [
+        "kanne"
+      ],
+      "stamm": "src/ui/buehnengeraet.ts#milchkanne",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Rost",
+        "Beulen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "guertel",
+      "auch": [],
+      "stamm": "tools/schneiderei/hose.py#guertel",
+      "varianten": [
+        "Weite",
+        "Leder",
+        "Schnalle",
+        "Abrieb"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerkleid.mjs#guertel",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/menschenframe.py#guertel",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "stiefel",
+      "auch": [
+        "schnuerstiefel"
+      ],
+      "stamm": "tools/bewohnerkleid.mjs#stiefel",
+      "varianten": [
+        "Schafthöhe",
+        "Leder",
+        "Schnürung",
+        "Abrieb"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerkleid.mjs#schnuerstiefel",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/magdteile.mjs#stiefel",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": [
+        "src/world/trittboden.ts#stiefel",
+        "tools/schneiderei/einkleiden.mjs#trenneStiefel",
+        "tools/schneiderei/wirt.mjs#dunkleStiefel"
+      ]
+    },
+    {
+      "id": "tasche",
+      "auch": [
+        "taschen"
+      ],
+      "stamm": "tools/schneiderei/taschen.mjs#taschen",
+      "varianten": [
+        "Form",
+        "Ort auf dem Kleid",
+        "Klappe",
+        "Abrieb"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerkleid.mjs#tasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/bewohnerkleid.mjs#vorTasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/gaengerkleid.mjs#haengeTasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/gaengerkleid.mjs#teileTasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/menschenframe.py#tasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": [
+        "tools/schneiderei/wirt.mjs#setzeTaschen"
+      ]
+    },
+    {
+      "id": "hammer",
+      "auch": [],
+      "stamm": "public/stuben/hammer.glb",
+      "varianten": [
+        "Stiel",
+        "Rost"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "saege",
+      "auch": [],
+      "stamm": "public/stuben/saege.glb",
+      "varianten": [
+        "Blatt",
+        "Griff",
+        "Rost"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schraubenschluessel",
+      "auch": [
+        "maulschluessel"
+      ],
+      "stamm": "public/stuben/schluessel.glb",
+      "varianten": [
+        "Größe",
+        "Rost"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "werkzeugkasten",
+      "auch": [],
+      "stamm": "public/stuben/werkzeugkasten.glb",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Rost",
+        "Beulen"
+      ],
+      "alt": [],
+      "fremd": []
+    }
+  ]
+}

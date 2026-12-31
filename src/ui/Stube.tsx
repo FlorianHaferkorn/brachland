@@ -11,6 +11,10 @@
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
 import { hatStubenbild, OBERFLAECHE } from './oberflaeche.js';
+import { LEBENDIG_AN, auswahl } from '../bewohner/lebendig.js';
+import type { Werkstatt } from '../spieler/werkstattaufnahme.js';
+import type { Bewohneraufnahme } from '../spieler/bewohneraufnahme.js';
+import { standClips } from '../spieler/standclips.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
 import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
@@ -22,9 +26,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { Ort } from '../data/schema.js';
+import type { Ort, Standhaltung } from '../data/schema.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
-import { baueStube, type InnenArt } from '../world/stube.js';
+import { TRESEN, WANDTRESEN, WERKBANK, baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett, legeGestaltAn } from '../spieler/held.js';
 
@@ -39,7 +43,7 @@ function fensterLicht(tageszeit: number): { farbe: THREE.Color; staerke: number 
   return rand ? { farbe: new THREE.Color(S.fensterAbend), staerke: 2.2 } : { farbe: new THREE.Color(S.fensterTag), staerke: 2.6 };
 }
 
-type Bewohnerbild = { ortId: string; figur: string; blick: number; farben?: Ort['farben'] };
+type Bewohnerbild = { standhaltung?: Standhaltung; ortId: string; figur: string; blick: number; farben?: Ort['farben'] };
 
 const nahPfad = (b: Bewohnerbild | null): string | null => { const w = b && bewohnerWahl(b.figur, b.blick, b.farben, b.ortId); return w ? bewohnerNahPfad(w) ?? null : null; };
 
@@ -57,7 +61,8 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
   /** Wer hier wohnt; `null` bei einer Zuflucht — die ist leer. */
   bewohner: Bewohnerbild | null;
 }) {
-  const bau = useMemo(() => baueStube(art, id, spindOffen), [art, id, spindOffen]);
+  const stuetzt = (LEBENDIG_AN && !!bewohner && (id === 'dorf-wirt' || id === 'dorf-schmied')) || bewohner?.standhaltung === 'tresen' || (id === 'dorf-schmied' && !!bewohner?.standhaltung);
+  const bau = useMemo(() => baueStube(art, id, spindOffen, stuetzt, !LEBENDIG_AN), [art, id, spindOffen, stuetzt]);
   useEffect(() => () => bau.geometrie.dispose(), [bau]);
   const material = useMemo(() => new THREE.MeshStandardMaterial({
     vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0,
@@ -131,9 +136,7 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen }: {
   );
 }
 
-function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
-  ortId: string;
-  figur: string; blick: number; farben?: Ort['farben'];
+function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung }: Bewohnerbild & {
   ort: [number, number, number]; drehung: number;
 }) {
   const wahl = useMemo(() => bewohnerWahl(figur, blick, farben, ortId), [figur, blick, farben, ortId]);
@@ -146,7 +149,7 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
   const lid = useMemo(() => baueLidschlag(scene), [scene]); // Nur die feinen Fassungen haben Lider (D929).
   useEffect(() => {
     if (wahl) legeGestaltAn(scene, wahl);
-    if (GELENKE_AN && wahl) bereiteGelenke(scene);
+    if ((GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) && wahl) bereiteGelenke(scene, standhaltung);
     scene.traverse(o => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
@@ -171,10 +174,30 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
       });
       for (const s of skelette) s.dispose();
     };
-  }, [scene, wahl, ortId]);
+  }, [scene, wahl, ortId, standhaltung]);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
+  const aufnahme = useRef<Bewohneraufnahme>(null);
   useEffect(() => {
-    const clips = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
+    const bank = wahl ? haltungFuer(g2.animations, scene, wahl.koerper) : g1.animations;
+    const auflage = ortId === 'dorf-schmied' ? WERKBANK.hoehe
+      : hatStubenbild(ortId) ? TRESEN.hoehe : WANDTRESEN.sockel + WANDTRESEN.platte;
+    let aktiv = true;
+    let werk: Werkstatt | undefined;
+    if (LEBENDIG_AN && wahl && auswahl(ortId, true).length) {
+      void import('../spieler/bewohneraufnahme.js').then(async m => {
+        const daten = await m.ladeAufnahmen();
+        const tisch = ortId === 'dorf-wirt' || ortId === 'dorf-schmied' ? auflage : undefined;
+        if (!aktiv) return;
+        werk = ortId === 'dorf-schmied' ? await m.ladeWerkstatt() : undefined;
+        if (!aktiv) { werk?.entsorge(); return; }
+        try {
+          aufnahme.current = m.baueAufnahme(daten, scene, bank, ortId, true, tisch, werk);
+        } finally {
+          if (!aufnahme.current) { werk?.entsorge(); werk = undefined; }
+        }
+      }).catch(e => console.warn('Bewohner bleibt bei der Clipbank', e));
+    }
+    const clips = standhaltung && wahl ? standClips(bank, scene, wahl.koerper, standhaltung, auflage) : bank;
     // D1575: Nur im direkten Aufruf der Probe beide Hände wie im Fotolauf
     // neben der Hose zeigen. Idle_Ruhig verschränkt die Arme vor der Weste.
     const probe = !SCHNEIDER_AN && FOERSTERSTOFF_STUFE === 5 && wahl?.eigen === 'm-foerster'
@@ -182,21 +205,31 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung }: {
     const stand = probe ? 'Idle' : wahl ? 'Idle_Ruhig' : 'Idle_Neutral';
     const c = clips.find(a => a.name === stand) ?? clips.find(a => a.name === 'Idle') ?? clips[0];
     if (c) mixer.clipAction(c).play();
-    return () => { mixer.stopAllAction(); if (hatStubenbild(ortId)) mixer.uncacheRoot(scene); };
-  }, [mixer, scene, g1.animations, g2.animations, wahl, ortId]);
+    return () => {
+      aktiv = false;
+      aufnahme.current?.loese();
+      aufnahme.current = null;
+      werk?.entsorge();
+      mixer.stopAllAction();
+      if (hatStubenbild(ortId)) mixer.uncacheRoot(scene);
+    };
+  }, [mixer, scene, g1.animations, g2.animations, wahl, ortId, standhaltung]);
   useFrame((_, dt) => {
-    mixer.update(dt); schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
-    if (GELENKE_AN) stelleGelenke(scene, _.camera.position);
+    if (LEBENDIG_AN) aufnahme.current?.loese();
+    mixer.update(dt);
+    if (LEBENDIG_AN) aufnahme.current?.schritt(dt, true, _.camera.position);
+    schuerze.current?.passeAn(); lid?.schritt(Math.min(dt, .1));
+    if (GELENKE_AN || standhaltung || (LEBENDIG_AN && ortId === 'dorf-bursche')) stelleGelenke(scene, _.camera.position);
   });
   // Die Gestalten schauen nach −z; `drehung` 0 heisst im Raum: zur Tür, also +π.
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }
 
-export function Stube({ ort, tageszeit, spindOffen, kalendertag = 0, geheilt = false }: {
-  ort: Ort; tageszeit: number; spindOffen?: boolean; kalendertag?: number; geheilt?: boolean;
+export function Stube({ ort, standhaltung, tageszeit, spindOffen, kalendertag = 0, geheilt = false }: {
+  ort: Ort; standhaltung?: Standhaltung; tageszeit: number; spindOffen?: boolean; kalendertag?: number; geheilt?: boolean;
 }) {
   const bewohner = useMemo<Bewohnerbild | null>(() => (ort.art === 'bewohner' && ort.figur
-    ? { ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort]);
+    ? { standhaltung: LEBENDIG_AN ? undefined : standhaltung, ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort, standhaltung]);
   if (!ort.innen) return null;
   if (hatStubenbild(ort.id)) return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c' }}>

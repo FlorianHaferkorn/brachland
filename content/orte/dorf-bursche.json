@@ -5,9 +5,9 @@
   "art": "bewohner",
   "name": "Der Bursche",
   "ort": [47.73929, 12.09287],
-  "text": "Er sagt, er schaut bloß nach dem Wetter. Das Wetter kommt aber von der anderen Seite. Jedes Mal, wenn unten im Wasser etwas schlägt, reckt er den Hals. Seit drei Tagen steht er so da.",
+  "text": "Er sagt, er schaut bloß nach dem Wetter. Das Wetter kommt aber von der anderen Seite. Jedes Mal, wenn unten in der Stadt etwas schlägt, reckt er den Hals. Seit drei Tagen steht er so da.",
   "figur": "bursche",
   "blick": -34,
   "gang": 4,
-  "textAbend": "„Ich bin die Wasserkante heute zweimal abgelaufen“, erzählt er jedem, der hereinkommt. „Also, das zweite Mal nicht ganz.“"
+  "textAbend": "„Ich bin die Hangkante heute zweimal abgelaufen“, erzählt er jedem, der hereinkommt. „Also, das zweite Mal nicht ganz.“"
 }

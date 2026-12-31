@@ -575,8 +575,9 @@ ${WANDREGEN_AN ? '      float fadenNass = 1.;\n' : ''}      if (wandNass) {
 /** Nach den vorhandenen Hooks binden. Auch der alte Programmschlüssel
  * muss trocken erhalten bleiben, einschließlich des three-Standardwertes. */
 export function mitRegenfilm<T extends THREE.Material>(m: T, art: Flaeche, an = REGENBILD_AN): T {
-  if (!an || gebunden.has(m)) return m;
+  // Auch ohne Wetter: Die Fensterscheiben spiegeln dieselbe Aufnahme (D1757).
   if (art==='haus' || art==='baum' || art==='blatt' || art==='rinde') SPIEGELMATERIAL.add(m);
+  if (!an || gebunden.has(m)) return m;
   gebunden.add(m);
   materialien.add(new WeakRef(m));
   const davor = m.onBeforeCompile, schluessel = m.customProgramCacheKey();

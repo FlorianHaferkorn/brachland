@@ -71,7 +71,7 @@
     "verbrauchArbeit": 40,
     "zeitfaktor": 3,
     "real": "Taucher mit Gerät 0,26-0,5 m/s, höchstens 1,0 m/s; Verbrauch 20-28 l/min in Ruhe an der Oberfläche, mal Umgebungsdruck",
-    "warum": "Tempo Faktor 3 auf 0,75 m/s statt 6 m/s. Luft ist ein Vorrat für Abstiege, nicht für die Strecke: 300 l nutzbar, am Kirchturm (2,56 bar) rund 1 min Grundzeit je Abstieg nach dem Zeitfaktor. Nachgefüllt an der Rast: benannte Abweichung, real braucht das einen Kompressor. Im Code gibt es kein Tauchen",
+    "warum": "Tempo Faktor 3 auf 0,75 m/s statt 6 m/s. Luft ist ein Vorrat für Abstiege, nicht für die Strecke: 300 l nutzbar, in 15 m Tiefe (2,56 bar, Auslegungswert aus der Zeit vor D1772) rund 1 min Grundzeit je Abstieg nach dem Zeitfaktor. Nachgefüllt an der Rast: benannte Abweichung, real braucht das einen Kompressor. Im Code gibt es kein Tauchen",
     "quelle": "Physik-Prüfung v1 Q9, Q10, §4.1"
   },
   "gleiter": {

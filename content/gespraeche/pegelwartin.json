@@ -293,7 +293,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Hinunter und dann am Wasser entlang, bis das alte Gleis kommt. Am Bahnhof sehen Sie das Wehr dann schon."
+              "sagt": "Hinunter und dann am Hang entlang, bis das alte Gleis kommt. Am Bahnhof sehen Sie das Wehr dann schon."
             }
           ]
         }
@@ -781,7 +781,7 @@
               "sagt": "Der war gut mit den Tieren."
             },
             {
-              "tut": "Sie schaut übers Wasser, dorthin, wo das alte Dorf liegt."
+              "tut": "Sie schaut am Wehr vorbei den Bach hinunter, dorthin, wo das alte Dorf liegt."
             },
             {
               "sagt": "Passen Sie auf die Schwellen auf, die sind rutschig."
@@ -932,7 +932,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter."
+              "tut": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis über ihre Knie."
             },
             {
               "sagt": "Da hat der Briefkasten gehangen."
@@ -1005,7 +1005,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der hat nicht mitgehen wollen, wie das Wasser gekommen ist. Ich bin hinauf und hab gemeint, er kommt schon nach."
+              "sagt": "Der hat nicht mitgehen wollen, wie im Frühjahr das Wasser durchgekommen ist. Ich bin hinauf und hab gemeint, er kommt schon nach."
             }
           ]
         }

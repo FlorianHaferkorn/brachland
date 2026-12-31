@@ -4,6 +4,10 @@ shelf-life-days: 90
 ---
 # BRACHLAND — Ortsliste Œntal nach Story-Bibel v2 (Enklave-Lage v2)
 
+> **D1772 (Flo, 31.12.2026): Die Stadt ist trocken.** Überschwemmt ist nur das Tal oberhalb des Wehrs. Angaben „unter
+> der Flutlinie“ sind reine Höhenangaben. Kirchturm, altes Dorf und Kapelle sind zu Fuß erreichbar. Es gilt
+> `BRACHLAND_Story-Bibel_v2.md` §4.
+
 > **Ersetzt v1** (Versionsregel `_INDEX.md`). v1 war die Bestandsaufnahme mit drei Optionen; Flo hat am 22.11.2026
 > Option 2 „Hangterrasse“ entschieden (D374). Hier steht, was daraufhin in `content/` gesetzt wurde (D375), mit
 > Koordinaten, und was davon im Spiel wirkt. Offen/erledigt steht im Ledger (A-21, A-24), nicht hier.

@@ -3,7 +3,7 @@ import type { Kleidernaesse } from '../spiel/kleidung.js';
 import { STOFF_AN } from '../spiel/kleidung.js';
 import { GERAETEPROBE, AUSRUESTUNG_AN, WAFFENBAU_AN } from '../spiel/region.js';
 import type { Gegenstand } from '../data/schema.js';
-import { PEGELBUCH, ZEICHNUNGEN } from './kartenwissen.js';
+import { ZEICHNUNGEN } from './kartenwissen.js';
 import { OBERFLAECHE } from './oberflaeche.js';
 import { Beutelbild } from './Beutelbild.js';
 
@@ -95,7 +95,7 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       return { wirkung: werte.join(' · ') || 'Kleidungsstück', kontext: 'Entwurfswerte · Auswahl zur Ansicht' };
     }
     case 'waffe': return { wirkung: `Waffenfund · ${WAFFE[w.waffe]}.` };
-    case 'wissen': return { wirkung: WISSEN[w.form], kontext: g.id === PEGELBUCH || ZEICHNUNGEN.some(z => z.gegenstand === g.id)
+    case 'wissen': return { wirkung: WISSEN[w.form], kontext: ZEICHNUNGEN.some(z => z.gegenstand === g.id)
       ? 'Eingezeichnet auf der Karte.' : 'Wissen · Inhalt in der Beschreibung' };
     case 'zugang': return { wirkung: VERSCHLUSS[w.oeffnet] ? `Zugehöriger Ort: ${VERSCHLUSS[w.oeffnet]}.` : 'Fund zu einem Verschluss.' };
   }

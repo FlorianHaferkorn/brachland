@@ -6,11 +6,13 @@ import * as THREE from 'three';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { NodeIO } from '@gltf-transform/core';
 import { getBounds } from '@gltf-transform/functions';
-import { baueStubenbild, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
+import { baueStubenbild, festeStellplaetze, stelleStubenkamera, stellplaetze } from '../src/world/stubenbild.js';
+import { baueStube, feilenteile } from '../src/world/stube.js';
 import { MONDSPALT } from '../src/world/stadellager.js';
 import { ladeTalaufnahme, stubenlicht } from '../src/world/stubental.js';
 import { weltablauf } from '../src/scenes/spielbild.js';
 import { hatStubenbild } from '../src/ui/oberflaeche.js';
+import PLAN from '../content/lebendig.json';
 
 const orte = ['dorf-wirt', 'dorf-schmied', 'torfstadel'];
 test('Vorgabe aus, nur das Raumfenster unterbricht einen laufenden Aufbau', () => {
@@ -50,6 +52,68 @@ test('Tageslicht hängt von Bewölkung, Heilung und Uhr ab', () => {
   const klar = stubenlicht(.39, 0, true);
   assert.ok(bedeckt.wolken > klar.wolken && bedeckt.licht < klar.licht);
   assert.ok(stubenlicht(0, 0, false).licht < bedeckt.licht);
+});
+
+test('D1711 · Kein zweites Werkzeug auf der Werkbank der Schmiedin', () => {
+  const id = 'dorf-schmied';
+  assert.deepEqual(festeStellplaetze(id, true).map(([name]) => name), ['schluessel', 'werkzeugkasten', 'eimer']);
+  assert.deepEqual(festeStellplaetze(id, false), stellplaetze(id));
+  const b = baueStubenbild(id, .39, 0, false, true);
+  for (const f of feilenteile) assert.equal(b.gruppe.getObjectByName(f.name), undefined);
+  assert.ok(b.gruppe.getObjectByName('Werkbank'));
+  b.loese();
+  // Im alten Raum entfallen nur die beiden Quader von Heft und Blatt.
+  const mit = baueStube('werkstatt', id, undefined, true);
+  const ohne = baueStube('werkstatt', id, undefined, true, false);
+  assert.deepEqual(mit.figur, ohne.figur);
+  assert.equal(mit.geometrie.attributes.position.count - ohne.geometrie.attributes.position.count, 36 * feilenteile.length);
+  mit.geometrie.dispose();
+  ohne.geometrie.dispose();
+});
+
+test('D1737 · Graues Tuch bleibt mit den Aufnahmen am Tag grau, ohne Schalter unverändert', () => {
+  const verhaeltnis = (c: THREE.Color) => c.r / c.b;
+  const lichter = (lebendig: boolean) => {
+    const { gruppe } = baueStubenbild('dorf-wirt', .39, 0, false, lebendig);
+    return [gruppe.children.find(o => o instanceof THREE.SpotLight && o.castShadow), gruppe.children.find(o => o instanceof THREE.HemisphereLight)] as [THREE.SpotLight, THREE.HemisphereLight];
+  };
+  const [fenster, streu] = lichter(true), [altesFenster, alteStreu] = lichter(false);
+  assert.ok(verhaeltnis(fenster.color) > .75, 'Fenster ' + verhaeltnis(fenster.color));
+  // Einmal am Kalkputz zurückgeworfen ist das Licht wärmer als am Fenster, nicht blauer.
+  assert.ok(verhaeltnis(streu.color) > verhaeltnis(fenster.color));
+  assert.ok(verhaeltnis(altesFenster.color) < verhaeltnis(fenster.color) - .08);
+  assert.equal(alteStreu.color.getHex(), 0xe4eeff);
+});
+
+test('D1711 · Vorderes Fenster erreicht Wange und Arbeitshände, Rückwurf folgt dem Tageslicht', () => {
+  for (const id of ['dorf-wirt', 'dorf-schmied']) for (const zeit of [.39, 0]) {
+    const b = baueStubenbild(id, zeit, 0, false, true);
+    b.gruppe.updateMatrixWorld(true);
+    const fenster = b.gruppe.children.find(o => o instanceof THREE.SpotLight && o.castShadow);
+    const streu = b.gruppe.children.find(o => o instanceof THREE.HemisphereLight);
+    assert.ok(fenster instanceof THREE.SpotLight && streu);
+    assert.equal(fenster.decay, 2);
+    assert.equal(fenster.distance, 0);
+    assert.ok(fenster.position.z > 1.09 && fenster.position.z < 1.98);
+    const achse = fenster.target.position.clone().sub(fenster.position);
+    const cd = PLAN.licht.fensterCd * stubenlicht(zeit, 0, false).licht;
+    assert.equal(fenster.intensity, cd);
+    assert.ok(Math.abs(streu.intensity - PLAN.licht.rueckwurf * cd / achse.lengthSq()) < 1e-8);
+    // Setzungen in m für Wange und beide Hände über dem jeweiligen Tisch.
+    for (const p of [[0, 1.62, .09], [-.16, 1.12, .32], [.16, 1.12, .32]]) {
+      const punkt = new THREE.Vector3().fromArray(p);
+      const weg = punkt.clone().sub(fenster.position);
+      // Im inneren Kegel gilt die volle Lichtstärke. Den Weg vom Ziel
+      // durch die Ersatzquelle bis zum tatsächlichen Glas weiterverfolgen.
+      assert.ok(weg.angleTo(achse) < fenster.angle * (1 - fenster.penumbra));
+      const strahl = new THREE.Raycaster(punkt, weg.negate().normalize());
+      const treffer = strahl.intersectObject(b.gruppe).find(t =>
+        t.object.castShadow || (t.object instanceof THREE.Mesh && t.object.material === b.glas));
+      assert.ok(treffer?.object instanceof THREE.Mesh && treffer.object.material === b.glas);
+      assert.ok(treffer.point.z > 1.09);
+    }
+    b.loese();
+  }
 });
 
 for (const [i, id] of orte.entries()) {

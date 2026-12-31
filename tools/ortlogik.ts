@@ -41,11 +41,13 @@ export const Akte = z.object({
     atlas:z.record(z.number().int().positive().max(2048)), auslassen:z.array(z.string()),
     /** D1753: Netze mit langen, schmalen Dreiecken vor dem Lichtbacken in ein Raster dieser Weite (m) schneiden. */
     lichtraster:z.record(z.number().min(.05)).optional(),
+    /** D1761: Baugruppen, deren Licht je Fläche statt an den verdeckten Ecken gemessen wird. */
+    messpunkte:z.array(z.string()).optional(),
     tuer:z.object({name:z.string(),bereich:z.tuple([z.number().int(),z.number().int()])}).optional(),
   }).strict().optional(),
   hausbau:z.object({
     haus:z.number().int(), name:z.string(), ort:z.string(), quelle:z.string(), stand:z.string().regex(/^[a-f0-9]{40}$/),
-    drehung:z.number(), steildach:z.boolean().default(false), vorlage:z.string().optional(), bestand:z.object({teile:z.number().int(),dreiecke:z.number().int(),doppelt:z.number().int().default(0),raster:z.number().int().default(0),oeffnungen:z.number().int()}),
+    drehung:z.number(), steildach:z.boolean().default(false), vorlage:z.string().optional(), rand:z.literal(true).optional(), bestand:z.object({teile:z.number().int(),dreiecke:z.number().int(),doppelt:z.number().int().default(0),raster:z.number().int().default(0),oeffnungen:z.number().int()}),
   }).optional(),
   /** Weltpunkt des Blender-Ursprungs (`tools/terrainexport.ts`: x = cx + X, z = cz − Y) und Geländehöhe dort. */
   ursprung: z.object({ x: z.number(), z: z.number() }),

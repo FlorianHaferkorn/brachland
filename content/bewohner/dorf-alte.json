@@ -1,5 +1,6 @@
 {
   "id": "dorf-alte",
+  "standhaltung": "strickjacke",
   "ort": "dorf-alte",
   "gespraech": "alte",
   "fenster": true,

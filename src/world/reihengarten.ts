@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { Reihengarten, Reihenlicht, Vorlagerand, type Hausvorlage } from '../data/schema.js';
+import { Reihengarten, Reihenlicht, Vorlagerand, type Hausvorlage, type Hauswiese } from '../data/schema.js';
 import { gras } from './haussaum.js';
 import { hauswiese, pfadabstand } from './haussaumplan.js';
 import { abstandZumRing, baueWegabstand } from './hausplanum.js';
@@ -10,7 +10,7 @@ import { type Hauslage, stufenanteil } from './hauslage.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { hofStrauchMaterial, landschaftsStrauchGeometrie } from './hofstrauch.js';
 import { STRAUCH_BEGINN, strauchHoehe } from './straucharten.js';
-import { BLENDER_BAEUME, blenderBaum, propPfad, type PropInstanz } from './props.js';
+import { BLENDER_BAEUME, blenderBaum, mulberry, propPfad, type PropInstanz } from './props.js';
 import { baueWindMaterial, windAusHoehe } from './windmaterial.js';
 import { waldtriebTextur } from './laubkarten.js';
 import { BAUM_UEBERBLEND, impostorGeometrie, impostorMaterial } from './impostor.js';
@@ -18,7 +18,10 @@ import { fahrbahnbreite, type Weltdaten } from './osm.js';
 import { ladeBild } from './bildspeicher.js';
 import { gegenlicht } from './efeukarten.js';
 import { VORLAGELAUB_AN } from './echt.js';
+import { DORFHEUTE_AN } from './dorfheute.js';
+import { dorfatlas, HORST_SCHWELLE, horstRechteckAbWurzel, ladeHorstAtlas, type HorstKachel } from './grashorst.js';
 import karten from '../../public/material/boden-karten.json';
+import halmkarten from '../../public/material/gras-horste.json';
 
 const brombeere = karten.bodenbusch.find(k=>k.name==='brombeere-jung')!;
 type Altplan=ReturnType<typeof Reihengarten.parse>;
@@ -695,6 +698,61 @@ function vorlagenkraut(m:THREE.MeshStandardMaterial,durchlass:number,matt:boolea
   });
 }
 
+const halmkacheln=halmkarten.kacheln as unknown as HorstKachel[];
+/** D1765. Feine Halme zwischen den Horsten wie in `foerstervorlage.umgebung`: vorn dichter, im Kies nur einzelne
+ * kurze. Seed statt Standortliste. Die Drehung zählt je Karte, die Kachel je Standort. */
+export function halmorte(w:Hauswiese,b:Hauslage['b']) {
+  const r=mulberry(w.saat), [links,rechts,hinten,vorn]=w.feldM, halb=b.breite/2;
+  const zwischen=(von:number,bis:number)=>von+(bis-von)*r();
+  const lose=halmkacheln.map(k=>k.art==='gruen' ? 5 : 1), summe=lose.reduce((a,x)=>a+x,0);
+  // Blüten und Rosetten behalten ihr Maß. Hohe Nester und niedrige Stellen in Metern Abstand, wie auf einer Wiese, die niemand mäht.
+  const wuchs=(u:number,v:number)=>THREE.MathUtils.lerp(...w.wuchs,
+    THREE.MathUtils.smoothstep(.5+.25*(Math.sin(u*.9+1.7*Math.sin(v*.6))+Math.sin(v*1.1+1.4*Math.sin(u*.5+2))),.25,.8));
+  const orte:Stelle[]=[], kachel=new WeakMap<Stelle,HorstKachel>();
+  for(let i=0;i<w.halme;i++) {
+    // Dreiecksverteilung mit der Spitze am vorderen Feldrand, bis 6 m hinter die Hausmitte.
+    const v=r()<.7 ? vorn-(vorn+6)*(1-Math.sqrt(1-r())) : zwischen(hinten,vorn), u=zwischen(links,rechts);
+    const abstand=Math.max(-u,u-b.laenge,Math.abs(v)-halb);
+    const kahl=abstand<w.kiesM || pfadabstand(b,u,v)<b.spiel.umfeld.pfadM/2;
+    if(r()*w.randM>Math.min(u-links,rechts-u,v-hinten,vorn-v)) continue;
+    if(abstand<.12 || Math.abs(u-b.tuer.x)<.75 && v>0 && v<halb+2.4 || kahl && r()<.93) continue;
+    let los=r()*summe, n=0;
+    while(n<lose.length-1 && (los-=lose[n])>=0) n++;
+    const k=halmkacheln[n], ort:Stelle=[u,v,-.01,r()*2*Math.PI,
+      k.groesse*(kahl ? zwischen(.35,.6) : zwischen(.8,1.35)*(k.art==='blume'||k.art==='kraut' ? 1 : wuchs(u,v)))];
+    kachel.set(ort,k);
+    orte.push(ort);
+  }
+  return {orte,kachel};
+}
+
+/** Zwei gekreuzte Karten mit Kantenlänge 1, uv ab der Wurzel. */
+function halmnetz() {
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,.5,1,0,-.5,1,0, 0,0,.5,0,0,-.5,0,1,-.5,0,1,.5],3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute([0,0,1,0,0,1,0,0,1,0,0,1, 1,0,0,1,0,0,1,0,0,1,0,0],3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1, 0,0,1,0,1,1,0,1],2));
+  g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+  return g;
+}
+
+/** Je Standort eine Kachel des Horstatlas. Dessen Farben sind linear mit der Deckung gewichtet (D272). Aus der Ferne wird die
+ * Deckung zur Kantenglättung, eine feste Schwelle machte aus feinen Halmen geschlossene Flecken. */
+function mitHalmkachel(m:THREE.MeshStandardMaterial) {
+  const vorher=m.onBeforeCompile, key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+'-halm';
+  m.onBeforeCompile=function(sh,renderer) {
+    vorher.call(this,sh,renderer);
+    sh.vertexShader='attribute vec4 aKachel; varying float vHalmhoehe;\n'+ersetze(sh.vertexShader,'#include <uv_vertex>',
+      '#include <uv_vertex>\nvMapUv=aKachel.xy+uv*aKachel.zw;\nvHalmhoehe=uv.y;');
+    // Unten verdecken sich die Halme gegenseitig, in Blender rechnet das der Strahlengang.
+    sh.fragmentShader='varying float vHalmhoehe;\n'+ersetze(sh.fragmentShader,'#include <map_fragment>',`vec4 halm=texture2D(map,vMapUv);
+      diffuseColor*=vec4(halm.rgb/max(halm.a,1e-5)*mix(.28,1.,smoothstep(0.,.55,vHalmhoehe)),halm.a);`);
+    sh.fragmentShader=ersetze(sh.fragmentShader,'#include <alphatest_fragment>',`diffuseColor.a=min(1.,1.5*diffuseColor.a);
+      if(diffuseColor.a<.1) discard;`);
+  };
+}
+
 /** Eigene Fassung des gemeinsamen Strauchstoffs. Karte, Wind und Nahlaub laufen über dieselben Shaderhaken. */
 function vorlagenstrauch(basis:THREE.MeshStandardMaterial) {
   const m=basis.clone(), key=basis.customProgramCacheKey();
@@ -708,7 +766,7 @@ function vorlagenstrauch(basis:THREE.MeshStandardMaterial) {
   });
 }
 
-export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvorlage['rand'],treu=VORLAGELAUB_AN) {
+export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvorlage['rand'],treu=VORLAGELAUB_AN,wiese?:Hauswiese) {
   const {orte,platten,horste,himmel}=Vorlagerand.parse(
     (await import(`../../content/hausblaetter/zuschnitte/vorlagerand-${nummer}.json`)).default);
   // In der freigegebenen Vorlage steht jede Pflanze aus einer GLB ungedreht. Der Import legt die Drehung als Quaternion
@@ -744,10 +802,9 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
       if(art.endsWith('_nah')) stoffe.set(art,o.material);
     });
   };
-  orte.gruen=horste.map(([x,z,a])=>[x,z,0,a,1]);
-  orte.weiss=orte.gruen;
+  if(horste.length) orte.weiss=orte.gruen=horste.map(([x,z,a])=>[x,z,0,a,1]);
   await Promise.all([laden('/material/dorf11/wiese.glb'),laden(propPfad('kraut_scan_hof')),
-    laden('/hausbau/vorlage-blueten.glb'),
+    ...(horste.length ? [laden('/hausbau/vorlage-blueten.glb')] : []),
     ...Object.keys(orte).filter(k=>/^(baum-|farn_scan_|totholz_)/.test(k)).map(k=>laden(propPfad(k),k))]);
   const strauch=(art:string)=>STRAUCH_BEGINN+Number(art.slice('strauch'.length));
   for (const art in orte) {
@@ -779,6 +836,18 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
   const gruen=new THREE.MeshStandardMaterial({color:farbe(...rand.gruen),roughness:1});
   const weiss=new THREE.MeshStandardMaterial({color:farbe(...rand.weiss),roughness:1});
   const borke=treu ? bild('rinde-farbe') : undefined;
+  let kachel:WeakMap<Stelle,HorstKachel>|undefined;
+  const halmbasis=new THREE.MeshStandardMaterial({roughness:1});
+  if(wiese) {
+    halmbasis.color.setRGB(...wiese.ton);
+    if(typeof document!=='undefined') halmbasis.map=(await ladeHorstAtlas()).textur;
+    const g=halmnetz();
+    netze.set('halm',g);
+    geometrien.add(g);
+    stoffe.set('halm',halmbasis);
+    // Dieselbe Karte mit erhaltener Deckung in jeder Verkleinerung (D1635). Sonst verschwinden die Horste ab wenigen Metern.
+    if(DORFHEUTE_AN && typeof document!=='undefined') grasbasis.map=await dorfatlas();
+  }
   const plaetze=new WeakMap<Hauslage,Record<string,Stelle[]>>();
   const fern=new THREE.Vector2(0,1);
   let zeige: ((p:THREE.Vector3)=>void)|undefined;
@@ -786,11 +855,16 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
   return {
     farne:(_lage:Hauslage,_feld:HoehenFeld):PropInstanz[]=>[],
     staemme(l:Hauslage,welt:Weltdaten,feld:HoehenFeld) {
-      const frei=freieOrte(l,welt,feld,orte);
+      const halme=wiese && halmorte(wiese,l.b);
+      kachel=halme?.kachel;
+      const frei=freieOrte(l,welt,feld,halme ? {...orte,halm:halme.orte} : orte);
       for(const [art,fuss] of wurzeln) for(const [u,v,,winkel,skala] of frei[art]) {
         const c=skala*Math.cos(winkel),s=skala*Math.sin(winkel);
         l.koerper.push({ring:fuss.map(([x,z])=>l.welt(u+c*x+s*z,v-s*x+c*z))});
       }
+      // Das Haus ist bewohnt: Der Trittpfad von der Tür zum Weg bleibt frei.
+      if(wiese) for(const art in frei) if(!/^(baum|strauch|totholz)/.test(art))
+        frei[art]=frei[art].filter(([u,v])=>pfadabstand(l.b,u,v)>l.b.spiel.umfeld.pfadM/2 || art==='halm');
       plaetze.set(l,frei);
     },
     baue(l:Hauslage,feld:HoehenFeld,zeit:Zeit,schatten:boolean,blende:Blende,kraut:Parameters<typeof gras>[3]) {
@@ -812,7 +886,11 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
         let blatt=beweglich.get(m);
         if(!blatt) {
           blatt=kraut(m,zeit);
-          if(treu) vorlagenkraut(blatt,m===grasbasis?VORLAGE.durchlass:m===farnbasis?VORLAGE.durchlassFarn:0,m===grasbasis);
+          const gras=m===grasbasis||m===halmbasis;
+          if(treu) vorlagenkraut(blatt,gras?VORLAGE.durchlass:m===farnbasis?VORLAGE.durchlassFarn:0,gras);
+          blatt.alphaToCoverage=Boolean(wiese);
+          if(m===halmbasis) mitHalmkachel(blatt);
+          else if(wiese && m===grasbasis) blatt.alphaTest=HORST_SCHWELLE;
           beweglich.set(m,blatt);
           eigen.add(blatt);
         }
@@ -862,6 +940,8 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
               offen.set([himmelsanteil(himmel,u,v,baum ? 1.8 : 0),himmelsanteil(himmel,u,v,hoehe),netzhoehe],3*i);
             });
             netz.setAttribute('aHimmel',new THREE.InstancedBufferAttribute(offen,3));
+            if(art==='halm') netz.setAttribute('aKachel',new THREE.InstancedBufferAttribute(
+              new Float32Array(liste.flatMap(ort=>horstRechteckAbWurzel(kachel!.get(ort)!))),4));
             eigeneNetze.push(netz);
           }
           const n=new THREE.InstancedMesh(netz,stoff,liste.length);

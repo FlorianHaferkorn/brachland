@@ -25,7 +25,10 @@ Regenten liest er mehr vom Protokoll. Am Ende entscheidet er, wem das geheilte L
   Töten bleibt möglich und ist schneller; Reinigen kostet ein Zeitfenster, in dem der Brachgänger verwundbar ist.
 - **In der Welt:** Gereinigte Tiere bleiben als reine Tiere im Revier und greifen nicht mehr an. Ein Revier, in dem
   überwiegend gereinigt wurde, wird ruhiger; eines, in dem getötet wurde, wird leer. Beides ist sichtbar.
-- **Verhärtete** leben. Die Marke kann sie nur mit Reinkulturen reinigen. Das gilt auch für die optionalen Bosse.
+- ~~**Verhärtete** leben. Die Marke kann sie nur mit Reinkulturen reinigen. Das gilt auch für die optionalen Bosse.~~
+  **Seit D1774 (Flo, 31.12.2026):** Leicht und mittel befallene Tiere lassen sich reinigen. Ab Stufe 3 hat das Geflecht
+  die Organe ersetzt. Solche Tiere, Verhärtete, Nebenbosse und Regenten kann man nur noch **erlösen**. Die Marke löst
+  das Geflecht, das Tier wird ruhig und stirbt. **Im Spiel noch nicht umgesetzt.**
 - **Mit dem Tod des Wirts endet die Heilbarkeit.** Wenn das Geflecht lebenswichtige Funktionen vollständig
   übernommen hat, kann es den Körper weiterbewegen. Die Marke spürt dann nur noch das Geflecht.
   Seine Zerstörung gilt weder als Jagd auf ein lebendes Tier noch als Rettung. Die Heilung des Tals
@@ -48,6 +51,45 @@ Regenten liest er mehr vom Protokoll. Am Ende entscheidet er, wem das geheilte L
   Heiler sein Gerät (die Räucherkanne öffnet das Griff-Fenster ohne Schaden) und der Imkerei der Enklave einen Platz.
   Was Rauch nicht tut: töten und heilen — das Heilen bleibt bei der Marke.
 
+### Die Großen: warum manche Tiere riesig sind (D1774)
+
+Flo, 31.12.2026: „passt so, wenn das erzählerisch in die Story und das Setting passt. Story soll ja imersiver sein als
+die AAA Spiele die dafür bekannt sind“.
+
+**Die Wahrheit, die niemand im Spiel ausspricht:** VERIDIAs Notfallprotokoll hat einen Zweck, „Bestand sichern, bis
+Personal eintrifft“ (`../../content/fragmente/stammkarte.json`). Den Bestand führt es **in Kilogramm, nicht in Stück**.
+Stirbt an einem Ort ein Tier, muss das nächste sein Gewicht mittragen. Am Ende ist dort nur noch eines übrig, und es
+wiegt so viel wie alle zusammen. Es darf nicht sterben, weil der Bestand dann null wäre.
+
+- **Größe heißt Verlust.** Wer vor einem Großen steht, steht vor allen, die dort einmal gelebt haben. Er ist kein
+  Raubtier auf dem Thron, sondern der Letzte.
+- **Warum der Körper hält:** Das Geflecht trägt, pumpt, ersetzt gealterte Organe und zieht Nährstoffe aus dem Boden.
+  Ohne Geflecht könnte ein Körper dieser Größe nicht leben. Deshalb gibt es keine Heilung, nur die Erlösung.
+- **Warum andere normal groß sind:** Wo es noch mehrere einer Art gibt, stimmt das Gewicht auch so. Im Umkreis eines
+  Großen lebt deshalb kein zweites Tier seiner Art.
+- **Herkunft bleibt Zufall:** Kein Großer wurde gezüchtet oder ausgesucht. Er war beim Kollaps da und blieb übrig.
+- **Regent oder Nebenboss:** Der Regent ist zusätzlich mit der Anlage verwachsen, die in seiner Region zählt.
+
+**Wie es der Spieler merkt.** Niemand erklärt es, auch kein Archivtext. Jeder Große hat drei Spuren: Vor der Begegnung
+fehlt etwas (keine zweite Fledermaus, kein frischer Maulwurfshügel). Am Ort liegt eine Zählung, in der die Stückzahl
+fällt und das Gewicht gleich bleibt. Nach der Erlösung kommt noch eine Zeile dazu. Wer nur kämpft, sieht ein Ungeheuer.
+Wer beim zweiten oder dritten Zettel rechnet, versteht das Protokoll vor dem Ende des Spiels.
+
+| Großer | Größe | Was in ihm steckt | Zettel am Ort (Entwurf) |
+|---|---|---|---|
+| **Fledermaus**, Halle am Gleisfeld | 6 m Spannweite, 123 kg | alle Mausohren aus dem Dachstuhl | „Sommerzählung Halle 3, Großes Mausohr. 4.112 Stück, 123 kg. 2.380 Stück, 123 kg. 306 Stück, 123 kg. 11 Stück, 123 kg. 1 Stück, 123 kg.“ |
+| **Maulwurf**, Kieswerk | 3 m, rund eine Tonne | alle Maulwürfe im Talboden | offen |
+| **Flussvater**, Wehr | 15 m | die Fische dieses Flussabschnitts | offen |
+
+Die undichte Ladung für die Halle gibt es schon: der Wagen ohne Frachtbrief, „Tiere fernhalten“, Abfahrt leer
+(`../../content/fragmente/zugmeldebuch.json`). Die Fledermaus fliegt nicht mehr, ein Flügel ist zerstört. Sie klettert,
+horcht und lässt sich fallen.
+
+**Physik (D398):** Dass ein Tier so wächst, ist eine benannte Abweichung. Gerechnet ist trotzdem: Ein Mausohr wiegt rund
+30 g, 4.112 davon also 123 kg. Ein Maulwurf mit 14 cm und 100 g käme bei 3 m Länge auf rund eine Tonne, das sind
+etwa 10.000 Tiere. ANNAHME, ungeprüft: die Besiedlungsdichte im Talboden und das Gewicht der Fledermaus bei dieser
+Spannweite.
+
 ⚠️ UNKLAR (Balance, nicht Story): Belohnung für Reinigen gegen Töten, damit beides eine echte Wahl bleibt. Vorschlag:
 Töten gibt Material (Schmiede), Reinigen gibt Markenfortschritt und Reviergunst.
 
@@ -65,7 +107,7 @@ beschwerlichen Lösungsweg ohne.“
 | Lohn | Tempo, und Rückwege werden zu Abkürzungen | eigene Fundstücke, die nur dort liegen; man ist „zu früh“ da |
 
 - **Weiche Tore:** Stärke der Gegner, Gelände und Wetter lenken; nichts sagt „hier noch nicht“.
-- **Harte Barrieren nur aus der Welt:** die Flut (Talboden), die Befallsgrenze (über 1.000 m hört es auf) und die
+- **Harte Barrieren nur aus der Welt:** das Stauwasser oberhalb des Wehrs, die Befallsgrenze (über 1.000 m hört es auf) und die
   Regionsübergänge (ADR-0014). Auch sie haben den beschwerlichen Weg, wo es die Geografie hergibt.
 - **Je Region:** ein Pflichtkern (Regent), drei Reinkultur-Orte in drei Himmelsrichtungen, und mindestens drei
   **verborgene Orte** mit eigenem Verhärteten, die niemand erwähnt — man findet sie über Gelände, Licht oder Fundstücke.
@@ -77,33 +119,43 @@ beschwerlichen Lösungsweg ohne.“
   (17,8 m Wasser, kurze Wände); Tauchzeug, Kletterzeug, Gleiter und Reittier heben die Grenze auf. Keines liegt beim
   Regenten und keines einfach herum: jedes hinter einem optionalen Boss, einem Rätsel oder einer Nebenaufgabe.
 
-## 4. Œntal: Flut und Enklave (D374, schliesst A-21 Punkt 2 und 3)
+## 4. Œntal: Stau, Unterstadt und Enklave (D374, geändert durch D1772)
 
-- **Die Flut kommt vom Stauwehr.** Der Flussvater staut die Œn; der Talboden unter der Wehrkrone ist abgesoffen.
-  `flutlinie` **499 m** (Wehrkrone, `content/orte`/Höhenraster; Arbeitswert, in den Regionsdaten festzuschreiben).
-  Unter 495 m stehen 1.314 von 2.033 Gebäuden: Das ist die versunkene Stadt.
-- **Die Enklave liegt auf der Hangterrasse** (x 650–750, z −280…−740, 505–525 m), über jeder Flutlinie, mit Blick
-  auf den gefluteten Talboden. Sechs Bewohner ziehen dorthin um; das alte Dorf ist geräumt.
-- **Die Milbinger Straße ist Brache in der Flutzone** (A-21 Option b): Wasserlinie, Schlamm, Treibgut; D346–D348
-  bleiben und bekommen die Flutspuren.
+> **D1772, Flo, 31.12.2026: Die Stadt ist trocken.** Sie liegt unterhalb des Wehrs, der Flussvater kann sie nicht
+> fluten. Es entfallen die versunkene Stadt, der Tauchweg zum Wehr ohne Kampf und die Insel mit der Kapelle.
+
+- **Überschwemmt ist nur das Tal oberhalb des Wehrs.** Der Flussvater steckt seit dem Frühjahr im Durchlass fest.
+  Treibholz hat sich an ihm verkeilt, das Wasser steht bis zur Krone und läuft über. Unterhalb kommt faules Wasser an.
+- **`flutlinie` 499 m** bleibt in den Regionsdaten als Stauziel am Wehr und als Grenze zwischen Hang und Talboden. Sie
+  ist kein Wasserstand für die ganze Region.
+- **Die Unterstadt ist verlassen und trocken**, mit dem Kirchturm als Ziel. 1.314 von 2.033 Gebäuden stehen unter
+  495 m. Schlamm liegt nur nah am Bach: Im Frühjahr ging ein Schwall durch, bevor der Durchlass zu war (Annahme).
+- **Die Enklave liegt auf der Hangterrasse** (x 650–750, z −280…−740, 505–525 m), mit Blick auf die leere Stadt. Die
+  Bewohner sind dorthin gezogen, das alte Dorf ist geräumt.
+- **Die Milbinger Straße ist Brache** (A-21 Option b), ohne Flutspuren.
+- **Herkunft des Flussvaters** (Flo, 31.12.2026: „Wels ist mutiert zu dem was er ist, da er zur falschen Zeit am
+  falschen Ort war als der Kollaps kam….irgendwie sowas“): ein gewöhnlicher Wels, den niemand gezüchtet oder eingesetzt
+  hat. **Annahmen, von Flo nicht ausdrücklich bestätigt:** Die Gemeinde baute das Wehr gegen Hochwasser, VERIDIA machte
+  ein Wasserwerk daraus. Mit dem Kollaps liefen die Symbionten aus den Filtern frei und wuchsen in ihn hinein; daher
+  trägt er VERIDIAs Protokoll. Er wuchs weiter, bis er im Frühjahr stecken blieb. Echte Welse werden rund 3 m lang und
+  bis etwa 80 Jahre alt. Seine 15 m sind eine benannte Abweichung (D398), der Grund steht in §2 unter „Die Großen“.
 - **Der Name** bleibt ⚠️ UNKLAR („Mildorf“ ist ein Echo von Mühldorf, die Region ist Brannenburg) — Vorschlag folgt
   mit der Ortsliste.
-- **Zeit:** 40–60 Jahre nach dem Kollaps gilt. Die Flut ist jung („seit dem Frühjahr“): der Flussvater hat das Wehr
-  erst jetzt geschlossen. „Achtzehn Jahre“ und „zwei Jahre“ in Fundtexten sind lokale Zeiten und werden beim
-  Überarbeiten der Texte gegen diese Linie geprüft.
+- **Zeit:** 40–60 Jahre nach dem Kollaps gilt. Der Stau ist jung („seit dem Frühjahr“). „Achtzehn Jahre“ und „zwei
+  Jahre“ in Fundtexten sind lokale Zeiten und werden beim Überarbeiten der Texte gegen diese Linie geprüft.
 
 **Folgen für die Erkundung:**
 
 | Ziel | Werkzeugweg | Beschwerlicher Weg |
 |---|---|---|
-| Flussvater am Wehr (Westufer; D380) | durch die versunkene Stadt schwimmen/tauchen, am verborgenen Kirchturm vorbei — ~~wenige Minuten~~ **„der Weg ohne Kampf“** (D411): länger als der Uferweg (1,9–2,4 km Wasser), keine Begegnung, der Kirchturm als Rast, Ankunft am Schieberhaus | **der Uferweg** (≈ 1,7 km, fast eben, trocken): drei Engstellen mit je einem Verhärteten oder Rudel, unterspülte Abschnitte (Schlamm kostet Ausdauer, Einsturz zwingt an den Hang), keine Zuflucht bis hinter das Wehr |
-| Reinkultur Nord (Absetzbecken) | mit Tauchzeug vom Abstieg durch die Flut ans Nordufer (1.079 m, kein Landgegner) | Hangweg über Feldscheune und Schuppen (1.082 m), dann 21 m ohne Werkzeug schwimmen — das Fundstück liegt auf dem Grund |
+| Flussvater am Wehr (Westufer; D380) | seit D1772 offen, der Tauchweg entfällt. Vorschlag: durch die Unterstadt, länger, mit Deckung und dem Kirchturm unterwegs | **der Uferweg** (≈ 1,7 km, fast eben): drei Engstellen mit je einem Verhärteten oder Rudel, keine Zuflucht bis hinter das Wehr |
+| Reinkultur Nord (Absetzbecken) | mit Tauchzeug auf den Grund des Beckens | Hangweg über Feldscheune und Schuppen (1.082 m), dann 21 m ohne Werkzeug schwimmen — das Fundstück liegt auf dem Grund |
 | Reinkultur West (Oberstollen, 963 m) | mit Kletterzeug die Stufe unter dem Grat | alter Almweg mit Lawinenstrich (2.097 m, 451 Höhenmeter) |
 | Reinkultur Süd (Saatkammer, 601 m) | mit Gleiter vom Westhang (Absprung um −896 / 916, 1.330 m Flug) — erst West, dann segeln | Uferweg über den Stadel am Hangweg, dann bergauf (1.856 m, 99 Höhenmeter) |
-| Kapelle auf der Insel, Kirchturm im Wasser | mit Tauchzeug (380 m Querung, 447 m vom Ufer) | erst der Flussvater: Das Wasser sinkt, beides fällt trocken |
+| Kapelle über dem Kalkbruch, Kirchturm der Unterstadt | keiner nötig | zu Fuß durch die Unterstadt, von Anfang an offen |
 
-Von der Terrasse selbst lässt sich nicht gleiten (höchstens 26 m über der Flutlinie); Gleiten gehört den Westhängen
-(D391). Die Westhälfte bekommt damit Zweck; die versunkene Stadt wird das Erkundungsgebiet des Kapitels.
+Von der Terrasse selbst lässt sich nicht gleiten (höchstens 26 m über dem Talboden); Gleiten gehört den Westhängen
+(D391). Die Westhälfte bekommt damit Zweck; die Unterstadt wird das Erkundungsgebiet des Kapitels.
 
 **Zugang zum Flussvater (Flo, 22.11.2026, D380):** Das Gelände gibt keinen Weg „über Flutgrund“ her — das Wehr liegt am
 Westufer, und von der Enklave führt ein trockener Uferweg hin (`BRACHLAND_Enklave_Lage_v2.md`). Entschieden: Der
@@ -111,12 +163,8 @@ Uferweg bleibt offen und **ist** der beschwerliche Weg; der Regent rückt nicht 
 früh vor dem Flussvater — das ist gewollt (siehe §6: besiegbar ohne Reinkulturen, das Tal fällt dann trocken, bleibt
 aber befallen).
 
-**Der Weg zum Flussvater, nachgeschärft (Flo, 22.11.2026, D411):** Der Wasserweg ist **keine Abkürzung** — er ist länger
-als der Uferweg und Wasser ist bei jedem ehrlichen Tempo langsamer (`BRACHLAND_Physik-Pruefung_v1.md` §4.1). Er heisst
-deshalb **„der Weg ohne Kampf“**: wer das Tauchzeug hat, schwimmt an der Oberfläche durch die versunkene Stadt, rastet am
-Kirchturm, taucht nur für das, was unten liegt, und kommt am Wehr von der Wasserseite an — am Schieberhaus, wo der
-Schlüssel liegt. Der Uferweg ist der kurze, harte Weg mit drei Engstellen. D380 gilt im Ziel (zwei Wege, keiner
-verschlossen, D374) und ändert sich in der Begründung: Der eine Weg kostet Kämpfe, der andere Zeit.
+~~**Der Weg zum Flussvater, nachgeschärft (Flo, 22.11.2026, D411):** „der Weg ohne Kampf“ durch das Wasser der
+versunkenen Stadt.~~ Entfallen mit D1772. Das Tauchzeug behält seinen Zweck am Absetzbecken.
 
 ## 5. Fraktionen und die drei Enden (D374)
 
@@ -132,7 +180,7 @@ Am Werksleib (Aschefeld) entscheidet der Brachgänger, was mit dem Protokoll ges
   Fraktion hat je Region **eine Figur** mit eigenem Weg (3–5 Stationen, zieht weiter, kann scheitern oder sterben,
   wenn man sie verpasst oder falsch handelt). ~~Kein Dialogbaum:~~ Die Figur spricht, der Spieler handelt (bringen,
   reinigen, töten, verschweigen). **Seit D860 (ADR-0022)** antwortet er den sechs Bewohnern von Brannburg auch, seit D1108 auch diesen Figuren.
-- **Das Verhalten zählt mit:** Reinigen/Töten-Bilanz und der Umgang mit den Regenten (nach dem Sieg ansprechbar)
+- **Das Verhalten zählt mit:** Reinigen/Töten-Bilanz und der Umgang mit den Regenten (~~nach dem Sieg ansprechbar~~, D1774)
   färben, welche Figuren einem trauen.
 - **Wer worauf schaut (D385):** Die Enklave schaut auf den Anteil der Gereinigten (geheilt oder geschlachtet?). Das
   Erbe schaut auf Macht (Waffe, Marke). Die Mönche zählen **jeden Eingriff** — ein gereinigtes Tier nimmt dem Land
@@ -152,17 +200,17 @@ Am Werksleib (Aschefeld) entscheidet der Brachgänger, was mit dem Protokoll ges
 0. **Der Weg nach Brannburg (D381).** Das Spiel beginnt draussen im Brachland, rund einen Kilometer von der Enklave.
    Man kämpft sich hin: Bewegung, erster Kampf, erstes Reinigen, erste Zuflucht, ein harter Gegner vor dem Tor. Das
    ist die Lehrstrecke — ohne Texttafeln, die Welt lehrt.
-1. **Ankunft auf der Terrasse.** Die Enklave misstraut der Marke. Unten liegt die versunkene Stadt.
+1. **Ankunft auf der Terrasse.** Die Enklave misstraut der Marke. Unten liegt die leere Unterstadt.
 2. **Das stehende Wasser.** Die Enklave will den Flussvater tot; der Mönch warnt. Erste Reinigung als Lehrstück.
 3. **Drei Reinkulturen in drei Richtungen**, in beliebiger Reihenfolge, je mit Werkzeugweg und beschwerlichem Weg.
-   Unterwegs: die drei Fraktionsfiguren, verborgene Orte, die versunkene Stadt.
-4. **Der Flussvater** im gefluteten Werk. Töten oder — mit vollständigem Satz Reinkulturen — reinigen. Danach ist er
-   ansprechbar: erstes Protokoll-Fragment.
-5. **Wandel.** Das Wasser sinkt (ein Weltzustand je Region), die versunkene Stadt fällt trocken und öffnet neue Orte.
+   Unterwegs: die drei Fraktionsfiguren, verborgene Orte, die Unterstadt.
+4. **Der Flussvater** im Durchlass des Wehrs. ~~Töten oder reinigen, danach ist er ansprechbar.~~ Seit D1774 wird er in
+   jedem Fall nur erlöst. Der Satz Reinkulturen heilt das Tal, nicht ihn. Aus der Anlage kommt das erste Protokoll-Fragment.
+5. **Wandel.** Der Stau läuft ab (ein Weltzustand je Region), das Tal oberhalb des Wehrs fällt trocken, der Bach wird klar.
    Der Bote des Erbes kommt.
 
-Der Flussvater ist **ohne** Reinkulturen erreichbar und besiegbar (beschwerlicher Weg: töten). Das Tal fällt dann
-trocken, bleibt aber befallen; die Heilung der Region braucht die Reinkulturen. Auch das ist ein Zustand, mit dem
+Der Flussvater ist **ohne** Reinkulturen erreichbar und besiegbar (beschwerlicher Weg). Der Stau läuft dann
+ab, das Tal bleibt aber befallen; die Heilung der Region braucht die Reinkulturen. Auch das ist ein Zustand, mit dem
 man weiterspielen kann.
 
 ## 7. Was daraus als Nächstes folgt

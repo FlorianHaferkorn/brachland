@@ -6,7 +6,12 @@ import { impostorAnsicht, impostorFarbe } from './impostor.js';
 import { blenderBaum, type PropInstanz } from './props.js';
 import { GRASNARBE_AN, GRASNARBEN_ALBEDO } from './bodenmaterial.js';
 import type { Hauslage } from './hauslage.js';
+import type { WasserReflexProbe } from './bandmaterial.js';
 
+/** Ein Würfel für das nächste übertragene Haus (D1757), aufgenommen wie der Pfützenspiegel (D1666). */
+export const GLASPROBE: WasserReflexProbe = {
+  karte: { value: null }, mitte: { value: new THREE.Vector3() }, bereit: { value: 0 },
+};
 const BRECHZAHL = 1.52;
 export const GLAS_F0 = ((BRECHZAHL-1)/(BRECHZAHL+1))**2;
 const BUCHE = blenderBaum('buche',0,'fern')!;
@@ -49,7 +54,8 @@ const WELLEN = /* glsl */ `
   normal = normalize(normal - querGlas*welleGlas.x - hochGlas*welleGlas.y);
 `;
 
-const SPIEGEL = /* glsl */ `
+/** Spiegelbild der Umgebung in `bildGlas`. `hoehe` ist die Höhe über dem Vorplatz in m. */
+const spiegelbild = (hoehe: string, aufnahme = false) => /* glsl */ `
   vec3 blickGlas = normalize(vViewPosition);
   vec3 strahlGlas = reflect(-blickGlas,normal)*mat3(viewMatrix);
   vec3 ortGlas = cameraPosition - vViewPosition*mat3(viewMatrix);
@@ -62,10 +68,13 @@ const SPIEGEL = /* glsl */ `
   #ifdef USE_ENVMAP
     bildGlas = getIBLRadiance(blickGlas,normal,roughnessFactor);
   #endif
+${aufnahme ? `
+  // D1757: Aufnahme der wirklichen Umgebung vor dem Haus. Parallaxe auf einen gesetzten Waldrand in 25 m.
+  if (uGlasBereit>.5) bildGlas = textureLod(uGlasBild,strahlGlas*25.+(ortGlas-uGlasOrt),0.).rgb;` : ''}
   // Der Wasserhimmel enthält keine Wiese. Strahlen unter dem Horizont
   // treffen den nahen Boden, auch im EG. Ebener Vorplatz als Näherung.
   // D1461 mittlere Gras-Albedo, Lambert mit diffusem Himmel und Sonne.
-  float wegGlas = vHaus.y/max(.0001,-strahlGlas.y);
+  float wegGlas = ${hoehe}/max(.0001,-strahlGlas.y);
   vec3 lichtGlas = himmelGlas;
   #if NUM_DIR_LIGHTS > 0
     float einfallGlas = max(0.,dot(directionalLights[0].direction,mat3(viewMatrix)[1]));
@@ -86,6 +95,7 @@ const SPIEGEL = /* glsl */ `
   float ebeneGlas = max(.0001,length(strahlGlas.xz));
   vec2 achseGlas = strahlGlas.xz/ebeneGlas;
   for (int i=0; i<${ANZAHL}; i++) {
+    ${aufnahme ? 'if (uGlasBereit>.5) break;' : ''}
     vec4 baum = uHausBaum[i];
     vec3 abstand = (baum.xyz-ortGlas)*baum.w;
     float tiefe = dot(abstand.xz,achseGlas);
@@ -101,6 +111,8 @@ const SPIEGEL = /* glsl */ `
       bildGlas = mix(bildGlas,krone.rgb*himmelGlas,krone.a);
     }
   }
+`;
+const SPIEGEL = spiegelbild('vHaus.y') + /* glsl */ `
   // Fresnel-Schlick je Grenzfläche, dann geometrische Reihe für die
   // internen Reflexe. Das normale Alphamischen lässt 1-R zum Raum durch.
   float streifGlas = 1.-clamp(abs(dot(blickGlas,normal)),0.,1.);
@@ -115,17 +127,22 @@ export function glasbaumkarte() {
   return impostorFarbe(BUCHE.datei);
 }
 
-export function mitHausglas(sh: THREE.WebGLProgramParametersWithUniforms,
-  baeume: ReturnType<typeof spiegelbaeume>, relief: boolean) {
+function bindeSpiegelbild(sh: THREE.WebGLProgramParametersWithUniforms, baeume: ReturnType<typeof spiegelbaeume>) {
   if (GRASNARBE_AN) sh.uniforms.uHausWiese = GRASNARBEN_ALBEDO;
   sh.uniforms.uHausBuche = { value: glasbaumkarte() };
   sh.uniforms.uHausBaum = { value: Array.from({length:ANZAHL},(_,i)=>baeume[i]?.ort ?? new THREE.Vector4(0,0,0,0)) };
   sh.uniforms.uHausAnsicht = { value: Array.from({length:ANZAHL},(_,i)=>baeume[i]?.ansicht ?? 0) };
-  // Keine zweite Auswertung des Himmels im Standardwerkstoff. MitRegenfilm
-  // ergänzt die nassen Läufer nach dem Spiegel und vor der Farbausgabe.
   sh.fragmentShader = `uniform sampler2D uHausBuche, uHausWiese;
     uniform vec4 uHausBaum[${ANZAHL}];
-    uniform float uHausAnsicht[${ANZAHL}];\n`+sh.fragmentShader
+    uniform float uHausAnsicht[${ANZAHL}];\n`+sh.fragmentShader;
+}
+
+export function mitHausglas(sh: THREE.WebGLProgramParametersWithUniforms,
+  baeume: ReturnType<typeof spiegelbaeume>, relief: boolean) {
+  bindeSpiegelbild(sh,baeume);
+  // Keine zweite Auswertung des Himmels im Standardwerkstoff. MitRegenfilm
+  // ergänzt die nassen Läufer nach dem Spiegel und vor der Farbausgabe.
+  sh.fragmentShader = sh.fragmentShader
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n'+(relief ? WELLEN : ''))
     .replace('#include <lights_fragment_maps>', '')
     .replace('#include <opaque_fragment>', SPIEGEL+'\n#include <opaque_fragment>');
@@ -148,11 +165,19 @@ export function alsScheibe(m: THREE.MeshPhysicalMaterial) {
   m.customProgramCacheKey = () => schluessel + '-scheibe';
   m.onBeforeCompile = (sh, gl) => {
     vorher.call(m, sh, gl);
+    // D1757: Himmel, Wiese und Bäume gegenüber wie an den übrigen Häusern. Ohne sie blieb nur der dunkle Raum.
+    bindeSpiegelbild(sh, m.userData.spiegelbaeume ?? []);
+    sh.uniforms.uGlasBoden = { value: m.userData.boden ?? 0 };
+    sh.uniforms.uGlasBild = GLASPROBE.karte;
+    sh.uniforms.uGlasOrt = GLASPROBE.mitte;
+    sh.uniforms.uGlasBereit = GLASPROBE.bereit;
+    sh.fragmentShader = 'uniform float uGlasBoden, uGlasBereit; uniform vec3 uGlasOrt; uniform samplerCube uGlasBild;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>', '');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float durchGlas = clamp(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)),0.,1.);
         diffuseColor.rgb = vec3(0.);`)
       .replace('#include <opaque_fragment>', `
+        ${spiegelbild('max(.1,cameraPosition.y-(vViewPosition*mat3(viewMatrix)).y-uGlasBoden)',true)}
         // Beide Grenzflächen wie oben: R = 2F/(1+F). Das Alphamischen multipliziert die Ausgabe mit der Deckung.
         float streifScheibe = 1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.);
         float fScheibe = mix(${GLAS_F0.toFixed(9)},1.,pow4(streifScheibe)*streifScheibe);
@@ -161,8 +186,9 @@ export function alsScheibe(m: THREE.MeshPhysicalMaterial) {
         // Der Regenfilm hat seinen Spiegel schon eingemischt. Wo er liegt, deckt er auch den Raum dahinter,
         // sonst schwächt die Durchsicht die Wasserläufe mit ab.
         float filmScheibe = clamp(glattNass*fresnelNass,0.,1.);
-        outgoingLight = outgoingLight*doppelScheibe-regenLicht*filmScheibe*(doppelScheibe-1.);
-        offenScheibe *= 1.-filmScheibe;` : 'outgoingLight *= doppelScheibe;'}
+        outgoingLight = outgoingLight*doppelScheibe-regenLicht*filmScheibe*(doppelScheibe-1.)
+          + bildGlas*doppelScheibe*fScheibe*(1.-filmScheibe);
+        offenScheibe *= 1.-filmScheibe;` : 'outgoingLight = doppelScheibe*(outgoingLight+fScheibe*bildGlas);'}
         diffuseColor.a = 1.-offenScheibe;
         outgoingLight /= max(.0001,diffuseColor.a);
         #include <opaque_fragment>`);

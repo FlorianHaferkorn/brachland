@@ -3,9 +3,9 @@ import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Reihengarten } from '../src/data/reihengarten.js';
-import { Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
+import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
-import { Bewohner, Gespraech } from '../src/data/schema.js';
+import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
@@ -57,7 +57,7 @@ const REIHENENDE = JSON.parse(readFileSync('content/hausblaetter/zuschnitte/sied
 const alsEfeu = { safeParse: (x: unknown) => Reihenende.safeParse({ ...REIHENENDE, efeu: x }) };
 const ZUSCHNITTE: Record<string, { safeParse: (x: unknown) => any }> = {
   siedlung: Reihenende, bewuchs: alsEfeu, kernlaub: alsEfeu, trauflaub: alsEfeu, efeudach: Laubgruppen1018, laubgruppen: Laubgruppen1018, trieblage: Laubgruppen1018,
-  laubinseln: Laubinseln1018, reihengarten: Reihengarten, reihenlicht: Reihenlicht, vorlage: Hausvorlage, vorlagerand: Vorlagerand,
+  laubinseln: Laubinseln1018, reihengarten: Reihengarten, reihenlicht: Reihenlicht, vorlage: Hausvorlage, hausrand: Hausrand, vorlagerand: Vorlagerand,
 };
 pruefe('content/hausblaetter/zuschnitte', Reihenende, f => ZUSCHNITTE[f.split('-')[0]!]);
 const hausnamen = new Set<string>(), hausorte = new Set<string>();
@@ -327,6 +327,13 @@ console.log('\nLaufzeit der Bewegung (D457, nur Darstellung):');
   }
 }
 
+{
+  const r = LebendigDaten.safeParse(JSON.parse(readFileSync('content/lebendig.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ lebendig.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else console.log(`  ✓ lebendig.json: ${Object.keys(r.data.bewohner).length} Bewohner, ${Object.keys(r.data.schnitte).length} Abschnitte`);
+}
+
 console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');
 {
   const r = Figurgegner.safeParse(JSON.parse(readFileSync('content/figurgegner.json', 'utf8')));
@@ -502,7 +509,7 @@ const fragmentIds = new Set(fragmente.map((f: any) => f.id));
   if (!blaetter.success) schlecht.push(`kartenzeichnungen.json: ${blaetter.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
   else for (const b of blaetter.data) {
     const g = gegenstaende.find((x: any) => x.id === b.gegenstand), r = regionen.find((x: any) => x.id === b.region);
-    if (g?.wirkung.form !== 'karte') schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist keine Karte`);
+    if (!['karte', 'schrift'].includes(g?.wirkung.form)) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist weder Karte noch Schrift`);
     if (!r || [...b.linie, ...b.kreuz ? [b.kreuz] : []].some(([la, lo]) => la < r.bbox[0] || la > r.bbox[2] || lo < r.bbox[1] || lo > r.bbox[3])) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' liegt nicht in '${b.region}'`);
   }
   for (const s of schlecht) console.log(`  ✗ Fund ${s}`);
@@ -870,7 +877,7 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     const flut: number | undefined = region.flutlinie;
     if (flut !== undefined) {
       if (flut <= welt.hoeheMin || flut >= welt.hoeheMax) meldeL(`${region.id}: Flutlinie ${flut} m liegt ausserhalb des Geländes`);
-      // Wer wohnt oder rastet, tut es über dem Wasser.
+      // D1772: Der Talboden darunter ist trocken, aber verlassen. Wer wohnt oder rastet, tut es am Hang.
       const nass = hiesige.filter((o: any) => hoehe(o.ort) <= flut);
       nass.forEach((o: any) => meldeL(`${o.id}: liegt auf ${hoehe(o.ort)} m unter der Flutlinie ${flut} m`));
       const unter = welt.gebaeude.filter((g: any) => hoehe(g.punkte[0]) < flut).length;

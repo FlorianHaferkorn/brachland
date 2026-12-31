@@ -1,5 +1,6 @@
 /** D1690 · Fertige Nahfassung nach dem Armzug ausarbeiten. Maße in m.
  * Nur beim Bau. Derselbe Durchgang lässt sich auf die gesicherte R8 anwenden. */
+import { kragen, halsweite } from './kragen.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
@@ -248,7 +249,7 @@ async function beugenormale(fein, bahnen, farbe) {
   }
 }
 
-export async function ausputz(fein, { rueckbindung, skelett }) {
+export async function ausputz(fein, { rueckbindung, skelett, kragenLiegt = false }) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -267,8 +268,8 @@ export async function ausputz(fein, { rueckbindung, skelett }) {
   const stand = rig.ziehe(alt, G), P = alt.map((_, i) => stand.getVertexPosition(i, v()));
   const vorher = P.map(p => p.clone());
   const neu = [], farbe = (i, c) => a('COLOR_0').setElement(i, c);
-  function punkt(i, p, n, c, f) {
-    neu.push({ i, p, n, c, f });
+  function punkt(i, p, n, c, f, g) {
+    neu.push({ i, p, n, c, f, g });
     return P.length + neu.length - 1;
   }
   await beugenormale(fein, bahnen, farbe);
@@ -305,12 +306,14 @@ export async function ausputz(fein, { rueckbindung, skelett }) {
       kreuz.setElement(i, [...delta.map(a => Math.round(a / schritt)), schritt]);
     }
   }
+  halsweite(P, bahnen);
   umschlag(P, bahnen, punkt);
   stopfen(P, bahnen, i => wert('TEXCOORD_1', i), punkt, farbe);
+  const knopf = kragen(P, bahnen, wert, punkt, G, kragenLiegt);
   const oberstoff = Object.keys(bahnen).filter(n => loden.test(n) || /flicken(-links|-rechts)?$/.test(n));
-  const N = normalfeld(P, oberstoff.flatMap(n => bahnen[n]));
+  const N = normalfeld(P, [...oberstoff, 'hemd-besatz-knoepfe'].flatMap(n => bahnen[n]));
   const altzahl = P.length;
-  const aenderungen = P.flatMap((p, i) => p.equals(vorher[i]) || !N(i) ? [] : [{ i, p, n: N(i), ziel: i }]);
+  const aenderungen = P.flatMap((p, i) => p.equals(vorher[i]) || !N(i) ? [] : [{ i, p, n: N(i), ziel: i, g: knopf.get(i) }]);
   for (const feld of m.listAttributes()) {
     const daten = feld.getArray();
     const plus = new daten.constructor((altzahl + neu.length) * feld.getElementSize());
@@ -324,7 +327,16 @@ export async function ausputz(fein, { rueckbindung, skelett }) {
     a('TEXCOORD_1').setElement(ziel, e.f);
     aenderungen.push({ ...e, ziel });
   }
-  const { bindung, normale } = rueckbindung(rig, aenderungen.map(e => e.p), aenderungen.map(e => e.n), aenderungen.map(e => G[e.i]));
+  for (const { g, ziel } of aenderungen) {
+    if (g) {
+      const j = [0, 0, 0, 0], w = [0, 0, 0, 0];
+      g.forEach(([b, f], k) => { j[k] = rig.nr.get(b); w[k] = f; });
+      a('JOINTS_0').setElement(ziel, j);
+      a('WEIGHTS_0').setElement(ziel, w);
+      for (const name of m.listSemantics()) if (name.startsWith('_')) a(name).setElement(ziel, [0, 0, 0, 0]);
+    }
+  }
+  const { bindung, normale } = rueckbindung(rig, aenderungen.map(e => e.p), aenderungen.map(e => e.n), aenderungen.map(e => e.g ?? G[e.i]));
   for (const [j, { ziel }] of aenderungen.entries()) {
     a('POSITION').setElement(ziel, bindung[j].toArray());
     a('NORMAL').setElement(ziel, normale[j].toArray());

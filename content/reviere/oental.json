@@ -78,7 +78,7 @@
       "zeichen": "A",
       "name": "Terrasse von Brannburg",
       "kern": [690, -660],
-      "begruendung": "Hangterrasse 505–525 m über der Flut mit der Enklave; nach Osten die Flutlinie, nach Westen der Hangwald. Das Revier um die Menschen.",
+      "begruendung": "Hangterrasse 505–525 m mit der Enklave; nach Osten die Kante zur Unterstadt, nach Westen der Hangwald. Das Revier um die Menschen.",
       "zufluchten": [
         "terrasse-saal"
       ],
@@ -105,7 +105,7 @@
       "zeichen": "B",
       "name": "Waldrand am Nordufer",
       "kern": [200, -1100],
-      "begruendung": "Hangfuss nördlich der Terrasse vom Waldrand (Feldscheune, 600 m) hinunter zum Nordufer (Schuppen) — der trockene Weg zum Absetzbecken (Reinkultur Nord). Grenze: Flutlinie, Nordhang, Bannwald.",
+      "begruendung": "Hangfuss nördlich der Terrasse vom Waldrand (Feldscheune, 600 m) hinunter zum Nordufer (Schuppen) — der Weg zum Absetzbecken (Reinkultur Nord). Grenze: Kante zur Unterstadt, Nordhang, Bannwald.",
       "zufluchten": [
         "feldscheune-waldrand",
         "schuppen-nordufer"
@@ -374,7 +374,7 @@
       "zeichen": "K",
       "name": "Uferweg zum Wehr",
       "kern": [880, 450],
-      "begruendung": "Trockener Uferweg vom Stadel am Hangweg zum Wehr und zum Bahnhof (D380: der beschwerliche Weg zum Flussvater); schmal zwischen Hang und Flutlinie.",
+      "begruendung": "Uferweg vom Stadel am Hangweg zum Wehr und zum Bahnhof (D380: der beschwerliche Weg zum Flussvater); schmal zwischen Hang und Talkante.",
       "zufluchten": [
         "stadel-hangweg"
       ],
@@ -401,9 +401,9 @@
     {
       "id": "oental-seeboden",
       "zeichen": "L",
-      "name": "Seeboden vor der Terrasse",
+      "name": "Unterstadt vor der Terrasse",
       "kern": [1500, -700],
-      "begruendung": "Flut vor der Terrasse bis zum Absetzbecken (Reinkultur Nord liegt auf dem Grund) mit dem Kirchturm im Wasser: die versunkene Stadt. Nur mit Tauchzeug oder nach dem Wandel.",
+      "begruendung": "Verlassene, trockene Unterstadt vor der Terrasse bis zum Absetzbecken (Reinkultur Nord liegt dort auf dem Grund), mit dem Kirchturm als Ziel (D1772).",
       "zufluchten": [],
       "verborgeneOrte": [
         "kirchturm"
@@ -432,9 +432,9 @@
     {
       "id": "oental-stau",
       "zeichen": "M",
-      "name": "Stau am Kalkbruch",
+      "name": "Altes Dorf am Kalkbruch",
       "kern": [1450, 650],
-      "begruendung": "Stauwasser vor dem Wehr mit der Kalkbruch-Insel und der Kapelle (vor dem Wandel nur mit Tauchzeug, D391). Grenze zum Seeboden: die Engstelle vor dem Bahnhof.",
+      "begruendung": "Altes Dorf bachabwärts vom Wehr und der Kalkbruch-Rücken mit der Kapelle, trocken und zu Fuß erreichbar (D1772). Grenze zur Unterstadt: die Engstelle vor dem Bahnhof.",
       "zufluchten": [
         "kapelle-kalkbruch"
       ],

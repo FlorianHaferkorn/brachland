@@ -19,13 +19,14 @@ import bewuchs16 from '../content/hausblaetter/zuschnitte/bewuchs-1018.json';
 import { Reihenlicht, Laubgruppen1018, Laubinseln1018, Reihenende, Hausblatt } from '../src/data/schema.js';
 import { hausauflage, ladeMusterhaeuser, pruefeReihenarchiv } from '../src/scenes/Hausmodell.js';
 import { musterhausRunde } from '../src/spiel/region.js';
+import { krautMaterial } from '../src/scenes/Hofkraut.js';
 import { TUERAKTION, waehleAktion } from '../src/spieler/aktionsblick.js';
 import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
 import { Kameradach } from '../src/spieler/kameradach.js';
 import { zerlegeBaender } from '../src/world/baender.js';
 import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
 import { himmelsfenster, SCHATTENANTEIL, STREUFAKTOR, streulichtAmHaus } from '../src/world/hauslicht.js';
-import { GLAS_F0, spiegelbaeume } from '../src/world/hausglas.js';
+import { GLAS_F0, GLASPROBE, spiegelbaeume } from '../src/world/hausglas.js';
 import { blenderBaum, type PropInstanz } from '../src/world/props.js';
 import { agxMitLook } from '../src/scenes/tonwert.js';
 import { mitTallicht } from '../src/world/milbingerlicht.js';
@@ -1098,6 +1099,12 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
       m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms,undefined as unknown as THREE.WebGLRenderer);
       const durch=sh.fragmentShader.indexOf('float durchGlas'), deckung=sh.fragmentShader.indexOf('diffuseColor.a = 1.-offenScheibe');
       assert(durch>0 && deckung>durch && deckung<sh.fragmentShader.indexOf('#include <opaque_fragment>'));
+      // D1757: Die Scheibe spiegelt die Aufnahme vor dem Haus und kennt die Höhe des Vorplatzes.
+      const u=sh.uniforms as Record<string,{value:unknown}>;
+      assert(u.uGlasBild===GLASPROBE.karte && u.uGlasOrt===GLASPROBE.mitte && u.uGlasBereit===GLASPROBE.bereit);
+      assert.equal(u.uGlasBoden.value,haus.lage.y);
+      const spiegel=sh.fragmentShader.indexOf('textureLod(uGlasBild');
+      assert(spiegel>durch && spiegel<deckung);
     }
     const {dach,tritt}=hausauflage(haus);
     assert(dach.attributes.position.count>0 && tritt.attributes.position.count>0);
@@ -1171,4 +1178,65 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
     if(!gesamt || schnitt/gesamt<.97) verfehlt.push(name);
   }
   assert.equal(verfehlt.length,0,'Unter 97 % Deckung bei '+verfehlt.join(', '));
+});
+
+// D1761. Dieselbe Kette wie am Reihenende, der Anschluss an Tritt und Kollision bleibt der des Hausblatts.
+test('Försterhaus aus der Blender-Vorlage steht auf seinem Grundriss, auch neben dem Reihenende', async t=>{
+  const { GLTFLoader }=await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const { MeshoptDecoder }=await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+  const { Akte }=await import('../tools/ortlogik.js');
+  const akte=Akte.parse(JSON.parse(readFileSync('tools/ort/foersterhaus.json','utf8')));
+  if (!('self' in globalThis)) {
+    Object.defineProperty(globalThis,'self',{value:globalThis,configurable:true});
+    t.after(()=>{Reflect.deleteProperty(globalThis,'self');});
+  }
+  t.mock.method(THREE.ImageLoader.prototype,'load',(_url:string,fertig:(bild:unknown)=>void)=>{
+    queueMicrotask(()=>fertig({src:_url,width:1,height:1}));
+  });
+  t.mock.method(globalThis,'fetch',async(url:string)=>new Response(Uint8Array.from(readFileSync('public'+url.split('?')[0]))));
+  const lader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async(url:string)=>
+    lader.parseAsync(Uint8Array.from(readFileSync('public'+url.split('?')[0])).buffer,''));
+  const warnungen=t.mock.method(console,'warn',()=>{});
+  for (const [zusatz,nummern] of [['',[1683]],['&reihenende=1',[1683,1018]]] as const) {
+    const paket=await ladeMusterhaeuser('oental',ortslage,quelle,'?musterhaus=2&foerstervorlage=1'+zusatz);
+    assert.equal(warnungen.mock.callCount(),0,'Dreieckszahl, Register und Akte passen zusammen');
+    assert(paket);
+    t.after(()=>paket.entsorge());
+    const bau=paket.aufstellen(welt,feld);
+    assert.deepEqual(bau?.haeuser.map(h=>h.lage.b.spiel.gebaeude),nummern);
+    const {lage,modell}=bau!.haeuser[0]!;
+    const [x,z]=lage.welt(0,0);
+    assert(Math.hypot(x-akte.ursprung.x,z-akte.ursprung.z,lage.y-akte.h0)<.001);
+    assert(Math.abs(lage.drehung-akte.hausbau!.drehung)<1e-7);
+    // Eine schwarze Laube hieß: Das Licht wurde an verdeckten Ecken gemessen.
+    const laube=modell.stufen[0]!.gruppe.getObjectByName('Laube')!, vorn:number[]=[];
+    laube.updateWorldMatrix(true,true);
+    laube.traverse(o=>{
+      if(!(o instanceof THREE.Mesh)) return;
+      const g=o.geometry as THREE.BufferGeometry, licht=g.getAttribute('_umlicht'), n=g.getAttribute('normal');
+      for(let i=0;i<n.count;i++) if(n.getZ(i)>.7) vorn.push(licht.getY(i));
+    });
+    vorn.sort((a,b)=>a-b);
+    assert(vorn.length>500 && vorn[Math.floor(vorn.length/2)]!>.1,'Laube zu dunkel gebacken');
+    // D1765. Bewuchs aus der Blender-Szene: vollständig geladen, der Antritt zur Tür bleibt frei, Kies und Saum des Hauses bestehen weiter.
+    const garten=modell.garten;
+    assert(garten && 'staemme' in garten);
+    assert(bau!.feld.hausboden);
+    const gruen=garten.baue(lage,bau!.feld,{value:0},false,()=>{},krautMaterial);
+    t.after(()=>gruen.entsorge());
+    const zahl=new Map<string,number>(), m=new THREE.Matrix4(), p=new THREE.Vector3();
+    for(const n of gruen.gruppe.children) if(n instanceof THREE.InstancedMesh) {
+      const art=n.name.split(/[-_0-9]/)[0]!;
+      zahl.set(art,(zahl.get(art)??0)+n.instanceMatrix.count);
+      for(let i=0;i<n.instanceMatrix.count;i++) {
+        n.getMatrixAt(i,m);
+        const [u,v]=lage.lokal(p.setFromMatrixPosition(m).x,p.z);
+        assert(Math.abs(u-b.tuer.x)>.7 || v<b.breite/2 || v>b.breite/2+2.3,n.name+' steht vor der Tür');
+      }
+    }
+    t.diagnostic([...zahl].map(z=>z.join(' ')).join(' · '));
+    for(const [art,mindest] of [['mittel',5000],['nessel',50],['farn',40],['baum',20],['strauch',60]] as const)
+      assert((zahl.get(art)??0)>=mindest,art+' fehlt');
+  }
 });
