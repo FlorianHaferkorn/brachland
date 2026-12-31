@@ -90,5 +90,5 @@ test('Nahe Kamera bleibt wie bisher, die Fahrt ist stetig, die Schmiedin unberü
   const c = new THREE.PerspectiveCamera(); stelleStubenkamera(c, 'dorf-wirt', 16 / 9);
   assert.deepEqual(c.position.toArray(), [0, 1.48, 2.65]);
   stelleStubenkamera(c, 'dorf-wirt', 16 / 9, 0);
-  assert.deepEqual(c.position.toArray(), [0, ...WIRTSBLICK.auge]);
+  assert.deepEqual(c.position.toArray(), [...WIRTSBLICK.auge]);
 });

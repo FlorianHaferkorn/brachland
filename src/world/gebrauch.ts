@@ -171,8 +171,8 @@ export function rauschkarte(): THREE.DataTexture {
   return rausch = t;
 }
 
-export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'ziegel' | 'heu';
-export interface Raumlage { mass: [number, number, number]; /** Mitte und halbe Größe des Fensters in der Rückwand. */ fenster: [number, number, number, number]; /** Flammen und Öfen: Ort und Stärke. */ russ: THREE.Vector4[]; /** 1 = üblich; kleiner in gepflegten Räumen. */ stark: number; /** Standort der Tür (x), von dort ist der Boden ausgetreten. */ tuer: number }
+export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'ziegel' | 'heu' | 'oel' | 'glasur' | 'fliese' | 'zink';
+export interface Raumlage { mass: [number, number, number]; /** Mitte und halbe Größe des Fensters in der Rückwand. */ fenster: [number, number, number, number]; /** Flammen und Öfen: Ort und Stärke. */ russ: THREE.Vector4[]; /** 1 = üblich; kleiner in gepflegten Räumen. */ stark: number; /** Standort der Tür (x), von dort ist der Boden ausgetreten. */ tuer: number; /** Raummitte (x, z), wenn sie nicht im Ursprung liegt (D1782). `russ` und `tuer` zählen dann von hier. */ mitte?: [number, number]; /** Keine Laufspuren von Wasser an Wänden und Möbeln. */ trocken?: boolean }
 
 const KOPF = /* glsl */`
 uniform sampler2D uRausch; uniform vec4 uRuss[3], uFensterort, uRaummass; uniform float uTuer;
@@ -197,7 +197,7 @@ const LAGE = /* glsl */`
   vec4 aL = texture2D(uRausch, vec2(aLaengs * 1.9, vOrt.y * .09 + .3));
   float aUnter = aBetrag.z > .6 && vOrt.z < .3 - uRaummass.y ? smoothstep(uFensterort.z + .14, uFensterort.z - .06, abs(vOrt.x - uFensterort.x)) * smoothstep(-1.1, -.1, vOrt.y - uFensterort.y + uFensterort.w) * step(vOrt.y, uFensterort.y - uFensterort.w + .02) : 0.;
   float aLauf = aEben ? 0. : smoothstep(.62 - .34 * aUnter, .9 - .3 * aUnter, aL.a) * (.35 + .65 * aG.b + .5 * aUnter);
-  #ifdef GLATTPUTZ
+  #if defined(GLATTPUTZ) || defined(TROCKEN)
   aLauf = 0.; // Trockener Raum, kein Wasser läuft die Wand herab.
   #endif
   aSchmutz = clamp(aStark * (.85 * aFuss + .75 * aKehle + .6 * aLauf), 0., 1.);
@@ -207,6 +207,10 @@ const LAGE = /* glsl */`
 const ARTEN: Record<Alterart, string> = {
   holz: /* glsl */`
   // Vergraut und nachgedunkelt in großen Lagen; Maserung, Risse und Nagellöcher bringt der Scan mit.
+  #if defined(TROCKEN) && defined(USE_COLOR) && !defined(FOTO)
+  // Geöltes, ständig gewischtes Holz: Die Aufnahme behält ihre Maserung, aber nicht die Wetterflecken (Mittel der braunen Streifen).
+  diffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb * vec3(.12, .076, .046), .5);
+  #endif
   vec2 fa = vFaser * vec2(1.3, 1.6); vec4 zug = texture2D(uRausch, vec2(fa.x * 2.7, fa.y * .16));
   float grau = dot(diffuseColor.rgb, vec3(.3, .55, .15));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grau) * vec3(1.02, 1., .92), .38 + .34 * smoothstep(.3, .8, aG.a));
@@ -217,6 +221,10 @@ const ARTEN: Record<Alterart, string> = {
   if (aEben && vOrt.y < .06) { float gang = exp(-pow((vOrt.x - uTuer - .12 * sin(vOrt.z * 1.7)) / .5, 2.)); diffuseColor.rgb *= mix(.55 + .3 * aM.b, 1.25, gang * (.6 + .4 * aM.a)); }
   aNeig = .05 * (aG.rg - .5) + .07 * (aM.rg - .5);`,
   putz: /* glsl */`
+  #ifdef ANSTRICH
+  // Gestrichene Wand: Vom Putzbild bleiben Körnung und Flecken, die Farbe gibt der Anstrich (Bildmittel herausgeteilt).
+  diffuseColor.rgb = vColor.rgb * mix(vec3(1.), diffuseColor.rgb / max(vColor.rgb, vec3(1e-3)) * vec3(3.7, 4.55, 6.7), .6) * (.72 + .45 * aWolke); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.1, 1., .78), .3 * aM.a);
+  #else
   #ifdef GLATTPUTZ
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .172) * min(1., vColor.r / .686), .62);
   #endif
@@ -226,6 +234,7 @@ const ARTEN: Record<Alterart, string> = {
   diffuseColor.rgb *= (.70 + .3 * aWolke);
   #else
   diffuseColor.rgb *= .6 + .75 * aWolke;
+  #endif
   #endif
   diffuseColor.rgb *= mix(vec3(1.), vec3(.86, .78, .6), smoothstep(.55, .85, aG.a));
   #ifndef BRUCHPUTZ
@@ -276,6 +285,23 @@ const ARTEN: Record<Alterart, string> = {
   vec4 pl = texture2D(uRausch, aq * 6.1 + .2), kn = texture2D(uRausch, aq * 14. + .6);
   diffuseColor.rgb *= (.8 + .8 * pl.b + .5 * kn.a) * (.7 + .5 * aWolke); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .26, .21), .6 * smoothstep(.56, .72, .6 * pl.a + .4 * aM.b));
   diffuseColor.rgb *= 1. - .6 * smoothstep(.5, .75, .5 * aM.a + .5 * aF.b); aNeig = .3 * (pl.rg - .5) + .35 * (kn.rg - .5);`,
+  oel: /* glsl */`
+  // Alte Ölfarbe: nachgedunkelt, stumpf gerieben in Hüft- und Schuhhöhe, an Kanten ausgekreidet.
+  vec4 strich = texture2D(uRausch, vec2(aLaengs * 3.1, vOrt.y * .5)); diffuseColor.rgb *= .62 + .5 * aWolke + .16 * strich.b;
+  float kreide = smoothstep(.55, .8, .5 * aM.a + .5 * aG.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.25, 1.3, 1.05), .3 * kreide);
+  aNeig = .05 * (aM.rg - .5) + .06 * (strich.rg - .5);`,
+  glasur: /* glsl */`
+  // Glasur mit feinen Haarrissen, in den Rissen sitzt der Tee- und Küchendunst.
+  float haar = aLinie(texture2D(uRausch, aq * 2.3 + .17).b, .012) * smoothstep(.45, .7, aM.a); aRiss = .5 * haar;
+  diffuseColor.rgb *= (.8 + .32 * aWolke) * (1. - .28 * haar); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.93, .8, .56), .55 * smoothstep(.4, .8, aG.a)); aNeig = .025 * (aM.rg - .5);`,
+  fliese: /* glsl */`
+  // Matt getretener Zementboden: Auf dem Laufweg liegt der meiste Dreck, die Farben gehen dort zusammen.
+  float gang = exp(-pow((vOrt.x - uTuer - .12 * sin(vOrt.z * 1.7)) / .48, 2.)); diffuseColor.rgb *= .66 + .6 * aWolke;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.15, .122, .094) * (.55 + .7 * aF.b), clamp((.22 + .46 * gang) * (.45 + .9 * aM.a), 0., .8)); aNeig = .06 * (aM.rg - .5) + .05 * (aF.rg - .5);`,
+  zink: /* glsl */`
+  // Blech ohne Rost: matte Höfe, dunkle Ränder von nassen Tassen, blank gewischte Bahnen.
+  vec4 wisch = texture2D(uRausch, vec2(vOrt.x * .7, vOrt.z * 5.)); diffuseColor.rgb *= .5 + .55 * aWolke + .22 * wisch.b;
+  float fleck = smoothstep(.62, .8, .6 * aM.a + .4 * aG.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .1, .075), .5 * fleck); aRost = .35 * fleck; aNeig = .035 * (aM.rg - .5) + .03 * (wisch.rg - .5);`,
   matt: /* glsl */`
   diffuseColor.rgb *= .6 + .75 * aWolke; aNeig = .06 * (aM.rg - .5);`,
   papier: /* glsl */`
@@ -289,14 +315,15 @@ const ARTEN: Record<Alterart, string> = {
 export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: THREE.Texture, gewebe?: { karte: { value: THREE.Texture | null }; jeMeter: number; muster: number; /** Farbe von Streifen und Karo. */ streif?: number }) {
   if (m.userData.gealtert || !(m instanceof THREE.MeshStandardMaterial)) return;
   m.userData.gealtert = true;
-  const vorher = m.onBeforeCompile, foto = !!m.userData.foto, bruch = !!m.userData.bruch, streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = art === 'holz' || art === 'stoff', russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
+  const vorher = m.onBeforeCompile, foto = !!m.userData.foto, bruch = !!(m.userData.bruch || m.userData.heil), streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = art === 'holz' || art === 'stoff', russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
+  const mitte = l.mitte ? ` vOrt -= vec3(${l.mitte[0].toFixed(3)}, 0., ${l.mitte[1].toFixed(3)});` : '';
   m.onBeforeCompile = function (s, r) {
     vorher.call(this, s, r);
     Object.assign(s.uniforms, { uRausch: { value: rausch }, uRuss: { value: russ }, uFensterort: { value: new THREE.Vector4(...l.fenster) }, uRaummass: { value: new THREE.Vector4(l.mass[0] / 2 - .06, l.mass[1] / 2 - .06, l.mass[2], l.stark) }, uTuer: { value: l.tuer } },
       art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster }, uStreif: { value: streif ?? new THREE.Color().setRGB(.36, .31, .22) }, uStreif2: { value: streif ?? new THREE.Color().setRGB(.42, .36, .25) } } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOrt, vRicht;${faser ? ' varying vec2 vFaser;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix * vec4(position, 1.)).xyz; vRicht = mat3(modelMatrix) * normal;${faser ? ' vFaser = uv;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix) * normal;${faser ? ' vFaser = uv;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAGE}\n  {${ARTEN[art]}\n  }
   diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= 1. - .82 * clamp(aRuss, 0., 1.);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .165) * (.7 + .5 * aF.b), aStaub * ${art === 'stoff' ? '.18' : art === 'erde' ? '0.' : '.42'});`)
@@ -307,7 +334,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
   };
   // Als Eigenschaft am Werkstoff, damit `entsorgeRaum` die Kachel mit freigibt; beim nächsten Raum lädt sie neu.
   Object.assign(m, { rauschkachel: rausch });
-  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}`; m.needsUpdate = true;
+  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}`; m.needsUpdate = true;
 }
 
 /** Bretter der sechs Streifen aus `haus6/holz` (D1720): 0/1 grau verwittert, 2/3 braun mit offener Maserung, 4/5 abgeblätterter grüner Anstrich.
@@ -321,6 +348,16 @@ export function brettlage(netz: THREE.Mesh, streifen: number, saat: number) {
   const { m, gleich } = STREIFEN[streifen]!, b = 1 / 6, innen = b * .92, weit = Math.max(1e-6, bis - von), mass = Math.min(innen / weit, 1 / (6 * .22)), frei = innen - mass * weit, ab = streifen * b + b * .04 + frei * ((saat * .618) % 1);
   for (let i = 0; i < uv.count; i++) uv.setXY(i, ab + (uv.getX(i) - von) * mass, uv.getY(i) / m + saat * .377);
   netz.userData.gleich = gleich;
+}
+
+/** Legt jedes Holzteil auf ein echtes Brett aus `haus6/holz`: Boden, Wände (`userData.schale`) und Möbel je Sorte. */
+export function verlegeBretter(bau: { gruppe: THREE.Group; holz: THREE.Material }, saat: number, [bau1, bau2, moebel]: readonly [number, number, number]) {
+  const wahl = mulberry(saat ^ 0x3b3b);
+  for (const o of bau.gruppe.children) if (o instanceof THREE.Mesh && o.material === bau.holz) {
+    const wand = o.userData.schale as 'boden' | 'wand' | undefined, sorte = wand === 'boden' ? bau1 : wand === 'wand' ? bau2 : moebel;
+    brettlage(o, sorte + (wahl() < .5 ? 0 : 1), 1 + Math.floor(wahl() * 97));
+    o.userData.ton = new THREE.Color(o.userData.ton ?? 0xffffff).multiply(new THREE.Color(...o.userData.gleich as [number, number, number]));
+  }
 }
 
 /** Fadenlauf in Metern für Stoffteile: Die Kartenlage von Bahnen und Kästen läuft 0 bis 1, hier wird sie über die wahre Länge gestreckt. */

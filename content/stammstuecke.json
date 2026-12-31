@@ -840,7 +840,8 @@
       "varianten": [
         "Blech oder Brett",
         "Breite und Höhe",
-        "Drehung"
+        "Drehung",
+        "glatte Blechplatte"
       ],
       "alt": [],
       "fremd": []
@@ -879,7 +880,8 @@
       "stamm": "src/world/hausrat.ts#kessel",
       "varianten": [
         "Ort",
-        "Drehung"
+        "Drehung",
+        "Farbe"
       ],
       "alt": [],
       "fremd": []
@@ -1497,6 +1499,153 @@
       ],
       "alt": [],
       "fremd": []
+    },
+    {
+      "id": "wandputz",
+      "auch": [
+        "putzwand",
+        "unterputz"
+      ],
+      "stamm": "src/world/wandbelag.ts#putzwand",
+      "varianten": [
+        "Farbe des Anstrichs",
+        "Bruchstellen",
+        "Öffnungen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "oelsockel",
+      "auch": [
+        "oelfarbe"
+      ],
+      "stamm": "src/world/wandbelag.ts#oelsockel",
+      "varianten": [
+        "Höhe",
+        "Farbe",
+        "Abplatzer"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kachelspiegel",
+      "auch": [
+        "wandkachel"
+      ],
+      "stamm": "src/world/wandbelag.ts#kachelspiegel",
+      "varianten": [
+        "Maß der Kachel",
+        "Farbe",
+        "fehlende, gebrochene und gesprungene Kacheln"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "fliesenboden",
+      "auch": [
+        "bodenfliese",
+        "schachboden"
+      ],
+      "stamm": "src/world/wandbelag.ts#fliesenboden",
+      "varianten": [
+        "Maß der Fliese",
+        "zwei Farben",
+        "ausgetretene Mulden",
+        "Feld"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "tresen",
+      "auch": [
+        "theke",
+        "schanktisch"
+      ],
+      "stamm": "src/world/hausrat.ts#theke",
+      "varianten": [
+        "Länge und Tiefe",
+        "Höhe",
+        "Kassetten",
+        "geflicktes Feld",
+        "Holzton"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "zapfsaeule",
+      "auch": [
+        "zapfhahn"
+      ],
+      "stamm": "src/world/hausrat.ts#zapfsaeule",
+      "varianten": [
+        "Ort",
+        "Höhe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "glasflasche",
+      "auch": [
+        "weinflasche"
+      ],
+      "stamm": "src/world/hausrat.ts#glasflasche",
+      "varianten": [
+        "Höhe",
+        "Farbe",
+        "klar oder dunkel"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kreidetafel",
+      "auch": [
+        "schreibtafel",
+        "schultafel"
+      ],
+      "stamm": "src/world/hausrat.ts#kreidetafel",
+      "varianten": [
+        "Maß",
+        "Zahl der Striche",
+        "Strichgröße"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "lampenschirm",
+      "auch": [
+        "blechschirm"
+      ],
+      "stamm": "src/world/hausrat.ts#lampenschirm",
+      "varianten": [
+        "Durchmesser",
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "wischtuch",
+      "auch": [
+        "spuellappen"
+      ],
+      "stamm": "public/stuben/tuch/wischtuch.glb",
+      "varianten": [
+        "Farbe",
+        "Muster",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/stubenstoffe.py#wischtuch"
+      ]
     }
   ]
 }

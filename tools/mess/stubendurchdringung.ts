@@ -19,6 +19,8 @@ const GEWOLLT: readonly [string, string, number, string][] = [
   ['ohne:Fransen', 'pritsche', 6, 'Deckensaum liegt auf dem Tuch'], ['sack', 'sack', 21, 'Säcke drücken sich ein'],
   ['tuerblatt', 'buecher', 5, 'aufgenagelte Leisten unter dem Buch'], ['MODELL kiste', 'MODELL kiste', 6, 'Deckelleiste unter der oberen Kiste'],
   ['topf', 'MODELL regal', 5, 'Henkel am Pfosten'],
+  ['theke', 'raum', 20, 'Sockelbrett läuft in den Boden, damit keine Fuge aufsteht'], ['haengelaterne', 'lampenschirm', 45, 'Haube und Kette stehen im hohlen Schirm'],
+  ['schnur', 'raum', 9, 'fest um die Beinschiene gebunden'], ['schnur', 'MODELL raum/stuhl', 12, 'fest um das Stuhlbein gebunden'],
   ['seil', 'haken', 6, 'Seil liegt im Haken'], ['haken', 'seil', 6, 'Seil liegt im Haken'],
 ];
 let rot = 0;

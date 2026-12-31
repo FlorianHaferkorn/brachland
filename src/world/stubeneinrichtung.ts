@@ -24,7 +24,7 @@ import { norduferboot } from './norduferboot.js';
 import { ANSICHT, RAUM, type InnenArt } from './stube.js';
 import { beziehe, ladeModell, type Stellplatz } from './stubenbild.js';
 import { Stubenbau } from './stubenbau.js';
-import { altere, brettlage, fadenlauf, legeNaegel, naegel, neigung, putzflaeche, rauschkarte, schmutzscheibe, verziehe, verzugsfeld, type Alterart, type Raumlage } from './gebrauch.js';
+import { altere, fadenlauf, legeNaegel, naegel, neigung, putzflaeche, rauschkarte, schmutzscheibe, verlegeBretter, verziehe, verzugsfeld, type Alterart, type Raumlage } from './gebrauch.js';
 import { datei } from './stubendatei.js';
 import { mulberry } from './wandschaden.js';
 
@@ -351,12 +351,7 @@ export function baueEinrichtung(art: InnenArt, id: string, fenster: { mitte: [nu
   for (const o of bau.gruppe.children) if (o instanceof THREE.Mesh && (o.material === bau.stoff || o.material.userData.gewebe)) fadenlauf(o.geometry);
   naegel(bau, bau.gruppe.userData.naegel ?? [], saat);
   // Jedes Holzteil bekommt sein eigenes Brett; Dielen, Wände und Möbel eines Raums aus denselben ein, zwei Sorten.
-  const wahl = mulberry(saat ^ 0x3b3b), [bau1, bau2, moebel] = BRETTER[id] ?? [2, 2, 2];
-  for (const o of bau.gruppe.children) if (o instanceof THREE.Mesh && o.material === bau.holz) {
-    const wand = o.userData.schale as 'boden' | 'wand' | undefined, sorte = wand === 'boden' ? bau1 : wand === 'wand' ? bau2 : moebel;
-    brettlage(o, sorte + (wahl() < .5 ? 0 : 1), 1 + Math.floor(wahl() * 97));
-    o.userData.ton = new THREE.Color(o.userData.ton ?? 0xffffff).multiply(new THREE.Color(...o.userData.gleich as [number, number, number]));
-  }
+  verlegeBretter(bau, saat, BRETTER[id] ?? [2, 2, 2]);
   const feld = verzugsfeld(saat, [b, t, h], PERSON[art]);
   verziehe(bau, feld, saat); legeNaegel(bau);
   // Blinde Scheibe 4 mm vor dem hellen Himmel; der Rahmen deckt ihren Rand.

@@ -480,6 +480,23 @@ def mantel():
     fertig(o, 'mantel', 2600, [fleck(o, (-.27, -.15, -.52), .13, .15)], 53, .06)
 
 
-STUECKE = {'schlitten': schlitten, 'lappen': lappen, 'decke-hang': decke_hang, 'decke-wirr': decke_wirr, 'gefaltet': gefaltet, 'kissen': kissen, 'vorhang': vorhang, 'mantel': mantel}
+def wischtuch():
+    """D1782. Wischtuch, zusammengeknüllt auf der Tresenkante abgelegt; ein Zipfel hängt vorn herunter. Ursprung: Oberkante der Platte an der Vorderkante."""
+    leere()
+    koerper('platte', (0, .245, -.25), (1.4, .49, .5), rund=.006)
+
+    def form(x, y):
+        # Quer in Falten gerafft, längs gestaucht; die vordere Ecke zeigt nach unten.
+        c, s = math.cos(.62), math.sin(.62)
+        a, b = x * c - y * s, x * s + y * c
+        falte = .050 * math.sin(21 * a + 5 * b) + .028 * math.sin(33 * a - 9 * b + 1) + .03 * noise.noise(Vector((x * 7, y * 7, 4)))
+        zusammen = .50 + .22 * max(0, min(1, (b + .1) / .35))
+        return (a * zusammen + .015 * math.sin(9 * b), b * .80 + .055, .075 + falte * (1 if b > -.18 else .5))
+    o = bahn(.50, .62, .0115, form, 61)
+    falle(o, 46, steif=9., biegung=.35)
+    fertig(o, 'wischtuch', 3000, [], 61, .1, 4, .5)
+
+
+STUECKE = {'wischtuch': wischtuch, 'schlitten': schlitten, 'lappen': lappen, 'decke-hang': decke_hang, 'decke-wirr': decke_wirr, 'gefaltet': gefaltet, 'kissen': kissen, 'vorhang': vorhang, 'mantel': mantel}
 for n in wahl or STUECKE:
     STUECKE[n]()

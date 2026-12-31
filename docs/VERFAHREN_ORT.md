@@ -39,6 +39,10 @@ erst, wenn die Messung nichts Offenes mehr meldet. Werkzeug: `../tools/mess/raum
 | 7 | **Selbst hinsehen** | `paar.jpg` in voller Größe neben dem Zielbild und `raum.png` in ganzer Breite, auch die Teile außerhalb des Zielbilds: Falten, Kanten, Schärfe, Schmutz, Schatten | Jeder Unterschied ist behoben oder steht als Abweichung mit Grund in der Akte |
 | 8 | **Zeigen** | Bildpaar an Flo, dazu die offenen Abweichungen in Worten | Höchstens zwei Runden mit Flo, dann entscheidet die Leitung |
 
+**Boden und Wand je Haus begründen (D1782, D1783):** Nicht jeder Raum ist aus Holz. Vor dem Zielbild steht fest, welcher Boden und welche Wand zu
+Haus und Nutzung passen (Fliesen, Platten, gestrichener Putz, Ölsockel, Tapete), und ob die Kamera sie überhaupt zeigt. Beläge kommen aus
+`../src/world/wandbelag.ts`. Zeigt das Spiel mehr als das Zielbild, steht der linke Überstand als `rand` in der Akte.
+
 **Grenzen:** Lage 2 % der Bildbreite, Helligkeit 8 von 100, Farbabstand 10. Eine weitere Grenze gibt es nur je Ding mit
 `grenze` und `grund` in der Akte; weicht nur der Ton ab, steht der Grund in `tonGrund` und das Werkzeug meldet „BEGRÜNDET“. Die
 Grenzen selbst werden nicht gelockert.

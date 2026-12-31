@@ -351,7 +351,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/stubendurchdringung.ts` | D1745, D1762 · Rechnet, ob in den eingerichteten Stuben Möbel ineinander oder in der Wand stecken oder ob eines schwebt. |
 | `mess/raumabgleich.ts` | D1763 · **Innenraum gegen Zielbild messen** ([Ablauf](../docs/VERFAHREN_ORT.md#innenräume-d1763)): `messen` rechnet Kamera und Maße aus dem Bild, `lage` vergleicht den gebauten Raum ohne Browser, `aufnahme` und `ton` prüfen Helligkeit und Farbe je Ding und je Fläche (Wand, Decke, Boden). Eingabe `raum/<ort>.json`. |
 | `mess/stubenstuecke.ts`, `mess/raumbild.html`, `mess/raumbild.tsx` | D1763 · Zerlegt einen Raum in seine Stücke, für Abgleich und Durchdringungsprobe; Aufnahmeseite mit dem Raum allein. |
-| `raum/remise-am-steig.json`, `raum/terrasse-saal.json` | D1763 · Raumakten: Kamera und Umriss jedes Dings im Zielbild, Stammstück, begründete Abweichungen. |
+| `raum/remise-am-steig.json`, `raum/terrasse-saal.json`, `raum/dorf-wirt.json` | D1763 · Raumakten: Kamera und Umriss jedes Dings im Zielbild, Stammstück, begründete Abweichungen. |
 | `mess/wegsuche.ts` | D802 · Kürzester begehbarer Weg auf den Kollisionen und Höhen des Spiels, 2-m-Raster. |
 | `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |
 | `mess/oental-antritt-punkte.json` | D644 · Wegpunkte und Aktionsradien auf dem Landweg im Œntal. |
