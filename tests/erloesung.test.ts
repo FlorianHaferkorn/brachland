@@ -20,8 +20,9 @@ const { folgenDerBegegnung } = await import('../src/spiel/begegnungen.js');
 const { falle, vomTraeger } = await import('../src/spiel/buendel.js');
 const { bossteile } = await import('../src/spiel/dauersude.js');
 const { ERLOESEN, ERLOESEN_AN, bucheErloesung, nurErloesbar } = await import('../src/spiel/erloesung.js');
-const { regentAbgeschlossen, regentenfortschritt, regentenlage } = await import('../src/spiel/heilung.js');
+const { regentAbgeschlossen, regentLebt, regentenfortschritt, regentenlage } = await import('../src/spiel/heilung.js');
 const { mutationBei } = await import('../src/spiel/fortschritt.js');
+const { oentalWegtext } = await import('../src/spiel/oental-wegtext.js');
 const { reinigeKleintier } = await import('../src/spiel/kleintiere.js');
 const { fuelleMarke, hebeMarke, laeuterung, markenFassung, markenLadung, stufeDerMarke } = await import('../src/spiel/marke.js');
 const { baueRevierwelt, istRuhig, istUnberuehrt, regelnAus, revierZustaende, vermerkeBegegnung } = await import('../src/spiel/reviere.js');
@@ -207,4 +208,8 @@ test('Alter Stand mit direkt gereinigtem Regenten: lädt, bleibt geheilt, nichts
   assert.deepEqual([regentenlage(R, s), regentAbgeschlossen(R.id, s), regentenAktionen(R, s, false)], ['geheilt', true, []]);
   assert.equal(regentenfortschritt(R, s, 'sieg'), null);
   assert.deepEqual(bossteile(s).map(t => t.teil), ['abwurf', 'abwurf']);
+  // Mit dem Schalter ist er trotzdem tot: Niemand spricht ihn am leeren Wehr an, dort liegt das Protokoll.
+  assert.deepEqual([regentLebt(R.id, s), regentLebt(R.id, s, false)], [false, true]);
+  assert.equal(regentLebt(R.id, { ...s, besiegt: ['regent:' + R.id] }, false), false);
+  assert.match(oentalWegtext('oental', s)!.text, /Protokoll am Wehr/); assert.doesNotMatch(oentalWegtext('oental', s)!.text, /ansprechen/);
 });

@@ -76,7 +76,7 @@ import { bautVorDerTuer, ladeStubeVor, Stube } from './ui/Stube.js';
 import { beiGeber, holeAb, nimmAn } from './spiel/auftraege.js';
 import { auftragsmarke, beimGeber } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
-import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
+import { fehlende, regentAbgeschlossen, regentLebt, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
 import { Menue } from './ui/Menue.js';
 import { fokussiereSpielfeld, MenueSchalter } from './ui/menueSchalter.js';
 import { besteReittier, REITPROBE, type Reitkandidat } from './spiel/reiten.js';
@@ -944,10 +944,9 @@ function App() {
    * die Ausdehnung der Region — die kommt aus derselben Formel wie das Terrain.
    */
   const regentErledigt = !!stand && regentAbgeschlossen(REGENT_ID, stand);
-  // Der direkt gereinigte Flussvater lebt. Nur beim früheren Kampfsieg
+  // Der direkt gereinigte Flussvater lebt. Nach einem Kampfsieg und immer mit `erloesen=1`
   // hört man am leeren Wehr das Protokoll statt ihn anzusprechen.
-  const amWehrGeblieben = REGENT_ID === 'flussvater' && !!stand?.geheilt?.includes(REGENT_ID)
-    && !stand.besiegt.includes(`regent:${REGENT_ID}`);
+  const amWehrGeblieben = REGENT_ID === 'flussvater' && !!stand && regentLebt(REGENT_ID, stand);
   const regent = useMemo(() => {
     if (!welt) return undefined;
     const ort = regentOrt(REGENT_ID, welt.bbox);
