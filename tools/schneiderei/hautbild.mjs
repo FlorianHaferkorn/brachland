@@ -36,7 +36,7 @@ export async function hautbild(d, { falten, fein, hell, flecken } = HAUT) {
   return zahl / n;
 }
 /** Dreitagebart des Zielbilds: Kiefer gegen Wange gemessen ist er dunkler und kühler (Rot zu Blau 2,5 statt 3,8). Stoppeln als Korn von zwei Bildpunkten. */
-const BART = [.60, .78, .86];
+const BART = [.47, .66, .80];
 const wuerfel = (x, y) => Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1;
 const korn = (i, B) => .72 + .56 * wuerfel(i % B >> 1, Math.floor(i / B / 3)) ** .7;
 /** Dichte je Bildpunkt aus der Lage auf dem Kopf (m, Bindelage): Oberlippe, Mundwinkel, Kiefer, unter dem Kinn auslaufend. */

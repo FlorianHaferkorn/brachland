@@ -16,6 +16,8 @@ import { BAUTEN } from '../../src/spieler/koerpermass.ts';
 import { SCHNEIDER_TOENE } from '../../src/spieler/schneiderstoff.ts';
 import { ausputz } from './ausputz.mjs';
 import { fernhaut, haargrau, hautbild } from './hautbild.mjs';
+import { aermelansatz, hosenschlitz, kartenGlatt } from './glattlegen.mjs';
+import { gesichtsruhe, hautdetail } from './hautdetail.mjs';
 import { halskragen, kopfrahmen } from './halskragen.mjs';
 import { koerperweg } from './koerperweg.mjs';
 import { fernform, kopfform, kopforte } from './kopfform.mjs';
@@ -191,7 +193,7 @@ const vorlage = netz(fertig, 'SchneiderKleid'), extras = knoten(fertig, 'Schneid
 const nah = await io.read(HELD + 'm-wirt-fein.glb'), fern = await io.read(HELD + 'm-wirt-fern.glb');
 const vorKopf = kopforte(nah); kopfform(nah);
 console.log('Kopfform fern', fernform(fern, vorKopf, kopforte(nah)));
-await hautbild(nah); haargrau(nah); console.log('Haut fern', fernhaut(fern), 'Ecken');
+gesichtsruhe(nah); await hautbild(nah); haargrau(nah); console.log('Hände und Hals', await hautdetail(nah), 'Bildpunkte'); console.log('Haut fern', fernhaut(fern), 'Ecken');
 const gelenke = d => d.getRoot().listSkins()[0].listJoints();
 const nr = new Map(gelenke(nah).map((b, i) => [b.getName(), i])), alt = gelenke(fertig).map(b => nr.get(b.getName()));
 assert(alt.every(i => i !== undefined));
@@ -223,7 +225,7 @@ const teilVon = new Map();
 for (const [name, [ab, l]] of Object.entries(extras.bahnen)) for (const i of kleid.getIndices().getArray().subarray(ab, ab + l)) teilVon.set(i, name);
 const amFoerster = rigF.ziehe(ecken, G), alterStand = matrizen(amFoerster), weg = await koerperweg(LAGER + 'foerster-koerper', LAGER + 'wirt-kleid');
 const lagen = new Map(), standN = [];
-let groesster = 0, rahmen;
+let groesster = 0, rahmen, ansatz;
 const stand = reihe.map(i => {
   const p = amFoerster.getVertexPosition(i, new T.Vector3()), n = vektor(N, i).transformDirection(alterStand(i)), rumpf = /^(weste|hose)-/.test(teilVon.get(i) ?? '');
   // Ecken an Nähten und Bildkanten liegen mehrfach da und wandern gemeinsam.
@@ -252,6 +254,7 @@ for (const [i, name] of teilVon) if (/^weste-.*knoepfe/.test(name)) stand[i].z -
   console.log('Kragen: Kopf', rahmen.mal.toFixed(3), 'mal so breit wie im Vorbild, Kinn', rahmen.kinn.toFixed(3));
   const haut = new MeshBVH(new T.BufferGeometry().setFromPoints(Q.map(q => rahmen.hin(q))).setIndex(Array.from(k.getIndices().getArray())));
   for (const p of stand) rahmen.hin(p.divideScalar(MAL));
+  ansatz = aermelansatz({ P: stand, N: standN, bahnen: felder });
   const { umkehren, leiste, knopf: kragenknopf, zweiter: knopf, naht } = halskragen({ P: stand, N: standN, bahnen: felder, faden: kleid.getAttribute('TEXCOORD_1'), farbe: kleid.getAttribute('COLOR_0'), haut, eigen: true });
   // Unter dem früheren Kragen ist die Verdeckung schwarz gebacken, das neue Leistenende hat gar kein eigenes Bild.
   // Das Vorderteil nimmt ein ruhiges Stück von anderer Stelle des Hemds, als eine zusammenhängende Fläche im Maßstab des Tuchs (D1767).
@@ -296,6 +299,7 @@ for (const [i, name] of teilVon) if (/^weste-.*knoepfe/.test(name)) stand[i].z -
     { const m = kragenknopf.reduce((q, i) => q.add(stand[i]), new T.Vector3()).divideScalar(kragenknopf.length), hin = new T.Vector3(mx - m.x, 0, -m.z).setLength(.009); for (const i of kragenknopf) stand[i].add(hin); }
   }
   for (const p of stand) rahmen.her(p).multiplyScalar(MAL);
+  hosenschlitz({ P: stand, N: standN, bahnen: felder }); // in Metern am Wirt, deshalb erst nach der Rückrechnung
   // Knopf und Leiste trugen die Gewichte des hohen Försterkragens und verschwanden in Bewegung hinter dem Hemd. Sie folgen jetzt dem Stoff unter sich.
   const hemd = [...new Set(Object.keys(felder).filter(n => /^hemd-vorderteil/.test(n)).flatMap(n => felder[n]))].filter(i => stand[i].z < 0 && stand[i].y > 1.38 * MAL);
   const darunter = p => hemd.reduce((a, i) => p.distanceToSquared(stand[i]) < p.distanceToSquared(stand[a]) ? i : a), mitte = knopf.reduce((q, i) => q.add(stand[i]), new T.Vector3()).divideScalar(knopf.length);
@@ -432,6 +436,7 @@ const bild = t => nah.createTexture(t.getName()).setMimeType(t.getMimeType()).se
 const orm = bild(von.getMetallicRoughnessTexture()).setMimeType('image/webp');
 const bilder = await karten(stoffe);
 const uv = reihe.map(i => kleid.getAttribute('TEXCOORD_0').getElement(i, []));
+kartenGlatt({ I: kleid.getIndices().getArray(), uv, bahnen: extras.bahnen, gewicht: ansatz }, bilder, texel);
 bilder.farbe = await abrieb(stand, standN, uv, kleid.getIndices().getArray(), extras.bahnen, bilder, entfernt, [...besatz.taschen, ...besatz.knoepfe]);
 const normalbild = bild(von.getNormalTexture()).setMimeType('image/webp').setImage(await sharp(bilder.normale, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 82, smartSubsample: true }).toBuffer());
 orm.setImage(await sharp(bilder.orm, { raw: { width: bilder.breite, height: bilder.breite, channels: 3 } }).webp({ quality: 60, smartSubsample: true }).toBuffer());

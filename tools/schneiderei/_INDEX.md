@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-30
+last-reviewed: 2026-12-31
 shelf-life-days: 90
 owns: *.mjs, *.py
 ---
@@ -45,6 +45,8 @@ node --import tsx tools/schneiderei/wirt.mjs
 | `hautbild.mjs` | Haut und Haar des Wirts nach dem Zielbild (D1767): Falten und Stoppeln milder, Haut heller, Schläfen grau, nah und fern. Werte in `HAUT` |
 | `knopfleiste.mjs` | D1767 · Fünf Knöpfe und fünf genähte Knopflöcher der Weste an den Stellen der Vorlage. |
 | `taschen.mjs` | D1739, D1767 · Taschenleisten mit Dicke, Wulst und Steppnaht. |
+| `hautdetail.mjs` | Hände, Hals und Lidstand des Wirts (D1767): Adern, Knöchel, Schmutz und Halsfalten als Farbe und Relief, Lider tiefer, Brauen gelöst, Wange und Kieferrand hängen. Werte in `RUHE` und `HANDTON` |
+| `glattlegen.mjs` | Ärmelansatz glatt von der Schulter, Schlitzleiste an der Hose, Karten dort beruhigt (D1767). Glättung ohne Schrumpfen, sonst wird die Schulter schmaler |
 | `halskragen.mjs` | D1739 · Offener Hemdkragen am Hals des Wirts. `kopfrahmen` rechnet die Tafeln auf Kinn und Ohrbreite des jeweiligen Kopfes um (D1767). |
 | `stiefel.mjs` | D1767 · Echter Stiefel der Figur im Stand als Auflage für den Hosensaum, Ausgabe `stiefel.json` neben `koerper.glb`. |
 | `kragen.mjs` | D1710 · Umlegekragen, offener Knopf und Leistenanschluss der Schneider-Nahfigur. Aufruf über `einkleiden.mjs --ausputz` oder den vollständigen Bau. |

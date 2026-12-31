@@ -131,3 +131,18 @@ test('Der Besatz am Unterarm folgt dem Ärmel, nicht dem Rumpf', async () => {
   const rumpf = arm.map(i => J.getElement(i, []).reduce((s, b, m) => s + (/^(pelvis|spine|thigh)/.test(namen[b]) ? W.getElement(i, [])[m] : 0), 0));
   assert(Math.max(...rumpf) < .05, `Rumpfgewicht ${Math.max(...rumpf).toFixed(2)}`);
 });
+
+test('Die Schlitzleiste liegt an der Hose und endet über dem Schritt', async () => {
+  // Sie lief als freier Zipfel unter dem Schritt weiter (D1767, Runde nach dem ersten Bildvergleich).
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const d = await io.read((process.env.SCHNEIDER_ORDNER ?? 'public/figuren/held') + '/m-wirt-schneider.glb');
+  const k = d.getRoot().listNodes().find(n => n.getName() === 'SchneiderKleid')!, p = k.getMesh()!.listPrimitives()[0];
+  const I = p.getIndices()!.getArray()!, J = p.getAttribute('JOINTS_0')!, W = p.getAttribute('WEIGHTS_0')!, P = p.getAttribute('POSITION')!;
+  const rig = await skelett(d, 'wirtSchneider'), namen: string[] = rig.gelenke.map((b: { getName(): string }) => b.getName()), alle = Array.from({ length: P.getCount() }, (_, i) => i);
+  const netz = rig.ziehe(alle.map(i => new T.Vector3().fromArray(P.getElement(i, []))), alle.map(i => J.getElement(i, []).map((b, m) => [namen[b], W.getElement(i, [])[m]] as [string, number]).filter(([, w]) => w > 0)));
+  const ort = alle.map(i => netz.getVertexPosition(i, new T.Vector3()) as T.Vector3), bahnen = k.getMesh()!.getExtras().bahnen as Record<string, [number, number]>, ecken = (r: RegExp) => Object.entries(bahnen).filter(([n]) => r.test(n)).flatMap(([, [a, l]]) => Array.from(I.slice(a, a + l)));
+  const hose = new MeshBVH(new T.BufferGeometry().setFromPoints(ort).setIndex(ecken(/^hose-(vorderteil|hinterteil)/))), leiste = [...new Set(ecken(/^hose-besatz-schlitzleiste/))];
+  assert(leiste.length > 100); const ab = Math.max(...leiste.map(i => hose.closestPointToPoint(ort[i])!.distance)), tief = Math.min(...leiste.map(i => ort[i].y)), hoch = Math.max(...leiste.map(i => ort[i].y));
+  assert(ab < .006, `steht ${(1000 * ab).toFixed(1)} mm ab`); assert(hoch - tief < .13, `reicht ${(1000 * (hoch - tief)).toFixed(0)} mm weit`);
+});

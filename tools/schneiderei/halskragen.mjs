@@ -14,6 +14,10 @@ const kurve = (tab, x) => { let k = 1; while (k < tab.length - 1 && tab[k][0] < 
 const UMBRUCH = [[0, 1.476], [2, 1.486], [4, 1.500], [6, 1.516], [9, 1.542], [12, 1.563], [15, 1.575], [18, 1.581], [27, 1.586], [36, 1.588]];
 /** Am eigenen Körper liegt die Oberkante seitlich höher, im Zielbild unter dem Kiefer (D1767). */
 const HOCH = 0.006;
+/** Weiches, oft gewaschenes Leinen: Das Blatt wellt sich um 1,8 mm, statt als Platte zu liegen (Setzung nach g150-wirt-ganz-01). */
+const WELLE = .0018;
+/** Offen getragen steht der Bruch vorn weiter auf: Marke, Winkel (Grad), Abstand vom Hals (m). */
+const OFFEN = [[0, 0, 0], [2, 0, 0], [4, 4, .003], [6, 7, .006], [9, 6, .012], [12, 3, .006], [15, 1, .001], [18, 0, 0], [36, 0, 0]];
 /** So weit rückt die Ansatznaht auf den Umbruch zu: Im Bild ist vom Steg nur ein Streifen von 14 mm zu sehen. */
 const ANSATZ = [[0, 0], [2, .3], [4, .5], [6, .52], [9, .4], [12, .2], [15, .05], [18, 0], [36, 0]];
 /** Saum des Blatts: Marke, Abstand zur Halsmitte, Höhe (vorn) oder Tiefe (ab der Schulter). Spitze 0,56 neben und 0,32 unter dem Kinn. */
@@ -61,6 +65,8 @@ export function halskragen({ P, N, bahnen, faden, farbe, haut, eigen = false }) 
     return v().set(MITTE + r * Math.sin(w), y, TIEFE - r * Math.cos(w));
   });
   for (let lauf = 0; lauf < 4; lauf++) { const b = umbruch.map(p => p.clone()); for (let a = 1; a < 26; a++) { const m = b[a - 1].clone().add(b[a + 1]).multiplyScalar(.5); umbruch[a].x += .5 * (m.x - b[a].x); umbruch[a].z += .5 * (m.z - b[a].z); } }
+  // Offen getragen klappt das Blatt vorn weiter auf: Seine innere Ecke liegt im Bild 33 statt 22 % der Kopfbreite neben der Mitte.
+  if (eigen) for (let a = 0; a < 27; a++) { const n = vornan(a), p = umbruch[a], w = Math.atan2(p.x - MITTE, TIEFE - p.z), z = w + Math.sign(w) * kurve(OFFEN.map(([m, g]) => [m, g]), n) * Math.PI / 180, r = Math.hypot(p.x - MITTE, p.z - TIEFE) + kurve(OFFEN.map(([m, , b]) => [m, b]), n); p.x = MITTE + r * Math.sin(z); p.z = TIEFE - r * Math.cos(z); }
   naht.forEach((p, a) => p.lerp(umbruch[a], kurve(ANSATZ, vornan(a))));
   // Offen getragen endet der Ausschnitt an der Spitze des V. Der Stoff gibt über 80 mm nach.
   if (eigen) naht.forEach((p, a) => { const n = vornan(a), hoch = umbruch[a].y - .004 - .0012 * n; if (n <= 9) p.y = Math.min(p.y, T.MathUtils.lerp(hoch, p.y, stufe(5, 9, n))); });
@@ -166,7 +172,7 @@ export function halskragen({ P, N, bahnen, faden, farbe, haut, eigen = false }) 
   const saum = umbruch.map((ab, a) => {
     const n = vornan(a); if (n < BLATT) return null;
     const hier = SAUM.find(([m]) => m === n), s = Math.sign(ab.x - MITTE);
-    if (hier) { const [, w0, y, z] = hier, w = w0 * (eigen ? T.MathUtils.lerp(.92, .90, stufe(9, 15, n)) : 1), x = MITTE + s * w, t = baum.raycastFirst(y ? new T.Ray(v().set(x, y, -1), v().set(0, 0, 1)) : new T.Ray(v().set(x, 2, z), v().set(0, -1, 0)), T.DoubleSide); if (t) return heraus(t.point.clone(), .004); }
+    if (hier) { const [, w0, y0, z] = hier, y = y0 && eigen ? y0 - .0165 : y0, w = w0 * (eigen ? T.MathUtils.lerp(.93, .85, stufe(9, 15, n)) : 1), x = MITTE + s * w, t = baum.raycastFirst(y ? new T.Ray(v().set(x, y, -1), v().set(0, 0, 1)) : new T.Ray(v().set(x, 2, z), v().set(0, -1, 0)), T.DoubleSide); if (t) return heraus(t.point.clone(), .004); }
     // Im Nacken deckt das Blatt die Ansatznaht um 16 mm.
     return heraus(naht[a].clone().addScaledVector(radial(ab), .014).setY(naht[a].y - (eigen ? .026 : .016)), .004);
   });
@@ -177,10 +183,17 @@ export function halskragen({ P, N, bahnen, faden, farbe, haut, eigen = false }) 
     for (let j = 0; j <= 4; j++) { const w = Math.PI * j / 4; reihe.push(ab.clone().addScaledVector(aus, r * (1 - Math.cos(w))).addScaledVector(auf, r * Math.sin(w))); }
     const bruch = reihe.at(-1);
     if (!saum[a]) reihe.push(...[.2, .4, .6, .8, 1].map(f => bruch.clone().addScaledVector(auf, -.0025 * f)));
-    else { const luft = radial(ab).multiplyScalar(.7).add(v().set(0, .45, n < 18 ? -.5 : 0)).normalize(); reihe.push(...[.12, .32, .55, .78, 1].map(f => heraus(bruch.clone().lerp(saum[a], f).addScaledVector(luft, (eigen ? T.MathUtils.lerp(.008, 0.003, stufe(9, 15, n)) : .008) * Math.sin(Math.PI * f ** .7)), eigen && n < 15 ? .0035 + .003 * f : .0035))); }
+    else { const luft = radial(ab).multiplyScalar(.7).add(v().set(0, .45, n < 18 ? -.5 : 0)).normalize(); reihe.push(...[.12, .32, .55, .78, 1].map(f => heraus(bruch.clone().lerp(saum[a], f).addScaledVector(luft, (eigen ? T.MathUtils.lerp(.0105, .0045, stufe(9, 15, n)) : .008) * Math.sin(Math.PI * f ** .7) + (eigen ? WELLE * Math.sin(a * 1.15 + 2.2 * f) * f * (1 - .5 * f) * stufe(8, 12, n) : 0)), eigen && n < 15 ? .0035 + .003 * f : .0035))); }
     return reihe;
   });
 
+  // Vorderkante leicht nach unten gebogen, Spitze rund statt als scharfes Dreieck.
+  if (eigen) for (const a of [0, 1].map(k => umbruch.findIndex((_, i) => vornan(i) === BLATT && (i > 13) === !!k))) {
+    const g = gitter[a], b = gitter[a < 13 ? a + 1 : a - 1], spitze = g[10].clone();
+    for (let j = 6; j < 10; j++) g[j].y -= .005 * Math.sin(Math.PI * (j - 5) / 5);
+    g[10].lerp(g[8], .22).lerp(b[10], .14); g[9].lerp(spitze, .12);
+    for (let j = 6; j < 11; j++) heraus(g[j], .0045);
+  }
   // Auf der Schulter geht das Blatt von der Weste auf das Hemd über. Ohne Ausgleich längs des Kragens stand dort eine Ecke ab.
   for (let lauf = 0; lauf < 2; lauf++) { const b = gitter.map(r => r.map(p => p.clone())); for (let a = 1; a < 26; a++) if (vornan(a) >= 15) for (let j = 6; j < 11; j++) heraus(gitter[a][j].lerp(b[a - 1][j].clone().add(b[a + 1][j]).multiplyScalar(.5), .5 * (j - 5) / 5), .003); }
   // Zwischen zwei Marken liegen bis 35 mm: auch dort über dem Stoff bleiben, sonst sticht der Besatz der Weste durch.
@@ -260,7 +273,7 @@ export function halskragen({ P, N, bahnen, faden, farbe, haut, eigen = false }) 
   const normale = (a, j) => { const q = gitter[Math.min(a + 1, 26)][j].clone().sub(gitter[Math.max(a - 1, 0)][j]), h = gitter[a][Math.min(j + 1, 10)].clone().sub(gitter[a][Math.max(j - 1, 0)]), n = v().crossVectors(h, q).normalize(); return j >= 1 && j <= 5 ? n.copy(gitter[a][j]).sub(gitter[a][1].clone().lerp(gitter[a][5], .5)).normalize() : n; };
   for (const i of alle) {
     const [a, j] = platz.get(i), n = normale(a, j), g = gitter[a], w = [0]; for (let k = 1; k < 11; k++) w.push(w.at(-1) + g[k].distanceTo(g[k - 1]));
-    P[i].copy(g[j]).addScaledVector(n, seite.get(i) * DICKE);
+    P[i].copy(g[j]).addScaledVector(n, seite.get(i) * (eigen ? .0013 : DICKE));
     faden.setElement(i, [lauf[a], 1 - (w[10] - w[j])]);
     if (kanten.has(i) && !flaeche.includes(i)) continue;
     N[i].copy(n).multiplyScalar(seite.get(i));
