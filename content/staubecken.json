@@ -34,7 +34,12 @@
     },
     "einlass": [1040, 884],
     "verhau": { "hoch": 2.6, "tief": 5.5, "lagen": 6, "treiber": 46, "saum": 0.3 },
-    "auslauf": { "grundlage": "D1367. Nach dem Sieg: von 46,5 auf 43,6 m, den Pegel des Südarms am Lager (43,3 bis 43,5 m).", "tiefe": 2.9, "dauer": 45 },
+    "auslauf": {
+      "grundlage": "D1367, D1813. Nach dem Sieg: von 46,5 auf 43,6 m, den Pegel des Südarms am Lager (43,3 bis 43,5 m). Fläche aus dem Höhenfeld gemessen. Beiwert: breite Schwelle 1,705 mal 0,92 für Reibung und Einschnürung (Bos; USBR Water Measurement Manual). Zeiten in Sekunden nach dem Fallen des Flussvaters: Er liegt bis 17 still; ab 19 schiessen Strahlen an ihm vorbei, bei 27 bricht der Leib im mittleren Feld, danach reissen die Stämme der äusseren Felder.",
+      "tiefe": 2.9, "bachhoehe": 0.45, "beiwert": 1.57, "weite": 5.4,
+      "flaeche": [6168, 4908, 3976, 3348, 2916, 2596, 2284, 2044, 1808, 1656, 1468],
+      "felder": [{ "bruch": 30.5, "dauer": 1.6 }, { "strahl": 19, "spalt": 0.08, "bruch": 27, "dauer": 0.7 }, { "bruch": 33, "dauer": 1.6 }]
+    },
     "rinne": { "von": [1069.5, 868.8], "bis": [1084.5, 861.9], "tiefe": 4.4, "sohle": 1.9, "hang": 6.4, "kante": 4.5, "welle": 0.3 },
     "bank": { "grundlage": "D1368. Anlandung an der Flanke des Tiers: kniehoch überspült, Böschung 1 : 2 statt einer Wand.", "seite": 1, "breit": 4.8, "tief": 0.42, "flach": 0, "vor": 0, "hinter": -2.6, "boesch": 1.8 },
     "schlick": 0.15,

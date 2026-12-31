@@ -534,7 +534,7 @@ owns: *.ts, *.tsx
 | `world/welspilz.ts` | D1789: leuchtende Pilzfäden in der Haut des langen Flussvaters, ihr Erlöschen im Tod, der Zerfall des Leibs und die treibenden Flocken |
 | `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. D1366: Schwemmsaum der Überschwemmung; der Verhau steht seit D1367 in `world/treibholz.ts`. |
 | `world/treibholz.ts` | D1367 (`?flut=1`): Lage der Stämme, Wurzelteller, Äste und Stäbe im Holzverhau und auf dem Hochwasser, mit Treibweg, Ruhelage nach dem Auslaufen und Sperrkreisen für die Kollision. D1530 ergänzt die gemeinsame Fahrt und den Kontakt beim Schwimmen. Ohne three.js. |
-| `world/flutpegel.ts` | D1367 (`?flut=1`): gemeinsamer Pegel der Überschwemmung und sein Fall nach dem Sieg; Wasser, Schlammrand und Deckel lesen denselben Wert. Ohne three.js. |
+| `world/flutpegel.ts` | D1367 (`?flut=1`): gemeinsamer Pegel der Überschwemmung und sein Fall nach dem Sieg; Wasser, Schlammrand und Deckel lesen denselben Wert. D1813: `FELDOFFEN` (0 bis 1 je Wehrfeld) und `FELDSTROM` (m³/s), der Pegel folgt nur daraus. Ohne three.js. |
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |
