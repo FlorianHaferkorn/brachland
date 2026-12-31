@@ -1,4 +1,7 @@
-import ankunft from '../../content/orte/torfstadel/ankunft.json';
+import ankunftDatei from '../../content/orte/torfstadel/ankunft.json';
+import { satzfassung } from './saetze.js';
+
+const ankunft = satzfassung('content/orte/torfstadel/ankunft.json', ankunftDatei);
 
 /** Der Hinweis gehört zur bestätigten Ankunft am Südrand, solange beide Orte unbekannt sind. */
 export function fahlmoosAnkunftshinweis(

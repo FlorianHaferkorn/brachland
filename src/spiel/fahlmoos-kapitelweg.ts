@@ -3,22 +3,25 @@ import karteRoh from '../../content/auftraege/die-karte-hinter-glas.json';
 import gelegeRoh from '../../content/auftraege/ein-gelege-ohne-fahl.json';
 import torfkernRoh from '../../content/auftraege/was-unter-dem-torf-bruetet.json';
 import hinterauerRoh from '../../content/orte/torfhuette-stecherin.json';
-import texte from '../../content/orte/torfhuette-stecherin/kapitelwege.json';
+import texteDatei from '../../content/orte/torfhuette-stecherin/kapitelwege.json';
 import brutmutterRoh from '../../content/regenten/brutmutter.json';
 import { Auftrag, Ort, Regent } from '../data/schema.js';
 import { beiGeber } from './auftraege.js';
 import { fahlmoosAuftragstaten, fahlmoosHeilhinweis } from './fahlmoos-heilweg.js';
-import { regentenlage } from './heilung.js';
+import { fehlende, regentenlage } from './heilung.js';
 import type { Molchweg } from './fahlmoos-zuwanderung.js';
 import type { Spielstand } from './spielstand.js';
+import { satzfassung } from './saetze.js';
 
-const HINTERAUER = Ort.parse(hinterauerRoh);
-const BRUTMUTTER = Regent.parse(brutmutterRoh);
-const KARTE = Auftrag.parse(karteRoh);
+const texte = satzfassung('content/orte/torfhuette-stecherin/kapitelwege.json', texteDatei);
+
+const HINTERAUER = Ort.parse(satzfassung('content/orte/torfhuette-stecherin.json', hinterauerRoh));
+const BRUTMUTTER = Regent.parse(satzfassung('content/regenten/brutmutter.json', brutmutterRoh));
+const KARTE = Auftrag.parse(satzfassung('content/auftraege/die-karte-hinter-glas.json', karteRoh));
 const ETAPPEN = [
   { auftrag: KARTE, ...texte.karte },
-  { auftrag: Auftrag.parse(gelegeRoh), ...texte.eiprobe },
-  { auftrag: Auftrag.parse(torfkernRoh), ...texte.torfkern },
+  { auftrag: Auftrag.parse(satzfassung('content/auftraege/ein-gelege-ohne-fahl.json', gelegeRoh)), ...texte.eiprobe },
+  { auftrag: Auftrag.parse(satzfassung('content/auftraege/was-unter-dem-torf-bruetet.json', torfkernRoh)), ...texte.torfkern },
 ];
 const AUFTRAEGE = ETAPPEN.map(etappe => etappe.auftrag);
 
@@ -49,7 +52,8 @@ export function fahlmoosKapitelweg(
 
   const gelegeweg = fahlmoosHeilhinweis(HINTERAUER.id, stand);
   if (gelegeweg) return { titel: texte.heilung.titel, text: gelegeweg };
-  if (heilung === 'wahl') return texte.heilung.wahl;
+  // D1802: Muss man sie nur noch stellen, gilt der Weg mit allen drei Proben genauso.
+  if (heilung === 'wahl' || (heilung === 'unbesiegt' && !fehlende(BRUTMUTTER, stand).length)) return texte.heilung.wahl;
 
   const etappe = ETAPPEN.find(e => e.auftrag.id === naechster?.auftrag.id);
   if (!naechster || !etappe) {

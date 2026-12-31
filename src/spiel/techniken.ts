@@ -17,9 +17,10 @@ import { istLeergetoetet, istRuhig, revierZustaende, type Revierregeln, type Rev
 import { istNachgewachsen, type Stelle } from './kraeuter.js';
 import type { Spielstand } from './spielstand.js';
 import type { Tauschzeile } from './tausch.js';
+import { satzfassung } from './saetze.js';
 
 export const TECHNIKEN_AN = schalterAn('techniken');
-export const TECHNIKEN = Techniken.parse(TECHNIKEN_ROH);
+export const TECHNIKEN = Techniken.parse(satzfassung('content/techniken.json', TECHNIKEN_ROH));
 const JE = OEKONOMIE_ROH.erfahrung;
 /** Was heute wirkt. Der Rest wartet auf Messung oder Einbau (Ledger G-206). */
 export const WIRKT: ReadonlySet<string> = new Set(['wundblick', 'ruhige-hand', 'zweiter-griff', 'faehrte', 'sammlerblick', 'nachsetzen', 'wechsel-im-fluss', 'zweite-beigabe', 'langer-atem', ...(SCHLEICHEN_AN ? ['leiser-tritt'] : [])]);

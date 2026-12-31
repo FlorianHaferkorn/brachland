@@ -8,13 +8,13 @@ export function reinigungsreserve(
   vorkommen: readonly Vorkommen[],
   kreatur: string,
   fortschritt: { ist: number; soll: number },
-  stand: { gefangen: readonly string[]; besiegt: readonly string[]; gereinigt: readonly string[] },
+  stand: { gefangen: readonly string[]; besiegt: readonly string[]; gereinigt: readonly string[]; erloest?: readonly string[] },
   region: string,
   befallen: (saatId: string) => boolean,
   erreichbarkeit: (v: Vorkommen) => Erreichbarkeit,
 ) {
   const fehlt = Math.max(0, fortschritt.soll - fortschritt.ist);
-  const verbraucht = lokaleVorkommenVermerke([...stand.gefangen, ...stand.besiegt, ...stand.gereinigt], region);
+  const verbraucht = lokaleVorkommenVermerke([...stand.gefangen, ...stand.besiegt, ...stand.gereinigt, ...stand.erloest ?? []], region);
   const erreichbar: string[] = [], ungeprueft: string[] = [];
   for (const v of vorkommen) {
     if (v.kreatur !== kreatur || verbraucht.has(v.id) || !befallen(vorkommenSaatId(v.id))) continue;

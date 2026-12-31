@@ -1,0 +1,14 @@
+{
+  "abBefallstufe": 3,
+  "ausgenommen": ["zuchtlinie"],
+  "zaehltAls": "eigen",
+  "zaehltFuerBesiege": true,
+  "zaehltFuerLaeuterung": ["tier", "verhaerteter"],
+  "zaehltFuerMoenche": "gereinigt",
+  "bossteil": "abwurf",
+  "texte": {
+    "kampf": "erlöst",
+    "nachKampf": "Das Tier ist erlöst.",
+    "kleintier": "erlöst"
+  }
+}

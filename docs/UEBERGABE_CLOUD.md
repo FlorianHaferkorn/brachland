@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-24
+last-reviewed: 2026-12-31
 shelf-life-days: 30
 ---
 # Übergabe des Cloud-Strangs (Branch `claude/cloud-spiel`)
@@ -16,6 +16,78 @@ Flo will ein ruhigeres Tempo. Paket 52 ist das letzte, danach ruht der Strang. L
 2. Paket 52: Lösung 1 oder 2 wählen und einbauen (gehört in `src/kampf/`).
 3. Schalterfreigaben und offene Fragen A-81 bis A-85 sowie G-200 bis G-209, dazu die M1-Listen der Pakete unten.
 4. Funde vom M1 zu `?bewohner=1` abarbeiten, sobald welche kommen.
+
+## Paket Texte zu D1802 — Sätze, die den Flussvater noch heilen lassen, 31.12.2026
+
+Stand 31.12.2026, geprüft gegen `leitung/story-sprache` nach der Zusammenführung mit `a4847922`. **Nichts davon ist eingesetzt.** Es gehört in denselben Schritt wie die neue Regel im Code (D1774: Regenten kann man nur erlösen; Umsetzung im Windows-Chat unter D1802). Jeder alte Satz kommt in seiner Datei genau einmal vor. Alle neuen Sätze halten die Längengrenzen ein.
+
+### 1. Ersetzen
+
+**1. `content/auftraege/was-im-stau-liegt.json`**, questsprache.text
+- Alt: Wenn Sie den Flussvater dort stellen oder mit den drei Proben reinigen, müsste der Zulauf wieder richtig laufen.
+- Neu: Der Flussvater steckt dort drin und wird nicht mehr gesund. Wenn Sie ihn erlösen, müsste der Zulauf wieder richtig laufen.
+
+**2. `content/auftraege/der-kern-im-stau.json`**, questsprache.text
+- Alt: Wenn Sie ihn direkt reinigen, lassen Sie’s drin. Sonst bringen Sie’s mir ganz, dann gieß ich’s in Harz.
+- Neu: Wenn Sie ihn erlöst haben, bringen Sie’s mir ganz, dann gieß ich’s in Harz.
+
+**3. `content/gespraeche/werkstor.json`**, questsprache › nach-wehr-weg, Fassung 1
+- Alt: Der läuft verkehrt, solang der Flussvater davorliegt. Stellen Sie ihn am Wehr. Wenn Sie ihn reinigen wollen, holen Sie vorher die drei Proben.
+- Neu: Der läuft verkehrt, solang der Flussvater im Wehr steckt. Gesund wird der nicht mehr. Gehen Sie hin und erlösen Sie ihn.
+
+**4. `content/strecken/weg-nach-brannburg/heimkehr.json`**, flussvater.text
+- Alt: Dort liegt der Flussvater. Sie können sich ihm stellen oder ihn mit drei Reinkulturen reinigen.
+- Neu: Dort steckt der Flussvater im mittleren Feld. Gesund wird er nicht mehr, Sie können ihn nur noch erlösen.
+
+**5. `content/strecken/weg-nach-brannburg/heimkehr.json`**, wehrBereit.text
+- Alt: Dort können Sie den Flussvater direkt reinigen oder sich ihm stellen.
+- Neu: Erlösen Sie dort zuerst den Flussvater. Danach setzen Sie die Reinkulturen ein, damit die Tiere im Tal gesund werden.
+
+**6. `content/orte/torfhuette-stecherin/kapitelwege.json`**, nordhangSuche.text
+- Alt: Reinigen Sie die noch fehlenden Myzelmolche vor der Heilung des Flussvaters.
+- Neu: Reinigen Sie die noch fehlenden Myzelmolche, bevor Sie am Stauwehr die Reinkulturen einsetzen.
+
+**7. `content/orte/torfhuette-stecherin/kapitelwege.json`**, heilung.wahl.text (Brutmutter, gleiche Regel)
+- Alt: Dort können Sie die Brutmutter mit den Reinkulturen reinigen oder sich ihr stellen. Nach einem Sieg lassen sich die Reinkulturen auch später einsetzen.
+- Neu: Dort stellen Sie sich der Brutmutter. Gesund wird sie nicht mehr, Sie können sie nur noch erlösen. Danach setzen Sie die Reinkulturen ein, auch später noch.
+
+### 2. Beschriftungen im Code
+
+| Datei | Stelle | Alt | Neu |
+|---|---|---|---|
+| `src/spiel/auftraege.ts` | zielText, Ziel „regent“ | den Regenten stellen oder reinigen | den Regenten erlösen |
+| `src/spiel/auftraege.ts` | zielText, erledigt | Regent besiegt | Regent erlöst |
+| `src/ui/regentenEingabe.ts` | Knopf `reinigen` | Mit Reinkulturen reinigen | entfällt |
+| `src/main.tsx` | Knopf in der Regentenkarte (Zeile 2832) | Mit Reinkulturen reinigen | entfällt |
+
+### 3. Nur noch für alte Spielstände
+
+Diese Sätze erscheinen nur, wenn jemand den Flussvater direkt gereinigt hat (`"direkt": true`). Nach der neuen Regel kommt niemand mehr neu dorthin.
+
+| Datei | Stelle | Satz |
+|---|---|---|
+| `content/gespraeche/werkstor.json` | questsprache › nach-wehr-weg, Antwort | „Ich hab ihn gereinigt. Er lebt.“ |
+| `content/gespraeche/pegelwartin.json` | questsprache › s4-klinge, Fassung 0 | Ja. Und jetzt lebt er noch. Wenn das wiederkommt wie bei unserem Kalb? |
+| `content/gespraeche/schmiedin.json` | nach-kern-da und nach-kern-fertig, Antwort | „Ich habe es ihm gelassen.“ |
+| `content/gespraeche/schmiedin.json` | nach-kern-gelassen | Dann hat er es noch. Na ja, herausschneiden hätte ich es auch nicht mögen. |
+| `content/gespraeche/schmiedin.json` | questsprache › nach-kern-gelassen | Gut. Beim Rausschneiden wär der Draht hin gewesen. |
+| `content/strecken/weg-nach-brannburg/heimkehr.json` | flussvaterAnsprache | Wählen Sie am Stauwehr „Flussvater ansprechen“, um sein Protokoll zu lesen. |
+| `src/main.tsx` | Knopf (Zeile 2811) | Flussvater ansprechen |
+| `src/spiel/auftraege.ts` | zielText, erledigt | Regent gereinigt |
+
+**Zu entscheiden:** Was wird aus Spielständen, in denen er schon gereinigt ist? Empfehlung: beim Laden den Siegschlüssel `regent:flussvater` nachtragen. Dann gilt er als erlöst, das Tal bleibt geheilt, und alle Sätze in Teil 3 können samt ihren Bedingungen weg. Dafür spricht auch das neue Modell: Nach D1781 stirbt der Flussvater im Bild auch dann, wenn er gereinigt wurde. „Er lebt“ wäre also falsch. Ohne Umstellung müssen die Sätze bleiben, weil die Gespräche sonst für diese Stände ins Leere laufen.
+
+Achtung beim Umstellen: `direktGereinigt` in `src/spiel/auftraege.ts` hängt am fehlenden Siegschlüssel, und der schaltet beim Auftrag der Schmiedin um, ob man ihr das Glas gibt.
+
+### 4. Tests, die den alten Wortlaut oder den alten Weg verlangen
+
+- Wortlaut: `tests/oental-wegtext.test.ts` (Zeilen 187, 310, 320 bis 322), `tests/fahlmoos-kapitelweg.test.ts` (160), `tests/wandergespraeche.test.ts` (321 bis 329), `tests/geschichte.test.ts` (561), `tests/werkstor-heimkehr.test.ts` (75).
+- Handlung `reinigen` am Regenten: `regentenEingabe`, `regentenfortschritt`, `regentenprotokoll`, `oental-probenstand`, `wehr-rastabbruch`, `talwandel-reise-einbau`, `geschichte`, `rueckkehrgespraeche`.
+- Auch `src/spiel/oekonomie.ts` (Zeilen 442 bis 446) rechnet Spielweisen mit `regent: 'heilen'`, und `tools/durchspielen.ts` spielt den direkten Weg durch.
+
+### 5. Schon erledigt
+
+Die Pegelwartin sagt nicht mehr „Heilen Sie ihn bloß nicht“, sondern „Der wird nicht mehr gesund.“ Fragt man nach, erklärt sie die Regel: „Bei den kleinen Tieren hilft das. Aber der Flussvater hat zu viel davon in sich.“
 
 ## Paket 52 — Parade nachgerechnet (D1111), 24.12.2026
 

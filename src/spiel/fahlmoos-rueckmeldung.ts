@@ -3,8 +3,9 @@ import auftragRoh from '../../content/auftraege/wenn-die-brutwaerme-nachlaesst.j
 import texteRoh from '../../content/orte/torfhuette-stecherin/rueckmeldung.json';
 import { Auftrag, Ort } from '../data/schema.js';
 import { lage, type Auftragsstand, type Taten } from './auftraege.js';
+import { satzfassung } from './saetze.js';
 
-const AUFTRAG = Auftrag.extend({ ziel: z.object({ art: z.literal('heile'), regent: z.string() }) }).parse(auftragRoh);
+const AUFTRAG = Auftrag.extend({ ziel: z.object({ art: z.literal('heile'), regent: z.string() }) }).parse(satzfassung('content/auftraege/wenn-die-brutwaerme-nachlaesst.json', auftragRoh));
 const TEXTE = z.object({
   hinweg: Ort.shape.text,
   annehmen: Ort.shape.text,
@@ -18,7 +19,7 @@ const TEXTE = z.object({
     grenze: Ort.shape.text,
     oental: Ort.shape.text,
   }).strict(),
-}).strict().parse(texteRoh);
+}).strict().parse(satzfassung('content/orte/torfhuette-stecherin/rueckmeldung.json', texteRoh));
 
 type Rueckmeldestand = Taten & { auftraege: Readonly<Record<string, Auftragsstand>> };
 

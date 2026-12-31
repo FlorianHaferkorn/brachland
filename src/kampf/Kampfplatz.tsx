@@ -45,7 +45,7 @@ import { kameraErlitten, reaktion, reaktionsVerlauf, schlagWucht, trefferBild, w
 import { KAMPFTON, ladeKampfton, spieleKampfton } from '../ton/kampfton.js';
 import { neuerStueckKampf, taktStueckKlang } from '../ton/stueckton.js';
 import { drueckeReinigen, rolleImGriff, reinigenLage, GRIFF_MELDUNG } from './markengriff.js';
-import { kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
+import { geflechtGeloest, gehtAb, kampfbericht, KREATUR_DER_ART, type Kampfbericht } from './kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from './kampfabschluss.js';
 import { neuerWildrueckzug } from './wildrueckzug.js';
 import { WACHCLIP, fuehreSatz, IM_FELL, neuerSatz, wachBild, zuckStaerke, ZUCKEN, type Satz, type Wachbild } from './wachclip.js';
@@ -63,6 +63,7 @@ import { legeAn, neuerGurt, waehleGeraet, wirfKoeder, type Gurt } from './geraet
 import { Geraetebild } from './Geraetebild.js';
 import { kameraVersperrt } from './sichtlinie.js';
 import { schalterAn, GERAETEPROBE, AUSRUESTUNG_AN, WAFFENBAU_AN, GEGNERSINN, KAMPFPROBE, KAMPFFLUSS } from '../spiel/region.js';
+import { ERLOESEN } from '../spiel/erloesung.js';
 import { verhaerte } from '../spiel/verhaertete.js';
 import type { Kleidungswerte } from '../spiel/kleidung.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
@@ -480,6 +481,8 @@ type PlatzProps = {
   marionette?: boolean;
   /** D898: Der erste Gegner ist ein Verhärteter mit diesen Faktoren. */
   verhaertet?: Pick<Verhaerteter, 'leben' | 'schaden'>;
+  /** D1802: Der gelungene Griff erlöst, statt zu reinigen (`spiel/erloesung.ts`). */
+  nurErloesen?: boolean;
   /** D905: Kampf gegen einen Regenten. Die Aufstellung ist dann ein leerer Platz (`kapsel`), seinen Leib zeichnet `Regentenort`. */
   regent?: Regentengegner;
   /** D906: getragene Kleidung. Die Erholung der Ausdauer rechnet `Spieler`. */
@@ -921,7 +924,7 @@ export function baueKampfzeichnung(aufstellung: readonly GegnerArt[], leiber: Pa
   return { wurzel, puppen, schwung, marke, spritzer, ring, bogen };
 }
 
-function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, wildplaetze, lernbogen, marionette, verhaertet, regent, kleidung, leiber, rigs, onEnde, abschluss,
+function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand, figur, zielt, aufstellung = VORGABE, wildtierOrt, wildplaetze, lernbogen, marionette, verhaertet, nurErloesen, regent, kleidung, leiber, rigs, onEnde, abschluss,
   rueckzugSichtweite, onRueckzug, waffenStufen, nacht, richtung, marke, flasche, gurt, waffenwahl, waffeWeg, freieEingabe, weltleben, rollenzustand, lebensvorrat }:
   PlatzProps & { leiber: Partial<Record<GegnerArt, Leib | null>>; rigs: Partial<Record<GegnerArt, RigVorlage>>; freieEingabe?: FreieEingabe }) {
   const freiInWelt = freieEingabe !== undefined;
@@ -1175,6 +1178,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (!welt.current) {
       welt.current = regent ? stelleRegent(regent, p.x, p.z, gier.current) : stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
+      if (nurErloesen) for (const g of welt.current.gegner) g.nurErloesen = true;
       if (KAMPFFLUSS) aktiviereKampffluss(welt.current);
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
@@ -1440,6 +1444,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (w.marke) {
       for (const e of w.marke.ereignisse) {
         if (e.art === 'gereinigt') melde('gereinigt — es geht ruhig ab');
+        else if (e.art === 'erloest') melde(ERLOESEN.texte.kampf);
         else if (e.art === 'getroffen') melde('Griff gebrochen');
       }
       w.marke.ereignisse.length = 0;
@@ -1581,6 +1586,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
     if (!onEnde && ende.current !== null && jetzt - ende.current > NEUSTART * 1000) {
       welt.current = stelleGegner();
       if (verhaertet) verhaerte(welt.current, verhaertet);
+      if (nurErloesen) for (const g of welt.current.gegner) g.nurErloesen = true;
       if (KAMPFFLUSS) aktiviereKampffluss(welt.current);
       welt.current.spielerin.ausdauerFremd = true;
       welt.current.richtung = RICHTUNG_ADRESSE ?? richtung;
@@ -1631,7 +1637,7 @@ function KampfplatzKern({ ziel, gier, feld, kollision, ausdauer, gesperrt, stand
         l.x = ort.x; l.y = ort.y; l.z = ort.z; l.kurs = pu.gruppe.rotation.y;
         const [tat, zeit] = molchTat(mg, pu.seite);
         molch.zeichne(l, dt, tat, zeit);
-        molch.setzeBefall(mg.ausgang !== 'gereinigt');
+        molch.setzeBefall(!geflechtGeloest(mg));
       }
       // D458: Kosten der Gegner je Bild (Zeichnen, Clips, Laufzeit der Bewegung) — `window.__gegnerfein`.
       const gm = gegnerMessung;
@@ -1829,7 +1835,7 @@ export function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: 
   l.position.set(0, 0, 0); l.rotation.set(0, 0, 0);
   pu.gruppe.visible = true;
   pu.kranz.visible = false;
-  if (!g.ausgang) { pu.abgang = 0; pu.wende = null; pu.weg.x = pu.weg.z = pu.weg.v = 0; } // neue Runde auf dem Übungsplatz
+  if (!gehtAb(g)) { pu.abgang = 0; pu.wende = null; pu.weg.x = pu.weg.z = pu.weg.v = 0; } // neue Runde auf dem Übungsplatz
   const uhr = jetzt / 1000;
   pu.zeit?.(uhr);
   const wegX = g.x - pu.vorher.x, wegZ = g.z - pu.vorher.z;
@@ -1988,7 +1994,7 @@ export function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: 
     pu.kranz.visible = true;
     pu.kranz.rotation.y = uhr * 4;
     pu.kranz.position.y = g.werte.hoehe + 0.3 + Math.sin(uhr * 6) * 0.04;
-  } else if (g.phase === 'gefallen' && g.ausgang) { // D426: verschont geht ab wie gereinigt
+  } else if (g.phase === 'gefallen' && gehtAb(g)) { // D426: verschont geht ab wie gereinigt
     // D417: gereinigt — kein Sturz. Es steht kurz, wendet sich ab und geht im Schritt davon. Nur die
     // Zeichnung bewegt sich; in der Kampfwelt bleibt es, wo es war (aus dem Kampf, `ausgang`).
     const warten = abgangWarten(pu, g, fein);
@@ -2091,7 +2097,7 @@ export function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: 
       g.werte.halbLaenge ?? g.werte.radius, g.werte.radius, GEGNERBILD.vierbeiner, HANG);
     const glatt = Math.min(1, dt * 12), ha = pu.hang;
     ha.nick += (h.nick - ha.nick) * glatt; ha.roll += (h.roll - ha.roll) * glatt; ha.hub += (h.hub - ha.hub) * glatt;
-    if (!(g.phase === 'gefallen' && !g.ausgang)) { l.rotation.x += ha.nick; l.rotation.z += ha.roll; }
+    if (!(g.phase === 'gefallen' && !gehtAb(g))) { l.rotation.x += ha.nick; l.rotation.z += ha.roll; }
     l.position.y += ha.hub;
   }
   // Aufblitzen beim Treffer — 120 ms, über allem anderen.
@@ -2108,10 +2114,10 @@ export function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: 
       }
       spieleRig(pu, g, v, jetzt, dt);
     }
-    if (pu.rig.liegende && hoeheAn && g.phase === 'gefallen' && !g.ausgang) legeAufBoden(pu.rig.liegende, l, hoeheAn);
+    if (pu.rig.liegende && hoeheAn && g.phase === 'gefallen' && !gehtAb(g)) legeAufBoden(pu.rig.liegende, l, hoeheAn);
     // Während Ansage, Schlag und Zusammenbruch (auch unter dem Griff) bleibt die Stufe, wie sie ist.
-    if (pu.rig.stufe) pu.rig.stufe(kamera.distanceTo(pu.gruppe.position), g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'betaeubt', g.ausgang !== 'gereinigt');
-    else if (pu.rig.befall) pu.rig.befall.visible = g.ausgang !== 'gereinigt';
+    if (pu.rig.stufe) pu.rig.stufe(kamera.distanceTo(pu.gruppe.position), g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'betaeubt', !geflechtGeloest(g));
+    else if (pu.rig.befall) pu.rig.befall.visible = !geflechtGeloest(g);
     pu.rig.stoff?.schritt(dt, pu.gruppe.position, pu.gruppe.rotation.y + pu.leib.rotation.y);
     if (GELENKE_AN && pu.rig.waffe) stelleGelenke(pu.rig.mixer.getRoot() as THREE.Object3D, kamera);
   }
@@ -2137,7 +2143,7 @@ function spieleRig(pu: Puppe, g: Kaempfer, v: number, jetzt: number, dt: number)
     ziel.setLoop(wach.schleife ? THREE.LoopRepeat : THREE.LoopOnce, wach.schleife ? Infinity : 1); ziel.clampWhenFinished = !wach.schleife;
     ziel.timeScale = wach.rate;
     if (g.schwung !== r.schwung) { r.schwung = g.schwung; neu = true; }
-  } else if (g.phase === 'gefallen' && g.ausgang) {
+  } else if (g.phase === 'gefallen' && gehtAb(g)) {
     // D417: kein eigener Clip — stehen, dann der Gang der Welt (Walk), wie ein Tier, das nichts mehr will.
     const geht = g.zeit > ABGANG.warten && pu.abgang < ABGANG.weit;
     ziel = geht ? r.aktion('Walk') ?? r.aktion('Idle') : r.aktion('Idle');
@@ -2282,7 +2288,7 @@ function spieleRigFein(pu: Puppe, g: Kaempfer, v: number, wegX: number, wegZ: nu
     halten = wach.schleife || g.phase === 'vorlauf'; fuesse = !liegt; steht = g.phase === 'bereit' && v < 0.15;
     if (g.phase === 'gefallen') { gier = pu.wende ?? g.blick; tempo = pu.weg.v; steht = true; }
     if (g.schwung !== r.schwung) { r.schwung = g.schwung; neu = true; }
-  } else if (g.phase === 'gefallen' && g.ausgang) {
+  } else if (g.phase === 'gefallen' && gehtAb(g)) {
     // Abgang (D417/D426): stehen (das Tier schüttelt sich, der Mensch hält die Hände oben), abwenden, gehen.
     const geht = pu.weg.v > 0.05;
     gier = pu.wende ?? g.blick; blick = false; tempo = pu.weg.v;
