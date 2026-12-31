@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { inHaeppchen } from '../world/stubenbau.js';
+import { programmschritte } from './stubenstart.js';
 
 /** So lange wartet der Raum höchstens auf Bilder und Modelle, danach auf seine Grafikprogramme. Was später kommt, erscheint nach. */
 const LADEN_MS = 8000, UEBERSETZEN_MS = 6000;
@@ -35,6 +36,7 @@ export default function Saalbild({ tageszeit, kalendertag, geheilt, fertig }: { 
       const geladen = m.richteSaalEin(e, aus, zeichne).catch(grund => console.warn('Saal unvollständig', grund));
       await Promise.race([geladen, new Promise(ok => setTimeout(ok, LADEN_MS))]); if (aus.aborted) return;
       verborgen(false);
+      await inHaeppchen(programmschritte(gl, scene, camera), aus); if (aus.aborted) return;
       await Promise.race([gl.compileAsync(scene, camera), new Promise(ok => setTimeout(ok, UEBERSETZEN_MS))]).catch(() => {}); if (aus.aborted) return;
       zeichne(); void geladen.then(() => { if (!aus.aborted) zeichne(); });
     }).catch(grund => console.warn('Saal unvollständig', grund)).then(() => { if (!aus.aborted) fertig?.(); });

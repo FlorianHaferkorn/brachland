@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ANSICHT, type InnenArt } from '../world/stube.js';
 import { einrichtungsschritte, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
 import { inHaeppchen, type Stubenbau } from '../world/stubenbau.js';
+import { programmschritte } from './stubenstart.js';
 import { blaueStunde, daemmere, ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
 
 /** Himmelslicht: Die Fensterfläche strahlt in den ganzen Halbraum, am stärksten geradeaus. cd je Einheit von `helligkeit`, Setzung. */
@@ -61,6 +62,7 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
     void Promise.race([geladen.catch(grund => console.warn('Stube unvollständig', grund)), new Promise(ok => setTimeout(ok, LADEN_MS))]).then(async () => {
       if (laden.signal.aborted) return;
       verborgen(true);
+      await inHaeppchen(programmschritte(gl, scene, camera), laden.signal); if (laden.signal.aborted) return;
       await Promise.race([gl.compileAsync(scene, camera), new Promise(ok => setTimeout(ok, UEBERSETZEN_MS))]).catch(() => {});
       if (laden.signal.aborted) return;
       verborgen(false); invalidate(); fertig?.();
