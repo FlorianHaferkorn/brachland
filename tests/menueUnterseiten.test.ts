@@ -1311,6 +1311,24 @@ test('Beutel: reale Auswahl mit Tastatur und Pad hält Liste und Detail getrennt
   await ui.taste('Home');
   assert.equal(detail.scrollTop, 0);
 
+  // Vom gewählten Gegenstand aus: Erst rollt die Liste, und wenn sie nicht weiter rollt, der abgeschnittene Text.
+  flieger.focus();
+  liste.scrollTop = 0;
+  await ui.taste('End');
+  assert.deepEqual([liste.scrollTop > 0, detail.scrollTop], [true, 0]);
+  for (const weg of [() => ui.taste('ArrowDown'), () => ui.taste('PageDown'), () => ui.taste('End'), () => druck(13)]) {
+    liste.scrollTop = liste.scrollHeight - liste.clientHeight;
+    detail.scrollTop = 0;
+    await weg();
+    assert(detail.scrollTop > 0, `Der Text rollt nicht: ${weg}`);
+    assert.equal(ui.fokus(), 'Gleiter×1');
+    liste.scrollTop = 0;
+    await ui.taste('Home');
+    assert.equal(detail.scrollTop, 0);
+  }
+  liste.scrollTop = 54;
+  detail.focus();
+
   await druck(14); // Links zum Gleiter.
   await druck(14);
   await druck(14);
