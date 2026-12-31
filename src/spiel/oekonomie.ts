@@ -53,15 +53,20 @@ export function revierRuhig(gereinigt: number, getoetet: number, tiere: number, 
 /**
  * Wie weit kommen die Waffen mit diesem Vorrat? Eine nach der anderen, die erste zuerst bis zum
  * Ende — so schmiedet, wer eine Hauptwaffe führt. Vorschlagsstufen (`vorschlag`) zählen nur auf Wunsch.
+ * `spanJeFederstahl`: Preis des Tauschs bei der Schmiedin, ohne Angabe wird nicht getauscht.
  */
-export function schmiedeAus(vorrat: Vorrat, o: Oekonomie, waffen = 3, mitVorschlag = false): { stufen: number[]; rest: Record<string, number> } {
+export function schmiedeAus(vorrat: Vorrat, o: Oekonomie, waffen = 3, mitVorschlag = false, spanJeFederstahl = 0): { stufen: number[]; rest: Record<string, number> } {
   const leiter = o.schmiede.filter(s => mitVorschlag || !s.vorschlag).sort((a, b) => a.stufe - b.stufe);
   let rest: Record<string, number> = { ...vorrat };
   const stufen: number[] = [];
   for (let w = 0; w < waffen; w++) {
     let stufe = 0;
     for (const s of leiter) {
-      if (!reicht(s.preis, rest)) break;
+      // Die Schmiedin gibt Federstahl für Chitinspan (`tausch`), aber nur so viel, wie zu dieser Stufe fehlt.
+      const fehlt = spanJeFederstahl ? Math.max(0, (s.preis.federstahl ?? 0) - (rest.federstahl ?? 0)) : 0;
+      const getauscht = fehlt ? { ...rest, federstahl: (rest.federstahl ?? 0) + fehlt, chitinspan: (rest.chitinspan ?? 0) - fehlt * spanJeFederstahl } : rest;
+      if (!reicht(s.preis, getauscht)) break;
+      rest = getauscht;
       rest = ziehe(s.preis, rest); stufe = s.stufe;
     }
     stufen.push(stufe);
@@ -132,6 +137,8 @@ export interface Bilanz {
   name: string;
   getoetet: number; gereinigt: number; umgangen: number;
   verhaerteteGetoetet: number; verhaerteteGereinigt: number;
+  /** D1802: Erlöste Tiere und Verhärtete, nur mit `nurErloesen`. */
+  erloest: number;
   ruhigeReviere: number;
   vorrat: Record<string, number>;
   waffen: number[];
@@ -256,12 +263,14 @@ interface Zwischenstand {
   verhGetoetet: number; verhGereinigt: number; leer: number; wirkenLadungen: number; menschen: number;
   /** Leergetötet, solange noch Befall nachwanderte (D1804). Fehlt es, gilt `leer`. */
   leerVorSieg?: number;
+  erloest?: number; nachgewachsen?: number; optionen?: Bilanzoptionen;
 }
 
 /** Gemeinsamer Schluss von `bilanz` und `bilanzMitRevieren` (D416): ab der Verhärtung gleich gerechnet. */
 function abschluss(w: Spielweise, o: Oekonomie, st: Zwischenstand,
   marke: { start: number; jeRegent: number; ladung: number; ladungVerhaertet: number }): Bilanz {
-  const { vorrat, plus, getoetet, gereinigt, umgangen, ruhig, leer, wirkenLadungen } = st;
+  const { vorrat, plus, getoetet, gereinigt, umgangen, ruhig, leer, wirkenLadungen, erloest = 0, nachgewachsen = 0, optionen = {} } = st;
+  const nurErloesen = optionen.nurErloesen, waechst = (art: keyof typeof o.marke.laeuterung) => !nurErloesen || nurErloesen.laeuterung.includes(art);
   let { laeuterung, verhGetoetet, verhGereinigt } = st;
   // D400, Verhärtung: In leergetötete Reviere wandert Befall nach und bringt neue Verhärtete mit.
   const nachgewandert = Math.floor((st.leerVorSieg ?? leer) * o.toeten.verhaertungJeLeeremRevier + 1e-9);
@@ -269,7 +278,7 @@ function abschluss(w: Spielweise, o: Oekonomie, st: Zwischenstand,
     const kulturen = (vorrat.reinkultur ?? 0) + Math.floor((vorrat.reinprobe ?? 0) / 2);
     if (w.verhaerteteToeten < 99 && w.reinigtBisAnteil > 0 && kulturen > 0) {
       if ((vorrat.reinkultur ?? 0) > 0) vorrat.reinkultur--; else vorrat.reinprobe -= 2;
-      verhGereinigt++; laeuterung += o.marke.laeuterung.verhaerteter;
+      verhGereinigt++; if (waechst('verhaerteter')) laeuterung += o.marke.laeuterung.verhaerteter;
     } else if (w.toetetRest) { verhGetoetet++; plus(o.beute.verhaerteter.gegenstand, o.beute.verhaerteter.menge); }
   }
   const bossGetoetet = verhGetoetet + (w.regent === 'toeten' ? 1 : 0);
@@ -281,23 +290,26 @@ function abschluss(w: Spielweise, o: Oekonomie, st: Zwischenstand,
   const linien = Math.min(w.linien, o.erfahrung.linien);
   const einsicht = (vorrat.einsicht ?? 0) + linien * o.erfahrung.jeLinie + regentEinsicht;
   delete vorrat.einsicht;
-  plus(o.beute.tier.gegenstand, Math.round(getoetet * o.beute.tier.chance));
+  plus(o.beute.tier.gegenstand, Math.round((getoetet + (w.toetetRest ? nachgewachsen : 0)) * o.beute.tier.chance));
   plus(o.beute.mensch.gegenstand, Math.min(w.menschenToeten, st.menschen) * o.beute.mensch.menge);
   if (w.regent === 'toeten') plus(o.beute.regent.gegenstand, o.beute.regent.menge);
-  else laeuterung += o.marke.laeuterung.regent;
+  // D1802: Jeder Sieg über einen Regenten ist eine Erlösung, auch der des Schlächters.
+  if (nurErloesen ? waechst('regent') : w.regent !== 'toeten') laeuterung += o.marke.laeuterung.regent;
 
   const sud = flasche(vorrat, o);
   const gebraut = braue(sud.rest, o);
   // D403: erst die eigene Form (ein Umbau), dann die Güte.
   const umbauPreis = o.baukasten?.umbau;
   const umbau = !!umbauPreis && reicht(umbauPreis, gebraut.rest);
-  const geschmiedet = schmiedeAus(umbau ? ziehe(umbauPreis!, gebraut.rest) : gebraut.rest, o);
-  const eingriffe = getoetet + gereinigt + verhGetoetet + verhGereinigt;
+  const geschmiedet = schmiedeAus(umbau ? ziehe(umbauPreis!, gebraut.rest) : gebraut.rest, o, 3, false, optionen.spanJeFederstahl);
+  // Erlöste sind kein Eingriff (`zaehltAls: eigen`), die Verhärteten geben dem Sud trotzdem ihr Teil.
+  const verhGerettet = nurErloesen ? 0 : verhGereinigt;
+  const eingriffe = getoetet + gereinigt + verhGetoetet + verhGerettet;
   const rund = (x: number) => Math.round(x);
   return {
     name: w.name,
     getoetet: rund(getoetet), gereinigt: rund(gereinigt), umgangen: rund(umgangen),
-    verhaerteteGetoetet: verhGetoetet, verhaerteteGereinigt: verhGereinigt,
+    verhaerteteGetoetet: verhGetoetet, verhaerteteGereinigt: verhGerettet, erloest: rund(erloest) + verhGereinigt - verhGerettet,
     ruhigeReviere: ruhig,
     vorrat: Object.fromEntries(Object.entries(vorrat).map(([g, n]) => [g, rund(n)])),
     waffen: geschmiedet.stufen,
@@ -305,7 +317,7 @@ function abschluss(w: Spielweise, o: Oekonomie, st: Zwischenstand,
     fassung: fassung(laeuterung, 1, marke, o),
     schlucke: sud.schlucke, staerke: sud.staerke,
     reinkulturenUebrig: (geschmiedet.rest.reinkultur ?? 0) + Math.floor((geschmiedet.rest.reinprobe ?? 0) / 2),
-    anteilGereinigt: eingriffe > 0 ? (gereinigt + verhGereinigt) / eingriffe : 0,
+    anteilGereinigt: eingriffe > 0 ? (gereinigt + verhGerettet) / eingriffe : 0,
     eingriffe: rund(eingriffe), leereReviere: leer, nachgewandert,
     mark: bossGetoetet, abwurf: bossGereinigt,
     lebenPlus: gebraut.plus.leben, ausdauerPlus: gebraut.plus.ausdauer,
@@ -334,6 +346,16 @@ export interface RevierBilanz extends Bilanz {
   je: { id: string; getoetet: number; gereinigt: number; begegnet: number; ruhig: boolean; leer: boolean }[];
 }
 
+/** Was `bilanzMitRevieren` anders rechnen soll. Ohne Angabe wie das Spiel ohne Schalter. */
+export interface Bilanzoptionen {
+  /** D1804: Mit dem Sieg nach so vielen Rasten endet neuer Befall. Ohne Angabe wandert er bis zum Ende des Kapitels nach. */
+  siegNachRasten?: number;
+  /** D1802: Anteil der Tiere, die nur zu erlösen sind (Verhärtete und Regent immer), und an welchen Erlösten die Marke wächst. */
+  nurErloesen?: { anteil: number; laeuterung: readonly (keyof Oekonomie['marke']['laeuterung'])[] };
+  /** So viele Chitinspan nimmt die Schmiedin für einen Federstahl. Ohne Angabe wird nicht getauscht. */
+  spanJeFederstahl?: number;
+}
+
 /**
  * Überschlagsrechnung wie `bilanz`, aber über die **echten Reviere** (D416) statt über `annahmen.reviere` gleich
  * grosse. Die Begegnungen (`annahmen.tiere`) verteilen sich nach dem Bestand der Reviere; man betritt sie in der
@@ -341,15 +363,18 @@ export interface RevierBilanz extends Bilanz {
  * `regeln` (`reviere.bezug`: Bestand oder Begegnete). Die Rast im ruhigen Revier gibt `ruhigeRast` der Fassung dazu,
  * wenn das Revier, in dem man rastet, oder das zuletzt verlassene ruhig ist.
  *
- * `siegNachRasten` (D1804): Fällt der Regent nach so vielen Rasten und endet damit neuer Befall, wandert danach nichts mehr
- * nach, weder Tiere noch Verhärtete. Ohne Angabe wandert es bis zum Ende des Kapitels.
+ * Nachgewachsene Tiere geben denen, die töten, Chitinspan wie alle anderen (D1804). Gerechnet ist, dass sie jedes davon
+ * töten; für das Reinigen fehlt ihnen die Ladung. Bei den Getöteten und beim Zähler stehen sie nicht.
  */
 export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
   marke: { start: number; jeRegent: number; ladung: number; ladungVerhaertet: number },
   reviere: readonly SimRevier[],
   regeln: { ruhigAb: number; ruhigMindestens: number; ruhigeRast: number; leerAb: number; bezug: 'bestand' | 'begegnet';
     mindestBestand: number; nachwachsen: { abRasten: number; anteil: number; jeRast: number } },
-  siegNachRasten = Infinity): RevierBilanz {
+  optionen: Bilanzoptionen = {}): RevierBilanz {
+  const { siegNachRasten = Infinity, nurErloesen } = optionen;
+  // Von den Gereinigten rettet die Marke nur diesen Anteil, der Rest ist erlöst und zählt je nach Regel zur Läuterung.
+  const rettet = 1 - (nurErloesen?.anteil ?? 0), waechst = (art: keyof typeof o.marke.laeuterung) => !nurErloesen || nurErloesen.laeuterung.includes(art);
   const r = o.regionen[region];
   if (!r) throw new Error(`Region '${region}' fehlt in oekonomie.json`);
   const a = r.annahmen;
@@ -370,7 +395,7 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
   const bestandOffen = reviere.reduce((n, x, i) => n + (gemieden(i) ? 0 : x.bestand), 0);
   const kaempftIn = (i: number) => gemieden(i) ? 0 : Math.min(1, w.kaempft * summeBestand / Math.max(1, bestandOffen));
 
-  let getoetet = 0, gereinigt = 0, umgangen = 0, ruhig = 0, leer = 0, leerVorSieg = 0, unberuehrt = 0, wirkenLadungen = 0;
+  let getoetet = 0, gereinigt = 0, umgangen = 0, ruhig = 0, leer = 0, leerVorSieg = 0, unberuehrt = 0, wirkenLadungen = 0, erloest = 0;
   let verhGetoetet = 0, verhGereinigt = 0, nachgewachsen = 0, verhNachholen = 0;
   const abschnitt = a.tiere / a.rasten;
   let rast = 0, rest = abschnitt, ladung = 0, letztesRuhig = false;
@@ -395,7 +420,7 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
       if (verhGetoetet < w.verhaerteteToeten) toete();
       else if (w.reinigtBisAnteil > 0 && kulturen > 0 && ladung >= marke.ladungVerhaertet) {
         if ((vorrat.reinkultur ?? 0) > 0) vorrat.reinkultur--; else vorrat.reinprobe -= 2;
-        ladung -= marke.ladungVerhaertet; verhGereinigt++; laeuterung += o.marke.laeuterung.verhaerteter; rG += 1;
+        ladung -= marke.ladungVerhaertet; verhGereinigt++; if (waechst('verhaerteter')) laeuterung += o.marke.laeuterung.verhaerteter; if (!nurErloesen) rG += 1;
       } else if (w.toetetRest) toete();
       else if (w.reinigtBisAnteil > 0) verhNachholen++; // keine Ladung oder Kultur: später wiederkommen
     }
@@ -406,8 +431,8 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
       const rein = Math.min(gekaempft * w.reinigtBisAnteil, ladung / marke.ladung);
       const tot = w.toetetRest ? gekaempft - rein : 0;
       ladung -= rein * marke.ladung;
-      gereinigt += rein; getoetet += tot; umgangen += t - rein - tot;
-      rG += rein; rT += tot; laeuterung += rein * o.marke.laeuterung.tier;
+      gereinigt += rein * rettet; erloest += rein * (1 - rettet); getoetet += tot; umgangen += t - rein - tot;
+      rG += rein * rettet; rT += tot; laeuterung += rein * (waechst('tier') ? 1 : rettet) * o.marke.laeuterung.tier;
       offen -= t; rest -= t;
       if (rest <= 1e-9 && rast < a.rasten - 1) { rast++; rest = abschnitt; raste(istRuhig(rG, rT, bezug())); }
     }
@@ -432,10 +457,10 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
     if ((vorrat.reinkultur ?? 0) > 0) vorrat.reinkultur--;
     else if ((vorrat.reinprobe ?? 0) >= 2) vorrat.reinprobe -= 2;
     else break;
-    verhGereinigt++; laeuterung += o.marke.laeuterung.verhaerteter;
+    verhGereinigt++; if (waechst('verhaerteter')) laeuterung += o.marke.laeuterung.verhaerteter;
   }
   const b = abschluss(w, o, { vorrat, plus, laeuterung, getoetet, gereinigt, umgangen, ruhig, verhGetoetet, verhGereinigt,
-    leer, leerVorSieg, wirkenLadungen, menschen: a.menschen }, marke);
+    leer, leerVorSieg, wirkenLadungen, menschen: a.menschen, erloest, nachgewachsen, optionen }, marke);
   return { ...b, reviere: reviere.length, unberuehrt, nachgewachsen, je };
 }
 

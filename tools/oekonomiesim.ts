@@ -17,7 +17,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
-import { Oekonomie, ReinigenDaten, Belohnungen, Techniken, Wirken, Revierkarte, BELOHNUNGS_RAENGE } from '../src/data/schema.js';
+import { Oekonomie, ReinigenDaten, Belohnungen, Techniken, Wirken, Revierkarte, Erloesen, BELOHNUNGS_RAENGE } from '../src/data/schema.js';
 import { bilanz, bilanzMitRevieren, SPIELWEISEN, zaehlerStand, type Bilanz, type SimRevier, type RevierBilanz } from '../src/spiel/oekonomie.js';
 import { bestand, regelnAus, zaehlerStufe, type Zaehlerstufe } from '../src/spiel/reviere.js';
 import { JE_STUFE } from '../src/spiel/schmiede.js';
@@ -136,25 +136,35 @@ console.log('\nJe Revier (Heiler, Bezug Daten): getötet / gereinigt / begegnet'
 for (const r of zeilen[2].je) console.log(`  ${r.id.padEnd(18)} ${r.getoetet} / ${r.gereinigt} / ${r.begegnet}${r.ruhig ? '  ruhig' : ''}${r.leer ? '  leer' : ''}`);
 if (dominiert) process.exitCode = 0; // Messwerkzeug: der Befund steht in der Ausgabe, der Test in tests/oekonomie.test.ts
 
-// D1804: Was fehlt, wenn neuer Befall schon mit dem Sieg endet statt mit der Heilung? Drei Zeitpunkte für den Sieg, dazu
-// dieselbe Rechnung mit „nur erlösen“ (D1802, `zaehltAls: eigen`): Stufe 3 (44 von 290 befallenen Tieren im Œntal, gezählt in
-// `tests/erloesen-durchspielen.test.ts`), Verhärtete und Regent geben dann keine Läuterung.
-console.log('\nNeuer Befall bis zum Sieg (D1804): Härtlinge / Waffen / Läuterung → Markenstufe / nachgewachsene Tiere');
+// D1804: Was fehlt, wenn neuer Befall schon mit dem Sieg endet statt mit der Heilung? Drei Zeitpunkte für den Sieg, je ohne
+// und mit dem Tausch der Schmiedin (Chitinspan gegen Federstahl, `tausch`). Chitinspan der nachgewachsenen Tiere zählt mit.
+const spanJeFederstahl = o.tausch?.find(t => t.gibt.federstahl === 1 && Object.keys(t.nimmt).join() === 'chitinspan')?.nimmt.chitinspan;
+const zeitpunkte = [['heute, bis zur Heilung', Infinity], ['Sieg nach der letzten Rast', a.rasten], ['Sieg nach der Hälfte', a.rasten / 2], ['Sieg vor der ersten Rast', 0]] as const;
+console.log(`\nNeuer Befall bis zum Sieg (D1804): nachgewachsene Tiere / Chitinspan / Härtlinge / Waffen ohne Tausch / Waffen mit Tausch (${spanJeFederstahl ?? '—'} Span je Federstahl) / Läuterung → Markenstufe`);
 console.log(`| | ${zeilen.map(z => z.name).join(' | ')} |`);
 console.log(`|---|${zeilen.map(() => '---').join('|')}|`);
-const erloesen = { ...o, marke: { ...o.marke, laeuterung: { ...o.marke.laeuterung, tier: 1 - 44 / 290, verhaerteter: 0, regent: 0 } } };
-for (const [regel, daten] of [['', o], ['nur erlösen, ', erloesen]] as const)
-  for (const [wann, n] of [['heute, bis zur Heilung', Infinity], ['Sieg nach der letzten Rast', a.rasten], ['Sieg nach der Hälfte', a.rasten / 2], ['Sieg vor der ersten Rast', 0]] as const) {
-    const b = SPIELWEISEN.map(w => bilanzMitRevieren(w, region, daten, marke, simReviere, regeln, n));
-    console.log(`| ${regel}${wann} | ${b.map(x => `${x.vorrat.haertling ?? 0} / ${x.waffen.join('-')} / ${x.laeuterung} → ${x.markenStufe} / ${x.nachgewachsen}`).join(' | ')} |`);
-  }
+for (const [wann, siegNachRasten] of zeitpunkte) {
+  const spalten = SPIELWEISEN.map(w => {
+    const [x, t] = [undefined, spanJeFederstahl].map(n => bilanzMitRevieren(w, region, o, marke, simReviere, regeln, { siegNachRasten, spanJeFederstahl: n }));
+    return `${x.nachgewachsen} / ${x.vorrat.chitinspan ?? 0} / ${x.vorrat.haertling ?? 0} / ${x.waffen.join('-')} / ${t.waffen.join('-')} / ${x.laeuterung} → ${x.markenStufe}`;
+  });
+  console.log(`| ${wann} | ${spalten.join(' | ')} |`);
+}
 
-// Dieselbe Dominanzprüfung mit „nur erlösen“. Erlöste sind mit `eigen` kein Eingriff, sie fehlen also auch dem Zähler.
-const erloest = SPIELWEISEN.map(w => bilanzMitRevieren(w, region, erloesen, marke, simReviere, regeln))
-  .map(b => ({ ...b, gereinigt: b.gereinigt * (1 - 44 / 290), verhaerteteGereinigt: 0 }));
-console.log('\nDominanz mit „nur erlösen“ (D1802), Achsen wie oben:');
-dominanz(erloest, 'nur erlösen');
-for (const z of erloest) console.log(`    ${z.name.padEnd(11)} ${achsen(z).join(' / ')}  (Stand beim Zähler ${stand(z).toFixed(1)}, Schwelle ${moenchsSchwelle})`);
+// D1802: „nur erlösen“. Im Œntal sind 44 von 290 befallenen Tieren nur zu erlösen, gezählt in
+// `tests/erloesen-durchspielen.test.ts`. Erlöste sind kein Eingriff und zählen nicht für das ruhige Revier.
+const NUR_ERLOESBAR = 44 / 290;
+console.log('\nNur erlösen (D1802): Läuterung → Markenstufe / ruhige Reviere / Stand beim Zähler, Stufe / erlöst');
+console.log(`| | ${zeilen.map(z => z.name).join(' | ')} |`);
+console.log(`|---|${zeilen.map(() => '---').join('|')}|`);
+const ERLOESTE = Erloesen.parse(lies('content/erloesen.json')).zaehltFuerLaeuterung;
+const mitErloesen = (laeuterung: typeof ERLOESTE) => SPIELWEISEN.map(w => bilanzMitRevieren(w, region, o, marke, simReviere, regeln, { nurErloesen: { anteil: NUR_ERLOESBAR, laeuterung } }));
+for (const [name, liste] of [['ohne die Regel', zeilen], ['Erlöste zählen nicht für die Marke', mitErloesen([])],
+  [`es zählen: ${ERLOESTE.join(', ')} (Daten)`, mitErloesen(ERLOESTE)], ['dazu der Regent', mitErloesen(['tier', 'verhaerteter', 'regent'])]] as const) {
+  console.log(`| ${name} | ${liste.map(b => `${b.laeuterung} → ${b.markenStufe} / ${b.ruhigeReviere} / ${stand(b).toFixed(1)}, ${stufeVon(b)} / ${b.erloest}`).join(' | ')} |`);
+}
+console.log('  Dominanz mit „nur erlösen“, Achsen wie oben:');
+for (const zaehlt of [[], ERLOESTE]) dominanz(mitErloesen(zaehlt), `es zählen ${zaehlt.join(', ') || 'keine'}`);
 
 console.log('\nBelohnungsleiter (Mengenware je Sprosse):');
 for (const rang of BELOHNUNGS_RAENGE) {

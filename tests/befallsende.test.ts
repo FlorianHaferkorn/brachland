@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Auftrag, Oekonomie, Region, ReinigenDaten, Revierkarte } from '../src/data/schema.js';
 import { werteZiel } from '../src/spiel/auftraege.js';
-import { molchweg, reviereBeiRast } from '../src/spiel/fahlmoos-zuwanderung.js';
+import { molchweg, nordhangMolche, reviereBeiRast } from '../src/spiel/fahlmoos-zuwanderung.js';
 import { bilanzMitRevieren, SPIELWEISEN } from '../src/spiel/oekonomie.js';
 import { baueRevierwelt, LEERER_REVIERSTAND, regelnAus, type Begegnung } from '../src/spiel/reviere.js';
 import { LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
@@ -84,15 +84,69 @@ test('Ausnahme: „Ein Gelege ohne Fahl“ bekommt seine Molche wie heute, gleic
   }
 });
 
-test('Ökonomie: Endet neuer Befall mit dem Sieg, bleiben Waffen- und Markenstufen in jeder Spielweise gleich', () => {
+/**
+ * Lässt sich der Auftrag von hier aus noch erfüllen? Gespielt wie im Spiel: erst die lebenden Molche im Moor, dann bis zu vier
+ * Rasten auf Nachschub warten, zuletzt die Quellen am Nordhang selbst reinigen (`nordhangMolche`).
+ */
+function loesbar(s: Spielstand, regeln: typeof neu, zug: { bestand: string[] }, ziel: Auftrag['ziel']): { ja: boolean; rasten: number; nordhang: number } {
+  let gerastet = 0, nordhang = 0;
+  const raus = (ja: boolean) => ({ ja, rasten: gerastet, nordhang });
+  for (;;) {
+    if (werteZiel(ziel, s).erfuellt) return raus(true);
+    const fort = new Set([...s.besiegt, ...s.gereinigt]);
+    const da = s.geheilt.includes('brutmutter') ? undefined
+      : [...zug.bestand, ...(s.reviere.zuwanderer ?? []).filter(v => v.region === 'fahlmoos').map(v => v.id)].find(id => !fort.has(id));
+    if (da) { s = { ...s, gereinigt: [...s.gereinigt, da] }; continue; }
+    const vorher = s.reviere.zuwanderer?.length ?? 0;
+    let gewartet = s;
+    for (let i = 0; i < 4 && (gewartet.reviere.zuwanderer?.length ?? 0) === vorher; i++) { gewartet = rasten(gewartet, 1, regeln); gerastet++; }
+    if ((gewartet.reviere.zuwanderer?.length ?? 0) > vorher) { s = gewartet; continue; }
+    const quelle = [...nordhangMolche({ ...s, region: 'oental' }) ?? []][0];
+    if (!quelle) return raus(false);
+    nordhang++; s = { ...s, gereinigt: [...s.gereinigt, quelle] };
+  }
+}
+
+test('„Ein Gelege ohne Fahl“ ist mit der Regel überall lösbar, wo es das ohne sie ist, auch nach frühem Sieg über den Flussvater', t => {
+  const { ziel, id } = Auftrag.parse(lies('auftraege/ein-gelege-ohne-fahl.json'));
+  const zug = lies('fahlmoos-zuwanderung.json') as { bestand: string[]; quellen: { id: string }[] };
+  const nordhang = welt.revier('oental-nordhang')!, tiere = Object.values(nordhang.tiere).reduce((a, b) => a + b, 0);
+  const jagdtal = gejagt('oental').begegnungen!.filter(b => welt.revierAn('oental', b.x, b.z)!.id !== nordhang.id);
+  let staende = 0, ohneRegel = 0, andererWeg = 0;
+  for (const regenten of [[], ['flussvater'], ['flussvater', 'brutmutter']]) for (const geheilt of [[], ['flussvater'], ['brutmutter']])
+    for (const leben of [0, 1, 2]) for (const quellen of [0, 1, 2, 6]) for (const gerastet of [0, 1, 3, 8])
+      for (const tot of [0, 2, 6, 8, 9, 10, 11, 12, 16, tiere]) for (const rein of [0, 4, 5, 40]) {
+        if (geheilt.some(r => !regenten.includes(r)) || tot + rein > tiere) continue;
+        // Erst das Œntal mit frühem Sieg, dort rasten, dann ins Moor. Jede Regel rechnet den ganzen Weg selbst.
+        const hier = (art: Begegnung['art'], n: number): Begegnung[] => Array.from({ length: n }, (_, i) => ({ art, gegnerId: `${art}-${i}`, region: 'oental', x: nordhang.kern[0], z: nordhang.kern[1], zeit: i }));
+        const tal: Spielstand = { ...structuredClone(LEERER_STAND), region: 'oental', regenten: regenten.slice(0, 1), geheilt: geheilt.filter(r => r === 'flussvater'),
+          begegnungen: [...jagdtal, ...hier('getoetet', tot), ...hier('gereinigt', rein)], reviere: structuredClone(LEERER_REVIERSTAND) };
+        const [ohne, mit] = [heute, neu].map(regeln => loesbar({ ...rasten(tal, gerastet, regeln), region: 'fahlmoos', regenten, geheilt,
+          besiegt: [...zug.bestand.slice(leben), ...zug.quellen.slice(quellen).map(q => q.id)], auftraege: { 'die-karte-hinter-glas': 'abgeholt', [id]: 'angenommen' } }, regeln, zug, ziel));
+        staende++; ohneRegel += Number(ohne.ja); andererWeg += Number(ohne.nordhang !== mit.nordhang);
+        assert.equal(mit.ja, ohne.ja, JSON.stringify({ regenten, geheilt, leben, quellen, gerastet, tot, rein, ohne, mit }));
+      }
+  assert(ohneRegel > 0 && ohneRegel < staende, 'die Probe kennt lösbare und unlösbare Stände (A-81)');
+  assert(andererWeg > 0, 'die Probe trifft den Grenzfall, in dem der Nordhang ohne Nachschub als leer gilt');
+  t.diagnostic(`${staende} Stände, ${ohneRegel} lösbar, in ${andererWeg} davon anderer Weg (Nordhang statt Rast oder umgekehrt)`);
+});
+
+test('Ökonomie: Endet neuer Befall mit dem Sieg, bleiben ohne Tausch alle Stufen gleich, mit Tausch die Hauptwaffe und die Marke', () => {
   const rein = ReinigenDaten.parse(lies('reinigen.json'));
   const marke = { start: rein.fassung.start, jeRegent: rein.fassung.jeRegent, ladung: rein.ladung, ladungVerhaertet: rein.verhaertet.ladung };
   const reviere = karten[0].reviere.map(r => ({ id: r.id, bestand: Object.values(r.tiere).reduce((a, b) => a + b, 0), verhaertete: r.verborgeneOrte.length }));
   for (const w of SPIELWEISEN) {
     const ohne = bilanzMitRevieren(w, 'oental', o, marke, reviere, heute);
     for (const rast of [0, 5, 10, 15, 20]) {
-      const mit = bilanzMitRevieren(w, 'oental', o, marke, reviere, heute, rast);
+      const mit = bilanzMitRevieren(w, 'oental', o, marke, reviere, heute, { siegNachRasten: rast });
       assert.deepEqual([mit.waffen, mit.markenStufe, mit.umbau], [ohne.waffen, ohne.markenStufe, ohne.umbau], `${w.name}, Sieg nach ${rast} Rasten`);
+      // Mit dem Tausch der Schmiedin (Chitinspan gegen Federstahl) fehlen bei frühem Sieg Stufen an der zweiten und dritten Waffe.
+      // Das ist gemeldet (D1804). Fällt der Regent nach der letzten Rast, fehlt nichts.
+      const [a, b] = [Infinity, rast].map(siegNachRasten => bilanzMitRevieren(w, 'oental', o, marke, reviere, heute, { siegNachRasten, spanJeFederstahl: 5 }));
+      assert.deepEqual([b.waffen[0], b.markenStufe], [a.waffen[0], a.markenStufe], `${w.name} mit Tausch, Sieg nach ${rast} Rasten`);
+      if (rast === 20) assert.deepEqual(b.waffen, a.waffen, `${w.name} mit Tausch`);
+      assert(mit.vorrat.chitinspan <= ohne.vorrat.chitinspan);
+      if (w.toetetRest && rast === 0) assert(mit.vorrat.chitinspan < ohne.vorrat.chitinspan, 'Chitinspan aus nachgewachsenen Tieren zählt mit');
       assert(mit.nachgewachsen <= ohne.nachgewachsen && mit.nachgewandert <= ohne.nachgewandert);
     }
   }
