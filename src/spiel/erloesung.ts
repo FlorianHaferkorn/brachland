@@ -15,7 +15,7 @@
  */
 import ERLOESEN_ROH from '../../content/erloesen.json';
 import { Erloesen, type Ursprung } from '../data/schema.js';
-import { schalterAn } from './region.js';
+import { schalterAn } from './schalter.js';
 
 export const ERLOESEN_AN = schalterAn('erloesen');
 export const ERLOESEN = Erloesen.parse(ERLOESEN_ROH);

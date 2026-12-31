@@ -11,6 +11,9 @@
  */
 import { ORTSPARAMETER } from './zielort.js';
 import type { Region } from '../data/schema.js';
+import { schalterAn, vorgabeAn } from './schalter.js';
+
+export { schalterAn, vorgabeAn };
 
 export const START_REGION = 'oental';
 
@@ -40,10 +43,6 @@ export function randSeite(x: number, z: number, halbB: number, halbT: number): S
   return x > 0 ? 'ost' : 'west';
 }
 
-/** Steht dieser Schalter in der Adresse auf 1? Für Regionen, die noch nicht freigegeben sind (ADR-0023). */
-export const schalterAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
-  new URLSearchParams(suche).get(schalter) === '1';
-
 export function musterhausRunde(suche = ORTSPARAMETER.toString()) {
   const wert = new URLSearchParams(suche).get('musterhaus');
   return wert === '2' ? 2 : 0;
@@ -55,10 +54,6 @@ export const AUSRUESTUNG_AN = schalterAn('ausruestung');
 export const GEGNERSINN = schalterAn('gegnersinn');
 export const KAMPFFLUSS = schalterAn('kampffluss');
 export const KAMPFPROBE = schalterAn('kampfprobe');
-
-/** Gegenstück für Vorgaben: an, solange die Adresse den Schalter nicht auf 0 stellt (D1363). */
-export const vorgabeAn = (schalter: string, suche: string = typeof location === 'undefined' ? '' : location.search): boolean =>
-  new URLSearchParams(suche).get(schalter) !== '0';
 
 /** D1596–D1600, D1646–D1666. Wetter und sichtbarer Regen, Vorgabe seit der Freigabe vom 27.12.2026. `?wetter=0` schaltet beides ab, `?regenbild=0` nur das Bild. */
 export const WETTER_AN = vorgabeAn('wetter');

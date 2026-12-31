@@ -215,6 +215,7 @@ owns: *.ts, *.tsx
 | `spiel/zielort.ts` | Wählt die spielbare Ortsprobe und ergänzt ihre Parameter. `?ziel=<ort>` startet den Gang, `&zielkamera=1` die eingemessene Ansicht. Kamera und Abnahme verwenden dieselbe Ortsakte. |
 | `spiel/ortsakten.ts` | Vite-Katalog aller Ortsakten aus `tools/ort/` für den Offlinebetrieb. |
 | `spiel/region.ts` | Geladene Region (ADR-0014): `?region=`, ohne Angabe Œntal; Kante aus der Position (`randSeite`), Nachbarregion, Ankunft an der Gegenkante, Adresse fürs Hinübergehen. Renderfrei, ohne `content/`-Import, damit `world/bauwerke.ts` es auch unter `tsx` lesen kann |
+| `spiel/schalter.ts` | `schalterAn` und `vorgabeAn` aus der Adresszeile. Ohne Importe, damit der Spielstand sie vor dem Umstellen der Region laden darf (D827); `region.ts` reicht sie weiter |
 | `spiel/bildrate.ts` | D605 bei aktiver Diagnose (F3 oder Messadresse). Bildzeit der **Seite** über requestAnimationFrame — läuft auch, wenn die Szene steht. Trennt „Szene zu teuer" von „Gerät gedeckelt" |
 | `spiel/fortschritt.ts` | Stufe (1–40), Erfahrung und Mutation. Kurve durchgerechnet, nicht geschätzt — `tests/fortschritt.test.ts` |
 | `spiel/gegenstaende.ts` | Wirkung von Gegenständen auf einen Kämpfer, plus Beuteverteilung nach einem Sieg |

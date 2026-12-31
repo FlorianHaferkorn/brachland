@@ -12,7 +12,7 @@
 import LOHN_ROH from '../../content/regentenlohn.json';
 import { Regentenlohn } from '../data/schema.js';
 import { gleiterFrei } from '../spieler/gleiten.js';
-import { schalterAn } from './region.js';
+import { schalterAn } from './schalter.js';
 
 export const LOHN_AN = schalterAn('regentenlohn');
 export const LOHN = Regentenlohn.parse(LOHN_ROH);
