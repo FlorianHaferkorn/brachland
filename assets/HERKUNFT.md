@@ -227,7 +227,7 @@ Für den isolierten Lichttest der Brachgängerin wurde die Kopfhaut aus `duo02` 
 
 `assets/referenz/duo02/` baut auf den nachstehenden Quellen von `duo/` auf. Eigene Ergänzungen sind die neue Form von Gesicht und Haaren, Lidschluss und Blickbewegung, Falten, Gurt, Tasche und Stiefel sowie Schädel, Lidränder und Fellzeichnung des Fuchses. Für die optionale Tageslichtansicht verwendet die Werkstatt das unten aufgeführte `alps_field_1k.hdr`. Die Studien bleiben reine Formreferenzen.
 
-Unter `assets/referenz/duo/` liegen drei weitere Werkstattdateien. `rotfuchs-grundform.glb` ist der eigene anatomische Entwurf B. Der gesunde `rotfuchs.glb` ergänzt selbst modellierte Haare, Tasthaare, Augen und einen eigenen Schritt für 25 Gelenke. Die [Tierbelege](../docs/referenz/REFERENZ_TIERE.md) und die obere Reihe des [Modellblatts](../docs/bilder/zielbild/g150-spuerfuchs-studie-01.png) dienten der Sichtprüfung. Die Färbung wurde am Netz berechnet.
+Unter `assets/referenz/duo/` liegen drei weitere Werkstattdateien. `rotfuchs-grundform.glb` ist der eigene anatomische Entwurf B. Der gesunde `rotfuchs.glb` ergänzt selbst modellierte Haare, Tasthaare, Augen und einen eigenen Schritt für 25 Gelenke. Die [Tierbelege](../docs/referenz/REFERENZ_TIERE.md) und die obere Reihe des [Modellblatts](../docs/bilder/messvorlage/g150-spuerfuchs-studie-01.png) dienten der Sichtprüfung. Die Färbung wurde am Netz berechnet.
 
 Die neue `duo/brachgaengerin.glb` verwendet Körper, Ausrüstung und Bewegungen der Referenz 02. Anstelle des früheren Kopfes steht ein eigener Aufbau auf dem CC0-Grundnetz aus MPFB 2.0.18 (MakeHuman, Data Collection AB, Joel Palmius und Jonas Hauquier, September 2020). [Herkunft des Grundnetzes](../docs/referenz/REFERENZ_MENSCHEN.md). Haut, Haarsträhnen, Augen und Kragen sind eigene Arbeiten. Die Schritte für den ebenen Studioboden sind in der [Modellwerkstatt](referenz/README.md) dokumentiert.
 
@@ -618,3 +618,7 @@ im Spiel sind erlaubt. Die Bildanhänge dienen nur dem Vergleich.
 - [rocks_ground_01](https://polyhaven.com/a/rocks_ground_01), Rob Tuytel, 2 × 2 m.
   Die vorhandenen Karten `schutt-farbe.webp` und `schutt-normal.webp` liefern Umrisse und
   Gruppenabstände für die Nahstufe. Modellierte Kalkstücke mit angenäherter Dicke.
+
+## Zielbilder für Tiere, Bosse, Haltungen und Orte (D1773, Stand 31.12.2026)
+
+- **Bilder** `docs/bilder/zielbild/regent-*.jpg`, `nebenboss-*.jpg`, `gegner-*.jpg`, `tier-*.jpg`, `haltung-*.jpg`, `ausruestung.jpg`, `ort-*.jpg` und `wetter-regen.jpg`: zwischen dem 26. und dem 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt, nach eigenen Texten, eigenen Spielbildern und eigenen älteren Entwürfen. Die Menschen darauf sind frei erfunden. Ohne Metadaten als JPG gespeichert. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.

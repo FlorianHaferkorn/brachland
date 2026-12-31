@@ -1,7 +1,7 @@
 /**
  * D843, D1020–D1024: Flussvater, feine Fassung. Abstandsfunktion auf dem Skelett von `flussvater-wehr.glb`, gebackene Karten, reines Node.
  *   node tools/tiere/welsfein.mjs <ausgabe.glb> [karte=2048]
- * Körper am Seiten- und Aufriss von docs/bilder/zielbild/g150-flussvater-studie-01.png abgemessen (Spalte 105 bis 1665, Rücken Zeile 40, Bauch 263,
+ * Körper am Seiten- und Aufriss von docs/bilder/messvorlage/g150-flussvater-studie-01.png abgemessen (Spalte 105 bis 1665, Rücken Zeile 40, Bauch 263,
  * Aufriss um Zeile 463; 0,00471 m je Bildpunkt), Arme nach studie-02 (`T`: Ähnlichkeit vom Armraum in den Körperraum). Gebaut wird 7,35 m lang,
  * am Ende um GROSS auf das Bett gestellt: 8,8 m, so passt er in den Bach. Im Studienbild ist er doppelt so lang (Maul 3,3 m breit neben dem Mann); im Staubecken
  * zeigt das Spiel ihn deshalb 1,7-fach, also 15 m (`WELSGROESSE`, D1313). Ursprung 1,1 m über dem Bett (`REGENT_WASSERHOEHE`),

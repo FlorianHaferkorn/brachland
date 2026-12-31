@@ -36,10 +36,12 @@ Konstrukt *widerfährt*, und nicht Teil seiner Bauweise.
 
 ### 3. Eine Funktion übernimmt den Körper
 
-- **Spürfuchs · Fadenwitwe „Marionette“** · Die [Silhouettenstudie](../bilder/zielbild/g150-spuerfuchs-studie-04.png) gibt die hohen, krummen Bögen und das Fadengeflecht vor. Für Körperhaltung und Bodenfreiheit gilt die [Schrittstudie](../bilder/zielbild/g150-spuerfuchs-studie-05.png). Die hängende Pose entfällt. Der lebende Fuchs trägt sein Gewicht auf den eigenen Pfoten. Die [erste Fadenwitwe](../bilder/zielbild/g150-spuerfuchs-studie-03.png) und die [Horchlamellen](../bilder/zielbild/g150-spuerfuchs-studie-02.png) bleiben Vergleichsentwürfe.
+> Seit D1773 (31.12.2026) gelten für Tiere und Bosse nur die Bilder aus [`bilder/zielbild/_INDEX.md`](../bilder/zielbild/_INDEX.md). Studien 02 bis 05 und die Flussvater-Studien sind überholt.
+
+- **Spürfuchs · Fadenwitwe „Marionette“** · Die Silhouettenstudie (`g150-spuerfuchs-studie-04.png`, Archiv) gibt die hohen, krummen Bögen und das Fadengeflecht vor. Für Körperhaltung und Bodenfreiheit gilt die Schrittstudie (`g150-spuerfuchs-studie-05.png`, Archiv). Die hängende Pose entfällt. Der lebende Fuchs trägt sein Gewicht auf den eigenen Pfoten. Die erste Fadenwitwe (`g150-spuerfuchs-studie-03.png`, Archiv) und die Horchlamellen (`g150-spuerfuchs-studie-02.png`, Archiv) bleiben Vergleichsentwürfe.
 - [Myzelmolch](../bilder/zielbild/g150-myzelmolch-studie-01.png) · Ein schwerer Sporenfächer hebt und senkt sich mit der Atmung. Der Bauch schleift über den Untergrund. Unter dem Myzel bleiben schwarzgelbe Inseln sichtbar.
 - [K7](../bilder/zielbild/g150-k7-studie-01.png) · Befall quillt zwischen den gleichmäßigen Klemmrippen hervor und drückt eine Seite auseinander. An den freiliegenden Rippen lässt sich die frühere Symmetrie ablesen.
-- [Flussvater](../bilder/zielbild/g150-flussvater-studie-02.png) · Zwei ungleich hohe Filterbögen öffnen sich wie Schleusentore. Die Reusenrippen spannen sich vor dem Angriff, Wasser läuft zwischen ihnen ab. Der geborstene Stahl stammt vom Wehr.
+- [Flussvater](../bilder/messvorlage/g150-flussvater-studie-02.png) · Zwei ungleich hohe Filterbögen öffnen sich wie Schleusentore. Die Reusenrippen spannen sich vor dem Angriff, Wasser läuft zwischen ihnen ab. Der geborstene Stahl stammt vom Wehr.
 
 #### Schwerer Befall der Marionette
 

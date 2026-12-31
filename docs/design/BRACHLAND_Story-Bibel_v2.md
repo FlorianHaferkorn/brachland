@@ -25,7 +25,10 @@ Regenten liest er mehr vom Protokoll. Am Ende entscheidet er, wem das geheilte L
   Töten bleibt möglich und ist schneller; Reinigen kostet ein Zeitfenster, in dem der Brachgänger verwundbar ist.
 - **In der Welt:** Gereinigte Tiere bleiben als reine Tiere im Revier und greifen nicht mehr an. Ein Revier, in dem
   überwiegend gereinigt wurde, wird ruhiger; eines, in dem getötet wurde, wird leer. Beides ist sichtbar.
-- **Verhärtete** leben. Die Marke kann sie nur mit Reinkulturen reinigen. Das gilt auch für die optionalen Bosse.
+- ~~**Verhärtete** leben. Die Marke kann sie nur mit Reinkulturen reinigen. Das gilt auch für die optionalen Bosse.~~
+  **Seit D1774 (Flo, 31.12.2026):** Leicht und mittel befallene Tiere lassen sich reinigen. Ab Stufe 3 hat das Geflecht
+  die Organe ersetzt. Solche Tiere, Verhärtete, Nebenbosse und Regenten kann man nur noch **erlösen**. Die Marke löst
+  das Geflecht, das Tier wird ruhig und stirbt. **Im Spiel noch nicht umgesetzt.**
 - **Mit dem Tod des Wirts endet die Heilbarkeit.** Wenn das Geflecht lebenswichtige Funktionen vollständig
   übernommen hat, kann es den Körper weiterbewegen. Die Marke spürt dann nur noch das Geflecht.
   Seine Zerstörung gilt weder als Jagd auf ein lebendes Tier noch als Rettung. Die Heilung des Tals
@@ -47,6 +50,45 @@ Regenten liest er mehr vom Protokoll. Am Ende entscheidet er, wem das geheilte L
   Griff-Fenster ohne Schaden), sterben davon aber nicht und werden davon nicht rein. Das ist eine **benannte Abweichung** (D398), keine Physik: Sie gibt dem
   Heiler sein Gerät (die Räucherkanne öffnet das Griff-Fenster ohne Schaden) und der Imkerei der Enklave einen Platz.
   Was Rauch nicht tut: töten und heilen — das Heilen bleibt bei der Marke.
+
+### Die Großen: warum manche Tiere riesig sind (D1774)
+
+Flo, 31.12.2026: „passt so, wenn das erzählerisch in die Story und das Setting passt. Story soll ja imersiver sein als
+die AAA Spiele die dafür bekannt sind“.
+
+**Die Wahrheit, die niemand im Spiel ausspricht:** VERIDIAs Notfallprotokoll hat einen Zweck, „Bestand sichern, bis
+Personal eintrifft“ (`../../content/fragmente/stammkarte.json`). Den Bestand führt es **in Kilogramm, nicht in Stück**.
+Stirbt an einem Ort ein Tier, muss das nächste sein Gewicht mittragen. Am Ende ist dort nur noch eines übrig, und es
+wiegt so viel wie alle zusammen. Es darf nicht sterben, weil der Bestand dann null wäre.
+
+- **Größe heißt Verlust.** Wer vor einem Großen steht, steht vor allen, die dort einmal gelebt haben. Er ist kein
+  Raubtier auf dem Thron, sondern der Letzte.
+- **Warum der Körper hält:** Das Geflecht trägt, pumpt, ersetzt gealterte Organe und zieht Nährstoffe aus dem Boden.
+  Ohne Geflecht könnte ein Körper dieser Größe nicht leben. Deshalb gibt es keine Heilung, nur die Erlösung.
+- **Warum andere normal groß sind:** Wo es noch mehrere einer Art gibt, stimmt das Gewicht auch so. Im Umkreis eines
+  Großen lebt deshalb kein zweites Tier seiner Art.
+- **Herkunft bleibt Zufall:** Kein Großer wurde gezüchtet oder ausgesucht. Er war beim Kollaps da und blieb übrig.
+- **Regent oder Nebenboss:** Der Regent ist zusätzlich mit der Anlage verwachsen, die in seiner Region zählt.
+
+**Wie es der Spieler merkt.** Niemand erklärt es, auch kein Archivtext. Jeder Große hat drei Spuren: Vor der Begegnung
+fehlt etwas (keine zweite Fledermaus, kein frischer Maulwurfshügel). Am Ort liegt eine Zählung, in der die Stückzahl
+fällt und das Gewicht gleich bleibt. Nach der Erlösung kommt noch eine Zeile dazu. Wer nur kämpft, sieht ein Ungeheuer.
+Wer beim zweiten oder dritten Zettel rechnet, versteht das Protokoll vor dem Ende des Spiels.
+
+| Großer | Größe | Was in ihm steckt | Zettel am Ort (Entwurf) |
+|---|---|---|---|
+| **Fledermaus**, Halle am Gleisfeld | 6 m Spannweite, 123 kg | alle Mausohren aus dem Dachstuhl | „Sommerzählung Halle 3, Großes Mausohr. 4.112 Stück, 123 kg. 2.380 Stück, 123 kg. 306 Stück, 123 kg. 11 Stück, 123 kg. 1 Stück, 123 kg.“ |
+| **Maulwurf**, Kieswerk | 3 m, rund eine Tonne | alle Maulwürfe im Talboden | offen |
+| **Flussvater**, Wehr | 15 m | die Fische dieses Flussabschnitts | offen |
+
+Die undichte Ladung für die Halle gibt es schon: der Wagen ohne Frachtbrief, „Tiere fernhalten“, Abfahrt leer
+(`../../content/fragmente/zugmeldebuch.json`). Die Fledermaus fliegt nicht mehr, ein Flügel ist zerstört. Sie klettert,
+horcht und lässt sich fallen.
+
+**Physik (D398):** Dass ein Tier so wächst, ist eine benannte Abweichung. Gerechnet ist trotzdem: Ein Mausohr wiegt rund
+30 g, 4.112 davon also 123 kg. Ein Maulwurf mit 14 cm und 100 g käme bei 3 m Länge auf rund eine Tonne, das sind
+etwa 10.000 Tiere. ANNAHME, ungeprüft: die Besiedlungsdichte im Talboden und das Gewicht der Fledermaus bei dieser
+Spannweite.
 
 ⚠️ UNKLAR (Balance, nicht Story): Belohnung für Reinigen gegen Töten, damit beides eine echte Wahl bleibt. Vorschlag:
 Töten gibt Material (Schmiede), Reinigen gibt Markenfortschritt und Reviergunst.
@@ -96,7 +138,7 @@ beschwerlichen Lösungsweg ohne.“
   hat. **Annahmen, von Flo nicht ausdrücklich bestätigt:** Die Gemeinde baute das Wehr gegen Hochwasser, VERIDIA machte
   ein Wasserwerk daraus. Mit dem Kollaps liefen die Symbionten aus den Filtern frei und wuchsen in ihn hinein; daher
   trägt er VERIDIAs Protokoll. Er wuchs weiter, bis er im Frühjahr stecken blieb. Echte Welse werden rund 3 m lang und
-  bis etwa 80 Jahre alt. Seine 15 m sind eine benannte Abweichung (D398).
+  bis etwa 80 Jahre alt. Seine 15 m sind eine benannte Abweichung (D398), der Grund steht in §2 unter „Die Großen“.
 - **Der Name** bleibt ⚠️ UNKLAR („Mildorf“ ist ein Echo von Mühldorf, die Region ist Brannenburg) — Vorschlag folgt
   mit der Ortsliste.
 - **Zeit:** 40–60 Jahre nach dem Kollaps gilt. Der Stau ist jung („seit dem Frühjahr“). „Achtzehn Jahre“ und „zwei
@@ -138,7 +180,7 @@ Am Werksleib (Aschefeld) entscheidet der Brachgänger, was mit dem Protokoll ges
   Fraktion hat je Region **eine Figur** mit eigenem Weg (3–5 Stationen, zieht weiter, kann scheitern oder sterben,
   wenn man sie verpasst oder falsch handelt). ~~Kein Dialogbaum:~~ Die Figur spricht, der Spieler handelt (bringen,
   reinigen, töten, verschweigen). **Seit D860 (ADR-0022)** antwortet er den sechs Bewohnern von Brannburg auch, seit D1108 auch diesen Figuren.
-- **Das Verhalten zählt mit:** Reinigen/Töten-Bilanz und der Umgang mit den Regenten (nach dem Sieg ansprechbar)
+- **Das Verhalten zählt mit:** Reinigen/Töten-Bilanz und der Umgang mit den Regenten (~~nach dem Sieg ansprechbar~~, D1774)
   färben, welche Figuren einem trauen.
 - **Wer worauf schaut (D385):** Die Enklave schaut auf den Anteil der Gereinigten (geheilt oder geschlachtet?). Das
   Erbe schaut auf Macht (Waffe, Marke). Die Mönche zählen **jeden Eingriff** — ein gereinigtes Tier nimmt dem Land
@@ -162,12 +204,12 @@ Am Werksleib (Aschefeld) entscheidet der Brachgänger, was mit dem Protokoll ges
 2. **Das stehende Wasser.** Die Enklave will den Flussvater tot; der Mönch warnt. Erste Reinigung als Lehrstück.
 3. **Drei Reinkulturen in drei Richtungen**, in beliebiger Reihenfolge, je mit Werkzeugweg und beschwerlichem Weg.
    Unterwegs: die drei Fraktionsfiguren, verborgene Orte, die Unterstadt.
-4. **Der Flussvater** im Durchlass des Wehrs. Töten oder — mit vollständigem Satz Reinkulturen — reinigen. Danach ist er
-   ansprechbar: erstes Protokoll-Fragment.
+4. **Der Flussvater** im Durchlass des Wehrs. ~~Töten oder reinigen, danach ist er ansprechbar.~~ Seit D1774 wird er in
+   jedem Fall nur erlöst. Der Satz Reinkulturen heilt das Tal, nicht ihn. Aus der Anlage kommt das erste Protokoll-Fragment.
 5. **Wandel.** Der Stau läuft ab (ein Weltzustand je Region), das Tal oberhalb des Wehrs fällt trocken, der Bach wird klar.
    Der Bote des Erbes kommt.
 
-Der Flussvater ist **ohne** Reinkulturen erreichbar und besiegbar (beschwerlicher Weg: töten). Der Stau läuft dann
+Der Flussvater ist **ohne** Reinkulturen erreichbar und besiegbar (beschwerlicher Weg). Der Stau läuft dann
 ab, das Tal bleibt aber befallen; die Heilung der Region braucht die Reinkulturen. Auch das ist ein Zustand, mit dem
 man weiterspielen kann.
 
