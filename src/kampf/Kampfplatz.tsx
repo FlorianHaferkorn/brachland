@@ -314,6 +314,8 @@ function baueFein(obj: THREE.Object3D, rig: Rig, clips: readonly THREE.Animation
 /** Ein Körper aus der Welt: Geometrie plus ein Material je Tier (der Gang ist ein Uniform). */
 interface Leib {
   geometrie: THREE.BufferGeometry;
+  /** Derselbe Körper ohne Anbau. Nur an ihm stimmen die Ankerpunkte. */
+  koerper: THREE.BufferGeometry;
   baue(): { material: THREE.MeshStandardMaterial; setzeZeit(t: number): void; setzeGang(g: number): void };
 }
 
@@ -537,11 +539,11 @@ export function Kampfplatz(props: PlatzProps) {
     : <KampfplatzKern {...props} aufstellung={auf} leiber={{}} rigs={{}} />;
 }
 
-function leibAus(scene: THREE.Object3D, kreatur: string): Leib | null {
-  const geometrie = kreaturGeometrie(scene, kreatur, 1);
-  if (!geometrie) return null;
+export function leibAus(scene: THREE.Object3D, kreatur: string): Leib | null {
+  const geometrie = kreaturGeometrie(scene, kreatur, 1), koerper = kreaturGeometrie(scene, kreatur, 1, false);
+  if (!geometrie || !koerper) return null;
   return {
-    geometrie,
+    geometrie, koerper,
     baue: () => {
       const w = baueWindMaterial({
         fell: kreatur === 'k7-wolf', amplitude: 0, randFarbe: new THREE.Color('#8a9a9c'), randStaerke: 0.2, randSchaerfe: 1.6, atmen: true,
@@ -704,7 +706,28 @@ function bindeGegnermass(obj: THREE.Object3D): void {
   });
 }
 
-/** Ein Tier mit Rig bauen: Skelett geklont, Material je Tier, Anbau am nächsten Knochen. */
+/**
+ * Der Knochen, dem die Haut unter dem Anbau folgt: Jede Ecke des Anbaus fragt die nächste Hautecke nach ihrer Bindung.
+ * Der Abstand zur Mitte des Anbaus taugt dafür nicht. Das Gehörn wächst aus dem Widerrist, seine Mitte liegt aber näher am Kopf.
+ */
+function tragenderKnochen(haut: THREE.SkinnedMesh, anbau: THREE.BufferGeometry, lage: THREE.Matrix4): THREE.Bone | null {
+  const { position, skinIndex, skinWeight } = haut.geometry.attributes, ecken = anbau.getAttribute('position');
+  const punkte = Array.from({ length: position.count }, (_, i) => haut.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(haut.matrixWorld));
+  const last = new Float64Array(haut.skeleton.bones.length), p = new THREE.Vector3();
+  let naechste = Infinity;
+  const treffer: [number, number][] = [];
+  for (let i = 0; i < ecken.count; i++) {
+    p.fromBufferAttribute(ecken, i).applyMatrix4(lage);
+    let beste = 0, d = Infinity;
+    for (let k = 0; k < punkte.length; k++) { const e = punkte[k].distanceToSquared(p); if (e < d) { d = e; beste = k; } }
+    treffer.push([Math.sqrt(d), beste]); naechste = Math.min(naechste, Math.sqrt(d));
+  }
+  // Nur der Ansatz zählt, nicht die Spitze.
+  for (const [d, k] of treffer) if (d < naechste + 0.05) for (let j = 0; j < 4; j++) last[skinIndex.getComponent(k, j)] += skinWeight.getComponent(k, j);
+  return haut.skeleton.bones[last.indexOf(Math.max(...last))] ?? null;
+}
+
+/** Ein Tier mit Rig bauen: Skelett geklont, Material je Tier, Anbau am Knochen, der seinen Ansatz trägt. `statisch` ist der Körper ohne Anbau. */
 function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeometry | undefined, mitMass: boolean) {
   const obj = klonSkelett(v.scene);
   if (v.waffe) {
@@ -794,25 +817,17 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
       koerper ??= m;
     }
   });
-  // Anbau (Rückenmodul, Gehörn …): dieselbe Geometrie wie in der Welt, an den Knochen gehängt,
-  // dessen Kopf ihm am nächsten liegt — in der Ruhelage, bevor der Mixer läuft.
+  // Anbau (Rückenmodul, Gehörn …): dieselbe Geometrie wie in der Welt, in der Ruhelage angehängt, bevor der Mixer läuft.
   const anbau = statisch ? baueAnbau(kreatur, statisch, 1, saatAusId(kreatur)) : null;
   if (anbau && koerper) {
     if (!material.flatShading) anbau.computeVertexNormals();
     obj.updateMatrixWorld(true);
-    anbau.computeBoundingBox();
-    const mitte = anbau.boundingBox!.getCenter(new THREE.Vector3());
-    let beste: THREE.Bone | null = null, besteD = Infinity;
-    const p = new THREE.Vector3();
-    for (const b of (koerper as THREE.SkinnedMesh).skeleton.bones) {
-      const d = b.getWorldPosition(p).distanceTo(mitte);
-      if (d < besteD) { besteD = d; beste = b; }
-    }
-    if (beste) {
+    const knochen = tragenderKnochen(koerper, anbau, obj.matrixWorld);
+    if (knochen) {
       const m = new THREE.Mesh(anbau, material);
-      m.castShadow = true;
-      m.applyMatrix4(beste.matrixWorld.clone().invert().multiply(obj.matrixWorld));
-      beste.add(m);
+      m.name = 'Anbau'; m.castShadow = true;
+      m.applyMatrix4(knochen.matrixWorld.clone().invert().multiply(obj.matrixWorld));
+      knochen.add(m);
     }
   }
   const rig = rigFuer(obj, v.clips);
@@ -854,7 +869,7 @@ export function baueKampfzeichnung(aufstellung: readonly GegnerArt[], leiber: Pa
     let gang: ((g: number) => void) | undefined, zeit: ((t: number) => void) | undefined;
     let rig: Rig | undefined, fein: PuppeFein | undefined;
     const mass = mitMass && KOERPER_AN && !!GEGNERWAFFE[art];
-    const rl = vorlage && RIG[art] ? baueRigLeib(vorlage, RIG[art]!.datei, leib?.geometrie, mass) : null;
+    const rl = vorlage && RIG[art] ? baueRigLeib(vorlage, RIG[art]!.datei, leib?.koerper, mass) : null;
     if (rl && rl.koerper) {
       koerper = rl.koerper as unknown as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
       leibGruppe.add(rl.obj);
