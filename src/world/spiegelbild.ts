@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { SKALA } from './hochskalierung.js';
 import { empfangsprofil, type Hangprofil } from './hangsicht.js';
 import { zeichneKronensicht } from './laubkarten.js';
+import { nurScheibe, SPRUNG, teileAuf, UEBERSTAND } from './spiegelscheiben.js';
 
 // D574. Die Szene ändert sich zwischen der Spiegelung (Priorität 0,5) und
 // dem Hauptbild (1) nicht. Die Kamera aktualisiert Three davon unabhängig.
@@ -55,7 +56,9 @@ const STANDARD_SPIEGEL = { hoehenband: 0.6, normalenversatz: 0.03 };
 
 export interface Spiegelflaeche { x: number; z: number; hoehe: number; radius: number;
   /** D1367: Trübes, bewegtes Wasser braucht kein scharfes Spiegelbild. 2 = halbe Kantenlänge; ohne Angabe volle Auflösung (D281). */
-  teiler?: number }
+  teiler?: number;
+  /** D1786: In so vielen Bildern nacheinander entsteht ein Spiegelbild; ohne Angabe wie bisher in jedem Bild ganz. */
+  scheiben?: number }
 const flaechen = new Set<Spiegelflaeche>();
 
 /** Ein Stillgewässer anmelden; gibt die Abmeldung zurück. */
@@ -437,13 +440,21 @@ export class Spiegelbild {
   private readonly teilProjektion = new THREE.Matrix4();
   private q = new THREE.Vector4(); private oben = new THREE.Vector3(0, 1, 0);
 
+  /** D1786: zweites Ziel, in dem das nächste Spiegelbild in Scheiben wächst, während das Wasser noch das letzte liest. */
+  private werk: THREE.WebGLRenderTarget | null = null;
+  private reihe: { f: Spiegelflaeche; i: number; teile: THREE.Object3D[][]; hoehe: number; sicht: THREE.Frustum | undefined; teilViewport: boolean } | null = null;
+  /** Fläche, deren ganzes Spiegelbild gerade im Wasser steht, und die Kamera beim Beginn der letzten Reihe. */
+  private fertig: Spiegelflaeche | null = null;
+  private readonly werkMatrix = new THREE.Matrix4();
+  private readonly startOrt = new THREE.Vector3(); private readonly startDreh = new THREE.Quaternion();
+
   constructor(private readonly wehr = false, private readonly feldSicht = false,
     private readonly teilViewport = false) {
     this.gemeinsam = wehr && (typeof location === 'undefined' || new URLSearchParams(location.search).get('spiegelgruppe') !== '0');
     SPIEGELBILD.karte.value = this.ziel.texture;
   }
 
-  dispose(): void { this.ziel.dispose(); SPIEGELBILD.an.value = 0; SPIEGELBILD.karte.value = null; }
+  dispose(): void { this.ziel.dispose(); this.werk?.dispose(); SPIEGELBILD.an.value = 0; SPIEGELBILD.karte.value = null; }
 
   /** Vor dem Hauptbild aufrufen. */
   aktualisiere(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.PerspectiveCamera): void {
@@ -455,13 +466,17 @@ export class Spiegelbild {
       const d = Math.hypot(k.x - f.x, k.z - f.z) - f.radius;
       if (d < REICHWEITE && d < bestAbstand) { bestAbstand = d; beste = f; }
     }
-    if (!beste) { SPIEGELBILD.an.value = 0; return; }
-    const h = beste.hoehe;
+    if (!beste) { SPIEGELBILD.an.value = 0; this.reihe = this.fertig = null; return; }
+    const h = beste.hoehe, n = beste.scheiben ?? 1;
+    if (this.fertig && (this.fertig !== beste || n < 2 || this.startOrt.distanceTo(k) > SPRUNG.weg || this.startDreh.angleTo(kamera.quaternion) > SPRUNG.winkel)) this.reihe = this.fertig = null;
+    if (this.reihe) { this.zeichneScheibe(gl, szene); return; }
     if (this.bild++ === 0) console.info(`[spiegel] Ebene ${h.toFixed(2)} m bei ${beste.x.toFixed(0)}/${beste.z.toFixed(0)}, ${flaechen.size} Flächen`);
 
     // D281 hält das Spiegelziel in voller Auflösung.
     gl.getDrawingBufferSize(this.groesse);
     // D721: „volle Auflösung“ heisst die der Szene, die das Spiegelbild liest.
+    if (n > 1) { this.werk ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 }); [this.ziel, this.werk] = [this.werk, this.ziel]; this.startOrt.copy(k); this.startDreh.copy(kamera.quaternion); }
+    const abbildung = n > 1 ? this.werkMatrix : SPIEGELBILD.matrix.value;
     const fein = SKALA / (beste.teiler ?? 1), b = Math.max(2, Math.round(this.groesse.x * fein)), hh = Math.max(2, Math.round(this.groesse.y * fein));
     if (this.ziel.width !== b || this.ziel.height !== hh) this.ziel.setSize(b, hh);
 
@@ -478,15 +493,16 @@ export class Spiegelbild {
     r.updateMatrixWorld();
     r.projectionMatrix.copy(kamera.projectionMatrix);
     r.projectionMatrix.elements[8] *= -1; r.projectionMatrix.elements[12] *= -1;
+    if (n > 1) { r.projectionMatrix.elements[0] /= UEBERSTAND; r.projectionMatrix.elements[5] /= UEBERSTAND; }
 
-    SPIEGELBILD.matrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+    abbildung.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(r.projectionMatrix).multiply(r.matrixWorldInverse);
 
     const profil = this.wehr ? WEHR_SPIEGEL : STANDARD_SPIEGEL;
     // Differenz zweier Einheitsnormalen kann pro Komponente bis zu zwei betragen.
     const versatz = profil.normalenversatz * (this.wehr ? 2 : 1);
-    this.ausschnitt.berechne(kamera, SPIEGELBILD.matrix.value, h, b, hh, this.ziel.scissor, profil.hoehenband, versatz);
-    if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; return; }
+    this.ausschnitt.berechne(kamera, abbildung, h, b, hh, this.ziel.scissor, profil.hoehenband, versatz);
+    if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; this.fertig = null; return; }
     this.wasser.length = this.empfang.length = this.starreFelder.length = this.teilpruefung.length = this.verborgen.length = 0;
     let brauchtVolleGeometrie = gl.shadowMap.needsUpdate;
     const pruefe = (o: THREE.Object3D) => {
@@ -509,9 +525,14 @@ export class Spiegelbild {
     };
     if (this.gemeinsam) sucheEmpfaenger(szene, pruefe);
     else szene.traverseVisible(pruefe);
-    this.empfaenger.begrenze(kamera, SPIEGELBILD.matrix.value, h, b, hh, this.empfang, this.ziel.scissor, profil.hoehenband, versatz,
+    this.empfaenger.begrenze(kamera, abbildung, h, b, hh, this.empfang, this.ziel.scissor, profil.hoehenband, versatz,
       this.wehr ? empfangsprofil(szene) : undefined);
-    if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; return; }
+    if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; this.fertig = null; return; }
+    if (n > 1) {
+      // Bis das Bild ausgedient hat, wandert der Wasserausschnitt mit der Kamera.
+      const a = this.ziel.scissor, rx = Math.ceil(b * .08), ry = Math.ceil(hh * .08), x0 = Math.max(0, a.x - rx), y0 = Math.max(0, a.y - ry);
+      a.set(x0, y0, Math.min(b, a.x + a.z + rx) - x0, Math.min(hh, a.y + a.w + ry) - y0);
+    }
     this.ziel.scissorTest = this.ziel.scissor.z < b || this.ziel.scissor.w < hh;
 
     // Schräge Clip-Ebene: nur, was über dem Spiegel liegt.
@@ -526,18 +547,53 @@ export class Spiegelbild {
     const sicht = this.ziel.scissorTest && !brauchtVolleGeometrie
       ? this.empfaenger.halmsicht(r, b, hh, this.ziel.scissor, this.teilViewport ? this.teilProjektion : undefined)
       : undefined;
-    const teilViewport = sicht && this.teilViewport;
+    const teilViewport = !!sicht && this.teilViewport;
     if (sicht) {
       for (const teil of this.teilpruefung) {
         teil.updateWorldMatrix(true,false);
         if (!teil.intersectsFrustum(sicht)) this.verborgen.push(teil);
       }
     }
+    if (n > 1 && this.fertig) {
+      this.reihe = { f: beste, i: 0, teile: teileAuf(szene, n, new Set<THREE.Object3D>([...this.wasser, ...this.verborgen])), hoehe: h, sicht, teilViewport };
+      this.zeichneScheibe(gl, szene);
+    } else this.zeichnePass(gl, szene, sicht, teilViewport, true, true);
+
+    // Die nächste Spiegelung nutzt die letzte vollständige Sonnenkarte.
+    if (sicht) SPIEGELSICHT.copy(sicht);
+    else SPIEGELSICHT.setFromProjectionMatrix(this.volleProjektion.multiplyMatrices(r.projectionMatrix,r.matrixWorldInverse),
+      r.coordinateSystem,r.reversedDepth);
+    if (this.gemeinsam && szene.matrixWorldAutoUpdate) gespiegelt.set(szene, gl.info.render.frame);
+    if (this.reihe) return;
+    if (n > 1) { this.uebernimm(h); this.fertig = beste; return; }
+    SPIEGELBILD.karte.value = this.ziel.texture;
+    SPIEGELBILD.hoehe.value = h;
+    SPIEGELBILD.an.value = 1;
+  }
+
+  private uebernimm(h: number): void {
+    SPIEGELBILD.karte.value = this.ziel.texture; SPIEGELBILD.matrix.value.copy(this.werkMatrix);
+    SPIEGELBILD.hoehe.value = h; SPIEGELBILD.an.value = 1;
+  }
+
+  /** Die nächste Scheibe der laufenden Reihe; mit der letzten wechselt das Wasser auf das neue Bild. */
+  private zeichneScheibe(gl: THREE.WebGLRenderer, szene: THREE.Scene): void {
+    const l = this.reihe!, ende = l.i === l.teile.length - 1;
+    nurScheibe(gl, szene, l.teile, l.i, () => this.zeichnePass(gl, szene, l.sicht, l.teilViewport, l.i === 0, ende));
+    if (this.gemeinsam && szene.matrixWorldAutoUpdate) gespiegelt.set(szene, gl.info.render.frame);
+    if (ende) { this.uebernimm(l.hoehe); this.reihe = null; } else l.i++;
+  }
+
+  /** Ein Aufruf in das Ziel. `leeren` am Anfang, `ende`, wenn die Tiefe danach niemand mehr braucht. */
+  private zeichnePass(gl: THREE.WebGLRenderer, szene: THREE.Scene, sicht: THREE.Frustum | undefined, teilViewport: boolean, leeren: boolean, ende: boolean): void {
+    const r = this.kamera, b = this.ziel.width, hh = this.ziel.height;
+    // Zwischen zwei Scheiben kann das Spiel selbst etwas ausgeblendet haben; das bleibt aus.
+    const wasser = this.wasser.filter(o => o.visible), verborgen = this.verborgen.filter(o => o.visible);
     const vorher = gl.getRenderTarget(), seite = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel();
     const schatten = gl.shadowMap.autoUpdate;
     try {
-      for (const o of this.wasser) o.visible = false;
-      for (const o of this.verborgen) o.visible = false;
+      for (const o of wasser) o.visible = false;
+      for (const o of verborgen) o.visible = false;
       gl.shadowMap.autoUpdate = false;
       if (teilViewport) {
         // Darstellungsfenster und Projektion gemeinsam beschneiden. Die Auflösung
@@ -547,8 +603,12 @@ export class Spiegelbild {
         r.projectionMatrixInverse.copy(r.projectionMatrix).invert();
         this.ziel.viewport.copy(this.ziel.scissor);
       }
-      gl.setRenderTarget(this.ziel);
-      gl.clear();
+      if (leeren && this.werk) {
+        // Außerhalb des Ausschnitts bleibt das Ziel leer (Alpha 0): Dort nimmt das Wasser den Himmel statt eines alten Rests.
+        const eng = this.ziel.scissorTest, alpha = gl.getClearAlpha();
+        this.ziel.scissorTest = false; gl.setRenderTarget(this.ziel); gl.setClearAlpha(0); gl.clear(); gl.setClearAlpha(alpha); this.ziel.scissorTest = eng;
+        gl.setRenderTarget(this.ziel);
+      } else { gl.setRenderTarget(this.ziel); if (leeren) gl.clear(); }
       if (sicht) {
         r.userData.laubSpiegelsicht = sicht;
         for (const netz of this.starreFelder) netz.userData.spiegelfeldSicht = sicht;
@@ -559,7 +619,7 @@ export class Spiegelbild {
       else gl.render(szene, r);
       // Die Wasseroberfläche liest nur die Farbe. Die nächste Aufnahme
       // löscht die Tiefe ohnehin unabhängig von der letzten Kamerapose.
-      if (this.wehr && gl.getRenderTarget() === this.ziel) {
+      if (ende && this.wehr && gl.getRenderTarget() === this.ziel) {
         const kontext = gl.getContext() as WebGL2RenderingContext;
         kontext.invalidateFramebuffer(kontext.FRAMEBUFFER,[kontext.DEPTH_ATTACHMENT]);
       }
@@ -576,16 +636,8 @@ export class Spiegelbild {
       // Die Zielbindung stellt auch dessen eigenen Viewport und Scissor wieder her.
       gl.setRenderTarget(vorher, seite, mip);
       gl.shadowMap.autoUpdate = schatten;
-      for (const o of this.wasser) o.visible = true;
-      for (const o of this.verborgen) o.visible = true;
+      for (const o of wasser) o.visible = true;
+      for (const o of verborgen) o.visible = true;
     }
-
-    // Die nächste Spiegelung nutzt die letzte vollständige Sonnenkarte.
-    if (sicht) SPIEGELSICHT.copy(sicht);
-    else SPIEGELSICHT.setFromProjectionMatrix(this.volleProjektion.multiplyMatrices(r.projectionMatrix,r.matrixWorldInverse),
-      r.coordinateSystem,r.reversedDepth);
-    if (this.gemeinsam && szene.matrixWorldAutoUpdate) gespiegelt.set(szene, gl.info.render.frame);
-    SPIEGELBILD.hoehe.value = h;
-    SPIEGELBILD.an.value = 1;
   }
 }

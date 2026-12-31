@@ -8,7 +8,7 @@ import type { HoehenFeld } from './lod.js';
 export const WELSFELD = 859;
 /** Achse des Leibs über dem Grundriss [nach Osten, nach Süden, halbe Breite] ab Mitte des Durchlasses; wer dagegenläuft, bleibt stehen. Kopf und Vorderleib sperrt der Kampfkörper. */
 export const LEIBSPERREN: readonly (readonly [number, number, number])[] = [
-  [-7.6, 3.75, 1.5], [-6.3, 2.8, 1.5], [-5, 1.95, 1.5], [-3.7, 1.3, 1.4], [-2.4, .7, 1.4], [-1.2, .3, 1.4], [0, 0, 1.4], [1.7, -.15, 1.3], [3.2, -.15, 1.2], [4.5, .1, 1.1], [6.2, .7, .9], [7.4, 1.15, .7], [8.5, 1.55, .55], [9.2, 1.68, .5], [9.8, 1.75, .45], [10.4, 1.85, .4], [11, 1.9, .35], [11.5, 1.86, .3], [12, 1.75, .3], [12.5, 1.65, .25], [13, 1.5, .25]];
+  [-7.6, 3.75, 1.5], [-6.3, 2.8, 1.5], [-5, 1.95, 1.5], [-3.7, 1.3, 1.6], [-2.4, .7, 1.8], [-1.2, .3, 2], [0, 0, 2.2], [1.7, -.12, 2], [3.2, -.05, 1.7], [4.7, .25, 1.6], [6.4, .9, 1.35], [7.5, 1.4, 1.15], [8.6, 1.85, .95], [9.4, 2.1, .8], [10.2, 2.35, .65], [11, 2.5, .5], [11.6, 2.54, .4], [12.2, 2.55, .3], [12.7, 2.53, .25], [13.2, 2.5, .25]];
 
 /** Ursprung des Modells: Mitte des Durchlasses auf dem Spiegel. Ohne Wehr und Flut `null`. */
 export function welslager(feld: HoehenFeld): [x: number, y: number, z: number] | null {

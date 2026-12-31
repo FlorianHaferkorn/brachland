@@ -710,7 +710,7 @@ float wehrAnteil(vec3 p) {
     vec2 suv = sp.xy / sp.w + ${wehrUfer || standort ? `(normal.xy - nonPerturbedNormal.xy) * ${WEHR_SPIEGEL.normalenversatz}` : 'normal.xy * 0.03'};
     float imBild = smoothstep(0.0, 0.04, suv.x) * (1.0 - smoothstep(.96, 1.0, suv.x)) * smoothstep(0.0, 0.04, suv.y) * (1.0 - smoothstep(.96, 1.0, suv.y));
     ${wehrUfer || standort ? `imBild *= 1.0 - smoothstep(0.30, ${wehrUfer ? WEHR_SPIEGEL.hoehenband : '0.6'}, abs(vWasserPos.y - uSpiegelHoehe));` : ''}
-    radiance = mix(radiance, texture2D(uSpiegelKarte, suv).rgb, imBild);
+    ${FLUT_AN ? 'vec4 spb = texture2D(uSpiegelKarte, suv); radiance = mix(radiance, spb.rgb, imBild * min(1., spb.a));' : 'radiance = mix(radiance, texture2D(uSpiegelKarte, suv).rgb, imBild);'}
   }
   #endif
   #include <lights_fragment_end>`);

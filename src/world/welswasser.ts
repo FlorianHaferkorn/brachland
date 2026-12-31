@@ -61,20 +61,20 @@ const FILMTIEFE = 1;
  * kein Himmel. Vorher war der Himmel im Film bis 2,9-fach verstärkt, der Kopf glänzte im Regen wie Blech.
  * `grau` 0…1 (D1781): So weit verliert der gespiegelte Himmel seine Farbe. Die Umgebungskarte zeigt immer klaren Himmel, unter der Regendecke wurde der lange Rücken davon blau.
  */
-export function nasserGlanz(m: MeshStandardMaterial, wasserfilm = false, grau = 0): MeshStandardMaterial {
+export function nasserGlanz(m: MeshStandardMaterial, wasserfilm = false, grau = 0, /** Der Leib liegt frei unter dem Regenhimmel, nicht unter Kronen: Die nasse Haut spiegelt ihn voll. */ offen = false): MeshStandardMaterial {
   if (m.userData.nass) return m; m.userData.nass = true; const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => { vorher.call(m, sh, r); sh.uniforms.filmuhr = FILMUHR;
     sh.vertexShader = 'varying vec3 vFilm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFilm = position;');
     sh.fragmentShader = 'uniform float filmuhr; varying vec3 vFilm;\n' + RAUSCHEN + sh.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
   // D1316: Wasser steht nie glatt auf der Haut. Oben liegt es als bewegter Film in Lachen, an den Flanken läuft es in Rinnsalen ab; beides bricht das Glanzlicht.
   float filmOben = smoothstep(.25, .80, inverseTransformDirection(normal, viewMatrix).y), lache = wwRauschen(vFilm.xz * vec2(5.5, 3.2) + vec2(filmuhr * .10, filmuhr * .06)), kraeusel = wwRauschen(vFilm.xz * vec2(21., 15.) + vec2(filmuhr * .9, -filmuhr * .5));
-  float rinnsal = wwRauschen(vec2((vFilm.z + .35 * vFilm.x) * 13. + 1.6 * lache, vFilm.y * 2.2 + filmuhr * .55)), film = mix(smoothstep(.52, .80, rinnsal), smoothstep(.30, .62, lache), filmOben);
-  float filmhoehe = (film * .007 + film * kraeusel * .006) * ${FILMTIEFE.toFixed(2)}; vec3 filmX = dFdx(-vViewPosition), filmY = dFdy(-vViewPosition), filmA = cross(filmY, normal), filmB = cross(normal, filmX); float filmDet = dot(filmX, filmA);
+  float rinnsal = wwRauschen(vec2((vFilm.z + .35 * vFilm.x) * 13. + 1.6 * lache, vFilm.y * 2.2 + filmuhr * .55)), film = mix(smoothstep(.52, .80, rinnsal), smoothstep(${offen ? '.05, .75' : '.30, .62'}, lache), filmOben);
+  float filmhoehe = (film * .007 + film * kraeusel * ${offen ? '.011' : '.006'}) * ${FILMTIEFE.toFixed(2)}; vec3 filmX = dFdx(-vViewPosition), filmY = dFdy(-vViewPosition), filmA = cross(filmY, normal), filmB = cross(normal, filmX); float filmDet = dot(filmX, filmA);
   normal = normalize(abs(filmDet) * normal - sign(filmDet) * (dFdx(filmhoehe) * filmA + dFdy(filmhoehe) * filmB)); roughnessFactor = mix(roughnessFactor, .075, film * .85);
 `).replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     iblIrradiance = vec3(0.); vec3 spiegelung = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
-    radiance *= mix(${wasserfilm ? '.05' : '.10'}, ${VERDECKT.toFixed(2)} * (1. + ${wasserfilm ? '.25' : '2.6'} * film), smoothstep(${wasserfilm ? '.10, .62' : '-.12, .40'}, spiegelung.y))
+    radiance *= mix(${offen ? '.10' : wasserfilm ? '.05' : '.10'}, ${offen ? '.45' : VERDECKT.toFixed(2)} * (1. + ${offen ? '.45' : wasserfilm ? '.25' : '2.6'} * film), smoothstep(${offen ? '-.10, .30' : wasserfilm ? '.10, .62' : '-.12, .40'}, spiegelung.y))
     #ifdef USE_COLOR
       * smoothstep(.25, .85, vColor.r)
     #endif

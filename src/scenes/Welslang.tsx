@@ -55,8 +55,8 @@ export function Welslang({ ort, lage, kampf, tot }: { ort: readonly [number, num
     const ruhe = clip('Ruhe'), ende = clip('Sterben'); ende.paused = true;
     const zielt = ZIELT.map(([n, w]) => ({ ...achsen(scene, n), w })), sinkt = [['Leib_0', 1], ['Nacken', -.7]].map(([n, w]) => ({ ...achsen(scene, n as string), w: w as number }));
     // Die Regendecke nimmt dem Tal das halbe Licht; die Farbkarte ist nach Fotos im Trockenen gemischt.
-    const stoff = haut.material as MeshStandardMaterial; stoff.color.setScalar(1.45);
-    return { mixer, zeiten, sterben, lauf, wasser, ruhe, ende, zielt, sinkt, roh: mischerstand([...new Set([...zielt, ...sinkt].map(g => g.o))]), stoffe: [nasserGlanz(stoff, true, .9)], name: '', platsch: 0, krumm: { auf: 0, tempo: 0 }, tod: -1, lief: false };
+    const stoff = haut.material as MeshStandardMaterial; stoff.color.setScalar(2.6);
+    return { mixer, zeiten, sterben, lauf, wasser, ruhe, ende, zielt, sinkt, roh: mischerstand([...new Set([...zielt, ...sinkt].map(g => g.o))]), stoffe: [nasserGlanz(stoff, true, .9, true)], name: '', platsch: 0, krumm: { auf: 0, tempo: 0 }, tod: -1, lief: false };
   }, [scene, animations]);
   useEffect(() => {
     scene.traverse(o => { if (!(o instanceof Mesh)) return; o.castShadow = o.receiveShadow = true; o.renderOrder = -600; if (o instanceof SkinnedMesh) o.boundingSphere = LANGKUGEL.clone(); });
@@ -84,7 +84,7 @@ export function Welslang({ ort, lage, kampf, tot }: { ort: readonly [number, num
     const ab = Math.asin(Math.min(SINKT, FLUTPEGEL[1]) / VORDERLEIB); if (ab > 0) for (const { o, quer, w } of s.sinkt) o.quaternion.premultiply(dreh.setFromAxisAngle(quer, -ab * w));
     if (!ebene.current) return;
     const pegel = -FLUTPEGEL[1], lebt = s.tod < 0 ? 1 : 1 - .8 * klemme(s.tod / s.sterben, 0, 1);
-    s.wasser.schritt(dt, ebene.current, [pegel, pegel], (.30 + .70 * s.platsch) * lebt, ((lage.current === 'fern' ? .55 : .8) + s.platsch) * lebt);
+    s.wasser.schritt(dt, ebene.current, [pegel, pegel], (.14 + .86 * s.platsch) * lebt, ((lage.current === 'fern' ? .22 : .32) + 1.4 * s.platsch) * lebt);
   });
   const { saum, strom, spritzer, schwall, feld, gischt } = spiel.wasser;
   return <group name="Welslang" position={[...ort]}><primitive object={scene} dispose={null} /><group ref={ebene} position={[...WASSERLAGE.ort]} rotation-y={WASSERLAGE.dreh}>{[saum, strom, spritzer, schwall, feld, gischt].map(n => <primitive key={n.name} object={n} dispose={null} />)}</group></group>;
