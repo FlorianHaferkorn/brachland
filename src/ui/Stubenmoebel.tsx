@@ -2,7 +2,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { InnenArt } from '../world/stube.js';
+import { ANSICHT, type InnenArt } from '../world/stube.js';
 import { baueEinrichtung, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
 import { ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
 
@@ -80,9 +80,9 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
   // Je m² Öffnung gleich viel Licht, aus der Scheibe und aus einem offenen Tor.
   useLayoutEffect(() => {
     const [x, y, z] = fenster.mitte, lichter: THREE.SpotLight[] = [], lampe = (cd: number) => { const l = new THREE.SpotLight(aussen.farbe, cd, 0, 1.5, 1, 2); lichter.push(l); return l; };
-    const l = lampe(HIMMEL * aussen.helligkeit); l.position.set(x, y, z + .1); l.target.position.set(x, y - .25, z + 1);
+    const anteil = ANSICHT[id]?.tageslicht ?? 1, l = lampe(HIMMEL * aussen.helligkeit * anteil); l.position.set(x, y, z + .1); l.target.position.set(x, y - .25, z + 1);
     // Der tiefe Himmel über dem Hang wirft das Fensterkreuz auf den Boden.
-    const schraeg = new THREE.SpotLight(aussen.farbe, 6 * aussen.helligkeit, 14, .55, .8, 2); schraeg.position.set(x, y + .8, z - 3); schraeg.target.position.set(x * .5, 0, 0);
+    const schraeg = new THREE.SpotLight(aussen.farbe, 6 * aussen.helligkeit * anteil, 14, .55, .8, 2); schraeg.position.set(x, y + .8, z - 3); schraeg.target.position.set(x * .5, 0, 0);
     schraeg.castShadow = true; schraeg.shadow.mapSize.set(1024, 1024); lichter.push(schraeg);
     const tor = TOR[id];
     if (tor) { const [von, bis, hoch] = tor, t = lampe(HIMMEL * aussen.helligkeit * (bis - von) * hoch / (fenster.breite * fenster.hoehe)); t.position.set((von + bis) / 2, hoch / 2, z - .05 + .2); t.target.position.set((von + bis) / 2 + .3, hoch / 2 - .5, z + 1); }

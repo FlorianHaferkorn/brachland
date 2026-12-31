@@ -146,7 +146,7 @@ function Raum({ art, id, tageszeit, kalendertag, geheilt, bewohner, spindOffen, 
       {/* Streulicht aus der offenen Tür, an die gleiche Tageszeit wie das Fenster gebunden. */}
       {(fein || (OBERFLAECHE && bewohner)) && (
         <pointLight position={amTresen ? [-.25, 2.15, 2.4] : [bau.kamera.ort[0] * .6 + bau.figur.ort[0] * .4 - .5, 2.05, bau.kamera.ort[2] * .6 + bau.figur.ort[2] * .4]} color={licht.farbe}
-                    intensity={(amTresen ? licht.staerke : Math.max(licht.staerke, 1.1)) * 10} distance={8} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.6} />
+                    intensity={(amTresen ? licht.staerke : Math.max(licht.staerke, 1.1)) * 10 * (hatEinrichtung(id) ? ANSICHT[id]?.tageslicht ?? 1 : 1)} distance={8} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.6} />
       )}
       {spindOffen !== undefined && (
         <pointLight position={[-0.3, 1.8, 1.75]} color={licht.farbe} intensity={licht.staerke * 4.5} distance={5} />

@@ -446,7 +446,7 @@ export const nagel = (b: Stubenbau, x: number, y: number, lang = .04) => { b.wal
 /** Hakenleiste, Rückseite an der Wand bei z = 0. `gross`: geschmiedete Kleiderhaken, 13 cm weit. */
 export function haken(b: Stubenbau, von: number, bis: number, y: number, n: number, { gross = false, farbe = 0x8f7b63 }: { gross?: boolean; farbe?: number } = {}) {
   b.kasten(b.holz, (von + bis) / 2, y, .012, bis - von, gross ? .15 : .09, .024, .004, farbe);
-  for (let i = 0; i < n; i++) { const x = von + (i + .5) * (bis - von) / n; if (gross) { bogen(b, b.eisen, .0065, [[x, y + .02, .026], [x, y - .035, .045], [x, y - .03, .09], [x, y + .03, .115], [x, y + .055, .13]]); continue; } bogen(b, b.eisen, .006, [[x, y + .01, .024], [x, y + .005, .07], [x, y + .04, .085]]); }
+  for (let i = 0; i < n; i++) { const x = von + (i + .5) * (bis - von) / n; if (gross) { const schwarz = lack(b, 0x1c1714, .55, .5); bogen(b, schwarz, .0065, [[x, y + .02, .026], [x, y - .02, .045], [x, y - .015, .08], [x, y + .035, .1], [x, y + .075, .11], [x, y + .095, .132]]); b.teil(schwarz, new THREE.SphereGeometry(.0105, 9, 7), x, y + .097, .136); b.kasten(schwarz, x, y + .01, .027, .026, .07, .006, .002); continue; } bogen(b, b.eisen, .006, [[x, y + .01, .024], [x, y + .005, .07], [x, y + .04, .085]]); }
 }
 /** Aufgeschossenes Seil am Haken. */
 export function seil(b: Stubenbau, x: number, y: number, r = .13, { windungen = 5, farbe = 0xa08a62 }: { windungen?: number; farbe?: number } = {}) {
@@ -478,12 +478,12 @@ export function buecher(b: Stubenbau, x: number, y: number, z: number, farben: n
 }
 /** Papier an der Wand bei z = 0, oben mit zwei Nägeln fest, unten wellt es sich ab. `rand`: untere Ecke eingerollt. */
 export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false) {
-  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart;
+  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
   const ecke = saat % 2 ? 1 : -1, ab = b.gruppe.children.length;
   // Große Karte: ausgefranster Rand, unten rechts ein Riss, das Papier beult zwischen den Nägeln.
   if (rissig) b.teil(m, bahn(34, 28, (u, v) => {
-    const a = u - .5, c = v - .5, r = (k: number, q: number) => wertrauschen(k * 5 + saat, q, 51) - .5 + .6 * (wertrauschen(k * 19 + saat, q, 52) - .5), innen = (t: number) => Math.max(0, 1 - t / .04), riss = Math.max(0, 1 - Math.abs(u - .93 - .02 * Math.sin(v * 40)) / .035) * Math.max(0, 1 - v / .16);
-    return [(a + .035 * (innen(u) * (.35 + r(v, 1)) - innen(1 - u) * (.35 + r(v, 2)))) * breit, (c + .04 * (innen(v) * (.35 + r(u, 3)) - innen(1 - v) * (.3 + r(u, 4))) + .1 * riss) * hoch, .003 + .014 * wertrauschen(u * 3.1 + saat, v * 2.7, 53) * (1 - .8 * v) + .03 * Math.max(0, u + (1 - v) - 1.72) + .012 * innen(v)];
+    const a = u - .5, c = v - .5, innen = (t: number) => Math.max(0, 1 - t / .04);
+    return [a * breit * 1.03, c * hoch * 1.03, .003 + .014 * wertrauschen(u * 3.1 + saat, v * 2.7, 53) * (1 - .8 * v) + .03 * Math.max(0, u + (1 - v) - 1.72) + .012 * innen(v)];
   }), 0, 0, 0).name = 'Papier';
   else b.teil(m, bahn(14, 14, (u, v) => { const a = u - .5, tief = 1 - v, roll = Math.max(0, tief + ecke * a - .95) / .55; return [(a - ecke * .06 * roll * roll) * breit, (v - .5) * hoch + .05 * roll * roll * hoch, .001 + .006 * tief * (1 + Math.sin(7 * a + saat)) + .045 * roll ** 1.6]; }), 0, 0, 0).name = 'Papier';
   for (const s of [-1, 1]) nagel(b, s * (breit / 2 - .012), hoch / 2 - .012, .011);
@@ -493,7 +493,7 @@ export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch:
 export function abzug(b: Stubenbau, x: number, y: number, breit: number, hoch: number, aus: [number, number, number], dreh = 0) {
   const m = fotos.get(b) ?? stoff(0x2a2018, .5); m.userData.art = 'papier' satisfies Alterart; m.userData.foto = true; fotos.set(b, m);
   const ab = b.gruppe.children.length, rand = .022, wolbe = (u: number, v: number) => .002 + .012 * (2 * u - 1) ** 2 * (1 - .7 * v), zacke = (k: number) => .004 * (wertrauschen(k * 21, x * 9, 54) - .5);
-  b.teil(lack(b, 0xb9a47c, .92), bahn(9, 7, (u, v) => [(u - .5) * breit + (u < .01 || u > .99 ? zacke(v) : 0), (v - .5) * hoch + (v < .01 || v > .99 ? zacke(u + 3) : 0), wolbe(u, v)]), 0, 0, 0).name = 'Abzug';
+  b.teil(lack(b, 0x7f6c4a, .92), bahn(9, 7, (u, v) => [(u - .5) * breit + (u < .01 || u > .99 ? zacke(v) : 0), (v - .5) * hoch + (v < .01 || v > .99 ? zacke(u + 3) : 0), wolbe(u, v)]), 0, 0, 0).name = 'Abzug';
   const g = bahn(9, 7, (u, v) => { const p = (u - .5) * (breit - 2 * rand) / breit + .5, q = (v - .5) * (hoch - 2 * rand) / hoch + .5; return [(p - .5) * breit, (q - .5) * hoch, wolbe(p, q) + .0012]; }), uv = g.attributes.uv!;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, aus[0] + uv.getX(i) * aus[2], aus[1] + uv.getY(i) * aus[2] * 2 * hoch / breit);
   b.teil(m, g, 0, 0, 0).name = 'Lichtbild'; for (const s of [-1, 1]) nagel(b, s * (breit / 2 - .01), hoch / 2 - .01, .016);
@@ -917,7 +917,7 @@ export function pressheu(b: Stubenbau, x: number, z: number) {
 export function weich(b: Stubenbau, ab: number, x: number, y: number, z: number, staerke: number, klar = false) {
   // Tank, Haube und Draht werfen keinen Schatten: Eine Flamme als Punkt zöge daraus einen harten schwarzen Kreis auf Boden und Decke. In Wahrheit streuen Glas und Haube das Licht dorthin. Vereinfachung.
   for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) { o.shadow.intensity = .8; o.shadow.camera.near = .2; o.shadow.radius = 5; }
-  for (const [dx, dy, dz, teil] of klar ? [[.1, -.1, -1, .5], [.75, -.25, 1.9, .42]] as const : [[.35, -.45, 1.3, .7]] as const) { const licht = new THREE.PointLight(0xffa860, LATERNE.candela * staerke * teil, 0, 2); licht.position.set(x + dx, y + dy, z + dz); b.gruppe.add(licht); }
+  for (const [dx, dy, dz, teil] of klar ? [[.1, -.1, -1, .56], [.1, -.25, 1.9, .38]] as const : [[.35, -.45, 1.3, .7]] as const) { const licht = new THREE.PointLight(0xffa860, LATERNE.candela * staerke * teil, klar ? 4 : 0, 2); licht.position.set(x + dx, y + dy, z + dz); b.gruppe.add(licht); }
   // Heller Kern im verrußten Glas und ein schwacher Hof im Dunst des Raums, immer zum Auge gedreht.
   for (const [breit, hoch, hell, vor] of [[.13, .17, .95, .02], [.62, .62, klar ? .1 : .3, .1]] as const) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: schein(), color: new THREE.Color(0xffb45c).multiplyScalar(hell), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }));

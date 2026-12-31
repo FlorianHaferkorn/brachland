@@ -22,9 +22,11 @@ interface Ding {
   /** Woran die Entfernung hängt: Rückwand, Fußpunkt am Boden oder Abstand vom Auge in m. */ steht: 'wand' | 'boden' | number;
   /** Nur diese Seiten vergleichen (l o r u), der Rest ist verdeckt oder angeschnitten. */ seiten?: string;
   /** Woraus es gebaut wird. */ stamm?: string; /** Bewusste Abweichung vom Zielbild mit Grund. */ grund?: string;
-  /** Eigene Grenze in Bildpunkten, nur mit `grund`. */ grenze?: number;
+  /** Eigene Grenze in Bildpunkten, nur mit `grund`. */ grenze?: number; /** Grund, warum der Ton hier nichts sagt oder bewusst abweicht. */ tonGrund?: string;
 }
-interface Raumakte { id: string; bild: string; /** Augenhöhe in m. */ auge: number; /** Fluchtpunkt im Bild. */ flucht: [x: number, y: number]; /** Brennweite in Bildpunkten des Zielbilds. */ brennweite: number; /** Rechter oder linker Rand der Rückwand im Bild: legt den Raum quer fest. */ ecke: { seite: 'links' | 'rechts'; x: number }; /** Bildzeile, in der Boden und Rückwand sich treffen. */ boden: number; dinge: Ding[] }
+/** Freies Stück Wand, Decke oder Boden, auf dem in beiden Bildern nichts steht: nur für den Ton. */
+interface Flaeche { name: string; kasten: Kasten; tonGrund?: string }
+interface Raumakte { id: string; flaechen: Flaeche[]; bild: string; /** Augenhöhe in m. */ auge: number; /** Fluchtpunkt im Bild. */ flucht: [x: number, y: number]; /** Brennweite in Bildpunkten des Zielbilds. */ brennweite: number; /** Rechter oder linker Rand der Rückwand im Bild: legt den Raum quer fest. */ ecke: { seite: 'links' | 'rechts'; x: number }; /** Bildzeile, in der Boden und Rückwand sich treffen. */ boden: number; dinge: Ding[] }
 
 /** Lage: 2 % der Bildbreite. Ton: 8 von 100 Stufen Helligkeit, 10 im Farbabstand. */
 const GRENZE = { lage: .02, hell: 8, farbe: 10 };
@@ -99,9 +101,9 @@ if (was === 'ton') {
   const roh = await Promise.all([ziel, spiel].map(q => sharp(q).toColourspace('lab').raw({ depth: 'float' }).toBuffer())), bild = roh.map(q => new Float32Array(q.buffer, q.byteOffset, q.length / 4));
   const mass = (q: Float32Array, [l, o, r, u]: Kasten) => { let n = 0, L = 0, a = 0, c = 0, LL = 0; for (let y = Math.max(0, o); y < Math.min(H, u); y += 2) for (let x = Math.max(0, l); x < Math.min(breit, r); x += 2) { const i = (y * breit + x) * 3; n++; L += q[i]!; LL += q[i]! ** 2; a += q[i + 1]!; c += q[i + 2]!; } return { L: L / n, a: a / n, c: c / n, streu: Math.sqrt(Math.max(0, LL / n - (L / n) ** 2)) }; };
   console.log(`== ${id}: Ton je Ding, Zielbild → Spiel (Helligkeit 0 bis 100; Zeichnung = Streuung der Helligkeit)`);
-  for (const g of [{ name: 'Ganzes Bild', kasten: [0, 0, breit, H] as Kasten, stueck: 'raum#1', steht: 'wand' as const }, ...akte.dinge]) {
-    if (g.stueck === '-') continue; const [z, s] = bild.map(q => mass(q, g.kasten)), dL = s!.L - z!.L, dF = Math.hypot(s!.a - z!.a, s!.c - z!.c), gut = Math.abs(dL) <= GRENZE.hell && dF <= GRENZE.farbe; if (!gut) rot++;
-    console.log(`  ${gut ? 'gut     ' : dL > GRENZE.hell ? 'ZU HELL ' : dL < -GRENZE.hell ? 'ZU DUNKEL' : 'FARBE   '} ${g.name.padEnd(26)} hell ${z!.L.toFixed(0)} → ${s!.L.toFixed(0)}  Farbabstand ${dF.toFixed(0)} (rot ${(s!.a - z!.a).toFixed(0)}, gelb ${(s!.c - z!.c).toFixed(0)})  Zeichnung ${z!.streu.toFixed(0)} → ${s!.streu.toFixed(0)}`);
+  for (const g of [{ name: 'Ganzes Bild', kasten: [0, 0, breit, H] as Kasten, tonGrund: undefined }, ...akte.flaechen, ...akte.dinge.filter(g => g.stueck !== '-')]) {
+    const [z, s] = bild.map(q => mass(q, g.kasten)), dL = s!.L - z!.L, dF = Math.hypot(s!.a - z!.a, s!.c - z!.c), gut = Math.abs(dL) <= GRENZE.hell && dF <= GRENZE.farbe, frei = !gut && g.tonGrund; if (!gut && !frei) rot++;
+    console.log(`  ${gut ? 'gut     ' : frei ? 'BEGRÜNDET' : dL > GRENZE.hell ? 'ZU HELL ' : dL < -GRENZE.hell ? 'ZU DUNKEL' : 'FARBE   '} ${g.name.padEnd(26)} hell ${z!.L.toFixed(0)} → ${s!.L.toFixed(0)}  Farbabstand ${dF.toFixed(0)} (rot ${(s!.a - z!.a).toFixed(0)}, gelb ${(s!.c - z!.c).toFixed(0)})  Zeichnung ${z!.streu.toFixed(0)} → ${s!.streu.toFixed(0)}${frei ? '  · ' + frei : ''}`);
   }
   // Lagenblatt: beide Bilder mit denselben Zielkästen. Was nicht im Kasten sitzt, sieht man sofort.
   const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${breit}" height="${H}">${akte.dinge.map((g, i) => `<rect x="${g.kasten[0]}" y="${g.kasten[1]}" width="${g.kasten[2] - g.kasten[0]}" height="${g.kasten[3] - g.kasten[1]}" fill="none" stroke="#3fe0d0" stroke-width="1.5"/><text x="${Math.max(2, g.kasten[0] + 3)}" y="${Math.max(16, g.kasten[1] + 16)}" font-family="sans-serif" font-size="15" fill="#3fe0d0">${i + 1}</text>`).join('')}</svg>`);

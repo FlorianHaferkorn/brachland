@@ -1,6 +1,14 @@
 {
   "id": "remise-am-steig", "bild": "docs/bilder/zielbild/raum-remise-am-steig.jpg",
   "auge": 1.07, "flucht": [701, 485], "brennweite": 1000, "boden": 774, "ecke": { "seite": "links", "x": 208 },
+  "flaechen": [
+    { "name": "Balken", "kasten": [560, 60, 760, 95] },
+    { "name": "Rückwand oben", "kasten": [510, 155, 820, 215] },
+    { "name": "Rückwand Mitte", "kasten": [700, 480, 850, 700] },
+    { "name": "Rückwand rechts", "kasten": [1160, 180, 1310, 700] },
+    { "name": "Boden links", "kasten": [250, 930, 460, 1060] },
+    { "name": "Boden rechts", "kasten": [930, 880, 1360, 1090] }
+  ],
   "dinge": [
     { "name": "Laterne", "kasten": [366, 130, 458, 326], "stueck": "haengelaterne#1", "steht": 2.18, "seiten": "lru", "stamm": "hausrat.ts#haengelaterne" },
     { "name": "Schlitten", "kasten": [75, 541, 451, 1040], "stueck": "raum/schlitten#1", "steht": 2.6, "seiten": "oru", "stamm": "raum/schlitten.glb" },
@@ -17,7 +25,7 @@
     { "name": "Wandbrett", "kasten": [38, 214, 236, 300], "stueck": "wandbrett#1", "steht": 3.2, "seiten": "ru" },
     { "name": "Haken unterm Brett", "kasten": [76, 284, 110, 348], "stueck": "wandhaken#1", "steht": 3.2 },
     { "name": "Haken über dem Kessel", "kasten": [98, 66, 120, 145], "stueck": "wandhaken#2", "steht": 3.2, "seiten": "l" },
-    { "name": "Haken am Balken", "kasten": [260, 104, 276, 132], "stueck": "balkenhaken#1", "steht": 3.2, "seiten": "lr" },
+    { "name": "Haken am Balken", "kasten": [260, 104, 276, 132], "stueck": "balkenhaken#1", "steht": 3.2, "seiten": "lr", "tonGrund": "16 Bildpunkte breit, gemessen wird fast nur der Balken dahinter, der im Spiel im Schatten liegt" },
     { "name": "Papier an der Wand", "kasten": [424, 316, 532, 470], "stueck": "-", "steht": "wand", "grund": "steht nicht im Ortstext" }
   ]
 }

@@ -218,12 +218,12 @@ const ARTEN: Record<Alterart, string> = {
   aNeig = .05 * (aG.rg - .5) + .07 * (aM.rg - .5);`,
   putz: /* glsl */`
   #ifdef GLATTPUTZ
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .275, .21), .62);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .172) * min(1., vColor.r / .686), .62);
   #endif
   // Alter Kalk: Lagen in verschiedenen Tönen, Flecken, Haarrisse, abgeplatzte Schollen mit dunklem Unterputz.
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.12, 1., .82), .35);
   #ifdef GLATTPUTZ
-  diffuseColor.rgb *= .82 + .3 * aWolke;
+  diffuseColor.rgb *= (.70 + .3 * aWolke) * mix(1., .3, smoothstep(.7, 2.6, vOrt.x)); // Die rechte Ecke ist seit Jahren nicht geweißt.
   #else
   diffuseColor.rgb *= .6 + .75 * aWolke;
   #endif
@@ -357,7 +357,7 @@ export type Papierart = 'karte' | 'gelaende' | 'kalender' | 'zettel' | 'zeichnun
 /** Bedrucktes, gealtertes Papier als Bild. Geländekarte 720, Karte 352, sonst 224 Bildpunkte breit. */
 export function papierbild(art: Papierart, saat: number, breit: number, hoch: number): THREE.DataTexture {
   const n = art === 'gelaende' ? 720 : art === 'karte' ? 352 : 224, m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
-  const papier = art === 'gelaende' ? [226, 188, 122] : art === 'karte' ? [198, 184, 146] : [205, 192, 160];
+  const papier = art === 'gelaende' ? [224, 176, 108] : art === 'karte' ? [198, 184, 146] : [205, 192, 160];
   const setze = (i: number, j: number, f: readonly number[], d: number) => { if (i < 0 || j < 0 || i >= n || j >= m) return; const k = (j * n + i) * 3; for (let c = 0; c < 3; c++) bild[k + c]! += (f[c]! - bild[k + c]!) * d; };
   const strich = (p: readonly (readonly [number, number])[], f: readonly number[], dick: number, d = .8) => { for (let s = 1; s < p.length; s++) { const [ax, ay] = p[s - 1]!, [bx, by] = p[s]!, l = Math.max(1, Math.ceil(Math.hypot((bx - ax) * n, (by - ay) * m))); for (let q = 0; q <= l; q++) { const x = (ax + (bx - ax) * q / l) * n, y = (ay + (by - ay) * q / l) * m; for (let a = -Math.ceil(dick); a <= Math.ceil(dick); a++) for (let c = -Math.ceil(dick); c <= Math.ceil(dick); c++) { const e = Math.hypot(a, c); if (e <= dick) setze(Math.round(x + a), Math.round(y + c), f, d * (1 - .5 * e / (dick + .01)) * (.75 + .25 * w())); } } } };
   for (let i = 0; i < n * m; i++) bild.set(papier, i * 3);
@@ -378,21 +378,33 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (let s = 0; s < 14; s++) { const x = .08 + w() * .75, y = .08 + w() * .84; for (let q = 0; q < 6; q++) strich([[x + q * .013, y], [x + q * .013 + .005, y + .012 * (w() - .5)]], tinte, .7, .8); }
   }
   if (art === 'gelaende') {
-    // Schulwandkarte: Täler hell, Hänge grün geschummert, Grate braun gestrichelt, ein Flussnetz.
-    const biege = (x: number, y: number, q: number) => .07 * (wertrauschen(x * 4 + ph, y * 4, q) - .5) + .04 * (wertrauschen(x * 13, y * 13 + ph, q) - .5);
-    const grat = (x: number, y: number, k: number) => { const a = x + biege(x, y, 67), c = y + biege(x, y, 68); return 1 - Math.abs(2 * wertrauschen((a + c * .8) * k + ph, (c - a * .5) * k * .55, 61 + k) - 1); };
-    const hoehe = (x: number, y: number) => (.5 * grat(x, y, 4.5) ** 2 + .3 * grat(x, y, 11) ** 2 + .14 * grat(x, y, 24) + .06 * grat(x, y, 47)) * (.35 + .65 * Math.exp(-(((x - .5 + .35 * (y - .5)) / .42) ** 2)));
-    const e = 1 / n;
+    // Gezeichnete Bergkarte: ein Grat von unten links zum Gipfel oben rechts, Nebenkämme, Hänge in Falllinie gestrichelt, Täler blankes Papier.
+    const zug = (x: number, y: number, ax: number, ay: number, bx: number, by: number) => { const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))); return [Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)), t] as const; };
+    // Von, bis, Höhe an beiden Enden, halbe Breite.
+    const KAEMME = [[.12, .74, .63, .17, .3, 1, .2], [.63, .17, .8, .42, 1, .3, .15], [.36, .5, .13, .4, .5, .16, .1], [.48, .36, .6, .7, .62, .22, .13], [.24, .62, .4, .82, .42, .14, .09], [.72, .32, .95, .28, .45, .3, .1], [.08, .16, .2, .13, .3, .36, .08], [.7, .78, .88, .56, .22, .5, .1]] as const;
+    const hoehe = (x: number, y: number) => {
+      const p = x + .05 * (wertrauschen(x * 7 + ph, y * 7, 67) - .5) + .02 * (wertrauschen(x * 23, y * 23 + ph, 67) - .5), q = y + .05 * (wertrauschen(x * 7, y * 7 + ph, 68) - .5) + .02 * (wertrauschen(x * 23 + ph, y * 23, 68) - .5); let h = 0;
+      for (const [ax, ay, bx, by, von, bis, breite] of KAEMME) { const [d, t] = zug(p, q, ax, ay, bx, by); h = Math.max(h, (von + (bis - von) * t) * Math.max(0, 1 - d / breite) ** 1.25); }
+      return h * (.8 + .4 * Math.abs(2 * wertrauschen(x * 15 + ph, y * 15, 69) - 1));
+    };
+    const e = 1 / n, H = m / n, neigung = (x: number, y: number) => { const a = hoehe(x, y); return [a, (hoehe(x + 2 * e, y) - a) / 2, (hoehe(x, y + 2 * e / H) - a) / 2] as const; };
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-      const x = i * e, y = j * e, a = hoehe(x, y), dx = (hoehe(x + 2 * e, y) - a) / 2, dy = (hoehe(x, y + 2 * e) - a) / 2, hang = Math.min(1, Math.hypot(dx, dy) * 190), schatten = Math.max(-1, Math.min(1, (dx * .8 + dy) * 170));
-      setze(i, j, [122, 128, 84], .6 * glatt(.22, .5, a + .16 * (wertrauschen(x * 9, y * 9 + ph, 65) - .5)) * (.55 + .45 * hang));
-      setze(i, j, schatten > 0 ? [62, 58, 36] : [226, 198, 138], Math.abs(schatten) * .25);
-      const linie = a * 17, r = Math.abs(linie - Math.round(linie)) / (17 * Math.max(1e-5, Math.hypot(dx, dy))); if (r < .5) setze(i, j, [112, 78, 42], .3);
-      if (a < .13 && wertrauschen(x * 60, y * 60, 66) > .66) setze(i, j, [150, 112, 66], .22);
+      const x = i * e, y = j / m, [a, dx, dy] = neigung(x, y), schatten = Math.max(-1, Math.min(1, (dx * .5 - dy) * -130)), rau = .5 + wertrauschen(x * 40, y * 40, 65);
+      if (a > .03) setze(i, j, schatten > 0 ? [96, 112, 74] : [158, 144, 84], Math.min(1, a * 5) * (schatten > 0 ? .3 + .4 * schatten : .42) * rau);
+      setze(i, j, [126, 84, 44], .2 * wertrauschen(x * 90, y * 90, 66) ** 2);
     }
-    // Wasser sucht den tiefsten Nachbarn.
-    for (let s = 0; s < 22; s++) { let x = .08 + .84 * w(), y = .08 + .8 * w() * m / n; const p: [number, number][] = [[x, y * n / m]]; for (let q = 0; q < 60; q++) { let best = 9, bx = x, by = y; for (let k = 0; k < 10; k++) { const c = x + .013 * Math.cos(k * .628), d = y + .013 * Math.sin(k * .628), v = hoehe(c, d) + (p.length > 1 && Math.hypot(c - p.at(-2)![0], d - p.at(-2)![1] * m / n) < .012 ? 1 : 0); if (v < best) { best = v; bx = c; by = d; } } x = bx; y = by; p.push([x, y * n / m]); } strich(p, [92, 116, 112], 1.1, .55); }
-    for (let s = 0; s < 34; s++) { const x = .08 + w() * .8, y = .08 + w() * .84; for (let q = 0; q < 5; q++) strich([[x + q * .009, y], [x + q * .009 + .004, y + .006 * (w() - .5)]], tinte, .7, .6); }
+    // Schraffur in Falllinie, auf der Schattenseite dichter und dunkler.
+    for (let s = 0; s < 5200; s++) {
+      let x = .05 + .9 * w(), y = .05 + .9 * w(); const p: [number, number][] = [[x, y]], [a, gx, gy] = neigung(x, y); if (a < .05) continue;
+      const dunkel = gx * .5 - gy < 0; if (!dunkel && w() < .35) continue;
+      for (let k = 0; k < 5; k++) { const [, dx, dy] = neigung(x, y), l = Math.hypot(dx, dy); if (l < 5e-4) break; x -= dx / l * .0062; y -= dy / l * .0062 / H; p.push([x, y]); }
+      strich(p, dunkel ? [52, 56, 36] : [104, 72, 38], .55, dunkel ? .5 : .46);
+    }
+    // Kammlinien und Knitter im Papier.
+    for (const [ax, ay, bx, by] of KAEMME) strich(Array.from({ length: 26 }, (_, k): [number, number] => { const t = k / 25; return [ax + (bx - ax) * t + .018 * (wertrauschen(t * 9, ax * 40, 70) - .5), ay + (by - ay) * t + .018 * (wertrauschen(t * 9, by * 40, 71) - .5)]; }), [74, 52, 30], .7, .55);
+    for (let s = 0; s < 26; s++) { let x = w(), y = w(), r = w() * 6.283; const p: [number, number][] = [[x, y]]; for (let k = 0; k < 14; k++) { r += (w() - .5) * .9; x += .012 * Math.cos(r); y += .012 * Math.sin(r); p.push([x, y]); } strich(p, [104, 66, 34], .5, .4); }
+    for (const r of [.05, .058]) strich([[r, r / H], [1 - r, r / H], [1 - r, 1 - r / H], [r, 1 - r / H], [r, r / H]], [88, 60, 34], .6, .5);
+    for (let s = 0; s < 26; s++) { const x = .1 + w() * .76, y = .1 + w() * .8; for (let q = 0; q < 5; q++) strich([[x + q * .009, y], [x + q * .009 + .004, y + .006 * (w() - .5)]], tinte, .6, .55); }
   }
   if (art === 'kalender') {
     for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) { const x = .1 + c * .118, y = .5 + r * .078, rot = c === 6; if (r * 7 + c > 2 && r * 7 + c < 34) { const z = r * 7 + c - 2, f = rot ? [140, 48, 36] : tinte; for (const [k, zi] of [...String(z)].entries()) { const o = x + k * .032, e: [number, number][] = [[0, 0], [.02, 0], [.02, .017], [.02, .034], [0, .034], [0, .017], [0, 0]]; [...ZIFFERN[Number(zi)]!].forEach((an, q) => { const [a, c] = q < 6 ? [e[q]!, e[q + 1]!] : [e[5]!, e[2]!]; if (an === '1') strich([[o + a[0], y + a[1]], [o + c[0], y + c[1]]], f, 1.2, .95); }); } if (z < 12) strich([[x - .02, y + .035], [x + .055, y - .008]], [150, 44, 34], 1, .8); } }
@@ -408,12 +420,18 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (const [x, g] of [[.76, .16], [.84, .12]]) { z([[x!, .8], [x!, .8 - g! * .6]], tinte); z([[x! - .03, .8 - g! * .45], [x! + .03, .8 - g! * .45]], tinte); z(Array.from({ length: 7 }, (_, k): [number, number] => [x! + .02 * Math.cos(k), .8 - g! * .78 + .022 * Math.sin(k)]), tinte); }
   }
   // Alter: Ränder braun, Wasserflecken mit dunklem Saum, Knicke hell und dunkel.
-  const flecken = Array.from({ length: 3 }, () => [w(), w() * hoch / breit, .06 + .14 * w()] as const), aus = new Uint8Array(n * m * 4), kx = [1 / 3, 2 / 3], ky = [.5];
+  const flecken = Array.from({ length: art === 'gelaende' ? 1 : 3 }, () => [w(), w() * hoch / breit, .06 + .14 * w()] as const), aus = new Uint8Array(n * m * 4), kx = [1 / 3, 2 / 3], ky = [.5];
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
     const x = i / n, y = j / n, k = (j * n + i) * 3, r = Math.min(x, 1 - x, y, m / n - y), v = wertrauschen(x * 6 + ph, y * 6, 41); let f = 1 - .4 * Math.exp(-r / (.02 + .05 * v)) - .16 * v;
     for (const [fx, fy, fr] of flecken) { const e = Math.hypot(x - fx, y - fy) / fr + .5 * (wertrauschen(x * 8, y * 8 + ph, 42) - .5); f *= 1 - .12 * glatt(1, .9, e) - .22 * Math.exp(-(((e - .97) / .05) ** 2)); }
     const knick = art === 'zeichnung' ? [.5] : kx; for (const a of knick) f *= 1 - .3 * Math.exp(-(((x - a) * n / 1.3) ** 2)) + .12 * Math.exp(-((((x - a) * n - 3) / 1.6) ** 2)); for (const a of ky) f *= 1 - .3 * Math.exp(-(((j / m - a) * m / 1.3) ** 2));
-    aus.set([bild[k]! * f, bild[k + 1]! * f * (.97 + .03 * f), bild[k + 2]! * f * (.88 + .12 * f), 255], ((m - 1 - j) * n + i) * 4);
+    let da = 255;
+    if (art === 'gelaende') {
+      // Ausgerissener Rand und ein Riss von unten rechts, als Loch im Bild; die Kante ist nachgedunkelt.
+      const zackig = .012 + .022 * wertrauschen((x + y) * 9 + ph, (x - y) * 9, 43) + .012 * wertrauschen(x * 46, y * 46 + ph, 44), v1 = m / n - y, riss = v1 < .2 ? Math.abs(x - .93 + .05 * v1 / .2 + .012 * (wertrauschen(v1 * 50, 3, 45) - .5)) - .013 * (1 - v1 / .2) : 1, d = Math.min(r - zackig, riss);
+      if (d < 0) da = 0; f *= 1 - .5 * Math.exp(-Math.max(0, d) / .006);
+    }
+    aus.set([bild[k]! * f, bild[k + 1]! * f * (.97 + .03 * f), bild[k + 2]! * f * (.88 + .12 * f), da], ((m - 1 - j) * n + i) * 4);
   }
   const t = new THREE.DataTexture(aus, n, m); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }

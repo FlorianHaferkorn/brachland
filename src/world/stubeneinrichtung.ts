@@ -39,7 +39,7 @@ export interface Einrichtung { bau: Stubenbau; plaetze: Platz[]; /** Neigung des
 /** Abweichungen einer Stube vom üblichen Ausbau, nach dem Zielbild. */
 interface Wohnhuelle { /** Raumhöhe. */ hoch: number; /** Höhe des Täfers. */ taefer: number; /** Balken: z-Lagen; Unterkante 20 cm unter der Decke. */ balken: readonly number[]; /** Farben: Balken, Deckenbretter, Täfer, Leiste, Dielen. */ toene: readonly [number, number, number, number, number]; /** Wandvorsprung links vorn an der Tür: Vorderfläche x, Beginn z. */ windfang: { x: number; ab: number } }
 const WINDFANG = { x: -1.555, ab: 1.445 };
-const WOHNHUELLE: Record<string, Wohnhuelle> = { 'terrasse-saal': { hoch: ANSICHT['terrasse-saal']!.hoch!, taefer: 1.1, balken: [-2.03, -.36, .87, 1.95], toene: [0x7a5638, 0x9c5f2c, 0x9a6c42, 0x8a6442, 0xc48c54], windfang: WINDFANG } };
+const WOHNHUELLE: Record<string, Wohnhuelle> = { 'terrasse-saal': { hoch: ANSICHT['terrasse-saal']!.hoch!, taefer: 1.1, balken: [-2.03, -.36, .87, 1.95], toene: [0x7a5638, 0xffa858, 0xffc078, 0x8a6442, 0xc48c54], windfang: WINDFANG } };
 /** Dielen, Täfer, Putz und Balken in den Maßen von `baueStube`, mit derselben Fensteröffnung. */
 function wohnraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, eigen?: Wohnhuelle) {
   const { b: breit, t: tief, h: ueblich } = RAUM[art], hoch = eigen?.hoch ?? ueblich, D = .12, [fx, fy] = fenster.mitte;
@@ -59,7 +59,7 @@ function wohnraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number
   if (!eigen) for (let z = -tief / 2 + .5; z < tief / 2; z += .9) { const n = b.kasten(b.holz, 0, hoch - .08, z + (w() - .5) * .024, breit, .16, .11 + .026 * w(), .014, ton(b, 0x8a745c)); n.rotation.y = (w() - .5) * .012; n.userData.balken = true; }
   // Oben Putz, unten senkrechtes Täfer bis 1 m, in der Rückwand um die Fensteröffnung herum.
   const TAEFER = eigen?.taefer ?? 1, holzton = eigen?.toene[2] ?? 0xa08d74, leiste = eigen?.toene[3] ?? 0x8d7861, wand = (seite: 0 | -1 | 1, von: number, bis: number, u: number, o: number, flucht = seite ? seite * breit / 2 : -tief / 2) => {
-    if (o > TAEFER) { const uu = Math.max(u, TAEFER), n = b.teil(b.putz, putzflaeche(bis - von, o - uu, D, Math.floor(w() * 999)), seite ? flucht : (von + bis) / 2, (uu + o) / 2, seite ? (von + bis) / 2 : flucht); n.rotation.y = -seite * Math.PI / 2; n.userData.ton = 0xd8cebb; }
+    if (o > TAEFER) { const uu = Math.max(u, TAEFER), n = b.teil(b.putz, putzflaeche(bis - von, o - uu, D, Math.floor(w() * 999)), seite ? flucht : (von + bis) / 2, (uu + o) / 2, seite ? (von + bis) / 2 : flucht); n.rotation.y = -seite * Math.PI / 2; n.userData.ton = !eigen ? 0xd8cebb : flucht === eigen.windfang.x - D / 2 ? 0x332c24 : 0xd8cebb; }
     if (u < TAEFER) { const g = lagen(w, bis - von, .16); for (let i = 1; i < g.length; i++) wandbohle(b, w, seite, flucht, von + (g[i - 1]! + g[i]!) / 2, (u + Math.min(o, TAEFER)) / 2, g[i]! - g[i - 1]! - .004, Math.min(o, TAEFER) - u, ton(b, holzton, .55)); }
   };
   for (const [von, bis, u, o] of [[-breit / 2 - D / 2, links, 0, hoch], [rechts, breit / 2 + D / 2, 0, hoch], [links, rechts, 0, unten], [links, rechts, oben, hoch]] as const) wand(0, von, bis, u, o);
@@ -136,9 +136,9 @@ type AnWand = (tu: () => void) => void;
 type Raumbau = (b: Stubenbau, rechts: AnWand, o: { hinten: AnWand; links: AnWand; spindOffen?: boolean }) => Platz[];
 /** D1762: Räume mit Bretterwänden; alle anderen haben Täfer und Putz. Jeder Ort bekommt sein eigenes Holz. */
 const HUELLE: Record<string, Bretterhuelle> = {
-  'steinbruch-wart': { ton: 0xcdb89a }, almhuette: { ton: 0xf4e0c4, dielen: true }, 'unterstand-mitte': { ton: 0xbdb8ac }, 'remise-am-steig': { ton: 0xd2b08a, bekleidung: true, anbau: ANSICHT['remise-am-steig']!.anbau, linksStehend: true, ruhig: .2, balken: [
+  'steinbruch-wart': { ton: 0xcdb89a }, almhuette: { ton: 0xf4e0c4, dielen: true }, 'unterstand-mitte': { ton: 0xbdb8ac }, 'remise-am-steig': { ton: 0xe6be92, bekleidung: true, anbau: ANSICHT['remise-am-steig']!.anbau, linksStehend: true, ruhig: .2, balken: [
     // Strebe von der Rückwand schräg zum Ständer am Tor, daran ein Zangenholz quer, Wechsel dazwischen, Ständer vor der Rückwand und am Tor.
-    [[-2.07, 2.405, -1.62], [-1.36, 1.645, 1], .12, .15, 0x74604a], [[-1.62, 2.08, -.24], [2.02, 2.235, -.24], .14, .15],
+    [[-2.07, 2.405, -1.62], [-1.36, 1.645, 1], .12, .15, 0x74604a], [[-1.62, 2.08, -.24], [2.02, 2.235, -.24], .14, .15, 0x7a6450],
     [[-1.02, 2.2, -.12], [-1.02, 2.26, -1.52], .08, .09], [[.06, 2.22, -.12], [.06, 2.27, -1.52], .08, .09], [[1.1, 2.24, -.12], [1.1, 2.28, -1.52], .08, .09],
     [[-1.66, 0, -1.55], [-1.66, 2.3, -1.55], .145, .1], [[-1.43, 0, 1], [-1.43, 2.4, 1], .14, .1, 0x4c4a46]] },
   'schuppen-nordufer': { ton: 0xb4b5ae, nass: .8 }, 'feldscheune-waldrand': { ton: 0xf0dcc0, stehend: true, staender: [-1.55, 2.3] },
@@ -229,12 +229,12 @@ export const RAEUME: Record<string, Raumbau> = {
   },
   /** Wo früher Stühle waren, stehen Pritschen in zwei Reihen, eine ist frei. Wer Wache hat, dessen Decke liegt noch, wie er aufgestanden ist. */
   'terrasse-saal': (b, _, { hinten }) => {
-    haengelaterne(b, -.707, 1.847, .78, 2.797, 1.6, { farbe: 0xffbd80, mass: 1.25, glut: .5, klar: true });
+    haengelaterne(b, -.707, 1.847, .78, 2.797, 1.8, { farbe: 0xffbd80, mass: 1.25, glut: .5, klar: true });
     hinten(() => {
-      aushang(b, -1.485, 1.8, 1.31, 1.09, 'gelaende', 51, 0, true); abzug(b, -.295, 2.005, .385, .3, [.05, .1, .6], -.035); abzug(b, -.533, 1.702, .385, .28, [.4, .12, .5], .045);
+      aushang(b, -1.485, 1.8, 1.31, 1.09, 'gelaende', 7, 0, true); abzug(b, -.295, 2.005, .385, .3, [.05, .1, .6], -.035); abzug(b, -.533, 1.702, .385, .28, [.4, .12, .5], .045);
       gardinenstange(b, .02, 1.36, 2.335, .1);
     });
-    stelle(b, [WINDFANG.x, 0, 0], Math.PI / 2, () => haken(b, -2.19, -1.465, 1.86, 4, { gross: true, farbe: 0x8a6a48 }));
+    stelle(b, [WINDFANG.x, 0, 0], Math.PI / 2, () => haken(b, -2.19, -1.465, 1.86, 4, { gross: true, farbe: 0x3c2a1a }));
     // Bett: Kopf an der Wand, Fuß zum Gang. Links Fuß bei +x, rechts um 180° gedreht.
     const L = -1.575, R = 1.235, bett = [[L, -1.235], [L, -.245], [L, 1], [R, -1.47], [R, -.2], [R, 1.2]] as const, um = (i: number) => i > 2 ? Math.PI : 0;
     // Kein Satz: Die Betten an der Rückwand sind höher als die vorderen.
@@ -242,15 +242,15 @@ export const RAEUME: Record<string, Raumbau> = {
     const lege = (name: string, i: number, x: number, y: number, z: number, dreh: number, farbe: number, wie: Tuchwahl): Platz => { const s = i > 2 ? -1 : 1; return [name, bett[i]![0] + s * x, y + .483 * (hoch[i]! - 1), bett[i]![1] + s * z, um(i) + dreh, farbe, { grob: 3, ...wie }]; };
     return [
       ...bett.map(([x, z], i): Platz => ['raum/pritsche', x, .006, z, um(i), undefined, { mass: [1, hoch[i]!, 1] }]),
-      lege('tuch/decke-wirr', 0, 0, .032, 0, 0, 0x4a3c36, { muster: 2, streif: 0x5a221c, tief: -1 }), lege('tuch/decke-wirr', 1, 0, .032, 0, 0, 0x4d4b3f, {}),
-      lege('tuch/decke-hang', 2, 0, .032, .002, 0, 0x645644, { muster: 1, streif: 0x5c221c, flicken: 0x34322f }),
+      lege('tuch/decke-wirr', 0, 0, .032, 0, 0, 0x4a3c36, { muster: 2, streif: 0x5a221c, tief: -1 }), lege('tuch/decke-wirr', 1, 0, .032, 0, 0, 0x33322a, {}),
+      lege('tuch/decke-hang', 2, 0, .032, .002, 0, 0x645644, { muster: 1, streif: 0x5c221c, flicken: 0x4a4740 }),
       lege('tuch/decke-wirr', 3, 0, .032, 0, 0, 0x4a4642, {}), lege('tuch/decke-wirr', 4, 0, .032, 0, 0, 0x35313a, { muster: 2, streif: 0x7a2a26, tief: -1 }),
       lege('tuch/gefaltet', 5, .29, .487, -.08, .04, 0x3a342b, { muster: 1, streif: 0x5c221c }),
-      lege('tuch/kissen', 0, -.42, .54, .03, .12, 0xb8a486, { gewebe: 'leinen' }), lege('tuch/kissen', 1, -.46, .53, .06, -.1, 0xa8967a, { gewebe: 'leinen' }), lege('tuch/kissen', 2, -.66, .494, 0, .06, 0x8a7a64, { gewebe: 'leinen' }),
-      lege('tuch/kissen', 3, .56, .497, -.02, 1.4, 0x8a7a64, { gewebe: 'leinen' }), lege('tuch/kissen', 4, -.66, .487, 0, -.08, 0x6e6050, { gewebe: 'leinen' }),
+      lege('tuch/kissen', 0, -.42, .54, .03, .12, 0xd8c6a6, { gewebe: 'leinen' }), lege('tuch/kissen', 1, -.46, .53, .06, -.1, 0xd2c09e, { gewebe: 'leinen' }), lege('tuch/kissen', 2, -.66, .494, 0, .06, 0x8a7a64, { gewebe: 'leinen' }),
+      lege('tuch/kissen', 3, .56, .497, -.02, 1.4, 0xd0be9c, { gewebe: 'leinen' }), lege('tuch/kissen', 4, -.66, .487, 0, -.08, 0x6e6050, { gewebe: 'leinen' }),
       ['raum/stuhl', -.03, 0, -1.82, -.06], ['raum/hocker', -.495, .003, -1.875], ['raum/leiterstuhl', -.48, .498, -1.845],
       ['raum/stiefel', -1.44, 0, 1.87, -.45], ['raum/stiefel', -1.43, 0, 1.59, -.3],
-      ...([[2.0975, 0x3c3a24, 0x40403f], [1.9125, 0x302e2e, 0x5a4a34], [1.7275, 0x40301f, 0x40301f]] as const).map(([z, farbe, flicken], i): Platz => ['tuch/mantel', WINDFANG.x + .108, [1.87, 1.865, 1.835][i]!, z, Math.PI / 2, farbe, { grob: 3, flicken, mass: [.75, [1.01, .97, .93][i]!, .47] }]),
+      ...([[2.0975, 0x1b190f, 0x22232b], [1.9125, 0x16171f, 0x4d3a22], [1.7275, 0x2d1a0e, 0x2d1a0e]] as const).map(([z, farbe, flicken], i): Platz => ['tuch/mantel', WINDFANG.x + .108, [1.87, 1.865, 1.82][i]!, z, Math.PI / 2, farbe, { grob: 3, flicken, mass: [.75, [1.01, .97, .93][i]!, .47] }]),
       ['tuch/vorhang', 1.15, 2.33, -2.03, 0, 0x5f5138, { gewebe: 'leinen', flicken: 0x5e2c22 }],
     ];
   },
@@ -267,7 +267,7 @@ export const RAEUME: Record<string, Raumbau> = {
     haengelaterne(b, -1.2, 1.425, -.13, 2.02, 1.15, { farbe: 0xffbd80, mass: 1.25, glut: .3 }); balkenhaken(b, -1.965, 2.194, -1.2);
     hinten(() => {
       striche(b, -.79, 1.54, [19], 0xd8d2c4, 1.12);
-      lehne(b, -1.1, .31, 1.94, () => reisigbesen(b), -.125); lehne(b, -.66, .3, 1.41, () => haue(b), .12);
+      lehne(b, -1.1, .31, 1.94, () => reisigbesen(b), -.125); lehne(b, -.66, .3, 1.418, () => haue(b), .12);
     });
     links(() => {
       wandbrett(b, .71, 1.775, 1.42); kessel(b, .92, 1.775, .12, Math.PI); tasse(b, 1.3, 1.775, .14, 0x867a68, 2.6, { mass: 1.5, hoch: 1.35 }); kraeuter(b, 1.21, 1.745, .15, 0x6f6236, .5);
