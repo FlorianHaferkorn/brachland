@@ -27,6 +27,9 @@ Der Putz nutzt zwei separate WebP-Karten mit je 1024 × 1024 Pixeln (Setzung).
 | `stuben/leiter.glb` | [wooden_ladder](https://polyhaven.com/a/wooden_ladder) |
 | `stuben/putz.webp`, `stuben/putz-normal.webp` | [grey_plaster_02](https://polyhaven.com/a/grey_plaster_02), Rob Tuytel, 1 m je Kachel (D284) |
 
+`public/stuben/tuch/schlitten.glb` und `public/stuben/tuch/lappen.glb` sind eigene Stoffrechnungen aus
+`tools/stubenstoffe.py` (D1762, Blender 5.2, ohne fremde Vorlage). Gewebe und Farbe kommen erst im Spiel dazu.
+
 `public/material/dorf-menueausblick.webp` entsteht bei Ausführung von `tools/menueausblick.mjs`
 als eigene Aufnahme aus der Œntaler Spielszene (D1620), Bergwiese und Fernland im
 Tageslicht. Die Quellen der Spielwelt gelten auch für diesen Ausschnitt, darunter

@@ -68,9 +68,9 @@ export function stubenObjektiv(cam: THREE.PerspectiveCamera, ziel: [number, numb
   cam.filmOffset = (.5 - .31) * 2 * tangens * bildformat * cam.getFilmWidth();
 }
 
-function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa, raumDa }: {
+function Raum({ art, id, tageszeit, kalendertag, geheilt, bewohner, spindOffen, personDa, raumDa }: {
   spindOffen?: boolean; personDa?: () => void; raumDa?: () => void;
-  art: InnenArt; id: string; tageszeit: number;
+  art: InnenArt; id: string; tageszeit: number; kalendertag: number; geheilt: boolean;
   /** Wer hier wohnt; `null` bei einer Zuflucht — die ist leer. */
   bewohner: Bewohnerbild | null;
 }) {
@@ -117,28 +117,23 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa, raumDa }: {
   });
 
   const [fx, fy, fz] = bau.fenster.mitte;
-  // Die Scheibe wartet auf ihren Raum, sonst hinge sie allein im Dunkeln. Direkt am Netz, damit beide im selben Bild erscheinen und nicht erst nach dem nächsten Rendern von React.
-  const scheibe = useRef<THREE.Group>(null);
-  const [steht, setSteht] = useState(!hatEinrichtung(id));
-  const eingerichtet = useCallback((fensterstand: THREE.Matrix4) => {
-    const g = scheibe.current; if (g) { g.matrixAutoUpdate = false; g.matrix.copy(fensterstand); g.matrixWorldNeedsUpdate = true; g.visible = true; }
-    setSteht(true); raumDa?.();
-  }, [raumDa]);
+  const eingerichtet = useCallback(() => raumDa?.(), [raumDa]);
   return (
     <>
       {hatEinrichtung(id)
-        ? <Suspense fallback={null}><Stubenmoebel id={id} art={art} fenster={bau.fenster} himmel={licht} spindOffen={spindOffen} fertig={eingerichtet} /></Suspense>
-        : <mesh geometry={bau.geometrie} material={material} castShadow receiveShadow />}
-      {/* Die Scheibe: hell, nicht beleuchtet — das Draussen. */}
-      <group ref={scheibe} visible={steht}><mesh position={[fx, fy, fz - 0.02]}>
-        {/* In den eingerichteten Räumen steht der Rahmen schief; der Rand der Scheibe reicht dort in die Wand (D1762). */}
-        <planeGeometry args={hatEinrichtung(id) ? [bau.fenster.breite + .03, bau.fenster.hoehe + .03] : [bau.fenster.breite, bau.fenster.hoehe]} />
-        <meshBasicMaterial color={licht.farbe} toneMapped={false} />
-      </mesh></group>
-      <spotLight position={[fx, fy + 0.8, fz - 3]} target-position={[fx * 0.5, 0, 0]}
-                 angle={0.55} penumbra={0.8} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.2} distance={14}
-                 color={licht.farbe} intensity={licht.staerke * 6} castShadow
-                 shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
+        ? <Suspense fallback={null}><Stubenmoebel id={id} art={art} fenster={bau.fenster} auge={bau.kamera.ort} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} spindOffen={spindOffen} fertig={eingerichtet} /></Suspense>
+        : <>
+          <mesh geometry={bau.geometrie} material={material} castShadow receiveShadow />
+          {/* Die Scheibe: hell, nicht beleuchtet — das Draussen. */}
+          <mesh position={[fx, fy, fz - 0.02]}>
+            <planeGeometry args={[bau.fenster.breite, bau.fenster.hoehe]} />
+            <meshBasicMaterial color={licht.farbe} toneMapped={false} />
+          </mesh>
+          <spotLight position={[fx, fy + 0.8, fz - 3]} target-position={[fx * 0.5, 0, 0]}
+                     angle={0.55} penumbra={0.8} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.2} distance={14}
+                     color={licht.farbe} intensity={licht.staerke * 6} castShadow
+                     shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
+        </>}
       {/* In den eingerichteten Stuben steht der alte Ofen nicht mehr; Ofen und Laterne bringen dort ihr eigenes Licht mit (D1745). */}
       {!hatEinrichtung(id) && <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.8} castShadow />}
       <hemisphereLight args={[S.fensterTag, S.erde, fein ? .85 : .45]} />
@@ -271,7 +266,7 @@ export function Stube({ ort, tageszeit, spindOffen, kalendertag = 0, geheilt = f
       <Canvas shadows dpr={[1, 1.5]} frameloop={stufe === 'baut' ? 'never' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
               gl={{ antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); if (!hatEinrichtung(ort.id)) meldung?.raumDa(); }}>
-        <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} bewohner={bewohner} personDa={meldung?.personDa} raumDa={meldung?.raumDa} />
+        <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} bewohner={bewohner} personDa={meldung?.personDa} raumDa={meldung?.raumDa} />
         {tor}
       </Canvas>
     </div>

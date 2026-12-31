@@ -1,8 +1,10 @@
 /** D1745, D1762. Einrichtung der einfachen Stuben und Zufluchten, ohne Browser: Vorgabe aus, alles im Raum, Person und Eingang frei, nur vorhandene Modelle, Freigabe. */
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { EINGERICHTET, EINRICHTUNG, hatEinrichtung, hatStubenbild } from '../src/ui/oberflaeche.js';
 import { baueStube, RAUM, type InnenArt } from '../src/world/stube.js';
 import { baueEinrichtung, RAEUME } from '../src/world/stubeneinrichtung.js';
@@ -17,8 +19,14 @@ test('Vorgabe aus, jeder Raum gehört zu einem Ort mit einfacher Stube', () => {
   }
 });
 
+test('Tücher zählen ins Raumpaket von 8 MB (D1655)', () => {
+  const groesse = (o: string): number => readdirSync(o, { withFileTypes: true }).reduce((n, d) => n + (d.isDirectory() ? groesse(`${o}/${d.name}`) : statSync(`${o}/${d.name}`).size), 0);
+  assert.ok(groesse('public/stuben') <= 8_000_000);
+});
+
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 // Im Schuppen am Nordufer hängt der Spind am Spielstand, beide Fälle müssen passen.
-for (const [id, offen] of EINGERICHTET.flatMap((id): [string, boolean?][] => id === 'schuppen-nordufer' ? [[id, false], [id, true]] : [[id]])) test(`${id}${offen ? ' · Spind offen' : ''} · im Raum, Person und Eingang frei, begrenzt, Freigabe`, () => {
+for (const [id, offen] of EINGERICHTET.flatMap((id): [string, boolean?][] => id === 'schuppen-nordufer' ? [[id, false], [id, true]] : [[id]])) test(`${id}${offen ? ' · Spind offen' : ''} · im Raum, Person und Eingang frei, begrenzt, Freigabe`, async () => {
   const ort = JSON.parse(readFileSync(`content/orte/${id}.json`, 'utf8')), art = ort.innen as InnenArt, stube = baueStube(art, id), bewohnt = ort.art === 'bewohner';
   const { bau, plaetze, fensterstand } = baueEinrichtung(art, id, stube.fenster, offen), { b, t, h } = RAUM[art];
   bau.gruppe.updateMatrixWorld(true);
@@ -31,6 +39,8 @@ for (const [id, offen] of EINGERICHTET.flatMap((id): [string, boolean?][] => id 
     assert.ok(raum.containsBox(kasten), `${o.name || g.type} ragt hinaus: ${kasten.min.toArray().map(v => v.toFixed(2))} bis ${kasten.max.toArray().map(v => v.toFixed(2))}`);
     dreiecke += (g.index?.count ?? g.attributes.position.count) / 3 * (o instanceof THREE.InstancedMesh ? o.count : 1);
   });
+  // Die gefallenen Tücher ersetzen gebaute Decken und zählen deshalb mit.
+  for (const [name] of plaetze) if (name.startsWith('tuch/')) for (const m of (await io.read(`public/stuben/${name}.glb`)).getRoot().listMeshes()) for (const p of m.listPrimitives()) dreiecke += p.getIndices()!.getCount() / 3;
   assert.ok(dreiecke > 10_000 && dreiecke < 80_000, `${dreiecke} Dreiecke`);
   // Zwischen Tür und Person steht nichts: Strahlen vom Auge auf Kopf, Brust und Knie, über die Schulterbreite.
   const [x, , z] = stube.figur.ort, auge = new THREE.Vector3(...stube.kamera.ort), strahl = new THREE.Raycaster();

@@ -343,6 +343,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/terrassenraster.ts` | D862 · Höhe, Wasser, Hindernisse und Wege eines Ausschnitts als JSON, Grundlage der Fußwege. |
 | `mess/aschefeldweg-probe.ts` | D891 · Fußwege im Aschefeld zu allen Orten, Fundstücken, Verhärteten (D898) und zum Regenten; `--gegenprobe`. |
 | `mess/ansprechprobe.ts` | D1749 · Bleibt mit `?sichtknopf=1` jede Person an jedem Ort ihres Tages ansprechbar? Ohne Browser. |
+| `stubenstoffe.py` | D1762 · Lässt Decken und Lappen der eingerichteten Räume in Blender als Stoff fallen und schreibt `public/stuben/tuch/*.glb`: Falten, ausgefranster Rand, aufgenähte Flicken. `blender --background --factory-startup --python tools/stubenstoffe.py -- <ordner> [name]`, rund 25 s je Stück. |
 | `mess/stubendurchdringung.ts` | D1745, D1762 · Rechnet, ob in den eingerichteten Stuben Möbel ineinander oder in der Wand stecken oder ob eines schwebt. |
 | `mess/wegsuche.ts` | D802 · Kürzester begehbarer Weg auf den Kollisionen und Höhen des Spiels, 2-m-Raster. |
 | `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |

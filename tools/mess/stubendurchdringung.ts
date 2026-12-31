@@ -79,6 +79,8 @@ for (const id of (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(
   while (offen.length) { const s = offen.pop()!; for (const u of l) if (!gehalten.has(u) && nah(u, s)) { gehalten.add(u); offen.push(u); } }
   for (const s of l) if (!gehalten.has(s) && !s.name.startsWith('ohne:')) { rot++; console.log(`  SCHWEBT  ${s.name}, Unterkante ${(s.box.min.y * 1000).toFixed(0)} mm, bei ${s.box.getCenter(new THREE.Vector3()).toArray().map(v => v.toFixed(2))}`); }
   for (let i = 0; i < l.length; i++) for (let j = 0; j < l.length; j++) { if (i === j || !l[i].box.intersectsBox(l[j].box) || l[i].name === 'raum') continue;
+    // Eine gefallene Decke ist eine offene Bahn ohne Inneres: Was unter ihr liegt, steckt nicht in ihr. Umgekehrt zählt jeder ihrer Punkte in einem anderen Stück.
+    if (l[j].name.startsWith('MODELL tuch/')) continue;
     let best = 0, wo = new THREE.Vector3(), zahl = 0;
     for (const a of l[i].k) for (const b of l[j].k) { if (!a.box.intersectsBox(b.box)) continue; for (const p of a.punkte) { const t = tiefe(p, b); if (t > AB) zahl++; if (t > best) { best = t; wo.copy(p); } } }
     if (best <= AB) continue;

@@ -20,10 +20,13 @@ import { beziehe, ladeModell, type Stellplatz } from './stubenbild.js';
 import { stoff, Stubenbau } from './stubenbau.js';
 import { altere, brettlage, fadenlauf, legeNaegel, naegel, neigung, papierbild, putzflaeche, rauschkarte, schmutzscheibe, verziehe, verzugsfeld, type Alterart, type Papierart, type Raumlage } from './gebrauch.js';
 import { datei } from './stubendatei.js';
-import { mulberry } from './wandschaden.js';
+import { mulberry, wertrauschen } from './wandschaden.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export interface Einrichtung { bau: Stubenbau; plaetze: Stellplatz[]; /** Neigung des Raums je Stellplatz, vor die Lage des Modells zu setzen. */ stand: THREE.Matrix4[]; /** Neigung des Raums am Fenster; Schmutzfilm und Scheibe stehen damit schief wie ihr Rahmen. */ fensterstand: THREE.Matrix4; lage: Raumlage }
+/** Stellplatz eines Modells; bei `tuch/…` dazu die Farbe des Stoffs. */
+export type Platz = [name: string, x: number, y: number, z: number, winkel?: number, farbe?: number];
+export interface Einrichtung { bau: Stubenbau; plaetze: Platz[]; /** Neigung des Raums je Stellplatz, vor die Lage des Modells zu setzen. */ stand: THREE.Matrix4[]; /** Neigung des Raums am Fenster; Schmutzfilm und Scheibe stehen damit schief wie ihr Rahmen. */ fensterstand: THREE.Matrix4; lage: Raumlage }
 
 /** Oberkanten der Bretter von `regal.glb`, gemessen an den waagerechten Flächen. */
 const REGAL = [.14, .38, .66, .94, 1.224, 1.505, 1.787];
@@ -72,11 +75,11 @@ const ton = (b: Stubenbau, hex: number, von = .7) => new THREE.Color(hex).multip
 function fensterrahmen(b: Stubenbau, tief: number, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }) {
   const [fx, fy] = fenster.mitte, D = .12, oben = fy + fenster.hoehe / 2, unten = fy - fenster.hoehe / 2;
   const z = -tief / 2 + .01;
-  for (const s of [-1, 1]) b.kasten(b.holz, fx + s * (fenster.breite / 2 + .02), fy, z, .06, fenster.hoehe + .1, D + .04, .004, 0x9c8a72);
-  b.kasten(b.holz, fx, oben + .03, z, fenster.breite + .1, .07, D + .04, .004, 0x9c8a72);
+  for (const s of [-1, 1]) b.kasten(b.holz, fx + s * (fenster.breite / 2 + .02), fy, z, .06, fenster.hoehe + .1, D + .04, .004, 0xc0a888);
+  b.kasten(b.holz, fx, oben + .03, z, fenster.breite + .1, .07, D + .04, .004, 0xc0a888);
   b.kasten(b.holz, fx, unten - .02, z + .05, fenster.breite + .16, .04, D + .14, .006, 0xa8967d);
-  b.kasten(b.holz, fx + .004, fy, z - .02, .04, fenster.hoehe + .02, .05, .003, 0x9c8a72).rotation.z = .012;
-  b.kasten(b.holz, fx, fy + .06, z - .02, fenster.breite + .02, .035, .05, .003, 0x9c8a72).rotation.z = -.014;
+  b.kasten(b.holz, fx + .004, fy, z - .02, .04, fenster.hoehe + .02, .05, .003, 0xc0a888).rotation.z = .012;
+  b.kasten(b.holz, fx, fy + .06, z - .02, fenster.breite + .02, .035, .05, .003, 0xc0a888).rotation.z = -.014;
 }
 
 /** Ungleich breite Bretter: Grenzen von 0 bis `lang`, im Mittel `mitte` breit. */
@@ -123,10 +126,12 @@ function wohnraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number
 }
 
 /** D1762. Hülle aus Brettern für Schuppen, Stadel und Blockhütte. `ton` färbt das Holz, `nass` dunkelt die Bretter bis zu dieser Höhe. */
-interface Bretterhuelle { ton: number; stehend?: boolean; dielen?: boolean; nass?: number; staender?: number[]; /** Offenes Tor in der Rückwand: von, bis, Höhe. */ tor?: [number, number, number] }
+/** Offene Tore in der Rückwand: von, bis, Höhe. */
+export const TOR: Record<string, [number, number, number]> = { 'stadel-hangweg': [-2.6, -1.05, 2.2] };
+interface Bretterhuelle { ton: number; stehend?: boolean; dielen?: boolean; nass?: number; staender?: number[]; /** x eines Balkens längs unter den Deckenbalken. */ unterzug?: number; /** Offenes Tor in der Rückwand: von, bis, Höhe. */ tor?: [number, number, number] }
 function bretterraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, h: Bretterhuelle) {
   const { b: breit, t: tief, h: hoch } = RAUM[art], D = .12, [fx, fy] = fenster.mitte;
-  b.holz.color.set(h.ton); b.torf.color.set(0x9a8a78);
+  b.holz.color.set(h.ton); b.torf.color.set(0xcbb498);
   const unten = fy - fenster.hoehe / 2, oben = fy + fenster.hoehe / 2, links = fx - fenster.breite / 2, rechts = fx + fenster.breite / 2;
   const w = mulberry(h.ton + Math.round(b.zufall() * 1e6));
   if (h.dielen) dielen(b, w, breit, tief, 0xc2ad92);
@@ -136,9 +141,11 @@ function bretterraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, num
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6);
     b.teil(b.torf, g, 0, 0, 0).name = 'Boden';
   }
-  const dach = lagen(w, breit, .22); for (let i = 1; i < dach.length; i++) b.kasten(b.holz, (dach[i - 1]! + dach[i]!) / 2 - breit / 2, hoch + .02 + .008 * w(), 0, dach[i]! - dach[i - 1]! - .003 - .006 * w(), .03, tief, 0, ton(b, 0x7d6d5c, .5)).rotation.z = (w() - .5) * .05;
-  for (let z = -tief / 2 + .5; z < tief / 2; z += h.stehend ? 1.3 : .9) { const n = b.kasten(b.holz, 0, hoch - .08, z + (w() - .5) * .024, breit - D, .16, .11 + .026 * w(), .014, ton(b, 0x94806a)); n.rotation.y = (w() - .5) * .012; n.userData.balken = true; }
-  const reihen = [0, 1, 2].map(() => lagen(w, hoch, .195));
+  const dach = lagen(w, breit, .22); for (let i = 1; i < dach.length; i++) b.kasten(b.holz, (dach[i - 1]! + dach[i]!) / 2 - breit / 2, hoch + .02 + .008 * w(), 0, dach[i]! - dach[i - 1]! - .003 - .006 * w(), .03, tief, 0, ton(b, 0xa58c70, .5)).rotation.z = (w() - .5) * .05;
+  for (let z = -tief / 2 + .5; z < tief / 2; z += h.stehend ? 1.3 : .9) { const n = b.kasten(b.holz, 0, hoch - .08, z + (w() - .5) * .024, breit - D, .16, .15 + .04 * w(), .022, ton(b, 0xb89c7c)); n.rotation.y = (w() - .5) * .03; n.userData.balken = true; }
+  // Unterzug längs unter den Balken.
+  if (h.unterzug) b.kasten(b.holz, h.unterzug, hoch - .225, 0, .15, .13, tief - .13, .018, 0xb89c7c);
+  const reihen = [0, 1, 2].map(() => lagen(w, hoch, .25));
   const wand = (seite: 0 | -1 | 1, von: number, bis: number, u: number, o: number) => {
     if (bis - von < .01 || o - u < .01) return;
     const flucht = seite ? seite * breit / 2 : -tief / 2, farbe = (y: number) => ton(b, h.nass && y < h.nass ? 0x7c7468 : [0xb9a68e, 0xa89a88, 0xc4a988, 0x9d8b74][Math.floor(w() * 4)]!, .5);
@@ -152,6 +159,10 @@ function bretterraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, num
     }
   };
   const [tv, tb, th] = h.tor ?? [links, links, 0], ganz = breit / 2 + D / 2;
+  // Außen sitzt eine zweite Lage auf den Fugen: Man sieht in dunkles Holz statt ins Nichts.
+  const deck = (x: number, y: number, z: number, bx: number, hy: number, tz: number) => { b.kasten(b.holz, x, y, z, bx, hy, tz, 0, 0x4a3d30); };
+  for (const [von, bis, u, o] of [[-ganz, tv, 0, hoch], [tv, tb, th, hoch], [tb, links, 0, hoch], [rechts, ganz, 0, hoch], [links, rechts, 0, unten], [links, rechts, oben, hoch]] as const) if (bis - von > .01 && o - u > .01) deck((von + bis) / 2, (u + o) / 2, -tief / 2 - .02, bis - von, o - u, .02);
+  for (const s of [-1, 1]) deck(s * (breit / 2 + .02), hoch / 2, 0, .02, hoch, tief);
   for (const [von, bis, u, o] of [[-ganz, tv, 0, hoch], [tv, tb, th, hoch], [tb, links, 0, hoch], [rechts, ganz, 0, hoch], [links, rechts, 0, unten], [links, rechts, oben, hoch]] as const) wand(0, von, bis, u, o);
   for (const s of [-1, 1] as const) wand(s, -tief / 2 + D / 2, tief / 2, 0, hoch);
   // Ständer in den Ecken; im Stadel auch vor der Wand, mit Kopfband.
@@ -480,11 +491,11 @@ function kraeuter(b: Stubenbau, x: number, y: number, z: number, farbe: number) 
 }
 
 /** Strichliste in Fünferbündeln, Kohle auf Putz oder Kreide auf Holz bei z = 0. */
-function striche(b: Stubenbau, x: number, y: number, reihen: number[], farbe = 0x2a2622) {
+function striche(b: Stubenbau, x: number, y: number, reihen: number[], farbe = 0x2a2622, gross = 1) {
   const kohle = lack(b, farbe, 1);
   for (const [r, n] of reihen.entries()) for (let i = 0; i < n; i++) {
     const g = Math.floor(i / 5), k = i % 5;
-    const m = b.kasten(kohle, x + g * .15 + (k < 4 ? k * .024 : .036), y - r * .1 + (b.zufall() - .5) * .006, .0015, .005, k < 4 ? .066 : .115, .002);
+    const m = b.kasten(kohle, x + gross * (g * .15 + (k < 4 ? k * .024 : .036)), y - r * gross * .1 + (b.zufall() - .5) * .006, .0015, .005 * gross, gross * (k < 4 ? .066 : .115), .002);
     m.rotation.z = k < 4 ? (b.zufall() - .5) * .18 : 1.0;
   }
 }
@@ -665,12 +676,26 @@ function pressheu(b: Stubenbau, x: number, z: number) {
 
 /** Zufluchten: Die Flamme ist 7 cm hoch, ein dünner Draht davor wirft keinen Schlagschatten. Dazu der Rückwurf von Boden und Wänden ohne eigenen Schatten, wie im Torfstadel. */
 function weich(b: Stubenbau, ab: number, x: number, y: number, z: number, staerke: number) {
-  for (const o of b.gruppe.children.slice(ab)) { if (o.userData.draht) o.castShadow = false; if (o instanceof THREE.PointLight) o.shadow.intensity = .65; }
-  const licht = new THREE.PointLight(0xffb070, LATERNE.candela * staerke * .3, 0, 2); licht.position.set(x + .5, y + .1, z + 1.3); b.gruppe.add(licht);
+  // Tank, Haube und Draht werfen keinen Schatten: Eine Flamme als Punkt zöge daraus einen harten schwarzen Kreis auf Boden und Decke. In Wahrheit streuen Glas und Haube das Licht dorthin. Vereinfachung.
+  for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) { o.shadow.intensity = .8; o.shadow.camera.near = .2; o.shadow.radius = 5; }
+  const licht = new THREE.PointLight(0xffa860, LATERNE.candela * staerke * .7, 0, 2); licht.position.set(x + .35, y - .45, z + 1.3); b.gruppe.add(licht);
+  // Heller Kern im verrußten Glas und ein schwacher Hof im Dunst des Raums, immer zum Auge gedreht.
+  for (const [breit, hoch, hell, vor] of [[.13, .17, .95, .02], [.62, .62, .3, .1]] as const) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: schein(), color: new THREE.Color(0xffb45c).multiplyScalar(hell), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    s.raycast = () => {}; s.scale.set(breit, hoch, 1); s.position.set(x, y + .185, z + vor); b.gruppe.add(s);
+  }
+}
+/** Runder Verlauf, weiß auf schwarz. */
+function schein(): THREE.DataTexture {
+  const n = 64, d = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) { const r = Math.min(1, Math.hypot((i % n + .5) / n - .5, (Math.floor(i / n) + .5) / n - .5) * 2), v = 255 * (1 - r) ** 2.4; d.set([v, v, v, 255], i * 4); }
+  const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** Laterne ohne Becher an einem Draht, Fuß auf `y`, Haken bei `oben`. */
 function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4) {
-  const ab = b.gruppe.children.length; laterneUndBecher(b, false);
+  const ab = b.gruppe.children.length, blech = new THREE.MeshBasicMaterial({ color: 0x1b1410 }); laterneUndBecher(b, false);
+  // Verrußtes Blech im Gegenlicht als Umriss: Drei Zentimeter neben der Flamme überstrahlt sonst jede Farbe.
+  for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = blech;
   for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(new THREE.Matrix4().makeTranslation(x + .797, y - .40, z - .825));
   bogen(b, b.eisen, .0022, [[x, y + .38, z - .032], [x + .006, y + .41, z - .03], [x, oben - .03, z - .03]]);
   bogen(b, b.eisen, .005, [[x, oben, z - .03], [x, oben - .03, z - .03], [x + .014, oben - .045, z - .03], [x + .022, oben - .025, z - .03]]);
@@ -758,25 +783,90 @@ function stuhlstapel(b: Stubenbau, zahl: number) {
   }
 }
 
-/** Hörnerschlitten ohne Kufen, längs z auf zwei Holzklötzen, Hörner nach vorn. */
-function schlitten(b: Stubenbau) {
-  for (const z of [-.42, .4]) b.kasten(b.holz, 0, .1, z, .62, .2, .2, .012, ton(b, 0x8b765d));
-  for (const s of [-1, 1]) {
-    // Die Holme: unten die leeren Zapfenlöcher, wo die Kufen saßen.
-    b.kasten(b.holz, s * .27, .235, -.08, .055, .07, 1.36, .006, ton(b, 0xb0967a)); for (const z of [-.6, -.14, .32]) { b.kasten(b.holz, s * .27, .36, z, .045, .18, .05, .004, ton(b, 0xa58c70)); b.walze(lack(b, 0x1d1712, 1), s * .299, .235, z, .013, .013, .003, 12).rotation.z = Math.PI / 2; }
-    b.kasten(b.holz, s * .27, .468, -.14, .05, .036, 1.2, .004, ton(b, 0xb0967a)); bogen(b, lack(b, 0x8d7452, .75), .023, [[s * .27, .24, .55], [s * .272, .25, .68], [s * .278, .36, .8], [s * .284, .62, .84], [s * .286, .92, .8]]);
+/** Aus krumm gewachsenem Holz gesägt: Mittellinie in z/y mit Breite je Punkt, `dick` quer dazu, Mitte bei x. */
+function schwungholz(b: Stubenbau, x: number, dick: number, punkte: readonly (readonly [number, number, number])[], farbe: number) {
+  const mitte = new THREE.SplineCurve(punkte.map(([z, y]) => new THREE.Vector2(z, y))), n = 14, links: THREE.Vector2[] = [], rechts: THREE.Vector2[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, p = mitte.getPoint(t), r = mitte.getTangent(t), k = t * (punkte.length - 1), j = Math.min(punkte.length - 2, Math.floor(k)), w = (punkte[j]![2] + (punkte[j + 1]![2] - punkte[j]![2]) * (k - j)) / 2;
+    links.push(new THREE.Vector2(p.x - r.y * w, p.y + r.x * w)); rechts.push(new THREE.Vector2(p.x + r.y * w, p.y - r.x * w));
   }
-  for (let i = 0; i < 7; i++) b.kasten(b.holz, 0, .497, -.68 + i * .18, .66, .022, .13, .003, ton(b, 0xc4ad8c)); for (const z of [-.6, -.14, .32]) b.kasten(b.holz, 0, .3, z, .5, .045, .045, .003, ton(b, 0xa58c70));
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape([...links, ...rechts.reverse()]), { depth: dick - .012, bevelThickness: .006, bevelSize: .006, bevelOffset: -.006, bevelSegments: 1 }).translate(0, 0, -(dick - .012) / 2).rotateY(-Math.PI / 2);
+  const { uv, position: q } = g.attributes; for (let i = 0; i < q.count; i++) uv!.setXY(i, q.getX(i) + q.getZ(i), q.getY(i));
+  b.teil(b.holz, g, x, 0, 0).userData.ton = farbe;
+}
+/** Hörnerschlitten ohne Kufen, längs z auf zwei Klötzen, Hörner an allen vier Ecken. Der Kasten passt zu `tools/stubenstoffe.py`. */
+function schlitten(b: Stubenbau) {
+  for (const z of [-.5, .46]) b.kasten(b.holz, 0, .04, z, .5, .08, .16, .008, ton(b, 0x8b765d));
+  for (const s of [-1, 1]) {
+    for (const [i, y] of [.15, .29, .43].entries()) b.kasten(b.holz, s * .29, y, 0, .034, .136, 1.46 - .05 * i, .005, ton(b, 0xf4dcbc));
+    for (const z of [-.42, .1, .5]) { b.kasten(b.eisen, s * .3085, .29, z, .003, .4, .036); for (const y of [.13, .27, .42]) b.walze(b.eisen, s * .311, y, z, .007, .007, .006, 8).rotation.z = Math.PI / 2; }
+    schwungholz(b, s * .29, .062, [[.7, .02, .1], [.745, .2, .1], [.755, .42, .085], [.79, .62, .07], [.87, .74, .055], [.93, .72, .04]], ton(b, 0xf0d6b4, .85));
+    schwungholz(b, s * .29, .062, [[-.72, .02, .1], [-.755, .2, .1], [-.77, .42, .08], [-.81, .58, .06], [-.87, .65, .045]], ton(b, 0xf0d6b4, .85));
+  }
+  for (const [z, h] of [[.72, .34], [-.72, .34]] as const) for (let i = 0; i < 2; i++) b.kasten(b.holz, 0, .17 + i * .17, z, .53, h / 2 - .006, .032, .004, ton(b, 0xf4dcbc));
+  for (let i = 0; i < 4; i++) b.kasten(b.holz, -.195 + i * .13, .1, 0, .124, .03, 1.38, .003, ton(b, 0x9d8a70));
+  for (const z of [-.34, .3]) b.kasten(b.holz, 0, .222, z, .54, .03, .2, .004, ton(b, 0xb09878));
+  // Was unter der Decke liegt.
+  const jute = tuch(b, 0x7a6a50, 'leinen', 2.2); huelle(b, jute, [-.02, .32, -.17], [.115, .115, .14], false, [20, 12]); huelle(b, jute, [.05, .305, .28], [.11, .055, .09], false, [20, 12]);
 }
 
-/** Feuerstelle: Ziegelkranz um eine Steinplatte, sauber ausgekehrt, vorn offen. Um den Ursprung. */
-function feuerstelle(b: Stubenbau) {
-  b.kasten(lack(b, 0x57524b, .95), 0, .016, 0, .84, .032, .74, .006); b.teil(lack(b, 0x2c2825, 1), new THREE.CircleGeometry(.23, 28), .02, .0325, -.03).rotation.x = -Math.PI / 2;
-  for (let r = 0; r < 3; r++) {
-    const y = .032 + .035 + r * .072, stein = (x: number, z: number, quer: boolean) => { const m = b.kasten(lack(b, [0x8a5644, 0x7b4b3c, 0x96614c][Math.floor(b.zufall() * 3)]!, .95), x, y, z, .235, .068, .112, .006); m.rotation.y = (quer ? Math.PI / 2 : 0) + (b.zufall() - .5) * .04; };
-    for (let i = 0; i < 3; i++) stein(-.245 + i * .245, -.3, false); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) stein(s * .355, -.115 + i * .245 + (r % 2 ? .02 : 0), true);
+/** Gebrannter Ziegel mit abgestoßenen Ecken. */
+function ziegel(b: Stubenbau, m: THREE.Material, x: number, y: number, z: number, lang: number, dreh: number) {
+  const roh = new RoundedBoxGeometry(lang, .066, .112, 2, .011), p = roh.attributes.position!, ph = b.zufall() * 90, halb = [lang / 2, .033, .056];
+  for (let i = 0; i < p.count; i++) {
+    const v = [p.getX(i), p.getY(i), p.getZ(i)], rand = v.filter((c, k) => Math.abs(c) > halb[k]! - .012).length, ab = Math.max(0, wertrauschen(v[0]! * 22 + ph, v[2]! * 22 + v[1]! * 31, 3) - .45) * (rand > 1 ? .075 : .014);
+    p.setXYZ(i, v[0]! * (1 - ab / halb[0]!), v[1]! * (1 - ab / halb[1]! * .5), v[2]! * (1 - ab / halb[2]!));
   }
-  for (let i = 0; i < 5; i++) b.walze(b.eisen, -.2 + i * .1, .254, .0, .007, .007, .62, 8).rotation.x = Math.PI / 2; for (const z of [-.28, .24]) b.walze(b.eisen, 0, .2545, z, .007, .007, .8, 8).rotation.z = Math.PI / 2;
+  const n = b.teil(m, roh, x + (b.zufall() - .5) * .012, y, z + (b.zufall() - .5) * .012); n.rotation.set((b.zufall() - .5) * .04, dreh + (b.zufall() - .5) * .1, (b.zufall() - .5) * .04);
+  n.userData.ton = new THREE.Color([0x86594a, 0x74493c, 0x8f6552, 0x5e453d, 0x94806e, 0x806657][Math.floor(b.zufall() * 5)]!).multiplyScalar(.45 + .5 * b.zufall()).getHex();
+}
+/** Offene Feuerstelle: Ziegelring in drei Lagen, vorn eine Lage niedriger, Rost darüber. Sauber ausgekehrt, nur grauer Schleier und Ruß. */
+function feuerstelle(b: Stubenbau) {
+  const m = stoff(0xffffff, .96), fuge = stoff(0x5a5148, 1), L = .245, W = 3 * L, r = W / 2 - .056;
+  m.userData.art = fuge.userData.art = 'ziegel' satisfies Alterart;
+  b.teil(lack(b, 0x3a3633, 1), new THREE.CircleGeometry(.3, 24), 0, .006, 0).rotation.x = -Math.PI / 2;
+  for (let k = 0; k < 3; k++) {
+    const y = .034 + k * .073, stehend = k % 2 === 0;
+    for (const s of [-1, 1]) {
+      // Lagen im Wechsel durchgehend und eingebunden, damit keine Stoßfuge über der anderen liegt.
+      if (s < 0 || k < 2) for (let i = 0; i < (stehend ? 3 : 2); i++) ziegel(b, m, (i - (stehend ? 1 : .5)) * L, y, s * r, L - .012, 0);
+      for (let i = 0; i < (stehend ? 2 : 3); i++) if (s < 0 || k < 2 || i > -1) ziegel(b, m, s * r, y, (i - (stehend ? .5 : 1)) * L, L - .012, Math.PI / 2);
+    }
+    for (const s of [-1, 1]) { if (s < 0 || k < 2) b.kasten(fuge, 0, y - .002, s * r, W - .04, k === 2 || s > 0 && k === 1 ? .05 : .073, .086); b.kasten(fuge, s * r, y, 0, .086, k === 2 ? .05 : .073, W - .04); }
+  }
+  const oben = .034 + 2 * .073 + .0335, rost = lack(b, 0x4a3a30, .8, .5);
+  for (let i = 0; i < 11; i++) b.walze(rost, -.24 + i * .048, oben + .018, -.09, .0055, .0055, .5, 8).rotation.x = Math.PI / 2;
+  for (const z of [-.31, -.09, .13]) b.walze(rost, 0, oben + .007, z, .0065, .0065, .66, 8).rotation.z = Math.PI / 2;
+}
+
+/** Reisigbesen, Spitzen auf 0: gebogene Ruten in einem Netz, drei Weidenringe, krummer Stiel. */
+function reisigbesen(b: Stubenbau) {
+  const n = 150, pos: number[] = [], farbe: number[] = [], f = new THREE.Color(), w = () => b.zufall();
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4, r = Math.sqrt((i + .5) / n), unten = .02 + .1 * w() ** 2, x = r * Math.cos(a), z = r * Math.sin(a), wirr = (w() - .5) * .05;
+    const bahnen = [[.034 * x, .8 - .05 * w(), .03 * z], [.05 * x, .56, .042 * z], [.15 * x + wirr * .5, .3, .07 * z], [.25 * x + wirr, unten, .09 * z + wirr * .4]] as const;
+    f.set([0x7a5c3c, 0x64492f, 0x8d6d48][i % 3]!).multiplyScalar(.6 + .6 * w());
+    const ecke = (k: number, s: number) => { const d = [.003, .003, .0024, .0009][k]!, c = s * 2.094 + a; return [bahnen[k]![0] + d * Math.cos(c), bahnen[k]![1], bahnen[k]![2] + d * Math.sin(c)]; };
+    for (let k = 0; k < 3; k++) for (let s = 0; s < 3; s++) for (const [q, t] of [[k, s], [k, s + 1], [k + 1, s], [k + 1, s], [k, s + 1], [k + 1, s + 1]] as const) { pos.push(...ecke(q, t)); farbe.push(f.r, f.g, f.b); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3)); g.computeVertexNormals();
+  b.teil(lack(b, 0xffffff, .97), g, 0, 0, 0).name = 'Reisig';
+  const weide = lack(b, 0x9a7c52, .9); for (const [y, r] of [[.74, .037], [.66, .042], [.55, .05]] as const) for (const d of [0, .013]) bogen(b, weide, .0065, Array.from({ length: 8 }, (_, i): [number, number, number] => [r * Math.cos(i * .785), y + d + .004 * Math.sin(i * 2), r * .86 * Math.sin(i * .785)]), true);
+  bogen(b, lack(b, 0xa0835c, .8), .0165, [[0, .5, 0], [.006, .9, .004], [-.008, 1.3, -.004], [.004, 1.72, 0]]);
+}
+/** Hacke mit breitem Blatt, Blatt am Boden. */
+function haue(b: Stubenbau) {
+  bogen(b, lack(b, 0xa0835c, .8), .0165, [[0, .04, 0], [-.006, .45, .003], [.007, .85, 0], [0, 1.22, 0]]);
+  b.walze(b.eisen, 0, .07, 0, .023, .025, .07, 12); b.kasten(b.eisen, 0, .036, .07, .16, .007, .13, .002).rotation.x = .32;
+}
+/** Wasserkessel mit Tülle und Bügel, Boden auf `y`. Ruß unten. */
+function kessel(b: Stubenbau, x: number, y: number, z: number, dreh: number) {
+  const blech = lack(b, 0x8a857a, .42, .6), draht = lack(b, 0x3a3530, .6, .5);
+  stelle(b, [x, y, z], dreh, () => {
+    b.teil(blech, new THREE.LatheGeometry([[0, .002], [.082, .002], [.092, .014], [.09, .06], [.078, .115], [.058, .138], [.056, .146], [.05, .152], [.018, .162], [0, .163]].map(([r, h]) => new THREE.Vector2(r, h)), 26), 0, 0, 0);
+    b.walze(draht, 0, .172, 0, .012, .009, .02, 12); bogen(b, blech, .0125, [[.082, .06, 0], [.115, .085, 0], [.13, .125, 0], [.15, .14, 0]]);
+    bogen(b, draht, .004, [[-.066, .128, 0], [-.085, .19, 0], [0, .255, 0], [.085, .19, 0], [.066, .128, 0]]);
+  });
 }
 
 /** Schutzhelm, Rand auf `y`. */
@@ -833,12 +923,12 @@ function kanne(b: Stubenbau, x: number, z: number, dreh: number) {
 }
 
 type AnWand = (tu: () => void) => void;
-type Raumbau = (b: Stubenbau, rechts: AnWand, o: { hinten: AnWand; links: AnWand; spindOffen?: boolean }) => Stellplatz[];
+type Raumbau = (b: Stubenbau, rechts: AnWand, o: { hinten: AnWand; links: AnWand; spindOffen?: boolean }) => Platz[];
 /** D1762: Räume mit Bretterwänden; alle anderen haben Täfer und Putz. Jeder Ort bekommt sein eigenes Holz. */
 const HUELLE: Record<string, Bretterhuelle> = {
-  'steinbruch-wart': { ton: 0xcdb89a }, almhuette: { ton: 0xf4e0c4, dielen: true }, 'unterstand-mitte': { ton: 0xbdb8ac }, 'remise-am-steig': { ton: 0xc7a582 },
+  'steinbruch-wart': { ton: 0xcdb89a }, almhuette: { ton: 0xf4e0c4, dielen: true }, 'unterstand-mitte': { ton: 0xbdb8ac }, 'remise-am-steig': { ton: 0xd2b08a, unterzug: -1.28 },
   'schuppen-nordufer': { ton: 0xb4b5ae, nass: .8 }, 'feldscheune-waldrand': { ton: 0xf0dcc0, stehend: true, staender: [-1.55, 2.3] },
-  'heustadel-graben': { ton: 0xf0dab8, stehend: true, staender: [-1.2, .62, 2.3] }, 'stadel-hangweg': { ton: 0xdcd0bc, stehend: true, staender: [-2.9, .62, 2.3], tor: [-2.6, -1.05, 2.2] },
+  'heustadel-graben': { ton: 0xf0dab8, stehend: true, staender: [-1.2, .62, 2.3] }, 'stadel-hangweg': { ton: 0xdcd0bc, stehend: true, staender: [-2.9, .62, 2.3], tor: TOR['stadel-hangweg'] },
 };
 /** `rechts` baut an der rechten Wand: x läuft vom Fenster nach vorn, z zeigt in den Raum. `links`: x läuft von vorn zum Fenster, 0 in Raummitte. `hinten`: x wie im Raum. */
 export const RAEUME: Record<string, Raumbau> = {
@@ -912,7 +1002,7 @@ export const RAEUME: Record<string, Raumbau> = {
   },
   /** Der Ofen zieht, das Holz ist trocken gestapelt, sechs Tassen im Regal. Seit Jahren bewirtschaftet sie keiner: aufgeräumt, nichts liegt herum. */
   almhuette: (b, _, { hinten, links }) => {
-    kachelofen(b, -1.92, -1.5, 2.4); scheitholz(b, -1.28, -1.96, 1.3, 8);
+    kachelofen(b, -1.92, -1.5, 2.19); scheitholz(b, -1.28, -1.96, 1.3, 8);
     stelle(b, [1.02, 0, -1.32], 0, () => brettertisch(b, 1.4, .74)); stelle(b, [1.02, 0, -.66], 0, () => holzbank(b, 1.3)); buecher(b, .78, .74, -1.3, [0x5a3a30], .3); glas(b, 1.12, .74, -1.42, 0x8a6a3a);
     stelle(b, [-1.45, 0, .22], 0, () => liege(b, 0x7a4a3c, 'frei'));
     hinten(() => {
@@ -942,10 +1032,15 @@ export const RAEUME: Record<string, Raumbau> = {
     return [];
   },
   /** Schlitten ohne Kufen, Feuerstelle aus Ziegeln, sauber ausgekehrt, der Besen daneben. Fünferbündel an der Wand, im letzten vier. */
-  'remise-am-steig': (b, _, { hinten }) => {
-    stelle(b, [-1.38, 0, -.62], .07, () => schlitten(b)); stelle(b, [-.42, 0, -.98], 0, () => feuerstelle(b)); haengelaterne(b, .12, 1.5, -1.17, 2.24, .5);
-    hinten(() => { flicken(b, -.3, 1.16, .36, .27, .05, 'blech'); flicken(b, -1.16, 1.02, .66, .15, -.04, 'brett'); striche(b, -1.3, 1.62, [25, 25, 25, 19], 0xd2cbbb); lehne(b, .1, .28, 1.4, () => geraet(b, 'besen'), .03); lehne(b, .42, .3, .92, () => geraet(b, 'hacke'), .03); });
-    return [['fass', .92, 0, -1.3]];
+  'remise-am-steig': (b, _, { hinten, links }) => {
+    stelle(b, [-1.34, 0, -.42], .1, () => schlitten(b)); stelle(b, [-.22, 0, -.42], .06, () => feuerstelle(b)); haengelaterne(b, -.66, 1.64, -.27, 2.24, .9);
+    hinten(() => {
+      striche(b, -.37, 1.53, [19], 0xd8d2c4, 1.02); haken(b, -1.76, -1.56, 1.98, 1);
+      lehne(b, -.72, .24, 1.66, () => reisigbesen(b), .05); lehne(b, -.46, .3, 1.2, () => haue(b), -.05);
+    });
+    links(() => { wandbrett(b, .92, 1.52, .84); kessel(b, .78, 1.52, .11, .5); tasse(b, 1.1, 1.52, .12, 0x9a968a, .6); kraeuter(b, 1.24, 1.49, .12, 0x7d7045); });
+    streu(b, [-1.95, -.75, .1, 1.05], 70, 0x8a7446); streu(b, [-1.0, 1.4, -1.6, -1.2], 90, 0x8a7446); streu(b, [-.7, .5, -.2, .5], 26, 0x7a6640);
+    return [['fass', .92, 0, -1.26], ['tuch/schlitten', -1.34, .012, -.42, .1, 0x6e6455], ['tuch/lappen', -1.66, 2.02, -1.565, 0, 0x9a8a6e]];
   },
   /** Der Kahn mit dem Spind darunter bleibt, wie ihn der Spielstand braucht (D941). Pinsel im Eimer, der Deckel liegt daneben. Die unteren Bretter sind nass. */
   'schuppen-nordufer': (b, _, { hinten, links, spindOffen }) => {
@@ -992,11 +1087,8 @@ export const RAEUME: Record<string, Raumbau> = {
       stelle(b, [-.23, .03, .05], 0, () => brettertuer(b, 1.52, 2.2, 0xa8987f)); b.kasten(b.eisen, -1.06, 2.34, .018, 3.2, .05, .036, .003);
       for (const x of [-.8, .34]) { b.kasten(b.eisen, x, 2.24, .073, .05, .3, .016, .002); b.walze(b.eisen, x, 2.34, .05, .045, .045, .026, 18).rotation.x = Math.PI / 2; }
     });
-    // Draußen steigt der Hang nach links, darauf zwei Fichten. Nur Umriss, die Farbe kommt vom Himmel (`draussen`).
-    const [von, bis, hoch] = HUELLE['stadel-hangweg']!.tor!, breit = bis - von, flaeche = (g: THREE.BufferGeometry, x: number, y: number, z: number, hell: number) => { const n = b.teil(new THREE.MeshBasicMaterial({ toneMapped: false }), g, x, y, z); n.castShadow = false; n.userData.draussen = hell; };
-    flaeche(new THREE.PlaneGeometry(breit, hoch), (von + bis) / 2, hoch / 2, -2.8, 1);
-    const linie = (x: number) => 1.02 - .42 * x / breit + .02 * Math.sin(9 * x), umrisse = new THREE.Shape(); umrisse.moveTo(0, 0); for (let i = 0; i <= 60; i++) umrisse.lineTo(i / 60 * breit, linie(i / 60 * breit) + .022 * (i % 2) * b.zufall()); umrisse.lineTo(breit, 0); flaeche(new THREE.ShapeGeometry(umrisse), von, 0, -2.79, .3);
-    for (const [x, h] of [[.34, .85], [.62, .58]] as const) { const f = new THREE.Shape(); f.moveTo(x, linie(x) - .05); for (const s of [1, -1]) for (let i = 0; i <= 14; i++) { const k = s > 0 ? i / 14 : 1 - i / 14; f.lineTo(x + s * .25 * h * (1 - k) * (i % 2 ? 1 : .74), linie(x) - .03 + h * k); } flaeche(new THREE.ShapeGeometry(f), von, 0, -2.785, .2); }
+    // Hinter dem Tor steht dasselbe Tal wie im Fenster; das Bild legt `Stubenmoebel.tsx` auf.
+    const [von, bis, hoch] = TOR['stadel-hangweg']!, tal = b.teil(new THREE.MeshBasicMaterial(), new THREE.PlaneGeometry(bis - von, hoch), (von + bis) / 2, hoch / 2, -2.8); tal.castShadow = false; tal.userData.draussen = 1;
     return [];
   },
 };
@@ -1051,6 +1143,9 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
   for (const { material: m } of netze()) { const art = eigen.get(m) ?? m.userData.art as Alterart | undefined; if (art && !m.transparent) altere(m, art, lage, rausch); }
   const tuecher = new Map<Gewebe, THREE.MeshStandardMaterial[]>();
   for (const { material: m } of netze()) if (m instanceof THREE.MeshStandardMaterial && (m === bau.stoff || m.userData.gewebe)) { const g = (m.userData.gewebe ?? 'leinen') as Gewebe; tuecher.set(g, [...tuecher.get(g) ?? [], m]); }
+  // In Blender gefallene Tücher (`tools/stubenstoffe.py`): Netz aus der Datei, Stoff und Alterung wie bei allem anderen Gewebe.
+  const wuerfe = plaetze.map(p => p[0].startsWith('tuch/') ? { Tuch: tuch(bau, p[5] ?? 0x8a7c66, 'loden', 1.8), Flicken: tuch(bau, 0x7d3f30, 'leinen', 1.4) } : null);
+  for (const w of wuerfe) if (w) { tuecher.set('loden', [...tuecher.get('loden') ?? [], w.Tuch]); tuecher.set('leinen', [...tuecher.get('leinen') ?? [], w.Flicken]); }
   const foto = fotos.get(bau);
   /** Karten mit eigener Größe im Deckungskanal: unverrechnet lesen, sonst färbt die Deckung auf die anderen Kanäle ab. */
   const bild = async (pfad: string, farbe: boolean) => {
@@ -1073,9 +1168,14 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
       for (const m of stoffe) { m.map = null; m.roughness = .96; Object.assign(m, { gewebekarte: karte }); altere(m, 'stoff', lage, rausch, { karte: { value: karte }, jeMeter: 1 / (.27 * (m.userData.grob ?? 1)), muster: m.userData.muster ?? 0 }); }
     }),
     ...plaetze.map(async (p, i) => {
-      const netz = await ladeModell(bau, p, signal, true); if (!netz) return;
+      const netz = await ladeModell(bau, p.slice(0, 5) as Stellplatz, signal, true); if (!netz) return;
       netz.visible = !bau.gruppe.userData.verborgen; netz.updateMatrix(); netz.matrixAutoUpdate = false; netz.matrix.premultiply(stand[i]!);
-      netz.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) altere(m, ['kiste', 'regal', 'fass', 'eimer', 'leiter'].includes(p[0]) ? 'matt' : 'lack', lage, rausch); });
+      const wurf = wuerfe[i];
+      if (wurf) netz.traverse(o => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const alt = o.material as THREE.Material; o.material = alt.name === 'Flicken' ? wurf.Flicken : wurf.Tuch; alt.dispose();
+      });
+      else netz.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) { if (p[0] === 'fass' && m instanceof THREE.MeshStandardMaterial) m.color.multiply(new THREE.Color(1.25, .72, 1.05)); altere(m, ['kiste', 'regal', 'eimer', 'leiter'].includes(p[0]) ? 'matt' : 'lack', lage, rausch); } });
     })]);
   if (!signal.aborted) for (const e of fertig) if (e.status === 'rejected') console.warn('Stube ohne Ausstattungsdetail', e.reason);
 }

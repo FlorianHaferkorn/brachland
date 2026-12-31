@@ -171,7 +171,7 @@ export function rauschkarte(): THREE.DataTexture {
   return rausch = t;
 }
 
-export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'heu';
+export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'ziegel' | 'heu';
 export interface Raumlage { mass: [number, number, number]; /** Mitte und halbe Größe des Fensters in der Rückwand. */ fenster: [number, number, number, number]; /** Flammen und Öfen: Ort und Stärke. */ russ: THREE.Vector4[]; /** 1 = üblich; kleiner in gepflegten Räumen. */ stark: number; /** Standort der Tür (x), von dort ist der Boden ausgetreten. */ tuer: number }
 
 const KOPF = /* glsl */`
@@ -257,6 +257,11 @@ const ARTEN: Record<Alterart, string> = {
   float lauf = vOrt.y * .8, halm = 0.; vec2 hn = vec2(0.);
   for (int i = 0; i < 3; i++) { float w = .5 + 1.15 * float(i); vec2 d = vec2(cos(w), sin(w)); vec2 q = vOrt.xz + lauf; vec4 t = texture2D(uRausch, vec2(dot(q, d) * .9, dot(q, vec2(-d.y, d.x)) * 9.)); float s = smoothstep(.5, .85, t.a + .2 * (aM.b - .5)); halm = max(halm, s * (.6 + .5 * t.b)); hn += (t.g - .5) * vec2(-d.y, d.x) * s; }
   diffuseColor.rgb *= mix(.34, 1.45, halm) * (.75 + .5 * aG.b); aNeig = .5 * hn + .12 * (aM.rg - .5);`,
+  ziegel: /* glsl */`
+  // Offene Poren, Schlieren vom Brand, Mörtelreste und Ruß von innen her.
+  vec4 pl = texture2D(uRausch, aq * 6.1 + .2), kn = texture2D(uRausch, aq * 14. + .6);
+  diffuseColor.rgb *= (.8 + .8 * pl.b + .5 * kn.a) * (.7 + .5 * aWolke); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .26, .21), .6 * smoothstep(.56, .72, .6 * pl.a + .4 * aM.b));
+  diffuseColor.rgb *= 1. - .6 * smoothstep(.5, .75, .5 * aM.a + .5 * aF.b); aNeig = .3 * (pl.rg - .5) + .35 * (kn.rg - .5);`,
   matt: /* glsl */`
   diffuseColor.rgb *= .6 + .75 * aWolke; aNeig = .06 * (aM.rg - .5);`,
   papier: /* glsl */`
@@ -319,16 +324,14 @@ export function fadenlauf(g: THREE.BufferGeometry) {
 
 // ---------------------------------------------------------------- Scheibe und Papier
 
-/** Blinde Scheibe: Ränder und Ecken zugesetzt, Läufer, eine freigewischte Stelle. Schwarz mit Deckung, liegt vor dem hellen Himmel. */
+/** Blinde Scheibe: Ränder und Ecken zugesetzt, Läufer, eine freigewischte Stelle. Schwarz mit Deckung, liegt vor dem Blick ins Tal. */
 export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture {
   const n = 128, aus = new Uint8Array(n * n * 4), w = mulberry(saat), wx = .3 + .4 * w(), wy = .35 + .25 * w(), ph = w() * 90;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = i / n, y = j / n, sx = Math.min(x % .5, .5 - x % .5) * 2, sy = Math.min(y % .5, .5 - y % .5) * 2, rand = Math.exp(-sx / .16) + Math.exp(-sy / .14) * (y % .5 < .25 ? 1.3 : .7);
     const wolke = .6 * wertrauschen(x * 4 + ph, y * 4, 5) + .4 * wertrauschen(x * 13 + ph, y * 13, 6), lauf = glatt(.6, .85, wertrauschen(x * 26 + ph, y * 1.6, 7));
     const wisch = glatt(.24, .1, Math.hypot((x - wx) * 1.2, (y - wy) * 1.5) + .06 * wertrauschen(x * 9, y * 9 + ph, 8));
-    // Dahinter unscharf Hang und Bäume.
-    const berg = .12 + .2 * wertrauschen(x * 2.2 + ph, 2, 9) + .1 * wertrauschen(x * 9 + ph, 3, 10), land = glatt(.06, -.06, y - berg) * .34;
-    const d = Math.min(.94, stark * (.1 + .4 * rand + .42 * wolke * wolke + .2 * lauf) * (1 - .75 * wisch) + land), k = (j * n + i) * 4;
+    const d = Math.min(.94, stark * (.02 + .42 * rand + .3 * wolke * wolke + .16 * lauf) * (1 - .75 * wisch)), k = (j * n + i) * 4;
     aus.set([34, 27, 19, d * 255], k);
   }
   const t = new THREE.DataTexture(aus, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
