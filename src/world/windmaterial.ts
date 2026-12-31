@@ -186,7 +186,7 @@ const RINDE_LESEN_GLSL = /* glsl */ `
     vec4 rnA = textureGrad(uRindeNormal, uvA, rdx.zy, rdy.zy);
     vec4 rnB = textureGrad(uRindeNormal, uvB, rdx.xy, rdy.xy);`;
 /**
- * D1732 (`?rindespar=1`): Ab 14 m liest das Holz nur noch die Farbe der Seite, die zur Kamera zeigt. Von 9 bis 14 m
+ * D1732 (`?rindespar=0` schaltet ab): Ab 14 m liest das Holz nur noch die Farbe der Seite, die zur Kamera zeigt. Von 9 bis 14 m
  * wandern Seitenmischung, Relief und Rauheit stetig dorthin, damit am Wechsel nichts springt. Die Rauheit der Scans ist
  * je Art fast gleichmäßig (Buche .925, Kiefernborke .707), darum genügt fern der Mittelwert.
  */

@@ -54,9 +54,9 @@ test('Nur Birken wechseln die Grundfarbe, Licht, Schatten, Relief und Blattdurch
   for (let i=0; i<3; i++) assert(0<borke[i] && borke[i]<grau[i] && grau[i]<kork[i] && kork[i]<.5);
 });
 
-test('D1732 · Sparsame Rinde liest fern eine Karte, nah dieselben vier, und ist ohne Schalter aus', () => {
+test('D1732 · Sparsame Rinde liest fern eine Karte, nah dieselben vier, und ist Vorgabe', () => {
   const alt = rindenFarbe(false,false), spar = rindenFarbe(false,true), karten = /texture(Grad|Lod)\(/g;
-  assert.equal(rindenFarbe(false),alt);
+  assert.equal(rindenFarbe(false),spar);
   assert.equal(alt.match(karten)!.length,4);
   const [nah,fern] = spar.slice(spar.indexOf('if (rFern < 1.)')).split('} else {');
   assert.equal(nah.match(karten)!.length,4);
