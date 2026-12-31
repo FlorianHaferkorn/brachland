@@ -15,7 +15,6 @@ import { stoff, Stubenbau } from './stubenbau.js';
 import { papierbild, type Alterart, type Papierart } from './gebrauch.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { FELDBETT } from '../ui/oberflaeche.js';
 
 export type Punkt = [number, number, number];
@@ -323,9 +322,33 @@ export function weichlage(b: Stubenbau, m: THREE.Material, x: number, y: number,
 export function faltdecke(b: Stubenbau, m: THREE.Material, x: number, y: number, z: number, breit: number, tief: number, lagen = 5) {
   for (let i = 0; i < lagen; i++) weichlage(b, m, x + (b.zufall() - .5) * .022, y + .0115 + i * .019, z + (b.zufall() - .5) * .022, breit - .02 * b.zufall(), .023, tief - .02 * b.zufall(), .003, .06).rotation.y = (b.zufall() - .5) * .07;
 }
+/** Altes Vollholz mit ausgebrochenen, rund gelaufenen Kanten. Länge entlang x (`steht` = entlang y), Maserung in Laufrichtung. */
+export function altholz(b: Stubenbau, x: number, y: number, z: number, lang: number, breit: number, dick: number, farbe: number, steht = false) {
+  const n = Math.max(6, Math.round(lang / .022)), ring = 28, pos: number[] = [], uv: number[] = [], ix: number[] = [], ph = b.zufall() * 90, s0 = Math.min(breit, dick) * .5, hb = breit / 2, hd = dick / 2;
+  for (let i = 0; i <= n; i++) {
+    let um = 0, va = 0, vc = 0;
+    const l = (i / n - .5) * lang, ende = Math.min(1, (lang / 2 - Math.abs(l)) / .012), bogen = .004 * Math.sin(l * 2.1 + ph);
+    for (let k = 0; k <= ring; k++) {
+      // Je Ecke fünf Punkte auf einem Bogen, dessen Halbmesser entlang der Kante schwankt: abgegriffen, mit Scharten. Davor und danach je einer mit festem Abstand, damit die Flächen ruhig bleiben.
+      const q = k % ring, e = Math.floor(q / 7), j = q % 7, w = (e + Math.min(1, Math.max(0, (j - 1) / 4))) * Math.PI / 2, sx = e === 0 || e === 3 ? 1 : -1, sy = e < 2 ? 1 : -1;
+      const rau = wertrauschen(l * 9 + ph + e * 7, e * 3, 3), scharte = Math.max(0, wertrauschen(l * 31 + ph, e * 5 + 2, 4) - .62) * .075, r = Math.min(s0 * .95, .003 + .009 * rau + scharte) + (1 - ende) * .004;
+      const fest = Math.min(s0 * .97, .021), halt = j === 0 || j === 6, a = halt ? (Math.abs(Math.cos(w)) > .5 ? sx * hb : sx * (hb - fest)) : sx * (hb - r) + r * Math.cos(w), c = halt ? (Math.abs(Math.sin(w)) > .5 ? sy * hd : sy * (hd - fest)) : sy * (hd - r) + r * Math.sin(w), welle = .003 * (wertrauschen(l * 3 + ph, w * .8, 5) - .5);
+      const u = a * (1 - (1 - ende) * .02) + bogen + welle, v = c + welle;
+      if (steht) pos.push(u, l, v); else pos.push(l, u, v);
+      // Quer zur Faser zählt der wahre Weg um das Holz, sonst zieht sich die Maserung über die Breitseite.
+      if (k) um += Math.hypot(a - va, c - vc); va = a; vc = c; uv.push(um, l);
+    }
+  }
+  const m = ring + 1; for (let i = 0; i < n; i++) for (let k = 0; k < ring; k++) { const p = i * m + k, q = p + m; ix.push(...(steht ? [p, q, p + 1, q, q + 1, p + 1] : [p, p + 1, q, q, p + 1, q + 1])); }
+  for (const [i, um] of [[0, !steht], [n, steht]] as const) for (let k = 1; k < ring - 1; k++) { const p = i * m; ix.push(...(um ? [p, p + k + 1, p + k] : [p, p + k, p + k + 1])); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals();
+  const o = b.teil(b.holz, g, x, y, z); o.userData.ton = farbe; return o;
+}
 export const ton = (b: Stubenbau, hex: number, von = .7) => new THREE.Color(hex).multiplyScalar(von + (1 - von) * b.zufall()).getHex();
 /** Rahmen, Kreuz und Fensterbrett in der Rückwand. */
-export function fensterrahmen(b: Stubenbau, tief: number, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }) {
+/** `bekleidung` setzt breite, alte Bretter um die Öffnung und einen eigenen Flügel mit Kreuz hinein (Zielbild der Remise). */
+export function fensterrahmen(b: Stubenbau, tief: number, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, bekleidung = false) {
+  if (bekleidung) { bekleidet(b, tief, fenster); return; }
   const [fx, fy] = fenster.mitte, D = .12, oben = fy + fenster.hoehe / 2, unten = fy - fenster.hoehe / 2;
   const z = -tief / 2 + .01;
   for (const s of [-1, 1]) b.kasten(b.holz, fx + s * (fenster.breite / 2 + .02), fy, z, .06, fenster.hoehe + .1, D + .04, .004, 0xc0a888);
@@ -333,6 +356,23 @@ export function fensterrahmen(b: Stubenbau, tief: number, fenster: { mitte: [num
   b.kasten(b.holz, fx, unten - .02, z + .05, fenster.breite + .16, .04, D + .14, .006, 0xa8967d);
   b.kasten(b.holz, fx + .004, fy, z - .02, .04, fenster.hoehe + .02, .05, .003, 0xc0a888).rotation.z = .012;
   b.kasten(b.holz, fx, fy + .06, z - .02, fenster.breite + .02, .035, .05, .003, 0xc0a888).rotation.z = -.014;
+}
+function bekleidet(b: Stubenbau, tief: number, { mitte: [fx, fy], breite: w, hoehe: h }: { mitte: [number, number, number]; breite: number; hoehe: number }) {
+  const z = -tief / 2, wand = z + .06, hell = 0xe0cba6, dunkel = 0xa38c6c;
+  // Leibung, 12 cm tief.
+  for (const s of [-1, 1]) b.kasten(b.holz, fx + s * (w / 2 + .004), fy, z + .004, .022, h, .13, .003, 0x6f5a45);
+  for (const s of [-1, 1]) b.kasten(b.holz, fx, fy + s * (h / 2 + .004), z + .004, w + .03, .022, .13, .003, 0x6f5a45);
+  // Flügel: vier Hölzer und ein schmales Kreuz, etwas aus dem Winkel.
+  const f = .05, zf = z + .012;
+  for (const s of [-1, 1]) altholz(b, fx + s * (w / 2 - .007 - f / 2), fy, zf, h - .014, f, .042, dunkel, true);
+  for (const s of [-1, 1]) altholz(b, fx, fy + s * (h / 2 - .007 - f / 2), zf + .002, w - .014, f, .042, dunkel);
+  altholz(b, fx + .003, fy, zf - .004, h - .1, .028, .03, dunkel, true).rotation.z = .006;
+  altholz(b, fx, fy + .012, zf - .002, w - .1, .028, .03, dunkel).rotation.z = -.008;
+  // Bekleidung: Seiten stehen auf dem unteren Brett, der Sturz liegt darüber und ragt über.
+  const br = .118, vor = wand + .012, unten = fy - h / 2, oben = fy + h / 2;
+  for (const s of [-1, 1]) altholz(b, fx + s * (w / 2 + br / 2 - .004), fy + .004, vor, h + .03, br, .034, hell, true).rotation.z = s * .004;
+  altholz(b, fx - .004, oben + .062, vor + .007, w + 2 * br + .05, .1, .046, hell).rotation.z = .009;
+  altholz(b, fx + .003, unten - .052, vor + .009, w + 2 * br + .035, .098, .05, hell).rotation.z = -.004;
 }
 /** Ungleich breite Bretter: Grenzen von 0 bis `lang`, im Mittel `mitte` breit. */
 export function lagen(w: () => number, lang: number, mitte: number): number[] {
@@ -412,6 +452,10 @@ export function haken(b: Stubenbau, von: number, bis: number, y: number, n: numb
 export function seil(b: Stubenbau, x: number, y: number, r = .13, { windungen = 5, farbe = 0xa08a62 }: { windungen?: number; farbe?: number } = {}) {
   const hanf = lack(b, farbe, .95);
   for (let i = 0; i < windungen; i++) { const s = r + (b.zufall() - .5) * .03, ab = .55 + i * .03; bogen(b, hanf, .008, Array.from({ length: 16 }, (_, k): [number, number, number] => { const w = k / 16 * Math.PI * 2; return [x + s * .62 * Math.sin(w), y - s * ab * 2 + s * 2 * ab * Math.cos(w) * .98, .03 + i * .013]; }), true); }
+}
+/** Eiserner Haken unter einem Balken; `oben` ist die Unterkante des Balkens. */
+export function balkenhaken(b: Stubenbau, x: number, oben: number, z: number) {
+  bogen(b, b.eisen, .005, [[x, oben, z], [x, oben - .055, z], [x + .012, oben - .075, z + .01], [x + .025, oben - .06, z + .02]]);
 }
 /** Brett auf zwei Winkeln, Rückseite an der Wand bei z = 0, Oberkante auf `y`. */
 export function wandbrett(b: Stubenbau, x: number, y: number, lang: number) {
@@ -857,7 +901,7 @@ export function schein(): THREE.DataTexture {
   const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** Laterne ohne Becher an einem Draht, Fuß auf `y`, Haken bei `oben`. */
-export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4) {
+export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4, farbe?: number) {
   const ab = b.gruppe.children.length, blech = new THREE.MeshBasicMaterial({ color: 0x1b1410 }); laterneUndBecher(b, false);
   // Verrußtes Blech im Gegenlicht als Umriss: Drei Zentimeter neben der Flamme überstrahlt sonst jede Farbe.
   for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = blech;
@@ -865,6 +909,7 @@ export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, obe
   bogen(b, b.eisen, .0022, [[x, y + .38, z - .032], [x + .006, y + .41, z - .03], [x, oben - .03, z - .03]]);
   bogen(b, b.eisen, .005, [[x, oben, z - .03], [x, oben - .03, z - .03], [x + .014, oben - .045, z - .03], [x + .022, oben - .025, z - .03]]);
   flamme(b, x, y, z, staerke); weich(b, ab, x, y, z, staerke);
+  if (farbe !== undefined) for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) o.color.set(farbe);
   for (const o of b.gruppe.children.slice(ab)) o.userData.lot = [x, oben, z];
 }
 /** Scheitholz im Sechseckverband auf zwei Kanthölzern, Stirnseiten nach vorn. x von links, `reihen` hoch, Rücken bei z − tief / 2. */
@@ -961,34 +1006,6 @@ export function schlitten(b: Stubenbau) {
   // Was unter der Decke liegt.
   const jute = tuch(b, 0x7a6a50, 'leinen', 2.2); huelle(b, jute, [-.02, .32, -.17], [.115, .115, .14], false, [20, 12]); huelle(b, jute, [.05, .305, .28], [.11, .055, .09], false, [20, 12]);
 }
-/** Gebrannter Ziegel mit abgestoßenen Ecken. */
-export function ziegel(b: Stubenbau, m: THREE.Material, x: number, y: number, z: number, lang: number, dreh: number) {
-  const roh = new RoundedBoxGeometry(lang, .066, .112, 2, .011), p = roh.attributes.position!, ph = b.zufall() * 90, halb = [lang / 2, .033, .056];
-  for (let i = 0; i < p.count; i++) {
-    const v = [p.getX(i), p.getY(i), p.getZ(i)], rand = v.filter((c, k) => Math.abs(c) > halb[k]! - .012).length, ab = Math.max(0, wertrauschen(v[0]! * 22 + ph, v[2]! * 22 + v[1]! * 31, 3) - .45) * (rand > 1 ? .075 : .014);
-    p.setXYZ(i, v[0]! * (1 - ab / halb[0]!), v[1]! * (1 - ab / halb[1]! * .5), v[2]! * (1 - ab / halb[2]!));
-  }
-  const n = b.teil(m, roh, x + (b.zufall() - .5) * .012, y, z + (b.zufall() - .5) * .012); n.rotation.set((b.zufall() - .5) * .04, dreh + (b.zufall() - .5) * .1, (b.zufall() - .5) * .04);
-  n.userData.ton = new THREE.Color([0x86594a, 0x74493c, 0x8f6552, 0x5e453d, 0x94806e, 0x806657][Math.floor(b.zufall() * 5)]!).multiplyScalar(.45 + .5 * b.zufall()).getHex();
-}
-/** Offene Feuerstelle: Ziegelring in drei Lagen, vorn eine Lage niedriger, Rost darüber. Sauber ausgekehrt, nur grauer Schleier und Ruß. */
-export function feuerstelle(b: Stubenbau) {
-  const m = stoff(0xffffff, .96), fuge = stoff(0x5a5148, 1), L = .245, W = 3 * L, r = W / 2 - .056;
-  m.userData.art = fuge.userData.art = 'ziegel' satisfies Alterart;
-  b.teil(lack(b, 0x3a3633, 1), new THREE.CircleGeometry(.3, 24), 0, .006, 0).rotation.x = -Math.PI / 2;
-  for (let k = 0; k < 3; k++) {
-    const y = .034 + k * .073, stehend = k % 2 === 0;
-    for (const s of [-1, 1]) {
-      // Lagen im Wechsel durchgehend und eingebunden, damit keine Stoßfuge über der anderen liegt.
-      if (s < 0 || k < 2) for (let i = 0; i < (stehend ? 3 : 2); i++) ziegel(b, m, (i - (stehend ? 1 : .5)) * L, y, s * r, L - .012, 0);
-      for (let i = 0; i < (stehend ? 2 : 3); i++) if (s < 0 || k < 2 || i > -1) ziegel(b, m, s * r, y, (i - (stehend ? .5 : 1)) * L, L - .012, Math.PI / 2);
-    }
-    for (const s of [-1, 1]) { if (s < 0 || k < 2) b.kasten(fuge, 0, y - .002, s * r, W - .04, k === 2 || s > 0 && k === 1 ? .05 : .073, .086); b.kasten(fuge, s * r, y, 0, .086, k === 2 ? .05 : .073, W - .04); }
-  }
-  const oben = .034 + 2 * .073 + .0335, rost = lack(b, 0x4a3a30, .8, .5);
-  for (let i = 0; i < 11; i++) b.walze(rost, -.24 + i * .048, oben + .018, -.09, .0055, .0055, .5, 8).rotation.x = Math.PI / 2;
-  for (const z of [-.31, -.09, .13]) b.walze(rost, 0, oben + .007, z, .0065, .0065, .66, 8).rotation.z = Math.PI / 2;
-}
 /** Reisigbesen, Spitzen auf 0: gebogene Ruten in einem Netz, drei Weidenringe, krummer Stiel. */
 export function reisigbesen(b: Stubenbau) {
   const n = 150, pos: number[] = [], farbe: number[] = [], f = new THREE.Color(), w = () => b.zufall();
@@ -1002,20 +1019,20 @@ export function reisigbesen(b: Stubenbau) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3)); g.computeVertexNormals();
   b.teil(lack(b, 0xffffff, .97), g, 0, 0, 0).name = 'Reisig';
   const weide = lack(b, 0x9a7c52, .9); for (const [y, r] of [[.74, .037], [.66, .042], [.55, .05]] as const) for (const d of [0, .013]) bogen(b, weide, .0065, Array.from({ length: 8 }, (_, i): [number, number, number] => [r * Math.cos(i * .785), y + d + .004 * Math.sin(i * 2), r * .86 * Math.sin(i * .785)]), true);
-  bogen(b, lack(b, 0xa0835c, .8), .0165, [[0, .5, 0], [.006, .9, .004], [-.008, 1.3, -.004], [.004, 1.72, 0]]);
+  bogen(b, lack(b, 0x86694a, .85), .0185, [[0, .5, 0], [.006, .9, .004], [-.008, 1.3, -.004], [.004, 1.86, 0]]);
 }
 /** Hacke mit breitem Blatt, Blatt am Boden. */
 export function haue(b: Stubenbau) {
-  bogen(b, lack(b, 0xa0835c, .8), .0165, [[0, .04, 0], [-.006, .45, .003], [.007, .85, 0], [0, 1.22, 0]]);
-  b.walze(b.eisen, 0, .07, 0, .023, .025, .07, 12); b.kasten(b.eisen, 0, .036, .07, .16, .007, .13, .002).rotation.x = .32;
+  bogen(b, lack(b, 0x86694a, .85), .018, [[0, .04, 0], [-.006, .45, .003], [.007, .85, 0], [0, 1.22, 0]]);
+  b.walze(b.eisen, 0, .07, 0, .023, .025, .07, 12); b.kasten(b.eisen, 0, .05, .045, .3, .008, .1, .002).rotation.x = .75;
 }
 /** Wasserkessel mit Tülle und Bügel, Boden auf `y`. Ruß unten. */
 export function kessel(b: Stubenbau, x: number, y: number, z: number, dreh: number) {
-  const blech = lack(b, 0x8a857a, .42, .6), draht = lack(b, 0x3a3530, .6, .5);
+  const blech = lack(b, 0x6d655a, .5, .6), draht = lack(b, 0x3a3530, .6, .5);
   stelle(b, [x, y, z], dreh, () => {
-    b.teil(blech, new THREE.LatheGeometry([[0, .002], [.082, .002], [.092, .014], [.09, .06], [.078, .115], [.058, .138], [.056, .146], [.05, .152], [.018, .162], [0, .163]].map(([r, h]) => new THREE.Vector2(r, h)), 26), 0, 0, 0);
-    b.walze(draht, 0, .172, 0, .012, .009, .02, 12); bogen(b, blech, .0125, [[.082, .06, 0], [.115, .085, 0], [.13, .125, 0], [.15, .14, 0]]);
-    bogen(b, draht, .004, [[-.066, .128, 0], [-.085, .19, 0], [0, .255, 0], [.085, .19, 0], [.066, .128, 0]]);
+    b.teil(blech, new THREE.LatheGeometry([[0, .002], [.098, .002], [.104, .012], [.101, .03], [.088, .19], [.092, .196], [.09, .204], [.06, .222], [.02, .232], [0, .233]].map(([r, h]) => new THREE.Vector2(r, h)), 26), 0, 0, 0);
+    b.walze(draht, 0, .243, 0, .013, .01, .022, 12); bogen(b, blech, .0135, [[.09, .08, 0], [.125, .115, 0], [.137, .17, 0], [.165, .2, 0]]);
+    bogen(b, draht, .004, [[-.09, .185, 0], [-.105, .25, 0], [0, .345, 0], [.105, .25, 0], [.09, .185, 0]]);
   });
 }
 /** Schutzhelm, Rand auf `y`. */

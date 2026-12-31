@@ -30,7 +30,7 @@ import * as THREE from 'three';
 import { clone as klonSkelett } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Ort, Standhaltung } from '../data/schema.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
-import { TRESEN, WANDTRESEN, WERKBANK, baueStube, type InnenArt } from '../world/stube.js';
+import { ANSICHT, TRESEN, WANDTRESEN, WERKBANK, baueStube, type InnenArt } from '../world/stube.js';
 import { PALETTE } from '../world/palette.js';
 import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS, bereiteSkelett, legeGestaltAn } from '../spieler/held.js';
 
@@ -79,7 +79,8 @@ function Raum({ art, id, tageszeit, kalendertag, geheilt, bewohner, spindOffen, 
   bewohner: Bewohnerbild | null;
 }) {
   const stuetzt = (LEBENDIG_AN && !!bewohner && (id === 'dorf-wirt' || id === 'dorf-schmied')) || bewohner?.standhaltung === 'tresen' || (id === 'dorf-schmied' && !!bewohner?.standhaltung);
-  const bau = useMemo(() => baueStube(art, id, spindOffen, stuetzt, !LEBENDIG_AN), [art, id, spindOffen, stuetzt]);
+  const ansicht = hatEinrichtung(id) ? ANSICHT[id] : undefined;
+  const bau = useMemo(() => ({ ...baueStube(art, id, spindOffen, stuetzt, !LEBENDIG_AN), ...ansicht }), [art, id, spindOffen, stuetzt, ansicht]);
   useEffect(() => () => bau.geometrie.dispose(), [bau]);
   const material = useMemo(() => new THREE.MeshStandardMaterial({
     vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0,
@@ -103,11 +104,11 @@ function Raum({ art, id, tageszeit, kalendertag, geheilt, bewohner, spindOffen, 
     // Die Karte des Ortsfensters steht rechts: Bild per Lens-Shift nach links schieben, statt die
     // Kamera zu drehen — so bleibt die Perspektive die aus der Tür.
     const cam = camera as THREE.PerspectiveCamera;
-    cam.fov = nahAmTresen ? 29 : 52;
-    cam.filmOffset = nahAmTresen ? 6.1 : 9;
+    cam.fov = nahAmTresen ? 29 : ansicht?.kamera.fov ?? 52;
+    cam.filmOffset = nahAmTresen ? 6.1 : ansicht?.kamera.versatz ?? 9;
     if (OBERFLAECHE && nahAmTresen) stubenObjektiv(cam, ziel, bildformat);
     cam.updateProjectionMatrix();
-  }, [camera, bau, ziel, nahAmTresen, bildformat]);
+  }, [camera, bau, ansicht, ziel, nahAmTresen, bildformat]);
 
   useFrame((_, dt) => {
     // Ruhendes Gesprächsbild: weder Kamerawippen noch wechselnde Helligkeit.

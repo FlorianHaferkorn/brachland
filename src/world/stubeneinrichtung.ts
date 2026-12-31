@@ -12,16 +12,16 @@
  */
 import * as THREE from 'three';
 import {
-  type Decke, bahn, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen, kennzeichen,
+  type Decke, bahn, balkenhaken, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen, kennzeichen,
   scheibenflicken, tuerblatt, kabeltrommel, mantel, nagel, haken, seil, wandbrett, glas, buecher, aushang, lichtbild, fotos, flicken,
   kehricht, karte, fernglas, stiefel, pritsche, palettenbett, laterne, flaschenofen, topf, kommode, buerotisch, autositz, gehoern, netz,
   leine, wanne, kraeuter, striche, kanister, flasche, radkappe, schildplatte, laufrad, angeln, schluesselbrett, sack, trage, lehne, geraet,
   umriss, brettertuer, heuhaufen, streu, pressheu, weich, haengelaterne, scheitholz, kachelofen, tasse, brettertisch, holzbank, liege,
-  stuhlstapel, schlitten, feuerstelle, reisigbesen, haue, kessel, helm, hebelbank, gleistafel, schubkarre, sense, brotzeit, kanne, dose,
+  stuhlstapel, schlitten, reisigbesen, haue, kessel, helm, hebelbank, gleistafel, schubkarre, sense, brotzeit, kanne, dose,
   stein, eimerpech, farbdeckel, schnur,
 } from './hausrat.js';
 import { norduferboot } from './norduferboot.js';
-import { RAUM, type InnenArt } from './stube.js';
+import { ANSICHT, RAUM, type InnenArt } from './stube.js';
 import { beziehe, ladeModell, type Stellplatz } from './stubenbild.js';
 import { Stubenbau } from './stubenbau.js';
 import { altere, brettlage, fadenlauf, legeNaegel, naegel, neigung, putzflaeche, rauschkarte, schmutzscheibe, verziehe, verzugsfeld, type Alterart, type Raumlage } from './gebrauch.js';
@@ -58,7 +58,7 @@ function wohnraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number
 /** D1762. Hülle aus Brettern für Schuppen, Stadel und Blockhütte. `ton` färbt das Holz, `nass` dunkelt die Bretter bis zu dieser Höhe. */
 /** Offene Tore in der Rückwand: von, bis, Höhe. */
 export const TOR: Record<string, [number, number, number]> = { 'stadel-hangweg': [-2.6, -1.05, 2.2] };
-interface Bretterhuelle { ton: number; stehend?: boolean; dielen?: boolean; nass?: number; staender?: number[]; /** x eines Balkens längs unter den Deckenbalken. */ unterzug?: number; /** Offenes Tor in der Rückwand: von, bis, Höhe. */ tor?: [number, number, number] }
+interface Bretterhuelle { ton: number; /** Breite Bretter um das Fenster und ein eigener Flügel. */ bekleidung?: boolean; stehend?: boolean; dielen?: boolean; nass?: number; staender?: number[]; /** x eines Balkens längs unter den Deckenbalken. */ unterzug?: number; /** Offenes Tor in der Rückwand: von, bis, Höhe. */ tor?: [number, number, number] }
 function bretterraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, h: Bretterhuelle) {
   const { b: breit, t: tief, h: hoch } = RAUM[art], D = .12, [fx, fy] = fenster.mitte;
   b.holz.color.set(h.ton); b.torf.color.set(0xcbb498);
@@ -103,14 +103,14 @@ function bretterraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, num
   }
   if (h.tor) for (const x of [tv, tb]) b.kasten(b.holz, x, th / 2, -tief / 2, .1, th, D + .05, .005, 0x9a856d);
   if (h.tor) b.kasten(b.holz, (tv + tb) / 2, th + .05, -tief / 2, tb - tv + .1, .1, D + .05, .005, 0x9a856d);
-  fensterrahmen(b, tief, fenster);
+  fensterrahmen(b, tief, fenster, h.bekleidung);
 }
 
 type AnWand = (tu: () => void) => void;
 type Raumbau = (b: Stubenbau, rechts: AnWand, o: { hinten: AnWand; links: AnWand; spindOffen?: boolean }) => Platz[];
 /** D1762: Räume mit Bretterwänden; alle anderen haben Täfer und Putz. Jeder Ort bekommt sein eigenes Holz. */
 const HUELLE: Record<string, Bretterhuelle> = {
-  'steinbruch-wart': { ton: 0xcdb89a }, almhuette: { ton: 0xf4e0c4, dielen: true }, 'unterstand-mitte': { ton: 0xbdb8ac }, 'remise-am-steig': { ton: 0xd2b08a, unterzug: -1.28 },
+  'steinbruch-wart': { ton: 0xcdb89a }, almhuette: { ton: 0xf4e0c4, dielen: true }, 'unterstand-mitte': { ton: 0xbdb8ac }, 'remise-am-steig': { ton: 0xd2b08a, unterzug: -1.28, bekleidung: true },
   'schuppen-nordufer': { ton: 0xb4b5ae, nass: .8 }, 'feldscheune-waldrand': { ton: 0xf0dcc0, stehend: true, staender: [-1.55, 2.3] },
   'heustadel-graben': { ton: 0xf0dab8, stehend: true, staender: [-1.2, .62, 2.3] }, 'stadel-hangweg': { ton: 0xdcd0bc, stehend: true, staender: [-2.9, .62, 2.3], tor: TOR['stadel-hangweg'] },
 };
@@ -219,17 +219,19 @@ export const RAEUME: Record<string, Raumbau> = {
     stelle(b, [.6, 0, -.92], .3, () => schubkarre(b)); haengelaterne(b, -1.42, 1.62, -1.17, 2.24, .5);
     return [];
   },
-  /** Schlitten ohne Kufen, Feuerstelle aus Ziegeln, sauber ausgekehrt, der Besen daneben. Fünferbündel an der Wand, im letzten vier. */
+  /** Schlitten ohne Kufen, Feuerstelle aus Ziegeln, sauber ausgekehrt, der Besen daneben. Fünferbündel an der Wand, im letzten vier. Maße von Feuerstelle, Fass, Fenster und Blick aus dem Zielbild `docs/bilder/zielbild/raum-remise-am-steig.jpg`. */
   'remise-am-steig': (b, _, { hinten, links }) => {
-    stelle(b, [-1.34, 0, -.42], .1, () => schlitten(b)); stelle(b, [-.22, 0, -.42], .06, () => feuerstelle(b)); haengelaterne(b, -.66, 1.64, -.27, 2.24, .9);
+    stelle(b, [-1.58, 0, -.5], -.14, () => schlitten(b)); haengelaterne(b, -1.28, 1.47, -.27, 2.112, 1.05, 0xffbd80);
+    balkenhaken(b, -1.8, 2.24, -1.2);
     hinten(() => {
-      striche(b, -.37, 1.53, [19], 0xd8d2c4, 1.02); haken(b, -1.76, -1.56, 1.98, 1);
-      lehne(b, -.72, .24, 1.66, () => reisigbesen(b), .05); lehne(b, -.46, .3, 1.2, () => haue(b), -.05);
+      striche(b, -.79, 1.54, [19], 0xd8d2c4, 1.02);
+      lehne(b, -1.03, .31, 1.8, () => reisigbesen(b), -.125); lehne(b, -.61, .27, 1.2, () => haue(b), .12);
     });
-    links(() => { wandbrett(b, .92, 1.52, .84); kessel(b, .78, 1.52, .11, .5); tasse(b, 1.1, 1.52, .12, 0x9a968a, .6); kraeuter(b, 1.24, 1.49, .12, 0x7d7045); });
-    streu(b, [-1.95, -.75, .1, 1.05], 70, 0x8a7446); streu(b, [-1.0, 1.4, -1.6, -1.2], 90, 0x8a7446); streu(b, [-.7, .5, -.2, .5], 26, 0x7a6640);
-    return [['fass', .92, 0, -1.26], ['tuch/schlitten', -1.34, .012, -.42, .1, 0x6e6455], ['tuch/lappen', -1.66, 2.02, -1.565, 0, 0x9a8a6e]];
+    links(() => { wandbrett(b, .46, 1.62, .9); kessel(b, .42, 1.62, .11, .5); tasse(b, .74, 1.62, .12, 0x6e675b, .6); kraeuter(b, .8, 1.59, .12, 0x7d7045); });
+    streu(b, [-1.95, -1.0, .15, 1.05], 70, 0x8a7446); streu(b, [-1.0, 1.4, -1.6, -1.2], 90, 0x8a7446); streu(b, [-.1, .9, -.7, .5], 26, 0x7a6640);
+    return [['raum/feuerstelle', -.62, 0, -.15, .03], ['raum/fass', .35, 0, -1.29, .2], ['tuch/schlitten', -1.58, .012, -.5, -.14, 0x544f48], ['tuch/lappen', -1.79, 2.188, -1.19, .5, 0x756a56]];
   },
+
   /** Der Kahn mit dem Spind darunter bleibt, wie ihn der Spielstand braucht (D941). Pinsel im Eimer, der Deckel liegt daneben. Die unteren Bretter sind nass. */
   'schuppen-nordufer': (b, _, { hinten, links, spindOffen }) => {
     b.teil(lack(b, 0xffffff, .9), norduferboot(spindOffen ?? false), 0, 0, 0).name = 'Kahn';
@@ -292,6 +294,7 @@ const PERSON: Partial<Record<InnenArt, [number, number]>> = { stube: [RAUM.stube
 
 /** `spindOffen` nur im Schuppen am Nordufer. */
 export function baueEinrichtung(art: InnenArt, id: string, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, spindOffen?: boolean): Einrichtung {
+  fenster = ANSICHT[id]?.fenster ?? fenster;
   const saat = 1745 + id.length * 31 + id.charCodeAt(id.length - 1), bau = new Stubenbau(saat), { b, t, h } = RAUM[art];
   if (HUELLE[id]) bretterraum(bau, art, fenster, HUELLE[id]); else wohnraum(bau, art, fenster);
   for (const o of bau.gruppe.children) o.userData.schale = o.position.y < .02 ? 'boden' : 'wand';
@@ -360,7 +363,7 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
         if (!(o instanceof THREE.Mesh)) return;
         const alt = o.material as THREE.Material; o.material = alt.name === 'Flicken' ? wurf.Flicken : wurf.Tuch; alt.dispose();
       });
-      else netz.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) { if (p[0] === 'fass' && m instanceof THREE.MeshStandardMaterial) m.color.multiply(new THREE.Color(1.25, .72, 1.05)); altere(m, ['kiste', 'regal', 'eimer', 'leiter'].includes(p[0]) ? 'matt' : 'lack', lage, rausch); } });
+      else netz.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) { altere(m, ['kiste', 'regal', 'eimer', 'leiter'].includes(p[0]) || p[0].startsWith('raum/') ? 'matt' : 'lack', lage, rausch); } });
     })]);
   if (!signal.aborted) for (const e of fertig) if (e.status === 'rejected') console.warn('Stube ohne Ausstattungsdetail', e.reason);
 }

@@ -32,7 +32,8 @@
         "Lichtstärke",
         "Lackfarbe",
         "Becher daneben oder nicht",
-        "Höhe der Aufhängung"
+        "Höhe der Aufhängung",
+        "Lichtfarbe"
       ],
       "alt": [],
       "fremd": [
@@ -140,10 +141,15 @@
         {
           "wo": "src/world/stube.ts#fass",
           "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "public/stuben/raum/fass.glb",
+          "grund": "Andere Bauart: blaues Kunststofffass mit Deckel und Spannring nach dem Zielbild der Remise; das Stammstück ist ein offenes Stahlfass."
         }
       ],
       "fremd": [
-        "tools/mustermodelle.mjs#oeffneFass"
+        "tools/mustermodelle.mjs#oeffneFass",
+        "tools/stubenmodelle.py#fass"
       ]
     },
     {
@@ -1121,13 +1127,15 @@
       "auch": [
         "feuerring"
       ],
-      "stamm": "src/world/hausrat.ts#feuerstelle",
+      "stamm": "public/stuben/raum/feuerstelle.glb",
       "varianten": [
         "Ort",
         "Drehung"
       ],
       "alt": [],
-      "fremd": []
+      "fremd": [
+        "tools/stubenmodelle.py#feuerstelle"
+      ]
     },
     {
       "id": "schutzhelm",
@@ -1294,7 +1302,8 @@
       ],
       "stamm": "src/world/hausrat.ts#fensterrahmen",
       "varianten": [
-        "Breite und Höhe aus dem Raum"
+        "Breite und Höhe aus dem Raum",
+        "mit oder ohne breite Bretter und eigenen Flügel"
       ],
       "alt": [],
       "fremd": []
@@ -1357,6 +1366,19 @@
       "fremd": [
         "tools/stubenstoffe.py#lappen"
       ]
+    },
+    {
+      "id": "balkenhaken",
+      "auch": [
+        "deckenhaken"
+      ],
+      "stamm": "src/world/hausrat.ts#balkenhaken",
+      "varianten": [
+        "Ort",
+        "Höhe des Balkens"
+      ],
+      "alt": [],
+      "fremd": []
     }
   ]
 }

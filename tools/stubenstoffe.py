@@ -213,12 +213,12 @@ def lappen():
     koerper('wand', (0, .1, -.6), (2, .1, 2.4))
     def form(x, y):
         # Oben gerafft über den Haken gelegt, nach unten fällt es auseinander.
-        t = max(0, .43 - y)
-        eng = .2 + .55 * min(1, t / .8)
+        t = max(0, .67 - y)
+        eng = .16 + .8 * min(1, t / .9)
         return (x * eng, .012 - .03 * math.sin(21 * x + 2 * t) * (1.25 - eng), -t - .35 * abs(x) * (1 - eng))
-    o = bahn(.72, .84, .0135, form, 23)
-    falle(o, 70, halt=lambda c: c.z > -.06 - .3 * abs(c.x), biegung=1.2)
-    fertig(o, 'lappen', 2000, [(.4, .3, .12, .13)], 23)
+    o = bahn(1.55, 1.32, .0215, form, 23)
+    falle(o, 44, halt=lambda c: c.z > -.05 and abs(c.x) < .1, steif=16., biegung=4)
+    fertig(o, 'lappen', 3400, [(.86, .5, .18, .18)], 23)
 
 
 STUECKE = {'schlitten': schlitten, 'lappen': lappen}
