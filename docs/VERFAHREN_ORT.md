@@ -36,7 +36,7 @@ erst, wenn die Messung nichts Offenes mehr meldet. Werkzeug: `../tools/mess/raum
 | 4 | **Bauen** | Vorhandenes zuerst, sonst abwandeln, erst dann neu. Stoffe in Blender fallen lassen (`../tools/stubenstoffe.py`), feste Stücke backen (`../tools/stubenmodelle.py`) | Jedes Ding der Akte ist da |
 | 5 | **Lage prüfen**, ohne Browser | `… <ort> lage` und `node --import tsx tools/mess/stubendurchdringung.ts <ort>` | „nichts offen“, nichts steckt oder schwebt |
 | 6 | **Licht, dann Farbe** | Server starten: `node node_modules/vite/bin/vite.js --port 5199 --strictPort --host 127.0.0.1` (andere Adresse über `ADRESSE=`). Zuerst die Flächen in die Grenzen bringen, dann die Dinge: `… <ort> aufnahme <name>`, `… <ort> ton <name>` | „nichts offen“ |
-| 7 | **Selbst hinsehen** | `paar.jpg` in voller Größe neben dem Zielbild: Falten, Kanten, Schärfe, Schmutz, Schatten | Jeder Unterschied ist behoben oder steht als Abweichung mit Grund in der Akte |
+| 7 | **Selbst hinsehen** | `paar.jpg` in voller Größe neben dem Zielbild und `raum.png` in ganzer Breite, auch die Teile außerhalb des Zielbilds: Falten, Kanten, Schärfe, Schmutz, Schatten | Jeder Unterschied ist behoben oder steht als Abweichung mit Grund in der Akte |
 | 8 | **Zeigen** | Bildpaar an Flo, dazu die offenen Abweichungen in Worten | Höchstens zwei Runden mit Flo, dann entscheidet die Leitung |
 
 **Grenzen:** Lage 2 % der Bildbreite, Helligkeit 8 von 100, Farbabstand 10. Eine weitere Grenze gibt es nur je Ding mit
@@ -44,7 +44,7 @@ erst, wenn die Messung nichts Offenes mehr meldet. Werkzeug: `../tools/mess/raum
 Grenzen selbst werden nicht gelockert.
 
 **Was die Messung nicht sieht:** Form und Gestalt. Sie vergleicht Umriss, mittlere Helligkeit und mittlere Farbe. Eine glatte
-Bahn und ein Mantel mit Kragen bestehen beide. Deshalb ist Schritt 7 Pflicht. Der Eindruck in Bewegung und die Bildrate zählen
+Bahn und ein Mantel mit Kragen bestehen beide. Gemessen wird außerdem nur der Ausschnitt des Zielbilds; das Spielbild ist breiter. Deshalb ist Schritt 7 Pflicht. Der Eindruck in Bewegung und die Bildrate zählen
 nur auf dem M1 (ADR-0005).
 
 **Erprobt am Saal, 31.12.2026, Abnahme durch Flo offen:** Vor der ersten Aufnahme lagen 15 von 32 messbaren Dingen richtig, nach zwei weiteren

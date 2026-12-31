@@ -223,7 +223,7 @@ const ARTEN: Record<Alterart, string> = {
   // Alter Kalk: Lagen in verschiedenen Tönen, Flecken, Haarrisse, abgeplatzte Schollen mit dunklem Unterputz.
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.12, 1., .82), .35);
   #ifdef GLATTPUTZ
-  diffuseColor.rgb *= (.70 + .3 * aWolke) * mix(1., .3, smoothstep(.7, 2.6, vOrt.x)); // Die rechte Ecke ist seit Jahren nicht geweißt.
+  diffuseColor.rgb *= (.70 + .3 * aWolke);
   #else
   diffuseColor.rgb *= .6 + .75 * aWolke;
   #endif
@@ -234,7 +234,7 @@ const ARTEN: Record<Alterart, string> = {
   float riss = aLinie(aM.b, .022) * smoothstep(.5, .75, aG.a); aRiss = max(riss, loch * .4); diffuseColor.rgb *= 1. - .55 * riss;
   aNeig = .30 * (aG.rg - .5) + .42 * (aM.rg - .5) + .2 * (aF.rg - .5) * (1. + 2. * loch) + 1.4 * saum * (aM.rg - .5);
   #ifdef GLATTPUTZ
-  aNeig *= .4;
+  aNeig *= .4; diffuseColor.rgb *= mix(1., .42, smoothstep(.7, 2.6, vOrt.x)); // Die rechte Ecke ist seit Jahren nicht geweißt, die Schadstellen dort sind ebenso verrußt.
   #endif
   #else
   aNeig = .16 * (aG.rg - .5) + .2 * (aM.rg - .5);

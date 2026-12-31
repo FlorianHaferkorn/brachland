@@ -60,7 +60,7 @@ function wohnraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number
   // Oben Putz, unten senkrechtes Täfer bis 1 m, in der Rückwand um die Fensteröffnung herum.
   const TAEFER = eigen?.taefer ?? 1, holzton = eigen?.toene[2] ?? 0xa08d74, leiste = eigen?.toene[3] ?? 0x8d7861, wand = (seite: 0 | -1 | 1, von: number, bis: number, u: number, o: number, flucht = seite ? seite * breit / 2 : -tief / 2) => {
     if (o > TAEFER) { const uu = Math.max(u, TAEFER), n = b.teil(b.putz, putzflaeche(bis - von, o - uu, D, Math.floor(w() * 999)), seite ? flucht : (von + bis) / 2, (uu + o) / 2, seite ? (von + bis) / 2 : flucht); n.rotation.y = -seite * Math.PI / 2; n.userData.ton = !eigen ? 0xd8cebb : flucht === eigen.windfang.x - D / 2 ? 0x332c24 : 0xd8cebb; }
-    if (u < TAEFER) { const g = lagen(w, bis - von, .16); for (let i = 1; i < g.length; i++) wandbohle(b, w, seite, flucht, von + (g[i - 1]! + g[i]!) / 2, (u + Math.min(o, TAEFER)) / 2, g[i]! - g[i - 1]! - .004, Math.min(o, TAEFER) - u, ton(b, holzton, .55)); }
+    if (u < TAEFER) { const g = lagen(w, bis - von, .16); for (let i = 1; i < g.length; i++) wandbohle(b, w, seite, flucht, von + (g[i - 1]! + g[i]!) / 2, (u + Math.min(o, TAEFER)) / 2, g[i]! - g[i - 1]! - .004, Math.min(o, TAEFER) - u, ton(b, eigen && seite > 0 && flucht > 0 ? 0xa0703e : holzton, .55)); }
   };
   for (const [von, bis, u, o] of [[-breit / 2 - D / 2, links, 0, hoch], [rechts, breit / 2 + D / 2, 0, hoch], [links, rechts, 0, unten], [links, rechts, oben, hoch]] as const) wand(0, von, bis, u, o);
   for (const s of [-1, 1] as const) {
