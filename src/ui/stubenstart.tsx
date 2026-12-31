@@ -10,7 +10,7 @@ import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { uebersetze } from '../scenes/vorladen.js';
-import { naechstesBild } from '../world/stubenbau.js';
+import { bautNebenher, naechstesBild } from '../world/stubenbau.js';
 
 /** Setzung der Leitung: Danach erscheint, was fertig ist. */
 export const STUBENFRIST_MS = 8000;
@@ -143,6 +143,7 @@ export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: 
   const bilder = useRef(0), werfer = useRef<THREE.Mesh[][]>(null), tiefen = useRef<() => void>(null), stoffe = useRef<(() => void)[]>(null);
   const eintritt = useMemo(() => { let da!: () => void; return { warte: new Promise<void>(ok => { da = ok; }), da: () => da() }; }, [meldung]);
   useEffect(() => { if (gezeigt) eintritt.da(); }, [gezeigt, eintritt]);
+  useEffect(() => bautNebenher(!gezeigt), [gezeigt]);
   useEffect(() => {
     const abbruch = new AbortController();
     const programme = async () => { const raeume = await uebersetzeSpiegel(gl, scene); try { if (!abbruch.signal.aborted) { const fertig = uebersetze(gl, scene, camera, scene, null); tiefen.current = uebersetzeSchatten(gl, scene, camera); await fertig; await alleProgrammeBereit(gl, abbruch.signal); } } finally { raeume(); } };

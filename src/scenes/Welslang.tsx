@@ -5,7 +5,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnimationMixer, Mesh, Quaternion, SkinnedMesh, Sphere, Vector3, type Bone, type Group, type MeshStandardMaterial, type Object3D } from 'three';
-import { FLUTPEGEL } from '../world/flutpegel.js';
+import { FLUTPEGEL, WEHRUHR } from '../world/flutpegel.js';
 import { teileSkelett } from '../world/gelenktier.js';
 import { ALTWELS, AUFTRITT, auftrittsstand, fadenfront, ZERFALL, zerfallen, zieheAuftritt } from '../world/welslang.js';
 import { pilzflocken, pilzleib, pilzwerte } from '../world/welspilz.js';
@@ -91,7 +91,7 @@ export function Welslang({ ort, lage, kampf, tot, ziel, hoeheAn, freigeben }: { 
     scene.traverse(o => { if (!(o instanceof Mesh)) return; o.castShadow = o.receiveShadow = true; o.renderOrder = -600; if (o instanceof SkinnedMesh) o.boundingSphere = LANGKUGEL.clone(); });
     const { saum, strom, spritzer, schwall, feld, gischt } = spiel.wasser; for (const n of [saum, strom, spritzer, schwall, feld, gischt]) n.geometry.boundingSphere = WASSERKUGEL.clone();
     spiel.ruhe.reset().play();
-    return () => { spiel.mixer.stopAllAction(); };
+    return () => { spiel.mixer.stopAllAction(); WEHRUHR[0] = -1; };
   }, [scene, spiel]);
   useEffect(() => () => spiel.wasser.loese(), [spiel]);
   useWasserUmgebung(spiel.stoffe[0], true); useWasserUmgebung(spiel.wasser.feld.material, true);
@@ -99,7 +99,7 @@ export function Welslang({ ort, lage, kampf, tot, ziel, hoeheAn, freigeben }: { 
   useSpielbild((_, bildzeit) => {
     const k = kampf?.current, dt = Math.min(k?.dt ?? bildzeit, .1), s = spiel, stirbt = tot || k?.phase === 'gefallen';
     // Wer ihn schon tot antrifft, sieht das Ende, nicht das Sterben.
-    if (stirbt) { const vor = s.tod; s.tod = s.tod < 0 ? (s.lief ? 0 : s.schluss) : Math.min(s.schluss, s.tod + dt); if (vor < 0 && s.tod === 0) setErlebt(true); if (vor < s.aufschlag && s.tod >= s.aufschlag && s.tod < s.sterben) { s.platsch = 1; s.wasser.wirf(langwurf('Sterben')); } } else s.tod = -1; s.lief = true;
+    if (stirbt) { const vor = s.tod; s.tod = s.tod < 0 ? (s.lief ? 0 : s.schluss) : Math.min(s.schluss, s.tod + dt); if (vor < 0 && s.tod === 0) setErlebt(true); if (vor < s.aufschlag && s.tod >= s.aufschlag && s.tod < s.sterben) { s.platsch = 1; s.wasser.wirf(langwurf('Sterben')); } } else s.tod = -1; s.lief = true; WEHRUHR[0] = s.tod;
     const fig = ziel?.current?.position, auf = zieheAuftritt(s.auftritt, dt, { abstand: fig ? Math.hypot(fig.x - s.griff.L.wurzel().x, fig.z - s.griff.L.wurzel().z) : Infinity, beruehrt: s.arm.g > .9 && s.arm.rest < .45, kaempft: !!k, tot: stirbt }, s.zeiten.Aufbaeumen.reduce((a, b) => a + b, 0));
     const c = k && !stirbt ? kampfclip(k, s.zeiten, s.name) : auf.phase === 'steigt' ? { name: 'Aufbaeumen', t: auf.t } : null; s.platsch *= Math.exp(-dt * 1.6);
     if (c) { const a = s.lauf.get(c.name)!.a, hin = s.zeiten[c.name].length > 1 ? s.zeiten[c.name][0] : .5; if (s.name === c.name && a.time < hin && c.t >= hin) { s.platsch = 1; if (c.name !== 'Umschalten') s.wasser.wirf(langwurf(c.name)); } a.time = c.t; }

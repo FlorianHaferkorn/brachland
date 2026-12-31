@@ -12,7 +12,7 @@
  */
 import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import type { baueWehrbett } from './wehrbett.js';
-import { FLUTPEGEL } from './flutpegel.js';
+import { FLUTPEGEL, type Auslauf } from './flutpegel.js';
 import type { Wehrplan } from './wehrbau.js';
 
 type Ort = readonly [x: number, z: number];
@@ -22,8 +22,8 @@ export interface Beckenplan {
   /** Bis zu diesem x fliesst der Arm mit seinem eigenen Pegel zu. */
   zulauf: { sued: number; nord: number };
   /** D1366: Verhau über dem Riegel und Treibgut auf der Flut. `hoch` über dem Spiegel, `tief` gegen den Strom, beides Meter; `lagen` Stämme je 2,2 m, `treiber` schwimmende Stämme, `saum` Anteil der Uferzellen mit Schwemmgut. */
-  /** D1367: So weit fällt das Wasser nach dem Sieg, in so vielen Sekunden. */
-  auslauf?: { tiefe: number; dauer: number };
+  /** D1367, D1813: So läuft der See nach dem Sieg durch die Felder des Wehrs aus. */
+  auslauf?: Auslauf;
   verhau?: { hoch: number; tief: number; lagen: number; treiber: number; saum: number; /** D1780: So weit bleibt das Holz vor der Achse des Riegels, wo die Mauer steht. */ vor?: number };
   /** D1780: Betonwehr am Riegel; `damm` und `verhau` darin ersetzen die Werte ohne Wehr. */
   wehr?: Wehrplan & { damm?: Partial<Beckenplan['damm']>; verhau?: Partial<NonNullable<Beckenplan['verhau']>> };

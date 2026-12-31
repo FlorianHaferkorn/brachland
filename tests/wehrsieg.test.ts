@@ -138,11 +138,10 @@ for (const flut of [false, true]) test('Stellen und siegen ' + (flut ? 'mit' : '
   assert(offen);
   assert.equal(FLUTPEGEL[1], 0);
   if (auslauf) {
-    for (let i = 0; i < auslauf.dauer * 10; i++) {
-      const vorher: number = FLUTPEGEL[1];
-      zieheFlutpegel(pegel, .1, offen, auslauf.tiefe, auslauf.dauer);
-      assert(FLUTPEGEL[1] >= vorher);
-      if (i === 0) assert(FLUTPEGEL[1] > 0 && FLUTPEGEL[1] < .01);
+    const weite = becken.plan.wehr!.weite;
+    for (let i = 0, vorher = 0; zieheFlutpegel(pegel, .1, offen, auslauf, weite); i++, vorher = FLUTPEGEL[1]) {
+      assert(FLUTPEGEL[1] >= vorher && i < 9000);
+      if (pegel.uhr < auslauf.felder[1].strahl!) assert.equal(FLUTPEGEL[1], 0);
     }
     assert(Math.abs(becken.spiegel - FLUTPEGEL[1] - 43.6) < 1e-5);
     assert(Math.abs(tief - feld.wasserTiefe(x, z) - auslauf.tiefe) < .01);
@@ -163,7 +162,7 @@ for (const flut of [false, true]) test('Stellen und siegen ' + (flut ? 'mit' : '
     const gefallen = FLUTPEGEL[1];
     FLUTPEGEL[1] = 0;
     const geladen = anfangsstand(regentAbgeschlossen(regent.id, stand));
-    zieheFlutpegel(geladen, 0, true, auslauf.tiefe, auslauf.dauer);
+    zieheFlutpegel(geladen, 0, true, auslauf, becken.plan.wehr!.weite);
     assert.equal(FLUTPEGEL[1], gefallen, 'Beim Laden keinen zweiten Auslauf beginnen');
   }
   assert(gleiterFrei(tatenAus(region.id, stand).regenten));

@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { inHappen } from '../world/stubenbau.js';
+import { inHaeppchen } from '../world/stubenbau.js';
 
 /** So lange wartet der Raum höchstens auf Bilder und Modelle, danach auf seine Grafikprogramme. Was später kommt, erscheint nach. */
 const LADEN_MS = 8000, UEBERSETZEN_MS = 6000;
@@ -26,7 +26,7 @@ export default function Saalbild({ tageszeit, kalendertag, geheilt, fertig }: { 
     const laden = new AbortController(), aus = laden.signal; let raum: { gruppe: THREE.Group; loese: () => void } | undefined, karten: THREE.Texture | undefined;
     void ladeSaal().then(async m => {
       if (aus.aborted) return;
-      let teil: { loese: () => void } | undefined; const e = await inHappen(m.bauschritte(zeit, kalendertag, geheilt), aus, b => { teil = b; }); if (!e || aus.aborted) { teil?.loese(); return; }
+      let teil: { loese: () => void } | undefined; const e = await inHaeppchen(m.bauschritte(zeit, kalendertag, geheilt), aus, b => { teil = b; }); if (!e || aus.aborted) { teil?.loese(); return; }
       raum = e.bau; karten = e.karte;
       // Lichter bleiben an, ihre Zahl steckt in den Grafikprogrammen.
       const verborgen = (ja: boolean) => { e.bau.gruppe.userData.verborgen = ja; for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };

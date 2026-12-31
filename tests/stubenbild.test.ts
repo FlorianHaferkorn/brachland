@@ -394,9 +394,10 @@ test('Hinter Bildräumen und eingerichteten Räumen steht die Welt, im alten Rau
     try { return (await import('../src/ui/oberflaeche.js' + suche) as typeof import('../src/ui/oberflaeche.js')).verdecktWelt; } finally { Reflect.deleteProperty(globalThis, 'location'); }
   };
   const saal = 'terrasse-saal', remise = 'remise-am-steig';
-  const an = await mit('?einrichtung=remise-am-steig'), aus = await mit('?einrichtung=0'), alt = await mit('?einrichtung=1&oberflaeche=0');
+  const an = await mit('?einrichtung=remise-am-steig'), aus = await mit('?einrichtung=0'), weiter = await mit('?einrichtung=1&weltruht=0'), alt = await mit('?einrichtung=1&oberflaeche=0');
   assert.deepEqual([an('dorf-wirt'), an(remise), an(saal), an(undefined)], [true, true, false, false]);
   assert.deepEqual([aus('dorf-wirt'), aus(remise)], [true, false]);
+  assert.deepEqual([weiter('dorf-wirt'), weiter(remise)], [true, false]);
   assert.deepEqual([alt('dorf-wirt'), alt(remise)], [false, false]);
   // D1801: Der lange Saal hat eine eigene Ansicht und hängt nicht an `oberflaeche`. Ohne seinen Schalter bleibt alles beim Alten.
   const lang = await mit('?saal=1&einrichtung=0'), langAlt = await mit('?saal=1&oberflaeche=0');

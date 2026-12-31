@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { BALLEN, heuhalm, heustapel, milchkanne } from '../ui/buehnengeraet.js';
 import { LATERNE } from './torfstadel.js';
-import { stoff, Stubenbau } from './stubenbau.js';
+import { amStueck, stoff, Stubenbau } from './stubenbau.js';
 import { papierbild, type Alterart, type Papierart } from './gebrauch.js';
 import { mulberry, wertrauschen } from './wandschaden.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -295,6 +295,11 @@ export function stelle(b: Stubenbau, [x, y, z]: [number, number, number], dreh: 
   const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z);
   for (const teil of b.gruppe.children.slice(ab)) teil.applyMatrix4(lage);
 }
+/** Wie `stelle`, für Teile, die in Schritten entstehen. */
+export function* stellschritte(b: Stubenbau, wohin: [number, number, number], dreh: number, tu: () => Generator<void, void>) {
+  const ab = b.gruppe.children.length; yield* tu();
+  const neu = b.gruppe.children.slice(ab), lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(...wohin); for (const teil of neu) teil.applyMatrix4(lage);
+}
 const lacke = new WeakMap<Stubenbau, Map<string, THREE.MeshStandardMaterial>>();
 /** Ein Werkstoff je Farbe und Raum, damit `buendeln` gleiche Teile in einem Zug zeichnet. */
 /** Rost bekommt nur, was Metall ist; Glasur, Kunststoff, Leder und Holzfarbe werden bloß matt und fleckig. Email hat `metall` .1: Unter dem Abplatzer sitzt Eisen. */
@@ -349,8 +354,9 @@ export function altholz(b: Stubenbau, x: number, y: number, z: number, lang: num
 export const ton = (b: Stubenbau, hex: number, von = .7) => new THREE.Color(hex).multiplyScalar(von + (1 - von) * b.zufall()).getHex();
 /** Rahmen, Kreuz und Fensterbrett in der Rückwand. */
 /** `bekleidung` setzt breite, alte Bretter um die Öffnung und einen eigenen Flügel mit Kreuz hinein (Zielbild der Remise). */
-export function fensterrahmen(b: Stubenbau, tief: number, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, bekleidung = false, { farbe = 0xc0a888, brett = 0xa8967d, vor = .05 }: { /** Rahmen und Kreuz. */ farbe?: number; /** Fensterbrett. */ brett?: number; /** So weit sitzt das Brett vor der Flucht. */ vor?: number } = {}) {
-  if (bekleidung) { bekleidet(b, tief, fenster); return; }
+export const fensterrahmen = (...a: Parameters<typeof rahmenschritte>) => amStueck(rahmenschritte(...a));
+export function* rahmenschritte(b: Stubenbau, tief: number, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, bekleidung = false, { farbe = 0xc0a888, brett = 0xa8967d, vor = .05 }: { /** Rahmen und Kreuz. */ farbe?: number; /** Fensterbrett. */ brett?: number; /** So weit sitzt das Brett vor der Flucht. */ vor?: number } = {}) {
+  if (bekleidung) { yield* bekleidet(b, tief, fenster); return; }
   const [fx, fy] = fenster.mitte, D = .12, oben = fy + fenster.hoehe / 2, unten = fy - fenster.hoehe / 2;
   const z = -tief / 2 + .01;
   for (const s of [-1, 1]) b.kasten(b.holz, fx + s * (fenster.breite / 2 + .02), fy, z, .06, fenster.hoehe + .1, D + .04, .004, farbe);
@@ -359,22 +365,22 @@ export function fensterrahmen(b: Stubenbau, tief: number, fenster: { mitte: [num
   b.kasten(b.holz, fx + .004, fy, z - .02, .04, fenster.hoehe + .02, .05, .003, farbe).rotation.z = .012;
   b.kasten(b.holz, fx, fy + .06, z - .02, fenster.breite + .02, .035, .05, .003, farbe).rotation.z = -.014;
 }
-function bekleidet(b: Stubenbau, tief: number, { mitte: [fx, fy], breite: w, hoehe: h }: { mitte: [number, number, number]; breite: number; hoehe: number }) {
+function* bekleidet(b: Stubenbau, tief: number, { mitte: [fx, fy], breite: w, hoehe: h }: { mitte: [number, number, number]; breite: number; hoehe: number }) {
   const z = -tief / 2, wand = z + .06, hell = 0xe0cba6, dunkel = 0xa38c6c;
   // Leibung, 12 cm tief.
   for (const s of [-1, 1]) b.kasten(b.holz, fx + s * (w / 2 + .004), fy, z + .004, .022, h, .13, .003, 0x6f5a45);
   for (const s of [-1, 1]) b.kasten(b.holz, fx, fy + s * (h / 2 + .004), z + .004, w + .03, .022, .13, .003, 0x6f5a45);
   // Flügel: vier Hölzer und ein schmales Kreuz, etwas aus dem Winkel.
   const f = .05, zf = z + .012;
-  for (const s of [-1, 1]) altholz(b, fx + s * (w / 2 - .007 - f / 2), fy, zf, h - .014, f, .042, dunkel, true);
-  for (const s of [-1, 1]) altholz(b, fx, fy + s * (h / 2 - .007 - f / 2), zf + .002, w - .014, f, .042, dunkel);
-  altholz(b, fx + .003, fy, zf - .004, h - .1, .028, .03, dunkel, true).rotation.z = .006;
-  altholz(b, fx, fy + .012, zf - .002, w - .1, .028, .03, dunkel).rotation.z = -.008;
+  for (const s of [-1, 1]) { yield; altholz(b, fx + s * (w / 2 - .007 - f / 2), fy, zf, h - .014, f, .042, dunkel, true); }
+  for (const s of [-1, 1]) { yield; altholz(b, fx, fy + s * (h / 2 - .007 - f / 2), zf + .002, w - .014, f, .042, dunkel); }
+  yield; altholz(b, fx + .003, fy, zf - .004, h - .1, .028, .03, dunkel, true).rotation.z = .006;
+  yield; altholz(b, fx, fy + .012, zf - .002, w - .1, .028, .03, dunkel).rotation.z = -.008;
   // Bekleidung: Seiten stehen auf dem unteren Brett, der Sturz liegt darüber und ragt über.
   const br = .118, vor = wand + .012, unten = fy - h / 2, oben = fy + h / 2;
-  for (const s of [-1, 1]) altholz(b, fx + s * (w / 2 + br / 2 - .004), fy + .004, vor, h + .03, br, .034, hell, true).rotation.z = s * .004;
-  altholz(b, fx - .004, oben + .062, vor + .007, w + 2 * br + .05, .1, .046, hell).rotation.z = .009;
-  altholz(b, fx + .003, unten - .052, vor + .009, w + 2 * br + .035, .098, .05, hell).rotation.z = -.004;
+  for (const s of [-1, 1]) { yield; altholz(b, fx + s * (w / 2 + br / 2 - .004), fy + .004, vor, h + .03, br, .034, hell, true).rotation.z = s * .004; }
+  yield; altholz(b, fx - .004, oben + .062, vor + .007, w + 2 * br + .05, .1, .046, hell).rotation.z = .009;
+  yield; altholz(b, fx + .003, unten - .052, vor + .009, w + 2 * br + .035, .098, .05, hell).rotation.z = -.004;
 }
 /** Ungleich breite Bretter: Grenzen von 0 bis `lang`, im Mittel `mitte` breit. */
 export function lagen(w: () => number, lang: number, mitte: number): number[] {

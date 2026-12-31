@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import {
-  bahn, balkenhaken, wandhaken, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen, kennzeichen,
+  bahn, balkenhaken, wandhaken, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, rahmenschritte, lagen, wandbohle, dielen, kennzeichen,
   scheibenflicken, tuerblatt, kabeltrommel, mantel, nagel, haken, seil, wandbrett, glas, buecher, aushang, abzug, gardinenstange, lichtbild, fotos, flicken,
   kehricht, karte, fernglas, stiefel, pritsche, palettenbett, laterne, flaschenofen, topf, kommode, buerotisch, autositz, gehoern, netz,
   leine, wanne, kraeuter, striche, kanister, flasche, radkappe, schildplatte, laufrad, angeln, schluesselbrett, sack, trage, lehne, geraet,
@@ -23,7 +23,7 @@ import {
 import { norduferboot } from './norduferboot.js';
 import { ANSICHT, RAUM, type InnenArt } from './stube.js';
 import { beziehe, ladeKarte, ladeModell, type Stellplatz } from './stubenbild.js';
-import { inHappen, naechstesBild, Stubenbau } from './stubenbau.js';
+import { inHaeppchen, naechstesBild, Stubenbau } from './stubenbau.js';
 import { altere, fadenlauf, nagelschritte, naegel, neigung, putzflaeche, rauschkarte, rauschschritte, scheibenschritte, schmutzscheibe, verlegeBretter, verzugsfeld, verzugsschritte, type Alterart, type Raumlage } from './gebrauch.js';
 import { mulberry } from './wandschaden.js';
 
@@ -73,7 +73,7 @@ function* wohnraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, numbe
     // Stirnseite zum Raum, vom Eingang aus nicht zu sehen; sie hält das Licht ab.
     b.kasten(b.holz, (x - D - breit / 2 + D / 2) / 2, hoch / 2, ab + .03, breit / 2 - D / 2 + x - D, hoch, .05, 0, holzton);
   }
-  yield; fensterrahmen(b, tief, fenster, false, eigen ? { farbe: 0x6a4c34, brett: 0x8d867a, vor: .012 } : undefined);
+  yield* rahmenschritte(b, tief, fenster, false, eigen ? { farbe: 0x6a4c34, brett: 0x8d867a, vor: .012 } : undefined);
 }
 
 /** D1762. Hülle aus Brettern für Schuppen, Stadel und Blockhütte. `ton` färbt das Holz, `nass` dunkelt die Bretter bis zu dieser Höhe. */
@@ -128,7 +128,7 @@ function* bretterraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, nu
   }
   yield; if (h.tor) for (const x of [tv, tb]) b.kasten(b.holz, x, th / 2, -tief / 2, .1, th, D + .05, .005, 0x9a856d);
   yield; if (h.tor) b.kasten(b.holz, (tv + tb) / 2, th + .05, -tief / 2, tb - tv + .1, .1, D + .05, .005, 0x9a856d);
-  yield; fensterrahmen(b, tief, fenster, h.bekleidung);
+  yield* rahmenschritte(b, tief, fenster, h.bekleidung);
 }
 
 type AnWand = (tu: () => void) => void;
@@ -374,7 +374,7 @@ export function* einrichtungsschritte(art: InnenArt, id: string, fenster: { mitt
 
 /** Bilder und Modelle nachreichen; endet auch, wenn etwas fehlt. */
 export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung, signal: AbortSignal): Promise<void> {
-  for (const arbeit of [...bau.nachher.splice(0), bau.buendelschritte(), rauschschritte()]) { await inHappen(arbeit, signal); if (signal.aborted) return; }
+  for (const arbeit of [...bau.nachher.splice(0), bau.buendelschritte(), rauschschritte()]) { await inHaeppchen(arbeit, signal); if (signal.aborted) return; }
   await naechstesBild(); if (signal.aborted) return;
   const netze = () => bau.gruppe.children.filter((o): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh));
   const hat = (m: THREE.Material) => netze().some(o => o.material === m), rausch = rauschkarte();

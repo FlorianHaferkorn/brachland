@@ -831,7 +831,7 @@ def stiefel(name='stiefel', niedrig=False):
                 p = ring[int(f) % n].co.lerp(ring[(int(f) + 1) % n].co, f % 1)
                 return p + (p - sum((q.co for q in ring), Vector()) / n).normalized() * hoch
             riemen, w = bmesh.new(), .62
-            def schnur(punkte, dick=.0021):
+            def senkel(punkte, dick=.0021):
                 alt = None
                 fein = [punkte[k].lerp(punkte[k + 1], u / 6) for k in range(len(punkte) - 1) for u in range(6)] + [punkte[-1]]
                 for k, p in enumerate(fein):
@@ -845,10 +845,10 @@ def stiefel(name='stiefel', niedrig=False):
             for k in range(5):
                 a, b = .45 + k * .74, .45 + (k + 1) * .74
                 for seite in (-1, 1):
-                    schnur([auf(a, seite * w), auf((a + b) / 2, 0, .0075 + .002 * seite), auf(b, -seite * w)])
+                    senkel([auf(a, seite * w), auf((a + b) / 2, 0, .0075 + .002 * seite), auf(b, -seite * w)])
             for seite in (-1, 1):
-                schnur([auf(.5, 0, .009), auf(.75, seite * .5, .013), auf(1.3, seite * .85, .009), auf(1.0, seite * .55, .008), auf(.5, 0, .009)])
-                schnur([auf(.5, 0, .009), auf(1.2, seite * .35, .011), auf(2.3, seite * .8, .006), auf(3.0 + .3 * seite, seite * 1.15, .005)])
+                senkel([auf(.5, 0, .009), auf(.75, seite * .5, .013), auf(1.3, seite * .85, .009), auf(1.0, seite * .55, .008), auf(.5, 0, .009)])
+                senkel([auf(.5, 0, .009), auf(1.2, seite * .35, .011), auf(2.3, seite * .8, .006), auf(3.0 + .3 * seite, seite * 1.15, .005)])
             riemen.transform(Matrix.Translation((0, y, 0)) @ Euler((0, 0, dreh)).to_matrix().to_4x4())
             teile.append(netzteil(riemen, name, leder, lambda p: (.085, .062, .040, 0)))
         # Futter: 5 mm nach innen, 16 cm tief, unten zu.

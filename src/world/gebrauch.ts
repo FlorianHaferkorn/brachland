@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { mulberry, wertrauschen } from './wandschaden.js';
-import type { Stubenbau } from './stubenbau.js';
+import { amStueck, type Stubenbau } from './stubenbau.js';
 
 const glatt = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -38,7 +38,7 @@ export function neigung(feld: Feld, x: number, y: number, z: number): THREE.Matr
 }
 
 /** Schneidet Dreiecke an Ebenen quer zu `achse`, damit sich ein langes Teil biegen kann. */
-function schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schritt: number, n: number): THREE.BufferGeometry {
+function* schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schritt: number, n: number): Generator<void, THREE.BufferGeometry> {
   const quelle = g.index ? g.toNonIndexed() : g, namen = Object.keys(quelle.attributes), breiten = namen.map(k => quelle.attributes[k]!.itemSize), weit = breiten.reduce((a, c) => a + c, 0);
   const po = namen.slice(0, namen.indexOf('position')).reduce((a, _, i) => a + breiten[i]!, 0) + achse, aus: number[][] = [], q = quelle.attributes;
   const ecke = (i: number) => namen.flatMap(k => Array.from({ length: q[k]!.itemSize }, (_, c) => q[k]!.getComponent(i, c)));
@@ -52,6 +52,7 @@ function schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schrit
     return r;
   };
   for (let i = 0; i < q.position!.count; i += 3) {
+    if (i % 300 === 0) yield;
     let rest = [ecke(i), ecke(i + 1), ecke(i + 2)];
     for (let k = 1; k < n && rest.length > 2; k++) {
       const wert = von + k * schritt, links = halb(rest, wert, -1);
@@ -67,35 +68,35 @@ function schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schrit
 }
 
 /** Macht den fertig gebauten Raum krumm. Aufgehängtes (`userData.lot`) bleibt im Lot und wandert als Ganzes mit seinem Haken. */
-export function verziehe(b: Stubenbau, feld: Feld, saat: number) { for (const _ of verzugsschritte(b, feld, saat)); }
-export function* verzugsschritte(b: Stubenbau, feld: Feld, saat: number): Generator<void> {
-  let zahl = 0;
+export const verziehe = (...a: Parameters<typeof verzugsschritte>) => amStueck(verzugsschritte(...a));
+export function* verzugsschritte(b: Stubenbau, feld: Feld, saat: number): Generator<void, void> {
   const w = mulberry(saat ^ 0x77a1), v = new THREE.Vector3(), m = new THREE.Matrix4();
   for (const o of b.gruppe.children) {
-    if (++zahl % 6 === 0) yield;
+    yield;
     const lot = o.userData.lot as [number, number, number] | undefined;
     if (o.userData.draussen || o.userData.fest) continue;
     if (o instanceof THREE.InstancedMesh) {
-      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); v.setFromMatrixPosition(m).add(o.position); const d = feld(v.x, v.y, v.z); m.elements[12]! += d[0]; m.elements[13]! += d[1]; m.elements[14]! += d[2]; o.setMatrixAt(i, m); }
+      for (let i = 0; i < o.count; i++) { if (i % 400 === 399) yield; o.getMatrixAt(i, m); v.setFromMatrixPosition(m).add(o.position); const d = feld(v.x, v.y, v.z); m.elements[12]! += d[0]; m.elements[13]! += d[1]; m.elements[14]! += d[2]; o.setMatrixAt(i, m); }
       continue;
     }
     if (!(o instanceof THREE.Mesh) || lot) { const p = lot ?? o.position.toArray() as [number, number, number], d = feld(...p); o.position.x += d[0]; o.position.y += d[1]; o.position.z += d[2]; continue; }
     let g = o.geometry as THREE.BufferGeometry; g.computeBoundingBox();
     const mass = g.boundingBox!.getSize(new THREE.Vector3()).toArray(), lang = Math.max(...mass), achse = mass.indexOf(lang) as 0 | 1 | 2, quader = (g.type === 'BoxGeometry' || g.type === 'RoundedBoxGeometry') && o.material !== b.putz;
     if (quader && lang > .7) {
-      const n = Math.min(9, Math.ceil(lang / (o.material === b.holz && g.type === 'BoxGeometry' ? .9 : 1.9))), neu = schneide(g, achse, g.boundingBox!.min.getComponent(achse), lang / n, n); g.dispose(); o.geometry = g = neu;
+      const n = Math.min(9, Math.ceil(lang / (o.material === b.holz && g.type === 'BoxGeometry' ? .9 : 1.9))), neu = yield* schneide(g, achse, g.boundingBox!.min.getComponent(achse), lang / n, n); g.dispose(); o.geometry = g = neu;
     }
     if (quader && o.material === b.holz && lang > .35) {
       // Gewachsenes, gesägtes und lange trocknendes Holz: ungleiche Kanten nach innen, leichter Bogen. Nur schmaler, nie breiter, sonst steckten Bretter ineinander. Balken bleiben oben und unten gerade, daran hängen die Laternen.
       const p = g.attributes.position!, [i, j] = [0, 1, 2].filter(a => a !== achse).sort((a, c) => (mass[c]! - mass[a]!) * (o.userData.balken ? -1 : 1)) as [number, number], ph = [w(), w(), w()].map(x => x * 50), kerbe = (o.userData.schale === 'wand' && !o.userData.balken ? b.gruppe.userData.ruhig ?? 1 : 1) * Math.min(.009, mass[i]! * .05), bogen = o.userData.balken ? 0 : Math.min(.004, .002 * lang * lang) * (w() - .5) * 2;
       for (let k = 0; k < p.count; k++) {
+        if (k % 400 === 399) yield;
         const s = p.getComponent(k, achse), a = p.getComponent(k, i), rand = a > 0 ? ph[0]! : ph[1]!;
         const ein = kerbe * (.65 * wertrauschen(s * 1.7 + rand, 0, 3) + .35 * wertrauschen(s * 5 + rand, 1, 4)) * glatt(.2, 1, Math.abs(a) / (mass[i]! / 2));
         p.setComponent(k, i, a - Math.sign(a) * ein); p.setComponent(k, j, p.getComponent(k, j) + bogen * (1 - (2 * s / lang) ** 2));
       }
     }
     o.updateMatrix(); g.applyMatrix4(o.matrix); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
-    const p = g.attributes.position!; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), d = feld(x, y, z); p.setXYZ(k, x + d[0], y + d[1], z + d[2]); }
+    const p = g.attributes.position!; for (let k = 0; k < p.count; k++) { if (k % 400 === 399) yield; const x = p.getX(k), y = p.getY(k), z = p.getZ(k), d = feld(x, y, z); p.setXYZ(k, x + d[0], y + d[1], z + d[2]); }
     g.computeBoundingBox(); g.computeBoundingSphere();
   }
 }
@@ -113,7 +114,7 @@ export function naegel(b: Stubenbau, orte: readonly (readonly [number, number, n
 }
 
 /** Nach dem Verziehen: legt jeden Nagel samt Fahne 1,5 mm vor sein Brett und kürzt die Fahne, bis sie auf demselben Brett endet. Ein Nagel ohne Brett entfällt. */
-export function legeNaegel(b: Stubenbau) { for (const _ of nagelschritte(b)); }
+export function legeNaegel(b: Stubenbau) { amStueck(nagelschritte(b)); }
 export function* nagelschritte(b: Stubenbau): Generator<void> {
   const n = b.gruppe.children.find((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh && o.name === 'Naegel'); if (!n) return;
   b.gruppe.updateMatrixWorld(true);
@@ -153,7 +154,7 @@ export function putzflaeche(breit: number, hoch: number, tief: number, saat: num
 
 /** Kachel 256 × 256: RG Neigung und B Höhe eines Wolkenfelds, A ein zweites, unabhängiges Feld. */
 let rausch: THREE.DataTexture | undefined;
-export function rauschkarte(): THREE.DataTexture { if (!rausch) for (const _ of rauschschritte()); return rausch!; }
+export function rauschkarte(): THREE.DataTexture { if (!rausch) amStueck(rauschschritte()); return rausch!; }
 /** Rechnet die Kachel in Schritten vor, danach gibt `rauschkarte` sie sofort zurück. */
 export function* rauschschritte(): Generator<void> {
   if (rausch) return;
@@ -444,7 +445,7 @@ export function fadenlauf(g: THREE.BufferGeometry) {
 
 const SCHEIBEN = new Map<string, THREE.DataTexture>();
 /** Blinde Scheibe: Ränder und Ecken zugesetzt, Läufer, eine freigewischte Stelle. Schwarz mit Deckung, liegt vor dem Blick ins Tal. */
-export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture { for (const _ of scheibenschritte(saat, stark)); return SCHEIBEN.get(`${saat} ${stark}`)!.clone(); }
+export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture { amStueck(scheibenschritte(saat, stark)); return SCHEIBEN.get(`${saat} ${stark}`)!.clone(); }
 /** Rechnet die Deckung in Schritten vor, danach gibt `schmutzscheibe` sie sofort zurück. */
 export function* scheibenschritte(saat: number, stark: number): Generator<void> {
   if (SCHEIBEN.has(`${saat} ${stark}`)) return;
@@ -526,11 +527,11 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (let s = 0; s < 26; s++) { const x = .1 + w() * .76, y = .1 + w() * .8; for (let q = 0; q < 5; q++) strich([[x + q * .009, y], [x + q * .009 + .004, y + .006 * (w() - .5)]], tinte, .6, .55); }
   }
   if (art === 'kalender') {
-    for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) { const x = .1 + c * .118, y = .5 + r * .078, rot = c === 6; if (r * 7 + c > 2 && r * 7 + c < 34) { const z = r * 7 + c - 2, f = rot ? [140, 48, 36] : tinte; for (const [k, zi] of [...String(z)].entries()) { const o = x + k * .032, e: [number, number][] = [[0, 0], [.02, 0], [.02, .017], [.02, .034], [0, .034], [0, .017], [0, 0]]; [...ZIFFERN[Number(zi)]!].forEach((an, q) => { const [a, c] = q < 6 ? [e[q]!, e[q + 1]!] : [e[5]!, e[2]!]; if (an === '1') strich([[o + a[0], y + a[1]], [o + c[0], y + c[1]]], f, 1.2, .95); }); } if (z < 12) strich([[x - .02, y + .035], [x + .055, y - .008]], [150, 44, 34], 1, .8); } }
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) { if (!c) yield; const x = .1 + c * .118, y = .5 + r * .078, rot = c === 6; if (r * 7 + c > 2 && r * 7 + c < 34) { const z = r * 7 + c - 2, f = rot ? [140, 48, 36] : tinte; for (const [k, zi] of [...String(z)].entries()) { const o = x + k * .032, e: [number, number][] = [[0, 0], [.02, 0], [.02, .017], [.02, .034], [0, .034], [0, .017], [0, 0]]; [...ZIFFERN[Number(zi)]!].forEach((an, q) => { const [a, c] = q < 6 ? [e[q]!, e[q + 1]!] : [e[5]!, e[2]!]; if (an === '1') strich([[o + a[0], y + a[1]], [o + c[0], y + c[1]]], f, 1.2, .95); }); } if (z < 12) strich([[x - .02, y + .035], [x + .055, y - .008]], [150, 44, 34], 1, .8); } }
     strich([[.08, .465], [.92, .465]], tinte, 1); for (let q = 0; q < 9; q++) strich([[.3 + q * .045, .415], [.32 + q * .045, .44 - .02 * w()]], [140, 48, 36], 1.8, .9);
-    for (let j = 0; j < m * .38; j++) for (let i = 0; i < n; i++) { const x = i / n, y = j / m / .38; if (x < .07 || x > .93 || y < .12) continue; const berg = .75 - .42 * wertrauschen(x * 3 + ph, 1, 31) - .12 * wertrauschen(x * 11, 1, 32), vorn = .92 - .2 * wertrauschen(x * 4 + ph, 5, 33); setze(i, j, y > vorn ? [92, 98, 66] : y > berg ? [120, 130, 132] : [176, 184, 178], .8); }
+    for (let j = 0; j < m * .38; j++) for (let i = 0; i < n; i++) { if (!i && j % 4 === 0) yield; const x = i / n, y = j / m / .38; if (x < .07 || x > .93 || y < .12) continue; const berg = .75 - .42 * wertrauschen(x * 3 + ph, 1, 31) - .12 * wertrauschen(x * 11, 1, 32), vorn = .92 - .2 * wertrauschen(x * 4 + ph, 5, 33); setze(i, j, y > vorn ? [92, 98, 66] : y > berg ? [120, 130, 132] : [176, 184, 178], .8); }
   }
-  if (art === 'zettel') { let y = .09; while (y < .9) { let x = .1; const ende = .55 + .35 * w(); while (x < ende) { const l = .03 + .07 * w(), p: [number, number][] = []; for (let q = 0; q <= 8; q++) p.push([x + l * q / 8, y + (w() - .5) * .022]); strich(p, blei, .9, .85); x += l + .022; } if (w() < .3) strich([[.09, y], [ende, y + .008]], tinte, 1, .8); y += .058 + (w() < .2 ? .04 : 0); } }
+  if (art === 'zettel') { let y = .09; while (y < .9) { yield; let x = .1; const ende = .55 + .35 * w(); while (x < ende) { const l = .03 + .07 * w(), p: [number, number][] = []; for (let q = 0; q <= 8; q++) p.push([x + l * q / 8, y + (w() - .5) * .022]); strich(p, blei, .9, .85); x += l + .022; } if (w() < .3) strich([[.09, y], [ende, y + .008]], tinte, 1, .8); y += .058 + (w() < .2 ? .04 : 0); } }
   if (art === 'zeichnung') {
     const z = (p: [number, number][], f: number[], d = 2) => { for (let k = 0; k < 2; k++) strich(p.map(([a, c]): [number, number] => [a + (w() - .5) * .012, c + (w() - .5) * .012]), f, d, .6); };
     z([[.3, .78], [.3, .5], [.62, .5], [.62, .78], [.3, .78]], [120, 60, 44]); z([[.26, .52], [.46, .3], [.66, .52]], [120, 60, 44]); z([[.42, .78], [.42, .62], [.5, .62], [.5, .78]], tinte);
@@ -555,6 +556,6 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
   }
   t.needsUpdate = true;
   })();
-  if (spaeter) spaeter(arbeit); else for (const _ of arbeit);
+  if (spaeter) spaeter(arbeit); else amStueck(arbeit);
   return t;
 }

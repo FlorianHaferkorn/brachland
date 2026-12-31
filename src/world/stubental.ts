@@ -4,7 +4,7 @@ import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { MILBINGERKLAR_AN } from './echt.js';
 import { heileStimmung, STIMMUNG } from './stimmung.js';
 import { tageslicht, WOLKEN_VORGABE } from './tageslicht.js';
-import { inHappen } from './stubenbau.js';
+import { amStueck, inHaeppchen } from './stubenbau.js';
 import { datei } from './stubendatei.js';
 import { mulberry } from './wandschaden.js';
 
@@ -60,7 +60,8 @@ export async function ladeTalaufnahme(karte: THREE.CanvasTexture, nacht: number,
 const AUFGESCHOBEN = new WeakMap<THREE.Texture, Generator<THREE.CanvasTexture, THREE.CanvasTexture>>();
 async function maleNach(karte: THREE.CanvasTexture, signal: AbortSignal) {
   const malen = AUFGESCHOBEN.get(karte); AUFGESCHOBEN.delete(karte); if (!malen) return;
-  await inHappen(malen, signal);
+  if (signal.aborted) return;
+  await inHaeppchen(malen, signal);
   if (!signal.aborted) karte.needsUpdate = true;
 }
 
@@ -81,13 +82,10 @@ export function moornacht(auge: THREE.Vector3, spalt: THREE.Vector3) {
  * Ganz gemalt kostet die Kulisse rund eine halbe Sekunde am Stück, und die Aufnahme deckt sie danach zu. `aufschub` malt darum nur den
  * Himmel und überlässt den Rest `ladeTalaufnahme`. Nur für Räume, die verborgen entstehen: Bis dahin fehlen die Berge. */
 export function talbild(licht: ReturnType<typeof stubenlicht>, moor: boolean, mond?: { x: number; y: number; radius: number }, aufschub = false) {
-  const malen = talschritte(licht, moor, mond); let r = malen.next();
-  if (!aufschub) while (!r.done) r = malen.next();
-  const karte = r.value;
-  if (aufschub) AUFGESCHOBEN.set(karte, malen);
-  return karte;
+  const malen = talschritte(licht, moor, mond); if (!aufschub) return amStueck(malen);
+  const karte = malen.next().value; AUFGESCHOBEN.set(karte, malen); return karte;
 }
-/** Dieselbe Kulisse in Schritten: Jeder gibt die Textur heraus, der erste trägt schon den Himmel. Mit `inHappen` auf Bilder verteilen,
+/** Dieselbe Kulisse in Schritten: Jeder gibt die Textur heraus, der erste trägt schon den Himmel. Mit `inHaeppchen` auf Bilder verteilen,
  * am Ende einmal `needsUpdate` setzen. */
 export function* talschritte({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlicht>, moor: boolean,
   mond?: { x: number; y: number; radius: number }): Generator<THREE.CanvasTexture, THREE.CanvasTexture> {

@@ -48,7 +48,7 @@ test('Tasse ohne Henkel, Holzstoß mit verheizten Scheiten, Flicken auf der Deck
 
 test('Kein Raum baut Hausrat selbst nach, weder als Funktion noch aus rohen Körpern', () => {
   const quelle = readFileSync('src/world/stubeneinrichtung.ts', 'utf8');
-  assert.deepEqual([...quelle.matchAll(/^(?:export )?(?:async )?function\*? (\w+)/gm)].map(x => x[1]), ['wohnraum', 'bretterraum', 'baueEinrichtung', 'ladeEinrichtung']);
+  assert.deepEqual([...quelle.matchAll(/^(?:export )?(?:async )?function\*? (\w+)/gm)].map(x => x[1]), ['wohnraum', 'bretterraum', 'baueEinrichtung', 'einrichtungsschritte', 'ladeEinrichtung']);
   // Roh gebaut wird in den Räumen nur, was zum Haus gehört oder schon anderswo sein Stammstück hat.
   const HAUS = ["norduferboot(", 'b.kasten(b.holz, -.6', 'b.kasten(b.eisen, -1.06, 2.34', 'b.kasten(b.eisen, x, 2.24', 'b.walze(b.eisen, x, 2.34', 'new THREE.PlaneGeometry(bis - von, hoch)'];
   const raeume = quelle.slice(quelle.indexOf('export const RAEUME'), quelle.indexOf('const ZUSTAND'));
