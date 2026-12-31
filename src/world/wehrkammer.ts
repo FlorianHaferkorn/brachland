@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { amStueck } from './stubenbau.js';
 import { mulberry } from './wandschaden.js';
 
 export type Punkt = readonly [number, number, number];
@@ -73,7 +74,8 @@ class Raumbau {
     this.form(stoff, new THREE.PlaneGeometry(breit, hoch).rotateX(neig).rotateY(dreh).translate(...mitte), '#ffffff', true);
   }
   mit(lage: THREE.Matrix4, tu: () => void) { const alt = this.lage; this.lage = alt.clone().multiply(lage); tu(); this.lage = alt; }
-  fertig(): Raumteil[] { return [...this.teile].map(([stoff, g]) => { const form = mergeGeometries(g)!; for (const x of g) x.dispose(); form.computeBoundingBox(); return { stoff, form }; }); }
+  *schluss(): Generator<void, Raumteil[]> { const r: Raumteil[] = []; for (const [stoff, g] of this.teile) { const form = mergeGeometries(g)!; for (const x of g) x.dispose(); form.computeBoundingBox(); r.push({ stoff, form }); yield; } return r; }
+  fertig(): Raumteil[] { return amStueck(this.schluss()); }
 }
 
 const m4 = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1));
@@ -100,23 +102,29 @@ function vorraumhuelle(b: Raumbau) {
   b.quader('beton', [-halb - .1, -halb], [0, hoch], [wand, z1]); b.quader('beton', [halb, halb + .1], [0, hoch], [wand, z1]); b.quader('beton', [-halb, halb], [0, hoch], [z1, z1 + .1]);
 }
 
-export function baueVorraum(): Raumteil[] {
+export const baueVorraum = (): Raumteil[] => amStueck(vorraumschritte());
+/** Dieselbe Rechnung in Schritten, für `inHaeppchen`. */
+export function* vorraumschritte(): Generator<void, Raumteil[]> {
   const b = new Raumbau(1808), { halb, hoch, wand, vorraum, tuer } = KAMMER, S = STIEGE, l = tuer.x - tuer.breit / 2, r = tuer.x + tuer.breit / 2;
   vorraumhuelle(b); trennwand(b, [0, wand]);
   b.quader('epoxid', [-halb, halb], [-.05, 0], [0, wand + vorraum], '#8d8f8b');
+  yield;
   // Decke mit der Öffnung zur Hütte.
   const x1 = S.x0 + S.lang, z1 = S.z0 + S.breit; b.quader('beton', [-halb, halb], [hoch, hoch + .2], [0, S.z0]); b.quader('beton', [-halb, S.x0], [hoch, hoch + .2], [S.z0, z1]); b.quader('beton', [x1, halb], [hoch, hoch + .2], [S.z0, z1]);
+  yield;
   // Zarge und geschlossenes Blatt.
   for (const [a, c, y0, y1] of [[l - .05, l + .012, 0, tuer.hoch + .05], [r - .012, r + .05, 0, tuer.hoch + .05], [l, r, tuer.hoch - .012, tuer.hoch + .05]] as const) b.quader('blech', [a, c], [y0, y1], [wand - .12, wand + .018], '#8b908e');
   b.mit(m4(l + .01, .004, wand - .004), () => stahltuer(b));
+  yield;
   // Lesegerät mit blauem Ring neben dem Drücker, das Kabel im Rohr zur Decke.
   b.quader('kunst', [r + .11, r + .19], [1.0, 1.22], [wand, wand + .032], '#17191b'); b.bild('ring', [r + .15, 1.13, wand + .0335], .05, .05); b.stange('stahl', [r + .15, 1.22, wand + .014], [r + .15, hoch, wand + .014], .01, '#7a7d7c');
+  yield;
   // Leitungen an der Decke, eine tote Leuchte, Rinnsal und Schutt am Wandfuss.
   for (const [dx, t] of [[0, '#2a4f78'], [.03, '#1b1d1e'], [.055, '#2a4f78']] as const) b.zug('leitung', [[-halb, hoch - .05, wand + .08 + dx], [-.6, hoch - .06 - dx * .4, wand + .08 + dx], [.3, hoch - .05, wand + .09 + dx], [halb, hoch - .06, wand + .08 + dx]], .008, t);
   b.quader('aus', [-1.5, -.6], [hoch - .055, hoch - .01], [.72, .83]); b.quader('blech', [-1.52, -.58], [hoch - .012, hoch], [.7, .85], '#77797a');
   schutt(b, 46, [-halb + .03, -halb + .3], [wand + .05, 1.9]); schutt(b, 40, [r + .15, halb - .1], [wand + .03, wand + .22]);
   b.bild('naesse', [r + .72, hoch / 2, wand + .004], 1.3, hoch); b.bild('naesse', [-halb + .004, hoch / 2, 1.1], 1.9, hoch, Math.PI / 2);
-  stiege(b, 0); return b.fertig();
+  stiege(b, 0); yield; return yield* b.schluss();
 }
 
 /** Steile Stahltreppe, Austritt im Osten, unten zum See hin. `y0`: Boden des Vorraums im Bild. */
@@ -133,40 +141,50 @@ function schutt(b: Raumbau, n: number, x: readonly [number, number], z: readonly
 }
 
 /** Hütte innen, gesehen von der Außentür: Anzeige von 2026, Bodenöffnung mit Geländer, Stahltreppe. Kein eigenes Zielbild. */
-export function baueHuettenraum(plan: { sued: number; traufe: number; boden: number; fenster: Offen; hinterfenster: Offen; tuer: Offen; anzeige: { ab: number; z: number; y: number; breit: number; hoch: number } }): Raumteil[] {
+export interface Huettenplan { sued: number; traufe: number; boden: number; fenster: Offen; hinterfenster: Offen; tuer: Offen; anzeige: { ab: number; z: number; y: number; breit: number; hoch: number } }
+export const baueHuettenraum = (plan: Huettenplan): Raumteil[] => amStueck(huettenschritte(plan));
+export function* huettenschritte(plan: Huettenplan): Generator<void, Raumteil[]> {
   const b = new Raumbau(1786), S = STIEGE, x0 = -1.8, x1 = 2, z1 = 2.2, z0 = 844.1 - plan.sued, h = plan.traufe - plan.boden, X = (ab: number) => .2 - ab, Z = (z: number) => 844.1 - z, sx = S.x0 + S.lang, sz = S.z0 + S.breit, tief = -S.stufen * S.hoehe;
+  yield;
   // Boden um die Öffnung, der Schacht darunter.
   const boden = (x: readonly [number, number], z: readonly [number, number]) => b.quader('beton', x, [-.2, 0], z, '#8a867c');
   boden([x0, x1], [z0, S.z0]); boden([x0, S.x0], [S.z0, z1]); boden([sx, x1], [S.z0, z1]); boden([S.x0, sx], [sz, z1]);
   b.quader('beton', [x0, x1], [tief, -.2], [z1, z1 + .1], '#77756e'); b.quader('beton', [x1 - .1, x1], [tief, -.2], [.2, z1], '#6d6b65'); b.quader('epoxid', [x0, x1], [tief - .05, tief], [.2, z1], '#7f817d'); b.quader('beton', [x0, x1], [tief, -.2], [.1, .2], '#66645e');
   const wand = (x: readonly [number, number], offen: readonly Offen[]) => { let z = z1; for (const o of [...offen].sort((p, q) => p.z - q.z)) { const a = Z(o.z) + o.breit / 2, c = Z(o.z) - o.breit / 2, u = o.unten - plan.boden; b.quader('putz', x, [0, h], [a, z]); if (u > .02) b.quader('putz', x, [0, u], [c, a]); b.quader('putz', x, [u + o.hoch, h], [c, a]); z = c; } b.quader('putz', x, [0, h], [z0, z]); };
   wand([x1, x1 + .3], [plan.fenster, plan.tuer]); wand([x0 - .3, x0], [plan.hinterfenster]); b.quader('putz', [x0 - .3, x1 + .3], [0, h], [z1, z1 + .3]); b.quader('putz', [x0 - .3, x1 + .3], [0, h], [z0 - .3, z0]);
+  yield;
   // Balkendecke mit Schalung.
   for (let z = z0; z < z1; z += .19) b.quader('holz', [x0, x1], [h, h + .025], [z, Math.min(z + .183, z1)], ['#4a4036', '#554a3e', '#41382f'][Math.floor(3 * b.zufall())]); for (let z = z0 + .5; z < z1; z += 1.05) b.quader('holz', [x0, x1], [h - .14, h], [z - .06, z + .06], '#3f352b');
   for (const [o, x, sp, re] of [[plan.fenster, x1 + .16, 3, 4], [plan.hinterfenster, x0 - .16, 2, 3]] as const) { const u = o.unten - plan.boden, z = Z(o.z), l = z - o.breit / 2, q = z + o.breit / 2; // Vier Meter hinter der Scheibe hängt der gemalte Ausblick, der Horizont auf Augenhöhe. So wandert er bei der Fahrt mit.
     b.bild(x > 0 ? 'see' : 'hang', [x + Math.sign(x) * 4, 1.62, z + 1.5], 14, 7, x > 0 ? -Math.PI / 2 : Math.PI / 2);
     for (const [y0, y1, a, c] of [[u, u + .06, l, q], [u + o.hoch - .06, u + o.hoch, l, q], [u, u + o.hoch, l, l + .06], [u, u + o.hoch, q - .06, q]] as const) b.quader('holz', [x - .035, x + .035], [y0, y1], [a, c], '#5b5f58'); for (let i = 1; i < sp; i++) b.quader('holz', [x - .013, x + .013], [u, u + o.hoch], [l + o.breit * i / sp - .015, l + o.breit * i / sp + .015], '#5b5f58'); for (let i = 1; i < re; i++) b.quader('holz', [x - .013, x + .013], [u + o.hoch * i / re - .013, u + o.hoch * i / re + .013], [l, q], '#5b5f58'); }
+  yield;
   // Schaltschrank und Bildschirm von hinten, der Kabelkanal zur Rückwand.
   { const a = plan.anzeige, xv = X(a.ab), z = Z(a.z), y0 = a.y - plan.boden - a.hoch / 2, y1 = y0 + a.hoch, oben = y0 - .07; b.quader('blech', [xv - .43, xv - .03], [.1, oben], [z - a.breit / 2 - .02, z + a.breit / 2 + .02], '#7f847f'); b.quader('schwarz', [xv - .41, xv - .06], [0, .1], [z - a.breit / 2, z + a.breit / 2]);
     b.quader('kunst', [xv - .055, xv - .006], [y0 - .018, y1 + .018], [z - a.breit / 2 - .018, z + a.breit / 2 + .018], '#1b1e1e'); b.quader('kunst', [xv - .1, xv - .055], [oben, (y0 + y1) / 2 + .08], [z - .05, z + .05], '#202423'); for (let i = 0; i < 7; i++) b.quader('schwarz', [xv - .0562, xv - .0545], [y0 + .05 + i * .02, y0 + .058 + i * .02], [z - .25, z - .08]);
     const u = z - a.breit / 2; b.quader('blech', [x0, xv - .43], [.12, .2], [u, u + .12], '#8b908a'); b.quader('blech', [x0, x0 + .06], [.12, h - .04], [u, u + .12], '#8b908a'); b.zug('leitung', [[x0 + .07, h - .3, u + .05], [x0 + .2, h - .62, u + .02], [x0 + .08, h - .9, u + .06]], .009, '#17191a'); b.zug('leitung', [[xv - .07, (y0 + y1) / 2, z + .06], [xv - .16, oben + .03, z + .13], [xv - .28, oben + .005, z + .16]], .007, '#17191a'); }
+  yield;
   // Geländer 90 cm an Süd- und Westkante, offen nach Osten zum Austritt.
   { const g = S.gelaender, a = S.z0 - .03, w = sx + .03, ecken: Punkt[] = [[S.x0, 0, a], [S.x0 + S.lang / 2, 0, a], [w, 0, a], [w, 0, S.z0 + S.breit / 2], [w, 0, sz]]; for (const [x, , z] of ecken) { b.stange('stahl', [x, 0, z], [x, g, z], .019, '#6d6a64'); b.quader('stahl', [x - .045, x + .045], [0, .008], [z - .045, z + .045], '#5e5b55'); }
     for (const [y, r] of [[g, .021], [g * .5, .015]] as const) { b.stange('stahl', [S.x0, y, a], [w, y, a], r, '#706d67'); b.stange('stahl', [w, y, a], [w, y, sz], r, '#706d67'); } b.quader('stahl', [S.x0, w], [0, .1], [a - .004, a + .004], '#64605a'); b.quader('stahl', [w - .004, w + .004], [0, .1], [a, sz], '#64605a'); for (const [x, z] of [[[S.x0, sx], [S.z0, S.z0 + .04]], [[S.x0, sx], [sz - .04, sz]], [[S.x0, S.x0 + .04], [S.z0, sz]], [[sx - .04, sx], [S.z0, sz]]] as const) b.quader('rost', x, [-.05, .004], z, '#5f4534'); }
   b.mit(m4(0, tief, 0), () => stiege(b, 0));
   schutt(b, 70, [x0 + .05, x1 - .1], [z0 + .1, 1.2]); schutt(b, 50, [x0 + .02, x0 + .3], [-.4, .9]); for (const [x, z, br] of [[-1.72, -1.4, 1.5], [x1 - .004, -.6, 1.1]] as const) b.bild('naesse', [x < 0 ? x0 + .004 : x, h / 2, z], br, h, x < 0 ? Math.PI / 2 : -Math.PI / 2);
-  return b.fertig();
+  yield; return yield* b.schluss();
 }
 export interface Offen { z: number; breit: number; unten: number; hoch: number }
 
-export function baueKammer(): Raumteil[] {
+export const baueKammer = (): Raumteil[] => amStueck(kammerschritte());
+export function* kammerschritte(): Generator<void, Raumteil[]> {
   const b = new Raumbau(18080), { halb, tief, hoch, tuer } = KAMMER, zr = -tief, T = TAFEL;
   b.quader('beton', [-halb, halb], [0, hoch], [zr - .1, zr]); b.quader('beton', [-halb - .1, -halb], [0, hoch], [zr, 0]); b.quader('beton', [halb, halb + .1], [0, hoch], [zr, 0]); b.quader('beton', [-halb, halb], [hoch, hoch + .1], [zr, 0], '#8f8d86'); trennwand(b, [0, KAMMER.wand]);
+  yield;
   // Hellgraue Wandplatten bis 89 cm, Stoßfugen, eine lose rechts.
   for (let i = 0; i < 3; i++) b.quader('platte', [-halb + 1.2 * i + .004, -halb + 1.2 * (i + 1) - .004], [.03, .89], [zr, zr + .012], ['#b4b5b0', '#aeb0ab', '#a7a9a4'][i]);
   b.quader('platte', [halb - .012, halb], [.03, .89], [zr + .02, zr + 1.18], '#8f8f86'); b.mit(m4(halb - .012, .03, zr + 1.2, 0, 0, .045), () => b.quader('platte', [-.012, 0], [0, .86], [0, 1.06], '#a9aba6')); b.quader('platte', [halb - .012, halb], [.03, .89], [zr + 2.3, -.02], '#b0b2ad');
+  yield;
   // Rinne mit Schlitzrost im Boden, 1,17 m rechts der Mitte.
   { const x = 1.17; b.quader('stahl', [x - .065, x + .065], [-.004, .003], [zr + .55, -.02], '#4a4b49'); for (let z = zr + .58; z < -.06; z += .032) b.quader('schwarz', [x - .045, x + .045], [.002, .0042], [z, z + .015], '#070808'); }
+  yield;
   // Gitterrinne aus Draht unter der Decke, an der Rückwand und rechts weiter, mit blauen Netzwerkkabeln.
   const rinne = (von: Punkt, bis: Punkt, quer: Punkt) => { const v = (t: number, q: number, y: number): Punkt => [von[0] + (bis[0] - von[0]) * t + quer[0] * q, von[1] + y, von[2] + (bis[2] - von[2]) * t + quer[2] * q], lang = Math.hypot(bis[0] - von[0], bis[2] - von[2]);
     for (const [q, y] of [[0, 0], [.1, 0], [.2, 0], [0, .06], [.2, .06]] as const) b.stange('stahl', v(0, q, y), v(1, q, y), .0028, '#8a8d8c', 4); for (let s = 0; s <= lang; s += .1) { const t = s / lang; b.stange('stahl', v(t, 0, 0), v(t, .2, 0), .0025, '#858887', 4); for (const q of [0, .2]) b.stange('stahl', v(t, q, 0), v(t, q, .062), .0025, '#858887', 4); }
@@ -174,16 +192,19 @@ export function baueKammer(): Raumteil[] {
     for (let s = .35; s < lang; s += 1.05) { const t = s / lang; b.quader('stahl', [v(t, .1, 0)[0] - .012, v(t, .1, 0)[0] + .012], [von[1] - .004, hoch], [v(t, .1, 0)[2] - .012, v(t, .1, 0)[2] + .012], '#6f7271'); } };
   const yr = 1.945; rinne([-halb, yr, zr + .06], [halb, yr, zr + .06], [0, 0, 1]); rinne([halb - .06, yr, zr + .28], [halb - .06, yr, -.05], [-1, 0, 0]);
   for (const [x, t, br] of [[-.55, .16, .34], [.62, .13, .3], [1.2, .2, .26], [.95, .42, .1]] as const) b.zug('leitung', [[x, yr + .01, zr + .24], [x + br * .3, yr - t * .8, zr + .25], [x + br * .65, yr - t, zr + .24], [x + br, yr + .01, zr + .22]], .007, '#141617'); b.zug('leitung', [[1.3, yr, zr + .24], [1.34, yr - .3, zr + .22], [1.31, yr - .62, zr + .23]], .006, '#141617'); b.zug('leitung', [[.5, hoch, zr + .9], [.52, hoch - .2, zr + .92], [.6, hoch - .3, zr + .8], [.58, yr + .02, zr + .3]], .006, '#141617');
+  yield;
   // Tote LED-Leiste.
   b.quader('blech', [-.65, .72], [hoch - .03, hoch], [zr + .92, zr + 1.03], '#7c7f80'); b.quader('aus', [-.64, .71], [hoch - .062, hoch - .03], [zr + .93, zr + 1.02]);
+  yield;
   // Große Glastafel vor dem Beton, 4 cm stark.
   b.quader('schwarz', [T.x - T.breit / 2 - .018, T.x + T.breit / 2 + .018], [T.y - T.hoch / 2 - .018, T.y + T.hoch / 2 + .018], [zr, T.z - .002], '#0c0e10'); b.bild('tafel', [T.x, T.y, T.z], T.breit, T.hoch);
-  leitpult(b, zr); netzschrank(b, zr); netzstuhl(b); schleier(b, zr);
+  leitpult(b, zr); yield; netzschrank(b, zr); yield; netzstuhl(b); yield; schleier(b, zr);
+  yield;
   // Offene Stahltür, 65 Grad nach innen, rechts daneben gemessen: Blattende am linken Bildrand.
   const l = tuer.x - tuer.breit / 2; b.mit(m4(l + .01, .004, -.004, 0, 67 * Math.PI / 180), () => stahltuer(b));
   b.bild('naesse', [halb - .014, hoch / 2 + .3, -1.6], 3.1, hoch - .55, -Math.PI / 2); b.bild('naesse', [-.2, 1.5, zr + .003], 3.2, 1.2);
   schutt(b, 70, [halb - .4, halb - .02], [zr + .05, -.4]); schutt(b, 60, [-halb + .02, -1.05], [-2.55, -1.1]); schutt(b, 40, [-1.1, 1.2], [zr + .02, zr + .35]);
-  return b.fertig();
+  yield; return yield* b.schluss();
 }
 
 /** Schreibtisch 2,1 × 0,7 m, 74 cm hoch, mit zwei Bildschirmen, Tastatur, Maus, Funkgerät und Becher. */

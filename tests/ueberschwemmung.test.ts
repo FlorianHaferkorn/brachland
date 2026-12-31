@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1'), configurable: true });
-const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { treibholz, treibholzSperren, beimTier, endhoehe } = await import('../src/world/treibholz.js'), { FLUTPEGEL, zieheFlutpegel } = await import('../src/world/flutpegel.js');
+const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { treibholz, treibholzSperren, beimTier, endhoehe } = await import('../src/world/treibholz.js'), { anfangsstand, FELDOFFEN, FELDSTROM, FLUTPEGEL, seeflaeche, WEHRUHR, zieheFlutpegel } = await import('../src/world/flutpegel.js');
 const { wehrlager, wehrhoehe, TIEFGANG, WELSGROESSE } = await import('../src/world/wehrlager.js'), { GEHEN_MAX_GRAD } = await import('../src/spieler/klettern.js'), { FLUT_AN } = await import('../src/world/echt.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, plan = becken.plan, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
@@ -47,10 +47,9 @@ test('Treibende Stämme haben auf ihrem Weg Wasser unter sich und meiden das Tie
 });
 
 test('Nach dem Sieg fällt das Wasser, der alte Bach bleibt, das Holz kommt auf Grund', () => {
-  const nass = () => { let n = 0; for (let x = 930; x < 1087; x += 2) for (let z = 806; z < 985; z += 2) if (feld.wasserTiefe(x, z) > .05) n++; return n * 4; }, voll = nass(), { tiefe } = plan.auslauf!, st = { t: 0 };
+  const nass = () => { let n = 0; for (let x = 930; x < 1087; x += 2) for (let z = 806; z < 985; z += 2) if (feld.wasserTiefe(x, z) > .05) n++; return n * 4; }, voll = nass(), a = plan.auslauf!, { tiefe } = a, st = anfangsstand(false);
   const [fx, fz] = [lager.x, lager.z], vorher = feld.wasserTiefe(fx, fz);
-  FLUTPEGEL[0] = S; let schritte = 0; while (zieheFlutpegel(st, .1, true, tiefe, plan.auslauf!.dauer)) schritte++;
-  assert(Math.abs(schritte * .1 - plan.auslauf!.dauer) < 1); assert(Math.abs(FLUTPEGEL[1] - tiefe) < 1e-5);
+  FLUTPEGEL[0] = S; while (zieheFlutpegel(st, .1, true, a, plan.wehr!.weite)); assert(Math.abs(FLUTPEGEL[1] - tiefe) < 1e-5);
   const leer = nass(); assert(leer < voll * .4, `${voll} → ${leer} m²`); assert(Math.abs(vorher - feld.wasserTiefe(fx, fz) - tiefe) < .3); assert(feld.wasserTiefe(fx, fz) > 1, 'das Tier läge trocken');
   let bach = 0; for (let x = 940; x < 1080; x++) for (let z = 806; z < 985; z++) if (feld.wasserTiefe(x, z) > .1) bach++; assert(bach > 200, `Bach ${bach} m²`);
   for (const h of holz) for (const [p, r] of [[h.a, h.ruht[0]], [h.b, h.ruht[1]]] as const) { const g = boden(p[0], p[2]), y = endhoehe(p[1], becken.gefallen(p[0], p[2]), g, r); assert(y <= p[1] + 1e-6 && (y >= g - .35 || y === p[1] || h.art === 'wurzel'), `Holz unter dem Grund ${(y - g).toFixed(2)}`); }
@@ -71,3 +70,23 @@ test('Ufer und Wege: Fundstück trocken, an das Tier und auf beide Seiten kommt 
 });
 
 test('Das Wasser ist überall trüb', () => { let n = 0; becken.zellen(1000, 840, 1090, 900, 4, boden, (_x, _z, _t, _vx, _vz, _l, trueb) => { n++; assert.equal(trueb, 1); }); assert(n > 500); });
+
+test('D1813: Der See fällt erst, wenn die Felder frei sind, dann so schnell, wie das Wasser durchpasst', t => {
+  t.after(() => { FLUTPEGEL.fill(0); FELDOFFEN.fill(0); FELDSTROM.fill(0); WEHRUHR[0] = -1; });
+  const a = plan.auslauf!, W = plan.wehr!, st = anfangsstand(false), bei: Record<string, number> = {}; let strom = 0, menge = 0;
+  assert.equal(a.felder.length, W.felder.length); assert.equal(a.weite, W.weite);
+  zieheFlutpegel(st, .1, false, a, W.weite); assert.deepEqual([...FELDOFFEN], [0, 0, 0]);
+  while (zieheFlutpegel(st, .1, true, a, W.weite)) {
+    const rest = 1 - FLUTPEGEL[1] / a.tiefe, summe = FELDSTROM.reduce((x, y) => x + y, 0); strom = Math.max(strom, summe); menge += summe * .1;
+    if (st.uhr < 18.9) assert(FLUTPEGEL[1] === 0 && summe === 0, 'Solange er im Loch liegt, läuft nichts ab');
+    if (st.uhr < a.felder[1].bruch) assert(FLUTPEGEL[1] < .01 && !FELDOFFEN[0] && !FELDOFFEN[2], 'Die Strahlen senken den See nicht sichtbar');
+    for (const q of [.9, .5, .2, .1]) if (rest < q) bei[q] ??= st.uhr - a.felder[1].bruch;
+  }
+  assert.deepEqual([...FELDOFFEN], [1, 1, 1]); assert.equal(FLUTPEGEL[1], Math.fround(a.tiefe));
+  t.diagnostic(`90/50/20/10 % nach ${[.9, .5, .2, .1].map(q => bei[q].toFixed(0)).join('/')} s, höchstens ${strom.toFixed(0)} m³/s, ${menge.toFixed(0)} m³, leer nach ${st.uhr.toFixed(0)} s`);
+  assert(bei[.2] > 90 && bei[.1] < 180, 'Hauptabfall in zwei bis drei Minuten'); assert(bei[.5] < bei[.2] - bei[.5] + 20, 'erst schnell, dann langsamer'); assert(strom > 100 && strom < 160);
+  // Die Fläche in den Daten ist die des Geländes.
+  for (const g of [0, 1.45, 2.9]) { FLUTPEGEL[1] = g; let n = 0; for (let x = 925; x < 1087; x += 2) for (let z = 806; z < 985; z += 2) if (feld.wasserTiefe(x, z) > .02) n += 4; assert(Math.abs(n / seeflaeche(a, g) - 1) < .03, `${g} m: ${n} m²`); }
+  // Leib und Wasser laufen nach einer Uhr, auch wenn der Sieg erst später gemeldet wird.
+  const spaet = anfangsstand(false); FLUTPEGEL[1] = 0; WEHRUHR[0] = 28; zieheFlutpegel(spaet, .1, true, a, W.weite); assert.equal(FELDOFFEN[1], 1); assert.equal(FELDOFFEN[0], 0);
+});

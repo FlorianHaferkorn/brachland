@@ -1,7 +1,7 @@
 /** D715: Gegenprobe zum Qualitätstor. Ausnahmen gelten nur für geführte Dateien, alle anderen fallen weiter durch. */
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { HELD_NAH, SKELETT, heldGrenze, kreaturVerstoesse, straehnenVerstoesse, type GlbKopf } from '../tools/figurentor.js';
+import { HELD_NAH, LIEGEND, SKELETT, heldGrenze, kreaturVerstoesse, straehnenVerstoesse, type GlbKopf } from '../tools/figurentor.js';
 
 const teil = (...k: string[]) => ({ primitives: [{ attributes: Object.fromEntries(k.map((n, i) => [n, i])) }] });
 const GELENK = ['POSITION', 'NORMAL', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'];
@@ -50,6 +50,12 @@ for (const [f, { kb: deckel }] of SKELETT) {
   assert(kreaturVerstoesse('fremd-' + f, kopf(p), kb).length > 0, f + ' unter fremdem Namen');
 }
 for (const [f, deckel] of HELD_NAH) { const kb = statSync('public/figuren/held/' + f).size / 1024; assert(kb <= deckel && deckel <= kb * 1.08, `${f}: ${kb.toFixed(0)} KB`); }
+// D1789: Unbewegte Einzeltiere mit Karten nur namentlich, mit Deckel und ohne Skin.
+const liegt = { meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2, TEXCOORD_0: 3 } }] }] } as GlbKopf;
+for (const [f, { kb: deckel }] of LIEGEND) {
+  if (kreaturVerstoesse(f, liegt, deckel - 1).length) throw new Error(`${f} fällt zu Unrecht durch`);
+  if (!kreaturVerstoesse(f, liegt, deckel + 1).length || !kreaturVerstoesse(f, { ...liegt, skins: [{}] }, 1).length || !kreaturVerstoesse('fremd.glb', liegt, 1).length) throw new Error(`${f}: Tor lässt zu viel durch`);
+}
 console.log(`✓ Figurentor: ${HELD_NAH.size} Nahstufe, ${SKELETT.size} Skelett-Dateien, fremde Dateien fallen durch`);
 
 // D1711: Bewegungsaufnahmen haben einen eigenen Deckel, Unbekanntes fällt weiter durch.

@@ -78,6 +78,14 @@ export function regentAbgeschlossen(id: string, stand: Regentenstand): boolean {
     || stand.besiegt?.includes(siegschluessel(id)));
 }
 
+/**
+ * Lebt der Regent noch und lässt sich ansprechen? Nur, wer ohne Sieg geheilt wurde (alte Stände). Mit `erloesen=1` ist er in jedem Fall tot:
+ * Dann liest man am Ort das Protokoll. Der Spielstand bleibt unverändert, ohne Schalter gilt wieder die alte Fassung.
+ */
+export function regentLebt(id: string, stand: Regentenstand, nurErloesen = ERLOESEN_AN): boolean {
+  return !nurErloesen && !!stand.geheilt?.includes(id) && !stand.besiegt?.includes(siegschluessel(id));
+}
+
 function heilstandAmRegenten(r: Heilziel, stand: Regentenstand): Heilstand {
   const regenten = stand.regenten ?? [];
   return {

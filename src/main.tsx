@@ -53,7 +53,7 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
-import { hatEinblick, hatStubenbild, OBERFLAECHE, ORTSBLICK } from './ui/oberflaeche.js';
+import { hatEinblick, OBERFLAECHE, ORTSBLICK, verdecktWelt } from './ui/oberflaeche.js';
 import { Einblick } from './ui/einblick.js';
 import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
@@ -76,7 +76,7 @@ import { bautVorDerTuer, ladeStubeVor, Stube } from './ui/Stube.js';
 import { beiGeber, holeAb, nimmAn } from './spiel/auftraege.js';
 import { auftragsmarke, beimGeber } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
-import { fehlende, regentAbgeschlossen, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
+import { fehlende, regentAbgeschlossen, regentLebt, regentenfortschritt, regentenlage, idAnteil, wildZustand } from './spiel/heilung.js';
 import { Menue } from './ui/Menue.js';
 import { fokussiereSpielfeld, MenueSchalter } from './ui/menueSchalter.js';
 import { besteReittier, REITPROBE, type Reitkandidat } from './spiel/reiten.js';
@@ -293,7 +293,8 @@ const LAGER_PROBE = new URLSearchParams(location.search).has('lager');
 /** D181: Messadresse `?zuflucht=<ort>` — gilt als letzte Zuflucht, damit das Aufwachen prüfbar ist. */
 const ZUFLUCHT_PROBE = LAGER_PROBE ? new URLSearchParams(location.search).get('zuflucht') : null;
 /** D1786: lädt erst mit der offenen Tür. */
-const Wehrkammer = lazy(() => import('./ui/Wehrkammer.js'));
+const ladeWehrkammer = () => import('./ui/Wehrkammer.js');
+const Wehrkammer = lazy(ladeWehrkammer);
 const Figureneditor = FIGURENEDITOR ? lazy(() => import('./ui/Figureneditor.js')) : HeldEditor;
 const HELD_EDITOR = new URLSearchParams(location.search).get('held') === 'editor';
 
@@ -953,10 +954,9 @@ function App() {
    * die Ausdehnung der Region — die kommt aus derselben Formel wie das Terrain.
    */
   const regentErledigt = !!stand && regentAbgeschlossen(REGENT_ID, stand);
-  // Der direkt gereinigte Flussvater lebt. Nur beim früheren Kampfsieg
+  // Der direkt gereinigte Flussvater lebt. Nach einem Kampfsieg und immer mit `erloesen=1`
   // hört man am leeren Wehr das Protokoll statt ihn anzusprechen.
-  const amWehrGeblieben = REGENT_ID === 'flussvater' && !!stand?.geheilt?.includes(REGENT_ID)
-    && !stand.besiegt.includes(`regent:${REGENT_ID}`);
+  const amWehrGeblieben = REGENT_ID === 'flussvater' && !!stand && regentLebt(REGENT_ID, stand);
   const regent = useMemo(() => {
     if (!welt) return undefined;
     const ort = regentOrt(REGENT_ID, welt.bbox);
@@ -2178,6 +2178,9 @@ function App() {
   const ortAngebot = ortHudFrei && !ortOffen
     ? nah && typeof nah !== 'string' && !gelesen.has(nah.id) ? { art: 'fund' as const, id: nah.id } : ortVon(ortNah)
     : undefined;
+  // D1786: Vor der offenen Hüttentür entsteht der erste Raum schon nebenher.
+  const vorWehrtuer = ortAngebot === SCHIEBERORT && !!ortAngebot && !!stand && huetteOffen(stand);
+  useEffect(() => { if (!vorWehrtuer) return; const ab = new AbortController(); void ladeWehrkammer().then(m => { if (!ab.signal.aborted) m.bereiteVor(ab.signal); }); return () => ab.abort(); }, [vorWehrtuer]);
   const vorladeOrt = ortAngebot?.art === 'fund' ? undefined : ortAngebot;
   useEffect(() => { if (vorladeOrt) ladeStubeVor(vorladeOrt); }, [vorladeOrt]);
   // Ein eingerichteter Raum entsteht verborgen, sobald sein Knopf steht, und bleibt, bis man weggeht. So wartet beim Eintreten niemand.
@@ -2393,7 +2396,7 @@ function App() {
   // Raum hinter dem Ortsfenster (D242): Solange er offen ist, steht die Welt.
   const drinnen = !!innenOrt?.innen;
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
-  const stubenbild = zeigtRaum && hatStubenbild(innenOrt?.id);
+  const stubenbild = zeigtRaum && verdecktWelt(innenOrt?.id);
   const stubenort = zeigtRaum ? innenOrt : ortVon(vorbau);
   // Schon vor der Tür derselbe Spind wie drinnen, sonst baute das Eintreten den Raum neu.
   const stubenspind = spindImSpiel && stand ? tauchzeugSpind(stubenort?.id, stand) : undefined;

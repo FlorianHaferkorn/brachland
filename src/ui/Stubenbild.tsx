@@ -7,7 +7,7 @@ import { baueStubenbild, raumdateien, richteEin, stelleStubenkamera } from '../w
 import type { Einblick } from './einblick.js';
 import { hatEinblick } from './oberflaeche.js';
 import { legeBereit } from '../world/stubendatei.js';
-import { naechstesBild } from '../world/stubenbau.js';
+import { inHaeppchen, naechstesBild, type Stubenbau } from '../world/stubenbau.js';
 
 /** D1782: Die neue Wirtsstube kommt erst mit ihrem Schalter in den Speicher. */
 const ladeWirtsstube = () => import('../world/wirtsstube.js');
@@ -40,9 +40,11 @@ export default function Stubenbild({ id, tageszeit, kalendertag, geheilt, fertig
       let raum: { gruppe: Group; loese: () => void } | undefined;
       void ladeWirtsstube().then(async m => {
         if (laden.signal.aborted) return;
-        const schritte = m.bauschritte(tageszeit, kalendertag, geheilt); let r = schritte.next();
-        for (; !r.done; r = schritte.next()) { await naechstesBild(); if (laden.signal.aborted) { r.value.loese(); return; } }
-        const e = r.value; raum = e.bau; scene.add(e.bau.gruppe); invalidate(); await naechstesBild(); if (laden.signal.aborted) return;
+        // `yield*` reicht den angefangenen Bau durch, damit ein Abbruch ihn wegräumt.
+        let halb: Stubenbau | undefined;
+        const e = await inHaeppchen((function* () { const s = m.bauschritte(tageszeit, kalendertag, geheilt); for (let r = s.next(); ; r = s.next()) { if (r.done) return r.value; if (r.value) halb = r.value; yield; } })(), laden.signal);
+        if (!e) { halb?.loese(); return; }
+        raum = e.bau; scene.add(e.bau.gruppe); invalidate(); await naechstesBild(); if (laden.signal.aborted) return;
         await m.richteWirtsstubeEin(e, laden.signal, invalidate);
       }).catch(grund => console.warn('Wirtsstube unvollständig', grund)).then(() => { if (!laden.signal.aborted) fertig?.(); });
       return () => { laden.abort(); if (raum) { scene.remove(raum.gruppe); raum.loese(); } };

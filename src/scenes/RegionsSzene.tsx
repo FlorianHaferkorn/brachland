@@ -4967,12 +4967,14 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lang, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lang, freigeben, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
   /** D1781: Ursprung des langen Flussvaters im Wehr. Er liegt fest und bleibt auch tot dort. */
   lang?: [number, number, number] | null;
+  /** D1789: Öffnet die Sperren des langen Leibs, sobald er zerfallen ist. */
+  freigeben?: () => void;
   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
   lager?: number;
   /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
@@ -5069,7 +5071,7 @@ function Regentenort({ ort, lang, lager, taucht = 0, faellt, vor = 0, groesse = 
   });
 
   return (<>
-    {lang && <Suspense fallback={null}><Welslang ort={lang} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} /></Suspense>}
+    {lang && <Suspense fallback={null}><Welslang ort={lang} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} /></Suspense>}
     <group ref={gruppe} position={darstellung}>
       {!lang && gestalt && (MIT_MODELL.has(kreatur)
         ? (
@@ -8306,6 +8308,8 @@ export function RegionsSzene({
     : undefined, [bodenkarte, regionsinhalt, welt, feld, altbestand, grundvorkommen, strassenwuchs, klause, strassenmaske, kampfstellen]);
   const props = saat?.bestand ?? altbestand;
   /** D1781: Der lange Flussvater steckt im mittleren Durchlass. */
+  /** D1789: Schlüssel Nummer 3 ist erst zu sehen, wenn der lange Leib zerfallen ist. Die Tür ist trotzdem ab dem Sieg offen. */
+  const [leibWeg, setLeibWeg] = useState(false);
   const langort = useMemo(() => (WELSLANG_AN && regent?.kreatur === 'flussvater' ? welslager(feld) : null), [feld, regent?.kreatur]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
   const flutholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, WELSFELD, true)) : treibholz(feld, langort ? WELSFELD : undefined)), [feld, langort]);
@@ -8319,7 +8323,7 @@ export function RegionsSzene({
   const wehrschrift = useMemo(() => { const f = wehrhuette && FRAGMENTE.get('stauwehr'); return f ? wehrtexte(f.text) : undefined; }, [wehrhuette]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
-  const { kollision, siedlungsreste } = useMemo(() => {
+  const { kollision, siedlungsreste, leibkreise } = useMemo(() => {
     const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe),
       wehrhuette ? new Map([...(hausbestand?.koerper ?? []), [feld.staubecken!.plan.wehr!.ziel!.huette!.gebaeude, wehrhuette.koerper]]) : hausbestand?.koerper);
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
@@ -8328,8 +8332,8 @@ export function RegionsSzene({
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
     if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, sperrholz));
     if (wehrbau) feldtest.ergaenze(wehrbau.sperren);
-    if (langort) feldtest.ergaenze(leibsperren(langort));
-    return { kollision: feldtest, siedlungsreste: orte };
+    const leibkreise = langort ? feldtest.ergaenze(leibsperren(langort)) : [];
+    return { kollision: feldtest, siedlungsreste: orte, leibkreise };
   }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, sperrholz, wehrbau, wehrhuette, langort, feld, hausbestand]);
   const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
 
@@ -8593,7 +8597,8 @@ export function RegionsSzene({
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
         hoeheAn={trittflaeche(feld).hoehe} />}
       {funde.length > 0 && (
-        <><Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={AKTIONSBLICK_AN ? undefined : onFund} />{schluesselLiegt && <Schieberschluessel ort={funde.find(f => f.id === SCHIEBERHAUS.fund)?.position} hoehe={(x, z) => hoeheAufFlaeche(feld, x, z)} ziel={ref} gelesen={!!gelesen?.has(SCHIEBERHAUS.fund)} nimm={onSchluessel} />}</>
+        <><Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={AKTIONSBLICK_AN ? undefined : onFund} />
+          {schluesselLiegt && (!langort || leibWeg) && <Schieberschluessel ort={funde.find(f => f.id === SCHIEBERHAUS.fund)?.position} hoehe={(x, z) => hoeheAufFlaeche(feld, x, z)} ziel={ref} gelesen={!!gelesen?.has(SCHIEBERHAUS.fund)} nimm={onSchluessel} />}</>
       )}
       {(ortsmarken.length > 0 || AKTIONSBLICK_AN) && (
         <Orte orte={ortsmarken} ziel={ref} onNah={onOrtNah}
@@ -8612,7 +8617,7 @@ export function RegionsSzene({
       {wehrhuette && wehrschrift && <Wehrhuettenbild huette={wehrhuette} spiegel={feld.staubecken!.spiegel} traufe={feld.staubecken!.spiegel + feld.staubecken!.plan.wehr!.ziel!.huette!.traufe} texte={wehrschrift} zeilen={wehrmeldung} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lang={langort} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lang={langort} freigeben={() => { setLeibWeg(true); /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />

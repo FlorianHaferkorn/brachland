@@ -13,9 +13,10 @@ import * as THREE from 'three';
 import STAUBECKEN from '../../content/staubecken.json';
 import { SCHIEBERHAUS } from '../spiel/schieberhaus.js';
 import { Raumton, uebergangston } from '../ton/kammerton.js';
+import { bautNebenher, inHaeppchen } from '../world/stubenbau.js';
 import { stubenlicht } from '../world/stubental.js';
 import { firmenwelle } from '../world/wehrschilder.js';
-import { baueHuettenraum, baueKammer, baueVorraum, BLICKE, FAHRT, KAMMER, SCHWELLEN, STANDORTE, TAFEL, type Raumname, type Raumstoff, type Raumteil } from '../world/wehrkammer.js';
+import { BLICKE, FAHRT, huettenschritte, KAMMER, kammerschritte, SCHWELLEN, STANDORTE, TAFEL, type Raumname, type Raumstoff, type Raumteil, vorraumschritte } from '../world/wehrkammer.js';
 import { mulberry } from '../world/wandschaden.js';
 import { OBERFLAECHE } from './oberflaeche.js';
 
@@ -117,8 +118,8 @@ function maleHang(c: Stift, b: number, h: number) {
   c.fillStyle = '#4d5a37'; c.fillRect(0, H + 2, b, h); for (let i = 0; i < 1600; i++) { const y = H + (h - H) * z() ** 1.4, l = 3 + (y - H) * .11; c.strokeStyle = ['#3b472a', '#647044', '#77794f'][Math.floor(3 * z())]!; c.lineWidth = 1 + (y - H) * .008; const x = b * z(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + l * (z() - .5), y - l); c.stroke(); }
 }
 
-function baueStoffe(fertig: Promise<unknown>[], himmel: THREE.Color): Record<Raumstoff, () => THREE.Material> {
-  const draussen = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, color: himmel, toneMapped: false });
+function baueStoffe(fertig: Promise<unknown>[]): Record<Raumstoff, () => THREE.Material> {
+  const draussen = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, toneMapped: false });
   const S = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), licht = (map: THREE.Texture, staerke = 1) => { const m = new THREE.MeshBasicMaterial({ map, toneMapped: false }); m.color.setScalar(staerke); return m; }, lasur = (map: THREE.Texture, rau = 1) => S({ map, transparent: true, depthWrite: false, roughness: rau, polygonOffset: true, polygonOffsetFactor: -1 });
   const naesse = () => lasur(leinwand(1024, 768, maleNaesse), .35), schleier = () => S({ map: leinwand(1024, 768, maleSchleier), alphaTest: .22, side: THREE.DoubleSide, roughness: 1 }), welle = () => lasur(leinwand(512, 384, firmenwelle), .6);
   return {
@@ -129,9 +130,27 @@ function baueStoffe(fertig: Promise<unknown>[], himmel: THREE.Color): Record<Rau
   };
 }
 
+/** Netze und Stoffe der Räume, noch ohne Grafikkarte. Entsteht in Häppchen, das erste Mal schon vor der Tür. */
+class Vorrat {
+  readonly warten: Promise<unknown>[] = [];
+  readonly stoffe = new Map<Raumstoff, THREE.Material>();
+  readonly teile = new Map<Raumname, Raumteil[]>();
+  private readonly machen = baueStoffe(this.warten);
+  *schritte(raum: Raumname): Generator<void, void> {
+    if (!this.teile.has(raum)) this.teile.set(raum, yield* (raum === 'kammer' ? kammerschritte() : raum === 'vorraum' ? vorraumschritte() : huettenschritte(GRUNDRISS)));
+    for (const { stoff } of [...this.teile.get(raum)!, ...(raum === 'kammer' ? [{ stoff: 'epoxid' as const }] : [])]) if (!this.stoffe.has(stoff)) { this.stoffe.set(stoff, this.machen[stoff]()); yield; }
+  }
+  bilder() { return [...this.stoffe.values()].flatMap(m => Object.values(m).filter((w): w is THREE.Texture => w instanceof THREE.Texture && !!w.image)); }
+  fort() { for (const t of [...this.teile.values()].flat()) t.form.dispose(); for (const m of this.stoffe.values()) { for (const w of Object.values(m)) if (w instanceof THREE.Texture) w.dispose(); m.dispose(); } }
+}
+let vorrat: Vorrat | undefined;
+async function nebenher<T>(s: Generator<unknown, T>, abbruch: AbortSignal) { const zurueck = bautNebenher(true); try { return await inHaeppchen(s, abbruch); } finally { zurueck(); } }
+/** Vor der offenen Tür: die Hütte schon bauen, während das Spiel läuft. */
+export function bereiteVor(abbruch: AbortSignal) { vorrat ??= new Vorrat(); void nebenher(vorrat.schritte('huette'), abbruch); }
+
 interface Raumszene { scene: THREE.Scene; bereit: boolean; fort: () => void }
-function baueSzene(raum: Raumname, stoff: (n: Raumstoff) => THREE.Material, l: ReturnType<typeof stubenlicht>): Raumszene {
-  const scene = new THREE.Scene(), g = new THREE.Group(), tag = l.licht, teile: Raumteil[] = raum === 'kammer' ? baueKammer() : raum === 'vorraum' ? baueVorraum() : baueHuettenraum(GRUNDRISS), eigen: { dispose(): void }[] = [];
+function baueSzene(raum: Raumname, teile: readonly Raumteil[], stoffe: ReadonlyMap<Raumstoff, THREE.Material>, l: ReturnType<typeof stubenlicht>): Raumszene {
+  const scene = new THREE.Scene(), g = new THREE.Group(), tag = l.licht, stoff = (n: Raumstoff) => stoffe.get(n)!, eigen: { dispose(): void }[] = [];
   const ohneSchatten = new Set<Raumstoff>(['tafel', 'schirm', 'riss', 'welle', 'ring', 'diode', 'naesse', 'see', 'hang']);
   for (const t of teile) { const n = new THREE.Mesh(t.form, stoff(t.stoff)); n.castShadow = !ohneSchatten.has(t.stoff); n.receiveShadow = true; g.add(n); }
   if (raum === 'kammer') {
@@ -151,7 +170,7 @@ function baueSzene(raum: Raumname, stoff: (n: Raumstoff) => THREE.Material, l: R
   } else {
     L(new THREE.HemisphereLight('#b9c2c6', '#5b5145', .5 * (.35 + .65 * tag)), [0, 1, 0]); const f = GRUNDRISS.fenster, q = GRUNDRISS.hinterfenster; spot(16 * (.12 + .88 * tag), .95, [2.35, 1.75, 844.1 - f.z], [-.4, .1, .9]); spot(7 * (.12 + .88 * tag), .9, [-2.15, 1.5, 844.1 - q.z], [.6, .2, .2]); spot(9 * (.12 + .88 * tag), .8, [2.1, 1.7, -1.9], [-.2, 0, .9]);
   }
-  scene.add(g); return { scene, bereit: false, fort: () => { for (const t of teile) t.form.dispose(); for (const e of eigen) e.dispose(); } };
+  scene.add(g); return { scene, bereit: false, fort: () => { for (const e of eigen) e.dispose(); } };
 }
 
 type Ort = Raumname | 'draussen';
@@ -162,22 +181,25 @@ const weich = (t: number) => t * t * (3 - 2 * t);
 function Raeume({ fahrt, licht, naechster, schleier, onRaum, onDa }: { fahrt: RefObject<Fahrt | null>; licht: { zeit: number; kalendertag: number; geheilt: boolean }; naechster: (r: Raumname) => Raumname | null; schleier: RefObject<HTMLDivElement | null>; onRaum: (r: Ort) => void; onDa: () => void }) {
   const { gl, camera, invalidate } = useThree(), szenen = useRef(new Map<Raumname, Raumszene>()), jetzt = useRef<Raumname>('huette'), bereite = useRef<(r: Raumname) => void>(() => {});
   useLayoutEffect(() => {
-    let da = true; const l = stubenlicht(licht.zeit, licht.kalendertag, licht.geheilt), warten: Promise<unknown>[] = [], machen = baueStoffe(warten, l.farbe.clone().multiplyScalar(.15 + .85 * l.licht)), fertig = new Map<Raumstoff, THREE.Material>(), alle = szenen.current;
-    const stoff = (n: Raumstoff) => { let m = fertig.get(n); if (!m) fertig.set(n, m = machen[n]()); return m; };
-    bereite.current = r => {
-      if (!da || alle.has(r)) return; const s = baueSzene(r, stoff, l); alle.set(r, s);
+    const ende = new AbortController(), l = stubenlicht(licht.zeit, licht.kalendertag, licht.geheilt), himmel = l.farbe.clone().multiplyScalar(.15 + .85 * l.licht), alle = szenen.current, begonnen = new Set<Raumname>(), v = vorrat ?? new Vorrat(); vorrat = undefined;
+    const baue = async (r: Raumname) => {
+      const treibe = r === 'huette' ? inHaeppchen : nebenher; await treibe(v.schritte(r), ende.signal); if (ende.signal.aborted) return;
+      for (const n of ['see', 'hang'] as const) (v.stoffe.get(n) as THREE.MeshBasicMaterial | undefined)?.color.copy(himmel);
+      const s = baueSzene(r, v.teile.get(r)!, v.stoffe, l); alle.set(r, s);
       // Bilder laden, hochreichen und den Schattierer übersetzen, solange der vorige Raum noch steht. Nach fünf Sekunden geht es auch ohne.
-      void Promise.race([Promise.all(warten).then(() => { if (!da) return; for (const m of fertig.values()) for (const w of Object.values(m)) if (w instanceof THREE.Texture && w.image) gl.initTexture(w); return gl.compileAsync(s.scene, camera); }), new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}).then(() => { if (da) { s.bereit = true; invalidate(); } });
+      const vorlauf = Promise.all(v.warten).then(() => treibe((function* () { for (const w of v.bilder()) { gl.initTexture(w); yield; } })(), ende.signal)).then(() => { if (!ende.signal.aborted) return gl.compileAsync(s.scene, camera); });
+      await Promise.race([vorlauf, new Promise(ok => setTimeout(ok, 5000))]).catch(() => {}); if (!ende.signal.aborted) { s.bereit = true; invalidate(); }
     };
+    bereite.current = r => { if (!ende.signal.aborted && !begonnen.has(r)) { begonnen.add(r); void baue(r); } };
     bereite.current('huette'); invalidate();
-    return () => { da = false; for (const s of alle.values()) s.fort(); alle.clear(); for (const m of fertig.values()) { for (const w of Object.values(m)) if (w instanceof THREE.Texture) w.dispose(); m.dispose(); } };
+    return () => { ende.abort(); for (const s of alle.values()) s.fort(); alle.clear(); v.fort(); };
   }, [gl, camera, invalidate, licht]);
   useFrame(({ size }) => {
     const f = fahrt.current, k = camera as THREE.PerspectiveCamera; let anteil = 1, dunkel = 0, schwelle: Ort | null = null;
     if (f) {
       const ruhig = f.eilig || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; f.ab ??= performance.now(); const t = f.eilig || (f.von === 'draussen' && f.phase === 'aus') ? 1 : Math.min(1, (performance.now() - f.ab) / 1000 / (ruhig ? .14 : FAHRT[f.phase]));
       if (f.phase === 'aus') { schwelle = f.nach; anteil = ruhig ? 1 : 1 - weich(t) * .999; dunkel = weich(Math.max(0, (t - .4) / .6));
-        if (t >= 1) { dunkel = 1; if (f.nach === 'draussen') { fahrt.current = null; onRaum('draussen'); } else { bereite.current(f.nach); if (szenen.current.get(f.nach)!.bereit) { jetzt.current = f.nach; f.phase = 'ein'; f.ab = undefined; onRaum(f.nach); schwelle = f.von; anteil = ruhig ? 1 : 0; } } } }
+        if (t >= 1) { dunkel = 1; if (f.nach === 'draussen') { fahrt.current = null; onRaum('draussen'); } else { bereite.current(f.nach); if (szenen.current.get(f.nach)?.bereit) { jetzt.current = f.nach; f.phase = 'ein'; f.ab = undefined; onRaum(f.nach); schwelle = f.von; anteil = ruhig ? 1 : 0; } } } }
       else { schwelle = f.von; anteil = ruhig ? 1 : weich(t); dunkel = 1 - weich(Math.min(1, t / .6)); if (t >= 1) { fahrt.current = null; const n = naechster(jetzt.current); if (n) setTimeout(() => bereite.current(n), 60); onDa(); } }
     }
     const b = BLICKE[jetzt.current], a = (schwelle && SCHWELLEN[jetzt.current][schwelle]) || b, misch = (i: 0 | 1 | 2, was: 'auge' | 'ziel') => a[was][i] + (b[was][i] - a[was][i]) * anteil;
