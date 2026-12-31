@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import {
-  bogen, bahn, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen,
+  type Decke, bogen, bahn, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen,
   kennzeichen, scheibenflicken, tuerblatt, kabeltrommel, mantel, nagel, haken, seil, wandbrett, glas, buecher, aushang, lichtbild, fotos,
   flicken, kehricht, karte, fernglas, stiefel, pritsche, palettenbett, laterne, flaschenofen, topf, kommode, buerotisch, autositz,
   gehoern, netz, leine, wanne, kraeuter, striche, kanister, flasche, radkappe, schildplatte, laufrad, angeln, schluesselbrett, sack,
@@ -123,7 +123,7 @@ export const RAEUME: Record<string, Raumbau> = {
     stelle(b, [.98, 0, -1.72], 0, () => tuerblatt(b, tisch, 1.72, .72));
     laterne(b, .6, tisch, -1.72); fernglas(b, 1.12, tisch, -1.56, .5); buecher(b, 1.5, tisch, -1.78, [0x4a5a45, 0x6b4a35, 0x8a7d62], .2);
     stelle(b, [.86, 0, -.72], .3, () => kabeltrommel(b)); stiefel(b, 1.575, -1.12, -.5);
-    scheibenflicken(b, -1, 1, ['PA4187', 'HE2059', 'LA7312', 'PE845']); pritsche(b, 2.12, -1.05, 0x8d9a7c);
+    scheibenflicken(b, -1, 1, ['PA4187', 'HE2059', 'LA7312', 'PE845']); pritsche(b, 2.12, -1.05, { farbe: 0x8d9a7c, saat: 1 });
     rechts(() => { haken(b, -.75, .1, 1.72, 3); mantel(b, -.28, 1.72, .92, 0x6a7356); seil(b, .06, 1.72, .11); karte(b, .6, 1.34); gehoern(b, .36, 1.78, 1.1); gehoern(b, .62, 1.8, 1.25); gehoern(b, .9, 1.78, 1); });
     return [['kiste', .42, 0, -1.72], ['kiste', .42, KISTE, -1.72, .06], ['kiste', 1.31, 0, -1.72], ['kiste', 1.31, KISTE, -1.72, -.05]];
   },
@@ -132,7 +132,7 @@ export const RAEUME: Record<string, Raumbau> = {
     hinten(() => { nagel(b, 1.35, 2.2); aushang(b, .14, 1.55, .2, .26, 'zeichnung', 12, .05); }); rechts(() => nagel(b, -1.5 + RAUM.stube.t * .18, 2.2));
     kommode(b, .88, -1.88); radkappe(b, .62, .8, -1.82, 0x7b8a4a); for (const [i, f] of [0x6a4a2c, 0x74762f, 0x5a2f2a].entries()) glas(b, .96 + i * .12, .8, -1.94 + i % 2 * .07, f);
     flaschenofen(b, 2.18, -.92); topf(b, 2.12, .741, -.88);
-    stelle(b, [.8, 0, -.78], .7, () => kabeltrommel(b)); pritsche(b, 2.12, .72, 0xc7aab6);
+    stelle(b, [.8, 0, -.78], .7, () => kabeltrommel(b)); pritsche(b, 2.12, .72, { farbe: 0xc7aab6, saat: 2 });
     bogen(b, lack(b, 0xa08a62, .95), .003, [[1.35, 2.2, -2.1], [1.9, 2.13, -1.8], [2.52, 2.2, -1.5]]);
     for (const [i, f] of [0x6f7446, 0x7d6a45, 0x5c6a3f, 0x84703f].entries()) { const u = i / 3; kraeuter(b, 1.5 + u * .85, 2.2 - .05 * Math.sin(Math.PI * (.15 + .7 * u)), -2.0 + u * .5, f); }
     rechts(() => { wandbrett(b, .5, 1.8, .86); for (const [i, f] of [0x7a4a2a, 0x59602f, 0x8a6a3a, 0x4a3527, 0x6f7a3c, 0x8a4a35].entries()) glas(b, .18 + i * .125, 1.8, .11, f);
@@ -145,7 +145,7 @@ export const RAEUME: Record<string, Raumbau> = {
     const tisch = 2 * KISTE + .012;
     schildplatte(b, 1.42, tisch, -1.72); fernglas(b, 1.36, tisch + .003, -1.64, -.4); flasche(b, 1.56, tisch + .003, -1.82);
     stelle(b, [.74, 0, -1.2], 2.2, () => autositz(b)); stiefel(b, 1.22, -1.05, .5); kanister(b, 1.98, 0, -1.98, .1, 0x7a3c30);
-    palettenbett(b, 2.085, -.56, 0x5f7486); scheibenflicken(b, 1, -1, ['A2075', 'EL931', 'UE4408', 'HA712']);
+    palettenbett(b, 2.085, -.56, { farbe: 0x5f7486, muster: 1, saat: 3, flicken: [[.62, .42, .13, 0x6d5a42]] }); scheibenflicken(b, 1, -1, ['A2075', 'EL931', 'UE4408', 'HA712']);
     rechts(() => { angeln(b, .1, 2.12, 2); netz(b, -.05, 1.84, 1, .62); laufrad(b, .82, 1.45); });
     return [['kiste', 1.42, 0, -1.72], ['kiste', 1.42, KISTE, -1.72, .08]];
   },
@@ -155,7 +155,7 @@ export const RAEUME: Record<string, Raumbau> = {
     wandbrett(b, .94, .84, 1.3); for (const o of b.gruppe.children.slice(-5)) o.position.z -= 2.14;
     for (let i = 0; i < 7; i++) flasche(b, .46 + i * .12, .84, -1.966);
     wanne(b, 1.6, -1.56); kanister(b, .64, 0, -1.92, .1, 0x46607a); kanister(b, 1.02, 0, -1.94, -.1, 0xb0a890);
-    palettenbett(b, 2.085, -.24, 0x8a6a58); leine(b, [1.45, 2.12, -2.12], [2.52, 2.08, -.7], [[.22, .34, .5, 0xb3aa98], [.52, .3, .42, 0x8f9aa0], [.8, .32, .62, 0xa58a74]]);
+    palettenbett(b, 2.085, -.24, { farbe: 0x8a6a58, muster: 1, saat: 4, abnutzung: .4 }); leine(b, [1.45, 2.12, -2.12], [2.52, 2.08, -.7], [[.22, .34, .5, 0xb3aa98], [.52, .3, .42, 0x8f9aa0], [.8, .32, .62, 0xa58a74]]);
     rechts(() => { trage(b, .62, 1.72); kennzeichen(b, .6, 1.17, .0045, 'PAHU21', .01); });
     return [['eimer', .6, 0, -.86, .4], ['eimer', .96, 0, -1.14, 1.9]];
   },
@@ -188,9 +188,9 @@ export const RAEUME: Record<string, Raumbau> = {
   almhuette: (b, _, { hinten, links }) => {
     kachelofen(b, -1.92, -1.5, 2.19); scheitholz(b, -1.28, -1.96, 1.3, 8);
     stelle(b, [1.02, 0, -1.32], 0, () => brettertisch(b, 1.4, .74)); stelle(b, [1.02, 0, -.66], 0, () => holzbank(b, 1.3)); buecher(b, .78, .74, -1.3, [0x5a3a30], .3); glas(b, 1.12, .74, -1.42, 0x8a6a3a);
-    stelle(b, [-1.45, 0, .22], 0, () => liege(b, 0x7a4a3c, 'frei'));
+    stelle(b, [-1.45, 0, .22], 0, () => liege(b, { farbe: 0x7a4a3c, muster: 0 }, 'frei'));
     hinten(() => {
-      wandbrett(b, -.62, 1.3, 1.06); for (let i = 0; i < 6; i++) tasse(b, -1.03 + i * .16, 1.3, .11, [0xd0c8b3, 0x5f7486, 0xd0c8b3, 0x9a4a3a, 0xd0c8b3, 0x7b8a5a][i]!, .6 + (i % 3) * .4);
+      wandbrett(b, -.62, 1.3, 1.06); for (let i = 0; i < 6; i++) tasse(b, -1.03 + i * .16, 1.3, .11, [0xd0c8b3, 0x5f7486, 0xd0c8b3, 0x9a4a3a, 0xd0c8b3, 0x7b8a5a][i]!, .6 + (i % 3) * .4, { mass: [1, .92, 1.1, 1, .88, 1.05][i], henkel: i !== 4 });
       wandbrett(b, -.62, 1.68, 1.06); topf(b, -.94, 1.68, .115, 0x7d8a8f); topf(b, -.62, 1.68, .115, 0x8a5a48); for (const [i, f] of [0x6a4a2c, 0x59602f].entries()) glas(b, -.36 + i * .13, 1.68, .11, f);
       lichtbild(b, .09, 1.74, .2, .15, [.1, .25, .4]); aushang(b, .08, 1.36, .16, .22, 'zettel', 44, .03);
     });
@@ -200,8 +200,12 @@ export const RAEUME: Record<string, Raumbau> = {
   /** Wo früher Stühle waren, stehen Pritschen in zwei Reihen, eine ist frei. Wer Wache hat, dessen Decke liegt noch, wie er aufgestanden ist. */
   'terrasse-saal': (b, _, { hinten, links }) => {
     hinten(() => { lichtbild(b, -1.62, 1.66, .34, .24, [.05, .1, .6]); lichtbild(b, -1.16, 1.58, .22, .28, [.5, .1, .28], -.06); aushang(b, -.52, 1.6, .5, .38, 'karte', 51, .02); });
-    const reihe: [number, number, number, 'frei' | 'glatt' | 'zerwuehlt'][] = [[-1, -1.7, 0x6f4f42, 'zerwuehlt'], [-1, -.76, 0x5f7486, 'frei'], [-1, .18, 0x7c7350, 'glatt'], [1, -1.7, 0x4f5b4a, 'glatt'], [1, -.76, 0x8a6a58, 'zerwuehlt'], [1, .18, 0x5b5f78, 'glatt']];
-    for (const [s, z, farbe, zustand] of reihe) stelle(b, [s * 1.55, 0, z], s < 0 ? 0 : Math.PI, () => liege(b, farbe, zustand));
+    const reihe: [number, number, 'frei' | 'glatt' | 'zerwuehlt', Decke][] = [
+      [-1, -1.7, 'zerwuehlt', { farbe: 0x6f4f42, muster: 2, saat: 1 }], [-1, -.76, 'frei', { farbe: 0x5f7486, muster: 1 }],
+      [-1, .18, 'glatt', { farbe: 0x7c7350, muster: 1, saat: 3, abnutzung: .3, flicken: [[.55, .4, .14, 0x5a3f34]] }], [1, -1.7, 'glatt', { farbe: 0x4f5b4a, muster: 2, saat: 4 }],
+      [1, -.76, 'zerwuehlt', { farbe: 0x8a6a58, muster: 1, saat: 5, abnutzung: .5 }], [1, .18, 'glatt', { farbe: 0x5b5f78, gewebe: 'loden', saat: 6, flicken: [[.3, .62, .12, 0x6f6450]] }],
+    ];
+    for (const [s, z, zustand, decke] of reihe) stelle(b, [s * 1.55, 0, z], s < 0 ? 0 : Math.PI, () => liege(b, decke, zustand));
     stelle(b, [0, 0, -1.8], 0, () => stuhlstapel(b, 6)); stiefel(b, -.4, -1.32, .3); stiefel(b, .4, .02, 2.9); sack(b, .3, .1, -1.16, 0x7b6a4a, .5);
     haengelaterne(b, .02, 1.66, -.8, 2.24, .8);
     links(() => { haken(b, .35, 1.95, 1.74, 5); mantel(b, .82, 1.74, .84, 0x6a5a44); mantel(b, 1.47, 1.74, .9, 0x4b5648); });
@@ -240,7 +244,7 @@ export const RAEUME: Record<string, Raumbau> = {
   /** Der Ofen ist noch lau, Holz liegt daneben: Wer geht, legt nach. Die Stellhebel führen zu Weichen, die keiner mehr stellt. */
   blockstelle: (b, _, { hinten }) => {
     stelle(b, [.32, 0, -1.22], 0, () => hebelbank(b, 5)); flaschenofen(b, -1.6, -.92, -2.06, .3); topf(b, -1.54, .741, -.86, 0x5f7486);
-    scheitholz(b, -1.3, -1.44, .9, 4); stelle(b, [-1.86, 0, .02], Math.PI / 2, () => holzbank(b, .9)); haengelaterne(b, -.38, 1.66, -1.17, 2.24, .5);
+    scheitholz(b, -1.3, -1.44, .9, 4, .32, { fehlt: 3 }); stelle(b, [-1.86, 0, .02], Math.PI / 2, () => holzbank(b, .9)); haengelaterne(b, -.38, 1.66, -1.17, 2.24, .5);
     hinten(() => { gleistafel(b, -1.08, 1.56); aushang(b, -.42, 1.42, .2, .27, 'zettel', 61, -.03); aushang(b, .06, 1.6, .24, .36, 'kalender', 63, .02); });
     return [['eimer', -1.22, 0, -.62, .6]];
   },
