@@ -89,6 +89,39 @@ Achtung beim Umstellen: `direktGereinigt` in `src/spiel/auftraege.ts` hängt am 
 
 Die Pegelwartin sagt nicht mehr „Heilen Sie ihn bloß nicht“, sondern „Der wird nicht mehr gesund.“ Fragt man nach, erklärt sie die Regel: „Bei den kleinen Tieren hilft das. Aber der Flussvater hat zu viel davon in sich.“
 
+### 6. Nachtrag: Kolbinger, Eizählerin und drei Meldungen
+
+Nummern laufen aus Teil 1 weiter. Auch diese Sätze sind noch nicht eingesetzt.
+
+**8. `content/gespraeche/kolbinger.json`**, questsprache › nach-dachs-feuer, Fassung 1
+- Alt: Das Speisewasser, das Winterhaar und die Stammkarte, die würd ich mitnehmen. Vielleicht geht’s dann auch ohne Gewalt.
+- Neu: Das Speisewasser, das Winterhaar und die Stammkarte heben Sie auf. Wenn er tot ist, werden die anderen Tiere damit wieder gesund.
+
+**9. `content/gespraeche/kolbinger.json`**, nach-dachs-feuer, Fassung 1 (Grundfassung, gleicher Fehler)
+- Alt: Und wenn es anders geht als mit Gewalt, dann, na ja. Das sehen Sie dann schon.
+- Neu: Gesund wird der nicht mehr, gell? Dann machen Sie es wenigstens schnell.
+
+**10. `content/auftraege/feuer-aus.json`**, text (gleicher Fehler)
+- Alt: Und wenn es anders geht als mit Gewalt, dann, na ja. Das sehen Sie dann schon.
+- Neu: Gesund wird der nicht mehr, gell? Dann machen Sie es wenigstens schnell.
+
+**11. `content/gespraeche/eizaehlerin.json`**, s4, erste Antwort
+- Alt: „Die Brutmutter ist doch wieder gesund.“
+- Neu: „Die Jungen sind doch jetzt gesund.“
+
+Zu 8: `tests/geschichte.test.ts` (Zeile 98, `probenhinweis`) verlangt den alten Satz wörtlich und muss mit. Der Dachs in diesem Gespräch ist der Werksleib, also der Regent im Kesselhaus. Er ist nicht der gestrichene Nebenboss Grabdachs und bleibt.
+
+Zu 11: `s4-gesund` („Die schon. Aber am Abend war es hier einmal so laut …“) passt unverändert als Erwiderung.
+
+| Nr. | Meldung im Spiel | Platzhalter | Neu |
+|---|---|---|---|
+| 12 | Ein Tier erlöst | Das Tier ist erlöst. | Das Tier ist erlöst. Der Pilz ist mit ihm gestorben. |
+| 12 | Mehrere Tiere erlöst, falls gebraucht | – | {anzahl} Tiere sind erlöst. Der Pilz ist mit ihnen gestorben. |
+| 13 | Zusatz hinter dem Tiernamen in der Liste | erlöst | erlöst (bleibt, die Meldung davor erklärt das Wort) |
+| 14 | Fund am Quelltopf | Sie nehmen den Gleiter mit. | Im Geweih hängt ein Gleiter. Springen Sie damit von einer hohen Kante, dann öffnet er sich von selbst und trägt Sie. |
+
+Zu 14: Der Satz stimmt nur, wenn der Gleiter ab dem Fund funktioniert. Heute gibt ihn `gleiterFrei` in `src/spieler/gleiten.ts` erst nach dem ersten Regenten frei, unabhängig vom Fund. `src/ui/MenueBeutel.tsx` (Zeile 66) sagt im Beutel noch „Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.“ Wird der Fund zur Freigabe, dort: „Öffnet sich von selbst, wenn Sie tief fallen. Springen klappt ihn wieder zusammen.“
+
 ## Paket 52 — Parade nachgerechnet (D1111), 24.12.2026
 
 **Commit:** Betreff „D1111“. Nur Bot, neues Werkzeug und Test; **im Spiel ändert sich nichts.**

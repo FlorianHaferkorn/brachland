@@ -10,7 +10,7 @@ import { LOHN, LOHN_AN, freigaben, gleiterNachLohn } from '../src/spiel/regenten
 import { exportiere, importiere } from '../src/spiel/speicherformat.js';
 import { LEERER_STAND, ergaenzeStand, type Spielstand } from '../src/spiel/spielstand.js';
 import { verhaerteterZu } from '../src/spiel/verhaertete.js';
-import { gleiterFrei } from '../src/spieler/gleiten.js';
+import { GLEIT_AB, GLEIT_SINKEN, gleitSchritt, gleiterFrei, neuerFall } from '../src/spieler/gleiten.js';
 
 const QUELLTOPF = 'verhaertet:quelltopf', FLUSSVATER = { id: 'flussvater', reinkulturen: ['a', 'b', 'c'] };
 const stand = (neu: Partial<Spielstand> = {}): Spielstand => ({ ...structuredClone(LEERER_STAND), region: 'oental', ...neu });
@@ -47,6 +47,31 @@ test('Mit der Regel gibt der Regent keinen Gleiter, das Grathorn schon, in jeder
   assert.equal(frei(treffe(stand(), 'steht', true).stand), false);
   assert.equal(frei(treffe(stand(), 'getoetet', true, 'grathorn:1:2').stand), false, 'ein gewöhnliches Grathorn trägt nichts');
 });
+
+test('Was der Fund verspricht, stimmt: Der Gleiter trägt sofort, öffnet sich von selbst, und Springen klappt ihn zusammen', () => {
+  assert.equal(LOHN.gleiter.hinweis, 'Im Geweih hängt ein Gleiter. Springen Sie damit von einer hohen Kante, dann öffnet er sich von selbst und trägt Sie.');
+  const nachSieg = sieg(stand(), true), fund = treffe(nachSieg, 'erloest', true).stand;
+  const falle = (s: Spielstand, tief: number, falten = false) =>
+    gleitSchritt(neuerFall(100), { y: 100 - tief, steigen: -12, amBoden: false, gesperrt: false, frei: frei(s), falten });
+  assert.deepEqual([falle(fund, GLEIT_AB).gleitet, falle(fund, GLEIT_AB).steigen], [true, -GLEIT_SINKEN]);
+  assert.equal(falle(fund, GLEIT_AB - .5).gleitet, false, 'nicht bei einem kleinen Sprung');
+  assert.equal(falle(fund, 20, true).gleitet, false, 'Springen klappt ihn zusammen');
+  for (const s of [stand(), nachSieg]) assert.equal(falle(s, 20).gleitet, false, 'vor dem Fund trägt nichts, auch nicht nach dem Regenten');
+  // Der Fund kommt mit dem Beutel aus den Folgen des Kampfs in den Spielstand.
+  assert.match(readFileSync('src/main.tsx', 'utf8'), /const beutel = \{ \.\.\.folgen\.stand\.beutel \};/);
+});
+
+for (const [adresse, soll] of [['?', 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.'],
+  ['?regentenlohn=1', 'Öffnet sich von selbst, wenn Sie tief fallen. Springen klappt ihn wieder zusammen.']] as const) {
+  test(`Der Beutel sagt mit der Adresse ${adresse}, wann der Gleiter aufgeht`, () => {
+    const aus = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+      Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/' + process.argv[1]) });
+      const { readFileSync } = await import('node:fs');
+      const { gegenstandsinfo } = await import('./src/ui/MenueBeutel.tsx');
+      console.log(gegenstandsinfo(JSON.parse(readFileSync('content/gegenstaende/gleiter.json', 'utf8'))).kontext);`, adresse], { encoding: 'utf8' });
+    assert.equal(aus.trim(), soll);
+  });
+}
 
 /** Ein Sieg am Wehr wie im Spiel: Adresse, `wehrsieg`, `{ ...alt, ...neu }` wie `standMit` in `main.tsx`, Speicherrunde. */
 const SPIELWEG = `
