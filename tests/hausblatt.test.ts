@@ -25,7 +25,7 @@ import { Kameradach } from '../src/spieler/kameradach.js';
 import { zerlegeBaender } from '../src/world/baender.js';
 import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
 import { himmelsfenster, SCHATTENANTEIL, STREUFAKTOR, streulichtAmHaus } from '../src/world/hauslicht.js';
-import { GLAS_F0, spiegelbaeume } from '../src/world/hausglas.js';
+import { GLAS_F0, GLASPROBE, spiegelbaeume } from '../src/world/hausglas.js';
 import { blenderBaum, type PropInstanz } from '../src/world/props.js';
 import { agxMitLook } from '../src/scenes/tonwert.js';
 import { mitTallicht } from '../src/world/milbingerlicht.js';
@@ -1098,6 +1098,12 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
       m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms,undefined as unknown as THREE.WebGLRenderer);
       const durch=sh.fragmentShader.indexOf('float durchGlas'), deckung=sh.fragmentShader.indexOf('diffuseColor.a = 1.-offenScheibe');
       assert(durch>0 && deckung>durch && deckung<sh.fragmentShader.indexOf('#include <opaque_fragment>'));
+      // D1757: Die Scheibe spiegelt die Aufnahme vor dem Haus und kennt die Höhe des Vorplatzes.
+      const u=sh.uniforms as Record<string,{value:unknown}>;
+      assert(u.uGlasBild===GLASPROBE.karte && u.uGlasOrt===GLASPROBE.mitte && u.uGlasBereit===GLASPROBE.bereit);
+      assert.equal(u.uGlasBoden.value,haus.lage.y);
+      const spiegel=sh.fragmentShader.indexOf('textureLod(uGlasBild');
+      assert(spiegel>durch && spiegel<deckung);
     }
     const {dach,tritt}=hausauflage(haus);
     assert(dach.attributes.position.count>0 && tritt.attributes.position.count>0);

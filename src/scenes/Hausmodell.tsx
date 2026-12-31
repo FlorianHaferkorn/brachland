@@ -1,7 +1,8 @@
 /** D1721. Nur über den Adressschalter vor dem Aufbau der Welt geladen.
  * Ein Haus wird erst mit vollständigem Register und Werkstoffen freigegeben. */
 import * as THREE from 'three';
-import { useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ortsakten } from '#ortsakten';
@@ -11,11 +12,11 @@ import { bindeOrtlicht, meldeOrtsraum, ortsraum } from '../world/ortlicht.js';
 import { musterhausRunde } from '../spiel/region.js';
 import { hausboden } from '../world/hausboden.js';
 import { hausanschluss } from '../world/hausanschluss.js';
-import { alsScheibe, spiegelbaeume } from '../world/hausglas.js';
+import { alsScheibe, GLASPROBE, spiegelbaeume } from '../world/hausglas.js';
 import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
 import { Hausblatt, Hausvorlage, Reihenblatt, Reihenlicht } from '../data/schema.js';
 import type { Kameradach } from '../spieler/kameradach.js';
-import { mitRegenfilm } from '../world/regenmaterial.js';
+import { mitRegenfilm, SPIEGELMATERIAL } from '../world/regenmaterial.js';
 import { hausabstand } from '../world/haussaumplan.js';
 import { hauslage, pruefeEinbau, pruefeHausdaten, stufenanteil, type Hauslage } from '../world/hauslage.js';
 import { ladeHausstoffe } from '../world/hausstoffe.js';
@@ -32,7 +33,7 @@ import { ladeBild } from '../world/bildspeicher.js';
 import { krautMaterial } from './Hofkraut.js';
 import { istAus } from './abschalter.js';
 import { useSpielbild } from './spielbild.js';
-import { useWasserUmgebung } from './WasserUmgebung.js';
+import { bauePfuetzenprobe, useWasserUmgebung } from './WasserUmgebung.js';
 
 type Ortslage = (id: string) => [number,number] | undefined;
 
@@ -500,7 +501,7 @@ function pflanzen(haeuser: Haus[], props: PropInstanz[], feld: HoehenFeld) {
     if (modell.probe.stoff && modell.probe.glas) {
       const baeume = spiegelbaeume(l,props);
       for (const s of modell.stufen) for (const m of s.stoffe) {
-        if (m.transparent && !m.userData.scheibe) m.userData.spiegelbaeume = baeume;
+        if (m.transparent) { m.userData.spiegelbaeume = baeume; m.userData.boden = l.y; }
       }
     }
   }
@@ -547,6 +548,25 @@ export function hausauflage({lage:l,modell}: Haus) {
 /** Dieselbe gefilterte Himmelsaufnahme wie auf den Gewässern, ohne eigene Kamera. */
 function Glashimmel({stoff}: {stoff: THREE.MeshStandardMaterial}) {
   useWasserUmgebung(stoff);
+  return null;
+}
+
+/** D1757. Der Würfel steht 3 m vor der freien Hausecke, von dort sind Straßenseite und Giebel frei. Eine Seite pro Bild,
+ * danach Pause: Der Wald steht still, nur das Tageslicht wandert. Setzungen: 45 m Reichweite, Erneuerung nach 4 s und dann alle 20 s. */
+function Glasspiegel({lage:l}: {lage: Hauslage}) {
+  const aufnahme = useMemo(()=>{
+    const [x,z] = l.welt(l.b.laenge/2+3,l.b.breite/2+3);
+    return { probe:bauePfuetzenprobe(GLASPROBE,SPIEGELMATERIAL), ort:new THREE.Vector3(x,l.y,z), seite:0, zahl:0, naechste:0 };
+  },[l]);
+  useEffect(()=>()=>aufnahme.probe.dispose(),[aufnahme]);
+  useFrame(({gl,scene,camera,clock})=>{
+    const a = aufnahme, jetzt = clock.elapsedTime;
+    if (a.seite===0 && (jetzt<a.naechste || camera.position.distanceTo(a.ort)>45)) return;
+    a.probe.schritt(gl,scene,jetzt,a.ort,()=>l.y+2.2);
+    if (++a.seite<6) return;
+    a.seite = 0;
+    a.naechste = jetzt+(a.zahl++ ? 20 : 4);
+  },-0.1);
   return null;
 }
 
@@ -607,7 +627,8 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
   });
   return <>
     {probe.stoff && probe.glas && stufen.map(s=>s.stoffe.map(m=>
-      m.transparent && !m.userData.scheibe && <Glashimmel key={m.uuid} stoff={m} />))}
+      m.transparent && <Glashimmel key={m.uuid} stoff={m} />))}
+    {haus.modell.vorlage && probe.glas && !probe.brechung && ORTSPARAMETER.get('glasprobe')!=='0' && <Glasspiegel lage={l} />}
     <group name={l.b.spiel.name} matrix={bau.matrix} matrixAutoUpdate={false} dispose={null}>
       {haus.modell.efeu && <primitive object={haus.modell.efeu.karten} />}
       {haus.modell.laub && <primitive object={haus.modell.laub} />}
