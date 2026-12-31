@@ -94,7 +94,7 @@ import { grasflaeche } from '../world/grasfluss.js';
 import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js';
 import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
-import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, foersterTageslicht, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
+import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, foersterTageslicht, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, WIESENHELLE, WIESENNACHT, wiesentiefe, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
 import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
@@ -5196,14 +5196,19 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
     const amHof = hofgiebel ? (1 - THREE.MathUtils.smoothstep(
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
+    const misch = THREE.MathUtils.lerp;
     const amMoor = moorzeit === undefined ? 0 : abendstunde(moorzeit) * abendnaehe(p.x, p.z);
     const amFoerster = foersterlicht ? milbingerLichtanteil(FOERSTER_RAHMEN, p.x, p.z, Infinity) : 0;
     const anSiedlung = amFoerster || (siedlungslicht && SIEDLUNGSRAHMEN_AN ? milbingerLichtanteil(SIEDLUNG_RAHMEN, p.x, p.z, s.sonneStaerke) : 0);
     const ort = s.kalender ? 0 : amMoor || amHof || anSiedlung || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
     LOOK_MILDE.value = amMoor || amHof ? 0 : anSiedlung;
-    if (foersterlicht) ORTSWIESE.value.set(1, 1, 1).lerp(FOERSTER_WIESE, amMoor || amHof ? 0 : amFoerster);
+    if (bezug) {
+      ORTSWIESE.value.set(1, 1, 1).lerp(FOERSTER_WIESE, amMoor || amHof ? 0 : amFoerster);
+      WIESENHELLE.value = 1 + (WIESENNACHT - 1) * amFoerster * (1 - wiesentiefe(s.sonneStaerke, bezug.sonneStaerke));
+    }
+    // D1816: Das Himmelsfoto zeigt einen Tag. Am Försterhaus stand es auch nachts, die Scheiben spiegelten einen hellgrauen Himmel.
+    const himmelsteil = amFoerster && !amMoor && !amHof ? ort * THREE.MathUtils.smoothstep(s.sonneStaerke, 1.6, 3.2) : ort;
     const tageslicht = amMoor ? MOORABEND : amHof ? hoflicht : amFoerster && foersterlicht ? foersterlicht : anSiedlung && siedlungslicht ? siedlungslicht : strassenlicht;
-    const misch = THREE.MathUtils.lerp;
     l.position.set(p.x + misch(s.sonnenstand[0], tageslicht.sonnenstand.x, ort),
       p.y + misch(s.sonnenstand[1], tageslicht.sonnenstand.y, ort), p.z + misch(s.sonnenstand[2], tageslicht.sonnenstand.z, ort));
     l.target.position.copy(p);
@@ -5247,7 +5252,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       const richtung: THREE.Vector3 = u.sonnenrichtung.value;
       richtung.copy(l.position).sub(p).normalize();
       u.sonnenfarbe.value.copy(l.color);
-      u.zenit.value.lerpColors(lichtbasis.zenit, tageslicht.himmel, ort);
+      u.zenit.value.lerpColors(lichtbasis.zenit, tageslicht.himmel, himmelsteil);
       u.horizont.value.lerpColors(lichtbasis.horizont, tageslicht.dunst, ort);
       u.dunst.value.lerpColors(lichtbasis.nebel, tageslicht.dunst, ort);
       const versatz: THREE.Vector3 | undefined = fernMaterial.uniforms.uDunstversatz?.value;
@@ -5260,7 +5265,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
         fern.uFernDirekt.value.copy(l.color).multiplyScalar(l.intensity / Math.PI);
         if (h) fern.uFernUmfeld.value.copy(h.color).multiplyScalar(h.intensity / Math.PI);
       }
-      himmel.userData.ortsfotoAnteil = amHof ? .78 * amHof : ort;
+      himmel.userData.ortsfotoAnteil = amHof ? .78 * amHof : himmelsteil;
     }
     if (regenlicht) {
       // Das Ortslicht wird in jedem Bild neu gesetzt. Die Bilduhr steht in der Pause (D1096).

@@ -26,7 +26,7 @@ import { Kameradach } from '../src/spieler/kameradach.js';
 import { zerlegeBaender } from '../src/world/baender.js';
 import { baueFeldwegrelief } from '../src/world/feldwegrelief.js';
 import { himmelsfenster, SCHATTENANTEIL, STREUFAKTOR, streulichtAmHaus } from '../src/world/hauslicht.js';
-import { GLAS_F0, GLASPROBE, spiegelbaeume } from '../src/world/hausglas.js';
+import { GLAS_F0, GLASPROBE, spiegelbaeume, stelleStubenlicht, STUBENLICHT } from '../src/world/hausglas.js';
 import { blenderBaum, type PropInstanz } from '../src/world/props.js';
 import { agxMitLook } from '../src/scenes/tonwert.js';
 import { mitTallicht } from '../src/world/milbingerlicht.js';
@@ -1222,6 +1222,13 @@ test('Försterhaus aus der Blender-Vorlage steht auf seinem Grundriss, auch nebe
     });
     vorn.sort((a,b)=>a-b);
     assert(vorn.length>500 && vorn[Math.floor(vorn.length/2)]!>.1,'Laube zu dunkel gebacken');
+    // D1816. Hinter jeder Scheibe liegt ein Raum. Licht brennt abends nur in der bewohnten Stube im Erdgeschoss, am Tag nirgends.
+    const raum=modell.stufen[0]!.gruppe.getObjectByName('Fensterraum') as THREE.Mesh, lampe=raum.geometry.getAttribute('raumLampe'), ecke=raum.geometry.getAttribute('position');
+    assert(ecke.count>=4*8,'Fenster ohne Raum');
+    let hell=0;
+    for(let i=0;i<ecke.count;i++) if(lampe.getW(i)>0) { hell++; assert(ecke.getY(i)<2.6 && ecke.getX(i)<8,'Lampe in einem unbewohnten Raum'); }
+    assert(hell>=8 && hell<=.5*ecke.count);
+    for(const [fenster,soll] of [[.12,0],[.20,0],[.45,1],[.86,1]] as const) { stelleStubenlicht(fenster); assert.equal(STUBENLICHT.value,soll); }
     // D1765. Bewuchs aus der Blender-Szene: vollständig geladen, der Antritt zur Tür bleibt frei, Kies und Saum des Hauses bestehen weiter.
     const garten=modell.garten;
     assert(garten && 'staemme' in garten);

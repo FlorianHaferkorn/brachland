@@ -6,6 +6,8 @@ import { impostorAnsicht, impostorFarbe } from './impostor.js';
 import { blenderBaum, type PropInstanz } from './props.js';
 import { GRASNARBE_AN, GRASNARBEN_ALBEDO } from './bodenmaterial.js';
 import type { Hauslage } from './hauslage.js';
+import type { Hausrand } from '../data/schema.js';
+import { REGENHIMMEL } from './regenlicht.js';
 import type { WasserReflexProbe } from './bandmaterial.js';
 
 /** Ein Würfel für das nächste übertragene Haus (D1757), aufgenommen wie der Pfützenspiegel (D1666). */
@@ -193,4 +195,141 @@ export function alsScheibe(m: THREE.MeshPhysicalMaterial) {
         outgoingLight /= max(.0001,diffuseColor.a);
         #include <opaque_fragment>`);
   };
+}
+
+/** D1816: Lampe in der bewohnten Stube, 0 am Tag, 1 ab der Dämmerung. Folgt `Stimmung.fenster` (D134), das am Vormittag bei 0,2 liegt. */
+export const STUBENLICHT = { value: 0 };
+export const stelleStubenlicht = (fenster: number) => { STUBENLICHT.value = THREE.MathUtils.smoothstep(fenster, .23, .42); };
+type Raum = NonNullable<Hausrand['raeume']>[number];
+/** Petroleumlicht wie `GLUT_FARBE` der übrigen Häuser, etwas satter, weil hier der Raum selbst beschienen wird. */
+const LAMPE = 'vec3(1.,.60,.27)';
+
+const imRaum = (r: Raum, p: THREE.Vector3, rand: number) => p.x > r.von[0] - rand && p.x < r.bis[0] + rand
+  && p.y > r.von[1] && p.y < r.bis[1] && p.z > r.von[2] && p.z < r.bis[2] + rand;
+
+/** Gardine, Rahmen und Beschläge auf der Stubenseite des Glases bekommen das Lampenlicht ab. */
+export function mitStubenlicht(g: THREE.BufferGeometry, matrix: THREE.Matrix4, m: THREE.MeshStandardMaterial, raeume: readonly Raum[]) {
+  const pos = g.getAttribute('position'), p = new THREE.Vector3(), an = new Float32Array(pos.count);
+  const hell = raeume.filter(r => r.lampe);
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+    an[i] = hell.some(r => imRaum(r, p, 0)) ? 1 : 0;
+  }
+  g.setAttribute('stubenseite', new THREE.BufferAttribute(an, 1));
+  const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => schluessel + '-stubenlicht';
+  m.onBeforeCompile = (sh, gl) => {
+    vorher.call(m, sh, gl);
+    sh.uniforms.uStubenlicht = STUBENLICHT;
+    sh.vertexShader = 'attribute float stubenseite; varying float vStubenseite;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStubenseite = stubenseite;');
+    sh.fragmentShader = 'uniform float uStubenlicht; varying float vStubenseite;\n' + sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb*${LAMPE}*(.62*vStubenseite*uStubenlicht);`);
+  };
+}
+
+/** D1816: Hinter den Fenstern der Vorlage lag nichts, die Scheiben waren schwarze Löcher. Je Fenster steht jetzt eine Fläche knapp
+ * hinter der Gardine. Ihr Bildpunkt verfolgt den Blick in den Raum aus der Hausakte: Wände, Dielen, Decke, Tür, Schrank und Tisch
+ * mit richtiger Parallaxe, ein Zeichenaufruf für das ganze Haus. Am Tag kommt das Licht durchs Fenster und fällt mit dem Abstand ab,
+ * abends brennt nur in der bewohnten Stube die Lampe. Näherungen: ein Fenster je Raum beleuchtet, keine Schatten der Möbel. */
+export function fensterraum(glas: readonly THREE.Mesh[], raeume: readonly Raum[]) {
+  const kaesten: { box: THREE.Box3; quer: boolean; raum: Raum }[] = [];
+  const dreieck = [0, 1, 2].map(() => new THREE.Vector3()), mitte = new THREE.Vector3();
+  for (const o of glas) {
+    const pos = o.geometry.getAttribute('position'), ix = o.geometry.index;
+    for (let i = 0; i < (ix?.count ?? pos.count); i += 3) {
+      dreieck.forEach((p, k) => p.fromBufferAttribute(pos, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld));
+      const box = new THREE.Box3().setFromPoints(dreieck), mass = box.getSize(new THREE.Vector3());
+      const quer = mass.x < mass.z;
+      box.getCenter(mitte);
+      const raum = raeume.find(r => imRaum(r, mitte, .05));
+      if (!raum) throw Error('Fenster ohne Raum in der Hausakte bei ' + mitte.toArray().map(v => v.toFixed(2)));
+      // Zwei Flügel eines Fensters sind höchstens 1,3 m auseinander, zwei Fenster mindestens 3 m.
+      const kasten = kaesten.find(k => k.raum === raum && k.quer === quer && k.box.getCenter(new THREE.Vector3()).distanceTo(mitte) < 1.4);
+      if (kasten) kasten.box.union(box); else kaesten.push({ box, quer, raum });
+    }
+  }
+  const ort: number[] = [], lot: number[] = [], von: number[] = [], bis: number[] = [], lampe: number[] = [], fenster: number[] = [], index: number[] = [];
+  for (const { box, quer, raum } of kaesten) {
+    const c = box.getCenter(new THREE.Vector3()), n = quer ? [-1, 0, 0] : [0, 0, 1];
+    const [b, h] = [1.35, .95], tief = .17, nr = ort.length / 3;
+    for (const [a, y] of [[-b, -h], [b, -h], [b, h], [-b, h]]) {
+      ort.push(quer ? c.x + tief : Math.min(raum.bis[0] - .01, Math.max(raum.von[0] + .01, c.x + a)), Math.max(raum.von[1] + .01, Math.min(raum.bis[1] - .01, c.y + y)),
+        quer ? Math.min(raum.bis[2] - .2, Math.max(raum.von[2] + .01, c.z + a)) : c.z - tief);
+      lot.push(...n); von.push(...raum.von); bis.push(...raum.bis); fenster.push(...c.toArray());
+      lampe.push(...(raum.lampe ?? [(raum.von[0] + raum.bis[0]) / 2, 1.8 + raum.von[1], (raum.von[2] + raum.bis[2]) / 2]), raum.lampe ? 1 : 0);
+    }
+    index.push(nr, nr + 1, nr + 2, nr, nr + 2, nr + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, werte, zahl] of [['position', ort, 3], ['normal', lot, 3], ['raumVon', von, 3], ['raumBis', bis, 3], ['raumLampe', lampe, 4], ['raumFenster', fenster, 3]] as const)
+    g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(werte), zahl));
+  g.setIndex(index);
+  const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const zeilen = ['vec3 vRaumOrt', 'vec3 vRaumAuge', 'vec3 vRaumVon', 'vec3 vRaumBis', 'vec4 vRaumLampe', 'vec3 vRaumFenster', 'vec3 vRaumLot'].map(v => `varying ${v};\n`).join('');
+  m.customProgramCacheKey = () => 'fensterraum';
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uStubenlicht = STUBENLICHT;
+    sh.uniforms.uRaumHimmel = { value: REGENHIMMEL };
+    sh.vertexShader = 'attribute vec3 raumVon, raumBis, raumFenster; attribute vec4 raumLampe;\n' + zeilen + sh.vertexShader
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vRaumOrt = position; vRaumAuge = (inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
+        vRaumVon = raumVon; vRaumBis = raumBis; vRaumLampe = raumLampe; vRaumFenster = raumFenster; vRaumLot = normal;`);
+    sh.fragmentShader = 'uniform float uStubenlicht; uniform vec3 uRaumHimmel;\n' + zeilen + `
+      // Strahl gegen einen Kasten von außen, Eintritt in m oder -1.
+      float moebel(vec3 o, vec3 d, vec3 a, vec3 b, inout vec3 n) {
+        vec3 t0 = (a-o)/d, t1 = (b-o)/d, nah = min(t0,t1), fern = max(t0,t1);
+        float t = max(nah.x,max(nah.y,nah.z));
+        if (t<0. || t>min(fern.x,min(fern.y,fern.z))) return -1.;
+        n = -sign(d)*step(vec3(t),nah);
+        return t;
+      }
+    ` + sh.fragmentShader.replace('#include <color_fragment>', `
+      vec3 o = vRaumOrt, d = normalize(vRaumOrt-vRaumAuge);
+      d += vec3(lessThan(abs(d),vec3(1e-4)))*1e-4;
+      vec3 weg = (mix(vRaumVon,vRaumBis,step(vec3(0.),d))-o)/d;
+      float t = min(weg.x,min(weg.y,weg.z));
+      vec3 n = -sign(d)*vec3(lessThanEqual(weg,vec3(t)));
+      vec3 p = o+d*t, q = p-vRaumVon;
+      vec3 ton;
+      if (n.y>.5) ton = vec3(.17,.115,.07)*(.8+.35*fract(sin(floor(q.x/.19)*17.3)*43.7))*(1.-.6*step(.94,fract(q.x/.19)));
+      else if (n.y<-.5) ton = vec3(.23,.165,.105)*(1.-.5*step(.78,fract(q.x/.85)));
+      else {
+        float laengs = abs(n.z)>.5 ? q.x : q.z;
+        ton = q.y<1.05 ? vec3(.20,.135,.08)*(1.-.45*step(.92,fract(laengs/.16))) : vec3(.42,.365,.28);
+        ton *= 1.-.5*step(1.0,q.y)*step(q.y,1.07);
+        // Tür in der Rückwand
+        if (abs(n.z)>.5 && abs(laengs-.85)<.48 && q.y<2.05) ton = vec3(.115,.075,.045)*(abs(laengs-.85)>.42 || q.y>1.99 ? 1.7 : 1.);
+      }
+      vec3 nm;
+      float breit = vRaumBis.x-vRaumVon.x;
+      vec3 s = vec3(vRaumVon.x+.68*breit,vRaumVon.y,vRaumVon.z);
+      float ts = moebel(o,d,s-vec3(.55,0.,0.),s+vec3(.55,1.86,.52),nm);
+      if (ts>0. && ts<t) {
+        t = ts; n = nm; p = o+d*t;
+        float quer = p.x-s.x;
+        ton = vec3(.155,.095,.052)*(1.-.6*step(abs(quer),.012))*(abs(abs(quer)-.28)<.19 && abs(fract((p.y-s.y)/.93)-.5)<.38 ? .8 : 1.);
+      }
+      vec3 tisch = vec3(vRaumLampe.x,vRaumVon.y,vRaumLampe.z);
+      ts = moebel(o,d,tisch+vec3(-.62,.70,-.42),tisch+vec3(.62,.76,.42),nm);
+      if (ts>0. && ts<t) { t = ts; n = nm; p = o+d*t; ton = vec3(.27,.185,.11); }
+      // Tageslicht: Fensteröffnung von 1 m² als Strahler, dazu ein kleiner Anteil Streulicht aus dem Raum.
+      vec3 zum = vRaumFenster-p;
+      float r2 = dot(zum,zum), r = sqrt(r2);
+      float tag = max(0.,dot(n,zum))*abs(dot(vRaumLot,zum))/(r2*max(.35,r2)*PI);
+      // Abends sieht man in unbeleuchtete Räume kaum hinein. Unter der Traufe kommt auch weniger Himmel an, als hier gerechnet ist.
+      vec3 raumlicht = ton*uRaumHimmel*(1.6*tag+.030)*(1.-.82*uStubenlicht);
+      zum = vRaumLampe.xyz-p; r2 = dot(zum,zum); r = sqrt(r2);
+      float brennt = vRaumLampe.w*uStubenlicht;
+      raumlicht += ton*${LAMPE}*brennt*(1.5*max(0.,dot(n,zum))/(r*(.3+r2))+.20);
+      // Glaskörper der Lampe und ihr Schein
+      vec3 zurLampe = vRaumLampe.xyz-o;
+      float vorn = dot(zurLampe,d), quer2 = dot(zurLampe,zurLampe)-vorn*vorn;
+      if (vorn<t) raumlicht += ${LAMPE}*brennt*(1.9*smoothstep(.0052,.0016,quer2)+.10*exp(-26.*quer2));
+      diffuseColor.rgb = raumlicht;`);
+  };
+  const netz = new THREE.Mesh(g, m);
+  netz.name = 'Fensterraum';
+  return netz;
 }

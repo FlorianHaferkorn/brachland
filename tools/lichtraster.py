@@ -12,8 +12,10 @@ def flaeche(me):
     return sum(p.area for p in me.polygons)
 
 def raste(o, weite):
-    """Gibt die Zahl der zusätzlichen Dreiecke zurück."""
-    if not weite > .02: raise ValueError(f'Lichtraster zu fein: {weite}')
+    """Gibt die Zahl der zusätzlichen Dreiecke zurück. `weite` in m, oder je Achse der Szene (längs, quer, hoch), 0 lässt sie aus:
+    Ein Blockbalken ist lang und schmal, quer zur Faser braucht er keine Schnitte (D1816)."""
+    weiten = weite if isinstance(weite, list) else [weite]*3
+    if len(weiten) != 3 or not any(weiten) or any(w and not w > .02 for w in weiten): raise ValueError(f'Lichtraster zu fein: {weite}')
     me = o.data
     vorher, gross = dreiecke(me), flaeche(me)
     bm = bmesh.new()
@@ -21,7 +23,7 @@ def raste(o, weite):
     for achse in range(3):
         werte = [v.co[achse] for v in bm.verts]
         lo, hi = min(werte), max(werte)
-        schritte = math.ceil((hi-lo)/weite)
+        schritte = math.ceil((hi-lo)/weiten[achse]) if weiten[achse] else 0
         normale = [0.,0.,0.]; normale[achse] = 1.
         for i in range(1,schritte):
             ort = [0.,0.,0.]; ort[achse] = lo+(hi-lo)*i/schritte

@@ -116,7 +116,7 @@ owns: *.ts, *.tsx
 | `world/absetzbecken.ts` | D614 · Örtliche Messprobe für zwei Pegel über derselben Beckensohle. |
 | `engine/regenbild.ts` | D1666 · Stoffnässe, Muldenrückhalt, Normalabfluss im Radlauf und Fresnelwert, renderfrei. |
 | `world/regenschutz.ts` | D1666 · Dächer, Traufen, Fensterbänke, Zäune, Kronen und Gefälle der gefüllten Fahrspur. |
-| `world/regenmaterial.ts` | D1666 · Wasserfilm, Spiegelung, Ringe, nasse Pflanzen und Wände. Trocken bleibt das Programm unverändert. |
+| `world/regenmaterial.ts` | D1666 · Wasserfilm, Spiegelung, Ringe, nasse Pflanzen und Wände, dunkles nasses Dachmoos (D1816). Trocken bleibt das Programm unverändert. |
 | `world/regenlicht.ts` | D1666 · Regenlicht und Dunst am Horizont, mittlere Himmelsstrahlung für Wasser. |
 | `scenes/Regenfall.tsx` | D1666 · Instanzierte Regenstriche, Spritzer und Traufentropfen, Bewegungsreduktion. |
 | `engine/wetter.ts` | D1596–D1598 · Wetter aus Saat und Kalender, Temperaturgradient, Boden und Bach, Haftung, Erholung. |
@@ -259,7 +259,7 @@ owns: *.ts, *.tsx
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
 | `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · Stoffe und Himmelsöffnung der Blender-Vorlage, an mit `?musterhaus=2&reihenende=1`, `?vorlagelaub=0` schaltet ab. |
 | `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
-| `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
+| `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. D1816: `fensterraum` zeichnet den Raum hinter jeder Scheibe aus der Hausakte (`raeume`), `mitStubenlicht` das Lampenlicht am Abend. |
 | `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. D1784 · Der Wiesenhumus geht zwischen 25 und 90 m in den Boden der Region über. |
 | `world/haussaumplan.ts` | D1721 · Hafttriebe, Gras- und Farnplätze aus der Haussaat, Durchgang frei halten. |
 | `world/haussaum.ts` | D1721 · Kies, Efeu, wilder Wein, Haftwurzeln, Windkarten und Farninstanzen. |
@@ -294,7 +294,7 @@ owns: *.ts, *.tsx
 | `world/mittagshimmel.ts` | D1561–D1563 · Vorgabe, `?mittagshimmel=0` aus: berechnet im Tagesfenster der D758-Bahn die Himmelskuppel und ihr Licht aus derselben Luftsäule. |
 | `world/atmosphaere.ts` | D368: physikalischer Himmel als reine Rechnung ohne three.js (Hillaire 2020: Durchlass-, Mehrfachstreu- und Himmelsansichts-Tabelle auf der CPU, einmal je Stimmung). `koppleStimmung` färbt Nebel, Fernland-Dunst, Sonne und Fülllicht aus demselben Himmel, Stärken bleiben. |
 | `world/physikhimmel.ts` | D368: Himmelskugel für `?himmel=physik` — Himmelsansicht als Textur, Sonnenscheibe, Wolkenschicht mit Selbstschatten und Luftperspektive, Bodendunstband in Nebelfarbe. |
-| `world/milbingerlicht.ts` | D343: Tageslichtwerte, Sonnenrichtung und Ortsübergang für die Milbinger Straße. D344 ergänzt die Wolkendecke vor der Heilung. D552 stimmt Himmelsstreulicht und Bodenreflexion für Œntal und Fahlmoos ab. |
+| `world/milbingerlicht.ts` | D343: Tageslichtwerte, Sonnenrichtung und Ortsübergang für die Milbinger Straße. D344 ergänzt die Wolkendecke vor der Heilung. D552 stimmt Himmelsstreulicht und Bodenreflexion für Œntal und Fahlmoos ab. D1816: `WIESENHELLE` hebt Pflanzen und Boden am Försterhaus nachts an. |
 | `world/milbingersubstanz.ts` | D347: örtliche Hausverfallsstufen, Gartensäume an den Luftbildkonturen, verwilderte Nutzbeete und Sandkasten mit geländefolgendem Boden. |
 | `world/oberflaechen.ts` | D347: weltfeste Korn- und Kieselprofile, Sandmaterial und pixelgefilterte Höhengradienten für den Straßen- und Gartenboden. |
 | `world/windmaterial.ts` | D364: `rinde: 'buche' | 'fichte'` liest den Rinden-Scan der Art als Albedo, Normale und Rauheit (zweiachsig, Weltmass `RINDE_KACHEL`) mit Moos an der Wetterseite; D367: `ueberblend` verwirft im Übergabeband nach Raster. `?saum=` und `?saumSchaerfe=` regeln das Silhouettenlicht aller Materialien (D160) — auf Blattmassen ist `1 - |N·V|` fast ueberall hoch, der Saum lag als Flaum ueber der Krone und machte 30 % der Bildhelligkeit aus; Laub laeuft deshalb mit Schaerfe 10, Kreaturen und Figur mit 1,6. Silhouettenlicht (Fresnel gegen die Himmelsfarbe) und Wind für Prop-Instanzen. Was schwingen darf, steht als Attribut `aWind` in der Geometrie. D157 erhält die Blattmaske und teilt Wind/Lochmaske mit dem Tiefenmaterial; D158 teilt die Energie des Laubmaterials wie Blender zwischen Diffus- und Durchlicht statt Durchlicht zu addieren. Mit `atmen: true` (Kreaturen, D136) atmet der Rumpf und der Kopf wendet sich; `setzeGang()` (D138) schwingt die Beine diagonal gepaart und lässt den Rumpf wippen — im Vertex-Shader, in den genormten Modellmetern der Kette, ohne Rig |

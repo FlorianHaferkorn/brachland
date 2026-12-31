@@ -21,6 +21,7 @@ import { ladeBild } from './bildspeicher.js';
 import { gegenlicht } from './efeukarten.js';
 import { VORLAGELAUB_AN } from './echt.js';
 import { DORFHEUTE_AN } from './dorfheute.js';
+import { WIESENHELLE } from './milbingerlicht.js';
 import { dorfatlas, HORST_SCHWELLE, horstRechteckAbWurzel, ladeHorstAtlas, type HorstKachel } from './grashorst.js';
 import karten from '../../public/material/boden-karten.json';
 import halmkarten from '../../public/material/gras-horste.json';
@@ -652,10 +653,11 @@ function mitStandort(m:THREE.MeshStandardMaterial,name:string,durchlass:number,m
   m.onBeforeCompile=function(sh,renderer) {
     vorher.call(this,sh,renderer);
     weiter?.(sh);
+    sh.uniforms.uWiesenhelle=WIESENHELLE;
     sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
 attribute vec3 aHimmel; varying float vFreierHimmel;`).replace('#include <begin_vertex>',`#include <begin_vertex>
 vFreierHimmel=mix(aHimmel.x,aHimmel.y,clamp(position.y/aHimmel.z,0.,1.));`);
-    sh.fragmentShader=ersetze(sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFreierHimmel;'),
+    sh.fragmentShader=ersetze(sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFreierHimmel; uniform float uWiesenhelle;'),
       '#include <aomap_fragment>',`#include <aomap_fragment>
 {
   ${durchlass ? `#if NUM_HEMI_LIGHTS > 0
@@ -667,6 +669,7 @@ vFreierHimmel=mix(aHimmel.x,aHimmel.y,clamp(position.y/aHimmel.z,0.,1.));`);
     reflectedLight.indirectDiffuse+=BRDF_Lambert(diffuseColor.rgb)*${vec(VORLAGE.nachbar)}*(1.-vFreierHimmel)*vFreierHimmel
       *(.5*(hemisphereLights[0].skyColor+hemisphereLights[0].groundColor)+.5*directionalLights[0].color);
   #endif
+  ${name.startsWith('kraut') ? 'reflectedLight.indirectDiffuse*=uWiesenhelle;' : ''}
   reflectedLight.indirectSpecular*=vFreierHimmel${matt ? `*(1.-${maske})` : ''};
   ${matt ? `reflectedLight.directSpecular*=1.-${maske};` : ''}
 }`);

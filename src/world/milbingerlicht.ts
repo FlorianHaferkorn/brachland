@@ -89,6 +89,13 @@ export function foersterTageslicht(s: Lichtwerte, bezug: Lichtwerte) {
 /** D1765: Unter diesem Himmel wirken Halme und Boden der Region blass, weil sie sich nicht gegenseitig verschatten.
  * Der Faktor nähert sie der gerechneten Wiese am Haus an. Die Szene stellt ihn mit dem Ortslicht, sonst ist er 1. */
 export const FOERSTER_WIESE = new THREE.Vector3(.50, .52, .34);
+/** D1816: Halme und Boden am Haus kennen ihre gegenseitige Verdeckung, die Wiese der Region nicht. Am Tag gleicht die Sonne das aus. Nachts bleibt
+ * nur Himmelslicht, das Haus stand auf einem schwarzen Fleck neben einer doppelt so hellen Wiese. Je schwächer die Sonne gegenüber dem
+ * Vormittag, desto mehr Himmelslicht kommt deshalb bei den Pflanzen am Haus an: nachts `WIESENNACHT`-mal so viel, am Tag 1.
+ * Abweichung von der Physik zugunsten eines gleich hellen Bodens. */
+export const wiesentiefe = (sonne: number, bezug: number) => THREE.MathUtils.smoothstep(sonne / bezug, .2, .9);
+export const WIESENNACHT = 1.9;
+export const WIESENHELLE = { value: 1 };
 export const ORTSWIESE = { value: new THREE.Vector3(1, 1, 1) };
 
 const leuchtdichte = (farbe: THREE.Color) => .2126 * farbe.r + .7152 * farbe.g + .0722 * farbe.b;

@@ -11,7 +11,7 @@ owns: *.py, *.mjs
 | [Übertragung Siedlung 14](#d1721--bestandsabgleich-mit-siedlung-14) mit der Ortskette, Referenzmasken, Blattinstanzen und Standorte | `vorlage.py`, `vorlagerand.py`, `vorlagerand.mjs` |
 | [Archiv Spielbau 1018](#d1721--reihenbau-1018), Scanbruch und instanzierte Spreiten | `reihenspiel.py`, `reihenbruch.py`, `wandefeu.py` |
 | Steildach des Reihenendes 1018 nach `siedlung-1.png`, tauscht das Dach in der gespeicherten Szene | `reihendach.py`, Maße in `siedlung-1018.json` unter `steildach` |
-| Blender-Vorlage des Försterhauses nach beiden Zielbildern, Haus aus `haus.py`, Stoffe und Pflanzen vom Reihenende (D1760), Übergabe ans Spiel in 15 Baugruppen (D1761), Pflanzenstandorte mit `--orte` (D1765), Trampelpfad und Vordach (D1784) | `foerstervorlage.py`, braucht `.cache/hausbau/saum.json` aus `strauchprobe.mjs` |
+| Blender-Vorlage des Försterhauses nach beiden Zielbildern, Haus aus `haus.py`, Stoffe und Pflanzen vom Reihenende (D1760), Übergabe ans Spiel in 15 Baugruppen (D1761), Pflanzenstandorte mit `--orte` (D1765), Trampelpfad und Vordach (D1784), verwittertes Fass (D1816, Ansicht `fass`) | `foerstervorlage.py`, braucht `.cache/hausbau/saum.json` aus `strauchprobe.mjs` |
 | Himmelsöffnung über dem Bestand messen, damit Pflanzen im Spiel unter Bäumen und am Haus dunkler stehen (D1730, D1765) | `himmelsraster.py`, aufgerufen von `foerstervorlage.py` |
 | Reihenendhaus 1018 aus dem [Hausblatt](../../content/hausblaetter/zuschnitte/siedlung-1018.json), drei Stufen und [Geometrieprobe](../../tests/siedlung.test.py) | `siedlung.py` |
 | [Efeudach375](#d1721--efeudach375) an 1018, gemeinsamer Unterwuchs | `laubgruppen336.py`, `ranklaub303.py` |
@@ -67,16 +67,16 @@ Ledgerzeilen. Alle Bildzeiten gelten für den M1 (8 GB) und sind nicht mit Windo
 
 Weg für ein weiteres Haus: Vorlage in Blender, Kette, Ansicht im Spiel. Ohne `--plan` läuft die Kette sofort.
 ```sh
-blender --background --factory-startup --python tools/hausbau/foerstervorlage.py -- .cache/hausbau/foerster ganz,nah --szene .cache/blender/foerster/foerster-v7.blend
+blender --background --factory-startup --python tools/hausbau/foerstervorlage.py -- .cache/hausbau/foerster ganz,nah --szene .cache/blender/foerster/foerster-v8.blend
 tools/ortkette.sh --akte foersterhaus --plan
 node --import tsx tests/hausblatt.test.ts
 ```
-**Fehlt in Git und liegt nur auf dem M1**, in der Arbeitskopie `codex-wald`: die Szene `.cache/blender/foerster/foerster-v7.blend` (21 MB)
+**Fehlt in Git und liegt nur auf dem M1**, in der Arbeitskopie `codex-wald`: die Szene `.cache/blender/foerster/foerster-v8.blend` (21 MB)
 und `.cache/hausbau/saum.json` (0,5 MB, Pflanzennetze, neu erzeugbar mit `strauchprobe.mjs`). Beides vor dem ersten Lauf herüberholen. Die Szene des Reihenhauses
 liegt in der Arbeitskopie `codex-siedlung16` unter `.cache/blender/reihe15/szene.blend` (23 MB).
 
 ### Offen
-- **Försterhaus:** Die Fenster des bewohnten Hauses leuchten abends nicht. Nachts ist der Boden dort dunkler als vorher. Efeu statt wildem
+- **Försterhaus:** Fenster, Nachtboden, nasses Moos und Fässer sind mit D1816 erledigt. Efeu statt wildem
   Wein, weil eine echte Vorlage fehlt. Das Moos auf dem Dach ist zu gleichmäßig, die Halme sind gröber als in Blender. Laden dauert am Haus
   2,5 s und am Spielstart 1,4 s länger.
 - **Reihenhaus 1018:** Flos Abnahme fehlt. Vor einer Vorgabe Tageszeiten und Ferne prüfen wie bei D1784, eine Fernstufe hat es nicht.

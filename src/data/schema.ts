@@ -405,6 +405,10 @@ export const Hausrand = Hausvorlage.omit({efeu:true}).extend({
   grenzen:Hausvorlage.shape.grenzen.omit({wiese:true}).strict(), wiese:Hauswiese.optional(),
   /** D1784: Fernstufe eines Vorlagenhauses, ein Netz mit den mittleren Farben statt aller Bauteile. */
   ferne:z.object({quelle:z.string().min(3),abM:z.number().min(200),wand:hausTon,holz:hausTon,dach:hausTon,stein:hausTon,glas:hausTon}).strict().optional(),
+  /** D1816: Räume hinter den Fenstern in Hausmetern. `lampe` nur dort, wo jemand wohnt, sie brennt ab der Dämmerung. */
+  raeume:z.array(z.object({name:z.string().min(2),von:z.tuple([z.number(),z.number(),z.number()]),bis:z.tuple([z.number(),z.number(),z.number()]),
+    lampe:z.tuple([z.number(),z.number(),z.number()]).optional()}).strict()
+    .refine(r=>r.von.every((a,i)=>a<r.bis[i] && (!r.lampe || (a<r.lampe[i] && r.lampe[i]<r.bis[i]))),'Raum oder Lampe außerhalb')).nonempty().optional(),
 }).strict();
 export type Hausrand = z.infer<typeof Hausrand>;
 export type Hausvorlage = z.infer<typeof Hausvorlage>;

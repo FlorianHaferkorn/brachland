@@ -32,6 +32,8 @@ VORLAGE = {
     'geweih': .28,
     # Blick aus Augenhöhe über den Trampelpfad zur Tür, Bildwinkel wie im Spielbild.
     'pfadblick': ((8.6,-13.5,1.9),(8.2,-5.,.5),25.7),
+    # D1816: Regentonne aus der Nähe.
+    'fassblick': ((2.6,-8.6,1.35),(.25,-4.95,.55),50),
     # Halbe Breite des Trampelpfads, wie spiel.umfeld.pfadM im Hausblatt.
     'pfad': .525,
     'erde': (.052,.040,.025),
@@ -159,6 +161,41 @@ def vordachstoff(material, b):
     farbe = g.mische(1,farbe,g.neu('CombineXYZ',streifen,streifen,streifen).outputs[0],'MULTIPLY')
     g.baum.links.new(g.mische(moos,farbe,gruen),haut.inputs['Base Color'])
     material['vordach'] = g.material
+
+
+def fassstoff(material, b):
+    """D1816. Regentonne: Der blaue Anstrich ist ausgeblichen und blättert bis aufs graue Holz ab. Unter den verrosteten
+    Reifen laufen Rostfahnen herunter, unten sitzen Erde und Algen. Farbton nach dem Fass in ort-foersterhaus.jpg."""
+    import stoffe
+    from teile import fassplatte
+    g = stoffe.Graph('fass',{})
+    o = b['oberflaechen']
+    stoffe.holz(g,'brett',dict(b,oberflaechen=dict(o,grau=[1.30,1.16,.98])))
+    haut = next(k for k in g.baum.nodes if k.type=='BSDF_PRINCIPLED')
+    holz = haut.inputs['Base Color'].links[0].from_socket
+    r = g.rechne
+    fein,grob = g.wolke(g.ort,46,6),g.wolke(g.skala(g.ort,(1,1,.45)),5.5,5)
+    korn = g.neu('RGBToBW',holz).outputs[0]
+    # Sonne und Regen nehmen dem Anstrich zuerst oben und an den Fasern die Farbe.
+    blau = g.mische(g.rampe(grob,.34,.66),(.060,.092,.110),(.118,.158,.162))
+    blau = g.mische(g.rampe(fein,.42,.68,0,.45),blau,(.188,.222,.202))
+    r_h,(_,h) = fassplatte(b),b['vorplatz']['fass']
+    hoch = r('SUBTRACT',g.z,r_h)
+    ab = r('ADD',r('ADD',r('MULTIPLY',fein,.55),r('MULTIPLY',grob,.55)),r('MULTIPLY',korn,.5))
+    farbe = g.mische(g.rampe(ab,.54,.66,0,.92),blau,holz)
+    streifen = g.wolke(g.skala(g.ort,(1,1,.05)),19,3)
+    for reif in (.14,.53,.9):
+        tief = r('SUBTRACT',reif*h,hoch)
+        fahne = r('MULTIPLY',g.rampe(tief,-.03,-.005),g.rampe(tief,.04,.34,1,0))
+        rost = r('MULTIPLY',fahne,g.rampe(streifen,.40,.56,.12,.95))
+        farbe = g.mische(rost,farbe,g.mische(fein,(.120,.050,.022),(.205,.098,.044)))
+    nass = r('MULTIPLY',g.rampe(r('ADD',hoch,r('MULTIPLY',grob,.22)),.14,.42,1,0),.78)
+    farbe = g.mische(nass,farbe,g.mische(g.rampe(fein,.4,.65),(.040,.043,.020),(.090,.078,.048)))
+    g.baum.links.new(farbe,haut.inputs['Base Color'])
+    for v in list(haut.inputs['Roughness'].links):
+        g.baum.links.remove(v)
+    haut.inputs['Roughness'].default_value = .88
+    material['fass'] = g.material
 
 
 def efeustoff(material):
@@ -508,6 +545,7 @@ def szene_bauen(log):
     putzstoffe(material,b)
     dachstoff(material,b)
     vordachstoff(material,b)
+    fassstoff(material,b)
     efeustoff(material)
     zufall = random.Random(f"{b['saat']}/Laub")
     netze,einbauten = {},[]
@@ -515,6 +553,9 @@ def szene_bauen(log):
         if teil.netz not in netze:
             if any(s=='efeu' for s,_,_ in teil.netz.flaechen):
                 dichteres_laub(teil.netz,zufall)
+            if teil.art=='Regentonne':
+                neu = {'daube':'fass','eisen':'rost'}
+                teil.netz.flaechen[:] = [(neu.get(f[0],f[0]),*f[1:]) for f in teil.netz.flaechen]
             netze[teil.netz] = h.netzdaten(bpy,teil.art,teil.netz,material)
         o = bpy.data.objects.new(teil.art,netze[teil.netz])
         szene.collection.objects.link(o)
@@ -561,7 +602,7 @@ def start():
     szene.collection.objects.link(auge)
     szene.camera = auge
     for name in namen:
-        ort,ziel,kamera.lens = VORLAGE['pfadblick'] if name=='pfad' else b['kameras'][name]
+        ort,ziel,kamera.lens = VORLAGE[name+'blick'] if name+'blick' in VORLAGE else b['kameras'][name]
         szene.render.resolution_x,szene.render.resolution_y = (1672,941) if name=='nah' else (1536,1024)
         auge.location = ort
         auge.rotation_euler = (Vector(ziel)-Vector(ort)).to_track_quat('-Z','Y').to_euler()

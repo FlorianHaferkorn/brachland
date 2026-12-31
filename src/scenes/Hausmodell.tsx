@@ -12,7 +12,7 @@ import { bindeOrtlicht, meldeOrtsraum, ortsraum } from '../world/ortlicht.js';
 import { foerstervorlageAn, musterhausRunde } from '../spiel/region.js';
 import { hausboden } from '../world/hausboden.js';
 import { hausanschluss } from '../world/hausanschluss.js';
-import { alsScheibe, GLASPROBE, spiegelbaeume } from '../world/hausglas.js';
+import { alsScheibe, fensterraum, GLASPROBE, mitStubenlicht, spiegelbaeume, stelleStubenlicht } from '../world/hausglas.js';
 import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
 import { Hausblatt, Hausrand, Hausvorlage, Reihenblatt, Reihenlicht, type Hauswiese } from '../data/schema.js';
 import type { Kameradach } from '../spieler/kameradach.js';
@@ -312,6 +312,7 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     const {min,max}=new THREE.Box3().setFromObject(tuer,true);
     teile.push({art:'Tuerblatt',x0:min.x,x1:max.x,z0:min.z,z1:max.z,hoehe:max.y});
   }
+  const glas:THREE.Mesh[]=[], raeume=rand?.raeume;
   gruppe.traverse(o=>{
     if(!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
     const m=o.material, g:THREE.BufferGeometry=o.geometry;
@@ -326,6 +327,7 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     for(let i=0;i<pos.count;i++) zustand[2*i+1]=p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld).y;
     g.setAttribute('rolle',new THREE.BufferAttribute(new Float32Array(pos.count).fill(rolle),1));
     g.setAttribute('zustand',new THREE.BufferAttribute(zustand,2));
+    if(m.name.endsWith('_Glas')) glas.push(o);
     if(stoffe.has(m)) return;
     stoffe.add(m);
     mitVerdeckung(m);
@@ -334,6 +336,7 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     mitRegenfilm(m,'haus');
     // Nach dem Regenfilm, damit die Scheibe dessen Deckung kennt.
     if(m.name.endsWith('_Glas') && m instanceof THREE.MeshPhysicalMaterial && !probe.brechung) alsScheibe(m);
+    if(raeume && /^Fenster_(tex|Metall)/.test(m.name)) mitStubenlicht(g,o.matrixWorld,m,raeume);
   });
   // Rücken an Rücken liegende Flächen auf denselben Ecken schreibt der glTF-Export nur einmal, der Werkstoff ist beidseitig.
   if(dreiecke!==akte.bestand.dreiecke-(akte.bestand.doppelt ?? 0)+(akte.bestand.raster ?? 0)) throw Error('Unvollständige Hausgeometrie: '+dreiecke);
@@ -355,6 +358,11 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     o.onAfterShadow=ruhe;
   });
   gruppe.add(schatten);
+  if(raeume) {
+    const raum=fensterraum(glas,raeume);
+    tiefe.addEventListener('dispose',()=>raum.material.dispose());
+    gruppe.add(raum);
+  }
   const stufen=[{gruppe,stoffe:[...stoffe],bereich:new THREE.Vector2(0,1),tiefe}];
   return {b,teile,tritt,stufen,probe,funde:[],efeu:undefined,laub:undefined,garten,vorlage:{licht,grenzen:daten?.grenzen ?? (garten && rand?.grenzen),wiese:garten && rand?.wiese,ferne}};
 }
@@ -630,6 +638,7 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
     const [u,v] = l.lokal(p.x,p.z);
     const grenzen = l.b.spiel.stufenM;
     if(haus.modell.vorlage) {
+      stelleStubenlicht(fenster);
       haus.modell.garten?.sicht(d,grenzen,p);
       const {ferne} = haus.modell.vorlage;
       if(ferne) stufen[0].gruppe.visible = !(ferne.gruppe.visible = d>ferne.abM);

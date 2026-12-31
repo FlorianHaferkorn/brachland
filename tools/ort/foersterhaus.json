@@ -18,7 +18,7 @@
       "teile": 15,
       "dreiecke": 122376,
       "doppelt": 72,
-      "raster": 25544,
+      "raster": 37952,
       "oeffnungen": 0
     },
     "drehung": -5.327238268592061
@@ -60,7 +60,7 @@
       "Vordach": 0.002
     },
     "atlas": {
-      "Anbauten": 1024,
+      "Anbauten": 2048,
       "Blockwand": 2048,
       "Efeu": 1024,
       "Fenster": 512,
@@ -78,10 +78,12 @@
     },
     "auslassen": [],
     "lichtraster": {
+      "Blockwand": [0.5, 0, 0],
       "MauerHinten": 0.4,
       "MauerOst": 0.4,
       "MauerVorn": 0.4,
-      "MauerWest": 0.4
+      "MauerWest": 0.4,
+      "Sockel": [0, 0, 0.3]
     },
     "messpunkte": [
       "Anbauten",
@@ -104,7 +106,7 @@
     "werkzeug": "tools/hausbau/foerstervorlage.py",
     "modus": "--szene",
     "bild": ".cache/hausbau/foerster-v7/ganz.png",
-    "blend": ".cache/blender/foerster/foerster-v7.blend",
+    "blend": ".cache/blender/foerster/foerster-v8.blend",
     "terrain": "-",
     "hinweis": "Blender-Fassung D1760. Spielgelände bleibt, Vorgabe seit D1784."
   },

@@ -471,7 +471,14 @@ ${WANDREGEN_AN ? '      float fadenNass = 1.;\n' : ''}      if (wandNass) {
       ${art==='erde' ? 'float naturboden = smoothstep(.65,.9,vWeltNormal.y);' : ''}
       vec2 regenFilm = wasserfilm(${stoffwahl(art)}, regenFrei, diffuseColor.rgb);
       ${phong ? '' : 'roughnessFactor *= 1.-regenFilm.y;'}
-      ${haus ? 'diffuseColor.rgb *= 1.-regenFilm.x*max(.68*spritzNass,.52*bahnNass);' : ''}
+      ${haus ? `diffuseColor.rgb *= 1.-regenFilm.x*max(.68*spritzNass,.52*bahnNass);
+      // D1816: Moos saugt sich voll. Es wird dunkler und satter, zwischen den Blättchen steht kein glatter Film wie auf dem Ziegel.
+      // Erkannt an der Farbe: Moos und Algen sind gelbgrün, blanker Ziegel ist rötlicher, Zink, Schiefer und Putz sind grau.
+      float moosNass = dachNass*regenFrei*smoothstep(.60,.88,diffuseColor.g/max(.0001,diffuseColor.r))
+        *smoothstep(.30,.60,1.-diffuseColor.b/max(.0001,diffuseColor.g));
+      vec3 moosTon = vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));
+      moosTon = max(vec3(0.),mix(moosTon,diffuseColor.rgb,1.5))*vec3(.66,.94,.62);
+      diffuseColor.rgb = mix(diffuseColor.rgb,moosTon,moosNass);` : ''}
       ${pflanze && !wiese ? `
       // Nur olivgrüne Blattflächen. Die Farbe der Blüten bleibt erhalten.
       float gruenNass = smoothstep(.67,1.,diffuseColor.g/max(.001,diffuseColor.r))
@@ -517,7 +524,7 @@ ${WANDREGEN_AN ? '      float fadenNass = 1.;\n' : ''}      if (wandNass) {
       if (dachNass>.5) {
         vec3 dachStrahl = reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
         regenLicht = mix(uRegenHorizont,uRegenZenit,clamp(dachStrahl.y,0.,1.));
-        glattNass = regenFilm.y*smoothstep(-.12,.08,dachStrahl.y);
+        glattNass = regenFilm.y*smoothstep(-.12,.08,dachStrahl.y)*(1.-.94*moosNass);
       } else if (wandNass) {
         // Glas ist schon glatt. Die Benetzung bestimmt die Deckung,
         // unabhängig vom geringen zusätzlichen Rauheitsverlust.

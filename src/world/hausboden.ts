@@ -2,7 +2,7 @@
  * Vorplatz. So teilen sich Böschung, Gras und Tritt dieselben Dreiecke. */
 import * as THREE from 'three';
 import { mitHauslicht } from './hauslicht.js';
-import { ORTSWIESE } from './milbingerlicht.js';
+import { ORTSWIESE, WIESENHELLE } from './milbingerlicht.js';
 import type { Hauslage } from './hauslage.js';
 import type { Hauswiese } from '../data/schema.js';
 
@@ -121,6 +121,7 @@ const wiesenboden=/* glsl */ `
     normal = normalize(mix(normal,mat3(viewMatrix)*belag,feld));
     hausLichtrand *= 1.-feld;
     vec2 tief = mix(uWieseTief,vec2(1.),offen);
+    tief.x *= uWiesenhelle;
     // Die Halme am Rand nehmen dem schmalen Pfad einen Teil des Himmels.
     tief.x *= 1.-.22*pfad*(1.-hof)*smoothstep(.1,.5,quer);
     unterGras[0] = mix(unterGras[0],vec3(tief.x),feld);
@@ -147,7 +148,8 @@ export function hausboden(lagen:readonly Hauslage[],wiese:(l:Hauslage)=>Hauswies
           vec3 totalDiffuse =`);
       if(lagen.some(wiese)) {
         sh.uniforms.uOrtswiese=ORTSWIESE;
-        sh.fragmentShader='uniform vec3 uOrtswiese;\n'+sh.fragmentShader;
+        sh.uniforms.uWiesenhelle=WIESENHELLE;
+        sh.fragmentShader='uniform vec3 uOrtswiese; uniform float uWiesenhelle;\n'+sh.fragmentShader;
       }
       for(const [i,l] of lagen.entries()) {
         const {b}=l, umfeld=b.spiel.umfeld;
