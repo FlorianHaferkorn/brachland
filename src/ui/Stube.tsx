@@ -131,7 +131,8 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa, raumDa }: {
                  angle={0.55} penumbra={0.8} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.2} distance={14}
                  color={licht.farbe} intensity={licht.staerke * 6} castShadow
                  shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-      <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.8} castShadow />
+      {/* In den eingerichteten Stuben steht der alte Ofen nicht mehr; Ofen und Laterne bringen dort ihr eigenes Licht mit (D1745). */}
+      {!hatEinrichtung(id) && <pointLight ref={glut} position={bau.glut} color={S.glut} intensity={2.4} distance={6} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.8} castShadow />}
       <hemisphereLight args={[S.fensterTag, S.erde, fein ? .85 : .45]} />
       {/* Streulicht aus der offenen Tür, an die gleiche Tageszeit wie das Fenster gebunden. */}
       {(fein || (OBERFLAECHE && bewohner)) && (
