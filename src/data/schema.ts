@@ -1142,7 +1142,54 @@ export const Gespraech = z.preprocess(grundfassung, z.object({
 export type Gespraech = z.infer<typeof Gespraech>;
 
 const Anteil = z.number().min(0).lt(1);
+export const Standhaltung = z.enum(['tresen', 'strickjacke', 'guertel', 'schuerze', 'werkbank', 'locker']);
+export type Standhaltung = z.infer<typeof Standhaltung>;
+
+/** D1711 · Nullbasierte, beidseitig geschlossene Ausschnitte bei 30 Hz. */
+const Schnitt = z.tuple([z.number().int().nonnegative(), z.number().int().positive()])
+  .refine(([von, bis]) => von < bis, 'Leerer Ausschnitt');
+export const LebendigDaten = z.object({
+  herkunft: z.string().min(1),
+  licht: z.object({ fensterCd: z.number().positive(), halbwinkelRad: z.number().positive().lt(Math.PI / 2),
+    rueckwurf: z.number().min(0).max(1), wandfarbe: z.string().regex(/^#[0-9a-f]{6}$/) }).strict(),
+  platzradius: z.literal(.35),
+  ruheMin: z.literal(5),
+  schrittMin: z.literal(.9),
+  werktakt: z.number().int().positive(),
+  zuhoeren: z.number().positive(),
+  werkstueck: z.object({ breite: z.number().positive(), tiefe: z.number().positive(), hoehe: z.number().positive() }).strict(),
+  werkzeug: z.object({ '62_03': z.literal('feile'), '62_05': z.literal('schraubendreher'),
+    '62_07': z.literal('hammer'), '62_11': z.literal('saege') }).strict(),
+  mindestens: z.literal(5),
+  sperrzeit: z.literal(90),
+  naht: z.number().min(1).max(1.4),
+  blickdauer: z.literal(.6),
+  rumpfdauer: z.literal(1),
+  spielraumGrad: z.number().min(0).max(180),
+  warten: z.array(z.string().regex(/^(40_10e|(ArmsFolded|ArmsBySide)_ID[gh]|ArmsFolded_IDi)$/)),
+  bewohner: z.record(z.string().regex(/^dorf-[a-z]+$/), z.object({
+    tempo: z.number().min(.75).max(.95),
+    frei: z.array(z.string().regex(/^(ArmsFolded|ArmsBySide|HandsInPockets)_ID[bcgh]?$/)),
+    tisch: z.array(z.enum(['22_18', '62_03', '62_05', '62_07', '62_11'])),
+    /** Haltungen aus `warten`, die an dieser Figur nicht passen (D1739). */
+    ohne: z.array(z.string()).optional(),
+    /** Verschränkte Arme: Beugung der linken Hand in Grad, bis sie am Ärmel dieser Figur aufliegt (D1739). */
+    handanlage: z.object({ hand: z.number().min(-12).max(12), index: z.number().min(0).max(35), middle: z.number().min(0).max(35),
+      ring: z.number().min(0).max(35), pinky: z.number().min(0).max(35), thumb: z.number().min(0).max(35) }).strict().optional(),
+  }).strict()),
+  werkbankGrad: z.record(z.string().regex(/^62_(0[357]|11)$/), z.number().min(-180).max(180)),
+  schnitte: z.record(z.string(), z.array(Schnitt).min(1)),
+}).strict().superRefine(({ mindestens, warten, bewohner, schnitte }, ctx) => {
+  for (const [id, figur] of Object.entries(bewohner)) {
+    const frei = [...figur.frei, ...warten.filter(n => !figur.ohne?.includes(n))], alle = [...frei, ...figur.tisch];
+    if (frei.length < mindestens || new Set(alle).size !== alle.length || alle.some(name => !schnitte[name]))
+      ctx.addIssue({ code: 'custom', path: ['bewohner', id], message: 'Mindestens fünf freie Abschnitte, jeder eindeutig und mit Schnitt' });
+  }
+});
+export type LebendigDaten = z.infer<typeof LebendigDaten>;
+
 export const Bewohner = z.object({
+  standhaltung: Standhaltung.optional(),
   id: z.string().regex(/^[a-z0-9-]+$/),
   /** Der `Ort` mit `art: bewohner`, dessen Gestalt, Name und Aufträge er trägt. */
   ort: z.string(),
@@ -2011,7 +2058,28 @@ const sek = (max: number) => z.number().min(0).max(max);
 const grad = (max: number) => z.number().min(0).max(max);
 const gelenkform = z.object({ zuwachs: z.number().min(0).max(.3) }).strict();
 const scharnier = gelenkform.extend({ zone: z.number().positive().max(.25), spitze: z.number().min(0).max(.02) });
+const raumvektor = z.tuple([z.number(), z.number(), z.number()]);
+const handachsen = z.object({
+  ort: raumvektor, richtung: raumvektor, innen: raumvektor, finger: z.number().min(0).max(1.5),
+}).strict();
+function handebene({ richtung: [x, y, z], innen: [a, b, c] }: z.infer<typeof handachsen>) {
+  return Math.hypot(y * c - z * b, z * a - x * c, x * b - y * a) > .001;
+}
+const handlage = handachsen.refine(handebene, 'Handachsen bestimmen keine Ebene');
+const stuetzarm = z.object({ schulterVor: grad(35), senken: grad(10), pol: z.number().positive().max(3) }).strict();
+const abmessung = z.number().positive().max(3);
 export const Figurlaufzeit = z.object({
+  standbewegung: z.object({
+    herkunft: z.string().min(1), wechsel: z.number().min(8).max(20), weg: z.number().positive().max(.04),
+    kippen: grad(2), atem: grad(2), blick: grad(25), vorlage: grad(20), wischen: z.number().min(0).max(.08),
+    griffe: z.object({ tresen: handlage, strickjacke: handlage, guertel: handlage, schuerze: handlage,
+      werkbank: handlage, feile: handlage, vorWeste: handlage }).strict(),
+    platte: z.object({ hoehe: abmessung, mitte: abmessung, tiefe: abmessung, breite: abmessung }).strict(),
+    feile: z.object({ x: abmessung, z: abmessung, heft: abmessung, breite: abmessung, hoehe: abmessung,
+      rundung: abmessung, blatt: abmessung, blattbreite: abmessung, dicke: abmessung }).strict(),
+    stuetze: z.object({ l: stuetzarm, r: stuetzarm }).strict(),
+    standbein: z.number().min(0).max(.04), armoeffnung: grad(5), ruhefinger: z.number().min(.5).max(1.2),
+  }).strict(),
   gelenke: z.object({
     herkunft: z.string().min(1), nah: z.number().positive().max(30), ausblenden: z.number().positive(),
     pruefGrad: z.number().positive().max(150), flaechenreserve: z.number().positive().max(.5),
@@ -3691,3 +3759,18 @@ export const Wildwuchsplan = z.object({
 }).strict().refine(p => p.saumM < p.pflegeM && p.pflegeM < p.waldM && p.jungM[1] === p.hochM[0]
   && p.durchlass < p.lichtgrenze && p.gesellschaften.lichtung.staemme === 0);
 export type Wildwuchsplan = z.infer<typeof Wildwuchsplan>;
+
+/** D1771: Jeder Gegenstand hat ein Stammstück, Orte und Figuren rufen es als Variante auf. */
+const bauort=z.string().regex(/^(src|tools)\/[^#]+#\w+$|^public\/.+\.glb$/);
+export const Baukasten=z.object({stuecke:z.array(z.object({
+  id:z.string().min(1),
+  /** Weitere Namen desselben Gegenstands. Unter ihnen darf nichts neu gebaut werden. */
+  auch:z.array(z.string()),
+  stamm:bauort,
+  /** Was eine Variante ändern darf. */
+  varianten:z.array(z.string()).min(1),
+  /** Weitere vorhandene Bauten mit dem Grund, warum es sie noch gibt. */
+  alt:z.array(z.object({wo:bauort,grund:z.string().min(20)}).strict()),
+  /** Funktionen, die nur so heißen und etwas anderes tun. */
+  fremd:z.array(bauort),
+}).strict())}).strict();

@@ -57,6 +57,8 @@ export function manschettenanteile(s: number): [number, number, number] {
   return anteile(s * .92 / .72);
 }
 
+/** D1690, D1735: Figuren im Schnitt aus `tools/schneiderei`. */
+const geschneidert = (m: THREE.Object3D): boolean => m.userData.bau === 'foersterSchneider' || m.userData.bau === 'wirtSchneider';
 const umgehaengt = new WeakSet<THREE.BufferGeometry>();
 function haengeUm(netz: THREE.SkinnedMesh, arme: { arm: number; mitte: number; ende: number; achse: THREE.Vector3; laenge: number; invers: THREE.Matrix4 }[]): void {
   const g = netz.geometry, P = g.getAttribute('position'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight');
@@ -65,7 +67,7 @@ function haengeUm(netz: THREE.SkinnedMesh, arme: { arm: number; mitte: number; e
   // Schuhe, Hose, Rock: Ohne Ecke am Unterarm bleiben die Felder, wie sie sind.
   const amArm = () => { for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > 0 && arme.some(a => a.arm === J.getComponent(i, k))) return true; return false; };
   if (!amArm()) return;
-  const manschette = netz.userData.bau === 'foersterSchneider';
+  const manschette = geschneidert(netz);
   const n = P.count, j = new Uint8Array(n * 4), w = manschette ? new Float32Array(n * 4) : new Uint16Array(n * 4), summe = new Map<number, number>();
   for (let i = 0; i < n; i++) {
     summe.clear();
@@ -198,7 +200,7 @@ export function drehtMit(figur: THREE.Object3D): void {
     }
     if (!e) return;
     haengeUm(m, e.arme); m.skeleton = e.sk;
-    if (m.userData.bau === 'foersterSchneider' && m.name === 'SchneiderKleid') saumAnlegen(m);
+    if (geschneidert(m) && m.name === 'SchneiderKleid') saumAnlegen(m);
     if (m.userData.aermelstand && m.skeleton.bones.some(b => b.userData.menschlich)) legeAermelAn(m, m.userData.aermelstand);
   });
 }

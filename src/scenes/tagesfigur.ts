@@ -7,6 +7,7 @@
 import { useEffect, useMemo, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { Taetigkeit } from '../data/schema.js';
+import { hoertZu, SCHRITT_MIN } from '../bewohner/lebendig.js';
 import { LAGE, type Gang } from '../bewohner/gang.js';
 import { Nachlauf } from '../bewohner/nachlauf.js';
 import { HELD_KNOCHEN } from '../spieler/held.js';
@@ -43,7 +44,7 @@ const BEIM_ABSTELLEN: readonly Taetigkeit[] = ['schoepfen', 'waschen', 'abstelle
 
 export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Object3D, gruppe: RefObject<THREE.Group | null>,
   clips: Clips, wechsle: (a: THREE.AnimationAction, dauer: number) => void, hoeheAn: (x: number, z: number) => number,
-  spieler: RefObject<THREE.Object3D | null>) {
+  spieler: RefObject<THREE.Object3D | null>, aufnahme = false) {
   const eimer = useMemo(() => (tag ? baueEimer() : null), [tag]);
   // Nach Stunden gilt der aktuelle Fahrplan. Keine Abkürzung quer durch
   // Häuser vom letzten sichtbaren Platz zur Station nach dem Aufwachen.
@@ -61,32 +62,37 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
   if (!tag) return null;
   return (g: THREE.Group, dt: number) => {
     const jetzt = performance.now(), a = LAGE.fuehrung.get(id)?.(jetzt) ?? tag.jetzt(jetzt), l = lauf, s = spieler.current?.position;
-    const drinnen = a.tut === 'drinnen';
+    const imGespraech = LAGE.gespraech === id;
+    const abstand = s ? Math.hypot(s.x - l.x, s.z - l.z) : Infinity;
+    // Eine laufende Führung braucht ihren Weg bis zum Gespräch. Beim
+    // Zuhören darf auch ein Fahrplanwechsel die Person nicht versetzen.
+    const bleibt = aufnahme && (imGespraech || (!a.gefuehrt && g.visible && hoertZu(abstand)));
+    const drinnen = a.tut === 'drinnen' && !bleibt;
     // Vor den Augen des Spielers wird niemand versetzt, nach einem Geleit etwa geht er zurück.
-    const gesehen = !!s && Math.hypot(s.x - l.x, s.z - l.z) < EIMER_SICHT;
-    if (!(Math.hypot(a.x - l.x, a.z - l.z) < (gesehen ? VERSETZT_AB * 4 : VERSETZT_AB))) { l.x = a.x; l.z = a.z; }
+    const gesehen = abstand < EIMER_SICHT;
+    if (!(bleibt && Number.isFinite(l.x)) && !(Math.hypot(a.x - l.x, a.z - l.z) < (gesehen ? VERSETZT_AB * 4 : VERSETZT_AB))) { l.x = a.x; l.z = a.z; }
     // Wer geführt wird, geht direkt: Übergabe und Geleit setzen ihr Ziel selbst.
     if (a.gefuehrt) nach.vergiss(); else nach.merke(a, l, tag.wechsel);
-    const imGespraech = LAGE.gespraech === id;
     const d = s ? Math.hypot(s.x - l.x, s.z - l.z) : Infinity;
     if (d > HALT_AB * 1.6) { l.satt = false; l.halt = 0; }
     if (!drinnen && !l.satt && d < HALT_AB) { l.halt += dt; if (l.halt > HALT_S) l.satt = true; }
-    const haelt = !a.gefuehrt && (imGespraech || (!drinnen && d < HALT_AB && !l.satt));
+    const haelt = bleibt || (!a.gefuehrt && (imGespraech || (!drinnen && d < HALT_AB && !l.satt)));
     const wx = a.x - l.x, wz = a.z - l.z, weit = Math.hypot(wx, wz);
     const tempo = Math.max(a.tempo, 1) * (weit > .6 ? AUFHOLEN : 1);
     const zug = haelt ? { schritt: 0, x: 0, z: 0 } : nach.gehe(a, l, tempo * dt), schritt = zug.schritt;
     const geht = schritt > 1e-5 && (a.tut === 'gehen' || weit > .05);
     l.tempo += ((dt > 0 ? schritt / dt : 0) - l.tempo) * Math.min(1, dt * 6);
     const soll = !a.blickt && (haelt || (a.gefuehrt && !geht)) && s ? Math.atan2(-(s.x - l.x), -(s.z - l.z)) : geht ? Math.atan2(-zug.x, -zug.z) : a.drehung;
-    g.rotation.y = dreheZu(g.rotation.y, soll, DREHEN * dt);
+    // D1711 · Beim Zuhören bleiben die Standfüße auf ihren Kontakten.
+    if (!aufnahme || !haelt) g.rotation.y = dreheZu(g.rotation.y, soll, DREHEN * dt);
     g.parent!.getWorldPosition(_p);
     g.position.set(l.x - _p.x, hoeheAn(l.x, l.z) - _p.y, l.z - _p.z);
     g.visible = !drinnen;
     // Der Clip folgt dem wirklichen Tempo: Beladen gehen manche langsamer als 1 m/s, und wer aufholt, wird am Ziel langsamer.
     const v = Math.max(a.gefuehrt ? .6 : .4, l.tempo), laeuft = a.gefuehrt && v > LAUFEN_AB;
     const beladen = a.last !== 'keine' && !BEIM_ABSTELLEN.includes(a.tut), gang = beladen && clips.walkEimer || clips.walk, stand = beladen && clips.idleEimer || clips.idle;
-    gang.timeScale = v / WALK_MS;
-    clips.lauf.timeScale = LAUF_JE_MS * v;
+    gang.timeScale = aufnahme ? Math.max(SCHRITT_MIN, v / WALK_MS) : v / WALK_MS;
+    clips.lauf.timeScale = aufnahme ? Math.max(SCHRITT_MIN, LAUF_JE_MS * v) : LAUF_JE_MS * v;
     // Eine Tat läuft so oft, wie sie soll; danach oder wenn jemand vor ihr steht, steht sie ruhig.
     const tat = geht || haelt ? undefined : clips.taten?.[a.tut];
     if (l.tut !== a.tut) { l.tut = a.tut; l.fertig = false; }

@@ -1,9 +1,9 @@
 ---
-last-reviewed: 2026-12-28
+last-reviewed: 2026-12-30
 shelf-life-days: 90
 owns: *.mjs, *.py
 ---
-# D1656–D1663, D1680–D1682, D1686–D1688 und D1690 · Anprobe von Försterhemd, Weste und Hose
+# D1656–D1663, D1680–D1682, D1686–D1688, D1690, D1710 und D1735 · Anprobe von Försterhemd, Weste und Hose, umgepasst auf den Wirt
 
 Bauwerkzeuge für die Anprobe und die lokale Spielprobe. Alle Aufrufe im Repo-Stamm. Für jede Runde einen neuen Ausgabeordner verwenden.
 
@@ -22,6 +22,10 @@ Blender --background --factory-startup --python tools/schneiderei/hose.py -- .ca
 | `bund.py` | D1690 · Den Hemdrumpf am Formbund einstecken, verdeckte Dreiecke kürzen, Schnittpaare und radiale Eindringtiefe prüfen. |
 | `stoffkarten.mjs` | D1690 · Vier CC0-Stoffkarten aus sechs bereitgestellten Scans einschließlich Lederreserve. Herkunft und Maße in [HERKUNFT.md](../../assets/HERKUNFT.md). |
 | `tragbar.py` | D1690 · Hemd R8, Weste und Hose R3 auf den äußeren Schnittbahnen vereinfachen, Atlas und Fadenlauf in Metern, Cycles-CPU-Karten und Bildpaare. |
+| `wirt.mjs` | D1735 · Hemd, Weste und Hose des Försters auf den Wirt umpassen, mit liegendem Kragen, Ausschnitt und Abrieb aus der Vorlage. |
+| `halskragen.mjs` | D1739 · Hemdkragen des Wirts um seinen Hals legen, Hemd und Knopfleiste nachführen, Westenschulter auf das Hemd setzen. Aufruf über `wirt.mjs`. |
+| `taschen.mjs` | D1739 · Brusttasche und Hüfttaschen der Weste als aufgesetzte Leisten an den Stellen des Zielbilds. Aufruf über `wirt.mjs`. |
+| `kragen.mjs` | D1710 · Umlegekragen, offener Knopf und Leistenanschluss der Schneider-Nahfigur. Aufruf über `einkleiden.mjs --ausputz` oder den vollständigen Bau. |
 | `ausputz.mjs` | D1690 · Westenecken, Umschlag, Flicken, Druckstelle und Normalen der Ärmel nach der Kreuzform. Aufruf über `einkleiden.mjs`. |
 | `armzug.mjs` | D1690 · Korrekturformen über die Spielhaltungen berechnen und in die Nahdatei packen. |
 | `zugausgleich.mjs` | D1690 · Hauptdehnung über die Gelenkgewichte entlang der Schnittbahnen in mehreren Spielhaltungen begrenzen. |
@@ -75,9 +79,43 @@ Statt des gemeinsamen Blender-Laufs lässt sich derselbe Aufruf nacheinander mit
 - Die Spielprobe liest die beiden Schneider-GLBs und die Kacheln aus `public/figuren/held/`. Der Bau schreibt nach `.cache/schneiderei/`. Mit `SCHNEIDER_ORDNER=.cache/schneiderei` vor dem Test lässt sich ein Neubau vor der Übernahme prüfen. Im Vite-Spiel öffnet `/?stube=dorf-foerster&schneider=1` die Stube im Stand. Esc schließt sie. Draußen mit `/?schneider=1`, WASD und Ziehen mit der Maus den Abstand wechseln. Ohne Schalter bleiben die bisherigen Dateien aktiv.
 - Der Bewegungstest läuft immer an künstlichen Flächen und bei vorhandener Nahdatei zusätzlich an beiden GLBs. Die Dehnung bezieht sich auf den angezogenen Stand, die Hautprüfung auf die erhaltene Haut mit Proben an Ecken, Schwerpunkten und im Kontaktbereich auf einem 2-mm-Raster. Ein Lot allein kann durch die offene Unterseite des Halses oder auf die Rückseite einer Ohrmuschel fallen. In der ausgeschnittenen Haut zählt es nur bei einem orientierten Raumwinkel über 2π am Stoffpunkt. Die Berechnung folgt van Oosterom und Strackee. Keine künstlichen Deckel an Hals und Händen. Das bisherige Lot und alle direkten Dreiecksschnitte stehen daneben. Zwischen den Proben ist das kein vollständiger Volumennachweis. `--schritte` prüft zusätzlich je 24 Gang- und Laufzeitpunkte auf Hauptdehnung und Schnittpaare, bei Hautkontakt auch die Tiefe. Das Log enthält die zehn stärksten Kantenverlängerungen mit Haltung, Bahn, beiden Orten in mm und Knochenanteilen.
 
+### D1735 · Der Wirt am 30.12.2026
+
+```sh
+mkdir -p .cache/schneiderei/koerper-foerster
+node --import tsx tools/schneiderei/koerper.mjs .cache/schneiderei/koerper-foerster
+node --import tsx tools/schneiderei/wirt.mjs .cache/schneiderei/wirt .cache/schneiderei/tragbar-r9 --neu
+SCHNEIDER_ORDNER=.cache/schneiderei/wirt node --import tsx tests/wirtschneider.test.ts
+```
+
+Mit `--neu` rund fünf Minuten auf einem Kern (Armzug), ohne nutzt der Lauf `roh.glb` und braucht 15 s. Blender ist nicht nötig: Förster und Wirt teilen Skelett und Grundnetz, der Stofffall bleibt der gerechnete aus R9.
+
+- **Umpassen im Stand**, nicht in der Ruhelage: Weg vom Förster- zum Wirtskörper je Ecke über 22 mm gemittelt, höchstens 11 mm. Der breitere Rumpf (Faktor 1,05 statt 0,96) steht als `wirtSchneider` in [koerpermass.ts](../../src/spieler/koerpermass.ts).
+- **Kopf, Hals und Kragen** (D1739): Kopf 1,12, Hals und Schulterabfall ohne die Werte des Försters, Nacken 1,08. Der Umbruch liegt 5,5 mm über der Halshaut (vorher ringsum rund 16 mm Luft), das Blatt fällt von dort auf Weste und Hemd. Saumlage je Marke in `SAUM`, abgelesen am Zielbild, `UMBRUCH` von 1,476 m vorn bis 1,588 m im Nacken. Das Hemd folgt der neuen Naht über 80 mm. Die Westenschulter liegt 4 mm über dem Hemd statt 8 bis 20 mm hohl.
+- **Haut am Ausschnitt** (D1737) bleibt unter der Hemdkante stehen, sonst klafft von der Seite ein Loch. Wo sie durch das Hemd stach (bis 3,4 mm), weicht sie nach innen.
+- **Weste als gewachstes Tuch** (D1739): Grund ohne die Wolken des Lodenscans, Fasern und Relief auf 12 %, Steppfaden auf 30 %. Heller nur, wo das entrauschte Zielbild Abnutzung zeigt. Knöpfe dunkel.
+- **Stiefel dunkler** (D1737): Stiefelschaft und Kappe je Kanal nach dem Bild.
+- **Weste** ohne Stehkragen, Ausschnitt unten bis 34 mm weiter, Vorderteile mit Spitze. Unter der Weste bleiben 70 statt 25 mm Hemd stehen.
+- **Abrieb, Flicken und Stopfstellen** stammen aus `g150-wirt-ganz-01.jpg`: Umrisse von Hand abgelesen, je Zeile von Kante zu Kante gestreckt, als Faktor auf den Stoffatlas. Das Bild enthält auch Falten und Schatten seines Lichts, sie sind mit eingerechnet. Hinten nur der weiche Anteil der Hose, Setzung ohne Vorlage. Der Westenrücken hat keine Vorlage und bleibt gleichmäßig.
+- **Stofftöne** als Verhältnis der linearen Mittel beider Vorlagen, `SCHNEIDER_TOENE` in [schneiderstoff.ts](../../src/spieler/schneiderstoff.ts).
+
+### D1710 · Umlegekragen am 28.12.2026
+
+Der vollständige Bau und der Teillauf mit `--ausputz` erzeugen jetzt auch den Hemdkragen. Der Teillauf benutzt den gesicherten Stand **vor** dem Ausputz. Die alte R9 bleibt als Vergleich erhalten.
+
+```sh
+mkdir -p .cache/schneiderei/kragen10
+node --import tsx tools/schneiderei/einkleiden.mjs --ausputz .cache/schneiderei/fein9/r8.baseline.glb .cache/schneiderei/kragen10/m-foerster-schneider.glb
+SCHNEIDER_ORDNER=.cache/schneiderei/kragen10 node --import tsx tests/kragen.test.mjs
+```
+
+- [Geometrieprüfung](../../tests/kragen.test.mjs) am gepackten GLB. 27 Querschnitte vom Ausschnitt der gefallenen R8-Bahn. Laut Auftrag 30 mm Steg und 1,5 mm Stoffstärke. Setzungen innerhalb der Vorgaben sind 4 mm Radius und 66–74 mm Umschlag. Der Polygonzug ab Bruchmitte misst 65,84–73,84 mm. Die Einlage und 3 bzw. 4 mm zusätzliche Weite an den Westenkanten sind statisch. Den Saum führt zu 50–60 % die darunterliegende Hemdbahn mit, den Rest übernehmen Hals und Brust. Die Rechnung ersetzt eine laufende Simulation von Biegung, Reibung und Auflagedruck.
+- Am V blieb zwischen dem ausgeschnittenen Hautende und der alten Leiste ein Durchblick, z. B. bei −11/1435 mm in der frontalen Standprobe. Der Übertritt reicht jetzt zur Stegnaht. Der Halsknopf sitzt offen auf der rechten Seite. Unmittelbar über der Schnalle steckte der letzte braune Hornknopf teilweise in der Leiste. Er entfällt am eingesteckten Saum. Bildprüfung beider Stellen durch die Leitung.
+- G und B von COLOR_0 tragen am Umlegekragen die beiden Randabstände in m plus 0,01. Der [Shader](../../src/spieler/schneiderstoff.ts) setzt dort die 5-mm-Naht mit 0,6 mm Garn und 3,5 mm Stichweite als Setzungen. Gewebe im Fadenlauf. 4.619.544 Byte nah, 89.574 sichtbare Dreiecke. Fernfigur und Schattenhülle bleiben unverändert. Die [Bewegungsprobe](../../tests/schneiderbewegung.test.ts) mit `--schritte` prüft die sechs Grundhaltungen, acht Atemphasen und 48 Schrittphasen.
+
 ### R9 · Lodenkante, Stopftuch und Handauflage am 28.12.2026
 
-Der vollständige Bau ruft nach dem Armzug [ausputz.mjs](ausputz.mjs) auf. Mit einer bereits gebauten R8 genügt der folgende Teillauf in eine eigene Datei. Die Fernfigur, Schattenhülle und Texturen bleiben erhalten.
+Der vollständige Bau ruft nach dem Armzug [ausputz.mjs](ausputz.mjs) auf. Historischer Aufruf vor D1710 mit einer bereits gebauten R8. Die Fernfigur, Schattenhülle und Texturen bleiben erhalten.
 
 ```sh
 node --import tsx tools/schneiderei/einkleiden.mjs --ausputz .cache/schneiderei/fein9/r8.baseline.glb .cache/schneiderei/fein9/nah-r9.glb

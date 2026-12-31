@@ -17,6 +17,13 @@ owns: *.test.ts
 
 | Deine Aufgabe ist … | Lies |
 |---|---|
+| D1711 · Werkzeuggriff, Werkstückkontakt, Ablage und Freigabe der Modelle. | `werkstattaufnahme.test.ts` |
+| D1711 · Clipbindung aller sechs Gestalten, Werkbank, Finger, Mixerübergabe und Gespräch. Hängende Hände neben der Kleidung, verschränkte Arme aus der geprüften Haltung (D1739). | `lebendigclips.test.ts` |
+| D1711 · Auswahl nach Kleidung und Ort, 90 s Ruheanteil, Pausen, Einzel- und Paarsperre sowie Zuwenden. | `lebendig.test.ts` |
+| D1709/D1710 · 48 Phasen am gepackten Schneider-Förster und der Schmiedin. Dreiecksabstände einschließlich verdeckter Hemdflächen, Auflage der Feile und Handfreiheit. | `standstoff.test.ts` |
+| D1709 · Standclips, Sohlentreue, Schwerpunkt, Stützlast, Hand- und Stoffkontakte, Gelenkgrenzen, Armumfänge, Ellbogenvolumen und unveränderte Punktpuffer an sechs Bewohnern. Mit `--tempo` zusätzlich CPU-Grenze von 0,1 ms je Figur. | `standhaltung.test.ts` |
+| D1735 bis D1739 · Der Wirt im umgepassten Schnitt: Schalter, Kragen auf der Weste und am Hals, Taschen, Ausschnitt, Spitzen und Ruhehaltungen. Dazu die Gewichte der Schürze der Magd ohne Sprung. | `wirtschneider.test.ts` |
+| D1710 · Kragenmaße, Naht, Öffnung, Spitzenauflage, Knöpfe und Durchblick am V des gepackten Schneider-Modells | `kragen.test.mjs` |
 | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
 | D1721 · Reihenende 1018 mit Scanbruch, Laibung und Schwelle, Efeu am Holz, Stammhüllen, Kraut und freiem Weg. D1730 · Himmelsraster und Stoffe des Vorlagenlaubs | [reihenbau.test.py](reihenbau.test.py), [Steildach](reihendach.test.py), [wandefeu.test.py](wandefeu.test.py), `reihengarten.test.ts` |
 | D1720/D1721 · Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse, Kernlaub mit Rindenkreuzungen, Trauflaub mit Sockel, Außenholz, Einzelblattansätzen und Aussparungen, Blattkarte312 mit lokalen Adern, Efeudach375 mit Innenlage und gemeinsamen Fächern, Efeupolster359 mit gemeinsamer Belegung und Überlagerung, Trieblage348 mit gemeinsamer Lage und formtreuer Versetzung, Laubgruppen336 mit Haftung, sechs gemeinsamen Spitzen und Dreiecksvergleich, Blattdeckung326 mit Nahprofil und Spitzen am selben Ansatz, Laubinseln307 mit Deckung und Trägervergleich, Ranklaub303 mit Anschluss und Wiederholungsprüfung und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
@@ -389,6 +396,7 @@ owns: *.test.ts
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
 | `tageswege.test.ts` | D1493–D1495 · Alle Fußwege, Abendgänge und Wanderstationen gegen Gewässer, Steilhang, Häuser, Zäune und Stämme. Ankünfte aus Lauflänge und Tempo. |
 | `bewohner-alltag.test.ts` | D1100, D1102 · Tagesabläufe in allen drei Regionen: jeder Fußweg ist in der Welt frei, niemand springt oder verschwindet, Uhrzeiten passen zu den Texten; „Abholen“ zeigt auf den Geber. D1205: drei Wege halten Abstand von Büschen. |
+| `baukasten.test.ts` | D1771 · Kein Gegenstand wird ein weiteres Mal gebaut, jede Stelle im Register gibt es, jedes Stubenmodell gehört zu einem Stück, Gegenprobe mit zweitem Rucksack. |
 | `gespraeche-auftraege.test.ts` | D919, D1102 · Sechzehn Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. D1726 vergleicht Antwortfolgen und prüft das Gedächtnis. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
 | `nachlauf.test.ts` | D1204 · Nach einem Halt holt jeder Bewohner auf seinem eigenen Weg auf, nicht in der Luftlinie; an allen eingetragenen Wegen. |

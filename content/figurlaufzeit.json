@@ -1,5 +1,26 @@
 {
   "stand": "D457, 23.11.2026 — Laufzeit der Bewegung, nur Darstellung, kein Kampfwert. Arbeitswerte aus der Rechnung; am M1 in Bewegung noch nicht gesehen (ADR-0005). D461, 23.11.2026: drei Gangarten der Spielfigur, Messung am Aufstandspunkt, Sprung, Lande-Rolle, Wenden im Stand.",
+  "standbewegung": {
+    "herkunft": "D1709. Setzungen für D1400. Wechselperiode in s, seitlicher Weg des Beckens und Wischhub in m, Neigungen in Grad. Handgelenk in m in der Bindepose des Rumpfs, seitlich nach außen positiv, vorn negatives z. Am Tresen Höhe über der Platte. Finger als Anteil der Ruhebeugung. An der Werkbank Höhe über Platte, an der Feile Handgelenk relativ zur Mitte der Heftoberseite. Werkbank und Flachfeile in m nach D1648 bzw. als Setzung, Heftmitte rechts und vor der Figur positiv. Schulterwinkel in Grad, Ellbogenpol als Richtungsverhältnis. Standbeinversatz der Schmiedin in m, zusätzliche Armöffnung am ruhenden Schnitt in Grad.",
+    "wechsel": 12, "weg": 0.023, "kippen": 1.15, "atem": 0.65, "blick": 8, "vorlage": 16, "wischen": 0.055,
+    "griffe": {
+      "tresen": { "ort": [0.112, 0.042, -0.342], "richtung": [0.1, -0.03, -1], "innen": [0, -1, 0], "finger": 0.035 },
+      "strickjacke": { "ort": [0.123, 1.104, -0.136], "richtung": [-1, -0.04, -0.2], "innen": [0, 0, 1], "finger": 0.65 },
+      "guertel": { "ort": [0.151, 1.07, -0.154], "richtung": [-0.25, -1, 0.07], "innen": [-0.66, 0, 1], "finger": 0.33 },
+      "schuerze": { "ort": [0.076, 0.995, -0.214], "richtung": [-1, -0.48, 0], "innen": [0, 0, 1], "finger": 0.6 },
+      "werkbank": { "ort": [0.213, 0.02912, -0.339], "richtung": [0.02, -0.069, -1], "innen": [-0.114, -1, 0], "finger": 0.065 },
+      "feile": { "ort": [0.016, 0.03543, 0.066], "richtung": [-0.08, -0.15, -1], "innen": [-0.14, -1, 0], "finger": 0.325 },
+      "vorWeste": { "ort": [0.088, 1.059, -0.287], "richtung": [-1, -0.36, 0], "innen": [0, 0, 1], "finger": 0.85 }
+    },
+    "platte": { "hoehe": 0.98, "mitte": 0.62, "tiefe": 0.606, "breite": 1.96 },
+    "feile": { "x": 0.18, "z": 0.423, "heft": 0.12, "breite": 0.036, "hoehe": 0.024, "rundung": 0.003,
+      "blatt": 0.205, "blattbreite": 0.024, "dicke": 0.008 },
+    "stuetze": {
+      "l": { "schulterVor": 15, "senken": 4, "pol": 1.4 },
+      "r": { "schulterVor": 21, "senken": 3, "pol": 1.85 }
+    },
+    "standbein": 0.031, "armoeffnung": 1.8, "ruhefinger": 0.90
+  },
   "gelenke": {
     "herkunft": "D1485–D1489. Setzungen zur Verformung, keine anatomischen Messwerte. Nahgrenze in m nach D920, davor Ausblendstrecke in m. Halbe Länge der Beugezone, Rundung um die Kniescheibe und maximaler Spitzenschub in m. Zuwachs in der Beugeebene und Verjüngung quer am Knie als Anteile bei 180 Grad. Gelenkorte und Achsen aus der Bindepose jedes Modells. Prüfwinkel nach Auftrag, Flächenreserve als Anteil der Ausgangsfläche für schmale Dreiecke.",
     "nah": 18,
