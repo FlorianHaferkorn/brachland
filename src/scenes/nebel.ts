@@ -19,7 +19,8 @@
  *
  * `?nebel=alt` stellt das alte `smoothstep` zum Vergleich her.
  */
-import { FLUT_AN } from '../world/echt.js';
+import { FLUT_AN, WEHRZIEL_AN } from '../world/echt.js';
+import { STIMMUNGSORT, WEHRSTIMMUNG } from '../world/wehrstimmung.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
 import * as THREE from 'three';
 
@@ -79,13 +80,26 @@ const FLUTRAND = /* glsl */ `
   }
 `;
 
+/**
+ * D1788: Regen am Wehr. Nasses Laub und Gras ist dunkler und matter als trockenes, und der Regen dicht vor dem Auge hellt die Schatten auf.
+ * Gilt nur bei Regen und nur um das Wehr; die allgemeine Stimmung bleibt. Tiere und Figuren sind ausgenommen (`vFlut.z`).
+ */
+const WEHRREGEN = /* glsl */ `
+  if ( wehrStimmung[0] > 0. && vFlut.z > .5 ) {
+    float wehrNah = wehrStimmung[0] * ( 1. - smoothstep( ${STIMMUNGSORT.voll.toFixed(1)}, ${STIMMUNGSORT.ende.toFixed(1)}, distance( vFlut.xy, vec2( ${STIMMUNGSORT.x.toFixed(1)}, ${STIMMUNGSORT.z.toFixed(1)} ) ) ) );
+    float wehrTon = dot( gl_FragColor.rgb, vec3( .2126, .7152, .0722 ) ), wehrGruen = smoothstep( .04, .34, ( gl_FragColor.g - max( gl_FragColor.r * .92, gl_FragColor.b ) ) / max( gl_FragColor.g, 1e-3 ) );
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( vec3( wehrTon ), gl_FragColor.rgb, .60 ) * vec3( .70, .60, .50 ), wehrNah * wehrGruen );
+    gl_FragColor.rgb += fogColor * ( .11 * wehrNah * exp( - wehrTon * 11. ) );
+  }
+`;
+
 /** Einmal vor dem ersten Übersetzen eines Materials aufrufen (wie `haengeAgxLookEin`). */
 export function haengeNebelEin(): void {
   if (eingehaengt || ALT) return;
   eingehaengt = true;
   const k = K.toFixed(6);
   // Das Feld selbst wandert in jedes Material (three.js kopiert nur eigene Objekte und einfache Listen), der Stand steht damit überall zugleich.
-  if (FLUT_AN) for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.flutPegel = { value: FLUTPEGEL };
+  if (FLUT_AN) for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) { s.uniforms.flutPegel = { value: FLUTPEGEL }; if (WEHRZIEL_AN) s.uniforms.wehrStimmung = { value: WEHRSTIMMUNG }; }
   THREE.ShaderChunk.fog_pars_vertex = /* glsl */ `
 #ifdef USE_FOG
   varying float vFogDepth;
@@ -102,7 +116,7 @@ ${FLUT_AN ? FLUTORT : ''}#endif
 #ifdef USE_FOG
   uniform vec3 fogColor;
   varying float vFogDepth;
-  varying float vNebelWeltY;${FLUT_AN ? '\n  varying vec3 vFlut;\n  uniform float flutPegel[2];\n' + FLUTWOLKE : ''}
+  varying float vNebelWeltY;${FLUT_AN ? '\n  varying vec3 vFlut;\n  uniform float flutPegel[2];\n' + (WEHRZIEL_AN ? '  uniform float wehrStimmung[1];\n' : '') + FLUTWOLKE : ''}
   #ifdef FOG_EXP2
     uniform float fogDensity;
   #else
@@ -121,7 +135,7 @@ ${FLUT_AN ? FLUTORT : ''}#endif
     float nebelUeber = max( vNebelWeltY - cameraPosition.y - 8.0, 0.0 );
     fogFactor *= mix( ${OBEN_REST.toFixed(3)}, 1.0, exp( - nebelUeber / ${OBEN_SKALA.toFixed(1)} ) );
   #endif
-${FLUT_AN ? FLUTRAND : ''}  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+${FLUT_AN ? FLUTRAND : ''}${WEHRZIEL_AN ? WEHRREGEN : ''}  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif
 `;
 }

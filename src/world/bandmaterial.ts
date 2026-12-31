@@ -149,6 +149,8 @@ vec3 felswasser(vec3 welt, vec4 block, vec3 lauf, float uhr) {
 export const FLUTSCHLUFF = { flach: 'vec3(.060,.046,.027)', tief: 'vec3(.034,.027,.017)' } as const;
 /** D1788: Hinter dem Wehr fliesst dasselbe trübe Wasser wie im See, es klärt sich erst weit unten. Am Fuss der Strahlen liegt weisses Wasser. */
 const TALTRUEBUNG = `
+  // Solange der See steht, dichtet das Holz die Felder. Das Bachband spannte sich dort als schräger blauer Vorhang vom Seespiegel zum Bach.
+  if (vWasserPos.x > 1087.02 && vWasserPos.x < 1088.4 && abs(vWasserPos.z-859.) < 11. && flutPegel[1] < 1.2) discard;
   float wehrTal = smoothstep(1086.6,1087.6,vWasserPos.x)*(1.-smoothstep(1116.,1160.,vWasserPos.x))*(1.-smoothstep(26.,34.,abs(vWasserPos.z-857.))); if (!steht) trueb = max(trueb,.96*wehrTal);`;
 /**
  * D1367: Hochwasser zieht. Die Kräuselung wandert als Ganzes mit dem Strom: Hätte jeder Ort seine eigene Drift, zerrisse das Muster mit der Zeit.

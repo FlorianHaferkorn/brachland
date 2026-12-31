@@ -113,8 +113,8 @@ export function beimTier(feld: HoehenFeld, x: number, z: number, luft: number): 
 /** D1786: Schräge Stämme je Aussenfeld, wie auf der Rückseite des Zielbilds. Anteile: `s` quer von −1 (Nord) bis 1 (Süd), `h` Meter unter dem Spiegel, `ab` hinter der Achse. Das tiefe Ende
  * bleibt dicht am alten Verhau, weiter vor ragt nur, was über Kopf liegt: Die Trefferkörper ändern sich nicht. */
 const SCHRAEG = [
-  { a: [-1, -.55, 1.25], b: [1, .75, 1.75], r: .27 }, { a: [-.35, -.35, 1.7], b: [1, .2, 1.35], r: .22 }, { a: [-.62, .8, 1.95], b: [1, 1.95, 1.2], r: .3, wurzel: true },
-  { a: [-1, 1.75, 1.35], b: [.9, 2.75, 1.1], r: .24 }, { a: [1, 1.15, 1.5], b: [-1, 2.9, 1.05], r: .19 }, { a: [-1, 3.0, 1.2], b: [.5, 3.75, 1.1], r: .21 },
+  { a: [-1, -.55, 1.25], b: [1, .75, 1.75], r: .36 }, { a: [-.35, -.35, 1.7], b: [1, .2, 1.35], r: .24 }, { a: [-.62, .8, 1.95], b: [1, 1.95, 1.2], r: .38, wurzel: true },
+  { a: [-1, 1.75, 1.35], b: [.9, 2.75, 1.1], r: .32 }, { a: [1, 1.15, 1.5], b: [-1, 2.9, 1.05], r: .22 }, { a: [-1, 3.0, 1.2], b: [.5, 3.75, 1.1], r: .28 },
 ] as const;
 
 /**
@@ -224,6 +224,9 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
   // Gewürfelt wird auch das freie Feld, damit die anderen bleiben, wie sie sind.
   const holz = ohneFeld === undefined ? aus : aus.filter((h, i) => i < vorher || Math.abs(h.a[2] - ohneFeld) > W!.weite / 2);
   if (!ziel || !W) return holz;
+  // D1788: Dreizehn gleich dicke Stämme übereinander lasen sich als Stroh. Von den waagerechten bleibt im Bild jeder dritte, dahinter dichtet der dunkle Pfropf; die Sperren rechnet die Szene weiter aus dem vollen Stapel.
+  let zahl = -1; const wegen = new Set<Treibstamm>(); holz.slice(vorher).forEach(h => { if (h.art === 'bruch' || h.art === 'moder') zahl++; if (zahl % 3) wegen.add(h); });
+  if (wegen.size) for (let i = holz.length - 1; i >= vorher; i--) if (wegen.has(holz[i]!)) holz.splice(i, 1);
   const wz = mulberry(178_630), halb = W.weite / 2 - .06, mitte = [...W.felder].sort((a, b) => a - b)[Math.floor(W.felder.length / 2)];
   // Das Nordfeld liegt gespiegelt, damit nicht zweimal derselbe Stapel steht.
   for (const m of W.felder) if (m !== mitte && m !== ohneFeld) for (const s of SCHRAEG) {
@@ -240,6 +243,11 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
     const h = holz[i]!, x = (h.a[0] + h.b[0]) / 2, z = (h.a[2] + h.b[2]) / 2;
     if (h.art === 'bruch' || h.art === 'moder' || !teil) teil = { feld: W.felder.reduce((n, m, k) => (Math.abs(m - z) < Math.abs(W.felder[n]! - z) ? k : n), 0), mitte: [x, (h.a[1] + h.b[1]) / 2, z], los: bruch(), quer: bruch() };
     h.bricht = teil;
+  }
+  // D1788: Zaunpfosten am Südufer. Sie stehen im Boden und bleiben stehen, wenn das Wasser fällt.
+  for (const [x, z, hoch, ost, sued] of W.ziel?.umgebung.pfosten.stehend ?? []) {
+    const g = boden(x, z), a: Punkt3 = [x - ost * .5, g - .5, z - sued * .5], b: Punkt3 = [x + ost * hoch, g + hoch, z + sued * hoch];
+    holz.push({ art: 'moder', a, b, r: .085 + .03 * bruch(), rolle: bruch() * 6.28, ruht: [a[1] - boden(a[0], a[2]), b[1] - boden(b[0], b[2])], schwimmt: false });
   }
   holz.push(...gatter(feld), ...dachlatten(feld));
   return holz;

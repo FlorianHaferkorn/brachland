@@ -157,7 +157,8 @@ import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
 import { sturzschub } from '../world/wehrsturz.js';
 import { Wehrsturz } from './Wehrsturz.js';
-import { wehrbestand } from '../world/wehrumgebung.js';
+import { setzeWehrstimmung } from '../world/wehrstimmung.js';
+import { kiesanteil, wehrbestand } from '../world/wehrumgebung.js';
 import { Wehrbild } from './Wehrbau.js';
 import { Wehrhuettenbild } from './Wehrhuette.js';
 import { baueWehrhuette, huettenplatz, raeumeHuette } from '../world/wehrhuette.js';
@@ -266,7 +267,7 @@ import { Baumdeckung } from '../spiel/wetterschutz.js';
 import { WETTER } from '../spiel/wetter.js';
 import { WETTERWERTE, erholungImFreien, trittBeiNaesse } from '../engine/wetter.js';
 import { WETTER_AN, REGENBILD_AN } from '../spiel/region.js';
-import { baueRegenlicht } from '../world/regenlicht.js';
+import { baueRegenlicht, REGENDECKE } from '../world/regenlicht.js';
 import { mitRegenfilm, setzeRegenmaterial, PFUETZENPROBE, SPIEGELMATERIAL } from '../world/regenmaterial.js';
 import { Regenschutz } from '../world/regenschutz.js';
 import { Regenfall } from './Regenfall.js';
@@ -1086,6 +1087,9 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
       ? (w: Weltdaten['wege'][number]) => istLoserFeldweg(w, ausgebaut)
       : undefined;
     const weg = wegTest(welt, feld, undefined, undefined, randbewuchs, HANGWIESE_AN || moor || talflur, undefined, feldweg);
+    // D1788: Auf dem Kiesbett unter dem Wehr wächst keine Wiese. Dieselbe Sperre gilt für Halme, Kraut und Rispen.
+    const kies = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
+    if (kies) return Object.assign((x: number, z: number) => weg(x, z) || kiesanteil(kies, x, z) > .5, { zurWegkante: weg.zurWegkante, zumFeldrain: weg.zumFeldrain });
     return moor ? mitMoorhuettenboden(weg, welt, feld) : weg;
   }, [welt, feld, randbewuchs, moor, talflur, strassen]);
   const bodenSperre = useMemo(() => {
@@ -5280,6 +5284,7 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       const dt = clock.elapsedTime - regenlicht.zuletzt;
       regenlicht.zuletzt = clock.elapsedTime;
       regenlicht.setze(dt, himmel, fernMaterial, l, halbkugel.current, scene.fog, !!lichtbasis && !s.kalender, s, direktlicht);
+      if (WEHRZIEL_AN) setzeWehrstimmung(camera.position.x, camera.position.z, REGENDECKE.value);
     }
   });
 

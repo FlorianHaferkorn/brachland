@@ -60,6 +60,9 @@
           "steine": { "zahl": 520, "von": 0.09, "bis": 0.62 },
           "bloecke": [[1091.6, 855.6, 0, 0.8], [1093.9, 862.6, 1, 0.62], [1096.8, 855.2, 0, 1.05], [1098.6, 862.2, 0, 0.9], [1101.4, 853.9, 1, 0.7], [1104.3, 860.6, 0, 0.75], [1090.3, 849.9, 1, 0.55], [1105.9, 852.6, 0, 0.8]],
           "holz": [[1096.2, 864.6, 0, 0.5, 1.5], [1099.3, 856.6, 2, 2.2, 1.3], [1092.8, 851.2, 6, 4.1, 0.7], [1103.0, 862.4, 0, 2.7, 1.2]],
+          "pfosten": { "grundlage": "D1788, nach ort-wehr.jpg: Reste eines Weidezauns zwischen See und kartiertem Weg am Südufer. Ort, Höhe über dem Boden, Neigung nach Osten und Süden je Meter. Die Weide des Welt-Chats (D1817, x 1067, z 852) bleibt frei.", "stehend": [[1064.5, 881.5, 1.3, 0.06, -0.10], [1068, 879.8, 1.35, -0.05, -0.16], [1071.6, 879, 1.28, 0.14, -0.22], [1076, 873.2, 1.08, -0.08, -0.06], [1079, 871.2, 0.55, 0.05, 0.10], [1083, 869.8, 1.02, 0.18, -0.14]] },
+          "ufergras": { "linie": [[1060, 883.3], [1066, 880], [1072, 877.3], [1075, 872.5], [1079, 870.6], [1084, 869.5]], "breit": 3.4, "hoch": 0.86 },
+          "treibgut": { "grundlage": "D1788: Im Zielbild ort-wehr.jpg treibt vorn kein Stamm. Was hier schwimmt, entfällt samt Trefferkörper.", "ort": [1069.5, 862.6], "radius": 2.6 },
           "lichten": [[1098, 865.5], [1069.64, 876.35], [1115.06, 851.49], [1122.99, 859]]
         },
         "fuss": { "tief": 0.36, "hoch": 2.1 },

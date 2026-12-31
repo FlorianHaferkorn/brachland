@@ -33,7 +33,7 @@ export interface Blick { auge: Punkt; ziel: Punkt; fov: number; schub: readonly 
 export const BLICKE: Record<Raumname, Blick> = {
   huette: { auge: [-.1, 1.62, -2.35], ziel: [.3, .78, 1.75], fov: 62, schub: [0, 0] },
   vorraum: { auge: [-.42, 1.5, 1.32], ziel: [-1.16, 1.12, .2], fov: 66, schub: [0, 0] },
-  kammer: { auge: [-.98, 1.2, .06], ziel: [-.98, 1.2, -3], fov: 55, schub: [.19, .1] },
+  kammer: { auge: [-.98, 1.2, .06], ziel: [-.98, 1.2, -3], fov: 60, schub: [.17, .17] },
 };
 
 /** Wo die Kamera an einem Übergang herkommt oder hinfährt, je Raum und Nachbar. Augenhöhe 1,5 bis 1,75 m, Weg in Gehrichtung, höchstens gut 2 m. */
@@ -50,7 +50,7 @@ class Raumbau {
   lage = new THREE.Matrix4();
   readonly zufall: () => number;
   constructor(saat: number) { this.zufall = mulberry(saat); }
-  form(stoff: Raumstoff, g: THREE.BufferGeometry, ton = '#ffffff', eigen = false) {
+  form(stoff: Raumstoff, g: THREE.BufferGeometry, ton = stoff === 'schwarz' ? '#131516' : '#ffffff', eigen = false) {
     const t = g.index ? g.toNonIndexed() : g; t.applyMatrix4(this.lage);
     const p = t.attributes.position!, n = t.attributes.normal!, c = new THREE.Color(ton), farbe = new Float32Array(3 * p.count), uv = new Float32Array(2 * p.count);
     for (let i = 0; i < p.count; i++) { c.toArray(farbe, 3 * i); const x = Math.abs(n.getX(i)), y = Math.abs(n.getY(i)), z = Math.abs(n.getZ(i)); if (y > x && y > z) { uv[2 * i] = p.getX(i); uv[2 * i + 1] = p.getZ(i); } else { uv[2 * i] = x > z ? p.getZ(i) : p.getX(i); uv[2 * i + 1] = p.getY(i); } }
@@ -249,13 +249,15 @@ function netzstuhl(b: Raumbau) {
   s.zug('kunst', rand, .013, g, 5); s.zug('kunst', [[0, .41, -.1], [0, .42, -.23], [0, .55, -.27], [0, .74, -.3]], .018, g);
   const netz = new THREE.PlaneGeometry(.42, .52, 6, 8).translate(0, .82, 0), p = netz.attributes.position!; for (let i = 0; i < p.count; i++) p.setZ(i, bogen(p.getY(i)) + .012 * Math.cos(p.getX(i) * 7)); netz.computeVertexNormals(); s.form('gewebe', netz, '#ffffff', true);
   const teile = s.fertig(), lage = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(.32, 0, 0)).multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2 - .07)).multiply(new THREE.Matrix4().makeRotationY(.35)); let unten = Infinity; for (const t of teile) { t.form.applyMatrix4(lage); t.form.computeBoundingBox(); unten = Math.min(unten, t.form.boundingBox!.min.y); }
-  b.mit(m4(-.93, -unten, -1.52), () => { for (const t of teile) { const c = t.form.attributes.color!.clone(), stoff = t.stoff; b.form(stoff, t.form, '#ffffff', stoff === 'gewebe'); if (stoff !== 'gewebe') b.teile.get(stoff)!.at(-1)!.setAttribute('color', c); } });
+  b.mit(m4(-.86, -unten, -1.96), () => { for (const t of teile) { const c = t.form.attributes.color!.clone(), stoff = t.stoff; b.form(stoff, t.form, '#ffffff', stoff === 'gewebe'); if (stoff !== 'gewebe') b.teile.get(stoff)!.at(-1)!.setAttribute('color', c); } });
 }
 
 /** Verrottetes Gewebe und Kalkfahnen in der nassen Ecke rechts. */
 function schleier(b: Raumbau, zr: number) {
   for (const [x, y, z, br, h, d] of [[1.35, 1.72, zr + .42, .8, .62, -.35], [1.52, 1.8, zr + 1.05, .7, .5, -1.0], [1.62, 1.86, zr + 1.7, .6, .36, -1.35]] as const) b.bild('schleier', [x, y, z], br, h, d);
-  for (const [x, z, br, d] of [[1.45, zr + .3, .7, -.4], [1.25, zr + .42, .55, .2], [1.58, zr + .62, .5, -1]] as const) b.bild('schleier', [x, .1, z], br, .32, d, -.75);
+  // Was herunterfiel, liegt als Haufen in der Ecke: zerknitterte Lappen, unten breit, oben wenige.
+  for (let i = 0; i < 90; i++) { const q = b.zufall() ** .7, w = b.zufall() * Math.PI / 2, hoch = .2 * (1 - q) * b.zufall(), r = .025 + .055 * b.zufall(), g = new THREE.CircleGeometry(r, 7), p = g.attributes.position!; for (let k = 1; k < p.count; k++) p.setZ(k, r * .7 * (b.zufall() - .5));
+    g.rotateX(-Math.PI / 2 + 1.1 * (b.zufall() - .5)).rotateY(6 * b.zufall()).translate(KAMMER.halb - .03 - .52 * q * Math.sin(w), .012 + hoch, zr + .04 + .62 * q * Math.cos(w)); g.computeVertexNormals(); b.form('schutt', g, ['#8c8574', '#787263', '#9b9482', '#625d51'][i % 4]); }
 }
 
 /** Rechteck der Tafel im Bild, Anteile von links oben: für die Probe, dass kein Knopf die leuchtenden Punkte verdeckt. */

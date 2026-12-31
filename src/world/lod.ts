@@ -28,7 +28,7 @@ import { DORFWIESE_AN, dorfwiesenAnteil } from './dorfwiese.js';
 import { baueWeltplanum, type Hausplanum } from './hausplanum.js';
 import { baueBachbett, type Bachstueck } from './bachbett.js';
 import { baueWehrbett } from './wehrbett.js';
-import { kiesanteil } from './wehrumgebung.js';
+import { kiesanteil, ufergras } from './wehrumgebung.js';
 import { BAUWERKE } from './bauwerke.js';
 import { baueStaubecken, mitWehr, type Beckenplan, type Staubecken, type Wehrprofil } from './staubecken.js';
 import beckenplan from '../../content/staubecken.json';
@@ -136,6 +136,8 @@ export interface HoehenFeld {
   wasserTiefe: (x: number, z: number) => number;
   /** Nässe des Uferbodens 0–1 (D239), als Vertex-Attribut `nass` an den Kacheln. */
   nass: (x: number, z: number) => number;
+  /** D1788: Hier steht das Gras am See ungemäht, 0–1, und so hoch. Fehlt überall sonst. */
+  hochgras?: { an: (x: number, z: number) => number; hoch: number };
   /** Stehende Gewässer als Polygone in Weltkoordinaten — für die Wasserfläche. */
   teiche: ReturnType<typeof baueWasserfeld>['teiche'];
   biom: (x: number, z: number) => Biom;
@@ -420,6 +422,7 @@ export function baueHoehenfeld(
   if (umgebung) {
     // D1788: Kiesbett unter dem Wehr. Erst nach dem Hausplanum, damit das Gelände bleibt.
     const nass = feld.nass; feld.nass = (x, z) => { const alt = nass(x, z), k = kiesanteil(umgebung, x, z); return k > 0 ? Math.max(alt, k * umgebung.kiesbett.nass) : alt; };
+    feld.hochgras = { an: (x, z) => ufergras(umgebung, x, z), hoch: umgebung.ufergras.hoch };
   }
   if (feld.wehrbett && (typeof location === 'undefined' || new URLSearchParams(location.search).get('uferpuffer') !== '0')) {
     // Erst am fertig aufgebauten, unveränderlichen Feld binden. Kollision,

@@ -27,10 +27,12 @@ test('Kein Beton im Durchlass, die Mauer steckt im Boden, der Pfeilerfuss bricht
 
 test('Trefferkörper bleiben: Sperren wie ohne Schalter, tiefes neues Holz liegt am alten Verhau', () => {
   assert.deepEqual(ziel.sperren, alt.sperren);
-  const vorher = treibholz(feld, WELSFELD), jetzt = treibholz(feld, WELSFELD, true), neu = jetzt.slice(vorher.length); assert.deepEqual(jetzt.slice(0, vorher.length).map(({ bricht: _, ...h }) => h), vorher);
+  const vorher = treibholz(feld, WELSFELD), jetzt = treibholz(feld, WELSFELD, true), lage = (h: (typeof jetzt)[number]) => JSON.stringify([h.art, h.a, h.b, h.r, h.rolle]), alte = new Set(vorher.map(lage)), neu = jetzt.filter(h => !alte.has(lage(h))), fehlt = vorher.filter(h => !jetzt.some(j => lage(j) === lage(h)));
+  assert(fehlt.length > 20 && fehlt.every(h => W.felder.some(m => m !== mitte && Math.abs((h.a[2] + h.b[2]) / 2 - m) < halb) && Math.max(h.a[0], h.b[0]) > X), 'Es fehlt nur Holz aus den äusseren Feldern'); // D1788: im Bild weniger waagerechte Stämme, die Sperren bleiben
   assert(neu.some(h => h.art === 'wurzel') && !neu.some(h => Math.abs(h.a[2] - mitte) < halb));
   const fest = treibholzSperren(feld, vorher);
-  for (const h of neu) if (h.art === 'bruch' || h.art === 'moder') for (let t = 0; t <= 1; t += .1) { const p = h.a.map((v, i) => v + (h.b[i]! - v) * t) as [number, number, number]; if (p[1] - h.r > boden(p[0], p[2]) + 1.9) continue; assert(fest.some(([x, z, r]) => Math.hypot(x - p[0], z - p[2]) < r + h.r + .55), `Stamm steht ohne Sperre im Weg bei ${p.map(v => v.toFixed(1))}`); }
+  const pfosten = Z.umgebung.pfosten.stehend, istPfosten = (h: (typeof neu)[number]) => pfosten.some(([x, z]) => Math.hypot((h.a[0] + h.b[0]) / 2 - x, (h.a[2] + h.b[2]) / 2 - z) < .3); assert.equal(neu.filter(istPfosten).length, pfosten.length);
+  for (const h of neu) if ((h.art === 'bruch' || h.art === 'moder') && !istPfosten(h)) for (let t = 0; t <= 1; t += .1) { const p = h.a.map((v, i) => v + (h.b[i]! - v) * t) as [number, number, number]; if (p[1] - h.r > boden(p[0], p[2]) + 1.9) continue; assert(fest.some(([x, z, r]) => Math.hypot(x - p[0], z - p[2]) < r + h.r + .55), `Stamm steht ohne Sperre im Weg bei ${p.map(v => v.toFixed(1))}`); }
 });
 
 test('Gatter und Dachstück liegen auf dem gesperrten Verhau und sinken als Ganzes, bis sie aufliegen', () => {

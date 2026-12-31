@@ -74,10 +74,10 @@ function maleNaesse(c: Stift, b: number, h: number) {
 
 /** Verrottetes Gewebe: Fäden, die unten ausfransen und tropfen. */
 function maleSchleier(c: Stift, b: number, h: number) {
-  const z = mulberry(91); c.clearRect(0, 0, b, h); c.lineCap = 'round';
-  for (let i = 0; i < 420; i++) { const x = b * (.04 + .92 * z()), tiefe = h * (.12 + .5 * z() * (.5 + .5 * Math.sin(x / b * 9) ** 2)), t = 110 + 60 * z(); c.strokeStyle = `rgba(${t},${t - 6},${t - 20},${(.18 + .4 * z()).toFixed(2)})`; c.lineWidth = .8 + 2.6 * z() * z(); c.beginPath(); let q = x, y = 0; c.moveTo(q, y); while (y < tiefe) { q += 9 * (z() - .5); y += 9; c.lineTo(q, y); } c.stroke(); }
-  for (let i = 0; i < 150; i++) { const y = h * .3 * z(), x = b * z(), l = b * (.05 + .16 * z()); c.strokeStyle = `rgba(128,122,106,${(.2 + .3 * z()).toFixed(2)})`; c.lineWidth = .8 + 1.4 * z(); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y + h * .12 * z(), x + l, y + h * .04 * (z() - .5)); c.stroke(); }
-  for (let i = 0; i < 9; i++) { const x = b * (.08 + .84 * z()), l = h * (.55 + .42 * z()); c.strokeStyle = 'rgba(150,144,128,.75)'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(x, h * .1); c.lineTo(x + 5 * (z() - .5), l * .75); c.stroke(); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, l * .7); c.lineTo(x, l); c.stroke(); }
+  const z = mulberry(91), saum = (x: number) => { const t = x / b; return h * (.03 + .20 * Math.sin(t * 9.4) ** 2 * (.4 + .6 * t) + .05 * Math.sin(t * 31)); }; c.clearRect(0, 0, b, h); c.lineCap = 'round';
+  for (let i = 0; i < 420; i++) { const x = b * (.04 + .92 * z()), tiefe = h * (.12 + .5 * z() * (.5 + .5 * Math.sin(x / b * 9) ** 2)), t = 110 + 60 * z(); c.strokeStyle = `rgba(${t},${t - 6},${t - 20},${(.18 + .4 * z()).toFixed(2)})`; c.lineWidth = .8 + 2.6 * z() * z(); c.beginPath(); let q = x, y = saum(x) + h * .05 * z(); c.moveTo(q, y); while (y < tiefe) { q += 9 * (z() - .5); y += 9; c.lineTo(q, y); } c.stroke(); }
+  for (let i = 0; i < 150; i++) { const x = b * z(), y = saum(x) + h * .26 * z(), l = b * (.05 + .16 * z()); c.strokeStyle = `rgba(128,122,106,${(.2 + .3 * z()).toFixed(2)})`; c.lineWidth = .8 + 1.4 * z(); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y + h * .12 * z(), x + l, y + h * .04 * (z() - .5)); c.stroke(); }
+  for (let i = 0; i < 9; i++) { const x = b * (.08 + .84 * z()), l = h * (.55 + .42 * z()); c.strokeStyle = 'rgba(150,144,128,.75)'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(x, saum(x) + h * .02); c.lineTo(x + 5 * (z() - .5), l * .75); c.stroke(); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, l * .7); c.lineTo(x, l); c.stroke(); }
 }
 
 /** Netzbespannung der Lehne mit zwei Rissen. */
@@ -106,7 +106,12 @@ function maleSee(c: Stift, b: number, h: number) {
   c.fillStyle = '#a9aeaa'; c.beginPath(); c.moveTo(-10, tiefe(42)); c.bezierCurveTo(b * .3, tiefe(52), b * .42, tiefe(30), b * .7, tiefe(34)); c.bezierCurveTo(b * .85, tiefe(37), b * .95, tiefe(24), b + 10, tiefe(22)); c.lineTo(b + 10, tiefe(17)); c.bezierCurveTo(b * .9, tiefe(21), b * .8, tiefe(29), b * .68, tiefe(28)); c.bezierCurveTo(b * .42, tiefe(24), b * .3, tiefe(40), -10, tiefe(35)); c.fill();
   for (let i = 0; i < 26; i++) { const d = 8 + 40 * z(), l = 420 / d * (.4 + z()); c.fillStyle = 'rgba(158,164,160,.75)'; c.beginPath(); c.ellipse(b * z(), tiefe(d), l, l * .13, 0, 0, 7); c.fill(); }
   for (let i = 0; i < 16; i++) { const d = 9 + 40 * z(), x = b * z(), y = tiefe(d), l = 700 / d * (.5 + z()); c.strokeStyle = '#3a3026'; c.lineWidth = Math.max(1.2, 46 / d); c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y - l * .16 * (z() - .3)); c.stroke(); }
-  c.fillStyle = 'rgba(214,214,204,.16)'; c.fillRect(0, H - 80, b, 110);
+  c.fillStyle = 'rgba(214,214,204,.16)'; c.fillRect(0, H - 80, b, 110); scheibe(c, b, h, z);
+}
+/** Alles hinter dem Fenster liegt ausserhalb der Schärfe und hinter fünfzig Jahren Schmutz auf dem Glas. */
+function scheibe(c: Stift, b: number, h: number, z: () => number, scharf = 260) {
+  const l = document.createElement('canvas'); l.width = b; l.height = h; l.getContext('2d')!.drawImage(c.canvas, 0, 0); c.filter = `blur(${(b / scharf).toFixed(1)}px)`; c.drawImage(l, 0, 0); c.filter = 'none';
+  c.filter = `blur(${(b / 90).toFixed(1)}px)`; for (let i = 0; i < 260; i++) { c.fillStyle = z() < .6 ? `rgba(58,54,44,${(.05 + .12 * z()).toFixed(2)})` : `rgba(196,192,178,${(.04 + .08 * z()).toFixed(2)})`; c.beginPath(); c.ellipse(b * z(), h * z(), b * (.004 + .03 * z() ** 2), h * (.01 + .09 * z() ** 2), 0, 0, 7); c.fill(); } c.filter = 'none';
 }
 /** Fichten und Laubholz als gestaffelte Säume, hinten blasser. */
 function wald(c: Stift, b: number, H: number, z: () => number, saeume: readonly (readonly [string, number, number])[]) {
@@ -116,6 +121,7 @@ function wald(c: Stift, b: number, H: number, z: () => number, saeume: readonly 
 function maleHang(c: Stift, b: number, h: number) {
   const z = mulberry(1787), H = h / 2, luft = c.createLinearGradient(0, 0, 0, H); luft.addColorStop(0, '#b4bcc0'); luft.addColorStop(1, '#d6d4c8'); c.fillStyle = luft; c.fillRect(0, 0, b, H + 4); wald(c, b, H, z, [['#8f9b98', 74, 22], ['#53624f', 92, 40], ['#36442f', 74, 60]]);
   c.fillStyle = '#4d5a37'; c.fillRect(0, H + 2, b, h); for (let i = 0; i < 1600; i++) { const y = H + (h - H) * z() ** 1.4, l = 3 + (y - H) * .11; c.strokeStyle = ['#3b472a', '#647044', '#77794f'][Math.floor(3 * z())]!; c.lineWidth = 1 + (y - H) * .008; const x = b * z(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + l * (z() - .5), y - l); c.stroke(); }
+  scheibe(c, b, h, z, 700);
 }
 
 function baueStoffe(fertig: Promise<unknown>[]): Record<Raumstoff, () => THREE.Material> {
@@ -163,12 +169,12 @@ function baueSzene(raum: Raumname, teile: readonly Raumteil[], stoffe: ReadonlyM
   // Im Raum bewegt sich nichts: Jeder Schatten wird einmal gerechnet.
   const spot = (staerke: number, winkel: number, ort: readonly [number, number, number], ziel: readonly [number, number, number], farbe: THREE.ColorRepresentation = l.farbe) => { const o = new THREE.SpotLight(farbe, staerke, 12, winkel, .7, 1.6); o.castShadow = true; o.shadow.mapSize.set(1024, 1024); o.shadow.bias = -.0006; o.shadow.normalBias = .01; o.shadow.autoUpdate = false; o.shadow.needsUpdate = true; L(o, ort, ziel); };
   if (raum === 'kammer') {
-    L(new THREE.HemisphereLight('#a9b4bd', '#4a453d', .62), [0, 1, 0]); spot(4.2 * (.25 + .75 * tag), .62, [-1.35, 1.9, 1.5], [-.7, .1, -1.7], l.farbe.clone().lerp(new THREE.Color('#c4d6e6'), .6));
-    L(new THREE.PointLight('#5a9cc4', .55, 5, 1.7), [0, 1.35, TAFEL.z + .55]); L(new THREE.PointLight('#6f9fcb', .16, 2.2, 1.8), [.3, 1.0, -2.45]); L(new THREE.PointLight('#b8c2c8', 1.1, 6, 1.5), [.55, 1.75, -.5]);
+    L(new THREE.HemisphereLight('#a9b4bd', '#8a857b', 4.2), [0, 1, 0]); spot(9 * (.25 + .75 * tag), .62, [-1.35, 1.9, 1.5], [-.7, .1, -1.7], l.farbe.clone().lerp(new THREE.Color('#c4d6e6'), .6));
+    L(new THREE.PointLight('#5a9cc4', .55, 5, 1.7), [0, 1.35, TAFEL.z + .55]); L(new THREE.PointLight('#6f9fcb', .16, 2.2, 1.8), [.3, 1.0, -2.45]); L(new THREE.PointLight('#b8c2c8', 2.2, 6, 1.5), [.55, 1.75, -.5]);
   } else if (raum === 'vorraum') {
-    L(new THREE.HemisphereLight('#aab6bf', '#4b463f', .7), [0, 1, 0]); spot(9 * (.25 + .75 * tag), .95, [-.35, 2.55, 1.95], [-1.0, .7, .3]); L(new THREE.PointLight('#5aa6ff', .05, .8, 2), [-.7, 1.13, .3]);
+    L(new THREE.HemisphereLight('#aab6bf', '#7d786d', 2.6), [0, 1, 0]); spot(9 * (.25 + .75 * tag), .95, [-.35, 2.55, 1.95], [-1.0, .7, .3]); L(new THREE.PointLight('#5aa6ff', .05, .8, 2), [-.7, 1.13, .3]);
   } else {
-    L(new THREE.HemisphereLight('#b9c2c6', '#5b5145', .5 * (.35 + .65 * tag)), [0, 1, 0]); const f = GRUNDRISS.fenster, q = GRUNDRISS.hinterfenster; spot(16 * (.12 + .88 * tag), .95, [2.35, 1.75, 844.1 - f.z], [-.4, .1, .9]); spot(7 * (.12 + .88 * tag), .9, [-2.15, 1.5, 844.1 - q.z], [.6, .2, .2]); spot(9 * (.12 + .88 * tag), .8, [2.1, 1.7, -1.9], [-.2, 0, .9]);
+    L(new THREE.HemisphereLight('#b9c2c6', '#b5a893', 3 * (.3 + .7 * tag)), [0, 1, 0]); const f = GRUNDRISS.fenster, q = GRUNDRISS.hinterfenster; spot(16 * (.12 + .88 * tag), .95, [2.35, 1.75, 844.1 - f.z], [-.4, .1, .9]); spot(7 * (.12 + .88 * tag), .9, [-2.15, 1.5, 844.1 - q.z], [.6, .2, .2]); spot(9 * (.12 + .88 * tag), .8, [2.1, 1.7, -1.9], [-.2, 0, .9]);
   }
   scene.add(g); return { scene, bereit: false, fort: () => { for (const e of eigen) e.dispose(); } };
 }

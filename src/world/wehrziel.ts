@@ -220,16 +220,16 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   const platte = treibplatte(feld, 'dach')!, dn = new THREE.Vector3().crossVectors(new THREE.Vector3(...platte.quer), new THREE.Vector3(...platte.hoch)).normalize(); if (dn.y < 0) dn.negate();
   const dach = dachstueck((a, c, h) => [platte.ort[0] + platte.quer[0] * a + platte.hoch[0] * c + dn.x * h, platte.ort[1] + platte.quer[1] * a + platte.hoch[1] * c + dn.y * h, platte.ort[2] + platte.quer[2] * a + platte.hoch[2] * c + dn.z * h]);
   const flicken: Wehrziel['flicken'] = [[X - 2.75, S + .85, k1 + .05, .7, .24], [X - 2.7, S + .95, k2 - .2, .5, .3]];
-  return { dach, dachsinkt: platte.sinkt, bewuchs, flicken, deck, beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .03)) };
+  return { dach, dachsinkt: platte.sinkt, bewuchs, flicken, deck, beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X, W.dick / 2 + .05), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .03)) };
 }
 
 /** Je Strahl zwei gekreuzte Bahnen im Wurf und ein Fächer aus Gischt am Fuss. `uv`: quer 0 bis 1, längs in Metern; `lauf`: Höhe des Austritts, Art (0 Strahl, 1 Gischt), Weg 0 bis 1. */
-function strahlnetz(strahl: readonly Strahl[], X: number): THREE.BufferGeometry {
+function strahlnetz(strahl: readonly Strahl[], X: number, hinten: number): THREE.BufferGeometry {
   const ort: number[] = [], uv: number[] = [], lauf: number[] = [], n = 7, ecke = (p: P, u: number, v: number, l: [number, number, number]) => { ort.push(X + p[0], p[1], p[2]); uv.push(u, v); lauf.push(...l); };
   strahl.forEach(({ von, nach, breit }, nr) => {
     const am = (t: number): P => [von[0] + (nach[0] - von[0]) * t, von[1] + (nach[1] - von[1]) * t * t, von[2] + (nach[2] - von[2]) * t], hoch = von[1] - nach[1];
     for (const [qa, qz] of [[0, 1], [.8, .35]] as const) for (let i = 0; i < n; i++) { const r = [i / n, (i + 1) / n].map(t => { const m = am(t), h = breit * (.45 + 1.1 * t); return { t, a: [m[0] - qa * h, m[1], m[2] - qz * h] as P, b: [m[0] + qa * h, m[1], m[2] + qz * h] as P }; }); const [o, u] = r as [typeof r[0], typeof r[0]]; for (const [q, s] of [[o, 0], [u, 0], [u, 1], [o, 0], [u, 1], [o, 1]] as const) ecke(s ? q.b : q.a, s, nr * 3.7 + q.t * hoch, [von[1], 0, q.t]); }
-    for (const w of [.2, 1.25, 2.3]) { const r = .7 + breit * 1.5, c = Math.cos(w) * r, s = Math.sin(w) * r, h = .6 + breit * 1.3; for (const [k, g] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]] as const) ecke([nach[0] + c * k, nach[1] - .06 + h * g, nach[2] + s * k], (k + 1) / 2, g, [von[1], 1, nr * .37 + w]); }
+    for (const w of [.2, 1.25, 2.3]) { const r = .95 + breit * 1.8, c = Math.cos(w) * r, s = Math.sin(w) * r, h = .95 + breit * 1.7; for (const [k, g] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]] as const) ecke([Math.max(hinten, nach[0] + c * k), nach[1] - .06 + h * g, nach[2] + s * k], (k + 1) / 2, g, [von[1], 1, nr * .37 + w]); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('lauf', new THREE.Float32BufferAttribute(lauf, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(ort.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.computeBoundingSphere(); return g;
 }

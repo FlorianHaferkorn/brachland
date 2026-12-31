@@ -24,3 +24,15 @@ test('Was in den äusseren Feldern klemmt, bricht mit ihnen; Verhau und Treibhol
   for (const h of b) { assert(Math.abs((h.a[2] + h.b[2]) / 2 - W.felder[h.bricht!.feld]!) < W.weite / 2 + .3); assert(Math.min(h.a[0], h.b[0]) > X - .8, `${h.a}`); assert(W.felder[h.bricht!.feld] !== WELSFELD); }
   assert(holz.every(h => h.bricht || Math.max(h.a[0], h.b[0]) < X + 2)); assert(treibholz(feld, WELSFELD).every(h => !h.bricht), 'ohne Schalter');
 });
+
+test('Pfosten und hohes Gras stehen am Südufer, im Boden und nicht im Kampfplatz', async () => {
+  const { ufergras } = await import('../src/world/wehrumgebung.js'), { treibholz, endhoehe } = await import('../src/world/treibholz.js'), { hoeheAufFlaeche } = await import('../src/world/lod.js');
+  const holz = treibholz(feld, W.felder[1], true);
+  for (const [x, z, hoch] of P.pfosten.stehend) {
+    const g = hoeheAufFlaeche(feld, x, z), h = holz.find(h => h.art === 'moder' && Math.hypot((h.a[0] + h.b[0]) / 2 - x, (h.a[2] + h.b[2]) / 2 - z) < .3)!;
+    assert.ok(h && h.b[1] > S + .25, `Pfosten bei ${x}/${z} ragt aus dem Wasser`); assert.ok(h.a[1] < g - .3 && hoch < 1.5);
+    // Fällt der See um 2,9 m, bleibt er stehen.
+    assert.ok(Math.abs(endhoehe(h.b[1], 2.9, hoeheAufFlaeche(feld, h.b[0], h.b[2]), h.ruht[1]) - h.b[1]) < .02);
+  }
+  assert.ok(ufergras(P, 1066, 880) > .9 && ufergras(P, 1072, 862) === 0 && ufergras(P, 1067, 852) === 0);
+});

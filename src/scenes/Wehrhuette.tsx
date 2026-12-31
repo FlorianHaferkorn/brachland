@@ -22,8 +22,9 @@ function mitLage(m: THREE.MeshStandardMaterial, schluessel: string, farbe: strin
   m.customProgramCacheKey = () => schluessel; return m;
 }
 /** Verputztes Ziegelmauerwerk: Unten hat das Wasser den Putz abgenommen, darüber einzelne Schäden; Fahnen unter Traufe und Fensterbank, Moos am Boden. */
-const putzstoff = (spiegel: number, traufe: number) => mitLage(new THREE.MeshStandardMaterial({ map: karte('white_rough_plaster-Diffuse', true), normalMap: karte('white_rough_plaster-nor_gl'), roughness: .93, color: '#9f9a90' }), 'wehr-huette-putz-1786', /* glsl */`
-  { float laengs = abs(vHutN.x)>.5 ? vHut.z : vHut.x, h = vHut.y-${spiegel.toFixed(2)}, gross = hutN(vec2(laengs*.6,vHut.y*.8)+3.), fein = hutN(vec2(laengs*4.7,vHut.y*5.3));
+/** D1788: Auf der Talseite stand nie Wasser. Dort sitzt der Schaden über dem Erdboden (`fuss`), nicht über dem Seespiegel. */
+const putzstoff = (spiegel: number, traufe: number, mitte: number, fuss: number) => mitLage(new THREE.MeshStandardMaterial({ map: karte('white_rough_plaster-Diffuse', true), normalMap: karte('white_rough_plaster-nor_gl'), roughness: .93, color: '#9f9a90' }), `wehr-huette-putz-1788-${mitte}-${fuss}`, /* glsl */`
+  { float laengs = abs(vHutN.x)>.5 ? vHut.z : vHut.x, h = vHut.y-mix(${spiegel.toFixed(2)},${fuss.toFixed(2)},smoothstep(-.3,.3,vHut.x-${mitte.toFixed(2)})), gross = hutN(vec2(laengs*.6,vHut.y*.8)+3.), fein = hutN(vec2(laengs*4.7,vHut.y*5.3));
     diffuseColor.rgb *= .72+.42*gross;
     float fahne = hutN(vec2(laengs*3.1,vHut.y*.18))*.6+hutN(vec2(laengs*8.3,vHut.y*.35))*.4, oben = smoothstep(-1.1,.1,vHut.y-${traufe.toFixed(2)});
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.42,.39,.32), smoothstep(.45,.78,fahne+.18*oben)*.75);
@@ -60,7 +61,7 @@ export function Wehrhuettenbild({ huette, spiegel, traufe, texte, zeilen }: { hu
     const g = new THREE.Group(); g.name = 'Schieberhaus klein';
     const bogen = schilderbogen(texte);
     const netze: [string, THREE.BufferGeometry, THREE.MeshStandardMaterial, boolean][] = [
-      ['Putz', huette.putz, putzstoff(spiegel, traufe), true], ['Dach', huette.dach, dachstoff(traufe, huette.sued), true], ['Kleinteile', huette.teile, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), true],
+      ['Putz', huette.putz, putzstoff(spiegel, traufe, huette.mitte, huette.fuss), true], ['Dach', huette.dach, dachstoff(traufe, huette.sued), true], ['Kleinteile', huette.teile, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), true],
       ['Schilder', huette.schilder, new THREE.MeshStandardMaterial({ map: bogen, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .72, color: '#b9b2a2' }), false], ['Glas', huette.glas, glasstoff(), false]];
     for (const [name, geo, stoff, schatten] of netze) { const n = new THREE.Mesh(geo, stoff); n.name = `Schieberhaus ${name}`; n.castShadow = schatten; n.receiveShadow = true; n.matrixAutoUpdate = false; if (name === 'Glas') n.renderOrder = 2; g.add(n); }
     return g;
