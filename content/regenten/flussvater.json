@@ -5,9 +5,9 @@
   "ortstexte": {
     "begegnung": "Das Wasser steht. Er wartet nicht, aber er kommt auch nicht.",
     "rueckzug": "Zu früh. Sie haben sich aus dem Stauwasser zurückgezogen.",
-    "sieg": "Der Flussvater ist besiegt. Sein Protokoll liegt offen. Mit den drei Reinkulturen lässt es sich umschreiben.",
+    "sieg": "Er drückt noch einmal gegen den Pfeiler, aber nicht mehr nach Ihnen. Dann lässt er los, der ganze lange Körper auf einmal, und das Wasser, das seit dem Frühjahr nicht an ihm vorbeigekommen ist, fängt an zu laufen. Es dauert eine Weile, bis im Schieberhaus die Anzeige umspringt. BESTAND 0 KG. PERSONAL ERWARTET.",
     "protokoll": "Das Protokoll des Flussvaters",
-    "heilung": "Das Protokoll ist umgeschrieben. Der Dunst über dem Stau reißt auf.",
+    "heilung": "Das Protokoll ist umgeschrieben. Der Dunst über dem Stau reißt auf. Im Schieberhaus springt die Anzeige noch einmal um. ANWESEND 1.",
     "geheilt": "Das Tal ist geheilt",
     "rueckkehr": "Die letzte Zeile im Protokoll bleibt leer. Am Ufer raschelt es."
   },
@@ -51,8 +51,14 @@
   ],
   "befall": 0.3,
   "nachHeilung": [
-    { "kreatur": "kiemenbiber", "anzahl": 3 },
-    { "kreatur": "moderotter", "anzahl": 2 }
+    {
+      "kreatur": "kiemenbiber",
+      "anzahl": 3
+    },
+    {
+      "kreatur": "moderotter",
+      "anzahl": 2
+    }
   ],
   "reinkulturen": [
     "saatgut-rein",

@@ -56,7 +56,7 @@ Regenten liest er mehr vom Protokoll. Am Ende entscheidet er, wem das geheilte L
 Flo, 31.12.2026: „passt so, wenn das erzählerisch in die Story und das Setting passt. Story soll ja imersiver sein als
 die AAA Spiele die dafür bekannt sind“.
 
-**Die Wahrheit, die niemand im Spiel ausspricht:** VERIDIAs Notfallprotokoll hat einen Zweck, „Bestand sichern, bis
+**Die Wahrheit hinter den Großen** (seit D1777 sprechen die Figuren sie aus): VERIDIAs Notfallprotokoll hat einen Zweck, „Bestand sichern, bis
 Personal eintrifft“ (`../../content/fragmente/stammkarte.json`). Den Bestand führt es **in Kilogramm, nicht in Stück**.
 Stirbt an einem Ort ein Tier, muss das nächste sein Gewicht mittragen. Am Ende ist dort nur noch eines übrig, und es
 wiegt so viel wie alle zusammen. Es darf nicht sterben, weil der Bestand dann null wäre.
@@ -70,7 +70,8 @@ wiegt so viel wie alle zusammen. Es darf nicht sterben, weil der Bestand dann nu
 - **Herkunft bleibt Zufall:** Kein Großer wurde gezüchtet oder ausgesucht. Er war beim Kollaps da und blieb übrig.
 - **Regent oder Nebenboss:** Der Regent ist zusätzlich mit der Anlage verwachsen, die in seiner Region zählt.
 
-**Wie es der Spieler merkt.** Niemand erklärt es, auch kein Archivtext. Jeder Große hat drei Spuren: Vor der Begegnung
+**Wie es der Spieler merkt.** ~~Niemand erklärt es, auch kein Archivtext.~~ **Seit D1777** erklärt es der Zähler am
+Stausee in klaren Worten, bevor man dem Flussvater begegnet. Die Spuren bleiben als Beleg. Jeder Große hat drei Spuren: Vor der Begegnung
 fehlt etwas (keine zweite Fledermaus, kein frischer Maulwurfshügel). Am Ort liegt eine Zählung, in der die Stückzahl
 fällt und das Gewicht gleich bleibt. Nach der Erlösung kommt noch eine Zeile dazu. Wer nur kämpft, sieht ein Ungeheuer.
 Wer beim zweiten oder dritten Zettel rechnet, versteht das Protokoll vor dem Ende des Spiels.
@@ -89,6 +90,30 @@ horcht und lässt sich fallen.
 30 g, 4.112 davon also 123 kg. Ein Maulwurf mit 14 cm und 100 g käme bei 3 m Länge auf rund eine Tonne, das sind
 etwa 10.000 Tiere. ANNAHME, ungeprüft: die Besiedlungsdichte im Talboden und das Gewicht der Fledermaus bei dieser
 Spannweite.
+
+### VERIDIA, der Elfte und der Lohn (D1777, D1778)
+
+**VERIDIA** war eine Firma, die vergifteten Boden heilen wollte. Sie züchtete einen Pilz, der das Gift aus der Erde
+zieht, und das gelang. Dann wuchs der Pilz in die Tiere hinein, und die Firma machte trotzdem weiter. Seit achtzehn
+Jahren läuft nur noch ihr Notfallprogramm.
+
+**Aufhalten** lässt sich der Befall in drei Schritten: den Regenten erlösen (kein neuer Befall), das Gebiet mit drei
+sauberen Proben heilen, das Hauptwerk abschalten. Wer den Pilz zu früh entfernt, lässt das Gift im Boden zurück.
+
+**Die Hauptfigur ist der Elfte.** Elf Klammern wurden ausgegeben, zehn kamen zurück. Weil die elfte nie abgemeldet
+wurde, gilt ihr Träger als anwesend, und das Programm wartet weiter. Die Hauptfigur weiß das nicht und erfährt es erst
+im Aschefeld. Davor sagt niemand „Sie waren es“.
+
+**Lohn je Regent:** eine Freigabe für die Klammer, ein Kern für die Waffe, Werkstoff und ein Stück Wahrheit.
+
+| Regent | Freigabe | Öffnet |
+|---|---|---|
+| Flussvater | Wasser | Tore, Schleusen, Wassertüren |
+| Brutmutter | Wärme | Heizrohre, vereiste Türen und Schächte |
+| Werksleib | Strom | Aufzüge, Kräne, Seilbahnen |
+
+Die Welt bessert sich sofort nach dem Sieg, noch einmal nach der nächsten Rast und ganz erst nach der Heilung.
+Freigaben und neue Weltveränderungen sind **im Spiel noch nicht gebaut**.
 
 ⚠️ UNKLAR (Balance, nicht Story): Belohnung für Reinigen gegen Töten, damit beides eine echte Wahl bleibt. Vorschlag:
 Töten gibt Material (Schmiede), Reinigen gibt Markenfortschritt und Reviergunst.
