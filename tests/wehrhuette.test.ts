@@ -31,7 +31,8 @@ test('Die Hütte steht im Boden, schliesst am Pfeiler an und lässt das Nordfeld
 
 test('Tür, Fenster und Schilder liegen über dem Hochwasser und frei nebeneinander', () => {
   assert(H.boden > .1 && H.tuer.unten >= H.boden && H.fenster.unten > .5 && H.tuer.hoch >= 1.95 && H.tuer.unten + H.tuer.hoch < H.traufe);
-  const reihe = [H.fenster, H.tuer, H.tafel, H.zaehlung].map(o => [o.z - o.breit / 2, o.z + o.breit / 2] as const); for (let i = 1; i < reihe.length; i++) assert(reihe[i]![0] > reihe[i - 1]![1] + .02, `Stück ${i} überlappt`);
+  const reihe = [H.fenster, H.tuer, H.tafel].map(o => [o.z - o.breit / 2, o.z + o.breit / 2] as const); for (let i = 1; i < reihe.length; i++) assert(reihe[i]![0] > reihe[i - 1]![1] + .02, `Stück ${i} überlappt`);
+  assert(H.zaehlung.z === H.tafel.z && H.tafel.y - H.tafel.hoch / 2 - H.zaehlung.y - H.zaehlung.hoch / 2 > .02, 'Die Fischzählung hängt nicht unter der Tafel'); assert(H.zaehlung.y - H.zaehlung.hoch / 2 > H.podest.oben + .6);
   assert(reihe[0]![0] > H.nord + H.wand && reihe.at(-1)![1] < Math.min(...W.felder) - W.weite / 2 - W.pfeiler); assert(Math.abs(H.welle.y - H.boden - 1.55) < .15, 'Welle nicht in Augenhöhe'); assert(H.welle.breit < .22);
   // Abgang: 1,5 × 0,8 m an der Nordwand bleiben frei, das Pult mit der Anzeige steht nicht darauf.
   const A = H.abgang; assert(A.lang >= 1.5 && A.breit >= .8 && A.nord >= H.nord + H.wand && A.nord - H.nord - H.wand < .1 && A.ab > H.vorn + H.wand && A.ab + A.lang < H.hinten - H.wand);

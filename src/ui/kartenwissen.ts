@@ -11,8 +11,9 @@
 import ZEICHNUNGEN_ROH from '../../content/kartenzeichnungen.json';
 import { Kartenzeichnung } from '../data/schema.js';
 import type { Weltdaten } from '../world/osm.js';
+import { satzfassung } from '../spiel/saetze.js';
 
-export const ZEICHNUNGEN: readonly Kartenzeichnung[] = Kartenzeichnung.array().parse(ZEICHNUNGEN_ROH);
+export const ZEICHNUNGEN: readonly Kartenzeichnung[] = Kartenzeichnung.array().parse(satzfassung('content/kartenzeichnungen.json', ZEICHNUNGEN_ROH));
 const FARBEN = { blatt: '#d9c48f' };
 
 export type Strecke = readonly [number, number, number, number];

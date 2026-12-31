@@ -6,7 +6,7 @@
  *
  * reihe     Je Ort zweimal öffnen und die Ausgabe des Browsers mitschreiben: Wann ändert sich das Bild, was ist schwarz, wann steht das
  *           fertige Bild, wie viele Programme entstehen (davor und danach), welche Dateien laden, wie lange steht der Rechenfaden.
- * draussen  Bildabstände und Speicher vor dem Ort und mit sichtbarem Ortsknopf, ohne zu öffnen.
+ * draussen  Bildabstände und Speicher vor dem Ort und mit sichtbarem Ortsknopf, ohne zu öffnen. `--profil 1` legt ein Rechenprofil dazu.
  * zehn      Zehnmal öffnen und schließen, Speicher danach.
  * abbruch   Schnell schließen, Figur fehlt (404), Figur kommt nie.
  *
@@ -31,7 +31,7 @@ import { ladeGehwelt } from './wegsuche.js';
 const { values: wahl } = parseArgs({ options: {
   fall: { type: 'string', default: 'reihe' }, wer: { type: 'string', default: 'dorf-wirt,dorf-schmied' }, schalter: { type: 'string', default: '0,1' },
   laeufe: { type: 'string', default: '1' }, dist: { type: 'string', default: '.cache/dist-stube' }, zusatz: { type: 'string', default: '' },
-  ablage: { type: 'string', default: '.cache/bilder/D1729' }, name: { type: 'string', default: '' }, ruhe: { type: 'string', default: '5' } } });
+  ablage: { type: 'string', default: '.cache/bilder/D1729' }, name: { type: 'string', default: '' }, ruhe: { type: 'string', default: '5' }, profil: { type: 'string', default: '' } } });
 type Seite = any;
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8')), beginn = Date.now();
 const melde = (...t: unknown[]) => console.log(`${String(Math.round((Date.now() - beginn) / 1000)).padStart(4)} s `, t.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '));
@@ -54,8 +54,10 @@ async function oeffne(schalter: string, start: [number, number], vorher?: (s: Se
     indexedDB: [{ name: 'brachland', version: 1, stores: [{ name: 'spielstand', autoIncrement: false, indexes: [], records: ['aktuell', 'rast'].map(f => ({ key: schluessel(1, f as 'aktuell'), value: verpacke(stand) })) }] }] }] } });
   kontext.setDefaultTimeout(120_000);
   // Zählt je Leinwand die gebundenen Programme und lange Rechenschritte mit, ohne das Spiel zu ändern.
-  await kontext.addInitScript(`globalThis.__name = f => f; globalThis.__programme = []; globalThis.__lang = [];
-    { const alt = WebGL2RenderingContext.prototype.linkProgram; WebGL2RenderingContext.prototype.linkProgram = function (p) { __programme.push([performance.now(), this.canvas === document.querySelector('canvas') ? 0 : 1]); return alt.call(this, p); };
+  await kontext.addInitScript(`globalThis.__name = f => f; Error.stackTraceLimit = 40; globalThis.__programme = []; globalThis.__lang = [];
+    { const alt = WebGL2RenderingContext.prototype.linkProgram; WebGL2RenderingContext.prototype.linkProgram = function (p) { __programme.push([performance.now(), this.canvas === document.querySelector('canvas') ? 0 : 1, new Error().stack.split('\\n').slice(2, 40).map(z => z.trim().split(' ')[1]).join(' < ')]); return alt.call(this, p); };
+      globalThis.__stufen = []; let stufe; const merke = () => { const s = document.querySelector('[data-stubenstufe]')?.dataset.stubenstufe ?? null; if (s !== stufe) __stufen.push([Math.round(performance.now()), stufe = s]); };
+      addEventListener('DOMContentLoaded', () => new MutationObserver(merke).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-stubenstufe'] }));
       performance.setResourceTimingBufferSize(9000); new PerformanceObserver(l => { for (const e of l.getEntries()) __lang.push([e.startTime, e.duration]); }).observe({ type: 'longtask' }); }`);
   const seite = await kontext.newPage(), fehler: string[] = [];
   seite.on('pageerror', (e: Error) => { fehler.push(e.message); melde('SEITENFEHLER', e.message); });
@@ -112,6 +114,8 @@ async function nimmAuf(l: Lauf, id: string, ordner: string, ms: number) {
     dateien: performance.getEntriesByType('resource').filter(e => e.startTime >= t).map((e: any) => [e.name.replace(location.origin, '').split('?')[0], Math.round(e.startTime - t), Math.round(e.responseEnd - t)]),
     lang: (window as any).__lang.filter((x: number[]) => x[0]! + x[1]! > t).map((x: number[]) => [Math.round(x[0]! - t), Math.round(x[1]!)]),
     programme: (window as any).__programme.filter((x: number[]) => x[0]! >= t && x[1]).map((x: number[]) => Math.round(x[0]! - t)),
+    stufen: (window as any).__stufen.map((x: any[]) => [Math.round(x[0] - t), x[1]]),
+    wege: (window as any).__programme.filter((x: number[]) => x[0]! >= t && x[1]).map((x: unknown[]) => x[2] as string),
   }), t);
   rmSync(ordner, { recursive: true, force: true }); mkdirSync(ordner, { recursive: true });
   const zeiten = bilder.map(b => Math.round(b.t - uhr));
@@ -130,7 +134,7 @@ async function nimmAuf(l: Lauf, id: string, ordner: string, ms: number) {
   const wechsel = zeiten.filter((z, i) => z > 0 && spruenge[i]![0] > 2.5), fertig = wechsel.at(-1) ?? null;
   const schwarz = zeiten.filter((z, i) => z > 0 && spruenge[i]![1] < 24);
   return { wechsel, fertig, schwarz: schwarz.length ? [schwarz[0], zeiten.find(z => z > schwarz.at(-1)!) ?? 'Ende'] : null, programme: netz.programme.length,
-    programmeDanach: netz.programme.filter((p: number) => fertig !== null && p > fertig).length, lang: netz.lang, dateien: netz.dateien, zeiten };
+    programmeDanach: netz.programme.filter((p: number) => fertig !== null && p > fertig).length, wege: netz.wege, stufen: netz.stufen, lang: netz.lang, dateien: netz.dateien, zeiten };
 }
 
 const alles: unknown[] = [], orte = wahl.wer!.split(',');
@@ -146,7 +150,7 @@ for (let nr = 1; nr <= Number(wahl.laeufe); nr++) for (const schalter of wahl.sc
       for (const besuch of ['erst', 'zweit']) {
         const e = await nimmAuf(l, id, `${wahl.ablage}/${name}-${id}-${besuch}`, besuch === 'erst' ? 10_000 : 4000);
         alles.push({ lauf: nr, schalter, id, besuch, ruhig, ...e });
-        melde(`Schalter ${schalter} Lauf ${nr} ${id} ${besuch}: fertig`, e.fertig, 'Wechsel', e.wechsel, 'schwarz', e.schwarz, 'Programme', e.programme, 'danach', e.programmeDanach, 'längster Block', Math.max(0, ...e.lang.map((x: number[]) => x[1]!)), 'Dateien', e.dateien.length);
+        melde(`Schalter ${schalter} Lauf ${nr} ${id} ${besuch}: fertig`, e.fertig, 'Wechsel', e.wechsel, 'schwarz', e.schwarz, 'Programme', e.programme, 'danach', e.programmeDanach, 'längster Block', Math.max(0, ...e.lang.map((x: number[]) => x[1]!)), 'Dateien', e.dateien.length, 'Stufen', e.stufen.slice(-6));
         await l.schliesse(id); await schlaf(1500);
       }
     }
@@ -156,7 +160,10 @@ for (let nr = 1; nr <= Number(wahl.laeufe); nr++) for (const schalter of wahl.sc
     const takt = (s: number) => l.seite.evaluate((ms: number) => new Promise<number[]>(ok => { const a: number[] = []; let alt = performance.now(); const ende = alt + ms; const f = () => { const t = performance.now(); a.push(t - alt); alt = t; if (t < ende) requestAnimationFrame(f); else ok(a.slice(1)); }; requestAnimationFrame(f); }), s * 1000) as Promise<number[]>;
     const kurz = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return { mittel: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1), p95: +s[Math.floor(s.length * .95)]!.toFixed(1), laengstes: +s.at(-1)!.toFixed(1), ueber50: a.filter(x => x > 50).length }; };
     const fern = kurz(await takt(8)), s1 = await l.speicher();
-    await l.stelle(ortVon(id), 2); const lauf = takt(10); await l.bisKnopf(id); const nah = kurz(await lauf); await schlaf(4000); const s2 = await l.speicher();
+    if (wahl.profil) { await l.cdp.send('Profiler.enable'); await l.cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await l.cdp.send('Profiler.start'); }
+    await l.stelle(ortVon(id), 2); const lauf = takt(10); await l.bisKnopf(id); const nah = kurz(await lauf);
+    if (wahl.profil) writeFileSync(`${wahl.ablage}/${name}-${id}.cpuprofile`, JSON.stringify((await l.cdp.send('Profiler.stop')).profile));
+    await schlaf(4000); const s2 = await l.speicher();
     const e = { schalter, lauf: nr, fern, nah, speicherFern: s1, speicherAmKnopf: s2 }; alles.push(e); melde(e); await l.browser.close();
   } else if (wahl.fall === 'zehn') {
     const l = await auf(), id = orte[0]!; await l.bisKnopf(id); await l.ruhe();

@@ -28,8 +28,12 @@ function gewebe() {
   return karte;
 }
 
+/** Lässt das Spiel ein Bild zeichnen, bevor der Bau weitergeht. Ohne Browser gleich weiter. */
+export const naechstesBild = () => typeof requestAnimationFrame !== 'function' ? Promise.resolve() : new Promise<void>(ok => { const uhr = setTimeout(ok, 100); requestAnimationFrame(() => { clearTimeout(uhr); setTimeout(ok, 0); }); });
 export class Stubenbau {
   readonly gruppe = new THREE.Group();
+  /** Lange Rechnungen, die `ladeEinrichtung` in Schritten nachholt. */
+  readonly nachher: Generator<void>[] = [];
   readonly zufall: () => number;
   readonly holz = stoff(0xb5906b, .62);
   readonly putz = stoff(0xb6aea1);

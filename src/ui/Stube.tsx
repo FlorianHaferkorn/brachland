@@ -268,24 +268,40 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }
 
-export function Stube({ ort, standhaltung, tageszeit, spindOffen, kalendertag = 0, geheilt = false, einblick, nah }: {
+/** Im Raum ist nichts anklickbar. Mit der üblichen Zeigeranmeldung wirft die Leinwand einen Fehler, wenn man weggeht, bevor sie steht. */
+const OHNE_ZEIGER = () => ({ enabled: false, priority: 0 });
+/** Raum und Person bauen sich verborgen auf: mit `?stubenstart=1`, in der neuen Wirtsstube und in eingerichteten Räumen. */
+const bautVerdeckt = (id: string) => STUBENSTART || hatEinblick(id) || hatEinrichtung(id);
+/** Diese Räume entstehen schon, wenn man vor der Tür steht; „Eintreten“ blendet sie nur noch ein. */
+export const bautVorDerTuer = (id: string) => hatEinblick(id) || hatEinrichtung(id);
+/** So weit darf die Tageszeit laufen, bevor ein wartender Raum sein Licht neu bekommt: rund anderthalb Minuten vor der Tür. Setzung. */
+const LICHT_ALT = .06;
+
+export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spindOffen, kalendertag = 0, geheilt = false, einblick, nah }: {
   /** D1782: Weiter Blick vor dem Gespräch. `nah`: Die Kamera steht am Tresen, das Gesprächsfeld darf kommen. */
   einblick?: Einblick; nah?: () => void;
+  /** Falsch: Der Raum entsteht verborgen, solange man noch vor der Tür steht. */
+  gezeigt?: boolean;
   ort: Ort; standhaltung?: Standhaltung; tageszeit: number; spindOffen?: boolean; kalendertag?: number; geheilt?: boolean;
 }) {
   const bewohner = useMemo<Bewohnerbild | null>(() => (ort.art === 'bewohner' && ort.figur
     ? { standhaltung: LEBENDIG_AN ? undefined : standhaltung, ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort, standhaltung]);
+  // Draußen läuft die Uhr weiter. Ein neues Licht hieße den Raum neu bauen, darum gilt die Zeit vom Beginn, bis sie zu alt ist.
+  const [zeit, setZeit] = useState(jetzt), lauf = Math.abs(jetzt - zeit), alt = Math.min(lauf, 1 - lauf) > LICHT_ALT;
+  useEffect(() => { if (alt) setZeit(jetzt); }, [alt, jetzt]);
+  const tageszeit = bautVorDerTuer(ort.id) ? zeit : jetzt;
   // D1729: Ohne Schalter steht die Stufe von Beginn an auf „offen“ und nichts wartet.
-  const [stufe, setStufe] = useState<Stubenstufe>(STUBENSTART || hatEinblick(ort.id) ? 'baut' : 'offen');
-  const meldung = useMemo(() => STUBENSTART || hatEinblick(ort.id) ? baueStubenmeldung(!!bewohner) : null, [bewohner, ort.id]);
+  const [stufe, setStufe] = useState<Stubenstufe>(bautVerdeckt(ort.id) ? 'baut' : 'offen');
+  const meldung = useMemo(() => bautVerdeckt(ort.id) ? baueStubenmeldung(!!bewohner) : null, [bewohner, ort.id]);
   // D1782: Die Fahrt beginnt erst, wenn Raum und Person zu sehen sind.
-  useEffect(() => { if (stufe === 'offen') einblick?.bereit(); }, [stufe, einblick]);
+  useEffect(() => { if (gezeigt && stufe === 'offen') einblick?.bereit(); }, [gezeigt, stufe, einblick]);
   if (!ort.innen) return null;
-  const huelle = { position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c', visibility: stufe === 'offen' ? undefined : 'hidden' } as const;
-  const tor = meldung && <Stubentor meldung={meldung} stufe={stufe} setze={setStufe} />;
+  const huelle = { position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c', visibility: gezeigt && stufe === 'offen' ? undefined : 'hidden' } as const;
+  const steht = stufe === 'baut' || stufe === 'ruht';
+  const tor = meldung && <Stubentor meldung={meldung} stufe={stufe} setze={setStufe} gezeigt={gezeigt} />;
   if (hatStubenbild(ort.id)) return (
-    <div style={huelle} onClick={() => { if (einblick?.beende()) nah?.(); }}>
-      <Canvas key={ort.id} frameloop={stufe === 'baut' ? 'never' : bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
+    <div style={huelle} data-stubenstufe={stufe} onClick={() => { if (einblick?.beende()) nah?.(); }}>
+      <Canvas key={ort.id} events={OHNE_ZEIGER} frameloop={steht ? 'never' : bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
               onCreated={({ gl }) => {
                 // Setzung für die feste Nachtaufnahme. Die Flamme bleibt bei 10 cd,
                 // die kürzere Belichtung fängt die nahen Reflexe am Brenner ab.
@@ -300,9 +316,12 @@ export function Stube({ ort, standhaltung, tageszeit, spindOffen, kalendertag = 
       </Canvas>
     </div>
   );
+  // Im eingerichteten Raum ohne Person steht alles still, auch Licht und Kamera. Dort genügt ein Bild je Änderung; `Stubenmoebel` bestellt es.
+  const ruht = OBERFLAECHE && hatEinrichtung(ort.id) && !bewohner;
   return (
-    <div style={huelle}>
-      <Canvas shadows dpr={[1, 1.5]} frameloop={stufe === 'baut' ? 'never' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
+    <div style={huelle} data-stubenstufe={stufe}>
+      {/* Die Schattenart ausdrücklich: Bei bloßem `shadows` setzt three.js sie erst im ersten Bild um, und der ganze Vorlauf übersetzt für die falsche (31.12.2026). */}
+      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : ruht ? 'demand' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
               gl={{ antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); if (!hatEinrichtung(ort.id)) meldung?.raumDa(); }}>
         <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} bewohner={bewohner} personDa={meldung?.personDa} raumDa={meldung?.raumDa} />

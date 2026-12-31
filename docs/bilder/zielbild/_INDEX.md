@@ -128,7 +128,9 @@ owns: *.jpg, *.png
 | [`raum-feldscheune-waldrand.jpg`](raum-feldscheune-waldrand.jpg) | Feldscheune innen | Einrichtung, Licht, Material | Blick aus dem Fenster |
 | [`raum-remise-am-steig.jpg`](raum-remise-am-steig.jpg) | Remise innen | Einrichtung, Licht, Material | Blick aus dem Fenster |
 | [`raum-dorf-wirt.jpg`](raum-dorf-wirt.jpg) | Wirtsstube | Wände, Kacheln, Dielen vorn und Fliesen hinter dem Tresen, Einrichtung, Licht (Flo: „so bauen“, D1783) | Schnee und Blick aus dem Fenster, Blumen auf dem Tisch. Schachboden matter, Schäden an nassen und abgegriffenen Stellen gehäuft, Tresen stärker abgenutzt |
-| [`raum-terrasse-saal.jpg`](raum-terrasse-saal.jpg) | Saal an der Terrasse | Einrichtung, Licht, Material | Blick aus dem Fenster |
+| [`raum-terrasse-saal.jpg`](raum-terrasse-saal.jpg) | Saal an der Terrasse, kurze Fassung | Material und Stoffe aus der Nähe | Raumgröße, Aufteilung und Bettenzahl: dafür gilt `raum-saal-lang.jpg` (D1801). Blick aus dem Fenster |
+| [`raum-saal-lang.jpg`](raum-saal-lang.jpg) | Langer Saal an der Terrasse, zwanzig Betten | Aufteilung, Einrichtung, Licht, Material (Flo: „ja länger“, „ja passt“, D1801) | Länge: maßgeblich ist das Gebäude mit rund 12 × 5,2 m, das Bild wirkt länger. Schild: im Spiel kommt die Firmenzeile von VERIDIA dazu. Blick aus dem Fenster |
+| [`raum-wehrkammer.jpg`](raum-wehrkammer.jpg) | Kammer unter der Hütte am Wehr, hinter der Tür mit der blauen Welle | Technik der 2020er nach fünfzig Jahren Verfall, Glastafel mit drei Punkten, Einrichtung, Material, Nässe (von Flo freigegeben, D1808) | Raumgröße: 3,6 × 3,2 × 2,10 m, das Bild wirkt größer. Spiegelung: genau unter der Tafel. Tageslicht an der Tür: kühl und schwach |
 
 ## Menüs
 

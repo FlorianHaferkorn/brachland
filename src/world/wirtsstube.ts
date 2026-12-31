@@ -82,6 +82,11 @@ function laeufer(b: Stubenbau, x: number, y: number, z0: number, z1: number, bre
 }
 
 export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebendig = LEBENDIG_AN): Wirtsstube {
+  const s = bauschritte(zeit, tag, geheilt, lebendig);
+  for (;;) { const r = s.next(); if (r.done) return r.value; }
+}
+/** Derselbe Bau in Schritten: Vor der Tür läuft das Spiel weiter, dort darf kein Schritt lange anhalten. Jeder liefert den Bau, damit ein Abbruch ihn wegräumen kann. */
+export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebendig = LEBENDIG_AN): Generator<Stubenbau, Wirtsstube> {
   const b = new Stubenbau(SAAT); b.gruppe.userData.ruhig = .25; // Kanten und Fugen des Holzes ruhig (Flo, D1762).
   const w = mulberry(SAAT ^ 0x1ab), licht = stubenlicht(zeit, tag, geheilt);
   b.holz.color.set(0xffffff); b.putz.color.set(0xffffff); b.putz.userData.heil = b.putz.userData.anstrich = true; b.putz.side = THREE.DoubleSide;
@@ -101,13 +106,21 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
   b.kasten(b.messing, (tx0 + R.rechts) / 2, .001, R.schwelle + .016, R.rechts - tx0, .013, .06, .003).name = 'Schiene';
   for (let x = tx0 + .15; x < R.rechts; x += .31) b.walze(b.eisen, x, .0052, R.schwelle + .016, .005, .005, .002, 8);
 
+  yield b;
   // --- Rückwand: Putz über Ölsockel, Kachelspiegel hinter der Anrichte, Tür zur Küche.
   const boden = -.02, feld = [R.links - .02, boden, R.rechts, R.hoch] as const, KACHEL = [R.links + PUTZDICKE, 1.04, 1.18, 1.648] as const; // Bis in die Ecke, wie im Zielbild hinter der Zapfsäule.
+  let putz!: ReturnType<typeof putzwand>;
   hinten(() => {
     const offen = beide(oeffnung([...TUER]), oeffnung([KACHEL[0] + .004, KACHEL[1] + .004, KACHEL[2] - .004, KACHEL[3] - .004]));
-    const putz = putzwand(b, st, [...feld], [[-1.29, 1.83, .23, .085, .42], [1.6, 2.5, .2, .11, -.5], [1.72, 2.36, .1, .09], [1.53, 1.7, .085, .13, .2], [1.33, 1.19, .1, .055, .5], [4.35, .1, .2, .1], [3.02, .06, .1, .12]], 3, { offen, ...WAND });
+    putz = putzwand(b, st, [...feld], [[-1.29, 1.83, .23, .085, .42], [1.6, 2.5, .2, .11, -.5], [1.72, 2.36, .1, .09], [1.53, 1.7, .085, .13, .2], [1.33, 1.19, .1, .055, .5], [4.35, .1, .2, .1], [3.02, .06, .1, .12]], 3, { offen, ...WAND });
+  });
+  yield b;
+  hinten(() => {
     // Farbe blättert, wo Stuhllehnen, Schuhe und Wischwasser hinkommen: am Wandfuß neben der Tür und in Lehnenhöhe.
     oelsockel(b, st, [feld[0], boden, feld[2]], R.sockel, putz, [[3.44, .56, .11, .07, .9], [3.7, .77, .15, .075, 1.05], [3.62, .52, .035, .05], [3.12, .24, .05, .06, .5], [3.4, .13, .05, .03, .1], [4.2, .4, .05, .08, .6], [1.5, .5, .06, .2], [1.68, .9, .03, .11], [2.95, 1.0, .02, .05], [2.945, .74, .025, .06], [2.95, .3, .022, .05], [1.66, .45, .02, .06]], 5, OEL);
+  });
+  yield b;
+  hinten(() => {
     kachelspiegel(b, { glasur, bett }, { feld: [...KACHEL], mass: [(KACHEL[2] - KACHEL[0]) / 19, .152], ton: 0xa09281, fehlt: [[16, 2], [17, 2], [16, 1], [17, 1], [14, 1], [15, 0]], bruch: [[14.8, .95, .42, .42, .3], [16.15, .9, .42, .3, -.2], [15.96, 1.1, .2, .2], [15.08, 2.98, .12, .07], [16.02, 2.95, .07, .1], [6.03, 1.97, .07, .05], [9.95, 3.03, .05, .06], [18.06, 1.02, .1, .08]], spruenge: [[[14.25, 4], [13.9, 3.45], [13.5, 3.05], [13.35, 2.5], [13.1, 2.15]], [[12.3, 2.95], [12.75, 2.5], [13.1, 2.15], [13.4, 1.9], [13.95, 1.75]], [[14, 1.98], [13.85, 1.45], [13.5, 1.05]], [[13.85, 1.45], [14, .8], [13.9, .5]]] }, SAAT);
     // Abgehängte Bilder: Dahinter ist die Wand hell geblieben, die Nägel stecken noch.
     for (const [x, y, br, ho] of [[-1.31, 2.255, .33, .43], [.935, 2.49, .355, .3]] as const) {
@@ -115,6 +128,7 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
       stelle(b, [0, 0, PUTZDICKE], 0, () => { for (const s of [-1, 1]) nagel(b, x + s * (br / 2 - .02), y + ho / 2 - .02, .012); });
     }
   });
+  yield b;
   const wandbord = (y: number, von: number, bis: number, konsolen: boolean) => {
     b.kasten(b.holz, (von + bis) / 2, y - .017, R.hinten + .104, bis - von, .034, .208, .005, 0x6e5a45).name = 'Wandbord'; b.kasten(b.holz, (von + bis) / 2, y - .043, R.hinten + .178, bis - von - .03, .02, .02, .004, 0x655340);
     if (konsolen) for (const x of [von + .085, bis - .085]) {
@@ -144,6 +158,7 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
   stelle(b, [3.17, 0, -2.5], Math.PI / 2, () => { brettertisch(b, 1.7, .5, .97, 0x8a7660); b.kasten(b.holz, 0, .34, 0, 1.44, .025, .3, .003, 0x80705c); });
   topf(b, 3.12, .97, -1.98, 0x565a5a); topf(b, 3.12, .3525, -2.2, 0x4d5152); topf(b, 3.2, .97, -2.75, 0x32363a);
 
+  yield b;
   // --- Linke Wand mit Fenster; ihr x läuft nach hinten.
   links(() => {
     const lf = [-R.vorn, boden, -R.hinten + .02, R.hoch] as const, [l, u, r, o] = FENSTER;
@@ -152,15 +167,18 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
     oelsockel(b, st, [lf[0], boden, lf[2]], R.sockel + .05, putz, [[-1.05, .86, .07, .13, .2], [-.82, .72, .045, .1], [-.2, .92, .2, .07, .15], [-.62, .97, .16, .06, -.1], [.25, .87, .07, .13], [-1.25, .5, .035, .06], [-.4, .3, .1, .16], [-1.7, .14, .3, .08, .05], [-.3, .09, .4, .06]], 9, OEL);
     bogenfenster(b, b.putz, grund);
   });
+  yield b;
   // Rechte Wand, im weiten Blick gerade außerhalb; sie schließt den Raum für Licht und Schatten.
   stelle(b, [R.rechts + PUTZDICKE, 0, 0], -Math.PI / 2, () => { const f = [R.hinten - .02, boden, R.vorn, R.hoch] as const, putz = putzwand(b, st, [...f], [], 11, WAND); oelsockel(b, st, [f[0], boden, f[2]], R.sockel, putz, [], 13, OEL); });
 
+  yield b;
   // --- Decke: verrußter Putz, zwei Balken, der alte Wasserfleck.
   const d = plattenkoerper(umrisse(() => 1, [R.links - .1, R.hinten - .1, R.rechts + .1, R.vorn], .5), { dick: 0, farbe: 0xa8a19a }).rotateX(Math.PI / 2);
   b.teil(decke, d, 0, R.hoch, 0).name = 'Decke';
   for (const x of [-.674, 1.83]) { const n = b.kasten(b.holz, x, R.hoch - .085, MITTE[1] - .02, .185 + .01 * w(), .19, R.vorn - R.hinten + .02, .014, 0xc8ac98); n.userData.balken = true; }
   const fleck = new THREE.MeshStandardMaterial({ map: wasserfleck(), transparent: true, depthWrite: false, roughness: .95 }), nass = b.teil(fleck, new THREE.PlaneGeometry(.95, 1.5).rotateX(Math.PI / 2), 1.0, R.hoch - .003, .02); nass.receiveShadow = true; nass.name = 'Wasserfleck'; nass.renderOrder = 1;
 
+  yield b;
   // --- Tresen und was darauf steht.
   const spiegel = raumspiegel(licht.licht);
   const ab = b.gruppe.children.length, h = TRESEN.hoehe, tz = [TRESEN.mitte - TRESEN.tiefe / 2, TRESEN.mitte + TRESEN.tiefe / 2] as [number, number];
@@ -171,6 +189,7 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
   for (const o of b.gruppe.children.slice(ab)) o.userData.theke = true;
   stelle(b, [0, 0, R.hinten], 0, () => kreidetafel(b, 3.47, 1.695, .815, .895, [10, 5]));
 
+  yield b;
   // --- Licht der Hängelaterne unter dem Blechschirm.
   const LAMPE = [.22, 2.05, 1.0] as const, vorLampe = b.gruppe.children.length;
   haengelaterne(b, ...LAMPE, R.hoch, .115, { klar: true, mass: 1.2, glut: .3, farbe: 0xffc58a });
@@ -182,17 +201,20 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
   const [sx, sz, sw] = [-1.43, 1.12, .22] as const;
   stelle(b, [sx, 0, sz], sw, () => { for (const [x, dreh] of [[-.16, -.07], [-.236, -.07]] as const) b.kasten(b.holz, x, .225, .205, .016, .43, .03, .003, 0xc9a777).rotation.z = dreh; for (const y of [.09, .13, .24, .28]) schnur(b, [[-.147, y, .19], [-.195, y + .004, .236], [-.243, y, .19], [-.195, y - .004, .17], [-.147, y, .19]]); });
   const plaetze: Platz[] = [
-    ['raum/stuhl', sx, 0, sz, sw], ['raum/stuhl', -.1, 0, 3.2, -1.6],
+    ['raum/stuhl', sx, 0, sz, sw], ['raum/stuhl', -.195, 0, 3.185, -1.6],
     ['tuch/lappen', 2.86, 1.955, R.kueche + .09, .2, 0x7d746a, { gewebe: 'leinen', grob: 1, muster: 3, streif: 0x6a3a34, flicken: 0x746b61, mass: [.8, .74, .8] }],
     ['tuch/wischtuch', .3, h, tz[1], 0, 0x7d6e60, { gewebe: 'leinen', grob: 1.1, muster: 3, streif: 0x7a3c34 }],
   ];
 
+  yield b;
   for (const o of b.gruppe.children) o.userData.schale = 'wand';
   verlegeBretter(b, SAAT, [2, 2, 2]);
+  yield b;
   // Die Wände stehen aus dem Lot, der Tresen steht gerade: Daran hängen Griff und Auflage des Wirts.
   const beimWirt = (x: number, y: number, z: number) => y < 1.8 && z > tz[0] - .02 && z < tz[1] + .05 && x > -1.32 && x < 1.55;
   const verzug = (x: number, y: number, z: number): [number, number, number] => beimWirt(x, y, z) ? [0, 0, 0] : [.007 * y, 0, -.006 * y];
   verziehe(b, verzug, SAAT); legeNaegel(b);
+  yield b;
 
   // --- Draußen: dieselbe Talaufnahme wie in den anderen Räumen, quer zum Blick aus der Tür durch das Fenster.
   const karte = talbild(licht, false), auge = new THREE.Vector3(...WIRTSBLICK.auge), glas = new THREE.Vector3(R.links - .2, 1.86, .39), weg = glas.clone().sub(auge), tafel = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasicMaterial({ map: karte, color: new THREE.Color(1.75, 1.8, 1.9), toneMapped: false }));

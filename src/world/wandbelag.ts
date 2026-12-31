@@ -30,13 +30,18 @@ export function loecher(liste: readonly Loch[], saat: number, { rau = .55, zugab
     return [scholle(x, y, b, h, d, gross ? 13 : 7), ...(gross ? [scholle(...neben(-.55 + .2 * w(), .5 * (w() - .5)), b * .55, h * .75, d + w() - .5, 9), scholle(...neben(.6 + .15 * w(), .7 * (w() - .5)), b * .45, h * .55, d + w() - .5, 9)] : []),
       ...Array.from({ length: gross ? 2 : 1 }, () => { const a = w() * 6.283, k = .008 + .07 * lang * w(), f = 1.05 + .2 * w(); return scholle(...neben(f * Math.cos(a), f * Math.sin(a)), k, k * (.5 + .5 * w()), w() * 3, 6); })];
   });
+  // Das Raster fragt zeilenweise. Je Zeile zählen nur die Löcher auf dieser Höhe, die meisten Zeilen einer Wand haben keins.
+  let zeile = NaN, nah = alle;
   return (px, py) => {
+    if (py !== zeile) { zeile = py; nah = alle.filter(l => Math.abs(py - l.y) <= l.weit); }
     let da = 1;
-    for (const l of alle) {
-      const dx = px - l.x, dy = py - l.y; if (Math.abs(dx) > l.weit || Math.abs(dy) > l.weit) continue;
-      const a = Math.atan2(dy, dx), n = l.ecken.length; let k = 0, best = 9; for (let i = 0; i < n; i++) { const e = (a - l.winkel[i]! + 12.5664) % 6.28319; if (e < best) { best = e; k = i; } }
-      const p = l.ecken[k]!, q = l.ecken[(k + 1) % n]!, ex = q[0] - p[0], ey = q[1] - p[1], brosel = Math.min(1, l.klein / .05);
-      da = Math.min(da, ((dx - p[0]) * ey - (dy - p[1]) * ex) / (Math.hypot(ex, ey) || 1e-9) - zugabe + brosel * (.014 * (wertrauschen(px * 34 + saat, py * 34, 21) - .5) + .008 * (wertrauschen(px * 85, py * 85 + saat, 22) - .5)));
+    for (let m = 0; m < nah.length; m++) {
+      const l = nah[m]!, dx = px - l.x, dy = py - l.y; if (Math.abs(dx) > l.weit) continue;
+      const a = Math.atan2(dy, dx), n = l.ecken.length; let k = 0, best = 9; for (let i = 0; i < n; i++) { let e = a - l.winkel[i]! + 12.5664; while (e >= 6.28319) e -= 6.28319; if (e < best) { best = e; k = i; } }
+      const p = l.ecken[k]!, q = l.ecken[(k + 1) % n]!, ex = q[0] - p[0], ey = q[1] - p[1], brosel = Math.min(1, l.klein / .05), kante = ((dx - p[0]) * ey - (dy - p[1]) * ex) / (Math.hypot(ex, ey) || 1e-9) - zugabe;
+      // Der bröselige Rand macht höchstens 11 mm aus. Wo er nichts mehr ändert, wird er nicht gerechnet.
+      if (kante - .0111 * brosel >= da) continue;
+      da = Math.min(da, kante + brosel * (.014 * (wertrauschen(px * 34 + saat, py * 34, 21) - .5) + .008 * (wertrauschen(px * 85, py * 85 + saat, 22) - .5)));
     }
     return da;
   };
@@ -131,7 +136,7 @@ export function putzwand(b: Stubenbau, st: Wandstoffe, feld: Rechteck, bruch: re
   const loch = loecher(bruch, saat), da = offen ? beide(offen, loch) : loch, weg = loecher(blatt, saat + 17);
   belag(b, st.grund, offen ?? (() => 1), feld, 0, { dick: 0, farbe: grund, uv: [saat * .31, .4] });
   belag(b, st.putz, da, feld, 0, { dick: PUTZDICKE, schraeg: .007, farbe: roh, kante: grund, uv: [saat * .37, 0] }, .009).name = 'Putz';
-  const rand: Fehlt = (x, y) => { const d = Math.min(weg(x, y), loch(x, y) - .002 - .026 * wertrauschen(x * 17 + saat, y * 17, 34) ** 1.6); return offen ? Math.min(d, offen(x, y) - .02 * Math.max(0, wertrauschen(x * 11, y * 11 + saat, 35) - .5)) : d; };
+  const rand: Fehlt = (x, y) => { const w = weg(x, y), l = loch(x, y) - .002, d = l - .026 >= w ? w : Math.min(w, l - .026 * wertrauschen(x * 17 + saat, y * 17, 34) ** 1.6); return offen ? Math.min(d, offen(x, y) - .02 * Math.max(0, wertrauschen(x * 11, y * 11 + saat, 35) - .5)) : d; };
   belag(b, st.putz, rand, [feld[0], ab, feld[2], feld[3]], PUTZDICKE, { dick: ANSTRICH, schraeg: .0015, farbe: ton, kante, uv: [saat * .37, 0] }, .009).name = 'Anstrich';
   return da;
 }
@@ -139,7 +144,7 @@ export function putzwand(b: Stubenbau, st: Wandstoffe, feld: Rechteck, bruch: re
 export function oelsockel(b: Stubenbau, st: Wandstoffe, [x0, y0, x1]: readonly [number, number, number], hoch: number, putz: Fehlt, blank: readonly Loch[], saat: number, { ton = 0x31402c, kante = 0xb7ab86 }: { ton?: number; kante?: number } = {}) {
   const w = mulberry(saat * 77 + 5), stoss = Array.from({ length: Math.round((x1 - x0) * 2) }, (): Loch => { const g = .008 + .035 * w() ** 2.5; return [x0 + (x1 - x0) * w(), hoch - .3 * g, g * (1 + w()), g, (w() - .5) * .6]; });
   const ab = loecher([...blank, ...stoss], saat + 3, { rau: .7 }), strich: Fehlt = (x, y) => hoch - .006 + .012 * (wertrauschen(x * 1.3 + saat, 0, 31) - .5) + .006 * (wertrauschen(x * 23, saat, 32) - .5) - y;
-  const da: Fehlt = (x, y) => Math.min(strich(x, y), putz(x, y) - .003 - .022 * wertrauschen(x * 21 + saat, y * 21, 33) ** 1.5, ab(x, y));
+  const da: Fehlt = (x, y) => { const d = Math.min(strich(x, y), ab(x, y)), p = putz(x, y) - .003; return p - .022 >= d ? d : Math.min(d, p - .022 * wertrauschen(x * 21 + saat, y * 21, 33) ** 1.5); };
   belag(b, st.farbe, da, [x0, y0, x1, hoch + .012], PUTZDICKE, { dick: OELDICKE, schraeg: .002, farbe: ton, kante }, .0085).name = 'Ölsockel';
 }
 

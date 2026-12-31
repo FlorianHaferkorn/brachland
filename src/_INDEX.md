@@ -187,6 +187,9 @@ owns: *.ts, *.tsx
 | `spiel/tausch.ts` | D899: Tausch bei den Bewohnern (`tauscheBei`, `tausche`) und einmaliger Lohn je ruhigem Revier (`ruhelohn`), beides aus `content/oekonomie.json`, im Spiel mit `?tausch=1` (`TAUSCH_AN`). |
 | `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, Vorgabe seit D1363 (`FLASCHE_AN`), `?flasche=0` schaltet ab. |
 | `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); Vorgabe seit D1363 (`KLEINTIERE_AN`). |
+| `spiel/erloesung.ts` | D1802: Regenten, Verhärtete und Tiere der Befallstufe 3 nur noch erlösen (`nurErloesbar`), Buchung an einer Stelle (`bucheErloesung`); nur mit `?erloesen=1`. |
+| `spiel/saetze.ts` | D1802: alte oder neue Sätze nach dem Schalter, für Inhaltsdateien (`satzfassung`) und feste Texte im Code (`textfassung`). |
+| `spiel/regentenlohn.ts` | D1803: Gleiter vom verhärteten Grathorn am Quelltopf statt vom ersten Regenten, Freigaben der Klammer aus den Siegen; nur mit `?regentenlohn=1`. |
 | `spiel/wehrsieg.ts` | D1518 · Prüfung des Kampfberichts am Wehr, Lage des Regenten und Hinweis zu Lohn, Mark und Markenfassung mit `?kampfprobe=1`. |
 | `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf |
 | `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. D1576–D1580 ergänzen Schnitt, Masse, Nässe und Kälteschutz sowie die Wirkungen auf Schleichen und Funken mit `?ausruestung=1`. Der alte Versuch `?kleidung=1` bleibt getrennt. |
@@ -213,6 +216,7 @@ owns: *.ts, *.tsx
 | `spiel/zielort.ts` | Wählt die spielbare Ortsprobe und ergänzt ihre Parameter. `?ziel=<ort>` startet den Gang, `&zielkamera=1` die eingemessene Ansicht. Kamera und Abnahme verwenden dieselbe Ortsakte. |
 | `spiel/ortsakten.ts` | Vite-Katalog aller Ortsakten aus `tools/ort/` für den Offlinebetrieb. |
 | `spiel/region.ts` | Geladene Region (ADR-0014): `?region=`, ohne Angabe Œntal; Kante aus der Position (`randSeite`), Nachbarregion, Ankunft an der Gegenkante, Adresse fürs Hinübergehen. Renderfrei, ohne `content/`-Import, damit `world/bauwerke.ts` es auch unter `tsx` lesen kann |
+| `spiel/schalter.ts` | `schalterAn` und `vorgabeAn` aus der Adresszeile. Ohne Importe, damit der Spielstand sie vor dem Umstellen der Region laden darf (D827); `region.ts` reicht sie weiter |
 | `spiel/bildrate.ts` | D605 bei aktiver Diagnose (F3 oder Messadresse). Bildzeit der **Seite** über requestAnimationFrame — läuft auch, wenn die Szene steht. Trennt „Szene zu teuer" von „Gerät gedeckelt" |
 | `spiel/fortschritt.ts` | Stufe (1–40), Erfahrung und Mutation. Kurve durchgerechnet, nicht geschätzt — `tests/fortschritt.test.ts` |
 | `spiel/gegenstaende.ts` | Wirkung von Gegenständen auf einen Kämpfer, plus Beuteverteilung nach einem Sieg |
@@ -254,10 +258,10 @@ owns: *.ts, *.tsx
 | `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 8 laden, Boden und Schutt anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
 | `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
-| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · `?vorlagelaub=1` mit Stoffen und Himmelsöffnung der Blender-Vorlage. |
+| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · Stoffe und Himmelsöffnung der Blender-Vorlage, an mit `?musterhaus=2&reihenende=1`, `?vorlagelaub=0` schaltet ab. |
 | `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
 | `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
-| `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
+| `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. D1784 · Der Wiesenhumus geht zwischen 25 und 90 m in den Boden der Region über. |
 | `world/haussaumplan.ts` | D1721 · Hafttriebe, Gras- und Farnplätze aus der Haussaat, Durchgang frei halten. |
 | `world/haussaum.ts` | D1721 · Kies, Efeu, wilder Wein, Haftwurzeln, Windkarten und Farninstanzen. |
 | `world/hausoberflaeche.ts` | D1721 · Scans für Holz, Schichtputz und freigelegtes Mauerwerk, Ortsmaske, Putzparallaxe und Selbstschatten. |

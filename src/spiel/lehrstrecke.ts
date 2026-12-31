@@ -1,8 +1,9 @@
 import { istStartsuche } from '../spieler/controller.js';
 import wegRoh from '../../content/strecken/weg-nach-brannburg.json';
 import { Strecke } from '../data/schema.js';
+import { satzfassung } from './saetze.js';
 
-export const WEG = Strecke.parse(wegRoh);
+export const WEG = Strecke.parse(satzfassung('content/strecken/weg-nach-brannburg.json', wegRoh));
 const ERSTER_FUND = WEG.stationen.find(station => station.fragment)?.fragment;
 
 export function istErsterLehrfund(id: string | null): boolean {

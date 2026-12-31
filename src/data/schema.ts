@@ -388,14 +388,23 @@ const Hauswiese = z.object({
   /** Kleinster und größter Wuchs je Fleck gegenüber der Blender-Szene. Dort ist der Hof eben und wird flach gesehen, im Spiel
    * fällt der Hang ab und man blickt von oben zwischen die Halme. */
   wuchs:z.tuple([z.number().positive(),z.number().positive()]).refine(([a,b])=>a<=b),
-  /** Kiesstreifen unter der Traufe. Die Fahrspur der Blender-Szene entfällt, dort liegt im Spiel der echte Weg. */
+  /** Lage der Blender-Fahrspur (v + Neigung mal u) und halbe Breite. Im Spiel liegt der echte Weg woanders, hier wächst Wiese. */
+  spur:z.object({v:z.number(),neigung:z.number(),breiteM:hausMeter}).strict().optional(),
+  /** Von der Hauswand bis zur Mitte des Wegs, dort endet der Trampelpfad. */
+  pfadEndeM:hausMeter,
+  /** Kiesstreifen unter der Traufe. */
   kiesM:hausMeter,
   /** Mittlere Bodenfarben, Scan mal Ton, linear. `unterGras`: Anteil von Himmel und Sonne, der durch die Halme bis zum Boden kommt. */
-  boden:z.object({gras:hausTon,laub:hausTon,kies:hausTon,unterGras:z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])}).strict(),
+  boden:z.object({gras:hausTon,laub:hausTon,kies:hausTon,
+    /** Festgetretene, feuchte Erde des Trampelpfads und seine Muldentiefe. Die Mulde ist nur Licht, die Laufhöhe bleibt. */
+    erde:hausTon,muldeM:hausMeter,
+    unterGras:z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])}).strict(),
 }).strict();
 export type Hauswiese = z.infer<typeof Hauswiese>;
 export const Hausrand = Hausvorlage.omit({efeu:true}).extend({
   grenzen:Hausvorlage.shape.grenzen.omit({wiese:true}).strict(), wiese:Hauswiese.optional(),
+  /** D1784: Fernstufe eines Vorlagenhauses, ein Netz mit den mittleren Farben statt aller Bauteile. */
+  ferne:z.object({quelle:z.string().min(3),abM:z.number().min(200),wand:hausTon,holz:hausTon,dach:hausTon,stein:hausTon,glas:hausTon}).strict().optional(),
 }).strict();
 export type Hausrand = z.infer<typeof Hausrand>;
 export type Hausvorlage = z.infer<typeof Hausvorlage>;
@@ -1682,6 +1691,11 @@ export const Oekonomie = z.object({
      * Tieren 6 Reinigungen für ruhig und 14 Getötete für leer.
      */
     mindestBestand: z.number().min(0).max(1).default(0),
+    /**
+     * D1804: Ab wann in einer Region nichts mehr nachwandert, weder Tiere noch Verhärtete. `sieg` = Regent besiegt,
+     * `heilung` = Region geheilt (A-28 (5)). `sieg` gilt nur mit `?befallsende=1`. Kranke Tiere, die schon da sind, bleiben.
+     */
+    neuerBefallBis: z.enum(['sieg', 'heilung']).default('heilung'),
     /** D393/D399: Nachwachsen aus Nachbarrevieren, solange die Region nicht geheilt ist. Nie im selben Revier. */
     nachwachsen: z.object({
       /** So viele Rasten, nachdem im Revier getötet wurde, bis die ersten Tiere aus der Nachbarschaft kommen. */
@@ -2735,6 +2749,54 @@ export const Kleintiere = z.object({
 }).strict();
 
 /**
+ * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, wirksam mit `?erloesen=1`.
+ * `zaehltAls` ist der eine Umstellpunkt: `eigen` zählt weder als geheilt noch als getötet, `gereinigt` wie geheilt,
+ * `getoetet` wie getötet. Läuterung und Mönche hängen nicht daran, sie haben eigene Felder.
+ */
+export const Erloesen = z.object({
+  abBefallstufe: z.number().int().min(2).max(3).describe('Creature-Bible §2: Stufe I bis III; ab hier rettet die Marke ein befallenes Tier nicht mehr'),
+  ausgenommen: z.array(Ursprung).describe('Bei Zuchtlinien sind die Stufen Baustände, kein Befall'),
+  zaehltAls: z.enum(['eigen', 'gereinigt', 'getoetet']),
+  zaehltFuerBesiege: z.boolean().describe('Aufträge, die ein Tier nur los sein wollen, zählen Erlöste mit (wie D904)'),
+  /**
+   * An welchen Erlösten die Marke wächst, mit den Werten des Reinigens (`oekonomie.json` `marke.laeuterung`). Die Klammer
+   * nimmt den Pilz auf, ob das Tier überlebt oder nicht. Leer: an keinem. `regent` fehlt, weil ein gereinigter Regent im
+   * Spiel nie Läuterung gab: Sonst brächte Erlösen dort mehr als Heilen, auch dem, der sonst alles tötet.
+   */
+  zaehltFuerLaeuterung: z.array(z.enum(['tier', 'verhaerteter', 'regent'])),
+  /**
+   * Mit welchem Gewicht der Zähler der Mönche einen Erlösten zählt. Er zählt, wie oft jemand eingreift (D392), nicht, wie
+   * es ausgeht. Ein Revier, in dem erlöst wurde, gilt ihm nicht mehr als unberührt. `nicht`: kein Eingriff.
+   */
+  zaehltFuerMoenche: z.enum(['gereinigt', 'getoetet', 'nicht']),
+  bossteil: Kennung.describe('Was ein erlöster Verhärteter für die Dauersude hinterlässt, ein Wert aus oekonomie.json brauen.bossteil'),
+  texte: z.object({
+    kampf: z.string().min(1).describe('Meldung im Kampf'),
+    nachKampf: z.string().min(1).describe('Hinweis nach dem Kampf'),
+    kleintier: z.string().min(1).describe('steht nach dem Namen des Kleintiers'),
+  }).strict(),
+}).strict();
+export type Erloesen = z.infer<typeof Erloesen>;
+
+/** D1803: Wer den Gleiter trägt und welche Freigabe ein Regent gibt. Regeln in `src/spiel/regentenlohn.ts`. */
+export const Regentenlohn = z.object({
+  gleiter: z.object({
+    gegenstand: Kennung,
+    von: z.string().regex(/^verhaertet:[a-z0-9-]+$/).describe('Kennung des Verhärteten im Spielstand'),
+    hinweis: z.string().min(1).describe('Meldung beim Fund'),
+  }).strict(),
+  freigaben: z.array(z.object({ id: z.enum(['wasser', 'waerme', 'strom']), regent: Kennung }).strict()),
+}).strict();
+export type Regentenlohn = z.infer<typeof Regentenlohn>;
+
+/** D1802: Sätze, die erst mit `?erloesen=1` erscheinen. `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
+export const Satzliste = z.array(z.object({
+  datei: z.string().regex(/^(content\/.+\.json|src\/.+\.tsx?)$/),
+  alt: z.string().min(1), neu: z.string().min(1),
+}).strict());
+export type Satzliste = z.infer<typeof Satzliste>;
+
+/**
  * Ein verborgener Ort (Story-Bibel v2 §3, D375): kein Auftrag nennt ihn, kein Bewohner erwähnt ihn. Man findet ihn
  * über Gelände, Licht oder ein Fundstück. **Nur Datum** — das Spiel setzt den Verhärteten noch nicht; das Fundstück
  * (`fragment`) liegt wie jedes andere in der Welt.
@@ -3370,6 +3432,10 @@ export const SpielstandDaten = z.object({
   ruhelohn: z.array(kennung).optional(),
   /** D904: für einen Auftrag verscheuchte Kleintiere, Format wie `besiegt` (`src/spiel/kleintiere.ts`). */
   vertrieben: z.array(kennung).optional(),
+  /** D1802: erlöste Tiere und Regenten (`src/spiel/erloesung.ts`), Format wie `besiegt`. */
+  erloest: z.array(kennung).optional(),
+  /** D1803: Regenten ohne Gleiter (`src/spiel/regentenlohn.ts`). */
+  ohneGleiter: z.array(kennung).optional(),
   /** D900: Sudflasche (`src/spiel/sudflasche.ts`). */
   flasche: z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),

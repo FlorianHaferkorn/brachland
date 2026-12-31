@@ -9,7 +9,7 @@ import { ortsakten } from '#ortsakten';
 import { ORTSPARAMETER, type Ortsprobe } from '../spiel/zielort.js';
 import { Bauwerk, bauwerkPfad } from '../world/bauwerke.js';
 import { bindeOrtlicht, meldeOrtsraum, ortsraum } from '../world/ortlicht.js';
-import { musterhausRunde } from '../spiel/region.js';
+import { foerstervorlageAn, musterhausRunde } from '../spiel/region.js';
 import { hausboden } from '../world/hausboden.js';
 import { hausanschluss } from '../world/hausanschluss.js';
 import { alsScheibe, GLASPROBE, spiegelbaeume } from '../world/hausglas.js';
@@ -19,7 +19,7 @@ import type { Kameradach } from '../spieler/kameradach.js';
 import { mitRegenfilm, SPIEGELMATERIAL } from '../world/regenmaterial.js';
 import { hausabstand } from '../world/haussaumplan.js';
 import { hauslage, pruefeEinbau, pruefeHausdaten, stufenanteil, type Hauslage } from '../world/hauslage.js';
-import { ladeHausstoffe } from '../world/hausstoffe.js';
+import { faerbeFernstufe, ladeHausstoffe } from '../world/hausstoffe.js';
 import type { Weltdaten } from '../world/osm.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { orientierteHuelle } from '../world/terrain.js';
@@ -203,7 +203,7 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
 type Stufenmodell = Awaited<ReturnType<typeof laden>>;
 type Modell = Omit<Stufenmodell,'garten'> & {
   garten?:Stufenmodell['garten'] | Awaited<ReturnType<typeof import('../world/reihengarten.js').ladeVorlagerand>>;
-  vorlage?:{licht:Lichtfeld; wiese?:Hauswiese; grenzen?:Hausrand['grenzen'] & Partial<Hausvorlage['grenzen']>};
+  vorlage?:{licht:Lichtfeld; wiese?:Hauswiese; ferne?:{gruppe:THREE.Group;abM:number}; grenzen?:Hausrand['grenzen'] & Partial<Hausvorlage['grenzen']>};
 };
 
 // Das frühere Reihenmodell bleibt nur für den Regressionstest seiner gepackten Stufen lesbar.
@@ -257,7 +257,7 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
   meldeOrtsraum(ortsraum(werk,werk.h0,licht));
   const stoffe=new Set<THREE.MeshStandardMaterial>();
   let b:Hausblatt, anschluss:Record<string,unknown>, garten:Modell['garten'], daten:Hausvorlage|undefined, rand:Hausrand|undefined;
-  let dreiecke=0;
+  let dreiecke=0, ferne:{gruppe:THREE.Group;abM:number}|undefined;
   if(akte.vorlage) {
     const nummer=akte.haus;
     if(akte.vorlage!==`content/hausblaetter/zuschnitte/vorlage-${nummer}.json` || !werk.dateien.includes('efeu'))
@@ -290,8 +290,14 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     const alt=await lader.parseAsync(await lese('/hausbau/'+akte.name+'-r8-nah.glb'),'/hausbau/');
     anschluss=alt.scene.userData;
     alt.scene.traverse(o=>{if(o instanceof THREE.Mesh) o.geometry.dispose();});
-    if(akte.rand && probe.pflanzen && !istAus('gras')) {
-      rand=Hausrand.parse((await import(`../../content/hausblaetter/zuschnitte/hausrand-${akte.haus}.json`)).default);
+    if(akte.rand) rand=Hausrand.parse((await import(`../../content/hausblaetter/zuschnitte/hausrand-${akte.haus}.json`)).default);
+    if(rand?.ferne) {
+      const {scene}=await lader.parseAsync(await lese('/hausbau/'+akte.name+'-r8-fern.glb'),'/hausbau/');
+      stoffe.add(mitRegionslicht(faerbeFernstufe(scene,rand.ferne)));
+      scene.visible=false;
+      ferne={gruppe:scene,abM:rand.ferne.abM};
+    }
+    if(rand && probe.pflanzen && !istAus('gras')) {
       garten=await (await import('../world/reihengarten.js')).ladeVorlagerand(lader,akte.haus,rand.rand,true,rand.wiese);
     }
   }
@@ -341,10 +347,16 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     o.material.dispose();
     o.material=/^(Satteldach|Vordach)/.test(o.name) || /^(Satteldach|Vordach)/.test(o.parent?.name ?? '') ? duenn : tiefe;
     o.castShadow=probe.schatten;
+    // D1784: Die Hülle schreibt im Hauptbild weder Farbe noch Tiefe, ihre Dreiecke gehen nur noch in die Schattenkarte.
+    const g:THREE.BufferGeometry=o.geometry;
+    const ruhe=()=>g.setDrawRange(0,0);
+    ruhe();
+    o.onBeforeShadow=()=>g.setDrawRange(0,Infinity);
+    o.onAfterShadow=ruhe;
   });
   gruppe.add(schatten);
   const stufen=[{gruppe,stoffe:[...stoffe],bereich:new THREE.Vector2(0,1),tiefe}];
-  return {b,teile,tritt,stufen,probe,funde:[],efeu:undefined,laub:undefined,garten,vorlage:{licht,grenzen:daten?.grenzen ?? rand?.grenzen,wiese:rand?.wiese}};
+  return {b,teile,tritt,stufen,probe,funde:[],efeu:undefined,laub:undefined,garten,vorlage:{licht,grenzen:daten?.grenzen ?? (garten && rand?.grenzen),wiese:garten && rand?.wiese,ferne}};
 }
 
 /** Diese Schalter kleiden nur die Umgebung der Ortsprobe, im Spiel gelten sie ohnehin. */
@@ -357,6 +369,7 @@ export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
   const modelle: Modell[] = [];
   const probe = hausprobe(suche);
   const parameter=new URLSearchParams(suche);
+  if(foerstervorlageAn(suche)) { parameter.set('musterhaus','2'); parameter.set('foerstervorlage','1'); }
   const orte=ortsakten.filter(a=>a.hausbau && a.region===region &&
     [...new URLSearchParams(a.spiel.schalterNachher.join('&'))].every(([k,v])=>UMGEBUNG.has(k)||parameter.get(k)===v));
   if (orte.length) {
@@ -388,6 +401,7 @@ function paket(modelle:Modell[],ortslage:Ortslage) {
       for (const modell of modelle) {
         modell.vorlage?.licht.himmel.dispose();
         modell.vorlage?.licht.reflex.dispose();
+        modell.vorlage?.ferne?.gruppe.traverse(o=>{ if(o instanceof THREE.Mesh) o.geometry.dispose(); });
         modell.garten?.entsorge();
         modell.efeu?.entsorge();
         const masken = new Set<THREE.Texture>();
@@ -617,6 +631,8 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
     const grenzen = l.b.spiel.stufenM;
     if(haus.modell.vorlage) {
       haus.modell.garten?.sicht(d,grenzen,p);
+      const {ferne} = haus.modell.vorlage;
+      if(ferne) stufen[0].gruppe.visible = !(ferne.gruppe.visible = d>ferne.abM);
       return;
     }
     const wand = Math.hypot(hausabstand(l.b,u,v),Math.max(0,l.y-p.y,p.y-l.y-l.b.traufe));
@@ -649,6 +665,7 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
       {haus.modell.laub && <primitive object={haus.modell.laub} />}
       {funde.map(g=><primitive key={g.uuid} object={g} />)}
       {stufen.map(s=><primitive key={s.gruppe.uuid} object={s.gruppe} />)}
+      {haus.modell.vorlage?.ferne && <primitive object={haus.modell.vorlage.ferne.gruppe} />}
     </group>
     <primitive object={bau.gruen.gruppe} />
   </>;

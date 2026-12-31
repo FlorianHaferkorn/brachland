@@ -101,13 +101,14 @@
      "Efeu",
      "Laube",
      "SatteldachHolz",
-     "Satteldach"
+     "Satteldach",
+     "Vordach"
     ],
     "gruen": [],
     "wasser": []
    },
    "region": "oental",
-   "ortlicht": "1776c40b0c28d78b"
+   "ortlicht": "13949a091fc6bbe1"
   }
  ]
 }

@@ -35,6 +35,16 @@ test('Nach der Frist erscheint, was da ist; ein Fehler beim Übersetzen hält ni
   assert.equal(await warteAufStube(kaputt, () => Promise.reject(new Error('Probe')), new AbortController().signal, 2000), true);
 });
 
+test('Vor der Tür gilt keine Frist, sie beginnt mit dem Eintreten', async () => {
+  const haengt = baueStubenmeldung(true), folge: string[] = []; let eintreten!: () => void;
+  const w = warteAufStube(haengt, async () => {}, new AbortController().signal, 30, new Promise<void>(ok => { eintreten = ok; })).then(ok => { folge.push('zeigen'); return ok; });
+  await schlaf(90); assert.deepEqual(folge, [], 'halb fertig gilt nicht als fertig');
+  eintreten(); assert.equal(await w, true);
+  const wartet = baueStubenmeldung(false); wartet.raumDa(); let bereit = 0;
+  assert.equal(await warteAufStube(wartet, async () => { bereit++; }, new AbortController().signal, 30, new Promise<void>(() => {})), true, 'fertig braucht kein Eintreten');
+  assert.equal(bereit, 1);
+});
+
 test('Vorher geschlossen: sofort zu Ende, nichts wird mehr übersetzt', async () => {
   const m = baueStubenmeldung(true), abbruch = new AbortController(); let lief = 0;
   const w = warteAufStube(m, async () => { lief++; }, abbruch.signal, 60_000);
