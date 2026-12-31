@@ -9,7 +9,7 @@ import { Bewohner, Gespraech } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
-import { AufgabeDaten, Bewegung, Physik, Wildbachplan, Wetterdaten, Regenbilddaten, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraetewerte, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Dorfheute,
+import { AufgabeDaten, Bewegung, Physik, Wildboden, Wildwuchsplan, Wildbachplan, Wetterdaten, Regenbilddaten, Gewicht, Figurlaufzeit, Figurgegner, Kampfton, Belohnungen, Oekonomie, Techniken, Sammelstellen, Waffenbaukasten, Waffenfamilienplan, Wirken, Geraetewerte, Geraete, BELOHNUNGS_KATEGORIEN, Kreatur, Move, Regent, Kleintiere, Tiergang, Fussspuren, Verhaertete, Gegenstand, Fragment, Ort, Auftrag, Region, Wanderfigur, Enden, Stueck, Strecke, LernbogenDaten, LEKTIONEN, WaffenDaten, GegnerDaten, Regentenkampf, ReinigenDaten, TrinkenDaten, Fassade, Massstab, Hofbauten, Hofbaukasten, Einstellungen, QUALITAETSSTUFEN, Belegung, Revierkarte, Dorfheute,
          effektivitaet, schadensfaktor, ELEMENTE } from '../src/data/schema.js';
 
 let ok = 0, fehler = 0;
@@ -273,6 +273,13 @@ console.log('\nBelegung (D415):');
   const r = Physik.safeParse(JSON.parse(readFileSync('content/physik.json', 'utf8')));
   if (!r.success) { console.log('  ✗ physik.json', r.error.issues); fehler++; }
   else console.log('  ✓ physik.json');
+  for(const id of ['oental','fahlmoos','aschefeld']) {
+    const datei='content/wildboden-'+id+'.json';
+    const karte=Wildboden.safeParse(JSON.parse(readFileSync(datei,'utf8')));
+    if(!karte.success) { console.log('  ✗ '+datei, JSON.stringify(karte.error.issues)); fehler++; }
+  }
+  const wild = Wildwuchsplan.safeParse(JSON.parse(readFileSync('content/wildwuchs.json', 'utf8')));
+  if (!wild.success) { console.log('  ✗ content/wildwuchs.json', JSON.stringify(wild.error.issues)); fehler++; }
   const bach = Wildbachplan.safeParse(JSON.parse(readFileSync('content/wildbach.json', 'utf8')));
   if (!bach.success) { console.log('  ✗ wildbach.json', bach.error.issues); fehler++; }
   else console.log('  ✓ wildbach.json');

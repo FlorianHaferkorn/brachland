@@ -18,6 +18,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import KARTEN from '../../public/material/boden-karten.json';
+import wild from '../../content/wildwuchs.json';
+import { wiesengrasTextur } from './grashorst.js';
+import { mitKameralaub } from './kameralaub.js';
+import { SAUM_MAX, type Saumzelle } from './brachensaum.js';
 import type { Biom } from './osm.js';
 import { farnBestand, type WegTest } from './props.js';
 import { haeufung, kronenDeckung, naechsteKrone, type BaumRaster } from './streukarten.js';
@@ -119,7 +123,7 @@ export function* bodenVorlauf(mx: number, mz: number, radius: number,
   return {x: mx, z: mz, radius, zellen};
 }
 
-function* pflanzenfeld(
+export function* pflanzenfeld(
   mx: number, mz: number, radius: number,
   hoeheAn: (x: number, z: number) => number, biomAn: (x: number, z: number) => Biom,
   baeume: BaumRaster, cache?: BodenpflanzenCache, tritt?: (x: number, z: number) => number,
@@ -130,15 +134,20 @@ function* pflanzenfeld(
   const p = new THREE.Vector3(), s = new THREE.Vector3(), y = new THREE.Vector3(0, 1, 0);
   const x0 = Math.floor(mx - radius), x1 = Math.ceil(mx + radius), z0 = Math.floor(mz - radius), z1 = Math.ceil(mz + radius);
   const ergebnis = { flach, busch };
+  let schritt = 0;
   if (cache) for (const [ix, zeile] of cache) {
     if (ix < x0 || ix > x1) cache.delete(ix);
-    else for (const iz of zeile.keys()) if (iz < z0 || iz > z1) zeile.delete(iz);
+    else for (const iz of zeile.keys()) {
+      if (baeume.brache && ++schritt % 16 === 0) yield;
+      if (iz < z0 || iz > z1) zeile.delete(iz);
+    }
   }
   for (let ix = x0; ix <= x1; ix++) {
     if (vorlauf && (ix - x0) % 2 === 1) yield;
     let zeile = cache?.get(ix);
     if (cache && !zeile) { zeile = new Map(); cache.set(ix, zeile); }
     for (let iz = z0; iz <= z1; iz++) {
+      if (baeume.brache && ++schritt % 16 === 0) yield;
       let h = zellHash(ix, iz, 366);
       const wurf = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; };
       const x = ix + wurf(), zz = iz + wurf();
@@ -190,7 +199,7 @@ function* pflanzenfeld(
         dreh.setFromAxisAngle(z, wurf() * Math.PI * 2);
         const k = KACHELN.bodenflach[kf].kante * (0.85 + 0.3 * wurf());
         p.set(fx, hoeheAn(fx, fz) + 0.03, fz);
-        s.set(k, k, 1);
+        if (baeume.brache) s.setScalar(k); else s.set(k, k, 1);
         if (tritt && tritt(p.x, p.z) > .25) continue;
         const matrix = new THREE.Matrix4().compose(p, q.multiply(dreh), s);
         if (!vorlauf) flach[kf].push(matrix);
@@ -207,7 +216,8 @@ function* pflanzenfeld(
       for (let versuch = 0; versuch < 3; versuch++) {
         const kb = waehle(wurf(), gewichteBusch);
         if (kb < 0) continue;
-        const k = KACHELN.bodenbusch[kb].kante * (0.8 + 0.4 * wurf());
+        const mass = 0.8 + 0.4 * wurf();
+        const k = KACHELN.bodenbusch[kb].kante * (baeume.brache && kb===BUSCH.buche ? wild.saum3.buchenMass : mass);
         p.set(x + (wurf() - 0.5) * 0.9, 0, zz + (wurf() - 0.5) * 0.9);
         p.y = hoeheAn(p.x, p.z) - 0.02;                       // 2 cm eingesenkt: kein Spalt am Hang
         dreh.setFromAxisAngle(y, wurf() * Math.PI);
@@ -257,4 +267,114 @@ export function bodenMaterial(atlas: 'bodenflach' | 'bodenbusch'): THREE.MeshSta
   m.customProgramCacheKey = () => `boden-${atlas}${laub ? '-laub' : ''}`;
   m.alphaToCoverage = true;
   return m;
+}
+
+/** D1724 · Auf der Kreuzkarte sind die Vierteldrehungen gleichwertig.
+ * Der Quadrant wählt die Art ohne weiteren Puffer. Der Maßstab bleibt isotrop. */
+export const saumGeometrie = () => buschGeometrie(BUSCH.buche);
+export function saumMaterial() {
+  const m = bodenMaterial('bodenbusch'), vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => schluessel + '-fugengras';
+  m.onBeforeCompile = (sh,gl) => {
+    vorher.call(m,sh,gl);
+    sh.uniforms.uFugenGras = {value:wiesengrasTextur()};
+    // Erste Horstkachel der Wiese, ebenso wie im Grasteppich mit Innenrand
+    // und vormultiplizierter Farbe. Die UV der Jungbuche beginnen links unten.
+    sh.vertexShader = 'varying float vFuge;\n' + sh.vertexShader.replace('#include <uv_vertex>', `
+#include <uv_vertex>
+vFuge = 0.;
+#ifdef USE_INSTANCING
+  vFuge = step(0.,instanceMatrix[0].z);
+  if (vFuge < .5 && instanceMatrix[0].x < 0.) {
+    #ifdef USE_MAP
+    vMapUv += vec2(.5);
+    #endif
+    #ifdef USE_NORMALMAP
+    vNormalMapUv += vec2(.5);
+    #endif
+  }
+#endif`).replace('#include <begin_vertex>', `
+#include <begin_vertex>
+#ifdef USE_INSTANCING
+  if (vFuge > .5) transformed *= ${(wild.saum3.halmM / KACHELN.bodenbusch[BUSCH.buche].kante).toFixed(6)};
+#endif`);
+    sh.fragmentShader = 'uniform sampler2D uFugenGras;\nvarying float vFuge;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `
+if (vFuge > .5) {
+  vec2 uvGras = vec2(vMapUv.x * 2., 1. - vMapUv.y * 2.);
+  vec4 halme = texture2D(uFugenGras,(.008 + .984 * uvGras) * vec2(.4,.5));
+  diffuseColor *= vec4(halme.rgb / max(.002,halme.a),halme.a);
+} else {
+  #include <map_fragment>
+}`)
+      .replace('#include <normal_fragment_maps>', 'if (vFuge < .5) {\n#include <normal_fragment_maps>\n}')
+      .replace('diffuseColor.rgb *= mix(', 'if (vFuge < .5) diffuseColor.rgb *= mix(');
+  };
+  mitKameralaub(m);
+  return m;
+}
+
+/** D1724 · Auflage auf der tatsächlich gezeichneten Fahrbahn. Beim Nachladen
+ * einer Straßenkachel bleibt die Aussaat ortsfest, nur das Lot wird erneuert.
+ * Ein Zentimeter Streu über dem Moos, Keimwurzel 2 cm im Substrat (Setzungen). */
+export function saumkarten(baum: BaumRaster) {
+  const saum = baum.brache!;
+  const cache = new Map<number,Saumzelle>();
+  const oben = new THREE.Vector3(0,1,0), achse = new THREE.Vector3(0,0,1);
+  const p = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3();
+  const q = new THREE.Quaternion(), dreh = new THREE.Quaternion();
+  const {hoehe} = saum;
+  return function* lege(mx:number,mz:number,radius:number) {
+    const laub:THREE.Matrix4[]=[], moos:THREE.Matrix4[]=[], keimling:THREE.Matrix4[]=[];
+    const ringe = Array.from({length:Math.ceil(radius)+1},():NonNullable<Saumzelle>[]=>[]);
+    const behalten = new Set<number>();
+    let zahl=0;
+    for(let i=Math.floor(mx-radius);i<=mx+radius;i++) {
+      for(let j=Math.floor(mz-radius);j<=mz+radius;j++) {
+        if(++zahl%16===0) yield;
+        const k=i*65536+j;
+        behalten.add(k);
+        if(!cache.has(k)) cache.set(k,saum.zelle(i,j,baum.dickicht));
+        const ort=cache.get(k);
+        if(!ort) continue;
+        const abstand=Math.hypot(ort.x-mx,ort.z-mz);
+        if(abstand<=radius) ringe[Math.floor(abstand)].push(ort);
+        if(ort.weiter) {
+          const d=Math.hypot(ort.weiter.x-mx,ort.weiter.z-mz);
+          if(d<=radius) ringe[Math.floor(d)].push(ort.weiter);
+        }
+      }
+    }
+    for(const k of cache.keys()) {
+      if(++zahl%16===0) yield;
+      if(!behalten.has(k)) cache.delete(k);
+    }
+    for(const ring of ringe) for(const ort of ring) {
+      if(++zahl%16===0) yield;
+      const {x,z,mass,winkel}=ort, y=hoehe(x,z);
+      if(ort.keimling && keimling.length<SAUM_MAX.keimling) {
+        const drehung = winkel/4 + (ort.gras ? Math.PI : ort.brombeere ? Math.PI/2 : 0);
+        const massstab = ort.gras || ort.brombeere ? mass : wild.saum3.buchenMass;
+        keimling.push(new THREE.Matrix4().compose(p.set(x,y-.02,z),
+          q.setFromAxisAngle(oben,drehung),s.setScalar(KACHELN.bodenbusch[BUSCH.buche].kante*massstab)));
+      }
+      if(keimling.length===SAUM_MAX.keimling && moos.length===SAUM_MAX.moos && laub.length===SAUM_MAX.laub)
+        return {laub,moos,keimling};
+      if(!ort.laub && !ort.moos) continue;
+      const e=.35;
+      const l=hoehe(x-e,z), r=hoehe(x+e,z), v=hoehe(x,z-e), h=hoehe(x,z+e);
+      // Keine zusammenhängende Matte über einer Bordkante (Restfehler > 3 cm).
+      if(Math.max(Math.abs(l+r-2*y),Math.abs(v+h-2*y))>.06) continue;
+      n.set(l-r,2*e,v-h).normalize();
+      q.setFromUnitVectors(achse,n).multiply(dreh.setFromAxisAngle(achse,winkel));
+      s.setScalar(mass);
+      const polster = ort.moos && moos.length<SAUM_MAX.moos;
+      if(polster)
+        moos.push(new THREE.Matrix4().compose(p.set(x,y+.008,z),q,s));
+      if(ort.laub && laub.length<SAUM_MAX.laub)
+        laub.push(new THREE.Matrix4().compose(p.set(x,y+(polster ? .018 : .008),z),
+          q.multiply(dreh.setFromAxisAngle(achse,Math.PI/2)),s));
+    }
+    return {laub,moos,keimling};
+  };
 }

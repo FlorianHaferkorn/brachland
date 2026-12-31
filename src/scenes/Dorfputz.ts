@@ -2,6 +2,8 @@
  * Bei Ausfall des Puffers bleibt die gezeichnete Schicht geschlossen. */
 import * as T from 'three';
 import dorf from '../../content/dorfheute.json';
+import wild from '../../content/wildwuchs.json';
+import { WILDWUCHS_AN } from '../world/wildwuchs.js';
 import { bruchkarte, formen, sektoren, type Putzstelle } from '../world/dorfkalk.js';
 import { DORF_PUFFER, DORFPUTZ_AN } from '../world/dorfheute.js';
 import type { Dorfgruppe } from '../world/dorfteil.js';
@@ -179,7 +181,7 @@ export const KALK_VERTEX=/* glsl */`
 export const KALK_PARS=/* glsl */`
   uniform sampler2D uKalk,uKalkN,uAltKalk,uAltKalkN;
   uniform bool uKalkBereit;${DORFPUTZ_AN ? '\n  uniform sampler2D uKalkHub;\n  uniform bool uHubBereit;' : ''}
-  uniform float uKalkNah;
+  uniform float uKalkNah;${WILDWUCHS_AN ? '\n  varying vec3 vAblauf;' : ''}
   uniform vec4 uBruch[${formen*sektoren/4}];
   // Exakter Strahlschnitt zwischen den zwei Stützstellen der Nahgeometrie.
   float bruchrand(vec2 p,int form) {
@@ -256,6 +258,41 @@ const kalkLagen=DORFPUTZ_AN ? /* glsl */`    vec2 phase=vec2(.73*p.y+.23*p.x,.94
       korn=mix(korn,textureGrad(uAltKalkN,alt,dx/altM,dy/altM).xyz*2.-1.,w);
     }`;
 
+// D1724. Ruhende Rückstände nach vielen Regenfällen. Die Nässe an
+// der Nordseite hält länger an (+Z ist Süden). 72 mm Banküberstand
+// wie bei baueFassadenbank. Alle Mischgewichte sind Setzungen.
+const spur=wild.wand;
+const wandspur=WILDWUCHS_AN ? /* glsl */`
+    if (vStufe>.75) {
+      float quelle=floor(vAblauf.z+.5);
+      bool bank=quelle==11.;
+      bool traufe=quelle==12.;
+      bool leck=abs(vRaumUv.z-10.)<.1;
+      if (bank || traufe || leck || vHoehe<${spur.sockelM}) {
+        ${DORFPUTZ_AN ? '' : `float nass=.78-.22*scanN.z;
+        float fleck=verfallRauschen(p*vec2(1.7,2.1));
+        float lauf=verfallFein(p/vec2(${regenM.join(',')}),${1/regenM[0]});`}
+        // Die schmalen Läufe bleiben im Lot. Stärkere Auswaschung
+        // unter beiden Enden der Bank und an echten Rinnenlecks.
+        vec2 q=vAblauf.xy;
+        float breiteM=${spur.breiteM}*(.72+.48*fleck)+min(.045,verfallPixel);
+        float ende=abs(abs(q.x)-${(dorf.wohnhaus.fensterBreiteM/2+.072).toFixed(3)});
+        float strieme=verfallFein(p/vec2(${spur.breiteM},${spur.traufM}),${1/spur.breiteM});
+        float bahn=bank ? 1.-smoothstep(.055,breiteM,ende)
+          : traufe ? smoothstep(.29,.69,.78*strieme+.22*lauf) : 0.;
+        float tiefe=(bank ? ${spur.bankM} : ${spur.traufM})*(.74+.26*lauf);
+        float ablauf=bahn*(1.-smoothstep(.02,tiefe,-q.y));
+        if (leck && vRaumUv.y<=0.)
+          ablauf=max(ablauf,(1.-smoothstep(.085,1.5*breiteM,abs(vRaumUv.x)))
+            *(1.-smoothstep(.02,${spur.traufM},-vRaumUv.y)));
+        float algen=(.46+.54*nass)*ablauf*(.79+.21*lauf);
+        float saum=${spur.sockelM}*(.68+.32*fleck);
+        float moos=(.65+.35*nass)*(.82+.18*lauf)*(1.-smoothstep(saum-.13,saum,vHoehe));
+        ton*=mix(vec3(1.),vec3(${spur.algen.join(',')}),algen);
+        ton*=mix(vec3(1.),vec3(${spur.moos.join(',')}),moos);
+      }
+    }` : '';
+
 export const KALK_FARBE=/* glsl */`
   vec3 kalkNormale=vHausNormal;
   if (dorfKalk) {
@@ -292,7 +329,7 @@ ${kalkLagen}
     feuchte+=nass*(.065*lauf+.087*fuss*fleck)-.016;
     ` : ''}vec3 haus=mix(vec3(dot(vColor.rgb,vec3(.2126,.7152,.0722))),vColor.rgb,${hausFarbe});
     vec3 ton=haus*vec3(${wandTon.map(x=>x.toFixed(2)).join(",")})*anstrich*(1.-feuchte-.055*floor(vZustand.x));
-    if(abs(vRaumUv.z-9.)<.1) ton*=mix(vec3(.64,.67,.71),vec3(.29,.41,.19),1.-smoothstep(0.,.15,vHoehe));
+    if(abs(vRaumUv.z-9.)<.1) ton*=mix(vec3(.64,.67,.71),vec3(.29,.41,.19),1.-smoothstep(0.,.15,vHoehe));${wandspur}
     float grau=mix(.63,dot(anstrich,vec3(.2126,.7152,.0722)),.36);
     vec3 sand=mix(vec3(${(unterputzTon[0]*.2126+unterputzTon[1]*.7152+unterputzTon[2]*.0722).toFixed(3)}),vec3(${unterputzTon.join(",")}),.8)*grau*.95;
     float lippe=1.-smoothstep(.0,.025+breite*.45,abs(randAbstand));

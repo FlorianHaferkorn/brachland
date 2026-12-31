@@ -12,7 +12,7 @@ prüft die Vermessung, die Nachbarwand und den zusammengebauten Körper.
 | Bauprobe | Zuschnitt |
 |---|---|
 | D1721 · Siedlung 14, Pflanzfelder und Originalmaterial des Efeus, Schema `Hausvorlage` | `vorlage-1018.json` |
-| D1721 · Siedlung 14, Standorte in Hausmetern, Trittplatten und Horste, Schema `Vorlagerand` | `vorlagerand-1018.json` |
+| D1721 · Siedlung 14, Standorte in Hausmetern, Trittplatten und Horste, dazu D1730 · Raster der Himmelsöffnung, Schema `Vorlagerand` | `vorlagerand-1018.json` |
 | D1721 · 1018, lineare Albedo und Stockmaß, Schema `Reihenlicht` | `reihenlicht-1018.json` |
 | D1721 · 1018, Wald, Sträucher und Bodendecke, Schema `Reihengarten` | `reihengarten-1018.json` |
 | Œntal, Reihenende 1018 neben 1017 | `siedlung-1018.json` |
