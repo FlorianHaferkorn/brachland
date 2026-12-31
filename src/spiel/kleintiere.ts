@@ -74,14 +74,14 @@ export function naehere(a: Annaeherung, tier: Nahtier | null, tempo: number, dt:
 
 /** Das gereinigte oder erlöste Tier in den Stand buchen, wie nach einem Kampf. `null`, wenn die Ladung fehlt oder es schon erledigt ist. */
 export function reinigeKleintier(s: Spielstand, tier: Nahtier, region: string, zeit: number, erloesen = false, als?: Zaehlweise):
-  { stand: Pick<Spielstand, 'gereinigt' | 'marke' | 'gesehen'> & Partial<Pick<Spielstand, 'besiegt' | 'erloest'>>; ereignisse: Begegnung[] } | null {
+  { stand: Pick<Spielstand, 'gereinigt' | 'marke' | 'gesehen'> & Partial<Pick<Spielstand, 'besiegt' | 'erloest' | 'liegende' | 'buendel'>>; ereignisse: Begegnung[] } | null {
   const ladung = markenLadung(s);
   if (ladung < REINIGEN.ladung || s.gereinigt.includes(tier.id) || s.erloest?.includes(tier.id)) return null;
   const { stand, ereignisse } = folgenDerBegegnung(s, {
     sieg: true, markenLadung: ladung - REINIGEN.ladung,
     gegner: [{ id: tier.id, art: tier.kreatur, kreatur: tier.kreatur, mensch: false, platz: 1, ausgang: erloesen ? 'erloest' : 'gereinigt', aufgegeben: false, x: tier.x, z: tier.z }],
   }, { begegnung: tier.id, vorkommen: tier.id, region, zeit }, als);
-  return { stand: { ...(erloesen && { erloest: stand.erloest, besiegt: stand.besiegt }), gereinigt: stand.gereinigt, marke: stand.marke, gesehen: [...new Set([...s.gesehen, tier.kreatur])] }, ereignisse };
+  return { stand: { ...(erloesen && { erloest: stand.erloest, besiegt: stand.besiegt }), ...(stand.liegende !== s.liegende && { liegende: stand.liegende, buendel: stand.buendel }), gereinigt: stand.gereinigt, marke: stand.marke, gesehen: [...new Set([...s.gesehen, tier.kreatur])] }, ereignisse };
 }
 
 /** Das verscheuchte Tier in den Stand buchen. `null`, wenn es schon fort, gereinigt oder nicht gemeint ist. */

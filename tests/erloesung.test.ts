@@ -19,6 +19,7 @@ const { auftragstatenAus } = await import('../src/spiel/auftragstaten.js');
 const { folgenDerBegegnung } = await import('../src/spiel/begegnungen.js');
 const { falle, vomTraeger } = await import('../src/spiel/buendel.js');
 const { bossteile } = await import('../src/spiel/dauersude.js');
+const { nimmVomLiegenden } = await import('../src/spiel/liegende.js');
 const { ERLOESEN, ERLOESEN_AN, bucheErloesung, nurErloesbar } = await import('../src/spiel/erloesung.js');
 const { regentAbgeschlossen, regentLebt, regentenfortschritt, regentenlage } = await import('../src/spiel/heilung.js');
 const { mutationBei } = await import('../src/spiel/fortschritt.js');
@@ -168,12 +169,14 @@ test('Erlöster Verhärteter: Reinkultur verbraucht, ein Teil für den Dauersud,
   assert.deepEqual(bossteile(s), [{ von: HART, teil: ERLOESEN.bossteil }]);
 });
 
-test('Ein Bündel kommt auch vom erlösten Träger zurück', () => {
+test('Ein Bündel kommt auch vom erlösten Träger zurück: Er behält es, bis man es nimmt', () => {
   const G = [{ id: 'chitinspan', wirkung: { art: 'material' }, gewicht: .1, liegtBeiTod: true }] as unknown as Parameters<typeof falle>[2];
   const hier = { region: 'oental', x: 0, z: 0 };
   const zweimal = falle(falle(stand({ beutel: { chitinspan: 7 } }), hier, G, 1), { ...hier, x: 300 }, G, 2);
   const f = folgenDerBegegnung(zweimal, griff('keiler', false, true).bericht, rahmen('wurzelkeiler:1:2'));
-  assert.deepEqual(vomTraeger(f.ereignisse.reduce(vermerkeBegegnung, f.stand), G)?.genommen, { chitinspan: 7 });
+  const danach = f.ereignisse.reduce(vermerkeBegegnung, f.stand), l = danach.liegende![0];
+  assert.equal(vomTraeger(danach, G), null);
+  assert.deepEqual(nimmVomLiegenden(danach, l, G)?.genommen, { chitinspan: 7 });
 });
 
 test('Kleintier: Stufe 3 wird erlöst und lässt sich kein zweites Mal greifen', () => {

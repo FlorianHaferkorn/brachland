@@ -160,6 +160,8 @@ export interface Spielstand {
    * Welt. Ob sie zusätzlich als gereinigt oder getötet zählen, sagt `content/erloesen.json`. Ohne Versionssprung.
    */
   erloest?: string[];
+  /** D1802: Erlöste, die noch etwas tragen. Sie liegen, bis es genommen ist (`liegende.ts`). Ohne Versionssprung. */
+  liegende?: import('./liegende.js').Liegender[];
   /** D1803: Regenten, die mit `?regentenlohn=1` fielen und deshalb keinen Gleiter geben. Ältere Siege fehlen hier und geben ihn weiter. */
   ohneGleiter?: string[];
   /**
