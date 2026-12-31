@@ -10,10 +10,13 @@ import { Component, useEffect, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { uebersetze } from '../scenes/vorladen.js';
+import { naechstesBild } from '../world/stubenbau.js';
 
 /** Setzung der Leitung: Danach erscheint, was fertig ist. */
 export const STUBENFRIST_MS = 8000;
 const VERBORGENE_BILDER = 2;
+/** Werkstoffe je verborgenem Bild. Setzung: Rund 60 in der Wirtsstube sind so in einer halben Sekunde durch. */
+const SORTEN_JE_BILD = 2;
 
 /** `ruht`: fertig gebaut, aber niemand ist eingetreten. Dann steht die Leinwand still. */
 export type Stubenstufe = 'baut' | 'zeichnet' | 'offen' | 'ruht';
@@ -100,21 +103,40 @@ export function uebersetzeSchatten(gl: THREE.WebGLRenderer, szene: THREE.Scene, 
   return () => { for (const s of stoffe) s.dispose(); };
 }
 
-/** `compileAsync` wartet je Werkstoff nur auf das zuletzt angelegte Programm. Hier auf alle, sonst hält das erste Bild auf die übrigen an. */
+/**
+ * `compileAsync` wartet je Werkstoff nur auf das zuletzt angelegte Programm. Hier auf alle, sonst hält das erste Bild auf die übrigen an.
+ * Beim ersten Gebrauch fragt three.js jedes Programm nach seinen Eingängen und wartet dabei auf die Grafikkarte, 10 bis 20 ms je Programm.
+ * Das geschieht schon hier, einzeln und mit Pausen; danach liegt die Antwort im Vorrat.
+ */
 export async function alleProgrammeBereit(gl: THREE.WebGLRenderer, abbruch: AbortSignal) {
-  const offen = () => (gl.info.programs as unknown as { isReady(): boolean }[] | null)?.some(p => !p.isReady());
-  while (!abbruch.aborted && offen()) await new Promise(ok => setTimeout(ok, 16));
+  const alle = () => (gl.info.programs ?? []) as unknown as { isReady(): boolean; getUniforms(): unknown }[], bekannt = new Set<unknown>();
+  while (!abbruch.aborted) {
+    const offen = alle().filter(p => !bekannt.has(p)); if (!offen.length) return;
+    const p = offen.find(q => q.isReady());
+    if (p) { p.getUniforms(); bekannt.add(p); await naechstesBild(); } else await new Promise(ok => setTimeout(ok, 16));
+  }
+}
+
+/** Alles Sichtbare, nach Werkstoff sortiert und ausgeblendet. Je Bild kommen einige Sorten dazu, sonst lädt das erste Bild alle Texturen und Netze auf einmal hoch. */
+export function teileWerkstoffe(szene: THREE.Object3D): (() => void)[] {
+  const sorten = new Map<string, (() => void)[]>();
+  szene.traverse(o => {
+    const stoff = [(o as THREE.Mesh).material].flat()[0]; if (!stoff) return;
+    const maske = o.layers.mask; o.layers.mask = 0;
+    sorten.set(stoff.uuid, [...sorten.get(stoff.uuid) ?? [], () => { o.layers.mask = maske; }]);
+  });
+  return [...sorten.values()].map(s => () => { for (const zeige of s) zeige(); });
 }
 
 /** Sitzt in der Leinwand und schaltet die Stufen weiter. */
 export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: Stubenmeldung; stufe: Stubenstufe; setze: (s: Stubenstufe) => void; gezeigt?: boolean }) {
   const { gl, scene, camera, invalidate } = useThree();
-  const bilder = useRef(0), werfer = useRef<THREE.Mesh[][]>(null), tiefen = useRef<() => void>(null);
+  const bilder = useRef(0), werfer = useRef<THREE.Mesh[][]>(null), tiefen = useRef<() => void>(null), stoffe = useRef<(() => void)[]>(null);
   useEffect(() => {
     const abbruch = new AbortController();
     const programme = async () => { const raeume = await uebersetzeSpiegel(gl, scene); try { if (!abbruch.signal.aborted) { const fertig = uebersetze(gl, scene, camera, scene, null); tiefen.current = uebersetzeSchatten(gl, scene, camera); await fertig; await alleProgrammeBereit(gl, abbruch.signal); } } finally { raeume(); } };
     void warteAufStube(meldung, programme, abbruch.signal).then(ok => { if (ok) setze('zeichnet'); });
-    return () => { abbruch.abort(); tiefen.current?.(); tiefen.current = null; };
+    return () => { abbruch.abort(); tiefen.current?.(); tiefen.current = null; for (const zeige of stoffe.current?.splice(0) ?? []) zeige(); };
   }, [meldung, gl, scene, camera, setze]);
   useEffect(() => { if (stufe !== 'baut' && stufe !== 'ruht') invalidate(); }, [stufe, invalidate]);
   // Beim Eintreten erst verborgen neu zeichnen: Im alten Bild steht die Kamera noch am letzten Platz.
@@ -122,8 +144,10 @@ export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: 
   // Läuft vor dem Zeichnen: Nach der letzten Sorte stehen noch zwei Bilder fertig, dann erst sieht man die Stube.
   useFrame(() => {
     if (stufe !== 'zeichnet') return;
-    const sorte = (werfer.current ??= teileSchattenwerfer(scene)).pop();
-    if (sorte) for (const o of sorte) o.castShadow = true;
+    werfer.current ??= teileSchattenwerfer(scene); stoffe.current ??= teileWerkstoffe(scene);
+    const sorten = stoffe.current.splice(0, SORTEN_JE_BILD), sorte = sorten.length ? undefined : werfer.current.pop();
+    if (sorten.length) for (const zeige of sorten) zeige();
+    else if (sorte) for (const o of sorte) o.castShadow = true;
     else if (bilder.current++ >= VERBORGENE_BILDER) { tiefen.current?.(); tiefen.current = null; setze(gezeigt ? 'offen' : 'ruht'); return; }
     invalidate();
   });
