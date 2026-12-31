@@ -8,6 +8,8 @@
  * kalt   Jeder Lauf mit neuem Browserprofil, wie beim allerersten Besuch: Der Treiber übersetzt alles neu.
  * warm   `--warm 1`: ein Profil je Fall, der erste Besuch zählt nicht. So startet, wer schon einmal gespielt hat.
  *
+ * frei       Hauptwert: Das Ladebild ist weg, ab hier sieht man die Welt. Deckt es 30 s nach `ruhe` noch, gilt der Lauf als
+ *            fehlgeschlagen (`haengt`), zählt in keinem Median, und das Werkzeug endet mit Fehler.
  * szene      Welt hängt im Bild · da  die Spielfigur steht · ruhe  3 s lang kein Rechenschritt über 80 ms
  * laeuft     das Ladebild ist weg, W ist gedrückt, und ab hier kommen 3 s lang alle Bilder in höchstens 50 ms
  * blockiert  Summe aller Rechenschritte über 50 ms · laengster  der längste davon
@@ -30,6 +32,8 @@ const faelle = wahl.fall.map(f => { const i = f.indexOf('='); return [f.slice(0,
 const { chromium } = await playwright(), server = await bereitstellen(wahl.dist, false), windows = process.platform === 'win32';
 const start = { ...(windows ? { channel: 'chrome' } : {}), args: ['--ignore-gpu-blocklist', ...(windows ? ['--use-angle=d3d11', '--force_high_performance_gpu'] : process.platform === 'darwin' ? ['--use-angle=metal'] : [])], viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' };
 mkdirSync(wahl.ablage, { recursive: true });
+/** So lange darf das Ladebild noch decken, wenn die Welt dahinter schon ruhig ist. */
+const HAENGT_NACH_MS = 30_000;
 
 /** Zuordnung über den Aufrufweg: der erste Treffer von oben nach unten gilt. */
 const POSTEN = [['Programme: Warten beim ersten Gebrauch', /^onFirstUse$/], ['Programme: Text und Auftrag', /^(getProgram|WebGLProgram|initMaterial)$/], ['Bilder auf die Karte', /^(uploadTexture|initTexture)$/],
@@ -97,7 +101,8 @@ async function lauf(name, zusatz, profilordner, mitProfil) {
     if (wahl.programme === '1') await seite.addInitScript(merkeProgramme);
     await seite.addInitScript(() => { window.__bilder = []; let vor = 0; const takt = t => { if (vor) window.__bilder.push([t, t - vor]); vor = t; requestAnimationFrame(takt); }; requestAnimationFrame(takt);
       // `da` liegt oft noch hinter dem Ladebild: der letzte Augenblick, in dem es deckt.
-      setInterval(() => { const l = document.querySelector('[data-ladebild]'); if (l && getComputedStyle(l).opacity !== '0') window.__frei = performance.now(); }, 50); });
+      window.__deckt = () => { const l = document.querySelector('[data-ladebild]'); return !!l && getComputedStyle(l).opacity !== '0'; };
+      setInterval(() => { if (window.__deckt()) window.__frei = performance.now(); }, 50); });
     if (wahl.film === '1') { cdp.on('Page.screencastFrame', f => { film.push({ t: f.metadata.timestamp * 1000, daten: f.data }); void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); }); await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 70, maxWidth: 640, maxHeight: 360, everyNthFrame: 1 }); }
     const uhr = Date.now();
     if (mitProfil) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start'); }
@@ -110,12 +115,15 @@ async function lauf(name, zusatz, profilordner, mitProfil) {
       while (performance.now() < ende && performance.now() - letzter() < 3000) await new Promise(ok => setTimeout(ok, 100));
       return { ruhe: Math.round(letzter()), blockiert: Math.round(window.__lang.reduce((n, x) => n + x[1], 0)), laengster: Math.round(Math.max(0, ...window.__lang.map(x => x[1]))) };
     });
-    // `ruhe` liegt oft noch hinter dem Ladebild. Gehen und Film brauchen auch, was danach zu sehen ist.
-    if (wahl.gehen === '1' || wahl.film === '1') { await seite.waitForFunction(() => performance.now() - (window.__frei ?? 0) > 6000); }
-    if (wahl.gehen === '1') {
+    // `ruhe` liegt oft noch hinter dem Ladebild. Bis 31.12.2026 fehlte das hier, und ein hängendes Ladebild sah wie ein Gewinn aus.
+    rest.haengt = !await seite.waitForFunction(() => !window.__deckt(), undefined, { timeout: HAENGT_NACH_MS }).then(() => true, () => false);
+    rest.frei = await seite.evaluate(() => Math.round(window.__frei ?? 0));
+    // Gehen und Film brauchen auch, was danach zu sehen ist.
+    if (!rest.haengt && (wahl.gehen === '1' || wahl.film === '1')) { await seite.waitForFunction(() => performance.now() - (window.__frei ?? 0) > 6000); }
+    if (wahl.gehen === '1' && !rest.haengt) {
       const { bilder, frei } = await seite.evaluate(() => ({ bilder: window.__bilder, frei: window.__frei }));
       const ab = Math.max(da, frei ?? 0), schlecht = bilder.filter(([t, d]) => t > ab && d > 50).map(([t]) => t); let von = ab; for (const t of schlecht) { if (t - von > 3000) break; von = t; }
-      rest.frei = Math.round(frei ?? 0); rest.laeuft = Math.round(von); await seite.keyboard.up('w');
+      rest.laeuft = Math.round(von); await seite.keyboard.up('w');
     }
     if (wahl.film === '1') { await cdp.send('Page.stopScreencast'); rest.film = await werteFilm(film, uhr, name); }
     if (wahl.programme === '1') { const v = vergleicheProgramme(await seite.evaluate(() => window.__verknuepft)); writeFileSync(`${wahl.ablage}/programme-${name}.json`, JSON.stringify(v, null, 1)); rest.programme = { verknuepft: v.verknuepft, verschieden: v.verschieden, doppelt: v.doppelt }; }
@@ -134,7 +142,10 @@ try {
   }
   const mitte = a => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2); };
   console.log(`\nMedian aus ${laeufe} Läufen, ${warm ? 'warm' : 'kalt'}, ms`);
-  for (const f of ['szene', 'da', ...(wahl.gehen === '1' ? ['frei', 'laeuft'] : []), 'ruhe', 'blockiert', 'laengster']) console.log(f.padEnd(10), ...faelle.flatMap(([n]) => [n, mitte(werte[n].map(x => x[f]))]));
+  const gut = n => werte[n].filter(x => !x.haengt), haenger = faelle.filter(([n]) => gut(n).length < werte[n].length);
+  for (const f of ['frei', ...(wahl.gehen === '1' ? ['laeuft'] : []), 'szene', 'da', 'ruhe', 'blockiert', 'laengster']) console.log(f.padEnd(10), ...faelle.flatMap(([n]) => [n, gut(n).length ? mitte(gut(n).map(x => x[f])) : '–']));
+  for (const [n] of haenger) console.log(`FEHLGESCHLAGEN ${n}: Ladebild deckte in ${werte[n].length - gut(n).length} von ${werte[n].length} Läufen noch ${HAENGT_NACH_MS / 1000} s nach der letzten Arbeit.`);
+  if (haenger.length) process.exitCode = 1;
   if (wahl.profil === '1') for (const [n] of faelle) { console.log(`\nAufteilung ${n}, ms`); for (const [k, v] of werte[n].at(-1).aufteilung) console.log(String(v).padStart(8), k); }
 } finally { for (const o of ordner) rmSync(o, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); await server.schliesse(); }
-process.exit(0);
+process.exit();
