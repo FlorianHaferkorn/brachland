@@ -1763,7 +1763,7 @@
     {
       "id": "blechtafel",
       "auch": [
-        "emailtafel"
+        "stahlschild"
       ],
       "stamm": "src/world/wehrschilder.ts#blechtafel",
       "varianten": [
@@ -1791,12 +1791,12 @@
     {
       "id": "bestandsanzeige",
       "auch": [
-        "fallblattanzeige"
+        "industriebildschirm"
       ],
       "stamm": "src/world/wehrschilder.ts#bestandsanzeige",
       "varianten": [
         "Zeilen",
-        "Zahl der Felder"
+        "Alterung über die Saat"
       ],
       "alt": [],
       "fremd": []

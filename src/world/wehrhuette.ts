@@ -32,6 +32,8 @@ export interface Huettenplan {
 export interface Schildmass { z: number; y: number; breit: number; hoch: number }
 /** Felder auf dem gemeinsamen Schilderbogen, Bruchteile der Breite und Höhe von links oben. */
 export const BOGEN = { tafel: [0, 0, .56, .58], zaehlung: [.58, 0, .42, .87], welle: [0, .62, .28, .315] } as const;
+/** Bildschirm und Leuchtdioden teilen sich ein leuchtendes Blatt von 1024 × 662 Punkten. */
+export const ANZEIGEBLATT = [1024, 662] as const, BILDFELD = [0, 0, 1, 576 / 662] as const, DIODENFELD = [0, 576 / 662, 1, 86 / 662] as const;
 export interface Wehrhuette {
   beton: THREE.BufferGeometry; stahl: THREE.BufferGeometry; putz: THREE.BufferGeometry; dach: THREE.BufferGeometry; teile: THREE.BufferGeometry; glas: THREE.BufferGeometry; schilder: THREE.BufferGeometry; anzeige: THREE.BufferGeometry;
   /** Unsichtbar: Podest und Stufen als Trittfläche der Figuren. */ tritt: THREE.BufferGeometry;
@@ -175,12 +177,17 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
   { const m = H.zaehlung, y = S + m.y + m.hoch / 2 - .03, z = m.z - m.breit / 2 - .03, ab = H.vorn - .035, l = m.hoch * .8; teile.setze('#8a7f68').rohr([[ab, y, z], [ab - .012, y - l * .55, z - .006], [ab - .006, y - l, z + .004]], .0035, 3);
     teile.setze('#9a7a2c').rohr([[ab - .006, y - l + .004, z + .004], [ab - .01, y - l - .135, z + .012]], .0055, 6); teile.setze('#2a2622').rohr([[ab - .01, y - l - .135, z + .012], [ab - .011, y - l - .158, z + .0135]], .0025, 3); }
 
-  // Schaltpult mit der Anzeige hinter dem Fenster.
-  { const m = H.anzeige, z0 = m.z - m.breit / 2 - .06, z1 = m.z + m.breit / 2 + .06, y = S + m.y; teile.setze('#474c46').kasten(m.ab, m.ab + .5, boden, y - m.hoch / 2 - .12, z0 - .05, z1 + .05); teile.setze('#2f332f').kasten(m.ab + .012, m.ab + .22, y - m.hoch / 2 - .12, y + m.hoch / 2 + .06, z0, z1); }
+  // Nachgerüstet 2026: Schaltschrank aus Stahlblech, darauf der Industriebildschirm am Halter, Kabelkanal zur Decke. Die Leuchtdioden sitzen in der Schranktür.
+  { const m = H.anzeige, z0 = m.z - m.breit / 2, z1 = m.z + m.breit / 2, y0 = S + m.y - m.hoch / 2, y1 = S + m.y + m.hoch / 2, oben = y0 - .07, vorn = m.ab + .03;
+    teile.setze('#7f847f').kasten(vorn, m.ab + .43, boden + .1, oben, z0 - .02, z1 + .02); teile.setze('#3a3d3b').kasten(vorn + .03, m.ab + .41, boden, boden + .1, z0, z1); teile.setze('#6d726e').kasten(vorn - .012, vorn, boden + .13, oben - .03, z0 + .01, m.z - .004); teile.kasten(vorn - .012, vorn, boden + .13, oben - .03, m.z + .004, z1 - .01);
+    teile.setze('#222524').kasten(vorn - .03, vorn - .012, oben - .42, oben - .30, m.z + .03, m.z + .05); teile.setze('#1b1e1e').kasten(m.ab + .006, m.ab + .055, y0 - .018, y1 + .018, z0 - .018, z1 + .018); teile.kasten(m.ab + .055, m.ab + .1, oben, S + m.y + .08, m.z - .05, m.z + .05); teile.kasten(m.ab + .03, m.ab + .2, oben, oben + .012, m.z - .14, m.z + .14);
+    // Kabelkanal aus Blech: vom Schrank zur Rückwand, dort hinauf zur Decke, ein Deckel fehlt und die Leitungen hängen heraus.
+    const r = H.hinten - w; teile.setze('#8b908a').kasten(m.ab + .43, r, boden + .12, boden + .2, z1 - .12, z1); teile.kasten(r - .06, r, boden + .12, traufe - .04, z1 - .12, z1);
+    teile.setze('#17191a'); for (const [dz, tief] of [[-.2, .1], [.16, .16]] as const) teile.rohr([[m.ab + .07, S + m.y - .06, m.z + dz * .3], [m.ab + .14, oben + .03 - tief * .1, m.z + dz * .8], [m.ab + .28, oben + .005, m.z + dz]], .007, 4); teile.rohr([[r - .07, traufe - .3, z1 - .05], [r - .2, traufe - .62, z1 - .02], [r - .08, traufe - .9, z1 - .06]], .009, 4); }
   const g = (ab: number, m: Schildmass, bogen: readonly [number, number, number, number]) => ({ ab, m, S, bogen });
   return {
     beton: beton.fertig(), stahl: stahl.fertig(), putz: putz.fertig(), dach: dach.fertig(), teile: teile.fertig(), glas: glas.fertig(), boden, koerper: huettenkoerper(feld), tritt: trittflaeche(feld, H, X, S),
     schilder: schildnetz(X, [g(H.vorn - .023, H.tafel, BOGEN.tafel), g(H.vorn - .027, H.zaehlung, BOGEN.zaehlung), g(H.vorn + .086, H.welle, BOGEN.welle)]),
-    anzeige: schildnetz(X, [g(H.anzeige.ab + .008, H.anzeige, [0, 0, 1, 1])]),
+    anzeige: schildnetz(X, [g(H.anzeige.ab + .004, H.anzeige, BILDFELD), g(H.anzeige.ab + .016, { z: H.anzeige.z - H.anzeige.breit * .25, y: H.anzeige.y - H.anzeige.hoch / 2 - .16, breit: .24, hoch: .02 }, DIODENFELD)]),
   };
 }

@@ -2,7 +2,7 @@
  * BRACHLAND — Aufschriften am kleinen Schieberhaus (D1786): Blechtafel, Fischzählung, Anzeige und die blaue Welle der VERIDIA
  *
  * Der Wortlaut kommt aus `content/fragmente/stauwehr.json` und den Ortstexten des Flussvaters, hier steht keiner. Gezeichnet wird auf eine Zeichenfläche, ohne
- * Bilddatei. Schriften des Rechners nur für Schablone und Anzeige; die Handschrift besteht aus eigenen Strichen und sieht überall gleich aus.
+ * Bilddatei. Schriften des Rechners nur für Tafel und Anzeige; die Handschrift besteht aus eigenen Strichen und sieht überall gleich aus.
  */
 import { mulberry } from './props.js';
 
@@ -23,19 +23,13 @@ function platzer(c: Stift, b: number, h: number, zahl: number, r: number, saat: 
   for (let i = 0; i < zahl; i++) { const x = z() * b, y = z() * h, g = r * (.25 + z() ** 3 * 1.6); c.beginPath(); for (let k = 0; k < 7; k++) { const w = k / 7 * 6.283, q = g * (.5 + .7 * z()); c.lineTo(x + Math.cos(w) * q * 1.3, y + Math.sin(w) * q); } c.closePath(); c.globalAlpha = .5 + .5 * z(); c.fill(); }
   c.restore();
 }
-/** Schablonenschrift: schmale Fette, senkrechte Stege in jeder Zeile. */
-function schablone(c: Stift, zeilen: readonly string[], b: number, y0: number, schritt: number, hoehe: number, farbe: string) {
-  c.save(); c.fillStyle = farbe; c.textAlign = 'center'; c.textBaseline = 'middle';
-  zeilen.forEach((t, i) => { c.font = `700 ${i ? hoehe : hoehe * 1.12}px "Arial Narrow", Arial, sans-serif`; c.fillText(t, b / 2, y0 + schritt * i, b * .86); }); c.restore();
-}
-
-/** Stammstück Blechtafel: emailliertes Blech mit Aufdruck, Schraublöchern und Rostkanten. */
+/** Stammstück Blechtafel: beschichtetes Stahlblech der 2020er mit gedruckter Schrift, linksbündig unter dem dunklen Kopf; Schraublöcher und Rost von den Rändern her. */
 export function blechtafel(c: Stift, b: number, h: number, zeilen: readonly string[], saat = 178_650) {
   // Zu lange Zeilen brechen am Wort um, damit die Schrift gross bleibt.
   const kurz = zeilen.flatMap(t => { if (t.length <= 24) return [t]; const w = t.split(' '), aus = ['']; for (const s of w) { const l = aus.at(-1)!; if ((l + ' ' + s).trim().length > 22) aus.push(s); else aus[aus.length - 1] = (l + ' ' + s).trim(); } return aus; });
-  c.fillStyle = '#a39a7c'; c.fillRect(0, 0, b, h); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(40,34,20,.10)'); g.addColorStop(1, 'rgba(50,34,18,.42)'); c.fillStyle = g; c.fillRect(0, 0, b, h);
-  c.strokeStyle = '#26241f'; c.lineWidth = b * .008; c.strokeRect(b * .035, b * .035, b * .93, h - b * .07);
-  const s = h * .78 / kurz.length; schablone(c, kurz, b, h * .5 - s * (kurz.length - 1) / 2, s, Math.min(s * .72, h * .16), '#211f1b');
+  c.fillStyle = '#9aa09c'; c.fillRect(0, 0, b, h); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(38,40,36,.08)'); g.addColorStop(1, 'rgba(58,40,24,.40)'); c.fillStyle = g; c.fillRect(0, 0, b, h);
+  const s = h * .86 / (kurz.length + .35), gr = Math.min(s * .66, h * .15), y0 = h * .07; c.fillStyle = '#2b3438'; c.fillRect(0, 0, b, y0 + s * 1.12);
+  c.textAlign = 'left'; c.textBaseline = 'middle'; kurz.forEach((t, i) => { c.fillStyle = i ? '#22282a' : '#c9cfcb'; c.font = `${i ? 600 : 700} ${gr}px "Segoe UI", Arial, sans-serif`; c.fillText(t, b * .085, y0 + s * (i ? i + .85 : .5), b * .85); });
   platzer(c, b, h, 46, b * .010, saat, '#5b3420'); platzer(c, b, h, 12, b * .022, saat + 1, '#47291b');
   for (const [x, y] of [[.03, .05], [.97, .05], [.03, .95], [.97, .95]] as const) { const r = c.createRadialGradient(b * x, h * y, 1, b * x, h * y, b * .06); r.addColorStop(0, '#2a1a12'); r.addColorStop(.2, 'rgba(92,48,26,.9)'); r.addColorStop(1, 'rgba(92,48,26,0)'); c.fillStyle = r; c.fillRect(b * x - b * .06, h * y - b * .06, b * .12, b * .12); }
 }
@@ -80,9 +74,27 @@ export function firmenwelle(c: Stift, b: number, h: number, saat = 178_670) {
   const z = mulberry(saat + 2); c.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 30; i++) { c.fillStyle = z() > .5 ? 'rgba(126,148,158,.30)' : 'rgba(36,58,76,.25)'; c.fillRect(z() * b, 0, b * (.01 + .04 * z()), h); } c.restore();
 }
 
-/** Stammstück Bestandsanzeige: Fallblattanzeige mit zwei Zeilen. Leer stehen dunkle Blätter da. */
-export function bestandsanzeige(c: Stift, b: number, h: number, zeilen: readonly string[], spalten = 17) {
-  c.fillStyle = '#0c0d0c'; c.fillRect(0, 0, b, h); const bz = b * .94 / spalten, hz = h * .40, x0 = b * .03, zeichen = zeilen.length === 1 ? [zeilen[0]!, ''] : [zeilen[0] ?? '', zeilen[1] ?? ''];
-  zeichen.forEach((t, r) => { const y = h * .07 + r * h * .46, von = Math.floor((spalten - t.length) / 2); c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let i = 0; i < spalten; i++) { const x = x0 + i * bz, s = t[i - von] ?? ' '; c.fillStyle = '#1b1d1a'; c.fillRect(x + bz * .05, y, bz * .9, hz); if (s.trim()) { c.fillStyle = '#e2dcc4'; c.font = `700 ${hz * .8}px "Arial Narrow", Arial, sans-serif`; c.fillText(s, x + bz / 2, y + hz * .53, bz * .8); } c.fillStyle = '#060706'; c.fillRect(x, y + hz * .49, bz, Math.max(1, h * .008)); } });
+/**
+ * Stammstück Bestandsanzeige: Industriebildschirm der 2020er, fünfzig Jahre sich selbst überlassen (Flo, 31.12.2026: VERIDIA rüstete 2026 nach). Kühl weisse Schrift,
+ * damit die einzige Signalfarbe dem Befall bleibt. Leer glimmt nur die Hinterleuchtung. Wortlaut kommt vom Aufrufer, das Bild trägt sonst nur die Firmenwelle.
+ */
+export function bestandsanzeige(c: Stift, b: number, h: number, zeilen: readonly string[], saat = 178_680) {
+  const z = mulberry(saat), an = zeilen.length > 0; c.fillStyle = '#05080a'; c.fillRect(0, 0, b, h);
+  // Hinterleuchtung: ungleichmässig, rechts unten sind Leuchtdioden ausgefallen.
+  for (const [x, y, r, a] of [[.3, .35, .75, an ? .55 : .20], [.75, .25, .5, an ? .35 : .10]] as const) { const g = c.createRadialGradient(b * x, h * y, 0, b * x, h * y, b * r); g.addColorStop(0, `rgba(24,42,52,${a})`); g.addColorStop(1, 'rgba(24,42,52,0)'); c.fillStyle = g; c.fillRect(0, 0, b, h); }
+  if (an) {
+    const y0 = h * .17; c.fillStyle = '#14262f'; c.fillRect(0, 0, b, y0); c.strokeStyle = '#6f93a6'; c.lineWidth = h * .014; c.beginPath(); for (let k = 0; k <= 32; k++) c.lineTo(b * (.035 + .075 * k / 32), h * (.075 - .032 * Math.sin(k / 32 * 6.283))); c.stroke(); c.fillStyle = '#6f93a6'; c.fillRect(b * .035, h * .122, b * .075, h * .014);
+    // Bestand als Verlauf: eine Kurve, die auf die Nulllinie fällt.
+    c.strokeStyle = 'rgba(111,147,166,.45)'; c.lineWidth = Math.max(1, h * .006); c.beginPath(); c.moveTo(b * .05, h * .92); c.lineTo(b * .95, h * .92); c.stroke(); c.strokeStyle = '#8fb0c0'; c.lineWidth = h * .010; c.beginPath(); for (let k = 0; k <= 60; k++) { const t = k / 60; c.lineTo(b * (.05 + .9 * t), h * (.92 - .13 * (t < .62 ? 1 - .1 * t + .05 * Math.sin(t * 31) : Math.max(0, 1 - (t - .62) * 9) * .9))); } c.stroke();
+    c.fillStyle = '#e4eef2'; c.textAlign = 'left'; c.textBaseline = 'middle'; const g = Math.min(h * .22, h * .5 / zeilen.length); zeilen.forEach((t, k) => { c.font = `600 ${g}px "Segoe UI", Arial, sans-serif`; c.fillText(t, b * .05, y0 + (h * .60) * (k + .5) / zeilen.length, b * .9); });
+  }
+  // Tote Spalten und Zeilen, dunkle Ecke, Staub.
+  for (let k = 0; k < 7; k++) { c.fillStyle = k % 3 ? 'rgba(0,0,0,.85)' : `rgba(150,190,205,${an ? .5 : .14})`; c.fillRect(Math.floor(b * (.52 + .47 * z())), 0, 1 + Math.floor(z() * 2), h); } c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(0, Math.floor(h * .655), b, 2);
+  const e = c.createRadialGradient(b, h, 0, b, h, b * .34); e.addColorStop(0, 'rgba(0,0,0,.95)'); e.addColorStop(.45, 'rgba(0,0,0,.6)'); e.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = e; c.fillRect(0, 0, b, h);
+  const s = c.createLinearGradient(0, h * .7, 0, h); s.addColorStop(0, 'rgba(120,112,92,0)'); s.addColorStop(1, 'rgba(120,112,92,.16)'); c.fillStyle = s; c.fillRect(0, 0, b, h);
+}
+/** Leuchtdioden der Steuerung im Schaltschrank: Von zwölf brennt noch eine, mit Meldung drei. Kühl weiss. */
+export function leuchtdioden(c: Stift, b: number, h: number, an: boolean) {
+  c.fillStyle = '#1a1d1c'; c.fillRect(0, 0, b, h); const n = 12, r = h * .16;
+  for (let i = 0; i < n; i++) { const x = b * (i + .5) / n, hell = i === 1 || (an && (i === 4 || i === 5)); if (hell) { const g = c.createRadialGradient(x, h / 2, 0, x, h / 2, h * .5); g.addColorStop(0, 'rgba(214,236,244,.8)'); g.addColorStop(1, 'rgba(214,236,244,0)'); c.fillStyle = g; c.fillRect(x - h / 2, 0, h, h); } c.fillStyle = hell ? '#f2fbff' : '#343a39'; c.beginPath(); c.arc(x, h / 2, r, 0, 7); c.fill(); }
 }

@@ -1,8 +1,8 @@
 /** BRACHLAND — Kleines Schieberhaus am Wehr (D1786, `?flut=1&wehrziel=1`): zeichnet `world/wehrhuette.ts`. Beton und Stahl hängen am Wehr selbst, hier stehen Putz, Dach, Kleinteile, Glas, Schilder und Anzeige. */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { BOGEN, type Wehrhuette } from '../world/wehrhuette.js';
-import { bestandsanzeige, blechtafel, firmenwelle, fischzaehlung, type Wehrtexte } from '../world/wehrschilder.js';
+import { ANZEIGEBLATT, BILDFELD, BOGEN, type Wehrhuette } from '../world/wehrhuette.js';
+import { bestandsanzeige, blechtafel, firmenwelle, fischzaehlung, leuchtdioden, type Wehrtexte } from '../world/wehrschilder.js';
 
 const karte = (name: string, farbe = false) => { const t = new THREE.TextureLoader().load(`/material/dorf-1684-${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (farbe) t.colorSpace = THREE.SRGBColorSpace; return t; };
 const RAUSCHEN = /* glsl */`
@@ -61,8 +61,11 @@ export function Wehrhuettenbild({ huette, spiegel, traufe, texte, zeilen }: { hu
   }, [huette, spiegel, traufe, texte]);
   useEffect(() => () => { for (const n of gruppe.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]) { n.geometry.dispose(); n.material.map?.dispose(); n.material.normalMap?.dispose(); n.material.dispose(); } }, [gruppe]);
   const meldung = zeilen.join('\n');
-  // Fallblätter mit Lampe im Gehäuse: warmweiss, damit die einzige Signalfarbe dem Befall bleibt.
-  const anzeige = useMemo(() => { const t = flaeche(1020, 430, c => bestandsanzeige(c, 1020, 430, meldung ? meldung.split('\n') : [])), m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffe9c4', emissiveIntensity: meldung ? 1.1 : .25, roughness: .6 }), n = new THREE.Mesh(huette.anzeige, m); n.name = 'Schieberhaus Anzeige'; n.matrixAutoUpdate = false; return n; }, [huette, meldung]);
+  // Bildschirm und Leuchtdioden leuchten kühl weiss, damit die einzige Signalfarbe dem Befall bleibt.
+  const anzeige = useMemo(() => {
+    const [B, H] = ANZEIGEBLATT, h = BILDFELD[3] * H, texte = meldung ? meldung.split('\n') : [], t = flaeche(B, H, c => { c.save(); c.beginPath(); c.rect(0, 0, B, h); c.clip(); bestandsanzeige(c, B, h, texte); c.restore(); c.translate(0, h); leuchtdioden(c, B, H - h, !!meldung); });
+    const n = new THREE.Mesh(huette.anzeige, new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#e8f4fa', emissiveIntensity: 1.2, roughness: .35 })); n.name = 'Schieberhaus Anzeige'; n.matrixAutoUpdate = false; return n;
+  }, [huette, meldung]);
   useEffect(() => () => { anzeige.material.map?.dispose(); anzeige.material.dispose(); }, [anzeige]);
   return <><primitive object={gruppe} /><primitive object={anzeige} /></>;
 }

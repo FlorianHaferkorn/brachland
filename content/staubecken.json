@@ -65,7 +65,7 @@
           "tafel": {"z": 846.66, "y": 1.66, "breit": 0.68, "hoch": 0.46},
           "zaehlung": {"z": 847.33, "y": 1.6, "breit": 0.38, "hoch": 0.52},
           "welle": {"z": 845.7, "y": 1.72, "breit": 0.18, "hoch": 0.135},
-          "anzeige": {"ab": -1.32, "z": 843.2, "y": 1.5, "breit": 0.95, "hoch": 0.4},
+          "anzeige": {"ab": -1.32, "z": 843.2, "y": 1.5, "breit": 0.71, "hoch": 0.4},
           "podest": { "oben": 0.05, "tief": 1.1, "stufe": 0.2, "auftritt": 0.27 },
           "abgang": { "ab": -0.2, "nord": 841.95, "lang": 1.5, "breit": 0.8 },
           "frei": { "tief": 7, "nord": 0.4, "sued": 1.6 }
