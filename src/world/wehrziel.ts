@@ -28,7 +28,10 @@ export class Zielnetz extends Netz {
   /** Lage im Raum für das nächste Teil; `null`: wie gebaut. */ lage: THREE.Matrix4 | null = null;
   private readonly v = new THREE.Vector3();
   private dreh(p: P): P { if (!this.lage) return p; this.v.set(...p).applyMatrix4(this.lage); return [this.v.x, this.v.y, this.v.z]; }
-  override viereck(a: P, b: P, c: P, d: P) { super.viereck(this.dreh(a), this.dreh(b), this.dreh(c), this.dreh(d)); }
+  private kehr = false;
+  override viereck(a: P, b: P, c: P, d: P) { if (this.kehr) super.viereck(this.dreh(a), this.dreh(d), this.dreh(c), this.dreh(b)); else super.viereck(this.dreh(a), this.dreh(b), this.dreh(c), this.dreh(d)); }
+  /** `Netz.stab` dreht seine Flächen nach innen; ohne `?wehrziel=1` bleibt das bildgleich, hier zeigen sie nach aussen. */
+  override stab(a: P, b: P, h: number, t: number, offen = false) { this.kehr = true; super.stab(a, b, h, t, offen); this.kehr = false; }
   ecke(p: P, n: P, u: number, v: number, bruch = 0) {
     const q = this.dreh(p), m = this.lage ? this.v.set(...n).transformDirection(this.lage) : this.v.set(...n).normalize();
     this.ort.push(this.x0 + q[0], q[1], q[2]); this.normal.push(m.x, m.y, m.z); this.uv.push(u / this.kachel, v / this.kachel);
@@ -49,12 +52,13 @@ export class Zielnetz extends Netz {
   }
   /** Scheibe quer zu `ab`: Umriss in (z, y) um `m`, mit Dicke; `loch` lässt einen Ring übrig. */
   scheibe(m: P, umriss: readonly (readonly [number, number])[], dick: number, loch = 0) {
-    const n = umriss.length, p = (ab: number, i: number, k: number): P => { const [z, y] = umriss[i % n]!, f = k < 1 ? k / Math.hypot(z, y) : 1; return [m[0] + ab, m[1] + y * f, m[2] + z * f]; }, v = -dick / 2, h = dick / 2;
+    const n = umriss.length, p = (ab: number, i: number, k: number): P => { const [z, y] = umriss[i % n]!, f = k < 1 ? k / Math.hypot(z, y) : 1; return [m[0] + ab, m[1] + y * f, m[2] + z * f]; }, v = -dick / 2, h = dick / 2; this.kehr = true;
     for (let i = 0; i < n; i++) {
       this.viereck(p(v, i, 1), p(v, i + 1, 1), p(h, i + 1, 1), p(h, i, 1));
       if (loch) { this.viereck(p(v, i, loch), p(v, i + 1, loch), p(v, i + 1, 1), p(v, i, 1)); this.viereck(p(h, i, 1), p(h, i + 1, 1), p(h, i + 1, loch), p(h, i, loch)); if (i % 2 === 0) this.viereck(p(h, i, loch), p(h, i + 2, loch), p(v, i + 2, loch), p(v, i, loch)); }
     }
     if (!loch) for (let i = 1; i + 1 < n; i += 2) { const j = Math.min(i + 2, n - 1); this.viereck(p(h, 0, 1), p(h, i, 1), p(h, i + 1, 1), p(h, j, 1)); this.viereck(p(v, 0, 1), p(v, j, 1), p(v, i + 1, 1), p(v, i, 1)); }
+    this.kehr = false;
   }
   override fertig(): THREE.BufferGeometry { const g = super.fertig(); while (this.bruch.length < this.ort.length / 3) this.bruch.push(0); g.setAttribute('bruch', new THREE.Float32BufferAttribute(this.bruch, 1)); return g; }
 }
@@ -92,7 +96,7 @@ export function schuetzwinde(n: Zielnetz, lage: THREE.Matrix4, stange: readonly 
 /** Stammstück Schütztafel: Blech mit schweren Riegeln oben und unten, einem Mittelriegel und stehenden Rippen auf beiden Seiten. `am(z, y)`: Lage eines Punkts der Tafel. */
 export function schuetztafel(n: Zielnetz, m: number, halb: number, hoch: number, am: (z: number, y: number, ab: number) => P, rippen = 7) {
   const a = m - halb, b = m + halb;
-  n.viereck(am(a, 0, .03), am(b, 0, .03), am(b, hoch, .03), am(a, hoch, .03)); n.viereck(am(b, 0, -.03), am(a, 0, -.03), am(a, hoch, -.03), am(b, hoch, -.03));
+  n.viereck(am(b, 0, .03), am(a, 0, .03), am(a, hoch, .03), am(b, hoch, .03)); n.viereck(am(a, 0, -.03), am(b, 0, -.03), am(b, hoch, -.03), am(a, hoch, -.03));
   for (const s of [-1, 1]) {
     for (const [y, h, t] of [[.09, .18, .16], [hoch - .07, .14, .14]] as const) n.stab(am(a, y, s * .09), am(b, y, s * .09), h, t);
     if (hoch > 1.5) n.stab(am(a, hoch * .52, s * .07), am(b, hoch * .52, s * .07), .1, .1);
@@ -159,7 +163,7 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
     const wunde = (i: number, j: number) => { const [ab] = umriss[j]!, y = stufen[i]!, t = (y - bett) / H; return ab < .6 || i < 1 || t >= 1 ? 0 : weich(.6, 1.6, ab) * weich(1.02, .62, t) * (.35 + .65 * weich(-.1, .3, t)) * (.55 + .6 * rau(i, j, nr)) * (aussen ? .7 : 1); };
     const ringe = stufen.map((y, i) => umriss.map(([ab, dz], j): P => { const e = wunde(i, j) * Z.fuss.tief * 1.25, l = Math.hypot(ab > 1.9 ? ab - 1.4 : 0, dz) || 1, fase = i === stufen.length - 1 ? .07 : 0, nx = ab > 1.9 ? (ab - 1.4) / l : ab < kopf ? (ab - kopf) / p : 0, nz = dz / (ab < kopf ? p : l), sockel = (ab < kopf + .01 && y < Math.min(bett + 1.2, S - 2.5) ? .14 * Math.max(0, -nx) : 0) + (i === stufen.length - 2 ? .03 + .07 * rau(j, nr, 3) : 0); return [ab - nx * (e + fase) + nx * sockel, y + (i === stufen.length - 1 ? .06 * rau(j, nr, 9) : 0) + (i > 1 && i < 7 ? (rau(j, i, nr + 5) - .5) * .16 * wunde(i, j) + (i > 4 && ab > .6 ? (rau(j, nr, 11) - .5) * .5 : 0) : 0), z + dz - nz * (e + fase) + (i === stufen.length - 2 ? nz * sockel : 0)]; }));
     beton.gitter(ringe, true, (i, j) => klemme(wunde(i, j) * 1.5));
-    const deckel = ringe.at(-1)!, mp: P = [-.2, deck + .15, z]; for (let j = 0; j < deckel.length; j++) { const c = deckel[j]!, d = deckel[(j + 1) % deckel.length]!; beton.viereck(mp, c, d, d); beton.ecke(mp, [0, 1, 0], mp[0], z); beton.ecke(d, [0, 1, 0], d[0], d[2]); beton.ecke(c, [0, 1, 0], c[0], c[2]); }
+    const deckel = ringe.at(-1)!, mp: P = [-.2, deck + .15, z]; for (let j = 0; j < deckel.length; j++) { const c = deckel[j]!, d = deckel[(j + 1) % deckel.length]!; beton.ecke(mp, [0, 1, 0], mp[0], z); beton.ecke(d, [0, 1, 0], d[0], d[2]); beton.ecke(c, [0, 1, 0], c[0], c[2]); }
     // Bewehrung vor der Wunde, vom Wasser verbogen.
     for (let k = 0; k < 4; k++) { const s = k < 2 ? -1 : 1, ab = 1.35 + .72 * (k % 2), e: P = [ab + .1, bett + H * (.62 + .25 * zuf()), z + s * (p - .1)], a: P = [ab, bett + .1, z + s * (p - .16 + .1 * zuf())]; stahl.rohr([a, [ab + .12 * zuf(), (a[1] + e[1]) / 2, z + s * (p - .05 * zuf())], e], .013, 3); }
   });

@@ -50,7 +50,7 @@ class Dachnetz extends Zielnetz { steil = 1; override ecke(p: P, n: P, u: number
 /** Rechtecke mit festem Ausschnitt auf einem Bogen, zum See gerichtet: Links im Bild ist Norden. */
 function schildnetz(X: number, felder: readonly { ab: number; m: Schildmass; S: number; bogen: readonly [number, number, number, number] }[]): THREE.BufferGeometry {
   const ort: number[] = [], uv: number[] = [], normal: number[] = [];
-  for (const { ab, m, S, bogen: [u, v, b, h] } of felder) for (const [i, k] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]] as const) {
+  for (const { ab, m, S, bogen: [u, v, b, h] } of felder) for (const [i, k] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const) {
     ort.push(X + ab, S + m.y + (k - .5) * m.hoch, m.z + (i - .5) * m.breit); normal.push(-1, 0, 0); uv.push(u + b * i, 1 - v - h * (1 - k));
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeBoundingSphere(); return g;
@@ -121,7 +121,7 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
     const aussen = s < 0 ? H.vorn - ueber : H.hinten + ueber, am = (i: number, j: number): P => { const t = j / spalten, r = i / reihen, ab = aussen + (mitte - aussen) * r, rand = i ? 0 : .04 * (zuf() - .5); return [ab - s * rand, first + .07 - neigung * Math.abs(mitte - ab) - senk(t, i) + rand * .5, zn + (zs - zn) * t]; };
     const r = Array.from({ length: reihen + 1 }, (_, i) => Array.from({ length: spalten + 1 }, (_, j) => am(i, j)));
     dach.gitter(s < 0 ? r.map(z => [...z].reverse()) : r);
-    const y = first - neigung * Math.abs(mitte - aussen); teile.setze('#3b3128').stab([aussen + s * -.05, y - .06, zn], [aussen + s * -.05, y - .06, zs], .13, .03);
+    const y = first - neigung * Math.abs(mitte - aussen); teile.setze('#3b3128').stab([aussen + s * -.03, y - .015, zn], [aussen + s * -.03, y - .015, zs], .17, .03);
     for (const z of [zn + .02]) teile.stab([aussen, y - .04, z], [mitte, first - .03, z], .16, .03);
     for (let j = 0; j < 7; j++) { const z = nord + .3 + (sued - nord - .6) * j / 6; teile.stab([aussen - s * .06, y - .03, z], [aussen - s * (ueber + .02), y - .03 + neigung * ueber, z], .1, .07); }
   }
@@ -129,7 +129,7 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
   // Gemauerter Abzug am First, wie im Bild ein kurzer Stumpf.
   teile.setze('#4a3a30').kasten(mitte + .22, mitte + .56, first - .35, first + .55, nord + 1.7, nord + 2.04); teile.setze('#2b2723').kasten(mitte + .19, mitte + .59, first + .55, first + .62, nord + 1.67, nord + 2.07);
   // Dachrinnen und das abgebrochene Fallrohr an der Rückseite.
-  const rinne = (ab: number) => first - neigung * Math.abs(mitte - ab) - .04, rh = H.hinten + ueber + .05, rv = H.vorn - ueber - .05; for (const ab of [rh, rv]) stahl.rohr([[ab, rinne(ab), zn], [ab, rinne(ab) - .03, zs]], .055, 5);
+  const rinne = (ab: number) => first - neigung * Math.abs(mitte - ab) + .02, rh = H.hinten + ueber + .05, rv = H.vorn - ueber - .05; for (const ab of [rh, rv]) stahl.rohr([[ab, rinne(ab), zn], [ab, rinne(ab) - .03, zs]], .055, 5);
   const zr = sued - .55, yr = rinne(rh) - .05; stahl.rohr([[rh, yr, zr], [rh - .02, yr - .16, zr], [H.hinten + .09, yr - .42, zr], [H.hinten + .09, yr - 1.35, zr], [H.hinten + .15, yr - 1.52, zr - .02], [H.hinten + .32, yr - 1.6, zr - .05]], .05, 6);
 
   // Fenster: Holzrahmen mit Sprossen vorn, Gitterstäbe hinten; vor der Scheibe bleibt die Leibung.
