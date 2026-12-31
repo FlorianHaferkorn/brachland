@@ -1,10 +1,10 @@
 ---
-last-reviewed: 2026-11-21
+last-reviewed: 2026-12-31
 shelf-life-days: 365
 ---
 # ADR-0004 — Scope: episodisch bauen, nicht 40–50 Stunden planen
 
-**Status:** Accepted · 2026-08-16 · erweitert ADR-0001 · Park-Punkt „Soulslike-Combat“ teilweise abgelöst durch ADR-0007 (Nachtrag D196) · Park-Punkt „Photoreal“: **abgelöst durch ADR-0016** (angenommen 21.11.2026, D357)
+**Status:** Accepted · 2026-08-16 · erweitert ADR-0001 · Park-Punkt „Soulslike-Combat“ teilweise abgelöst durch ADR-0007 (Nachtrag D196) · Park-Punkt „Photoreal“: **abgelöst durch ADR-0016** (angenommen 21.11.2026, D357) · Zielumfang 40–50 Stunden: **ersetzt durch 60 Stunden Hauptspiel** (Nachtrag D1776)
 
 ## Kontext
 
@@ -50,6 +50,22 @@ passiert.
 **Ausgeschlossen:** Online-Multiplayer (widerspricht offline-first und kostet
 Serverbetrieb) · fremdes IP — eigene Kreaturen, Namen, Welt (Nintendo-Assets sind
 tabu, die Mechanik rundenbasierten Typen-Battlings ist es nicht).
+
+## Nachtrag D1776 (31.12.2026): 60 Stunden Hauptspiel
+
+Flo: „ne wir wollten doch 60 Std Story am Ende haben“, danach genauer: „nein Hauptspiel alleine soll 60Std sein. Aber alles
+erstmal beim Flussvater sauber machen, dann können wir erweitern. Story aber schon jetzt auf 60Std auslegen plus künftige
+zusätze“.
+
+Das ersetzt die 40–50 Stunden oben als Zielumfang. Erweiterungen kommen obendrauf. Die Bauweise bleibt: in Abschnitten, das
+Œntal bis zum Flussvater zuerst, der nächste erst danach. Die Geschichte wird schon jetzt für den ganzen Umfang geplant.
+
+**Offen bei Flo:** auf wie viele Gebiete sich die 60 Stunden verteilen. Nach der Schätzung tragen drei Gebiete rund 50
+Stunden, ohne zu strecken. Vorgeschlagen ist, den Hochstand ins Hauptspiel zu nehmen; das würde
+[ADR-0023](0023-aschefeld-als-dritte-region.md) ändern und ist nicht entschieden. Bis zum Flussvater ist der Bau in jedem Fall
+derselbe. `zielSpielzeit` in `content/regions/*.json` (6, 6, 4) bleibt bis dahin unverändert.
+
+Die Grenze unten gilt weiter: Auch 60 Stunden sind ein Ziel und keine Messung.
 
 ## Konsequenzen
 

@@ -403,6 +403,8 @@ const Hauswiese = z.object({
 export type Hauswiese = z.infer<typeof Hauswiese>;
 export const Hausrand = Hausvorlage.omit({efeu:true}).extend({
   grenzen:Hausvorlage.shape.grenzen.omit({wiese:true}).strict(), wiese:Hauswiese.optional(),
+  /** D1784: Fernstufe eines Vorlagenhauses, ein Netz mit den mittleren Farben statt aller Bauteile. */
+  ferne:z.object({quelle:z.string().min(3),abM:z.number().min(200),wand:hausTon,holz:hausTon,dach:hausTon,stein:hausTon,glas:hausTon}).strict().optional(),
 }).strict();
 export type Hausrand = z.infer<typeof Hausrand>;
 export type Hausvorlage = z.infer<typeof Hausvorlage>;
@@ -2240,7 +2242,18 @@ const Ansageprofil = z.object({
   anstieg: z.number().min(0.2).max(1).describe('Anteil des Vorlaufs, nach dem die Pose steht'),
   ketteAnteil: z.number().min(0).max(1).describe('Stärke beim Folgeschlag einer Kette'),
 }).strict();
+const schrittKlingenprobe = z.object({
+  start: z.array(z.number()).length(2), ende: z.array(z.number()).length(2),
+  weg: z.array(z.number().min(0).max(1)).min(2).refine(a => a[0] === 0 && a.at(-1) === 1 && a.every((x, i) => !i || x >= a[i - 1])),
+  hub: z.array(z.number().nonnegative()).min(2).refine(a => a[0] === 0 && a.at(-1) === 0),
+}).strict();
 export const Figurgegner = z.object({
+  klingenprobe: z.object({
+    quelle: z.string().min(1), warum: z.string().min(1),
+    quer: z.array(z.number()).min(4).refine(a => a[0] === 0 && a.at(-1) === 0),
+    kontakt: z.number().int().positive(), durchzug: z.number().int().positive(),
+    links: schrittKlingenprobe, rechts: schrittKlingenprobe,
+  }).strict().refine(p => p.kontakt < p.durchzug && p.durchzug < p.quer.length - 1),
   stand: z.string(), lies: z.string(),
   vierbeiner: z.object({
     drehen: z.object({ kopf: sek(0.5), schulter: sek(0.5), huefte: sek(0.5), maxGrad: grad(80) }).strict()
@@ -2710,6 +2723,10 @@ export type Fussspuren = z.infer<typeof Fussspuren>;
 
 /** D1057: Wie schnell frei laufende Tiere wenden (`content/tiergang.json`, Regel in `src/world/tierkurs.ts`). */
 export const Tiergang = z.object({
+  wolfSchritt: z.object({
+    stand: z.number().positive().max(1),
+    start: z.record(z.string(), z.number().min(0).lt(1)).refine(s => ['FFL', 'FFBL', 'FFR', 'FFBR'].every(n => n in s)),
+  }).strict().describe('Nur K7 Walk aus wolfbau.mjs, Kontaktzeiten in Umlaufanteilen'),
   groessen: z.object({ klein: Wendetempo, mittel: Wendetempo, gross: Wendetempo }).strict()
     .refine(g => g.klein.schreck >= g.mittel.schreck && g.mittel.schreck >= g.gross.schreck, 'grosse Tiere wenden nicht schneller als kleine'),
   arten: z.record(Kennung, z.enum(['klein', 'mittel', 'gross'])),

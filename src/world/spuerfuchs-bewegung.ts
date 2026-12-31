@@ -6,6 +6,7 @@ import vertrag from '../../content/spuerfuchs-bau06.json';
 import { begrenzeNormale, bodenNormale, fuehreStandfuss, neuerStandfuss } from '../figur/fussboden.js';
 import { zweiKnochen } from '../spieler/fussik.js';
 import { ordneVorderlaeufe } from './fuchslaeufe.js';
+import { baueGangprobe, type Gangprobe } from './gangprobe.js';
 
 const CLIPS = ['Schritt', 'Trab', 'Halt', 'Wende_Gefaelle', 'Absprung_Landung_Gefaelle'] as const;
 type Clip = typeof CLIPS[number];
@@ -167,6 +168,23 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
   let wende: { von: number; ziel: number | null } | undefined;
   const p = new Vector3(), q = new Vector3(), richtung = new Vector3(), hinten = new Vector3(), hochachse = new Vector3(0,1,0);
   const normale = new Vector3(), qFuss = new Quaternion(), qEltern = new Quaternion(), qHang = new Quaternion();
+  let messung: ReturnType<typeof baueGangprobe> | undefined;
+  // Am fast gestreckten Lauf kann die Ersatzachse der IK die Zehe seitlich
+  // am Ziel vorbeiführen. Nur den Richtungsrest um das obere Gelenk drehen.
+  // Reichweite, Beugung und Weltdrehung der Zehe bleiben erhalten.
+  function richteStandpfote({ oben, zeh, ziel }: typeof fuesse[number]) {
+    const eltern = oben.parent!;
+    eltern.worldToLocal(zeh.getWorldPosition(p)).sub(oben.position).normalize();
+    eltern.worldToLocal(q.copy(ziel)).sub(oben.position).normalize();
+    zeh.getWorldQuaternion(qFuss).normalize();
+    oben.quaternion.premultiply(qHang.setFromUnitVectors(p, q));
+    zeh.parent!.getWorldQuaternion(qEltern).normalize();
+    zeh.quaternion.copy(qEltern.invert().multiply(qFuss));
+    // Nach den quantisierten Knotenmatrizen ist die Kette nicht exakt
+    // orthogonal. Den Rest gegen die tatsächlich erreichte Weltlage lösen.
+    zeh.getWorldQuaternion(qHang).normalize();
+    zeh.quaternion.multiply(qHang.invert().multiply(qFuss));
+  }
   const fusswerte = { standHoehe: .013, haltMax: .12 * skala, loesen: .047 };
   function wechseln(clip: Clip, zeit: number) {
     if (pose.clip === clip) { pose.zeit = zeit; return; }
@@ -180,6 +198,9 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
 
   return {
     objekt, modell,
+    pruefeGang(modus: Gangprobe) {
+      return messung = baueGangprobe(objekt, becken, fuesse.map(b => b.zeh), aktionen, modus);
+    },
     /** Abstand zur Kamera in Metern; zwei Meter Spiel gegen Flackern an der Grenze. */
     setzeAbstand(d: number) {
       const f = fernteile.length > 0 && d > (fern ? FUCHS_FERN_AB - 2 : FUCHS_FERN_AB);
@@ -190,7 +211,8 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
     },
     zeichne(l: Readonly<SpuerfuchsLauf>, dt: number, imKampf = false, schnappen = 0) {
       const weg = Math.hypot(l.x - zuvorX, l.z - zuvorZ);
-      if (!Number.isFinite(weg) || weg > .18) {
+      const versetzt = !Number.isFinite(weg) || weg > .18;
+      if (versetzt) {
         sichtkurs = l.kurs;
         wende = undefined;
         for (const fuss of fuesse) Object.assign(fuss.halt, neuerStandfuss());
@@ -277,6 +299,8 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
       fusswerte.haltMax = (wendezeit > 0 && !imKampf ? HALT_DREHEN : .12) * skala;
       let senken = 0;
       const kontaktpose = zuvor && altgewicht > .5 ? zuvor : pose;
+      const messen = messung && !imKampf && !fern ? messung : undefined;
+      messen?.vorher();
       for (const [i,bein] of fuesse.entries()) {
         bein.zeh.getWorldPosition(p);
         const traegt = steht(kontaktpose, i);
@@ -308,7 +332,13 @@ export function baueSpuerfuchsBewegung(vorlage: Vorlage, skala: number, hoeheAn:
         bein.zeh.getWorldQuaternion(qFuss).premultiply(qHang);
         bein.zeh.parent.getWorldQuaternion(qEltern);
         bein.zeh.quaternion.copy(qEltern.invert().multiply(qFuss));
+        if (messen?.modus === '1' && kontaktpose.clip === 'Schritt' && steht(kontaktpose, i)) richteStandpfote(bein);
       }
+      if (messen) {
+        if (versetzt) messen.pause();
+        messen.nachher(dt, sichtkurs, i => steht(kontaktpose, i),
+          bewegt || l.amOrt ? { name: pose.clip, phase: gangphase } : undefined, i => fuesse[i].halt.fest);
+      } else messung?.pause();
       return { clip: pose.clip, zeit: pose.zeit, sichtkurs, becken, fuesse };
     },
     loese() {

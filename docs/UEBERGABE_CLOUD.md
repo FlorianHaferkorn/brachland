@@ -402,7 +402,7 @@ In Chromium mit Softwaregrafik gegen einen befallenen Keiler im Œntal: ein Schl
 
 **Commit:** Betreff „D902“.
 **Was sich ändert:**
-- `?tausch=1`: Die Schmiedin tauscht Chitinspan gegen Federstahl, sobald „Was am Werkstor hängt“ abgeholt ist. Die Magd tauscht Zunder gegen Harzverband nach „Nach vorher schmecken“.
+- `?tausch=1`: Die Schmiedin tauscht Chitinspan gegen Federstahl, sobald „Was am Werkstor hängt“ abgeholt ist. Die Magd tauscht Zunder gegen Harzverband nach „Brot wie früher“.
 - `?flasche=1`: Im Beutel steht bei Harzverband, Quellwasser und Kräutersud der Knopf „Selbst nehmen“ mit dem Leben in Prozent.
 - Ohne Schalter bleibt alles wie vorher.
 **Geprüft:** `make check` hier grün, 244 Testbefehle und 5 Tore. `tools/gesamtlauf.ts` spielt drei Regionen mit allen Systemen zugleich, vier Spielweisen je 6 Läufe: keine neue Sackgasse, kein Speicherfehler.

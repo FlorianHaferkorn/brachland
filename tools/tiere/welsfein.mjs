@@ -1,6 +1,6 @@
 /**
  * D843, D1020–D1024: Flussvater, feine Fassung. Abstandsfunktion auf dem Skelett von `flussvater-wehr.glb`, gebackene Karten, reines Node.
- *   node tools/tiere/welsfein.mjs <ausgabe.glb> [karte=2048]
+ *   node tools/tiere/welsfein.mjs <ausgabe.glb> [karte=2048] [haut=<nur diese Farbkarte.webp>]
  * Körper am Seiten- und Aufriss von docs/bilder/messvorlage/g150-flussvater-studie-01.png abgemessen (Spalte 105 bis 1665, Rücken Zeile 40, Bauch 263,
  * Aufriss um Zeile 463; 0,00471 m je Bildpunkt), Arme nach studie-02 (`T`: Ähnlichkeit vom Armraum in den Körperraum). Gebaut wird 7,35 m lang,
  * am Ende um GROSS auf das Bett gestellt: 8,8 m, so passt er in den Bach. Im Studienbild ist er doppelt so lang (Maul 3,3 m breit neben dem Mann); im Staubecken
@@ -9,7 +9,7 @@
  * Studie 02 zeigt die Augen vorn, Studie 01 seitlich; gebaut ist die Anatomie von 01. Die Eigenfarben sind im Spiel unter `klartag` abgeglichen.
  * Netze: Haut (mit Flossen und Barteln, `extras.wasser`: Spanten für `src/world/welswasser.ts`), Augen, Befall (Arme, Rippen, Wurzelwerk, Stauwehrstahl; geheilt ausgeblendet).
  */
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
 import { prune, quantize, reorder, resample } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
@@ -155,6 +155,9 @@ console.log(`Körper: ${koerper.idx.length / 3} Dreiecke, ${Date.now() - t0} ms`
 // ---- Haut: oliv und braun marmoriert, Bauch hell mit Sprenkeln, Narben, Lippen
 /** Eigenfarben ohne Glanzlicht (linear). Den Glanz der Nässe gibt im Spiel der gespiegelte Himmel (`Flussvater.tsx`), nicht die Farbe. */
 const TON = { tief: [.021, .022, .019], mitte: [.060, .058, .040], strich: [.310, .268, .165], bauch: [.32, .277, .206], fleck: [.052, .048, .031], roh: [.215, .100, .072] };
+/** D1370, `haut=<datei.webp>`: nur eine zweite Farbkarte für dasselbe Netz (Vorgabe, zurück mit `?welshaut=0`). Rücken geschlossen dunkel statt gestreift, Lippen fleischig hell, dahinter das Band der Bürstenzähne und ein dunkler Rachen (Zieltafel Flussvater und Studie 02). */
+const HAUTKARTE = process.argv.find(a => a.startsWith('haut='))?.slice(5);
+const FRISCH = { rahm: [.300, .228, .142], rosig: [.205, .128, .086], zahn: [.46, .37, .28], gaumen: [.115, .042, .036], rachen: [.009, .005, .004] };
 const NARBEN = [[.42, -.22, -.35, .30, .05], [-.40, -.20, -.25, .30, .05], [-.38, -.52, .02, .16, .05], [.32, -.45, .7, .22, .04], [-.50, -.42, -2.75, .16, .03]];
 function hautstoff(ort, n) {
   // Muster und Falten in 1,55-facher Dichte: gerechnet ab der Bettlinie, damit Kopf und Schwanz zusammenpassen.
@@ -165,7 +168,7 @@ function hautstoff(ort, n) {
   const mar = klemme(.5 + .16 * gross + .48 * strich + .22 * mittel + .12 * klein), riss = glatt(.56, .84, .5 + .55 * strich + .16 * fein + .12 * klein + .10 * gross) * misch(1, .80, glatt(.05, .80, hoch)), bauch = glatt(.02, -.52, hoch + .22 * mittel + .20 * strich + .08 * klein), feiner = rau3(x * 27 + 2.2 * mittel, y * 27, z * 19 + 4), ader = 1 - 3.2 * Math.abs(rau3(x * 7 + 1.1 * klein, y * 8, z * 4.4 + 2)),
     // Marmor aus feinen Sprenkeln und Adern, keine grossen Tupfen
     sprenkel = glatt(-.10, .38, .44 * klein + .40 * feiner + .16 * mittel + .20 * klemme(ader, -1, 1) + .40 * glatt(-.95, -.10, hoch) - .20);
-  let f = mischF(TON.tief, TON.mitte, glatt(.24, .66, mar)); f = mischF(f, TON.strich, klemme(riss * (.80 + .4 * fein))); f = mischF(f, [.105, .085, .050], .4 * glatt(.45, .85, .5 + .5 * rau3(x * 2.6 + 7, y * 2.6, z * 2.1)) * (1 - riss));
+  let f = mischF(TON.tief, TON.mitte, glatt(.24, .66, mar)); f = mischF(f, TON.strich, klemme(riss * (.80 + .4 * fein)) * (HAUTKARTE ? misch(.42, .10, glatt(-1.6, -2.8, zk)) : 1)); if (HAUTKARTE) f = mischF(f, [.098, .092, .056], .55 * glatt(.05, .55, .7 * rau3(x * 3.4 + 5, y * 3.8, z * 3.0) + .35 * mittel + .25 * klein)); f = mischF(f, [.105, .085, .050], .4 * glatt(.45, .85, .5 + .5 * rau3(x * 2.6 + 7, y * 2.6, z * 2.1)) * (1 - riss));
   f = mischF(f, mischF(mischF(TON.bauch, [.32, .250, .180], klemme(.45 + mittel)), TON.fleck, sprenkel * .84), bauch); f = f.map(v => v * (1 + .20 * korn));
   let h = .0020 * korn + .0008 * pore + .0065 * klein, film = glatt(-.25, .35, gross + .4 * mittel), r = klemme(misch(.30, .115, film) + .06 * korn + .05 * bauch, .09, .5);
   const falte = Math.abs(rau3(x * 4 + 2 * mittel, y * 9, z * 7)), kopfnah = glatt(-1.5, -2.4, zk); const falz = glatt(.22, 0, falte) * glatt(-.1, .5, gross + mittel) * (.25 + .75 * kopfnah); h -= .0038 * falz; f = f.map(v => v * (1 - .30 * falz));
@@ -175,12 +178,13 @@ function hautstoff(ort, n) {
     // Oberlippe so dunkel wie der Rücken, mit rahmgelben Spritzern; Unterlippe oben dunkel, nach unten hell gemasert
     const oben = glatt(-.012, .012, yk - maulmitte(s2)), quert = Math.abs(rau3(x * 34, 2, z * 34)), unterkante = -.606 - .145 * s2, dunkel = glatt(-.62, .50, (yk - unterkante) / .062 + .9 * klein + .5 * feiner);
     const fo = mischF(mischF(TON.tief, TON.mitte, klemme(.5 + mittel + .4 * klein)), [.265, .215, .125], .80 * glatt(.16, .46, .62 * klein + .48 * feiner + .2 * mittel)), fu = mischF(mischF(TON.bauch, [.29, .222, .158], klemme(.5 + feiner)), [.046, .040, .027], klemme(dunkel * .74 + .42 * glatt(.12, .46, .26 * klein + .74 * feiner)));
-    f = mischF(f, mischF(fu, fo, oben), l * .92); h -= .0035 * glatt(.14, 0, quert) * l; r = misch(r, .20, l * .6);
+    if (HAUTKARTE) { const weg = oben ? glatt(.062, .104, lo + .030 * klein + .018 * mittel) : 0, pigment = klemme(glatt(-.12, .34, .50 * klein + .45 * feiner + .30 * mittel) + weg), rahm = mischF(FRISCH.rahm, FRISCH.rosig, klemme(.30 + .8 * mittel + .5 * klein)); f = mischF(f, mischF(rahm, TON.mitte, pigment * (oben ? .86 : .58)), l * .94); }
+    else f = mischF(f, mischF(fu, fo, oben), l * .92); h -= .0035 * glatt(.14, 0, quert) * l; r = misch(r, .20, l * .6);
   }
   const falz2 = Math.exp(-(((lo - .121) / .016) ** 2)) * glatt(-.02, .03, yk - maulmitte(s2)) + Math.exp(-(((lu - .104) / .016) ** 2)) * glatt(.02, -.03, yk - maulmitte(s2)); if (vorn) f = f.map(v => v * (1 - .55 * falz2));
-  if (vorn) { const linie = Math.exp(-(((yk - maulmitte(s2)) / .013) ** 2)) * glatt(-3.0, -3.06, zk); f = mischF(f, [.022, .015, .011], linie * .85); }
+  if (vorn) { const linie = Math.exp(-(((yk - maulmitte(s2)) / .013) ** 2)) * glatt(-3.0, -3.06, zk); f = mischF(f, [.022, .015, .011], linie * (HAUTKARTE ? .3 : .85)); }
   // Mundhöhle: am Rand der Lippe feucht graurosa, dahinter dunkel
-  if (vorn && zk > -3.74) { const plan = Math.hypot(xk / .47, Math.min(0, zk + 3.165) / .60) - 1, in2 = glatt(.02, -.08, plan) * glatt(.075, .045, Math.abs(yk - maulmitte(s2))); if (in2 > 0) { f = mischF(f, mischF([.058, .033, .027], [.010, .006, .005], glatt(-.04, -.22, plan)), in2); r = misch(r, .46, in2); } }
+  if (vorn && zk > -3.74) { const plan = Math.hypot(xk / .47, Math.min(0, zk + 3.165) / .60) - 1, in2 = glatt(.02, -.08, plan) * glatt(.075, .045, Math.abs(yk - maulmitte(s2))); if (in2 > 0) { const biss = glatt(.0, -.03, plan) * glatt(-.15, -.10, plan) * glatt(-.25, .25, rau3(x * 95, y * 70, z * 95)); f = mischF(f, HAUTKARTE ? mischF(mischF(FRISCH.gaumen, FRISCH.rachen, glatt(-.10, -.26, plan)), FRISCH.zahn, biss * .85) : mischF([.058, .033, .027], [.010, .006, .005], glatt(-.04, -.22, plan)), in2); r = misch(r, .46, in2); } }
   const w = Math.hypot((a[0] - KAMMER.m[0]) / KAMMER.r[0], (yk - KAMMER.m[1]) / KAMMER.r[1], (zk - KAMMER.m[2]) / KAMMER.r[2]), k = glatt(1.12, .97, w); if (k > 0) f = mischF(f, [.010, .006, .005], k * .95); const saum = Math.exp(-(((w - 1.14) / .09) ** 2)) * glatt(-.70, -.50, yk); f = mischF(f, TON.roh, saum * .6 * klemme(.6 + klein));
   // Gedehnte, wunde Haut am Ansatz der Arme
   const an = Math.hypot((ax - ANSATZ[0]) / .24, (yk - ANSATZ[1] - .02) / .22, (zk - ANSATZ[2]) / .52), wund = glatt(1.05, .55, an + .35 * klein + .22 * mittel); if (wund > 0) { f = mischF(f, mischF(TON.roh, [.36, .235, .175], klemme(.5 + .9 * fein)), wund * .75); h += .004 * fein * wund; r = misch(r, .22, wund); }
@@ -218,6 +222,7 @@ for (const [i, [x, l, s]] of [[.31, .46, .13], [.17, .30, .06], [.06, .38, -.03]
 { // Lamellen der Kiemenkammer
   for (const [f, L] of [[-1, 'L'], [1, 'R']]) for (let i = 0; i < 9; i++) { const q = i / 8, z = misch(-2.27, -1.50, q), n = 1 + Math.min(4, Math.floor(q * 5)), h = .20 * Math.sqrt(Math.max(.1, 1 - ((z - KAMMER.m[2]) / .50) ** 2)), y = KAMMER.m[1]; band(N, kurve([[f * .39, y + h, z - .04], [f * .475, y + h * .45, z + .02], [f * .485, y - h * .35, z + .04], [f * .41, y - h, z + .01]], 8), t => .070 * Math.sin(Math.PI * klemme(t * .8 + .1)) + .012, () => [f * .55, 0, -.8], () => G([[`Lamelle_${L}_${n}`, .7], ['Rumpf', .3]]), FL, { farbe: [.95, .52, .27], meter: .9, versatz: i * .13 }); }
 }
+if (HAUTKARTE) { const { farbe } = await bilder(zwei.felder, { farbeQ: 64 }); await writeFile(HAUTKARTE, farbe); console.log(`${HAUTKARTE}: ${(farbe.length / 1024).toFixed(0)} KB`); process.exit(0); }
 const hautbild = await bilder(zwei.felder, { farbeQ: 64, normalQ: 46, normalB: 1024, rauB: 512, rauQ: 46 }); console.log(`Haut: ${N.idx.length / 3} Dreiecke, Karten ${Object.values(hautbild).map(b => (b.length / 1024).toFixed(0)).join(' + ')} KB, ${Date.now() - t0} ms`);
 
 // ---- Augen
