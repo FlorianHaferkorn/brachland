@@ -1,5 +1,7 @@
 /** D1485–D1489 · Anschluss der Gelenkform an die gemeinsame Knochenpalette der Menschen. */
 import * as T from 'three';
+import type { Standhaltung } from '../data/schema.js';
+import { passeSchurzAn, passeStandstoffAn } from './standstoff.js';
 import {
   FORM, breite, dicke, halbeDrehung, mischeLast, nahanteil, ordneWechsel, pruefeEcke, schub,
   sichereFlaechen, verteileLast, vierGewichte, type Ecke, type Gelenk, type Lastfeld, type Verbindung,
@@ -23,10 +25,10 @@ interface Wechsel {
   fern: T.Skeleton;
   nah: T.Skeleton;
 }
-interface Satz { hilfen: Hilfe[]; wechsel: Wechsel[]; anteil: number }
+interface Satz { fest: boolean; hilfen: Hilfe[]; wechsel: Wechsel[]; anteil: number }
 const saetze = new WeakMap<T.Object3D, Satz>();
 
-function ergaenze(sk: T.Skeleton): { nah: T.Skeleton; hilfen: Hilfe[] } {
+function ergaenze(sk: T.Skeleton, fest: boolean): { nah: T.Skeleton; hilfen: Hilfe[] } {
   const knochen = [...sk.bones], invers = [...sk.boneInverses], hilfen: Hilfe[] = [];
   const nr = (name: string) => sk.bones.findIndex(b => b.name === name);
   for (const seite of ['_l', '_r']) {
@@ -55,7 +57,9 @@ function ergaenze(sk: T.Skeleton): { nah: T.Skeleton; hilfen: Hilfe[] } {
         ort, achse: new T.Vector3(0, 1, 0).applyQuaternion(ruhe), ruheInvers: ruhe.invert(),
       });
     };
-    setze('ellbogen', 'lowerarm'); setze('knie', 'calf');
+    setze('ellbogen', 'lowerarm');
+    if (fest) continue;
+    setze('knie', 'calf');
     setze('schulter', 'upperarm'); setze('huefte', 'thigh'); setze('hand', 'hand');
   }
   return { nah: new T.Skeleton(knochen, invers), hilfen };
@@ -162,11 +166,12 @@ function gibMitVorlageFrei(g: T.BufferGeometry, neu: T.BufferGeometry): void {
 
 /** Nur die beiden Gewichtsfelder gehören der einzelnen Figur, da Kopien
  * verschieden weit weg stehen können. Auch die Saumformen bleiben geteilt. */
-function uebergang(g: T.BufferGeometry, bindung: Bindung) {
+function uebergang(g: T.BufferGeometry, bindung: Bindung, fest: boolean) {
   const { fern, nah, stellen } = bindung;
-  const ziel = { nummern: nah.nummern.slice(), werte: nah.werte.slice() };
+  const ziel = fest ? nah : { nummern: nah.nummern.slice(), werte: nah.werte.slice() };
   const neu = new T.BufferGeometry();
   neu.index = g.index;
+  if (fest) neu.userData = { ...g.userData };
   neu.attributes = { ...g.attributes };
   neu.groups = g.groups;
   neu.morphAttributes = g.morphAttributes;
@@ -174,11 +179,13 @@ function uebergang(g: T.BufferGeometry, bindung: Bindung) {
   neu.boundingBox = g.boundingBox;
   neu.boundingSphere = g.boundingSphere;
   neu.drawRange = g.drawRange;
-  const index = new T.BufferAttribute(ziel.nummern, 4).setUsage(T.DynamicDrawUsage);
-  const last = new T.BufferAttribute(ziel.werte, 4).setUsage(T.DynamicDrawUsage);
+  const nutzung = fest ? T.StaticDrawUsage : T.DynamicDrawUsage;
+  const index = new T.BufferAttribute(ziel.nummern, 4).setUsage(nutzung);
+  const last = new T.BufferAttribute(ziel.werte, 4).setUsage(nutzung);
   neu.setAttribute('skinIndex', index);
   neu.setAttribute('skinWeight', last);
   gibMitVorlageFrei(g, neu);
+  if (fest) return { neu };
   const blende = (anteil: number) => {
     if (mischeLast(fern, nah, ziel, stellen, anteil)) index.needsUpdate = true;
     last.needsUpdate = true;
@@ -189,25 +196,34 @@ function uebergang(g: T.BufferGeometry, bindung: Bindung) {
 // Kopien derselben Vorlage (D1351/D1400) haben dieselbe Belegung und Bindung.
 const netze = new WeakMap<T.BufferGeometry, Bindung | null>();
 
+// D1709 · Für Bewohner nur das Scharnier beider Arme dauerhaft binden.
+// Keine Überblendung der Punktgewichte beim Wechsel der Entfernung.
+const ellbogen = new WeakMap<T.BufferGeometry, Bindung | null>();
+
 /** Nach dem Zusammenlegen der Paletten. Keine Hilfen im Clipbaum der Posen-Trägheit. */
-export function bereiteGelenke(figur: T.Object3D): void {
+export function bereiteGelenke(figur: T.Object3D, stand?: Standhaltung): void {
+  const fest = !!stand;
   if (saetze.has(figur)) return;
   const paletten = new Map<T.Skeleton, ReturnType<typeof ergaenze>>();
-  const s: Satz = { hilfen: [], wechsel: [], anteil: 0 };
+  const s: Satz = { fest, hilfen: [], wechsel: [], anteil: 0 };
   figur.traverse(netz => {
     if (!(netz instanceof T.SkinnedMesh)) return;
+    if (fest && netz.name === 'SchneiderKleid') passeStandstoffAn(netz);
     const fern = netz.skeleton;
     let p = paletten.get(fern);
     if (!p) {
-      p = ergaenze(fern);
+      p = ergaenze(fern, fest);
       paletten.set(fern, p);
-      s.hilfen.push(...p.hilfen);
     }
     if (!p.hilfen.length) return;
     const alt: T.BufferGeometry = netz.geometry;
-    if (!netze.has(alt)) netze.set(alt, binde(netz, p.hilfen));
-    const bindung = netze.get(alt);
-    const wechsel = bindung ? uebergang(alt, bindung) : { neu: alt };
+    const speicher = fest ? ellbogen : netze;
+    if (!speicher.has(alt)) speicher.set(alt, binde(netz, p.hilfen));
+    const bindung = speicher.get(alt);
+    if (fest && !bindung) return;
+    if (!s.hilfen.includes(p.hilfen[0])) s.hilfen.push(...p.hilfen);
+    const wechsel = bindung ? uebergang(alt, bindung, fest) : { neu: alt };
+    if (stand === 'werkbank' && netz.name === 'Magd_Kleid_Feet' && bindung) passeSchurzAn(wechsel.neu);
     s.wechsel.push({ netz, alt, ...wechsel, fern, nah: p.nah });
   });
   saetze.set(figur, s);
@@ -219,7 +235,7 @@ const eins = new T.Quaternion(), delta = new T.Quaternion(), richtung = new T.Ve
 export function stelleGelenke(figur: T.Object3D, kamera: T.Vector3, traeger = figur): void {
   const s = saetze.get(figur);
   if (!s) return;
-  const anteil = nahanteil(traeger.getWorldPosition(ort).distanceTo(kamera));
+  const anteil = s.fest ? 1 : nahanteil(traeger.getWorldPosition(ort).distanceTo(kamera));
   const nah = anteil > 0;
   if ((s.anteil > 0) !== nah) {
     for (const w of s.wechsel) {
@@ -241,7 +257,9 @@ export function stelleGelenke(figur: T.Object3D, kamera: T.Vector3, traeger = fi
     h.ende?.updateMatrix(); // Handdrall der jetzigen Pose, auch vor der ersten Weltmatrix.
     delta.copy(h.kind.quaternion).multiply(h.ruheInvers).normalize();
     const beugung = halbeDrehung(h.ende?.quaternion ?? eins, delta, k.quaternion);
-    k.scale.setScalar(dicke(h.art, beugung));
+    // D1709 · Volumen der 160-mm-Zone bei starker Beugung erhalten.
+    // Quadratische Setzung zur linearen Gewichtsmischung am Scharnier.
+    k.scale.setScalar(dicke(h.art, beugung) + (s.fest ? .23 * beugung ** 2 : 0));
     k.position.copy(h.ort);
     if ('spitze' in form) {
       // Differenz der beiden Längsachsen zeigt zur Beugeseite. Der Haken steht gegenüber.

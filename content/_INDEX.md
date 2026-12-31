@@ -29,6 +29,7 @@ owns: *.json
 | Eine Belohnung vergeben, Material oder Preise ändern, die zwei Achsen nachrechnen | `belohnungen.json`, `oekonomie.json` → `../docs/design/BRACHLAND_Gegenstaende-und-Aufwertung_v1.md` → `npx tsx tools/oekonomiesim.ts` |
 | Eine Waffe oder einen Schlag ändern | `waffen/_INDEX.md` → `../docs/adr/0008-waffenwerk-zwei-klassen.md` |
 | Eine Hausfassade nach Foto anlegen | `fassaden/_INDEX.md` → `../docs/design/BRACHLAND_Fassaden_Fotoliste_v1.md` |
+| Einen Gegenstand für Raum, Haus oder Figur brauchen (Eimer, Bank, Rucksack, Gürtel) (D1771) | erst `stammstuecke.json`: Stammstück aufrufen und variieren → `../tests/stammstuecke.test.ts` |
 | Eine Taste oder Gamepad-Belegung ändern (D415) | `belegung.json` → `../src/spieler/eingabe.ts` → `../tests/eingabe.test.ts` |
 | Bewegung ändern: Renn-, Reit-, Klettertempo, Gleiter, Fallschaden, Kälte, Tauchen (Entwurf), Reittier (Entwurf) | `bewegung.json` → `../docs/design/BRACHLAND_Physik-Pruefung_v1.md` §3 (jede Abweichung braucht `real` und `warum`) → `../tests/bewegung.test.ts` |
 | Gewicht der Waffen in der Darstellung ändern: Trefferstopp, Kamerastoss, Reaktion des Getroffenen, Ton, Nachschwung im Clip (D420) | `gewicht.json` → `../src/kampf/gewicht.ts` → `../tests/gewicht.test.ts` | `waffen/` (Kampfwerte, nicht Darstellung) |
@@ -41,6 +42,7 @@ owns: *.json
 
 | Pfad | Inhalt |
 |---|---|
+| `lebendig.json` | D1711 · Abschnitte aus 100STYLE und CMU je Dorfbewohner, Tempo, Ruhe, Überblendung, Blick, Werkstück und Fensterlicht für `?lebendig=1`. Schema `LebendigDaten`. |
 | `heftnotizen.json` | D1620 · Notizen der Spielerin zu Wetter, Weg und Pegel für die leere Heftseite. Schema `Heftnotizen`. |
 | `creatures/grathorn.json` | Grathorn (Basis Steinbock, Element Stein, Chitinplatten-Gehörn). 3 Mutationsstufen, Spawn an `natural=cliff` ab 900 m, Budget 3.000 Tris |
 | `creatures/trafomarder.json` | Trafomarder (Basis Baummarder, alt-tech + faeulnis, Trafostation-Verwachsung). Spawn an `power=substation`, Budget 4.000 Tris |
@@ -77,6 +79,7 @@ owns: *.json
 | `vorkommen-kollisionen.json` | D617 · Regionen mit historisch gemeinsamen Vorkommenskennungen. |
 | `einstellungen.json` | D394: die 18 Einstellungen mit einfachem Wert, die vor dem ersten Fremdtest stehen müssen (Qualitätsstufe, Auflösung, Schatten, Vegetation, Sichtweite, Vollbild, Helligkeit, HUD-Grösse, Lautstärke, Maus, Rennen, Tastensymbole, Lehrhinweise, Richtungskampf, Signalfarbe, Textgrösse) — je mit Werten, Standard, Stufenwerten und heutigem URL-Schalter; Schema `Einstellungen`. **Noch von keinem Code gelesen** (Store nicht gebaut); Herleitung in `../docs/design/BRACHLAND_Menue-und-Einstellungen_v1.md` §6 | **D415:** +3 (S): `blocken-modus`, `gamepad-totzone-links`/`-rechts`; `url` nur noch bei `sichtweite` (mit `urlWerte` 1/1.6/2) — `?schatten=`, `?gras=`, `?belichtung=` messen etwas anderes (Schattenstärke, Realismusschalter, absolute Belichtung) und übersteuern die Einstellung deshalb nicht; neuer Block `automatik` (Qualitätsvorschlag, Arbeitswerte ohne Messlauf). Gelesen von `../src/spiel/einstellungen.ts`. **D427:** +2 (S): `lautstaerke-effekte` (Effekte-Bus des Kampftons, 100 %) und `kamerawackeln` (Zugänglichkeit, 0/50/100 % = aus/gering/voll, Standard 100 %, `?wackeln=`). **D457:** +1 (S): `figurfein` (Zugänglichkeit, Schalter, Standard an, `?figurfein=0`) — schaltet die Bewegungs-Laufzeit `../src/figur/` ab |
 | `aktionsblick.json` | D1514 · Winkel, Höhen und Radius der Sichtprobe für `?aktionsblick=1`, Schema `AktionsblickDaten`. |
+| `stammstuecke.json` | D1771 · Je Gegenstand ein Stammstück, erlaubte Varianten, ältere Bauten mit Grund. Schema `Stammstuecke`. |
 | `belegung.json` | D415/D1511 · Aktionen und Standardbelegung (Schema `Belegung`). Kontext, Tastatur, Maus, Pad und optionale weitere Knöpfe unter `controller=1`. `geteilt` begründet Mehrfachbelegungen, `sperre` schützt Browsertasten und `doppel` trennt Tippen und Halten. Auswertung in `../src/spieler/eingabe.ts`. |
 | `belohnungen.json` | D393: **Belohnungs-Kategorie → Gegenstand** (Vertrag mit den Aufträgen: `aufwertung-1..4`, `verbrauch`, `werkzeug`, `waffe`, `ruestung`, `marke`, `wissen`, `zugang`, seit D400 `vital` und `erfahrung`). `mengen`: Gegenstand und Menge je Sprosse der Belohnungsleiter; `unikate`: Vorrat je Region, jedes Stück höchstens einmal; `leiter`: was jede Sprosse bringt. Schema `Belohnungen`, aufgelöst von `../src/spiel/belohnung.ts` (`verteile`). `validate` prüft Art, Einmaligkeit und dass kein Unikat in zwei Vorräten liegt |
 | `kartenzeichnungen.json` | D916: was ein gefundenes Blatt in die Karte einträgt, erzeugt von `tools/kartenzeichnungen.ts` |

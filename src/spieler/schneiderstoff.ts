@@ -5,6 +5,22 @@ import { STOFFLICHT } from './lagenstoff.js';
 export const schneiderGewaehlt = (suche: string): boolean => new URLSearchParams(suche).get('schneider') === '1';
 export const SCHNEIDER_AN = typeof location !== 'undefined' && schneiderGewaehlt(location.search);
 
+/** D1690 Förster, D1735 Wirt: Figuren mit eigenem Schnitt aus `tools/schneiderei`. */
+export const SCHNEIDER_FIGUREN: ReadonlySet<string> = new Set(['m-foerster', 'm-wirt']);
+
+type Ton = readonly [number, number, number];
+/** Linearer Faktor je Stoff gegenüber dem Förster. */
+export interface Toene { leinen: Ton; loden: Ton; koeper: Ton; knopf: Ton; /** Anteil der Zeichnung im Atlas beim Westenstoff. */ melierung: number; /** Stärke der Scanfasern im Westenstoff, 1 = Loden, wenig = glattes gewachstes Tuch (D1739). */ faser: number; /** Deckkraft des hellen Steppfadens an den Westenkanten. */ faden: number }
+/**
+ * D1735: Gleicher Stofffall, andere Färbung. Verhältnis der linearen Mittel in g150-wirt-ganz-01 zu g150-foerster-ganz-01,
+ * geteilt durch das Verhältnis der Bildhintergründe (0,70), Mittel aus linker und rechter Seite.
+ */
+export const SCHNEIDER_TOENE: Readonly<Record<string, Toene>> = {
+  'm-wirt': { leinen: [.165, .183, .235], loden: [1.17, 1.03, 1.14], koeper: [.72, .78, .82], knopf: [.15, .16, .17], melierung: 1, faser: .12, faden: .3 },
+};
+const OHNE_TON: Toene = { leinen: [1, 1, 1], loden: [1, 1, 1], koeper: [1, 1, 1], knopf: [1, 1, 1], melierung: .5, faser: 1, faden: 1 };
+const mal = (a: Ton, b: Ton): THREE.Vector3 => new THREE.Vector3(a[0] * b[0], a[1] * b[1], a[2] * b[2]);
+
 // Die Quellenmaße gelten auch nach dem Umrechnen auf quadratische Karten.
 // Leder 40 cm als Setzung. Die übrigen Maße stammen aus dem Scan-Auftrag.
 // Danach Y' der Vorlage und σ der Originalscans in sRGB-Bytes
@@ -160,7 +176,7 @@ const SCAN = /* glsl */ `
     vec3 a = cross(dy, normal), b = cross(normal, dx);
     vec3 t = a * du.x + b * dv.x, s = a * du.y + b * dv.y;
     float mass = inversesqrt(max(1.e-24, max(dot(t,t), dot(s,s))));
-    vec2 g = 2. * r.gb - 1.;
+    vec2 g = (2. * r.gb - 1.) * (stoff == 1 ? uMelierung.y : 1.);
     normal = normalize(normal * sqrt(max(.0001, 1. - dot(g,g))) + faceDirection * mass * (t * g.x + s * g.y));
   }`;
 
@@ -174,7 +190,7 @@ export function schneiderBild(mat: THREE.Material): Promise<THREE.DataArrayTextu
 
 /** Emissionskarte als lineare Bytekennungen lesen. Kein Mischen oder Mitteln der Nummern:
  * zwischen Leinen und Messing darf keine dritte Stoffart entstehen. */
-export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScans): void {
+export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScans, ton: Toene = OHNE_TON): void {
   if (eingerichtet.has(mat) || !mat.emissiveMap) return;
   eingerichtet.add(mat);
   const maske = mat.emissiveMap;
@@ -188,19 +204,21 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
   const himmel = 1 + STOFFLICHT.himmel *
     (1 - THREE.MathUtils.smoothstep(LODEN_Y * loden, STOFFLICHT.dunkel, STOFFLICHT.hell));
   let karten: Karten | null = null;
-  mat.customProgramCacheKey = () => karten ? 'schneider-v9-scan' : 'schneider-v9';
+  mat.customProgramCacheKey = () => karten ? 'schneider-v11-scan' : 'schneider-v11';
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uLeinen = { value: new THREE.Vector3(...LEINEN_ABGLEICH) };
+    sh.uniforms.uLeinen = { value: mal(LEINEN_ABGLEICH, ton.leinen) };
     sh.uniforms.uLoden = { value: new THREE.Vector2(loden, himmel) };
     sh.uniforms.uLodenMitte = { value: new THREE.Vector3(...LODEN) };
-    sh.uniforms.uLodenTon = { value: new THREE.Vector3(...LODEN_ABGLEICH) };
-    sh.uniforms.uKoeper = { value: new THREE.Vector3(...KOEPER_ABGLEICH) };
+    sh.uniforms.uLodenTon = { value: mal(LODEN_ABGLEICH, ton.loden) };
+    sh.uniforms.uKoeper = { value: mal(KOEPER_ABGLEICH, ton.koeper) };
+    sh.uniforms.uMelierung = { value: new THREE.Vector3(ton.melierung, ton.faser, ton.faden) };
+    sh.uniforms.uKnopf = { value: new THREE.Vector3(...ton.knopf) };
     if (karten) {
       sh.uniforms.uScan = { value: karten.stoff };
       sh.uniforms.uJeMeterX = { value: karten.jeMeterX };
       sh.uniforms.uJeMeterY = { value: karten.jeMeterY };
       sh.uniforms.uLichtmass = { value: karten.lichtmass };
-      sh.uniforms.uFaserausgleich = { value: new THREE.Vector4(...FASERAUSGLEICH) };
+      sh.uniforms.uFaserausgleich = { value: new THREE.Vector4(FASERAUSGLEICH[0], FASERAUSGLEICH[1] * ton.faser, FASERAUSGLEICH[2], FASERAUSGLEICH[3]) };
     }
     // Ausputz R9. Die gebogene Ärmelfläche hat eine eigene Normale
     // im Binderaum. Der letzte, bereits vorhandene Formanteil gehört
@@ -228,15 +246,16 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
       .replace('#include <common>', `#include <common>
         uniform vec3 uLeinen;
         uniform vec2 uLoden;
-        uniform vec3 uLodenMitte, uLodenTon, uKoeper;
+        uniform vec3 uLodenMitte, uLodenTon, uKoeper, uKnopf;
+        uniform vec3 uMelierung;
         varying vec2 vFaden;
         ${karten ? 'uniform sampler2DArray uScan; uniform vec4 uJeMeterX, uJeMeterY, uLichtmass, uFaserausgleich;' : ''}`)
       .replace('#include <emissivemap_fragment>', '')
       .replace('#include <color_fragment>', `
         int stoff = int(floor(texture2D(emissiveMap, vEmissiveMapUv).r * (255. / 40.) + .5));
         bool innen = false;
-        bool kante = false;
-        float stepp = 0., relief = 1.;
+        bool kante = false, tasche = false;
+        float stepp = 0., relief = 1., kragenstich = 0.;
         vec2 pixel = fwidth(vFaden);
         // COLOR_0 ist der Stoff der Innenseite. Die konstant weißen Ecken
         // des Besatzes behalten auf beiden Seiten ihren eigenen Werkstoff.
@@ -256,6 +275,11 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
           vec3 leinen = vec3(.50591,.43287,.34157);
           bool aermel = abs(vColor.r - .52) < .001;
           bool kragen = abs(vColor.r - .51) < .001;
+          // D1710. Die neue Bahn ist kein Teil des alten Atlas. Das
+          // Leinen im Fadenlauf lesen. G/B tragen die Abstände zu den
+          // freien Kanten in m plus 10 mm (Kennung des Innenstoffes).
+          vec2 naht = vColor.gb - .01;
+          vec2 filterMass = max(vec2(.0001), .5 * fwidth(naht));
           if (aermel || kragen || abs(vColor.r - .50591) < .001) {
             if (innen || stoff != 0) {
               diffuseColor.rgb = leinen;
@@ -265,6 +289,22 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
             if (kragen) {
               diffuseColor.rgb = clamp(diffuseColor.rgb, .76 * leinen, 1.28 * leinen);
               relief = .32;
+              if (vColor.b < .2) {
+                innen = true;
+                diffuseColor.rgb = leinen;
+                if (vColor.b < .15) {
+                  bool quer = naht.x < naht.y;
+                  float breite = quer ? filterMass.x : filterMass.y;
+                  float ab = abs(min(naht.x, naht.y) - .005);
+                  float entlang = quer ? vFaden.y : vFaden.x;
+                  float schritt = quer ? pixel.y : pixel.x;
+                  // Setzung für Garn und Stichweite, 0,6 und 3,5 mm.
+                  float lauf = abs(fract(entlang / .0035) - .5);
+                  kragenstich = (1. - smoothstep(.0003 - breite, .0003 + breite, ab))
+                    * min(1., .0006 / breite)
+                    * mix(1. - smoothstep(.31, .46, lauf), .77, smoothstep(.0008, .0035, schritt));
+                }
+              }
             }
             if (aermel) relief = .68;
           }
@@ -273,11 +313,13 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
             innen = true;
             diffuseColor.rgb = uLodenMitte;
           }
-          kante = abs(vColor.r - .12) < .001;
+          // D1739: Taschenleiste, wie der Besatz abgesteppt, G trägt die Abnutzung / 4.
+          tasche = abs(vColor.r - .13) < .001;
+          kante = tasche || abs(vColor.r - .12) < .001;
           if (kante) {
             innen = true;
             stoff = 1;
-            diffuseColor.rgb = uLodenMitte;
+            diffuseColor.rgb = uLodenMitte * (tasche ? 4. * vColor.g : 1.);
             // Absteppung 7,5 mm vom Bruch, 4,8 mm Stichweite.
             // Über die Pixelbreite mitteln, damit der Faden in
             // größerer Entfernung in die Naht übergeht.
@@ -315,9 +357,10 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
         #endif
         if (stoff == 0) diffuseColor.rgb *= uLeinen;
         if (stoff == 2) diffuseColor.rgb *= uKoeper;
+        if (stoff == 5) diffuseColor.rgb *= uKnopf;
         if (stoff == 1) {
           // Nur die 5–50-mm-Melierung halbieren, vor den Scanfasern.
-          diffuseColor.rgb = mix(uLodenMitte, diffuseColor.rgb, .5) * uLodenTon * uLoden.x;
+          diffuseColor.rgb = mix(uLodenMitte, diffuseColor.rgb, uMelierung.x) * uLodenTon * uLoden.x;
         }
       `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -328,12 +371,15 @@ export function schneiderShader(mat: THREE.MeshStandardMaterial, lade = ladeScan
         normal = normalize(mix(nonPerturbedNormal, normal, relief));
         ${karten ? SCAN : ''}
         if (kante) {
-          float schatten = smoothstep(.008,.0105,vFaden.y);
+          float schatten = tasche ? 0. : smoothstep(.008,.0105,vFaden.y);
           float wulst = 1. - smoothstep(.001,.006,abs(vFaden.y-.003));
           diffuseColor.rgb *= .82 + .40 * wulst - .31 * schatten;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.108,.094,.064), .78 * stepp);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.108,.094,.064), .78 * uMelierung.z * stepp);
         }
-        if (stoff == 0) roughnessFactor = clamp(roughnessFactor, .85, .95);
+        if (stoff == 0) {
+          diffuseColor.rgb *= 1. - .31 * kragenstich;
+          roughnessFactor = clamp(roughnessFactor, .85, .95);
+        }
         metalnessFactor = stoff == 6 ? 1. : 0.;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         if (stoff == 1) reflectedLight.indirectDiffuse *= uLoden.y;

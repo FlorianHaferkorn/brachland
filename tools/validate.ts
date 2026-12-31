@@ -3,9 +3,9 @@ import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Reihengarten } from '../src/data/reihengarten.js';
-import { Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
+import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
-import { Bewohner, Gespraech } from '../src/data/schema.js';
+import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
@@ -57,7 +57,7 @@ const REIHENENDE = JSON.parse(readFileSync('content/hausblaetter/zuschnitte/sied
 const alsEfeu = { safeParse: (x: unknown) => Reihenende.safeParse({ ...REIHENENDE, efeu: x }) };
 const ZUSCHNITTE: Record<string, { safeParse: (x: unknown) => any }> = {
   siedlung: Reihenende, bewuchs: alsEfeu, kernlaub: alsEfeu, trauflaub: alsEfeu, efeudach: Laubgruppen1018, laubgruppen: Laubgruppen1018, trieblage: Laubgruppen1018,
-  laubinseln: Laubinseln1018, reihengarten: Reihengarten, reihenlicht: Reihenlicht, vorlage: Hausvorlage, vorlagerand: Vorlagerand,
+  laubinseln: Laubinseln1018, reihengarten: Reihengarten, reihenlicht: Reihenlicht, vorlage: Hausvorlage, hausrand: Hausrand, vorlagerand: Vorlagerand,
 };
 pruefe('content/hausblaetter/zuschnitte', Reihenende, f => ZUSCHNITTE[f.split('-')[0]!]);
 const hausnamen = new Set<string>(), hausorte = new Set<string>();
@@ -325,6 +325,13 @@ console.log('\nLaufzeit der Bewegung (D457, nur Darstellung):');
     const u = r.data.uebergang;
     console.log(`  ✓ figurlaufzeit.json: ${Object.keys(u).length} Übergangsarten, ${Math.min(...Object.values(u)) * 1000}–${Math.max(...Object.values(u)) * 1000} ms`);
   }
+}
+
+{
+  const r = LebendigDaten.safeParse(JSON.parse(readFileSync('content/lebendig.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ lebendig.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else console.log(`  ✓ lebendig.json: ${Object.keys(r.data.bewohner).length} Bewohner, ${Object.keys(r.data.schnitte).length} Abschnitte`);
 }
 
 console.log('\nKörpersprache der Gegner (D458, nur Darstellung):');

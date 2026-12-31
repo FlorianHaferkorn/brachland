@@ -140,6 +140,13 @@
   "quelle": "Hemd, Weste und Hose eigene Schnitte und Stoffsimulation unter tools/schneiderei, Stoffscans von Poly Haven und ambientCG (Tabelle zu D1690 weiter unten)"
  },
  {
+  "datei": "held/m-wirt-schneider.glb und held/m-wirt-schneider-fern.glb",
+  "rolle": "Wirt mit derselben Kleidung, umgepasst, hinter ?schneider=1 (D1735)",
+  "autor": "BRACHLAND-Eigenbau, Körper, Kopf, Haar und Stiefel wie held/m-wirt-fein.glb",
+  "lizenz": "wie held/m-wirt-fein.glb, Kleidung eigene Arbeit, Stoffscans CC0",
+  "quelle": "tools/schneiderei/wirt.mjs, Abrieb, Flicken, Taschen und Kragenlage aus dem eigenen Zielbild docs/bilder/zielbild/g150-wirt-ganz-01.jpg"
+ },
+ {
   "datei": "held/held-clips.glb",
   "rolle": "Clips der Hauptfigur (D175, nur Knochen)",
   "autor": "Quaternius",
@@ -159,6 +166,13 @@
   "autor": "Schlüsselposen BRACHLAND nach: „Tameshigiri“, Jan Weiss (CC0); Touché, University of Bath, Javier Dehesa, Andrew Vidler, Christof Lutteroth, Julian Padget (CC BY 4.0, doi.org/10.15125/BATH-00754, bearbeitet); US Army TF-25 (gemeinfrei); US Marine Corps, DVIDS 756766 und 756798, Bruce Hardcastle, DVIDS 759307, GySgt Travis Titopace (gemeinfrei)",
   "lizenz": "wie Quellen",
   "quelle": "docs/design/BRACHLAND_Waffenbewegungen_v1.md §11"
+ },
+ {
+  "datei": "held/lebendig.bin (D1711, D1738, ?lebendig=1)",
+  "rolle": "Bewegungen der sechs Dorfbewohner, geschnitten, neu ausgerichtet, auf 30 Hz umgerechnet und quantisiert",
+  "autor": "100STYLE, Ian Mason, Sebastian Starke, Taku Komura (2022). CMU Graphics Lab Motion Capture Database, Carnegie Mellon University, BVH-Fassung Bruce Hahne (cgspeed)",
+  "lizenz": "100STYLE [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bearbeitet. CMU frei für alle Zwecke, kein separater Weiterverkauf der Daten",
+  "quelle": "doi.org/10.1145/3522618, zenodo.org/records/8127870 (ArmsBySide_ID, ArmsFolded_ID, HandsInPockets_ID). mocap.cs.cmu.edu, github.com/una-dinosauria/cmu-mocap (22_18, 40_10, 62_03, 62_05, 62_07, 62_11). Umrechnung mit tools/lebendig.mjs und tools/aufnahmeclips.mjs"
  },
  {
   "datei": "held/held-clips-aufnahmen.glb (D1331, Vorgabe, ?aufnahmen=0 schaltet ab)",

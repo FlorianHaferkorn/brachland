@@ -6,7 +6,7 @@ interface Kamera {
   name: string; format?: readonly number[]; bildstart?: readonly number[]; ort: readonly number[]; blick: readonly number[]; brennweite: number; sensor: number;
 }
 export interface Ortsprobe {
-  hausbau?: {drehung:number; haus:number; name:string; stand:string; vorlage?:string; bestand:{dreiecke:number; doppelt?: number; raster?: number}}; id: string; region: string; ursprung: { x: number; z: number }; h0: number; hoehenversatz?: number;
+  hausbau?: {drehung:number; haus:number; name:string; stand:string; vorlage?:string; rand?:true; bestand:{dreiecke:number; doppelt?: number; raster?: number}}; id: string; region: string; ursprung: { x: number; z: number }; h0: number; hoehenversatz?: number;
   kameras: readonly Kamera[];
   spiel: { stimmung: string; schalterNachher: readonly string[]; bildschalter?: readonly string[]; messstimmungNurKamera?: boolean };
   laufzeit: {

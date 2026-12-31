@@ -223,6 +223,8 @@ export const MILBINGERLICHT_AN = MILBINGERBODEN_AN && an('milbingerlicht');
 export const MILBINGERKLAR_AN = an('milbingerklar');
 /** D1721: Licht der Blender-Vorlage an der Siedlung, nur mit `?musterhaus=2`. `?siedlungslicht=0` zeigt die Tagesstimmung. */
 export const SIEDLUNGSLICHT_AN = suche.get('siedlungslicht') !== '0';
+/** D1761: Försterhaus aus der Blender-Vorlage (`tools/ort/foersterhaus.json`), nur mit `?musterhaus=2`. Vorgabe aus. */
+export const FOERSTERVORLAGE_AN = suche.get('foerstervorlage') === '1';
 /** D345: DGM1-Fernrelief. Der Nullschalter erhält die D344-Kulisse für den Vergleich. */
 export const MILBINGERFERN_AN = MILBINGERLICHT_AN && suche.get('milbingerfern') !== '0';
 /**
@@ -334,6 +336,8 @@ export const LAUBHIMMEL_AN = suche.get('laubhimmel') === '1';
 export const SCHATTENBLICK_AN = suche.get('schattenblick') === '1';
 /** D1730: Bewuchs am Reihenhaus 1018 mit den Stoffen und der Himmelsöffnung der Blender-Vorlage (`reihengarten.ts`). Vorgabe aus (Bildregel); `?vorlagelaub=1`. */
 export const VORLAGELAUB_AN = suche.get('vorlagelaub') === '1';
+/** D1732: Rinde der Regionsbäume ab 14 m mit einem statt vier Kartenzugriffen (`windmaterial.ts`). Vorgabe an seit der Abnahme vom 31.12.2026; `?rindespar=0` zeigt vorher. */
+export const RINDESPAR_AN = suche.get('rindespar') !== '0';
 /** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
 export const HAUFENWOLKEN_AN = suche.get('haufenwolken') === '1';
 /** D755: dichte, bewegte Kronen aus Zweigkarten statt 115 Büschelkarten je Baum. Vorgabe aus (Bildregel); `?kronendicht=1`. */

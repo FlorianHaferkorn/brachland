@@ -1,0 +1,1362 @@
+{
+  "stuecke": [
+    {
+      "id": "rucksack",
+      "auch": [
+        "ranzen",
+        "tornister"
+      ],
+      "stamm": "src/world/hausrat.ts#rucksack",
+      "varianten": [
+        "Ort und Drehung",
+        "Maß",
+        "Farbe",
+        "Abnutzung",
+        "Vortasche an oder ab",
+        "Lederflicken an oder ab"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "laterne",
+      "auch": [
+        "petroleumlampe",
+        "handlampe",
+        "haengelaterne",
+        "petroleumlaterne"
+      ],
+      "stamm": "src/world/hausrat.ts#laterneUndBecher",
+      "varianten": [
+        "stehend (laterne) oder hängend (haengelaterne)",
+        "Lichtstärke",
+        "Lackfarbe",
+        "Becher daneben oder nicht",
+        "Höhe der Aufhängung"
+      ],
+      "alt": [],
+      "fremd": [
+        "src/world/torfstadel.ts#laterneBrennt",
+        "src/world/hausrat.ts#laterne",
+        "src/world/hausrat.ts#haengelaterne"
+      ]
+    },
+    {
+      "id": "becher",
+      "auch": [
+        "tasse",
+        "krug",
+        "emailtasse"
+      ],
+      "stamm": "src/world/hausrat.ts#tasse",
+      "varianten": [
+        "Maß",
+        "Farbe",
+        "Henkel ganz oder abgebrochen",
+        "Drehung"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/hausrat.ts#laterneUndBecher",
+          "grund": "Der Becher neben der Laterne ist mit ihr verbaut. Steht im Torfstadel ohne Schalter im Bild, ein Tausch würde ihn sichtbar ändern und braucht Flos Ja."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "ofen",
+      "auch": [
+        "kanonenofen",
+        "herdofen",
+        "flaschenofen",
+        "kachelofen"
+      ],
+      "stamm": "src/world/hausrat.ts#flaschenofen",
+      "varianten": [
+        "Wandseite",
+        "Rohrhöhe",
+        "Farbe",
+        "Glut"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/stube.ts#ofen",
+          "grund": "Vorgabe der Stuben ohne Schalter, entfällt mit der Freigabe der Einrichtung (D1762)."
+        },
+        {
+          "wo": "src/world/hausrat.ts#kachelofen",
+          "grund": "Andere Bauart: gemauert und gekachelt, zwei Stufen, ohne Rohr. Nur in der Almhütte."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "eimer",
+      "auch": [
+        "wassereimer"
+      ],
+      "stamm": "public/stuben/eimer.glb",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Rost",
+        "Beulen",
+        "Bügel"
+      ],
+      "alt": [
+        {
+          "wo": "src/scenes/Wassereimer.ts#baueEimer",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/hofsachen.ts#eimer",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "fass",
+      "auch": [
+        "regenfass",
+        "tonne"
+      ],
+      "stamm": "public/stuben/fass.glb",
+      "varianten": [
+        "Maße",
+        "Holz oder Kunststoff",
+        "Farbe",
+        "Reifenrost"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/dorfzubehoer.ts#regenfass",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/hofsachen.ts#fass",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/stube.ts#fass",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": [
+        "tools/mustermodelle.mjs#oeffneFass"
+      ]
+    },
+    {
+      "id": "kiste",
+      "auch": [
+        "brettkiste",
+        "truhe"
+      ],
+      "stamm": "public/stuben/kiste.glb",
+      "varianten": [
+        "Maße",
+        "Holzart",
+        "Risse",
+        "Abnutzung",
+        "Deckel auf, zu oder fehlend"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/hausrat.ts#brettkiste",
+          "grund": "Steht im Torfstadel ohne Schalter im Bild, ein Tausch würde ihn sichtbar ändern und braucht Flos Ja."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "tisch",
+      "auch": [
+        "brettertisch"
+      ],
+      "stamm": "src/world/hausrat.ts#brettertisch",
+      "varianten": [
+        "Länge",
+        "Tiefe",
+        "Höhe",
+        "Farbe"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/stubenausstattung.ts#tisch",
+          "grund": "Tresen und Werkbank stehen ohne Schalter im Bild, ein Tausch würde Schenke und Schmiede sichtbar ändern und braucht Flos Ja."
+        },
+        {
+          "wo": "src/world/stube.ts#tisch",
+          "grund": "Vorgabe der Stuben ohne Schalter, entfällt mit der Freigabe der Einrichtung (D1762)."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "bank",
+      "auch": [
+        "fassadenbank",
+        "sitzbank",
+        "holzbank"
+      ],
+      "stamm": "src/world/hausrat.ts#holzbank",
+      "varianten": [
+        "Länge",
+        "Farbe"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/hausbauteil.ts#baueFassadenbank",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/hausbau/stoffe.py#bank",
+          "grund": "Teil der Blender-Vorlage des Försterhauses, als Ganzes ins Spiel übertragen."
+        },
+        {
+          "wo": "src/world/hofsachen.ts#bank",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/stube.ts#bank",
+          "grund": "Vorgabe der Stuben ohne Schalter, entfällt mit der Freigabe der Einrichtung (D1762)."
+        }
+      ],
+      "fremd": [
+        "src/scenes/Musterwand.ts#bankM",
+        "src/world/staubecken.ts#bank"
+      ]
+    },
+    {
+      "id": "bett",
+      "auch": [
+        "feldbett",
+        "pritsche",
+        "liege",
+        "palettenbett"
+      ],
+      "stamm": "src/world/hausrat.ts#feldbett",
+      "varianten": [
+        "Farbe der Decke",
+        "Faltenwurf nach Startwert",
+        "Abnutzung"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/hausrat.ts#liege",
+          "grund": "Andere Bauart: Brettgestell mit Strohsack statt Klappgestell mit Leinen; trägt die gemeinsame Wolldecke."
+        },
+        {
+          "wo": "src/world/hausrat.ts#palettenbett",
+          "grund": "Andere Bauart: zwei Lagen Paletten mit Strohsack; trägt die gemeinsame Wolldecke."
+        }
+      ],
+      "fremd": [
+        "tools/szenenbau.py#glaette_bett",
+        "src/world/hausrat.ts#pritsche"
+      ]
+    },
+    {
+      "id": "wolldecke",
+      "auch": [
+        "decke",
+        "faltdecke"
+      ],
+      "stamm": "src/world/hausrat.ts#wolldecke",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Gewebe",
+        "einfarbig, gestreift oder kariert",
+        "Streifen längs oder quer",
+        "Falten nach Startwert",
+        "glatt oder zerwühlt",
+        "Abnutzung",
+        "Flicken"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/hausrat.ts#decke",
+          "grund": "Teil des Feldbetts mit Saum und Fransen. Steht im Torfstadel ohne Schalter im Bild, ein Tausch würde ihn sichtbar ändern und braucht Flos Ja."
+        },
+        {
+          "wo": "src/world/hausrat.ts#faltdecke",
+          "grund": "Dieselbe Decke zusammengelegt: andere Form, gleicher Stoff und gleiche Merkmale."
+        },
+        {
+          "wo": "public/stuben/tuch/schlitten.glb",
+          "grund": "In Blender über genau diesen Schlitten gefallen (D1762); Farbe je Aufruf, Falten passen nur dort."
+        }
+      ],
+      "fremd": [
+        "src/world/dorfdeckung.ts#deckeFeld",
+        "src/world/hofzufahrt.ts#aufDecke",
+        "src/world/hofzufahrtbau.ts#baueDecke",
+        "src/world/kantenglaettung.ts#deckeKarten",
+        "tools/atlasrand.ts#deckeAb"
+      ]
+    },
+    {
+      "id": "regal",
+      "auch": [],
+      "stamm": "public/stuben/regal.glb",
+      "varianten": [
+        "Maße",
+        "Holzart",
+        "Risse",
+        "Abnutzung",
+        "Böden"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/stube.ts#regal",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "leiter",
+      "auch": [],
+      "stamm": "public/stuben/leiter.glb",
+      "varianten": [
+        "Maße",
+        "Holzart",
+        "Risse",
+        "Abnutzung",
+        "Sprossen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "scheitholz",
+      "auch": [
+        "scheit",
+        "holzstoss",
+        "holzstapel",
+        "scheitkoerper"
+      ],
+      "stamm": "tools/hausbau/teile.py#scheit",
+      "varianten": [
+        "Länge",
+        "Dicke",
+        "Rinde",
+        "Stapelmaß"
+      ],
+      "alt": [
+        {
+          "wo": "src/scenes/Mustergarten.ts#holzstoss",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/hoftuch.ts#scheitkoerper",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/hausrat.ts#scheitholz",
+          "grund": "Stapel zur Laufzeit im Browser mit Länge, Reihen, Tiefe und verheizten Scheiten; das Stammstück entsteht in Blender."
+        }
+      ],
+      "fremd": [
+        "tools/hausbau/bau.py#holzstapel"
+      ]
+    },
+    {
+      "id": "kamin",
+      "auch": [
+        "schornstein"
+      ],
+      "stamm": "tools/hausbau/teile.py#kamin",
+      "varianten": [
+        "Maße",
+        "Putz oder Ziegel",
+        "Schäden"
+      ],
+      "alt": [
+        {
+          "wo": "tools/hausbau/reihendach.py#kamin",
+          "grund": "Teil der Blender-Vorlage des Reihenhauses, als Ganzes ins Spiel übertragen."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "boot",
+      "auch": [
+        "norduferboot"
+      ],
+      "stamm": "src/world/norduferboot.ts#norduferboot",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Lecks"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "milchkanne",
+      "auch": [
+        "kanne"
+      ],
+      "stamm": "src/ui/buehnengeraet.ts#milchkanne",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Rost",
+        "Beulen"
+      ],
+      "alt": [],
+      "fremd": [
+        "src/world/hausrat.ts#kanne"
+      ]
+    },
+    {
+      "id": "guertel",
+      "auch": [],
+      "stamm": "tools/schneiderei/hose.py#guertel",
+      "varianten": [
+        "Weite",
+        "Leder",
+        "Schnalle",
+        "Abrieb"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerkleid.mjs#guertel",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/menschenframe.py#guertel",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "stiefel",
+      "auch": [
+        "schnuerstiefel"
+      ],
+      "stamm": "tools/bewohnerkleid.mjs#stiefel",
+      "varianten": [
+        "Schafthöhe",
+        "Leder",
+        "Schnürung",
+        "Abrieb"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerkleid.mjs#schnuerstiefel",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/magdteile.mjs#stiefel",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "src/world/hausrat.ts#stiefel",
+          "grund": "Leeres Paar, das am Boden steht; das Stammstück ist auf den Fuß einer Figur geschnitten."
+        }
+      ],
+      "fremd": [
+        "src/world/trittboden.ts#stiefel",
+        "tools/schneiderei/einkleiden.mjs#trenneStiefel",
+        "tools/schneiderei/wirt.mjs#dunkleStiefel"
+      ]
+    },
+    {
+      "id": "tasche",
+      "auch": [
+        "taschen"
+      ],
+      "stamm": "tools/schneiderei/taschen.mjs#taschen",
+      "varianten": [
+        "Form",
+        "Ort auf dem Kleid",
+        "Klappe",
+        "Abrieb"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerkleid.mjs#tasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/bewohnerkleid.mjs#vorTasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/gaengerkleid.mjs#haengeTasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/gaengerkleid.mjs#teileTasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        },
+        {
+          "wo": "tools/menschenframe.py#tasche",
+          "grund": "Älterer eigener Bau, wird beim nächsten Umbau des Orts auf das Stammstück umgestellt."
+        }
+      ],
+      "fremd": [
+        "tools/schneiderei/wirt.mjs#setzeTaschen"
+      ]
+    },
+    {
+      "id": "hammer",
+      "auch": [],
+      "stamm": "public/stuben/hammer.glb",
+      "varianten": [
+        "Stiel",
+        "Rost"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "saege",
+      "auch": [],
+      "stamm": "public/stuben/saege.glb",
+      "varianten": [
+        "Blatt",
+        "Griff",
+        "Rost"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schraubenschluessel",
+      "auch": [
+        "maulschluessel"
+      ],
+      "stamm": "public/stuben/schluessel.glb",
+      "varianten": [
+        "Größe",
+        "Rost"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "werkzeugkasten",
+      "auch": [],
+      "stamm": "public/stuben/werkzeugkasten.glb",
+      "varianten": [
+        "Maße",
+        "Farbe",
+        "Rost",
+        "Beulen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kabeltrommel",
+      "auch": [
+        "kabelrolle"
+      ],
+      "stamm": "src/world/hausrat.ts#kabeltrommel",
+      "varianten": [
+        "Ort",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "stuhlstapel",
+      "auch": [
+        "stahlrohrstuhl"
+      ],
+      "stamm": "src/world/hausrat.ts#stuhlstapel",
+      "varianten": [
+        "Zahl",
+        "Rohrfarbe",
+        "Holzfarbe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "haengemantel",
+      "auch": [
+        "mantel",
+        "lodenmantel"
+      ],
+      "stamm": "src/world/hausrat.ts#mantel",
+      "varianten": [
+        "Länge",
+        "Farbe",
+        "Gewebe",
+        "Weite",
+        "Abnutzung",
+        "Falten nach Startwert"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/hausbau/teile.py#mantel"
+      ]
+    },
+    {
+      "id": "hakenleiste",
+      "auch": [
+        "haken"
+      ],
+      "stamm": "src/world/hausrat.ts#haken",
+      "varianten": [
+        "Breite",
+        "Zahl der Haken",
+        "Höhe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "seil",
+      "auch": [
+        "tau"
+      ],
+      "stamm": "src/world/hausrat.ts#seil",
+      "varianten": [
+        "Größe",
+        "Windungen",
+        "Farbe"
+      ],
+      "alt": [
+        {
+          "wo": "tools/menschenframe.py#seil",
+          "grund": "Teil der Figur, aus Blender mit ihr zusammen ausgegeben und auf ihren Körper gelegt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "wandbrett",
+      "auch": [
+        "wandregal"
+      ],
+      "stamm": "src/world/hausrat.ts#wandbrett",
+      "varianten": [
+        "Länge",
+        "Höhe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "einmachglas",
+      "auch": [
+        "glas"
+      ],
+      "stamm": "src/world/hausrat.ts#glas",
+      "varianten": [
+        "Inhalt nach Farbe",
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/hausbau/reihendach.py#glas",
+        "tools/hausframe.py#mat_glas"
+      ]
+    },
+    {
+      "id": "buecher",
+      "auch": [
+        "buch",
+        "buecherstapel"
+      ],
+      "stamm": "src/world/hausrat.ts#buecher",
+      "varianten": [
+        "Zahl und Farben",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "aushang",
+      "auch": [
+        "kalender",
+        "zettel"
+      ],
+      "stamm": "src/world/hausrat.ts#aushang",
+      "varianten": [
+        "Karte, Kalender, Zettel oder Zeichnung",
+        "Breite und Höhe",
+        "Startwert",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/spiegelland-bruecke.ts#gpsKalender"
+      ]
+    },
+    {
+      "id": "lichtbild",
+      "auch": [
+        "wandfoto"
+      ],
+      "stamm": "src/world/hausrat.ts#lichtbild",
+      "varianten": [
+        "Breite und Höhe",
+        "Bildausschnitt",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "wandkarte",
+      "auch": [
+        "revierkarte"
+      ],
+      "stamm": "src/world/hausrat.ts#karte",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": [
+        "src/world/hausoberflaeche.ts#wandkarte"
+      ]
+    },
+    {
+      "id": "wandflicken",
+      "auch": [
+        "blechflicken"
+      ],
+      "stamm": "src/world/hausrat.ts#flicken",
+      "varianten": [
+        "Blech oder Brett",
+        "Breite und Höhe",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "fernglas",
+      "auch": [
+        "feldstecher"
+      ],
+      "stamm": "src/world/hausrat.ts#fernglas",
+      "varianten": [
+        "Ort",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kochtopf",
+      "auch": [
+        "topf"
+      ],
+      "stamm": "src/world/hausrat.ts#topf",
+      "varianten": [
+        "Farbe",
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "wasserkessel",
+      "auch": [
+        "kessel"
+      ],
+      "stamm": "src/world/hausrat.ts#kessel",
+      "varianten": [
+        "Ort",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kommode",
+      "auch": [
+        "schubladenschrank"
+      ],
+      "stamm": "src/world/hausrat.ts#kommode",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "buerotisch",
+      "auch": [
+        "schreibtisch"
+      ],
+      "stamm": "src/world/hausrat.ts#buerotisch",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "tuertisch",
+      "auch": [
+        "tuerblatt"
+      ],
+      "stamm": "src/world/hausrat.ts#tuerblatt",
+      "varianten": [
+        "Höhe",
+        "Länge",
+        "Tiefe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "autositz",
+      "auch": [],
+      "stamm": "src/world/hausrat.ts#autositz",
+      "varianten": [
+        "Ort",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "gehoern",
+      "auch": [
+        "rehkrone"
+      ],
+      "stamm": "src/world/hausrat.ts#gehoern",
+      "varianten": [
+        "Größe",
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": [
+        "src/world/kreaturgestalt.ts#baueGehoern"
+      ]
+    },
+    {
+      "id": "fischernetz",
+      "auch": [
+        "stellnetz"
+      ],
+      "stamm": "src/world/hausrat.ts#netz",
+      "varianten": [
+        "Länge",
+        "Höhe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "waescheleine",
+      "auch": [
+        "leine"
+      ],
+      "stamm": "src/world/hausrat.ts#leine",
+      "varianten": [
+        "Anfang und Ende",
+        "Tücher mit Breite, Länge und Farbe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "wanne",
+      "auch": [
+        "zinkwanne",
+        "waschwanne"
+      ],
+      "stamm": "src/world/hausrat.ts#wanne",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kraeuterbund",
+      "auch": [
+        "kraeuterstrauss"
+      ],
+      "stamm": "src/world/hausrat.ts#kraeuter",
+      "varianten": [
+        "Farbe",
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "strichliste",
+      "auch": [
+        "striche"
+      ],
+      "stamm": "src/world/hausrat.ts#striche",
+      "varianten": [
+        "Anzahl je Reihe",
+        "Farbe",
+        "Größe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kanister",
+      "auch": [
+        "benzinkanister"
+      ],
+      "stamm": "src/world/hausrat.ts#kanister",
+      "varianten": [
+        "Farbe",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "flasche",
+      "auch": [
+        "pfandflasche"
+      ],
+      "stamm": "src/world/hausrat.ts#flasche",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "radkappe",
+      "auch": [],
+      "stamm": "src/world/hausrat.ts#radkappe",
+      "varianten": [
+        "Inhalt nach Farbe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schildplatte",
+      "auch": [
+        "verkehrsschild"
+      ],
+      "stamm": "src/world/hausrat.ts#schildplatte",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "laufrad",
+      "auch": [
+        "fahrradfelge"
+      ],
+      "stamm": "src/world/hausrat.ts#laufrad",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "angelrute",
+      "auch": [
+        "angeln",
+        "angel"
+      ],
+      "stamm": "src/world/hausrat.ts#angeln",
+      "varianten": [
+        "Zahl"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schluesselbrett",
+      "auch": [],
+      "stamm": "src/world/hausrat.ts#schluesselbrett",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "sack",
+      "auch": [
+        "getreidesack",
+        "jutesack"
+      ],
+      "stamm": "src/world/hausrat.ts#sack",
+      "varianten": [
+        "Farbe",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schultertrage",
+      "auch": [
+        "wassertrage"
+      ],
+      "stamm": "src/world/hausrat.ts#trage",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "stielgeraet",
+      "auch": [
+        "heurechen",
+        "heugabel",
+        "schaufel",
+        "ruder",
+        "gehstock"
+      ],
+      "stamm": "src/world/hausrat.ts#geraet",
+      "varianten": [
+        "Rechen, Gabel, Schaufel, Ruder oder Gehstock",
+        "Neigung über lehne"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "reisigbesen",
+      "auch": [
+        "besen"
+      ],
+      "stamm": "src/world/hausrat.ts#reisigbesen",
+      "varianten": [
+        "Neigung über lehne"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "hacke",
+      "auch": [
+        "haue"
+      ],
+      "stamm": "src/world/hausrat.ts#haue",
+      "varianten": [
+        "Neigung über lehne"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "sense",
+      "auch": [],
+      "stamm": "src/world/hausrat.ts#sense",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kreideumriss",
+      "auch": [],
+      "stamm": "src/world/hausrat.ts#umriss",
+      "varianten": [
+        "Säge, Beil oder Sichel"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "brettertuer",
+      "auch": [
+        "stadeltuer"
+      ],
+      "stamm": "src/world/hausrat.ts#brettertuer",
+      "varianten": [
+        "Breite und Höhe",
+        "Farbe",
+        "Schrift an oder ab"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "pressheu",
+      "auch": [
+        "heuballen",
+        "ballenstapel"
+      ],
+      "stamm": "src/world/hausrat.ts#pressheu",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schlitten",
+      "auch": [
+        "hornschlitten"
+      ],
+      "stamm": "src/world/hausrat.ts#schlitten",
+      "varianten": [
+        "Ort",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/stubenstoffe.py#schlitten"
+      ]
+    },
+    {
+      "id": "feuerstelle",
+      "auch": [
+        "feuerring"
+      ],
+      "stamm": "src/world/hausrat.ts#feuerstelle",
+      "varianten": [
+        "Ort",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schutzhelm",
+      "auch": [
+        "helm"
+      ],
+      "stamm": "src/world/hausrat.ts#helm",
+      "varianten": [
+        "Farbe",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "hebelbank",
+      "auch": [
+        "stellhebel"
+      ],
+      "stamm": "src/world/hausrat.ts#hebelbank",
+      "varianten": [
+        "Zahl der Hebel"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "gleistafel",
+      "auch": [],
+      "stamm": "src/world/hausrat.ts#gleistafel",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schubkarre",
+      "auch": [
+        "schiebkarre"
+      ],
+      "stamm": "src/world/hausrat.ts#schubkarre",
+      "varianten": [
+        "Ort",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "brotzeit",
+      "auch": [
+        "vesper"
+      ],
+      "stamm": "src/world/hausrat.ts#brotzeit",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "kennzeichen",
+      "auch": [
+        "nummernschild"
+      ],
+      "stamm": "src/world/hausrat.ts#kennzeichen",
+      "varianten": [
+        "Aufschrift",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "scheibenflicken",
+      "auch": [],
+      "stamm": "src/world/hausrat.ts#scheibenflicken",
+      "varianten": [
+        "Fensterfeld",
+        "Kennzeichen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "konservendose",
+      "auch": [
+        "dose"
+      ],
+      "stamm": "src/world/hausrat.ts#dose",
+      "varianten": [
+        "Farbe des Etiketts"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "gesteinsprobe",
+      "auch": [
+        "handstueck"
+      ],
+      "stamm": "src/world/hausrat.ts#stein",
+      "varianten": [
+        "Größe",
+        "Farbe",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "pecheimer",
+      "auch": [
+        "eimerpech"
+      ],
+      "stamm": "src/world/hausrat.ts#eimerpech",
+      "varianten": [
+        "mit oder ohne Pinsel"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "farbdeckel",
+      "auch": [
+        "eimerdeckel"
+      ],
+      "stamm": "src/world/hausrat.ts#farbdeckel",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "pechpinsel",
+      "auch": [
+        "teerpinsel"
+      ],
+      "stamm": "src/world/hausrat.ts#pinsel",
+      "varianten": [
+        "Neigung"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schnur",
+      "auch": [
+        "hanfschnur"
+      ],
+      "stamm": "src/world/hausrat.ts#schnur",
+      "varianten": [
+        "Verlauf"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "stubenfenster",
+      "auch": [
+        "fensterrahmen"
+      ],
+      "stamm": "src/world/hausrat.ts#fensterrahmen",
+      "varianten": [
+        "Breite und Höhe aus dem Raum"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "heuhaufen",
+      "auch": [
+        "heu"
+      ],
+      "stamm": "src/world/hausrat.ts#heuhaufen",
+      "varianten": [
+        "Breite, Tiefe und Höhe",
+        "Mulde",
+        "Farbe",
+        "Zahl der Halme"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/stube.ts#heu",
+          "grund": "Vorgabe der Stuben ohne Schalter, entfällt mit der Freigabe der Einrichtung (D1762)."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "strohstreu",
+      "auch": [
+        "stroh"
+      ],
+      "stamm": "src/world/hausrat.ts#streu",
+      "varianten": [
+        "Fläche",
+        "Zahl der Halme",
+        "Farbe"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/hausrat.ts#stroh",
+          "grund": "Steht im Torfstadel ohne Schalter im Bild, ein Tausch würde ihn sichtbar ändern und braucht Flos Ja."
+        },
+        {
+          "wo": "src/ui/buehnengeraet.ts#strohstreu",
+          "grund": "Streu der Editorbühne (D1608), dort um Ballen, Kanne und Rad gelegt und nur auf der Bühne zu sehen."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "lappen",
+      "auch": [
+        "putzlappen"
+      ],
+      "stamm": "public/stuben/tuch/lappen.glb",
+      "varianten": [
+        "Farbe",
+        "Ort",
+        "Drehung"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/stubenstoffe.py#lappen"
+      ]
+    }
+  ]
+}

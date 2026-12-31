@@ -1,7 +1,7 @@
 /** D715: Gegenprobe zum Qualitätstor. Ausnahmen gelten nur für geführte Dateien, alle anderen fallen weiter durch. */
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { HELD_NAH, SKELETT, heldGrenze, kreaturVerstoesse, type GlbKopf } from '../tools/figurentor.js';
+import { HELD_NAH, SKELETT, heldGrenze, kreaturVerstoesse, straehnenVerstoesse, type GlbKopf } from '../tools/figurentor.js';
 
 const teil = (...k: string[]) => ({ primitives: [{ attributes: Object.fromEntries(k.map((n, i) => [n, i])) }] });
 const GELENK = ['POSITION', 'NORMAL', 'COLOR_0', 'JOINTS_0', 'WEIGHTS_0'];
@@ -13,7 +13,7 @@ for (const f of ['w-waldlaeufer.glb', 'm-waldlaeufer-fein2.glb', 'w-bauer-fein.g
 assert.equal(heldGrenze('m-bauer-leicht.glb'), 650); assert.equal(heldGrenze('held-clips.glb'), 1400); assert.equal(heldGrenze('w-magd-fern.glb'), 250); assert.equal(heldGrenze('w-bauer-fein.glb'), 1300, 'D920: Der eigene Deckel gilt nur für die Datei der Magd');
 // D929: je ein eigener Deckel für genau drei Dateien, keine allgemeine Anhebung.
 for (const f of ['m-bursche-fein.glb', 'm-wirt-fein.glb', 'w-alte-fein.glb', 'm-foerster-fein.glb', 'w-schmiedin-fein.glb']) assert(heldGrenze(f) <= 2700 && heldGrenze(f) > 1300, f);
-assert.equal(heldGrenze('m-foerster-schneider.glb'), 4640, 'D1690: eigener Deckel'); assert.equal(heldGrenze('w-foerster-schneider.glb'), 1300);
+assert.equal(heldGrenze('m-foerster-schneider.glb'), 4640, 'D1690: eigener Deckel'); assert.equal(heldGrenze('m-wirt-schneider.glb'), 4100, 'D1735: eigener Deckel'); assert.equal(heldGrenze('m-bursche-schneider.glb'), 1300); assert.equal(heldGrenze('w-foerster-schneider.glb'), 1300);
 for (const f of ['w-bursche-fein.glb', 'w-foerster-fein.glb', 'm-bauer-fein.glb']) assert.equal(heldGrenze(f), 1300, f);
 for (const f of ['m-bursche-fern.glb', 'm-wirt-fern.glb', 'w-alte-fern.glb']) assert.equal(heldGrenze(f), 250, f);
 // Die Nahstufe steht nicht im Installationsbestand: Das Ausschlussmuster in vite.config.ts erfasst sie.
@@ -51,3 +51,8 @@ for (const [f, { kb: deckel }] of SKELETT) {
 }
 for (const [f, deckel] of HELD_NAH) { const kb = statSync('public/figuren/held/' + f).size / 1024; assert(kb <= deckel && deckel <= kb * 1.08, `${f}: ${kb.toFixed(0)} KB`); }
 console.log(`✓ Figurentor: ${HELD_NAH.size} Nahstufe, ${SKELETT.size} Skelett-Dateien, fremde Dateien fallen durch`);
+
+// D1711: Bewegungsaufnahmen haben einen eigenen Deckel, Unbekanntes fällt weiter durch.
+assert.deepEqual(straehnenVerstoesse('lebendig.bin', 1250, 0), []);
+assert.equal(straehnenVerstoesse('lebendig.bin', 1251, 0).length, 1);
+assert.equal(straehnenVerstoesse('fremd.bin', 1, 0).length, 1);

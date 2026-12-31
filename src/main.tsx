@@ -1,3 +1,4 @@
+import { STAND_AN } from './bewohner/standhaltung.js';
 import { PHYSIK_AKTIV, SONNENSTAND_AN } from './engine/physik.js';
 import { beutellast } from './spieler/wegphysik.js';
 import { torfstadelWandel } from './spiel/torfstadel-wandel.js';
@@ -2729,7 +2730,7 @@ function App() {
           {bewohner.offen && innenOrt && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
-          {zeigtRaum && innenOrt && <Stube ort={innenOrt} tageszeit={tageszeit} kalendertag={kalendertag}
+          {zeigtRaum && innenOrt && <Stube ort={innenOrt} standhaltung={STAND_AN ? BEWOHNER.get(innenOrt.id)?.standhaltung : undefined} tageszeit={tageszeit} kalendertag={kalendertag}
             geheilt={regionGeheilt} spindOffen={spind?.offen} />}
           {blickort !== null && <Ortsblick id={blickort} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}

@@ -14,7 +14,7 @@ import { hausboden } from '../world/hausboden.js';
 import { hausanschluss } from '../world/hausanschluss.js';
 import { alsScheibe, GLASPROBE, spiegelbaeume } from '../world/hausglas.js';
 import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
-import { Hausblatt, Hausvorlage, Reihenblatt, Reihenlicht } from '../data/schema.js';
+import { Hausblatt, Hausrand, Hausvorlage, Reihenblatt, Reihenlicht, type Hauswiese } from '../data/schema.js';
 import type { Kameradach } from '../spieler/kameradach.js';
 import { mitRegenfilm, SPIEGELMATERIAL } from '../world/regenmaterial.js';
 import { hausabstand } from '../world/haussaumplan.js';
@@ -203,7 +203,7 @@ async function laden(quelle: Hausblatt, b: Hausblatt, probe: ReturnType<typeof h
 type Stufenmodell = Awaited<ReturnType<typeof laden>>;
 type Modell = Omit<Stufenmodell,'garten'> & {
   garten?:Stufenmodell['garten'] | Awaited<ReturnType<typeof import('../world/reihengarten.js').ladeVorlagerand>>;
-  vorlage?:{licht:Lichtfeld; grenzen?:Hausvorlage['grenzen']};
+  vorlage?:{licht:Lichtfeld; wiese?:Hauswiese; grenzen?:Hausrand['grenzen'] & Partial<Hausvorlage['grenzen']>};
 };
 
 // Das frühere Reihenmodell bleibt nur für den Regressionstest seiner gepackten Stufen lesbar.
@@ -256,7 +256,7 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
   // Das Schlussbild nimmt seine eigene Verdeckung hier zurück (D744). Ein Regionswechsel lädt die Seite neu.
   meldeOrtsraum(ortsraum(werk,werk.h0,licht));
   const stoffe=new Set<THREE.MeshStandardMaterial>();
-  let b:Hausblatt, anschluss:Record<string,unknown>, garten:Modell['garten'], daten:Hausvorlage|undefined;
+  let b:Hausblatt, anschluss:Record<string,unknown>, garten:Modell['garten'], daten:Hausvorlage|undefined, rand:Hausrand|undefined;
   let dreiecke=0;
   if(akte.vorlage) {
     const nummer=akte.haus;
@@ -290,6 +290,10 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     const alt=await lader.parseAsync(await lese('/hausbau/'+akte.name+'-r8-nah.glb'),'/hausbau/');
     anschluss=alt.scene.userData;
     alt.scene.traverse(o=>{if(o instanceof THREE.Mesh) o.geometry.dispose();});
+    if(akte.rand && probe.pflanzen && !istAus('gras')) {
+      rand=Hausrand.parse((await import(`../../content/hausblaetter/zuschnitte/hausrand-${akte.haus}.json`)).default);
+      garten=await (await import('../world/reihengarten.js')).ladeVorlagerand(lader,akte.haus,rand.rand,true,rand.wiese);
+    }
   }
   if(b.spiel.name!==akte.name || b.spiel.gebaeude!==akte.haus || b.spiel.region!==ort.region)
     throw Error('Falscher Hausanschluss');
@@ -340,7 +344,7 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
   });
   gruppe.add(schatten);
   const stufen=[{gruppe,stoffe:[...stoffe],bereich:new THREE.Vector2(0,1),tiefe}];
-  return {b,teile,tritt,stufen,probe,funde:[],efeu:undefined,laub:undefined,garten,vorlage:{licht,grenzen:daten?.grenzen}};
+  return {b,teile,tritt,stufen,probe,funde:[],efeu:undefined,laub:undefined,garten,vorlage:{licht,grenzen:daten?.grenzen ?? rand?.grenzen,wiese:rand?.wiese}};
 }
 
 /** Diese Schalter kleiden nur die Umgebung der Ortsprobe, im Spiel gelten sie ohnehin. */
@@ -353,10 +357,10 @@ export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
   const modelle: Modell[] = [];
   const probe = hausprobe(suche);
   const parameter=new URLSearchParams(suche);
-  const ort=ortsakten.find(a=>a.hausbau && a.region===region &&
+  const orte=ortsakten.filter(a=>a.hausbau && a.region===region &&
     [...new URLSearchParams(a.spiel.schalterNachher.join('&'))].every(([k,v])=>UMGEBUNG.has(k)||parameter.get(k)===v));
-  if (ort) {
-    try {
+  if (orte.length) {
+    for (const ort of orte) try {
       modelle.push(await ladeVorlage(ort,probe,blaetter));
     } catch (e) {
       console.warn(ort.id+' nicht vollständig, Bestand bleibt stehen',e);
@@ -467,18 +471,28 @@ function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortsla
   const lagen = haeuser.map(h=>h.lage);
   const boden = hausanschluss(welt,feld,lagen);
   for (const haus of haeuser) setzeSchutt(haus,boden);
-  const rand=haeuser[0].modell.vorlage?.grenzen;
-  if(rand) return {haeuser,koerper,tueren,Schicht,pflanzen,
-    feld:{...boden,haussaum:(x:number,z:number)=>imFeld(lagen[0],x,z,rand.wiese)}};
+  // Vorlagen mit eigenem Rand halten nur ihre Wiese frei, alle übrigen Häuser ihren Saum und Vorplatz.
+  const raender=haeuser.flatMap(({lage,modell:{vorlage}})=>{
+    const wiese=vorlage?.grenzen?.wiese ?? vorlage?.wiese?.feldM;
+    return wiese ? [{lage,wiese,randM:vorlage?.wiese?.randM ?? 0}] : [];
+  });
+  const uebrige=haeuser.filter(h=>!h.modell.vorlage?.grenzen?.wiese).map(h=>h.lage);
+  const saum=freierHaussaum(uebrige);
   return { haeuser, koerper, tueren, Schicht, pflanzen,
-    feld: { ...boden, haussaum:freierHaussaum(lagen), hausboden:hausboden(lagen) } };
+    feld: { ...boden, haussaum:raender.length
+      ? (x:number,z:number)=>raender.some(r=>imFeld(r.lage,x,z,r.wiese,r.randM)) || saum(x,z) : saum,
+    ...(uebrige.length && { hausboden:hausboden(uebrige,l=>haeuser.find(h=>h.lage===l)?.modell.vorlage?.wiese) }) } };
 }
 export type Hausbestand = ReturnType<typeof aufstellen>;
 
-function imFeld(l:Hauslage,x:number,z:number,[links,rechts,hinten,vorn]:number[]) {
+function imFeld(l:Hauslage,x:number,z:number,[links,rechts,hinten,vorn]:number[],randM=0) {
   if(Math.abs(x-l.mx)+Math.abs(z-l.mz)>2*(rechts-links+vorn-hinten)) return false;
   const [u,v]=l.lokal(x,z);
-  return u>=links && u<=rechts && v>=hinten && v<=vorn;
+  const tief=Math.min(u-links,rechts-u,v-hinten,vorn-v);
+  if(tief<0 || tief>=randM) return tief>=0;
+  // Weicher Rand: je Standort ein fester Wert aus der Lage, kein Zufallsstrom.
+  const n=Math.sin(x*127.1+z*311.7)*43758.5453;
+  return n-Math.floor(n)<tief/randM;
 }
 
 /** D229-Farne gehen in die vorhandenen Wind- und Instanzpuffer der Welt. */
@@ -496,8 +510,8 @@ function pflanzen(haeuser: Haus[], props: PropInstanz[], feld: HoehenFeld) {
       return u < -b.laube.tiefe || u > b.laenge+b.ueberstand || v < -b.breite/2-b.ueberstand
         || v > b.breite/2+b.laube.tiefe+b.tuer.breite;
     });
-    if (modell.probe.pflanzen && b.laube.tiefe>0) props.push(...hausfarne(l,feld));
-    else if (modell.garten) props.push(...modell.garten.farne(l,feld));
+    if (modell.garten) props.push(...modell.garten.farne(l,feld));
+    else if (modell.probe.pflanzen && b.laube.tiefe>0) props.push(...hausfarne(l,feld));
     if (modell.probe.stoff && modell.probe.glas) {
       const baeume = spiegelbaeume(l,props);
       for (const s of modell.stufen) for (const m of s.stoffe) {
@@ -576,14 +590,15 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
   const bau = useMemo(()=>{
     const { tritt,dach,matrix } = hausauflage(haus);
     const zeit = { value:0 };
-    const gruen = l.b.laube.tiefe===0
+    // Ein eigener Garten ersetzt den Saum des Hausblatts.
+    const gruen = haus.modell.garten || l.b.laube.tiefe===0
       ? haus.modell.garten?.baue(l,feld,zeit,probe.schatten,blende,krautMaterial) ?? { gruppe:new THREE.Group(), entsorge() {} }
       : haussaum(l,feld,zeit,stufen[0].bereich,blende,krautMaterial,probe.pflanzen && !istAus('gras'),probe.pflanzen);
     return { tritt,dach,matrix,zeit,gruen };
   },[haus,feld,l,stufen,probe]);
   useLayoutEffect(()=>{
     const nr = l.b.spiel.gebaeude, id = 'hausbau/'+nr;
-    const platten='platten' in bau.gruen && bau.gruen.platten instanceof THREE.BufferGeometry ? [bau.gruen.platten] : [];
+    const platten='platten' in bau.gruen && bau.gruen.platten instanceof THREE.BufferGeometry && bau.gruen.platten.index?.count ? [bau.gruen.platten] : [];
     const abmelden = trittflaeche(feld).anmelden([bau.tritt,...platten],true);
     kameradach?.erfasse(bau.dach,-1,nr);
     regenschutz?.erfasse(bau.dach,id);

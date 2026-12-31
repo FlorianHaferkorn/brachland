@@ -2,6 +2,7 @@
  * liste.json enthält Ziel→Quelle unter karte und nullbasierte Bereiche [von,bis).
  * 100style mit 30 Hz, CMU mit 60 Hz aus 120 Hz. Keine Änderungen am Spiel.
  */
+import {pathToFileURL} from 'node:url';
 import {tsImport} from 'tsx/esm/api';
 import {NodeIO, PropertyType} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
@@ -32,7 +33,7 @@ for(const s of seiten) for(const [k,q] of Object.entries({clavicle:'Collar',uppe
 const namen=Object.keys(standard);
 
 // Nur Hierarchie, Kanalreihenfolge und endliche Zahlen aus BVH lesen.
-function einlesen(datei,karte,raster=30){
+function einlesen(datei,karte,raster=30,mitOrten=false){
   const [kopf,daten]=readFileSync(datei,'utf8').split(/\bMOTION\s+/);
   const stapel=[], gelenke=new Map();
   let aktuell,anzahl=0;
@@ -41,6 +42,7 @@ function einlesen(datei,karte,raster=30){
     if(['ROOT','JOINT','End'].includes(typ)){
       aktuell={name,vater:stapel.at(-1),start:anzahl};
       if(typ!=='End') gelenke.set(name,aktuell);
+      else if(mitOrten) aktuell.vater.ende=aktuell;
     }else if(typ==='{') stapel.push(aktuell);
     else if(typ==='}') stapel.pop();
     else if(typ==='OFFSET') aktuell.ort=new V(...[name,...rest].map(Number));
@@ -66,7 +68,24 @@ function einlesen(datei,karte,raster=30){
         new V(...['X','Y','Z'].map(x=>wert(x+'position'))).multiplyScalar(faktor);
     }
     const p=ziel('pelvis').p;
-    return {p,orte:raster===120?Object.fromEntries(namen.map(k=>[k,ziel(k).p])):undefined,q:Object.fromEntries(namen.map(k=>[k,ziel(k).q])),f:seiten.map(s=>minus(ziel('foot_'+s).p,p)),
+    const orte=raster===120||mitOrten?Object.fromEntries(namen.map(k=>[k,ziel(k).p])):undefined;
+    const q=Object.fromEntries(namen.map(k=>[k,ziel(k).q]));
+    if(mitOrten)for(const s of seiten){
+      const hand=ziel('hand_'+s);
+      // CMU 40_10, Rohbild 2000 (ab 0, 120 Hz), rechts, ZYX in Grad:
+      // Hand = 0/0/24,4285. Erst FingerBase am selben Ort liefert
+      // −66,6983/41,1656/−56,8022 bis HandIndex1. Weltrotation
+      // einschließlich beider Gelenke, vor der eigentlichen Fingerbeuge.
+      if(!hand.ende){
+        const basis=gelenke.get((s==='l'?'Left':'Right')+'FingerBase');
+        if(basis?.vater!==hand||basis.ort.lengthSq()!==0) throw Error('CMU-Handbindung '+datei);
+        q['hand_'+s]=basis.q;
+      }
+      orte['middle_01_'+s]=hand.ende
+        ? hand.ende.ort.clone().multiplyScalar(faktor).applyQuaternion(hand.q).add(hand.p)
+        : gelenke.get((s==='l'?'Left':'Right')+'HandIndex1').p;
+    }
+    return {p,orte,q,f:seiten.map(s=>minus(ziel('foot_'+s).p,p)),
       links:minus(ziel('upperarm_l').p,ziel('upperarm_r').p)};
   });
   return {bilder,hz,faktor};
@@ -556,6 +575,15 @@ function schreibe(name,B,hz=30,offen=false){
     }));
   }
 }
+// D1711 · Derselbe Parser und dieselbe Beinlängenskalierung. Im Import
+// weder den alten Lauf starten noch Dateien in .cache anlegen.
+export function bewohnerQuelle(datei, istCmu) {
+  return einlesen(datei, istCmu ? cmu : standard, 30, true);
+}
+export const bein = a + b;
+export {namen, differenz, um, richtung, seiten, minus};
+
+if(process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href){
 // Ohne Liste erzeugt der erste Lauf die bearbeitbare Standardauswahl.
 mkdirSync(ordner,{recursive:true});
 if(!existsSync(ordner+'liste.json')){
@@ -839,3 +867,4 @@ const bericht=[
 ].join('\n\n');
 writeFileSync(ordner+'BERICHT.md',bericht+'\n');
 console.log(neue.length,'Clips geprüft, maximales Gleiten in mm:',Math.max(...neue.map(r=>r.gleitenMm)));
+}
