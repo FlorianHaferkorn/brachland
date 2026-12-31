@@ -2,7 +2,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FLUTPEGEL } from '../world/flutpegel.js';
+import { FELDOFFEN, FLUTPEGEL } from '../world/flutpegel.js';
 import type { Wehrbau } from '../world/wehrbau.js';
 import { hofStrauchMaterial, landschaftsStrauchGeometrie } from '../world/hofstrauch.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
@@ -73,13 +73,13 @@ vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(i
 }
 /** D1786: Wasser zwischen den Stämmen, nur auf der trockenen Seite. Fällt der See unter den Austritt, versiegt der Strahl. Ein Aufruf für alle Strahlen samt Gischt. */
 /** `tief`: zweiter Durchgang nur für die Tiefe. Ohne ihn verdunkelt der Schattenpass das Wasser nach dem Holz dahinter und lässt dessen Kanten als helle Punktreihen stehen (D1788). */
-function strahlstoff(spiegel: number, tief = false) {
+function strahlstoff(spiegel: number, feldgrenzen: readonly [number, number], tief = false) {
   const uhr = { value: 0 }, m = new THREE.MeshStandardMaterial({ color: '#dfe4e2', roughness: .45, transparent: true, depthWrite: tief, colorWrite: !tief, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
-    s.uniforms.wehrUhr = uhr; s.uniforms.wehrTiefe = { value: tief ? 1 : 0 }; s.uniforms.wehrPegel = { value: FLUTPEGEL };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lauf; varying vec3 vLauf; varying vec2 vStrahl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLauf = lauf; vStrahl = uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLauf; varying vec2 vStrahl; uniform float wehrUhr; uniform float wehrPegel[2]; uniform float wehrTiefe;${RAUSCHEN}`).replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
-      { float druck = smoothstep(.0,.55,${spiegel.toFixed(2)}-wehrPegel[1]-vLauf.x), quer = abs(vStrahl.x-.5)*2., a; if (druck < .01) discard;
+    s.uniforms.wehrUhr = uhr; s.uniforms.wehrTiefe = { value: tief ? 1 : 0 }; s.uniforms.wehrPegel = { value: FLUTPEGEL }; s.uniforms.wehrOffen = { value: FELDOFFEN };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lauf; varying vec3 vLauf; varying vec2 vStrahl; varying float vFeldZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLauf = lauf; vStrahl = uv; vFeldZ = position.z;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLauf; varying vec2 vStrahl; varying float vFeldZ; uniform float wehrOffen[3]; uniform float wehrUhr; uniform float wehrPegel[2]; uniform float wehrTiefe;${RAUSCHEN}`).replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      { float druck = smoothstep(.0,.55,${spiegel.toFixed(2)}-wehrPegel[1]-vLauf.x), quer = abs(vStrahl.x-.5)*2., a; druck *= 1.-smoothstep(.02,.20,vFeldZ > ${feldgrenzen[0].toFixed(2)} ? wehrOffen[0] : vFeldZ > ${feldgrenzen[1].toFixed(2)} ? wehrOffen[1] : wehrOffen[2]); if (druck < .01) discard;
         if (vLauf.y < .5) { float w = vLauf.z, zeit = vStrahl.y*mix(1.1,.42,w)-wehrUhr*2.2; float faden = wehrN(vec2(vStrahl.x*mix(6.,11.,w)+vStrahl.y*.13,zeit))*.55+wehrN(vec2(vStrahl.x*mix(15.,31.,w),zeit*1.7))*.45;
           a = smoothstep(mix(.10,.40,w),mix(.36,.70,w),faden+.22*(1.-quer))*(1.-smoothstep(.55,1.,quer+.45*(faden-.5)))*smoothstep(0.,.06,w)*(1.-smoothstep(.62,.98,w+.34*(faden-.5))); diffuseColor.rgb = mix(vec3(.62,.66,.65), vec3(1.), smoothstep(.28,.60,faden)); }
         else { float n = wehrN(vec2(vStrahl.x*3.1+vLauf.z*9.,vStrahl.y*2.3-wehrUhr*.55))*.65+wehrN(vec2(vStrahl.x*7.3-vLauf.z*5.,vStrahl.y*5.1-wehrUhr*1.1))*.35;
@@ -117,7 +117,7 @@ function bewuchsnetze(bewuchs: readonly Bewuchs[]): THREE.InstancedMesh[] {
 function dachstoff(): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ map: karte('roof_tiles_14-Diffuse', true), normalMap: karte('roof_tiles_14-nor_gl'), roughness: .8, color: new THREE.Color(1.35, 1.08, .95), side: THREE.DoubleSide }); }
 
 export function Wehrbild({ bau, spiegel, achse = 0, huette }: { /** D1786: Beton und Stahl des Schieberhauses gehen in dieselben zwei Aufrufe. */ huette?: Wehrhuette; bau: Wehrbau | Wehrziel; spiegel: number; /** Lage der Achse in x, trennt Seeseite und Rückseite. */ achse?: number }) {
-  const strahl = useMemo(() => ('strahlen' in bau ? { bild: strahlstoff(spiegel), tief: strahlstoff(spiegel, true) } : null), [bau, spiegel]);
+  const strahl = useMemo(() => ('strahlen' in bau ? { bild: strahlstoff(spiegel, bau.feldgrenzen), tief: strahlstoff(spiegel, bau.feldgrenzen, true) } : null), [bau, spiegel]);
   const gruppe = useMemo(() => {
     const g = new THREE.Group(); g.name = 'Wehrbau';
     for (const [name, geo, stoff] of [['Beton', 'steine' in bau ? mergeGeometries([bau.beton, bau.steine, ...(huette ? [huette.beton] : [])])! : bau.beton, betonstoff(spiegel, 'steine' in bau ? { achse, deck: bau.deck, flicken: bau.flicken } : undefined)], ['Stahl', huette ? mergeGeometries([bau.stahl, huette.stahl])! : bau.stahl, stahlstoff('steine' in bau, huette?.tuer)]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }

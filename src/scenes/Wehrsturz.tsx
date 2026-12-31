@@ -59,15 +59,15 @@ function sturzstoff(X: number, felder: readonly number[], weite: number, werte: 
       { vec2 p = vSturz.xz; p.y += ZUG*max(p.x-ACHSE,0.); float v = vArt.y, nah = 1.-smoothstep(.02,.09,length(fwidth(p)));
         float zug = sZug(p*vec2(.55,1.7),v*.55)*.55+sZug(p*vec2(1.5,4.3)+3.,v*1.5)*.30+mix(.5,sN((p-vec2(v*sturzUhr*.0,0.))*9.+sturzUhr*vec2(-3.,.4)),nah)*.15;
         float saum = 1.-smoothstep(.04,.30,vSturz.y);
-        sSchaum = clamp(smoothstep(.62-.52*vArt.x,.86-.46*vArt.x,zug)*(.35+.75*vArt.x)+.5*saum*smoothstep(.40,.62,zug),0.,1.);
+        sSchaum = clamp(smoothstep(.62-.27*vArt.x,.86-.24*vArt.x,zug)*(.35+.55*vArt.x)+.5*saum*smoothstep(.40,.62,zug),0.,1.);
         vec3 schluff = mix(${FLUTSCHLUFF.flach},${FLUTSCHLUFF.tief},smoothstep(.2,1.8,vSturz.y))*(.8+.5*zug);
         // Schaum im Schlammwasser ist nie reinweiss.
-        diffuseColor.rgb = mix(schluff,vec3(.80,.77,.71),sSchaum); diffuseColor.a = smoothstep(.015,.14,vSturz.y)*mix(.93,1.,sSchaum)*(1.-smoothstep(ENDE-9.,ENDE-1.,vSturz.x)); }`)
+        diffuseColor.rgb = mix(schluff,vec3(.56,.515,.44),sSchaum); diffuseColor.a = smoothstep(.015,.14,vSturz.y)*mix(.93,1.,sSchaum)*(1.-smoothstep(ENDE-9.,ENDE-1.,vSturz.x)); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.16,.75,sSchaum);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 p = vSturz.xz; p.y += ZUG*max(p.x-ACHSE,0.); float v = vArt.y, e = .09, k = .5+.8*vArt.x, h = sZug(p*vec2(1.1,2.6),v*1.1), hx = sZug((p+vec2(e,0.))*vec2(1.1,2.6),v*1.1), hz = sZug((p+vec2(0.,e))*vec2(1.1,2.6),v*1.1);
         normal = normalize(normal + mat3(viewMatrix)*vec3(h-hx,0.,h-hz)*k*(1.-smoothstep(.05,.25,length(fwidth(p))))*1.6); }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n #if NUM_HEMI_LIGHTS > 0\n totalEmissiveRadiance += diffuseColor.rgb*hemisphereLights[0].skyColor*.10*sSchaum;\n #endif');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n #if NUM_HEMI_LIGHTS > 0\n totalEmissiveRadiance += diffuseColor.rgb*hemisphereLights[0].skyColor*.06*sSchaum;\n #endif');
   };
   m.customProgramCacheKey = () => `wehr-sturz-1788-${X}-${felder}-${weite}`; return m;
 }
