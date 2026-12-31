@@ -396,7 +396,7 @@ owns: *.test.ts
 | `eimer.test.ts` | D867 · Verschütten, Abstellen, Abgeben und Ausschütten, wer getrunken hat, Geleit des Burschen, Zweige im Gespräch der Magd. |
 | `tageswege.test.ts` | D1493–D1495 · Alle Fußwege, Abendgänge und Wanderstationen gegen Gewässer, Steilhang, Häuser, Zäune und Stämme. Ankünfte aus Lauflänge und Tempo. |
 | `bewohner-alltag.test.ts` | D1100, D1102 · Tagesabläufe in allen drei Regionen: jeder Fußweg ist in der Welt frei, niemand springt oder verschwindet, Uhrzeiten passen zu den Texten; „Abholen“ zeigt auf den Geber. D1205: drei Wege halten Abstand von Büschen. |
-| `baukasten.test.ts` | D1771 · Kein Gegenstand wird ein weiteres Mal gebaut, jede Stelle im Register gibt es, jedes Stubenmodell gehört zu einem Stück, Gegenprobe mit zweitem Rucksack. |
+| `stammstuecke.test.ts` | D1771 · Kein Gegenstand wird ein weiteres Mal gebaut, jede Stelle im Register gibt es, jedes Stubenmodell gehört zu einem Stück, Gegenprobe mit zweitem Rucksack. |
 | `gespraeche-auftraege.test.ts` | D919, D1102 · Sechzehn Auftragsgespräche: alle Wege enden, Zusage nimmt den richtigen Auftrag an, zweites Ansprechen und erledigte Aufträge geben das Ortsfenster frei. D1726 vergleicht Antwortfolgen und prüft das Gedächtnis. |
 | `bewohner.test.ts` | D862, D863 · Gespräch, Gedächtnis, Tageslauf, Uhr, Spielstand; Rückkehr in vier Ausgängen, 60 Zufallsläufe ohne wörtliche Wiederholung. |
 | `nachlauf.test.ts` | D1204 · Nach einem Halt holt jeder Bewohner auf seinem eigenen Weg auf, nicht in der Luftlinie; an allen eingetragenen Wegen. |

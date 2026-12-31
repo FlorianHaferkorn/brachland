@@ -378,11 +378,31 @@ export const Hausvorlage = z.object({
   grenzen:z.object({wald:pflanzfeld,lichtung:pflanzfeld.optional(),gruen:pflanzfeld,wiese:pflanzfeld}).strict(),
   efeu:z.object({farbe:hausTon,rauheit:anteilHaus,durchlicht:anteilHaus,karte:z.string().regex(/^[a-z0-9-]+$/)}).strict(),
 }).strict();
+/** D1765. Umfeld eines Hauses, dessen Efeu und Vorplatz aus dem Hausblatt kommen. `wiese` ersetzt den Grasteppich
+ * im Feld (links, rechts, hinten, vorn in Hausmetern) durch Halme aus dem Seed und den Boden der Blender-Szene. */
+const Hauswiese = z.object({
+  feldM:z.tuple([z.number(),z.number(),z.number(),z.number()]).refine(([l,r,h,v])=>l<r && h<v),
+  /** Auf dieser Breite löst sich der alte Grasteppich am Feldrand auf. */
+  randM:hausMeter,
+  saat:z.number().int(), halme:z.number().int().positive(), ton:hausTon,
+  /** Kleinster und größter Wuchs je Fleck gegenüber der Blender-Szene. Dort ist der Hof eben und wird flach gesehen, im Spiel
+   * fällt der Hang ab und man blickt von oben zwischen die Halme. */
+  wuchs:z.tuple([z.number().positive(),z.number().positive()]).refine(([a,b])=>a<=b),
+  /** Kiesstreifen unter der Traufe. Die Fahrspur der Blender-Szene entfällt, dort liegt im Spiel der echte Weg. */
+  kiesM:hausMeter,
+  /** Mittlere Bodenfarben, Scan mal Ton, linear. `unterGras`: Anteil von Himmel und Sonne, der durch die Halme bis zum Boden kommt. */
+  boden:z.object({gras:hausTon,laub:hausTon,kies:hausTon,unterGras:z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])}).strict(),
+}).strict();
+export type Hauswiese = z.infer<typeof Hauswiese>;
+export const Hausrand = Hausvorlage.omit({efeu:true}).extend({
+  grenzen:Hausvorlage.shape.grenzen.omit({wiese:true}).strict(), wiese:Hauswiese.optional(),
+}).strict();
+export type Hausrand = z.infer<typeof Hausrand>;
 export type Hausvorlage = z.infer<typeof Hausvorlage>;
 export const Vorlagerand = z.object({
   orte:z.record(z.string(),z.array(z.tuple([z.number(),z.number(),z.number(),z.number(),hausMeter]))),
-  platten:z.array(z.array(z.tuple([z.number(),z.number(),z.number()])).length(64)).length(12),
-  horste:z.array(z.tuple([z.number(),z.number(),z.number()])).length(13),
+  platten:z.array(z.array(z.tuple([z.number(),z.number(),z.number()])).length(64)).refine(p=>p.length===12 || !p.length,'Zwölf Trittplatten oder keine'),
+  horste:z.array(z.tuple([z.number(),z.number(),z.number()])).refine(h=>h.length===13 || !h.length,'Dreizehn Horste oder keine'),
   /** D1730: Himmelsöffnung im Bestand auf einem Raster in Hausmetern, Reihenfolge Höhe, v, u. */
   himmel:z.object({quelle:z.string().min(3),von:z.tuple([z.number(),z.number()]),schrittM:hausMeter,
     spalten:z.number().int().min(2),zeilen:z.number().int().min(2),
@@ -3762,7 +3782,7 @@ export type Wildwuchsplan = z.infer<typeof Wildwuchsplan>;
 
 /** D1771: Jeder Gegenstand hat ein Stammstück, Orte und Figuren rufen es als Variante auf. */
 const bauort=z.string().regex(/^(src|tools)\/[^#]+#\w+$|^public\/.+\.glb$/);
-export const Baukasten=z.object({stuecke:z.array(z.object({
+export const Stammstuecke=z.object({stuecke:z.array(z.object({
   id:z.string().min(1),
   /** Weitere Namen desselben Gegenstands. Unter ihnen darf nichts neu gebaut werden. */
   auch:z.array(z.string()),

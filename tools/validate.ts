@@ -3,7 +3,7 @@ import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { Reihengarten } from '../src/data/reihengarten.js';
-import { Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
+import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
 import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
@@ -57,7 +57,7 @@ const REIHENENDE = JSON.parse(readFileSync('content/hausblaetter/zuschnitte/sied
 const alsEfeu = { safeParse: (x: unknown) => Reihenende.safeParse({ ...REIHENENDE, efeu: x }) };
 const ZUSCHNITTE: Record<string, { safeParse: (x: unknown) => any }> = {
   siedlung: Reihenende, bewuchs: alsEfeu, kernlaub: alsEfeu, trauflaub: alsEfeu, efeudach: Laubgruppen1018, laubgruppen: Laubgruppen1018, trieblage: Laubgruppen1018,
-  laubinseln: Laubinseln1018, reihengarten: Reihengarten, reihenlicht: Reihenlicht, vorlage: Hausvorlage, vorlagerand: Vorlagerand,
+  laubinseln: Laubinseln1018, reihengarten: Reihengarten, reihenlicht: Reihenlicht, vorlage: Hausvorlage, hausrand: Hausrand, vorlagerand: Vorlagerand,
 };
 pruefe('content/hausblaetter/zuschnitte', Reihenende, f => ZUSCHNITTE[f.split('-')[0]!]);
 const hausnamen = new Set<string>(), hausorte = new Set<string>();
