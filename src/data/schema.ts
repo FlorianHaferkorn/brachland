@@ -784,6 +784,11 @@ export const Ort = z.object({
    * Angabe kein Raum — etwa wo der Bewohner vor dem Tor sitzt.
    */
   innen: z.enum(['stube', 'wirtsstube', 'stadel', 'schuppen', 'werkstatt']).optional(),
+  /**
+   * Haus, in dem der Raum liegt (D1801): Index in `welt.gebaeude` der Region. Nur eine Zuordnung für Maße
+   * und Lage, das Haus draußen ändert sich davon nicht. `validate` prüft, dass es am Ort steht.
+   */
+  gebaeude: z.number().int().nonnegative().optional(),
   /** Was der Bewohner abends im Wirtshaus sagt (D178). Ohne Angabe gilt `text`. */
   textAbend: z.string().max(240).optional(),
   /**

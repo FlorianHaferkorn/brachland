@@ -2,6 +2,7 @@
   "id": "terrasse-saal",
   "region": "oental",
   "innen": "stube",
+  "gebaeude": 1719,
   "art": "zuflucht",
   "name": "Saal auf der Terrasse",
   "ort": [47.73922416, 12.09038685],
