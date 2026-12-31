@@ -153,6 +153,8 @@ export const WELSFEIN = an('tierfein') || STAUBECKEN_AN && WELSVORGABE && suche.
 export const GROSSER_WELS = STAUBECKEN_AN && WELSFEIN;
 /** D1366 (`?flut=1`, Rohfassung): Der Flussvater staut nicht einen Teich, sondern den Talboden am Wehr (Flo, 26.12.2026: „alles ist überschwemmt“). */
 export const FLUT_AN = GROSSER_WELS && an('flut');
+/** D1780: Betonwehr am Riegel der Flut; `?wehr=0` zeigt den Stand davor, nur den Verhau aus Bäumen. */
+export const WEHRBAU_AN = suche.get('wehr') !== '0';
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
 export const WALDWUCHS_AN = weltteil('waldwuchs') || an('waldwuchs');
 

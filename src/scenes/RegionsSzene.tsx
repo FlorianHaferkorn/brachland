@@ -146,6 +146,8 @@ import { baueUferholz } from '../world/uferholz.js';
 import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm } from '../world/treibholz.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
+import { baueWehr } from '../world/wehrbau.js';
+import { Wehrbild } from './Wehrbau.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
 import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js';
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
@@ -7985,6 +7987,8 @@ export function RegionsSzene({
   }, [welt, terrain, basisfeld, feld, hausbestand, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
   const flutholz = useMemo(() => treibholz(feld), [feld]);
+  /** D1780: Betonwehr am Riegel der Flut. */
+  const wehrbau = useMemo(() => baueWehr(feld), [feld]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
   const { kollision, siedlungsreste } = useMemo(() => {
@@ -7994,8 +7998,9 @@ export function RegionsSzene({
     if (klause) feldtest.ergaenze(klause.sperren);
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
     if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, flutholz));
+    if (wehrbau) feldtest.ergaenze(wehrbau.sperren);
     return { kollision: feldtest, siedlungsreste: orte };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld, hausbestand]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, wehrbau, feld, hausbestand]);
 
 
   // Ohne Startposition steht der Spieler im Ursprung (y = 0) — im Œntal sind das
@@ -8286,6 +8291,7 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {flutholz.length > 0 && <Flutgang feld={feld} offen={ausgelaufen} />}
+      {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
         <Regentenort ort={regentOrt} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
