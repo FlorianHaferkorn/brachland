@@ -14,6 +14,8 @@ export function wehrtexte(text: string): Wehrtexte {
   if (!tafel || !zaehlung) throw new Error('Stauwehr: Tafel oder Fischzählung fehlt im Fundtext');
   return { tafel: tafel.split(/(?<=\.) /), zaehlung: zaehlung.trim().split(/(?<=kg)\. ?/).filter(Boolean) };
 }
+/** Schriftgrad, mit dem die längste Zeile in die Breite passt: Versalien laufen im Mittel .60 Geviert, mit Reserve .64. */
+const passend = (zeilen: readonly string[], breite: number, hoechstens: number) => Math.min(hoechstens, breite / (.64 * Math.max(...zeilen.map(t => t.length))));
 /** Meldungen in Grossbuchstaben aus einem Ortstext, ohne den Punkt am Ende. */
 export const meldungen = (text: string): string[] => [...text.matchAll(/(?<=[.!?] )([A-ZÄÖÜ]{3,}(?: [A-ZÄÖÜ\d]+)*)(?=\.)/g)].map(m => m[1]!);
 
@@ -28,7 +30,7 @@ export function blechtafel(c: Stift, b: number, h: number, zeilen: readonly stri
   // Zu lange Zeilen brechen am Wort um, damit die Schrift gross bleibt.
   const kurz = zeilen.flatMap(t => { if (t.length <= 24) return [t]; const w = t.split(' '), aus = ['']; for (const s of w) { const l = aus.at(-1)!; if ((l + ' ' + s).trim().length > 22) aus.push(s); else aus[aus.length - 1] = (l + ' ' + s).trim(); } return aus; });
   c.fillStyle = '#9aa09c'; c.fillRect(0, 0, b, h); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(38,40,36,.08)'); g.addColorStop(1, 'rgba(58,40,24,.40)'); c.fillStyle = g; c.fillRect(0, 0, b, h);
-  const s = h * .86 / (kurz.length + .35), gr = Math.min(s * .66, h * .15), y0 = h * .07; c.fillStyle = '#2b3438'; c.fillRect(0, 0, b, y0 + s * 1.12);
+  const s = h * .86 / (kurz.length + .35), gr = passend(kurz, b * .85, Math.min(s * .66, h * .15)), y0 = h * .07; c.fillStyle = '#2b3438'; c.fillRect(0, 0, b, y0 + s * 1.12);
   c.textAlign = 'left'; c.textBaseline = 'middle'; kurz.forEach((t, i) => { c.fillStyle = i ? '#22282a' : '#c9cfcb'; c.font = `${i ? 600 : 700} ${gr}px "Segoe UI", Arial, sans-serif`; c.fillText(t, b * .085, y0 + s * (i ? i + .85 : .5), b * .85); });
   platzer(c, b, h, 46, b * .010, saat, '#5b3420'); platzer(c, b, h, 12, b * .022, saat + 1, '#47291b');
   for (const [x, y] of [[.03, .05], [.97, .05], [.03, .95], [.97, .95]] as const) { const r = c.createRadialGradient(b * x, h * y, 1, b * x, h * y, b * .06); r.addColorStop(0, '#2a1a12'); r.addColorStop(.2, 'rgba(92,48,26,.9)'); r.addColorStop(1, 'rgba(92,48,26,0)'); c.fillStyle = r; c.fillRect(b * x - b * .06, h * y - b * .06, b * .12, b * .12); }
@@ -86,7 +88,7 @@ export function bestandsanzeige(c: Stift, b: number, h: number, zeilen: readonly
     const y0 = h * .17; c.fillStyle = '#14262f'; c.fillRect(0, 0, b, y0); c.strokeStyle = '#6f93a6'; c.lineWidth = h * .014; c.beginPath(); for (let k = 0; k <= 32; k++) c.lineTo(b * (.035 + .075 * k / 32), h * (.075 - .032 * Math.sin(k / 32 * 6.283))); c.stroke(); c.fillStyle = '#6f93a6'; c.fillRect(b * .035, h * .122, b * .075, h * .014);
     // Bestand als Verlauf: eine Kurve, die auf die Nulllinie fällt.
     c.strokeStyle = 'rgba(111,147,166,.45)'; c.lineWidth = Math.max(1, h * .006); c.beginPath(); c.moveTo(b * .05, h * .92); c.lineTo(b * .95, h * .92); c.stroke(); c.strokeStyle = '#8fb0c0'; c.lineWidth = h * .010; c.beginPath(); for (let k = 0; k <= 60; k++) { const t = k / 60; c.lineTo(b * (.05 + .9 * t), h * (.92 - .13 * (t < .62 ? 1 - .1 * t + .05 * Math.sin(t * 31) : Math.max(0, 1 - (t - .62) * 9) * .9))); } c.stroke();
-    c.fillStyle = '#e4eef2'; c.textAlign = 'left'; c.textBaseline = 'middle'; const g = Math.min(h * .22, h * .5 / zeilen.length); zeilen.forEach((t, k) => { c.font = `600 ${g}px "Segoe UI", Arial, sans-serif`; c.fillText(t, b * .05, y0 + (h * .60) * (k + .5) / zeilen.length, b * .9); });
+    c.fillStyle = '#e4eef2'; c.textAlign = 'left'; c.textBaseline = 'middle'; const g = passend(zeilen, b * .9, h * .22); zeilen.forEach((t, k) => { c.font = `600 ${g}px "Segoe UI", Arial, sans-serif`; c.fillText(t, b * .05, y0 + (h * .60) * (k + .5) / zeilen.length, b * .9); });
   }
   // Tote Spalten und Zeilen, dunkle Ecke, Staub.
   for (let k = 0; k < 7; k++) { c.fillStyle = k % 3 ? 'rgba(0,0,0,.85)' : `rgba(150,190,205,${an ? .5 : .14})`; c.fillRect(Math.floor(b * (.52 + .47 * z())), 0, 1 + Math.floor(z() * 2), h); } c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(0, Math.floor(h * .655), b, 2);
