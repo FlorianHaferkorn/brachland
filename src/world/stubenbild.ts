@@ -119,13 +119,14 @@ export async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stel
   const lader = new GLTFLoader();
   if (entpacken) lader.setMeshoptDecoder(MeshoptDecoder);
   const { scene } = await lader.parseAsync(daten, '');
-  if (signal.aborted) { entsorgeRaum(scene); return; }
+  if (signal.aborted) { entsorgeRaum(scene); return null; }
   scene.position.set(x, y, z);
   scene.rotation.y = winkel;
   scene.traverse(o => {
     if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
   });
   b.gruppe.add(scene);
+  return scene;
 }
 
 /** Die drei Dorfbilder sind Bestand. Das Höhenfeld steckt im Blaukanal der Reliefkarte. */

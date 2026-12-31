@@ -60,14 +60,15 @@ for (const id of (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(
     const f = new Error().stack!.split('\n').slice(2).map(z => /at (?:new )?(?:Object\.)?([\w.<>-]+)? ?\(?.*?:(\d+):(\d+)\)?$/.exec(z)).filter(Boolean) as RegExpExecArray[];
     let i = -1; f.forEach((x, j) => { if (STUECKE.has(x[1]!) && !['stelle', 'lehne', 'baueEinrichtung'].includes(x[1]!)) i = j; });
     herkunft.set(n, i < 0 ? 'frei@' + (f.map(x => x[2]).find(z => Number(z) > RAUM_AB && Number(z) < RAUM_BIS) ?? '?') + ':' + (f.find(x => Number(x[2]) > RAUM_AB && Number(x[2]) < RAUM_BIS)?.[3] ?? '') : ['wohnraum', 'bretterraum'].includes(f[i][1]) ? 'raum' : `${f[i][1]}@${f[i + 1]?.[2]}:${f[i + 1]?.[3]}`); return n; } as any;
-  const { bau, plaetze } = baueEinrichtung(art, id, stube.fenster); Stubenbau.prototype.teil = alt; bau.gruppe.updateMatrixWorld(true);
+  const { bau, plaetze, stand } = baueEinrichtung(art, id, stube.fenster); Stubenbau.prototype.teil = alt; bau.gruppe.updateMatrixWorld(true);
   const st = new Map<string, Stueck>();
   const dazu = (n: string, k: Koerper) => { const s = st.get(n) ?? { name: n, k: [], box: new THREE.Box3() }; s.k.push(k); s.box.union(k.box); st.set(n, s); };
   bau.gruppe.traverse(o => { if (!(o instanceof THREE.Mesh)) return; let w: THREE.Object3D | null = o, n: string | undefined; while (w && !(n = herkunft.get(w))) w = w.parent;
-    if (o.name === 'Halme' || o.name === 'Streu' || o.userData.draussen) return;
+    // Flach aufliegende Zeichnung statt Körper: Rostfahnen der Nägel und der Schmutzfilm in der Scheibe.
+    if (o.name === 'Halme' || o.name === 'Streu' || o.name === 'Naegel' || o.name === 'Scheibenschmutz' || o.userData.draussen) return;
     if (o instanceof THREE.InstancedMesh) { const m = new THREE.Matrix4(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); dazu(n ?? 'ohne:' + o.name, koerper(o.geometry, m.premultiply(o.matrixWorld))); } }
     else dazu(n ?? 'ohne:' + o.name + o.geometry.type, koerper(o.geometry, o.matrixWorld)); });
-  for (const [i, [name, x, y, z, w = 0]] of plaetze.entries()) { const d = await io.read(`public/stuben/${name}.glb`), platz = new THREE.Matrix4().makeRotationY(w).setPosition(x, y, z);
+  for (const [i, [name, x, y, z, w = 0]] of plaetze.entries()) { const d = await io.read(`public/stuben/${name}.glb`), platz = new THREE.Matrix4().makeRotationY(w).setPosition(x, y, z).premultiply(stand[i]!);
     for (const n of d.getRoot().listNodes()) { const m = n.getMesh(); if (!m) continue; const welt = new THREE.Matrix4().fromArray(n.getWorldMatrix()).premultiply(platz);
       for (const pr of m.listPrimitives()) { const g = new THREE.BufferGeometry(); const at = pr.getAttribute('POSITION')!, f = new Float32Array(at.getCount() * 3), e: number[] = []; for (let q = 0; q < at.getCount(); q++) { at.getElement(q, e); f.set(e.slice(0, 3), q * 3); } g.setAttribute('position', new THREE.BufferAttribute(f, 3)); if (pr.getIndices()) g.setIndex(Array.from(pr.getIndices()!.getArray()!)); dazu(`MODELL ${name}#${i}`, koerper(g, welt)); } } }
   const l = [...st.values()]; console.log(`== ${id}: ${l.length} Stücke, ${l.reduce((n, s) => n + s.k.length, 0)} Teile`);

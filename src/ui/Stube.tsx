@@ -14,7 +14,7 @@ import { hatEinrichtung, hatStubenbild, OBERFLAECHE, STUBENSTART } from './oberf
 import { baueStubenmeldung, Stubengrenze, Stubentor, type Stubenstufe } from './stubenstart.js';
 import { GELENKE_AN } from '../figur/gelenke.js';
 import { bereiteGelenke, stelleGelenke } from '../spieler/gelenkbindung.js';
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { baueWirtSchuerze } from '../spieler/wirt-schuerze.js';
 import { baueLidschlag } from '../spieler/lidschlag.js';
 import { FOERSTERSTOFF_STUFE, haltungFuer } from '../spieler/koerpermass.js';
@@ -117,14 +117,19 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa, raumDa }: {
   });
 
   const [fx, fy, fz] = bau.fenster.mitte;
+  // Die Scheibe wartet auf ihren Raum, sonst hinge sie allein im Dunkeln. Direkt am Netz, damit beide im selben Bild erscheinen und nicht erst nach dem nächsten Rendern von React.
+  const scheibe = useRef<THREE.Mesh>(null);
+  const [steht, setSteht] = useState(!hatEinrichtung(id));
+  const eingerichtet = useCallback(() => { if (scheibe.current) scheibe.current.visible = true; setSteht(true); raumDa?.(); }, [raumDa]);
   return (
     <>
       {hatEinrichtung(id)
-        ? <Suspense fallback={null}><Stubenmoebel id={id} art={art} fenster={bau.fenster} himmel={licht} spindOffen={spindOffen} fertig={raumDa} /></Suspense>
+        ? <Suspense fallback={null}><Stubenmoebel id={id} art={art} fenster={bau.fenster} himmel={licht} spindOffen={spindOffen} fertig={eingerichtet} /></Suspense>
         : <mesh geometry={bau.geometrie} material={material} castShadow receiveShadow />}
       {/* Die Scheibe: hell, nicht beleuchtet — das Draussen. */}
-      <mesh position={[fx, fy, fz - 0.02]}>
-        <planeGeometry args={[bau.fenster.breite, bau.fenster.hoehe]} />
+      <mesh ref={scheibe} position={[fx, fy, fz - 0.02]} visible={steht}>
+        {/* In den eingerichteten Räumen steht der Rahmen schief; der Rand der Scheibe reicht dort in die Wand (D1762). */}
+        <planeGeometry args={hatEinrichtung(id) ? [bau.fenster.breite + .03, bau.fenster.hoehe + .03] : [bau.fenster.breite, bau.fenster.hoehe]} />
         <meshBasicMaterial color={licht.farbe} toneMapped={false} />
       </mesh>
       <spotLight position={[fx, fy + 0.8, fz - 3]} target-position={[fx * 0.5, 0, 0]}
