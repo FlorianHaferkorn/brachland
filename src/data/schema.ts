@@ -388,10 +388,17 @@ const Hauswiese = z.object({
   /** Kleinster und größter Wuchs je Fleck gegenüber der Blender-Szene. Dort ist der Hof eben und wird flach gesehen, im Spiel
    * fällt der Hang ab und man blickt von oben zwischen die Halme. */
   wuchs:z.tuple([z.number().positive(),z.number().positive()]).refine(([a,b])=>a<=b),
-  /** Kiesstreifen unter der Traufe. Die Fahrspur der Blender-Szene entfällt, dort liegt im Spiel der echte Weg. */
+  /** Lage der Blender-Fahrspur (v + Neigung mal u) und halbe Breite. Im Spiel liegt der echte Weg woanders, hier wächst Wiese. */
+  spur:z.object({v:z.number(),neigung:z.number(),breiteM:hausMeter}).strict().optional(),
+  /** Von der Hauswand bis zur Mitte des Wegs, dort endet der Trampelpfad. */
+  pfadEndeM:hausMeter,
+  /** Kiesstreifen unter der Traufe. */
   kiesM:hausMeter,
   /** Mittlere Bodenfarben, Scan mal Ton, linear. `unterGras`: Anteil von Himmel und Sonne, der durch die Halme bis zum Boden kommt. */
-  boden:z.object({gras:hausTon,laub:hausTon,kies:hausTon,unterGras:z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])}).strict(),
+  boden:z.object({gras:hausTon,laub:hausTon,kies:hausTon,
+    /** Festgetretene, feuchte Erde des Trampelpfads und seine Muldentiefe. Die Mulde ist nur Licht, die Laufhöhe bleibt. */
+    erde:hausTon,muldeM:hausMeter,
+    unterGras:z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])}).strict(),
 }).strict();
 export type Hauswiese = z.infer<typeof Hauswiese>;
 export const Hausrand = Hausvorlage.omit({efeu:true}).extend({

@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import blatt from '../content/hausblaetter/foersterhaus.json';
-import { Hausblatt } from '../src/data/schema.js';
+import randblatt from '../content/hausblaetter/zuschnitte/hausrand-1683.json';
+import { Hausblatt, Hausrand } from '../src/data/schema.js';
+import { halmorte } from '../src/world/reihengarten.js';
 import { hauslage } from '../src/world/hauslage.js';
 import { freierHaussaum, hausfarne, haussaum, wiesenausschnitt } from '../src/world/haussaum.js';
 import { krautMaterial } from '../src/scenes/Hofkraut.js';
@@ -12,7 +14,7 @@ import { BLATTHANG } from '../src/world/grasfluss.js';
 import { BIOM_FARBE } from '../src/world/terrain.js';
 import { baueBodenMaterial } from '../src/world/bodenmaterial.js';
 import { hausboden } from '../src/world/hausboden.js';
-import { hausabstand, hauswiese, kiesbreite, pfadabstand, ranken, saumplan, wiesenkarten } from '../src/world/haussaumplan.js';
+import { hausabstand, hauswiese, kiesbreite, pfadabstand, pfadrand, ranken, saumplan, trampelrand, wiesenkarten } from '../src/world/haussaumplan.js';
 import { FELDWEG_TEILE, hoeheAufFlaeche, LOD_STUFEN, type HoehenFeld } from '../src/world/lod.js';
 
 const b = Hausblatt.parse({...blatt,spiel:{...blatt.spiel,runde:2}}), w = b.breite/2;
@@ -240,4 +242,37 @@ test('Beide Enden jeder Windkarte schließen auf geneigten Geländedreiecken an'
       assert(Math.abs(p.y-hoeheAufFlaeche(feld,p.x,p.z))<.00001);
     }
   }
+});
+
+test('D1784: Trampelpfad mit eigener Randlinie, Trittmitte frei, Gras vom Rand herein, Ende am Weg',()=>{
+  const wiese=Hausrand.parse(randblatt).wiese!, ende=wiese.pfadEndeM, breiten:number[]=[];
+  for(let d=0;d<ende;d+=.1) for(const seite of [-1,1]) {
+    const rand=trampelrand(b,d,seite);
+    assert(rand>.15 && rand<umfeld.pfadM*.65);
+    breiten.push(rand);
+    const mitte=b.tuer.x-.12*d*(1-Math.exp(-d*.5));
+    assert(Math.abs(pfadrand(b,mitte+seite*rand,w+d,ende))<1e-9);
+  }
+  assert(Math.max(...breiten)-Math.min(...breiten)>.25,'Unregelmäßige Breite, Setzung');
+  assert.equal(pfadrand(b,b.tuer.x,w+ende+.01,ende),Infinity);
+  const {orte,kachel}=halmorte(wiese,b);
+  const vorn=orte.filter(([,v])=>v>w+2 && v<w+ende);
+  assert(vorn.every(([u,v])=>pfadabstand(b,u,v)>=.16));
+  // Je Horst gegen das Maß seiner Kachel: am Rand kurz, einen Meter weiter in voller Höhe.
+  const mass=(von:number,bis:number)=>{
+    const a=vorn.filter(ort=>kachel.get(ort)!.art==='gruen' && pfadrand(b,ort[0],ort[1],ende)>=von && pfadrand(b,ort[0],ort[1],ende)<bis);
+    assert(a.length>20);
+    return a.reduce((s,ort)=>s+ort[4]/kachel.get(ort)!.groesse,0)/a.length;
+  };
+  assert(mass(-.2,.15)<.6*mass(1,2));
+  // Dieselbe Linie im Bodenprogramm.
+  const m=baueBodenMaterial();
+  hausboden([l],()=>wiese)(m);
+  const sh={...THREE.ShaderLib.standard,uniforms:THREE.UniformsUtils.clone(THREE.ShaderLib.standard.uniforms)};
+  m.onBeforeCompile(sh as Parameters<typeof m.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+  assert(sh.fragmentShader.includes('uPfad0.y*(.78+.27*sin(vorn*.93+2.1*seite+1.3*sin(vorn*.41))'));
+  assert(sh.fragmentShader.includes('+.17*sin(vorn*2.7+1.7*seite+1.9*sin(vorn*1.13)))'));
+  assert.deepEqual(sh.uniforms.uWieseMulde0.value.toArray(),[wiese.boden.muldeM,ende]);
+  assert(!/uWieseMulde(?!0)/.test(sh.fragmentShader));
+  m.dispose();
 });

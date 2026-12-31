@@ -305,6 +305,33 @@ class Hausprobe(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Fallrohr'):
             haus.baue(eng,0)
 
+    def test_bretterdach(self):
+        """D1784. Tragweg des Vordachs der Vorlage: Bretter, Sparren, Pfetten, Strebe, Wandholz. Kopffreiheit bleibt."""
+        import foerstervorlage
+        from netz import Netz
+        b = deepcopy(self.blatt)
+        b['tuer']['bretterdach'] = foerstervorlage.VORLAGE['bretterdach']
+        ohne = Netz(b,0,'heil','probe')
+        teile.haustuer(ohne)
+        mit = Netz(dict(b,tuer={k:v for k,v in b['tuer'].items() if k!='bretterdach'}),0,'heil','probe')
+        teile.haustuer(mit)
+        self.assertLess(ohne.dreiecke,mit.dreiecke)
+        self.assertFalse(any(p[2]>b['tuer']['hoehe']+.2 for _,ring,_ in ohne.flaechen for p in ring))
+        n = Netz(b,0,'heil','probe')
+        teile.bretterdach(n)
+        punkte = [p for _,ring,_ in n.flaechen for p in ring]
+        # Unter den Balkenköpfen der Laube, vorne höher als eine große Person mit Hut.
+        self.assertLessEqual(max(p[2] for p in punkte),b['geschoss']-b['laube']['balken'])
+        self.assertGreater(min(p[2] for p in punkte if p[1]<-.35),2.0)
+        # Die Wandhölzer liegen am Putz an und stehen neben der Türöffnung.
+        holz = [ring for stoff,ring,_ in n.flaechen if stoff!='vordach']
+        tief = [p for ring in holz for p in ring if p[2]<1.7]
+        self.assertAlmostEqual(max(p[1] for p in tief),0,delta=.01)
+        self.assertGreater(min(abs(p[0]) for p in tief),b['tuer']['breite']/2)
+        # Zwei Lagen Bretter übereinander, die Deckleisten sitzen auf den Fugen.
+        d = b['tuer']['bretterdach']
+        self.assertEqual(sum(stoff=='vordach' for stoff,_,_ in n.flaechen)%(2*d['zahl']+1),0)
+
     def test_vorplatz(self):
         platz = next(t.netz for t in self.bau.teile if t.art == 'Bank und Hackstock')
         v = self.blatt['vorplatz']
