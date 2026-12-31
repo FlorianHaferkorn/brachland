@@ -23,7 +23,7 @@ const STUECKE = new Set([QUELLE, ...['hausrat', 'wandbelag', 'wirtsstube', 'saal
 if (STUECKE.size < 80) throw new Error(`Nur ${STUECKE.size} Stückarten gefunden, die Probe wäre blind`);
 const imRaum = (x: RegExpExecArray) => x[4]!.includes('stubeneinrichtung') && Number(x[2]) > RAUM_AB && Number(x[2]) < RAUM_BIS;
 /** Gehört zum Haus, nicht zur Einrichtung. */
-const HUELLE = ['wohnraum', 'bretterraum', 'belag', 'putzwand', 'oelsockel', 'kachelspiegel', 'fliesenboden', 'bogenfenster', 'dielen'], SAALHUELLE = ['boden', 'bretterhimmel', 'waende'];
+const HUELLE = ['wohnraum', 'bretterraum', 'belag', 'putzwand', 'oelsockel', 'kachelspiegel', 'fliesenboden', 'bogenfenster', 'dielen', 'belagschritte', 'putzschritte', 'sockelschritte', 'kachelschritte', 'fliesenschritte'], SAALHUELLE = ['boden', 'bretterhimmel', 'waende'];
 // Karten auf Leinwänden zählen hier nicht, nur Körper.
 const stift: unknown = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : stift, set: () => true, apply: () => stift });
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ getContext: () => stift }) };
@@ -36,7 +36,7 @@ export async function raumteile(id: string): Promise<{ name: string; geo: THREE.
   const herkunft = new Map<THREE.Object3D, string>(), alt = Stubenbau.prototype.teil;
   Stubenbau.prototype.teil = function (this: any, ...a: any[]) { const n = (alt as any).apply(this, a);
     const f = new Error().stack!.split('\n').slice(2).map(z => { const x = /at (?:new )?(?:Object\.)?([\w.<>-]+)? ?\(?.*?:(\d+):(\d+)\)?$/.exec(z); x?.push(z); return x; }).filter(Boolean) as RegExpExecArray[];
-    let i = -1; f.forEach((x, j) => { if (STUECKE.has(x[1]!) && !['stelle', 'lehne', 'baueEinrichtung', 'baueWirtsstube', 'baueLangenSaal'].includes(x[1]!)) i = j; });
+    let i = -1; f.forEach((x, j) => { if (STUECKE.has(x[1]!) && !['stelle', 'lehne', 'baueEinrichtung', 'baueWirtsstube', 'baueLangenSaal', 'bauschritte', 'einrichtungsschritte', 'stellschritte', 'verzugsschritte', 'schneide'].includes(x[1]!)) i = j; });
     herkunft.set(n, i < 0 && wirt ? 'raum' : i < 0 ? 'frei@' + (f.find(imBau)?.[2] ?? '?') + ':' + (f.find(imBau)?.[3] ?? '') : (lang ? SAALHUELLE : HUELLE).includes(f[i]![1]!) ? 'raum' : `${f[i]![1]}@${f[i + 1]?.[2]}:${f[i + 1]?.[3]}`); return n; } as any;
   const { bau, plaetze, stand } = wirt ? baueWirtsstube(.5, 0, false, true) : lang ? baueLangenSaal(.5) : baueEinrichtung(art, id, baueStube(art, id).fenster); Stubenbau.prototype.teil = alt; bau.gruppe.updateMatrixWorld(true);
   const teile: { name: string; geo: THREE.BufferGeometry; lage: THREE.Matrix4 }[] = [];
