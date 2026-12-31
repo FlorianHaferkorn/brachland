@@ -165,8 +165,6 @@ export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: 
   useEffect(() => bautNebenher(!gezeigt), [gezeigt]);
   useEffect(() => {
     const abbruch = new AbortController();
-    // Die erste Frage danach wartet auf die Grafikkarte: 0,17 s mitten im Zeichnen, hier ist ihre Warteschlange noch leer.
-    gl.capabilities.getMaxAnisotropy();
     const programme = async () => { const raeume = await uebersetzeSpiegel(gl, scene); try { if (!abbruch.signal.aborted) await inHaeppchen(programmschritte(gl, scene, camera), abbruch.signal); if (!abbruch.signal.aborted) { const fertig = uebersetze(gl, scene, camera, scene, null); tiefen.current = uebersetzeSchatten(gl, scene, camera); await fertig; await alleProgrammeBereit(gl, abbruch.signal); } } finally { raeume(); } };
     void warteAufStube(meldung, programme, abbruch.signal, STUBENFRIST_MS, eintritt.warte).then(ok => { if (ok) setze('zeichnet'); });
     return () => { abbruch.abort(); tiefen.current?.(); tiefen.current = null; for (const zeige of stoffe.current?.splice(0) ?? []) zeige(); };
