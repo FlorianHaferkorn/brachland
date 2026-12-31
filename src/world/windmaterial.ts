@@ -21,7 +21,7 @@ import { WIND_INSTANZ, mitWindfeld } from './windfeld.js';
 import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
 import { NAHLAUB_AN, nahlaubGlsl } from './nahlaub.js';
-import { LAUBHIMMEL_AN } from './echt.js';
+import { LAUBHIMMEL_AN, RINDESPAR_AN } from './echt.js';
 import { WILDBIRKE_GLSL } from './wildfarbe.js';
 
 export interface WindMaterialWerte {
@@ -180,7 +180,32 @@ varying vec3 vRindeNormal;
 varying vec3 vRindeWeltN;
 varying mat3 vRindeZuSicht;
 `;
-const rindenFarbe = (wildbirke?: boolean) => /* glsl */ `
+const RINDE_LESEN_GLSL = /* glsl */ `
+    vec4 rindeScan = textureGrad(uRindeFarbe, uvA, rdx.zy, rdy.zy) * rw.x
+                   + textureGrad(uRindeFarbe, uvB, rdx.xy, rdy.xy) * rw.y;
+    vec4 rnA = textureGrad(uRindeNormal, uvA, rdx.zy, rdy.zy);
+    vec4 rnB = textureGrad(uRindeNormal, uvB, rdx.xy, rdy.xy);`;
+/**
+ * D1732 (`?rindespar=1`): Ab 14 m liest das Holz nur noch die Farbe der Seite, die zur Kamera zeigt. Von 9 bis 14 m
+ * wandern Seitenmischung, Relief und Rauheit stetig dorthin, damit am Wechsel nichts springt. Die Rauheit der Scans ist
+ * je Art fast gleichmäßig (Buche .925, Kiefernborke .707), darum genügt fern der Mittelwert.
+ */
+const RINDE_LESEN_SPAR_GLSL = /* glsl */ `
+    float rFern = smoothstep(9., 14., length(vViewPosition));
+    bool rSeite = rw.x > rw.y;
+    rw = mix(rw, rSeite ? vec2(1., 0.) : vec2(0., 1.), rFern);
+    vec4 rindeScan, rnA = vec4(.5, .5, 1., uRindeKachel.y < 3. ? .707 : .925), rnB = rnA;
+    if (rFern < 1.) {
+      rindeScan = textureGrad(uRindeFarbe, uvA, rdx.zy, rdy.zy) * rw.x
+                + textureGrad(uRindeFarbe, uvB, rdx.xy, rdy.xy) * rw.y;
+      rnA = mix(textureGrad(uRindeNormal, uvA, rdx.zy, rdy.zy), rnA, rFern);
+      rnB = mix(textureGrad(uRindeNormal, uvB, rdx.xy, rdy.xy), rnB, rFern);
+    } else {
+      vec2 rKarte = vec2(textureSize(uRindeFarbe, 0));
+      vec2 dx = (rSeite ? rdx.zy : rdx.xy) * rKarte, dy = (rSeite ? rdy.zy : rdy.xy) * rKarte;
+      rindeScan = textureLod(uRindeFarbe, rSeite ? uvA : uvB, .5 * log2(max(1e-8, max(dot(dx, dx), dot(dy, dy)))) - .5);
+    }`;
+export const rindenFarbe = (wildbirke?: boolean, spar = RINDESPAR_AN) => /* glsl */ `
   #ifdef USE_COLOR_ALPHA
   bool istHolz = vColor.a < 0.5;
   float rindeRauheit = 0.0;
@@ -191,11 +216,7 @@ const rindenFarbe = (wildbirke?: boolean) => /* glsl */ `
   if (istHolz) {
     vec3 rN = normalize(vRindeNormal);
     vec2 rw = pow(abs(rN.xz) + 1e-3, vec2(4.0)); rw /= (rw.x + rw.y);
-    vec2 uvA = rindenOrt.zy, uvB = rindenOrt.xy + 0.5;
-    vec4 rindeScan = textureGrad(uRindeFarbe, uvA, rdx.zy, rdy.zy) * rw.x
-                   + textureGrad(uRindeFarbe, uvB, rdx.xy, rdy.xy) * rw.y;
-    vec4 rnA = textureGrad(uRindeNormal, uvA, rdx.zy, rdy.zy);
-    vec4 rnB = textureGrad(uRindeNormal, uvB, rdx.xy, rdy.xy);
+    vec2 uvA = rindenOrt.zy, uvB = rindenOrt.xy + 0.5;${spar ? RINDE_LESEN_SPAR_GLSL : RINDE_LESEN_GLSL}
     float rHoehe = vRindePos.y;
     float west = dot(normalize(vRindeWeltN), uRindeWetter);
     float moosW = (1.0 - smoothstep(0.3, 1.6 + 2.2 * max(west, 0.0), rHoehe)) * smoothstep(-0.2, 0.55, west);

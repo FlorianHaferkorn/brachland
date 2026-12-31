@@ -5,7 +5,7 @@ import { NodeIO } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { Color, ImageLoader, ShaderLib, Texture, type Material, type WebGLRenderer } from 'three';
 import plan from '../content/wildwuchs.json';
-import { baueWindMaterial } from '../src/world/windmaterial.js';
+import { baueWindMaterial, rindenFarbe } from '../src/world/windmaterial.js';
 import { wildstreuMaterial } from '../src/world/wildfarbe.js';
 import { baueBrachensaum } from '../src/world/brachensaum.js';
 import { baumRaster, streuDeckung, streuMatrizen, streuMatrizenSchritte } from '../src/world/streukarten.js';
@@ -52,6 +52,18 @@ test('Nur Birken wechseln die Grundfarbe, Licht, Schatten, Relief und Blattdurch
   assert.equal(danach(wild.fragmentShader),danach(normal.fragmentShader));
   const {borke,grau,kork} = plan.farbe3;
   for (let i=0; i<3; i++) assert(0<borke[i] && borke[i]<grau[i] && grau[i]<kork[i] && kork[i]<.5);
+});
+
+test('D1732 · Sparsame Rinde liest fern eine Karte, nah dieselben vier, und ist ohne Schalter aus', () => {
+  const alt = rindenFarbe(false,false), spar = rindenFarbe(false,true), karten = /texture(Grad|Lod)\(/g;
+  assert.equal(rindenFarbe(false),alt);
+  assert.equal(alt.match(karten)!.length,4);
+  const [nah,fern] = spar.slice(spar.indexOf('if (rFern < 1.)')).split('} else {');
+  assert.equal(nah.match(karten)!.length,4);
+  assert.equal(fern.slice(0,fern.indexOf('float rHoehe')).match(karten)!.length,1);
+  // Moos, Poren und Relief danach bleiben Zeichen für Zeichen gleich.
+  const danach = (t:string) => t.slice(t.indexOf('float rHoehe'));
+  assert.equal(danach(spar),danach(alt));
 });
 
 test('Junge und alte Fernbirken korrigieren beide Ansichten vor der Mischung, auch im Altbestand', async t => {
