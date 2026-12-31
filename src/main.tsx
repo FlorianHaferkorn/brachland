@@ -982,13 +982,13 @@ function App() {
   // D578. Ein Fund versetzt Wanderfiguren, ändert aber kein Revier.
   const unberuehrtAnteil = useMemo(() => stand && HIESIGE_WANDERFIGUREN.length
     ? unberuehrtAnteilVon(REVIERWELT, stand) : 0,
-    [stand?.region, stand?.reviere, stand?.begegnungen, stand?.besiegt, stand?.gereinigt, stand?.gefangen]);
+    [stand?.region, stand?.reviere, stand?.begegnungen, stand?.besiegt, stand?.gereinigt, stand?.gefangen, stand?.erloest]);
   const figurStationen = useMemo(() => (stand ? HIESIGE_WANDERFIGUREN.flatMap(f => {
     // D416: Der Zähler „vertraut“ nur, solange genug Reviere unberührt sind (`misstraut` an seiner Station).
     // D417: `gereinigt` steht seit Migration v4 im Stand (vorher reichte `gefangen` durch, D375).
     const i = stationVon(f, { ...stand, unberuehrtAnteil });
     return i === null ? [] : [{ f, i, text: stationstext(f.stationen[i], stand).text }];
-  }) : []), [unberuehrtAnteil, stand?.fragmente, stand?.regenten, stand?.geheilt, stand?.auftraege, stand?.besiegt, stand?.gefangen, stand?.gereinigt, stand?.begegnungen]);
+  }) : []), [unberuehrtAnteil, stand?.fragmente, stand?.regenten, stand?.geheilt, stand?.auftraege, stand?.besiegt, stand?.gefangen, stand?.gereinigt, stand?.erloest, stand?.begegnungen]);
   const figurOrte = useMemo<Ort[]>(() => figurStationen.map(({ f, i, text }) => {
     const s = f.stationen[i];
     return { id: `wanderfigur-${f.id}`, region: f.region, art: 'bewohner' as const, name: f.name,

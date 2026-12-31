@@ -2742,7 +2742,7 @@ export const Kleintiere = z.object({
 /**
  * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, wirksam mit `?erloesen=1`.
  * `zaehltAls` ist der eine Umstellpunkt: `eigen` zählt weder als geheilt noch als getötet, `gereinigt` wie geheilt,
- * `getoetet` wie getötet. Die Läuterung der Marke hängt nicht daran, sondern an `zaehltFuerLaeuterung`.
+ * `getoetet` wie getötet. Läuterung und Mönche hängen nicht daran, sie haben eigene Felder.
  */
 export const Erloesen = z.object({
   abBefallstufe: z.number().int().min(2).max(3).describe('Creature-Bible §2: Stufe I bis III; ab hier rettet die Marke ein befallenes Tier nicht mehr'),
@@ -2755,6 +2755,11 @@ export const Erloesen = z.object({
    * Spiel nie Läuterung gab: Sonst brächte Erlösen dort mehr als Heilen, auch dem, der sonst alles tötet.
    */
   zaehltFuerLaeuterung: z.array(z.enum(['tier', 'verhaerteter', 'regent'])),
+  /**
+   * Mit welchem Gewicht der Zähler der Mönche einen Erlösten zählt. Er zählt, wie oft jemand eingreift (D392), nicht, wie
+   * es ausgeht. Ein Revier, in dem erlöst wurde, gilt ihm nicht mehr als unberührt. `nicht`: kein Eingriff.
+   */
+  zaehltFuerMoenche: z.enum(['gereinigt', 'getoetet', 'nicht']),
   bossteil: Kennung.describe('Was ein erlöster Verhärteter für die Dauersude hinterlässt, ein Wert aus oekonomie.json brauen.bossteil'),
   texte: z.object({
     kampf: z.string().min(1).describe('Meldung im Kampf'),

@@ -86,7 +86,7 @@ JSON.stringify(lies('content/wanderfiguren/zaehler.json'), (_k, v) => {
   return v;
 });
 const regelZaehler = { anzahl: moenchsSchwelle, unberuehrtMindestens };
-const stufeVon = (b: RevierBilanz): Zaehlerstufe => zaehlerStufe(zaehlerStand(b, gewichte), b.unberuehrt / b.reviere, regelZaehler);
+const stufeVon = (b: RevierBilanz, g: Parameters<typeof zaehlerStand>[1] = gewichte): Zaehlerstufe => zaehlerStufe(zaehlerStand(b, g), b.unberuehrt / b.reviere, regelZaehler);
 const STUFENWERT: Record<Zaehlerstufe, number> = { abgewandt: 0, geduldet: 1, vertraut: 2 };
 const wirken = Wirken.parse(lies('content/wirken.json')).filter(x => x.status === 'gilt');
 const wirkenKosten = wirken.reduce((n, x) => n + x.einsicht, 0);
@@ -107,11 +107,11 @@ spalte('Einsicht (von ' + (technikKosten + wirkenKosten) + ' für alle Techniken
 // Dominanzprüfung über alle Achsen: Waffe, Marke, Leben, Ausdauer, Einsicht, Vertrauen der Mönche.
 // Keine Spielweise darf eine andere auf jeder Achse erreichen und auf einer übertreffen.
 console.log('\nDominanz (Waffe, Marke, Leben, Ausdauer, Einsicht, Zähler-Stufe 0/1/2):');
-const achsen = (b: RevierBilanz) => [b.waffen[0], b.markenStufe, b.lebenPlus, b.ausdauerPlus, b.einsicht, STUFENWERT[stufeVon(b)]];
-const dominanz = (liste: RevierBilanz[], titel: string) => {
+const achsen = (b: RevierBilanz, g?: Parameters<typeof zaehlerStand>[1]) => [b.waffen[0], b.markenStufe, b.lebenPlus, b.ausdauerPlus, b.einsicht, STUFENWERT[stufeVon(b, g)]];
+const dominanz = (liste: RevierBilanz[], titel: string, g?: Parameters<typeof zaehlerStand>[1]) => {
   let n = 0;
   for (const x of liste) for (const y of liste) if (x !== y) {
-    const ax = achsen(x), ay = achsen(y);
+    const ax = achsen(x, g), ay = achsen(y, g);
     if (ax.every((v, i) => v >= ay[i]) && ax.some((v, i) => v > ay[i])) {
       n++; console.log(`  ✗ ${titel}: ${x.name} schlägt ${y.name} auf allen Achsen (${ax.join('/')} gegen ${ay.join('/')})`);
     }
@@ -152,19 +152,24 @@ for (const [wann, siegNachRasten] of zeitpunkte) {
 }
 
 // D1802: „nur erlösen“. Im Œntal sind 44 von 290 befallenen Tieren nur zu erlösen, gezählt in
-// `tests/erloesen-durchspielen.test.ts`. Erlöste sind kein Eingriff und zählen nicht für das ruhige Revier.
+// `tests/erloesen-durchspielen.test.ts`. Erlöste zählen nicht für das ruhige Revier.
 const NUR_ERLOESBAR = 44 / 290;
-console.log('\nNur erlösen (D1802): Läuterung → Markenstufe / ruhige Reviere / Stand beim Zähler, Stufe / erlöst');
+const ERLOESEN = Erloesen.parse(lies('content/erloesen.json'));
+type Moenche = Erloesen['zaehltFuerMoenche'];
+const mitErloesen = (laeuterung: Erloesen['zaehltFuerLaeuterung'], moenche: Moenche) => SPIELWEISEN.map(w => bilanzMitRevieren(w, region, o, marke, simReviere, regeln,
+  { nurErloesen: { anteil: NUR_ERLOESBAR, laeuterung, eingriff: moenche !== 'nicht' } }));
+const gewichteMit = (m: Moenche) => ({ ...gewichte, erloest: m === 'nicht' ? 0 : gewichte[m] });
+console.log('\nNur erlösen (D1802): Läuterung → Markenstufe / ruhige Reviere / unberührte Reviere / Stand beim Zähler, Stufe / erlöst');
 console.log(`| | ${zeilen.map(z => z.name).join(' | ')} |`);
 console.log(`|---|${zeilen.map(() => '---').join('|')}|`);
-const ERLOESTE = Erloesen.parse(lies('content/erloesen.json')).zaehltFuerLaeuterung;
-const mitErloesen = (laeuterung: typeof ERLOESTE) => SPIELWEISEN.map(w => bilanzMitRevieren(w, region, o, marke, simReviere, regeln, { nurErloesen: { anteil: NUR_ERLOESBAR, laeuterung } }));
-for (const [name, liste] of [['ohne die Regel', zeilen], ['Erlöste zählen nicht für die Marke', mitErloesen([])],
-  [`es zählen: ${ERLOESTE.join(', ')} (Daten)`, mitErloesen(ERLOESTE)], ['dazu der Regent', mitErloesen(['tier', 'verhaerteter', 'regent'])]] as const) {
-  console.log(`| ${name} | ${liste.map(b => `${b.laeuterung} → ${b.markenStufe} / ${b.ruhigeReviere} / ${stand(b).toFixed(1)}, ${stufeVon(b)} / ${b.erloest}`).join(' | ')} |`);
+const faelle = [['Erlöste zählen nirgends', [], 'nicht'], ['nur für die Marke', ERLOESEN.zaehltFuerLaeuterung, 'nicht'],
+  ['wie in den Daten', ERLOESEN.zaehltFuerLaeuterung, ERLOESEN.zaehltFuerMoenche], ['dazu der Regent', ['tier', 'verhaerteter', 'regent'], ERLOESEN.zaehltFuerMoenche]] as const;
+for (const [name, liste, m] of [['ohne die Regel', zeilen, 'nicht'], ...faelle.map(([n, l, m]) => [n, mitErloesen([...l], m), m] as const)] as const) {
+  const g = gewichteMit(m);
+  console.log(`| ${name} | ${liste.map(b => `${b.laeuterung} → ${b.markenStufe} / ${b.ruhigeReviere} / ${b.unberuehrt} / ${zaehlerStand(b, g).toFixed(1)}, ${stufeVon(b, g)} / ${b.erloest}`).join(' | ')} |`);
 }
 console.log('  Dominanz mit „nur erlösen“, Achsen wie oben:');
-for (const zaehlt of [[], ERLOESTE]) dominanz(mitErloesen(zaehlt), `es zählen ${zaehlt.join(', ') || 'keine'}`);
+for (const [name, l, m] of [faelle[0], faelle[2]]) dominanz(mitErloesen([...l], m), name, gewichteMit(m));
 
 console.log('\nBelohnungsleiter (Mengenware je Sprosse):');
 for (const rang of BELOHNUNGS_RAENGE) {

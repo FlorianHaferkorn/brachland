@@ -131,20 +131,36 @@ test('„Ein Gelege ohne Fahl“ ist mit der Regel überall lösbar, wo es das o
   t.diagnostic(`${staende} Stände, ${ohneRegel} lösbar, in ${andererWeg} davon anderer Weg (Nordhang statt Rast oder umgekehrt)`);
 });
 
+/**
+ * Waffenstufen mit dem Tausch der Schmiedin, Sieg nach so vielen Rasten (gerechnet am 31.12.2026). Angenommen von der Leitung,
+ * solange `tausch` und `ausruestung` aus sind (A-93). Untergrenze: Keine der drei Waffen darf darunter fallen.
+ */
+const MIT_TAUSCH: Record<string, Record<number, number[]>> = {
+  Schlächter: { 0: [3, 2, 1], 10: [3, 3, 0], 20: [3, 3, 1] },
+  Gemischt: { 0: [3, 1, 1], 10: [3, 1, 1], 20: [3, 2, 0] },
+  Heiler: { 0: [1, 0, 0], 10: [1, 0, 0], 20: [1, 0, 0] },
+  Umgeher: { 0: [0, 0, 0], 10: [0, 0, 0], 20: [0, 0, 0] },
+};
+
 test('Ökonomie: Endet neuer Befall mit dem Sieg, bleiben ohne Tausch alle Stufen gleich, mit Tausch die Hauptwaffe und die Marke', () => {
   const rein = ReinigenDaten.parse(lies('reinigen.json'));
   const marke = { start: rein.fassung.start, jeRegent: rein.fassung.jeRegent, ladung: rein.ladung, ladungVerhaertet: rein.verhaertet.ladung };
-  const reviere = karten[0].reviere.map(r => ({ id: r.id, bestand: Object.values(r.tiere).reduce((a, b) => a + b, 0), verhaertete: r.verborgeneOrte.length }));
+  // Reihenfolge und Verhärtete wie in `tools/oekonomiesim.ts` und `reviere.test.ts`.
+  const reviere = [...karten[0].reviere]
+    .sort((x, y) => Math.hypot(...x.kern) - Math.hypot(...y.kern))
+    .map(r => ({ id: r.id, bestand: Object.values(r.tiere).reduce((a, b) => a + b, 0), verhaertete: r.verborgeneOrte.length + (r.id === 'oental-uferweg' ? 2 : 0) }));
   for (const w of SPIELWEISEN) {
     const ohne = bilanzMitRevieren(w, 'oental', o, marke, reviere, heute);
     for (const rast of [0, 5, 10, 15, 20]) {
       const mit = bilanzMitRevieren(w, 'oental', o, marke, reviere, heute, { siegNachRasten: rast });
       assert.deepEqual([mit.waffen, mit.markenStufe, mit.umbau], [ohne.waffen, ohne.markenStufe, ohne.umbau], `${w.name}, Sieg nach ${rast} Rasten`);
       // Mit dem Tausch der Schmiedin (Chitinspan gegen Federstahl) fehlen bei frühem Sieg Stufen an der zweiten und dritten Waffe.
-      // Das ist gemeldet (D1804). Fällt der Regent nach der letzten Rast, fehlt nichts.
+      // Das ist angenommen, solange der Tausch aus ist (D1804, A-93). Fällt der Regent nach der letzten Rast, fehlt nichts.
       const [a, b] = [Infinity, rast].map(siegNachRasten => bilanzMitRevieren(w, 'oental', o, marke, reviere, heute, { siegNachRasten, spanJeFederstahl: 5 }));
       assert.deepEqual([b.waffen[0], b.markenStufe], [a.waffen[0], a.markenStufe], `${w.name} mit Tausch, Sieg nach ${rast} Rasten`);
       if (rast === 20) assert.deepEqual(b.waffen, a.waffen, `${w.name} mit Tausch`);
+      const grenze = MIT_TAUSCH[w.name][rast];
+      if (grenze) assert(b.waffen.every((x, i) => x >= grenze[i]), `${w.name} mit Tausch, Sieg nach ${rast} Rasten: ${b.waffen} statt mindestens ${grenze}`);
       assert(mit.vorrat.chitinspan <= ohne.vorrat.chitinspan);
       if (w.toetetRest && rast === 0) assert(mit.vorrat.chitinspan < ohne.vorrat.chitinspan, 'Chitinspan aus nachgewachsenen Tieren zählt mit');
       assert(mit.nachgewachsen <= ohne.nachgewachsen && mit.nachgewandert <= ohne.nachgewandert);

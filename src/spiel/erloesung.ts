@@ -6,7 +6,9 @@
  * Tiere der Stufen 1 und 2 rettet sie weiter. Nebenbosse sind heute Verhärtete an festen Plätzen (`verhaertete.ts`).
  *
  * Gebucht wird an einer Stelle (`bucheErloesung`). Als was Erlösen zählt, steht in `content/erloesen.json`
- * (`zaehltAls`), an wem die Marke wächst, in `zaehltFuerLaeuterung`. `stand.erloest` nennt jeden Erlösten, gleich wie er zählt, denn er steht nicht mehr in der Welt.
+ * (`zaehltAls`), an wem die Marke wächst, in `zaehltFuerLaeuterung`, und was die
+ * Mönche zählen, in `zaehltFuerMoenche`. `stand.erloest` nennt jeden Erlösten, gleich wie er zählt, denn er steht nicht mehr
+ * in der Welt.
  *
  * Nur mit `?erloesen=1`, Vorgabe aus. Lesen gilt immer: Wer den Schalter wieder abstellt, dem bleiben die Erlösten fort.
  * Ohne three.js und React.
@@ -38,7 +40,8 @@ export function bucheErloesung(s: Listen, id: string, als: Zaehlweise = ERLOESEN
 }
 
 /**
- * Was die Begegnung meldet. `eigen` heißt dort `umgangen`: begegnet, kein Eingriff. Ein eigener Wert im Spielstand
+ * Was die Begegnung meldet. `eigen` heißt dort `umgangen`: begegnet, weder geheilt noch getötet. Dass die Mönche
+ * es trotzdem zählen, lesen `eingriffe` und `istUnberuehrt` aus `stand.erloest`. Ein eigener Wert im Spielstand
  * wäre für ältere Fassungen des Spiels unlesbar.
  */
 export const begegnungsart = (als: Zaehlweise = ERLOESEN.zaehltAls): 'umgangen' | 'gereinigt' | 'getoetet' => (als === 'eigen' ? 'umgangen' : als);

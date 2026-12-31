@@ -23,6 +23,7 @@
  * Alle Schwellen sind Daten (`content/oekonomie.json` `marke`, `toeten`, `reviere`; `content/wanderfiguren/zaehler.json`).
  * Rein, ohne three.js und React (`tests/reviere.test.ts`).
  */
+import { ERLOESEN } from './erloesung.js';
 import { vorkommenRegion, vorkommenSaatId } from '../world/vorkommen-id.js';
 import type { Oekonomie, Revier, Revierkarte } from '../data/schema.js';
 
@@ -92,6 +93,8 @@ export interface StandMitRevieren {
   gefangen: readonly string[];
   /** D417: gereinigte IDs; ohne das Feld (Stand vor v4, Tests) zählt `gefangen` als gereinigt. */
   gereinigt?: readonly string[];
+  /** D1802: erlöste IDs. Fehlt: leer. */
+  erloest?: readonly string[];
   begegnungen?: readonly Begegnung[];
   reviere?: Revierstand;
 }
@@ -233,6 +236,8 @@ export interface Revierzustand {
   gereinigt: number;
   /** Begegnet und weder getötet noch gereinigt. */
   umgangen: number;
+  /** D1802: hier erlöst. Fehlt: keiner. Kein Eingriff im Sinn von ruhig und leer, für die Mönche aber nicht mehr unberührt. */
+  erloest?: number;
   /** Verschiedene Tiere, denen man hier begegnet ist (getötet + gereinigt + umgangen). */
   begegnet: number;
   eingriffe: number;
@@ -263,7 +268,7 @@ export function revierZustaende(welt: Revierwelt, stand: StandMitRevieren,
   const gemeldet = new Set<string>();
   const eingriffJe = new Set<string>();
   for (const b of stand.begegnungen ?? []) if (b.art !== 'umgangen') eingriffJe.add(`${b.region}|${b.gegnerId}`);
-  const umgangenGezaehlt = new Set<string>();
+  const umgangenGezaehlt = new Set<string>(), erloest = new Set(stand.erloest);
   for (const b of stand.begegnungen ?? []) {
     gemeldet.add(b.gegnerId);
     // D426: Menschen gehören nicht zum Bestand eines Reviers; vorher zählte ein getöteter Wegelagerer als getötetes Tier.
@@ -274,23 +279,26 @@ export function revierZustaende(welt: Revierwelt, stand: StandMitRevieren,
     if (b.art === 'umgangen') {
       if (eingriffJe.has(schluessel) || umgangenGezaehlt.has(schluessel)) continue;
       umgangenGezaehlt.add(schluessel); e.umgangen++;
+      if (erloest.has(b.gegnerId)) e.erloest = (e.erloest ?? 0) + 1;
     } else e[b.art]++;
   }
   // Bei einer regionalen Kennung gehört der Eingriff auch nach der Reise in das Ursprungsrevier.
-  const zaehle = (ids: readonly string[], art: 'getoetet' | 'gereinigt', schon: Set<string>) => {
+  const zaehle = (ids: readonly string[], art: 'getoetet' | 'gereinigt' | 'erloest', schon: Set<string>) => {
     for (const id of new Set(ids)) {
       if (id.startsWith('regent:') || gemeldet.has(id) || schon.has(id)) continue;
       const region = vorkommenRegion(id) ?? stand.region;
       const p = welt.vorkommenLage(region, id) ?? (region === stand.region ? vorkommenLage?.(id) : null);
       const r = p ? welt.revierAn(region, p[0], p[1]) : null;
       if (!r) continue;
-      schon.add(id); z(r)[art]++;
+      const e = z(r);
+      schon.add(id); e[art] = (e[art] ?? 0) + 1;
     }
   };
   const schon = new Set<string>();
   // Getötet zuerst: erst gefangen, dann getötet (gibt es nicht, aber eingriffe() nimmt dann auch das schwerere).
   zaehle(stand.besiegt, 'getoetet', schon);
   zaehle(stand.gereinigt ?? stand.gefangen, 'gereinigt', schon);
+  zaehle(stand.erloest ?? [], 'erloest', schon);
   for (const e of raus.values()) {
     e.eingriffe = e.getoetet + e.gereinigt;
     e.begegnet = e.eingriffe + e.umgangen;
@@ -318,9 +326,9 @@ export function istRuhig(z: Revierzustand, regeln: Revierregeln): boolean {
     && z.gereinigt / tiere >= regeln.ruhigMindestens - 1e-9;
 }
 
-/** Unberührt (D406): hier wurde nichts getötet und nichts gereinigt. Umgehen berührt nicht. */
-export function istUnberuehrt(z: Revierzustand): boolean {
-  return z.eingriffe === 0;
+/** Unberührt (D406): hier wurde nichts getötet, gereinigt oder erlöst (`zaehltFuerMoenche`). Umgehen berührt nicht. */
+export function istUnberuehrt(z: Revierzustand, erloesteWie = ERLOESEN.zaehltFuerMoenche): boolean {
+  return z.eingriffe === 0 && (erloesteWie === 'nicht' || !z.erloest);
 }
 
 /** Leergetötet (D400): mindestens `leerAb` der Tiere des Reviers sind getötet. */

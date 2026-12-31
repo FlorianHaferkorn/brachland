@@ -4,6 +4,7 @@
   "zaehltAls": "eigen",
   "zaehltFuerBesiege": true,
   "zaehltFuerLaeuterung": ["tier", "verhaerteter"],
+  "zaehltFuerMoenche": "gereinigt",
   "bossteil": "abwurf",
   "texte": {
     "kampf": "erlöst",

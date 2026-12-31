@@ -162,10 +162,11 @@ export interface Bilanz {
   umbau: boolean;
 }
 
-/** D404/D405: Stand beim Zähler der Mönche — Getötete und Gereinigte mit den Gewichten der Station. */
-export function zaehlerStand(b: Pick<Bilanz, 'getoetet' | 'gereinigt' | 'verhaerteteGetoetet' | 'verhaerteteGereinigt'>,
-  gewichte: { getoetet: number; gereinigt: number }): number {
-  return (b.getoetet + b.verhaerteteGetoetet) * gewichte.getoetet + (b.gereinigt + b.verhaerteteGereinigt) * gewichte.gereinigt;
+/** D404/D405: Stand beim Zähler der Mönche — Getötete und Gereinigte mit den Gewichten der Station, Erlöste mit ihrem (D1802). */
+export function zaehlerStand(b: Pick<Bilanz, 'getoetet' | 'gereinigt' | 'verhaerteteGetoetet' | 'verhaerteteGereinigt'> & Partial<Pick<Bilanz, 'erloest'>>,
+  gewichte: { getoetet: number; gereinigt: number; erloest?: number }): number {
+  return (b.getoetet + b.verhaerteteGetoetet) * gewichte.getoetet + (b.gereinigt + b.verhaerteteGereinigt) * gewichte.gereinigt
+    + (b.erloest ?? 0) * (gewichte.erloest ?? 0);
 }
 
 /**
@@ -302,14 +303,16 @@ function abschluss(w: Spielweise, o: Oekonomie, st: Zwischenstand,
   const umbauPreis = o.baukasten?.umbau;
   const umbau = !!umbauPreis && reicht(umbauPreis, gebraut.rest);
   const geschmiedet = schmiedeAus(umbau ? ziehe(umbauPreis!, gebraut.rest) : gebraut.rest, o, 3, false, optionen.spanJeFederstahl);
-  // Erlöste sind kein Eingriff (`zaehltAls: eigen`), die Verhärteten geben dem Sud trotzdem ihr Teil.
+  // Erlöste stehen eigens (`zaehltAls: eigen`), der Zähler der Mönche wiegt sie in `zaehlerStand`.
+  // Die Verhärteten geben dem Sud trotzdem ihr Teil.
   const verhGerettet = nurErloesen ? 0 : verhGereinigt;
   const eingriffe = getoetet + gereinigt + verhGetoetet + verhGerettet;
   const rund = (x: number) => Math.round(x);
   return {
     name: w.name,
     getoetet: rund(getoetet), gereinigt: rund(gereinigt), umgangen: rund(umgangen),
-    verhaerteteGetoetet: verhGetoetet, verhaerteteGereinigt: verhGerettet, erloest: rund(erloest) + verhGereinigt - verhGerettet,
+    verhaerteteGetoetet: verhGetoetet, verhaerteteGereinigt: verhGerettet, // Erst die Summe runden, sonst fehlt beim Zähler ein Tier.
+    erloest: rund(gereinigt + erloest) - rund(gereinigt) + verhGereinigt - verhGerettet,
     ruhigeReviere: ruhig,
     vorrat: Object.fromEntries(Object.entries(vorrat).map(([g, n]) => [g, rund(n)])),
     waffen: geschmiedet.stufen,
@@ -350,8 +353,8 @@ export interface RevierBilanz extends Bilanz {
 export interface Bilanzoptionen {
   /** D1804: Mit dem Sieg nach so vielen Rasten endet neuer Befall. Ohne Angabe wandert er bis zum Ende des Kapitels nach. */
   siegNachRasten?: number;
-  /** D1802: Anteil der Tiere, die nur zu erlösen sind (Verhärtete und Regent immer), und an welchen Erlösten die Marke wächst. */
-  nurErloesen?: { anteil: number; laeuterung: readonly (keyof Oekonomie['marke']['laeuterung'])[] };
+  /** D1802: Anteil der Tiere, die nur zu erlösen sind (Verhärtete und Regent immer), an welchen die Marke wächst, und ob sie für die Mönche Eingriffe sind. */
+  nurErloesen?: { anteil: number; laeuterung: readonly (keyof Oekonomie['marke']['laeuterung'])[]; eingriff: boolean };
   /** So viele Chitinspan nimmt die Schmiedin für einen Federstahl. Ohne Angabe wird nicht getauscht. */
   spanJeFederstahl?: number;
 }
@@ -410,7 +413,7 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
   reviere.forEach((rv, i) => {
     const begegnet = rv.bestand * anteilBegegnet;
     const k = kaempftIn(i);
-    let rG = 0, rT = 0;
+    let rG = 0, rT = 0, rE = 0;
     const bezug = () => regeln.bezug === 'bestand' ? rv.bestand : Math.max(begegnet + rv.verhaertete, rv.bestand * regeln.mindestBestand);
     // Verhärtete stehen am Eingang des Reviers.
     for (let v = 0; v < rv.verhaertete; v++) {
@@ -420,7 +423,7 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
       if (verhGetoetet < w.verhaerteteToeten) toete();
       else if (w.reinigtBisAnteil > 0 && kulturen > 0 && ladung >= marke.ladungVerhaertet) {
         if ((vorrat.reinkultur ?? 0) > 0) vorrat.reinkultur--; else vorrat.reinprobe -= 2;
-        ladung -= marke.ladungVerhaertet; verhGereinigt++; if (waechst('verhaerteter')) laeuterung += o.marke.laeuterung.verhaerteter; if (!nurErloesen) rG += 1;
+        ladung -= marke.ladungVerhaertet; verhGereinigt++; if (waechst('verhaerteter')) laeuterung += o.marke.laeuterung.verhaerteter; if (nurErloesen) rE += 1; else rG += 1;
       } else if (w.toetetRest) toete();
       else if (w.reinigtBisAnteil > 0) verhNachholen++; // keine Ladung oder Kultur: später wiederkommen
     }
@@ -432,7 +435,7 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
       const tot = w.toetetRest ? gekaempft - rein : 0;
       ladung -= rein * marke.ladung;
       gereinigt += rein * rettet; erloest += rein * (1 - rettet); getoetet += tot; umgangen += t - rein - tot;
-      rG += rein * rettet; rT += tot; laeuterung += rein * (waechst('tier') ? 1 : rettet) * o.marke.laeuterung.tier;
+      rG += rein * rettet; rE += rein * (1 - rettet); rT += tot; laeuterung += rein * (waechst('tier') ? 1 : rettet) * o.marke.laeuterung.tier;
       offen -= t; rest -= t;
       if (rest <= 1e-9 && rast < a.rasten - 1) { rast++; rest = abschnitt; raste(istRuhig(rG, rT, bezug())); }
     }
@@ -440,7 +443,8 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
     const istL = rT > 0 && rT / bezug() >= regeln.leerAb - 1e-9;
     if (istR) { ruhig++; for (const [g, n] of Object.entries(o.marke.ruhigesRevier)) plus(g, n); }
     if (istL) { leer++; if (rast < siegNachRasten) leerVorSieg++; }
-    if (rG + rT < 0.5) unberuehrt++;
+    // Für die Mönche ist ein Revier mit Erlösten nicht mehr unberührt (`zaehltFuerMoenche`).
+    if (rG + rT + (nurErloesen?.eingriff ? rE : 0) < 0.5) unberuehrt++;
     letztesRuhig = istR;
     // Nachwachsen bis zum Ende des Kapitels: nach `abRasten` Rasten je Rast `jeRast`, bis zur Hälfte der Getöteten.
     if (rT > 0 && !istR) {

@@ -23,7 +23,7 @@ const { ERLOESEN, ERLOESEN_AN, bucheErloesung, nurErloesbar } = await import('..
 const { regentAbgeschlossen, regentenfortschritt, regentenlage } = await import('../src/spiel/heilung.js');
 const { reinigeKleintier } = await import('../src/spiel/kleintiere.js');
 const { fuelleMarke, hebeMarke, laeuterung, markenFassung, markenLadung, stufeDerMarke } = await import('../src/spiel/marke.js');
-const { baueRevierwelt, istRuhig, regelnAus, revierZustaende, vermerkeBegegnung } = await import('../src/spiel/reviere.js');
+const { baueRevierwelt, istRuhig, istUnberuehrt, regelnAus, revierZustaende, vermerkeBegegnung } = await import('../src/spiel/reviere.js');
 const { exportiere, importiere } = await import('../src/spiel/speicherformat.js');
 const { LEERER_STAND, ergaenzeStand } = await import('../src/spiel/spielstand.js');
 const { verhaerte, verhaerteterZu } = await import('../src/spiel/verhaertete.js');
@@ -90,7 +90,7 @@ for (const [name, art, hart] of [['Tier der Stufe 3', 'fuchs', false], ['Verhär
 test('Zählweisen: eigen, gereinigt und getötet stellen nur die Listen um, die Marke wächst in jeder gleich', () => {
   const id = 'wurzelkeiler:1:2', bericht = griff('keiler', false, true).bericht;
   const soll = {
-    eigen: { gereinigt: [], besiegt: [], art: 'umgangen', laeuterung: 1, eingriffe: 0, taten: [0, 0] },
+    eigen: { gereinigt: [], besiegt: [], art: 'umgangen', laeuterung: 1, eingriffe: 1, taten: [0, 0] },
     gereinigt: { gereinigt: [id], besiegt: [], art: 'gereinigt', laeuterung: 1, eingriffe: 1, taten: [0, 1] },
     getoetet: { gereinigt: [], besiegt: [id], art: 'getoetet', laeuterung: 1, eingriffe: 1, taten: [1, 0] },
   } as const;
@@ -126,7 +126,7 @@ test('Die Marke wächst am Erlösten wie am Gereinigten, nie stärker, und niema
   assert.equal(hebeMarke(viele as unknown as Record<string, unknown>).marke.ladung, viele.marke.ladung);
 });
 
-test('Erlöste befrieden kein Revier und zählen bei niemandem als Tat', () => {
+test('Erlöste befrieden kein Revier und zählen bei den Bewohnern nicht als Tat, bei den Mönchen aber als Eingriff', () => {
   const lage = { x: REVIER.kern[0], z: REVIER.kern[1], region: 'oental', zeit: 1 };
   const viele = Object.values(REVIER.tiere).reduce((a, b) => a + b, 0);
   const mit = (art: 'erloest' | 'gereinigt') => Array.from({ length: viele }, (_, i) => `wurzelkeiler:${i}:0`).reduce((s, id) => {
@@ -135,7 +135,15 @@ test('Erlöste befrieden kein Revier und zählen bei niemandem als Tat', () => {
   }, stand());
   const ruhig = (s: Spielstand) => istRuhig(revierZustaende(WELT, s).get(REVIER.id)!, REGELN);
   const erloest = mit('erloest'), geheilt = mit('gereinigt');
-  assert.deepEqual([ruhig(geheilt), ruhig(erloest), eingriffe(erloest), zaehleTaten(erloest).gereinigt], [true, false, 0, 0]);
+  assert.deepEqual([ruhig(geheilt), ruhig(erloest), zaehleTaten(erloest).gereinigt], [true, false, 0]);
+  // Die Mönche zählen, wie oft man eingreift: Stand und unberührte Reviere wie beim Reinigen, der Regent zählt nie mit.
+  assert.equal(ERLOESEN.zaehltFuerMoenche, 'gereinigt');
+  const G = { getoetet: 1, gereinigt: .25 }, z = (s: Spielstand) => revierZustaende(WELT, s).get(REVIER.id)!;
+  assert.deepEqual([eingriffe(erloest, G), eingriffe(geheilt, G)], [viele / 4, viele / 4]);
+  assert.deepEqual([eingriffe(erloest, G, 'getoetet'), eingriffe(erloest, G, 'nicht')], [viele, 0], 'das Feld stellt es um');
+  assert.deepEqual([istUnberuehrt(z(geheilt)), istUnberuehrt(z(erloest)), istUnberuehrt(z(erloest), 'nicht'), istUnberuehrt(z(stand()))], [false, false, true, true]);
+  assert.equal(istUnberuehrt(z(stand({ erloest: ['wurzelkeiler:1:2'] }))) && istUnberuehrt(revierZustaende(WELT, stand({ erloest: ['wurzelkeiler:1:2'] })).get(WELT.revierAn('oental', ...WELT.vorkommenLage('oental', 'wurzelkeiler:1:2')!)!.id)!), false, 'auch ohne gemeldete Begegnung');
+  assert.deepEqual([eingriffe(stand({ erloest: ['a:1:1'], gereinigt: ['a:1:1'] }), G), eingriffe(stand({ erloest: ['a:1:1'], besiegt: ['a:1:1'] }), G), eingriffe(stand({ erloest: ['regent:flussvater'] }), G)], [.25, 1, 0]);
   assert.equal(laeuterung(erloest), laeuterung(geheilt));
 });
 
