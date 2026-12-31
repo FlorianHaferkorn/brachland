@@ -7,7 +7,7 @@ import type { BufferGeometry } from 'three';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1&welslang=1'), configurable: true });
 const { entpackeWelt, imPolygon } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { baueWehr } = await import('../src/world/wehrbau.js'), { baueWehrziel } = await import('../src/world/wehrziel.js');
-const { baueWehrhuette, raeumeHuette } = await import('../src/world/wehrhuette.js'), { meldungen, schreibbar, wehrtexte } = await import('../src/world/wehrschilder.js'), { treibholz, treibholzSperren } = await import('../src/world/treibholz.js'), { welslager, WELSFELD, leibsperren } = await import('../src/world/welslang.js');
+const { baueWehrhuette, huettenplatz, raeumeHuette } = await import('../src/world/wehrhuette.js'), { meldungen, schreibbar, wehrtexte } = await import('../src/world/wehrschilder.js'), { treibholz, treibholzSperren } = await import('../src/world/treibholz.js'), { welslager, WELSFELD, leibsperren } = await import('../src/world/welslang.js');
 const { ersetzteGebaeude } = await import('../src/world/hofbau.js'), { baueKollision } = await import('../src/spieler/kollision.js'), { GEHEN_MAX_GRAD } = await import('../src/spieler/klettern.js'), { FLUTPEGEL } = await import('../src/world/flutpegel.js'), { schieberhausKoerper } = await import('../src/world/schieberhaus.js');
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8')), region = lies('content/regions/oental.json'), welt = entpackeWelt(lies('public/world/oental.json').welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, W = becken.plan.wehr!, H = W.ziel!.huette!, X = becken.plan.damm.linie[0]![0], huette = baueWehrhuette(feld)!, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
@@ -72,6 +72,10 @@ test('Der Fund „stauwehr“ ist von beiden Wegen aus trocken erreichbar, die T
 
 test('Nach dem Auslaufen kommt man zu Fuss bis an die Treppe', () => {
   FLUTPEGEL[1] = becken.plan.auslauf!.tiefe; try { for (const start of [SUED, NORD]) erreichbar(start, false, [['Treppe', X + H.vorn - H.podest.tief - .8, H.tuer.z - 2.6, 1.6]]); } finally { FLUTPEGEL.fill(0); }
+});
+
+test('Kein Uferholz in der Hütte und auf der Treppe', () => {
+  const gesperrt = huettenplatz(feld)!, H1 = X + H.vorn - H.podest.tief; assert(gesperrt(X, H.tuer.z) && gesperrt(H1, H.tuer.z - 2) && !gesperrt(X, H.nord - 2) && !gesperrt(X + H.hinten + 2, H.tuer.z));
 });
 
 test('Trefferkörper: Wände dicht, vor der Hütte frei, ohne Schalter das alte Haus', () => {

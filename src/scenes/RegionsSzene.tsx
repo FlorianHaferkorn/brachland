@@ -155,7 +155,7 @@ import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
 import { Wehrbild } from './Wehrbau.js';
 import { Wehrhuettenbild } from './Wehrhuette.js';
-import { baueWehrhuette, raeumeHuette } from '../world/wehrhuette.js';
+import { baueWehrhuette, huettenplatz, raeumeHuette } from '../world/wehrhuette.js';
 import { meldungen, wehrtexte } from '../world/wehrschilder.js';
 import { Welslang } from './Welslang.js';
 import { leibsperren, WELSFELD, welslager } from '../world/welslang.js';
@@ -4810,7 +4810,7 @@ function FlutholzScans({ feld, holz }: { feld: HoehenFeld; holz: readonly Treibs
 }
 
 function Uferholz({feld,baeche}: { feld: HoehenFeld; baeche: Bandsatz['baeche'] }) {
-  const holz = useMemo(()=>baueUferholz(feld,baeche),[feld,baeche]);
+  const holz = useMemo(()=>baueUferholz(feld,baeche,WEHRZIEL_AN ? huettenplatz(feld) : undefined),[feld,baeche]);
   useEffect(()=>()=>holz.entsorge(),[holz]);
   useFrame(({camera})=>holz.aktualisiere(camera.position.x,camera.position.z),.75);
   return <primitive object={holz.netz} />;

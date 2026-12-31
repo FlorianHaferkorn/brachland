@@ -35,7 +35,7 @@ export const BOGEN = { tafel: [0, 0, .56, .58], zaehlung: [.58, 0, .42, .87], we
 /** Bildschirm und Leuchtdioden teilen sich ein leuchtendes Blatt von 1024 × 662 Punkten. */
 export const ANZEIGEBLATT = [1024, 662] as const, BILDFELD = [0, 0, 1, 576 / 662] as const, DIODENFELD = [0, 576 / 662, 1, 86 / 662] as const;
 export interface Wehrhuette {
-  /** Mitte des Türblatts im Raum und halbe Breite samt Zarge: Dort ist der Stahl lackiert. */ tuer: readonly [x: number, z: number, halb: number];
+  /** Mitte des Türblatts im Raum, halbe Breite samt Zarge, Unterkante: Dort ist der Stahl lackiert. */ tuer: readonly [x: number, z: number, halb: number, unten: number];
   beton: THREE.BufferGeometry; stahl: THREE.BufferGeometry; putz: THREE.BufferGeometry; dach: THREE.BufferGeometry; teile: THREE.BufferGeometry; glas: THREE.BufferGeometry; schilder: THREE.BufferGeometry; anzeige: THREE.BufferGeometry;
   /** Unsichtbar: Podest und Stufen als Trittfläche der Figuren. */ tritt: THREE.BufferGeometry;
   koerper: Hauskoerper[]; /** Fussboden, für den Werkstoff. */ boden: number;
@@ -84,6 +84,12 @@ export function raeumeHuette(feld: HoehenFeld, holz: readonly Treibstamm[]): Tre
   for (const h of holz) if (h.art === 'bruch' || h.art === 'moder' || !gruppen.length) gruppen.push([h]); else gruppen.at(-1)!.push(h);
   const drin = (h: Treibstamm) => { for (let i = 0; i <= 12; i++) { const t = i / 12, x = h.a[0] + (h.b[0] - h.a[0]) * t, z = h.a[2] + (h.b[2] - h.a[2]) * t; if (x > x0 - h.r && x < x1 + h.r && z > z0 - h.r && z < z1 + h.r) return true; } return false; };
   return gruppen.filter(g => !g.some(drin)).flat();
+}
+/** Grundriss samt Treppe und einem Meter Luft: Hier bleibt kein angeschwemmtes Uferholz liegen, es ragte sonst durch Boden und Wände. */
+export function huettenplatz(feld: HoehenFeld): ((x: number, z: number) => boolean) | undefined {
+  const becken = feld.staubecken, H = becken?.plan.wehr?.ziel?.huette; if (!becken || !H) return;
+  const X = becken.plan.damm.linie[0]![0], sued = Math.min(...becken.plan.wehr!.felder) - becken.plan.wehr!.weite / 2 - becken.plan.wehr!.pfeiler;
+  return (x, z) => x > X + H.vorn - H.podest.tief - 1 && x < X + H.hinten + 1 && z > H.nord - 1 && z < sued + 1;
 }
 function treppe(feld: HoehenFeld, H: Huettenplan, X: number, S: number) {
   const aus: { z0: number; z1: number; oben: number; unten: number }[] = [], mitte = X + H.vorn - H.podest.tief / 2;
@@ -194,7 +200,7 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
     teile.setze('#17191a'); for (const [dz, tief] of [[-.2, .1], [.16, .16]] as const) teile.rohr([[m.ab + .07, S + m.y - .06, m.z + dz * .3], [m.ab + .14, oben + .03 - tief * .1, m.z + dz * .8], [m.ab + .28, oben + .005, m.z + dz]], .007, 4); teile.rohr([[r - .07, traufe - .3, z1 - .05], [r - .2, traufe - .62, z1 - .02], [r - .08, traufe - .9, z1 - .06]], .009, 4); }
   const g = (ab: number, m: Schildmass, bogen: readonly [number, number, number, number]) => ({ ab, m, S, bogen });
   return {
-    tuer: [X + H.vorn + .09, H.tuer.z, H.tuer.breit / 2 + .01], beton: beton.fertig(), stahl: stahl.fertig(), putz: putz.fertig(), dach: dach.fertig(), teile: teile.fertig(), glas: glas.fertig(), boden, koerper: huettenkoerper(feld), tritt: trittflaeche(feld, H, X, S),
+    tuer: [X + H.vorn + .09, H.tuer.z, H.tuer.breit / 2 + .01, S + H.tuer.unten], beton: beton.fertig(), stahl: stahl.fertig(), putz: putz.fertig(), dach: dach.fertig(), teile: teile.fertig(), glas: glas.fertig(), boden, koerper: huettenkoerper(feld), tritt: trittflaeche(feld, H, X, S),
     schilder: schildnetz(X, [g(H.vorn - .023, H.tafel, BOGEN.tafel), g(H.vorn - .027, H.zaehlung, BOGEN.zaehlung), g(H.vorn + .086, H.welle, BOGEN.welle)]),
     anzeige: schildnetz(X, [g(H.anzeige.ab + .004, H.anzeige, BILDFELD), g(H.anzeige.ab + .016, { z: H.anzeige.z - H.anzeige.breit * .25, y: H.anzeige.y - H.anzeige.hoch / 2 - .16, breit: .24, hoch: .02 }, DIODENFELD)]),
   };
