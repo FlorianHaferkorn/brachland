@@ -4,9 +4,10 @@
  * Flo, 31.12.2026: „ja, kleine Hütte wie auf dem Zielbild“. Das amtliche Haus (31,5 m lang, 243 m²) steht mit dem Schalter nicht da, das Nordfeld wird frei.
  * Vorlage: `ort-wehr.jpg` (Tür, Fenster, Pegellatte und Tafel zum See) und `ort-wehr-hinten.jpg` (Gitterfenster, Fallrohr). Masse in `content/staubecken.json`
  * (`flut.wehr.ziel.huette`), Höhen über dem Spiegel, damit Tür und Fenster bei Flut über Wasser liegen. Abweichung vom Bild: Die Tür misst 1,95 m und die Traufe
- * liegt deshalb höher, und eine Betontreppe führt zum Seegrund. Bei Flut steht sie unter Wasser, danach wäre die Tür ohne sie zwei Meter über dem Boden.
+ * liegt deshalb höher, und Betonstufen führen von jeher durch die Böschung zum Seegrund. Bei Flut schaut nur das Podest heraus, die Stufen darunter sind der
+ * Ausstieg für Schwimmer; nach dem Ablaufen tragen sie Schlamm und Algen, und man kommt trocken zur Tür (Leitung, 31.12.2026).
  *
- * Unter der Hütte ist Platz für den Abgang (gerechnet, nicht gebaut): Öffnung 1,5 × 0,8 m an der Nordwand, hinter dem Fensterfeld.
+ * Der Platz für den Abgang bleibt frei (`abgang`, gerechnet, nicht gebaut): Öffnung 1,5 × 0,8 m an der Nordwand, hinter dem Fensterfeld.
  */
 import * as THREE from 'three';
 import type { Hauskoerper } from './hauslage.js';
@@ -25,6 +26,7 @@ export interface Huettenplan {
   tuer: Oeffnung; fenster: Oeffnung; hinterfenster: Oeffnung;
   /** Mitte in z und Mitte über dem Spiegel, Breite, Höhe. */ tafel: Schildmass; zaehlung: Schildmass; welle: Schildmass; anzeige: Schildmass & { ab: number };
   /** Podest vor der Tür: Oberkante über dem Spiegel, Tiefe; Treppe nach Norden. */ podest: { oben: number; tief: number; stufe: number; auftritt: number };
+  /** Freie Bodenfläche für den späteren Abgang: Beginn stromab der Achse und in z, Länge stromab, Breite in z. */ abgang: { ab: number; nord: number; lang: number; breit: number };
   /** Ohne Treibholz: Meter vor der Wand, nördlich des Giebels, südlich der Türmitte. */ frei: { tief: number; nord: number; sued: number };
 }
 export interface Schildmass { z: number; y: number; breit: number; hoch: number }
@@ -32,6 +34,7 @@ export interface Schildmass { z: number; y: number; breit: number; hoch: number 
 export const BOGEN = { tafel: [0, 0, .56, .58], zaehlung: [.58, 0, .42, .87], welle: [0, .62, .28, .315] } as const;
 export interface Wehrhuette {
   beton: THREE.BufferGeometry; stahl: THREE.BufferGeometry; putz: THREE.BufferGeometry; dach: THREE.BufferGeometry; teile: THREE.BufferGeometry; glas: THREE.BufferGeometry; schilder: THREE.BufferGeometry; anzeige: THREE.BufferGeometry;
+  /** Unsichtbar: Podest und Stufen als Trittfläche der Figuren. */ tritt: THREE.BufferGeometry;
   koerper: Hauskoerper[]; /** Fussboden, für den Werkstoff. */ boden: number;
 }
 
@@ -56,13 +59,15 @@ function schildnetz(X: number, felder: readonly { ab: number; m: Schildmass; S: 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeBoundingSphere(); return g;
 }
 
-/** Trefferkörper allein, ohne Netze: Hütte bis unter das Dach, Podest nur so hoch, wie es steht. */
+/** So weit liegen die Trefferkörper unter den Stufen: Der Körperradius reicht über zwei Auftritte, und wer auf einer Stufe steht, darf die nächste betreten. */
+const UNTER_STUFE = .6;
+/** Trefferkörper allein, ohne Netze: Hütte bis unter das Dach, Podest und Stufen von der Seite. Hinauf trägt `tritt`. */
 export function huettenkoerper(feld: HoehenFeld): Hauskoerper[] {
   const becken = feld.staubecken, W = becken?.plan.wehr, H = W?.ziel?.huette; if (!becken || !W || !H) return [];
   const X = becken.plan.damm.linie[0]![0], S = becken.spiegel, sued = Math.min(...W.felder) - W.weite / 2 - W.pfeiler, ring = (a0: number, a1: number, z0: number, z1: number) => recht(a0, a1, z0, z1).map(([ab, z]) => [X + ab, z] as [number, number]);
   const stufen = treppe(feld, H, X, S);
-  return [{ ring: ring(H.vorn, H.hinten, H.nord, sued) }, { ring: ring(H.vorn - H.podest.tief, H.vorn, H.tuer.z - .65, H.tuer.z + .65), oben: S + H.podest.oben },
-    ...stufen.map(s => ({ ring: ring(H.vorn - H.podest.tief + .05, H.vorn, s.z0, s.z1), oben: s.oben }))];
+  return [{ ring: ring(H.vorn, H.hinten, H.nord, sued) }, { ring: ring(H.vorn - H.podest.tief, H.vorn, H.tuer.z - .65, H.tuer.z + .65), oben: S + H.podest.oben - UNTER_STUFE },
+    ...stufen.map(s => ({ ring: ring(H.vorn - H.podest.tief + .05, H.vorn, s.z0, s.z1), oben: s.oben - UNTER_STUFE }))];
 }
 /**
  * Treibholz ohne die Stämme in der Hütte und vor ihrer Tür. Bisher lagen sie im und am grossen Haus; im Zielbild ist das Wasser dort frei. Gilt für Bild und
@@ -79,6 +84,14 @@ function treppe(feld: HoehenFeld, H: Huettenplan, X: number, S: number) {
   const aus: { z0: number; z1: number; oben: number; unten: number }[] = [], mitte = X + H.vorn - H.podest.tief / 2;
   for (let i = 0; i < 14; i++) { const z1 = H.tuer.z - .65 - i * H.podest.auftritt, z0 = z1 - H.podest.auftritt, oben = S + H.podest.oben - (i + 1) * H.podest.stufe, g = hoeheAufFlaeche(feld, mitte, z0); if (oben < g + .06) break; aus.push({ z0, z1, oben, unten: g - .3 }); }
   return aus;
+}
+
+/** Trittfläche: Podest eben, darunter eine Schräge durch die Mitte jeder Stufe. Die Sohlen gleiten so ohne Ruck, höchstens eine halbe Stufe neben dem Beton. */
+function trittflaeche(feld: HoehenFeld, H: Huettenplan, X: number, S: number): THREE.BufferGeometry {
+  const stufen = treppe(feld, H, X, S), x0 = X + H.vorn - H.podest.tief, x1 = X + H.vorn, y = S + H.podest.oben, sued = H.tuer.z + .65, nord = H.tuer.z - .65, letzte = stufen.at(-1), ort: number[] = [];
+  const feldchen = (z0: number, y0: number, z1: number, y1: number) => ort.push(x0, y0, z0, x0, y1, z1, x1, y1, z1, x0, y0, z0, x1, y1, z1, x1, y0, z0);
+  feldchen(nord, y, sued, y); if (letzte) feldchen(letzte.z0, letzte.oben - H.podest.stufe / 2, nord, y - H.podest.stufe / 2);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.computeBoundingBox(); return g;
 }
 
 /** `beton` und `stahl` hängt das Bild an die Netze des Wehrs: Fundament, Treppe, Tür und Gitter brauchen keinen eigenen Aufruf. */
@@ -166,7 +179,7 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
   { const m = H.anzeige, z0 = m.z - m.breit / 2 - .06, z1 = m.z + m.breit / 2 + .06, y = S + m.y; teile.setze('#474c46').kasten(m.ab, m.ab + .5, boden, y - m.hoch / 2 - .12, z0 - .05, z1 + .05); teile.setze('#2f332f').kasten(m.ab + .012, m.ab + .22, y - m.hoch / 2 - .12, y + m.hoch / 2 + .06, z0, z1); }
   const g = (ab: number, m: Schildmass, bogen: readonly [number, number, number, number]) => ({ ab, m, S, bogen });
   return {
-    beton: beton.fertig(), stahl: stahl.fertig(), putz: putz.fertig(), dach: dach.fertig(), teile: teile.fertig(), glas: glas.fertig(), boden, koerper: huettenkoerper(feld),
+    beton: beton.fertig(), stahl: stahl.fertig(), putz: putz.fertig(), dach: dach.fertig(), teile: teile.fertig(), glas: glas.fertig(), boden, koerper: huettenkoerper(feld), tritt: trittflaeche(feld, H, X, S),
     schilder: schildnetz(X, [g(H.vorn - .023, H.tafel, BOGEN.tafel), g(H.vorn - .027, H.zaehlung, BOGEN.zaehlung), g(H.vorn + .086, H.welle, BOGEN.welle)]),
     anzeige: schildnetz(X, [g(H.anzeige.ab + .008, H.anzeige, [0, 0, 1, 1])]),
   };

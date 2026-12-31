@@ -34,7 +34,10 @@ test('Tür, Fenster und Schilder liegen über dem Hochwasser und frei nebeneinan
   const reihe = [H.fenster, H.tuer, H.tafel, H.zaehlung].map(o => [o.z - o.breit / 2, o.z + o.breit / 2] as const); for (let i = 1; i < reihe.length; i++) assert(reihe[i]![0] > reihe[i - 1]![1] + .02, `Stück ${i} überlappt`);
   assert(reihe[0]![0] > H.nord + H.wand && reihe.at(-1)![1] < Math.min(...W.felder) - W.weite / 2 - W.pfeiler); assert(Math.abs(H.welle.y - H.boden - 1.55) < .15, 'Welle nicht in Augenhöhe'); assert(H.welle.breit < .22);
   // Abgang: 1,5 × 0,8 m an der Nordwand bleiben frei, das Pult mit der Anzeige steht nicht darauf.
-  assert(H.anzeige.z - H.anzeige.breit / 2 - .11 > H.nord + H.wand + .35 || H.anzeige.ab + .5 < -.2, 'Pult steht auf dem Abgang');
+  const A = H.abgang; assert(A.lang >= 1.5 && A.breit >= .8 && A.nord >= H.nord + H.wand && A.nord - H.nord - H.wand < .1 && A.ab > H.vorn + H.wand && A.ab + A.lang < H.hinten - H.wand);
+  const p = huette.teile.getAttribute('position'), S = becken.spiegel; for (let i = 0; i < p.count; i++) { const ab = p.getX(i) - X, y = p.getY(i) - S, z = p.getZ(i); assert(!(ab > A.ab && ab < A.ab + A.lang && z > A.nord && z < A.nord + A.breit && y > H.boden - .3 && y < H.boden + 2), 'Etwas steht auf dem Abgang'); }
+  // Nur das Podest schaut aus dem Hochwasser, die nächste Stufe liegt darunter.
+  assert(H.podest.oben > 0 && H.podest.oben < H.boden && H.podest.oben - H.podest.stufe < 0);
 });
 
 /** Begehbar in Meterzellen mit dem Kollisionsfeld des Spiels. `schwimmen`: tiefes Wasser zählt mit. */
@@ -48,6 +51,15 @@ function erreichbar(start: readonly [number, number], schwimmen: boolean, ziele:
 const kollision = baueKollision([], welt, feld.breiteMeter, feld.tiefeMeter, undefined, false, [], new Map([[H.gebaeude, huette.koerper]]));
 kollision.ergaenze(treibholzSperren(feld, raeumeHuette(feld, treibholz(feld, WELSFELD)))); kollision.ergaenze(baueWehrziel(feld)!.sperren); kollision.ergaenze(leibsperren(welslager(feld)!));
 const SUED = [1038, 908] as const, NORD = [1040, 800] as const, TUER: readonly [string, number, number, number] = ['Hüttentür', X + H.vorn - 1.4, H.tuer.z, 1.6];
+
+test('Gehwelt des Spiels: Fund trocken, Tafel und Tür vor dem Sieg schwimmend über die Stufen, danach zu Fuss', async () => {
+  // Eigener Prozess: Die Probe setzt die Adresse vor dem ersten Weltmodul.
+  const aus = spawnSync(process.execPath, ['--import', 'tsx', 'tools/mess/wehrwege.ts', '--json'], { encoding: 'utf8' }); assert.equal(aus.status, 0, aus.stderr);
+  const wege = JSON.parse(aus.stdout) as { zeit: string; start: string; ziel: string; art: string; geschwommen?: number; hakt?: string }[], gut = (zeit: string, ziel: string, art: string) => wege.filter(g => g.zeit === zeit && g.ziel === ziel && g.art === art && !g.hakt).map(g => g.start);
+  for (const zeit of ['vor dem Sieg', 'nach dem Sieg']) assert.deepEqual(gut(zeit, 'Fund stauwehr', 'zu Fuss'), ['Lehrstart', 'Südufer', 'Nordufer'], zeit);
+  assert.deepEqual(gut('vor dem Sieg', 'Tafel und Tür', 'schwimmend'), ['Fund', 'Südufer', 'Nordufer']); assert.deepEqual(gut('nach dem Sieg', 'Tafel und Tür', 'zu Fuss'), ['Fund', 'Südufer', 'Nordufer']);
+  assert(wege.find(g => g.zeit === 'vor dem Sieg' && g.start === 'Nordufer' && g.art === 'schwimmend')!.geschwommen! < 15);
+});
 
 test('Der Fund „stauwehr“ ist von beiden Wegen aus trocken erreichbar, die Tür bei Flut schwimmend', () => {
   const fund: readonly [string, number, number, number] = ['Fund', ...(becken.plan.fund as [number, number]), 1];

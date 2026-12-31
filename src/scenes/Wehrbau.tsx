@@ -55,7 +55,7 @@ function nachZielbild(s: { vertexShader: string; fragmentShader: string }, spieg
 vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(float(x),float(y),float(z)),q=i+g; float n=dot(q,vec3(1.,57.,113.)); vec3 o=fract(sin(vec3(n,n+17.3,n+41.7))*43758.5453); float d=length(g+o*.8+.1-f); if(d<a){ b=a; a=d; k=o.x; } else if(d<b) b=d; } return vec2(b-a,k); }`);
   setze('float alge = smoothstep(.55+.5*gross,-.1,h)*smoothstep(-5.,-.4,h);', `float hinten = smoothstep(-.3,.9,vWehr.x-${achse.toFixed(2)}), fluss = step(1.5,vBruch), roh = clamp(vBruch,0.,1.)*(1.-fluss);
         float alge = mix(smoothstep(.75+.7*gross,.02,h+.5*(wehrN(vec2(laengs*3.7,2.))-.5)), smoothstep(-.5+.7*gross,-1.2+.5*gross,h)*mix(.45,1.,smoothstep(-3.4,-1.9,h)), hinten)*(1.-fluss)*(1.-.75*roh);
-        float gischt = hinten*smoothstep(-1.9,-3.2,h);
+        float gischt = hinten*smoothstep(-1.9,-3.2,h), schlamm = (1.-hinten)*(1.-steil)*smoothstep(-.25,-.9,h)*(1.-fluss)*(.5+.5*wehrN(vWehr.xz*2.7));
         { float lage = abs(fract(vWehr.y/.5)-.5), naht = smoothstep(.475,.497,lage)*steil*(1.-roh), stoss = smoothstep(.485,.499,abs(fract(laengs/1.55+.37*floor(vWehr.y/.5))-.5))*steil*(1.-roh);
           diffuseColor.rgb *= (1.-.42*naht)*(1.-.25*stoss)*mix(.80,1.12,wehrH(vec2(floor(vWehr.y/.5),7.)))*(.86+.28*wehrN(vec2(laengs*3.1,vWehr.y*2.7)));
           float sinter = smoothstep(.60,.80,wehrN(vec2(laengs*4.3+11.,vWehr.y*.22)))*smoothstep(.30,.75,wehrN(vec2(laengs*1.2,floor(vWehr.y/.5)*1.7)))*smoothstep(.35,.75,wehrN(vec2(laengs*13.,vWehr.y*1.6)))*steil*(1.-roh)*(1.-fluss); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46,.45,.41), sinter*.62); }`);
@@ -68,7 +68,7 @@ vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(i
           vec3 rot = mix(vec3(.135,.058,.040),vec3(.225,.108,.070),zt)*(.75+.5*gross); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.17,.155,.13),rot,stein)*(1.-.5*alge), ziegel); }
         float franse = wehrN(vec2(vWehr.x*2.1+vWehr.z*2.1,1.7))*.55+wehrN(vec2((vWehr.x-vWehr.z)*7.3,vWehr.y*.8))*.45, mooskopf = smoothstep(${zahl(deck)}-.04-.62*franse*franse,${zahl(deck)}+.03-.42*franse*franse,vWehr.y)*(1.-fluss)*mix(.55,1.,steil), polster = wehrN(vec2(vWehr.x+vWehr.y,vWehr.z+vWehr.y)*9.);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045,.058,.016),vec3(.150,.165,.045),polster), mooskopf*.92);
-        diffuseColor.rgb *= 1.-.30*gischt; wehrNass = clamp(max(max(lauf*.8, alge), gischt*.9),0.,1.);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105,.083,.052)*(.7+.6*gross), schlamm*.8); diffuseColor.rgb *= 1.-.30*gischt; wehrNass = clamp(max(max(lauf*.8, alge), gischt*.9),0.,1.);`);
 }
 /** D1786: Wasser zwischen den Stämmen, nur auf der trockenen Seite. Fällt der See unter den Austritt, versiegt der Strahl. Ein Aufruf für alle Strahlen samt Gischt. */
 function strahlstoff(spiegel: number) {
