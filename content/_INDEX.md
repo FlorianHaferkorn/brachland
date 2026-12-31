@@ -91,6 +91,8 @@ owns: *.json
 | `wirken.json` | D405: **Wirken der Marke als Entwurf** — sieben Funktionen der Armklammer (Lesen, Rufen, Stillen, Stoss, Binden, Schirm, Nachhall), jede kostet Markenladungen und verlangt Markenstufe und Einsicht; `beruehrt`/`messung` wie bei den Techniken. Schema `Wirken`; das Spiel liest die Datei nicht. Herleitung ebd. §13 **D410:** Jeder Eintrag trägt `status`; es gelten nur noch Lesen und Rufen (Sensor, Rückruf), fünf sind `ersetzt` mit `ersetztDurch` — nichts gelöscht |
 | `verhaertete.json` | D898: feste Plätze der Verhärteten mit Tier, Stufe, Lage und Faktoren auf Leben und Schaden. Regeln `../src/spiel/verhaertete.ts`, geprüft von `validate`. |
 | `kleintiere.json` | D901: Arten, die die Marke ohne Kampf annehmen, dazu Schrecktempo, Beruhigung, Dauer des Griffs und Flucht (D904). Regeln in `../src/spiel/kleintiere.ts`. |
+| `erloesen.json` | D1802: ab welcher Befallstufe die Marke nur noch erlöst, als was Erlösen zählt (`zaehltAls`), Platzhaltertexte. Regeln in `../src/spiel/erloesung.ts`, nur mit `?erloesen=1`. |
+| `erloesen-saetze.json` | D1802: Sätze, die erst mit `?erloesen=1` gelten: Datei, alter Satz, neuer Satz. Auswahl in `../src/spiel/saetze.ts`, Prüfung in `../tools/satzliste.ts`. |
 | `fussspuren.json` | D1550 · Lastwechsel, Trittformen und Massen aus D1450, Bodenwiderstand, Feuchte, Verdeckung, Lebensdauer und Reichweite als Setzungen. |
 | `tiergang.json` | D1057: Wie schnell frei laufende Tiere wenden, je Grösse, ruhig und erschreckt; welche Arten durch Wasser gehen. Regel in `../src/world/tierkurs.ts`. |
 | `regenbild.json` | D1666 · Stoffreaktion, Schutz, Radlauf, Wasserfilm und Tropfen für `wetter=1&regenbild=1`, Schema `Regenbilddaten`. |
