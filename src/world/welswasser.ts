@@ -180,7 +180,9 @@ ${gross ? '\n      diffuseColor.rgb *= .62; diffuseColor.a *= 1. - smoothstep(.7
   const schwall = new Mesh(wg, wm); schwall.name = 'Schwall'; wg.boundingSphere = new Sphere(new Vector3(0, .6, -.5), 14); schwall.visible = false; schwall.receiveShadow = true; schwall.renderOrder = 5;
   // ---- Feld: ein geschlossener Ring um den Leib, links vom Schwanz zum Kopf, rechts zurück
   const K = N * 2, FR = F.length, feldwelle = new BufferAttribute(new Float32Array(K * FR * 3), 3), feldort = new BufferAttribute(new Float32Array(K * FR * 3), 3), feldkraft = new BufferAttribute(new Float32Array(K * FR), 1), feldoben = new BufferAttribute(new Float32Array(K * FR * 3), 3), fx: number[] = [];
-  for (let j = 0; j < K; j++) for (let q = 0; q < FR; q++) { const e = j * FR + q, w = ((j + 1) % K) * FR + q; feldoben.setXYZ(e, 0, 1, 0); { const i = j < N ? N - 1 - j : j - N; feldwelle.setXYZ(e, F[q][0], Math.exp(-(i / (N * .22)) * 1.1) + .16, 0); } if (q < FR - 1) fx.push(e, w, e + 1, w, w + 1, e + 1); }
+  /** Höhe der Bugwelle längs des Leibs: vorn am höchsten. */
+  const bugform = (j: number) => Math.exp(-((j < N ? N - 1 - j : j - N) / (N * .22)) * 1.1) + .16;
+  for (let j = 0; j < K; j++) for (let q = 0; q < FR; q++) { const e = j * FR + q, w = ((j + 1) % K) * FR + q; feldoben.setXYZ(e, 0, 1, 0); feldwelle.setXYZ(e, F[q][0], bugform(j), 0); if (q < FR - 1) fx.push(e, w, e + 1, w, w + 1, e + 1); }
   const lg = new BufferGeometry(); lg.setAttribute('position', feldort); lg.setAttribute('normal', feldoben); lg.setAttribute('kraft', feldkraft); if (gross) lg.setAttribute('welle', feldwelle); lg.setIndex(fx); lg.boundingSphere = WELSKUGEL;
   const lm = new MeshStandardMaterial({ color: gross ? '#cbc8bc' : '#c4cbc4', roughness: .8, metalness: 0, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   lm.customProgramCacheKey = () => 'welsfeld' + gross; lm.onBeforeCompile = sh => {
@@ -233,7 +235,7 @@ float feldhoehe(float d) { float r = d - 1.55 * flug, wieg = .82 + .18 * sin(uhr
   };
   const gischt = new Mesh(gg, gm); gischt.name = 'Gischt'; gischt.receiveShadow = true; gischt.renderOrder = 4;
   const rand = new Float32Array(K * 5), vorher = new Vector3(), querVor = new Vector3(), breite2 = faeden.flatMap((f, i) => (f[5] > .015 ? [i] : [])); let regung = 0, kennt = false;
-  const zurueck = new Matrix4(), M = new Matrix4(), v = new Vector3(), m = new Vector3(), quer = new Vector3(), hoch = new Vector3(), mitte = new Float32Array(N * 2), breite = new Float32Array(N), kopf = new Float32Array(N);
+  const zurueck = new Matrix4(), M = new Matrix4(), v = new Vector3(), m = new Vector3(), quer = new Vector3(), hoch = new Vector3(), mitte = new Float32Array(N * 2), breite = new Float32Array(N), kopf = new Float32Array(N), ueber = new Float32Array(N);
   /** Haltung am Spant: gewichtete Gelenke der letzten Zeichnung, zurück in den Raum des Tiers. */
   const haltung = (l: readonly (readonly [number, number])[]) => { M.elements.fill(0); const B = haut.skeleton.boneMatrices!; for (const [j, w] of l) for (let x = 0; x < 16; x++) M.elements[x] += B[j * 16 + x] * w; return M.premultiply(zurueck); };
   return {
@@ -253,7 +255,7 @@ float feldhoehe(float d) { float r = d - 1.55 * flug, wieg = .82 + .18 * sin(uhr
       for (let i = 0; i < N; i++) {
         const s = spanten[i], H = haltung(gewicht[i]); m.set(0, s[1], s[0]).applyMatrix4(H); quer.set(1, 0, 0).transformDirection(H); hoch.set(0, 1, 0).transformDirection(H); mitte[i * 2] = m.x; mitte[i * 2 + 1] = m.z;
         if (gross && i === 3 && Number.isFinite(m.x)) { if (kennt && dt > 1e-4) { const v = (Math.hypot(m.x - vorher.x, m.y - vorher.y, m.z - vorher.z) + .5 * querVor.distanceTo(quer)) / dt; regung = Math.max(regung * Math.exp(-dt * 1.1), Math.min(1, Math.max(0, v - .06) * 1.3)); } vorher.copy(m); querVor.copy(quer); kennt = true; }
-        const spiegel = pegel(m.z), dy = (spiegel - m.y) / Math.max(.3, hoch.y), b = breite[i] = spantbreite(s, dy); kopf[i] = m.y + hoch.y * s[3];
+        const spiegel = pegel(m.z), dy = (spiegel - m.y) / Math.max(.3, hoch.y), b = breite[i] = spantbreite(s, dy); kopf[i] = m.y + hoch.y * s[3]; ueber[i] = Math.max(0, m.y - hoch.y * s[4] - spiegel - .5, (spiegel - kopf[i] - .15) * 2);
         const stark = Math.min(1, b / .12) * (1 - .55 * Math.min(1, Math.max(0, (i / (N - 1) - .12) * 1.6)));
         // Die Strömung staut sich am Kopf: Dort liegt der Schaum breiter als an der Flanke.
         const bug = 1 + 1.1 * Math.exp(-i / (N * .16));
@@ -263,15 +265,16 @@ float feldhoehe(float d) { float r = d - 1.55 * flug, wieg = .82 + .18 * sin(uhr
       // Umriss des Felds: Achse und halbe Breite je Spant. Wo er sich aus dem Wasser hebt, schäumt es unter ihm weiter; über einem abgetauchten Rücken legt es sich.
       for (let j = 0; j < K; j++) {
         const links = j < N, i = links ? N - 1 - j : j - N, s = spanten[i], x = mitte[i * 2], z = mitte[i * 2 + 1], w = Math.max(breite[i], s[2] * (daten.umriss ?? .4)), unter = Math.max(0, pegel(z) - kopf[i]);
-        rand[j * 5] = x + (links ? -w : w); rand[j * 5 + 1] = z; rand[j * 5 + 2] = x; rand[j * 5 + 3] = z; rand[j * 5 + 4] = Math.exp(-unter * 5) * (1 - .55 * Math.min(1, Math.max(0, (i / (N - 1) - .45) * 2.5)));
+        rand[j * 5] = x + (links ? -w : w); rand[j * 5 + 1] = z; rand[j * 5 + 2] = x; rand[j * 5 + 3] = z; // D1789: Hebt sich der Leib mehr als einen halben Meter frei, fällt der Schaum unter ihm zusammen.
+        rand[j * 5 + 4] = Math.exp(-unter * 5 - ueber[i] * 1.3) * (1 - .55 * Math.min(1, Math.max(0, (i / (N - 1) - .45) * 2.5)));
       }
       const nach = (i: number, vor: number, quer: number) => { const a = ((i + vor + K) % K) * 5; return rand[a + quer]; };
       for (let j = 0; j < K; j++) {
         // Tangente über fünf Stellen: Sonst überschlagen sich die äusseren Ringe an jeder kleinen Einbuchtung.
         const t0 = nach(j, 2, 0) + nach(j, 1, 0) - nach(j, -1, 0) - nach(j, -2, 0), t1 = nach(j, 2, 1) + nach(j, 1, 1) - nach(j, -1, 1) - nach(j, -2, 1), l = Math.hypot(t0, t1) || 1, nx = t1 / l, nz = -t0 / l, x = rand[j * 5], z = rand[j * 5 + 1], stark = rand[j * 5 + 4], y = pegel(z) + .008;
-        for (let q = 0; q < FR; q++) { const e = j * FR + q, [aus, k] = F[q]; if (q) feldort.setXYZ(e, x + nx * aus, y, z + nz * aus); else feldort.setXYZ(e, rand[j * 5 + 2], y, rand[j * 5 + 3]); feldkraft.setX(e, k * stark); if (gross) feldoben.setXYZ(e, nx, 0, nz); }
+        for (let q = 0; q < FR; q++) { const e = j * FR + q, [aus, k] = F[q]; if (q) feldort.setXYZ(e, x + nx * aus, y, z + nz * aus); else feldort.setXYZ(e, rand[j * 5 + 2], y, rand[j * 5 + 3]); feldkraft.setX(e, k * stark); if (gross) { feldoben.setXYZ(e, nx, 0, nz); feldwelle.setY(e, bugform(j) * Math.exp(-ueber[j < N ? N - 1 - j : j - N] * 2.2)); } }
       }
-      feldort.needsUpdate = feldkraft.needsUpdate = true; if (gross) feldoben.needsUpdate = true;
+      feldort.needsUpdate = feldkraft.needsUpdate = true; if (gross) feldoben.needsUpdate = feldwelle.needsUpdate = true;
       for (let i = 0; i < A; i++) {
         // Wo ein breiter Ablauf aufschlägt, steht immer Gischt.
         if (gross && i < GISCHT_GROSS.fuss && breite2.length) { const f = breite2[i % breite2.length], e = f * SP, w = gsaat.getX(i) * 6.283, r = faeden[f][5] * gsaat.getZ(i); gfuss.setXYZW(i, fuss.getX(e) + Math.cos(w) * r, fuss.getY(e) - .03, fuss.getZ(e) + Math.sin(w) * r, fuss.getW(e) > .3 ? Math.min(.8, nass.value * 1.1) : 0); raus.setXY(i, Math.cos(w) * .5, Math.sin(w) * .5); continue; }

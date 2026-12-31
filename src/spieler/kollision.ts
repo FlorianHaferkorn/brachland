@@ -200,7 +200,7 @@ export function baueKollision(
   hochrunstOffen = false,
   koerper: readonly (readonly [number, number, number])[] = szenenStaemme === SZENEN_STAEMME ? SZENEN_KOERPER : [],
   ersatz?: Hausersatz,
-): Kollisionsfeld & { ergaenze(koerper: readonly (readonly [number, number, number])[]): void } {
+): Kollisionsfeld & { ergaenze(koerper: readonly (readonly [number, number, number])[]): Hindernis[] } {
   const raster = new Map<number, Hindernis[]>();
   const bauten = new Map<number, Grundriss[]>();
   let anzahl = 0;
@@ -236,13 +236,17 @@ export function baueKollision(
     anzahl++;
   }
 
+  /** Gibt die neuen Kreise zurück: Wer einen davon später öffnen will, rückt ihn aus der Welt (D1789). */
   function ergaenze(koerper: readonly (readonly [number, number, number])[]) {
+    const neu: Hindernis[] = [];
     for (const [x, z, r] of koerper) {
       const k = schluessel(Math.floor(x / ZELLE), Math.floor(z / ZELLE));
       const liste = raster.get(k);
-      if (liste) liste.push({ x, z, r }); else raster.set(k, [{ x, z, r }]);
+      const h: Hindernis = { x, z, r }; neu.push(h);
+      if (liste) liste.push(h); else raster.set(k, [h]);
       anzahl++;
     }
+    return neu;
   }
   ergaenze(szenenStaemme);
   for (const [x, z, oben] of koerper) {

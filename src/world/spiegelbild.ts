@@ -57,8 +57,10 @@ const STANDARD_SPIEGEL = { hoehenband: 0.6, normalenversatz: 0.03 };
 export interface Spiegelflaeche { x: number; z: number; hoehe: number; radius: number;
   /** D1367: Trübes, bewegtes Wasser braucht kein scharfes Spiegelbild. 2 = halbe Kantenlänge; ohne Angabe volle Auflösung (D281). */
   teiler?: number;
-  /** D1786: In so vielen Bildern nacheinander entsteht ein Spiegelbild; ohne Angabe wie bisher in jedem Bild ganz. */
-  scheiben?: number }
+  /** D1811: In so vielen Bildern nacheinander entsteht ein Spiegelbild; ohne Angabe wie bisher in jedem Bild ganz. */
+  scheiben?: number;
+  /** D1789: Der Spiegel sinkt erst auf der Grafikkarte (`flutFall`). Die Netze stehen hier noch auf alter Höhe und taugen nicht als Grenze des Ausschnitts. */
+  gesunken?: boolean }
 const flaechen = new Set<Spiegelflaeche>();
 
 /** Ein Stillgewässer anmelden; gibt die Abmeldung zurück. */
@@ -440,7 +442,7 @@ export class Spiegelbild {
   private readonly teilProjektion = new THREE.Matrix4();
   private q = new THREE.Vector4(); private oben = new THREE.Vector3(0, 1, 0);
 
-  /** D1786: zweites Ziel, in dem das nächste Spiegelbild in Scheiben wächst, während das Wasser noch das letzte liest. */
+  /** D1811: zweites Ziel, in dem das nächste Spiegelbild in Scheiben wächst, während das Wasser noch das letzte liest. */
   private werk: THREE.WebGLRenderTarget | null = null;
   private reihe: { f: Spiegelflaeche; i: number; teile: THREE.Object3D[][]; hoehe: number; sicht: THREE.Frustum | undefined; teilViewport: boolean } | null = null;
   /** Fläche, deren ganzes Spiegelbild gerade im Wasser steht, und die Kamera beim Beginn der letzten Reihe. */
@@ -525,7 +527,7 @@ export class Spiegelbild {
     };
     if (this.gemeinsam) sucheEmpfaenger(szene, pruefe);
     else szene.traverseVisible(pruefe);
-    this.empfaenger.begrenze(kamera, abbildung, h, b, hh, this.empfang, this.ziel.scissor, profil.hoehenband, versatz,
+    if (!beste.gesunken) this.empfaenger.begrenze(kamera, abbildung, h, b, hh, this.empfang, this.ziel.scissor, profil.hoehenband, versatz,
       this.wehr ? empfangsprofil(szene) : undefined);
     if (!this.ziel.scissor.z || !this.ziel.scissor.w) { SPIEGELBILD.an.value = 0; this.fertig = null; return; }
     if (n > 1) {
