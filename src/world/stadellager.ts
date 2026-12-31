@@ -24,8 +24,8 @@ export function bahn(nx: number, ny: number, punkt: (u: number, v: number) => Pu
   return g;
 }
 
-/** Kissen und Sack mit abgeflachter Auflage, an der Naht eingezogen. */
-export function huelle(b: Stubenbau, m: THREE.Material, [x, y, z]: Punkt, [rx, ry, rz]: Punkt, naht = false) {
+/** Kissen und Sack mit abgeflachter Auflage, an der Naht eingezogen. `raster` für Räume mit vielen Kissen gröber und ohne Nahtschnur (D1762). */
+export function huelle(b: Stubenbau, m: THREE.Material, [x, y, z]: Punkt, [rx, ry, rz]: Punkt, naht = false, raster?: [number, number]) {
   const potenz = (a: number) => Math.sign(a) * Math.pow(Math.abs(a), .51);
   const punkt = (u: number, v: number): Punkt => {
     const winkel = u * Math.PI * 2, breite = (v - .5) * Math.PI;
@@ -41,8 +41,8 @@ export function huelle(b: Stubenbau, m: THREE.Material, [x, y, z]: Punkt, [rx, r
     return [x + rx * (rand * zug * potenz(Math.cos(winkel)) - (naht ? 0 : .11 * (1 + h))),
       y + ry * h, z - rz * rand * (zug + knick) * potenz(Math.sin(winkel))];
   };
-  if (naht) bogen(b, m, .003, Array.from({ length: 60 }, (_, i) => punkt(i / 60, .5)), true);
-  return b.teil(m, bahn(naht ? 64 : 96, naht ? 20 : 48, punkt), 0, 0, 0);
+  if (naht && !raster) bogen(b, m, .003, Array.from({ length: 60 }, (_, i) => punkt(i / 60, .5)), true);
+  return b.teil(m, bahn(raster?.[0] ?? (naht ? 64 : 96), raster?.[1] ?? (naht ? 20 : 48), punkt), 0, 0, 0);
 }
 
 /** `tief` senkt die Unterlage um 22 mm (D1747): Sie ist oben eben, die Decke darüber hängt zur Mitte durch und wurde durchstoßen. */
@@ -174,7 +174,7 @@ export function rucksack(b: Stubenbau) {
   }
 }
 
-export function laterneUndBecher(b: Stubenbau) {
+export function laterneUndBecher(b: Stubenbau, mitBecher = true) {
   const fuss = .40;
   const [x, y, z] = FLAMME;
   function profil(m: THREE.Material, radien: number[][], ort = x, tiefe = z) {
@@ -200,11 +200,12 @@ export function laterneUndBecher(b: Stubenbau) {
     [.057, .309], [.057, .314], [.021, .326], [0, .327]]);
   const russ = new THREE.MeshStandardMaterial({ color: 0x232621, roughness: .91, metalness: .83 });
   for (const s of [-1, 1]) {
-    bogen(b, russ, .009, [[x + s * .055, .467, z], [x + s * .087, .51, z], [x + s * .08, .63, z], [x + s * .036, .68, z]]);
-    bogen(b, russ, .0018, [[x - .083, .61, z], [x, .555, z + s * .062], [x + .083, .61, z]]);
+    bogen(b, russ, .009, [[x + s * .055, .467, z], [x + s * .087, .51, z], [x + s * .08, .63, z], [x + s * .036, .68, z]]).userData.draht = true;
+    bogen(b, russ, .0018, [[x - .083, .61, z], [x, .555, z + s * .062], [x + .083, .61, z]]).userData.draht = true;
   }
   bogen(b, b.eisen, .003, [[x - .08, .638, z], [x - .084, .73, z - .02], [x, .783, z - .03],
-    [x + .084, .73, z - .02], [x + .08, .638, z]]);
+    [x + .084, .73, z - .02], [x + .08, .638, z]]).userData.draht = true;
+  if (!mitBecher) return;
   const emaille = new THREE.MeshStandardMaterial({ color: 0xd0c8b3, roughness: .34 });
   const becher = -.612;
   profil(emaille, [[.039, 0], [.043, .004], [.046, .093], [.043, .093], [.04, .006], [0, .006]], becher, z).name = 'Becher';

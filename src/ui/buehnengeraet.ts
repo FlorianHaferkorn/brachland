@@ -90,6 +90,17 @@ export const BALLEN = [
   { x: -1.04, y: 3 * yHalb, z: 1.85, winkel: -.12 },
 ];
 
+/** Ein Halm: Ansatz bei x = 0, Spitze bei x = 1, gehoben um z = 1. Auch für das lose Heu der Zufluchten (D1762). */
+export function heuhalm() {
+  const halm = new T.BufferGeometry();
+  halm.setAttribute('position', new T.Float32BufferAttribute([
+    0, -.5, 0, 0, .5, 0, .56, -.34, .8, .56, .34, .8, 1, -.9, 1,
+  ], 3));
+  halm.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
+  halm.computeVertexNormals();
+  return halm;
+}
+
 export function heustapel() {
   const wurf = mulberry(1608);
   const kern = new T.BoxGeometry(2 * xHalb, 2 * yHalb, 2 * zHalb, 36, 14, 18);
@@ -129,12 +140,7 @@ export function heustapel() {
   }
   // Ein sanft geknicktes, zur Spitze auslaufendes Band pro Halm. Die Basis
   // sitzt im Pressgut. Ritztiefe und Streuung sind statische Setzungen.
-  const halm = new T.BufferGeometry();
-  halm.setAttribute('position', new T.Float32BufferAttribute([
-    0, -.5, 0, 0, .5, 0, .56, -.34, .8, .56, .34, .8, 1, -.9, 1,
-  ], 3));
-  halm.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
-  halm.computeVertexNormals();
+  const halm = heuhalm();
   const jeBallen = 2400;
   const halme = new T.InstancedMesh(halm, new T.MeshStandardMaterial({
     side: T.DoubleSide, roughness: .97,

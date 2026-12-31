@@ -419,7 +419,7 @@ owns: *.test.ts
 | `ortsspalte.test.ts` | D1654, D1620 · Anzeigenamen aller Tierlinien, Bedienung, Wortlaut und Platz für die längsten Aufträge in drei Größen. Mit `ORTSSPALTE_BROWSER=1` zusätzlich Umbruch und Scrollbereich in Chromium prüfen. |
 | `stubenbild.test.ts` | D1655, D1620 · Lichtwege, Mondspalt, Torfschichten, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt; alle acht Modelle so gepackt wie im Bau (D1746); Decke über der Unterlage des Feldbetts (D1747). |
 | `stubenstart.test.ts` | D1729 · Vorgabe aus, Reihenfolge Raum, Person, Programme, Frist, Abbruch, Schattenwerfer je Sorte, Dateivorrat und gleiche Dateiliste wie der Raum. |
-| `stubeneinrichtung.test.ts` | D1745 · Vorgabe aus, alles innerhalb des Raums, Person von der Tür aus frei zu sehen und ihr Platz leer, Dreiecke begrenzt, nur vorhandene Modelle, Freigabe. |
+| `stubeneinrichtung.test.ts` | D1745, D1762 · Vorgabe aus, alles innerhalb des Raums, Person von der Tür aus frei zu sehen und ihr Platz leer, Eingang frei, Schuppen am Nordufer mit Spind zu und offen, Dreiecke begrenzt, nur vorhandene Modelle, Freigabe. |
 | `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Wald- und Lichtungsgrenzen, Bachanschlüsse, Standort, Schummerung, Farbkontrast, Verlauf des Schleiers, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
 | `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. |
 | `wartezeit.test.ts` | D1609–D1620 · Zielstunde über Mitternacht, Bewohner, Licht, Erholung, Nachwuchs und fehlgeschlagene Rast. |

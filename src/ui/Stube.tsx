@@ -120,7 +120,7 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa, raumDa }: {
   return (
     <>
       {hatEinrichtung(id)
-        ? <Suspense fallback={null}><Stubenmoebel id={id} art={art} fenster={bau.fenster} himmel={licht} fertig={raumDa} /></Suspense>
+        ? <Suspense fallback={null}><Stubenmoebel id={id} art={art} fenster={bau.fenster} himmel={licht} spindOffen={spindOffen} fertig={raumDa} /></Suspense>
         : <mesh geometry={bau.geometrie} material={material} castShadow receiveShadow />}
       {/* Die Scheibe: hell, nicht beleuchtet — das Draussen. */}
       <mesh position={[fx, fy, fz - 0.02]}>

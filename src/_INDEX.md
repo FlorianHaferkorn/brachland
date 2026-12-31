@@ -464,11 +464,11 @@ owns: *.ts, *.tsx
 | `world/norduferboot.ts` | D646 · Kahn und Werksspind im Schuppen, geschlossen und nach Entnahme. |
 | `ui/Stube.tsx` | Raum hinter dem Ortsfenster (D242): eigener Canvas mit dem Raum aus `world/stube.ts`, Fenster- und Glutlicht, Bewohner in seiner Weltgestalt; Welt steht still. `?stube=<ortId>` |
 | `ui/Stubenbild.tsx` | D1655 · Aufbau und Freigabe der Raumgruppe im offenen Fenster, Stadel nur bei Änderungen neu zeichnen. |
-| `ui/Stubenmoebel.tsx` | D1745 · `?einrichtung=1`: Einrichtung der einfachen Stuben und Himmelslicht aus der Fensterfläche, mit dem offenen Fenster geladen und danach freigegeben. |
+| `ui/Stubenmoebel.tsx` | D1745, D1762 · `?einrichtung=1`: Einrichtung der einfachen Stuben und Zufluchten und Himmelslicht aus Fensterfläche und offenem Tor, mit dem offenen Fenster geladen und danach freigegeben. |
 | `ui/stubenstart.tsx` | D1729 · `?stubenstart=1`: Raum und Person verborgen aufbauen, Programme nebenher übersetzen, dann zusammen zeigen; Frist 8 s, Abbruch, Ladefehler trifft nur die Person. |
 | `ui/Stubenspalte.tsx` | D1652–D1654 · Auswahl, Seiten mit vollem Wortlaut und feste Befehle im Ortsfenster. |
 | `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle; Entpacker für die im Bau gepackten GLB hinter `?stubenmodelle=1` (D1746). |
-| `world/stubeneinrichtung.ts` | D1745 · Möbel und Hausrat für Förster, Alte, Bursche, Magd und Tremmel, je nach Beruf und Leben; nutzt Feldbett, Kiste, Stiefel und Modelle aus dem Bestand. |
+| `world/stubeneinrichtung.ts` | D1745, D1762 · Möbel und Hausrat für Förster, Alte, Bursche, Magd, Tremmel und den Wart je nach Beruf und Leben, für die neun Zufluchten nach ihrem Ortstext; Bretterwände für Schuppen, Stadel und Blockhütte; nutzt Feldbett, Kiste, Stiefel und Modelle aus dem Bestand. |
 | `world/stubendatei.ts` | D1729 · Dateien des Stubenbilds holen, vorab bestellte einmal bereithalten. |
 | `world/stubenbau.ts` | D1646 · Werkstoffe und Holzmaserung, Geometrie zusammenfassen und freigeben. |
 | `world/stubenausstattung.ts` | D1646–D1648 · Raumhülle, Fenster, Tresen, Zapfanlage, kalte Esse und Werkbank. |
