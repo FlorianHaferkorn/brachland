@@ -267,7 +267,12 @@ const ARTEN: Record<Alterart, string> = {
   diffuseColor.rgb *= mix(vec3(1.), vec3(.86, .78, .6), smoothstep(.55, .85, aG.a));
   #ifndef BRUCHPUTZ
   float bruch = .5 * aG.b + .3 * aM.a + .2 * aF.b, loch = smoothstep(.705, .72, bruch), saum = smoothstep(.67, .705, bruch) * (1. - loch);
+  #ifdef DUNKELGRUND
+  // Getönter Putz: Der Grund in den Ausbrüchen bleibt dunkler als die Fläche, der Rand leuchtet nicht (D1801).
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .15, .1) * (.5 + aF.a) * .6 * min(1., vColor.r / .686), loch); diffuseColor.rgb *= 1. + .12 * saum;
+  #else
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .15, .1) * (.5 + aF.a), loch); diffuseColor.rgb *= 1. + .5 * saum;
+  #endif
   float riss = aLinie(aM.b, .022) * smoothstep(.5, .75, aG.a); aRiss = max(riss, loch * .4); diffuseColor.rgb *= 1. - .55 * riss;
   aNeig = .30 * (aG.rg - .5) + .42 * (aM.rg - .5) + .2 * (aF.rg - .5) * (1. + 2. * loch) + 1.4 * saum * (aM.rg - .5);
   #ifdef GLATTPUTZ
@@ -376,7 +381,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
       art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster }, uStreif: { value: streif ?? new THREE.Color().setRGB(.36, .31, .22) }, uStreif2: { value: streif ?? new THREE.Color().setRGB(.42, .36, .25) } } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOrt, vRicht;${faser ? ' varying vec2 vFaser;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix${instanz} * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix${instanz}) * normal;${faser ? ' vFaser = uv;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.dunkelgrund ? '\n#define DUNKELGRUND' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAGE}\n  {${ARTEN[art]}\n  }
   diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= (1. - .82 * clamp(aRuss, 0., 1.)) * aDunkel;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .165) * (.7 + .5 * aF.b), aStaub * ${art === 'stoff' ? '.18' : art === 'erde' ? '0.' : '.42'});`)
@@ -387,7 +392,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
   };
   // Als Eigenschaft am Werkstoff, damit `entsorgeRaum` die Kachel mit freigibt; beim nächsten Raum lädt sie neu.
   Object.assign(m, { rauschkachel: rausch });
-  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}${instanz ? '-instanz' : ''}`; m.needsUpdate = true;
+  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}${m.userData.dunkelgrund ? '-dunkelgrund' : ''}${m.userData.anstrich ? '-anstrich' : ''}${l.trocken ? '-trocken' : ''}${instanz ? '-instanz' : ''}`; m.needsUpdate = true;
 }
 
 /** Bretter der sechs Streifen aus `haus6/holz` (D1720): 0/1 grau verwittert, 2/3 braun mit offener Maserung, 4/5 abgeblätterter grüner Anstrich.

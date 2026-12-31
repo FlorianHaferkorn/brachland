@@ -1223,9 +1223,9 @@ export function schildbild(breit: number, hoch: number, saat = 1801): { karte: T
   const c = document.createElement('canvas'), W = c.width = 768, H = c.height = Math.round(768 * hoch / breit), karte = new THREE.CanvasTexture(c); karte.colorSpace = THREE.SRGBColorSpace; karte.anisotropy = 8;
   const male = (schrift: string) => {
     const x = c.getContext('2d', { willReadFrequently: true })!, blau = '#2f6684';
-    x.fillStyle = '#d6c8a8'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#aa9f88'; x.fillRect(0, 0, W, H);
     // Einzelwelle: ein Berg, ein Tal, links hoch angesetzt und rechts flach auslaufend; der Strich darunter ist der Boden.
-    x.strokeStyle = blau; x.lineCap = 'butt'; x.lineWidth = H * .085; x.beginPath(); x.moveTo(W * .17, H * .30); x.bezierCurveTo(W * .24, H * .36, W * .30, H * .10, W * .42, H * .16); x.bezierCurveTo(W * .53, H * .22, W * .56, H * .40, W * .67, H * .36); x.bezierCurveTo(W * .75, H * .33, W * .78, H * .20, W * .83, H * .31); x.stroke();
+    x.strokeStyle = blau; x.lineCap = 'butt'; x.lineWidth = H * .07; x.beginPath(); x.moveTo(W * .17, H * .30); x.bezierCurveTo(W * .24, H * .36, W * .30, H * .10, W * .42, H * .16); x.bezierCurveTo(W * .53, H * .22, W * .56, H * .40, W * .67, H * .36); x.bezierCurveTo(W * .75, H * .33, W * .78, H * .20, W * .83, H * .31); x.stroke();
     x.fillStyle = blau; x.fillRect(W * .17, H * .43, W * .66, H * .06);
     x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#28536b'; x.font = `600 ${Math.round(H * .16)}px ${schrift}`;
     const name = 'VERIDIA', weit = W * .018, breiten = [...name].map(z => x.measureText(z).width), ganz = breiten.reduce((a, b) => a + b + weit, -weit); let ab = (W - ganz) / 2; x.textAlign = 'left'; [...name].forEach((z, i) => { x.fillText(z, ab, H * .67); ab += breiten[i]! + weit; });
@@ -1235,10 +1235,10 @@ export function schildbild(breit: number, hoch: number, saat = 1801): { karte: T
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const u = i / W * breit, v = j / H * hoch, rand = Math.min(u, breit - u, v, hoch - v), k = 4 * (j * W + i), g = wertrauschen(u * 14 + saat, v * 14, 61), f = wertrauschen(u * 60, v * 60 + saat, 62), n = wertrauschen(u * 5 + 3, v * 5 + saat, 63);
       let naeh = 9; for (const [a, b] of schrauben) naeh = Math.min(naeh, Math.hypot(u - a * breit, v - b * hoch));
-      const rost = .05 * n + .022 * g + .010 * f - rand + .014 * (naeh < .03 ? 1 : 0) - .018, platz = g * .55 + f * .45 - .80, zahl = Math.max(rost / .012, platz / .02), blass = .06 + .22 * n;
-      for (let q = 0; q < 3; q++) p[k + q] = p[k + q]! * (1 - blass) + [214, 200, 168][q]! * blass;
+      const rost = .05 * n + .022 * g + .010 * f - rand + .014 * (naeh < .03 ? 1 : 0) - .018, platz = g * .55 + f * .45 - .86, zahl = Math.max(rost / .012, platz / .02), blass = .06 + .22 * n;
+      for (let q = 0; q < 3; q++) p[k + q] = p[k + q]! * (1 - blass) + [168, 156, 132][q]! * blass;
       const fahne = Math.max(0, wertrauschen(u * 26 + saat, v * 1.6, 64) - .62) * 1.5 * (1 - v / hoch * .3); for (let q = 0; q < 3; q++) p[k + q] = p[k + q]! * (1 - fahne) + [138, 88, 48][q]! * fahne;
-      if (zahl > 0) { const t = Math.min(1, zahl), dunkel = .55 + .7 * f; for (let q = 0; q < 3; q++) p[k + q] = p[k + q]! * (1 - t) + [112, 62, 34][q]! * dunkel * t; }
+      if (zahl > 0) { const t = Math.min(1, zahl), dunkel = .55 + .7 * f; for (let q = 0; q < 3; q++) p[k + q] = p[k + q]! * (1 - t) + [88, 54, 34][q]! * dunkel * t; }
     }
     x.putImageData(d, 0, 0); karte.needsUpdate = true;
   };
@@ -1274,7 +1274,7 @@ export function brotlaib(b: Stubenbau, x: number, y: number, z: number, dreh = 0
   const m = lack(b, 0xffffff, .92), ab = b.gruppe.children.length, c = new THREE.Color(), schnitt = .62, L = .125, B = .08, H = .095;
   const kruste = bahn(22, 16, (u, v) => { const w = u * Math.PI * 2, t = -1 + v * (1 + schnitt), r = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.6)), beule = 1 + .05 * (wertrauschen(u * 6, v * 5, 71) - .5) * Math.min(1, 6 * r) - (Math.sin(w) > .3 ? .05 * Math.exp(-((((t + .2 * Math.cos(w)) % .42 + .2) / .05) ** 2)) : 0); return [t * L, Math.max(.0015, .034 + r * beule * (Math.sin(w) > 0 ? H - .034 : .034) * Math.sin(w)), r * beule * B * Math.cos(w)]; });
   const farben = (g: THREE.BufferGeometry, f: (i: number) => number, hell: (i: number) => number) => { const p = g.attributes.position!, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(f(i)).multiplyScalar(hell(i)).toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-  const p = kruste.attributes.position!; b.teil(m, farben(kruste, () => 0x8a5426, i => .45 + .8 * wertrauschen(p.getX(i) * 40, p.getZ(i) * 40 + p.getY(i) * 30, 72)), 0, 0, 0).name = 'Brotlaib';
+  const p = kruste.attributes.position!; b.teil(m, farben(kruste, () => 0x7c5230, i => .45 + .8 * wertrauschen(p.getX(i) * 40, p.getZ(i) * 40 + p.getY(i) * 30, 72)), 0, 0, 0).name = 'Brotlaib';
   const r = Math.sqrt(1 - schnitt ** 2.6), krume = bahn(16, 4, (u, v) => { const w = u * Math.PI * 2, k = v * r; return [schnitt * L + .002 * Math.sin(9 * w) * (1 - v) + .0005, Math.max(.0015, .034 + k * (Math.sin(w) > 0 ? H - .034 : .034) * Math.sin(w)), k * B * Math.cos(w)]; }), q = krume.attributes.uv!;
   b.teil(m, farben(krume, i => q.getY(i) > .9 ? 0x9a6a38 : 0xd9b987, i => .78 + .34 * wertrauschen(krume.attributes.position!.getY(i) * 70, krume.attributes.position!.getZ(i) * 70, 73)), 0, 0, 0).name = 'Krume';
   for (let i = 0; i < 7; i++) { const g = .003 + .006 * b.zufall(); b.kasten(m, L * .8 + .07 * b.zufall(), g / 2, (b.zufall() - .5) * .12, g * 1.5, g, g * 1.2, 0, 0xc9a06a).rotation.y = 6 * b.zufall(); }
