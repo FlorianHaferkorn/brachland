@@ -5,6 +5,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useBilderBereit } from '../scenes/bilderbereit.js';
+import { uebersetze } from '../scenes/vorladen.js';
 import { holeTexturen } from '../world/bildspeicher.js';
 import { bereiteSkelett, gestaltPfad, HELD_CLIPS, legeGestaltAn, useHeldWahl, type HeldWahl } from '../spieler/held.js';
 import { formeGesicht } from '../spieler/gesichtsform.js';
@@ -37,19 +38,26 @@ export async function ladeVorschau(figur: THREE.Object3D, gl: Pick<THREE.WebGLRe
   return true;
 }
 
+/** So lange wartet das Bild höchstens auf seine Grafikprogramme, danach übersetzt das erste Zeichnen sie wie früher am Stück. */
+const UEBERSETZEN_MS = 4000;
+
+/** Die Figur bleibt verborgen, bis auch ihre Programme übersetzt sind. Jede neue Leinwand übersetzt für sich; ohne Vorlauf stand das Spiel
+ * dafür kurz nach jedem Öffnen eines Ortsfensters rund eine Sekunde (Rechenprofil 31.12.2026, D1801). */
 export function useVorschauBereit(figur: THREE.Object3D) {
-  const gl = useThree(s => s.gl);
+  const gl = useThree(s => s.gl), szene = useThree(s => s.scene), kamera = useThree(s => s.camera);
   const invalidate = useThree(s => s.invalidate);
   useLayoutEffect(() => {
     let aktiv = true;
     figur.visible = false;
-    void ladeVorschau(figur, gl, () => aktiv).then(bereit => {
+    void ladeVorschau(figur, gl, () => aktiv).then(async bereit => {
       if (!aktiv || !bereit) return;
+      await Promise.race([uebersetze(gl, figur, kamera, szene, null), new Promise(ok => setTimeout(ok, UEBERSETZEN_MS))]);
+      if (!aktiv) return;
       figur.visible = true;
       invalidate();
     });
     return () => { aktiv = false; };
-  }, [figur, gl, invalidate]);
+  }, [figur, gl, szene, kamera, invalidate]);
 }
 
 export function loeseVorschau(figur: THREE.Object3D) {

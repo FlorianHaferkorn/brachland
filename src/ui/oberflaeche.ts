@@ -23,6 +23,13 @@ export const WIRTSSTUBE = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('wirtsstube') === '1';
 export const hatEinblick = (id: string | undefined): boolean => WIRTSSTUBE && id === 'dorf-wirt';
 
+/** D1801: Langer Schlafsaal an der Terrasse nach `raum-saal-lang.jpg`. Vorgabe aus, Freigabe durch Flo. */
+export const SAAL = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('saal') === '1';
+/** Welcher Raum wirklich aufgeht. `innen` am Ort bleibt, wie es ist; den langen Saal gibt es nur mit seinem Schalter. */
+export const wirksameRaumart = <A extends string>(ort: { id: string; innen?: A }, saal = SAAL): A | 'saal-lang' | undefined => saal && ort.id === 'terrasse-saal' && ort.innen ? 'saal-lang' : ort.innen;
+export const hatSaal = (id: string | undefined): boolean => SAAL && id === 'terrasse-saal';
+
 /** D1646–D1655. Nur die drei freigegebenen Räume samt Ortswahl. */
 export function hatStubenbild(id: string | undefined): boolean {
   return OBERFLAECHE && (id === 'dorf-wirt' || id === 'dorf-schmied' || id === 'torfstadel');
@@ -41,4 +48,4 @@ export const hatEinrichtung = (id: string): boolean => eingerichtet.includes(id)
 /** Der Raum füllt das ganze Bild. Dahinter steht die Welt still, auch wenn sie noch baut; sonst zeichnet sie unsichtbar weiter und das Bild ruckelt. */
 /** Nur zum Vergleich am Messgerät: `?weltruht=0` lässt sie hinter eingerichteten Räumen weiterbauen wie bis 31.12.2026. */
 const WELTRUHT = typeof location === 'undefined' || new URLSearchParams(location.search).get('weltruht') !== '0';
-export const verdecktWelt = (id: string | undefined): boolean => hatStubenbild(id) || OBERFLAECHE && WELTRUHT && id !== undefined && hatEinrichtung(id);
+export const verdecktWelt = (id: string | undefined): boolean => hatStubenbild(id) || hatSaal(id) || OBERFLAECHE && WELTRUHT && id !== undefined && hatEinrichtung(id);
