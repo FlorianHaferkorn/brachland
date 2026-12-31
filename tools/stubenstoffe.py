@@ -41,7 +41,7 @@ def koerper(name, mitte, mass, dreh=(0, 0, 0), rund=.012):
     return o
 
 
-def bahn(breit, lang, masche, form, saat):
+def bahn(breit, lang, masche, form, saat, heil=False):
     """Ebene Bahn, `form(u, v, x, y)` legt sie im Raum an. Randmaschen fehlen unregelmäßig: verschlissen, nicht zerrissen."""
     zufall = random.Random(saat)
     nx, ny = round(breit / masche), round(lang / masche)
@@ -53,14 +53,14 @@ def bahn(breit, lang, masche, form, saat):
         for i in range(nx + 1):
             x, y = (i / nx - .5) * breit, (j / ny - .5) * lang
             # Rand schwingt um bis zu 2,5 cm, kein Lineal.
-            rand = .025 * noise.noise(Vector((x * 4 + saat, y * 4, 1)))
+            rand = (0 if heil else .025) * noise.noise(Vector((x * 4 + saat, y * 4, 1)))
             q = Vector((x + rand * (2 * i / nx - 1) ** 9, y + rand * (2 * j / ny - 1) ** 9))
             ecken[i, j] = bm.verts.new(form(q.x, q.y))
             lage[ecken[i, j]] = (q.x + breit / 2, q.y + lang / 2)
     for j in range(ny):
         for i in range(nx):
             innen = min(i, j, nx - 1 - i, ny - 1 - j)
-            if innen == 0 and noise.noise(Vector((i * .23 + saat, j * .23, 5))) > .12:
+            if not heil and innen == 0 and noise.noise(Vector((i * .23 + saat, j * .23, 5))) > .12:
                 continue
             f = bm.faces.new([ecken[i, j], ecken[i + 1, j], ecken[i + 1, j + 1], ecken[i, j + 1]])
             for l in f.loops:
@@ -107,10 +107,33 @@ def falle(o, bilder, halt=None, masse=.25, steif=6., biegung=.6, wind=None):
     o.data = netz
 
 
-def fertig(o, name, dreiecke, flicken, saat, fransen=()):
+def runzeln(o, hoehe, saat, weit=1.):
+    """Schiebt das gefallene Tuch entlang seiner Normalen zu Wülsten auf, nur nach außen. Verläuft zum Rand hin."""
+    netz = o.data
+    uv = netz.uv_layers.active.data
+    ort = {}
+    for p in netz.polygons:
+        for i in p.loop_indices:
+            ort[netz.loops[i].vertex_index] = uv[i].uv
+    u1, v1 = max(q.x for q in ort.values()), max(q.y for q in ort.values())
+    normale = [v.normal.copy() for v in netz.vertices]
+
+    def wulst(x, y, k, s):
+        a = x + .08 * noise.noise(Vector((x * 4, y * 4, s)))
+        b = y + .08 * noise.noise(Vector((x * 4, y * 4, s + 9)))
+        return max(0, 1 - 3.2 * abs(noise.noise(Vector((a * k + saat, b * k * .55, s))))) ** 1.4
+    for i, q in ort.items():
+        x, y = q.x * weit, q.y * weit
+        rand = min(1, min(q.x, q.y, u1 - q.x, v1 - q.y) / .10)
+        h = .75 * wulst(x, y, 2.3, 1) + .5 * wulst(y + 3, x, 2.9, 2) + .10 * wulst(x, y, 7, 3)
+        netz.vertices[i].co += normale[i] * hoehe * h * (.15 + .85 * rand)
+    netz.update()
+
+
+def fertig(o, name, dreiecke, flicken, saat, fransen=.75, glatt=2):
     zufall = random.Random(saat)
     g = o.modifiers.new('glatt', 'SMOOTH')
-    g.factor, g.iterations = .4, 2
+    g.factor, g.iterations = .4, glatt
     bpy.context.view_layer.objects.active = o
     o.select_set(True)
     bpy.ops.object.modifier_apply(modifier='glatt')
@@ -155,7 +178,7 @@ def fertig(o, name, dreiecke, flicken, saat, fransen=()):
     # Rückseite der Flicken braucht es nicht; Fransen: einzelne Kettfäden am freien Rand, je ein schmales Dreieck.
     rand = [e for e in bm.edges if e.is_boundary]
     zufall.shuffle(rand)
-    for e in rand[:round(len(rand) * .75)]:
+    for e in rand[:round(len(rand) * fransen)]:
         a, b = e.verts
         f = e.link_faces[0]
         innen = f.calc_center_median()
@@ -226,7 +249,7 @@ def schlitten():
 def lappen():
     """Quadratisches grobes Tuch, an einer Ecke über den Haken gehängt: Falten laufen vom Haken weg und werden nach unten weiter. Ursprung: Haken."""
     leere()
-    seite = 1.12
+    seite = 1.02
 
     def form(x, y):
         a, b = seite / 2 - x, seite / 2 - y
@@ -237,9 +260,184 @@ def lappen():
         return (breit, tief, -math.sqrt(max(0, r * r - breit * breit)) * .985)
     o = bahn(seite, seite, .0135, form, 23)
     falle(o, 6, halt=lambda c: c.z > -.10, steif=20., biegung=40)
-    fertig(o, 'lappen', 4200, [fleck(o, (.17, -.1, -.92), .14, .17)], 23)
+    fertig(o, 'lappen', 4200, [fleck(o, (.155, -.1, -.84), .14, .17)], 23)
 
 
-STUECKE = {'schlitten': schlitten, 'lappen': lappen}
+# --- Saal auf der Terrasse. Bett wie `pritsche` in `stubenmodelle.py`: Kopf −x, Fuß +x, Ursprung Mitte am Boden -----------------------
+
+def verbinde(teile):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in teile:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = teile[0]
+    bpy.ops.object.join()
+    return bpy.context.object
+
+
+def bett(kissen=True):
+    koerper('sack', (0, 0, .39), (1.76, .69, .165), rund=.04)
+    for y in (-.352, .352):
+        koerper('bord', (0, y, .305), (1.76, .034, .135))
+    for x in (-.915, .915):
+        for y in (-.345, .345):
+            koerper('pfosten', (x, y, .26), (.074, .074, .52))
+        koerper('brett', (x, 0, .345), (.03, .62, .15))
+    if kissen:
+        koerper('kissen', (-.64, 0, .52), (.36, .50, .13), rund=.05)
+    koerper('grund', (0, 0, -.05), (4, 4, .1))
+
+
+def decke_hang():
+    """Schräg übers Bett geworfen, eine Ecke hängt vorn fast bis zum Boden."""
+    leere()
+    bett()
+    w = -.42
+
+    def form(x, y):
+        a, b = x * math.cos(w) - y * math.sin(w), x * math.sin(w) + y * math.cos(w)
+        falte = .075 * math.sin(7.5 * a + 3.2 * b + .6) + .05 * math.sin(4 * a - 7 * b) + .06 * noise.noise(Vector((a * 4, b * 4, 7)))
+        return (.16 + a * .70, -.03 + b * .76, .77 + 1.3 * falte + .05 * abs(b))
+    o = bahn(1.62, 1.32, .0175, form, 31)
+    falle(o, 60, biegung=.8)
+    runzeln(o, .055, 31)
+    fertig(o, 'decke-hang', 4600, [fleck(o, (.40, -.40, .30), .17, .16)], 31, glatt=5)
+
+
+def decke_wirr():
+    """Zurückgeschlagen und zerwühlt, bleibt auf dem Bett. Seitenwände halten sie beim Fallen."""
+    leere()
+    bett(False)
+    for s in (-1, 1):
+        koerper('halt', (0, s * .435, .8), (2.2, .05, 1.2))
+    koerper('halt', (.98, 0, .8), (.05, 1.2, 1.2))
+    koerper('knie', (.05, .06, .50), (.34, .22, .13), (0, 0, .5), .06)
+
+    def form(x, y):
+        falte = .11 * math.sin(7.5 * x + 4 * y + 1.5 * math.sin(4 * y)) + .06 * math.sin(4 * x - 8 * y + 1) + .07 * noise.noise(Vector((x * 5, y * 5, 3)))
+        return (.18 + x * .74 + .05 * math.sin(4 * y), y * .55 + .04 * math.sin(6 * x), .84 + .7 * falte)
+    o = bahn(1.72, 1.36, .0185, form, 37)
+    falle(o, 60, biegung=.8)
+    runzeln(o, .095, 37)
+    fertig(o, 'decke-wirr', 2800, [], 37, .3, 5)
+
+
+def gefaltet():
+    """Decke in vier Lagen gelegt, der Umschlag rollt links vorn auf. Ursprung: Mitte der Unterseite."""
+    leere()
+    lang, lagen, dick = .66, 4, .036
+    weg = []
+    for k in range(lagen):
+        for i in range(25):
+            t = i / 24
+            x = (t - .5) * (lang - .03 * k)
+            weg.append((x if k % 2 == 0 else -x, dick * (k + .5)))
+        if k < lagen - 1:
+            r = dick / 2
+            for i in range(1, 8):
+                w = math.pi * i / 8
+                e = (lang - .03 * k) / 2 * (1 if k % 2 == 0 else -1)
+                weg.append((e + math.copysign(r * 1.5 * math.sin(w), e), dick * (k + .5) + r - r * math.cos(w)))
+    strecke = [0]
+    for a, b in zip(weg, weg[1:]):
+        strecke.append(strecke[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    ganz = strecke[-1]
+
+    def form(x, y):
+        s = max(0, min(ganz, x + ganz / 2))
+        i = max(0, min(len(weg) - 2, next((j for j, q in enumerate(strecke) if q >= s), 1) - 1))
+        u = (s - strecke[i]) / max(1e-6, strecke[i + 1] - strecke[i])
+        a, h = (weg[i][k] + (weg[i + 1][k] - weg[i][k]) * u for k in (0, 1))
+        rand = (abs(y) / .23) ** 6
+        h = h * (1 - .22 * rand) + .010 * (h / .14) * noise.noise(Vector((a * 6, y * 6, h * 9)))
+        return (a + .012 * noise.noise(Vector((y * 5, h * 20, 1))), y + .012 * noise.noise(Vector((a * 5, h * 25, 5))), max(.012, h))
+    o = bahn(ganz, .46, .0165, form, 41, True)
+    # Lodenstärke: Die Lagen liegen satt aufeinander.
+    m = o.modifiers.new('dick', 'SOLIDIFY')
+    m.thickness, m.offset = .017, 0
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier='dick')
+    fertig(o, 'gefaltet', 2000, [], 41, 0)
+
+
+def kissen():
+    """Strohkissen, 52 × 38 cm, Mitte eingedrückt. Ursprung: Mitte der Unterseite."""
+    leere()
+    teile = []
+    for oben in (1, -1):
+        def form(x, y, oben=oben):
+            a, b = x / .26, y / .19
+            ecke = 1 - .10 * (abs(a) * abs(b)) ** 2
+            zug = 1 - .055 * (1 - abs(b) ** 2) * abs(a) ** 8 - .055 * (1 - abs(a) ** 2) * abs(b) ** 8
+            dick = max(0, (1 - abs(a) ** 3.2) * (1 - abs(b) ** 3.2)) ** .5
+            falte = .012 * noise.noise(Vector((x * 11, y * 11, 3))) + .007 * math.sin(38 * (x + y) + 6 * noise.noise(Vector((x * 6, y * 6, 1)))) * (1 - dick * .7)
+            h = (.078 * dick + falte * dick - .022 * math.exp(-((x + .02) ** 2 + y * y) / .008)) if oben > 0 else -.045 * dick
+            return (x * zug * ecke, y * zug * ecke, .045 + h)
+        o = bahn(.52, .38, .0125, form, 43, True)
+        for q in o.data.polygons:
+            if oben < 0:
+                q.flip()
+        teile.append(o)
+    fertig(verbinde(teile), 'kissen', 700, [], 43, 0)
+
+
+def vorhang():
+    """Halber Vorhang, zur Seite geschoben, unten ausgerissen. Ursprung: Mitte der Stange."""
+    leere()
+    lang = 1.40
+
+    def form(x, y):
+        u, v = x / 1.3, .5 - y / lang
+        lage = u + .11 * noise.noise(Vector((u * 4, v * 1.6, 9))) + .02 * math.sin(5 * v + 9 * u)
+        weit = .46 + .06 * v
+        tief = (.024 + .022 * v) * (1 + .9 * noise.noise(Vector((u * 7, v * 1.5, 6)))) * math.sin(lage * 2 * math.pi * 5.2 + .8 * math.sin(3 * v)) + .010 * noise.noise(Vector((u * 9, v * 5, 2)))
+        # Links hat der Stoff 20 cm verloren.
+        kurz = 1 - .16 * max(0, min(1, (-.22 - u) / .05)) - .05 * max(0, min(1, (u - .38) / .04))
+        return (lage * weit + .03 * v * v, -.035 + tief, -.012 - v * lang * kurz)
+    o = bahn(1.3, lang, .0165, form, 47)
+    fertig(o, 'vorhang', 3000, [fleck(o, (.07, -.05, -.95), .15, .22)], 47)
+
+
+def mantel():
+    """Mantel am Kragen über einem Haken. Wand bei y = +.055, Raum bei −y; der freie Ärmel hängt bei −x. Ursprung: Haken."""
+    leere()
+    lang = 1.04
+
+    def weich(a, b, t):
+        t = max(0, min(1, (t - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+
+    def rumpf(x, y):
+        w, v = x / 1.5 * 2 * math.pi * 1.06, .5 - y / lang
+        # Oben am Haken gerafft, Schultern fallen ab, nach unten weit.
+        a = .045 + .125 * weich(0, .15, v) + .045 * v
+        b = .036 + .085 * weich(0, .16, v) + .050 * v
+        f = 1 + weich(.05, .5, v) * (.17 * math.sin(6 * w + 1.4 * v) + .08 * math.sin(11 * w - 2 * v) + .10 * noise.noise(Vector((math.cos(w), math.sin(w), v * 3))))
+        f *= 1 + .05 * (w / math.pi)
+        tief = -(b * .92) - .012 + b * f * math.cos(w)
+        return (a * f * math.sin(w) + .02 * v, min(.050, tief), .01 - v * lang * (1 + .025 * math.sin(3 * w)))
+
+    def aermel(seite, saat):
+        def form(x, y):
+            w, v = x / .40 * 2 * math.pi, .5 - y / .66
+            r = .064 - .010 * v + .004 * math.sin(3 * w + 9 * v)
+            r *= .35 + .65 * weich(0, .16, v)
+            knick = .012 * math.sin(30 * v + 2 * math.sin(w)) * math.exp(-((v - .48) / .2) ** 2)
+            r += knick
+            # Aufschlag am Handgelenk.
+            r += .009 * (v > .86)
+            mitte = Vector((seite * (.095 + .075 * weich(0, .3, v) + .012 * v), -.085 - .055 * v, -.10 - v * .66))
+            return mitte + Vector((r * math.cos(w), r * .92 * math.sin(w), .012 * math.cos(w)))
+        return bahn(.40, .66, .0165, form, saat, True)
+
+    def kragen(x, y):
+        u, v = x / .62 * 2, .5 - y / .19
+        w = u * 2.5
+        r = .046 + .115 * v + .016 * math.sin(4 * w + 2)
+        return (r * 1.08 * math.sin(w) - .018 * v, min(.048, -.045 - r * .80 * math.cos(w)), -.022 + .03 * math.sin(v * math.pi) * .6 - .165 * v * v - .02 * abs(u) * v)
+    o = verbinde([bahn(1.5, lang, .0185, rumpf, 53), aermel(-1, 54), aermel(1, 55), bahn(.62, .19, .0165, kragen, 56, True)])
+    fertig(o, 'mantel', 2200, [fleck(o, (-.26, -.15, -.52), .13, .15)], 53, .06)
+
+
+STUECKE = {'schlitten': schlitten, 'lappen': lappen, 'decke-hang': decke_hang, 'decke-wirr': decke_wirr, 'gefaltet': gefaltet, 'kissen': kissen, 'vorhang': vorhang, 'mantel': mantel}
 for n in wahl or STUECKE:
     STUECKE[n]()

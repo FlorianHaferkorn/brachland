@@ -346,9 +346,12 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/terrassenraster.ts` | D862 · Höhe, Wasser, Hindernisse und Wege eines Ausschnitts als JSON, Grundlage der Fußwege. |
 | `mess/aschefeldweg-probe.ts` | D891 · Fußwege im Aschefeld zu allen Orten, Fundstücken, Verhärteten (D898) und zum Regenten; `--gegenprobe`. |
 | `mess/ansprechprobe.ts` | D1749 · Bleibt mit `?sichtknopf=1` jede Person an jedem Ort ihres Tages ansprechbar? Ohne Browser. |
-| `stubenmodelle.py` | D1762 · Baut Feuerstelle, Spannringfass und Schlitten der Remise nach dem Zielbild fein in Blender und backt Farbe, Relief und Rauheit auf eine leichte Fassung, `public/stuben/raum/*.glb`. `blender --background --factory-startup --python tools/stubenmodelle.py -- <ordner> [name]`, rund 30 s je Stück. |
-| `stubenstoffe.py` | D1762 · Lässt Decken und Lappen der eingerichteten Räume in Blender als Stoff fallen und schreibt `public/stuben/tuch/*.glb`: Falten, ausgefranster Rand, aufgenähte Flicken. `blender --background --factory-startup --python tools/stubenstoffe.py -- <ordner> [name]`, rund 25 s je Stück. |
+| `stubenmodelle.py` | D1762 · Baut Feuerstelle, Spannringfass und Schlitten der Remise, Betten, Stühle und Stiefel des Saals nach dem Zielbild fein in Blender und backt Farbe, Relief und Rauheit auf eine leichte Fassung, `public/stuben/raum/*.glb`. `blender --background --factory-startup --python tools/stubenmodelle.py -- <ordner> [name]`, rund 30 s je Stück. |
+| `stubenstoffe.py` | D1762 · Lässt Decken, Kissen, Mäntel, Vorhang und Lappen der eingerichteten Räume in Blender als Stoff fallen und schreibt `public/stuben/tuch/*.glb`: Falten, ausgefranster Rand, aufgenähte Flicken. `blender --background --factory-startup --python tools/stubenstoffe.py -- <ordner> [name]`, rund 25 s je Stück. |
 | `mess/stubendurchdringung.ts` | D1745, D1762 · Rechnet, ob in den eingerichteten Stuben Möbel ineinander oder in der Wand stecken oder ob eines schwebt. |
+| `mess/raumabgleich.ts` | D1763 · **Innenraum gegen Zielbild messen** ([Ablauf](../docs/VERFAHREN_ORT.md#innenräume-d1763)): `messen` rechnet Kamera und Maße aus dem Bild, `lage` vergleicht den gebauten Raum ohne Browser, `aufnahme` und `ton` prüfen Helligkeit und Farbe je Ding. Eingabe `raum/<ort>.json`. |
+| `mess/stubenstuecke.ts`, `mess/raumbild.html`, `mess/raumbild.tsx` | D1763 · Zerlegt einen Raum in seine Stücke, für Abgleich und Durchdringungsprobe; Aufnahmeseite mit dem Raum allein. |
+| `raum/remise-am-steig.json`, `raum/terrasse-saal.json` | D1763 · Raumakten: Kamera und Umriss jedes Dings im Zielbild, Stammstück, begründete Abweichungen. |
 | `mess/wegsuche.ts` | D802 · Kürzester begehbarer Weg auf den Kollisionen und Höhen des Spiels, 2-m-Raster. |
 | `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |
 | `mess/oental-antritt-punkte.json` | D644 · Wegpunkte und Aktionsradien auf dem Landweg im Œntal. |

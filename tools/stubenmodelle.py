@@ -1,4 +1,4 @@
-"""D1762. Feuerstelle, Spannringfass und Schlitten der Remise nach dem Zielbild `docs/bilder/zielbild/raum-remise-am-steig.jpg`.
+"""D1762. Modelle für die eingerichteten Räume nach ihren Zielbildern: Remise (Feuerstelle, Fass, Schlitten), Saal (Bett, Stühle, Stiefel).
 
   blender --background --factory-startup --python tools/stubenmodelle.py -- <ziel> [name …]
 
@@ -489,25 +489,65 @@ def schwung(punkte, x, dick, saat):
     return bm
 
 
+def holzbild(dehn):
+    def bild(k, ton, kante):
+        n, st, r, mi = k['wolke'], k['stufe'], k['rechne'], k['misch']
+        faser, zug, grob = n(210, 6, .75, dehn), n(75, 6, .7, dehn), n(9, 6, .7)
+        f = mi(1., ton, mi(st(faser, .3, .72), (.62, .6, .58), (1.3, 1.27, 1.22)), 'MULTIPLY')
+        f = mi(1., f, mi(st(zug, .3, .7), (.68, .65, .62), (1.2, 1.18, 1.15)), 'MULTIPLY')
+        f = mi(1., f, mi(st(grob, .3, .7), (.62, .6, .58), (1.22, 1.2, 1.18)), 'MULTIPLY')
+        riss = r('MULTIPLY', st(n(110, 4, .6, dehn), .62, .67), st(n(6, 2), .45, .55))
+        f = mi(r('MULTIPLY', riss, .85), f, (.022, .015, .01))
+        f = mi(r('MULTIPLY', st(n(5, 6, .7), .5, .68), .6), f, (.032, .023, .017))
+        # Abgegriffene Kanten sind hell.
+        f = mi(r('MULTIPLY', kante, st(r('ADD', grob, r('MULTIPLY', faser, .5)), .66, .9)), f, (.24, .175, .118))
+        return f, st(faser, .2, .8, .78, .98), r('ADD', r('MULTIPLY', faser, .0035), r('ADD', r('MULTIPLY', zug, .004), r('MULTIPLY', riss, -.004)))
+    return bild
+
+
+def werkholz(saat, toene):
+    """Brettmacher mit eigenem Zufall: `brett` legt ein Kantholz an, `teile` sammelt sie, `stoffe` sind Maserung längs x, y und z."""
+    stoffe = dict(zip('xyz', (stoff(f'Maser{i}', holzbild(d)) for i, d in enumerate([(.05, 1, 1), (1, .05, 1), (1, 1, .05)]))))
+    z, teile = random.Random(saat), []
+
+    def brett(mitte, mass, achse, dreh=(0, 0, 0), ton=None, hell=1., bruch=.45, masche=.011):
+        t = Vector(ton or toene[z.randrange(len(toene))]) * z.uniform(.86, 1.12) * hell
+        lage = Matrix.Translation(Vector(mitte)) @ Euler([d + z.uniform(-.006, .006) for d in dreh]).to_matrix().to_4x4()
+        bm = quader(Vector(), mass, (0, 0, 0), saat % 97 + len(teile), masche, bruch, min(.007, min(mass) * .3))
+        bm.transform(lage)
+        zurueck = lage.inverted()
+
+        def farbe(p):
+            q = zurueck @ p
+            rand = sorted(max(0, 1 - (m / 2 - abs(c)) / .011) for c, m in zip(q, mass))
+            return (*t, min(1, rand[1] * 1.3))
+        teile.append(netzteil(bm, 'brett', stoffe[achse], farbe))
+
+    def stab(von, bis, dick, achse='z', ton=None):
+        """Runder, leicht krummer Stab, in der Mitte etwas dicker."""
+        von, bis = Vector(von), Vector(bis)
+        t, bm, n = Vector(ton or toene[z.randrange(len(toene))]) * z.uniform(.86, 1.12), bmesh.new(), 14
+        weg = bis - von
+        q = weg.to_track_quat('Z', 'Y')
+        ringe = []
+        for i in range(25):
+            u = i / 24
+            r = dick / 2 * (.86 + .2 * math.sin(math.pi * u)) + .0006 * noise.noise(Vector((u * 14, saat, len(teile))))
+            m = von + weg * u + q @ Vector((.0025 * math.sin(3 * u + saat), .0025 * math.sin(4 * u + 2), 0))
+            ringe.append([bm.verts.new(m + q @ Vector((r * math.cos(w), r * math.sin(w), 0))) for w in (j / n * math.tau for j in range(n))])
+        for a, b in zip(ringe, ringe[1:]):
+            for j in range(n):
+                bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
+        bm.faces.new(ringe[0][::-1])
+        bm.faces.new(ringe[-1])
+        teile.append(netzteil(bm, 'stab', stoffe[achse], lambda p: (*t, .25)))
+    return brett, stab, teile
+
+
 def schlitten():
     """Kasten eines Hörnerschlittens, 0,62 m breit und 1,22 m lang, auf Klötzen statt Kufen. Vorn (y −) die gerade Säule, hinten das
     ausschwingende Horn, davor die Bordwand ausgeschnitten; die linke Bordwand ist höher."""
     leere()
-
-    def holzbild(dehn):
-        def bild(k, ton, kante):
-            n, st, r, mi = k['wolke'], k['stufe'], k['rechne'], k['misch']
-            faser, zug, grob = n(210, 6, .75, dehn), n(75, 6, .7, dehn), n(9, 6, .7)
-            f = mi(1., ton, mi(st(faser, .3, .72), (.62, .6, .58), (1.3, 1.27, 1.22)), 'MULTIPLY')
-            f = mi(1., f, mi(st(zug, .3, .7), (.68, .65, .62), (1.2, 1.18, 1.15)), 'MULTIPLY')
-            f = mi(1., f, mi(st(grob, .3, .7), (.62, .6, .58), (1.22, 1.2, 1.18)), 'MULTIPLY')
-            riss = r('MULTIPLY', st(n(110, 4, .6, dehn), .62, .67), st(n(6, 2), .45, .55))
-            f = mi(r('MULTIPLY', riss, .85), f, (.022, .015, .01))
-            f = mi(r('MULTIPLY', st(n(5, 6, .7), .5, .68), .6), f, (.032, .023, .017))
-            # Abgegriffene Kanten sind hell.
-            f = mi(r('MULTIPLY', kante, st(r('ADD', grob, r('MULTIPLY', faser, .5)), .66, .9)), f, (.24, .175, .118))
-            return f, st(faser, .2, .8, .78, .98), r('ADD', r('MULTIPLY', faser, .0035), r('ADD', r('MULTIPLY', zug, .004), r('MULTIPLY', riss, -.004)))
-        return bild
 
     def eisenbild(k, ton, _):
         n, st, r, mi = k['wolke'], k['stufe'], k['rechne'], k['misch']
@@ -579,6 +619,174 @@ def schlitten():
     backe(teile, 'schlitten', 7500, 1024, .007)
 
 
-STUECKE = {'feuerstelle': feuerstelle, 'fass': fass, 'schlitten': schlitten}
+# --- Saal auf der Terrasse, nach `docs/bilder/zielbild/raum-terrasse-saal.jpg` (Maße: `raumabgleich.ts terrasse-saal messen`) -----------
+
+KIEFER = [(.150, .088, .046), (.125, .072, .038), (.170, .102, .055), (.138, .082, .045)]
+
+
+def stoffbild(k, ton, _):
+    """Leinen: Faden, Flecken, vergilbte Ränder."""
+    n, st, r, mi = k['wolke'], k['stufe'], k['rechne'], k['misch']
+    grob, fein = n(5, 6, .65), n(60, 5, .7)
+    f = mi(1., ton, mi(st(grob, .3, .7), (.72, .66, .56), (1.12, 1.1, 1.06)), 'MULTIPLY')
+    f = mi(1., f, mi(st(fein, .3, .7), (.88, .87, .85), (1.06, 1.06, 1.05)), 'MULTIPLY')
+    f = mi(r('MULTIPLY', st(n(3, 5, .7), .56, .7), .5), f, (.16, .105, .055))
+    faden = r('ADD', n(900, 2, .5, (1, .12, 1)), n(900, 2, .5, (.12, 1, 1)))
+    return f, st(grob, .2, .8, .9, .98), r('ADD', r('MULTIPLY', faden, .0004), r('MULTIPLY', fein, .0012))
+
+
+def pritsche():
+    """Bettgestell mit Strohsack, 1,90 × 0,76 m. Kopf bei −x, Fuß bei +x; Pfosten 50 cm."""
+    leere()
+    brett, _, teile = werkholz(1801, KIEFER)
+    for x in (-.915, .915):
+        for y in (-.345, .345):
+            brett((x, y, .25 if x > 0 else .275), (.07, .07, .50 if x > 0 else .55), 'z')
+        brett((x + (.012 if x > 0 else -.012), 0, .345), (.03, .62, .15), 'y')
+    for y in (-.352, .352):
+        brett((0, y, .305), (1.76, .034, .135), 'x')
+    for i in range(7):
+        brett((-.78 + i * .26, 0, .30), (.09, .66, .02), 'y', hell=.6, masche=.02)
+    leinen = stoff('Leinen', stoffbild)
+    bm = bmesh.new()
+    ecken, nx, ny = {}, 150, 62
+
+    def matratze(u, v, oben):
+        a, b = 2 * u - 1, 2 * v - 1
+        rand = max(abs(a) ** 14, abs(b) ** 7)
+        dick = (1 - rand) ** .42
+        x, y = a * .868, b * .338
+        falte = .007 * math.sin(26 * y + 9 * x + 5 * noise.noise(Vector((x * 3, y * 3, 1)))) * noise.noise(Vector((x * 2.2, y * 2.2, 4)))
+        falte += .010 * noise.noise(Vector((x * 5, y * 6, 8))) + .004 * noise.noise(Vector((x * 17, y * 15, 2)))
+        # Am Rand zieht die Naht Falten nach außen.
+        falte += .006 * rand * math.sin(60 * x + 40 * y)
+        return Vector((x * (1 + .012 * dick), y * (1 + .02 * dick), .395 + (.088 * dick + falte * dick if oben else -.07 * dick)))
+    for oben in (True, False):
+        for j in range(ny + 1):
+            for i in range(nx + 1):
+                if not oben and (i in (0, nx) or j in (0, ny)):
+                    ecken[False, i, j] = ecken[True, i, j]
+                else:
+                    ecken[oben, i, j] = bm.verts.new(matratze(i / nx, j / ny, oben))
+        for j in range(ny):
+            for i in range(nx):
+                q = [ecken[oben, i, j], ecken[oben, i + 1, j], ecken[oben, i + 1, j + 1], ecken[oben, i, j + 1]]
+                bm.faces.new(q if oben else q[::-1])
+    teile.append(netzteil(bm, 'sack', leinen, lambda p: (.215, .175, .13, 0)))
+    backe(teile, 'pritsche', 1350, 1024, .008)
+
+
+def stuhl(name):
+    """Wirtshausstuhl, Sitz 48 cm, Lehne nach hinten (+y). `leiterstuhl` hat Querleisten statt Sprossen, `hocker` keine Lehne und einen eckigen Sitz."""
+    leere()
+    leiter, hocker = name == 'leiterstuhl', name == 'hocker'
+    brett, stab, teile = werkholz(1810 + ['stuhl', 'leiterstuhl', 'hocker'].index(name), KIEFER)
+    # Sitzbrett, vorn breiter und rund.
+    bm = quader(Vector(), (.46, .50, .034) if hocker else (.44, .42, .034), (0, 0, 0), 41 + leiter, .008, .3, .012)
+    for v in bm.verts:
+        r = v.co.y / .21
+        v.co.x *= 1 if hocker else 1 - .10 * max(0, r) - .22 * max(0, abs(r) - .55) ** 1.5
+        v.co.z -= .010 * math.exp(-((v.co.x / .13) ** 2 + (v.co.y / .13) ** 2)) * (v.co.z > 0)
+    bm.transform(Matrix.Translation((0, 0, .475)))
+    hart = stoff('Sitz', holzbild((.05, 1, 1)))
+    teile.append(netzteil(bm, 'sitz', hart, lambda p: (.165, .10, .054, .6 * max(0, 1 - (.21 - abs(p.x)) / .02))))
+    fuss = {}
+    for s in (-1, 1):
+        fuss[s, -1] = ((s * .165, -.15, .465), (s * .215, -.215, 0))
+        fuss[s, 1] = ((s * .15, .165, .465), (s * .185, .235, 0))
+        for e in (-1, 1):
+            stab(*fuss[s, e], .036)
+
+    def am(s, e, h):
+        a, b = (Vector(q) for q in fuss[s, e])
+        return b.lerp(a, h / .465)
+    for s in (-1, 1):
+        stab(am(s, -1, .20), am(s, 1, .20), .022, 'y')
+    stab(am(-1, -1, .27), am(1, -1, .27), .022, 'x')
+    stab(am(-1, 1, .25), am(1, 1, .25), .022, 'x')
+    if hocker:
+        backe(teile, name, 1100, 512, .006)
+        return
+    oben = .965
+    for s in (-1, 1):
+        stab((s * .165, .175, .47), (s * (.185 if leiter else .205), .275, oben), .034)
+    if leiter:
+        for h in (.60, .71, .82, .925):
+            y = .175 + .10 * (h - .47) / .495
+            brett((0, y + .006, h), (.345, .014, .05 if h < .9 else .07), 'x', (-.2, 0, 0), masche=.009)
+    else:
+        for i in range(5):
+            x = -.115 + i * .0575
+            stab((x * .95, .18, .485), (x * 1.15, .27 + .012 * (1 - (x / .12) ** 2), .905), .016)
+        # Geschwungenes Kopfstück.
+        bm = quader(Vector(), (.44, .024, .085), (0, 0, 0), 57, .008, .4, .008)
+        for v in bm.verts:
+            v.co.y += .022 * (1 - (v.co.x / .22) ** 2)
+            v.co.z += .018 * (1 - (v.co.x / .22) ** 2) * (v.co.z > 0)
+        bm.transform(Matrix.Translation((0, .268, .925)) @ Euler((-.2, 0, 0)).to_matrix().to_4x4())
+        teile.append(netzteil(bm, 'kopf', hart, lambda p: (.15, .09, .048, .5 * max(0, (p.z - .94) / .03))))
+    backe(teile, name, 1700, 512, .006)
+
+
+def stiefel():
+    """Ein Paar Schaftstiefel, 40 cm hoch, Spitzen nach +x. Der hintere Schaft ist eingeknickt."""
+    leere()
+
+    def lederbild(k, ton, kante):
+        n, st, r, mi = k['wolke'], k['stufe'], k['rechne'], k['misch']
+        grob, narbe, kratz = n(8, 6, .7), n(170, 4, .6), n(40, 6, .8, (1, 1, .25))
+        f = mi(1., ton, mi(st(grob, .3, .7), (.55, .52, .5), (1.35, 1.3, 1.22)), 'MULTIPLY')
+        f = mi(r('MULTIPLY', st(kratz, .56, .7), .45), f, (.12, .08, .05))
+        # Getrockneter Lehm am Fuß.
+        f = mi(r('MULTIPLY', kante, st(n(16, 5, .7), .4, .62)), f, (.115, .078, .046))
+        return f, st(grob, .3, .7, .5, .82), r('ADD', r('MULTIPLY', narbe, .0007), r('MULTIPLY', kratz, .0012))
+    leder, teile = stoff('Leder', lederbild), []
+    for nr, (y, dreh, knick) in enumerate(((-.075, -.06, .012), (.085, .10, .045))):
+        bm, n, ringe = bmesh.new(), 56, []
+        # Mitte x, z, Neigung der Ringebene, halbe Länge, halbe Breite.
+        stationen = [(-.004, .402, 0, .078, .066), (.0, .33, 0, .072, .062), (-.004, .25, .02, .064, .055), (-.008, .18, .08, .058, .048), (-.002, .125, .34, .066, .044), (.03, .088, .75, .067, .043), (.085, .066, 1.12, .056, .047), (.14, .053, 1.38, .046, .050), (.188, .046, 1.5, .038, .044), (.216, .043, 1.56, .026, .030), (.226, .042, 1.57, .006, .008)]
+        lang = 90
+        for i in range(lang + 1):
+            t = i / lang * (len(stationen) - 1)
+            k = min(len(stationen) - 2, int(t))
+            u = t - k
+            a, b, c, d = (stationen[max(0, min(len(stationen) - 1, k + e))] for e in (-1, 0, 1, 2))
+            x, h, w, l, q = (.5 * (2 * b[e] + (c[e] - a[e]) * u + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * u * u + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * u ** 3) for e in range(5))
+            ring = []
+            for j in range(n):
+                v = j / n * math.tau
+                falte = .006 * math.sin(95 * h + 3 * math.cos(v) + 6 * noise.noise(Vector((v, h * 9, nr)))) * math.exp(-((h - .15) / .055) ** 2)
+                falte += .004 * noise.noise(Vector((math.cos(v) * 2, math.sin(v) * 2, h * 13 + nr * 7)))
+                r = Vector((math.cos(v) * (l + falte), math.sin(v) * (q + falte), 0))
+                p = Vector((x + r.x * math.cos(w), r.y, h - r.x * math.sin(w)))
+                p.x += knick * math.exp(-((h - .30) / .06) ** 2) * math.cos(v)
+                p.x += knick * 1.3 * max(0, h - .27)
+                # Ferse und Sohle flach auf dem Boden.
+                p.z = max(p.z, .022 + .003 * math.sin(p.x * 30))
+                ring.append(bm.verts.new(p))
+            ringe.append(ring)
+        for a, b in zip(ringe, ringe[1:]):
+            for j in range(n):
+                bm.faces.new((a[j], b[j], b[(j + 1) % n], a[(j + 1) % n]))
+        # Futter: 5 mm nach innen, 16 cm tief, unten zu.
+        innen = [[bm.verts.new(p.co + Vector((-p.co.x * .07, -p.co.y * .07, 0))) for p in ring] for ring in ringe[:26:5]]
+        for j in range(n):
+            bm.faces.new((ringe[0][j], ringe[0][(j + 1) % n], innen[0][(j + 1) % n], innen[0][j]))
+        for a, b in zip(innen, innen[1:]):
+            for j in range(n):
+                bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
+        bm.faces.new(innen[-1])
+        sohle = quader(Vector((.075, 0, .012)), (.315, .098, .024), (0, 0, 0), 71 + nr, .008, .2, .008)
+        for v in sohle.verts:
+            v.co.y *= .80 + .24 * math.sin(max(0, min(1, (v.co.x + .08) / .31)) * 2.6) - .55 * max(0, (v.co.x - .19) / .05) ** 2 * .5
+            v.co.z += .012 * (v.co.z > .012 and v.co.x < .0)
+        lage = Matrix.Translation((0, y, 0)) @ Euler((0, 0, dreh)).to_matrix().to_4x4()
+        for netz, ton in ((bm, (.046, .031, .021)), (sohle, (.020, .015, .012))):
+            netz.transform(lage)
+            teile.append(netzteil(netz, 'stiefel', leder, lambda p, t=ton: (*t, max(0, 1 - p.z / .09))))
+    backe(teile, 'stiefel', 1800, 512, .006)
+
+
+STUECKE = {'feuerstelle': feuerstelle, 'fass': fass, 'schlitten': schlitten, 'pritsche': pritsche, 'stuhl': lambda: stuhl('stuhl'), 'leiterstuhl': lambda: stuhl('leiterstuhl'), 'hocker': lambda: stuhl('hocker'), 'stiefel': stiefel}
 for name in wahl or STUECKE:
     STUECKE[name]()

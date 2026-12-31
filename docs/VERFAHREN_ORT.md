@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-11-28
+last-reviewed: 2026-12-31
 shelf-life-days: 60
 ---
 # Verfahren „Ort für Ort“ — vom freigegebenen Zielbild ins Spiel (D459)
@@ -21,6 +21,36 @@ Nach dem Produktionsbuild fährt `node tools/mess/ortsrunde.mjs <neuer-name> <po
 
 **Lies nur dieses Dokument und die Akte deines Ortes** (`../tools/ort/<ort>.json`). Du brauchst weder `CLAUDE.md`
 auszulegen noch den Projektverlauf zu kennen; was davon gilt, steht in Abschnitt 2.
+
+## Innenräume (D1763)
+
+Für Räume gilt derselbe Gedanke wie für Orte: **erst messen, dann bauen, selbst prüfen, dann zeigen.** Flo sieht einen Raum
+erst, wenn die Messung nichts Offenes mehr meldet. Werkzeug: `../tools/mess/raumabgleich.ts`, Eingabe: Raumakte
+`../tools/raum/<ort>.json`. Beispiele zum Abschauen: `terrasse-saal.json` (34 Dinge) und `remise-am-steig.json`.
+
+| Nr. | Zweck | So geht es | Fertig, wenn |
+|---|---|---|---|
+| 1 | **Zielbild und Text lesen** | Gültiges Bild aus `bilder/zielbild/_INDEX.md`, dazu den Ortstext. Karte, Daten und Text gehen vor dem Bild; der Blick aus dem Fenster kommt aus dem Spiel. | Widersprüche sind notiert, unklare gehen an die Leitung |
+| 2 | **Raumakte schreiben** | Fluchtpunkt aus Dielen und Balken, Augenhöhe, Brennweite, Unterkante und eine Ecke der Rückwand. Danach **jedes** Ding im Bild: Umriss in Bildpunkten, woran es steht, aus welchem Stammstück (`../content/stammstuecke.json`) es kommt. Was nicht gebaut wird, bekommt einen `grund`. | Kein Ding im Bild fehlt in der Akte |
+| 3 | **Maße rechnen** | `node --import tsx tools/mess/raumabgleich.ts <ort> messen` | Kamera steht in `ANSICHT`; Maße sind glaubhaft (Bett rund 1,9 m, Sitz rund 45 cm). Sonst Schritt 2 prüfen |
+| 4 | **Bauen** | Vorhandenes zuerst, sonst abwandeln, erst dann neu. Stoffe in Blender fallen lassen (`../tools/stubenstoffe.py`), feste Stücke backen (`../tools/stubenmodelle.py`) | Jedes Ding der Akte ist da |
+| 5 | **Lage prüfen**, ohne Browser | `… <ort> lage` und `node --import tsx tools/mess/stubendurchdringung.ts <ort>` | „nichts offen“, nichts steckt oder schwebt |
+| 6 | **Licht, dann Farbe** | Entwicklungsserver auf Port 5199 starten (oder `ADRESSE=` setzen), `… <ort> aufnahme <name>`, `… <ort> ton <name>` | „nichts offen“ |
+| 7 | **Selbst hinsehen** | `paar.jpg` in voller Größe neben dem Zielbild: Falten, Kanten, Schärfe, Schmutz, Schatten | Jeder Unterschied ist behoben oder steht als Abweichung mit Grund in der Akte |
+| 8 | **Zeigen** | Bildpaar an Flo, dazu die offenen Abweichungen in Worten | Höchstens zwei Runden mit Flo, dann entscheidet die Leitung |
+
+**Grenzen:** Lage 2 % der Bildbreite, Helligkeit 8 von 100, Farbabstand 10. Eine weitere Grenze gibt es nur je Ding mit
+`grenze` und `grund` in der Akte. Die Grenzen selbst werden nicht gelockert.
+
+**Was die Messung nicht sieht:** Form und Gestalt. Sie vergleicht Umriss, mittlere Helligkeit und mittlere Farbe. Eine glatte
+Bahn und ein Mantel mit Kragen bestehen beide. Deshalb ist Schritt 7 Pflicht. Der Eindruck in Bewegung und die Bildrate zählen
+nur auf dem M1 (ADR-0005).
+
+**Erprobt am Saal, 31.12.2026:** Vor der ersten Aufnahme lagen 15 von 32 messbaren Dingen richtig, nach zwei weiteren
+Rechengängen alle. Danach brauchte es sieben Aufnahmen, bis auch der Ton stimmte (offen: 22, 7, 7, 4, 4, 2, 0). Das meiste davon waren Licht
+und fallende Stoffe. Lehre daraus: zuerst das Licht einstellen, dann erst Farben ändern, und Stoffe einzeln in Blender ansehen,
+bevor sie in den Raum kommen. An der Remise fand das Werkzeug drei Abweichungen, die nach drei Runden von Hand noch da waren:
+Laterne 4 cm zu weit links, Tuch zu lang, Strichliste zu schmal.
 
 ## Qualitätsziel für alle Häuser (D487)
 

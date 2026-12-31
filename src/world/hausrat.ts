@@ -347,15 +347,15 @@ export function altholz(b: Stubenbau, x: number, y: number, z: number, lang: num
 export const ton = (b: Stubenbau, hex: number, von = .7) => new THREE.Color(hex).multiplyScalar(von + (1 - von) * b.zufall()).getHex();
 /** Rahmen, Kreuz und Fensterbrett in der Rückwand. */
 /** `bekleidung` setzt breite, alte Bretter um die Öffnung und einen eigenen Flügel mit Kreuz hinein (Zielbild der Remise). */
-export function fensterrahmen(b: Stubenbau, tief: number, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, bekleidung = false) {
+export function fensterrahmen(b: Stubenbau, tief: number, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, bekleidung = false, { farbe = 0xc0a888, brett = 0xa8967d, vor = .05 }: { /** Rahmen und Kreuz. */ farbe?: number; /** Fensterbrett. */ brett?: number; /** So weit sitzt das Brett vor der Flucht. */ vor?: number } = {}) {
   if (bekleidung) { bekleidet(b, tief, fenster); return; }
   const [fx, fy] = fenster.mitte, D = .12, oben = fy + fenster.hoehe / 2, unten = fy - fenster.hoehe / 2;
   const z = -tief / 2 + .01;
-  for (const s of [-1, 1]) b.kasten(b.holz, fx + s * (fenster.breite / 2 + .02), fy, z, .06, fenster.hoehe + .1, D + .04, .004, 0xc0a888);
-  b.kasten(b.holz, fx, oben + .03, z, fenster.breite + .1, .07, D + .04, .004, 0xc0a888);
-  b.kasten(b.holz, fx, unten - .02, z + .05, fenster.breite + .16, .04, D + .14, .006, 0xa8967d);
-  b.kasten(b.holz, fx + .004, fy, z - .02, .04, fenster.hoehe + .02, .05, .003, 0xc0a888).rotation.z = .012;
-  b.kasten(b.holz, fx, fy + .06, z - .02, fenster.breite + .02, .035, .05, .003, 0xc0a888).rotation.z = -.014;
+  for (const s of [-1, 1]) b.kasten(b.holz, fx + s * (fenster.breite / 2 + .02), fy, z, .06, fenster.hoehe + .1, D + .04, .004, farbe);
+  b.kasten(b.holz, fx, oben + .03, z, fenster.breite + .1, .07, D + .04, .004, farbe);
+  b.kasten(b.holz, fx, unten - .02, z + vor, fenster.breite + .16, .04, D + .14, .006, brett);
+  b.kasten(b.holz, fx + .004, fy, z - .02, .04, fenster.hoehe + .02, .05, .003, farbe).rotation.z = .012;
+  b.kasten(b.holz, fx, fy + .06, z - .02, fenster.breite + .02, .035, .05, .003, farbe).rotation.z = -.014;
 }
 function bekleidet(b: Stubenbau, tief: number, { mitte: [fx, fy], breite: w, hoehe: h }: { mitte: [number, number, number]; breite: number; hoehe: number }) {
   const z = -tief / 2, wand = z + .06, hell = 0xe0cba6, dunkel = 0xa38c6c;
@@ -389,8 +389,8 @@ export function wandbohle(b: Stubenbau, w: () => number, seite: 0 | -1 | 1, lage
   if (seite) { n.rotation.x = dreh; if (stehend) n.rotation.y = kipp; else n.rotation.z = kipp; } else { n.rotation.z = dreh; if (stehend) n.rotation.y = kipp; else n.rotation.x = kipp; }
 }
 /** Dielen, ungleich breit, gestoßen, einzeln abgesenkt; nirgends über y = 0. */
-export function dielen(b: Stubenbau, w: () => number, breit: number, tief: number, farbe: number) {
-  const g = lagen(w, breit + .1, .19);
+export function dielen(b: Stubenbau, w: () => number, breit: number, tief: number, farbe: number, mitte = .19) {
+  const g = lagen(w, breit + .1, mitte);
   for (let i = 1; i < g.length; i++) { const x = (g[i - 1]! + g[i]!) / 2 - breit / 2 - .05, d = g[i]! - g[i - 1]! - .003 - .005 * w(), stoss = -tief / 2 + tief * (.25 + .5 * w()); for (const [von, bis] of [[-tief / 2, stoss - .002], [stoss + .002, tief / 2]] as const) { const kipp = (w() - .5) * .02; b.kasten(b.holz, x, -.0135 - Math.abs(kipp) * d / 2 - .003 * w(), (von + bis) / 2, d, .026, bis - von, 0, ton(b, farbe, .55)).rotation.z = kipp; } }
 }
 /** Balken der Zeichen im Raster 1 × 2: [x, y, liegend]. Je Buchstabe die gezeichneten Balken. */
@@ -443,10 +443,10 @@ export function mantel(b: Stubenbau, x: number, y: number, lang: number, farbe: 
 }
 /** Nagel in der Wand bei z = 0. */
 export const nagel = (b: Stubenbau, x: number, y: number, lang = .04) => { b.walze(b.eisen, x, y, lang / 2 + .002, .004, .004, lang, 8).rotation.x = Math.PI / 2; };
-/** Hakenleiste, Rückseite an der Wand bei z = 0. */
-export function haken(b: Stubenbau, von: number, bis: number, y: number, n: number) {
-  b.kasten(b.holz, (von + bis) / 2, y, .012, bis - von, .09, .024, .004, 0x8f7b63);
-  for (let i = 0; i < n; i++) { const x = von + (i + .5) * (bis - von) / n; bogen(b, b.eisen, .006, [[x, y + .01, .024], [x, y + .005, .07], [x, y + .04, .085]]); }
+/** Hakenleiste, Rückseite an der Wand bei z = 0. `gross`: geschmiedete Kleiderhaken, 13 cm weit. */
+export function haken(b: Stubenbau, von: number, bis: number, y: number, n: number, { gross = false, farbe = 0x8f7b63 }: { gross?: boolean; farbe?: number } = {}) {
+  b.kasten(b.holz, (von + bis) / 2, y, .012, bis - von, gross ? .15 : .09, .024, .004, farbe);
+  for (let i = 0; i < n; i++) { const x = von + (i + .5) * (bis - von) / n; if (gross) { bogen(b, b.eisen, .0065, [[x, y + .02, .026], [x, y - .035, .045], [x, y - .03, .09], [x, y + .03, .115], [x, y + .055, .13]]); continue; } bogen(b, b.eisen, .006, [[x, y + .01, .024], [x, y + .005, .07], [x, y + .04, .085]]); }
 }
 /** Aufgeschossenes Seil am Haken. */
 export function seil(b: Stubenbau, x: number, y: number, r = .13, { windungen = 5, farbe = 0xa08a62 }: { windungen?: number; farbe?: number } = {}) {
@@ -477,12 +477,32 @@ export function buecher(b: Stubenbau, x: number, y: number, z: number, farben: n
   for (const f of farben) { const d = .022 + b.zufall() * .02, m = b.kasten(lack(b, f, .85), x, h + d / 2, z, .15 + b.zufall() * .03, d, .21 + b.zufall() * .03, .003); m.rotation.y = dreh + (b.zufall() - .5) * .4; h += d; }
 }
 /** Papier an der Wand bei z = 0, oben mit zwei Nägeln fest, unten wellt es sich ab. `rand`: untere Ecke eingerollt. */
-export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0) {
+export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false) {
   const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart;
   const ecke = saat % 2 ? 1 : -1, ab = b.gruppe.children.length;
-  b.teil(m, bahn(14, 14, (u, v) => { const a = u - .5, tief = 1 - v, roll = Math.max(0, tief + ecke * a - .95) / .55; return [(a - ecke * .06 * roll * roll) * breit, (v - .5) * hoch + .05 * roll * roll * hoch, .001 + .006 * tief * (1 + Math.sin(7 * a + saat)) + .045 * roll ** 1.6]; }), 0, 0, 0).name = 'Papier';
+  // Große Karte: ausgefranster Rand, unten rechts ein Riss, das Papier beult zwischen den Nägeln.
+  if (rissig) b.teil(m, bahn(34, 28, (u, v) => {
+    const a = u - .5, c = v - .5, r = (k: number, q: number) => wertrauschen(k * 5 + saat, q, 51) - .5 + .6 * (wertrauschen(k * 19 + saat, q, 52) - .5), innen = (t: number) => Math.max(0, 1 - t / .04), riss = Math.max(0, 1 - Math.abs(u - .93 - .02 * Math.sin(v * 40)) / .035) * Math.max(0, 1 - v / .16);
+    return [(a + .035 * (innen(u) * (.35 + r(v, 1)) - innen(1 - u) * (.35 + r(v, 2)))) * breit, (c + .04 * (innen(v) * (.35 + r(u, 3)) - innen(1 - v) * (.3 + r(u, 4))) + .1 * riss) * hoch, .003 + .014 * wertrauschen(u * 3.1 + saat, v * 2.7, 53) * (1 - .8 * v) + .03 * Math.max(0, u + (1 - v) - 1.72) + .012 * innen(v)];
+  }), 0, 0, 0).name = 'Papier';
+  else b.teil(m, bahn(14, 14, (u, v) => { const a = u - .5, tief = 1 - v, roll = Math.max(0, tief + ecke * a - .95) / .55; return [(a - ecke * .06 * roll * roll) * breit, (v - .5) * hoch + .05 * roll * roll * hoch, .001 + .006 * tief * (1 + Math.sin(7 * a + saat)) + .045 * roll ** 1.6]; }), 0, 0, 0).name = 'Papier';
   for (const s of [-1, 1]) nagel(b, s * (breit / 2 - .012), hoch / 2 - .012, .011);
   const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, 0); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
+}
+/** Lichtbild ohne Rahmen: vergilbter Abzug mit hellem Rand, zwei Stifte. */
+export function abzug(b: Stubenbau, x: number, y: number, breit: number, hoch: number, aus: [number, number, number], dreh = 0) {
+  const m = fotos.get(b) ?? stoff(0x2a2018, .5); m.userData.art = 'papier' satisfies Alterart; m.userData.foto = true; fotos.set(b, m);
+  const ab = b.gruppe.children.length, rand = .022, wolbe = (u: number, v: number) => .002 + .012 * (2 * u - 1) ** 2 * (1 - .7 * v), zacke = (k: number) => .004 * (wertrauschen(k * 21, x * 9, 54) - .5);
+  b.teil(lack(b, 0xb9a47c, .92), bahn(9, 7, (u, v) => [(u - .5) * breit + (u < .01 || u > .99 ? zacke(v) : 0), (v - .5) * hoch + (v < .01 || v > .99 ? zacke(u + 3) : 0), wolbe(u, v)]), 0, 0, 0).name = 'Abzug';
+  const g = bahn(9, 7, (u, v) => { const p = (u - .5) * (breit - 2 * rand) / breit + .5, q = (v - .5) * (hoch - 2 * rand) / hoch + .5; return [(p - .5) * breit, (q - .5) * hoch, wolbe(p, q) + .0012]; }), uv = g.attributes.uv!;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, aus[0] + uv.getX(i) * aus[2], aus[1] + uv.getY(i) * aus[2] * 2 * hoch / breit);
+  b.teil(m, g, 0, 0, 0).name = 'Lichtbild'; for (const s of [-1, 1]) nagel(b, s * (breit / 2 - .01), hoch / 2 - .01, .016);
+  const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, 0); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
+}
+/** Runde Gardinenstange auf zwei Haltern, Wand bei z = 0. */
+export function gardinenstange(b: Stubenbau, von: number, bis: number, y: number, z: number) {
+  const lang = bis - von; b.walze(b.holz, (von + bis) / 2, y, z, .013, .013, lang, 10).rotation.z = Math.PI / 2; b.gruppe.children.at(-1)!.userData.ton = 0x6d5338;
+  for (const s of [-1, 1]) { const k = b.walze(b.holz, (von + bis) / 2 + s * (lang / 2 + .012), y, z, .021, .021, .028, 10); k.rotation.z = Math.PI / 2; k.userData.ton = 0x6d5338; b.kasten(b.eisen, (von + bis) / 2 + s * (lang / 2 - .06), y - .018, z / 2, .016, .012, z, .002); }
 }
 /** Altes Lichtbild im Holzrahmen, hängt schief am Nagel. `aus`: Ausschnitt der Vorlage, links unten u/v und Breite. */
 export function lichtbild(b: Stubenbau, x: number, y: number, breit: number, hoch: number, aus: [number, number, number], dreh = .035) {
@@ -894,12 +914,12 @@ export function pressheu(b: Stubenbau, x: number, z: number) {
   kern.dispose(); garn.dispose(); halme.name = 'Halme'; halme.position.set(dx, 0, dz); halme.receiveShadow = true; b.gruppe.add(halme);
 }
 /** Zufluchten: Die Flamme ist 7 cm hoch, ein dünner Draht davor wirft keinen Schlagschatten. Dazu der Rückwurf von Boden und Wänden ohne eigenen Schatten, wie im Torfstadel. */
-export function weich(b: Stubenbau, ab: number, x: number, y: number, z: number, staerke: number) {
+export function weich(b: Stubenbau, ab: number, x: number, y: number, z: number, staerke: number, klar = false) {
   // Tank, Haube und Draht werfen keinen Schatten: Eine Flamme als Punkt zöge daraus einen harten schwarzen Kreis auf Boden und Decke. In Wahrheit streuen Glas und Haube das Licht dorthin. Vereinfachung.
   for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) { o.shadow.intensity = .8; o.shadow.camera.near = .2; o.shadow.radius = 5; }
-  const licht = new THREE.PointLight(0xffa860, LATERNE.candela * staerke * .7, 0, 2); licht.position.set(x + .35, y - .45, z + 1.3); b.gruppe.add(licht);
+  for (const [dx, dy, dz, teil] of klar ? [[.1, -.1, -1, .5], [.75, -.25, 1.9, .42]] as const : [[.35, -.45, 1.3, .7]] as const) { const licht = new THREE.PointLight(0xffa860, LATERNE.candela * staerke * teil, 0, 2); licht.position.set(x + dx, y + dy, z + dz); b.gruppe.add(licht); }
   // Heller Kern im verrußten Glas und ein schwacher Hof im Dunst des Raums, immer zum Auge gedreht.
-  for (const [breit, hoch, hell, vor] of [[.13, .17, .95, .02], [.62, .62, .3, .1]] as const) {
+  for (const [breit, hoch, hell, vor] of [[.13, .17, .95, .02], [.62, .62, klar ? .1 : .3, .1]] as const) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: schein(), color: new THREE.Color(0xffb45c).multiplyScalar(hell), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     s.raycast = () => {}; s.scale.set(breit, hoch, 1); s.position.set(x, y + .185, z + vor); b.gruppe.add(s);
   }
@@ -911,7 +931,7 @@ export function schein(): THREE.DataTexture {
   const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** Laterne ohne Becher an einem Draht, Fuß auf `y`, Haken bei `oben`. */
-export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4, { farbe, mass = 1, glut = .16 }: { farbe?: number; /** Größe; 1 = 34 cm hoch. */ mass?: number; /** Wie dicht das verrußte Glas leuchtet. */ glut?: number } = {}) {
+export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, oben: number, staerke = .4, { farbe, mass = 1, glut = .16, klar = false }: { /** Gehäuse lesbar statt Umriss, Kette statt Draht; das gestreute Licht geht in den Raum dahinter. */ klar?: boolean; farbe?: number; /** Größe; 1 = 34 cm hoch. */ mass?: number; /** Wie dicht das verrußte Glas leuchtet. */ glut?: number } = {}) {
   const ab = b.gruppe.children.length, blech = new THREE.MeshBasicMaterial({ color: farbe === undefined ? 0x1b1410 : 0x2c1d13 }); laterneUndBecher(b, false);
   // Verrußtes Blech im Gegenlicht als Umriss: Drei Zentimeter neben der Flamme überstrahlt sonst jede Farbe.
   for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.material = blech;
@@ -920,9 +940,19 @@ export function haengelaterne(b: Stubenbau, x: number, y: number, z: number, obe
     if (mass !== 1) { o.applyMatrix4(new THREE.Matrix4().makeTranslation(.797, -.40, -.825)); o.applyMatrix4(new THREE.Matrix4().makeScale(mass, mass, mass)); o.applyMatrix4(new THREE.Matrix4().makeTranslation(x, y, z)); }
     else o.applyMatrix4(new THREE.Matrix4().makeTranslation(x + .797, y - .40, z - .825));
   }
-  bogen(b, b.eisen, .0022, [[x, y + .38 * mass, z - .032 * mass], [x + .006, y + (mass === 1 ? .41 : .38 * mass + .02), z - .03], [x, oben - .03, z - .03]]);
+  if (klar) {
+    // Schein der Flamme auf dem eigenen Blech, je Ecke gerechnet: innen und an den Bügeln hell, außen nur der Raum.
+    const licht = new THREE.Vector3(x, y + .185 * mass, z), p = new THREE.Vector3(), q = new THREE.Vector3(), nm = new THREE.Matrix3(), warm = new THREE.Color(0xff9a48), m = new THREE.MeshBasicMaterial({ vertexColors: true });
+    for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.Mesh && o.material === blech) {
+      o.updateMatrix(); nm.getNormalMatrix(o.matrix); const g = o.geometry as THREE.BufferGeometry, n = g.attributes.normal!, f = new Float32Array(n.count * 3);
+      for (let i = 0; i < n.count; i++) { p.fromBufferAttribute(g.attributes.position!, i).applyMatrix4(o.matrix); q.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); const weg = licht.clone().sub(p), d = weg.length(), ein = Math.max(0, q.dot(weg) / d), s = .0019 * (ein + .1) / Math.max(.004, d * d) + .02 * Math.max(0, q.z) + .02 * Math.max(0, q.y); f.set([.012 + warm.r * s, .008 + warm.g * s, .006 + warm.b * s], i * 3); }
+      g.setAttribute('color', new THREE.BufferAttribute(f, 3)); o.material = m;
+    }
+    const von = y + .38 * mass, n = Math.round((oben - von) / .034); for (let i = 0; i < n; i++) { const k = b.teil(b.eisen, new THREE.TorusGeometry(.017, .0036, 5, 10), x, von + (i + .5) * (oben - von) / n, z - .032 * mass); k.scale.y = 1.35; k.rotation.y = i % 2 * Math.PI / 2 + .3; k.userData.draht = true; }
+  }
+  else bogen(b, b.eisen, .0022, [[x, y + .38 * mass, z - .032 * mass], [x + .006, y + (mass === 1 ? .41 : .38 * mass + .02), z - .03], [x, oben - .03, z - .03]]);
   bogen(b, b.eisen, .005, [[x, oben, z - .03], [x, oben - .03, z - .03], [x + .014, oben - .045, z - .03], [x + .022, oben - .025, z - .03]]);
-  const docht = y + .185 * (mass - 1); flamme(b, x, docht, z, staerke); weich(b, ab, x, docht, z, staerke);
+  const docht = y + .185 * (mass - 1); flamme(b, x, docht, z, staerke); weich(b, ab, x, docht, z, staerke, klar);
   if (farbe !== undefined) for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.PointLight) o.color.set(farbe);
   for (const o of b.gruppe.children.slice(ab)) o.userData.lot = [x, oben, z];
 }
@@ -984,15 +1014,6 @@ export function liege(b: Stubenbau, decke: Decke, zustand: 'frei' | 'glatt' | 'z
   if (zustand === 'frei') { mitSaat(b, decke.saat, () => faltdecke(b, tuch(b, verschossen(decke.farbe, decke.abnutzung), decke.gewebe ?? 'wollkoeper', 2.2, decke.muster ?? 0), .6, .424, .02, .42, .5)); return; }
   const wild = zustand === 'zerwuehlt';
   wolldecke(b, { von: wild ? -.05 : -.4, bis: .9, halb: .37, quer: 1.02, auf: .428, kante: .426, wild }, decke);
-}
-/** Gestapelte Stahlrohrstühle um den Ursprung, Lehne bei −z. */
-export function stuhlstapel(b: Stubenbau, zahl: number, { rohrfarbe = 0x6b6d6c, holz = 0xc9a878 }: { rohrfarbe?: number; holz?: number } = {}) {
-  const rohr = lack(b, rohrfarbe, .4, .6);
-  for (let i = 0; i < zahl; i++) {
-    const y = i * .075, z = i * .012;
-    for (const s of [-1, 1]) { bogen(b, rohr, .0105, [[s * .2, y + .001, z - .2], [s * .19, y + .25, z - .19], [s * .185, y + .44, z - .185], [s * .18, y + .84, z - .235]]); bogen(b, rohr, .0105, [[s * .2, y + .001, z + .2], [s * .19, y + .25, z + .19], [s * .186, y + .425, z + .17], [s * .185, y + .435, z], [s * .185, y + .435, z - .185]]); }
-    b.kasten(b.holz, 0, y + .452, z, .4, .013, .39, .005, ton(b, holz, .8)); b.kasten(b.holz, 0, y + .74, z - .212, .38, .17, .012, .005, ton(b, holz, .8)).rotation.x = -.13;
-  }
 }
 /** Reisigbesen, Spitzen auf 0: gebogene Ruten in einem Netz, drei Weidenringe, krummer Stiel. */
 export function reisigbesen(b: Stubenbau) {

@@ -31,6 +31,9 @@ Der Putz nutzt zwei separate WebP-Karten mit je 1024 × 1024 Pixeln (Setzung).
 `tools/stubenstoffe.py` (D1762, Blender 5.2, ohne fremde Vorlage). Gewebe und Farbe kommen erst im Spiel dazu.
 `public/stuben/raum/feuerstelle.glb`, `public/stuben/raum/fass.glb` und `public/stuben/raum/schlitten.glb` sind eigene Modelle aus `tools/stubenmodelle.py`
 (D1762, Blender 5.2); Form, Farbe, Relief und Rauheit sind gerechnet, ohne fremde Bilder.
+Aus denselben beiden Werkzeugen stammen für den Saal auf der Terrasse `public/stuben/raum/pritsche.glb`, `public/stuben/raum/stuhl.glb`,
+`public/stuben/raum/leiterstuhl.glb`, `public/stuben/raum/hocker.glb`, `public/stuben/raum/stiefel.glb` und `public/stuben/tuch/decke-hang.glb`,
+`public/stuben/tuch/decke-wirr.glb`, `public/stuben/tuch/gefaltet.glb`, `public/stuben/tuch/kissen.glb`, `public/stuben/tuch/mantel.glb`, `public/stuben/tuch/vorhang.glb`.
 
 `public/material/dorf-menueausblick.webp` entsteht bei Ausführung von `tools/menueausblick.mjs`
 als eigene Aufnahme aus der Œntaler Spielszene (D1620), Bergwiese und Fernland im

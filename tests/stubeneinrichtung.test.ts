@@ -28,10 +28,10 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 // Im Schuppen am Nordufer hängt der Spind am Spielstand, beide Fälle müssen passen.
 for (const [id, offen] of EINGERICHTET.flatMap((id): [string, boolean?][] => id === 'schuppen-nordufer' ? [[id, false], [id, true]] : [[id]])) test(`${id}${offen ? ' · Spind offen' : ''} · im Raum, Person und Eingang frei, begrenzt, Freigabe`, async () => {
   const ort = JSON.parse(readFileSync(`content/orte/${id}.json`, 'utf8')), art = ort.innen as InnenArt, stube = baueStube(art, id), bewohnt = ort.art === 'bewohner';
-  const { bau, plaetze, fensterstand } = baueEinrichtung(art, id, stube.fenster, offen), { b, t, h } = RAUM[art];
+  const { bau, plaetze, fensterstand } = baueEinrichtung(art, id, stube.fenster, offen), { b, t } = RAUM[art], h = ANSICHT[id]?.hoch ?? RAUM[art].h;
   bau.gruppe.updateMatrixWorld(true);
   // Wände sind 12 cm stark, das Fensterbrett und die Dielen gehören dazu.
-  // Die Remise ist links breiter als ihr Grundmaß (`anbau`), überall sonst gilt `RAUM`.
+  // Die Remise ist links breiter als ihr Grundmaß (`anbau`), der Saal höher (`hoch`), überall sonst gilt `RAUM`.
   const raum = new THREE.Box3(new THREE.Vector3(-b / 2 - (ANSICHT[id]?.anbau ?? 0) - .13, -.05, -t / 2 - .13), new THREE.Vector3(b / 2 + .13, h + .07, t / 2 + .13));
   let dreiecke = 0;
   bau.gruppe.traverse(o => {

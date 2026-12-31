@@ -9,15 +9,9 @@
  * das selbst gehalten ist; lose Halme zählen nicht als Halt. Was so gewollt ist, steht mit Grund in `GEWOLLT`, alles andere lässt die Probe scheitern.
  */
 import * as THREE from 'three';
-import { readFileSync } from 'node:fs';
 import { MeshBVH } from 'three-mesh-bvh';
-import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { Stubenbau } from '../../src/world/stubenbau.js';
-import { baueStube } from '../../src/world/stube.js';
-import { baueEinrichtung, RAEUME } from '../../src/world/stubeneinrichtung.js';
-// Welches Möbel ein Teil gehört, sagt der Aufrufstapel: `pritsche@Zeile:Spalte`.
-Error.stackTraceLimit = 60;
+import { RAEUME } from '../../src/world/stubeneinrichtung.js';
+import { raumteile } from './stubenstuecke.js';
 const AB = .003;
 /** Stück in Stück bis zu so vielen mm. */
 const GEWOLLT: readonly [string, string, number, string][] = [
@@ -28,14 +22,6 @@ const GEWOLLT: readonly [string, string, number, string][] = [
   ['seil', 'haken', 6, 'Seil liegt im Haken'], ['haken', 'seil', 6, 'Seil liegt im Haken'],
 ];
 let rot = 0;
-const QUELLE = readFileSync('src/world/stubeneinrichtung.ts', 'utf8'), zeile = (text: string) => QUELLE.slice(0, QUELLE.indexOf(text)).split('\n').length;
-// Was direkt im Raum gebaut wird, ohne eigene Funktion, heißt nach seiner Zeile `frei@…`.
-const RAUM_AB = zeile('export const RAEUME'), RAUM_BIS = zeile('export function baueEinrichtung');
-// Räume und Hausrat stehen in zwei Dateien; Zeilen zählen nur, wenn sie aus der Raumliste kommen.
-const STUECKE = new Set([QUELLE, readFileSync('src/world/hausrat.ts', 'utf8')].flatMap(q => [...q.matchAll(/^(?:export )?function (\w+)/gm)].map(x => x[1]!)));
-if (STUECKE.size < 80) throw new Error(`Nur ${STUECKE.size} Stückarten gefunden, die Probe wäre blind`);
-const imRaum = (x: RegExpExecArray) => x[4]!.includes('stubeneinrichtung') && Number(x[2]) > RAUM_AB && Number(x[2]) < RAUM_BIS;
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 interface Koerper { bvh: MeshBVH; geo: THREE.BufferGeometry; box: THREE.Box3; punkte: THREE.Vector3[] }
 interface Stueck { name: string; k: Koerper[]; box: THREE.Box3 }
 const R = [[.31, .83, .46], [-.72, .21, .66], [.55, -.4, -.73]].map(r => new THREE.Vector3(...r as [number, number, number]).normalize());
@@ -56,23 +42,8 @@ function tiefe(p: THREE.Vector3, k: Koerper): number {
   return k.bvh.closestPointToPoint(p)!.distance;
 }
 for (const id of (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(RAEUME))) {
-  const art = JSON.parse(readFileSync(`content/orte/${id}.json`, 'utf8')).innen, stube = baueStube(art, id);
-  const herkunft = new Map<THREE.Object3D, string>(), alt = Stubenbau.prototype.teil;
-  Stubenbau.prototype.teil = function (this: any, ...a: any[]) { const n = (alt as any).apply(this, a); 
-    const f = new Error().stack!.split('\n').slice(2).map(z => { const x = /at (?:new )?(?:Object\.)?([\w.<>-]+)? ?\(?.*?:(\d+):(\d+)\)?$/.exec(z); x?.push(z); return x; }).filter(Boolean) as RegExpExecArray[];
-    let i = -1; f.forEach((x, j) => { if (STUECKE.has(x[1]!) && !['stelle', 'lehne', 'baueEinrichtung'].includes(x[1]!)) i = j; });
-    herkunft.set(n, i < 0 ? 'frei@' + (f.find(imRaum)?.[2] ?? '?') + ':' + (f.find(imRaum)?.[3] ?? '') : ['wohnraum', 'bretterraum'].includes(f[i][1]) ? 'raum' : `${f[i][1]}@${f[i + 1]?.[2]}:${f[i + 1]?.[3]}`); return n; } as any;
-  const { bau, plaetze, stand } = baueEinrichtung(art, id, stube.fenster); Stubenbau.prototype.teil = alt; bau.gruppe.updateMatrixWorld(true);
   const st = new Map<string, Stueck>();
-  const dazu = (n: string, k: Koerper) => { const s = st.get(n) ?? { name: n, k: [], box: new THREE.Box3() }; s.k.push(k); s.box.union(k.box); st.set(n, s); };
-  bau.gruppe.traverse(o => { if (!(o instanceof THREE.Mesh)) return; let w: THREE.Object3D | null = o, n: string | undefined; while (w && !(n = herkunft.get(w))) w = w.parent;
-    // Flach aufliegende Zeichnung statt Körper: Rostfahnen der Nägel und der Schmutzfilm in der Scheibe.
-    if (o.name === 'Halme' || o.name === 'Streu' || o.name === 'Naegel' || o.name === 'Scheibenschmutz' || o.userData.draussen) return;
-    if (o instanceof THREE.InstancedMesh) { const m = new THREE.Matrix4(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); dazu(n ?? 'ohne:' + o.name, koerper(o.geometry, m.premultiply(o.matrixWorld))); } }
-    else dazu(n ?? 'ohne:' + o.name + o.geometry.type, koerper(o.geometry, o.matrixWorld)); });
-  for (const [i, [name, x, y, z, w = 0]] of plaetze.entries()) { const d = await io.read(`public/stuben/${name}.glb`), platz = new THREE.Matrix4().makeRotationY(w).setPosition(x, y, z).premultiply(stand[i]!);
-    for (const n of d.getRoot().listNodes()) { const m = n.getMesh(); if (!m) continue; const welt = new THREE.Matrix4().fromArray(n.getWorldMatrix()).premultiply(platz);
-      for (const pr of m.listPrimitives()) { const g = new THREE.BufferGeometry(); const at = pr.getAttribute('POSITION')!, f = new Float32Array(at.getCount() * 3), e: number[] = []; for (let q = 0; q < at.getCount(); q++) { at.getElement(q, e); f.set(e.slice(0, 3), q * 3); } g.setAttribute('position', new THREE.BufferAttribute(f, 3)); if (pr.getIndices()) g.setIndex(Array.from(pr.getIndices()!.getArray()!)); dazu(`MODELL ${name}#${i}`, koerper(g, welt)); } } }
+  for (const { name, geo, lage } of await raumteile(id)) { const k = koerper(geo, lage), s = st.get(name) ?? { name, k: [], box: new THREE.Box3() }; s.k.push(k); s.box.union(k.box); st.set(name, s); }
   const l = [...st.values()]; console.log(`== ${id}: ${l.length} Stücke, ${l.reduce((n, s) => n + s.k.length, 0)} Teile`);
   // Halt: vom Raum aus über alles, was sich auf 6 mm nahekommt.
   const nah = (a: Stueck, c: Stueck) => { const weit = a.box.clone().expandByScalar(.006); if (!weit.intersectsBox(c.box)) return false;

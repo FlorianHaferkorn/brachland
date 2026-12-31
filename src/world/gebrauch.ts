@@ -197,6 +197,9 @@ const LAGE = /* glsl */`
   vec4 aL = texture2D(uRausch, vec2(aLaengs * 1.9, vOrt.y * .09 + .3));
   float aUnter = aBetrag.z > .6 && vOrt.z < .3 - uRaummass.y ? smoothstep(uFensterort.z + .14, uFensterort.z - .06, abs(vOrt.x - uFensterort.x)) * smoothstep(-1.1, -.1, vOrt.y - uFensterort.y + uFensterort.w) * step(vOrt.y, uFensterort.y - uFensterort.w + .02) : 0.;
   float aLauf = aEben ? 0. : smoothstep(.62 - .34 * aUnter, .9 - .3 * aUnter, aL.a) * (.35 + .65 * aG.b + .5 * aUnter);
+  #ifdef GLATTPUTZ
+  aLauf = 0.; // Trockener Raum, kein Wasser läuft die Wand herab.
+  #endif
   aSchmutz = clamp(aStark * (.85 * aFuss + .75 * aKehle + .6 * aLauf), 0., 1.);
   aStaub = aN.y > .7 && vOrt.y > .06 ? aStark * smoothstep(.3, .8, .55 * aM.b + .45 * aG.a + .12) : 0.;
   // Gerundete Kanten verraten sich an der schnell drehenden Normale; dort wird gegriffen und gestoßen.
@@ -214,14 +217,25 @@ const ARTEN: Record<Alterart, string> = {
   if (aEben && vOrt.y < .06) { float gang = exp(-pow((vOrt.x - uTuer - .12 * sin(vOrt.z * 1.7)) / .5, 2.)); diffuseColor.rgb *= mix(.55 + .3 * aM.b, 1.25, gang * (.6 + .4 * aM.a)); }
   aNeig = .05 * (aG.rg - .5) + .07 * (aM.rg - .5);`,
   putz: /* glsl */`
+  #ifdef GLATTPUTZ
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .275, .21), .62);
+  #endif
   // Alter Kalk: Lagen in verschiedenen Tönen, Flecken, Haarrisse, abgeplatzte Schollen mit dunklem Unterputz.
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.12, 1., .82), .35);
-  diffuseColor.rgb *= .6 + .75 * aWolke; diffuseColor.rgb *= mix(vec3(1.), vec3(.86, .78, .6), smoothstep(.55, .85, aG.a));
+  #ifdef GLATTPUTZ
+  diffuseColor.rgb *= .82 + .3 * aWolke;
+  #else
+  diffuseColor.rgb *= .6 + .75 * aWolke;
+  #endif
+  diffuseColor.rgb *= mix(vec3(1.), vec3(.86, .78, .6), smoothstep(.55, .85, aG.a));
   #ifndef BRUCHPUTZ
   float bruch = .5 * aG.b + .3 * aM.a + .2 * aF.b, loch = smoothstep(.705, .72, bruch), saum = smoothstep(.67, .705, bruch) * (1. - loch);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .15, .1) * (.5 + aF.a), loch); diffuseColor.rgb *= 1. + .5 * saum;
   float riss = aLinie(aM.b, .022) * smoothstep(.5, .75, aG.a); aRiss = max(riss, loch * .4); diffuseColor.rgb *= 1. - .55 * riss;
   aNeig = .30 * (aG.rg - .5) + .42 * (aM.rg - .5) + .2 * (aF.rg - .5) * (1. + 2. * loch) + 1.4 * saum * (aM.rg - .5);
+  #ifdef GLATTPUTZ
+  aNeig *= .4;
+  #endif
   #else
   aNeig = .16 * (aG.rg - .5) + .2 * (aM.rg - .5);
   #endif`,
@@ -235,8 +249,8 @@ const ARTEN: Record<Alterart, string> = {
   // Eingewebt: 1 Kopfstreifen der alten Wolldecken, 2 Karo.
   vec2 k = abs(fract(vFaser / vec2(.17, .15)) - .5), s2 = smoothstep(vec2(.17), vec2(.13), k), s1 = smoothstep(vec2(.45), vec2(.47), k);
   float band = smoothstep(.10, .08, abs(abs(fract(vFaser.y / .62) - .5) - .16));
-  if (uMuster > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .42 * s2.x) * (1. - .42 * s2.y), vec3(.42, .36, .25), .55 * max(s1.x, s1.y));
-  else if (uMuster > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .31, .22), .7 * band);
+  if (uMuster > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .42 * s2.x) * (1. - .42 * s2.y), uStreif2, .55 * max(s1.x, s1.y));
+  else if (uMuster > .5) diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .7 * band);
   float alt = smoothstep(.35, .8, .6 * aM.b + .4 * aG.a); vec3 fahl = vec3(dot(diffuseColor.rgb, vec3(.3, .5, .2))) * vec3(1.25, 1.12, .92);
   diffuseColor.rgb = mix(diffuseColor.rgb, fahl, .35 * alt); diffuseColor.rgb *= .86 + .26 * aG.b;
   vec4 kn = texture2D(uRausch, vFaser * vec2(1.5, 1.1) + .2), kf = texture2D(uRausch, vFaser * 4.1);
@@ -272,17 +286,17 @@ const ARTEN: Record<Alterart, string> = {
 };
 
 /** Gibt einem Werkstoff sein Alter. Setzt auf vorhandene Umbauten auf; einmal je Material. */
-export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: THREE.Texture, gewebe?: { karte: { value: THREE.Texture | null }; jeMeter: number; muster: number }) {
+export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: THREE.Texture, gewebe?: { karte: { value: THREE.Texture | null }; jeMeter: number; muster: number; /** Farbe von Streifen und Karo. */ streif?: number }) {
   if (m.userData.gealtert || !(m instanceof THREE.MeshStandardMaterial)) return;
   m.userData.gealtert = true;
-  const vorher = m.onBeforeCompile, foto = !!m.userData.foto, bruch = !!m.userData.bruch, faser = art === 'holz' || art === 'stoff', russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
+  const vorher = m.onBeforeCompile, foto = !!m.userData.foto, bruch = !!m.userData.bruch, streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = art === 'holz' || art === 'stoff', russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
   m.onBeforeCompile = function (s, r) {
     vorher.call(this, s, r);
     Object.assign(s.uniforms, { uRausch: { value: rausch }, uRuss: { value: russ }, uFensterort: { value: new THREE.Vector4(...l.fenster) }, uRaummass: { value: new THREE.Vector4(l.mass[0] / 2 - .06, l.mass[1] / 2 - .06, l.mass[2], l.stark) }, uTuer: { value: l.tuer } },
-      art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster } } : {});
+      art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster }, uStreif: { value: streif ?? new THREE.Color().setRGB(.36, .31, .22) }, uStreif2: { value: streif ?? new THREE.Color().setRGB(.42, .36, .25) } } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOrt, vRicht;${faser ? ' varying vec2 vFaser;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix * vec4(position, 1.)).xyz; vRicht = mat3(modelMatrix) * normal;${faser ? ' vFaser = uv;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster;' : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAGE}\n  {${ARTEN[art]}\n  }
   diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= 1. - .82 * clamp(aRuss, 0., 1.);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .165) * (.7 + .5 * aF.b), aStaub * ${art === 'stoff' ? '.18' : art === 'erde' ? '0.' : '.42'});`)
@@ -293,7 +307,7 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
   };
   // Als Eigenschaft am Werkstoff, damit `entsorgeRaum` die Kachel mit freigibt; beim nächsten Raum lädt sie neu.
   Object.assign(m, { rauschkachel: rausch });
-  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}`; m.needsUpdate = true;
+  const schluessel = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${schluessel}-alter-${art}${foto ? '-foto' : ''}${bruch ? '-bruch' : ''}${m.userData.glatt ? '-glatt' : ''}`; m.needsUpdate = true;
 }
 
 /** Bretter der sechs Streifen aus `haus6/holz` (D1720): 0/1 grau verwittert, 2/3 braun mit offener Maserung, 4/5 abgeblätterter grüner Anstrich.
@@ -339,11 +353,11 @@ export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture {
 
 /** Druckziffern aus geraden Strichen: oben, rechts oben, rechts unten, unten, links unten, links oben, Mitte. */
 const ZIFFERN = ['1111110', '0110000', '1101101', '1111001', '0110011', '1011011', '1011111', '1110000', '1111111', '1111011'];
-export type Papierart = 'karte' | 'kalender' | 'zettel' | 'zeichnung';
-/** Bedrucktes, gealtertes Papier als Bild. Karte 352, sonst 224 Bildpunkte breit. */
+export type Papierart = 'karte' | 'gelaende' | 'kalender' | 'zettel' | 'zeichnung';
+/** Bedrucktes, gealtertes Papier als Bild. Geländekarte 720, Karte 352, sonst 224 Bildpunkte breit. */
 export function papierbild(art: Papierart, saat: number, breit: number, hoch: number): THREE.DataTexture {
-  const n = art === 'karte' ? 352 : 224, m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
-  const papier = art === 'karte' ? [198, 184, 146] : [205, 192, 160];
+  const n = art === 'gelaende' ? 720 : art === 'karte' ? 352 : 224, m = Math.round(n * hoch / breit), w = mulberry(saat), ph = w() * 60, bild = new Float32Array(n * m * 3);
+  const papier = art === 'gelaende' ? [226, 188, 122] : art === 'karte' ? [198, 184, 146] : [205, 192, 160];
   const setze = (i: number, j: number, f: readonly number[], d: number) => { if (i < 0 || j < 0 || i >= n || j >= m) return; const k = (j * n + i) * 3; for (let c = 0; c < 3; c++) bild[k + c]! += (f[c]! - bild[k + c]!) * d; };
   const strich = (p: readonly (readonly [number, number])[], f: readonly number[], dick: number, d = .8) => { for (let s = 1; s < p.length; s++) { const [ax, ay] = p[s - 1]!, [bx, by] = p[s]!, l = Math.max(1, Math.ceil(Math.hypot((bx - ax) * n, (by - ay) * m))); for (let q = 0; q <= l; q++) { const x = (ax + (bx - ax) * q / l) * n, y = (ay + (by - ay) * q / l) * m; for (let a = -Math.ceil(dick); a <= Math.ceil(dick); a++) for (let c = -Math.ceil(dick); c <= Math.ceil(dick); c++) { const e = Math.hypot(a, c); if (e <= dick) setze(Math.round(x + a), Math.round(y + c), f, d * (1 - .5 * e / (dick + .01)) * (.75 + .25 * w())); } } } };
   for (let i = 0; i < n * m; i++) bild.set(papier, i * 3);
@@ -362,6 +376,23 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     for (let s = 0; s < 3; s++) { let x = w(), y = .06; const p: [number, number][] = [[x, y]]; while (y < .94) { x = Math.min(.95, Math.max(.05, x + (w() - .5) * .12)); y += .06; p.push([x, y]); } strich(p, tinte, .8, .7); }
     for (let s = 0; s < 46; s++) { const x = .5 + (w() - .5) * .5, y = .15 + w() * .7; strich([[x, y], [x + .008, y]], tinte, 1.3, .9); }
     for (let s = 0; s < 14; s++) { const x = .08 + w() * .75, y = .08 + w() * .84; for (let q = 0; q < 6; q++) strich([[x + q * .013, y], [x + q * .013 + .005, y + .012 * (w() - .5)]], tinte, .7, .8); }
+  }
+  if (art === 'gelaende') {
+    // Schulwandkarte: Täler hell, Hänge grün geschummert, Grate braun gestrichelt, ein Flussnetz.
+    const biege = (x: number, y: number, q: number) => .07 * (wertrauschen(x * 4 + ph, y * 4, q) - .5) + .04 * (wertrauschen(x * 13, y * 13 + ph, q) - .5);
+    const grat = (x: number, y: number, k: number) => { const a = x + biege(x, y, 67), c = y + biege(x, y, 68); return 1 - Math.abs(2 * wertrauschen((a + c * .8) * k + ph, (c - a * .5) * k * .55, 61 + k) - 1); };
+    const hoehe = (x: number, y: number) => (.5 * grat(x, y, 4.5) ** 2 + .3 * grat(x, y, 11) ** 2 + .14 * grat(x, y, 24) + .06 * grat(x, y, 47)) * (.35 + .65 * Math.exp(-(((x - .5 + .35 * (y - .5)) / .42) ** 2)));
+    const e = 1 / n;
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+      const x = i * e, y = j * e, a = hoehe(x, y), dx = (hoehe(x + 2 * e, y) - a) / 2, dy = (hoehe(x, y + 2 * e) - a) / 2, hang = Math.min(1, Math.hypot(dx, dy) * 190), schatten = Math.max(-1, Math.min(1, (dx * .8 + dy) * 170));
+      setze(i, j, [122, 128, 84], .6 * glatt(.22, .5, a + .16 * (wertrauschen(x * 9, y * 9 + ph, 65) - .5)) * (.55 + .45 * hang));
+      setze(i, j, schatten > 0 ? [62, 58, 36] : [226, 198, 138], Math.abs(schatten) * .25);
+      const linie = a * 17, r = Math.abs(linie - Math.round(linie)) / (17 * Math.max(1e-5, Math.hypot(dx, dy))); if (r < .5) setze(i, j, [112, 78, 42], .3);
+      if (a < .13 && wertrauschen(x * 60, y * 60, 66) > .66) setze(i, j, [150, 112, 66], .22);
+    }
+    // Wasser sucht den tiefsten Nachbarn.
+    for (let s = 0; s < 22; s++) { let x = .08 + .84 * w(), y = .08 + .8 * w() * m / n; const p: [number, number][] = [[x, y * n / m]]; for (let q = 0; q < 60; q++) { let best = 9, bx = x, by = y; for (let k = 0; k < 10; k++) { const c = x + .013 * Math.cos(k * .628), d = y + .013 * Math.sin(k * .628), v = hoehe(c, d) + (p.length > 1 && Math.hypot(c - p.at(-2)![0], d - p.at(-2)![1] * m / n) < .012 ? 1 : 0); if (v < best) { best = v; bx = c; by = d; } } x = bx; y = by; p.push([x, y * n / m]); } strich(p, [92, 116, 112], 1.1, .55); }
+    for (let s = 0; s < 34; s++) { const x = .08 + w() * .8, y = .08 + w() * .84; for (let q = 0; q < 5; q++) strich([[x + q * .009, y], [x + q * .009 + .004, y + .006 * (w() - .5)]], tinte, .7, .6); }
   }
   if (art === 'kalender') {
     for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) { const x = .1 + c * .118, y = .5 + r * .078, rot = c === 6; if (r * 7 + c > 2 && r * 7 + c < 34) { const z = r * 7 + c - 2, f = rot ? [140, 48, 36] : tinte; for (const [k, zi] of [...String(z)].entries()) { const o = x + k * .032, e: [number, number][] = [[0, 0], [.02, 0], [.02, .017], [.02, .034], [0, .034], [0, .017], [0, 0]]; [...ZIFFERN[Number(zi)]!].forEach((an, q) => { const [a, c] = q < 6 ? [e[q]!, e[q + 1]!] : [e[5]!, e[2]!]; if (an === '1') strich([[o + a[0], y + a[1]], [o + c[0], y + c[1]]], f, 1.2, .95); }); } if (z < 12) strich([[x - .02, y + .035], [x + .055, y - .008]], [150, 44, 34], 1, .8); } }

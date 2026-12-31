@@ -258,11 +258,17 @@
         {
           "wo": "src/world/hausrat.ts#palettenbett",
           "grund": "Andere Bauart: zwei Lagen Paletten mit Strohsack; trägt die gemeinsame Wolldecke."
+        },
+        {
+          "wo": "public/stuben/raum/pritsche.glb",
+          "grund": "Andere Bauart: gezimmertes Bett mit vier Pfosten und Strohsack nach dem Zielbild des Saals (D1762)."
         }
       ],
       "fremd": [
         "tools/szenenbau.py#glaette_bett",
-        "src/world/hausrat.ts#pritsche"
+        "src/world/hausrat.ts#pritsche",
+        "tools/stubenmodelle.py#pritsche",
+        "tools/stubenstoffe.py#bett"
       ]
     },
     {
@@ -295,6 +301,18 @@
         {
           "wo": "public/stuben/tuch/schlitten.glb",
           "grund": "In Blender über genau diesen Schlitten gefallen (D1762); Farbe je Aufruf, Falten passen nur dort."
+        },
+        {
+          "wo": "public/stuben/tuch/decke-hang.glb",
+          "grund": "In Blender gefallen (D1762): Schräg über das Saalbett gefallen, eine Ecke hängt; Farbe, Streifen und Flicken je Aufruf."
+        },
+        {
+          "wo": "public/stuben/tuch/decke-wirr.glb",
+          "grund": "In Blender gefallen (D1762): Zerwühlt auf dem Saalbett, dient dort viermal; Farbe, Muster und Drehung je Aufruf."
+        },
+        {
+          "wo": "public/stuben/tuch/gefaltet.glb",
+          "grund": "In Blender gefallen (D1762): Zusammengelegt für das freie Bett im Saal; Farbe und Streifen je Aufruf."
         }
       ],
       "fremd": [
@@ -302,7 +320,9 @@
         "src/world/hofzufahrt.ts#aufDecke",
         "src/world/hofzufahrtbau.ts#baueDecke",
         "src/world/kantenglaettung.ts#deckeKarten",
-        "tools/atlasrand.ts#deckeAb"
+        "tools/atlasrand.ts#deckeAb",
+        "tools/stubenstoffe.py#decke_hang",
+        "tools/stubenstoffe.py#decke_wirr"
       ]
     },
     {
@@ -467,12 +487,17 @@
         {
           "wo": "src/world/hausrat.ts#stiefel",
           "grund": "Leeres Paar, das am Boden steht; das Stammstück ist auf den Fuß einer Figur geschnitten."
+        },
+        {
+          "wo": "public/stuben/raum/stiefel.glb",
+          "grund": "Leeres Paar mit hohem Schaft nach dem Zielbild des Saals (D1762); das Stammstück ist auf den Fuß einer Figur geschnitten."
         }
       ],
       "fremd": [
         "src/world/trittboden.ts#stiefel",
         "tools/schneiderei/einkleiden.mjs#trenneStiefel",
-        "tools/schneiderei/wirt.mjs#dunkleStiefel"
+        "tools/schneiderei/wirt.mjs#dunkleStiefel",
+        "tools/stubenmodelle.py#stiefel"
       ]
     },
     {
@@ -576,15 +601,77 @@
       "fremd": []
     },
     {
-      "id": "stuhlstapel",
+      "id": "stuhl",
       "auch": [
-        "stahlrohrstuhl"
+        "holzstuhl",
+        "leiterstuhl",
+        "hocker"
       ],
-      "stamm": "src/world/hausrat.ts#stuhlstapel",
+      "stamm": "public/stuben/raum/stuhl.glb",
       "varianten": [
-        "Zahl",
-        "Rohrfarbe",
-        "Holzfarbe"
+        "Sprossen- oder Leiterlehne (leiterstuhl.glb)",
+        "ohne Lehne (hocker.glb)",
+        "Farbe",
+        "Drehung"
+      ],
+      "alt": [
+        {
+          "wo": "public/stuben/raum/leiterstuhl.glb",
+          "grund": "Dasselbe Gestell mit Leiterlehne, aus derselben Funktion."
+        },
+        {
+          "wo": "public/stuben/raum/hocker.glb",
+          "grund": "Dasselbe Gestell ohne Lehne, aus derselben Funktion."
+        }
+      ],
+      "fremd": [
+        "tools/stubenmodelle.py#stuhl"
+      ]
+    },
+    {
+      "id": "kopfkissen",
+      "auch": [
+        "kissen"
+      ],
+      "stamm": "public/stuben/tuch/kissen.glb",
+      "varianten": [
+        "Farbe",
+        "Ort",
+        "Drehung",
+        "Maße"
+      ],
+      "alt": [],
+      "fremd": [
+        "tools/stubenstoffe.py#kissen"
+      ]
+    },
+    {
+      "id": "vorhang",
+      "auch": [
+        "gardine"
+      ],
+      "stamm": "public/stuben/tuch/vorhang.glb",
+      "varianten": [
+        "Farbe",
+        "Flicken",
+        "Maße"
+      ],
+      "alt": [],
+      "fremd": [
+        "src/world/dorfwuchs.ts#vorhang",
+        "src/world/hofbau.ts#haengeVorhangEin",
+        "tools/stubenstoffe.py#vorhang"
+      ]
+    },
+    {
+      "id": "gardinenstange",
+      "auch": [
+        "vorhangstange"
+      ],
+      "stamm": "src/world/hausrat.ts#gardinenstange",
+      "varianten": [
+        "Breite",
+        "Höhe"
       ],
       "alt": [],
       "fremd": []
@@ -604,9 +691,15 @@
         "Abnutzung",
         "Falten nach Startwert"
       ],
-      "alt": [],
+      "alt": [
+        {
+          "wo": "public/stuben/tuch/mantel.glb",
+          "grund": "Am Kragen aufgehängt und in Blender gefallen (D1762), dient im Saal dreimal mit eigener Länge, Farbe und Flicken."
+        }
+      ],
       "fremd": [
-        "tools/hausbau/teile.py#mantel"
+        "tools/hausbau/teile.py#mantel",
+        "tools/stubenstoffe.py#mantel"
       ]
     },
     {
@@ -618,7 +711,9 @@
       "varianten": [
         "Breite",
         "Zahl der Haken",
-        "Höhe"
+        "Höhe",
+        "große Schmiedehaken",
+        "Farbe des Bretts"
       ],
       "alt": [],
       "fremd": []
@@ -706,16 +801,21 @@
     {
       "id": "lichtbild",
       "auch": [
-        "wandfoto"
+        "wandfoto",
+        "abzug"
       ],
       "stamm": "src/world/hausrat.ts#lichtbild",
       "varianten": [
         "Breite und Höhe",
         "Bildausschnitt",
-        "Drehung"
+        "Drehung",
+        "ungerahmter Abzug (abzug)"
       ],
       "alt": [],
-      "fremd": []
+      "fremd": [
+        "src/world/hausrat.ts#abzug",
+        "tools/menschhaut.mjs#abzug"
+      ]
     },
     {
       "id": "wandkarte",
