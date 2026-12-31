@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from array import array
 from collections.abc import Callable
+import os
 from math import ceil, cos, floor, hypot, radians, sin
 from pathlib import Path
 from random import Random
@@ -266,6 +267,8 @@ def _bilder(ordner: Path, teile: list[bpy.types.Object], koerper: bpy.types.Obje
         ansichten.append(('getragen', 38))
     else:
         log('getragen.png entfällt ohne Körper')
+    wahl = os.environ.get('SCHNEIDER_ANSICHTEN')  # etwa vorn,schraeg für kurze Läufe
+    ansichten = [a for a in ansichten if wahl is None or a[0] in wahl.split(',')]
     for i, (name, grad) in enumerate(ansichten):
         beginn = monotonic()
         try:

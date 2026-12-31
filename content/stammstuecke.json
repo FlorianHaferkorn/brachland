@@ -521,6 +521,7 @@
         "src/world/trittboden.ts#stiefel",
         "tools/schneiderei/einkleiden.mjs#trenneStiefel",
         "tools/schneiderei/wirt.mjs#dunkleStiefel",
+        "tools/schneiderei/hose.py#stiefel",
         "tools/stubenmodelle.py#stiefel"
       ]
     },
@@ -560,6 +561,125 @@
       ],
       "fremd": [
         "tools/schneiderei/wirt.mjs#setzeTaschen"
+      ]
+    },
+    {
+      "id": "knopfloch",
+      "auch": [
+        "knopfloecher"
+      ],
+      "stamm": "tools/schneiderei/knopfleiste.mjs#knopfloecher",
+      "varianten": [
+        "Anzahl und Orte",
+        "Garn"
+      ],
+      "alt": [{"wo": "tools/schneiderei/besatz.py#knopfloch", "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."}, {"wo": "tools/schneiderei/weste.py#knopfloch", "grund": "Am Förster gestickt gezeichnet, bleibt bis zu seinem nächsten Umbau und wird dann auf das Stammstück umgestellt."}],
+      "fremd": []
+    },
+    {
+      "id": "kragen",
+      "auch": [
+        "halskragen"
+      ],
+      "stamm": "tools/schneiderei/kragen.mjs#kragen",
+      "varianten": [
+        "Lage am Hals (tools/schneiderei/halskragen.mjs)",
+        "offen oder geschlossen",
+        "Stoff"
+      ],
+      "alt": [
+        {
+          "wo": "tools/magdteile.mjs#hebeKragen",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        },
+        {
+          "wo": "tools/magdteile.mjs#unterKragen",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        }
+      ],
+      "fremd": [
+        "tools/schneiderei/halskragen.mjs#halskragen",
+        "tools/schneiderei/schnitt.py#_kragen",
+        "tools/schneiderei/tragbar.py#kragen_innen", "tools/stubenstoffe.py#kragen"
+      ]
+    },
+    {
+      "id": "hose",
+      "auch": [],
+      "stamm": "tools/schneiderei/hose.py#zuschnitt",
+      "varianten": [
+        "Maße der Figur (tools/schneiderei/schnittmasse.json), der Fall wird je Körper neu gerechnet",
+        "Stoff",
+        "Saum über oder im Schaft",
+        "Flicken",
+        "Abnutzung"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerkleid.mjs#fHose",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        },
+        {
+          "wo": "tools/gaengerkleid.mjs#hoseDrunter",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        },
+        {
+          "wo": "tools/magdkleid.mjs#fHose",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        }
+      ],
+      "fremd": [
+        "tools/foersterfalten.mjs#hose",
+        "tools/foersterschnitt.mjs#schliesseHose"
+      ]
+    },
+    {
+      "id": "weste",
+      "auch": [],
+      "stamm": "tools/schneiderei/weste.py#zuschnitt",
+      "varianten": [
+        "Maße der Figur (tools/schneiderei/schnittmasse.json), der Fall wird je Körper neu gerechnet",
+        "Stoff",
+        "mit oder ohne Stehkragen",
+        "offen oder geknöpft",
+        "Taschen",
+        "Abnutzung"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerschnitt.mjs#weste",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        }
+      ],
+      "fremd": []
+    },
+    {
+      "id": "hemd",
+      "auch": [],
+      "stamm": "tools/schneiderei/schnitt.py#zuschnitt",
+      "varianten": [
+        "Maße der Figur (tools/schneiderei/schnittmasse.json), der Fall wird je Körper neu gerechnet",
+        "Stoff",
+        "Kragen offen oder geschlossen",
+        "Abnutzung"
+      ],
+      "alt": [
+        {
+          "wo": "tools/bewohnerkleid.mjs#hemd",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        },
+        {
+          "wo": "tools/bewohnerkleid.mjs#vorHemd",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        },
+        {
+          "wo": "tools/magdkleid.mjs#fHemd",
+          "grund": "Älterer eigener Bau. Wird beim nächsten Umbau der Figur auf Schnitt und Fall der Schneiderei umgestellt."
+        }
+      ],
+      "fremd": [
+        "tools/foersterfalten.mjs#hemd",
+        "tools/schneiderei/weste.py#letztes_hemd"
       ]
     },
     {

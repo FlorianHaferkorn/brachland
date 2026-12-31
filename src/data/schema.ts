@@ -1208,7 +1208,7 @@ export const LebendigDaten = z.object({
     /** Haltungen aus `warten`, die an dieser Figur nicht passen (D1739). */
     ohne: z.array(z.string()).optional(),
     /** Verschränkte Arme: Beugung der linken Hand in Grad, bis sie am Ärmel dieser Figur aufliegt (D1739). */
-    handanlage: z.object({ hand: z.number().min(-12).max(12), index: z.number().min(0).max(35), middle: z.number().min(0).max(35),
+    handanlage: z.object({ arm: z.object({ upperarm: z.array(z.number().min(-15).max(15)).length(3), lowerarm: z.array(z.number().min(-15).max(15)).length(3), hand: z.array(z.number().min(-15).max(15)).length(3) }).strict().optional(), hand: z.number().min(-12).max(12), index: z.number().min(0).max(35), middle: z.number().min(0).max(35),
       ring: z.number().min(0).max(35), pinky: z.number().min(0).max(35), thumb: z.number().min(0).max(35) }).strict().optional(),
   }).strict()),
   werkbankGrad: z.record(z.string().regex(/^62_(0[357]|11)$/), z.number().min(-180).max(180)),
@@ -3736,6 +3736,13 @@ export const Wetterdaten = z.object({
 }).strict().refine(w => w.wechselH <= w.abschnittH, 'Wechsel länger als Wetterabschnitt')
   .refine(w => Object.values(w.lagen).reduce((s, l) => s + l.gewicht, 0) === 100, 'Gewichte in Prozent');
 export type Wetterdaten = z.infer<typeof Wetterdaten>;
+
+/** D1767. Körpergröße je Bau der Spielfiguren in m. `roh`: gemessene Höhe des Baus vor dem Maßnehmen. */
+export const Koerpergroessen = z.object({
+  herkunft: z.string().min(1),
+  groessen: z.record(z.string(), z.object({ groesse: positivSI.min(1.4).max(2.05), roh: positivSI.min(1.4).max(2.05) }).strict()),
+}).strict();
+export type Koerpergroessen = z.infer<typeof Koerpergroessen>;
 
 // D1666. Anteile sind relative Änderungen, auch auf bereits glatten Flächen.
 const regenstoff = z.object({ poren: Anteil, film: Anteil, trockenH: positivSI }).strict();

@@ -5,6 +5,7 @@
  * auf 1,79 m und 1,73 m gerechnet. Vorgabe seit 26.12.2026 (Freigabe Flo), `?koerper=0` zeigt den alten Stand.
  */
 import * as THREE from 'three';
+import GROESSEN from '../../content/koerpergroessen.json';
 
 export type Koerperart = 'm' | 'w';
 /** Zielmaße in Metern: Abstand der Schulter- und Hüftgelenke, Länge von Ober- und Unterarm; `hand` ist ein Faktor. */
@@ -30,9 +31,15 @@ export const FOERSTERSTOFF_AN = !!FOERSTERSTOFF_STUFE;
  * zwischen Taille und Achsel, `kopf` = Faktor um das Kopfgelenk, `hals` = so viel länger wird der Hals. Die Figurdatei nennt ihren Bau (`extras.bau`).
  */
 /** D1407: `arm` = Faktor für Ober- und Unterarm. Seine Fingerspitzen enden im Bild auf 38 % der Körperhöhe, unsere endeten auf 41 %. */
-export type Bau = { abfall: number; brust: number; kopf: number; hals: number; arm: number; /** D1739: Faktor für den Umfang des Halses um das Halsgelenk. */ nacken?: number; /** Eigener Stand: Abstand der Knöchel (Meter), Drehung der Hand nach innen (Grad); er steht im Bild breit und zeigt den Handrücken. */ stand: { knoechel: number; drall: number; finger?: number; westenarm?: boolean } };
+export type Bau = { abfall: number; brust: number; kopf: number; hals: number; arm: number; /** D1739: Faktor für den Umfang des Halses um das Halsgelenk. */ nacken?: number;
+  /** D1767: Tiefe des Kopfs gegen seine Höhe und Breite. Gesetzt heisst auch: Lider und Mund gehen im neuen Kopfmaß mit. */ kopftiefe?: number;
+  /** D1767: Körpergrösse gegen den ungekürzten Bau, aus `content/koerpergroessen.json`. Alles schrumpft um den Boden, Kontakte an Tresen und Boden bleiben in echten Metern. */ mal?: number;
+  /** D1767: eigene Gelenkabstände statt `MASSE`. */ masse?: Partial<typeof MASSE['m']>;
+  /** D1767: Beine und Rumpf anders lang als am Grundskelett: zwischen `von` und `bis` (Höhe in Ruhelage) kommen `mehr` Meter dazu. */ hoehen?: readonly { von: number; bis: number; mehr: number }[]; /** Eigener Stand: Abstand der Knöchel (Meter), Drehung der Hand nach innen (Grad); er steht im Bild breit und zeigt den Handrücken. */ stand: { knoechel: number; drall: number; finger?: number; westenarm?: boolean; /** D1767: Um so viel kürzer sind die Beine gegenüber dem Grundskelett (Meter); so tief sinkt das Becken aller Clips. */ beine?: number;
+  /** D1767: Versatz der verschränkten Hände im Brustraum (weiter hinüber, nach oben, nach hinten) und Senkung der Ellbogen, Meter. */ kreuz?: readonly [number, number, number, number] } };
 const FOERSTER = { abfall: .034, brust: .96, kopf: 1.17, hals: -.014, arm: 1.07, stand: { knoechel: .25, drall: -20 } };
 const FINGER_FOERSTER = .9;
+const groesse = (bau: keyof typeof GROESSEN.groessen) => GROESSEN.groessen[bau].groesse / GROESSEN.groessen[bau].roh;
 export const BAUTEN: Readonly<Record<string, Bau>> = {
   foerster: FOERSTER,
   // D1573: Nur die neue Schnittprobe. Setzung 220 mm einschliesslich
@@ -41,13 +48,16 @@ export const BAUTEN: Readonly<Record<string, Bau>> = {
   // D1690 · Nur die lokale Schneiderfigur hat die breiten Westentaschen.
   // D1735 · Der Wirt im umgepassten Schnitt. Im Vorlagenbild (g150-wirt-ganz-01) ist sein Rumpf auf Brusthöhe 23,4 %
   // der Körperhöhe breit, der des Försters 20,7 %. Skelett und Stand sind dieselben.
-  wirtSchneider: { ...FOERSTER, abfall: 0, kopf: 1.12, hals: 0, nacken: 1.08, brust: 1.05, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
+  wirtSchneider: { ...FOERSTER, mal: groesse('wirtSchneider'), abfall: 0, kopf: 1.38, hals: -.028, kopftiefe: .94, nacken: 1.25, brust: 1, arm: 1, masse: { schultern: .44, hueften: .21, oberarm: .295, unterarm: .262 },
+    hoehen: [{ von: .16, bis: .52, mehr: -.09 }, { von: .56, bis: .93, mehr: -.03 }, { von: 1, bis: 1.36, mehr: .092 }], stand: { ...FOERSTER.stand, knoechel: .25, finger: FINGER_FOERSTER, westenarm: true, beine: .12, kreuz: [.06, -.05, .015, .06] } },
   foersterSchneider: { ...FOERSTER, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
 };
 /** Verschiebt einen Punkt der Ruhelage (Arme waagrecht). Gelenke und Ecken gehen durch dieselbe Funktion und bleiben so beieinander; neben den Schultern ist sie eine reine Verschiebung. */
 export function baue(p: THREE.Vector3, b: Bau): THREE.Vector3 {
   const x = Math.abs(p.x), rumpf = (1 - b.brust) * weich(1, 1.14, p.y) * (1 - weich(1.28, 1.4, p.y)) * (1 - weich(.2, .3, x));
-  p.y -= b.abfall * weich(.05, .17, x) * weich(1.24, 1.4, p.y); p.x -= p.x * rumpf; p.z -= (p.z - .03) * rumpf; return p;
+  p.y -= b.abfall * weich(.05, .17, x) * weich(1.24, 1.4, p.y); p.x -= p.x * rumpf; p.z -= (p.z - .03) * rumpf;
+  if (b.hoehen) { const y = p.y; for (const h of b.hoehen) p.y += h.mehr * weich(h.von, h.bis, y); }
+  return b.mal ? p.multiplyScalar(b.mal) : p;
 }
 
 type Lage = { ort: THREE.Vector3; dreh: THREE.Quaternion; eltern: string | null };
@@ -66,10 +76,10 @@ export function leseBindung(sk: THREE.Skeleton): Bindung {
   sk.bones.forEach(nimm); return aus;
 }
 
-type Umbau = { neu: Bindung; /** Ruhelage vor `baue`: Die Ecken folgen erst ihr, dann gehen sie selbst durch `baue`. */ vor: Bindung; strecke: Map<string, { achse: THREE.Vector3 | null; mal: number }> };
+type Umbau = { neu: Bindung; /** Ruhelage vor `baue`: Die Ecken folgen erst ihr, dann gehen sie selbst durch `baue`. */ vor: Bindung; strecke: Map<string, { achse: THREE.Vector3 | null; mal: number; tiefe?: number }> };
 /** Neue Ruhelage: gleiche Drehungen, andere Orte. `strecke` sagt, wie sich die Ecken eines Knochens um sein Gelenk dehnen, entlang der Achse oder (`null`) rundum. */
 export function neueBindung(alt: Bindung, art: Koerperart, bau?: Bau): Umbau {
-  const M = MASSE[art], neu: Bindung = new Map(), strecke: Umbau['strecke'] = new Map();
+  const M = { ...MASSE[art], ...bau?.masse }, neu: Bindung = new Map(), strecke: Umbau['strecke'] = new Map();
   const ort = (n: string) => alt.get(n)!.ort, setze = (n: string, nach: string, laenge: number) => { const a = ort(nach).clone().sub(ort(n)), l = a.length(); strecke.set(n, { achse: a.normalize(), mal: laenge / l }); };
   for (const s of ['l', 'r']) {
     if (!['clavicle_', 'upperarm_', 'lowerarm_', 'hand_', 'thigh_'].every(n => alt.has(n + s))) return { neu: alt, vor: alt, strecke };
@@ -79,7 +89,7 @@ export function neueBindung(alt: Bindung, art: Koerperart, bau?: Bau): Umbau {
     setze('upperarm_' + s, 'lowerarm_' + s, M.oberarm * (bau?.arm ?? 1)); setze('lowerarm_' + s, 'hand_' + s, M.unterarm * (bau?.arm ?? 1));
     for (const n of alt.keys()) if (n === 'hand_' + s || new RegExp(`^(index|middle|ring|pinky|thumb)_.*_${s}$`).test(n)) strecke.set(n, { achse: null, mal: M.hand });
   }
-  if (bau && alt.has('Head')) strecke.set('Head', { achse: null, mal: bau.kopf });
+  if (bau && alt.has('Head')) strecke.set('Head', { achse: null, mal: bau.kopf, tiefe: bau.kopftiefe });
   if (bau?.nacken && alt.has('neck_01')) strecke.set('neck_01', { achse: null, mal: bau.nacken });
   for (const [n, l] of alt) {
     const p = new THREE.Vector3();
@@ -90,7 +100,7 @@ export function neueBindung(alt: Bindung, art: Koerperart, bau?: Bau): Umbau {
   if (!bau) return { neu, vor: neu, strecke };
   return { neu: new Map([...neu].map(([n, l]) => [n, { ...l, ort: baue(l.ort.clone(), bau) }])), vor: neu, strecke };
 }
-function dehne(v: THREE.Vector3, d?: { achse: THREE.Vector3 | null; mal: number }): THREE.Vector3 { return !d ? v : d.achse ? v.addScaledVector(d.achse, (d.mal - 1) * v.dot(d.achse)) : v.multiplyScalar(d.mal); }
+function dehne(v: THREE.Vector3, d?: { achse: THREE.Vector3 | null; mal: number; tiefe?: number }): THREE.Vector3 { return !d ? v : d.achse ? v.addScaledVector(d.achse, (d.mal - 1) * v.dot(d.achse)) : v.multiplyScalar(d.mal).setZ(v.z * (d.tiefe ?? 1)); }
 
 /** Bindungen mit neuen Maßen. Ein Klon teilt sie mit seiner Vorlage, daran wird ein schon umgebautes Skelett erkannt. */
 const umgebaut = new WeakSet<THREE.Matrix4>(), gezogen = new WeakSet<THREE.BufferGeometry>();
@@ -175,6 +185,12 @@ function zieheMit(m: THREE.SkinnedMesh, alt: Bindung, { vor: neu, strecke }: Umb
     v.addScaledVector(s, 1 / (summe || 1)); if (bau) { baue(v, bau); bewegt = true; } v.applyMatrix4(zurueck).toArray(aus, 3 * i);
   }
   if (!bewegt) return;
+  const kopf = m.skeleton.bones.findIndex(b => b.name === 'Head'), dk = strecke.get('Head');
+  if ((bau?.kopftiefe || bau?.mal) && dk && g.morphTargetsRelative && g.morphAttributes.position) g.morphAttributes.position = g.morphAttributes.position.map(M => {
+    const ziel = new Float32Array(M.count * 3);
+    for (let i = 0; i < M.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (J.getComponent(i, k) === kopf) w += W.getComponent(i, k); v.fromBufferAttribute(M, i); if (bau.kopftiefe) { dehne(q.copy(v), dk); v.lerp(q, w); } v.multiplyScalar(bau.mal ?? 1).toArray(ziel, 3 * i); }
+    return new THREE.BufferAttribute(ziel, 3);
+  });
   g.setAttribute('position', new THREE.BufferAttribute(aus, 3)); g.boundingBox = null; g.boundingSphere = null;
 }
 
@@ -239,7 +255,8 @@ const grad = Math.PI / 180, um = (a: THREE.Vector3, g: number) => new THREE.Quat
 const hin = (a: THREE.Vector3, b: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
 
 /** Clips, in denen die Figur steht und geht wie ein Mensch; alle anderen gehen unverändert durch. `b` = Ruhelage mit den neuen Maßen. */
-export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, art: Koerperart, eigen?: Bau['stand'], foersterhand: boolean | 4 | 5 = false): THREE.AnimationClip[] {
+export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, art: Koerperart, bau?: Bau, foersterhand: boolean | 4 | 5 = false): THREE.AnimationClip[] {
+  const eigen = bau?.stand, mal = bau?.mal ?? 1;
   const lokal = (n: string) => { const l = b.get(n)!, e = l.eltern ? b.get(l.eltern)! : null; return e ? e.dreh.clone().invert().multiply(l.dreh) : l.dreh.clone(); };
   const ruhe = new Map([...b.keys()].map(n => [n, lokal(n)])), finger = [...b.keys()].filter(n => /^(index|middle|ring|pinky|thumb)_.*_l$/.test(n));
   const welt = (h: Haltung, n: string): THREE.Quaternion => { const l = b.get(n)!; return l.eltern ? welt(h, l.eltern).multiply(h.q.get(n)!) : h.q.get(n)!.clone(); };
@@ -258,8 +275,8 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
   const setzeFinger = (h: Haltung, hand: Map<string, THREE.Quaternion>) => { for (const [n, q] of hand) h.q.set(n, q.clone()); };
   const richtung = (von: string, nach: string) => b.get(nach)!.ort.clone().sub(b.get(von)!.ort);
   const stelleBeine = (h: Haltung, wiege: THREE.Vector3) => {
-    const a = richtung('thigh_l', 'calf_l').length(), u = richtung('calf_l', 'foot_l').length(), hoch = b.get('foot_l')!.ort.y, seite = Math.sign(b.get('thigh_l')!.ort.x), S = STAND;
-    const lang = Math.sqrt(a * a + u * u + 2 * a * u * Math.cos(S.knie * grad)), knoechel = (eigen?.knoechel ?? S.knoechel[art]) / 2;
+    const a = richtung('thigh_l', 'calf_l').length(), u = richtung('calf_l', 'foot_l').length(), hoch = b.get('foot_l')!.ort.y, seite = Math.sign(b.get('thigh_l')!.ort.x), S = { ...STAND, schub: mal * STAND.schub, aussen: mal * STAND.aussen, vor: mal * STAND.vor };
+    const lang = Math.sqrt(a * a + u * u + 2 * a * u * Math.cos(S.knie * grad)), knoechel = mal * (eigen?.knoechel ?? S.knoechel[art]) / 2;
     // Links trägt: Das Becken schiebt sich darüber und sinkt auf der Seite des Spielbeins.
     h.becken.set(seite * S.schub + wiege.x, 0, b.get('pelvis')!.ort.z + wiege.z); setzeWelt(h, 'pelvis', um(Z, seite * S.becken).multiply(welt(h, 'pelvis')));
     const hl = ort(h, 'thigh_l'), fl = new THREE.Vector3(seite * knoechel, hoch, b.get('foot_l')!.ort.z); h.becken.y = hoch - hl.y + Math.sqrt(Math.max(.01, lang * lang - (hl.x - fl.x) ** 2 - (hl.z - fl.z) ** 2));
@@ -287,7 +304,7 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
   // Stoffstärke und Handballen versetzen (Setzungen in m). Der Schnitt
   // teilt dessen Körperbau. Die Längen kommen aus der Bindung.
   function verschraenke(h: Haltung, lies: (name: string, t: number) => THREE.Quaternion) {
-    const brust = welt(h, 'spine_03');
+    const brust = welt(h, 'spine_03'), kreuz = eigen?.kreuz ?? [0, 0, 0, 0];
     for (const s of ['l', 'r'] as const) {
       const o = 'upperarm_' + s, u = 'lowerarm_' + s, hand = 'hand_' + s;
       for (const n of ['clavicle_' + s, o, u]) h.q.set(n, lies(n, 0));
@@ -296,10 +313,10 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
       const lang = oben.length(), kurz = unten.length();
       const links = s === 'l';
       const ziel = w.add((links ? new THREE.Vector3(.022, -.040, -.009)
-        : new THREE.Vector3(-.054, -.062, -.003)).applyQuaternion(brust));
+        : new THREE.Vector3(-.054, -.062, -.003)).add(new THREE.Vector3(kreuz[0] * (links ? -1 : 1), kreuz[1], kreuz[2])).multiplyScalar(mal).applyQuaternion(brust));
       const achse = ziel.clone().sub(a), d = achse.length();
       achse.normalize();
-      const pol = oben.clone().add(new THREE.Vector3(0, links ? -.017 : -.018, 0).applyQuaternion(brust));
+      const pol = oben.clone().add(new THREE.Vector3(0, mal * ((links ? -.017 : -.018) - kreuz[3]), 0).applyQuaternion(brust));
       pol.addScaledVector(achse, -pol.dot(achse)).normalize();
       const fuss = (lang * lang + d * d - kurz * kurz) / (2 * d);
       const neu = achse.multiplyScalar(fuss).addScaledVector(pol, Math.sqrt(Math.max(0, lang * lang - fuss * fuss)));
@@ -339,6 +356,16 @@ export function baueHaltung(clips: readonly THREE.AnimationClip[], b: Bindung, a
     });
   };
   const westenarm = eigen?.westenarm;
+  if (eigen?.beine || mal !== 1) {
+    // D1767 · Die Drehungen der Clips bleiben, ihr Beckenweg gilt für längere Beine: Höhe über dem Knöchel und Weg in der Ebene im Verhältnis der Beinlängen.
+    const kn = b.get('foot_l')!.ort.y, lang = b.get('thigh_l')!.ort.y - kn, m = lang / (lang / mal + (eigen?.beine ?? 0)), p = new THREE.Vector3();
+    clips = clips.map(c => { const t = c.tracks.find(s => s.name === 'pelvis.position'); if (!t) return c; const spur = t.clone();
+      for (let i = 0; i < spur.values.length; i += 3) { p.fromArray(spur.values, i).applyMatrix4(wurzelWelt); p.set(p.x * m, kn + (p.y - kn / mal) * m, p.z * m).applyMatrix4(wurzelInvers).toArray(spur.values, i); }
+      const neu = c.clone(); neu.tracks = c.tracks.map(s => s === t ? spur : s);
+      // Kürzere Beine machen kürzere Schritte. Damit der Fuss beim selben Tempo nicht rutscht, folgen sie entsprechend schneller aufeinander.
+      if (/^(Walk|Run)/.test(c.name)) { neu.tracks = neu.tracks.map(s => { const n = s.clone(); n.times = n.times.map(v => v * m); return n; }); neu.duration = c.duration * m; }
+      return neu; });
+  }
   // D1690 · Die Hand einiger Waffenclips klappt bis 158° zurück in
   // die eigene Manschette. Nur am Bewohner die Abweichung der Mittelhand
   // von der Unterarmachse begrenzen. 68° als Setzung nach der Kontaktprobe,
@@ -517,7 +544,7 @@ export function haltungFuer(clips: THREE.AnimationClip[], figur: THREE.Object3D,
   if (!an) return clips;
   let je = fertig.get(clips); if (!je) fertig.set(clips, je = new Map()); let kennung: unknown; figur.traverse(o => { kennung ??= o.userData.bau; });
   const foersterhand = art === 'm' && (kennung === 'foerster' || kennung === 'foersterSchnitt') && stoffprobe;
-  const eigen = BAUTEN[kennung as string]?.stand, wer = art + (eigen ? kennung : '') + (foersterhand === 5 ? '+standhand5' : foersterhand ? '+standhand' : ''), da = je.get(wer); if (da) return da;
+  const eigen = BAUTEN[kennung as string], wer = art + (eigen ? kennung : '') + (foersterhand === 5 ? '+standhand5' : foersterhand ? '+standhand' : ''), da = je.get(wer); if (da) return da;
   let sk: THREE.Skeleton | undefined; figur.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && m.skeleton.bones.some(b => b.name === 'thigh_l') && m.skeleton.bones.some(b => b.name === 'hand_l')) sk ??= m.skeleton; });
   if (!sk) return clips;
   const alt = leseBindung(sk), b = sk.boneInverses.some(i => umgebaut.has(i)) ? alt : neueBindung(alt, art).neu, neu = b.get('pelvis')?.eltern ? baueHaltung(clips, b, art, eigen, foersterhand) : clips;

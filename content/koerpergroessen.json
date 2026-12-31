@@ -1,0 +1,4 @@
+{
+  "herkunft": "D1767, 31.12.2026. Körpergröße je Bau in m, vom Boden bis zum Scheitel der Haut in Stiefeln, ohne Haar. `roh` ist dieselbe Höhe des Baus vor dem Maßnehmen (gemessen, tests/koerperbild.test.ts prüft beides). 1,70 m ist eine Setzung der Leitung: Im Zielbild g150-wirt-ganz-01 misst der Kopf rund ein Sechstel der Körperhöhe, bei 1,83 m wäre er 30 cm hoch. Auch bei 1,70 m bleibt er größer als üblich (benannte Abweichung nach D398).",
+  "groessen": { "wirtSchneider": { "groesse": 1.7, "roh": 1.8293 } }
+}
