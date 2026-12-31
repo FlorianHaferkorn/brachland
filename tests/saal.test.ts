@@ -40,7 +40,7 @@ test('unter 80.000 Dreiecken, jede Instanz mitgezählt', async () => {
 
 test('eine Flamme mit Schatten, höchstens sechs Lichter, wenige Züge', () => {
   assert.equal(lichter.filter(l => l.castShadow).length, 1); assert.ok(lichter.length <= 6, `${lichter.length} Lichter`);
-  const flammen = lichter.filter(l => l.position.y > 1.9 && l.position.y < 2.2); assert.equal(flammen.length, LATERNEN.length);
+  const flammen = lichter.filter(l => l instanceof THREE.PointLight && !l.name); assert.equal(flammen.length, LATERNEN.length);
   assert.ok(zuege(e.plaetze).size <= 26, `${zuege(e.plaetze).size} Züge für Modelle`);
 });
 
