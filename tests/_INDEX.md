@@ -465,6 +465,7 @@ owns: *.test.ts
 | `dauersude.test.ts` | D908: Mark und Abwurf, jedes Teil einmal, Höchstwert, Ausdauer über 100, einmalige Wurzeln, Spielstand, Bot mit und ohne Sude. → `../src/spiel/dauersude.ts` |
 | `techniken.test.ts` | D909: Einsicht aus dem Spielstand, Lernen, Fährte, Sammlerblick, Speicherrunde. → `../src/spiel/techniken.ts` |
 | `liegende.test.ts` | D1802, D1803 · Erlöste mit Traglast bleiben liegen: Gleiter, Bündel und Kleintier, Weggehen, Fallen, Speichern und Laden, Nehmen, Lage wie im letzten Kampfbild. → `../src/spiel/liegende.ts` |
+| `randfarbe.test.ts` | D1806 · Farbe unter durchsichtigen Laubrändern: die schnelle Rechnung liefert dieselben Bytes wie die alte über das ganze Bild. → `../src/world/alphamips.ts` |
 | `buendel.test.ts` | D911: Bündel beim Tod: liegen lassen, aufheben, vom Befall getragen, 3.000 Zufallsschritte ohne Verlust, Speicherrunde. → `../src/spiel/buendel.ts` |
 | `funde.test.ts` | D915: Funde bei den Fundstücken, Eichsiegel in der Marke, alte Stände |
 | `fundwaffen.test.ts` | D912: Start nur mit der Klinge, Axt am Bruch trocken und zu Fuß erreichbar, abseits des Lagers, Saufeder vom Förster, geschärfte Waffen alter Stände bleiben. → `../src/spiel/fundwaffen.ts` |
