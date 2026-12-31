@@ -271,8 +271,8 @@ def schlitten():
     for x in (-.284, .284):
         koerper('saeule', (x, -.61, .39), (.09, .12, .78))
         koerper('horn', (x, .61, .4), (.09, .15, .8))
-    koerper('sack', (-.10, -.04, .50), (.32, .58, .78), (.05, .10, .15), .13)
-    koerper('sack2', (.12, .08, .40), (.27, .50, .48), (-.05, .25, -.2), .10)
+    koerper('sack', (-.13, .02, .46), (.24, .40, .74), (.05, .16, .15), .07)
+    koerper('sack2', (.10, .16, .36), (.20, .34, .44), (-.05, .25, -.2), .06)
     koerper('rest', (.06, -.33, .42), (.10, .115, .44), (.42, .18, 0))
     koerper('grund', (0, 0, -.05), (3, 3, .1))
     w = .72
@@ -282,9 +282,9 @@ def schlitten():
         a, b = x * math.cos(w) - y * math.sin(w), x * math.sin(w) + y * math.cos(w)
         return (-.045 + a * .66, -.04 + b * .64, 1.04 - .24 * max(0, abs(a) - .3) + .085 * math.sin(8 * a + 3 * b) + .07 * math.sin(10 * b - 4 * a) + .03 * noise.noise(Vector((a * 9, b * 9, 2))))
     o = bahn(1.24, 1.24, .0145, form, 11)
-    falle(o, 60, biegung=.5, masse=.45)
-    runzeln(o, .035, 11, wolle=True)
-    fertig(o, 'schlitten', 4600, [fleck(o, (.20, -.02, .70), .14, .13), fleck(o, (.31, .14, .50), .12, .17)], 11)
+    falle(o, 60, biegung=1.6, masse=.45)
+    runzeln(o, .010, 11, wolle=True)
+    fertig(o, 'schlitten', 4600, [fleck(o, (.20, -.02, .70), .14, .13), fleck(o, (.31, .14, .50), .12, .17)], 11, faden=2.2)
 
 
 def lappen():
@@ -340,8 +340,8 @@ def decke_hang():
         return (.16 + a * .70, -.03 + b * .76, .77 + 1.3 * falte + .05 * abs(b))
     o = bahn(1.62, 1.32, .0175, form, 31, heil=True)
     falle(o, 60, biegung=6, masse=.5)
-    runzeln(o, .05, 31, wolle=True)
-    fertig(o, 'decke-hang', 4600, [fleck(o, (.40, -.40, .30), .17, .16, .72)], 31, glatt=10, faden=1.2)
+    runzeln(o, .022, 31, wolle=True)
+    fertig(o, 'decke-hang', 4600, [fleck(o, (.40, -.40, .30), .17, .16, .72)], 31, glatt=5, faden=2)
 
 
 def decke_wirr(name='decke-wirr', dreiecke=2800, saat=37, falten=1., fransen=.3):

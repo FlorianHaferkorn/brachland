@@ -10,7 +10,7 @@
  * x nach rechts, y nach oben, z zum Betrachter. Exitcode 1, wenn ein Ding fehlt oder die Grenze überschreitet.
  */
 import * as THREE from 'three';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, rmSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { ANSICHT, RAUM } from '../../src/world/stube.js';
 import { stelleStubenkamera, WIRTSBLICK } from '../../src/world/stubenbild.js';
@@ -94,7 +94,8 @@ if (was === 'aufnahme') {
   const { playwright } = await import('./pw.mjs'), { chromium } = await playwright();
   const b = await chromium.launch({ channel: 'chrome', args: process.platform === 'win32' ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--force_high_performance_gpu'] : ['--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   p.on('pageerror', (e: Error) => { rot++; console.log('SEITENFEHLER', e.message); }); p.on('console', (m: any) => { if (/Stube|Saal|rror/.test(m.text())) console.log(m.text().slice(0, 400)); });
-  mkdirSync(`${AUS}/${ordner}`, { recursive: true });
+  // Ein altes Bild darf nie als neues durchgehen. Der erste Aufruf eines frischen Servers dauert.
+  rmSync(`${AUS}/${ordner}/raum.png`, { force: true }); mkdirSync(`${AUS}/${ordner}`, { recursive: true }); p.setDefaultTimeout(120_000);
   await p.goto(`${process.env.ADRESSE ?? 'http://127.0.0.1:5199'}/tools/mess/raumbild.html?stube=${lang ? 'terrasse-saal' : id}&zeit=${process.env.ZEIT ?? (wirt ? '0.5' : '0.79')}&${wirt ? 'wirtsstube=1&blick=weit' : lang ? 'saal=1' : 'einrichtung=1'}`, { waitUntil: 'domcontentloaded' });
   // Schwarz heißt: noch nicht da.
   for (let i = 0; i < 20; i++) { await p.waitForTimeout(700); if ((await p.screenshot({ type: 'jpeg', quality: 40 })).length > 14000) break; }

@@ -1,13 +1,16 @@
 import { z } from 'zod';
-import bericht from '../../content/auftraege/wenn-die-brutwaerme-nachlaesst.json';
+import berichtDatei from '../../content/auftraege/wenn-die-brutwaerme-nachlaesst.json';
 import torfstadelRoh from '../../content/orte/torfstadel.json';
 import texteRoh from '../../content/orte/torfstadel/wandel.json';
 import brutmutter from '../../content/regenten/brutmutter.json';
 import { Ort } from '../data/schema.js';
 import { istLeergetoetet, revierZustaende, type Revierregeln, type Revierwelt } from './reviere.js';
 import type { Spielstand } from './spielstand.js';
+import { satzfassung } from './saetze.js';
 
-const TORFSTADEL = Ort.parse(torfstadelRoh);
+const bericht = satzfassung('content/auftraege/wenn-die-brutwaerme-nachlaesst.json', berichtDatei);
+
+const TORFSTADEL = Ort.parse(satzfassung('content/orte/torfstadel.json', torfstadelRoh));
 const TEXTE = z.object({
   ort: Ort.shape.text,
   leben: Ort.shape.text,
@@ -15,7 +18,7 @@ const TEXTE = z.object({
   bericht: Ort.shape.text,
   rast: Ort.shape.text,
   rastLeer: Ort.shape.text,
-}).strict().parse(texteRoh);
+}).strict().parse(satzfassung('content/orte/torfstadel/wandel.json', texteRoh));
 
 type Wandelstand = Pick<Spielstand,
   'region' | 'geheilt' | 'auftraege' | 'besiegt' | 'gefangen' | 'gereinigt' | 'begegnungen' | 'reviere'>;
@@ -24,7 +27,7 @@ type Wandelstand = Pick<Spielstand,
 export function torfstadelWandel(
   ort: string | undefined, stand: Wandelstand, welt: Revierwelt, regeln: Revierregeln,
 ): { ortstext: string; rasttext: string } | undefined {
-  if (ort !== TORFSTADEL.id || stand.region !== TORFSTADEL.region || !stand.geheilt.includes(brutmutter.id)) {
+  if (ort !== TORFSTADEL.id || stand.region !== TORFSTADEL.region || !stand.geheilt.includes(satzfassung('content/regenten/brutmutter.json', brutmutter).id)) {
     return undefined;
   }
 

@@ -3,7 +3,8 @@ import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ANSICHT, type InnenArt } from '../world/stube.js';
-import { baueEinrichtung, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
+import { einrichtungsschritte, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
+import { naechstesBild, type Stubenbau } from '../world/stubenbau.js';
 import { blaueStunde, daemmere, ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
 
 /** Himmelslicht: Die Fensterfläche strahlt in den ganzen Halbraum, am stärksten geradeaus. cd je Einheit von `helligkeit`, Setzung. */
@@ -43,8 +44,11 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
     return () => { laden.abort(); aussen.karte.dispose(); };
   }, [aussen, ausblick, invalidate]);
   useLayoutEffect(() => {
-    const laden = new AbortController(), e = baueEinrichtung(art, id, fenster, spindOffen), blick = new THREE.Vector3(...auge), mitte = new THREE.Vector3(...fenster.mitte);
-    scene.add(e.bau.gruppe);
+    const laden = new AbortController(), blick = new THREE.Vector3(...auge), mitte = new THREE.Vector3(...fenster.mitte); let bau: Stubenbau | undefined;
+    void (async () => {
+    const schritte = einrichtungsschritte(art, id, fenster, spindOffen); let r = schritte.next();
+    for (; !r.done; r = schritte.next()) { bau = r.value; await naechstesBild(); if (laden.signal.aborted) return; }
+    const e = r.value; bau = e.bau; scene.add(e.bau.gruppe);
     // Erst mit allen Karten übersetzen und dann zeigen, sonst entstünde jedes Grafikprogramm zweimal. Lichter bleiben an, ihre Zahl steckt in den Programmen.
     const verborgen = (ja: boolean) => { e.bau.gruppe.userData.verborgen = ja; for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };
     const geladen = ladeEinrichtung(e, laden.signal);
@@ -64,10 +68,11 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
       // Was die Frist verpasst hat, erscheint nach und braucht dann ein eigenes Bild.
       void geladen.catch(() => {}).then(() => { if (!laden.signal.aborted) invalidate(); });
     });
+    })().catch(grund => { console.warn('Stube unvollständig', grund); if (!laden.signal.aborted) fertig?.(); });
     return () => {
-      laden.abort(); scene.remove(e.bau.gruppe);
-      for (const o of e.bau.gruppe.children) if (o instanceof THREE.Sprite) { o.material.map?.dispose(); o.material.dispose(); }
-      e.bau.loese();
+      laden.abort(); if (!bau) return; scene.remove(bau.gruppe);
+      for (const o of bau.gruppe.children) if (o instanceof THREE.Sprite) { o.material.map?.dispose(); o.material.dispose(); }
+      bau.loese();
     };
   }, [scene, gl, camera, id, art, fenster, auge, ausblick, spindOffen, fertig, invalidate]);
   // Je m² Öffnung gleich viel Licht, aus der Scheibe und aus einem offenen Tor.

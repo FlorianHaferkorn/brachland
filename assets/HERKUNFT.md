@@ -79,6 +79,9 @@ Karten gerechnet, Gelenke und Clips aus `flussvater-wehr.glb`, um 1,2 vergrösse
 Stäbe, Bretter, Schaltkasten, Gelenke und Clips gerechnet. Vorlagen sind die Zielbilder `docs/bilder/zielbild/regent-flussvater-*.jpg` und
 Fotos lebender Welse, nur angesehen, nicht enthalten.
 
+`public/creatures/altwels.glb` (D1789, lädt nur nach dem Tod des Flussvaters mit `?flut=1&welslang=1`) entsteht mit `tools/tiere/altwels.mjs`:
+Körper, Haut, Flossen und Barteln gerechnet, Maße nach denselben Fotos, nur angesehen, nicht enthalten.
+
 `public/kraeutersud.webp` ist ein für BRACHLAND mit OpenAI ImageGen erzeugtes
 Inventarbild ohne fremde Bildvorlage. Die Flasche wird nur im Beutel beim
 Kräutersud verwendet. Die Messingzeichnung am Feldbuch ist eine eigene Vektorgrafik.
@@ -510,6 +513,7 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 - **Zielbilder** `docs/bilder/zielbild/raum-remise-am-steig.jpg`, `raum-terrasse-saal.jpg`, `raum-feldscheune-waldrand.jpg`, `raum-dorf-foerster.jpg`, `raum-almhuette.jpg`, `raum-blockstelle.jpg` und `raum-dorf-wirt.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe war ein eigener Text nach den Ortstexten, für Licht und Malweise dazu das eigene Zielbild des Wirtshauses, bei Förster, Almhütte und Blockstelle das der Remise, beim Wirt das der Försterstube. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbilder** `docs/bilder/zielbild/ort-wehr.jpg` und `ort-wehr-hinten.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text, je ein eigenes Spielbild vom Wehr für Lage und Größe und die eigenen Zielbilder des Flussvaters für Stimmung und Material, beim zweiten dazu das erste. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbild** `docs/bilder/zielbild/raum-saal-lang.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und das eigene Zielbild des kurzen Saals. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zielbild** `docs/bilder/zielbild/raum-wehrkammer.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und ein eigener erster Entwurf desselben Raums. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 
 ## Dorfwirtshaus: Zielbild und Baustoffe (D1410, Stand 26.12.2026)
 

@@ -1,0 +1,14 @@
+[
+  {"datei": "src/spiel/auftraege.ts", "alt": "den Regenten stellen oder reinigen", "neu": "den Regenten erlösen"},
+  {"datei": "src/spiel/auftraege.ts", "alt": "Regent besiegt", "neu": "Regent erlöst"},
+  {"datei": "content/auftraege/was-im-stau-liegt.json", "alt": "Wenn Sie den Flussvater dort stellen oder mit den drei Proben reinigen, müsste der Zulauf wieder richtig laufen.", "neu": "Der Flussvater steckt dort drin und wird nicht mehr gesund. Wenn Sie ihn erlösen, müsste der Zulauf wieder richtig laufen."},
+  {"datei": "content/auftraege/der-kern-im-stau.json", "alt": "Wenn Sie ihn direkt reinigen, lassen Sie’s drin. Sonst bringen Sie’s mir ganz, dann gieß ich’s in Harz.", "neu": "Wenn Sie ihn erlöst haben, bringen Sie’s mir ganz, dann gieß ich’s in Harz."},
+  {"datei": "content/gespraeche/schmiedin.json", "alt": "Wenn Sie ihn reinigen, lassen Sie’s drin. Sonst bringen Sie’s mir ganz. Ich gieß es in Harz, damit der Draht hält.", "neu": "Bringen Sie’s mir ganz. Ich gieß es in Harz, damit der Draht hält."},
+  {"datei": "content/gespraeche/werkstor.json", "alt": "Der läuft verkehrt, solang der Flussvater davorliegt. Stellen Sie ihn am Wehr. Wenn Sie ihn reinigen wollen, holen Sie vorher die drei Proben.", "neu": "Der läuft verkehrt, solang der Flussvater im Wehr steckt. Gesund wird der nicht mehr. Gehen Sie hin und erlösen Sie ihn."},
+  {"datei": "content/gespraeche/werkstor.json", "alt": "„Ich hab ihn getötet.“", "neu": "„Ich hab ihn erlöst.“"},
+  {"datei": "content/gespraeche/werkstor.json", "alt": "„Ich hab ihn gereinigt. Er lebt.“", "neu": "„Ich hab ihn erlöst.“"},
+  {"datei": "content/strecken/weg-nach-brannburg/heimkehr.json", "alt": "Dort liegt der Flussvater. Sie können sich ihm stellen oder ihn mit drei Reinkulturen reinigen.", "neu": "Dort steckt der Flussvater im mittleren Feld. Gesund wird er nicht mehr, Sie können ihn nur noch erlösen."},
+  {"datei": "content/strecken/weg-nach-brannburg/heimkehr.json", "alt": "Dort können Sie den Flussvater direkt reinigen oder sich ihm stellen.", "neu": "Erlösen Sie dort zuerst den Flussvater. Danach setzen Sie die Reinkulturen ein, damit die Tiere im Tal gesund werden."},
+  {"datei": "content/orte/torfhuette-stecherin/kapitelwege.json", "alt": "Reinigen Sie die noch fehlenden Myzelmolche vor der Heilung des Flussvaters.", "neu": "Reinigen Sie die noch fehlenden Myzelmolche, bevor Sie am Stauwehr die Reinkulturen einsetzen."},
+  {"datei": "content/orte/torfhuette-stecherin/kapitelwege.json", "alt": "Dort können Sie die Brutmutter mit den Reinkulturen reinigen oder sich ihr stellen. Nach einem Sieg lassen sich die Reinkulturen auch später einsetzen.", "neu": "Dort stellen Sie sich der Brutmutter. Gesund wird sie nicht mehr, Sie können sie nur noch erlösen. Danach setzen Sie die Reinkulturen ein, auch später noch."}
+]

@@ -30,7 +30,14 @@ test('Ein Tier von gut 30 m: Der Leib füllt den Durchlass und steckt nicht im P
 
 test('Vorn liegt er im Wasser, hinten auf dem trockenen Kies: Das Heck schwebt nicht und steckt nicht tief', () => {
   const vorn = ruhe.filter(p => p.x < -3); assert(vorn.some(p => p.y > .8) && vorn.some(p => p.y < -1), 'Der Vorderleib ragt nicht halb aus dem Wasser');
-  for (const x of [6, 8.5, 11]) { const s = ruhe.filter(p => Math.abs(p.x - x) < .3), tief = s.reduce((a, p) => (p.y < a.y ? p : a)), luft = ort[1] + tief.y - boden(ort[0] + tief.x, ort[2] + tief.z); assert(luft < .35 && luft > -1.1, `Bei x ${x} liegen ${luft.toFixed(2)} m Luft unter dem Bauch`); }
+  // Das Bett fällt quer zum Leib zur Rinne ab: Es zählt der kleinste Abstand im ganzen Querschnitt, nicht der unter dem tiefsten Punkt.
+  for (const x of [4.7, 6, 7.5, 8.5, 9.8, 11]) { const luft = Math.min(...ruhe.filter(p => Math.abs(p.x - x) < .3).map(p => ort[1] + p.y - boden(ort[0] + p.x, ort[2] + p.z))); assert(luft < .1 && luft > -.8, `Bei x ${x} liegen ${luft.toFixed(2)} m zwischen Bauch und Kies`); }
+});
+
+test('Hinter dem Wehr läuft der Leib stetig aus und liegt breit auf dem Kies (Zielbild ort-wehr-hinten, D1785)', () => {
+  const breit = [2.4, 3.6, 4.8, 6.2, 7.6, 9].map(x => { const s = ruhe.filter(p => Math.abs(p.x - x) < .25 && p.y > boden(ort[0] + p.x, ort[2] + p.z) - ort[1] + .35).map(p => p.z); return Math.max(...s) - Math.min(...s); });
+  assert(breit[0] > 3.6, `Gleich hinter dem Wehr nur ${breit[0].toFixed(2)} m breit`); for (let i = 1; i < breit.length; i++) assert(breit[i] < breit[i - 1] * 1.08 && breit[i] > breit[i - 1] * .5, `Der Leib springt: ${breit.map(b => b.toFixed(2)).join(' ')}`);
+  for (const x of [6.4, 8.6, 11]) { const s = ruhe.filter(p => Math.abs(p.x - x) < .35).map(p => ort[1] + p.y - boden(ort[0] + p.x, ort[2] + p.z)); assert(s.filter(l => Math.abs(l) < .22).length > 30, `Bei x ${x} berührt er den Kies kaum`); }
 });
 
 test('Im Durchlass des Tiers klemmt kein Holz, die anderen Felder bleiben unverändert', () => {

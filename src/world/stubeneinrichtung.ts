@@ -23,7 +23,7 @@ import {
 import { norduferboot } from './norduferboot.js';
 import { ANSICHT, RAUM, type InnenArt } from './stube.js';
 import { beziehe, ladeKarte, ladeModell, type Stellplatz } from './stubenbild.js';
-import { Stubenbau } from './stubenbau.js';
+import { naechstesBild, Stubenbau } from './stubenbau.js';
 import { altere, fadenlauf, legeNaegel, naegel, neigung, putzflaeche, rauschkarte, schmutzscheibe, verlegeBretter, verziehe, verzugsfeld, type Alterart, type Raumlage } from './gebrauch.js';
 import { mulberry } from './wandschaden.js';
 
@@ -242,13 +242,13 @@ export const RAEUME: Record<string, Raumbau> = {
     return [
       ...bett.map(([x, z], i): Platz => ['raum/pritsche', x, .006, z, um(i), undefined, { mass: [1, hoch[i]!, 1] }]),
       lege('tuch/decke-wirr', 0, 0, .032, 0, 0, 0x4a3c36, { muster: 2, streif: 0x5a221c, tief: -1 }), lege('tuch/decke-wirr', 1, 0, .032, 0, 0, 0x33322a, {}),
-      lege('tuch/decke-hang', 2, 0, .032, .002, 0, 0x645644, { muster: 1, streif: 0x5c221c, flicken: 0x4a4740 }),
+      lege('tuch/decke-hang', 2, 0, .032, -.004, -.012, 0x645644, { mass: [1, 1, .985], muster: 1, streif: 0x5c221c, flicken: 0x4a4740 }),
       lege('tuch/decke-wirr', 3, 0, .032, 0, 0, 0x4a4642, {}), lege('tuch/decke-wirr', 4, 0, .032, 0, 0, 0x35313a, { muster: 2, streif: 0x7a2a26, tief: -1 }),
       lege('tuch/gefaltet', 5, .29, .487, -.08, .04, 0x3a342b, { muster: 1, streif: 0x5c221c }),
-      lege('tuch/kissen', 0, -.42, .54, .03, .12, 0xd8c6a6, { gewebe: 'leinen' }), lege('tuch/kissen', 1, -.46, .53, .06, -.1, 0xd2c09e, { gewebe: 'leinen' }), lege('tuch/kissen', 2, -.66, .494, 0, .06, 0x8a7a64, { gewebe: 'leinen' }),
-      lege('tuch/kissen', 3, .56, .497, -.02, 1.4, 0xd0be9c, { gewebe: 'leinen' }), lege('tuch/kissen', 4, -.66, .487, 0, -.08, 0x6e6050, { gewebe: 'leinen' }),
+      lege('tuch/kissen', 0, -.42, .54, .03, .12, 0x9c8c72, { gewebe: 'leinen' }), lege('tuch/kissen', 1, -.46, .53, .06, -.1, 0x978669, { gewebe: 'leinen' }), lege('tuch/kissen', 2, -.66, .494, 0, .06, 0x8a7a64, { gewebe: 'leinen' }),
+      lege('tuch/kissen', 3, .56, .497, -.02, 1.4, 0x958467, { gewebe: 'leinen' }), lege('tuch/kissen', 4, -.66, .487, 0, -.08, 0x6e6050, { gewebe: 'leinen' }),
       ['raum/stuhl', -.03, 0, -1.82, -.06], ['raum/hocker', -.495, .003, -1.875], ['raum/leiterstuhl', -.48, .498, -1.845],
-      ['raum/stiefel', -1.44, 0, 1.87, -.45], ['raum/stiefel', -1.43, 0, 1.59, -.3],
+      ['raum/stiefel', -1.44, 0, 1.895, -.45], ['raum/stiefel', -1.42, 0, 1.612, -.3],
       ...([[2.0975, 0x1b190f, 0x22232b], [1.9125, 0x16171f, 0x4d3a22], [1.7275, 0x2d1a0e, 0x2d1a0e]] as const).map(([z, farbe, flicken], i): Platz => ['tuch/mantel', WINDFANG.x + .108, [1.87, 1.865, 1.82][i]!, z, Math.PI / 2, farbe, { grob: 3, flicken, mass: [.75, [1.01, .97, .93][i]!, .47] }]),
       ['tuch/vorhang', 1.15, 2.33, -2.03, 0, 0x5f5138, { gewebe: 'leinen', flicken: 0x5e2c22 }],
     ];
@@ -265,7 +265,7 @@ export const RAEUME: Record<string, Raumbau> = {
   'remise-am-steig': (b, _, { hinten, links }) => {
     haengelaterne(b, -1.2, 1.425, -.13, 2.02, 1.15, { farbe: 0xffbd80, mass: 1.25, glut: .3 }); balkenhaken(b, -1.965, 2.194, -1.2);
     hinten(() => {
-      striche(b, -.79, 1.54, [19], 0xd8d2c4, 1.12); aushang(b, -1.42, 1.44, .25, .36, 'zettel', 67, .03);
+      striche(b, -.79, 1.54, [19], 0xd8d2c4, 1.12); aushang(b, -1.39, 1.405, .36, .52, 'fetzen', 67, .03, true); aushang(b, -1.33, 1.56, .2, .24, 'fetzen', 72, -.12, true, .014);
       lehne(b, -1.1, .31, 1.94, () => reisigbesen(b), -.125); lehne(b, -.66, .3, 1.418, () => haue(b), .12);
     });
     links(() => {
@@ -273,7 +273,7 @@ export const RAEUME: Record<string, Raumbau> = {
       wandhaken(b, .86, 1.67, .17); wandhaken(b, 1.02, 2.2, .13);
     });
     streu(b, [-1.95, -1.0, .15, 1.05], 70, 0x8a7446); streu(b, [-1.0, 1.4, -1.6, -1.2], 90, 0x8a7446); streu(b, [-.1, .9, -.7, .5], 26, 0x7a6640);
-    return [['raum/feuerstelle', -.62, 0, -.15, .03], ['raum/fass', .35, 0, -1.29, .2], ['raum/schlitten', -1.926, 0, -.564, -.175], ['tuch/schlitten', -1.926, 0, -.564, -.175, 0x433e37], ['tuch/lappen', -1.955, 2.137, -1.19, .15, 0x6f6149, { mass: [1, .96, 1] }]];
+    return [['raum/feuerstelle', -.62, 0, -.15, .03], ['raum/fass', .35, 0, -1.29, .2], ['raum/schlitten', -1.926, 0, -.564, -.175], ['tuch/schlitten', -1.918, .013, -.564, -.175, 0x4c463d, { grob: 3 }], ['tuch/lappen', -1.955, 2.137, -1.19, .15, 0x6f6149, { mass: [1, .96, 1] }]];
   },
 
   /** Der Kahn mit dem Spind darunter bleibt, wie ihn der Spielstand braucht (D941). Pinsel im Eimer, der Deckel liegt daneben. Die unteren Bretter sind nass. */
@@ -337,22 +337,31 @@ const BRUCHPUTZ = new Set(['blockstelle', 'dorf-bursche', 'dorf-magd']);
 const PERSON: Partial<Record<InnenArt, [number, number]>> = { stube: [RAUM.stube.b * .12, -RAUM.stube.t * .05] };
 
 /** `spindOffen` nur im Schuppen am Nordufer. */
-export function baueEinrichtung(art: InnenArt, id: string, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, spindOffen?: boolean): Einrichtung {
+export function baueEinrichtung(...a: Parameters<typeof einrichtungsschritte>): Einrichtung {
+  const schritte = einrichtungsschritte(...a); let r = schritte.next(); while (!r.done) r = schritte.next(); return r.value;
+}
+/** Derselbe Bau mit Pausen, damit das Spiel draußen weiterläuft, während der Raum vor der Tür entsteht. */
+export function* einrichtungsschritte(art: InnenArt, id: string, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, spindOffen?: boolean): Generator<Stubenbau, Einrichtung> {
   fenster = ANSICHT[id]?.fenster ?? fenster;
   const saat = 1745 + id.length * 31 + id.charCodeAt(id.length - 1), bau = new Stubenbau(saat), { b, t } = RAUM[art], h = ANSICHT[id]?.hoch ?? RAUM[art].h;
   if (HUELLE[id]) bretterraum(bau, art, fenster, HUELLE[id]); else wohnraum(bau, art, fenster, WOHNHUELLE[id]);
   for (const o of bau.gruppe.children) o.userData.schale = o.position.y < .02 ? 'boden' : 'wand';
   if (BRUCHPUTZ.has(id)) bau.putz.userData.bruch = true;
   if (WOHNHUELLE[id]) bau.putz.userData.glatt = true;
+  yield bau;
   const plaetze = RAEUME[id]!(bau, tu => stelle(bau, [b / 2 - .06, 0, -t * .18], -Math.PI / 2, tu), {
     hinten: tu => stelle(bau, [0, 0, -t / 2 + .06], 0, tu), links: tu => stelle(bau, [-b / 2 - (HUELLE[id]?.anbau ?? 0) + .06, 0, 0], Math.PI / 2, tu), spindOffen });
+  yield bau;
   kehricht(bau, b, t, id === 'almhuette' || id === 'remise-am-steig' || art === 'stadel' ? 45 : Math.round(150 * (ZUSTAND[id] ?? 1)), [0x6b5a42, 0x8a744e, 0x4f4030, 0x9a8a68, 0x5f5a40]);
   for (const o of bau.gruppe.children) if (o instanceof THREE.Mesh && (o.material === bau.stoff || o.material.userData.gewebe)) fadenlauf(o.geometry);
   naegel(bau, bau.gruppe.userData.naegel ?? [], saat);
+  yield bau;
   // Jedes Holzteil bekommt sein eigenes Brett; Dielen, Wände und Möbel eines Raums aus denselben ein, zwei Sorten.
   verlegeBretter(bau, saat, BRETTER[id] ?? [2, 2, 2]);
   const feld = verzugsfeld(saat, [b, t, h], PERSON[art]);
+  yield bau;
   verziehe(bau, feld, saat); legeNaegel(bau);
+  yield bau;
   // Blinde Scheibe 4 mm vor dem hellen Himmel; der Rahmen deckt ihren Rand.
   const [fx, fy, fz] = fenster.mitte, fensterstand = neigung(feld, fx, fy, fz), stark = ZUSTAND[id] ?? 1;
   const schmutz = bau.teil(new THREE.MeshBasicMaterial({ map: schmutzscheibe(saat, stark), transparent: true, depthWrite: false, toneMapped: false }), new THREE.PlaneGeometry(fenster.breite + .02, fenster.hoehe + .02).translate(fx, fy, fz - .016).applyMatrix4(fensterstand), 0, 0, 0);
@@ -363,7 +372,8 @@ export function baueEinrichtung(art: InnenArt, id: string, fenster: { mitte: [nu
 
 /** Bilder und Modelle nachreichen; endet auch, wenn etwas fehlt. */
 export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung, signal: AbortSignal): Promise<void> {
-  bau.buendeln();
+  for (const arbeit of bau.nachher.splice(0)) for (const _ of arbeit) { await naechstesBild(); if (signal.aborted) return; }
+  bau.buendeln(); await naechstesBild(); if (signal.aborted) return;
   const netze = () => bau.gruppe.children.filter((o): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh));
   const hat = (m: THREE.Material) => netze().some(o => o.material === m), rausch = rauschkarte();
   // Was `buendeln` nicht zusammenfassen konnte, trägt denselben Werkstoff wie der Rest und altert mit.

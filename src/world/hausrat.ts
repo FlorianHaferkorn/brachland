@@ -479,8 +479,8 @@ export function buecher(b: Stubenbau, x: number, y: number, z: number, farben: n
   for (const f of farben) { const d = .022 + b.zufall() * .02, m = b.kasten(lack(b, f, .85), x, h + d / 2, z, .15 + b.zufall() * .03, d, .21 + b.zufall() * .03, .003); m.rotation.y = dreh + (b.zufall() - .5) * .4; h += d; }
 }
 /** Papier an der Wand bei z = 0, oben mit zwei Nägeln fest, unten wellt es sich ab. `rand`: untere Ecke eingerollt. */
-export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false, { raster = [34, 28], bild }: { raster?: [number, number]; /** Breite der Zeichnung in Bildpunkten, für Karten in der Ferne. */ bild?: number } = {}) {
-  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch, bild); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
+export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false, vor = 0, { raster = breit > .6 ? [34, 28] : [10, 10], bild }: { raster?: [number, number]; /** Breite der Zeichnung in Bildpunkten, für Karten in der Ferne. */ bild?: number } = {}) {
+  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch, art === 'gelaende' ? a => b.nachher.push(a) : undefined, bild); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
   const ecke = saat % 2 ? 1 : -1, ab = b.gruppe.children.length;
   // Große Karte: ausgefranster Rand, unten rechts ein Riss, das Papier beult zwischen den Nägeln.
   if (rissig) b.teil(m, bahn(...raster, (u, v) => {
@@ -489,7 +489,7 @@ export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch:
   }), 0, 0, 0).name = 'Papier';
   else b.teil(m, bahn(14, 14, (u, v) => { const a = u - .5, tief = 1 - v, roll = Math.max(0, tief + ecke * a - .95) / .55; return [(a - ecke * .06 * roll * roll) * breit, (v - .5) * hoch + .05 * roll * roll * hoch, .001 + .006 * tief * (1 + Math.sin(7 * a + saat)) + .045 * roll ** 1.6]; }), 0, 0, 0).name = 'Papier';
   for (const s of [-1, 1]) nagel(b, s * (breit / 2 - .012), hoch / 2 - .012, .011);
-  const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, 0); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
+  const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, vor); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
 }
 /** Lichtbild ohne Rahmen: vergilbter Abzug mit hellem Rand, zwei Stifte. */
 export function abzug(b: Stubenbau, x: number, y: number, breit: number, hoch: number, aus: [number, number, number], dreh = 0) {

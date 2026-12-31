@@ -2,6 +2,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { PALETTE } from '../src/world/palette.js';
 import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
+import { SAETZE } from '../src/spiel/saetze.js';
+import { ERLOESEN } from '../src/spiel/erloesung.js';
+import { LOHN } from '../src/spiel/regentenlohn.js';
+import { pruefeSatzliste } from './satzliste.js';
 import { Reihengarten } from '../src/data/reihengarten.js';
 import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
@@ -1050,6 +1054,10 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     if (!o && v.platz !== 'uferweg') meldeL(`${wo}: Platz '${v.platz}' gibt es nicht`);
     if (o && (o.verhaerteter !== v.kreatur || Math.hypot((o.ort[0] - v.ort[0]) * 111_320, (o.ort[1] - v.ort[1]) * 74_900) > 30)) meldeL(`${wo}: passt nicht zum verborgenen Ort '${o.id}'`);
   }
+  // D1803: Der Träger des Gleiters steht an einem Platz, der Gegenstand kann gleiten, jede Freigabe hat einen Regenten.
+  if (!verhaertete.some(v => 'verhaertet:' + v.id === LOHN.gleiter.von)) meldeL(`regentenlohn.json: '${LOHN.gleiter.von}' gibt es nicht`);
+  if ((gegenstaende.find((g: any) => g.id === LOHN.gleiter.gegenstand) as any)?.wirkung.faehigkeit !== 'gleiten') meldeL(`regentenlohn.json: '${LOHN.gleiter.gegenstand}' gleitet nicht`);
+  for (const f of LOHN.freigaben) if (!regenten.some((r: any) => r.id === f.regent)) meldeL(`regentenlohn.json: Regent '${f.regent}' gibt es nicht`);
   const spuren = Fussspuren.parse(JSON.parse(readFileSync('content/fussspuren.json', 'utf8')));
   for (const art of Object.keys(spuren.arten)) {
     if (art !== 'spieler' && !existsSync(`content/creatures/${art}.json`)) meldeL(`fussspuren.json: '${art}' gibt es nicht`);
@@ -1057,6 +1065,11 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
   { const gang = Tiergang.parse(JSON.parse(readFileSync('content/tiergang.json', 'utf8')));   // D1057
     for (const art of [...Object.keys(gang.arten), ...gang.imWasser]) if (!existsSync(`content/creatures/${art}.json`)) meldeL(`tiergang.json: '${art}' gibt es nicht`); }
   const kleintiere = Kleintiere.parse(JSON.parse(readFileSync('content/kleintiere.json', 'utf8')));
+  // D1802: Nur noch erlösen. Was ein erlöster Verhärteter hinterlässt, muss ein Dauersud brauchen können.
+  const { bossteil, dauersude } = JSON.parse(readFileSync('content/oekonomie.json', 'utf8')).brauen;
+  if (!Object.values(bossteil).includes(ERLOESEN.bossteil) || !dauersude.some((s: any) => s.bossteile.includes(ERLOESEN.bossteil))) meldeL(`erloesen.json: Bossteil '${ERLOESEN.bossteil}' kennt kein Sud`);
+  for (const f of pruefeSatzliste(SAETZE, { auftraege: Auftrag, bewohner: Bewohner, creatures: Kreatur, fragmente: Fragment, gegenstaende: Gegenstand, gespraeche: Gespraech, moves: Move,
+    orte: Ort, regenten: Regent, regions: Region, wanderfiguren: Wanderfigur, stueck: Stueck, strecken: Strecke })) meldeL('erloesen-saetze.json: ' + f);
   const lernbogen = LernbogenDaten.parse(JSON.parse(readFileSync('content/strecken/weg-nach-brannburg/lernbogen.json', 'utf8')));
   const lehrweg = strecken.find(s => s.id === 'weg-nach-brannburg') as Strecke | undefined;
   for (const id of [lernbogen.talweg.station, lernbogen.hof.station, lernbogen.weiher.station, ...lernbogen.ohneAuftrag]) {

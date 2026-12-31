@@ -17,6 +17,20 @@ export function pfadabstand(b: Hausblatt,u:number,v:number) {
   return Math.abs(u-b.tuer.x+.12*d*(1-Math.exp(-d*.5)));
 }
 
+/** D1784. Halbe Breite des Trampelpfads in m, `lauf` Meter vor der Hauswand, `seite` -1 oder 1. Beide Ränder laufen
+ * unabhängig, die Wellenlängen (1 bis 7 m) sind Setzung. Dieselbe Linie zeichnet das Bodenprogramm. */
+export function trampelrand(b:Hausblatt,lauf:number,seite:number) {
+  return b.spiel.umfeld.pfadM/2*(.78+.27*Math.sin(lauf*.93+2.1*seite+1.3*Math.sin(lauf*.41))
+    +.17*Math.sin(lauf*2.7+1.7*seite+1.9*Math.sin(lauf*1.13)));
+}
+
+/** Meter bis zum Rand des Trampelpfads, innen negativ. Hinter `endeM` (gemessen ab der Hauswand) liegt der Weg. */
+export function pfadrand(b:Hausblatt,u:number,v:number,endeM:number) {
+  const d=v-b.breite/2;
+  if(d<0 || d>endeM) return Infinity;
+  return pfadabstand(b,u,v)-trampelrand(b,d,u-b.tuer.x+.12*d*(1-Math.exp(-d*.5))<0 ? -1 : 1);
+}
+
 export function freierHaussaum(lagen: Hauslage[]) {
   // Das 1-m-Raster der Wiese darf weder auf den Haustritt noch durch den
   // Kies und die festen Einbauten wachsen. Die eigenen Horste stehen genauer.

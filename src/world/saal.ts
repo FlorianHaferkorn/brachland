@@ -166,7 +166,7 @@ function betten(): Platz[] {
     p.push([vorn ? 'raum/pritsche' : 'raum/pritsche-fern', bx, .002, bz, dreh, hell << 16 | Math.round(hell * .95) << 8 | Math.round(hell * .9)]);
     if (frei) { p.push(lege('tuch/laken', 0, .012, 0, 0, 0xa59679, LEINEN), lege('tuch/gefaltet', .28, .490, -.02, .05, 0x5a5040, { muster: 1, streif: 0x6a201c })); continue; }
     const [farbe, karo] = DECKEN[seite][i]!, art = karo ? KARO : GLATT, kissen = KISSEN[Math.floor(w() * KISSEN.length)]!;
-    if (seite === 'links' && i === 0) p.push(lege('tuch/decke-hang', 0, .03, .002, 0, farbe, { muster: 2, streif: 0x463f33, flicken: 0x561c1a }), lege('tuch/jacke', -.24, .58, .13, -.75, 0x2f2f1a, { grob: 2 }));
+    if (seite === 'links' && i === 0) p.push(lege('tuch/decke-hang', 0, .032, -.004, -.012, farbe, { mass: [1, 1, .985], muster: 2, streif: 0x463f33, flicken: 0x561c1a }), lege('tuch/jacke', -.24, .58, .13, -.75, 0x2f2f1a, { grob: 2 }));
     else p.push(lege(vorn ? 'tuch/decke-wirr' : mittel ? 'tuch/decke-mittel' : w() < .5 ? 'tuch/decke-fern' : 'tuch/decke-fern-b', 0, .03, 0, 0, farbe, { ...art }));
     if (seite === 'rechts' && i === 1) p.push(lege('tuch/jacke', .40, .625, .02, 1.9, 0x34351c, { grob: 2 }));
     p.push(lege(i < (s > 0 ? 3 : 2) ? 'tuch/kissen' : 'tuch/kissen-fern', -.62 + .04 * w(), .487, (w() - .5) * .08, 1.571 + (w() - .5) * .3, kissen, LEINEN));
@@ -209,7 +209,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   });
   yield b;
   // --- Rückwand: Bergkarte und zwei gerahmte Bilder.
-  b.grob = true; hinten(b, () => aushang(b, -.86, 1.72, 1.16, .78, 'gelaende', 7, 0, true, { raster: [14, 10], bild: 190 })); yield b;
+  b.grob = true; hinten(b, () => aushang(b, -.86, 1.72, 1.16, .78, 'gelaende', 7, 0, true, 0, { raster: [14, 10], bild: 300 })); yield b;
   hinten(b, () => { lichtbild(b, .13, 1.88, .38, .24, [.05, .1, .6], .012); lichtbild(b, .10, 1.60, .25, .17, [.4, .12, .5], -.015); }); b.grob = false;
   yield b;
 

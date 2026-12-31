@@ -2,9 +2,29 @@
  * Nur Albedo in sRGB. Die OpenGL-Normale und Höhen bzw. Rauheit sind lineare Daten. Optische Setzungen nach hausbau/stoffe.py.
  */
 import * as THREE from 'three';
-import type { Hausblatt } from '../data/schema.js';
+import type { Hausblatt, Hausrand } from '../data/schema.js';
 import { streulichtAmHaus } from './hauslicht.js';
 import { ladeOberflaeche, type Stoffprobe } from './hausoberflaeche.js';
+
+const stoffrolle = (art: number) => art===29 || art===30 ? 3 : art <= 2 || art>=27 ? 0 : art <= 4 ? 3 : art <= 7 ? 2 : art <= 15 ? 1 :
+  art <= 19 ? 3.72 : art <= 21 ? 5 : 1;
+
+/** D1784: Fernstufe ohne Texturen. Jede Ecke bekommt die mittlere Farbe ihres Stoffs. */
+export function faerbeFernstufe(gruppe: THREE.Object3D, ton: NonNullable<Hausrand['ferne']>) {
+  const stoff = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.9 });
+  gruppe.traverse(o=>{
+    if (!(o instanceof THREE.Mesh)) return;
+    const art = o.geometry.getAttribute('color'), farbe = new Float32Array(art.count*3);
+    for (let i=0; i<art.count; i++) {
+      const rolle = stoffrolle(Math.round(art.getX(i)*255));
+      farbe.set(rolle===0 ? ton.wand : rolle===2 ? ton.dach : rolle===3 ? ton.stein : rolle===5 ? ton.glas : ton.holz, 3*i);
+    }
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(farbe,3));
+    o.material.dispose();
+    o.material = stoff;
+  });
+  return stoff;
+}
 
 /** D1666 liest Stoffnummer und Höhe über Sockel in m. Die Trocknungszeiten,
  * Wind, Spritzwasser und die Spiegelung laufen über dasselbe mitRegenfilm
@@ -17,8 +37,7 @@ function hausattribute(g: THREE.BufferGeometry, lage: THREE.Matrix4, b:Hausblatt
   const traufe=b.traufe+b.dach.pfette-b.ueberstand*Math.tan(b.neigung*Math.PI/180);
   for (let i=0; i<p.count; i++) {
     const art = Math.round(farbe.getX(i)*255);
-    rollen[i] = art===29 || art===30 ? 3 : art <= 2 || art>=27 ? 0 : art <= 4 ? 3 : art <= 7 ? 2 : art <= 15 ? 1 :
-      art <= 19 ? 3.72 : art <= 21 ? 5 : 1;
+    rollen[i] = stoffrolle(art);
     zustand[2*i+1] = ort.fromBufferAttribute(p,i).applyMatrix4(lage).y;
     const {x,y,z}=ort;
     const wand=y<b.geschoss || reihenbau ? b.mauer : b.holz.block;

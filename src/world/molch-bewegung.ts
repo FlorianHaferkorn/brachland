@@ -1,6 +1,7 @@
 /** D763: Der Myzelmolch als Gelenktier und seine Zuordnung von Kampfphase zu Clip. */
 import { BufferAttribute, ShaderChunk, Vector3, type Mesh, type MeshStandardMaterial, type Object3D, type WebGLProgramParametersWithUniforms } from 'three';
 import type { Kaempfer } from '../kampf/echtzeit.js';
+import { gehtAb } from '../kampf/kampfende.js';
 import { TIERFEIN, baueGelenktier, type Gelenkart } from './gelenktier.js';
 
 export const MOLCH_ALT: Gelenkart = {
@@ -115,7 +116,7 @@ export function molchTat(g: Pick<Kaempfer, 'phase' | 'zeit' | 'schlag' | 'ausgan
   if (g.phase === 'zucken') return [`Idle_HitReact_${seite}`, anteil(.55)];
   // Betäubt hält er die Trefferpose und schwankt darin.
   if (g.phase === 'betaeubt') return [`Idle_HitReact_${seite}`, .3 + .08 * Math.sin(g.zeit * 7)];
-  if (g.phase === 'gefallen' && !g.ausgang) return ['Death', anteil(1.6)];
+  if (g.phase === 'gefallen' && !gehtAb(g)) return ['Death', anteil(1.6)];
   return [undefined, 0];
 }
 

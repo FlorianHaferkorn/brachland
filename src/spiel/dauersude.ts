@@ -3,7 +3,8 @@
  *
  * Entschieden seit D400/D402: Die Figur hat keine Stufen. Stärker wird sie durch Sude, die die Alte kocht, aus drei
  * Wurzeln von weit oben und einem Teil von einem Verhärteten oder Regenten. Getötet gibt er Mark, das trägt nur Leben.
- * Gereinigt gibt er seinen Abwurf, der trägt Leben oder Ausdauer. Gewöhnliche Tiere heben nie einen Wert.
+ * Gereinigt gibt er seinen Abwurf, der trägt Leben oder Ausdauer. Was ein erlöster Verhärteter gibt, steht in
+ * `content/erloesen.json` (D1802). Gewöhnliche Tiere heben nie einen Wert.
  *
  * Mark und Abwurf liegen nicht im Beutel. Sie folgen aus dem Spielstand (wer besiegt, gereinigt, geheilt ist), so gehen
  * sie nicht verloren und zählen auch für Kämpfe von früher. Gespeichert wird nur, was gekocht ist.
@@ -15,11 +16,12 @@ import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import { reicht, ziehe } from './oekonomie.js';
 import type { Spielstand } from './spielstand.js';
 import type { Tauschzeile } from './tausch.js';
+import { ERLOESEN } from './erloesung.js';
 import { istVerhaertet } from './verhaertete.js';
 
 const B = OEKONOMIE_ROH.brauen;
 type Sud = typeof B.dauersude[number];
-type Sudstand = Pick<Spielstand, 'beutel' | 'besiegt' | 'gereinigt' | 'regenten' | 'geheilt' | 'gebraut'>;
+type Sudstand = Pick<Spielstand, 'beutel' | 'besiegt' | 'gereinigt' | 'regenten' | 'geheilt' | 'gebraut' | 'erloest'>;
 export interface Bossteil { von: string; teil: string }
 
 /** Alle Teile, auch die schon verkochten. Ein geheilter Regent gibt den Abwurf, auch wenn er vorher im Kampf fiel. */
@@ -29,6 +31,7 @@ export function bossteile(s: Sudstand): Bossteil[] {
   for (const id of s.besiegt) if (istVerhaertet(id)) raus.set(id, getoetet);
   for (const id of s.regenten) raus.set(id, getoetet);
   for (const id of [...s.gereinigt.filter(istVerhaertet), ...s.geheilt]) raus.set(id, gereinigt);
+  for (const id of s.erloest ?? []) if (istVerhaertet(id)) raus.set(id, ERLOESEN.bossteil);
   return [...raus].map(([von, teil]) => ({ von, teil }));
 }
 

@@ -5,7 +5,7 @@
  * Läuft in CI und blockt den Merge. Jede Schwelle ist begründet und änderbar —
  * aber nur bewusst, nicht im Vorbeigehen.
  */
-import { HELD_STRAEHNEN, heldGrenze, kreaturVerstoesse, SKELETT, straehnenVerstoesse } from './figurentor.js';
+import { HELD_STRAEHNEN, heldGrenze, kreaturVerstoesse, LIEGEND, SKELETT, straehnenVerstoesse } from './figurentor.js';
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { effektivitaet, schadensfaktor, ELEMENTE, BAND } from '../src/data/schema.js';
@@ -584,9 +584,10 @@ const KORRIDOR: Record<string, { min: number; max: number }> = {
     // D713: Ein Skelett-Modell mit eigenem Lader (`Marionette.tsx`) wird nie mit einem Anbau gefasst (G-131 greift
     // dort nicht). Namentlich geführt, damit kein anderes Modell am Tor vorbeikommt; der Deckel ist gemessen.
     // D715: Liste, Deckel je Datei und Bilderlaubnis stehen in `figurentor.ts`, die Gegenprobe in `tests/figurentor.test.ts`.
-    const starr = dateien.filter(f => !SKELETT.has(f));
+    const starr = dateien.filter(f => !SKELETT.has(f) && !LIEGEND.has(f));
     const skelette = dateien.filter(f => SKELETT.has(f));
     klassen['Kreatur (Modell)'] = starr.map(f => glbTris(join('public/creatures', f)));
+    for (const [f, { dreiecke }] of LIEGEND) if (dateien.includes(f) && glbTris(join('public/creatures', f)) > dreiecke) stop('Kreaturen', `${f}: mehr als ${dreiecke} Dreiecke`);
     if (skelette.length) klassen['Kreatur (Skelett)'] = skelette.map(f => glbTris(join('public/creatures', f)));
     /**
      * Starre Kreaturen: genau POSITION und COLOR_0, sonst nichts (G-131). Der Anbau (D128) wird mit
