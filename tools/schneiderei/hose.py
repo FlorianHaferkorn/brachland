@@ -19,19 +19,21 @@ if __name__ == '__main__':
     sys.path.insert(0, str(HIER))
 
 import fall
+import figur
 import hemd
 import hosenbesatz
 from hosenbesatz import WOLLE, DICKE
 from schnitt import Schnitt, laenge, teile, zwischen
 
-HEMD, SCHAFT, MEHR = .003, .160, .035
-TAILLE, BUND, SCHRITT, UMSCHLAG = 1.044, .040, .240, .026
+MASS, GRUND = figur.tafel('hose'), figur.grund('hose')  # D1767
+HEMD, SCHAFT, MEHR = .003, MASS['schaft'], MASS['mehr']
+TAILLE, SCHRITT = MASS['taille'], MASS['schritt']
+BUND, UMSCHLAG = .040, .026
 LAENGE = TAILLE-SCHAFT+MEHR
 EINSCHLAG = UMSCHLAG/3  # oben eine Maschenreihe nach innen eingeschlagen
 # Maßband um die konvexe Hülle des Standexports, Z=944 und 760 mm.
 # Bei den Schenkeln gilt der größere Wert. Restliche Maße sind Setzungen.
-HUEFTE, SCHENKEL = .88709, .50086
-BUNDWEITE = .846
+BUNDWEITE = MASS['bundweite']
 KANTE = .0085
 # Setzung für den 1,2-mm-Köper anstelle des 2,7-mm-Westenlodens.
 # Diskrete Biegefeder bei gleicher Maschenweite, keine Materialmessung.
@@ -40,26 +42,15 @@ KNICK = 120.  # N/m, Setzung gegen das Durchklappen einzelner Maschen
 # Vom Bund zum Schritt und Saum. Je Reihe Innenkante und Breite einer
 # halben Beinbahn. Die letzten Marken legen den doppelten Umschlag fest.
 SCHNITT = (
-    (0., 0., BUNDWEITE/4),
-    (.050, -.006, .230),
-    (.100, -.012, (HUEFTE+.090)/4),
     # Den Bogen nach innen verlängern. Die Seitennaht läuft von der
     # Hüfte bis zum Schenkel nahezu gerade, ohne Ausladung am Schritt.
-    (.160, -.026, .258),
-    (.195, -.045, .276),
-    (.220, -.066, .296),
-    (SCHRITT, -.086, .315),
-    (.284, -.063, (SCHENKEL+.080)/2),
-    (.360, -.054, .274),
-    (.500, -.031, .242),
-    (.640, -.027, .232),
-    (.765, -.017, .216),
-    (LAENGE-UMSCHLAG, .016, .153),
-    (LAENGE-UMSCHLAG+EINSCHLAG, .016, .153),
-    (LAENGE, .016, .153),
+    *map(tuple, MASS['bein']),
+    *((y, MASS['saum'][0], MASS['saum'][1])
+      for y in (LAENGE-UMSCHLAG, LAENGE-UMSCHLAG+EINSCHLAG, LAENGE)),
 )
+HUEFTMARKE, SCHENKELMARKE, KNIEMARKE, WADENMARKE = (MASS['bein'][k][0] for k in (2,7,9,10))
 # Halbachsen und Mittelpunkte aus dem Stand, je Seite separat.
-KNOECHEL = {-1: (-.123,.040), 1: (.106,.088)}
+KNOECHEL = {-1: tuple(GRUND['knoechel'][0]), 1: tuple(GRUND['knoechel'][1])}
 # Aufstellung von der Schrittspitze zum Stiefel. Werte je (x,y,rx,ry).
 BEIN = (
     (.804, (-.090,-.009,.096,.102), (.101,.016,.095,.102)),
@@ -69,8 +60,8 @@ BEIN = (
     (.460, (-.118,.013,.067,.074), (.110,.075,.066,.074)),
     (.380, (-.118,.028,.066,.071), (.108,.085,.065,.071)),
     (.285, (-.119,.034,.060,.064), (.106,.086,.061,.064)),
-    (SCHAFT+UMSCHLAG, (*KNOECHEL[-1],.046,.052), (*KNOECHEL[1],.046,.052)),
-    (SCHAFT, (*KNOECHEL[-1],.046,.052), (*KNOECHEL[1],.046,.052)),
+    (GRUND['schaft']+UMSCHLAG, (*KNOECHEL[-1],.046,.052), (*KNOECHEL[1],.046,.052)),
+    (GRUND['schaft'], (*KNOECHEL[-1],.046,.052), (*KNOECHEL[1],.046,.052)),
 )
 
 
@@ -141,6 +132,14 @@ def schrittluft(y: float, quer: float) -> float:
     return .014*(1-exp(-weg/.009))*anteil**2
 
 
+def grundhoehe(z: float) -> float:
+    """Höhe am Grundkörper, Bund auf Bund, Schritt auf Schritt, Saum auf Saum."""
+    schritt, grundschritt = TAILLE-SCHRITT, GRUND['taille']-GRUND['schritt']
+    if z >= schritt:
+        return grundschritt+(z-schritt)*GRUND['schritt']/SCHRITT
+    return max(GRUND['schaft'], GRUND['schaft']+(z-SCHAFT)*(grundschritt-GRUND['schaft'])/(schritt-SCHAFT))
+
+
 def zuschnitt() -> Schnitt:
     s = Schnitt()
     mitte = {}
@@ -152,12 +151,12 @@ def zuschnitt() -> Schnitt:
             for y,innen,breite in marken():
                 # Die Mehrlänge liegt beim Anziehen gleichmäßig im unteren
                 # Bein. Der doppelte Rand behält seine ungestauchte Höhe.
-                anteil = min(1.,max(0.,(y-.560)/(LAENGE-UMSCHLAG-.560)))
+                anteil = min(1.,max(0.,(y-MASS['stauch'])/(LAENGE-UMSCHLAG-MASS['stauch'])))
                 z = TAILLE-y+(MEHR+.002)*anteil  # 2 mm Anlegeluft am Schaft
                 n = round(breite/KANTE)
                 flach = [(seite*(innen+breite*i/n),y) for i in range(n+1)]
                 lage = [(x+seite*schrittluft(y,i*breite/n),b,z)
-                        for i,(x,b) in enumerate(viertel(z,seite,vorn,n))]
+                        for i,(x,b) in enumerate(viertel(grundhoehe(z) if MASS is not GRUND else z,seite,vorn,n))]
                 reihe = s.reihe(name,flach,lage,y >= LAENGE-UMSCHLAG-1e-8)
                 if reihen:
                     s.streifen(reihen[-1],reihe)
@@ -165,8 +164,9 @@ def zuschnitt() -> Schnitt:
                     bund[name] = reihe
                 if abs(y-SCHRITT)<1e-8:
                     schritt = len(reihen)
-                if abs(y-.5)<1e-8 or abs(y-.284)<1e-8 or abs(y-.1)<1e-8:
-                    s.wege[{100:'Hüfte',284:'Schenkel',500:'Knie'}[round(1000*y)]+name] = reihe
+                for marke,wort in ((HUEFTMARKE,'Hüfte'),(SCHENKELMARKE,'Schenkel'),(KNIEMARKE,'Knie')):
+                    if abs(y-marke)<1e-8:
+                        s.wege[wort+name] = reihe
                 if abs(y-LAENGE+UMSCHLAG)<1e-8:
                     s.wege['Umschlag'+name] = reihe
                 if abs(y-LAENGE+UMSCHLAG-EINSCHLAG)<1e-8:
@@ -205,7 +205,7 @@ def zuschnitt() -> Schnitt:
         flach = [((radius-h)*sin(i*winkel), (radius-h)*cos(i*winkel)) for i in range(zahl+1)]
         lage = []
         for name,lauf in umlauf:
-            kurve = viertel(TAILLE+h,1 if name.endswith('+') else -1,
+            kurve = viertel(GRUND['taille']+h,1 if name.endswith('+') else -1,
                             name.startswith('Vorder'),zahl//4)
             lage.extend((x,y,TAILLE+h) for x,y in kurve[::lauf][:-1])
         reihe = s.reihe('Bund',flach,lage+[lage[0]],True)
@@ -216,6 +216,10 @@ def zuschnitt() -> Schnitt:
         vorher = reihe
     s.naht('Bund',grund,reihe)
     s.naht('Bundverschluss',*[list(spur) for spur in zip(*enden)])
+    if figur.name() != 'foerster':
+        # Grundriss vom Körper, Höhen aus dem Schnitt der Figur.
+        s.lage = [(*neu[:2],alt[2]) for alt,neu in zip(s.lage,figur.lage(
+            [(x,y,grundhoehe(z)) for x,y,z in s.lage],'stand',rumpf=True))]
     return s
 
 
@@ -225,7 +229,7 @@ def schuh(seite: int):
     Im unteren Teil umschließt eine vereinfachte Kappe den Fuß. Die Neigung
     der Fußachse folgt dem Standexport. Kein Bestandteil des Hosenexports.
     """
-    x,y = KNOECHEL[seite]
+    x,y = MASS['knoechel'][0 if seite < 0 else 1]
     punkte, flaechen = [], []
     n = 64
     # Höhe, Halbachse quer, vordere und hintere Ausladung ab Knöchel.
@@ -234,8 +238,9 @@ def schuh(seite: int):
         (.065,.057,.185,.077), (.087,.052,.109,.068),
         (.108,.047,.061,.060), (.126,.043,.052,.052),
         (.149,.043,.052,.052), (.154,.049,.055,.055),
-        (SCHAFT,.049,.055,.055),
+        (GRUND['schaft'],.049,.055,.055),
     ):
+        z *= SCHAFT/GRUND['schaft']
         start = len(punkte)
         for k in range(n):
             w = 2*pi*k/n
@@ -249,6 +254,15 @@ def schuh(seite: int):
     for k in range(1,n-1):
         flaechen.extend(((0,k+1,k),(start,start+k,start+k+1)))
     return punkte,flaechen
+
+
+def stiefel(seite: int):
+    """Der getragene Stiefel der Figur im Stand (stiefel.mjs), eine Seite."""
+    import json
+    d = json.loads((figur.QUELLE/'stiefel.json').read_text())
+    f = [t for t in d['f'] if all(d['p'][i][0]*seite > 0 for i in t)]
+    neu = {i:k for k,i in enumerate(sorted({i for t in f for i in t}))}
+    return [tuple(d['p'][i]) for i in neu], [tuple(neu[i] for i in t) for t in f]
 
 
 # Setzungen für einen 32 mm breiten, 3 mm dicken Riemen und die Schnalle.
@@ -313,7 +327,7 @@ def anziehen(stand):
     formen['Stand'].value, formen['Bogen'].value = 1., 0.
     stand['haut'] = haut
     for seite,name in ((-1,'rechts'),(1,'links')):
-        p,f = schuh(seite)
+        p,f = stiefel(seite) if MASS.get('stiefel') else schuh(seite)
         o = hemd.objekt('Schaft '+name,np.array(p),np.array(f),[])
         o.hide_render = True
         o.data.materials.append(atelier._material('Schuhleder',(.050,.035,.025),.72))
@@ -444,7 +458,13 @@ def anprobe(stand,s,v,f,radius):
         f'Reibzahl {fall.REIBUNG}, Dämpfung {fall.DÄMPFUNG}/s, dt {dt:.8f} s')
     # Hemd steckt im Bund. Unterhalb des Bauchbands läuft die zusätzliche
     # Kontaktstärke über 60 mm aus. Bezugsmarken bleiben am Stoff.
-    abstand = radius+HEMD*np.clip((stand['p'][:,2]-.940)/.060,0.,1.)
+    abstand = radius+HEMD*np.clip((stand['p'][:,2]-MASS['hemdgrenze'])/.060,0.,1.)
+    if figur.name() != 'foerster':
+        # Auf einem fülligeren Körper liegt die Aufstellung stellenweise in der Haut, der Fall hielte sie dort fest.
+        import anlegen
+        stand['p'],zug = anlegen.anlegen(stand['p'],v,f,np.array(s.flach),lambda q: hemd.abstaende(stand['baum'],q),
+                                         abstand+.0012,monotonic()+60)
+        log(f'Auf Schnittlänge angelegt, Dehnung P95 {np.percentile(zug,95):.2%}, Maximum {zug.max():.2%}')
     stufe(1,'geschlossen im Stand',stand,s,v,f,abstand)
     suche = stand['baum'].find_nearest
     def auflage(q):
@@ -456,7 +476,9 @@ def anprobe(stand,s,v,f,radius):
     saum = v[s.wege['Saum+']+s.wege['Saum-']]
     kontakt = abstand.copy()
     kontakt[saum] -= fall.RESERVE
-    for nr,p,tempo in fall.fall(stand['p'],kontakt,federn,auflage,frist-135,schritte):
+    # Der geschlossene Gürtel klemmt den Bund am Bauch fest. Ohne ihn rutschte er vorn 4 cm unter den Bauch, im Zielbild liegt er waagrecht.
+    halt = np.unique(v[[i for k in range(6) for i in s.wege['Bund'+str(k)]]]) if MASS.get('guertelhalt') else None
+    for nr,p,tempo in fall.fall(stand['p'],kontakt,federn,auflage,frist-135,schritte,halt):
         stand['p'] = p
         log(f'Schritt {nr}/{schritte}, maximale Geschwindigkeit {tempo:.4f} m/s')
         if nr == 0:

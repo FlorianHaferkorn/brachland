@@ -1,6 +1,6 @@
 /**
- * D1656 · node tools/schneiderei/koerper.mjs
- * Der geschlossene MPFB-Grundkörper des Försters (CC0, lokale Daten wie in
+ * D1656, D1767 · node --import tsx tools/schneiderei/koerper.mjs [Ausgabeordner] [foerster|wirt]
+ * Der geschlossene MPFB-Grundkörper der Figur (CC0, lokale Daten wie in
  * koerperbau.mjs), ohne Kleidung, Haar oder Hilfsflächen. Längen in Metern.
  * GLB mit +Y oben und +Z nach vorn, Maße in Blender-Achsen (+Z oben, −Y vorn).
  * Beim Absenken gilt Gewicht Stand = t und Gewicht Bogen = 4 t (1 − t).
@@ -15,15 +15,22 @@ import { BAUTEN, MASSE, baueHaltung, leseBindung, menschlicheMasse } from '../..
 import { BEWOHNER } from '../bewohnerschnitt.mjs';
 import { verdichte } from '../kleidbau.mjs';
 import { baueKoerper } from '../koerperbau.mjs';
+import { wirtkoerper } from './wirtkoerper.mjs';
 
-const plan = BEWOHNER.foerster;
-const bau = 'foersterSchnitt';
+// Je Figur: Bau im Spiel, Grundkörper, Messhöhe der Brust in m, erlaubte Spannen für Brustumfang und Höhe.
+const FIGUREN = {
+  foerster: { bau: 'foersterSchnitt', form: orte => baueKoerper(BEWOHNER.foerster.koerper, orte), brust: 1.33, umfang: [.9, 1.1], hoehe: [1.7, 1.85] },
+  wirt: { bau: 'wirtSchneider', form: wirtkoerper, brust: 1.22, umfang: [.95, 1.2], hoehe: [1.6, 1.75] },
+};
+const wer = process.argv[3] ?? 'foerster', figur = FIGUREN[wer];
+assert(figur, 'Unbekannte Figur ' + wer);
+const plan = BEWOHNER[wer], bau = figur.bau;
 const ausgabe = process.argv[2] ?? '.cache/schneiderei';
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const gelenke = (await io.read(plan.skelett)).getRoot().listSkins()[0].listJoints();
 const nummer = new Map(gelenke.map((g, i) => [g.getName(), i]));
-const koerper = baueKoerper(plan.koerper, new Map(gelenke.map(g => [g.getName(), g.getWorldTranslation()])));
+const koerper = figur.form(new Map(gelenke.map(g => [g.getName(), g.getWorldTranslation()])));
 const { P, F, von } = verdichte(koerper.F.filter((_, i) => koerper.gruppe[i] === 'body'), koerper.P);
 const dreiecke = F.flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]);
 const knochen = gelenke.map(g => {
@@ -90,7 +97,7 @@ async function stand() {
     const Spur = dreh ? T.QuaternionKeyframeTrack : T.VectorKeyframeTrack;
     return new Spur(name + (dreh ? '.quaternion' : '.position'), s.getInput().getArray(), s.getOutput().getArray());
   });
-  const [pose] = baueHaltung([new T.AnimationClip('Idle', -1, spuren)], bindung, 'm', BAUTEN[bau].stand);
+  const [pose] = baueHaltung([new T.AnimationClip('Idle', -1, spuren)], bindung, 'm', BAUTEN[bau]);
   for (const spur of pose.tracks) {
     const [name, feld] = spur.name.split('.');
     if (name !== 'root') gelenk(name)[feld].fromArray(spur.values);
@@ -176,9 +183,10 @@ function umfang(punkte, hoehe) {
 }
 
 // Messhöhe als Setzung am vordersten Brustpunkt unter der Achsel.
-masse.brusthoehe = 1.33;
+masse.figur = wer;
+masse.brusthoehe = figur.brust;
 masse.brustumfang = umfang(A, masse.brusthoehe);
-assert(masse.brustumfang > .9 && masse.brustumfang < 1.1);
+assert(masse.brustumfang > figur.umfang[0] && masse.brustumfang < figur.umfang[1], 'Brustumfang ' + masse.brustumfang);
 let groessterFehler = 0;
 for (const [seite, zwischen] of [[masse, halb], [rechts, halbRechts]]) for (let schritt = 0; schritt <= 100; schritt++) {
   const t = schritt / 100;
@@ -187,9 +195,9 @@ for (const [seite, zwischen] of [[masse, halb], [rechts, halbRechts]]) for (let 
     const hub = new T.Vector3(...zwischen[name]).sub(start.clone().lerp(ende, .5));
     return start.lerp(ende, t).addScaledVector(hub, 4 * t * (1 - t));
   };
-  for (const [start, ende, soll] of [['schulter', 'ellenbogen', MASSE.m.oberarm], ['ellenbogen', 'handgelenk', MASSE.m.unterarm]]) {
+  for (const [start, ende, soll] of [['schulter', 'ellenbogen', 'oberarm'], ['ellenbogen', 'handgelenk', 'unterarm']]) {
     const weg = punkt(ende).sub(punkt(start));
-    const fehler = Math.abs(weg.length() - soll * BAUTEN[bau].arm);
+    const fehler = Math.abs(weg.length() - (BAUTEN[bau].masse?.[soll] ?? MASSE.m[soll]) * BAUTEN[bau].arm * (BAUTEN[bau].mal ?? 1));
     groessterFehler = Math.max(groessterFehler, fehler);
     if (schritt % 50 === 0) assert(fehler < 1e-5);
     if (!schritt) assert(Math.abs(weg.angleTo(new T.Vector3(0, 0, -1)) - Math.PI / 4) < 1e-5);
@@ -249,7 +257,7 @@ async function pruefe(glb) {
       return p;
     });
     const hoehe = new T.Box3().setFromPoints(punkte).getSize(new T.Vector3()).y;
-    assert(hoehe > 1.7 && hoehe < 1.85);
+    assert(hoehe > figur.hoehe[0] && hoehe < figur.hoehe[1], 'Höhe ' + hoehe);
     let volumen = 0;
     for (let i = 0; i < index.length; i += 3) {
       const a = punkte[index[i]], b = punkte[index[i + 1]], c = punkte[index[i + 2]];

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Reihengarten } from '../src/data/reihengarten.js';
 import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
 import { Reihenende, Hausblatt, FigurenwahlDaten, KampfflussDaten, KampfprobeDaten, AktionsblickDaten, HauszugangDaten, KamerafahrtDaten, Clipmarken, Haltestellen, Strassenpunkte, GegnersinnDaten } from '../src/data/schema.js';
-import { Bewohner, Gespraech, LebendigDaten } from '../src/data/schema.js';
+import { Bewohner, Gespraech, Koerpergroessen, LebendigDaten } from '../src/data/schema.js';
 import { Heftnotizen, Kartenzeichnung } from '../src/data/schema.js';
 import { KREATUR_DER_ART } from '../src/kampf/kampfende.js';
 import { pruefeBewohner, pruefeGespraech, pruefeWanderfigur, type Bestand } from '../src/bewohner/pruefung.js';
@@ -324,6 +324,15 @@ console.log('\nLaufzeit der Bewegung (D457, nur Darstellung):');
   } else {
     const u = r.data.uebergang;
     console.log(`  ✓ figurlaufzeit.json: ${Object.keys(u).length} Übergangsarten, ${Math.min(...Object.values(u)) * 1000}–${Math.max(...Object.values(u)) * 1000} ms`);
+  }
+}
+
+{
+  const r = Koerpergroessen.safeParse(JSON.parse(readFileSync('content/koerpergroessen.json', 'utf8')));
+  if (!r.success) {
+    console.log(`  ✗ koerpergroessen.json: ${r.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`); fehler++;
+  } else {
+    console.log(`  ✓ koerpergroessen.json: ${Object.entries(r.data.groessen).map(([n, g]) => `${n} ${g.groesse} m`).join(', ')}`); ok++;
   }
 }
 

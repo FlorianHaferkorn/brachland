@@ -10,7 +10,10 @@ from time import monotonic
 import traceback
 
 HIER = Path(__file__).resolve().parent
-QUELLE = HIER.parents[1] / '.cache/schneiderei'
+if str(HIER) not in sys.path:
+    sys.path.insert(0, str(HIER))
+import figur
+from figur import QUELLE  # Ordner und Maße der Figur (D1767)
 FALL, WECHSEL, SETZEN = 14, 64, 28  # Setzung bei 30 Bildern/s
 SCHWERKRAFT = 9.81  # m/s², Auftrag
 HAUTABSTAND, STOFFABSTAND = .001, .001  # m, numerische Kontaktabstände
@@ -265,6 +268,7 @@ def fertigstellen(s, stand):
         stoffbaum = BVHTree.FromPolygons(punkte.tolist(),dreiecke.tolist(),all_triangles=True)
         return lambda orte: abstaende(stoffbaum,orte)
 
+    np.save(AUSGABE/'vor-setzen.npy',p)  # für Proben am Kragen ohne neuen Fall
     q = setzen(p,s,v,f,haut,hindernis,FRIST-105)
     luft = (haut(q[v[s.teile['Steg']]])[0]-DICKE)*1000
     log(f'Luft am Steg innen {luft.min():.2f} bis {luft.max():.2f} mm, '
@@ -388,10 +392,17 @@ def anprobe(s: Schnitt, stand: dict):
         if not (.01 <= abweichung <= .04 if n.kugel else abs(abweichung) <= .02):
             raise ValueError(f'{n.name} Länge um {abweichung:.1%} verschieden')
     stand['p'] = p
+    if figur.name() != 'foerster':
+        # D1767: Die Nähte liegen schon aufeinander, das Heften entfällt.
+        baum = hautbaum(stand['haut'])
+        q, zug = anlegen.anlegen(vereinige(p,v), v, f, flach, lambda o: abstaende(baum,o), .006, monotonic()+60)
+        log(f'Auf Schnittlänge angelegt, Dehnung P95 {np.percentile(zug,95):.2%}, Maximum {zug.max():.2%}')
+        stand['p'] = p = q[v]
     stufe(1, 'angelegt', s, stand)
     log(f'{len(stiche)} lose Nähkanten, Heften ohne Schwerkraft auf dem Nähtisch')
     try:
-        durchgang(s, stand, f, s.doppelt, np.column_stack((flach,np.zeros(len(flach)))), masse, stiche)
+        if figur.name() == 'foerster':
+            durchgang(s, stand, f, s.doppelt, np.column_stack((flach,np.zeros(len(flach)))), masse, stiche)
     except Startfehler as fehler:
         # Kein verwertbarer Schritt mit flacher Ruheform. Nur für diese kurze
         # Montage die Anlegelage als unbelastet behandeln. Beim Fall gelten
@@ -505,7 +516,8 @@ def hauptlauf():
 def werkstatt(start, protokoll):
     """Gemeinsame Blender-Helfer erst beim Aufruf im Atelier laden."""
     global bpy, np, Vector, BVHTree, atelier, DICKE, GEWICHT, Schnitt, zuschnitt
-    global SZENE, START, PROTOKOLL
+    global SZENE, START, PROTOKOLL, anlegen
+    import anlegen
     START, PROTOKOLL = start, protokoll
     import bpy
     import numpy as np

@@ -18,11 +18,11 @@ owns: *.test.ts
 | Deine Aufgabe ist … | Lies |
 |---|---|
 | D1711 · Werkzeuggriff, Werkstückkontakt, Ablage und Freigabe der Modelle. | `werkstattaufnahme.test.ts` |
-| D1711 · Clipbindung aller sechs Gestalten, Werkbank, Finger, Mixerübergabe und Gespräch. Hängende Hände neben der Kleidung, verschränkte Arme aus der geprüften Haltung (D1739). | `lebendigclips.test.ts` |
+| D1711 · Clipbindung aller sechs Gestalten, Werkbank, Finger, Mixerübergabe und Gespräch. | `lebendigclips.test.ts` |
 | D1711 · Auswahl nach Kleidung und Ort, 90 s Ruheanteil, Pausen, Einzel- und Paarsperre sowie Zuwenden. | `lebendig.test.ts` |
 | D1709/D1710 · 48 Phasen am gepackten Schneider-Förster und der Schmiedin. Dreiecksabstände einschließlich verdeckter Hemdflächen, Auflage der Feile und Handfreiheit. | `standstoff.test.ts` |
 | D1709 · Standclips, Sohlentreue, Schwerpunkt, Stützlast, Hand- und Stoffkontakte, Gelenkgrenzen, Armumfänge, Ellbogenvolumen und unveränderte Punktpuffer an sechs Bewohnern. Mit `--tempo` zusätzlich CPU-Grenze von 0,1 ms je Figur. | `standhaltung.test.ts` |
-| D1735 bis D1739 · Der Wirt im umgepassten Schnitt: Schalter, Kragen auf der Weste und am Hals, Taschen, Ausschnitt, Spitzen und Ruhehaltungen. Dazu die Gewichte der Schürze der Magd ohne Sprung. | `wirtschneider.test.ts` |
+| D1735/D1736/D1767 · Der Wirt in seiner Kleidung: Schalter, Kragen auf der Weste, Ausschnitt, Spitzen, Ruhehaltungen, Ärmelbesatz am Arm. | `wirtschneider.test.ts` |
 | D1710 · Kragenmaße, Naht, Öffnung, Spitzenauflage, Knöpfe und Durchblick am V des gepackten Schneider-Modells | `kragen.test.mjs` |
 | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
 | D1721 · Reihenende 1018 mit Scanbruch, Laibung und Schwelle, Efeu am Holz, Stammhüllen, Kraut und freiem Weg. D1730 · Himmelsraster und Stoffe des Vorlagenlaubs | [reihenbau.test.py](reihenbau.test.py), [Steildach](reihendach.test.py), [wandefeu.test.py](wandefeu.test.py), `reihengarten.test.ts` |
@@ -322,6 +322,7 @@ owns: *.test.ts
 | `waffenhand.test.ts` | D785 · Waffen bleiben unter React StrictMode in der Hand, keine doppelte Körperkopie. |
 | `gelenke.test.ts` | D1485–D1489 · Kniebreite und Rundung, Ellbogenspitze, Umfang, Volumen, Orientierung, Ruhe, Nähte und Kleidungsabstand bei Beugung, Übergang bis 18 m in beiden Richtungen. |
 | `unterarm.test.ts` | D1351 · Zwischenknochen im Unterarm: Ruhelage unverändert, 50 bis 130° Handdrehung schnüren den Ärmel nicht ein, kein Umschlag, Klone folgen der eigenen Hand. |
+| `koerperbild.test.ts` | D1769 · Proportionen gegen das Zielbild, höchstens 1,5 % der Körpergröße, nah und fern, Gegenprobe mit abgesenkten Schultern, Größe aus den Daten |
 | `koerpermass.test.ts` | D1400 · Gelenkabstände auf den Zielmaßen, Ecken folgen ihren Knochen, Sohlen am Boden, Knie unter 22°, Hände offen; zweimal anlegen und Klone ändern nichts, Waffenclips bleiben. D1573 prüft getrennte Standbreiten und Fingerbeugung von Förster und Probe. D1575 prüft Daumenabstand, Kuppenabstände und Fingerfächer im Stand in beiden Proben. Alle übrigen Spuren bleiben gleich. |
 | `griff.test.ts` | D1327 · Griffdaten vollständig und menschlich, linke Faust auf dem Stiel, gelöst ist alles wie im Clip, Haut bleibt in Ruhe unverändert. |
 | `flamme.test.ts` | D1381: Farbton der Flamme weit weg vom Befall, Glut kühlt ab, Massstab und Freigang des Abflammgeräts. |

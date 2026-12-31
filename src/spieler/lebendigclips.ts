@@ -493,15 +493,18 @@ function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<type
  * Finger kommen deshalb aus der am angezogenen Förster geprüften Haltung (D1690), fest am Brustkorb. Atmung, Rumpf, Kopf und Beine bleiben. */
 const AUFGELEGT = /^(clavicle|upperarm|lowerarm|hand|(thumb|index|middle|ring|pinky)_0[123])_[lr]\.quaternion$/;
 /** Der Ärmel des Wirts sitzt anders als am Förster. Kleinste Drehung um die Querachse in Grad (Handgelenk, je Fingerglied), mit der die linke Hand wieder aufliegt. */
-export type Handanlage = { hand: number; index: number; middle: number; ring: number; pinky: number; thumb: number };
+/** Grad. `arm`: Zusatzdrehung X, Y, Z des linken Arms, wenn der rechte Ärmel dicker ist als beim Vorbild der Haltung (D1767). */
+export type Handanlage = { arm?: { upperarm: number[]; lowerarm: number[]; hand: number[] }; hand: number; index: number; middle: number; ring: number; pinky: number; thumb: number };
 function aufgelegt(clip: T.AnimationClip, bank: T.AnimationClip[], anlage?: Handanlage) {
   const quer = new T.Vector3(1, 0, 0), beuge = new T.Quaternion();
   const vorlage = new Map(bank.find(c => c.name === 'Idle_Ruhig')?.tracks.map(t => [t.name, t]));
   return new T.AnimationClip(clip.name, clip.duration, clip.tracks.map(t => {
     const ruhe = AUFGELEGT.test(t.name) && vorlage.get(t.name);
     if (!ruhe) return t;
-    const teil = anlage && /^(hand|thumb|index|middle|ring|pinky)(_0[123])?_l\./.exec(t.name)?.[1] as keyof Handanlage | undefined;
+    const teil = anlage && /^(hand|thumb|index|middle|ring|pinky)(_0[123])?_l\./.exec(t.name)?.[1] as Exclude<keyof Handanlage, 'arm'> | undefined;
+    const arm = anlage?.arm?.[/^(upperarm|lowerarm|hand)_l\./.exec(t.name)?.[1] as 'hand'];
     const q = new T.Quaternion().fromArray(ruhe.values as unknown as number[]);
+    if (arm) q.multiply(new T.Quaternion().setFromEuler(new T.Euler(...(arm.map(g => g * Math.PI / 180) as [number, number, number]))));
     if (anlage && teil) q.multiply(beuge.setFromAxisAngle(quer, anlage[teil] * Math.PI / 180));
     return new T.QuaternionKeyframeTrack(t.name, [0], q.toArray());
   }));

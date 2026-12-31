@@ -5,6 +5,8 @@ Alle nicht am Modell abgenommenen Maße sind Setzungen für die erste Anprobe.
 from dataclasses import dataclass
 from math import cos, dist, hypot, pi, sin, sqrt
 
+import figur
+
 KANTE = .006
 GEWICHT = .180  # kg/m², Auftrag
 MEHR = .025
@@ -23,15 +25,19 @@ Punkt = tuple[float, float, float]
 def kragenmasse(anzahl: int) -> list[tuple[float, float]]:
     """Streifenbreiten in m je Nahtmarke, Setzungen nach Flos Arbeitshemd."""
     masse = []
+    M = figur.tafel('hemd')
+    # Beim offen getragenen Kragen beginnt das Blatt erst neben dem V, davor nur die umgelegte Stegkante.
+    beginn = round(M['blattbeginn']/M['halslaenge']*(anzahl-1))
     for i in range(anzahl):
+        rand = min(i,anzahl-1-i)-beginn
         vorn = abs(2*i/(anzahl-1)-1)
         hinten = (1-vorn**2)**3
         steg = .029 + .007*hinten
         # 10 mm über den Steg hinaus, im Nacken 2 mm zusätzlich für
         # die Rundung über der Schulter. Nur vorn auf 64 mm verlängern.
         breite = steg + .010 + .002*hinten
-        spitze = max(0., 1-min(i,anzahl-1-i)/SPITZENSTICHE)
-        kragen = breite + (.064-breite)*spitze**2
+        spitze = max(0., 1-rand/SPITZENSTICHE)
+        kragen = breite + (M['kragenspitze']-breite)*spitze**2 if rand >= 0 else .007
         masse.append((steg, kragen))
     return masse
 
@@ -170,24 +176,31 @@ class Schnitt:
 
 def zuschnitt(m):
     s = Schnitt()
+    # D1767: `M` schneidet den Stoff für die Figur zu, `G` stellt ihn am Förster auf.
+    M, G = figur.tafel('hemd'), figur.grund('hemd')
     schulter, elle, hand = (m[k] for k in ('schulter', 'ellenbogen', 'handgelenk'))
     arm = dist(schulter, elle) + dist(elle, hand)
     # Länge außen am Schulterdach, über dem Gelenk 30 mm länger als die Knochenachse.
     s.aermellaenge = arm + .030 + MEHR
     # Zwei gegenläufige 12-mm-Tiefen in der Rückenmitte verbrauchen zusammen 48 mm.
-    viertel = (m['brustumfang'] + .14 - .048) / 4
+    viertel = (M['leib'] + M['mehrweite'] - .048) / 4
     # 15 mm tiefer als D1658. Den Saum dabei auf gleicher Höhe lassen.
-    achsel, saum = .289, .697
-    achselhoehe = 1.578 - achsel
+    achsel, saum, tief, schulterende = M['achsel'], M['saum'], M['schulterfall'], M['schulter']
+    achselhoehe = 1.578 - G['achsel']
+    rumpflaenge = G['saum']-G['achsel']
     schulterhoehe = 1.482
     reihen, passe = 49, 22
     unterteil = round((saum-achsel)/.0053)
+    # Zugabe über dem Schulterblatt. Ohne sie lag die Passe am Förster bis 37 % gedehnt (hemd-r8).
+    def passenbogen(u):
+        a = min(1., max(0., (u-.40)/.60))
+        return M['passe']*(1-a*a*(3-2*a))
     breite = round(viertel / KANTE)
     hals, armloch, rand, mitte, seiten = {}, {}, {}, {}, {}
     # Nach außen ausrunden, damit das Armloch unten flacher in die
     # Ärmelnaht mündet und dort weniger Stoff in einem Punkt zusammenläuft.
-    achselkurve = teile([(.232 - .018*sin(pi*t) + (viertel-.232)*t**3,
-                           .039 + (achsel-.039)*t + .170*t**7*(1-t)) for t in (i/300 for i in range(301))], reihen)
+    achselkurve = teile([(schulterende - .018*sin(pi*t) + (viertel-schulterende)*t**3,
+                           tief + (achsel-tief)*t + .170*t**7*(1-t)) for t in (i/300 for i in range(301))], reihen)
 
     def loch(vorn, t):
         # Freiraum zwischen Schulterdach und Achsel, rings um den Oberarm.
@@ -198,13 +211,13 @@ def zuschnitt(m):
     def rumpf(vorn, u, t):
         # Elliptische Aufstellung mit Platz für Becken und Gesäß.
         return ((.191 - .010*t)*sin(u*pi/2), .008 + .004*t + .021*u*u*(1-t)**3 +
-                (-1 if vorn else 1)*(.150 - .004*t)*cos(u*pi/2), achselhoehe - (saum-achsel)*t)
+                (-1 if vorn else 1)*(.150 - .004*t)*cos(u*pi/2), achselhoehe - rumpflaenge*t)
 
     for vorn in (True, False):
         # Auch am Körper die Stiche entlang des Bogens gleichmäßig verteilen.
         loch3 = teile([loch(vorn, i/300) for i in range(301)], reihen)
         # Vorderer Hals tiefer, hinterer flacher. Schulterlinie in beiden Schnitten gleich.
-        bogen = [(.082*a, (.085 if vorn else .035)*(1-a*a))
+        bogen = [(M['hals']*a, (M['halstiefe'] if vorn else M['nackentiefe'])*(1-a*a))
                  for a in (i/200 for i in range(201))]
         nh = 18
         oben = teile(bogen, nh) + teile([bogen[-1], achselkurve[0]], breite-nh)[1:]
@@ -244,6 +257,8 @@ def zuschnitt(m):
                         y += h*(saum-achsel)
                         # Die inneren Maschenreihen dem Bogen anpassen.
                         # Außenkante und Nahtlängen bleiben unverändert.
+                        if not vorn and not ruecken:
+                            y += passenbogen(i/breite)*j/passe
                         y += .003*min(1., (breite-i)/1.5)*u**6*max(0.,1-abs(j-reihen)/8)
                         p = zwischen(oben3[i], rumpf(vorn, u, h), t)
                         # 14 mm Seitenrundung auf den letzten 90 mm auslaufen
@@ -317,6 +332,7 @@ def zuschnitt(m):
                     letzte = r
             mitte[k], armloch[k], seiten[k] = spalte, aussen[:reihen+1], aussen[reihen:]
             rand['Saum', *k] = letzte
+    s.lage = figur.lage(s.lage, 'a', rumpf=True)
     s.naht('Knopfleiste', mitte[True,1][OEFFNUNG:], mitte[True,-1][OEFFNUNG:])
     s.wege['Mitte'] = mitte[True,1][OEFFNUNG:]
     for vz, z in ((1,'+'), (-1,'-')):
@@ -336,18 +352,21 @@ def zuschnitt(m):
     # kehren die Reihenfolge der Ecken jeweils einmal um.
     um = {i for name in ('Vorderteil-', 'Ärmel-', 'Manschette-', 'Steg', 'Kragen')
           for i in s.teile[name]}
-    um.update(i for name in ('Passe', 'Rücken') for i in s.teile[name] if s.lage[i][0] > 0)
+    # Nach dem flachen Schnitt, nicht nach der Lage: Eine Figur steht selten auf den Millimeter in der Mitte.
+    um.update(i for name in ('Passe', 'Rücken') for i in s.teile[name] if s.flach[i][0] > 0)
     s.flaechen = [(a,c,b) if b in um or a in um or c in um else (a,b,c)
                    for a,b,c in s.flaechen]
     return s
 
 
 def _aermel(s, vz, z, schulter, hand, arm, vorn, hinten, passe, ruecken):
+    M = figur.tafel('hemd')
+    weite = M['aermel']
     # Kugelhöhe aus Bogenlänge lösen. Die 2,5 % Einhalteweite liegen im Schnitt.
     ziel, n = s.mass(vorn)*1.025, len(vorn)-1
 
     def kurve(h):
-        return teile([(.210*t, h*(1-cos(pi*t))/2) for t in (i/240 for i in range(241))], n)
+        return teile([((weite/2+.013)*t, h*(1-cos(pi*t))/2) for t in (i/240 for i in range(241))], n)
 
     a, b = 0., .30
     for _ in range(24):
@@ -374,8 +393,8 @@ def _aermel(s, vz, z, schulter, hand, arm, vorn, hinten, passe, ruecken):
 
     # Erster Streifen bis zum Oberarm. Das flache Bogenmaß geht stetig
     # in die gerade Stoffbahn über, die räumliche Armkugel in den Ärmel.
-    quer, weg_oben = .300, .245
-    m = round(.394/KANTE)
+    quer, weg_oben = M['oberarm'], M['oberarm']-.055
+    m = round(weite/KANTE)
     anzahl = round((quer-h/2)/KANTE)
     for j in range(anzahl+1):
         t = j/anzahl
@@ -386,7 +405,7 @@ def _aermel(s, vz, z, schulter, hand, arm, vorn, hinten, passe, ruecken):
             l = min(int(u*2*n), 2*n-1)
             f = u*2*n-l
             p = zwischen(kopf[l], kopf[l+1], f)
-            xy.append(zwischen(p, (.394*(u-.5), quer), t))
+            xy.append(zwischen(p, (weite*(u-.5), quer), t))
             q = zwischen(s.lage[loch[l]], s.lage[loch[l+1]], f)
             xyz.append(zwischen(q, ring(u, weg_oben, .065), t))
         r = s.reihe('Ärmel'+z, xy, xyz)
@@ -410,7 +429,7 @@ def _aermel(s, vz, z, schulter, hand, arm, vorn, hinten, passe, ruecken):
     for j in range(1,reihen+1):
         t = j/reihen
         # Bis zum Ellenbogen weit, dann zum Handgelenk einziehen.
-        umfang = .394 - (.394-manschette-8*KANTE)*t**1.85
+        umfang = weite - (weite-manschette-8*KANTE)*t**1.85
         k = round(umfang/KANTE)
         spalt = .045*max(0, 1-abs(2*(reihen-j)/schlitz-1))
         weg = weg_oben+t*(arm-.008-BUND-weg_oben)

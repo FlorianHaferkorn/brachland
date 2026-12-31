@@ -339,7 +339,7 @@ owns: *.ts, *.tsx
 | `spieler/videoclips.ts` | D953 · Bewegungen nach echten Aufnahmen, Vorgabe seit D1246, Schalter `?videoclips=0`, und Auswahl der Parade nach dem Angriff (`deckungsart`: tief gegen Bisse, rechts oder hoch gegen Menschen). Nur das Bild, keine Kampfregel. |
 | `spieler/webstoff.ts` | D769 · Grobes, verwittertes Gewebe über dem Jackenbild der feinen Brachgängerin: Kachel im AO-Platz auf zweiter UV-Spur, Relief und Abrieb im Shader; läuft unter acht Bildpunkten je Faden aus (D1403). |
 | `spieler/schneiderstoff.ts` | D1690 · Förster unter `?schneider=1`, lokale Nah- und Fernfassung über `spieler/held.ts`. Gebackener Atlas, Stoffmaske, optionale Scans im Fadenlauf, Innenstoff und separate Stiefel mit dem bisherigen Lagenstoff. Stand in `?stube=dorf-foerster&schneider=1`. |
-| `spieler/lebendigclips.ts` | D1711 · Lädt die 30-Hz-Daten aus `../public/figuren/held/lebendig.bin`, überträgt die Drehungen auf die Bindung der Bewohner und setzt die Füße. Hängende Arme weichen dem am Modell gemessenen Umriss von Schürze, Rock und Hose aus, verschränkte Arme kommen aus der geprüften Haltung `Idle_Ruhig` (D1739). |
+| `spieler/lebendigclips.ts` | D1711 · Lädt die 30-Hz-Daten aus `../public/figuren/held/lebendig.bin`, überträgt die Drehungen auf die Bindung der Bewohner und setzt die Füße. |
 | `spieler/werkstattaufnahme.ts` | D1711 · Bindet Feile, Hammer und Säge an die Griffspur der Schmiedin und prüft den Kontakt am ruhenden Rohling. |
 | `spieler/bewohneraufnahme.ts` | D1711 · Spielt die Aufnahmen in der Stube und im Freien, Blick bei Ansprache. |
 | `spieler/bewohnerclips.ts` | D921 · Clipbank für Bewohner mit eigenem Modell: lockere Hände, Gang und Stand mit zwei Eimern, welche Tätigkeit welchen Clip spielt. |

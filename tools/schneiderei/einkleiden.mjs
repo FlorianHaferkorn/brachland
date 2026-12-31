@@ -140,6 +140,14 @@ function regel(zonen, p) {
 // Setzungen für die Übergangsbreite, keine Dehnungsgarantie.
 function glaetteGefalle(teile, naht) {
   const bedingungen = [];
+  // Am Hals läuft die Knopfleiste auf null Dicke aus, dort liegen Ecken aufeinander (Wirt: 16 von 1269, D1767). Höchstens 1,5 % je Teil.
+  for (const t of teile) {
+    if (/knopf|knoepfe/.test(t.name)) continue;
+    const I = []; for (let i = 0; i < t.I.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => t.punkte[t.I[i + k]].p); if (b.clone().sub(a).cross(c.clone().sub(a)).length() > 1e-12) I.push(t.I[i], t.I[i + 1], t.I[i + 2]); }
+    const leer = (t.I.length - I.length) / 3; if (!leer) continue;
+    assert(leer <= t.I.length / 3 * .015, `${leer} entartete Dreiecke in ${t.name}`);
+    console.log('Entartet und entfernt', t.name, leer); t.I = I;
+  }
   for (const e of naht.values()) e.w = new Map(e.b.map(k => [k, new Map(e.g).get(k) ?? 0]));
   for (const t of teile) {
     if (/knopf|knoepfe/.test(t.name)) continue;
@@ -366,7 +374,7 @@ export async function skelett(d, bau = BAU) {
       const Spur = dreh ? T.QuaternionKeyframeTrack : T.VectorKeyframeTrack;
       return new Spur(c.getTargetNode().getName() + (dreh ? '.quaternion' : '.position'), s.getInput().getArray(), s.getOutput().getArray());
     });
-    const [pose] = baueHaltung([new T.AnimationClip(clip, -1, spuren)], bindung, 'm', BAUTEN[bau].stand);
+    const [pose] = baueHaltung([new T.AnimationClip(clip, -1, spuren)], bindung, 'm', BAUTEN[bau]);
     for (const spur of pose.tracks) {
       const [name, feld] = spur.name.split('.');
       if (name !== 'root') knochen[nr.get(name)][feld].fromArray(spur.createInterpolant().evaluate(zeit * pose.duration));
@@ -761,7 +769,7 @@ function teileBogen(t) {
 // In R3 endet die Lodennaht bereits auf Gürtelhöhe. Zwischen ihren beiden
 // freien Kanten einen Zwickel einsetzen. Rundung der Achsel aus dem
 // tiefsten Ansatz der Ärmelkugel (Setzung 50 mm Luft, Maße in m).
-function seitenteile(teile) {
+function seitenteile(teile, eigen) {
   function rand(t) {
     const frei = new Set();
     for (let i = 0; i < t.I.length; i += 3) for (let k = 0; k < 3; k++) {
@@ -769,16 +777,18 @@ function seitenteile(teile) {
       if (!frei.delete(b + '/' + a)) frei.add(a + '/' + b);
     }
     const p = Array.from(frei, k => t.P[Number(k.split('/')[0])]);
-    return p.filter(p => p.y > 1 && p.y < 1.28 && Math.abs(p.x + .014) > .12).sort((a, b) => a.y - b.y);
+    return p.filter(p => p.y > 1 && p.y < (eigen ? 1.34 : 1.28) && Math.abs(p.x + .014) > .12).sort((a, b) => a.y - b.y);
   }
+  // Auf dem eigenen Körper gefallen (D1767): Der Zwickel liegt 4 mm über dem Hemd, das dort nicht eingedrückt wird.
+  const leinen = eigen && (() => { const P = [], I = []; for (const t of teile) if (/^hemd-(vorderteil|ruecken)/.test(t.name)) { for (const i of t.I) I.push(P.length + i); P.push(...t.P); } return baum(P, I); })();
   for (const [seite, vorzeichen] of [['m', 1], ['p', -1]]) {
     const bahn = name => teile.find(t => t.name === name + '-' + seite);
     const ruecken = bahn('weste-ruecken'), vorn = rand(bahn('weste-vorderteil')), hinten = rand(ruecken);
     const naht = vorn.findLast(a => hinten.some(b => a.distanceToSquared(b) < 1e-12));
-    assert(naht && naht.y < 1.11, 'Erwartete Seitennaht am Loden fehlt');
+    assert(naht && naht.y < (eigen ? 1.21 : 1.11), 'Erwartete Seitennaht am Loden fehlt');
     const ansatz = bahn('hemd-vorderteil').P;
     const achsel = Math.min(...bahn('hemd-aermel').P.filter(p => ansatz.some(a => a.distanceToSquared(p) < 1e-12)).map(p => p.y));
-    assert(achsel > 1.25 && achsel < 1.30, 'Ärmelansatz fehlt');
+    assert(achsel > 1.25 && achsel < (eigen ? 1.33 : 1.30), `Ärmelansatz fehlt oder liegt falsch: ${achsel.toFixed(3)} m`); // Wirt 1,303 m (D1767)
     const oben = achsel - .050;
     const kante = a => a.filter(p => p.y > naht.y + 1e-5 && p.y <= oben + .039);
     const links = kante(vorn), rechts = kante(hinten);
@@ -802,7 +812,10 @@ function seitenteile(teile) {
           // Engstelle im Stand zwischen Leinen und Ellbogenfalte.
           // Je Seite ca. 165 mm halbe Weite um die Körpermitte x=-14 mm.
           const ziel = (vorzeichen > 0 ? .152 : .179) - .006 * stufe(1.165, 1.22, y);
-          p.x = vorzeichen * ziel;
+          if (leinen) {
+            const h = leinen.raycast(new T.Ray(new T.Vector3(-.014, p.y, p.z), new T.Vector3(vorzeichen, 0, 0)), T.DoubleSide).map(h => h.point.x * vorzeichen);
+            if (h.length) p.x = vorzeichen * T.MathUtils.clamp(Math.max(...h) + .004, Math.abs(p.x) - .02, Math.abs(p.x) + .03);
+          } else p.x = vorzeichen * ziel;
           punkte.push(p);
         }
       }
@@ -840,15 +853,16 @@ function seitenteile(teile) {
   // Unter dem Zwickel die verdeckten Falten um bis zu 27 mm vorn und
   // 22 mm hinten einlegen (Setzungen aus der Kontaktprobe). Die Ansatznaht
   // des Ärmels und dessen gesamte Außenform bleiben dabei stehen.
-  for (const t of teile) if (/^hemd-(vorderteil|ruecken)/.test(t.name)) for (const p of t.P) {
+  for (const t of teile) if (!eigen && /^hemd-(vorderteil|ruecken)/.test(t.name)) for (const p of t.P) {
     const f = stufe(1.101, 1.160, p.y) * (1 - stufe(1.23, 1.264, p.y))
       * stufe(-.083, -.028, p.z) * (1 - stufe(.025, .075, p.z)) * stufe(.115, .151, Math.abs(p.x + .014));
     p.x -= Math.sign(p.x) * f * (.027 - .005 * stufe(-.018, .008, p.z));
   }
 }
 
-function passform(teile, von, rig, alt) {
-  const beine = beinlage(von, rig.bein, rig, alt);
+/** `eigen`: Die Kleidung ist auf dem Körper der Figur selbst gefallen (D1767). Die Korrekturen für den Förster entfallen. */
+function passform(teile, von, rig, alt, eigen) {
+  const beine = eigen ? null : beinlage(von, rig.bein, rig, alt);
   function lege(p, hemd, faden, name) {
     if (name.startsWith('hose-') && p.y < .99) { beine[Number(p.x > 0)](p, faden, name); return p; }
     if (name?.startsWith('weste-') && p.y < 1.15) {
@@ -911,7 +925,7 @@ function passform(teile, von, rig, alt) {
       for (const n of t.N) n.negate();
     }
     for (const [i, p] of t.P.entries()) {
-      if (t.art === 'hemd' && p.y < 1.11) continue;
+      if (eigen || t.art === 'hemd' && p.y < 1.11) continue;
       const hemd = t.art === 'hemd';
       const achse = k => {
         const q = p.clone(); q[k] += .00001;
@@ -938,7 +952,7 @@ function passform(teile, von, rig, alt) {
         p.x += .0016 * griff;
       }
     }
-    if (t === kragen || t.name.startsWith('hose-') && t.P.some(p => p.y < .43)) {
+    if (!eigen && (t === kragen || t.name.startsWith('hose-') && t.P.some(p => p.y < .43))) {
       // Die nachgeformten Bahnen können im Radius fast konstant sein.
       // Für ihre Beleuchtung die wirklichen Flächennormalen verwenden.
       const g = baum(t.P, t.I).geometry;
@@ -947,11 +961,11 @@ function passform(teile, von, rig, alt) {
     }
     if (t.name === 'hemd-ruecken') t.I = [...vereinfache(t.P.flatMap(p => p.toArray()), t.I, 1150, true)];
   }
-  rueckenAnlegen(teile);
+  if (!eigen) rueckenAnlegen(teile);
   // Den Loden an der Schulterecke über den Ärmelkopf runden.
   // Die vordere Armlochkante liegt im Schnitt stellenweise 39 mm
   // vor dem Hemd. Gleiche Abbildung für Bahn, Tasche und Flicken.
-  for (const t of teile) if (t.art === 'weste') for (const p of t.P) {
+  for (const t of teile) if (!eigen && t.art === 'weste') for (const p of t.P) {
     const x = p.x + .014, rand = stufe(.132, .18, Math.abs(x));
     p.y -= .008 * rand * stufe(1.425, 1.48, p.y);
     const einzug = rand * (1 - stufe(-.065, -.025, p.z)) *
@@ -964,7 +978,7 @@ function passform(teile, von, rig, alt) {
     g.computeVertexNormals();
     for (const [i, n] of t.N.entries()) n.fromBufferAttribute(g.attributes.normal, i);
   }
-  seitenteile(teile);
+  seitenteile(teile, eigen);
   // Bei einer tiefen Kellerfalte springt das nächste Lot zwischen den
   // beiden Faltenkanten. Den verdeckten Faltengrund ebenfalls nachführen.
   const R = [], I = [];
@@ -1049,6 +1063,16 @@ function vereinfache(P, I, ziel, rand = false) {
   if (!rand && aus.length > ziel * 3) [aus] = MeshoptSimplifier.simplifySloppy(aus, pos, 3, null, ziel * 3, .3);
   assert(aus.length > 0, 'Vereinfachung hat ein Teil vollständig entfernt');
   return aus;
+}
+
+/** Zwei gegenläufige Dreiecke auf denselben Orten haben keine Fläche und keine Normale. Beide entfallen (D1767). */
+function faltenpaare(t) {
+  const ort = i => t.P[i].toArray().map(x => Math.round(x * 1e6)).join('/'), name = f => f.map(ort).sort().join(' '), zahl = new Map();
+  for (let j = 0; j < t.I.length; j += 3) { const n = name(t.I.slice(j, j + 3)); zahl.set(n, (zahl.get(n) ?? 0) + 1); }
+  const vorher = t.I.length;
+  t.I = filter(t.I, f => zahl.get(name(f)) < 2);
+  assert(vorher - t.I.length <= Math.max(6, vorher * .01), `Zu viele gefaltete Dreiecke in ${t.name}`);
+  return (vorher - t.I.length) / 3;
 }
 
 // Die vollständigen Lagenbilder und UV der Stiefel bleiben am Originalmaterial.
@@ -1214,7 +1238,7 @@ function fernhaut(p) {
   return aus;
 }
 
-export function fernfassung(fern, nah, bereiche, bilder, { bau = BAU, ton = () => [1, 1, 1] } = {}) {
+export function fernfassung(fern, nah, bereiche, bilder, { bau = BAU, ton = () => [1, 1, 1], weit = { hemd: 1720, weste: 1200, hose: 1730 } } = {}) {
   const basis = netz(fern, 'Fernfigur_Feet'), kleid = netz(nah, 'SchneiderKleid');
   const z = zeichnung(), schatten = zeichnung(), I = fernhaut(basis);
   kopiere(z, basis, I);
@@ -1228,10 +1252,10 @@ export function fernfassung(fern, nah, bereiche, bilder, { bau = BAU, ton = () =
   };
   // Außenbahnen im Fernmodell über UV-Nähte hinweg vereinfachen.
   const pos = kleid.getAttribute('POSITION').getArray(), gleich = MeshoptSimplifier.generatePositionRemap(pos, 3);
-  for (const [art, weit, klein] of [['hemd', 1720, 900], ['weste', 1200, 630], ['hose', 1730, 950]]) {
+  for (const [art, klein] of [['hemd', 900], ['weste', 630], ['hose', 950]]) {
     const [start, n] = bereiche[art];
     const idx = Uint32Array.from(kleid.getIndices().getArray().subarray(start, start + n), i => gleich[i]);
-    kopiere(z, kleid, vereinfache(pos, idx, weit), farbe(art));
+    kopiere(z, kleid, vereinfache(pos, idx, weit[art]), farbe(art));
     kopiere(schatten, kleid, vereinfache(pos, idx, klein));
   }
   const schuh = netz(nah, 'Stiefel_Feet');
@@ -1264,21 +1288,25 @@ export async function vorbereiten(d) {
 }
 
 // Mit künstlichen Netzen auch ohne Blender und MPFB vollständig im Speicher prüfbar.
-/** `reserve`: so weit bleibt das Hemd unter der Weste stehen (m). `roh`: Nahfigur nach dem Armzug, vor dem Ausputz (D1735). */
-export async function einkleiden(teile, bilder, quelle = hautquelle, { reserve = .025, roh = false } = {}) {
+/**
+ * `reserve`: so weit bleibt das Hemd unter der Weste stehen (m). `roh`: Nahfigur nach dem Armzug, vor dem Ausputz (D1735).
+ * `eigen`: auf dem Körper der Figur gefallen und mit grundlage.py hierher gelegt (D1767).
+ */
+export async function einkleiden(teile, bilder, quelle = hautquelle, { reserve = .025, roh = false, eigen = false } = {}) {
   await bereit;
   const nah = await io.read(HELD + 'm-foerster-fein.glb'), fern = await io.read(HELD + 'm-foerster-fern.glb');
   const rig = await skelett(nah), kopf = netz(nah, 'Kopf'), alt = netz(nah, 'Magd_Kleid_Feet');
   assert.deepEqual(fern.getRoot().listSkins()[0].listJoints().map(b => b.getName()), rig.gelenke.map(b => b.getName()));
   if (teile.some(t => t.name === 'hemd-passe')) {
     const schnittRig = await skelett(await io.read(HELD + 'm-bauer.glb'));
-    passform(teile, schnittRig.bein, rig, alt);
+    passform(teile, schnittRig.bein, rig, alt, eigen);
   }
   verdecktes(teile, kopf, rig);
   const haut = await quelle(rig.gelenke, rig, alt);
   const kleid = trenneStiefel(nah, alt);
   const rest = zahl(kopf) + zahl(netz(nah, 'Haar_Long')) + zahl(alt);
   uebertrage(teile, haut, rig, 90000 - rest, reserve);
+  if (eigen) for (const t of teile) if (/^hemd-(aermel|vorderteil|ruecken|passe)/.test(t.name)) { const n = faltenpaare(t); if (n) console.log(t.name, n, 'gefaltete Dreiecke entfernt'); }
   const { z, bereiche, bahnen } = kleidnetz(teile, rig, 90000 - rest);
   schreibeNetz(nah, kleid, z);
   const n = knoten(nah, 'SchneiderKleid');

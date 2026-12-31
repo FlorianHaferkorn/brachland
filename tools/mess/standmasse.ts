@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Bewohner, Ort } from '../../src/data/schema.js';
-import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, HELD_CLIPS } from '../../src/spieler/held.js';
+import { bewohnerNahPfad, bewohnerPfad, bewohnerWahl, gestaltPfad, HELD_CLIPS } from '../../src/spieler/held.js';
 import { haltungFuer, menschlicheMasse } from '../../src/spieler/koerpermass.js';
 import { bereiteGelenke, stelleGelenke } from '../../src/spieler/gelenkbindung.js';
 import { TRESEN, WERKBANK } from '../../src/world/stube.js';
@@ -22,19 +22,27 @@ let bank: Promise<T.AnimationClip[]> | undefined;
 const personen = ['dorf-wirt', 'dorf-alte', 'dorf-bursche', 'dorf-magd', 'dorf-schmied', 'dorf-foerster'];
 
 /** Gleiche Bindung wie in der Stube, vor dem Anlegen der Standhaltung. */
-export async function ladeStand(id: string, schneider = false, fern = false) {
+export async function ladeStand(id: string, schneider = false, fern = false, datei?: string) {
   if (!personen.includes(id)) throw new Error('Unbekannter Ort ' + id);
   const ort = Ort.parse(JSON.parse(readFileSync('content/orte/' + id + '.json', 'utf8')));
   const wahl = ort.figur ? bewohnerWahl(ort.figur, ort.blick ?? 0, ort.farben, id) : null;
   if (!wahl?.eigen) throw new Error('Unbekannte Figur ' + id);
   const { standhaltung: haltung } = Bewohner.parse(JSON.parse(readFileSync('content/bewohner/' + id + '.json', 'utf8')));
   if (!haltung) throw new Error('Standhaltung fehlt für ' + id);
-  const { scene } = await lade(fern ? bewohnerPfad(wahl, schneider) : bewohnerNahPfad(wahl, false, schneider)!);
+  const { scene } = datei ? await lader.parseAsync(Uint8Array.from(readFileSync(datei)).buffer, '') : await lade(fern ? bewohnerPfad(wahl, schneider) : bewohnerNahPfad(wahl, false, schneider)!);
   const art = wahl.koerper;
   menschlicheMasse(scene, art);
   drehtMit(scene);
   bank ??= lade(HELD_CLIPS).then(g => g.animations);
   return { scene, art, haltung, clips: haltungFuer(await bank, scene, art, true) };
+}
+
+/** D1769 · Brachgänger (`m`) und Brachgängerin (`w`) wie im Spiel: Waldläuferkleid, fern die leichte Fassung. */
+export async function ladeHeld(art: 'm' | 'w', fern = false, datei?: string) {
+  const pfad = gestaltPfad({ koerper: art, kleid: 'waldlaeufer' }), { scene } = datei ? await lader.parseAsync(Uint8Array.from(readFileSync(datei)).buffer, '') : await lade(fern ? pfad.replace(/(-fein)?\.glb$/, '-leicht.glb') : pfad);
+  menschlicheMasse(scene, art); drehtMit(scene);
+  bank ??= lade(HELD_CLIPS).then(g => g.animations);
+  return { scene, clips: haltungFuer(await bank, scene, art, true) };
 }
 
 type V = T.Vector3;

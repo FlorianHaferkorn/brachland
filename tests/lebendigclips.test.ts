@@ -61,7 +61,7 @@ test('Vollständige Bindung, Griff aus D1327, nur erreichbare Tischabschnitte', 
       } else if (/^ArmsFolded/.test(c.name)) {
         // D1739: Arme und Finger liegen fest wie in der geprüften Haltung des Försters.
         const ruhe = clips.find(k => k.name === 'Idle_Ruhig')!;
-        for (const n of ['clavicle_l', 'upperarm_r', 'lowerarm_l', 'hand_r', 'index_01_r', 'pinky_03_r', ...(id === 'dorf-wirt' ? [] : ['hand_l', 'index_01_l'])])
+        for (const n of ['clavicle_l', 'upperarm_r', 'hand_r', 'index_01_r', 'pinky_03_r', ...(id === 'dorf-wirt' ? [] : ['lowerarm_l', 'hand_l', 'index_01_l'])])
           assert.deepEqual([...spur(n).values], [...ruhe.tracks.find(t => t.name === n + '.quaternion')!.values.slice(0, 4)], id + ' ' + n);
         assert(spur('spine_03').times.length > 60, 'Rumpf bleibt Aufnahme');
       } else {
@@ -275,7 +275,8 @@ test('D1739 · Verschränkte Arme: Die Finger der linken Hand liegen auf dem rec
   }
 });
 
-test('D1739 · Der Kragenknopf des Wirts bleibt in jeder Haltung vor Leiste und Hemd', async () => {
+// Seit D1767 trägt der Wirt den Kragen offen: Der Kragenknopf liegt unter dem Blatt, geprüft wird der oberste Knopf der Leiste im V.
+test('D1739 · Der oberste Hemdknopf des Wirts bleibt in jeder Haltung vor Leiste und Hemd', async () => {
   const { MeshBVH } = await import('three-mesh-bvh');
   const { scene, clips } = await ladeStand('dorf-wirt', true), mixer = new T.AnimationMixer(scene);
   let kleid: T.SkinnedMesh | undefined, bahnen: Record<string, [number, number]> | undefined;
@@ -287,12 +288,35 @@ test('D1739 · Der Kragenknopf des Wirts bleibt in jeder Haltung vor Leiste und 
   for (const clip of lebendigClips(daten, scene, clips, auswahl('dorf-wirt', true))) {
     mixer.stopAllAction(); mixer.clipAction(clip).play(); mixer.setTime(clip.duration / 2); scene.updateMatrixWorld(true);
     const P: T.Vector3[] = Array.from({ length: kleid.geometry.attributes.position.count }, (_, i) => kleid!.getVertexPosition(i, new T.Vector3()).applyMatrix4(kleid!.matrixWorld));
-    if (!knopf.length) { const oben = Math.max(...knoepfe.map(i => P[i].y)); knopf = knoepfe.filter(i => P[i].y > oben - .02); }
-    assert(knopf.length > 200);
+    if (!knopf.length) { const hals = P[I[bahnen!['hemd-leistenansatz'][0]]], reihe = knoepfe.filter(i => Math.hypot(P[i].x - hals.x, P[i].z - hals.z) < .05), oben = Math.max(...reihe.map(i => P[i].y)); knopf = reihe.filter(i => P[i].y > oben - .02); }
+    assert(knopf.length > 80, `${knopf.length} Ecken am Knopf`);
     // Von vorn auf die Brust: Kein Stoff darf vor der Knopfmitte liegen.
     const vorn = new T.Vector3(0, 0, -1).applyQuaternion(scene.getWorldQuaternion(new T.Quaternion())), mitte = knopf.reduce((q, i) => q.add(P[i]), new T.Vector3()).divideScalar(knopf.length);
     const t: T.Intersection | null = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(stoff)).raycastFirst(new T.Ray(mitte.clone().addScaledVector(vorn, .05), vorn.clone().negate()), T.DoubleSide);
     assert(t, clip.name); const vor = t.distance - .05;
     assert(vor > .001 && vor < .006, `${clip.name} ${(1000 * vor).toFixed(1)} mm`);
+  }
+});
+
+test('D1767 · Knöpfe, Knopflöcher und Taschen der Weste bleiben in jeder Haltung vor dem Stoff', async () => {
+  const { MeshBVH } = await import('three-mesh-bvh');
+  const { scene, clips } = await ladeStand('dorf-wirt', true), mixer = new T.AnimationMixer(scene);
+  let kleid: T.SkinnedMesh | undefined, bahnen: Record<string, [number, number]> | undefined;
+  scene.traverse(o => { if (o instanceof T.SkinnedMesh && o.name === 'SchneiderKleid') kleid = o; bahnen ??= o.userData.bahnen; });
+  assert(kleid && bahnen);
+  const I = kleid.geometry.index!.array, teil = (re: RegExp) => Object.entries(bahnen!).filter(([n]) => re.test(n)).flatMap(([, [ab, l]]) => Array.from(I.slice(ab, ab + l)));
+  const weste = teil(/^weste-vorderteil/), auflage = teil(/^weste-besatz-(taschen|knoepfe|knopfloecher)/);
+  for (const clip of lebendigClips(daten, scene, clips, auswahl('dorf-wirt', true))) {
+    mixer.stopAllAction(); mixer.clipAction(clip).play(); mixer.setTime(clip.duration / 2); scene.updateMatrixWorld(true);
+    const P: T.Vector3[] = Array.from({ length: kleid.geometry.attributes.position.count }, (_, i) => kleid!.getVertexPosition(i, new T.Vector3()).applyMatrix4(kleid!.matrixWorld));
+    const baum = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(weste)), t = new T.Triangle(), n = new T.Vector3(); let zu = 0, alle = 0;
+    for (let k = 0; k < auflage.length; k += 3) {
+      const m = t.set(P[auflage[k]], P[auflage[k + 1]], P[auflage[k + 2]]).getMidpoint(new T.Vector3()), treffer = baum.closestPointToPoint(m)!;
+      if (treffer.distance < .0004) continue; // Fuß im Stoff
+      // Die Vorderteile sind einheitlich gewickelt, die Bindelage gibt vor, welche Seite außen ist.
+      t.set(...([0, 1, 2].map(j => P[baum.geometry.index!.getX(3 * treffer.faceIndex + j)]) as [T.Vector3, T.Vector3, T.Vector3])).getNormal(n);
+      alle++; if (n.dot(m.sub(treffer.point)) < 0) zu++;
+    }
+    assert(alle > 1500 && zu / alle < .05, `${clip.name}: ${zu} von ${alle} Dreiecken unter dem Stoff`);
   }
 });
