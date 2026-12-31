@@ -492,7 +492,7 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 
 ## Innenräume: sechs Zielbilder (D1766, D1770, Stand 31.12.2026)
 
-- **Zielbilder** `docs/bilder/zielbild/raum-remise-am-steig.jpg`, `raum-terrasse-saal.jpg`, `raum-feldscheune-waldrand.jpg`, `raum-dorf-foerster.jpg`, `raum-almhuette.jpg` und `raum-blockstelle.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe war ein eigener Text nach den Ortstexten, für Licht und Malweise dazu das eigene Zielbild des Wirtshauses, bei den letzten drei das der Remise. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zielbilder** `docs/bilder/zielbild/raum-remise-am-steig.jpg`, `raum-terrasse-saal.jpg`, `raum-feldscheune-waldrand.jpg`, `raum-dorf-foerster.jpg`, `raum-almhuette.jpg`, `raum-blockstelle.jpg` und `raum-dorf-wirt.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe war ein eigener Text nach den Ortstexten, für Licht und Malweise dazu das eigene Zielbild des Wirtshauses, bei Förster, Almhütte und Blockstelle das der Remise, beim Wirt das der Försterstube. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 
 ## Dorfwirtshaus: Zielbild und Baustoffe (D1410, Stand 26.12.2026)
 

@@ -18,6 +18,7 @@ owns: *.jpg, *.png
 5. **Regent oder Nebenboss:** Nur Regenten sind mit einer festen Anlage verwachsen. Nebenbosse und Tiere dürfen Fremdteile im Körper tragen, hängen aber an nichts.
 6. **Eine Art, ein Boss:** Wels, Kreuzotter und Dachs gehören den Regenten, der Bär dem Hohlen.
 7. **Nur Vorlage.** Alle Bilder sind erzeugt oder in Blender gerechnet. Keine Textur und kein Modell stammt daraus ([Herkunft](../../../assets/HERKUNFT.md)).
+8. **Innenräume mischen die Materialien.** Neue Raumbilder zeigen je nach Nutzung Fliesen, Platten, Beton oder Dielen und gestrichenen Putz, Kacheln oder Tapete statt überall Bretter (Flo, 31.12.2026). Fertige Räume werden deswegen nicht umgebaut.
 
 ## Regenten
 
@@ -124,6 +125,7 @@ owns: *.jpg, *.png
 | [`raum-dorf-foerster.jpg`](raum-dorf-foerster.jpg) | Försterstube | Einrichtung, Licht, Material | Blick aus dem Fenster |
 | [`raum-feldscheune-waldrand.jpg`](raum-feldscheune-waldrand.jpg) | Feldscheune innen | Einrichtung, Licht, Material | Blick aus dem Fenster |
 | [`raum-remise-am-steig.jpg`](raum-remise-am-steig.jpg) | Remise innen | Einrichtung, Licht, Material | Blick aus dem Fenster |
+| [`raum-dorf-wirt.jpg`](raum-dorf-wirt.jpg) | Wirtsstube | Wände, Kacheln, Dielen vorn und Fliesen hinter dem Tresen, Einrichtung, Licht (Flo: „so bauen“, D1783) | Schnee und Blick aus dem Fenster, Blumen auf dem Tisch. Schachboden matter, Schäden an nassen und abgegriffenen Stellen gehäuft, Tresen stärker abgenutzt |
 | [`raum-terrasse-saal.jpg`](raum-terrasse-saal.jpg) | Saal an der Terrasse | Einrichtung, Licht, Material | Blick aus dem Fenster |
 
 ## Menüs
