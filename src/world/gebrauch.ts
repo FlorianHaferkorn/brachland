@@ -109,6 +109,29 @@ export function naegel(b: Stubenbau, orte: readonly (readonly [number, number, n
   b.gruppe.add(n);
 }
 
+/** Nach dem Verziehen: legt jeden Nagel samt Fahne 1,5 mm vor sein Brett und kürzt die Fahne, bis sie auf demselben Brett endet. Ein Nagel ohne Brett entfällt. */
+export function legeNaegel(b: Stubenbau) {
+  const n = b.gruppe.children.find((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh && o.name === 'Naegel'); if (!n) return;
+  b.gruppe.updateMatrixWorld(true);
+  const bretter = b.gruppe.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.userData.schale === 'wand' && !(o instanceof THREE.InstancedMesh));
+  const kaesten = bretter.map(o => new THREE.Box3().setFromObject(o).expandByScalar(.02)), strahl = new THREE.Raycaster(), m = new THREE.Matrix4(), aus = new THREE.Vector3(), start = new THREE.Vector3();
+  const treffer = (p: THREE.Vector3, wahl: readonly THREE.Mesh[]) => { strahl.set(start.copy(p).addScaledVector(aus, .04), aus.clone().negate()); strahl.far = .08; return strahl.intersectObjects([...wahl], false).sort((a, c) => Math.abs(a.distance - .04) - Math.abs(c.distance - .04))[0]; };
+  let zahl = 0;
+  for (let i = 0; i < n.count; i++) {
+    n.getMatrixAt(i, m); aus.setFromMatrixColumn(m, 2).normalize();
+    const kopf = new THREE.Vector3().setFromMatrixPosition(m), quer = new THREE.Vector3().setFromMatrixColumn(m, 0), ab = new THREE.Vector3().setFromMatrixColumn(m, 1);
+    const oben = treffer(kopf, bretter.filter((_, k) => kaesten[k]!.containsPoint(kopf))); if (!oben) continue;
+    const brett = [oben.object as THREE.Mesh];
+    for (let lang = 1; lang > .1; lang *= .8) {
+      const unten = treffer(kopf.clone().addScaledVector(ab, -.165 * lang), brett); if (!unten) continue;
+      const y = oben.point.clone().sub(unten.point).divideScalar(.165), z = quer.clone().cross(y).normalize();
+      if (z.dot(aus) < .994) continue; // Kante statt Fläche getroffen
+      m.makeBasis(quer, y, z).setPosition(oben.point.clone().addScaledVector(z, .0015)); n.setMatrixAt(zahl++, m); break;
+    }
+  }
+  n.count = zahl; n.instanceMatrix.needsUpdate = true; n.computeBoundingSphere(); n.computeBoundingBox();
+}
+
 /** Verputzte Wandfläche als Körper: Die Seite zum Raum ist bis zu 12 mm eingesenkt, mit Beulen der Kelle und Ausbrüchen. `s`: Raumseite auf der Tiefenachse. */
 export function putzflaeche(breit: number, hoch: number, tief: number, saat: number): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(breit, hoch, tief, Math.max(1, Math.ceil(breit / .14)), Math.max(1, Math.ceil(hoch / .14)), 1), p = g.attributes.position!, n = g.attributes.normal!, uv = g.attributes.uv!;

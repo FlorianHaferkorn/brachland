@@ -118,20 +118,23 @@ function Raum({ art, id, tageszeit, bewohner, spindOffen, personDa, raumDa }: {
 
   const [fx, fy, fz] = bau.fenster.mitte;
   // Die Scheibe wartet auf ihren Raum, sonst hinge sie allein im Dunkeln. Direkt am Netz, damit beide im selben Bild erscheinen und nicht erst nach dem nächsten Rendern von React.
-  const scheibe = useRef<THREE.Mesh>(null);
+  const scheibe = useRef<THREE.Group>(null);
   const [steht, setSteht] = useState(!hatEinrichtung(id));
-  const eingerichtet = useCallback(() => { if (scheibe.current) scheibe.current.visible = true; setSteht(true); raumDa?.(); }, [raumDa]);
+  const eingerichtet = useCallback((fensterstand: THREE.Matrix4) => {
+    const g = scheibe.current; if (g) { g.matrixAutoUpdate = false; g.matrix.copy(fensterstand); g.matrixWorldNeedsUpdate = true; g.visible = true; }
+    setSteht(true); raumDa?.();
+  }, [raumDa]);
   return (
     <>
       {hatEinrichtung(id)
         ? <Suspense fallback={null}><Stubenmoebel id={id} art={art} fenster={bau.fenster} himmel={licht} spindOffen={spindOffen} fertig={eingerichtet} /></Suspense>
         : <mesh geometry={bau.geometrie} material={material} castShadow receiveShadow />}
       {/* Die Scheibe: hell, nicht beleuchtet — das Draussen. */}
-      <mesh ref={scheibe} position={[fx, fy, fz - 0.02]} visible={steht}>
+      <group ref={scheibe} visible={steht}><mesh position={[fx, fy, fz - 0.02]}>
         {/* In den eingerichteten Räumen steht der Rahmen schief; der Rand der Scheibe reicht dort in die Wand (D1762). */}
         <planeGeometry args={hatEinrichtung(id) ? [bau.fenster.breite + .03, bau.fenster.hoehe + .03] : [bau.fenster.breite, bau.fenster.hoehe]} />
         <meshBasicMaterial color={licht.farbe} toneMapped={false} />
-      </mesh>
+      </mesh></group>
       <spotLight position={[fx, fy + 0.8, fz - 3]} target-position={[fx * 0.5, 0, 0]}
                  angle={0.55} penumbra={0.8} decay={OBERFLAECHE || LICHTABFALL_AN ? 2 : 1.2} distance={14}
                  color={licht.farbe} intensity={licht.staerke * 6} castShadow

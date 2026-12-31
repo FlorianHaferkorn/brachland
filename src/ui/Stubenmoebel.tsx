@@ -7,12 +7,14 @@ import { baueEinrichtung, ladeEinrichtung } from '../world/stubeneinrichtung.js'
 
 /** Himmelslicht: Die Fensterfläche strahlt in den ganzen Halbraum, am stärksten geradeaus. cd je Einheit von `fensterLicht`, Setzung. */
 const HIMMEL = 7;
-/** So lange wartet der Raum höchstens auf seine Grafikprogramme. */
+/** So lange wartet der Raum höchstens auf seine Bilder und Modelle; was später kommt, erscheint nach. */
+const LADEN_MS = 8000;
+/** So lange wartet er danach höchstens auf seine Grafikprogramme. */
 const UEBERSETZEN_MS = 6000;
 
 export default function Stubenmoebel({ id, art, fenster, himmel, spindOffen, fertig }: {
   id: string; art: InnenArt; fenster: { mitte: [number, number, number]; breite: number; hoehe: number };
-  himmel: { farbe: THREE.Color; staerke: number }; spindOffen?: boolean; fertig?: () => void;
+  himmel: { farbe: THREE.Color; staerke: number }; spindOffen?: boolean; /** Bekommt die Neigung am Fenster, damit die Scheibe zum schiefen Rahmen passt. */ fertig?: (fensterstand: THREE.Matrix4) => void;
 }) {
   const { scene, gl, camera } = useThree();
   const gebaut = useRef<THREE.Group>(null);
@@ -20,15 +22,15 @@ export default function Stubenmoebel({ id, art, fenster, himmel, spindOffen, fer
     const laden = new AbortController(), e = baueEinrichtung(art, id, fenster, spindOffen);
     scene.add(gebaut.current = e.bau.gruppe);
     // Erst mit allen Karten übersetzen und dann zeigen, sonst entstünde jedes Grafikprogramm zweimal. Lichter bleiben an, ihre Zahl steckt in den Programmen.
-    const verborgen = (ja: boolean) => { for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };
+    const verborgen = (ja: boolean) => { e.bau.gruppe.userData.verborgen = ja; for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };
     const geladen = ladeEinrichtung(e, laden.signal);
     verborgen(true);
-    void geladen.then(async () => {
+    void Promise.race([geladen.catch(grund => console.warn('Stube unvollständig', grund)), new Promise(ok => setTimeout(ok, LADEN_MS))]).then(async () => {
       if (laden.signal.aborted) return;
       verborgen(true);
       await Promise.race([gl.compileAsync(scene, camera), new Promise(ok => setTimeout(ok, UEBERSETZEN_MS))]).catch(() => {});
       if (laden.signal.aborted) return;
-      verborgen(false); fertig?.();
+      verborgen(false); fertig?.(e.fensterstand);
     });
     return () => { laden.abort(); scene.remove(e.bau.gruppe); e.bau.loese(); };
   }, [scene, gl, camera, id, art, fenster, spindOffen, fertig]);

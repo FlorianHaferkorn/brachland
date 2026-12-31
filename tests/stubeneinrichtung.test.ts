@@ -20,7 +20,7 @@ test('Vorgabe aus, jeder Raum gehört zu einem Ort mit einfacher Stube', () => {
 // Im Schuppen am Nordufer hängt der Spind am Spielstand, beide Fälle müssen passen.
 for (const [id, offen] of EINGERICHTET.flatMap((id): [string, boolean?][] => id === 'schuppen-nordufer' ? [[id, false], [id, true]] : [[id]])) test(`${id}${offen ? ' · Spind offen' : ''} · im Raum, Person und Eingang frei, begrenzt, Freigabe`, () => {
   const ort = JSON.parse(readFileSync(`content/orte/${id}.json`, 'utf8')), art = ort.innen as InnenArt, stube = baueStube(art, id), bewohnt = ort.art === 'bewohner';
-  const { bau, plaetze } = baueEinrichtung(art, id, stube.fenster, offen), { b, t, h } = RAUM[art];
+  const { bau, plaetze, fensterstand } = baueEinrichtung(art, id, stube.fenster, offen), { b, t, h } = RAUM[art];
   bau.gruppe.updateMatrixWorld(true);
   // Wände sind 12 cm stark, das Fensterbrett und die Dielen gehören dazu.
   const raum = new THREE.Box3(new THREE.Vector3(-b / 2 - .13, -.05, -t / 2 - .13), new THREE.Vector3(b / 2 + .13, h + .07, t / 2 + .13));
@@ -49,6 +49,26 @@ for (const [id, offen] of EINGERICHTET.flatMap((id): [string, boolean?][] => id 
       assert.ok(v.z < t / 2 - .6 || Math.abs(v.x - auge.x) > .6, `${o.name || o.geometry.type} steht im Eingang`);
     }
   });
+  // Rostfahnen und Schmutzfilm nimmt `tools/mess/stubendurchdringung.ts` aus. Das gilt nur, solange beide flach aufliegen: höchstens 3 mm dick, höchstens 5 mm von ihrer Fläche.
+  const flach = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); return g.boundingBox!.max.z - g.boundingBox!.min.z; }, hart = bau.gruppe.children.filter(o => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.name !== 'Scheibenschmutz');
+  const film = bau.gruppe.children.find(o => o.name === 'Scheibenschmutz') as THREE.Mesh, amFenster = fensterstand.clone().invert(), v = new THREE.Vector3();
+  assert.ok(flach(film.geometry.clone().applyMatrix4(film.matrixWorld).applyMatrix4(amFenster)) <= .003, 'Schmutzfilm zu dick');
+  for (let i = 0; i < film.geometry.attributes.position!.count; i++) {
+    const vor = v.fromBufferAttribute(film.geometry.attributes.position!, i).applyMatrix4(film.matrixWorld).applyMatrix4(amFenster).z - (stube.fenster.mitte[2] - .02);
+    assert.ok(vor > 0 && vor <= .005, `Schmutzfilm ${(vor * 1000).toFixed(1)} mm vor der Scheibe`);
+  }
+  const fahnen = bau.gruppe.children.filter((o): o is THREE.InstancedMesh => o.name === 'Naegel' && o instanceof THREE.InstancedMesh), lage = new THREE.Matrix4(), aus = new THREE.Vector3();
+  for (const n of fahnen) {
+    assert.ok(flach(n.geometry) <= .003, 'Rostfahne zu dick');
+    for (let i = 0; i < n.count; i++) {
+      n.getMatrixAt(i, lage); aus.setFromMatrixColumn(lage, 2).normalize();
+      // Nagelkopf und Spitze der Fahne.
+      for (const y of [0, -.155]) {
+        v.set(0, y, 0).applyMatrix4(lage); strahl.set(v.clone().addScaledVector(aus, .005), aus.clone().negate()); strahl.far = .01;
+        assert.ok(strahl.intersectObjects(hart, false).length, `Rostfahne ${i} liegt bei ${v.toArray().map(c => c.toFixed(3))} nicht auf`);
+      }
+    }
+  }
   for (const [name, a, y, c] of plaetze) {
     assert.ok(existsSync(`public/stuben/${name}.glb`), name);
     assert.ok(raum.containsPoint(new THREE.Vector3(a, y, c)) && (!bewohnt || Math.hypot(a - x, c - z) > .45), name);

@@ -18,12 +18,12 @@ import { RAUM, type InnenArt } from './stube.js';
 import { LATERNE } from './torfstadel.js';
 import { beziehe, ladeModell, type Stellplatz } from './stubenbild.js';
 import { stoff, Stubenbau } from './stubenbau.js';
-import { altere, brettlage, fadenlauf, naegel, neigung, papierbild, putzflaeche, rauschkarte, schmutzscheibe, verziehe, verzugsfeld, type Alterart, type Papierart, type Raumlage } from './gebrauch.js';
+import { altere, brettlage, fadenlauf, legeNaegel, naegel, neigung, papierbild, putzflaeche, rauschkarte, schmutzscheibe, verziehe, verzugsfeld, type Alterart, type Papierart, type Raumlage } from './gebrauch.js';
 import { datei } from './stubendatei.js';
 import { mulberry } from './wandschaden.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export interface Einrichtung { bau: Stubenbau; plaetze: Stellplatz[]; /** Neigung des Raums je Stellplatz, vor die Lage des Modells zu setzen. */ stand: THREE.Matrix4[]; lage: Raumlage }
+export interface Einrichtung { bau: Stubenbau; plaetze: Stellplatz[]; /** Neigung des Raums je Stellplatz, vor die Lage des Modells zu setzen. */ stand: THREE.Matrix4[]; /** Neigung des Raums am Fenster; Schmutzfilm und Scheibe stehen damit schief wie ihr Rahmen. */ fensterstand: THREE.Matrix4; lage: Raumlage }
 
 /** Oberkanten der Bretter von `regal.glb`, gemessen an den waagerechten Flächen. */
 const REGAL = [.14, .38, .66, .94, 1.224, 1.505, 1.787];
@@ -273,7 +273,7 @@ const fotos = new WeakMap<Stubenbau, THREE.MeshStandardMaterial>();
 function flicken(b: Stubenbau, x: number, y: number, breit: number, hoch: number, dreh: number, art: 'blech' | 'brett') {
   const ab = b.gruppe.children.length;
   // Ein Rest Wellblech: Wellen im Abstand von 7,6 cm, Ecken verbogen.
-  if (art === 'blech') b.teil(lack(b, 0x6f716d, .5, .6), bahn(Math.ceil(breit / .0095), 5, (u, v) => [(u - .5) * breit + .006 * Math.sin(9 * v), (v - .5) * hoch + .007 * Math.sin(8 * u), .012 + .009 * Math.cos((u - .5) * breit / .076 * 6.283) + .03 * Math.max(0, u + v - 1.72) ** 1.3]), 0, 0, 0); else b.kasten(b.holz, 0, 0, .011, breit, hoch, .022, .003, ton(b, 0xc4ad8c));
+  if (art === 'blech') b.teil(lack(b, 0x4c4d4a, .72, .45), bahn(Math.ceil(breit / .0095), 5, (u, v) => [(u - .5) * breit + .006 * Math.sin(9 * v), (v - .5) * hoch + .007 * Math.sin(8 * u), .012 + .009 * Math.cos((u - .5) * breit / .076 * 6.283) + .03 * Math.max(0, u + v - 1.72) ** 1.3]), 0, 0, 0); else b.kasten(b.holz, 0, 0, .011, breit, hoch, .022, .003, ton(b, 0xc4ad8c));
   for (const s of [-1, 1]) for (const t of [-1, 0, 1]) b.walze(b.eisen, s * (breit / 2 - .025), t * (hoch / 2 - .022), art === 'blech' ? .02 : .023, .006, .006, .006, 7).rotation.x = Math.PI / 2;
   const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, 0); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
 }
@@ -1032,13 +1032,13 @@ export function baueEinrichtung(art: InnenArt, id: string, fenster: { mitte: [nu
     o.userData.ton = new THREE.Color(o.userData.ton ?? 0xffffff).multiply(new THREE.Color(...o.userData.gleich as [number, number, number]));
   }
   const feld = verzugsfeld(saat, [b, t, h], PERSON[art]);
-  verziehe(bau, feld, saat);
-  // Blinde Scheibe dicht vor dem hellen Himmel; der Rahmen deckt ihren Rand.
-  const [fx, fy, fz] = fenster.mitte, versatz = feld(fx, fy, fz), stark = ZUSTAND[id] ?? 1;
-  const schmutz = bau.teil(new THREE.MeshBasicMaterial({ map: schmutzscheibe(saat, stark), transparent: true, depthWrite: false, toneMapped: false }), new THREE.PlaneGeometry(fenster.breite + .02, fenster.hoehe + .02), fx + versatz[0], fy + versatz[1], fz - .012);
+  verziehe(bau, feld, saat); legeNaegel(bau);
+  // Blinde Scheibe 4 mm vor dem hellen Himmel; der Rahmen deckt ihren Rand.
+  const [fx, fy, fz] = fenster.mitte, fensterstand = neigung(feld, fx, fy, fz), stark = ZUSTAND[id] ?? 1;
+  const schmutz = bau.teil(new THREE.MeshBasicMaterial({ map: schmutzscheibe(saat, stark), transparent: true, depthWrite: false, toneMapped: false }), new THREE.PlaneGeometry(fenster.breite + .02, fenster.hoehe + .02).translate(fx, fy, fz - .016).applyMatrix4(fensterstand), 0, 0, 0);
   schmutz.receiveShadow = false; schmutz.name = 'Scheibenschmutz';
   const lage: Raumlage = { mass: [b, t, h], fenster: [fx, fy, fenster.breite / 2, fenster.hoehe / 2], russ: bau.gruppe.userData.russ ?? [], stark, tuer: b * .08 };
-  return { bau, plaetze, stand: plaetze.map(([, x, y, z]) => neigung(feld, x, y, z)), lage };
+  return { bau, plaetze, stand: plaetze.map(([, x, y, z]) => neigung(feld, x, y, z)), fensterstand, lage };
 }
 
 /** Bilder und Modelle nachreichen; endet auch, wenn etwas fehlt. */
@@ -1074,7 +1074,7 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
     }),
     ...plaetze.map(async (p, i) => {
       const netz = await ladeModell(bau, p, signal, true); if (!netz) return;
-      netz.updateMatrix(); netz.matrixAutoUpdate = false; netz.matrix.premultiply(stand[i]!);
+      netz.visible = !bau.gruppe.userData.verborgen; netz.updateMatrix(); netz.matrixAutoUpdate = false; netz.matrix.premultiply(stand[i]!);
       netz.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) altere(m, ['kiste', 'regal', 'fass', 'eimer', 'leiter'].includes(p[0]) ? 'matt' : 'lack', lage, rausch); });
     })]);
   if (!signal.aborted) for (const e of fertig) if (e.status === 'rejected') console.warn('Stube ohne Ausstattungsdetail', e.reason);
