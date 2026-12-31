@@ -1,7 +1,7 @@
 /** D1666. Ein Wasserfilm für Standard- und Phong-Materialien.
  * Nur am Übergang trocken/nass wechselt die Programmvariante. */
 import * as THREE from 'three';
-import { REGENBILD_AN } from '../spiel/region.js';
+import { REGENBILD_AN, schalterAn } from '../spiel/region.js';
 import { WETTERWERTE, type Wetterzustand } from '../engine/wetter.js';
 import { REGENWERTE as R, WASSER_F0, laufhoehe, schlagregenneigung, sichtbaresWasser, stoffnaesse, strassenvorratM, type Regenstoff } from '../engine/regenbild.js';
 import { FELDWEG_SPURVERSATZ_GLSL } from './feldwegrelief.js';
@@ -106,6 +106,9 @@ const wasserort = /* glsl */ `
                mix(regenKorn(i+vec2(0,1)),regenKorn(i+vec2(1)),f.x),f.y);
   }
 `;
+/** D1755, `?wandregen=1`. Putz saugt: Nass wird er dunkel, sein rauer Film spiegelt kaum. Nur schmale Rinnsale tragen
+ * genug Wasser für einen Glanz. Vorher spiegelte die ganze Laufbahn unter einer Fensterbank den Himmel wie helle Farbe. */
+const WANDREGEN_AN = schalterAn('wandregen');
 const ringe = (natur: boolean) => /* glsl */ `
   ${natur ? 'vec3' : 'vec2'} tropfenring(vec2 p) {
     vec2 zelle = floor(p/.42);
@@ -411,7 +414,7 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
       bool wandNass = abs(aussenNass.y)<.62 && (regenRolle<4.5 || scheibe) && dachNass<.5;
       float wandPixel = length(fwidth(regenOrt));
       float spritzNass = 0., bahnNass = 0.;
-      if (wandNass) {
+${WANDREGEN_AN ? '      float fadenNass = 1.;\n' : ''}      if (wandNass) {
         float windNass = clamp(-dot(aussenNass.xz,uFallneigung),0.,1.);
         float querWand = dot(regenOrt.xz,vec2(-aussenNass.z,aussenNass.x));
         float wolkeNass = regenFleck(vec2(querWand*1.6,regenOrt.y*2.7));
@@ -448,10 +451,20 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
             float unterBank = bank-vRegen.y;
             if (bank>0. && unterBank>=0.) {
               float rinnsal = 1.-smoothstep(.15,.97,length(punktBank-rasterBank)+.21*(wolkeNass-.5));
-              bahnNass = max(bahnNass,rinnsal*(1.-smoothstep(.08,1.45,unterBank)));
+              ${WANDREGEN_AN ? `// Das Wasser tropft an einzelnen Stellen von der Bank und läuft verschieden weit.
+              float strang = regenFleck(vec2(querWand*17.+.4*wolkeNass,floor(bank*3.)));
+              float laenge = mix(.35,1.6,regenFleck(vec2(querWand*9.,bank*5.)));
+              bahnNass = max(bahnNass,rinnsal*mix(.25,1.,smoothstep(.35,.7,strang))*(1.-smoothstep(.08,laenge,unterBank)));`
+              : 'bahnNass = max(bahnNass,rinnsal*(1.-smoothstep(.08,1.45,unterBank)));'}
             }
           }
         }
+        ${WANDREGEN_AN ? `if (!scheibe) {
+          float feinWand = 1.-smoothstep(${R.fassade.laufbreiteM},${(R.fassade.laufbreiteM*3).toFixed(5)},wandPixel);
+          float rinne = regenFleck(vec2(querWand/${R.fassade.laufbreiteM}+.9*wolkeNass,regenOrt.y/${R.fassade.laufhoeheM}));
+          // Mittel der Schwelle über das Rauschen, damit der Glanz in der Ferne nicht springt.
+          fadenNass = .5*mix(.09,smoothstep(.68,.9,rinne),feinWand);
+        }` : ''}
         regenFrei = max(benetzt,max(spritzNass,bahnNass));
       }` : ''}
       ${art==='weg' ? 'float naturboden = smoothstep(.0,.4,vBelag.x);' : ''}
@@ -509,7 +522,7 @@ function ergaenzeFilm(sh: Programm, art: Flaeche) {
         // Glas ist schon glatt. Die Benetzung bestimmt die Deckung,
         // unabhängig vom geringen zusätzlichen Rauheitsverlust.
         vec3 wandStrahl = reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
-        float laufGlanz = max(spritzNass,bahnNass);
+        float laufGlanz = max(spritzNass,bahnNass)${WANDREGEN_AN ? '*fadenNass' : ''};
         regenLicht = mix(uRegenHorizont,uRegenZenit,clamp(wandStrahl.y,0.,1.));
         float deckungNass = scheibe ? ${stoff('glas')}.z*regenFrei : regenFilm.y;
         glattNass = min(1.,deckungNass*(.52+1.6*laufGlanz))*smoothstep(-.28,.08,wandStrahl.y);

@@ -1089,7 +1089,16 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
     const uebrig=bau.pflanzen(bau.haeuser,vorn,bau.feld).filter(p=>vorn.includes(p));
     assert.deepEqual(uebrig.map(p=>p.art),['busch','busch']);
     assert(haus.modell.teile.some(t=>t.art==='Tuerblatt'));
-    assert(haus.modell.stufen[0].stoffe.some(m=>m instanceof THREE.MeshPhysicalMaterial && m.transmission>0));
+    // D1752: `transmission` zeichnet die ganze Szene ein zweites Mal. Die Scheiben mischen den Raum dahinter ein.
+    const scheiben=haus.modell.stufen[0].stoffe.filter(m=>m.name.endsWith('_Glas'));
+    assert.equal(scheiben.length,6);
+    for(const m of scheiben) {
+      assert(m instanceof THREE.MeshPhysicalMaterial && m.transmission===0 && m.transparent && !m.depthWrite && m.side===THREE.FrontSide);
+      const sh={uniforms:{},vertexShader:THREE.ShaderLib.physical.vertexShader,fragmentShader:THREE.ShaderLib.physical.fragmentShader};
+      m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms,undefined as unknown as THREE.WebGLRenderer);
+      const durch=sh.fragmentShader.indexOf('float durchGlas'), deckung=sh.fragmentShader.indexOf('diffuseColor.a = 1.-offenScheibe');
+      assert(durch>0 && deckung>durch && deckung<sh.fragmentShader.indexOf('#include <opaque_fragment>'));
+    }
     const {dach,tritt}=hausauflage(haus);
     assert(dach.attributes.position.count>0 && tritt.attributes.position.count>0);
     dach.dispose();
@@ -1134,7 +1143,9 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
           zeichne(rinde || spreite ? ist.Efeu : ist.Haus,d);
           if(spreite) zeichne(ist.Blätter,d);
           if((name==='Mauer' || name==='Putzbruch') && index.every(k=>ecken[k].z>halb-blatt.mauer/2)) {
-            zeichne(ist.Öffnungen,d,0);
+            // Das Lichtraster (D1753) teilt auch die Leibungen. Quer stehende Flächen gehören nicht zum äußeren Putz.
+            const [a,b,c]=index.map(k=>ecken[k]), lot=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+            if(name!=='Mauer' || Math.abs(lot.z)>.7) zeichne(ist.Öffnungen,d,0);
             // szenenexport.atlas_zuordnen fasst genau Bruchkante,
             // Unterputz und Ziegelkern zu einer Primitive zusammen.
             if(o.material.name==='Putzbruch_Bruch') zeichne(ist.Putzbruch,d);
@@ -1143,7 +1154,7 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
       }
     });
     t.diagnostic(teil+' · '+zahl+' Dreiecke');
-    assert.equal(zahl,teil==='efeu' ? 4061*6 : akte.hausbau.bestand.dreiecke-akte.hausbau.bestand.doppelt-4061*6);
+    assert.equal(zahl,teil==='efeu' ? 4061*6 : akte.hausbau.bestand.dreiecke-akte.hausbau.bestand.doppelt+akte.hausbau.bestand.raster-4061*6);
   }
   const gruppen:Maske[]=mitHaus ? ['Blätter','Efeu','Haus','Öffnungen','Putzbruch'] : ['Blätter'];
   if(!mitHaus) t.diagnostic('Hausexport steht aus. Nur die Einzelblätter sind geprüft.');

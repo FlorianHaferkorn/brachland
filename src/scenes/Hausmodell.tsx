@@ -11,7 +11,7 @@ import { bindeOrtlicht, meldeOrtsraum, ortsraum } from '../world/ortlicht.js';
 import { musterhausRunde } from '../spiel/region.js';
 import { hausboden } from '../world/hausboden.js';
 import { hausanschluss } from '../world/hausanschluss.js';
-import { spiegelbaeume } from '../world/hausglas.js';
+import { alsScheibe, spiegelbaeume } from '../world/hausglas.js';
 import { freierHaussaum, hausfarne, haussaum } from '../world/haussaum.js';
 import { Hausblatt, Hausvorlage, Reihenblatt, Reihenlicht } from '../data/schema.js';
 import type { Kameradach } from '../spieler/kameradach.js';
@@ -74,7 +74,7 @@ function hausprobe(suche: string) {
   const an = (name:string) => parameter.get('haus'+name)!=='0';
   const karte = parameter.get('hauskarte');
   return { karte, stoff:an('stoff'), pflanzen:an('pflanzen'), relief:an('relief'), schatten:an('schatten'),
-    glas:an('glas'), ao:an('ao'), detail:an('detail') };
+    glas:an('glas'), ao:an('ao'), detail:an('detail'), brechung:parameter.get('glasbrechung')==='1' };
 }
 
 /** D358 als eine ausgeschnittene Lage am Holz, davor die gefalteten
@@ -321,9 +321,11 @@ async function ladeVorlage(ort:Ortsprobe, probe:ReturnType<typeof hausprobe>, bl
     // Glas streut kaum, sein gebackenes Umlicht ist null. Es behält Himmel und Rückstrahlung aus dem Lichtfeld.
     (m.name.endsWith('_Glas') ? bindeGlas : binde)(m);
     mitRegenfilm(m,'haus');
+    // Nach dem Regenfilm, damit die Scheibe dessen Deckung kennt.
+    if(m.name.endsWith('_Glas') && m instanceof THREE.MeshPhysicalMaterial && !probe.brechung) alsScheibe(m);
   });
   // Rücken an Rücken liegende Flächen auf denselben Ecken schreibt der glTF-Export nur einmal, der Werkstoff ist beidseitig.
-  if(dreiecke!==akte.bestand.dreiecke-(akte.bestand.doppelt ?? 0)) throw Error('Unvollständige Hausgeometrie: '+dreiecke);
+  if(dreiecke!==akte.bestand.dreiecke-(akte.bestand.doppelt ?? 0)+(akte.bestand.raster ?? 0)) throw Error('Unvollständige Hausgeometrie: '+dreiecke);
   const tiefe=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,colorWrite:false,depthWrite:false});
   // Dach und Vordach sind dünne, offene Lagen. Die Schattenkarte zeichnet sonst nur Rückseiten und ließe sie weg.
   // Die Mauern sind geschlossen; beidseitig gezeichnet lägen Streifen auf ihnen.
@@ -498,7 +500,7 @@ function pflanzen(haeuser: Haus[], props: PropInstanz[], feld: HoehenFeld) {
     if (modell.probe.stoff && modell.probe.glas) {
       const baeume = spiegelbaeume(l,props);
       for (const s of modell.stufen) for (const m of s.stoffe) {
-        if (m.transparent) m.userData.spiegelbaeume = baeume;
+        if (m.transparent && !m.userData.scheibe) m.userData.spiegelbaeume = baeume;
       }
     }
   }
@@ -605,7 +607,7 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
   });
   return <>
     {probe.stoff && probe.glas && stufen.map(s=>s.stoffe.map(m=>
-      m.transparent && <Glashimmel key={m.uuid} stoff={m} />))}
+      m.transparent && !m.userData.scheibe && <Glashimmel key={m.uuid} stoff={m} />))}
     <group name={l.b.spiel.name} matrix={bau.matrix} matrixAutoUpdate={false} dispose={null}>
       {haus.modell.efeu && <primitive object={haus.modell.efeu.karten} />}
       {haus.modell.laub && <primitive object={haus.modell.laub} />}
