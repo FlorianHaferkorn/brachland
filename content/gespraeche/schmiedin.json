@@ -61,7 +61,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Fichte. Jetzt schauen Sie sich das an, der hat den Stiel mit Fichte verkeilt. Das hält doch keinen Tag."
+              "sagt": "Fichte. Jetzt schau dir das an, der hat den Stiel mit Fichte verkeilt. Das hält doch keinen Tag."
             }
           ]
         }
@@ -85,7 +85,7 @@
               "sagt": "Für den Stiel Esche und für den Keil Hainbuche. Und nicht das, was gerade neben dem Ofen liegt."
             },
             {
-              "sagt": "Zeigen Sie einmal her, was Sie da am Arm haben."
+              "sagt": "Zeig einmal her, was du da am Arm hast."
             }
           ]
         }
@@ -106,10 +106,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Legen Sie sie zu den anderen."
+              "sagt": "Leg sie zu den anderen."
             },
             {
-              "sagt": "Zeigen Sie einmal her, was Sie da am Arm haben."
+              "sagt": "Zeig einmal her, was du da am Arm hast."
             }
           ]
         }
@@ -130,14 +130,14 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann ziehen Sie halt den Ärmel drüber, wenn es nichts ist."
+              "sagt": "Dann zieh halt den Ärmel drüber, wenn es nichts ist."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Schauen Sie es sich ruhig an.“",
+          "text": "„Schau es dir ruhig an.“",
           "nach": "arm"
         },
         {
@@ -195,10 +195,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Mei, ein Glas halt, so groß wie ein Ei. Der Flussvater am Wehr soll auch eins haben, in der Brust. Wenn Sie da sowieso hinwollen, bringen Sie mir das mit."
+              "sagt": "Mei, ein Glas halt, so groß wie ein Ei. Der Flussvater am Wehr soll auch eins haben, in der Brust. Wenn du da sowieso hinwillst, bring mir das mit."
             },
             {
-              "sagt": "Aber in einem Stück! Dann gieße ich es in Harz, dass der Draht nicht bricht, und Sie können es hinhalten."
+              "sagt": "Aber in einem Stück! Dann gieße ich es in Harz, dass der Draht nicht bricht, und du kannst es hinhalten."
             }
           ]
         }
@@ -209,7 +209,7 @@
           "nach": "dran"
         },
         {
-          "text": "„Das bringe ich Ihnen.“",
+          "text": "„Das bringe ich dir.“",
           "nach": "ende",
           "folgen": [
             {
@@ -230,14 +230,14 @@
         {
           "zeilen": [
             {
-              "sagt": "Da fragen Sie die Falsche. Ich mache Hacken."
+              "sagt": "Da fragst du die Falsche. Ich mache Hacken."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Gut, ich bringe es Ihnen.“",
+          "text": "„Gut, ich bringe es dir.“",
           "nach": "ende",
           "folgen": [
             {
@@ -280,7 +280,7 @@
           "nach": "nach-harz-frei"
         },
         {
-          "text": "„Wozu brauchen Sie das Harz?“",
+          "text": "„Wozu brauchst du das Harz?“",
           "nach": "nach-harz-wozu"
         }
       ]
@@ -310,7 +310,7 @@
               "sagt": "Dann gehe ich gleich in der Früh, da ist es noch kalt, und das Harz springt sauber vom Stamm."
             },
             {
-              "sagt": "Aus dem alten Kübel hab ich noch zwei Verbände gemacht, die nehmen Sie mit. Und beim Schärfen rechne ich Ihnen bloß das Material."
+              "sagt": "Aus dem alten Kübel hab ich noch zwei Verbände gemacht, die nimmst du mit. Und beim Schärfen rechne ich dir bloß das Material."
             }
           ]
         }
@@ -328,7 +328,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Haben Sie das Glas?"
+              "sagt": "Hast du das Glas?"
             }
           ]
         }
@@ -414,7 +414,7 @@
               "sagt": "Zwei Lagen Draht, dünner als ein Haar, und kein einziger Knick. Das hat einer unter der Lupe gewickelt."
             },
             {
-              "sagt": "Das muss jetzt erst trocknen, sonst zieht mir das Harz Blasen. Zwei Verbände gebe ich Ihnen derweil mit."
+              "sagt": "Das muss jetzt erst trocknen, sonst zieht mir das Harz Blasen. Zwei Verbände gebe ich dir derweil mit."
             }
           ]
         }
@@ -428,7 +428,7 @@
       ],
       "antworten": [
         {
-          "text": "„Haben Sie sonst noch was?“",
+          "text": "„Hast du sonst noch was?“",
           "nach": "nach-kern-bitte",
           "wenn": [
             {
@@ -456,7 +456,7 @@
       ],
       "antworten": [
         {
-          "text": "„Haben Sie sonst noch was?“",
+          "text": "„Hast du sonst noch was?“",
           "nach": "nach-kern-bitte",
           "wenn": [
             {
@@ -480,7 +480,7 @@
               "sagt": "Dann hat er es noch. Na ja, herausschneiden hätte ich es auch nicht mögen."
             },
             {
-              "sagt": "Das Harz ist schon warm, das geht jetzt halt in die Esse. Zwei Verbände hab ich noch liegen, die nehmen Sie mit."
+              "sagt": "Das Harz ist schon warm, das geht jetzt halt in die Esse. Zwei Verbände hab ich noch liegen, die nimmst du mit."
             }
           ]
         }
@@ -494,7 +494,7 @@
       ],
       "antworten": [
         {
-          "text": "„Haben Sie sonst noch was?“",
+          "text": "„Hast du sonst noch was?“",
           "nach": "nach-kern-bitte",
           "wenn": [
             {
@@ -518,7 +518,7 @@
               "sagt": "Mein Vater hat für das Werk Klammern geschmiedet, elf Stück, für den Arm. Am Werkstor hängt im Kasten noch die Liste, wer eine gekriegt hat."
             },
             {
-              "sagt": "Schauen Sie, wie viele zurückgekommen sind."
+              "sagt": "Schau, wie viele zurückgekommen sind."
             }
           ]
         }
@@ -610,7 +610,7 @@
         {
           "zeilen": [
             {
-              "tut": "Sie nimmt Ihren Arm und dreht ihn zum Licht."
+              "tut": "Sie nimmt deinen Arm und dreht ihn zum Licht."
             },
             {
               "sagt": "Die Nieten sind von innen gesetzt, dass man nirgends hängen bleibt. Das hat er beim Rossgeschirr auch so gemacht."
@@ -644,7 +644,7 @@
               "sagt": "Wem denn? Da ist ja keiner mehr, der unterschreibt."
             },
             {
-              "sagt": "Lassen Sie mich lieber die zweite Niete nachziehen, die hat Spiel. Und nehmen Sie die zwei Verbände, wenn es doch einmal reibt."
+              "sagt": "Lass mich lieber die zweite Niete nachziehen, die hat Spiel. Und nimm die zwei Verbände, wenn es doch einmal reibt."
             }
           ]
         }
@@ -655,7 +655,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ja. Und jetzt halten Sie still, die zweite Niete hat Spiel. Da liegen zwei Verbände, die sind für darunter."
+              "sagt": "Ja. Und jetzt halt still, die zweite Niete hat Spiel. Da liegen zwei Verbände, die sind für darunter."
             }
           ]
         }
@@ -682,7 +682,7 @@
             "zeilen": {
               "0": {"sagt": "So groß wie ein Ei. Der Flussvater soll eins in der Brust haben."},
               "1": {
-                "sagt": "Wenn Sie ihn reinigen, lassen Sie’s drin. Sonst bringen Sie’s mir ganz. Ich gieß es in Harz, damit der Draht hält."
+                "sagt": "Wenn du ihn reinigst, lass es drin. Sonst bring’s mir ganz. Ich gieß es in Harz, damit der Draht hält."
               }
             }
           }
@@ -690,21 +690,21 @@
         "antworten": {"1": {"text": "„Ich schau, ob ich’s mitbringen kann.“"}}
       },
       "dran": {"antworten": {"0": {"text": "„Wenn er’s entbehren kann, bring ich’s mit.“"}}},
-      "nach-kern-da": {"antworten": {"2": {"text": "„Was hätten Sie mit dem Glas vor?“"}}},
+      "nach-kern-da": {"antworten": {"2": {"text": "„Was hättest du mit dem Glas vor?“"}}},
       "nach-kern-fertig": {
         "fassungen": {"0": {"zeilen": {"0": {"sagt": "Ich würd’s in Harz gießen. Schön wird der Klotz nicht, aber der Draht bleibt ganz."}}}}
       },
       "nach-kern-glas": {
         "fassungen": {
           "0": {
-            "zeilen": {"2": {"sagt": "Das Glas muss erst trocknen. Sonst zieht das Harz Blasen. Zwei Verbände hab ich hier für Sie."}}
+            "zeilen": {"2": {"sagt": "Das Glas muss erst trocknen. Sonst zieht das Harz Blasen. Zwei Verbände hab ich hier für dich."}}
           }
         }
       },
       "nach-kern-dauer": {
         "fassungen": {
           "0": {
-            "zeilen": {"0": {"sagt": "Bis das trocken ist? Zwei Wochen, wenn’s warm bleibt. Die Verbände können Sie gleich brauchen."}}
+            "zeilen": {"0": {"sagt": "Bis das trocken ist? Zwei Wochen, wenn’s warm bleibt. Die Verbände kannst du gleich brauchen."}}
           }
         },
         "antworten": {"1": {"text": "„Dann nehm ich erst mal die Verbände.“"}}
@@ -715,7 +715,7 @@
           "0": {
             "zeilen": {
               "0": {
-                "sagt": "Mein Vater hat elf Armklammern fürs Werk geschmiedet. Die Nieten hat er von innen gesetzt. Wie die an Ihrem Arm. Am Werkstor hängt die Liste im Kasten."
+                "sagt": "Mein Vater hat elf Armklammern fürs Werk geschmiedet. Die Nieten hat er von innen gesetzt. Wie die an deinem Arm. Am Werkstor hängt die Liste im Kasten."
               }
             }
           }
@@ -730,7 +730,7 @@
       "nach-liste-arbeit": {
         "fassungen": {
           "0": {
-            "zeilen": {"0": {"sagt": "Gut möglich. Halten Sie still, die zweite Niete hat Spiel. Da liegen zwei Verbände für drunter."}}
+            "zeilen": {"0": {"sagt": "Gut möglich. Halt still, die zweite Niete hat Spiel. Da liegen zwei Verbände für drunter."}}
           }
         }
       },

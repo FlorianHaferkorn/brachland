@@ -7,7 +7,7 @@
     "region": "oental",
     "geber": "dorf-magd",
     "titel": "Der kleine Eimer",
-    "text": "Ich brauch einen Eimer Wasser aus der Mulde oben. Den Weg weiter, bis er aufhört, und dann auf den Fels zu. Da geht ein Wolf herum, immer im Kreis. Der schaut einen an und geht weiter. Machen Sie, dass er aufhört, sonst holt da keiner was. Und nehmen Sie den kleinen Eimer, der große ist mir weggekommen.",
+    "text": "Ich brauch einen Eimer Wasser aus der Mulde oben. Den Weg weiter, bis er aufhört, und dann auf den Fels zu. Da geht ein Wolf herum, immer im Kreis. Der schaut einen an und geht weiter. Mach, dass er aufhört, sonst holt da keiner was. Und nimm den kleinen Eimer, der große ist mir weggekommen.",
     "ziel": {
       "art": "finde",
       "fragment": "eimer-am-becken"
@@ -225,7 +225,7 @@
     "tempo": 4.6,
     "tempoHeim": 1.4,
     "pause": 6,
-    "anfang": "Gehen Sie hinauf? Dann geh ich ein Stück mit, ich muss eh zum Holz.",
+    "anfang": "Gehst du hinauf? Dann geh ich ein Stück mit, ich muss eh zum Holz.",
     "saetze": [
       {
         "beiMeter": 45,
@@ -241,10 +241,10 @@
       },
       {
         "beiMeter": 170,
-        "sagt": "Hören Sie das? Das ist bloß der Specht. Der ist jeden Tag um die Zeit da."
+        "sagt": "Hörst du das? Das ist bloß der Specht. Der ist jeden Tag um die Zeit da."
       }
     ],
-    "abschied": "So, weiter geh ich nicht. Wenn Sie den Wolf hören, das klingt wie einer, der auf und ab geht.",
+    "abschied": "So, weiter geh ich nicht. Wenn du den Wolf hörst, das klingt wie einer, der auf und ab geht.",
     "ruf": "He, nicht so schnell!",
     "abbruch": "Na gut. Dann geh ich halt heim.",
     "einspurigBis": 26
@@ -283,7 +283,7 @@
   ],
   "rueckkehr": {
     "dorf-wirt": {
-      "getoetet": "Heute gibt es keinen Tee. Er stellt Ihnen einen hin. Vom guten Wasser, sagt er, die Magd hat jedem eingeschenkt. Sie hat als Einzige zwei getrunken.",
+      "getoetet": "Heute gibt es keinen Tee. Er stellt dir einen hin. Vom guten Wasser, sagt er, die Magd hat jedem eingeschenkt. Sie hat als Einzige zwei getrunken.",
       "gereinigt": "Er wischt den Tresen vor dem Fenster, das zum Bach geht. Wasser holt jetzt jeder selbst, sagt er. Hat sich so ergeben. Nein, gesagt hat keiner was.",
       "getoetetErstNach": {
         "bei": "dorf-magd",

@@ -179,7 +179,7 @@ test('D873: Fast leer hingestellt steht er auf dem Boden, aus der Hand ist er in
 test('D874: Nach dem Reinigen sieht sie den fast leeren Eimer, sagt es einmal und nimmt ihn trotzdem', () => {
   const rest: Eimerstand = { wo: 'hand', fuellung: .2 };
   const sagt = (x: Schritt) => x.lauf!.fassung.zeilen.map(z => z.sagt ?? '').join(' ');
-  for (const [wahl, wort] of [['Meinen Sie mich', /nicht mehr drin/], ['tut keinem', /nichts mehr drin/]] as const) {
+  for (const [wahl, wort] of [['Meinst du mich', /nicht mehr drin/], ['tut keinem', /nichts mehr drin/]] as const) {
     const a = jetzt(rest, 'rein'), x = waehle(beginne(magd, a), wahl, a), v = jetzt(voll, 'rein');
     assert.match(sagt(x), wort);
     assert.doesNotMatch(sagt(waehle(beginne(magd, v), wahl, v)), wort, 'beim vollen Eimer nicht');

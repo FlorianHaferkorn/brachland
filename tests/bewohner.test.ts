@@ -65,7 +65,7 @@ test('Nicht gelieferte IDs schlafen: kein Zweig des Stücks geht auf', () => {
   assert.equal(beginne(magd, a).lauf!.knoten, 'nach-tot');
 });
 
-const zugesagt = () => fuehre(augenblick(), 'tragen Sie da', 'Brauchen Sie', 'Was tut er', 'gehe hinauf');
+const zugesagt = () => fuehre(augenblick(), 'trägst du da', 'Brauchst du', 'Was tut er', 'gehe hinauf');
 const angenommen = (id: string) => (id === MULDE ? 'angenommen' as const : 'gesperrt' as const);
 
 test('Bitte: Rasten und Weg stehen im ersten Gespräch, die Zusage nimmt den Auftrag an', () => {
@@ -119,7 +119,7 @@ test('Umgangen: Eimer gefunden, Wolf lebt. Eigenes Gespräch, der Auftrag endet,
   assert.deepEqual(r.wirkungen, [{ art: 'auftrag', auftrag: MULDE, tat: 'abschliessen' }]);
   const spaeter = beginne(magd, { ...a, gedaechtnis: r.g, tag: .9, welt: { ...a.welt, besiegt: [WOLF] } }).lauf!;
   assert.equal(spaeter.knoten, 'nach-tot');
-  assert.match(satz(spaeter.fassung), /Sie waren oben/);
+  assert.match(satz(spaeter.fassung), /Du warst oben/);
 });
 
 test('Tag der Magd: jeder Ablauf geht auf, jeder Platz ist erreichbar, sie geht nie schneller als ihr Tempo', () => {
@@ -207,7 +207,7 @@ test('Die anderen fünf: Bemerkung nach Merkern der Magd, einmal, mit Pause', ()
   const mg = merke(NEUES_GEDAECHTNIS, 'wolf-rein', .5);
   const a = augenblick({ tag: .6, andere: () => mg });
   const f = bemerkung(alte, a, undefined)!;
-  assert.match(satz(f), /Gestern sind Sie allein/);
+  assert.match(satz(f), /Gestern bist du allein/);
   assert.equal(bemerkung(alte, a, .6 - BEMERKUNG_PAUSE / 2), undefined);
   assert.equal(bemerkung(alte, augenblick({ tag: .6, andere: () => NEUES_GEDAECHTNIS }), undefined), undefined);
   assert.equal(readdirSync('content/bewohner').filter(x => /^dorf-(alte|bursche|wirt|foerster|schmied)\.json$/.test(x)).length, 5);
@@ -258,7 +258,7 @@ test('D863 Spielstand: alte Stände laden ohne Gedächtnis, neue behalten es, ei
   }
   const o = oeffne(lies('tests/staende/v1-oental-unterwegs.json'), ergaenzeStand);
   assert(o.art === 'ok');
-  const g = fuehre(augenblick(), 'tragen Sie da', 'Brauchen Sie', 'gehe hinauf').g;
+  const g = fuehre(augenblick(), 'trägst du da', 'Brauchst du', 'gehe hinauf').g;
   const mit = { ...o.huelle.spiel, bewohner: { uhr: 2.4, je: { 'dorf-magd': g } } };
   const wieder = oeffne(JSON.parse(JSON.stringify(verpacke(mit))), ergaenzeStand);
   assert(wieder.art === 'ok');

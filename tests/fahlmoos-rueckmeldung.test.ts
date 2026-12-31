@@ -152,11 +152,11 @@ test('Bericht vor oder nach der Heilung macht denselben Abschluss mit demselben 
   const frueheZusage = mitHeilung(mitTorfkern(mitKarteUndEi(mitSieg(annehmen(amOrt, bericht)))));
   const frueheHeilung = laden(mitHeilung(mitTorfkern(mitSieg(mitKarteUndEi(amOrt)))));
   const spaeteZusage = annehmen(frueheHeilung, bericht);
-  match(fahlmoosRueckmeldungAmOrt(hinterauer.id, frueheHeilung) ?? '', /Sie waren drüben am Gelege/);
+  match(fahlmoosRueckmeldungAmOrt(hinterauer.id, frueheHeilung) ?? '', /Du warst drüben am Gelege/);
   match(fahlmoosRueckmeldungAmOrt(hinterauer.id, spaeteZusage) ?? '', /noch warm/);
   equal(sicht(frueheHeilung).find(e => e.auftrag.id === bericht.id)?.lage, 'offen');
-  match(fahlmoosRueckweg(brutmutter.region, frueheHeilung)?.text ?? '', /Nehmen Sie bei Hinterauer/);
-  match(fahlmoosRueckweg(brutmutter.region, frueheZusage)?.text ?? '', /Berichten Sie Hinterauer/);
+  match(fahlmoosRueckweg(brutmutter.region, frueheHeilung)?.text ?? '', /Nimm bei Hinterauer/);
+  match(fahlmoosRueckweg(brutmutter.region, frueheZusage)?.text ?? '', /Berichte Hinterauer/);
   deepStrictEqual(fahlmoosRueckweg(brutmutter.region, spaeteZusage), fahlmoosRueckweg(brutmutter.region, frueheZusage));
   deepStrictEqual(frueheZusage.beutel, frueheHeilung.beutel);
   const gemeldet = laden(abschliessen(frueheZusage, bericht));
@@ -239,7 +239,7 @@ test('Nach Hinterauers bestätigtem Bericht führt die Karte über den Torfstade
   equal(weiter.titel, 'Über den Torfstadel ins Œntal');
   match(weiter.text, /Torfhütte.*nach Westen.*Gräben.*links am Filzenrand entlang zum Torfstadel/);
   match(weiter.text, /Gabel.*rechts.*Straße.*nach Osten.*Südrand.*Hinüber ins Œntal.*Kirche am Nordhang/);
-  ok(!weiter.text.includes('Berichten Sie Hinterauer'));
+  ok(!weiter.text.includes('Berichte Hinterauer'));
   deepStrictEqual(weiter, fahlmoosKapitelweg(fahlmoos.id, laden(abgeschlossen)));
   equal(fahlmoosKapitelweg(oental.id, abgeschlossen), undefined);
   match(fahlmoosRueckmeldungAmOrt(hinterauer.id, abgeschlossen) ?? '', /hat nachgelassen/);
@@ -269,7 +269,7 @@ test('Hochrunst: Hinterauer hört nach Vorfund und späterem Fund beide Berichte
     equal(start.lauf?.knoten, 'nach-karte-da');
     deepStrictEqual(start.wirkungen, []);
     deepStrictEqual(start.lauf!.antworten.map(a => a.nach), ['nach-karte-karte', 'nach-karte-schimmel']);
-    equal(start.lauf!.fassung.zeilen[0].sagt, 'Und, was haben Sie da drinnen gesehen?');
+    equal(start.lauf!.fassung.zeilen[0].sagt, 'Und, was hast du da drinnen gesehen?');
     equal(start.lauf!.antworten[0].text, '„Auf der Karte steht: Temperatur halten, nicht öffnen.“');
     equal(start.lauf!.antworten[1].text, '„Drinnen ist alles voller Schimmel.“');
     for (const wahl of start.lauf!.antworten) {
@@ -310,7 +310,7 @@ test('Erst Hinterauer nennt die Molche, auch nach einem Fund vor der Annahme', (
       equal(angebot.lauf?.knoten, 'nach-karte-molche');
       deepStrictEqual(angebot.wirkungen, []);
       match(angebot.lauf!.fassung.zeilen[0].sagt!, /Molche in den Gräben/);
-      match(angebot.lauf!.fassung.zeilen[1].sagt!, /lassen Sie die am Leben.*Gelege/);
+      match(angebot.lauf!.fassung.zeilen[1].sagt!, /lass die am Leben.*Gelege/);
       const wahl = angebot.lauf!.antworten;
       const fertig = gereinigt.length === 2;
       deepStrictEqual(wahl.map(a => a.text), fertig ? ['„Zweien habe ich es schon abgenommen.“']
@@ -376,7 +376,7 @@ for (const defekt of [false, true]) for (const direkt of [true, false]) for (con
     equal('teile' in jetzt().gedaechtnis.merker, defekt);
     schritt = beginne(pumpengespraech, jetzt());
     equal(schritt.lauf?.knoten, 'nach-heft-da');
-    match(schritt.lauf!.fassung.zeilen[0].sagt!, defekt ? /Muss ich Teile besorgen/ : /Sie waren am Schöpfwerk/);
+    match(schritt.lauf!.fassung.zeilen[0].sagt!, defekt ? /Muss ich Teile besorgen/ : /Du warst am Schöpfwerk/);
     if (!direkt) weiter('nach-heft-sagen');
     weiter('nach-heft-pumpe');
     if (sieb) weiter('nach-heft-sieb');

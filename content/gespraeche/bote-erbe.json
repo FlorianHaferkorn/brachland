@@ -140,7 +140,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er ist über das erste trockene Gleis gekommen und hat saubere Stiefel an. Wie das Zeichen an Ihrem Arm heißt, weiß er."
+              "tut": "Er ist über das erste trockene Gleis gekommen und hat saubere Stiefel an. Wie das Zeichen an deinem Arm heißt, weiß er."
             },
             {
               "sagt": "Setzen Sie die drei Proben nicht ein."
@@ -180,7 +180,7 @@
               "sagt": "Danke. Ich gehe immer auf dem Gleis."
             },
             {
-              "tut": "Er schaut auf Ihre und sagt nichts dazu."
+              "tut": "Er schaut auf deine und sagt nichts dazu."
             }
           ]
         }
@@ -330,7 +330,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er gibt Ihnen die Hand. Seine ist trocken und sehr warm."
+              "tut": "Er gibt dir die Hand. Seine ist trocken und sehr warm."
             },
             {
               "sagt": "Unterschreiben müssen Sie nichts. Sie lassen es einfach bleiben, das genügt."
@@ -594,7 +594,7 @@
               "sagt": "Der Handel gilt dort weiter."
             },
             {
-              "tut": "Dann nennt er eine Zahl, die Elf, und schaut, ob Ihnen die etwas sagt."
+              "tut": "Dann nennt er eine Zahl, die Elf, und schaut, ob dir die etwas sagt."
             }
           ]
         }
@@ -655,7 +655,7 @@
               "sagt": "Das ist Ihre. Also, die von dem da."
             },
             {
-              "tut": "Er zeigt mit dem Stift auf Ihren Arm."
+              "tut": "Er zeigt mit dem Stift auf deinen Arm."
             },
             {
               "sagt": "Am Werkstor hängt noch ein Aushang, falls es Sie interessiert."
@@ -726,7 +726,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er schreibt es auf und liest es Ihnen noch einmal vor."
+              "tut": "Er schreibt es auf und liest es dir noch einmal vor."
             },
             {
               "sagt": "Ja. Vielen Dank."
@@ -834,7 +834,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er nickt Ihnen zu und schreibt weiter."
+              "tut": "Er nickt dir zu und schreibt weiter."
             }
           ]
         }

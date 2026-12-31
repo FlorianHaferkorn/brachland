@@ -17,7 +17,7 @@
         12.046815
       ],
       "blick": -19,
-      "text": "Den Boten aus dem Tal kennt er. „Wir haben zu zweit ein Paar saubere Stiefel“, sagt er und verzieht keine Miene. Dann fragt er, wie es am Wehr war. Die Antwort hat er schon aufgeschrieben, bevor Sie etwas sagen.",
+      "text": "Den Boten aus dem Tal kennt er. „Wir haben zu zweit ein Paar saubere Stiefel“, sagt er und verzieht keine Miene. Dann fragt er, wie es am Wehr war. Die Antwort hat er schon aufgeschrieben, bevor du etwas sagst.",
       "bis": {
         "art": "finde",
         "fragment": "brutkasten-zwei"
@@ -30,7 +30,7 @@
         12.053767
       ],
       "blick": -19,
-      "text": "Er hat einen Schlüssel in der Hand, der nirgends passt. „Nummer elf ist auch gar kein Schlüssel“, sagt er. „Nummer elf ist ein Arm.“ Auf Ihren schaut er dabei höflich nicht.",
+      "text": "Er hat einen Schlüssel in der Hand, der nirgends passt. „Nummer elf ist auch gar kein Schlüssel“, sagt er. „Nummer elf ist ein Arm.“ Auf deinen schaut er dabei höflich nicht.",
       "bis": {
         "art": "regent",
         "regent": "brutmutter"

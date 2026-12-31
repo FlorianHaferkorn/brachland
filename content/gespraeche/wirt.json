@@ -59,7 +59,7 @@
               "sagt": "Zu ist. Um sechs mache ich auf."
             },
             {
-              "sagt": "Ja, jetzt kommen Sie halt rein und machen Sie die Tür zu, es zieht."
+              "sagt": "Ja, jetzt komm halt rein und mach die Tür zu, es zieht."
             }
           ]
         }
@@ -80,7 +80,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Vor sechs gibt es nichts, sonst hocken mir um drei schon alle da. Einen Tee können Sie haben, der kostet nichts."
+              "sagt": "Vor sechs gibt es nichts, sonst hocken mir um drei schon alle da. Einen Tee kannst du haben, der kostet nichts."
             },
             {
               "sagt": "Aufpassen, der Henkel ist locker."
@@ -204,7 +204,7 @@
               "sagt": "Über den Hang, bis am Waldrand die Feldscheune kommt. Von da runter ans Wasser zum Schuppen, und gleich dahinter ist das Becken."
             },
             {
-              "sagt": "Sie müssen auf der Schuppenseite reingehen, da kommt man an die Tafel hin."
+              "sagt": "Du musst auf der Schuppenseite reingehen, da kommt man an die Tafel hin."
             }
           ]
         }
@@ -243,7 +243,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Und? Waren Sie drin? Vom Werk ist sie, hab ich recht?"
+              "sagt": "Und? Warst du drin? Vom Werk ist sie, hab ich recht?"
             }
           ]
         }
@@ -301,7 +301,7 @@
               "tut": "Er nimmt die Jacke vom Haken, schaut in die Taschen und hängt sie wieder hin."
             },
             {
-              "sagt": "Und die Tafel, haben Sie die gelesen?"
+              "sagt": "Und die Tafel, hast du die gelesen?"
             }
           ]
         }
@@ -321,7 +321,7 @@
               "sagt": "Hab ich es nicht gesagt! Einer hat nämlich auf die Gemeinde gewettet, um drei Runden. Der wischt mir jetzt eine Woche lang den Tresen."
             },
             {
-              "sagt": "Da, nehmen Sie das Glas aus dem Keller. Das ist sauberes Quellwasser, noch von vor dem Stau. Die Frau am Werkstor sagt, ohne so was werden die Tiere nicht mehr gesund. Also nicht trinken!"
+              "sagt": "Da, nimm das Glas aus dem Keller. Das ist sauberes Quellwasser, noch von vor dem Stau. Die Frau am Werkstor sagt, ohne so was werden die Tiere nicht mehr gesund. Also nicht trinken!"
             }
           ]
         }
@@ -396,7 +396,7 @@
               "sagt": "Also, eins noch. Wie das Wasser da war, hat die Pegelwartin jeden Tag eine höhere Zahl hingeschrieben. Aber bei mir war immer dieselbe Stufe nass. Da stimmt was nicht."
             },
             {
-              "sagt": "Nach Osten hinaus, an der Hangkante, da hängt eine Pegellatte an einem Laternenmast. Lesen Sie die einmal ab. Aber sagen Sie es dann mir und nicht denen drüben im Saal."
+              "sagt": "Nach Osten hinaus, an der Hangkante, da hängt eine Pegellatte an einem Laternenmast. Lies die einmal ab. Aber sag es dann mir und nicht denen drüben im Saal."
             }
           ]
         },
@@ -415,10 +415,10 @@
               "sagt": "Nein."
             },
             {
-              "sagt": "Also, wenn Sie eh unterwegs sind: Die Pegelwartin schreibt jeden Tag eine höhere Zahl an die Wand. Aber bei mir ist immer dieselbe Stufe nass. Da stimmt was nicht."
+              "sagt": "Also, wenn du eh unterwegs bist: Die Pegelwartin schreibt jeden Tag eine höhere Zahl an die Wand. Aber bei mir ist immer dieselbe Stufe nass. Da stimmt was nicht."
             },
             {
-              "sagt": "Nach Osten hinaus, an der Hangkante, da hängt eine Pegellatte an einem Laternenmast. Lesen Sie die einmal ab. Aber sagen Sie es dann mir und nicht denen drüben im Saal."
+              "sagt": "Nach Osten hinaus, an der Hangkante, da hängt eine Pegellatte an einem Laternenmast. Lies die einmal ab. Aber sag es dann mir und nicht denen drüben im Saal."
             }
           ]
         }
@@ -462,7 +462,7 @@
           ]
         },
         {
-          "text": "„Fragen Sie sie doch selbst.“",
+          "text": "„Frag sie doch selbst.“",
           "nach": "nach-tafel-selbst"
         }
       ]
@@ -533,7 +533,7 @@
               "sagt": "Nein, gewusst hab ich das nicht. Aber die Stufe halt, die war auch immer gleich nass."
             },
             {
-              "sagt": "Da, zwei Flaschen Sud. Die haben Sie aber nicht von mir."
+              "sagt": "Da, zwei Flaschen Sud. Die hast du aber nicht von mir."
             }
           ]
         },
@@ -555,7 +555,7 @@
               "sagt": "Nein, gewusst hab ich das nicht. Aber die Stufe halt, die ist auch immer gleich nass."
             },
             {
-              "sagt": "Da, zwei Flaschen Sud. Die haben Sie aber nicht von mir."
+              "sagt": "Da, zwei Flaschen Sud. Die hast du aber nicht von mir."
             }
           ]
         }
@@ -592,7 +592,7 @@
               "sagt": "Vielleicht, damit wir zusammenbleiben. Solange das Wasser gestiegen ist, sind am Abend alle zu mir gekommen. Da wollte keiner allein daheim sitzen."
             },
             {
-              "sagt": "Sagen Sie es halt nicht gleich herum."
+              "sagt": "Sag es halt nicht gleich herum."
             }
           ]
         },
@@ -611,7 +611,7 @@
               "sagt": "Vielleicht, damit wir zusammenbleiben. Solange das Wasser steigt, kommen am Abend alle zu mir. Da will keiner allein daheim sitzen."
             },
             {
-              "sagt": "Sagen Sie es halt nicht gleich herum."
+              "sagt": "Sag es halt nicht gleich herum."
             }
           ]
         }
@@ -655,7 +655,7 @@
     "knoten": {
       "anfang": {"fassungen": {"0": {"zeilen": [{"sagt": "Tür zu, bitte. Sonst zieht’s mir bis hinter den Tresen."}]}}},
       "tee": {
-        "fassungen": {"0": {"zeilen": [{"sagt": "Bier hab ich keins mehr. Tee schon. Passen Sie auf, bei der Tasse ist der Henkel locker."}]}}
+        "fassungen": {"0": {"zeilen": [{"sagt": "Bier hab ich keins mehr. Tee schon. Pass auf, bei der Tasse ist der Henkel locker."}]}}
       },
       "jacke": {
         "fassungen": {
@@ -679,7 +679,7 @@
             "zeilen": {
               "0": {"sagt": "Betriebsleitung! Dann schulden mir die da drüben drei Runden."},
               "1": {
-                "sagt": "Da, zwei Flaschen Sud. Und das Glas aus dem Keller, das mit dem Datum. Quellwasser von vor dem Stau. Das brauchen Sie am Wehr. Lassen Sie’s zu."
+                "sagt": "Da, zwei Flaschen Sud. Und das Glas aus dem Keller, das mit dem Datum. Quellwasser von vor dem Stau. Das brauchst du am Wehr. Lass es zu."
               }
             }
           }
@@ -691,7 +691,7 @@
             "zeilen": {
               "1": {"sagt": "Eins noch. Die Pegelwartin hat jeden Morgen mehr angeschrieben. Bei mir war immer dieselbe Stufe nass."},
               "2": {
-                "sagt": "Gehen Sie nach Osten zur Hangkante. Am Laternenmast hängt die Pegellatte. Schauen Sie sich die Kerben an. Sagen Sie’s aber mir. Die im Saal müssen das nicht hören."
+                "sagt": "Geh nach Osten zur Hangkante. Am Laternenmast hängt die Pegellatte. Schau dir die Kerben an. Sag’s aber mir. Die im Saal müssen das nicht hören."
               }
             }
           },
@@ -699,7 +699,7 @@
             "zeilen": {
               "1": {"sagt": "Also, eins noch. Die Pegelwartin schreibt jeden Morgen mehr an. Bei mir ist immer dieselbe Stufe nass."},
               "2": {
-                "sagt": "Gehen Sie nach Osten zur Hangkante. Am Laternenmast hängt die Pegellatte. Schauen Sie sich die Kerben an. Sagen Sie’s aber mir. Die im Saal müssen das nicht hören."
+                "sagt": "Geh nach Osten zur Hangkante. Am Laternenmast hängt die Pegellatte. Schau dir die Kerben an. Sag’s aber mir. Die im Saal müssen das nicht hören."
               }
             }
           }

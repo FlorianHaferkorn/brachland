@@ -1,20 +1,20 @@
 {
   "aufbruch": {
     "titel": "Vom Œntal ins Fahlmoos",
-    "text": "Gehen Sie vom Werkstor über das Wehr am Westufer entlang zur Terrasse zurück. Nordwestlich vom Saal liegt die Kirche am Nordhang. Dort können Sie vor dem Weg ins Moor rasten."
+    "text": "Geh vom Werkstor über das Wehr am Westufer entlang zur Terrasse zurück. Nordwestlich vom Saal liegt die Kirche am Nordhang. Dort kannst du vor dem Weg ins Moor rasten."
   },
   "kirche": {
     "titel": "Von der Kirche zum Nordrand",
-    "text": "Gehen Sie von der Kirche am Nordhang nach Nordosten den Hang hinunter. Auf halbem Weg ein Stück am Hang entlang nach Osten und dann wieder nach Nordosten bis zum Rand des Tals."
+    "text": "Geh von der Kirche am Nordhang nach Nordosten den Hang hinunter. Auf halbem Weg ein Stück am Hang entlang nach Osten und dann wieder nach Nordosten bis zum Rand des Tals."
   },
   "nordrand": {
     "titel": "Hinüber ins Fahlmoos",
-    "text": "Gehen Sie bis an den Nordrand und wählen Sie „Hinüber ins Fahlmoos“. Bestätigen Sie die Reise. Auf der anderen Seite führt ein Wirtschaftsweg zum Torfstadel am Filzenrand."
+    "text": "Geh bis an den Nordrand und wähl „Hinüber ins Fahlmoos“. Bestätige die Reise. Auf der anderen Seite führt ein Wirtschaftsweg zum Torfstadel am Filzenrand."
   },
   "stadelRueckweg": "Vom Torfstadel zur Südgrenze",
   "suedrand": {
     "titel": "Hinüber ins Œntal",
-    "text": "Gehen Sie bis an den Südrand und wählen Sie „Hinüber ins Œntal“. Bestätigen Sie die Reise."
+    "text": "Geh bis an den Südrand und wähl „Hinüber ins Œntal“. Bestätige die Reise."
   },
   "heimkehr": "Vom Nordrand zur Kirche"
 }
