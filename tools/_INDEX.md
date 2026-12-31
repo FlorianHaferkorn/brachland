@@ -369,6 +369,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/stubenstuecke.ts`, `mess/raumbild.html`, `mess/raumbild.tsx` | D1763 · Zerlegt einen Raum in seine Stücke, für Abgleich und Durchdringungsprobe; Aufnahmeseite mit dem Raum allein. |
 | `raum/remise-am-steig.json`, `raum/terrasse-saal.json`, `raum/dorf-wirt.json` | D1763 · Raumakten: Kamera und Umriss jedes Dings im Zielbild, Stammstück, begründete Abweichungen. |
 | `mess/wegsuche.ts` | D802 · Kürzester begehbarer Weg auf den Kollisionen und Höhen des Spiels, 2-m-Raster. |
+| `mess/wehrwege.ts` | D1786 · Wege zu Fund, Tafel und Tür der kleinen Hütte am Wehr mit `wehrziel=1`, vor und nach dem Sieg, zu Fuß und schwimmend; die Stufen in 5-cm-Schritten. `--json` für den Test. |
 | `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |
 | `mess/oental-antritt-punkte.json` | D644 · Wegpunkte und Aktionsradien auf dem Landweg im Œntal. |
 | `mess/oental-antritt-probe.ts` | D644 · Prüft dieselbe Strecke mit Terrain, Hindernissen und Auslösern. |

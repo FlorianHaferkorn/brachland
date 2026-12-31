@@ -1665,6 +1665,141 @@
       "fremd": [
         "tools/stubenstoffe.py#wischtuch"
       ]
+    },
+    {
+      "id": "schuetzwinde",
+      "auch": [
+        "winde",
+        "zahnstange",
+        "aufzugswinde"
+      ],
+      "stamm": "src/world/wehrziel.ts#schuetzwinde",
+      "varianten": [
+        "Lage und Neigung",
+        "Länge der Zahnstange",
+        "Stellung der Räder",
+        "Radgröße"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schuetztafel",
+      "auch": [
+        "schuetz",
+        "wehrtafel"
+      ],
+      "stamm": "src/world/wehrziel.ts#schuetztafel",
+      "varianten": [
+        "Breite",
+        "Höhe",
+        "Schieflage",
+        "Zahl der Rippen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "rohrgelaender",
+      "auch": [
+        "gelaender"
+      ],
+      "stamm": "src/world/wehrziel.ts#rohrgelaender",
+      "varianten": [
+        "Länge",
+        "Verlauf des Bodens",
+        "Verbiegung über die Saat"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/wehrbau.ts#gelaender",
+          "grund": "Das Betonwehr ohne `?wehrziel=1` (D1780). Es bleibt bildgleich und entfällt mit der Freigabe von D1786."
+        }
+      ],
+      "fremd": [
+        "tools/spiegelland-anschluss.ts#pruefeGelaender"
+      ]
+    },
+    {
+      "id": "gatter",
+      "auch": [
+        "weidegatter",
+        "holzgatter"
+      ],
+      "stamm": "src/world/treibholz.ts#gatter",
+      "varianten": [
+        "Lage und Neigung",
+        "Breite und Höhe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "dachstueck",
+      "auch": [
+        "dachrest"
+      ],
+      "stamm": "src/world/wehrziel.ts#dachstueck",
+      "varianten": [
+        "Lage und Neigung",
+        "Zahl der Reihen und Spalten"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "firmenwelle",
+      "auch": [
+        "veridiawelle"
+      ],
+      "stamm": "src/world/wehrschilder.ts#firmenwelle",
+      "varianten": [
+        "Größe",
+        "Abnutzung über die Saat"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "blechtafel",
+      "auch": [
+        "stahlschild"
+      ],
+      "stamm": "src/world/wehrschilder.ts#blechtafel",
+      "varianten": [
+        "Text und Zeilen",
+        "Format",
+        "Rost über die Saat"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "fischzaehlung",
+      "auch": [
+        "zaehlbogen"
+      ],
+      "stamm": "src/world/wehrschilder.ts#fischzaehlung",
+      "varianten": [
+        "Zeilen",
+        "Format",
+        "Handschrift über die Saat"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "bestandsanzeige",
+      "auch": [
+        "industriebildschirm"
+      ],
+      "stamm": "src/world/wehrschilder.ts#bestandsanzeige",
+      "varianten": [
+        "Zeilen",
+        "Alterung über die Saat"
+      ],
+      "alt": [],
+      "fremd": []
     }
   ]
 }
