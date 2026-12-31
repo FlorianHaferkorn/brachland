@@ -1220,7 +1220,7 @@ export function kanne(b: Stubenbau, x: number, z: number, dreh: number) {
 /** Blechschild eines erfundenen Bodenmittels: verblasste blaue Welle über einem Strich, darunter Name und Satz. Emaille auf Blech, Rost von den Rändern und Schrauben her.
  * Gezeichnet wird erst, wenn `male` gerufen ist; vorher ist das Blech leer (Tests, langsame Schrift). */
 export function schildbild(breit: number, hoch: number, saat = 1801): { karte: THREE.CanvasTexture; male: (schrift: string) => void } {
-  const c = document.createElement('canvas'), W = c.width = 768, H = c.height = Math.round(768 * hoch / breit), karte = new THREE.CanvasTexture(c); karte.colorSpace = THREE.SRGBColorSpace; karte.anisotropy = 8;
+  const c = document.createElement('canvas'), W = c.width = 512, H = c.height = Math.round(512 * hoch / breit), karte = new THREE.CanvasTexture(c); karte.colorSpace = THREE.SRGBColorSpace; karte.anisotropy = 8;
   const male = (schrift: string) => {
     const x = c.getContext('2d', { willReadFrequently: true })!, blau = '#2f6684';
     x.fillStyle = '#aa9f88'; x.fillRect(0, 0, W, H);

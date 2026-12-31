@@ -207,8 +207,10 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
     male = blechschild(b, -4.2, 2.29, .66, .38, -.03);
     b.grob = true; for (const [i, z] of FENSTER.orte.entries()) gardinenstange(b, -z - (i ? .62 : .88), -z + (i ? .62 : .60), 2.33, .1); b.grob = false;
   });
+  yield b;
   // --- Rückwand: Bergkarte und zwei gerahmte Bilder.
-  b.grob = true; hinten(b, () => { aushang(b, -.86, 1.72, 1.16, .78, 'gelaende', 7, 0, true, { raster: [14, 10], bild: 300 }); lichtbild(b, .13, 1.88, .38, .24, [.05, .1, .6], .012); lichtbild(b, .10, 1.60, .25, .17, [.4, .12, .5], -.015); }); b.grob = false;
+  b.grob = true; hinten(b, () => aushang(b, -.86, 1.72, 1.16, .78, 'gelaende', 7, 0, true, { raster: [14, 10], bild: 190 })); yield b;
+  hinten(b, () => { lichtbild(b, .13, 1.88, .38, .24, [.05, .1, .6], .012); lichtbild(b, .10, 1.60, .25, .17, [.4, .12, .5], -.015); }); b.grob = false;
   yield b;
 
   // --- Vorn links Tisch und Bank, davor alles vom letzten Essen.
@@ -256,7 +258,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
 
   // --- Draußen: dieselbe Talaufnahme wie überall. Eine Tafel für alle vier Fenster, quer zum schrägen Blick aus der Tür.
   const karte = talbild(licht, false), ausblick = new THREE.MeshBasicMaterial({ map: karte, color: new THREE.Color(1 + .9 * daemmer, 1 + .9 * daemmer, 1 + 1.1 * daemmer), toneMapped: false, fog: false });
-  const tafel = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), ausblick), a = .33, q = -2.66; tafel.position.set(SAALBLICK.ort[0] - 20 * Math.sin(a) + q * Math.cos(a), 1.7, SAALBLICK.ort[2] - 20 * Math.cos(a) - q * Math.sin(a)); // Die Bildwaage liegt auf Augenhöhe. Vorn steht Wald im Fenster; für die Berge müsste `q` auf rund −4,7 (gerechnet, nicht angesehen).
+  const tafel = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), ausblick), a = .33, q = -5.6; tafel.position.set(SAALBLICK.ort[0] - 20 * Math.sin(a) + q * Math.cos(a), 1.7, SAALBLICK.ort[2] - 20 * Math.cos(a) - q * Math.sin(a)); // Seitlich so, dass im vorderen Fenster die Berge stehen; die Bildwaage liegt auf Augenhöhe.
   tafel.rotation.y = a; tafel.name = 'Ausblick'; b.gruppe.add(tafel);
 
   // --- Licht: Am Tag kommt es durch die Fenster, in der Dämmerung bleibt davon ein kühler Rest.
