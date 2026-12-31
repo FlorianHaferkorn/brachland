@@ -232,6 +232,8 @@ import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorran
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
 import { haengtAmKoerper } from '../kampf/freieaktionen.js';
+import { Liegende } from '../kampf/Liegende.js';
+import type { Liegender } from '../spiel/liegende.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, REGENTENHUB, REGENTENZUG, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
@@ -7987,6 +7989,8 @@ export interface RegionsSzeneProps {
   kampfVerhaertet?: { leben: number; schaden: number };
   /** D1802: Dieses Tier lässt sich nur noch erlösen. */
   kampfErloesen?: boolean;
+  /** D1802: Erlöste dieser Region, die noch etwas tragen. */
+  liegende?: readonly Liegender[];
   /** D905: Der Regent dieser Region kämpft in Echtzeit (Vorgabe seit D1363). */
   regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
   wildtierOrt?: readonly [number, number];
@@ -8018,9 +8022,10 @@ export interface RegionsSzeneProps {
   lebensvorrat?: React.RefObject<number>;
 }
 
+const KEINE_LIEGENDEN: readonly Liegender[] = [];
 export function RegionsSzene({
   welt: rohWelt, musterbau, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
-  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
+  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, liegende = KEINE_LIEGENDEN, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
   fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, kampfErloesen, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, kampfstellen, lagerstellen,
@@ -8562,6 +8567,7 @@ export function RegionsSzene({
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden
             ? freieKampfBewegung.current : null} />
       )}
+      <Liegende liste={liegende} feld={feld} />
       {stegAmUnterstand(regionsinhalt?.id, BEWOHNER_AN) && <Bachsteg feld={feld} />}
       {eimer && <Suspense fallback={null}><Stuecksachen feld={feld} orte={funde} /></Suspense>}
       {feld.wildbach && <Wildbach feld={feld} bach={feld.wildbach} ziel={ref} />}

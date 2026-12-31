@@ -36,7 +36,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { bodenzeichenNetz, legeBodenzeichen } from './bodenzeichen.js';
 import {
-  SPIELERIN, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
+  SPIELERIN, neuerKaempfer, UEBUNGSGEGNER, WEGELAGERER, AXTMANN, SPEERMANN, linieFuer, PARADE, ZIELEN, vorwaerts, type Linie, type Schlag,
   aktiviereKampffluss, merkeWechsel, puffere, setzeBlockAn, loeseBlock, naechsterSchlag, simuliere, drehe, blickAuf, frei,
   WAFFEN, gefuehrteWaffe, ruesteAus, type Waffe, type WaffenArt, istSchwer, KOMBO_AB,
   type Kampfwelt, type Kaempfer, type Treffer, neueMarke, neueFlasche, setzeTrinkenAn, TRINK_MELDUNG, schlingeAnlegen, setzeGeraetAn, GERAET_MELDUNG, type Kampfgeraet,
@@ -111,7 +111,7 @@ import { baueKlingenprobe } from '../figur/klingenprobe.js';
 import { figurfeinAn } from '../figur/schalter.js';
 import { nachfahren, RIG_MENSCH } from '../figur/ebenen.js';
 import { hangLage, RIG_VIERBEINER, tierGang } from '../figur/vierbeiner.js';
-import { findeLiegende, legeAufBoden, type Liegende } from '../figur/niederlage.js';
+import { findeLiegende, legeAufBoden, legeTierAnHang, type Liegende } from '../figur/niederlage.js';
 import { ansagePose, leereZusatz, neuerZusatz, schuettelPose, seitenZeichen, sturzVerlauf, taumelPose, wendeSchritt, type Zusatz } from '../figur/ansage.js';
 import { ansageProfil, GEGNERBILD } from '../figur/gegnerwerte.js';
 import { hiebClipzeit, satzZeit, spannZeiten, type Hiebmarken } from '../figur/kette.js';
@@ -832,6 +832,28 @@ function baueRigLeib(v: RigVorlage, kreatur: string, statisch: THREE.BufferGeome
   }
   const rig = rigFuer(obj, v.clips);
   return { obj, koerper: koerper as THREE.SkinnedMesh | null, material, rig, setzeZeit: w.setzeZeit };
+}
+
+/** Kampfart zu einer Kreatur der Welt. Kleintiere haben keine. */
+export const kampfartVon = (kreatur: string): GegnerArt | undefined => (Object.keys(MODELL) as GegnerArt[]).find(a => MODELL[a] === kreatur);
+/** Datei mit dem Skelett, das der Kampf für diese Art zeigt. */
+export const kampfdatei = (art: GegnerArt): string | null => (RIG_AUS || !RIG[art] ? null
+  : art === 'wolf' ? WOLF_IM_SPIEL.datei : art === 'keiler' ? (TIERFEIN ? KEILER_FEIN.datei : null) : `/creatures/kampf/${RIG[art]!.datei}.glb`);
+
+/** Ein erlöstes Tier im letzten Bild seines Kampfs, für `Liegende.tsx`. Ohne Kampfart liegt das Weltmodell auf der Seite. */
+export function baueLiegenden(t: { id: string; kreatur: string; x: number; z: number; blick: number }, statisch: THREE.Object3D, rig: RigVorlage | null, feld: HoehenFeld) {
+  const art = kampfartVon(t.kreatur) ?? 'keiler', leib = leibAus(statisch, t.kreatur);
+  if (!leib) return null;
+  const pu = baueKampfzeichnung([art], { [art]: leib }, rig ? { [art]: rig } : {}, false).puppen[0];
+  const g = neuerKaempfer(t.id, GEGNER_WERTE[art], t.x, t.z, t.blick), hoehe = trittflaeche(feld).hoehe;
+  g.phase = 'gefallen'; g.ausgang = 'erloest'; g.leben = 0;
+  const kamera = new THREE.Vector3(t.x, hoehe(t.x, t.z), t.z), wer = neuerKaempfer('niemand', SPIELERIN, t.x, t.z - 5);
+  for (let i = 1; i <= 40; i++) { g.zeit = i / 10; zeichnePuppe(pu, g, feld, hoehe, i * 100, 0.1, wer, kamera); }
+  return {
+    gruppe: pu.gruppe, kaempfer: g,
+    abstand: (k: THREE.Vector3) => pu.rig?.stufe?.(k.distanceTo(pu.gruppe.position), false, false),
+    loese: () => pu.gruppe.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) m.skeleton.dispose(); if (m === pu.koerper as THREE.Object3D) pu.koerper.material.dispose(); }),
+  };
 }
 
 const REGENTENTAKT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('regententakt') === '1';
@@ -2136,8 +2158,16 @@ export function zeichnePuppe(pu: Puppe, g: Kaempfer, feld: HoehenFeld, hoeheAn: 
     pu.rig.stoff?.schritt(dt, pu.gruppe.position, pu.gruppe.rotation.y + pu.leib.rotation.y);
     if (GELENKE_AN && pu.rig.waffe) stelleGelenke(pu.rig.mixer.getRoot() as THREE.Object3D, kamera);
   }
+  // D1802: Nur Erlöste neigen sich mit dem Hang, denn nur sie bleiben liegen. Alle anderen fallen wie bisher.
+  // Im tiefen Wasser treiben sie, statt am Grund zu verschwinden.
+  if (MODELL[pu.art] && hoeheAn && g.phase === 'gefallen' && g.ausgang === 'erloest') {
+    const tod = pu.rig?.aktion('Death'), knochen = (pu.koerper as unknown as THREE.SkinnedMesh).skeleton?.bones;
+    legeTierAnHang(knochen ?? pu.koerper, l, (x, z) => Math.max(hoeheAn(x, z), feld.hoehe(x, z) + feld.wasserTiefe(x, z) - TREIBT_TIEF), tod ? tod.time / tod.getClip().duration : Math.min(1, Math.abs(l.rotation.z) / (Math.PI / 2)));
+  }
 }
 const HANG = { hub: 0, nick: 0, roll: 0 };
+/** So tief unter dem Wasserspiegel liegt die Auflage eines treibenden Tiers (m). Echte Kadaver ragen weniger heraus; hier ist es gut ein Drittel, damit man findet, was es trägt. */
+const TREIBT_TIEF = 0.1;
 
 /** D795: Der eigene Clip der Wachlinie — ausser sie zuckt im Stehen oder Gehen unter einem Treffer. */
 const wachJetzt = (pu: Puppe, g: Kaempfer, jetzt: number): Wachbild | null => (g.phase === 'bereit' && jetzt - pu.blitz < 450 ? null : pu.wach ?? null);

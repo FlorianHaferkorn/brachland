@@ -1,6 +1,6 @@
 /**
  * D172 (Nachtrag 31.12.2026): Der Anbau sitzt im Kampf dort, wo er in der Welt sitzt, und bleibt in jeder Bewegung an der Haut.
- * Das Gehörn des Grathorns schwebte 44 cm zu hoch und hing am Kopf: Der Ansatz war am Körper samt Gehörn gemessen.
+ * Das Gehörn des Grathorns schwebte 54 cm zu hoch und hing am Kopf: Der Ansatz war am Körper samt Gehörn gemessen.
  */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
