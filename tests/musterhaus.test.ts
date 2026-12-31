@@ -10,19 +10,33 @@ import { musterprobe } from '../tools/musterprobe.js';
 
 const {haus,teile,b,tor,geo,oeffnungen,spiel,stufen}=await musterprobe();
 assert.ok(geo);
-const hausHash=createHash('sha256');
-haus.traverse(o=>{
-  if(!(o instanceof T.Mesh)) return;
-  hausHash.update(o.name).update(JSON.stringify(o.matrixWorld.elements));
-  const g:T.BufferGeometry=o.geometry;
-  for(const [k,a] of Object.entries(g.attributes)) hausHash.update(k).update(a.array);
-  if(g.index) hausHash.update(g.index.array);
-  if(o instanceof T.InstancedMesh) {
-    hausHash.update(o.instanceMatrix.array);
-    if(o.instanceColor) hausHash.update(o.instanceColor.array);
-  }
-});
-assert.equal(hausHash.digest('hex'),'4ca4b016b1c5d33e26a681e23b2c71964f81fcaa99752fb60690273ebf5361b9','Alle Hallenpuffer R16');
+// D1758: Drehanteile, die rechnerisch null sind, tragen je Prozessor andere Reste um 1e-19. Nur sie zählen als genau 0 (auch −0).
+const ohneRest=(a:ArrayLike<number>)=>Float32Array.from(a,v=>Math.abs(v)<1e-12?0:v);
+function hausSumme() {
+  const hausHash=createHash('sha256');
+  haus.traverse(o=>{
+    if(!(o instanceof T.Mesh)) return;
+    hausHash.update(o.name).update(JSON.stringify(o.matrixWorld.elements));
+    const g:T.BufferGeometry=o.geometry;
+    for(const [k,a] of Object.entries(g.attributes)) hausHash.update(k).update(a.array);
+    if(g.index) hausHash.update(g.index.array);
+    if(o instanceof T.InstancedMesh) {
+      hausHash.update(ohneRest(o.instanceMatrix.array));
+      if(o.instanceColor) hausHash.update(o.instanceColor.array);
+    }
+  });
+  return hausHash.digest('hex');
+}
+const HALLE='383c07f997a1410f0ac32fd340859277fad0ed99590078be1320c9b5dacf3385';
+assert.equal(hausSumme(),HALLE,'Alle Hallenpuffer R16');
+// Gegenprobe: ein Kiesel um 0,1 mm verschoben fällt auf, ein Rest von 1e-19 nicht.
+let kies:T.InstancedMesh|undefined;
+haus.traverse(o=>{if(o instanceof T.InstancedMesh&&o.name==='Kies') kies=o;});
+assert.ok(kies);
+const kiesel=kies.instanceMatrix.array, lage=kiesel[12], dreh=kiesel[9];
+kiesel[12]=lage+1e-4; assert.notEqual(hausSumme(),HALLE,'0,1 mm verschoben');
+kiesel[12]=lage; kiesel[9]=-1e-19; assert.equal(hausSumme(),HALLE,'Rundungsrest');
+kiesel[9]=dreh;
 assert.ok(statSync('public'+werkstattDatei).size<=8_000_000);
 assert.ok(karten('unterputz').every(p=>!bildpfade.includes(p)));
 assert.equal(bildpfade.filter(p=>p.startsWith('/material/dorf11/')).length,7);
