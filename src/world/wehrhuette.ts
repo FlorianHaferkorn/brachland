@@ -25,7 +25,7 @@ export interface Huettenplan {
   /** Fussboden, Traufe, First über dem Spiegel; Wandstärke. */ boden: number; traufe: number; first: number; wand: number;
   tuer: Oeffnung; fenster: Oeffnung; hinterfenster: Oeffnung;
   /** Mitte in z und Mitte über dem Spiegel, Breite, Höhe. */ tafel: Schildmass; zaehlung: Schildmass; welle: Schildmass; anzeige: Schildmass & { ab: number };
-  /** Podest vor der Tür: Oberkante über dem Spiegel, Tiefe; Treppe nach Norden. */ podest: { oben: number; tief: number; stufe: number; auftritt: number };
+  /** Podest vor der Tür: Oberkante über dem Spiegel, Tiefe; Treppe nach Norden. */ podest: { oben: number; tief: number; stufe: number; auftritt: number; /** Geländerhöhe über der Stufe. Pflicht ab .5 m Absturz (BayBO Art. 36), die Höhe ist eine Setzung (D1810). */ gelaender: number };
   /** Freie Bodenfläche für den späteren Abgang: Beginn stromab der Achse und in z, Länge stromab, Breite in z. */ abgang: { ab: number; nord: number; lang: number; breit: number };
   /** Ohne Treibholz: Meter vor der Wand, nördlich des Giebels, südlich der Türmitte. */ frei: { tief: number; nord: number; sued: number };
 }
@@ -70,7 +70,9 @@ export function huettenkoerper(feld: HoehenFeld): Hauskoerper[] {
   const X = becken.plan.damm.linie[0]![0], S = becken.spiegel, sued = Math.min(...W.felder) - W.weite / 2 - W.pfeiler, ring = (a0: number, a1: number, z0: number, z1: number) => recht(a0, a1, z0, z1).map(([ab, z]) => [X + ab, z] as [number, number]);
   const stufen = treppe(feld, H, X, S);
   return [{ ring: ring(H.vorn, H.hinten, H.nord, sued) }, { ring: ring(H.vorn - H.podest.tief, H.vorn, H.tuer.z - .65, H.tuer.z + .65), oben: S + H.podest.oben - UNTER_STUFE },
-    ...stufen.map(s => ({ ring: ring(H.vorn - H.podest.tief + .05, H.vorn, s.z0, s.z1), oben: s.oben - UNTER_STUFE }))];
+    ...stufen.map(s => ({ ring: ring(H.vorn - H.podest.tief + .05, H.vorn, s.z0, s.z1), oben: s.oben - UNTER_STUFE })),
+    // Geländer zum See und am Südende des Podests; an der Treppe folgt die Oberkante den Stufen.
+    ...((a, y) => [{ ring: ring(a - .03, a + .03, H.tuer.z - .65, H.tuer.z + .65), oben: y }, { ring: ring(a, H.vorn, H.tuer.z + .57, H.tuer.z + .63), oben: y }, ...stufen.map(s => ({ ring: ring(a - .03, a + .03, s.z0, s.z1), oben: s.oben + H.podest.gelaender }))])(H.vorn - H.podest.tief + .1, S + H.podest.oben + H.podest.gelaender)];
 }
 /**
  * Treibholz ohne die Stämme in der Hütte und vor ihrer Tür. Bisher lagen sie im und am grossen Haus; im Zielbild ist das Wasser dort frei. Gilt für Bild und
@@ -130,6 +132,11 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
   const block = (a0: number, a1: number, z0: number, z1: number, y0: number, y1: number) => { const r = recht(a0, a1, z0, z1); beton.prisma(r, y0, y1, r); };
   block(H.vorn - .05, mitte, nord, sued - .01, tief - .4, fuss); block(H.vorn - H.podest.tief, H.vorn, H.tuer.z - .65, H.tuer.z + .65, grund(H.vorn - .5, H.tuer.z) - .3, S + H.podest.oben);
   for (const s of treppe(feld, H, X, S)) block(H.vorn - H.podest.tief + .05, H.vorn, s.z0, s.z1, s.unten, s.oben);
+
+  // Rohrgeländer: Handlauf und Knieholm vom Podest bis zum Fuss der Treppe, Pfosten höchstens 1,2 m auseinander.
+  { const st = treppe(feld, H, X, S), P0 = H.podest, a = H.vorn - P0.tief + .1, y = S + P0.oben, zs = H.tuer.z + .6, zk = H.tuer.z - .6, fuss: P[] = [[H.vorn - .03, y, zs], [a, y, zs], [a, y, zk]], schritt = Math.max(1, Math.floor(1.2 / P0.auftritt));
+    for (let i = schritt - 1; i < st.length; i += schritt) fuss.push([a, st[i]!.oben, (st[i]!.z0 + st[i]!.z1) / 2]); if (st.length % schritt) { const e = st.at(-1)!; fuss.push([a, e.oben, (e.z0 + e.z1) / 2]); }
+    for (const [t, dick] of [[1, .022], [.5, .015]] as const) stahl.rohr(fuss.map(([x, v, z]) => [x, v + P0.gelaender * t, z] as P), dick, 5); for (const [x, v, z] of fuss.slice(1)) stahl.rohr([[x, v - .05, z], [x, v + P0.gelaender, z]], .02, 5); }
 
   // Dach: zwei durchhängende Ziegelflächen mit Überstand, Firstreihe, Trauf- und Ortbretter.
   const ueber = .3, zn = nord - .22, zs = sued - .02, spalten = 9, reihen = 5, senk = (t: number, q: number) => .075 * Math.sin(Math.PI * t) + .03 * Math.sin(q * 2.1 + t * 5);

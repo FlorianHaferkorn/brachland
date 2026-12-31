@@ -23,7 +23,7 @@ test('Nur mit Schalter: Das amtliche Haus weicht der Hütte, sonst steht es wie 
 test('Die Hütte steht im Boden, schliesst am Pfeiler an und lässt das Nordfeld frei', () => {
   const nordfeld = Math.min(...W.felder), pfeiler = nordfeld - W.weite / 2 - W.pfeiler; let zahl = 0;
   for (const t of teile) { const g = huette[t], b = huelle(g), p = g.getAttribute('position'); zahl += p.count / 3; assert(b.max.z <= pfeiler + .01, `${t} ragt in den Pfeiler: ${b.max.z}`); for (const v of p.array) assert(Number.isFinite(v), t); }
-  assert(zahl < 1500, `${zahl} Dreiecke`);
+  assert(zahl < 1600, `${zahl} Dreiecke`);
   // Der Kampfplatz zum See wird nur grösser: Seeseitig liegt jeder neue Körper auf dem Grund des alten Hauses.
   for (const { ring } of huette.koerper) for (const [x, z] of ring) if (x < X) assert(imPolygon([x, z], umriss), `${x.toFixed(1)}/${z.toFixed(1)} ausserhalb des alten Hauses`);
   for (let z = H.nord + .1; z < pfeiler; z += .4) for (const ab of [H.vorn, H.hinten]) assert(boden(X + ab, z) > Math.min(huelle(huette.putz).min.y, huelle(huette.beton).min.y), `Luft unter der Wand bei z ${z}`);
@@ -38,6 +38,10 @@ test('Tür, Fenster und Schilder liegen über dem Hochwasser und frei nebeneinan
   const p = huette.teile.getAttribute('position'), S = becken.spiegel; for (let i = 0; i < p.count; i++) { const ab = p.getX(i) - X, y = p.getY(i) - S, z = p.getZ(i); assert(!(ab > A.ab && ab < A.ab + A.lang && z > A.nord && z < A.nord + A.breit && y > H.boden - .3 && y < H.boden + 2), 'Etwas steht auf dem Abgang'); }
   // Nur das Podest schaut aus dem Hochwasser, die nächste Stufe liegt darunter.
   assert(H.podest.oben > 0 && H.podest.oben < H.boden && H.podest.oben - H.podest.stufe < 0);
+  // Baumasse der Aussentreppe (D1810, Richtwert kleines Wohnhaus) und Geländer, wo es über .5 m hinuntergeht.
+  const { stufe, auftritt, tief, gelaender } = H.podest; assert(stufe >= .14 && stufe <= .20 && auftritt >= .23 && auftritt <= .37 && tief - .15 >= .8 && gelaender >= .9); assert(2 * stufe + auftritt >= .59 && 2 * stufe + auftritt <= .65, 'Schrittmass');
+  const st = huette.stahl.getAttribute('position'), seekante = X + H.vorn - tief + .1; let hoch = -9, nord = 1e9; for (let i = 0; i < st.count; i++) if (Math.abs(st.getX(i) - seekante) < .04) { hoch = Math.max(hoch, st.getY(i) - S - H.podest.oben); nord = Math.min(nord, st.getZ(i)); }
+  assert(hoch >= gelaender - .01 && nord < H.tuer.z - .65 - auftritt * 8, 'Geländer reicht nicht bis zum Fuss');
 });
 
 /** Begehbar in Meterzellen mit dem Kollisionsfeld des Spiels. `schwimmen`: tiefes Wasser zählt mit. */
