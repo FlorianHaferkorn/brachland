@@ -25,12 +25,14 @@ export default function Saalbild({ tageszeit, kalendertag, geheilt, fertig }: { 
       const e = r.value; raum = e.bau; karten = e.karte;
       // Lichter bleiben an, ihre Zahl steckt in den Grafikprogrammen.
       const verborgen = (ja: boolean) => { e.bau.gruppe.userData.verborgen = ja; for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };
+      // Nichts bewegt sich: Der Schatten wird einmal gerechnet und danach nur, wenn noch etwas hinzukommt.
+      const zeichne = () => { for (const o of e.bau.gruppe.children) if (o instanceof THREE.PointLight && o.castShadow) o.shadow.needsUpdate = true; invalidate(); };
       verborgen(true); scene.add(e.bau.gruppe);
-      const geladen = m.richteSaalEin(e, aus, invalidate).catch(grund => console.warn('Saal unvollständig', grund));
+      const geladen = m.richteSaalEin(e, aus, zeichne).catch(grund => console.warn('Saal unvollständig', grund));
       await Promise.race([geladen, new Promise(ok => setTimeout(ok, LADEN_MS))]); if (aus.aborted) return;
       verborgen(false);
       await Promise.race([gl.compileAsync(scene, camera), new Promise(ok => setTimeout(ok, UEBERSETZEN_MS))]).catch(() => {}); if (aus.aborted) return;
-      invalidate(); void geladen.then(() => { if (!aus.aborted) invalidate(); });
+      zeichne(); void geladen.then(() => { if (!aus.aborted) zeichne(); });
     }).catch(grund => console.warn('Saal unvollständig', grund)).then(() => { if (!aus.aborted) fertig?.(); });
     return () => {
       laden.abort(); karten?.dispose(); if (!raum) return;

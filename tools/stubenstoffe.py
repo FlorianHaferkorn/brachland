@@ -514,8 +514,8 @@ def jacke():
         return (-.285 - .02 * v + .55 * r * math.cos(w), r * 1.25 * math.sin(w), .10 + .035 * math.cos(w) + .05 * (1 - v))
     o = verbinde([bahn(1.12, .70, .0175, rumpf, 71, True), aermel(-1, 72), aermel(1, 73), bahn(.52, .13, .0165, kragen, 74, True)])
     falle(o, 40, biegung=4, masse=.5)
-    runzeln(o, .018, 71, wolle=True)
-    fertig(o, 'jacke', 1000, [], 71, .05, 5)
+    runzeln(o, .008, 71, wolle=True)
+    fertig(o, 'jacke', 1300, [], 71, .05, 16)
 
 
 def laken():

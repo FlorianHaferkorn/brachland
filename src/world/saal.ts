@@ -38,7 +38,7 @@ const TAEFER = 1;
 /** Balken: Unterkante 2,56 m. 24 cm hoch bei 5,2 m Spannweite und 1,33 m Abstand; mit 20 cm wie im kurzen Saal böge er sich sichtbar durch. */
 export const BALKEN = { hoch: .24, breit: .18, orte: Array.from({ length: 9 }, (_, i) => +(-5.32 + 1.33 * i).toFixed(2)) } as const;
 /** Fenster in der linken Längswand: Mitten in z. Im Haus sitzen sie alle 3,3 m, das Bild zeigt vier hinter Mänteln und Schild; darum enger. */
-export const FENSTER = { orte: [2.95, .35, -2.25, -4.85], breit: 1, unten: 1.06, oben: 2.21, tief: .24 } as const;
+export const FENSTER = { orte: [2.95, .35, -2.25, -4.85], breit: 1, unten: 1.06, oben: 2.21, tief: .16 } as const;
 /** Bett: 1,907 × 0,766 m, Kopf an der Wand, Fuß zum Gang. */
 export const BETT = { lang: 1.907, breit: .766, x: X - .05 - .955 } as const;
 const reihe = (vorn: number) => { const hinten = -Z + .5, paar = .95, luecke = (vorn - hinten - 4 * paar) / 5; return Array.from({ length: 10 }, (_, i) => hinten + Math.ceil(i / 2) * luecke + Math.floor(i / 2) * paar).reverse(); };
@@ -82,7 +82,7 @@ function mauerflaeche([x0, y0, x1, y1]: readonly [number, number, number, number
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
-const TON = { balken: 0x7a5638, decke: 0xffa858, taefer: 0xffc078, leiste: 0x8a6442, dielen: 0xc48c54, putz: 0xd8cebb, rahmen: 0x6a4c34 } as const;
+const TON = { balken: 0x7a5638, decke: 0xc4925c, taefer: 0xdca468, leiste: 0x8a6442, dielen: 0xd4a066, putz: 0xaa9e8a, putzRechts: 0x82766a, putzHinten: 0xd0c4b0, rahmen: 0x6a4c34 } as const;
 
 /** Wände stehen vor der Ebene z = 0 mit dem Raum bei +z. */
 const links = (b: Stubenbau, tu: () => void) => stelle(b, [-X, 0, 0], Math.PI / 2, tu);
@@ -135,11 +135,11 @@ function fensterfeld(b: Stubenbau, laibung: THREE.Material, m: number) {
 }
 
 function waende(b: Stubenbau, w: () => number, laibung: THREE.Material) {
-  const { breit: B, unten, oben } = FENSTER, putz = (feld: readonly [number, number, number, number], offen: readonly (readonly [number, number, number, number])[], raster: number, saat: number) => { const n = b.teil(b.putz, mauerflaeche(feld, offen, raster, saat), 0, 0, 0); n.userData.ton = TON.putz; n.name = 'Putz'; };
+  const { breit: B, unten, oben } = FENSTER, putz = (feld: readonly [number, number, number, number], offen: readonly (readonly [number, number, number, number])[], raster: number, saat: number, farbe: number = TON.putz) => { const n = b.teil(b.putz, mauerflaeche(feld, offen, raster, saat), 0, 0, 0); n.userData.ton = farbe; n.name = 'Putz'; };
   // Links läuft das örtliche x nach hinten.
   links(b, () => { putz([-Z, TAEFER, Z, SAAL.h], FENSTER.orte.map(z => [-z - B / 2, unten, -z + B / 2, oben] as const), .2, 3); taefer(b, w, -Z, Z, .15); for (const z of FENSTER.orte) fensterfeld(b, laibung, -z); });
-  rechts(b, () => { putz([-Z, TAEFER, Z, SAAL.h], [], .45, 5); taefer(b, w, -Z, Z, .17); });
-  hinten(b, () => { putz([-X, TAEFER, X, SAAL.h], [], .2, 7); taefer(b, w, -X, X, .15); });
+  rechts(b, () => { putz([-Z, TAEFER, Z, SAAL.h], [], .45, 5, TON.putzRechts); taefer(b, w, -Z, Z, .17); });
+  hinten(b, () => { putz([-X, TAEFER, X, SAAL.h], [], .2, 7, TON.putzHinten); taefer(b, w, -X, X, .15); });
   // Genagelt ist jedes Brett, gezeichnet sind die Köpfe, die man vom Eingang aus sieht.
   const orte = (b.gruppe.userData.naegel ??= []) as [number, number, number, number, number][];
   for (const n of b.gruppe.children) { const m = n.userData.brettmitte as number | undefined; if (m === undefined) continue; const p = n.position; if (p.x < -X + .1 && p.z > -1.5) orte.push([p.x + .002, .9, p.z, Math.PI / 2, 9]); else if (p.z < -Z + .1) orte.push([p.x, .9, p.z + .002, 0, 9]); }
@@ -152,7 +152,7 @@ const KARO: Tuchwahl = { muster: 2, streif: 0x5a1c1a }, GLATT: Tuchwahl = {}, LE
 /** Decken von vorn nach hinten: Farbe, Karo. */
 const DECKEN: Record<'links' | 'rechts', readonly (readonly [number, boolean])[]> = {
   links: [[0x6d6253, false], [0x3a2428, true], [0x4b4839, false], [0x5e5141, false], [0x37393c, false], [0x43291f, true], [0x4a4436, false], [0x33363d, false], [0x4d2c20, true], [0x57493a, false]],
-  rechts: [[0, false], [0x33262c, true], [0x5f513f, false], [0x3b4336, false], [0x3f2222, true], [0x4d412f, false], [0x363433, false], [0x4c4130, false], [0x35302e, false], [0x3d3328, false]],
+  rechts: [[0, false], [0x4a3034, true], [0x5f513f, false], [0x42443a, false], [0x3f2222, true], [0x4d412f, false], [0x363433, false], [0x4c4130, false], [0x35302e, false], [0x3d3328, false]],
 };
 const KISSEN = [0x9b8a6e, 0x8f8068, 0x85765e, 0x94836a, 0x7d6f59];
 
@@ -167,7 +167,7 @@ function betten(): Platz[] {
     if (frei) { p.push(lege('tuch/laken', 0, .012, 0, 0, 0xa59679, LEINEN), lege('tuch/gefaltet', .28, .490, -.02, .05, 0x5a5040, { muster: 1, streif: 0x6a201c })); continue; }
     const [farbe, karo] = DECKEN[seite][i]!, art = karo ? KARO : GLATT, kissen = KISSEN[Math.floor(w() * KISSEN.length)]!;
     if (seite === 'links' && i === 0) p.push(lege('tuch/decke-hang', 0, .03, .002, 0, farbe, { flicken: 0x561c1a }), lege('tuch/jacke', -.24, .58, .13, -.75, 0x2f2f1a, { grob: 2 }));
-    else p.push(lege(vorn ? 'tuch/decke-wirr' : mittel ? 'tuch/decke-mittel' : w() < .5 ? 'tuch/decke-fern' : 'tuch/decke-fern-b', 0, .03, 0, 0, farbe, { ...art, ...(vorn && s < 0 ? { tief: -1 as const } : {}) }));
+    else p.push(lege(vorn ? 'tuch/decke-wirr' : mittel ? 'tuch/decke-mittel' : w() < .5 ? 'tuch/decke-fern' : 'tuch/decke-fern-b', 0, .03, 0, 0, farbe, { ...art }));
     if (seite === 'rechts' && i === 1) p.push(lege('tuch/jacke', .40, .625, .02, 1.9, 0x34351c, { grob: 2 }));
     p.push(lege(i < (s > 0 ? 3 : 2) ? 'tuch/kissen' : 'tuch/kissen-fern', -.62 + .04 * w(), .487, (w() - .5) * .08, 1.571 + (w() - .5) * .3, kissen, LEINEN));
   }
@@ -203,27 +203,27 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   let male: (schrift: string) => void = () => {};
   links(b, () => {
     aushang(b, -4.83, 1.53, .2, .4, 'zettel', 44, .025); nagel(b, -4.83, 1.735, .02); bleistift(b, -4.725, 1.71, .19);
-    haken(b, -4.53, -3.86, 1.93, 4, { gross: true, farbe: 0x6a4a2e });
-    male = blechschild(b, -3.83, 2.27, .58, .3, -.02);
-    b.grob = true; for (const [i, z] of FENSTER.orte.entries()) gardinenstange(b, -z - .62, -z + (i ? .62 : .60), 2.33, .1); b.grob = false;
+    haken(b, -4.62, -3.92, 1.93, 4, { gross: true, farbe: 0x6a4a2e });
+    male = blechschild(b, -4.2, 2.29, .66, .38, -.03);
+    b.grob = true; for (const [i, z] of FENSTER.orte.entries()) gardinenstange(b, -z - (i ? .62 : .88), -z + (i ? .62 : .60), 2.33, .1); b.grob = false;
   });
   // --- Rückwand: Bergkarte und zwei gerahmte Bilder.
   b.grob = true; hinten(b, () => { aushang(b, -.86, 1.72, 1.16, .78, 'gelaende', 7, 0, true, { raster: [14, 10], bild: 300 }); lichtbild(b, .13, 1.88, .38, .24, [.05, .1, .6], .012); lichtbild(b, .10, 1.60, .25, .17, [.4, .12, .5], -.015); }); b.grob = false;
   yield b;
 
   // --- Vorn links Tisch und Bank, davor alles vom letzten Essen.
-  const tx = -2.145, tz = 5.1, H = .74, tisch = b.gruppe.children.length;
-  stelle(b, [tx, 0, tz], Math.PI / 2, () => brettertisch(b, 1.4, .8, H, 0xc79a68)); stelle(b, [-1.56, 0, 5.06], Math.PI / 2, () => holzbank(b, 1.36, 0xc0925f));
+  const tx = -2.145, tz = 5.33, H = .74, tisch = b.gruppe.children.length;
+  stelle(b, [tx, 0, tz], Math.PI / 2, () => brettertisch(b, 1.28, .8, H, 0xc79a68)); stelle(b, [-1.52, 0, 5.32], Math.PI / 2, () => holzbank(b, 1.3, 0xc0925f));
   for (const o of b.gruppe.children.slice(tisch)) o.userData.vorn = true;
-  topf(b, -2.25, H, 4.79, 0x4a443c, { mass: [1.45, 1.55], dreh: 1.9 });
-  emailschale(b, -1.91, H, 4.80, -.7, 1.08); emailschale(b, -1.96, H, 4.54, -.5, 1.05);
-  brotlaib(b, -2.23, H, 5.14, -.35, true);
-  stelle(b, [tx + .4, 0, 5.12], Math.PI / 2, () => geschirrtuch(b, 0, H, .34, .2, .25));
+  topf(b, -2.27, H, 4.97, 0x9a9488, { mass: [1.32, 1.45], dreh: 1.9 });
+  emailschale(b, -1.91, H, 5.0, -.7, 1.08); emailschale(b, -1.97, H, 4.81, -.5, 1.02);
+  brotlaib(b, -2.2, H, 5.33, -.35, true);
+  stelle(b, [tx + .4, 0, 5.36], Math.PI / 2, () => geschirrtuch(b, 0, H, .34, .2, .25));
   yield b;
 
-  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, 1.79, z, SAAL.h - BALKEN.hoch, [1.75, 1.5, 1.2][i]!, { farbe: 0xffb070, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
+  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, 1.79, z, SAAL.h - BALKEN.hoch, [1.6, 1.9, 2.2][i]!, { farbe: 0xffb070, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
   teileWerkstoffe(b);
-  for (const o of b.gruppe.children) if (o instanceof THREE.PointLight && o.castShadow) { o.shadow.camera.far = 9; o.shadow.mapSize.set(1024, 1024); }
+  for (const o of b.gruppe.children) if (o instanceof THREE.PointLight && o.castShadow) { o.shadow.camera.far = 9; o.shadow.mapSize.set(1024, 1024); o.shadow.camera.near = .32; o.shadow.autoUpdate = false; } // Der Tank läge sonst als harter Ring auf dem Boden.
 
   // --- Auf den vorderen Betten: Buch und Holzpferd. Höhen von der Oberfläche der gefallenen Decken.
   const ablageort = (n: number, x: number, z: number) => [-BETT.x + x, REIHEN.links[n]! + z] as const;
@@ -234,11 +234,11 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   const vorhang: Tuchwahl = { gewebe: 'leinen', grob: 1.4, flicken: 0x5e2420 };
   const plaetze: Platz[] = [
     ...betten(),
-    ...mantelfarben.map(([farbe, flicken], i): Platz => { const z = 4.53 - (i + .5) * .1675; return [i ? 'tuch/mantel-leicht' : 'tuch/mantel', -X + .135, [1.965, 1.96, 1.95, 1.955][i]!, z, Math.PI / 2, farbe, { grob: 2.4, flicken, mass: [[.86, .8, .82, .84][i]!, [1.0, .98, .95, .97][i]!, .72] }]; }),
-    ['tuch/vorhang', -X + .1, 2.325, 3.33, Math.PI / 2, 0x7d6b4c, { ...vorhang, mass: [.72, .93, 1] }],
+    ...mantelfarben.map(([farbe, flicken], i): Platz => { const z = 4.62 - (i + .5) * .175; return [i ? 'tuch/mantel-leicht' : 'tuch/mantel', -X + .135, [1.965, 1.96, 1.95, 1.955][i]!, z, Math.PI / 2, farbe, { grob: 2.4, flicken, mass: [[.52, .47, .5, .48][i]!, [1.0, .98, .95, .97][i]!, .5] }]; }),
+    ['tuch/vorhang', -X + .1, 2.325, 3.6, Math.PI / 2, 0x665b47, { ...vorhang, mass: [.72, .93, 1] }],
     // Hinten je Fenster zwei schmale Bahnen, zur Seite geschoben.
-    ...FENSTER.orte.slice(1).flatMap((z, i): Platz[] => (i < 2 ? [-1, 1] : [1]).map((s): Platz => ['tuch/vorhang-leicht', -X + .1, 2.325, z + s * .53, Math.PI / 2, [0x76654a, 0x6f5f46, 0x695a43][i]!, { ...vorhang, mass: [.36 + .04 * (i % 2), .9, .7] }])),
-    ['raum/stiefel', -1.12, .002, 4.02, .35, undefined, { mass: [.92, .58, .92] }],
+    ...FENSTER.orte.slice(1).flatMap((z, i): Platz[] => (i < 2 ? [-1, 1] : [1]).map((s): Platz => ['tuch/vorhang-leicht', -X + .1, 2.325, z + s * .53, Math.PI / 2, [0x5a503f, 0x544a3a, 0x4e4537][i]!, { ...vorhang, mass: [.36 + .04 * (i % 2), .9, .7] }])),
+    ['raum/stiefel', -.93, .002, 4.33, .35, undefined, { mass: [.9, .72, .9] }],
     ['raum/stuhl-fern', .42, 0, -5.58, -.22], ['raum/hocker-fern', -.10, .003, -5.63, .1], ['raum/leiterstuhl-fern', -.09, .498, -5.61, .12],
   ];
   kehricht(b, SAAL.b, SAAL.t, 60, [0x6b5a42, 0x8a744e, 0x4f4030, 0x9a8a68]);
@@ -259,8 +259,10 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   const tafel = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), ausblick), a = .33; tafel.position.set(SAALBLICK.ort[0] - 20 * Math.sin(a), 2.5, SAALBLICK.ort[2] - 20 * Math.cos(a)); tafel.rotation.y = a; tafel.name = 'Ausblick'; b.gruppe.add(tafel);
 
   // --- Licht: Am Tag kommt es durch die Fenster, in der Dämmerung bleibt davon ein kühler Rest.
-  for (const z of [1.65, -3.55]) { const l = new THREE.PointLight(himmel, 1.5 * helligkeit, 7, 2); l.position.set(-X + .45, 1.75, z); l.name = 'Fensterlicht'; b.gruppe.add(l); }
-  const streu = new THREE.HemisphereLight(himmel.clone().lerp(new THREE.Color(0xffe0c0), .35), 0x6a4a30, .16 + .16 * helligkeit); streu.name = 'Streulicht'; b.gruppe.add(streu);
+  { const l = new THREE.PointLight(himmel, 1.6 * helligkeit, 9, 2); l.position.set(-X + 1.3, 1.7, -.9); l.name = 'Fensterlicht'; b.gruppe.add(l); }
+  // Aus der offenen Tür im Rücken: Ohne diesen Schein stünde alles, was zum Auge schaut, schwarz gegen die Laterne.
+  { const l = new THREE.PointLight(0xffb880, 5, 7, 2); l.position.set(.1, 1.75, 7); l.name = 'Türlicht'; b.gruppe.add(l); }
+  const streu = new THREE.HemisphereLight(himmel.clone().lerp(new THREE.Color(0xffe0c0), .35), 0x8a6038, .3 + .25 * helligkeit); streu.name = 'Streulicht'; b.gruppe.add(streu);
 
   const lage: Raumlage = { mass: [SAAL.b + .12, SAAL.t + .12, SAAL.h], fenster: [99, 0, .1, .1], russ: b.gruppe.userData.russ ?? [], stark: .9, tuer: 0 };
   return { bau: b, plaetze, stand: plaetze.map(([, x, y, z]) => neigung(feld, x, y, z)), fensterstand: new THREE.Matrix4(), lage, karte, nacht: licht.nacht, laibung, ausblick, male };
