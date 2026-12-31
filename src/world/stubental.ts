@@ -4,6 +4,7 @@ import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { MILBINGERKLAR_AN } from './echt.js';
 import { heileStimmung, STIMMUNG } from './stimmung.js';
 import { tageslicht, WOLKEN_VORGABE } from './tageslicht.js';
+import { naechstesBild } from './stubenbau.js';
 import { datei } from './stubendatei.js';
 import { mulberry } from './wandschaden.js';
 
@@ -24,17 +25,20 @@ export function stubenlicht(zeit: number, tag: number, geheilt: boolean) {
 
 /** Die Leitung erzeugt die optionale 2:1-Aufnahme mit tools/menueausblick.mjs.
  * Die Leinwand bleibt beim Laden stehen. Nacht als Farbfilter (Setzung),
- * da die einzelne Aufnahme keine eigene Uhr oder veränderliche Wolken hat. */
+ * da die einzelne Aufnahme keine eigene Uhr oder veränderliche Wolken hat.
+ * Fehlt sie, holt ein aufgeschobenes `talbild` seine Malerei jetzt in Schritten nach. */
 export async function ladeTalaufnahme(karte: THREE.CanvasTexture, nacht: number, signal: AbortSignal) {
   let bild: ImageBitmap;
   try {
     bild = await createImageBitmap(await (await datei('/material/dorf-menueausblick.webp', signal)).blob());
   } catch {
     // Noch nicht erzeugt, offline, ungültiges Bild oder Raum bereits geschlossen.
-    return;
+    return maleNach(karte, signal);
   }
   try {
-    if (signal.aborted || bild.width !== 2 * bild.height) return;
+    if (signal.aborted) return;
+    if (bild.width !== 2 * bild.height) return await maleNach(karte, signal);
+    AUFGESCHOBEN.delete(karte);
     const tafel: HTMLCanvasElement = karte.image;
     const ctx = tafel.getContext('2d')!;
     ctx.drawImage(bild, 0, 0, tafel.width, tafel.height);
@@ -52,6 +56,14 @@ export async function ladeTalaufnahme(karte: THREE.CanvasTexture, nacht: number,
   }
 }
 
+/** Angefangene Ersatzkulissen, die erst gemalt werden, wenn die Aufnahme ausbleibt. */
+const AUFGESCHOBEN = new WeakMap<THREE.Texture, Generator<void>>();
+async function maleNach(karte: THREE.CanvasTexture, signal: AbortSignal) {
+  const malen = AUFGESCHOBEN.get(karte); AUFGESCHOBEN.delete(karte); if (!malen) return;
+  for (const _ of malen) { await naechstesBild(); if (signal.aborted) return; }
+  karte.needsUpdate = true;
+}
+
 /** D1620. Mond am ruhenden Rastbild, durch das fehlende Wandbrett gesehen.
  * Setzungen: 0,52° Scheibendurchmesser, Leinwand 12 × 6 m bei z = −8 m.
  * Der Mond bleibt Teil der Ferne und wirft keinen Schatten auf den Stadel. */
@@ -64,10 +76,20 @@ export function moornacht(auge: THREE.Vector3, spalt: THREE.Vector3) {
 }
 
 /** Bildwinkel ca. 53°. Ferne Grate, Schneefelder, Waldstaffeln, Kirche und Wiesen.
- * Dunst und Wolken liegen vor den Gipfeln, die nahe Waldkante bleibt dunkel. */
-export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlicht>, moor: boolean,
-  mond?: { x: number; y: number; radius: number }) {
-  const canvas = document.createElement('canvas');
+ * Dunst und Wolken liegen vor den Gipfeln, die nahe Waldkante bleibt dunkel.
+ *
+ * Ganz gemalt kostet die Kulisse rund eine halbe Sekunde am Stück, und die Aufnahme deckt sie danach zu. `aufschub` malt darum nur den
+ * Himmel und überlässt den Rest `ladeTalaufnahme`. Nur für Räume, die verborgen entstehen: Bis dahin fehlen die Berge. */
+export function talbild(licht: ReturnType<typeof stubenlicht>, moor: boolean, mond?: { x: number; y: number; radius: number }, aufschub = false) {
+  const canvas = document.createElement('canvas'), malen = malschritte(canvas, licht, moor, mond);
+  if (aufschub) malen.next(); else for (const _ of malen);
+  const karte = new THREE.CanvasTexture(canvas);
+  karte.colorSpace = THREE.SRGBColorSpace;
+  if (aufschub) AUFGESCHOBEN.set(karte, malen);
+  return karte;
+}
+function* malschritte(canvas: HTMLCanvasElement, { s, wolken, nacht, farbe }: ReturnType<typeof stubenlicht>, moor: boolean,
+  mond?: { x: number; y: number; radius: number }): Generator<void> {
   const w = canvas.width = 1536, h = canvas.height = 768;
   const ctx = canvas.getContext('2d')!;
   const zufall = mulberry(moor ? 1430 : 1646);
@@ -109,8 +131,10 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
       ctx.restore();
     }
   }
+  yield;
   schleier(Math.round(530 * wolken), 195, 335);
   for (let i = 0; i < 5; i++) {
+    yield;
     const tiefe = .88 - i * .15;
     const schatten = ton(i < 2 ? 0x394251 : 0x172720, tiefe);
     const sonne = ton(i < 2 ? 0x807d76 : 0x555539, tiefe);
@@ -138,6 +162,7 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
   function berglinie(i: number, x: number) {
     return 40 * Math.sin(x / 113 + i * 2) + 18 * Math.sin(x / 42 - i) + 9 * Math.sin(x / 16 + i);
   }
+  yield;
   for (let i = 0; i < 26; i++) {
     ctx.fillStyle = ton(i % 4 === 1 ? 0x505c36 : 0x998549, .2 + zufall() * .28);
     ctx.beginPath();
@@ -162,6 +187,7 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
   }
   // Einzelne Fichten am nahen Hang. Unterschiedliche Astlängen je Quirl.
   for (let i = 0; i < 250; i++) {
+    if (i % 50 === 0) yield;
     const x = w * zufall();
     const h = 42 + zufall() * 143, y = 604 + 54 * Math.sin(x / 113) + 52 * zufall();
     ctx.fillStyle = ton(i % 3 ? 0x213430 : 0x32473b, .09 + zufall() * .18);
@@ -182,9 +208,6 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
     ctx.drawImage(canvas, -6, -6, w + 12, h + 12);
     ctx.filter = 'none';
   }
-  const karte = new THREE.CanvasTexture(canvas);
-  karte.colorSpace = THREE.SRGBColorSpace;
-  return karte;
 }
 
 /** Blaue Stunde: Der graue Tageshimmel der Aufnahme wird oben violett und über dem Grat rötlich, das Land dunkel. Größte Wirkung kurz nach Sonnenuntergang und vor Sonnenaufgang. */

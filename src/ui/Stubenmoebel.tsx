@@ -32,7 +32,7 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
   const zeit = Math.round(tageszeit * 96) / 96;
   const aussen = useMemo(() => {
     const l = stubenlicht(zeit, kalendertag, geheilt), helligkeit = 4.5 * l.licht * (1 - .7 * l.nacht);
-    return { nacht: l.nacht, helligkeit, farbe: l.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .45), karte: talbild(l, false) };
+    return { nacht: l.nacht, helligkeit, farbe: l.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .45), karte: talbild(l, false, undefined, true) };
   }, [zeit, kalendertag, geheilt]);
   const ausblick = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), []);
   useLayoutEffect(() => {

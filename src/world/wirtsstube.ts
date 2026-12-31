@@ -217,7 +217,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebend
   yield b;
 
   // --- Draußen: dieselbe Talaufnahme wie in den anderen Räumen, quer zum Blick aus der Tür durch das Fenster.
-  const karte = talbild(licht, false), auge = new THREE.Vector3(...WIRTSBLICK.auge), glas = new THREE.Vector3(R.links - .2, 1.86, .39), weg = glas.clone().sub(auge), tafel = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasicMaterial({ map: karte, color: new THREE.Color(1.75, 1.8, 1.9), toneMapped: false }));
+  const karte = talbild(licht, false, undefined, true), auge = new THREE.Vector3(...WIRTSBLICK.auge), glas = new THREE.Vector3(R.links - .2, 1.86, .39), weg = glas.clone().sub(auge), tafel = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasicMaterial({ map: karte, color: new THREE.Color(1.75, 1.8, 1.9), toneMapped: false }));
   weg.y = 0; weg.normalize(); tafel.position.copy(auge).addScaledVector(weg, 12).add(new THREE.Vector3(weg.z, 0, -weg.x).multiplyScalar(1.5)); tafel.position.y = 1.5; tafel.rotation.y = Math.atan2(-weg.x, -weg.z); tafel.name = 'Ausblick'; b.gruppe.add(tafel);
 
   // --- Licht: Fensterfläche als weiter Kegel, dazu der gerichtete Anteil auf Gesicht und Hände wie im bisherigen Raum (D1711, D1737).

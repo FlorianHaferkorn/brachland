@@ -11,7 +11,7 @@ import { baueStube, feilenteile } from '../src/world/stube.js';
 import { feldbett } from '../src/world/hausrat.js';
 import { MONDSPALT } from '../src/world/stadellager.js';
 import { Stubenbau } from '../src/world/stubenbau.js';
-import { ladeTalaufnahme, stubenlicht } from '../src/world/stubental.js';
+import { ladeTalaufnahme, stubenlicht, talbild } from '../src/world/stubental.js';
 import { weltablauf } from '../src/scenes/spielbild.js';
 import { FELDBETT, hatStubenbild, STUBENMODELLE } from '../src/ui/oberflaeche.js';
 import PLAN from '../content/lebendig.json';
@@ -282,6 +282,25 @@ test('Ohne Talaufnahme bleibt die vorhandene Textur unverändert', async t => {
   await ladeTalaufnahme(ersatz, 0, new AbortController().signal);
   assert.equal(ersatz.version, stand);
   ersatz.dispose();
+});
+
+test('Die aufgeschobene Ersatzkulisse malt erst, wenn die Aufnahme ausbleibt, dann in Schritten', async t => {
+  const hole = globalThis.fetch, dok = Object.getOwnPropertyDescriptor(globalThis, 'document'), bitmap = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap');
+  t.after(() => { globalThis.fetch = hole; for (const [name, alt] of [['document', dok], ['createImageBitmap', bitmap]] as const) if (alt) Object.defineProperty(globalThis, name, alt); else Reflect.deleteProperty(globalThis, name); });
+  let striche = 0; const verlauf = { addColorStop() {} };
+  const ctx = new Proxy({ createLinearGradient: () => verlauf, createRadialGradient: () => verlauf } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? (() => { striche++; }), set: () => true });
+  Object.defineProperty(globalThis, 'document', { value: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) }, configurable: true });
+  const licht = stubenlicht(.5, 0, false), frei = () => new AbortController().signal, zaehle = (tu: () => void) => { const v = striche; tu(); return striche - v; };
+  let ganz!: THREE.CanvasTexture, spaet!: THREE.CanvasTexture; const alles = zaehle(() => { ganz = talbild(licht, false); }), jetzt = zaehle(() => { spaet = talbild(licht, false, undefined, true); });
+  assert.ok(alles > 5000 && jetzt < 5, `${alles} Striche am Stück, ${jetzt} im Aufschub`);
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+  let v = striche; const stand = spaet.version; await ladeTalaufnahme(spaet, 0, frei()); assert.equal(striche - v + jetzt, alles, 'dieselbe Kulisse, nur später'); assert.ok(spaet.version > stand);
+  v = striche; await ladeTalaufnahme(spaet, 0, frei()); assert.equal(striche, v, 'nur einmal');
+  // Mit Aufnahme bleibt die Malerei aus, abgebrochen auch.
+  const zu = new AbortController(); const drittes = talbild(licht, false, undefined, true); zu.abort(); v = striche; await ladeTalaufnahme(drittes, 0, zu.signal); assert.ok(striche - v < alles / 4, 'nach dem Schließen malt nichts weiter');
+  globalThis.fetch = async () => new Response(new Blob([new Uint8Array(4)])); Object.defineProperty(globalThis, 'createImageBitmap', { value: async () => ({ width: 8, height: 4, close() {} }), configurable: true });
+  const viertes = talbild(licht, false, undefined, true); v = striche; await ladeTalaufnahme(viertes, 0, frei()); assert.equal(striche - v, 1, 'nur die Aufnahme');
+  for (const k of [ganz, spaet, drittes, viertes]) k.dispose();
 });
 
 test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entpackten Bilder', async t => {

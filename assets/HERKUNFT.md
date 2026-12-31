@@ -37,7 +37,7 @@ Aus denselben beiden Werkzeugen stammen für den Saal auf der Terrasse `public/s
 Für den langen Saal (D1801) kommen aus denselben Vorlagen die leichten Fassungen `public/stuben/raum/pritsche-fern.glb`, `public/stuben/raum/stuhl-fern.glb`,
 `public/stuben/raum/leiterstuhl-fern.glb`, `public/stuben/raum/hocker-fern.glb`, `public/stuben/tuch/decke-mittel.glb`, `public/stuben/tuch/decke-fern.glb`,
 `public/stuben/tuch/decke-fern-b.glb`, `public/stuben/tuch/kissen-fern.glb`, `public/stuben/tuch/mantel-leicht.glb`, `public/stuben/tuch/vorhang-leicht.glb`
-und neu `public/stuben/tuch/jacke.glb` und `public/stuben/tuch/laken.glb`; alles gerechnet, ohne fremde Vorlage.
+und neu `public/stuben/tuch/jacke.glb`, `public/stuben/tuch/laken.glb` sowie die niedrige Stiefelvariante `public/stuben/raum/schnuerschuhe.glb`; alles gerechnet, ohne fremde Vorlage.
 
 `public/material/dorf-menueausblick.webp` entsteht bei Ausführung von `tools/menueausblick.mjs`
 als eigene Aufnahme aus der Œntaler Spielszene (D1620), Bergwiese und Fernland im

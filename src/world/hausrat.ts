@@ -479,8 +479,8 @@ export function buecher(b: Stubenbau, x: number, y: number, z: number, farben: n
   for (const f of farben) { const d = .022 + b.zufall() * .02, m = b.kasten(lack(b, f, .85), x, h + d / 2, z, .15 + b.zufall() * .03, d, .21 + b.zufall() * .03, .003); m.rotation.y = dreh + (b.zufall() - .5) * .4; h += d; }
 }
 /** Papier an der Wand bei z = 0, oben mit zwei Nägeln fest, unten wellt es sich ab. `rand`: untere Ecke eingerollt. */
-export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false, vor = 0, { raster = breit > .6 ? [34, 28] : [10, 10], bild }: { raster?: [number, number]; /** Breite der Zeichnung in Bildpunkten, für Karten in der Ferne. */ bild?: number } = {}) {
-  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch, art === 'gelaende' ? a => b.nachher.push(a) : undefined, bild); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
+export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false, vor = 0, { raster = breit > .6 ? [34, 28] : [10, 10], bild, hell = 1 }: { raster?: [number, number]; /** Breite der Zeichnung in Bildpunkten, für Karten in der Ferne. */ bild?: number; /** Weniger vergilbt als sonst: Faktor auf die Papierfarbe. */ hell?: number } = {}) {
+  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch, a => b.nachher.push(a), bild); m.color.setScalar(hell); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
   const ecke = saat % 2 ? 1 : -1, ab = b.gruppe.children.length;
   // Große Karte: ausgefranster Rand, unten rechts ein Riss, das Papier beult zwischen den Nägeln.
   if (rissig) b.teil(m, bahn(...raster, (u, v) => {
@@ -632,8 +632,16 @@ export function flaschenofen(b: Stubenbau, x: number, z: number, wand = 2.56, gl
   const licht = new THREE.PointLight(0xff8f45, 2.6 * glutrest, 0, 2); licht.position.set(x - s * .16, .42, z + .32); b.gruppe.add(licht);
 }
 /** Emailletopf mit Deckel, Boden auf `y`. */
-export function topf(b: Stubenbau, x: number, y: number, z: number, farbe = 0x6f7f86, { mass, dreh = 0 }: { /** Breite und Höhe gegen die übliche Größe (21 × 17 cm). */ mass?: [number, number]; dreh?: number } = {}) {
-  if (mass) { const ab = b.gruppe.children.length; topf(b, 0, 0, 0, farbe); const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z).multiply(new THREE.Matrix4().makeScale(mass[0], mass[1], mass[0])); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage); return; }
+export function topf(b: Stubenbau, x: number, y: number, z: number, farbe = 0x6f7f86, { mass, dreh = 0, spiegel }: { /** Breite und Höhe gegen die übliche Größe (21 × 17 cm). */ mass?: [number, number]; dreh?: number; /** Blankes, gebrauchtes Metall statt Email: was sich darin spiegelt (`raumspiegel`). */ spiegel?: THREE.Texture } = {}) {
+  if (mass) { const ab = b.gruppe.children.length; topf(b, 0, 0, 0, farbe, { spiegel }); const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z).multiply(new THREE.Matrix4().makeScale(mass[0], mass[1], mass[0])); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage); return; }
+  if (spiegel) {
+    // Eisen vom Herd: Wand rußig und fleckig, blank am Bördelrand, an der Deckelkante und an den Griffen.
+    const m = gealtert('patina', .34, .72, spiegel), G = 0x8a7e70; stelle(b, [x, y, z], 0, () => {
+      gefaess(b, m, [[.090, 0, .1], [.099, .003, .9], [.102, .010, .5], [.103, .05, .22], [.103, .10, .3], [.104, .124, .5], [.109, .127, 1], [.110, .131, 1], [.106, .134, .9], [.101, .135, 0], [.104, .138, 1], [.100, .143, .8], [.074, .151, .35], [.036, .157, .4], [0, .159, .5]], farbe, 1, 30).name = 'Topf';
+      rohr(b, m, [[-.030, .156, 0], [-.027, .174, 0], [0, .180, 0], [.027, .174, 0], [.030, .156, 0]], () => .0048, G, 1, 6);
+      for (const s of [-1, 1]) rohr(b, m, [[s * .100, .098, -.032], [s * .132, .102, -.024], [s * .138, .103, 0], [s * .132, .102, .024], [s * .100, .098, .032]], () => .0052, G, .9, 6);
+    }); return;
+  }
   const email = lack(b, farbe, .4, .1), rand = lack(b, 0x23262a, .5);
   b.walze(email, x, y + .065, z, .105, .1, .13, 28); b.walze(rand, x, y + .131, z, .109, .109, .008, 28); b.walze(email, x, y + .142, z, .06, .106, .018, 28); b.walze(rand, x, y + .162, z, .014, .01, .022, 12);
   for (const s of [-1, 1]) bogen(b, rand, .006, [[x + s * .1, y + .1, z - .035], [x + s * .135, y + .1, z - .02], [x + s * .135, y + .1, z + .02], [x + s * .1, y + .1, z + .035]]);
@@ -1245,8 +1253,8 @@ export function schildbild(breit: number, hoch: number, saat = 1801): { karte: T
   return { karte, male };
 }
 /** Das Schild an der Wand (z = 0): gerundete Ecken, leicht verbogen, vier Schrauben. Gibt die Zeichenfunktion zurück. */
-export function blechschild(b: Stubenbau, x: number, y: number, breit: number, hoch: number, dreh = 0): (schrift: string) => void {
-  const { karte, male } = schildbild(breit, hoch), m = stoff(0xffffff, .55, .1), ab = b.gruppe.children.length, r = .035; m.map = karte; m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart;
+export function blechschild(b: Stubenbau, x: number, y: number, breit: number, hoch: number, dreh = 0, farbe = 0xffffff): (schrift: string) => void {
+  const { karte, male } = schildbild(breit, hoch), m = stoff(farbe, .55, .1), ab = b.gruppe.children.length, r = .035; m.map = karte; m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart;
   const g = bahn(16, 8, (u, v) => {
     // Rechteck mit runden Ecken: Zeilen am Rand werden kürzer. Eine Ecke ist aufgebogen.
     const a = (v - .5) * hoch, innen = Math.max(0, Math.abs(a) - (hoch / 2 - r)), ein = r - Math.sqrt(Math.max(0, r * r - innen * innen)), q = (u - .5) * (breit - 2 * ein);
@@ -1275,8 +1283,11 @@ export function brotlaib(b: Stubenbau, x: number, y: number, z: number, dreh = 0
   const kruste = bahn(22, 16, (u, v) => { const w = u * Math.PI * 2, t = -1 + v * (1 + schnitt), r = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 2.6)), beule = 1 + .05 * (wertrauschen(u * 6, v * 5, 71) - .5) * Math.min(1, 6 * r) - (Math.sin(w) > .3 ? .05 * Math.exp(-((((t + .2 * Math.cos(w)) % .42 + .2) / .05) ** 2)) : 0); return [t * L, Math.max(.0015, .034 + r * beule * (Math.sin(w) > 0 ? H - .034 : .034) * Math.sin(w)), r * beule * B * Math.cos(w)]; });
   const farben = (g: THREE.BufferGeometry, f: (i: number) => number, hell: (i: number) => number) => { const p = g.attributes.position!, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) c.set(f(i)).multiplyScalar(hell(i)).toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const p = kruste.attributes.position!; b.teil(m, farben(kruste, () => 0x7c5230, i => .45 + .8 * wertrauschen(p.getX(i) * 40, p.getZ(i) * 40 + p.getY(i) * 30, 72)), 0, 0, 0).name = 'Brotlaib';
-  const r = Math.sqrt(1 - schnitt ** 2.6), krume = bahn(16, 4, (u, v) => { const w = u * Math.PI * 2, k = v * r; return [schnitt * L + .002 * Math.sin(9 * w) * (1 - v) + .0005, Math.max(.0015, .034 + k * (Math.sin(w) > 0 ? H - .034 : .034) * Math.sin(w)), k * B * Math.cos(w)]; }), q = krume.attributes.uv!;
-  b.teil(m, farben(krume, i => q.getY(i) > .9 ? 0x9a6a38 : 0xd9b987, i => .78 + .34 * wertrauschen(krume.attributes.position!.getY(i) * 70, krume.attributes.position!.getZ(i) * 70, 73)), 0, 0, 0).name = 'Krume';
+  /** Quadrat auf Kreis. */
+  const rund = (u: number, v: number) => { const a = 2 * u - 1, c = 2 * v - 1; return [a * Math.sqrt(1 - c * c / 2), c * Math.sqrt(1 - a * a / 2)] as const; };
+  const r = Math.sqrt(1 - schnitt ** 2.6), krume = bahn(12, 12, (u, v) => { const [a, c] = rund(u, v); return [schnitt * L + .0005 - .0022 * wertrauschen(u * 9, v * 9, 74) * Math.min(1, 5 * (1 - Math.hypot(a, c))), Math.max(.0015, .034 + r * c * (c > 0 ? H - .034 : .034)), -r * a * B]; }), q = krume.attributes.uv!; // Gleichmäßiges Netz: Von der Mitte strahlende Dreiecke sahen wie ein Stern aus.
+ 
+  b.teil(m, farben(krume, i => Math.hypot(...rund(q.getX(i), q.getY(i))) > .97 ? 0x9a6a38 : 0xd9b987, i => .74 + .4 * wertrauschen(krume.attributes.position!.getY(i) * 70, krume.attributes.position!.getZ(i) * 70, 73)), 0, 0, 0).name = 'Krume';
   for (let i = 0; i < 7; i++) { const g = .003 + .006 * b.zufall(); b.kasten(m, L * .8 + .07 * b.zufall(), g / 2, (b.zufall() - .5) * .12, g * 1.5, g, g * 1.2, 0, 0xc9a06a).rotation.y = 6 * b.zufall(); }
   if (brett) { for (const o of b.gruppe.children.slice(ab)) o.position.y += .018; b.kasten(b.holz, .02, .009, -.01, .36, .018, .24, .004, 0xb98a58); }
   const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);

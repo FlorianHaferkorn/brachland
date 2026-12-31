@@ -511,6 +511,10 @@
         {
           "wo": "public/stuben/raum/stiefel.glb",
           "grund": "Leeres Paar mit hohem Schaft nach dem Zielbild des Saals (D1762); das Stammstück ist auf den Fuß einer Figur geschnitten."
+        },
+        {
+          "wo": "public/stuben/raum/schnuerschuhe.glb",
+          "grund": "Niedrige Variante desselben leeren Paars mit Schnürung für den langen Saal (D1801), aus tools/stubenmodelle.py#stiefel."
         }
       ],
       "fremd": [

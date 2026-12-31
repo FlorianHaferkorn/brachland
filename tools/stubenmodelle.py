@@ -762,8 +762,8 @@ def stuhl(name, fern=False):
     backe(teile, datei, 440 if fern else 1700, 256 if fern else 512, .006)
 
 
-def stiefel():
-    """Ein Paar Schaftstiefel, 40 cm hoch, Spitzen nach +x. Der hintere Schaft ist eingeknickt."""
+def stiefel(name='stiefel', niedrig=False):
+    """Ein Paar Schaftstiefel, 40 cm hoch, Spitzen nach +x. Der hintere Schaft ist eingeknickt. `niedrig`: knöchelhohe Schnürschuhe, 15 cm, runde Kappe, offene Schleife."""
     leere()
 
     def lederbild(k, ton, kante):
@@ -779,6 +779,8 @@ def stiefel():
         bm, n, ringe = bmesh.new(), 56, []
         # Mitte x, z, Neigung der Ringebene, halbe Länge, halbe Breite.
         stationen = [(-.004, .402, 0, .078, .066), (.0, .33, 0, .072, .062), (-.004, .25, .02, .064, .055), (-.008, .18, .08, .058, .048), (-.002, .125, .34, .066, .044), (.03, .088, .75, .067, .043), (.085, .066, 1.12, .056, .047), (.14, .053, 1.38, .046, .050), (.188, .046, 1.5, .038, .044), (.216, .043, 1.56, .026, .030), (.226, .042, 1.57, .006, .008)]
+        if niedrig:
+            stationen = [(-.012, .152, .10, .054, .046), (-.010, .135, .12, .051, .042), (-.004, .112, .26, .056, .042), (.022, .090, .62, .066, .044), (.072, .071, 1.02, .060, .048), (.125, .058, 1.32, .050, .053), (.172, .053, 1.48, .044, .052), (.205, .049, 1.55, .034, .041), (.224, .046, 1.57, .018, .022), (.230, .045, 1.57, .005, .007)]
         lang = 90
         for i in range(lang + 1):
             t = i / lang * (len(stationen) - 1)
@@ -789,12 +791,21 @@ def stiefel():
             ring = []
             for j in range(n):
                 v = j / n * math.tau
-                falte = .006 * math.sin(95 * h + 3 * math.cos(v) + 6 * noise.noise(Vector((v, h * 9, nr)))) * math.exp(-((h - .15) / .055) ** 2)
+                falte = (.3 if niedrig else 1) * .006 * math.sin(95 * h + 3 * math.cos(v) + 6 * noise.noise(Vector((v, h * 9, nr)))) * math.exp(-((h - .15) / .055) ** 2)
                 falte += .004 * noise.noise(Vector((math.cos(v) * 2, math.sin(v) * 2, h * 13 + nr * 7)))
                 r = Vector((math.cos(v) * (l + falte), math.sin(v) * (q + falte), 0))
                 p = Vector((x + r.x * math.cos(w), r.y, h - r.x * math.sin(w)))
-                p.x += knick * math.exp(-((h - .30) / .06) ** 2) * math.cos(v)
-                p.x += knick * 1.3 * max(0, h - .27)
+                if niedrig:
+                    # Kragen gepolstert, Zunge steht vorn heraus, Blätter mit den Ösen liegen als Stufe daneben.
+                    vorn = abs((v + math.pi) % math.tau - math.pi)
+                    p.z += (.026 * math.exp(-(vorn / .42) ** 4) + .010 * math.exp(-((math.pi - vorn) / .6) ** 2)) * max(0, 1 - t / 1.1)
+                    if .3 < t < 4.3 and vorn < .62 and vorn > .30:
+                        p += (p - Vector((x, 0, h))).normalized() * .0032
+                    if t > 6.1:
+                        p.z += .004 * min(1, (t - 6.1) * 4)
+                else:
+                    p.x += knick * math.exp(-((h - .30) / .06) ** 2) * math.cos(v)
+                    p.x += knick * 1.3 * max(0, h - .27)
                 # Ferse und Sohle flach auf dem Boden.
                 p.z = max(p.z, .022 + .003 * math.sin(p.x * 30))
                 ring.append(bm.verts.new(p))
@@ -802,8 +813,36 @@ def stiefel():
         for a, b in zip(ringe, ringe[1:]):
             for j in range(n):
                 bm.faces.new((a[j], b[j], b[(j + 1) % n], a[(j + 1) % n]))
+        if niedrig:
+            # Fünf Kreuze über der Zunge, oben eine offene Schleife, deren Enden seitlich herabfallen.
+            def auf(t, w, hoch=.004):
+                ring = ringe[min(lang, round(t / (len(stationen) - 1) * lang))]
+                f = (w % math.tau) / math.tau * n
+                p = ring[int(f) % n].co.lerp(ring[(int(f) + 1) % n].co, f % 1)
+                return p + (p - sum((q.co for q in ring), Vector()) / n).normalized() * hoch
+            riemen, w = bmesh.new(), .46
+            def schnur(punkte, dick=.0021):
+                alt = None
+                fein = [punkte[k].lerp(punkte[k + 1], u / 6) for k in range(len(punkte) - 1) for u in range(6)] + [punkte[-1]]
+                for k, p in enumerate(fein):
+                    zug = (fein[min(k + 1, len(fein) - 1)] - fein[max(0, k - 1)]).normalized()
+                    q = zug.orthogonal().normalized()
+                    ring = [riemen.verts.new(p + (q * math.cos(e) + zug.cross(q) * math.sin(e)) * dick) for e in (k2 * math.tau / 6 for k2 in range(6))]
+                    if alt:
+                        for e in range(6):
+                            riemen.faces.new((alt[e], alt[(e + 1) % 6], ring[(e + 1) % 6], ring[e]))
+                    alt = ring
+            for k in range(5):
+                a, b = .55 + k * .72, .55 + (k + 1) * .72
+                for seite in (-1, 1):
+                    schnur([auf(a, seite * w), auf((a + b) / 2, 0, .0075 + .002 * seite), auf(b, -seite * w)])
+            for seite in (-1, 1):
+                schnur([auf(.5, 0, .009), auf(.75, seite * .5, .013), auf(1.3, seite * .85, .009), auf(1.0, seite * .55, .008), auf(.5, 0, .009)])
+                schnur([auf(.5, 0, .009), auf(1.2, seite * .35, .011), auf(2.3, seite * .8, .006), auf(3.0 + .3 * seite, seite * 1.15, .005)])
+            riemen.transform(Matrix.Translation((0, y, 0)) @ Euler((0, 0, dreh)).to_matrix().to_4x4())
+            teile.append(netzteil(riemen, name, leder, lambda p: (.085, .062, .040, 0)))
         # Futter: 5 mm nach innen, 16 cm tief, unten zu.
-        innen = [[bm.verts.new(p.co + Vector((-p.co.x * .07, -p.co.y * .07, 0))) for p in ring] for ring in ringe[:26:5]]
+        innen = [[bm.verts.new(p.co + Vector((-p.co.x * .07, -p.co.y * .07, 0))) for p in ring] for ring in (ringe[:19:6] if niedrig else ringe[:26:5])]
         for j in range(n):
             bm.faces.new((ringe[0][j], ringe[0][(j + 1) % n], innen[0][(j + 1) % n], innen[0][j]))
         for a, b in zip(innen, innen[1:]):
@@ -815,12 +854,12 @@ def stiefel():
             v.co.y *= .80 + .24 * math.sin(max(0, min(1, (v.co.x + .08) / .31)) * 2.6) - .55 * max(0, (v.co.x - .19) / .05) ** 2 * .5
             v.co.z += .012 * (v.co.z > .012 and v.co.x < .0)
         lage = Matrix.Translation((0, y, 0)) @ Euler((0, 0, dreh)).to_matrix().to_4x4()
-        for netz, ton in ((bm, (.046, .031, .021)), (sohle, (.020, .015, .012))):
+        for netz, ton in ((bm, (.092, .048, .026) if niedrig else (.046, .031, .021)), (sohle, (.020, .015, .012))):
             netz.transform(lage)
-            teile.append(netzteil(netz, 'stiefel', leder, lambda p, t=ton: (*t, max(0, 1 - p.z / .09))))
-    backe(teile, 'stiefel', 1800, 512, .006)
+            teile.append(netzteil(netz, name, leder, lambda p, t=ton: (*t, max(0, 1 - p.z / .09))))
+    backe(teile, name, 1800, 512, .006)
 
 
-STUECKE = {'feuerstelle': feuerstelle, 'fass': fass, 'schlitten': schlitten, 'pritsche': pritsche, 'pritsche-fern': lambda: pritsche(True), 'stuhl': lambda: stuhl('stuhl'), 'leiterstuhl': lambda: stuhl('leiterstuhl'), 'hocker': lambda: stuhl('hocker'), **{n + '-fern': lambda n=n: stuhl(n, True) for n in ('stuhl', 'leiterstuhl', 'hocker')}, 'stiefel': stiefel}
+STUECKE = {'feuerstelle': feuerstelle, 'fass': fass, 'schlitten': schlitten, 'pritsche': pritsche, 'pritsche-fern': lambda: pritsche(True), 'stuhl': lambda: stuhl('stuhl'), 'leiterstuhl': lambda: stuhl('leiterstuhl'), 'hocker': lambda: stuhl('hocker'), **{n + '-fern': lambda n=n: stuhl(n, True) for n in ('stuhl', 'leiterstuhl', 'hocker')}, 'stiefel': stiefel, 'schnuerschuhe': lambda: stiefel('schnuerschuhe', True)}
 for name in wahl or STUECKE:
     STUECKE[name]()
