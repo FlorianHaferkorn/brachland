@@ -20,6 +20,7 @@ import { auftragstiereAus, giltAuftrag, wirdGereinigt, type Auftragstiere } from
 import { lage, type Lage as Auftragslage, type Taten } from '../src/spiel/auftraege.js';
 import { auftragstatenAus } from '../src/spiel/auftragstaten.js';
 import { endenImAschefeld, endenlage } from '../src/spiel/enden.js';
+import { bucheErloesung, nurErloesbar } from '../src/spiel/erloesung.js';
 import { regentenfortschritt, wildZustand } from '../src/spiel/heilung.js';
 import { exportiere, importiere } from '../src/spiel/speicherformat.js';
 import { ergaenzeStand, LEERER_STAND, type Spielstand } from '../src/spiel/spielstand.js';
@@ -43,7 +44,7 @@ const TEAM_MAX = Number(readFileSync(new URL('../src/main.tsx', import.meta.url)
 const ENDEN_VORGABE = Enden.parse(lies('content/enden.json')), ENDEN = endenImAschefeld(ENDEN_VORGABE);
 export const REGIONEN = [...REGENTEN.keys()].sort().reverse();
 
-export interface Tier { id: string; kreatur: string; x: number; z: number }
+export interface Tier { id: string; kreatur: string; x: number; z: number; mutation?: number }
 export type Bestand = Readonly<Record<string, readonly Tier[]>>;
 
 /** Die Tiere aller Karten, wie die Szene sie setzt. */
@@ -58,7 +59,7 @@ export async function ladeBestand(): Promise<Bestand> {
     const tiere = verteileKreaturen(welt, [...KREATUREN.values()].filter(k => region.kreaturen.includes(k.id)),
       (i, j) => [(j / r - .5) * feld.breiteMeter, (i / r - .5) * feld.tiefeMeter],
       (x, z) => hoeheAufFlaeche(feld, x, z), feld.breiteMeter, feld.tiefeMeter);
-    return [id, regionaleVorkommen(tiere, id).map(v => ({ id: v.id, kreatur: v.kreatur, x: v.position[0], z: v.position[2] }))];
+    return [id, regionaleVorkommen(tiere, id).map(v => ({ id: v.id, kreatur: v.kreatur, x: v.position[0], z: v.position[2], mutation: v.mutation }))];
   }));
 }
 
@@ -99,7 +100,7 @@ export interface Systeme {
   /** Vor dem Reinigen: genug Ladung und Leben besorgen. */
   bereite: (stand: Spielstand) => Partial<Spielstand>;
   /** Ein Tier ist erledigt; `besiegt` und `gereinigt` stehen schon im Stand. */
-  nachher: (stand: Spielstand, region: string, tier: Tier, ausgang: 'getoetet' | 'gereinigt') => Partial<Spielstand>;
+  nachher: (stand: Spielstand, region: string, tier: Tier, ausgang: 'getoetet' | 'gereinigt' | 'erloest') => Partial<Spielstand>;
   /** Eine Runde durch die Siedlung. */
   besuche: (stand: Spielstand, wuerfel: () => number) => Partial<Spielstand>;
   /** D1103: Den Geber ansprechen, bevor das Ortsfenster drankommt. `fenster`: Darf man danach im Fenster annehmen und abholen? */
@@ -188,10 +189,18 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
       return true;
     }
     const ohneKampf = klein && krank;
+    // D1802, nur mit `?erloesen=1`: Diese Stufe rettet die Marke nicht. Im Rundenkampf bleibt dann nur der Rückzug.
+    const erloest = !tod && nurErloesbar({ id: tier.id, mutation: tier.mutation ?? 0, ursprung: KREATUREN.get(tier.kreatur)?.ursprung }, krank);
+    if (erloest && !ohneKampf && (!art || art === 'runde')) return false;
     if ((!art && !ohneKampf) || (ohneKampf && tod)) return false;
     weg.add(tier.id);
     if (systeme) aendere(systeme.bereite(lauf.stand));
     const gefangen = lauf.stand.gefangen.length;
+    if (erloest) {
+      aendere(bucheErloesung(lauf.stand, tier.id));
+      if (systeme) aendere(systeme.nachher(lauf.stand, region, tier, 'erloest'));
+      return true;
+    }
     if (ohneKampf) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
     else if (art === 'runde' && !tod) {
       if (wirdGereinigt(gejagt, tier.kreatur, krank)) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
@@ -224,8 +233,8 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
       const alt = lauf.stand;
       lauf.stand = r.stand;
       if (JSON.stringify(lagen(region).map(e => e.lage)) !== vorher) lauf.speicherfehler.push('Auftragslage ändert sich in ' + region);
-      if (JSON.stringify([alt.besiegt, alt.gereinigt, alt.gefangen, alt.geheilt, alt.regenten].map(l => [...l].sort()))
-        !== JSON.stringify([r.stand.besiegt, r.stand.gereinigt, r.stand.gefangen, r.stand.geheilt, r.stand.regenten].map(l => [...l].sort()))) {
+      if (JSON.stringify([alt.besiegt, alt.gereinigt, alt.gefangen, alt.geheilt, alt.regenten, alt.erloest ?? []].map(l => [...l].sort()))
+        !== JSON.stringify([r.stand.besiegt, r.stand.gereinigt, r.stand.gefangen, r.stand.geheilt, r.stand.regenten, r.stand.erloest ?? []].map(l => [...l].sort()))) {
         lauf.speicherfehler.push('Taten ändern sich');
       }
       for (const f of systeme?.felder ?? []) {

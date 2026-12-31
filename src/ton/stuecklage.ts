@@ -19,7 +19,7 @@ export interface WolfBild {
   leben: number;
   lebenMax: number;
   reinigung: number;
-  ausgang?: 'gereinigt' | 'verschont';
+  ausgang?: 'gereinigt' | 'erloest' | 'verschont';
   /** Meter bis zur Spielerin. */
   abstand: number;
   /** `true`, während die Spielerin den Griff hält. */

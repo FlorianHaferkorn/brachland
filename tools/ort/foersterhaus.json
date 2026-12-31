@@ -15,8 +15,8 @@
     "rand": true,
     "stand": "f23612b3b85c49d0b475dab0a81c43d04a6ef451",
     "bestand": {
-      "teile": 14,
-      "dreiecke": 122016,
+      "teile": 15,
+      "dreiecke": 122376,
       "doppelt": 72,
       "raster": 25544,
       "oeffnungen": 0
@@ -38,7 +38,8 @@
       "MauerWest",
       "Satteldach",
       "SatteldachHolz",
-      "Sockel"
+      "Sockel",
+      "Vordach"
     ],
     "budget": {},
     "mitte": [
@@ -55,7 +56,8 @@
       "Laube": 0.002,
       "MauerVorn": 0.002,
       "Satteldach": 0.002,
-      "SatteldachHolz": 0.002
+      "SatteldachHolz": 0.002,
+      "Vordach": 0.002
     },
     "atlas": {
       "Anbauten": 1024,
@@ -71,7 +73,8 @@
       "MauerWest": 1024,
       "Satteldach": 2048,
       "SatteldachHolz": 1024,
-      "Sockel": 1024
+      "Sockel": 1024,
+      "Vordach": 1024
     },
     "auslassen": [],
     "lichtraster": {
@@ -92,15 +95,16 @@
       "MauerVorn",
       "MauerWest",
       "SatteldachHolz",
-      "Sockel"
+      "Sockel",
+      "Vordach"
     ]
   },
   "zielbild": {
     "freigabe": null,
     "werkzeug": "tools/hausbau/foerstervorlage.py",
     "modus": "--szene",
-    "bild": ".cache/hausbau/foerster-v6/ganz.png",
-    "blend": ".cache/blender/foerster/foerster-v6.blend",
+    "bild": ".cache/hausbau/foerster-v7/ganz.png",
+    "blend": ".cache/blender/foerster/foerster-v7.blend",
     "terrain": "-",
     "hinweis": "Blender-Fassung D1760. Spielgelände bleibt, Haus hinter Schalter."
   },

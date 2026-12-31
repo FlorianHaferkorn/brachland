@@ -8,6 +8,7 @@ import type { Einzeltier } from '../world/vorkommen.js';
 import { istKleintier } from './kleintiere.js';
 import { WEG } from './lehrstrecke.js';
 import { schalterAn } from './region.js';
+import { satzfassung } from './saetze.js';
 
 // Die vier Bewegungsrichtungen folgen dem Blick wie in Spieler.
 function richtungZu(p: Punkt, blick: number, x: number, z: number) {
@@ -24,7 +25,7 @@ export type Lernbogen = NonNullable<ReturnType<typeof baueLernbogen>>;
 
 export function baueLernbogen(region: string, meter: Meter, suche?: string) {
   if (region !== WEG.region || !schalterAn('lernbogen', suche)) return undefined;
-  const d = LernbogenDaten.parse(roh);
+  const d = LernbogenDaten.parse(satzfassung('content/strecken/weg-nach-brannburg/lernbogen.json', roh));
   const start = WEG.stationen[0];
   const hof = WEG.stationen.find(s => s.id === d.hof.station);
   if (start.id !== d.talweg.station || !hof || !istKleintier(d.kleintier.kreatur, region)) throw Error('Vorübung passt nicht zur Strecke');

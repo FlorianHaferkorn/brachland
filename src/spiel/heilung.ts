@@ -3,10 +3,15 @@
  *
  * Story-Bibel v2 §6: Den Regenten besiegen oder mit vollständigem Reinkultursatz
  * unmittelbar reinigen. Nach einem Sieg kann die Region später geheilt werden.
+ * D1802 (`?erloesen=1`): Die drei Proben heilen das Tal, nicht den Regenten. Er wird nur im Kampf erlöst, der Weg ohne
+ * Kampf entfällt. Alte Stände mit gereinigtem Regenten bleiben geheilt.
+ *
  * Reinigung und spätere Heilung verwenden je eine Einheit aller erforderlichen Komponenten.
  *
  * Reines Modul ohne three.js und React (`tests/heilung.test.ts`).
  */
+import { ERLOESEN_AN, bucheErloesung } from './erloesung.js';
+import { LOHN_AN } from './regentenlohn.js';
 
 /** Was die Regel vom Spielstand braucht — bewusst klein, wie `Taten`. */
 export interface Heilstand {
@@ -56,11 +61,14 @@ export function heile(r: Heilziel, s: Heilstand): Heilung | null {
 /** Felder aus alten Ständen dürfen fehlen. Der Siegschlüssel kennzeichnet weiterhin den Kampfweg. */
 export interface Regentenstand extends Partial<Heilstand> {
   besiegt?: readonly string[];
+  gereinigt?: readonly string[];
+  erloest?: readonly string[];
+  ohneGleiter?: readonly string[];
 }
 
 export type Regentenlage = Heillage | 'wahl';
 export type Regentenhandlung = 'sieg' | 'reinigen' | 'umschreiben' | 'abbruch';
-export type Regentenfortschritt = { regenten: string[] } & ({ besiegt: string[] } | Heilung);
+export type Regentenfortschritt = { regenten: string[]; ohneGleiter?: string[] } & ({ besiegt: string[]; gereinigt?: string[]; erloest?: string[] } | Heilung);
 
 const siegschluessel = (id: string) => `regent:${id}`;
 
@@ -80,10 +88,10 @@ function heilstandAmRegenten(r: Heilziel, stand: Regentenstand): Heilstand {
 }
 
 /** Vor der Begegnung bedeutet `wahl`, dass neben dem Stellen auch Reinigung möglich ist. */
-export function regentenlage(r: Heilziel, stand: Regentenstand): Regentenlage {
+export function regentenlage(r: Heilziel, stand: Regentenstand, nurErloesen = ERLOESEN_AN): Regentenlage {
   const heilstand = heilstandAmRegenten(r, stand);
   const lage = heillage(r, heilstand);
-  return lage === 'unbesiegt' && fehlende(r, heilstand).length === 0 ? 'wahl' : lage;
+  return lage === 'unbesiegt' && !nurErloesen && fehlende(r, heilstand).length === 0 ? 'wahl' : lage;
 }
 
 /**
@@ -93,21 +101,27 @@ export function regentenlage(r: Heilziel, stand: Regentenstand): Regentenlage {
  * liefern keine Änderung.
  */
 export function regentenfortschritt(
-  r: Heilziel, stand: Regentenstand, handlung: Regentenhandlung,
+  r: Heilziel, stand: Regentenstand, handlung: Regentenhandlung, nurErloesen = ERLOESEN_AN, lohn = LOHN_AN,
 ): Regentenfortschritt | null {
-  if (handlung === 'abbruch') return null;
+  if (handlung === 'abbruch' || (nurErloesen && handlung === 'reinigen')) return null;
   const heilstand = heilstandAmRegenten(r, stand);
   const abgeschlossen = heilstand.regenten.includes(r.id);
+  // D1803: Dieser Regent fällt nach der neuen Regel, der Gleiter liegt dann am Quelltopf.
+  const ohneGleiter = lohn && !abgeschlossen ? { ohneGleiter: [...stand.ohneGleiter ?? [], r.id] } : undefined;
   if (handlung === 'sieg') {
-    return abgeschlossen ? null : {
-      regenten: [...heilstand.regenten, r.id],
-      besiegt: [...(stand.besiegt ?? []), siegschluessel(r.id)],
+    if (abgeschlossen) return null;
+    // Der Schlüssel in `besiegt` steht für den Weg über den Kampf und bleibt, auch wenn der Kampf eine Erlösung war.
+    const besiegt = [...(stand.besiegt ?? []), siegschluessel(r.id)];
+    return {
+      regenten: [...heilstand.regenten, r.id], besiegt,
+      ...(nurErloesen && bucheErloesung({ ...stand, besiegt }, siegschluessel(r.id))),
+      ...ohneGleiter,
     };
   }
   if (handlung === 'reinigen' ? abgeschlossen : !abgeschlossen) return null;
   const regenten = abgeschlossen ? [...heilstand.regenten] : [...heilstand.regenten, r.id];
   const heilung = heile(r, { ...heilstand, regenten });
-  return heilung ? { regenten, ...heilung } : null;
+  return heilung ? { regenten, ...heilung, ...ohneGleiter } : null;
 }
 
 /**

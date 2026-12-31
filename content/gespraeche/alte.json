@@ -77,7 +77,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Siebzehn. Gestern waren es mehr, aber gestern war auch kein Wind."
+              "sagt": "Siebzehn Hasen. Gestern waren es mehr, aber gestern war auch kein Wind."
             }
           ]
         }
@@ -98,7 +98,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Vor den Hasen. Siebzehn. Gestern waren es mehr, aber gestern war auch kein Wind."
+              "sagt": "Vor den Hasen. Siebzehn sind es. Gestern waren es mehr, aber gestern war auch kein Wind."
             }
           ]
         }
@@ -140,7 +140,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Das mache ich schon immer. Früher hab ich es auch aufgeschrieben, aber das geht nicht mehr, ich sehe bloß noch in die Weite gut."
+              "sagt": "Damit einer merkt, wenn es weniger werden. Früher hab ich es auch aufgeschrieben, aber das geht nicht mehr, ich sehe bloß noch in die Weite gut."
             },
             {
               "sagt": "Jetzt schreibt es ein anderer auf. Das Heft liegt drüben in der Kirche am Nordhang, im Opferstock. Da wirft ja keiner mehr was rein, höchstens Schrauben."
@@ -160,10 +160,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Dem hab ich das Zählen einmal gezeigt."
+              "sagt": "Einer, dem ich das Zählen beigebracht hab, wie er noch klein war."
             },
             {
-              "sagt": "Könnten Sie da hinten reinschauen, auf der letzten Seite? Ob von meinen Zahlen welche dabei sind. Für mich ist das zu weit."
+              "sagt": "Könnten Sie da hinten reinschauen, auf der letzten Seite? Ob von meinen Zahlen welche dabei sind. Bis zur Kirche komme ich nicht mehr."
             }
           ]
         }
@@ -226,7 +226,7 @@
               "sagt": "Ja, der Hang zieht sich."
             },
             {
-              "sagt": "Achtzehn."
+              "sagt": "Achtzehn Hasen."
             }
           ]
         }
@@ -388,7 +388,7 @@
               "sagt": "Einer, der nie eine Mütze aufhat."
             },
             {
-              "sagt": "Achtzehn."
+              "sagt": "Achtzehn Hasen."
             }
           ]
         }
@@ -443,7 +443,7 @@
         "fassungen": {
           "0": {
             "zeilen": {
-              "0": {"sagt": "Dem hab ich das Zählen gezeigt."},
+              "0": {"sagt": "Einer, dem ich das Zählen beigebracht hab, wie er noch klein war."},
               "1": {"sagt": "Schauen Sie hinten ins Heft. Ich würd gern wissen, ob meine Zahlen noch drinstehen."}
             }
           }
