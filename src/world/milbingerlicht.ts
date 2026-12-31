@@ -59,6 +59,10 @@ export const SIEDLUNG_LICHT = {
 } as const;
 /** Weltausschnitt der Siedlung (x0, z0, x1, z1), Auslauf wie am Milbinger Straßenraum. */
 export const SIEDLUNG_RAHMEN = new THREE.Vector4(1296, -276, 1392, -196);
+/** D1761: Hof des Försterhauses. Das gebackene Umlicht gilt bei `SIEDLUNG_LICHT`, unter der Tagesstimmung wurden Schatten schwarz. */
+export const FOERSTER_RAHMEN = new THREE.Vector4(372, -845, 425, -775);
+/** Sonne und Himmel wie am Reihenende. Die Sichtweite bleibt die der Tagesstimmung, der Wald steht hier gleich hinter dem Haus. */
+export const FOERSTER_LICHT = { ...SIEDLUNG_LICHT, dunst: new THREE.Color('#8b9499'), nebelNah: 60, nebelFern: 2400 } as const;
 
 const leuchtdichte = (farbe: THREE.Color) => .2126 * farbe.r + .7152 * farbe.g + .0722 * farbe.b;
 

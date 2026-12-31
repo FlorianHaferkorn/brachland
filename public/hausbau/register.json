@@ -67,6 +67,47 @@
    },
    "region": "oental",
    "ortlicht": "cb2a75d772bad707"
+  },
+  {
+   "name": "foersterhaus",
+   "ursprung": {
+    "x": 390.027447,
+    "z": -810.115853
+   },
+   "h0": 122.722816,
+   "frei": {
+    "x": 390.027447,
+    "z": -810.115853,
+    "props": 0.0,
+    "streu": 0.0,
+    "haeuser": 0.0
+   },
+   "dateien": [
+    "bauten",
+    "schatten"
+   ],
+   "objekte": {
+    "bauten": [
+     "MauerVorn",
+     "Fenster",
+     "Klappladen",
+     "Haustuer",
+     "Sockel",
+     "MauerWest",
+     "MauerHinten",
+     "MauerOst",
+     "Blockwand",
+     "Anbauten",
+     "Efeu",
+     "Laube",
+     "SatteldachHolz",
+     "Satteldach"
+    ],
+    "gruen": [],
+    "wasser": []
+   },
+   "region": "oental",
+   "ortlicht": "1776c40b0c28d78b"
   }
  ]
 }

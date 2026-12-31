@@ -557,6 +557,10 @@ und dem [Steildach](../tools/hausbau/reihendach.py). In die Farbkarten eingeback
 Verzeichnis: `material/haus6/`, `material/dorf11/`, `dorf-1684-*`, `waldboden-*`, `moderholz-*`, `hof-efeu-farbe.webp`,
 `strauchzweige.webp`, `laub-bueschel.webp`, Rinden und Wurzeln. Geprüft an den Bildverweisen der Blender-Szene am 30.12.2026.
 
+**Försterhaus aus Blender (D1761).** `hausbau/foersterhaus-bauten.glb`, `hausbau/foersterhaus-schatten.glb` und
+`hausbau/foersterhaus-ortlicht.bin` sind Eigenbauten aus dem [Hausblatt](../content/hausblaetter/foersterhaus.json) und der
+[Blender-Vorlage](../tools/hausbau/foerstervorlage.py). Eingebacken sind nur Oberflächen aus diesem Verzeichnis.
+
 **Runde 8** ergänzt `hausbau/foersterhaus-r8-nah.glb`, `hausbau/foersterhaus-r8-mittel.glb`
 und `hausbau/foersterhaus-r8-fern.glb`. Beide Vorlagen von Poly Haven stehen unter
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Bearbeitung und Weitergabe

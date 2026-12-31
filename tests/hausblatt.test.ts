@@ -1178,3 +1178,45 @@ test('Siedlung 14 · Kamera, Sonnenbahn und Umrissdeckung der gepackten Szene',a
   }
   assert.equal(verfehlt.length,0,'Unter 97 % Deckung bei '+verfehlt.join(', '));
 });
+
+// D1761. Dieselbe Kette wie am Reihenende, der Anschluss an Tritt und Kollision bleibt der des Hausblatts.
+test('Försterhaus aus der Blender-Vorlage steht auf seinem Grundriss, auch neben dem Reihenende', async t=>{
+  const { GLTFLoader }=await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const { MeshoptDecoder }=await import('three/examples/jsm/libs/meshopt_decoder.module.js');
+  const { Akte }=await import('../tools/ortlogik.js');
+  const akte=Akte.parse(JSON.parse(readFileSync('tools/ort/foersterhaus.json','utf8')));
+  if (!('self' in globalThis)) {
+    Object.defineProperty(globalThis,'self',{value:globalThis,configurable:true});
+    t.after(()=>{Reflect.deleteProperty(globalThis,'self');});
+  }
+  t.mock.method(THREE.ImageLoader.prototype,'load',(_url:string,fertig:(bild:unknown)=>void)=>{
+    queueMicrotask(()=>fertig({src:_url,width:1,height:1}));
+  });
+  t.mock.method(globalThis,'fetch',async(url:string)=>new Response(Uint8Array.from(readFileSync('public'+url.split('?')[0]))));
+  const lader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async(url:string)=>
+    lader.parseAsync(Uint8Array.from(readFileSync('public'+url.split('?')[0])).buffer,''));
+  const warnungen=t.mock.method(console,'warn',()=>{});
+  for (const [zusatz,nummern] of [['',[1683]],['&reihenende=1',[1683,1018]]] as const) {
+    const paket=await ladeMusterhaeuser('oental',ortslage,quelle,'?musterhaus=2&foerstervorlage=1'+zusatz);
+    assert.equal(warnungen.mock.callCount(),0,'Dreieckszahl, Register und Akte passen zusammen');
+    assert(paket);
+    t.after(()=>paket.entsorge());
+    const bau=paket.aufstellen(welt,feld);
+    assert.deepEqual(bau?.haeuser.map(h=>h.lage.b.spiel.gebaeude),nummern);
+    const {lage,modell}=bau!.haeuser[0]!;
+    const [x,z]=lage.welt(0,0);
+    assert(Math.hypot(x-akte.ursprung.x,z-akte.ursprung.z,lage.y-akte.h0)<.001);
+    assert(Math.abs(lage.drehung-akte.hausbau!.drehung)<1e-7);
+    // Eine schwarze Laube hieß: Das Licht wurde an verdeckten Ecken gemessen.
+    const laube=modell.stufen[0]!.gruppe.getObjectByName('Laube')!, vorn:number[]=[];
+    laube.updateWorldMatrix(true,true);
+    laube.traverse(o=>{
+      if(!(o instanceof THREE.Mesh)) return;
+      const g=o.geometry as THREE.BufferGeometry, licht=g.getAttribute('_umlicht'), n=g.getAttribute('normal');
+      for(let i=0;i<n.count;i++) if(n.getZ(i)>.7) vorn.push(licht.getY(i));
+    });
+    vorn.sort((a,b)=>a-b);
+    assert(vorn.length>500 && vorn[Math.floor(vorn.length/2)]!>.1,'Laube zu dunkel gebacken');
+  }
+});

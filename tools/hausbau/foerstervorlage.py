@@ -38,6 +38,17 @@ BAEUME = {
     'jungmoorbirke-0': [(21,6),(26,2),(-13,7),(28,9),(33,4)],
 }
 
+# Baugruppen für Backlauf und Spiel. Die Vorsilben Satteldach, Fenster und Haustuer
+# bestimmen in Hausmodell.tsx Nässe und Schatten. Mauern sind nach Seiten getrennt.
+GRUPPEN = {
+    'Blockwand': ('Blockbalken','Giebelbrett','Firststaender','Giebelriegel','Giebelstütze','Querholm','Endpfosten'),
+    'Laube': ('Laubenfeld','Balkenkopf','Laubenständer','Ständerfuß'),
+    'Satteldach': ('Falzziegel','Firstziegel','Moospolster','Wellblechflicken','Rinne'),
+    'SatteldachHolz': ('Schalung','Sparren','Pfette','Ortgang'),
+    'Sockel': ('Sockelstein','Hausecke','Kamin'),
+    'Anbauten': ('Scheit','Regentonne','Bank und Hackstock','Geweih'),
+}
+
 
 def putzstoffe(material, b):
     """Dieselben Scans wie am Reihenende, Nässe nur dort, wo das Haus sie hat."""
@@ -325,6 +336,57 @@ def umgebung(b, haus, log):
     log(f'Umgebung: {sum(map(len,gruppen.values()))} Grashorste, {gesetzt} Stauden, {farne} Farne')
 
 
+def vereine(einbauten, material, b, log):
+    """Einbauten zu Baugruppen fügen. Stücknummer und Los wandern von ObjectInfo an die Flächen."""
+    import bpy
+    from mathutils import Vector
+    for m in {id(m):m for m in material.values()}.values():
+        baum = m.node_tree
+        for k in [k for k in baum.nodes if k.type=='OBJECT_INFO']:
+            for ausgang,merkmal in (('Object Index','Stuecknr'),('Random','Los')):
+                ziele = [v.to_socket for v in k.outputs[ausgang].links]
+                if ziele:
+                    wert = baum.nodes.new('ShaderNodeAttribute')
+                    wert.attribute_name = merkmal
+                    for z in ziele:
+                        baum.links.new(wert.outputs['Fac'],z)
+            baum.nodes.remove(k)
+    art_zu = {art:name for name,arten in GRUPPEN.items() for art in arten}
+    zufall = random.Random(f"{b['saat']}/Los")
+    gruppen = {}
+    for nr,art,o in einbauten:
+        o.data = o.data.copy()
+        n = len(o.data.polygons)
+        for merkmal,wert in (('Stuecknr',float(nr)),('Los',zufall.random())):
+            o.data.attributes.new(merkmal,'FLOAT','FACE').data.foreach_set('value',[wert]*n)
+        name = art_zu.get(art,art)
+        if art=='Mauer':
+            bpy.context.view_layer.update()
+            mitte = sum((o.matrix_world @ Vector(p) for p in o.bound_box),Vector())/8
+            quer = abs(mitte.y)>b['breite']/4
+            name = 'Mauer'+(('Vorn' if mitte.y<0 else 'Hinten') if quer else 'West' if mitte.x<b['laenge']/2 else 'Ost')
+        gruppen.setdefault(name,[]).append(o)
+    for i,(name,teile) in enumerate(sorted(gruppen.items())):
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in teile:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = teile[0]
+        if len(teile)>1:
+            bpy.ops.object.join()
+        o = bpy.context.view_layer.objects.active
+        bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+        o.name,o.data.name,o.pass_index = name,name,i
+        if o.name!=name:
+            raise ValueError(f'Name vergeben: {name}')
+        gesehen,doppelt = set(),0
+        for p in o.data.polygons:
+            ecken = frozenset(p.vertices)
+            doppelt += (len(p.vertices)-2)*(ecken in gesehen)
+            gesehen.add(ecken)
+        dreiecke = sum(len(p.vertices)-2 for p in o.data.polygons)
+        log(f'GRUPPE {name} {len(teile)} Einbauten {dreiecke} Dreiecke {doppelt} doppelt')
+
+
 def szene_bauen(log):
     import bpy
     import siedlung
@@ -350,7 +412,7 @@ def szene_bauen(log):
     dachstoff(material,b)
     efeustoff(material)
     zufall = random.Random(f"{b['saat']}/Laub")
-    netze = {}
+    netze,einbauten = {},[]
     for nr,teil in enumerate(haus.teile):
         if teil.netz not in netze:
             if any(s=='efeu' for s,_,_ in teil.netz.flaechen):
@@ -358,8 +420,9 @@ def szene_bauen(log):
             netze[teil.netz] = h.netzdaten(bpy,teil.art,teil.netz,material)
         o = bpy.data.objects.new(teil.art,netze[teil.netz])
         szene.collection.objects.link(o)
-        o.pass_index = nr
         o.matrix_world = Matrix.Translation(teil.lage.ort) @ Matrix(teil.lage.achsen).transposed().to_4x4()
+        einbauten.append((nr,teil.art,o))
+    vereine(einbauten,material,b,log)
     umgebung(b,haus,log)
     return b
 

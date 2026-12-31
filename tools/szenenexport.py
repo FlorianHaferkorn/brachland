@@ -269,6 +269,44 @@ def ausschnitt(me, entfernen):
     if len(me.polygons) != rest:
         raise ValueError(f'Abtrennen veränderte weitere Flächen an {me.name}')
 
+def messkopie(o):
+    """D1761. Ecken gefügter Hölzer stecken im Nachbarteil und messen dort null, das ganze Brett würde schwarz.
+    Die Kopie misst je Fläche 35 % zur Mitte hin und 3 mm davor, die Flächenecken behalten ihre Reihenfolge."""
+    me = o.data
+    punkte, flaechen = [], []
+    for p in me.polygons:
+        flaechen.append(range(len(punkte), len(punkte)+len(p.vertices)))
+        punkte += [me.vertices[i].co.lerp(p.center,.35)+p.normal*.003 for i in p.vertices]
+    netz = bpy.data.meshes.new('Messkopie')
+    netz.from_pydata(punkte, [], [list(f) for f in flaechen])
+    if len(netz.loops) != len(me.loops): raise ValueError(f'Messkopie passt nicht zu {o.name}')
+    for m in me.materials: netz.materials.append(m)
+    netz.polygons.foreach_set('material_index', [p.material_index for p in me.polygons])
+    kopie = bpy.data.objects.new('Messkopie', netz)
+    kopie.matrix_world = o.matrix_world
+    sc.collection.objects.link(kopie)
+    return kopie
+
+def backe_ecken(o, name, **bake):
+    """Farbe je Flächenecke, bei `messpunkte` der Ortsakte an der Messkopie."""
+    kopie = messkopie(o) if grundname(o.name) in EXPORT.get('messpunkte', []) else None
+    ziel = kopie or o
+    farbe = ziel.data.color_attributes.new(name=name, type='FLOAT_COLOR', domain='CORNER')
+    ziel.data.color_attributes.active_color = farbe
+    bpy.ops.object.select_all(action='DESELECT')
+    ziel.select_set(True)
+    bpy.context.view_layer.objects.active = ziel
+    if 'FINISHED' not in bpy.ops.object.bake(target='VERTEX_COLORS', use_clear=True, **bake):
+        raise RuntimeError(f'{name} fehlgeschlagen: {o.name}')
+    werte = [tuple(x.color[:3]) for x in farbe.data]
+    if kopie:
+        netz = kopie.data
+        bpy.data.objects.remove(kopie, do_unlink=True)
+        bpy.data.meshes.remove(netz)
+    else:
+        ziel.data.color_attributes.remove(farbe)
+    return werte
+
 def verdeckung(objekte, licht):
     """D159 direkt auf Flächenecken. Alle Hausnetze einschließlich später
     instanzierter Blätter stehen für diesen Durchgang noch ungeteilt da."""
@@ -276,15 +314,7 @@ def verdeckung(objekte, licht):
     sc.render.bake.target = 'VERTEX_COLORS'
     for o in sorted(objekte, key=lambda x:x.pass_index):
         me = o.data
-        farbe = me.color_attributes.new(name='Verdeckung', type='FLOAT_COLOR', domain='CORNER')
-        me.color_attributes.active_color = farbe
-        bpy.ops.object.select_all(action='DESELECT')
-        o.select_set(True)
-        bpy.context.view_layer.objects.active = o
-        if 'FINISHED' not in bpy.ops.object.bake(type='AO', target='VERTEX_COLORS', use_clear=True):
-            raise RuntimeError(f'AO fehlgeschlagen: {o.name}')
-        werte = [max(0.,min(1.,x.color[0])) for x in farbe.data]
-        me.color_attributes.remove(farbe)
+        werte = [max(0.,min(1.,w[0])) for w in backe_ecken(o, 'Verdeckung', type='AO')]
         # glTF-Attribute liegen an Punkten. Die Ecken einer geteilten Kante
         # tragen ihren Mittelwert, die Blätter einen Wert je Instanz.
         punkte = [[] for _ in me.vertices]
@@ -341,17 +371,10 @@ def umlicht(objekte, umfeld):
         for o in sonnen: o.hide_render = anteil == 'himmel'
         for n,s in zip(himmel, staerken): n.inputs['Strength'].default_value = s if anteil == 'himmel' else 0.
         for o in objekte:
-            me = o.data
-            farbe = me.color_attributes.new(name='Umlicht', type='FLOAT_COLOR', domain='CORNER')
-            me.color_attributes.active_color = farbe
-            bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
             filter_ = {'DIRECT','INDIRECT'} if anteil == 'himmel' else {'INDIRECT'}
-            if 'FINISHED' not in bpy.ops.object.bake(type='DIFFUSE', pass_filter=filter_, target='VERTEX_COLORS', use_clear=True):
-                raise RuntimeError(f'Umlicht fehlgeschlagen: {o.name}')
             alt = summe.get(o.name)
-            neu = [tuple(max(0., k) for k in x.color[:3]) for x in farbe.data]
+            neu = [tuple(max(0., k) for k in w) for w in backe_ecken(o, 'Umlicht', type='DIFFUSE', pass_filter=filter_)]
             summe[o.name] = neu if alt is None else [tuple(a+b for a,b in zip(u,v)) for u,v in zip(alt,neu)]
-            me.color_attributes.remove(farbe)
         print('UMLICHT', anteil, flush=True)
     for n,s in zip(himmel, staerken): n.inputs['Strength'].default_value = s
     sc.cycles.samples = proben; sc.render.bake.target = 'IMAGE_TEXTURES'
@@ -548,6 +571,20 @@ if EINZELN:
         mehr = sum(raste(o, raster[grundname(o.name)]) for o in gezielt)
         soll = AKTE.get('hausbau',{}).get('bestand',{}).get('raster', 0)
         if mehr != soll: raise ValueError(f'Lichtraster ergibt {mehr} zusätzliche Dreiecke, Ortsakte nennt {soll}')
+    # Ohne geteilte Kanten mittelte ein Punkt die helle Vorderseite mit der dunklen Unterseite.
+    import bmesh
+    for o in zusammen:
+        if grundname(o.name) not in EXPORT.get('messpunkte', []): continue
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        # Doppelte Flächen vorher entfernen. Nach dem Teilen erkennt der glTF-Export sie nicht mehr.
+        gesehen, zweite = set(), []
+        for f in bm.faces:
+            ecken = frozenset(v.index for v in f.verts)
+            if ecken in gesehen: zweite.append(f)
+            gesehen.add(ecken)
+        bmesh.ops.delete(bm, geom=zweite, context='FACES_ONLY')
+        bmesh.ops.split_edges(bm, edges=[k for k in bm.edges if len(k.link_faces) != 2 or k.calc_face_angle(math.pi) > math.radians(30)])
+        bm.to_mesh(o.data); bm.free(); o.data.update()
     verdeckung(zusammen, umlicht(zusammen, UMFELD))
 bauten = []
 for o in zusammen:

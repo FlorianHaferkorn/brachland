@@ -353,10 +353,10 @@ export async function ladeMusterhaeuser(region: string, ortslage: Ortslage,
   const modelle: Modell[] = [];
   const probe = hausprobe(suche);
   const parameter=new URLSearchParams(suche);
-  const ort=ortsakten.find(a=>a.hausbau && a.region===region &&
+  const orte=ortsakten.filter(a=>a.hausbau && a.region===region &&
     [...new URLSearchParams(a.spiel.schalterNachher.join('&'))].every(([k,v])=>UMGEBUNG.has(k)||parameter.get(k)===v));
-  if (ort) {
-    try {
+  if (orte.length) {
+    for (const ort of orte) try {
       modelle.push(await ladeVorlage(ort,probe,blaetter));
     } catch (e) {
       console.warn(ort.id+' nicht vollständig, Bestand bleibt stehen',e);
@@ -467,11 +467,14 @@ function aufstellen(modelle: Modell[], welt: Weltdaten, feld: HoehenFeld, ortsla
   const lagen = haeuser.map(h=>h.lage);
   const boden = hausanschluss(welt,feld,lagen);
   for (const haus of haeuser) setzeSchutt(haus,boden);
-  const rand=haeuser[0].modell.vorlage?.grenzen;
-  if(rand) return {haeuser,koerper,tueren,Schicht,pflanzen,
-    feld:{...boden,haussaum:(x:number,z:number)=>imFeld(lagen[0],x,z,rand.wiese)}};
+  // Vorlagen mit eigenem Rand halten nur ihre Wiese frei, alle übrigen Häuser ihren Saum und Vorplatz.
+  const raender=haeuser.flatMap(({lage,modell})=>modell.vorlage?.grenzen ? [{lage,wiese:modell.vorlage.grenzen.wiese}] : []);
+  const uebrige=haeuser.filter(h=>!h.modell.vorlage?.grenzen).map(h=>h.lage);
+  const saum=freierHaussaum(uebrige);
   return { haeuser, koerper, tueren, Schicht, pflanzen,
-    feld: { ...boden, haussaum:freierHaussaum(lagen), hausboden:hausboden(lagen) } };
+    feld: { ...boden, haussaum:raender.length
+      ? (x:number,z:number)=>raender.some(r=>imFeld(r.lage,x,z,r.wiese)) || saum(x,z) : saum,
+    ...(uebrige.length && { hausboden:hausboden(uebrige) }) } };
 }
 export type Hausbestand = ReturnType<typeof aufstellen>;
 
