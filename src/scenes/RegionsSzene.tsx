@@ -103,7 +103,7 @@ import { mitTorfhuettenGrundrissen } from '../world/torfhuette.js';
 import { baueMilbingerBeete, baueMilbingerSandkasten, istMilbingerRegion } from '../world/milbingersubstanz.js';
 import { ersetzteGebaeude, hofbauLagen, ladeHofbauten, mitHofterrassen, type HofbauLage } from '../world/hofbau.js';
 import { AKTIVE_REGION, musterhausRunde } from '../spiel/region.js';
-import { BEWOHNER, ORTE, FASSADEN, FRAGMENTE, REGIONEN, nachMetern } from '../data/inhalte.js';
+import { BEWOHNER, ORTE, FASSADEN, FRAGMENTE, REGENTEN, REGIONEN, nachMetern } from '../data/inhalte.js';
 import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessung, leseBeckenSpielmodus,
          waehleBeckenstufen, naheAmBecken, beckenNachRast, istRegulaeresBecken, beckenPropHoehe,
          type BeckenRahmen, type Beckenstufe } from '../world/absetzbecken.js';
@@ -154,6 +154,9 @@ import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
 import { Wehrbild } from './Wehrbau.js';
+import { Wehrhuettenbild } from './Wehrhuette.js';
+import { baueWehrhuette, raeumeHuette } from '../world/wehrhuette.js';
+import { meldungen, wehrtexte } from '../world/wehrschilder.js';
 import { Welslang } from './Welslang.js';
 import { leibsperren, WELSFELD, welslager } from '../world/welslang.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
@@ -8291,15 +8294,19 @@ export function RegionsSzene({
   /** D1781: Der lange Flussvater steckt im mittleren Durchlass. */
   const langort = useMemo(() => (WELSLANG_AN && regent?.kreatur === 'flussvater' ? welslager(feld) : null), [feld, regent?.kreatur]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
-  const flutholz = useMemo(() => treibholz(feld, langort || WEHRZIEL_AN ? WELSFELD : undefined, WEHRZIEL_AN), [feld, langort]);
-  /** D1786: Das neue Bild ändert keinen Trefferkörper; gesperrt bleibt, was der Verhau ohne den Schalter sperrt. */
-  const sperrholz = useMemo(() => (WEHRZIEL_AN ? treibholz(feld, langort ? WELSFELD : undefined) : flutholz), [feld, langort, flutholz]);
+  const flutholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, WELSFELD, true)) : treibholz(feld, langort ? WELSFELD : undefined)), [feld, langort]);
+  /** D1786: Das neue Bild ändert keinen Trefferkörper; gesperrt bleibt, was der Verhau ohne den Schalter sperrt, ausser vor der Tür der Hütte. */
+  const sperrholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, langort ? WELSFELD : undefined)) : flutholz), [feld, langort, flutholz]);
   /** D1780: Betonwehr am Riegel der Flut. */
   const wehrbau = useMemo(() => (WEHRZIEL_AN ? baueWehrziel(feld) : baueWehr(feld)), [feld]);
+  /** D1786, Flo 31.12.2026: kleine Hütte statt des amtlichen Schieberhauses, mit eigenem Trefferkörper. */
+  const wehrhuette = useMemo(() => (WEHRZIEL_AN ? baueWehrhuette(feld) : undefined), [feld]);
+  const wehrschrift = useMemo(() => { const f = wehrhuette && FRAGMENTE.get('stauwehr'); return f ? wehrtexte(f.text) : undefined; }, [wehrhuette]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
   const { kollision, siedlungsreste } = useMemo(() => {
-    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe), hausbestand?.koerper);
+    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe),
+      wehrhuette ? new Map([...(hausbestand?.koerper ?? []), [feld.staubecken!.plan.wehr!.ziel!.huette!.gebaeude, wehrhuette.koerper]]) : hausbestand?.koerper);
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);
@@ -8308,7 +8315,7 @@ export function RegionsSzene({
     if (wehrbau) feldtest.ergaenze(wehrbau.sperren);
     if (langort) feldtest.ergaenze(leibsperren(langort));
     return { kollision: feldtest, siedlungsreste: orte };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, sperrholz, wehrbau, langort, feld, hausbestand]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, sperrholz, wehrbau, wehrhuette, langort, feld, hausbestand]);
   const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
 
 
@@ -8331,6 +8338,11 @@ export function RegionsSzene({
   );
   /** D1367: Geheilt oder besiegt, der Pfropf ist weg und das Wasser läuft ab. Der Deckel deckt dann nur noch, was auch danach tief genug bleibt. */
   const ausgelaufen = !!flutholz.length && (!!geheilt || GEHEILT_ANSICHT || regent?.gestalt === null);
+  /** D1786: Die Anzeige im Schieberhaus ist vor dem Sieg leer, danach zählt sie den Bestand, geheilt den Menschen. Wortlaut aus den Ortstexten; `?flutstand` hält auch sie für Bilder an. */
+  const wehrmeldung = useMemo(() => {
+    const texte = REGENTEN.get('flussvater')?.ortstexte;
+    return !wehrhuette || !texte || !(ausgelaufen || Number(ORTSPARAMETER.get('flutstand')) > 0) ? [] : meldungen(geheilt || GEHEILT_ANSICHT ? texte.heilung : texte.sieg);
+  }, [wehrhuette, ausgelaufen, geheilt]);
   const brutgelege = useMemo(() => baueBrutgelege(regionsinhalt?.id, regent?.kreatur, regent?.ort,
     !!geheilt, (x, z) => hoeheAufFlaeche(feld, x, z)), [regionsinhalt?.id, regent, geheilt, feld]);
   useEffect(() => () => brutgelege?.entsorge(), [brutgelege]);
@@ -8579,7 +8591,8 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {flutholz.length > 0 && <Flutgang feld={feld} offen={ausgelaufen} />}
-      {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} achse={feld.staubecken!.plan.damm.linie[0]![0]} />}
+      {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} achse={feld.staubecken!.plan.damm.linie[0]![0]} huette={wehrhuette} />}
+      {wehrhuette && wehrschrift && <Wehrhuettenbild huette={wehrhuette} spiegel={feld.staubecken!.spiegel} traufe={feld.staubecken!.spiegel + feld.staubecken!.plan.wehr!.ziel!.huette!.traufe} texte={wehrschrift} zeilen={wehrmeldung} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
         <Regentenort ort={regentOrt} lang={langort} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />

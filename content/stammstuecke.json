@@ -1746,6 +1746,60 @@
       ],
       "alt": [],
       "fremd": []
+    },
+    {
+      "id": "firmenwelle",
+      "auch": [
+        "veridiawelle"
+      ],
+      "stamm": "src/world/wehrschilder.ts#firmenwelle",
+      "varianten": [
+        "Größe",
+        "Abnutzung über die Saat"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "blechtafel",
+      "auch": [
+        "emailtafel"
+      ],
+      "stamm": "src/world/wehrschilder.ts#blechtafel",
+      "varianten": [
+        "Text und Zeilen",
+        "Format",
+        "Rost über die Saat"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "fischzaehlung",
+      "auch": [
+        "zaehlbogen"
+      ],
+      "stamm": "src/world/wehrschilder.ts#fischzaehlung",
+      "varianten": [
+        "Zeilen",
+        "Format",
+        "Handschrift über die Saat"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "bestandsanzeige",
+      "auch": [
+        "fallblattanzeige"
+      ],
+      "stamm": "src/world/wehrschilder.ts#bestandsanzeige",
+      "varianten": [
+        "Zeilen",
+        "Zahl der Felder"
+      ],
+      "alt": [],
+      "fremd": []
     }
   ]
 }

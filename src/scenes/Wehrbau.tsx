@@ -8,6 +8,7 @@ import { hofStrauchMaterial, landschaftsStrauchGeometrie } from '../world/hofstr
 import { mitRegenfilm } from '../world/regenmaterial.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
 import type { Bewuchs, Wehrziel } from '../world/wehrziel.js';
+import type { Wehrhuette } from '../world/wehrhuette.js';
 import { useSpielbild } from './spielbild.js';
 
 const karte = (name: string, farbe = false) => { const t = new THREE.TextureLoader().load(`/material/dorf-1684-${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (farbe) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -108,15 +109,15 @@ function bewuchsnetze(bewuchs: readonly Bewuchs[]): THREE.InstancedMesh[] {
 }
 function dachstoff(): THREE.MeshStandardMaterial { return new THREE.MeshStandardMaterial({ map: karte('roof_tiles_14-Diffuse', true), normalMap: karte('roof_tiles_14-nor_gl'), roughness: .8, color: new THREE.Color(1.35, 1.08, .95), side: THREE.DoubleSide }); }
 
-export function Wehrbild({ bau, spiegel, achse = 0 }: { bau: Wehrbau | Wehrziel; spiegel: number; /** Lage der Achse in x, trennt Seeseite und Rückseite. */ achse?: number }) {
+export function Wehrbild({ bau, spiegel, achse = 0, huette }: { /** D1786: Beton und Stahl des Schieberhauses gehen in dieselben zwei Aufrufe. */ huette?: Wehrhuette; bau: Wehrbau | Wehrziel; spiegel: number; /** Lage der Achse in x, trennt Seeseite und Rückseite. */ achse?: number }) {
   const strahl = useMemo(() => ('strahlen' in bau ? strahlstoff(spiegel) : null), [bau, spiegel]);
   const gruppe = useMemo(() => {
     const g = new THREE.Group(); g.name = 'Wehrbau';
-    for (const [name, geo, stoff] of [['Beton', 'steine' in bau ? mergeGeometries([bau.beton, bau.steine])! : bau.beton, betonstoff(spiegel, 'steine' in bau ? { achse, deck: bau.deck, flicken: bau.flicken } : undefined)], ['Stahl', bau.stahl, stahlstoff('steine' in bau)]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }
+    for (const [name, geo, stoff] of [['Beton', 'steine' in bau ? mergeGeometries([bau.beton, bau.steine, ...(huette ? [huette.beton] : [])])! : bau.beton, betonstoff(spiegel, 'steine' in bau ? { achse, deck: bau.deck, flicken: bau.flicken } : undefined)], ['Stahl', huette ? mergeGeometries([bau.stahl, huette.stahl])! : bau.stahl, stahlstoff('steine' in bau)]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }
     if ('dach' in bau) { const n = new THREE.Mesh(bau.dach, dachstoff()); n.name = 'Wehr Dachstück'; n.castShadow = n.receiveShadow = true; g.add(n); }
     if (strahl && 'strahlen' in bau) { const n = new THREE.Mesh(bau.strahlen, strahl.m); n.name = 'Wehr Strahlen'; n.matrixAutoUpdate = false; g.add(n); }
     return g;
-  }, [bau, spiegel, achse, strahl]);
+  }, [bau, spiegel, achse, strahl, huette]);
   const gruen = useMemo(() => ('bewuchs' in bau ? bewuchsnetze(bau.bewuchs) : []), [bau]);
   useEffect(() => () => { for (const n of gruen) n.dispose(); }, [gruen]);
   useSpielbild((_, dt) => {

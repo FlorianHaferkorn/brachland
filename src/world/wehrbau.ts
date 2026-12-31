@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
+import type { Huettenplan } from './wehrhuette.js';
 
 export interface Wehrplan {
   /** Enden der Mauer (z); dort steckt sie im Hang. */
@@ -23,7 +24,7 @@ export interface Wehrplan {
 }
 /** Unterkante über dem Spiegel, Höhe des Blechs, Schieflage über die Feldweite; alles Meter. */
 export interface Tafelmass { unten: number; hoch: number; kipp: number }
-export interface Zielplan { tafel: Tafelmass; tafelmitte: Tafelmass; /** So tief hängt der gebrochene Steg, so weit ist die Winde darauf gesackt und gekippt (Grad). */ bruch: { tief: number; winde: number; kipp: number }; /** Ausspülung am Pfeilerfuss: Tiefe und Höhe über dem Bett. */ fuss: { tief: number; hoch: number } }
+export interface Zielplan { tafel: Tafelmass; tafelmitte: Tafelmass; /** So tief hängt der gebrochene Steg, so weit ist die Winde darauf gesackt und gekippt (Grad). */ bruch: { tief: number; winde: number; kipp: number }; /** Ausspülung am Pfeilerfuss: Tiefe und Höhe über dem Bett. */ fuss: { tief: number; hoch: number }; /** Kleines Schieberhaus am Nordende, ersetzt das amtliche Haus. */ huette?: Huettenplan }
 export interface Wehrbau { beton: THREE.BufferGeometry; stahl: THREE.BufferGeometry; sperren: [x: number, z: number, r: number][] }
 
 export type P = readonly [ab: number, y: number, z: number];

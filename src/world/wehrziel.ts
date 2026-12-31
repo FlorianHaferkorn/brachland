@@ -147,7 +147,7 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
       else for (let z = z0 + .3; z < z1; z += .45) stahl.stab([-.1 + .2 * zuf(), hoehe - .1, z], [-.25 + .5 * zuf(), hoehe + .2 + .25 * zuf(), z + (zuf() - .5) * .3], .016, .016);
     }
   };
-  mauer(W.sued, kanten[0]! + p); mauer(kanten.at(-1)! - p, W.nord);
+  mauer(W.sued, kanten[0]! + p); mauer(Z.huette ? Z.huette.nord + .25 : kanten.at(-1)! - p, W.nord); // Im Schieberhaus ersetzt dessen Fundament die Mauer.
 
   // Pfeiler: runder Vorkopf gegen den Strom, bis auf Höhe des Stegs. Talseitig hat das Wasser den Fuss ausgespült, Zuschlag und Stahl liegen frei.
   const kopf = -2.8 + p, hinten = 2.5, umriss: [ab: number, z: number][] = [];
