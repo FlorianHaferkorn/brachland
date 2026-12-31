@@ -45,7 +45,7 @@ const ACHSE = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
  * Wickelt `n` ab. `teil(p)` → [Kennung, Dichte]. Rückgabe: neues Netz mit `uv`, dazu die Karten für `backe`.
  * Verschmilzt Splitter mit dem Nachbarn, damit wenige Nähte bleiben.
  */
-export function abwickeln(n, G, { teil = () => [0, 1], rand = 5, klein = 24 } = {}) {
+export function abwickeln(n, G, { teil = () => [0, 1], rand = 5, klein = 24, /** Bildpunkte je Meter, ab denen gesucht wird; grosse Tiere liegen darunter. */ ab = 50 } = {}) {
   const T = n.idx.length / 3, ecke = new Map(), nr = new Int32Array(n.pos.length / 3);
   for (let i = 0; i < nr.length; i++) { const k = n.pos.slice(i * 3, i * 3 + 3).map(v => Math.round(v * 1e5)).join(); if (!ecke.has(k)) ecke.set(k, ecke.size); nr[i] = ecke.get(k); }
   const achse = new Int8Array(T), tl = new Int32Array(T), dichte = new Map(), nor = [], kante = new Map(), nachbar = Array.from({ length: T }, () => []);
@@ -75,7 +75,7 @@ export function abwickeln(n, G, { teil = () => [0, 1], rand = 5, klein = 24 } = 
   // Regalpackung; die grösste Dichte, bei der alles passt.
   const packe = m => { let x = 0, y = 0, hoch = 0; const s = karten.map(k => ({ k, w: Math.ceil((k.dreh ? k.h : k.b) * m * k.d) + 2 * rand, h: Math.ceil((k.dreh ? k.b : k.h) * m * k.d) + 2 * rand })).sort((a, b) => b.h - a.h || b.w - a.w); const frei = [];
     for (const e of s) { if (e.w > G) return null; const f = frei.find(r => r.w >= e.w && r.h >= e.h); if (f) { e.k.x = f.x; e.k.y = f.y; f.x += e.w; f.w -= e.w; continue; } if (x + e.w > G) { frei.push({ x, y, w: G - x, h: hoch }); x = 0; y += hoch; hoch = 0; } if (!hoch) hoch = e.h; if (y + hoch > G) return null; e.k.x = x; e.k.y = y; if (e.h < hoch) frei.push({ x, y: y + e.h, w: e.w, h: hoch - e.h }); x += e.w; } return true; };
-  let lo = 50, hi = 20000; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (packe(m)) lo = m; else hi = m; } assert(packe(lo), 'Atlas');
+  let lo = ab, hi = 20000; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (packe(m)) lo = m; else hi = m; } assert(packe(lo), 'Atlas');
   const aus = { pos: [], nor: [], col: [], jo: [], we: [], idx: [], uv: [] }, mass = lo;
   for (const k of karten) {
     k.m = mass * k.d; k.ab = aus.idx.length; const map = new Map();

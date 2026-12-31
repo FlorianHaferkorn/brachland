@@ -51,7 +51,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er steht an der Hangkante. Im Wasser schlägt etwas, und er hebt die Hand, man soll still sein."
+              "tut": "Er steht an der Hangkante. Unten in der leeren Stadt schlägt etwas, und er hebt die Hand, man soll still sein."
             },
             {
               "sagt": "Haben Sie das gehört?"
@@ -403,7 +403,7 @@
               "sagt": "Zum Hang."
             },
             {
-              "sagt": "Dann wollte er in der Früh hinauf und gar nicht zum Wasser. Dann hab ich die ganze Zeit in die falsche Richtung gehorcht."
+              "sagt": "Dann wollte er in der Früh hinauf und gar nicht in die Stadt. Dann hab ich die ganze Zeit in die falsche Richtung gehorcht."
             },
             {
               "sagt": "Den Verband und den Sud nehmen Sie. Das hab ich für ihn hergerichtet, aber ich kann noch mal was machen."
@@ -446,7 +446,7 @@
         {
           "zeilen": [
             {
-              "tut": "Er schaut zum Wasser hinunter."
+              "tut": "Er schaut auf die leere Stadt hinunter."
             }
           ]
         }

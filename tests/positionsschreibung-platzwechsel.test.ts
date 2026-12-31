@@ -155,7 +155,7 @@ function profil() {
       einstieg: geladen.stand, AKTIVE_REGION: geladen.stand.region, MESSADRESSE: false, KAMPFPLATZ: false, BEWOHNER_AN: false, mitUhr: (s: unknown) => s, lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
       menueSchalter: { aktiv: () => false }, orttasten: { aktiv: () => false }, fundtasten: { oeffne: () => {} },
       kampfLaeuftRef: kampf, weltKampfRef: { current: null },
-      setErstsatz: () => {}, setOrtOffen: () => {}, lehrankunft: () => undefined, HIESIGE_WANDERFIGUREN: [],
+      setErstsatz: () => {}, setBlicktHinein: () => {}, beginneEinblick: () => false, setOrtOffen: () => {}, lehrankunft: () => undefined, HIESIGE_WANDERFIGUREN: [],
       setFragment: () => {}, aufwachSperre: { current: false }, ausstehendeUmweltniederlage: { current: null },
       ankunftOffen: false, ankunftFehler: false, zeige: (sicht: Sicht) => { sichtbar = sicht; },
     }) as () => null;

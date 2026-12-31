@@ -190,6 +190,11 @@ def vergessene(tests: list[str]) -> list[str]:
     return sorted(dateien - genannt)
 
 
+def uebergangene(tests: list[str]) -> list[str]:
+    """Befehle mit mehreren Testdateien ohne `--test`: Node startet nur die erste, der Rest ist bloß ein Argument."""
+    return [b for b in tests if '--test' not in b.split() and len(re.findall(r'tests/\S+\.test\.\w+', b)) > 1]
+
+
 def main() -> int:
     skripte = json.loads((WURZEL / 'package.json').read_text(encoding='utf-8'))['scripts']
     zusatz = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -205,6 +210,9 @@ def main() -> int:
         return 1
     if fehlend := vergessene(tests):
         print('Testdateien ohne Platz in der Kette (package.json, scripts.test):', *fehlend, sep='\n  ')
+        return 1
+    if halb := uebergangene(tests):
+        print('Mehrere Testdateien ohne --test, nur die erste liefe (package.json, scripts.test):', *halb, sep='\n  ')
         return 1
     try:
         zeiten = json.loads(ZEITEN.read_text(encoding='utf-8'))

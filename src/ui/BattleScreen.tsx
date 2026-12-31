@@ -155,6 +155,8 @@ export interface KampfProps {
   fangbar?: boolean;
   /** D881: Auftragstier. Der Fang reinigt es und lässt es frei, auch bei vollem Team. */
   reinigt?: boolean;
+  /** D1802: Dieses Tier rettet nichts mehr. Erlösen kennt nur der Echtzeitkampf, hier bleibt der Sieg. */
+  nurErloesen?: boolean;
   /** Aussehen je Kämpfer-ID. Fehlt es, bleibt die Bühne leer und es gibt nur Text. */
   bild?: (kaempferId: string) => KaempferBild | null;
   /** Beutel: Gegenstand-ID zu Anzahl. Ohne Beutel gibt es keinen Gegenstand-Knopf. */
@@ -172,12 +174,12 @@ export interface KampfProps {
 }
 
 export function Kampfbildschirm({
-  team: einstieg, gegner, seed = 1, fangbar: insTeam = true, reinigt = false, bild, beutel, onVerbraucht, narbeFuer, onEnde,
+  team: einstieg, gegner, seed = 1, fangbar: insTeam = true, reinigt = false, nurErloesen = false, bild, beutel, onVerbraucht, narbeFuer, onEnde,
 }: KampfProps) {
   // Beim Öffnen zählt das erste lebende Tier. Danach gehört der aktive Platz
   // diesem Kampf, auch wenn ein Beutelzug die übergeordnete Szene neu zeichnet.
   const [team] = useState(einstieg);
-  const fangbar = insTeam || reinigt;
+  const fangbar = !nurErloesen && (insTeam || reinigt);
   const [, neuZeichnen] = useState(0);
   const rahmen = useRef<HTMLDivElement>(null);
   const rueckfokus = useRef<'wechsel' | 'beutel' | null>(null);

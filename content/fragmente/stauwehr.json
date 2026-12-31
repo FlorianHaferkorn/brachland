@@ -6,10 +6,13 @@
     12.09582
   ],
   "titel": "Am Stauwehr",
-  "text": "Seit dem Frühjahr steht das Wasser hier bis zur Krone, dabei sind am Wehr alle Schieber offen. Davor liegt etwas Großes. Die Äste, die angeschwommen kommen, treiben außen herum. An einer Stelle hebt sich das Wasser und senkt sich wieder.",
+  "text": "Neben der Tür vom Schieberhaus hängt eine Tafel: NOTFALLPROTOKOLL. BESTAND SICHERN, BIS PERSONAL EINTRIFFT. DAUER: SIEHE STAMMKARTE. Darunter die Fischzählung: 61.300 Stück, 19.000 kg. 8.150 Stück, 19.000 kg. 74 Stück, 19.000 kg. 1 Stück, 19.000 kg. Alle Schieber sind offen, trotzdem steht das Wasser fast bis oben. Links und rechts klemmen Stämme, in der Mitte steckt etwas Großes. Es bewegt sich.",
   "fundstelle": "bach",
-  "fund": { "gegenstand": "eichsiegel", "menge": 1 },
+  "fund": {
+    "gegenstand": "eichsiegel",
+    "menge": 1
+  },
   "questsprache": {
-    "text": "Am Wehr sind alle Schieber offen. Bis zur Krone hängt Treibholz im Gitter. Mitten vor den Schiebern ist eine Lücke, breit wie ein Rücken. Die Äste links und rechts davon sind glatt gescheuert."
+    "text": "Neben der Tür vom Schieberhaus hängt eine Tafel: NOTFALLPROTOKOLL. BESTAND SICHERN, BIS PERSONAL EINTRIFFT. DAUER: SIEHE STAMMKARTE. Darunter die Fischzählung: 61.300 Stück, 19.000 kg. 8.150 Stück, 19.000 kg. 74 Stück, 19.000 kg. 1 Stück, 19.000 kg. Alle Schieber sind offen, trotzdem steht das Wasser fast bis oben. Links und rechts klemmen Stämme, in der Mitte steckt etwas Großes. Es bewegt sich."
   }
 }

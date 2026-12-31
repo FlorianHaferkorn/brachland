@@ -388,14 +388,23 @@ const Hauswiese = z.object({
   /** Kleinster und größter Wuchs je Fleck gegenüber der Blender-Szene. Dort ist der Hof eben und wird flach gesehen, im Spiel
    * fällt der Hang ab und man blickt von oben zwischen die Halme. */
   wuchs:z.tuple([z.number().positive(),z.number().positive()]).refine(([a,b])=>a<=b),
-  /** Kiesstreifen unter der Traufe. Die Fahrspur der Blender-Szene entfällt, dort liegt im Spiel der echte Weg. */
+  /** Lage der Blender-Fahrspur (v + Neigung mal u) und halbe Breite. Im Spiel liegt der echte Weg woanders, hier wächst Wiese. */
+  spur:z.object({v:z.number(),neigung:z.number(),breiteM:hausMeter}).strict().optional(),
+  /** Von der Hauswand bis zur Mitte des Wegs, dort endet der Trampelpfad. */
+  pfadEndeM:hausMeter,
+  /** Kiesstreifen unter der Traufe. */
   kiesM:hausMeter,
   /** Mittlere Bodenfarben, Scan mal Ton, linear. `unterGras`: Anteil von Himmel und Sonne, der durch die Halme bis zum Boden kommt. */
-  boden:z.object({gras:hausTon,laub:hausTon,kies:hausTon,unterGras:z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])}).strict(),
+  boden:z.object({gras:hausTon,laub:hausTon,kies:hausTon,
+    /** Festgetretene, feuchte Erde des Trampelpfads und seine Muldentiefe. Die Mulde ist nur Licht, die Laufhöhe bleibt. */
+    erde:hausTon,muldeM:hausMeter,
+    unterGras:z.tuple([z.number().min(0).max(1),z.number().min(0).max(1)])}).strict(),
 }).strict();
 export type Hauswiese = z.infer<typeof Hauswiese>;
 export const Hausrand = Hausvorlage.omit({efeu:true}).extend({
   grenzen:Hausvorlage.shape.grenzen.omit({wiese:true}).strict(), wiese:Hauswiese.optional(),
+  /** D1784: Fernstufe eines Vorlagenhauses, ein Netz mit den mittleren Farben statt aller Bauteile. */
+  ferne:z.object({quelle:z.string().min(3),abM:z.number().min(200),wand:hausTon,holz:hausTon,dach:hausTon,stein:hausTon,glas:hausTon}).strict().optional(),
 }).strict();
 export type Hausrand = z.infer<typeof Hausrand>;
 export type Hausvorlage = z.infer<typeof Hausvorlage>;
@@ -1682,6 +1691,11 @@ export const Oekonomie = z.object({
      * Tieren 6 Reinigungen für ruhig und 14 Getötete für leer.
      */
     mindestBestand: z.number().min(0).max(1).default(0),
+    /**
+     * D1804: Ab wann in einer Region nichts mehr nachwandert, weder Tiere noch Verhärtete. `sieg` = Regent besiegt,
+     * `heilung` = Region geheilt (A-28 (5)). `sieg` gilt nur mit `?befallsende=1`. Kranke Tiere, die schon da sind, bleiben.
+     */
+    neuerBefallBis: z.enum(['sieg', 'heilung']).default('heilung'),
     /** D393/D399: Nachwachsen aus Nachbarrevieren, solange die Region nicht geheilt ist. Nie im selben Revier. */
     nachwachsen: z.object({
       /** So viele Rasten, nachdem im Revier getötet wurde, bis die ersten Tiere aus der Nachbarschaft kommen. */
@@ -1734,7 +1748,7 @@ export const Revier = z.object({
   zufluchten: z.array(Kennung).describe('Zufluchten (Orte mit `art: zuflucht`) in der Fläche'),
   verborgeneOrte: z.array(Kennung),
   flaecheKm2: z.number().positive(),
-  unterFlut: z.number().min(0).max(1).describe('Anteil der Fläche unter der Flutlinie'),
+  unterFlut: z.number().min(0).max(1).describe('Anteil der Fläche unter der 499-m-Linie, im Œntal der trockene Talboden (D1772)'),
   hoehe: z.tuple([z.number(), z.number()]).describe('kleinste und grösste Zellhöhe, m ü. NN'),
   tiere: z.record(Kennung, z.number().int().min(0)).describe('erwartete Tiere je Kreatur aus `verteileKreaturen` (Seed 7)'),
   nachbarn: z.array(Kennung).min(1).describe('Reviere mit gemeinsamer Kante; später auch über die Regionsgrenze (ADR-0020)'),
@@ -2233,7 +2247,18 @@ const Ansageprofil = z.object({
   anstieg: z.number().min(0.2).max(1).describe('Anteil des Vorlaufs, nach dem die Pose steht'),
   ketteAnteil: z.number().min(0).max(1).describe('Stärke beim Folgeschlag einer Kette'),
 }).strict();
+const schrittKlingenprobe = z.object({
+  start: z.array(z.number()).length(2), ende: z.array(z.number()).length(2),
+  weg: z.array(z.number().min(0).max(1)).min(2).refine(a => a[0] === 0 && a.at(-1) === 1 && a.every((x, i) => !i || x >= a[i - 1])),
+  hub: z.array(z.number().nonnegative()).min(2).refine(a => a[0] === 0 && a.at(-1) === 0),
+}).strict();
 export const Figurgegner = z.object({
+  klingenprobe: z.object({
+    quelle: z.string().min(1), warum: z.string().min(1),
+    quer: z.array(z.number()).min(4).refine(a => a[0] === 0 && a.at(-1) === 0),
+    kontakt: z.number().int().positive(), durchzug: z.number().int().positive(),
+    links: schrittKlingenprobe, rechts: schrittKlingenprobe,
+  }).strict().refine(p => p.kontakt < p.durchzug && p.durchzug < p.quer.length - 1),
   stand: z.string(), lies: z.string(),
   vierbeiner: z.object({
     drehen: z.object({ kopf: sek(0.5), schulter: sek(0.5), huefte: sek(0.5), maxGrad: grad(80) }).strict()
@@ -2703,6 +2728,10 @@ export type Fussspuren = z.infer<typeof Fussspuren>;
 
 /** D1057: Wie schnell frei laufende Tiere wenden (`content/tiergang.json`, Regel in `src/world/tierkurs.ts`). */
 export const Tiergang = z.object({
+  wolfSchritt: z.object({
+    stand: z.number().positive().max(1),
+    start: z.record(z.string(), z.number().min(0).lt(1)).refine(s => ['FFL', 'FFBL', 'FFR', 'FFBR'].every(n => n in s)),
+  }).strict().describe('Nur K7 Walk aus wolfbau.mjs, Kontaktzeiten in Umlaufanteilen'),
   groessen: z.object({ klein: Wendetempo, mittel: Wendetempo, gross: Wendetempo }).strict()
     .refine(g => g.klein.schreck >= g.mittel.schreck && g.mittel.schreck >= g.gross.schreck, 'grosse Tiere wenden nicht schneller als kleine'),
   arten: z.record(Kennung, z.enum(['klein', 'mittel', 'gross'])),
@@ -2718,6 +2747,54 @@ export const Kleintiere = z.object({
   dauerS: z.number().positive().describe('so lange hält die Marke'),
   flucht: z.object({ tempo: z.number().positive().describe('m/s'), dauerS: z.number().positive() }).strict().describe('D904: so läuft ein verscheuchtes Tier davon'),
 }).strict();
+
+/**
+ * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, wirksam mit `?erloesen=1`.
+ * `zaehltAls` ist der eine Umstellpunkt: `eigen` zählt weder als geheilt noch als getötet, `gereinigt` wie geheilt,
+ * `getoetet` wie getötet. Läuterung und Mönche hängen nicht daran, sie haben eigene Felder.
+ */
+export const Erloesen = z.object({
+  abBefallstufe: z.number().int().min(2).max(3).describe('Creature-Bible §2: Stufe I bis III; ab hier rettet die Marke ein befallenes Tier nicht mehr'),
+  ausgenommen: z.array(Ursprung).describe('Bei Zuchtlinien sind die Stufen Baustände, kein Befall'),
+  zaehltAls: z.enum(['eigen', 'gereinigt', 'getoetet']),
+  zaehltFuerBesiege: z.boolean().describe('Aufträge, die ein Tier nur los sein wollen, zählen Erlöste mit (wie D904)'),
+  /**
+   * An welchen Erlösten die Marke wächst, mit den Werten des Reinigens (`oekonomie.json` `marke.laeuterung`). Die Klammer
+   * nimmt den Pilz auf, ob das Tier überlebt oder nicht. Leer: an keinem. `regent` fehlt, weil ein gereinigter Regent im
+   * Spiel nie Läuterung gab: Sonst brächte Erlösen dort mehr als Heilen, auch dem, der sonst alles tötet.
+   */
+  zaehltFuerLaeuterung: z.array(z.enum(['tier', 'verhaerteter', 'regent'])),
+  /**
+   * Mit welchem Gewicht der Zähler der Mönche einen Erlösten zählt. Er zählt, wie oft jemand eingreift (D392), nicht, wie
+   * es ausgeht. Ein Revier, in dem erlöst wurde, gilt ihm nicht mehr als unberührt. `nicht`: kein Eingriff.
+   */
+  zaehltFuerMoenche: z.enum(['gereinigt', 'getoetet', 'nicht']),
+  bossteil: Kennung.describe('Was ein erlöster Verhärteter für die Dauersude hinterlässt, ein Wert aus oekonomie.json brauen.bossteil'),
+  texte: z.object({
+    kampf: z.string().min(1).describe('Meldung im Kampf'),
+    nachKampf: z.string().min(1).describe('Hinweis nach dem Kampf'),
+    kleintier: z.string().min(1).describe('steht nach dem Namen des Kleintiers'),
+  }).strict(),
+}).strict();
+export type Erloesen = z.infer<typeof Erloesen>;
+
+/** D1803: Wer den Gleiter trägt und welche Freigabe ein Regent gibt. Regeln in `src/spiel/regentenlohn.ts`. */
+export const Regentenlohn = z.object({
+  gleiter: z.object({
+    gegenstand: Kennung,
+    von: z.string().regex(/^verhaertet:[a-z0-9-]+$/).describe('Kennung des Verhärteten im Spielstand'),
+    hinweis: z.string().min(1).describe('Meldung beim Fund'),
+  }).strict(),
+  freigaben: z.array(z.object({ id: z.enum(['wasser', 'waerme', 'strom']), regent: Kennung }).strict()),
+}).strict();
+export type Regentenlohn = z.infer<typeof Regentenlohn>;
+
+/** D1802: Sätze, die erst mit `?erloesen=1` erscheinen. `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
+export const Satzliste = z.array(z.object({
+  datei: z.string().regex(/^(content\/.+\.json|src\/.+\.tsx?)$/),
+  alt: z.string().min(1), neu: z.string().min(1),
+}).strict());
+export type Satzliste = z.infer<typeof Satzliste>;
 
 /**
  * Ein verborgener Ort (Story-Bibel v2 §3, D375): kein Auftrag nennt ihn, kein Bewohner erwähnt ihn. Man findet ihn
@@ -2775,6 +2852,7 @@ export const Region = z.object({
    * Regent staut. **Nur Datum** — Darstellung und Verfallsregel hängen noch nicht daran. `validate` prüft, dass
    * kein Bewohner und keine Zuflucht darunter liegt.
    */
+  /** Stauziel am Regentenort. Seit D1772 kein Wasserstand für die ganze Region. */
   flutlinie: z.number().optional(),
   /** Die Enklave der Region (D375): Name und Bezugspunkt, gegen den `validate` die Abstände der Reinkultur-Orte misst. */
   enklave: z.object({ name: z.string().max(40), ort: z.tuple([z.number(), z.number()]) }).strict().optional(),
@@ -3354,6 +3432,10 @@ export const SpielstandDaten = z.object({
   ruhelohn: z.array(kennung).optional(),
   /** D904: für einen Auftrag verscheuchte Kleintiere, Format wie `besiegt` (`src/spiel/kleintiere.ts`). */
   vertrieben: z.array(kennung).optional(),
+  /** D1802: erlöste Tiere und Regenten (`src/spiel/erloesung.ts`), Format wie `besiegt`. */
+  erloest: z.array(kennung).optional(),
+  /** D1803: Regenten ohne Gleiter (`src/spiel/regentenlohn.ts`). */
+  ohneGleiter: z.array(kennung).optional(),
   /** D900: Sudflasche (`src/spiel/sudflasche.ts`). */
   flasche: z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),
@@ -3541,6 +3623,10 @@ export const AktionsblickDaten = z.object({
   tuerhoehe: z.number().positive(),
   bodenfund: z.number().positive(),
   probenradius: z.number().min(0.005).max(0.03),
+  kopfhoehe: z.number().positive(),
+  brusthoehe: z.number().positive(),
+  immerAb: z.number().positive(),
+  nachsichtS: z.number().positive(),
   quelle: z.string().min(1),
 }).strict().refine(b => b.wechselGrad < b.halbwinkelGrad, 'Der Blickwechsel muss im Blickfeld möglich bleiben');
 

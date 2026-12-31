@@ -72,6 +72,13 @@ class Testlauf(unittest.TestCase):
     def test_absturz_durch_signal_ist_rot(self) -> None:
         self.assertEqual(starte("sh -c 'kill -9 $$'")[0], 1)
 
+    def test_mehrere_dateien_ohne_test_schalter_fallen_auf(self) -> None:
+        dateien = ('tests/a.test.ts', 'tests/b.test.ts')
+        code, aus, spur = starte('echo tests/a.test.ts tests/b.test.ts && echo x >> spur', dateien=dateien)
+        self.assertEqual((code, spur), (1, []))
+        self.assertIn('nur die erste', aus)
+        self.assertEqual(starte('echo --test tests/a.test.ts tests/b.test.ts', dateien=dateien)[0], 0)
+
     def test_doppelter_befehl_faellt_auf(self) -> None:
         self.assertEqual(starte('true && true')[0], 1)
 

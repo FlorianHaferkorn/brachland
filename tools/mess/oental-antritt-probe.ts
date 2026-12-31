@@ -184,7 +184,7 @@ async function baueOentalAntritt() {
   }
   return { start: punkt(lehrstart.ort), blick: lehrstart.blick, anker, punkt, weltfragmente, pruefeOrtsradius, basisHoehe, trittHoehe, kampfkontakte, kampfkorridorFrei,
     schub, wildpunkte: wild.map(({ position: [x, , z] }): Punkt => [x, z]), halbB: feld.breiteMeter / 2, halbT: feld.tiefeMeter / 2,
-    schiebeRaus: kollision.schiebeRaus, wasserTiefe, istWeg: (p: Punkt) => wegprobe(...p), trittnetze };
+    schiebeRaus: kollision.schiebeRaus, trifftKugel: kollision.trifftKugel, wasserTiefe, istWeg: (p: Punkt) => wegprobe(...p), trittnetze };
 }
 
 export type OentalAntritt = Awaited<ReturnType<typeof ladeOentalAntritt>>;

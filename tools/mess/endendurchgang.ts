@@ -264,7 +264,12 @@ async function einGespraech(seite: Seite, wer: string, ziele: readonly [Tat, str
     if (!jetzt.knoten) break;
     zuletzt = jetzt.knoten + jetzt.text + jetzt.knoepfe.join();
     if (weg.at(-1) !== jetzt.knoten) { weg.push(jetzt.knoten); rest = nachFolgen(d, d.knoten[jetzt.knoten].folgen, rest); }
-    if (n === 1) await seite.screenshot({ path: `${ablage(ende)}/${nr}-${wer}-${ziele[0].join('-')}.png` });
+    // Der Blick braucht nach dem Versetzen gut eine Sekunde bis zum Gegenüber; eine Stube zeigt so lange nur den leeren Raum.
+    if (n === 1) {
+      if (await seite.evaluate(() => document.querySelectorAll('canvas').length > 1)) await seite.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
+      await seite.waitForTimeout(1500);
+      await seite.screenshot({ path: `${ablage(ende)}/${nr}-${wer}-${ziele[0].join('-')}.png` });
+    }
     let text = jetzt.knoepfe[0];
     // Die neue Anzeige nennt das Umblättern „Weiterlesen“.
     if (!/^Weiter(lesen)?$/.test(text)) {

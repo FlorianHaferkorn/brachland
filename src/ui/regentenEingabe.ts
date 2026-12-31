@@ -1,9 +1,10 @@
 import { regentAbgeschlossen, regentenlage, type Heilziel, type Regentenstand } from '../spiel/heilung.js';
+import { textfassung } from '../spiel/saetze.js';
 
 export const REGENTENAKTIONEN = {
-  stellen: { text: 'Stellen' },
-  reinigen: { text: 'Mit Reinkulturen reinigen', zusatz: 'Verbraucht alle drei Proben' },
-  umschreiben: { text: 'Reinkulturen einsetzen' },
+  stellen: { text: textfassung('Stellen') },
+  reinigen: { text: textfassung('Mit Reinkulturen reinigen'), zusatz: textfassung('Verbraucht alle drei Proben') },
+  umschreiben: { text: textfassung('Reinkulturen einsetzen') },
   vorbereiten: { text: 'Regentenkampf vorbereiten' },
   'vorbereitung-beenden': { text: 'Regentenvorbereitung beenden' },
 } as const;

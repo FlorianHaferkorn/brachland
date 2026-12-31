@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { posix } from 'node:path';
 import { Stammstuecke } from '../src/data/schema.js';
 
 const { stuecke } = Stammstuecke.parse(JSON.parse(readFileSync('content/stammstuecke.json', 'utf8')));
 const KOPF = /^\s*(?:export\s+)?(?:async\s+)?(?:function\*?|def|const)\s+([A-Za-z_0-9]+)\s*(?:=\s*(?:\([^)\n]*\)|\w+)\s*(?::[^=\n]+)?=>|\()/gm;
 
 const dateien = (ordner: string): string[] => readdirSync(ordner).flatMap(n => {
-  const p = join(ordner, n);
+  const p = posix.join(ordner, n); // Das Register führt Schrägstriche, auch unter Windows.
   if (statSync(p).isDirectory()) return n === 'node_modules' || p === 'tools/tiere' || p === 'tools/mess' ? [] : dateien(p);
   return /\.(tsx?|mjs|py)$/.test(n) ? [p] : [];
 });

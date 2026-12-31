@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from netz import Lage, X, drehe_y, plus
+from netz import Lage, X, drehe_y, einheit, kreuz, minus, plus
 
 
 def fenster(n, vernagelt=False, ausgang=False):
@@ -282,6 +282,9 @@ def haustuer(n):
             def punkt(j):
                 return x+q*math.sin(math.tau*j/12), -r, z+q*(math.cos(math.tau*j/12)-1)
             n.stab('eisen',punkt(i),punkt(i+1),e,5)
+    if t.get('bretterdach'):
+        # Eigene Baugruppe, siehe bretterdach.
+        return
     # Vordach auf zwei Streben, mit Gefälle vom Sturz weg.
     v = t['vordach']
     dach = Lage((0,0,h+3*r), (X,(0,.96,.28),(0,-.28,.96)))
@@ -293,6 +296,56 @@ def haustuer(n):
         n.box('holz',(0,u,-r*.8),(b*1.48,r,r),True)
     for i in range(9):
         n.box('brett',((i-4)*b/6,-v/2,0),(b/6-n.fugen,v,r*.6),True)
+    n.lage = Lage()
+
+
+def bretterdach(n):
+    """Vordach aus Bodenbrettern mit Deckleisten auf zwei Sparren, wie auf ort-foersterhaus.jpg.
+
+    Die Last geht über die Fußpfette in zwei Streben, die an der Wand auf je einem Holz stehen. Oben liegen
+    die Sparren auf einer Wandpfette. Ursprung ist die Schwellenmitte in der Putzflucht, vorne ist -Y.
+    """
+    t, r = n.b['tuer'], n.b['fenster']['stock']
+    d = t['bretterdach']
+    breite, tiefe, oben, dicke = d['breite'], d['laenge'], d['oben'], d['brett']
+    w = math.radians(d['neigung'])
+    c, s = math.cos(w), math.sin(w)
+    # Lokal: X quer, Y vom Rand (-tiefe) hinauf zur Wand (0), Z senkrecht zur Deckung, 0 = Unterseite der Bretter.
+    dach = Lage((0,0,oben-2*dicke*c), (X,(0,c,s),(0,-s,c)))
+    seite = t['breite']/2+r
+    sparren, rand = 1.25*r, .1*tiefe
+    # Unterkante der Sparren an der Fußpfette, dort setzt die Strebe an.
+    knoten = dach.punkt((0,-tiefe+rand+r,-1.9*sparren))
+    fuss = t['hoehe']-d['strebe']
+    # Unterkante der Wandpfette. Die Wandhölzer reichen 1 cm hinein, damit sie wirklich trägt.
+    pfette = dach.punkt((0,-r*.55,-sparren))[2]-1.1*r
+    for k in (-1,1):
+        x = k*seite
+        n.box('holz',(x,-r*.45,(fuss-.12+pfette+.01)/2),(r*1.15,r*.9,pfette+.13-fuss),True)
+        n.lage = dach
+        n.box('holz',(x,-tiefe/2+.01,-sparren/2),(r,tiefe-.05,sparren),True,achse=1,hirn=True)
+        n.lage = Lage()
+        a, b = (x,-r*.5,fuss+.02), (x,knoten[1],knoten[2]+.02)
+        laenge = math.dist(a,b)
+        v = einheit(minus(b,a))
+        n.lage = Lage(a,(X,v,kreuz(X,v)))
+        n.box('holz',(0,laenge/2,0),(r*.95,laenge,r*.95),True,achse=1)
+        n.lage = Lage()
+    n.lage = dach
+    n.box('holz',(0,-tiefe+rand+r,-sparren-.45*r),(breite-.10,r,r*.9),True,hirn=True)
+    n.lage = Lage()
+    n.box('holz',(0,-r*.55,pfette+r*.55),(breite-.06,r*1.1,r*1.1),True,hirn=True)
+    # Bodenbretter mit Luft, darüber die Deckleisten auf jeder Fuge. Jedes Stück endet an der Traufe etwas anders.
+    n.lage = dach
+    zahl = d['zahl']
+    feld = breite/zahl
+    for i in range(zahl):
+        ab = n.rng.uniform(-.022,.022)
+        n.box('vordach',((i+.5)*feld-breite/2,-tiefe/2+ab/2,dicke/2),(feld-.016,tiefe-ab,dicke),True,achse=1,hirn=True)
+    for i in range(zahl+1):
+        ab = n.rng.uniform(-.03,.018)
+        x = min(max(i*feld-breite/2,-breite/2+.035),breite/2-.035)+(n.rng.uniform(-.006,.006) if 0<i<zahl else 0)
+        n.box('vordach',(x,-tiefe/2+ab/2,1.5*dicke),(.07+n.rng.uniform(-.008,.014),tiefe-ab,dicke),True,achse=1,hirn=True)
     n.lage = Lage()
 
 
@@ -631,6 +684,13 @@ def fassplatte(b):
     return b['stein']['tiefe']/2 if b.get('spiel',{}).get('runde') == 2 else 0
 
 
+# D1759: Kosinus und Sinus von i·30° als feste Zahlen. `math.cos` rundet je Prozessor anders, und an den 45° geneigten
+# Rinneisen entscheidet die letzte Stelle über die UV-Achse. So entsteht überall die ausgelieferte Datei.
+RINNENBOGEN = ((1, 0), (.8660254037844387, .49999999999999994), (.5000000000000001, .8660254037844386),
+               (6.123233995736766e-17, 1), (-.49999999999999983, .8660254037844387),
+               (-.8660254037844387, .49999999999999994), (-1, 1.2246467991473532e-16))
+
+
 def rinne(n, laenge, ausladung, hoehe, zum_fass):
     """Öffnung nach oben. Beide Äste entwässern zur Fallrohrmündung."""
     g = n.b['rinne']
@@ -641,8 +701,8 @@ def rinne(n, laenge, ausladung, hoehe, zum_fass):
         n.box('zink',(laenge/2,0,-r/2),(laenge,2*r,r))
     else:
         def bogen(u,i,rad):
-            w = i*math.pi/6
-            return u, -rad*math.cos(w), z(u)-rad*math.sin(w)
+            c, s = RINNENBOGEN[i]
+            return u, -rad*c, z(u)-rad*s
         if not t < x < laenge-t:
             raise ValueError('Kein Platz für den Ablauf in der Rinne')
         for start,ende in [(0,x-t),(x-t,x),(x,x+t),(x+t,laenge)]:

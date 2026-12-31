@@ -195,7 +195,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Mei, ein Glas halt, so groß wie ein Ei. Das Vieh im Stauwehr soll auch eins haben, in der Brust. Wenn Sie da sowieso hinwollen, bringen Sie mir das mit."
+              "sagt": "Mei, ein Glas halt, so groß wie ein Ei. Der Flussvater am Wehr soll auch eins haben, in der Brust. Wenn Sie da sowieso hinwollen, bringen Sie mir das mit."
             },
             {
               "sagt": "Aber in einem Stück! Dann gieße ich es in Harz, dass der Draht nicht bricht, und Sie können es hinhalten."
@@ -583,7 +583,7 @@
           "nach": "nach-liste-elfte"
         },
         {
-          "text": "„Unten steht: Eigentum des Werks.“",
+          "text": "„Unten steht: Eigentum der VERIDIA.“",
           "nach": "nach-liste-eigentum"
         }
       ]

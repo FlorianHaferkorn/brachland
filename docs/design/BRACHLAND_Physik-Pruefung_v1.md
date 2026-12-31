@@ -4,6 +4,9 @@ shelf-life-days: 180
 ---
 # BRACHLAND — Physik-Prüfung der Bewegungs- und Weltwerte v1
 
+> **D1772 (Flo, 31.12.2026): Die Stadt ist trocken.** Überschwemmt ist nur das Tal oberhalb des Wehrs. §4.1 (Wasserweg
+> zum Flussvater) ist gegenstandslos, die Rechnung bleibt als Beleg stehen. Es gilt `BRACHLAND_Story-Bibel_v2.md` §4.
+
 > **D408, Prüfung mit Rechnung, kein Spielwert geändert.** Auftrag aus D398 (Flo, 22.11.2026: „Physik muss stimmen“ —
 > Abweichungen zugunsten des Spiels benannt und begründet, nie still). Geprüft sind alle Bewegungs- und Weltwerte im
 > Code, in den Daten und in den Entwürfen (Traversal v2, Quests v1 §2.7, Gegenstände v1 §11/§13.5, Weg nach Brannburg).

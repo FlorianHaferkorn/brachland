@@ -79,19 +79,50 @@ const wiesenboden=/* glsl */ `
     float rausch = clamp(wolke+.35*(kies.a-.5),0.,1.)*1.1;
     vec2 r = abs(ort)-uGrundriss.xy;
     float hof = 1.-smoothstep(1.35,2.05,max(r.x,r.y)+rausch);
-    // Trittpfad von der Tür zum Weg, Verlauf wie pfadabstand.
+    // D1784: Trampelpfad von der Tür zum Weg, Verlauf wie pfadabstand, Ränder wie trampelrand.
     float vorn = max(0.,r.y);
-    float quer = abs(ort.x-uPfad.x+.12*vorn*(1.-exp(-vorn*.5)));
-    float pfad = step(0.,ort.y)*(1.-smoothstep(-.22,.18,quer-uPfad.y+.3*(rausch-.55)));
+    float links = ort.x-uPfad.x+.12*vorn*(1.-exp(-vorn*.5));
+    float quer = abs(links), seite = links<0. ? -1. : 1.;
+    float ufer = uPfad.y*(.78+.27*sin(vorn*.93+2.1*seite+1.3*sin(vorn*.41))
+      +.17*sin(vorn*2.7+1.7*seite+1.9*sin(vorn*1.13)));
+    // Der Scan zackt den Rand auf wenige Zentimeter aus, Soden und Krümel greifen ineinander.
+    float krume = .62*(gruen.a-.49)+.48*(kies.a-.46);
+    float pfad = step(0.,ort.y)*(1.-smoothstep(-.045,.055,quer-ufer+krume+max(0.,vorn-uWieseMulde.y)));
+    // In der Mitte ist die Erde verdichtet, zum Rand hin krümelig und mit Laub durchsetzt.
+    float tritt = pfad*(1.-smoothstep(.08,.40,quer+.10*sin(vorn*1.7+.8)+.7*krume));
     float offen = max(hof,pfad);
+    // D1784: Mit der Entfernung zeichnet das Spiel weniger Halme (feldanteil), ab 140 m keine. Ohne sie wäre der dunkle Humus
+    // ein Rechteck in der Wiese, deshalb geht er dort in den Wiesenboden der Region über. Traufstreifen und Pfad bleiben.
+    feld *= mix(1.,offen,smoothstep(25.,90.,distance(cameraPosition,vWeltPos)));
     vec3 splitt = uWieseKies*clamp(.10+1.80*dot(kies.rgb,vec3(.2126,.7152,.0722)),.32,1.64);
-    diffuseColor.rgb = mix(diffuseColor.rgb,mix(grund,splitt,offen),feld);
+    float korn = dot(kies.rgb,vec3(.2126,.7152,.0722));
+    // Einzelne Kiesel stecken in der Erde, vor der Stufe mehr aus der Traufe. Der Scan hat den Mittelwert 0,5,
+    // nur seine hellsten Körner treten hervor, in Nestern.
+    float stein = 0.;
+    vec3 erde = uWieseErde;
+    // Zwischen den Halmen liegt Humus statt einer glatten Farbfläche. Der Mittelwert bleibt.
+    float moder = dot(textureGrad(uWaldbodenFarbe,vWeltPos.xz*.8,dx*.8,dy*.8).rgb,vec3(.2126,.7152,.0722));
+    grund *= .4+1.2*moder;
+    if (pfad>0.) {
+      stein = smoothstep(.74,.90,korn+.26*(wolke-.5)+.22*exp(-vorn*.9)-.10*tritt);
+      erde = uWieseErde*mix(.30+1.4*moder,.58+.60*moder+.24*korn,tritt);
+      erde = mix(erde,uWieseKies*(.30+.42*korn),.85*stein)*mix(1.,.80,tritt);
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb,mix(mix(grund,splitt,hof),erde,pfad*mix(1.,.78,hof)),feld);
+    // Die nasse, glatt getretene Mitte glänzt matt.
+    roughnessFactor = mix(roughnessFactor,mix(.90,.58,tritt*(1.-stein)),feld*pfad);
     vec3 grasN = textureGrad(uWieseNormal,vWeltPos.xz*.5,dx*.5,dy*.5).xyz*2.-1.;
     vec3 kiesN = textureGrad(uSchuttNormal,vWeltPos.xz,dx,dy).xyz*2.-1.;
+    kiesN.xy *= mix(1.,.45,tritt);
     vec3 belag = scanAufWelt(mix(grasN,kiesN,offen),normalize(vWeltNormal));
+    // Mulde quer zum Lauf, am Rand am steilsten.
+    float hang = pfad*seite*uWieseMulde.x*2.4/ufer*smoothstep(0.,.75,quer/ufer);
+    belag = normalize(belag-vec3(uHausort.z,0.,uHausort.w)*hang);
     normal = normalize(mix(normal,mat3(viewMatrix)*belag,feld));
     hausLichtrand *= 1.-feld;
     vec2 tief = mix(uWieseTief,vec2(1.),offen);
+    // Die Halme am Rand nehmen dem schmalen Pfad einen Teil des Himmels.
+    tief.x *= 1.-.22*pfad*(1.-hof)*smoothstep(.1,.5,quer);
     unterGras[0] = mix(unterGras[0],vec3(tief.x),feld);
     unterGras[1] = mix(unterGras[1],vec3(tief.y),feld);
   }
@@ -128,14 +159,15 @@ export function hausboden(lagen:readonly Hauslage[],wiese:(l:Hauslage)=>Hauswies
         if(w) {
           sh.uniforms['uWieseFeld'+i]={value:new THREE.Vector4(...w.feldM)};
           sh.uniforms['uWieseRand'+i]={value:w.randM};
+          sh.uniforms['uWieseMulde'+i]={value:new THREE.Vector2(w.boden.muldeM,w.pfadEndeM)};
           sh.uniforms['uWieseTief'+i]={value:new THREE.Vector2(...w.boden.unterGras)};
-          for(const [name,ton] of [['Gras',w.boden.gras],['Laub',w.boden.laub],['Kies',w.boden.kies]] as const)
+          for(const [name,ton] of [['Gras',w.boden.gras],['Laub',w.boden.laub],['Kies',w.boden.kies],['Erde',w.boden.erde]] as const)
             sh.uniforms['uWiese'+name+i]={value:new THREE.Vector3(...ton)};
-          sh.fragmentShader=`uniform vec4 uWieseFeld${i}; uniform vec2 uWieseTief${i}; uniform float uWieseRand${i};
-uniform vec3 uWieseGras${i}, uWieseLaub${i}, uWieseKies${i};\n`+sh.fragmentShader;
+          sh.fragmentShader=`uniform vec4 uWieseFeld${i}; uniform vec2 uWieseTief${i}; uniform float uWieseRand${i}; uniform vec2 uWieseMulde${i};
+uniform vec3 uWieseGras${i}, uWieseLaub${i}, uWieseKies${i}, uWieseErde${i};\n`+sh.fragmentShader;
           belag+=wiesenboden;
         }
-        belag=belag.replace(/uHausort|uGrundriss|uPfad|uWiese(?:Feld|Rand|Tief|Gras|Laub|Kies)/g,name=>name+i);
+        belag=belag.replace(/uHausort|uGrundriss|uPfad|uWiese(?:Feld|Rand|Tief|Mulde|Gras|Laub|Kies|Erde)/g,name=>name+i);
         sh.fragmentShader=`uniform vec4 uHausort${i}, uGrundriss${i}; uniform vec2 uPfad${i};\n`+
           sh.fragmentShader.replace('#include <lights_physical_fragment>',belag+'\n#include <lights_physical_fragment>');
       }

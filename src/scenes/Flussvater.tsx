@@ -4,12 +4,13 @@
  * mit Filterbögen), Bodenursprung und Blick (−Z) entsprechen dem starren Modell.
  */
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useLoader, useThree } from '@react-three/fiber';
 import { useSpielbild } from './spielbild.js';
 import { useGLTF } from '@react-three/drei';
-import { AnimationMixer, AnimationUtils, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Group, type Object3D } from 'three';
+import { AnimationMixer, AnimationUtils, Mesh, MeshStandardMaterial, Quaternion, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, type AnimationAction, type AnimationClip, type Group, type Object3D } from 'three';
 import { teileSkelett } from '../world/gelenktier.js';
 import { WELSFEIN } from '../world/echt.js';
+import { vorgabeAn } from '../spiel/region.js';
 import { begrenzeFigur, FIGURGRENZE_AN, FLUSSVATER_WEITE, type Figurgrenze } from '../world/figurgrenze.js';
 import { ladezeit } from './ladezeit.js';
 import { nasserGlanz, SPIEGEL, wasserstand, welswasser, WELSKUGEL, type Wasserdaten, type Wurf } from '../world/welswasser.js';
@@ -21,6 +22,8 @@ import { useWasserUmgebung } from './WasserUmgebung.js';
  * ziehen sie sich zurück. Er taucht nicht ab wie die alte Fassung (D243): Unter ihm liegt das Bachbett.
  */
 export const FLUSSVATER_MODELL = WELSFEIN ? '/creatures/flussvater-fein.glb' : '/creatures/flussvater-wehr.glb';
+/** D1370, Vorgabe seit 30.12.2026 (Flo), zurück mit `?welshaut=0`: zweite Farbkarte für die feine Fassung (dunkler Rücken, helle Lippen, Rachen) und Spiegelung wie ein Wasserfilm. Netz, Normalen und Bewegung bleiben. */
+export const WELSHAUT = WELSFEIN && vorgabeAn('welshaut') ? '/creatures/flussvater-haut.webp' : null;
 export type Wehrlage = 'fern' | 'nah' | 'geheilt';
 /** Fern staut er, beim Herankommen stellt er sich, gereinigt liegt er ruhig in der Strömung. */
 export const WEHRCLIP: Record<Wehrlage, string> = { fern: 'Stauen', nah: 'Wehrhaltung', geheilt: 'Geheilt' };
@@ -64,7 +67,7 @@ export function mischerstand(gelenke: Object3D[]) {
  * D1024: Lage im Echtzeitkampf (D905, `content/regentenkampf/flussvater.json`). `zeit` zählt ab Beginn der Phase, `dauer` ist die Länge einer
  * Betäubung; `ziel` und `achse` sind Blickwinkel wie in `src/kampf/echtzeit.ts` (positiv nach links).
  */
-export interface Wehrkampf { move: string; phase: string; zeit: number; dauer?: number; ziel: number; achse: number }
+export interface Wehrkampf { move: string; phase: string; zeit: number; dauer?: number; ziel: number; achse: number; ansageziel?: number; dt?: number }
 /** Ansage, Treffer und Ausklang je Bewegung in Sekunden, aus der Modelldatei (`userData.kampf`). */
 export type Kampfzeiten = Record<string, number[]>;
 const GRAD = Math.PI / 180, SEITE = 70 * GRAD, HINTEN = 125 * GRAD, klemme = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -79,8 +82,11 @@ export function kampfclip(k: Wehrkampf, zeiten: Kampfzeiten, vorher = ''): { nam
   if (k.phase === 'gefallen') return { name: 'Betaeubt', t: Math.min(k.zeit, 1.1) };
   if (k.phase === 'betaeubt') return { name: Math.abs((k.dauer ?? 0) - zeiten.Umschalten[0]) < .05 ? 'Umschalten' : 'Betaeubt', t: k.zeit };
   const nr = ['vorlauf', 'aktiv', 'erholung'].indexOf(k.phase); if (nr < 0) return null;
-  const rel = wende(k.ziel - k.achse), stamm = k.move.charAt(0).toUpperCase() + k.move.slice(1);
-  const name = stamm in zeiten ? stamm : vorher.startsWith(stamm + '_') && (nr > 0 || k.zeit > .05) ? vorher : `${stamm}_${Math.abs(rel) > HINTEN ? 'S' : rel > 0 ? 'L' : 'R'}`, z = zeiten[name];
+  // Nur die Wahl des Arms hängt an der Ansage. zielzug folgt weiterhin dem laufenden Ziel.
+  const rel = wende((k.ansageziel ?? k.ziel) - k.achse), stamm = k.move.charAt(0).toUpperCase() + k.move.slice(1);
+  const behalten = k.ansageziel === undefined && vorher.startsWith(stamm + '_') && (nr > 0 || k.zeit > .05);
+  const name = stamm in zeiten ? stamm : behalten ? vorher : `${stamm}_${Math.abs(rel) > HINTEN ? 'S' : rel > 0 ? 'L' : 'R'}`;
+  const z = zeiten[name];
   return z ? { name, t: z.slice(0, nr).reduce((a, b) => a + b, 0) + Math.min(k.zeit, z[nr]) } : null;
 }
 /** Drehung um die Hochachse, die eine Bewegung aus ihrer gebauten Richtung ins Ziel dreht: Arme, Schwanz, Kopf. Näher als 25° vor dem Kopf läge er selbst im Weg. */
@@ -120,7 +126,7 @@ export function drehe(o: Object3D, ruhe: Quaternion, hoch: Vector3, w: number, k
 }
 
 /** Laufende Kampfbewegungen: Jede bekommt ihren Anteil weich, abgebrochene klingen aus. */
-function kampfspiel(mixer: AnimationMixer, animations: AnimationClip[], zeiten: Kampfzeiten | undefined, fall: Fallmass | undefined, scene: Object3D, wirf: (w: Wurf[]) => void, becken: boolean) {
+export function kampfspiel(mixer: AnimationMixer, animations: AnimationClip[], zeiten: Kampfzeiten | undefined, fall: Fallmass | undefined, scene: Object3D, wirf: (w: Wurf[]) => void, becken: boolean) {
   if (!zeiten) return null;
   const wehr = animations.find(c => c.name === WEHRCLIP.nah)!, stand = (n: string) => { const s = wehr.tracks.find(t => t.name === n + '.quaternion'); return s ? new Quaternion().fromArray(s.values as unknown as number[]) : scene.getObjectByName(n)!.quaternion.clone(); };
   const gelenk = (n: string) => ({ ...armgelenk(scene, n), ruhe: stand(n) }), teile = { arme: ['Filterbogen_L', 'Filterbogen_R'].map((n, i) => { const g = gelenk(n); return { ...g, kipp: g.quer.clone().multiplyScalar(-Math.cos(SEITE)).addScaledVector(g.quer.clone().cross(g.hoch), (i ? -1 : 1) * Math.sin(SEITE)) }; }), schwanz: gelenk('Schwanz_1'), kopf: gelenk('Kopf') };
@@ -157,6 +163,7 @@ const SCHWANZTAKT = 1 / 6;
 
 export function Flussvater({ lage, kampf, groesse = 1 }: { lage: React.RefObject<Wehrlage>; /** D1024: ohne Kampf leer. */ kampf?: React.RefObject<Wehrkampf | null>; /** D1313: Massstab im Staubecken. */ groesse?: number }): ReactNode {
   const { scene, animations } = useGLTF(FLUSSVATER_MODELL);
+  const hautkarte = WELSHAUT ? useLoader(TextureLoader, WELSHAUT) : null;   // Der Schalter steht beim Laden fest, die Reihenfolge der Hooks bleibt gleich.
   const grenze = useRef<Figurgrenze>(null);
   const spiel = useMemo(() => {
     const mixer = new AnimationMixer(scene), aktionen = new Map<Wehrlage, AnimationAction>();
@@ -168,13 +175,18 @@ export function Flussvater({ lage, kampf, groesse = 1 }: { lage: React.RefObject
     const befall = scene.getObjectByName('Befall'), arme = befall ? ['Filterbogen_L', 'Filterbogen_R'].map(n => armgelenk(scene, n)) : [];
     // D1022: Nur die neue Fassung trägt Spanten; ohne sie bleibt alles, wie es war.
     const haut = scene.getObjectByName('Haut'), daten = haut?.userData.wasser as Wasserdaten | undefined; if (daten) teileSkelett(scene);
+    if (hautkarte && haut) {
+      const stoff = (haut as Mesh).material as MeshStandardMaterial, alt = stoff.map!;
+      hautkarte.flipY = false; hautkarte.colorSpace = SRGBColorSpace; hautkarte.wrapS = alt.wrapS; hautkarte.wrapT = alt.wrapT; hautkarte.anisotropy = alt.anisotropy; hautkarte.needsUpdate = true;
+      stoff.map = hautkarte; stoff.normalScale.setScalar(.55);   // Welshaut ist glatt und schuppenlos, die Falten bleiben flach.
+    }
     const wasser = daten ? welswasser(haut as SkinnedMesh, daten, groesse) : null;
     const gross = groesse > 1, schwanz = gross ? SCHWANZLAGE.map(([n, ...w]) => ({ ...armgelenk(scene, n), w })) : [];
     return { mixer, aktionen, jetzt: null as Wehrlage | null, befall, arme, schwanz, takt: 0, roh: mischerstand(['Filterbogen_L', 'Filterbogen_R', 'Schwanz_1', 'Kopf', ...(gross ? ['Schwanz_2', 'Schwanz_3'] : [])].flatMap(n => scene.getObjectByName(n) ?? [])), schwund: 0, zug: { auf: 0, tempo: 0 }, triefen: 0, seit: 0, stand: [SPIEGEL, SPIEGEL], standY: null as number | null,
       gewichte: { fern: { auf: 0, tempo: 0 }, nah: { auf: 0, tempo: 0 }, geheilt: { auf: 0, tempo: 0 } } as Record<Wehrlage, Armzug>,
-      stoffe: daten ? [haut, befall].map(o => nasserGlanz((o as Mesh).material as MeshStandardMaterial)) : [],
+      stoffe: daten ? [haut, befall].map(o => nasserGlanz((o as Mesh).material as MeshStandardMaterial, !!hautkarte && o === haut)) : [],
       wasser, kampf: wasser && kampfspiel(mixer, animations, haut?.userData.kampf as Kampfzeiten | undefined, haut?.userData.fall as Fallmass | undefined, scene, wasser.wirf, groesse > 1) };
-  }, [scene, animations, groesse]);
+  }, [scene, animations, groesse, hautkarte]);
   useEffect(() => {
     scene.traverse(o => {
       if (!(o instanceof Mesh)) return;
@@ -195,7 +207,8 @@ export function Flussvater({ lage, kampf, groesse = 1 }: { lage: React.RefObject
   // Die Bugwelle spiegelt wie das Becken, in dem sie läuft.
   useWasserUmgebung(spiel.wasser?.feld.material ?? TROCKEN, !!spiel.wasser && groesse > 1);
   const gruppe = useRef<Group>(null);
-  useSpielbild(({ camera }, dt) => {
+  useSpielbild(({ camera }, bildzeit) => {
+    const dt = kampf?.current?.dt ?? bildzeit;
     if (grenze.current) {
       // Mit ihm ruhen Wassersaum, Fäden und Spritzer; sie hängen in derselben Gruppe.
       const ruht = ladezeit() !== null && scene.getWorldPosition(ort).distanceTo(camera.position) > FLUSSVATER_WEITE;

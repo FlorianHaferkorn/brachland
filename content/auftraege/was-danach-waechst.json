@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "werk-schichtbuch",
   "titel": "Was danach wächst",
-  "text": "Am Wehr ist es still geworden. Aber es riecht noch nach ihm. Da, wo er gelegen ist, gehören die drei Reinkulturen hin. Und wenn Sie die schon eingesetzt haben, dann erzählen Sie mir, was sich am Stau getan hat. Ich schreibe mit.",
+  "text": "Am Wehr ist es still geworden, aber davon werden die Tiere im Tal noch nicht gesund. Dafür müssen drei saubere Proben ans Wehr: Saatgut von der Magd, Quellwasser vom Wirt und der Katalysator V3 vom Wart im Steinbruch. Wenn Sie die schon eingesetzt haben, erzählen Sie mir, was sich am Stau getan hat.",
   "ziel": {
     "art": "heile",
     "regent": "flussvater"
@@ -14,6 +14,6 @@
   },
   "vorher": "was-im-stau-liegt",
   "questsprache": {
-    "text": "Zum Umschreiben müssen die drei Proben ans Wehr. Das Saatgut hat die Magd, die Quellwasserprobe der Wirt. Nach dem Katalysator V3 fragen Sie den Wart im Steinbruch. Wenn Sie die Proben schon eingesetzt haben, erzählen Sie mir, was sich am Stau tut."
+    "text": "Am Wehr ist es still geworden, aber davon werden die Tiere im Tal noch nicht gesund. Dafür müssen drei saubere Proben ans Wehr: Saatgut von der Magd, Quellwasser vom Wirt und der Katalysator V3 vom Wart im Steinbruch. Wenn Sie die schon eingesetzt haben, erzählen Sie mir, was sich am Stau getan hat."
   }
 }

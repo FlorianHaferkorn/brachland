@@ -6,5 +6,9 @@
   "tuerhoehe": 1.345,
   "bodenfund": 0.1,
   "probenradius": 0.02,
-  "quelle": "D1514. Setzung für die Bedienung: halber Blickwinkel und Wechselvorsprung in Grad. Höhen in m über Standfläche. Augen für eine 1,80 m große Figur angesetzt, Ziel auf Brusthöhe bzw. Oberkante Fundstein (RegionsSzene), Bodensachen 10 cm über Grund. Kartenmitte an der Tür aus hochrunst.ts (−0,11 + 0,12 + 0,025 + 1,31 m). Probenradius in m so gewählt, dass die Schrift 33 mm vor dem Holz frei bleibt."
+  "kopfhoehe": 1.6,
+  "brusthoehe": 1.25,
+  "immerAb": 2,
+  "nachsichtS": 0.5,
+  "quelle": "D1514. Setzung für die Bedienung: halber Blickwinkel und Wechselvorsprung in Grad. Höhen in m über Standfläche. Augen für eine 1,80 m große Figur angesetzt, Ziel auf Brusthöhe bzw. Oberkante Fundstein (RegionsSzene), Bodensachen 10 cm über Grund. Kartenmitte an der Tür aus hochrunst.ts (−0,11 + 0,12 + 0,025 + 1,31 m). Probenradius in m so gewählt, dass die Schrift 33 mm vor dem Holz frei bleibt. D1749: Kopf- und Brusthöhe eines rund 1,7 m großen Menschen, unter 2 m gilt der Knopf ohne Sichtprüfung (Vorgabe der Leitung); verdeckt bleibt er noch nachsichtS Sekunden stehen (Vorgabe der Leitung)."
 }

@@ -9,6 +9,8 @@
  * `content/kleintiere.json`. Gebucht wird wie nach einem Kampf (`folgenDerBegegnung`): Läuterung, Revier, Zähler und
  * Aufträge zählen das Tier wie jedes andere. So hatte D393 gerechnet (280 befallene Tiere im Œntal).
  *
+ * D1802: Ein Kleintier, das nur noch zu erlösen ist (`erloesen`), nimmt die Marke genauso an und stirbt daran.
+ *
  * D904: Will ein angenommener Auftrag das Tier nur los sein (`besiege`), genügt es, darauf zuzurennen: Es läuft weg und
  * zählt. Das ist keine Tötung und keine Reinigung, deshalb ein eigenes Feld (`vertrieben`) ohne Läuterung und Revier.
  *
@@ -20,6 +22,7 @@ import { Kleintiere, ReinigenDaten } from '../data/schema.js';
 import { wildbegegnungsArt } from '../kampf/gegnerregister.js';
 import { folgenDerBegegnung } from './begegnungen.js';
 import { markenLadung } from './marke.js';
+import type { Zaehlweise } from './erloesung.js';
 import type { Begegnung } from './reviere.js';
 import { vorgabeAn } from './region.js';
 import type { Spielstand } from './spielstand.js';
@@ -37,7 +40,8 @@ export const istKleintier = (kreatur: string, region: string): boolean =>
 
 export interface Nahtier { id: string; kreatur: string; x: number; z: number; abstand: number;
   /** Ein laufender Auftrag will es los sein. */ jagd?: boolean;
-  /** Ohne Befall nimmt es die Marke nicht an. */ gesund?: boolean }
+  /** Ohne Befall nimmt es die Marke nicht an. */ gesund?: boolean;
+  /** Befallstufe, von 0 gezählt (`mutationBei`). */ mutation?: number }
 
 /**
  * Lage der Annäherung. `scheu`: noch aufgeschreckt; `leer`: keine Ladung; `bereit`: Marke auflegen geht; `jagbar`: ein
@@ -68,16 +72,16 @@ export function naehere(a: Annaeherung, tier: Nahtier | null, tempo: number, dt:
   return { ...ruht, lage: greift ? 'haelt' : 'bereit' };
 }
 
-/** Das gereinigte Tier in den Stand buchen, wie nach einem Kampf. `null`, wenn die Ladung fehlt oder es schon rein ist. */
-export function reinigeKleintier(s: Spielstand, tier: Nahtier, region: string, zeit: number):
-  { stand: Pick<Spielstand, 'gereinigt' | 'marke' | 'gesehen'>; ereignisse: Begegnung[] } | null {
+/** Das gereinigte oder erlöste Tier in den Stand buchen, wie nach einem Kampf. `null`, wenn die Ladung fehlt oder es schon erledigt ist. */
+export function reinigeKleintier(s: Spielstand, tier: Nahtier, region: string, zeit: number, erloesen = false, als?: Zaehlweise):
+  { stand: Pick<Spielstand, 'gereinigt' | 'marke' | 'gesehen'> & Partial<Pick<Spielstand, 'besiegt' | 'erloest'>>; ereignisse: Begegnung[] } | null {
   const ladung = markenLadung(s);
-  if (ladung < REINIGEN.ladung || s.gereinigt.includes(tier.id)) return null;
+  if (ladung < REINIGEN.ladung || s.gereinigt.includes(tier.id) || s.erloest?.includes(tier.id)) return null;
   const { stand, ereignisse } = folgenDerBegegnung(s, {
     sieg: true, markenLadung: ladung - REINIGEN.ladung,
-    gegner: [{ id: tier.id, art: tier.kreatur, kreatur: tier.kreatur, mensch: false, platz: 1, ausgang: 'gereinigt', aufgegeben: false, x: tier.x, z: tier.z }],
-  }, { begegnung: tier.id, vorkommen: tier.id, region, zeit });
-  return { stand: { gereinigt: stand.gereinigt, marke: stand.marke, gesehen: [...new Set([...s.gesehen, tier.kreatur])] }, ereignisse };
+    gegner: [{ id: tier.id, art: tier.kreatur, kreatur: tier.kreatur, mensch: false, platz: 1, ausgang: erloesen ? 'erloest' : 'gereinigt', aufgegeben: false, x: tier.x, z: tier.z }],
+  }, { begegnung: tier.id, vorkommen: tier.id, region, zeit }, als);
+  return { stand: { ...(erloesen && { erloest: stand.erloest, besiegt: stand.besiegt }), gereinigt: stand.gereinigt, marke: stand.marke, gesehen: [...new Set([...s.gesehen, tier.kreatur])] }, ereignisse };
 }
 
 /** Das verscheuchte Tier in den Stand buchen. `null`, wenn es schon fort, gereinigt oder nicht gemeint ist. */

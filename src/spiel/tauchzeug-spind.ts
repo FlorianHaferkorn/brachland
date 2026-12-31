@@ -5,17 +5,18 @@ import tauchzeugRoh from '../../content/gegenstaende/tauchzeug.json';
 import texteRoh from '../../content/orte/schuppen-nordufer/tauchzeug-spind.json';
 import { Fragment, Gegenstand, Ort } from '../data/schema.js';
 import type { Spielstand } from './spielstand.js';
+import { satzfassung } from './saetze.js';
 
-const SCHUPPEN = Ort.pick({ id: true, region: true }).parse(schuppenRoh);
-const TAFEL = Fragment.pick({ id: true }).parse(tafelRoh);
-const TAUCHZEUG = Gegenstand.parse(tauchzeugRoh);
+const SCHUPPEN = Ort.pick({ id: true, region: true }).parse(satzfassung('content/orte/schuppen-nordufer.json', schuppenRoh));
+const TAFEL = Fragment.pick({ id: true }).parse(satzfassung('content/fragmente/absetzbecken.json', tafelRoh));
+const TAUCHZEUG = Gegenstand.parse(satzfassung('content/gegenstaende/tauchzeug.json', tauchzeugRoh));
 const TEXTE = z.object({
   verschlossen: Ort.shape.text,
   bereit: Ort.shape.text,
   leer: Ort.shape.text,
   aktion: z.string().min(1),
   entnommen: Ort.shape.text,
-}).strict().parse(texteRoh);
+}).strict().parse(satzfassung('content/orte/schuppen-nordufer/tauchzeug-spind.json', texteRoh));
 
 export const TAUCHZEUG_ENTNOMMEN = TEXTE.entnommen;
 

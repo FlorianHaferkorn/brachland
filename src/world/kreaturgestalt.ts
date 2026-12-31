@@ -452,6 +452,28 @@ export function baueKreaturGeometrie(
   return g;
 }
 
+/** D905: Die Unterseiten der starren Werksleib-Quader liegen im Modell auf y=0,
+ * der Kopf etwas höher. Am Hang bestimmt die höchste nötige Auflage die Höhe
+ * des ganzen Platzhalters. Rotation und Maßstab bleiben die der Darstellung. */
+export function werksauflage(gestalt: THREE.BufferGeometry, mass: number) {
+  const p = gestalt.getAttribute('position'), n = gestalt.getAttribute('normal');
+  const ecken: THREE.Vector3[] = [];
+  for (let i = 0; i < p.count; i++) {
+    if (n.getY(i) !== -1) continue;
+    const v = new THREE.Vector3().fromBufferAttribute(p, i).multiplyScalar(mass);
+    if (!ecken.some(e => e.equals(v))) ecken.push(v);
+  }
+  const v = new THREE.Vector3();
+  return (x: number, z: number, drehung: THREE.Quaternion, boden: (x: number, z: number) => number) => {
+    let y = -Infinity;
+    for (const e of ecken) {
+      v.copy(e).applyQuaternion(drehung);
+      y = Math.max(y, boden(x + v.x, z + v.z) - v.y);
+    }
+    return ecken.length ? y : boden(x, z);
+  };
+}
+
 /**
  * Wo ein Reiter auf dieser Silhouette sitzt — **aus der Geometrie gelesen**.
  *

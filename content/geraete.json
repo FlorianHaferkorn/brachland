@@ -13,7 +13,7 @@
       "real": "190-g-Kartusche; Gas hält Jahrzehnte, Dichtungen nicht"
     },
     "risiko": "Zündet trockenes Gras und Laub: Die Fläche brennt weiter und trifft auch den Träger. Ein verbranntes Revier wird nie ruhig. Wer damit tötet, tötet.",
-    "erwerb": "Geräteschuppen eines Hofs in der Flutzone, hinter einem verplombten Spind (Plombenzange)",
+    "erwerb": "Geräteschuppen eines Hofs in der Unterstadt, hinter einem verplombten Spind (Plombenzange)",
     "masse": 1.6,
     "handhabung": { "wechselSek": 2.2, "zweihandVorlauf": 2 },
     "aufsaetze": [

@@ -10,25 +10,25 @@
       "wo": "Bahnhof, nach dem Wandel",
       "ort": [47.7253, 12.0927],
       "blick": 151,
-      "text": "Er ist über das erste trockene Gleis gekommen und hat saubere Stiefel an. Wie das Zeichen an Ihrem Arm heißt, weiß er. „Lassen Sie die drei Sachen, wo sie sind“, sagt er. „Dafür hört hier wieder etwas auf Sie. Das wäre der Handel.“",
+      "text": "Er ist über das erste trockene Gleis gekommen und hat saubere Stiefel an. Wie das Zeichen an Ihrem Arm heißt, weiß er. „Setzen Sie die drei Proben nicht ein“, sagt er. „Dann bleiben die Tiere krank, aber sie gehorchen Ihnen. Das wäre der Handel.“",
       "ab": { "art": "regent", "regent": "flussvater" },
       "bis": { "art": "heile", "regent": "flussvater" }
     },
     {
-      "wo": "Silo drei, trockengefallen",
+      "wo": "Silo drei",
       "ort": [47.73821, 12.09526],
       "blick": 90,
-      "text": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist. „Sie haben es also zu Ende geschrieben“, sagt er. „So war der Handel nicht.“ Er klingt nicht ärgerlich. Er misst weiter.",
+      "text": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist. „Sie haben die drei Proben also eingesetzt“, sagt er. „So war der Handel nicht.“ Er klingt nicht ärgerlich. Er misst weiter.",
       "bis": { "art": "auftrag", "auftrag": "was-danach-waechst" }
     },
     {
       "wo": "Hof über dem Nordufer",
       "ort": [47.74477, 12.07729],
       "blick": -69,
-      "text": "Er wartet am Weg ins Moos, die Stiefel sind immer noch sauber. „Im Fahlmoos liegt eine, die brütet“, sagt er. „Der Handel gilt dort weiter.“ Dann nennt er eine Zahl und schaut, ob Ihnen die etwas sagt.",
+      "text": "Er wartet am Weg ins Moos, die Stiefel sind immer noch sauber. „Im Fahlmoos liegt eine riesige Schlange, die brütet“, sagt er. „Der Handel gilt dort weiter.“ Dann nennt er eine Zahl, die Elf, und schaut, ob Ihnen die etwas sagt.",
       "danach": {
         "wenn": { "art": "regent", "regent": "brutmutter" },
-        "text": "„Das im Fahlmoos hat sich erledigt, höre ich. Der Kollege schreibt es gerade zusammen. Die drei Sachen von dort bleiben jetzt aber liegen, ja?“"
+        "text": "„Die Schlange im Fahlmoos ist tot, höre ich. Der Kollege schreibt es gerade zusammen. Die drei Proben von dort setzen Sie jetzt aber nicht ein, ja?“"
       },
       "bis": { "art": "nachbarGeheilt", "region": "fahlmoos", "regent": "brutmutter" }
     },
@@ -36,18 +36,18 @@
       "wo": "Hof über dem Nordufer",
       "ort": [47.74477, 12.07729],
       "blick": -69,
-      "text": "Er steht am Hof, die Stiefel sind immer noch sauber. Er nennt eine Zahl und wartet. Als von Ihnen nichts kommt, nickt er und schreibt sie sich selber auf."
+      "text": "Er steht am Hof, die Stiefel sind immer noch sauber. Er nennt eine Zahl, die Elf, und wartet. Als von Ihnen nichts kommt, nickt er und schreibt sie sich selber auf."
     }
   ],
   "questsprache": {
     "stationen": {
       "0": {"nachTalwandel": true},
       "1": {
-        "text": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist. „Sie haben es also zu Ende geschrieben“, sagt er. Er misst weiter.",
+        "text": "Er misst mit einem Stab nach, was aus dem Silo gewachsen ist. „Sie haben die drei Proben also eingesetzt“, sagt er. Er misst weiter.",
         "nachTalwandel": true
       },
       "2": {
-        "text": "Er wartet am Weg ins Moos, die Stiefel sind immer noch sauber. „Im Fahlmoos liegt eine, die brütet“, sagt er. „Unser Angebot am Wehr ist einfach. Sie lassen die drei Proben liegen, dafür hört wieder etwas auf Sie. Der Handel gilt dort weiter.“ Dann nennt er eine Zahl und schaut, ob Ihnen die etwas sagt."
+        "text": "Er wartet am Weg ins Moos, die Stiefel sind immer noch sauber. „Im Fahlmoos liegt eine riesige Schlange, die brütet“, sagt er. „Unser Angebot ist einfach. Sie setzen die drei Proben nicht ein, dafür gehorchen Ihnen die Tiere. Der Handel gilt dort weiter.“ Dann nennt er eine Zahl, die Elf, und schaut, ob Ihnen die etwas sagt."
       }
     }
   }

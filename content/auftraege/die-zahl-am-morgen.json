@@ -3,7 +3,7 @@
   "region": "oental",
   "geber": "dorf-alte",
   "titel": "Die Zahl am Morgen",
-  "text": "Heute Nacht waren es zwei Firnhasen zu wenig. Die kommen von ganz oben, vom Geröll über der Grenze. Kann sein, dass sie den Schimmer von hier unten mit hinaufgenommen haben, dann trauen sie sich nicht mehr her. Nehmen Sie ihnen den ab, den zweien. Dann stimmt die Zahl wieder.",
+  "text": "Heute Nacht waren es zwei Firnhasen zu wenig. Die kommen von ganz oben, vom Geröll über der Grenze. Kann sein, dass sie sich hier unten den Befall geholt haben und sich nicht mehr hertrauen. Nehmen Sie den beiden den Befall ab, dann stimmt die Zahl wieder.",
   "ziel": { "art": "reinige", "kreatur": "firnhase", "anzahl": 2 },
   "belohnung": {
     "koeder": 2

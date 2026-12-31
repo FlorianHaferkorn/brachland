@@ -36,6 +36,7 @@ export async function ladeAschefeld() {
   if (KOLLAPS_AN) kollision.ergaenze(restHindernisse(verteileSiedlungsreste(region.id, welt, feld, kollision)));
   const wegprobe = wegTest(welt, feld, false);
   const gehwelt: Gehwelt = {
+    trifftKugel: kollision.trifftKugel,
     schub: p => { const q = kollision.schiebeRaus(...p); return Math.hypot(p[0] - q[0], p[1] - q[1]); },
     hoehe: p => hoeheAufFlaeche(feld, ...p), tiefe: p => feld.wasserTiefe(...p), aufWeg: p => wegprobe(...p),
     tiere: [], halbB: feld.breiteMeter / 2, halbT: feld.tiefeMeter / 2,

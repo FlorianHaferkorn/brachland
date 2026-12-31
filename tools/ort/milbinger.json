@@ -12,7 +12,7 @@
     "freigabe": null,
     "werkzeug": "tools/ortkamera.py",
     "modus": "kies",
-    "bild": "docs/bilder/zielbild/d482-milbinger-zufahrt.jpg",
+    "bild": "docs/bilder/messvorlage/d482-milbinger-zufahrt.jpg",
     "blend": ".cache/d348-milbinger/blender-strassenfinale.blend",
     "terrain": ".cache/d348-milbinger",
     "hinweis": "Material- und Maßstabsstudie des Straßenabschnitts. Schauplatzfreigabe durch Flo offen."

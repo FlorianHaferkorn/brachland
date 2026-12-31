@@ -5,7 +5,7 @@
   "art": "bewohner",
   "name": "Die Magd vom Unterhof",
   "ort": [47.73808, 12.08948],
-  "text": "Sie trägt Wasser vom Bach herauf, obwohl unten ein ganzes Tal davon steht. Das vom Bach, sagt sie, schmeckt noch nach vorher. Die Straße führt zum Wirtshaus, die Zufahrt gegenüber zum Saal. Am Pfahl mit dem Querholz können Sie rasten.",
+  "text": "„Ihre Klammer ist von VERIDIA“, sagt sie. „Die Firma hat uns den Befall gebracht.“ Dann trägt sie ihr Wasser weiter. Die Straße führt zum Wirtshaus, die Zufahrt gegenüber zum Saal. Am Pfahl mit dem Querholz können Sie rasten.",
   "figur": "magd",
   "blick": 27,
   "gang": 5,
@@ -13,7 +13,7 @@
     "haar": "#3a2c24",
     "hose": "#6a7a6a"
   },
-  "textAbend": "Sie hat den ganzen Tag geschmeckt, ob das Wasser anders ist. Jetzt trinkt sie etwas anderes. Gegenüber vom Wirtshaus führt die Zufahrt zum Saal. Dort am Pfahl mit dem Querholz können Sie rasten.",
+  "textAbend": "„Meine Großmutter hat gesagt, früher war der Bach voller Forellen“, erzählt sie. „Ich hab noch nie eine gesehen.“ Gegenüber vom Wirtshaus führt die Zufahrt zum Saal. Dort am Pfahl mit dem Querholz können Sie rasten.",
   "abends": "dorf-wirt",
   "abendweg": [
     [47.7383787, 12.0897658],

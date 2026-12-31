@@ -98,14 +98,14 @@
               "sagt": "Der Hund. Der ist heute spät dran, sonst kann ich die Uhr nach ihm stellen."
             },
             {
-              "sagt": "Sind Sie wegen dem Zulauf da?"
+              "sagt": "Sind Sie wegen dem Wasser da?"
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Was ist mit dem Zulauf?“",
+          "text": "„Was ist mit dem Wasser?“",
           "nach": "zulauf"
         },
         {
@@ -119,14 +119,14 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann sind Sie der Erste. Sonst war schon jeder wegen dem Zulauf da, und erklärt hat ihn mir auch jeder. Der Letzte hat gemeint, das ist der Biber."
+              "sagt": "Dann sind Sie der Erste. Sonst war schon jeder wegen dem Wasser da, und erklärt hat es mir auch jeder. Der Letzte hat gemeint, das ist der Biber."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Was ist mit dem Zulauf?“",
+          "text": "„Was ist mit dem Wasser?“",
           "nach": "zulauf"
         },
         {
@@ -140,7 +140,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der geht rückwärts, seit dem Frühjahr. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt, und er geht immer noch rückwärts."
+              "sagt": "Das Wasser läuft rückwärts, seit dem Frühjahr. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt, und es läuft immer noch rückwärts."
             }
           ]
         }
@@ -255,7 +255,7 @@
       ],
       "antworten": [
         {
-          "text": "„Davor liegt etwas Großes im Wasser.“",
+          "text": "„In der Mitte steckt etwas Großes.“",
           "nach": "nach-wehr-gross"
         },
         {
@@ -276,7 +276,7 @@
       ],
       "antworten": [
         {
-          "text": "„Es liegt etwas Großes davor.“",
+          "text": "„In der Mitte steckt etwas Großes.“",
           "nach": "nach-wehr-gross"
         }
       ]
@@ -293,7 +293,7 @@
       ],
       "antworten": [
         {
-          "text": "„Nein. Die Äste treiben außen herum, und das Wasser hebt und senkt sich dort.“",
+          "text": "„Nein, die Bäume klemmen links und rechts. In der Mitte hebt und senkt sich das Wasser.“",
           "nach": "nach-wehr-schnauft"
         }
       ]
@@ -346,7 +346,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Das ist jetzt komisch. Der Zulauf geht nämlich wieder in die richtige Richtung."
+              "sagt": "Das ist jetzt komisch. Das Wasser läuft nämlich wieder in die richtige Richtung."
             }
           ]
         },
@@ -362,7 +362,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Holen Sie es heraus, oder machen Sie es meinetwegen kleiner. Wenn der Zulauf danach wieder läuft, hab ich richtig gerechnet."
+              "sagt": "Dann ist es der Flussvater. Machen Sie ein Ende mit ihm. Wenn das Wasser danach wieder richtig läuft, hab ich recht gehabt."
             }
           ]
         }
@@ -516,7 +516,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Es riecht noch nach ihm. Im Handbuch steht, was da hin muss, wo er gelegen ist: reines Saatgut, reines Wasser und der Katalysator, der liegt im Steinbruch."
+              "sagt": "Nein, die kranken Tiere sind immer noch krank. In meinem Handbuch steht, was hilft: reines Saatgut, reines Wasser und ein Katalysator, der liegt im Steinbruch. Das muss alles dahin, wo er gelegen ist."
             },
             {
               "sagt": "Wenn Sie das machen, erzählen Sie mir, was sich tut. Ich schreibe mit."
@@ -671,7 +671,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der eine ist wieder da. Zum Tor herein, links am Kesselhaus vorbei, wie früher. Und dann ist er stehen geblieben."
+              "sagt": "Der eine ist wieder da. Zum Tor herein, links an der Halle vorbei, wie früher. Und dann ist er stehen geblieben."
             }
           ]
         }
@@ -762,7 +762,7 @@
           "0": {
             "zeilen": {
               "0": {
-                "sagt": "Der ist im Frühjahr auf einmal rückwärts gegangen. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt. Geholfen hat es nichts."
+                "sagt": "Das ist im Frühjahr auf einmal rückwärts gelaufen. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt. Geholfen hat es nichts."
               }
             }
           }
@@ -893,7 +893,7 @@
           {
             "zeilen": [
               {
-                "sagt": "Einen hab ich gesehen. Zum Tor herein, links am Kesselhaus vorbei, wie früher. Und dann ist er stehen geblieben."
+                "sagt": "Einen hab ich gesehen. Zum Tor herein, links an der Halle vorbei, wie früher. Und dann ist er stehen geblieben."
               }
             ],
             "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "mitgewartet"}}]

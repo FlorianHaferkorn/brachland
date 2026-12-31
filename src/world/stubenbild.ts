@@ -1,37 +1,48 @@
 /** D1646–D1655. Nur durch das geöffnete Ortsfenster geladen. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { LEBENDIG_AN } from '../bewohner/lebendig.js';
 import PLAN from '../../content/lebendig.json';
 import { STAND_AN } from '../bewohner/standhaltung.js';
 import { WERKBANK } from './stube.js';
 import { LATERNE } from './torfstadel.js';
-import { baueLager, FLAMME, MONDSPALT } from './stadellager.js';
+import { FLAMME } from './hausrat.js';
+import { baueLager, MONDSPALT } from './stadellager.js';
 import { entsorgeRaum, Stubenbau } from './stubenbau.js';
 import { rohbau, schenke, schmiede } from './stubenausstattung.js';
+import { datei } from './stubendatei.js';
+import { STUBENMODELLE } from '../ui/oberflaeche.js';
 import { ladeTalaufnahme, moornacht, stubenlicht, talbild } from './stubental.js';
 
 const STADELAUGE = new THREE.Vector3(0, 1.12, 3.8);
 
+/** D1782: Weiter Blick beim Hereinkommen, `naehe` 0, aus der Raumakte (`raumabgleich.ts dorf-wirt messen`): Auge in m, Blickhöhe über den
+ * Füßen des Wirts, Bildhöhe dort in m, Lage der Blickachse als Anteil der Breite. */
+export const WIRTSBLICK = { auge: [.37, 1.6, 5.29], mitte: 1.145, hoch: 3.861, achse: .4725 } as const;
+
 /** Höhe der Bildebene in m (Setzung nach D1609). Kamera waagerecht versetzt
  * per Objektiv, damit alle drei Fluchten beim Wechsel der Fenstergröße bleiben. */
-export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, format: number) {
+export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, format: number, naehe = 1) {
   const stadel = id === 'torfstadel', wirt = id === 'dorf-wirt';
-  const mitte = stadel ? .79 : wirt ? 1.36 : 1.3;
-  const hoch = stadel ? 2.15 : wirt ? 1.06 : 1.09;
+  const weg = (weit: number, nah: number) => naehe === 1 ? nah : THREE.MathUtils.lerp(weit, nah, naehe);
+  const mitte = stadel ? .79 : wirt ? weg(WIRTSBLICK.mitte, 1.36) : 1.3;
+  const hoch = stadel ? 2.15 : wirt ? weg(WIRTSBLICK.hoch, 1.06) : 1.09;
   if (stadel) cam.position.copy(STADELAUGE);
+  else if (wirt) cam.position.set(weg(WIRTSBLICK.auge[0], 0), weg(WIRTSBLICK.auge[1], 1.48), weg(WIRTSBLICK.auge[2], 2.65));
   else cam.position.set(0, 1.48, 2.65);
   cam.aspect = format;
-  const ziel = new THREE.Vector3(0, mitte, 0);
+  const ziel = new THREE.Vector3(cam.position.x, mitte, 0);
   cam.lookAt(ziel);
   const tangens = hoch / (2 * cam.position.distanceTo(ziel));
   cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tangens));
-  cam.filmOffset = (.5 - (format <= 4 / 3 ? .22 : stadel ? .368 : .31)) * 2 * tangens * format * cam.getFilmWidth();
+  const achse = format <= 4 / 3 ? .22 : stadel ? .368 : .31;
+  cam.filmOffset = (.5 - (wirt ? weg(WIRTSBLICK.achse, achse) : achse)) * 2 * tangens * format * cam.getFilmWidth();
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
 }
 
-type Stellplatz = [name: string, x: number, y: number, z: number, winkel?: number];
+export type Stellplatz = [name: string, x: number, y: number, z: number, winkel?: number];
 const anDerWerkbank = (id: string) => STAND_AN && id === 'dorf-schmied';
 export function stellplaetze(id: string): Stellplatz[] {
   const y = WERKBANK.hoehe, frei = anDerWerkbank(id) || (LEBENDIG_AN && id === 'dorf-schmied');
@@ -139,26 +150,33 @@ export function baueStubenbild(id: string, zeit: number, tag: number, geheilt: b
   return b;
 }
 
-async function datei(pfad: string, signal: AbortSignal) {
-  const antwort = await fetch(pfad, { signal });
-  if (!antwort.ok) throw new Error(pfad + ' ' + antwort.status);
-  return antwort;
+/** D1729. Was `richteEin` für diesen Raum holt; `tests/stubenstart.test.ts` hält beides gleich. */
+export function raumdateien(id: string): string[] {
+  const bilder = id === 'torfstadel' ? ['/material/dorf-erde.webp']
+    : ['/material/dorf-menueausblick.webp', '/stuben/putz.webp', '/stuben/putz-normal.webp'];
+  return ['/material/dorf-holz.webp', '/material/dorf-holz-relief.webp', ...bilder,
+    ...stellplaetze(id).map(([name]) => '/stuben/' + name + '.glb')];
 }
 
-async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stellplatz, signal: AbortSignal) {
+/** Der Bau packt jedes GLB mit Meshopt (D895). Ohne Entpacker fehlten im fertigen Spiel alle Modelle dieser Räume (D1746). */
+export async function ladeModell(b: Stubenbau, [name, x, y, z, winkel = 0]: Stellplatz, signal: AbortSignal,
+  entpacken = STUBENMODELLE) {
   const daten = await (await datei('/stuben/' + name + '.glb', signal)).arrayBuffer();
-  const { scene } = await new GLTFLoader().parseAsync(daten, '');
-  if (signal.aborted) { entsorgeRaum(scene); return; }
+  const lader = new GLTFLoader();
+  if (entpacken) lader.setMeshoptDecoder(MeshoptDecoder);
+  const { scene } = await lader.parseAsync(daten, '');
+  if (signal.aborted) { entsorgeRaum(scene); return null; }
   scene.position.set(x, y, z);
   scene.rotation.y = winkel;
   scene.traverse(o => {
     if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
   });
   b.gruppe.add(scene);
+  return scene;
 }
 
 /** Die drei Dorfbilder sind Bestand. Das Höhenfeld steckt im Blaukanal der Reliefkarte. */
-async function beziehe(materialien: THREE.MeshStandardMaterial[], pfad: string, kanal: 'map' | 'normalMap',
+export async function beziehe(materialien: THREE.MeshStandardMaterial[], pfad: string, kanal: 'map' | 'normalMap',
   signal: AbortSignal) {
   const blob = await (await datei(pfad, signal)).blob();
   const bild = await createImageBitmap(blob, { imageOrientation: 'flipY', colorSpaceConversion: 'none' });

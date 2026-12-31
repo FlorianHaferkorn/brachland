@@ -27,6 +27,14 @@ VORLAGE = {
     'kalk': (.80,.685,.52), 'unterputz': (.56,.47,.345), 'kante': (.30,.235,.16), 'mauer': (1.2,.98,.74),
     'kies': 1.25, 'weg': 1.25,
     'sonne': 4.4, 'himmel': 3.5,
+    # D1784: Vordach nach ort-foersterhaus.jpg. Breite, Länge in der Schräge, Wandanschluss unter dem Balkenkopf, Neigung geschätzt.
+    'bretterdach': {'breite':1.90,'laenge':.96,'oben':2.62,'neigung':25.,'brett':.024,'zahl':8,'strebe':.60},
+    'geweih': .28,
+    # Blick aus Augenhöhe über den Trampelpfad zur Tür, Bildwinkel wie im Spielbild.
+    'pfadblick': ((8.6,-13.5,1.9),(8.2,-5.,.5),25.7),
+    # Halbe Breite des Trampelpfads, wie spiel.umfeld.pfadM im Hausblatt.
+    'pfad': .525,
+    'erde': (.052,.040,.025),
     'horste': 17000, 'halme': 46000, 'nesseln': 260, 'farne': 70,
 }
 # Laubbäume hinter dem Haus und am rechten Rand, Lücke vor dem Himmel rechts der Mitte.
@@ -131,6 +139,28 @@ def dachstoff(material, b):
         material[name] = g.material
 
 
+def vordachstoff(material, b):
+    """Laubenholz, vom Regen dunkler ausgewaschen, mit Moos an der Wandseite und in den Fugen."""
+    import stoffe
+    g = stoffe.Graph('vordach',{})
+    o = b['oberflaechen']
+    stoffe.holz(g,'brett',dict(b,oberflaechen=dict(o,grau=[k*w for k,w in zip((1.95,1.78,1.58),o['grau'])])))
+    haut = next(k for k in g.baum.nodes if k.type=='BSDF_PRINCIPLED')
+    farbe = haut.inputs['Base Color'].links[0].from_socket
+    r = g.rechne
+    wand = -b['breite']/2
+    # Nur Flächen, die nach oben schauen, sind bewachsen. Unten bleibt trockenes Holz.
+    _,_,auf = g.neu('SeparateXYZ',g.neu('NewGeometry').outputs['Normal']).outputs
+    feucht = g.rampe(r('SUBTRACT',g.y,wand),-.95,-.05,0,.17)
+    fleck = r('ADD',g.wolke(g.skala(g.ort,(3.1,1.7,1)),1.4,5),r('MULTIPLY',g.wolke(g.ort,38,3),.22))
+    moos = r('MULTIPLY',g.rampe(r('ADD',fleck,feucht),.70,.80,0,.82),g.rampe(auf,.4,.8))
+    gruen = g.mische(1,g.bild('waldboden-farbe',g.skala(g.ort,(.52,.47,1))),(.50,.50,.15),'MULTIPLY')
+    streifen = g.rampe(g.wolke(g.skala(g.ort,(14,.9,1)),1,4),.38,.66,.62,1.12)
+    farbe = g.mische(1,farbe,g.neu('CombineXYZ',streifen,streifen,streifen).outputs[0],'MULTIPLY')
+    g.baum.links.new(g.mische(moos,farbe,gruen),haut.inputs['Base Color'])
+    material['vordach'] = g.material
+
+
 def efeustoff(material):
     from stoffe import Graph
     g = Graph('Efeublatt',{})
@@ -168,8 +198,19 @@ def dichteres_laub(n, zufall):
     n.flaechen[:] = neu
 
 
+def trampelrand(b, x, y):
+    """Meter bis zum Rand des Trampelpfads, innen negativ. Dieselbe Linie wie `trampelrand` in haussaumplan.ts."""
+    lauf = -y-b['breite']/2
+    if lauf<0:
+        return math.inf
+    quer = x-b['tuer']['x']+.12*lauf*(1-math.exp(-lauf*.5))
+    seite = -1 if quer<0 else 1
+    return abs(quer)-VORLAGE['pfad']*(.78+.27*math.sin(lauf*.93+2.1*seite+1.3*math.sin(lauf*.41))
+        +.17*math.sin(lauf*2.7+1.7*seite+1.9*math.sin(lauf*1.13)))
+
+
 def bodenstoff(b):
-    """Kies unter der Traufe, Fahrspur vor dem Haus, dazwischen Gras und Laub."""
+    """Kies unter der Traufe, Trampelpfad zur Tür, Fahrspur vor dem Haus, dazwischen Gras und Laub."""
     from stoffe import Graph
     g = Graph('Hofboden',{})
     r = g.rechne
@@ -189,9 +230,31 @@ def bodenstoff(b):
     pfuetze = r('MULTIPLY',offen,g.rampe(g.wolke(g.ort,.9,2),.60,.66))
     farbe = g.mische(offen,grund,kies)
     farbe = g.mische(pfuetze,farbe,(.52,.49,.44),'MULTIPLY')
+    # D1784: Trampelpfad, Formeln wie in src/world/hausboden.ts.
+    lauf = r('MAXIMUM',r('SUBTRACT',r('MULTIPLY',g.y,-1),b['breite']/2),0)
+    schwung = r('MULTIPLY',r('MULTIPLY',lauf,.12),r('SUBTRACT',1,r('EXPONENT',r('MULTIPLY',lauf,-.5))))
+    links = r('ADD',r('SUBTRACT',g.x,b['tuer']['x']),schwung)
+    seite = r('SUBTRACT',r('MULTIPLY',r('GREATER_THAN',links,0),2),1)
+    def welle(takt,versatz,hub,innen):
+        phase = r('ADD',r('MULTIPLY',lauf,takt),r('MULTIPLY',seite,versatz))
+        return r('SINE',r('ADD',phase,r('MULTIPLY',r('SINE',r('MULTIPLY',lauf,innen)),hub)))
+    ufer = r('MULTIPLY',r('ADD',.78,r('ADD',r('MULTIPLY',welle(.93,2.1,1.3,.41),.27),
+                                       r('MULTIPLY',welle(2.7,1.7,1.9,1.13),.17))),VORLAGE['pfad'])
+    krume = r('MULTIPLY',r('SUBTRACT',g.wolke(g.ort,11,8),.5),1.15)
+    quer = r('ABSOLUTE',links)
+    # Die Rampe klemmt auf 0..1, deshalb der Abstand vom Rand um einen halben Meter verschoben.
+    pfad = r('MULTIPLY',g.rampe(r('ADD',r('ADD',r('SUBTRACT',quer,ufer),krume),.5),.45,.55,1,0),
+             r('LESS_THAN',g.y,-b['breite']/2))
+    tritt = r('MULTIPLY',pfad,g.rampe(r('ADD',quer,krume),.10,.42,1,0))
+    korn = g.neu('RGBToBW',g.bild('hof-kies-farbe',g.ort)).outputs[0]
+    hell = r('ADD',.62,r('MULTIPLY',korn,1.25))
+    erde = g.mische(1,VORLAGE['erde'],g.neu('CombineXYZ',hell,hell,hell).outputs[0],'MULTIPLY')
+    erde = g.mische(g.rampe(korn,.58,.72,0,.7),erde,g.mische(1,kies,(.62,.62,.62),'MULTIPLY'))
+    erde = g.mische(tritt,erde,g.mische(1,erde,(.74,.72,.70),'MULTIPLY'))
+    farbe = g.mische(pfad,farbe,erde)
     normal = g.mische(offen,g.bild('dorf11/leafy_grass-nor',uv,True),g.bild('hof-kies-normal',uv,True))
     n = g.neu('NormalMap',Strength=1.2,Color=normal)
-    g.fertig(farbe,g.rampe(pfuetze,0,1,.93,.22),n.outputs[0])
+    g.fertig(farbe,r('SUBTRACT',g.rampe(pfuetze,0,1,.93,.22),r('MULTIPLY',tritt,.24)),n.outputs[0])
     return g.material
 
 
@@ -272,6 +335,9 @@ def umgebung(b, haus, log):
         hoehe = rng.uniform(.07,.17) if kahl else rng.uniform(.20,.46)
         if art in breite:
             hoehe = min(hoehe,breite[art]*rng.uniform(.6,1)/max(saetze[art].dimensions[:2]))
+        # Erst nach allen Würfen aussortieren, sonst verschieben sich die übrigen Pflanzen.
+        if trampelrand(b,x,y)<.12:
+            continue
         gruppen[art].append((x,y,-.008,rng.uniform(0,math.tau),hoehe))
     for art,v in saetze.items():
         rand.staffel(v,gruppen[art],gras)
@@ -289,6 +355,10 @@ def umgebung(b, haus, log):
         u,v,bu,hv = k['rect']
         l = k['groesse']*(rng.uniform(.35,.6) if kahl else rng.uniform(.8,1.35))
         winkel = rng.uniform(0,math.tau)
+        rand_m = trampelrand(b,x,y)
+        if rand_m<-.06:
+            continue
+        l *= min(1,.4+max(0,rand_m))
         for a in (winkel,winkel+math.pi/2):
             dx,dy = math.cos(a)*l/2,math.sin(a)*l/2
             punkte.extend([(x-dx,y-dy,-.01),(x+dx,y+dy,-.01),(x+dx,y+dy,l-.01),(x-dx,y-dy,l-.01)])
@@ -416,9 +486,11 @@ def szene_bauen(log):
     import bpy
     import siedlung
     import stoffe
+    import teile
     from mathutils import Matrix
     blatt = json.loads(h.BLATT.read_text(encoding='utf8'))
     blatt['spiel']['runde'] = 2
+    blatt['tuer']['bretterdach'] = VORLAGE['bretterdach']
     haus,_ = h.plan(blatt,log)
     b = dict(haus.b)
     b['oberflaechen'] = dict(b['oberflaechen'],braun=VORLAGE['braun'],grau=VORLAGE['grau'],gruen=VORLAGE['gruen'],
@@ -435,6 +507,7 @@ def szene_bauen(log):
     material = stoffe.erzeuge(b,log)
     putzstoffe(material,b)
     dachstoff(material,b)
+    vordachstoff(material,b)
     efeustoff(material)
     zufall = random.Random(f"{b['saat']}/Laub")
     netze,einbauten = {},[]
@@ -447,6 +520,17 @@ def szene_bauen(log):
         szene.collection.objects.link(o)
         o.matrix_world = Matrix.Translation(teil.lage.ort) @ Matrix(teil.lage.achsen).transposed().to_4x4()
         einbauten.append((nr,teil.art,o))
+        if teil.art=='Haustuer':
+            tuerlage = teil.lage
+        if teil.art=='Geweih':
+            # Neben das breitere Vordach, sonst steckt eine Stange im Brett.
+            o.matrix_world = Matrix.Translation((-VORLAGE['geweih'],0,0)) @ o.matrix_world
+    netz = Netz(b,0,'heil',f"{b['saat']}/Vordach")
+    teile.bretterdach(netz)
+    o = bpy.data.objects.new('Vordach',h.netzdaten(bpy,'Vordach',netz,material))
+    szene.collection.objects.link(o)
+    o.matrix_world = Matrix.Translation(tuerlage.ort) @ Matrix(tuerlage.achsen).transposed().to_4x4()
+    einbauten.append((len(einbauten),'Vordach',o))
     vereine(einbauten,material,b,log)
     return b,umgebung(b,haus,log)
 
@@ -477,8 +561,8 @@ def start():
     szene.collection.objects.link(auge)
     szene.camera = auge
     for name in namen:
-        ort,ziel,kamera.lens = b['kameras'][name]
-        szene.render.resolution_x,szene.render.resolution_y = (1536,1024) if name=='ganz' else (1672,941)
+        ort,ziel,kamera.lens = VORLAGE['pfadblick'] if name=='pfad' else b['kameras'][name]
+        szene.render.resolution_x,szene.render.resolution_y = (1672,941) if name=='nah' else (1536,1024)
         auge.location = ort
         auge.rotation_euler = (Vector(ziel)-Vector(ort)).to_track_quat('-Z','Y').to_euler()
         if datei:

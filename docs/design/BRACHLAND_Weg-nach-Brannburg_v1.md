@@ -4,6 +4,9 @@ shelf-life-days: 90
 ---
 # BRACHLAND — Der Weg nach Brannburg v1 (Lehrstrecke, D390)
 
+> **D1772 (Flo, 31.12.2026): Die Stadt ist trocken.** Überschwemmt ist nur das Tal oberhalb des Wehrs. Der Blick von
+> der Terrasse geht auf die leere Unterstadt, nicht auf Wasser. Es gilt `BRACHLAND_Story-Bibel_v2.md` §4.
+
 > Entwurf mit Daten zu Story-Bibel v2 §6 Schritt 0 (D381): Das Spiel beginnt draussen, man kämpft sich zur Enklave
 > durch, und dieser Weg ist die Lehrstrecke — ohne Texttafeln, die Welt lehrt. Die Strecke liegt als Datensatz in
 > `content/strecken/weg-nach-brannburg.json` (Schema `Strecke`). D604 verbindet den Start und die Begrüßung mit dem Spiel. Die Aufstellung der Gegner folgt eigenen Regeln.

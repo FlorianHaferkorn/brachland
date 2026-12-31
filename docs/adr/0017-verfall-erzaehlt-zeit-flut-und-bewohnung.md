@@ -8,6 +8,10 @@ shelf-life-days: 365
 auf Straßenraum, Fahrzeuge, Mobiliar und Gelände; erweitert [ADR-0005](0005-qualitaetsanspruch-die-welt-haelt-ueberall.md)
 (die Welt hält überall) · Flutlinie 499 m und Enklave auf der Hangterrasse: D374/D375
 
+> **Nachtrag D1772 (Flo, 31.12.2026): Die Stadt ist trocken.** Flutspuren gibt es nur am Becken oberhalb des Wehrs und
+> als niedrigen Schlammrand nah am Bach. Die Zeile „Flut“ unten gilt nicht mehr für alles unter 499 m. Zeit und Bewohnung
+> bleiben, wie sie sind.
+
 ## Kontext
 
 Flo, 21.11.2026: Verwitterung und Zerstörung sollen das Narrativ besser unterstützen. Die Story-Bibel setzt den Zustand
@@ -37,7 +41,7 @@ Jedes gebaute oder hergestellte Ding in der Welt bekommt seinen Zustand aus **dr
 |---|---|---|
 | **Zeit** | Story-Bibel: 40–60 Jahre, eine Zahl für die ganze Welt | Was 50 Jahre ohne Pflege übersteht und was nicht (Tabelle unten) |
 | **Bewohnung** | `content/orte` (Bewohner, Zuflucht), Radius 150 m wie D289 | Stufe 0: geflickt, genutzt, ausgeschlachtet. Nichts verfällt dort ungestört, nichts liegt ungenutzt herum |
-| **Flut** | neuer Regionswert `flutlinie` (m ü. NN) in `content/regions/<id>.json`, nur Œntal | Unterhalb: Schlammrand und Wasserlinie an Fassaden, Treibgut, Sedimentfächer, Röhricht; oberhalb nichts davon |
+| **Flut** (D1772: nur am Becken oberhalb des Wehrs) | Regionswert `flutlinie` (m ü. NN) in `content/regions/<id>.json`, nur Œntal | Am Becken: Schlammrand und Wasserlinie an Fassaden, Treibgut, Sedimentfächer, Röhricht; oberhalb nichts davon |
 
 **Zeit, 50 Jahre ohne Pflege — Richtwerte, keine Messwerte** (⚠️ UNKLAR: ohne Primärquelle, vor der Umsetzung je Zeile
 belegen oder als Gestaltungsannahme kennzeichnen):

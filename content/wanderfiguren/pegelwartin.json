@@ -10,7 +10,7 @@
       "wo": "Pegel unter der Terrasse",
       "ort": [47.73887, 12.09337],
       "blick": -53,
-      "text": "Jeden Morgen liest sie die Latte ab und schreibt die Zahl an die Hauswand. Die Wand ist fast voll. „Solange das im Wehr liegt, schreibe ich weiter“, sagt sie. „Machen Sie, dass ich aufhören kann. Die Kreide geht mir auch aus.“",
+      "text": "Jeden Morgen liest sie die Latte ab und schreibt die Zahl an die Hauswand. Die Wand ist fast voll. „Wenn das Wehr bricht, reißt die Flut unsere Stadt weg“, sagt sie. „Und solange der Flussvater lebt, werden immer neue Tiere krank. Bitte machen Sie, dass das aufhört.“",
       "danach": { "wenn": { "art": "regent", "regent": "flussvater" }, "text": "Sie hat die Kreide in der Hand, aber sie schreibt nicht. „Es rinnt ab“, sagt sie. „In der Früh ist die Latte im Trockenen gestanden, die ganze. Jetzt weiß ich gar nicht, was ich hinschreiben soll.“" },
       "bis": { "art": "finde", "fragment": "stauwehr" }
     },
@@ -18,14 +18,14 @@
       "wo": "Bahnhof am Wehr",
       "ort": [47.72535, 12.09296],
       "blick": -119,
-      "text": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken, wenn er sich dreht. „Fangen Sie mir bloß nicht mit Heilen an“, sagt sie. „Was man heilt, das kommt wieder.“",
+      "text": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht. „Der wird nicht mehr gesund“, sagt sie. „Bei unserem Kalb haben wir es auch gemeint, und dann ist der Befall wiedergekommen.“",
       "bis": { "art": "regent", "regent": "flussvater" }
     },
     {
-      "wo": "Altes Dorf, trockengefallen",
+      "wo": "Altes Dorf",
       "ort": [47.72943, 12.09923],
       "blick": 76,
-      "text": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter. „Da hat der Briefkasten gehangen“, sagt sie. Hinter dem Fenster ist alles grün zugewachsen. „Ich hab gemeint, wenn es einmal weg ist …“ Sie putzt den Schlüssel am Ärmel ab. „Gehen Sie da drüben, da ist es trockener.“",
+      "text": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter. „Da hat der Briefkasten gehangen“, sagt sie. Hinter dem Fenster ist alles grün zugewachsen. „Ich hab gemeint, wenn das Wasser weg ist, kann ich einfach wieder heim.“ Sie putzt den Schlüssel am Ärmel ab. „Gehen Sie da drüben, da ist es trockener.“",
       "bis": { "art": "heile", "regent": "flussvater" }
     },
     {

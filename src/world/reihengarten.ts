@@ -4,7 +4,7 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Reihengarten, Reihenlicht, Vorlagerand, type Hausvorlage, type Hauswiese } from '../data/schema.js';
 import { gras } from './haussaum.js';
-import { hauswiese, pfadabstand } from './haussaumplan.js';
+import { hauswiese, pfadabstand, pfadrand } from './haussaumplan.js';
 import { abstandZumRing, baueWegabstand } from './hausplanum.js';
 import { type Hauslage, stufenanteil } from './hauslage.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
@@ -15,6 +15,8 @@ import { baueWindMaterial, windAusHoehe } from './windmaterial.js';
 import { waldtriebTextur } from './laubkarten.js';
 import { BAUM_UEBERBLEND, impostorGeometrie, impostorMaterial } from './impostor.js';
 import { fahrbahnbreite, type Weltdaten } from './osm.js';
+import { fugenabstand } from './strassenbrache.js';
+import { WEG_UEBER_GRUND } from './strassenquerschnitt.js';
 import { ladeBild } from './bildspeicher.js';
 import { gegenlicht } from './efeukarten.js';
 import { VORLAGELAUB_AN } from './echt.js';
@@ -440,13 +442,70 @@ export async function ladeReihengarten(lader:GLTFLoader) {
  * und die ursprünglichen Spielnetze. Keine zusätzliche Aussaat. */
 type Stelle = [number,number,number,number,number];
 
-function freieOrte(l:Hauslage,welt:Weltdaten,feld:HoehenFeld,stellen:Record<string,Stelle[]>) {
+/** D1784. Halme bis an die Platten und in deren Fugen, dieselbe Fugenlage wie auf dem Belag. `d` ist der Abstand zur
+ * Fahrbahnkante, innen negativ. Auf den Platten bleibt das Gras kurz, in der Mitte wird es niedergetreten. */
+function halmAmWeg(ort:Stelle,d:number,x:number,z:number) {
+  const los=ort[3]*97%1, innen=-d;
+  if(d>0) {
+    ort[4]*=THREE.MathUtils.lerp(.5,1,THREE.MathUtils.smoothstep(d,0,.8));
+    return true;
+  }
+  if(los<1-THREE.MathUtils.smoothstep(innen,.30,.75)) ort[4]*=.45;
+  else if(fugenabstand(x,z)<.05 && los<(innen<1 ? 1 : .45)) {
+    ort[4]*=.28;
+  } else return false;
+  // Die Decke steigt auf dem äußeren halben Meter auf ihre volle Höhe (schliesseWegsaum).
+  ort[2]+=WEG_UEBER_GRUND*Math.min(1,innen/.5);
+  return true;
+}
+
+/** Kurzer Trittrasen am Pfad und an den Platten: Jeder grüne Horst nahe am Rand bekommt niedrige Ableger ringsum.
+ * Ohne sie bleibt zwischen Tritt und hoher Wiese ein kahler Streifen, den es auf altem Boden nicht gibt. */
+function trittrasen({orte,kachel}:ReturnType<typeof halmorte>,l:Hauslage,weg:(x:number,z:number)=>number,endeM:number) {
+  const {b}=l, r=mulberry(orte.length), halb=b.breite/2;
+  for(const ort of [...orte]) {
+    const k=kachel.get(ort)!, [u,v]=ort, d=weg(...l.welt(u,v));
+    const amPfad=v>halb+.2 && v<halb+endeM && d>0 && Math.abs(pfadabstand(b,u,v)-b.spiel.umfeld.pfadM/2-.35)<.6;
+    if(k.art!=='gruen' || !amPfad && !(d>-.7 && d<.9)) continue;
+    // Am Belag dichter: Dort läuft die Decke auf einem halben Meter aus, und das Gras steht bis an die festen Platten.
+    for(let i=d<.4 ? 7 : 4;i>0;i--) {
+      const x=u+.7*(r()-.5), y=v+.7*(r()-.5), w=r()*2*Math.PI, mass=k.groesse*(.28+.24*r());
+      if(y<halb+.12 || pfadrand(b,x,y,endeM)<-.06 || Math.abs(x-b.tuer.x)<.75 && y<halb+2.4) continue;
+      const neu:Stelle=[x,y,-.01,w,mass];
+      kachel.set(neu,k);
+      orte.push(neu);
+    }
+  }
+}
+
+/** Der Abstand der Wege endet an der Fahrbahnkante bei null. Für die Halme auf dem Belag zählt auch der Weg nach innen,
+ * dafür bleibt ein um `WEGKERN` schmalerer Kern. Tiefer innen gilt nur noch die Fuge. */
+const WEGKERN=1;
+function wegabstand(welt:Weltdaten,feld:HoehenFeld) {
+  const [s,w,n,o]=welt.bbox;
+  const bauen=(schmaler:number)=>baueWegabstand(welt.wege.map(a=>({halb:Math.max(.05,fahrbahnbreite(a)/2-schmaler),
+    punkte:a.punkte.map(([lat,lon]):Punkt=>[
+      ((lon-w)/(o-w)-.5)*feld.breiteMeter,((n-lat)/(n-s)-.5)*feld.tiefeMeter])})));
+  const aussen=feld.hausplanum?.wegabstand ?? bauen(0);
+  let kern:typeof aussen|undefined;
+  return (x:number,z:number)=>aussen(x,z) || (kern??=bauen(WEGKERN))(x,z)-WEGKERN;
+}
+
+/** In der Fahrspur der Blender-Szene fehlen die übernommenen Wiesenpflanzen. Im Spiel liegt der Weg woanders,
+ * die Lücke füllen Nachbarn vom Rand derselben Spur. */
+function fuelleSpur(orte:Record<string,Stelle[]>,{v,neigung,breiteM}:NonNullable<Hauswiese['spur']>) {
+  const r=mulberry(Math.round(v*100)), hub=1.3*breiteM, gefuellt={...orte};
+  for(const art in orte) if(wiesenarten.has(art)) gefuellt[art]=orte[art].concat(orte[art].flatMap(([a,b,h,w,m]):Stelle[]=>{
+    const s=b-v-neigung*a;
+    return Math.abs(s)>breiteM && Math.abs(s)<breiteM+hub && r()<.65 ? [[a,b-Math.sign(s)*hub,h,w+1+4*r(),m*(.8+.3*r())]] : [];
+  }));
+  return gefuellt;
+}
+
+function freieOrte(l:Hauslage,welt:Weltdaten,feld:HoehenFeld,stellen:Record<string,Stelle[]>,weg:ReturnType<typeof wegabstand>) {
   const [s,w,n,o]=welt.bbox;
   const meter=([lat,lon]:readonly number[]):Punkt=>[
     ((lon-w)/(o-w)-.5)*feld.breiteMeter,((n-lat)/(n-s)-.5)*feld.tiefeMeter];
-  const weg=feld.hausplanum?.wegabstand ?? baueWegabstand(welt.wege.map(w=>({
-    punkte:w.punkte.map(meter),halb:fahrbahnbreite(w)/2,
-  })));
   // Alle Grundrisse prüfen, auch solche ohne Planum. Nur überlappende
   // Hüllrechtecke kommen für die Übertragung überhaupt infrage.
   const bestand=new THREE.Box2(), p=new THREE.Vector2();
@@ -458,9 +517,9 @@ function freieOrte(l:Hauslage,welt:Weltdaten,feld:HoehenFeld,stellen:Record<stri
     return rahmen.intersectsBox(bestand);
   });
   const frei:Record<string,Stelle[]>={};
-  for(const [art,orte] of Object.entries(stellen)) frei[art]=orte.filter(([u,v])=>{
-    const [x,z]=l.welt(u,v);
-    return weg(x,z)>0 && ringe.every(r=>abstandZumRing(x,z,r)>0);
+  for(const [art,orte] of Object.entries(stellen)) frei[art]=orte.filter(ort=>{
+    const [x,z]=l.welt(ort[0],ort[1]), d=weg(x,z);
+    return (art==='halm' ? halmAmWeg(ort,d,x,z) : d>0) && ringe.every(r=>abstandZumRing(x,z,r)>0);
   });
   return frei;
 }
@@ -713,13 +772,17 @@ export function halmorte(w:Hauswiese,b:Hauslage['b']) {
     // Dreiecksverteilung mit der Spitze am vorderen Feldrand, bis 6 m hinter die Hausmitte.
     const v=r()<.7 ? vorn-(vorn+6)*(1-Math.sqrt(1-r())) : zwischen(hinten,vorn), u=zwischen(links,rechts);
     const abstand=Math.max(-u,u-b.laenge,Math.abs(v)-halb);
-    const kahl=abstand<w.kiesM || pfadabstand(b,u,v)<b.spiel.umfeld.pfadM/2;
+    // D1784: Am Trampelpfad werden die Halme zum Rand hin seltener und kürzer. In der Mitte tritt sie jeder Schritt nieder.
+    const quer=pfadabstand(b,u,v), rand=pfadrand(b,u,v,w.pfadEndeM);
+    const kahl=abstand<w.kiesM;
     if(r()*w.randM>Math.min(u-links,rechts-u,v-hinten,vorn-v)) continue;
     if(abstand<.12 || Math.abs(u-b.tuer.x)<.75 && v>0 && v<halb+2.4 || kahl && r()<.93) continue;
+    if(quer<.16 || rand<.1 && r()>THREE.MathUtils.smoothstep(rand,-.25,.1)) continue;
+    const niedrig=THREE.MathUtils.smoothstep(rand,-.1,.9);
     let los=r()*summe, n=0;
     while(n<lose.length-1 && (los-=lose[n])>=0) n++;
     const k=halmkacheln[n], ort:Stelle=[u,v,-.01,r()*2*Math.PI,
-      k.groesse*(kahl ? zwischen(.35,.6) : zwischen(.8,1.35)*(k.art==='blume'||k.art==='kraut' ? 1 : wuchs(u,v)))];
+      k.groesse*(kahl ? zwischen(.35,.6) : zwischen(.8,1.35)*(k.art==='blume'||k.art==='kraut' ? 1 : wuchs(u,v))*THREE.MathUtils.lerp(.30,1,niedrig))];
     kachel.set(ort,k);
     orte.push(ort);
   }
@@ -857,14 +920,17 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
     staemme(l:Hauslage,welt:Weltdaten,feld:HoehenFeld) {
       const halme=wiese && halmorte(wiese,l.b);
       kachel=halme?.kachel;
-      const frei=freieOrte(l,welt,feld,halme ? {...orte,halm:halme.orte} : orte);
+      const weg=wegabstand(welt,feld);
+      if(halme) trittrasen(halme,l,weg,wiese!.pfadEndeM);
+      const satz=wiese?.spur ? fuelleSpur(orte,wiese.spur) : orte;
+      const frei=freieOrte(l,welt,feld,halme ? {...satz,halm:halme.orte} : satz,weg);
       for(const [art,fuss] of wurzeln) for(const [u,v,,winkel,skala] of frei[art]) {
         const c=skala*Math.cos(winkel),s=skala*Math.sin(winkel);
         l.koerper.push({ring:fuss.map(([x,z])=>l.welt(u+c*x+s*z,v-s*x+c*z))});
       }
       // Das Haus ist bewohnt: Der Trittpfad von der Tür zum Weg bleibt frei.
       if(wiese) for(const art in frei) if(!/^(baum|strauch|totholz)/.test(art))
-        frei[art]=frei[art].filter(([u,v])=>pfadabstand(l.b,u,v)>l.b.spiel.umfeld.pfadM/2 || art==='halm');
+        frei[art]=frei[art].filter(([u,v])=>pfadabstand(l.b,u,v)>l.b.spiel.umfeld.pfadM/2 || art==='halm' || v>l.b.breite/2+wiese.pfadEndeM);
       plaetze.set(l,frei);
     },
     baue(l:Hauslage,feld:HoehenFeld,zeit:Zeit,schatten:boolean,blende:Blende,kraut:Parameters<typeof gras>[3]) {

@@ -170,6 +170,11 @@ html.oberflaeche[data-tastenfokus] .kartenblatt:has(canvas:focus) {
   }
   .oberflaeche .wanderkarte:has(.kartenweg section) .kartenlegende { gap: calc(3 * var(--u)); }
   .oberflaeche .wanderkarte:has(.kartenweg section) .kartenlegende .kartenzeichen { width: calc(28 * var(--u)); }
+  /* Ein Blatt im Beutel bringt eine Zeile mehr: kleiner setzen, sonst läuft sie in „Schließen“ (D1772). */
+  .oberflaeche .wanderkarte:has(.kartenweg section) .kartenlegende:has(.blatt) {
+    gap: calc(1 * var(--u)); font-size: .8em; line-height: 1.25; letter-spacing: .12em;
+  }
+  .oberflaeche .wanderkarte:has(.kartenweg section) .kartenlegende:has(.blatt) .kartenzeichen { width: calc(20 * var(--u)); }
   .oberflaeche .kartenlegende span:has(.weg) { order: -3; }
   .oberflaeche .kartenlegende span:has(.fund) { order: -2; letter-spacing: .095em; }
   .oberflaeche .kartenlegende span:has(.ort) { order: -1; }
