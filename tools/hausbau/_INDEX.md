@@ -10,6 +10,7 @@ owns: *.py, *.mjs
 | [Übertragung Siedlung 14](#d1721--bestandsabgleich-mit-siedlung-14) mit der Ortskette, Referenzmasken, Blattinstanzen und Standorte | `vorlage.py`, `vorlagerand.py`, `vorlagerand.mjs` |
 | [Archiv Spielbau 1018](#d1721--reihenbau-1018), Scanbruch und instanzierte Spreiten | `reihenspiel.py`, `reihenbruch.py`, `wandefeu.py` |
 | Steildach des Reihenendes 1018 nach `siedlung-1.png`, tauscht das Dach in der gespeicherten Szene | `reihendach.py`, Maße in `siedlung-1018.json` unter `steildach` |
+| Blender-Vorlage des Försterhauses nach beiden Zielbildern, Haus aus `haus.py`, Stoffe und Pflanzen vom Reihenende (D1760) | `foerstervorlage.py`, braucht `.cache/hausbau/saum.json` aus `strauchprobe.mjs` |
 | Reihenendhaus 1018 aus dem [Hausblatt](../../content/hausblaetter/zuschnitte/siedlung-1018.json), drei Stufen und [Geometrieprobe](../../tests/siedlung.test.py) | `siedlung.py` |
 | [Efeudach375](#d1721--efeudach375) an 1018, gemeinsamer Unterwuchs | `laubgruppen336.py`, `ranklaub303.py` |
 | [Efeupolster359](#d1721--efeupolster359) an 1018, gemeinsame Blattbelegung | `efeupolster359.py` |
