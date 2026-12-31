@@ -48,7 +48,7 @@ import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
 import { offenerFund, type Fundstelle } from '../spiel/fundstelle.js';
-import { TUERAKTION, AKTIONSBLICK_AN, freieMarke, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
+import { TUERAKTION, AKTIONSBLICK_AN, ansprechbar, SICHTKNOPF_AN, freieMarke, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
@@ -4371,7 +4371,9 @@ function Beckenspiegel({ becken, objekt, tageszeit }: {
   return null;
 }
 
-function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
+function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick, sicht }: {
+  /** D1749: Der Knopf erscheint nur bei freier Sicht auf die Person. */
+  sicht?: { kollision: Kollisionsfeld; schritt: React.RefObject<Laufschritt> };
   blick?: {
     kollision: Kollisionsfeld;
     gier: React.RefObject<number>;
@@ -4436,12 +4438,12 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
   useSpielbild(({ camera }) => {
     const p = ziel.current?.position;
     if (BEWOHNER_AN) LAGE.waffe = !!kampf?.current && !kampf.current.waffeVerstaut;
-    if (!p || !onNah) return;
-    if (blick) {
     if (LAGE.ortsfenster) {
       const id = LAGE.ortsfenster.id, o = orte.find(x => x.id === id), gang = lage.current.get(id);
       LAGE.ortsfenster.wo = LAGE.figuren.get(id) ?? (gang ? { x: gang[0], z: gang[1] } : o ? { x: o.position[0], z: o.position[2] } : null);
     }
+    if (!p || !onNah) return;
+    if (blick) {
       // Die dritte Spalte zeigt entgegen der Blickrichtung der Kamera.
       const m = camera.matrixWorld.elements;
       const k = kampf?.current;
@@ -4462,6 +4464,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
       return;
     }
     let naechster: string | null = null, beste = ORT_AB;
+    const auge = sicht && { x: p.x, y: p.y, z: p.z, tiefer: (sicht.schritt.current.ducken ?? 0) * BEWEGUNG.schleichen.beckenTiefer };
     for (const o of orte) {
       const f = o.tag && LAGE.figuren.get(o.id);
       if (o.tuer) {
@@ -4471,7 +4474,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
       if (f && f.zu) continue;
       const [ox, oz] = f ? [f.x, f.z] : lage.current.get(o.id) ?? [o.position[0], o.position[2]];
       const d = Math.hypot(ox - p.x, oz - p.z);
-      if (d < beste) { beste = d; naechster = o.id; }
+      if (d < beste && (!sicht || !auge || o.art !== 'bewohner' || ansprechbar({ kollision: sicht.kollision, boden: hoeheAn }, auge, { x: ox, z: oz }))) { beste = d; naechster = o.id; }
     }
     // Nur bei Wechsel melden: sonst ein setState je Bild, solange man dasteht.
     if (naechster !== gemeldet.current) { gemeldet.current = naechster; onNah(naechster); }
@@ -5404,10 +5407,10 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
   const kaelte = useRef(neueKaelte());
   const kaelteStufe = useRef(0);
   const tauchgang = useRef(neuerTauchgang(tauchluft?.current));
+  const ortsblick = useRef(neuerOrtsblick());
   const erstmalsImWasser = useRef(true);
 
   function nahwasser(x: number, z: number, boden: number) {
-  const ortsblick = useRef(neuerOrtsblick());
     // Im gesamten Sonderbecken gilt die eigene Stufe. Fehlt im Nahwasser
     // dagegen noch eine Quellkachel, bleibt ihr Zustand unbekannt.
     if (!wehrwasser || (beckenStufe && beckenRahmen && x >= beckenRahmen[0] && z >= beckenRahmen[1]
@@ -5469,11 +5472,11 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     if (sperre) e0.springen = false;
     if (!zielt) gier.current += e0.drehRate * dt + e0.drehDelta;
     if (LAGE.gespraech !== null && ziel.current) gier.current = blickImGespraech(gier.current, ziel.current.position, dt);
+    if (ORTSBLICK && ziel.current) gier.current = ortsblick.current(gier.current, ziel.current.position, dt,
+      zielt || e0.drehRate !== 0 || e0.drehDelta !== 0 || e0.vor !== 0 || e0.seit !== 0);
     neigeBlick(neigung.current, e0, dt, !zielt && (e.vor !== 0 || e.seit !== 0));
     e0.drehDelta = 0;
 
-    if (ORTSBLICK && ziel.current) gier.current = ortsblick.current(gier.current, ziel.current.position, dt,
-      zielt || e0.drehRate !== 0 || e0.drehDelta !== 0 || e0.vor !== 0 || e0.seit !== 0);
     const g = gier.current;
     // Blickrichtung ist -Z, um `gier` um die Y-Achse gedreht.
     const blickX = -Math.sin(g), blickZ = -Math.cos(g);
@@ -8282,6 +8285,7 @@ export function RegionsSzene({
       {(ortsmarken.length > 0 || AKTIONSBLICK_AN) && (
         <Orte orte={ortsmarken} ziel={ref} onNah={onOrtNah}
               blick={AKTIONSBLICK_AN ? { kollision, gier, schritt, reitet: !!reittier, funde, gelesen: gelesen ?? LEER } : undefined}
+              sicht={SICHTKNOPF_AN ? { kollision, schritt } : undefined}
               tageszeit={tageszeit} kampf={kampfFigur}
               hoeheAn={trittflaeche(feld).hoehe} />
       )}

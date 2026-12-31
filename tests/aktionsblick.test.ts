@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { AktionsblickDaten } from '../src/data/schema.js';
-import { AKTIONSBLICK_AN, freieMarke, freieSicht, waehleAktion } from '../src/spieler/aktionsblick.js';
+import { AKTIONSBLICK_AN, ansprechbar, freieMarke, freieSicht, SICHTKNOPF_AN, waehleAktion } from '../src/spieler/aktionsblick.js';
 import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
 import type { Fundstelle } from '../src/spiel/fundstelle.js';
 import type { Weltdaten } from '../src/world/osm.js';
@@ -99,6 +99,18 @@ test('Lichtweg über eine niedrige Mauer, beim Ducken verdeckt. Auch Gelände sp
   equal(waehleAktion(l, null), 'rast');
   equal(waehleAktion({ ...l, augenTiefer: .55 }, 'rast'), null);
   equal(waehleAktion({ ...l, boden: (_, z) => z > -3 && z < -1 ? 2 : 0 }, 'rast'), null);
+});
+
+test('D1749: „Ansprechen“ nur bei Sicht auf Kopf oder Brust, unter 2 m immer', () => {
+  equal(SICHTKNOPF_AN, false);
+  const ich = { x: 0, y: 0, z: 0, tiefer: 0 }, wer = { x: 0, z: -5 };
+  const wand = (hoch: number, z = -2) => ({ kollision: baueKollision([], undefined, 0, 0, [], false, [[0, z, hoch]]), boden: flach });
+  equal(ansprechbar({ kollision: frei, boden: flach }, ich, wer), true);
+  equal(ansprechbar(wand(3), ich, wer), false, 'hinter der Hauswand');
+  equal(ansprechbar(wand(1.45), ich, wer), true, 'Kopf über der Mauer');
+  equal(ansprechbar(wand(1.45), { ...ich, tiefer: .55 }, wer), false, 'geduckt hinter der Mauer');
+  equal(ansprechbar(wand(3, -1), ich, { x: 0, z: -1.9 }), true, 'ganz nah');
+  equal(ansprechbar({ kollision: frei, boden: (_, z) => z < -2 && z > -4 ? 3 : 0 }, ich, wer), false, 'hinter der Kuppe');
 });
 
 function region(id: string) {

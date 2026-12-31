@@ -283,7 +283,7 @@ owns: *.test.ts
 | `standardpad.ts` | D1511 · Gemeinsame Testhilfe für ein Standard-Gamepad mit Bildschritten, Gerätewechsel und kleinem DOM. |
 | `controller.test.ts` | D1511/D1513 · Sticks, Totzone, Bewegung, Kampf und Zielwechsel, Abstecken, Pause, Tod und Rückkehr. |
 | `controller-menues.test.ts` | D1512 · Standardpad in den React-Menüs, Dialogen, Figurenwahl und Rundenkampf. |
-| `aktionsblick.test.ts` | D1514 · Zielwechsel, Reichweite, Wand, Tür, Funde und Rastmarken. |
+| `aktionsblick.test.ts` | D1514, D1749 · Zielwechsel, Reichweite, Wand, Tür, Funde, Rastmarken und freie Sicht für „Ansprechen“. |
 | `ortsblick.test.ts` | D1748 · Blick im Ortsfenster aus jeder Richtung zur Person und zurück. |
 | `gamepad-wechsel.test.ts` | D699 · Standardpad vor dem Szenenstart, gehaltene Tasten beim Gerätewechsel. |
 | `moorfang.test.ts` | D700 · Fünf Begegnungen auf dem Rundweg ab dem Gelege. |
