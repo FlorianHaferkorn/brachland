@@ -483,7 +483,7 @@ owns: *.test.ts
 | `wildefeu.test.ts` | D1724 · Haftstellen, Fenster, Deckung, Dachanschluss und Durchlicht im Efeuatlas. |
 | `ortsgehoelz.test.ts` | D1724 · Hecken, Altgras, Neigung, Dürrständer, Saum vor echten Öffnungen, Kampfkreis, freie Wege und Bestand an vier Kartenpunkten. |
 | `wildplatten.test.ts` | D1724 · Fugen, Tritt und Auflage, Übergang zur Streu und Laubpalette. |
-| `wildfarbe.test.ts` | D1724 · Holzmaske, Lichtweg, Randverlauf und Kronendecke. |
+| `wildfarbe.test.ts` | D1724 · Holzmaske, Lichtweg, Randverlauf und Kronendecke. D1732 · Kartenzugriffe der sparsamen Rinde. |
 | `wildpuffer.test.ts` | D1724 · Bildfrist mit Prüfuhr, Teilübertragungen nach Sichtwechsel, Fernbestand und Wurzelfächer. |
 | `wildmodell.test.ts` | GLB im Spiel-Lader mit Meshopt und WebP, lokale Scanmaße, Horstatlas, Blattmaß, UV-Verhältnis, Holzauflage und Stufenbudget. |
 | `wildprobe.ts` | D1724 · Kartenaufbau für die Prüfung in jeder Region. |
