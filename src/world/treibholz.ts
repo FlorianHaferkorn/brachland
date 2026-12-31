@@ -106,7 +106,8 @@ export function beimTier(feld: HoehenFeld, x: number, z: number, luft: number): 
   return Math.hypot(x - rinne.von[0] - ux * t, z - rinne.von[1] - uz * t) < 3.1 + luft || Math.hypot(x - wende.ort[0], z - wende.ort[1]) < wende.radius * .62 + luft;
 }
 
-export function treibholz(feld: HoehenFeld): Treibstamm[] {
+/** `ohneFeld`: In diesem Durchlass des Wehrs klemmt kein Holz, weil dort der lange Flussvater steckt (D1781). */
+export function treibholz(feld: HoehenFeld, ohneFeld?: number): Treibstamm[] {
   const becken = feld.staubecken, V = becken?.plan.verhau; if (!becken || !V) return [];
   const S = becken.spiegel, { damm: { linie }, umriss } = becken.plan, zuf = mulberry(136_701), aus: Treibstamm[] = [], boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
   const auf = (a: Punkt3, b: Punkt3, t: number): Punkt3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -172,7 +173,7 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
     baum([x - dx, S - r * .34, z - dz], [x + dx, S - r * .16, z + dz], r, zuf() < .42, true, weg);
   }
   // D1780: Verklausung. In jedem Durchlass klemmen Stämme zwischen den Pfeilern übereinander; sie bleiben auch ohne Wasser stehen.
-  const W = becken.plan.wehr, wurf = mulberry(172_602);
+  const W = becken.plan.wehr, wurf = mulberry(172_602), vorher = aus.length;
   for (const m of W?.felder ?? []) for (let y = Math.min(boden(ax + 1.1, m), S - 2) - .1; y < S + .35;) {
     const r = .15 + .17 * wurf() ** 1.3, halb = W!.weite / 2 - .04, seite = wurf() < .5 ? 1 : -1, ab = [.62 + .75 * wurf(), .62 + .75 * wurf()], nick = (wurf() - .5) * (wurf() < .35 ? 2.6 : .9);
     const a: Punkt3 = [ax + ab[0], y + r - nick / 2, m + seite * halb], b: Punkt3 = [ax + ab[1], y + r + nick / 2, m - seite * halb], fest = (p: Punkt3) => Math.max(0, p[1] - boden(p[0], p[2])) + .01;
@@ -180,7 +181,8 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
     for (let i = 0; i < 5; i++) { const t = .1 + .8 * wurf(), c = auf(a, b, t), l = .5 + 1.1 * wurf(), d: Punkt3 = [c[0] + .25 + .5 * wurf(), c[1] + (wurf() - .35) * l, Math.max(m - halb, Math.min(m + halb, c[2] + (wurf() - .5) * 2 * l))]; aus.push({ art: 'stab', a: c, b: d, r: .012 + .03 * wurf() ** 2, rolle: 0, ruht: [fest(c), fest(d)], schwimmt: false }); }
     y += r * 1.55;
   }
-  return aus;
+  // Gewürfelt wird auch das freie Feld, damit die anderen bleiben, wie sie sind.
+  return ohneFeld === undefined ? aus : aus.filter((h, i) => i < vorher || Math.abs(h.a[2] - ohneFeld) > W!.weite / 2);
 }
 
 /** Höhe eines Endes, wenn das Wasser hier um `gefallen` Meter tiefer steht. */

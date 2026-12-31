@@ -63,6 +63,10 @@ National Gallery of Art, gemeinfrei (https://www.nga.gov/artworks/220582-plate-n
 Karten gerechnet, Gelenke und Clips aus `flussvater-wehr.glb`, um 1,2 vergrössert. `public/creatures/flussvater-haut.webp`
 (D1370, Vorgabe seit 30.12.2026) ist eine zweite, ebenso gerechnete Farbkarte aus demselben Werkzeug (`haut=`), ohne Foto.
 
+`public/creatures/flussvater-lang.glb` (D1781, lädt nur mit `?flut=1&welslang=1`) entsteht mit `tools/tiere/welslang.mjs`: Körper, Haut,
+Stäbe, Bretter, Schaltkasten, Gelenke und Clips gerechnet. Vorlagen sind die Zielbilder `docs/bilder/zielbild/regent-flussvater-*.jpg` und
+Fotos lebender Welse, nur angesehen, nicht enthalten.
+
 `public/kraeutersud.webp` ist ein für BRACHLAND mit OpenAI ImageGen erzeugtes
 Inventarbild ohne fremde Bildvorlage. Die Flasche wird nur im Beutel beim
 Kräutersud verwendet. Die Messingzeichnung am Feldbuch ist eine eigene Vektorgrafik.
