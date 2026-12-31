@@ -32,6 +32,7 @@ import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Spielstand } from './spielstand.js';
 import type { Begegnung } from './reviere.js';
 import { ERLOESEN, begegnungsart, bucheErloesung, type Zaehlweise } from './erloesung.js';
+import { LOHN, LOHN_AN } from './regentenlohn.js';
 import { REINKULTUR, istVerhaertet } from './verhaertete.js';
 import { FUNKE_PREIS, MAX_STUFE, angebot } from './schmiede.js';
 
@@ -58,13 +59,13 @@ export interface Folgen {
   gereinigt: number;
   /** D426: Menschen, die aufgaben und gingen. */
   verschont: number;
-  /** D1802: Zahl der Erlösten und der Hinweis dazu. Fehlt, wenn es keine gab. */
+  /** D1802: Zahl der Erlösten. Fehlt, wenn es keine gab. `hinweis` nennt sie und den Gleiter (D1803). */
   erloest?: number;
   hinweis?: string;
 }
 
 /** Den Kampfbericht in den Spielstand übersetzen. Beute ist getrennt (`teileBeute`). */
-export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegnungsrahmen, als: Zaehlweise = ERLOESEN.zaehltAls): Folgen {
+export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegnungsrahmen, als: Zaehlweise = ERLOESEN.zaehltAls, lohn = LOHN_AN): Folgen {
   // Ein bereits toter Wirt ist weder Jagderfolg noch Heilung. Rückzug lässt das Geflecht aktiv.
   if (r.vorkommen === MARIONETTE.id && marionettenLage(stand, r.region) === 'aktiv') {
     const beendet = b.gegner.some(g => g.art === 'fuchs' && g.ausgang === 'getoetet');
@@ -74,12 +75,14 @@ export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegn
   let gereinigt = [...stand.gereinigt], besiegt = [...stand.besiegt], erloest = stand.erloest;
   const beutel = { ...stand.beutel };
   const ereignisse: Begegnung[] = [];
-  let nTot = 0, nRein = 0, nSchon = 0, nErloest = 0;
+  let nTot = 0, nRein = 0, nSchon = 0, nErloest = 0, gleiter = false;
   for (const g of b.gegner) {
     if (g.ausgang === 'steht') continue;
     const id = r.plaetze?.[g.platz - 1]?.id ?? r.vorkommen ?? `${g.kreatur}:${r.begegnung}:${g.platz}:${r.zeit}`;
     // D898: An einem Verhärteten greift die Marke nur mit einer Reinkultur, und die ist danach verbraucht.
     if ((g.ausgang === 'gereinigt' || g.ausgang === 'erloest') && istVerhaertet(id) && (beutel[REINKULTUR] ?? 0) > 0) beutel[REINKULTUR]--;
+    // D1803: Wie das Grathorn endet, ist gleich. Den Gleiter gibt es einmal.
+    if (lohn && id === LOHN.gleiter.von) { beutel[LOHN.gleiter.gegenstand] = 1; gleiter = true; }
     if (g.ausgang === 'erloest') {
       ({ gereinigt = gereinigt, besiegt = besiegt, erloest } = bucheErloesung({ gereinigt, besiegt, erloest }, id, als));
       nErloest++;
@@ -92,7 +95,8 @@ export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegn
   const neu: Spielstand = { ...stand, gereinigt, besiegt, beutel, ...(erloest && { erloest }),
     marke: b.markenLadung === null ? stand.marke : { ...stand.marke, ladung: b.markenLadung } };
   return { stand: neu, ereignisse, getoetet: nTot, gereinigt: nRein, verschont: nSchon,
-    ...(nErloest && { erloest: nErloest, hinweis: ERLOESEN.texte.nachKampf }) };
+    ...(nErloest && { erloest: nErloest }),
+    ...((nErloest || gleiter) && { hinweis: [nErloest && ERLOESEN.texte.nachKampf, gleiter && LOHN.gleiter.hinweis].filter(Boolean).join(' ') }) };
 }
 
 /**

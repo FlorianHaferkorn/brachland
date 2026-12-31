@@ -1,0 +1,10 @@
+{
+  "gleiter": {
+    "gegenstand": "gleiter",
+    "von": "verhaertet:quelltopf",
+    "hinweis": "Sie nehmen den Gleiter mit."
+  },
+  "freigaben": [
+    { "id": "wasser", "regent": "flussvater" }
+  ]
+}

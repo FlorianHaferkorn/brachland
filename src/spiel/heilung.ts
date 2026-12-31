@@ -11,6 +11,7 @@
  * Reines Modul ohne three.js und React (`tests/heilung.test.ts`).
  */
 import { ERLOESEN_AN, bucheErloesung } from './erloesung.js';
+import { LOHN_AN } from './regentenlohn.js';
 
 /** Was die Regel vom Spielstand braucht — bewusst klein, wie `Taten`. */
 export interface Heilstand {
@@ -62,11 +63,12 @@ export interface Regentenstand extends Partial<Heilstand> {
   besiegt?: readonly string[];
   gereinigt?: readonly string[];
   erloest?: readonly string[];
+  ohneGleiter?: readonly string[];
 }
 
 export type Regentenlage = Heillage | 'wahl';
 export type Regentenhandlung = 'sieg' | 'reinigen' | 'umschreiben' | 'abbruch';
-export type Regentenfortschritt = { regenten: string[] } & ({ besiegt: string[]; gereinigt?: string[]; erloest?: string[] } | Heilung);
+export type Regentenfortschritt = { regenten: string[]; ohneGleiter?: string[] } & ({ besiegt: string[]; gereinigt?: string[]; erloest?: string[] } | Heilung);
 
 const siegschluessel = (id: string) => `regent:${id}`;
 
@@ -99,11 +101,13 @@ export function regentenlage(r: Heilziel, stand: Regentenstand, nurErloesen = ER
  * liefern keine Änderung.
  */
 export function regentenfortschritt(
-  r: Heilziel, stand: Regentenstand, handlung: Regentenhandlung, nurErloesen = ERLOESEN_AN,
+  r: Heilziel, stand: Regentenstand, handlung: Regentenhandlung, nurErloesen = ERLOESEN_AN, lohn = LOHN_AN,
 ): Regentenfortschritt | null {
   if (handlung === 'abbruch' || (nurErloesen && handlung === 'reinigen')) return null;
   const heilstand = heilstandAmRegenten(r, stand);
   const abgeschlossen = heilstand.regenten.includes(r.id);
+  // D1803: Dieser Regent fällt nach der neuen Regel, der Gleiter liegt dann am Quelltopf.
+  const ohneGleiter = lohn && !abgeschlossen ? { ohneGleiter: [...stand.ohneGleiter ?? [], r.id] } : undefined;
   if (handlung === 'sieg') {
     if (abgeschlossen) return null;
     // Der Schlüssel in `besiegt` steht für den Weg über den Kampf und bleibt, auch wenn der Kampf eine Erlösung war.
@@ -111,12 +115,13 @@ export function regentenfortschritt(
     return {
       regenten: [...heilstand.regenten, r.id], besiegt,
       ...(nurErloesen && bucheErloesung({ ...stand, besiegt }, siegschluessel(r.id))),
+      ...ohneGleiter,
     };
   }
   if (handlung === 'reinigen' ? abgeschlossen : !abgeschlossen) return null;
   const regenten = abgeschlossen ? [...heilstand.regenten] : [...heilstand.regenten, r.id];
   const heilung = heile(r, { ...heilstand, regenten });
-  return heilung ? { regenten, ...heilung } : null;
+  return heilung ? { regenten, ...heilung, ...ohneGleiter } : null;
 }
 
 /**

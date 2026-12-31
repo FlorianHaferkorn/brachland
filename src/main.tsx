@@ -120,6 +120,7 @@ import { bindePadListe } from './ui/padListe.js';
 import { padTaste } from './ui/eingabeart.js';
 import { aktionenVon, tastenVon } from './spieler/eingabe.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
+import { LOHN, LOHN_AN, gleiterNachLohn } from './spiel/regentenlohn.js';
 import { istVerhaertet, verhaerteteIn, verhaerteterZu } from './spiel/verhaertete.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
@@ -347,7 +348,9 @@ interface Umweltniederlage {
 }
 
 /** D898: Verhärtete an festen Plätzen. Ihre Härtlinge bezahlen die dritte Stufe (D1577). */
-const VERHAERTETE = (WAFFENBAU_AN || AUSRUESTUNG_AN || schalterAn('verhaertete')) ? verhaerteteIn(AKTIVE_REGION) : [];
+const VERHAERTETE = (WAFFENBAU_AN || AUSRUESTUNG_AN || schalterAn('verhaertete')) ? verhaerteteIn(AKTIVE_REGION)
+  // D1803: Der Gleiter liegt beim Grathorn am Quelltopf, also muss es dort stehen.
+  : LOHN_AN ? verhaerteteIn(AKTIVE_REGION).filter(v => v.id === LOHN.gleiter.von) : [];
 
 /** D1802: Rettet die Marke dieses Tier noch, oder erlöst sie es nur? */
 const erloesbar = (t: { id: string; kreatur: string; mutation?: number }, befallen: boolean) =>
@@ -1267,7 +1270,7 @@ function App() {
         sichereFolgen();
         // Der Wolf des Stücks bleibt nicht im Revier, er geht mit (D798). Die kurze Meldung verschwindet von selbst.
         if (folgen?.gereinigt && alt.id === STUECK?.wolf.id) setQuittung({ text: 'Der Wolf ist gereinigt.' });
-        else setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? 'Das Tier ist gereinigt und bleibt im Revier.'
+        else setHinweis(alt.marionette ? 'Das Geflecht ist erloschen.' : folgen?.gereinigt ? ['Das Tier ist gereinigt und bleibt im Revier.', folgen.hinweis].filter(Boolean).join(' ')
           : [folgen?.hinweis, funde(material) && `Sie nehmen: ${funde(material)}.`].filter(Boolean).join(' ') || null);
       }
       return;
@@ -1872,7 +1875,7 @@ function App() {
    * `gleiterFrei` im Spielstand wäre eine zweite Wahrheit über denselben
    * Sachverhalt — und die driftet, sobald irgendwo ein Haken fehlt.
    */
-  const gleiterFrei = useMemo(() => gleiterOffen(taten.regenten), [taten.regenten]);
+  const gleiterFrei = useMemo(() => LOHN_AN ? gleiterNachLohn(taten.regenten, stand ?? {}) : gleiterOffen(taten.regenten), [taten.regenten, stand]);
   const [gleitet, setGleitet] = useState(false);
 
   const nimmAuftrag = useCallback((id: string) => {

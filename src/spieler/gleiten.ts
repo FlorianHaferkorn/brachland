@@ -79,7 +79,7 @@ export const GLEIT_TEMPO = GLEIT_SINKEN * GLEIT_VERHAELTNIS;
 export const GLEIT_AB = 3.0;
 
 /**
- * Freigeschaltet mit dem Regenten der Region.
+ * Freigeschaltet mit dem Regenten der Region. Mit `?regentenlohn=1` entscheidet `spiel/regentenlohn.ts` (D1803).
  *
  * Das Traversal-Dokument setzt Gleiten auf „Kapitel 2". Im Spielverlauf ist das
  * derselbe Moment: Kapitel 1 endet mit dem Flussvater. Abgeleitet aus dem

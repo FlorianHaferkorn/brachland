@@ -4,6 +4,7 @@ import { baueRevierwelt, masseAus } from '../src/spiel/reviere.js';
 import { join } from 'node:path';
 import { SAETZE } from '../src/spiel/saetze.js';
 import { ERLOESEN } from '../src/spiel/erloesung.js';
+import { LOHN } from '../src/spiel/regentenlohn.js';
 import { pruefeSatzliste } from './satzliste.js';
 import { Reihengarten } from '../src/data/reihengarten.js';
 import { Hausrand, Hausvorlage, Laubgruppen1018, Laubinseln1018, Reihenlicht, Vorlagerand } from '../src/data/schema.js';
@@ -1046,6 +1047,10 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     if (!o && v.platz !== 'uferweg') meldeL(`${wo}: Platz '${v.platz}' gibt es nicht`);
     if (o && (o.verhaerteter !== v.kreatur || Math.hypot((o.ort[0] - v.ort[0]) * 111_320, (o.ort[1] - v.ort[1]) * 74_900) > 30)) meldeL(`${wo}: passt nicht zum verborgenen Ort '${o.id}'`);
   }
+  // D1803: Der Träger des Gleiters steht an einem Platz, der Gegenstand kann gleiten, jede Freigabe hat einen Regenten.
+  if (!verhaertete.some(v => 'verhaertet:' + v.id === LOHN.gleiter.von)) meldeL(`regentenlohn.json: '${LOHN.gleiter.von}' gibt es nicht`);
+  if ((gegenstaende.find((g: any) => g.id === LOHN.gleiter.gegenstand) as any)?.wirkung.faehigkeit !== 'gleiten') meldeL(`regentenlohn.json: '${LOHN.gleiter.gegenstand}' gleitet nicht`);
+  for (const f of LOHN.freigaben) if (!regenten.some((r: any) => r.id === f.regent)) meldeL(`regentenlohn.json: Regent '${f.regent}' gibt es nicht`);
   const spuren = Fussspuren.parse(JSON.parse(readFileSync('content/fussspuren.json', 'utf8')));
   for (const art of Object.keys(spuren.arten)) {
     if (art !== 'spieler' && !existsSync(`content/creatures/${art}.json`)) meldeL(`fussspuren.json: '${art}' gibt es nicht`);

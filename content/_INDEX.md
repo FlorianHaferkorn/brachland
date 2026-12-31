@@ -93,6 +93,7 @@ owns: *.json
 | `kleintiere.json` | D901: Arten, die die Marke ohne Kampf annehmen, dazu Schrecktempo, Beruhigung, Dauer des Griffs und Flucht (D904). Regeln in `../src/spiel/kleintiere.ts`. |
 | `erloesen.json` | D1802: ab welcher Befallstufe die Marke nur noch erlöst, als was Erlösen zählt (`zaehltAls`), Platzhaltertexte. Regeln in `../src/spiel/erloesung.ts`, nur mit `?erloesen=1`. |
 | `erloesen-saetze.json` | D1802: Sätze, die erst mit `?erloesen=1` gelten: Datei, alter Satz, neuer Satz. Auswahl in `../src/spiel/saetze.ts`, Prüfung in `../tools/satzliste.ts`. |
+| `regentenlohn.json` | D1803: wer den Gleiter trägt und welche Freigabe ein Regent gibt. Regeln in `../src/spiel/regentenlohn.ts`, nur mit `?regentenlohn=1`. |
 | `fussspuren.json` | D1550 · Lastwechsel, Trittformen und Massen aus D1450, Bodenwiderstand, Feuchte, Verdeckung, Lebensdauer und Reichweite als Setzungen. |
 | `tiergang.json` | D1057: Wie schnell frei laufende Tiere wenden, je Grösse, ruhig und erschreckt; welche Arten durch Wasser gehen. Regel in `../src/world/tierkurs.ts`. |
 | `regenbild.json` | D1666 · Stoffreaktion, Schutz, Radlauf, Wasserfilm und Tropfen für `wetter=1&regenbild=1`, Schema `Regenbilddaten`. |

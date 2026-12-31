@@ -188,6 +188,7 @@ owns: *.ts, *.tsx
 | `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); Vorgabe seit D1363 (`KLEINTIERE_AN`). |
 | `spiel/erloesung.ts` | D1802: Regenten, Verhärtete und Tiere der Befallstufe 3 nur noch erlösen (`nurErloesbar`), Buchung an einer Stelle (`bucheErloesung`); nur mit `?erloesen=1`. |
 | `spiel/saetze.ts` | D1802: alte oder neue Sätze nach dem Schalter, für Inhaltsdateien (`satzfassung`) und feste Texte im Code (`textfassung`). |
+| `spiel/regentenlohn.ts` | D1803: Gleiter vom verhärteten Grathorn am Quelltopf statt vom ersten Regenten, Freigaben der Klammer aus den Siegen; nur mit `?regentenlohn=1`. |
 | `spiel/wehrsieg.ts` | D1518 · Prüfung des Kampfberichts am Wehr, Lage des Regenten und Hinweis zu Lohn, Mark und Markenfassung mit `?kampfprobe=1`. |
 | `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf |
 | `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. D1576–D1580 ergänzen Schnitt, Masse, Nässe und Kälteschutz sowie die Wirkungen auf Schleichen und Funken mit `?ausruestung=1`. Der alte Versuch `?kleidung=1` bleibt getrennt. |

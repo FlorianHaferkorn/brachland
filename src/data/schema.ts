@@ -2753,6 +2753,17 @@ export const Erloesen = z.object({
 }).strict();
 export type Erloesen = z.infer<typeof Erloesen>;
 
+/** D1803: Wer den Gleiter trägt und welche Freigabe ein Regent gibt. Regeln in `src/spiel/regentenlohn.ts`. */
+export const Regentenlohn = z.object({
+  gleiter: z.object({
+    gegenstand: Kennung,
+    von: z.string().regex(/^verhaertet:[a-z0-9-]+$/).describe('Kennung des Verhärteten im Spielstand'),
+    hinweis: z.string().min(1).describe('Platzhalter, bis der Story-Chat den Satz liefert'),
+  }).strict(),
+  freigaben: z.array(z.object({ id: z.enum(['wasser', 'waerme', 'strom']), regent: Kennung }).strict()),
+}).strict();
+export type Regentenlohn = z.infer<typeof Regentenlohn>;
+
 /** D1802: Sätze, die erst mit `?erloesen=1` erscheinen. `datei` ab dem Repo-Ordner (`content/…` oder `src/…`). */
 export const Satzliste = z.array(z.object({
   datei: z.string().regex(/^(content\/.+\.json|src\/.+\.tsx?)$/),
@@ -3398,6 +3409,8 @@ export const SpielstandDaten = z.object({
   vertrieben: z.array(kennung).optional(),
   /** D1802: erlöste Tiere und Regenten (`src/spiel/erloesung.ts`), Format wie `besiegt`. */
   erloest: z.array(kennung).optional(),
+  /** D1803: Regenten ohne Gleiter (`src/spiel/regentenlohn.ts`). */
+  ohneGleiter: z.array(kennung).optional(),
   /** D900: Sudflasche (`src/spiel/sudflasche.ts`). */
   flasche: z.object({
     rast: z.number().int().min(0), getrunken: z.number().int().min(0),
