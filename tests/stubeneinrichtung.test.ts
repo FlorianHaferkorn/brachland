@@ -40,8 +40,8 @@ for (const [id, offen] of EINGERICHTET.flatMap((id): [string, boolean?][] => id 
     assert.ok(raum.containsBox(kasten), `${o.name || g.type} ragt hinaus: ${kasten.min.toArray().map(v => v.toFixed(2))} bis ${kasten.max.toArray().map(v => v.toFixed(2))}`);
     dreiecke += (g.index?.count ?? g.attributes.position.count) / 3 * (o instanceof THREE.InstancedMesh ? o.count : 1);
   });
-  // Die gefallenen Tücher ersetzen gebaute Decken und zählen deshalb mit.
-  for (const [name] of plaetze) if (name.startsWith('tuch/')) for (const m of (await io.read(`public/stuben/${name}.glb`)).getRoot().listMeshes()) for (const p of m.listPrimitives()) dreiecke += p.getIndices()!.getCount() / 3;
+  // Gezählt wird, was gezeichnet wird: auch die gefallenen Tücher und alle geladenen festen Stücke.
+  for (const [name] of plaetze) for (const m of (await io.read(`public/stuben/${name}.glb`)).getRoot().listMeshes()) for (const p of m.listPrimitives()) dreiecke += p.getIndices()!.getCount() / 3;
   assert.ok(dreiecke > 10_000 && dreiecke < 80_000, `${dreiecke} Dreiecke`);
   // Zwischen Tür und Person steht nichts: Strahlen vom Auge auf Kopf, Brust und Knie, über die Schulterbreite.
   const [x, , z] = stube.figur.ort, auge = new THREE.Vector3(...stube.kamera.ort), strahl = new THREE.Raycaster();

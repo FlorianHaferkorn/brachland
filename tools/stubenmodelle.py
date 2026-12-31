@@ -369,7 +369,7 @@ def feuerstelle():
     for i in range(11):
         x = -.219 + i * .0438
         stab([(x, vorn - .012, oben + .017), (x + z.uniform(-.004, .004), hinten + .012, oben + .017)], .0068, 6 + i)
-    backe(teile, 'feuerstelle', 14500, 1024, .008)
+    backe(teile, 'feuerstelle', 10400, 1024, .008)
 
 
 # --- Spannringfass ---------------------------------------------------------------------------------------------------------

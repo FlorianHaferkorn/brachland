@@ -135,7 +135,9 @@ export function feldbett(b: Stubenbau, tief = FELDBETT, saat?: number) {
   bogen(b, saum, .005, Array.from({ length: 90 }, (_, i) => decke(i / 89, 1)));
   // Gedrehte Wollbündel, 35–78 mm frei hängend. Die obere Stirn
   // sitzt im Saum, das verjüngte Ende folgt der Schwerkraft.
-  const buendel = new THREE.CylinderGeometry(1, .53, 1, 6, 3).translate(0, -.5, 0);
+  // Ohne obere Stirn, weil sie im Saum verschwindet.
+  const buendel = new THREE.CylinderGeometry(1, .53, 1, 6, 1).translate(0, -.5, 0), flaechen = [...buendel.index!.array], stirn = buendel.groups[1]!;
+  flaechen.splice(stirn.start, stirn.count); buendel.setIndex(flaechen).clearGroups();
   const fransen = new THREE.InstancedMesh(buendel, saum.clone(), 196);
   fransen.name = 'Fransen';
   fransen.castShadow = fransen.receiveShadow = true;
@@ -909,8 +911,8 @@ export function streu(b: Stubenbau, [x0, x1, z0, z1]: [number, number, number, n
 export function pressheu(b: Stubenbau, x: number, z: number) {
   const { kern, garn, halme } = heustapel(), dx = x + 1.07, dz = z - 1.88, stroh = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .97 });
   for (const l of BALLEN) { b.teil(stroh, kern.clone(), l.x + dx, l.y, l.z + dz).rotation.y = l.winkel; b.teil(lack(b, 0xa08a62, .95), garn.clone(), l.x + dx, l.y, l.z + dz).rotation.y = l.winkel; }
-  // Zwei von fünf Halmen genügen neben der übrigen Scheune.
-  const lage = new THREE.Matrix4(); let n = 0; for (let i = 0; i < halme.count; i++) if (i % 5 < 2) { halme.getMatrixAt(i, lage); halme.setMatrixAt(n++, lage); } halme.count = n;
+  // Zwei von sieben Halmen genügen neben der übrigen Scheune.
+  const lage = new THREE.Matrix4(); let n = 0; for (let i = 0; i < halme.count; i++) if (i % 7 < 2) { halme.getMatrixAt(i, lage); halme.setMatrixAt(n++, lage); } halme.count = n;
   kern.dispose(); garn.dispose(); halme.name = 'Halme'; halme.position.set(dx, 0, dz); halme.receiveShadow = true; b.gruppe.add(halme);
 }
 /** Zufluchten: Die Flamme ist 7 cm hoch, ein dünner Draht davor wirft keinen Schlagschatten. Dazu der Rückwurf von Boden und Wänden ohne eigenen Schatten, wie im Torfstadel. */
