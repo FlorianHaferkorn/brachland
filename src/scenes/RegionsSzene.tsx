@@ -4880,8 +4880,8 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   }, ortsfoto), [s, ortsfoto]);
   const regenlicht = useMemo(() => REGENBILD_AN ? { setze: baueRegenlicht(), zuletzt: 0 } : null, []);
   useLayoutEffect(() => {
-    if (regenlicht) SPIEGELMATERIAL.add(himmel.material as THREE.Material);
-  }, [himmel, regenlicht]);
+    SPIEGELMATERIAL.add(himmel.material as THREE.Material);
+  }, [himmel]);
   useEffect(() => {
     setzeHimmel(himmel, {
       zenit: s.zenit, horizont: s.horizont, dunst: s.nebel, sonne: s.sonne,
