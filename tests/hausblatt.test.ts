@@ -18,7 +18,7 @@ import kernlaub from '../content/hausblaetter/zuschnitte/kernlaub-1018.json';
 import bewuchs16 from '../content/hausblaetter/zuschnitte/bewuchs-1018.json';
 import { Reihenlicht, Laubgruppen1018, Laubinseln1018, Reihenende, Hausblatt } from '../src/data/schema.js';
 import { hausauflage, ladeMusterhaeuser, pruefeReihenarchiv } from '../src/scenes/Hausmodell.js';
-import { musterhausRunde } from '../src/spiel/region.js';
+import { foerstervorlageAn, musterhausRunde } from '../src/spiel/region.js';
 import { krautMaterial } from '../src/scenes/Hofkraut.js';
 import { TUERAKTION, waehleAktion } from '../src/spieler/aktionsblick.js';
 import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
@@ -85,13 +85,16 @@ const ortslage = (id: string) => id===ort.id ? meter(ort.ort) : undefined;
 const quelle = { blatt };
 
 test('Nur mit Schalter und vollständigem, aktuellem Satz', async t=>{
-  assert.deepEqual(['','?musterhaus=0','?musterhaus=1','?musterhaus=2','?musterhaus=3'].map(musterhausRunde),[0,0,0,2,0]);
+  assert.deepEqual(['?musterhaus=0','?musterhaus=1','?musterhaus=2','?musterhaus=3'].map(musterhausRunde),[0,0,2,0]);
+  // D1784. Vorgabe ist allein das Försterhaus im Œntal, beide Nullschalter zeigen den Stand davor.
+  assert.deepEqual(['','?region=oental','?foerstervorlage=0','?musterhaus=0&foerstervorlage=1','?region=fahlmoos'].map(musterhausRunde),[2,2,0,0,0]);
+  assert.deepEqual(['','?musterhaus=2','?musterhaus=2&reihenende=1','?musterhaus=2&foerstervorlage=1'].map(foerstervorlageAn),[true,false,false,true]);
   assert(!Hausblatt.safeParse({...blatt,spiel:{...b.spiel,stufenM:[10,5,50,100]}}).success);
   assert.throws(()=>pruefeHausdaten(blatt,[]));
   assert.throws(()=>pruefeHausdaten(blatt,['nah','mittel','fern'].map(stufe=>({stufe,blatt:{...blatt,saat:1}}))),/passen/);
   const anfragen = t.mock.method(globalThis,'fetch',async()=>new Response('<html></html>'));
   t.mock.method(console,'warn',()=>{});
-  for (const suche of ['','?musterhaus=0','?musterhaus=1','?musterhaus=3'])
+  for (const suche of ['?foerstervorlage=0','?musterhaus=0','?musterhaus=1','?musterhaus=3'])
     assert.equal(await ladeMusterhaeuser(b.spiel.region,ortslage,quelle,suche),undefined);
   assert.equal(await ladeMusterhaeuser('fahlmoos',ortslage,quelle,'?musterhaus=2'),undefined);
   assert.equal(anfragen.mock.callCount(),0);
@@ -1198,8 +1201,8 @@ test('Försterhaus aus der Blender-Vorlage steht auf seinem Grundriss, auch nebe
   t.mock.method(GLTFLoader.prototype,'loadAsync',async(url:string)=>
     lader.parseAsync(Uint8Array.from(readFileSync('public'+url.split('?')[0])).buffer,''));
   const warnungen=t.mock.method(console,'warn',()=>{});
-  for (const [zusatz,nummern] of [['',[1683]],['&reihenende=1',[1683,1018]]] as const) {
-    const paket=await ladeMusterhaeuser('oental',ortslage,quelle,'?musterhaus=2&foerstervorlage=1'+zusatz);
+  for (const [suche,nummern] of [['',[1683]],['?musterhaus=2&foerstervorlage=1&reihenende=1',[1683,1018]]] as const) {
+    const paket=await ladeMusterhaeuser('oental',ortslage,quelle,suche);
     assert.equal(warnungen.mock.callCount(),0,'Dreieckszahl, Register und Akte passen zusammen');
     assert(paket);
     t.after(()=>paket.entsorge());

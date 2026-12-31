@@ -403,6 +403,8 @@ const Hauswiese = z.object({
 export type Hauswiese = z.infer<typeof Hauswiese>;
 export const Hausrand = Hausvorlage.omit({efeu:true}).extend({
   grenzen:Hausvorlage.shape.grenzen.omit({wiese:true}).strict(), wiese:Hauswiese.optional(),
+  /** D1784: Fernstufe eines Vorlagenhauses, ein Netz mit den mittleren Farben statt aller Bauteile. */
+  ferne:z.object({quelle:z.string().min(3),abM:z.number().min(200),wand:hausTon,holz:hausTon,dach:hausTon,stein:hausTon,glas:hausTon}).strict().optional(),
 }).strict();
 export type Hausrand = z.infer<typeof Hausrand>;
 export type Hausvorlage = z.infer<typeof Hausvorlage>;

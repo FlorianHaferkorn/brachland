@@ -43,9 +43,16 @@ export function randSeite(x: number, z: number, halbB: number, halbT: number): S
   return x > 0 ? 'ost' : 'west';
 }
 
+/** D1784: Das Försterhaus aus der Blender-Vorlage ist im Œntal Vorgabe (Freigabe Flo, 31.12.2026). `?foerstervorlage=0` oder `?musterhaus=0`
+ * zeigt das Haus davor. Mit `?musterhaus=2` stehen wie bisher nur die Häuser, deren Schalter in der Adresse stehen. */
+export function foerstervorlageAn(suche = ORTSPARAMETER.toString()): boolean {
+  const parameter = new URLSearchParams(suche), wert = parameter.get('foerstervorlage');
+  return parameter.has('musterhaus') ? parameter.get('musterhaus') === '2' && wert === '1'
+    : wert !== '0' && regionAusSuche(suche) === START_REGION;
+}
+
 export function musterhausRunde(suche = ORTSPARAMETER.toString()) {
-  const wert = new URLSearchParams(suche).get('musterhaus');
-  return wert === '2' ? 2 : 0;
+  return new URLSearchParams(suche).get('musterhaus') === '2' || foerstervorlageAn(suche) ? 2 : 0;
 }
 
 export const GERAETEPROBE = schalterAn('geraete');

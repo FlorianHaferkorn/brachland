@@ -94,7 +94,7 @@ import { grasflaeche } from '../world/grasfluss.js';
 import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js';
 import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
-import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, FOERSTER_LICHT, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
+import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, foersterTageslicht, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
 import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
@@ -177,7 +177,7 @@ import { baueRestkacheln } from '../world/restmodelle.js';
 import { baueMobiliarVorlauf, baueWeltStrassenmobiliar, MOBILIAR_SICHTWEITE } from '../world/weltmobiliar.js';
 import { baueStrassenwuchsfeld, liesStrassenprobe, type Strassenwuchsfeld } from '../world/strassenwuchs.js';
 import { strassenpflege } from '../world/strassenbrache.js';
-import { BODEN_AN, EFEUKARTEN_AN, HOFBAU_AN, STREU_AN, FERNHALB_AN, LOD2_AN, MILBINGERBODEN_AN, MILBINGERKLAR_AN, MILBINGERLICHT_AN, MILBINGERMASSE_AN, SIEDLUNGSLICHT_AN, FOERSTERVORLAGE_AN, MILBINGERSUBSTANZ_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from '../world/echt.js';
+import { BODEN_AN, EFEUKARTEN_AN, HOFBAU_AN, STREU_AN, FERNHALB_AN, LOD2_AN, MILBINGERBODEN_AN, MILBINGERKLAR_AN, MILBINGERLICHT_AN, MILBINGERMASSE_AN, SIEDLUNGSLICHT_AN, SIEDLUNGSRAHMEN_AN, FOERSTERVORLAGE_AN, MILBINGERSUBSTANZ_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from '../world/echt.js';
 import { baueQuerschnittGrasmaske, querschnittFreihaltung, type QuerschnittGrasmaske } from '../world/strassenquerschnitt.js';
 import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
@@ -5074,6 +5074,11 @@ function Regentenort({ ort, lang, lager, taucht = 0, faellt, vor = 0, groesse = 
   </>);
 }
 
+/** D1784: Tagesstimmung der Stunde, in der das Försterhaus abgenommen wurde. */
+const foersterbezug = () => {
+  const licht = mitTallicht(stimmungBei(.46));
+  return MITTAGSHIMMEL_AN ? mitMittagshimmel(licht, .46) : licht;
+};
 const TAL_ORTSLICHT = {
   bedeckt: mitTalOrtslicht(MILBINGER_WOLKENLICHT), klar: mitTalOrtslicht(MILBINGER_TAGESLICHT),
   hof: mitTalOrtslicht(MODELLHOF_LICHT),
@@ -5104,8 +5109,9 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   const hoflicht = tallicht ? TAL_ORTSLICHT.hof : MODELLHOF_LICHT;
   const siedlungslicht = useMemo(() => AKTIVE_REGION === 'oental' && musterhausRunde() && SIEDLUNGSLICHT_AN
     ? { ...SIEDLUNG_LICHT, sonnenstand: new THREE.Vector3(...s.sonnenstand) } : undefined, [s.sonnenstand]);
-  const foersterlicht = useMemo(() => siedlungslicht && FOERSTERVORLAGE_AN
-    ? { ...FOERSTER_LICHT, sonnenstand: siedlungslicht.sonnenstand } : undefined, [siedlungslicht]);
+  const bezug = useMemo(() => siedlungslicht && FOERSTERVORLAGE_AN ? foersterbezug() : undefined, [!siedlungslicht]);
+  const foersterlicht = useMemo(() => siedlungslicht && bezug
+    ? { ...foersterTageslicht(s, bezug), sonnenstand: siedlungslicht.sonnenstand } : undefined, [siedlungslicht, bezug, s]);
   const ortsfoto = !s.kalender && (ortslicht || hofgiebel) ? (wolkendecke ? 'bedeckt' : 'klar') : undefined;
   const bodenfarbe = HEMIBODEN_MESSLAUF ?? s.hemiBoden ?? HEMI_BODEN;
   const fuelllicht = (UMGEBUNG_MESSLAUF ?? s.umgebungStaerke) * (HDRI_AN ? .25 : UMLICHT_AN ? .35 : 1);
@@ -5191,8 +5197,8 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
     const amMoor = moorzeit === undefined ? 0 : abendstunde(moorzeit) * abendnaehe(p.x, p.z);
-    const amFoerster = foersterlicht ? milbingerLichtanteil(FOERSTER_RAHMEN, p.x, p.z, s.sonneStaerke) : 0;
-    const anSiedlung = amFoerster || (siedlungslicht ? milbingerLichtanteil(SIEDLUNG_RAHMEN, p.x, p.z, s.sonneStaerke) : 0);
+    const amFoerster = foersterlicht ? milbingerLichtanteil(FOERSTER_RAHMEN, p.x, p.z, Infinity) : 0;
+    const anSiedlung = amFoerster || (siedlungslicht && SIEDLUNGSRAHMEN_AN ? milbingerLichtanteil(SIEDLUNG_RAHMEN, p.x, p.z, s.sonneStaerke) : 0);
     const ort = s.kalender ? 0 : amMoor || amHof || anSiedlung || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
     LOOK_MILDE.value = amMoor || amHof ? 0 : anSiedlung;
     if (foersterlicht) ORTSWIESE.value.set(1, 1, 1).lerp(FOERSTER_WIESE, amMoor || amHof ? 0 : amFoerster);

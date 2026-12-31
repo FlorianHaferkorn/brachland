@@ -91,6 +91,9 @@ const wiesenboden=/* glsl */ `
     // In der Mitte ist die Erde verdichtet, zum Rand hin krümelig und mit Laub durchsetzt.
     float tritt = pfad*(1.-smoothstep(.08,.40,quer+.10*sin(vorn*1.7+.8)+.7*krume));
     float offen = max(hof,pfad);
+    // D1784: Mit der Entfernung zeichnet das Spiel weniger Halme (feldanteil), ab 140 m keine. Ohne sie wäre der dunkle Humus
+    // ein Rechteck in der Wiese, deshalb geht er dort in den Wiesenboden der Region über. Traufstreifen und Pfad bleiben.
+    feld *= mix(1.,offen,smoothstep(25.,90.,distance(cameraPosition,vWeltPos)));
     vec3 splitt = uWieseKies*clamp(.10+1.80*dot(kies.rgb,vec3(.2126,.7152,.0722)),.32,1.64);
     float korn = dot(kies.rgb,vec3(.2126,.7152,.0722));
     // Einzelne Kiesel stecken in der Erde, vor der Stufe mehr aus der Traufe. Der Scan hat den Mittelwert 0,5,

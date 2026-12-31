@@ -257,10 +257,10 @@ owns: *.ts, *.tsx
 | `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 8 laden, Boden und Schutt anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
 | `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
-| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · `?vorlagelaub=1` mit Stoffen und Himmelsöffnung der Blender-Vorlage. |
+| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · Stoffe und Himmelsöffnung der Blender-Vorlage, an mit `?musterhaus=2&reihenende=1`, `?vorlagelaub=0` schaltet ab. |
 | `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
 | `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
-| `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
+| `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. D1784 · Der Wiesenhumus geht zwischen 25 und 90 m in den Boden der Region über. |
 | `world/haussaumplan.ts` | D1721 · Hafttriebe, Gras- und Farnplätze aus der Haussaat, Durchgang frei halten. |
 | `world/haussaum.ts` | D1721 · Kies, Efeu, wilder Wein, Haftwurzeln, Windkarten und Farninstanzen. |
 | `world/hausoberflaeche.ts` | D1721 · Scans für Holz, Schichtputz und freigelegtes Mauerwerk, Ortsmaske, Putzparallaxe und Selbstschatten. |

@@ -8,6 +8,7 @@
  */
 import { SONNENSTAND_AN } from '../engine/physik.js';
 import { waehleZielort } from '../spiel/zielort.js';
+import { foerstervorlageAn } from '../spiel/region.js';
 import { KANTEN } from './kantenglaettung.js';
 
 const { parameter: suche, ort: zielort } = waehleZielort(typeof location === 'undefined' ? '' : location.search);
@@ -225,10 +226,12 @@ export const MILBINGERBODEN_AN = MILBINGERDETAIL_AN && (weltteil('milbingerboden
 export const MILBINGERLICHT_AN = MILBINGERBODEN_AN && an('milbingerlicht');
 /** D344: D343-Tageslicht für den direkten Vergleich zur Wolkendecke. */
 export const MILBINGERKLAR_AN = an('milbingerklar');
-/** D1721: Licht der Blender-Vorlage an der Siedlung, nur mit `?musterhaus=2`. `?siedlungslicht=0` zeigt die Tagesstimmung. */
+/** D1721: Licht der Blender-Vorlage um die Vorlagenhäuser. `?siedlungslicht=0` zeigt die Tagesstimmung. */
 export const SIEDLUNGSLICHT_AN = suche.get('siedlungslicht') !== '0';
-/** D1761: Försterhaus aus der Blender-Vorlage (`tools/ort/foersterhaus.json`), nur mit `?musterhaus=2`. Vorgabe aus. */
-export const FOERSTERVORLAGE_AN = suche.get('foerstervorlage') === '1';
+/** D1784: Der Rahmen am Reihenende gilt nur mit `?musterhaus=2`. Das Försterhaus der Vorgabe ändert dort nichts. */
+export const SIEDLUNGSRAHMEN_AN = suche.get('musterhaus') === '2';
+/** D1761: Försterhaus aus der Blender-Vorlage (`tools/ort/foersterhaus.json`), Vorgabe seit D1784, `?foerstervorlage=0` zeigt den Stand davor. */
+export const FOERSTERVORLAGE_AN = foerstervorlageAn(suche.toString());
 /** D345: DGM1-Fernrelief. Der Nullschalter erhält die D344-Kulisse für den Vergleich. */
 export const MILBINGERFERN_AN = MILBINGERLICHT_AN && suche.get('milbingerfern') !== '0';
 /**
@@ -338,8 +341,10 @@ export const MITTAGSHIMMEL_AN = suche.get('mittagshimmel') !== '0' && MITTAG_AN 
 export const LAUBHIMMEL_AN = suche.get('laubhimmel') === '1';
 /** D1072: Die Belichtung stellt sich am klaren Mittag im Schatten träge bis 1,4-fach auf (`scenes/schattenblick.ts`). Vorgabe aus (Bildregel); `?schattenblick=1`. */
 export const SCHATTENBLICK_AN = suche.get('schattenblick') === '1';
-/** D1730: Bewuchs am Reihenhaus 1018 mit den Stoffen und der Himmelsöffnung der Blender-Vorlage (`reihengarten.ts`). Vorgabe aus (Bildregel); `?vorlagelaub=1`. */
-export const VORLAGELAUB_AN = suche.get('vorlagelaub') === '1';
+/** D1730: Bewuchs am Reihenhaus 1018 mit den Stoffen und der Himmelsöffnung der Blender-Vorlage (`reihengarten.ts`). Seit D1784 Vorgabe,
+ * sobald das Reihenhaus selbst steht (`?musterhaus=2&reihenende=1`), `?vorlagelaub=0` zeigt den Stand davor. Ohne das Haus bleiben die Laubkarten der Region gleich. */
+export const VORLAGELAUB_AN = suche.get('vorlagelaub') === '1' ||
+  (suche.get('musterhaus') === '2' && an('reihenende') && suche.get('vorlagelaub') !== '0');
 /** D1732: Rinde der Regionsbäume ab 14 m mit einem statt vier Kartenzugriffen (`windmaterial.ts`). Vorgabe an seit der Abnahme vom 31.12.2026; `?rindespar=0` zeigt vorher. */
 export const RINDESPAR_AN = suche.get('rindespar') !== '0';
 /** D755: Haufenwolken mit Sonnenseite und Schattenbauch, Blau dazwischen. Vorgabe aus (Bildregel); `?haufenwolken=1`. */
