@@ -1,5 +1,6 @@
 /** D1803: Der Gleiter liegt beim Grathorn am Quelltopf, der Flussvater gibt die Freigabe Wasser. Mit und ohne Regel. */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Kampfbericht } from '../src/kampf/kampfende.js';
@@ -45,6 +46,36 @@ test('Mit der Regel gibt der Regent keinen Gleiter, das Grathorn schon, in jeder
   }
   assert.equal(frei(treffe(stand(), 'steht', true).stand), false);
   assert.equal(frei(treffe(stand(), 'getoetet', true, 'grathorn:1:2').stand), false, 'ein gewöhnliches Grathorn trägt nichts');
+});
+
+/** Ein Sieg am Wehr wie im Spiel: Adresse, `wehrsieg`, `{ ...alt, ...neu }` wie `standMit` in `main.tsx`, Speicherrunde. */
+const SPIELWEG = `
+  Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/' + process.argv[1]) });
+  const { wehrsieg } = await import('./src/spiel/wehrsieg.ts');
+  const { LOHN_AN, gleiterNachLohn } = await import('./src/spiel/regentenlohn.ts');
+  const { gleiterFrei } = await import('./src/spieler/gleiten.ts');
+  const { exportiere, importiere } = await import('./src/spiel/speicherformat.ts');
+  const { LEERER_STAND, ergaenzeStand } = await import('./src/spiel/spielstand.ts');
+  const alt = { ...LEERER_STAND, region: 'oental' };
+  const neu = wehrsieg({ id: 'flussvater', reinkulturen: ['a', 'b', 'c'] }, alt, { art: 'regulaer', sieg: true,
+    bericht: { sieg: true, markenLadung: null, gegner: [{ id: 'flussvater', ausgang: 'getoetet' }] } });
+  const r = importiere(exportiere({ ...alt, ...neu }).text, ergaenzeStand);
+  const frei = s => LOHN_AN ? gleiterNachLohn(s.regenten, s) : gleiterFrei(s.regenten);
+  console.log(JSON.stringify([frei({ ...alt, ...neu }), frei(r.stand), r.stand.regenten, r.stand.ohneGleiter ?? null]));`;
+for (const [adresse, soll] of [['?', [true, true, ['flussvater'], null]], ['?regentenlohn=1', [false, false, ['flussvater'], ['flussvater']]]] as const) {
+  test(`Sieg am Wehr mit der Adresse ${adresse}`, () => {
+    const aus = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', SPIELWEG, adresse], { encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(aus), soll);
+  });
+}
+
+test('Das Hauptprogramm speichert jeden Sieg als Ganzes', () => {
+  const haupt = readFileSync('src/main.tsx', 'utf8');
+  // Einzeln übernommene Felder verlören `ohneGleiter`, dann gäbe der Regent den Gleiter doch.
+  const danach = haupt.split('regentenfortschritt(').slice(1);
+  assert.equal(danach.length, 3);
+  for (const teil of danach) assert.match(teil.slice(0, 700), /\bsichere\(neu(, team)?\);/);
+  assert.match(haupt, /\.\.\.alt,\s*\.\.\.aenderung,/);
 });
 
 test('Alte Stände behalten den Gleiter und können ihn nicht verpassen', () => {
