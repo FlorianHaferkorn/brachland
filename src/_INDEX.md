@@ -159,6 +159,8 @@ owns: *.ts, *.tsx
 | `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. D905 Regenten21 · `kampfspiel` auch für die Netzprüfung am Wehr zugänglich. D1370 · zweite Farbkarte und Wasserfilm der Haut, Vorgabe, zurück mit `?welshaut=0`. |
 | `scenes/Flutholz.tsx` | D1367 (`?flut=1`): zeichnet das Treibholz aus den vorhandenen Stammmodellen, lässt es treiben, sich am Verhau stauen und beim Auslaufen aufsetzen; `Flutgang` senkt den Pegel und meldet die Spiegelebene. |
 | `scenes/Wehrbau.tsx` | D1780: zeichnet das Betonwehr in zwei Zügen (Beton, Stahl) mit Verwitterung nach Höhe und Lage; D1786: Stoff nach Seeseite und Rückseite getrennt, dazu ein Zug Wasserstrahlen, der mit dem Pegel versiegt, das Dachstück, das mit dem Wasser sinkt, und Triebe auf den Pfeilern |
+| `scenes/Schieberschluessel.tsx` | D1786: Schlüssel Nummer 3 liegt nach dem Sieg beim Fund am Stauwehr und kommt mit ihm in den Beutel |
+| `ui/Wehrkammer.tsx` | D1786, D1808: Hinweis an der Hüttentür, danach drei feste Raumbilder mit Licht, Werkstoffen und gemalter Glastafel; lädt erst mit der offenen Tür |
 | `scenes/Wehrhuette.tsx` | D1786: zeichnet das kleine Schieberhaus am Wehr (Putz mit Ziegelschäden, bemoostes Dach, blinde Scheiben, Schilder, Industriebildschirm); Beton und Stahl gehen in die Züge von `Wehrbau.tsx` |
 | `scenes/Welslang.tsx` | D1781: der lange Flussvater im Betonwehr (`?flut=1&welslang=1`): feste Lage, Kampfbewegungen, Sterben, Absinken mit dem Wasser, gedrehte Wasserebene |
 | `world/fuchslaeufe.ts` | D1054 · Hält beim ausgelieferten Fuchs den Ellbogen in jedem Schlüsselbild hinten, einmal je geladenem Clip. |
@@ -189,6 +191,7 @@ owns: *.ts, *.tsx
 | `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); Vorgabe seit D1363 (`KLEINTIERE_AN`). |
 | `spiel/erloesung.ts` | D1802: Regenten, Verhärtete und Tiere der Befallstufe 3 nur noch erlösen (`nurErloesbar`), Buchung an einer Stelle (`bucheErloesung`); nur mit `?erloesen=1`. |
 | `spiel/saetze.ts` | D1802: alte oder neue Sätze nach dem Schalter, für Inhaltsdateien (`satzfassung`) und feste Texte im Code (`textfassung`). |
+| `spiel/schieberhaus.ts` | D1786, D1808: zwei Türen am Wehr. Schlüssel Nummer 3 öffnet die Hütte, die Freigabe Wasser die Kammer; beides folgt aus dem gespeicherten Sieg. Nur mit `?regentenlohn=1` und `?wehrziel=1` zugleich. |
 | `spiel/regentenlohn.ts` | D1803: Gleiter vom verhärteten Grathorn am Quelltopf statt vom ersten Regenten, Freigaben der Klammer aus den Siegen; nur mit `?regentenlohn=1`. |
 | `spiel/wehrsieg.ts` | D1518 · Prüfung des Kampfberichts am Wehr, Lage des Regenten und Hinweis zu Lohn, Mark und Markenfassung mit `?kampfprobe=1`. |
 | `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf |
@@ -415,6 +418,7 @@ owns: *.ts, *.tsx
 | `spieler/gespraechskamera.ts` | D933: rein — Platz der nahen Gesprächskamera neben der eigenen Schulter und der Bogen dorthin, `?gespraechsnah=1`. Gesetzt in `scenes/Gespraechskamera.tsx`. `../tests/gespraechskamera.test.ts` |
 | `spieler/sprechen.ts` | D934: rein — Mundstellung aus den Buchstaben des gezeigten Satzes. Gesetzt in `spieler/lidschlag.ts`, nur mit `?gespraechsnah=1`. `../tests/sprechen.test.ts` |
 | `scenes/Gespraechsbild.tsx` | D825: misst Figuren und Fenster, setzt den Versatz der Kamera. |
+| `ton/kammerton.ts` | D1786, D1808: Türen, Schritte, Dröhnen und Tropfen unter der Hütte am Wehr, aus den vorhandenen Klängen |
 | `ton/stueckklang.ts` | D824: die erzeugten Klänge des Stücks (Wolf, Reinigen, Dorf, Mulde), auch offline renderbar. |
 | `ton/stueckton.ts` | D824: Wolf im Kampf über den Effekte-Bus; meldet, ob die Tiere ringsum schweigen. |
 | `ton/untertitel.ts` | D821: Melder für Geräusch-Untertitel, je Zeile eine Sperrzeit. Anzeige `ui/Untertitel.tsx`. |
@@ -535,6 +539,7 @@ owns: *.ts, *.tsx
 | `world/staubecken.ts` | D1028: Staubecken des Flussvaters (Vorgabe seit D1365, `?staubecken=0` zeigt den alten Bach): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. D1313: breitere Rinne für den grossen Flussvater; D1315: Fundstück ans Ufer versetzt. D1361: Vorgabe hängt an `WELSVORGABE` in `echt.ts`. D1366 (`?flut=1`): derselbe Bau mit dem Plan `flut` überschwemmt den Talboden. Ohne three.js. |
 | `world/wehrbau.ts` | D1780: Betonwehr am Riegel der Flut (`?flut=1`, `?wehr=0` ohne): Mauer, vier Pfeiler, drei Felder mit gehobenen Schützen, Steg, Winden, Geländer und Sperrkreise. Masse in `content/staubecken.json` `flut.wehr` |
 | `world/wehrziel.ts` | D1786: das Betonwehr nach den Zielbildern (`?flut=1&wehrziel=1`): runde Pfeiler mit ausgespültem Fuß, gebrochener Steg, Schützwinde, Schütztafel und Rohrgeländer als Stammstücke, Steine und Wasserstrahlen, Moosrand, Haseltriebe aus dem Strauchbestand, Ziegelflicken und ein Dachstück; Sperren aus `wehrbau.ts`, Maße in `content/staubecken.json` `flut.wehr.ziel` |
+| `world/wehrkammer.ts` | D1808: Netze und Blicke für Hütte innen, Vorraum mit Stahltür und Kammer (3,6 × 3,2 × 2,10 m) samt Stahltreppe mit zwölf Steigungen |
 | `world/wehrhuette.ts` | D1786 (`?flut=1&wehrziel=1`): kleines Schieberhaus statt des amtlichen Hauses: Netze, eigene Trefferkörper, Podest und Treppe, freies Wasser vor der Tür. Maße in `content/staubecken.json` `flut.wehr.ziel.huette` |
 | `world/wehrschilder.ts` | D1786: Blechtafel, Fischzählung in Handschrift, Industriebildschirm mit Leuchtdioden und die blaue Welle der VERIDIA als gezeichnete Stammstücke; Wortlaut aus Fundtext und Ortstexten |
 | `world/welslang.ts` | D1781: Ursprung des langen Flussvaters im mittleren Durchlass und Sperrkreise entlang seines Leibs |

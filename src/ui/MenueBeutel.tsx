@@ -3,6 +3,7 @@ import type { Kleidernaesse } from '../spiel/kleidung.js';
 import { STOFF_AN } from '../spiel/kleidung.js';
 import { GERAETEPROBE, AUSRUESTUNG_AN, WAFFENBAU_AN } from '../spiel/region.js';
 import { LOHN_AN } from '../spiel/regentenlohn.js';
+import { SCHIEBERHAUS, SCHIEBERHAUS_AN } from '../spiel/schieberhaus.js';
 import type { Gegenstand } from '../data/schema.js';
 import { ZEICHNUNGEN } from './kartenwissen.js';
 import { OBERFLAECHE } from './oberflaeche.js';
@@ -303,7 +304,7 @@ export function BeutelReiter({ beutel, gegenstaende, auswahl, onAuswahl, heilmit
           </button>
         )}
         <div ref={beschreibungsrahmen} className="feldbuch-beschreibungsrahmen">
-          <p ref={beschreibung} className="feldbuch-beschreibung">{(OBERFLAECHE ? aktiv.g.kurzbeschreibung : undefined) ?? FUNDTEXTE[aktiv.g.id] ?? aktiv.g.beschreibung}</p>
+          <p ref={beschreibung} className="feldbuch-beschreibung">{(OBERFLAECHE ? aktiv.g.kurzbeschreibung : undefined) ?? (SCHIEBERHAUS_AN && aktiv.g.id === SCHIEBERHAUS.schluessel ? undefined : FUNDTEXTE[aktiv.g.id]) ?? aktiv.g.beschreibung}</p>
         </div>
       </section>
     </div>

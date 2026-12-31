@@ -48,6 +48,8 @@ import { LICHTUNG_AN, lichteBaeume, stammfuss } from '../world/lichtung.js';
 import { baueSpuren, Spurkontext, Spurzeichnung } from './Fussspuren.js';
 import { fusslagen, modelltritte } from '../spiel/fussspuren.js';
 import { Bachsteg, Stuecksachen, STUECKSACHEN } from './Stuecksachen.js';
+import { Schieberschluessel } from './Schieberschluessel.js';
+import { SCHIEBERHAUS, SCHIEBERHAUS_AN } from '../spiel/schieberhaus.js';
 import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
@@ -3757,6 +3759,8 @@ function Mensch({ ortId, figur, blick, gang = 0, farben, ziel, hoeheAn, marke, a
 
 export type OrtsArt = 'zuflucht' | 'bewohner';
 export interface Ortsmarke {
+  /** D1786: eigene Reichweite in m und kein Zeichen in der Welt, für eine Tür, die am Bauwerk selbst zu sehen ist. */
+  ab?: number; stumm?: boolean;
   tuer?: [number, number, number];
   id: string; art: OrtsArt; position: [number, number, number];
   /** D864: Bewohner mit eigenem Tagesablauf. */
@@ -4722,7 +4726,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick, sich
       if (f && f.zu) continue;
       const [ox, oz] = f ? [f.x, f.z] : lage.current.get(o.id) ?? [o.position[0], o.position[2]];
       const d = Math.hypot(ox - p.x, oz - p.z);
-      if (d < beste && (!sicht || !auge || o.art !== 'bewohner' 
+      if (d < Math.min(beste, o.ab ?? ORT_AB) && (!sicht || !auge || o.art !== 'bewohner' 
         || nachsicht(o.id, ansprechbar({ kollision: sicht.kollision, boden: hoeheAn }, auge, { x: ox, z: oz }), gemeldet.current, dt))) { beste = d; naechster = o.id; }
     }
     // Nur bei Wechsel melden: sonst ein setState je Bild, solange man dasteht.
@@ -4731,7 +4735,7 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick, sich
 
   return (
     <>
-      {orte.map(o => (
+      {orte.map(o => o.stumm ? null : (
         <group key={o.id} position={o.position}>
           {o.art === 'zuflucht' ? (
             <>
@@ -7909,6 +7913,8 @@ export interface RegionsSzeneProps {
   onKoerper?: (art: 'sturz' | 'kaelte', leben: number) => void;
   /** Fundstellen in Weltkoordinaten (x, z) — die Szene kennt keine Texte. */
   fundstellen?: { id: string; ort: [number, number]; leseabstandAmBauwerk?: number }[];
+  /** D1786: Schlüssel Nummer 3 liegt beim Fund am Stauwehr. */
+  schluesselLiegt?: boolean; onSchluessel?: () => void;
   gelesen?: ReadonlySet<string>;
   onFund?: (id: string) => void;
   /** Zufluchten und Bewohner in Weltkoordinaten (x, z). */
@@ -8025,7 +8031,7 @@ export interface RegionsSzeneProps {
 export function RegionsSzene({
   welt: rohWelt, musterbau, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
-  regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
+  regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, schluesselLiegt, onSchluessel, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
   fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, kampfErloesen, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, kampfstellen, lagerstellen,
 }: RegionsSzeneProps) {
@@ -8444,12 +8450,14 @@ export function RegionsSzene({
   }, [welt, feld, regionsinhalt, lod2, bewohnt, moor, kollision]);
 
   const ortsmarken = useMemo<Ortsmarke[]>(
-    () => (orte ?? []).map(o => ({
+    () => [...(orte ?? []).map((o): Ortsmarke => ({
       id: o.id, art: o.art, figur: o.figur, blick: o.blick, gang: o.gang, farben: o.farben, abends: o.abends, abendweg: o.abendweg, tag: o.tag,
       tuer: hausbestand?.tueren.get(o.id),
       position: rastmarken?.get(o.id) ?? [o.ort[0], hoeheAufFlaeche(feld, o.ort[0], o.ort[1]), o.ort[1]],
     })),
-    [orte, feld, rastmarken, hausbestand],
+    // D1786: die Hüttentür am Wehr. Der Punkt liegt vor dem Blatt, sonst nähme die Wand die Sicht.
+    ...(SCHIEBERHAUS_AN && wehrhuette ? [{ id: SCHIEBERHAUS.id, art: 'bewohner' as const, ab: 2, stumm: true, position: [wehrhuette.tuer[0] - .25, wehrhuette.tuer[3], wehrhuette.tuer[1]] as [number, number, number] }] : [])],
+    [orte, feld, rastmarken, hausbestand, wehrhuette],
   );
 
   const start = useMemo<[number, number, number]>(() => {
@@ -8585,7 +8593,7 @@ export function RegionsSzene({
       {eimer && <Eimertraeger anschluss={eimer} ziel={ref} gier={gier} schritt={schritt} kampf={kampfFigur} imKampf={!!kampfplatz}
         hoeheAn={trittflaeche(feld).hoehe} />}
       {funde.length > 0 && (
-        <Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={AKTIONSBLICK_AN ? undefined : onFund} />
+        <><Fundstellen orte={funde} ziel={ref} gelesen={gelesen ?? LEER} onFund={AKTIONSBLICK_AN ? undefined : onFund} />{schluesselLiegt && <Schieberschluessel ort={funde.find(f => f.id === SCHIEBERHAUS.fund)?.position} hoehe={(x, z) => hoeheAufFlaeche(feld, x, z)} ziel={ref} gelesen={!!gelesen?.has(SCHIEBERHAUS.fund)} nimm={onSchluessel} />}</>
       )}
       {(ortsmarken.length > 0 || AKTIONSBLICK_AN) && (
         <Orte orte={ortsmarken} ziel={ref} onNah={onOrtNah}

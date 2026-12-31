@@ -180,6 +180,10 @@ export function umweltPegel(gesamt: number, umgebung: number, stumm: boolean): n
   return stumm ? 0 : Math.max(0, Math.min(1, gesamt / 100)) * Math.max(0, Math.min(1, umgebung / 100));
 }
 
+/** D1786: In einem Raum unter der Erde kommt weniger von draußen an. 1 ist der Pegel hinter einem Menü, gilt nur bei `still`. */
+let raumanteil = 1;
+export const stelleRaumanteil = (anteil: number): void => { raumanteil = anteil; };
+
 export function taktUmwelt(s: Umweltstand): void {
   const ctx = audiogeraet();
   if (!ctx || ctx.state !== 'running') return;
@@ -187,7 +191,7 @@ export function taktUmwelt(s: Umweltstand): void {
   const g = graph, e = einstellungen(), t = ctx.currentTime;
   const stumm = typeof document !== 'undefined' && document.hidden && e.wert('stumm-im-hintergrund') === true;
   const pegel = umweltPegel(Number(e.wert('lautstaerke-gesamt')), Number(e.wert('lautstaerke-umgebung')), stumm);
-  g.bus.gain.setTargetAtTime(pegel * (s.still ? 0.35 : 1), t, 0.4);
+  g.bus.gain.setTargetAtTime(pegel * (s.still ? 0.35 * raumanteil : 1), t, 0.4);
   const p = s.position;
   if (!p || pegel === 0) return;
   // Die Nahzone ist in wenigen Schritten durchquert. Die zwei Zweige

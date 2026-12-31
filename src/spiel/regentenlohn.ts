@@ -3,7 +3,7 @@
  *
  * Der Gleiter liegt beim verhärteten Grathorn am Quelltopf (D391), nicht mehr beim ersten Regenten. Der Lohn eines
  * Regenten ist eine Freigabe für die Klammer: der Flussvater gibt Wasser. Sie folgt aus dem Sieg und wird nicht
- * gespeichert (D56). Türen, die sie öffnet, gibt es im Spiel noch nicht.
+ * gespeichert (D56). Sie öffnet die Stahltür unter der Hütte am Wehr (`schieberhaus.ts`, D1808).
  *
  * Nur mit `?regentenlohn=1`, Vorgabe aus. Dann steht auch das Grathorn dort, ohne `?verhaertete=1`. Wer einen Regenten
  * nach der alten Regel besiegt hat, behält den Gleiter: Nur Siege mit dem Schalter stehen in `stand.ohneGleiter`.

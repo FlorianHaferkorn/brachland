@@ -121,6 +121,8 @@ import { padTaste } from './ui/eingabeart.js';
 import { aktionenVon, tastenVon } from './spieler/eingabe.js';
 import { MARIONETTE, marionettenLage } from './spiel/befall.js';
 import { LOHN, LOHN_AN, gleiterNachLohn } from './spiel/regentenlohn.js';
+import type { Kammersteuerung } from './ui/Wehrkammer.js';
+import { huetteOffen, kammerOffen, nimmSchluessel, SCHIEBERHAUS, SCHIEBERHAUS_AN, schluesselLiegt } from './spiel/schieberhaus.js';
 import { istVerhaertet, verhaerteteIn, verhaerteterZu } from './spiel/verhaertete.js';
 import { GEGNER_ARTEN, wildbegegnungsArt, type GegnerArt } from './kampf/gegnerregister.js';
 import { neuerKampfabschluss, type Kampfabschluss, type Kampfmeldung } from './kampf/kampfabschluss.js';
@@ -205,6 +207,9 @@ const AUFNAHMEBRUECKE = brueckeAktiv(typeof location === 'undefined' ? '' : loca
 /** D801: Ort der Entscheidung, Vorgabe aus (`content/enden.json` `aktiv`, zur Probe `?enden=1`). */
 const ENDORT: Ort | null = endenAktiv(ENDEN, typeof location === 'undefined' ? '' : location.search) && ENDEN.ort.region === AKTIVE_REGION
   ? { id: ENDEN.ort.id, region: ENDEN.ort.region, art: 'bewohner', name: ENDEN.ort.name, ort: ENDEN.ort.ort, blick: ENDEN.ort.blick, text: ENDEN.ort.still } : null;
+/** D1786: Tür der Hütte am Wehr. Kein Ort im Register, sie steht weder auf der Karte noch im Heft. */
+const SCHIEBERORT: Ort | null = SCHIEBERHAUS_AN && AKTIVE_REGION === SCHIEBERHAUS.region
+  ? { id: SCHIEBERHAUS.id, region: SCHIEBERHAUS.region, art: 'bewohner', name: SCHIEBERHAUS.name, ort: FRAGMENTE.get(SCHIEBERHAUS.fund)!.ort, text: SCHIEBERHAUS.zu.text } : null;
 /**
  * Kampf Stufe 1 (ADR-0007): `?kampf=1` stellt zwei Übungsgegner vor den
  * Startpunkt. Hinter einem Schalter, bis Fassade und Gegnerbestand stehen.
@@ -287,6 +292,8 @@ function lagerOffen(st: Spielstand, id: string): boolean {
 const LAGER_PROBE = new URLSearchParams(location.search).has('lager');
 /** D181: Messadresse `?zuflucht=<ort>` — gilt als letzte Zuflucht, damit das Aufwachen prüfbar ist. */
 const ZUFLUCHT_PROBE = LAGER_PROBE ? new URLSearchParams(location.search).get('zuflucht') : null;
+/** D1786: lädt erst mit der offenen Tür. */
+const Wehrkammer = lazy(() => import('./ui/Wehrkammer.js'));
 const Figureneditor = FIGURENEDITOR ? lazy(() => import('./ui/Figureneditor.js')) : HeldEditor;
 const HELD_EDITOR = new URLSearchParams(location.search).get('held') === 'editor';
 
@@ -470,6 +477,8 @@ function App() {
   const [erstsatz, setErstsatz] = useState<string>();
   const ortknopf = useRef<HTMLButtonElement>(null);
   const ortdialog = useRef<HTMLDivElement>(null);
+  /** D1786: Räume unter der Hütte am Wehr. Esc und B gehen dort einen Raum zurück. */
+  const kammersteuerung = useRef<Kammersteuerung>(null);
   const aufwachdialog = useRef<HTMLDivElement>(null);
   const protokollknopf = useRef<HTMLButtonElement>(null);
   const eimerknopf = useRef<HTMLButtonElement>(null);
@@ -572,12 +581,12 @@ function App() {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
       kannOeffnen: () => !!aktionsknopf(),
       oeffne: () => aktionsknopf()?.click(),
-      ueberspringe: () => { const lief = einblick.beende(); if (lief) endeEinblick(); return lief; },
+      ueberspringe: () => { if (kammersteuerung.current?.ueberspringe()) return true; const lief = einblick.beende(); if (lief) endeEinblick(); return lief; },
       schliesse: () => {
         if (aufwachdialog.current) return;
         if (regententasten.aktiv()) schliesseRegentenwahl();
         else if (reisetasten.aktiv()) brichReiseAb();
-        else schliesseOrtsfenster();
+        else if (!kammersteuerung.current?.zurueck()) schliesseOrtsfenster();
       },
       fokus: ortfokus,
       regentenPad: {
@@ -999,7 +1008,7 @@ function App() {
     [`wanderfigur-${f.id}`, { name: f.name, gespraech: f.gespraech, platz: `station-${i + 1}` }])), [figurStationen]);
   /** Ort oder Wanderfigur zu einer ID aus der Szene. */
   const ortVon = useCallback((id: string | null): Ort | undefined =>
-    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) ?? (ENDORT?.id === id ? ENDORT : undefined) : undefined), [figurOrte]);
+    (id ? ORTE.get(id) ?? figurOrte.find(o => o.id === id) ?? (ENDORT?.id === id ? ENDORT : SCHIEBERORT?.id === id ? SCHIEBERORT : undefined) : undefined), [figurOrte]);
 
   /**
    * Zufluchten und Bewohner in Weltkoordinaten.
@@ -1509,6 +1518,14 @@ function App() {
     sichere(fund.stand, teamRef.current);
     if (Object.keys(fund.genommen).length) setQuittung(alt => ({ text: `${alt ? `${alt.text} · ` : ''}Mitgenommen: ${mengentext(fund.genommen)}` }));
   }, [fragment, stand?.fragmente, stand?.beutel, sichere]);
+  // D1786: Schlüssel Nummer 3, beim Fund am Stauwehr. Auch ohne `?funde=1`.
+  const nimmSchieberschluessel = useCallback(() => {
+    const s = standRef.current, fund = s && nimmSchluessel(s, GEGENSTAENDE);
+    if (!fund) return;
+    standRef.current = { ...s!, ...fund.stand };
+    sichere(fund.stand, teamRef.current);
+    if (Object.keys(fund.genommen).length) setQuittung(alt => ({ text: `${alt ? `${alt.text} · ` : ''}Mitgenommen: ${mengentext(fund.genommen)}` }));
+  }, [sichere]);
   // Der Träger ist getötet oder gereinigt: Die Meldung an die Reviere sagt, wo.
   const begegnungen = stand?.begegnungen, draussen = stand?.buendel;
   useEffect(() => {
@@ -1562,6 +1579,8 @@ function App() {
    * seinen Wert.
    */
   const oeffneOrt = useCallback((id: string) => {
+    // Eine Tür ist kein besuchter Ort: nichts im Stand vermerken.
+    if (id === SCHIEBERORT?.id) { setErstsatz(undefined); setBlicktHinein(false); setOrtOffen(id); return; }
     const bisher = standRef.current;
     setErstsatz(bisher && !MESSADRESSE && !STUECK ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
     setBlicktHinein(beginneEinblick(id));
@@ -2379,7 +2398,7 @@ function App() {
   // Schon vor der Tür derselbe Spind wie drinnen, sonst baute das Eintreten den Raum neu.
   const stubenspind = spindImSpiel && stand ? tauchzeugSpind(stubenort?.id, stand) : undefined;
   // D1748: Bei einer Person im Freien läuft das Bild weiter wie im Gespräch, sonst könnte sich der Blick nicht drehen.
-  const blickort = ORTSBLICK && innenOrt?.art === 'bewohner' && !bewohner.offen && !zeigtRaum ? innenOrt.id : null;
+  const blickort = ORTSBLICK && innenOrt !== SCHIEBERORT && innenOrt?.art === 'bewohner' && !bewohner.offen && !zeigtRaum ? innenOrt.id : null;
   const kalendertag = SONNENSTAND_AN ? (SPIELUHR_AN ? Math.floor(UHR.stand) : lichttag.current) : 0;
   const kampfTeam: Team = { kaempfer: team, aktiv: Math.max(0, team.findIndex(k => k.kp > 0)) };
 
@@ -2427,6 +2446,7 @@ function App() {
         tauchluft={tauchluft} tauchlage={tauchlage}
         onKoerper={(art, leben) => koerperFolgeMelden(art, leben, weltKampf)}
         fundstellen={fundstellen}
+        schluesselLiegt={!MESSADRESSE && !!stand && schluesselLiegt(stand)} onSchluessel={nimmSchieberschluessel}
         gelesen={gelesen}
         onFund={findeFragment}
         orte={marken}
@@ -2748,13 +2768,13 @@ function App() {
               if (!orttasten.beginne()) return;
               ortRueckkehr.current = ortAngebot.id;
               oeffneOrt(ortAngebot.id);
-              if (!eintreten) bewohner.sprichAn(ortAngebot.id);
+              if (!eintreten && ortAngebot !== SCHIEBERORT) bewohner.sprichAn(ortAngebot.id);
             }} className="brach-knopf haupt" style={{
               position: 'fixed', left: '50%', transform: 'translateX(-50%)',
               bottom: 'calc(env(safe-area-inset-bottom, 8px) + 76px)', zIndex: 20,
             }}>
               {AKTIONSBLICK_AN && ortAngebot.art === 'bewohner' && ortAngebot.name + ' · '}
-              {eintreten ? 'Eintreten' : ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
+              {ortAngebot === SCHIEBERORT ? (huetteOffen(stand) ? SCHIEBERHAUS.huette : SCHIEBERHAUS.zu).knopf : eintreten ? 'Eintreten' : ortAngebot.art === 'fund' ? 'Lesen' : ortAngebot.art === 'zuflucht' ? 'Rasten' : 'Ansprechen'}
               <span aria-hidden="true" className="brach-taste"> · {pad ? padTaste('interagieren') : ortsTastenhinweis()}</span>
             </button>
           )}
@@ -2768,7 +2788,8 @@ function App() {
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
             onSchliessen={schliesseOrtsfenster} />}
-          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && !blicktHinein && (
+          {ortOffen && innenOrt && innenOrt === SCHIEBERORT && <Suspense fallback={null}><Wehrkammer ref={ortdialog} steuerung={kammersteuerung} huette={huetteOffen(stand)} kammer={kammerOffen(stand)} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={regionGeheilt} onSchliessen={schliesseOrtsfenster} /></Suspense>}
+          {ortOffen && innenOrt && innenOrt !== ENDORT && innenOrt !== SCHIEBERORT && !bewohner.offen && !blicktHinein && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}

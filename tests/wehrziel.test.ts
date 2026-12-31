@@ -22,7 +22,7 @@ test('Der Schalter ist ohne Angabe aus und braucht Flut und Betonwehr', () => {
 test('Kein Beton im Durchlass, die Mauer steckt im Boden, der Pfeilerfuss bricht nur nach innen aus', () => {
   for (let i = 0; i < beton.length; i += 3) { const [a, b, c] = beton.slice(i, i + 3) as [Vector3, Vector3, Vector3], z = (a.z + b.z + c.z) / 3; assert(!(W.felder.some(m => Math.abs(z - m) < halb - .01) && Math.min(a.y, b.y, c.y) < S + .3), `Beton im Durchlass bei ${z.toFixed(2)}`); }
   for (let z = W.nord + .1; z < W.sued; z += .5) { const unten = Math.min(...beton.filter(p => Math.abs(p.z - z) < 5.5).map(p => p.y)); for (const ab of [-W.dick / 2, W.dick / 2]) assert(boden(X + ab, z) > unten, `Luft unter der Mauer bei z ${z}`); }
-  const bruch = ziel.beton.getAttribute('bruch'); let tief = 0; for (let i = 0; i < bruch.count; i++) if (bruch.getX(i) > .3) { tief++; assert(beton[i]!.x > X + .5 && beton[i]!.y < S, 'freier Zuschlag auf der Seeseite'); } assert(tief > 100, 'Der Fuss ist nicht ausgespült');
+  const bruch = ziel.beton.getAttribute('bruch'); let tief = 0; for (let i = 0; i < bruch.count; i++) if (bruch.getX(i) > .3 && bruch.getX(i) < 2.5 /* 3 ist Moos auf der Krone */) { tief++; assert(beton[i]!.x > X + .5 && beton[i]!.y < S, 'freier Zuschlag auf der Seeseite'); } assert(tief > 100, 'Der Fuss ist nicht ausgespült');
 });
 
 test('Trefferkörper bleiben: Sperren wie ohne Schalter, tiefes neues Holz liegt am alten Verhau', () => {
@@ -68,7 +68,7 @@ test('Winde: ein Stammstück, dreimal aufgestellt, in der Mitte gesackt; Aufwand
   const w = Z.bruch.kipp * Math.PI / 180, fuss = [-.45, 1.55].map(z => decke - Z.bruch.winde - z * Math.sin(w) - ziel.unterkante(mitte - .95 + z) - Z.tafelmitte.hoch); assert(Math.min(...fuss) > -.03 && Math.min(...fuss) < .06, `Winde und Tafel: ${fuss}`);
   const gruen = ziel.bewuchs.map(({ art, lage }) => { const o = new Vector3().setFromMatrixPosition(lage); assert(art < 3 && Math.abs(o.z - mitte) > halb, 'Busch im mittleren Feld'); return landschaftsStrauchGeometrie(STRAUCH_BEGINN + art, 'fern').index!.count / 3; });
   assert.equal(STRAUCHARTEN[0]!.name, 'Hasel');
-  const zahl = [ziel.beton, ziel.stahl, ziel.steine, ziel.dach].reduce((s, q) => s + q.getAttribute('position').count / 3, 0) + gruen.reduce((s, n) => s + n, 0); assert(zahl < 9000, `${zahl} Dreiecke`);
+  const zahl = [ziel.beton, ziel.stahl, ziel.steine, ziel.dach].reduce((s, q) => s + q.getAttribute('position').count / 3, 0) + gruen.reduce((s, n) => s + n, 0); assert(zahl < 10500 /* D1786, Farbrunde: davon rund 1500 für die Moospolster auf vier Pfeilern */, `${zahl} Dreiecke`);
   for (const q of [ziel.beton, ziel.stahl, ziel.steine, ziel.strahlen, ziel.dach]) for (const a of ['position', 'normal', 'uv']) for (const w of q.getAttribute(a).array) assert(Number.isFinite(w), a);
   assert(Math.min(...stahl.map(p => p.y)) > 40);
 });

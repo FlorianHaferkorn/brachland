@@ -78,7 +78,7 @@ export function neueNachsicht() {
   };
 }
 
-type Ortsmarke = { id: string; tuer?: readonly [number, number, number]; position: readonly [number, number, number]; tag?: unknown };
+type Ortsmarke = { id: string; ab?: number; tuer?: readonly [number, number, number]; position: readonly [number, number, number]; tag?: unknown };
 interface Blicklage extends Sicht {
   spieler: Punkt;
   augenTiefer: number;
@@ -131,7 +131,7 @@ export function waehleAktion(l: Blicklage, vorher: NaheAktion): NaheAktion {
     if (f?.zu) continue;
     const gang = l.unterwegs.get(o.id);
     pruefe(o.id, f?.x ?? gang?.[0] ?? o.position[0], f?.z ?? gang?.[1] ?? o.position[2],
-      f || gang ? undefined : o.position[1], A.zielhoehe, l.ortAb);
+      f || gang ? undefined : o.position[1], A.zielhoehe, o.ab ?? l.ortAb);
   }
   for (const f of l.funde) {
     if (l.gelesen.has(f.id)) continue;

@@ -45,7 +45,7 @@ function betonstoff(spiegel: number, ziel?: Zielstoff): THREE.MeshStandardMateri
 interface Zielstoff { achse: number; deck: number; flicken: Wehrziel['flicken'] }
 /**
  * D1786: Seeseite und Rückseite altern verschieden. Vorn stehen Algen am Wasserstand und darunter, hinten liegt das grüne Band tiefer, wo die Strahlen spritzen, und
- * darunter ist der Beton ausgespült: gerundeter Zuschlag in dunklem Mörtel. `bruch`: 0 Beton, 1 Zuschlag, 2 Flussstein. Auf Pfeilern und Stegkante hängt Moos in
+ * darunter ist der Beton ausgespült: gerundeter Zuschlag in dunklem Mörtel. `bruch`: 0 Beton, 1 Zuschlag, 2 Flussstein, 3 Moospolster. Auf Pfeilern und Stegkante hängt Moos in
  * Fransen herab, und an wenigen Stellen ist der Putz über alten Ziegelflicken abgeplatzt.
  */
 function nachZielbild(s: { vertexShader: string; fragmentShader: string }, spiegel: number, { achse, deck, flicken }: Zielstoff) {
@@ -53,7 +53,7 @@ function nachZielbild(s: { vertexShader: string; fragmentShader: string }, spieg
   s.vertexShader = s.vertexShader.replace('varying vec3 vWehr, vWehrN;', 'varying vec3 vWehr, vWehrN; attribute float bruch; varying float vBruch;').replace('vWehrN = normal;', 'vWehrN = normal; vBruch = bruch;');
   setze('varying vec3 vWehr, vWehrN;', `varying vec3 vWehr, vWehrN; varying float vBruch;
 vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(float(x),float(y),float(z)),q=i+g; float n=dot(q,vec3(1.,57.,113.)); vec3 o=fract(sin(vec3(n,n+17.3,n+41.7))*43758.5453); float d=length(g+o*.8+.1-f); if(d<a){ b=a; a=d; k=o.x; } else if(d<b) b=d; } return vec2(b-a,k); }`);
-  setze('float alge = smoothstep(.55+.5*gross,-.1,h)*smoothstep(-5.,-.4,h);', `float hinten = smoothstep(-.3,.9,vWehr.x-${achse.toFixed(2)}), fluss = step(1.5,vBruch), roh = clamp(vBruch,0.,1.)*(1.-fluss);
+  setze('float alge = smoothstep(.55+.5*gross,-.1,h)*smoothstep(-5.,-.4,h);', `float hinten = smoothstep(-.3,.9,vWehr.x-${achse.toFixed(2)}), moosig = step(2.5,vBruch), fluss = step(1.5,vBruch)*(1.-moosig), roh = clamp(vBruch,0.,1.)*(1.-fluss)*(1.-moosig);
         float alge = mix(smoothstep(.75+.7*gross,.02,h+.5*(wehrN(vec2(laengs*3.7,2.))-.5)), smoothstep(-.5+.7*gross,-1.2+.5*gross,h)*mix(.45,1.,smoothstep(-3.4,-1.9,h)), hinten)*(1.-fluss)*(1.-.75*roh);
         float gischt = hinten*smoothstep(-1.9,-3.2,h), schlamm = (1.-hinten)*(1.-steil)*smoothstep(-.25,-.9,h)*(1.-fluss)*(.5+.5*wehrN(vWehr.xz*2.7));
         { float lage = abs(fract(vWehr.y/.5)-.5), naht = smoothstep(.475,.497,lage)*steil*(1.-roh), stoss = smoothstep(.485,.499,abs(fract(laengs/1.55+.37*floor(vWehr.y/.5))-.5))*steil*(1.-roh);
@@ -66,9 +66,10 @@ vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(i
         ${flicken.map(([x, y, z, b, hh]) => `zd = (vec3(vWehr.x,(reihe+.5)*.083,(floor(zq)+.5-.5*mod(reihe,2.))*.26)-vec3(${zahl(x)},${zahl(y)},${zahl(z)}))/vec3(.6,${zahl(hh)},${zahl(b)}); ziegel = max(ziegel, 1.-smoothstep(.70,.80,length(zd)+.9*(wehrH(vec2(floor(zq),reihe))-.5)*.7+.5*(wehrN(vWehr.zy*9.)-.5)));`).join('\n        ')}
         if (ziegel > .01) { vec2 zf = vec2(fract(zq)*.26,fract(vWehr.y/.083)*.083); float stein = smoothstep(.0,.012,min(min(zf.x,.26-zf.x),min(zf.y,.083-zf.y))-.004), zt = wehrH(vec2(floor(zq),reihe));
           vec3 rot = mix(vec3(.135,.058,.040),vec3(.225,.108,.070),zt)*(.75+.5*gross); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.17,.155,.13),rot,stein)*(1.-.5*alge), ziegel); }
-        float franse = wehrN(vec2(vWehr.x*2.1+vWehr.z*2.1,1.7))*.55+wehrN(vec2((vWehr.x-vWehr.z)*7.3,vWehr.y*.8))*.45, mooskopf = smoothstep(${zahl(deck)}-.04-.62*franse*franse,${zahl(deck)}+.03-.42*franse*franse,vWehr.y)*(1.-fluss)*mix(.55,1.,steil), polster = wehrN(vec2(vWehr.x+vWehr.y,vWehr.z+vWehr.y)*9.);
+        diffuseColor.rgb *= mix(vec3(.60,.61,.63), vec3(1.), fluss)*(1.-.30*steil*smoothstep(.52,.85,wehrN(vec2(laengs*.9+3.,vWehr.y*.21)))*(1.-fluss)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.75,1.7,1.6), roh*.75);
+        float franse = wehrN(vec2(vWehr.x*2.1+vWehr.z*2.1,1.7))*.55+wehrN(vec2((vWehr.x-vWehr.z)*7.3,vWehr.y*.8))*.45, mooskopf = smoothstep(${zahl(deck)}-.06-1.15*franse*franse,${zahl(deck)}+.03-.80*franse*franse,vWehr.y)*(1.-fluss)*mix(.55,1.,steil); mooskopf = max(mooskopf, moosig); float polster = wehrN(vec2(vWehr.x+vWehr.y,vWehr.z+vWehr.y)*9.);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045,.058,.016),vec3(.150,.165,.045),polster), mooskopf*.92);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105,.083,.052)*(.7+.6*gross), schlamm*.8); diffuseColor.rgb *= 1.-.30*gischt; wehrNass = clamp(max(max(lauf*.8, alge), gischt*.9),0.,1.);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105,.083,.052)*(.7+.6*gross), schlamm*.8); diffuseColor.rgb *= 1.-.30*gischt; wehrNass = clamp(max(max(lauf*.8, alge), gischt*.9)+.22*steil,0.,1.);`);
 }
 /** D1786: Wasser zwischen den Stämmen, nur auf der trockenen Seite. Fällt der See unter den Austritt, versiegt der Strahl. Ein Aufruf für alle Strahlen samt Gischt. */
 function strahlstoff(spiegel: number) {
@@ -95,11 +96,11 @@ function stahlstoff(ziel = false, tuer?: Wehrhuette['tuer']): THREE.MeshStandard
   if (!ziel) { m.customProgramCacheKey = () => 'wehr-stahl-1780'; return m; }
   // Türblatt der Hütte: blaugrauer Lack wie im Zielbild, Rost nur in Flecken und Läufern, ohne die Rippen des Schützenblechs.
   const f = (n: number) => n.toFixed(3), lack = !tuer ? '' : `
-        if (abs(vWehr.x-${f(tuer[0])})<.13 && abs(vWehr.z-${f(tuer[1])})<${f(tuer[2])}) { float platz = smoothstep(.57,.66,wehrN(vWehr.zy*vec2(4.6,3.1)+9.)*.42+wehrN(vWehr.zy*13.)*.36+wehrN(vWehr.zy*31.)*.22+.05*laeufer+.13*smoothstep(.55,0.,vWehr.y-${f(tuer[3])})); diffuseColor.rgb = mix(mix(vec3(.052,.066,.072),vec3(.088,.104,.108),wehrN(vWehr.zy*vec2(9.,1.6))), mix(vec3(.070,.036,.022),vec3(.120,.060,.032),fleck), platz); }`;
+        if (abs(vWehr.x-${f(tuer[0])})<.13 && abs(vWehr.z-${f(tuer[1])})<${f(tuer[2])}) { float platz = smoothstep(.57,.66,wehrN(vWehr.zy*vec2(4.6,3.1)+9.)*.42+wehrN(vWehr.zy*13.)*.36+wehrN(vWehr.zy*31.)*.22+.05*laeufer+.13*smoothstep(.55,0.,vWehr.y-${f(tuer[3])})); diffuseColor.rgb = mix(mix(vec3(.052,.066,.072),vec3(.088,.104,.108),wehrN(vWehr.zy*vec2(9.,1.6))), mix(vec3(.046,.030,.023),vec3(.092,.052,.033),fleck), platz); }`;
   const alt = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { alt.call(m, s, r); const a = 'vec3(1.12,.90,.74),wehrR);'; if (!s.fragmentShader.includes(a)) throw new Error('Wehrstahl: Einsatzstelle fehlt');
     s.fragmentShader = s.fragmentShader.replace(a, `${a}
       { float hell = clamp(dot(diffuseColor.rgb,vec3(.333))/.10,.45,1.7), fleck = wehrN(vWehr.zy*vec2(1.7,1.3)+4.)*.55+wehrN(vWehr.zy*vec2(5.3,3.1))*.30+wehrN(vWehr.zx*8.)*.15, laeufer = smoothstep(.55,.8,wehrN(vec2(vWehr.z*7.+vWehr.x*3.,vWehr.y*.5)));
-        float rost = clamp(smoothstep(.40,.62,fleck)+.45*laeufer,0.,1.); diffuseColor.rgb = mix(vec3(.105,.094,.084), mix(vec3(.105,.046,.024),vec3(.185,.082,.038),fleck), rost)*mix(1.,hell,.4);${lack} }`); };
+        float rost = clamp(smoothstep(.36,.60,fleck)+.45*laeufer,0.,1.), frisch = smoothstep(.60,.74,wehrN(vWehr.zy*vec2(3.7,2.9)+17.)*.55+wehrN(vWehr.zy*11.)*.30+wehrN(vWehr.zx*23.)*.15); diffuseColor.rgb = mix(mix(vec3(.056,.055,.056), mix(vec3(.036,.025,.020),vec3(.072,.047,.034),fleck), rost), vec3(.135,.070,.038), frisch*.62)*mix(1.,hell,.45);${lack} }`); };
   m.customProgramCacheKey = () => `wehr-stahl-1786${lack}`; return m;
 }
 

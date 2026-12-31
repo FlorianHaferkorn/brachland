@@ -1800,6 +1800,55 @@
       ],
       "alt": [],
       "fremd": []
+    },
+    {
+      "id": "stahltuer",
+      "auch": [
+        "kammertuer"
+      ],
+      "stamm": "src/world/wehrkammer.ts#stahltuer",
+      "varianten": [
+        "Öffnungswinkel"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "leitpult",
+      "auch": [
+        "bedienpult"
+      ],
+      "stamm": "src/world/wehrkammer.ts#leitpult",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "netzschrank",
+      "auch": [
+        "serverschrank"
+      ],
+      "stamm": "src/world/wehrkammer.ts#netzschrank",
+      "varianten": [
+        "Ort"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "netzstuhl",
+      "auch": [
+        "drehstuhl",
+        "buerostuhl"
+      ],
+      "stamm": "src/world/wehrkammer.ts#netzstuhl",
+      "varianten": [
+        "Lage"
+      ],
+      "alt": [],
+      "fremd": []
     }
   ]
 }

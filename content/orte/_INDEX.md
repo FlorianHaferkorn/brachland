@@ -40,6 +40,7 @@ owns: *.json
 | `filzenkontor-schreiberin.json` | bewohner | **Fahlmoos** (D800): Die Schreiberin am Filzenkontor, das Erbe. Gibt `die-zweite-anlage` → `ein-haken-hinter-drei` |
 | `torfstadel.json` | zuflucht | **Fahlmoos** (D248): Torfstadel am Filzenrand (OSM „Torfstadel“), Aufwachpunkt 4,1 m vor der Wand. D611 versetzt den Rastpfahl sechs Meter nach Süden. Wegbeschreibung zu Hinterauer |
 | `schuppen-nordufer/tauchzeug-spind.json` | Ortsaktion | D646 · Werksspind am Nordufer vor und nach der Freigabe. |
+| `schieberhaus/tuer.json` | Ortsaktion | D1786 · Zwei Türen am Wehr: Hinweis an der abgesperrten Hütte, Knöpfe für Hütte, Vorraum und Kammer. Nur mit `?regentenlohn=1` und `?wehrziel=1`. |
 | `torfstadel/uebergang.json` | Wegbeschreibung | D692 · Rückweg ab Stadel und Südrand. D673 · Vom Werkstor zum Nordrand und vom Moor zur Kirche. |
 | `torfstadel/wandel.json` | Orts- und Rasttexte | D674 · Was sich mit der Heilung in den Filzen ändert. |
 | `torfstadel/ankunft.json` | Wegbeschreibung | Reguläre Anreise zum Torfstadel vor dem ersten Ortsbesuch. |
