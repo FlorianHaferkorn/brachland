@@ -2366,6 +2366,8 @@ function App() {
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
   const stubenbild = zeigtRaum && hatStubenbild(innenOrt?.id);
   const stubenort = zeigtRaum ? innenOrt : ortVon(vorbau);
+  // Schon vor der Tür derselbe Spind wie drinnen, sonst baute das Eintreten den Raum neu.
+  const stubenspind = spindImSpiel && stand ? tauchzeugSpind(stubenort?.id, stand) : undefined;
   // D1748: Bei einer Person im Freien läuft das Bild weiter wie im Gespräch, sonst könnte sich der Blick nicht drehen.
   const blickort = ORTSBLICK && innenOrt?.art === 'bewohner' && !bewohner.offen && !zeigtRaum ? innenOrt.id : null;
   const kalendertag = SONNENSTAND_AN ? (SPIELUHR_AN ? Math.floor(UHR.stand) : lichttag.current) : 0;
@@ -2749,7 +2751,7 @@ function App() {
             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
           {stubenort && <Stube key={stubenort.id} gezeigt={zeigtRaum} ort={stubenort} standhaltung={STAND_AN ? BEWOHNER.get(stubenort.id)?.standhaltung : undefined} tageszeit={tageszeit} kalendertag={kalendertag}
-            geheilt={regionGeheilt} spindOffen={spind?.offen} einblick={hatEinblick(stubenort.id) ? einblick : undefined} nah={endeEinblick} />}
+            geheilt={regionGeheilt} spindOffen={stubenspind?.offen} einblick={hatEinblick(stubenort.id) ? einblick : undefined} nah={endeEinblick} />}
           {blickort !== null && <Ortsblick id={blickort} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}

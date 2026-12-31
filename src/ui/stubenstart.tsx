@@ -6,7 +6,7 @@
  * Hier zeichnet die Leinwand zunächst nicht. Erst wenn alles hängt, übersetzt `uebersetze` nebenher, einige verborgene Bilder
  * legen Schatten und Bilder auf die Karte, dann erscheint alles zusammen. Bis dahin bleibt das Spielbild stehen.
  */
-import { Component, useEffect, useRef, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { uebersetze } from '../scenes/vorladen.js';
@@ -14,6 +14,8 @@ import { naechstesBild } from '../world/stubenbau.js';
 
 /** Setzung der Leitung: Danach erscheint, was fertig ist. */
 export const STUBENFRIST_MS = 8000;
+/** So lange darf ein Raum, der vor der Tür nicht fertig wurde, nach dem Eintreten noch bauen. Setzung nach dem Ziel „unter 2 s“. */
+export const NACHFRIST_MS = 2000;
 const VERBORGENE_BILDER = 2;
 /** Werkstoffe je verborgenem Bild. Setzung: Rund 60 in der Wirtsstube sind so in einer halben Sekunde durch. */
 const SORTEN_JE_BILD = 2;
@@ -29,15 +31,22 @@ export function baueStubenmeldung(mitPerson: boolean): Stubenmeldung {
   return { raum, person, raumDa, personDa };
 }
 
-/** Wartet auf Raum, Person und Programme, höchstens bis zur Frist. `false`: vorher geschlossen. */
-export async function warteAufStube(m: Stubenmeldung, programme: () => Promise<unknown>, abbruch: AbortSignal, frist = STUBENFRIST_MS): Promise<boolean> {
+/**
+ * Wartet auf Raum, Person und Programme, höchstens bis zur Frist. `false`: vorher geschlossen.
+ * Vor der Tür drängt nichts, dort gilt keine Frist: Ein halb fertiger Raum gälte sonst als fertig, und beim Eintreten fiele der Rest auf
+ * einen Schlag an. `eingetreten` startet sie; was seit dem Beginn verstrich, zählt mit, die Nachfrist bleibt in jedem Fall.
+ */
+export async function warteAufStube(m: Stubenmeldung, programme: () => Promise<unknown>, abbruch: AbortSignal, frist = STUBENFRIST_MS, eingetreten?: Promise<void>): Promise<boolean> {
   if (abbruch.aborted) return false;
-  let uhr: ReturnType<typeof setTimeout> | undefined, ende!: () => void;
-  const schluss = new Promise<void>(ok => { ende = ok; uhr = setTimeout(ok, frist); abbruch.addEventListener('abort', ende, { once: true }); });
+  let uhr: ReturnType<typeof setTimeout> | undefined, ende!: () => void, vorbei = false;
+  const beginn = performance.now();
+  const schluss = new Promise<void>(ok => { ende = ok; abbruch.addEventListener('abort', ende, { once: true }); });
+  if (eingetreten) void eingetreten.then(() => { if (!vorbei) uhr = setTimeout(ende, Math.max(frist - (performance.now() - beginn), Math.min(frist, NACHFRIST_MS))); });
+  else uhr = setTimeout(ende, frist);
   const alles = Promise.all([m.raum, m.person]).then(() => abbruch.aborted ? undefined : programme())
     .catch(f => { console.warn('Stube ohne Vorlauf', f); });
   await Promise.race([alles, schluss]);
-  clearTimeout(uhr); abbruch.removeEventListener('abort', ende);
+  vorbei = true; clearTimeout(uhr); abbruch.removeEventListener('abort', ende);
   return !abbruch.aborted;
 }
 
@@ -132,12 +141,14 @@ export function teileWerkstoffe(szene: THREE.Object3D): (() => void)[] {
 export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: Stubenmeldung; stufe: Stubenstufe; setze: (s: Stubenstufe) => void; gezeigt?: boolean }) {
   const { gl, scene, camera, invalidate } = useThree();
   const bilder = useRef(0), werfer = useRef<THREE.Mesh[][]>(null), tiefen = useRef<() => void>(null), stoffe = useRef<(() => void)[]>(null);
+  const eintritt = useMemo(() => { let da!: () => void; return { warte: new Promise<void>(ok => { da = ok; }), da: () => da() }; }, [meldung]);
+  useEffect(() => { if (gezeigt) eintritt.da(); }, [gezeigt, eintritt]);
   useEffect(() => {
     const abbruch = new AbortController();
     const programme = async () => { const raeume = await uebersetzeSpiegel(gl, scene); try { if (!abbruch.signal.aborted) { const fertig = uebersetze(gl, scene, camera, scene, null); tiefen.current = uebersetzeSchatten(gl, scene, camera); await fertig; await alleProgrammeBereit(gl, abbruch.signal); } } finally { raeume(); } };
-    void warteAufStube(meldung, programme, abbruch.signal).then(ok => { if (ok) setze('zeichnet'); });
+    void warteAufStube(meldung, programme, abbruch.signal, STUBENFRIST_MS, eintritt.warte).then(ok => { if (ok) setze('zeichnet'); });
     return () => { abbruch.abort(); tiefen.current?.(); tiefen.current = null; for (const zeige of stoffe.current?.splice(0) ?? []) zeige(); };
-  }, [meldung, gl, scene, camera, setze]);
+  }, [meldung, eintritt, gl, scene, camera, setze]);
   useEffect(() => { if (stufe !== 'baut' && stufe !== 'ruht') invalidate(); }, [stufe, invalidate]);
   // Beim Eintreten erst verborgen neu zeichnen: Im alten Bild steht die Kamera noch am letzten Platz.
   useEffect(() => { if (gezeigt && stufe === 'ruht') { bilder.current = 1; setze('zeichnet'); } else if (!gezeigt && stufe === 'offen') setze('ruht'); }, [gezeigt, stufe, setze]);

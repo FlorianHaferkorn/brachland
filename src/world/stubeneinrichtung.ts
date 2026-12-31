@@ -243,7 +243,7 @@ export const RAEUME: Record<string, Raumbau> = {
     return [
       ...bett.map(([x, z], i): Platz => ['raum/pritsche', x, .006, z, um(i), undefined, { mass: [1, hoch[i]!, 1] }]),
       lege('tuch/decke-wirr', 0, 0, .032, 0, 0, 0x4a3c36, { muster: 2, streif: 0x5a221c, tief: -1 }), lege('tuch/decke-wirr', 1, 0, .032, 0, 0, 0x33322a, {}),
-      lege('tuch/decke-hang', 2, 0, .032, -.004, 0, 0x645644, { mass: [1, 1, .985], muster: 1, streif: 0x5c221c, flicken: 0x4a4740 }),
+      lege('tuch/decke-hang', 2, 0, .032, -.004, -.012, 0x645644, { mass: [1, 1, .985], muster: 1, streif: 0x5c221c, flicken: 0x4a4740 }),
       lege('tuch/decke-wirr', 3, 0, .032, 0, 0, 0x4a4642, {}), lege('tuch/decke-wirr', 4, 0, .032, 0, 0, 0x35313a, { muster: 2, streif: 0x7a2a26, tief: -1 }),
       lege('tuch/gefaltet', 5, .29, .487, -.08, .04, 0x3a342b, { muster: 1, streif: 0x5c221c }),
       lege('tuch/kissen', 0, -.42, .54, .03, .12, 0x9c8c72, { gewebe: 'leinen' }), lege('tuch/kissen', 1, -.46, .53, .06, -.1, 0x978669, { gewebe: 'leinen' }), lege('tuch/kissen', 2, -.66, .494, 0, .06, 0x8a7a64, { gewebe: 'leinen' }),
@@ -274,7 +274,7 @@ export const RAEUME: Record<string, Raumbau> = {
       wandhaken(b, .86, 1.67, .17); wandhaken(b, 1.02, 2.2, .13);
     });
     streu(b, [-1.95, -1.0, .15, 1.05], 70, 0x8a7446); streu(b, [-1.0, 1.4, -1.6, -1.2], 90, 0x8a7446); streu(b, [-.1, .9, -.7, .5], 26, 0x7a6640);
-    return [['raum/feuerstelle', -.62, 0, -.15, .03], ['raum/fass', .35, 0, -1.29, .2], ['raum/schlitten', -1.926, 0, -.564, -.175], ['tuch/schlitten', -1.926, .005, -.564, -.175, 0x4c463d, { grob: 3 }], ['tuch/lappen', -1.955, 2.137, -1.19, .15, 0x6f6149, { mass: [1, .96, 1] }]];
+    return [['raum/feuerstelle', -.62, 0, -.15, .03], ['raum/fass', .35, 0, -1.29, .2], ['raum/schlitten', -1.926, 0, -.564, -.175], ['tuch/schlitten', -1.918, .013, -.564, -.175, 0x4c463d, { grob: 3 }], ['tuch/lappen', -1.955, 2.137, -1.19, .15, 0x6f6149, { mass: [1, .96, 1] }]];
   },
 
   /** Der Kahn mit dem Spind darunter bleibt, wie ihn der Spielstand braucht (D941). Pinsel im Eimer, der Deckel liegt daneben. Die unteren Bretter sind nass. */

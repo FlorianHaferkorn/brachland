@@ -56,6 +56,8 @@ async function oeffne(schalter: string, start: [number, number], vorher?: (s: Se
   // Zählt je Leinwand die gebundenen Programme und lange Rechenschritte mit, ohne das Spiel zu ändern.
   await kontext.addInitScript(`globalThis.__name = f => f; Error.stackTraceLimit = 40; globalThis.__programme = []; globalThis.__lang = [];
     { const alt = WebGL2RenderingContext.prototype.linkProgram; WebGL2RenderingContext.prototype.linkProgram = function (p) { __programme.push([performance.now(), this.canvas === document.querySelector('canvas') ? 0 : 1, new Error().stack.split('\\n').slice(2, 40).map(z => z.trim().split(' ')[1]).join(' < ')]); return alt.call(this, p); };
+      globalThis.__stufen = []; let stufe; const merke = () => { const s = document.querySelector('[data-stubenstufe]')?.dataset.stubenstufe ?? null; if (s !== stufe) __stufen.push([Math.round(performance.now()), stufe = s]); };
+      addEventListener('DOMContentLoaded', () => new MutationObserver(merke).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-stubenstufe'] }));
       performance.setResourceTimingBufferSize(9000); new PerformanceObserver(l => { for (const e of l.getEntries()) __lang.push([e.startTime, e.duration]); }).observe({ type: 'longtask' }); }`);
   const seite = await kontext.newPage(), fehler: string[] = [];
   seite.on('pageerror', (e: Error) => { fehler.push(e.message); melde('SEITENFEHLER', e.message); });
@@ -112,6 +114,7 @@ async function nimmAuf(l: Lauf, id: string, ordner: string, ms: number) {
     dateien: performance.getEntriesByType('resource').filter(e => e.startTime >= t).map((e: any) => [e.name.replace(location.origin, '').split('?')[0], Math.round(e.startTime - t), Math.round(e.responseEnd - t)]),
     lang: (window as any).__lang.filter((x: number[]) => x[0]! + x[1]! > t).map((x: number[]) => [Math.round(x[0]! - t), Math.round(x[1]!)]),
     programme: (window as any).__programme.filter((x: number[]) => x[0]! >= t && x[1]).map((x: number[]) => Math.round(x[0]! - t)),
+    stufen: (window as any).__stufen.map((x: any[]) => [Math.round(x[0] - t), x[1]]),
     wege: (window as any).__programme.filter((x: number[]) => x[0]! >= t && x[1]).map((x: unknown[]) => x[2] as string),
   }), t);
   rmSync(ordner, { recursive: true, force: true }); mkdirSync(ordner, { recursive: true });
@@ -131,7 +134,7 @@ async function nimmAuf(l: Lauf, id: string, ordner: string, ms: number) {
   const wechsel = zeiten.filter((z, i) => z > 0 && spruenge[i]![0] > 2.5), fertig = wechsel.at(-1) ?? null;
   const schwarz = zeiten.filter((z, i) => z > 0 && spruenge[i]![1] < 24);
   return { wechsel, fertig, schwarz: schwarz.length ? [schwarz[0], zeiten.find(z => z > schwarz.at(-1)!) ?? 'Ende'] : null, programme: netz.programme.length,
-    programmeDanach: netz.programme.filter((p: number) => fertig !== null && p > fertig).length, wege: netz.wege, lang: netz.lang, dateien: netz.dateien, zeiten };
+    programmeDanach: netz.programme.filter((p: number) => fertig !== null && p > fertig).length, wege: netz.wege, stufen: netz.stufen, lang: netz.lang, dateien: netz.dateien, zeiten };
 }
 
 const alles: unknown[] = [], orte = wahl.wer!.split(',');
@@ -147,7 +150,7 @@ for (let nr = 1; nr <= Number(wahl.laeufe); nr++) for (const schalter of wahl.sc
       for (const besuch of ['erst', 'zweit']) {
         const e = await nimmAuf(l, id, `${wahl.ablage}/${name}-${id}-${besuch}`, besuch === 'erst' ? 10_000 : 4000);
         alles.push({ lauf: nr, schalter, id, besuch, ruhig, ...e });
-        melde(`Schalter ${schalter} Lauf ${nr} ${id} ${besuch}: fertig`, e.fertig, 'Wechsel', e.wechsel, 'schwarz', e.schwarz, 'Programme', e.programme, 'danach', e.programmeDanach, 'längster Block', Math.max(0, ...e.lang.map((x: number[]) => x[1]!)), 'Dateien', e.dateien.length);
+        melde(`Schalter ${schalter} Lauf ${nr} ${id} ${besuch}: fertig`, e.fertig, 'Wechsel', e.wechsel, 'schwarz', e.schwarz, 'Programme', e.programme, 'danach', e.programmeDanach, 'längster Block', Math.max(0, ...e.lang.map((x: number[]) => x[1]!)), 'Dateien', e.dateien.length, 'Stufen', e.stufen.slice(-6));
         await l.schliesse(id); await schlaf(1500);
       }
     }

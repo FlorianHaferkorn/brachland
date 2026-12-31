@@ -300,7 +300,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
   const steht = stufe === 'baut' || stufe === 'ruht';
   const tor = meldung && <Stubentor meldung={meldung} stufe={stufe} setze={setStufe} gezeigt={gezeigt} />;
   if (hatStubenbild(ort.id)) return (
-    <div style={huelle} onClick={() => { if (einblick?.beende()) nah?.(); }}>
+    <div style={huelle} data-stubenstufe={stufe} onClick={() => { if (einblick?.beende()) nah?.(); }}>
       <Canvas key={ort.id} events={OHNE_ZEIGER} frameloop={steht ? 'never' : bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
               onCreated={({ gl }) => {
                 // Setzung für die feste Nachtaufnahme. Die Flamme bleibt bei 10 cd,
@@ -319,7 +319,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
   // Im eingerichteten Raum ohne Person steht alles still, auch Licht und Kamera. Dort genügt ein Bild je Änderung; `Stubenmoebel` bestellt es.
   const ruht = OBERFLAECHE && hatEinrichtung(ort.id) && !bewohner;
   return (
-    <div style={huelle}>
+    <div style={huelle} data-stubenstufe={stufe}>
       {/* Die Schattenart ausdrücklich: Bei bloßem `shadows` setzt three.js sie erst im ersten Bild um, und der ganze Vorlauf übersetzt für die falsche (31.12.2026). */}
       <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : ruht ? 'demand' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
               gl={{ antialias: true }}
