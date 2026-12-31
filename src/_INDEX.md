@@ -158,7 +158,7 @@ owns: *.ts, *.tsx
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. D905 Regenten21 · `kampfspiel` auch für die Netzprüfung am Wehr zugänglich. D1370 · zweite Farbkarte und Wasserfilm der Haut, Vorgabe, zurück mit `?welshaut=0`. |
 | `scenes/Flutholz.tsx` | D1367 (`?flut=1`): zeichnet das Treibholz aus den vorhandenen Stammmodellen, lässt es treiben, sich am Verhau stauen und beim Auslaufen aufsetzen; `Flutgang` senkt den Pegel und meldet die Spiegelebene. |
-| `scenes/Wehrbau.tsx` | D1780: zeichnet das Betonwehr in zwei Zügen (Beton, Stahl) mit Verwitterung nach Höhe und Lage |
+| `scenes/Wehrbau.tsx` | D1780: zeichnet das Betonwehr in zwei Zügen (Beton, Stahl) mit Verwitterung nach Höhe und Lage; D1786: Stoff nach Seeseite und Rückseite getrennt, dazu ein Zug Wasserstrahlen, der mit dem Pegel versiegt |
 | `scenes/Welslang.tsx` | D1781: der lange Flussvater im Betonwehr (`?flut=1&welslang=1`): feste Lage, Kampfbewegungen, Sterben, Absinken mit dem Wasser, gedrehte Wasserebene |
 | `world/fuchslaeufe.ts` | D1054 · Hält beim ausgelieferten Fuchs den Ellbogen in jedem Schlüsselbild hinten, einmal je geladenem Clip. |
 | `world/heimatplatz.ts` | D1280 · Heimatplätze aus Häusern, Wasser und von Steilhängen auf die nächste freie Stelle. |
@@ -529,6 +529,7 @@ owns: *.ts, *.tsx
 | `world/wehrbett.ts` | D568 berechnet für beide Bacharme am Stauwehr den Pegel, die Rinne, das Querprofil und den Übergang in das Höhenfeld. |
 | `world/staubecken.ts` | D1028: Staubecken des Flussvaters (Vorgabe seit D1365, `?staubecken=0` zeigt den alten Bach): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. D1313: breitere Rinne für den grossen Flussvater; D1315: Fundstück ans Ufer versetzt. D1361: Vorgabe hängt an `WELSVORGABE` in `echt.ts`. D1366 (`?flut=1`): derselbe Bau mit dem Plan `flut` überschwemmt den Talboden. Ohne three.js. |
 | `world/wehrbau.ts` | D1780: Betonwehr am Riegel der Flut (`?flut=1`, `?wehr=0` ohne): Mauer, vier Pfeiler, drei Felder mit gehobenen Schützen, Steg, Winden, Geländer und Sperrkreise. Masse in `content/staubecken.json` `flut.wehr` |
+| `world/wehrziel.ts` | D1786: das Betonwehr nach den Zielbildern (`?flut=1&wehrziel=1`): runde Pfeiler mit ausgespültem Fuß, gebrochener Steg, Schützwinde, Schütztafel und Rohrgeländer als Stammstücke, Steine und Wasserstrahlen; Sperren aus `wehrbau.ts`, Maße in `content/staubecken.json` `flut.wehr.ziel` |
 | `world/welslang.ts` | D1781: Ursprung des langen Flussvaters im mittleren Durchlass und Sperrkreise entlang seines Leibs |
 | `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. D1366: Schwemmsaum der Überschwemmung; der Verhau steht seit D1367 in `world/treibholz.ts`. |
 | `world/treibholz.ts` | D1367 (`?flut=1`): Lage der Stämme, Wurzelteller, Äste und Stäbe im Holzverhau und auf dem Hochwasser, mit Treibweg, Ruhelage nach dem Auslaufen und Sperrkreisen für die Kollision. D1530 ergänzt die gemeinsame Fahrt und den Kontakt beim Schwimmen. Ohne three.js. |

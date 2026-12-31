@@ -19,14 +19,18 @@ export interface Wehrplan {
   felder: readonly number[]; weite: number; pfeiler: number;
   /** Mauerkrone und Unterkante des Stegs über dem Spiegel; Breite der Krone; Anlauf der Talseite (Meter je Meter Höhe). */
   krone: number; steg: number; dick: number; anlauf: number;
+  /** D1786: Zusatzmasse der Fassung nach den Zielbildern. */ ziel?: Zielplan;
 }
+/** Unterkante über dem Spiegel, Höhe des Blechs, Schieflage über die Feldweite; alles Meter. */
+export interface Tafelmass { unten: number; hoch: number; kipp: number }
+export interface Zielplan { tafel: Tafelmass; tafelmitte: Tafelmass; /** So tief hängt der gebrochene Steg, so weit ist die Winde darauf gesackt und gekippt (Grad). */ bruch: { tief: number; winde: number; kipp: number }; /** Ausspülung am Pfeilerfuss: Tiefe und Höhe über dem Bett. */ fuss: { tief: number; hoch: number } }
 export interface Wehrbau { beton: THREE.BufferGeometry; stahl: THREE.BufferGeometry; sperren: [x: number, z: number, r: number][] }
 
-type P = readonly [ab: number, y: number, z: number];
+export type P = readonly [ab: number, y: number, z: number];
 /** Sammelt Vierecke mit Kachelmass in Metern; die Normale zeigt aus `a, b, c` nach der Rechte-Hand-Regel. */
-class Netz {
+export class Netz {
   readonly ort: number[] = []; readonly normal: number[] = []; readonly uv: number[] = [];
-  constructor(private readonly x0: number, private readonly kachel: number) {}
+  constructor(protected readonly x0: number, protected readonly kachel: number) {}
   viereck(a: P, b: P, c: P, d: P) {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 1e-9) return;
@@ -56,7 +60,7 @@ class Netz {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.ort, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.computeBoundingSphere(); return g;
   }
 }
-const recht = (a0: number, a1: number, z0: number, z1: number) => [[a0, z0], [a1, z0], [a1, z1], [a0, z1]] as const;
+export const recht = (a0: number, a1: number, z0: number, z1: number) => [[a0, z0], [a1, z0], [a1, z1], [a0, z1]] as const;
 
 export function baueWehr(feld: HoehenFeld): Wehrbau | undefined {
   const becken = feld.staubecken, W = becken?.plan.wehr; if (!becken || !W) return;

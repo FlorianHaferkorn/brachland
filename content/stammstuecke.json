@@ -1665,6 +1665,60 @@
       "fremd": [
         "tools/stubenstoffe.py#wischtuch"
       ]
+    },
+    {
+      "id": "schuetzwinde",
+      "auch": [
+        "winde",
+        "zahnstange",
+        "aufzugswinde"
+      ],
+      "stamm": "src/world/wehrziel.ts#schuetzwinde",
+      "varianten": [
+        "Lage und Neigung",
+        "Länge der Zahnstange",
+        "Stellung der Räder",
+        "Radgröße"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "schuetztafel",
+      "auch": [
+        "schuetz",
+        "wehrtafel"
+      ],
+      "stamm": "src/world/wehrziel.ts#schuetztafel",
+      "varianten": [
+        "Breite",
+        "Höhe",
+        "Schieflage",
+        "Zahl der Rippen"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "rohrgelaender",
+      "auch": [
+        "gelaender"
+      ],
+      "stamm": "src/world/wehrziel.ts#rohrgelaender",
+      "varianten": [
+        "Länge",
+        "Verlauf des Bodens",
+        "Verbiegung über die Saat"
+      ],
+      "alt": [
+        {
+          "wo": "src/world/wehrbau.ts#gelaender",
+          "grund": "Das Betonwehr ohne `?wehrziel=1` (D1780). Es bleibt bildgleich und entfällt mit der Freigabe von D1786."
+        }
+      ],
+      "fremd": [
+        "tools/spiegelland-anschluss.ts#pruefeGelaender"
+      ]
     }
   ]
 }

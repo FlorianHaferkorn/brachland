@@ -155,6 +155,8 @@ export const GROSSER_WELS = STAUBECKEN_AN && WELSFEIN;
 export const FLUT_AN = GROSSER_WELS && an('flut');
 /** D1780: Betonwehr am Riegel der Flut; `?wehr=0` zeigt den Stand davor, nur den Verhau aus Bäumen. */
 export const WEHRBAU_AN = suche.get('wehr') !== '0';
+/** D1786 (`?wehrziel=1`): das Betonwehr nach seinen zwei Zielbildern (D1785). Vorgabe aus, Freigabe durch Flo. */
+export const WEHRZIEL_AN = FLUT_AN && WEHRBAU_AN && an('wehrziel');
 /** D1781 (`?welslang=1`): der Flussvater als langes Tier, verwachsen mit dem Betonwehr. */
 export const WELSLANG_AN = FLUT_AN && WEHRBAU_AN && an('welslang');
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');

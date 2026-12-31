@@ -1,7 +1,11 @@
 /** BRACHLAND — Betonwehr der Überschwemmung (D1780): zeichnet `world/wehrbau.ts` in zwei Zügen, Beton und Stahl. */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { FLUTPEGEL } from '../world/flutpegel.js';
 import type { Wehrbau } from '../world/wehrbau.js';
+import type { Wehrziel } from '../world/wehrziel.js';
+import { useSpielbild } from './spielbild.js';
 
 const karte = (name: string, farbe = false) => { const t = new THREE.TextureLoader().load(`/material/dorf-1684-${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (farbe) t.colorSpace = THREE.SRGBColorSpace; return t; };
 const RAUSCHEN = /* glsl */`
@@ -12,7 +16,7 @@ float wehrN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix
  * Verwitterung nach Lage: Schalbretter und Arbeitsfugen, Wasserfahnen unter der Krone, Algen und Kalk in Höhe des Spiegels, Moos auf allem, was
  * waagerecht liegt. Alles grossflächig, kein Mikrorauschen (ADR-0018).
  */
-function betonstoff(spiegel: number): THREE.MeshStandardMaterial {
+function betonstoff(spiegel: number, achse?: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: karte('concrete_wall_008-Diffuse', true), normalMap: karte('concrete_wall_008-nor_gl'), roughness: .92, color: '#c9c3b2' });
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWehr, vWehrN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWehr = (modelMatrix*vec4(position,1.)).xyz; vWehrN = normal;');
@@ -30,7 +34,42 @@ function betonstoff(spiegel: number): THREE.MeshStandardMaterial {
         wehrNass = clamp(max(lauf*.8, alge),0.,1.); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.42,wehrNass);');
   };
-  m.customProgramCacheKey = () => 'wehr-beton-1780'; return m;
+  if (achse === undefined) { m.customProgramCacheKey = () => 'wehr-beton-1780'; return m; }
+  const alt = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { alt.call(m, s, r); nachZielbild(s, spiegel, achse); };
+  m.customProgramCacheKey = () => 'wehr-beton-1786'; return m;
+}
+/**
+ * D1786: Seeseite und Rückseite altern verschieden. Vorn stehen Algen am Wasserstand und darunter, hinten liegt das grüne Band tiefer, wo die Strahlen spritzen, und
+ * darunter ist der Beton ausgespült: gerundeter Zuschlag in dunklem Mörtel. `bruch`: 0 Beton, 1 Zuschlag, 2 Flussstein.
+ */
+function nachZielbild(s: { vertexShader: string; fragmentShader: string }, spiegel: number, achse: number) {
+  const setze = (a: string, b: string) => { if (!s.fragmentShader.includes(a)) throw new Error(`Wehrbeton: „${a}“ fehlt`); s.fragmentShader = s.fragmentShader.replace(a, b); };
+  s.vertexShader = s.vertexShader.replace('varying vec3 vWehr, vWehrN;', 'varying vec3 vWehr, vWehrN; attribute float bruch; varying float vBruch;').replace('vWehrN = normal;', 'vWehrN = normal; vBruch = bruch;');
+  setze('varying vec3 vWehr, vWehrN;', `varying vec3 vWehr, vWehrN; varying float vBruch;
+vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(float(x),float(y),float(z)),q=i+g; float n=dot(q,vec3(1.,57.,113.)); vec3 o=fract(sin(vec3(n,n+17.3,n+41.7))*43758.5453); float d=length(g+o*.8+.1-f); if(d<a){ b=a; a=d; k=o.x; } else if(d<b) b=d; } return vec2(b-a,k); }`);
+  setze('float alge = smoothstep(.55+.5*gross,-.1,h)*smoothstep(-5.,-.4,h);', `float hinten = smoothstep(-.3,.9,vWehr.x-${achse.toFixed(2)}), fluss = step(1.5,vBruch), roh = clamp(vBruch,0.,1.)*(1.-fluss);
+        float alge = mix(smoothstep(.45+.5*gross,-.05,h), smoothstep(-.5+.7*gross,-1.2+.5*gross,h)*mix(.45,1.,smoothstep(-3.4,-1.9,h)), hinten)*(1.-fluss)*(1.-.75*roh);
+        float gischt = hinten*smoothstep(-1.9,-3.2,h);`);
+  setze('wehrNass = clamp(max(lauf*.8, alge),0.,1.);', `if (vBruch > .02) { vec2 kies = wehrKiesel(vWehr*vec3(7.5,9.,7.5)); float korn = smoothstep(.02,.22,kies.x); vec3 stein = mix(vec3(.19,.175,.15),vec3(.40,.38,.34),kies.y)*(.75+.5*gross);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.055,.05,.042),stein,korn), smoothstep(.10,.42,roh+.18*(gross-.5)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20,.195,.175),vec3(.36,.34,.30),gross)*(1.-.35*moos), fluss); }
+        diffuseColor.rgb *= 1.-.30*gischt; wehrNass = clamp(max(max(lauf*.8, alge), gischt*.9),0.,1.);`);
+}
+/** D1786: Wasser zwischen den Stämmen, nur auf der trockenen Seite. Fällt der See unter den Austritt, versiegt der Strahl. Ein Aufruf für alle Strahlen samt Gischt. */
+function strahlstoff(spiegel: number) {
+  const uhr = { value: 0 }, m = new THREE.MeshStandardMaterial({ color: '#dfe4e2', roughness: .45, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  m.onBeforeCompile = s => {
+    s.uniforms.wehrUhr = uhr; s.uniforms.flutPegel = { value: FLUTPEGEL };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lauf; varying vec3 vLauf; varying vec2 vStrahl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLauf = lauf; vStrahl = uv;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLauf; varying vec2 vStrahl; uniform float wehrUhr; uniform float flutPegel[2];${RAUSCHEN}`).replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      { float druck = smoothstep(.0,.55,${spiegel.toFixed(2)}-flutPegel[1]-vLauf.x), quer = abs(vStrahl.x-.5)*2., a; if (druck < .01) discard;
+        if (vLauf.y < .5) { float w = vLauf.z, zeit = vStrahl.y*mix(1.6,.55,w)-wehrUhr*2.4; float faden = wehrN(vec2(vStrahl.x*mix(5.,9.,w)+vStrahl.y*.13,zeit))*.6+wehrN(vec2(vStrahl.x*mix(11.,21.,w),zeit*1.9))*.4;
+          a = smoothstep(mix(.12,.42,w),mix(.45,.75,w),faden+.18*(1.-quer))*(1.-smoothstep(.45,1.,quer+.25*(faden-.5)))*smoothstep(0.,.08,w)*(1.-.35*w)*.85; }
+        else { float n = wehrN(vec2(vStrahl.x*3.1+vLauf.z*9.,vStrahl.y*2.3-wehrUhr*.55))*.65+wehrN(vec2(vStrahl.x*7.3-vLauf.z*5.,vStrahl.y*5.1-wehrUhr*1.1))*.35;
+          a = smoothstep(.25,.85,n+.25*(1.-vStrahl.y))*(1.-smoothstep(.35,1.,quer))*pow(1.-vStrahl.y,1.3)*smoothstep(0.,.08,vStrahl.y)*.42; }
+        diffuseColor.a *= a*druck; }`);
+  };
+  m.customProgramCacheKey = () => 'wehr-strahl-1786'; return { m, uhr };
 }
 function stahlstoff(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: karte('rusty_metal_shutter-Diffuse', true), roughness: .82, metalness: .15, color: '#8b8074' });
@@ -41,12 +80,15 @@ function stahlstoff(): THREE.MeshStandardMaterial {
   m.customProgramCacheKey = () => 'wehr-stahl-1780'; return m;
 }
 
-export function Wehrbild({ bau, spiegel }: { bau: Wehrbau; spiegel: number }) {
+export function Wehrbild({ bau, spiegel, achse = 0 }: { bau: Wehrbau | Wehrziel; spiegel: number; /** Lage der Achse in x, trennt Seeseite und Rückseite. */ achse?: number }) {
+  const strahl = useMemo(() => ('strahlen' in bau ? strahlstoff(spiegel) : null), [bau, spiegel]);
   const gruppe = useMemo(() => {
     const g = new THREE.Group(); g.name = 'Wehrbau';
-    for (const [name, geo, stoff] of [['Beton', bau.beton, betonstoff(spiegel)], ['Stahl', bau.stahl, stahlstoff()]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }
+    for (const [name, geo, stoff] of [['Beton', 'steine' in bau ? mergeGeometries([bau.beton, bau.steine])! : bau.beton, betonstoff(spiegel, 'steine' in bau ? achse : undefined)], ['Stahl', bau.stahl, stahlstoff()]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }
+    if (strahl && 'strahlen' in bau) { const n = new THREE.Mesh(bau.strahlen, strahl.m); n.name = 'Wehr Strahlen'; n.matrixAutoUpdate = false; g.add(n); }
     return g;
-  }, [bau, spiegel]);
+  }, [bau, spiegel, achse, strahl]);
+  useSpielbild((_, dt) => { if (strahl) strahl.uhr.value = (strahl.uhr.value + Math.min(dt, .1)) % 600; });
   useEffect(() => () => { for (const n of gruppe.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]) { n.geometry.dispose(); n.material.map?.dispose(); n.material.normalMap?.dispose(); n.material.dispose(); } }, [gruppe]);
   return <primitive object={gruppe} />;
 }

@@ -106,8 +106,15 @@ export function beimTier(feld: HoehenFeld, x: number, z: number, luft: number): 
   return Math.hypot(x - rinne.von[0] - ux * t, z - rinne.von[1] - uz * t) < 3.1 + luft || Math.hypot(x - wende.ort[0], z - wende.ort[1]) < wende.radius * .62 + luft;
 }
 
-/** `ohneFeld`: In diesem Durchlass des Wehrs klemmt kein Holz, weil dort der lange Flussvater steckt (D1781). */
-export function treibholz(feld: HoehenFeld, ohneFeld?: number): Treibstamm[] {
+/** D1786: Schräge Stämme je Aussenfeld, wie auf der Rückseite des Zielbilds. Anteile: `s` quer von −1 (Nord) bis 1 (Süd), `h` Meter unter dem Spiegel, `ab` hinter der Achse. Das tiefe Ende
+ * bleibt dicht am alten Verhau, weiter vor ragt nur, was über Kopf liegt: Die Trefferkörper ändern sich nicht. */
+const SCHRAEG = [
+  { a: [-1, -.55, 1.25], b: [1, .75, 1.75], r: .27 }, { a: [-.35, -.35, 1.7], b: [1, .2, 1.35], r: .22 }, { a: [-.62, .8, 1.95], b: [1, 1.95, 1.2], r: .3, wurzel: true },
+  { a: [-1, 1.75, 1.35], b: [.9, 2.75, 1.1], r: .24 }, { a: [1, 1.15, 1.5], b: [-1, 2.9, 1.05], r: .19 }, { a: [-1, 3.0, 1.2], b: [.5, 3.75, 1.1], r: .21 },
+] as const;
+
+/** `ohneFeld`: In diesem Durchlass des Wehrs klemmt kein Holz, weil dort der lange Flussvater steckt (D1781). `ziel`: dazu die schrägen Stämme nach dem Zielbild (D1786). */
+export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Treibstamm[] {
   const becken = feld.staubecken, V = becken?.plan.verhau; if (!becken || !V) return [];
   const S = becken.spiegel, { damm: { linie }, umriss } = becken.plan, zuf = mulberry(136_701), aus: Treibstamm[] = [], boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
   const auf = (a: Punkt3, b: Punkt3, t: number): Punkt3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -182,7 +189,19 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number): Treibstamm[] {
     y += r * 1.55;
   }
   // Gewürfelt wird auch das freie Feld, damit die anderen bleiben, wie sie sind.
-  return ohneFeld === undefined ? aus : aus.filter((h, i) => i < vorher || Math.abs(h.a[2] - ohneFeld) > W!.weite / 2);
+  const holz = ohneFeld === undefined ? aus : aus.filter((h, i) => i < vorher || Math.abs(h.a[2] - ohneFeld) > W!.weite / 2);
+  if (!ziel || !W) return holz;
+  const wz = mulberry(178_630), halb = W.weite / 2 - .06, mitte = [...W.felder].sort((a, b) => a - b)[Math.floor(W.felder.length / 2)];
+  // Das Nordfeld liegt gespiegelt, damit nicht zweimal derselbe Stapel steht.
+  for (const m of W.felder) if (m !== mitte && m !== ohneFeld) for (const s of SCHRAEG) {
+    const um = m > mitte ? 1 : -1, r = s.r * (.88 + .24 * wz()), ende = (e: readonly [number, number, number]): Punkt3 => { const z = m + Math.max(-1, Math.min(1, e[0] * um + (Math.abs(e[0]) < 1 ? (wz() - .5) * .2 : 0))) * halb, x = ax + e[2] + (wz() - .5) * .14; return [x, Math.max(boden(x, z) + r * .7, S - e[1] + (wz() - .5) * .3), z]; };
+    const a = ende(s.a), b = ende(s.b), fest = (p: Punkt3) => Math.max(0, p[1] - boden(p[0], p[2])) + .01, ruht: [number, number] = [fest(a), fest(b)];
+    holz.push({ art: wz() < .6 ? 'bruch' : 'moder', a, b, r, rolle: wz() * 6.28, ruht, schwimmt: false });
+    if ('wurzel' in s) { const k = r * 3.1 / HOLZMASS.wurzel.r, t = k * .35 / Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); holz.push({ art: 'wurzel', a: auf(a, b, -t), b: auf(a, b, t), r: k * HOLZMASS.wurzel.r, rolle: wz() * 6.28, ruht: [ruht[0], ruht[0]], schwimmt: false }); }
+    // Zweige und Halme hängen talwärts an den Stämmen.
+    for (let i = 0; i < 9; i++) { const c = auf(a, b, .06 + .88 * wz()), l = .4 + 1 * wz(), d: Punkt3 = [c[0] + .1 + .35 * wz(), c[1] - l * (.2 + .7 * wz()), Math.max(m - halb, Math.min(m + halb, c[2] + (wz() - .5) * l))]; holz.push({ art: 'stab', a: c, b: d, r: .01 + .02 * wz() ** 2, rolle: 0, ruht: [fest(c), fest(d)], schwimmt: false }); }
+  }
+  return holz;
 }
 
 /** Höhe eines Endes, wenn das Wasser hier um `gefallen` Meter tiefer steht. */
