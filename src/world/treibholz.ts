@@ -106,7 +106,8 @@ export function beimTier(feld: HoehenFeld, x: number, z: number, luft: number): 
   return Math.hypot(x - rinne.von[0] - ux * t, z - rinne.von[1] - uz * t) < 3.1 + luft || Math.hypot(x - wende.ort[0], z - wende.ort[1]) < wende.radius * .62 + luft;
 }
 
-export function treibholz(feld: HoehenFeld): Treibstamm[] {
+/** `ohneFeld`: In diesem Durchlass des Wehrs klemmt kein Holz, weil dort der lange Flussvater steckt (D1781). */
+export function treibholz(feld: HoehenFeld, ohneFeld?: number): Treibstamm[] {
   const becken = feld.staubecken, V = becken?.plan.verhau; if (!becken || !V) return [];
   const S = becken.spiegel, { damm: { linie }, umriss } = becken.plan, zuf = mulberry(136_701), aus: Treibstamm[] = [], boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
   const auf = (a: Punkt3, b: Punkt3, t: number): Punkt3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -127,6 +128,8 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
     if (zuf() < .6) { const t = .55 + .35 * zuf(), m = auf(a, b, t), w = zuf() * 6.28, q = 1.1 + 1.3 * zuf(), e: Punkt3 = [m[0] + Math.cos(w) * q, m[1] + .35 + .6 * zuf(), m[2] + Math.sin(w) * q]; aus.push({ art: 'ast', a: m, b: e, r: .1 + .05 * zuf(), rolle: zuf() * 6.28, ruht: [ruht[0], ruht[0] + e[1] - m[1]], ...teil }); }
   };
   const [ax, az] = linie[0], [bx, bz] = linie[1], lang = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / lang, tz = (bz - az) / lang, frei = (a: Punkt3, b: Punkt3, luft: number) => ![0, .2, .4, .6, .8, 1].some(t => { const q = auf(a, b, t); return beimTier(feld, q[0], q[2], luft); });
+  /** D1780: Schiebt einen Stamm gegen den Strom, bis er vor der Mauer liegt. */
+  const vorMauer = (a: Punkt3, b: Punkt3, vor: number) => { const ab = Math.max(...[a, b].map(p => (p[0] - ax) * -tz + (p[2] - az) * tx)); if (ab > -vor) for (const p of [a, b]) { p[0] += tz * (ab + vor); p[2] -= tx * (ab + vor); } };
   // Der Verhau: hinten hoch, zum Wasser hin flach; jeder Stamm liegt auf denen darunter.
   for (let s0 = 0; s0 < lang; s0 += 2.2) {
     const mx = ax + tx * (s0 + 1.1), mz = az + tz * (s0 + 1.1), rand = Math.min(1, Math.min(s0, lang - s0) / 9 + .25);
@@ -135,9 +138,10 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
       const u = (k + zuf() * .7) / V.lagen, ab = .7 - (V.tief + .7) * u ** 1.4, y = S + V.hoch * (1 - u) ** 1.3 * (.65 + .5 * zuf()) * rand, r = .17 + .21 * zuf() ** 1.6, l = 4.6 + 13 * (r - .17) + 3 * zuf(), steil = zuf() < .22;
       const w = (zuf() - .5) * (steil ? 2.4 : 1.1) + (zuf() < .5 ? Math.PI : 0), dx = tx * Math.cos(w) - tz * Math.sin(w), dz = tz * Math.cos(w) + tx * Math.sin(w), px = mx - tz * ab, pz = mz + tx * ab, nick = steil ? .3 + .35 * zuf() : (zuf() - .5) * .16;
       const a: Punkt3 = [px - dx * l / 2, Math.max(S - r * .5, y - l / 2 * nick), pz - dz * l / 2], b: Punkt3 = [px + dx * l / 2, Math.max(S - r * .6, y + l / 2 * nick), pz + dz * l / 2];
+      if (V.vor) vorMauer(a, b, V.vor);
       if (frei(a, b, .3)) baum(a, b, r, zuf() < .3, false);
       // Zweige klemmen dazwischen.
-      for (let i = 0; i < 12; i++) { const w1 = zuf() * 6.28, l1 = .6 + 2.2 * zuf() ** 1.4, q = ab + (zuf() - .5) * 1.6, sx = mx - tz * q + tx * (zuf() - .5) * 2.2, sz = mz + tx * q + tz * (zuf() - .5) * 2.2, y1 = Math.max(S, y - .3 * zuf()), c: Punkt3 = [sx, y1, sz], d: Punkt3 = [sx + Math.cos(w1) * l1, y1 + (zuf() - .3) * .9, sz + Math.sin(w1) * l1]; if (frei(c, d, .2)) aus.push({ art: 'stab', a: c, b: d, r: .012 + .035 * zuf() ** 2, rolle: 0, ruht: [.05 + (y1 - S) * .7, .05 + Math.max(0, d[1] - S) * .7], schwimmt: false }); }
+      for (let i = 0; i < 12; i++) { const w1 = zuf() * 6.28, l1 = .6 + 2.2 * zuf() ** 1.4, q = ab + (zuf() - .5) * 1.6, sx = mx - tz * q + tx * (zuf() - .5) * 2.2, sz = mz + tx * q + tz * (zuf() - .5) * 2.2, y1 = Math.max(S, y - .3 * zuf()), c: Punkt3 = [sx, y1, sz], d: Punkt3 = [sx + Math.cos(w1) * l1, y1 + (zuf() - .3) * .9, sz + Math.sin(w1) * l1]; if (V.vor) vorMauer(c, d, V.vor); if (frei(c, d, .2)) aus.push({ art: 'stab', a: c, b: d, r: .012 + .035 * zuf() ** 2, rolle: 0, ruht: [.05 + (y1 - S) * .7, .05 + Math.max(0, d[1] - S) * .7], schwimmt: false }); }
     }
   }
   // Im Wasser davor: Die meisten liegen schon an, der Rest kommt noch den Strom herunter.
@@ -168,7 +172,17 @@ export function treibholz(feld: HoehenFeld): Treibstamm[] {
     // Ohne Physikprobe liegt das Wurzelende tiefer.
     baum([x - dx, S - r * .34, z - dz], [x + dx, S - r * .16, z + dz], r, zuf() < .42, true, weg);
   }
-  return aus;
+  // D1780: Verklausung. In jedem Durchlass klemmen Stämme zwischen den Pfeilern übereinander; sie bleiben auch ohne Wasser stehen.
+  const W = becken.plan.wehr, wurf = mulberry(172_602), vorher = aus.length;
+  for (const m of W?.felder ?? []) for (let y = Math.min(boden(ax + 1.1, m), S - 2) - .1; y < S + .35;) {
+    const r = .15 + .17 * wurf() ** 1.3, halb = W!.weite / 2 - .04, seite = wurf() < .5 ? 1 : -1, ab = [.62 + .75 * wurf(), .62 + .75 * wurf()], nick = (wurf() - .5) * (wurf() < .35 ? 2.6 : .9);
+    const a: Punkt3 = [ax + ab[0], y + r - nick / 2, m + seite * halb], b: Punkt3 = [ax + ab[1], y + r + nick / 2, m - seite * halb], fest = (p: Punkt3) => Math.max(0, p[1] - boden(p[0], p[2])) + .01;
+    aus.push({ art: wurf() < .6 ? 'bruch' : 'moder', a, b, r, rolle: wurf() * 6.28, ruht: [fest(a), fest(b)], schwimmt: false });
+    for (let i = 0; i < 5; i++) { const t = .1 + .8 * wurf(), c = auf(a, b, t), l = .5 + 1.1 * wurf(), d: Punkt3 = [c[0] + .25 + .5 * wurf(), c[1] + (wurf() - .35) * l, Math.max(m - halb, Math.min(m + halb, c[2] + (wurf() - .5) * 2 * l))]; aus.push({ art: 'stab', a: c, b: d, r: .012 + .03 * wurf() ** 2, rolle: 0, ruht: [fest(c), fest(d)], schwimmt: false }); }
+    y += r * 1.55;
+  }
+  // Gewürfelt wird auch das freie Feld, damit die anderen bleiben, wie sie sind.
+  return ohneFeld === undefined ? aus : aus.filter((h, i) => i < vorher || Math.abs(h.a[2] - ohneFeld) > W!.weite / 2);
 }
 
 /** Höhe eines Endes, wenn das Wasser hier um `gefallen` Meter tiefer steht. */

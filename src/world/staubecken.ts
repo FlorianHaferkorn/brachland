@@ -13,6 +13,7 @@
 import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import type { baueWehrbett } from './wehrbett.js';
 import { FLUTPEGEL } from './flutpegel.js';
+import type { Wehrplan } from './wehrbau.js';
 
 type Ort = readonly [x: number, z: number];
 export interface Beckenplan {
@@ -23,7 +24,9 @@ export interface Beckenplan {
   /** D1366: Verhau über dem Riegel und Treibgut auf der Flut. `hoch` über dem Spiegel, `tief` gegen den Strom, beides Meter; `lagen` Stämme je 2,2 m, `treiber` schwimmende Stämme, `saum` Anteil der Uferzellen mit Schwemmgut. */
   /** D1367: So weit fällt das Wasser nach dem Sieg, in so vielen Sekunden. */
   auslauf?: { tiefe: number; dauer: number };
-  verhau?: { hoch: number; tief: number; lagen: number; treiber: number; saum: number };
+  verhau?: { hoch: number; tief: number; lagen: number; treiber: number; saum: number; /** D1780: So weit bleibt das Holz vor der Achse des Riegels, wo die Mauer steht. */ vor?: number };
+  /** D1780: Betonwehr am Riegel; `damm` und `verhau` darin ersetzen die Werte ohne Wehr. */
+  wehr?: Wehrplan & { damm?: Partial<Beckenplan['damm']>; verhau?: Partial<NonNullable<Beckenplan['verhau']>> };
   /** D1366: Woher das Wasser kommt, wenn kein Arm mehr sichtbar einläuft; dorthin zeigt der Kopf. */
   einlass?: Ort;
   /** Riegel: Kronenlinie von Süden nach Norden, Höhe über dem Spiegel, Scharten je Arm. */
@@ -37,6 +40,12 @@ export interface Beckenplan {
   wende: { ort: Ort; radius: number; tiefe: number; saum: number };
   /** D1315: Hier am trockenen Ufer steht das Fundstück, das sonst mitten auf der Kiesbank stünde. */
   fund: Ort;
+}
+
+/** Mit Wehr liegt der Erdriegel schmal in der Mauer und der Verhau davor; ohne fällt der Eintrag weg. */
+export function mitWehr(plan: Beckenplan, an: boolean): Beckenplan {
+  const { wehr, ...rest } = plan; if (!wehr || !an) return rest;
+  return { ...rest, wehr, damm: { ...plan.damm, ...wehr.damm }, ...(plan.verhau && { verhau: { ...plan.verhau, ...wehr.verhau } }) };
 }
 
 const weich = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -89,7 +98,7 @@ export function baueStaubecken(plan: Beckenplan, spiegel: number, grund: (x: num
   const zulauf = (p: Wehrprofil) => (p.nord ? plan.zulauf.nord : plan.zulauf.sued);
   /** Wie weit ein Ort im gestauten Becken liegt; draussen, hinter der Krone und in den Zuläufen negativ. */
   function innen(x: number, z: number): number {
-    const p = arm(x, z), r = riegel(x, z), d = Math.min(ufer(x, z), r ? -r.ab : 9);
+    const p = arm(x, z), r = riegel(x, z), d = Math.min(ufer(x, z), r ? -r.ab : plan.wehr ? /* Die Mauer ist schmaler als der Umriss: Hinter ihr steht kein Wasser. */ -riegelnah(x, z)! : 9);
     return p && x < zulauf(p) + 3 ? Math.min(d, x - zulauf(p)) : d;
   }
 

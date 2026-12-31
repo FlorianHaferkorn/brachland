@@ -38,6 +38,12 @@
     "rinne": { "von": [1069.5, 868.8], "bis": [1084.5, 861.9], "tiefe": 4.4, "sohle": 1.9, "hang": 6.4, "kante": 4.5, "welle": 0.3 },
     "bank": { "grundlage": "D1368. Anlandung an der Flanke des Tiers: kniehoch überspült, Böschung 1 : 2 statt einer Wand.", "seite": 1, "breit": 4.8, "tief": 0.42, "flach": 0, "vor": 0, "hinter": -2.6, "boesch": 1.8 },
     "schlick": 0.15,
+    "wehr": {
+      "grundlage": "D1780. Erfundenes Hochwasserwehr am Riegel der Flut. Felder: aussen die beiden Bacharme (z 866 und 852), in der Mitte der Durchlass, in dem der Flussvater steckt. Bauteile nach Foto Mühlbachwehr Berchtesgaden, Masse geschätzt. `damm` und `verhau` ersetzen die gleichnamigen Werte der Flut: Der Erdriegel verschwindet in der Mauer, das Holz liegt nur noch davor.",
+      "sued": 878.6, "nord": 819, "felder": [866, 859, 852], "weite": 5.4, "pfeiler": 1.6, "krone": 0.4, "steg": 2.75, "dick": 1.3, "anlauf": 0.18,
+      "damm": { "krone": 0.08, "halb": 0.35, "vorn": 0.12, "hinten": 0.12, "scharten": [{ "ort": [1087, 866], "nord": false, "halb": 1.9, "tiefe": 0.2 }, { "ort": [1087, 852], "nord": true, "halb": 1.9, "tiefe": 0.2 }] },
+      "verhau": { "hoch": 1.1, "lagen": 4, "vor": 1.1 }
+    },
     "wende": { "ort": [1078.0, 860.6], "radius": 5.1, "tiefe": 3.9, "saum": 3 },
     "fund": [1074, 881.5]
   }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useAuftritt } from './Fussspuren.js';
 import { useSpielbild } from './spielbild.js';
+import { GANGPROBE } from '../world/gangprobe.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mitFreigabe } from '../world/bildspeicher.js';
@@ -63,6 +64,7 @@ export function Gelenktier({ kreatur, art, lauf, hoeheAn, befallen, skalierung, 
   wasser?: Spiegel;
 }) {
   const pose = useGelenktier(art, true, hoeheAn, befallen);
+  useEffect(() => { if (GANGPROBE) pose?.pruefeGang(GANGPROBE); }, [pose]);
   const auftritt = useAuftritt(kreatur);
   const spur = useMemo(() => auftritt && pose?.spur(auftritt), [pose, auftritt]);
   const scheu = useRef<{ von: Readonly<Tierlage>; lage: Tierlage; x: number; z: number; rueck: ReturnType<typeof baueZurueckweichen>['rueck'] } | null>(null);

@@ -15,7 +15,7 @@ import { PHYSIK } from '../engine/physik.js';
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, Raycaster, Sphere, Vector3, type Object3D, type SkinnedMesh } from 'three';
 
 /** [z, Mitte, halbe Breite oben, Höhe oben, Tiefe unten, Exponent, halbe Breite unten] in Metern der Bindelage; `gelenke` [Name, Gewicht] je Spant; `faeden` [Gelenk, x, y, z, Länge höchstens]. */
-export interface Wasserdaten { spanten: number[][]; gelenke: [string, number][][]; faeden: [string, number, number, number, number][]; /** Abläufe des grossen Tiers: wie `faeden`, dazu die halbe Breite in Metern (0 = Tropffaden an einer Rippenspitze). */ stroeme?: [string, number, number, number, number, number][] }
+export interface Wasserdaten { /** Kleinste halbe Breite des Schaumfelds als Anteil des Leibs; ein flacher Kopf, der fast ganz über dem Spiegel liegt, braucht 1, sonst schlägt die Gischt durch ihn (D1781). */ umriss?: number; spanten: number[][]; gelenke: [string, number][][]; faeden: [string, number, number, number, number][]; /** Abläufe des grossen Tiers: wie `faeden`, dazu die halbe Breite in Metern (0 = Tropffaden an einer Rippenspitze). */ stroeme?: [string, number, number, number, number, number][] }
 /** Hülle für die Sichtprüfung im Raum des Tiers: fasst Arme, Barteln, Schwanz und Wasser in jedem Clip. */
 export const WELSKUGEL = new Sphere(new Vector3(0, .6, -.5), 6);
 /** Wasserspiegel über dem Ursprung des Tiers, solange die Szene keinen gemessenen liefert (Ursprung 1,1 m über dem Bett). */
@@ -56,7 +56,12 @@ export function wasserstand(szene: Object3D, traeger: Object3D): number[] | null
 const VERDECKT = .8, LEUCHTEN = .30, FILMUHR = { value: 0 };
 /** Höhe des Wasserfilms gegenüber der Rechnung in Metern: 1 = 7 mm in den Lachen. */
 const FILMTIEFE = 1;
-export function nasserGlanz(m: MeshStandardMaterial): MeshStandardMaterial {
+/**
+ * D1370: `wasserfilm` rechnet die nasse Haut nach Wasser: Brechzahl 1,33 gibt senkrecht 2 % Spiegelung statt 4 %, und unter rund 25° steht am Wehr Wald und Hang,
+ * kein Himmel. Vorher war der Himmel im Film bis 2,9-fach verstärkt, der Kopf glänzte im Regen wie Blech.
+ * `grau` 0…1 (D1781): So weit verliert der gespiegelte Himmel seine Farbe. Die Umgebungskarte zeigt immer klaren Himmel, unter der Regendecke wurde der lange Rücken davon blau.
+ */
+export function nasserGlanz(m: MeshStandardMaterial, wasserfilm = false, grau = 0): MeshStandardMaterial {
   if (m.userData.nass) return m; m.userData.nass = true; const vorher = m.onBeforeCompile, schluessel = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => { vorher.call(m, sh, r); sh.uniforms.filmuhr = FILMUHR;
     sh.vertexShader = 'varying vec3 vFilm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFilm = position;');
@@ -69,17 +74,18 @@ export function nasserGlanz(m: MeshStandardMaterial): MeshStandardMaterial {
 `).replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     iblIrradiance = vec3(0.); vec3 spiegelung = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
-    radiance *= mix(.10, ${VERDECKT.toFixed(2)} * (1. + 2.6 * film), smoothstep(-.12, .40, spiegelung.y))
+    radiance *= mix(${wasserfilm ? '.05' : '.10'}, ${VERDECKT.toFixed(2)} * (1. + ${wasserfilm ? '.25' : '2.6'} * film), smoothstep(${wasserfilm ? '.10, .62' : '-.12, .40'}, spiegelung.y))
     #ifdef USE_COLOR
       * smoothstep(.25, .85, vColor.r)
     #endif
-    ;
+    ;${grau ? ` radiance = mix(radiance, vec3(dot(radiance, vec3(.2126, .7152, .0722))), ${grau.toFixed(2)});` : ''}
   #endif`).replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
   #ifdef USE_COLOR
     // Köpfe der Fruchtkörper: Nur sie tragen eine bläuliche Eckenfarbe (Signalfarbe), sie leuchten matt aus sich.
     totalEmissiveRadiance += vColor.rgb * smoothstep(.12, .22, vColor.b - vColor.r) * ${LEUCHTEN.toFixed(2)};
   #endif`); };
-  m.customProgramCacheKey = () => schluessel + 'nass'; m.needsUpdate = true; return m;
+  if (wasserfilm) { const ohne = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { ohne.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = vec3(.02); material.specularColorBlended = vec3(.02);'); }; }
+  m.customProgramCacheKey = () => schluessel + (wasserfilm ? 'wasserfilm' : 'nass') + (grau || ''); m.needsUpdate = true; return m;
 }
 
 /**
@@ -256,7 +262,7 @@ float feldhoehe(float d) { float r = d - 1.55 * flug, wieg = .82 + .18 * sin(uhr
       ort.needsUpdate = kraft.needsUpdate = true;
       // Umriss des Felds: Achse und halbe Breite je Spant. Wo er sich aus dem Wasser hebt, schäumt es unter ihm weiter; über einem abgetauchten Rücken legt es sich.
       for (let j = 0; j < K; j++) {
-        const links = j < N, i = links ? N - 1 - j : j - N, s = spanten[i], x = mitte[i * 2], z = mitte[i * 2 + 1], w = Math.max(breite[i], s[2] * .4), unter = Math.max(0, pegel(z) - kopf[i]);
+        const links = j < N, i = links ? N - 1 - j : j - N, s = spanten[i], x = mitte[i * 2], z = mitte[i * 2 + 1], w = Math.max(breite[i], s[2] * (daten.umriss ?? .4)), unter = Math.max(0, pegel(z) - kopf[i]);
         rand[j * 5] = x + (links ? -w : w); rand[j * 5 + 1] = z; rand[j * 5 + 2] = x; rand[j * 5 + 3] = z; rand[j * 5 + 4] = Math.exp(-unter * 5) * (1 - .55 * Math.min(1, Math.max(0, (i / (N - 1) - .45) * 2.5)));
       }
       const nach = (i: number, vor: number, quer: number) => { const a = ((i + vor + K) % K) * 5; return rand[a + quer]; };

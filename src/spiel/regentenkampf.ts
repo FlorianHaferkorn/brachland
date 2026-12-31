@@ -39,6 +39,8 @@ export interface Regentenlauf {
   ziel: number; laufend: Regentenschlag | null; zuletzt: string;
   /** Zustand des Würfels: derselbe Kampf läuft bei jeder Bildrate gleich. */
   wuerfel: number;
+  /** Nur die Bildprobe zählt mitlaufende Teilschritte und merkt die Zielrichtung bei der Ansage. */
+  bildtakt?: { schritte: number; ansageziel?: number };
 }
 export interface Regentenumgebung { schiebe?: Schieber; /** Steht jemand an dieser Stelle im Wasser? */ imWasser?: (x: number, z: number) => boolean }
 export type Regentenereignis = { art: 'phase'; phase: number } | { art: 'ansage'; move: string; dauer: number };
@@ -91,9 +93,43 @@ function wuerfle(l: Regentenlauf): number {
  * Was die Darstellung vom Kampf wissen muss. D1311: `move`, `zeit` seit Beginn der Phase und `dauer` einer Betäubung kommen aus dem Kampf selbst,
  * damit eine Bewegung auf den Punkt trifft, auch nach einem Trefferstopp. D1318: Beide stehen im Takt des Modells, nicht in Sekunden des Kampfs.
  */
-export interface Regentenbild { x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number; move: string; zeit: number; dauer?: number }
-export const regentenbild = (l: Regentenlauf, g: Kaempfer, anteil: number): Regentenbild =>
-  ({ x: g.x, z: g.z, achse: l.achse, ziel: l.ziel, phase: g.phase, anteil, move: l.laufend?.daten.move ?? '', zeit: g.zeit / (l.daten.takt ?? 1), dauer: g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) / (l.daten.takt ?? 1) : undefined });
+export interface Regentenbild {
+  x: number; z: number; achse: number; ziel: number; phase: Kaempfer['phase']; anteil: number; move: string; zeit: number; dauer?: number;
+  /** Nur mit regententakt. dt in Kampfsekunden, zeit und dauer weiter in Modellsekunden. */
+  dt?: number; ansageziel?: number; hub?: number;
+}
+
+/** D905, aus Regentenort: Höhe in m und Zug pro Sekunde der gemeinsamen Platzhalterbewegung. */
+export const REGENTENHUB = .35, REGENTENZUG = 8;
+
+/** Der Hub folgt beim Ausholen der vorhandenen Spannung. Der Rückweg behält den
+ * Zug von 8/s bei, abgetastet im Kampfschritt und auf die beiden Endpunkte der Erholung
+ * normiert. So schleppt der zweite Kesselschlag keinen Rest des ersten mit. */
+function schlaghub(g: Kaempfer, anteil: number): number {
+  if (g.phase === 'vorlauf') return REGENTENHUB * anteil;
+  if (g.phase === 'aktiv') return REGENTENHUB;
+  const rest = (t: number) => (1 - REGENTENZUG * SCHRITT) ** (t / SCHRITT);
+  const ende = rest(g.schlag.erholung);
+  return REGENTENHUB * (rest(g.zeit) - ende) / (1 - ende);
+}
+
+export function regentenbild(l: Regentenlauf, g: Kaempfer,
+  anteil = g.phase === 'vorlauf' ? Math.min(1, g.zeit / g.schlag.vorlauf) : g.phase === 'aktiv' ? 1 : 0): Regentenbild {
+  const takt = l.daten.takt ?? 1;
+  const b: Regentenbild = {
+    x: g.x, z: g.z, achse: l.achse, ziel: l.ziel, phase: g.phase, anteil,
+    move: l.laufend?.daten.move ?? '', zeit: g.zeit / takt,
+    dauer: g.phase === 'betaeubt' ? (g.betaeubtFuer ?? g.werte.betaeubt) / takt : undefined,
+  };
+  if (l.bildtakt) {
+    b.dt = l.bildtakt.schritte * SCHRITT;
+    if (g.phase === 'vorlauf' || g.phase === 'aktiv' || g.phase === 'erholung') {
+      if (l.daten.fest) b.ansageziel = l.bildtakt.ansageziel;
+      else b.hub = schlaghub(g, anteil);
+    } else b.move = '';
+  }
+  return b;
+}
 
 /** Abstand vom Körperrand und nächster Punkt der Körperachse. */
 export function amKoerper(l: Regentenlauf, g: Pick<Kaempfer, 'x' | 'z'>, x: number, z: number): { rand: number; px: number; pz: number } {
@@ -165,12 +201,20 @@ function folge(l: Regentenlauf, w: Kampfwelt, u: Regentenumgebung, h: number, ra
 /** Die Welt um `dt` weiterrechnen, in denselben festen Teilschritten wie `simuliere`. */
 export function simuliereRegent(w: Kampfwelt, l: Regentenlauf, dt: number, u: Regentenumgebung = {}): { treffer: Treffer[]; ereignisse: Regentenereignis[] } {
   const treffer: Treffer[] = [], ereignisse: Regentenereignis[] = [];
+  const bild = l.bildtakt;
+  if (bild) bild.schritte = 0;
   let rest = (w.uebrig ?? 0) + Math.max(0, dt);
   w.uebrig = 0;
   while (rest >= SCHRITT - 1e-12) {
     rest -= SCHRITT;
     const g = w.gegner[0], s = w.spielerin;
-    if ((w.stopp ?? 0) <= 1e-9 && s.phase !== 'gefallen' && g.phase !== 'gefallen') denke(l, w, u, SCHRITT, ereignisse);
+    if ((w.stopp ?? 0) <= 1e-9) {
+      if (s.phase !== 'gefallen' && g.phase !== 'gefallen') denke(l, w, u, SCHRITT, ereignisse);
+      if (bild) {
+        bild.schritte++;
+        if (g.phase === 'vorlauf' && g.zeit === 0) bild.ansageziel = l.ziel;
+      }
+    }
     const { x, z } = g;
     // Zielen nur im Schlag. Sonst zeigt der Kämpfer die Körperachse, daran hängen Trefferfläche und Bild.
     const zielt = g.phase === 'aktiv' || (g.phase === 'vorlauf' && g.zeit + SCHRITT >= g.schlag.vorlauf);

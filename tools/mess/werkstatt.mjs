@@ -26,7 +26,7 @@ const neu = rollen.map(n =>
   values.entwurf ? resolve(values.entwurf,n+'.glb') : new URL('assets/referenz/' + n + '.glb', basis));
 if (rohbau>=0) neu[rohbau] = resolve(values.rohbau);
 const ziele = values.zielbilder || rohbau>=0 ? await Promise.all(['brachgaengerin-studie-01', duo?'spuerfuchs-studie-01':'spuerfuchs-studie-06', 'flussvater-studie-02'].slice(0,rollen.length)
-  .map(n=>readFile(new URL('docs/bilder/zielbild/g150-'+n+'.png',basis),'base64'))) : [];
+  .map(n=>readFile(new URL('docs/bilder/'+(n==='brachgaengerin-studie-01'||n==='spuerfuchs-studie-06'?'zielbild':'messvorlage')+'/g150-'+n+'.png',basis),'base64'))) : [];
 const dateien = [...neu, ...alt.map(p => resolve(p)), new URL('public/figuren/held/held-clips.glb', basis)];
 const daten = await Promise.all(dateien.map(async pfad => {
   const b = await readFile(pfad);
