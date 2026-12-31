@@ -25,7 +25,7 @@ export function mitSaat(b: Stubenbau, saat: number | undefined, tu: () => void) 
   try { tu(); } finally { raum.zufall = zuvor; }
 }
 /** Merkmale einer Wolldecke. `muster`: 0 einfarbig, 1 gestreift, 2 kariert; `quer`: Streifen quer zur Länge. `abnutzung` 0 bis 1 bleicht aus. `flicken`: Mitte längs und quer (0 bis 1, auf der Liegefläche), Kante in m, Farbe. */
-export interface Decke { farbe: number; saat?: number; gewebe?: Gewebe; muster?: 0 | 1 | 2; quer?: boolean; abnutzung?: number; flicken?: readonly (readonly [number, number, number, number])[] }
+export interface Decke { farbe: number; saat?: number; gewebe?: Gewebe; muster?: 0 | 1 | 2 | 3; quer?: boolean; abnutzung?: number; flicken?: readonly (readonly [number, number, number, number])[] }
 const verschossen = (farbe: number, wie = 0) => new THREE.Color(farbe).lerp(new THREE.Color(0x8d8474), .6 * wie).getHex();
 /** Zwei feste Phasen für den Faltenwurf; ohne Startwert der Wurf des Stammstücks. */
 const wurfphasen = (saat?: number): [number, number] => { if (saat === undefined) return [0, 0]; const w = mulberry(0x3a7 ^ saat * 7919); return [w() * 6.28, w() * 6.28]; };
@@ -521,7 +521,7 @@ export function flicken(b: Stubenbau, x: number, y: number, breit: number, hoch:
   const ab = b.gruppe.children.length;
   // Ein Rest Wellblech: Wellen im Abstand von 7,6 cm, Ecken verbogen.
   if (art === 'blech') b.teil(lack(b, 0x4c4d4a, .72, .45), bahn(Math.ceil(breit / .0095), 5, (u, v) => [(u - .5) * breit + .006 * Math.sin(9 * v), (v - .5) * hoch + .007 * Math.sin(8 * u), .012 + .009 * Math.cos((u - .5) * breit / .076 * 6.283) + .03 * Math.max(0, u + v - 1.72) ** 1.3]), 0, 0, 0);
-  else if (art === 'platte') b.kasten(lack(b, 0x565a5a, .6, .42), 0, 0, .009, breit, hoch, .004, .001); else b.kasten(b.holz, 0, 0, .011, breit, hoch, .022, .003, ton(b, 0xc4ad8c));
+  else if (art === 'platte') { b.kasten(lack(b, 0x77746d, .7), 0, 0, .009, breit, hoch, .004, .001); for (const y of [-.5, .5]) for (const x of [-.25, .25]) b.walze(b.eisen, x * breit, y * (hoch - .044), .013, .005, .005, .005, 7).rotation.x = Math.PI / 2; } else b.kasten(b.holz, 0, 0, .011, breit, hoch, .022, .003, ton(b, 0xc4ad8c));
   for (const s of [-1, 1]) for (const t of [-1, 0, 1]) b.walze(b.eisen, s * (breit / 2 - .025), t * (hoch / 2 - .022), art === 'blech' ? .02 : art === 'platte' ? .013 : .023, .006, .006, .006, 7).rotation.x = Math.PI / 2;
   const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, 0); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
 }
@@ -718,9 +718,9 @@ export function glasflasche(b: Stubenbau, x: number, y: number, z: number, { far
 }
 /** Gerahmte Schultafel an der Wand bei z = 0, Mitte auf x/y, mit Fünferbündeln in Kreide. */
 export function kreidetafel(b: Stubenbau, x: number, y: number, breit: number, hoch: number, reihen: number[], gross = 2.4) {
-  b.kasten(lack(b, 0x1d2020, .95), x, y, .012, breit - .08, hoch - .08, .016).name = 'Kreidetafel';
-  for (const s of [-1, 1]) { b.kasten(b.holz, x + s * (breit - .055) / 2, y, .019, .055, hoch, .036, .004, 0xa87c58); b.kasten(b.holz, x, y + s * (hoch - .055) / 2, .018, breit - .11, .055, .034, .004, 0xa87c58); }
-  stelle(b, [0, 0, .0205], 0, () => striche(b, x - breit * .27, y + hoch * .27, reihen, 0xb9b6ab, gross));
+  b.kasten(lack(b, 0x3b3a37, .95), x, y, .012, breit - .08, hoch - .08, .016).name = 'Kreidetafel';
+  for (const s of [-1, 1]) { b.kasten(b.holz, x + s * (breit - .055) / 2, y, .019, .055, hoch, .036, .004, 0x8f7862); b.kasten(b.holz, x, y + s * (hoch - .055) / 2, .018, breit - .11, .055, .034, .004, 0x8f7862); }
+  stelle(b, [0, 0, .0205], 0, () => striche(b, x - breit * .27, y + hoch * .27, reihen, 0x99968b, gross));
   schnur(b, [[x - .05, y + hoch / 2 - .01, .03], [x, y + hoch / 2 + .045, .012], [x + .05, y + hoch / 2 - .01, .03]]); nagel(b, x, y + hoch / 2 + .045);
 }
 /** Blechschirm über einer Hängelaterne, Unterkante auf `y`, innen heller Lack. */
@@ -731,14 +731,14 @@ export function lampenschirm(b: Stubenbau, x: number, y: number, z: number, r: n
 }
 /** Zapfsäule aus Zinn mit einem Hahn nach rechts, Fuß auf `y`. */
 export function zapfsaeule(b: Stubenbau, x: number, y: number, z: number, hoch = .66) {
-  const zinn = lack(b, 0x6d675c, .36, .5), griff = lack(b, 0x17130f, .3), f = hoch / .66;
+  const zinn = stoff(0x665a4c, .38, .42), griff = lack(b, 0x17130f, .3), f = hoch / .66; zinn.userData.art = 'zink' satisfies Alterart;
   b.teil(zinn, new THREE.LatheGeometry([[0, 0], [.13, 0], [.134, .008], [.126, .02], [.086, .032], [.07, .048], [.052, .06], [.056, .085], [.062, .1], [.057, .118], [.05, .13], [.05, .33], [.06, .338], [.06, .35], [.05, .357], [.053, .4], [.07, .41], [.073, .425], [.068, .445], [.046, .485], [.03, .497], [.03, .512], [.037, .53], [.036, .56], [.022, .588], [.011, .597], [.013, .612], [.006, .63], [0, .636]].map(([r, h]) => new THREE.Vector2(r! * f, h! * f)), 28), x, y, z).name = 'Zapfsäule';
   const h = y + .382 * f; bogen(b, zinn, .011 * f, [[x + .045, h, z], [x + .09, h, z], [x + .135, h, z]]); b.walze(zinn, x + .135, h, z, .019, .017, .05, 16); b.walze(zinn, x + .135, h - .045, z, .008, .011, .05, 12);
   b.walze(zinn, x + .135, h + .035, z, .007, .009, .03, 10); b.teil(griff, new THREE.LatheGeometry([[0, 0], [.009, 0], [.013, .03], [.015, .06], [.011, .085], [0, .09]].map(([r, q]) => new THREE.Vector2(r!, q!)), 14), x + .137, h + .048, z);
 }
 /** Schanktisch mit Kassettenfront zum Gast, Blechplatte mit blanker Kante. `felder`: Grenzen der Kassetten in x. `geflickt`: Dieses Feld ist mit einem fremden Brett ausgebessert. */
 export function theke(b: Stubenbau, [x0, x1]: [number, number], [z0, z1]: [number, number], h: number, felder: readonly (readonly [number, number])[], geflickt = -1, dunkel = 0xb98560) {
-  const zink = stoff(0x54534f, .34, .4), blank = stoff(0xa8a497, .2, .4), w = () => ton(b, dunkel, .72), mx = (x0 + x1) / 2, breit = x1 - x0, v = z1 - .05; zink.userData.art = 'zink' satisfies Alterart; blank.userData.art = 'zink' satisfies Alterart;
+  const zink = stoff(0x67625a, .32, .4), blank = stoff(0x8a867c, .26, .4), w = () => ton(b, dunkel, .72), mx = (x0 + x1) / 2, breit = x1 - x0, v = z1 - .05; zink.userData.art = 'zink' satisfies Alterart; blank.userData.art = 'zink' satisfies Alterart;
   b.kasten(zink, mx, h - .016, (z0 + z1) / 2 - .001, breit, .032, z1 - z0 - .002, .008).name = 'Tresen';
   // Speckige Kante: Hier lehnen seit Jahrzehnten Ärmel, das Blech ist rund und blank.
   b.kasten(blank, mx, h - .0165, z1 - .006, breit - .012, .027, .012, .0055);
@@ -753,7 +753,7 @@ export function theke(b: Stubenbau, [x0, x1]: [number, number], [z0, z1]: [numbe
     const n = i % 2 ? 2 : 3, g = [0, ...Array.from({ length: n - 1 }, (_, k) => (k + 1) / n + (b.zufall() - .5) * .12), 1].map(u => a + u * (c - a));
     for (let k = 1; k < g.length; k++) b.kasten(b.holz, (g[k - 1]! + g[k]!) / 2, (oben + unten) / 2, v - .044 - .003 * b.zufall(), g[k]! - g[k - 1]! - .003, oben - unten, .016, 0, new THREE.Color(ton(b, dunkel, .8)).multiplyScalar(.62).getHex());
     for (const s of [-1, 1]) { b.kasten(b.holz, s < 0 ? a + .008 : c - .008, (oben + unten) / 2, v - .012, .016, oben - unten, .026, .005, w()); b.kasten(b.holz, (a + c) / 2, s < 0 ? unten + .008 : oben - .008, v - .012, c - a - .03, .016, .026, .005, w()); }
-    if (i === geflickt) { const m = b.kasten(b.holz, (a + c) / 2 + .012, unten + .2, v + .004, c - a + .05, .155, .017, .002, 0xe8c898); m.rotation.z = -.035; for (const s of [-1, 1]) for (const q of [-1, 1]) stelle(b, [(a + c) / 2 + .012 + s * (c - a) * .47, unten + .2 + q * .045 - s * .009, v + .0125], 0, () => nagel(b, 0, 0, .003)); }
+    if (i === geflickt) { const m = b.kasten(b.holz, (a + c) / 2 + .012, unten + .2, v + .004, c - a + .05, .155, .017, .002, 0x98836f); m.rotation.z = -.035; for (const s of [-1, 1]) for (const q of [-1, 1]) stelle(b, [(a + c) / 2 + .012 + s * (c - a) * .47, unten + .2 + q * .045 - s * .009, v + .0125], 0, () => nagel(b, 0, 0, .003)); }
   }
   b.kasten(b.holz, (l + r) / 2, (oben + unten) / 2, v - .074, r - l - .03, oben - unten + .08, .02, 0, 0x4a3323); // Rückwand der Kassetten, sonst scheint die Lampe durch die Fugen.
   for (const s of [-1, 1]) b.kasten(b.holz, s < 0 ? l + .012 : r - .012, (h - .06) / 2 - .01, (z0 + .04 + v - .03) / 2, .024, h - .05, v - .03 - z0 - .04, .002, w());

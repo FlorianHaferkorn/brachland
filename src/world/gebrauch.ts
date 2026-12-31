@@ -172,10 +172,13 @@ export function rauschkarte(): THREE.DataTexture {
 }
 
 export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'ziegel' | 'heu' | 'oel' | 'glasur' | 'fliese' | 'zink';
-export interface Raumlage { mass: [number, number, number]; /** Mitte und halbe Größe des Fensters in der Rückwand. */ fenster: [number, number, number, number]; /** Flammen und Öfen: Ort und Stärke. */ russ: THREE.Vector4[]; /** 1 = üblich; kleiner in gepflegten Räumen. */ stark: number; /** Standort der Tür (x), von dort ist der Boden ausgetreten. */ tuer: number; /** Raummitte (x, z), wenn sie nicht im Ursprung liegt (D1782). `russ` und `tuer` zählen dann von hier. */ mitte?: [number, number]; /** Keine Laufspuren von Wasser an Wänden und Möbeln. */ trocken?: boolean }
+export interface Raumlage { mass: [number, number, number]; /** Mitte und halbe Größe des Fensters in der Rückwand. */ fenster: [number, number, number, number]; /** Flammen und Öfen: Ort und Stärke. */ russ: THREE.Vector4[]; /** 1 = üblich; kleiner in gepflegten Räumen. */ stark: number; /** Standort der Tür (x), von dort ist der Boden ausgetreten. */ tuer: number; /** Raummitte (x, z), wenn sie nicht im Ursprung liegt (D1782). `russ` und `tuer` zählen dann von hier. */ mitte?: [number, number]; /** Keine Laufspuren von Wasser an Wänden und Möbeln. */ trocken?: boolean; /** Was fest am Boden steht (x0, z0, x1, z1): Dort sammelt sich Schmutz und es wird dunkel. */ stand?: [number, number, number, number][] }
 
 const KOPF = /* glsl */`
 uniform sampler2D uRausch; uniform vec4 uRuss[3], uFensterort, uRaummass; uniform float uTuer;
+#ifdef TROCKEN
+uniform vec4 uStand[4];
+#endif
 varying vec3 vOrt, vRicht;
 // Haarlinie auf der halben Höhe eines Felds, in der Ferne breiter und blasser statt flimmernd.
 float aLinie(float v, float breit) { float w = max(breit, 1.5 * fwidth(v)); return (1. - smoothstep(.3 * w, w, abs(v - .5))) * min(1., breit / w); }
@@ -190,6 +193,14 @@ const LAGE = /* glsl */`
   float aWolke = .5 * aG.b + .33 * aM.b + .17 * aF.b, aStark = uRaummass.w;
   vec3 aD = vec3(uRaummass.x - abs(vOrt.x), vOrt.z + uRaummass.y, uRaummass.z - vOrt.y);
   if (aEben) aD.z = 9.; else if (aBetrag.x > aBetrag.z) aD.x = 9.; else aD.y = 9.;
+  #ifdef TROCKEN
+  if (aD.y < -.15 || (aEben && abs(vOrt.x - uTuer) < .56)) aD.y = 9.; // Nebenraum hinter der Rückwand, und die Schwelle dorthin.
+  #ifdef ANSTRICH
+  // Bruchkanten stehen quer in der Wand, sind aber keine Raumecke.
+  if (!aEben && aBetrag.x > aBetrag.z && uRaummass.x - abs(vOrt.x) > .1) aD.y = 9.;
+  if (!aEben && aBetrag.x <= aBetrag.z && vOrt.z + uRaummass.y > .1) aD.x = 9.;
+  #endif
+  #endif
   float aKehle = exp(-max(0., min(aD.x, min(aD.y, aD.z))) / .15) * (.35 + aWolke);
   float aFuss = aEben ? 0. : (1. - smoothstep(.02, .16 + .75 * aG.b * aG.b + .2 * aM.b, vOrt.y)) * (.5 + .7 * aM.a);
   float aRuss = .55 * smoothstep(uRaummass.z - 1., uRaummass.z + .1, vOrt.y) * (.5 + .8 * aG.a);
@@ -202,15 +213,29 @@ const LAGE = /* glsl */`
   #endif
   aSchmutz = clamp(aStark * (.85 * aFuss + .75 * aKehle + .6 * aLauf), 0., 1.);
   aStaub = aN.y > .7 && vOrt.y > .06 ? aStark * smoothstep(.3, .8, .55 * aM.b + .45 * aG.a + .12) : 0.;
+  float aDunkel = 1.;
+  #ifdef TROCKEN
+  aStaub *= .2; // Hier wird gewischt.
+  // Anschlüsse: Wo zwei Flächen sich treffen, bleibt Schmutz liegen und kommt kein Licht hin.
+  float aNah = max(0., min(aD.x, min(aD.y, aD.z)));
+  if (aEben && vOrt.y < .06) for (int i = 0; i < 4; i++) { vec2 d = max(uStand[i].xy - vOrt.xz, vOrt.xz - uStand[i].zw); aNah = min(aNah, length(max(d, 0.))); }
+  if (!aEben) aNah = min(aNah, max(0., vOrt.y));
+  aDunkel = (1. - .5 * exp(-aNah / (.02 + .05 * aF.b))) * (1. - .3 * exp(-aNah / .22));
+  #endif
   // Gerundete Kanten verraten sich an der schnell drehenden Normale; dort wird gegriffen und gestoßen.
   float aKante = smoothstep(25., 120., length(fwidth(vRicht)) / max(1e-4, length(fwidth(vOrt)))) * smoothstep(.25, .6, aM.a * .6 + aF.b * .4);`;
 const ARTEN: Record<Alterart, string> = {
   holz: /* glsl */`
   // Vergraut und nachgedunkelt in großen Lagen; Maserung, Risse und Nagellöcher bringt der Scan mit.
   #if defined(TROCKEN) && defined(USE_COLOR) && !defined(FOTO)
-  // Geöltes, ständig gewischtes Holz: Die Aufnahme behält ihre Maserung, aber nicht die Wetterflecken (Mittel der braunen Streifen).
-  diffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb * vec3(.12, .076, .046), .5);
-  #endif
+  // Geöltes, täglich angefasstes Holz: Die Farbe gibt der Ton des Bretts, die Aufnahme nur Maserung und Risse (Mittel der braunen Streifen).
+  vec2 fa = vFaser * vec2(1.3, 1.6); vec4 zug = texture2D(uRausch, vec2(fa.x * 5., fa.y * .3)), fein = texture2D(uRausch, vec2(fa.x * 21., fa.y * 1.1));
+  vec3 oel = vColor.rgb * vec3(.12, .076, .046); float korn = clamp(dot(diffuseColor.rgb, vec3(.4, .4, .2)) / max(1e-4, dot(oel, vec3(.4, .4, .2))), .2, 2.4);
+  diffuseColor.rgb = oel * mix(1., korn, .6) * (.55 + .4 * zug.b + .5 * fein.b);
+  // Abgegriffen: Fasern und Kanten, an denen das Öl herunter ist.
+  float ab = smoothstep(.68, .86, .48 * fein.a + .32 * aF.b + .2 * aM.a + .3 * aKante); diffuseColor.rgb = mix(diffuseColor.rgb, oel * vec3(1.9, 1.85, 1.75), .5 * ab);
+  aNeig = .04 * (zug.rg - .5) + .07 * (fein.rg - .5);
+  #else
   vec2 fa = vFaser * vec2(1.3, 1.6); vec4 zug = texture2D(uRausch, vec2(fa.x * 2.7, fa.y * .16));
   float grau = dot(diffuseColor.rgb, vec3(.3, .55, .15));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grau) * vec3(1.02, 1., .92), .38 + .34 * smoothstep(.3, .8, aG.a));
@@ -219,11 +244,13 @@ const ARTEN: Record<Alterart, string> = {
   // Oben geschützt und warm, darunter ausgegraut; die Grenze läuft je Brett in einer eigenen Zunge aus. Innen schwächer als draußen.
   if (!aEben) { float zunge = smoothstep(-.12, .22, vOrt.y / uRaummass.z - .3 - .75 * aL.b); diffuseColor.rgb *= mix(vec3(.8, .85, .88), vec3(1.16, 1., .8), zunge); }
   if (aEben && vOrt.y < .06) { float gang = exp(-pow((vOrt.x - uTuer - .12 * sin(vOrt.z * 1.7)) / .5, 2.)); diffuseColor.rgb *= mix(.55 + .3 * aM.b, 1.25, gang * (.6 + .4 * aM.a)); }
-  aNeig = .05 * (aG.rg - .5) + .07 * (aM.rg - .5);`,
+  aNeig = .05 * (aG.rg - .5) + .07 * (aM.rg - .5);
+  #endif`,
   putz: /* glsl */`
   #ifdef ANSTRICH
   // Gestrichene Wand: Vom Putzbild bleiben Körnung und Flecken, die Farbe gibt der Anstrich (Bildmittel herausgeteilt).
-  diffuseColor.rgb = vColor.rgb * mix(vec3(1.), diffuseColor.rgb / max(vColor.rgb, vec3(1e-3)) * vec3(3.7, 4.55, 6.7), .6) * (.72 + .45 * aWolke); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.1, 1., .78), .3 * aM.a);
+  diffuseColor.rgb = vColor.rgb * mix(vec3(1.), diffuseColor.rgb / max(vColor.rgb, vec3(1e-3)) * vec3(3.7, 4.55, 6.7), .6) * (.72 + .45 * aWolke); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.1, 1., .78), .2 * aM.a);
+  vec4 grob = texture2D(uRausch, aq * 3.7 + .1); diffuseColor.rgb *= (.86 + .28 * grob.b) * (1. - .4 * aLinie(aM.b, .011) * smoothstep(.45, .7, aG.a));
   #else
   #ifdef GLATTPUTZ
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .172) * min(1., vColor.r / .686), .62);
@@ -258,7 +285,8 @@ const ARTEN: Record<Alterart, string> = {
   // Eingewebt: 1 Kopfstreifen der alten Wolldecken, 2 Karo.
   vec2 k = abs(fract(vFaser / vec2(.17, .15)) - .5), s2 = smoothstep(vec2(.17), vec2(.13), k), s1 = smoothstep(vec2(.45), vec2(.47), k);
   float band = smoothstep(.10, .08, abs(abs(fract(vFaser.y / .62) - .5) - .16));
-  if (uMuster > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .42 * s2.x) * (1. - .42 * s2.y), uStreif2, .55 * max(s1.x, s1.y));
+  if (uMuster > 2.5) { float l = min(abs(abs(vFaser.x - .24) - .165), .4), f = smoothstep(.0065, .0045, l) + smoothstep(.003, .0015, abs(l - .013)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .75 * min(1., f)); } // 3: schmaler Webstreifen mit Begleitfäden, längs an beiden Kanten.
+  else if (uMuster > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .42 * s2.x) * (1. - .42 * s2.y), uStreif2, .55 * max(s1.x, s1.y));
   else if (uMuster > .5) diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .7 * band);
   float alt = smoothstep(.35, .8, .6 * aM.b + .4 * aG.a); vec3 fahl = vec3(dot(diffuseColor.rgb, vec3(.3, .5, .2))) * vec3(1.25, 1.12, .92);
   diffuseColor.rgb = mix(diffuseColor.rgb, fahl, .35 * alt); diffuseColor.rgb *= .86 + .26 * aG.b;
@@ -289,6 +317,8 @@ const ARTEN: Record<Alterart, string> = {
   // Alte Ölfarbe: nachgedunkelt, stumpf gerieben in Hüft- und Schuhhöhe, an Kanten ausgekreidet.
   vec4 strich = texture2D(uRausch, vec2(aLaengs * 3.1, vOrt.y * .5)); diffuseColor.rgb *= .62 + .5 * aWolke + .16 * strich.b;
   float kreide = smoothstep(.55, .8, .5 * aM.a + .5 * aG.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.25, 1.3, 1.05), .3 * kreide);
+  // Nadelstiche und Schrammen bis auf den hellen Putz.
+  vec4 grob = texture2D(uRausch, aq.yx * 3.1 + .4); diffuseColor.rgb *= .84 + .32 * grob.b; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .108, .075), .7 * smoothstep(.80, .84, .55 * grob.a + .25 * aF.a + .2 * aM.b));
   aNeig = .05 * (aM.rg - .5) + .06 * (strich.rg - .5);`,
   glasur: /* glsl */`
   // Glasur mit feinen Haarrissen, in den Rissen sitzt der Tee- und Küchendunst.
@@ -296,12 +326,13 @@ const ARTEN: Record<Alterart, string> = {
   diffuseColor.rgb *= (.8 + .32 * aWolke) * (1. - .28 * haar); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.93, .8, .56), .55 * smoothstep(.4, .8, aG.a)); aNeig = .025 * (aM.rg - .5);`,
   fliese: /* glsl */`
   // Matt getretener Zementboden: Auf dem Laufweg liegt der meiste Dreck, die Farben gehen dort zusammen.
-  float gang = exp(-pow((vOrt.x - uTuer - .12 * sin(vOrt.z * 1.7)) / .48, 2.)); diffuseColor.rgb *= .66 + .6 * aWolke;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.15, .122, .094) * (.55 + .7 * aF.b), clamp((.22 + .46 * gang) * (.45 + .9 * aM.a), 0., .8)); aNeig = .06 * (aM.rg - .5) + .05 * (aF.rg - .5);`,
+  float gang = exp(-pow((vOrt.x - uTuer - .12 * sin(vOrt.z * 1.7)) / .48, 2.)); vec4 grob = texture2D(uRausch, aq.yx * 3.3 + .2); diffuseColor.rgb *= (.72 + .3 * aWolke) * (.72 + .56 * grob.b);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .058, .044) * (.6 + .8 * grob.a), clamp((.14 + .3 * gang) * (.3 + 1.1 * aF.a), 0., .6)); aNeig = .06 * (aM.rg - .5) + .05 * (aF.rg - .5);`,
   zink: /* glsl */`
   // Blech ohne Rost: matte Höfe, dunkle Ränder von nassen Tassen, blank gewischte Bahnen.
-  vec4 wisch = texture2D(uRausch, vec2(vOrt.x * .7, vOrt.z * 5.)); diffuseColor.rgb *= .5 + .55 * aWolke + .22 * wisch.b;
-  float fleck = smoothstep(.62, .8, .6 * aM.a + .4 * aG.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .1, .075), .5 * fleck); aRost = .35 * fleck; aNeig = .035 * (aM.rg - .5) + .03 * (wisch.rg - .5);`,
+  vec4 wisch = texture2D(uRausch, vec2(vOrt.x * .9, vOrt.z * 13.)), pl = texture2D(uRausch, aq * 5.1), kr = texture2D(uRausch, vec2(vOrt.x * 1.7 + vOrt.z * 6., vOrt.z * 31.));
+  diffuseColor.rgb *= .5 + .3 * aF.b + .3 * wisch.b + .25 * pl.b; diffuseColor.rgb *= 1. + .8 * smoothstep(.84, .9, kr.a);
+  float fleck = smoothstep(.62, .74, .6 * pl.a + .4 * aM.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .055, .033), .6 * fleck); aRost = .3 * fleck; aNeig = .03 * (pl.rg - .5) + .025 * (wisch.rg - .5);`,
   matt: /* glsl */`
   diffuseColor.rgb *= .6 + .75 * aWolke; aNeig = .06 * (aM.rg - .5);`,
   papier: /* glsl */`
@@ -319,13 +350,13 @@ export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: TH
   const mitte = l.mitte ? ` vOrt -= vec3(${l.mitte[0].toFixed(3)}, 0., ${l.mitte[1].toFixed(3)});` : '';
   m.onBeforeCompile = function (s, r) {
     vorher.call(this, s, r);
-    Object.assign(s.uniforms, { uRausch: { value: rausch }, uRuss: { value: russ }, uFensterort: { value: new THREE.Vector4(...l.fenster) }, uRaummass: { value: new THREE.Vector4(l.mass[0] / 2 - .06, l.mass[1] / 2 - .06, l.mass[2], l.stark) }, uTuer: { value: l.tuer } },
+    Object.assign(s.uniforms, { uRausch: { value: rausch }, uRuss: { value: russ }, uFensterort: { value: new THREE.Vector4(...l.fenster) }, uRaummass: { value: new THREE.Vector4(l.mass[0] / 2 - .06, l.mass[1] / 2 - .06, l.mass[2], l.stark) }, uTuer: { value: l.tuer }, ...(l.trocken ? { uStand: { value: Array.from({ length: 4 }, (_, i) => { const s = l.stand?.[i], [mx, mz] = l.mitte ?? [0, 0]; return s ? new THREE.Vector4(s[0] - mx, s[1] - mz, s[2] - mx, s[3] - mz) : new THREE.Vector4(99, 99, 99, 99); }) } } : {}) },
       art === 'stoff' && gewebe ? { uGewebe: gewebe.karte, uJeMeter: { value: gewebe.jeMeter }, uMuster: { value: gewebe.muster }, uStreif: { value: streif ?? new THREE.Color().setRGB(.36, .31, .22) }, uStreif2: { value: streif ?? new THREE.Color().setRGB(.42, .36, .25) } } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOrt, vRicht;${faser ? ' varying vec2 vFaser;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vOrt = (modelMatrix * vec4(position, 1.)).xyz;${mitte} vRicht = mat3(modelMatrix) * normal;${faser ? ' vFaser = uv;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${foto ? '\n#define FOTO' : ''}${bruch ? '\n#define BRUCHPUTZ' : ''}${m.userData.glatt ? '\n#define GLATTPUTZ' : ''}${m.userData.anstrich ? '\n#define ANSTRICH' : ''}${l.trocken ? '\n#define TROCKEN' : ''}\n${KOPF}${faser ? '\nvarying vec2 vFaser;' : ''}${art === 'stoff' ? '\nuniform sampler2D uGewebe; uniform float uJeMeter, uMuster; uniform vec3 uStreif, uStreif2;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${LAGE}\n  {${ARTEN[art]}\n  }
-  diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= 1. - .82 * clamp(aRuss, 0., 1.);
+  diffuseColor.rgb *= mix(vec3(1.), vec3(.34, .27, .2), aSchmutz * ${art === 'stoff' || art === 'papier' ? '.45' : '.85'}); diffuseColor.rgb *= (1. - .82 * clamp(aRuss, 0., 1.)) * aDunkel;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .225, .165) * (.7 + .5 * aF.b), aStaub * ${art === 'stoff' ? '.18' : art === 'erde' ? '0.' : '.42'});`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(mix(roughnessFactor * (.8 + .45 * aWolke), .97, max(max(aStaub * .9, aSchmutz * .7), aRost)), .12, 1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor *= (1. - .9 * aRost) * (1. - .5 * aSchmutz);')

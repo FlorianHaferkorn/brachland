@@ -41,7 +41,8 @@ erst, wenn die Messung nichts Offenes mehr meldet. Werkzeug: `../tools/mess/raum
 
 **Boden und Wand je Haus begründen (D1782, D1783):** Nicht jeder Raum ist aus Holz. Vor dem Zielbild steht fest, welcher Boden und welche Wand zu
 Haus und Nutzung passen (Fliesen, Platten, gestrichener Putz, Ölsockel, Tapete), und ob die Kamera sie überhaupt zeigt. Beläge kommen aus
-`../src/world/wandbelag.ts`. Zeigt das Spiel mehr als das Zielbild, steht der linke Überstand als `rand` in der Akte.
+`../src/world/wandbelag.ts`. Zeigt das Spiel mehr als das Zielbild, steht der linke Überstand als `rand` in der Akte. Vor dem ersten Zeigen Rot, Grün und Blau je Fläche
+gegen das Zielbild messen, auch in den dunklen Ecken: Fehlt dort Blau, fehlt Raumlicht, nicht Farbe im Anstrich.
 
 **Grenzen:** Lage 2 % der Bildbreite, Helligkeit 8 von 100, Farbabstand 10. Eine weitere Grenze gibt es nur je Ding mit
 `grenze` und `grund` in der Akte; weicht nur der Ton ab, steht der Grund in `tonGrund` und das Werkzeug meldet „BEGRÜNDET“. Die
