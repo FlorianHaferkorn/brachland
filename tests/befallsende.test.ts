@@ -145,6 +145,8 @@ const MIT_TAUSCH: Record<string, Record<number, number[]>> = {
 test('Ökonomie: Endet neuer Befall mit dem Sieg, bleiben ohne Tausch alle Stufen gleich, mit Tausch die Hauptwaffe und die Marke', () => {
   const rein = ReinigenDaten.parse(lies('reinigen.json'));
   const marke = { start: rein.fassung.start, jeRegent: rein.fassung.jeRegent, ladung: rein.ladung, ladungVerhaertet: rein.verhaertet.ladung };
+  const spanJeFederstahl: number = o.tausch?.find(t => t.gibt.federstahl === 1 && Object.keys(t.nimmt).join() === 'chitinspan')?.nimmt.chitinspan ?? 0;
+  assert(spanJeFederstahl > 0, 'die Schmiedin tauscht Chitinspan gegen Federstahl');
   // Reihenfolge und Verhärtete wie in `tools/oekonomiesim.ts` und `reviere.test.ts`.
   const reviere = [...karten[0].reviere]
     .sort((x, y) => Math.hypot(...x.kern) - Math.hypot(...y.kern))
@@ -156,7 +158,7 @@ test('Ökonomie: Endet neuer Befall mit dem Sieg, bleiben ohne Tausch alle Stufe
       assert.deepEqual([mit.waffen, mit.markenStufe, mit.umbau], [ohne.waffen, ohne.markenStufe, ohne.umbau], `${w.name}, Sieg nach ${rast} Rasten`);
       // Mit dem Tausch der Schmiedin (Chitinspan gegen Federstahl) fehlen bei frühem Sieg Stufen an der zweiten und dritten Waffe.
       // Das ist angenommen, solange der Tausch aus ist (D1804, A-93). Fällt der Regent nach der letzten Rast, fehlt nichts.
-      const [a, b] = [Infinity, rast].map(siegNachRasten => bilanzMitRevieren(w, 'oental', o, marke, reviere, heute, { siegNachRasten, spanJeFederstahl: 5 }));
+      const [a, b] = [Infinity, rast].map(siegNachRasten => bilanzMitRevieren(w, 'oental', o, marke, reviere, heute, { siegNachRasten, spanJeFederstahl }));
       assert.deepEqual([b.waffen[0], b.markenStufe], [a.waffen[0], a.markenStufe], `${w.name} mit Tausch, Sieg nach ${rast} Rasten`);
       if (rast === 20) assert.deepEqual(b.waffen, a.waffen, `${w.name} mit Tausch`);
       const grenze = MIT_TAUSCH[w.name][rast];
