@@ -723,20 +723,20 @@
         {
           "zeilen": [
             {
-              "tut": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken, wenn er sich dreht."
+              "tut": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht."
             },
             {
-              "sagt": "Fangen Sie mir bloß nicht mit Heilen an."
+              "sagt": "Heilen Sie ihn bloß nicht."
             },
             {
-              "sagt": "Was man heilt, das kommt wieder."
+              "sagt": "Bei unserem Kalb ist der Befall auch wiedergekommen."
             }
           ]
         }
       ],
       "antworten": [
         {
-          "text": "„Was ist denn schon wiedergekommen?“",
+          "text": "„Was war mit dem Kalb?“",
           "nach": "s2-kalb"
         },
         {
@@ -754,7 +754,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Wir haben ein Kalb gehabt, das war am Hals ganz grün. Mein Mann hat es jeden Tag abgewaschen, drei Wochen lang, und dann war es gesund."
+              "sagt": "Das war am Hals ganz grün. Mein Mann hat es jeden Tag abgewaschen, drei Wochen lang, und dann war es gesund."
             },
             {
               "sagt": "Im Herbst ist es wiedergekommen, und dann war es überall."
@@ -798,7 +798,7 @@
               "sagt": "Nein."
             },
             {
-              "sagt": "Wenn es sich umdreht, schon. Da krieg ich eine Gänsehaut, schauen Sie, bis zum Ellbogen."
+              "sagt": "Wenn er sich umdreht, schon. Da krieg ich eine Gänsehaut, schauen Sie, bis zum Ellbogen."
             }
           ]
         }
@@ -819,7 +819,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Heim gehe ich, wenn es liegt."
+              "sagt": "Heim gehe ich, wenn er tot ist."
             }
           ]
         }
@@ -909,7 +909,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ich bleibe da stehen, bis es liegt. Daheim fällt mir bloß die Decke auf den Kopf."
+              "sagt": "Ich bleibe da stehen, bis er tot ist. Daheim fällt mir bloß die Decke auf den Kopf."
             }
           ]
         }
@@ -941,7 +941,7 @@
               "tut": "Hinter dem Fenster ist alles grün zugewachsen."
             },
             {
-              "sagt": "Ich hab gemeint, wenn es einmal weg ist …"
+              "sagt": "Ich hab gemeint, wenn das Wasser weg ist, kann ich einfach wieder heim."
             },
             {
               "tut": "Sie putzt den Schlüssel am Ärmel ab."

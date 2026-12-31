@@ -842,7 +842,7 @@
               "sagt": "Wenn Sie schlafen wollen, drüben im Schuppen liegt Stroh. Das vordere ist meins, nehmen Sie das an der Wand."
             },
             {
-              "sagt": "Und ziehen Sie den Ärmel herunter. Die Leute reden sonst."
+              "sagt": "Und ziehen Sie den Ärmel über die Klammer. Die ist von VERIDIA, da reden die Leute sonst."
             }
           ]
         }
@@ -901,7 +901,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Na, die im Dorf. Der Wirt fragt nichts, aber der Schmied will es dann ganz genau wissen."
+              "sagt": "Na, die im Dorf. Von VERIDIA will hier keiner mehr was hören. Der Wirt fragt nichts, aber die Schmiedin will es dann ganz genau wissen."
             },
             {
               "tut": "Sie wringt sich die Schürze aus."
@@ -1516,7 +1516,7 @@
               "tut": "Sie trinkt den Rest gleich selber aus."
             },
             {
-              "sagt": "Das andere ist halt auf dem Weg geblieben. Ist er … na ja. Haben Sie sich wenigstens nicht wehgetan?"
+              "sagt": "Das andere ist halt auf dem Weg geblieben. Ist der Wolf … na ja. Haben Sie sich wenigstens nicht wehgetan?"
             }
           ]
         }
@@ -1830,7 +1830,7 @@
               "sagt": "Gut. Das ist gutes Wasser."
             },
             {
-              "sagt": "Ist er jetzt … na ja. Ich muss den Wirt fragen, ob er noch Tee hat."
+              "sagt": "Ist der Wolf jetzt … na ja. Ich muss den Wirt fragen, ob er noch Tee hat."
             }
           ]
         },
@@ -2009,13 +2009,13 @@
         {
           "zeilen": [
             {
-              "sagt": "An Ihnen auch."
+              "sagt": "An Ihnen ist er auch einfach vorbeigegangen?"
             },
             {
               "tut": "Sie nimmt den Eimer."
             },
             {
-              "sagt": "Ich mein, da haben Sie Glück gehabt. Ich tu das gleich in die Kanne, bevor was hineinfällt."
+              "sagt": "Da haben Sie Glück gehabt. Ich tu das gleich in die Kanne, bevor was hineinfällt."
             }
           ]
         }
@@ -2040,13 +2040,13 @@
         {
           "zeilen": [
             {
-              "sagt": "Ja. Gut. Danke. Die Hasen kann man auch nicht mehr essen, oder? Die liegen ja schon länger."
+              "sagt": "Ja. Gut. Danke. Die toten Hasen da oben kann man auch nicht mehr essen, oder? Die liegen ja schon länger."
             },
             {
               "tut": "Sie sucht den Deckel, der vor ihr liegt."
             },
             {
-              "sagt": "Zwei Eimer für den Wirt und einen für die Alte. Der Schmied kann sich seinen selber holen, der hat Arme genug."
+              "sagt": "Zwei Eimer für den Wirt und einen für die Alte. Die Schmiedin kann sich ihren selber holen, die hat Arme genug."
             }
           ]
         }
@@ -2740,7 +2740,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Ja, das war durchgescheuert. Ich muss den Schmied fragen, ob er mir was anderes drummacht, Leder oder so."
+              "sagt": "Ja, das war durchgescheuert. Ich muss die Schmiedin fragen, ob sie mir was anderes drummacht, Leder oder so."
             }
           ]
         }
@@ -2839,10 +2839,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Hinter dem Wehr, den Hang hinauf, steht ein Hof. Da gibt es eine Kammer, die hat seit damals keiner aufgemacht."
+              "sagt": "Hinter dem Wehr, den Hang hinauf, steht ein Hof mit einer Saatkammer. Die hat seit achtzehn Jahren keiner mehr aufgemacht."
             },
             {
-              "sagt": "Mein Großvater hat sein Saatgut von dort gehabt. Können Sie nachschauen, was noch in den Säcken ist? Und welches Jahr draufsteht."
+              "sagt": "Mein Großvater hat sein Korn von dort gehabt. Ich möchte wieder Brot backen, das so schmeckt wie früher. Können Sie nachschauen, was in den Säcken ist und welches Jahr draufsteht?"
             }
           ]
         }
@@ -2867,7 +2867,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Wegen der Kammer, falls Sie einmal hinter dem Wehr sind. Ich muss im Frühjahr was zum Stecken haben. Bohnen wären mir am liebsten, aber ich nehm alles."
+              "sagt": "Wegen der Saatkammer, falls Sie einmal hinter dem Wehr sind. Ich muss im Frühjahr was zum Säen haben. Korn wär mir am liebsten, aber ich nehm alles."
             }
           ]
         },
@@ -2980,7 +2980,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Dann könnt das noch von ihm sein. Ich steck erst einmal eine Handvoll, gleich neben dem Zaun. Wenn die kommen, den Rest."
+              "sagt": "Dann könnt das noch vom Großvater sein. Ich säe erst einmal eine Handvoll, gleich neben dem Zaun. Wenn das aufgeht, kommt der Rest dran."
             }
           ]
         }
@@ -2991,7 +2991,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Mit dem Stiel nach links? Dann war das seine. In der Schule haben sie ihn immer auf die Finger gehauen deswegen."
+              "sagt": "Mit dem Stiel nach links? Dann war das die Schaufel von meinem Großvater, der war Linkshänder. In der Schule haben sie ihn immer auf die Finger gehauen deswegen."
             },
             {
               "sagt": "Haben Sie sie mitgenommen? Ach, macht nichts."
@@ -3027,7 +3027,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Setzen Sie sich her, der umgedrehte Eimer hält schon. Beim Wirt drunten ist es wärmer, aber da redet der Schmied den ganzen Abend von Schrauben."
+              "sagt": "Setzen Sie sich her, der umgedrehte Eimer hält schon. Beim Wirt drunten ist es wärmer, aber da redet die Schmiedin den ganzen Abend von Schrauben."
             },
             {
               "sagt": "Haben Sie schon was gegessen?"

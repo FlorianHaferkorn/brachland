@@ -18,14 +18,14 @@
       "wo": "Bahnhof am Wehr",
       "ort": [47.72535, 12.09296],
       "blick": -119,
-      "text": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken, wenn er sich dreht. „Fangen Sie mir bloß nicht mit Heilen an“, sagt sie. „Was man heilt, das kommt wieder.“",
+      "text": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht. „Heilen Sie ihn bloß nicht“, sagt sie. „Bei unserem Kalb ist der Befall auch wiedergekommen.“",
       "bis": { "art": "regent", "regent": "flussvater" }
     },
     {
       "wo": "Altes Dorf",
       "ort": [47.72943, 12.09923],
       "blick": 76,
-      "text": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter. „Da hat der Briefkasten gehangen“, sagt sie. Hinter dem Fenster ist alles grün zugewachsen. „Ich hab gemeint, wenn es einmal weg ist …“ Sie putzt den Schlüssel am Ärmel ab. „Gehen Sie da drüben, da ist es trockener.“",
+      "text": "Sie steht vor einem Haus im Schlamm und hat einen Schlüssel in der Hand. An der Wand sieht man, wie hoch das Wasser war, bis zu ihrer Schulter. „Da hat der Briefkasten gehangen“, sagt sie. Hinter dem Fenster ist alles grün zugewachsen. „Ich hab gemeint, wenn das Wasser weg ist, kann ich einfach wieder heim.“ Sie putzt den Schlüssel am Ärmel ab. „Gehen Sie da drüben, da ist es trockener.“",
       "bis": { "art": "heile", "regent": "flussvater" }
     },
     {
