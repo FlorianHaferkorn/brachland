@@ -10,7 +10,8 @@
  * wären auf dem Zielgerät ein halber Frame zu viel.
  */
 import { LICHTABFALL_AN } from '../engine/physik.js';
-import { hatEinrichtung, hatStubenbild, OBERFLAECHE, STUBENSTART } from './oberflaeche.js';
+import { hatEinblick, hatEinrichtung, hatStubenbild, OBERFLAECHE, STUBENSTART, WIRTSSTUBE } from './oberflaeche.js';
+import type { Einblick } from './einblick.js';
 import { baueStubenmeldung, Stubengrenze, Stubentor, type Stubenstufe } from './stubenstart.js';
 import { LEBENDIG_AN, auswahl } from '../bewohner/lebendig.js';
 import type { Werkstatt } from '../spieler/werkstattaufnahme.js';
@@ -38,7 +39,7 @@ const S = PALETTE.stube;
 const Stubenbild = lazy(() => import('./Stubenbild.js'));
 const Stubenmoebel = lazy(() => import('./Stubenmoebel.js'));
 /** D1729: Gestalt und Haltung hängen vor dem ersten Bild, sonst steht die Person kurz mit ausgebreiteten Armen und Rohstoffen da. */
-const nutzeVorBild = STUBENSTART ? useLayoutEffect : useEffect;
+const nutzeVorBild = STUBENSTART || WIRTSSTUBE ? useLayoutEffect : useEffect;
 
 /** Fensterlicht über den Tag: Morgen und Abend golden, Mittag kühl, Nacht ein Rest Mond. */
 function fensterLicht(tageszeit: number): { farbe: THREE.Color; staerke: number } {
@@ -55,7 +56,7 @@ const nahPfad = (b: Bewohnerbild | null): string | null => { const w = b && bewo
 const vorgeladen = new Set<string>();
 /** D1729: Raumcode, Möbel und Person holen, sobald der Ortsknopf steht. Einmal je Ort, nur Räume mit Stubenbild. */
 export function ladeStubeVor(ort: Ort): void {
-  if (!STUBENSTART || !hatStubenbild(ort.id) || vorgeladen.has(ort.id)) return;
+  if (!(STUBENSTART || hatEinblick(ort.id)) || !hatStubenbild(ort.id) || vorgeladen.has(ort.id)) return;
   vorgeladen.add(ort.id);
   import('./Stubenbild.js').then(m => m.ladeRaumVor(ort.id)).catch(() => { vorgeladen.delete(ort.id); });
   const wahl = ort.art === 'bewohner' && ort.figur ? bewohnerWahl(ort.figur, ort.blick ?? 0, ort.farben, ort.id) : null;
@@ -267,19 +268,23 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }
 
-export function Stube({ ort, standhaltung, tageszeit, spindOffen, kalendertag = 0, geheilt = false }: {
+export function Stube({ ort, standhaltung, tageszeit, spindOffen, kalendertag = 0, geheilt = false, einblick, nah }: {
+  /** D1782: Weiter Blick vor dem Gespräch. `nah`: Die Kamera steht am Tresen, das Gesprächsfeld darf kommen. */
+  einblick?: Einblick; nah?: () => void;
   ort: Ort; standhaltung?: Standhaltung; tageszeit: number; spindOffen?: boolean; kalendertag?: number; geheilt?: boolean;
 }) {
   const bewohner = useMemo<Bewohnerbild | null>(() => (ort.art === 'bewohner' && ort.figur
     ? { standhaltung: LEBENDIG_AN ? undefined : standhaltung, ortId: ort.id, figur: ort.figur, blick: ort.blick ?? 0, farben: ort.farben } : null), [ort, standhaltung]);
   // D1729: Ohne Schalter steht die Stufe von Beginn an auf „offen“ und nichts wartet.
-  const [stufe, setStufe] = useState<Stubenstufe>(STUBENSTART ? 'baut' : 'offen');
-  const meldung = useMemo(() => STUBENSTART ? baueStubenmeldung(!!bewohner) : null, [bewohner]);
+  const [stufe, setStufe] = useState<Stubenstufe>(STUBENSTART || hatEinblick(ort.id) ? 'baut' : 'offen');
+  const meldung = useMemo(() => STUBENSTART || hatEinblick(ort.id) ? baueStubenmeldung(!!bewohner) : null, [bewohner, ort.id]);
+  // D1782: Die Fahrt beginnt erst, wenn Raum und Person zu sehen sind.
+  useEffect(() => { if (stufe === 'offen') einblick?.bereit(); }, [stufe, einblick]);
   if (!ort.innen) return null;
   const huelle = { position: 'fixed', inset: 0, zIndex: 29, background: '#0b0d0c', visibility: stufe === 'offen' ? undefined : 'hidden' } as const;
   const tor = meldung && <Stubentor meldung={meldung} stufe={stufe} setze={setStufe} />;
   if (hatStubenbild(ort.id)) return (
-    <div style={huelle}>
+    <div style={huelle} onClick={() => { if (einblick?.beende()) nah?.(); }}>
       <Canvas key={ort.id} frameloop={stufe === 'baut' ? 'never' : bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
               onCreated={({ gl }) => {
                 // Setzung für die feste Nachtaufnahme. Die Flamme bleibt bei 10 cd,
@@ -288,7 +293,7 @@ export function Stube({ ort, standhaltung, tageszeit, spindOffen, kalendertag = 
               }}
               dpr={1} camera={{ fov: 35, near: .05, far: 32 }} gl={{ antialias: true }}>
         <Suspense fallback={null}>
-          <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} />
+          <Stubenbild id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} fertig={meldung?.raumDa} einblick={einblick} nah={nah} />
           {bewohner && <Personenplatz bewohner={bewohner} personDa={meldung?.personDa}><Bewohner {...bewohner} ort={[0, 0, 0]} drehung={0} fertig={meldung?.personDa} /></Personenplatz>}
         </Suspense>
         {tor}

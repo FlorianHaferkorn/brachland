@@ -53,7 +53,8 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
-import { hatStubenbild, OBERFLAECHE, ORTSBLICK } from './ui/oberflaeche.js';
+import { hatEinblick, hatStubenbild, OBERFLAECHE, ORTSBLICK } from './ui/oberflaeche.js';
+import { Einblick } from './ui/einblick.js';
 import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
 import { Bemerkung, Gespraech } from './ui/Gespraech.js';
@@ -453,6 +454,10 @@ function App() {
   /** Offenes Ortsfenster. Getrennt von `ortNah`: Nähe ist kein Grund, etwas aufzumachen. */
   // `?stube=<ortId>` öffnet das Ortsfenster samt Raum gleich beim Start (D242) — zum Ansehen.
   const [ortOffen, setOrtOffen] = useState<string | null>(() => new URLSearchParams(location.search).get('stube'));
+  /** D1782: Solange die Kamera in die Wirtsstube blickt und heranfährt, fehlt das Gesprächsfeld. */
+  const [einblick] = useState(() => new Einblick());
+  const beginneEinblick = (id: string | null) => !!id && hatEinblick(id) && einblick.beginne(UHR.stand, !!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [blicktHinein, setBlicktHinein] = useState(() => beginneEinblick(ortOffen));
   const [erstsatz, setErstsatz] = useState<string>();
   const ortknopf = useRef<HTMLButtonElement>(null);
   const ortdialog = useRef<HTMLDivElement>(null);
@@ -487,8 +492,10 @@ function App() {
   const schliesseOrtsfenster = useCallback(() => {
     gespraechEnde.current();
     orttasten.schliesst();
+    einblick.beende(); setBlicktHinein(false);
     setOrtOffen(null);
-  }, [orttasten]);
+  }, [orttasten, einblick]);
+  const endeEinblick = useCallback(() => setBlicktHinein(false), []);
   const schliesseRegentenwahl = useCallback(() => {
     if (!regententasten.abbrechen()) return;
     regentenPad.schliesse();
@@ -556,6 +563,7 @@ function App() {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
       kannOeffnen: () => !!aktionsknopf(),
       oeffne: () => aktionsknopf()?.click(),
+      ueberspringe: () => { const lief = einblick.beende(); if (lief) endeEinblick(); return lief; },
       schliesse: () => {
         if (aufwachdialog.current) return;
         if (regententasten.aktiv()) schliesseRegentenwahl();
@@ -569,7 +577,7 @@ function App() {
       },
     });
   }, [orttasten, fundtasten, schliesseOrtsfenster, ortfokus, reisetasten, brichReiseAb,
-    regententasten, schliesseRegentenwahl, regentenPad]);
+    regententasten, schliesseRegentenwahl, regentenPad, einblick, endeEinblick]);
   useEffect(() => {
     if (!fragment) {
       fundtasten.verborgen();
@@ -1547,6 +1555,7 @@ function App() {
   const oeffneOrt = useCallback((id: string) => {
     const bisher = standRef.current;
     setErstsatz(bisher && !MESSADRESSE && !STUECK ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
+    setBlicktHinein(beginneEinblick(id));
     setOrtOffen(id);
     setStand(alt => {
       if (!alt) return alt;
@@ -2262,6 +2271,8 @@ function App() {
       ortfokus.anfang();
       return orttasten.sichtbar(window);
     }
+    // Bis die Kamera am Tresen steht, bleibt die Eingabe gesperrt. Danach läuft diese Stelle noch einmal und gibt sie frei.
+    if (dialogId && blicktHinein) { orttasten.beginne(); return; }
     if (dialogId) {
       ortfokus.anfang();
       return orttasten.sichtbar(window, reisedialog ? () => setReiseBereit(true)
@@ -2287,7 +2298,7 @@ function App() {
     }
     regentenRueckkehr.current = false;
   }, [dialogId, ortfokus, orttasten, fundtasten, reiseanfrage, reisedialog, reiseangebot, reisetasten,
-    regentenwahl, regentendialog, regentAktiv, schliesseRegentenwahl, regentenPad, aufwachdialogSichtbar, imKampf]);
+    regentenwahl, regentendialog, regentAktiv, schliesseRegentenwahl, regentenPad, aufwachdialogSichtbar, imKampf, blicktHinein]);
 
   if (!REGION) return <Hinweis text={`Eine Region „${AKTIVE_REGION}“ gibt es nicht — bekannt: ${[...REGIONEN.keys()].join(', ')}.`} />;
   if (!MESSADRESSE && !ORTSPARAMETER.has('stube') && !ankunftOffen && !ankunftFehler
@@ -2727,16 +2738,16 @@ function App() {
             </button>
           )}
 
-          {bewohner.offen && innenOrt && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
+          {bewohner.offen && innenOrt && !blicktHinein && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
           {zeigtRaum && innenOrt && <Stube ort={innenOrt} standhaltung={STAND_AN ? BEWOHNER.get(innenOrt.id)?.standhaltung : undefined} tageszeit={tageszeit} kalendertag={kalendertag}
-            geheilt={regionGeheilt} spindOffen={spind?.offen} />}
+            geheilt={regionGeheilt} spindOffen={spind?.offen} einblick={hatEinblick(innenOrt.id) ? einblick : undefined} nah={endeEinblick} />}
           {blickort !== null && <Ortsblick id={blickort} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
             onSchliessen={schliesseOrtsfenster} />}
-          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && (
+          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && !blicktHinein && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}

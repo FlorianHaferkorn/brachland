@@ -18,6 +18,11 @@ export const FELDBETT = typeof location !== 'undefined'
 export const ORTSBLICK = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('ortsblick') === '1';
 
+/** D1782: Wirtsstube nach `raum-dorf-wirt.jpg` mit weitem Blick beim Hereinkommen. Vorgabe aus, Freigabe durch Flo. */
+export const WIRTSSTUBE = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('wirtsstube') === '1';
+export const hatEinblick = (id: string | undefined): boolean => WIRTSSTUBE && id === 'dorf-wirt';
+
 /** D1646–D1655. Nur die drei freigegebenen Räume samt Ortswahl. */
 export function hatStubenbild(id: string | undefined): boolean {
   return OBERFLAECHE && (id === 'dorf-wirt' || id === 'dorf-schmied' || id === 'torfstadel');

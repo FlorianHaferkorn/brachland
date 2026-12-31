@@ -17,20 +17,27 @@ import { ladeTalaufnahme, moornacht, stubenlicht, talbild } from './stubental.js
 
 const STADELAUGE = new THREE.Vector3(0, 1.12, 3.8);
 
+/** D1782: Weiter Blick beim Hereinkommen, `naehe` 0. Augenhöhe und Abstand, Blickhöhe, Bildhöhe am Wirt in m, Bildachse als Anteil der Breite.
+ * Ohne Gesprächsfeld steht die Achse näher an der Bildmitte. */
+export const WIRTSBLICK = { auge: [1.6, 3.9], mitte: .8, hoch: 2.6, achse: .42 } as const;
+
 /** Höhe der Bildebene in m (Setzung nach D1609). Kamera waagerecht versetzt
  * per Objektiv, damit alle drei Fluchten beim Wechsel der Fenstergröße bleiben. */
-export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, format: number) {
+export function stelleStubenkamera(cam: THREE.PerspectiveCamera, id: string, format: number, naehe = 1) {
   const stadel = id === 'torfstadel', wirt = id === 'dorf-wirt';
-  const mitte = stadel ? .79 : wirt ? 1.36 : 1.3;
-  const hoch = stadel ? 2.15 : wirt ? 1.06 : 1.09;
+  const weg = (weit: number, nah: number) => naehe === 1 ? nah : THREE.MathUtils.lerp(weit, nah, naehe);
+  const mitte = stadel ? .79 : wirt ? weg(WIRTSBLICK.mitte, 1.36) : 1.3;
+  const hoch = stadel ? 2.15 : wirt ? weg(WIRTSBLICK.hoch, 1.06) : 1.09;
   if (stadel) cam.position.copy(STADELAUGE);
+  else if (wirt) cam.position.set(0, weg(WIRTSBLICK.auge[0], 1.48), weg(WIRTSBLICK.auge[1], 2.65));
   else cam.position.set(0, 1.48, 2.65);
   cam.aspect = format;
   const ziel = new THREE.Vector3(0, mitte, 0);
   cam.lookAt(ziel);
   const tangens = hoch / (2 * cam.position.distanceTo(ziel));
   cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tangens));
-  cam.filmOffset = (.5 - (format <= 4 / 3 ? .22 : stadel ? .368 : .31)) * 2 * tangens * format * cam.getFilmWidth();
+  const achse = format <= 4 / 3 ? .22 : stadel ? .368 : .31;
+  cam.filmOffset = (.5 - (wirt ? weg(WIRTSBLICK.achse, achse) : achse)) * 2 * tangens * format * cam.getFilmWidth();
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
 }
