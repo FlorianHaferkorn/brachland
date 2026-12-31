@@ -51,10 +51,10 @@ export const RAUM: Record<InnenArt, { b: number; t: number; h: number }> = {
 };
 
 /** Blick und Fenster eines eingerichteten Raums, wo das Zielbild es vorgibt (D1762, nur mit `?einrichtung=1`). `versatz` schiebt das Bild wie ein Shift-Objektiv neben die Ortskarte, in mm auf 35 mm Bildbreite. */
-export interface Ansicht { kamera: { ort: [number, number, number]; ziel: [number, number, number]; fov: number; versatz: number }; fenster: { mitte: [number, number, number]; breite: number; hoehe: number }; /** Gemalter Blick auf Baum, Wald und Schneeberg statt der Talaufnahme, die im kleinen Fenster unscharf ist. */ berg?: boolean }
+export interface Ansicht { kamera: { ort: [number, number, number]; ziel: [number, number, number]; fov: number; versatz: number }; fenster: { mitte: [number, number, number]; breite: number; hoehe: number }; /** So weit steht die linke Wand außerhalb des Grundmaßes `RAUM`. */ anbau?: number }
 export const ANSICHT: Record<string, Ansicht> = {
   // Aus dem Zielbild zurückgerechnet: Rastplatz im Sitzen, Augen 1,07 m über dem Boden.
-  'remise-am-steig': { kamera: { ort: [-.6, 1.07, 2.05], ziel: [-.6, .787, -1.65], fov: 58.6, versatz: 10.4 }, fenster: { mitte: [.41, 1.57, -1.7], breite: .7, hoehe: .8 }, berg: true },
+  'remise-am-steig': { kamera: { ort: [-.6, 1.07, 2.05], ziel: [-.6, .787, -1.65], fov: 58.6, versatz: 10.4 }, fenster: { mitte: [.41, 1.57, -1.7], breite: .7, hoehe: .8 }, anbau: .38 },
 };
 
 export interface Stubenbau {

@@ -188,37 +188,56 @@ def fertig(o, name, dreiecke, flicken, saat, fransen=()):
     print('TUCH', name, 'Dreiecke', sum(len(p.vertices) - 2 for p in o.data.polygons), 'x/y/z', [tuple(round(f(c[i] for c in v), 3) for f in (min, max)) for i in range(3)])
 
 
+def fleck(o, punkt, breit, hoch):
+    """Flicken an der Stelle der gefallenen Bahn, die `punkt` am nächsten liegt."""
+    uv = o.data.uv_layers.active.data
+    p = min(o.data.polygons, key=lambda p: (p.center - Vector(punkt)).length)
+    u = sum((uv[i].uv for i in p.loop_indices), Vector((0, 0))) / len(p.loop_indices)
+    return (u.x, u.y, breit, hoch)
+
+
 def schlitten():
-    """Raue Decke über Bord und Bank des Hörnerschlittens. Ursprung: Mitte des Kastens am Boden, Bord bei x = +,31."""
+    """Raue Decke über Eck auf dem Schlitten aus `stubenmodelle.py`. Ursprung: Mitte des Kastens am Boden; ein Zipfel hängt über die rechte Bordwand."""
     leere()
-    koerper('bord', (.29, 0, .29), (.05, 1.5, .42))
-    koerper('bord2', (-.29, 0, .29), (.05, 1.5, .42))
-    koerper('boden', (0, 0, .2), (.56, 1.4, .1))
-    koerper('ballen', (-.04, .16, .36), (.34, .4, .24), (.2, .12, .3), .08)
-    koerper('ballen2', (.05, -.28, .31), (.3, .24, .14), (-.1, .2, -.5), .05)
+    koerper('bord', (.29, -.195, .27), (.05, .75, .54))
+    koerper('bordtief', (.29, .3, .1), (.05, .6, .19))
+    koerper('bord2', (-.29, 0, .41), (.05, 1.16, .80))
+    koerper('kopf', (0, .557, .36), (.56, .05, .68))
+    koerper('stirn', (0, -.575, .3), (.56, .05, .56))
+    koerper('boden', (0, 0, .1), (.56, 1.1, .05))
+    for x in (-.284, .284):
+        koerper('saeule', (x, -.61, .39), (.09, .12, .78))
+        koerper('horn', (x, .61, .4), (.09, .15, .8))
+    koerper('sack', (-.10, -.04, .50), (.32, .58, .78), (.05, .10, .15), .13)
+    koerper('sack2', (.12, .08, .40), (.27, .50, .48), (-.05, .25, -.2), .10)
+    koerper('rest', (.06, -.33, .42), (.10, .115, .44), (.42, .18, 0))
     koerper('grund', (0, 0, -.05), (3, 3, .1))
-    w = .6
+    w = .72
+
     def form(x, y):
-        # Schräg geworfen und schon gestaucht, damit Falten entstehen.
+        # Über Eck geworfen und schon gestaucht, damit Falten entstehen.
         a, b = x * math.cos(w) - y * math.sin(w), x * math.sin(w) + y * math.cos(w)
-        return (.12 + a * .7, .04 + b * .66, .85 + .1 * math.sin(8 * a + 3 * b) + .08 * math.sin(10 * b - 4 * a) + .03 * noise.noise(Vector((a * 9, b * 9, 2))))
-    o = bahn(1.5, 1.5, .0165, form, 11)
-    falle(o, 60, biegung=.12)
-    fertig(o, 'schlitten', 4200, [(1.12, .62, .17, .2), (.5, 1.1, .13, .12)], 11)
+        return (-.045 + a * .79, -.04 + b * .75, 1.02 - .30 * max(0, abs(a) - .3) + .05 * math.sin(7 * a + 3 * b) + .05 * math.sin(9 * b - 4 * a) + .03 * noise.noise(Vector((a * 9, b * 9, 2))))
+    o = bahn(1.24, 1.24, .0145, form, 11)
+    falle(o, 60, biegung=.14)
+    fertig(o, 'schlitten', 4600, [fleck(o, (.20, -.02, .70), .14, .13), fleck(o, (.31, .14, .50), .12, .17)], 11)
 
 
 def lappen():
-    """Grobes Tuch an einem Haken vor der Wand. Ursprung: Haken; Wand liegt 5 cm dahinter."""
+    """Quadratisches grobes Tuch, an einer Ecke über den Haken gehängt: Falten laufen vom Haken weg und werden nach unten weiter. Ursprung: Haken."""
     leere()
-    koerper('wand', (0, .1, -.6), (2, .1, 2.4))
+    seite = 1.12
+
     def form(x, y):
-        # Oben gerafft über den Haken gelegt, nach unten fällt es auseinander.
-        t = max(0, .67 - y)
-        eng = .16 + .8 * min(1, t / .9)
-        return (x * eng, .012 - .03 * math.sin(21 * x + 2 * t) * (1.25 - eng), -t - .35 * abs(x) * (1 - eng))
-    o = bahn(1.55, 1.32, .0215, form, 23)
-    falle(o, 44, halt=lambda c: c.z > -.05 and abs(c.x) < .1, steif=16., biegung=4)
-    fertig(o, 'lappen', 3400, [(.86, .5, .18, .18)], 23)
+        a, b = seite / 2 - x, seite / 2 - y
+        r, w = math.hypot(a, b), (math.atan2(b, a) - math.pi / 4) / (math.pi / 4)
+        breit = r * (.215 * w + .05) + .012 * math.sin(3 * w + 4 * r)
+        welle = 3.8 * math.pi * w + 1.1 * math.sin(2.2 * w) + .5 * math.sin(5 * r)
+        tief = r * .078 * math.sin(welle) * (.75 + .4 * noise.noise(Vector((w * 2.3, r * 1.4, 3))))
+        return (breit, tief, -math.sqrt(max(0, r * r - breit * breit)) * .985)
+    o = bahn(seite, seite, .0135, form, 23)
+    falle(o, 6, halt=lambda c: c.z > -.10, steif=20., biegung=40)
+    fertig(o, 'lappen', 4200, [fleck(o, (.17, -.1, -.92), .14, .17)], 23)
 
 
 STUECKE = {'schlitten': schlitten, 'lappen': lappen}

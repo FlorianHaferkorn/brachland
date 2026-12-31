@@ -1,4 +1,4 @@
-"""D1762. Feuerstelle und Spannringfass der Remise nach dem Zielbild `docs/bilder/zielbild/raum-remise-am-steig.jpg`.
+"""D1762. Feuerstelle, Spannringfass und Schlitten der Remise nach dem Zielbild `docs/bilder/zielbild/raum-remise-am-steig.jpg`.
 
   blender --background --factory-startup --python tools/stubenmodelle.py -- <ziel> [name …]
 
@@ -309,9 +309,34 @@ def feuerstelle():
     for s in (-1, 1):
         moertel((s * .305, .005, .118), (.121, .47, .236), 2 + s, 3)
     moertel((0, .27, .118), (.70, .106, .236), 5, 3)
-    # Boden: festgebrannter Rest, ausgekehrt bis auf einen Film (Ortstext: „sauber ausgekehrt“).
+    # Boden aus Asche, darauf erkaltete Holzkohle mit grauen Rändern, nach hinten angehäuft.
+    def haufen(x, y):
+        return .012 + .062 * max(0, 1 - (x / .27) ** 2) * max(0, min(1, (y + .2) / .2)) * (1 - .35 * max(0, y) / .2)
     bm = quader(Vector((0, .01, .008)), (.50, .44, .02), (0, 0, 0), 77, .012, 0, .005)
-    teile.append(netzteil(bm, 'boden', fuge, lambda p: (*[c * (.5 + .6 * max(0, rausch(p * 12) + .3)) for c in (.03, .027, .024)], 1)))
+    for v in bm.verts:
+        if v.co.z > .012:
+            v.co.z += haufen(v.co.x, v.co.y) * .8 + .008 * rausch(v.co * 22, 3)
+    teile.append(netzteil(bm, 'asche', fuge, lambda p: (*[c * (.45 + 1.1 * max(0, rausch(p * 16, 3) + .35)) for c in (.24, .215, .19)], 1)))
+
+    def kohlebild(k, ton, _):
+        n, st, r, mi = k['wolke'], k['stufe'], k['rechne'], k['misch']
+        a, b = n(55, 6, .7), n(190, 5, .7)
+        f = mi(st(b, .35, .7), (.012, .010, .0085), (.046, .038, .032))
+        f = mi(st(r('ADD', r('MULTIPLY', a, .8), r('ADD', r('MULTIPLY', b, .3), ton)), .66, .8), f, mi(st(b, .3, .7), (.17, .15, .13), (.42, .375, .325)))
+        return f, st(a, .3, .7, .7, .98), r('ADD', r('MULTIPLY', b, .0028), r('MULTIPLY', a, .003))
+    kohle = stoff('Kohle', kohlebild)
+    for i in range(92):
+        x, y = z.uniform(-.215, .215), z.uniform(-.165, .185)
+        gross = z.uniform(.009, .027) * (1.25 if i % 6 == 0 else 1)
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
+        for v in bm.verts:
+            # Kantig gebrochen: die Kugel auf wenige schräge Flächen gestutzt.
+            r = min([1.] + [.62 / max(.05, v.co.dot(Vector((math.sin(j * 2.4 + i), math.cos(j * 2.4 + i), math.sin(j * 1.7 + i * .7))).normalized())) for j in range(9)])
+            v.co = v.co * r * (1 + .10 * rausch(v.co * 2.2 + Vector((i, 0, 0)), 3))
+        bm.transform(Matrix.Translation((x, y, .018 + haufen(x, y) + gross * .35)) @ Euler((z.uniform(-.6, .6), z.uniform(-.6, .6), z.uniform(0, 6.3))).to_matrix().to_4x4() @ Matrix.Diagonal((gross * z.uniform(1, 1.7), gross, gross * z.uniform(.6, .95), 1)))
+        hell = z.uniform(-.04, .2)
+        teile.append(netzteil(bm, 'kohle', kohle, lambda p, h=hell: (h, h, h, 1)))
 
     def stab(punkte, dick, saat):
         """Rundstahl mit Rostnarben und leichtem Verzug."""
@@ -344,7 +369,7 @@ def feuerstelle():
     for i in range(11):
         x = -.219 + i * .0438
         stab([(x, vorn - .012, oben + .017), (x + z.uniform(-.004, .004), hinten + .012, oben + .017)], .0068, 6 + i)
-    backe(teile, 'feuerstelle', 11000, 1024, .008)
+    backe(teile, 'feuerstelle', 14500, 1024, .008)
 
 
 # --- Spannringfass ---------------------------------------------------------------------------------------------------------
@@ -428,6 +453,132 @@ def fass():
     backe(teile, 'fass', 5200, 1024, .007)
 
 
-STUECKE = {'feuerstelle': feuerstelle, 'fass': fass}
+# --- Schlitten ohne Kufen ---------------------------------------------------------------------------------------------------
+
+def schwung(punkte, x, dick, saat):
+    """Geschwungenes Kantholz in der Ebene quer zu x: Stützen (y, z, Breite), dazwischen rund geführt, Kanten abgegriffen."""
+    bm, ringe, wege = bmesh.new(), [], []
+    for i in range(len(punkte) - 1):
+        a, b, c, d = punkte[max(0, i - 1)], punkte[i], punkte[i + 1], punkte[min(len(punkte) - 1, i + 2)]
+        for s in range(10):
+            t = s / 10
+            wege.append([.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in range(3)])
+    wege.append(list(punkte[-1]))
+    n = 28
+    for i, (y, z, breit) in enumerate(wege):
+        u, v = wege[max(0, i - 1)], wege[min(len(wege) - 1, i + 1)]
+        r = Vector((0, v[0] - u[0], v[1] - u[1])).normalized()
+        quer = Vector((0, -r.z, r.y))
+        ring = []
+        for j in range(n):
+            w = j / n * math.tau
+            # Rechteck mit runden Ecken; das letzte Stück läuft rund aus.
+            ende = min(1, .55 + .45 * math.sqrt(min(1, (len(wege) - 1 - i) / 4)))
+            c, e = math.copysign(abs(math.cos(w)) ** .42, math.cos(w)), math.copysign(abs(math.sin(w)) ** .42, math.sin(w))
+            p = Vector((x + c * dick / 2 * ende, y, z)) + quer * (e * breit / 2 * ende)
+            q = p * 9 + Vector((saat, 0, 0))
+            p += (p - Vector((x, y, z))).normalized() * (.004 * rausch(q, 3) - .016 * max(0, rausch(q * 2.3, 2) - .28) * (abs(c * e) > .45))
+            ring.append(bm.verts.new(p))
+        ringe.append(ring)
+    for u, v in zip(ringe, ringe[1:]):
+        for j in range(n):
+            bm.faces.new((u[j], u[(j + 1) % n], v[(j + 1) % n], v[j]))
+    bm.faces.new(ringe[0][::-1])
+    bm.faces.new(ringe[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def schlitten():
+    """Kasten eines Hörnerschlittens, 0,62 m breit und 1,22 m lang, auf Klötzen statt Kufen. Vorn (y −) die gerade Säule, hinten das
+    ausschwingende Horn, davor die Bordwand ausgeschnitten; die linke Bordwand ist höher."""
+    leere()
+
+    def holzbild(dehn):
+        def bild(k, ton, kante):
+            n, st, r, mi = k['wolke'], k['stufe'], k['rechne'], k['misch']
+            faser, zug, grob = n(210, 6, .75, dehn), n(75, 6, .7, dehn), n(9, 6, .7)
+            f = mi(1., ton, mi(st(faser, .3, .72), (.62, .6, .58), (1.3, 1.27, 1.22)), 'MULTIPLY')
+            f = mi(1., f, mi(st(zug, .3, .7), (.68, .65, .62), (1.2, 1.18, 1.15)), 'MULTIPLY')
+            f = mi(1., f, mi(st(grob, .3, .7), (.62, .6, .58), (1.22, 1.2, 1.18)), 'MULTIPLY')
+            riss = r('MULTIPLY', st(n(110, 4, .6, dehn), .62, .67), st(n(6, 2), .45, .55))
+            f = mi(r('MULTIPLY', riss, .85), f, (.022, .015, .01))
+            f = mi(r('MULTIPLY', st(n(5, 6, .7), .5, .68), .6), f, (.032, .023, .017))
+            # Abgegriffene Kanten sind hell.
+            f = mi(r('MULTIPLY', kante, st(r('ADD', grob, r('MULTIPLY', faser, .5)), .66, .9)), f, (.24, .175, .118))
+            return f, st(faser, .2, .8, .78, .98), r('ADD', r('MULTIPLY', faser, .0035), r('ADD', r('MULTIPLY', zug, .004), r('MULTIPLY', riss, -.004)))
+        return bild
+
+    def eisenbild(k, ton, _):
+        n, st, r, mi = k['wolke'], k['stufe'], k['rechne'], k['misch']
+        a, b = n(60, 7, .7), n(210, 4)
+        f = mi(st(a, .36, .66), (.035, .02, .015), (.15, .055, .026))
+        return f, st(a, .3, .7, .65, .95), r('ADD', r('MULTIPLY', a, .0022), r('MULTIPLY', b, .0008))
+    laengs, hoch, quer = (stoff(f'Holz{i}', holzbild(d)) for i, d in enumerate([(1, .05, 1), (1, 1, .05), (.05, 1, 1)]))
+    eisen = stoff('Eisen', eisenbild)
+    z, teile = random.Random(1763), []
+    toene = [(.120, .083, .055), (.092, .064, .043), (.135, .096, .065), (.105, .077, .054)]
+
+    def brett(mitte, mass, art, dreh=(0, 0, 0), ton=None, hell=1.):
+        t = Vector(ton or toene[z.randrange(4)]) * z.uniform(.86, 1.12) * hell
+        lage = Matrix.Translation(Vector(mitte)) @ Euler([d + z.uniform(-.006, .006) for d in dreh]).to_matrix().to_4x4()
+        bm = quader(Vector(), mass, (0, 0, 0), 100 + len(teile), .011, .45, min(.006, min(mass) * .3))
+        bm.transform(lage)
+        zurueck = lage.inverted()
+
+        def farbe(p):
+            q = zurueck @ p
+            rand = sorted(max(0, 1 - (m / 2 - abs(c)) / .011) for c, m in zip(q, mass))
+            return (*t, min(1, rand[1] * 1.3))
+        teile.append(netzteil(bm, 'brett', art, farbe))
+
+    def beschlag(mitte, mass, naegel=()):
+        bm = quader(Vector(mitte), mass, (0, 0, 0), 300 + len(teile), .006, .15, .0015)
+        teile.append(netzteil(bm, 'eisen', eisen, lambda p: (1, 1, 1, 1)))
+        for p in naegel:
+            bm = bmesh.new()
+            bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=.0085)
+            bm.transform(Matrix.Translation(p) @ Matrix.Diagonal((.7, 1, 1, 1)))
+            teile.append(netzteil(bm, 'niet', eisen, lambda p: (1, 1, 1, 1)))
+    # Rechte Bordwand: oben ein breites Brett bis zum Ausschnitt, darunter zwei schmale über die ganze Länge.
+    brett((.29, -.195, .366), (.032, .73, .325), laengs, ton=toene[1])
+    brett((.292, .0, .155), (.032, 1.14, .078), laengs, ton=toene[2])
+    brett((.294, .0, .075), (.036, 1.2, .066), laengs, ton=toene[3])
+    brett((.268, .152, .30), (.03, .045, .40), hoch, hell=.5)
+    # Linke Bordwand höher, drei Bretter.
+    for i in range(3):
+        brett((-.29, 0, .165 + i * .255), (.03, 1.14, .247), laengs)
+    # Kopfbretter: vorn zwei Riegel mit Lücke, hinten stehende Bretter.
+    brett((-.02, -.575, .488), (.56, .032, .18), quer, ton=toene[3])
+    brett((-.02, -.575, .155), (.56, .032, .085), quer, hell=.8)
+    for i in range(4):
+        brett((-.207 + i * .138, .555, .375 + z.uniform(-.008, .008)), (.132, .028, .64), hoch)
+    for i in range(4):
+        brett((-.207 + i * .138, 0, .112), (.13, 1.1, .022), laengs, hell=.55)
+    for y in (-.505, -.06, .34):
+        for s in (-1, 1):
+            brett((s * .272, y, .021), (.085, .10, .042), quer, hell=.7)
+    # Ein alter Balkenrest, der unter der Decke hervorsteht.
+    brett((.06, -.33, .42), (.085, .10, .42), hoch, (.42, .18, 0), ton=(.15, .125, .098))
+    for s in (-1, 1):
+        for punkte, saat in (([(-.585, .0, .08), (-.612, .10, .10), (-.625, .32, .10), (-.615, .54, .095), (-.598, .70, .088), (-.582, .775, .07)], 1),
+                             ([(.60, .0, .13), (.598, .14, .13), (.586, .30, .105), (.598, .48, .092), (.638, .65, .088), (.715, .78, .078), (.805, .84, .064), (.875, .82, .05)], 2),
+                             ([(.36, .186, .02), (.46, .20, .045), (.525, .27, .055), (.548, .38, .045), (.552, .47, .02)], 3)):
+            bm = schwung(punkte, s * .284, .078 if saat < 3 else .05, saat + 3 * s)
+            t = Vector(toene[0 if saat < 3 else 2]) * z.uniform(.92, 1.1)
+
+            def farbe(p, t=t, m=s * .284, d=.078 if saat < 3 else .05):
+                return (*t, .75 * max(0, 1 - (d / 2 - abs(p.x - m)) / .012))
+            teile.append(netzteil(bm, 'horn', hoch, farbe))
+        # Eisenband um die vordere Säule und eine Schiene an ihrer Außenseite.
+        beschlag((s * .284, -.672, .497), (.096, .006, .062), [Vector((s * .262, -.677, .497)), Vector((s * .306, -.677, .497))])
+        beschlag((s * .327, -.62, .497), (.006, .112, .062), [Vector((s * .332, -.585, .497))])
+        beschlag((s * .326, -.592, .24), (.005, .04, .45), [Vector((s * .33, -.592, h)) for h in (.06, .17, .30)])
+    for y, u, o in ((-.50, .035, .125), (-.385, .055, .155), (.02, .018, .125), (.42, .015, .115)):
+        beschlag((.3155, y, (u + o) / 2), (.006, .032, o - u), [Vector((.32, y, o - .02))])
+    backe(teile, 'schlitten', 7500, 1024, .007)
+
+
+STUECKE = {'feuerstelle': feuerstelle, 'fass': fass, 'schlitten': schlitten}
 for name in wahl or STUECKE:
     STUECKE[name]()

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { EINGERICHTET, EINRICHTUNG, hatEinrichtung, hatStubenbild } from '../src/ui/oberflaeche.js';
-import { baueStube, RAUM, type InnenArt } from '../src/world/stube.js';
+import { ANSICHT, baueStube, RAUM, type InnenArt } from '../src/world/stube.js';
 import { baueEinrichtung, RAEUME } from '../src/world/stubeneinrichtung.js';
 
 test('Vorgabe aus, jeder Raum gehört zu einem Ort mit einfacher Stube', () => {
@@ -31,7 +31,8 @@ for (const [id, offen] of EINGERICHTET.flatMap((id): [string, boolean?][] => id 
   const { bau, plaetze, fensterstand } = baueEinrichtung(art, id, stube.fenster, offen), { b, t, h } = RAUM[art];
   bau.gruppe.updateMatrixWorld(true);
   // Wände sind 12 cm stark, das Fensterbrett und die Dielen gehören dazu.
-  const raum = new THREE.Box3(new THREE.Vector3(-b / 2 - .13, -.05, -t / 2 - .13), new THREE.Vector3(b / 2 + .13, h + .07, t / 2 + .13));
+  // Die Remise ist links breiter als ihr Grundmaß (`anbau`), überall sonst gilt `RAUM`.
+  const raum = new THREE.Box3(new THREE.Vector3(-b / 2 - (ANSICHT[id]?.anbau ?? 0) - .13, -.05, -t / 2 - .13), new THREE.Vector3(b / 2 + .13, h + .07, t / 2 + .13));
   let dreiecke = 0;
   bau.gruppe.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return;

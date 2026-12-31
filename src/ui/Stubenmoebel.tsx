@@ -2,9 +2,9 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ANSICHT, type InnenArt } from '../world/stube.js';
+import type { InnenArt } from '../world/stube.js';
 import { baueEinrichtung, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
-import { bergblick, ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
+import { ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
 
 /** Himmelslicht: Die Fensterfläche strahlt in den ganzen Halbraum, am stärksten geradeaus. cd je Einheit von `helligkeit`, Setzung. */
 const HIMMEL = 7;
@@ -25,12 +25,10 @@ function blickInsTal(g: THREE.BufferGeometry, lage: THREE.Matrix4, auge: THREE.V
 /** Blaue Stunde: Der graue Tageshimmel der Aufnahme wird oben violett und über dem Grat rötlich, das Land dunkel. Größte Wirkung kurz nach Sonnenuntergang und vor Sonnenaufgang. */
 const blaueStunde = (nacht: number) => Math.exp(-(((nacht - .46) / .13) ** 2));
 const TAL = [[0, '#5d5b86'], [.26, '#8b7396'], [.4, '#d99c8c'], [.5, '#a0808c'], [.6, '#3c3f4c'], [1, '#2b2d33']] as const;
-/** Der Grat des Schneebergs liegt tiefer im Bild und behält Licht. */
-const BERG = [[0, '#6a668e'], [.26, '#9a7f9c'], [.5, '#f0b09a'], [.62, '#c4bfda'], [.76, '#7d84a0'], [1, '#494c58']] as const;
-function daemmere(karte: THREE.CanvasTexture, nacht: number, farben: typeof TAL | typeof BERG = TAL) {
+function daemmere(karte: THREE.CanvasTexture, nacht: number) {
   const d = blaueStunde(nacht); if (d < .02) return;
   const { width: w, height: h } = karte.image as HTMLCanvasElement, ctx = (karte.image as HTMLCanvasElement).getContext('2d')!, g = ctx.createLinearGradient(0, 0, 0, h);
-  for (const [o, f] of farben) g.addColorStop(o, f);
+  for (const [o, f] of TAL) g.addColorStop(o, f);
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = d; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore(); karte.needsUpdate = true;
 }
 
@@ -40,19 +38,19 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
 }) {
   const { scene, gl, camera } = useThree();
   // Blick und Licht aus derselben Rechnung wie im Stubenbild (D1620, D1655): Was im Fenster steht, leuchtet auch herein.
-  const zeit = Math.round(tageszeit * 96) / 96, berg = !!ANSICHT[id]?.berg;
+  const zeit = Math.round(tageszeit * 96) / 96;
   const aussen = useMemo(() => {
     const l = stubenlicht(zeit, kalendertag, geheilt), helligkeit = 4.5 * l.licht * (1 - .7 * l.nacht);
-    return { nacht: l.nacht, helligkeit, farbe: l.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .45), karte: berg ? bergblick(l) : talbild(l, false) };
-  }, [zeit, kalendertag, geheilt, berg]);
+    return { nacht: l.nacht, helligkeit, farbe: l.farbe.clone().lerp(new THREE.Color(0xc3d7ee), .45), karte: talbild(l, false) };
+  }, [zeit, kalendertag, geheilt]);
   const ausblick = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), []);
   useLayoutEffect(() => {
     const laden = new AbortController();
     // Das Auge ist in der Dämmerung an den dunklen Raum gewöhnt, der Himmel wirkt heller als am Tag gemessen.
     ausblick.map = aussen.karte; ausblick.color.setScalar(1 + .7 * blaueStunde(aussen.nacht)); ausblick.needsUpdate = true;
-    if (berg) daemmere(aussen.karte, aussen.nacht, BERG); else void ladeTalaufnahme(aussen.karte, aussen.nacht, laden.signal).then(() => { if (!laden.signal.aborted) daemmere(aussen.karte, aussen.nacht); });
+    void ladeTalaufnahme(aussen.karte, aussen.nacht, laden.signal).then(() => { if (!laden.signal.aborted) daemmere(aussen.karte, aussen.nacht); });
     return () => { laden.abort(); aussen.karte.dispose(); };
-  }, [aussen, ausblick, berg]);
+  }, [aussen, ausblick]);
   useLayoutEffect(() => {
     const laden = new AbortController(), e = baueEinrichtung(art, id, fenster, spindOffen), blick = new THREE.Vector3(...auge), mitte = new THREE.Vector3(...fenster.mitte);
     scene.add(e.bau.gruppe);
@@ -64,7 +62,7 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
     e.bau.gruppe.add(scheibe);
     // Durch ein offenes Tor steht derselbe Himmel wie im Fenster (D1762).
     for (const o of e.bau.gruppe.children) if (o instanceof THREE.Mesh && o.userData.draussen) { (o.material as THREE.Material).dispose(); o.material = ausblick; }
-    for (const o of e.bau.gruppe.children) if (o instanceof THREE.Mesh && o.material === ausblick && !berg) { o.updateMatrix(); blickInsTal(o.geometry, o.matrix, blick, mitte); }
+    for (const o of e.bau.gruppe.children) if (o instanceof THREE.Mesh && o.material === ausblick) { o.updateMatrix(); blickInsTal(o.geometry, o.matrix, blick, mitte); }
     verborgen(true);
     void Promise.race([geladen.catch(grund => console.warn('Stube unvollständig', grund)), new Promise(ok => setTimeout(ok, LADEN_MS))]).then(async () => {
       if (laden.signal.aborted) return;
@@ -78,7 +76,7 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
       for (const o of e.bau.gruppe.children) if (o instanceof THREE.Sprite) { o.material.map?.dispose(); o.material.dispose(); }
       e.bau.loese();
     };
-  }, [scene, gl, camera, id, art, fenster, auge, ausblick, berg, spindOffen, fertig]);
+  }, [scene, gl, camera, id, art, fenster, auge, ausblick, spindOffen, fertig]);
   // Je m² Öffnung gleich viel Licht, aus der Scheibe und aus einem offenen Tor.
   useLayoutEffect(() => {
     const [x, y, z] = fenster.mitte, lichter: THREE.SpotLight[] = [], lampe = (cd: number) => { const l = new THREE.SpotLight(aussen.farbe, cd, 0, 1.5, 1, 2); lichter.push(l); return l; };

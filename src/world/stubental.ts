@@ -5,7 +5,7 @@ import { MILBINGERKLAR_AN } from './echt.js';
 import { heileStimmung, STIMMUNG } from './stimmung.js';
 import { tageslicht, WOLKEN_VORGABE } from './tageslicht.js';
 import { datei } from './stubendatei.js';
-import { mulberry, wertrauschen } from './wandschaden.js';
+import { mulberry } from './wandschaden.js';
 
 export function stubenlicht(zeit: number, tag: number, geheilt: boolean) {
   const klar = geheilt || ORTSPARAMETER.get('geheilt') === '1';
@@ -185,38 +185,4 @@ export function talbild({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlic
   const karte = new THREE.CanvasTexture(canvas);
   karte.colorSpace = THREE.SRGBColorSpace;
   return karte;
-}
-
-/** D1762. Gemalter Fernblick für kleine Fenster: Wolken, Schneeberg, Waldkulissen und ein toter Baum davor. Farben am hellen Tag, Nacht als Farbfilter wie bei der Talaufnahme. */
-export function bergblick({ nacht }: ReturnType<typeof stubenlicht>) {
-  const w = 560, h = 640, canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext('2d')!, zufall = mulberry(1762), klein = document.createElement('canvas'), n = 280, m = 320; klein.width = n; klein.height = m;
-  const bild = klein.getContext('2d')!.createImageData(n, m), rausch = (x: number, y: number, s: number) => .5 * wertrauschen(x, y, s) + .3 * wertrauschen(x * 2.3, y * 2.3, s + 1) + .2 * wertrauschen(x * 5.1, y * 5.1, s + 2);
-  const grat = (x: number) => .66 - .12 * Math.max(0, 1 - Math.abs(x - .74) / .36) ** 1.1 - .035 * Math.max(0, 1 - Math.abs(x - .34) / .26) - .035 * (rausch(x * 9, 1, 3) - .5) - .02 * (rausch(x * 34, 2, 6) - .5);
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const x = i / n, y = j / m, k = (j * n + i) * 4, g = grat(x);
-    let f: [number, number, number];
-    if (y < g) { const c = rausch(x * 2.2 + y * 1.5, y * 9, 11), v = Math.min(1, Math.max(0, (c - .36) * 3.4)), t = 165 + 85 * (y / .6); f = [t + 22 - 62 * v, t + 14 - 58 * v, t + 20 - 50 * v]; }
-    else {
-      // Hänge aus dem Gefälle des Rauschens, Schnee oben und auf den flachen Seiten.
-      const q = rausch(x * 11 + 3, y * 16, 21), l = q - rausch(x * 11 + 3.25, y * 16 + .25, 21), tief = (y - g) / .16, schnee = Math.min(1, Math.max(0, (1.05 - tief - 1.1 * (q - .3)) * 2.4)), licht = .78 + 2.6 * l;
-      f = [(52 + 120 * schnee) * licht, (60 + 124 * schnee) * licht, (80 + 128 * schnee) * licht];
-    }
-    bild.data.set([...f, 255], k);
-  }
-  klein.getContext('2d')!.putImageData(bild, 0, 0); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(klein, 0, 0, w, h);
-  // Drei Waldkulissen, nach vorn dunkler; jede Fichte ein gezacktes Dreieck.
-  for (const [y0, farbe, gross, zahl] of [[.75, '#4d5461', .035, 90], [.8, '#353a44', .065, 60], [.93, '#1f2228', .13, 34]] as const) {
-    ctx.fillStyle = farbe; ctx.fillRect(0, h * y0, w, h);
-    for (let i = 0; i < zahl; i++) { const x = zufall() * w, hoch = h * gross * (.6 + .8 * zufall()), breit = hoch * .2, fuss = h * (y0 + .012 * zufall()); ctx.beginPath(); ctx.moveTo(x, fuss - hoch); for (let k = 1; k <= 7; k++) { const t = k / 7; ctx.lineTo(x + breit * t * (.8 + .5 * zufall()), fuss - hoch * (1 - t)); ctx.lineTo(x + breit * t * .55, fuss - hoch * (1 - t)); } for (let k = 7; k >= 1; k--) { const t = k / 7; ctx.lineTo(x - breit * t * .55, fuss - hoch * (1 - t)); ctx.lineTo(x - breit * t * (.8 + .5 * zufall()), fuss - hoch * (1 - t)); } ctx.fill(); }
-  }
-  ctx.strokeStyle = '#121216'; ctx.lineCap = 'round';
-  const ast = (x: number, y: number, wohin: number, lang: number, dick: number) => {
-    if (dick < .7 || lang < 4) return; let a = x, c = y, r = wohin; ctx.lineWidth = dick; ctx.beginPath(); ctx.moveTo(a, c);
-    for (let k = 0; k < 4; k++) { r += (zufall() - .5) * .34; a += Math.cos(r) * lang / 4; c -= Math.sin(r) * lang / 4; ctx.lineTo(a, c); if (k > 0 && zufall() < .5) { const [p, q] = [a, c]; ctx.stroke(); ast(p, q, r + (zufall() < .5 ? -1 : 1) * (.5 + .5 * zufall()), lang * .55, dick * .5); ctx.lineWidth = dick; ctx.beginPath(); ctx.moveTo(a, c); } }
-    ctx.stroke(); for (const s of [-1, 1]) ast(a, c, r + s * (.22 + .4 * zufall()), lang * (.68 + .16 * zufall()), dick * .66);
-  };
-  ast(w * .2, h * 1.02, 1.52, h * .3, 24); ast(w * .05, h * 1.02, 1.62, h * .22, 12);
-  if (nacht > 0) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = nacht; ctx.fillStyle = '#55618a'; ctx.fillRect(0, 0, w, h); ctx.restore(); }
-  const karte = new THREE.CanvasTexture(canvas); karte.colorSpace = THREE.SRGBColorSpace; karte.anisotropy = 4; return karte;
 }

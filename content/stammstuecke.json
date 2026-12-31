@@ -33,7 +33,9 @@
         "Lackfarbe",
         "Becher daneben oder nicht",
         "Höhe der Aufhängung",
-        "Lichtfarbe"
+        "Lichtfarbe",
+        "Größe",
+        "Leuchten des Glases"
       ],
       "alt": [],
       "fremd": [
@@ -54,7 +56,8 @@
         "Maß",
         "Farbe",
         "Henkel ganz oder abgebrochen",
-        "Drehung"
+        "Drehung",
+        "Höhe"
       ],
       "alt": [
         {
@@ -892,7 +895,8 @@
       "stamm": "src/world/hausrat.ts#kraeuter",
       "varianten": [
         "Farbe",
-        "Ort"
+        "Ort",
+        "kleines oder volles Bund, Länge"
       ],
       "alt": [],
       "fremd": []
@@ -1112,14 +1116,15 @@
       "auch": [
         "hornschlitten"
       ],
-      "stamm": "src/world/hausrat.ts#schlitten",
+      "stamm": "public/stuben/raum/schlitten.glb",
       "varianten": [
         "Ort",
         "Drehung"
       ],
       "alt": [],
       "fremd": [
-        "tools/stubenstoffe.py#schlitten"
+        "tools/stubenstoffe.py#schlitten",
+        "tools/stubenmodelle.py#schlitten"
       ]
     },
     {
@@ -1376,6 +1381,19 @@
       "varianten": [
         "Ort",
         "Höhe des Balkens"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "wandhaken",
+      "auch": [
+        "kesselhaken"
+      ],
+      "stamm": "src/world/hausrat.ts#wandhaken",
+      "varianten": [
+        "Ort",
+        "Länge"
       ],
       "alt": [],
       "fremd": []

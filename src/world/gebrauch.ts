@@ -84,7 +84,7 @@ export function verziehe(b: Stubenbau, feld: Feld, saat: number) {
     }
     if (quader && o.material === b.holz && lang > .35) {
       // Gewachsenes, gesägtes und lange trocknendes Holz: ungleiche Kanten nach innen, leichter Bogen. Nur schmaler, nie breiter, sonst steckten Bretter ineinander. Balken bleiben oben und unten gerade, daran hängen die Laternen.
-      const p = g.attributes.position!, [i, j] = [0, 1, 2].filter(a => a !== achse).sort((a, c) => (mass[c]! - mass[a]!) * (o.userData.balken ? -1 : 1)) as [number, number], ph = [w(), w(), w()].map(x => x * 50), kerbe = Math.min(.009, mass[i]! * .05), bogen = o.userData.balken ? 0 : Math.min(.004, .002 * lang * lang) * (w() - .5) * 2;
+      const p = g.attributes.position!, [i, j] = [0, 1, 2].filter(a => a !== achse).sort((a, c) => (mass[c]! - mass[a]!) * (o.userData.balken ? -1 : 1)) as [number, number], ph = [w(), w(), w()].map(x => x * 50), kerbe = (o.userData.schale === 'wand' && !o.userData.balken ? b.gruppe.userData.ruhig ?? 1 : 1) * Math.min(.009, mass[i]! * .05), bogen = o.userData.balken ? 0 : Math.min(.004, .002 * lang * lang) * (w() - .5) * 2;
       for (let k = 0; k < p.count; k++) {
         const s = p.getComponent(k, achse), a = p.getComponent(k, i), rand = a > 0 ? ph[0]! : ph[1]!;
         const ein = kerbe * (.65 * wertrauschen(s * 1.7 + rand, 0, 3) + .35 * wertrauschen(s * 5 + rand, 1, 4)) * glatt(.2, 1, Math.abs(a) / (mass[i]! / 2));

@@ -12,12 +12,12 @@
  */
 import * as THREE from 'three';
 import {
-  type Decke, bahn, balkenhaken, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen, kennzeichen,
+  type Decke, bahn, balkenhaken, wandhaken, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen, kennzeichen,
   scheibenflicken, tuerblatt, kabeltrommel, mantel, nagel, haken, seil, wandbrett, glas, buecher, aushang, lichtbild, fotos, flicken,
   kehricht, karte, fernglas, stiefel, pritsche, palettenbett, laterne, flaschenofen, topf, kommode, buerotisch, autositz, gehoern, netz,
   leine, wanne, kraeuter, striche, kanister, flasche, radkappe, schildplatte, laufrad, angeln, schluesselbrett, sack, trage, lehne, geraet,
   umriss, brettertuer, heuhaufen, streu, pressheu, weich, haengelaterne, scheitholz, kachelofen, tasse, brettertisch, holzbank, liege,
-  stuhlstapel, schlitten, reisigbesen, haue, kessel, helm, hebelbank, gleistafel, schubkarre, sense, brotzeit, kanne, dose,
+  stuhlstapel, reisigbesen, haue, kessel, helm, hebelbank, gleistafel, schubkarre, sense, brotzeit, kanne, dose,
   stein, eimerpech, farbdeckel, schnur,
 } from './hausrat.js';
 import { norduferboot } from './norduferboot.js';
@@ -58,45 +58,49 @@ function wohnraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number
 /** D1762. Hülle aus Brettern für Schuppen, Stadel und Blockhütte. `ton` färbt das Holz, `nass` dunkelt die Bretter bis zu dieser Höhe. */
 /** Offene Tore in der Rückwand: von, bis, Höhe. */
 export const TOR: Record<string, [number, number, number]> = { 'stadel-hangweg': [-2.6, -1.05, 2.2] };
-interface Bretterhuelle { ton: number; /** Breite Bretter um das Fenster und ein eigener Flügel. */ bekleidung?: boolean; stehend?: boolean; dielen?: boolean; nass?: number; staender?: number[]; /** x eines Balkens längs unter den Deckenbalken. */ unterzug?: number; /** Offenes Tor in der Rückwand: von, bis, Höhe. */ tor?: [number, number, number] }
+interface Bretterhuelle { ton: number; /** Breite Bretter um das Fenster und ein eigener Flügel. */ bekleidung?: boolean; stehend?: boolean; dielen?: boolean; nass?: number; staender?: number[]; /** Freie Balken: Mitte an beiden Enden, Breite, Höhe. */ balken?: readonly [von: readonly number[], bis: readonly number[], breit: number, hoch: number, farbe?: number][]; /** Die linke Wand steht so weit außerhalb des Grundmaßes (`ANSICHT`). */ anbau?: number; /** Nur die linke Wand aus stehenden Brettern. */ linksStehend?: boolean; /** Fugen, Kippen und Versatz der Bretter; 1 = üblich. */ ruhig?: number; /** Offenes Tor in der Rückwand: von, bis, Höhe. */ tor?: [number, number, number] }
 function bretterraum(b: Stubenbau, art: InnenArt, fenster: { mitte: [number, number, number]; breite: number; hoehe: number }, h: Bretterhuelle) {
-  const { b: breit, t: tief, h: hoch } = RAUM[art], D = .12, [fx, fy] = fenster.mitte;
+  const { b: grund, t: tief, h: hoch } = RAUM[art], D = .12, [fx, fy] = fenster.mitte, anbau = h.anbau ?? 0, breit = grund + anbau, mx = -anbau / 2, ruhig = h.ruhig ?? 1;
+  if (h.ruhig) b.gruppe.userData.ruhig = h.ruhig;
   b.holz.color.set(h.ton); b.torf.color.set(0xcbb498);
   const unten = fy - fenster.hoehe / 2, oben = fy + fenster.hoehe / 2, links = fx - fenster.breite / 2, rechts = fx + fenster.breite / 2;
   const w = mulberry(h.ton + Math.round(b.zufall() * 1e6));
   if (h.dielen) dielen(b, w, breit, tief, 0xc2ad92);
   else {
     // Gestampfte Erde, höchstens 6 mm uneben und nirgends über y = 0. Die Bildkarte liegt in Metern.
-    const g = bahn(40, 30, (u, v) => { const x = (u - .5) * breit, z = (.5 - v) * tief; return [x, -.003 * (1 + Math.sin(3.1 * x + 1.7 * Math.sin(2.3 * z)) * Math.cos(2.7 * z + x)), z]; }), { uv, position: p } = g.attributes;
+    const g = bahn(40, 30, (u, v) => { const x = (u - .5) * breit + mx, z = (.5 - v) * tief; return [x, -.003 * (1 + Math.sin(3.1 * x + 1.7 * Math.sin(2.3 * z)) * Math.cos(2.7 * z + x)), z]; }), { uv, position: p } = g.attributes;
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6);
     b.teil(b.torf, g, 0, 0, 0).name = 'Boden';
   }
-  const dach = lagen(w, breit, .22); for (let i = 1; i < dach.length; i++) b.kasten(b.holz, (dach[i - 1]! + dach[i]!) / 2 - breit / 2, hoch + .02 + .008 * w(), 0, dach[i]! - dach[i - 1]! - .003 - .006 * w(), .03, tief, 0, ton(b, 0xa58c70, .5)).rotation.z = (w() - .5) * .05;
-  for (let z = -tief / 2 + .5; z < tief / 2; z += h.stehend ? 1.3 : .9) { const n = b.kasten(b.holz, 0, hoch - .08, z + (w() - .5) * .024, breit - D, .16, .15 + .04 * w(), .022, ton(b, 0xb89c7c)); n.rotation.y = (w() - .5) * .03; n.userData.balken = true; }
-  // Unterzug längs unter den Balken.
-  if (h.unterzug) b.kasten(b.holz, h.unterzug, hoch - .225, 0, .15, .13, tief - .13, .018, 0xb89c7c);
+  const dach = lagen(w, breit, .22); for (let i = 1; i < dach.length; i++) b.kasten(b.holz, (dach[i - 1]! + dach[i]!) / 2 - breit / 2 + mx, hoch + .02 + .008 * w(), 0, dach[i]! - dach[i - 1]! - ruhig * (.003 + .006 * w()), .03, tief, 0, ton(b, 0xa58c70, .5)).rotation.z = (w() - .5) * .05;
+  for (let z = -tief / 2 + .5; z < tief / 2; z += h.stehend ? 1.3 : .9) { const n = b.kasten(b.holz, mx, hoch - .08, z + (w() - .5) * .024, breit - D, .16, .15 + .04 * w(), .022, ton(b, 0xb89c7c)); n.rotation.y = (w() - .5) * .03; n.userData.balken = true; }
+  for (const [von, bis, dick, stark, farbe = 0xb89c7c] of h.balken ?? []) {
+    const d = bis.map((v, i) => v - von[i]!) as [number, number, number], lang = Math.hypot(...d), [a, y, c] = von.map((v, i) => (v + bis[i]!) / 2) as [number, number, number], achse = d.map(Math.abs).indexOf(Math.max(...d.map(Math.abs)));
+    const n = b.kasten(b.holz, a, y, c, achse === 0 ? lang : dick, achse === 1 ? lang : stark, achse === 2 ? lang : achse === 1 ? stark : dick, .012, ton(b, farbe)); n.userData.balken = true;
+    if (achse === 0) { n.rotation.z = Math.asin(d[1] / lang); n.rotation.y = -Math.atan2(d[2], d[0]); } else if (achse === 2) { n.rotation.x = -Math.asin(d[1] / lang); n.rotation.y = Math.atan2(d[0], d[2]); }
+  }
   const reihen = [0, 1, 2].map(() => lagen(w, hoch, .25));
   const wand = (seite: 0 | -1 | 1, von: number, bis: number, u: number, o: number) => {
     if (bis - von < .01 || o - u < .01) return;
-    const flucht = seite ? seite * breit / 2 : -tief / 2, farbe = (y: number) => ton(b, h.nass && y < h.nass ? 0x7c7468 : [0xb9a68e, 0xa89a88, 0xc4a988, 0x9d8b74][Math.floor(w() * 4)]!, .5);
-    if (h.stehend) { const g = lagen(w, bis - von, .2); for (let i = 1; i < g.length; i++) wandbohle(b, w, seite, flucht, von + (g[i - 1]! + g[i]!) / 2, (u + o) / 2, g[i]! - g[i - 1]! - .003 - .008 * w(), o - u, farbe(9)); return; }
+    const flucht = seite ? seite * breit / 2 + mx : -tief / 2, farbe = (y: number) => ton(b, h.nass && y < h.nass ? 0x7c7468 : [0xb9a68e, 0xa89a88, 0xc4a988, 0x9d8b74][Math.floor(w() * 4)]!, .5);
+    if (h.stehend || h.linksStehend && seite < 0) { const g = lagen(w, bis - von, .2); for (let i = 1; i < g.length; i++) wandbohle(b, w, seite, flucht, von + (g[i - 1]! + g[i]!) / 2, (u + o) / 2, g[i]! - g[i - 1]! - ruhig * (.003 + .008 * w()), o - u, farbe(9)); return; }
     // Lagen auf durchgehenden Höhen, damit die Fugen neben und unter dem Fenster fluchten; lange Bretter sind gestoßen.
     const g = reihen[seite + 1]!;
     for (let i = 1; i < g.length; i++) {
       const s = Math.max(u, g[i - 1]!), e = Math.min(o, g[i]!); if (e - s < .012) continue;
       const stoss = bis - von > 1.7 && w() < .6 ? [von, von + (bis - von) * (.25 + .5 * w()), bis] : [von, bis];
-      for (let k = 1; k < stoss.length; k++) wandbohle(b, w, seite, flucht, (stoss[k - 1]! + stoss[k]!) / 2, (s + e) / 2, stoss[k]! - stoss[k - 1]! - .003, e - s - .003 - .006 * w(), farbe(g[i - 1]!));
+      for (let k = 1; k < stoss.length; k++) wandbohle(b, w, seite, flucht, (stoss[k - 1]! + stoss[k]!) / 2, (s + e) / 2, stoss[k]! - stoss[k - 1]! - .003 * ruhig, e - s - ruhig * (.003 + .006 * w()), farbe(g[i - 1]!));
     }
   };
-  const [tv, tb, th] = h.tor ?? [links, links, 0], ganz = breit / 2 + D / 2;
+  const [tv, tb, th] = h.tor ?? [links, links, 0], ganz = grund / 2 + D / 2, linksaus = -ganz - anbau;
   // Außen sitzt eine zweite Lage auf den Fugen: Man sieht in dunkles Holz statt ins Nichts.
-  const deck = (x: number, y: number, z: number, bx: number, hy: number, tz: number) => { b.kasten(b.holz, x, y, z, bx, hy, tz, 0, 0x4a3d30); };
-  for (const [von, bis, u, o] of [[-ganz, tv, 0, hoch], [tv, tb, th, hoch], [tb, links, 0, hoch], [rechts, ganz, 0, hoch], [links, rechts, 0, unten], [links, rechts, oben, hoch]] as const) if (bis - von > .01 && o - u > .01) deck((von + bis) / 2, (u + o) / 2, -tief / 2 - .02, bis - von, o - u, .02);
-  for (const s of [-1, 1]) deck(s * (breit / 2 + .02), hoch / 2, 0, .02, hoch, tief);
-  for (const [von, bis, u, o] of [[-ganz, tv, 0, hoch], [tv, tb, th, hoch], [tb, links, 0, hoch], [rechts, ganz, 0, hoch], [links, rechts, 0, unten], [links, rechts, oben, hoch]] as const) wand(0, von, bis, u, o);
+  const deck = (x: number, y: number, z: number, bx: number, hy: number, tz: number) => { b.kasten(b.holz, x, y, z, bx, hy, tz, 0, h.ruhig ? 0x5e4e3c : 0x4a3d30); };
+  for (const [von, bis, u, o] of [[linksaus, tv, 0, hoch], [tv, tb, th, hoch], [tb, links, 0, hoch], [rechts, ganz, 0, hoch], [links, rechts, 0, unten], [links, rechts, oben, hoch]] as const) if (bis - von > .01 && o - u > .01) deck((von + bis) / 2, (u + o) / 2, -tief / 2 - .02, bis - von, o - u, .02);
+  for (const s of [-1, 1]) deck(s * (breit / 2 + .02) + mx, hoch / 2, 0, .02, hoch, tief);
+  for (const [von, bis, u, o] of [[linksaus, tv, 0, hoch], [tv, tb, th, hoch], [tb, links, 0, hoch], [rechts, ganz, 0, hoch], [links, rechts, 0, unten], [links, rechts, oben, hoch]] as const) wand(0, von, bis, u, o);
   for (const s of [-1, 1] as const) wand(s, -tief / 2 + D / 2, tief / 2, 0, hoch);
   // Ständer in den Ecken; im Stadel auch vor der Wand, mit Kopfband.
-  for (const s of [-1, 1]) b.kasten(b.holz, s * (breit / 2 - .12), hoch / 2, -tief / 2 + .12, .12, hoch, .12, .005, 0x9a856d);
+  for (const s of [-1, 1]) b.kasten(b.holz, s * (breit / 2 - .12) + mx, hoch / 2, -tief / 2 + .12, .12, hoch, .12, .005, 0x9a856d);
   for (const x of h.staender ?? []) {
     b.kasten(b.holz, x, hoch / 2, -tief / 2 + .13, .15, hoch, .14, .006, ton(b, 0x9a856d));
     for (const s of [-1, 1]) if (Math.abs(x + s * .36) + .4 < breit / 2) b.kasten(b.holz, x + s * .36, hoch - .5, -tief / 2 + .125, 1.02, .11, .1, .004, 0x8d7861).rotation.z = -s * .8;
@@ -110,7 +114,11 @@ type AnWand = (tu: () => void) => void;
 type Raumbau = (b: Stubenbau, rechts: AnWand, o: { hinten: AnWand; links: AnWand; spindOffen?: boolean }) => Platz[];
 /** D1762: Räume mit Bretterwänden; alle anderen haben Täfer und Putz. Jeder Ort bekommt sein eigenes Holz. */
 const HUELLE: Record<string, Bretterhuelle> = {
-  'steinbruch-wart': { ton: 0xcdb89a }, almhuette: { ton: 0xf4e0c4, dielen: true }, 'unterstand-mitte': { ton: 0xbdb8ac }, 'remise-am-steig': { ton: 0xd2b08a, unterzug: -1.28, bekleidung: true },
+  'steinbruch-wart': { ton: 0xcdb89a }, almhuette: { ton: 0xf4e0c4, dielen: true }, 'unterstand-mitte': { ton: 0xbdb8ac }, 'remise-am-steig': { ton: 0xd2b08a, bekleidung: true, anbau: ANSICHT['remise-am-steig']!.anbau, linksStehend: true, ruhig: .2, balken: [
+    // Strebe von der Rückwand schräg zum Ständer am Tor, daran ein Zangenholz quer, Wechsel dazwischen, Ständer vor der Rückwand und am Tor.
+    [[-2.07, 2.405, -1.62], [-1.36, 1.645, 1], .12, .15, 0x74604a], [[-1.62, 2.08, -.24], [2.02, 2.235, -.24], .14, .15],
+    [[-1.02, 2.2, -.12], [-1.02, 2.26, -1.52], .08, .09], [[.06, 2.22, -.12], [.06, 2.27, -1.52], .08, .09], [[1.1, 2.24, -.12], [1.1, 2.28, -1.52], .08, .09],
+    [[-1.66, 0, -1.55], [-1.66, 2.3, -1.55], .145, .1], [[-1.43, 0, 1], [-1.43, 2.4, 1], .14, .1, 0x4c4a46]] },
   'schuppen-nordufer': { ton: 0xb4b5ae, nass: .8 }, 'feldscheune-waldrand': { ton: 0xf0dcc0, stehend: true, staender: [-1.55, 2.3] },
   'heustadel-graben': { ton: 0xf0dab8, stehend: true, staender: [-1.2, .62, 2.3] }, 'stadel-hangweg': { ton: 0xdcd0bc, stehend: true, staender: [-2.9, .62, 2.3], tor: TOR['stadel-hangweg'] },
 };
@@ -219,17 +227,19 @@ export const RAEUME: Record<string, Raumbau> = {
     stelle(b, [.6, 0, -.92], .3, () => schubkarre(b)); haengelaterne(b, -1.42, 1.62, -1.17, 2.24, .5);
     return [];
   },
-  /** Schlitten ohne Kufen, Feuerstelle aus Ziegeln, sauber ausgekehrt, der Besen daneben. Fünferbündel an der Wand, im letzten vier. Maße von Feuerstelle, Fass, Fenster und Blick aus dem Zielbild `docs/bilder/zielbild/raum-remise-am-steig.jpg`. */
+  /** Schlitten ohne Kufen, Feuerstelle aus Ziegeln mit erkalteter Kohle (Flo, 31.12.2026), der Besen daneben. Fünferbündel an der Wand, im letzten vier. Maße und Orte aus dem Zielbild `docs/bilder/zielbild/raum-remise-am-steig.jpg`. */
   'remise-am-steig': (b, _, { hinten, links }) => {
-    stelle(b, [-1.58, 0, -.5], -.14, () => schlitten(b)); haengelaterne(b, -1.28, 1.47, -.27, 2.112, 1.05, 0xffbd80);
-    balkenhaken(b, -1.8, 2.24, -1.2);
+    haengelaterne(b, -1.237, 1.425, -.13, 2.02, 1.15, { farbe: 0xffbd80, mass: 1.25, glut: .5 }); balkenhaken(b, -1.965, 2.194, -1.2);
     hinten(() => {
       striche(b, -.79, 1.54, [19], 0xd8d2c4, 1.02);
-      lehne(b, -1.03, .31, 1.8, () => reisigbesen(b), -.125); lehne(b, -.61, .27, 1.2, () => haue(b), .12);
+      lehne(b, -1.1, .31, 1.94, () => reisigbesen(b), -.125); lehne(b, -.66, .3, 1.41, () => haue(b), .12);
     });
-    links(() => { wandbrett(b, .46, 1.62, .9); kessel(b, .42, 1.62, .11, .5); tasse(b, .74, 1.62, .12, 0x6e675b, .6); kraeuter(b, .8, 1.59, .12, 0x7d7045); });
+    links(() => {
+      wandbrett(b, .71, 1.775, 1.42); kessel(b, .92, 1.775, .12, Math.PI); tasse(b, 1.3, 1.775, .14, 0x5a5248, 2.6, { mass: 1.5, hoch: 1.35 }); kraeuter(b, 1.21, 1.745, .15, 0x6f6236, .5);
+      wandhaken(b, .86, 1.67, .17); wandhaken(b, 1.02, 2.2, .13);
+    });
     streu(b, [-1.95, -1.0, .15, 1.05], 70, 0x8a7446); streu(b, [-1.0, 1.4, -1.6, -1.2], 90, 0x8a7446); streu(b, [-.1, .9, -.7, .5], 26, 0x7a6640);
-    return [['raum/feuerstelle', -.62, 0, -.15, .03], ['raum/fass', .35, 0, -1.29, .2], ['tuch/schlitten', -1.58, .012, -.5, -.14, 0x544f48], ['tuch/lappen', -1.79, 2.188, -1.19, .5, 0x756a56]];
+    return [['raum/feuerstelle', -.62, 0, -.15, .03], ['raum/fass', .35, 0, -1.29, .2], ['raum/schlitten', -1.926, 0, -.564, -.175], ['tuch/schlitten', -1.926, 0, -.564, -.175, 0x433e37], ['tuch/lappen', -1.955, 2.137, -1.19, .15, 0x6f6149]];
   },
 
   /** Der Kahn mit dem Spind darunter bleibt, wie ihn der Spielstand braucht (D941). Pinsel im Eimer, der Deckel liegt daneben. Die unteren Bretter sind nass. */
@@ -300,7 +310,7 @@ export function baueEinrichtung(art: InnenArt, id: string, fenster: { mitte: [nu
   for (const o of bau.gruppe.children) o.userData.schale = o.position.y < .02 ? 'boden' : 'wand';
   if (BRUCHPUTZ.has(id)) bau.putz.userData.bruch = true;
   const plaetze = RAEUME[id]!(bau, tu => stelle(bau, [b / 2 - .06, 0, -t * .18], -Math.PI / 2, tu), {
-    hinten: tu => stelle(bau, [0, 0, -t / 2 + .06], 0, tu), links: tu => stelle(bau, [-b / 2 + .06, 0, 0], Math.PI / 2, tu), spindOffen });
+    hinten: tu => stelle(bau, [0, 0, -t / 2 + .06], 0, tu), links: tu => stelle(bau, [-b / 2 - (HUELLE[id]?.anbau ?? 0) + .06, 0, 0], Math.PI / 2, tu), spindOffen });
   kehricht(bau, b, t, id === 'almhuette' || id === 'remise-am-steig' || art === 'stadel' ? 45 : Math.round(150 * (ZUSTAND[id] ?? 1)), [0x6b5a42, 0x8a744e, 0x4f4030, 0x9a8a68, 0x5f5a40]);
   for (const o of bau.gruppe.children) if (o instanceof THREE.Mesh && (o.material === bau.stoff || o.material.userData.gewebe)) fadenlauf(o.geometry);
   naegel(bau, bau.gruppe.userData.naegel ?? [], saat);
@@ -332,7 +342,7 @@ export async function ladeEinrichtung({ bau, plaetze, stand, lage }: Einrichtung
   const tuecher = new Map<Gewebe, THREE.MeshStandardMaterial[]>();
   for (const { material: m } of netze()) if (m instanceof THREE.MeshStandardMaterial && (m === bau.stoff || m.userData.gewebe)) { const g = (m.userData.gewebe ?? 'leinen') as Gewebe; tuecher.set(g, [...tuecher.get(g) ?? [], m]); }
   // In Blender gefallene Tücher (`tools/stubenstoffe.py`): Netz aus der Datei, Stoff und Alterung wie bei allem anderen Gewebe.
-  const wuerfe = plaetze.map(p => p[0].startsWith('tuch/') ? { Tuch: tuch(bau, p[5] ?? 0x8a7c66, 'loden', 1.8), Flicken: tuch(bau, 0x7d3f30, 'leinen', 1.4) } : null);
+  const wuerfe = plaetze.map(p => p[0].startsWith('tuch/') ? { Tuch: tuch(bau, p[5] ?? 0x8a7c66, 'loden', 1.8), Flicken: tuch(bau, 0x5e2c22, 'leinen', 1.4) } : null);
   for (const w of wuerfe) if (w) { tuecher.set('loden', [...tuecher.get('loden') ?? [], w.Tuch]); tuecher.set('leinen', [...tuecher.get('leinen') ?? [], w.Flicken]); }
   const foto = fotos.get(bau);
   /** Karten mit eigener Größe im Deckungskanal: unverrechnet lesen, sonst färbt die Deckung auf die anderen Kanäle ab. */
