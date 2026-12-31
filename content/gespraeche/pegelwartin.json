@@ -187,10 +187,10 @@
               "tut": "Sie schreibt eine Zahl an die Hauswand, wie jeden Morgen. Die Wand ist fast voll."
             },
             {
-              "sagt": "Solange das im Wehr liegt, schreibe ich weiter."
+              "sagt": "Wenn das Wehr bricht, reißt die Flut unsere Stadt weg."
             },
             {
-              "sagt": "Machen Sie, dass ich aufhören kann. Die Kreide geht mir auch aus."
+              "sagt": "Und solange der Flussvater lebt, werden immer neue Tiere krank. Bitte machen Sie, dass das aufhört."
             }
           ]
         }
@@ -201,7 +201,7 @@
           "nach": "s1-zahlen"
         },
         {
-          "text": "„Was liegt da im Wehr?“",
+          "text": "„Wer ist der Flussvater?“",
           "nach": "s1-wehr"
         },
         {
@@ -235,7 +235,7 @@
           "nach": "s1-steigt"
         },
         {
-          "text": "„Was liegt da im Wehr?“",
+          "text": "„Wer ist der Flussvater?“",
           "nach": "s1-wehr"
         }
       ]
@@ -255,7 +255,7 @@
       ],
       "antworten": [
         {
-          "text": "„Was liegt denn da im Wehr?“",
+          "text": "„Und wer ist der Flussvater?“",
           "nach": "s1-wehr"
         },
         {
@@ -269,10 +269,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Groß ist es. Wir waren einmal zu viert draußen und haben es uns angeschaut, und danach hat keiner mehr Brotzeit machen wollen."
+              "sagt": "Ein Wels, so lang wie unser Saal. Vier Männer sind mit dem Boot hinaus und wollten ihn töten. Zwei sind heimgekommen."
             },
             {
-              "sagt": "Das gehört da weg, und zwar ganz."
+              "sagt": "Der muss da weg, und zwar für immer."
             }
           ]
         }

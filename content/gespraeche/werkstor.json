@@ -140,7 +140,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der geht rückwärts, seit dem Frühjahr. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt, und er geht immer noch rückwärts."
+              "sagt": "Das Wasser läuft rückwärts, seit dem Frühjahr. Ich hab die erste Pumpe getauscht und dann die zweite, da hab ich mir den Daumen eingezwickt, und es läuft immer noch rückwärts."
             }
           ]
         }
@@ -516,7 +516,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Es riecht noch nach ihm. Im Handbuch steht, was da hin muss, wo er gelegen ist: reines Saatgut, reines Wasser und der Katalysator, der liegt im Steinbruch."
+              "sagt": "Nein, die kranken Tiere sind immer noch krank. In meinem Handbuch steht, was hilft: reines Saatgut, reines Wasser und ein Katalysator, der liegt im Steinbruch. Das muss alles dahin, wo er gelegen ist."
             },
             {
               "sagt": "Wenn Sie das machen, erzählen Sie mir, was sich tut. Ich schreibe mit."
@@ -671,7 +671,7 @@
         {
           "zeilen": [
             {
-              "sagt": "Der eine ist wieder da. Zum Tor herein, links am Kesselhaus vorbei, wie früher. Und dann ist er stehen geblieben."
+              "sagt": "Der eine ist wieder da. Zum Tor herein, links an der Halle vorbei, wie früher. Und dann ist er stehen geblieben."
             }
           ]
         }
@@ -893,7 +893,7 @@
           {
             "zeilen": [
               {
-                "sagt": "Einen hab ich gesehen. Zum Tor herein, links am Kesselhaus vorbei, wie früher. Und dann ist er stehen geblieben."
+                "sagt": "Einen hab ich gesehen. Zum Tor herein, links an der Halle vorbei, wie früher. Und dann ist er stehen geblieben."
               }
             ],
             "wenn": [{"art": "nicht", "b": {"art": "merker", "merker": "mitgewartet"}}]

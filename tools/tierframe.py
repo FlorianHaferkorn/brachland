@@ -6,6 +6,7 @@ je rein und befallen, im Licht des Haus-Zielbildes (D373/D378). Nur Bild, nichts
     $B --background --factory-startup --python tools/tierframe.py -- nah <tier> <aus.exr> [breite höhe samples]
     $B --background --factory-startup --python tools/tierframe.py -- vorher <tier> <aus.exr> [breite höhe samples]
     $B --background --factory-startup --python tools/tierframe.py -- riss <tier> <aus.png> [breite höhe]
+    $B --background --factory-startup --python tools/tierframe.py -- ausgabe <tier> <aus>        (Netze und Fellfelder für die Spielkette, D1369)
     $B --background --factory-startup --python tools/tierframe.py -- stil <ein.exr> <aus.png> <breite> <höhe>
     python3 tools/tierframe.py blatt <bilderordner> <referenzordner>        (Montage, ohne Blender)
 
@@ -1532,6 +1533,7 @@ def tier(name, befall, ort=(0, 0, 0), kurs=None, saat=384):
         W['farbe'] = mische(W['farbe'], lin(0.012, 0.009, 0.008), lidrand * 0.8); W['spitze'] = mische(W['spitze'], lin(0.012, 0.009, 0.008), lidrand * 0.8)
     fl = F.fluss + np.array([0, 0, -0.38]); W['fluss'] = fl
     dg = bpy.context.evaluated_depsgraph_get(); bvh = BVHTree.FromObject(ko, dg)
+    T['ausgabe'] = (F, {k: np.array(v, copy=True) for k, v in W.items()})   # Zustand vor dem Befall, für `ausgabe`
     HART[name](T, wurz, befall); augen(T, wurz, bvh, befall)
     zahl = dict(tier=name, befall=bool(befall), koerper_dreiecke=sum(len(p.vertices) - 2 for p in me.polygons))
     if befall:
@@ -1823,6 +1825,37 @@ def modus_umriss():
     print('TIERFRAME Umriss', aus)
 
 
+def modus_ausgabe():
+    """D1369: Körper, Fellfelder, Hartteile und Befall für die Spielkette (`tools/tiere/keilerfein.mjs`), ohne Bild.
+    Schreibt `<aus>.json` (Verzeichnis) und `<aus>.bin` (f32/u32). Achsen wie im Spiel: x rechts, y oben, −z vorn."""
+    name, aus = ARGS[1], ARGS[2]; os.environ['TIER_POSE'] = '0'; OHNE.update({'fell', 'szene'})
+    global mat   # Nur Stoffnamen: Die Rindenscans der Bildstoffe braucht die Spielkette nicht.
+    mat = lambda schluessel, bauer: bpy.data.materials.get(schluessel) or bpy.data.materials.new(schluessel)
+    leere_szene(); wurz, zahl, T = tier(name, True, (0, 0, 0), kurs=0.0); bpy.context.view_layer.update()
+    F, W = T['ausgabe']; ko = next(c for c in wurz.children if c.name.startswith(name + '_koerper'))
+    netze = []; roh = bytearray()
+    def lege(feld, typ):
+        a = np.ascontiguousarray(np.asarray(feld, typ)); ab = len(roh); roh.extend(a.tobytes()); return [ab, int(a.size), 'f32' if typ is np.float32 else 'u32']
+    achsen = lambda P: np.column_stack([-P[:, 1], P[:, 2], -P[:, 0]])
+    for o in wurz.children:
+        if o.type != 'MESH': continue
+        me = o.data; me.calc_loop_triangles(); n = len(me.vertices); m = np.array(o.matrix_world)
+        P = np.zeros(n * 3); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+        I = np.zeros(len(me.loop_triangles) * 3, np.int64); me.loop_triangles.foreach_get('vertices', I)
+        e = dict(name=o.name, stoff=o.data.materials[0].name if o.data.materials else '', pos=lege(achsen(P), np.float32), idx=lege(I, np.uint32))
+        if o is ko:
+            e['felder'] = {k: lege(W[k], np.float32) for k in ('laenge', 'dichte', 'heben', 'farbe', 'spitze', 'haut', 'nass')}
+            e['felder']['fluss'] = lege(achsen(W['fluss']), np.float32); e['felder']['teil'] = lege(F.teil, np.float32); e['felder']['t'] = lege(F.t, np.float32)
+            e['felder']['panzer'] = lege(T['panzer'], np.float32)
+        elif 'riss' in me.attributes and len(me.attributes['riss'].data) == n:
+            r = np.zeros(n, np.float32); me.attributes['riss'].data.foreach_get('value', r); e['felder'] = dict(riss=lege(r, np.float32))
+        netze.append(e)
+    anat = {k: ([-0.0, v[1], -v[0]] if isinstance(v, tuple) else v) for k, v in T['anatomie'].items()}
+    wege = {e[0]: [[-float(q[1]), float(q[2]), -float(q[0]), float(q[3]), float(q[4])] for q in e[1]] for e in T['teile'] if e[0] != 'ohr'}
+    json.dump(dict(tier=name, teilnamen=T['teilnamen'], wege=wege, anatomie=anat, widerrist=T['widerrist'], netze=netze), open(aus + '.json', 'w'))
+    open(aus + '.bin', 'wb').write(bytes(roh)); print('TIERFRAME Ausgabe', aus, len(netze), 'Netze', len(roh) // 1024, 'KB')
+
+
 def modus_messblatt():
     """Messblatt, Teil Python (D442): `python3 tools/tierframe.py messblatt <umriss-präfix> <foto> <aus.png> <boden_y> <widerrist_y> <nase_x>`.
     Der Riss wird so skaliert, dass sein Widerrist (Bauwert `widerrist`) auf der Widerristhöhe des Fotos liegt, und an
@@ -1960,6 +1993,6 @@ def o_ref(ref, datei):
 
 
 if __name__ == '__main__':
-    if bpy: {'paar': modus_paar, 'nah': modus_nah, 'vorher': modus_vorher, 'riss': modus_riss, 'umriss': modus_umriss, 'foto': modus_foto, 'stil': modus_stil}[ARGS[0]]()
+    if bpy: {'paar': modus_paar, 'nah': modus_nah, 'vorher': modus_vorher, 'riss': modus_riss, 'umriss': modus_umriss, 'foto': modus_foto, 'ausgabe': modus_ausgabe, 'stil': modus_stil}[ARGS[0]]()
     elif sys.argv[1] == 'messblatt': modus_messblatt()
     else: modus_blatt(sys.argv[2], sys.argv[3])

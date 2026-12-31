@@ -33,7 +33,7 @@ test('Der Flussvater schwimmt und steckt als Pfropf vor dem Riegel', () => {
 const holz = treibholz(feld), sperren = treibholzSperren(feld, holz);
 test('Verhau: ganze Stämme mit Wurzeltellern überragen das Wasser und lassen den Platz des Tiers frei', () => {
   const vorn = plan.damm.linie[0][0], stamm = holz.filter(h => h.art === 'bruch' || h.art === 'moder');
-  assert(stamm.filter(h => Math.abs((h.a[0] + h.b[0]) / 2 - vorn) < 6 && Math.max(h.a[1], h.b[1]) > S + 1).length > 25, 'zu wenig Holz über dem Wasser');
+  assert(stamm.filter(h => Math.abs((h.a[0] + h.b[0]) / 2 - vorn) < 6 && Math.max(h.a[1], h.b[1]) > S + (plan.wehr ? .4 : 1)).length > 25, 'zu wenig Holz über dem Wasser');
   assert(holz.filter(h => h.art === 'wurzel').length > 15); assert(Math.max(...holz.map(h => Math.max(h.a[1], h.b[1]))) < S + 6);
   for (const h of holz.filter(h => !h.weg)) for (const t of [0, .25, .5, .75, 1]) {
     const x = h.a[0] + (h.b[0] - h.a[0]) * t, z = h.a[2] + (h.b[2] - h.a[2]) * t, dx = x - lager.x, dz = z - lager.z, a = dx * cs - dz * sn, l = dx * sn + dz * cs;

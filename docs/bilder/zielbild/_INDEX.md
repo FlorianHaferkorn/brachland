@@ -118,6 +118,8 @@ owns: *.jpg, *.png
 | [`d386-zielbild.jpg`](d386-zielbild.jpg) | Felsmulde | alles | – |
 | [`d386-nah-boden.jpg`](d386-nah-boden.jpg) | Felsmulde, Boden | Boden, Steine, Teichrand | – |
 | [`d550-hochrunst.jpg`](d550-hochrunst.jpg) | Hochrunsthütte | nur Lage und Form der Hütte | Licht, Bäume und Boden, das Bild ist ein Rohentwurf |
+| [`ort-wehr.jpg`](ort-wehr.jpg) | Wehr am Flussvater, Wasserseite | Mauer, Pfeiler, Schütze, Winden, Steg, verkeiltes Holz, Schieberhaus, trübes Wasser, Ufer (Flo: „wehr zielbild passt“, D1785) | Wasserstand: im Spiel fast bis zur Mauerkrone. Wasserstrahlen: treten nur auf der trockenen Rückseite aus. Flussvater: dafür gelten seine drei Bilder. Rückseite: eigenes Bild |
+| [`ort-wehr-hinten.jpg`](ort-wehr-hinten.jpg) | Wehr am Flussvater, trockene Rückseite | Pfeiler, ausgespülter Fuß, Holz, Wasserstrahlen, Kiesbett, Haus von hinten, Dicke und Lage des Schwanzes (Flo: „ja passt so“, D1785) | Winde in der Mitte: sackt mit dem gebrochenen Steg ab. Verwachsung: dafür gilt `regent-flussvater-haut.jpg` |
 | [`ort-nordufer.jpg`](ort-nordufer.jpg) | Zuflucht am Nordufer | Glut am liegenden Stamm, verfallener offener Bootsschuppen, Boot | Berge und Herbst, Gelände kommt aus der Karte |
 | [`ort-bus.jpg`](ort-bus.jpg) | Bus nach 50 Jahren | Rost, Bewuchs, ausgeschlachtet, ohne Reifen | – |
 | [`raum-almhuette.jpg`](raum-almhuette.jpg) | Almhütte innen | Einrichtung, Licht, Material | Blick aus dem Fenster |

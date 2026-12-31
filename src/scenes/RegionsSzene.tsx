@@ -65,7 +65,7 @@ import { gibKampfsicht, mitKampfsicht, KAMPFSICHT, KAMPFSICHT_AN, kampfsicht } f
 import { betteWehrblockEin } from '../world/wehrblock.js';
 import { useGLTF } from '@react-three/drei';
 import { baueBewohnerzeichen, BEWOHNERZEICHEN_ANKER, BEWOHNERZEICHEN_MASS } from '../ui/bewohnerzeichen.js';
-import { MIT_MODELL, reitsitz, kreaturGeometrie, baueBrutmutterSilhouette }
+import { MIT_MODELL, reitsitz, kreaturGeometrie, baueBrutmutterSilhouette, werksauflage }
   from '../world/kreaturgestalt.js';
 import { Stapelgrenze } from './Stapelgrenze.js';
 import { liesStapel } from '../world/bildstapel.js';
@@ -95,7 +95,7 @@ import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js'
 import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, FOERSTER_LICHT, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -151,6 +151,10 @@ import { baueUferholz } from '../world/uferholz.js';
 import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm } from '../world/treibholz.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
+import { baueWehr } from '../world/wehrbau.js';
+import { Wehrbild } from './Wehrbau.js';
+import { Welslang } from './Welslang.js';
+import { leibsperren, WELSFELD, welslager } from '../world/welslang.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
 import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js';
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
@@ -229,7 +233,7 @@ import type { WaffenArt } from '../kampf/echtzeit.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
 import { haengtAmKoerper } from '../kampf/freieaktionen.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
-import { grosseFassung, type Regentenbild } from '../spiel/regentenkampf.js';
+import { grosseFassung, REGENTENHUB, REGENTENZUG, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Kampfabschluss, Kampfmeldung } from '../kampf/kampfabschluss.js';
 import { bindeSpeertragepose, SPEERTRAGE } from '../kampf/speertragepose.js';
@@ -4913,6 +4917,7 @@ function Klippen({ klippen, ziel, material }: {
  * einen im Vorbeigehen erwischt, ist ein Unfall, kein Höhepunkt.
  */
 const REGENT_HOEHE = 4.2;
+const WERKSBODEN = ORTSPARAMETER.get('werksboden') === '1';
 /**
  * Das Modell (D241) ist 1,6 Einheiten lang statt der 1,2 der Silhouette: 3,8 ergibt gut sechs
  * Meter Wels, zwei Meter hoch — doppelt so groß wie jede Kreatur, wie oben verlangt.
@@ -4954,10 +4959,12 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lang, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
+  /** D1781: Ursprung des langen Flussvaters im Wehr. Er liegt fest und bleibt auch tot dort. */
+  lang?: [number, number, number] | null;
   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
   lager?: number;
   /** D1028: So weit liegt er von weitem tiefer, wenn das Wasser unter ihm reicht. */
@@ -4978,8 +4985,10 @@ function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kre
 }) {
   const bodenliegend = WELTLOOK_AN && kreatur === 'brutmutter', /** D1311: Die feine Fassung bewegt sich selbst zu ihren Schlägen. */ bewegt = WELSFEIN && kreatur === 'flussvater';
   const silhouette = useMemo(() => bodenliegend && gestalt ? baueBrutmutterSilhouette() : null, [bodenliegend, gestalt]);
+  const auflage = useMemo(() => WERKSBODEN && kreatur === 'werksleib' && gestalt && !MIT_MODELL.has(kreatur)
+    ? werksauflage(gestalt, REGENT_HOEHE) : null, [kreatur, gestalt]);
   useEffect(() => () => silhouette?.dispose(), [silhouette]);
-  const darstellung: [number, number, number] = bodenliegend
+  const darstellung: [number, number, number] = bodenliegend || auflage
     ? [ort[0], ort[1] - REGENT_WASSERHOEHE, ort[2]] : ort;
   const material = useMemo(() => new THREE.MeshStandardMaterial({
     vertexColors: true, flatShading: !bodenliegend, roughness: 0.75, metalness: 0.1,
@@ -5006,7 +5015,7 @@ function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kre
       const soll = 1 - Math.min(1, Math.max(0, (abstand - REGENT_AB) / (REGENT_BLICK - REGENT_AB)));
       tauchen.current += (soll - tauchen.current) * Math.min(1, dt * 0.6);
       // D843: Die feine Fassung des Welses liegt auf dem Bett, abgetaucht steckte sie im Kies.
-      gruppe.current.position.y = bodenliegend || lager !== undefined ? darstellung[1] - (geheilt ? 0 : (1 - tauchen.current) * taucht) + (faellt?.() ?? 0)
+      gruppe.current.position.y = bodenliegend || auflage || lager !== undefined ? darstellung[1] - (geheilt ? 0 : (1 - tauchen.current) * taucht) + (faellt?.() ?? 0)
         : ort[1] - (1 - tauchen.current) * REGENT_TAUCHTIEFE + Math.sin(uhr.current * 0.5) * 0.22;
       // Zuwenden: Innerhalb der Blickweite dreht er den Kopf (−Z) zum Spieler, aber schräg —
       // drei Viertel, damit die Flanke mit den Rohren im Bild bleibt. Schwer und langsam.
@@ -5023,17 +5032,27 @@ function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kre
       gruppe.current.rotation.y = lager === undefined ? (blick.current ?? 0) + Math.sin(uhr.current * 0.22) * 0.12
         : lager + Math.max(-.12, Math.min(.12, zu)) + Math.sin(uhr.current * .22) * .02;
       const k = kampf?.current;
+      let werkHub = 0;
       if (k) {
         // D905: Platzhalter, bis es Bewegungen gibt. Er hebt sich beim Ausholen, lehnt sich ins Ziel und sackt offen weg.
-        const g = gruppe.current, zug = (soll: number, ist: number) => ist + (soll - ist) * Math.min(1, dt * 8);
+        const g = gruppe.current, schritt = k.dt ?? dt;
+        const zug = (soll: number, ist: number) => ist + (soll - ist) * Math.min(1, schritt * REGENTENZUG);
         const neigt = Math.atan2(Math.sin(k.ziel - k.achse), Math.cos(k.ziel - k.achse));
         const holtAus = !bewegt && (k.phase === 'vorlauf' || k.phase === 'aktiv'), offen = !bewegt && (k.phase === 'betaeubt' || k.phase === 'gefallen');
         g.position.x = k.x + Math.sin(k.achse) * vor; g.position.z = k.z + Math.cos(k.achse) * vor;
-        g.position.y = zug(darstellung[1] + (hoeheAn && !lager ? hoeheAn(k.x, k.z) - hoeheAn(ort[0], ort[2]) : 0) + (holtAus ? .35 * k.anteil : offen ? -.3 : 0), hub.current ?? g.position.y);
+        const grund = darstellung[1] + (hoeheAn && !lager ? hoeheAn(k.x, k.z) - hoeheAn(ort[0], ort[2]) : 0);
+        g.position.y = k.hub !== undefined ? grund + k.hub
+          : zug(grund + (holtAus ? REGENTENHUB * k.anteil : offen ? -.3 : 0), hub.current ?? g.position.y);
         hub.current = g.position.y;
-        g.rotation.y = bewegt ? kurs + (k.achse - kurs) * Math.min(1, dt * 2) : k.achse + (holtAus ? Math.max(-.14, Math.min(.14, neigt)) * k.anteil : 0);
+        if (auflage) werkHub = Math.max(0, g.position.y - grund);
+        g.rotation.y = bewegt ? kurs + (k.achse - kurs) * Math.min(1, schritt * 2) : k.achse + (holtAus ? Math.max(-.14, Math.min(.14, neigt)) * k.anteil : 0);
         g.rotation.z = zug(offen ? .14 : 0, g.rotation.z);
       } else { hub.current = null; gruppe.current.rotation.z = 0; }
+      // Erst nach der Drehung aufsetzen. Die Geländekorrektur darf nicht zurück in den Hub laufen.
+      if (auflage && hoeheAn) {
+        const g = gruppe.current;
+        g.position.y = auflage(g.position.x, g.position.z, g.quaternion, hoeheAn) + werkHub;
+      }
     }
     if (!p || !onNah) return;
     const nah = abstand <= REGENT_AB;
@@ -5041,9 +5060,10 @@ function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kre
     if (nah !== war.current) { war.current = nah; onNah(nah, ort); }
   });
 
-  return (
+  return (<>
+    {lang && <Suspense fallback={null}><Welslang ort={lang} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} /></Suspense>}
     <group ref={gruppe} position={darstellung}>
-      {gestalt && (MIT_MODELL.has(kreatur)
+      {!lang && gestalt && (MIT_MODELL.has(kreatur)
         ? (
           <Suspense fallback={<mesh geometry={silhouette ?? gestalt} material={material} scale={REGENT_HOEHE} />}>
             {kreatur === 'flussvater' ? <Flussvater lage={wehrlage} kampf={kampf} groesse={groesse} /> : <RegentModell kreatur={kreatur} material={material} />}
@@ -5051,7 +5071,7 @@ function Regentenort({ ort, lager, taucht = 0, faellt, vor = 0, groesse = 1, kre
         )
         : <mesh geometry={silhouette ?? gestalt} material={material} scale={REGENT_HOEHE} castShadow receiveShadow />)}
     </group>
-  );
+  </>);
 }
 
 const TAL_ORTSLICHT = {
@@ -8267,8 +8287,12 @@ export function RegionsSzene({
       (x,z) => !!klause?.freihalten(x,z) || !!strassenmaske?.enthaelt(x,z), kampfstellen, bodenkarte)
     : undefined, [bodenkarte, regionsinhalt, welt, feld, altbestand, grundvorkommen, strassenwuchs, klause, strassenmaske, kampfstellen]);
   const props = saat?.bestand ?? altbestand;
+  /** D1781: Der lange Flussvater steckt im mittleren Durchlass. */
+  const langort = useMemo(() => (WELSLANG_AN && regent?.kreatur === 'flussvater' ? welslager(feld) : null), [feld, regent?.kreatur]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
-  const flutholz = useMemo(() => treibholz(feld), [feld]);
+  const flutholz = useMemo(() => treibholz(feld, langort ? WELSFELD : undefined), [feld, langort]);
+  /** D1780: Betonwehr am Riegel der Flut. */
+  const wehrbau = useMemo(() => baueWehr(feld), [feld]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
   const { kollision, siedlungsreste } = useMemo(() => {
@@ -8278,8 +8302,10 @@ export function RegionsSzene({
     if (klause) feldtest.ergaenze(klause.sperren);
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
     if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, flutholz));
+    if (wehrbau) feldtest.ergaenze(wehrbau.sperren);
+    if (langort) feldtest.ergaenze(leibsperren(langort));
     return { kollision: feldtest, siedlungsreste: orte };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld, hausbestand]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, wehrbau, langort, feld, hausbestand]);
   const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
 
 
@@ -8550,9 +8576,10 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {flutholz.length > 0 && <Flutgang feld={feld} offen={ausgelaufen} />}
+      {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lang={langort} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />
