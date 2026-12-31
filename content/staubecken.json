@@ -44,10 +44,10 @@
       "damm": { "krone": 0.08, "halb": 0.35, "vorn": 0.12, "hinten": 0.12, "scharten": [{ "ort": [1087, 866], "nord": false, "halb": 1.9, "tiefe": 0.2 }, { "ort": [1087, 852], "nord": true, "halb": 1.9, "tiefe": 0.2 }] },
       "verhau": { "hoch": 1.1, "lagen": 4, "vor": 1.1 },
       "ziel": {
-        "grundlage": "D1786, nur mit `?wehrziel=1`. Aussehen nach ort-wehr.jpg und ort-wehr-hinten.jpg (D1785). `unten` über dem Spiegel, `hoch` Blech, `kipp` Schieflage über die Feldweite, alles Meter. Mittlere Tafel gekürzt: Sie bleibt unter der Oberkante des Stegs und über dem Rücken des Flussvaters. Wird sein Leib dicker, hier `unten` und `hoch` anpassen.",
+        "grundlage": "D1786, nur mit `?wehrziel=1`. Aussehen nach ort-wehr.jpg und ort-wehr-hinten.jpg (D1785). `unten` über dem Spiegel, `hoch` Blech, `kipp` Schieflage über die Feldweite, alles Meter. Mittlere Tafel (Vorgabe der Leitung, 31.12.2026): Unterkante im Mittel 2,0 m über dem Spiegel und leicht verkantet, weil der Flussvater sie hochgedrückt hat. Gekürzt, damit sie unter der Oberkante des Stegs bleibt; auf ihr sitzt die Winde, der Steg ist darum herum gebrochen. Bruchkante und Bewehrung hängen nicht tiefer als die Tafel.",
         "tafel": { "unten": 0.62, "hoch": 1.95, "kipp": 0.3 },
-        "tafelmitte": { "unten": 1.75, "hoch": 1.2, "kipp": 0.14 },
-        "bruch": { "tief": 0.85, "winde": 0.5, "kipp": 13 },
+        "tafelmitte": { "unten": 2.0, "hoch": 0.85, "kipp": 0.2 },
+        "bruch": { "tief": 0.8, "winde": 0.04, "kipp": 6 },
         "fuss": { "tief": 0.36, "hoch": 2.1 },
         "huette": {
           "grundlage": "Flo 31.12.2026: kleine Hütte wie auf dem Zielbild. Ersetzt mit `?wehrziel=1` das amtliche Haus. z in Spielmetern, `vorn`/`hinten`/`ab` stromab der Achse, Höhen über dem Spiegel.",

@@ -51,6 +51,9 @@ test('Mittleres Feld frei für den Flussvater: Tafel über seinem Rücken, unter
   const ort = welslager(feld)!, { scene } = await lade('flussvater-lang'); scene.updateMatrixWorld(true); const haut = scene.getObjectByName('Haut') as SkinnedMesh, v = new Vector3(), n = haut.geometry.getAttribute('position').count;
   for (let i = 0; i < n; i++) { haut.getVertexPosition(i, v).applyMatrix4(haut.matrixWorld); if (Math.abs(v.x + .28) > .35) continue; const y = ort[1] + v.y, luft = ziel.unterkante(ort[2] + v.z) - y; assert(luft > .1, `Die Tafel steckt bei z ${(ort[2] + v.z).toFixed(1)} im Rücken: ${luft.toFixed(2)} m`); }
   assert(S + Z.tafelmitte.unten + Z.tafelmitte.hoch + Z.tafelmitte.kipp / 2 < decke, 'Die Tafel ragt über den Steg');
+  // Maße für das Tier: Unterkante bei 48,5, lichte Breite zwischen den Führungen, nichts hängt tiefer als die Tafel.
+  assert(Math.abs(ziel.unterkante(mitte) - 48.5) < .01 && Math.abs(ziel.unterkante(mitte + 2.6) - 48.4) < .01 && Math.abs(ziel.unterkante(mitte - 2.6) - 48.6) < .01);
+  for (const p of [...beton, ...stahl]) if (Math.abs(p.z - mitte) < 2.59 && p.y > S + .3) assert(p.y > ziel.unterkante(p.z) - .01, `Etwas hängt ins Feld: ${p.x.toFixed(2)}/${p.y.toFixed(2)}/${p.z.toFixed(2)}`);
 });
 
 test('Strahlen treten nur hinten aus, unter dem Spiegel, und enden am Bett; nach dem Auslaufen liegt jeder Austritt trocken', () => {
@@ -61,7 +64,8 @@ test('Strahlen treten nur hinten aus, unter dem Spiegel, und enden am Bett; nach
 
 test('Winde: ein Stammstück, dreimal aufgestellt, in der Mitte gesackt; Aufwand bleibt klein', () => {
   const n = new Zielnetz(0, 1.6); schuetzwinde(n, new Matrix4(), [-.4, 1.9]); const g = n.fertig(); g.computeBoundingBox(); assert(g.boundingBox!.max.y < 2.2 && g.boundingBox!.max.z - g.boundingBox!.min.z < 3.2);
-  assert(Z.bruch.winde > .2 && Z.bruch.kipp > 5);
+  assert(Z.bruch.kipp > 5); // Der Sockel steht auf der Tafel, nicht in ihr.
+  const w = Z.bruch.kipp * Math.PI / 180, fuss = [-.45, 1.55].map(z => decke - Z.bruch.winde - z * Math.sin(w) - ziel.unterkante(mitte - .95 + z) - Z.tafelmitte.hoch); assert(Math.min(...fuss) > -.03 && Math.min(...fuss) < .06, `Winde und Tafel: ${fuss}`);
   const gruen = ziel.bewuchs.map(({ art, lage }) => { const o = new Vector3().setFromMatrixPosition(lage); assert(art < 3 && Math.abs(o.z - mitte) > halb, 'Busch im mittleren Feld'); return landschaftsStrauchGeometrie(STRAUCH_BEGINN + art, 'fern').index!.count / 3; });
   assert.equal(STRAUCHARTEN[0]!.name, 'Hasel');
   const zahl = [ziel.beton, ziel.stahl, ziel.steine, ziel.dach].reduce((s, q) => s + q.getAttribute('position').count / 3, 0) + gruen.reduce((s, n) => s + n, 0); assert(zahl < 9000, `${zahl} Dreiecke`);

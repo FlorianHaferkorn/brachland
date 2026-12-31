@@ -177,13 +177,14 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   };
   const M = felder[mitte]!, aussenkante = [kanten[0]! + p + .06, kanten.at(-1)! - p - .06];
   felder.forEach((m, i) => {
-    const z0 = m - b, z1 = m + b, bruch = i === mitte, T: Tafelmass = bruch ? Z.tafelmitte : Z.tafel, tb = b - .1;
+    const z0 = m - b, z1 = m + b, bruch = i === mitte, T: Tafelmass = bruch ? Z.tafelmitte : Z.tafel, tb = b - .03; // Die Tafel greift in die Nut zwischen den Führungen.
     if (!bruch) { bahn(-1.2, -.42, z0, z1, () => deck, .16, 7); bahn(-.1, 1.4, z0, z1, () => deck, .16, 7); for (const ab of [-1.02, -.5, .1, 1.2]) stahl.stab([ab, steg + .06, z0], [ab, steg + .06, z1], .12, .1); }
     else {
       const o = bruchort(m);
       for (const [a0, a1, tief] of [[-1.2, -.42, Z.bruch.tief], [-.1, 1.4, Z.bruch.tief * .72]] as const) for (const [von, bis] of [[z1, o + .12], [z0, o - .1]] as const) {
         bahn(a0, a1, von, bis, z => deck - senkung(m, z, tief), .16, 5, .4);
-        for (let k = 0; k < 5; k++) { const ab = a0 + (a1 - a0) * (k + .5) / 5, y = deck - tief - .08, r = Math.sign(bis - von), l = .25 + .5 * zuf(); stahl.rohr([[ab, y + .06, bis - r * .35], [ab + (zuf() - .5) * .1, y - l * .3, bis + r * l * .35], [ab + (zuf() - .5) * .25, y - l * .8, bis + r * l * .4]], .012, 3); }
+        for (let k = 0; k < 5; k++) { const ab = a0 + (a1 - a0) * (k + .5) / 5, y = deck - tief - .08, r = Math.sign(bis - von), l = .25 + .5 * zuf(), frei = (q: number, z: number) => Math.max(q, S + T.unten - T.kipp * (z - m) / (2 * tb) + .03); // Der Rücken hat die Stäbe hochgebogen: nichts hängt unter die Tafel.
+          stahl.rohr([[ab, y + .06, bis - r * .35], [ab + (zuf() - .5) * .1, frei(y - l * .3, bis + r * l * .35), bis + r * l * .35], [ab + (zuf() - .5) * .25, frei(y - l * .8, bis + r * l * .4), bis + r * l * .7]], .012, 3); }
       }
       for (const ab of [-1.02, 1.2]) for (const [von, bis] of [[z1, o + .7], [z0, o - .6]] as const) { const tief = ab < 0 ? Z.bruch.tief : Z.bruch.tief * .72; stahl.stab([ab, steg + .05, von], [ab, steg + .05 - senkung(m, bis, tief), bis], .12, .1); }
     }
@@ -191,10 +192,10 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
     for (const s of [-1, 1]) { const z = m + s * (b - .05), y0 = Math.min(grund(.8, m + s * (b - .3)), S - 2.2) - .2; for (const ab of [-.5, -.06]) stahl.stab([ab, y0, z], [ab, steg, z], .1, .1); }
     // Die gehobene Tafel. Sie hängt an einer Stange und hat sich verkantet.
     const am = (z: number, y: number, ab: number): P => [-.28 + ab, S + T.unten + y - T.kipp * (z - m) / (2 * tb), z]; schuetztafel(stahl, m, tb, T.hoch, am, bruch ? 7 : 8);
-    // Winde: in der Mitte mit dem Steg gesackt und gekippt.
+    // Winde: In der Mitte ist der Steg unter ihr weggebrochen, sie sitzt gekippt auf der hochgedrückten Tafel.
     const ort = bruch ? m - .95 : m - .15, lage = new THREE.Matrix4().makeTranslation(-.28, deck - (bruch ? Z.bruch.winde : 0), ort), oben = S + T.unten + T.hoch - .05;
     if (bruch) lage.multiply(new THREE.Matrix4().makeRotationX(Z.bruch.kipp * Math.PI / 180)).multiply(new THREE.Matrix4().makeRotationZ(-.07));
-    schuetzwinde(stahl, lage, [bruch ? .1 : oben - deck, bruch ? 1.55 : 1.95 - .18 * i], { dreh: .3 + i * .7 });
+    schuetzwinde(stahl, lage, [bruch ? 0 : oben - deck, bruch ? 1.9 : 1.95 - .18 * i], { dreh: .3 + i * .7 });
   });
   const auf = (tief: number) => (z: number) => (Math.abs(z - M) < b ? (Math.abs(z - bruchort(M)) < .55 ? null : deck - senkung(M, z, tief)) : deck);
   rohrgelaender(stahl, -1.12, aussenkante[0]!, aussenkante[1]!, auf(Z.bruch.tief), 178_611); rohrgelaender(stahl, 1.32, aussenkante[0]!, aussenkante[1]!, auf(Z.bruch.tief * .72), 178_612);
@@ -215,7 +216,7 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   const platte = treibplatte(feld, 'dach')!, dn = new THREE.Vector3().crossVectors(new THREE.Vector3(...platte.quer), new THREE.Vector3(...platte.hoch)).normalize(); if (dn.y < 0) dn.negate();
   const dach = dachstueck((a, c, h) => [platte.ort[0] + platte.quer[0] * a + platte.hoch[0] * c + dn.x * h, platte.ort[1] + platte.quer[1] * a + platte.hoch[1] * c + dn.y * h, platte.ort[2] + platte.quer[2] * a + platte.hoch[2] * c + dn.z * h]);
   const flicken: Wehrziel['flicken'] = [[X - 2.75, S + .85, k1 + .05, .7, .24], [X - 2.7, S + .95, k2 - .2, .5, .3]];
-  return { dach, dachsinkt: platte.sinkt, bewuchs, flicken, deck, beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .1)) };
+  return { dach, dachsinkt: platte.sinkt, bewuchs, flicken, deck, beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .03)) };
 }
 
 /** Je Strahl zwei gekreuzte Bahnen im Wurf und ein Fächer aus Gischt am Fuss. `uv`: quer 0 bis 1, längs in Metern; `lauf`: Höhe des Austritts, Art (0 Strahl, 1 Gischt), Weg 0 bis 1. */
