@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { STUBENSTART } from '../src/ui/oberflaeche.js';
-import { baueStubenmeldung, teileSchattenwerfer, warteAufStube } from '../src/ui/stubenstart.js';
+import { baueStubenmeldung, programmschritte, teileSchattenwerfer, warteAufStube } from '../src/ui/stubenstart.js';
 import { baueStubenbild, raumdateien, richteEin } from '../src/world/stubenbild.js';
 import { datei, legeBereit } from '../src/world/stubendatei.js';
 
@@ -98,3 +98,13 @@ for (const id of ['dorf-wirt', 'dorf-schmied', 'torfstadel']) test(id + ': Vorra
   try { await richteEin(bau, id, .39, 0, false, new AbortController().signal, () => {}); } finally { console.warn = warnt; bau.loese(); }
   assert.deepEqual([...abrufe].sort(), raumdateien(id).sort());
 }));
+
+test('Programme gehen einzeln in Auftrag, gleiche Sorten nur einmal, und das Zeichenziel bleibt', () => {
+  const szene = new THREE.Scene(), stoff = new THREE.MeshStandardMaterial(), kasten = new THREE.BoxGeometry(), anders = kasten.clone(); anders.setAttribute('color', kasten.attributes.position!.clone());
+  const eltern = new THREE.Mesh(kasten, stoff); eltern.add(new THREE.Mesh(kasten, new THREE.MeshBasicMaterial()));
+  szene.add(eltern, new THREE.Mesh(kasten, stoff), new THREE.Mesh(anders, stoff), new THREE.InstancedMesh(kasten, stoff, 2), new THREE.PointLight());
+  const ziel = {}, auftraege: number[] = []; let jetzt: unknown = ziel;
+  const gl = { getRenderTarget: () => jetzt, setRenderTarget: (z: unknown) => { jetzt = z; }, compile: (o: THREE.Object3D) => { assert.equal(jetzt, null); let n = 0; o.traverse(() => n++); auftraege.push(n); } };
+  for (const _ of programmschritte(gl as unknown as THREE.WebGLRenderer, szene, new THREE.PerspectiveCamera())) assert.equal(jetzt, ziel);
+  assert.deepEqual(auftraege, [1, 1, 1, 1]); assert.equal(eltern.children.length, 1);
+});
