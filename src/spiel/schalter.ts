@@ -3,6 +3,8 @@
  *
  * Bewusst ohne Importe: `start.ts` lädt den Spielstand, bevor die Adresse auf seine Region umgestellt ist.
  * Was dabei mitgeladen wird, darf `region.ts` nicht anfassen, sonst bleibt es beim Œntal (D827).
+ *
+ * Nicht verwechseln: `figur/schalter.ts` regelt nur die Einstellung `figurfein`, `scenes/abschalter.ts` nur die Messgruppen (`?aus=`).
  */
 
 /** Steht dieser Schalter in der Adresse auf 1? Für Regionen, die noch nicht freigegeben sind (ADR-0023). */
