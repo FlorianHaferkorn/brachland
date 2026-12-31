@@ -18,7 +18,7 @@
       "wo": "Bahnhof am Wehr",
       "ort": [47.72535, 12.09296],
       "blick": -119,
-      "text": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht. „Heilen Sie ihn bloß nicht“, sagt sie. „Bei unserem Kalb ist der Befall auch wiedergekommen.“",
+      "text": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht. „Der wird nicht mehr gesund“, sagt sie. „Bei unserem Kalb haben wir es auch gemeint, und dann ist der Befall wiedergekommen.“",
       "bis": { "art": "regent", "regent": "flussvater" }
     },
     {

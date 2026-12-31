@@ -726,10 +726,10 @@
               "tut": "Sie ist Ihnen vorausgegangen und steht am Gleis, wo es ins Wasser führt. Von hier sieht man den Rücken vom Flussvater, wenn er sich dreht."
             },
             {
-              "sagt": "Heilen Sie ihn bloß nicht."
+              "sagt": "Der wird nicht mehr gesund."
             },
             {
-              "sagt": "Bei unserem Kalb ist der Befall auch wiedergekommen."
+              "sagt": "Bei unserem Kalb haben wir es auch gemeint, und dann ist der Befall wiedergekommen."
             }
           ]
         }
@@ -844,10 +844,10 @@
         {
           "zeilen": [
             {
-              "sagt": "Mit dem Ding da am Arm, gell? Das hab ich schon gesehen."
+              "sagt": "Mit dem Ding da am Arm, gell? Bei den kleinen Tieren hilft das, das hab ich schon gesehen."
             },
             {
-              "sagt": "Sie machen ja doch, was Sie wollen. Aber mir brauchen Sie dann nichts erzählen."
+              "sagt": "Aber der Flussvater hat zu viel davon in sich. Dem können Sie nur noch helfen, dass er sterben darf."
             }
           ]
         }

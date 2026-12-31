@@ -255,7 +255,7 @@
       ],
       "antworten": [
         {
-          "text": "„Davor liegt etwas Großes im Wasser.“",
+          "text": "„In der Mitte steckt etwas Großes.“",
           "nach": "nach-wehr-gross"
         },
         {
@@ -276,7 +276,7 @@
       ],
       "antworten": [
         {
-          "text": "„Es liegt etwas Großes davor.“",
+          "text": "„In der Mitte steckt etwas Großes.“",
           "nach": "nach-wehr-gross"
         }
       ]
@@ -293,7 +293,7 @@
       ],
       "antworten": [
         {
-          "text": "„Nein. Die Äste treiben außen herum, und das Wasser hebt und senkt sich dort.“",
+          "text": "„Nein, die Bäume klemmen links und rechts. In der Mitte hebt und senkt sich das Wasser.“",
           "nach": "nach-wehr-schnauft"
         }
       ]
