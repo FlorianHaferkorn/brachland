@@ -149,6 +149,13 @@ for (const [regel, daten] of [['', o], ['nur erlösen, ', erloesen]] as const)
     console.log(`| ${regel}${wann} | ${b.map(x => `${x.vorrat.haertling ?? 0} / ${x.waffen.join('-')} / ${x.laeuterung} → ${x.markenStufe} / ${x.nachgewachsen}`).join(' | ')} |`);
   }
 
+// Dieselbe Dominanzprüfung mit „nur erlösen“. Erlöste sind mit `eigen` kein Eingriff, sie fehlen also auch dem Zähler.
+const erloest = SPIELWEISEN.map(w => bilanzMitRevieren(w, region, erloesen, marke, simReviere, regeln))
+  .map(b => ({ ...b, gereinigt: b.gereinigt * (1 - 44 / 290), verhaerteteGereinigt: 0 }));
+console.log('\nDominanz mit „nur erlösen“ (D1802), Achsen wie oben:');
+dominanz(erloest, 'nur erlösen');
+for (const z of erloest) console.log(`    ${z.name.padEnd(11)} ${achsen(z).join(' / ')}  (Stand beim Zähler ${stand(z).toFixed(1)}, Schwelle ${moenchsSchwelle})`);
+
 console.log('\nBelohnungsleiter (Mengenware je Sprosse):');
 for (const rang of BELOHNUNGS_RAENGE) {
   const teile = Object.entries(bel.mengen).flatMap(([k, liste]) => liste!
