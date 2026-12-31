@@ -1,10 +1,11 @@
 /**
- * BRACHLAND — Der alte Almweg für die Flurkarte (D916)
+ * BRACHLAND — Der alte Almweg für die Flurkarte (D916) und das Stauwasser für das Pegelbuch (D1772)
  *
  *   npx tsx tools/kartenzeichnungen.ts [--schreiben]
  *
  * Kürzester Weg auf dem Wegenetz von Brannburg zum Oberstollen, ab dem Ende des Asphalts. Das Kreuz sitzt am Lawinenstrich:
  * Das ist die Stelle, an der der Hang neben dem Weg am steilsten ist (über 50 m gemessen; Lawinen gehen bei 30 bis 45° ab).
+ * Das Stauwasser ist der Umriss der Flutung oberhalb des Wehrs aus `content/staubecken.json`.
  * Schreibt `content/kartenzeichnungen.json`.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -44,6 +45,12 @@ const neigung = ([x, z]: P) => Math.atan(Math.hypot(feld.hoehe(x + 25, z) - feld
 const kreuz = punkte.reduce((a, b) => (neigung(nachWelt(b) as P) > neigung(nachWelt(a) as P) ? b : a));
 const laenge = punkte.reduce((n, p, i) => n + (i ? abstand(punkte[i - 1], p) : 0), 0);
 console.log(`${punkte.length} Punkte, ${Math.round(laenge)} m, Endpunkt ${abstand(punkte.at(-1)!, ziel).toFixed(0)} m vom Oberstollen, Kreuz bei ${neigung(nachWelt(kreuz) as P).toFixed(0)}° Hang`);
+// Umkehrung der Abbildung: `nachWelt` ist in Breite und Länge linear.
+const [sued, west, nord, ost] = welt.bbox, [x0, z0] = nachWelt([nord, west]), [x1, z1] = nachWelt([sued, ost]);
+const nachOrt = ([x, z]: P): P => [nord + (z - z0) / (z1 - z0) * (sued - nord), west + (x - x0) / (x1 - x0) * (ost - west)];
+const umriss = JSON.parse(readFileSync('content/staubecken.json', 'utf8')).flut.umriss as P[];
+const stau = [...umriss, umriss[0]].map(nachOrt);
+console.log(`Stauwasser: ${umriss.length} Punkte`);
 if (process.argv.includes('--schreiben')) {
   const rund = (p: P) => `[${p.map(v => Number(v.toFixed(6))).join(', ')}]`;
   writeFileSync('content/kartenzeichnungen.json', `[
@@ -54,6 +61,14 @@ if (process.argv.includes('--schreiben')) {
     "kreuz": ${rund(kreuz)},
     "linie": [
 ${punkte.map(p => `      ${rund(p)}`).join(',\n')}
+    ]
+  },
+  {
+    "gegenstand": "pegelbuch",
+    "region": "oental",
+    "legende": "Wasser hinter dem Wehr",
+    "linie": [
+${stau.map(p => `      ${rund(p)}`).join(',\n')}
     ]
   }
 ]

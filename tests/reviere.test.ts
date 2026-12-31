@@ -53,15 +53,15 @@ console.log('Reviere (D416)\n');
 pruefe('Œntal: 12–13 Reviere (D393 rechnete mit 12)', karte.reviere.length >= 12 && karte.reviere.length <= 13, `${karte.reviere.length}`);
 const zuflucht = (id: string) => welt.revierAn('oental', ...meter(ortVon(id)))?.id;
 pruefe('Saal auf der Terrasse liegt im Revier Terrasse', zuflucht('terrasse-saal') === 'oental-terrasse');
-pruefe('Kapelle über dem Kalkbruch liegt im Stau (Insel im Flutrevier)', zuflucht('kapelle-kalkbruch') === 'oental-stau');
+pruefe('Kapelle über dem Kalkbruch liegt beim alten Dorf', zuflucht('kapelle-kalkbruch') === 'oental-stau');
 pruefe('Almhütte liegt auf der Alm, Remise am Steig', zuflucht('almhuette') === 'oental-alm' && zuflucht('remise-am-steig') === 'oental-steig');
 const kirchturm = region.verborgeneOrte.find((v: any) => v.id === 'kirchturm').ort;
-pruefe('Kirchturm im Wasser liegt im Seeboden', welt.revierAn('oental', ...meter(kirchturm))?.id === 'oental-seeboden');
+pruefe('Kirchturm liegt in der Unterstadt', welt.revierAn('oental', ...meter(kirchturm))?.id === 'oental-seeboden');
 pruefe('revierAnGeo sagt dasselbe wie revierAn', welt.revierAnGeo(kirchturm[0], kirchturm[1])?.id === 'oental-seeboden');
 pruefe('Ausserhalb jeder Region: kein Revier (revierAnGeo)', welt.revierAnGeo(48.5, 11.0) === null);
 pruefe('Unbekannte Region oder NaN: kein Revier', welt.revierAn('nirgends', 0, 0) === null && welt.revierAn('oental', NaN, 0) === null);
 pruefe('Über den Rand geklemmt: Randrevier', welt.revierAn('oental', -99999, -99999)?.id === welt.revierAn('oental', -1980, -1990)?.id);
-pruefe('Flutreviere liegen ganz oder fast ganz unter der Flutlinie, Landreviere darüber',
+pruefe('Talreviere liegen ganz oder fast ganz unter 499 m, Hangreviere darüber',
   karte.reviere.every(r => (r.id === 'oental-seeboden' || r.id === 'oental-stau') ? r.unterFlut >= 0.85 : r.unterFlut === 0));
 pruefe('Jedes Revier hat Tiere, zusammen der ganze Bestand (1.019, Seed 7)',
   karte.reviere.every(r => bestand(r) > 0) && karte.reviere.reduce((s, r) => s + bestand(r), 0) === 1019);

@@ -1734,7 +1734,7 @@ export const Revier = z.object({
   zufluchten: z.array(Kennung).describe('Zufluchten (Orte mit `art: zuflucht`) in der Fläche'),
   verborgeneOrte: z.array(Kennung),
   flaecheKm2: z.number().positive(),
-  unterFlut: z.number().min(0).max(1).describe('Anteil der Fläche unter der Flutlinie'),
+  unterFlut: z.number().min(0).max(1).describe('Anteil der Fläche unter der 499-m-Linie, im Œntal der trockene Talboden (D1772)'),
   hoehe: z.tuple([z.number(), z.number()]).describe('kleinste und grösste Zellhöhe, m ü. NN'),
   tiere: z.record(Kennung, z.number().int().min(0)).describe('erwartete Tiere je Kreatur aus `verteileKreaturen` (Seed 7)'),
   nachbarn: z.array(Kennung).min(1).describe('Reviere mit gemeinsamer Kante; später auch über die Regionsgrenze (ADR-0020)'),
@@ -2775,6 +2775,7 @@ export const Region = z.object({
    * Regent staut. **Nur Datum** — Darstellung und Verfallsregel hängen noch nicht daran. `validate` prüft, dass
    * kein Bewohner und keine Zuflucht darunter liegt.
    */
+  /** Stauziel am Regentenort. Seit D1772 kein Wasserstand für die ganze Region. */
   flutlinie: z.number().optional(),
   /** Die Enklave der Region (D375): Name und Bezugspunkt, gegen den `validate` die Abstände der Reinkultur-Orte misst. */
   enklave: z.object({ name: z.string().max(40), ort: z.tuple([z.number(), z.number()]) }).strict().optional(),

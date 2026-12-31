@@ -51,20 +51,20 @@ test('Lesefolge bleibt erhalten, die Zusatzlegende hängt vom Blatt im Beutel ab
   const ausgabe = (beutel: Record<string, number>) => renderToStaticMarkup(createElement(Wanderkarte, {
     welt: tal(), masse: { breite: 4000, tiefe: 4000 }, fundzahl: 3,
     marken: [{ x: 0, z: 0, art: 'spieler' }, { x: 100, z: 20, art: 'ziel', name: 'Zum Wirt' }],
-    wissen: kartenwissen(beutel, { id: 'oental', flutlinie: 499 }, 473),
+    wissen: kartenwissen(beutel, { id: 'oental' }),
     wegtext: { titel: 'Am Wehr', text: 'Weg zum Wehr', proben: [{ name: 'Probe', hinweis: 'im Beutel', vorhanden: true }] },
   }));
   assert.match(ausgabe({}), /Am Wehr.*Weg zum Wehr.*Probe.*Regionskarte.*Fundstücke \(0 von 3\).*Zum Wirt/);
-  assert.doesNotMatch(ausgabe({}), /alter Almweg|Wasserstand/);
-  assert.match(ausgabe({ 'flurkarte-west': 1, pegelbuch: 1 }), /alter Almweg.*Wasserstand 499 m/);
+  assert.doesNotMatch(ausgabe({}), /alter Almweg|Wasser hinter dem Wehr/);
+  assert.match(ausgabe({ 'flurkarte-west': 1, pegelbuch: 1 }), /alter Almweg.*Wasser hinter dem Wehr/);
 });
 
-test('Druckplatte und Pegelfolie bleiben im Speicher. Ohne Pegelbuch wird die Folie nicht mitgezeichnet.', () => {
+test('Druckplatte und Kartenfolie bleiben im Speicher. Ohne Pegelbuch wird die Folie nicht mitgezeichnet.', () => {
   const welt = tal(), masse = { breite: 4000, tiefe: 4000 };
   const { stift, bildquellen } = druckprobe();
   function zeichne(pegelbuch: number) {
     bildquellen.length = 0;
-    const wissen = kartenwissen({ pegelbuch }, { id: 'oental', flutlinie: 480 }, welt.hoeheMin);
+    const wissen = kartenwissen({ pegelbuch }, { id: 'oental' });
     zeichneWanderkarte(stift, welt, masse, [], wissen);
     return [...bildquellen];
   }
@@ -107,7 +107,7 @@ test('Schleier über 150 m, stetig und unabhängig von doppelten Besuchen', () =
   const { stift, masken } = druckprobe();
   const welt = tal(), masse = { breite: 960, tiefe: 720 };
   const spieler = { art: 'spieler' as const, x: 1.25, z: 1.25 }; // Mitte eines Maskenpixels
-  const wissen = { zeichnungen: [], pegel: [] };
+  const wissen = { zeichnungen: [] };
   zeichneWanderkarte(stift, welt, masse, [spieler], wissen);
   vermerkeWeg(welt, spieler);
   zeichneWanderkarte(stift, welt, masse, [spieler], wissen);
@@ -130,7 +130,7 @@ test('Druck im Œntal mit echten Höhen, Waldzeichen, Gewässern, Straßen und H
   const welt = entpackeWelt(daten.welt);
   const { stift, zahlen, farben } = druckprobe();
   zeichneWanderkarte(stift, welt, masseAus(welt.bbox), [{ art: 'spieler', x: 0, z: 0 }],
-    { zeichnungen: [], pegel: [] });
+    { zeichnungen: [] });
   assert.ok(zahlen.length > 0);
   assert.ok(zahlen.every(h => hoehenstufen(welt).some(stufe => stufe.meter === h)));
   for (const farbe of [FLAECHE.wald, '#202f1ac9', FLAECHE.wasser, '#483d30', '#874e39']) assert.ok(farben.has(farbe), farbe);
@@ -141,7 +141,7 @@ test('Nur bekannte Marken sind wählbar, Name und Art stehen über der Legende',
     welt: tal(), masse: { breite: 4000, tiefe: 4000 }, fundzahl: 3,
     marken: [{ x: 45, z: 63, art: 'zuflucht', name: 'Torfstadel' }, { x: 0, z: 0, art: 'spieler' },
       { x: 600, z: 10, art: 'ziel', name: 'Unbesucht' }],
-    wissen: { zeichnungen: [], pegel: [] },
+    wissen: { zeichnungen: [] },
   }));
   assert.match(seite, /Zuflucht<.*Torfstadel<.*aria-label="Zuflucht · Torfstadel" aria-pressed="true".*kartenlegende/);
   assert.doesNotMatch(seite, /Unbesucht/);
@@ -233,7 +233,7 @@ test('Standort nach nächstem Besuch in Metern, sonst Landschaft, unabhängig vo
       ...besucht ? [{ x: 0, z: 0, art: 'ort' as const, name: 'Wirt' },
         { x: 220, z: 70, art: 'zuflucht' as const, name: 'Almhütte' }] : [],
       { x: 200, z: 50, art: 'spieler' },
-    ], wissen: { zeichnungen: [], pegel: [] },
+    ], wissen: { zeichnungen: [] },
   }));
   assert.match(seite(true), /Zuflucht<.*Almhütte<.*aria-label="Standort · Almhütte"/);
   assert.match(seite(false), /Standort<.*Bannwald<.*aria-label="Standort · Bannwald"/);
@@ -248,7 +248,7 @@ test('Durchgehender Wasserstrich auch an der Einmündung und über der Straße',
   ];
   welt.wege = [{ art: 'road', breite: 5, punkte: [[47.005, 12], [47.005, 12.01]] }];
   const { stift, wasser } = druckprobe();
-  zeichneWanderkarte(stift, welt, masse, [], { zeichnungen: [], pegel: [] });
+  zeichneWanderkarte(stift, welt, masse, [], { zeichnungen: [] });
   assert.equal(wasser.length, 2);
   assert.ok(wasser[0].breite > wasser[1].breite);
   assert.ok(wasser[0].weg.some(p => p.length === 4));

@@ -8,7 +8,7 @@
     "freigabe": null,
     "werkzeug": "tools/szenenbau.py",
     "modus": "voll stauwehr",
-    "bild": "docs/bilder/zielbild/d162-stauwehr-steg.png",
+    "bild": "docs/bilder/messvorlage/d162-stauwehr-steg.png",
     "blend": ".cache/d162-neubau/stauwehr.blend",
     "terrain": ".cache/d162-neubau/stauwehr",
     "hinweis": "Uferstudie D162 nach der Geländekorrektur, Originalrender 1920 × 1080. Die Kamera stammt aus der gespeicherten Szene. Vergleich der Landschaft; die spätere Fassadenstudie für das Schieberhaus (D503) hat eine eigene Kamerafahrt. Keine dokumentierte Freigabe des Gesamtorts."

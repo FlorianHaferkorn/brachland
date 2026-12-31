@@ -44,7 +44,7 @@ Stand holen: `git pull` auf `claude/epic-planck-86z6fy` (PR #16). Nächste freie
    Wasserlinie, Spiegelung nach Fresnel. Dabei nachziehen: Moospolster (wirken als Scheiben), Pfad (schwach lesbar),
    Himmel (7 %, eher knapp), volle Auflösung. Modus `zielbild4` als Ausgang, neuer Modus statt Überschreiben.
 2a. **Zielbild Tiere, Runde 2 — nach echten Tierfotos nachbauen** (Flo 22.11.2026, D401). Runde 1 (D384,
-   `tools/tierframe.py`, `bilder/zielbild/d384-zielbild-tiere.jpg`) ist **nicht freigegeben**: prozedural geloftet
+   `tools/tierframe.py`, `d384-zielbild-tiere.jpg`) ist **nicht freigegeben**: prozedural geloftet
    statt geformt, der Fuchs wirkt wie ein Spielzeug, das Grathorn wollig wie ein Schaf, keine Gesichter, steife
    Haltung. Vorgehen: je Tier zuerst echte Fotos holen (Wikimedia Commons, freie Lizenz; Quellen und Lizenzen in
    `referenz/tiere-quellen.json` fortschreiben, Befunde in `referenz/REFERENZ_TIERE.md`) — Seitenansicht,
@@ -55,7 +55,7 @@ Stand holen: `git pull` auf `claude/epic-planck-86z6fy` (PR #16). Nächste freie
    Lamellen. Gras mit Alpha-Masken (Punkt 1). Bildpaar Foto │ Modell je Tier an Flo. Der Wurzelkeiler ist am
    weitesten und als Ausgang brauchbar. Offen dazu: A-30.
 2b. **Zielbild Menschen, Runde 2 — nach echten Fotos** (Flo 22.11.2026, D404). Runde 1 (D383,
-   `tools/menschenframe.py`, `bilder/zielbild/d383-zielbild-menschen.jpg`) ist **nicht freigegeben**: Kleidung
+   `tools/menschenframe.py`, `d383-zielbild-menschen.jpg`) ist **nicht freigegeben**: Kleidung
    (Stoffsimulation, Schichten) und Silhouetten tragen, die MakeHuman-Köpfe sind puppenhaft (glatte Haut, starrer
    Blick, Haar als Platte), die Haltung steif. Runde 2: Köpfe nach echten Porträtfotos (Wikimedia Commons, freie
    Lizenz, Quellen mitführen; keine erkennbaren lebenden Personen nachbauen — Merkmale mischen): Hautfarbe mit
