@@ -3,6 +3,7 @@
   "ausgenommen": ["zuchtlinie"],
   "zaehltAls": "eigen",
   "zaehltFuerBesiege": true,
+  "zaehltFuerLaeuterung": ["tier", "verhaerteter"],
   "bossteil": "abwurf",
   "texte": {
     "kampf": "erlöst",

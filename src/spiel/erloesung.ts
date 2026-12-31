@@ -6,7 +6,7 @@
  * Tiere der Stufen 1 und 2 rettet sie weiter. Nebenbosse sind heute Verhärtete an festen Plätzen (`verhaertete.ts`).
  *
  * Gebucht wird an einer Stelle (`bucheErloesung`). Als was Erlösen zählt, steht in `content/erloesen.json`
- * (`zaehltAls`). `stand.erloest` nennt jeden Erlösten, gleich wie er zählt, denn er steht nicht mehr in der Welt.
+ * (`zaehltAls`), an wem die Marke wächst, in `zaehltFuerLaeuterung`. `stand.erloest` nennt jeden Erlösten, gleich wie er zählt, denn er steht nicht mehr in der Welt.
  *
  * Nur mit `?erloesen=1`, Vorgabe aus. Lesen gilt immer: Wer den Schalter wieder abstellt, dem bleiben die Erlösten fort.
  * Ohne three.js und React.

@@ -29,6 +29,7 @@ import { materialVonGetoeteten } from '../src/spiel/begegnungen.js';
 import { falle, hebeAuf, vomTraeger } from '../src/spiel/buendel.js';
 import { koche, sudeBei, vitalwerte } from '../src/spiel/dauersude.js';
 import { nimmFunde } from '../src/spiel/funde.js';
+import { ERLOESEN_AN, begegnungsart, bucheErloesung } from '../src/spiel/erloesung.js';
 import { schalterAn } from '../src/spiel/region.js';
 import { fehlendeWaffen, nimmWaffen, uebergabe } from '../src/spiel/fundwaffen.js';
 import { getragen, istTragbar, ziehe } from '../src/spiel/kleidung.js';
@@ -174,10 +175,10 @@ export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBu
     for (const g of BEIGABEN) if (wurf() < .3) neu = { ...neu, ...gibBei(g, neu) };
     for (const g of WAREN.keys()) if (wurf() < .3) neu = { ...neu, ...ziehe(g, neu, WAREN) };
     // Je Rast höchstens ein Verhärteter.
-    const v = wesen.kaempfe < 100 ? undefined : verhaerteteIn(s.region!).find(x => !neu.gereinigt.includes(x.id) && !neu.besiegt.includes(x.id));
+    const v = wesen.kaempfe < 100 ? undefined : verhaerteteIn(s.region!).find(x => ![...neu.gereinigt, ...neu.besiegt, ...neu.erloest ?? []].includes(x.id));
     if (v && wurf() < wesen.toetet) neu = mitMaterial({ ...neu, besiegt: [...neu.besiegt, v.id] }, [{ art: 'getoetet', gegnerId: v.id }]);
     else if (v && wesen.toetet < 1 && (neu.beutel[REINKULTUR] ?? 0) > 0) {
-      neu = { ...neu, gereinigt: [...neu.gereinigt, v.id], beutel: { ...neu.beutel, [REINKULTUR]: neu.beutel[REINKULTUR] - 1 } };
+      neu = { ...neu, ...(ERLOESEN_AN ? bucheErloesung(neu, v.id) : { gereinigt: [...neu.gereinigt, v.id] }), beutel: { ...neu.beutel, [REINKULTUR]: neu.beutel[REINKULTUR] - 1 } };
     }
     pruefe(neu);
     return neu;
@@ -203,9 +204,9 @@ export function spieleAlles(bestand: Bestand, wesen: Wesen, saat: number, ohneBu
       return neu;
     },
     nachher: (s, region, tier, ausgang) => {
-      const e: Begegnung = { art: ausgang, gegnerId: tier.id, region, x: tier.x, z: tier.z, zeit: uhr++ };
+      const e: Begegnung = { art: ausgang === 'erloest' ? begegnungsart() : ausgang, gegnerId: tier.id, region, x: tier.x, z: tier.z, zeit: uhr++ };
       if (!istKleintier(tier.kreatur, region)) leben = Math.max(.05, leben - wurf() * .4);
-      let neu = vermerkeBegegnung({ ...mitMaterial(s, [e]), marke: { ...s.marke, ladung: markenLadung(s) - (ausgang === 'gereinigt' ? LADUNG : 0) } }, e);
+      let neu = vermerkeBegegnung({ ...mitMaterial(s, [e]), marke: { ...s.marke, ladung: markenLadung(s) - (ausgang === 'getoetet' ? 0 : LADUNG) } }, e);
       neu = { ...neu, ...vomTraeger(neu, WAREN.values())?.stand };
       // Danach gestorben: Aufwachen ist keine Rast, nur das Leben ist wieder voll.
       if (leben < .15 && wurf() < .5) { ort = { x: tier.x, z: tier.z }; neu = falle(neu, { region, ...ort }, WAREN.values(), uhr++); leben = 1; tode++; }

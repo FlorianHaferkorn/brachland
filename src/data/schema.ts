@@ -2742,13 +2742,19 @@ export const Kleintiere = z.object({
 /**
  * Nur noch erlösen (D1774, D1802), Regeln in `src/spiel/erloesung.ts`, wirksam mit `?erloesen=1`.
  * `zaehltAls` ist der eine Umstellpunkt: `eigen` zählt weder als geheilt noch als getötet, `gereinigt` wie geheilt,
- * `getoetet` wie getötet.
+ * `getoetet` wie getötet. Die Läuterung der Marke hängt nicht daran, sondern an `zaehltFuerLaeuterung`.
  */
 export const Erloesen = z.object({
   abBefallstufe: z.number().int().min(2).max(3).describe('Creature-Bible §2: Stufe I bis III; ab hier rettet die Marke ein befallenes Tier nicht mehr'),
   ausgenommen: z.array(Ursprung).describe('Bei Zuchtlinien sind die Stufen Baustände, kein Befall'),
   zaehltAls: z.enum(['eigen', 'gereinigt', 'getoetet']),
   zaehltFuerBesiege: z.boolean().describe('Aufträge, die ein Tier nur los sein wollen, zählen Erlöste mit (wie D904)'),
+  /**
+   * An welchen Erlösten die Marke wächst, mit den Werten des Reinigens (`oekonomie.json` `marke.laeuterung`). Die Klammer
+   * nimmt den Pilz auf, ob das Tier überlebt oder nicht. Leer: an keinem. `regent` fehlt, weil ein gereinigter Regent im
+   * Spiel nie Läuterung gab: Sonst brächte Erlösen dort mehr als Heilen, auch dem, der sonst alles tötet.
+   */
+  zaehltFuerLaeuterung: z.array(z.enum(['tier', 'verhaerteter', 'regent'])),
   bossteil: Kennung.describe('Was ein erlöster Verhärteter für die Dauersude hinterlässt, ein Wert aus oekonomie.json brauen.bossteil'),
   texte: z.object({
     kampf: z.string().min(1).describe('Meldung im Kampf'),

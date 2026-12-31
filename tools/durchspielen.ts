@@ -100,7 +100,7 @@ export interface Systeme {
   /** Vor dem Reinigen: genug Ladung und Leben besorgen. */
   bereite: (stand: Spielstand) => Partial<Spielstand>;
   /** Ein Tier ist erledigt; `besiegt` und `gereinigt` stehen schon im Stand. */
-  nachher: (stand: Spielstand, region: string, tier: Tier, ausgang: 'getoetet' | 'gereinigt') => Partial<Spielstand>;
+  nachher: (stand: Spielstand, region: string, tier: Tier, ausgang: 'getoetet' | 'gereinigt' | 'erloest') => Partial<Spielstand>;
   /** Eine Runde durch die Siedlung. */
   besuche: (stand: Spielstand, wuerfel: () => number) => Partial<Spielstand>;
   /** D1103: Den Geber ansprechen, bevor das Ortsfenster drankommt. `fenster`: Darf man danach im Fenster annehmen und abholen? */
@@ -196,7 +196,11 @@ export function spieleDurch(bestand: Bestand, wesen: Wesen, saat: number,
     weg.add(tier.id);
     if (systeme) aendere(systeme.bereite(lauf.stand));
     const gefangen = lauf.stand.gefangen.length;
-    if (erloest) { aendere(bucheErloesung(lauf.stand, tier.id)); return true; }
+    if (erloest) {
+      aendere(bucheErloesung(lauf.stand, tier.id));
+      if (systeme) aendere(systeme.nachher(lauf.stand, region, tier, 'erloest'));
+      return true;
+    }
     if (ohneKampf) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });
     else if (art === 'runde' && !tod) {
       if (wirdGereinigt(gejagt, tier.kreatur, krank)) aendere({ gereinigt: [...lauf.stand.gereinigt, tier.id] });

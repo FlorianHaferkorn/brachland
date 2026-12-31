@@ -3,8 +3,10 @@
  * `?erloesen=1`; die Vorgabe prüfen die Aufrufe mit `an = false` und `erloesen-saetze.test.ts` in einem eigenen.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { GegnerArt } from '../src/kampf/gegnerregister.js';
+import { Oekonomie, Region, Revierkarte } from '../src/data/schema.js';
 import type { Spielstand } from '../src/spiel/spielstand.js';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?erloesen=1') });
@@ -20,8 +22,8 @@ const { bossteile } = await import('../src/spiel/dauersude.js');
 const { ERLOESEN, ERLOESEN_AN, bucheErloesung, nurErloesbar } = await import('../src/spiel/erloesung.js');
 const { regentAbgeschlossen, regentenfortschritt, regentenlage } = await import('../src/spiel/heilung.js');
 const { reinigeKleintier } = await import('../src/spiel/kleintiere.js');
-const { laeuterung } = await import('../src/spiel/marke.js');
-const { vermerkeBegegnung } = await import('../src/spiel/reviere.js');
+const { fuelleMarke, hebeMarke, laeuterung, markenFassung, markenLadung, stufeDerMarke } = await import('../src/spiel/marke.js');
+const { baueRevierwelt, istRuhig, regelnAus, revierZustaende, vermerkeBegegnung } = await import('../src/spiel/reviere.js');
 const { exportiere, importiere } = await import('../src/spiel/speicherformat.js');
 const { LEERER_STAND, ergaenzeStand } = await import('../src/spiel/spielstand.js');
 const { verhaerte, verhaerteterZu } = await import('../src/spiel/verhaertete.js');
@@ -29,6 +31,10 @@ const { eingriffe } = await import('../src/spiel/wanderfiguren.js');
 const { zaehleTaten } = await import('../src/bewohner/gedaechtnis.js');
 const { regentenAktionen } = await import('../src/ui/regentenEingabe.js');
 
+const lies = (p: string) => JSON.parse(readFileSync('content/' + p, 'utf8'));
+const KARTE = Revierkarte.parse(lies('reviere/oental.json')), WELT = baueRevierwelt([KARTE], [Region.parse(lies('regions/oental.json'))]);
+const REVIER = KARTE.reviere[0], REGELN = regelnAus(Oekonomie.parse(lies('oekonomie.json')));
+const R = { id: 'flussvater', reinkulturen: ['a', 'b', 'c'] }, PROBEN = { a: 1, b: 1, c: 1 };
 const HART = 'verhaertet:jagdhuette';
 const rahmen = (id: string) => ({ begegnung: id, vorkommen: id, region: 'oental', zeit: 5 });
 const stand = (neu: Partial<Spielstand> = {}): Spielstand => ({ ...structuredClone(LEERER_STAND), region: 'oental', ...neu });
@@ -81,12 +87,12 @@ for (const [name, art, hart] of [['Tier der Stufe 3', 'fuchs', false], ['Verhär
   });
 }
 
-test('Zählweisen: eigen, gereinigt und getötet stellen nur die Listen um', () => {
+test('Zählweisen: eigen, gereinigt und getötet stellen nur die Listen um, die Marke wächst in jeder gleich', () => {
   const id = 'wurzelkeiler:1:2', bericht = griff('keiler', false, true).bericht;
   const soll = {
-    eigen: { gereinigt: [], besiegt: [], art: 'umgangen', laeuterung: 0, eingriffe: 0, taten: [0, 0] },
+    eigen: { gereinigt: [], besiegt: [], art: 'umgangen', laeuterung: 1, eingriffe: 0, taten: [0, 0] },
     gereinigt: { gereinigt: [id], besiegt: [], art: 'gereinigt', laeuterung: 1, eingriffe: 1, taten: [0, 1] },
-    getoetet: { gereinigt: [], besiegt: [id], art: 'getoetet', laeuterung: 0, eingriffe: 1, taten: [1, 0] },
+    getoetet: { gereinigt: [], besiegt: [id], art: 'getoetet', laeuterung: 1, eingriffe: 1, taten: [1, 0] },
   } as const;
   for (const als of ['eigen', 'gereinigt', 'getoetet'] as const) {
     const f = folgenDerBegegnung(stand(), bericht, rahmen(id), als), s = f.ereignisse.reduce(vermerkeBegegnung, f.stand), taten = zaehleTaten(s);
@@ -100,6 +106,37 @@ test('Zählweisen: eigen, gereinigt und getötet stellen nur die Listen um', () 
   }
   assert.equal(ERLOESEN.zaehltAls, 'eigen');
   assert.deepEqual(bucheErloesung({ erloest: [id] }, id), { erloest: [id] });
+});
+
+test('Die Marke wächst am Erlösten wie am Gereinigten, nie stärker, und niemand zählt doppelt', () => {
+  assert.deepEqual(ERLOESEN.zaehltFuerLaeuterung, ['tier', 'verhaerteter']);
+  for (const [id, wert] of [['wurzelkeiler:1:2', 1], ['alpenmurmel:1:2', 1], [HART, 5]] as const) {
+    const erloest = stand({ erloest: [id] }), geheilt = stand({ gereinigt: [id] });
+    assert.deepEqual([laeuterung(erloest), laeuterung(geheilt), laeuterung(stand({ erloest: [id], gereinigt: [id] }))], [wert, wert, wert], id);
+    assert.equal(laeuterung(erloest, []), 0, 'das Feld stellt es ab');
+  }
+  // Ein gereinigter Regent gab nie Läuterung, also gibt auch der erlöste keine. Sonst stiege die Marke dessen, der alles tötet.
+  const vorher = stand({ beutel: PROBEN }), regent = stand({ ...regentenfortschritt(R, vorher, 'sieg') });
+  assert.deepEqual([regent.erloest, laeuterung(regent), laeuterung(stand({ ...regentenfortschritt(R, vorher, 'reinigen', false) }))], [['regent:flussvater'], 0, 0]);
+  assert.equal(laeuterung(regent, ['regent']), 15, 'das Feld kann es zuschalten');
+  // Stufe, Fassung, Rast und Speichern folgen, ohne dass der Stand etwas Neues schreibt.
+  const viele = lade(stand({ erloest: Array.from({ length: 25 }, (_, i) => `wurzelkeiler:${i}:0`) }));
+  assert.deepEqual([stufeDerMarke(viele), markenFassung(viele), fuelleMarke(viele).ladung], [1, markenFassung(stand()) + 1, markenFassung(stand()) + 1]);
+  assert.equal(markenLadung({ ...viele, marke: { ladung: 99 } }), markenFassung(viele));
+  assert.equal(hebeMarke(viele as unknown as Record<string, unknown>).marke.ladung, viele.marke.ladung);
+});
+
+test('Erlöste befrieden kein Revier und zählen bei niemandem als Tat', () => {
+  const lage = { x: REVIER.kern[0], z: REVIER.kern[1], region: 'oental', zeit: 1 };
+  const viele = Object.values(REVIER.tiere).reduce((a, b) => a + b, 0);
+  const mit = (art: 'erloest' | 'gereinigt') => Array.from({ length: viele }, (_, i) => `wurzelkeiler:${i}:0`).reduce((s, id) => {
+    const f = folgenDerBegegnung(s, { sieg: true, markenLadung: null, gegner: [{ id, art: 'keiler', kreatur: 'wurzelkeiler', mensch: false, platz: 1, ausgang: art, aufgegeben: false, x: lage.x, z: lage.z }] }, rahmen(id));
+    return f.ereignisse.reduce(vermerkeBegegnung, f.stand);
+  }, stand());
+  const ruhig = (s: Spielstand) => istRuhig(revierZustaende(WELT, s).get(REVIER.id)!, REGELN);
+  const erloest = mit('erloest'), geheilt = mit('gereinigt');
+  assert.deepEqual([ruhig(geheilt), ruhig(erloest), eingriffe(erloest), zaehleTaten(erloest).gereinigt], [true, false, 0, 0]);
+  assert.equal(laeuterung(erloest), laeuterung(geheilt));
 });
 
 test('Ein gerettetes Tier bucht wie ohne die Regel und hinterlässt kein neues Feld', () => {
@@ -129,7 +166,6 @@ test('Kleintier: Stufe 3 wird erlöst und lässt sich kein zweites Mal greifen',
   assert.equal(reinigeKleintier({ ...stand(), ...neu.stand } as Spielstand, tier, 'oental', 6, true), null);
 });
 
-const R = { id: 'flussvater', reinkulturen: ['a', 'b', 'c'] }, PROBEN = { a: 1, b: 1, c: 1 };
 test('Regent: Drei Proben heilen das Tal, nicht ihn', () => {
   const vorher = stand({ beutel: PROBEN });
   assert.deepEqual([regentenlage(R, vorher), regentenlage(R, vorher, false)], ['unbesiegt', 'wahl']);
