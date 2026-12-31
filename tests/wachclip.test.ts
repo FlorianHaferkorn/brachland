@@ -1,7 +1,8 @@
 /** D795 — Das Bild des K7-Wolfs folgt der Regel: richtiger Clip, Maul vorn beim Schaden, keine Sprünge im Clip. */
 import {
-  SPIELERIN, WACHWOLF, WOLF, SCHRITT, blickAuf, neuerKaempfer, setzeSchlagAn, simuliere, type Kampfwelt,
+  SPIELERIN, WACHWOLF, WOLF, KEILER, SCHRITT, blickAuf, neuerKaempfer, setzeSchlagAn, simuliere, type Kampfwelt,
 } from '../src/kampf/echtzeit.js';
+import { mitFolgeAnsage } from '../src/kampf/kampfbild.js';
 import { SATZ, WACHCLIP, fuehreSatz, neuerSatz, wachBild, zuckStaerke } from '../src/kampf/wachclip.js';
 
 let bestanden = 0, gescheitert = 0;
@@ -110,6 +111,44 @@ for (const abstand of [1, 1.6, 2]) {
   const wolf = neuerKaempfer('w', WOLF, 0, 0);
   setzeSchlagAn(wolf);
   pruefe('gilt nur für die Wachlinie', wachBild(wolf, 0, false, alle) === null);
+}
+// D953: Beide Bisse des Rudels mit kurzer und langer Folgeansage, an der wirklichen Kampfuhr.
+for (const werte of [WOLF, mitFolgeAnsage(WOLF)]) {
+  const { w } = welt(), g = neuerKaempfer('g', werte, 0, 0, blickAuf(0, 0, 0, w.spielerin.z));
+  w.gegner[0] = g;
+  const bild = () => wachBild(g, 0, false, alle, true);
+  pruefe('im Stand kein Sprungbiss', bild() === null);
+  setzeSchlagAn(g);
+  pruefe('Rudel ohne Bissclip bleibt beim alten Angriff', wachBild(g, 0, false, () => false, true) === null);
+  let schwung = g.schwung, letzte = -1, treffer = 0, stetig = true, aktiv = 0;
+  for (let t = 0; t < 3; t += SCHRITT) {
+    const ereignisse = simuliere(w, SCHRITT);
+    if (g.phase === 'bereit') break;
+    const b = bild();
+    if (b?.clip !== 'Biss' || b.zeit === null) { stetig = false; break; }
+    if (schwung !== g.schwung) {
+      pruefe('kurzer Nachbiss setzt im Ducken ein, langer holt neu aus',
+        werte === WOLF ? b.zeit >= WACHCLIP.Biss.scheitel / 2 : b.zeit < .02);
+    }
+    if (schwung === g.schwung && letzte >= 0) stetig &&= b.zeit >= letzte && b.zeit - letzte < .05;
+    if (g.phase === 'aktiv') {
+      aktiv++;
+      stetig &&= Math.abs(b.zeit - WACHCLIP.Biss.vorn - g.zeit) < 1e-6;
+    }
+    if (ereignisse.some(e => e.auf === 's' && e.schaden > 0)) {
+      treffer++;
+      stetig &&= Math.abs(b.zeit - WACHCLIP.Biss.vorn) < .02;
+    }
+    schwung = g.schwung; letzte = b.zeit;
+  }
+  pruefe('zwei Treffer am Kontakt, Bewegung durch beide Trefferfenster', treffer === 2 && aktiv > 2 && stetig);
+  pruefe('Landung bis zum Ende', letzte > WACHCLIP.Biss.ende - .02 && bild() === null);
+}
+{
+  const k = neuerKaempfer('k', KEILER, 0, 0); setzeSchlagAn(k);
+  pruefe('kein Sprungbiss beim Keiler', wachBild(k, 0, false, alle, true) === null);
+  const { g } = welt(); setzeSchlagAn(g); g.phase = 'aktiv'; g.zeit = .05;
+  pruefe('Wachlinie behält ihre Kontaktpose', wachBild(g, 0, false, alle, true)?.zeit === WACHCLIP.Biss.vorn);
 }
 // Der Zusammenbruch der Regel: einmal, volle Länge, auch wenn weiter auf ihn eingeschlagen wird.
 {

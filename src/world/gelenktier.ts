@@ -9,6 +9,8 @@ import { beschmutze, type Schmutzmass } from './fellschmutz.js';
 import { ziehHaare } from './haarzug.js';
 import { fusswechsel, type Auftritt } from '../spiel/fussspuren.js';
 import { bauePfotenhalt, type Lauf } from './pfotenhalt.js';
+import { baueGangprobe, KRALLENFREI, type Gangprobe } from './gangprobe.js';
+import type { baueWolfkontakt } from './wolfkontakt.js';
 import { baueUmsehen } from './tierblick.js';
 import type { Spiegel } from './tierwasser.js';
 
@@ -29,6 +31,10 @@ export interface Gelenkart {
   koerper: readonly string[];
   /** Meter Weg je Umlauf des Schritts. */
   schritt: number;
+  /** D1057: Stützfenster des ausgelieferten Walk-Clips, nur zur Gangprobe. */
+  schrittKontakt?: { stand: number; start: Record<string, number> };
+  /** Nur die Gangprobe am passenden Nahnetz kennt die Sohlenflächen. */
+  sohlen?: typeof baueWolfkontakt;
   /** Ab diesem Tempo (m/s) läuft das Tier mit eigenem Clip und eigener Weite. */
   lauf?: Gangart;
   /** D845: Eigene Gangarten für befallene und gesunde Tiere, aufsteigend nach Tempo, dazu der Rückwärtsgang. Ersetzt `schritt` und `lauf`. */
@@ -159,8 +165,20 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
     });
   };
   const zuvor = { x: 0, z: 0 };
+  let messung: ReturnType<typeof baueGangprobe> | undefined;
+  let sohlen: ReturnType<typeof baueWolfkontakt> | undefined;
   const tier = {
     objekt,
+    pruefeGang(modus: Gangprobe, krallenfrei = KRALLENFREI) {
+      const namen = art.laeufe?.map(l => l.pfote) ?? art.auflage?.namen;
+      const rumpf = modell.getObjectByName('Body') ?? modell.getObjectByName('Becken');
+      if (!rumpf || !namen?.length) return;
+      if (art.laeufe) sohlen = art.sohlen?.(objekt, art.laeufe, hoeheAn,
+        modus === '1' && krallenfrei && art.schrittKontakt
+          ? { vorlage: vorlage.scene, clip: aktionen.get('Walk')!.getClip(), start: art.schrittKontakt.start }
+          : undefined);
+      return messung = baueGangprobe(objekt, rumpf, namen.map(n => modell.getObjectByName(n)!), aktionen, modus);
+    },
     /** D1450: Nur die laufenden Welttiere hängen einen Empfänger an, nie Vorlauf oder Kampftiere. */
     spur(auftritt: Auftritt) {
       const namen = art.laeufe?.map(l => l.pfote) ?? art.auflage?.namen ?? [];
@@ -216,6 +234,8 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       stufe = zurueck ? 0 : reihe.reduce((s, g, i) => (tempo > g.ab * (stufe >= i ? .85 : 1) ? i : s), 0);
       const gang = schwimmt ? { ...S!, streck: undefined } : nachHinten ? G.rueck! : reihe[stufe], kurz = !schwimmt && art.gaenge && !krank && !stufe && !nachHinten ? klemme(tempo / VOLLER_SCHRITT, .3, 1) : 1;
       const st = gang.streck, weit = st ? klemme((tempo - st.von) / (st.bis - st.von), 0, 1) : 0, weite = st ? gang.weite + (st.weite - gang.weite) * weit : gang.weite;
+      const rigprobe = !!messung && messung.modus !== 'vergleich';
+      const antritt = rigprobe && zuletzt === 'Idle' && phase === 0 && !zurueck;
       // Der Rückwärtsgang beginnt immer mit demselben Lauf und endet nach einem Umlauf in der Ausgangsstellung.
       if (nachHinten && !rueckwaerts && geht) phase = 0; if (geht) rueckwaerts = nachHinten;
       if (!geht && scheu) rueckwaerts = false;
@@ -278,7 +298,28 @@ export function baueGelenktier(art: Gelenkart, vorlage: Vorlage, hoeheAn: (x: nu
       nick += (grenze(Math.atan2(vorn - hinten, 2 * art.stand.lang)) - nick) * glatt; roll += (grenze(Math.atan2(rechts - links, 2 * art.stand.breit)) - roll) * glatt;
       objekt.position.set(l.x, (vorn + hinten + rechts + links) / 4, l.z); objekt.rotation.set(nick, l.kurs, roll);
       objekt.scale.setScalar(skala);
-      pfoten?.halte(dt, geht, !schwimmt && !tat && !sprung && !neu && !fern, skala);
+      const messen = messung && !fern && !schwimmt && !tat && !sprung ? messung : undefined;
+      messen?.vorher();
+      const kontakt = messen && geht && ziel === 'Walk' && art.schrittKontakt;
+      const stuetze = kontakt ? art.laeufe?.map(l => (phase - kontakt.start[l.pfote] + 1) % 1 < kontakt.stand) : undefined;
+      const halten = !schwimmt && !tat && !sprung && !neu && !fern;
+      // Vor dem ersten IK-Eingriff. Keine Übernahme aus Mischbildern.
+      const hub = kontakt && sohlen?.cliphub && aktionen.get('Walk')!.getEffectiveWeight() === 1
+        ? sohlen.cliphub() : undefined;
+      pfoten?.halte(dt, geht, halten, skala, halten, rigprobe && kontakt && stuetze
+        ? { stuetze, phase, antritt, start: kontakt.start, stand: kontakt.stand } : undefined);
+      // Auch die Rückblende vom Walk bis in Idle prüfen. Keine Übernahme
+      // eines Kontaktpunkts über Fernstufe, Sprung oder Gangwechsel.
+      const netz = sohlen && pfoten && messen && (ziel === 'Walk' || ziel === 'Idle')
+        ? sohlen.bild(pfoten, dt, stuetze, halten ? messen.modus : 'vergleich', phase, kontakt || undefined, hub) : undefined;
+      if (!netz) sohlen?.pause();
+      if (messen) {
+        // Clipstütze unabhängig vom Nachsetzen auswerten. Ohne Maske gilt
+        // die Kontaktdefinition der Spuren, beim alten Molch die Fußhöhe.
+        messen.nachher(dt, l.kurs, (i, fuss) => stuetze?.[i] ?? pfoten?.steht(i) ??
+          (objekt.worldToLocal(fuss.getWorldPosition(achse)).y <= art.auflage!.stand),
+          geht ? { name: gang.clip, phase } : undefined, pfoten?.steht, netz);
+      } else messung?.pause();
       spur?.(geht && !tat, l.kurs, skala);
       neu = false;
     },

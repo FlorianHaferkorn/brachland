@@ -1,4 +1,5 @@
 {
+  "wolfSchritt": { "stand": 0.62, "start": { "FFL": 0.25, "FFBL": 0, "FFR": 0.75, "FFBR": 0.5 } },
   "groessen": {
     "klein": { "ruhig": 1.2, "schreck": 5.0 },
     "mittel": { "ruhig": 1.1, "schreck": 3.6 },

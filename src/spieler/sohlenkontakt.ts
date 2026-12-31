@@ -171,6 +171,11 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
     }
   };
   return {
+    /** D1241 · Nur messen, ohne Schrittsteuerung oder Änderung der Beinketten. */
+    bodenabstand(hoehe: (x: number, z: number) => number) {
+      messen(spalt, hoehe);
+      return Math.min(spalt[0], spalt[1]);
+    },
     /** Vor der Gelände-IK lesen. So kann eine hohe Bordkante den Schwungfuß nicht zum Standbein erklären. */
     liesSchritt() { messen(clip); },
     loeseStand,
