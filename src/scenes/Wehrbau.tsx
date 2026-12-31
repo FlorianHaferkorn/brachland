@@ -41,12 +41,12 @@ function betonstoff(spiegel: number, ziel?: Zielstoff): THREE.MeshStandardMateri
   const alt = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { alt.call(m, s, r); nachZielbild(s, spiegel, ziel); };
   m.customProgramCacheKey = () => 'wehr-beton-1786'; return m;
 }
+interface Zielstoff { achse: number; deck: number; flicken: Wehrziel['flicken'] }
 /**
  * D1786: Seeseite und Rückseite altern verschieden. Vorn stehen Algen am Wasserstand und darunter, hinten liegt das grüne Band tiefer, wo die Strahlen spritzen, und
  * darunter ist der Beton ausgespült: gerundeter Zuschlag in dunklem Mörtel. `bruch`: 0 Beton, 1 Zuschlag, 2 Flussstein. Auf Pfeilern und Stegkante hängt Moos in
  * Fransen herab, und an wenigen Stellen ist der Putz über alten Ziegelflicken abgeplatzt.
  */
-interface Zielstoff { achse: number; deck: number; flicken: Wehrziel['flicken'] }
 function nachZielbild(s: { vertexShader: string; fragmentShader: string }, spiegel: number, { achse, deck, flicken }: Zielstoff) {
   const zahl = (v: number) => v.toFixed(3), setze = (a: string, b: string) => { if (!s.fragmentShader.includes(a)) throw new Error(`Wehrbeton: „${a}“ fehlt`); s.fragmentShader = s.fragmentShader.replace(a, b); };
   s.vertexShader = s.vertexShader.replace('varying vec3 vWehr, vWehrN;', 'varying vec3 vWehr, vWehrN; attribute float bruch; varying float vBruch;').replace('vWehrN = normal;', 'vWehrN = normal; vBruch = bruch;');
@@ -55,9 +55,9 @@ vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(i
   setze('float alge = smoothstep(.55+.5*gross,-.1,h)*smoothstep(-5.,-.4,h);', `float hinten = smoothstep(-.3,.9,vWehr.x-${achse.toFixed(2)}), fluss = step(1.5,vBruch), roh = clamp(vBruch,0.,1.)*(1.-fluss);
         float alge = mix(smoothstep(.75+.7*gross,.02,h+.5*(wehrN(vec2(laengs*3.7,2.))-.5)), smoothstep(-.5+.7*gross,-1.2+.5*gross,h)*mix(.45,1.,smoothstep(-3.4,-1.9,h)), hinten)*(1.-fluss)*(1.-.75*roh);
         float gischt = hinten*smoothstep(-1.9,-3.2,h);
-        { float lage = abs(fract(vWehr.y/.62+.04*wehrN(vec2(laengs*1.3,floor(vWehr.y/.62))))-.5), naht = smoothstep(.475,.497,lage)*steil*(1.-roh), stoss = smoothstep(.485,.499,abs(fract(laengs/1.55+.37*floor(vWehr.y/.62))-.5))*steil*(1.-roh);
-          diffuseColor.rgb *= (1.-.42*naht)*(1.-.25*stoss)*mix(.80,1.12,wehrH(vec2(floor(vWehr.y/.62),7.)))*(.86+.28*wehrN(vec2(laengs*3.1,vWehr.y*2.7)));
-          float sinter = smoothstep(.60,.80,wehrN(vec2(laengs*4.3+11.,vWehr.y*.22)))*smoothstep(.30,.75,wehrN(vec2(laengs*1.2,floor(vWehr.y/.62)*1.7)))*smoothstep(.35,.75,wehrN(vec2(laengs*13.,vWehr.y*1.6)))*steil*(1.-roh)*(1.-fluss); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46,.45,.41), sinter*.62); }`);
+        { float lage = abs(fract(vWehr.y/.5)-.5), naht = smoothstep(.475,.497,lage)*steil*(1.-roh), stoss = smoothstep(.485,.499,abs(fract(laengs/1.55+.37*floor(vWehr.y/.5))-.5))*steil*(1.-roh);
+          diffuseColor.rgb *= (1.-.42*naht)*(1.-.25*stoss)*mix(.80,1.12,wehrH(vec2(floor(vWehr.y/.5),7.)))*(.86+.28*wehrN(vec2(laengs*3.1,vWehr.y*2.7)));
+          float sinter = smoothstep(.60,.80,wehrN(vec2(laengs*4.3+11.,vWehr.y*.22)))*smoothstep(.30,.75,wehrN(vec2(laengs*1.2,floor(vWehr.y/.5)*1.7)))*smoothstep(.35,.75,wehrN(vec2(laengs*13.,vWehr.y*1.6)))*steil*(1.-roh)*(1.-fluss); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46,.45,.41), sinter*.62); }`);
   setze('wehrNass = clamp(max(lauf*.8, alge),0.,1.);', `if (vBruch > .02) { vec3 kp = vWehr*vec3(6.5,8.,6.5)+.55*vec3(wehrN(vWehr.zy*3.),wehrN(vWehr.xz*3.),wehrN(vWehr.yx*3.)); vec2 kies = wehrKiesel(kp), fein = wehrKiesel(kp*2.3+9.); float korn = max(smoothstep(.05,.30,kies.x)*step(.28,kies.y), .8*smoothstep(.06,.34,fein.x)); vec3 stein = mix(vec3(.15,.135,.112),vec3(.27,.25,.215),mix(fein.y,kies.y,step(.28,kies.y)))*(.72+.5*gross)*(.62+.55*smoothstep(.0,.6,kies.x));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.105,.094,.075),stein,korn), smoothstep(.02,.20,roh-.62*(wehrN(vec2(laengs*2.6,vWehr.y*2.2)+5.)*.7+wehrN(vec2(laengs*8.,vWehr.y*7.))*.3)));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20,.195,.175),vec3(.36,.34,.30),gross)*(1.-.35*moos), fluss); }
