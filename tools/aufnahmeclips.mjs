@@ -452,8 +452,10 @@ function laufBeine(B,job){
   const gruppen=[];
   const beine=seiten.map((s,h)=>{
     const ob='thigh_'+s,un='calf_'+s,fu='foot_'+s;
+    const huefte=versatz(ob);
+    if(job.hueften)huefte.x=Math.sign(huefte.x)*job.hueften/2;
     const F=B.map((r,i)=>{
-      const hip=versatz(ob).applyQuaternion(r.w.pelvis).add(r.p);
+      const hip=huefte.clone().applyQuaternion(r.w.pelvis).add(r.p);
       const oben=versatz(un).applyQuaternion(r.w[ob]),unten=versatz(fu).applyQuaternion(r.w[un]);
       const p=hip.clone().add(oben).add(unten);
       const u=sohle(new V(),versatz('ball_'+s).applyQuaternion(r.w[fu]));
@@ -561,7 +563,7 @@ function schreibe(name,B,hz=30,offen=false,auswahl=spuren,bank=d){
   // Rotationen explizit als normierte vorzeichenbehaftete 16 Bit packen.
   const daten=(typ,x)=>{
     const a=bank.createAccessor().setType(typ).setBuffer(puffer);
-    if(name==='Auf_Sprint' && typ==='VEC4')return a.setArray(Int16Array.from(x,v=>Math.round(32767*v))).setNormalized(true);
+    if((name==='Auf_Sprint'||name==='Auf_Lauf09'||name.startsWith('Auf_Axt_')) && typ==='VEC4')return a.setArray(Int16Array.from(x,v=>Math.round(32767*v))).setNormalized(true);
     return a.setArray(Float32Array.from(x));
   };
   const zeit=daten('SCALAR',folge(B.length+Number(!offen),i=>i/hz));
@@ -862,8 +864,139 @@ function sprintaufnahme(bank){
 }
 
 const sprungdatei='public/figuren/held/held-clips-sprung.glb';
+// D1463. Die BVH-Handknoten sind Handgelenke. Erst mit den beiden
+// Kontaktpunkten der Faust erhält man die Richtung des Stiels. Am
+// Spielmaß das Scharnier aus den zwei gemessenen Segmentrichtungen
+// aufbauen und beide Griffachsen auf die Verbindung der Fäuste legen.
+async function holzhacken(bank){
+  const {Nachlauf}=await tsImport('../src/spieler/kimodonachlauf.ts',import.meta.url);
+  const A=json('content/anatomie.json'),m=MASSE.w;
+  const griffe=json('src/kampf/griffe.json').kimodo['w-waldlaeufer-fein+mass'].axt;
+  const arme=seiten.map((s,i)=>{
+    const vz=i?-1:1, k='clavicle_'+s,o='upperarm_'+s,u='lowerarm_'+s,h='hand_'+s;
+    const a=pos(k).x,b=pos(o).x;
+    const schulter=versatz(o).multiplyScalar((Math.sign(b)*m.schultern/2-a)/(b-a));
+    const scharnier=new V(1,0,0).applyQuaternion(um(-vz*A.ellbogen.achse*grad));
+    const griff=f=>new V(...griffe[s].quer[f]).lerp(new V(...griffe[s][f]),.6);
+    return {s,i:i*10,vz,k,o,u,h,schulter,scharnier,ruhe:lokal(h),ort:griff('ort'),achse:griff('vorn').normalize()};
+  });
+  for(const daten of Object.values(json('content/waffen/axt.json').kimodo)){
+    const {clip,quelle,start,vorlauf,aktiv,erholung}=daten,hz=120;
+    // Bild null wie in mess.py, also ohne die T-Kalibrierung.
+    const von=start+1,bis=von+vorlauf+aktiv+erholung;
+    const teil=abschnitt([quelle,von,bis],true,'.cache/referenz/cmu-axt/'+quelle+'.bvh',true,hz);
+    const B=folge(teil.n+1,i=>{
+      const r=teil.bild(i);
+      r.p.z-=r.weg;
+      r.kontakt=[true,true];
+      return r;
+    });
+    const z=mittel(B.map(r=>r.p.z));
+    for(const r of B)r.p.z+=pos('pelvis').z-z;
+    // Doppelstütze ohne Abrollen. Die mittlere Richtung Knöchel–Ballen
+    // aus dem jeweiligen Ausschnitt beibehalten, Ferse und Ballen nach
+    // den Sohlenmaßen gemeinsam aufsetzen. Sonst wechselt der Anker
+    // mit jeder kleinen Änderung der Fußneigung in der BVH.
+    for(const s of seiten){
+      const fuss='foot_'+s,ball='ball_'+s,l=versatz(ball).length();
+      const winkel=Math.atan2(mass.ferseHoch-mass.ballenHoch,l+mass.ballenVor-mass.ferseVor);
+      const v=B.map(r=>versatz(ball).applyQuaternion(r.w[fuss]));
+      const ziel=flach(summiere(v)).setLength(l*Math.cos(winkel)).setY(l*Math.sin(winkel));
+      for(const [j,r] of B.entries()){
+        const d=differenz(v[j],ziel);
+        r.w[fuss].premultiply(d);
+        r.w[ball].premultiply(d);
+      }
+    }
+    laufBeine(B,{offen:true,weg:B.map(()=>0),hueften:m.hueften});
+    gelenkeKim(B,clip);
+    const suche=new Nachlauf(),{t,min,max}=suche;
+    const referenz=[];
+    const dreh=(i)=>new Q().setFromEuler(new Euler(t[i],t[i+1],t[i+2]));
+    for(const [j,{w,q,quelle:p,p:becken}] of B.entries()){
+      const alt=t.slice();
+      const abstand=p.hand_l.distanceTo(p.hand_r);
+      const winkel=arme.map(({s,i,vz,scharnier,h})=>{
+        const oben=richtung(p,'upperarm',s).normalize(),unten=richtung(p,'lowerarm',s).normalize();
+        const normal=oben.clone().cross(unten).normalize();
+        const arm=differenz(hoch,oben);
+        const pol=scharnier.clone().applyQuaternion(arm);
+        arm.premultiply(new Q().setFromAxisAngle(oben,Math.atan2(pol.clone().cross(normal).dot(oben),pol.dot(normal))));
+        const beugung=oben.angleTo(unten);
+        const grenzen=[A.ellbogen.beugen,A.unterarm.ein,A.hand.beugen,A.hand.daumen];
+        const untenGrad=[0,-A.unterarm.aus,-A.hand.strecken,-A.hand.kleinfinger];
+        for(let l=0;l<6;l++){min[i+l]=-Math.PI/2;max[i+l]=Math.PI/2;}
+        for(let l=0;l<4;l++){
+          const n=i+6+l,weg=[A.ellbogen.tempo,A.unterarm.tempo,A.handwechsel.schlag,A.handwechsel.schlag][l]*grad/hz;
+          min[n]=Math.max(untenGrad[l]*grad,j?alt[n]-weg:-Infinity);
+          max[n]=Math.min(grenzen[l]*grad,j?alt[n]+weg:Infinity);
+        }
+        t[i+6]=Math.max(min[i+6],Math.min(max[i+6],beugung));
+        return {oben,unten,arm,beugung,hand:p[h].clone().add(becken.clone().applyQuaternion(basis))};
+      });
+      // Referenz unabhängig von Griff und Lösungsweg. Modellmeter und
+      // Einheitsrichtungen vor dem Schließen, auf Millimeter gerundet.
+      referenz.push(winkel.flatMap(a=>[a.oben,a.unten,a.hand].flatMap(v=>v.toArray().map(x=>Math.round(x*1000)))));
+      // Gewichte sind numerische Prioritäten der Übertragung. Die
+      // Grenzen für Kontakt und Abweichung gelten auch am gepackten Rig.
+      const pruefe=f=>{
+        let n=0;
+        const fehler=(v,g)=>{for(const x of v.toArray())f[n++]=x*g;};
+        const paar=arme.map(({i,k,o,u,h,vz,schulter,scharnier,ruhe,ort,achse},l)=>{
+          const a=winkel[l],c=dreh(i).multiply(w[k]),arm=dreh(i+3).multiply(a.arm);
+          const elle=new Q().setFromAxisAngle(scharnier,t[i+6]),unter=arm.clone().multiply(elle);
+          const b=t[i+8],s=t[i+9];
+          const hand=um(vz*(t[i+7]-A.ellbogen.achse*grad)).multiply(differenz(hoch,
+            new V(vz*Math.sin(b)*Math.cos(s),Math.cos(b)*Math.cos(s),Math.sin(s)))).multiply(ruhe);
+          const oben=hoch.clone().applyQuaternion(arm),unten=hoch.clone().applyQuaternion(unter);
+          const elleOrt=versatz(k).applyQuaternion(w.spine_03).add(schulter.clone().applyQuaternion(c))
+            .addScaledVector(oben,m.oberarm);
+          // Bei der Griffkorrektur den Ellbogen auf seiner Seite
+          // der Brustmitte halten, mit Rundungsreserve für die Bank.
+          const seite=elleOrt.dot(new V(vz,0,0).applyQuaternion(w.spine_03));
+          f[n++]=Math.min(0,seite-A.waffenarm.eindringen/2)*500;
+          const faust=elleOrt.addScaledVector(unten,m.unterarm);
+          const lage=unter.multiply(hand);
+          faust.add(ort.clone().applyQuaternion(lage));
+          q[k]=w.spine_03.clone().invert().multiply(c);
+          q[o]=c.invert().multiply(arm);q[u]=elle;q[h]=hand;
+          for(const [ist,soll] of [[oben,a.oben],[unten,a.unten]]){
+            fehler(minus(ist,soll),10);
+            f[n++]=Math.max(0,ist.angleTo(soll)-7.8*grad)*500;
+          }
+          for(let l=0;l<10;l++){
+            f[n++]=(t[i+l]-(l===6?a.beugung:0))*(l<3?2:1);
+            if(j)f[n++]=(t[i+l]-alt[i+l])*5;
+          }
+          return {faust,vor:achse.clone().applyQuaternion(lage)};
+        });
+        const stiel=minus(paar[1].faust,paar[0].faust),weite=stiel.length();
+        f[n++]=(weite-Math.max(A.tragen.faust,abstand))*40;
+        f[n++]=Math.max(0,A.tragen.faust-weite)*1000;
+        stiel.normalize();
+        for(const a of paar)fehler(minus(a.vor,stiel),100);
+        return n;
+      };
+      suche.loese(pruefe,0,24);
+    }
+    schreibe(clip,B,hz,true,spuren,bank).setExtras({...daten,hz,referenz});
+  }
+}
+if(process.argv.includes('--axt')){
+  const bank=await io.read(sprungdatei);
+  for(const c of bank.getRoot().listAnimations())if(c.getName().startsWith('Auf_Axt_')){
+    for(const s of [...c.listSamplers(),...c.listChannels()])s.dispose();
+    c.dispose();
+  }
+  await holzhacken(bank);
+  await bank.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}),meshopt({encoder:MeshoptEncoder,level:'medium'}));
+  await io.write(sprungdatei,bank);
+  process.exit(0);
+}
+
 async function sprungbank(bank){
   sprintaufnahme(bank);
+  if(process.argv.includes('--sprung')){await holzhacken(bank);laufaufnahme(bank);}
   await bank.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}),meshopt({encoder:MeshoptEncoder,level:'medium'}));
   const aus=await io.writeBinary(bank);
   const neu=(await io.readBinary(aus)).getRoot();
@@ -873,7 +1006,27 @@ async function sprungbank(bank){
   console.log('Auf_Sprint gegen BVH in Grad',abweichung(B,R.slice(0,-1)));
   return {aus,neu};
 }
-// Einzelbau lässt die vier bisherigen Animationen unverändert.
+// Einzelbau erhält die übrigen Spuren der Sprungbank.
+// D1463. Zwei Doppelschritte einer Person mit gleicher Dauer (88 Bilder),
+// gerade gelaufen, 6° Vorlage. Zusammen auf 1,40 s wie bisher, 4,8 % schneller
+// als aufgenommen. laufbilder() schließt beide Schnitte.
+function laufaufnahme(bank){
+  const job={ziel:'Auf_Lauf09',offen:false};
+  const B=laufbilder(job,[['09_04',30,118],['09_06',16,104]].map(q=>abschnitt(q,false)));
+  laufBeine(B,job);
+  schreibe(job.ziel,B,B.length/1.4,false,spuren,bank);
+}
+if(process.argv.includes('--lauf09')){
+  const bank=await io.read(sprungdatei);
+  for(const c of bank.getRoot().listAnimations())if(c.getName()==='Auf_Lauf09'){
+    for(const s of [...c.listSamplers(),...c.listChannels()])s.dispose();
+    c.dispose();
+  }
+  laufaufnahme(bank);
+  await bank.transform(prune(),dedup({propertyTypes:[PropertyType.ACCESSOR]}),meshopt({encoder:MeshoptEncoder,level:'medium'}));
+  await io.write(sprungdatei,bank);
+  process.exit(0);
+}
 if(process.argv.includes('--sprint')){
   const bank=await io.read(sprungdatei);
   for(const c of bank.getRoot().listAnimations())if(c.getName()==='Auf_Sprint'){

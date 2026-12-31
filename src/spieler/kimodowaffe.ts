@@ -304,6 +304,9 @@ export class Kimodowaffe {
   }
 }
 
+interface Griffpose { lage:Float64Array; ort:Float64Array }
+const neueGriffpose = ():Griffpose=>({ lage:new Float64Array(36), ort:new Float64Array(27) });
+
 /** Erst nach Stiefeln und Griff kennt man die tatsächliche Gelenkbahn.
  * Die Clipträgheit arbeitet davor. Bei zu großem Restschritt nur so
  * weit auf den Drehbögen gehen, wie die Kette in dt schafft. Die Längen
@@ -319,6 +322,19 @@ export class Kimodowechsel {
   private readonly arme;
   private readonly beine;
   private readonly versatz = neueTraegheit(6);
+  // Ein- und Ausstieg am Holzschlag. Tragehaltung und Zweihandgriff
+  // entstehen erst nach dieser Blende. Sie beginnt deshalb an der
+  // zuletzt gezeigten Pose beider Arme ab Schlüsselbein und nimmt den
+  // Schaft in der Faust mit. Neunter Eintrag ist die Waffe.
+  private readonly griffarme;
+  private readonly griffweg = neueTraegheit(9);
+  private gezeigt = neueGriffpose();
+  private gezeigtVor = neueGriffpose();
+  private readonly griffziel = neueGriffpose();
+  private readonly waffenort = new T.Vector3();
+  private readonly waffenlage = new T.Quaternion();
+  private gehalten?:T.Object3D;
+  private holz = false;
   private readonly ziel = new Float64Array(24);
   private readonly zuletzt = new Float64Array(24);
   private readonly davor = new Float64Array(24);
@@ -330,7 +346,7 @@ export class Kimodowechsel {
   private vorher?:WaffenArt;
   private art?:Bewegungsart;
 
-  constructor(figur:T.Object3D) {
+  constructor(private readonly figur:T.Object3D) {
     this.becken = figur.getObjectByName('pelvis')!;
     this.schuhe = schuhbindung(figur);
     const namen = ['pelvis','spine_01','spine_02','spine_03','neck_01','Head',
@@ -338,6 +354,8 @@ export class Kimodowechsel {
     this.glieder = namen.map(n=>({ b:figur.getObjectByName(n)!, alt:new T.Quaternion(),
       soll:new T.Quaternion(), zwischen:new T.Quaternion(), punkt:new T.Vector3() }));
     this.arme = this.glieder.filter(g=>/^(upperarm|lowerarm|hand)_/.test(g.b.name));
+    this.griffarme = this.glieder.filter(g=>/^(clavicle|upperarm|lowerarm|hand)_/.test(g.b.name))
+      .map(g=>({ g, ort:new T.Vector3(), lage:new T.Quaternion() }));
     this.beine = ['l','r'].map(s=>this.glieder.filter(g=>/^(thigh|calf|foot|ball)_/.test(g.b.name) && g.b.name.endsWith(s)));
   }
 
@@ -345,11 +363,48 @@ export class Kimodowechsel {
   loese() {
     if (this.korrigiert) for (const g of this.glieder) g.b.quaternion.copy(g.soll);
     this.korrigiert = false;
+    if (this.gehalten) {
+      this.gehalten.position.copy(this.waffenort);
+      this.gehalten.quaternion.copy(this.waffenlage);
+      this.gehalten = undefined;
+    }
   }
 
-  schritt(dt:number, art:Bewegungsart, waffe:WaffenArt|undefined, aktiv:boolean, bremst=false, laufsprung=false) {
+  private lies(pose:Griffpose, objekt?:T.Object3D) {
+    this.griffarme.forEach(({g},i)=>g.b.quaternion.toArray(pose.lage,4*i));
+    objekt?.quaternion.toArray(pose.lage,32);
+    objekt?.position.toArray(pose.ort,24);
+  }
+
+  /** Nach Griff und Anatomie. Erst jetzt steht die gezeigte Pose fest. */
+  merke(objekt?:T.Object3D) {
+    this.lies(this.gezeigt,objekt);
+    const mitte = this.becken.getWorldPosition(p);
+    for (const a of this.griffarme) {
+      a.lage.copy(a.g.b.quaternion);
+      a.g.b.getWorldPosition(a.ort).sub(mitte);
+    }
+  }
+
+  /** Linken Arm um die Schulter vom rechten Ellbogen wegdrehen. */
+  private weiche(winkel:number) {
+    const arm = this.figur.getObjectByName('upperarm_l')!;
+    const von = arm.getWorldPosition(new T.Vector3());
+    const elle = this.figur.getObjectByName('lowerarm_l')!.getWorldPosition(new T.Vector3());
+    const fort = elle.clone().sub(this.figur.getObjectByName('lowerarm_r')!.getWorldPosition(new T.Vector3()));
+    const achse = elle.sub(von).cross(fort).normalize();
+    const eltern = arm.parent!.getWorldQuaternion(new T.Quaternion()).invert();
+    arm.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(achse.applyQuaternion(eltern),winkel));
+  }
+
+  schritt(dt:number, art:Bewegungsart, waffe:WaffenArt|undefined, aktiv:boolean, bremst=false, laufsprung=false, holz=false,
+    objekt?:T.Object3D) {
     const von = this.art;
-    const wechsel = this.vorher!==waffe || von!==art && (von==='block' || art==='block'
+    // Auch aus Schritt und Rolle. Dort übernimmt der Ausweichanschluss
+    // Becken und Beine, die Arme führt nur diese Blende.
+    const grenzfall = !!objekt && this.vorher===waffe && holz!==this.holz && art!=='rolle';
+    this.holz = holz;
+    const wechsel = grenzfall || this.vorher!==waffe || von!==art && (von==='block' || art==='block'
       || art==='hieb' || von==='hieb' || von==='hut' || art==='hut');
     if (art==='luft') this.gelandet = true;
     else if (art!=='gang' || !this.nachlauf && !bremst) this.gelandet = false;
@@ -363,18 +418,44 @@ export class Kimodowechsel {
     else this.nachlauf = Math.max(0,this.nachlauf-dt);
     this.vorher = waffe;
     this.art = art;
-    const pruefen = (this.bereit || ausRolle) && !aktiv && art!=='rolle' && this.nachlauf>0;
+    // Beim Wechsel aus der Bereitschaft an der geführten Hand beginnen.
+    // Nur solange der Griffversatz abklingt, danach führt die Aufnahme.
+    // Aus der Rolle übernimmt bereits der Ausweichanschluss.
+    const pruefen = (this.bereit || ausRolle || grenzfall) && !aktiv && art!=='rolle' && this.nachlauf>0
+      && (!holz || wechsel || this.versatz.laeuft || this.griffweg.laeuft);
     this.aufstehen = ausRolle || this.aufstehen && pruefen && art==='gang';
     this.bereit = art!=='rolle';
     const mitte = this.becken.getWorldPosition(p);
     const grenze = w.grenze*dt;
-    if (!pruefen) this.versatz.laeuft = false;
+    if (!pruefen) this.versatz.laeuft = this.griffweg.laeuft = false;
     else {
       for (const g of this.glieder) g.soll.copy(g.b.quaternion);
-      if (wechsel || this.versatz.laeuft) {
+      const uebergabe = !!objekt && (grenzfall || wechsel && this.griffweg.laeuft);
+      if (uebergabe) {
+        this.versatz.laeuft = false;
+        this.lies(this.griffziel,objekt);
+        starteUebergang(this.griffweg,this.gezeigt.lage,this.gezeigtVor.lage,this.griffziel.lage,this.dt,holz ? w.wechsel : w.auslauf,
+          this.gezeigt.ort,this.gezeigtVor.ort,this.griffziel.ort);
+        // Auch die Weggrenze zählt ab der gezeigten Hand.
+        for (const a of this.griffarme) { a.g.alt.copy(a.lage); a.g.punkt.copy(a.ort); }
+      }
+      if (objekt && this.griffweg.laeuft) {
+        this.lies(this.griffziel,objekt);
+        if (wendeAn(this.griffweg,this.griffziel.lage,dt,this.griffziel.ort)) {
+          this.korrigiert = true;
+          this.griffarme.forEach(({g},i)=>g.b.quaternion.fromArray(this.griffziel.lage,4*i));
+          this.gehalten = objekt;
+          this.waffenort.copy(objekt.position); this.waffenlage.copy(objekt.quaternion);
+          objekt.quaternion.fromArray(this.griffziel.lage,32);
+          objekt.position.fromArray(this.griffziel.ort,24);
+          // Die linke Hand greift am rechten Unterarm vorbei zum Stiel.
+          // Bis zur Mitte der Blende etwas ausweichen, am Ende null.
+          if (holz) this.weiche(w.weichGrad*GRAD*Math.sin(Math.PI*Math.min(1,this.griffweg.zeit/w.wechsel))**2);
+        }
+      } else if (wechsel || this.versatz.laeuft) {
         this.arme.forEach((g,i)=>g.soll.toArray(this.ziel,4*i));
         if (wechsel) starteUebergang(this.versatz,this.zuletzt,this.davor,this.ziel,this.dt,
-          art==='hieb' ? FIGUR.uebergang.hutHieb : von==='hieb' ? w.auslauf : w.wechsel);
+          holz ? w.wechsel : art==='hieb' ? FIGUR.uebergang.hutHieb : von==='hieb' ? w.auslauf : w.wechsel);
         if (wendeAn(this.versatz,this.ziel,dt)) {
           this.korrigiert = true;
           this.arme.forEach((g,i)=>g.b.quaternion.fromArray(this.ziel,4*i));
@@ -456,6 +537,9 @@ export class Kimodowechsel {
         this.schuhe(0); this.schuhe(1);
       }
     }
+    const altePose = this.gezeigtVor;
+    this.gezeigtVor = this.gezeigt; this.gezeigt = altePose;
+    this.merke(objekt);
     this.davor.set(this.zuletzt);
     this.arme.forEach((g,i)=>g.b.quaternion.toArray(this.zuletzt,4*i));
     this.dt = dt;

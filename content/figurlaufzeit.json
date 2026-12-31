@@ -86,7 +86,7 @@
     "bereit": {
       "versatz": 0.13, "senken": 0.036, "seit": 0.355, "vor": 0.16, "tief": 0.415,
       "neigung": { "klinge": 36, "axt": 48, "speer": 0 },
-      "halbwert": 0.046, "weg": 0.46, "wechsel": 0.20, "auslauf": 0.32, "grenze": 7.2,
+      "halbwert": 0.046, "weg": 0.46, "wechsel": 0.20, "auslauf": 0.32, "weichGrad": 1.5, "grenze": 7.2,
       "warum": "D1338/1339. Setzungen am Spielrig in m für Fußversatz je Seite, Beckensenkung und Handgelenk rechts vom Becken, vor und unter der Schulter. Waffe um Grad nach vorn unten, Speer im Gang horizontal. Gegenschwung in rad/m Ellenbogenweg, begrenzt auf ±0,3 rad. Anteil am Armschwung, Halbwert in s bei 1 kg, skaliert mit √(Masse/kg) für eine kritisch gedämpfte Feder gleicher Steifigkeit. Wechsel und Auslauf nach Hieb in s. Begrenzung bei Übergängen nach Griff und Fußkorrektur in m/s relativ zum Becken aus 12 cm bei 60 Hz (Flo 27.12.2026)."
     },
     "antritt": {

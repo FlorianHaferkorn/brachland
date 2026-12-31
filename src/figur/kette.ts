@@ -19,6 +19,7 @@
  * Versatz zwischen Nachschwung und Clipanfang klingt per Inertialisierung ab (`inertial.ts`).
  */
 import type { Figurlaufzeit } from '../data/schema.js';
+import axt from '../../content/waffen/axt.json';
 
 /** Was die Figur gerade zeigt — bestimmt die Dauer des Übergangs. */
 export type Bewegungsart = 'stand' | 'gang' | 'hut' | 'hieb' | 'block' | 'rolle' | 'treffer' | 'fall' | 'landung' | 'luft' | 'wende' | 'bremsen';
@@ -64,7 +65,7 @@ export interface Hiebmarken {
   kontakt?: number;
 }
 
-export interface Schlagzeiten { vorlauf: number; aktiv: number; erholung: number }
+export interface Schlagzeiten { vorlauf: number; aktiv: number; erholung: number; clip?: string }
 
 /**
  * Clipsekunde zu einem Augenblick der Regel. `ausKette`: Dieser Hieb folgte unmittelbar auf einen Hieb.
@@ -91,6 +92,14 @@ export function hiebClipzeit(
   if (phase === 'vorlauf') {
     const start = ausKette && m.einstieg !== undefined && m.einstieg > 0 && m.einstieg < m.scheitel ? m.einstieg : 0;
     sek = spannen > 0 ? gespannt(zeit, s.vorlauf, start, m.scheitel, treffer, spannen) : start + (treffer - start) * anteil(s.vorlauf);
+    // CMU 80_71 erreicht am Spielarm 8,2 m/s vor dem Aufschlag.
+    // Den Weg bis dahin umverteilen, damit die Übergabe bei 7,2 m/s
+    // keinen Rückstand aufbaut. u²(1−u) lässt Start und Kontakt stehen,
+    // seine Ableitung liegt zwischen −1 und 1/3.
+    if (s.clip === axt.kimodo.leicht.clip) {
+      const u = anteil(s.vorlauf);
+      sek += treffer * axt.kimodo.leicht.bremsanteil * u*u*(1-u);
+    }
   } else if (phase === 'aktiv') {
     sek = treffer + (durch - treffer) * anteil(s.aktiv);
   } else {

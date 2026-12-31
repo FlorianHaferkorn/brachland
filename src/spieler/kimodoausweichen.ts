@@ -459,7 +459,7 @@ export class Ausweichaufnahme {
 
   /** Nach dem Griff auch Mischbilder auf die Achsen von kimodo12
    * zurückführen. Vor dem nächsten Mixer wieder lösen. */
-  gelenke(dt:number, halter?:T.Object3D, waffe?:WaffenArt) {
+  gelenke(dt:number, halter?:T.Object3D, waffe?:WaffenArt, holz=false) {
     if(this.zeit<0 && this.ausklang<=0 && this.folge<0) {
       this.merke(dt);
       return;
@@ -469,7 +469,9 @@ export class Ausweichaufnahme {
     for(const [b,r] of this.zuletzt) r.copy(b.quaternion);
     this.gebunden=true;
     if(this.folge>=0 && dt>0) {
-      this.anschluss(dt,halter,waffe);
+      // Beim Holzhacken führen beide Hände der Aufnahme. Kein Vorgriff
+      // allein mit rechts und keine zweite Blende nach der Wegbegrenzung.
+      this.anschluss(dt,holz,holz?undefined:halter,waffe);
       this.merke(dt);
       return;
     }
@@ -572,7 +574,7 @@ export class Ausweichaufnahme {
 
   /** Kimodo22. Die letzten beiden fertigen Bilder enthalten auch die
    * Stütz- und Griffkorrektur, die der Mixer beim Wechsel nicht kennt. */
-  private anschluss(dt:number,halter?:T.Object3D,waffe?:WaffenArt) {
+  private anschluss(dt:number,holz:boolean,halter?:T.Object3D,waffe?:WaffenArt) {
     const {becken,ort,q,lage,regel,ziel,glieder}=this;
     const dauer=FIGUR.kimodo.bereit.auslauf;
     this.folge+=dt;
@@ -602,8 +604,9 @@ export class Ausweichaufnahme {
     this.dreh.copy(this.welt).rotateTowards(q,FIGUR.kimodo.gelenke.schritt*GRAD*60*dt);
     becken.quaternion.copy(becken.parent!.getWorldQuaternion(q).invert().multiply(this.dreh));
     for(const g of glieder) {
-      if(g.b===becken) continue;
       const kurz=/^(clavicle|upperarm|lowerarm|hand)_/.test(g.b.name);
+      // Beim Holzschlag führt Kimodowechsel beide Arme samt Axt.
+      if(g.b===becken || holz && kurz) continue;
       q.identity().slerp(g.schwung,anteil(kurz?this.armzeit:dauer)).premultiply(g.ende);
       g.b.quaternion.copy(q.slerp(g.b.quaternion,kurz?arm:u));
     }
@@ -630,8 +633,12 @@ export class Ausweichaufnahme {
         zweiKnochen(b.oben,b.unten,b.f,ort,this.vor);
       }
     }
-    this.folgeArm('l',dt);
-    this.folgeArm('r',dt,halter,waffe);
+    // Der Durchzug am Holz stammt direkt aus der Aufnahme. Eine
+    // weitere Arm-IK würde den zweihändigen Griff wieder trennen.
+    if(!holz) {
+      this.folgeArm('l',dt);
+      this.folgeArm('r',dt,halter,waffe);
+    }
     this.sichereWege(dt);
     // Am seitlich ausgestreckten Arm kann die Wegbegrenzung den
     // Winkel in der Sagittalebene stark drehen. Den Oberarm um
@@ -639,7 +646,7 @@ export class Ausweichaufnahme {
     for(let i=0;i<32;i++) {
       const achse=this.knoten.thigh_r.getWorldPosition(this.normal).sub(this.knoten.thigh_l.getWorldPosition(ort)).setY(0).normalize();
       let nachgesetzt=false;
-      for(const s of ['l','r']) {
+      if(!holz) for(const s of ['l','r']) {
         const o=this.knoten['upperarm_'+s];
         const alt=this.arme[s], neu=this.winkelArm(s,achse);
         const diff=neu.hebung-alt.hebung-alt.tempo*dt;
@@ -690,7 +697,7 @@ export class Ausweichaufnahme {
   /** Vorgriff auf den Durchzug. Die Orientierung der beiden Glieder
    * stammt aus den Quaternionspuren der laufenden Waffe. */
   vorgriff(clip:T.AnimationClip, zeit:number, schlag:Schlagzeiten, marken:Hiebmarken) {
-    if(this.folge<0 || !this.schlag) return;
+    if(this.folge<0 || !this.schlag || clip.name.startsWith('Auf_Axt_')) return;
     if(this.clip!==clip) {
       this.clip=clip;
       this.spuren=['pelvis','spine_01','spine_02','spine_03','clavicle_r','upperarm_r','lowerarm_r'].map(k=>

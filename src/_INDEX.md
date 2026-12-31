@@ -335,7 +335,7 @@ owns: *.ts, *.tsx
 | `spieler/kimodokontakt.ts` | D1463 · Haut der linken Finger beim Zugreifen gegen die Schafthülle prüfen und am Schlüsselbein freiführen. |
 | `spieler/kimodonachlauf.ts` | D1463 · Lokale Gelenkänderungen beider Arme bei vorgegebenen Winkelgrenzen, gedämpfte kleinste Quadrate. |
 | `spieler/kimodoarm.ts` | D1463 · Kimodo28 führt die Beugeebenen vom vorigen Bild nach. Gelenkbereiche und bisherige Waffenbahn am Spielrig, Schwenk von Schulter und Ellbogen und Gleiten am Speer. |
-| `spieler/kimodofuehrung.ts` | D1463 · Tragen nach Fotos, Wechsel zum Schlaggriff und Kontakt der zweiten Hand am Schaft unter `?kimodo=1`. |
+| `spieler/kimodofuehrung.ts` | D1463 · Beim Holzhacken führen die beiden Hände der Aufnahme. Tragen nach Fotos, Wechsel zum Schlaggriff und Kontakt der zweiten Hand am Schaft unter `?kimodo=1`. |
 | `spieler/kimodoanatomie.ts` | D1463 · `?kimodo=1`. Knie aus dem Knöchelziel und Stiefelkontakt lösen, Ellbogen und Schulter über dem Griff ausrichten, freie Finger und Unterarm nachführen. |
 | `spieler/kimodoblick.ts` | D1463 · Kopfspur der Aufnahme, begrenzte Blickhilfe und Verteilung auf Wirbel, Hals und Kopf. |
 | `spieler/kimodoausweichen.ts` | D1462 · CMU-Ausweichschritte, Spiegelung, Fußkontakte, Rückkehr in Stand oder Hut, Blick und Waffenhaltung für `?kimodo=1`. Kimodo22 übernimmt die Gelenkgeschwindigkeit und den Stützfuß aus Schritt und Rolle in Schlag und Block. |

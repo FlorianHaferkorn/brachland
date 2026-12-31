@@ -6,7 +6,8 @@ import { MeshStandardMaterial, AnimationMixer, Euler, Quaternion as Q, Vector3 a
 import { GLTFLoader } from 'three-stdlib';
 import { MeshoptDecoder } from 'meshoptimizer';
 import A from '../content/anatomie.json';
-import { GRAD } from '../src/figur/werte.js';
+import axt from '../content/waffen/axt.json';
+import { FIGUR, GRAD } from '../src/figur/werte.js';
 import { kopfGegenBrust } from '../src/spieler/kimodoblick.js';
 import { Drallknochen, handdrall } from '../src/spieler/unterarm.js';
 import { menschlicheMasse } from '../src/spieler/koerpermass.js';
@@ -14,6 +15,10 @@ import { bereiteSkelett } from '../src/spieler/held.js';
 import { gelenkclip } from '../src/spieler/kimodogelenke.js';
 import { anatomielauf } from './anatomielauf.js';
 
+// Je Seite zwei Einheitsvektoren und der Ort des Handgelenks in mm
+// vor der Kontaktkorrektur. Dieselbe T-Pose und dieselbe Uhr wie mess.py.
+const holz=new Map<string,{referenz:number[][];vorlauf:number;tempo:number;ist:number;grad:number;
+  fuss:number;kontakt?:number;vorher:V[];anker:V[]}>();
 const aufnahmen=new Map<string,AnimationClip>();
 // CMU am übertragenen Aufnahmerig, vor Kimodo, unabhängig vom Spieltempo.
 // Segmentmassen und Schwerpunkte nach Winter wie in .cache/bewegung/axt/schwer.py.
@@ -26,6 +31,22 @@ const aufnahmen=new Map<string,AnimationClip>();
     const bank=await lader.parseAsync(Uint8Array.from(daten).buffer,'');
     const clip=bank.animations.find(c=>c.name===name)!;
     if(name==='Auf_Sprint') {
+      for(const daten of Object.values(axt.kimodo)) {
+        const i=bank.animations.findIndex(c=>c.name===daten.clip);
+        const quelleHolz=bank.parser.json.animations[i];
+        const {hz,referenz,...schnitt}=quelleHolz.extras;
+        assert.deepEqual(schnitt,daten);
+        assert.equal(hz,120);
+        assert.equal(referenz.length,daten.vorlauf+daten.aktiv+daten.erholung+1);
+        assert.ok(Math.abs(bank.animations[i].duration*hz+1-referenz.length)<1e-4);
+        const index=quelleHolz.channels.find((c:{target:{path:string}})=>c.target.path==='rotation').sampler;
+        const spur=bank.parser.json.accessors[quelleHolz.samplers[index].output];
+        assert.ok(spur.normalized && spur.componentType===5122);
+        let tempo=0;
+        for(let j=2;j<referenz.length;j+=2)for(const k of [6,15])tempo=Math.max(tempo,
+          new V().fromArray(referenz[j],k).distanceTo(new V().fromArray(referenz[j-2],k))*.06);
+        holz.set(daten.clip,{referenz,tempo,vorlauf:daten.vorlauf,grad:0,ist:0,fuss:0,vorher:[],anker:[]});
+      }
       const {cmu,von,bis,hz}=bank.parser.json.animations[bank.animations.indexOf(clip)].extras;
       assert.deepEqual([cmu,von,bis,hz],['104_53',209,286,120]);
       assert.ok(Math.abs(clip.duration-(bis-von)/hz)<1e-6);
@@ -113,6 +134,27 @@ let verglichen=0;
 let quelle:Pose|undefined;
 await anatomielauf((name,w,nr,figur,art,blick,phase,tritt,tempo,clip,waffe,ruhe,roh)=>{
   assert.ok(quelle,'Kein gleichzeitiges Mixerbild');
+  const h=holz.get(clip);
+  if(h && art==='hieb') {
+    const zeit=roh.clipzeit!,j=Math.round(zeit*120);
+    if(phase==='aktiv')h.kontakt??=j;
+    const ort=(n:string)=>figur.getObjectByName(n)!.getWorldPosition(new V());
+    const invers=figur.getWorldQuaternion(new Q()).invert();
+    for(const [i,s] of ['l','r'].entries()){
+      const hand=ort('hand_'+s),elle=ort('lowerarm_'+s),oben=ort('upperarm_'+s);
+      if(h.vorher[i])h.ist=Math.max(h.ist,hand.distanceTo(h.vorher[i])*60);
+      h.vorher[i]=hand;
+      // Erst nach der Eingangsblende ist die gesamte Pose aus der BVH.
+      if(zeit<FIGUR.kimodo.bereit.wechsel)continue;
+      for(const [k,v] of [elle.clone().sub(oben),hand.clone().sub(elle)].entries()) {
+        const soll=new V().fromArray(h.referenz[j],9*i+3*k);
+        h.grad=Math.max(h.grad,v.applyQuaternion(invers).angleTo(soll)/GRAD);
+      }
+      const fuss=ort('foot_'+s).setY(0);
+      h.anker[i]??=fuss;
+      h.fuss=Math.max(h.fuss,fuss.distanceTo(h.anker[i]));
+    }
+  }
   let soll=quelle;
   if(name==='sprint_halt' && roh.sprintzeit!==undefined) {
     const phase=2*roh.sprintzeit/aufnahmen.get('Auf_Lauf')!.duration-18.5/24;
@@ -180,6 +222,12 @@ function nachlauf(ist:number[],soll:number[]) {
 assert.equal(klemme(Array(10).fill(90),Array.from({length:10},(_,i)=>i)),-1);
 assert.equal(klemme(Array(11).fill(90),Array.from({length:11},(_,i)=>i)),0);
 const befunde:string[]=[];
+for(const [id,h] of holz){
+  const wert={kontakt:h.kontakt,grad:h.grad,hand:h.ist,quelle:h.tempo,fuss:h.fuss};
+  console.log(id,wert);
+  if(h.kontakt===undefined || Math.abs(h.kontakt-h.vorlauf)>1 || h.grad>8 || h.ist>1.2*h.tempo || h.fuss>.02)
+    befunde.push(id+' '+JSON.stringify(wert));
+}
 for(const [id,bilder] of folgen) {
   const [w,bewegung]=id.split('/');
   const lauf=bewegung==='Lauf'||bewegung==='Sprint';

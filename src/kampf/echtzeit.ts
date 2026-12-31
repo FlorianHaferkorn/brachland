@@ -129,6 +129,8 @@ export interface Rolle {
 export interface KampfWerte {
   /** Schlüssel aus content/gegner, bleibt auch bei Nacht und Verhärtung erhalten. */
   gegnerart?: string;
+  /** D1463 · Nur die Spielerin mit ?kimodo=1 benutzt die Aufnahmen vom Holzhacken. */
+  holzhacken?: true;
   schlag: Schlag;
   /** D189: Elemente des Tiers (aus `content/creatures`, im Test gegengeprüft) — Menschen haben keins. */
   elemente?: readonly ElementName[];
@@ -200,12 +202,12 @@ const GRAD = Math.PI / 180;
 /**
  * Das Waffenwerk liegt als Daten in `content/waffen/` (ADR-0004: Inhalte sind Daten, nie Code) und
  * wird hier gegen `WaffenDaten` geprüft — eine Datei, die dem Schema widerspricht, bricht schon beim
- * Laden, nicht erst im Kampf. Die Dateien führen Grad und Clipbilder (24 fps), die Regeln rechnen
+ * Laden, nicht erst im Kampf. Die Dateien führen Grad und Clipbilder (24 Hz, Holzhacken 120 Hz), die Regeln rechnen
  * in Radiant und Clipsekunden.
  */
 export const WAFFEN_DATEN = {
   klinge: WaffenDaten.parse(KLINGE_ROH),
-  axt: WaffenDaten.parse(AXT_ROH),
+  axt: WaffenDaten.required({ kimodo: true }).parse(AXT_ROH),
   speer: WaffenDaten.parse(SPEER_ROH),
 };
 const CLIP_BILDRATE = 24;
@@ -253,6 +255,7 @@ export const SPIELERIN: KampfWerte = {
 /** D1338: Dieselbe Regel für Welt, Arena, Regenten, Clip und Bot. */
 export const KIMODO_SPIELERIN: KampfWerte = {
   ...SPIELERIN,
+  holzhacken: true,
   schritt: BEWEGUNG.schritt,
   rolle: { ...SPIELERIN.rolle, dauer: BEWEGUNG.ausweichen.kimodo, bremsen: BEWEGUNG.ausweichen.bremsen },
 };
@@ -809,8 +812,29 @@ function weichtAus(k: Kaempfer): boolean {
   return k.puffer?.art === 'rolle' || k.puffer?.art === 'schritt';
 }
 
+// Eine Fassung je Werkstück. Die Regel und das Bild fragen dieselbe Waffe in jedem Bild ab.
+const holzaexte = new WeakMap<Waffe, Waffe>();
+
+/** D1463 · CMU 80_71 und 79_01 mit 120 Hz. Beide Füße stehen, der erste aktive
+ * Zeitpunkt ist der Aufschlag. Für den Querhieb und den Laufhieb fehlt die Vorlage. */
+export function holzhacken(axt: Waffe): Waffe {
+  const vorhanden = holzaexte.get(axt);
+  if (vorhanden) return vorhanden;
+  const bilder = WAFFEN_DATEN.axt.kimodo;
+  function uebertrage(s: Schlag, b: typeof bilder.schwer): Schlag {
+    const vorlauf = b.vorlauf / 120, aktiv = b.aktiv / 120, erholung = b.erholung / 120;
+    return { ...s, clip: b.clip, schritt: b.schritt, vorlauf, aktiv, erholung,
+      hieb: { scheitel: vorlauf, durchzug: vorlauf + aktiv } };
+  }
+  const schlag = uebertrage(axt.schlag, bilder.leicht);
+  const neu = { ...axt, schlag, leicht: [schlag, ...axt.leicht.slice(1)], schwer: uebertrage(axt.schwer, bilder.schwer) };
+  holzaexte.set(axt, neu);
+  return neu;
+}
+
 export function gefuehrteWaffe(k: Kaempfer, art = k.waffe ?? 'klinge'): Waffe {
-  return k.werkstatt?.[art] ?? WAFFEN[art];
+  const waffe = k.werkstatt?.[art] ?? WAFFEN[art];
+  return art === 'axt' && k.werte.holzhacken ? holzhacken(waffe) : waffe;
 }
 
 /** Welcher Schlag käme jetzt bei `art`? Kette, Laufangriff, schwer — aus der Waffe. */
@@ -1359,6 +1383,10 @@ export function schrittKaempfer(k: Kaempfer, dt: number, schiebe?: Schieber, erh
   }
 
   k.zeit += dt;
+  // Auch 52 · 1/60 s kann knapp vor Bild 104 der schweren Axt
+  // liegen. Nur den numerischen Rest am Aufnahmefenster beseitigen.
+  if (w.holzhacken && k.phase === 'vorlauf' && k.schlag.clip?.startsWith('Auf_Axt_')
+      && Math.abs(k.zeit-k.schlag.vorlauf) < 1e-12) k.zeit = k.schlag.vorlauf;
   // 96 · 1/120 s summiert sich knapp unter 0,8 s. Keine zusätzliche
   // Sperre für den Puffer und kein zu spät beginnendes Schutzfenster.
   if (k.phase === 'schritt' || (k.phase === 'rolle' && w.rolle.bremsen)) {

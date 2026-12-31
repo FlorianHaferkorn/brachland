@@ -2,6 +2,10 @@
   "id": "axt",
   "name": "Axt",
   "haltung": "Axt_Stand",
+  "kimodo": {
+    "leicht": { "clip": "Auf_Axt_Hieb", "quelle": "80_71", "start": 432, "vorlauf": 84, "aktiv": 12, "erholung": 18, "schritt": 0, "bremsanteil": 0.2 },
+    "schwer": { "clip": "Auf_Axt_Schwer", "quelle": "79_01", "start": 22, "vorlauf": 104, "aktiv": 25, "erholung": 78, "schritt": 0 }
+  },
   "leicht": [
     {
       "name": "Axthieb",

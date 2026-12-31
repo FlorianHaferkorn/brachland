@@ -1760,7 +1760,7 @@ import { sprungweg } from '../src/spieler/tempo.js';
 import { baueGriff, GREIFT } from '../src/kampf/griff.js';
 import { legeAnHeldHand, gleiteAmStiel } from '../src/kampf/waffenhand.js';
 import { feinePfad } from '../src/kampf/waffenfein.js';
-import { loeseBlock, ruesteAus, setzeBlockAn, setzeSchlagAn, WAFFEN, type WaffenArt } from '../src/kampf/echtzeit.js';
+import { gefuehrteWaffe, loeseBlock, ruesteAus, setzeBlockAn, setzeSchlagAn, WAFFEN, type WaffenArt } from '../src/kampf/echtzeit.js';
 
 const knoten = ['hand_l','hand_r','foot_l','foot_r','calf_l','calf_r','lowerarm_l','lowerarm_r','Head','spine_03',
   'ball_l','ball_r','thigh_l','thigh_r','upperarm_l','upperarm_r'];
@@ -1787,7 +1787,7 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
   const last = new Kimodowaffe(figur), wechsel = new Kimodowechsel(figur);
   const fuehrung=waffe && anlauf && !springen?new Kimodofuehrung(figur):undefined;
   const haende = ['l','r'].map(s=>new Handschwung(kn('hand_'+s),FIGUR.nachschwung.hand));
-  const s = neuerKaempfer('Test',SPIELERIN,0,0), welt = {spielerin:s,gegner:[],ziel:null};
+  const s = neuerKaempfer('Test',waffe==='axt'?KIMODO_SPIELERIN:SPIELERIN,0,0), welt = {spielerin:s,gegner:[],ziel:null};
   const halter = new T.Group();
   if (modell) halter.add(modell);
   legeAnHeldHand(halter); kn('hand_r').add(halter);
@@ -1802,7 +1802,7 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     fuehrung?.loese(); sprung.loese(); wechsel.loese(); griff?.loese();
     if (!springen && waffe && i===0) { assert.ok(setzeBlockAn(s)); assert.equal(s.phase,'block'); assert.equal(s.zeit,0); }
     if (!springen && waffe && i===32) loeseBlock(s);
-    if (!springen && waffe && i===65 && (leicht || waffe==='klinge')) assert.ok(setzeSchlagAn(s,leicht?WAFFEN[waffe].schlag:WAFFEN.klinge.schwer));
+    if (!springen && waffe && i===65 && (leicht || waffe==='klinge')) assert.ok(setzeSchlagAn(s,leicht?gefuehrteWaffe(s,waffe).schlag:WAFFEN.klinge.schwer));
     if (waffe) simuliere(welt,dt);
     if (!i) anlaufweg=-gruppe.position.z;
     const anlaufTempo = Math.abs(v.z);
@@ -1835,8 +1835,10 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     if (halt) k.merkeStand(stand.zeit);
     const neu:Bewegungsart = bild?'luft':abfangen?'landung':probe?'gang':halt?'stand':s.phase==='block'?'block':'hieb';
     const ziel = probe ?? halt ?? abfangen ?? bank(bild ? luftClip(bild,FIGUR.sprung) : neu==='block' ? deckung : s.schlag.clip!);
+    const holz:boolean=neu==='hieb' && ziel.getClip().name.startsWith('Auf_Axt_');
     if (a!==ziel) {
-      tr.wechsel(kimodoDauer(art,neu,uebergangsDauer(art,neu,FIGUR.uebergang),!!probe));
+      const dauer=holz?FIGUR.kimodo.bereit.wechsel:uebergangsDauer(art,neu,FIGUR.uebergang);
+      tr.wechsel(kimodoDauer(art,neu,dauer,!!probe));
       if (!probe && a?.getClip().name.startsWith('Kim_Antritt'))
         tr.ausAntritt(neu==='luft' && luft.absprung ? anlaufTempo : undefined);
       mixer.stopAllAction(); a=ziel.reset().play();
@@ -1877,9 +1879,9 @@ const folge9 = (anlauf:number, waffe?:WaffenArt, deckung='Klinge_Block', modell?
     if(probe) fuehrung?.lies(false,true);
     last.schritt(dt,frei || erholung!==undefined ? waffe:undefined,halter,lage.huefte,!!probe,boden,erholung,k.sprintAnteil,false,fuehrung?tempo:0,k.clip??'');
     tr.ende();
-    if (waffe==='axt' && !(probe && fuehrung)) gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
-    let links=griff?.schritt(!!(probe && fuehrung));
-    wechsel.schritt(dt,art,waffe,s.phase==='aktiv',bahn && !soll,!!sprung.landeballen);
+    if (!holz && waffe==='axt' && !(probe && fuehrung)) gleiteAmStiel(halter,kn('hand_r'),kn('hand_l'),.58,GREIFT);
+    let links=griff?.schritt(!!(probe && fuehrung),holz);
+    wechsel.schritt(dt,art,waffe,s.phase==='aktiv',bahn && !soll,!!sprung.landeballen,holz);
     sprung.ausgleich();
     if(i<=60) tragen?.bild(i < -2 ? '' : anlauf?'Laufsprung':'Standsprung',i,probe?tempo:0,boden);
     if(phasenprobe && i>=-1) phasenbild(i===-1);

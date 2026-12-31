@@ -196,6 +196,20 @@
   "quelle": "node tools/aufnahmeclips.mjs --sprung, Beleg .cache/referenz/cmu-sprung/QUELLEN.md. Geladen mit Flos Ja am 27.12.2026."
  },
  {
+  "datei": "held/held-clips-sprung.glb → Auf_Axt_Hieb, Auf_Axt_Schwer (D1463, nur ?kimodo=1)",
+  "rolle": "CMU 80_71 Bilder 432–546 und 79_01 Bilder 22–229, einschließlich beider Grenzen. Bild 0 nach der T-Pose, 120 Hz. Segmentrichtungen, Becken und Hände auf das Spielmaß übertragen, Vergleichsvektoren vor der Griffkorrektur, Fingergrundlage Idle (Quaternius, CC0). Meshopt, Rotationen 16 Bit.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/080 und data/079. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "Nutzung auch in verkauften Spielen erlaubt. Daten auch umgerechnet nicht als solche weiterverkaufen.",
+  "quelle": "Lokal mit Flos Ja vom 29.12.2026, .cache/referenz/cmu-axt/QUELLEN.md. Nur im Spielclip ausliefern. Bau mit node tools/aufnahmeclips.mjs --axt."
+ },
+ {
+  "datei": "held/held-clips-sprung.glb → Auf_Lauf09 (D1463, nur ?kimodo=1)",
+  "rolle": "CMU 09_04 [30,118) und 09_06 [16,104), nullbasiert bei 120 Hz. Zwei Doppelschritte, Beinlänge 0,876 m, T-Kalibrierung, 88 Schlüssel und Naht auf 1,40 s. Meshopt, Rotationen 16 Bit. Fingergrundlage Idle (Quaternius, CC0). Im Sprint kommen die Arme aus 104_53.",
+  "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/009. The data used in this project was obtained from mocap.cs.cmu.edu.",
+  "lizenz": "Frei nutzbar, auch im verkauften Spiel. Die Daten selbst auch umgerechnet nicht weiterverkaufen.",
+  "quelle": "Lokal mit Flos Ja vom 26.12.2026, .cache/referenz/cmu-lauf/QUELLEN.md. Einzelbau mit node tools/aufnahmeclips.mjs --lauf09, Gesamtbau mit --sprung."
+ },
+ {
   "datei": "held/held-clips-sprung.glb → Auf_Sprint (D1463, nur ?kimodo=1)",
   "rolle": "CMU 104_53, Doppelschritt [209,286) nullbasiert bei 120 Hz, Beinlänge 0,876 m, T-Kalibrierung, Übertragung aller Körpersegmente, Finger in Ruhe aus Idle (Quaternius, CC0). Schnitt mit zwölf überblendeten Bildern, Meshopt, Rotationen auf 16 Bit quantisiert.",
   "autor": "Carnegie Mellon University Graphics Lab Motion Capture Database, BVH von Bruce Hahne (cgspeed), [Kopie](https://github.com/una-dinosauria/cmu-mocap) unter data/104. The data used in this project was obtained from mocap.cs.cmu.edu.",

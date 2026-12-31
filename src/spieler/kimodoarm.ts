@@ -513,12 +513,12 @@ export class Kimodoarm {
   }
 
   /** Freie Spur. Kein Griffziel, keine Abstands- oder Haltungsvorgabe. */
-  aufnahme(dt:number,jacke:Kimodojacke|false=jackeAmRig(this.figur)) {
+  aufnahme(dt:number,jacke:Kimodojacke|false=jackeAmRig(this.figur),hieb=false) {
     this.pruefeSeite(false);
     this.spitze.setScalar(0);
     this.griff.setScalar(0);
     this.lies();
-    this.stelle(dt,false,false,false);
+    this.stelle(dt,false,hieb,false);
     if(jacke) this.stoff(jacke);
   }
 

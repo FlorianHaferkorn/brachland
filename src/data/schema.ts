@@ -2062,7 +2062,7 @@ export const Figurlaufzeit = z.object({
       seit: z.number().positive().max(.45), vor: z.number().positive().max(.3), tief: z.number().positive().max(.55),
       neigung: z.object({ klinge: grad(65), axt: grad(70), speer: grad(15) }).strict(),
       halbwert: sek(.1), weg: z.number().positive().max(1), wechsel: sek(.3),
-      auslauf: z.number().min(.25).max(.4), grenze: z.number().positive().max(7.2), warum: z.string().min(1),
+      auslauf: z.number().min(.25).max(.4), weichGrad: z.number().min(0).max(5), grenze: z.number().positive().max(7.2), warum: z.string().min(1),
     }).strict(),
     antritt: z.object({
       aufschub: sek(.03), hubBeschleunigung: z.number().positive().max(150),
@@ -2917,11 +2917,28 @@ export const WaffenSchlag = SchlagKern.extend({
 }).strict();
 export type WaffenSchlag = z.infer<typeof WaffenSchlag>;
 
+// D1463 · Bild 0 folgt auf die T-Pose. Die drei Dauern zählen Intervalle bei 120 Hz.
+const Holzschlag = z.object({
+  clip: z.string().min(1),
+  quelle: z.enum(['80_71', '79_01']),
+  start: z.number().int().nonnegative(),
+  vorlauf: z.number().int().positive(),
+  aktiv: z.number().int().positive(),
+  erholung: z.number().int().positive(),
+  schritt: z.literal(0).describe('Meter Vorschritt bei stehenden Füßen'),
+}).strict();
+
 export const WaffenDaten = z.object({
   id: z.enum(['klinge', 'axt', 'speer']),
   name: z.string(),
   /** Kampfhaltung im Stand (Clip). */
   haltung: z.string(),
+  kimodo: z.object({
+    leicht: Holzschlag.extend({
+      bremsanteil: z.number().min(0).max(.2).describe('Anteil der Temporeduktion unmittelbar vor dem Aufschlag'),
+    }),
+    schwer: Holzschlag,
+  }).strict().optional(),
   /** Leichte Kette; der erste ist der Grundschlag. */
   leicht: z.array(WaffenSchlag).min(1),
   schwer: WaffenSchlag,

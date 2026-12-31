@@ -51,6 +51,7 @@ const HALTUNG: Record<string, { schraeg: number; rollt: number }> = {
  */
 const BEQUEM = { daumen: 0.2, klein: 0.42, beugen: 0.6, drehen: 1.3, schulter: 1.1 };
 
+const _rahmen = new THREE.Matrix4();
 const gerichtet = new WeakSet<THREE.Skeleton>();
 /**
  * Die Männerkleidung wurde für ein anderes Skelett gebaut (`heldbau.py` `binde`): Ihre Fingergelenke liegen 2–4 cm vor den Knöcheln der Haut. Hier rücken
@@ -261,7 +262,7 @@ export interface Griff {
   /** Gibt dem Mixer die Bewegung des Clips zurück. */
   loese(): void;
   /** Liefert nach Mixer und Gleiten das Gewicht der linken Hand von 0 bis 1. */
-  schritt(einhaendig?:boolean): number;
+  schritt(einhaendig?:boolean, holz?:boolean): number;
   weg(): void;
 }
 
@@ -370,10 +371,32 @@ export function baueGriff(figur: THREE.Object3D, waffe: THREE.Object3D, art: str
       }
     },
     loese() { for (const t of alle) if (t.q.equals(t.gesetzt)) t.q.copy(t.frei); zurueck(); },
-    schritt(einhaendig=false) {
+    schritt(einhaendig=false, holz=false) {
       if (!waffe.visible || waffe.parent !== handR) { R.neu = true; if (L) L.neu = true; return 0; }
       for (const t of alle) t.frei.copy(t.q);
       lage.p.copy(waffe.position); lage.q.copy(waffe.quaternion);
+      if (holz && L && art==='axt') {
+        // CMU hat beide Armspuren. Keine Arm-IK aus den alten Waffenclips.
+        // +Y zum Ende, −X schneidet in der Ebene des Schlags von oben.
+        L.schraeg=R.schraeg=HALTUNG.axt.schraeg;
+        L.neu=R.neu=true;
+        const {r,l}=zusatz().lagen;
+        const punkt=(v:THREE.Vector3,h:Hand[])=>v.fromArray(h[0].ort).lerp(_v.fromArray(h[1].ort),R.schraeg);
+        punkt(_r,r);
+        handR.worldToLocal(L.hand.localToWorld(punkt(_l,l!))).sub(_r);
+        const vor=_u.fromArray(r[0].vorn).lerp(_v.fromArray(r[1].vorn),R.schraeg).normalize();
+        const abstand=_l.dot(vor);
+        // Beim Anlegen und bei abweichenden Körpermaßen führt vor dem
+        // Schließen die rechte Faust. Nie die Klinge zur freien Hand reißen.
+        if (_l.angleTo(vor)*FAUSTBREITE<.001) vor.copy(_l).normalize();
+        const quer=_v.set(1,0,0).applyQuaternion(figur.getWorldQuaternion(_q))
+          .applyQuaternion(handR.getWorldQuaternion(_qe).invert());
+        const y=_w.copy(vor).negate(),x=_e.crossVectors(y,quer).normalize();
+        waffe.quaternion.setFromRotationMatrix(_rahmen.makeBasis(x,y,quer.crossVectors(x,y)));
+        waffe.position.copy(_r).addScaledVector(y,Math.max(FAUSTBREITE,abstand)-sitz.ende*waffe.scale.y);
+        lage.pg.copy(waffe.position); lage.qg.copy(waffe.quaternion);
+        return 1;
+      }
       handR.updateWorldMatrix(true, false); waffe.updateWorldMatrix(true, false); waffe.getWorldQuaternion(_qW); waffe.getWorldPosition(pW); schub.set(0, 0, 0);
       // Griffstelle der rechten Hand am Stiel, wie im Clip.
       waffe.worldToLocal(_r.fromArray(g.r![0].ort).applyMatrix4(handR.matrixWorld)); const yR = _r.y;

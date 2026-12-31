@@ -98,7 +98,7 @@ export function kimodoBank(bestand: AnimationClip[], datei: Clipdatei, start: Cl
   lauf.userData.stuetzbahnen=stuetzbahnen(lauf,sprint,datei.scene);
   const neu=[...wechsel,antritt,rechts,lauf,sprint].map(c=>gelenkclip(c,datei.scene));
   // Diese Spuren liegen während der Ein- und Ausblendung unter dem CMU-Sprung.
-  const grund=bestand.map(c=>/^Koerper_(Sprung|Landung)_/.test(c.name) ? gelenkclip(c,datei.scene) : c);
+  const grund=bestand.filter(c=>c.name!=='Axt_Hieb' && c.name!=='Axt_Schwer').map(c=>/^Koerper_(Sprung|Landung)_/.test(c.name) ? gelenkclip(c,datei.scene) : c);
   return kimodoHaende([...grund, ...neu, ...spruenge], STANDCLIP);
 }
 

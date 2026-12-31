@@ -60,7 +60,7 @@ function griffpunkt(griff:Griff,hand:THREE.Object3D) {
   return griff.waffe.worldToLocal(hand.localToWorld(p));
 }
 const arten = ['klinge','axt','speer'] as const;
-type Vorher={sprintzeit?:number;griff?:Griff;lauf:number;ober:number;elle:number;stielgriff:boolean;blatt:THREE.Quaternion[];finger:THREE.Quaternion[];ort:THREE.Vector3;lage:THREE.Quaternion};
+type Vorher={clipzeit?:number;sprintzeit?:number;griff?:Griff;lauf:number;ober:number;elle:number;stielgriff:boolean;blatt:THREE.Quaternion[];finger:THREE.Quaternion[];ort:THREE.Vector3;lage:THREE.Quaternion};
 type Bild = (bewegung:string, waffe:WaffenArt|'ohne', nr:number, wurzel:THREE.Object3D,
   art:Bewegungsart, blick:number, phase:string, tritt:boolean, tempo:number, clip:string,
   handwaffe:WaffenArt|undefined, ruhe:Record<string,THREE.Quaternion>,roh:Vorher,fokus:THREE.Vector3|null) => void;
@@ -177,13 +177,32 @@ function pruefeArme(p:ReturnType<typeof armprobe>,melde:Meldung) {
 // ellbogen.py zieht die mitbewegte Schultermitte von beiden Orten ab.
 // Die Schwenkebene ohne Eigendrehung zur nächsten Armachse mitnehmen.
 // Das Scharnier bleibt auch bei gestrecktem Arm definiert.
+// Grenze für den schweren Holzschlag. CMU 79_01 kehrt selbst öfter um
+// als zweimal, gezählt mit demselben Zähler an der unveränderten Aufnahme.
+const wechselGrenze={l:2,r:2};
+function zaehleAufnahme(rig:THREE.Object3D,clips:THREE.AnimationClip[]) {
+  const clip=clips.find(c=>c.name==='Auf_Axt_Schwer')!;
+  const mixer=new THREE.AnimationMixer(rig),folge=armfolge();
+  const a=mixer.clipAction(clip); a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.play();
+  const gezaehlt={l:0,r:0};
+  for(let i=0;i<=Math.round(clip.duration/dt);i++) {
+    mixer.setTime(Math.min(clip.duration,i*dt)); rig.updateMatrixWorld(true);
+    folge(armprobe(rig,false),rig,i?'aktiv':'vorlauf',undefined,false,(merkmal,wert)=>{
+      if(merkmal==='Richtungswechsel l') gezaehlt.l=wert;
+      if(merkmal==='Richtungswechsel r') gezaehlt.r=wert;
+    });
+  }
+  mixer.stopAllAction();
+  for(const s of ['l','r'] as const) wechselGrenze[s]=Math.max(2,gezaehlt[s]);
+  console.log('Richtungswechsel in der Aufnahme Auf_Axt_Schwer',gezaehlt);
+}
 function armfolge() {
   const seiten=(['l','r'] as const).map(s=>({
     s,elle:new THREE.Vector3(),hand:new THREE.Vector3(),achse:new THREE.Vector3(),
     normal:new THREE.Vector3(),winkel:0,min:0,max:0,sinn:0,wechsel:0,
   }));
   let zuletzt='',gefasst=false,faustZu=false,bekannt=false;
-  return (pose:ReturnType<typeof armprobe>,scene:THREE.Object3D,phase:string,griff:Griff,zu:boolean,melde:Meldung)=>{
+  return (pose:ReturnType<typeof armprobe>,scene:THREE.Object3D,phase:string,griff:Griff|undefined,zu:boolean,melde:Meldung,clip='')=>{
     const neu=phase==='vorlauf' && zuletzt!==phase;
     if(neu) faustZu=gefasst=false;
     if(!pose.ausholen) {
@@ -211,10 +230,11 @@ function armfolge() {
           if(t.sinn) t.wechsel++;
           t.min=t.max=w; t.sinn=sinn;
         }
-        melde('Richtungswechsel '+t.s,t.wechsel,2);
+        melde('Richtungswechsel '+t.s,t.wechsel,clip==='Auf_Axt_Schwer'?wechselGrenze[t.s]:2);
       }
       t.achse.copy(achse); t.normal.copy(normal);
     }
+    if(!griff) { zuletzt=phase; bekannt=true; return; }
     // Neben dem Greifbefehl die tatsächlichen Finger gegen die
     // verformte Griffpose prüfen, einschließlich der Filmfolgen.
     const [a,b]=griff.kimodoLagen.l!;
@@ -342,6 +362,7 @@ export async function anatomielauf(bild:Bild, vorher=false, tragen=false, aufnah
   const heldClips = [...kimodoBank(bestand, await lade('held-clips-kimodo') as unknown as Datei,
     await lade('held-clips-antritt') as unknown as Datei,(await lade('held-clips-sprung')).animations),
     ...(await lade('held-clips-schritt')).animations];
+  zaehleAufnahme(scene.clone(),heldClips);
   if(!vorher && process.argv.includes('--clip')) pruefeClips(scene.clone(),heldClips);
   // b1e24f6d: beim Antritt und im Lauf waren die Fingerkanäle des
   // Sprints aktiv, beim Auf_*-Rückfall die unbearbeiteten Aufnahmespuren.
@@ -515,7 +536,7 @@ export async function anatomielauf(bild:Bild, vorher=false, tragen=false, aufnah
       ...(waffe==='axt'||waffe==='klinge'?[{name:'kz_lauf',bilder:216,ziehenAb:6,laufAb:24,lauf:216,tempo:GEHEN}]:[]),
       // la2.png Zeilen 1 und 3, 2 bzw. 3, J und I bei 3,2 s.
       ...(waffe==='axt'||waffe==='speer'?[{name:'kz_lang',bilder:300,ziehenAb:18,leichtAb:90,schwerAb:192}]:[])];
-    const vergleich=[...probe.slice(2,4),...freiPlaene.filter(p=>p.sektor!==undefined || p.name==='sprung')];
+    const vergleich=[...probe.slice(2,4),...(waffe==='axt'?[probe[probe.length-1]]:[]),...freiPlaene.filter(p=>p.sektor!==undefined || p.name==='sprung')];
     for (const plan of aufnahme ? vergleich : tragen ? probe : waffe==='ohne' ? [...freiPlaene,schraegerSprung] : [...freiPlaene,...kampfPlaene]) {
       const schraeg = plan===schraegerSprung;
       const kurs = schraeg ? Math.PI/3 : 0;
@@ -592,6 +613,7 @@ export async function anatomielauf(bild:Bild, vorher=false, tragen=false, aufnah
         gruppe.updateMatrixWorld(true);
         const [art,clip,clipzeit,scheitel]=lies();
         if(aufnahme) {
+          roh.clipzeit=clipzeit;
           roh.sprintzeit=k.sprintAnteil>=1-1e-6 && k.cmu?k.zeit:undefined;
           bild(name,waffe,i,scene,art,tritt ? s.schrittBlick! : sw.laufwinkel,s.phase,tritt,sw.tempo,clip,gezogen ? waffe:undefined,bindung,roh,fokus);
           continue;
@@ -649,9 +671,9 @@ export async function anatomielauf(bild:Bild, vorher=false, tragen=false, aufnah
           }
           pruefeArme(pose,melde);
           if(mitArmen)
-            folge(pose,scene,s.phase,roh.griff!,roh.stielgriff,melde);
+            folge(pose,scene,s.phase,roh.griff!,roh.stielgriff,melde,clip);
           // Foto 6 am Durchzug, zusätzlich zur allgemeinen Höhengrenze.
-          if(waffe==='axt' && (name==='kz_hieb'||name==='kz_lang') && i===116) {
+          if(waffe==='axt' && (name==='kz_hieb'||name==='kz_lang') && i===90+Math.round(s.schlag.vorlauf/dt)+1) {
             assert.ok(roh.stielgriff && s.phase==='aktiv','Axt in beiden Händen');
             assert.ok(pose.l.hub<0 && pose.r.hub<0,'Foto 6, beide Ellbogen unter der Schulter');
           }

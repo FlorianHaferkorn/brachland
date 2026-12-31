@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
+import { hiebClipzeit } from '../src/figur/kette.js';
 /**
  * BRACHLAND — Kampftor: die Zahlen, die kein Bild zeigt (ADR-0007, Stufe 1)
  *
@@ -17,7 +19,7 @@ import {
   SPIELERIN, KIMODO_SPIELERIN, rollenweg, unverwundbar, UEBUNGSGEGNER, SCHRITT, ZIELEN,
   neuerKaempfer, setzeSchlagAn, setzeRolleAn, kannSchlagen, kannRollen,
   imBogen, loeseTreffer, schrittKaempfer, simuliere, waehleZiel, blickAuf, vorwaerts,
-  WAFFEN, ruesteAus, wechsleZiel, KEILER, GRATHORN, WOLF,
+  WAFFEN, WAFFEN_DATEN, gefuehrteWaffe, ruesteAus, wechsleZiel, KEILER, GRATHORN, WOLF,
   puffere, naechsterSchlag, setzeBlockAn, loeseBlock, kannBlocken, WEGELAGERER, DECKUNG_KOSTEN, type Linie, PARADE, PARADE_BETAEUBT, BLOCK, PUFFER, KOMBO_AB, KOMBO_FENSTER, WURF_SPERRE, LADUNG, FLUT, funkenFaktor, TREFFERSTOPP, STOSS_DAUER, type Schlag,
   type Kaempfer, type Kampfwelt, type Treffer,
 } from '../src/kampf/echtzeit.js';
@@ -826,6 +828,69 @@ let kettenWerte = '';
     pruefe('jeder leichte Axtschlag holt länger aus als sein Klingen-Gegenstück',
       ax.every((x, i) => x.vorlauf > kl[i].vorlauf));
     kettenWerte = `Klinge ${f3(k.dps)} Schaden/s, ${f3(k.hps)} Haltung/s · Axt ${f3(a.dps)} / ${f3(a.hps)}`;
+  }
+}
+
+// D1463 · Unabhängige Referenz vor dem Einbau der Holzschläge (8414e36c).
+{
+  const alt = neuerKaempfer('s', SPIELERIN, 0, 0);
+  ruesteAus(alt, 'axt');
+  const axt = gefuehrteWaffe(alt);
+  pruefe('Vorgabe verwendet die bisherige Axt', axt === WAFFEN.axt && alt.schlag === axt.leicht[0]);
+  const werte = (s: Schlag) => [s.name, s.clip, s.linie, s.vorlauf, s.aktiv, s.erholung, s.reichweite, s.halbwinkel,
+    s.schaden, s.haltungsschaden, s.kosten, s.nachdrehen, s.schritt, s.rueckstoss, s.standfest, s.wirft, s.hieb?.scheitel, s.hieb?.durchzug];
+  pruefe('Vorgabe behält alle vier Axtschläge bitgenau', isDeepStrictEqual([...axt.leicht, axt.schwer, axt.lauf].map(werte), [
+    ['Axthieb', 'Axt_Hieb', 'oben', .3, .23, .55, 2.9, 40*GRAD, 36, 52, 30, 3, .25, .3, true, .4, 12/24, 16/24],
+    ['Querhieb', 'Axt_Quer', 'rechts', .26, .24, .42, 2.9, 95*GRAD, 34, 46, 28, 3, .3, .3, true, .4, 10/24, 15/24],
+    ['Spalthieb', 'Axt_Schwer', 'oben', .87, .21, .7, 3, 40*GRAD, 60, 80, 42, 2, .5, .6, true, undefined, 20/24, 25/24],
+    ['Laufhieb', 'Axt_Lauf', 'rechts', .12, .24, .6, 3, 55*GRAD, 40, 55, 30, 2, 1.6, .5, undefined, undefined, 7/24, 11/24],
+  ]));
+
+  for (const art of ['leicht', 'schwer'] as const) {
+    const s = neuerKaempfer('s', KIMODO_SPIELERIN, 0, 0);
+    ruesteAus(s, 'axt');
+    const vorlage = WAFFEN_DATEN.axt.kimodo[art];
+    const original = art === 'leicht' ? axt.schlag : axt.schwer;
+    const schlag = naechsterSchlag(s, art).schlag;
+    const kontakt = art === 'leicht' ? 516 : 126;
+    const aufschlag = kontakt - vorlage.start;
+    const dauer = (aufschlag + vorlage.aktiv + vorlage.erholung) / 120;
+    pruefe(art + ': Zeit und Stand aus der Aufnahme, Wirkung unverändert', isDeepStrictEqual(schlag, {
+      ...original, clip: vorlage.clip, vorlauf: aufschlag/120, aktiv: vorlage.aktiv/120, erholung: vorlage.erholung/120,
+      hieb: { scheitel: aufschlag/120, durchzug: aufschlag/120 + vorlage.aktiv/120 }, schritt: 0,
+    }));
+    const uhr = Array.from({ length: aufschlag + 1 }, (_, i) =>
+      120 * hiebClipzeit('vorlauf', i/120, schlag, { ...schlag.hieb!, dauer }, false, KOMBO_AB));
+    pruefe(art + ': Quellbild 0 bis Aufschlag, stetig vorwärts mit höchstens 1,2-fachem Tempo',
+      uhr[0] === 0 && Math.abs(uhr[aufschlag] - aufschlag) < 1e-9 &&
+      uhr.slice(1).every((bild, i) => bild > uhr[i] && bild - uhr[i] <= 1.2));
+    pruefe(art + ': nur der leichte Hieb bremst vor dem Kontakt',
+      art === 'leicht' ? uhr[aufschlag] - uhr[aufschlag - 1] < 1
+        : uhr.every((bild, i) => Math.abs(bild - i) < 1e-9));
+    const { g } = paar(2);
+    const welt = { spielerin: s, gegner: [g], ziel: null, friedlich: true };
+    puffere(s, art);
+    let getroffen = false;
+    for (let bild = 1; bild <= aufschlag + 1; bild++) {
+      if (!simuliere(welt, SCHRITT).length) continue;
+      const zeit = hiebClipzeit('aktiv', s.zeit, s.schlag, { ...s.schlag.hieb!, dauer }, false, KOMBO_AB);
+      getroffen = s.phase === 'aktiv' && Math.abs(bild - aufschlag) <= 1
+        && Math.abs(vorlage.start + zeit*120 - kontakt) <= 1 + 1e-9;
+      break;
+    }
+    pruefe(art + ': Schaden und Aufschlag höchstens ein Quellbild auseinander', getroffen);
+    pruefe(art + ': kein Vorschritt beim Holzhacken', s.x === 0 && s.z === 0);
+    if (art === 'leicht') {
+      puffere(s, 'leicht');
+      for (let i = 0; i < 120 && s.schwung < 2; i++) simuliere(welt, SCHRITT);
+      pruefe('Gepufferter Folgeschlag bleibt der Querhieb', s.schwung === 2 && s.schlag === axt.leicht[1]);
+    }
+    const werk = { ...axt, schwer: { ...axt.schwer, schaden: 75, vorlauf: 1 } };
+    s.werkstatt = { axt: werk };
+    const gebaut = gefuehrteWaffe(s);
+    pruefe('Werkstück behält seinen Schaden und benutzt die Zeit der Aufnahme',
+      gebaut.schwer.schaden === 75 && gebaut.schwer.vorlauf === WAFFEN_DATEN.axt.kimodo.schwer.vorlauf / 120
+      && gebaut.lauf === axt.lauf && werk.schwer.vorlauf === 1);
   }
 }
 

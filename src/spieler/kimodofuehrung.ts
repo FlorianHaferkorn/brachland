@@ -99,6 +99,9 @@ export class Kimodofuehrung {
   private gefasst=false;
   private nachlauf=0;
   private griffzeit=0;
+  // Zeit im Holzschlag und das anschließende Lösen der linken Hand.
+  private schlagzeit=0;
+  private nachschlag=false;
   private zuletzt?:WaffenArt;
   private gesetzt?:Object3D;
   private readonly clipLage=new Q();
@@ -235,7 +238,7 @@ export class Kimodofuehrung {
   get aktiv() {return !!this.gesetzt;}
 
   schritt(griff:Griff|undefined,art:WaffenArt|undefined,tragen:boolean,gier:number,schwung:Kimodowaffe['armschwung'],links:number,
-    dt:number,arbeit:boolean,hieb:boolean,vorlauf:number,aktiv:boolean) {
+    dt:number,arbeit:boolean,hieb:boolean,vorlauf:number,aktiv:boolean,holzschlag=false) {
     this.seitenweg=0;
     this.trenne=false;
     this.freiLinks=tragen && this.gang;
@@ -285,6 +288,38 @@ export class Kimodofuehrung {
     const lagen=griff.kimodoLagen;
     const kampf=Math.min(griff.schraegRechts,schraeg(lagen.r,A.tragen.schraeg));
     const linksSchraeg=lagen.l?Math.min(griff.schraegLinks,schraeg(lagen.l,A.tragen.schraeg)):0;
+    if(holzschlag && lagen.l) {
+      // Die Griffpunkte wurden mit dem Clip geschlossen. Nur die
+      // Gelenkgrenzen der Überblendung und die wirkliche Haut nachführen.
+      this.anteil=this.drall=this.hiebzeit=0;
+      R.folgt=false;
+      this.schlagzeit+=dt;
+      this.nachschlag=true;
+      const angekommen=this.schlagzeit>=w.wechsel-1e-6;
+      R.zweiterGriff=0;
+      R.aufnahme(dt,false,true);
+      L.aufnahme(dt,false,true);
+      // Die Blende führt Arme und Axt getrennt, die Faust passt dazu
+      // nur in der Schar ihrer Griffschrägen.
+      const f=angekommen?kampf:this.fasse(waffe,lagen.r);
+      const p=waffe.worldToLocal(L.hand.b.localToWorld(zuHand(ort,lagen.l,linksSchraeg)));
+      const radius=A.waffenarm.radius.axt;
+      const weg=A.finger.tempo*GRAD*dt*Math.cos(A.finger.spreizen*GRAD);
+      this.oeffnen=1;
+      const nah=Math.hypot(p.x,p.z)*waffe.scale.y;
+      // Zwischen Querhieb und Aufnahme verdrehen sich Hand und Stiel um
+      // bis zu 36 Grad. Die linke Hand löst sich deshalb am Anfang und
+      // fasst nach der Blende einmal neu.
+      this.gefasst=angekommen && nah<=radius;
+      if(this.gefasst) {
+        griff.finger(f,linksSchraeg,1,1,weg,true);
+        this.gefasst=this.kontakt.frei(L,waffe,radius,p);
+      }
+      griff.finger(f,linksSchraeg,Number(this.gefasst),1,weg);
+      if(!this.gefasst && nah<2*A.tragen.faust)this.kontakt.frei(L,waffe,radius);
+      return Number(this.gefasst);
+    }
+    this.schlagzeit=0;
     if(this.ausweichspur) {
       // Die Aufnahme trägt die Arme, nur die Finger an den Griff legen.
       const ort=zuHand(punkt,lagen.r,griff.schraegRechts).sub(waffe.position).dot(kante.copy(y).applyQuaternion(waffe.quaternion));
@@ -489,8 +524,12 @@ export class Kimodofuehrung {
     else this.nachlauf=Math.max(0,this.nachlauf-dt);
     const fest=tragen && (an===1 || art==='speer' && !this.nachlauf);
     if(linksLage && !tragen) R.ziel.copy(clipspitze);
+    // Nach dem Holzschlag ist die linke Hand frei. Beide Arme einzeln
+    // zurückführen, der Zweihandlöser würde die Schulter versetzen.
+    if(links>0 || hieb || fest) this.nachschlag=false;
+    const einzeln=fest || this.nachschlag;
     R.pruefeSeite(false);
-    if(fest || !linksLage) {
+    if(einzeln || !linksLage) {
       R.stelle(dt,arbeit && !lauf,hieb,an<1 && !lauf,0,art==='speer' && !lauf);
       this.seitenwinkel=an===1 || lauf ? R.trageEbene(quer.copy(x).applyQuaternion(kurs),this.seitenwinkel,dt) : 0;
       if(ziehen && willTragen && an===1 && !lauf) {
@@ -516,7 +555,7 @@ export class Kimodofuehrung {
       this.blatt(waffe,hieb,vorlauf,dt);
       return 0;
     }
-    if(linksLage && (!fest || links>0)) {
+    if(linksLage && (!einzeln || links>0)) {
       zuHand(L.spitze,linksLage,linksSchraeg);
       L.schaft.fromArray(linksLage[0].vorn).lerp(quer.fromArray(linksLage[1].vorn),linksSchraeg).normalize();
       L.griff.copy(L.schaft).multiplyScalar(A.tragen.faust).add(L.spitze);
@@ -572,6 +611,19 @@ export class Kimodofuehrung {
     this.gefasst=!!schluss;
     this.blatt(waffe,hieb,vorlauf,dt);
     return schluss;
+  }
+
+  // Den Stiel in die rechte Faust legen, Rückgabe ist deren Schräge.
+  private fasse(waffe:Object3D,rechts:Griff['lagen']['r']) {
+    kante.copy(y).applyQuaternion(waffe.quaternion);
+    const f=schraeg(rechts,Math.min(A.tragen.schraeg,Math.asin(MathUtils.clamp(-kante.y,-1,1))/GRAD));
+    zuHand(punkt,rechts,f);
+    achse.fromArray(rechts[0].vorn).lerp(quer.fromArray(rechts[1].vorn),f).normalize().negate();
+    const stelle=punkt.dot(kante)-waffe.position.dot(kante);
+    waffe.quaternion.premultiply(q.setFromUnitVectors(kante,achse));
+    waffe.position.copy(punkt).addScaledVector(achse,-stelle);
+    waffe.updateMatrixWorld(true);
+    return f;
   }
 
   // Erst nach der Hautprüfung. Die Projektion des relativen Quaternions
