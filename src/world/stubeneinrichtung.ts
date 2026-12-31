@@ -112,7 +112,7 @@ function mantel(b: Stubenbau, x: number, y: number, lang: number, farbe: number)
   const punkt = (u: number, v: number): [number, number, number] => {
     const w = u * Math.PI * 2, weit = v < .16 ? .03 + .16 * Math.sin(v / .16 * Math.PI / 2) : .19 + .05 * v;
     const falte = .02 * v * Math.sin(7 * w + 2 * v) + .012 * v * Math.sin(13 * w), dick = .03 + .045 * Math.min(1, v * 4);
-    return [x + (weit + falte) * Math.cos(w), y - v * lang - .01 * Math.sin(3 * w) * v, Math.max(.006, .055 + (dick + falte) * Math.sin(w))];
+    return [x + (weit + falte) * Math.cos(w), y - v * lang - .01 * Math.sin(3 * w) * v, Math.max(.032, .055 + (dick + falte) * Math.sin(w))];
   };
   b.teil(tuch, bahn(72, 24, punkt), 0, 0, 0).name = 'Mantel';
   for (const s of [-1, 1]) b.teil(tuch, bahn(24, 16, (u, v) => {
@@ -425,13 +425,13 @@ type Raumbau = (b: Stubenbau, rechts: (tu: () => void) => void) => Stellplatz[];
 export const RAEUME: Record<string, Raumbau> = {
   /** „Bis zur Kante da vorn ist es mein Revier.“ Karte mit rotem Strich, Fernglas am Fenster, Rehkronen, alles griffbereit. */
   'dorf-foerster': (b, rechts) => {
-    const tisch = 2 * KISTE + .04;
+    const tisch = 2 * KISTE + .056;
     stelle(b, [.98, 0, -1.72], 0, () => tuerblatt(b, tisch, 1.72, .72));
     laterne(b, .6, tisch, -1.72); fernglas(b, 1.12, tisch, -1.56, .5); buecher(b, 1.5, tisch, -1.78, [0x4a5a45, 0x6b4a35, 0x8a7d62], .2);
-    stelle(b, [.86, 0, -.72], .3, () => kabeltrommel(b)); stiefel(b, 1.62, -1.12, -.5);
+    stelle(b, [.86, 0, -.72], .3, () => kabeltrommel(b)); stiefel(b, 1.575, -1.12, -.5);
     scheibenflicken(b, -1, 1, ['PA4187', 'HE2059', 'LA7312', 'PE845']); pritsche(b, 2.12, -1.05, 0x8d9a7c);
-    rechts(() => { haken(b, -.75, .1, 1.72, 3); mantel(b, -.28, 1.72, .92, 0x6a7356); seil(b, .02, 1.72, .11); karte(b, .6, 1.34); gehoern(b, .36, 1.78, 1.1); gehoern(b, .62, 1.8, 1.25); gehoern(b, .9, 1.78, 1); });
-    return [['kiste', .42, 0, -1.72], ['kiste', .42, KISTE, -1.72, .06], ['kiste', 1.54, 0, -1.72], ['kiste', 1.54, KISTE, -1.72, -.05]];
+    rechts(() => { haken(b, -.75, .1, 1.72, 3); mantel(b, -.28, 1.72, .92, 0x6a7356); seil(b, .06, 1.72, .11); karte(b, .6, 1.34); gehoern(b, .36, 1.78, 1.1); gehoern(b, .62, 1.8, 1.25); gehoern(b, .9, 1.78, 1); });
+    return [['kiste', .42, 0, -1.72], ['kiste', .42, KISTE, -1.72, .06], ['kiste', 1.31, 0, -1.72], ['kiste', 1.31, KISTE, -1.72, -.05]];
   },
   /** Sie zählt nachts die Tiere und schreibt jeden Morgen eine andere Zahl an die Wand. Sie kocht Sud: Ofen, Topf, Kräuter, Gläser. */
   'dorf-alte': (b, rechts) => {
@@ -449,31 +449,31 @@ export const RAEUME: Record<string, Raumbau> = {
     const tisch = 2 * KISTE + .012;
     schildplatte(b, 1.42, tisch, -1.72); fernglas(b, 1.36, tisch + .003, -1.64, -.4); flasche(b, 1.56, tisch + .003, -1.82);
     stelle(b, [.74, 0, -1.2], 2.2, () => autositz(b)); stiefel(b, 1.22, -1.05, .5); kanister(b, 1.98, 0, -1.98, .1, 0x7a3c30);
-    palettenbett(b, 2.12, -.72, 0x5f7486); scheibenflicken(b, 1, -1, ['A2075', 'EL931', 'UE4408', 'HA712']);
+    palettenbett(b, 2.085, -.56, 0x5f7486); scheibenflicken(b, 1, -1, ['A2075', 'EL931', 'UE4408', 'HA712']);
     rechts(() => { angeln(b, .1, 2.12, 2); netz(b, -.05, 1.84, 1, .62); laufrad(b, .82, 1.45); });
     return [['kiste', 1.42, 0, -1.72], ['kiste', 1.42, KISTE, -1.72, .08]];
   },
   /** Trägt Wasser vom Bach herauf: Eimer, Kanister, Flaschen, Wanne und die Schultertrage. Wäsche trocknet am Fenster. */
   'dorf-magd': (b, rechts) => {
     wandbrett(b, .94, .84, 1.3); for (const o of b.gruppe.children.slice(-5)) o.position.z -= 2.14;
-    for (let i = 0; i < 7; i++) flasche(b, .46 + i * .12, .84, -2.04 + i % 2 * .05);
-    wanne(b, 1.62, -1.5); kanister(b, .64, 0, -1.92, .1, 0x46607a); kanister(b, 1.02, 0, -1.94, -.1, 0xb0a890);
-    palettenbett(b, 2.14, -.3, 0x8a6a58); leine(b, [1.45, 2.12, -2.12], [2.52, 2.08, -.7], [[.22, .34, .5, 0xb3aa98], [.52, .3, .42, 0x8f9aa0], [.8, .32, .62, 0xa58a74]]);
+    for (let i = 0; i < 7; i++) flasche(b, .46 + i * .12, .84, -1.966);
+    wanne(b, 1.6, -1.56); kanister(b, .64, 0, -1.92, .1, 0x46607a); kanister(b, 1.02, 0, -1.94, -.1, 0xb0a890);
+    palettenbett(b, 2.085, -.24, 0x8a6a58); leine(b, [1.45, 2.12, -2.12], [2.52, 2.08, -.7], [[.22, .34, .5, 0xb3aa98], [.52, .3, .42, 0x8f9aa0], [.8, .32, .62, 0xa58a74]]);
     rechts(() => { trage(b, .62, 1.72); kennzeichen(b, .6, 1.17, .012, 'PAHU21', .01); });
     return [['eimer', .6, 0, -.86, .4], ['eimer', .96, 0, -1.14, 1.9]];
   },
   /** „Tor zu.“ Schlüssel, Werkzeug und Saatgut gehören ihr, und sie weiß von jedem Stück, wo es ist. Der Tisch kommt aus einem Büro. */
   'hof-tremmel': (b, rechts) => {
-    buerotisch(b, 1.1, -1.76); laterne(b, .58, .74, -1.8); buecher(b, 1.02, .74, -1.7, [0x3a3f4a, 0x5a3a30, 0x4b4a38], .1);
+    buerotisch(b, 1.1, -1.76); laterne(b, .58, .74, -1.8); buecher(b, 1.045, .74, -1.7, [0x3a3f4a, 0x5a3a30, 0x4b4a38], .1);
     sack(b, .8, .1, -.92, 0x9a8a68, .1); sack(b, .78, .29, -.94, 0x85785c, -.12); sack(b, .82, .47, -.9, 0xa39372, .2);
     // Regal längs der rechten Wand: Gläser mit Saatgut, Rechnungsbücher, Konserven.
-    for (const [i, f] of [0x8a6a3a, 0x59602f, 0xa08a5a, 0x6a4a2c, 0x7a7a4a].entries()) glas(b, 2.4, REGAL[4]!, -.26 + i * .13, f);
-    for (const [i, f] of [0x4a3a30, 0x2f3b45, 0x5b5a3c].entries()) buecher(b, 2.4, REGAL[3]!, -.2 + i * .3, [f, 0x6f6450, f], 1.4);
-    for (let i = 0; i < 7; i++) { const z = -.28 + i * .11; if (i !== 3) { b.walze(lack(b, 0x9a9a94, .4, .6), 2.4, REGAL[2]! + .055, z, .042, .042, .11, 18); b.walze(lack(b, i % 2 ? 0x7a3c30 : 0x4a6048, .8), 2.4, REGAL[2]! + .055, z, .0425, .0425, .08, 18); } }
-    for (const s of [-.16, .22]) topf(b, 2.4, REGAL[1]!, .12 + s, s < 0 ? 0x8a8f8a : 0x5f4a3a); topf(b, 2.4, REGAL[5]!, .3, 0x7d6a50);
+    for (const [i, f] of [0x8a6a3a, 0x59602f, 0xa08a5a, 0x6a4a2c, 0x7a7a4a].entries()) glas(b, 2.38, REGAL[4]!, -.26 + i * .13, f);
+    for (const [i, f] of [0x4a3a30, 0x2f3b45, 0x5b5a3c].entries()) buecher(b, 2.33, REGAL[3]!, -.2 + i * .3, [f, 0x6f6450, f], 1.4);
+    for (let i = 0; i < 7; i++) { const z = -.26 + i * .11; if (i !== 3) { b.walze(lack(b, 0x9a9a94, .4, .6), 2.38, REGAL[2]! + .055, z, .042, .042, .11, 18); b.walze(lack(b, i % 2 ? 0x7a3c30 : 0x4a6048, .8), 2.38, REGAL[2]! + .055, z, .0425, .0425, .08, 18); } }
+    for (const s of [-.16, .22]) topf(b, 2.33, REGAL[1]!, .12 + s, s < 0 ? 0x8a8f8a : 0x5f4a3a); topf(b, 2.33, REGAL[5]!, .3, 0x7d6a50);
     scheibenflicken(b, 1, 1, ['HEL902', 'PA7741', 'E5180', 'LA338']);
     rechts(() => { schluesselbrett(b, -.42, 1.6); haken(b, -.05, .2, 1.78, 2); mantel(b, .08, 1.78, .95, 0x6f5744); });
-    return [['werkzeugkasten', 1.5, .74, -1.76, -.15], ['saege', .86, .74, -1.5, 1.4], ['regal', 2.4, 0, .12, -Math.PI / 2]];
+    return [['werkzeugkasten', 1.5, .74, -1.76, -.15], ['saege', .86, .74, -1.5, 1.4], ['regal', 2.38, 0, .12, -Math.PI / 2]];
   },
 };
 

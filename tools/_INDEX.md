@@ -340,6 +340,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `mess/terrassenraster.ts` | D862 · Höhe, Wasser, Hindernisse und Wege eines Ausschnitts als JSON, Grundlage der Fußwege. |
 | `mess/aschefeldweg-probe.ts` | D891 · Fußwege im Aschefeld zu allen Orten, Fundstücken, Verhärteten (D898) und zum Regenten; `--gegenprobe`. |
 | `mess/ansprechprobe.ts` | D1749 · Bleibt mit `?sichtknopf=1` jede Person an jedem Ort ihres Tages ansprechbar? Ohne Browser. |
+| `mess/stubendurchdringung.ts` | D1745 · Rechnet, ob in den eingerichteten Stuben Möbel ineinander oder in der Wand stecken. |
 | `mess/wegsuche.ts` | D802 · Kürzester begehbarer Weg auf den Kollisionen und Höhen des Spiels, 2-m-Raster. |
 | `mess/oental-antritt.mjs` | D644 · Spielbare Folge ab Figurwahl, Funde, Gespräche und bestätigte Rast bis zur Auswahl am Wehr. |
 | `mess/oental-antritt-punkte.json` | D644 · Wegpunkte und Aktionsradien auf dem Landweg im Œntal. |
