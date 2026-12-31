@@ -631,6 +631,13 @@ def fassplatte(b):
     return b['stein']['tiefe']/2 if b.get('spiel',{}).get('runde') == 2 else 0
 
 
+# D1759: Kosinus und Sinus von i·30° als feste Zahlen. `math.cos` rundet je Prozessor anders, und an den 45° geneigten
+# Rinneisen entscheidet die letzte Stelle über die UV-Achse. So entsteht überall die ausgelieferte Datei.
+RINNENBOGEN = ((1, 0), (.8660254037844387, .49999999999999994), (.5000000000000001, .8660254037844386),
+               (6.123233995736766e-17, 1), (-.49999999999999983, .8660254037844387),
+               (-.8660254037844387, .49999999999999994), (-1, 1.2246467991473532e-16))
+
+
 def rinne(n, laenge, ausladung, hoehe, zum_fass):
     """Öffnung nach oben. Beide Äste entwässern zur Fallrohrmündung."""
     g = n.b['rinne']
@@ -641,8 +648,8 @@ def rinne(n, laenge, ausladung, hoehe, zum_fass):
         n.box('zink',(laenge/2,0,-r/2),(laenge,2*r,r))
     else:
         def bogen(u,i,rad):
-            w = i*math.pi/6
-            return u, -rad*math.cos(w), z(u)-rad*math.sin(w)
+            c, s = RINNENBOGEN[i]
+            return u, -rad*c, z(u)-rad*s
         if not t < x < laenge-t:
             raise ValueError('Kein Platz für den Ablauf in der Rinne')
         for start,ende in [(0,x-t),(x-t,x),(x,x+t),(x+t,laenge)]:
