@@ -8,7 +8,7 @@
   "bossteil": "abwurf",
   "texte": {
     "kampf": "erlöst",
-    "nachKampf": "Das Tier ist erlöst.",
+    "nachKampf": "Das Tier ist erlöst. Der Pilz ist mit ihm gestorben.",
     "kleintier": "erlöst"
   }
 }

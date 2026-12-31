@@ -64,7 +64,7 @@ export function gegenstandsinfo(g: Gegenstand): { wirkung: string; kontext?: str
       ? { wirkung: 'Tauschgut für Waffenaufwertungen.', kontext: 'Bei der Schmiedin.' } : { wirkung: `Materialstufe ${w.stufe}.` };
     case 'werkzeug':
       if (g.id === 'tauchzeug') return { wirkung: WERKZEUG[w.faehigkeit], kontext: 'In der Welt durch Besitz verfügbar' };
-      if (g.id === 'gleiter') return { wirkung: WERKZEUG[w.faehigkeit], kontext: LOHN_AN ? 'Öffnet sich bei einem tiefen Fall.' : 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.' };
+      if (g.id === 'gleiter') return { wirkung: WERKZEUG[w.faehigkeit], kontext: LOHN_AN ? 'Öffnet sich von selbst, wenn Sie tief fallen. Springen klappt ihn wieder zusammen.' : 'Öffnet sich nach dem ersten Regentenabschluss bei einem tiefen Fall.' };
       return { wirkung: `Werkzeug · ${WERKZEUG[w.faehigkeit]}` };
     case 'marke': return { wirkung: AUSRUESTUNG_AN ? `Im Beutel +${w.laeuterung} Läuterung je Siegel.` : 'Fund zur Marke.' };
     case 'zutat': return { wirkung: `Rohstoff · ${ZUTAT[w.fuer]}` };

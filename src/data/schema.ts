@@ -2765,7 +2765,7 @@ export const Erloesen = z.object({
     kampf: z.string().min(1).describe('Meldung im Kampf'),
     nachKampf: z.string().min(1).describe('Hinweis nach dem Kampf'),
     kleintier: z.string().min(1).describe('steht nach dem Namen des Kleintiers'),
-  }).strict().describe('Platzhalter, bis der Story-Chat die Sätze liefert'),
+  }).strict(),
 }).strict();
 export type Erloesen = z.infer<typeof Erloesen>;
 
@@ -2774,7 +2774,7 @@ export const Regentenlohn = z.object({
   gleiter: z.object({
     gegenstand: Kennung,
     von: z.string().regex(/^verhaertet:[a-z0-9-]+$/).describe('Kennung des Verhärteten im Spielstand'),
-    hinweis: z.string().min(1).describe('Platzhalter, bis der Story-Chat den Satz liefert'),
+    hinweis: z.string().min(1).describe('Meldung beim Fund'),
   }).strict(),
   freigaben: z.array(z.object({ id: z.enum(['wasser', 'waerme', 'strom']), regent: Kennung }).strict()),
 }).strict();

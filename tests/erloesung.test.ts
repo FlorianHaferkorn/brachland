@@ -21,6 +21,7 @@ const { falle, vomTraeger } = await import('../src/spiel/buendel.js');
 const { bossteile } = await import('../src/spiel/dauersude.js');
 const { ERLOESEN, ERLOESEN_AN, bucheErloesung, nurErloesbar } = await import('../src/spiel/erloesung.js');
 const { regentAbgeschlossen, regentenfortschritt, regentenlage } = await import('../src/spiel/heilung.js');
+const { mutationBei } = await import('../src/spiel/fortschritt.js');
 const { reinigeKleintier } = await import('../src/spiel/kleintiere.js');
 const { fuelleMarke, hebeMarke, laeuterung, markenFassung, markenLadung, stufeDerMarke } = await import('../src/spiel/marke.js');
 const { baueRevierwelt, istRuhig, istUnberuehrt, regelnAus, revierZustaende, vermerkeBegegnung } = await import('../src/spiel/reviere.js');
@@ -145,6 +146,14 @@ test('Erlöste befrieden kein Revier und zählen bei den Bewohnern nicht als Tat
   assert.equal(istUnberuehrt(z(stand({ erloest: ['wurzelkeiler:1:2'] }))) && istUnberuehrt(revierZustaende(WELT, stand({ erloest: ['wurzelkeiler:1:2'] })).get(WELT.revierAn('oental', ...WELT.vorkommenLage('oental', 'wurzelkeiler:1:2')!)!.id)!), false, 'auch ohne gemeldete Begegnung');
   assert.deepEqual([eingriffe(stand({ erloest: ['a:1:1'], gereinigt: ['a:1:1'] }), G), eingriffe(stand({ erloest: ['a:1:1'], besiegt: ['a:1:1'] }), G), eingriffe(stand({ erloest: ['regent:flussvater'] }), G)], [.25, 1, 0]);
   assert.equal(laeuterung(erloest), laeuterung(geheilt));
+});
+
+test('Die Meldung steht in der Einzahl: In einem Kampf ist nie mehr als ein Tier zu erlösen', () => {
+  assert.equal(ERLOESEN.texte.nachKampf, 'Das Tier ist erlöst. Der Pilz ist mit ihm gestorben.');
+  // Mehrere Wildtiere stellt nur die Lehrstrecke, und die liegt unter Stufe 3. Wird das anders, fehlt die Mehrzahl (UEBERGABE_CLOUD, Nr. 12).
+  const { stufe } = lies('strecken/weg-nach-brannburg/lernbogen.json') as { stufe: number };
+  assert.equal(nurErloesbar({ id: 'wurzelkeiler:lernbogen:x:1', mutation: mutationBei(stufe, 3) }, true), false);
+  assert.equal(readFileSync('src/main.tsx', 'utf8').split('wildplaetze: ').length, 2, 'nur ein Weg zu mehreren Wildtieren');
 });
 
 test('Ein gerettetes Tier bucht wie ohne die Regel und hinterlässt kein neues Feld', () => {
