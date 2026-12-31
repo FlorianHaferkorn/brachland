@@ -21,7 +21,7 @@ import { laubumriss } from '../world/laubstreu.js';
  * Props laufen als InstancedMesh — 40.000 Bäume als Einzelobjekte würden jedes
  * Handy erledigen, als Instanzen sind es eine Handvoll Draw Calls.
  */
-import { lazy, useContext, Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
+import { use, lazy, useContext, Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { addEffect, Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
 import { OBERFLAECHE, ORTSBLICK } from '../ui/oberflaeche.js';
 import { Spielbildspeicher } from '../ui/Spielbildspeicher.js';
@@ -127,8 +127,9 @@ import { baueMoornebel, MOORSTAND } from '../world/moornebel.js';
 import { AUFNAHME, nimmHausAuf, nimmOeffnungen } from '../world/hausaufnahme.js';
 import { WIRTSHAUS, hofwuchs } from '../world/wirtshof.js';
 import { gesperrt as bauplatzGesperrt } from '../world/bauwerke.js';
-import { BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
-import { efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte } from '../world/efeukarten.js';
+import { SAUM_MAX } from '../world/brachensaum.js';
+import { FLACH, saumkarten, saumGeometrie, saumMaterial, pflanzenfeld, BODEN_NAH, bodenMaterial, bodenMatrizen, bodenVorlauf, ausVorrat, pflanzensperre, type BodenVorrat, buschGeometrie, flachGeometrie, type BodenMatrizen, type BodenpflanzenCache } from '../world/bodenpflanzen.js';
+import { efeuvorrat, efeuKartenMaterial, efeuKartenTiefe, kachelGeometrie, kartenMaterial, kartenMatrizen, setzeEfeuSammler, type EfeuKarte, type Efeusatz } from '../world/efeukarten.js';
 import { baueWindMaterial, rindenLadekarten, windAusHoehe, setzeHimmelStaerke, type RollenSlot, type RindenArt } from '../world/windmaterial.js';
 import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial } from '../world/impostor.js';
 import { PALETTE } from '../world/palette.js';
@@ -179,6 +180,13 @@ import { armMitSicht, klareSicht, neueSchulterlage, schulterSchritt, schulterZug
 import { klingeAb, neuerStoss, stosse, stossVersatz } from '../kampf/kamerastoss.js';
 import { einstellungen } from '../spiel/einstellungen.js';
 import { baueKollision, SPIELER_RADIUS, type Kollisionsfeld } from '../spieler/kollision.js';
+import { Wildwuchs, type Wald } from './Wildwuchs.js';
+import { WILDWUCHS_AN } from '../world/wildwuchs.js';
+import { wildstart } from '../world/wildstand.js';
+import { Wildboden } from '../data/schema.js';
+import { duerrstaender, wildlaub } from './wildlader.js';
+import { wildstreuMaterial } from '../world/wildfarbe.js';
+import { ordne, schreibeKarten, schreibePflanzen, wildbild } from './wildpuffer.js';
 import { propsWieSzene } from '../world/szenenprops.js';
 import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad, propTon,
          VARIANTEN, type PropArt, type PropChunk, type PropInstanz, blenderBaum, hausTest, wegTest } from '../world/props.js';
@@ -941,11 +949,24 @@ function Regenbild({ schutz, feld, kronen }: {
 
 /** Die Dachmaße sind je Region in derselben Reihenfolge wie ihre kartierten Gebäude. */
 type LaenderDachmasse = readonly (NonNullable<Weltdaten['gebaeude'][number]['lod2']> | null)[];
+// Kartendaten nur mit dem Schalter und nur für die gewählte Region anfordern.
+const wildboeden=import.meta.glob('../../content/wildboden-*.json',{import:'default'});
+const standorte=new Map<string,Promise<Wildboden>>();
+function standortkarte(id:string) {
+  let karte=standorte.get(id);
+  if(!karte) {
+    karte=wildboeden['../../content/wildboden-'+id+'.json']().then(d=>Wildboden.parse(d));
+    standorte.set(id,karte);
+  }
+  return karte;
+}
+
 const LOD2_DATEN = import.meta.glob<LaenderDachmasse>('../../public/world/*-lod2.json', { eager: true, import: 'default' });
 
 // Die Probe braucht die hohen Pflanzen auch ohne den übrigen Bergwiesen-Look.
 const HOHE_WIESE = BERGWIESE_AN || (SCHLEICHEN_AN && ORTSPARAMETER.get('bergwiese') !== '0');
-const Terrain = memo(function Terrain({ hausbestand, kameradach, gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwischen, region, klause, welt, terrain, feld, kacheln, ziel, props, dichte, weite, rand, fenster, senke, strassen, strassenmaske, strassenwuchs, bewohnt, wiesenbereich, moor, lod2, becken, beckenLod0, beckenLive, beckenBewuchs, wehrwasser }: {
+  wild?: Wald;
   hausbestand?: Hausbestand;
   kameradach?: Kameradach;
   gras?: Grasbestand;
@@ -988,7 +1009,8 @@ const Terrain = memo(function Terrain({ hausbestand, kameradach, gras, zwischen,
    */
   const aufBoden = useMemo(() => aufsatzboden(feld), [feld]);
   const regenschutz = useMemo(() => REGENBILD_AN ? new Regenschutz() : undefined, [feld]);
-  const kronen = useMemo(() => STREU_AN || BODEN_AN || (REGENBILD_AN && !istAus('baeume')) ? baumRaster(streuBaeume(TORFSTADEL_AN && moor ? props.filter(p => !istMoorgehoelz(p)) : props)) : null, [props, moor]);
+  const kronen = useMemo(() => wild?.raster ?? (STREU_AN || BODEN_AN || (REGENBILD_AN && !istAus('baeume'))
+    ? baumRaster(streuBaeume(TORFSTADEL_AN && moor ? props.filter(p => !istMoorgehoelz(p)) : props)) : null), [props, moor, wild]);
   const hofBaeume = useMemo(() => {
     const globalEz = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ezbaum') === '1';
     const rahmen = MILBINGERLICHT_AN && !globalEz ? wiesenbereich?.rahmen : undefined;
@@ -1092,6 +1114,7 @@ const Terrain = memo(function Terrain({ hausbestand, kameradach, gras, zwischen,
   // D364: Rinde je Art (Scan-Albedo, Normale, Rauheit, Moos) — Buche und Fichte darum immer zwei Materialien.
   // D367: `ueberblend` gibt die Mittelstufe im Band vor der Impostor-Grenze nach einem Raster ab.
   const baumWerte = (triebkarte: THREE.Texture, rinde: RindenArt) => ({
+    wildbirke: WILDWUCHS_AN && rinde === 'buche',
     amplitude: 0.55, randFarbe: new THREE.Color(rand.farbe), randStaerke: rand.staerke * 0.2,
     // Schaerfe 3 -> 10 (D160): Auf Blattmassen aus kleinen Kugeln ist `1 - |N·V|` fast ueberall hoch,
     // der Saum lag deshalb als heller Flaum ueber der ganzen Krone statt als Kante — gemessen am
@@ -1211,6 +1234,15 @@ const Terrain = memo(function Terrain({ hausbestand, kameradach, gras, zwischen,
         baumTiefe={baumWind.tiefe} baumWindNadel={baumWindNadel.material} baumTiefeNadel={baumWindNadel.tiefe} />}
       <LodTerrain zwischen={zwischen} abfluss={abfluss} moor={moor} feld={bodenfeld} kacheln={kacheln} ziel={ziel} nachlauf={nachlauf}
                   wiesenbereich={wiesenbereich} beckenLod0={beckenLod0} becken={becken} beckenMaterial={wasserMaterial} beckenLive={beckenLive} />
+      {wild && <Wildwuchs wald={wild} uhr={uhr} baum={(c,stufe,schatten,duerr)=>{
+        const id=c.art+':'+c.variante+':'+stufe+(duerr?':duerr':'');
+        if(stufe==='fern') return <PropFernMesh key={id} art={c.art} variante={c.variante}
+          instanzen={c.instanzen} zellCulling={false} />;
+        const material=c.art==='laubbaum'?baumWind:c.variante>=5?baumWindTanne:baumWindNadel;
+        return <PropChunkMesh key={id} chunk={c} stufe={stufe} duerr={duerr} ohneSchatten={!schatten}
+          wind={wind.material} farnWind={farnWind.material} baumWind={material.material} baumTiefe={material.tiefe} />;
+      }} />}
+      {kronen?.brache && (BODEN_AN || STREU_AN) && <Brachenschicht ziel={ziel} baeume={kronen} feld={feld} />}
       {STREU_AN && kronen && <StreuSchicht hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} standort={streuStandort} />}
       {BODEN_AN && kronen && <BodenSchicht gesperrt={bodenSperre} hoeheAn={aufBoden.hoeheAn} biomAn={terrain.biomAn} ziel={ziel} baeume={kronen} />}
 
@@ -1450,8 +1482,9 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     const indizes = hofbauErsetzt.size || wirtshausmass || putzmass || muster ? alle?.filter(i => !(muster && i === dorfheute.muster.haus) && !hofbauErsetzt.has(i) && !(putzmass && i === putzhaus) && !(wirtshausmass && i === wirtshaus)) : alle;
     if (!indizes?.length) return null;
     // D290: LoD2-Silhouette je Gebäude (gleiche Reihenfolge wie `welt.gebaeude`; nur für die Region, zu der die Datei passt).
-    const karten: EfeuKarte[] = [];
-    if (EFEUKARTEN_AN) setzeEfeuSammler(kk => { karten.push(kk); });
+    const karten: Efeusatz = [];
+    if (WILDWUCHS_AN) karten.waende = [];
+    if (EFEUKARTEN_AN) setzeEfeuSammler(kk => { karten.push(kk); }, karten.waende);
     const fenster: Fensterplatz[] = [];
     if (HAUSAUSBAU_AN) setzeFenstersammler(f => { fenster.push(f); });
     const gruppen: Dorfgruppe[] | undefined = DORFHEUTE_AN ? [] : undefined;
@@ -1478,7 +1511,7 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
     if (EFEUKARTEN_AN) {
       setzeEfeuSammler(null);
       const feld = `${k.ix}:${k.iz}`;
-      if (karten.length) {
+      if (karten.length || karten.waende?.length) {
         efeuKarten.current.je.set(feld, karten);
         efeuKarten.current.stand++;
       } else if (efeuKarten.current.je.delete(feld)) efeuKarten.current.stand++;
@@ -1655,7 +1688,11 @@ function LodBaender({ zugaenge, regenschutz, kameradach, gras, welt, feld, satz,
 
   // Die unveränderten Quellkacheln teilen ihre Dreiecke mit dem zusammengefassten Zeichenpuffer.
   // Dadurch bleibt ihr räumlicher Index beim Nachladen benachbarter Wege erhalten.
-  useLayoutEffect(() => trittflaeche(feld).anmelden(bandPuffer.current.get('weg')?.quellen ?? []), [feld, teile]);
+  useLayoutEffect(() => {
+    const wege = bandPuffer.current.get('weg')?.quellen;
+    if (strassenstand) strassenstand.set(feld, wege);
+    return trittflaeche(feld).anmelden(wege ?? []);
+  }, [feld, teile]);
   useLayoutEffect(() => {
     const stand = wehrwasserAusgaben?.get(teile);
     wehrwasser?.zeige(stand?.baender, stand?.faelle);
@@ -1697,10 +1734,48 @@ function HofbauSchicht({ lagen }: { lagen: readonly HofbauLage[] }) {
 
 /** Eine Atlasgruppe behält ihren Instanzpuffer beim Nachziehen des Suchkreises.
  * Nur Wachstum über die reservierte Kapazität erfordert ein größeres Mesh. */
-function KartenGruppe({ geometrie, material, matrizen, schattentiefe }: {
+type KartenProps = {
   geometrie: THREE.BufferGeometry; material: THREE.MeshStandardMaterial; matrizen: readonly THREE.Matrix4[];
   schattentiefe?: THREE.MeshDepthMaterial;
-}) {
+};
+function Wildkarten({ geometrie, material, matrizen, schattentiefe }: KartenProps) {
+  const ref=useRef<THREE.InstancedMesh>(null);
+  const stand=useMemo(()=>({
+    netz:null as THREE.InstancedMesh|null, arbeit:null as ReturnType<typeof schreibeKarten>|null,
+    fertig:[] as readonly THREE.Matrix4[], ziel:null as readonly THREE.Matrix4[]|null, platz:1,
+  }),[geometrie,material]);
+  const platz=Math.max(stand.platz,2**Math.ceil(Math.log2(Math.max(1,matrizen.length))));
+  useLayoutEffect(()=>{
+    const netz=ref.current!;
+    if(netz===stand.netz) return;
+    stand.netz=netz;
+    stand.platz=platz;
+    netz.count=0;
+    netz.visible=false;
+    // Nur Sortierpunkt. Die Karten haben kein Frustum-Culling und damit
+    // keinen Anlass, beim Nachziehen alle Ecken einzeln zu vermessen.
+    netz.boundingSphere=new THREE.Sphere(new THREE.Vector3(),Infinity);
+    netz.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    netz.instanceMatrix.onUpload(()=>netz.instanceMatrix.clearUpdateRanges());
+    stand.fertig=[];
+    stand.arbeit=null;
+    stand.ziel=null;
+  },[stand,platz]);
+  useFrame(()=>{
+    if(!stand.arbeit) {
+      if(stand.ziel===matrizen || !stand.netz) return;
+      stand.ziel=matrizen;
+      stand.arbeit=schreibeKarten(stand.netz,stand.fertig,matrizen);
+    }
+    const ende=wildbild.schritt(stand.arbeit,.25);
+    if(ende) { stand.fertig=ende.value; stand.arbeit=null; }
+  });
+  return <instancedMesh ref={ref} args={[geometrie,material,platz]} receiveShadow
+    castShadow={!!schattentiefe} customDepthMaterial={schattentiefe} frustumCulled={false} />;
+}
+
+const KartenGruppe=WILDWUCHS_AN ? Wildkarten : Bestandskarten;
+function Bestandskarten({ geometrie, material, matrizen, schattentiefe }: KartenProps) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const bisher = useRef(1);
   const kapazitaet = Math.max(bisher.current, 2 ** Math.ceil(Math.log2(Math.max(1, matrizen.length))));
@@ -1780,7 +1855,7 @@ function StreuSchicht({ hoeheAn, biomAn, ziel, baeume, standort }: {
   const geometrien = useMemo(() => [0, 1, 2, 3].map(kachelGeometrie), []);
   useEffect(() => () => geometrien.forEach(g => g.dispose()), [geometrien]);
   if (!streuMaterial) {
-    streuMaterial = kartenMaterial('streu', 0.55, true);
+    streuMaterial = WILDWUCHS_AN ? wildstreuMaterial() : kartenMaterial('streu', 0.55, true);
     // D362: weicher Rand statt Ausstanzkante — mit MSAA wird die Deckung über die Abtastpunkte verteilt.
     streuMaterial.alphaToCoverage = true;
   }
@@ -1789,6 +1864,18 @@ function StreuSchicht({ hoeheAn, biomAn, ziel, baeume, standort }: {
     if (!p) return;
     if (!fenster.arbeit && jetzt - fenster.geprueft < 500) return;
     const abstand = fenster.mitte ? Math.hypot(p.x - fenster.mitte.x, p.z - fenster.mitte.y) : Infinity;
+    if(baeume.brache) {
+      if(!baeume.saatBereit) return;
+      if(!fenster.arbeit) {
+        fenster.geprueft=jetzt;
+        if(abstand<STREU_NEU_AB) return;
+        fenster.mitte=new THREE.Vector2(p.x,p.z);
+        fenster.arbeit=streuMatrizenSchritte(p.x,p.z,STREU_RADIUS,hoeheAn,biomAn,baeume,fenster.cache,standort);
+      }
+      const ende=wildbild.schritt(fenster.arbeit,.28);
+      if(ende) { fenster.arbeit=null; setMatrizen(ende.value); }
+      return;
+    }
     if (!fenster.mitte || abstand > 2 * STREU_RADIUS) {
       // Beim Einstieg und nach dem Versetzen muss der neue Boden sofort vollständig stehen.
       fenster.arbeit = null;
@@ -1838,14 +1925,29 @@ function BodenSchicht({ hoeheAn, biomAn, ziel, baeume, gesperrt }: {
     [baeume, biomAn, hoeheAn, gesperrt]);
   const [matrizen, setMatrizen] = useState<BodenMatrizen>({ flach: [[], [], [], []], busch: [[], [], [], []] });
   const fenster = useMemo(() => ({mitte: new THREE.Vector2(Infinity, Infinity), zuletzt: -Infinity,
+    aussaat: null as ReturnType<typeof pflanzenfeld>|null,
     vorrat: undefined as BodenVorrat | undefined, vorlauf: null as ReturnType<typeof bodenVorlauf> | null}), [zellcache]);
   const geometrien = useMemo(() => ({ flach: [0, 1, 2, 3].map(flachGeometrie), busch: [0, 1, 2, 3].map(buschGeometrie) }), []);
   useEffect(() => () => [...geometrien.flach, ...geometrien.busch].forEach(g => g.dispose()), [geometrien]);
   bodenFlachMaterial ??= bodenMaterial('bodenflach');
   bodenBuschMaterial ??= bodenMaterial('bodenbusch');
+  if (WILDWUCHS_AN) mitKameralaub(bodenBuschMaterial);
   useFrame(() => {
     const p = ziel.current?.position, jetzt = performance.now();
     if (!p) return;
+    if(baeume.brache) {
+      if(!baeume.saatBereit) return;
+      if(!fenster.aussaat) {
+        if(jetzt-fenster.zuletzt<500) return;
+        fenster.zuletzt=jetzt;
+        if(Math.hypot(fenster.mitte.x-p.x,fenster.mitte.y-p.z)<8) return;
+        fenster.mitte.set(p.x,p.z);
+        fenster.aussaat=pflanzenfeld(p.x,p.z,BODEN_NAH+8,hoeheAn,biomAn,baeume,zellcache,gesperrt);
+      }
+      const ende=wildbild.schritt(fenster.aussaat,.25);
+      if(ende) { fenster.aussaat=null; setMatrizen(ende.value); }
+      return;
+    }
     if (jetzt - fenster.zuletzt >= 500) {
       fenster.zuletzt = jetzt;
       if (Math.hypot(fenster.mitte.x - p.x, fenster.mitte.y - p.z) >= 8) {
@@ -1879,6 +1981,47 @@ function BodenSchicht({ hoeheAn, biomAn, ziel, baeume, gesperrt }: {
   </>;
 }
 
+// Neue Straßenkacheln ändern die Trittfläche auch bei stillstehender Figur.
+const strassenstand = WILDWUCHS_AN ? new WeakMap<HoehenFeld, THREE.BufferGeometry[]|undefined>() : null;
+
+function Brachenschicht({ ziel, baeume, feld }: {
+  ziel: React.RefObject<THREE.Object3D | null>; baeume: BaumRaster; feld: HoehenFeld;
+}) {
+  const feldstand = useMemo(() => ({
+    lege: saumkarten(baeume), arbeit: null as ReturnType<ReturnType<typeof saumkarten>>|null,
+    mitte: new THREE.Vector2(Infinity,Infinity), wege: undefined as THREE.BufferGeometry[]|undefined, zuletzt:-Infinity,
+  }), [baeume]);
+  const [lagen,setLagen] = useState<{laub:THREE.Matrix4[]; moos:THREE.Matrix4[]; keimling:THREE.Matrix4[]}>();
+  const g = useMemo(() => [kachelGeometrie(0), flachGeometrie(FLACH.moos), saumGeometrie()], []);
+  const keim = useMemo(saumMaterial,[]);
+  useEffect(()=>()=>keim.dispose(),[keim]);
+  useEffect(() => () => g.forEach(geo => geo.dispose()), [g]);
+  useFrame(() => {
+    const p = ziel.current?.position, jetzt = performance.now(), f = feldstand;
+    if (!p || !baeume.saatBereit) return;
+    if (!f.arbeit) {
+      if (jetzt-f.zuletzt < 500) return;
+      f.zuletzt = jetzt;
+      const wege = strassenstand?.get(feld);
+      if (wege === f.wege && Math.hypot(p.x-f.mitte.x,p.z-f.mitte.y)<8) return;
+      f.mitte.set(p.x,p.z);
+      f.wege = wege;
+      f.arbeit = f.lege(p.x,p.z,BODEN_NAH+8);
+    }
+    const ende=wildbild.schritt(f.arbeit,.28);
+    if(ende) {
+      f.arbeit=null;
+      if(f.wege===strassenstand?.get(feld)) setLagen(ende.value);
+    }
+  });
+  // Die Schichten des Bestands teilen ihre geladenen Karten und Materialien.
+  return lagen ? <>
+    {STREU_AN && streuMaterial && <KartenGruppe material={streuMaterial} geometrie={g[0]} matrizen={lagen.laub} />}
+    {BODEN_AN && bodenFlachMaterial && <KartenGruppe material={bodenFlachMaterial} geometrie={g[1]} matrizen={lagen.moos} />}
+    {BODEN_AN && <KartenGruppe material={keim} geometrie={g[2]} matrizen={lagen.keimling} />}
+  </> : null;
+}
+
 /**
  * D358: Efeukarten aller gebauten Hauskacheln als vier InstancedMesh (eine je Atlas-Kachel). Neu gebaut wird nur,
  * wenn eine Hauskachel Karten gemeldet hat — geprüft alle 0,5 s (nach Zeit, nicht nach Bildern: bei niedriger
@@ -1888,13 +2031,28 @@ function EfeuKartenSchicht({ quelle }: { quelle: React.RefObject<{ je: Map<strin
   const [matrizen, setMatrizen] = useState<THREE.Matrix4[][]>([[], [], [], []]);
   const gesehen = useRef(-1), zuletzt = useRef(0);
   const jeKachel = useMemo(() => new WeakMap<EfeuKarte[], THREE.Matrix4[][]>(), []);
+  const triebe = useMemo(() => WILDWUCHS_AN ? {
+    waehle:efeuvorrat(SAUM_MAX.efeu), arbeit:null as ReturnType<ReturnType<typeof efeuvorrat>>|null,
+    mitte:new THREE.Vector2(Infinity,Infinity),
+  } : null, []);
   const geometrien = useMemo(() => [0, 1, 2, 3].map(kachelGeometrie), []);
   useEffect(() => () => geometrien.forEach(g => g.dispose()), [geometrien]);
-  useFrame(() => {
-    const jetzt = performance.now();
-    if (jetzt - zuletzt.current < 500 || !quelle.current || quelle.current.stand === gesehen.current) return;
+  useFrame(({camera}) => {
+    const jetzt = performance.now(), p = camera.position;
+    if(triebe?.arbeit) {
+      const teil=wildbild.schritt(triebe.arbeit,.3);
+      if(teil) { triebe.arbeit=null; setMatrizen(teil.value); }
+      return;
+    }
+    if (jetzt - zuletzt.current < 500 || !quelle.current || (quelle.current.stand === gesehen.current &&
+      (!triebe || Math.hypot(p.x-triebe.mitte.x,p.z-triebe.mitte.y)<12))) return;
     zuletzt.current = jetzt;
     gesehen.current = quelle.current.stand;
+    if(triebe) {
+      triebe.mitte.set(p.x,p.z);
+      triebe.arbeit=triebe.waehle(quelle.current.je,p.x,p.z);
+      return;
+    }
     const atlas: THREE.Matrix4[][] = [[], [], [], []];
     for (const karten of quelle.current.je.values()) {
       let lagen = jeKachel.get(karten);
@@ -1906,8 +2064,10 @@ function EfeuKartenSchicht({ quelle }: { quelle: React.RefObject<{ je: Map<strin
     }
     setMatrizen(atlas);
   });
+  const efeu = efeuKartenMaterial();
+  if (WILDWUCHS_AN) mitKameralaub(efeu);
   return <>{matrizen.map((liste, i) => <KartenGruppe key={i} geometrie={geometrien[i]}
-    material={efeuKartenMaterial()} schattentiefe={efeuKartenTiefe()} matrizen={liste} />)}</>;
+    material={efeu} schattentiefe={efeuKartenTiefe()} matrizen={liste} />)}</>;
 }
 
 /**
@@ -1971,10 +2131,27 @@ function zellteileFern(gruppen: FernGruppe[], baeume: boolean): FernGruppe[] {
   return ergebnis;
 }
 
+/** Neue Kacheln am Fernanker verschieben sonst alle dahinter stehenden
+ * Bäume. Der bisherige Satz bleibt bis zum gemeinsamen Wechsel gezeichnet. */
+function* ordneFern(alt:FernGruppe[], neu:FernGruppe[]) {
+  const id=(g:FernGruppe)=>g.art+':'+g.variante+':'+(g.zelle??'');
+  const vorher=new Map(alt.map(g=>[id(g),g]));
+  for(const g of neu) {
+    if(g.art!=='laubbaum' && g.art!=='nadelbaum') continue;
+    const a=vorher.get(id(g));
+    if(a) {
+      g.instanzen=yield* ordne(a.instanzen,g.instanzen);
+      if(gleicheInstanzen(a.instanzen,g.instanzen)) g.instanzen=a.instanzen;
+    }
+  }
+  return neu;
+}
+
 function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, baumWind, baumTiefe, baumWindNadel, baumTiefeNadel, baumWindTanne, weite }: { props: PropInstanz[]; hofBaum?: boolean; milbingerBaum?: boolean; wind: THREE.MeshStandardMaterial; farnWind: THREE.MeshStandardMaterial; baumWind: THREE.MeshStandardMaterial; baumTiefe?: THREE.MeshDepthMaterial; baumWindNadel: THREE.MeshStandardMaterial; baumTiefeNadel?: THREE.MeshDepthMaterial; baumWindTanne: ReturnType<typeof baueWindMaterial>; weite: number }) {
   const chunks = useMemo(() => chunkeProps(props), [props]);
   const [sichtbar, setSichtbar] = useState<{ c: PropChunk; stufe: PropStufe; id: string; ohneSchatten: boolean }[]>([]);
   const [fern, setFern] = useState<FernGruppe[]>([]);
+  const wechsel = useRef<{arbeit:ReturnType<typeof ordneFern>; nah:()=>void}|null>(null);
   /** D367: Mittelstufen-Bäume im Übergabeband — stehen zusätzlich als Impostor (komplementäres Raster). */
   const [band, setBand] = useState<FernGruppe[]>([]);
   useEffect(() => { BAUM_UEBERBLEND.value.set(ATTRAPPE_AB * weite, UEBERBLEND_BAND); }, [weite]);
@@ -2001,10 +2178,19 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
     return () => { aktiv = false; };
   }, []);
   // Neue Sichtweite (D247): beide Listen sofort neu, statt auf die nächsten 8/60 m Lauf zu warten.
-  useEffect(() => { letzte.current.set(NaN, NaN, NaN); letzteFern.current.set(NaN, NaN, NaN); }, [weite]);
+  useEffect(() => { wechsel.current=null; letzte.current.set(NaN, NaN, NaN); letzteFern.current.set(NaN, NaN, NaN); }, [weite]);
 
   useFrame(({ camera, size, viewport }) => {
     const p = camera.position;
+    if (wechsel.current) {
+      const ende=wildbild.schritt(wechsel.current.arbeit,.45);
+      if(ende) {
+        wechsel.current.nah();
+        setFern(ende.value);
+        wechsel.current=null;
+      }
+      return;
+    }
     const steinBild = camera instanceof THREE.PerspectiveCamera
       ? findlingsbild.current : undefined;
     if (steinBild) {
@@ -2059,11 +2245,7 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
           g.instanzen.push(q);
         }
       }
-      setBand(alt => [...jeVariante.values()].map(neu => {
-        const vorher = alt.find(g => g.art === neu.art && g.variante === neu.variante);
-        return vorher && gleicheInstanzen(vorher.instanzen, neu.instanzen) ? vorher : neu;
-      }));
-      setSichtbar(nah.map(({ c, stufe }) => ({
+      const naechsteKacheln = nah.map(({ c, stufe }) => ({
         // Die Stufe gehört in den Schlüssel: Seit die Mittelstufe ihre Varianten
         // zusammenlegt (D100), tragen alle zusammengelegten Chunks `variante 0`,
         // und ohne die Stufe könnte ein Nahchunk derselben Kachel mit Variante 0
@@ -2072,7 +2254,20 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
         // D464 (`?lookfels=1`): Mittelstufe jenseits von 110 m wirft keinen Schatten — an der Zielbild-Felsmulde waren das
         // 0,58 Mio. Dreiecke im Schattenpass für Schatten hinter Mauern und Kronen. Hysterese über die 8-m-Neubewertung.
         ohneSchatten: LOOK_FELS_AN && stufe !== 'nah' && Math.hypot(c.mitte[0] - p.x, c.mitte[1] - p.z) > ATTRAPPE_AB,
-      })));
+      }));
+      const uebernehmeNah = () => {
+        setBand(alt => [...jeVariante.values()].map(neu => {
+          const vorher = alt.find(g => g.art === neu.art && g.variante === neu.variante);
+          return vorher && gleicheInstanzen(vorher.instanzen, neu.instanzen) ? vorher : neu;
+        }));
+        setSichtbar(naechsteKacheln);
+      };
+      if (WILDWUCHS_AN && fernNeu && fern.length) {
+        const gruppen=buendleFernProps(buendel);
+        wechsel.current={arbeit:ordneFern(fern,ezZellen || WEHR_ZELLEN ? zellteileFern(gruppen,ezZellen) : gruppen),nah:uebernehmeNah};
+        return;
+      }
+      uebernehmeNah();
     }
     if (fernNeu) {
       const gruppen = buendleFernProps(buendel);
@@ -2101,6 +2296,11 @@ function Props({ props, hofBaum = false, milbingerBaum = false, wind, farnWind, 
             baumWind={nadel ? (tanne ? baumWindTanne.material : baumWindNadel) : baumWind}
             baumTiefe={nadel ? (tanne ? baumWindTanne.tiefe : baumTiefeNadel) : baumTiefe}
             findlingReduziert={c.art === 'findling' && stufe === 'mittel' && FINDLING_LOD_PROBE && !!findlingVereinfacher} />;
+          // Beim ersten Aufbau gibt es noch keinen früheren Satz, den React halten kann.
+          // Nur die ausstehende Bestandskachel mit ihrem eigenen Fernmodell überbrücken.
+          if (WILDWUCHS_AN && (nadel || c.art === 'laubbaum')) return <Suspense key={id}
+            fallback={<PropFernMesh art={c.art} variante={c.variante} instanzen={c.instanzen}
+              zellCulling={false} hofBaum={hofBaum} milbingerBaum={milbingerBaum} />}>{netz}</Suspense>;
           return nadel || c.art === 'laubbaum' ? netz : <Suspense key={id} fallback={null}>{netz}</Suspense>;
         })}
         {bestand.fern.map(({ art, variante, instanzen, zelle, hofStrauch, hofSchatten }) => {
@@ -2159,7 +2359,8 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
   const eigen = art === 'nadelbaum' ? 'fichte' : art === 'laubbaum' ? 'buche' : null;
   const blender = eigen ? blenderBaum(eigen, variante, 'fern') : null;
   const rahmen = blender?.impostor ?? null;
-  const form = useMemo(() => (WELTVERFALL_AN || WEHRUFER_AN) && blender ? weltKronenform(blender.art, blender.hoehe, blender.variante) : undefined, [blender]);
+  const wild = !!instanzen[0]?.wild;
+  const form = useMemo(() => !wild && (WELTVERFALL_AN || WEHRUFER_AN) && blender ? weltKronenform(blender.art, blender.hoehe, blender.variante) : undefined, [blender,wild]);
   const geo = useMemo(() => {
     if (hofStrauch) return hofStrauchGeometrie(variante, VARIANTEN.busch[variante]?.hoehe ?? 1.2);
     if (art === 'busch') return landschaftsStrauchGeometrie(variante, 'fern');
@@ -2167,13 +2368,15 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     return impostorGeometrie(rahmen, form);
   }, [art, rahmen, form, hofStrauch, variante]);
   useEffect(() => () => { if (rahmen) geo.dispose(); }, [geo, rahmen]);
-  const impMaterial = useMemo(() => blender && rahmen ? mitRegenfilm(impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form), 'laubkarte') : null, [blender, rahmen, form]);
+  const impMaterial = useMemo(() => blender && rahmen ? mitRegenfilm(impostorMaterial(blender.datei, rahmen, BAUM_UEBERBLEND, form,
+    WILDWUCHS_AN && blender.art === 'buche' && (blender.variante === 5 || blender.variante === 6), WILDWUCHS_AN && wild), 'laubkarte') : null, [blender, rahmen, form, wild]);
   const strauchMaterial = useMemo(() => art === 'busch' ? mitRegenfilm(hofStrauchMaterial(variante), 'laubkarte') : null, [art, variante]);
   const ref = useRef<THREE.InstancedMesh>(null);
-  const [kapazitaet, setKapazitaet] = useState(() => Math.ceil(instanzen.length * 1.4) + 64);
+  const [vorrat, setKapazitaet] = useState(() => Math.ceil(instanzen.length * 1.4) + 64);
+  const kapazitaet=wild ? Math.max(vorrat,instanzen.length) : vorrat;
   const belegung = useRef<{ mesh: THREE.InstancedMesh; liste: PropInstanz[]; leichterStrauch: boolean } | null>(null);
   const setzeMesh = useCallback((mesh: THREE.InstancedMesh | null) => {
-    if (blender) meldeEzGruppenwechsel();
+    if (blender && !wild) meldeEzGruppenwechsel();
     ref.current = mesh;
     if (mesh && !mesh.instanceColor) {
       mesh.count = 0;
@@ -2182,11 +2385,11 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
       if (HOF_BILDFLUSS_AN) mesh.visible = false;
     }
     if (mesh) { mesh.userData.hofGruen = hofBaum; mesh.userData.milbingerBaum = milbingerBaum; mesh.userData.hofStrauch = hofStrauch; mesh.userData.strauchVariante = variante; }
-    if (mesh && blender && uebernimmtEzVariante(variante, hofBaum)) mesh.visible = false;
-  }, [blender, hofBaum, milbingerBaum, hofStrauch, variante]);
+    if (mesh && blender && !wild && uebernimmtEzVariante(variante, hofBaum)) mesh.visible = false;
+  }, [blender, hofBaum, milbingerBaum, hofStrauch, variante, wild]);
 
   const strauchsicht = BILDZEIT_AN && art === 'busch' && !latsche(variante) && !hofStrauch && !(HANGSICHT && zellCulling);
-  const belegeFern = BILDZEIT_AN ? useLayoutEffect : useEffect;
+  const belegeFern = WILDWUCHS_AN || BILDZEIT_AN ? useLayoutEffect : useEffect;
   belegeFern(() => {
     if (instanzen.length > kapazitaet) {
       setKapazitaet(Math.ceil(instanzen.length * 1.4) + 64);
@@ -2194,7 +2397,7 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     }
     const m = ref.current;
     if (!m) return;
-    const ezErsetzt = blender && uebernimmtEzVariante(variante, hofBaum);
+    const ezErsetzt = blender && !wild && uebernimmtEzVariante(variante, hofBaum);
     const anfang = !m.instanceColor;
     if (ezErsetzt) m.visible = false;
     const hilfe = new THREE.Object3D();
@@ -2203,8 +2406,8 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     const alt = belegung.current;
     const vergleich = alt?.mesh === m && alt.leichterStrauch === leichterStrauch ? alt.liste : null;
     let hatAenderung = false;
-    instanzen.forEach((p, i) => {
-      if (vergleich?.[i] === p) return;
+    const eintragen = (p:PropInstanz,i:number) => {
+      if (!wild && vergleich?.[i] === p) return;
       hatAenderung = true;
       hilfe.position.set(...p.position);
       hilfe.rotation.set(-(p.bodenwinkel?.[1] ?? 0), p.drehung, p.bodenwinkel?.[0] ?? 0, 'YXZ');
@@ -2213,10 +2416,13 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
       m.setMatrixAt(i, hilfe.matrix);
       const [r, g, b] = propTon(p.art, p.variante, p.drehung);
       m.setColorAt(i, ton.setRGB(r, g, b));
-    });
+    };
+    const teilbereiche = WILDWUCHS_AN && !!blender;
+    if(teilbereiche) schreibePflanzen(m,instanzen,eintragen);
+    else instanzen.forEach(eintragen);
     m.count = instanzen.length;
     belegung.current = { mesh: m, liste: instanzen, leichterStrauch };
-    if (hatAenderung) {
+    if (!teilbereiche && hatAenderung) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
@@ -2236,15 +2442,15 @@ const PropFernMesh = memo(function PropFernMesh({ art, variante, instanzen, zell
     if (HOF_BILDFLUSS_AN && anfang && m.count > 0 && !ezErsetzt) m.visible = true;
     // Ein Fernbaum hat nur zwei Dreiecke, dort lohnt das Umpacken nicht.
     if (!strauchsicht && INSTANZSICHT_AN && !blender && !(HANGSICHT && zellCulling) && m.count >= INSTANZSICHT_AB) return sichteInstanzen(m);
-  }, [instanzen, kapazitaet, zellCulling, hofBaum, hofStrauch, rahmen, geo, band, art, strauchsicht]);
-  useLayoutEffect(() => {
+  }, [instanzen, kapazitaet, zellCulling, hofBaum, hofStrauch, rahmen, geo, band, art, wild, strauchsicht]);
+  belegeFern(() => {
     if (strauchsicht && ref.current?.instanceColor) return sichteGehoelz(ref.current);
   }, [strauchsicht, kapazitaet, geo]);
 
   return (
     <instancedMesh
       ref={setzeMesh} args={[undefined, undefined, kapazitaet]} matrixAutoUpdate={false}
-      name={blender ? `baum:${art}:${variante}:fern${band ? ':band' : ''}` : `prop:${art}:fern${hofStrauch ? `:hof:${variante}` : ''}`}
+      name={blender ? `${wild ? "Wildwuchs" : "baum"}:${art}:${variante}:fern${band ? ':band' : ''}` : `prop:${art}:fern${hofStrauch ? `:hof:${variante}` : ''}`}
       geometry={geo} material={impMaterial ?? strauchMaterial ?? FERN_MATERIAL}
       receiveShadow={hofStrauch && hofSchatten}
       // Der Bündel umspannt den ganzen Sichtring; ein Frustum-Test daran wäre
@@ -2422,7 +2628,8 @@ const FERN_MATERIAL = new THREE.MeshStandardMaterial({
 // Jede geladene GLTF-Szene hat genau eine feste Knotenmatrix. Alle Chunks eines
 // Scan-Props lesen dieselben Vertexdaten; nur ihre Instanzmatrizen unterscheiden sich.
 const normalisierteProps = new WeakMap<THREE.Object3D, THREE.BufferGeometry>();
-function useNormiertesPropMesh(art: PropArt, variante: number, stufe: PropStufe = 'nah') {
+const naturProps = new WeakMap<THREE.Object3D, THREE.BufferGeometry>();
+function useNormiertesPropMesh(art: PropArt, variante: number, stufe: PropStufe = 'nah', wild = false) {
   const liste = VARIANTEN[art];
   // Auch der prozedurale Fallback braucht einen unbedingten Lade-Hook.
   const eigen = art === 'nadelbaum' ? 'fichte' : art === 'laubbaum' ? 'buche' : null;
@@ -2436,7 +2643,8 @@ function useNormiertesPropMesh(art: PropArt, variante: number, stufe: PropStufe 
     return () => {
       if (geo) return geo;
       if (eigen && !blender) return geo = baueBaum(eigen, variante, stufe === 'nah' ? 'voll' : 'mittel');
-      const vorhanden = normalisierteProps.get(scene);
+      const speicher = wild ? naturProps : normalisierteProps;
+      const vorhanden = speicher.get(scene);
       if (vorhanden) return geo = vorhanden;
       // Der Blender-Ursprung kann am Kronenzentrum liegen. Beim Herausloesen
       // muss die Knotenmatrix mit: sonst versinkt etwa Fichte 0 um 10,25 m.
@@ -2444,16 +2652,16 @@ function useNormiertesPropMesh(art: PropArt, variante: number, stufe: PropStufe 
       const mesh = scene.getObjectByProperty('isMesh', true) as THREE.Mesh | undefined;
       if (!mesh) return geo = propGeometrie(art);
       geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
-      if ((WELTVERFALL_AN || WEHRUFER_AN) && eigen && blender) verdichteBaumkrone(geo, weltKronenform(eigen, blender.hoehe, blender.variante));
+      if (!wild && (WELTVERFALL_AN || WEHRUFER_AN) && eigen && blender) verdichteBaumkrone(geo, weltKronenform(eigen, blender.hoehe, blender.variante));
       // Scan-Props und Blender-Bäume bringen ihr Windgewicht als `_WIND` mit.
       const w = geo.getAttribute('_wind');
       if (w) geo.setAttribute('aWind', w);
       else if (eigen) windAusHoehe(geo, geo.boundingBox?.max.y ?? 20);
-      normalisierteProps.set(scene, geo);
+      speicher.set(scene, geo);
       // Die Höhe steht in VARIANTEN und ist bereits in die Datei eingerechnet.
       return geo;
     };
-  }, [scene, art, eigen, blender, variante, stufe]);
+  }, [scene, art, eigen, blender, variante, stufe, wild]);
   return { normalisiert, blender: !!(eigen && blender) };
 }
 
@@ -2589,7 +2797,7 @@ function setzePropMass(skala: THREE.Vector3, p: PropInstanz, leichterStrauch: bo
   }
   const h = leichterStrauch ? p.skalierung * VARIANTEN.busch[p.variante].hoehe : p.skalierung;
   skala.setScalar(h);
-  if (!(WELTVERFALL_AN || WEHRUFER_AN)) return;
+  if (p.wild || !(WELTVERFALL_AN || WEHRUFER_AN)) return;
   if (p.art === 'laubbaum' || p.art === 'nadelbaum') {
     // Standortfester Habitus: breit ausladende Einzelbäume und schlanke Lichtsucher.
     const breite = .74 + .67 * Math.abs(Math.sin(p.position[0] * 1.61 + p.position[2] * 2.11));
@@ -2602,6 +2810,7 @@ function setzePropMass(skala: THREE.Vector3, p: PropInstanz, leichterStrauch: bo
 }
 
 type PropChunkEigenschaften = {
+  duerr?: boolean;
   chunk: PropChunk; stufe: PropStufe; ohneSchatten?: boolean; hofBaum?: boolean; milbingerBaum?: boolean; wind: THREE.MeshStandardMaterial;
   findlingReduziert?: boolean;
   farnWind: THREE.MeshStandardMaterial;
@@ -2614,14 +2823,15 @@ const PropChunkMesh = memo(function PropChunkMesh(e: PropChunkEigenschaften) {
 });
 
 function GeladenesPropChunkMesh(e: PropChunkEigenschaften) {
-  const modell = useNormiertesPropMesh(e.chunk.art, e.chunk.variante, e.stufe);
+  const modell = useNormiertesPropMesh(e.chunk.art, e.chunk.variante, e.stufe, e.chunk.instanzen[0]?.wild);
   return <PropChunkDarstellung {...e} {...modell} />;
 }
 
-function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = false, milbingerBaum = false, wind, farnWind, baumWind, baumTiefe,
+function PropChunkDarstellung({ chunk, stufe, duerr, ohneSchatten = false, hofBaum = false, milbingerBaum = false, wind, farnWind, baumWind, baumTiefe,
   normalisiert, blender = false, findlingReduziert = false }: PropChunkEigenschaften & { normalisiert?: () => THREE.BufferGeometry; blender?: boolean }) {
   const fern = stufe === 'fern';
-  const ezOriginal = HOF_BILDSPITZEN_AN && blender && uebernimmtEzVariante(chunk.variante, hofBaum) ? normalisiert : undefined;
+  const wild = !!chunk.instanzen[0]?.wild;
+  const ezOriginal = HOF_BILDSPITZEN_AN && !wild && blender && uebernimmtEzVariante(chunk.variante, hofBaum) ? normalisiert : undefined;
   const hofStrauch = HOF_GRUEN_AN && chunk.art === 'busch' && chunk.variante < STRAUCH_BEGINN && istHofBusch(chunk.mitte, chunk.radius);
   const strauchBleibt = HOF_STRAUCH_WEIT && hofStrauch;
   const leichterStrauch = chunk.art === 'busch' && !(hofStrauch && (!fern || strauchBleibt));
@@ -2632,7 +2842,8 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
   const attrappe = fern && !blender && !strauchGeo && !feldblume;
   const fernGeo = useMemo(() => attrappe ? attrappeGeometrie(chunk.art, chunk.variante) : null, [attrappe, chunk.art, chunk.variante]);
   const grundnetz = feldblume ? feldblumeGeometrie(chunk.variante, !fern) : strauchGeo ?? fernGeo ?? (ezOriginal ? LEERES_PROP_NETZ : normalisiert!());
-  const netz = findlingReduziert ? findlingMittel(grundnetz) : grundnetz;
+  const netz = duerr ? duerrstaender(grundnetz) : wild && blender && chunk.art==='laubbaum' ? wildlaub(grundnetz,chunk.variante)
+    : findlingReduziert ? findlingMittel(grundnetz) : grundnetz;
   // Nur was sich biegen kann, bekommt das Windmaterial. Findlinge und Totholz
   // schwingen nicht, und ein wackelnder Findling zerstört mehr Glaubwürdigkeit,
   // als bewegtes Laub aufbaut.
@@ -2645,7 +2856,7 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
   const bisher = useRef(0);
   const kapazitaet = propPufferKapazitaet(bisher.current, chunk.instanzen.length);
   const setzeMesh = useCallback((mesh: THREE.InstancedMesh | null) => {
-    if (blender) meldeEzGruppenwechsel();
+    if (blender && !wild) meldeEzGruppenwechsel();
     ref.current = mesh;
     if (mesh && !mesh.instanceColor) {
       mesh.count = 0;
@@ -2655,19 +2866,19 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
       mesh.userData.hofGruen = hofBaum; mesh.userData.milbingerBaum = milbingerBaum; mesh.userData.hofStrauch = hofStrauch; mesh.userData.strauchVariante = chunk.variante;
       mesh.userData.ezOriginalGeometrie = ezOriginal;
     }
-    if (mesh && blender && uebernimmtEzVariante(chunk.variante, hofBaum)) mesh.visible = false;
-  }, [blender, ezOriginal, hofBaum, milbingerBaum, hofStrauch, chunk.variante]);
+    if (mesh && blender && !wild && uebernimmtEzVariante(chunk.variante, hofBaum)) mesh.visible = false;
+  }, [blender, ezOriginal, hofBaum, milbingerBaum, hofStrauch, chunk.variante, wild]);
 
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
     bisher.current = kapazitaet;
-    const ezErsetzt = blender && uebernimmtEzVariante(chunk.variante, hofBaum);
+    const ezErsetzt = blender && !wild && uebernimmtEzVariante(chunk.variante, hofBaum);
     const anfang = !mesh.instanceColor;
     if (ezErsetzt) mesh.visible = false;
     const m = new THREE.Object3D();
     const ton = new THREE.Color();
-    chunk.instanzen.forEach((p, i) => {
+    const eintragen = (p:PropInstanz,i:number) => {
       m.position.set(...p.position);
       m.rotation.set(-(p.bodenwinkel?.[1] ?? 0), p.drehung, p.bodenwinkel?.[0] ?? 0, 'YXZ');
       setzePropMass(m.scale, p, leichterStrauch);
@@ -2678,9 +2889,12 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
       // deshalb nicht durch die sRGB-Umrechnung.
       const [r, g, b] = propTon(p.art, p.variante, p.drehung);
       mesh.setColorAt(i, ton.setRGB(r, g, b));
-    });
+    };
+    const teilbereiche = WILDWUCHS_AN && blender;
+    if(teilbereiche) schreibePflanzen(mesh,chunk.instanzen,eintragen);
+    else chunk.instanzen.forEach(eintragen);
     mesh.count = chunk.instanzen.length;
-    for (const puffer of [mesh.instanceMatrix, mesh.instanceColor]) {
+    if(!teilbereiche) for (const puffer of [mesh.instanceMatrix, mesh.instanceColor]) {
       if (!puffer || !mesh.count) continue;
       if (anfang) puffer.setUsage(THREE.DynamicDrawUsage);
       puffer.clearUpdateRanges();
@@ -2693,7 +2907,7 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
     if (blender && !ezOriginal && mesh.count > 0) return begrenzeBaumgruppe(mesh, BAUM_UEBERBLEND.value);
     // D736: Farn, Strauch und Totholz werfen keinen Schatten, ihr Puffer gehört der Kamera allein.
     if (INSTANZSICHT_AN && !blender && !mesh.castShadow && mesh.count >= INSTANZSICHT_AB) return sichteInstanzen(mesh);
-  }, [chunk, hofBaum, leichterStrauch, kapazitaet, blender, ezOriginal, netz]);
+  }, [chunk, hofBaum, leichterStrauch, kapazitaet, blender, ezOriginal, netz, wild]);
 
   // Instanzwechsel im selben Puffer lassen beide Zeichenlisten bestehen.
   useLayoutEffect(() => {
@@ -2722,7 +2936,7 @@ function PropChunkDarstellung({ chunk, stufe, ohneSchatten = false, hofBaum = fa
   return (
     <instancedMesh
       ref={setzeMesh} args={[undefined, undefined, kapazitaet]} matrixAutoUpdate={false}
-      name={blender ? `baum:${chunk.art}:${chunk.variante}:${stufe}` : `prop:${chunk.art}:${stufe}`}
+      name={blender ? `${wild ? "Wildwuchs" : "baum"}:${chunk.art}:${chunk.variante}:${stufe}` : `prop:${chunk.art}:${stufe}`}
       geometry={netz}
       material={blender ? baumWind : feldblume ? feldblume : strauchMaterial ? strauchMaterial : fern ? FERN_MATERIAL : chunk.art === 'farn' ? farnWind
         : textur ? statischesScanMaterial(textur, chunk.art)
@@ -5125,8 +5339,8 @@ function Grasteppich({ welt, feld, ziel, dichte, weite, strassenmaske, wiesenber
     ? baueGrasteppich(feld, aufWeg, dichte, Math.round(TEPPICH_HALB * 1.5 * weite), FERN_ZELLE, TEPPICH_HALB, 3, strassenmaske, undefined, false, moor, strassenwuchs, talflur, kronen)
     : null), [feld, aufWeg, dichte, weite, strassenmaske, moor, strassenwuchs, talflur, kronen]);
   const fotoWiese = useMemo(() => lokal && dichte > 0
-    ? baueGrasteppich(feld, fotoWeg, dichte, TEPPICH_HALB, TEPPICH_ZELLE_FEIN, 0, 1, strassenmaske, lokal, true, false, strassenwuchs)
-    : null, [feld, fotoWeg, dichte, strassenmaske, lokal, strassenwuchs]);
+    ? baueGrasteppich(feld, fotoWeg, dichte, TEPPICH_HALB, TEPPICH_ZELLE_FEIN, 0, 1, strassenmaske, lokal, true, false, strassenwuchs, false, WILDWUCHS_AN ? kronen : undefined)
+    : null, [feld, fotoWeg, dichte, strassenmaske, lokal, strassenwuchs, kronen]);
   useEffect(() => () => { teppich.dispose(); nah?.dispose(); fern?.dispose(); fotoWiese?.dispose(); },
     [teppich, nah, fern, fotoWiese]);
   useEffect(() => {
@@ -7475,9 +7689,10 @@ for (const [art, varianten] of Object.entries(VARIANTEN))
   if (art !== 'busch') for (const v of varianten) useGLTF.preload(propPfad(v.datei), undefined, undefined, mitFreigabe);
 // Die Nahstufe verwendet das Blender-Register. Ohne Vorbereitung begann ihr
 // Laden und Dekodieren am ersten LOD-Wechsel während der Hofroute.
-if (HOF_BILDTAKT_AN) {
+// Beim Wildwuchs beide Netzstufen vor der ersten Auswahl anfordern.
+if (HOF_BILDTAKT_AN || WILDWUCHS_AN) {
   for (const baum of BLENDER_BAEUME)
-    if (baum.stufe === 'nah') useGLTF.preload(propPfad(baum.datei));
+    if (baum.stufe === 'nah' || (WILDWUCHS_AN && baum.stufe === 'mittel')) useGLTF.preload(propPfad(baum.datei));
 }
 
 /** Was die Szene je halbe Sekunde über sich meldet. */
@@ -7578,6 +7793,8 @@ export interface RegionsSzeneProps {
   welt: Weltdaten;
   /** Tageszeit 0…1, zyklisch. Ersetzt die frühere Auswahl aus drei festen Stimmungen. */
   tageszeit?: number;
+  /** Auch nach dem Sieg bleibt die Schneise an einem Lager frei. */
+  kampfstellen?: readonly { x: number; z: number }[];
   /** D180: besetzte Wegelager (x, z) — Feuerstelle immer, nachts Glut, Licht und zwei Fackeln. */
   lagerstellen?: readonly { x: number; z: number }[];
   spielerRef?: React.RefObject<THREE.Object3D | null>;
@@ -7749,7 +7966,7 @@ export function RegionsSzene({
   qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, kampfstellen, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
@@ -7772,6 +7989,7 @@ export function RegionsSzene({
   // Einmal je Zeitpunkt mischen, nicht je Bild: Farbmischung ist billig, aber sie
   // hängt an einem Regler und nicht an der Bildrate.
   const regionsinhalt = useMemo(() => [...REGIONEN.values()].find(r => r.bbox.every((wert, i) => wert === rohWelt.bbox[i])), [rohWelt]);
+  const bodenkarte=WILDWUCHS_AN && regionsinhalt ? use(standortkarte(regionsinhalt.id)) : undefined;
   const tallicht = (regionsinhalt?.id === 'oental' || regionsinhalt?.id === 'fahlmoos')
     && ORTSPARAMETER.get('naturkontrast') !== '0';
   const s = useMemo(() => {
@@ -7963,7 +8181,7 @@ export function RegionsSzene({
     const abmelden = trittflaeche(feld).anmelden([hochrunstBoden],true);
     return () => { abmelden(); hochrunstBoden.dispose(); };
   }, [feld, hochrunstBoden]);
-  const props = useMemo(() => {
+  const altbestand = useMemo(() => {
     let alle = propsWieSzene(welt, terrain, basisfeld, strassenmaske?.enthaelt, LOD2_AN ? lod2 : undefined, hoflagen, strassenwuchs);
     if (hausbestand) alle = hausbestand.pflanzen(hausbestand.haeuser,alle,basisfeld);
     if (beckenProbe?.regulaer && beckenAktiv) {
@@ -7993,24 +8211,6 @@ export function RegionsSzene({
       return !(Math.abs(u)<3.05 && v>0 && v<8.5);
     });
   }, [welt, terrain, basisfeld, feld, hausbestand, beckenProbe, beckenAktiv, strassenmaske, hoflagen, lod2, klause, strassenwuchs]);
-  /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
-  const flutholz = useMemo(() => treibholz(feld), [feld]);
-  const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
-  const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
-  const { kollision, siedlungsreste } = useMemo(() => {
-    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe), hausbestand?.koerper);
-    const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
-    feldtest.ergaenze(restHindernisse(orte));
-    if (klause) feldtest.ergaenze(klause.sperren);
-    if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
-    if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, flutholz));
-    return { kollision: feldtest, siedlungsreste: orte };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld, hausbestand]);
-
-
-  // Ohne Startposition steht der Spieler im Ursprung (y = 0) — im Œntal sind das
-  // ~170 m unter der Geländeoberfläche, die Kamera schaut dann von innen durch den
-  // Berg. Bis es echte Bewegung gibt, ist die Regionsmitte der Startpunkt.
   // Kreaturen auf derselben Fläche wie der Spieler — hoeheAufFlaeche liest die
   // gezeichnete LOD-Oberfläche, feld.hoehe nur das grobe Raster.
   const grundvorkommen = useMemo(
@@ -8033,6 +8233,30 @@ export function RegionsSzene({
     },
     [welt, kreaturen, feld, regent, geheilt, regionsinhalt],
   );
+  const saat = useMemo(() => bodenkarte && regionsinhalt
+    ? wildstart(regionsinhalt, welt, feld, altbestand, grundvorkommen, strassenwuchs,
+      (x,z) => !!klause?.freihalten(x,z) || !!strassenmaske?.enthaelt(x,z), kampfstellen, bodenkarte)
+    : undefined, [bodenkarte, regionsinhalt, welt, feld, altbestand, grundvorkommen, strassenwuchs, klause, strassenmaske, kampfstellen]);
+  const props = saat?.bestand ?? altbestand;
+  /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
+  const flutholz = useMemo(() => treibholz(feld), [feld]);
+  const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
+  const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
+  const { kollision, siedlungsreste } = useMemo(() => {
+    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe), hausbestand?.koerper);
+    const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
+    feldtest.ergaenze(restHindernisse(orte));
+    if (klause) feldtest.ergaenze(klause.sperren);
+    if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
+    if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, flutholz));
+    return { kollision: feldtest, siedlungsreste: orte };
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, feld, hausbestand]);
+  const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
+
+
+  // Ohne Startposition steht der Spieler im Ursprung (y = 0) — im Œntal sind das
+  // ~170 m unter der Geländeoberfläche, die Kamera schaut dann von innen durch den
+  // Berg. Bis es echte Bewegung gibt, ist die Regionsmitte der Startpunkt.
   const vorkommen = useMemo(
     () => mitZuwanderndenVorkommen(grundvorkommen, zuwanderer, regionsinhalt?.id, kreaturen, feld, kollision, verbraucht)
       .concat(einzelvorkommen(einzeltiere, id => kreaturen?.find(k => k.id === id)?.stufen.length ?? 1,
@@ -8218,7 +8442,7 @@ export function RegionsSzene({
       )}
       {beckentiefe && <primitive object={beckentiefe} />}
       {beckendeckel && <primitive object={beckendeckel} />}
-      <Terrain hausbestand={hausbestand} kameradach={kameradach} gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
+      <Terrain hausbestand={hausbestand} wild={istAus('baeume') ? undefined : wild} kameradach={kameradach} gras={gras} zwischen={zwischen} region={regionsinhalt?.id} klause={klause} welt={welt} terrain={terrain} feld={feld} kacheln={kacheln} ziel={ref} senke={senke} moor={moor} lod2={lod2}
                strassen={strassen} strassenmaske={strassenmaske} strassenwuchs={strassenwuchs} bewohnt={bewohnt} wiesenbereich={wiesenbereich}
                becken={beckenStufe} beckenLod0={beckenLod0 || undefined} beckenLive={beckenLive}
                beckenBewuchs={beckenSpielstufen?.bewuchs} wehrwasser={wehrwasser}

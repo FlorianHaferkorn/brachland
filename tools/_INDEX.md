@@ -18,6 +18,7 @@ owns: *.ts, *.mjs, *.py, *.sh
 |---|---|
 | D1720 · Försterhaus aus einem Teilesatz in Blender bauen | [Hausbau](hausbau/_INDEX.md) |
 | Wiederkehrende Maschen in den Spieltexten zählen (D811, nur Hinweis) | `maschen.py` (`--alle` zeigt jeden Satz, Teilpfad grenzt ein) |
+| Acht lokale Poly-Haven-Scans für Wildwuchs mit je drei Stufen und Blattmaßen aus `content/wildwuchs.json` aufbereiten | `node tools/wildscans.mjs` → `public/wildwuchs-blatt.glb` (D1722–D1724) |
 | Spieltexte gegen echte Dialogzeilen prüfen und Beispiele suchen (D890, nur Hinweis) | `sprechprobe.py` (einmal `--bauen`, 476 MB Download; `--wie "…"` zeigt Beispiele) |
 | Biberstein aus dem CC0-Ortsfoto backen oder Waldstoffe im Spiel vergleichen | `nagelfluh.py`, `mess/waldstoffe-blicke.json` |
 | Bodenbahn der fünf Spürfuchs-Clips aus dem Blender-Skript und der Kontaktmessung ableiten | `tiere/bewegungsbahn.py` mit Quelldatei, Kontaktdatei und Ausgabe `content/spuerfuchs-bau06.json`. |
@@ -64,6 +65,8 @@ owns: *.ts, *.mjs, *.py, *.sh
 | `asphaltkorn.py` | Packt die vier 1K-Materialkarten des gebrauchten Asphalts deckungsgleich für das Straßenmaterial. |
 | `holzbeton.py` | Packt Albedo, Flankennormalen und Rauheit der zwei CC0-Scans für die gealterten Holz- und Betonteile ins Spielmaterial. |
 | `hausscans.py` | **Hausscans** (D284): `python3 tools/hausscans.py` lädt vier Poly-Haven-Texturen (CC0: Putz `grey_plaster_02`, Schalung `old_planks_02`, Dach `grey_roof_tiles`, Sockel `old_stone_wall`), Farbe als Modulation, Normale; schreibt `public/material/haus-scans.webp`, `-nor.webp`, `.json`; `python3 tools/hausscans.py weg` (D285) den Wegsatz (Asphalt, Schotter, Erdpfad, Graspfad) nach `weg-scans*`. Rohdaten in `.cache/hausscans/` |
+| `wildboden.ts` | D1724 · Standortdaten je Region erzeugen, etwa mit `node --import tsx tools/wildboden.ts oental`. Ebenso für `fahlmoos` und `aschefeld`. |
+| `wildscans.mjs` | D1722–D1724 · Acht lokale Scans in drei Stufen, Projektionskarten und Holzauflage. |
 | `dorfscans.mjs` | D1635 · Elf lokale Poly-Haven-Scans für Werkstatthof und Block aufbereiten, Farb- und Reliefkarten ausgeben, 12-MB-Grenze prüfen. |
 | `dorfpflanzen.mjs` | D1635 · Teil von dorfscans, vereinfacht sieben Pflanzen für zwei Entfernungsstufen und baut den gemeinsamen Atlas. |
 | `dorftexturen.py` | D1410: rechnet zehn nahtlose Baustoffkacheln für alte Dorfhäuser (Putz, Bruchstein, Pfannen, Holz, Blech, Erde), ohne fremde Vorlage. |

@@ -2371,7 +2371,7 @@ function App() {
           : AUSRUESTUNG_AN || WETTER_AN ? kleiderlast(stand.beutel, GEGENSTAENDE) : 0}
         talwandelBestaetigt={stand.talwandel === true}
         welt={welt} tageszeit={tageszeit} onMessung={diagnose ? messquelle.melde : undefined}
-        lagerstellen={lagerstellenOffen}
+        kampfstellen={lager} lagerstellen={lagerstellenOffen}
         qualitaet={qualitaet}
         spielerRef={spielerRef}
         kreaturen={HIESIGE_KREATUREN}

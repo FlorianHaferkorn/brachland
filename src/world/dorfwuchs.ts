@@ -1,6 +1,7 @@
 /** D1621 · Verwilderung am Haus. Alle Längen in m. Richtwerte außer Efeu sind Setzungen.
  * Die Hausgeometrie liefert nur Standorte mit Halt und Tageslicht. */
 import dorf from '../../content/dorfheute.json';
+import { WILDWUCHS_AN } from './wildwuchs.js';
 import { dorfmessAus } from './dorfheute.js';
 import massstab from '../../content/massstab.json';
 import type { Blockhaut, Dorfteil, Giebelwuchs } from './dorfteil.js';
@@ -366,13 +367,16 @@ interface Keimplatz {
 }
 
 export function dorfGehoelz(teile: Dorfteil[], v: Keimplatz): void {
+  // Für enge Dachöffnungen und Balkonfugen fehlt ein passender Baum im Bestand.
+  if (WILDWUCHS_AN) return;
   if (v.feuchte < W.feuchteMin || v.frei < 0 || (v.balkon && v.frei < W.balkonHoehe[0] + .2)) return;
   const zufall = mulberry(v.saat);
   const k = zufall();
   const art = k < .33 && (v.balkon || v.frei < 2) ? 'holunder' : k < .65 ? 'birke' : 'esche';
   const rinde = art === 'birke' ? '#bcb59e' : art === 'esche' ? '#655543' : '#554638';
   const laub = art === 'birke' ? '#87983f' : art === 'esche' ? '#667e38' : '#556a30';
-  const h = v.balkon ? Math.min(v.frei-.2, spanne(W.balkonHoehe,zufall())) : spanne(W.dachHoehe,zufall());
+  const anteil=zufall();
+  const h = v.balkon ? Math.min(v.frei-.2, spanne(W.balkonHoehe,anteil)) : spanne(W.dachHoehe,anteil);
   const fuss = v.wurzel;
   if (v.balkon) {
     // Humus und Laub in der Fuge auf der Betonplatte. Nur Jungwuchs.

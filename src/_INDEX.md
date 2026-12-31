@@ -247,7 +247,7 @@ owns: *.ts, *.tsx
 | `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 8 laden, Boden und Schutt anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
 | `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
-| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. |
+| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · `?vorlagelaub=1` mit Stoffen und Himmelsöffnung der Blender-Vorlage. |
 | `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
 | `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
 | `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
@@ -554,6 +554,22 @@ owns: *.ts, *.tsx
 | `world/dorfkalk.ts` | D1635 · Kalkschollen und Setzrisse an den geschlossenen Wandfeldern im Dorf. |
 | `world/dorfteil.ts` | Instanzachsen in Weltmetern und Aufnahme je Haus. |
 | `world/dorfwand.ts` | Fensterraum, Sektionaltor und Betonbalkon im Hauspuffer. |
+| `world/baumregister.ts` | Modellhöhen, Brusthöhendurchmesser und Fernstufen der Bestandsbäume ohne Renderer. |
+| `world/wildfarbe.ts` | D1724 · Birkenborke, Altlaub und unregelmäßiger Streurand. |
+| `scenes/wildlader.ts` | Meshopt-Einrichtung des GLB-Laders und Blattmaß am Triebatlas. |
+| `scenes/wildpuffer.ts` | Gemeinsame Bildfrist, stabile Plätze und Teilbereiche von Instanzpuffern. |
+| `world/wildmodell.ts` | Modellwahl, gleichmäßiger Maßstab und Dreipunktauflage des Scanholzes. |
+| `world/wildsicht.ts` | Distanzringe und Kosten je Netz und Sonnenpass für Spiel und Kartenprobe. |
+| `world/brachensaum.ts` | D1724 · Fugen, Ränder und Dickicht im aufgegebenen Dorf. |
+| `world/ortsgehoelz.ts` | D1724 · Hausgärten mit gemischten Altersstufen, Totholz und Strauchgruppen. |
+| `world/siedlungssaum.ts` | D1724 · Œntaler Hauskanten und Wiesenkeil, Freiräume und Hüllen der Scanpflanzen. |
+| `scenes/Haussaum.tsx` | D1724 · Gemeinsames Netz aus GLB-Schnitten und zugeschnittenen Scanhorsten. |
+| `world/wildefeu.ts` | D1724 · Hafttriebe vom Sockel über die Laibung und Traufe zum Dach. |
+| `world/wildwuchs.ts` | D1722–D1724 · Saat, Standort, Altersgruppen, Kronenlicht und Windwurf. |
+| `world/wildwechsel.ts` | Wegachsen, Türsäume, Reviere und Spielziele in Metern. |
+| `world/wildstand.ts` | Verbindet Regionsdaten und Altbestand mit der Aussaat. |
+| `scenes/Heckenform.ts` | D1724 · Gebogene Brombeerruten und Holunder mit belaubten Endtrieben aus dem Strauchatlas. |
+| `scenes/Wildwuchs.tsx` | Instanzpuffer der acht Scans und Baumübergabe an die Prop-Gruppen. |
 | `world/dorfwuchs.ts` | Triebe aus D359 über die Traufe und Junggehölze auf tragfähigem Grund. D1701 ergänzt verzweigte Hafttriebe mit freien Spitzen an 506. |
 | `world/dorfzubehoer.ts` | Solarmodule, Schüssel, Fass und Nutzbeet aus dem Hausaufmaß. |
 | `scenes/Dorfpfannen.ts` | D1621 · Instanzprofil und Entfernungsübergang der Betonpfannen. D1635 prüft am Hof die Sicht auf je 16 Instanzen in sechs Puffern und aktualisiert geänderte Bereiche. |

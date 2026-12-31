@@ -16,6 +16,8 @@ import { waldtriebTextur } from './laubkarten.js';
 import { BAUM_UEBERBLEND, impostorGeometrie, impostorMaterial } from './impostor.js';
 import { fahrbahnbreite, type Weltdaten } from './osm.js';
 import { ladeBild } from './bildspeicher.js';
+import { gegenlicht } from './efeukarten.js';
+import { VORLAGELAUB_AN } from './echt.js';
 import karten from '../../public/material/boden-karten.json';
 
 const brombeere = karten.bodenbusch.find(k=>k.name==='brombeere-jung')!;
@@ -510,9 +512,210 @@ function spielnetz(o:THREE.Mesh) {
   return g;
 }
 
-export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvorlage['rand']) {
-  const {orte,platten,horste}=Vorlagerand.parse(
+/** Arten, die Blender als eigenes Objekt aus einer GLB setzt. Wiese und Gebüsch entstehen dort als Netz mit Drehung. */
+const ausGlb=/^(baum-|farn_scan_|totholz_|nessel_|kraut_[ab]_)/;
+/** Kleinpflanzen aus wiese.glb. Einzelne Stauden, Farne und Blüten bleiben vollzählig. */
+const wiesenarten=new Set(['bermuda','mittel1','mittel2','scharbock','loewenzahn','sauerampfer','kraut']);
+/** Gezeigter Anteil eines Pflanzenfelds im Vorlagenlaub, stetig über dem Abstand zum Feldrand. Feste Grenzen ließen beim
+ * Gehen bis zu zwei Drittel eines Felds in einem Bild erscheinen. Ab 9 m deckt ein Halm weniger als einen Bildpunkt Breite.
+ * `grenze` liegt zwischen 18 und 35 m. */
+export function feldanteil(d:number,wiese:boolean,grenze:number) {
+  const punkte=wiese ? [[6,1],[12,.6],[18,.42],[grenze,.36],[35,.25],[45,.125]] : [[grenze,1],[35,.33],[45,.125]];
+  let [a,x]=punkte[0];
+  for(const [b,y] of punkte) {
+    if(d<b) return b===a ? y : x+(y-x)*Math.max(0,(d-a)/(b-a));
+    [a,x]=[b,y];
+  }
+  return x;
+}
+type Himmelsraster=ReturnType<typeof Vorlagerand.parse>['himmel'];
+
+/** D1730. Himmelsanteil 0 bis 1 am Hausmaß u, v und in der Höhe h, zwischen den Rasterpunkten linear. */
+export function himmelsanteil(r:Himmelsraster,u:number,v:number,h:number) {
+  const stelle=(x:number,n:number):[number,number]=>{
+    const p=THREE.MathUtils.clamp(x,0,n-1), i=Math.min(n-2,Math.floor(p));
+    return [i,p-i];
+  };
+  const [i,x]=stelle((u-r.von[0])/r.schrittM,r.spalten), [j,y]=stelle((v-r.von[1])/r.schrittM,r.zeilen);
+  const hoehe=THREE.MathUtils.clamp(h,r.hoehenM[0],r.hoehenM.at(-1)!);
+  const k=Math.min(r.hoehenM.length-2,r.hoehenM.findLastIndex(a=>a<=hoehe));
+  const z=(hoehe-r.hoehenM[k])/(r.hoehenM[k+1]-r.hoehenM[k]);
+  const wert=(a:number,b:number,c:number)=>r.prozent[((k+c)*r.zeilen+j+b)*r.spalten+i+a];
+  const flaeche=(c:number)=>THREE.MathUtils.lerp(THREE.MathUtils.lerp(wert(0,0,c),wert(1,0,c),x),
+    THREE.MathUtils.lerp(wert(0,1,c),wert(1,1,c),x),y);
+  return THREE.MathUtils.lerp(flaeche(0),flaeche(1),z)/100;
+}
+
+/** Töne aus siedlungsrand.py: `laub` für Birke, Buche und Gebüsch, `stamm` für helle Rinde und dunkle Borke. */
+const VORLAGE={
+  birke:{laub:[2,1.61,.92],rinde:[2.94,2.85,2.59]},
+  buche:{laub:[1.76,1.39,.75],rinde:[.91,.86,.75]},
+  /** Mitte der weichen Kartendeckung .25 bis .58 aus `laub`. Bei .30 wären die Kronen dichter als in der Vorlage. */
+  deckung:.415,
+  strauch:[1.92,1.61,.91], borke:[.16,.18,.11], durchlass:.29, durchlassFarn:.15,
+  /** Mittlere Blattfarbe, `strauchzweige` mal Ton, linear über die gedeckten Texel. */
+  nachbar:[.168,.213,.033],
+} as const;
+const vec=(a:readonly number[])=>'vec3('+a.map(x=>x.toFixed(4)).join(',')+')';
+
+/** Die Eckfarbe trägt je Art den Ton der Vorlage, Laub und Holz trennt weiter der Alphakanal.
+ * Fußdunkel und Borke kommen aus dem Stoff, nicht mehr aus der Ecke. */
+function vorlagenton(g:THREE.BufferGeometry,art:keyof Pick<typeof VORLAGE,'birke'|'buche'>) {
+  const f=g.getAttribute('color'), uv=g.getAttribute('uv'), ton=new Float32Array(4*f.count);
+  for(let i=0;i<f.count;i++) {
+    const laub=f.getW(i)>.5;
+    ton.set(laub ? VORLAGE[art].laub : VORLAGE[art].rinde,4*i);
+    ton[4*i+3]=+laub;
+    // Unter -.5 griffe sonst die helle Moorbirkenregel der Region (windmaterial.ts).
+    if(!laub) uv.setX(i,0);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(ton,4));
+}
+
+function ersetze(quelle:string,alt:string|RegExp,neu:string) {
+  const s=quelle.replace(alt,()=>neu);
+  if(s===quelle) throw Error('Vorlagenlaub: Shaderstelle fehlt '+alt);
+  return s;
+}
+
+/** D1730. Himmelslicht nur, soweit der Himmel am Standort offen ist. `aHimmel` nennt den Anteil am Fuß, an der Spitze
+ * und die Höhe des Netzes. Den verdeckten Teil füllen Nachbarblätter mit einer Rückstrahlung: Reflexion und Durchlicht der
+ * Vorlage zusammen, so weit beschienen wie der Standort selbst (Näherung, höhere Ordnungen fehlen).
+ * Auf der Blattfläche teilen sich Vorder- und Rückseite dasselbe Himmelslicht wie in Blender.
+ * `matt` nimmt den Glanz weg, den die Vorlage nicht hat. */
+function mitStandort(m:THREE.MeshStandardMaterial,name:string,durchlass:number,maske='1.',matt=false,
+  weiter?:(sh:{fragmentShader:string;uniforms:Record<string,THREE.IUniform>})=>void) {
+  const vorher=m.onBeforeCompile, key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+'-vorlage-'+name;
+  m.onBeforeCompile=function(sh,renderer) {
+    vorher.call(this,sh,renderer);
+    weiter?.(sh);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
+attribute vec3 aHimmel; varying float vFreierHimmel;`).replace('#include <begin_vertex>',`#include <begin_vertex>
+vFreierHimmel=mix(aHimmel.x,aHimmel.y,clamp(position.y/aHimmel.z,0.,1.));`);
+    sh.fragmentShader=ersetze(sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFreierHimmel;'),
+      '#include <aomap_fragment>',`#include <aomap_fragment>
+{
+  ${durchlass ? `#if NUM_HEMI_LIGHTS > 0
+    reflectedLight.indirectDiffuse+=BRDF_Lambert(diffuseColor.rgb)*${durchlass.toFixed(3)}*${maske}
+      *(getHemisphereLightIrradiance(hemisphereLights[0],-geometryNormal)-getHemisphereLightIrradiance(hemisphereLights[0],geometryNormal));
+  #endif` : ''}
+  reflectedLight.indirectDiffuse*=vFreierHimmel;
+  #if NUM_HEMI_LIGHTS > 0 && NUM_DIR_LIGHTS > 0
+    reflectedLight.indirectDiffuse+=BRDF_Lambert(diffuseColor.rgb)*${vec(VORLAGE.nachbar)}*(1.-vFreierHimmel)*vFreierHimmel
+      *(.5*(hemisphereLights[0].skyColor+hemisphereLights[0].groundColor)+.5*directionalLights[0].color);
+  #endif
+  reflectedLight.indirectSpecular*=vFreierHimmel${matt ? `*(1.-${maske})` : ''};
+  ${matt ? `reflectedLight.directSpecular*=1.-${maske};` : ''}
+}`);
+  };
+  return m;
+}
+
+/** D1731. Rinde wie in windmaterial.ts, ohne Moos. Dort liest jeder Holzpunkt acht Karten, das war fast die Hälfte der
+ * Kosten des ganzen Vorlagerands. Ab 14 m genügt je Karte die Seite, die zur Kamera zeigt, ohne Relief. Das Relief blendet
+ * ab 9 m aus, damit am Wechsel nichts springt. */
+const rindeGlsl=/* glsl */ `  if (istHolz) {
+    vec3 rN=normalize(vRindeNormal);
+    vec2 rw=pow(abs(rN.xz)+1e-3,vec2(4.)); rw/=rw.x+rw.y;
+    float rWeite=length(vViewPosition), rHoehe=vRindePos.y, kork=1.;
+    vec3 bOrt=vRindePos/1.7, kOrt=vRindePos*vec3(1.68,4.2,1.68);
+    vec3 bZu=uRindeKachel.xyx/1.7, kZu=uRindeKachel.xyx*vec3(1.68,4.2,1.68);
+    vec4 rindeScan, knoten;
+    rindeNormale=rN; rindeRauheit=.9;
+    vec2 uvA=rindenOrt.zy, uvB=rindenOrt.xy+.5;
+    if(rWeite<14.) {
+      // Eine Seite unter 3 % sieht man nicht. Ein Quadrat aus vier Bildpunkten liegt immer ganz auf Holz, die Mips stimmen also.
+      rw=step(.03,rw)*rw; rw/=rw.x+rw.y;
+      rindeScan=knoten=vec4(0.);
+      vec4 rnA=vec4(.5,.5,1.,0.), rnB=rnA;
+      float k=0.;
+      if(rw.x>0.) {
+        rindeScan+=texture2D(uRindeFarbe,uvA)*rw.x; knoten+=texture2D(uBorke,bOrt.zy)*rw.x;
+        k+=texture2D(uRindeFarbe,kOrt.zy).a*rw.x; rnA=texture2D(uRindeNormal,uvA);
+      }
+      if(rw.y>0.) {
+        rindeScan+=texture2D(uRindeFarbe,uvB)*rw.y; knoten+=texture2D(uBorke,bOrt.xy)*rw.y;
+        k+=texture2D(uRindeFarbe,kOrt.xy).a*rw.y; rnB=texture2D(uRindeNormal,uvB);
+      }
+      kork=k;
+      float relief=1.-smoothstep(9.,14.,rWeite);
+      rindeRauheit=mix(.9,rnA.a*rw.x+rnB.a*rw.y,relief);
+      vec3 tA=rnA.xyz*2.-1., tB=rnB.xyz*2.-1.;
+      vec3 nA=vec3(tA.xy+rN.zy,abs(tA.z)*rN.x), nB=vec3(tB.xy+rN.xy,abs(tB.z)*rN.z);
+      rindeNormale=normalize(mix(rN,normalize(nA.zyx*rw.x+nB*rw.y),relief));
+    } else {
+      bool seite=rw.x>rw.y;
+      vec2 dx=seite ? rdx.zy : rdx.xy, dy=seite ? rdy.zy : rdy.xy, kachel=vec2(textureSize(uRindeFarbe,0));
+      float stufe=.5*log2(max(1e-8,max(dot(dx*kachel,dx*kachel),dot(dy*kachel,dy*kachel))))-.5;
+      rindeScan=textureLod(uRindeFarbe,seite ? uvA : uvB,stufe);
+      knoten=textureLod(uBorke,seite ? bOrt.zy : bOrt.xy,stufe+log2(bZu.y*float(textureSize(uBorke,0).y)/kachel.y));
+      if(vColor.r>1.5) kork=textureLod(uRindeFarbe,seite ? kOrt.zy : kOrt.xy,stufe+log2(kZu.y)).a;
+    }
+    float rinne=1.-smoothstep(.12,.43,rindeScan.a);
+    vec3 holzFarbe=rindeScan.rgb*(1.-(1.-smoothstep(5.,18.,rWeite))*rinne*(uRindeKachel.y<3. ? .31 : .12));
+    float dunkel=max(1.-smoothstep(.448,.565,knoten.a),.82*(1.-clamp(rHoehe/2.1,0.,1.)));
+    if(vColor.r>1.5) dunkel=max(dunkel,1.-clamp((kork-.304)/.066,0.,1.));
+    diffuseColor.rgb=mix(diffuseColor.rgb*holzFarbe,knoten.rgb*${vec(VORLAGE.borke)},dunkel);
+  }`;
+
+/** Laub und Rinde der Bäume wie `laub` und `stamm`. Die Moosregel D364 (Wetterseite bis 3,8 m) entfällt hier:
+ * Der Aufhellfaktor der Birke traf das Moos mit und färbte den Stamm grün. Die Vorlage hat dunkle Borke statt Moos. */
+function vorlagenwald(m:THREE.MeshStandardMaterial,borke:THREE.Texture,tiefe?:THREE.Material) {
+  // Farbe und Schatten schneiden die Blattkarte an derselben Stelle.
+  const licht=(f:string)=>ersetze(f,'triebFarbe.a < .30',`triebFarbe.a < ${VORLAGE.deckung}`);
+  if(tiefe) {
+    const vorher=tiefe.onBeforeCompile, key=tiefe.customProgramCacheKey();
+    tiefe.customProgramCacheKey=()=>key+'-vorlage';
+    tiefe.onBeforeCompile=function(sh,renderer) {
+      vorher.call(this,sh,renderer);
+      sh.fragmentShader=licht(sh.fragmentShader);
+    };
+  }
+  return mitStandort(m,'wald',VORLAGE.durchlass,'laubmaske',true,sh=>{
+    sh.uniforms.uBorke={value:borke};
+    sh.uniforms.uDurchlass={value:VORLAGE.durchlass};
+    // Ohne die Farbwolken der Region, die Vorlage hat einen Ton je Art. Spart zugleich zwei Rauschwerte je Blattpunkt.
+    sh.uniforms.uLoecher={value:0};
+    let f=ersetze(licht(sh.fragmentShader),'#include <common>','#include <common>\nuniform sampler2D uBorke;');
+    f=ersetze(f,'diffuseColor.rgb = triebFarbe.rgb *','diffuseColor.rgb = triebFarbe.rgb * vColor.rgb *');
+    f=ersetze(f,'reflectedLight.indirectDiffuse *= 1.0 - uDurchlass;','');
+    f=ersetze(f,/  if \(istHolz\) \{\s*vec3 rN = [\s\S]*?rindeNormale = normalize\([^;]*;\s*\}/,rindeGlsl);
+    sh.fragmentShader=f;
+  });
+}
+
+/** `krautMaterial` legt das Durchlicht auf das volle Auflicht und kippt jede Normale nach oben (D741, Felsmulde).
+ * Hier teilen sich beide Seiten das Licht nach dem Mischer der Vorlage, die Blattlage bleibt. */
+function vorlagenkraut(m:THREE.MeshStandardMaterial,durchlass:number,matt:boolean) {
+  return mitStandort(m,'kraut-'+durchlass+matt,durchlass,'1.',matt,sh=>{
+    let f=ersetze(sh.fragmentShader,/normal = normalize\(normal \+ \.85 \* [^;]*;/,'');
+    f=ersetze(f,/reflectedLight\.directDiffuse \+= saturate\(-dot\(geometryNormal, directLight\.direction\)\)[^;]*;/,'');
+    sh.fragmentShader=durchlass ? gegenlicht(f,durchlass.toFixed(3)) : f;
+  });
+}
+
+/** Eigene Fassung des gemeinsamen Strauchstoffs. Karte, Wind und Nahlaub laufen über dieselben Shaderhaken. */
+function vorlagenstrauch(basis:THREE.MeshStandardMaterial) {
+  const m=basis.clone(), key=basis.customProgramCacheKey();
+  m.onBeforeCompile=(sh,renderer)=>basis.onBeforeCompile(sh,renderer);
+  m.customProgramCacheKey=()=>key;
+  return mitStandort(m,'strauch',VORLAGE.durchlass,'vStrauchBlatt',true,sh=>{
+    sh.uniforms.uDurchlass={value:VORLAGE.durchlass};
+    let f=ersetze(sh.fragmentShader,'diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv), vStrauchBlatt);',
+      `diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv)*vec4(${vec(VORLAGE.strauch)},1.), vStrauchBlatt);`);
+    sh.fragmentShader=ersetze(f,'reflectedLight.indirectDiffuse *= 1.0 - uDurchlass;','');
+  });
+}
+
+export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvorlage['rand'],treu=VORLAGELAUB_AN) {
+  const {orte,platten,horste,himmel}=Vorlagerand.parse(
     (await import(`../../content/hausblaetter/zuschnitte/vorlagerand-${nummer}.json`)).default);
+  // In der freigegebenen Vorlage steht jede Pflanze aus einer GLB ungedreht. Der Import legt die Drehung als Quaternion
+  // an, `pflanze` in siedlungsrand.py schreibt aber den Eulerwinkel, und den übergeht Blender. Am vorderen Stamm
+  // entscheidet das über Neigung, sichtbaren Ast und Sonnenseite. Auch das Himmelsraster stammt aus diesem Stand.
+  if(treu) for(const art in orte) if(ausGlb.test(art))
+    orte[art]=orte[art].map(([u,v,h,,faktor]):Stelle=>[u,v,h,0,faktor]);
   lader.setMeshoptDecoder(MeshoptDecoder);
   const netze=new Map<string,THREE.BufferGeometry>(), wurzeln=new Map<string,Punkt[]>();
   const stoffe=new Map<string,THREE.MeshStandardMaterial>(), bilder=new Set<THREE.Texture>();
@@ -534,7 +737,8 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
       const baum=BLENDER_BAEUME.find(b=>b.datei===art);
       if(baum) {
         windAusHoehe(g,baum.hoehe);
-        if(art.includes('birke')) birkenrinde(g,1);
+        if(treu) vorlagenton(g,art.includes('birke')?'birke':'buche');
+        else if(art.includes('birke')) birkenrinde(g,1);
         wurzeln.set(art,stammring(g));
       }
       if(art.endsWith('_nah')) stoffe.set(art,o.material);
@@ -574,6 +778,7 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
   const farnbasis=new THREE.MeshStandardMaterial({map:bild('hof-farn-farbe'),roughness:rand.rauheitFarn});
   const gruen=new THREE.MeshStandardMaterial({color:farbe(...rand.gruen),roughness:1});
   const weiss=new THREE.MeshStandardMaterial({color:farbe(...rand.weiss),roughness:1});
+  const borke=treu ? bild('rinde-farbe') : undefined;
   const plaetze=new WeakMap<Hauslage,Record<string,Stelle[]>>();
   const fern=new THREE.Vector2(0,1);
   let zeige: ((p:THREE.Vector3)=>void)|undefined;
@@ -592,19 +797,22 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
       const frei=plaetze.get(l);
       if(!frei) throw Error('Standorte vor dem Aufbau prüfen');
       const gruppe=new THREE.Group(), eigen=new Set<THREE.Material>();
-      const felder:{n:THREE.InstancedMesh;zahl:number}[]=[];
+      const felder:{n:THREE.InstancedMesh;zahl:number;soll:number;rand:number;voll:THREE.Matrix4}[]=[];
       const basis=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide});
       const wald=baueWindMaterial({amplitude:.55,randFarbe:new THREE.Color(0),randStaerke:0,
         loecher:.42,loecherSkala:9,durchlass:.45,rinde:'buche',
         triebkarte:typeof document==='undefined'?undefined:waldtriebTextur('buche')},basis);
       basis.dispose();
+      if(borke) vorlagenwald(wald.material,borke,wald.tiefe);
       eigen.add(wald.material);
       if(wald.tiefe) eigen.add(wald.tiefe);
+      const eigeneNetze:THREE.BufferGeometry[]=[];
       const beweglich=new Map<THREE.MeshStandardMaterial,THREE.MeshStandardMaterial>();
       function krautstoff(m:THREE.MeshStandardMaterial) {
         let blatt=beweglich.get(m);
         if(!blatt) {
           blatt=kraut(m,zeit);
+          if(treu) vorlagenkraut(blatt,m===grasbasis?VORLAGE.durchlass:m===farnbasis?VORLAGE.durchlassFarn:0,m===grasbasis);
           beweglich.set(m,blatt);
           eigen.add(blatt);
         }
@@ -614,12 +822,21 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
       const pfad=new THREE.Mesh(tritt,stein);
       pfad.name='Tritte'; pfad.receiveShadow=true;
       gruppe.add(pfad);
+      const strauchstoffe=new Map<THREE.MeshStandardMaterial,THREE.MeshStandardMaterial>();
+      function strauchstoff(m:THREE.MeshStandardMaterial) {
+        if(!treu) return m;
+        let blatt=strauchstoffe.get(m);
+        if(!blatt) strauchstoffe.set(m,blatt=vorlagenstrauch(m));
+        return blatt;
+      }
       const m=new THREE.Matrix4(), skala=new THREE.Vector3(), fuss=new THREE.Vector3();
       for(const [art,stellen] of Object.entries(frei)) {
         const g=netze.get(art)!;
+        g.computeBoundingBox();
+        const netzhoehe=Math.max(.001,g.boundingBox!.max.y);
         const baum=wurzeln.has(art), busch=art.startsWith('strauch'), holz=art.startsWith('totholz_');
         const klein=!(baum||busch||holz);
-        const stoff=baum ? wald.material : busch ? hofStrauchMaterial(strauch(art)) : holz ? stoffe.get(art)! :
+        const stoff=baum ? wald.material : busch ? strauchstoff(hofStrauchMaterial(strauch(art))) : holz ? stoffe.get(art)! :
           krautstoff(stoffe.get(art) ?? (art.startsWith('farn_')?farnbasis:art==='gruen'?gruen:art==='weiss'?weiss:grasbasis));
         const teile=new Map<string,Stelle[]>();
         for(const ort of stellen) {
@@ -634,9 +851,22 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
             const j=(k*7919+13)%(k+1);
             [liste[k],liste[j]]=[liste[j],liste[k]];
           }
-          const n=new THREE.InstancedMesh(g,stoff,liste.length);
+          // Eigenes Netz je Feld, weil der Himmelsanteil am Standort hängt. Die großen Puffer bleiben geteilt.
+          const netz=treu&&!holz ? new THREE.BufferGeometry().setIndex(g.index) : g;
+          if(netz!==g) {
+            for(const [name,a] of Object.entries(g.attributes)) netz.setAttribute(name,a);
+            const offen=new Float32Array(3*liste.length);
+            liste.forEach(([u,v,,,faktor],i)=>{
+              const hoehe=netzhoehe*faktor*(busch ? strauchHoehe(strauch(art)) : 1);
+              // Ein Stamm steht über dem Kraut. Am Boden verdeckt es den Himmel zu vier Fünfteln, ab Kniehöhe ist er frei.
+              offen.set([himmelsanteil(himmel,u,v,baum ? 1.8 : 0),himmelsanteil(himmel,u,v,hoehe),netzhoehe],3*i);
+            });
+            netz.setAttribute('aHimmel',new THREE.InstancedBufferAttribute(offen,3));
+            eigeneNetze.push(netz);
+          }
+          const n=new THREE.InstancedMesh(netz,stoff,liste.length);
           n.name=art; n.receiveShadow=true;
-          n.castShadow=schatten&&(baum||holz);
+          n.castShadow=schatten&&(baum||holz||treu&&(busch||art.startsWith('nessel')));
           if(baum) n.customDepthMaterial=wald.tiefe;
           liste.forEach(([u,v,h,w,faktor],i)=>{
             const [x,z]=l.welt(u,v), y=hoeheAufFlaeche(feld,x,z);
@@ -657,7 +887,7 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
           });
           n.computeBoundingSphere();
           gruppe.add(n);
-          if(klein) felder.push({n,zahl:liste.length});
+          if(klein) felder.push({n,zahl:liste.length,soll:-1,rand:-1,voll:new THREE.Matrix4()});
         }
       }
       for(const m of eigen) blende(m,fern);
@@ -665,16 +895,43 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
         gruppe.visible=fern.x<1;
         if(!gruppe.visible) return;
         wald.setzeZeit(zeit.value);
-        for(const {n,zahl} of felder) {
+        for(const feldstand of felder) {
+          const {n,zahl}=feldstand;
           // D464. Die Nahgrenze gilt ab Feldrand, damit der vollständige
           // Laubgürtel an der Abnahmekamera (19,4 m zur Wand) erhalten bleibt.
           const d=n.boundingSphere!.distanceToPoint(p);
-          n.count=d<l.b.spiel.stufenM[1]?zahl:Math.ceil(zahl/(d<35?3:8));
+          if(!treu) {
+            n.count=d<l.b.spiel.stufenM[1]?zahl:Math.ceil(zahl/(d<35?3:8));
+            continue;
+          }
+          const soll=Math.max(1,zahl*feldanteil(d,wiesenarten.has(n.name),l.b.spiel.stufenM[1]));
+          if(soll===feldstand.soll) continue;
+          feldstand.soll=soll;
+          n.count=Math.ceil(soll);
+          // Felder außerhalb des Bilds laden nichts hoch und sammeln Bereiche. Dann ersetzt einer für den ganzen Puffer die vielen.
+          if(n.instanceMatrix.updateRanges.length>32) {
+            n.instanceMatrix.clearUpdateRanges();
+            n.instanceMatrix.addUpdateRange(0,16*zahl);
+          }
+          // Die letzte Pflanze wächst aus dem Boden, statt in voller Größe zu erscheinen. Die vorige bekommt ihr Maß zurück.
+          const letzte=n.count-1, teil=soll-letzte;
+          if(feldstand.rand!==letzte) {
+            if(feldstand.rand>=0) {
+              n.setMatrixAt(feldstand.rand,feldstand.voll);
+              n.instanceMatrix.addUpdateRange(16*feldstand.rand,16);
+            }
+            n.getMatrixAt(letzte,feldstand.voll);
+            feldstand.rand=letzte;
+          }
+          n.setMatrixAt(letzte,m.copy(feldstand.voll).scale(skala.setScalar(teil)));
+          n.instanceMatrix.addUpdateRange(16*letzte,16);
+          n.instanceMatrix.needsUpdate=true;
         }
       };
       return {gruppe,platten:tritt,entsorge(){
         gruppe.children.forEach(n=>{if(n instanceof THREE.InstancedMesh) n.dispose();});
-        for(const m of eigen) m.dispose();
+        for(const m of [...eigen,...strauchstoffe.values()]) m.dispose();
+        for(const g of eigeneNetze) g.dispose();
         tritt.dispose();
       }};
     },
