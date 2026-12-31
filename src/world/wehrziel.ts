@@ -15,7 +15,7 @@ import { treibplatte } from './treibholz.js';
 import { baueWehr, Netz, recht, type P, type Tafelmass, type Wehrbau } from './wehrbau.js';
 
 export interface Strahl { /** Austritt zwischen den Stämmen und Auftreffen am Bett. */ von: P; nach: P; breit: number }
-/** Junger Faulbaum in den Fugen, aus dem Strauchbestand der Region: `art` zählt wie `STRAUCHARTEN`, `lage` steht in der Welt. */
+/** Triebe in den Fugen, aus dem Strauchbestand der Region: `art` zählt ab `STRAUCH_BEGINN` (Hasel, je Art drei Grössen), `lage` steht in der Welt. */
 export interface Bewuchs { art: number; lage: THREE.Matrix4 }
 export interface Wehrziel extends Wehrbau { steine: THREE.BufferGeometry; dach: THREE.BufferGeometry; /** So weit sinkt das Dachstück mit dem Wasser. */ dachsinkt: number; bewuchs: Bewuchs[]; /** Alte Ziegelflicken im Beton: Mitte in der Welt, halbe Breite und Höhe. */ flicken: [x: number, y: number, z: number, breit: number, hoch: number][]; /** Oberkante des Stegs in der Welt, darauf sitzt das Moos. */ deck: number; strahlen: THREE.BufferGeometry; strahl: Strahl[]; /** Rücken frei: Unterkante der mittleren Tafel an der Stelle `z`. */ unterkante: (z: number) => number }
 
@@ -200,17 +200,17 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
     const w = zuf() * 6.28, [sx, sy, sz] = [1 + .5 * zuf(), .55 + .3 * zuf(), .8 + .4 * zuf()], y = grund(ab, z) + r * sy * .25;
     stein.gitter([-.85, -.25, .45, .98].map((h, i) => Array.from({ length: 6 }, (_, j): P => { const q = Math.sqrt(1 - h * h) * r * (.82 + .36 * rau(i, j, ab * 7 + z)), f = w + j / 6 * 2 * Math.PI; return [ab + Math.cos(f) * q * sx, y + h * r * sy, z + Math.sin(f) * q * sz]; })), true, () => bruch);
   };
-  for (const z of kanten.slice(1, -1)) for (let k = 0; k < 7; k++) brocken(hinten + .15 + 1.1 * zuf(), z + (zuf() - .5) * 2.1, .14 + .2 * zuf() ** 2, .8);
+  for (const z of kanten.slice(1, -1)) for (let k = 0; k < 4; k++) brocken(hinten + .15 + 1.1 * zuf(), z + (zuf() - .5) * 2.1, .14 + .2 * zuf() ** 2, .8);
 
   // Strahlen: zwischen den Stämmen heraus, im Wurf auf das Bett.
   const strahl: Strahl[] = [], w = mulberry(178_620);
   felder.forEach((m, i) => { if (i !== mitte) [-1.9, -1.05, -.2, .8, 1.75].forEach((dz, k) => { const y = S - .35 - 1.35 * w(), ab = 1.35 + .5 * w(), z = m + dz + (w() - .5) * .5, t = Math.sqrt(2 * (y - grund(3.2, z)) / 9.81), v = 1.6 + 1.3 * w(), e = z + (w() - .5) * .5; strahl.push({ von: [ab, y, z], nach: [ab + v * t, grund(ab + v * t, e), e], breit: k % 2 ? .13 + .1 * w() : .26 + .2 * w() }); brocken(ab + v * t + (w() - .3) * .9, e + (w() - .5) * 1.1, .2 + .32 * w(), 2); }); });
   // Büsche auf den Köpfen der mittleren Pfeiler, kleine Triebe an den Flanken und aussen.
   const busch = (art: number, ab: number, y: number, z: number, h: number, breit: number, dreh: number, neig = 0): Bewuchs => ({ art, lage: new THREE.Matrix4().compose(new THREE.Vector3(X + ab, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dreh, neig)), new THREE.Vector3(h * breit, h, h * breit)) });
-  const [k0, k1, k2, k3] = kanten as [number, number, number, number], bewuchs = [busch(1, -1.7, deck, k2 + .1, 2.1, .8, .4), busch(1, -1.45, deck, k1 - .1, 2.3, .75, 2.2), busch(0, -2.62, S + 1.75, k2 + .5, .75, 1, 1.1, .7), busch(0, 1.9, deck - .02, k2, .8, 1, .2), busch(0, -1.9, deck - .02, k0 - .3, .6, 1, 2.9), busch(0, -1.6, deck - .02, k3, .55, 1, 4)];
+  const [k0, k1, k2, k3] = kanten as [number, number, number, number], bewuchs = [busch(1, -1.7, deck, k2 + .1, 2.2, .62, .4), busch(1, -1.45, deck, k1 - .1, 2.4, .58, 2.2), busch(0, -2.55, S + 1.7, k2 + .5, .95, .9, 1.1, .7), busch(0, 1.9, deck - .02, k2, .95, .9, .2), busch(0, 1.7, deck - .02, k1 + .2, 1.1, .8, 3), busch(0, -1.9, deck - .02, k0 - .3, .8, .9, 2.9), busch(0, -1.6, deck - .02, k3, .7, .9, 4)];
   const platte = treibplatte(feld, 'dach')!, dn = new THREE.Vector3().crossVectors(new THREE.Vector3(...platte.quer), new THREE.Vector3(...platte.hoch)).normalize(); if (dn.y < 0) dn.negate();
   const dach = dachstueck((a, c, h) => [platte.ort[0] + platte.quer[0] * a + platte.hoch[0] * c + dn.x * h, platte.ort[1] + platte.quer[1] * a + platte.hoch[1] * c + dn.y * h, platte.ort[2] + platte.quer[2] * a + platte.hoch[2] * c + dn.z * h]);
-  const flicken: Wehrziel['flicken'] = [[X - 2.75, S + .75, k1 + .1, .62, .2], [X - 2.7, S + 1.2, k2 - .25, .42, .3], [X + 2.5, S - .7, k1 + .15, .5, .34], [X + 2.5, S + 1.1, k2 - .2, .4, .22]];
+  const flicken: Wehrziel['flicken'] = [[X - 2.75, S + .85, k1 + .05, .7, .24], [X - 2.7, S + .95, k2 - .2, .5, .3]];
   return { dach, dachsinkt: platte.sinkt, bewuchs, flicken, deck, beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .1)) };
 }
 

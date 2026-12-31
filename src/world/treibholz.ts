@@ -133,7 +133,7 @@ function gatter(feld: HoehenFeld): Treibstamm[] {
   const p = treibplatte(feld, 'gatter'); if (!p) return [];
   const { breit, lang } = PLATTE.gatter, am = (a: number, b: number, vor = 0): Punkt3 => p.ort.map((v, i) => v + p.quer[i]! * a * breit + p.hoch[i]! * b * lang + (i === 0 ? -vor : 0)) as Punkt3, ruht = (q: Punkt3) => q[1] - p.sinkt - hoeheAufFlaeche(feld, q[0], q[2]);
   const latte = (a: Punkt3, b: Punkt3, r: number): Treibstamm => ({ art: 'stab', a, b, r, rolle: 0, ruht: [ruht(a), ruht(b)], schwimmt: false });
-  return [...[.06, .27, .48, .7, .93].map((h, i) => latte(am(-.52, h), am(i === 3 ? .18 : .52, h + (i === 3 ? -.05 : 0)), .042)), ...[-.44, .44].map(a => latte(am(a, -.08, .06), am(a, 1.06, .06), .055)), latte(am(-.42, .05, .05), am(.42, .95, .05), .04)];
+  return [...[.06, .27, .48, .7, .93].map((h, i) => latte(am(-.52, h), am(i === 3 ? .18 : .52, h + (i === 3 ? -.05 : 0)), .058)), ...[-.44, .44].map(a => latte(am(a, -.08, .06), am(a, 1.06, .06), .078)), latte(am(-.42, .05, .05), am(.42, .95, .05), .055)];
 }
 /** Sparren und Latten unter dem Dachstück (`wehrziel.ts#dachstueck`), auf einer Seite abgebrochen. */
 function dachlatten(feld: HoehenFeld): Treibstamm[] {
