@@ -14,6 +14,10 @@ export const STUBENMODELLE = typeof location !== 'undefined'
 export const FELDBETT = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('feldbett') === '1';
 
+/** D1748: Im Ortsfenster dreht sich der Blick zur Person wie im Gespräch und kehrt danach zurück. Vorgabe aus, Freigabe durch Flo. */
+export const ORTSBLICK = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('ortsblick') === '1';
+
 /** D1646–D1655. Nur die drei freigegebenen Räume samt Ortswahl. */
 export function hatStubenbild(id: string | undefined): boolean {
   return OBERFLAECHE && (id === 'dorf-wirt' || id === 'dorf-schmied' || id === 'torfstadel');

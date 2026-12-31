@@ -436,7 +436,7 @@ owns: *.ts, *.tsx
 | `bewohner/nachlauf.ts` | D1204 · Aufholen nach einem Halt auf der Spur des Fahrplans statt in der Luftlinie. Rein. |
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
-| `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
+| `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. Blick im Gespräch und im Ortsfenster (D1748). |
 | `scenes/vorladen.ts`, `scenes/bildarbeiter.ts` | D930 · Bilder im Nebenprozess aufbereiten und Programme für das wirkliche Zeichenziel übersetzen, damit Laden und erstes Zeigen nicht stocken. D1721 · Mit `?bildzeit=1` Wimpern der Nahfigur einmal im separaten Zeichenziel vorbereiten. |
 | `scenes/nahfigur.ts` | D920 · Feines Modell eines Bewohners erst in der Nähe laden, an dasselbe Skelett binden und gegen das leichte tauschen, ohne Sprung in der Bewegung. |
 | `scenes/Wassereimer.ts` | D864 · Zwei Blecheimer mit blauem Garn, ein Netz, ein Material. |

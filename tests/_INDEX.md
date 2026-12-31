@@ -284,6 +284,7 @@ owns: *.test.ts
 | `controller.test.ts` | D1511/D1513 · Sticks, Totzone, Bewegung, Kampf und Zielwechsel, Abstecken, Pause, Tod und Rückkehr. |
 | `controller-menues.test.ts` | D1512 · Standardpad in den React-Menüs, Dialogen, Figurenwahl und Rundenkampf. |
 | `aktionsblick.test.ts` | D1514 · Zielwechsel, Reichweite, Wand, Tür, Funde und Rastmarken. |
+| `ortsblick.test.ts` | D1748 · Blick im Ortsfenster aus jeder Richtung zur Person und zurück. |
 | `gamepad-wechsel.test.ts` | D699 · Standardpad vor dem Szenenstart, gehaltene Tasten beim Gerätewechsel. |
 | `moorfang.test.ts` | D700 · Fünf Begegnungen auf dem Rundweg ab dem Gelege. |
 | `spiegelland-anschluss.test.ts` | D701 · Getrennte Höhenmessung an den Fugen der Achbrücke. |

@@ -23,7 +23,7 @@ import { laubumriss } from '../world/laubstreu.js';
  */
 import { lazy, useContext, Suspense, memo, useDeferredValue, useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { addEffect, Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
-import { OBERFLAECHE } from '../ui/oberflaeche.js';
+import { OBERFLAECHE, ORTSBLICK } from '../ui/oberflaeche.js';
 import { Spielbildspeicher } from '../ui/Spielbildspeicher.js';
 import { Aufbauablauf, SPIELPAUSE, useBildablauf, useSpielbild } from './spielbild.js';
 import { stelleUhrBeimAnhalten } from '../spieler/pausenuhr.js';
@@ -81,7 +81,7 @@ import { abendgang, abendwegNachWarten, aufStrecke, zumWirt, type Strecke } from
 import { BEWOHNER_AN, LAGE, type Gang as Bewohnergang } from '../bewohner/gang.js';
 import { Gespraechsbild } from './Gespraechsbild.js';
 import { Gespraechskamera, GESPRAECHSNAH_AN } from './Gespraechskamera.js';
-import { blickImGespraech, useTagesgang } from './tagesfigur.js';
+import { blickImGespraech, neuerOrtsblick, useTagesgang } from './tagesfigur.js';
 import { neigeBlick, neuerBlick, type Blickneigung, NEIGUNG_MAX } from '../spieler/blickneigung.js';
 import { aktionenVon } from '../spieler/eingabe.js';
 import { peilung } from '../spieler/peilung.js';
@@ -4438,6 +4438,10 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick }: {
     if (BEWOHNER_AN) LAGE.waffe = !!kampf?.current && !kampf.current.waffeVerstaut;
     if (!p || !onNah) return;
     if (blick) {
+    if (LAGE.ortsfenster) {
+      const id = LAGE.ortsfenster.id, o = orte.find(x => x.id === id), gang = lage.current.get(id);
+      LAGE.ortsfenster.wo = LAGE.figuren.get(id) ?? (gang ? { x: gang[0], z: gang[1] } : o ? { x: o.position[0], z: o.position[2] } : null);
+    }
       // Die dritte Spalte zeigt entgegen der Blickrichtung der Kamera.
       const m = camera.matrixWorld.elements;
       const k = kampf?.current;
@@ -5403,6 +5407,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
   const erstmalsImWasser = useRef(true);
 
   function nahwasser(x: number, z: number, boden: number) {
+  const ortsblick = useRef(neuerOrtsblick());
     // Im gesamten Sonderbecken gilt die eigene Stufe. Fehlt im Nahwasser
     // dagegen noch eine Quellkachel, bleibt ihr Zustand unbekannt.
     if (!wehrwasser || (beckenStufe && beckenRahmen && x >= beckenRahmen[0] && z >= beckenRahmen[1]
@@ -5458,7 +5463,7 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     kampfbewegung.seit = e0.seit;
     kampfbewegung.rennen = e0.rennen;
     // D864: Im Gespräch läuft das Bild weiter, die Spielfigur steht.
-    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || ANKUNFTSBLENDE.zu || (LADEBILD_AN && ladezeit() === null);
+    const sperre = (kampfSperre?.current ?? false) || LAGE.gespraech !== null || LAGE.ortsfenster !== null || ANKUNFTSBLENDE.zu || (LADEBILD_AN && ladezeit() === null);
     const zielt = kampfZielt?.current ?? false;
     const e = sperre ? { ...e0, vor: 0, seit: 0, springen: false, rennen: false } : e0;
     if (sperre) e0.springen = false;
@@ -5467,6 +5472,8 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
     neigeBlick(neigung.current, e0, dt, !zielt && (e.vor !== 0 || e.seit !== 0));
     e0.drehDelta = 0;
 
+    if (ORTSBLICK && ziel.current) gier.current = ortsblick.current(gier.current, ziel.current.position, dt,
+      zielt || e0.drehRate !== 0 || e0.drehDelta !== 0 || e0.vor !== 0 || e0.seit !== 0);
     const g = gier.current;
     // Blickrichtung ist -Z, um `gier` um die Y-Achse gedreht.
     const blickX = -Math.sin(g), blickZ = -Math.cos(g);
