@@ -80,7 +80,7 @@ const abgleich = mitte.clone().multiply(faerbung);
 const y = new T.Vector3(.2126, .7152, .0722);
 assert(abgleich.dot(y) < mitte.dot(y), 'Weste mit weniger mittlerem Rückwurf als in R4');
 assert(abgleich.y > abgleich.x && abgleich.x > abgleich.z && abgleich.z > mitte.z, 'Tannengrün mit weniger Gelb');
-assert.match(atlas.fragmentShader, /mix\(uLodenMitte, diffuseColor.rgb, uMelierung\) \* uLodenTon/); assert.equal(atlas.uniforms.uMelierung.value, .5);
+assert.match(atlas.fragmentShader, /mix\(uLodenMitte, diffuseColor.rgb, uMelierung\.x\) \* uLodenTon/); assert.deepEqual(atlas.uniforms.uMelierung.value.toArray(), [.5, 1, 1]);
 
 // Näherung am frontalen Lambertstrahler ohne Glanz, Falten, Scan und
 // Verdeckung. Lampen, Zielpunkt und Belichtung aus heldbild mit LICHT=foto,

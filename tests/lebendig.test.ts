@@ -66,6 +66,7 @@ test('Budget, Raster, Länge, Winkelmatrix und erste bis letzte Haltemöglichkei
 function reihe(id: string, innen: boolean, saat: number, spricht = false) {
   const f = neueFolge(id, innen, clips, saat)!;
   const rate = (n: string) => n.startsWith('62_') ? 1 : plan.bewohner[id].tempo;
+  const knapp = !!plan.bewohner[id].ohne;
   const anfang = f.schritt(0, spricht).clip;
   assert(istRuhe(anfang));
   const starts = new Map([[anfang, 0]]), paare = new Map<string, number>();
@@ -89,8 +90,14 @@ function reihe(id: string, innen: boolean, saat: number, spricht = false) {
     assert(naht >= 1 - 1e-8 && naht <= 1.4);
     const paar = p.alt + '/' + p.clip;
     const ab = i / 10 - p.zeit / rate(p.clip);
-    assert(ab - (paare.get(paar) ?? -Infinity) >= 90 - 1e-8, id + ' ' + paar);
-    assert(ab - (starts.get(p.clip) ?? -Infinity) >= 90 - 1e-8, id + ' ' + p.clip);
+    if (knapp) {
+      // D1739: Fünf Abschnitte nach dem Aussortieren unpassender Haltungen. Statt der Sperrzeit: erst nach allen anderen derselben Art.
+      const art = auswahl(id, innen).filter(n => !sperrgrund(id, n, innen) && !n.startsWith('62_') && istRuhe(n) === istRuhe(p.clip)), letzte = folge.lastIndexOf(p.clip);
+      if (letzte >= 0 && !p.clip.startsWith('62_')) assert(art.every(n => n === p.clip || folge.lastIndexOf(n) > letzte), id + ' ' + p.clip);
+    } else {
+      assert(ab - (paare.get(paar) ?? -Infinity) >= 90 - 1e-8, id + ' ' + paar);
+      assert(ab - (starts.get(p.clip) ?? -Infinity) >= 90 - 1e-8, id + ' ' + p.clip);
+    }
     starts.set(p.clip, ab);
     paare.set(paar, ab);
     folge.push(p.clip);
@@ -102,6 +109,14 @@ function reihe(id: string, innen: boolean, saat: number, spricht = false) {
   if (id === 'dorf-schmied' && innen) assert(folge[1].startsWith('62_'));
   return folge;
 }
+
+test('D1739: Unpassende Haltungen sind je Figur gesperrt, Verschränken nur mit geprüfter Armlage', () => {
+  for (const id of bewohner) for (const innen of [false, true]) {
+    const alle = auswahl(id, innen);
+    assert.equal(alle.some(n => n.startsWith('ArmsFolded')), ['dorf-foerster', 'dorf-wirt'].includes(id), id);
+    assert.equal(alle.includes('40_10e'), !['dorf-magd', 'dorf-schmied', 'dorf-alte'].includes(id), id);
+  }
+});
 
 test('90 s Ruheanteil, Wechsel, Einzel- und Paarsperre in allen sechs Rollen', () => {
   for (const id of bewohner) for (const innen of [false, true]) {

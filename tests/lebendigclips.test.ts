@@ -46,7 +46,7 @@ test('Vollständige Bindung, Griff aus D1327, nur erreichbare Tischabschnitte', 
   for (const id of Object.keys(PLAN.bewohner)) {
     const { scene, clips } = await ladeStand(id, true);
     const y = id === 'dorf-wirt' ? TRESEN.hoehe : id === 'dorf-schmied' ? WERKBANK.hoehe : undefined;
-    const bank = lebendigClips(daten, scene, clips, auswahl(id, true), y);
+    const bank = lebendigClips(daten, scene, clips, auswahl(id, true), y, (PLAN.bewohner as Record<string, { handanlage?: Parameters<typeof lebendigClips>[5] }>)[id].handanlage);
     assert(bank.filter(tischErreichbar).length >= 5);
     for (const c of bank) {
       assert(c.validate());
@@ -58,13 +58,18 @@ test('Vollständige Bindung, Griff aus D1327, nur erreichbare Tischabschnitte', 
       const spur = (n: string) => c.tracks.find(t => t.name === n + '.quaternion')!;
       if (/^62_/.test(c.name)) {
         assert.deepEqual(spur('index_01_r').values, Float32Array.from(GRIFFE.griffe['w-waldlaeufer+mass'].axt.r.finger[0]));
+      } else if (/^ArmsFolded/.test(c.name)) {
+        // D1739: Arme und Finger liegen fest wie in der geprüften Haltung des Försters.
+        const ruhe = clips.find(k => k.name === 'Idle_Ruhig')!;
+        for (const n of ['clavicle_l', 'upperarm_r', 'lowerarm_l', 'hand_r', 'index_01_r', 'pinky_03_r', ...(id === 'dorf-wirt' ? [] : ['hand_l', 'index_01_l'])])
+          assert.deepEqual([...spur(n).values], [...ruhe.tracks.find(t => t.name === n + '.quaternion')!.values.slice(0, 4)], id + ' ' + n);
+        assert(spur('spine_03').times.length > 60, 'Rumpf bleibt Aufnahme');
       } else {
-        // D1736: 6 Grad lockere Hand (D1335), bei angelegten Armen 32 Grad mehr nach Fotos (D1337), beide Hände gleich.
+        // D1736: 6 Grad lockere Hand (D1335), beide Hände gleich.
         const ruhe = clips.find(k => k.name === 'Idle')!.tracks.find(t => t.name === 'index_01_l.quaternion')!;
         const q = new T.Quaternion().fromArray(spur('index_01_l').values as unknown as number[]);
         const grad = q.angleTo(new T.Quaternion().fromArray(ruhe.values as unknown as number[])) * 180 / Math.PI;
-        const soll = /^ArmsFolded/.test(c.name) ? 38 : 6;
-        assert(Math.abs(grad - soll) < .1, id + ' ' + c.name + ' Finger ' + grad);
+        assert(Math.abs(grad - 6) < .1, id + ' ' + c.name + ' Finger ' + grad);
         assert.deepEqual([...spur('index_01_r').values], [...Float32Array.from([q.x, -q.y, -q.z, q.w])]);
       }
       if (c.name === '22_18') assert(!tischErreichbar(c), 'Stützphase unterhalb des Tresens');
@@ -186,7 +191,8 @@ test('Auch unter Drall bleiben Unterarm, Oberarm und Hand innerhalb 12° der gep
     const arme = daten.namen.flatMap((name, j) => /^(upperarm|lowerarm|hand)_/.test(name)
       ? [{ name, j, k: scene.getObjectByName(name)! }] : []);
     for (const clip of lebendigClips(daten, scene, clips, auswahl(id, true), y)) {
-      if (!tischErreichbar(clip)) continue;
+      // Verschränkte Arme kommen seit D1739 nicht aus der Aufnahme.
+      if (!tischErreichbar(clip) || /^ArmsFolded/.test(clip.name)) continue;
       const schnitt = daten.clips[clip.name];
       mixer.clipAction(clip).setLoop(T.LoopOnce, 1).play().clampWhenFinished = true;
       for (let i = 0; i < schnitt.anzahl; i++) {
@@ -201,5 +207,92 @@ test('Auch unter Drall bleiben Unterarm, Oberarm und Hand innerhalb 12° der gep
       mixer.stopAllAction();
       mixer.uncacheClip(clip);
     }
+  }
+});
+
+test('Hängende Hände liegen neben Schürze, Rock und Hose statt darin (D1739)', async () => {
+  for (const id of ['dorf-magd', 'dorf-alte', 'dorf-schmied']) {
+    const { scene, clips } = await ladeStand(id, true), mixer = new T.AnimationMixer(scene);
+    const [clip] = lebendigClips(daten, scene, clips, ['ArmsBySide_ID']);
+    mixer.clipAction(clip).play();
+    mixer.setTime(3);
+    scene.updateMatrixWorld(true);
+    // Breite der Kleidung am Bein auf Höhe der Grundknöchel, ohne die Arme.
+    for (const s of ['l', 'r']) {
+      const hand = scene.getObjectByName('middle_01_' + s)!.getWorldPosition(new T.Vector3());
+      const seite = Math.sign(hand.x), p = new T.Vector3();
+      let breit = 0;
+      scene.traverse(m => {
+        if (!(m instanceof T.SkinnedMesh) || /Schatten|Haar|Fern/.test(m.name)) return;
+        const { position, skinIndex, skinWeight } = m.geometry.attributes;
+        for (let i = 0; i < position.count; i++) {
+          let bein = 0;
+          for (let k = 0; k < 4; k++) if (/^(pelvis|thigh)/.test(m.skeleton.bones[skinIndex.getComponent(i, k)].name)) bein += skinWeight.getComponent(i, k);
+          if (bein < .8) continue;
+          m.getVertexPosition(i, p).applyMatrix4(m.matrixWorld);
+          if (Math.abs(p.y - hand.y) < .015 && Math.abs(p.z - hand.z) < .02) breit = Math.max(breit, seite * p.x);
+        }
+      });
+      assert(seite * hand.x > breit, `${id} ${s}: Hand ${(1000 * (breit - seite * hand.x)).toFixed(0)} mm in der Kleidung`);
+    }
+  }
+});
+
+test('D1739 · Verschränkte Arme: Die Finger der linken Hand liegen auf dem rechten Ärmel', async () => {
+  const { MeshBVH } = await import('three-mesh-bvh');
+  for (const id of ['dorf-foerster', 'dorf-wirt'] as const) {
+    const { scene, clips } = await ladeStand(id, true), mixer = new T.AnimationMixer(scene);
+    const anlage = (PLAN.bewohner as Record<string, { handanlage?: Parameters<typeof lebendigClips>[5] }>)[id].handanlage;
+    const [clip] = lebendigClips(daten, scene, clips, ['ArmsFolded_ID'], undefined, anlage);
+    mixer.clipAction(clip).play(); mixer.setTime(3); scene.updateMatrixWorld(true);
+    const punkte: T.Vector3[] = [], aermel: number[] = [], finger: Record<string, T.Vector3[]> = {};
+    scene.traverse(o => {
+      if (!(o instanceof T.SkinnedMesh) || /Schatten|Haar|Fern/.test(o.name)) return;
+      const { skinIndex, skinWeight, position } = o.geometry.attributes, ab = punkte.length, rechts: boolean[] = [];
+      for (let i = 0; i < position.count; i++) {
+        const p = o.getVertexPosition(i, new T.Vector3()).applyMatrix4(o.matrixWorld); punkte.push(p);
+        const k = [0, 1, 2, 3].reduce((a, c) => skinWeight.getComponent(i, c) > skinWeight.getComponent(i, a) ? c : a), name = o.skeleton.bones[skinIndex.getComponent(i, k)].name;
+        const f = /^(thumb|index|middle|ring|pinky)_0\d.*_l$/.exec(name); if (f) (finger[f[1]] ??= []).push(p);
+        rechts.push(o.name === 'SchneiderKleid' && /^(aermel|lowerarm|unterarm|upperarm).*_r$/.test(name));
+      }
+      const I = o.geometry.index!.array;
+      for (let k = 0; k < I.length; k += 3) if (rechts[I[k]] && rechts[I[k + 1]] && rechts[I[k + 2]]) aermel.push(ab + I[k], ab + I[k + 1], ab + I[k + 2]);
+    });
+    assert(aermel.length > 3000, id + ' Ärmel');
+    const baum = new MeshBVH(new T.BufferGeometry().setFromPoints(punkte).setIndex(aermel));
+    const ort = (n: string) => new T.Vector3().setFromMatrixPosition(scene.getObjectByName(n)!.matrixWorld);
+    const achsen = [new T.Line3(ort('upperarm_r'), ort('lowerarm_r')), new T.Line3(ort('lowerarm_r'), ort('hand_r'))];
+    // Der Ärmel ist gefaltet und offen, deshalb zählt der Abstand von der Armachse aus: außen positiv, im Stoff negativ.
+    for (const [name, ecken] of Object.entries(finger)) {
+      let frei = Infinity;
+      for (const p of ecken) {
+        const c = achsen.map(l => l.closestPointToPoint(p, true, new T.Vector3())).sort((x, y) => x.distanceTo(p) - y.distanceTo(p))[0], d = p.clone().sub(c), r = d.length();
+        const t = baum.raycast(new T.Ray(c, d.normalize()), T.DoubleSide).map(h => h.distance).filter(h => h < .12);
+        if (t.length) frei = Math.min(frei, r - Math.max(...t));
+      }
+      assert(frei > -.001 && frei < .002, `${id} ${name} ${(1000 * frei).toFixed(1)} mm`);
+    }
+  }
+});
+
+test('D1739 · Der Kragenknopf des Wirts bleibt in jeder Haltung vor Leiste und Hemd', async () => {
+  const { MeshBVH } = await import('three-mesh-bvh');
+  const { scene, clips } = await ladeStand('dorf-wirt', true), mixer = new T.AnimationMixer(scene);
+  let kleid: T.SkinnedMesh | undefined, bahnen: Record<string, [number, number]> | undefined;
+  scene.traverse(o => { if (o instanceof T.SkinnedMesh && o.name === 'SchneiderKleid') kleid = o; bahnen ??= o.userData.bahnen; });
+  assert(kleid && bahnen);
+  const I = kleid.geometry.index!.array, teil = (re: RegExp) => Object.entries(bahnen!).filter(([n]) => re.test(n)).flatMap(([, [ab, l]]) => Array.from(I.slice(ab, ab + l)));
+  const stoff = teil(/^hemd-(vorderteil|leistenansatz)/), knoepfe = [...new Set(teil(/^hemd-besatz-knoepfe/))];
+  let knopf: number[] = [];
+  for (const clip of lebendigClips(daten, scene, clips, auswahl('dorf-wirt', true))) {
+    mixer.stopAllAction(); mixer.clipAction(clip).play(); mixer.setTime(clip.duration / 2); scene.updateMatrixWorld(true);
+    const P: T.Vector3[] = Array.from({ length: kleid.geometry.attributes.position.count }, (_, i) => kleid!.getVertexPosition(i, new T.Vector3()).applyMatrix4(kleid!.matrixWorld));
+    if (!knopf.length) { const oben = Math.max(...knoepfe.map(i => P[i].y)); knopf = knoepfe.filter(i => P[i].y > oben - .02); }
+    assert(knopf.length > 200);
+    // Von vorn auf die Brust: Kein Stoff darf vor der Knopfmitte liegen.
+    const vorn = new T.Vector3(0, 0, -1).applyQuaternion(scene.getWorldQuaternion(new T.Quaternion())), mitte = knopf.reduce((q, i) => q.add(P[i]), new T.Vector3()).divideScalar(knopf.length);
+    const t: T.Intersection | null = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(stoff)).raycastFirst(new T.Ray(mitte.clone().addScaledVector(vorn, .05), vorn.clone().negate()), T.DoubleSide);
+    assert(t, clip.name); const vor = t.distance - .05;
+    assert(vor > .001 && vor < .006, `${clip.name} ${(1000 * vor).toFixed(1)} mm`);
   }
 });

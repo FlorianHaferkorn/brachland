@@ -23,6 +23,8 @@ Blender --background --factory-startup --python tools/schneiderei/hose.py -- .ca
 | `stoffkarten.mjs` | D1690 · Vier CC0-Stoffkarten aus sechs bereitgestellten Scans einschließlich Lederreserve. Herkunft und Maße in [HERKUNFT.md](../../assets/HERKUNFT.md). |
 | `tragbar.py` | D1690 · Hemd R8, Weste und Hose R3 auf den äußeren Schnittbahnen vereinfachen, Atlas und Fadenlauf in Metern, Cycles-CPU-Karten und Bildpaare. |
 | `wirt.mjs` | D1735 · Hemd, Weste und Hose des Försters auf den Wirt umpassen, mit liegendem Kragen, Ausschnitt und Abrieb aus der Vorlage. |
+| `halskragen.mjs` | D1739 · Hemdkragen des Wirts um seinen Hals legen, Hemd und Knopfleiste nachführen, Westenschulter auf das Hemd setzen. Aufruf über `wirt.mjs`. |
+| `taschen.mjs` | D1739 · Brusttasche und Hüfttaschen der Weste als aufgesetzte Leisten an den Stellen des Zielbilds. Aufruf über `wirt.mjs`. |
 | `kragen.mjs` | D1710 · Umlegekragen, offener Knopf und Leistenanschluss der Schneider-Nahfigur. Aufruf über `einkleiden.mjs --ausputz` oder den vollständigen Bau. |
 | `ausputz.mjs` | D1690 · Westenecken, Umschlag, Flicken, Druckstelle und Normalen der Ärmel nach der Kreuzform. Aufruf über `einkleiden.mjs`. |
 | `armzug.mjs` | D1690 · Korrekturformen über die Spielhaltungen berechnen und in die Nahdatei packen. |
@@ -86,12 +88,13 @@ node --import tsx tools/schneiderei/wirt.mjs .cache/schneiderei/wirt .cache/schn
 SCHNEIDER_ORDNER=.cache/schneiderei/wirt node --import tsx tests/wirtschneider.test.ts
 ```
 
-Mit `--neu` rund fünf Minuten auf einem Kern (Armzug), ohne nutzt der Lauf `roh.glb` und braucht 5 s. Blender ist nicht nötig: Förster und Wirt teilen Skelett und Grundnetz, der Stofffall bleibt der gerechnete aus R9.
+Mit `--neu` rund fünf Minuten auf einem Kern (Armzug), ohne nutzt der Lauf `roh.glb` und braucht 15 s. Blender ist nicht nötig: Förster und Wirt teilen Skelett und Grundnetz, der Stofffall bleibt der gerechnete aus R9.
 
 - **Umpassen im Stand**, nicht in der Ruhelage: Weg vom Förster- zum Wirtskörper je Ecke über 22 mm gemittelt, höchstens 11 mm. Der breitere Rumpf (Faktor 1,05 statt 0,96) steht als `wirtSchneider` in [koerpermass.ts](../../src/spieler/koerpermass.ts).
-- **Kragen** (D1737) nach Maßen aus dem Bild (1,70 mm je Bildpunkt): Spitzen 131 mm und Außenkante auf der Schulter 101 mm neben der Halsmitte, dort vorher 116. Das Blatt beginnt 58 mm neben der Mitte, davor steht der Steg allein. Unsere Schultern liegen 25 bis 30 mm tiefer als im Bild, dort folgt der Saum dem Stoff.
+- **Kopf, Hals und Kragen** (D1739): Kopf 1,12, Hals und Schulterabfall ohne die Werte des Försters, Nacken 1,08. Der Umbruch liegt 5,5 mm über der Halshaut (vorher ringsum rund 16 mm Luft), das Blatt fällt von dort auf Weste und Hemd. Saumlage je Marke in `SAUM`, abgelesen am Zielbild, `UMBRUCH` von 1,476 m vorn bis 1,588 m im Nacken. Das Hemd folgt der neuen Naht über 80 mm. Die Westenschulter liegt 4 mm über dem Hemd statt 8 bis 20 mm hohl.
 - **Haut am Ausschnitt** (D1737) bleibt unter der Hemdkante stehen, sonst klafft von der Seite ein Loch. Wo sie durch das Hemd stach (bis 3,4 mm), weicht sie nach innen.
-- **Weste einfarbig, Stiefel dunkler** (D1737): Die Fasern des Lodens streuten grün und violett, der Wirt behält nur ihre Helligkeit. Stiefelschaft und Kappe je Kanal nach dem Bild.
+- **Weste als gewachstes Tuch** (D1739): Grund ohne die Wolken des Lodenscans, Fasern und Relief auf 12 %, Steppfaden auf 30 %. Heller nur, wo das entrauschte Zielbild Abnutzung zeigt. Knöpfe dunkel.
+- **Stiefel dunkler** (D1737): Stiefelschaft und Kappe je Kanal nach dem Bild.
 - **Weste** ohne Stehkragen, Ausschnitt unten bis 34 mm weiter, Vorderteile mit Spitze. Unter der Weste bleiben 70 statt 25 mm Hemd stehen.
 - **Abrieb, Flicken und Stopfstellen** stammen aus `g150-wirt-ganz-01.jpg`: Umrisse von Hand abgelesen, je Zeile von Kante zu Kante gestreckt, als Faktor auf den Stoffatlas. Das Bild enthält auch Falten und Schatten seines Lichts, sie sind mit eingerechnet. Hinten nur der weiche Anteil der Hose, Setzung ohne Vorlage. Der Westenrücken hat keine Vorlage und bleibt gleichmäßig.
 - **Stofftöne** als Verhältnis der linearen Mittel beider Vorlagen, `SCHNEIDER_TOENE` in [schneiderstoff.ts](../../src/spieler/schneiderstoff.ts).

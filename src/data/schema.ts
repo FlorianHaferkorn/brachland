@@ -1165,12 +1165,17 @@ export const LebendigDaten = z.object({
     tempo: z.number().min(.75).max(.95),
     frei: z.array(z.string().regex(/^(ArmsFolded|ArmsBySide|HandsInPockets)_ID[bcgh]?$/)),
     tisch: z.array(z.enum(['22_18', '62_03', '62_05', '62_07', '62_11'])),
+    /** Haltungen aus `warten`, die an dieser Figur nicht passen (D1739). */
+    ohne: z.array(z.string()).optional(),
+    /** Verschränkte Arme: Beugung der linken Hand in Grad, bis sie am Ärmel dieser Figur aufliegt (D1739). */
+    handanlage: z.object({ hand: z.number().min(-12).max(12), index: z.number().min(0).max(35), middle: z.number().min(0).max(35),
+      ring: z.number().min(0).max(35), pinky: z.number().min(0).max(35), thumb: z.number().min(0).max(35) }).strict().optional(),
   }).strict()),
   werkbankGrad: z.record(z.string().regex(/^62_(0[357]|11)$/), z.number().min(-180).max(180)),
   schnitte: z.record(z.string(), z.array(Schnitt).min(1)),
 }).strict().superRefine(({ mindestens, warten, bewohner, schnitte }, ctx) => {
   for (const [id, figur] of Object.entries(bewohner)) {
-    const frei = [...figur.frei, ...warten], alle = [...frei, ...figur.tisch];
+    const frei = [...figur.frei, ...warten.filter(n => !figur.ohne?.includes(n))], alle = [...frei, ...figur.tisch];
     if (frei.length < mindestens || new Set(alle).size !== alle.length || alle.some(name => !schnitte[name]))
       ctx.addIssue({ code: 'custom', path: ['bewohner', id], message: 'Mindestens fünf freie Abschnitte, jeder eindeutig und mit Schnitt' });
   }

@@ -319,6 +319,70 @@ function kleidung(b: Bindung, r: Bild, handschutz = false, gewicht = 1) {
   }
 }
 
+/** D1739: Umriss von Rock, Schürze und Hose unter der Taille, am geladenen Modell gemessen: je 2 cm Höhe halbe Breite,
+ * Mitte und halbe Tiefe in m, relativ zum Becken in der Bindung. */
+type Umriss = Map<number, { breite: number; mitte: number; tiefe: number }>;
+const STUFE = .02;
+function rockumriss(scene: T.Object3D, b: Bindung): Umriss {
+  const reihen = new Map<number, { x: number[]; z: number[] }>(), becken = b.get('pelvis')!.ort, p = v();
+  scene.traverse(m => {
+    if (!(m instanceof T.SkinnedMesh) || /Schatten|Haar|Fern/.test(m.name)) return;
+    const { position, skinIndex, skinWeight } = m.geometry.attributes;
+    const leib = m.skeleton.bones.map(k => /^(pelvis|spine_01|thigh_|beuge_huefte_)/.test(k.name));
+    for (let i = 0; i < position.count; i++) {
+      let anteil = 0;
+      for (let k = 0; k < 4; k++) if (leib[skinIndex.getComponent(i, k)]) anteil += skinWeight.getComponent(i, k);
+      if (anteil < .8) continue;
+      p.fromBufferAttribute(position, i).applyMatrix4(m.bindMatrix).sub(becken);
+      const h = Math.round(p.y / STUFE), r = reihen.get(h) ?? { x: [], z: [] };
+      r.x.push(Math.abs(p.x));
+      r.z.push(p.z);
+      reihen.set(h, r);
+    }
+  });
+  // Einzelne Schleifenenden und Zipfel zählen nicht zum Umriss.
+  const rang = (a: number[], t: number) => a.sort((x, y) => x - y)[Math.floor(t * (a.length - 1))];
+  return new Map([...reihen].filter(([, r]) => r.x.length > 20).map(([h, r]) => {
+    const vorn = rang(r.z, .02), hinten = rang(r.z, .98);
+    return [h, { breite: rang(r.x, .98), mitte: (vorn + hinten) / 2, tiefe: (hinten - vorn) / 2 }];
+  }));
+}
+
+/** Hängende Arme liegen seitlich an der Kleidung an statt darin. Die Aufnahme stammt von einem Darsteller in enger Hose, Schürze
+ * und Rock stehen 4 bis 10 cm weiter ab. Nur seitliches Abspreizen um die Schulter, höchstens 11,9° gegen die Aufnahme. */
+function amRock(b: Bindung, r: Bild, umriss: Umriss) {
+  const invers = r.d.pelvis.clone().invert();
+  for (const s of seiten) {
+    const o = 'upperarm_' + s, u = 'lowerarm_' + s, h = 'hand_' + s, aussen = Math.sign(b.get(o)!.ort.x);
+    const schulter = ort(r, b, o), ell = ort(r, b, u), hand = ort(r, b, h), ballen = ort(r, b, 'middle_01_' + s);
+    let winkel = 0;
+    for (let i = 0; i <= 10; i++) {
+      // Ellbogen, Handgelenk, Grundknöchel und noch einmal so weit bis zu den Fingern. Halbe Dicke 40 mm am Ellbogen, 24 mm an der Hand samt Luft (Setzung).
+      const p = i <= 4 ? ell.clone().lerp(hand, i / 4) : hand.clone().lerp(ballen, (i - 4) / 3);
+      const lage = minus(p, r.p).applyQuaternion(invers), k = umriss.get(Math.round(lage.y / STUFE));
+      if (!k) continue;
+      const dick = .04 - .016 * Math.min(1, i / 4), quer = (lage.z - k.mitte) / (k.tiefe + dick);
+      if (Math.abs(quer) >= 1) continue;
+      const fehlt = (k.breite + dick) * Math.sqrt(1 - quer * quer) - aussen * lage.x;
+      if (fehlt > 0) winkel = Math.max(winkel, Math.atan2(fehlt, schulter.y - p.y));
+    }
+    if (winkel <= 0) continue;
+    const achse = v().set(0, 0, aussen).applyQuaternion(r.d.pelvis);
+    const passt = (x: number) => [o, u].every(k => new T.Quaternion().setFromAxisAngle(achse, x)
+      .multiply(r.d[k]).angleTo(r.quelle[k]) <= 11.9 * GRAD);
+    let unten = 0, oben = winkel;
+    if (passt(oben)) unten = oben;
+    else for (let i = 0; i < 10; i++) {
+      const mitte = (unten + oben) / 2;
+      if (passt(mitte)) unten = mitte;
+      else oben = mitte;
+    }
+    const q = new T.Quaternion().setFromAxisAngle(achse, unten);
+    r.d[o].premultiply(q);
+    r.d[u].premultiply(q);
+  }
+}
+
 // Vor der Umrechnung ins lokale (je nach Gerüst gedrehte) Wurzelsystem.
 // Eine lineare Mischung zweier zulässiger Orte bleibt im selben Kreis.
 const amPlatz = new WeakSet<T.AnimationClip>();
@@ -425,19 +489,40 @@ function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<type
   };
 }
 
-export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.AnimationClip[], namen: string[], tisch?: number): T.AnimationClip[] {
+/** D1739: Verschränkte Arme. Beim Darsteller liegt die linke Hand nicht am Ärmel, Finger fehlen der Aufnahme ganz. Arme und
+ * Finger kommen deshalb aus der am angezogenen Förster geprüften Haltung (D1690), fest am Brustkorb. Atmung, Rumpf, Kopf und Beine bleiben. */
+const AUFGELEGT = /^(clavicle|upperarm|lowerarm|hand|(thumb|index|middle|ring|pinky)_0[123])_[lr]\.quaternion$/;
+/** Der Ärmel des Wirts sitzt anders als am Förster. Kleinste Drehung um die Querachse in Grad (Handgelenk, je Fingerglied), mit der die linke Hand wieder aufliegt. */
+export type Handanlage = { hand: number; index: number; middle: number; ring: number; pinky: number; thumb: number };
+function aufgelegt(clip: T.AnimationClip, bank: T.AnimationClip[], anlage?: Handanlage) {
+  const quer = new T.Vector3(1, 0, 0), beuge = new T.Quaternion();
+  const vorlage = new Map(bank.find(c => c.name === 'Idle_Ruhig')?.tracks.map(t => [t.name, t]));
+  return new T.AnimationClip(clip.name, clip.duration, clip.tracks.map(t => {
+    const ruhe = AUFGELEGT.test(t.name) && vorlage.get(t.name);
+    if (!ruhe) return t;
+    const teil = anlage && /^(hand|thumb|index|middle|ring|pinky)(_0[123])?_l\./.exec(t.name)?.[1] as keyof Handanlage | undefined;
+    const q = new T.Quaternion().fromArray(ruhe.values as unknown as number[]);
+    if (anlage && teil) q.multiply(beuge.setFromAxisAngle(quer, anlage[teil] * Math.PI / 180));
+    return new T.QuaternionKeyframeTrack(t.name, [0], q.toArray());
+  }));
+}
+
+export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.AnimationClip[], namen: string[], tisch?: number, anlage?: Handanlage): T.AnimationClip[] {
   let sk: T.Skeleton | undefined;
   scene.traverse(m => {
     if (!sk && m instanceof T.SkinnedMesh && m.skeleton.bones.some(k => k.name === 'hand_l')) sk = m.skeleton;
   });
   if (!sk) throw Error('Bewohnerskelett fehlt');
   const b = leseBindung(sk), wurzel = b.get(b.get('pelvis')!.eltern!)!;
-  const halte = standkontakte(daten, b, tisch);
+  const halte = standkontakte(daten, b, tisch), umriss = rockumriss(scene, b);
   const naht = kontakteAnDerNaht(scene, b, halte);
   return namen.map(name => {
     const bilder = lese(daten, name, b);
     boden(b, bilder);
-    for (const r of bilder) kleidung(b, r, /^(HandsInPockets|ArmsFolded)/.test(name));
+    for (const r of bilder) {
+      kleidung(b, r, /^(HandsInPockets|ArmsFolded)/.test(name));
+      if (name.startsWith('ArmsBySide')) amRock(b, r, umriss);
+    }
     const erlaubt = tisch === undefined || auflage(name, b, bilder, tisch);
     // Die alten Gehstücke sind reine Kontaktproben. Sie behalten ihre
     // einzelnen Stützphasen und werden nie in den Stand eingeblendet.
@@ -457,8 +542,7 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
     const werkzeug = /^62_/.test(name);
     const roh = new T.AnimationClip(name, zeiten.at(-1), [new T.VectorKeyframeTrack('pelvis.position', zeiten, becken),
       ...spuren, ...finger(bank, werkzeug)]);
-    // D1736: Die Aufnahmen haben keine Finger. Flach gestreckt standen sie von den verschränkten Armen ab.
-    const clip = werkzeug ? roh : leereHaende(roh, false, /^ArmsFolded/.test(name));
+    const clip = werkzeug ? roh : /^ArmsFolded/.test(name) ? aufgelegt(roh, bank, anlage) : leereHaende(roh);
     nahtkontakt.set(clip, naht);
     if (bilder.every(({ p }) => Math.hypot(p.x, p.z) < PLAN.platzradius)) amPlatz.add(clip);
     if (!erlaubt || name === '22_18') gesperrt.add(clip);

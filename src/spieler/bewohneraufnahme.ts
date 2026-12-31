@@ -8,7 +8,8 @@ import { auswahl, hoertZu, neueFolge, sanft, type Phase } from '../bewohner/lebe
 import { LAGE } from '../bewohner/gang.js';
 import { blickWinkel } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
-import { halteNaht, lebendigClips, liesClips, platzfest, tischErreichbar, type Clipdaten } from './lebendigclips.js';
+import { halteNaht, lebendigClips, liesClips, platzfest, tischErreichbar, type Clipdaten, type Handanlage } from './lebendigclips.js';
+import PLAN from '../../content/lebendig.json';
 import { leseBindung } from './koerpermass.js';
 
 let paket: Promise<Clipdaten> | undefined;
@@ -58,7 +59,7 @@ function blickZu(scene: T.Object3D) {
 /** Einheitliches Raster, deshalb keine Suche nach Schlüsseln beim Abspielen.
  * An der Naht zwei aufgezeichnete Posen, beim Losgehen die Mixerpose beimischen. */
 export function baueAufnahme(daten: Clipdaten, scene: T.Object3D, bank: T.AnimationClip[], id: string, innen: boolean, tisch?: number, werk?: Werkstatt) {
-  const passend = lebendigClips(daten, scene, bank, auswahl(id, innen), tisch).filter(c => tischErreichbar(c) && platzfest(c));
+  const passend = lebendigClips(daten, scene, bank, auswahl(id, innen), tisch, (PLAN.bewohner as Record<string, { handanlage?: Handanlage }>)[id]?.handanlage).filter(c => tischErreichbar(c) && platzfest(c));
   werk?.binde(scene, passend);
   const clips = passend.filter(c => werk ? werk.erlaubt(c.name) : !c.name.startsWith('62_'));
   const folge = neueFolge(id, innen, Object.fromEntries(clips.map(c => [c.name, daten.clips[c.name]])));

@@ -17,6 +17,8 @@ import { verdichte } from '../kleidbau.mjs';
 import { baueKoerper } from '../koerperbau.mjs';
 import { SCHNEIDER_TOENE } from '../../src/spieler/schneiderstoff.ts';
 import { ausputz } from './ausputz.mjs';
+import { halskragen } from './halskragen.mjs';
+import { taschen } from './taschen.mjs';
 import { aermelstand, bereit, einkleiden, fernfassung, io, karten, knoten, matrizen, netz, normiere, rueckbindung, schnitt, skelett, trenneStiefel, vektor, vorbereiten } from './einkleiden.mjs';
 
 const HELD = 'public/figuren/held/', BAU = 'wirtSchneider';
@@ -91,33 +93,41 @@ function texel(uv, I, ab, laenge, breite) {
   return aus;
 }
 
+/** Umrechnung zwischen Bildpunkt der Vorlage und Lage im Stand für eine Bahn aus `UMRISS`. */
+function bildlage(teil, P, ids) {
+  const tab = UMRISS[teil], weste = teil.startsWith('weste'), raster = new Map();
+  // Rand der Bahn je Zentimeter Höhe, danach Höhe und Breite auf die Vorlage.
+  for (const i of ids) { const k = Math.round(P[i].y * 100), r = raster.get(k) ?? [9, -9]; r[0] = Math.min(r[0], P[i].x); r[1] = Math.max(r[1], P[i].x); raster.set(k, r); }
+  // Über 5 cm gemittelt und dazwischen linear, sonst springt das Bild an jeder Zeile.
+  const reihe = k => { let a = 0, b = 0, n = 0; for (let j = -2; j <= 2; j++) { const q = raster.get(k + j); if (q) { a += q[0]; b += q[1]; n++; } } return n ? [a / n, b / n] : null; };
+  const rand = y => { const k = Math.floor(y * 100), t = y * 100 - k, u = reihe(k) ?? reihe(k + 1), o = reihe(k + 1) ?? u; return [u[0] + t * (o[0] - u[0]), u[1] + t * (o[1] - u[1])]; };
+  const zeile = y => weste ? T.MathUtils.mapLinear(y, 1.46, .985, 290, 580)
+    : y > SCHRITT ? T.MathUtils.mapLinear(y, 1.045, SCHRITT, 582, 705) : T.MathUtils.mapLinear(y, SCHRITT, .14, 705, 1034);
+  const ort = p => { const y = T.MathUtils.clamp(zeile(p.y), tab[0][0], tab.at(-1)[0]), [l, r] = linie(tab, y), [a, b] = rand(p.y); return [T.MathUtils.clamp(T.MathUtils.mapLinear(p.x, b, a, l, r), l + 2, r - 2), y]; };
+  /** Umkehrung, nur Weste. */
+  const lage = (x, z) => { const y = T.MathUtils.mapLinear(z, 290, 580, 1.46, .985), [l, r] = linie(tab, z), [a, b] = rand(y); return [T.MathUtils.mapLinear(x, l, r, b, a), y]; };
+  return { ort, lage };
+}
+
 async function abrieb(P, N, uv, I, bahnen, { farbe, orm, breite }, entfernt) {
   const unter = new MeshBVH(new T.BufferGeometry().setFromPoints(P).setIndex(entfernt)), treffer = {};
   const lies = async weich => { let b = sharp(VORLAGE).removeAlpha(); if (weich) b = b.blur(weich); return b.raw().toBuffer({ resolveWithObject: true }); };
-  const scharf = await lies(0), weich = await lies(9), { width: w, height: h } = scharf.info;
+  const scharf = await lies(0), weich = await lies(9), tuch = await lies(4.5), { width: w, height: h } = scharf.info;
   const probe = ({ data }, x, y) => { const o = 3 * (Math.min(h - 1, Math.round(y)) * w + Math.min(w - 1, Math.round(x))); return [linear[data[o]], linear[data[o + 1]], linear[data[o + 2]]]; };
   const aus = Buffer.from(farbe);
-  // Die Fasern des Lodens streuen grün und violett. Der Wirt trägt schwarzbraunes Tuch: gleiche Helligkeit, ein Farbton (D1737).
+  // Die Fasern des Lodens streuen grün und violett. Der Wirt trägt schwarzbraunes Tuch: ein Farbton (D1737).
   const srgb = v => 255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055);
   farbe = Buffer.from(farbe);
-  for (const [name, [ab, laenge]] of Object.entries(bahnen)) if (name.startsWith('weste-') && !name.includes('knoepfe')) for (const q of texel(uv, I, ab, laenge, breite)) {
-    const y = (.2126 * linear[aus[q]] + .7152 * linear[aus[q + 1]] + .0722 * linear[aus[q + 2]]) / LODEN_Y;
-    for (let j = 0; j < 3; j++) farbe[q + j] = Math.round(srgb(LODEN[j] * y));
+  for (const [name, [ab, laenge]] of Object.entries(bahnen)) if (name.startsWith('weste-') && !/knoepfe|taschen/.test(name)) for (const q of texel(uv, I, ab, laenge, breite)) {
+    // D1739: Gewachstes Tuch ist ruhig. Die Wolken des Lodenscans wirkten wie gesprenkelter Stein.
+    for (let j = 0; j < 3; j++) farbe[q + j] = Math.round(srgb(LODEN[j]));
   }
   farbe.copy(aus);
   for (const [teil, tab] of Object.entries(UMRISS)) {
     const [art, seite] = teil.split('-');
     const teile = Object.keys(bahnen).filter(n => art === 'weste' ? n === 'weste-vorderteil-' + seite : ['hose-vorderteil-' + seite, 'hose-hinterteil-' + seite].includes(n));
     const ids = [...new Set(teile.flatMap(n => { const [a, l] = bahnen[n]; return Array.from(I.subarray(a, a + l)); }))];
-    // Rand der Bahn je Zentimeter Höhe, danach Höhe und Breite auf die Vorlage.
-    const vorn = art === 'weste' ? [1.46, .985] : null, raster = new Map();
-    for (const i of ids) { const k = Math.round(P[i].y * 100), r = raster.get(k) ?? [9, -9]; r[0] = Math.min(r[0], P[i].x); r[1] = Math.max(r[1], P[i].x); raster.set(k, r); }
-    // Über 5 cm gemittelt und dazwischen linear, sonst springt das Bild an jeder Zeile.
-    const reihe = k => { let a = 0, b = 0, n = 0; for (let j = -2; j <= 2; j++) { const q = raster.get(k + j); if (q) { a += q[0]; b += q[1]; n++; } } return n ? [a / n, b / n] : null; };
-    const rand = y => { const k = Math.floor(y * 100), t = y * 100 - k, u = reihe(k) ?? reihe(k + 1), o = reihe(k + 1) ?? u; return [u[0] + t * (o[0] - u[0]), u[1] + t * (o[1] - u[1])]; };
-    const zeile = y => art === 'weste' ? T.MathUtils.mapLinear(y, vorn[0], vorn[1], 290, 580)
-      : y > SCHRITT ? T.MathUtils.mapLinear(y, 1.045, SCHRITT, 582, 705) : T.MathUtils.mapLinear(y, SCHRITT, .14, 705, 1034);
-    const ort = p => { const y = T.MathUtils.clamp(zeile(p.y), tab[0][0], tab.at(-1)[0]), [l, r] = linie(tab, y), [a, b] = rand(p.y); return [T.MathUtils.clamp(T.MathUtils.mapLinear(p.x, b, a, l, r), l + 2, r - 2), y]; };
+    const { ort } = bildlage(teil, P, ids);
     const mittel = [0, 0, 0]; let zahl = 0;
     for (let y = tab[0][0]; y < tab.at(-1)[0]; y += 3) { const [l, r] = linie(tab, y); for (let x = l; x < r; x += 3) { probe(scharf, x, y).forEach((v, k) => { mittel[k] += v; }); zahl++; } }
     mittel.forEach((v, k) => { mittel[k] = v / zahl; });
@@ -136,11 +146,13 @@ async function abrieb(P, N, uv, I, bahnen, { farbe, orm, breite }, entfernt) {
             const n = new T.Vector3().addScaledVector(N[e[0]], o).addScaledVector(N[e[1]], u).addScaledVector(N[e[2]], v).normalize();
             // Knöpfe und Knopflöcher sitzen als eigene Teile an der Kante, das Bild dort nur weich.
             const hinten = name.includes('hinter'), nah = hinten ? .7 : T.MathUtils.smoothstep(-n.z, .15, .6), [bx, by] = ort(p);
-            const anKante = art === 'weste' && (seite === 'm' ? linie(tab, by)[1] - bx : bx - linie(tab, by)[0]) < 24, s = hinten || anKante ? null : probe(scharf, bx, by), g = probe(weich, bx, by), q = 3 * (y * breite + x);
+            const anKante = art === 'weste' && (seite === 'm' ? linie(tab, by)[1] - bx : bx - linie(tab, by)[0]) < 24, s = hinten || art === 'weste' ? null : probe(scharf, bx, by), g = probe(art === 'weste' && !anKante ? tuch : weich, bx, by), q = 3 * (y * breite + x);
             for (let j = 0; j < 3; j++) {
               const hell = s ? (.2126 * s[0] + .7152 * s[1] + .0722 * s[2]) / (.2126 * g[0] + .7152 * g[1] + .0722 * g[2]) : 1; // Farbe nur aus dem weichen Bild, sonst streut das Bildrauschen bunt
               // Buntheit der Vorlage nur zur Hälfte: In den dunklen Flächen ist sie meist Bildrauschen (D1737).
-              const wert = T.MathUtils.clamp((nah * bunt(g)[j] * hell + (1 - nah) * (hinten ? mittel[j] : .6 * bunt(g)[j] + .4 * mittel[j])) / mittel[j], .35, 2.6);
+              let wert = T.MathUtils.clamp((nah * bunt(g)[j] * hell + (1 - nah) * (hinten ? mittel[j] : .6 * bunt(g)[j] + .4 * mittel[j])) / mittel[j], .35, 2.6);
+              // Helle Stellen sind Abnutzung, dunkle in der Vorlage meist Faltenschatten: Die liefert im Spiel das Licht.
+              if (art === 'weste' && wert < 1) wert **= .45;
               // Potenz statt Umrechnung nach linear und zurück, Fehler bei diesen dunklen Tönen unter einer Stufe.
               aus[q + j] = Math.min(255, Math.round((farbe[q + j] + 14.025) * wert ** (HAERTE / 2.4) - 14.025));
             }
@@ -213,19 +225,64 @@ const stand = reihe.map(i => {
 });
 const teilVon = new Map();
 for (const [name, [ab, l]] of Object.entries(extras.bahnen)) for (const i of kleid.getIndices().getArray().subarray(ab, ab + l)) teilVon.set(i, name);
-for (const [i, name] of teilVon) westenform(stand[i], name);
+for (const [i, name] of teilVon) { westenform(stand[i], name); if (/^weste-.*knoepfe/.test(name)) stand[i].z -= .0012; } // Knöpfe frei über der Kante
 const standN = reihe.map(i => vektor(N, i).transformDirection(alterStand(i)));
+{
+  const I = kleid.getIndices().getArray(), felder = Object.fromEntries(Object.entries(extras.bahnen).map(([n, [ab, l]]) => [n, Array.from(I.subarray(ab, ab + l))]));
+  const k = netz(nah, 'Kopf'), a = n => k.getAttribute(n), r = Array.from({ length: a('POSITION').getCount() }, (_, i) => i);
+  const m = rigW.ziehe(r.map(i => vektor(a('POSITION'), i)), r.map(i => a('JOINTS_0').getElement(i, []).map((b, j) => [rigW.gelenke[b].getName(), a('WEIGHTS_0').getElement(i, [])[j]]).filter(([, w]) => w)));
+  const haut = new MeshBVH(new T.BufferGeometry().setFromPoints(r.map(i => m.getVertexPosition(i, new T.Vector3()))).setIndex(Array.from(k.getIndices().getArray())));
+  const { umkehren, leiste, knopf } = halskragen({ P: stand, N: standN, bahnen: felder, faden: kleid.getAttribute('TEXCOORD_1'), farbe: kleid.getAttribute('COLOR_0'), haut });
+  // Knopf und Leiste trugen die Gewichte des hohen Försterkragens und verschwanden in Bewegung hinter dem Hemd. Sie folgen jetzt dem Stoff unter sich.
+  const hemd = [...new Set(Object.keys(felder).filter(n => /^hemd-vorderteil/.test(n)).flatMap(n => felder[n]))].filter(i => stand[i].z < 0 && stand[i].y > 1.38);
+  const darunter = p => hemd.reduce((a, i) => p.distanceToSquared(stand[i]) < p.distanceToSquared(stand[a]) ? i : a), mitte = knopf.reduce((q, i) => q.add(stand[i]), new T.Vector3()).divideScalar(knopf.length);
+  const folge = kleid.listSemantics().filter(s => /^_|^(JOINTS|WEIGHTS)_0$/.test(s)).map(s => kleid.getAttribute(s));
+  for (const i of leiste) { const k = darunter(stand[i]); G[i] = G[k]; for (const f of folge) f.setElement(i, f.getElement(k, [])); }
+  // Der Knopf mischt die vier Leistenecken um sich, sonst sinkt er ein, sobald sich die Leiste neigt.
+  const rund = [...leiste].sort((a, b) => stand[a].distanceTo(mitte) - stand[b].distanceTo(mitte)).slice(0, 4), summe = new Map();
+  for (const k of rund) for (const [n, w] of G[k]) summe.set(n, (summe.get(n) ?? 0) + w / stand[k].distanceTo(mitte));
+  const vier = [...summe].sort((a, b) => b[1] - a[1]).slice(0, 4), ganz = vier.reduce((a, [, w]) => a + w, 0), misch = vier.map(([n, w]) => [n, w / ganz]);
+  for (const i of knopf) { for (const f of folge) f.setElement(i, f.getElement(rund[0], [])); G[i] = misch; J.setElement(i, [0, 1, 2, 3].map(k => misch[k] ? nr.get(misch[k][0]) : 0)); W.setElement(i, [0, 1, 2, 3].map(k => misch[k]?.[1] ?? 0)); }
+  for (const name of umkehren) { const [ab, l] = extras.bahnen[name]; for (let k = ab; k < ab + l; k += 3) [I[k + 1], I[k + 2]] = [I[k + 2], I[k + 1]]; }
+}
 console.log('Weg Förster zu Wirt höchstens', (1000 * groesster).toFixed(1), 'mm');
+const leisten = await setzeTaschen();
+/** Neue Ecken an alle Attribute hängen, Bindung und Kreuzform aus dem Stoff darunter (D1739). */
+async function setzeTaschen() {
+  const I = kleid.getIndices().getArray(), feld = n => { const [ab, l] = extras.bahnen[n]; return Array.from(I.subarray(ab, ab + l)); };
+  const bild = await sharp(VORLAGE).removeAlpha().blur(4.5).raw().toBuffer({ resolveWithObject: true }), hellwert = (x, y) => { const o = 3 * (Math.round(y) * bild.info.width + Math.round(x)); return .2126 * linear[bild.data[o]] + .7152 * linear[bild.data[o + 1]] + .0722 * linear[bild.data[o + 2]]; };
+  const lagen = {}, mittel = {}, bahnen = {};
+  for (const s of ['m', 'p']) {
+    const teil = 'weste-' + s, tab = UMRISS[teil]; bahnen['weste-vorderteil-' + s] = feld('weste-vorderteil-' + s);
+    lagen[teil] = bildlage(teil, stand, new Set(bahnen['weste-vorderteil-' + s])).lage;
+    let a = 0, n = 0; for (let y = tab[0][0]; y < tab.at(-1)[0]; y += 3) { const [l, r] = linie(tab, y); for (let x = l; x < r; x += 3) { a += hellwert(x, y); n++; } } mittel[teil] = a / n;
+  }
+  const K = kleid.getAttribute('_KREUZ');
+  const { punkte, I: dreiecke } = taschen({ P: stand, G, kreuz: i => K.getElement(i, []), bahnen, ort: (teil, x, y) => lagen[teil](x, y), hell: (x, y) => { const h = hellwert(x, y) / mittel[x > 432 ? 'weste-p' : 'weste-m']; return T.MathUtils.clamp(h < 1 ? h ** .45 : h, .5, 2.4) ** HAERTE; } });
+  const alt = stand.length;
+  for (const s of kleid.listSemantics()) { const f = kleid.getAttribute(s), d = f.getArray(), plus = new d.constructor((alt + punkte.length) * f.getElementSize()); plus.set(d); f.setArray(plus); punkte.forEach((e, k) => f.setElement(alt + k, f.getElement(e.von, []))); }
+  punkte.forEach((e, k) => {
+    const i = alt + k, j = [0, 0, 0, 0], w = [0, 0, 0, 0]; e.g.forEach(([n, x], m) => { j[m] = nr.get(n); w[m] = x; });
+    J.setElement(i, j); W.setElement(i, w);
+    kleid.getAttribute('TEXCOORD_1').setElement(i, e.faden);
+    kleid.getAttribute('COLOR_0').setElement(i, [.13, e.hell / 4, .01, ...kleid.getAttribute('COLOR_0').getElement(i, []).slice(3)]);
+    const schritt = Math.max(1, Math.ceil(Math.max(...e.delta.map(Math.abs)) / 32767)); K.setElement(i, [...e.delta.map(a => Math.round(a / schritt)), schritt]);
+    stand.push(e.p); standN.push(e.n); G.push(e.g); reihe.push(i);
+  });
+  return dreiecke.map(i => i + alt);
+}
 const { bindung, normale } = rueckbindung(rigW, stand, standN, G);
 for (const i of reihe) { P.setElement(i, bindung[i].toArray()); N.setElement(i, normale[i].toArray()); }
 const entfernt = [];
 // Die Flicken des Försters sitzen an seinen Stellen, die des Wirts kommen aus der Vorlage.
 {
   const I = kleid.getIndices().getArray(), idx = [], bereiche = {}, namen = {};
+  const letzte = Object.keys(extras.bahnen).filter(n => /^weste-(?!.*flicken|besatz-(huefttasche|leiste))/.test(n)).at(-1);
   for (const [name, [ab, l]] of Object.entries(extras.bahnen)) {
     if (/flicken|weste-besatz-(huefttasche|leiste)/.test(name)) { for (let k = ab; k < ab + l; k++) entfernt.push(I[k]); continue; }
     namen[name] = [idx.length, l];
     for (let k = ab; k < ab + l; k++) idx.push(I[k]);
+    if (name === letzte) { namen['weste-besatz-taschen'] = [idx.length, leisten.length]; idx.push(...leisten); }
   }
   for (const art of ['hemd', 'weste', 'hose']) {
     const e = Object.entries(namen).filter(([k]) => k.startsWith(art + '-')).map(([, v]) => v), ab = Math.min(...e.map(v => v[0]));

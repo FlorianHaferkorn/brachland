@@ -27,8 +27,8 @@ test('Kein Bewohner nimmt die Hände auf den Rücken, von vorn wirkte er dabei a
   for (const id of ['dorf-wirt', 'dorf-foerster', 'dorf-schmied', 'dorf-alte', 'dorf-magd', 'dorf-bursche']) for (const innen of [true, false]) {
     const alle = auswahl(id, innen), taschen = alle.includes('HandsInPockets_ID');
     assert(!alle.some(n => n.startsWith('ArmsBehindBack')));
-    assert.equal(alle.filter(istRuhe).length, taschen ? 8 : 6);
-    assert(alle.includes('ArmsFolded_IDi'));
+    // D1739: Verschränkte Arme nur noch bei Wirt und Förster.
+    assert.equal(alle.filter(istRuhe).length, 3 + (taschen ? 2 : 0) + (/wirt|foerster/.test(id) ? 3 : 0));
   }
 });
 
@@ -54,7 +54,7 @@ test('Kragen liegt auf der Weste, Ausschnitt und Spitzen nach der Vorlage', asyn
     return !!baum.raycastFirst(new T.Ray(ort[i], n), T.DoubleSide, .0005, .05);
   });
   assert(unter.length / blatt.length < .04, `${unter.length} von ${blatt.length} Ecken des Kragens unter der Weste`);
-  // D1737: schmaler, höher stehend. Maße aus g150-wirt-ganz-01, seitlich ab der Halsmitte: Spitze 131, über der Schulter 101 mm (vorher 116).
+  // D1737, D1739: schmaler, höher stehend. Maße aus g150-wirt-ganz-01, seitlich ab der Halsmitte: Spitze 131, über der Schulter 101 mm (vorher 116).
   const quer = (q: T.Vector3) => Math.abs(q.x + .0145), kragen = blatt.map(i => ort[i]);
   const breit = Math.max(...kragen.map(quer)), umbruch = Math.max(...kragen.map(q => q.y));
   const schulter = Math.max(...kragen.filter(q => q.y > 1.53).map(quer));
@@ -68,4 +68,29 @@ test('Kragen liegt auf der Weste, Ausschnitt und Spitzen nach der Vorlage', asyn
     const spitze = vorn.reduce((x, q) => q.y < x.y ? q : x), seite = Math.min(...vorn.filter(q => Math.abs(q.x) > .185).map(q => q.y));
     assert(seite - spitze.y > .03, `Spitze ${spitze.y.toFixed(3)} unter dem Seitensaum ${seite.toFixed(3)}`);
   }
+  // D1739: Der Kragen liegt am Hals an. Vorher stand er ringsum 16 mm ab, im Zielbild berührt er ihn fast.
+  const kopf = d.getRoot().listNodes().find(n => n.getName() === 'Kopf')!.getMesh()!.listPrimitives()[0], h = (n: string, i: number): number[] => kopf.getAttribute(n)!.getElement(i, []);
+  const hals = Array.from({ length: kopf.getAttribute('POSITION')!.getCount() }, (_, i) => i);
+  const haut = rig.ziehe(hals.map(i => new T.Vector3().fromArray(h('POSITION', i))), hals.map(i => h('JOINTS_0', i)
+    .map((b, j) => [rig.gelenke[b].getName(), h('WEIGHTS_0', i)[j]]).filter(([, w]) => (w as number) > 0)));
+  const hautbaum = new MeshBVH(new T.BufferGeometry().setFromPoints(hals.map(i => haut.getVertexPosition(i, new T.Vector3()) as T.Vector3)).setIndex(Array.from(kopf.getIndices()!.getArray()!)));
+  const luft = kragen.filter(q => q.y > 1.5 && quer(q) < .09).map(q => hautbaum.closestPointToPoint(q)!.distance).sort((x, y) => x - y);
+  assert(luft[Math.floor(luft.length * .25)] < .012, `Kragen ${(1000 * luft[Math.floor(luft.length * .25)]).toFixed(1)} mm vom Hals`);
+  // D1739: Brusttasche und zwei Hüfttaschen der Vorlage, als Leisten auf dem Vorderteil.
+  assert(ids('weste-besatz-taschen').length > 60);
+});
+
+test('Die Schürze der Magd folgt dem Becken ohne Sprung, dort klappte sie um (D1739)', async () => {
+  await MeshoptDecoder.ready;
+  const d = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read('public/figuren/held/w-magd-fein.glb');
+  const n = d.getRoot().listNodes().find(k => k.getName() === 'Magd_Kleid_Feet')!, p = n.getMesh()!.listPrimitives()[0], g = d.getRoot().listSkins()[0].listJoints().map(j => j.getName());
+  const a = (name: string, i: number): number[] => p.getAttribute(name)!.getElement(i, []), summe = new Map<number, number[]>();
+  for (let i = 0; i < p.getAttribute('POSITION')!.getCount(); i++) {
+    if (Math.floor(a('_LAGE', i)[0]) !== 2) continue;
+    const h = Math.round((a('POSITION', i)[1] * n.getScale()[1] + n.getTranslation()[1]) * 50), w = a('WEIGHTS_0', i);
+    const anteil = a('JOINTS_0', i).reduce((s, b, j) => s + (/^(pelvis|spine)/.test(g[b]) ? w[j] : 0), 0);
+    summe.set(h, [...(summe.get(h) ?? []), anteil]);
+  }
+  const mittel = (h: number) => { const l = summe.get(h)!; return l.reduce((x, y) => x + y) / l.length; };
+  for (let h = 44; h < 54; h++) assert(mittel(h + 1) - mittel(h) > -.05, `Beckenanteil fällt bei ${h / 50} m von ${mittel(h).toFixed(2)} auf ${mittel(h + 1).toFixed(2)}`);
 });

@@ -30,7 +30,7 @@ export const FOERSTERSTOFF_AN = !!FOERSTERSTOFF_STUFE;
  * zwischen Taille und Achsel, `kopf` = Faktor um das Kopfgelenk, `hals` = so viel länger wird der Hals. Die Figurdatei nennt ihren Bau (`extras.bau`).
  */
 /** D1407: `arm` = Faktor für Ober- und Unterarm. Seine Fingerspitzen enden im Bild auf 38 % der Körperhöhe, unsere endeten auf 41 %. */
-export type Bau = { abfall: number; brust: number; kopf: number; hals: number; arm: number; /** Eigener Stand: Abstand der Knöchel (Meter), Drehung der Hand nach innen (Grad); er steht im Bild breit und zeigt den Handrücken. */ stand: { knoechel: number; drall: number; finger?: number; westenarm?: boolean } };
+export type Bau = { abfall: number; brust: number; kopf: number; hals: number; arm: number; /** D1739: Faktor für den Umfang des Halses um das Halsgelenk. */ nacken?: number; /** Eigener Stand: Abstand der Knöchel (Meter), Drehung der Hand nach innen (Grad); er steht im Bild breit und zeigt den Handrücken. */ stand: { knoechel: number; drall: number; finger?: number; westenarm?: boolean } };
 const FOERSTER = { abfall: .034, brust: .96, kopf: 1.17, hals: -.014, arm: 1.07, stand: { knoechel: .25, drall: -20 } };
 const FINGER_FOERSTER = .9;
 export const BAUTEN: Readonly<Record<string, Bau>> = {
@@ -41,7 +41,7 @@ export const BAUTEN: Readonly<Record<string, Bau>> = {
   // D1690 · Nur die lokale Schneiderfigur hat die breiten Westentaschen.
   // D1735 · Der Wirt im umgepassten Schnitt. Im Vorlagenbild (g150-wirt-ganz-01) ist sein Rumpf auf Brusthöhe 23,4 %
   // der Körperhöhe breit, der des Försters 20,7 %. Skelett und Stand sind dieselben.
-  wirtSchneider: { ...FOERSTER, brust: 1.05, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
+  wirtSchneider: { ...FOERSTER, abfall: 0, kopf: 1.12, hals: 0, nacken: 1.08, brust: 1.05, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
   foersterSchneider: { ...FOERSTER, stand: { ...FOERSTER.stand, knoechel: .2, finger: FINGER_FOERSTER, westenarm: true } },
 };
 /** Verschiebt einen Punkt der Ruhelage (Arme waagrecht). Gelenke und Ecken gehen durch dieselbe Funktion und bleiben so beieinander; neben den Schultern ist sie eine reine Verschiebung. */
@@ -80,6 +80,7 @@ export function neueBindung(alt: Bindung, art: Koerperart, bau?: Bau): Umbau {
     for (const n of alt.keys()) if (n === 'hand_' + s || new RegExp(`^(index|middle|ring|pinky|thumb)_.*_${s}$`).test(n)) strecke.set(n, { achse: null, mal: M.hand });
   }
   if (bau && alt.has('Head')) strecke.set('Head', { achse: null, mal: bau.kopf });
+  if (bau?.nacken && alt.has('neck_01')) strecke.set('neck_01', { achse: null, mal: bau.nacken });
   for (const [n, l] of alt) {
     const p = new THREE.Vector3();
     if (!l.eltern) p.copy(l.ort);

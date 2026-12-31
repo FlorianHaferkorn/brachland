@@ -3,7 +3,7 @@
 import plan from '../../content/lebendig.json';
 import { rng } from '../engine/battle.js';
 
-const bewohner: Record<string, { tempo: number; frei: string[]; tisch: string[] }> = plan.bewohner;
+const bewohner: Record<string, { tempo: number; frei: string[]; tisch: string[]; ohne?: string[] }> = plan.bewohner;
 export const lebendigGewaehlt = (suche: string) => new URLSearchParams(suche).get('lebendig') === '1';
 export const LEBENDIG_AN = typeof location !== 'undefined' && lebendigGewaehlt(location.search);
 export const istRuhe = (name: string) => /_ID[bc]?$/.test(name);
@@ -13,7 +13,7 @@ export const hoertZu = (abstand: number) => abstand < plan.zuhoeren;
 export function auswahl(ortId: string, innen: boolean): string[] {
   if (!Object.hasOwn(bewohner, ortId)) return [];
   const f = bewohner[ortId];
-  return [...(innen ? f.tisch : []), ...f.frei, ...plan.warten];
+  return [...(innen ? f.tisch : []), ...f.frei, ...plan.warten.filter(n => !f.ohne?.includes(n))];
 }
 
 export function sperrgrund(id: string, name: string, innen: boolean) {

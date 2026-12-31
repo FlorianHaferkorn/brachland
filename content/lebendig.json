@@ -1,5 +1,5 @@
 {
-  "herkunft": "D1711, Flo 28.12.2026 mit Nachtrag. Ruhe aus 100STYLE, dann eine einzelne Geste oder Werkstattaufnahme. Zeiten in s, Tempo als Faktor, Radius und Werkstückmaße in m. Überblendung 1,2 s und Anschlussstreuung in Grad sind Setzungen. Blick und Rumpf nach Flo, Zuhörabstand 3,2 m wie D864. Schnitte ab null einschließlich beider Grenzen bei 30 Hz. b/c an _ID bezeichnen weitere ruhige Fenster, g/h das Einnehmen bzw. Lösen einer Haltung, teils überlappend mit dem Stand derselben Aufnahme. 40_10e ist ein kurzes Standfenster nach 3D-Hüftweg und P95 der Weltdrehung von Becken und Kopf, je Standphase niedrigste Summe aus den Randgeschwindigkeiten (Kopf und Becken in rad/s, Hände in m/s jeweils mit Gewicht 1, Setzung). Knöchel innerhalb 45 mm vom Anfang als Ausschluss von Schritten (Setzung). 40_10b/c/d bleiben nur für Kontaktprüfungen. Kein durchgehend passender 40_11-Schnitt. Werktakt (jede dritte Geste), Werkzeugzuordnung und werkbankGrad zur Ausrichtung der Handbahn an der Tischkante als Setzungen, Werkstück als rechteckiger Rohling. Licht als Setzung für Innenbelichtung in cd, rad und Anteil der direkten Beleuchtungsstärke in lx, Zielpunkt (0, 1,36, 0,17) m zwischen Wange und Händen. Vorlagen und Lizenzen in assets/HERKUNFT.md. Der Stil „Old“ (100STYLE) entfällt für alle: gespielte Karikatur mit tief gebeugtem Rumpf, im Film wie außer Atem (Leitung, 28.12.2026). ArmsFolded_IDc und ArmsBySide_IDc überlappen mit _ID und _IDb. Ruhefenster 10 s, überlappend. 40_10a entfällt: Ausschau nach dem Bus, Rumpf 34 Grad geneigt in gut einer Sekunde, seither Grenze 12 Grad (Flo: „noch zu schnell“). D1738: Hände auf dem Rücken entfallen für alle (von vorn wirken die Bewohner armlos). Neu dafür HandsInPockets_IDh und ArmsFolded_IDi, beide ruhiger Stand. Der Stand nach dem letzten Schritt von ArmsBySide (Bild 862 bis 938) entfällt: im Spiel zusammengesackt. Magd und Schmiedin 0,8, sonst wiederholt sich eine Geste vor 90 s.",
+  "herkunft": "D1711, Flo 28.12.2026 mit Nachtrag. Ruhe aus 100STYLE, dann eine einzelne Geste oder Werkstattaufnahme. Zeiten in s, Tempo als Faktor, Radius und Werkstückmaße in m. Überblendung 1,2 s und Anschlussstreuung in Grad sind Setzungen. Blick und Rumpf nach Flo, Zuhörabstand 3,2 m wie D864. Schnitte ab null einschließlich beider Grenzen bei 30 Hz. b/c an _ID bezeichnen weitere ruhige Fenster, g/h das Einnehmen bzw. Lösen einer Haltung, teils überlappend mit dem Stand derselben Aufnahme. 40_10e ist ein kurzes Standfenster nach 3D-Hüftweg und P95 der Weltdrehung von Becken und Kopf, je Standphase niedrigste Summe aus den Randgeschwindigkeiten (Kopf und Becken in rad/s, Hände in m/s jeweils mit Gewicht 1, Setzung). Knöchel innerhalb 45 mm vom Anfang als Ausschluss von Schritten (Setzung). 40_10b/c/d bleiben nur für Kontaktprüfungen. Kein durchgehend passender 40_11-Schnitt. Werktakt (jede dritte Geste), Werkzeugzuordnung und werkbankGrad zur Ausrichtung der Handbahn an der Tischkante als Setzungen, Werkstück als rechteckiger Rohling. Licht als Setzung für Innenbelichtung in cd, rad und Anteil der direkten Beleuchtungsstärke in lx, Zielpunkt (0, 1,36, 0,17) m zwischen Wange und Händen. Vorlagen und Lizenzen in assets/HERKUNFT.md. Der Stil „Old“ (100STYLE) entfällt für alle: gespielte Karikatur mit tief gebeugtem Rumpf, im Film wie außer Atem (Leitung, 28.12.2026). ArmsFolded_IDc und ArmsBySide_IDc überlappen mit _ID und _IDb. Ruhefenster 10 s, überlappend. 40_10a entfällt: Ausschau nach dem Bus, Rumpf 34 Grad geneigt in gut einer Sekunde, seither Grenze 12 Grad (Flo: „noch zu schnell“). D1738: Hände auf dem Rücken entfallen für alle (von vorn wirken die Bewohner armlos). Neu dafür HandsInPockets_IDh und ArmsFolded_IDi, beide ruhiger Stand. Der Stand nach dem letzten Schritt von ArmsBySide (Bild 862 bis 938) entfällt: im Spiel zusammengesackt. Magd und Schmiedin 0,8, sonst wiederholt sich eine Geste vor 90 s. `ohne` (D1739): Haltungen aus `warten`, die an dieser Figur nicht passen. Bei 40_10e greifen die Hände in Schürzenbund oder Jacke. Bei ArmsFolded berührt die linke Hand schon beim Darsteller den Ärmel nicht (Fingeransatz 115 mm von der Armachse). Wirt und Förster übernehmen dort die Armlage aus Idle_Ruhig (D1690, am angezogenen Förster auf 0,20 mm je Fingerkuppe geprüft), Rumpf, Kopf und Beine bleiben Aufnahme. Magd, Schmiedin, Alte und Bursche behalten weniger Abschnitte, dort kehrt ein Abschnitt früher als nach der Sperrzeit wieder, aber erst nach allen anderen seiner Art.",
   "licht": {
     "fensterCd": 62,
     "halbwinkelRad": 0.62,
@@ -51,20 +51,24 @@
       "frei": [
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
-        "ArmsBySide_IDc",
-        "ArmsFolded_ID",
-        "ArmsFolded_IDb",
-        "ArmsFolded_IDc"
+        "ArmsBySide_IDc"
       ],
       "tisch": [
         "62_03",
         "62_05",
         "62_07",
         "62_11"
+      ],
+      "ohne": [
+        "40_10e",
+        "ArmsFolded_IDg",
+        "ArmsFolded_IDh",
+        "ArmsFolded_IDi"
       ]
     },
     "dorf-wirt": {
       "tempo": 0.8,
+      "handanlage": { "hand": 4, "index": 10, "middle": 9, "ring": 5, "pinky": 2, "thumb": 11 },
       "frei": [
         "ArmsFolded_ID",
         "ArmsFolded_IDb",
@@ -86,24 +90,30 @@
       "frei": [
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
-        "ArmsFolded_ID",
-        "ArmsFolded_IDb",
-        "ArmsFolded_IDc",
         "ArmsBySide_IDc"
       ],
-      "tisch": []
+      "tisch": [],
+      "ohne": [
+        "40_10e",
+        "ArmsFolded_IDg",
+        "ArmsFolded_IDh",
+        "ArmsFolded_IDi"
+      ]
     },
     "dorf-magd": {
       "tempo": 0.8,
       "frei": [
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
-        "ArmsFolded_ID",
-        "ArmsFolded_IDb",
-        "ArmsFolded_IDc",
         "ArmsBySide_IDc"
       ],
-      "tisch": []
+      "tisch": [],
+      "ohne": [
+        "40_10e",
+        "ArmsFolded_IDg",
+        "ArmsFolded_IDh",
+        "ArmsFolded_IDi"
+      ]
     },
     "dorf-bursche": {
       "tempo": 0.95,
@@ -112,14 +122,16 @@
         "HandsInPockets_IDb",
         "ArmsBySide_ID",
         "ArmsBySide_IDb",
-        "ArmsFolded_ID",
-        "ArmsFolded_IDb",
         "HandsInPockets_IDg",
-        "ArmsFolded_IDc",
         "ArmsBySide_IDc",
         "HandsInPockets_IDh"
       ],
-      "tisch": []
+      "tisch": [],
+      "ohne": [
+        "ArmsFolded_IDg",
+        "ArmsFolded_IDh",
+        "ArmsFolded_IDi"
+      ]
     }
   },
   "werkbankGrad": {
