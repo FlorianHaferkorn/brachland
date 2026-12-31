@@ -12,13 +12,13 @@
  */
 import * as THREE from 'three';
 import {
-  type Decke, bogen, bahn, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen,
-  kennzeichen, scheibenflicken, tuerblatt, kabeltrommel, mantel, nagel, haken, seil, wandbrett, glas, buecher, aushang, lichtbild, fotos,
-  flicken, kehricht, karte, fernglas, stiefel, pritsche, palettenbett, laterne, flaschenofen, topf, kommode, buerotisch, autositz,
-  gehoern, netz, leine, wanne, kraeuter, striche, kanister, flasche, radkappe, schildplatte, laufrad, angeln, schluesselbrett, sack,
-  trage, lehne, geraet, umriss, brettertuer, heuhaufen, streu, pressheu, weich, haengelaterne, scheitholz, kachelofen, tasse, brettertisch,
-  holzbank, liege, stuhlstapel, schlitten, feuerstelle, reisigbesen, haue, kessel, helm, hebelbank, gleistafel, schubkarre, sense, brotzeit,
-  kanne,
+  type Decke, bahn, REGAL, KISTE, stelle, lack, type Gewebe, tuch, faltdecke, ton, fensterrahmen, lagen, wandbohle, dielen, kennzeichen,
+  scheibenflicken, tuerblatt, kabeltrommel, mantel, nagel, haken, seil, wandbrett, glas, buecher, aushang, lichtbild, fotos, flicken,
+  kehricht, karte, fernglas, stiefel, pritsche, palettenbett, laterne, flaschenofen, topf, kommode, buerotisch, autositz, gehoern, netz,
+  leine, wanne, kraeuter, striche, kanister, flasche, radkappe, schildplatte, laufrad, angeln, schluesselbrett, sack, trage, lehne, geraet,
+  umriss, brettertuer, heuhaufen, streu, pressheu, weich, haengelaterne, scheitholz, kachelofen, tasse, brettertisch, holzbank, liege,
+  stuhlstapel, schlitten, feuerstelle, reisigbesen, haue, kessel, helm, hebelbank, gleistafel, schubkarre, sense, brotzeit, kanne, dose,
+  stein, eimerpech, farbdeckel, schnur,
 } from './hausrat.js';
 import { norduferboot } from './norduferboot.js';
 import { RAUM, type InnenArt } from './stube.js';
@@ -133,7 +133,7 @@ export const RAEUME: Record<string, Raumbau> = {
     kommode(b, .88, -1.88); radkappe(b, .62, .8, -1.82, 0x7b8a4a); for (const [i, f] of [0x6a4a2c, 0x74762f, 0x5a2f2a].entries()) glas(b, .96 + i * .12, .8, -1.94 + i % 2 * .07, f);
     flaschenofen(b, 2.18, -.92); topf(b, 2.12, .741, -.88);
     stelle(b, [.8, 0, -.78], .7, () => kabeltrommel(b)); pritsche(b, 2.12, .72, { farbe: 0xc7aab6, saat: 2 });
-    bogen(b, lack(b, 0xa08a62, .95), .003, [[1.35, 2.2, -2.1], [1.9, 2.13, -1.8], [2.52, 2.2, -1.5]]);
+    schnur(b, [[1.35, 2.2, -2.1], [1.9, 2.13, -1.8], [2.52, 2.2, -1.5]]);
     for (const [i, f] of [0x6f7446, 0x7d6a45, 0x5c6a3f, 0x84703f].entries()) { const u = i / 3; kraeuter(b, 1.5 + u * .85, 2.2 - .05 * Math.sin(Math.PI * (.15 + .7 * u)), -2.0 + u * .5, f); }
     rechts(() => { wandbrett(b, .5, 1.8, .86); for (const [i, f] of [0x7a4a2a, 0x59602f, 0x8a6a3a, 0x4a3527, 0x6f7a3c, 0x8a4a35].entries()) glas(b, .18 + i * .125, 1.8, .11, f);
       striche(b, .2, 1.52, [23, 25, 19, 24, 21]); });
@@ -145,7 +145,7 @@ export const RAEUME: Record<string, Raumbau> = {
     const tisch = 2 * KISTE + .012;
     schildplatte(b, 1.42, tisch, -1.72); fernglas(b, 1.36, tisch + .003, -1.64, -.4); flasche(b, 1.56, tisch + .003, -1.82);
     stelle(b, [.74, 0, -1.2], 2.2, () => autositz(b)); stiefel(b, 1.22, -1.05, .5); kanister(b, 1.98, 0, -1.98, .1, 0x7a3c30);
-    palettenbett(b, 2.085, -.56, { farbe: 0x5f7486, muster: 1, saat: 3, flicken: [[.62, .42, .13, 0x6d5a42]] }); scheibenflicken(b, 1, -1, ['A2075', 'EL931', 'UE4408', 'HA712']);
+    palettenbett(b, 2.085, -.56, { farbe: 0x5f7486, muster: 1, quer: true, saat: 3, flicken: [[.62, .42, .13, 0x6d5a42]] }); scheibenflicken(b, 1, -1, ['A2075', 'EL931', 'UE4408', 'HA712']);
     rechts(() => { angeln(b, .1, 2.12, 2); netz(b, -.05, 1.84, 1, .62); laufrad(b, .82, 1.45); });
     return [['kiste', 1.42, 0, -1.72], ['kiste', 1.42, KISTE, -1.72, .08]];
   },
@@ -155,7 +155,7 @@ export const RAEUME: Record<string, Raumbau> = {
     wandbrett(b, .94, .84, 1.3); for (const o of b.gruppe.children.slice(-5)) o.position.z -= 2.14;
     for (let i = 0; i < 7; i++) flasche(b, .46 + i * .12, .84, -1.966);
     wanne(b, 1.6, -1.56); kanister(b, .64, 0, -1.92, .1, 0x46607a); kanister(b, 1.02, 0, -1.94, -.1, 0xb0a890);
-    palettenbett(b, 2.085, -.24, { farbe: 0x8a6a58, muster: 1, saat: 4, abnutzung: .4 }); leine(b, [1.45, 2.12, -2.12], [2.52, 2.08, -.7], [[.22, .34, .5, 0xb3aa98], [.52, .3, .42, 0x8f9aa0], [.8, .32, .62, 0xa58a74]]);
+    palettenbett(b, 2.085, -.24, { farbe: 0x8a6a58, muster: 1, quer: true, saat: 4, abnutzung: .4 }); leine(b, [1.45, 2.12, -2.12], [2.52, 2.08, -.7], [[.22, .34, .5, 0xb3aa98], [.52, .3, .42, 0x8f9aa0], [.8, .32, .62, 0xa58a74]]);
     rechts(() => { trage(b, .62, 1.72); kennzeichen(b, .6, 1.17, .0045, 'PAHU21', .01); });
     return [['eimer', .6, 0, -.86, .4], ['eimer', .96, 0, -1.14, 1.9]];
   },
@@ -167,7 +167,7 @@ export const RAEUME: Record<string, Raumbau> = {
     // Regal längs der rechten Wand: Gläser mit Saatgut, Rechnungsbücher, Konserven.
     for (const [i, f] of [0x8a6a3a, 0x59602f, 0xa08a5a, 0x6a4a2c, 0x7a7a4a].entries()) glas(b, 2.38, REGAL[4]!, -.26 + i * .13, f);
     for (const [i, f] of [0x4a3a30, 0x2f3b45, 0x5b5a3c].entries()) buecher(b, 2.33, REGAL[3]! + .002, -.2 + i * .3, [f, 0x6f6450, f], 1.4);
-    for (let i = 0; i < 7; i++) { const z = -.26 + i * .11; if (i !== 3) { b.walze(lack(b, 0x9a9a94, .4, .6), 2.38, REGAL[2]! + .055, z, .042, .042, .11, 18); b.walze(lack(b, i % 2 ? 0x7a3c30 : 0x4a6048, .8), 2.38, REGAL[2]! + .055, z, .0425, .0425, .08, 18); } }
+    for (let i = 0; i < 7; i++) if (i !== 3) dose(b, 2.38, REGAL[2]!, -.26 + i * .11, i % 2 ? 0x7a3c30 : 0x4a6048);
     for (const s of [-.16, .22]) topf(b, 2.33, REGAL[1]!, .12 + s, s < 0 ? 0x8a8f8a : 0x5f4a3a); topf(b, 2.33, REGAL[5]! + .003, .3, 0x7d6a50);
     scheibenflicken(b, 1, 1, ['HEL902', 'PA7741', 'E5180', 'LA338']);
     rechts(() => { schluesselbrett(b, -.42, 1.6); haken(b, -.05, .2, 1.78, 2); mantel(b, .08, 1.78, .95, 0x6f5744); });
@@ -177,7 +177,7 @@ export const RAEUME: Record<string, Raumbau> = {
   'steinbruch-wart': (b, _, { hinten }) => {
     stelle(b, [-.95, 0, -1.26], 0, () => brettertisch(b, .92, .56)); brotzeit(b, -.92, .74, -1.16);
     const ab = b.gruppe.children.length; laterne(b, .74, KISTE, -1.24); weich(b, ab, .74, KISTE, -1.24, .15);
-    for (const [i, [x, r]] of [[.48, .05], [.68, .036], [.98, .044]].entries()) { const s = b.teil(lack(b, [0x8b8a83, 0xa09b8d, 0x77756d][i]!, .95), new THREE.IcosahedronGeometry(r!, 1).scale(1.2, .8, .9), x!, 1.05 + r! * .76, -1.565); s.rotation.y = i * 1.3; }
+    for (const [i, [x, r]] of [[.48, .05], [.68, .036], [.98, .044]].entries()) stein(b, x!, 1.05, -1.565, r!, [0x8b8a83, 0xa09b8d, 0x77756d][i]!, i * 1.3);
     hinten(() => {
       wandbrett(b, -.8, 1.92, 1.14); for (const [i, f] of [0xc9b04a, 0xb8b4a6, 0xc9b04a, 0xa8603a].entries()) helm(b, -1.2 + i * .27, 1.92, .168, f, (i - 1.5) * .12);
       haken(b, -1.36, -.36, 1.68, 4); mantel(b, -.985, 1.68, .86, 0x4a5568); aushang(b, -.5, 1.4, .24, .36, 'kalender', 31, -.03); lehne(b, -.38, .22, .93, () => geraet(b, 'stock')); lehne(b, 1.4, .34, 1.45, () => geraet(b, 'schaufel'));
@@ -202,7 +202,7 @@ export const RAEUME: Record<string, Raumbau> = {
     hinten(() => { lichtbild(b, -1.62, 1.66, .34, .24, [.05, .1, .6]); lichtbild(b, -1.16, 1.58, .22, .28, [.5, .1, .28], -.06); aushang(b, -.52, 1.6, .5, .38, 'karte', 51, .02); });
     const reihe: [number, number, 'frei' | 'glatt' | 'zerwuehlt', Decke][] = [
       [-1, -1.7, 'zerwuehlt', { farbe: 0x6f4f42, muster: 2, saat: 1 }], [-1, -.76, 'frei', { farbe: 0x5f7486, muster: 1 }],
-      [-1, .18, 'glatt', { farbe: 0x7c7350, muster: 1, saat: 3, abnutzung: .3, flicken: [[.55, .4, .14, 0x5a3f34]] }], [1, -1.7, 'glatt', { farbe: 0x4f5b4a, muster: 2, saat: 4 }],
+      [-1, .18, 'glatt', { farbe: 0x7c7350, muster: 1, quer: true, saat: 3, abnutzung: .3, flicken: [[.55, .4, .14, 0x5a3f34]] }], [1, -1.7, 'glatt', { farbe: 0x4f5b4a, muster: 2, saat: 4 }],
       [1, -.76, 'zerwuehlt', { farbe: 0x8a6a58, muster: 1, saat: 5, abnutzung: .5 }], [1, .18, 'glatt', { farbe: 0x5b5f78, gewebe: 'loden', saat: 6, flicken: [[.3, .62, .12, 0x6f6450]] }],
     ];
     for (const [s, z, zustand, decke] of reihe) stelle(b, [s * 1.55, 0, z], s < 0 ? 0 : Math.PI, () => liege(b, decke, zustand));
@@ -233,10 +233,7 @@ export const RAEUME: Record<string, Raumbau> = {
   /** Der Kahn mit dem Spind darunter bleibt, wie ihn der Spielstand braucht (D941). Pinsel im Eimer, der Deckel liegt daneben. Die unteren Bretter sind nass. */
   'schuppen-nordufer': (b, _, { hinten, links, spindOffen }) => {
     b.teil(lack(b, 0xffffff, .9), norduferboot(spindOffen ?? false), 0, 0, 0).name = 'Kahn';
-    const pech = lack(b, 0x15120f, .62), y = KISTE; b.walze(pech, .44, y + .19, .3, .118, .118, .012, 24);
-    b.walze(b.eisen, .84, y + .008, .3, .165, .165, .014, 32); b.walze(pech, .85, y + .0165, .31, .07, .07, .003, 14);
-    const pinsel = b.gruppe.children.length; b.walze(b.holz, 0, .24, 0, .014, .018, .3, 12); b.kasten(b.eisen, 0, .085, 0, .07, .05, .028, .003); b.kasten(pech, 0, .035, 0, .068, .07, .024, .004);
-    for (const o of b.gruppe.children.slice(pinsel)) o.applyMatrix4(new THREE.Matrix4().makeRotationZ(-.2).setPosition(.4, y + .17, .3));
+    eimerpech(b, .44, KISTE, .3, { pinsel: true }); farbdeckel(b, .84, KISTE, .3);
     hinten(() => { lehne(b, -1.62, .3, 2.12, () => geraet(b, 'ruder')); lehne(b, -1.38, .34, 2.12, () => geraet(b, 'ruder'), .03); netz(b, -.55, 2.02, 1.2, .62); });
     links(() => { angeln(b, .6, 1.95, 2); flicken(b, .5, 1.3, .4, .3, .06, 'blech'); }); haengelaterne(b, -1.25, 1.6, -.27, 2.24, .5);
     return [['kiste', .64, 0, .3], ['eimer', .44, KISTE, .3, .5]];

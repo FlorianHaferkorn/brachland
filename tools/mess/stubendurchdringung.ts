@@ -24,7 +24,7 @@ const GEWOLLT: readonly [string, string, number, string][] = [
   ['scheibenflicken', 'raum', 17, 'im Fensterrahmen eingelassen'], ['flaschenofen', 'raum', 21, 'Ofenrohr durch die Wand'],
   ['ohne:Fransen', 'pritsche', 6, 'Deckensaum liegt auf dem Tuch'], ['sack', 'sack', 21, 'Säcke drücken sich ein'],
   ['tuerblatt', 'buecher', 5, 'aufgenagelte Leisten unter dem Buch'], ['MODELL kiste', 'MODELL kiste', 6, 'Deckelleiste unter der oberen Kiste'],
-  ['frei', 'frei', 16, 'Etikett um die Dose'], ['topf', 'MODELL regal', 5, 'Henkel am Pfosten'],
+  ['topf', 'MODELL regal', 5, 'Henkel am Pfosten'],
   ['seil', 'haken', 6, 'Seil liegt im Haken'], ['haken', 'seil', 6, 'Seil liegt im Haken'],
 ];
 let rot = 0;

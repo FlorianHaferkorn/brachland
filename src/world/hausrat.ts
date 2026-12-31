@@ -25,8 +25,8 @@ export function mitSaat(b: Stubenbau, saat: number | undefined, tu: () => void) 
   const raum = b as { zufall: () => number }, zuvor = raum.zufall; raum.zufall = mulberry(0x51ab ^ saat * 7919);
   try { tu(); } finally { raum.zufall = zuvor; }
 }
-/** Merkmale einer Wolldecke. `muster`: 0 einfarbig, 1 und 2 gestreift. `abnutzung` 0 bis 1 bleicht aus. `flicken`: Mitte längs und quer (0 bis 1, auf der Liegefläche), Kante in m, Farbe. */
-export interface Decke { farbe: number; saat?: number; gewebe?: Gewebe; muster?: 0 | 1 | 2; abnutzung?: number; flicken?: readonly (readonly [number, number, number, number])[] }
+/** Merkmale einer Wolldecke. `muster`: 0 einfarbig, 1 gestreift, 2 kariert; `quer`: Streifen quer zur Länge. `abnutzung` 0 bis 1 bleicht aus. `flicken`: Mitte längs und quer (0 bis 1, auf der Liegefläche), Kante in m, Farbe. */
+export interface Decke { farbe: number; saat?: number; gewebe?: Gewebe; muster?: 0 | 1 | 2; quer?: boolean; abnutzung?: number; flicken?: readonly (readonly [number, number, number, number])[] }
 const verschossen = (farbe: number, wie = 0) => new THREE.Color(farbe).lerp(new THREE.Color(0x8d8474), .6 * wie).getHex();
 /** Zwei feste Phasen für den Faltenwurf; ohne Startwert der Wurf des Stammstücks. */
 const wurfphasen = (saat?: number): [number, number] => { if (saat === undefined) return [0, 0]; const w = mulberry(0x3a7 ^ saat * 7919); return [w() * 6.28, w() * 6.28]; };
@@ -509,7 +509,8 @@ export function wolldecke(b: Stubenbau, lage: { von: number; bis: number; halb: 
       Math.sign(q) * (Math.min(a, halb) + Math.min(hang, .012) + .008 * (1 + Math.sin(l * 21 + p2)) * Math.min(1, hang * 9))];
   };
   const farbe = verschossen(decke.farbe, decke.abnutzung), gewebe = decke.gewebe ?? 'wollkoeper', muster = decke.muster ?? 0;
-  b.teil(tuch(b, farbe, gewebe, 2.2, muster), bahn(...raster, punkt), 0, 0, 0).name = 'Decke';
+  const g = bahn(...raster, punkt), uv = g.attributes.uv!; if (decke.quer) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i));
+  b.teil(tuch(b, farbe, gewebe, 2.2, muster), g, 0, 0, 0).name = 'Decke';
   // Aufgenähte Flicken folgen den Falten und liegen 3 mm auf.
   for (const [u, v, kantenmass, f] of decke.flicken ?? []) { const du = kantenmass / (bis - von), dv = kantenmass / quer; b.teil(tuch(b, f, 'loden', 2), bahn(6, 6, (s, t) => { const [x, y, z] = punkt(u + (s - .5) * du, v + (t - .5) * dv); return [x, y + .003, z]; }), 0, 0, 0).name = 'Flicken'; }
 }
@@ -729,17 +730,39 @@ export function lehne(b: Stubenbau, x: number, weg: number, hoch: number, tu: ()
   const teile = b.gruppe.children.slice(ab), tief = new THREE.Box3(); for (const teil of teile) { teil.applyMatrix4(lage); tief.expandByObject(teil, true); }
   for (const teil of teile) teil.position.y -= tief.min.y;
 }
-/** Stielgeräte, aufrecht um den Ursprung, Fuß auf 0. */
-export function geraet(b: Stubenbau, art: 'rechen' | 'gabel' | 'schaufel' | 'besen' | 'hacke' | 'ruder' | 'stock') {
+/** Stielgeräte, aufrecht um den Ursprung, Fuß auf 0. Besen und Hacke: `reisigbesen`, `haue`. */
+export function geraet(b: Stubenbau, art: 'rechen' | 'gabel' | 'schaufel' | 'ruder' | 'stock') {
   const holz = lack(b, 0x8d7452, .75), stiel = (von: number, bis: number, r = .015) => b.walze(holz, 0, (von + bis) / 2, 0, r * .92, r, bis - von, 12);
   if (art === 'rechen') { stiel(0, 1.62); b.kasten(b.holz, 0, 1.62, 0, .62, .035, .035, .004, 0xb49a78); for (let i = 0; i < 11; i++) b.walze(holz, -.28 + i * .056, 1.62, .045, .005, .006, .09, 7).rotation.x = Math.PI / 2; }
   if (art === 'gabel') { stiel(0, 1.3); b.walze(b.eisen, 0, 1.32, 0, .017, .018, .1, 12); for (const s of [-1, 0, 1]) bogen(b, b.eisen, .0055, [[0, 1.35, 0], [s * .075, 1.42, .012], [s * .095, 1.56, .03], [s * .088, 1.7, .015]]); }
   if (art === 'schaufel') { stiel(.26, 1.45); b.teil(b.eisen, bahn(12, 10, (u, v) => { const t = 2 * u - 1, w = .12 * (v < .3 ? Math.sqrt(1 - (1 - v / .3) ** 2 * .9) : 1); return [t * w, v * .3, .025 * t * t + .012 * Math.sin(v * 3)]; }), 0, 0, 0); b.eisen.side = THREE.DoubleSide; b.walze(b.eisen, 0, .32, .008, .018, .022, .12, 12); }
-  if (art === 'besen') { stiel(.3, 1.4); const reis = lack(b, 0x5d4a33, .95); for (let i = 0; i < 26; i++) { const w = i * 2.4, r = Math.sqrt(i / 26); bogen(b, reis, .0032, [[.022 * r * Math.cos(w), .46, .022 * r * Math.sin(w)], [.05 * r * Math.cos(w), .24, .04 * r * Math.sin(w)], [.1 * r * Math.cos(w + .2), .006 + .03 * (1 - r), .055 * r * Math.sin(w + .2)]]); } for (const y of [.37, .43]) b.walze(lack(b, 0xa08a62, .95), 0, y, 0, .034, .036, .018, 14); }
-  if (art === 'hacke') { stiel(0, .92, .019); bogen(b, b.eisen, .016, [[-.26, .8, 0], [-.12, .88, 0], [0, .9, 0], [.12, .88, 0], [.26, .8, 0]]); b.walze(b.eisen, 0, .895, 0, .032, .032, .06, 14); }
   if (art === 'ruder') { stiel(.5, 1.95, .02); b.teil(holz, new THREE.SphereGeometry(1, 16, 14).scale(.065, .3, .014), 0, .3, 0); b.walze(holz, 0, 1.97, 0, .024, .024, .08, 12); }
   if (art === 'stock') { stiel(.02, .86, .012); b.walze(b.eisen, 0, .012, 0, .009, .006, .024, 10); bogen(b, holz, .012, [[0, .85, 0], [.006, .9, 0], [.045, .935, 0], [.09, .915, 0], [.1, .87, 0]]); }
 }
+/** Konservendose mit Papieretikett, Boden auf `y`. */
+export function dose(b: Stubenbau, x: number, y: number, z: number, etikett: number) {
+  b.walze(lack(b, 0x9a9a94, .4, .6), x, y + .055, z, .042, .042, .11, 18); b.walze(lack(b, etikett, .8), x, y + .055, z, .0425, .0425, .08, 18);
+}
+/** Gesteinsprobe, Auflage auf `y`, Halbmesser `r`. */
+export function stein(b: Stubenbau, x: number, y: number, z: number, r: number, farbe: number, dreh = 0) {
+  b.teil(lack(b, farbe, .95), new THREE.IcosahedronGeometry(r, 1).scale(1.2, .8, .9), x, y + r * .76, z).rotation.y = dreh;
+}
+const PECH = 0x15120f;
+/** Pechspiegel in einem Eimer, dessen Boden auf `y` steht; auf Wunsch lehnt ein Pinsel darin. */
+export function eimerpech(b: Stubenbau, x: number, y: number, z: number, { pinsel: mitPinsel = false }: { pinsel?: boolean } = {}) {
+  b.walze(lack(b, PECH, .62), x, y + .19, z, .118, .118, .012, 24); if (mitPinsel) pinsel(b, x - .04, y + .17, z, -.2);
+}
+/** Eimerdeckel mit einem Klecks Pech, Auflage auf `y`. */
+export function farbdeckel(b: Stubenbau, x: number, y: number, z: number) {
+  b.walze(b.eisen, x, y + .008, z, .165, .165, .014, 32); b.walze(lack(b, PECH, .62), x + .01, y + .0165, z + .01, .07, .07, .003, 14);
+}
+/** Breiter Pinsel voll Pech, Borsten auf `y`, um `kipp` zur Seite gelehnt. */
+export function pinsel(b: Stubenbau, x: number, y: number, z: number, kipp = 0) {
+  const ab = b.gruppe.children.length; b.walze(b.holz, 0, .24, 0, .014, .018, .3, 12); b.kasten(b.eisen, 0, .085, 0, .07, .05, .028, .003); b.kasten(lack(b, PECH, .62), 0, .035, 0, .068, .07, .024, .004);
+  for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(new THREE.Matrix4().makeRotationZ(kipp).setPosition(x, y, z));
+}
+/** Gespannte Hanfschnur durch die Punkte. */
+export function schnur(b: Stubenbau, punkte: Punkt[]) { bogen(b, lack(b, 0xa08a62, .95), .003, punkte); }
 /** Kreideumriss eines Geräts, das fehlt: Hier hing es. Wand bei z = 0. */
 export function umriss(b: Stubenbau, x: number, y: number, art: 'saege' | 'beil' | 'sichel') {
   const form = { saege: [[-.28, .05], [.12, .09], [.2, .1], [.29, .03], [.25, -.08], [.15, -.07], [-.28, 0]], beil: [[-.02, -.24], [.015, -.24], [.02, .1], [.12, .07], [.13, .2], [.02, .18], [-.05, .17], [-.05, .1], [-.02, .1]], sichel: [[.02, -.2], [.05, -.2], [.05, -.05], [.16, .06], [.12, .2], [-.03, .25], [-.14, .2], [.02, .19], [.1, .1], [.02, -.04]] }[art];
