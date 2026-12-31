@@ -39,4 +39,6 @@ export const eingerichteteRaeume = (wert: string | null): readonly string[] => w
 const eingerichtet = eingerichteteRaeume(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('einrichtung'));
 export const hatEinrichtung = (id: string): boolean => eingerichtet.includes(id);
 /** Der Raum füllt das ganze Bild. Dahinter steht die Welt still, auch wenn sie noch baut; sonst zeichnet sie unsichtbar weiter und das Bild ruckelt. */
-export const verdecktWelt = (id: string | undefined): boolean => hatStubenbild(id) || OBERFLAECHE && id !== undefined && hatEinrichtung(id);
+/** Nur zum Vergleich am Messgerät: `?weltruht=0` lässt sie hinter eingerichteten Räumen weiterbauen wie bis 31.12.2026. */
+const WELTRUHT = typeof location === 'undefined' || new URLSearchParams(location.search).get('weltruht') !== '0';
+export const verdecktWelt = (id: string | undefined): boolean => hatStubenbild(id) || OBERFLAECHE && WELTRUHT && id !== undefined && hatEinrichtung(id);
