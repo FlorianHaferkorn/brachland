@@ -469,11 +469,12 @@ owns: *.ts, *.tsx
 | `ui/stubenstart.tsx` | D1729 · `?stubenstart=1`: Raum und Person verborgen aufbauen, Programme nebenher übersetzen, dann zusammen zeigen; Frist 8 s, Abbruch, Ladefehler trifft nur die Person. |
 | `ui/Stubenspalte.tsx` | D1652–D1654 · Auswahl, Seiten mit vollem Wortlaut und feste Befehle im Ortsfenster. |
 | `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle; Entpacker für die im Bau gepackten GLB hinter `?stubenmodelle=1` (D1746). |
+| `world/hausrat.ts` | D1762 · Hausrat: je Gegenstandsart eine Funktion (Pritsche, Rucksack, Laterne, Ofen, Scheitholz, Tisch, Bank, Haken, Seil, Tasse, Papier, Fensterrahmen und rund 70 weitere), benutzt vom Torfstadel und von allen eingerichteten Räumen. Neue Stücke kommen hierher, nicht in einen Raum. |
 | `world/stubeneinrichtung.ts` | D1745, D1762 · Möbel und Hausrat für Förster, Alte, Bursche, Magd, Tremmel und den Wart je nach Beruf und Leben, für die neun Zufluchten nach ihrem Ortstext; Bretterwände für Schuppen, Stadel und Blockhütte; nutzt Feldbett, Kiste, Stiefel und Modelle aus dem Bestand. |
 | `world/stubendatei.ts` | D1729 · Dateien des Stubenbilds holen, vorab bestellte einmal bereithalten. |
 | `world/stubenbau.ts` | D1646 · Werkstoffe und Holzmaserung, Geometrie zusammenfassen und freigeben. |
 | `world/stubenausstattung.ts` | D1646–D1648 · Raumhülle, Fenster, Tresen, Zapfanlage, kalte Esse und Werkbank. |
-| `world/stadellager.ts` | D1649, D1620 · Torfwand, Feldbett, Segeltuchrucksack, Stroh, Brettkiste und Petroleumlicht. |
+| `world/stadellager.ts` | D1649, D1620, D1762 · Torfwand und Aufstellung im Torfstadel; Feldbett, Rucksack, Stroh, Brettkiste und Petroleumlicht kommen aus `hausrat.ts`. |
 | `world/stubental.ts` | D1650, D1620 · Optionale Spielaufnahme hinter Fenster und Tor, gemaltes Ersatzbild und feste Mondnacht für die Rast. |
 | `ui/Stockanzeige.tsx` | Zwei Daumenknüppel, die dem Finger folgen statt in einer Ecke zu stehen — sichtbar nur, solange ein Finger liegt. Rückmeldung vom Gerät war „kein sichtbarer Stick“: Ohne Anzeige sieht man weder, wo der Stock angesetzt hat, noch ob der Finger noch greift. Liest einen Ref über `requestAnimationFrame`, `pointerEvents: none` (D89) |
 | `ui/Kampfanzeige.tsx` | Kampf-HUD für `?kampf=1`: eigenes Leben, Leben und Haltung des aufgeschalteten Ziels, kurze Meldung. Liest `KampfStand` per requestAnimationFrame, kein React-State je Bild. Legt Phase/Abstand als data-Attribut ab — das liest `tools/mess/kampf.mjs` |

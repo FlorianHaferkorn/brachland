@@ -31,8 +31,10 @@ let rot = 0;
 const QUELLE = readFileSync('src/world/stubeneinrichtung.ts', 'utf8'), zeile = (text: string) => QUELLE.slice(0, QUELLE.indexOf(text)).split('\n').length;
 // Was direkt im Raum gebaut wird, ohne eigene Funktion, heißt nach seiner Zeile `frei@…`.
 const RAUM_AB = zeile('export const RAEUME'), RAUM_BIS = zeile('export function baueEinrichtung');
-const STUECKE = new Set(QUELLE.match(/^function (\w+)/gm)!.map(x => x.slice(9)));
-['bogen', 'huelle', 'bahn', 'laterneUndBecher', 'feldbett'].forEach(x => STUECKE.add(x));
+// Räume und Hausrat stehen in zwei Dateien; Zeilen zählen nur, wenn sie aus der Raumliste kommen.
+const STUECKE = new Set([QUELLE, readFileSync('src/world/hausrat.ts', 'utf8')].flatMap(q => [...q.matchAll(/^(?:export )?function (\w+)/gm)].map(x => x[1]!)));
+if (STUECKE.size < 80) throw new Error(`Nur ${STUECKE.size} Stückarten gefunden, die Probe wäre blind`);
+const imRaum = (x: RegExpExecArray) => x[4]!.includes('stubeneinrichtung') && Number(x[2]) > RAUM_AB && Number(x[2]) < RAUM_BIS;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 interface Koerper { bvh: MeshBVH; geo: THREE.BufferGeometry; box: THREE.Box3; punkte: THREE.Vector3[] }
 interface Stueck { name: string; k: Koerper[]; box: THREE.Box3 }
@@ -57,9 +59,9 @@ for (const id of (process.argv.length > 2 ? process.argv.slice(2) : Object.keys(
   const art = JSON.parse(readFileSync(`content/orte/${id}.json`, 'utf8')).innen, stube = baueStube(art, id);
   const herkunft = new Map<THREE.Object3D, string>(), alt = Stubenbau.prototype.teil;
   Stubenbau.prototype.teil = function (this: any, ...a: any[]) { const n = (alt as any).apply(this, a); 
-    const f = new Error().stack!.split('\n').slice(2).map(z => /at (?:new )?(?:Object\.)?([\w.<>-]+)? ?\(?.*?:(\d+):(\d+)\)?$/.exec(z)).filter(Boolean) as RegExpExecArray[];
+    const f = new Error().stack!.split('\n').slice(2).map(z => { const x = /at (?:new )?(?:Object\.)?([\w.<>-]+)? ?\(?.*?:(\d+):(\d+)\)?$/.exec(z); x?.push(z); return x; }).filter(Boolean) as RegExpExecArray[];
     let i = -1; f.forEach((x, j) => { if (STUECKE.has(x[1]!) && !['stelle', 'lehne', 'baueEinrichtung'].includes(x[1]!)) i = j; });
-    herkunft.set(n, i < 0 ? 'frei@' + (f.map(x => x[2]).find(z => Number(z) > RAUM_AB && Number(z) < RAUM_BIS) ?? '?') + ':' + (f.find(x => Number(x[2]) > RAUM_AB && Number(x[2]) < RAUM_BIS)?.[3] ?? '') : ['wohnraum', 'bretterraum'].includes(f[i][1]) ? 'raum' : `${f[i][1]}@${f[i + 1]?.[2]}:${f[i + 1]?.[3]}`); return n; } as any;
+    herkunft.set(n, i < 0 ? 'frei@' + (f.find(imRaum)?.[2] ?? '?') + ':' + (f.find(imRaum)?.[3] ?? '') : ['wohnraum', 'bretterraum'].includes(f[i][1]) ? 'raum' : `${f[i][1]}@${f[i + 1]?.[2]}:${f[i + 1]?.[3]}`); return n; } as any;
   const { bau, plaetze, stand } = baueEinrichtung(art, id, stube.fenster); Stubenbau.prototype.teil = alt; bau.gruppe.updateMatrixWorld(true);
   const st = new Map<string, Stueck>();
   const dazu = (n: string, k: Koerper) => { const s = st.get(n) ?? { name: n, k: [], box: new THREE.Box3() }; s.k.push(k); s.box.union(k.box); st.set(n, s); };
