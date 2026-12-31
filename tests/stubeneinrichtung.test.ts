@@ -5,12 +5,17 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { EINGERICHTET, EINRICHTUNG, hatEinrichtung, hatStubenbild } from '../src/ui/oberflaeche.js';
+import { EINGERICHTET, EINRICHTUNG_VORGABE, eingerichteteRaeume, hatEinrichtung, hatStubenbild } from '../src/ui/oberflaeche.js';
 import { ANSICHT, baueStube, RAUM, type InnenArt } from '../src/world/stube.js';
 import { baueEinrichtung, RAEUME } from '../src/world/stubeneinrichtung.js';
 
 test('Vorgabe aus, jeder Raum gehört zu einem Ort mit einfacher Stube', () => {
-  assert.equal(EINRICHTUNG, false);
+  assert.deepEqual(EINRICHTUNG_VORGABE, []);
+  assert.deepEqual(eingerichteteRaeume('1'), EINGERICHTET);
+  assert.deepEqual(eingerichteteRaeume('0'), []);
+  // Ein Raum allein nimmt keinen anderen mit, Unbekanntes schaltet nichts.
+  assert.deepEqual(eingerichteteRaeume('remise-am-steig'), ['remise-am-steig']);
+  assert.deepEqual(eingerichteteRaeume('terrasse-saal,nirgendwo'), ['terrasse-saal']);
   assert.deepEqual([...EINGERICHTET].sort(), Object.keys(RAEUME).sort());
   for (const id of EINGERICHTET) {
     assert.equal(hatEinrichtung(id), false);

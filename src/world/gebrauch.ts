@@ -352,7 +352,9 @@ const ARTEN: Record<Alterart, string> = {
   // Blech ohne Rost: matte Höfe, dunkle Ränder von nassen Tassen, blank gewischte Bahnen.
   vec4 wisch = texture2D(uRausch, vec2(vOrt.x * .9, vOrt.z * 13.)), pl = texture2D(uRausch, aq * 5.1), kr = texture2D(uRausch, vec2(vOrt.x * 1.7 + vOrt.z * 6., vOrt.z * 31.));
   diffuseColor.rgb *= .5 + .3 * aF.b + .3 * wisch.b + .25 * pl.b; diffuseColor.rgb *= 1. + .8 * smoothstep(.84, .9, kr.a);
-  float fleck = smoothstep(.62, .74, .6 * pl.a + .4 * aM.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .055, .033), .42 * fleck); aRost = .3 * fleck; aNeig = .03 * (pl.rg - .5) + .025 * (wisch.rg - .5);`,
+  float fleck = smoothstep(.62, .74, .6 * pl.a + .4 * aM.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .055, .033), .42 * fleck); aRost = .3 * fleck; aNeig = .03 * (pl.rg - .5) + .025 * (wisch.rg - .5);
+  // Der Blechschirm wirft das Lampenlicht nach unten: warmer Fleck auf der Platte, fällt mit der vierten Potenz des Abstands. Die Flamme steht .3 unter der Rußstelle.
+  if (uRuss[0].w > 0.) { vec3 zurLampe = uRuss[0].xyz - vec3(0., .3, 0.) - vOrt; float hoch = max(zurLampe.y, .01), fern = dot(zurLampe, zurLampe); totalEmissiveRadiance += (diffuseColor.rgb + .012) * vec3(1., .6, .27) * 5. * smoothstep(.5, 1., normalize(vRicht).y) * pow(hoch * hoch / fern, 2.) * (.75 + .5 * wisch.b); }`,
   matt: /* glsl */`
   diffuseColor.rgb *= .6 + .75 * aWolke; aNeig = .06 * (aM.rg - .5);`,
   papier: /* glsl */`
@@ -467,17 +469,21 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
   }
   if (art === 'gelaende') {
     // Gezeichnete Bergkarte: ein Grat von unten links zum Gipfel oben rechts, Nebenkämme, Hänge in Falllinie gestrichelt, Täler blankes Papier.
-    const zug = (x: number, y: number, ax: number, ay: number, bx: number, by: number) => { const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))); return [Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)), t] as const; };
     // Von, bis, Höhe an beiden Enden, halbe Breite.
     const KAEMME = [[.12, .74, .63, .17, .3, 1, .2], [.63, .17, .8, .42, 1, .3, .15], [.36, .5, .13, .4, .5, .16, .1], [.48, .36, .6, .7, .62, .22, .13], [.24, .62, .4, .82, .42, .14, .09], [.72, .32, .95, .28, .45, .3, .1], [.08, .16, .2, .13, .3, .36, .08], [.7, .78, .88, .56, .22, .5, .1]] as const;
     const hoehe = (x: number, y: number) => {
       const p = x + .05 * (wertrauschen(x * 7 + ph, y * 7, 67) - .5) + .02 * (wertrauschen(x * 23, y * 23 + ph, 67) - .5), q = y + .05 * (wertrauschen(x * 7, y * 7 + ph, 68) - .5) + .02 * (wertrauschen(x * 23 + ph, y * 23, 68) - .5); let h = 0;
-      for (const [ax, ay, bx, by, von, bis, breite] of KAEMME) { const [d, t] = zug(p, q, ax, ay, bx, by); h = Math.max(h, (von + (bis - von) * t) * Math.max(0, 1 - d / breite) ** 1.25); }
-      return h * (.8 + .4 * Math.abs(2 * wertrauschen(x * 15 + ph, y * 15, 69) - 1));
+      for (const [ax, ay, bx, by, von, bis, breite] of KAEMME) {
+        const t = Math.max(0, Math.min(1, ((p - ax) * (bx - ax) + (q - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))), u = p - ax - t * (bx - ax), v = q - ay - t * (by - ay), d2 = u * u + v * v;
+        if (d2 < breite * breite) h = Math.max(h, (von + (bis - von) * t) * (1 - Math.sqrt(d2) / breite) ** 1.25);
+      }
+      return h && h * (.8 + .4 * Math.abs(2 * wertrauschen(x * 15 + ph, y * 15, 69) - 1));
     };
     const e = 1 / n, H = m / n, neigung = (x: number, y: number) => { const a = hoehe(x, y); return [a, (hoehe(x + 2 * e, y) - a) / 2, (hoehe(x, y + 2 * e / H) - a) / 2] as const; };
+    // Die Neigung nimmt den übernächsten Bildpunkt, darum genügt eine Höhe je Punkt statt drei.
+    const N = n + 2, raster = new Float64Array(N * (m + 2)); for (let j = 0; j < m + 2; j++) for (let i = 0; i < N; i++) raster[j * N + i] = hoehe(i * e, j / m);
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-      const x = i * e, y = j / m, [a, dx, dy] = neigung(x, y), schatten = Math.max(-1, Math.min(1, (dx * .5 - dy) * -130)), rau = .5 + wertrauschen(x * 40, y * 40, 65);
+      const x = i * e, y = j / m, k = j * N + i, a = raster[k]!, dx = (raster[k + 2]! - a) / 2, dy = (raster[k + 2 * N]! - a) / 2, schatten = Math.max(-1, Math.min(1, (dx * .5 - dy) * -130)), rau = .5 + wertrauschen(x * 40, y * 40, 65);
       if (a > .03) setze(i, j, schatten > 0 ? [96, 112, 74] : [158, 144, 84], Math.min(1, a * 5) * (schatten > 0 ? .3 + .4 * schatten : .42) * rau);
       setze(i, j, [126, 84, 44], .2 * wertrauschen(x * 90, y * 90, 66) ** 2);
     }

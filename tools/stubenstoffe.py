@@ -108,8 +108,9 @@ def falle(o, bilder, halt=None, masse=.25, steif=6., biegung=.6, wind=None):
     o.data = netz
 
 
-def runzeln(o, hoehe, saat, weit=1.):
-    """Schiebt das gefallene Tuch entlang seiner Normalen zu Wülsten auf, nur nach außen. Verläuft zum Rand hin."""
+def runzeln(o, hoehe, saat, weit=1., wolle=False):
+    """Schiebt das gefallene Tuch entlang seiner Normalen zu Wülsten auf, nur nach außen. Verläuft zum Rand hin.
+    `wolle`: Schwerer Stoff knickt nicht, seine Falten sind rund und breit. Sonst laufen die Wülste oben spitz zu."""
     netz = o.data
     uv = netz.uv_layers.active.data
     ort = {}
@@ -122,11 +123,12 @@ def runzeln(o, hoehe, saat, weit=1.):
     def wulst(x, y, k, s):
         a = x + .08 * noise.noise(Vector((x * 4, y * 4, s)))
         b = y + .08 * noise.noise(Vector((x * 4, y * 4, s + 9)))
-        return max(0, 1 - 3.2 * abs(noise.noise(Vector((a * k + saat, b * k * .55, s))))) ** 1.4
+        n = noise.noise(Vector((a * k + saat, b * k * .55, s)))
+        return math.exp(-(4.2 * n) ** 2) if wolle else max(0, 1 - 3.2 * abs(n)) ** 1.4
     for i, q in ort.items():
         x, y = q.x * weit, q.y * weit
         rand = min(1, min(q.x, q.y, u1 - q.x, v1 - q.y) / .10)
-        h = .75 * wulst(x, y, 2.3, 1) + .5 * wulst(y + 3, x, 2.9, 2) + .10 * wulst(x, y, 7, 3)
+        h = .75 * wulst(x, y, 2.3, 1) + .5 * wulst(y + 3, x, 2.9, 2) + (0 if wolle else .10 * wulst(x, y, 7, 3))
         netz.vertices[i].co += normale[i] * hoehe * h * (.15 + .85 * rand)
     netz.update()
 
@@ -278,9 +280,10 @@ def schlitten():
     def form(x, y):
         # Über Eck geworfen und schon gestaucht, damit Falten entstehen.
         a, b = x * math.cos(w) - y * math.sin(w), x * math.sin(w) + y * math.cos(w)
-        return (-.045 + a * .79, -.04 + b * .75, 1.02 - .30 * max(0, abs(a) - .3) + .05 * math.sin(7 * a + 3 * b) + .05 * math.sin(9 * b - 4 * a) + .03 * noise.noise(Vector((a * 9, b * 9, 2))))
+        return (-.045 + a * .66, -.04 + b * .64, 1.04 - .24 * max(0, abs(a) - .3) + .085 * math.sin(8 * a + 3 * b) + .07 * math.sin(10 * b - 4 * a) + .03 * noise.noise(Vector((a * 9, b * 9, 2))))
     o = bahn(1.24, 1.24, .0145, form, 11)
-    falle(o, 60, biegung=.14)
+    falle(o, 60, biegung=.5, masse=.45)
+    runzeln(o, .035, 11, wolle=True)
     fertig(o, 'schlitten', 4600, [fleck(o, (.20, -.02, .70), .14, .13), fleck(o, (.31, .14, .50), .12, .17)], 11)
 
 
@@ -335,10 +338,10 @@ def decke_hang():
         a, b = x * math.cos(w) - y * math.sin(w), x * math.sin(w) + y * math.cos(w)
         falte = .075 * math.sin(7.5 * a + 3.2 * b + .6) + .05 * math.sin(4 * a - 7 * b) + .06 * noise.noise(Vector((a * 4, b * 4, 7)))
         return (.16 + a * .70, -.03 + b * .76, .77 + 1.3 * falte + .05 * abs(b))
-    o = bahn(1.62, 1.32, .0175, form, 31)
-    falle(o, 60, biegung=.8)
-    runzeln(o, .055, 31)
-    fertig(o, 'decke-hang', 4600, [fleck(o, (.40, -.40, .30), .17, .16, .72)], 31, glatt=5, faden=1.2)
+    o = bahn(1.62, 1.32, .0175, form, 31, heil=True)
+    falle(o, 60, biegung=6, masse=.5)
+    runzeln(o, .05, 31, wolle=True)
+    fertig(o, 'decke-hang', 4600, [fleck(o, (.40, -.40, .30), .17, .16, .72)], 31, glatt=10, faden=1.2)
 
 
 def decke_wirr():
@@ -353,10 +356,10 @@ def decke_wirr():
     def form(x, y):
         falte = .11 * math.sin(7.5 * x + 4 * y + 1.5 * math.sin(4 * y)) + .06 * math.sin(4 * x - 8 * y + 1) + .07 * noise.noise(Vector((x * 5, y * 5, 3)))
         return (.18 + x * .74 + .05 * math.sin(4 * y), y * .55 + .04 * math.sin(6 * x), .84 + .7 * falte)
-    o = bahn(1.72, 1.36, .0185, form, 37)
-    falle(o, 60, biegung=.8)
-    runzeln(o, .095, 37)
-    fertig(o, 'decke-wirr', 2800, [], 37, .3, 5)
+    o = bahn(1.72, 1.36, .0185, form, 37, heil=True)
+    falle(o, 60, biegung=6, masse=.5)
+    runzeln(o, .07, 37, wolle=True)
+    fertig(o, 'decke-wirr', 2800, [], 37, .3, 10)
 
 
 def gefaltet():
@@ -484,7 +487,7 @@ def wischtuch():
     """D1782. Wischtuch, übereck auf dem Tresen zusammengeschoben; die vordere Ecke hängt als Zipfel über die Kante. Ursprung: Oberkante der Platte an der Vorderkante."""
     leere()
     koerper('platte', (0, .245, -.25), (1.4, .49, .5), rund=.006)
-    haufen, welle, eng, weit = .06, .30, .64, .80
+    haufen, welle, eng, weit = .06, .24, .54, .66
     # Kern unter dem Tuch: Was im Haufen an Lagen steckt, trägt die obere Lage.
     for x, y, r in ((.03, .19, haufen), (-.09, .22, haufen * .62), (.13, .17, haufen * .55)):
         bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=(x, y, 0), segments=20, ring_count=12)

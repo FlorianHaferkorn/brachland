@@ -8,6 +8,8 @@ import type { Einblick } from './einblick.js';
 import { hatEinblick } from './oberflaeche.js';
 import { legeBereit } from '../world/stubendatei.js';
 
+/** Ein Bild des Spiels abwarten, im verdeckten Fenster höchstens 100 ms. */
+const naechstesBild = () => new Promise<void>(ok => { const uhr = setTimeout(ok, 100); requestAnimationFrame(() => { clearTimeout(uhr); setTimeout(ok, 0); }); });
 /** D1782: Die neue Wirtsstube kommt erst mit ihrem Schalter in den Speicher. */
 const ladeWirtsstube = () => import('../world/wirtsstube.js');
 export const ladeRaumVor = (id: string): void => { if (hatEinblick(id)) void ladeWirtsstube().then(m => legeBereit(m.WIRTSDATEIEN)); else legeBereit(raumdateien(id)); };
@@ -39,7 +41,9 @@ export default function Stubenbild({ id, tageszeit, kalendertag, geheilt, fertig
       let raum: { gruppe: Group; loese: () => void } | undefined;
       void ladeWirtsstube().then(async m => {
         if (laden.signal.aborted) return;
-        const e = m.baueWirtsstube(tageszeit, kalendertag, geheilt); raum = e.bau; scene.add(e.bau.gruppe); invalidate();
+        const schritte = m.bauschritte(tageszeit, kalendertag, geheilt); let r = schritte.next();
+        for (; !r.done; r = schritte.next()) { await naechstesBild(); if (laden.signal.aborted) { r.value.loese(); return; } }
+        const e = r.value; raum = e.bau; scene.add(e.bau.gruppe); invalidate(); await naechstesBild(); if (laden.signal.aborted) return;
         await m.richteWirtsstubeEin(e, laden.signal, invalidate);
       }).catch(grund => console.warn('Wirtsstube unvollständig', grund)).then(() => { if (!laden.signal.aborted) fertig?.(); });
       return () => { laden.abort(); if (raum) { scene.remove(raum.gruppe); raum.loese(); } };

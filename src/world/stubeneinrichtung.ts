@@ -266,7 +266,7 @@ export const RAEUME: Record<string, Raumbau> = {
   'remise-am-steig': (b, _, { hinten, links }) => {
     haengelaterne(b, -1.2, 1.425, -.13, 2.02, 1.15, { farbe: 0xffbd80, mass: 1.25, glut: .3 }); balkenhaken(b, -1.965, 2.194, -1.2);
     hinten(() => {
-      striche(b, -.79, 1.54, [19], 0xd8d2c4, 1.12);
+      striche(b, -.79, 1.54, [19], 0xd8d2c4, 1.12); aushang(b, -1.42, 1.44, .25, .36, 'zettel', 67, .03);
       lehne(b, -1.1, .31, 1.94, () => reisigbesen(b), -.125); lehne(b, -.66, .3, 1.418, () => haue(b), .12);
     });
     links(() => {

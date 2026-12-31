@@ -72,7 +72,7 @@ import { Reisedialog } from './ui/Reisedialog.js';
 import { RegentenDialog } from './ui/RegentenDialog.js';
 import { RegentenPad } from './ui/regentenPad.js';
 import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
-import { ladeStubeVor, Stube } from './ui/Stube.js';
+import { bautVorDerTuer, ladeStubeVor, Stube } from './ui/Stube.js';
 import { beiGeber, holeAb, nimmAn } from './spiel/auftraege.js';
 import { auftragsmarke, beimGeber } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
@@ -2152,6 +2152,12 @@ function App() {
     : undefined;
   const vorladeOrt = ortAngebot?.art === 'fund' ? undefined : ortAngebot;
   useEffect(() => { if (vorladeOrt) ladeStubeVor(vorladeOrt); }, [vorladeOrt]);
+  // Ein eingerichteter Raum entsteht verborgen, sobald sein Knopf steht, und bleibt, bis man weggeht. So wartet beim Eintreten niemand.
+  const [vorbau, setVorbau] = useState<string | null>(null);
+  useEffect(() => {
+    if (vorladeOrt?.innen && bautVorDerTuer(vorladeOrt.id)) setVorbau(vorladeOrt.id);
+    else if (vorbau && (ortOffen ?? ortNah) !== vorbau) setVorbau(null);
+  }, [vorladeOrt, vorbau, ortOffen, ortNah]);
   // D901: Vögel und Kleintiere nehmen die Marke ohne Kampf an. D904: Will ein Auftrag sie los sein, genügt Losrennen.
   const kleintier = benutzeKleintier(KLEINTIERE_AN, {
     spieler: spielerRef,
@@ -2359,6 +2365,7 @@ function App() {
   const drinnen = !!innenOrt?.innen;
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
   const stubenbild = zeigtRaum && hatStubenbild(innenOrt?.id);
+  const stubenort = zeigtRaum ? innenOrt : ortVon(vorbau);
   // D1748: Bei einer Person im Freien läuft das Bild weiter wie im Gespräch, sonst könnte sich der Blick nicht drehen.
   const blickort = ORTSBLICK && innenOrt?.art === 'bewohner' && !bewohner.offen && !zeigtRaum ? innenOrt.id : null;
   const kalendertag = SONNENSTAND_AN ? (SPIELUHR_AN ? Math.floor(UHR.stand) : lichttag.current) : 0;
@@ -2741,8 +2748,8 @@ function App() {
           {bewohner.offen && innenOrt && !blicktHinein && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
-          {zeigtRaum && innenOrt && <Stube ort={innenOrt} standhaltung={STAND_AN ? BEWOHNER.get(innenOrt.id)?.standhaltung : undefined} tageszeit={tageszeit} kalendertag={kalendertag}
-            geheilt={regionGeheilt} spindOffen={spind?.offen} einblick={hatEinblick(innenOrt.id) ? einblick : undefined} nah={endeEinblick} />}
+          {stubenort && <Stube key={stubenort.id} gezeigt={zeigtRaum} ort={stubenort} standhaltung={STAND_AN ? BEWOHNER.get(stubenort.id)?.standhaltung : undefined} tageszeit={tageszeit} kalendertag={kalendertag}
+            geheilt={regionGeheilt} spindOffen={spind?.offen} einblick={hatEinblick(stubenort.id) ? einblick : undefined} nah={endeEinblick} />}
           {blickort !== null && <Ortsblick id={blickort} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
