@@ -512,8 +512,22 @@ function spielnetz(o:THREE.Mesh) {
   return g;
 }
 
+/** Arten, die Blender als eigenes Objekt aus einer GLB setzt. Wiese und Gebüsch entstehen dort als Netz mit Drehung. */
+const ausGlb=/^(baum-|farn_scan_|totholz_|nessel_|kraut_[ab]_)/;
 /** Kleinpflanzen aus wiese.glb. Einzelne Stauden, Farne und Blüten bleiben vollzählig. */
 const wiesenarten=new Set(['bermuda','mittel1','mittel2','scharbock','loewenzahn','sauerampfer','kraut']);
+/** Gezeigter Anteil eines Pflanzenfelds im Vorlagenlaub, stetig über dem Abstand zum Feldrand. Feste Grenzen ließen beim
+ * Gehen bis zu zwei Drittel eines Felds in einem Bild erscheinen. Ab 9 m deckt ein Halm weniger als einen Bildpunkt Breite.
+ * `grenze` liegt zwischen 18 und 35 m. */
+export function feldanteil(d:number,wiese:boolean,grenze:number) {
+  const punkte=wiese ? [[6,1],[12,.6],[18,.42],[grenze,.36],[35,.25],[45,.125]] : [[grenze,1],[35,.33],[45,.125]];
+  let [a,x]=punkte[0];
+  for(const [b,y] of punkte) {
+    if(d<b) return b===a ? y : x+(y-x)*Math.max(0,(d-a)/(b-a));
+    [a,x]=[b,y];
+  }
+  return x;
+}
 type Himmelsraster=ReturnType<typeof Vorlagerand.parse>['himmel'];
 
 /** D1730. Himmelsanteil 0 bis 1 am Hausmaß u, v und in der Höhe h, zwischen den Rasterpunkten linear. */
@@ -536,6 +550,8 @@ export function himmelsanteil(r:Himmelsraster,u:number,v:number,h:number) {
 const VORLAGE={
   birke:{laub:[2,1.61,.92],rinde:[2.94,2.85,2.59]},
   buche:{laub:[1.76,1.39,.75],rinde:[.91,.86,.75]},
+  /** Mitte der weichen Kartendeckung .25 bis .58 aus `laub`. Bei .30 wären die Kronen dichter als in der Vorlage. */
+  deckung:.415,
   strauch:[1.92,1.61,.91], borke:[.16,.18,.11], durchlass:.29, durchlassFarn:.15,
   /** Mittlere Blattfarbe, `strauchzweige` mal Ton, linear über die gedeckten Texel. */
   nachbar:[.168,.213,.033],
@@ -598,11 +614,23 @@ vFreierHimmel=mix(aHimmel.x,aHimmel.y,clamp(position.y/aHimmel.z,0.,1.));`);
 
 /** Laub und Rinde der Bäume wie `laub` und `stamm`. Die Moosregel D364 (Wetterseite bis 3,8 m) entfällt hier:
  * Der Aufhellfaktor der Birke traf das Moos mit und färbte den Stamm grün. Die Vorlage hat dunkle Borke statt Moos. */
-function vorlagenwald(m:THREE.MeshStandardMaterial,borke:THREE.Texture) {
+function vorlagenwald(m:THREE.MeshStandardMaterial,borke:THREE.Texture,tiefe?:THREE.Material) {
+  // Farbe und Schatten schneiden die Blattkarte an derselben Stelle.
+  const licht=(f:string)=>ersetze(f,'triebFarbe.a < .30',`triebFarbe.a < ${VORLAGE.deckung}`);
+  if(tiefe) {
+    const vorher=tiefe.onBeforeCompile, key=tiefe.customProgramCacheKey();
+    tiefe.customProgramCacheKey=()=>key+'-vorlage';
+    tiefe.onBeforeCompile=function(sh,renderer) {
+      vorher.call(this,sh,renderer);
+      sh.fragmentShader=licht(sh.fragmentShader);
+    };
+  }
   return mitStandort(m,'wald',VORLAGE.durchlass,'laubmaske',true,sh=>{
     sh.uniforms.uBorke={value:borke};
     sh.uniforms.uDurchlass={value:VORLAGE.durchlass};
-    let f=ersetze(sh.fragmentShader,'#include <common>','#include <common>\nuniform sampler2D uBorke;');
+    // Ohne die Farbwolken der Region, die Vorlage hat einen Ton je Art. Spart zugleich zwei Rauschwerte je Blattpunkt.
+    sh.uniforms.uLoecher={value:0};
+    let f=ersetze(licht(sh.fragmentShader),'#include <common>','#include <common>\nuniform sampler2D uBorke;');
     f=ersetze(f,'diffuseColor.rgb = triebFarbe.rgb *','diffuseColor.rgb = triebFarbe.rgb * vColor.rgb *');
     f=ersetze(f,'reflectedLight.indirectDiffuse *= 1.0 - uDurchlass;','');
     f=ersetze(f,/float moos = clamp\([^;]*;/,'float moos = 0.;');
@@ -648,6 +676,11 @@ function vorlagenstrauch(basis:THREE.MeshStandardMaterial) {
 export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvorlage['rand'],treu=VORLAGELAUB_AN) {
   const {orte,platten,horste,himmel}=Vorlagerand.parse(
     (await import(`../../content/hausblaetter/zuschnitte/vorlagerand-${nummer}.json`)).default);
+  // In der freigegebenen Vorlage steht jede Pflanze aus einer GLB ungedreht. Der Import legt die Drehung als Quaternion
+  // an, `pflanze` in siedlungsrand.py schreibt aber den Eulerwinkel, und den übergeht Blender. Am vorderen Stamm
+  // entscheidet das über Neigung, sichtbaren Ast und Sonnenseite. Auch das Himmelsraster stammt aus diesem Stand.
+  if(treu) for(const art in orte) if(ausGlb.test(art))
+    orte[art]=orte[art].map(([u,v,h,,faktor]):Stelle=>[u,v,h,0,faktor]);
   lader.setMeshoptDecoder(MeshoptDecoder);
   const netze=new Map<string,THREE.BufferGeometry>(), wurzeln=new Map<string,Punkt[]>();
   const stoffe=new Map<string,THREE.MeshStandardMaterial>(), bilder=new Set<THREE.Texture>();
@@ -729,13 +762,13 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
       const frei=plaetze.get(l);
       if(!frei) throw Error('Standorte vor dem Aufbau prüfen');
       const gruppe=new THREE.Group(), eigen=new Set<THREE.Material>();
-      const felder:{n:THREE.InstancedMesh;zahl:number}[]=[];
+      const felder:{n:THREE.InstancedMesh;zahl:number;soll:number;rand:number;voll:THREE.Matrix4}[]=[];
       const basis=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide});
       const wald=baueWindMaterial({amplitude:.55,randFarbe:new THREE.Color(0),randStaerke:0,
         loecher:.42,loecherSkala:9,durchlass:.45,rinde:'buche',
         triebkarte:typeof document==='undefined'?undefined:waldtriebTextur('buche')},basis);
       basis.dispose();
-      if(borke) vorlagenwald(wald.material,borke);
+      if(borke) vorlagenwald(wald.material,borke,wald.tiefe);
       eigen.add(wald.material);
       if(wald.tiefe) eigen.add(wald.tiefe);
       const eigeneNetze:THREE.BufferGeometry[]=[];
@@ -819,7 +852,7 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
           });
           n.computeBoundingSphere();
           gruppe.add(n);
-          if(klein) felder.push({n,zahl:liste.length});
+          if(klein) felder.push({n,zahl:liste.length,soll:-1,rand:-1,voll:new THREE.Matrix4()});
         }
       }
       for(const m of eigen) blende(m,fern);
@@ -827,13 +860,37 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
         gruppe.visible=fern.x<1;
         if(!gruppe.visible) return;
         wald.setzeZeit(zeit.value);
-        for(const {n,zahl} of felder) {
+        for(const feldstand of felder) {
+          const {n,zahl}=feldstand;
           // D464. Die Nahgrenze gilt ab Feldrand, damit der vollständige
           // Laubgürtel an der Abnahmekamera (19,4 m zur Wand) erhalten bleibt.
           const d=n.boundingSphere!.distanceToPoint(p);
-          // Ab 9 m deckt ein Halm weniger als einen Bildpunkt Breite, dahinter genügt im Vorlagenlaub ein Teil der Horste.
-          const nah=!treu||!wiesenarten.has(n.name)||d<9 ? 1 : d<16 ? .72 : .5;
-          n.count=d<l.b.spiel.stufenM[1]?Math.ceil(zahl*nah):Math.ceil(zahl/(d<35?3:8));
+          if(!treu) {
+            n.count=d<l.b.spiel.stufenM[1]?zahl:Math.ceil(zahl/(d<35?3:8));
+            continue;
+          }
+          const soll=Math.max(1,zahl*feldanteil(d,wiesenarten.has(n.name),l.b.spiel.stufenM[1]));
+          if(soll===feldstand.soll) continue;
+          feldstand.soll=soll;
+          n.count=Math.ceil(soll);
+          // Felder außerhalb des Bilds laden nichts hoch und sammeln Bereiche. Dann ersetzt einer für den ganzen Puffer die vielen.
+          if(n.instanceMatrix.updateRanges.length>32) {
+            n.instanceMatrix.clearUpdateRanges();
+            n.instanceMatrix.addUpdateRange(0,16*zahl);
+          }
+          // Die letzte Pflanze wächst aus dem Boden, statt in voller Größe zu erscheinen. Die vorige bekommt ihr Maß zurück.
+          const letzte=n.count-1, teil=soll-letzte;
+          if(feldstand.rand!==letzte) {
+            if(feldstand.rand>=0) {
+              n.setMatrixAt(feldstand.rand,feldstand.voll);
+              n.instanceMatrix.addUpdateRange(16*feldstand.rand,16);
+            }
+            n.getMatrixAt(letzte,feldstand.voll);
+            feldstand.rand=letzte;
+          }
+          n.setMatrixAt(letzte,m.copy(feldstand.voll).scale(skala.setScalar(teil)));
+          n.instanceMatrix.addUpdateRange(16*letzte,16);
+          n.instanceMatrix.needsUpdate=true;
         }
       };
       return {gruppe,platten:tritt,entsorge(){

@@ -14,7 +14,7 @@ import { entpackeWelt, fahrbahnbreite } from '../src/world/osm.js';
 import { baueWegabstand, abstandZumRing } from '../src/world/hausplanum.js';
 import { hausabstand, pfadabstand } from '../src/world/haussaumplan.js';
 import { tageslicht } from '../src/world/tageslicht.js';
-import { himmelsanteil, ladeReihengarten, ladeVorlagerand } from '../src/world/reihengarten.js';
+import { himmelsanteil, ladeReihengarten, feldanteil, ladeVorlagerand } from '../src/world/reihengarten.js';
 import { krautMaterial } from '../src/scenes/Hofkraut.js';
 import { SPIELER_RADIUS, baueKollision } from '../src/spieler/kollision.js';
 
@@ -361,15 +361,44 @@ test('Vorlagenlaub · gleiche Standorte, eigene Stoffe, alle Shaderstellen vorha
     let bau:ReturnType<typeof garten.baue>;
     try { bau=garten.baue(l,boden,{value:0},true,()=>{},krautMaterial); } finally { delete g.document; }
     t.after(()=>{bau.entsorge();garten.entsorge();});
+    const netze=bau.gruppe.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh);
+    const voll=netze.map(n=>n.instanceMatrix.array.slice());
+    for(let k=0;k<90;k++) garten.sicht(25.5,b.spiel.stufenM,kamera.clone().setY(kamera.y+(k<45?k:90-k)));
     garten.sicht(25.5,b.spiel.stufenM,kamera);
-    return bau.gruppe.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh);
+    netze.forEach((n,k)=>{
+      const fertig=16*(n.count-1);
+      assert.deepEqual(n.instanceMatrix.array.slice(0,fertig),voll[k].slice(0,fertig));
+      assert.deepEqual(n.instanceMatrix.array.slice(fertig+16),voll[k].slice(fertig+16));
+      n.instanceMatrix.array.set(voll[k]);
+    });
+    return netze;
   };
   const alt=await stand(false), neu=await stand(true);
-  assert.deepEqual(neu.map(n=>[n.name,...n.instanceMatrix.array]),alt.map(n=>[n.name,...n.instanceMatrix.array]));
+  // Ort und Maß bleiben. Nur was Blender als GLB setzt, steht wie in der Vorlage ungedreht zum Haus.
+  const a=new THREE.Matrix4(), c=new THREE.Matrix4(), p=new THREE.Vector3(), q=new THREE.Vector3();
+  assert.deepEqual(neu.map(n=>n.name),alt.map(n=>n.name));
+  neu.forEach((n,k)=>{
+    assert.equal(n.instanceMatrix.count,alt[k].instanceMatrix.count);
+    const starr=/^(baum|farn|totholz|nessel|kraut_)/.test(n.name);
+    for(let i=0;i<n.instanceMatrix.count;i++) {
+      n.getMatrixAt(i,a); alt[k].getMatrixAt(i,c);
+      if(!starr) { assert.deepEqual(a.elements,c.elements); continue; }
+      assert.deepEqual(p.setFromMatrixPosition(a).toArray(),q.setFromMatrixPosition(c).toArray());
+      assert(Math.abs(p.setFromMatrixScale(a).x-q.setFromMatrixScale(c).x)<1e-5);
+      assert(Math.abs(a.elements[2]+p.x*Math.sin(l.drehung))<1e-5,n.name);
+    }
+  });
   const zahl=(a:THREE.InstancedMesh[])=>a.reduce((s,n)=>s+n.count*(n.geometry.index?.count??n.geometry.getAttribute('position').count)/3,0);
+  t.diagnostic('Stufen '+b.spiel.stufenM);
   t.diagnostic('Dreiecke Hauptbild '+zahl(alt)+' → '+zahl(neu));
   assert(zahl(neu)<zahl(alt));
   assert(alt.every(n=>!n.geometry.getAttribute('aHimmel')));
+  // Beim Gehen kommt der Bewuchs stetig dazu, und nur die letzte Pflanze eines Felds ist noch im Wachsen.
+  const grenze=b.spiel.stufenM[1];
+  for(const wiese of [true,false]) for(let d=0;d<60;d+=.07) {
+    const sprung=feldanteil(d,wiese,grenze)-feldanteil(d+.07,wiese,grenze);
+    assert(sprung>=0&&sprung<.01,`${wiese} ${d} ${sprung}`);
+  }
   const {vertexShader,fragmentShader}=THREE.ShaderLib.standard;
   const stoffe=new Map<THREE.MeshStandardMaterial,string>();
   for(const n of neu) {
@@ -385,6 +414,11 @@ test('Vorlagenlaub · gleiche Standorte, eigene Stoffe, alle Shaderstellen vorha
     assert(sh.vertexShader.includes('attribute vec3 aHimmel'),name);
     assert(sh.fragmentShader.includes('reflectedLight.indirectDiffuse*=vFreierHimmel'),name);
     assert(stoff.customProgramCacheKey().includes('-vorlage-'),name);
-    if(name.startsWith('baum')) assert(sh.fragmentShader.includes('float moos = 0.;'));
+    if(name.startsWith('baum')) {
+      assert(sh.fragmentShader.includes('float moos = 0.;'));
+      const tiefe=neu.find(n=>n.name===name)!.customDepthMaterial!, schatten={vertexShader:THREE.ShaderLib.depth.vertexShader,fragmentShader:THREE.ShaderLib.depth.fragmentShader,uniforms:{}};
+      tiefe.onBeforeCompile(schatten as never,undefined as never);
+      for(const s of [sh,schatten]) assert(s.fragmentShader.includes('triebFarbe.a < 0.415'));
+    }
   }
 });
