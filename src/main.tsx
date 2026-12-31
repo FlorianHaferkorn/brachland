@@ -53,7 +53,7 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
-import { hatEinblick, hatStubenbild, OBERFLAECHE, ORTSBLICK } from './ui/oberflaeche.js';
+import { hatEinblick, OBERFLAECHE, ORTSBLICK, verdecktWelt } from './ui/oberflaeche.js';
 import { Einblick } from './ui/einblick.js';
 import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
@@ -2373,7 +2373,7 @@ function App() {
   // Raum hinter dem Ortsfenster (D242): Solange er offen ist, steht die Welt.
   const drinnen = !!innenOrt?.innen;
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
-  const stubenbild = zeigtRaum && hatStubenbild(innenOrt?.id);
+  const stubenbild = zeigtRaum && verdecktWelt(innenOrt?.id);
   const stubenort = zeigtRaum ? innenOrt : ortVon(vorbau);
   // Schon vor der Tür derselbe Spind wie drinnen, sonst baute das Eintreten den Raum neu.
   const stubenspind = spindImSpiel && stand ? tauchzeugSpind(stubenort?.id, stand) : undefined;

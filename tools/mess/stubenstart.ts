@@ -7,6 +7,7 @@
  * reihe     Je Ort zweimal öffnen und die Ausgabe des Browsers mitschreiben: Wann ändert sich das Bild, was ist schwarz, wann steht das
  *           fertige Bild, wie viele Programme entstehen (davor und danach), welche Dateien laden, wie lange steht der Rechenfaden.
  * draussen  Bildabstände und Speicher vor dem Ort und mit sichtbarem Ortsknopf, ohne zu öffnen. `--profil 1` legt ein Rechenprofil dazu.
+ * drinnen   Gleich nach dem Start hinein: Bildabstände im Raum und nach dem Verlassen, solange die Welt noch baut.
  * zehn      Zehnmal öffnen und schließen, Speicher danach.
  * abbruch   Schnell schließen, Figur fehlt (404), Figur kommt nie.
  *
@@ -137,6 +138,9 @@ async function nimmAuf(l: Lauf, id: string, ordner: string, ms: number) {
     programmeDanach: netz.programme.filter((p: number) => fertig !== null && p > fertig).length, wege: netz.wege, stufen: netz.stufen, lang: netz.lang, dateien: netz.dateien, zeiten };
 }
 
+/** Bildabstände über so viele Sekunden. */
+const takt = (l: Awaited<ReturnType<typeof oeffne>>, s: number) => l.seite.evaluate((ms: number) => new Promise<number[]>(ok => { const a: number[] = []; let alt = performance.now(); const ende = alt + ms; const f = () => { const t = performance.now(); a.push(t - alt); alt = t; if (t < ende) requestAnimationFrame(f); else ok(a.slice(1)); }; requestAnimationFrame(f); }), s * 1000) as Promise<number[]>;
+const kurz = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return { mittel: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1), p95: +s[Math.floor(s.length * .95)]!.toFixed(1), laengstes: +s.at(-1)!.toFixed(1), ueber50: a.filter(x => x > 50).length }; };
 const alles: unknown[] = [], orte = wahl.wer!.split(',');
 for (let nr = 1; nr <= Number(wahl.laeufe); nr++) for (const schalter of wahl.schalter!.split(',')) {
   const name = `${wahl.fall}${wahl.name}-${schalter}-${nr}`, erster = ortVon(orte[0]!);
@@ -155,13 +159,17 @@ for (let nr = 1; nr <= Number(wahl.laeufe); nr++) for (const schalter of wahl.sc
       }
     }
     await l.browser.close();
+  } else if (wahl.fall === 'drinnen') {
+    // Früh nach dem Start hinein, solange die Welt noch baut: Dort ruckelte der Raum auf dem M1. Danach wieder hinaus.
+    const l = await auf(), id = orte[0]!; await l.bisKnopf(id); await l.klicke(id);
+    await l.seite.waitForSelector('[data-stubenstufe=offen]', { state: 'attached', timeout: 60_000 }); await schlaf(500);
+    const raum = kurz(await takt(l, 10)); await l.schliesse(id); const danach = kurz(await takt(l, 10));
+    const e = { schalter, lauf: nr, id, raum, danach, fehler: l.fehler }; alles.push(e); melde(e); await l.browser.close();
   } else if (wahl.fall === 'draussen') {
     const l = await auf(), id = orte[0]!; await l.ruhe();
-    const takt = (s: number) => l.seite.evaluate((ms: number) => new Promise<number[]>(ok => { const a: number[] = []; let alt = performance.now(); const ende = alt + ms; const f = () => { const t = performance.now(); a.push(t - alt); alt = t; if (t < ende) requestAnimationFrame(f); else ok(a.slice(1)); }; requestAnimationFrame(f); }), s * 1000) as Promise<number[]>;
-    const kurz = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return { mittel: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1), p95: +s[Math.floor(s.length * .95)]!.toFixed(1), laengstes: +s.at(-1)!.toFixed(1), ueber50: a.filter(x => x > 50).length }; };
-    const fern = kurz(await takt(8)), s1 = await l.speicher();
+    const fern = kurz(await takt(l, 8)), s1 = await l.speicher();
     if (wahl.profil) { await l.cdp.send('Profiler.enable'); await l.cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await l.cdp.send('Profiler.start'); }
-    await l.stelle(ortVon(id), 2); const lauf = takt(10); await l.bisKnopf(id); const nah = kurz(await lauf);
+    await l.stelle(ortVon(id), 2); const lauf = takt(l, 10); await l.bisKnopf(id); const nah = kurz(await lauf);
     if (wahl.profil) writeFileSync(`${wahl.ablage}/${name}-${id}.cpuprofile`, JSON.stringify((await l.cdp.send('Profiler.stop')).profile));
     await schlaf(4000); const s2 = await l.speicher();
     const e = { schalter, lauf: nr, fern, nah, speicherFern: s1, speicherAmKnopf: s2 }; alles.push(e); melde(e); await l.browser.close();

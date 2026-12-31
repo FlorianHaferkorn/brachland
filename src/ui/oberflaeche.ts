@@ -38,3 +38,5 @@ export const eingerichteteRaeume = (wert: string | null): readonly string[] => w
   : wert === '1' ? EINGERICHTET : EINGERICHTET.filter(id => wert.split(',').includes(id));
 const eingerichtet = eingerichteteRaeume(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('einrichtung'));
 export const hatEinrichtung = (id: string): boolean => eingerichtet.includes(id);
+/** Der Raum füllt das ganze Bild. Dahinter steht die Welt still, auch wenn sie noch baut; sonst zeichnet sie unsichtbar weiter und das Bild ruckelt. */
+export const verdecktWelt = (id: string | undefined): boolean => hatStubenbild(id) || OBERFLAECHE && id !== undefined && hatEinrichtung(id);

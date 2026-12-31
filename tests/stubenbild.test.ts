@@ -367,3 +367,16 @@ test('Nur örtliche Modelle laden, Abbruch beim Schließen und Freigabe der entp
     bau.loese();
   }
 });
+
+test('Hinter Bildräumen und eingerichteten Räumen steht die Welt, im alten Raum baut sie weiter', async () => {
+  // Die Schalter werden beim Laden gelesen, darum je Adresse eine frische Fassung des Moduls.
+  const mit = async (suche: string) => {
+    Object.defineProperty(globalThis, 'location', { value: { search: suche }, configurable: true });
+    try { return (await import('../src/ui/oberflaeche.js' + suche) as typeof import('../src/ui/oberflaeche.js')).verdecktWelt; } finally { Reflect.deleteProperty(globalThis, 'location'); }
+  };
+  const saal = 'terrasse-saal', remise = 'remise-am-steig';
+  const an = await mit('?einrichtung=remise-am-steig'), aus = await mit('?einrichtung=0'), alt = await mit('?einrichtung=1&oberflaeche=0');
+  assert.deepEqual([an('dorf-wirt'), an(remise), an(saal), an(undefined)], [true, true, false, false]);
+  assert.deepEqual([aus('dorf-wirt'), aus(remise)], [true, false]);
+  assert.deepEqual([alt('dorf-wirt'), alt(remise)], [false, false]);
+});
