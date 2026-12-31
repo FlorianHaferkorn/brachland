@@ -33,3 +33,22 @@ def raste(o, weite):
     me.update()
     if abs(flaeche(me)-gross) > 1e-4*gross: raise ValueError(f'Lichtraster verändert die Fläche an {o.name}')
     return dreiecke(me)-vorher
+
+def glaette(me, werte, radius):
+    """D1756. Umlicht je Ecke ist mit 256 Strahlen verrauscht: Nachbarn auf unter 6 cm unterschieden sich am Giebel im
+    Mittel um ein Fünftel, in schmalen Dreiecken wird daraus ein Strahl. Gewichtetes Mittel über Ecken derselben Ebene.
+    Andere Ebenen (Leibung, Bruchkante, tiefer liegender Ziegel) zählen nicht mit, ihre Schatten bleiben scharf."""
+    from mathutils.kdtree import KDTree
+    baum = KDTree(len(me.vertices))
+    for v in me.vertices: baum.insert(v.co, v.index)
+    baum.balance()
+    aus = []
+    for v in me.vertices:
+        summe, gewicht = [0.,0.,0.], 0.
+        for ort,i,d in baum.find_range(v.co, radius):
+            if me.vertices[i].normal.dot(v.normal) < .95 or abs((ort-v.co).dot(v.normal)) > .008: continue
+            g = math.exp(-4.5*(d/radius)**2)
+            for k in range(3): summe[k] += g*werte[i][k]
+            gewicht += g
+        aus.append([k/gewicht for k in summe] if gewicht > 0 else list(werte[v.index]))
+    return aus

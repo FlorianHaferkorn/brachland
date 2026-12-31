@@ -301,8 +301,12 @@ def verdeckung(objekte, licht):
         punkte = [[] for _ in me.vertices]
         for e,w in zip(me.loops, ecken): punkte[e.vertex_index].append(w)
         farbig = me.attributes.new(name='_umlicht', type='FLOAT_VECTOR', domain='POINT')
-        for p,am_punkt in zip(farbig.data,punkte):
-            if am_punkt: p.vector = [sum(k)/len(am_punkt) for k in zip(*am_punkt)]
+        mittel = [[sum(k)/len(am_punkt) for k in zip(*am_punkt)] if am_punkt else [0.,0.,0.] for am_punkt in punkte]
+        if grundname(o.name) in EXPORT.get('lichtraster', {}):
+            from lichtraster import glaette
+            mittel = glaette(me, mittel, .2)
+        for p,am_punkt,wert in zip(farbig.data,punkte,mittel):
+            if am_punkt: p.vector = wert
         blaetter = [p for p in me.polygons if grundname(me.materials[p.material_index].name) in EXPORT['auslassen']]
         if blaetter:
             # Siedlung.efeublatt erzeugt sechs Dreiecke pro Spreite.
