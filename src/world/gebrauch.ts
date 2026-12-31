@@ -324,10 +324,10 @@ const ARTEN: Record<Alterart, string> = {
   glasur: /* glsl */`
   // Glasur mit feinen Haarrissen, in den Rissen sitzt der Tee- und Küchendunst.
   float haar = aLinie(texture2D(uRausch, aq * 2.3 + .17).b, .012) * smoothstep(.45, .7, aM.a); aRiss = .5 * haar;
-  diffuseColor.rgb *= (.8 + .32 * aWolke) * (1. - .28 * haar); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.93, .8, .56), .55 * smoothstep(.4, .8, aG.a)); aNeig = .025 * (aM.rg - .5);
+  diffuseColor.rgb *= (.9 + .16 * aWolke) * (1. - .28 * haar); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.93, .8, .56), .55 * smoothstep(.4, .8, aG.a)); aNeig = .025 * (aM.rg - .5);
   // Zum Rand der Kachel hin sitzt Dreck in der Fase (vFaser: -1 bis 1 über die Kachel).
   float saum = max(abs(vFaser.x), abs(vFaser.y)) + .12 * (aF.b - .5) + .1 * (aM.a - .5); vec4 grob = texture2D(uRausch, aq * 2.9 + .6);
-  diffuseColor.rgb *= (.86 + .28 * grob.b) * mix(vec3(1.), vec3(.6, .53, .45), .7 * smoothstep(.86, 1.03, saum));`,
+  diffuseColor.rgb *= (.93 + .14 * grob.b) * mix(vec3(1.), vec3(.72, .62, .5), .5 * smoothstep(.9, 1.05, saum));`,
   patina: /* glsl */`
   // Altes Metall: in Kehlen dunkel angelaufen, an Kanten und Griffstellen blank (vFaser.y: 0 Kehle, 1 Kante).
   vec4 pl = texture2D(uRausch, aq * 4.7 + .3), kr = texture2D(uRausch, vec2(aq.x * 23., aq.y * 8.)), pk = texture2D(uRausch, aq * 13. + .2);
