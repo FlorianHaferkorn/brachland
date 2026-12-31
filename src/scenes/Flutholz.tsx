@@ -12,6 +12,7 @@ import { KAMPFPROBE } from '../spiel/region.js';
 import { anfangsstand, FELDOFFEN, FLUTPEGEL, zieheFlutpegel } from '../world/flutpegel.js';
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { meldeSpiegelflaeche, type Spiegelflaeche } from '../world/spiegelbild.js';
+import { abtrieb, STURZ } from '../world/wehrsturz.js';
 import { endhoehe, HOLZMASS, type Holzart, type Treibstamm } from '../world/treibholz.js';
 
 /** `?flutstand=0…1` hält den Auslauf für Bilder an. */
@@ -58,6 +59,8 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
     return { gruppe, netze, geos };
   }, [holz, formen]);
   useEffect(() => () => { satz.geos.forEach(g => g.dispose()); satz.netze.forEach(n => n.netz.dispose()); }, [satz]);
+  /** D1788: Sekunden seit dem Bruch je Feld; −1: hält noch, Infinity: längst fort (geladener Sieg). */
+  const bruch = useRef([-1, -1, -1]), bricht = useMemo(() => holz.some(h => h.bricht), [holz]);
   const lage = useRef({ uhr: 0, gelegt: -1, erstes: true });
   useEffect(() => { lage.current.erstes = true; }, [satz]);
   const hilf = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), d: new THREE.Quaternion(), m: new THREE.Matrix4(), s: new THREE.Vector3() }), []);
@@ -66,11 +69,13 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
     satz.gruppe.visible = Math.hypot(camera.position.x - mitte[0], camera.position.z - 860) < 190;
     if (!PHYSIK_AKTIV && tiefer === 0 && satz.gruppe.visible) l.uhr += Math.min(dt, .1);
     if (!satz.gruppe.visible) return;
-    const alles = l.erstes || (tiefer === 0) !== (l.gelegt === 0) || Math.abs(tiefer - l.gelegt) > HOLZSCHRITT; if (!alles && tiefer > 0) return;
+    let reisst = false;
+    if (bricht) for (let i = 0; i < 3; i++) { const vor = bruch.current[i]!, offen = FELDOFFEN[i]!, nun = offen <= 0 ? -1 : vor < 0 ? (offen >= 1 ? Infinity : 0) : vor + Math.min(dt, .1); bruch.current[i] = nun > STURZ.fort ? Infinity : nun; reisst ||= bruch.current[i] !== vor; }
+    const alles = l.erstes || (tiefer === 0) !== (l.gelegt === 0) || Math.abs(tiefer - l.gelegt) > HOLZSCHRITT; if (!alles && !reisst && tiefer > 0) return;
     for (const n of satz.netze) {
       let neu = false;
       n.teile.forEach((h, i) => {
-        if (!alles && !h.schwimmt) return;
+        const seit = h.bricht ? bruch.current[h.bricht.feld]! : -1; if (!alles && !h.schwimmt && !(reisst && seit >= 0)) return;
         neu = true; const { a, b } = hilf; a.set(...h.a); b.set(...h.b);
         if (h.weg?.fahrt) {
           // Dieselbe Lage wie beim Schwimmkontakt, unabhängig vom Laden der Scans.
@@ -87,10 +92,16 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
           n.fall ??= []; const f = n.fall[i] ??= { grund: [hoeheAufFlaeche(feld, a.x, a.z), hoeheAufFlaeche(feld, b.x, b.z)], senkbar: [feld.staubecken!.senkbar(a.x, a.z), feld.staubecken!.senkbar(b.x, b.z)] };
           a.y = endhoehe(a.y, Math.min(tiefer, f.senkbar[0]), f.grund[0], h.ruht[0]); b.y = endhoehe(b.y, Math.min(tiefer, f.senkbar[1]), f.grund[1], h.ruht[1]);
         } else n.fall = null;
+        if (seit >= 0) {
+          // Der ganze Stamm samt Zweigen dreht sich um seine Mitte und treibt talab.
+          const f = abtrieb(STURZ, seit, h.bricht!, feld.staubecken!.spiegel), c = Math.cos(f.dreh), sn = Math.sin(f.dreh), M = h.bricht!.mitte;
+          if (!f.da) { n.netz.setMatrixAt(i, hilf.m.makeScale(0, 0, 0)); return; }
+          a.set(...h.a); b.set(...h.b); for (const p of [a, b]) { const x = p.x - M[0], z = p.z - M[2]; p.set(M[0] + f.weg + x * c - z * sn, M[1] + (p.y - M[1]) * f.steil + f.sinkt, M[2] + f.quer + x * sn + z * c); }
+        }
         const { v, q, d, m, s } = hilf, mass = h.art === 'stab' ? { lang: 1, r: 1 } : HOLZMASS[h.art];
         v.copy(b).sub(a);
         // Beim Aufsetzen dreht sich der Stamm, behält aber seine Länge.
-        const lang = PHYSIK_AKTIV ? Math.hypot(h.b[0]-h.a[0], h.b[1]-h.a[1], h.b[2]-h.a[2]) : v.length();
+        const lang = PHYSIK_AKTIV ? Math.hypot(h.b[0]-h.a[0], h.b[1]-h.a[1], h.b[2]-h.a[2]) : seit >= 0 ? Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1], h.b[2] - h.a[2]) : v.length();
         const laengs = h.art === 'wurzel' ? h.r / mass.r : lang / mass.lang, quer = h.r / mass.r, achse = ACHSE[h.art];
         q.setFromUnitVectors(achse, v.normalize()).multiply(d.setFromAxisAngle(achse, h.rolle)); s.set(achse.x ? laengs : quer, achse.y ? laengs : quer, achse.z ? laengs : quer);
         n.netz.setMatrixAt(i, m.compose(a.add(b).multiplyScalar(.5), q, s));

@@ -17,9 +17,13 @@ export interface Treibstamm {
   art: Holzart; /** Dickes Ende. */ a: Punkt3; b: Punkt3; r: number; /** Drehung um die Längsachse. */ rolle: number;
   /** So hoch über dem Grund kommen die Enden zu liegen, wenn das Wasser weg ist. */ ruht: [number, number];
   /** Er liegt im Wasser und wiegt sich. */ schwimmt: boolean;
+  /** D1788: Klemmt in einem Wehrfeld und reisst mit ihm. Teile desselben Stamms teilen sich den Eintrag: Feld wie in `FELDOFFEN`, Mitte des Stamms, zwei Würfel. */
+  bricht?: Holzbruch;
   /** Alle Teile desselben Baums teilen sich eine Fahrt. */
   weg?: { von: [number, number]; nach: [number, number]; dauer: number; versatz: number; fahrt?: Treibfahrt };
 }
+
+export interface Holzbruch { feld: number; mitte: Punkt3; los: number; quer: number }
 
 /** Zwangsführung längs der freien Bahn. Restweg in m, Tempo in m/s, Masse in kg. */
 interface Treibfahrt {
@@ -229,6 +233,13 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
     if ('wurzel' in s) { const k = r * 3.1 / HOLZMASS.wurzel.r, t = k * .35 / Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); holz.push({ art: 'wurzel', a: auf(a, b, -t), b: auf(a, b, t), r: k * HOLZMASS.wurzel.r, rolle: wz() * 6.28, ruht: [ruht[0], ruht[0]], schwimmt: false }); }
     // Zweige und Halme hängen talwärts an den Stämmen.
     for (let i = 0; i < 9; i++) { const c = auf(a, b, .06 + .88 * wz()), l = .4 + 1 * wz(), d: Punkt3 = [c[0] + .1 + .35 * wz(), c[1] - l * (.2 + .7 * wz()), Math.max(m - halb, Math.min(m + halb, c[2] + (wz() - .5) * l))]; holz.push({ art: 'stab', a: c, b: d, r: .01 + .02 * wz() ** 2, rolle: 0, ruht: [fest(c), fest(d)], schwimmt: false }); }
+  }
+  // D1788: Was in den äusseren Feldern klemmt, reisst mit ihnen. Eigener Würfel, damit kein Stamm anders liegt.
+  const bruch = mulberry(178_820); let teil: Holzbruch | undefined;
+  for (let i = vorher; i < holz.length; i++) {
+    const h = holz[i]!, x = (h.a[0] + h.b[0]) / 2, z = (h.a[2] + h.b[2]) / 2;
+    if (h.art === 'bruch' || h.art === 'moder' || !teil) teil = { feld: W.felder.reduce((n, m, k) => (Math.abs(m - z) < Math.abs(W.felder[n]! - z) ? k : n), 0), mitte: [x, (h.a[1] + h.b[1]) / 2, z], los: bruch(), quer: bruch() };
+    h.bricht = teil;
   }
   holz.push(...gatter(feld), ...dachlatten(feld));
   return holz;

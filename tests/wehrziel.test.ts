@@ -27,7 +27,7 @@ test('Kein Beton im Durchlass, die Mauer steckt im Boden, der Pfeilerfuss bricht
 
 test('Trefferkörper bleiben: Sperren wie ohne Schalter, tiefes neues Holz liegt am alten Verhau', () => {
   assert.deepEqual(ziel.sperren, alt.sperren);
-  const vorher = treibholz(feld, WELSFELD), jetzt = treibholz(feld, WELSFELD, true), neu = jetzt.slice(vorher.length); assert.deepEqual(jetzt.slice(0, vorher.length), vorher);
+  const vorher = treibholz(feld, WELSFELD), jetzt = treibholz(feld, WELSFELD, true), neu = jetzt.slice(vorher.length); assert.deepEqual(jetzt.slice(0, vorher.length).map(({ bricht: _, ...h }) => h), vorher);
   assert(neu.some(h => h.art === 'wurzel') && !neu.some(h => Math.abs(h.a[2] - mitte) < halb));
   const fest = treibholzSperren(feld, vorher);
   for (const h of neu) if (h.art === 'bruch' || h.art === 'moder') for (let t = 0; t <= 1; t += .1) { const p = h.a.map((v, i) => v + (h.b[i]! - v) * t) as [number, number, number]; if (p[1] - h.r > boden(p[0], p[2]) + 1.9) continue; assert(fest.some(([x, z, r]) => Math.hypot(x - p[0], z - p[2]) < r + h.r + .55), `Stamm steht ohne Sperre im Weg bei ${p.map(v => v.toFixed(1))}`); }

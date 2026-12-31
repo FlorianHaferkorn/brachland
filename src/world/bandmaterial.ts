@@ -24,7 +24,7 @@ import { bindeTropfenringe } from './regenmaterial.js';
 import { BACHUNIFORMEN, BACHWEG_GLSL, BACHPEGEL_GLSL, BACHKONZENTRATION_GLSL } from './bachlicht.js';
 import wildbach from '../../content/wildbach.json';
 import { normalabfluss } from './wildbach.js';
-import { WILDBACH_AN, BERGWIESE_AN, FLUT_AN, WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
+import { WILDBACH_AN, BERGWIESE_AN, FLUT_AN, WEHRZIEL_AN, WEGSAUM_AN, BACHPLATZ_AN, STAUBECKEN_AN, WEHRBETT_AN, WEGBRACHE_AN, KOLLAPS_AN, WELTLOOK_AN, BACH_ECHT, BELAG_ECHT, GEWAESSER_ECHT, MILBINGERBELAG_AN, MILBINGERSUBSTANZ_AN, STRASSENPROFIL_AN, STRASSENVERFALL_AN, WELLEN_ECHT, WEHRUFER_AN } from './echt.js';
 import STAUWEHR_STROEMUNG from '../../content/stauwehr-stroemung.json';
 import WEG_SCANS from '../../public/material/weg-scans.json';
 import * as THREE from 'three';
@@ -145,6 +145,11 @@ vec3 felswasser(vec3 welt, vec4 block, vec3 lauf, float uhr) {
  * Bei Bächen folgen die kurzen Wellen den Stationen der kartierten Lauflinie.
  * Die Pixelgrundfläche blendet zu feine Wellen vor der Nyquist-Grenze aus.
  */
+/** D1368, D1788: Farbe des aufgewühlten Schluffs, flach und tief. Eine Quelle für See, Bach hinter dem Wehr und Sturzbach. */
+export const FLUTSCHLUFF = { flach: 'vec3(.060,.046,.027)', tief: 'vec3(.034,.027,.017)' } as const;
+/** D1788: Hinter dem Wehr fliesst dasselbe trübe Wasser wie im See, es klärt sich erst weit unten. Am Fuss der Strahlen liegt weisses Wasser. */
+const TALTRUEBUNG = `
+  float wehrTal = smoothstep(1086.6,1087.6,vWasserPos.x)*(1.-smoothstep(1116.,1160.,vWasserPos.x))*(1.-smoothstep(26.,34.,abs(vWasserPos.z-857.))); if (!steht) trueb = max(trueb,.96*wehrTal);`;
 /**
  * D1367: Hochwasser zieht. Die Kräuselung wandert als Ganzes mit dem Strom: Hätte jeder Ort seine eigene Drift, zerrisse das Muster mit der Zeit.
  * Dazwischen liegen glatte Quellkuppen und lange Fäden.
@@ -581,7 +586,7 @@ float wehrAnteil(vec3 p) {
   if (kaskade) gewaesser.w = -1.;${BACHFEIN.pegel ? '\n  if (kaskade) gewaesser.z = max(0.,gewaesser.z);' : ''}` : ''}
   float torfgraben = step(1.5,gewaesser.w);
   bool kiesarm = gewaesser.w < -.5;
-  ${STAUBECKEN_AN ? 'float trueb = clamp(-1.-gewaesser.w,0.,1.); bool steht = trueb > .995;' : ''}
+  ${STAUBECKEN_AN ? 'float trueb = clamp(-1.-gewaesser.w,0.,1.); bool steht = trueb > .995;' : ''}${WEHRZIEL_AN ? TALTRUEBUNG : ''}
   ${FLUT_AN ? 'float gewaesserW = gewaesser.w, flutdecke = 0.;' : ''}
   gewaesser.w = clamp(gewaesser.w,0.,1.);
   float tempoWasser = length(gewaesser.xy);` : ''}
@@ -598,7 +603,7 @@ float wehrAnteil(vec3 p) {
     ${STAUBECKEN_AN ? `// D1314: Aufgewühlter Schluff streut graugrün zurück, der Grund verschwindet nach gut einem halben Meter. In Schlieren zieht klareres Wasser durch.
     ${FLUT_AN ? '// D1368: Läuft das Wasser wieder, setzt sich der Schlamm: dunkler, klarer, nicht mehr lehmgelb.\n    float flutKlar = smoothstep(.3,1.,flutPegel[1]/2.9); trueb *= 1.-.12*flutKlar;' : ''}
     trueb *= .78 + .44 * ${PHYSIK_AKTIV ? 'wasserMuster(vWasserPos.xz*.55,gewaesser.xy*.55,zeit)' : 'bandRauschen(vWasserPos.xz * .55 + gewaesser.xy * zeit * .3)'};
-    diffuseColor.rgb = mix(diffuseColor.rgb,${FLUT_AN ? 'mix(mix(vec3(.060,.046,.027),vec3(.034,.027,.017),smoothstep(.2,1.8,dicke)),mix(vec3(.036,.031,.021),vec3(.022,.021,.014),smoothstep(.1,.9,dicke)),flutKlar)' : 'vec3(.078,.098,.084)'},clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
+    diffuseColor.rgb = mix(diffuseColor.rgb,${FLUT_AN ? 'mix(mix(' + FLUTSCHLUFF.flach + ',' + FLUTSCHLUFF.tief + ',smoothstep(.2,1.8,dicke)),mix(vec3(.036,.031,.021),vec3(.022,.021,.014),smoothstep(.1,.9,dicke)),flutKlar)' : 'vec3(.078,.098,.084)'},clamp(trueb,0.,1.)*smoothstep(.0,.26,dicke));` : ''}
   }
   diffuseColor.rgb *= mix(vec3(1.0),vec3(1.65,.83,.50),gewaesser.w);
   // Huminsäuren tönen den unteren Durchblick. Am flachen Rand scheint der Torf durch.
@@ -613,7 +618,7 @@ float wehrAnteil(vec3 p) {
     vec2 wp = vWasserPos.xz, mit = wp - ${FLUTZUG}*zeit, zug = normalize(${FLUTZUG}), qzug = vec2(-zug.y,zug.x); float stau = clamp(-2.-gewaesserW,0.,1.);
     // Schlieren: verzogene Züge, in Flocken zerrissen. Am Verhau dreht sich der Schaum in Placken.
     float zieht = flutRauschen(vec2(dot(mit,zug)*.13, dot(mit,qzug)*1.15 + 2.4*flutRauschen(mit*.21))), nahsicht = 1.-smoothstep(.012,.05,length(fwidth(wp))), flocken = flutRauschen(mit*13.)*.5 + mix(.5,flutRauschen(mit*41.),nahsicht)*.5;
-    float faden = smoothstep(.72,.94,zieht)*smoothstep(.40,.68,flocken)*.50;
+    ${WEHRZIEL_AN ? '// D1788: Flocken von 8 cm zerfielen in der Ferne in Punktreihen. Unter Bildpunktgrösse steht ihr Mittel.\n    flocken = mix(.5,flocken,1.-smoothstep(.02,.07,length(fwidth(wp))));\n    ' : ''}float faden = smoothstep(.72,.94,zieht)*smoothstep(.40,.68,flocken)*.50;
     vec2 dreh = wp + .5*vec2(sin(wp.y*.9+zeit*.11),cos(wp.x*.8-zeit*.09));
     float placken = flutRauschen(dreh*.62)*.52 + flutRauschen(dreh*2.1)*.28 + flutRauschen(dreh*9.)*.20;
     float flutRuhe = 1.-.8*smoothstep(.3,1.,flutPegel[1]/2.9);

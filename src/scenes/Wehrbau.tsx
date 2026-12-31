@@ -80,10 +80,12 @@ function strahlstoff(spiegel: number) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLauf; varying vec2 vStrahl; uniform float wehrUhr; uniform float wehrPegel[2];${RAUSCHEN}`).replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
       { float druck = smoothstep(.0,.55,${spiegel.toFixed(2)}-wehrPegel[1]-vLauf.x), quer = abs(vStrahl.x-.5)*2., a; if (druck < .01) discard;
         if (vLauf.y < .5) { float w = vLauf.z, zeit = vStrahl.y*mix(1.1,.42,w)-wehrUhr*2.2; float faden = wehrN(vec2(vStrahl.x*mix(6.,11.,w)+vStrahl.y*.13,zeit))*.55+wehrN(vec2(vStrahl.x*mix(15.,31.,w),zeit*1.7))*.45;
-          a = smoothstep(mix(.10,.44,w),mix(.38,.68,w),faden+.22*(1.-quer))*(1.-smoothstep(.55,1.,quer+.45*(faden-.5)))*smoothstep(0.,.06,w)*(1.-.15*w); diffuseColor.rgb = mix(vec3(.50,.54,.52), vec3(1.), smoothstep(.35,.72,faden)); }
+          a = smoothstep(mix(.04,.30,w),mix(.30,.58,w),faden+.22*(1.-quer))*(1.-smoothstep(.55,1.,quer+.45*(faden-.5)))*smoothstep(0.,.06,w)*(1.-.15*w); diffuseColor.rgb = mix(vec3(.62,.66,.65), vec3(1.), smoothstep(.28,.60,faden)); }
         else { float n = wehrN(vec2(vStrahl.x*3.1+vLauf.z*9.,vStrahl.y*2.3-wehrUhr*.55))*.65+wehrN(vec2(vStrahl.x*7.3-vLauf.z*5.,vStrahl.y*5.1-wehrUhr*1.1))*.35;
-          a = smoothstep(.25,.85,n+.25*(1.-vStrahl.y))*(1.-smoothstep(.35,1.,quer))*pow(1.-vStrahl.y,1.3)*smoothstep(0.,.08,vStrahl.y)*.62; }
-        diffuseColor.a *= a*druck; }`);
+          a = smoothstep(.25,.85,n+.25*(1.-vStrahl.y))*(1.-smoothstep(.35,1.,quer))*pow(1.-vStrahl.y,1.3)*smoothstep(0.,.08,vStrahl.y)*.78; }
+        diffuseColor.a *= a*druck; }`)
+      // Weisses Wasser streut das Licht vielfach und leuchtet deshalb auch auf der abgewandten Seite so hell wie der Himmel darüber.
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n #if NUM_HEMI_LIGHTS > 0\n totalEmissiveRadiance += diffuseColor.rgb*hemisphereLights[0].skyColor*.10;\n #endif');
   };
   m.customProgramCacheKey = () => 'wehr-strahl-1786'; return { m, uhr };
 }

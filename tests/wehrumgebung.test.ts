@@ -1,0 +1,26 @@
+/** D1788: Umgebung des Wehrs mit `?flut=1&wehrziel=1`: Kiesbett, freier Blick, tiefe Schwellen, brechende Stämme; ohne den Schalter ändert sich nichts. */
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1&welslang=1'), configurable: true });
+const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { treibholz } = await import('../src/world/treibholz.js'), { mitWehr } = await import('../src/world/staubecken.js');
+const { kiesanteil, wehrbestand, wehrsteine } = await import('../src/world/wehrumgebung.js'), { propsWieSzene } = await import('../src/world/szenenprops.js'), { baueTerrain } = await import('../src/world/terrain.js'), { WELSFELD } = await import('../src/world/welslang.js'), { FELDSTROM } = await import('../src/world/flutpegel.js');
+const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt), roh = JSON.parse(readFileSync('content/staubecken.json', 'utf8'));
+const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, W = becken.plan.wehr!, Z = W.ziel!, P = Z.umgebung, X = becken.plan.damm.linie[0]![0], boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
+
+test('Schwellen der äusseren Felder liegen so tief, wie der See ausläuft; Mauer und Mitte bleiben', () => {
+  const A = becken.plan.auslauf!; for (const s of Z.schwellen!) { assert(W.felder.includes(s.z)); assert(Math.abs(s.tiefe - A.tiefe - A.bachhoehe) < 1e-9, 'Sohle = Auslauf plus Bach'); for (const q of [-2, 0, 2]) assert(boden(X, s.z + q) < S - s.tiefe + .15 && boden(X, s.z + q) > S - s.tiefe - .3, `${s.z + q}: ${boden(X, s.z + q)}`); assert(boden(X, s.z + W.weite / 2 + W.pfeiler / 2) > S - .5, 'Pfeiler'); }
+  assert(boden(X, WELSFELD) > S - .5, 'Die Mitte gehört dem Tiere-Chat'); const plan = { ...roh, ...roh.flut }; assert.equal(mitWehr(plan, true).damm.schwellen, undefined); assert.equal(mitWehr(plan, true, true).damm.schwellen!.length, 2);
+});
+test('Genau die benannten Bäume fallen weg, Blöcke und Holz kommen dazu, sonst rührt sich nichts', () => {
+  const alle = propsWieSzene(welt, baueTerrain(welt), feld), neu = wehrbestand(P, alle, boden), alt = new Set(alle), geblieben = neu.filter(p => alt.has(p)), weg = alle.filter(p => !neu.includes(p));
+  assert.deepEqual(geblieben, alle.filter(p => neu.includes(p)), 'Reihenfolge'); assert.equal(neu.length - geblieben.length, P.bloecke.length + P.holz.length);
+  for (const p of weg) assert(P.lichten.some(([x, z]: readonly number[]) => Math.hypot(p.position[0] - x!, p.position[2] - z!) < 1) || kiesanteil(P, p.position[0], p.position[2]) > 0, `${p.art} ${p.position}`); for (const [x, z] of P.lichten) assert(weg.some(p => Math.hypot(p.position[0] - x, p.position[2] - z) < 1), `${x}/${z}`);
+});
+test('Kies endet vor Straße und Hütte, Steine liegen nur im Kies', () => {
+  for (const [x, z] of [[1103, 869], [1091, 872], [1111, 852], [1114, 863], [1087, 845]]) assert.equal(kiesanteil(P, x!, z!), 0, `${x}/${z}`); assert(kiesanteil(P, 1096, 858) > .9);
+  const st = wehrsteine(P, boden, feld.wasserTiefe); assert(st.length > 300); assert.deepEqual(st.length, wehrsteine(P, boden, feld.wasserTiefe).length);
+});
+test('Was in den äusseren Feldern klemmt, bricht mit ihnen; Verhau und Treibholz nicht', () => {
+  const holz = treibholz(feld, WELSFELD, true), b = holz.filter(h => h.bricht); assert(b.length > 60); assert.equal(FELDSTROM.length, 3);
+  for (const h of b) { assert(Math.abs((h.a[2] + h.b[2]) / 2 - W.felder[h.bricht!.feld]!) < W.weite / 2 + .3); assert(Math.min(h.a[0], h.b[0]) > X - .8, `${h.a}`); assert(W.felder[h.bricht!.feld] !== WELSFELD); }
+  assert(holz.every(h => h.bricht || Math.max(h.a[0], h.b[0]) < X + 2)); assert(treibholz(feld, WELSFELD).every(h => !h.bricht), 'ohne Schalter');
+});

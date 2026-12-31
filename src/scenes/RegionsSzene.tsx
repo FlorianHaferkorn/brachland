@@ -155,6 +155,9 @@ import { FLUTPEGEL } from '../world/flutpegel.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueWehr } from '../world/wehrbau.js';
 import { baueWehrziel } from '../world/wehrziel.js';
+import { sturzschub } from '../world/wehrsturz.js';
+import { Wehrsturz } from './Wehrsturz.js';
+import { wehrbestand } from '../world/wehrumgebung.js';
 import { Wehrbild } from './Wehrbau.js';
 import { Wehrhuettenbild } from './Wehrhuette.js';
 import { baueWehrhuette, huettenplatz, raeumeHuette } from '../world/wehrhuette.js';
@@ -5931,6 +5934,8 @@ function Spieler({ gurt, lernbogen, lastKg, naesse, stoff, eimer, erholung = 1, 
       dx *= anteil;
       dz *= anteil;
     }
+    // D1788: Im Sturzbach hinter dem Wehr hält sich niemand.
+    const schub = WEHRZIEL_AN && FLUTPEGEL[1] > 0 ? sturzschub(p.x, p.z, p.y) : null; if (schub) { dx += schub[0] * dt; dz += schub[1] * dt; }
     const zielOrt = zielt && amBoden ? kampfFigur?.current?.fokus : null;
     if (zielOrt) [dx, dz] = bremseUmkreisen(dx, dz, zielOrt.x - p.x, zielOrt.z - p.z, dt);
 
@@ -8306,7 +8311,7 @@ export function RegionsSzene({
     ? wildstart(regionsinhalt, welt, feld, altbestand, grundvorkommen, strassenwuchs,
       (x,z) => !!klause?.freihalten(x,z) || !!strassenmaske?.enthaelt(x,z), kampfstellen, bodenkarte)
     : undefined, [bodenkarte, regionsinhalt, welt, feld, altbestand, grundvorkommen, strassenwuchs, klause, strassenmaske, kampfstellen]);
-  const props = saat?.bestand ?? altbestand;
+  const props = useMemo(() => { const alle = saat?.bestand ?? altbestand, plan = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined; return plan ? wehrbestand(plan, alle, (x, z) => hoeheAufFlaeche(feld, x, z)) : alle; }, [saat, altbestand, feld]);   // D1788: freier Blick auf das Wehr, Blöcke im Kies
   /** D1781: Der lange Flussvater steckt im mittleren Durchlass. */
   /** D1789: Schlüssel Nummer 3 ist erst zu sehen, wenn der lange Leib zerfallen ist. Die Tür ist trotzdem ab dem Sieg offen. */
   const [leibWeg, setLeibWeg] = useState(false);
@@ -8323,17 +8328,19 @@ export function RegionsSzene({
   const wehrschrift = useMemo(() => { const f = wehrhuette && FRAGMENTE.get('stauwehr'); return f ? wehrtexte(f.text) : undefined; }, [wehrhuette]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
-  const { kollision, siedlungsreste, leibkreise } = useMemo(() => {
+  const { kollision, siedlungsreste, leibkreise, feldkreise } = useMemo(() => {
     const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe),
       wehrhuette ? new Map([...(hausbestand?.koerper ?? []), [feld.staubecken!.plan.wehr!.ziel!.huette!.gebaeude, wehrhuette.koerper]]) : hausbestand?.koerper);
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
-    if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, sperrholz));
+    // D1788: Was in einem Wehrfeld klemmt, sperrt nur, bis das Feld bricht.
+    const W = WEHRZIEL_AN ? feld.staubecken?.plan.wehr : undefined, feldkreise: { x: number }[][] = [[], [], []];
+    if (flutholz.length) for (const s of treibholzSperren(feld, sperrholz)) { const i = W && s[0] > feld.staubecken!.plan.damm.linie[0]![0] + .3 ? W.felder.findIndex(m => Math.abs(m - s[1]) < W.weite / 2) : -1, k = feldtest.ergaenze([s]); if (i >= 0) feldkreise[i]!.push(...k); }
     if (wehrbau) feldtest.ergaenze(wehrbau.sperren);
     const leibkreise = langort ? feldtest.ergaenze(leibsperren(langort)) : [];
-    return { kollision: feldtest, siedlungsreste: orte, leibkreise };
+    return { kollision: feldtest, siedlungsreste: orte, leibkreise, feldkreise };
   }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, sperrholz, wehrbau, wehrhuette, langort, feld, hausbestand]);
   const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
 
@@ -8613,6 +8620,7 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {flutholz.length > 0 && <Flutgang feld={feld} offen={ausgelaufen} />}
+      {WEHRZIEL_AN && wehrbau && flutholz.length > 0 && <Wehrsturz feld={feld} sperren={feldkreise} />}
       {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} achse={feld.staubecken!.plan.damm.linie[0]![0]} huette={wehrhuette} />}
       {wehrhuette && wehrschrift && <Wehrhuettenbild huette={wehrhuette} spiegel={feld.staubecken!.spiegel} traufe={feld.staubecken!.spiegel + feld.staubecken!.plan.wehr!.ziel!.huette!.traufe} texte={wehrschrift} zeilen={wehrmeldung} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}

@@ -1,0 +1,33 @@
+/** D1788: Hydraulik des Sturzbachs gegen die Vorgabe der Leitung (rund 50 m³/s je Feld, gut 7 m/s) und gegen Handrechnung. */
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { abtrieb, feldsturz, G, STURZ, STURZLAGE, sturzdruck, sturzschub, sturzstand, taltiefe, zieheSturz, type Sturzplan } from '../src/world/wehrsturz.js';
+const P: Sturzplan = STURZ, WEITE = 5.4, FALL = 46.5 - 3.35 - 42.45;
+
+test('Volles Feld: Grenztiefe, Tempo und Wechselsprung stimmen mit der Handrechnung', () => {
+  const f = feldsturz(50, WEITE, FALL); assert(Math.abs(f.grenz - 2.06) < .02, `${f.grenz}`); assert(f.fusstempo > 6.6 && f.fusstempo < 7.5, `${f.fusstempo}`);
+  assert(Math.abs(f.fusstempo * f.fuss - f.q) < .01, 'Kontinuität'); assert(Math.abs(f.fusstempo ** 2 / 2 / G + f.fuss - (1.5 * f.grenz + FALL)) < .02, 'Energie');
+  // Stützkraft vor und hinter dem Sprung ist gleich.
+  const kraft = (h: number) => h * h / 2 + f.q * f.q / (G * h); assert(Math.abs(kraft(f.fuss) - kraft(f.sprung)) < .02, 'Impuls'); assert(f.froude > 1.5);
+});
+test('Weniger Wasser: flacher und langsamer, ohne Wasser nichts', () => {
+  let alt = Infinity; for (const Q of [50, 30, 15, 6, 2.6]) { const f = feldsturz(Q, WEITE, FALL); assert(f.grenz < alt); alt = f.grenz; assert(f.sprung > f.fuss); }
+  assert.equal(feldsturz(0, WEITE, FALL).fusstempo, 0); assert(taltiefe(P, 149) > 1.2 && taltiefe(P, 149) < 2.2, `${taltiefe(P, 149)}`); assert(taltiefe(P, 7.8) < .35);
+});
+test('Die Welle läuft erst mit dem Durchbruch los; beim Bach drückt niemanden etwas', () => {
+  const s = sturzstand(); zieheSturz(s, P, [0, 0, 0], 1); assert.deepEqual(s.welle, [0, 0, 0]); for (let i = 0; i < 40; i++) zieheSturz(s, P, [0, 50, 0], .1);
+  assert(s.welle[1] > 12 && s.welle[1] < 40, `${s.welle[1]}`); assert.equal(s.welle[0], 0); assert(sturzdruck(P, [0, 50, 0], s, 4, 1, 0, WEITE, 46.5, 42.4).tempo > 5); assert.equal(sturzdruck(P, [0, 50, 0], s, 90, 1, 0, WEITE, 46.5, 41).tempo, 0, 'Vor der Welle ist es trocken');
+  for (let i = 0; i < 3; i++) zieheSturz(s, P, [2.6, 2.6, 2.6], .1); assert.equal(sturzdruck(P, [2.6, 2.6, 2.6], s, 4, 1, 0, WEITE, 46.5, 42.4).tempo, 0);
+});
+test('Stämme schiessen hinaus, treiben talab und verschwinden; keiner springt', () => {
+  for (const los of [0, .5, 1]) for (const quer of [0, .5, 1]) {
+    const h = { mitte: [1088, 45, 866] as const, los, quer }; let alt = abtrieb(STURZ, 0, h, 46.5); assert(alt.da && alt.weg === 0 && alt.sinkt === 0 && alt.dreh === 0 || los > 0 || quer !== .5);
+    for (let t = .05; t < STURZ.fort; t += .05) { const f = abtrieb(STURZ, t, h, 46.5); assert(f.weg >= alt.weg && f.weg - alt.weg < .05 * 7.5, `${t}: ${f.weg - alt.weg}`); assert(Math.abs(f.sinkt - alt.sinkt) < .05 * 8, `${t} fällt ${f.sinkt - alt.sinkt}`); assert(Math.abs(f.dreh - alt.dreh) < .12); alt = f; }
+    assert(!abtrieb(STURZ, STURZ.fort, h, 46.5).da);
+  }
+});
+test('Der Strom schiebt nur im Wasser, talab und zum Ufer', () => {
+  const L = STURZLAGE; assert.equal(sturzschub(1090, 859, 42.4), null); const stand = sturzstand(); for (let i = 0; i < 300; i++) zieheSturz(stand, P, [50, 50, 50], .1);
+  Object.assign(L, { an: true, achse: 1087, spiegel: 46.5, weite: WEITE, felder: [866, 859, 852], strom: [50, 50, 50], stand });
+  const s = sturzschub(1092, 859, 42.4)!; assert(s[0] > 3 && s[0] < 8, `${s}`); assert(sturzschub(1092, 851, 42.4)![1] < 0); assert(sturzschub(1092, 866, 42.4)![1] > 0);
+  assert.equal(sturzschub(1088, 845, 46.7), null, 'auf dem Hüttenboden'); assert.equal(sturzschub(1080, 859, 42.6), null, 'im See'); assert.equal(sturzschub(1100, 868, 45.8), null, 'auf der Straße'); L.an = false;
+});
