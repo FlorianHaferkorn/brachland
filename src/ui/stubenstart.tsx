@@ -121,7 +121,7 @@ export function* programmschritte(gl: THREE.WebGLRenderer, szene: THREE.Scene, k
   szene.traverse(o => {
     const { material, geometry: g } = o as THREE.Mesh; if (!material) return;
     // Wovon das Programm außer vom Werkstoff noch abhängt.
-    const sorte = [[material].flat().map(m => m.uuid), o.type, o.receiveShadow, !!(o as THREE.InstancedMesh).instanceColor, Object.keys(g?.attributes ?? {}).sort(), Object.keys(g?.morphAttributes ?? {})].join();
+    const sorte = [[material].flat().map(m => m.uuid), o.type, !!(o as THREE.InstancedMesh).isInstancedMesh, o.receiveShadow, !!(o as THREE.InstancedMesh).instanceColor, Object.keys(g?.attributes ?? {}).sort(), Object.keys(g?.morphAttributes ?? {})].join();
     if (!bekannt.has(sorte)) { bekannt.add(sorte); teile.push(o); }
   });
   for (const o of teile) {
