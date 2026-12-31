@@ -19,7 +19,7 @@ const QUELLE = readFileSync('src/world/stubeneinrichtung.ts', 'utf8'), zeile = (
 // Was direkt im Raum gebaut wird, ohne eigene Funktion, heißt nach seiner Zeile `frei@…`.
 const RAUM_AB = zeile('export const RAEUME'), RAUM_BIS = zeile('export function baueEinrichtung');
 // Räume und Hausrat stehen in zwei Dateien; Zeilen zählen nur, wenn sie aus der Raumliste kommen.
-const STUECKE = new Set([QUELLE, ...['hausrat', 'wandbelag', 'wirtsstube', 'saal'].map(n => readFileSync(`src/world/${n}.ts`, 'utf8'))].flatMap(q => [...q.matchAll(/^(?:export )?function (\w+)/gm)].map(x => x[1]!)));
+const STUECKE = new Set([QUELLE, ...['hausrat', 'wandbelag', 'wirtsstube', 'saal'].map(n => readFileSync(`src/world/${n}.ts`, 'utf8'))].flatMap(q => [...q.matchAll(/^(?:export )?function\*? (\w+)/gm)].map(x => x[1]!)));
 if (STUECKE.size < 80) throw new Error(`Nur ${STUECKE.size} Stückarten gefunden, die Probe wäre blind`);
 const imRaum = (x: RegExpExecArray) => x[4]!.includes('stubeneinrichtung') && Number(x[2]) > RAUM_AB && Number(x[2]) < RAUM_BIS;
 /** Gehört zum Haus, nicht zur Einrichtung. */

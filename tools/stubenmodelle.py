@@ -780,34 +780,44 @@ def stiefel(name='stiefel', niedrig=False):
         # Mitte x, z, Neigung der Ringebene, halbe Länge, halbe Breite.
         stationen = [(-.004, .402, 0, .078, .066), (.0, .33, 0, .072, .062), (-.004, .25, .02, .064, .055), (-.008, .18, .08, .058, .048), (-.002, .125, .34, .066, .044), (.03, .088, .75, .067, .043), (.085, .066, 1.12, .056, .047), (.14, .053, 1.38, .046, .050), (.188, .046, 1.5, .038, .044), (.216, .043, 1.56, .026, .030), (.226, .042, 1.57, .006, .008)]
         if niedrig:
-            stationen = [(-.012, .152, .10, .054, .046), (-.010, .135, .12, .051, .042), (-.004, .112, .26, .056, .042), (.022, .090, .62, .066, .044), (.072, .071, 1.02, .060, .048), (.125, .058, 1.32, .050, .053), (.172, .053, 1.48, .044, .052), (.205, .049, 1.55, .034, .041), (.224, .046, 1.57, .018, .022), (.230, .045, 1.57, .005, .007)]
+            # Waagerechte Schnitte von oben nach unten: Höhe, vorderes Ende, hinteres Ende.
+            stationen = [(.152, .050, -.064), (.132, .050, -.062), (.115, .060, -.062), (.100, .080, -.064), (.088, .110, -.068), (.078, .148, -.071), (.070, .184, -.073), (.059, .212, -.075), (.045, .226, -.076), (.032, .230, -.076), (.018, .226, -.074)]
         lang = 90
         for i in range(lang + 1):
             t = i / lang * (len(stationen) - 1)
             k = min(len(stationen) - 2, int(t))
             u = t - k
             a, b, c, d = (stationen[max(0, min(len(stationen) - 1, k + e))] for e in (-1, 0, 1, 2))
-            x, h, w, l, q = (.5 * (2 * b[e] + (c[e] - a[e]) * u + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * u * u + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * u ** 3) for e in range(5))
+            werte = [.5 * (2 * b[e] + (c[e] - a[e]) * u + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * u * u + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * u ** 3) for e in range(len(a))]
             ring = []
             for j in range(n):
                 v = j / n * math.tau
-                falte = (.3 if niedrig else 1) * .006 * math.sin(95 * h + 3 * math.cos(v) + 6 * noise.noise(Vector((v, h * 9, nr)))) * math.exp(-((h - .15) / .055) ** 2)
-                falte += .004 * noise.noise(Vector((math.cos(v) * 2, math.sin(v) * 2, h * 13 + nr * 7)))
-                r = Vector((math.cos(v) * (l + falte), math.sin(v) * (q + falte), 0))
-                p = Vector((x + r.x * math.cos(w), r.y, h - r.x * math.sin(w)))
                 if niedrig:
-                    # Kragen gepolstert, Zunge steht vorn heraus, Blätter mit den Ösen liegen als Stufe daneben.
-                    vorn = abs((v + math.pi) % math.tau - math.pi)
-                    p.z += (.026 * math.exp(-(vorn / .42) ** 4) + .010 * math.exp(-((math.pi - vorn) / .6) ** 2)) * max(0, 1 - t / 1.1)
-                    if .3 < t < 4.3 and vorn < .62 and vorn > .30:
-                        p += (p - Vector((x, 0, h))).normalized() * .0032
-                    if t > 6.1:
-                        p.z += .004 * min(1, (t - 6.1) * 4)
+                    h, vorn, hinten = werte
+                    x = hinten + (vorn - hinten) * (1 + math.cos(v)) / 2
+                    # Leisten: schmale Ferse, eingezogenes Gelenk, breiter Ballen, runde Kappe; oben der runde Schaft.
+                    fuss = .034 + .017 * math.exp(-((x - .135) / .070) ** 2) - .003 * math.exp(-((x - .03) / .03) ** 2)
+                    schaft = max(0, min(1, (h - .07) / .05))
+                    q = fuss + (.044 - fuss) * schaft
+                    p = Vector((x, math.copysign(abs(math.sin(v)) ** .82, math.sin(v)) * q + (.006 if nr else -.006) * math.sin(max(0, x) * 13), h))
+                    aussen = Vector((math.cos(v), math.sin(v), .3)).normalized()
+                    zu = abs((v + math.pi) % math.tau - math.pi)
+                    # Zunge steht vorn heraus, die Blätter mit den Ösen liegen als Stufe daneben, der Kragen ist gepolstert.
+                    p.z += (.024 * math.exp(-(zu / .5) ** 4) + .008 * math.exp(-((math.pi - zu) / .7) ** 2)) * max(0, 1 - t / 1.1)
+                    p += aussen * (.0035 * math.exp(-((t - .35) / .3) ** 2) + (.0028 if t < 4.6 and .42 < zu else 0) + (.0016 if x > .172 else 0))
+                    # Gehfalten hinter dem Ballen, Beulen vom Tragen.
+                    p.z -= .0028 * max(0, math.sin((x - .095) * 190)) * math.exp(-((x - .118) / .022) ** 2) * max(0, math.cos(v))
+                    p += aussen * .004 * noise.noise(Vector((x * 22, p.y * 22, h * 22 + nr * 5)))
                 else:
+                    x, h, w, l, q = werte
+                    falte = .006 * math.sin(95 * h + 3 * math.cos(v) + 6 * noise.noise(Vector((v, h * 9, nr)))) * math.exp(-((h - .15) / .055) ** 2)
+                    falte += .004 * noise.noise(Vector((math.cos(v) * 2, math.sin(v) * 2, h * 13 + nr * 7)))
+                    r = Vector((math.cos(v) * (l + falte), math.sin(v) * (q + falte), 0))
+                    p = Vector((x + r.x * math.cos(w), r.y, h - r.x * math.sin(w)))
                     p.x += knick * math.exp(-((h - .30) / .06) ** 2) * math.cos(v)
                     p.x += knick * 1.3 * max(0, h - .27)
-                # Ferse und Sohle flach auf dem Boden.
-                p.z = max(p.z, .022 + .003 * math.sin(p.x * 30))
+                    # Ferse und Sohle flach auf dem Boden.
+                    p.z = max(p.z, .022 + .003 * math.sin(p.x * 30))
                 ring.append(bm.verts.new(p))
             ringe.append(ring)
         for a, b in zip(ringe, ringe[1:]):
@@ -820,7 +830,7 @@ def stiefel(name='stiefel', niedrig=False):
                 f = (w % math.tau) / math.tau * n
                 p = ring[int(f) % n].co.lerp(ring[(int(f) + 1) % n].co, f % 1)
                 return p + (p - sum((q.co for q in ring), Vector()) / n).normalized() * hoch
-            riemen, w = bmesh.new(), .46
+            riemen, w = bmesh.new(), .62
             def schnur(punkte, dick=.0021):
                 alt = None
                 fein = [punkte[k].lerp(punkte[k + 1], u / 6) for k in range(len(punkte) - 1) for u in range(6)] + [punkte[-1]]
@@ -833,7 +843,7 @@ def stiefel(name='stiefel', niedrig=False):
                             riemen.faces.new((alt[e], alt[(e + 1) % 6], ring[(e + 1) % 6], ring[e]))
                     alt = ring
             for k in range(5):
-                a, b = .55 + k * .72, .55 + (k + 1) * .72
+                a, b = .45 + k * .74, .45 + (k + 1) * .74
                 for seite in (-1, 1):
                     schnur([auf(a, seite * w), auf((a + b) / 2, 0, .0075 + .002 * seite), auf(b, -seite * w)])
             for seite in (-1, 1):
@@ -849,10 +859,22 @@ def stiefel(name='stiefel', niedrig=False):
             for j in range(n):
                 bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
         bm.faces.new(innen[-1])
-        sohle = quader(Vector((.075, 0, .012)), (.315, .098, .024), (0, 0, 0), 71 + nr, .008, .2, .008)
-        for v in sohle.verts:
-            v.co.y *= .80 + .24 * math.sin(max(0, min(1, (v.co.x + .08) / .31)) * 2.6) - .55 * max(0, (v.co.x - .19) / .05) ** 2 * .5
-            v.co.z += .012 * (v.co.z > .012 and v.co.x < .0)
+        if niedrig:
+            # Rahmen 4 mm vor dem Leder, darunter Absatz und Laufsohle, das Gelenk dazwischen frei.
+            sohle, stand = bmesh.new(), [q.co.copy() for q in ringe[-4]]
+            unten = lambda x: .010 * max(0, min(1, (x + .012) / .004)) * max(0, min(1, (.066 - x) / .03)) + .30 * max(0, x - .19) ** 1.3
+            lagen = []
+            for weit, hoch in ((1., .027), (1.055, .025), (1.055, .017), (1.035, .015), (1.035, None), (.6, None)):
+                lagen.append([sohle.verts.new(Vector((.078 + (q.x - .078) * (1 + (weit - 1) * .55), q.y * weit, unten(q.x) if hoch is None else hoch))) for q in stand])
+            for a, b in zip(lagen, lagen[1:]):
+                for j in range(n):
+                    sohle.faces.new((a[j], b[j], b[(j + 1) % n], a[(j + 1) % n]))
+            sohle.faces.new(lagen[-1][::-1])
+        else:
+            sohle = quader(Vector((.075, 0, .012)), (.315, .098, .024), (0, 0, 0), 71 + nr, .008, .2, .008)
+            for v in sohle.verts:
+                v.co.y *= .80 + .24 * math.sin(max(0, min(1, (v.co.x + .08) / .31)) * 2.6) - .55 * max(0, (v.co.x - .19) / .05) ** 2 * .5
+                v.co.z += .012 * (v.co.z > .012 and v.co.x < .0)
         lage = Matrix.Translation((0, y, 0)) @ Euler((0, 0, dreh)).to_matrix().to_4x4()
         for netz, ton in ((bm, (.092, .048, .026) if niedrig else (.046, .031, .021)), (sohle, (.020, .015, .012))):
             netz.transform(lage)

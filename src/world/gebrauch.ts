@@ -67,9 +67,12 @@ function schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schrit
 }
 
 /** Macht den fertig gebauten Raum krumm. Aufgehängtes (`userData.lot`) bleibt im Lot und wandert als Ganzes mit seinem Haken. */
-export function verziehe(b: Stubenbau, feld: Feld, saat: number) {
+export function verziehe(b: Stubenbau, feld: Feld, saat: number) { for (const _ of verzugsschritte(b, feld, saat)); }
+export function* verzugsschritte(b: Stubenbau, feld: Feld, saat: number): Generator<void> {
+  let zahl = 0;
   const w = mulberry(saat ^ 0x77a1), v = new THREE.Vector3(), m = new THREE.Matrix4();
   for (const o of b.gruppe.children) {
+    if (++zahl % 6 === 0) yield;
     const lot = o.userData.lot as [number, number, number] | undefined;
     if (o.userData.draussen || o.userData.fest) continue;
     if (o instanceof THREE.InstancedMesh) {
@@ -110,7 +113,8 @@ export function naegel(b: Stubenbau, orte: readonly (readonly [number, number, n
 }
 
 /** Nach dem Verziehen: legt jeden Nagel samt Fahne 1,5 mm vor sein Brett und kürzt die Fahne, bis sie auf demselben Brett endet. Ein Nagel ohne Brett entfällt. */
-export function legeNaegel(b: Stubenbau) {
+export function legeNaegel(b: Stubenbau) { for (const _ of nagelschritte(b)); }
+export function* nagelschritte(b: Stubenbau): Generator<void> {
   const n = b.gruppe.children.find((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh && o.name === 'Naegel'); if (!n) return;
   b.gruppe.updateMatrixWorld(true);
   const bretter = b.gruppe.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.userData.schale === 'wand' && !(o instanceof THREE.InstancedMesh));
@@ -118,6 +122,7 @@ export function legeNaegel(b: Stubenbau) {
   const treffer = (p: THREE.Vector3, wahl: readonly THREE.Mesh[]) => { strahl.set(start.copy(p).addScaledVector(aus, .04), aus.clone().negate()); strahl.far = .08; return strahl.intersectObjects([...wahl], false).sort((a, c) => Math.abs(a.distance - .04) - Math.abs(c.distance - .04))[0]; };
   let zahl = 0;
   for (let i = 0; i < n.count; i++) {
+    if (i % 12 === 0) yield;
     n.getMatrixAt(i, m); aus.setFromMatrixColumn(m, 2).normalize();
     const kopf = new THREE.Vector3().setFromMatrixPosition(m), quer = new THREE.Vector3().setFromMatrixColumn(m, 0), ab = new THREE.Vector3().setFromMatrixColumn(m, 1);
     const oben = treffer(kopf, bretter.filter((_, k) => kaesten[k]!.containsPoint(kopf))); if (!oben) continue;
@@ -148,27 +153,31 @@ export function putzflaeche(breit: number, hoch: number, tief: number, saat: num
 
 /** Kachel 256 × 256: RG Neigung und B Höhe eines Wolkenfelds, A ein zweites, unabhängiges Feld. */
 let rausch: THREE.DataTexture | undefined;
-export function rauschkarte(): THREE.DataTexture {
-  if (rausch) return rausch;
-  const n = 256, feld = (saat: number) => {
+export function rauschkarte(): THREE.DataTexture { if (!rausch) for (const _ of rauschschritte()); return rausch!; }
+/** Rechnet die Kachel in Schritten vor, danach gibt `rauschkarte` sie sofort zurück. */
+export function* rauschschritte(): Generator<void> {
+  if (rausch) return;
+  const n = 256, feld = function* (saat: number): Generator<void, Float32Array> {
     const w = mulberry(saat), h = new Float32Array(n * n);
     for (const [zellen, anteil] of [[5, .46], [11, .28], [23, .17], [47, .09]] as const) {
       const gitter = Float32Array.from({ length: zellen * zellen }, () => w());
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        if (!i && j % 16 === 0) yield;
         const x = i / n * zellen, y = j / n * zellen, a = Math.floor(x), c = Math.floor(y), u = glatt(0, 1, x - a), v = glatt(0, 1, y - c), g = (p: number, q: number) => gitter[((q % zellen) * zellen + p % zellen)]!;
         h[j * n + i]! += anteil * ((g(a, c) * (1 - u) + g(a + 1, c) * u) * (1 - v) + (g(a, c + 1) * (1 - u) + g(a + 1, c + 1) * u) * v);
       }
     }
-    const s = Float32Array.from(h).sort(), unten = s[Math.floor(n * n * .02)]!, oben = s[Math.floor(n * n * .98)]!;
+    yield; const s = Float32Array.from(h).sort(), unten = s[Math.floor(n * n * .02)]!, oben = s[Math.floor(n * n * .98)]!;
     return h.map(x => Math.min(1, Math.max(0, (x - unten) / (oben - unten))));
   };
-  const h = feld(1762), z = feld(1763), aus = new Uint8Array(n * n * 4);
+  const h = yield* feld(1762), z = yield* feld(1763), aus = new Uint8Array(n * n * 4);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (!i && j % 16 === 0) yield;
     const k = j * n + i, dx = h[j * n + (i + 1) % n]! - h[j * n + (i + n - 1) % n]!, dy = h[((j + 1) % n) * n + i]! - h[((j + n - 1) % n) * n + i]!;
     aus.set([Math.min(255, Math.max(0, 128 + dx * 900)), Math.min(255, Math.max(0, 128 + dy * 900)), h[k]! * 255, z[k]! * 255], k * 4);
   }
   const t = new THREE.DataTexture(aus, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return rausch = t;
+  rausch ??= t;
 }
 
 export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'ziegel' | 'heu' | 'oel' | 'glasur' | 'fliese' | 'zink' | 'patina' | 'keramik' | 'email';
@@ -433,17 +442,22 @@ export function fadenlauf(g: THREE.BufferGeometry) {
 
 // ---------------------------------------------------------------- Scheibe und Papier
 
+const SCHEIBEN = new Map<string, THREE.DataTexture>();
 /** Blinde Scheibe: Ränder und Ecken zugesetzt, Läufer, eine freigewischte Stelle. Schwarz mit Deckung, liegt vor dem Blick ins Tal. */
-export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture {
+export function schmutzscheibe(saat: number, stark: number): THREE.DataTexture { for (const _ of scheibenschritte(saat, stark)); return SCHEIBEN.get(`${saat} ${stark}`)!.clone(); }
+/** Rechnet die Deckung in Schritten vor, danach gibt `schmutzscheibe` sie sofort zurück. */
+export function* scheibenschritte(saat: number, stark: number): Generator<void> {
+  if (SCHEIBEN.has(`${saat} ${stark}`)) return;
   const n = 128, aus = new Uint8Array(n * n * 4), w = mulberry(saat), wx = .3 + .4 * w(), wy = .35 + .25 * w(), ph = w() * 90;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (!i && j % 8 === 7) yield;
     const x = i / n, y = j / n, sx = Math.min(x % .5, .5 - x % .5) * 2, sy = Math.min(y % .5, .5 - y % .5) * 2, rand = Math.exp(-sx / .16) + Math.exp(-sy / .14) * (y % .5 < .25 ? 1.3 : .7);
     const wolke = .6 * wertrauschen(x * 4 + ph, y * 4, 5) + .4 * wertrauschen(x * 13 + ph, y * 13, 6), lauf = glatt(.6, .85, wertrauschen(x * 26 + ph, y * 1.6, 7));
     const wisch = glatt(.24, .1, Math.hypot((x - wx) * 1.2, (y - wy) * 1.5) + .06 * wertrauschen(x * 9, y * 9 + ph, 8));
     const d = Math.min(.94, stark * (.02 + .42 * rand + .3 * wolke * wolke + .16 * lauf) * (1 - .75 * wisch)), k = (j * n + i) * 4;
     aus.set([34, 27, 19, d * 255], k);
   }
-  const t = new THREE.DataTexture(aus, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(aus, n, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; SCHEIBEN.set(`${saat} ${stark}`, t);
 }
 
 /** Druckziffern aus geraden Strichen: oben, rechts oben, rechts unten, unten, links unten, links oben, Mitte. */
@@ -458,11 +472,12 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
   const strich = (p: readonly (readonly [number, number])[], f: readonly number[], dick: number, d = .8) => { for (let s = 1; s < p.length; s++) { const [ax, ay] = p[s - 1]!, [bx, by] = p[s]!, l = Math.max(1, Math.ceil(Math.hypot((bx - ax) * n, (by - ay) * m))); for (let q = 0; q <= l; q++) { const x = (ax + (bx - ax) * q / l) * n, y = (ay + (by - ay) * q / l) * m; for (let a = -Math.ceil(dick); a <= Math.ceil(dick); a++) for (let c = -Math.ceil(dick); c <= Math.ceil(dick); c++) { const e = Math.hypot(a, c); if (e <= dick) setze(Math.round(x + a), Math.round(y + c), f, d * (1 - .5 * e / (dick + .01)) * (.75 + .25 * w())); } } } };
   const aus = new Uint8Array(n * m * 4), t = new THREE.DataTexture(aus, n, m); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
   const arbeit = (function* () {
-  for (let i = 0; i < n * m; i++) bild.set(papier, i * 3);
+  for (let i = 0; i < n * m; i++) { if (i % (16 * n) === 0) yield; bild.set(papier, i * 3); }
   const tinte = [58, 48, 38], blei = [92, 84, 74];
   if (art === 'karte') {
     const h = (x: number, y: number) => .6 * wertrauschen(x * 3.1 + ph, y * 3.1, 21) + .28 * wertrauschen(x * 7 + ph, y * 7, 22) + .12 * wertrauschen(x * 15 + ph, y * 15, 23) - .35 * Math.exp(-(((x - .55 - .16 * Math.sin(y * 5 + ph)) / .2) ** 2));
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+      if (!i && j % 4 === 0) yield;
       const x = i / n, y = j / n, a = h(x, y), dx = h(x + 1 / n, y) - a, dy = h(x, y + 1 / n) - a, g = Math.max(1e-4, Math.hypot(dx, dy)), stufe = a * 26, r = Math.abs(stufe - Math.round(stufe)) / (26 * g), dick = Math.round(stufe) % 5 === 0;
       if (wertrauschen(x * 5 + ph, y * 5 + 9, 24) > .5 && a > .14) setze(i, j, [128, 142, 92], .45);
       setze(i, j, [70, 56, 38], Math.max(0, Math.min(.35, (dx - dy) * 14)));
@@ -489,16 +504,16 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
     };
     const e = 1 / n, H = m / n, neigung = (x: number, y: number) => { const a = hoehe(x, y); return [a, (hoehe(x + 2 * e, y) - a) / 2, (hoehe(x, y + 2 * e / H) - a) / 2] as const; };
     // Die Neigung nimmt den übernächsten Bildpunkt, darum genügt eine Höhe je Punkt statt drei.
-    const N = n + 2, raster = new Float64Array(N * (m + 2)); for (let j = 0; j < m + 2; j++) { if (j % 60 === 59) yield; for (let i = 0; i < N; i++) raster[j * N + i] = hoehe(i * e, j / m); }
+    const N = n + 2, raster = new Float64Array(N * (m + 2)); for (let j = 0; j < m + 2; j++) { if (j % 4 === 3) yield; for (let i = 0; i < N; i++) raster[j * N + i] = hoehe(i * e, j / m); }
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-      if (!i && j % 90 === 0) yield;
+      if (!i && j % 4 === 0) yield;
       const x = i * e, y = j / m, k = j * N + i, a = raster[k]!, dx = (raster[k + 2]! - a) / 2, dy = (raster[k + 2 * N]! - a) / 2, schatten = Math.max(-1, Math.min(1, (dx * .5 - dy) * -130)), rau = .5 + wertrauschen(x * 40, y * 40, 65);
       if (a > .03) setze(i, j, schatten > 0 ? [96, 112, 74] : [158, 144, 84], Math.min(1, a * 5) * (schatten > 0 ? .3 + .4 * schatten : .42) * rau);
       setze(i, j, [126, 84, 44], .2 * wertrauschen(x * 90, y * 90, 66) ** 2);
     }
     // Schraffur in Falllinie, auf der Schattenseite dichter und dunkler.
     for (let s = 0; s < 5200; s++) {
-      if (s % 700 === 0) yield;
+      if (s % 40 === 0) yield;
       let x = .05 + .9 * w(), y = .05 + .9 * w(); const p: [number, number][] = [[x, y]], [a, gx, gy] = neigung(x, y); if (a < .05) continue;
       const dunkel = gx * .5 - gy < 0; if (!dunkel && w() < .35) continue;
       for (let k = 0; k < 5; k++) { const [, dx, dy] = neigung(x, y), l = Math.hypot(dx, dy); if (l < 5e-4) break; x -= dx / l * .0062; y -= dy / l * .0062 / H; p.push([x, y]); }
@@ -526,7 +541,7 @@ export function papierbild(art: Papierart, saat: number, breit: number, hoch: nu
   // Alter: Ränder braun, Wasserflecken mit dunklem Saum, Knicke hell und dunkel.
   const flecken = Array.from({ length: art === 'gelaende' ? 1 : 3 }, () => [w(), w() * hoch / breit, .06 + .14 * w()] as const), kx = [1 / 3, 2 / 3], ky = [.5];
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    if (!i && j % 90 === 89) yield;
+    if (!i && j % 4 === 3) yield;
     const x = i / n, y = j / n, k = (j * n + i) * 3, r = Math.min(x, 1 - x, y, m / n - y), v = wertrauschen(x * 6 + ph, y * 6, 41); let f = 1 - .4 * Math.exp(-r / (.02 + .05 * v)) - .16 * v;
     for (const [fx, fy, fr] of flecken) { const e = Math.hypot(x - fx, y - fy) / fr + .5 * (wertrauschen(x * 8, y * 8 + ph, 42) - .5); f *= 1 - .12 * glatt(1, .9, e) - .22 * Math.exp(-(((e - .97) / .05) ** 2)); }
     const knick = art === 'zeichnung' ? [.5] : kx; for (const a of knick) f *= 1 - .3 * Math.exp(-(((x - a) * n / 1.3) ** 2)) + .12 * Math.exp(-((((x - a) * n - 3) / 1.6) ** 2)); for (const a of ky) f *= 1 - .3 * Math.exp(-(((j / m - a) * m / 1.3) ** 2));

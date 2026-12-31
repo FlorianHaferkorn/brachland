@@ -4,7 +4,7 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ANSICHT, type InnenArt } from '../world/stube.js';
 import { einrichtungsschritte, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
-import { naechstesBild, type Stubenbau } from '../world/stubenbau.js';
+import { inHappen, type Stubenbau } from '../world/stubenbau.js';
 import { blaueStunde, daemmere, ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
 
 /** Himmelslicht: Die Fensterfläche strahlt in den ganzen Halbraum, am stärksten geradeaus. cd je Einheit von `helligkeit`, Setzung. */
@@ -46,9 +46,8 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
   useLayoutEffect(() => {
     const laden = new AbortController(), blick = new THREE.Vector3(...auge), mitte = new THREE.Vector3(...fenster.mitte); let bau: Stubenbau | undefined;
     void (async () => {
-    const schritte = einrichtungsschritte(art, id, fenster, spindOffen); let r = schritte.next();
-    for (; !r.done; r = schritte.next()) { bau = r.value; await naechstesBild(); if (laden.signal.aborted) return; }
-    const e = r.value; bau = e.bau; scene.add(e.bau.gruppe);
+    const e = await inHappen(einrichtungsschritte(art, id, fenster, spindOffen), laden.signal, b => { bau = b; }); if (!e || laden.signal.aborted) return;
+    bau = e.bau; scene.add(e.bau.gruppe);
     // Erst mit allen Karten übersetzen und dann zeigen, sonst entstünde jedes Grafikprogramm zweimal. Lichter bleiben an, ihre Zahl steckt in den Programmen.
     const verborgen = (ja: boolean) => { e.bau.gruppe.userData.verborgen = ja; for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };
     const geladen = ladeEinrichtung(e, laden.signal);

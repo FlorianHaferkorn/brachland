@@ -989,8 +989,8 @@ export function brettertuer(b: Stubenbau, breit: number, hoch: number, farbe: nu
   let x = -.23; for (const [i, bs] of buchstaben.entries()) { for (const strich of bs) zug(strich, x, 1.05, .1); x += [.085, .085, .045, .1][i]!; }
 }
 /** Loses Heu oder Stroh als geschlossener Körper, darauf liegen Halme. `grenze`: x von/bis, z von/bis; was darüber läuge, staut sich an der Wand. */
-export function heuhaufen(b: Stubenbau, x: number, z: number, rx: number, rz: number, hoch: number, grenze: [number, number, number, number],
-  o: { mulde?: [number, number, number, number, number]; farbe?: number; halme?: number } = {}) {
+export function* heuhaufen(b: Stubenbau, x: number, z: number, rx: number, rz: number, hoch: number, grenze: [number, number, number, number],
+  o: { mulde?: [number, number, number, number, number]; farbe?: number; halme?: number } = {}): Generator<void> {
   const [p1, p2, p3, p4] = Array.from({ length: 4 }, () => b.zufall() * 6.28) as [number, number, number, number], [x0, x1, z0, z1] = grenze;
   const klemm = (a: number, c: number): [number, number] => [Math.min(x1, Math.max(x0, a)), Math.min(z1, Math.max(z0, c))];
   const hoehe = (a: number, c: number) => {
@@ -1004,6 +1004,7 @@ export function heuhaufen(b: Stubenbau, x: number, z: number, rx: number, rz: nu
     // Umlauf gegen −z, damit die Flächen nach außen zeigen; der Winkel zählt deshalb hier rückwärts.
     return [a, unten ? 0 : hoehe(a, c) + (u > .003 && u < .997 && v < .97 ? .022 * (b.zufall() - .5) * Math.min(1, hoehe(a, c) / .1) : 0), c];
   });
+  yield;
   const p = g.attributes.position!, farben = new Float32Array(p.count * 3), grund = new THREE.Color(o.farbe ?? 0x8f7a4c), f = new THREE.Color();
   for (let i = 0; i < p.count; i++) f.copy(grund).multiplyScalar(.3 + .3 * Math.min(1, p.getY(i) / .16) + .12 * Math.sin(23 * p.getX(i) + 9 * p.getY(i)) * Math.sin(27 * p.getZ(i) - 11 * p.getY(i)) + .16 * b.zufall() + .16 * p.getY(i) / hoch).toArray(farben, i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(farben, 3));
@@ -1013,6 +1014,7 @@ export function heuhaufen(b: Stubenbau, x: number, z: number, rx: number, rz: nu
   const hell = grund.clone().lerp(new THREE.Color(0xe6cf92), .75), dunkel = grund.clone().multiplyScalar(.5), n = new THREE.Vector3(), t = new THREE.Vector3(), q = new THREE.Vector3(), ort = new THREE.Vector3(), ende = new THREE.Vector3();
   let i = 0;
   for (let versuch = 0; versuch < 6 * halme.count && i < halme.count; versuch++) {
+    if (versuch % 700 === 0) yield;
     const w = b.zufall() * 6.283, r = Math.sqrt(b.zufall()) * .99, a = x + rx * r * Math.cos(w), c = z + rz * r * Math.sin(w);
     if (a < x0 + .02 || a > x1 - .02 || c < z0 + .02 || c > z1 - .02) continue;
     const y = hoehe(a, c); if (y < .02) continue;

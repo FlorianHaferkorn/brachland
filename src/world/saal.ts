@@ -15,7 +15,7 @@ import {
   aushang, blechschild, bleistift, brettertisch, brotlaib, buecher, emailschale, gardinenstange, geschirrtuch, haengelaterne, haken, holzbank, holzpferd,
   fotos, kehricht, lagen, lichtbild, nagel, raumspiegel, stelle, ton, topf, tuch, type Gewebe,
 } from './hausrat.js';
-import { altere, fadenlauf, legeNaegel, naegel, neigung, verlegeBretter, verziehe, verzugsfeld, type Alterart, type Feld, type Raumlage } from './gebrauch.js';
+import { altere, fadenlauf, nagelschritte, naegel, neigung, verlegeBretter, verzugsschritte, verzugsfeld, type Alterart, type Feld, type Raumlage } from './gebrauch.js';
 import { ladeKarte, ladeModell, type Stellplatz } from './stubenbild.js';
 import { ladeEinrichtung, platzlage, type Einrichtung, type Platz, type Tuchwahl } from './stubeneinrichtung.js';
 import { ladeTalaufnahme, blaueStunde, daemmere, stubenlicht, talbild } from './stubental.js';
@@ -252,9 +252,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   yield b;
   // Halb so welliger Boden wie in den kleinen Stuben: Zwanzig starre Betten müssen auf allen vier Pfosten stehen.
   const roh = verzugsfeld(SAAT, [SAAL.b, SAAL.t, SAAL.h]), feld: Feld = (x, y, z) => { const [a, c, d] = roh(x, y, z); return [a, c - .5 * roh(x, 0, z)[1] * Math.max(0, 1 - y / SAAL.h), d]; };
-  verziehe(b, feld, SAAT);
-  yield b;
-  legeNaegel(b);
+  for (const arbeit of [verzugsschritte(b, feld, SAAT), nagelschritte(b)]) for (const _ of arbeit) yield b;
 
   // --- Draußen: dieselbe Talaufnahme wie überall. Eine Tafel für alle vier Fenster, quer zum schrägen Blick aus der Tür.
   const karte = talbild(licht, false, undefined, true), ausblick = new THREE.MeshBasicMaterial({ map: karte, color: new THREE.Color(1 + .9 * daemmer, 1 + .9 * daemmer, 1 + 1.1 * daemmer), toneMapped: false, fog: false });

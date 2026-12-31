@@ -4,7 +4,7 @@ import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { MILBINGERKLAR_AN } from './echt.js';
 import { heileStimmung, STIMMUNG } from './stimmung.js';
 import { tageslicht, WOLKEN_VORGABE } from './tageslicht.js';
-import { naechstesBild } from './stubenbau.js';
+import { inHappen } from './stubenbau.js';
 import { datei } from './stubendatei.js';
 import { mulberry } from './wandschaden.js';
 
@@ -57,11 +57,11 @@ export async function ladeTalaufnahme(karte: THREE.CanvasTexture, nacht: number,
 }
 
 /** Angefangene Ersatzkulissen, die erst gemalt werden, wenn die Aufnahme ausbleibt. */
-const AUFGESCHOBEN = new WeakMap<THREE.Texture, Generator<void>>();
+const AUFGESCHOBEN = new WeakMap<THREE.Texture, Generator<THREE.CanvasTexture, THREE.CanvasTexture>>();
 async function maleNach(karte: THREE.CanvasTexture, signal: AbortSignal) {
   const malen = AUFGESCHOBEN.get(karte); AUFGESCHOBEN.delete(karte); if (!malen) return;
-  for (const _ of malen) { await naechstesBild(); if (signal.aborted) return; }
-  karte.needsUpdate = true;
+  await inHappen(malen, signal);
+  if (!signal.aborted) karte.needsUpdate = true;
 }
 
 /** D1620. Mond am ruhenden Rastbild, durch das fehlende Wandbrett gesehen.
@@ -81,15 +81,17 @@ export function moornacht(auge: THREE.Vector3, spalt: THREE.Vector3) {
  * Ganz gemalt kostet die Kulisse rund eine halbe Sekunde am Stück, und die Aufnahme deckt sie danach zu. `aufschub` malt darum nur den
  * Himmel und überlässt den Rest `ladeTalaufnahme`. Nur für Räume, die verborgen entstehen: Bis dahin fehlen die Berge. */
 export function talbild(licht: ReturnType<typeof stubenlicht>, moor: boolean, mond?: { x: number; y: number; radius: number }, aufschub = false) {
-  const canvas = document.createElement('canvas'), malen = malschritte(canvas, licht, moor, mond);
-  if (aufschub) malen.next(); else for (const _ of malen);
-  const karte = new THREE.CanvasTexture(canvas);
-  karte.colorSpace = THREE.SRGBColorSpace;
+  const malen = talschritte(licht, moor, mond); let r = malen.next();
+  if (!aufschub) while (!r.done) r = malen.next();
+  const karte = r.value;
   if (aufschub) AUFGESCHOBEN.set(karte, malen);
   return karte;
 }
-function* malschritte(canvas: HTMLCanvasElement, { s, wolken, nacht, farbe }: ReturnType<typeof stubenlicht>, moor: boolean,
-  mond?: { x: number; y: number; radius: number }): Generator<void> {
+/** Dieselbe Kulisse in Schritten: Jeder gibt die Textur heraus, der erste trägt schon den Himmel. Mit `inHappen` auf Bilder verteilen,
+ * am Ende einmal `needsUpdate` setzen. */
+export function* talschritte({ s, wolken, nacht, farbe }: ReturnType<typeof stubenlicht>, moor: boolean,
+  mond?: { x: number; y: number; radius: number }): Generator<THREE.CanvasTexture, THREE.CanvasTexture> {
+  const canvas = document.createElement('canvas'), karte = new THREE.CanvasTexture(canvas); karte.colorSpace = THREE.SRGBColorSpace;
   const w = canvas.width = 1536, h = canvas.height = 768;
   const ctx = canvas.getContext('2d')!;
   const zufall = mulberry(moor ? 1430 : 1646);
@@ -115,8 +117,9 @@ function* malschritte(canvas: HTMLCanvasElement, { s, wolken, nacht, farbe }: Re
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  function schleier(anzahl: number, y: number, streuung: number) {
+  function* schleier(anzahl: number, y: number, streuung: number) {
     for (let i = 0; i < anzahl; i++) {
+      if (i % 20 === 0) yield karte;
       const x = w * wolkenwurf(), mitte = y + streuung * (wolkenwurf() - .5);
       const feld = ctx.createRadialGradient(x, mitte, 0, x, mitte, 1);
       feld.addColorStop(0, ton(wolkenwurf() < .6 ? 0x7d848a : 0xf3efeb, .22));
@@ -131,16 +134,16 @@ function* malschritte(canvas: HTMLCanvasElement, { s, wolken, nacht, farbe }: Re
       ctx.restore();
     }
   }
-  yield;
-  schleier(Math.round(530 * wolken), 195, 335);
+  yield karte;
+  yield* schleier(Math.round(530 * wolken), 195, 335);
   for (let i = 0; i < 5; i++) {
-    yield;
     const tiefe = .88 - i * .15;
     const schatten = ton(i < 2 ? 0x394251 : 0x172720, tiefe);
     const sonne = ton(i < 2 ? 0x807d76 : 0x555539, tiefe);
     const schnee = ton(0xece9df, tiefe);
     let riss = 0;
     for (let x = 0; x < w; x++) {
+      if (x % 96 === 0) yield karte;
       riss = .95 * riss + (zufall() - .5) * 5;
       const grat = (mond ? 360 : 282) + i * 53 + (berglinie(i, x) + riss) * (1 - i * .16);
       ctx.fillStyle = schatten;
@@ -157,13 +160,13 @@ function* malschritte(canvas: HTMLCanvasElement, { s, wolken, nacht, farbe }: Re
         ctx.fill();
       }
     }
-    if (i === 1) schleier(Math.round(wolken * 145), 323, 90);
+    if (i === 1) yield* schleier(Math.round(wolken * 145), 323, 90);
   }
   function berglinie(i: number, x: number) {
     return 40 * Math.sin(x / 113 + i * 2) + 18 * Math.sin(x / 42 - i) + 9 * Math.sin(x / 16 + i);
   }
-  yield;
   for (let i = 0; i < 26; i++) {
+    if (i % 4 === 0) yield karte;
     ctx.fillStyle = ton(i % 4 === 1 ? 0x505c36 : 0x998549, .2 + zufall() * .28);
     ctx.beginPath();
     ctx.moveTo(0, 518 + i * 10);
@@ -187,7 +190,7 @@ function* malschritte(canvas: HTMLCanvasElement, { s, wolken, nacht, farbe }: Re
   }
   // Einzelne Fichten am nahen Hang. Unterschiedliche Astlängen je Quirl.
   for (let i = 0; i < 250; i++) {
-    if (i % 50 === 0) yield;
+    if (i % 12 === 0) yield karte;
     const x = w * zufall();
     const h = 42 + zufall() * 143, y = 604 + 54 * Math.sin(x / 113) + 52 * zufall();
     ctx.fillStyle = ton(i % 3 ? 0x213430 : 0x32473b, .09 + zufall() * .18);
@@ -208,6 +211,7 @@ function* malschritte(canvas: HTMLCanvasElement, { s, wolken, nacht, farbe }: Re
     ctx.drawImage(canvas, -6, -6, w + 12, h + 12);
     ctx.filter = 'none';
   }
+  return karte;
 }
 
 /** Blaue Stunde: Der graue Tageshimmel der Aufnahme wird oben violett und über dem Grat rötlich, das Land dunkel. Größte Wirkung kurz nach Sonnenuntergang und vor Sonnenaufgang. */

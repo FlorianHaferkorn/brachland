@@ -30,6 +30,16 @@ function gewebe() {
 
 /** Lässt das Spiel ein Bild zeichnen, bevor der Bau weitergeht. Ohne Browser gleich weiter. */
 export const naechstesBild = () => typeof requestAnimationFrame !== 'function' ? Promise.resolve() : new Promise<void>(ok => { const uhr = setTimeout(ok, 100); requestAnimationFrame(() => { clearTimeout(uhr); setTimeout(ok, 0); }); });
+/** So lange rechnet ein Raum höchstens am Stück, dann ist das Spiel mit dem nächsten Bild dran. Setzung. */
+export const HAPPEN_MS = 8;
+/** Führt feine Rechenschritte in Happen aus: Viele kleine Schritte teilen sich ein Bild, keiner hält es auf. `undefined`: abgebrochen. */
+export async function inHappen<Z, E>(arbeit: Generator<Z, E>, signal: AbortSignal, merke?: (zwischen: Z) => void): Promise<E | undefined> {
+  for (let ab = performance.now(); ;) {
+    const r = arbeit.next(); if (r.done) return r.value;
+    merke?.(r.value);
+    if (performance.now() - ab >= HAPPEN_MS) { await naechstesBild(); if (signal.aborted) return; ab = performance.now(); }
+  }
+}
 export class Stubenbau {
   readonly gruppe = new THREE.Group();
   /** Lange Rechnungen, die `ladeEinrichtung` in Schritten nachholt. */
@@ -91,7 +101,10 @@ export class Stubenbau {
   }
 
   /** Ein Zug je opakem Werkstoff. Keine Änderung der Materialien von Instanzen. */
-  buendeln() {
+  buendeln() { for (const _ of this.buendelschritte()); }
+  /** Dasselbe in Schritten. Bis zum Ende fehlen Teile, die Gruppe darf so lange nicht zu sehen sein. */
+  *buendelschritte(): Generator<void> {
+    let zahl = 0;
     const sammeln = new Map<THREE.Material, THREE.BufferGeometry[]>();
     for (const netz of [...this.gruppe.children]) {
       if (!(netz instanceof THREE.Mesh) || netz instanceof THREE.InstancedMesh || Array.isArray(netz.material)
@@ -113,8 +126,10 @@ export class Stubenbau {
       sammeln.get(mat)!.push(g);
       this.gruppe.remove(netz);
       netz.geometry.dispose();
+      if (++zahl % 8 === 0) yield;
     }
     for (const [mat, teile] of sammeln) {
+      yield;
       const gesamt = mergeGeometries(teile);
       const gemeinsam = this.gruppe.children.some(o => o instanceof THREE.Mesh && o.material === mat);
       const ziel = gemeinsam ? mat.clone() : mat;
