@@ -35,6 +35,7 @@ export const BOGEN = { tafel: [0, 0, .56, .58], zaehlung: [.58, 0, .42, .87], we
 /** Bildschirm und Leuchtdioden teilen sich ein leuchtendes Blatt von 1024 × 662 Punkten. */
 export const ANZEIGEBLATT = [1024, 662] as const, BILDFELD = [0, 0, 1, 576 / 662] as const, DIODENFELD = [0, 576 / 662, 1, 86 / 662] as const;
 export interface Wehrhuette {
+  /** Mitte des Türblatts im Raum und halbe Breite samt Zarge: Dort ist der Stahl lackiert. */ tuer: readonly [x: number, z: number, halb: number];
   beton: THREE.BufferGeometry; stahl: THREE.BufferGeometry; putz: THREE.BufferGeometry; dach: THREE.BufferGeometry; teile: THREE.BufferGeometry; glas: THREE.BufferGeometry; schilder: THREE.BufferGeometry; anzeige: THREE.BufferGeometry;
   /** Unsichtbar: Podest und Stufen als Trittfläche der Figuren. */ tritt: THREE.BufferGeometry;
   koerper: Hauskoerper[]; /** Fussboden, für den Werkstoff. */ boden: number;
@@ -186,7 +187,7 @@ export function baueWehrhuette(feld: HoehenFeld): Wehrhuette | undefined {
     teile.setze('#17191a'); for (const [dz, tief] of [[-.2, .1], [.16, .16]] as const) teile.rohr([[m.ab + .07, S + m.y - .06, m.z + dz * .3], [m.ab + .14, oben + .03 - tief * .1, m.z + dz * .8], [m.ab + .28, oben + .005, m.z + dz]], .007, 4); teile.rohr([[r - .07, traufe - .3, z1 - .05], [r - .2, traufe - .62, z1 - .02], [r - .08, traufe - .9, z1 - .06]], .009, 4); }
   const g = (ab: number, m: Schildmass, bogen: readonly [number, number, number, number]) => ({ ab, m, S, bogen });
   return {
-    beton: beton.fertig(), stahl: stahl.fertig(), putz: putz.fertig(), dach: dach.fertig(), teile: teile.fertig(), glas: glas.fertig(), boden, koerper: huettenkoerper(feld), tritt: trittflaeche(feld, H, X, S),
+    tuer: [X + H.vorn + .09, H.tuer.z, H.tuer.breit / 2 + .01], beton: beton.fertig(), stahl: stahl.fertig(), putz: putz.fertig(), dach: dach.fertig(), teile: teile.fertig(), glas: glas.fertig(), boden, koerper: huettenkoerper(feld), tritt: trittflaeche(feld, H, X, S),
     schilder: schildnetz(X, [g(H.vorn - .023, H.tafel, BOGEN.tafel), g(H.vorn - .027, H.zaehlung, BOGEN.zaehlung), g(H.vorn + .086, H.welle, BOGEN.welle)]),
     anzeige: schildnetz(X, [g(H.anzeige.ab + .004, H.anzeige, BILDFELD), g(H.anzeige.ab + .016, { z: H.anzeige.z - H.anzeige.breit * .25, y: H.anzeige.y - H.anzeige.hoch / 2 - .16, breit: .24, hoch: .02 }, DIODENFELD)]),
   };

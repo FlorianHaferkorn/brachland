@@ -86,18 +86,21 @@ function strahlstoff(spiegel: number) {
   };
   m.customProgramCacheKey = () => 'wehr-strahl-1786'; return { m, uhr };
 }
-function stahlstoff(ziel = false): THREE.MeshStandardMaterial {
+function stahlstoff(ziel = false, tuer?: Wehrhuette['tuer']): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: karte('rusty_metal_shutter-Diffuse', true), roughness: .82, metalness: .15, color: '#8b8074' });
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWehr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWehr = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWehr;${RAUSCHEN}`).replace('#include <map_fragment>', '#include <map_fragment>\n float wehrR = wehrN(vec2(vWehr.z*1.1+vWehr.x,vWehr.y*.7)*1.7); diffuseColor.rgb *= mix(vec3(.50,.47,.45),vec3(1.12,.90,.74),wehrR);');
   };
   if (!ziel) { m.customProgramCacheKey = () => 'wehr-stahl-1780'; return m; }
+  // Türblatt der Hütte: blaugrauer Lack wie im Zielbild, Rost nur in Flecken und Läufern, ohne die Rippen des Schützenblechs.
+  const f = (n: number) => n.toFixed(3), lack = !tuer ? '' : `
+        if (abs(vWehr.x-${f(tuer[0])})<.13 && abs(vWehr.z-${f(tuer[1])})<${f(tuer[2])}) { float platz = smoothstep(.60,.70,fleck+.10*laeufer); diffuseColor.rgb = mix(mix(vec3(.052,.066,.072),vec3(.088,.104,.108),wehrN(vWehr.zy*vec2(9.,1.6))), mix(vec3(.070,.036,.022),vec3(.120,.060,.032),fleck), platz); }`;
   const alt = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { alt.call(m, s, r); const a = 'vec3(1.12,.90,.74),wehrR);'; if (!s.fragmentShader.includes(a)) throw new Error('Wehrstahl: Einsatzstelle fehlt');
     s.fragmentShader = s.fragmentShader.replace(a, `${a}
       { float hell = clamp(dot(diffuseColor.rgb,vec3(.333))/.10,.45,1.7), fleck = wehrN(vWehr.zy*vec2(1.7,1.3)+4.)*.55+wehrN(vWehr.zy*vec2(5.3,3.1))*.30+wehrN(vWehr.zx*8.)*.15, laeufer = smoothstep(.55,.8,wehrN(vec2(vWehr.z*7.+vWehr.x*3.,vWehr.y*.5)));
-        float rost = clamp(smoothstep(.40,.62,fleck)+.45*laeufer,0.,1.); diffuseColor.rgb = mix(vec3(.105,.094,.084), mix(vec3(.105,.046,.024),vec3(.185,.082,.038),fleck), rost)*mix(1.,hell,.4); }`); };
-  m.customProgramCacheKey = () => 'wehr-stahl-1786'; return m;
+        float rost = clamp(smoothstep(.40,.62,fleck)+.45*laeufer,0.,1.); diffuseColor.rgb = mix(vec3(.105,.094,.084), mix(vec3(.105,.046,.024),vec3(.185,.082,.038),fleck), rost)*mix(1.,hell,.4);${lack} }`); };
+  m.customProgramCacheKey = () => `wehr-stahl-1786${lack}`; return m;
 }
 
 /** D1786: Triebe aus dem Strauchbestand der Region. Netz und Stoff gehören dem Bestand und werden hier nicht freigegeben. */
@@ -113,7 +116,7 @@ export function Wehrbild({ bau, spiegel, achse = 0, huette }: { /** D1786: Beton
   const strahl = useMemo(() => ('strahlen' in bau ? strahlstoff(spiegel) : null), [bau, spiegel]);
   const gruppe = useMemo(() => {
     const g = new THREE.Group(); g.name = 'Wehrbau';
-    for (const [name, geo, stoff] of [['Beton', 'steine' in bau ? mergeGeometries([bau.beton, bau.steine, ...(huette ? [huette.beton] : [])])! : bau.beton, betonstoff(spiegel, 'steine' in bau ? { achse, deck: bau.deck, flicken: bau.flicken } : undefined)], ['Stahl', huette ? mergeGeometries([bau.stahl, huette.stahl])! : bau.stahl, stahlstoff('steine' in bau)]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }
+    for (const [name, geo, stoff] of [['Beton', 'steine' in bau ? mergeGeometries([bau.beton, bau.steine, ...(huette ? [huette.beton] : [])])! : bau.beton, betonstoff(spiegel, 'steine' in bau ? { achse, deck: bau.deck, flicken: bau.flicken } : undefined)], ['Stahl', huette ? mergeGeometries([bau.stahl, huette.stahl])! : bau.stahl, stahlstoff('steine' in bau, huette?.tuer)]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }
     if ('dach' in bau) { const n = new THREE.Mesh(bau.dach, dachstoff()); n.name = 'Wehr Dachstück'; n.castShadow = n.receiveShadow = true; g.add(n); }
     if (strahl && 'strahlen' in bau) { const n = new THREE.Mesh(bau.strahlen, strahl.m); n.name = 'Wehr Strahlen'; n.matrixAutoUpdate = false; g.add(n); }
     return g;
