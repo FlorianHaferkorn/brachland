@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { Matrix4, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1&welslang=1'), configurable: true });
-const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { treibholz, treibholzSperren } = await import('../src/world/treibholz.js'), { baueWehr } = await import('../src/world/wehrbau.js');
-const { baueWehrziel, schuetzwinde, Zielnetz } = await import('../src/world/wehrziel.js'), { welslager, WELSFELD } = await import('../src/world/welslang.js'), { lade } = await import('./tierlader.js');
+const { entpackeWelt } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { endhoehe, treibholz, treibholzSperren, treibplatte } = await import('../src/world/treibholz.js'), { baueWehr } = await import('../src/world/wehrbau.js');
+const { baueWehrziel, schuetzwinde, Zielnetz } = await import('../src/world/wehrziel.js'), { welslager, WELSFELD } = await import('../src/world/welslang.js'), { lade } = await import('./tierlader.js'), { landschaftsStrauchGeometrie } = await import('../src/world/hofstrauch.js'), { STRAUCH_BEGINN, STRAUCHARTEN } = await import('../src/world/straucharten.js');
 const region = JSON.parse(readFileSync('content/regions/oental.json', 'utf8')), welt = entpackeWelt(JSON.parse(readFileSync('public/world/oental.json', 'utf8')).welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, S = becken.spiegel, W = becken.plan.wehr!, Z = W.ziel!, X = becken.plan.damm.linie[0]![0], halb = W.weite / 2, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
 const ziel = baueWehrziel(feld)!, alt = baueWehr(feld)!, mitte = [...W.felder].sort((a, b) => a - b)[1]!, decke = S + W.steg + .28;
@@ -33,6 +33,19 @@ test('Trefferkörper bleiben: Sperren wie ohne Schalter, tiefes neues Holz liegt
   for (const h of neu) if (h.art === 'bruch' || h.art === 'moder') for (let t = 0; t <= 1; t += .1) { const p = h.a.map((v, i) => v + (h.b[i]! - v) * t) as [number, number, number]; if (p[1] - h.r > boden(p[0], p[2]) + 1.9) continue; assert(fest.some(([x, z, r]) => Math.hypot(x - p[0], z - p[2]) < r + h.r + .55), `Stamm steht ohne Sperre im Weg bei ${p.map(v => v.toFixed(1))}`); }
 });
 
+test('Gatter und Dachstück liegen auf dem gesperrten Verhau und sinken als Ganzes, bis sie aufliegen', () => {
+  const fest = treibholzSperren(feld, treibholz(feld, WELSFELD)), latten = treibholz(feld, WELSFELD, true).slice(-13), tiefe = becken.plan.auslauf!.tiefe;
+  for (const [art, teile] of [['gatter', latten.slice(0, 8)], ['dach', latten.slice(8)]] as const) {
+    const { sinkt } = treibplatte(feld, art)!; assert(sinkt > .2 && sinkt < tiefe, `${art} sinkt ${sinkt}`);
+    for (const h of teile) for (const [p, r] of [[h.a, h.ruht[0]], [h.b, h.ruht[1]]] as const) {
+      assert(p[0] < X - W.dick / 2 && Math.abs(p[2] - mitte) > halb, `${art} ragt in die Mauer oder ins mittlere Feld`);
+      assert(fest.some(([x, z, q]) => Math.hypot(x - p[0], z - p[2]) < q + 1), `${art} liegt ausserhalb des Verhaus`);
+      for (const t of [.4, 1.2, tiefe]) { const y = endhoehe(p[1], Math.min(t, becken.senkbar(p[0], p[2])), boden(p[0], p[2]), r); assert(Math.abs(p[1] - y - Math.min(t, sinkt)) < .02, `${art} verbiegt sich bei ${t} m um ${(p[1] - y - Math.min(t, sinkt)).toFixed(3)}`); }
+    }
+  }
+  assert.equal(ziel.dachsinkt, treibplatte(feld, 'dach')!.sinkt);
+});
+
 test('Mittleres Feld frei für den Flussvater: Tafel über seinem Rücken, unter dem gebrochenen Steg', async () => {
   assert(!treibholz(feld, WELSFELD, true).some(h => h.a[0] > X && Math.abs(h.a[2] - mitte) < halb - .1 && Math.abs(h.b[2] - mitte) < halb));
   const ort = welslager(feld)!, { scene } = await lade('flussvater-lang'); scene.updateMatrixWorld(true); const haut = scene.getObjectByName('Haut') as SkinnedMesh, v = new Vector3(), n = haut.geometry.getAttribute('position').count;
@@ -49,7 +62,9 @@ test('Strahlen treten nur hinten aus, unter dem Spiegel, und enden am Bett; nach
 test('Winde: ein Stammstück, dreimal aufgestellt, in der Mitte gesackt; Aufwand bleibt klein', () => {
   const n = new Zielnetz(0, 1.6); schuetzwinde(n, new Matrix4(), [-.4, 1.9]); const g = n.fertig(); g.computeBoundingBox(); assert(g.boundingBox!.max.y < 2.2 && g.boundingBox!.max.z - g.boundingBox!.min.z < 3.2);
   assert(Z.bruch.winde > .2 && Z.bruch.kipp > 5);
-  const zahl = [ziel.beton, ziel.stahl, ziel.steine].reduce((s, q) => s + q.getAttribute('position').count / 3, 0); assert(zahl < 9000, `${zahl} Dreiecke`);
-  for (const q of [ziel.beton, ziel.stahl, ziel.steine, ziel.strahlen]) for (const a of ['position', 'normal', 'uv']) for (const w of q.getAttribute(a).array) assert(Number.isFinite(w), a);
+  const gruen = ziel.bewuchs.map(({ art, lage }) => { const o = new Vector3().setFromMatrixPosition(lage); assert(art < 3 && Math.abs(o.z - mitte) > halb, 'Busch im mittleren Feld'); return landschaftsStrauchGeometrie(STRAUCH_BEGINN + 6 + art, 'mittel').index!.count / 3; });
+  assert.equal(STRAUCHARTEN[2]!.name, 'Faulbaum');
+  const zahl = [ziel.beton, ziel.stahl, ziel.steine, ziel.dach].reduce((s, q) => s + q.getAttribute('position').count / 3, 0) + gruen.reduce((s, n) => s + n, 0); assert(zahl < 9000, `${zahl} Dreiecke`);
+  for (const q of [ziel.beton, ziel.stahl, ziel.steine, ziel.strahlen, ziel.dach]) for (const a of ['position', 'normal', 'uv']) for (const w of q.getAttribute(a).array) assert(Number.isFinite(w), a);
   assert(Math.min(...stahl.map(p => p.y)) > 40);
 });

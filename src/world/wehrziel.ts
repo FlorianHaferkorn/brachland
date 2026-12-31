@@ -11,10 +11,13 @@
 import * as THREE from 'three';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
+import { treibplatte } from './treibholz.js';
 import { baueWehr, Netz, recht, type P, type Tafelmass, type Wehrbau } from './wehrbau.js';
 
 export interface Strahl { /** Austritt zwischen den Stämmen und Auftreffen am Bett. */ von: P; nach: P; breit: number }
-export interface Wehrziel extends Wehrbau { steine: THREE.BufferGeometry; strahlen: THREE.BufferGeometry; strahl: Strahl[]; /** Rücken frei: Unterkante der mittleren Tafel an der Stelle `z`. */ unterkante: (z: number) => number }
+/** Junger Faulbaum in den Fugen, aus dem Strauchbestand der Region: `art` zählt wie `STRAUCHARTEN`, `lage` steht in der Welt. */
+export interface Bewuchs { art: number; lage: THREE.Matrix4 }
+export interface Wehrziel extends Wehrbau { steine: THREE.BufferGeometry; dach: THREE.BufferGeometry; /** So weit sinkt das Dachstück mit dem Wasser. */ dachsinkt: number; bewuchs: Bewuchs[]; /** Alte Ziegelflicken im Beton: Mitte in der Welt, halbe Breite und Höhe. */ flicken: [x: number, y: number, z: number, breit: number, hoch: number][]; /** Oberkante des Stegs in der Welt, darauf sitzt das Moos. */ deck: number; strahlen: THREE.BufferGeometry; strahl: Strahl[]; /** Rücken frei: Unterkante der mittleren Tafel an der Stelle `z`. */ unterkante: (z: number) => number }
 
 const klemme = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), weich = (a: number, b: number, v: number) => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const misch = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -73,7 +76,7 @@ export function schuetzwinde(n: Zielnetz, lage: THREE.Matrix4, stange: readonly 
   }
   // Grosses Rad mit sechs Speichen und Nabe, davor Ritzel und Zwischenrad.
   n.scheibe([0, my, mz], zaehne(24, rad, .07), .12, rad - .17);
-  for (let k = 0; k < 6; k++) { const w = dreh + k / 6 * 2 * Math.PI; n.stab([0, my, mz], [0, my + (rad - .14) * Math.sin(w), mz + (rad - .14) * Math.cos(w)], .1, .07); }
+  for (let k = 0; k < 6; k++) { const w = dreh + k / 6 * 2 * Math.PI; n.stab([0, my, mz], [0, my + (rad - .14) * Math.sin(w), mz + (rad - .14) * Math.cos(w)], .1, .07, true); }
   n.rohr([[-.34, my, mz], [.34, my, mz]], .075, 6);
   n.scheibe([.02, .62, .19], zaehne(9, .16, .05), .16); n.rohr([[-.32, .62, .19], [.32, .62, .19]], .045, 5);
   // Zahnstange mit Zähnen zum Ritzel hin.
@@ -93,7 +96,7 @@ export function schuetztafel(n: Zielnetz, m: number, halb: number, hoch: number,
   for (const s of [-1, 1]) {
     for (const [y, h, t] of [[.09, .18, .16], [hoch - .07, .14, .14]] as const) n.stab(am(a, y, s * .09), am(b, y, s * .09), h, t);
     if (hoch > 1.5) n.stab(am(a, hoch * .52, s * .07), am(b, hoch * .52, s * .07), .1, .1);
-    for (let i = 0; i < rippen; i++) { const z = a + (b - a) * (i + .5) / rippen; n.stab(am(z, .16, s * .06), am(z, hoch - .12, s * .06), .08, .07); }
+    for (let i = 0; i < rippen; i++) { const z = a + (b - a) * (i + .5) / rippen; n.stab(am(z, .16, s * .06), am(z, hoch - .12, s * .06), .08, .07, true); }
   }
 }
 
@@ -104,11 +107,24 @@ export function rohrgelaender(n: Zielnetz, ab: number, von: number, bis: number,
   for (let i = 0; i <= zahl; i++) {
     const z = von + (bis - von) * i / zahl, y = boden(z), krumm = w(), schief = (krumm < .22 ? (w() - .5) * .7 : (w() - .5) * .07), hoch = 1.05 - Math.abs(schief) * .35;
     const oben: P = [ab + schief * .6 * Math.sign(ab), (y ?? boden(von)!) + hoch - (y === null ? .5 : 0), z + schief * .5], fuss: P = [ab, (y ?? oben[1]) - .04, z];
-    if (y !== null && w() > .08) n.rohr([fuss, misch(fuss, oben, .5), oben], .03, 4);
+    if (y !== null && w() > .08) n.rohr([fuss, oben], .03, 4);
     const fehlt = w() < .1 && i > 1 && i < zahl; if (fehlt) lege();
     for (const [k, t] of [[0, 1], [1, .52]] as const) { const p = misch(fuss, oben, t), vor = holm[k]!.at(-1); if (vor) { const d = misch(vor, p, .5); holm[k]!.push([d[0], d[1] - .05 * w() - (krumm < .22 ? .1 : 0), d[2]]); } if (!(k === 1 && w() < .12)) holm[k]!.push(p); }
   }
   lege();
+}
+
+/** Stammstück Dachstück: abgerissene Ecke eines Ziegeldachs, jede Reihe liegt über der unteren. `am(a, b, h)`: quer, dachaufwärts, darüber; Meter. */
+export function dachstueck(am: (a: number, b: number, h: number) => P, reihen = 5, spalten = 7): THREE.BufferGeometry {
+  const ort: number[] = [], uv: number[] = [], b = .2, l = .25, fehlt = new Set(['4:0', '4:1', '3:0', '0:6', '1:6', '0:3', '4:6', '2:6']);
+  const flaeche = (e: readonly P[], t: readonly (readonly [number, number])[]) => { for (const i of [0, 1, 2, 0, 2, 3]) { ort.push(...e[i]!); uv.push(...t[i]!); } };
+  for (let r = 0; r < reihen; r++) for (let s = 0; s < spalten; s++) {
+    if (fehlt.has(`${r}:${s}`)) continue;
+    const a = (s - spalten / 2) * b, c = r * l, rutsch = ((r * 7 + s * 5) % 4) * .012, u = (s + 7) / 16, v = (r + 3) / 13, u1 = u + 1 / 16, v1 = v + 1 / 13;
+    flaeche([am(a, c - rutsch, .05), am(a + b, c - rutsch, .05), am(a + b, c + l + .03, .018), am(a, c + l + .03, .018)], [[u, v], [u1, v], [u1, v1], [u, v1]]);
+    flaeche([am(a, c - rutsch, .018), am(a + b, c - rutsch, .018), am(a + b, c - rutsch, .05), am(a, c - rutsch, .05)], [[u, v], [u1, v], [u1, v + .01], [u, v + .01]]);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 
 export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
@@ -141,11 +157,11 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
     let tief = Infinity; for (const ab of [-2.1, 0, hinten]) tief = Math.min(tief, grund(ab, z)); const bett = grund(hinten + .3, z), H = Z.fuss.hoch, aussen = nr === 0 || nr === kanten.length - 1;
     const stufen = [tief - .8, bett + .05, bett + H * .22, bett + H * .42, bett + H * .62, bett + H * .82, bett + H, Math.max(bett + H + .5, S + .3), deck - .22, deck - .1, deck - .04];
     const wunde = (i: number, j: number) => { const [ab] = umriss[j]!, y = stufen[i]!, t = (y - bett) / H; return ab < .6 || i < 1 || t >= 1 ? 0 : weich(.6, 1.6, ab) * weich(1.02, .62, t) * (.35 + .65 * weich(-.1, .3, t)) * (.55 + .6 * rau(i, j, nr)) * (aussen ? .7 : 1); };
-    const ringe = stufen.map((y, i) => umriss.map(([ab, dz], j): P => { const e = wunde(i, j) * Z.fuss.tief * 1.25, l = Math.hypot(ab > 1.9 ? ab - 1.4 : 0, dz) || 1, fase = i === stufen.length - 1 ? .07 : 0, nx = ab > 1.9 ? (ab - 1.4) / l : ab < kopf ? (ab - kopf) / p : 0, nz = dz / (ab < kopf ? p : l), sockel = ab < kopf + .01 && y < Math.min(bett + 1.2, S - 2.5) ? .14 * Math.max(0, -nx) : 0; return [ab - nx * (e + fase) + nx * sockel, y + (i > 1 && i < 7 ? (rau(j, i, nr + 5) - .5) * .16 * wunde(i, j) : 0), z + dz - nz * (e + fase)]; }));
+    const ringe = stufen.map((y, i) => umriss.map(([ab, dz], j): P => { const e = wunde(i, j) * Z.fuss.tief * 1.25, l = Math.hypot(ab > 1.9 ? ab - 1.4 : 0, dz) || 1, fase = i === stufen.length - 1 ? .07 : 0, nx = ab > 1.9 ? (ab - 1.4) / l : ab < kopf ? (ab - kopf) / p : 0, nz = dz / (ab < kopf ? p : l), sockel = (ab < kopf + .01 && y < Math.min(bett + 1.2, S - 2.5) ? .14 * Math.max(0, -nx) : 0) + (i === stufen.length - 2 ? .03 + .07 * rau(j, nr, 3) : 0); return [ab - nx * (e + fase) + nx * sockel, y + (i === stufen.length - 1 ? .06 * rau(j, nr, 9) : 0) + (i > 1 && i < 7 ? (rau(j, i, nr + 5) - .5) * .16 * wunde(i, j) + (i > 4 && ab > .6 ? (rau(j, nr, 11) - .5) * .5 : 0) : 0), z + dz - nz * (e + fase) + (i === stufen.length - 2 ? nz * sockel : 0)]; }));
     beton.gitter(ringe, true, (i, j) => klemme(wunde(i, j) * 1.5));
-    const deckel = ringe.at(-1)!, mp: P = [-.2, deck, z]; for (let j = 0; j < deckel.length; j++) { const c = deckel[j]!, d = deckel[(j + 1) % deckel.length]!; beton.viereck(mp, c, d, d); beton.ecke(mp, [0, 1, 0], mp[0], z); beton.ecke(d, [0, 1, 0], d[0], d[2]); beton.ecke(c, [0, 1, 0], c[0], c[2]); }
+    const deckel = ringe.at(-1)!, mp: P = [-.2, deck + .15, z]; for (let j = 0; j < deckel.length; j++) { const c = deckel[j]!, d = deckel[(j + 1) % deckel.length]!; beton.viereck(mp, c, d, d); beton.ecke(mp, [0, 1, 0], mp[0], z); beton.ecke(d, [0, 1, 0], d[0], d[2]); beton.ecke(c, [0, 1, 0], c[0], c[2]); }
     // Bewehrung vor der Wunde, vom Wasser verbogen.
-    for (let k = 0; k < 6; k++) { const s = k < 3 ? -1 : 1, ab = 1.25 + .48 * (k % 3), e: P = [ab + .1, bett + H * (.62 + .25 * zuf()), z + s * (p - .1)], a: P = [ab, bett + .1, z + s * (p - .16 + .1 * zuf())]; stahl.rohr([a, [ab + .12 * zuf(), (a[1] + e[1]) / 2, z + s * (p - .05 * zuf())], e], .013, 3); }
+    for (let k = 0; k < 4; k++) { const s = k < 2 ? -1 : 1, ab = 1.35 + .72 * (k % 2), e: P = [ab + .1, bett + H * (.62 + .25 * zuf()), z + s * (p - .1)], a: P = [ab, bett + .1, z + s * (p - .16 + .1 * zuf())]; stahl.rohr([a, [ab + .12 * zuf(), (a[1] + e[1]) / 2, z + s * (p - .05 * zuf())], e], .013, 3); }
   });
 
   // Steg: Platte auf zwei Trägern, die Kanten ausgebrochen. In der Mitte ist er durchgebrochen und hängt als V an der Bewehrung.
@@ -163,7 +179,7 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
       const o = bruchort(m);
       for (const [a0, a1, tief] of [[-1.2, -.42, Z.bruch.tief], [-.1, 1.4, Z.bruch.tief * .72]] as const) for (const [von, bis] of [[z1, o + .12], [z0, o - .1]] as const) {
         bahn(a0, a1, von, bis, z => deck - senkung(m, z, tief), .16, 5, .4);
-        for (let k = 0; k < 7; k++) { const ab = a0 + (a1 - a0) * (k + .5) / 7, y = deck - tief - .08, r = Math.sign(bis - von), l = .25 + .5 * zuf(); stahl.rohr([[ab, y + .06, bis - r * .35], [ab + (zuf() - .5) * .1, y - l * .3, bis + r * l * .35], [ab + (zuf() - .5) * .25, y - l * .8, bis + r * l * .4]], .012, 3); }
+        for (let k = 0; k < 5; k++) { const ab = a0 + (a1 - a0) * (k + .5) / 5, y = deck - tief - .08, r = Math.sign(bis - von), l = .25 + .5 * zuf(); stahl.rohr([[ab, y + .06, bis - r * .35], [ab + (zuf() - .5) * .1, y - l * .3, bis + r * l * .35], [ab + (zuf() - .5) * .25, y - l * .8, bis + r * l * .4]], .012, 3); }
       }
       for (const ab of [-1.02, 1.2]) for (const [von, bis] of [[z1, o + .7], [z0, o - .6]] as const) { const tief = ab < 0 ? Z.bruch.tief : Z.bruch.tief * .72; stahl.stab([ab, steg + .05, von], [ab, steg + .05 - senkung(m, bis, tief), bis], .12, .1); }
     }
@@ -189,7 +205,13 @@ export function baueWehrziel(feld: HoehenFeld): Wehrziel | undefined {
   // Strahlen: zwischen den Stämmen heraus, im Wurf auf das Bett.
   const strahl: Strahl[] = [], w = mulberry(178_620);
   felder.forEach((m, i) => { if (i !== mitte) [-1.9, -1.05, -.2, .8, 1.75].forEach((dz, k) => { const y = S - .35 - 1.35 * w(), ab = 1.35 + .5 * w(), z = m + dz + (w() - .5) * .5, t = Math.sqrt(2 * (y - grund(3.2, z)) / 9.81), v = 1.6 + 1.3 * w(), e = z + (w() - .5) * .5; strahl.push({ von: [ab, y, z], nach: [ab + v * t, grund(ab + v * t, e), e], breit: k % 2 ? .13 + .1 * w() : .26 + .2 * w() }); brocken(ab + v * t + (w() - .3) * .9, e + (w() - .5) * 1.1, .2 + .32 * w(), 2); }); });
-  return { beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .1)) };
+  // Büsche auf den Köpfen der mittleren Pfeiler, kleine Triebe an den Flanken und aussen.
+  const busch = (art: number, ab: number, y: number, z: number, h: number, breit: number, dreh: number, neig = 0): Bewuchs => ({ art, lage: new THREE.Matrix4().compose(new THREE.Vector3(X + ab, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, dreh, neig)), new THREE.Vector3(h * breit, h, h * breit)) });
+  const [k0, k1, k2, k3] = kanten as [number, number, number, number], bewuchs = [busch(1, -1.7, deck, k2 + .1, 2.1, .8, .4), busch(1, -1.45, deck, k1 - .1, 2.3, .75, 2.2), busch(0, -2.62, S + 1.75, k2 + .5, .75, 1, 1.1, .7), busch(0, 1.9, deck - .02, k2, .8, 1, .2), busch(0, -1.9, deck - .02, k0 - .3, .6, 1, 2.9), busch(0, -1.6, deck - .02, k3, .55, 1, 4)];
+  const platte = treibplatte(feld, 'dach')!, dn = new THREE.Vector3().crossVectors(new THREE.Vector3(...platte.quer), new THREE.Vector3(...platte.hoch)).normalize(); if (dn.y < 0) dn.negate();
+  const dach = dachstueck((a, c, h) => [platte.ort[0] + platte.quer[0] * a + platte.hoch[0] * c + dn.x * h, platte.ort[1] + platte.quer[1] * a + platte.hoch[1] * c + dn.y * h, platte.ort[2] + platte.quer[2] * a + platte.hoch[2] * c + dn.z * h]);
+  const flicken: Wehrziel['flicken'] = [[X - 2.75, S + .75, k1 + .1, .62, .2], [X - 2.7, S + 1.2, k2 - .25, .42, .3], [X + 2.5, S - .7, k1 + .15, .5, .34], [X + 2.5, S + 1.1, k2 - .2, .4, .22]];
+  return { dach, dachsinkt: platte.sinkt, bewuchs, flicken, deck, beton: beton.fertig(), stahl: stahl.fertig(), steine: stein.fertig(), sperren: alt.sperren, strahl, strahlen: strahlnetz(strahl, X), unterkante: z => S + Z.tafelmitte.unten - Z.tafelmitte.kipp * (z - M) / (2 * (b - .1)) };
 }
 
 /** Je Strahl zwei gekreuzte Bahnen im Wurf und ein Fächer aus Gischt am Fuss. `uv`: quer 0 bis 1, längs in Metern; `lauf`: Höhe des Austritts, Art (0 Strahl, 1 Gischt), Weg 0 bis 1. */

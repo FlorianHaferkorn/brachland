@@ -1719,6 +1719,33 @@
       "fremd": [
         "tools/spiegelland-anschluss.ts#pruefeGelaender"
       ]
+    },
+    {
+      "id": "gatter",
+      "auch": [
+        "weidegatter",
+        "holzgatter"
+      ],
+      "stamm": "src/world/treibholz.ts#gatter",
+      "varianten": [
+        "Lage und Neigung",
+        "Breite und Höhe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "dachstueck",
+      "auch": [
+        "dachrest"
+      ],
+      "stamm": "src/world/wehrziel.ts#dachstueck",
+      "varianten": [
+        "Lage und Neigung",
+        "Zahl der Reihen und Spalten"
+      ],
+      "alt": [],
+      "fremd": []
     }
   ]
 }

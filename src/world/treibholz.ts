@@ -113,6 +113,35 @@ const SCHRAEG = [
   { a: [-1, 1.75, 1.35], b: [.9, 2.75, 1.1], r: .24 }, { a: [1, 1.15, 1.5], b: [-1, 2.9, 1.05], r: .19 }, { a: [-1, 3.0, 1.2], b: [.5, 3.75, 1.1], r: .21 },
 ] as const;
 
+/**
+ * D1786: Angeschwemmtes auf dem Verhau vor dem Südfeld, beides starr. `ort`: ab, Höhe über dem Spiegel, Abstand von der Feldmitte; `quer` und `hoch` spannen die Platte auf.
+ * `sinkt`: So weit fällt sie beim Auslaufen als Ganzes, bis sie auf dem gesackten Holz liegt.
+ */
+export interface Treibplatte { ort: Punkt3; quer: Punkt3; hoch: Punkt3; sinkt: number }
+const PLATTE = { gatter: { ort: [-4.05, .05, .55], gier: .15, roll: .26, lehn: .5, breit: 1.9, lang: 1.1 }, dach: { ort: [-2.75, .72, 1.15], gier: -.3, roll: -.2, lehn: .95, breit: 1.4, lang: 1.3 } } as const;
+export function treibplatte(feld: HoehenFeld, art: keyof typeof PLATTE): Treibplatte | undefined {
+  const becken = feld.staubecken, W = becken?.plan.wehr; if (!becken || !W) return;
+  const t = PLATTE[art], [ax] = becken.plan.damm.linie[0]!, S = becken.spiegel, m = Math.max(...W.felder), cg = Math.cos(t.gier), sg = Math.sin(t.gier), cr = Math.cos(t.roll), sr = Math.sin(t.roll), cl = Math.cos(t.lehn), sl = Math.sin(t.lehn);
+  // `quer` läuft nach Süden, `hoch` lehnt talwärts an; `roll` dreht beide in der Plattenebene.
+  const q: Punkt3 = [sg, 0, cg], h: Punkt3 = [cg * sl, cl, -sg * sl], quer = q.map((v, i) => v * cr + h[i]! * sr) as Punkt3, hoch = h.map((v, i) => v * cr - q[i]! * sr) as Punkt3, ort: Punkt3 = [ax + t.ort[0], S + t.ort[1], m + t.ort[2]];
+  let sinkt = Infinity, tief = Infinity;
+  for (const [a, b] of [[-.5, 0], [.5, 0], [-.5, 1], [.5, 1]] as const) { const p = ort.map((v, i) => v + quer[i]! * a * t.breit + hoch[i]! * b * t.lang) as Punkt3; tief = Math.min(tief, p[1]); sinkt = Math.min(sinkt, p[1] - hoeheAufFlaeche(feld, p[0], p[2]) - .06, becken.senkbar(p[0], p[2])); }
+  return { ort, quer, hoch, sinkt: Math.max(0, sinkt - .7 * Math.max(0, tief - S)) };
+}
+/** Stammstück Gatter: fünf Latten auf zwei Pfosten, eine Strebe. Nutzt die Stäbe des Treibholzes und fällt starr. */
+function gatter(feld: HoehenFeld): Treibstamm[] {
+  const p = treibplatte(feld, 'gatter'); if (!p) return [];
+  const { breit, lang } = PLATTE.gatter, am = (a: number, b: number, vor = 0): Punkt3 => p.ort.map((v, i) => v + p.quer[i]! * a * breit + p.hoch[i]! * b * lang + (i === 0 ? -vor : 0)) as Punkt3, ruht = (q: Punkt3) => q[1] - p.sinkt - hoeheAufFlaeche(feld, q[0], q[2]);
+  const latte = (a: Punkt3, b: Punkt3, r: number): Treibstamm => ({ art: 'stab', a, b, r, rolle: 0, ruht: [ruht(a), ruht(b)], schwimmt: false });
+  return [...[.06, .27, .48, .7, .93].map((h, i) => latte(am(-.52, h), am(i === 3 ? .18 : .52, h + (i === 3 ? -.05 : 0)), .042)), ...[-.44, .44].map(a => latte(am(a, -.08, .06), am(a, 1.06, .06), .055)), latte(am(-.42, .05, .05), am(.42, .95, .05), .04)];
+}
+/** Sparren und Latten unter dem Dachstück (`wehrziel.ts#dachstueck`), auf einer Seite abgebrochen. */
+function dachlatten(feld: HoehenFeld): Treibstamm[] {
+  const p = treibplatte(feld, 'dach'); if (!p) return [];
+  const { breit, lang } = PLATTE.dach, am = (a: number, b: number): Punkt3 => p.ort.map((v, i) => v + p.quer[i]! * a * breit + p.hoch[i]! * b * lang + (i === 1 ? -.07 : 0)) as Punkt3, ruht = (q: Punkt3) => q[1] - p.sinkt - hoeheAufFlaeche(feld, q[0], q[2]);
+  return ([[-.38, -.1, -.38, 1.12, .05], [.06, -.06, .06, 1.2, .05], [.44, .02, .44, 1.06, .05], [-.6, .3, .58, .3, .025], [-.55, .72, .7, .72, .025]] as const).map(([a0, b0, a1, b1, r]) => { const a = am(a0, b0), b = am(a1, b1); return { art: 'stab', a, b, r, rolle: 0, ruht: [ruht(a), ruht(b)], schwimmt: false }; });
+}
+
 /** `ohneFeld`: In diesem Durchlass des Wehrs klemmt kein Holz, weil dort der lange Flussvater steckt (D1781). `ziel`: dazu die schrägen Stämme nach dem Zielbild (D1786). */
 export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Treibstamm[] {
   const becken = feld.staubecken, V = becken?.plan.verhau; if (!becken || !V) return [];
@@ -201,6 +230,7 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
     // Zweige und Halme hängen talwärts an den Stämmen.
     for (let i = 0; i < 9; i++) { const c = auf(a, b, .06 + .88 * wz()), l = .4 + 1 * wz(), d: Punkt3 = [c[0] + .1 + .35 * wz(), c[1] - l * (.2 + .7 * wz()), Math.max(m - halb, Math.min(m + halb, c[2] + (wz() - .5) * l))]; holz.push({ art: 'stab', a: c, b: d, r: .01 + .02 * wz() ** 2, rolle: 0, ruht: [fest(c), fest(d)], schwimmt: false }); }
   }
+  holz.push(...gatter(feld), ...dachlatten(feld));
   return holz;
 }
 
