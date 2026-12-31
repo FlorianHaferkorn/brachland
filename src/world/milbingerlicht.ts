@@ -64,6 +64,11 @@ export const FOERSTER_RAHMEN = new THREE.Vector4(372, -845, 425, -775);
 /** Sonne und Himmel wie am Reihenende. Die Sichtweite bleibt die der Tagesstimmung, der Wald steht hier gleich hinter dem Haus. */
 export const FOERSTER_LICHT = { ...SIEDLUNG_LICHT, dunst: new THREE.Color('#8b9499'), nebelNah: 60, nebelFern: 2400 } as const;
 
+/** D1765: Unter diesem Himmel wirken Halme und Boden der Region blass, weil sie sich nicht gegenseitig verschatten.
+ * Der Faktor nähert sie der gerechneten Wiese am Haus an. Die Szene stellt ihn mit dem Ortslicht, sonst ist er 1. */
+export const FOERSTER_WIESE = new THREE.Vector3(.50, .52, .34);
+export const ORTSWIESE = { value: new THREE.Vector3(1, 1, 1) };
+
 const leuchtdichte = (farbe: THREE.Color) => .2126 * farbe.r + .7152 * farbe.g + .0722 * farbe.b;
 
 /** Streulicht im offenen Tal. Die Himmelsfarbe wechselt bei gleicher Leuchtdichte.

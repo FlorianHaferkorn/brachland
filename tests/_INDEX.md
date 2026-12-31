@@ -18,7 +18,7 @@ owns: *.test.ts
 | Deine Aufgabe ist … | Lies |
 |---|---|
 | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
-| D1721 · Reihenende 1018 mit Scanbruch, Laibung und Schwelle, Efeu am Holz, Stammhüllen, Kraut und freiem Weg | [reihenbau.test.py](reihenbau.test.py), [Steildach](reihendach.test.py), [wandefeu.test.py](wandefeu.test.py), `reihengarten.test.ts` |
+| D1721 · Reihenende 1018 mit Scanbruch, Laibung und Schwelle, Efeu am Holz, Stammhüllen, Kraut und freiem Weg. D1730 · Himmelsraster und Stoffe des Vorlagenlaubs | [reihenbau.test.py](reihenbau.test.py), [Steildach](reihendach.test.py), [wandefeu.test.py](wandefeu.test.py), `reihengarten.test.ts` |
 | D1720/D1721 · Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse, Kernlaub mit Rindenkreuzungen, Trauflaub mit Sockel, Außenholz, Einzelblattansätzen und Aussparungen, Blattkarte312 mit lokalen Adern, Efeudach375 mit Innenlage und gemeinsamen Fächern, Efeupolster359 mit gemeinsamer Belegung und Überlagerung, Trieblage348 mit gemeinsamer Lage und formtreuer Versetzung, Laubgruppen336 mit Haftung, sechs gemeinsamen Spitzen und Dreiecksvergleich, Blattdeckung326 mit Nahprofil und Spitzen am selben Ansatz, Laubinseln307 mit Deckung und Trägervergleich, Ranklaub303 mit Anschluss und Wiederholungsprüfung und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
 | D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, geschlossene Bruchkanten, Mauertexel und Netztiefen, Splitterkonturen und Gruppierung, Putzvolumen, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
 | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
@@ -169,7 +169,7 @@ owns: *.test.ts
 | `nebel.test.ts` | D204: `nebelAnteil` (CPU-Kopie des Nebel-Shaders) — Mittelbereich wie das alte `smoothstep`, Decke `NEBEL_MAX`, monoton, Höhendunst nur über der Kamera |
 | `hofgruen.test.ts` | D299: lokale Baumwahl ohne Verlust/Duplikate oder Seedänderungen; Strauchvarianten bleiben in der Mittelstufe erhalten. |
 | `hofstrauch.test.ts` | D299: deterministische Geometrie/UV, korrekte Meterhöhe und Bodenstand, gültige Attribute und Windgewichte. Prüft auch Gehölzstandorte nach Straßennutzung, Boden, Zugang und vorhandenem Bestand. |
-| `pflanzensicht.test.ts` | D1721 prüft die getrennten Listen für Licht und Spielblick, einschließlich Wind, Teilwechsel und Spiegelung. |
+| `pflanzensicht.test.ts` | D1721 prüft die getrennten Listen für Licht und Spielblick, einschließlich Wind, Teilwechsel und Spiegelung. D1724 · Sichtwechsel, Teilübertragungen, Fernwerfer, Spiegel und Gegenprobe je ausgelassenem Dreieck an vier Kartenpunkten. |
 | `spiegelschatten.test.ts` | D568 prüft diagonale Grenzen des Spiegelbilds und die Reichweite des Schattenfilters. |
 | `beckenspiegel.test.ts` | D731 prüft, wie lange das Spiegelbild der Felsmulde im Stand und in Bewegung stehen bleibt. |
 | `bachfein.test.ts` | D1705–D1708 · Schalter, Lichtweg, Abflussgang, Schaum, schaumfreier Uferkeil, Wasserlot und Klang der Kaskade. |
@@ -469,6 +469,18 @@ owns: *.test.ts
 | `dorfboden.test.ts` | D1635 · Hofmaske und Bodenkarten im Geländematerial, Schalter und Bildabrufe. |
 | `dorfscans.test.ts` | D1635 · Dateigröße, Kanäle der Putzhöhen, Deckung je Bildstufe, Wurzelanschluss und ausbleibende Abrufe ohne Schalter. |
 | `dorfwiese.test.ts` | D1635 · Halmdichte, Wuchshöhe, Fußkanten und Lücken am Hof, projizierte Blattdeckung bei 2, 5 und 10 m, Blattlicht, Torweg, Sichtauswahl, Geometrieaufwand und Nesselherden am Wohnblock. |
+| `wildkamera.test.ts` | Kamerafahrt an Jungstämmen, Hang und Laubschnitt vor der Linse. |
+| `brachensaum.test.ts` | Fugen, Wegefreiheit, Kartenmaßstab und Auflage nach dem Laden. |
+| `wildwand.test.ts` | D1724 · Ablaufspuren und Moos an aufgegebenen Häusern. |
+| `wildefeu.test.ts` | D1724 · Haftstellen, Fenster, Deckung, Dachanschluss und Durchlicht im Efeuatlas. |
+| `ortsgehoelz.test.ts` | D1724 · Hecken, Altgras, Neigung, Dürrständer, Saum vor echten Öffnungen, Kampfkreis, freie Wege und Bestand an vier Kartenpunkten. |
+| `wildplatten.test.ts` | D1724 · Fugen, Tritt und Auflage, Übergang zur Streu und Laubpalette. |
+| `wildfarbe.test.ts` | D1724 · Holzmaske, Lichtweg, Randverlauf und Kronendecke. |
+| `wildpuffer.test.ts` | D1724 · Bildfrist mit Prüfuhr, Teilübertragungen nach Sichtwechsel, Fernbestand und Wurzelfächer. |
+| `wildmodell.test.ts` | GLB im Spiel-Lader mit Meshopt und WebP, lokale Scanmaße, Horstatlas, Blattmaß, UV-Verhältnis, Holzauflage und Stufenbudget. |
+| `wildprobe.ts` | D1724 · Kartenaufbau für die Prüfung in jeder Region. |
+| `wildwechsel.test.ts` | Schneisen, Türseiten, Rasterweg zu Aufträgen, Vorkommen und Rastplätzen. |
+| `wildwuchs.test.ts` | D1722–D1724 · Stammplan, Wuchshöhen, Flächen, Bodenauflage, Licht und Dreiecksschätzung. |
 | `dorfwuchs.test.ts` | Triebe und Blätter mit Halt, Öffnungen und Wuchshöhe. |
 | `dorfzubehoer.test.ts` | Auflage, Neigung und Freihaltung an Dach und Boden. |
 | `hauskacheln.test.ts` | D1500 · Haus- und Gartenkacheln beider Regionen im gemeinsamen Zeichenpuffer, Attribute und Wandfläche je Haus mit und ohne Hauszugang, Modellhof gesondert. |

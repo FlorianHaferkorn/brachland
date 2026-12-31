@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { ABFLUSS_KORN, ABFLUSS_WAND, ABFLUSS_WAND_VERTEX } from './hausabfluss.js';
 import { kalkvorrat, KALK_PARS, KALK_FARBE, KALK_VERTEX } from '../scenes/Dorfputz.js';
 import { DORFHEUTE_AN, DORF_TIEFE, DORFPUTZ_AN, dorfmessAus } from './dorfheute.js';
+import { WILDWUCHS_AN } from './wildwuchs.js';
 import { AUSBAU_FARBE, AUSBAU_RAUSCHEN } from './hausausbau.js';
 import { HAUSAUSBAU_AN, BAUWELT_AN, WELTVERFALL_AN, WELTLOOK_AN, HAUS_ECHT, HAUSFRONT_AN, HOF_AN, HAUS_SHADER_SPAR_AN, HOF_BODEN_AN, HOF_VERFALL_AN, HOF_ZIEL_AN, HOF_DACHBRUCH_AN, HOF_LICHT_AN, HOF_ZIELTREUE_AN, HOF_VERFALLVERLAUF_AN, HOF_ORTSALTERUNG_AN, WESTVERFALL_AN, WESTDETAIL_AN, WESTFASSADE_AN, WESTANSCHLUSS_AN } from './echt.js';
 import { bueschelTextur } from './laubkarten.js';
@@ -954,6 +955,7 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
     vertexColors: true, roughness: 0.88, flatShading: true,
   });
   const kalk = dorf && scans ? kalkvorrat(material) : undefined;
+  const ablauf = kalk && WILDWUCHS_AN;
   const glut = { value: 0 };
   material.userData.glut = glut;
 
@@ -982,9 +984,13 @@ export function baueHausMaterial(wiesenbereich?: Wiesenbereich, abfluss = false,
     // Hinter der Wand sieht man sonst die Brüstung von innen, obwohl die Fassade
     // selbst einseitig ist. Alle drei Ecken teilen die Ebene in Weltmetern.
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 laibung;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 laibung;' + (ablauf ? '\nvarying vec3 vAblauf;' : ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
-        if (dot(cameraPosition.xz, laibung.xy) < laibung.z) gl_Position = vec4(2.,2.,2.,1.);`);
+        ${ablauf ? `// Nur der Putz verwendet diesen Kanal als Quelle in Wandmetern.
+        vAblauf=laibung;
+        if (rolle==0. && raumUv.z>=7.5) {
+          vAblauf.xy=vec2(dot(position.xz,vec2(-normal.z,normal.x)),position.y)-laibung.xy;
+        } else ` : ''}if (dot(cameraPosition.xz, laibung.xy) < laibung.z) gl_Position = vec4(2.,2.,2.,1.);`);
     shader.uniforms.uGlut = glut;
     if (scans) {
       if(kalk) {
@@ -1241,9 +1247,9 @@ ${dorf ? DORFLICHT : ''}`)
     const basis = material.customProgramCacheKey;
     material.customProgramCacheKey = () => basis() + '-milbingerdetail' + (substrat ? '-substrat' : '');
   }
-  if (dorf && (putztiefe || DORFPUTZ_AN)) {
+  if (dorf && (putztiefe || DORFPUTZ_AN || ablauf)) {
     const basis = material.customProgramCacheKey;
-    material.customProgramCacheKey = () => basis() + (putztiefe ? '-putztiefe' : '') + (DORFPUTZ_AN ? '-putzmuster' : '');
+    material.customProgramCacheKey = () => basis() + (putztiefe ? '-putztiefe' : '') + (DORFPUTZ_AN ? '-putzmuster' : '') + (ablauf ? '-wildwand' : '');
   }
   return material;
 }

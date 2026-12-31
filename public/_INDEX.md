@@ -15,6 +15,8 @@ shelf-life-days: 90
 
 ## Register
 
+- `wildwuchs.glb` – Stand aus Runde 2, Vergleichsdatei ohne Vorladen.
+- `wildwuchs-blatt.glb` – D1722–D1724, acht [Poly-Haven-Scans](../assets/HERKUNFT.md#waldholz-streu-und-wiesenstandorte-d544) mit drei Entfernungsstufen und einem gemeinsamen WebP-Atlas für `?wildwuchs=1`. Bau mit `node tools/wildscans.mjs`.
 D1721 · Für Gebäude 1018 lädt die Probe mit `?musterhaus=2&reihenende=1` zusätzlich `hausbau/reihe-1018.json`, `hausbau/reihe-1018-r8-nah.glb`, `hausbau/reihe-1018-r8-mittel.glb` und `hausbau/reihe-1018-r8-fern.glb`. [Der Hausbau](../tools/hausbau/_INDEX.md) erzeugt unter `hausbau/` drei quantisierte Meshopt-GLB je Hausblatt. Nur `?musterhaus=2` lädt `hausbau/foersterhaus-r8-nah.glb`, `hausbau/foersterhaus-r8-mittel.glb`, `hausbau/foersterhaus-r8-fern.glb` und die gemeinsamen Scankarten. Runde 7 bleibt mit `hausbau/foersterhaus-r7-nah.glb`, `hausbau/foersterhaus-r7-mittel.glb`, `hausbau/foersterhaus-r7-fern.glb` erhalten. Runde 6 bleibt mit `hausbau/foersterhaus-r6-nah.glb`, `hausbau/foersterhaus-r6-mittel.glb`, `hausbau/foersterhaus-r6-fern.glb` erhalten. Archiviert sind `hausbau/foersterhaus-r4-nah.glb`, `hausbau/foersterhaus-r4-mittel.glb` und `hausbau/foersterhaus-r4-fern.glb` aus Runde 4. Die drei Dateien mit `-r3-` bleiben als Vergleichsstand erhalten. Kein Haus wird vorgeladen.
 
 D1761 · `?musterhaus=2&foerstervorlage=1` lädt das Försterhaus aus der Blender-Vorlage: `hausbau/foersterhaus-bauten.glb`, `hausbau/foersterhaus-schatten.glb` und `hausbau/foersterhaus-ortlicht.bin`, Eintrag in `hausbau/register.json`, erzeugt mit `ortkette.sh --akte foersterhaus`.

@@ -19,6 +19,7 @@ import bewuchs16 from '../content/hausblaetter/zuschnitte/bewuchs-1018.json';
 import { Reihenlicht, Laubgruppen1018, Laubinseln1018, Reihenende, Hausblatt } from '../src/data/schema.js';
 import { hausauflage, ladeMusterhaeuser, pruefeReihenarchiv } from '../src/scenes/Hausmodell.js';
 import { musterhausRunde } from '../src/spiel/region.js';
+import { krautMaterial } from '../src/scenes/Hofkraut.js';
 import { TUERAKTION, waehleAktion } from '../src/spieler/aktionsblick.js';
 import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
 import { Kameradach } from '../src/spieler/kameradach.js';
@@ -1218,5 +1219,24 @@ test('Försterhaus aus der Blender-Vorlage steht auf seinem Grundriss, auch nebe
     });
     vorn.sort((a,b)=>a-b);
     assert(vorn.length>500 && vorn[Math.floor(vorn.length/2)]!>.1,'Laube zu dunkel gebacken');
+    // D1765. Bewuchs aus der Blender-Szene: vollständig geladen, der Antritt zur Tür bleibt frei, Kies und Saum des Hauses bestehen weiter.
+    const garten=modell.garten;
+    assert(garten && 'staemme' in garten);
+    assert(bau!.feld.hausboden);
+    const gruen=garten.baue(lage,bau!.feld,{value:0},false,()=>{},krautMaterial);
+    t.after(()=>gruen.entsorge());
+    const zahl=new Map<string,number>(), m=new THREE.Matrix4(), p=new THREE.Vector3();
+    for(const n of gruen.gruppe.children) if(n instanceof THREE.InstancedMesh) {
+      const art=n.name.split(/[-_0-9]/)[0]!;
+      zahl.set(art,(zahl.get(art)??0)+n.instanceMatrix.count);
+      for(let i=0;i<n.instanceMatrix.count;i++) {
+        n.getMatrixAt(i,m);
+        const [u,v]=lage.lokal(p.setFromMatrixPosition(m).x,p.z);
+        assert(Math.abs(u-b.tuer.x)>.7 || v<b.breite/2 || v>b.breite/2+2.3,n.name+' steht vor der Tür');
+      }
+    }
+    t.diagnostic([...zahl].map(z=>z.join(' ')).join(' · '));
+    for(const [art,mindest] of [['mittel',5000],['nessel',50],['farn',40],['baum',20],['strauch',60]] as const)
+      assert((zahl.get(art)??0)>=mindest,art+' fehlt');
   }
 });

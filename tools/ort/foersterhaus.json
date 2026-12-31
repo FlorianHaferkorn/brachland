@@ -12,6 +12,7 @@
     "name": "foersterhaus",
     "ort": "dorf-foerster",
     "quelle": "tools/hausbau/foerstervorlage.py",
+    "rand": true,
     "stand": "f23612b3b85c49d0b475dab0a81c43d04a6ef451",
     "bestand": {
       "teile": 14,

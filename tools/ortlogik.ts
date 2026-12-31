@@ -47,7 +47,7 @@ export const Akte = z.object({
   }).strict().optional(),
   hausbau:z.object({
     haus:z.number().int(), name:z.string(), ort:z.string(), quelle:z.string(), stand:z.string().regex(/^[a-f0-9]{40}$/),
-    drehung:z.number(), steildach:z.boolean().default(false), vorlage:z.string().optional(), bestand:z.object({teile:z.number().int(),dreiecke:z.number().int(),doppelt:z.number().int().default(0),raster:z.number().int().default(0),oeffnungen:z.number().int()}),
+    drehung:z.number(), steildach:z.boolean().default(false), vorlage:z.string().optional(), rand:z.literal(true).optional(), bestand:z.object({teile:z.number().int(),dreiecke:z.number().int(),doppelt:z.number().int().default(0),raster:z.number().int().default(0),oeffnungen:z.number().int()}),
   }).optional(),
   /** Weltpunkt des Blender-Ursprungs (`tools/terrainexport.ts`: x = cx + X, z = cz − Y) und Geländehöhe dort. */
   ursprung: z.object({ x: z.number(), z: z.number() }),

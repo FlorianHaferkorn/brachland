@@ -69,6 +69,8 @@ Kräutersud verwendet. Die Messingzeichnung am Feldbuch ist eine eigene Vektorgr
 
 | Datei unter `public/` | Rolle | Urheber | Lizenz | Quelle |
 |---|---|---|---|---|
+| `./wildwuchs.glb` | D1722–D1724 · Sträucher, Kräuter, Jungtanne und Totholz in je drei Stufen | Poly Haven | CC0 1.0 | [Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 04](https://polyhaven.com/a/shrub_04), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Fir Sapling](https://polyhaven.com/a/fir_sapling), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02) |
+| `./wildwuchs-blatt.glb` | D1722–D1724 · Runde 3, acht Scans mit Blattmaß für Sträucher und Brennnessel in je drei Stufen | Poly Haven | CC0 1.0 | [Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 04](https://polyhaven.com/a/shrub_04), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Fir Sapling](https://polyhaven.com/a/fir_sapling), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02) |
 | `props/totholz_bruchstamm.glb` | Liegender Bruchstamm in Originalgröße, 760 Dreiecke | Jenelle van Heerden und Rico Cilliers | CC0 1.0 | Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit `tools/phprops.ts`. |
 | `material/bruchstamm-farbe.webp` | Bruchstamm, Farbkarte | Jenelle van Heerden und Rico Cilliers | CC0 1.0 | Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit `tools/phprops.ts`. |
 | `material/bruchstamm-normal.webp` | Bruchstamm, Normalenkarte | Jenelle van Heerden und Rico Cilliers | CC0 1.0 | Poly Haven [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), Spielaufbereitung mit `tools/phprops.ts`. |
@@ -76,7 +78,43 @@ Kräutersud verwendet. Die Messingzeichnung am Feldbuch ist eine eigene Vektorgr
 | `material/moderholz-farbe.webp` | Moderstamm, Farbkarte | Rob Tuytel | CC0 1.0 | Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit `tools/phprops.ts`. |
 | `material/moderholz-normal.webp` | Moderstamm, Normalenkarte | Rob Tuytel | CC0 1.0 | Poly Haven [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), Spielaufbereitung mit `tools/phprops.ts`. |
 
+Für den Wildwuchs verarbeitet `node tools/wildscans.mjs` ausschließlich die von Flo
+bereitgestellten lokalen 2K-glTF-Dateien aus `.cache/vorlage/scans/` ([CC0](https://polyhaven.com/license)).
+Die beiden Strauchproben sind botanisch unspezifisch. Ihre Wuchshöhen von 1,90 und
+1,25 m sowie 1,10 m für die große Brennnessel sind Setzungen für die vom Auftrag
+vorgegebenen Wuchsklassen. Die Scanexemplare messen 0,372, 0,162 und 0,217 m.
+Ab Runde 3 trägt jedes dieser drei Exemplare die gescannten Blätter in eigener
+Größe. Jedes Blatt skaliert an seinem Stielende auf allen Achsen gleich und
+berührt den nächstgelegenen Punkt des Triebs. Die Setzungen in
+`content/wildwuchs.json` betreffen die Netzlänge einschließlich Stiel und
+transparentem Rand. Die übrigen Maße
+folgen den glTF-Metern. Die Nahstufe vereinfacht die Netze mit Meshoptimizer.
+Für die Tannennadeln sowie alle mittleren und fernen Stufen entstehen maßhaltige
+orthografische Projektionen der angepassten Netze. Alle Stufen nutzen eine Farbkarte
+mit Alpha. Die Dreipunktauflage des Holzes nähert den Schwerpunkt über das Mittel
+der Scanpunkte an.
+
 Die Fotos aus den Östlichen Chiemgauer Alpen zeigen niedrigen Kalkmagerrasen, Borstgrasrasen und horstige Pfeifengraswiesen. Sie dienen als Formvorlage für den unten aufgeführten selbst gezeichneten Wiesenatlas. Das Foto aus dem Nationalpark Berchtesgaden zeigt liegende Stammstücke zwischen Laubstreu und lebenden Bäumen. Es dient als Vorlage für Platzierung und Bodenanschluss. Die Streuzweige und Blätter sind eigene Geometrie. [FFH-Managementplan, Bildtafel S. 8](https://www.regierung.oberbayern.bayern.de/mam/dokumente/bereich5/sg51/natura2000/mpl-entwuerfe/8241-372-401__f_%C3%B6chgalpen_handout_rt.pdf#page=8) · [Nationalparkzeitung 17, S. 8](https://www.nationalpark-berchtesgaden.bayern.de/service/publikationen/nationalparkzeitung/doc/npz_17.pdf#page=8)
+
+### Haussaum der Siedlung (D1724)
+
+Stand 28.12.2026, `?wildwuchs=1`. [Plan mit Bildmarken](../content/wildwuchs.json) ·
+[Standorte](../src/world/siedlungssaum.ts) · [Netz](../src/scenes/Haussaum.tsx) ·
+[Vorlagenprüfung](../tests/wildmodell.test.ts). Alle Höhen gelten vor der Windbiegung.
+
+| Merkmal und Fundstelle | Übertragung und Grenzen |
+|---|---|
+| Standort · Œntaler Gebäuderinge 1018 und 1019, [Zufahrt 214444867](https://www.openstreetmap.org/way/214444867), © OpenStreetMap-Mitwirkende, [ODbL](https://www.openstreetmap.org/copyright) | Die vier hinterlegten WGS84-Ecken müssen paarweise im Hausumriss liegen. Die beiden gegenüberliegenden Wände bestimmen Richtung und Länge. Den Wiesenkeil spannen die westliche Ecke von 1019, das Wegende und das Lot von 1018 auf die Zufahrt auf. Die Pflanzen stehen auf der Spielfläche. Die Karte belegt keine einzelnen Pflanzen. |
+| Deckung · Flos Anhänge `siedlung-1.png` und `wiese-1.png`, je 1536 × 1024 px, nur Anschauung | Manuell abgelesene Gruppen und Zwischenräume. Spalten 70–778 am linken Haus für die Fassaden, die Strauch- und Farninseln vor den Häusern für die obere Schicht im Keil. Untere Gruppen aus dem Wiesenvordergrund ab Zeile 470, darunter die gelben Blüten links und rechts der Figur. Die Bildmarken sind Näherungen für die Komposition. Die Zuordnung zu den vorhandenen Scans ist keine Artbestimmung. Kein Bildinhalt wird ausgeliefert. |
+| Sträucher und Stauden · lokale `.cache/vorlage/scans/<Art>/<Art>_2k.gltf`, Auswahl wie in `tools/wildscans.mjs` | `shrub_01` Netz 0 ab x > −0,15 m und `shrub_04` Netz 0 zwischen −0,415 und −0,25 m messen 0,372064 und 0,162341 m. `nettle_plant` Netz 4 misst 0,216775 m. Die oben dokumentierte Blattumrechnung im Spielpaket ergibt 1,90 / 1,25 / 1,10 m als bestehende Wuchsklassen. `fern_02` Netz 0 bleibt bei 0,427695 m. Je sechs Tiefenschnitte aus `wildwuchs-blatt.glb` (Stufe 1, Knotenmatrix, Maßstab 1), auch im Nahbereich. Das spart Aufrufe, die einzelnen Blätter bleiben Projektionen. |
+| Kurzes Gras und Kräuter · `public/material/gras-horste.json` und `.webp`, D272 | `grass_medium_01` 00, 02, 09 und Samenstand 04, `weed_plant_02` 00, `nettle_plant` 04 und `dandelion_01` 01. Kachelkanten 0,1864 / 0,1914 / 0,3098 / 0,3294 / 0,2079 / 0,2214 / 0,2002 m. Ausschnitt bis zum letzten Pixel mit Alpha ≥ 0,30, Unterkante am Boden, zwei rechtwinklige Flanken mit halber Zwischenhöhe wie im Grasteppich. Dieselbe seitliche Projektion vertritt beide Blickachsen. Geteilte sechs Mipstufen mit linearer Farbgewichtung. |
+| Staffelung und Bewegung · D1724 `ort4`, `windmaterial.ts`, `windfeld.ts` | Weiche Pflanzen mit 0,22 m freiem Sockel bis zur Hülle, Strauchachsen bei 2,10 m. Im Keil folgt die Drehung der Verbindung von der Zufahrt zur Ecke. Der Wind greift oberhalb der Wurzel mit dem bisherigen quadratischen Gewicht an, Ausschlag bis 0,054 m je vollem Gewicht. Der Standardwind ist eine Näherung, mit aktiver Physik gilt das vorhandene Windfeld. Schutzradien schließen die Karten und beide Windkomponenten ein. Die Gruppe empfängt Schatten wie die übrigen Bodenscans. |
+
+Die vier Modelle und sieben Atlasvorlagen sind Poly-Haven-Bestand unter CC0 1.0.
+Bearbeitung und Auslieferung im Spiel sind erlaubt. Urheberangaben wie in den
+Einträgen zu `wildwuchs-blatt.glb`, `fern_02` und `gras-horste.webp` (Rob Tuytel,
+Rico Cilliers, Jenelle van Heerden und weitere). Die lokalen glTF-Dateien nennen
+keine Einzelurheber. Keine neue Fremddatei.
 
 ## Regionale Laubsträucher (D543)
 

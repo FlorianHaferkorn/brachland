@@ -195,11 +195,35 @@ def bodenstoff(b):
     return g.material
 
 
+def merke_orte(rand):
+    """Standorte der Pflanzen für das Spiel mitschreiben, Achsen wie in vorlagerand.py."""
+    orte,namen = {},{}
+    def ort(name,x,y,z,winkel,skala):
+        orte.setdefault(name,[]).append([round(float(w),4) for w in (x,-y,z,winkel,skala)])
+    lade,pflanze,staffel = rand.lade,rand.pflanze,rand.staffel
+    def geladen(datei):
+        teile = lade(datei)
+        if datei.startswith('props/'):
+            namen[teile[0].name] = Path(datei).stem
+        return teile
+    def gepflanzt(o,x,y,z,winkel,skala=1.):
+        # Netze aus einer GLB stehen auf Quaternion, dort übergeht Blender den Eulerwinkel.
+        ort(namen.get(o.name,o.name.replace('Unterholz ','strauch')),x,y,z,winkel if o.rotation_mode=='XYZ' else 0,skala)
+        pflanze(o,x,y,z,winkel,skala)
+    def gestaffelt(o,stellen,stoff):
+        for stelle in stellen:
+            ort(o.name,*stelle)
+        staffel(o,stellen,stoff)
+    rand.lade,rand.pflanze,rand.staffel = geladen,gepflanzt,gestaffelt
+    return orte
+
+
 def umgebung(b, haus, log):
     import bpy
     import siedlungsrand as rand
     import stoffe
     from spiel import hindernisse
+    standorte = merke_orte(rand)
     rng = random.Random(b['saat'])
     w,l = b['breite']/2,b['laenge']
     gesperrt = hindernisse(haus)
@@ -334,6 +358,7 @@ def umgebung(b, haus, log):
             rand.pflanze(rng.choice(straeucher),x,y,0,rng.uniform(0,math.tau))
     bpy.context.scene.cycles.transparent_max_bounces = 24
     log(f'Umgebung: {sum(map(len,gruppen.values()))} Grashorste, {gesetzt} Stauden, {farne} Farne')
+    return standorte
 
 
 def vereine(einbauten, material, b, log):
@@ -423,8 +448,7 @@ def szene_bauen(log):
         o.matrix_world = Matrix.Translation(teil.lage.ort) @ Matrix(teil.lage.achsen).transposed().to_4x4()
         einbauten.append((nr,teil.art,o))
     vereine(einbauten,material,b,log)
-    umgebung(b,haus,log)
-    return b
+    return b,umgebung(b,haus,log)
 
 
 def start():
@@ -439,7 +463,13 @@ def start():
     ordner = Path(args[0]).resolve()
     ordner.mkdir(parents=True,exist_ok=True)
     namen = args[1].split(',') if len(args)>1 else ['ganz','nah']
-    b = szene_bauen(lambda t:print(t,flush=True))
+    b,orte = szene_bauen(lambda t:print(t,flush=True))
+    if '--orte' in sys.argv:
+        from himmelsraster import raster
+        ziel = Path(sys.argv[sys.argv.index('--orte')+1])
+        ziel.write_text(json.dumps(dict(orte=orte,platten=[],horste=[],himmel=raster(b['saat'])),separators=(',',':'))+'\n')
+        print('Standorte',{k:len(v) for k,v in orte.items()},flush=True)
+        return
     szene = bpy.context.scene
     kamera = bpy.data.cameras.new('Vergleich')
     kamera.sensor_width = 36

@@ -24,7 +24,7 @@ import * as THREE from 'three';
 import { mitKameralaub } from './kameralaub.js';
 import { hangVerdeckt, setzeHangsicht } from './hangsicht.js';
 import { FesteNetzgruppe } from './kachelgruppen.js';
-import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, WALDWUCHS_AN, WEHRUFER_AN, WEIDENTON_AN } from './echt.js';
+import { LAUB_FEIN, MIPS_ERHALT, MSAA, PINSEL_AN, VORLAGELAUB_AN, WALDWUCHS_AN, WEHRUFER_AN, WEIDENTON_AN } from './echt.js';
 import { ladeRgba, leereKarte, setzeAlphaMips } from './alphamips.js';
 import { nurAufDerKarte } from './bildspeicher.js';
 import { pinselTextur, PINSEL_BAND_GLSL } from './pinsel.js';
@@ -215,7 +215,8 @@ function textur(pfad: string, kacheln: [number, number], atlas?: [number, number
   const schluessel = pfad + '×' + kacheln.join('×') + '×' + schwelle;
   let t = texturen.get(schluessel);
   if (!t) {
-    if (MIPS_ERHALT || LAUB_FEIN || atlasDeckung) {
+    // D1730: Schlichte Mips mischen das Magenta der leeren Texel ein, das Laub wird auf Abstand rötlich.
+    if (MIPS_ERHALT || LAUB_FEIN || VORLAGELAUB_AN || atlasDeckung) {
       // D273: Mip-Kette mit Deckungserhalt (`alphamips.ts`); bis das Bild da ist, durchsichtig.
       const d = leereKarte();
       t = d;

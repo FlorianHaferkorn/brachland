@@ -434,6 +434,20 @@
   "quelle": "Eigene Blender-Szene aus tools/stilframes.py (Runde 4), aufbereitet mit tools/bergrueckenexport.py."
  },
  {
+  "datei": "./wildwuchs.glb",
+  "rolle": "D1722–D1724 · Sträucher, Kräuter, Jungtanne und Totholz in je drei Stufen",
+  "autor": "Poly Haven",
+  "lizenz": "CC0 1.0",
+  "quelle": "[Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 04](https://polyhaven.com/a/shrub_04), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Fir Sapling](https://polyhaven.com/a/fir_sapling), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02)"
+ },
+ {
+  "datei": "./wildwuchs-blatt.glb",
+  "rolle": "D1722–D1724 · Runde 3, acht Scans mit Blattmaß für Sträucher und Brennnessel in je drei Stufen",
+  "autor": "Poly Haven",
+  "lizenz": "CC0 1.0",
+  "quelle": "[Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 04](https://polyhaven.com/a/shrub_04), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Fir Sapling](https://polyhaven.com/a/fir_sapling), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02)"
+ },
+ {
   "datei": "props/totholz_bruchstamm.glb",
   "rolle": "Liegender Bruchstamm in Originalgröße, 760 Dreiecke",
   "autor": "Jenelle van Heerden und Rico Cilliers",
