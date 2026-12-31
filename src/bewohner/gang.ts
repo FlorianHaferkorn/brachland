@@ -22,6 +22,8 @@ export const LAGE = {
   waffe: false,
   /** Im Gespräch läuft das Bild weiter, aber die Spielfigur bleibt stehen. */
   gespraech: null as string | null,
+  /** D1748: offenes Ortsfenster bei einer Person im Freien. `wo` schreibt die Szene, auch ohne Tagesablauf. */
+  ortsfenster: null as { id: string; wo: { x: number; z: number } | null } | null,
   /** Was das Gegenüber gerade sagt (D934), ohne Erzählzeile. Das Fenster setzt es je Replik neu, das Gesicht spricht dazu. */
   satz: null as { text: string } | null,
   figuren: new Map<string, { x: number; z: number; tut: Taetigkeit; platz?: string; zu?: boolean }>(),

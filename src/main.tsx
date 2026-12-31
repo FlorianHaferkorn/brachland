@@ -53,12 +53,13 @@ import { nordhangMolche, fahlmoosMolchhinweis, istZugvorkommen, molchweg, revier
 import { ladungNachRast, unberuehrtAnteilVon, vermerkeBegegnung, type Begegnung } from './spiel/reviere.js';
 import { Ortsfenster } from './ui/Ortsfenster.js';
 import './ui/schrift.js';
-import { hatStubenbild, OBERFLAECHE } from './ui/oberflaeche.js';
+import { hatEinblick, hatStubenbild, OBERFLAECHE, ORTSBLICK } from './ui/oberflaeche.js';
+import { Einblick } from './ui/einblick.js';
 import { mitPlatzvorschau, uebernimmSpielzeit } from './ui/Spielbildspeicher.js';
 import { vermerkeWeg } from './ui/kartendruck.js';
 import { Bemerkung, Gespraech } from './ui/Gespraech.js';
 import { benutzeBewohner, mitUhr, schlafe, SPIELUHR_AN, stelleUhr, UHR } from './bewohner/benutzeBewohner.js';
-import { BEWOHNER_AN } from './bewohner/gang.js';
+import { BEWOHNER_AN, LAGE } from './bewohner/gang.js';
 import { TAG_SEKUNDEN, type Warteziel } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Ankunftsblende } from './ui/Ankunftsblende.js';
@@ -71,7 +72,7 @@ import { Reisedialog } from './ui/Reisedialog.js';
 import { RegentenDialog } from './ui/RegentenDialog.js';
 import { RegentenPad } from './ui/regentenPad.js';
 import { RegentenEingabe, regentenAktionen, type Regentenaktion, type RegentenAuswahl } from './ui/regentenEingabe.js';
-import { Stube } from './ui/Stube.js';
+import { ladeStubeVor, Stube } from './ui/Stube.js';
 import { beiGeber, holeAb, nimmAn } from './spiel/auftraege.js';
 import { auftragsmarke, beimGeber } from './spiel/auftragspeilung.js';
 import { protokollAmRegenten, protokollNachAnsprache } from './spiel/regentenprotokoll.js';
@@ -453,6 +454,10 @@ function App() {
   /** Offenes Ortsfenster. Getrennt von `ortNah`: Nähe ist kein Grund, etwas aufzumachen. */
   // `?stube=<ortId>` öffnet das Ortsfenster samt Raum gleich beim Start (D242) — zum Ansehen.
   const [ortOffen, setOrtOffen] = useState<string | null>(() => new URLSearchParams(location.search).get('stube'));
+  /** D1782: Solange die Kamera in die Wirtsstube blickt und heranfährt, fehlt das Gesprächsfeld. */
+  const [einblick] = useState(() => new Einblick());
+  const beginneEinblick = (id: string | null) => !!id && hatEinblick(id) && einblick.beginne(UHR.stand, !!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [blicktHinein, setBlicktHinein] = useState(() => beginneEinblick(ortOffen));
   const [erstsatz, setErstsatz] = useState<string>();
   const ortknopf = useRef<HTMLButtonElement>(null);
   const ortdialog = useRef<HTMLDivElement>(null);
@@ -487,8 +492,10 @@ function App() {
   const schliesseOrtsfenster = useCallback(() => {
     gespraechEnde.current();
     orttasten.schliesst();
+    einblick.beende(); setBlicktHinein(false);
     setOrtOffen(null);
-  }, [orttasten]);
+  }, [orttasten, einblick]);
+  const endeEinblick = useCallback(() => setBlicktHinein(false), []);
   const schliesseRegentenwahl = useCallback(() => {
     if (!regententasten.abbrechen()) return;
     regentenPad.schliesse();
@@ -556,6 +563,7 @@ function App() {
       fundAktiv: () => !aufwachdialog.current && fundtasten.istAktiv(),
       kannOeffnen: () => !!aktionsknopf(),
       oeffne: () => aktionsknopf()?.click(),
+      ueberspringe: () => { const lief = einblick.beende(); if (lief) endeEinblick(); return lief; },
       schliesse: () => {
         if (aufwachdialog.current) return;
         if (regententasten.aktiv()) schliesseRegentenwahl();
@@ -569,7 +577,7 @@ function App() {
       },
     });
   }, [orttasten, fundtasten, schliesseOrtsfenster, ortfokus, reisetasten, brichReiseAb,
-    regententasten, schliesseRegentenwahl, regentenPad]);
+    regententasten, schliesseRegentenwahl, regentenPad, einblick, endeEinblick]);
   useEffect(() => {
     if (!fragment) {
       fundtasten.verborgen();
@@ -1547,6 +1555,7 @@ function App() {
   const oeffneOrt = useCallback((id: string) => {
     const bisher = standRef.current;
     setErstsatz(bisher && !MESSADRESSE && !STUECK ? lehrankunft(AKTIVE_REGION, id, bisher.orte) : undefined);
+    setBlicktHinein(beginneEinblick(id));
     setOrtOffen(id);
     setStand(alt => {
       if (!alt) return alt;
@@ -2141,6 +2150,8 @@ function App() {
   const ortAngebot = ortHudFrei && !ortOffen
     ? nah && typeof nah !== 'string' && !gelesen.has(nah.id) ? { art: 'fund' as const, id: nah.id } : ortVon(ortNah)
     : undefined;
+  const vorladeOrt = ortAngebot?.art === 'fund' ? undefined : ortAngebot;
+  useEffect(() => { if (vorladeOrt) ladeStubeVor(vorladeOrt); }, [vorladeOrt]);
   // D901: Vögel und Kleintiere nehmen die Marke ohne Kampf an. D904: Will ein Auftrag sie los sein, genügt Losrennen.
   const kleintier = benutzeKleintier(KLEINTIERE_AN, {
     spieler: spielerRef,
@@ -2260,6 +2271,8 @@ function App() {
       ortfokus.anfang();
       return orttasten.sichtbar(window);
     }
+    // Bis die Kamera am Tresen steht, bleibt die Eingabe gesperrt. Danach läuft diese Stelle noch einmal und gibt sie frei.
+    if (dialogId && blicktHinein) { orttasten.beginne(); return; }
     if (dialogId) {
       ortfokus.anfang();
       return orttasten.sichtbar(window, reisedialog ? () => setReiseBereit(true)
@@ -2285,7 +2298,7 @@ function App() {
     }
     regentenRueckkehr.current = false;
   }, [dialogId, ortfokus, orttasten, fundtasten, reiseanfrage, reisedialog, reiseangebot, reisetasten,
-    regentenwahl, regentendialog, regentAktiv, schliesseRegentenwahl, regentenPad, aufwachdialogSichtbar, imKampf]);
+    regentenwahl, regentendialog, regentAktiv, schliesseRegentenwahl, regentenPad, aufwachdialogSichtbar, imKampf, blicktHinein]);
 
   if (!REGION) return <Hinweis text={`Eine Region „${AKTIVE_REGION}“ gibt es nicht — bekannt: ${[...REGIONEN.keys()].join(', ')}.`} />;
   if (!MESSADRESSE && !ORTSPARAMETER.has('stube') && !ankunftOffen && !ankunftFehler
@@ -2346,6 +2359,8 @@ function App() {
   const drinnen = !!innenOrt?.innen;
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
   const stubenbild = zeigtRaum && hatStubenbild(innenOrt?.id);
+  // D1748: Bei einer Person im Freien läuft das Bild weiter wie im Gespräch, sonst könnte sich der Blick nicht drehen.
+  const blickort = ORTSBLICK && innenOrt?.art === 'bewohner' && !bewohner.offen && !zeigtRaum ? innenOrt.id : null;
   const kalendertag = SONNENSTAND_AN ? (SPIELUHR_AN ? Math.floor(UHR.stand) : lichttag.current) : 0;
   const kampfTeam: Team = { kaempfer: team, aktiv: Math.max(0, team.findIndex(k => k.kp > 0)) };
 
@@ -2401,7 +2416,7 @@ function App() {
         startBlick={ABSETZEN?.blick ?? lehrblick}
         ausdauer={ausdauer} sprintAktiv={sprintAktiv}
         reittier={reittier}
-        angehalten={stubenbild || imKampf || (menuepause && !bewohner.offen)}
+        angehalten={stubenbild || imKampf || (menuepause && !bewohner.offen && blickort === null)}
         stubenbild={stubenbild}
         fernland={fernland}
         meldeRand={meldeRand}
@@ -2723,15 +2738,16 @@ function App() {
             </button>
           )}
 
-          {bewohner.offen && innenOrt && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
+          {bewohner.offen && innenOrt && !blicktHinein && <Gespraech ref={ortdialog} gespraech={bewohner.offen}
             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
           {zeigtRaum && innenOrt && <Stube ort={innenOrt} standhaltung={STAND_AN ? BEWOHNER.get(innenOrt.id)?.standhaltung : undefined} tageszeit={tageszeit} kalendertag={kalendertag}
-            geheilt={regionGeheilt} spindOffen={spind?.offen} />}
+            geheilt={regionGeheilt} spindOffen={spind?.offen} einblick={hatEinblick(innenOrt.id) ? einblick : undefined} nah={endeEinblick} />}
+          {blickort !== null && <Ortsblick id={blickort} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
             reif={entscheidungReif(ENDEN, stand)} lagen={endenlage(ENDEN, stand, region => unberuehrtAnteilVon(REVIERWELT, { ...stand, region }))}
             onSchliessen={schliesseOrtsfenster} />}
-          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && (
+          {ortOffen && innenOrt && innenOrt !== ENDORT && !bewohner.offen && !blicktHinein && (
             <Ortsfenster
               ref={ortdialog}
               ort={innenOrt}
@@ -2963,6 +2979,15 @@ createRoot(document.getElementById('app')!).render(<StrictMode><App /></StrictMo
  * D188: Leiste der Galerie — Waffe wählen, Ansicht schalten, Vorführung an/aus, zurück ins Spiel.
  * Die Knöpfe drücken dieselben Tasten wie die Tastatur (ein Weg, keine Sonderlogik im Kampf).
  */
+/** D1748: Sagt der Szene, zu wem sie schauen soll, solange sein Ortsfenster offen ist. */
+function Ortsblick({ id }: { id: string }) {
+  useLayoutEffect(() => {
+    LAGE.ortsfenster = { id, wo: null };
+    return () => { LAGE.ortsfenster = null; };
+  }, [id]);
+  return null;
+}
+
 function GalerieLeiste({ pausiert }: { pausiert: boolean }) {
   const leiste = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

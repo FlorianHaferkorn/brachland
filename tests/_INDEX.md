@@ -27,7 +27,7 @@ owns: *.test.ts
 | D1721 · Meshopt-Export, Scanbreiten, WebP-Speicher, Budgets, GLB-Zugriffe, Kollisionshüllen, Regenschatten und gebogene Brüstungsbretter | [hausspiel.test.py](hausspiel.test.py) |
 | D1721 · Reihenende 1018 mit Scanbruch, Laibung und Schwelle, Efeu am Holz, Stammhüllen, Kraut und freiem Weg. D1730 · Himmelsraster und Stoffe des Vorlagenlaubs | [reihenbau.test.py](reihenbau.test.py), [Steildach](reihendach.test.py), [wandefeu.test.py](wandefeu.test.py), `reihengarten.test.ts` |
 | D1720/D1721 · Querfirst, Brandwand, Einbauten, Putzbruch, Glas und leere Stöcke, Efeuanschlüsse, Kernlaub mit Rindenkreuzungen, Trauflaub mit Sockel, Außenholz, Einzelblattansätzen und Aussparungen, Blattkarte312 mit lokalen Adern, Efeudach375 mit Innenlage und gemeinsamen Fächern, Efeupolster359 mit gemeinsamer Belegung und Überlagerung, Trieblage348 mit gemeinsamer Lage und formtreuer Versetzung, Laubgruppen336 mit Haftung, sechs gemeinsamen Spitzen und Dreiecksvergleich, Blattdeckung326 mit Nahprofil und Spitzen am selben Ansatz, Laubinseln307 mit Deckung und Trägervergleich, Ranklaub303 mit Anschluss und Wiederholungsprüfung und drei Stufen ohne Blender | [siedlung.test.py](siedlung.test.py) |
-| D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, geschlossene Bruchkanten, Mauertexel und Netztiefen, Splitterkonturen und Gruppierung, Putzvolumen, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender | [hausbau.test.py](hausbau.test.py) |
+| D1720 · Baugruppen, Ladenbänder, Auflager, Kippkante der Scheite, geschlossene Bruchkanten, Mauertexel und Netztiefen, Splitterkonturen und Gruppierung, Putzvolumen, ungestreckte Wandfelder, Detailkamera und Dreieckszahlen ohne Blender; D1784 Tragweg und Durchgangshöhe des Vordachs | [hausbau.test.py](hausbau.test.py) |
 | D1690 · Formbund, Hemdüberwurf, verdeckter Saum, Leiste und freie Ärmel | [bund.test.py](bund.test.py) |
 | D1690 · 5–50 mm Melierung, Scanstreuung, Farbgrenze, Außenlagen, Käfig, echte Bahnen falls vorhanden, Schnittkanten, Richtung der UV, Rückweg aus GLB in Meter, Dreiecksvorgaben und Fehlerfälle bei offener Naht | [tragbar.test.py](tragbar.test.py) |
 | D1690 · Hautgewichte am Lot, Zugausgleich mit zwei festen Nahtpunkten, Hosenbein an der versetzten Mittelnaht, Vererbung an Loden, Hemdrand, Deckung am Armloch und Nahtschutz, Rückbindung einschließlich Normalen, Probelauf mit künstlichen Bahnen über den GLB-Export bis zum Spiel-Lader, Originalkarten der Stiefel byteweise | [einkleiden.test.mjs](einkleiden.test.mjs) |
@@ -219,7 +219,7 @@ owns: *.test.ts
 | `streukarten.test.ts` | D361/D366: unter der Krone geschlossene Decke (> 90 % der Punkte im dichten Kartenkern), Laub unter Buche, Nadeln unter Fichte, auf der Wiese jenseits Krone + 1 m nichts, Decke > 3 × dichter als die Inseln; D361: Bodenstreu deterministisch je Zelle, Wald dicht, Wiese < 1/5, Wasser frei, Karten 1,5 cm über dem Gelände und nach der Neigung gekippt, Streckung in Toleranz, gehäuft statt gleichmässig (Variationskoeffizient in 5-m-Feldern > 0,45). D485 prüft den nächsten Kronenrand und die Artenwahl bei Gleichstand, einschließlich negativer Rasterkoordinaten. D544 prüft Schaftauflage, Wurzelanschluss, Wegfreihaltung, Kollisionskapsel, Fernsilhouette und verzweigte Nahstreu. |
 | `atmosphaere.test.ts` | D368: physikalischer Himmel (`?himmel=physik`) — klare Luft gibt blaues Zenit, die Luft von `zielbild` ein warmes nahe am Kunstwert; Kopplung hält Helligkeit von Nebel, Sonne und Fülllicht und alle Stärken, Fernland-Dunst = Nebel; tiefe Sonne wärmer; Tabellen unter 400 ms je Stimmung. |
 | `bodenpflanzen.test.ts` | D366: Bodenpflanzen deterministisch, nur auf Waldböden (nicht Wiese, Wasser, Siedlung, Acker), Sauerklee im Schatten unter der Krone, Brombeere im Licht, Moos auf Kuppen statt in Mulden, Felder 3 cm über Grund, Büschel senkrecht und höchstens 25 % über der Massstab-Spanne. |
-| `haussaum.test.ts` | D1721 · Wuchshöhen, D272-Ausschnitte, Farnscan, Kiesraster, Ranken, Lichtgrenze bei 8 m, freier Pfad, Fußkanten und Hangnormalen der Windkarten. |
+| `haussaum.test.ts` | D1721 · Wuchshöhen, D272-Ausschnitte, Farnscan, Kiesraster, Ranken, Lichtgrenze bei 8 m, freier Pfad, Fußkanten und Hangnormalen der Windkarten; D1784 Randlinie des Trampelpfads in Halmen und Bodenprogramm. |
 | `hausweg.test.ts` | D1721 · Wegknick, Plattenüberdeckung, Auflager, Krümmung und Dreieckzuwachs an Gebäude 1683. |
 | `vorlagen/vorlage-masken.json` | D1721 · Referenzmasken aus Siedlung 14. `hausblatt.test.ts` projiziert die gepackten Netze. `reihengarten.test.ts` prüft die Instanzen und den Bodenkontakt. |
 | `hausblatt.test.ts` | D1721 · Gelieferte GLB gegen Export, Kernlaub, Trauflaub, Ranklaub303, Laubinseln307 und Blattkarte312 mit gepackten Blatt-UV an 1018 mit eigener Aufruf- und Dreiecksgrenze, GLTFLoader mit Meshopt, Knotenmatrix, Sockelkontakt, Schuttauflage, Pfadfreiheit, Mauer-UV, gebackene Wandkarte, Werkstoffprobe, Masken, Budget mit Saum, fehlende Stufen, Œntal, Tür und Standplatz, Boden, Kameradach, Regen, Tageslicht, Sichtfaktor, Glasreflexion und Tonkurve. |
@@ -300,7 +300,8 @@ owns: *.test.ts
 | `standardpad.ts` | D1511 · Gemeinsame Testhilfe für ein Standard-Gamepad mit Bildschritten, Gerätewechsel und kleinem DOM. |
 | `controller.test.ts` | D1511/D1513 · Sticks, Totzone, Bewegung, Kampf und Zielwechsel, Abstecken, Pause, Tod und Rückkehr. |
 | `controller-menues.test.ts` | D1512 · Standardpad in den React-Menüs, Dialogen, Figurenwahl und Rundenkampf. |
-| `aktionsblick.test.ts` | D1514 · Zielwechsel, Reichweite, Wand, Tür, Funde und Rastmarken. |
+| `aktionsblick.test.ts` | D1514, D1749 · Zielwechsel, Reichweite, Wand, Tür, Funde, Rastmarken und freie Sicht für „Ansprechen“. |
+| `ortsblick.test.ts` | D1748 · Blick im Ortsfenster aus jeder Richtung zur Person und zurück. |
 | `gamepad-wechsel.test.ts` | D699 · Standardpad vor dem Szenenstart, gehaltene Tasten beim Gerätewechsel. |
 | `moorfang.test.ts` | D700 · Fünf Begegnungen auf dem Rundweg ab dem Gelege. |
 | `spiegelland-anschluss.test.ts` | D701 · Getrennte Höhenmessung an den Fugen der Achbrücke. |
@@ -434,7 +435,12 @@ owns: *.test.ts
 | `oberflaeche.test.ts` | D1609–D1620 · Startadresse, Regler, sicherer Rückweg, Pause, Beutel, Heft, Reise und Ladefortschritt mit Schalter. |
 | `ortsbilder.test.ts` | D1609–D1620 · Wirt, Schmiedin, Rast und Gespräch mit Pad und Tastatur, Bildausschnitt am Tresen. |
 | `ortsspalte.test.ts` | D1654, D1620 · Anzeigenamen aller Tierlinien, Bedienung, Wortlaut und Platz für die längsten Aufträge in drei Größen. Mit `ORTSSPALTE_BROWSER=1` zusätzlich Umbruch und Scrollbereich in Chromium prüfen. |
-| `stubenbild.test.ts` | D1655, D1620 · Lichtwege, Mondspalt, Torfschichten, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt. |
+| `stubenbild.test.ts` | D1655, D1620 · Lichtwege, Mondspalt, Torfschichten, Auflagen und Kamera, Modellgröße, örtliches Laden samt Talaufnahme, Abbruch, Freigabe und Ruhe der Außenwelt; alle acht Modelle so gepackt wie im Bau (D1746); Decke über der Unterlage des Feldbetts (D1747). |
+| `einblick.test.ts` | D1782 · Weiter Blick, Heranfahren und Gesprächsfeld: Dauer, Abbruch, einmal je Spieltag, reduzierte Bewegung, Schalter aus. |
+| `wirtsstube.test.ts` | D1782 · Vorgabe aus, unter 80.000 Dreiecken, Tresen auf Griffhöhe, Fensterlicht und Blick frei, Kameras im Raum bei 4:3 bis 21:9, Platz für den Gegenstand des Wirts. |
+| `stubenstart.test.ts` | D1729 · Vorgabe aus, Reihenfolge Raum, Person, Programme, Frist, Abbruch, Schattenwerfer je Sorte, Dateivorrat und gleiche Dateiliste wie der Raum. |
+| `hausrat.test.ts` | D1762 · Stammstücke und Merkmale: gleicher Startwert gleiches Stück, Decken sinken nie unter die Auflage, der Zufall des Raums bleibt, Rucksack und Tasse mit Teilen an oder ab, kein Raum baut Hausrat selbst nach. |
+| `stubeneinrichtung.test.ts` | D1745, D1762 · Vorgabe aus, alles innerhalb des Raums, Person von der Tür aus frei zu sehen und ihr Platz leer, Eingang frei, Schuppen am Nordufer mit Spind zu und offen, Dreiecke begrenzt, nur vorhandene Modelle, Freigabe. |
 | `wanderkarte.test.ts` | D1609–D1620 · Ausschnitt, Maßstab, Wald- und Lichtungsgrenzen, Bachanschlüsse, Standort, Schummerung, Farbkontrast, Verlauf des Schleiers, Wegspur, Höhenstufen, Kartengeheimnisse und Druckspeicher. |
 | `platzvorschau.test.ts` | D1609–D1620 · Spielzeit, WebP-Grenze, alte Stände, Rückfrage und Löschen nur der bestätigten Fassungen. |
 | `wartezeit.test.ts` | D1609–D1620 · Zielstunde über Mitternacht, Bewohner, Licht, Erholung, Nachwuchs und fehlgeschlagene Rast. |
@@ -466,7 +472,7 @@ owns: *.test.ts
 | `bildspeicher.test.ts` | D1109: Geteilte Bilder liegen einmal auf der Karte, freigegebene kommen nach verlorenem Kontext wieder, nie gezeigte bleiben liegen, verlassene Bauwerke gehen und kommen; das Spiel baut das volle Geländenetz nicht. |
 | `speicherbuch.test.mjs` | D1109: Das Speicherbuch rechnet Texturen, Mipstufen, komprimierte Formate und Puffer auf das Byte und bucht Gelöschtes aus. |
 | `durchspielen.test.ts` | D881: fünf Spielweisen durch beide Regionen, keine Sackgasse, alle drei Enden, Stand hält Speichern und Laden. |
-| `testlauf_test.py` | D880, D892: Der Prüflauf führt die Typprüfung einzeln aus, verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette. |
+| `testlauf_test.py` | D880, D892: Der Prüflauf führt die Typprüfung einzeln aus, verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette sowie Befehle, die ohne `--test` nur ihre erste Datei starten. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
 | `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. D1726 prüft zusätzlich 240 Wege durchs Œntal samt Rast, Proben, Verweisen und Rückkehr. |
 | `stueck-durchspielen.test.ts` | D894: „Der Eimer“ in zufälligen Reihenfolgen mit Neuladen, ab leeren und alten Spielständen; Abholen zahlt einmal. |

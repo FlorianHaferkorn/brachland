@@ -49,6 +49,8 @@ interface Ortssteuerung {
   oeffne: () => void;
   kannOeffnen: () => boolean;
   schliesse: () => void;
+  /** D1782: Vor dem Gesprächsfeld läuft noch die Kamera. `true`, wenn die Taste sie beendet hat und damit verbraucht ist. */
+  ueberspringe?: () => boolean;
   fokus: ReturnType<typeof ortsFokus>;
   regentenPad?: {
     runter: (code: string, bereit: boolean) => 'abbrechen' | 'sperren' | undefined;
@@ -104,6 +106,13 @@ export class OrtsEingabe {
         return;
       }
       if (ort.fundAktiv()) return;
+      // Nur eine frische Taste: Die noch gehaltene Öffnungstaste überspringt nichts, die überspringende wählt nichts.
+      if (frisch && !e.altKey && !e.ctrlKey && !e.metaKey && ort.ueberspringe?.()) {
+        this.verbraucht.add(e.code);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       const aktionen = aktionenVon(e.code);
       const menue = e.code === 'Escape' || aktionen.includes('menue')
         || (CONTROLLER && e.code === 'Pad:B:tippen');

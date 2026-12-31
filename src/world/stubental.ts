@@ -4,6 +4,7 @@ import { ORTSPARAMETER } from '../spiel/zielort.js';
 import { MILBINGERKLAR_AN } from './echt.js';
 import { heileStimmung, STIMMUNG } from './stimmung.js';
 import { tageslicht, WOLKEN_VORGABE } from './tageslicht.js';
+import { datei } from './stubendatei.js';
 import { mulberry } from './wandschaden.js';
 
 export function stubenlicht(zeit: number, tag: number, geheilt: boolean) {
@@ -27,9 +28,7 @@ export function stubenlicht(zeit: number, tag: number, geheilt: boolean) {
 export async function ladeTalaufnahme(karte: THREE.CanvasTexture, nacht: number, signal: AbortSignal) {
   let bild: ImageBitmap;
   try {
-    const antwort = await fetch('/material/dorf-menueausblick.webp', { signal });
-    if (!antwort.ok) return;
-    bild = await createImageBitmap(await antwort.blob());
+    bild = await createImageBitmap(await (await datei('/material/dorf-menueausblick.webp', signal)).blob());
   } catch {
     // Noch nicht erzeugt, offline, ungültiges Bild oder Raum bereits geschlossen.
     return;

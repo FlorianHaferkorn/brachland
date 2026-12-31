@@ -173,6 +173,7 @@ owns: *.ts, *.tsx
 | `world/wolfkontakt.ts` | D1057 · K7-Nahnetz. Verformte Hautstelle und starr mitgedrehter Vergleichspunkt, Rig vor der zweiten Führung, Abstand von Fell, Haut und Krallen. Haut und Kralle auch im Folgebild. Höhenprobe und Doppelanker getrennt. Gleiche Krallenecke bei ±0,1 mm. Nur mit `?gangprobe=1&krallenfrei=1` im freien Schwung den Zehenhub seit dem Aufsetzen der jeweiligen Pfote im gepackten Welt-Walk auf die schleifende Spitze übertragen. |
 | `world/pfotenhalt.ts` | D845 · Stehende Pfoten halten ihren Ort in der Welt; wird der Körper weggezogen, setzt das Tier nach. D859: Läufe behalten beim Überblenden ihre Länge. |
 | `world/haarzug.ts` | D859, D972, D1046 · Licht im Pelz (`streulicht`, nur wenn das Material es nennt); Haarkarten beim Laden aus Wurzeln aufziehen, im Spiel über mehrere Bilder verteilt (`ziehHaareSanft`) und vor allem anderen gezeichnet; `packe` nutzen die Bauwerkzeuge unter `../tools/tiere/`. |
+| `world/gebrauch.ts` | D1762 · Gebrauchsspuren der eingerichteten Räume aus dem Seed: Verzug von Wänden, Decke und Boden samt allem, was daran steht; krumme Bretter; Schmutz, Ruß, Staub und Abrieb nach dem Ort im Raum; Brettscans aus `haus6`; rostige Nägel; blinde Scheibe; Karte, Kalender, Zettel und Zeichnung als gealtertes Papier. |
 | `world/fellschmutz.ts` | D1052 · Schlamm an Pfoten und Schnauze des befallenen Tiers als Faktor auf die Fellfarbe, nach Höhe in der Bindehaltung; geht beim Reinigen mit dem Befall ; D1056: nasses Fell um die Wunde (`beschmutze`, `schmutzAn`, `naesseAn`) |
 | `world/befallschwund.ts` | D845, D848, D970 · Befall bricht beim Reinigen in Brocken ab, die fallen, mit der tiefsten Ecke aufliegen und nach 12 s einsinken. |
 | `world/molch-bewegung.ts` | D763 · Myzelmolch als Gelenktier und seine Kampfclips. |
@@ -207,7 +208,7 @@ owns: *.ts, *.tsx
 | `kampf/kampfeingabe.ts` | D1511 · Knöpfe und Tasten in Absichten für Echtzeitkampf und freie Aktionen übersetzen. |
 | `ui/padHinweise.ts` | D1512 · Geräteabhängige Hinweise für Dialoge und Feldbuch. |
 | `ui/padListe.ts` | D1512 · Knopfwahl und Rückweg für Galerie und Ladefehler. |
-| `spieler/aktionsblick.ts` | D1514 · Orte und Funde nach Reichweite, Blick und freier Sicht auswählen. |
+| `spieler/aktionsblick.ts` | D1514 · Orte und Funde nach Reichweite, Blick und freier Sicht auswählen. D1749: freie Sicht für „Ansprechen“. |
 | `spieler/gamepad.ts` | D415: Gamepad API (Standardzuordnung): Knöpfe als `Pad:…`-Tastenereignisse am `window` (derselbe Weg wie Galerie und Touch-Knöpfe), Sticks über `padAchsen()`; radiale `totzone`, `Doppelknopf` (B tippen = Rolle, halten = Rennen), `ruck` (Stickruck = Zielwechsel). Schleife nur bei verbundenem Pad. Nicht an echten Geräten erprobt |
 | `spiel/zielort.ts` | Wählt die spielbare Ortsprobe und ergänzt ihre Parameter. `?ziel=<ort>` startet den Gang, `&zielkamera=1` die eingemessene Ansicht. Kamera und Abnahme verwenden dieselbe Ortsakte. |
 | `spiel/ortsakten.ts` | Vite-Katalog aller Ortsakten aus `tools/ort/` für den Offlinebetrieb. |
@@ -450,7 +451,7 @@ owns: *.ts, *.tsx
 | `bewohner/nachlauf.ts` | D1204 · Aufholen nach einem Halt auf der Spur des Fahrplans statt in der Luftlinie. Rein. |
 | `bewohner/gang.ts` | D864 · Schalter `BEWOHNER_AN`, `Tagesgang` je Figur, `LAGE` zwischen Szene und Oberfläche. |
 | `bewohner/benutzeBewohner.ts` | D864 · Einziger Anschluss für `main.tsx`: Uhr, Gespräch, Bemerkungen, Speichern. |
-| `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. |
+| `scenes/tagesfigur.ts` | D864 · Haken für `Mensch`: geht den Fahrplan, hält vor dem Brachgänger, trägt Eimer. Blick im Gespräch und im Ortsfenster (D1748). |
 | `scenes/vorladen.ts`, `scenes/bildarbeiter.ts` | D930 · Bilder im Nebenprozess aufbereiten und Programme für das wirkliche Zeichenziel übersetzen, damit Laden und erstes Zeigen nicht stocken. D1721 · Mit `?bildzeit=1` Wimpern der Nahfigur einmal im separaten Zeichenziel vorbereiten. |
 | `scenes/nahfigur.ts` | D920 · Feines Modell eines Bewohners erst in der Nähe laden, an dasselbe Skelett binden und gegen das leichte tauschen, ohne Sprung in der Bewegung. |
 | `scenes/Wassereimer.ts` | D864 · Zwei Blecheimer mit blauem Garn, ein Netz, ein Material. |
@@ -478,11 +479,19 @@ owns: *.ts, *.tsx
 | `world/norduferboot.ts` | D646 · Kahn und Werksspind im Schuppen, geschlossen und nach Entnahme. |
 | `ui/Stube.tsx` | Raum hinter dem Ortsfenster (D242): eigener Canvas mit dem Raum aus `world/stube.ts`, Fenster- und Glutlicht, Bewohner in seiner Weltgestalt; Welt steht still. `?stube=<ortId>` |
 | `ui/Stubenbild.tsx` | D1655 · Aufbau und Freigabe der Raumgruppe im offenen Fenster, Stadel nur bei Änderungen neu zeichnen. |
+| `ui/einblick.ts` | D1782 · Ablauf beim ersten Öffnen: weiter Blick, heranfahren, dann das Gesprächsfeld; einmal je Spieltag, jederzeit abbrechbar. |
+| `ui/Stubenmoebel.tsx` | D1745, D1762 · `?einrichtung=1`: Einrichtung der einfachen Stuben und Zufluchten und Himmelslicht aus Fensterfläche und offenem Tor, mit dem offenen Fenster geladen und danach freigegeben. |
+| `ui/stubenstart.tsx` | D1729 · `?stubenstart=1`: Raum und Person verborgen aufbauen, Programme nebenher übersetzen, dann zusammen zeigen; Frist 8 s, Abbruch, Ladefehler trifft nur die Person. |
 | `ui/Stubenspalte.tsx` | D1652–D1654 · Auswahl, Seiten mit vollem Wortlaut und feste Befehle im Ortsfenster. |
-| `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle. |
+| `world/stubenbild.ts` | D1646–D1655 · Kamera, Licht, Standorte und abbrechbares Nachladen der örtlichen Modelle; Entpacker für die im Bau gepackten GLB hinter `?stubenmodelle=1` (D1746). |
+| `world/hausrat.ts` | D1762 · Hausrat: je Gegenstandsart eine Funktion (Pritsche, Rucksack, Laterne, Ofen, Scheitholz, Tisch, Bank, Haken, Seil, Tasse, Papier, Fensterrahmen und rund 70 weitere), benutzt vom Torfstadel und von allen eingerichteten Räumen. Neue Stücke kommen hierher, nicht in einen Raum. |
+| `world/wandbelag.ts` | D1782 · Beläge für Innenräume mit echter Tiefe an den Bruchkanten: gestrichener Putz, Ölsockel, Kachelspiegel, Fliesenboden. Maße in m, Schäden als Liste, wiederverwendbar für jeden Raum. |
+| `world/wirtsstube.ts` | D1782 · Die Wirtsstube nach dem Zielbild, nur `?wirtsstube=1`; Maße aus `tools/raum/dorf-wirt.json`. Wird erst mit dem Schalter geladen. |
+| `world/stubeneinrichtung.ts` | D1745, D1762 · Möbel und Hausrat für Förster, Alte, Bursche, Magd, Tremmel und den Wart je nach Beruf und Leben, für die neun Zufluchten nach ihrem Ortstext; Bretterwände für Schuppen, Stadel und Blockhütte; nutzt Feldbett, Kiste, Stiefel und Modelle aus dem Bestand. |
+| `world/stubendatei.ts` | D1729 · Dateien des Stubenbilds holen, vorab bestellte einmal bereithalten. |
 | `world/stubenbau.ts` | D1646 · Werkstoffe und Holzmaserung, Geometrie zusammenfassen und freigeben. |
 | `world/stubenausstattung.ts` | D1646–D1648 · Raumhülle, Fenster, Tresen, Zapfanlage, kalte Esse und Werkbank. |
-| `world/stadellager.ts` | D1649, D1620 · Torfwand, Feldbett, Segeltuchrucksack, Stroh, Brettkiste und Petroleumlicht. |
+| `world/stadellager.ts` | D1649, D1620, D1762 · Torfwand und Aufstellung im Torfstadel; Feldbett, Rucksack, Stroh, Brettkiste und Petroleumlicht kommen aus `hausrat.ts`. |
 | `world/stubental.ts` | D1650, D1620 · Optionale Spielaufnahme hinter Fenster und Tor, gemaltes Ersatzbild und feste Mondnacht für die Rast. |
 | `ui/Stockanzeige.tsx` | Zwei Daumenknüppel, die dem Finger folgen statt in einer Ecke zu stehen — sichtbar nur, solange ein Finger liegt. Rückmeldung vom Gerät war „kein sichtbarer Stick“: Ohne Anzeige sieht man weder, wo der Stock angesetzt hat, noch ob der Finger noch greift. Liest einen Ref über `requestAnimationFrame`, `pointerEvents: none` (D89) |
 | `ui/Kampfanzeige.tsx` | Kampf-HUD für `?kampf=1`: eigenes Leben, Leben und Haltung des aufgeschalteten Ziels, kurze Meldung. Liest `KampfStand` per requestAnimationFrame, kein React-State je Bild. Legt Phase/Abstand als data-Attribut ab — das liest `tools/mess/kampf.mjs` |

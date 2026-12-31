@@ -33,12 +33,34 @@ const dreheZu = (ist: number, soll: number, schritt: number) => {
 };
 /** So weit neben der Bildmitte steht, wer angesprochen ist: Der Brachgänger verdeckt ihn sonst. */
 const NEBEN = 0.42;
+/** D1748: So weit in m steht die Person im Ortsfenster mindestens quer neben der eigenen Figur, höchstens um diesen Winkel. */
+const QUER = .7, NEBEN_HOECHSTENS = 1;
 /** Dreht den Blick beim Ansprechen weich zum Gegenüber, zur näheren Seite. */
-export function blickImGespraech(gier: number, von: { x: number; z: number }, dt: number): number {
-  const f = LAGE.gespraech === null ? undefined : LAGE.figuren.get(LAGE.gespraech);
+export function blickImGespraech(gier: number, von: { x: number; z: number }, dt: number,
+  f: { x: number; z: number } | null | undefined = LAGE.gespraech === null ? undefined : LAGE.figuren.get(LAGE.gespraech),
+  neben = NEBEN): number {
   if (!f) return gier;
   const d = Math.atan2(-(f.x - von.x), -(f.z - von.z)) - gier, zu = Math.atan2(Math.sin(d), Math.cos(d));
-  return gier + (zu - Math.sign(zu || 1) * NEBEN) * Math.min(1, dt * 4);
+  return gier + (zu - Math.sign(zu || 1) * neben) * Math.min(1, dt * 4);
+}
+/**
+ * D1748: Derselbe Blick im Ortsfenster. Nach dem Schließen geht er ruhig dorthin zurück, wo er vorher stand;
+ * wer dabei selbst schaut oder losgeht (`eigen`), behält seinen Blick.
+ */
+export function neuerOrtsblick() {
+  let vorher: number | null = null;
+  return (gier: number, von: { x: number; z: number }, dt: number, eigen: boolean): number => {
+    if (LAGE.ortsfenster) {
+      vorher ??= gier;
+      const wo = LAGE.ortsfenster.wo, weit = wo ? Math.hypot(wo.x - von.x, wo.z - von.z) : Infinity;
+      // Ganz nah weiter herum, sonst steht die eigene Figur vor der Person.
+      return blickImGespraech(gier, von, dt, wo, Math.max(NEBEN, Math.min(NEBEN_HOECHSTENS, Math.asin(Math.min(1, QUER / weit)))));
+    }
+    if (vorher === null) return gier;
+    const d = vorher - gier, rest = Math.atan2(Math.sin(d), Math.cos(d));
+    if (eigen || LAGE.gespraech !== null || Math.abs(rest) < .002) { vorher = null; return gier; }
+    return gier + rest * Math.min(1, dt * 4);
+  };
 }
 const BEIM_ABSTELLEN: readonly Taetigkeit[] = ['schoepfen', 'waschen', 'abstellen', 'schmecken', 'sitzen'];
 
@@ -62,7 +84,7 @@ export function useTagesgang(tag: Gang | undefined, id: string, figur: THREE.Obj
   if (!tag) return null;
   return (g: THREE.Group, dt: number) => {
     const jetzt = performance.now(), a = LAGE.fuehrung.get(id)?.(jetzt) ?? tag.jetzt(jetzt), l = lauf, s = spieler.current?.position;
-    const imGespraech = LAGE.gespraech === id;
+    const imGespraech = LAGE.gespraech === id || LAGE.ortsfenster?.id === id;
     const abstand = s ? Math.hypot(s.x - l.x, s.z - l.z) : Infinity;
     // Eine laufende Führung braucht ihren Weg bis zum Gespräch. Beim
     // Zuhören darf auch ein Fahrplanwechsel die Person nicht versetzen.

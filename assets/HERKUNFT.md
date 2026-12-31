@@ -27,6 +27,14 @@ Der Putz nutzt zwei separate WebP-Karten mit je 1024 × 1024 Pixeln (Setzung).
 | `stuben/leiter.glb` | [wooden_ladder](https://polyhaven.com/a/wooden_ladder) |
 | `stuben/putz.webp`, `stuben/putz-normal.webp` | [grey_plaster_02](https://polyhaven.com/a/grey_plaster_02), Rob Tuytel, 1 m je Kachel (D284) |
 
+`public/stuben/tuch/schlitten.glb`, `public/stuben/tuch/lappen.glb` und `public/stuben/tuch/wischtuch.glb` (D1782) sind eigene Stoffrechnungen aus
+`tools/stubenstoffe.py` (D1762, Blender 5.2, ohne fremde Vorlage). Gewebe und Farbe kommen erst im Spiel dazu.
+`public/stuben/raum/feuerstelle.glb`, `public/stuben/raum/fass.glb` und `public/stuben/raum/schlitten.glb` sind eigene Modelle aus `tools/stubenmodelle.py`
+(D1762, Blender 5.2); Form, Farbe, Relief und Rauheit sind gerechnet, ohne fremde Bilder.
+Aus denselben beiden Werkzeugen stammen für den Saal auf der Terrasse `public/stuben/raum/pritsche.glb`, `public/stuben/raum/stuhl.glb`,
+`public/stuben/raum/leiterstuhl.glb`, `public/stuben/raum/hocker.glb`, `public/stuben/raum/stiefel.glb` und `public/stuben/tuch/decke-hang.glb`,
+`public/stuben/tuch/decke-wirr.glb`, `public/stuben/tuch/gefaltet.glb`, `public/stuben/tuch/kissen.glb`, `public/stuben/tuch/mantel.glb`, `public/stuben/tuch/vorhang.glb`.
+
 `public/material/dorf-menueausblick.webp` entsteht bei Ausführung von `tools/menueausblick.mjs`
 als eigene Aufnahme aus der Œntaler Spielszene (D1620), Bergwiese und Fernland im
 Tageslicht. Die Quellen der Spielwelt gelten auch für diesen Ausschnitt, darunter
@@ -500,6 +508,8 @@ Felsen und Steine `rock_moss_set_01`, `rock_moss_set_02`; Moos `moss_01`; Pflanz
 
 - **Zielbilder** `docs/bilder/zielbild/raum-remise-am-steig.jpg`, `raum-terrasse-saal.jpg`, `raum-feldscheune-waldrand.jpg`, `raum-dorf-foerster.jpg`, `raum-almhuette.jpg`, `raum-blockstelle.jpg` und `raum-dorf-wirt.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe war ein eigener Text nach den Ortstexten, für Licht und Malweise dazu das eigene Zielbild des Wirtshauses, bei Förster, Almhütte und Blockstelle das der Remise, beim Wirt das der Försterstube. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 - **Zielbilder** `docs/bilder/zielbild/ort-wehr.jpg` und `ort-wehr-hinten.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text, je ein eigenes Spielbild vom Wehr für Lage und Größe und die eigenen Zielbilder des Flussvaters für Stimmung und Material, beim zweiten dazu das erste. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zielbild** `docs/bilder/zielbild/raum-saal-lang.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und das eigene Zielbild des kurzen Saals. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
+- **Zielbild** `docs/bilder/zielbild/raum-wehrkammer.jpg`: am 31.12.2026 mit dem Bildwerkzeug von OpenAI erzeugt. Vorgabe waren ein eigener Text und ein eigener erster Entwurf desselben Raums. Nur Vorlage; ausgeliefert ist davon nichts, und keine Textur stammt daraus.
 
 ## Dorfwirtshaus: Zielbild und Baustoffe (D1410, Stand 26.12.2026)
 

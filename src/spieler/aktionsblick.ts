@@ -6,6 +6,8 @@ import type { Oeffnung } from '../world/hausaufnahme.js';
 import type { Kollisionsfeld } from './kollision.js';
 
 export const AKTIONSBLICK_AN = schalterAn('aktionsblick');
+/** D1749: „Ansprechen“ nur bei freier Sicht. Vorgabe aus, Freigabe durch Flo. */
+export const SICHTKNOPF_AN = schalterAn('sichtknopf');
 /** Eine Tür öffnet den Raum. Die gleichnamige Figur behält ihre eigene Gesprächsaktion. */
 export const TUERAKTION = 'tuer/';
 /** Orts-ID, Eingang mit Präfix oder ungelesene Fundstelle. */
@@ -49,6 +51,31 @@ export function freieSicht(sicht: Sicht, von: Punkt, nach: Punkt): boolean {
     if (y <= boden || sicht.kollision.trifftKugel(x, y, z, r, boden)) return false;
   }
   return true;
+}
+
+/**
+ * D1749: Sieht die Spielfigur Kopf oder Brust der Person? Ganz nah gilt der Knopf immer, damit niemand hinter einem Tresen
+ * oder Zaun unansprechbar wird. Nicht `kampf/sichtlinie.ts`: Deren Kamerafrage hält Zäune für unendlich hoch.
+ */
+export function ansprechbar(sicht: Sicht, spieler: Punkt & { tiefer: number }, person: { x: number; z: number }): boolean {
+  if (Math.hypot(person.x - spieler.x, person.z - spieler.z) < A.immerAb) return true;
+  const auge = { x: spieler.x, y: spieler.y + A.augenhoehe - spieler.tiefer, z: spieler.z }, boden = sicht.boden(person.x, person.z);
+  return [A.kopfhoehe, A.brusthoehe].some(hoch => freieSicht(sicht, auge, { ...person, y: boden + hoch }));
+}
+
+/**
+ * D1749: Ein Stamm im Vorbeigehen soll den Knopf nicht flackern lassen. Wer ihn gerade hat (`gezeigt`), behält ihn, bis die
+ * Sicht `nachsichtS` Sekunden durchgehend verdeckt war. Freie Sicht zeigt ihn sofort; verdeckt erscheint er nie neu.
+ */
+export function neueNachsicht() {
+  let wer: string | null = null, zu = 0;
+  return (id: string, frei: boolean, gezeigt: NaheAktion, dt: number): boolean => {
+    if (frei) { if (wer === id) zu = 0; return true; }
+    if (gezeigt !== id) return false;
+    if (wer !== id) { wer = id; zu = 0; }
+    zu += dt;
+    return zu < A.nachsichtS;
+  };
 }
 
 type Ortsmarke = { id: string; tuer?: readonly [number, number, number]; position: readonly [number, number, number]; tag?: unknown };

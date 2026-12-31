@@ -1,4 +1,4 @@
-/** Rückt im Gespräch das Bild so, dass das Fenster weder Gegenüber noch Begleiter verdeckt (D825). Rechnung in `ui/gespraechsbild.ts`. */
+/** Rückt im Gespräch das Bild so, dass das Fenster weder Gegenüber noch Begleiter verdeckt (D825), ebenso im Ortsfenster (D1748). Rechnung in `ui/gespraechsbild.ts`. */
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -18,12 +18,13 @@ export function Gespraechsbild({ spieler, hoeheAn }: { spieler: React.RefObject<
   useFrame(({ camera, size }, dt) => {
     const kamera = camera as THREE.PerspectiveCamera;
     let soll = 0, sollWeite = 1;
-    const partner = LAGE.gespraech === null ? undefined : LAGE.figuren.get(LAGE.gespraech);
-    const fenster = partner && document.querySelector('[role="dialog"][data-knoten]')?.getBoundingClientRect();
+    const ort = LAGE.ortsfenster, wer = LAGE.gespraech ?? ort?.id ?? null;
+    const partner = LAGE.gespraech !== null ? LAGE.figuren.get(LAGE.gespraech) : ort?.wo;
+    const fenster = partner && document.querySelector(LAGE.gespraech !== null ? '[role="dialog"][data-knoten]' : '[role="dialog"][aria-labelledby="ort-dialog-titel"]')?.getBoundingClientRect();
     if (partner && fenster && spieler.current) {
       const s = spieler.current.position;
       const andere = [...LAGE.figuren, ...LAGE.begleiter]
-        .filter(([id, f]) => id !== LAGE.gespraech && Math.hypot(f.x - s.x, f.z - s.z) < DABEI_M)
+        .filter(([id, f]) => id !== wer && Math.hypot(f.x - s.x, f.z - s.z) < DABEI_M)
         .map(([, f]) => f)
         .sort((a, b) => Math.hypot(a.x - partner.x, a.z - partner.z) - Math.hypot(b.x - partner.x, b.z - partner.z));
       const spannen: Spanne[] = [];

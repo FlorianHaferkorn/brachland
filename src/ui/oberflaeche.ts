@@ -2,7 +2,35 @@
 export const OBERFLAECHE = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('oberflaeche') !== '0';
 
+/** D1729: Stube erst zeigen, wenn Raum und Person fertig sind. Vorgabe aus, Freigabe durch Flo. */
+export const STUBENSTART = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('stubenstart') === '1';
+
+/** D1746: Möbelmodelle der drei freigegebenen Räume auch im Bau zeigen, der sie packt. Vorgabe aus, Freigabe durch Flo. */
+export const STUBENMODELLE = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('stubenmodelle') === '1';
+
+/** D1747: Im Torfstadel liegt die Decke auf der Unterlage des Feldbetts, statt dass diese durchstößt. Vorgabe aus, Freigabe durch Flo. */
+export const FELDBETT = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('feldbett') === '1';
+
+/** D1748: Im Ortsfenster dreht sich der Blick zur Person wie im Gespräch und kehrt danach zurück. Vorgabe aus, Freigabe durch Flo. */
+export const ORTSBLICK = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('ortsblick') === '1';
+
+/** D1782: Wirtsstube nach `raum-dorf-wirt.jpg` mit weitem Blick beim Hereinkommen. Vorgabe aus, Freigabe durch Flo. */
+export const WIRTSSTUBE = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('wirtsstube') === '1';
+export const hatEinblick = (id: string | undefined): boolean => WIRTSSTUBE && id === 'dorf-wirt';
+
 /** D1646–D1655. Nur die drei freigegebenen Räume samt Ortswahl. */
 export function hatStubenbild(id: string | undefined): boolean {
   return OBERFLAECHE && (id === 'dorf-wirt' || id === 'dorf-schmied' || id === 'torfstadel');
 }
+
+/** D1745, D1762: Einrichtung der einfachen Stuben, des Warts und der Zufluchten bei gleicher Kamera. Vorgabe aus, Freigabe durch Flo. */
+export const EINRICHTUNG = typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('einrichtung') === '1';
+export const EINGERICHTET: readonly string[] = ['dorf-foerster', 'dorf-alte', 'dorf-bursche', 'dorf-magd', 'hof-tremmel',
+  'steinbruch-wart', 'almhuette', 'terrasse-saal', 'unterstand-mitte', 'remise-am-steig', 'schuppen-nordufer', 'blockstelle', 'feldscheune-waldrand', 'heustadel-graben', 'stadel-hangweg'];
+export const hatEinrichtung = (id: string): boolean => EINRICHTUNG && EINGERICHTET.includes(id);

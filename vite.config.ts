@@ -116,7 +116,7 @@ export default defineConfig({
         }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/stuben/'),
           handler: 'StaleWhileRevalidate',
-          options: { cacheName: 'brachland-stuben', expiration: { maxEntries: 11 } },
+          options: { cacheName: 'brachland-stuben', expiration: { maxEntries: 24 } },
         }, {
           urlPattern: ({ url }) => url.pathname.startsWith('/ortlicht/'),
           handler: 'CacheFirst',
