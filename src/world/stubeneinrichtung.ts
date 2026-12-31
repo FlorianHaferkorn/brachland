@@ -153,7 +153,7 @@ export const RAEUME: Record<string, Raumbau> = {
     yield; stelle(b, [.98, 0, -1.72], 0, () => tuerblatt(b, tisch, 1.72, .72));
     yield; laterne(b, .6, tisch, -1.72); yield; fernglas(b, 1.12, tisch, -1.56, .5); buecher(b, 1.5, tisch, -1.78, [0x4a5a45, 0x6b4a35, 0x8a7d62], .2);
     yield; stelle(b, [.86, 0, -.72], .3, () => kabeltrommel(b)); yield; stiefel(b, 1.575, -1.12, -.5);
-    yield; scheibenflicken(b, -1, 1, ['PA4187', 'HE2059', 'LA7312', 'PE845']); yield; pritsche(b, 2.12, -1.05, { farbe: 0x8d9a7c, saat: 1 });
+    yield; scheibenflicken(b, -1, 1, ['PA4187', 'HE2059', 'LA7312', 'PE845']); yield* pritsche(b, 2.12, -1.05, { farbe: 0x8d9a7c, saat: 1 });
     yield; rechts(() => { haken(b, -.75, .1, 1.72, 3); mantel(b, -.28, 1.72, .92, 0x6a7356); seil(b, .06, 1.72, .11); karte(b, .6, 1.34); gehoern(b, .36, 1.78, 1.1); gehoern(b, .62, 1.8, 1.25); gehoern(b, .9, 1.78, 1); });
     return [['kiste', .42, 0, -1.72], ['kiste', .42, KISTE, -1.72, .06], ['kiste', 1.31, 0, -1.72], ['kiste', 1.31, KISTE, -1.72, -.05]];
   },
@@ -162,7 +162,7 @@ export const RAEUME: Record<string, Raumbau> = {
     hinten(() => { nagel(b, 1.35, 2.2); aushang(b, .14, 1.55, .2, .26, 'zeichnung', 12, .05); }); yield; rechts(() => nagel(b, -1.5 + RAUM.stube.t * .18, 2.2));
     yield; kommode(b, .88, -1.88); yield; radkappe(b, .62, .8, -1.82, 0x7b8a4a); yield; for (const [i, f] of [0x6a4a2c, 0x74762f, 0x5a2f2a].entries()) glas(b, .96 + i * .12, .8, -1.94 + i % 2 * .07, f);
     yield; flaschenofen(b, 2.18, -.92); yield; topf(b, 2.12, .741, -.88);
-    yield; stelle(b, [.8, 0, -.78], .7, () => kabeltrommel(b)); yield; pritsche(b, 2.12, .72, { farbe: 0xc7aab6, saat: 2 });
+    yield; stelle(b, [.8, 0, -.78], .7, () => kabeltrommel(b)); yield* pritsche(b, 2.12, .72, { farbe: 0xc7aab6, saat: 2 });
     yield; schnur(b, [[1.35, 2.2, -2.1], [1.9, 2.13, -1.8], [2.52, 2.2, -1.5]]);
     yield; for (const [i, f] of [0x6f7446, 0x7d6a45, 0x5c6a3f, 0x84703f].entries()) { const u = i / 3; kraeuter(b, 1.5 + u * .85, 2.2 - .05 * Math.sin(Math.PI * (.15 + .7 * u)), -2.0 + u * .5, f); }
     yield; rechts(() => { wandbrett(b, .5, 1.8, .86); for (const [i, f] of [0x7a4a2a, 0x59602f, 0x8a6a3a, 0x4a3527, 0x6f7a3c, 0x8a4a35].entries()) glas(b, .18 + i * .125, 1.8, .11, f);

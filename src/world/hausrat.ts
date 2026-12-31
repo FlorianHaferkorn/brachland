@@ -65,13 +65,15 @@ export function huelle(b: Stubenbau, m: THREE.Material, [x, y, z]: Punkt, [rx, r
   return b.teil(m, bahn(raster?.[0] ?? (naht ? 64 : 96), raster?.[1] ?? (naht ? 20 : 48), punkt), 0, 0, 0);
 }
 /** `tief` senkt die Unterlage um 22 mm (D1747): Sie ist oben eben, die Decke darüber hängt zur Mitte durch und wurde durchstoßen. */
-export function feldbett(b: Stubenbau, tief = FELDBETT, saat?: number) {
+export function feldbett(...a: Parameters<typeof feldbettschritte>) { amStueck(feldbettschritte(...a)); }
+export function* feldbettschritte(b: Stubenbau, tief = FELDBETT, saat?: number): Generator<void, void> {
   const [p1, p2] = wurfphasen(saat);
   const leinen = b.stoff.clone();
   leinen.color.set(0xb7a58d);
   // Drei Scheren unter den Holmen. Füße liegen auf y = 0, Gelenke verbinden
   // die seitlich versetzten Streben. Die Leinwand hängt zur Mitte 25 mm durch.
   for (const x of [-.70, .11, .92]) {
+    yield;
     for (const s of [-1, 1]) {
       const t = x + s * .014;
       bogen(b, b.eisen, .014, [[t, .02, s * .305], [t, .448, -s * .35]]);
@@ -83,10 +85,12 @@ export function feldbett(b: Stubenbau, tief = FELDBETT, saat?: number) {
     b.walze(b.eisen, .11, .45, s * .35, .019, .019, 1.94).rotation.z = Math.PI / 2;
     b.walze(b.eisen, .11 + s * .95, .45, 0, .015, .015, .70).rotation.x = Math.PI / 2;
   }
+  yield;
   b.teil(leinen, bahn(12, 24, (u, v) =>
     [1.06 - 1.90 * u, .468 - .025 * Math.sin(v * Math.PI) * Math.sin(u * Math.PI), (v - .5) * .70]), 0, 0, 0).name = 'Bett';
   // Gesteppte Unterlage auf dem Tuch. Die Oberseite greift um wenige mm
   // in die tiefen Falten, damit an den Rändern kein Lichtspalt bleibt.
+  yield;
   const polster = b.kasten(leinen, .11, tief ? .454 : .476, 0, 1.89, .055, .695, .024);
   const p = polster.geometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -96,7 +100,9 @@ export function feldbett(b: Stubenbau, tief = FELDBETT, saat?: number) {
   }
   polster.geometry.computeVertexNormals();
   polster.name = 'Unterlage';
+  yield;
   huelle(b, leinen, [-.62, .592, .008], [.207, .093, .296], true);
+  yield;
 
   const wolle = b.stoff.clone();
   wolle.side = THREE.DoubleSide;
@@ -567,10 +573,10 @@ export function stiefel(b: Stubenbau, x: number, z: number, dreh: number) {
   });
 }
 /** Feldbett längs der rechten Wand, Kissen zum Fenster, Decke zum Raum. `feldbett` baut entlang x um die Mitte .11. */
-export function pritsche(b: Stubenbau, x: number, z: number, decke: Pick<Decke, 'farbe' | 'saat' | 'abnutzung'>) {
+export function* pritsche(b: Stubenbau, x: number, z: number, decke: Pick<Decke, 'farbe' | 'saat' | 'abnutzung'>): Generator<void, void> {
   const ab = b.gruppe.children.length;
-  stelle(b, [x, 0, z - .11], -Math.PI / 2, () => {
-    feldbett(b, true, decke.saat);
+  yield* stellschritte(b, [x, 0, z - .11], -Math.PI / 2, function* () {
+    yield* feldbettschritte(b, true, decke.saat);
     for (const o of b.gruppe.children.slice(ab)) if (o instanceof THREE.Mesh) {
       if (o.material.vertexColors) o.material.color.set(verschossen(decke.farbe, decke.abnutzung));
     }
