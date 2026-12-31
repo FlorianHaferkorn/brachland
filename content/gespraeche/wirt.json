@@ -321,7 +321,7 @@
               "sagt": "Hab ich es nicht gesagt! Einer hat nämlich auf die Gemeinde gewettet, um drei Runden. Der wischt mir jetzt eine Woche lang den Tresen."
             },
             {
-              "sagt": "Da, nehmen Sie das Glas mit dem Datum. Das hab ich im Keller gehabt, das Wasser ist noch von vor dem Stau. Nicht trinken, ich hab bloß das eine."
+              "sagt": "Da, nehmen Sie das Glas aus dem Keller. Das ist sauberes Quellwasser, noch von vor dem Stau. Die Frau am Werkstor sagt, ohne so was werden die Tiere nicht mehr gesund. Also nicht trinken!"
             }
           ]
         }
@@ -393,7 +393,7 @@
               "sagt": "Nein."
             },
             {
-              "sagt": "Also, eins noch. Wie das Wasser da war, hat die Pegelwartin jeden Tag eine höhere Zahl hingeschrieben, und bei mir war immer dieselbe Stufe nass."
+              "sagt": "Also, eins noch. Wie das Wasser da war, hat die Pegelwartin jeden Tag eine höhere Zahl hingeschrieben. Aber bei mir war immer dieselbe Stufe nass. Da stimmt was nicht."
             },
             {
               "sagt": "Nach Osten hinaus, an der Hangkante, da hängt eine Pegellatte an einem Laternenmast. Lesen Sie die einmal ab. Aber sagen Sie es dann mir und nicht denen drüben im Saal."
@@ -415,7 +415,7 @@
               "sagt": "Nein."
             },
             {
-              "sagt": "Also, wenn Sie eh unterwegs sind: Die Pegelwartin schreibt jeden Tag eine höhere Zahl an die Wand, und bei mir ist immer dieselbe Stufe nass."
+              "sagt": "Also, wenn Sie eh unterwegs sind: Die Pegelwartin schreibt jeden Tag eine höhere Zahl an die Wand. Aber bei mir ist immer dieselbe Stufe nass. Da stimmt was nicht."
             },
             {
               "sagt": "Nach Osten hinaus, an der Hangkante, da hängt eine Pegellatte an einem Laternenmast. Lesen Sie die einmal ab. Aber sagen Sie es dann mir und nicht denen drüben im Saal."
@@ -589,7 +589,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Das weiß ich nicht. Aber solange sie eine neue Zahl gehabt hat, sind am Abend alle gekommen."
+              "sagt": "Vielleicht, damit wir zusammenbleiben. Solange das Wasser gestiegen ist, sind am Abend alle zu mir gekommen. Da wollte keiner allein daheim sitzen."
             },
             {
               "sagt": "Sagen Sie es halt nicht gleich herum."
@@ -608,7 +608,7 @@
           ],
           "zeilen": [
             {
-              "sagt": "Das weiß ich nicht. Aber solange sie eine neue Zahl hat, kommen am Abend alle."
+              "sagt": "Vielleicht, damit wir zusammenbleiben. Solange das Wasser steigt, kommen am Abend alle zu mir. Da will keiner allein daheim sitzen."
             },
             {
               "sagt": "Sagen Sie es halt nicht gleich herum."
