@@ -70,15 +70,51 @@ export async function uebersetzeSpiegel(gl: THREE.WebGLRenderer, szene: THREE.Ob
   return () => { ziel.dispose(); rechner.dispose(); };
 }
 
+const SCHATTENSEITE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide } as const;
+/**
+ * Übersetzt die Programme der Schattenkarten vorab. three.js legt sie sonst erst beim Zeichnen an und hält dabei an: 0,6 s in der Wirtsstube,
+ * draußen vor der Tür (gemessen am 31.12.2026). Programme gelten je Schlüssel, nicht je Werkstoff. Darum genügt je Sorte ein eigener
+ * Tiefenstoff an einer Attrappe. Liefert das Aufräumen, erst nach dem ersten Schattenbild aufrufen: Bis dahin hält er das Programm im Vorrat.
+ */
+export function uebersetzeSchatten(gl: THREE.WebGLRenderer, szene: THREE.Scene, kamera: THREE.Camera): () => void {
+  const licht = new Set<boolean>(), sorten = new Map<string, THREE.Object3D>(), stoffe: THREE.Material[] = [];
+  szene.traverseVisible(o => { if (o instanceof THREE.Light && o.castShadow) licht.add(o instanceof THREE.PointLight); });
+  if (!licht.size) return () => {};
+  szene.traverse(o => {
+    if (!(o instanceof THREE.Mesh) || !o.castShadow) return;
+    const g = o.geometry as THREE.BufferGeometry;
+    for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) for (const punkt of licht) {
+      const eigen = (punkt ? o.customDistanceMaterial : o.customDepthMaterial) as THREE.Material | undefined, seite = m.shadowSide ?? SCHATTENSEITE[m.side], schwelle = m.alphaToCoverage ? .5 : m.alphaTest;
+      const sorte = JSON.stringify([punkt, eigen?.uuid, seite, schwelle > 0, m.map && [m.map.channel, m.map.colorSpace], m.alphaMap?.channel, o instanceof THREE.SkinnedMesh, o instanceof THREE.InstancedMesh, !!(o as unknown as THREE.InstancedMesh).instanceColor,
+        !!g.attributes.normal, !!g.attributes.tangent, g.morphAttributes.position?.length, g.morphAttributes.normal?.length]);
+      if (sorten.has(sorte)) continue;
+      const tiefe = eigen ?? Object.assign(punkt ? new THREE.MeshDistanceMaterial() : new THREE.MeshDepthMaterial(), { side: seite, alphaTest: schwelle, map: m.map, alphaMap: m.alphaMap });
+      if (!eigen) stoffe.push(tiefe);
+      sorten.set(sorte, Object.assign(Object.create(o) as THREE.Mesh, { material: tiefe, children: [] }));
+    }
+  });
+  // Wie im Schattenbild: in ein Ziel gezeichnet, also ohne Tonkurve.
+  const gruppe = new THREE.Group(), ziel = new THREE.WebGLRenderTarget(1, 1), vorher = gl.getRenderTarget();
+  gruppe.children = [...sorten.values()];
+  gl.setRenderTarget(ziel); try { gl.compile(gruppe, kamera, szene); } finally { gl.setRenderTarget(vorher); ziel.dispose(); }
+  return () => { for (const s of stoffe) s.dispose(); };
+}
+
+/** `compileAsync` wartet je Werkstoff nur auf das zuletzt angelegte Programm. Hier auf alle, sonst hält das erste Bild auf die übrigen an. */
+export async function alleProgrammeBereit(gl: THREE.WebGLRenderer, abbruch: AbortSignal) {
+  const offen = () => (gl.info.programs as unknown as { isReady(): boolean }[] | null)?.some(p => !p.isReady());
+  while (!abbruch.aborted && offen()) await new Promise(ok => setTimeout(ok, 16));
+}
+
 /** Sitzt in der Leinwand und schaltet die Stufen weiter. */
 export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: Stubenmeldung; stufe: Stubenstufe; setze: (s: Stubenstufe) => void; gezeigt?: boolean }) {
   const { gl, scene, camera, invalidate } = useThree();
-  const bilder = useRef(0), werfer = useRef<THREE.Mesh[][]>(null);
+  const bilder = useRef(0), werfer = useRef<THREE.Mesh[][]>(null), tiefen = useRef<() => void>(null);
   useEffect(() => {
     const abbruch = new AbortController();
-    const programme = async () => { const raeume = await uebersetzeSpiegel(gl, scene); try { if (!abbruch.signal.aborted) await uebersetze(gl, scene, camera, scene, null); } finally { raeume(); } };
+    const programme = async () => { const raeume = await uebersetzeSpiegel(gl, scene); try { if (!abbruch.signal.aborted) { const fertig = uebersetze(gl, scene, camera, scene, null); tiefen.current = uebersetzeSchatten(gl, scene, camera); await fertig; await alleProgrammeBereit(gl, abbruch.signal); } } finally { raeume(); } };
     void warteAufStube(meldung, programme, abbruch.signal).then(ok => { if (ok) setze('zeichnet'); });
-    return () => abbruch.abort();
+    return () => { abbruch.abort(); tiefen.current?.(); tiefen.current = null; };
   }, [meldung, gl, scene, camera, setze]);
   useEffect(() => { if (stufe !== 'baut' && stufe !== 'ruht') invalidate(); }, [stufe, invalidate]);
   // Beim Eintreten erst verborgen neu zeichnen: Im alten Bild steht die Kamera noch am letzten Platz.
@@ -88,7 +124,7 @@ export function Stubentor({ meldung, stufe, setze, gezeigt = true }: { meldung: 
     if (stufe !== 'zeichnet') return;
     const sorte = (werfer.current ??= teileSchattenwerfer(scene)).pop();
     if (sorte) for (const o of sorte) o.castShadow = true;
-    else if (bilder.current++ >= VERBORGENE_BILDER) { setze(gezeigt ? 'offen' : 'ruht'); return; }
+    else if (bilder.current++ >= VERBORGENE_BILDER) { tiefen.current?.(); tiefen.current = null; setze(gezeigt ? 'offen' : 'ruht'); return; }
     invalidate();
   });
   return null;

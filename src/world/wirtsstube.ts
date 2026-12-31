@@ -201,7 +201,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean, lebend
   const [sx, sz, sw] = [-1.43, 1.12, .22] as const;
   stelle(b, [sx, 0, sz], sw, () => { for (const [x, dreh] of [[-.16, -.07], [-.236, -.07]] as const) b.kasten(b.holz, x, .225, .205, .016, .43, .03, .003, 0xc9a777).rotation.z = dreh; for (const y of [.09, .13, .24, .28]) schnur(b, [[-.147, y, .19], [-.195, y + .004, .236], [-.243, y, .19], [-.195, y - .004, .17], [-.147, y, .19]]); });
   const plaetze: Platz[] = [
-    ['raum/stuhl', sx, 0, sz, sw], ['raum/stuhl', -.24, 0, 3.32, -1.6],
+    ['raum/stuhl', sx, 0, sz, sw], ['raum/stuhl', -.195, 0, 3.185, -1.6],
     ['tuch/lappen', 2.86, 1.955, R.kueche + .09, .2, 0x7d746a, { gewebe: 'leinen', grob: 1, muster: 3, streif: 0x6a3a34, flicken: 0x746b61, mass: [.8, .74, .8] }],
     ['tuch/wischtuch', .3, h, tz[1], 0, 0x7d6e60, { gewebe: 'leinen', grob: 1.1, muster: 3, streif: 0x7a3c34 }],
   ];

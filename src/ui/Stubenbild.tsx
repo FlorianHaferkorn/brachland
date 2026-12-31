@@ -7,9 +7,8 @@ import { baueStubenbild, raumdateien, richteEin, stelleStubenkamera } from '../w
 import type { Einblick } from './einblick.js';
 import { hatEinblick } from './oberflaeche.js';
 import { legeBereit } from '../world/stubendatei.js';
+import { naechstesBild } from '../world/stubenbau.js';
 
-/** Ein Bild des Spiels abwarten, im verdeckten Fenster höchstens 100 ms. */
-const naechstesBild = () => new Promise<void>(ok => { const uhr = setTimeout(ok, 100); requestAnimationFrame(() => { clearTimeout(uhr); setTimeout(ok, 0); }); });
 /** D1782: Die neue Wirtsstube kommt erst mit ihrem Schalter in den Speicher. */
 const ladeWirtsstube = () => import('../world/wirtsstube.js');
 export const ladeRaumVor = (id: string): void => { if (hatEinblick(id)) void ladeWirtsstube().then(m => legeBereit(m.WIRTSDATEIEN)); else legeBereit(raumdateien(id)); };

@@ -268,6 +268,8 @@ function Bewohner({ ortId, figur, blick, farben, ort, drehung, standhaltung, fer
   return <primitive object={scene} position={ort} rotation={[0, drehung + Math.PI, 0]} />;
 }
 
+/** Im Raum ist nichts anklickbar. Mit der üblichen Zeigeranmeldung wirft die Leinwand einen Fehler, wenn man weggeht, bevor sie steht. */
+const OHNE_ZEIGER = () => ({ enabled: false, priority: 0 });
 /** Raum und Person bauen sich verborgen auf: mit `?stubenstart=1`, in der neuen Wirtsstube und in eingerichteten Räumen. */
 const bautVerdeckt = (id: string) => STUBENSTART || hatEinblick(id) || hatEinrichtung(id);
 /** Diese Räume entstehen schon, wenn man vor der Tür steht; „Eintreten“ blendet sie nur noch ein. */
@@ -299,7 +301,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
   const tor = meldung && <Stubentor meldung={meldung} stufe={stufe} setze={setStufe} gezeigt={gezeigt} />;
   if (hatStubenbild(ort.id)) return (
     <div style={huelle} onClick={() => { if (einblick?.beende()) nah?.(); }}>
-      <Canvas key={ort.id} frameloop={steht ? 'never' : bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
+      <Canvas key={ort.id} events={OHNE_ZEIGER} frameloop={steht ? 'never' : bewohner ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }}
               onCreated={({ gl }) => {
                 // Setzung für die feste Nachtaufnahme. Die Flamme bleibt bei 10 cd,
                 // die kürzere Belichtung fängt die nahen Reflexe am Brenner ab.
@@ -319,7 +321,7 @@ export function Stube({ ort, standhaltung, tageszeit: jetzt, gezeigt = true, spi
   return (
     <div style={huelle}>
       {/* Die Schattenart ausdrücklich: Bei bloßem `shadows` setzt three.js sie erst im ersten Bild um, und der ganze Vorlauf übersetzt für die falsche (31.12.2026). */}
-      <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : ruht ? 'demand' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
+      <Canvas events={OHNE_ZEIGER} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 1.5]} frameloop={steht ? 'never' : ruht ? 'demand' : 'always'} camera={{ fov: 52, near: 0.05, far: 40 }}
               gl={{ antialias: true }}
               onCreated={({ scene }) => { scene.fog = new THREE.Fog(S.dunst, 4, 14); scene.background = new THREE.Color('#0b0d0c'); if (!hatEinrichtung(ort.id)) meldung?.raumDa(); }}>
         <Raum spindOffen={spindOffen} art={ort.innen} id={ort.id} tageszeit={tageszeit} kalendertag={kalendertag} geheilt={geheilt} bewohner={bewohner} personDa={meldung?.personDa} raumDa={meldung?.raumDa} />
