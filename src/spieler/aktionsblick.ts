@@ -63,6 +63,21 @@ export function ansprechbar(sicht: Sicht, spieler: Punkt & { tiefer: number }, p
   return [A.kopfhoehe, A.brusthoehe].some(hoch => freieSicht(sicht, auge, { ...person, y: boden + hoch }));
 }
 
+/**
+ * D1749: Ein Stamm im Vorbeigehen soll den Knopf nicht flackern lassen. Wer ihn gerade hat (`gezeigt`), behält ihn, bis die
+ * Sicht `nachsichtS` Sekunden durchgehend verdeckt war. Freie Sicht zeigt ihn sofort; verdeckt erscheint er nie neu.
+ */
+export function neueNachsicht() {
+  let wer: string | null = null, zu = 0;
+  return (id: string, frei: boolean, gezeigt: NaheAktion, dt: number): boolean => {
+    if (frei) { if (wer === id) zu = 0; return true; }
+    if (gezeigt !== id) return false;
+    if (wer !== id) { wer = id; zu = 0; }
+    zu += dt;
+    return zu < A.nachsichtS;
+  };
+}
+
 type Ortsmarke = { id: string; tuer?: readonly [number, number, number]; position: readonly [number, number, number]; tag?: unknown };
 interface Blicklage extends Sicht {
   spieler: Punkt;

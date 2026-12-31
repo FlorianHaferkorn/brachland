@@ -3450,6 +3450,7 @@ export const AktionsblickDaten = z.object({
   kopfhoehe: z.number().positive(),
   brusthoehe: z.number().positive(),
   immerAb: z.number().positive(),
+  nachsichtS: z.number().positive(),
   quelle: z.string().min(1),
 }).strict().refine(b => b.wechselGrad < b.halbwinkelGrad, 'Der Blickwechsel muss im Blickfeld möglich bleiben');
 

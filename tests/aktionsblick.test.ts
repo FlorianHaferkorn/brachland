@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { AktionsblickDaten } from '../src/data/schema.js';
-import { AKTIONSBLICK_AN, ansprechbar, freieMarke, freieSicht, SICHTKNOPF_AN, waehleAktion } from '../src/spieler/aktionsblick.js';
+import { AKTIONSBLICK_AN, ansprechbar, freieMarke, freieSicht, neueNachsicht, SICHTKNOPF_AN, waehleAktion } from '../src/spieler/aktionsblick.js';
 import { baueKollision, SPIELER_RADIUS } from '../src/spieler/kollision.js';
 import type { Fundstelle } from '../src/spiel/fundstelle.js';
 import type { Weltdaten } from '../src/world/osm.js';
@@ -111,6 +111,20 @@ test('D1749: „Ansprechen“ nur bei Sicht auf Kopf oder Brust, unter 2 m immer
   equal(ansprechbar(wand(1.45), { ...ich, tiefer: .55 }, wer), false, 'geduckt hinter der Mauer');
   equal(ansprechbar(wand(3, -1), ich, { x: 0, z: -1.9 }), true, 'ganz nah');
   equal(ansprechbar({ kollision: frei, boden: (_, z) => z < -2 && z > -4 ? 3 : 0 }, ich, wer), false, 'hinter der Kuppe');
+});
+
+test('D1749: Ein Stamm im Vorbeigehen nimmt den Knopf nicht weg, eine halbe Sekunde Wand schon', () => {
+  const dt = 1 / 64, bilder = Math.round(A.nachsichtS / dt), n = neueNachsicht();
+  const zu = (anzahl: number, id = 'a', gezeigt: string | null = 'a') => Array.from({ length: anzahl }, () => n(id, false, gezeigt, dt));
+  equal(n('a', false, null, dt), false, 'verdeckt erscheint er nie neu');
+  equal(n('a', true, null, dt), true, 'frei sofort');
+  equal(zu(bilder - 1).every(Boolean), true, 'kurz verdeckt');
+  equal(n('a', true, 'a', dt), true);
+  equal(zu(bilder - 1).every(Boolean), true, 'freie Sicht setzt die Zeit zurück');
+  equal(n('a', false, 'a', dt), false, 'nach einer halben Sekunde weg');
+  equal(n('a', false, null, dt), false, 'und bleibt weg');
+  equal(n('b', true, null, dt), true);
+  equal(zu(bilder - 1, 'b', 'b').every(Boolean), true, 'die nächste Person hat ihre eigene Zeit');
 });
 
 function region(id: string) {

@@ -7,6 +7,9 @@
  * dazu der Abendweg zum Wirt ohne `?bewohner=1`: Auf Ringen von
  * 0,75 bis 6,75 m stehen Standplätze, auf denen die Spielfigur frei steht. Bestanden, wenn mindestens einer davon den Knopf
  * zeigt und zu Fuß von mindestens 12 m Entfernung her erreichbar ist (Schritte von 0,4 m, bergauf höchstens 40°). Ohne Bäume in Bewegung, Tiere und andere Personen.
+ *
+ * Dazu im Vorbeigehen: gerade Wege in 2,5 bis 6 m Abstand, gehend mit 60 Bildern je Sekunde. Gezählt wird, wie oft der Knopf
+ * unterwegs verschwindet und wiederkommt, ohne und mit Nachsicht.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -14,7 +17,8 @@ import { Bewohner, Region } from '../../src/data/schema.js';
 import { aufenthalt, aufStrecke, baueFahrplan, zumWirt } from '../../src/bewohner/tageslauf.js';
 import { TAG_SEKUNDEN } from '../../src/bewohner/uhr.js';
 import { masseAus } from '../../src/spiel/reviere.js';
-import { ansprechbar } from '../../src/spieler/aktionsblick.js';
+import { ansprechbar, neueNachsicht } from '../../src/spieler/aktionsblick.js';
+import { GEHEN } from '../../src/spieler/tempo.js';
 import { ladeGehwelt } from './wegsuche.js';
 
 type Punkt = readonly [number, number];
@@ -88,7 +92,30 @@ function erreichbar(m: Punkt, gut: readonly Punkt[]): boolean {
   }
   return false;
 }
+const AB = 7, BILD = 1 / 60;
+const darf = (p: Punkt, m: Punkt) => ansprechbar({ kollision: welt, boden: (x, z) => welt.hoehe([x, z]) }, { x: p[0], y: welt.hoehe(p), z: p[1], tiefer: 0 }, { x: m[0], z: m[1] });
+/** Flackern je Person: [Wege, Aussetzer ohne Nachsicht, mit Nachsicht, längste Zeit mit Knopf ohne Sicht]. */
+function vorbei(wo: Iterable<Punkt>): [number, number, number, number] {
+  let wege = 0, laengst = 0; const aus = [0, 0], tempo = GEHEN;
+  for (const m of wo) for (let r = 0; r < 8; r++) for (const seit of [2.5, 3.5, 4.5, 6]) {
+    const a = r * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), halb = Math.sqrt(AB * AB - seit * seit), sieht: boolean[] = [];
+    for (let l = -halb; l < halb; l += tempo * BILD) { const p: Punkt = [m[0] + c * l - s * seit, m[1] + s * l + c * seit]; if (!steht(p)) { sieht.length = 0; break; } sieht.push(darf(p, m)); }
+    if (!sieht.length) continue;
+    wege++;
+    const nachsicht = neueNachsicht();
+    [(frei: boolean) => frei, (frei: boolean, an: boolean) => nachsicht('p', frei, an ? 'p' : null, BILD)].forEach((regel, k) => {
+      let an = false, weg = false, blind = 0;
+      for (const frei of sieht) {
+        const neu = regel(frei, an);
+        if (an && !neu) weg = true; else if (!an && neu && weg) aus[k]++;
+        an = neu; blind = an && !frei ? blind + BILD : 0; laengst = Math.max(laengst, blind);
+      }
+    });
+  }
+  return [wege, aus[0], aus[1], laengst];
+}
 let rot = 0;
+const summe = [0, 0, 0, 0];
 for (const [wer, wo] of [...plaetze].sort()) {
   let frei = 0, sicht = 0, engster: { anteil: number; p: Punkt } = { anteil: 1, p: [0, 0] };
   const fehlt: string[] = [];
@@ -101,8 +128,11 @@ for (const [wer, wo] of [...plaetze].sort()) {
     const da = erreichbar(m, gut);
     if (!da) fehlt.push(`${m.map(v => v.toFixed(1))} (${gut.length} von ${stand.length} Standplätzen mit Knopf)`);
   }
+  const v = vorbei(wo.size > 12 ? [...wo.values()].filter((_, i) => i % Math.ceil(wo.size / 12) === 0) : wo.values());
+  for (const i of [0, 1, 2]) summe[i] += v[i];
+  summe[3] = Math.max(summe[3], v[3]);
   if (fehlt.length) rot++;
-  console.log(`${fehlt.length ? 'FEHLT' : 'ok   '} ${id} ${wer}: ${wo.size} Orte, Knopf auf ${Math.round(100 * sicht / Math.max(1, frei))} % der Standplätze, am engsten ${Math.round(100 * engster.anteil)} % bei ${engster.p.map(v => v.toFixed(0))}${fehlt.length ? ' · nicht erreichbar: ' + fehlt.slice(0, 4).join('; ') : ''}`);
+  console.log(`${fehlt.length ? 'FEHLT' : 'ok   '} ${id} ${wer}: ${wo.size} Orte, Knopf auf ${Math.round(100 * sicht / Math.max(1, frei))} % der Standplätze, am engsten ${Math.round(100 * engster.anteil)} % bei ${engster.p.map(v => v.toFixed(0))}${fehlt.length ? ' · nicht erreichbar: ' + fehlt.slice(0, 4).join('; ') : ''} · vorbei: ${v[0]} Wege, Aussetzer ${v[1]} → ${v[2]}`);
 }
-console.log(`${id}: ${plaetze.size - rot} von ${plaetze.size} Personen überall ansprechbar`);
+console.log(`${id}: ${plaetze.size - rot} von ${plaetze.size} Personen überall ansprechbar · ${summe[0]} Wege vorbei, Aussetzer ohne Nachsicht ${summe[1]}, mit ${summe[2]}, längste Zeit ohne Sicht ${summe[3].toFixed(2)} s`);
 process.exit(rot ? 1 : 0);

@@ -48,7 +48,7 @@ import { aufSteg, stegAmUnterstand } from '../world/bachsteg.js';
 import { mitBachplatz, type Bachplatz as Bachplatzbett } from '../world/bachplatz.js';
 import { ZAUNKREISE } from '../world/bachplatzbau.js';
 import { offenerFund, type Fundstelle } from '../spiel/fundstelle.js';
-import { TUERAKTION, AKTIONSBLICK_AN, ansprechbar, SICHTKNOPF_AN, freieMarke, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
+import { TUERAKTION, AKTIONSBLICK_AN, ansprechbar, SICHTKNOPF_AN, freieMarke, neueNachsicht, waehleAktion, type NaheAktion } from '../spieler/aktionsblick.js';
 import { stueckAktiv } from '../spiel/stueck.js';
 import { Bachplatz } from './Bachplatz.js';
 import { KRONENZEIT, kronenzweig } from '../world/kronenzweig.js';
@@ -4435,7 +4435,8 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick, sich
       [wirt.position[0], wirt.position[2]], wirt.blick ?? 0, i, gaeste.length);
   };
 
-  useSpielbild(({ camera }) => {
+  const nachsicht = useMemo(neueNachsicht, []);
+  useSpielbild(({ camera }, dt) => {
     const p = ziel.current?.position;
     if (BEWOHNER_AN) LAGE.waffe = !!kampf?.current && !kampf.current.waffeVerstaut;
     if (LAGE.ortsfenster) {
@@ -4474,7 +4475,8 @@ function Orte({ orte, ziel, onNah, hoeheAn, tageszeit = 0.39, kampf, blick, sich
       if (f && f.zu) continue;
       const [ox, oz] = f ? [f.x, f.z] : lage.current.get(o.id) ?? [o.position[0], o.position[2]];
       const d = Math.hypot(ox - p.x, oz - p.z);
-      if (d < beste && (!sicht || !auge || o.art !== 'bewohner' || ansprechbar({ kollision: sicht.kollision, boden: hoeheAn }, auge, { x: ox, z: oz }))) { beste = d; naechster = o.id; }
+      if (d < beste && (!sicht || !auge || o.art !== 'bewohner' 
+        || nachsicht(o.id, ansprechbar({ kollision: sicht.kollision, boden: hoeheAn }, auge, { x: ox, z: oz }), gemeldet.current, dt))) { beste = d; naechster = o.id; }
     }
     // Nur bei Wechsel melden: sonst ein setState je Bild, solange man dasteht.
     if (naechster !== gemeldet.current) { gemeldet.current = naechster; onNah(naechster); }
