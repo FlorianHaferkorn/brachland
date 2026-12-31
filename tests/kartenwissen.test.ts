@@ -10,14 +10,13 @@ const region = lies('content/regions/oental.json'), welt = entpackeWelt(lies('pu
 const meter = (a: readonly number[], b: readonly number[]) => Math.hypot((a[0] - b[0]) * 111_320, (a[1] - b[1]) * 111_320 * Math.cos(a[0] * Math.PI / 180));
 
 test('Ohne Blatt im Beutel bleibt die Karte, wie sie war', () => {
-  assert.deepEqual(kartenwissen({}, region, 470), { zeichnungen: [], pegel: [] });
-  assert.deepEqual(kartenwissen({ 'flurkarte-west': 1, pegelbuch: 1 }, { id: 'fahlmoos' }, 470), { zeichnungen: [], pegel: [] });
+  assert.deepEqual(kartenwissen({}, region), { zeichnungen: [] });
+  assert.deepEqual(kartenwissen({ 'flurkarte-west': 1, pegelbuch: 1 }, { id: 'fahlmoos' }), { zeichnungen: [] });
 });
 
 test('Jedes Blatt bringt seine Zeichnung und seine Zeile in der Legende', () => {
-  const w = kartenwissen({ 'flurkarte-west': 1, pegelbuch: 1 }, region, 480);
-  assert.deepEqual(w.pegel, [499, 494, 489, 484]);
-  assert.deepEqual(wissenslegende(w).map(l => l.text), ['alter Almweg', 'Wasserstand 499 m, darunter alle 5 m']);
+  const w = kartenwissen({ 'flurkarte-west': 1, pegelbuch: 1 }, region);
+  assert.deepEqual(wissenslegende(w).map(l => l.text), ['alter Almweg', 'Wasser hinter dem Wehr']);
 });
 
 test('Der Almweg liegt auf den Wegen der Welt und endet am Oberstollen, das Kreuz auf dem Weg', () => {
@@ -28,13 +27,19 @@ test('Der Almweg liegt auf den Wegen der Welt und endet am Oberstollen, das Kreu
   assert.ok(linie.some(p => name(p) === name(kreuz!)));
 });
 
-test('Die Höhenlinie trennt trocken von nass', () => {
+test('D1772: Das Pegelbuch zeichnet nur das Wasser hinter dem Wehr, Stadt und altes Dorf bleiben trocken', () => {
+  const { linie } = ZEICHNUNGEN.find(z => z.gegenstand === 'pegelbuch')!;
+  assert.deepEqual(linie[0], linie.at(-1), 'geschlossener Umriss');
+  const wehr = lies('content/fragmente/stauwehr.json').ort as number[];
+  // Der Förchenbach fließt hier nach Osten: Der Stau reicht vom Wehr nach Westen, nicht bachabwärts.
+  assert.ok(linie.every(p => p[1] < wehr[1] + .0004 && meter(p, wehr) < 400));
+  for (const f of ['kirchturm', 'tuer-im-schlamm', 'alter-tresen'])
+    assert.ok(linie.every(p => meter(p, lies(`content/fragmente/${f}.json`).ort) > 250), f);
+});
+
+test('Die Höhenlinie trennt hoch von tief', () => {
   // Ein Loch in der Mitte: vier Strecken als Raute um die Zelle, auf halber Höhe.
   assert.equal(hoehenlinie([[2, 2, 2], [2, 0, 2], [2, 2, 2]], 1).length, 4);
   assert.deepEqual(hoehenlinie([[0, 2], [0, 2]], 1), [[.5, 0, .5, 1]]);
   assert.deepEqual(hoehenlinie([[2, 2], [2, 2]], 1), []);
-  const enklave = region.enklave.ort, linien = hoehenlinie(welt.hoehen, region.flutlinie), n = welt.hoehen.length;
-  assert.ok(linien.length > 500);
-  const [sued, west, nord, ost] = welt.bbox, zeile = Math.floor((nord - enklave[0]) / (nord - sued) * n), spalte = Math.floor((enklave[1] - west) / (ost - west) * n);
-  assert.ok(welt.hoehen[zeile][spalte] > region.flutlinie, 'Brannburg liegt trocken');
 });

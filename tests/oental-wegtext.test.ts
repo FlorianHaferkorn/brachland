@@ -89,7 +89,7 @@ test('Die Pegellatte führt zum Wirt zurück, auch wenn sie vor der Auftragsanna
   match(abschnitt(laden(vorherGelesen)).text, /Nehmen Sie.*Die letzte Kerbe.*an.*berichten Sie/i);
 
   const abgeholt: Spielstand = { ...gelesen, auftraege: { [kerbe.id]: 'abgeholt' } };
-  match(abschnitt(laden(abgeholt)).text, /Ostkante.*Westufer.*Stauwehr im Süden.*Werkstor.*südöstlich vom Wehr/);
+  match(abschnitt(laden(abgeholt)).text, /Ostkante.*Uferweg.*Fuß des Hangs.*Stauwehr im Süden.*Werkstor.*südöstlich vom Wehr/);
 });
 
 test('Das Werkstor und die Wehr-Aufträge lenken auch bei übersprungener Einführung vorwärts', () => {
@@ -122,7 +122,7 @@ test('Das Werkstor und die Wehr-Aufträge lenken auch bei übersprungener Einfü
   deepStrictEqual(abschnitt(fremd), abschnitt(folge));
   match(abschnitt({ ...folge, geheilt: ['flussvater'] }).text, /Flussvater ansprechen/);
   const fertig: Spielstand = { ...sieg, auftraege: { ...sieg.auftraege, [imStau.id]: 'abgeholt' } };
-  match(abschnitt(laden(fertig)).text, /Werkstor nach Nordwesten.*Westufer.*zurück zur Terrasse.*Saal.*Querholz/);
+  match(abschnitt(laden(fertig)).text, /Werkstor nach Nordwesten.*Uferweg.*Fuß des Hangs.*zurück zur Terrasse.*Saal.*Querholz/);
   const nachRast = laden({ ...fertig, talwandel: true });
   const heilweg: Spielstand = { ...nachRast, auftraege: { ...nachRast.auftraege, 'was-danach-waechst': 'angenommen' } };
   match(abschnitt(heilweg).text, /Magd.*Wart.*Wirt/);

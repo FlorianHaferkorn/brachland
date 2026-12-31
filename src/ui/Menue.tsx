@@ -99,8 +99,8 @@ function KartenReiter(p: MenueProps) {
     p.spieler[0], p.spieler[1], p.welt.bbox, region]);
 
   // D916: Flurkarte und Pegelbuch zeichnen ein, was auf ihnen steht.
-  const wissen = useMemo(() => kartenwissen(p.beutel, region ? REGIONEN.get(region) : undefined, p.welt.hoeheMin),
-    [p.beutel, region, p.welt]);
+  const wissen = useMemo(() => kartenwissen(p.beutel, region ? REGIONEN.get(region) : undefined),
+    [p.beutel, region]);
 
   const wegtext = p.wegtext ?? fahlmoosWegtext(p.region, p.besuchteOrte);
   if (OBERFLAECHE) return <Wanderkarte welt={p.welt} masse={regionsMasse(p.welt.bbox)} wegtext={wegtext}

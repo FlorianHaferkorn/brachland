@@ -65,7 +65,7 @@ beschwerlichen Lösungsweg ohne.“
 | Lohn | Tempo, und Rückwege werden zu Abkürzungen | eigene Fundstücke, die nur dort liegen; man ist „zu früh“ da |
 
 - **Weiche Tore:** Stärke der Gegner, Gelände und Wetter lenken; nichts sagt „hier noch nicht“.
-- **Harte Barrieren nur aus der Welt:** die Flut (Talboden), die Befallsgrenze (über 1.000 m hört es auf) und die
+- **Harte Barrieren nur aus der Welt:** das Stauwasser oberhalb des Wehrs, die Befallsgrenze (über 1.000 m hört es auf) und die
   Regionsübergänge (ADR-0014). Auch sie haben den beschwerlichen Weg, wo es die Geografie hergibt.
 - **Je Region:** ein Pflichtkern (Regent), drei Reinkultur-Orte in drei Himmelsrichtungen, und mindestens drei
   **verborgene Orte** mit eigenem Verhärteten, die niemand erwähnt — man findet sie über Gelände, Licht oder Fundstücke.
@@ -77,33 +77,43 @@ beschwerlichen Lösungsweg ohne.“
   (17,8 m Wasser, kurze Wände); Tauchzeug, Kletterzeug, Gleiter und Reittier heben die Grenze auf. Keines liegt beim
   Regenten und keines einfach herum: jedes hinter einem optionalen Boss, einem Rätsel oder einer Nebenaufgabe.
 
-## 4. Œntal: Flut und Enklave (D374, schliesst A-21 Punkt 2 und 3)
+## 4. Œntal: Stau, Unterstadt und Enklave (D374, geändert durch D1772)
 
-- **Die Flut kommt vom Stauwehr.** Der Flussvater staut die Œn; der Talboden unter der Wehrkrone ist abgesoffen.
-  `flutlinie` **499 m** (Wehrkrone, `content/orte`/Höhenraster; Arbeitswert, in den Regionsdaten festzuschreiben).
-  Unter 495 m stehen 1.314 von 2.033 Gebäuden: Das ist die versunkene Stadt.
-- **Die Enklave liegt auf der Hangterrasse** (x 650–750, z −280…−740, 505–525 m), über jeder Flutlinie, mit Blick
-  auf den gefluteten Talboden. Sechs Bewohner ziehen dorthin um; das alte Dorf ist geräumt.
-- **Die Milbinger Straße ist Brache in der Flutzone** (A-21 Option b): Wasserlinie, Schlamm, Treibgut; D346–D348
-  bleiben und bekommen die Flutspuren.
+> **D1772, Flo, 31.12.2026: Die Stadt ist trocken.** Sie liegt unterhalb des Wehrs, der Flussvater kann sie nicht
+> fluten. Es entfallen die versunkene Stadt, der Tauchweg zum Wehr ohne Kampf und die Insel mit der Kapelle.
+
+- **Überschwemmt ist nur das Tal oberhalb des Wehrs.** Der Flussvater steckt seit dem Frühjahr im Durchlass fest.
+  Treibholz hat sich an ihm verkeilt, das Wasser steht bis zur Krone und läuft über. Unterhalb kommt faules Wasser an.
+- **`flutlinie` 499 m** bleibt in den Regionsdaten als Stauziel am Wehr und als Grenze zwischen Hang und Talboden. Sie
+  ist kein Wasserstand für die ganze Region.
+- **Die Unterstadt ist verlassen und trocken**, mit dem Kirchturm als Ziel. 1.314 von 2.033 Gebäuden stehen unter
+  495 m. Schlamm liegt nur nah am Bach: Im Frühjahr ging ein Schwall durch, bevor der Durchlass zu war (Annahme).
+- **Die Enklave liegt auf der Hangterrasse** (x 650–750, z −280…−740, 505–525 m), mit Blick auf die leere Stadt. Die
+  Bewohner sind dorthin gezogen, das alte Dorf ist geräumt.
+- **Die Milbinger Straße ist Brache** (A-21 Option b), ohne Flutspuren.
+- **Herkunft des Flussvaters** (Flo, 31.12.2026: „Wels ist mutiert zu dem was er ist, da er zur falschen Zeit am
+  falschen Ort war als der Kollaps kam….irgendwie sowas“): ein gewöhnlicher Wels, den niemand gezüchtet oder eingesetzt
+  hat. **Annahmen, von Flo nicht ausdrücklich bestätigt:** Die Gemeinde baute das Wehr gegen Hochwasser, VERIDIA machte
+  ein Wasserwerk daraus. Mit dem Kollaps liefen die Symbionten aus den Filtern frei und wuchsen in ihn hinein; daher
+  trägt er VERIDIAs Protokoll. Er wuchs weiter, bis er im Frühjahr stecken blieb. Echte Welse werden rund 3 m lang und
+  bis etwa 80 Jahre alt. Seine 15 m sind eine benannte Abweichung (D398).
 - **Der Name** bleibt ⚠️ UNKLAR („Mildorf“ ist ein Echo von Mühldorf, die Region ist Brannenburg) — Vorschlag folgt
   mit der Ortsliste.
-- **Zeit:** 40–60 Jahre nach dem Kollaps gilt. Die Flut ist jung („seit dem Frühjahr“): der Flussvater hat das Wehr
-  erst jetzt geschlossen. „Achtzehn Jahre“ und „zwei Jahre“ in Fundtexten sind lokale Zeiten und werden beim
-  Überarbeiten der Texte gegen diese Linie geprüft.
+- **Zeit:** 40–60 Jahre nach dem Kollaps gilt. Der Stau ist jung („seit dem Frühjahr“). „Achtzehn Jahre“ und „zwei
+  Jahre“ in Fundtexten sind lokale Zeiten und werden beim Überarbeiten der Texte gegen diese Linie geprüft.
 
 **Folgen für die Erkundung:**
 
 | Ziel | Werkzeugweg | Beschwerlicher Weg |
 |---|---|---|
-| Flussvater am Wehr (Westufer; D380) | durch die versunkene Stadt schwimmen/tauchen, am verborgenen Kirchturm vorbei — ~~wenige Minuten~~ **„der Weg ohne Kampf“** (D411): länger als der Uferweg (1,9–2,4 km Wasser), keine Begegnung, der Kirchturm als Rast, Ankunft am Schieberhaus | **der Uferweg** (≈ 1,7 km, fast eben, trocken): drei Engstellen mit je einem Verhärteten oder Rudel, unterspülte Abschnitte (Schlamm kostet Ausdauer, Einsturz zwingt an den Hang), keine Zuflucht bis hinter das Wehr |
-| Reinkultur Nord (Absetzbecken) | mit Tauchzeug vom Abstieg durch die Flut ans Nordufer (1.079 m, kein Landgegner) | Hangweg über Feldscheune und Schuppen (1.082 m), dann 21 m ohne Werkzeug schwimmen — das Fundstück liegt auf dem Grund |
+| Flussvater am Wehr (Westufer; D380) | seit D1772 offen, der Tauchweg entfällt. Vorschlag: durch die Unterstadt, länger, mit Deckung und dem Kirchturm unterwegs | **der Uferweg** (≈ 1,7 km, fast eben): drei Engstellen mit je einem Verhärteten oder Rudel, keine Zuflucht bis hinter das Wehr |
+| Reinkultur Nord (Absetzbecken) | mit Tauchzeug auf den Grund des Beckens | Hangweg über Feldscheune und Schuppen (1.082 m), dann 21 m ohne Werkzeug schwimmen — das Fundstück liegt auf dem Grund |
 | Reinkultur West (Oberstollen, 963 m) | mit Kletterzeug die Stufe unter dem Grat | alter Almweg mit Lawinenstrich (2.097 m, 451 Höhenmeter) |
 | Reinkultur Süd (Saatkammer, 601 m) | mit Gleiter vom Westhang (Absprung um −896 / 916, 1.330 m Flug) — erst West, dann segeln | Uferweg über den Stadel am Hangweg, dann bergauf (1.856 m, 99 Höhenmeter) |
-| Kapelle auf der Insel, Kirchturm im Wasser | mit Tauchzeug (380 m Querung, 447 m vom Ufer) | erst der Flussvater: Das Wasser sinkt, beides fällt trocken |
+| Kapelle über dem Kalkbruch, Kirchturm der Unterstadt | keiner nötig | zu Fuß durch die Unterstadt, von Anfang an offen |
 
-Von der Terrasse selbst lässt sich nicht gleiten (höchstens 26 m über der Flutlinie); Gleiten gehört den Westhängen
-(D391). Die Westhälfte bekommt damit Zweck; die versunkene Stadt wird das Erkundungsgebiet des Kapitels.
+Von der Terrasse selbst lässt sich nicht gleiten (höchstens 26 m über dem Talboden); Gleiten gehört den Westhängen
+(D391). Die Westhälfte bekommt damit Zweck; die Unterstadt wird das Erkundungsgebiet des Kapitels.
 
 **Zugang zum Flussvater (Flo, 22.11.2026, D380):** Das Gelände gibt keinen Weg „über Flutgrund“ her — das Wehr liegt am
 Westufer, und von der Enklave führt ein trockener Uferweg hin (`BRACHLAND_Enklave_Lage_v2.md`). Entschieden: Der
@@ -111,12 +121,8 @@ Uferweg bleibt offen und **ist** der beschwerliche Weg; der Regent rückt nicht 
 früh vor dem Flussvater — das ist gewollt (siehe §6: besiegbar ohne Reinkulturen, das Tal fällt dann trocken, bleibt
 aber befallen).
 
-**Der Weg zum Flussvater, nachgeschärft (Flo, 22.11.2026, D411):** Der Wasserweg ist **keine Abkürzung** — er ist länger
-als der Uferweg und Wasser ist bei jedem ehrlichen Tempo langsamer (`BRACHLAND_Physik-Pruefung_v1.md` §4.1). Er heisst
-deshalb **„der Weg ohne Kampf“**: wer das Tauchzeug hat, schwimmt an der Oberfläche durch die versunkene Stadt, rastet am
-Kirchturm, taucht nur für das, was unten liegt, und kommt am Wehr von der Wasserseite an — am Schieberhaus, wo der
-Schlüssel liegt. Der Uferweg ist der kurze, harte Weg mit drei Engstellen. D380 gilt im Ziel (zwei Wege, keiner
-verschlossen, D374) und ändert sich in der Begründung: Der eine Weg kostet Kämpfe, der andere Zeit.
+~~**Der Weg zum Flussvater, nachgeschärft (Flo, 22.11.2026, D411):** „der Weg ohne Kampf“ durch das Wasser der
+versunkenen Stadt.~~ Entfallen mit D1772. Das Tauchzeug behält seinen Zweck am Absetzbecken.
 
 ## 5. Fraktionen und die drei Enden (D374)
 
@@ -152,17 +158,17 @@ Am Werksleib (Aschefeld) entscheidet der Brachgänger, was mit dem Protokoll ges
 0. **Der Weg nach Brannburg (D381).** Das Spiel beginnt draussen im Brachland, rund einen Kilometer von der Enklave.
    Man kämpft sich hin: Bewegung, erster Kampf, erstes Reinigen, erste Zuflucht, ein harter Gegner vor dem Tor. Das
    ist die Lehrstrecke — ohne Texttafeln, die Welt lehrt.
-1. **Ankunft auf der Terrasse.** Die Enklave misstraut der Marke. Unten liegt die versunkene Stadt.
+1. **Ankunft auf der Terrasse.** Die Enklave misstraut der Marke. Unten liegt die leere Unterstadt.
 2. **Das stehende Wasser.** Die Enklave will den Flussvater tot; der Mönch warnt. Erste Reinigung als Lehrstück.
 3. **Drei Reinkulturen in drei Richtungen**, in beliebiger Reihenfolge, je mit Werkzeugweg und beschwerlichem Weg.
-   Unterwegs: die drei Fraktionsfiguren, verborgene Orte, die versunkene Stadt.
-4. **Der Flussvater** im gefluteten Werk. Töten oder — mit vollständigem Satz Reinkulturen — reinigen. Danach ist er
+   Unterwegs: die drei Fraktionsfiguren, verborgene Orte, die Unterstadt.
+4. **Der Flussvater** im Durchlass des Wehrs. Töten oder — mit vollständigem Satz Reinkulturen — reinigen. Danach ist er
    ansprechbar: erstes Protokoll-Fragment.
-5. **Wandel.** Das Wasser sinkt (ein Weltzustand je Region), die versunkene Stadt fällt trocken und öffnet neue Orte.
+5. **Wandel.** Der Stau läuft ab (ein Weltzustand je Region), das Tal oberhalb des Wehrs fällt trocken, der Bach wird klar.
    Der Bote des Erbes kommt.
 
-Der Flussvater ist **ohne** Reinkulturen erreichbar und besiegbar (beschwerlicher Weg: töten). Das Tal fällt dann
-trocken, bleibt aber befallen; die Heilung der Region braucht die Reinkulturen. Auch das ist ein Zustand, mit dem
+Der Flussvater ist **ohne** Reinkulturen erreichbar und besiegbar (beschwerlicher Weg: töten). Der Stau läuft dann
+ab, das Tal bleibt aber befallen; die Heilung der Region braucht die Reinkulturen. Auch das ist ein Zustand, mit dem
 man weiterspielen kann.
 
 ## 7. Was daraus als Nächstes folgt

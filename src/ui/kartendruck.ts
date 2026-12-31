@@ -11,7 +11,7 @@ type Stift = CanvasRenderingContext2D;
 
 // Gestalterische Setzungen in Druckpixeln und sRGB.
 export const SCHLEIER = '#b3ada73d';
-export const TINTE = { blatt: '#81251f', pegel: '#26435a' };
+export const TINTE = { blatt: '#81251f' };
 export const FLAECHE: Record<Biom, string> = {
   wald: '#2c4023', wiese: '#b5a876', fels: '#988974', gebuesch: '#787a47',
   acker: '#b79b70', wasser: '#487fa4', moor: '#777657', industrie: '#9e917f',
@@ -386,11 +386,11 @@ function druckplatte(c: Stift, welt: Weltdaten, masse: Masse, a: Ausschnitt) {
   }
 }
 
-/** Auf der durchsichtigen Folie nur Wissen aus dem aktuellen Beutel. Die Pegellinien brauchen
- * denselben Höhenraster-Durchlauf wie die Druckplatte, daher nur beim Blattwechsel zeichnen. */
+/** Auf der durchsichtigen Folie nur Wissen aus dem aktuellen Beutel. Gezeichnet wird
+ * nur beim Blattwechsel. */
 function zeichneFolie(c: Stift, welt: Weltdaten, wissen: Kartenwissen, masse: Masse, a: Ausschnitt) {
-  if (!wissen.pegel.length && !wissen.zeichnungen.length) return;
-  const schluessel = JSON.stringify([a, wissen.pegel, wissen.zeichnungen.map(z => z.gegenstand)]);
+  if (!wissen.zeichnungen.length) return;
+  const schluessel = JSON.stringify([a, wissen.zeichnungen.map(z => z.gegenstand)]);
   let stand = folien.get(welt);
   if (stand?.schluessel !== schluessel) {
     const folie = c.canvas.ownerDocument.createElement('canvas');
@@ -466,7 +466,7 @@ export function zeichneWanderkarte(c: Stift, welt: Weltdaten, masse: Masse, mark
   c.globalCompositeOperation = 'source-atop';
   // Unbegangenes behält Relief und Grunddruck. Private Einträge nur im bekannten Teil.
   zeichneSchleier(c, a, punkte);
-  if (wissen.pegel.length || wissen.zeichnungen.length) {
+  if (wissen.zeichnungen.length) {
     c.save();
     c.beginPath();
     const r = UMKREIS * KANTE / a.breite;

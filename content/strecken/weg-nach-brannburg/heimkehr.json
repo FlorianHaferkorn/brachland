@@ -18,7 +18,7 @@
   "kerbeAbholen": "Berichten Sie dem Wirt, was auf der Pegellatte steht.",
   "werkstor": {
     "titel": "Von der Terrasse zum Werkstor",
-    "text": "Gehen Sie an der Ostkante der Terrasse hinunter und auf dem Uferweg am Westufer immer am Wasser entlang bis zum Stauwehr im Süden. Das Werkstor liegt ein Stück südöstlich vom Wehr. Sprechen Sie mit der Frau vor dem Tor."
+    "text": "Gehen Sie an der Ostkante der Terrasse hinunter und auf dem Uferweg immer am Fuß des Hangs entlang bis zum Stauwehr im Süden. Das Werkstor liegt ein Stück südöstlich vom Wehr. Sprechen Sie mit der Frau vor dem Tor."
   },
   "amWerkstor": {
     "titel": "Bei der Frau am Werkstor",
@@ -50,7 +50,7 @@
   },
   "heimkehr": {
     "titel": "Vom Werk wieder zum Saal",
-    "text": "Gehen Sie vom Werkstor nach Nordwesten zum Stauwehr und dann auf dem Uferweg am Westufer am Wasser entlang zurück zur Terrasse. Gegenüber vom Wirtshaus führt die Zufahrt zum Saal. Rasten können Sie am Pfahl mit dem Querholz."
+    "text": "Gehen Sie vom Werkstor nach Nordwesten zum Stauwehr und dann auf dem Uferweg am Fuß des Hangs entlang zurück zur Terrasse. Gegenüber vom Wirtshaus führt die Zufahrt zum Saal. Rasten können Sie am Pfahl mit dem Querholz."
   },
   "danachOffen": {
     "titel": "Was danach wächst",

@@ -509,7 +509,7 @@ const fragmentIds = new Set(fragmente.map((f: any) => f.id));
   if (!blaetter.success) schlecht.push(`kartenzeichnungen.json: ${blaetter.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ')}`);
   else for (const b of blaetter.data) {
     const g = gegenstaende.find((x: any) => x.id === b.gegenstand), r = regionen.find((x: any) => x.id === b.region);
-    if (g?.wirkung.form !== 'karte') schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist keine Karte`);
+    if (!['karte', 'schrift'].includes(g?.wirkung.form)) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' ist weder Karte noch Schrift`);
     if (!r || [...b.linie, ...b.kreuz ? [b.kreuz] : []].some(([la, lo]) => la < r.bbox[0] || la > r.bbox[2] || lo < r.bbox[1] || lo > r.bbox[3])) schlecht.push(`kartenzeichnungen.json: '${b.gegenstand}' liegt nicht in '${b.region}'`);
   }
   for (const s of schlecht) console.log(`  ✗ Fund ${s}`);
@@ -877,7 +877,7 @@ if (orte.length && existsSync(`public/world/${region.id}.json`)) {
     const flut: number | undefined = region.flutlinie;
     if (flut !== undefined) {
       if (flut <= welt.hoeheMin || flut >= welt.hoeheMax) meldeL(`${region.id}: Flutlinie ${flut} m liegt ausserhalb des Geländes`);
-      // Wer wohnt oder rastet, tut es über dem Wasser.
+      // D1772: Der Talboden darunter ist trocken, aber verlassen. Wer wohnt oder rastet, tut es am Hang.
       const nass = hiesige.filter((o: any) => hoehe(o.ort) <= flut);
       nass.forEach((o: any) => meldeL(`${o.id}: liegt auf ${hoehe(o.ort)} m unter der Flutlinie ${flut} m`));
       const unter = welt.gebaeude.filter((g: any) => hoehe(g.punkte[0]) < flut).length;
