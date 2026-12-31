@@ -49,17 +49,21 @@
       "auch": [
         "tasse",
         "krug",
-        "emailtasse"
+        "emailtasse",
+        "milchkrug",
+        "steinzeugtasse"
       ],
-      "stamm": "src/world/hausrat.ts#tasse",
+      "stamm": "src/world/hausrat.ts#becher",
       "varianten": [
-        "Maß",
-        "Farbe",
-        "Henkel ganz oder abgebrochen",
-        "Drehung",
-        "Höhe"
+        "Form: Email, Krug, Steinzeug, Band",
+        "Größe",
+        "Henkelrichtung"
       ],
       "alt": [
+        {
+          "wo": "src/world/hausrat.ts#tasse",
+          "grund": "Der gerade Becher steht in Saal und Remise. Ein Tausch ändert dort das Bild und braucht Flos Ja."
+        },
         {
           "wo": "src/world/hausrat.ts#laterneUndBecher",
           "grund": "Der Becher neben der Laterne ist mit ihr verbaut. Steht im Torfstadel ohne Schalter im Bild, ein Tausch würde ihn sichtbar ändern und braucht Flos Ja."
@@ -881,6 +885,21 @@
       "varianten": [
         "Ort",
         "Drehung",
+        "Farbe"
+      ],
+      "alt": [],
+      "fremd": []
+    },
+    {
+      "id": "blechkanne",
+      "auch": [
+        "teekanne"
+      ],
+      "stamm": "src/world/hausrat.ts#blechkanne",
+      "varianten": [
+        "Ort",
+        "Drehung",
+        "Größe",
         "Farbe"
       ],
       "alt": [],

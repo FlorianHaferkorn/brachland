@@ -729,16 +729,85 @@ export function lampenschirm(b: Stubenbau, x: number, y: number, z: number, r: n
   aussen.side = innen.side = THREE.DoubleSide;
   b.teil(aussen, form(0), x, y, z).name = 'Lampenschirm'; b.teil(innen, form(.004), x, y, z);
 }
+/** Punkt eines Gefäßprofils: Radius, Höhe, Abrieb (0 Kehle, 1 Kante), dazu die Farbe, wenn sie wechselt. */
+export type Profil = readonly (readonly [number, number, number, number?])[];
+/** Gedrehter Körper aus einem Profil, außen hoch und innen wieder hinunter. Abrieb und Farbe sitzen je Ecke, die Alterung (`patina`, `keramik`, `email`) liest sie. */
+export function gefaess(b: Stubenbau, m: THREE.Material, profil: Profil, farbe: number, f = 1, seg = 26) {
+  const g = new THREE.LatheGeometry(profil.map(([r, h]) => new THREE.Vector2(r * f, h * f)), seg), n = profil.length, c = new THREE.Color(), farben: number[] = [], uv = g.attributes.uv!;
+  for (let i = 0; i <= seg; i++) for (let j = 0; j < n; j++) { c.set(profil[j]![3] ?? farbe).toArray(farben, farben.length); uv.setXY(i * n + j, i / seg, profil[j]![2]); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3)); return b.teil(m, g, 0, 0, 0);
+}
+/** Gebogenes Rohr mit veränderlicher Stärke: Tüllen, Henkel. */
+export function rohr(b: Stubenbau, m: THREE.Material, punkte: Punkt[], dick: (t: number) => number, farbe: number, abrieb = .5, seg = 8) {
+  const kurve = new THREE.CatmullRomCurve3(punkte.map(p => new THREE.Vector3(...p))), lang = punkte.length * 4, g = new THREE.TubeGeometry(kurve, lang, 1, seg), p = g.attributes.position!, uv = g.attributes.uv!, c = new THREE.Color(farbe), farben: number[] = [];
+  for (let i = 0; i <= lang; i++) { const o = kurve.getPointAt(i / lang), d = dick(i / lang); for (let k = 0; k <= seg; k++) { const e = i * (seg + 1) + k; p.setXYZ(e, o.x + (p.getX(e) - o.x) * d, o.y + (p.getY(e) - o.y) * d, o.z + (p.getZ(e) - o.z) * d); uv.setXY(e, 0, abrieb); c.toArray(farben, e * 3); } }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(farben, 3)); return b.teil(m, g, 0, 0, 0);
+}
+/** Was sich in Metall und Glasur spiegelt: dunkler Raum, links das Fenster, oben die Lampe, vorn die offene Tür. Gerechnet, kein Bild. */
+export function raumspiegel(hell: number): THREE.DataTexture {
+  const W = 128, H = 64, d = new Float32Array(W * H * 4), v = new THREE.Vector3(), lampe = new THREE.Vector3(.15, .75, .5).normalize();
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const a = ((i + .5) / W - .5) * Math.PI * 2, e = ((j + .5) / H - .5) * Math.PI; v.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a));
+    const wand = .05 + .05 * Math.max(0, v.y), fenster = v.x < -.55 && Math.abs(v.z / v.x) < .5 && v.y > -.05 && v.y < .5 ? 2.6 * hell : 0, tuer = v.z > .7 && Math.abs(v.x / v.z - .2) < .22 && v.y > -.45 && v.y < .3 ? .8 * hell : 0, licht = 9 * Math.exp(-((1 - v.dot(lampe)) / .012));
+    d.set([wand * 1.25 + fenster * .86 + tuer + licht, wand + fenster * .95 + tuer * .92 + licht * .62, wand * .78 + fenster + tuer * .82 + licht * .27, 1], (j * W + i) * 4);
+  }
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+const gealtert = (art: Alterart, rau: number, metall: number, spiegel?: THREE.Texture) => { const m = stoff(0xffffff, rau, metall); m.userData.art = art; m.envMap = spiegel ?? null; return m; };
 /** Zapfsäule aus Zinn mit einem Hahn nach rechts, Fuß auf `y`. */
-export function zapfsaeule(b: Stubenbau, x: number, y: number, z: number, hoch = .66) {
-  const zinn = stoff(0x665a4c, .38, .42), griff = lack(b, 0x17130f, .3), f = hoch / .66; zinn.userData.art = 'zink' satisfies Alterart;
-  b.teil(zinn, new THREE.LatheGeometry([[0, 0], [.13, 0], [.134, .008], [.126, .02], [.086, .032], [.07, .048], [.052, .06], [.056, .085], [.062, .1], [.057, .118], [.05, .13], [.05, .33], [.06, .338], [.06, .35], [.05, .357], [.053, .4], [.07, .41], [.073, .425], [.068, .445], [.046, .485], [.03, .497], [.03, .512], [.037, .53], [.036, .56], [.022, .588], [.011, .597], [.013, .612], [.006, .63], [0, .636]].map(([r, h]) => new THREE.Vector2(r! * f, h! * f)), 28), x, y, z).name = 'Zapfsäule';
-  const h = y + .382 * f; bogen(b, zinn, .011 * f, [[x + .045, h, z], [x + .09, h, z], [x + .135, h, z]]); b.walze(zinn, x + .135, h, z, .019, .017, .05, 16); b.walze(zinn, x + .135, h - .045, z, .008, .011, .05, 12);
-  b.walze(zinn, x + .135, h + .035, z, .007, .009, .03, 10); b.teil(griff, new THREE.LatheGeometry([[0, 0], [.009, 0], [.013, .03], [.015, .06], [.011, .085], [0, .09]].map(([r, q]) => new THREE.Vector2(r!, q!)), 14), x + .137, h + .048, z);
+export function zapfsaeule(b: Stubenbau, x: number, y: number, z: number, hoch = .66, spiegel?: THREE.Texture) {
+  const zinn = gealtert('patina', .3, .8, spiegel), griff = lack(b, 0x17130f, .3), f = hoch, Z = 0x7a7063;
+  stelle(b, [x, y, z], 0, () => {
+    gefaess(b, zinn, [[0, 0, 0], [.206, 0, .2], [.213, .008, .7], [.213, .036, .7], [.207, .045, 1], [.15, .052, .1], [.141, .058, 0], [.139, .075, .5], [.13, .092, .6], [.117, .104, .7], [.12, .11, 1], [.118, .118, .9], [.106, .124, 0], [.108, .135, .1], [.12, .155, .6], [.125, .178, .9], [.121, .2, .7], [.108, .217, .1], [.108, .224, .8], [.101, .23, .7], [.097, .24, .1], [.096, .3, .5], [.095, .4, .5], [.096, .515, .3], [.097, .53, 0], [.108, .535, .9], [.112, .543, 1], [.108, .552, .8], [.099, .558, 0], [.1, .6, .4], [.107, .66, .4], [.117, .69, .1], [.136, .697, .8], [.142, .707, 1], [.14, .72, .9], [.128, .727, .1], [.123, .75, .5], [.106, .778, .7], [.076, .8, .3], [.062, .806, 0], [.066, .812, 1], [.062, .819, .5], [.047, .826, 0], [.048, .842, .3], [.066, .862, .6], [.075, .89, .9], [.07, .917, .8], [.05, .938, .5], [.024, .95, .1], [.013, .96, .1], [.018, .972, 1], [.014, .984, .8], [0, 1, 1]], Z, f, 36).name = 'Zapfsäule';
+    const h = .642 * f, arm: Profil = [[0, 0, 0], [.036, 0, 0], [.036, .012, .8], [.027, .02, .2], [.026, .075, .5], [.033, .08, 1], [.033, .09, 1], [.024, .097, .1], [.024, .14, .5], [.031, .146, 1], [.031, .155, .9], [.023, .162, .1], [.027, .19, .6], [.034, .2, .9], [.034, .235, .9], [.028, .243, 1], [0, .246, .8]];
+    const a = gefaess(b, zinn, arm, 0x4f4033, f, 16); a.rotation.z = -Math.PI / 2; a.position.set(.09 * f, h, 0); const hx = .09 * f + .217 * f;
+    rohr(b, zinn, [[hx, h - .015, 0], [hx + .003, h - .035, 0], [hx + .014, h - .062, 0]], t => .0125 - .0035 * t, 0x4f4033, .6);
+    const steg = gefaess(b, zinn, [[.016, 0, 0], [.018, .01, .9], [.011, .02, .1], [.011, .035, .5], [.017, .042, 1], [.012, .05, .3]], 0x4f4033, f, 12); steg.position.set(hx, h + .03 * f, 0);
+    b.teil(griff, new THREE.LatheGeometry([[0, 0], [.013, 0], [.0145, .004], [.012, .012], [.0165, .045], [.0205, .08], [.0195, .1], [.012, .113], [0, .117]].map(([r, q]) => new THREE.Vector2(r! * f * 1.35, q! * f * 1.35)), 16), hx, h + .075 * f, 0);
+  });
+}
+/** Bauchige Blechkanne mit Tülle nach −x, Deckel und Schlaufengriff. `kessel` ist der gerade Topf mit Drahtbügel. */
+export function blechkanne(b: Stubenbau, x: number, y: number, z: number, dreh: number, f = 1, spiegel?: THREE.Texture, farbe = 0x625a51) {
+  const blech = gealtert('patina', .32, .78, spiegel);
+  stelle(b, [x, y, z], dreh, () => {
+    gefaess(b, blech, [[0, .002, 0], [.104, 0, .1], [.112, .004, .8], [.113, .012, 1], [.108, .018, .2], [.107, .023, 0], [.119, .032, .4], [.127, .05, .5], [.13, .08, .6], [.13, .115, .6], [.128, .14, .6], [.123, .158, .7], [.112, .173, .4], [.1, .182, 0], [.101, .189, .1]], farbe, f, 34).name = 'Kanne';
+    gefaess(b, blech, [[.1, .186, 0], [.109, .188, .5], [.113, .193, 1], [.112, .2, 1], [.105, .204, .3], [.1, .204, 0], [.09, .208, .5], [.06, .214, .6], [.026, .219, .3], [.011, .221, 0], [.008, .229, .1], [.014, .235, .7], [.018, .244, 1], [.015, .254, 1], [0, .26, .9]], farbe, f, 34);
+    rohr(b, blech, ([[-.112, .062, 0], [-.142, .078, 0], [-.156, .115, 0], [-.165, .158, 0], [-.183, .19, 0], [-.203, .202, 0]] as Punkt[]).map(p => p.map(q => q * f) as Punkt), t => f * (.03 - .019 * Math.min(1, t * 1.25) + .004 * Math.max(0, t - .85) / .15), farbe, .6, 12);
+    rohr(b, blech, ([[.108, .158, 0], [.14, .178, 0], [.172, .21, 0], [.19, .218, 0], [.193, .203, 0], [.172, .176, 0], [.14, .15, 0], [.12, .138, 0]] as Punkt[]).map(p => p.map(q => q * f) as Punkt), () => .0062 * f, farbe, .8);
+  });
+}
+/** Trinkgefäße: gerade Emailletasse, bauchiger Milchkrug mit gemalter Blüte, Steinzeugtasse, Tasse mit Bändern. Henkel zeigt nach `dreh`. */
+export function becher(b: Stubenbau, x: number, y: number, z: number, art: 'email' | 'krug' | 'steinzeug' | 'band', dreh = 0, f = 1, spiegel?: THREE.Texture) {
+  const m = art === 'email' ? gealtert('email', .34, .05, spiegel) : gealtert('keramik', .26, 0, spiegel), innen = (r: number, h: number, farbe: number): Profil => [[r - .004, h - .002, .3, farbe], [r - .005, h - .02, 0, farbe], [r - .008, .012, 0, 0x3a2c20], [0, .01, 0, 0x33261b]];
+  stelle(b, [x, y, z], dreh, () => {
+    if (art === 'email') {
+      gefaess(b, m, [[0, .002, 1], [.048, .001, 1], [.0515, .004, .95], [.053, .012, .7], [.0525, .025, .36], [.0525, .05, .16], [.053, .08, .2], [.054, .096, .4], [.0545, .1, .5, 0x3a2a1e], [.0562, .103, .5, 0x2e2119], [.0555, .1065, .5, 0x2e2119], ...innen(.055, .106, 0x9a8a70)], 0xa6977e, f).name = 'Tasse';
+      rohr(b, m, ([[.052, .083, 0], [.074, .084, 0], [.083, .064, 0], [.076, .036, 0], [.052, .022, 0]] as Punkt[]).map(p => p.map(q => q * f) as Punkt), () => .0045 * f, 0x82735c, .42);
+    } else if (art === 'krug') {
+      const profil: Profil = [[0, .003, .6], [.034, .002, .9], [.0375, .004, .9], [.0365, .009, .2], [.041, .02, .1], [.0505, .038, .1], [.0535, .056, .15], [.051, .074, .1], [.045, .09, .05], [.0428, .1, .1], [.045, .111, .3, 0x8d8878], [.0475, .116, .8, 0x66655f], [.0472, .119, .9, 0x66655f], ...innen(.047, .119, 0xa3947c)], n = gefaess(b, m, profil, 0xa89b88, f); n.name = 'Tasse';
+      // Ausguss: Der Rand ist gegenüber dem Henkel ausgezogen.
+      const p = n.geometry.attributes.position!; for (let i = 0; i < p.count; i++) { const h = p.getY(i) / f, w = Math.max(0, -p.getX(i) / Math.max(1e-5, Math.hypot(p.getX(i), p.getZ(i)))) ** 9 * Math.max(0, (h - .085) / .034); p.setX(i, p.getX(i) - .016 * f * w); p.setY(i, p.getY(i) + .005 * f * w); }
+      n.geometry.computeVertexNormals();
+      rohr(b, m, ([[.044, .103, 0], [.063, .11, 0], [.079, .098, 0], [.078, .072, 0], [.064, .046, 0], [.05, .036, 0]] as Punkt[]).map(q => q.map(e => e * f) as Punkt), t => f * (.0052 + .0012 * Math.sin(t * Math.PI)), 0xa89b88, .2);
+      const r = (h: number) => { let i = 1; while (profil[i + 1]![1] < h) i++; const [a, u] = profil[i]!, [c, o] = profil[i + 1]!; return a + (c - a) * (h - u) / (o - u); };
+      // Blüte: jeder Pinseltupfer eine kleine Scheibe auf der Wölbung, nach vorn (+z).
+      const tupfer = (s: number, h: number, lang: number, breit: number, d: number, farbe: number) => { const w = Math.PI / 2 - dreh + s / .052, g = new THREE.CircleGeometry(1, 7).scale(lang * f, breit * f, 1).rotateZ(d), q = g.attributes.position!; for (let i = 0; i < q.count; i++) { const hh = h + q.getY(i) / f, ww = w - q.getX(i) / f / .052, rr = (r(hh) + .0007) * f; q.setXYZ(i, rr * Math.cos(ww), hh * f, rr * Math.sin(ww)); } g.computeVertexNormals(); const u = g.attributes.uv!; for (let i = 0; i < u.count; i++) u.setXY(i, 0, 0); const o = b.teil(m, g, 0, 0, 0); o.userData.ton = farbe; o.castShadow = true; };
+      const bluete = (s: number, h: number, g: number, z: number) => { for (let i = 0; i < z; i++) { const a = i / z * 6.283 + .3; tupfer(s + g * Math.cos(a), h + g * Math.sin(a), g * .62, g * .36, a, i % 2 ? 0x2c3d63 : 0x43577f); } tupfer(s, h, g * .3, g * .3, 0, 0x8a7a52); };
+      bluete(0, .05, .0118, 8); bluete(-.0215, .066, .0082, 6); bluete(.022, .063, .0072, 6); bluete(-.002, .08, .0066, 6);
+      for (const [s, h, d] of [[-.016, .05, .7], [-.012, .04, .4], [.013, .04, -.5], [.018, .05, -.8], [0, .034, 1.57], [.01, .074, .9], [-.012, .076, 2.2]] as const) tupfer(s, h, .0058, .0017, d, 0x33466a);
+    } else if (art === 'steinzeug') {
+      gefaess(b, m, [[0, .003, .5], [.044, .002, .9], [.047, .005, .8, 0x452717], [.0465, .012, .1, 0x382013], [.051, .028, .1], [.0545, .05, .1], [.0545, .07, .1], [.0515, .092, .1], [.049, .105, .1, 0x482919], [.0485, .114, .2, 0x382013], [.0505, .122, .6, 0x301c11], [.05, .1255, .7, 0x301c11], ...innen(.049, .125, 0x3a2215)], 0x54301e, f).name = 'Tasse';
+      rohr(b, m, ([[.049, .1, 0], [.069, .104, 0], [.082, .088, 0], [.079, .06, 0], [.066, .038, 0], [.051, .032, 0]] as Punkt[]).map(p => p.map(q => q * f) as Punkt), t => f * (.0066 - .0012 * t), 0x4c2c1c, .15);
+    } else {
+      const T = 0xa1978a, B = 0x3d5649, S = 0x2f463c;
+      gefaess(b, m, [[0, .003, .6], [.0455, .002, .9], [.0482, .006, .7], [.049, .014, .1], [.049, .0142, .1, 0x8a7b66], [.049, .017, .1, 0x8a7b66], [.049, .0172, .1], [.0495, .05, .05], [.0497, .066, .05], [.0497, .0662, .05, S], [.0497, .0695, .05, S], [.0497, .0697, .05, 0xa59472], [.0498, .079, .05, 0xa59472], [.0498, .0792, .05, B], [.0499, .0895, .05, B], [.0499, .0897, .05], [.05, .093, .05], [.05, .0932, .05, S], [.05, .0948, .05, S], [.05, .095, .05], [.0502, .118, .2], [.0508, .124, .6, 0x59503f], [.0502, .1275, .8, 0x59503f], ...innen(.05, .127, 0x9c8b72)], T, f).name = 'Tasse';
+      rohr(b, m, ([[.049, .103, 0], [.069, .106, 0], [.079, .088, 0], [.074, .058, 0], [.049, .042, 0]] as Punkt[]).map(p => p.map(q => q * f) as Punkt), () => .0054 * f, 0x857c6c, .15);
+    }
+  });
 }
 /** Schanktisch mit Kassettenfront zum Gast, Blechplatte mit blanker Kante. `felder`: Grenzen der Kassetten in x. `geflickt`: Dieses Feld ist mit einem fremden Brett ausgebessert. */
-export function theke(b: Stubenbau, [x0, x1]: [number, number], [z0, z1]: [number, number], h: number, felder: readonly (readonly [number, number])[], geflickt = -1, dunkel = 0xb98560) {
-  const zink = stoff(0x67625a, .32, .4), blank = stoff(0x8a867c, .26, .4), w = () => ton(b, dunkel, .72), mx = (x0 + x1) / 2, breit = x1 - x0, v = z1 - .05; zink.userData.art = 'zink' satisfies Alterart; blank.userData.art = 'zink' satisfies Alterart;
+export function theke(b: Stubenbau, [x0, x1]: [number, number], [z0, z1]: [number, number], h: number, felder: readonly (readonly [number, number])[], geflickt = -1, dunkel = 0xb98560, spiegel?: THREE.Texture) {
+  const zink = stoff(0x5a5147, .32, .4), blank = stoff(0x7a7368, .26, .4), w = () => ton(b, dunkel, .72), mx = (x0 + x1) / 2, breit = x1 - x0, v = z1 - .05; zink.userData.art = 'zink' satisfies Alterart; blank.userData.art = 'zink' satisfies Alterart; for (const m of [zink, blank]) m.envMap = spiegel ?? null;
   b.kasten(zink, mx, h - .016, (z0 + z1) / 2 - .001, breit, .032, z1 - z0 - .002, .008).name = 'Tresen';
   // Speckige Kante: Hier lehnen seit Jahrzehnten Ärmel, das Blech ist rund und blank.
   b.kasten(blank, mx, h - .0165, z1 - .006, breit - .012, .027, .012, .0055);

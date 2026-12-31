@@ -481,20 +481,37 @@ def mantel():
 
 
 def wischtuch():
-    """D1782. Wischtuch, zusammengeknüllt auf der Tresenkante abgelegt; ein Zipfel hängt vorn herunter. Ursprung: Oberkante der Platte an der Vorderkante."""
+    """D1782. Wischtuch, übereck auf dem Tresen zusammengeschoben; die vordere Ecke hängt als Zipfel über die Kante. Ursprung: Oberkante der Platte an der Vorderkante."""
     leere()
     koerper('platte', (0, .245, -.25), (1.4, .49, .5), rund=.006)
+    haufen, welle, eng, weit = .06, .30, .64, .80
+    # Kern unter dem Tuch: Was im Haufen an Lagen steckt, trägt die obere Lage.
+    for x, y, r in ((.03, .19, haufen), (-.09, .22, haufen * .62), (.13, .17, haufen * .55)):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=(x, y, 0), segments=20, ring_count=12)
+        k = bpy.context.object
+        k.scale = (1.25, .9, 1)
+        m = k.modifiers.new('stoss', 'COLLISION')
+        m.settings.thickness_outer, m.settings.cloth_friction = .004, 6
+    # Eine Hand schiebt von hinten, geht weg, das Tuch sackt.
+    k = koerper('hand', (0, .56, .09), (1.2, .04, .2), rund=.01)
+    k.modifiers['stoss'].settings.cloth_friction = 1
+    for bild, ort in ((8, (0, .56, .09)), (44, (0, .32, .09)), (46, (0, .32, .09)), (54, (0, .56, .6))):
+        k.location = ort
+        k.keyframe_insert('location', frame=bild)
 
     def form(x, y):
-        # Quer in Falten gerafft, längs gestaucht; die vordere Ecke zeigt nach unten.
-        c, s = math.cos(.62), math.sin(.62)
-        a, b = x * c - y * s, x * s + y * c
-        falte = .050 * math.sin(21 * a + 5 * b) + .028 * math.sin(33 * a - 9 * b + 1) + .03 * noise.noise(Vector((x * 7, y * 7, 4)))
-        zusammen = .50 + .22 * max(0, min(1, (b + .1) / .35))
-        return (a * zusammen + .015 * math.sin(9 * b), b * .80 + .055, .075 + falte * (1 if b > -.18 else .5))
-    o = bahn(.50, .62, .0115, form, 61)
-    falle(o, 46, steif=9., biegung=.35)
-    fertig(o, 'wischtuch', 3000, [], 61, .1, 4, .5)
+        # In Falten vorgelegt, vorn enger als hinten. Höhe der Falten so, dass die Tuchlänge stimmt.
+        c, d = math.cos(.55), math.sin(.55)
+        a, t = x * c - y * d, x * d + y * c + .06
+        f = max(0, min(1, (t - .03) / .22))
+        f = f * f * (3 - 2 * f)
+        e = eng + (weit - eng) * f
+        w = 2 * math.pi * a / (welle * (1 + .35 * noise.noise(Vector((a * 5, .3, 3.1))))) + 2.4 * f * noise.noise(Vector((a * 4, t * 7, 2)))
+        h = e * welle / math.pi * math.sqrt(1 / e - 1)
+        return (a * e + .05 * (f - .3) + .10 * t * (1 - f), t, .012 + h * (1 + math.sin(w)) + min(1, max(0, (t - .05) / .08)) * (haufen + .02))
+    o = bahn(.55, .55, .0115, form, 61, heil=True)
+    falle(o, 78, halt=lambda c: .015 < c.y < .045 and abs(c.x) < .05, steif=8., biegung=.8, masse=.8)
+    fertig(o, 'wischtuch', 3600, [], 61, .05, 8, .35)
 
 
 STUECKE = {'wischtuch': wischtuch, 'schlitten': schlitten, 'lappen': lappen, 'decke-hang': decke_hang, 'decke-wirr': decke_wirr, 'gefaltet': gefaltet, 'kissen': kissen, 'vorhang': vorhang, 'mantel': mantel}

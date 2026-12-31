@@ -171,7 +171,7 @@ export function rauschkarte(): THREE.DataTexture {
   return rausch = t;
 }
 
-export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'ziegel' | 'heu' | 'oel' | 'glasur' | 'fliese' | 'zink';
+export type Alterart = 'holz' | 'putz' | 'erde' | 'stoff' | 'lack' | 'metall' | 'papier' | 'matt' | 'ziegel' | 'heu' | 'oel' | 'glasur' | 'fliese' | 'zink' | 'patina' | 'keramik' | 'email';
 export interface Raumlage { mass: [number, number, number]; /** Mitte und halbe Größe des Fensters in der Rückwand. */ fenster: [number, number, number, number]; /** Flammen und Öfen: Ort und Stärke. */ russ: THREE.Vector4[]; /** 1 = üblich; kleiner in gepflegten Räumen. */ stark: number; /** Standort der Tür (x), von dort ist der Boden ausgetreten. */ tuer: number; /** Raummitte (x, z), wenn sie nicht im Ursprung liegt (D1782). `russ` und `tuer` zählen dann von hier. */ mitte?: [number, number]; /** Keine Laufspuren von Wasser an Wänden und Möbeln. */ trocken?: boolean; /** Was fest am Boden steht (x0, z0, x1, z1): Dort sammelt sich Schmutz und es wird dunkel. */ stand?: [number, number, number, number][] }
 
 const KOPF = /* glsl */`
@@ -196,7 +196,8 @@ const LAGE = /* glsl */`
   #ifdef TROCKEN
   if (aD.y < -.15 || (aEben && abs(vOrt.x - uTuer) < .56)) aD.y = 9.; // Nebenraum hinter der Rückwand, und die Schwelle dorthin.
   #ifdef ANSTRICH
-  // Bruchkanten stehen quer in der Wand, sind aber keine Raumecke.
+  // Bruchkanten stehen quer in der Wand, sind aber keine Raumecke; ebenso Unterseiten von Bögen und Simsen.
+  if (aEben && vOrt.y > .06 && uRaummass.z - vOrt.y > .1) aD = vec3(9.);
   if (!aEben && aBetrag.x > aBetrag.z && uRaummass.x - abs(vOrt.x) > .1) aD.y = 9.;
   if (!aEben && aBetrag.x <= aBetrag.z && vOrt.z + uRaummass.y > .1) aD.x = 9.;
   #endif
@@ -285,7 +286,7 @@ const ARTEN: Record<Alterart, string> = {
   // Eingewebt: 1 Kopfstreifen der alten Wolldecken, 2 Karo.
   vec2 k = abs(fract(vFaser / vec2(.17, .15)) - .5), s2 = smoothstep(vec2(.17), vec2(.13), k), s1 = smoothstep(vec2(.45), vec2(.47), k);
   float band = smoothstep(.10, .08, abs(abs(fract(vFaser.y / .62) - .5) - .16));
-  if (uMuster > 2.5) { float l = min(abs(abs(vFaser.x - .24) - .165), .4), f = smoothstep(.0065, .0045, l) + smoothstep(.003, .0015, abs(l - .013)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .75 * min(1., f)); } // 3: schmaler Webstreifen mit Begleitfäden, längs an beiden Kanten.
+  if (uMuster > 2.5) { float l = min(abs(abs(vFaser.x - .24) - .165), .4), f = smoothstep(.0085 + fwidth(l), .0075 - fwidth(l), l) + .8 * smoothstep(.0022 + fwidth(l), .0008, abs(l - .014)); diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .75 * min(1., f)); } // 3: schmaler Webstreifen mit Begleitfäden, längs an beiden Kanten.
   else if (uMuster > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .42 * s2.x) * (1. - .42 * s2.y), uStreif2, .55 * max(s1.x, s1.y));
   else if (uMuster > .5) diffuseColor.rgb = mix(diffuseColor.rgb, uStreif, .7 * band);
   float alt = smoothstep(.35, .8, .6 * aM.b + .4 * aG.a); vec3 fahl = vec3(dot(diffuseColor.rgb, vec3(.3, .5, .2))) * vec3(1.25, 1.12, .92);
@@ -323,7 +324,26 @@ const ARTEN: Record<Alterart, string> = {
   glasur: /* glsl */`
   // Glasur mit feinen Haarrissen, in den Rissen sitzt der Tee- und Küchendunst.
   float haar = aLinie(texture2D(uRausch, aq * 2.3 + .17).b, .012) * smoothstep(.45, .7, aM.a); aRiss = .5 * haar;
-  diffuseColor.rgb *= (.8 + .32 * aWolke) * (1. - .28 * haar); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.93, .8, .56), .55 * smoothstep(.4, .8, aG.a)); aNeig = .025 * (aM.rg - .5);`,
+  diffuseColor.rgb *= (.8 + .32 * aWolke) * (1. - .28 * haar); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.93, .8, .56), .55 * smoothstep(.4, .8, aG.a)); aNeig = .025 * (aM.rg - .5);
+  // Zum Rand der Kachel hin sitzt Dreck in der Fase (vFaser: -1 bis 1 über die Kachel).
+  float saum = max(abs(vFaser.x), abs(vFaser.y)) + .12 * (aF.b - .5) + .1 * (aM.a - .5); vec4 grob = texture2D(uRausch, aq * 2.9 + .6);
+  diffuseColor.rgb *= (.86 + .28 * grob.b) * mix(vec3(1.), vec3(.6, .53, .45), .7 * smoothstep(.86, 1.03, saum));`,
+  patina: /* glsl */`
+  // Altes Metall: in Kehlen dunkel angelaufen, an Kanten und Griffstellen blank (vFaser.y: 0 Kehle, 1 Kante).
+  vec4 pl = texture2D(uRausch, aq * 4.7 + .3), kr = texture2D(uRausch, vec2(aq.x * 23., aq.y * 8.)), pk = texture2D(uRausch, aq * 13. + .2);
+  float blank = smoothstep(-.1, 1.25, clamp(vFaser.y, 0., 1.) + .8 * (pl.b - .5) + .6 * (kr.b - .5) + .5 * (pk.b - .5));
+  diffuseColor.rgb *= mix(.38, 1.5, blank); float rost = smoothstep(.5, .85, .55 * pl.a + .45 * pk.a) * (1. - .8 * blank); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.08, .045, .026), .55 * rost);
+  aRost = .35 * rost + .2 * (1. - blank); aNeig = .06 * (pl.rg - .5) + .04 * (pk.rg - .5);`,
+  keramik: /* glsl */`
+  // Steinzeug: Glasur wolkig, Poren, am Rand und Fuß bis auf den Scherben abgestoßen.
+  vec4 pl = texture2D(uRausch, aq * 6.3 + .1), pk = texture2D(uRausch, aq * 21. + .4); float rau = clamp(vFaser.y, 0., 1.);
+  diffuseColor.rgb *= (.74 + .52 * pl.b) * (1. - .3 * smoothstep(.62, .75, pk.a)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.74, .6, .44), .45 * smoothstep(.35, .85, pl.a));
+  float ab = smoothstep(.98, 1.08, .75 * rau + .55 * pk.b + .25 * pl.a); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .075, .042), .75 * ab); aRost = .5 * ab; aNeig = .02 * (pl.rg - .5);`,
+  email: /* glsl */`
+  // Email auf Blech: Am Rand und Boden springt es ab, darunter Rost mit braunem Hof.
+  vec4 pl = texture2D(uRausch, aq * 5.1 + .6), pk = texture2D(uRausch, aq * 17. + .3), kr = texture2D(uRausch, aq * 41.); float rau = clamp(vFaser.y, 0., 1.);
+  float ab = .62 * rau + .4 * pl.b + .3 * pk.b + .14 * kr.b; diffuseColor.rgb *= .8 + .4 * pl.a; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.7, .46, .24), .8 * smoothstep(.55, .84, ab + .1 * (aM.b - .5)));
+  float loch = smoothstep(.86, .89, ab); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.035, .02, .014), vec3(.12, .052, .022), pk.a), loch); aRost = .85 * loch; aNeig = .02 * (pl.rg - .5) + .05 * loch * (kr.rg - .5);`,
   fliese: /* glsl */`
   // Matt getretener Zementboden: Auf dem Laufweg liegt der meiste Dreck, die Farben gehen dort zusammen.
   float gang = exp(-pow((vOrt.x - uTuer - .12 * sin(vOrt.z * 1.7)) / .48, 2.)); vec4 grob = texture2D(uRausch, aq.yx * 3.3 + .2); diffuseColor.rgb *= (.72 + .3 * aWolke) * (.72 + .56 * grob.b);
@@ -332,7 +352,7 @@ const ARTEN: Record<Alterart, string> = {
   // Blech ohne Rost: matte Höfe, dunkle Ränder von nassen Tassen, blank gewischte Bahnen.
   vec4 wisch = texture2D(uRausch, vec2(vOrt.x * .9, vOrt.z * 13.)), pl = texture2D(uRausch, aq * 5.1), kr = texture2D(uRausch, vec2(vOrt.x * 1.7 + vOrt.z * 6., vOrt.z * 31.));
   diffuseColor.rgb *= .5 + .3 * aF.b + .3 * wisch.b + .25 * pl.b; diffuseColor.rgb *= 1. + .8 * smoothstep(.84, .9, kr.a);
-  float fleck = smoothstep(.62, .74, .6 * pl.a + .4 * aM.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .055, .033), .6 * fleck); aRost = .3 * fleck; aNeig = .03 * (pl.rg - .5) + .025 * (wisch.rg - .5);`,
+  float fleck = smoothstep(.62, .74, .6 * pl.a + .4 * aM.b); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .055, .033), .42 * fleck); aRost = .3 * fleck; aNeig = .03 * (pl.rg - .5) + .025 * (wisch.rg - .5);`,
   matt: /* glsl */`
   diffuseColor.rgb *= .6 + .75 * aWolke; aNeig = .06 * (aM.rg - .5);`,
   papier: /* glsl */`
@@ -346,7 +366,7 @@ const ARTEN: Record<Alterart, string> = {
 export function altere(m: THREE.Material, art: Alterart, l: Raumlage, rausch: THREE.Texture, gewebe?: { karte: { value: THREE.Texture | null }; jeMeter: number; muster: number; /** Farbe von Streifen und Karo. */ streif?: number }) {
   if (m.userData.gealtert || !(m instanceof THREE.MeshStandardMaterial)) return;
   m.userData.gealtert = true;
-  const vorher = m.onBeforeCompile, foto = !!m.userData.foto, bruch = !!(m.userData.bruch || m.userData.heil), streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = art === 'holz' || art === 'stoff', russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
+  const vorher = m.onBeforeCompile, foto = !!m.userData.foto, bruch = !!(m.userData.bruch || m.userData.heil), streif = gewebe?.streif === undefined ? undefined : new THREE.Color(gewebe.streif), faser = ['holz', 'stoff', 'glasur', 'patina', 'keramik', 'email'].includes(art), russ = Array.from({ length: 3 }, (_, i) => l.russ[i] ?? new THREE.Vector4());
   const mitte = l.mitte ? ` vOrt -= vec3(${l.mitte[0].toFixed(3)}, 0., ${l.mitte[1].toFixed(3)});` : '';
   m.onBeforeCompile = function (s, r) {
     vorher.call(this, s, r);

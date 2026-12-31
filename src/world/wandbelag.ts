@@ -147,27 +147,32 @@ export interface Kachelung { feld: Rechteck; mass: P; fuge?: number; /** Fehlend
 /** Kachelspiegel in Mörtel. Wo eine Kachel fehlt, liegt das gekämmte Bett frei. */
 export function kachelspiegel(b: Stubenbau, st: { glasur: THREE.Material; bett: THREE.Material }, k: Kachelung, saat: number) {
   const { feld: [x0, y0, x1, y1], mass: [kb, kh], fuge = .003, ton = 0xe6d8b4 } = k, w = mulberry(saat ^ 0x5ca1e), D = .009, nx = Math.round((x1 - x0) / kb), ny = Math.round((y1 - y0) / kh), weg = new Set(k.fehlt.map(f => f.join())), fase = .0016;
-  belag(b, st.bett, () => 1, [x0, y0, x0 + nx * kb, y0 + ny * kh], PUTZDICKE - .012, { dick: .013, farbe: 0x8d857a });
+  belag(b, st.bett, () => 1, [x0, y0, x0 + nx * kb, y0 + ny * kh], PUTZDICKE - .012, { dick: .013, farbe: 0x6b6156 });
+  // Rundum quillt der Fugenmörtel unregelmäßig über den Anstrich, darin sitzt der Dreck vom Wischen.
+  const X = x0 + nx * kb, Y = y0 + ny * kh, quell: Fehlt = (x, y) => { const d = Math.hypot(Math.max(x0 - x, 0, x - X), Math.max(y0 - y, 0, y - Y)), innen = Math.min(x - x0, X - x, y - y0, Y - y); return Math.min(.002 + .014 * wertrauschen(x * 12 + saat, y * 12, 61) ** 2 + .006 * wertrauschen(x * 60, y * 60 + saat, 62) - d, .004 - innen); };
+  belag(b, st.bett, quell, [x0 - .03, y0 - .03, X + .03, Y + .03], PUTZDICKE, { dick: .0028, schraeg: .002, farbe: 0x665b4d, kante: 0x4b4236 }, .006).name = 'Fugenmörtel';
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const l = x0 + i * kb, u = y0 + j * kh, mx = l + kb / 2, my = u + kh / 2, feld: Rechteck = [fuge / 2 + fase - kb / 2, fuge / 2 + fase - kh / 2, kb / 2 - fuge / 2 - fase, kh / 2 - fuge / 2 - fase];
     const br = k.bruch?.find(f => f[0] === i && f[1] === j), farbe = new THREE.Color(ton).multiplyScalar(.8 + .2 * w()).lerp(new THREE.Color(0xb48f52), .16 * w() * w()).getHex(), kipp = [(w() - .5) * .012, (w() - .5) * .012, (w() - .5) * .008] as const, vor = w() * .0012;
-    if (weg.has(`${i},${j}`)) {
-      // Zahnkelle: Rippen in Bögen, je Feld eine andere Zugrichtung.
-      const dreh = w() < .5 ? 0 : Math.PI / 2, r: number[] = []; for (let q = -kb / 2 + .011; q < kb / 2 - .004; q += .0115) r.push(q);
+    const leer = weg.has(`${i},${j}`);
+    if (leer || br) {
+      // Zahnkelle: Rippen in Bögen, in einem Zug über alle Felder. Unter abgebrochenen Kacheln laufen sie weiter.
+      const dreh = Math.PI / 2, r: number[] = []; for (let q = -kb / 2 + .011; q < kb / 2 - .004; q += .0135) r.push(q);
       for (const q of r) {
-        const n = 7, g = new THREE.BoxGeometry(.0074, dreh ? kb - .008 : kh - .008, .005, 1, n, 1), p = g.attributes.position!;
-        for (let e = 0; e < p.count; e++) { const s = p.getY(e); p.setX(e, (p.getX(e)) * (p.getZ(e) > 0 ? .45 : 1.3) + .007 * Math.sin(s * 26 + saat + i * 2.1) + .003 * Math.sin(s * 71 + q * 40)); }
-        g.computeVertexNormals(); const m = b.teil(st.bett, g, mx, my, .0148); m.rotation.z = dreh; m.geometry.translate(Math.min(kb / 2 - .014, Math.max(.014 - kb / 2, q)), 0, 0); m.userData.ton = 0x9b9387;
+        const n = 7, g = new THREE.BoxGeometry(.0088, kb, .005, 1, n, 1), p = g.attributes.position!;
+        for (let e = 0; e < p.count; e++) { const s = p.getY(e); p.setX(e, (p.getX(e)) * (p.getZ(e) > 0 ? .45 : 1.3) + .009 * Math.sin((mx - s) * 21 + saat) + .002 * Math.sin((mx - s) * 57 + my * 9)); }
+        g.computeVertexNormals(); const m = b.teil(st.bett, g, mx, my, .0148); m.rotation.z = dreh; m.geometry.translate(Math.min(kb / 2 - .014, Math.max(.014 - kb / 2, q)), 0, 0); m.userData.ton = 0x857b6e;
       }
-      continue;
     }
+    if (leer) continue;
     // Sprung: Die Kachel zerfällt längs der Linie in Scherben, die knapp auseinander stehen.
     const linien = (k.spruenge ?? []).flatMap(z => z.slice(1).map((p, q) => [z[q]!, p] as const)).filter(([p, q]) => Math.max(p[0], q[0]) > l && Math.min(p[0], q[0]) < l + kb && Math.max(p[1], q[1]) > u && Math.min(p[1], q[1]) < u + kh);
     const naht = (x0: number, y0: number) => { let d = 1; const x = x0 + .022 * (wertrauschen(x0 * 19, y0 * 19, saat + 1) - .5) + .005 * (wertrauschen(x0 * 90, y0 * 90, saat + 2) - .5), y = y0 + .022 * (wertrauschen(x0 * 19, y0 * 19, saat + 3) - .5); for (const [p, q] of linien) { const ex = q[0] - p[0], ey = q[1] - p[1], t = Math.min(1, Math.max(0, ((x - p[0]) * ex + (y - p[1]) * ey) / (ex * ex + ey * ey))); d = Math.min(d, Math.hypot(x - p[0] - t * ex, y - p[1] - t * ey) - .0012); } return d; };
     const eck = br && ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const)[br[2]]!;
     const da: Fehlt = (x, y) => Math.min(linien.length ? naht(mx + x, my + y) : 1, eck ? (kb + kh) * (1 - br![3]) - (kb / 2 + x * eck[0]) - (kh / 2 + y * eck[1]) + .02 * (wertrauschen((x + i) * 30, (y + j) * 30, saat) - .5) : 1);
     const ringe: P[][] = linien.length || eck ? umrisse(da, feld, linien.length ? .0016 : .005, linien.length ? .0003 : .0008) : [[[feld[0], feld[1]], [feld[2], feld[1]], [feld[2], feld[3]], [feld[0], feld[3]]]];
-    const n = b.teil(st.glasur, plattenkoerper(ringe, { dick: D, schraeg: linien.length ? .0004 : fase, farbe, kante: eck ? 0xc9b48c : 0x9a8a68, uv: [mx, my] }), mx, my, .012 + vor); n.rotation.set(...kipp);
+    const n = b.teil(st.glasur, plattenkoerper(ringe, { dick: D, schraeg: linien.length ? .0004 : fase, farbe, kante: eck ? 0xb39c78 : 0x7d6e58 }), mx, my, .012 + vor); n.rotation.set(...kipp);
+    const uv = n.geometry.attributes.uv!; for (let e = 0; e < uv.count; e++) uv.setXY(e, uv.getX(e) * 2 / kb, uv.getY(e) * 2 / kh);
   }
 }
 

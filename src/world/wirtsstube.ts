@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { LEBENDIG_AN } from '../bewohner/lebendig.js';
 import PLAN from '../../content/lebendig.json';
 import {
-  bahn, brettertisch, dielen, flicken, glasflasche, haengelaterne, haken, kessel, kreidetafel, lampenschirm, nagel, schnur, stelle, tasse, theke, ton, topf, tuch, zapfsaeule,
+  bahn, becher, blechkanne, brettertisch, dielen, flicken, glasflasche, haengelaterne, haken, kreidetafel, lampenschirm, nagel, raumspiegel, schnur, stelle, theke, ton, topf, tuch, zapfsaeule,
 } from './hausrat.js';
 import { legeNaegel, neigung, verlegeBretter, verziehe, type Alterart, type Raumlage } from './gebrauch.js';
 import { TRESEN } from './stube.js';
@@ -27,7 +27,7 @@ import { mulberry, wertrauschen } from './wandschaden.js';
 export const WIRTSRAUM = { links: -1.7, rechts: 4.75, hinten: -.95, vorn: 5.62, hoch: 2.81, sockel: 1.13, schwelle: .7, kueche: -4.34 } as const;
 const R = WIRTSRAUM, MITTE: [number, number] = [(R.links + R.rechts) / 2, (R.hinten + R.vorn) / 2];
 /** Tür zur Küche in der Rückwand, Fenster in der linken Wand (dort läuft x der Wand nach hinten, also gegen z). */
-const TUER = [1.76, -.1, 2.86, 2.25] as const, FENSTER = [-1.14, 1.22, .56, 2.31] as const, STICH = .13;
+const TUER = [1.76, -.1, 2.86, 2.25] as const, FENSTER = [-1.14, 1.22, .56, 2.41] as const, STICH = .13;
 const SAAT = 1782;
 /** Anstrich, gegen die Farbfelder des Zielbilds gemessen: nachgedunkeltes Ocker, darunter grüner Ölsockel. */
 const WAND = { ton: 0x856c4d, kante: 0xa08f6e, grund: 0x74736e, roh: 0x7e7363, ab: 1.1 }, OEL = { ton: 0x484d3e, kante: 0x7d7460 };
@@ -58,10 +58,12 @@ function bogenfenster(b: Stubenbau, putz: THREE.Material, stein: THREE.Material)
   // Steinbank, vorn ausgebrochen.
   const bank = plattenkoerper(umrisse((_, y) => y + .085 - .03 * wertrauschen(_ * 5, 1, 5) - .055 * wertrauschen(_ * 11, 3, 7) ** 3 - .008 * wertrauschen(_ * 37, 2, 6), [l - .07, -.12, r + .07, tief], .012), { dick: .05, schraeg: .006, farbe: 0xaeaaa1, kante: 0xa39e94 }).rotateX(-Math.PI / 2);
   b.teil(stein, bank, 0, u - .052, 0).name = 'Fensterbank';
-  const zr = -tief + .075, h = 0x8a7862, unten = u + .03, oben = o + .05, mitte = m - .02, quer = unten + (oben - unten) * .54;
+  const zr = -tief + .075, h = 0x8a7862, unten = u + .03, oben = o - .05, mitte = m - .02, quer = unten + (oben - unten) * .54;
   for (const x of [l + .055, r - .055]) b.kasten(b.holz, x, (unten + oben) / 2, zr, .07, oben - unten, .06, .005, h);
   for (const y of [unten + .03, oben]) b.kasten(b.holz, m, y, zr, breit - .06, .075, .058, .005, h);
-  b.kasten(b.holz, m, oben + .11, zr - .015, breit, .17, .03, 0, 0x6a5a48);
+  // Der Rahmen ist gerade und sitzt ganz in der Öffnung; den Stich darüber schließt ein ausgesägtes Brett.
+  const stich = new THREE.Shape(); stich.moveTo(l - .02, oben); stich.lineTo(r + .02, oben); for (let i = 0; i <= 14; i++) { const x = r + .02 - (breit + .04) * i / 14; stich.lineTo(x, o + .012 + STICH * Math.max(0, 1 - ((x - m) / (breit / 2)) ** 2)); } stich.closePath();
+  const brett = b.teil(b.holz, new THREE.ExtrudeGeometry(stich, { depth: .03, bevelEnabled: false }), 0, 0, zr - .03); brett.userData.ton = 0x6a5a48;
   b.kasten(b.holz, mitte, (unten + oben) / 2, zr + .006, .085, oben - unten - .07, .064, .006, h); b.kasten(b.holz, m, quer, zr + .002, breit - .16, .045, .05, .005, h);
   const felder = [[l + .09, mitte - .043], [mitte + .043, r - .09]] as const;
   for (const [a, c] of felder) b.kasten(b.glas, (a + c) / 2, (unten + oben) / 2, zr - .012, c - a, oben - unten - .1, .004).name = 'Seitenglas';
@@ -83,7 +85,7 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
   const b = new Stubenbau(SAAT); b.gruppe.userData.ruhig = .25; // Kanten und Fugen des Holzes ruhig (Flo, D1762).
   const w = mulberry(SAAT ^ 0x1ab), licht = stubenlicht(zeit, tag, geheilt);
   b.holz.color.set(0xffffff); b.putz.color.set(0xffffff); b.putz.userData.heil = b.putz.userData.anstrich = true; b.putz.side = THREE.DoubleSide;
-  const grund = werkstoff('putz', .95), decke = werkstoff('putz', .95), farbe = werkstoff('oel', .5), glasur = werkstoff('glasur', .3), bett = werkstoff('matt', .95), fliese = werkstoff('fliese', .82);
+  const grund = werkstoff('putz', .95), decke = werkstoff('putz', .95), farbe = werkstoff('oel', .5), glasur = werkstoff('glasur', .42), bett = werkstoff('matt', .95), fliese = werkstoff('fliese', .82);
   for (const m of [grund, decke]) m.userData.heil = m.userData.anstrich = true;
   const st = { grund, putz: b.putz, farbe }, hinten = (tu: () => void) => stelle(b, [0, 0, R.hinten - PUTZDICKE], 0, tu), links = (tu: () => void) => stelle(b, [R.links - PUTZDICKE, 0, 0], Math.PI / 2, tu);
 
@@ -106,7 +108,7 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
     const putz = putzwand(b, st, [...feld], [[-1.29, 1.83, .23, .085, .42], [1.6, 2.5, .2, .11, -.5], [1.72, 2.36, .1, .09], [1.53, 1.7, .085, .13, .2], [1.33, 1.19, .1, .055, .5], [4.35, .1, .2, .1], [3.02, .06, .1, .12]], 3, { offen, ...WAND });
     // Farbe blättert, wo Stuhllehnen, Schuhe und Wischwasser hinkommen: am Wandfuß neben der Tür und in Lehnenhöhe.
     oelsockel(b, st, [feld[0], boden, feld[2]], R.sockel, putz, [[3.44, .56, .11, .07, .9], [3.7, .77, .15, .075, 1.05], [3.62, .52, .035, .05], [3.12, .24, .05, .06, .5], [3.4, .13, .05, .03, .1], [4.2, .4, .05, .08, .6], [1.5, .5, .06, .2], [1.68, .9, .03, .11], [2.95, 1.0, .02, .05], [2.945, .74, .025, .06], [2.95, .3, .022, .05], [1.66, .45, .02, .06]], 5, OEL);
-    kachelspiegel(b, { glasur, bett }, { feld: [...KACHEL], mass: [.15, .152], ton: 0xb5ab9d, fehlt: [[13, 0], [14, 1], [14, 2], [13, 1], [15, 2]], bruch: [[12, 1, 1, .42], [15, 1, 3, .36], [14, 0, 3, .3], [0, 3, 3, .4]], spruenge: [[[-.15, 1.655], [-.02, 1.52], [.09, 1.47], [.2, 1.31], [.155, 1.2]], [[.33, 1.655], [.21, 1.55], [.09, 1.47]], [[.2, 1.31], [.29, 1.24]]] }, SAAT);
+    kachelspiegel(b, { glasur, bett }, { feld: [...KACHEL], mass: [.15, .152], ton: 0xa39686, fehlt: [[13, 0], [14, 1], [14, 2], [13, 1], [15, 2]], bruch: [[12, 1, 1, .42], [15, 1, 3, .36], [14, 0, 3, .3], [0, 3, 3, .4]], spruenge: [[[-.15, 1.655], [-.02, 1.52], [.09, 1.47], [.2, 1.31], [.155, 1.2]], [[.33, 1.655], [.21, 1.55], [.09, 1.47]], [[.2, 1.31], [.29, 1.24]]] }, SAAT);
     // Abgehängte Bilder: Dahinter ist die Wand hell geblieben, die Nägel stecken noch.
     for (const [x, y, br, ho] of [[-1.31, 2.255, .33, .43], [.935, 2.49, .355, .3]] as const) {
       belag(b, b.putz, () => 1, [x - br / 2, y - ho / 2, x + br / 2, y + ho / 2], PUTZDICKE + ANSTRICH, { dick: .0006, farbe: 0x9a8968, uv: [3 * .37, 0], gerade: [x - br / 2, y - ho / 2, x + br / 2, y + ho / 2] });
@@ -160,12 +162,12 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
   const fleck = new THREE.MeshStandardMaterial({ map: wasserfleck(), transparent: true, depthWrite: false, roughness: .95 }), nass = b.teil(fleck, new THREE.PlaneGeometry(.95, 1.5).rotateX(Math.PI / 2), 1.0, R.hoch - .003, .02); nass.receiveShadow = true; nass.name = 'Wasserfleck'; nass.renderOrder = 1;
 
   // --- Tresen und was darauf steht.
+  const spiegel = raumspiegel(licht.licht);
   const ab = b.gruppe.children.length, h = TRESEN.hoehe, tz = [TRESEN.mitte - TRESEN.tiefe / 2, TRESEN.mitte + TRESEN.tiefe / 2] as [number, number];
-  theke(b, [-1.28, 1.49], tz, h, [[-1.105, -.53], [-.43, -.012], [.106, .574], [.695, 1.268]], 3, 0x907560);
-  zapfsaeule(b, -.88, h, .52);
-  const auf = b.gruppe.children.length; kessel(b, 0, 0, 0, Math.PI, 0x8d877b); const gross = new THREE.Matrix4().makeRotationY(-.12).setPosition(.8, h, .49).multiply(new THREE.Matrix4().makeScale(1.28, 1.05, 1.28)); for (const o of b.gruppe.children.slice(auf)) o.applyMatrix4(gross);
-  tasse(b, .672, h, .7, 0xf2e4c0, .2, { mass: 1.25, hoch: .95 }); tasse(b, 1.0, h, .7, 0xecece0, -.1, { mass: 1.2 }); tasse(b, 1.17, h, .68, 0x74432a, .15, { mass: 1.25, hoch: 1.02 }); tasse(b, 1.355, h, .67, 0xf2ecd8, -.05, { mass: 1.2, hoch: 1.1 });
-  for (const y of [.045, .06]) b.walze(stoff(0x4a6a5c, .4), 1.355, h + y, .67, .0523, .0522, .005, 22);
+  theke(b, [-1.28, 1.49], tz, h, [[-1.105, -.53], [-.43, -.012], [.106, .574], [.695, 1.268]], 3, 0x907560, spiegel);
+  zapfsaeule(b, -.88, h, .52, .6, spiegel);
+  blechkanne(b, .8, h, .46, .1, 1.12, spiegel);
+  becher(b, .66, h, .7, 'email', -.15, 1.12, spiegel); becher(b, .99, h, .7, 'krug', -.1, 1.12, spiegel); becher(b, 1.165, h, .69, 'steinzeug', -.25, 1.12, spiegel); becher(b, 1.36, h, .67, 'band', -.35, 1.12, spiegel);
   for (const o of b.gruppe.children.slice(ab)) o.userData.theke = true;
   stelle(b, [0, 0, R.hinten], 0, () => kreidetafel(b, 3.47, 1.695, .815, .895, [10, 5]));
 
@@ -182,7 +184,7 @@ export function baueWirtsstube(zeit: number, tag: number, geheilt: boolean, lebe
   const plaetze: Platz[] = [
     ['raum/stuhl', sx, 0, sz, sw], ['raum/stuhl', -.1, 0, 3.2, -1.6],
     ['tuch/lappen', 2.86, 1.955, R.kueche + .09, .2, 0x7d746a, { gewebe: 'leinen', grob: 1, muster: 3, streif: 0x6a3a34, flicken: 0x746b61, mass: [.8, .74, .8] }],
-    ['tuch/wischtuch', .3, h, tz[1], 0, 0x8f7f70, { gewebe: 'leinen', grob: 1.1, muster: 3, streif: 0x7a3c34 }],
+    ['tuch/wischtuch', .3, h, tz[1], 0, 0x7d6e60, { gewebe: 'leinen', grob: 1.1, muster: 3, streif: 0x7a3c34 }],
   ];
 
   for (const o of b.gruppe.children) o.userData.schale = 'wand';
