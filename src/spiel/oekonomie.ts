@@ -254,6 +254,8 @@ interface Zwischenstand {
   vorrat: Record<string, number>; plus: (g: string, n: number) => void;
   laeuterung: number; getoetet: number; gereinigt: number; umgangen: number; ruhig: number;
   verhGetoetet: number; verhGereinigt: number; leer: number; wirkenLadungen: number; menschen: number;
+  /** Leergetötet, solange noch Befall nachwanderte (D1804). Fehlt es, gilt `leer`. */
+  leerVorSieg?: number;
 }
 
 /** Gemeinsamer Schluss von `bilanz` und `bilanzMitRevieren` (D416): ab der Verhärtung gleich gerechnet. */
@@ -262,7 +264,7 @@ function abschluss(w: Spielweise, o: Oekonomie, st: Zwischenstand,
   const { vorrat, plus, getoetet, gereinigt, umgangen, ruhig, leer, wirkenLadungen } = st;
   let { laeuterung, verhGetoetet, verhGereinigt } = st;
   // D400, Verhärtung: In leergetötete Reviere wandert Befall nach und bringt neue Verhärtete mit.
-  const nachgewandert = Math.floor(leer * o.toeten.verhaertungJeLeeremRevier + 1e-9);
+  const nachgewandert = Math.floor((st.leerVorSieg ?? leer) * o.toeten.verhaertungJeLeeremRevier + 1e-9);
   for (let i = 0; i < nachgewandert; i++) {
     const kulturen = (vorrat.reinkultur ?? 0) + Math.floor((vorrat.reinprobe ?? 0) / 2);
     if (w.verhaerteteToeten < 99 && w.reinigtBisAnteil > 0 && kulturen > 0) {
@@ -338,12 +340,16 @@ export interface RevierBilanz extends Bilanz {
  * übergebenen Reihenfolge, Rasten liegen wie bisher alle `tiere / rasten` Begegnungen. Ruhig und leer nach
  * `regeln` (`reviere.bezug`: Bestand oder Begegnete). Die Rast im ruhigen Revier gibt `ruhigeRast` der Fassung dazu,
  * wenn das Revier, in dem man rastet, oder das zuletzt verlassene ruhig ist.
+ *
+ * `siegNachRasten` (D1804): Fällt der Regent nach so vielen Rasten und endet damit neuer Befall, wandert danach nichts mehr
+ * nach, weder Tiere noch Verhärtete. Ohne Angabe wandert es bis zum Ende des Kapitels.
  */
 export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
   marke: { start: number; jeRegent: number; ladung: number; ladungVerhaertet: number },
   reviere: readonly SimRevier[],
   regeln: { ruhigAb: number; ruhigMindestens: number; ruhigeRast: number; leerAb: number; bezug: 'bestand' | 'begegnet';
-    mindestBestand: number; nachwachsen: { abRasten: number; anteil: number; jeRast: number } }): RevierBilanz {
+    mindestBestand: number; nachwachsen: { abRasten: number; anteil: number; jeRast: number } },
+  siegNachRasten = Infinity): RevierBilanz {
   const r = o.regionen[region];
   if (!r) throw new Error(`Region '${region}' fehlt in oekonomie.json`);
   const a = r.annahmen;
@@ -364,7 +370,7 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
   const bestandOffen = reviere.reduce((n, x, i) => n + (gemieden(i) ? 0 : x.bestand), 0);
   const kaempftIn = (i: number) => gemieden(i) ? 0 : Math.min(1, w.kaempft * summeBestand / Math.max(1, bestandOffen));
 
-  let getoetet = 0, gereinigt = 0, umgangen = 0, ruhig = 0, leer = 0, unberuehrt = 0, wirkenLadungen = 0;
+  let getoetet = 0, gereinigt = 0, umgangen = 0, ruhig = 0, leer = 0, leerVorSieg = 0, unberuehrt = 0, wirkenLadungen = 0;
   let verhGetoetet = 0, verhGereinigt = 0, nachgewachsen = 0, verhNachholen = 0;
   const abschnitt = a.tiere / a.rasten;
   let rast = 0, rest = abschnitt, ladung = 0, letztesRuhig = false;
@@ -408,12 +414,12 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
     const istR = istRuhig(rG, rT, bezug());
     const istL = rT > 0 && rT / bezug() >= regeln.leerAb - 1e-9;
     if (istR) { ruhig++; for (const [g, n] of Object.entries(o.marke.ruhigesRevier)) plus(g, n); }
-    if (istL) leer++;
+    if (istL) { leer++; if (rast < siegNachRasten) leerVorSieg++; }
     if (rG + rT < 0.5) unberuehrt++;
     letztesRuhig = istR;
     // Nachwachsen bis zum Ende des Kapitels: nach `abRasten` Rasten je Rast `jeRast`, bis zur Hälfte der Getöteten.
     if (rT > 0 && !istR) {
-      const rastenDanach = a.rasten - 1 - rast;
+      const rastenDanach = Math.min(a.rasten - 1, siegNachRasten) - rast;
       const n = regeln.nachwachsen;
       const moeglich = Math.max(0, rastenDanach - n.abRasten + 1) * n.jeRast;
       nachgewachsen += Math.min(moeglich, Math.floor(rT * n.anteil + 1e-9), Math.floor(rv.bestand * n.anteil + 1e-9));
@@ -429,7 +435,7 @@ export function bilanzMitRevieren(w: Spielweise, region: string, o: Oekonomie,
     verhGereinigt++; laeuterung += o.marke.laeuterung.verhaerteter;
   }
   const b = abschluss(w, o, { vorrat, plus, laeuterung, getoetet, gereinigt, umgangen, ruhig, verhGetoetet, verhGereinigt,
-    leer, wirkenLadungen, menschen: a.menschen }, marke);
+    leer, leerVorSieg, wirkenLadungen, menschen: a.menschen }, marke);
   return { ...b, reviere: reviere.length, unberuehrt, nachgewachsen, je };
 }
 

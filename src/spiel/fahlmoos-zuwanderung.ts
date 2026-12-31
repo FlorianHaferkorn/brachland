@@ -59,9 +59,10 @@ export function istZugvorkommen(id: string, region: string, reviere: Revierstand
  */
 export function reviereBeiRast(welt: Revierwelt, regeln: Revierregeln, stand: Spielstand, regentId: string): Revierstand {
   const geheilt = stand.geheilt.includes(regentId);
+  const befallEnde = geheilt || (regeln.neuerBefallBis === 'sieg' && stand.regenten.includes(regentId));
   if (stand.region !== BRUTMUTTER.region) {
     return werteRastAus(welt, stand, regeln, {
-      geheilt, nurAktiveRegion: true, istQuelle: id => welt.regionVon(id) === stand.region,
+      geheilt: befallEnde, nurAktiveRegion: true, istQuelle: id => welt.regionVon(id) === stand.region,
     }).reviere;
   }
 
@@ -72,8 +73,10 @@ export function reviereBeiRast(welt: Revierwelt, regeln: Revierregeln, stand: Sp
     && !bisher.some(v => v.region === BRUTMUTTER.region && v.x === p.x && v.z === p.z && !moor.entfernt.has(v.id)),
   );
 
+  // D1804: Ausnahme für `ein-gelege-ohne-fahl`. Im Moor wandern nur Molche für diesen Auftrag nach, und nur solange er
+  // offen ist. Das endet weiter erst mit der Heilung, sonst wäre er nach dem Sieg nicht mehr lösbar.
   const rast = werteRastAus(welt, stand, regeln, {
-    geheilt, nurAktiveRegion: true,
+    geheilt, ohneVerhaertung: befallEnde, nurAktiveRegion: true,
     istQuelle: id => id === QUELLE && !erledigt && fehlt > 0 && verfuegbareQuellen.length > 0 && plaetze.length > 0,
     vorkommenLage: id => {
       const v = bisher.find(v => v.id === id && v.region === BRUTMUTTER.region);

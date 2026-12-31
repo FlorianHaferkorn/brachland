@@ -29,6 +29,7 @@ import { materialVonGetoeteten } from '../src/spiel/begegnungen.js';
 import { falle, hebeAuf, vomTraeger } from '../src/spiel/buendel.js';
 import { koche, sudeBei, vitalwerte } from '../src/spiel/dauersude.js';
 import { nimmFunde } from '../src/spiel/funde.js';
+import { schalterAn } from '../src/spiel/region.js';
 import { fehlendeWaffen, nimmWaffen, uebergabe } from '../src/spiel/fundwaffen.js';
 import { getragen, istTragbar, ziehe } from '../src/spiel/kleidung.js';
 import { pfluecke, SAMMELSTELLEN } from '../src/spiel/kraeuter.js';
@@ -49,7 +50,7 @@ const alle = (ordner: string) => readdirSync(new URL(`../content/${ordner}/`, im
 
 const WAREN = new Map(alle('gegenstaende').map(g => Gegenstand.parse(g)).map(g => [g.id, g]));
 const REGENT_VON = new Map(alle('regenten').map(r => Regent.parse(r)).map(r => [r.region, r.id]));
-const OEKONOMIE = Oekonomie.parse(lies('content/oekonomie.json')), REGELN = regelnAus(OEKONOMIE);
+const OEKONOMIE = Oekonomie.parse(lies('content/oekonomie.json')), REGELN = regelnAus(OEKONOMIE, schalterAn('befallsende'));
 const LADUNG = ReinigenDaten.parse(lies('content/reinigen.json')).ladung;
 const WELT = baueRevierwelt(alle('reviere').map(r => Revierkarte.parse(r)), alle('regions').map(r => ({ id: r.id, bbox: r.bbox })));
 const WAFFEN: readonly Schmiedewaffe[] = ['klinge', 'axt', 'speer'];

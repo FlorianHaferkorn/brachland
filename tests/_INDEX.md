@@ -475,6 +475,7 @@ owns: *.test.ts
 | `erloesen-durchspielen.test.ts` | D1802: Fünf Spielweisen mit `?erloesen=1` durch alle Regionen, keine Sackgasse, alle Enden, genug rettbare Tiere je Auftrag. |
 | `regentenlohn.test.ts` | D1803: Gleiter vom Grathorn statt vom Regenten, alte Stände behalten ihn, Freigabe Wasser aus dem Sieg, mit und ohne Regel. → `../src/spiel/regentenlohn.ts` |
 | `ohne-gleiter.test.ts` | D1803: Alle Auftragsziele im Œntal, Flussvater, Quelltopf und Übergang zu Fuß vom Spielstart, ohne Schwimmen und Gleiten. |
+| `befallsende.test.ts` | D1804: Neuer Befall endet mit dem Sieg, „Ein Gelege ohne Fahl“ bleibt ausgenommen, Waffen- und Markenstufen bleiben gleich, mit und ohne Regel. → `../src/spiel/fahlmoos-zuwanderung.ts` |
 | `testlauf_test.py` | D880, D892: Der Prüflauf führt die Typprüfung einzeln aus, verschluckt keinen Fehler, lässt keinen Befehl aus und meldet Testdateien ohne Platz in der Kette sowie Befehle, die ohne `--test` nur ihre erste Datei starten. |
 | `modellpacken.test.ts` | D895: Gepackte Modelle liefern dem Lader dieselben Zahlen wie die rohen. |
 | `geschichte.test.ts` | D1501–D1505 · Alle Aufträge, Fundorte, Geber, Entscheidungen und Enden mit Speichern nach jedem Schritt, mit und ohne Stück und Aschefeld. D1726 prüft zusätzlich 240 Wege durchs Œntal samt Rast, Proben, Verweisen und Rückkehr. |

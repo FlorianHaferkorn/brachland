@@ -106,15 +106,19 @@ export interface Revierregeln {
   bezug: 'bestand' | 'begegnet';
   /** Bei `begegnet`: Nenner mindestens dieser Anteil des Bestands. */
   mindestBestand: number;
+  /** D1804: Wann neuer Befall endet. Ohne den Schalter immer `heilung`. */
+  neuerBefallBis: 'sieg' | 'heilung';
   nachwachsen: { abRasten: number; anteil: number; jeRast: number };
 }
 
-export function regelnAus(o: Oekonomie): Revierregeln {
+/** `befallsende` = Schalter `?befallsende=1` (D1804). Ohne ihn zählt der Datenwert nicht. */
+export function regelnAus(o: Oekonomie, befallsende = false): Revierregeln {
   if (!o.reviere) throw new Error('oekonomie.json: Block `reviere` fehlt (D416)');
   return {
     ruhigAb: o.marke.ruhigAb, ruhigMindestens: o.marke.ruhigMindestens, ruhigeRast: o.marke.ruhigeRast,
     leerAb: o.toeten.leerAb, verhaertungJeLeeremRevier: o.toeten.verhaertungJeLeeremRevier,
     bezug: o.reviere.bezug, mindestBestand: o.reviere.mindestBestand, nachwachsen: o.reviere.nachwachsen,
+    neuerBefallBis: befallsende ? o.reviere.neuerBefallBis : 'heilung',
   };
 }
 
@@ -383,10 +387,14 @@ export type Revieraenderung =
  *    ihm selbst, nur wenn ein Nachbar noch befallen ist (weder ruhig noch leer), erst nach `abRasten` Rasten,
  *    höchstens `jeRast` je Rast, bis zu `anteil` der Getöteten und nie über `anteil` des Bestands. Ein ruhiges Revier
  *    nimmt nichts auf (die Gunst des Heilers bleibt). Nur solange die Region nicht geheilt ist.
+ *
+ * `opt.geheilt` sperrt 2 und 3. Mit `neuerBefallBis: 'sieg'` setzt der Aufrufer es schon ab dem Sieg (D1804).
  */
 export function werteRastAus(welt: Revierwelt, stand: StandMitRevieren, regeln: Revierregeln,
   opt: {
     geheilt: boolean;
+    /** D1804: Verhärtete kommen nicht mehr nach, Tiere schon. Ohne Angabe wie `geheilt`. */
+    ohneVerhaertung?: boolean;
     vorkommenLage?: (id: string) => [number, number] | null;
     nurAktiveRegion?: boolean;
     istQuelle?: (id: string) => boolean;
@@ -411,7 +419,7 @@ export function werteRastAus(welt: Revierwelt, stand: StandMitRevieren, regeln: 
     const nr = neu.leerFolge.length;
     aenderungen.push({ art: 'leergetoetet', revier: z.revier.id, nr });
     const anzahl = Math.floor(nr * r + 1e-9) - Math.floor((nr - 1) * r + 1e-9);
-    if (anzahl > 0 && !opt.geheilt) {
+    if (anzahl > 0 && !(opt.ohneVerhaertung ?? opt.geheilt)) {
       f(z.revier.id).verhaertet = (f(z.revier.id).verhaertet ?? 0) + anzahl;
       aenderungen.push({ art: 'verhaertung', revier: z.revier.id, anzahl });
     }

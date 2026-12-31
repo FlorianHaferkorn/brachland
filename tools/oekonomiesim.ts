@@ -136,6 +136,19 @@ console.log('\nJe Revier (Heiler, Bezug Daten): getötet / gereinigt / begegnet'
 for (const r of zeilen[2].je) console.log(`  ${r.id.padEnd(18)} ${r.getoetet} / ${r.gereinigt} / ${r.begegnet}${r.ruhig ? '  ruhig' : ''}${r.leer ? '  leer' : ''}`);
 if (dominiert) process.exitCode = 0; // Messwerkzeug: der Befund steht in der Ausgabe, der Test in tests/oekonomie.test.ts
 
+// D1804: Was fehlt, wenn neuer Befall schon mit dem Sieg endet statt mit der Heilung? Drei Zeitpunkte für den Sieg, dazu
+// dieselbe Rechnung mit „nur erlösen“ (D1802, `zaehltAls: eigen`): Stufe 3 (44 von 290 befallenen Tieren im Œntal, gezählt in
+// `tests/erloesen-durchspielen.test.ts`), Verhärtete und Regent geben dann keine Läuterung.
+console.log('\nNeuer Befall bis zum Sieg (D1804): Härtlinge / Waffen / Läuterung → Markenstufe / nachgewachsene Tiere');
+console.log(`| | ${zeilen.map(z => z.name).join(' | ')} |`);
+console.log(`|---|${zeilen.map(() => '---').join('|')}|`);
+const erloesen = { ...o, marke: { ...o.marke, laeuterung: { ...o.marke.laeuterung, tier: 1 - 44 / 290, verhaerteter: 0, regent: 0 } } };
+for (const [regel, daten] of [['', o], ['nur erlösen, ', erloesen]] as const)
+  for (const [wann, n] of [['heute, bis zur Heilung', Infinity], ['Sieg nach der letzten Rast', a.rasten], ['Sieg nach der Hälfte', a.rasten / 2], ['Sieg vor der ersten Rast', 0]] as const) {
+    const b = SPIELWEISEN.map(w => bilanzMitRevieren(w, region, daten, marke, simReviere, regeln, n));
+    console.log(`| ${regel}${wann} | ${b.map(x => `${x.vorrat.haertling ?? 0} / ${x.waffen.join('-')} / ${x.laeuterung} → ${x.markenStufe} / ${x.nachgewachsen}`).join(' | ')} |`);
+  }
+
 console.log('\nBelohnungsleiter (Mengenware je Sprosse):');
 for (const rang of BELOHNUNGS_RAENGE) {
   const teile = Object.entries(bel.mengen).flatMap(([k, liste]) => liste!

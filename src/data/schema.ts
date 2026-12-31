@@ -1682,6 +1682,11 @@ export const Oekonomie = z.object({
      * Tieren 6 Reinigungen für ruhig und 14 Getötete für leer.
      */
     mindestBestand: z.number().min(0).max(1).default(0),
+    /**
+     * D1804: Ab wann in einer Region nichts mehr nachwandert, weder Tiere noch Verhärtete. `sieg` = Regent besiegt,
+     * `heilung` = Region geheilt (A-28 (5)). `sieg` gilt nur mit `?befallsende=1`. Kranke Tiere, die schon da sind, bleiben.
+     */
+    neuerBefallBis: z.enum(['sieg', 'heilung']).default('heilung'),
     /** D393/D399: Nachwachsen aus Nachbarrevieren, solange die Region nicht geheilt ist. Nie im selben Revier. */
     nachwachsen: z.object({
       /** So viele Rasten, nachdem im Revier getötet wurde, bis die ersten Tiere aus der Nachbarschaft kommen. */

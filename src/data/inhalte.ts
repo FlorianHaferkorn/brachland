@@ -105,7 +105,7 @@ export const REVIERKARTEN = Object.entries(revierRoh).map(([pfad, wert]) => {
   try { return Revierkarte.parse(wert); } catch (e) { throw new Error(`Revierkarte ${pfad} passt nicht ins Schema: ${String(e)}`); }
 });
 export const REVIERWELT = baueRevierwelt(REVIERKARTEN, [...REGIONEN.values()]);
-export const REVIERREGELN = regelnAus(Oekonomie.parse(OEKONOMIE_ROH));
+export const REVIERREGELN = regelnAus(Oekonomie.parse(OEKONOMIE_ROH), schalterAn('befallsende'));
 
 /**
  * Alles, was streift — daraus werden Begegnungen gebaut.
