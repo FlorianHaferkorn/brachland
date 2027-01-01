@@ -566,7 +566,7 @@ owns: *.ts, *.tsx
 | `world/hofkraut.ts` | D747: Krautherde und offene Stellen an verlassenen Höfen, renderfrei und je Meterzelle ortsfest; der Grasteppich liest denselben Bestand. |
 | `scenes/Hofkraut.tsx` | D1635 · Hoher Saum am Wohnblock mit `dorfheute=1`. D747 zeichnet die Herde aus `../public/props/kraut_scan_hof.glb` in zwei Stufen bis 18 m (mit `?hausausbau=1` 22 m), nur was im Bild steht (Vorgabe aus, `?hofkraut=1`). |
 | `scenes/Bergwiese.tsx` | D1461 (Vorgabe, `?bergwiese=0` aus): stellt den Bestand um die Spielfigur, 34 m weit, nah und fern getrennt. D1536 mit Grasfluss eigener Auslauf für Rispen und Altgras. |
-| `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe aus, `?wirtshof=1`). |
+| `scenes/Wirtshof.tsx` | D1410: Dorfwirtshaus aus dem Altbau-Baukasten samt Hof (Vorgabe seit D1834, `?wirtshof=0` schaltet ab). |
 | `engine/bachfein.ts` | D1705–D1708 · Gebietsspeicher, Abflussgrenze, Lichtverlust und Schaumtransport. |
 | `spiel/bachfein.ts` | D1705–D1708 · Sechs Messgruppen und gemeinsamer Pegel aus dem Wetterkalender. |
 | `world/bachoberflaeche.ts` | D1705–D1708 · Schaumfeld in Fließkoordinaten, Aufprall, Wellenneigung und Regenringe im Wasserband. |
