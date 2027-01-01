@@ -360,6 +360,8 @@ const teil = (name: string) => (suche.get(name) === '0' ? false : ECHT || an(nam
 const weltbild = (name: string) => weltteil(name) || teil(name);
 /** Foto-Blattkarten auf den Kronen der Blender-Szenen (`laubkarten.ts`). */
 export const LAUBKARTEN_AN = teil('laubkarten');
+/** D1817: Weide am linken Bildrand des Wehrs statt mitten im Becken, nur mit `?wehrziel=1`; `?weidenplatz=0` zeigt den Stand davor. */
+export const WEIDENPLATZ_AN = WEHRZIEL_AN && suche.get('weidenplatz') !== '0';
 /** D745: Hängende Blattkarten an den Weiden auch in der regulären Welt; `?weidenkarten=0` zeigt den Stand davor. */
 export const WEIDENKARTEN_AN = LAUBKARTEN_AN || (WELTLOOK_AN && suche.get('weidenkarten') !== '0');
 /**

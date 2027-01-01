@@ -141,7 +141,7 @@ import { BAUM_UEBERBLEND, UEBERBLEND_BAND, impostorGeometrie, impostorMaterial }
 import { PALETTE } from '../world/palette.js';
 import { HOFDUNST } from '../world/volumennebel.js';
 import type { NebelKasten } from './Kontur.js';
-import { BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
+import { anWeidenplatz, BAUWERKE, BAUWERK_LADE_RADIUS, bauwerkPfad, WEIDENPLATZ, sichtbareBauwerke, szenenKoerper, type Bauwerk } from '../world/bauwerke.js';
 import { randSeite, type Seite } from '../spiel/region.js';
 import { haengeAgxLookEin, LOOK_MILDE } from './tonwert.js';
 import { begrenzeSonnenwerfer, dreheSchattenmuster, kuerzeSonnenlicht, legePcfKarteAn } from './sonnenschatten.js';
@@ -150,7 +150,7 @@ import { baueRoehricht } from '../world/roehricht.js';
 import { baueWehrsaum } from '../world/wehrsaum.js';
 import { baueSteinsaum, trittsteine } from '../world/lesesteine.js';
 import { baueUferholz, inWehrmauer } from '../world/uferholz.js';
-import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm } from '../world/treibholz.js';
+import { holzkontakt, treibholz, treibholzSperren, treibschritt, weidentreibgut, type Treibstamm } from '../world/treibholz.js';
 import { FLUTPEGEL } from '../world/flutpegel.js';
 import { durchlassstrom } from '../world/durchlass.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
@@ -210,7 +210,7 @@ import { ordne, schreibeKarten, schreibePflanzen, wildbild } from './wildpuffer.
 import { propsWieSzene } from '../world/szenenprops.js';
 import { BLENDER_BAEUME, chunkeProps, propGeometrie, attrappeGeometrie, propPfad, propTon,
          VARIANTEN, type PropArt, type PropChunk, type PropInstanz, blenderBaum, hausTest, wegTest } from '../world/props.js';
-import { baueLaubkarten, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
+import { baueLaubkarten, kuerzeWeidenaeste, weidenholz, weidenholzteil, WEIDENRUTEN_AN, schrumpfeHuelle, kartenArtFuer, LAUBKARTEN_AN, waldtriebTextur, type KartenArt } from '../world/laubkarten.js';
 import { richteHofPropEin } from '../world/hofmaterial.js';
 import { indexiereHausGeometrie, trenneFeinteile } from '../world/hausindex.js';
 import { FEINTEILE, FesteNetzgruppe, nutzeHausbereiche, nutzeKachelbereiche, aktualisiereKachelpuffer, begrenzeStarresNetz, bereiteKachelpuffer, fuegeKachelnGestaffelt, geometrienAusKachelpuffern, sammleKachel, verlangeKachelgeometrie } from '../world/kachelgruppen.js';
@@ -4402,6 +4402,8 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
 }) {
   const hoeheAn = feld.hoehe;
   const { scene, parser } = useGLTF(bauwerkPfad(bauwerk, teil));
+  /** D1817: Die Ruten der Wehrweiden setzen am Astholz an, das in der anderen Datei liegt. Sonst dieselbe Datei, damit der Hook immer läuft. */
+  const holzszene = useGLTF(bauwerkPfad(bauwerk, weidenholzteil(bauwerk.name, teil))).scene;
   const hauptkamera = useThree(zustand => zustand.camera);
   const spielszene = useThree(zustand => zustand.scene);
   const ortlicht = useOrtlicht(bauwerk, bauwerkHoehe(bauwerk, hoeheAn));
@@ -4422,6 +4424,13 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
      */
     const materialien: { w: ReturnType<typeof baueWindMaterial>; anteil: number }[] = [];
     // Vertikalschnitt (`?stamm=1`, D262): Weltlage jedes Netzes für Rindenmass und Stammfuss.
+    if (bauwerk.name === 'stauwehr' && WEIDENPLATZ) for (const art of ['Krone', 'Holz']) {
+      const o = klon.getObjectByName(WEIDENPLATZ.name + '_' + art), u = bauwerk.ursprung;
+      if (!o) continue;
+      const [x, z] = anWeidenplatz(o.position.x + u.x, o.position.z + u.z);
+      o.position.set(x - u.x, o.position.y + WEIDENPLATZ.hoch, z - u.z);
+      o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), WEIDENPLATZ.dreh * Math.PI / 180));
+    }
     klon.updateMatrixWorld(true);
     const skalaVon = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldScale(v); return Math.cbrt(Math.abs(v.x * v.y * v.z)) || 1; };
     const alt = feld.wehrbett && bauwerk.name==='stauwehr' && teil==='gruen'
@@ -4435,6 +4444,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
         const kopie = betteWehrblockEin(o, bauwerk, aufsatzboden(feld));
         if (kopie) { o.geometry = kopie; kerne.push(kopie); }
       }
+      if (WEIDENRUTEN_AN && WEIDENKARTEN_AN && bauwerk.name === 'stauwehr' && /^Weide\d_Holz$/.test(o.name)) { o.geometry = kuerzeWeidenaeste(o.geometry); kerne.push(o.geometry); }
       if (HANGSICHT && bauwerk.name==='stauwehr' && (teil==='bauten' || /^Weide\d+_Holz$/.test(o.name))
         && !(o instanceof THREE.InstancedMesh) && !(o instanceof THREE.SkinnedMesh)) begrenzeBauwerk(o);
       // D450: In der Zielbild-Szene werfen nur grosse Körper Schatten — Streu, Kiesel, Moos und Schutt sind 2 Mio. Dreiecke
@@ -4525,7 +4535,10 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
     if (fussEcken) console.info(`[stamm] ${bauwerk.name}/${teil}: ${fussEcken} Ecken an Stammfüssen`);
     huellen.forEach(({ o, art, w }, i) => {
       const skala = skalaVon(o);
-      const k = baueLaubkarten(o.geometry as THREE.BufferGeometry, art, i + 1, 1, skala);
+      const k = baueLaubkarten(o.geometry as THREE.BufferGeometry, art, i + 1, 1, skala, undefined, (() => {
+        const holz = WEIDENRUTEN_AN && art === 'weide' ? holzszene.getObjectByName(o.name.replace('_Krone', '_Holz')) : undefined, krone = scene.getObjectByName(o.name);
+        return holz instanceof THREE.Mesh && krone ? weidenholz(holz, krone, skala) : undefined;
+      })());
       o.geometry = schrumpfeHuelle(o.geometry as THREE.BufferGeometry, 0.4, skala);
       /**
        * D266: Der Kern bekommt ein eigenes, mattes Material. Mit dem Laubmaterial behielt er Saum,
@@ -4560,7 +4573,7 @@ function Bauwerkteil({ bauwerk, teil, rand, feld, ziel }: {
     });
     gibKampfsicht(klon);
     return { objekt: klon, materialien, karten, kerne, rohr };
-  }, [scene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
+  }, [scene, holzszene, bauwerk, teil, ortlicht, feld, hauptkamera, ziel]);
   useEffect(() => {
     if (teil !== 'gruen' || bauwerk.name !== 'stauwehr') return;
     let aktiv = true;
@@ -8358,7 +8371,7 @@ export function RegionsSzene({
   const [leibWeg, setLeibWeg] = useState(false);
   const langort = useMemo(() => (WELSLANG_AN && regent?.kreatur === 'flussvater' ? welslager(feld) : null), [feld, regent?.kreatur]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
-  const flutholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, WELSFELD, true)) : treibholz(feld, langort ? WELSFELD : undefined)), [feld, langort]);
+  const flutholz = useMemo(() => [...(WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, WELSFELD, true)) : treibholz(feld, langort ? WELSFELD : undefined)), ...weidentreibgut(feld)], [feld, langort]);
   /** D1786: Das neue Bild ändert keinen Trefferkörper; gesperrt bleibt, was der Verhau ohne den Schalter sperrt, ausser vor der Tür der Hütte. */
   const sperrholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, langort ? WELSFELD : undefined)) : flutholz), [feld, langort, flutholz]);
   /** D1780: Betonwehr am Riegel der Flut. */

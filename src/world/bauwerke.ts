@@ -22,10 +22,11 @@ import { z } from 'zod';
 import REGISTER from '../../public/bauten/register.json';
 import ZIEL_REGISTER from '../../public/bauten-ziel/register.json';
 import STAEMME from '../../public/bauten/staemme.json';
+import WEHRBAEUME from '../../content/stauwehr-baeume.json';
 import ZIELKOERPER from '../../public/bauten-ziel/koerper.json';
 import { AKTIVE_REGION } from '../spiel/region.js';
 import { ORTSPARAMETER, ZIELORT } from '../spiel/zielort.js';
-import { LOOK_FELS_AN, WELTZIELBAU_AN } from './echt.js';
+import { LOOK_FELS_AN, WEIDENPLATZ_AN, WELTZIELBAU_AN } from './echt.js';
 
 export const Terrasse = z.object({ x: z.number(), z: z.number(), rInnen: z.number().positive(), rAussen: z.number().positive() });
 export type Terrasse = z.infer<typeof Terrasse>;
@@ -100,7 +101,26 @@ export const BAUWERKE = bauwerkeAmOrt();
 const Kreis = z.tuple([z.number(), z.number(), z.number().positive()]);
 const STAEMME_JE_SZENE = z.record(z.array(Kreis)).parse(STAEMME);
 // Die Körper der Zielbild-Szene (D448) stehen in `SZENEN_KOERPER` (D944).
-const staemmeVonBau = (b: Bauwerk) => (b.ordner === 'bauten' ? STAEMME_JE_SZENE[b.name] ?? [] : []);
+/**
+ * D1817: Die Weide im Vordergrund stand mitten im Staubecken und verdeckte vom See aus Hütte und linkes Wehrfeld. Sie steht jetzt am Bach
+ * weiter nördlich, ihre Krone hängt wie in `ort-wehr.jpg` nur in den linken Bildrand. Die GLB bleibt, wie sie ist: Netz und Stammkreis
+ * drehen und rücken hier gemeinsam. Orte in Weltmetern (Ost, Süd), `dreh` in Grad um den Stamm, `hoch` gleicht den Bodenunterschied aus.
+ */
+const Weidenplatz = z.object({ name: z.string(), von: z.tuple([z.number(), z.number()]), nach: z.tuple([z.number(), z.number()]), dreh: z.number(), hoch: z.number() }).strict();
+export const WEIDENPLATZ = WEIDENPLATZ_AN ? Weidenplatz.parse(WEHRBAEUME.weide) : undefined;
+export function anWeidenplatz(x: number, z: number, w = WEIDENPLATZ): [number, number] {
+  if (!w) return [x, z];
+  const a = w.dreh * Math.PI / 180, dx = x - w.von[0], dz = z - w.von[1];
+  return [w.nach[0] + dx * Math.cos(a) + dz * Math.sin(a), w.nach[1] - dx * Math.sin(a) + dz * Math.cos(a)];
+}
+/** Kreise bis 5 m um den alten Fuß gehören zu dieser Weide: der Stamm und das kahle Ende eines Asts, das `kuerzeWeidenaeste` abschneidet. */
+const staemmeVonBau = (b: Bauwerk) => {
+  const alle = b.ordner === 'bauten' ? STAEMME_JE_SZENE[b.name] ?? [] : [], w = b.name === 'stauwehr' ? WEIDENPLATZ : undefined;
+  return w ? alle.flatMap(k => {
+    const ab = Math.hypot(k[0] - w.von[0], k[1] - w.von[1]);
+    return ab > 5 ? [k] : ab < .5 ? [[...anWeidenplatz(k[0], k[1]), k[2]] as [number, number, number]] : [];
+  }) : alle;
+};
 export const SZENEN_STAEMME: readonly (readonly [number, number, number])[] = [...BAUWERKE.flatMap(staemmeVonBau), ...HOFKREISE, ...TORFKREISE];
 /**
  * D944: Mauern, Felsen und Stämme der Zielbild-Szenen als `[x, z, oben]` in Weltmetern, geschnitten von `tools/szenenkoerper.ts`.

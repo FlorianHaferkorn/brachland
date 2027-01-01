@@ -9,6 +9,7 @@ import { PHYSIK, PHYSIK_AKTIV } from '../engine/physik.js';
 import { stammlage, treibtempo } from '../engine/wasserphysik.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
+import { anWeidenplatz, WEIDENPLATZ } from './bauwerke.js';
 
 export type Punkt3 = [x: number, y: number, z: number];
 /** `bruch` und `moder`: Stamm; `wurzel`: Wurzelteller am dicken Ende `a`; `ast`: Geäst; `stab`: dünner Zweig. */
@@ -256,6 +257,26 @@ export function treibholz(feld: HoehenFeld, ohneFeld?: number, ziel = false): Tr
   }
   holz.push(...gatter(feld), ...dachlatten(feld));
   return holz;
+}
+
+/** D1817: Was die Flut in die Weide am Ufer getrieben hat. Vor dem Stamm liegt stromauf ein Geniste und bleibt dort hängen, wenn das Wasser fällt;
+ * zwischen den Ruten stecken kleine Bündel aus Zweigen, die mit dem Spiegel sinken. Die Kronenmitte ist die der alten Lage in Weltmetern. */
+export function weidentreibgut(feld: HoehenFeld): Treibstamm[] {
+  const becken = feld.staubecken; if (!becken?.plan.verhau || !WEIDENPLATZ) return [];
+  const S = becken.spiegel, wurf = mulberry(181_700), aus: Treibstamm[] = [], [mx, mz] = anWeidenplatz(1069.35, 858.8), [fx, fz] = WEIDENPLATZ.nach;
+  const buendel = (x: number, z: number, zahl: number, weit: number, hoch: number, haelt: boolean) => {
+    // Im Bündel liegen die Zweige grob gleich, weil sie der Strom ausrichtet.
+    const richtung = wurf() * Math.PI;
+    for (let i = 0; i < zahl; i++) {
+      const w = richtung + (wurf() - .5) * 1.5, l = .25 + .75 * wurf() ** 1.5, px = x + (wurf() - .5) * weit, pz = z + (wurf() - .5) * weit, y = S + .01 + hoch * wurf() ** 2, dx = Math.cos(w) * l / 2, dz = Math.sin(w) * l / 2, nick = (wurf() - .4) * .3 * l;
+      const a: Punkt3 = [px - dx, Math.max(S - .02, y - nick), pz - dz], b: Punkt3 = [px + dx, Math.max(S - .02, y + nick), pz + dz], ruht = (q: Punkt3) => haelt ? Math.max(.03, q[1] - hoeheAufFlaeche(feld, q[0], q[2])) : .03;
+      aus.push({ art: 'stab', a, b, r: .006 + .012 * wurf() ** 2, rolle: wurf() * 6.28, ruht: [ruht(a), ruht(b)], schwimmt: false });
+    }
+  };
+  // Das Wasser zieht nach Osten zum Wehr: Vor dem Stamm heißt westlich davon.
+  for (let k = 0; k < 5; k++) { const w = Math.PI + (wurf() - .5) * 1.9; buendel(fx + Math.cos(w) * .85, fz + Math.sin(w) * .85, 12, .5, .22, true); }
+  for (let k = 0; k < 16; k++) { const w = wurf() * 6.28, r = 2.2 + 2.2 * wurf(); buendel(mx + Math.cos(w) * r, mz + Math.sin(w) * r, 7, .42, .1, false); }
+  return aus;
 }
 
 /** Höhe eines Endes, wenn das Wasser hier um `gefallen` Meter tiefer steht. */
