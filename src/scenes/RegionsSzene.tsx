@@ -1200,7 +1200,9 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
     hoehe: aufBoden.hoeheAn, biom: feld.biom, aufgabe: (x: number, z: number) => grasfeld.aufgabeFuer(undefined, x, z),
     wandabstand: (x: number, z: number) => feld.hausplanum?.wandabstand(x, z) ?? Infinity,
     belegt: (x: number, z: number) => aufWeg(x, z) || feld.wasserTiefe(x, z) > .02
-      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu'),
+      || !!feld.wildbach?.hochgrasGesperrt(x, z) || !!feld.haussaum?.(x, z) || bauplatzGesperrt(x, z, 'streu')
+      // D1834: Im Wirtshof wächst nur der kurze Hofwuchs, keine Bergwiese.
+      || !!hofwuchs(x, z),
   } : null, [grasfeld, dichte, aufBoden, feld, aufWeg]);
   const zugaenge = useMemo(() => DORFWIESE_AN ? rasenzugaenge() : undefined, [feld]);
   const rasenort = useMemo(() => zugaenge && pflanzort && aufWeg.zurWegkante ? {
