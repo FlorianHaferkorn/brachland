@@ -3,8 +3,8 @@
  * Vorderleib, Maul, Kiemen, Barteln und Schwanzende bewegen sich. Kampfwerte und Trefferkörper bleiben die der grossen Fassung (`content/regentenkampf/flussvater.json`).
  */
 import { Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useGLTF } from '@react-three/drei';
-import { AnimationMixer, BufferAttribute, BufferGeometry, Group as Gruppe, Mesh, MeshStandardMaterial as Stoff, Quaternion, SkinnedMesh, Sphere, Vector3, type Bone, type Group, type MeshStandardMaterial, type Object3D } from 'three';
+import { useGLTF, useTexture } from '@react-three/drei';
+import { AnimationMixer, BufferAttribute, BufferGeometry, Group as Gruppe, RepeatWrapping, Mesh, MeshStandardMaterial as Stoff, Quaternion, SkinnedMesh, Sphere, Vector3, type Bone, type Group, type MeshStandardMaterial, type Object3D } from 'three';
 import { FELDOFFEN, FELDSTROM, FLUTPEGEL, WEHRUHR } from '../world/flutpegel.js';
 import { teileSkelett } from '../world/gelenktier.js';
 import { altwelsLiegt, ALTWELS, AUFTRITT, auftrittsstand, BRUCH, fadenfront, ZERFALL, zieheAuftritt } from '../world/welslang.js';
@@ -88,7 +88,11 @@ const angelegt = new WeakSet<Object3D>();
 
 export function Welslang({ ort, lage, kampf, tot, gerastet = false, tafel = null, ziel, hoeheAn, freigeben }: { /** D1812: Schütztafel über dem Durchlass, an deren Unterkante der Rücken liegt. */ tafel?: Ruecktafel | null; /** D1812: Seit dem Sieg wurde gerastet (`Spielstand.talwandel`); dann ist der alte Wels fort. */ gerastet?: boolean; ort: readonly [number, number, number]; lage: React.RefObject<Wehrlage>; kampf?: React.RefObject<Wehrkampf | null>; /** Besiegt oder gereinigt: Er stirbt (Flo, 31.12.2026), danach zerfällt sein Leib und der Durchlass ist frei (D1789). */ tot: boolean; /** Figur im Raum der Szene; sie sucht der Bartfaden. */ ziel?: React.RefObject<Object3D | null>; hoeheAn?: (x: number, z: number) => number; /** Öffnet die Sperrkreise des Leibs. */ freigeben?: () => void }): ReactNode {
   const { scene, animations } = useGLTF(WELSLANG_MODELL), ebene = useRef<Group>(null), gelaende = useRef(hoeheAn);
+  const kachel = useTexture('/creatures/flussvater-feinhaut.webp');
   const spiel = useMemo(() => {
+    kachel.wrapS = kachel.wrapT = RepeatWrapping;
+    kachel.flipY = false;
+    kachel.needsUpdate = true;
     teileSkelett(scene);
     if (tafel && !angelegt.has(scene)) { angelegt.add(scene); scene.updateMatrixWorld(true); legeRueckenAn(['Haut', 'Augen', 'Anlage'].map(n => scene.getObjectByName(n) as SkinnedMesh), scene.getObjectByName('Haut') as SkinnedMesh, tafel); }
     const mixer = new AnimationMixer(scene), haut = scene.getObjectByName('Haut') as SkinnedMesh, { Sterben: [sterben, aufschlag], ...zeiten } = haut.userData.kampf as Kampfzeiten, clip = (n: string) => mixer.clipAction(animations.find(c => c.name === n)!);
@@ -97,12 +101,12 @@ export function Welslang({ ort, lage, kampf, tot, gerastet = false, tafel = null
     const wasser = welswasser(haut, { ...haut.userData.wasser as Wasserdaten, umriss: .9 }, 1.0001, true);
     const ruhe = clip('Ruhe'), ende = clip('Sterben'); ende.paused = true;
     const zielt = ZIELT.map(([n, w]) => ({ ...achsen(scene, n), w })), sinkt = [['Leib_0', 1], ['Nacken', -.7]].map(([n, w]) => ({ ...achsen(scene, n as string), w: w as number }));
-    // Die Regendecke nimmt dem Tal das halbe Licht; die Farbkarte ist nach Fotos im Trockenen gemischt.
-    const stoff = haut.material as MeshStandardMaterial; stoff.color.setScalar(2.6);
+    // D1850. Die Grundfarbe ist für den nassen Leib unter dem Wehrlicht gebacken.
+    const stoff = haut.material as MeshStandardMaterial; stoff.color.setScalar(WELSFILM_AN ? 1 : 2.6);
     // D1789: Fäden und Zerfall im Stoff, für alle Teile dieselben Werte.
-    const pilz = pilzwerte(), mass = { vorn: haut.userData.vorn as number, lang: haut.userData.lang as number }, nass = nasserGlanz(stoff, true, .9, true); scene.traverse(o => { if (o instanceof SkinnedMesh) pilzleib(o.material as MeshStandardMaterial, pilz, mass, o === haut); });
+    const pilz = pilzwerte(), mass = { vorn: haut.userData.vorn as number, lang: haut.userData.lang as number }, nass = nasserGlanz(stoff, true, .9, true, kachel); scene.traverse(o => { if (o instanceof SkinnedMesh) pilzleib(o.material as MeshStandardMaterial, pilz, mass, o === haut); });
     // D1813: Für den Bruch liegt derselbe Leib in Stücken bereit, mit eigenem Stoff ohne Gelenke. `warm` zeichnet jeden neuen Stoff einmal beim Laden, sonst stockt das Bild im Tod.
-    const bruchnetze = ['Haut', 'Augen', 'Anlage'].map(n => { const quelle = scene.getObjectByName(n) as SkinnedMesh, neu = new Stoff().copy(quelle.material as MeshStandardMaterial); neu.userData = {}; if (n === 'Haut') nasserGlanz(neu, true, .9, true); return { quelle, bricht: n === 'Haut', stoff: pilzleib(neu, pilz, mass, n === 'Haut', true) }; });
+    const bruchnetze = ['Haut', 'Augen', 'Anlage'].map(n => { const quelle = scene.getObjectByName(n) as SkinnedMesh, neu = new Stoff().copy(quelle.material as MeshStandardMaterial); neu.userData = {}; if (n === 'Haut') nasserGlanz(neu, true, .9, true, kachel); return { quelle, bricht: n === 'Haut', stoff: pilzleib(neu, pilz, mass, n === 'Haut', true) }; });
     const stuecke = zerlege(bruchnetze, mass.vorn), bruch = new Gruppe(), warm = new Gruppe(); bruch.name = 'Bruchstücke'; bruch.visible = false; for (const st of stuecke) bruch.add(st.gruppe);
     for (const { stoff } of bruchnetze) { const g = new BufferGeometry(); for (const [n, w] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['leib', 4], ['innen', 1]] as const) g.setAttribute(n, new BufferAttribute(new Float32Array(3 * w), w)); const n = new Mesh(g, stoff); n.frustumCulled = false; n.castShadow = n.receiveShadow = true; warm.add(n); }
     const wurf = wasserwurf(), sog = wasserwurf(900, 'Sogschaum'), durch = durchfluss(), welle = uferwelle(AUFPRALL.mitte, (x, z) => (gelaende.current ? gelaende.current(ort[0] + x, ort[2] + z) - ort[1] : -9), -.6);
@@ -111,7 +115,7 @@ export function Welslang({ ort, lage, kampf, tot, gerastet = false, tafel = null
     scene.updateMatrixWorld(true); const pegel = { value: 0 }, achse = haut.skeleton.bones.flatMap((b, i) => (/^(Leib_|Schwanz_|Nacken|Kopf)/.test(b.name) ? [[mass.vorn - haut.skeleton.boneInverses[i].elements[14], ...b.getWorldPosition(new Vector3()).toArray()] as [number, number, number, number]] : [])).sort((a, b) => a[0] - b[0]), flocken = pilzflocken(achse, pilz, pegel);
     return { bruchstoff: bruchnetze[0].stoff, stuecke, bruch, warm, bilder: 0, fest: false, wurf, sog, durch, zieht: 0, dampft: 0, welle, rinnt: 0, wellenweg: 99, bricht: false, flocken, pegel, pilz, mass, griff, auftritt: auftrittsstand(), arm: { seite: 'L' as 'L' | 'R', g: 0, rest: 9, wo: new Vector3() }, treibt: 0, aufschlag, schluss: ZERFALL.ab + ZERFALL.dauer + 12, frei: false, mixer, zeiten, sterben, lauf, wasser, ruhe, ende, zielt, sinkt, roh: mischerstand([...new Set([...zielt, ...sinkt].map(g => g.o))]), stoffe: [nass], name: '', platsch: 0, krumm: { auf: 0, tempo: 0 }, tod: -1, lief: false };
     // Ort und Gelände liegen fest; ihre Funktion wird bei jedem Sieg neu gebildet und darf ihn nicht neu aufbauen, sonst gälte er als längst tot.
-  }, [scene, animations]);
+  }, [scene, animations, kachel]);
   useEffect(() => {
     scene.traverse(o => { if (!(o instanceof Mesh)) return; o.castShadow = o.receiveShadow = true; o.renderOrder = -600; if (o instanceof SkinnedMesh) o.boundingSphere = LANGKUGEL.clone(); });
     const { saum, strom, spritzer, schwall, feld, gischt } = spiel.wasser; for (const n of [saum, strom, spritzer, schwall, feld, gischt]) n.geometry.boundingSphere = WASSERKUGEL.clone();

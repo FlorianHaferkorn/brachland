@@ -8,7 +8,8 @@ import type { HoehenFeld } from './lod.js';
 export const WELSFELD = 859;
 /** Achse des Leibs über dem Grundriss [nach Osten, nach Süden, halbe Breite] ab Mitte des Durchlasses; wer dagegenläuft, bleibt stehen. Kopf und Vorderleib sperrt der Kampfkörper. */
 export const LEIBSPERREN: readonly (readonly [number, number, number])[] = [
-  [-7.6, 3.75, 1.5], [-6.3, 2.8, 1.5], [-5, 1.95, 1.5], [-3.7, 1.3, 1.6], [-2.4, .7, 1.8], [-1.2, .3, 2], [0, 0, 2.2], [1.7, -.12, 2], [3.1, -.06, 1.7], [4.25, .02, 1.6], [5.45, -.2, 1.5], [6.55, -.75, 1.3], [7.4, -1.45, 1.15], [7.9, -2.3, 1], [8.15, -3.05, .85], [8.2, -3.75, .7], [8.1, -4.35, .6], [7.9, -4.85, .5], [7.7, -5.25, .45], [7.5, -5.6, .4], [7.2, -5.95, .3], [7, -6.25, .25]];
+  // D1830: Unter den Falten bleibt der Sperrkreis knapp innerhalb des Rumpfs.
+  [-7.6, 3.75, 1.92], [-6.3, 2.8, 2.14], [-5, 1.95, 2.34], [-3.7, 1.3, 1.91], [-2.4, .7, 1.95], [-1.2, .3, 2.34], [0, 0, 2.46], [1.7, -.12, 2], [3.1, -.06, 1.7], [4.25, .02, 1.6], [5.45, -.2, 1.5], [6.55, -.75, 1.3], [7.4, -1.45, 1.15], [7.9, -2.3, 1], [8.15, -3.05, .85], [8.2, -3.75, .7], [8.1, -4.35, .6], [7.9, -4.85, .5], [7.7, -5.25, .45], [7.5, -5.6, .4], [7.2, -5.95, .3], [7, -6.25, .25]];
 
 /** Ursprung des Modells: Mitte des Durchlasses auf dem Spiegel. Ohne Wehr und Flut `null`. */
 export function welslager(feld: HoehenFeld): [x: number, y: number, z: number] | null {
