@@ -88,7 +88,7 @@ export interface Feinrelief {
 const RELIEF_TEILE = 8;
 export const FELDWEG_TEILE = 4;
 export interface HoehenFeld {
-  /** D1721. Nur bei vollständigem Haus unter ?musterhaus=2. */
+  /** D1721. Nur bei vollständigem Vorlagenhaus (`musterhausRunde`). */
   hausboden?: (material: THREE.MeshStandardMaterial) => void;
   haussaum?: (x: number, z: number) => boolean;
   hausweg?: (x: number, z: number) => boolean;

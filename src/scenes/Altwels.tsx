@@ -1,7 +1,7 @@
 /**
  * D1789 (`runde/story/szenen.md`, Szene 1, 8): der alte Wels, der vom Flussvater bleibt. Er liegt still auf dem Kies, der Länge nach am Hang; zu sehen ist er, sobald das gestaute Wasser abläuft.
  */
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { Euler, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { useWasserUmgebung } from './WasserUmgebung.js';
@@ -21,9 +21,11 @@ export function altwelslage(x: number, z: number, kurs: number, hoeheAn: (x: num
 
 /** `tod`: Sekunden seit dem Fallen des Riesen. Der alte Wels tritt langsam hervor, während die Flocken abtreiben. */
 export function Altwels({ x, z, kurs, ursprung, hoeheAn, tod }: { tod: IUniform<number>; x: number; z: number; kurs: number; ursprung: readonly [number, number, number]; hoeheAn: (x: number, z: number) => number }): ReactNode {
-  const { scene } = useGLTF(ALTWELS_MODELL), haut = useMemo(() => { let m: Mesh | undefined; scene.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; if (o.name === 'Haut') m = o; } }); return m!; }, [scene]);
+  const { scene } = useGLTF(ALTWELS_MODELL), haut = useMemo(() => { let m: Mesh | undefined; scene.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.renderOrder = -600; if (o.name === 'Haut') m = o; } }); return m!; }, [scene]);
   useWasserUmgebung(haut.material as MeshStandardMaterial, true);
-  useSpielbild(() => { const da = Math.min(1, Math.max(0, (tod.value - ALTWELS.ab) / ALTWELS.dauer)); scene.visible = da > 0; scene.traverse(o => { if (!(o instanceof Mesh)) return; const m = o.material as MeshStandardMaterial; m.opacity = da * da * (3 - 2 * da); if (m.transparent !== da < 1) { m.transparent = da < 1; m.needsUpdate = true; } o.castShadow = da > .5; }); });
+  // Er ist immer durchsichtig gezeichnet, auch mit voller Deckung: Ein Wechsel baute im Spiel ein neues Programm und hielt das Bild 0,3 s an. Die ersten zwölf Bilder zeichnen ihn unsichtbar vor.
+  const bilder = useRef(0);
+  useSpielbild(() => { const warm = bilder.current++ < 12, da = Math.min(1, Math.max(0, (tod.value - ALTWELS.ab) / ALTWELS.dauer)); scene.visible = warm || da > 0; scene.traverse(o => { if (!(o instanceof Mesh)) return; const m = o.material as MeshStandardMaterial; m.opacity = da * da * (3 - 2 * da); if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } o.frustumCulled = !warm; o.castShadow = da > .5; }); });
   const lage = useMemo(() => { const { y, dreh } = altwelslage(x, z, kurs, hoeheAn); return { y, dreh: new Euler().setFromQuaternion(dreh) }; }, [x, z, kurs, hoeheAn]);
   return <primitive object={scene} position={[x - ursprung[0], lage.y - ursprung[1], z - ursprung[2]]} rotation={lage.dreh} dispose={null} />;
 }

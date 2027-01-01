@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import roh from '../../content/fragmente/gespraeche/flussvater-protokoll.json';
 import { Fragment } from '../data/schema.js';
+import { satzfassung } from './saetze.js';
 
 // Der Text kommt aus der Ansprache. Seine Position ergibt sich aus dem Regentenort.
 const Protokollfragment = Fragment.pick({ id: true, region: true, titel: true, text: true })
   .extend({ regent: z.string().regex(/^[a-z0-9-]+$/) }).strict();
-export const FLUSSVATER_PROTOKOLL = Protokollfragment.parse(roh);
+export const FLUSSVATER_PROTOKOLL = Protokollfragment.parse(satzfassung('content/fragmente/gespraeche/flussvater-protokoll.json', roh));
 
 interface Protokollstand {
   readonly geheilt?: readonly string[];

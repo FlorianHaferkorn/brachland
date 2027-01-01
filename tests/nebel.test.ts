@@ -6,9 +6,10 @@
  * ist), Decke bei `NEBEL_MAX`, Höhendunst dünnt nur über der Kamera aus.
  */
 import { nebelAnteil, NEBEL_MAX, OBEN_REST } from '../src/scenes/nebel.js';
-import { Vector4 } from 'three';
+import { Color, Vector4 } from 'three';
+import { tageslicht } from '../src/world/tageslicht.js';
 import { STIMMUNG } from '../src/world/stimmung.js';
-import { mitTallicht, mitTalOrtslicht, MILBINGER_WOLKENLICHT, milbingerLichtanteil } from '../src/world/milbingerlicht.js';
+import { FOERSTER_LICHT, foersterTageslicht, mitTallicht, mitTalOrtslicht, MILBINGER_WOLKENLICHT, milbingerLichtanteil } from '../src/world/milbingerlicht.js';
 
 let ok = 0, fehler = 0;
 const pruefe = (name: string, wahr: boolean, info = '') => {
@@ -46,6 +47,19 @@ pruefe('Bedeckter Straßenraum bekommt farbiges Streulicht bei gleicher Leuchtdi
   !ort.himmel.equals(MILBINGER_WOLKENLICHT.himmel)
   && Math.abs(y(ort.himmel) - y(MILBINGER_WOLKENLICHT.himmel)) < 1e-5
   && ort.schatten < 1 && ort.schatten > MILBINGER_WOLKENLICHT.schatten);
+
+// D1784: Das Ortslicht am Försterhaus folgt dem Tal. Vormittags gilt es wie abgenommen, abends und nachts wird es im selben Verhältnis dunkler.
+const mische = (a: string, b: string, t: number) => '#' + new Color(a).lerp(new Color(b), t).getHexString();
+const stunde = (zeit: number) => mitTallicht(tageslicht(zeit, 0, mische)), bezug = stunde(.46);
+const abgenommen = foersterTageslicht(bezug, bezug);
+pruefe('Försterhaus zur Abnahmestunde unverändert', (['sonne', 'himmel', 'erde', 'dunst'] as const).every(k =>
+  Math.abs(y(abgenommen[k]) - y(FOERSTER_LICHT[k])) < 1e-6) && abgenommen.nebelFern === FOERSTER_LICHT.nebelFern
+  && abgenommen.umfeld === FOERSTER_LICHT.umfeld && abgenommen.schatten === 1);
+const himmelImTal = (zeit: number) => { const s = stunde(zeit); return y(new Color(s.umgebung)) * s.umgebungStaerke * s.belichtung; };
+for (const zeit of [.29, .36, .74, .82, .95]) {
+  const haus = y(foersterTageslicht(stunde(zeit), bezug).himmel) / y(FOERSTER_LICHT.himmel), tal = himmelImTal(zeit) / himmelImTal(.46);
+  pruefe('Himmelslicht am Försterhaus wie im Tal um ' + zeit, haus > 0 && Math.abs(haus / tal - 1) < .15, haus.toFixed(3) + ' / ' + tal.toFixed(3));
+}
 
 console.log(`\n${ok} bestanden, ${fehler} fehlgeschlagen`);
 if (fehler) process.exit(1);

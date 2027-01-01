@@ -94,8 +94,8 @@ import { grasflaeche } from '../world/grasfluss.js';
 import { baueGrasspitzen, vorbereiteGrasspitzen } from '../world/grasspitzen.js';
 import { grasMitte, grasZeit, baueBodenMaterial, beruehrtBodenloch, BODENLOCH_MOEGLICH, uferstein, felskorn, mauerton, ruhigerSchatten, wandachse, setzeBodenHimmel, BODEN_LOCH, LAUBERDE_SCAN, zielbodenfein } from '../world/bodenmaterial.js';
 import { baueWiesenbereich, baueWiesenHauskontakt, type Wiesenbereich } from '../world/wiesenbereich.js';
-import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, FOERSTER_LICHT, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
-import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
+import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT, MODELLHOF_LICHT, SIEDLUNG_LICHT, SIEDLUNG_RAHMEN, foersterTageslicht, FOERSTER_RAHMEN, FOERSTER_WIESE, ORTSWIESE, mitTallicht, mitTalOrtslicht, milbingerLichtanteil } from '../world/milbingerlicht.js';
+import { BODEN_ENDE, ZEICHENFOLGE, BERGWIESE_AN, GRASFERN_AN, GROSSER_WELS, WELSFEIN, WEHRZIEL_AN, WELSLANG_AN, BODENVERBUND_AN, BOESCHUNG_AN, GELAENDEBILD_AN, ORTSHAUS_AN, WEHRUFER_AN, WELTPROGRAMME_AN } from '../world/echt.js';
 import { abflussGrasmaske, abflussRelief, abflussUhr, baueRohrkolk } from '../world/hausabfluss.js';
 import { baueFeldwegrelief } from '../world/feldwegrelief.js';
 import { hochrunstTrittboden, istHochrunst } from '../world/hochrunst.js';
@@ -103,7 +103,7 @@ import { mitTorfhuettenGrundrissen } from '../world/torfhuette.js';
 import { baueMilbingerBeete, baueMilbingerSandkasten, istMilbingerRegion } from '../world/milbingersubstanz.js';
 import { ersetzteGebaeude, hofbauLagen, ladeHofbauten, mitHofterrassen, type HofbauLage } from '../world/hofbau.js';
 import { AKTIVE_REGION, musterhausRunde } from '../spiel/region.js';
-import { BEWOHNER, ORTE, FASSADEN, FRAGMENTE, REGIONEN, nachMetern } from '../data/inhalte.js';
+import { BEWOHNER, ORTE, FASSADEN, FRAGMENTE, REGENTEN, REGIONEN, nachMetern } from '../data/inhalte.js';
 import { baueAbsetzbecken, beckenBodenBereit, beckenNahkacheln, leseBeckenmessung, leseBeckenSpielmodus,
          waehleBeckenstufen, naheAmBecken, beckenNachRast, istRegulaeresBecken, beckenPropHoehe,
          type BeckenRahmen, type Beckenstufe } from '../world/absetzbecken.js';
@@ -152,9 +152,14 @@ import { holzkontakt, treibholz, treibholzSperren, treibschritt, type Treibstamm
 import { FLUTPEGEL } from '../world/flutpegel.js';
 import { Flutgang, Flutholz } from './Flutholz.js';
 import { baueWehr } from '../world/wehrbau.js';
+import { baueWehrziel } from '../world/wehrziel.js';
 import { Wehrbild } from './Wehrbau.js';
+import { Wehrhuettenbild } from './Wehrhuette.js';
+import { baueWehrhuette, huettenplatz, raeumeHuette } from '../world/wehrhuette.js';
+import { meldungen, wehrtexte } from '../world/wehrschilder.js';
 import { Welslang } from './Welslang.js';
 import { leibsperren, WELSFELD, welslager } from '../world/welslang.js';
+import { rueckentafel, type Ruecktafel } from '../world/welsruecken.js';
 import { baueMoorgrabensaum } from '../world/moorgraben.js';
 import { lageDerKlause, baueKammer, type Klause } from '../world/biberklause.js';
 import { felsoberflaeche, entsorgeFelsoberflaeche } from '../world/felsoberflaeche.js';
@@ -177,7 +182,7 @@ import { baueRestkacheln } from '../world/restmodelle.js';
 import { baueMobiliarVorlauf, baueWeltStrassenmobiliar, MOBILIAR_SICHTWEITE } from '../world/weltmobiliar.js';
 import { baueStrassenwuchsfeld, liesStrassenprobe, type Strassenwuchsfeld } from '../world/strassenwuchs.js';
 import { strassenpflege } from '../world/strassenbrache.js';
-import { BODEN_AN, EFEUKARTEN_AN, HOFBAU_AN, STREU_AN, FERNHALB_AN, LOD2_AN, MILBINGERBODEN_AN, MILBINGERKLAR_AN, MILBINGERLICHT_AN, MILBINGERMASSE_AN, SIEDLUNGSLICHT_AN, FOERSTERVORLAGE_AN, MILBINGERSUBSTANZ_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from '../world/echt.js';
+import { BODEN_AN, EFEUKARTEN_AN, HOFBAU_AN, STREU_AN, FERNHALB_AN, LOD2_AN, MILBINGERBODEN_AN, MILBINGERKLAR_AN, MILBINGERLICHT_AN, MILBINGERMASSE_AN, SIEDLUNGSLICHT_AN, SIEDLUNGSRAHMEN_AN, FOERSTERVORLAGE_AN, MILBINGERSUBSTANZ_AN, STRASSENVERFALL_AN, WOHNWEGQUERSCHNITT_AN } from '../world/echt.js';
 import { baueQuerschnittGrasmaske, querschnittFreihaltung, type QuerschnittGrasmaske } from '../world/strassenquerschnitt.js';
 import type { Strassenkulisse } from '../data/schema.js';
 import { HUEFTE } from '../spieler/figur.js';
@@ -232,6 +237,8 @@ import { restlicherRollendruck, type Rollenzustand } from '../kampf/rollenvorran
 import type { WaffenArt } from '../kampf/echtzeit.js';
 import type { Lernbogen } from '../spiel/lernbogen.js';
 import { haengtAmKoerper } from '../kampf/freieaktionen.js';
+import { Liegende } from '../kampf/Liegende.js';
+import type { Liegender } from '../spiel/liegende.js';
 import { FreieSpieleraktionen, Kampfplatz, type KampfFigur, type GegnerArt, type Regentengegner } from '../kampf/Kampfplatz.js';
 import { grosseFassung, REGENTENHUB, REGENTENZUG, type Regentenbild } from '../spiel/regentenkampf.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
@@ -4806,7 +4813,7 @@ function FlutholzScans({ feld, holz }: { feld: HoehenFeld; holz: readonly Treibs
 }
 
 function Uferholz({feld,baeche}: { feld: HoehenFeld; baeche: Bandsatz['baeche'] }) {
-  const holz = useMemo(()=>baueUferholz(feld,baeche),[feld,baeche]);
+  const holz = useMemo(()=>baueUferholz(feld,baeche,WEHRZIEL_AN ? huettenplatz(feld) : undefined),[feld,baeche]);
   useEffect(()=>()=>holz.entsorge(),[holz]);
   useFrame(({camera})=>holz.aktualisiere(camera.position.x,camera.position.z),.75);
   return <primitive object={holz.netz} />;
@@ -4959,7 +4966,7 @@ function RegentModell({ kreatur, material }: { kreatur: string; material: THREE.
   return geo ? <mesh geometry={geo} material={material} scale={REGENT_MODELL_MASS} castShadow receiveShadow /> : null;
 }
 
-function Regentenort({ ort, lang, freigeben, gerastet, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
+function Regentenort({ ort, lang, tafel, freigeben, gerastet, lager, taucht = 0, faellt, vor = 0, groesse = 1, kreatur, gestalt, geheilt, ziel, onNah, kampf, hoeheAn }: {
   /** D905: Lage im Echtzeitkampf. Ohne Kampf leer. */
   kampf?: React.RefObject<Regentenbild | null>;
   ort: [number, number, number];
@@ -4967,6 +4974,8 @@ function Regentenort({ ort, lang, freigeben, gerastet, lager, taucht = 0, faellt
   lang?: [number, number, number] | null;
   /** D1789: Öffnet die Sperren des langen Leibs, sobald er zerfallen ist. */
   freigeben?: () => void;
+  /** D1812: Schütztafel, an der der Rücken des langen Flussvaters liegt. */
+  tafel?: Ruecktafel | null;
   /** D1812: Seit dem Sieg wurde gerastet. */
   gerastet?: boolean;
   /** D843: feste Drehung längs im Bach; ohne sie taucht er und wendet sich ganz zum Spieler (D243). */
@@ -5065,7 +5074,7 @@ function Regentenort({ ort, lang, freigeben, gerastet, lager, taucht = 0, faellt
   });
 
   return (<>
-    {lang && <Suspense fallback={null}><Welslang ort={lang} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} gerastet={gerastet} /></Suspense>}
+    {lang && <Suspense fallback={null}><Welslang ort={lang} tafel={tafel} lage={wehrlage} kampf={kampf} tot={geheilt || !gestalt} ziel={ziel} hoeheAn={hoeheAn} freigeben={freigeben} gerastet={gerastet} /></Suspense>}
     <group ref={gruppe} position={darstellung}>
       {!lang && gestalt && (MIT_MODELL.has(kreatur)
         ? (
@@ -5078,6 +5087,11 @@ function Regentenort({ ort, lang, freigeben, gerastet, lager, taucht = 0, faellt
   </>);
 }
 
+/** D1784: Tagesstimmung der Stunde, in der das Försterhaus abgenommen wurde. */
+const foersterbezug = () => {
+  const licht = mitTallicht(stimmungBei(.46));
+  return MITTAGSHIMMEL_AN ? mitMittagshimmel(licht, .46) : licht;
+};
 const TAL_ORTSLICHT = {
   bedeckt: mitTalOrtslicht(MILBINGER_WOLKENLICHT), klar: mitTalOrtslicht(MILBINGER_TAGESLICHT),
   hof: mitTalOrtslicht(MODELLHOF_LICHT),
@@ -5108,8 +5122,9 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
   const hoflicht = tallicht ? TAL_ORTSLICHT.hof : MODELLHOF_LICHT;
   const siedlungslicht = useMemo(() => AKTIVE_REGION === 'oental' && musterhausRunde() && SIEDLUNGSLICHT_AN
     ? { ...SIEDLUNG_LICHT, sonnenstand: new THREE.Vector3(...s.sonnenstand) } : undefined, [s.sonnenstand]);
-  const foersterlicht = useMemo(() => siedlungslicht && FOERSTERVORLAGE_AN
-    ? { ...FOERSTER_LICHT, sonnenstand: siedlungslicht.sonnenstand } : undefined, [siedlungslicht]);
+  const bezug = useMemo(() => siedlungslicht && FOERSTERVORLAGE_AN ? foersterbezug() : undefined, [!siedlungslicht]);
+  const foersterlicht = useMemo(() => siedlungslicht && bezug
+    ? { ...foersterTageslicht(s, bezug), sonnenstand: siedlungslicht.sonnenstand } : undefined, [siedlungslicht, bezug, s]);
   const ortsfoto = !s.kalender && (ortslicht || hofgiebel) ? (wolkendecke ? 'bedeckt' : 'klar') : undefined;
   const bodenfarbe = HEMIBODEN_MESSLAUF ?? s.hemiBoden ?? HEMI_BODEN;
   const fuelllicht = (UMGEBUNG_MESSLAUF ?? s.umgebungStaerke) * (HDRI_AN ? .25 : UMLICHT_AN ? .35 : 1);
@@ -5195,8 +5210,8 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       Math.hypot(p.x - hofgiebel.ort[0], p.z - hofgiebel.ort[2]), 55, 135))
       * THREE.MathUtils.smoothstep(s.sonneStaerke, .85, 1.8) : 0;
     const amMoor = moorzeit === undefined ? 0 : abendstunde(moorzeit) * abendnaehe(p.x, p.z);
-    const amFoerster = foersterlicht ? milbingerLichtanteil(FOERSTER_RAHMEN, p.x, p.z, s.sonneStaerke) : 0;
-    const anSiedlung = amFoerster || (siedlungslicht ? milbingerLichtanteil(SIEDLUNG_RAHMEN, p.x, p.z, s.sonneStaerke) : 0);
+    const amFoerster = foersterlicht ? milbingerLichtanteil(FOERSTER_RAHMEN, p.x, p.z, Infinity) : 0;
+    const anSiedlung = amFoerster || (siedlungslicht && SIEDLUNGSRAHMEN_AN ? milbingerLichtanteil(SIEDLUNG_RAHMEN, p.x, p.z, s.sonneStaerke) : 0);
     const ort = s.kalender ? 0 : amMoor || amHof || anSiedlung || (ortslicht ? milbingerLichtanteil(ortslicht.rahmen, p.x, p.z, s.sonneStaerke) : 0);
     LOOK_MILDE.value = amMoor || amHof ? 0 : anSiedlung;
     if (foersterlicht) ORTSWIESE.value.set(1, 1, 1).lerp(FOERSTER_WIESE, amMoor || amHof ? 0 : amFoerster);
@@ -7983,6 +7998,10 @@ export interface RegionsSzeneProps {
   kampfAufstellung?: readonly GegnerArt[];
   marionettenkampf?: boolean;
   kampfVerhaertet?: { leben: number; schaden: number };
+  /** D1802: Dieses Tier lässt sich nur noch erlösen. */
+  kampfErloesen?: boolean;
+  /** D1802: Erlöste dieser Region, die noch etwas tragen. */
+  liegende?: readonly Liegender[];
   /** D905: Der Regent dieser Region kämpft in Echtzeit (Vorgabe seit D1363). */
   regentenkampf?: Omit<Regentengegner, 'ort' | 'bild'>;
   wildtierOrt?: readonly [number, number];
@@ -8014,12 +8033,13 @@ export interface RegionsSzeneProps {
   lebensvorrat?: React.RefObject<number>;
 }
 
+const KEINE_LIEGENDEN: readonly Liegender[] = [];
 export function RegionsSzene({
   welt: rohWelt, musterbau, tageszeit = 0.26, kalendertag = 0, lastKg = 0, kleidernaesse, spielerRef, onMessung,
-  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, onBegegnung, naehe,
+  qualitaet = QUALITAET_STANDARD, kreaturen, zuwanderer, einzeltiere, leiserTritt, eimer, begleiter, befallen, verbraucht, flieht, liegende = KEINE_LIEGENDEN, onBegegnung, naehe,
   regent, geheilt, onRegentNah, gleiterFrei, onGleiten, anzug, tauchluft, tauchlage, onKoerper, fundstellen, gelesen, onFund, orte, onOrtNah,
   talwandelBestaetigt, startPosition, startBlick = 0, ausdauer, sprintAktiv, reittier = null, angehalten = false, stubenbild = false,
-  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, kampfstellen, lagerstellen,
+  fernland = null, meldeRand, stoecke, kampfplatz = false, kampfAufstellung, fadenwirt, marionettenkampf, kampfVerhaertet, kampfErloesen, regentenkampf, kleidung, wildtierOrt, wildplaetze, lernbogen, kampfEnde, kampfAbschluss, kampfRueckzug, kampfMarke, kampfFlasche, gurt, waffenStufen, kampfNacht, kampfRichtung, spielerSprung, kampfStand, weltleben, lebensvorrat, kampfstellen, lagerstellen,
 }: RegionsSzeneProps) {
   useLayoutEffect(() => {
     if (angehalten && sprintAktiv) sprintAktiv.current = false;
@@ -8294,22 +8314,30 @@ export function RegionsSzene({
   /** D1781: Der lange Flussvater steckt im mittleren Durchlass. */
   const langort = useMemo(() => (WELSLANG_AN && regent?.kreatur === 'flussvater' ? welslager(feld) : null), [feld, regent?.kreatur]);
   /** D1367: Stämme, die die Flut am Wehr verkeilt hat; ohne `?flut=1` leer. */
-  const flutholz = useMemo(() => treibholz(feld, langort ? WELSFELD : undefined), [feld, langort]);
+  const flutholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, WELSFELD, true)) : treibholz(feld, langort ? WELSFELD : undefined)), [feld, langort]);
+  /** D1786: Das neue Bild ändert keinen Trefferkörper; gesperrt bleibt, was der Verhau ohne den Schalter sperrt, ausser vor der Tür der Hütte. */
+  const sperrholz = useMemo(() => (WEHRZIEL_AN ? raeumeHuette(feld, treibholz(feld, langort ? WELSFELD : undefined)) : flutholz), [feld, langort, flutholz]);
   /** D1780: Betonwehr am Riegel der Flut. */
-  const wehrbau = useMemo(() => baueWehr(feld), [feld]);
+  const wehrtafel = useMemo(() => (langort ? rueckentafel(feld, WEHRZIEL_AN) : null), [feld, langort]);
+  const wehrbau = useMemo(() => (WEHRZIEL_AN ? baueWehrziel(feld) : baueWehr(feld)), [feld]);
+  /** D1786, Flo 31.12.2026: kleine Hütte statt des amtlichen Schieberhauses, mit eigenem Trefferkörper. */
+  const wehrhuette = useMemo(() => (WEHRZIEL_AN ? baueWehrhuette(feld) : undefined), [feld]);
+  useLayoutEffect(() => wehrhuette && trittflaeche(feld).anmelden([wehrhuette.tritt], true), [wehrhuette, feld]);
+  const wehrschrift = useMemo(() => { const f = wehrhuette && FRAGMENTE.get('stauwehr'); return f ? wehrtexte(f.text) : undefined; }, [wehrhuette]);
   const treiber = useMemo(() => PHYSIK_AKTIV && flutholz.length ? flutholz.filter(h => h.weg) : undefined, [flutholz]);
   const kameradach = useMemo(() => KAMERAFREI_AN && !KAMERA_MESSLAUF ? new Kameradach() : undefined, [welt]);
   const { kollision, siedlungsreste, leibkreise } = useMemo(() => {
-    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe), hausbestand?.koerper);
+    const feldtest = baueKollision(props, welt, basisfeld.breiteMeter, basisfeld.tiefeMeter, undefined, !!hochrunstBoden, szenenKoerper(basisfeld.hoehe),
+      wehrhuette ? new Map([...(hausbestand?.koerper ?? []), [feld.staubecken!.plan.wehr!.ziel!.huette!.gebaeude, wehrhuette.koerper]]) : hausbestand?.koerper);
     const orte = KOLLAPS_AN && regionsinhalt ? verteileSiedlungsreste(regionsinhalt.id, welt, basisfeld, feldtest) : [];
     feldtest.ergaenze(restHindernisse(orte));
     if (klause) feldtest.ergaenze(klause.sperren);
     if (bachplatz) feldtest.ergaenze(ZAUNKREISE);
-    if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, flutholz));
+    if (flutholz.length) feldtest.ergaenze(treibholzSperren(feld, sperrholz));
     if (wehrbau) feldtest.ergaenze(wehrbau.sperren);
     const leibkreise = langort ? feldtest.ergaenze(leibsperren(langort)) : [];
     return { kollision: feldtest, siedlungsreste: orte, leibkreise };
-  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, wehrbau, langort, feld, hausbestand]);
+  }, [props, welt, basisfeld, regionsinhalt, klause, hochrunstBoden, bachplatz, flutholz, sperrholz, wehrbau, wehrhuette, langort, feld, hausbestand]);
   const wild=useMemo(()=>saat && {...saat,anmelden:kollision.ergaenze},[saat,kollision]);
 
 
@@ -8332,6 +8360,11 @@ export function RegionsSzene({
   );
   /** D1367: Geheilt oder besiegt, der Pfropf ist weg und das Wasser läuft ab. Der Deckel deckt dann nur noch, was auch danach tief genug bleibt. */
   const ausgelaufen = !!flutholz.length && (!!geheilt || GEHEILT_ANSICHT || regent?.gestalt === null);
+  /** D1786: Die Anzeige im Schieberhaus ist vor dem Sieg leer, danach zählt sie den Bestand, geheilt den Menschen. Wortlaut aus den Ortstexten; `?flutstand` hält auch sie für Bilder an. */
+  const wehrmeldung = useMemo(() => {
+    const texte = REGENTEN.get('flussvater')?.ortstexte;
+    return !wehrhuette || !texte || !(ausgelaufen || Number(ORTSPARAMETER.get('flutstand')) > 0) ? [] : meldungen(geheilt || GEHEILT_ANSICHT ? texte.heilung : texte.sieg);
+  }, [wehrhuette, ausgelaufen, geheilt]);
   const brutgelege = useMemo(() => baueBrutgelege(regionsinhalt?.id, regent?.kreatur, regent?.ort,
     !!geheilt, (x, z) => hoeheAufFlaeche(feld, x, z)), [regionsinhalt?.id, regent, geheilt, feld]);
   useEffect(() => () => brutgelege?.entsorge(), [brutgelege]);
@@ -8546,7 +8579,7 @@ export function RegionsSzene({
           <Kampfplatz gurt={gurt} wildplaetze={wildplaetze} lernbogen={lernbogen} ziel={ref} gier={gier} feld={feld} kollision={kollision}
                       ausdauer={kraft} gesperrt={kampfSperre} stand={kampfStand} figur={kampfFigur}
                       waffenwahl={waffenwahl} rollenzustand={rollenzustand} lebensvorrat={lebensvorrat}
-                      zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} regent={regentengegner} kleidung={kleidung} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
+                      zielt={kampfZielt} aufstellung={kampfAufstellung} marionette={marionettenkampf} verhaertet={kampfVerhaertet} nurErloesen={kampfErloesen} regent={regentengegner} kleidung={kleidung} wildtierOrt={wildtierOrt} onEnde={kampfEnde} marke={kampfMarke} flasche={kampfFlasche} waffenStufen={waffenStufen} nacht={kampfNacht} richtung={kampfRichtung}
                       abschluss={kampfAbschluss}
                       onRueckzug={kampfRueckzug} rueckzugSichtweite={kampfRueckzug ? KREATUR_SICHT : undefined}
                       key={kampfAbschluss?.kennung ?? (kampfEnde ? `welt-${kampfAufstellung?.join(',')}` : 'platz')} />
@@ -8558,6 +8591,7 @@ export function RegionsSzene({
           freieEingabe={() => !angehalten && !reitetRef.current && freieKampfBewegung.current.boden
             ? freieKampfBewegung.current : null} />
       )}
+      <Liegende liste={liegende} feld={feld} />
       {stegAmUnterstand(regionsinhalt?.id, BEWOHNER_AN) && <Bachsteg feld={feld} />}
       {eimer && <Suspense fallback={null}><Stuecksachen feld={feld} orte={funde} /></Suspense>}
       {feld.wildbach && <Wildbach feld={feld} bach={feld.wildbach} ziel={ref} />}
@@ -8580,10 +8614,11 @@ export function RegionsSzene({
       )}
       {brutgelege && <FesteNetze><primitive object={brutgelege.gruppe} /></FesteNetze>}
       {flutholz.length > 0 && <Flutgang feld={feld} offen={ausgelaufen} />}
-      {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} />}
+      {wehrbau && <Wehrbild bau={wehrbau} spiegel={feld.staubecken!.spiegel} achse={feld.staubecken!.plan.damm.linie[0]![0]} huette={wehrhuette} />}
+      {wehrhuette && wehrschrift && <Wehrhuettenbild huette={wehrhuette} spiegel={feld.staubecken!.spiegel} traufe={feld.staubecken!.spiegel + feld.staubecken!.plan.wehr!.ziel!.huette!.traufe} texte={wehrschrift} zeilen={wehrmeldung} />}
       {flutholz.length > 0 && <Suspense fallback={null}><FlutholzScans feld={feld} holz={flutholz} /></Suspense>}
       {regent && regentOrt && (
-        <Regentenort ort={regentOrt} lang={langort} freigeben={() => { /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} gerastet={talwandelBestaetigt === true} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
+        <Regentenort ort={regentOrt} lang={langort} tafel={wehrtafel} freigeben={() => { /* D1789: Der zerfallene Leib hält niemanden mehr auf. */ for (const h of leibkreise) h.x = 1e9; }} gerastet={talwandelBestaetigt === true} lager={regentLager?.drehung} taucht={regentWasser?.taucht} faellt={regentWasser?.faellt} vor={regentVor} groesse={grosserWels ? WELSGROESSE : 1} kreatur={regent.kreatur} gestalt={regent.gestalt} geheilt={!!geheilt || GEHEILT_ANSICHT} ziel={ref} onNah={onRegentNah} kampf={regentenbild} hoeheAn={(x, z) => hoeheAufFlaeche(feld, x, z)} />
       )}
       {!istAus('bauwerke') && BAUWERKE.length > 0 && (
         <Bauwerke ziel={ref} rand={randlicht} feld={feld} tageszeit={tageszeit} />

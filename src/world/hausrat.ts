@@ -295,6 +295,11 @@ export function stelle(b: Stubenbau, [x, y, z]: [number, number, number], dreh: 
   const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z);
   for (const teil of b.gruppe.children.slice(ab)) teil.applyMatrix4(lage);
 }
+/** Wie `stelle`, für Teile, die in Schritten entstehen. */
+export function* stellschritte(b: Stubenbau, wohin: [number, number, number], dreh: number, tu: () => Generator<void, void>) {
+  const ab = b.gruppe.children.length; yield* tu();
+  const neu = b.gruppe.children.slice(ab), lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(...wohin); for (const teil of neu) teil.applyMatrix4(lage);
+}
 const lacke = new WeakMap<Stubenbau, Map<string, THREE.MeshStandardMaterial>>();
 /** Ein Werkstoff je Farbe und Raum, damit `buendeln` gleiche Teile in einem Zug zeichnet. */
 /** Rost bekommt nur, was Metall ist; Glasur, Kunststoff, Leder und Holzfarbe werden bloß matt und fleckig. Email hat `metall` .1: Unter dem Abplatzer sitzt Eisen. */
@@ -479,17 +484,17 @@ export function buecher(b: Stubenbau, x: number, y: number, z: number, farben: n
   for (const f of farben) { const d = .022 + b.zufall() * .02, m = b.kasten(lack(b, f, .85), x, h + d / 2, z, .15 + b.zufall() * .03, d, .21 + b.zufall() * .03, .003); m.rotation.y = dreh + (b.zufall() - .5) * .4; h += d; }
 }
 /** Papier an der Wand bei z = 0, oben mit zwei Nägeln fest, unten wellt es sich ab. `rand`: untere Ecke eingerollt. */
-export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false) {
-  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
+export function aushang(b: Stubenbau, x: number, y: number, breit: number, hoch: number, art: Papierart, saat: number, dreh = 0, rissig = false, vor = 0) {
+  const m = stoff(0xffffff, .92); m.map = papierbild(art, saat, breit, hoch, art === 'gelaende' ? a => b.nachher.push(a) : undefined); m.side = THREE.DoubleSide; m.userData.art = 'papier' satisfies Alterart; if (rissig) m.alphaTest = .5;
   const ecke = saat % 2 ? 1 : -1, ab = b.gruppe.children.length;
   // Große Karte: ausgefranster Rand, unten rechts ein Riss, das Papier beult zwischen den Nägeln.
-  if (rissig) b.teil(m, bahn(34, 28, (u, v) => {
+  if (rissig) b.teil(m, bahn(breit > .6 ? 34 : 10, breit > .6 ? 28 : 10, (u, v) => {
     const a = u - .5, c = v - .5, innen = (t: number) => Math.max(0, 1 - t / .04);
     return [a * breit * 1.03, c * hoch * 1.03, .003 + .014 * wertrauschen(u * 3.1 + saat, v * 2.7, 53) * (1 - .8 * v) + .03 * Math.max(0, u + (1 - v) - 1.72) + .012 * innen(v)];
   }), 0, 0, 0).name = 'Papier';
   else b.teil(m, bahn(14, 14, (u, v) => { const a = u - .5, tief = 1 - v, roll = Math.max(0, tief + ecke * a - .95) / .55; return [(a - ecke * .06 * roll * roll) * breit, (v - .5) * hoch + .05 * roll * roll * hoch, .001 + .006 * tief * (1 + Math.sin(7 * a + saat)) + .045 * roll ** 1.6]; }), 0, 0, 0).name = 'Papier';
   for (const s of [-1, 1]) nagel(b, s * (breit / 2 - .012), hoch / 2 - .012, .011);
-  const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, 0); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
+  const lage = new THREE.Matrix4().makeRotationZ(dreh).setPosition(x, y, vor); for (const o of b.gruppe.children.slice(ab)) o.applyMatrix4(lage);
 }
 /** Lichtbild ohne Rahmen: vergilbter Abzug mit hellem Rand, zwei Stifte. */
 export function abzug(b: Stubenbau, x: number, y: number, breit: number, hoch: number, aus: [number, number, number], dreh = 0) {

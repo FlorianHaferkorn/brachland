@@ -64,6 +64,28 @@ export const FOERSTER_RAHMEN = new THREE.Vector4(372, -845, 425, -775);
 /** Sonne und Himmel wie am Reihenende. Die Sichtweite bleibt die der Tagesstimmung, der Wald steht hier gleich hinter dem Haus. */
 export const FOERSTER_LICHT = { ...SIEDLUNG_LICHT, dunst: new THREE.Color('#8b9499'), nebelNah: 60, nebelFern: 2400 } as const;
 
+type Lichtwerte = Pick<Stimmung, 'sonne' | 'sonneStaerke' | 'umgebung' | 'umgebungStaerke' | 'belichtung' | 'nebel' | 'nebelNah' | 'nebelFern' | 'schatten'>;
+/** D1784: `FOERSTER_LICHT` gilt für den Vormittag, an dem Flo das Haus abgenommen hat (`zeit=0.46`). Zu jeder anderen Stunde ändern sich
+ * Sonne, Himmel und Dunst im selben Verhältnis wie im übrigen Tal. Sonst stünde das Haus abends in hellem Tageslicht, und nachts,
+ * wenn das Ortslicht aussetzte, wäre alles mit gebackenem Umlicht schwarz. */
+export function foersterTageslicht(s: Lichtwerte, bezug: Lichtwerte) {
+  const heller = s.belichtung / bezug.belichtung;
+  const folge = (farbe: THREE.Color, jetzt: string, damals: string, staerke: number) => {
+    const a = new THREE.Color(jetzt), b = new THREE.Color(damals);
+    return new THREE.Color(farbe.r * a.r / b.r, farbe.g * a.g / b.g, farbe.b * a.b / b.b).multiplyScalar(staerke * heller);
+  };
+  const umfeld = s.umgebungStaerke / bezug.umgebungStaerke;
+  return { ...FOERSTER_LICHT,
+    sonne: folge(FOERSTER_LICHT.sonne, s.sonne, bezug.sonne, s.sonneStaerke / bezug.sonneStaerke),
+    himmel: folge(FOERSTER_LICHT.himmel, s.umgebung, bezug.umgebung, umfeld),
+    erde: folge(FOERSTER_LICHT.erde, s.umgebung, bezug.umgebung, umfeld),
+    dunst: folge(FOERSTER_LICHT.dunst, s.nebel, bezug.nebel, 1),
+    nebelNah: FOERSTER_LICHT.nebelNah * s.nebelNah / bezug.nebelNah,
+    nebelFern: FOERSTER_LICHT.nebelFern * s.nebelFern / bezug.nebelFern,
+    umfeld: FOERSTER_LICHT.umfeld * heller,
+    schatten: (s.schatten ?? 1) / (bezug.schatten ?? 1) };
+}
+
 /** D1765: Unter diesem Himmel wirken Halme und Boden der Region blass, weil sie sich nicht gegenseitig verschatten.
  * Der Faktor nähert sie der gerechneten Wiese am Haus an. Die Szene stellt ihn mit dem Ortslicht, sonst ist er 1. */
 export const FOERSTER_WIESE = new THREE.Vector3(.50, .52, .34);

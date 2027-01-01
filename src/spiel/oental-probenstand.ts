@@ -5,9 +5,10 @@ import flussvaterRoh from '../../content/regenten/flussvater.json';
 import { Auftrag, Regent } from '../data/schema.js';
 import { fehlende } from './heilung.js';
 import type { Spielstand } from './spielstand.js';
+import { satzfassung } from './saetze.js';
 
-const FLUSSVATER = Regent.parse(flussvaterRoh);
-const PROBENAUFTRAEGE = [magdRoh, wartRoh, wirtRoh].map(roh =>
+const FLUSSVATER = Regent.parse(satzfassung('content/regenten/flussvater.json', flussvaterRoh));
+const PROBENAUFTRAEGE = [satzfassung('content/auftraege/nach-vorher-schmecken.json', magdRoh), satzfassung('content/auftraege/was-am-stollen-steht.json', wartRoh), satzfassung('content/auftraege/was-der-tresen-weiss.json', wirtRoh)].map(roh =>
   Auftrag.pick({ id: true, belohnung: true }).parse(roh));
 
 /** D240 ergänzte die Proben bei bestehenden Aufträgen. Alte Abholungen bleiben gültig. */

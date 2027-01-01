@@ -14,6 +14,9 @@
  *   `main.tsx` an `meldeBegegnungRef` → `vermerkeBegegnung` (`stand.begegnungen`). Die `gegnerId` ist dieselbe ID
  *   wie in `gereinigt`/`besiegt` — die Reviere zählen eine ID, die in `begegnungen` steht, nicht noch einmal.
  *
+ * - **Erlöste (D1802)** → `erloest`. Ob sie auch als gereinigt oder getötet zählen, sagt `spiel/erloesung.ts`. Was sie
+ *   tragen, bleibt an ihnen, bis man es nimmt (`liegende`, `spiel/liegende.ts`).
+ *
  * Beides gilt auch nach einer Niederlage: Wer vor dem eigenen Sturz ein Tier gereinigt hat, hat es
  * gereinigt. Beute (`teileBeute`) gibt es nur beim Sieg.
  *
@@ -29,6 +32,9 @@ import { idAnteil } from './heilung.js';
 import type { Kampfbericht } from '../kampf/kampfende.js';
 import type { Spielstand } from './spielstand.js';
 import type { Begegnung } from './reviere.js';
+import { ERLOESEN, begegnungsart, bucheErloesung, type Zaehlweise } from './erloesung.js';
+import { legeHin } from './liegende.js';
+import { LOHN, LOHN_AN } from './regentenlohn.js';
 import { REINKULTUR, istVerhaertet } from './verhaertete.js';
 import { FUNKE_PREIS, MAX_STUFE, angebot } from './schmiede.js';
 
@@ -44,7 +50,7 @@ export interface Begegnungsrahmen {
 }
 
 export interface Folgen {
-  /** `gereinigt`, `besiegt`, `marke`, `beutel` neu; `begegnungen` nicht — die schreibt `vermerkeBegegnung` je Ereignis. */
+  /** `gereinigt`, `besiegt`, `marke`, `beutel`, bei Erlösten `liegende` und `buendel` neu; `begegnungen` nicht — die schreibt `vermerkeBegegnung` je Ereignis. */
   stand: Spielstand;
   /**
    * Je Gegner, der aus dem Kampf ging, eine `Begegnung` (Menschen eingeschlossen: `wegelagerer:…`; die Reviere finden
@@ -55,34 +61,47 @@ export interface Folgen {
   gereinigt: number;
   /** D426: Menschen, die aufgaben und gingen. */
   verschont: number;
+  /** D1802: Zahl der Erlösten. Fehlt, wenn es keine gab. `hinweis` nennt sie und den Gleiter (D1803). */
+  erloest?: number;
+  hinweis?: string;
 }
 
 /** Den Kampfbericht in den Spielstand übersetzen. Beute ist getrennt (`teileBeute`). */
-export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegnungsrahmen): Folgen {
+export function folgenDerBegegnung(stand: Spielstand, b: Kampfbericht, r: Begegnungsrahmen, als: Zaehlweise = ERLOESEN.zaehltAls, lohn = LOHN_AN): Folgen {
   // Ein bereits toter Wirt ist weder Jagderfolg noch Heilung. Rückzug lässt das Geflecht aktiv.
   if (r.vorkommen === MARIONETTE.id && marionettenLage(stand, r.region) === 'aktiv') {
     const beendet = b.gegner.some(g => g.art === 'fuchs' && g.ausgang === 'getoetet');
     return { stand: beendet ? { ...stand, marionette: 'erloschen' } : stand,
       ereignisse: [], getoetet: 0, gereinigt: 0, verschont: 0 };
   }
-  const gereinigt = [...stand.gereinigt], besiegt = [...stand.besiegt], beutel = { ...stand.beutel };
+  let gereinigt = [...stand.gereinigt], besiegt = [...stand.besiegt], erloest = stand.erloest, feld = stand;
+  const beutel = { ...stand.beutel };
   const ereignisse: Begegnung[] = [];
-  let nTot = 0, nRein = 0, nSchon = 0;
+  let nTot = 0, nRein = 0, nSchon = 0, nErloest = 0, gleiter = false;
   for (const g of b.gegner) {
     if (g.ausgang === 'steht') continue;
     const id = r.plaetze?.[g.platz - 1]?.id ?? r.vorkommen ?? `${g.kreatur}:${r.begegnung}:${g.platz}:${r.zeit}`;
-    if (g.ausgang === 'gereinigt') {
-      gereinigt.push(id); nRein++;
-      // D898: Einen Verhärteten reinigt nur eine Reinkultur, und die ist danach verbraucht.
-      if (istVerhaertet(id) && (beutel[REINKULTUR] ?? 0) > 0) beutel[REINKULTUR]--;
+    // D898: An einem Verhärteten greift die Marke nur mit einer Reinkultur, und die ist danach verbraucht.
+    if ((g.ausgang === 'gereinigt' || g.ausgang === 'erloest') && istVerhaertet(id) && (beutel[REINKULTUR] ?? 0) > 0) beutel[REINKULTUR]--;
+    // D1803: Wie das Grathorn endet, ist gleich. Den Gleiter gibt es einmal. Am Erlösten hängt er, bis man ihn nimmt.
+    const traegt = lohn && id === LOHN.gleiter.von;
+    if (traegt) { gleiter = true; if (g.ausgang !== 'erloest') beutel[LOHN.gleiter.gegenstand] = 1; }
+    if (g.ausgang === 'erloest') {
+      ({ gereinigt = gereinigt, besiegt = besiegt, erloest } = bucheErloesung({ gereinigt, besiegt, erloest }, id, als));
+      feld = legeHin(feld, { id, region: r.region, kreatur: g.kreatur, x: g.x, z: g.z, blick: g.blick ?? 0 }, r.zeit,
+        traegt && !beutel[LOHN.gleiter.gegenstand] ? { [LOHN.gleiter.gegenstand]: 1 } : {});
+      nErloest++;
     }
+    else if (g.ausgang === 'gereinigt') { gereinigt.push(id); nRein++; }
     else if (g.ausgang === 'verschont') nSchon++;
     else { if (!g.mensch) besiegt.push(id); nTot++; }
-    ereignisse.push({ art: g.ausgang, gegnerId: id, region: r.region, x: g.x, z: g.z, zeit: r.zeit, ...(g.mensch ? { mensch: true as const } : {}) });
+    ereignisse.push({ art: g.ausgang === 'erloest' ? begegnungsart(als) : g.ausgang, gegnerId: id, region: r.region, x: g.x, z: g.z, zeit: r.zeit, ...(g.mensch ? { mensch: true as const } : {}) });
   }
-  const neu: Spielstand = { ...stand, gereinigt, besiegt, beutel,
+  const neu: Spielstand = { ...feld, gereinigt, besiegt, beutel, ...(erloest && { erloest }),
     marke: b.markenLadung === null ? stand.marke : { ...stand.marke, ladung: b.markenLadung } };
-  return { stand: neu, ereignisse, getoetet: nTot, gereinigt: nRein, verschont: nSchon };
+  return { stand: neu, ereignisse, getoetet: nTot, gereinigt: nRein, verschont: nSchon,
+    ...(nErloest && { erloest: nErloest }),
+    ...((nErloest || gleiter) && { hinweis: [nErloest && ERLOESEN.texte.nachKampf, gleiter && LOHN.gleiter.hinweis].filter(Boolean).join(' ') }) };
 }
 
 /**

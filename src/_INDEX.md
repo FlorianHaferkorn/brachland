@@ -158,7 +158,8 @@ owns: *.ts, *.tsx
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. D905 Regenten21 · `kampfspiel` auch für die Netzprüfung am Wehr zugänglich. D1370 · zweite Farbkarte und Wasserfilm der Haut, Vorgabe, zurück mit `?welshaut=0`. |
 | `scenes/Flutholz.tsx` | D1367 (`?flut=1`): zeichnet das Treibholz aus den vorhandenen Stammmodellen, lässt es treiben, sich am Verhau stauen und beim Auslaufen aufsetzen; `Flutgang` senkt den Pegel und meldet die Spiegelebene. |
-| `scenes/Wehrbau.tsx` | D1780: zeichnet das Betonwehr in zwei Zügen (Beton, Stahl) mit Verwitterung nach Höhe und Lage |
+| `scenes/Wehrbau.tsx` | D1780: zeichnet das Betonwehr in zwei Zügen (Beton, Stahl) mit Verwitterung nach Höhe und Lage; D1786: Stoff nach Seeseite und Rückseite getrennt, dazu ein Zug Wasserstrahlen, der mit dem Pegel versiegt, das Dachstück, das mit dem Wasser sinkt, und Triebe auf den Pfeilern |
+| `scenes/Wehrhuette.tsx` | D1786: zeichnet das kleine Schieberhaus am Wehr (Putz mit Ziegelschäden, bemoostes Dach, blinde Scheiben, Schilder, Industriebildschirm); Beton und Stahl gehen in die Züge von `Wehrbau.tsx` |
 | `scenes/Welslang.tsx` | D1781: der lange Flussvater im Betonwehr (`?flut=1&welslang=1`): feste Lage, Kampfbewegungen, Sterben, Absinken mit dem Wasser, gedrehte Wasserebene |
 | `scenes/Altwels.tsx` | D1789: der alte Wels, der vom Flussvater bleibt; liegt nach dem Lot des Ufers und tritt hervor, während der Riese zerfällt |
 | `world/fuchslaeufe.ts` | D1054 · Hält beim ausgelieferten Fuchs den Ellbogen in jedem Schlüsselbild hinten, einmal je geladenem Clip. |
@@ -187,6 +188,9 @@ owns: *.ts, *.tsx
 | `spiel/tausch.ts` | D899: Tausch bei den Bewohnern (`tauscheBei`, `tausche`) und einmaliger Lohn je ruhigem Revier (`ruhelohn`), beides aus `content/oekonomie.json`, im Spiel mit `?tausch=1` (`TAUSCH_AN`). |
 | `spiel/sudflasche.ts` | D900: Sudflasche, Heilung zwischen den Kämpfen (`flascheninhalt`, `trinke`) und ihr Ausbau bei der Magd (`ausbauBei`, `baueAus`), Zahlen aus `content/oekonomie.json`, Vorgabe seit D1363 (`FLASCHE_AN`), `?flasche=0` schaltet ab. |
 | `spiel/kleintiere.ts` | D901: Vögel und Kleintiere ohne Kampf reinigen (`istKleintier`, `naehere`, `reinigeKleintier`), gebucht wie nach einem Kampf; D904: Auftragstiere durch Losrennen verscheuchen (`vertreibeKleintier`); Vorgabe seit D1363 (`KLEINTIERE_AN`). |
+| `spiel/erloesung.ts` | D1802: Regenten, Verhärtete und Tiere der Befallstufe 3 nur noch erlösen (`nurErloesbar`), Buchung an einer Stelle (`bucheErloesung`); nur mit `?erloesen=1`. |
+| `spiel/saetze.ts` | D1802: alte oder neue Sätze nach dem Schalter, für Inhaltsdateien (`satzfassung`) und feste Texte im Code (`textfassung`). |
+| `spiel/regentenlohn.ts` | D1803: Gleiter vom verhärteten Grathorn am Quelltopf statt vom ersten Regenten, Freigaben der Klammer aus den Siegen; nur mit `?regentenlohn=1`. |
 | `spiel/wehrsieg.ts` | D1518 · Prüfung des Kampfberichts am Wehr, Lage des Regenten und Hinweis zu Lohn, Mark und Markenfassung mit `?kampfprobe=1`. |
 | `spiel/regentenkampf.ts` | D905: Regenten im Echtzeitkampf (`baueRegentenkampf`, `simuliereRegent`), rechnet mit `kampf/echtzeit.ts`; Werte in `content/regentenkampf/`. Vorgabe seit D1363, `?regenten=0` zeigt den alten Rundenkampf |
 | `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. D1576–D1580 ergänzen Schnitt, Masse, Nässe und Kälteschutz sowie die Wirkungen auf Schleichen und Funken mit `?ausruestung=1`. Der alte Versuch `?kleidung=1` bleibt getrennt. |
@@ -196,6 +200,7 @@ owns: *.ts, *.tsx
 | `spiel/spurkarte.ts` | D1551 · Renderfreie Stempel im weltfesten Ringraster, Neigungen und zeitliches Zulaufen. |
 | `spiel/schleichen.ts` | D1441 · Ducken, Deckung an Halmspitzen, Wind und Spur des Wolfs vor der Begegnung (`?schleichen=1`). |
 | `spiel/techniken.ts` | D909: Einsicht (folgt aus dem Stand), Lernen an der Rast, Fährte und Sammlerblick als reine Regeln. `?techniken=1`; Anschluss an die Anzeige in `ui/benutzeTechniken.ts` |
+| `spiel/liegende.ts` | D1802, D1803: Erlöste, die etwas tragen, bleiben liegen, bis es genommen ist (`legeHin`, `nimmVomLiegenden`). Gezeichnet in `kampf/Liegende.tsx` |
 | `spiel/buendel.ts` | D911: loses Material bleibt beim Tod am Ort (`falle`, `hebeAuf`, `vomTraeger`). `?buendel=1`; Knopf über `ui/benutzeNaehe.ts`, Wegweiser über `ui/benutzeTechniken.ts` |
 | `spiel/funde.ts` | D915: Was bei den Fundstücken liegt, `?funde=1` |
 | `spiel/fundwaffen.ts` | D912: welche Waffen noch fehlen und woher sie kommen. `?fundwaffen=1`; Knopf über `ui/benutzeNaehe.ts` |
@@ -213,6 +218,7 @@ owns: *.ts, *.tsx
 | `spiel/zielort.ts` | Wählt die spielbare Ortsprobe und ergänzt ihre Parameter. `?ziel=<ort>` startet den Gang, `&zielkamera=1` die eingemessene Ansicht. Kamera und Abnahme verwenden dieselbe Ortsakte. |
 | `spiel/ortsakten.ts` | Vite-Katalog aller Ortsakten aus `tools/ort/` für den Offlinebetrieb. |
 | `spiel/region.ts` | Geladene Region (ADR-0014): `?region=`, ohne Angabe Œntal; Kante aus der Position (`randSeite`), Nachbarregion, Ankunft an der Gegenkante, Adresse fürs Hinübergehen. Renderfrei, ohne `content/`-Import, damit `world/bauwerke.ts` es auch unter `tsx` lesen kann |
+| `spiel/schalter.ts` | `schalterAn` und `vorgabeAn` aus der Adresszeile. Ohne Importe, damit der Spielstand sie vor dem Umstellen der Region laden darf (D827); `region.ts` reicht sie weiter |
 | `spiel/bildrate.ts` | D605 bei aktiver Diagnose (F3 oder Messadresse). Bildzeit der **Seite** über requestAnimationFrame — läuft auch, wenn die Szene steht. Trennt „Szene zu teuer" von „Gerät gedeckelt" |
 | `spiel/fortschritt.ts` | Stufe (1–40), Erfahrung und Mutation. Kurve durchgerechnet, nicht geschätzt — `tests/fortschritt.test.ts` |
 | `spiel/gegenstaende.ts` | Wirkung von Gegenständen auf einen Kämpfer, plus Beuteverteilung nach einem Sieg |
@@ -254,10 +260,10 @@ owns: *.ts, *.tsx
 | `scenes/Hausmodell.tsx` | D1721 · Nur mit `?musterhaus=2` den gepackten GLB-Satz der Runde 8 laden, Boden und Schutt anschließen, Bewuchs, Regen, Tritt und Stufen einhängen. |
 | `world/hauslage.ts` | D1721 · Hausblatt und Stufen abgleichen, Grundriss, Einbauten und Tür in Weltmeter setzen, Übergänge berechnen. |
 | `world/hausanschluss.ts` | D1721 · Auflager und Böschung zwischen Haustür und freier Fahrbahn. |
-| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · `?vorlagelaub=1` mit Stoffen und Himmelsöffnung der Blender-Vorlage. |
+| `data/reihengarten.ts`, `world/reihengarten.ts` | D1721 · Pflanzplan für 1018, Instanzen in Hausmetern, Stammhüllen und freier Pfad. D1730 · Stoffe und Himmelsöffnung der Blender-Vorlage, an mit `?musterhaus=2&reihenende=1`, `?vorlagelaub=0` schaltet ab. |
 | `world/hauslicht.ts` | D1721 · Lokale diffuse Rückstrahlung im 8-m-Saum, Sicht auf Himmel und Vorplatz unter Laube und Dach. |
 | `world/hausglas.ts` | D1721 · Fresnel an beiden Scheibenflächen, Spiegelstrahl zur Wiese, Himmelskarte und D367-Buche an Laubbaumstandorten. |
-| `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. |
+| `world/hausboden.ts` | D1721 · Kies, Pfad und Grasnarbe im Geländematerial um das Försterhaus. D1784 · Der Wiesenhumus geht zwischen 25 und 90 m in den Boden der Region über. |
 | `world/haussaumplan.ts` | D1721 · Hafttriebe, Gras- und Farnplätze aus der Haussaat, Durchgang frei halten. |
 | `world/haussaum.ts` | D1721 · Kies, Efeu, wilder Wein, Haftwurzeln, Windkarten und Farninstanzen. |
 | `world/hausoberflaeche.ts` | D1721 · Scans für Holz, Schichtputz und freigelegtes Mauerwerk, Ortsmaske, Putzparallaxe und Selbstschatten. |
@@ -319,6 +325,7 @@ owns: *.ts, *.tsx
 | `spieler/eimertragen.ts` | D797 · Den vollen Eimer tragen: Verschütten, Abstellen, Angebot der Aktionstaste, renderfrei auf `spiel/eimer.ts`. |
 | `spieler/benutzeEimer.ts` | D797 · Anschluss für `main.tsx`: Eimer je Bild außerhalb von React, Sichern in groben Schritten. |
 | `kampf/kampfabschluss.ts` | D620 · Sichert den letzten Bericht einer Begegnung auch bei Umweltniederlage genau einmal. |
+| `kampf/Liegende.tsx` | D1802, D1803: zeichnet Erlöste, die noch etwas tragen, im letzten Bild des Kampfs; leer verschwinden sie erst, wenn niemand hinsieht. Regeln in `spiel/liegende.ts` |
 | `kampf/Kampfplatz.tsx` | Stufe 1 im Spiel hinter `?kampf=1`: zwei Kapsel-Übungsgegner, Telegraf als Bodenfächer, Tasten J/K/L, Q/E Zielwechsel, 1/2/Tab Waffe; wartet auf die erste Eingabe. Seit D170 ein Keiler und ein Grathorn (`?kampf=keiler|grathorn|kapsel` für zwei gleiche); seit D169 stehen dort Tiere (Modell aus der Welt, Ausfall und Scharren als Körperbewegung, Taumeln mit Rautenkranz); `?kampf=kapsel` für die Platzhalter. Sperrt `Spieler` über `kampfSperre`, solange Schlag oder Rolle laufen. Schreibt `KampfFigur` (D167): daraus spielt `SpielerFigur` Schlag/Rolle/Treffer/Fall und rahmt `Kamera` das Ziel über die Schulter **D427:** je Treffer der Spielerin `trefferBild` — Reaktion des Leibs (Neigung, Versatz, Taumeln nach Bruch) in `zeichnePuppe`, Kamerastoss `stossGesetzt`/`stossErlitten` in `KampfFigur`, Kampfton (Schwung, Treffer, Block, Parade, Rolle, Griff); rüstet auch die Klinge aus (`waffe` am Treffer) |
 | `kampf/waffenhand.ts` | Lage einer Waffe an `Wrist.R` der Quaternius-Menschen (`WAFFE_AN_HAND`, `haengeAnHand`) — geteilt von der Wanderin (`RegionsSzene`) und dem Wegelagerer (`Kampfplatz`, D174). D429: `gleiteAmStiel` — die Fällaxt gleitet nach jedem Mixer-Schritt durch die rechte Hand, bis ihr Stielende in der linken liegt (Spielerin und Axtmann); `AXT_URSPRUNG_VOR_D429` für die alte Wanderin und die Axt am Rücken |
 | `kampf/griff.ts` | D1327: wie die Hände die Waffe fassen. Setzt die gerechneten Finger aus `kampf/griffe.json` (erzeugt von `tools/griffe.ts`, nicht von Hand ändern), legt die linke Faust an Axt- und Speerstiel (`GREIFT`: ab wann) und richtet die Fingergelenke der Männer. `?griff=0` zeigt den alten Griff. |
@@ -530,14 +537,19 @@ owns: *.ts, *.tsx
 | `world/wehrbett.ts` | D568 berechnet für beide Bacharme am Stauwehr den Pegel, die Rinne, das Querprofil und den Übergang in das Höhenfeld. |
 | `world/staubecken.ts` | D1028: Staubecken des Flussvaters (Vorgabe seit D1365, `?staubecken=0` zeigt den alten Bach): Rinne, Wendekolk, Kiesbank und Riegel aus Treibgut zwischen den Bacharmen am Stauwehr, umhüllt Höhe, Wassertiefe und Nässe des Felds. Pegel aus `flutlinie`. D1313: breitere Rinne für den grossen Flussvater; D1315: Fundstück ans Ufer versetzt. D1361: Vorgabe hängt an `WELSVORGABE` in `echt.ts`. D1366 (`?flut=1`): derselbe Bau mit dem Plan `flut` überschwemmt den Talboden. Ohne three.js. |
 | `world/wehrbau.ts` | D1780: Betonwehr am Riegel der Flut (`?flut=1`, `?wehr=0` ohne): Mauer, vier Pfeiler, drei Felder mit gehobenen Schützen, Steg, Winden, Geländer und Sperrkreise. Masse in `content/staubecken.json` `flut.wehr` |
+| `world/wehrziel.ts` | D1786: das Betonwehr nach den Zielbildern (`?flut=1&wehrziel=1`): runde Pfeiler mit ausgespültem Fuß, gebrochener Steg, Schützwinde, Schütztafel und Rohrgeländer als Stammstücke, Steine und Wasserstrahlen, Moosrand, Haseltriebe aus dem Strauchbestand, Ziegelflicken und ein Dachstück; Sperren aus `wehrbau.ts`, Maße in `content/staubecken.json` `flut.wehr.ziel` |
+| `world/wehrhuette.ts` | D1786 (`?flut=1&wehrziel=1`): kleines Schieberhaus statt des amtlichen Hauses: Netze, eigene Trefferkörper, Podest und Treppe, freies Wasser vor der Tür. Maße in `content/staubecken.json` `flut.wehr.ziel.huette` |
+| `world/wehrschilder.ts` | D1786: Blechtafel, Fischzählung in Handschrift, Industriebildschirm mit Leuchtdioden und die blaue Welle der VERIDIA als gezeichnete Stammstücke; Wortlaut aus Fundtext und Ortstexten |
 | `world/welslang.ts` | D1781: Ursprung des langen Flussvaters im mittleren Durchlass und Sperrkreise entlang seines Leibs |
 | `world/welspilz.ts` | D1789: leuchtende Pilzfäden in der Haut des langen Flussvaters, ihr Erlöschen im Tod, der Zerfall des Leibs und die treibenden Flocken |
 | `world/welsbruch.ts` | D1813: zerlegt den toten Flussvater im Durchlass in geschlossene Bruchstücke mit Fleisch an den Bruchflächen |
+| `world/welsruecken.ts` | D1812: legt den Rücken des langen Flussvaters beim Laden an die Unterkante der Schütztafel, je Wehr verschieden |
+| `world/durchfluss.ts` | D1813: geschlossener Wasserkörper im mittleren Durchlass nach dem Durchbruch, Höhe und Tempo aus Pegel und Abfluss; endet nach 14 m im Bach |
 | `world/wasserwurf.ts` | D1813: Wasserwand, Tropfen und Gischt beim Aufschlag, Strahlen am Leib vorbei und der Durchbruch am Wehr |
 | `world/uferwelle.ts` | D1813: Welle, die vom Aufschlag des Flussvaters über den See bis ans Ufer läuft |
 | `world/riegelholz.ts` | D1028: Treibholz im Riegel des Staubeckens, gezeichnet mit dem Uferholz. D1366: Schwemmsaum der Überschwemmung; der Verhau steht seit D1367 in `world/treibholz.ts`. |
-| `world/treibholz.ts` | D1367 (`?flut=1`): Lage der Stämme, Wurzelteller, Äste und Stäbe im Holzverhau und auf dem Hochwasser, mit Treibweg, Ruhelage nach dem Auslaufen und Sperrkreisen für die Kollision. D1530 ergänzt die gemeinsame Fahrt und den Kontakt beim Schwimmen. Ohne three.js. |
-| `world/flutpegel.ts` | D1367 (`?flut=1`): gemeinsamer Pegel der Überschwemmung und sein Fall nach dem Sieg; Wasser, Schlammrand und Deckel lesen denselben Wert. D1813: `FELDOFFEN` (0 bis 1 je Wehrfeld) und `FELDSTROM` (m³/s), der Pegel folgt nur daraus. Ohne three.js. |
+| `world/treibholz.ts` | D1367 (`?flut=1`): Lage der Stämme, Wurzelteller, Äste und Stäbe im Holzverhau und auf dem Hochwasser, mit Treibweg, Ruhelage nach dem Auslaufen und Sperrkreisen für die Kollision. D1530 ergänzt die gemeinsame Fahrt und den Kontakt beim Schwimmen. D1786 legt mit `?wehrziel=1` schräge Stämme, ein Gatter und Dachlatten dazu. Ohne three.js. |
+| `world/flutpegel.ts` | D1367 (`?flut=1`): gemeinsamer Pegel der Überschwemmung und sein Fall nach dem Sieg; Wasser, Schlammrand und Deckel lesen denselben Wert. D1813: `FELDOFFEN` (0 bis 1 je Wehrfeld) und `FELDSTROM` (m³/s), der Pegel folgt nur daraus; `LOCHWASSER` setzt den flachen Seespiegel im Durchlass aus. Ohne three.js. |
 | `world/ufersicht.ts` | D571 wählt für Hauptbild und Spiegelung sichtbare Seggen und Kiesgruppen aus dem gemeinsamen Bestand. |
 | `world/wehrsaum.ts` | D568 stellt Seggengruppen auf die Böschung. |
 | `world/ortlicht.ts` | D565 lädt je registriertem Ort zwei Lichtfelder für indirektes Himmels- und Sonnenlicht an Bauten und Boden. Vergleich mit `?ortlicht=0` |

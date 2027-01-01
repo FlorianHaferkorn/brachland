@@ -26,6 +26,7 @@
     { "name": "Haken unterm Brett", "kasten": [76, 284, 110, 348], "stueck": "wandhaken#1", "steht": 3.2 },
     { "name": "Haken über dem Kessel", "kasten": [98, 66, 120, 145], "stueck": "wandhaken#2", "steht": 3.2, "seiten": "l" },
     { "name": "Haken am Balken", "kasten": [260, 104, 276, 132], "stueck": "balkenhaken#1", "steht": 3.2, "seiten": "lr", "tonGrund": "16 Bildpunkte breit, gemessen wird fast nur der Balken dahinter, der im Spiel im Schatten liegt" },
-    { "name": "Papier an der Wand", "kasten": [424, 316, 532, 470], "stueck": "-", "steht": "wand", "grund": "steht nicht im Ortstext" }
+    { "name": "Papier an der Wand", "kasten": [424, 316, 532, 470], "stueck": "aushang#1", "steht": "wand" },
+    { "name": "Zweites Blatt darüber", "kasten": [436, 316, 532, 380], "stueck": "aushang#2", "steht": "wand" }
   ]
 }

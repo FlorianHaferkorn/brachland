@@ -1,5 +1,5 @@
 ---
-last-reviewed: 2026-12-29
+last-reviewed: 2026-12-31
 shelf-life-days: 90
 owns: *.py, *.mjs
 ---
@@ -7,6 +7,7 @@ owns: *.py, *.mjs
 
 | Aufgabe | Einstieg |
 |---|---|
+| Häuser, Dächer, Laub oder Rinde fortsetzen | [Übergabe vom 31.12.2026](#übergabe-häuser-dächer-laub-und-rinde-31122026) |
 | [Übertragung Siedlung 14](#d1721--bestandsabgleich-mit-siedlung-14) mit der Ortskette, Referenzmasken, Blattinstanzen und Standorte | `vorlage.py`, `vorlagerand.py`, `vorlagerand.mjs` |
 | [Archiv Spielbau 1018](#d1721--reihenbau-1018), Scanbruch und instanzierte Spreiten | `reihenspiel.py`, `reihenbruch.py`, `wandefeu.py` |
 | Steildach des Reihenendes 1018 nach `siedlung-1.png`, tauscht das Dach in der gespeicherten Szene | `reihendach.py`, Maße in `siedlung-1018.json` unter `steildach` |
@@ -51,6 +52,69 @@ Die Prüfung gilt für die Außenansicht. Sie prüft Kontakt von Baugruppen und 
 keine Festigkeit oder Tragreserven. Die Rohöffnungen dürfen ihre eigenen Ausbauteile enthalten.
 Der Schwenkraum umfasst eine halbe Drehung nach außen. Ein abgesackter Laden muss dazu wieder eingehängt werden.
 Große Holzkanten sind geometrisch gebrochen, kleine Kanten rundet Cycles in der Beleuchtung.
+
+## Übergabe Häuser, Dächer, Laub und Rinde (31.12.2026)
+
+Für die Fortsetzung auf dem Windows-Rechner. Offen und erledigt stehen in [G-210](../../docs/_INDEX.md), die Messwerte in den genannten
+Ledgerzeilen. Alle Bildzeiten gelten für den M1 (8 GB) und sind nicht mit Windows-Werten vergleichbar.
+
+### Stand
+| Haus | Im Spiel | Quelle |
+|---|---|---|
+| Försterhaus 1683 | Vorgabe (D1784), `?foerstervorlage=0` zeigt das Haus davor | `foerstervorlage.py`, Akte [foersterhaus](../ort/foersterhaus.json), Werte in `hausrand-1683.json` |
+| Reihenhaus 1018 | nur `?musterhaus=2&reihenende=1`, Laub darin an, `?vorlagelaub=0` schaltet es ab (D1730, D1750) | `siedlung.py`, `reihendach.py`, Akte [reihe](../ort/reihe.json) |
+| Alle übrigen Häuser | aus dem Generator `src/world/terrain.ts`, Reihenhausdächer enden an der gemeinsamen Wand (D1751) | Restfehler in [HAEUSER_BAUFEHLER](../../docs/HAEUSER_BAUFEHLER.md) und G-153 |
+
+Weg für ein weiteres Haus: Vorlage in Blender, Kette, Ansicht im Spiel. Ohne `--plan` läuft die Kette sofort.
+```sh
+blender --background --factory-startup --python tools/hausbau/foerstervorlage.py -- .cache/hausbau/foerster ganz,nah --szene .cache/blender/foerster/foerster-v7.blend
+tools/ortkette.sh --akte foersterhaus --plan
+node --import tsx tests/hausblatt.test.ts
+```
+**Fehlt in Git und liegt nur auf dem M1**, in der Arbeitskopie `codex-wald`: die Szene `.cache/blender/foerster/foerster-v7.blend` (21 MB)
+und `.cache/hausbau/saum.json` (0,5 MB, Pflanzennetze, neu erzeugbar mit `strauchprobe.mjs`). Beides vor dem ersten Lauf herüberholen. Die Szene des Reihenhauses
+liegt in der Arbeitskopie `codex-siedlung16` unter `.cache/blender/reihe15/szene.blend` (23 MB).
+
+### Offen
+- **Försterhaus:** Die Fenster des bewohnten Hauses leuchten abends nicht. Nachts ist der Boden dort dunkler als vorher. Efeu statt wildem
+  Wein, weil eine echte Vorlage fehlt. Das Moos auf dem Dach ist zu gleichmäßig, die Halme sind gröber als in Blender. Laden dauert am Haus
+  2,5 s und am Spielstart 1,4 s länger.
+- **Reihenhaus 1018:** Flos Abnahme fehlt. Vor einer Vorgabe Tageszeiten und Ferne prüfen wie bei D1784, eine Fernstufe hat es nicht.
+  Krone dunkler als in Blender (.136 gegen .179). Der p95 lag zuletzt über 20 ms (D1731).
+- **Dächer:** 259 Dächer stecken noch ineinander, meist versetzte Häuser und Walmdächer (D1751). Moos und Gras als Körper gibt es nur am
+  Torfstadel (`src/world/dachbewuchs.ts`, D1434). Für andere Dächer braucht es dort eine Liste der Ziegel mit Mooswert.
+- **Laub:** Flimmern beim Gehen, keine Lösung gewählt (D1768). Wildwuchs an der Siedlung erreicht das Zielbild nicht (`?wildwuchs=1`,
+  D1727): Laub zu dunkel, Zweige rötlich, Kronen aus groben Karten.
+- **Rinde:** Die Stämme wirken zu glatt. Flo erlaubt Texturen aus den eigenen Naturfotos, angefangen ist nichts. Geeignet sind in der
+  Waldserie die Bilder 4 und 5 (Fichte), Farbzeichen am Stamm aussparen. Die Fotos bleiben lokal, ins Repo kommt nur die fertige Textur ohne
+  Metadaten, Herkunft „eigenes Foto des Projektinhabers“. Einbau in das vorhandene Baummaterial `src/world/windmaterial.ts` mit Schalter.
+
+### Gemessen
+| Was | Ergebnis | Ledger |
+|---|---|---|
+| Försterhaus gegen Haus davor, Median aus 8 Ladevorgängen | am Haus 21,2 → 21,8 ms, am Spielstart 14,9 → 15,2 ms, Streuung etwa 1 ms | D1784 |
+| Sparsame Rinde ab 14 m, Vorgabe | Bergwald 27,3 → 24,7 ms, Talwald nicht gesichert | D1732 |
+| Ausreißer am Reihenhaus | größter Hebel ist der Schattendurchgang, 2,2 Mio. Dreiecke je Bild; ohne ihn fällt der p95 von 22,3 auf 18,7 ms | D1733 |
+| Laubflimmern an Krone / Gebüsch, kleiner ist ruhiger | heute 11,5 / 9,4; `?kanten=smaa` 10,6 / 8,5 (+2,1 ms); `taa` 8,1 / 6,9 (+3,0 ms), `msaa4` +6,1 ms | D1768 |
+
+Bildzeit immer im Wechsel und je Fassung mindestens achtmal laden, sonst misst man die Tagesform:
+```sh
+npx vite build --outDir .cache/bau && npx vite preview --outDir .cache/bau --port 4173 &
+MESS_FORMAT=1024x1024 MESS_DPR=1.5 MESS_UNGEDECKELT=1 node tools/mess/bildrate.mjs '&region=oental&absetzen=408.6,-805.0,47&zeit=0.46&wetter=0' 'neu=' 'davor=&foerstervorlage=0' 'davor2=&foerstervorlage=0' 'neu2='
+```
+Das Werkzeug startet Chromium mit `--use-angle=metal`. Unter Windows ist das nicht geprüft und braucht vermutlich `d3d11`.
+
+### Hat nicht funktioniert
+- **Glas mit `transmission` im GLB** zeichnet die ganze Szene ein zweites Mal, rund 20 ms. Scheiben über `src/world/hausglas.ts`.
+- **Laubflimmern:** deckungserhaltende Mips und `alphaToCoverage` ändern ohne MSAA nichts. Weicher Kartenrand kostet 4 ms für kaum
+  Wirkung, unschärfere Karten flimmern stärker. TAA verwischt Bewohner und Tiere (D739).
+- **Bildzeit im Laub:** Tiefendurchgang für Kronen, enger zugeschnittene Blattkarten und Sichtlisten je Baum brachten nichts Messbares (D1731).
+- **`laub-bueschel.webp`** hat Magenta in leeren Texeln. Nur mit `setzeAlphaMips` laden, sonst werden Kronen dunkel und rötlich.
+- **Moosregel und Birkenfarbe zusammen** ergaben grüne Stämme, weil der Aufhellfaktor auch das Moos traf (D1730).
+- **GLB-Importe in Blender** drehen mit Quaternion. `rotation_euler` wirkt erst nach `rotation_mode='XYZ'`.
+- **Licht an verdeckten Ecken gemessen** machte die Laube schwarz. `export.messpunkte` in der Akte misst je Fläche (D1761).
+- **Nur vormittags geprüft:** Das Haus war abends taghell und nachts schwarz, aus 60 bis 180 m stand ein dunkles Rechteck in der Wiese.
+  Vor jeder Vorgabe früh, Regen, Abend, Nacht und aus 60, 100, 180 und 500 m ansehen (D1784).
 
 ## Einbau aus dem Hausblatt am 28.12.2026
 

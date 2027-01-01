@@ -23,6 +23,7 @@
  * Alle Schwellen sind Daten (`content/oekonomie.json` `marke`, `toeten`, `reviere`; `content/wanderfiguren/zaehler.json`).
  * Rein, ohne three.js und React (`tests/reviere.test.ts`).
  */
+import { ERLOESEN } from './erloesung.js';
 import { vorkommenRegion, vorkommenSaatId } from '../world/vorkommen-id.js';
 import type { Oekonomie, Revier, Revierkarte } from '../data/schema.js';
 
@@ -92,6 +93,8 @@ export interface StandMitRevieren {
   gefangen: readonly string[];
   /** D417: gereinigte IDs; ohne das Feld (Stand vor v4, Tests) zählt `gefangen` als gereinigt. */
   gereinigt?: readonly string[];
+  /** D1802: erlöste IDs. Fehlt: leer. */
+  erloest?: readonly string[];
   begegnungen?: readonly Begegnung[];
   reviere?: Revierstand;
 }
@@ -106,15 +109,19 @@ export interface Revierregeln {
   bezug: 'bestand' | 'begegnet';
   /** Bei `begegnet`: Nenner mindestens dieser Anteil des Bestands. */
   mindestBestand: number;
+  /** D1804: Wann neuer Befall endet. Ohne den Schalter immer `heilung`. */
+  neuerBefallBis: 'sieg' | 'heilung';
   nachwachsen: { abRasten: number; anteil: number; jeRast: number };
 }
 
-export function regelnAus(o: Oekonomie): Revierregeln {
+/** `befallsende` = Schalter `?befallsende=1` (D1804). Ohne ihn zählt der Datenwert nicht. */
+export function regelnAus(o: Oekonomie, befallsende = false): Revierregeln {
   if (!o.reviere) throw new Error('oekonomie.json: Block `reviere` fehlt (D416)');
   return {
     ruhigAb: o.marke.ruhigAb, ruhigMindestens: o.marke.ruhigMindestens, ruhigeRast: o.marke.ruhigeRast,
     leerAb: o.toeten.leerAb, verhaertungJeLeeremRevier: o.toeten.verhaertungJeLeeremRevier,
     bezug: o.reviere.bezug, mindestBestand: o.reviere.mindestBestand, nachwachsen: o.reviere.nachwachsen,
+    neuerBefallBis: befallsende ? o.reviere.neuerBefallBis : 'heilung',
   };
 }
 
@@ -229,6 +236,8 @@ export interface Revierzustand {
   gereinigt: number;
   /** Begegnet und weder getötet noch gereinigt. */
   umgangen: number;
+  /** D1802: hier erlöst. Fehlt: keiner. Kein Eingriff im Sinn von ruhig und leer, für die Mönche aber nicht mehr unberührt. */
+  erloest?: number;
   /** Verschiedene Tiere, denen man hier begegnet ist (getötet + gereinigt + umgangen). */
   begegnet: number;
   eingriffe: number;
@@ -259,7 +268,7 @@ export function revierZustaende(welt: Revierwelt, stand: StandMitRevieren,
   const gemeldet = new Set<string>();
   const eingriffJe = new Set<string>();
   for (const b of stand.begegnungen ?? []) if (b.art !== 'umgangen') eingriffJe.add(`${b.region}|${b.gegnerId}`);
-  const umgangenGezaehlt = new Set<string>();
+  const umgangenGezaehlt = new Set<string>(), erloest = new Set(stand.erloest);
   for (const b of stand.begegnungen ?? []) {
     gemeldet.add(b.gegnerId);
     // D426: Menschen gehören nicht zum Bestand eines Reviers; vorher zählte ein getöteter Wegelagerer als getötetes Tier.
@@ -270,23 +279,26 @@ export function revierZustaende(welt: Revierwelt, stand: StandMitRevieren,
     if (b.art === 'umgangen') {
       if (eingriffJe.has(schluessel) || umgangenGezaehlt.has(schluessel)) continue;
       umgangenGezaehlt.add(schluessel); e.umgangen++;
+      if (erloest.has(b.gegnerId)) e.erloest = (e.erloest ?? 0) + 1;
     } else e[b.art]++;
   }
   // Bei einer regionalen Kennung gehört der Eingriff auch nach der Reise in das Ursprungsrevier.
-  const zaehle = (ids: readonly string[], art: 'getoetet' | 'gereinigt', schon: Set<string>) => {
+  const zaehle = (ids: readonly string[], art: 'getoetet' | 'gereinigt' | 'erloest', schon: Set<string>) => {
     for (const id of new Set(ids)) {
       if (id.startsWith('regent:') || gemeldet.has(id) || schon.has(id)) continue;
       const region = vorkommenRegion(id) ?? stand.region;
       const p = welt.vorkommenLage(region, id) ?? (region === stand.region ? vorkommenLage?.(id) : null);
       const r = p ? welt.revierAn(region, p[0], p[1]) : null;
       if (!r) continue;
-      schon.add(id); z(r)[art]++;
+      const e = z(r);
+      schon.add(id); e[art] = (e[art] ?? 0) + 1;
     }
   };
   const schon = new Set<string>();
   // Getötet zuerst: erst gefangen, dann getötet (gibt es nicht, aber eingriffe() nimmt dann auch das schwerere).
   zaehle(stand.besiegt, 'getoetet', schon);
   zaehle(stand.gereinigt ?? stand.gefangen, 'gereinigt', schon);
+  zaehle(stand.erloest ?? [], 'erloest', schon);
   for (const e of raus.values()) {
     e.eingriffe = e.getoetet + e.gereinigt;
     e.begegnet = e.eingriffe + e.umgangen;
@@ -314,9 +326,9 @@ export function istRuhig(z: Revierzustand, regeln: Revierregeln): boolean {
     && z.gereinigt / tiere >= regeln.ruhigMindestens - 1e-9;
 }
 
-/** Unberührt (D406): hier wurde nichts getötet und nichts gereinigt. Umgehen berührt nicht. */
-export function istUnberuehrt(z: Revierzustand): boolean {
-  return z.eingriffe === 0;
+/** Unberührt (D406): hier wurde nichts getötet, gereinigt oder erlöst (`zaehltFuerMoenche`). Umgehen berührt nicht. */
+export function istUnberuehrt(z: Revierzustand, erloesteWie = ERLOESEN.zaehltFuerMoenche): boolean {
+  return z.eingriffe === 0 && (erloesteWie === 'nicht' || !z.erloest);
 }
 
 /** Leergetötet (D400): mindestens `leerAb` der Tiere des Reviers sind getötet. */
@@ -383,10 +395,14 @@ export type Revieraenderung =
  *    ihm selbst, nur wenn ein Nachbar noch befallen ist (weder ruhig noch leer), erst nach `abRasten` Rasten,
  *    höchstens `jeRast` je Rast, bis zu `anteil` der Getöteten und nie über `anteil` des Bestands. Ein ruhiges Revier
  *    nimmt nichts auf (die Gunst des Heilers bleibt). Nur solange die Region nicht geheilt ist.
+ *
+ * `opt.geheilt` sperrt 2 und 3. Mit `neuerBefallBis: 'sieg'` setzt der Aufrufer es schon ab dem Sieg (D1804).
  */
 export function werteRastAus(welt: Revierwelt, stand: StandMitRevieren, regeln: Revierregeln,
   opt: {
     geheilt: boolean;
+    /** D1804: Verhärtete kommen nicht mehr nach, Tiere schon. Ohne Angabe wie `geheilt`. */
+    ohneVerhaertung?: boolean;
     vorkommenLage?: (id: string) => [number, number] | null;
     nurAktiveRegion?: boolean;
     istQuelle?: (id: string) => boolean;
@@ -411,7 +427,7 @@ export function werteRastAus(welt: Revierwelt, stand: StandMitRevieren, regeln: 
     const nr = neu.leerFolge.length;
     aenderungen.push({ art: 'leergetoetet', revier: z.revier.id, nr });
     const anzahl = Math.floor(nr * r + 1e-9) - Math.floor((nr - 1) * r + 1e-9);
-    if (anzahl > 0 && !opt.geheilt) {
+    if (anzahl > 0 && !(opt.ohneVerhaertung ?? opt.geheilt)) {
       f(z.revier.id).verhaertet = (f(z.revier.id).verhaertet ?? 0) + anzahl;
       aenderungen.push({ art: 'verhaertung', revier: z.revier.id, anzahl });
     }

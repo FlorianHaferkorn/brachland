@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { mulberry, wertrauschen } from './wandschaden.js';
-import type { Stubenbau } from './stubenbau.js';
+import { amStueck, type Stubenbau } from './stubenbau.js';
 
 export type Rechteck = [x0: number, y0: number, x1: number, y1: number];
 /** Größer 0: Belag vorhanden. Der Betrag ist der ungefähre Abstand zum Rand in m. */
@@ -30,13 +30,18 @@ export function loecher(liste: readonly Loch[], saat: number, { rau = .55, zugab
     return [scholle(x, y, b, h, d, gross ? 13 : 7), ...(gross ? [scholle(...neben(-.55 + .2 * w(), .5 * (w() - .5)), b * .55, h * .75, d + w() - .5, 9), scholle(...neben(.6 + .15 * w(), .7 * (w() - .5)), b * .45, h * .55, d + w() - .5, 9)] : []),
       ...Array.from({ length: gross ? 2 : 1 }, () => { const a = w() * 6.283, k = .008 + .07 * lang * w(), f = 1.05 + .2 * w(); return scholle(...neben(f * Math.cos(a), f * Math.sin(a)), k, k * (.5 + .5 * w()), w() * 3, 6); })];
   });
+  // Das Raster fragt zeilenweise. Je Zeile zählen nur die Löcher auf dieser Höhe, die meisten Zeilen einer Wand haben keins.
+  let zeile = NaN, nah = alle;
   return (px, py) => {
+    if (py !== zeile) { zeile = py; nah = alle.filter(l => Math.abs(py - l.y) <= l.weit); }
     let da = 1;
-    for (const l of alle) {
-      const dx = px - l.x, dy = py - l.y; if (Math.abs(dx) > l.weit || Math.abs(dy) > l.weit) continue;
-      const a = Math.atan2(dy, dx), n = l.ecken.length; let k = 0, best = 9; for (let i = 0; i < n; i++) { const e = (a - l.winkel[i]! + 12.5664) % 6.28319; if (e < best) { best = e; k = i; } }
-      const p = l.ecken[k]!, q = l.ecken[(k + 1) % n]!, ex = q[0] - p[0], ey = q[1] - p[1], brosel = Math.min(1, l.klein / .05);
-      da = Math.min(da, ((dx - p[0]) * ey - (dy - p[1]) * ex) / (Math.hypot(ex, ey) || 1e-9) - zugabe + brosel * (.014 * (wertrauschen(px * 34 + saat, py * 34, 21) - .5) + .008 * (wertrauschen(px * 85, py * 85 + saat, 22) - .5)));
+    for (let m = 0; m < nah.length; m++) {
+      const l = nah[m]!, dx = px - l.x, dy = py - l.y; if (Math.abs(dx) > l.weit) continue;
+      const a = Math.atan2(dy, dx), n = l.ecken.length; let k = 0, best = 9; for (let i = 0; i < n; i++) { let e = a - l.winkel[i]! + 12.5664; while (e >= 6.28319) e -= 6.28319; if (e < best) { best = e; k = i; } }
+      const p = l.ecken[k]!, q = l.ecken[(k + 1) % n]!, ex = q[0] - p[0], ey = q[1] - p[1], brosel = Math.min(1, l.klein / .05), kante = ((dx - p[0]) * ey - (dy - p[1]) * ex) / (Math.hypot(ex, ey) || 1e-9) - zugabe;
+      // Der bröselige Rand macht höchstens 11 mm aus. Wo er nichts mehr ändert, wird er nicht gerechnet.
+      if (kante - .0111 * brosel >= da) continue;
+      da = Math.min(da, kante + brosel * (.014 * (wertrauschen(px * 34 + saat, py * 34, 21) - .5) + .008 * (wertrauschen(px * 85, py * 85 + saat, 22) - .5)));
     }
     return da;
   };
@@ -50,11 +55,13 @@ export const beide = (...f: Fehlt[]): Fehlt => (x, y) => { let d = Infinity; for
 
 type P = [number, number];
 /** Umrisse des vorhandenen Belags im Rechteck; außen links herum, Löcher rechts herum. */
-export function umrisse(da: Fehlt, [x0, y0, x1, y1]: Rechteck, raster: number, genau = raster * .12): P[][] {
+export const umrisse = (da: Fehlt, feld: Rechteck, raster: number, genau?: number): P[][] => amStueck(umrissschritte(da, feld, raster, genau));
+/** Dieselbe Rechnung mit einer möglichen Pause je Rasterzeile (D1762). */
+export function* umrissschritte(da: Fehlt, [x0, y0, x1, y1]: Rechteck, raster: number, genau = raster * .12): Generator<void, P[][]> {
   const nx = Math.ceil((x1 - x0) / raster) + 1, ny = Math.ceil((y1 - y0) / raster) + 1, w = nx + 2, h = ny + 2, f = new Float64Array(w * h);
   const X = (i: number) => x0 + (i - 1) * (x1 - x0) / (nx - 1), Y = (j: number) => y0 + (j - 1) * (y1 - y0) / (ny - 1);
   // Der Rand des Rechtecks ist Umriss: Außenreihe knapp fehlend, Randreihe genau auf der Kante.
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) f[j * w + i] = i === 0 || j === 0 || i === w - 1 || j === h - 1 ? -1 : da(X(i), Y(j)) || 1e-9;
+  for (let j = 0; j < h; j++) { yield; for (let i = 0; i < w; i++) f[j * w + i] = i === 0 || j === 0 || i === w - 1 || j === h - 1 ? -1 : da(X(i), Y(j)) || 1e-9; }
   const ecke = (i: number, j: number, di: number, dj: number): P => {
     const a = f[j * w + i]!, c = f[(j + dj) * w + i + di]!, aussen = (k: number, l: number) => k === 0 || l === 0 || k === w - 1 || l === h - 1;
     const t = aussen(i, j) ? 1 : aussen(i + di, j + dj) ? 0 : a / (a - c);
@@ -63,6 +70,7 @@ export function umrisse(da: Fehlt, [x0, y0, x1, y1]: Rechteck, raster: number, g
   const nach = new Map<number, number>(), ort = new Map<number, P>();
   const kante = (i: number, j: number, hoch: boolean) => { const k = (j * w + i) * 2 + (hoch ? 1 : 0); if (!ort.has(k)) ort.set(k, hoch ? ecke(i, j, 0, 1) : ecke(i, j, 1, 0)); return k; };
   for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
+    if (!i) yield;
     const a = f[j * w + i]! > 0, b = f[j * w + i + 1]! > 0, c = f[(j + 1) * w + i + 1]! > 0, d = f[(j + 1) * w + i]! > 0, z = +a + 2 * +b + 4 * +c + 8 * +d;
     if (z === 0 || z === 15) continue;
     const u = () => kante(i, j, false), r = () => kante(i + 1, j, true), o = () => kante(i, j + 1, false), l = () => kante(i, j, true);
@@ -119,28 +127,32 @@ export function plattenkoerper(ringe: readonly P[][], { dick, schraeg = 0, farbe
   return g;
 }
 /** Belag vor der Wand bei z = `vor`. */
-export function belag(b: Stubenbau, m: THREE.Material, da: Fehlt, feld: Rechteck, vor: number, platte: Platte, raster = .012) {
-  const n = b.teil(m, plattenkoerper(umrisse(da, feld, raster), { gerade: feld, ...platte }), 0, 0, vor); n.userData.belag = true; return n;
+export const belag = (...a: Parameters<typeof belagschritte>) => amStueck(belagschritte(...a));
+export function* belagschritte(b: Stubenbau, m: THREE.Material, da: Fehlt, feld: Rechteck, vor: number, platte: Platte, raster = .012): Generator<void, THREE.Mesh> {
+  const ringe = yield* umrissschritte(da, feld, raster); yield;
+  const n = b.teil(m, plattenkoerper(ringe, { gerade: feld, ...platte }), 0, 0, vor); n.userData.belag = true; yield; return n;
 }
 
 export interface Wandstoffe { /** Grauer Unterputz. */ grund: THREE.Material; putz: THREE.Material; /** Ölfarbe. */ farbe: THREE.Material }
 export const PUTZDICKE = .012, OELDICKE = .002, ANSTRICH = .001;
 /** Verputzte Wand in drei Lagen: grauer Unterputz, heller Putz, Anstrich. An jedem Bruch enden sie nacheinander. `offen`: Türen und Fenster.
  * `bruch`: Stellen, an denen der Putz bis auf den Unterputz fehlt. `blatt`: Hier ist nur der Anstrich ab. `ab`: Unterkante des Anstrichs. */
-export function putzwand(b: Stubenbau, st: Wandstoffe, feld: Rechteck, bruch: readonly Loch[], saat: number, { offen, ton = 0xc9a15c, kante = 0xe2cf9f, grund = 0x9a9a94, roh = 0xb9ab8e, ab = feld[1], blatt = [] }: { offen?: Fehlt; ton?: number; kante?: number; grund?: number; roh?: number; ab?: number; blatt?: readonly Loch[] } = {}): Fehlt {
+export const putzwand = (...a: Parameters<typeof putzschritte>) => amStueck(putzschritte(...a));
+export function* putzschritte(b: Stubenbau, st: Wandstoffe, feld: Rechteck, bruch: readonly Loch[], saat: number, { offen, ton = 0xc9a15c, kante = 0xe2cf9f, grund = 0x9a9a94, roh = 0xb9ab8e, ab = feld[1], blatt = [] }: { offen?: Fehlt; ton?: number; kante?: number; grund?: number; roh?: number; ab?: number; blatt?: readonly Loch[] } = {}): Generator<void, Fehlt> {
   const loch = loecher(bruch, saat), da = offen ? beide(offen, loch) : loch, weg = loecher(blatt, saat + 17);
-  belag(b, st.grund, offen ?? (() => 1), feld, 0, { dick: 0, farbe: grund, uv: [saat * .31, .4] });
-  belag(b, st.putz, da, feld, 0, { dick: PUTZDICKE, schraeg: .007, farbe: roh, kante: grund, uv: [saat * .37, 0] }, .009).name = 'Putz';
-  const rand: Fehlt = (x, y) => { const d = Math.min(weg(x, y), loch(x, y) - .002 - .026 * wertrauschen(x * 17 + saat, y * 17, 34) ** 1.6); return offen ? Math.min(d, offen(x, y) - .02 * Math.max(0, wertrauschen(x * 11, y * 11 + saat, 35) - .5)) : d; };
-  belag(b, st.putz, rand, [feld[0], ab, feld[2], feld[3]], PUTZDICKE, { dick: ANSTRICH, schraeg: .0015, farbe: ton, kante, uv: [saat * .37, 0] }, .009).name = 'Anstrich';
+  yield* belagschritte(b, st.grund, offen ?? (() => 1), feld, 0, { dick: 0, farbe: grund, uv: [saat * .31, .4] });
+  (yield* belagschritte(b, st.putz, da, feld, 0, { dick: PUTZDICKE, schraeg: .007, farbe: roh, kante: grund, uv: [saat * .37, 0] }, .009)).name = 'Putz';
+  const rand: Fehlt = (x, y) => { const w = weg(x, y), l = loch(x, y) - .002, d = l - .026 >= w ? w : Math.min(w, l - .026 * wertrauschen(x * 17 + saat, y * 17, 34) ** 1.6); return offen ? Math.min(d, offen(x, y) - .02 * Math.max(0, wertrauschen(x * 11, y * 11 + saat, 35) - .5)) : d; };
+  (yield* belagschritte(b, st.putz, rand, [feld[0], ab, feld[2], feld[3]], PUTZDICKE, { dick: ANSTRICH, schraeg: .0015, farbe: ton, kante, uv: [saat * .37, 0] }, .009)).name = 'Anstrich';
   return da;
 }
 /** Ölfarbe bis auf `hoch`, von Hand gestrichen. Endet vor jedem Bruch des Putzes darunter; `blank` sind Stellen, an denen nur die Farbe ab ist. Die Oberkante ist angestoßen. */
-export function oelsockel(b: Stubenbau, st: Wandstoffe, [x0, y0, x1]: readonly [number, number, number], hoch: number, putz: Fehlt, blank: readonly Loch[], saat: number, { ton = 0x31402c, kante = 0xb7ab86 }: { ton?: number; kante?: number } = {}) {
+export const oelsockel = (...a: Parameters<typeof sockelschritte>) => amStueck(sockelschritte(...a));
+export function* sockelschritte(b: Stubenbau, st: Wandstoffe, [x0, y0, x1]: readonly [number, number, number], hoch: number, putz: Fehlt, blank: readonly Loch[], saat: number, { ton = 0x31402c, kante = 0xb7ab86 }: { ton?: number; kante?: number } = {}): Generator<void, void> {
   const w = mulberry(saat * 77 + 5), stoss = Array.from({ length: Math.round((x1 - x0) * 2) }, (): Loch => { const g = .008 + .035 * w() ** 2.5; return [x0 + (x1 - x0) * w(), hoch - .3 * g, g * (1 + w()), g, (w() - .5) * .6]; });
   const ab = loecher([...blank, ...stoss], saat + 3, { rau: .7 }), strich: Fehlt = (x, y) => hoch - .006 + .012 * (wertrauschen(x * 1.3 + saat, 0, 31) - .5) + .006 * (wertrauschen(x * 23, saat, 32) - .5) - y;
-  const da: Fehlt = (x, y) => Math.min(strich(x, y), putz(x, y) - .003 - .022 * wertrauschen(x * 21 + saat, y * 21, 33) ** 1.5, ab(x, y));
-  belag(b, st.farbe, da, [x0, y0, x1, hoch + .012], PUTZDICKE, { dick: OELDICKE, schraeg: .002, farbe: ton, kante }, .0085).name = 'Ölsockel';
+  const da: Fehlt = (x, y) => { const d = Math.min(strich(x, y), ab(x, y)), p = putz(x, y) - .003; return p - .022 >= d ? d : Math.min(d, p - .022 * wertrauschen(x * 21 + saat, y * 21, 33) ** 1.5); };
+  (yield* belagschritte(b, st.farbe, da, [x0, y0, x1, hoch + .012], PUTZDICKE, { dick: OELDICKE, schraeg: .002, farbe: ton, kante }, .0085)).name = 'Ölsockel';
 }
 
 export interface Kachelung { feld: Rechteck; mass: P; fuge?: number; /** Fehlende Kacheln [Spalte, Zeile] von links unten. */ fehlt: readonly (readonly [number, number])[]; /** Abgeplatztes in Kachelmaßen, von links unten gezählt: 13,5 / 1 liegt mitten auf der Unterkante der Kachel [13, 1]. */ bruch?: readonly Loch[]; /** Sprünge als Linienzüge, auch in Kachelmaßen. */ spruenge?: readonly (readonly P[])[]; ton?: number; fugenton?: number }
@@ -151,15 +163,17 @@ function rippe(pos: number[], nor: number[], zug: readonly P[], breit: number, h
   for (let i = 1; i < ring.length; i++) for (let k = 1; k < 3; k++) for (const e of [ring[i - 1]![k - 1]!, ring[i]![k - 1]!, ring[i]![k]!, ring[i - 1]![k - 1]!, ring[i]![k]!, ring[i - 1]![k]!]) { pos.push(e[0], e[1], e[2]); nor.push(e[3], e[4], e[5]); }
 }
 /** Kachelspiegel in Mörtel. Wo eine Kachel fehlt, liegt das gekämmte Bett frei. */
-export function kachelspiegel(b: Stubenbau, st: { glasur: THREE.Material; bett: THREE.Material }, k: Kachelung, saat: number) {
+export const kachelspiegel = (...a: Parameters<typeof kachelschritte>) => amStueck(kachelschritte(...a));
+export function* kachelschritte(b: Stubenbau, st: { glasur: THREE.Material; bett: THREE.Material }, k: Kachelung, saat: number): Generator<void, void> {
   const { feld: [x0, y0, x1, y1], mass: [kb, kh], fuge = .0026, ton = 0xe6d8b4, fugenton = 0x75685a } = k, w = mulberry(saat ^ 0x5ca1e), D = .009, nx = Math.round((x1 - x0) / kb), ny = Math.round((y1 - y0) / kh), weg = new Set(k.fehlt.map(f => f.join())), fase = .0011;
   const ort = ([x, y]: P): P => [x0 + x * kb, y0 + y * kh], platzer = loecher((k.bruch ?? []).map(([x, y, bx, by, d]): Loch => [...ort([x, y]), bx * kb, by * kh, d]), saat + 23, { rau: .75 });
-  belag(b, st.bett, () => 1, [x0, y0, x0 + nx * kb, y0 + ny * kh], PUTZDICKE - .012, { dick: .013, farbe: 0x6a6051 });
+  yield* belagschritte(b, st.bett, () => 1, [x0, y0, x0 + nx * kb, y0 + ny * kh], PUTZDICKE - .012, { dick: .013, farbe: 0x6a6051 });
   // Am Rand läuft der Fugenmörtel dünn auf den Anstrich aus.
   const X = x0 + nx * kb, Y = y0 + ny * kh, quell: Fehlt = (x, y) => { const d = Math.hypot(Math.max(x0 - x, 0, x - X), Math.max(y0 - y, 0, y - Y)), innen = Math.min(x - x0, X - x, y - y0, Y - y); return Math.min(.001 + .007 * wertrauschen(x * 12 + saat, y * 12, 61) ** 2 + .002 * wertrauschen(x * 60, y * 60 + saat, 62) - d, .004 - innen); };
-  belag(b, st.bett, quell, [x0 - .02, y0 - .02, X + .02, Y + .02], PUTZDICKE, { dick: .0025, schraeg: .002, farbe: 0x7f6d54, kante: 0x6f5f4a }, .006).name = 'Fugenmörtel';
+  (yield* belagschritte(b, st.bett, quell, [x0 - .02, y0 - .02, X + .02, Y + .02], PUTZDICKE, { dick: .0025, schraeg: .002, farbe: 0x7f6d54, kante: 0x6f5f4a }, .006)).name = 'Fugenmörtel';
   const pos: number[] = [], nor: number[] = [], risse = (k.spruenge ?? []).flatMap(z => z.slice(1).map((p, q) => [ort(z[q]!), ort(p)] as const));
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    yield;
     const l = x0 + i * kb, u = y0 + j * kh, mx = l + kb / 2, my = u + kh / 2, rand = fuge / 2 + fase, feld: Rechteck = [rand - kb / 2, rand - kh / 2, kb / 2 - rand, kh / 2 - rand], ganz: Rechteck = [-kb / 2, -kh / 2, kb / 2, kh / 2];
     const farbe = new THREE.Color(ton).multiplyScalar((.87 + .13 * w()) * (j ? 1 : .93) * (i < 5 ? .86 + .03 * i : 1)).lerp(new THREE.Color(0xa8875c), .16 * w() * w()).getHex(), kipp = [(w() - .5) * .009, (w() - .5) * .009, (w() - .5) * .006] as const, vor = w() * .0008, leer = weg.has(`${i},${j}`);
     let br = false; for (let q = 0; q <= 12 && !br; q++) for (let r = 0; r <= 12; r++) if (platzer(l + q / 12 * kb, u + r / 12 * kh) < 0) { br = true; break; }
@@ -193,13 +207,15 @@ export interface Fliesung { feld: Rechteck; mass: number; fuge?: number; /** Feh
 /** So tief liegt der festgetretene Mörtel in den Mulden unter der Fliese. */
 const TIEF = .0055;
 /** Schachboden, Oberkante auf y = 0. `feld` in x und z; in den Mulden steht der Mörtel. */
-export function fliesenboden(b: Stubenbau, st: { fliese: THREE.Material; bett: THREE.Material }, f: Fliesung, saat: number) {
+export const fliesenboden = (...a: Parameters<typeof fliesenschritte>) => amStueck(fliesenschritte(...a));
+export function* fliesenschritte(b: Stubenbau, st: { fliese: THREE.Material; bett: THREE.Material }, f: Fliesung, saat: number): Generator<void, void> {
   const { feld: [x0, z0, x1, z1], mass: m, fuge = .004, toene } = f, w = mulberry(saat ^ 0xb0de), D = .014, fase = .0022, weg = loecher(f.loch, saat, { rau: .5 }), frei = f.frei ?? (() => 1);
   // In der Ebene des Bodens liegt y der Platte nach hinten: Raum-z = −y.
   const lege = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => b.teil(mat, g.rotateX(-Math.PI / 2), x, y, z);
   lege(plattenkoerper(umrisse((x, y) => frei(x, -y), [x0, -z1, x1, -z0], .02), { dick: 0, farbe: 0x625d56 }), st.bett, 0, -TIEF, 0).name = 'Estrich';
   const nx = Math.ceil((x1 - x0) / m - 1e-6), nz = Math.ceil((z1 - z0) / m - 1e-6);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    yield;
     // Reihen beginnen vorn an der Schiene.
     const mx = x0 + (i + .5) * m, mz = z1 - (j + .5) * m, r = m / 2 - fuge / 2 - fase, feld: Rechteck = [Math.max(-r, x0 - mx), Math.max(-r, mz - z1), Math.min(r, x1 - mx), Math.min(r, mz - z0)];
     const da: Fehlt = (x, y) => Math.min(weg(mx + x, mz - y), frei(mx + x, mz - y));

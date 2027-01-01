@@ -100,13 +100,13 @@
     ]
   },
   "zielbild": {
-    "freigabe": null,
+    "freigabe": "D1784",
     "werkzeug": "tools/hausbau/foerstervorlage.py",
     "modus": "--szene",
     "bild": ".cache/hausbau/foerster-v7/ganz.png",
     "blend": ".cache/blender/foerster/foerster-v7.blend",
     "terrain": "-",
-    "hinweis": "Blender-Fassung D1760. Spielgelände bleibt, Haus hinter Schalter."
+    "hinweis": "Blender-Fassung D1760. Spielgelände bleibt, Vorgabe seit D1784."
   },
   "kameras": [
     {

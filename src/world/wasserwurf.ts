@@ -32,7 +32,7 @@ export function strahl(orte: readonly (readonly [number, number, number, number]
 }
 /** Dunst, der hinter dem Wehr über den Steg steigt: Vom See aus ist er das Zeichen, dass es unten hindurchschiesst. `wucht` 1 im Augenblick des Durchbruchs. */
 export function gischtwolke(n: number, wucht: number, mitte: (x: number) => number, zufall: () => number = Math.random): Spritzer[] {
-  return Array.from({ length: n }, (): Spritzer => { const x = 2.5 + 8 * zufall() ** 1.4, z = mitte(x) + (zufall() - .5) * 4.4; return { sorte: 2, ort: [x, -2.4, z], tempo: [3.5 * zufall(), (6 + 9 * zufall() ** 1.5) * (.55 + .45 * wucht), (zufall() - .5) * 4], dick: .9 + 1.5 * zufall(), spaeter: .5 * zufall(), grund: -3.6 }; });
+  return Array.from({ length: n }, (): Spritzer => { const x = 2.5 + (4.5 + 3.5 * wucht) * zufall() ** 1.4, z = mitte(x) + (zufall() - .5) * 4.4; return { sorte: 2, ort: [x, -2.4, z], tempo: [3.5 * zufall(), (6 + 9 * zufall() ** 1.5) * (.55 + .45 * wucht), (zufall() - .5) * 4], dick: .9 + 1.5 * zufall(), spaeter: .5 * zufall(), grund: -3.6 }; });
 }
 /** Tiefe des Wassers vor dem Loch, durch die der See zufliesst (m). */
 const ZULAUF = 3.4;
@@ -42,7 +42,7 @@ const ZULAUF = 3.4;
  */
 export function sogschaum(n: number, menge: number, nass: (x: number, z: number) => boolean, zufall: () => number = Math.random): Spritzer[] {
   const liste: Spritzer[] = [], k = 2 * menge / (Math.PI * ZULAUF);
-  for (let i = 0; i < n; i++) { const r = 3 + 15 * zufall(), w = (zufall() - .5) * 2.8, x = -.6 - Math.cos(w) * r, z = Math.sin(w) * r; if (nass(x, z)) liste.push({ sorte: 3, ort: [x, 0, z], tempo: [k, 0, 0], dick: .16 + .46 * zufall() ** 2, spaeter: .3 * zufall(), grund: 0 }); }
+  for (let i = 0; i < n; i++) { const r = 3 + 15 * zufall(), w = (zufall() - .5) * 2.8, x = -.6 - Math.cos(w) * r, z = Math.sin(w) * r; if (nass(x, z)) liste.push({ sorte: 3, ort: [x, 0, z], tempo: [k, 0, 0], dick: .07 + .24 * zufall() ** 2, spaeter: .3 * zufall(), grund: 0 }); }
   return liste;
 }
 
@@ -59,7 +59,7 @@ export function wasserwurf(zahl = 3200, name = 'Wasserwurf') {
       vec3 auge;
       if (art.x > 2.5) { // Schaum im Sog: liegt auf dem Spiegel, wird schneller und länger, je näher er dem Loch kommt.
         vec2 ab = start.xz - vec2(-.6, 0.); float r0 = length(ab), r = sqrt(max(r0 * r0 - wurf.x * alt, 0.)), v = wurf.x / (2. * max(r, .8)); ab /= r0; da *= step(1., r) * step(alt, 9.);
-        vec2 p = ab * (r + position.y * dick * (1. + 1.5 * v)) + vec2(-ab.y, ab.x) * position.x * dick; transformed = vec3(p.x - .6, see + .025, p.y); if (da < .5) transformed = vec3(0., -99., 0.); mitte = transformed;
+        vec2 p = ab * (r + position.y * dick * (1.5 + 2.4 * v)) + vec2(-ab.y, ab.x) * position.x * dick; transformed = vec3(p.x - .6, see + .025, p.y); if (da < .5) transformed = vec3(0., -99., 0.); mitte = transformed;
       } else if (art.x > 1.5) { // Dunst: der Luftwiderstand bremst ihn in einer halben Sekunde, dann sinkt er langsam und zieht mit dem Wind.
         float zug = (1. - exp(-alt * 1.9)) / 1.9; mitte = start.xyz + wurf.xyz * zug + vec3(.45, -.16 * alt, -.2) * alt; dick *= 1. + 1.5 * (1. - exp(-alt * .8)); da *= step(alt, 6.);
         vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), o = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); mat3 um = transpose(mat3(modelMatrix)); float w = art.y * 6.283 + alt * .12;
@@ -75,8 +75,8 @@ float wuHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.3
 float wuRauschen(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wuHash(i), wuHash(i + vec2(1, 0)), f.x), mix(wuHash(i + vec2(0, 1)), wuHash(i + vec2(1, 1)), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       float rund = 1. - dot(vWurf.xy, vWurf.xy); if (rund < 0. || vUeber < -.02) { discard; return; } // Was wieder eingetaucht ist, scheint nicht durch die Oberfläche.
-      if (vWurf.z > 2.5) { float w = wuRauschen(vWurf.xy * vec2(3.1, 2.3) + vWurf.w * 57.) * .5 + wuRauschen(vWurf.xy * vec2(9., 6.) + vWurf.w * 23.) * .5;
-        diffuseColor.a = smoothstep(0., .5, rund) * smoothstep(.40, .56, w) * .80 * smoothstep(0., .6, vAlt) * smoothstep(9., 7., vAlt); diffuseColor.rgb *= .80; }
+      if (vWurf.z > 2.5) { vec2 q = vWurf.xy + .35 * (vec2(wuRauschen(vWurf.xy * 2.1 + vWurf.w * 19.), wuRauschen(vWurf.xy * 2.1 + vWurf.w * 43.)) - .5); float w = wuRauschen(q * vec2(3.4, 1.5) + vWurf.w * 57.) * .42 + wuRauschen(q * vec2(11., 4.) + vWurf.w * 23.) * .34 + wuRauschen(q * vec2(27., 10.) + vWurf.w * 71.) * .24; // Schlieren längs der Strömung, keine Scheiben.
+        diffuseColor.a = smoothstep(.47, .66, w + .16 * (rund - .6)) * smoothstep(0., .25, rund) * .46 * smoothstep(0., .6, vAlt) * smoothstep(9., 7., vAlt); diffuseColor.rgb *= .58; }
       else if (vWurf.z > 1.5) { float w = wuRauschen(vWurf.xy * 1.6 + vWurf.w * 71.) * .6 + wuRauschen(vWurf.xy * 4.2 + vWurf.w * 33. + vAlt * .15) * .4; // Über dem Wasser und dicht vor dem Auge blendet er aus, sonst schneidet die Fläche eine gerade Kante.
         diffuseColor.a = smoothstep(0., .9, rund) * smoothstep(.26, .80, w) * .095 * smoothstep(0., .25, vAlt) * smoothstep(6., 1.4, vAlt) * smoothstep(0., 1.5, vUeber); diffuseColor.rgb *= .88; }
       else if (vWurf.z > .5) { // Fetzen: erst fast geschlossen, dann reissen Löcher auf, zuletzt bleiben Körner.

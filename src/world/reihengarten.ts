@@ -899,7 +899,8 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
   const gruen=new THREE.MeshStandardMaterial({color:farbe(...rand.gruen),roughness:1});
   const weiss=new THREE.MeshStandardMaterial({color:farbe(...rand.weiss),roughness:1});
   const borke=treu ? bild('rinde-farbe') : undefined;
-  let kachel:WeakMap<Stelle,HorstKachel>|undefined;
+  // Je Hauslage: Mit Flut plant die Szene das Haus zweimal, und der erste Garten braucht seine eigenen Kacheln.
+  const halmkachelnJe=new WeakMap<Hauslage,WeakMap<Stelle,HorstKachel>>();
   const halmbasis=new THREE.MeshStandardMaterial({roughness:1});
   if(wiese) {
     halmbasis.color.setRGB(...wiese.ton);
@@ -919,7 +920,7 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
     farne:(_lage:Hauslage,_feld:HoehenFeld):PropInstanz[]=>[],
     staemme(l:Hauslage,welt:Weltdaten,feld:HoehenFeld) {
       const halme=wiese && halmorte(wiese,l.b);
-      kachel=halme?.kachel;
+      if(halme) halmkachelnJe.set(l,halme.kachel);
       const weg=wegabstand(welt,feld);
       if(halme) trittrasen(halme,l,weg,wiese!.pfadEndeM);
       const satz=wiese?.spur ? fuelleSpur(orte,wiese.spur) : orte;
@@ -1007,7 +1008,7 @@ export async function ladeVorlagerand(lader:GLTFLoader,nummer:number,rand:Hausvo
             });
             netz.setAttribute('aHimmel',new THREE.InstancedBufferAttribute(offen,3));
             if(art==='halm') netz.setAttribute('aKachel',new THREE.InstancedBufferAttribute(
-              new Float32Array(liste.flatMap(ort=>horstRechteckAbWurzel(kachel!.get(ort)!))),4));
+              new Float32Array(liste.flatMap(ort=>horstRechteckAbWurzel(halmkachelnJe.get(l)!.get(ort)!))),4));
             eigeneNetze.push(netz);
           }
           const n=new THREE.InstancedMesh(netz,stoff,liste.length);

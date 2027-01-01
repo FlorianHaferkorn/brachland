@@ -28,8 +28,28 @@ function gewebe() {
   return karte;
 }
 
+/** Lässt das Spiel ein Bild zeichnen, bevor der Bau weitergeht. Ohne Browser gleich weiter. */
+export const naechstesBild = () => typeof requestAnimationFrame !== 'function' ? Promise.resolve() : new Promise<void>(ok => { const uhr = setTimeout(ok, 100); requestAnimationFrame(() => { clearTimeout(uhr); setTimeout(ok, 0); }); });
+/** Rechenzeit am Stück in ms. Vor der Tür läuft das Spiel weiter, dort sind es wenige; wer schon eingetreten ist, wartet auf den Raum. Setzung nach dem Ziel „kein Bild über 50 ms“. */
+export const HAPPEN = { vorDerTuer: 6, drinnen: 60 };
+let happen = HAPPEN.drinnen;
+/** Meldet, ob draußen weitergespielt wird. Liefert das Zurückstellen. */
+export function bautNebenher(ja: boolean) { happen = ja ? HAPPEN.vorDerTuer : HAPPEN.drinnen; return () => { happen = HAPPEN.drinnen; }; }
+/** Führt eine lange Rechnung in Häppchen aus und lässt dazwischen ein Bild zeichnen. `undefined`: abgebrochen. */
+export async function inHaeppchen<T>(schritte: Generator<unknown, T>, abbruch: AbortSignal): Promise<T | undefined> {
+  for (let r, ab = performance.now(); ;) {
+    r = schritte.next(); if (r.done) return r.value;
+    if (performance.now() - ab < happen) continue;
+    await naechstesBild(); if (abbruch.aborted) return undefined;
+    ab = performance.now();
+  }
+}
+/** Dieselbe Rechnung ohne Pause. */
+export function amStueck<T>(schritte: Generator<unknown, T>): T { for (;;) { const r = schritte.next(); if (r.done) return r.value; } }
 export class Stubenbau {
   readonly gruppe = new THREE.Group();
+  /** Lange Rechnungen, die `ladeEinrichtung` in Schritten nachholt. */
+  readonly nachher: Generator<void>[] = [];
   readonly zufall: () => number;
   readonly holz = stoff(0xb5906b, .62);
   readonly putz = stoff(0xb6aea1);

@@ -3,7 +3,8 @@ import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ANSICHT, type InnenArt } from '../world/stube.js';
-import { baueEinrichtung, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
+import { einrichtungsschritte, ladeEinrichtung, TOR } from '../world/stubeneinrichtung.js';
+import { naechstesBild, type Stubenbau } from '../world/stubenbau.js';
 import { ladeTalaufnahme, stubenlicht, talbild } from '../world/stubental.js';
 
 /** Himmelslicht: Die Fensterfläche strahlt in den ganzen Halbraum, am stärksten geradeaus. cd je Einheit von `helligkeit`, Setzung. */
@@ -36,7 +37,7 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
   id: string; art: InnenArt; fenster: { mitte: [number, number, number]; breite: number; hoehe: number }; auge: [number, number, number];
   tageszeit: number; kalendertag: number; geheilt: boolean; spindOffen?: boolean; fertig?: () => void;
 }) {
-  const { scene, gl, camera } = useThree();
+  const { scene, gl, camera, invalidate } = useThree();
   // Blick und Licht aus derselben Rechnung wie im Stubenbild (D1620, D1655): Was im Fenster steht, leuchtet auch herein.
   const zeit = Math.round(tageszeit * 96) / 96;
   const aussen = useMemo(() => {
@@ -48,12 +49,16 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
     const laden = new AbortController();
     // Das Auge ist in der Dämmerung an den dunklen Raum gewöhnt, der Himmel wirkt heller als am Tag gemessen.
     ausblick.map = aussen.karte; ausblick.color.setScalar(1 + .7 * blaueStunde(aussen.nacht)); ausblick.needsUpdate = true;
-    void ladeTalaufnahme(aussen.karte, aussen.nacht, laden.signal).then(() => { if (!laden.signal.aborted) daemmere(aussen.karte, aussen.nacht); });
+    void ladeTalaufnahme(aussen.karte, aussen.nacht, laden.signal).then(() => { if (!laden.signal.aborted) { daemmere(aussen.karte, aussen.nacht); invalidate(); } });
+    invalidate();
     return () => { laden.abort(); aussen.karte.dispose(); };
-  }, [aussen, ausblick]);
+  }, [aussen, ausblick, invalidate]);
   useLayoutEffect(() => {
-    const laden = new AbortController(), e = baueEinrichtung(art, id, fenster, spindOffen), blick = new THREE.Vector3(...auge), mitte = new THREE.Vector3(...fenster.mitte);
-    scene.add(e.bau.gruppe);
+    const laden = new AbortController(), blick = new THREE.Vector3(...auge), mitte = new THREE.Vector3(...fenster.mitte); let bau: Stubenbau | undefined;
+    void (async () => {
+    const schritte = einrichtungsschritte(art, id, fenster, spindOffen); let r = schritte.next();
+    for (; !r.done; r = schritte.next()) { bau = r.value; await naechstesBild(); if (laden.signal.aborted) return; }
+    const e = r.value; bau = e.bau; scene.add(e.bau.gruppe);
     // Erst mit allen Karten übersetzen und dann zeigen, sonst entstünde jedes Grafikprogramm zweimal. Lichter bleiben an, ihre Zahl steckt in den Programmen.
     const verborgen = (ja: boolean) => { e.bau.gruppe.userData.verborgen = ja; for (const o of e.bau.gruppe.children) if (!(o instanceof THREE.Light)) o.visible = !ja; };
     const geladen = ladeEinrichtung(e, laden.signal);
@@ -69,14 +74,17 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
       verborgen(true);
       await Promise.race([gl.compileAsync(scene, camera), new Promise(ok => setTimeout(ok, UEBERSETZEN_MS))]).catch(() => {});
       if (laden.signal.aborted) return;
-      verborgen(false); fertig?.();
+      verborgen(false); invalidate(); fertig?.();
+      // Was die Frist verpasst hat, erscheint nach und braucht dann ein eigenes Bild.
+      void geladen.catch(() => {}).then(() => { if (!laden.signal.aborted) invalidate(); });
     });
+    })().catch(grund => { console.warn('Stube unvollständig', grund); if (!laden.signal.aborted) fertig?.(); });
     return () => {
-      laden.abort(); scene.remove(e.bau.gruppe);
-      for (const o of e.bau.gruppe.children) if (o instanceof THREE.Sprite) { o.material.map?.dispose(); o.material.dispose(); }
-      e.bau.loese();
+      laden.abort(); if (!bau) return; scene.remove(bau.gruppe);
+      for (const o of bau.gruppe.children) if (o instanceof THREE.Sprite) { o.material.map?.dispose(); o.material.dispose(); }
+      bau.loese();
     };
-  }, [scene, gl, camera, id, art, fenster, auge, ausblick, spindOffen, fertig]);
+  }, [scene, gl, camera, id, art, fenster, auge, ausblick, spindOffen, fertig, invalidate]);
   // Je m² Öffnung gleich viel Licht, aus der Scheibe und aus einem offenen Tor.
   useLayoutEffect(() => {
     const [x, y, z] = fenster.mitte, lichter: THREE.SpotLight[] = [], lampe = (cd: number) => { const l = new THREE.SpotLight(aussen.farbe, cd, 0, 1.5, 1, 2); lichter.push(l); return l; };
@@ -87,7 +95,8 @@ export default function Stubenmoebel({ id, art, fenster, auge, tageszeit, kalend
     const tor = TOR[id];
     if (tor) { const [von, bis, hoch] = tor, t = lampe(HIMMEL * aussen.helligkeit * (bis - von) * hoch / (fenster.breite * fenster.hoehe)); t.position.set((von + bis) / 2, hoch / 2, z - .05 + .2); t.target.position.set((von + bis) / 2 + .3, hoch / 2 - .5, z + 1); }
     for (const l of lichter) scene.add(l, l.target);
+    invalidate();
     return () => { for (const l of lichter) { scene.remove(l, l.target); l.dispose(); } };
-  }, [scene, id, fenster, aussen]);
+  }, [scene, id, fenster, aussen, invalidate]);
   return null;
 }

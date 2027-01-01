@@ -28,9 +28,17 @@ export function hatStubenbild(id: string | undefined): boolean {
   return OBERFLAECHE && (id === 'dorf-wirt' || id === 'dorf-schmied' || id === 'torfstadel');
 }
 
-/** D1745, D1762: Einrichtung der einfachen Stuben, des Warts und der Zufluchten bei gleicher Kamera. Vorgabe aus, Freigabe durch Flo. */
-export const EINRICHTUNG = typeof location !== 'undefined'
-  && new URLSearchParams(location.search).get('einrichtung') === '1';
+/** D1745, D1762: Einrichtung der einfachen Stuben, des Warts und der Zufluchten bei gleicher Kamera. */
 export const EINGERICHTET: readonly string[] = ['dorf-foerster', 'dorf-alte', 'dorf-bursche', 'dorf-magd', 'hof-tremmel',
   'steinbruch-wart', 'almhuette', 'terrasse-saal', 'unterstand-mitte', 'remise-am-steig', 'schuppen-nordufer', 'blockstelle', 'feldscheune-waldrand', 'heustadel-graben', 'stadel-hangweg'];
-export const hatEinrichtung = (id: string): boolean => EINRICHTUNG && EINGERICHTET.includes(id);
+/** Räume, die ohne Schalter eingerichtet sind. Je Raum einzeln, erst nach Flos Freigabe und der Messung am M1. */
+export const EINRICHTUNG_VORGABE: readonly string[] = [];
+/** `?einrichtung=1` alle, `=0` keiner, sonst Ortsnamen mit Komma: `?einrichtung=remise-am-steig`. */
+export const eingerichteteRaeume = (wert: string | null): readonly string[] => wert === null ? EINRICHTUNG_VORGABE
+  : wert === '1' ? EINGERICHTET : EINGERICHTET.filter(id => wert.split(',').includes(id));
+const eingerichtet = eingerichteteRaeume(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('einrichtung'));
+export const hatEinrichtung = (id: string): boolean => eingerichtet.includes(id);
+/** Der Raum füllt das ganze Bild. Dahinter steht die Welt still, auch wenn sie noch baut; sonst zeichnet sie unsichtbar weiter und das Bild ruckelt. */
+/** Nur zum Vergleich am Messgerät: `?weltruht=0` lässt sie hinter eingerichteten Räumen weiterbauen wie bis 31.12.2026. */
+const WELTRUHT = typeof location === 'undefined' || new URLSearchParams(location.search).get('weltruht') !== '0';
+export const verdecktWelt = (id: string | undefined): boolean => hatStubenbild(id) || OBERFLAECHE && WELTRUHT && id !== undefined && hatEinrichtung(id);

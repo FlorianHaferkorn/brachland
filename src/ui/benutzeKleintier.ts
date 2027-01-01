@@ -21,7 +21,7 @@ export function benutzeKleintier(an: boolean, p: {
   const erledigt = useRef('');
   const [anzeige, setAnzeige] = useState<Annaeherung>(KEINE_ANNAEHERUNG);
   /** Je Bild aus der Szene für jedes Kleintier in Begegnungsnähe. */
-  const melde = useCallback((id: string, kreatur: string, x: number, z: number, auftrag?: { jagd: boolean; gesund: boolean }) => {
+  const melde = useCallback((id: string, kreatur: string, x: number, z: number, auftrag?: Pick<Nahtier, 'jagd' | 'gesund' | 'mutation'>) => {
     const s = jetzt.current.spieler.current?.position;
     if (!s || id === erledigt.current) return;
     const abstand = Math.hypot(x - s.x, z - s.z);

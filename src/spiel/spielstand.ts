@@ -156,6 +156,15 @@ export interface Spielstand {
    */
   vertrieben?: string[];
   /**
+   * D1802: Tiere und Regenten (`regent:<id>`), die nur noch erlöst werden konnten. Sie sind tot und stehen nicht mehr in der
+   * Welt. Ob sie zusätzlich als gereinigt oder getötet zählen, sagt `content/erloesen.json`. Ohne Versionssprung.
+   */
+  erloest?: string[];
+  /** D1802: Erlöste, die noch etwas tragen. Sie liegen, bis es genommen ist (`liegende.ts`). Ohne Versionssprung. */
+  liegende?: import('./liegende.js').Liegender[];
+  /** D1803: Regenten, die mit `?regentenlohn=1` fielen und deshalb keinen Gleiter geben. Ältere Siege fehlen hier und geben ihn weiter. */
+  ohneGleiter?: string[];
+  /**
    * D900: Sudflasche. `getrunken` gilt nur für die Rast `rast` (`reviere.rasten`), danach ist sie wieder voll;
    * `schlucke` und `staerke` zählen den Ausbau bei der Magd. Ohne Versionssprung.
    */

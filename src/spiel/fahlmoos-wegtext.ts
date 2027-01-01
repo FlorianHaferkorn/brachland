@@ -1,14 +1,14 @@
-import ankunft from '../../content/orte/torfstadel/ankunft.json';
-import torfstadel from '../../content/orte/torfstadel.json';
+import ankunftDatei from '../../content/orte/torfstadel/ankunft.json';
+import torfstadelDatei from '../../content/orte/torfstadel.json';
 import hinterauer from '../../content/orte/torfhuette-stecherin.json';
-import uebergang from '../../content/orte/torfstadel/uebergang.json';
-import rueckmeldung from '../../content/orte/torfhuette-stecherin/rueckmeldung.json';
-import fahlmoos from '../../content/regions/fahlmoos.json';
-import oental from '../../content/regions/oental.json';
+import uebergangDatei from '../../content/orte/torfstadel/uebergang.json';
+import rueckmeldungDatei from '../../content/orte/torfhuette-stecherin/rueckmeldung.json';
+import fahlmoosDatei from '../../content/regions/fahlmoos.json';
+import oentalDatei from '../../content/regions/oental.json';
 import brutmutter from '../../content/regenten/brutmutter.json';
 import eiprobeRoh from '../../content/auftraege/ein-gelege-ohne-fahl.json';
 import molchdaten from '../../content/fahlmoos-zuwanderung.json';
-import kapitelwege from '../../content/orte/torfhuette-stecherin/kapitelwege.json';
+import kapitelwegeDatei from '../../content/orte/torfhuette-stecherin/kapitelwege.json';
 import { Auftrag, Region } from '../data/schema.js';
 import { werteZiel } from './auftraege.js';
 import { fahlmoosHeimweg } from './fahlmoos-rueckmeldung.js';
@@ -19,12 +19,21 @@ import { markenLadung } from './marke.js';
 import { moorbestandGenuegt, nordhangMolche, nordhangSpur } from './fahlmoos-zuwanderung.js';
 import type { Spielstand } from './spielstand.js';
 import { fahlmoosAnkunftshinweis } from './fahlmoos-einstieg.js';
+import { satzfassung } from './saetze.js';
+
+const ankunft = satzfassung('content/orte/torfstadel/ankunft.json', ankunftDatei);
+const torfstadel = satzfassung('content/orte/torfstadel.json', torfstadelDatei);
+const uebergang = satzfassung('content/orte/torfstadel/uebergang.json', uebergangDatei);
+const rueckmeldung = satzfassung('content/orte/torfhuette-stecherin/rueckmeldung.json', rueckmeldungDatei);
+const fahlmoos = satzfassung('content/regions/fahlmoos.json', fahlmoosDatei);
+const oental = satzfassung('content/regions/oental.json', oentalDatei);
+const kapitelwege = satzfassung('content/orte/torfhuette-stecherin/kapitelwege.json', kapitelwegeDatei);
 
 /** Der Ausgangspunkt bleibt beim Wiederlesen ausdrücklich benannt. */
 export function fahlmoosWegtext(
   region: string | undefined, besuchteOrte: readonly string[],
 ): { titel: string; text: string } | undefined {
-  if (region !== ankunft.nach || besuchteOrte.includes(hinterauer.id)) return undefined;
+  if (region !== ankunft.nach || besuchteOrte.includes(satzfassung('content/orte/torfhuette-stecherin.json', hinterauer).id)) return undefined;
   if (besuchteOrte.includes(torfstadel.id)) {
     return { titel: 'Vom Torfstadel zu Hinterauer', text: torfstadel.text };
   }
@@ -56,7 +65,7 @@ export function fahlmoosHeimwegVorOrt(
   }
 }
 
-const EIPROBE = Auftrag.parse(eiprobeRoh);
+const EIPROBE = Auftrag.parse(satzfassung('content/auftraege/ein-gelege-ohne-fahl.json', eiprobeRoh));
 const NORDHANG = 'oental-nordhang';
 const nordhangquellen = new Set(molchdaten.quellen.map(q => q.id));
 const { tiefe: taltiefe } = masseAus(Region.shape.bbox.parse(oental.bbox));
@@ -68,7 +77,7 @@ export function fahlmoosNordhangweg(
   region: string | undefined, stand: Spielstand, welt: Revierwelt, position: readonly [number, number],
 ): { titel: string; text: string } | undefined {
   if (region !== oental.id || stand.region !== region || stand.auftraege[EIPROBE.id] !== 'angenommen'
-    || stand.geheilt.includes(brutmutter.id)) return;
+    || stand.geheilt.includes(satzfassung('content/regenten/brutmutter.json', brutmutter).id)) return;
   const amNordhang = welt.revierAn(region, ...position)?.id === NORDHANG;
   const abstandNordrand = position[1] + taltiefe / 2;
   if (!amNordhang && abstandNordrand > NORDRANDUMGEBUNG) return;

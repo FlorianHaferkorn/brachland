@@ -11,7 +11,7 @@
 import OEKONOMIE_ROH from '../../content/oekonomie.json';
 import type { Gegenstand } from '../data/schema.js';
 import { todesverlust } from './oekonomie.js';
-import { schalterAn } from './region.js';
+import { schalterAn } from './schalter.js';
 import type { Spielstand } from './spielstand.js';
 
 export const BUENDEL_AN = schalterAn('buendel');
@@ -22,9 +22,9 @@ export interface Buendel {
   /** Der Befall hat es: seit wann (ms) und bei welcher Rast. Fehlt es, liegt das Bündel am Boden. */
   getragen?: { seit: number; rast: number };
 }
-type Todstand = Pick<Spielstand, 'beutel' | 'reviere' | 'buendel' | 'begegnungen'>;
-type Bestand = Iterable<Pick<Gegenstand, 'id' | 'liegtBeiTod' | 'traglast'>>;
-const anzahl = (inhalt: Record<string, number>): number => Object.values(inhalt).reduce((a, n) => a + n, 0);
+type Todstand = Pick<Spielstand, 'beutel' | 'reviere' | 'buendel' | 'begegnungen' | 'erloest'>;
+export type Bestand = Iterable<Pick<Gegenstand, 'id' | 'liegtBeiTod' | 'traglast'>>;
+export const anzahl = (inhalt: Record<string, number>): number => Object.values(inhalt).reduce((a, n) => a + n, 0);
 
 /** Wieder am Boden, wenn genug Rasten vergangen sind. */
 const liegt = (b: Buendel, s: Pick<Spielstand, 'reviere'>): boolean => !b.getragen || s.reviere.rasten - b.getragen.rast >= TOD.liegtWiederNachRasten;
@@ -39,7 +39,7 @@ export function falle<S extends Todstand>(s: S, ort: { region: string; x: number
 }
 
 /** Packt um, was in den Beutel passt. Was nicht passt, bleibt übrig. */
-function packe(inhalt: Record<string, number>, beutel: Record<string, number>, gegenstaende: Bestand) {
+export function packe(inhalt: Record<string, number>, beutel: Record<string, number>, gegenstaende: Bestand) {
   const last = new Map([...gegenstaende].map(g => [g.id, g.traglast ?? Infinity])), neu = { ...beutel }, rest: Record<string, number> = {}, genommen: Record<string, number> = {};
   for (const [g, n] of Object.entries(inhalt)) {
     const passt = Math.max(0, Math.min(n, (last.get(g) ?? Infinity) - (neu[g] ?? 0)));
@@ -71,12 +71,16 @@ export function hebeAuf(s: Todstand, ort: { region: string; x: number; z: number
   return { genommen, stand: { beutel, buendel: s.buendel!.flatMap((b, i) => i !== n.nummer ? [b] : anzahl(rest) ? [{ ...b, inhalt: rest }] : []) } };
 }
 
-/** Hat jemand den Träger getötet oder gereinigt? Je Tier kommt höchstens ein Bündel zurück. Was nicht passt, liegt dort. */
+/** Nummer des Bündels, das dieses Tier trägt, sonst −1. Je Tier höchstens eins. */
+export const traegtBuendel = (s: Pick<Spielstand, 'buendel' | 'reviere'>, tier: { region: string; x: number; z: number }, zeit: number): number =>
+  (s.buendel ?? []).findIndex(b => !liegt(b, s) && b.region === tier.region && zeit > b.getragen!.seit && Math.hypot(tier.x - b.x, tier.z - b.z) <= TOD.traegerM);
+
+/** Hat jemand den Träger getötet oder gereinigt? Je Tier kommt höchstens ein Bündel zurück. Was nicht passt, liegt dort. Ein Erlöster behält es (`liegende.ts`). */
 export function vomTraeger(s: Todstand, gegenstaende: Bestand): Fund | null {
   const alte = s.buendel ?? [], benutzt = new Set<unknown>(), genommen: Record<string, number> = {}, bleibt: Buendel[] = [];
   let beutel = s.beutel, gefunden = false;
   for (const b of alte) {
-    const e = liegt(b, s) ? undefined : (s.begegnungen ?? []).find(x => !benutzt.has(x) && !x.mensch && (x.art === 'getoetet' || x.art === 'gereinigt')
+    const e = liegt(b, s) ? undefined : (s.begegnungen ?? []).find(x => !benutzt.has(x) && !x.mensch && (x.art === 'getoetet' || x.art === 'gereinigt') && !s.erloest?.includes(x.gegnerId)
       && x.region === b.region && x.zeit > b.getragen!.seit && Math.hypot(x.x - b.x, x.z - b.z) <= TOD.traegerM);
     if (!e) { bleibt.push(b); continue; }
     benutzt.add(e); gefunden = true;
