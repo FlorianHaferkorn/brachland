@@ -13,7 +13,7 @@ const { entpackeWelt } = await import('../src/world/osm.js');
 const { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js');
 const { baueWeiher } = await import('../src/world/weiher.js');
 const { baueWasserfeld } = await import('../src/world/wasserfeld.js');
-const { BAUWERKE } = await import('../src/world/bauwerke.js');
+const { anWeidenplatz, BAUWERKE, WEIDENPLATZ } = await import('../src/world/bauwerke.js');
 
 const b = BAUWERKE.find((o) => o.name === 'stauwehr')!;
 const ursprung = new Vector3(b.ursprung.x, b.h0, b.ursprung.z);
@@ -108,7 +108,10 @@ export async function pruefeWehr() {
     .map((node) => {
       const netz = teile(node);
       const g = netz.gruppen.sort((a, b) => b.box.max.y - b.box.min.y - (a.box.max.y - a.box.min.y))[0];
-      return fuss(netz, g);
+      const ort = fuss(netz, g);
+      if (node.getName() !== WEIDENPLATZ?.name + '_Holz') return ort;
+      const [x, z] = anWeidenplatz(ort.x, ort.z);
+      return ort.set(x, ort.y, z);
     });
   const standorte: { x: number; z: number }[] = [...baeume, ...weiden];
   function trocken(x: number, z: number, r: number) {

@@ -63,7 +63,7 @@ owns: *.json
 | `wildwuchs.json` | D1722–D1724 · Pflegezonen, sieben Gesellschaften, Ereignisse, Freiflächen und Bildmarken für den Œntaler Haussaum. |
 | `wildbach.json` | D1636 · Œntaler Kartenlinien, Stufen, Abfluss, Ufer und Ton. |
 | `stauwehr-stroemung.json` | Lage und Ausdehnung der beiden angeströmten Wasserblöcke, Bachrichtungen am Stauwehr. |
-| `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr. Seit D749 die einzige Quelle, der alte Blender-Wald ist aus der GLB entfernt. |
+| `stauwehr-baeume.json` | D745: Baumstandorte (Ost, Süd, Höhe des alten Holzes in Metern), gelichtete Stämme und Farnhorste am Stauwehr. Seit D749 die einzige Quelle, der alte Blender-Wald ist aus der GLB entfernt. D1817: `weide` versetzt die vordere Weide (alter und neuer Ort, Drehung, Höhe). |
 | `stauwehr-wald.json` | D531: Gruppen aus Findlingen, Totholz und Farn am Stauwehr, jeweils mit Spielkoordinate, Modellvariante, Drehung und Maßstab. |
 | `staubecken.json` | D1028: Masse des Staubeckens am Stauwehr in Spielmetern: Umriss, Zuläufe, Riegel mit Scharten, Rinne, Kiesbank und Wendekolk. Der Pegel steht nicht hier, er kommt aus `flutlinie` in `regions/oental.json`; nur die Überschwemmung (`flut`, D1366) hat ihren eigenen. `flut.auslauf` (D1367) sagt, wie tief und wie schnell er nach dem Sieg fällt. |
 | `milbinger-substanz.json` | D347: Gartensäume entlang der im DOP20 erkennbaren Pflanzstreifen und örtliche Verfallsstufen der LoD2-Häuser. Dachschäden und Relikte gehören zur Spielwelt. |

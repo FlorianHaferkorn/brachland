@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { mulberry, wertrauschen } from './wandschaden.js';
-import type { Stubenbau } from './stubenbau.js';
+import { amStueck, type Stubenbau } from './stubenbau.js';
 
 const glatt = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -67,9 +67,11 @@ function schneide(g: THREE.BufferGeometry, achse: 0 | 1 | 2, von: number, schrit
 }
 
 /** Macht den fertig gebauten Raum krumm. Aufgehängtes (`userData.lot`) bleibt im Lot und wandert als Ganzes mit seinem Haken. */
-export function verziehe(b: Stubenbau, feld: Feld, saat: number) {
+export const verziehe = (...a: Parameters<typeof verzugsschritte>) => amStueck(verzugsschritte(...a));
+export function* verzugsschritte(b: Stubenbau, feld: Feld, saat: number): Generator<void, void> {
   const w = mulberry(saat ^ 0x77a1), v = new THREE.Vector3(), m = new THREE.Matrix4();
   for (const o of b.gruppe.children) {
+    yield;
     const lot = o.userData.lot as [number, number, number] | undefined;
     if (o.userData.draussen || o.userData.fest) continue;
     if (o instanceof THREE.InstancedMesh) {

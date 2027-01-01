@@ -156,6 +156,8 @@ export const GROSSER_WELS = STAUBECKEN_AN && WELSFEIN;
 export const FLUT_AN = GROSSER_WELS && an('flut');
 /** D1780: Betonwehr am Riegel der Flut; `?wehr=0` zeigt den Stand davor, nur den Verhau aus Bäumen. */
 export const WEHRBAU_AN = suche.get('wehr') !== '0';
+/** D1786 (`?wehrziel=1`): das Betonwehr nach seinen zwei Zielbildern (D1785). Vorgabe aus, Freigabe durch Flo. */
+export const WEHRZIEL_AN = FLUT_AN && WEHRBAU_AN && an('wehrziel');
 /** D1781 (`?welslang=1`): der Flussvater als langes Tier, verwachsen mit dem Betonwehr. */
 export const WELSLANG_AN = FLUT_AN && WEHRBAU_AN && an('welslang');
 export const WEHRWALD_AN = zielort?.id === 'stauwehr' && an('wehrwald');
@@ -358,6 +360,8 @@ const teil = (name: string) => (suche.get(name) === '0' ? false : ECHT || an(nam
 const weltbild = (name: string) => weltteil(name) || teil(name);
 /** Foto-Blattkarten auf den Kronen der Blender-Szenen (`laubkarten.ts`). */
 export const LAUBKARTEN_AN = teil('laubkarten');
+/** D1817: Weide am linken Bildrand des Wehrs statt mitten im Becken; `?weidenplatz=0` zeigt den Stand davor. */
+export const WEIDENPLATZ_AN = suche.get('weidenplatz') !== '0';
 /** D745: Hängende Blattkarten an den Weiden auch in der regulären Welt; `?weidenkarten=0` zeigt den Stand davor. */
 export const WEIDENKARTEN_AN = LAUBKARTEN_AN || (WELTLOOK_AN && suche.get('weidenkarten') !== '0');
 /**

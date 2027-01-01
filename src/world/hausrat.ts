@@ -295,6 +295,11 @@ export function stelle(b: Stubenbau, [x, y, z]: [number, number, number], dreh: 
   const lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(x, y, z);
   for (const teil of b.gruppe.children.slice(ab)) teil.applyMatrix4(lage);
 }
+/** Wie `stelle`, für Teile, die in Schritten entstehen. */
+export function* stellschritte(b: Stubenbau, wohin: [number, number, number], dreh: number, tu: () => Generator<void, void>) {
+  const ab = b.gruppe.children.length; yield* tu();
+  const neu = b.gruppe.children.slice(ab), lage = new THREE.Matrix4().makeRotationY(dreh).setPosition(...wohin); for (const teil of neu) teil.applyMatrix4(lage);
+}
 const lacke = new WeakMap<Stubenbau, Map<string, THREE.MeshStandardMaterial>>();
 /** Ein Werkstoff je Farbe und Raum, damit `buendeln` gleiche Teile in einem Zug zeichnet. */
 /** Rost bekommt nur, was Metall ist; Glasur, Kunststoff, Leder und Holzfarbe werden bloß matt und fleckig. Email hat `metall` .1: Unter dem Abplatzer sitzt Eisen. */

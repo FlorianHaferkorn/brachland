@@ -111,8 +111,10 @@ export function uferholzLagen(feld: HoehenFeld, baeche: Bandsatz['baeche']) {
   return gruppen;
 }
 
-export function baueUferholz(feld: HoehenFeld, baeche: Bandsatz['baeche']) {
-  const gruppen = uferholzLagen(feld,baeche);
+/** `gesperrt`: Haufen, von denen ein Stück dort läge, entfallen ganz (D1786: Hütte am Wehr). */
+export function baueUferholz(feld: HoehenFeld, baeche: Bandsatz['baeche'], gesperrt?: (x: number, z: number) => boolean) {
+  const alle = uferholzLagen(feld,baeche);
+  const gruppen = gesperrt ? alle.filter(g => !g.teile.some(t => gesperrt(t.matrix.elements[12], t.matrix.elements[14]))) : alle;
   const form = new THREE.CylinderGeometry(.69,1,1,7);
   const pos = form.getAttribute('position');
   const farben = [];

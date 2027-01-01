@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
+import type { Huettenplan } from './wehrhuette.js';
 
 export interface Wehrplan {
   /** Enden der Mauer (z); dort steckt sie im Hang. */
@@ -19,14 +20,18 @@ export interface Wehrplan {
   felder: readonly number[]; weite: number; pfeiler: number;
   /** Mauerkrone und Unterkante des Stegs über dem Spiegel; Breite der Krone; Anlauf der Talseite (Meter je Meter Höhe). */
   krone: number; steg: number; dick: number; anlauf: number;
+  /** D1786: Zusatzmasse der Fassung nach den Zielbildern. */ ziel?: Zielplan;
 }
+/** Unterkante über dem Spiegel, Höhe des Blechs, Schieflage über die Feldweite; alles Meter. */
+export interface Tafelmass { unten: number; hoch: number; kipp: number }
+export interface Zielplan { tafel: Tafelmass; tafelmitte: Tafelmass; /** So tief hängt der gebrochene Steg, so weit ist die Winde darauf gesackt und gekippt (Grad). */ bruch: { tief: number; winde: number; kipp: number }; /** Ausspülung am Pfeilerfuss: Tiefe und Höhe über dem Bett. */ fuss: { tief: number; hoch: number }; /** Kleines Schieberhaus am Nordende, ersetzt das amtliche Haus. */ huette?: Huettenplan }
 export interface Wehrbau { beton: THREE.BufferGeometry; stahl: THREE.BufferGeometry; sperren: [x: number, z: number, r: number][] }
 
-type P = readonly [ab: number, y: number, z: number];
+export type P = readonly [ab: number, y: number, z: number];
 /** Sammelt Vierecke mit Kachelmass in Metern; die Normale zeigt aus `a, b, c` nach der Rechte-Hand-Regel. */
-class Netz {
+export class Netz {
   readonly ort: number[] = []; readonly normal: number[] = []; readonly uv: number[] = [];
-  constructor(private readonly x0: number, private readonly kachel: number) {}
+  constructor(protected readonly x0: number, protected readonly kachel: number) {}
   viereck(a: P, b: P, c: P, d: P) {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 1e-9) return;
@@ -44,19 +49,20 @@ class Netz {
     // Was über Luft liegt, hat eine Unterseite.
     if (unten) this.viereck([fuss[0][0], y0, fuss[0][1]], [fuss[1][0], y0, fuss[1][1]], [fuss[2][0], y0, fuss[2][1]], [fuss[3][0], y0, fuss[3][1]]);
   }
-  /** Balken zwischen zwei Punkten mit rechteckigem Querschnitt, an den Enden offen genug klein. */
-  stab(a: P, b: P, h: number, t: number) {
+  /** Balken zwischen zwei Punkten mit rechteckigem Querschnitt, an den Enden offen genug klein. `offen`: ohne Stirnflächen, wenn beide Enden in anderen Teilen stecken. */
+  stab(a: P, b: P, h: number, t: number, offen = false) {
     const v = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), q = new THREE.Vector3(0, 1, 0); if (Math.abs(v.y) > .9) q.set(1, 0, 0);
     const s = new THREE.Vector3().crossVectors(v, q).normalize(), o = new THREE.Vector3().crossVectors(s, v), e = (p: P, x: number, y: number): P => [p[0] + s.x * x * t / 2 + o.x * y * h / 2, p[1] + s.y * x * t / 2 + o.y * y * h / 2, p[2] + s.z * x * t / 2 + o.z * y * h / 2];
     const R = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     for (let i = 0; i < 4; i++) { const [x, y] = R[i], [x1, y1] = R[(i + 1) % 4]; this.viereck(e(a, x, y), e(a, x1, y1), e(b, x1, y1), e(b, x, y)); }
+    if (offen) return;
     this.viereck(e(a, -1, 1), e(a, 1, 1), e(a, 1, -1), e(a, -1, -1)); this.viereck(e(b, -1, -1), e(b, 1, -1), e(b, 1, 1), e(b, -1, 1));
   }
   fertig(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.ort, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.computeBoundingSphere(); return g;
   }
 }
-const recht = (a0: number, a1: number, z0: number, z1: number) => [[a0, z0], [a1, z0], [a1, z1], [a0, z1]] as const;
+export const recht = (a0: number, a1: number, z0: number, z1: number) => [[a0, z0], [a1, z0], [a1, z1], [a0, z1]] as const;
 
 export function baueWehr(feld: HoehenFeld): Wehrbau | undefined {
   const becken = feld.staubecken, W = becken?.plan.wehr; if (!becken || !W) return;

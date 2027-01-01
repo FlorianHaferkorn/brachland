@@ -142,3 +142,39 @@ test('Nur vor der Figur, weich am Auge und in der zweiten Blattlage eng begrenzt
     }
   }
 });
+
+test('D1817: Ruten hängen in Büscheln bis kurz über die Unterkante, mit Lücken und als geschlossene Kette', async () => {
+  const { weidenruten, WEIDENWUCHS: wuchs } = await import('../src/world/laubkarten.js');
+  const { mulberry } = await import('../src/world/props.js');
+  const zuf = mulberry(7);
+  // Halbe Hohlkugel wie die Kronenhülle, 9 m breit und 6 m hoch.
+  const punkte = Array.from({ length: 2400 }, () => {
+    const a = zuf() * Math.PI * 2, h = zuf(), r = 4.5 * Math.sqrt(1 - h * h);
+    return [r * Math.cos(a), 6 * h, r * Math.sin(a)] as const;
+  });
+  const glieder = weidenruten(punkte, zuf);
+  ok(glieder.length > wuchs.ruten && glieder.length < 4500, String(glieder.length));
+  const ketten = new Map<string, typeof glieder>();
+  for (const g of glieder) { const k = [g.x, g.z, g.hoehe].join('|'); ketten.set(k, [...ketten.get(k) ?? [], g]); }
+  for (const kette of ketten.values()) for (const g of kette) {
+    ok(g.y - g.hoehe / 2 > -.1, 'Rute endet nicht unter der Krone');
+    ok(g.haengt < g.hoehe * .6 || kette.some(h => Math.abs(h.haengt - g.haengt) > .1 && Math.abs(h.y - g.y) < g.hoehe * 1.01), 'Lücke in der Rute');
+  }
+  // Von vorn im 10-cm-Raster: Eine Karte deckt rund 40 % ihrer Fläche. Das Laub bleibt durchsichtig, der Baum aber nicht kahl.
+  const deckung = (karten: readonly { x: number; y: number; hoehe: number }[]) => {
+    const lagen = new Map<string, number>();
+    for (const g of karten) for (let y = g.y - g.hoehe / 2; y < g.y + g.hoehe / 2; y += .1) for (let x = g.x - .08; x < g.x + .08; x += .1) { const k = Math.floor(x * 10) + ',' + Math.floor(y * 10); lagen.set(k, (lagen.get(k) ?? 0) + 1); }
+    let summe = 0; for (const n of lagen.values()) summe += 1 - .6 ** n;
+    return summe / (Math.PI * 45 * 60 / 2);
+  };
+  const neu = deckung(glieder), alt = deckung(Array.from({ length: 17_600 }, () => { const [x, y] = punkte[Math.floor(zuf() * punkte.length)]!; return { x: x + (zuf() - .5) * .35, y: y + (zuf() - .5) * .35, hoehe: .9 }; }));
+  ok(neu > .5 && neu < .85, 'Deckung ' + neu.toFixed(2));
+  ok(alt > .95, 'Gegenprobe, geschlossene Kuppel: ' + alt.toFixed(2));
+  // Mit Astholz beginnt jede Rute am Ast, Triebe höchstens 35 cm darüber.
+  const holz = Array.from({ length: 600 }, (_, i) => { const a = i % 24 / 24 * Math.PI * 2, h = .56 + .44 * (i / 600), r = 4.5 * Math.sqrt(1 - h * h); return [r * Math.cos(a), 6 * h, r * Math.sin(a)] as const; });
+  for (const g of weidenruten(punkte, zuf, holz)) if (g.haengt < g.hoehe * .6) {
+    const oben = g.y + g.haengt, ab = Math.min(...holz.map(h => Math.hypot(h[0] - g.x, h[1] - oben, h[2] - g.z)));
+    ok(ab < .4, 'Rute ohne Ast, Abstand ' + ab.toFixed(2));
+  }
+  console.log('Deckung Ruten', neu.toFixed(2), 'Kuppel davor', alt.toFixed(2));
+});
