@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FELDOFFEN, FLUTPEGEL } from '../world/flutpegel.js';
 import type { Wehrbau } from '../world/wehrbau.js';
-import { daempfeGischt } from '../world/wehrlicht.js';
+import { daempfeGischt, WEHRLICHT } from '../world/wehrlicht.js';
 import { hofStrauchMaterial, landschaftsStrauchGeometrie } from '../world/hofstrauch.js';
 import { mitRegenfilm } from '../world/regenmaterial.js';
 import { STRAUCH_BEGINN } from '../world/straucharten.js';
@@ -41,7 +41,8 @@ function betonstoff(spiegel: number, ziel?: Zielstoff): THREE.MeshStandardMateri
   };
   if (!ziel) { m.customProgramCacheKey = () => 'wehr-beton-1780'; return m; }
   const alt = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { alt.call(m, s, r); nachZielbild(s, spiegel, ziel); };
-  m.customProgramCacheKey = () => 'wehr-beton-1786'; return m;
+  m.normalScale.set(.3, .3); /* auch die Normalkarte zeigt die Tafelfugen */
+  m.customProgramCacheKey = () => 'wehr-beton-1788-schalung'; return m;
 }
 interface Zielstoff { achse: number; deck: number; flicken: Wehrziel['flicken'] }
 /**
@@ -52,14 +53,19 @@ interface Zielstoff { achse: number; deck: number; flicken: Wehrziel['flicken'] 
 function nachZielbild(s: { vertexShader: string; fragmentShader: string }, spiegel: number, { achse, deck, flicken }: Zielstoff) {
   const zahl = (v: number) => v.toFixed(3), setze = (a: string, b: string) => { if (!s.fragmentShader.includes(a)) throw new Error(`Wehrbeton: „${a}“ fehlt`); s.fragmentShader = s.fragmentShader.replace(a, b); };
   s.vertexShader = s.vertexShader.replace('varying vec3 vWehr, vWehrN;', 'varying vec3 vWehr, vWehrN; attribute float bruch; varying float vBruch;').replace('vWehrN = normal;', 'vWehrN = normal; vBruch = bruch;');
+  setze('(.80+.36*gross)*(1.-.22*fuge)', '(.80+.36*gross)');
+  // Die Fotokarte trägt Tafelfugen, die sich wie Blöcke lesen: dunkler als ihr Mittel wird nichts.
+  setze('#include <map_fragment>', 'diffuseColor.rgb *= max(texture2D(map, vMapUv, 2.).rgb, texture2D(map, vMapUv, 12.).rgb*.94);');
   setze('varying vec3 vWehr, vWehrN;', `varying vec3 vWehr, vWehrN; varying float vBruch;
 vec2 wehrKiesel(vec3 p){ vec3 i=floor(p),f=fract(p); float a=9.,b=9.,k=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(float(x),float(y),float(z)),q=i+g; float n=dot(q,vec3(1.,57.,113.)); vec3 o=fract(sin(vec3(n,n+17.3,n+41.7))*43758.5453); float d=length(g+o*.8+.1-f); if(d<a){ b=a; a=d; k=o.x; } else if(d<b) b=d; } return vec2(b-a,k); }`);
   setze('float alge = smoothstep(.55+.5*gross,-.1,h)*smoothstep(-5.,-.4,h);', `float hinten = smoothstep(-.3,.9,vWehr.x-${achse.toFixed(2)}), moosig = step(2.5,vBruch), fluss = step(1.5,vBruch)*(1.-moosig), roh = clamp(vBruch,0.,1.)*(1.-fluss)*(1.-moosig);
         float alge = mix(smoothstep(.75+.7*gross,.02,h+.5*(wehrN(vec2(laengs*3.7,2.))-.5)), smoothstep(-.5+.7*gross,-1.2+.5*gross,h)*mix(.45,1.,smoothstep(-3.4,-1.9,h)), hinten)*(1.-fluss)*(1.-.75*roh);
         float gischt = hinten*smoothstep(-1.9,-3.2,h), schlamm = (1.-hinten)*(1.-steil)*smoothstep(-.25,-.9,h)*(1.-fluss)*(.5+.5*wehrN(vWehr.xz*2.7));
-        { float lage = abs(fract(vWehr.y/.5)-.5), naht = smoothstep(.475,.497,lage)*steil*(1.-roh), stoss = smoothstep(.485,.499,abs(fract(laengs/1.55+.37*floor(vWehr.y/.5))-.5))*steil*(1.-roh);
-          diffuseColor.rgb *= (1.-.42*naht)*(1.-.25*stoss)*mix(.80,1.12,wehrH(vec2(floor(vWehr.y/.5),7.)))*(.86+.28*wehrN(vec2(laengs*3.1,vWehr.y*2.7)));
-          float sinter = smoothstep(.60,.80,wehrN(vec2(laengs*4.3+11.,vWehr.y*.22)))*smoothstep(.30,.75,wehrN(vec2(laengs*1.2,floor(vWehr.y/.5)*1.7)))*smoothstep(.35,.75,wehrN(vec2(laengs*13.,vWehr.y*1.6)))*steil*(1.-roh)*(1.-fluss); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46,.45,.41), sinter*.62); }`);
+        { /* D1788: Ortbeton auf waagrechter Schalung. Bretter 14, 18 und 16 cm, dazwischen ein Grat, Stoss alle 3,5 m, Arbeitsfuge alle 1,12 m. Feines blendet in der Ferne aus. */
+          float teil = mod(vWehr.y,.48), nr = floor(vWehr.y/.48)*3.+step(.14,teil)+step(.32,teil), kante = min(min(teil,.48-teil),min(abs(teil-.14),abs(teil-.32))), schal = steil*(1.-roh)*(1.-fluss), fern = 1.-smoothstep(.012,.04,fwidth(vWehr.y));
+          float grat = (1.-smoothstep(.004,.013,kante))*fern*schal, stoss = (1.-smoothstep(.005,.014,abs(fract(laengs/3.5+wehrH(vec2(nr,3.)))-.5)*3.5))*fern*schal, fuge = (1.-smoothstep(.008,.030,abs(fract(vWehr.y/1.12)-.5)*1.12))*(1.-smoothstep(.03,.09,fwidth(vWehr.y)))*schal;
+          diffuseColor.rgb *= .96*(1.+.04*(2.*wehrH(vec2(nr,7.))-1.)*schal)*(1.-.20*grat)*(1.-.25*stoss)*(1.-.40*fuge)*(.86+.28*wehrN(vec2(laengs*3.1,vWehr.y*2.7)));
+          float sinter = smoothstep(.60,.80,wehrN(vec2(laengs*4.3+11.,vWehr.y*.22)))*smoothstep(.30,.75,wehrN(vec2(laengs*1.2,floor(vWehr.y/1.12)*1.7)))*smoothstep(.35,.75,wehrN(vec2(laengs*13.,vWehr.y*1.6)))*steil*(1.-roh)*(1.-fluss); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46,.45,.41), sinter*.62); }`);
   setze('wehrNass = clamp(max(lauf*.8, alge),0.,1.);', `if (vBruch > .02) { vec3 kp = vWehr*vec3(6.5,8.,6.5)+.55*vec3(wehrN(vWehr.zy*3.),wehrN(vWehr.xz*3.),wehrN(vWehr.yx*3.)); vec2 kies = wehrKiesel(kp), fein = wehrKiesel(kp*2.3+9.); float korn = max(smoothstep(.05,.30,kies.x)*step(.28,kies.y), .8*smoothstep(.06,.34,fein.x)); vec3 stein = mix(vec3(.15,.135,.112),vec3(.27,.25,.215),mix(fein.y,kies.y,step(.28,kies.y)))*(.72+.5*gross)*(.62+.55*smoothstep(.0,.6,kies.x));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.105,.094,.075),stein,korn), smoothstep(.02,.20,roh-.62*(wehrN(vec2(laengs*2.6,vWehr.y*2.2)+5.)*.7+wehrN(vec2(laengs*8.,vWehr.y*7.))*.3)));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20,.195,.175),vec3(.36,.34,.30),gross)*(1.-.35*moos), fluss); }
@@ -105,7 +111,7 @@ function strahlstoff(spiegel: number, feldgrenzen: readonly [number, number], ti
   };
   m.customProgramCacheKey = () => 'wehr-strahl-1788-boden'; return { m, uhr };
 }
-function stahlstoff(ziel = false, tuer?: Wehrhuette['tuer']): THREE.MeshStandardMaterial {
+function stahlstoff(ziel = false, tuer?: Wehrhuette['tuer'], bleche?: readonly [x: number, y0: number, y1: number, z0: number, z1: number]): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: karte('rusty_metal_shutter-Diffuse', true), roughness: .82, metalness: .15, color: '#8b8074' });
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWehr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWehr = position;');
@@ -115,11 +121,14 @@ function stahlstoff(ziel = false, tuer?: Wehrhuette['tuer']): THREE.MeshStandard
   // Türblatt der Hütte: blaugrauer Lack wie im Zielbild, Rost nur in Flecken und Läufern, ohne die Rippen des Schützenblechs.
   const f = (n: number) => n.toFixed(3), lack = !tuer ? '' : `
         if (abs(vWehr.x-${f(tuer[0])})<.13 && abs(vWehr.z-${f(tuer[1])})<${f(tuer[2])}) { float platz = smoothstep(.57,.66,wehrN(vWehr.zy*vec2(4.6,3.1)+9.)*.42+wehrN(vWehr.zy*13.)*.36+wehrN(vWehr.zy*31.)*.22+.05*laeufer+.13*smoothstep(.55,0.,vWehr.y-${f(tuer[3])})); diffuseColor.rgb = mix(mix(vec3(.052,.066,.072),vec3(.088,.104,.108),wehrN(vWehr.zy*vec2(9.,1.6))), mix(vec3(.046,.030,.023),vec3(.092,.052,.033),fleck), platz); }`;
+  // D1788: Nur die Schützbleche (Lage wie in `wehrziel.ts`) heller; Geländer, Winden und Tür bleiben.
+  const tafel = !bleche ? '' : `
+      if (abs(vWehr.x-${f(bleche[0])})<.22 && vWehr.y>${f(bleche[1])} && vWehr.y<${f(bleche[2])} && vWehr.z>${f(bleche[3])} && vWehr.z<${f(bleche[4])}) diffuseColor.rgb *= ${f(WEHRLICHT.blech)};`;
   const alt = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { alt.call(m, s, r); const a = 'vec3(1.12,.90,.74),wehrR);'; if (!s.fragmentShader.includes(a)) throw new Error('Wehrstahl: Einsatzstelle fehlt');
     s.fragmentShader = s.fragmentShader.replace(a, `${a}
       { float hell = clamp(dot(diffuseColor.rgb,vec3(.333))/.10,.45,1.7), fleck = wehrN(vWehr.zy*vec2(1.7,1.3)+4.)*.55+wehrN(vWehr.zy*vec2(5.3,3.1))*.30+wehrN(vWehr.zx*8.)*.15, laeufer = smoothstep(.55,.8,wehrN(vec2(vWehr.z*7.+vWehr.x*3.,vWehr.y*.5)));
-        float rost = clamp(smoothstep(.36,.60,fleck)+.45*laeufer,0.,1.), frisch = smoothstep(.60,.74,wehrN(vWehr.zy*vec2(3.7,2.9)+17.)*.55+wehrN(vWehr.zy*11.)*.30+wehrN(vWehr.zx*23.)*.15); diffuseColor.rgb = mix(mix(vec3(.056,.055,.056), mix(vec3(.036,.025,.020),vec3(.072,.047,.034),fleck), rost), vec3(.135,.070,.038), frisch*.62)*mix(1.,hell,.45);${lack} }`); };
-  m.customProgramCacheKey = () => `wehr-stahl-1786${lack}`; return m;
+        float rost = clamp(smoothstep(.36,.60,fleck)+.45*laeufer,0.,1.), frisch = smoothstep(.60,.74,wehrN(vWehr.zy*vec2(3.7,2.9)+17.)*.55+wehrN(vWehr.zy*11.)*.30+wehrN(vWehr.zx*23.)*.15); diffuseColor.rgb = mix(mix(vec3(.056,.055,.056), mix(vec3(.036,.025,.020),vec3(.072,.047,.034),fleck), rost), vec3(.135,.070,.038), frisch*.62)*mix(1.,hell,.45);${lack} }${tafel}`); };
+  m.customProgramCacheKey = () => `wehr-stahl-1786${lack}${tafel}`; return m;
 }
 
 /** D1786: Triebe aus dem Strauchbestand der Region. Netz und Stoff gehören dem Bestand und werden hier nicht freigegeben. */
@@ -135,7 +144,7 @@ export function Wehrbild({ bau, spiegel, achse = 0, huette }: { /** D1786: Beton
   const strahl = useMemo(() => ('strahlen' in bau ? { bild: strahlstoff(spiegel, bau.feldgrenzen), tief: strahlstoff(spiegel, bau.feldgrenzen, true) } : null), [bau, spiegel]);
   const gruppe = useMemo(() => {
     const g = new THREE.Group(); g.name = 'Wehrbau';
-    for (const [name, geo, stoff] of [['Beton', 'steine' in bau ? mergeGeometries([bau.beton, bau.steine, ...(huette ? [huette.beton] : [])])! : bau.beton, betonstoff(spiegel, 'steine' in bau ? { achse, deck: bau.deck, flicken: bau.flicken } : undefined)], ['Stahl', huette ? mergeGeometries([bau.stahl, huette.stahl])! : bau.stahl, stahlstoff('steine' in bau, huette?.tuer)]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }
+    for (const [name, geo, stoff] of [['Beton', 'steine' in bau ? mergeGeometries([bau.beton, bau.steine, ...(huette ? [huette.beton] : [])])! : bau.beton, betonstoff(spiegel, 'steine' in bau ? { achse, deck: bau.deck, flicken: bau.flicken } : undefined)], ['Stahl', huette ? mergeGeometries([bau.stahl, huette.stahl])! : bau.stahl, stahlstoff('steine' in bau, huette?.tuer, 'feldgrenzen' in bau ? [achse - .28, spiegel + .3, spiegel + 2.75, 2 * bau.feldgrenzen[1] - bau.feldgrenzen[0], 2 * bau.feldgrenzen[0] - bau.feldgrenzen[1]] : undefined)]] as const) { const n = new THREE.Mesh(geo, stoff); n.name = `Wehr ${name}`; n.castShadow = n.receiveShadow = true; n.matrixAutoUpdate = false; g.add(n); }
     if ('dach' in bau) { const n = new THREE.Mesh(bau.dach, dachstoff()); n.name = 'Wehr Dachstück'; n.castShadow = n.receiveShadow = true; g.add(n); }
     if (strahl && 'strahlen' in bau) { for (const [name, s] of [['Wehr Strahlen', strahl.bild], ['Wehr Strahlen Tiefe', strahl.tief]] as const) { const n = new THREE.Mesh(bau.strahlen, s.m); n.name = name; /* Nach dem Bachband, sonst malt es die Strahlen zu, die vor dem Wasser stehen. */ n.renderOrder = s === strahl.tief ? 3.5 : 3; n.matrixAutoUpdate = false; g.add(n); } }
     return g;
