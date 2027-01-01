@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import type { Hauskoerper } from './hauslage.js';
 import { hoeheAufFlaeche, type HoehenFeld } from './lod.js';
 import { mulberry } from './props.js';
-import type { Treibstamm } from './treibholz.js';
+import { treibbahn, type Treibstamm } from './treibholz.js';
 import { recht, type P } from './wehrbau.js';
 import { Zielnetz } from './wehrziel.js';
 
@@ -85,8 +85,11 @@ export function raeumeHuette(feld: HoehenFeld, holz: readonly Treibstamm[]): Tre
   const X = becken.plan.damm.linie[0]![0], x0 = X + H.vorn - H.frei.tief, x1 = X + H.hinten + .3, z0 = H.nord - H.frei.nord, z1 = H.tuer.z + H.frei.sued, gruppen: Treibstamm[][] = [];
   for (const h of holz) if (h.art === 'bruch' || h.art === 'moder' || !gruppen.length) gruppen.push([h]); else gruppen.at(-1)!.push(h);
   const drin = (h: Treibstamm) => { for (let i = 0; i <= 12; i++) { const t = i / 12, x = h.a[0] + (h.b[0] - h.a[0]) * t, z = h.a[2] + (h.b[2] - h.a[2]) * t; if (x > x0 - h.r && x < x1 + h.r && z > z0 - h.r && z < z1 + h.r) return true; } return false; };
-  // D1788: Vor der Seeseite treibt nichts. Gemessen wird an der Mitte des Stamms, seine Äste gehen mit.
-  const frei = becken.plan.wehr!.ziel!.umgebung.treibgut, vorn = ([h]: Treibstamm[]) => h!.schwimmt && Math.hypot((h!.a[0] + h!.b[0]) / 2 - frei.ort[0], (h!.a[2] + h!.b[2]) / 2 - frei.ort[1]) < frei.radius;
+  // D1788: Vor der Seeseite treibt nichts: weder was dort ankommt (Mitte) noch was auf seiner Fahrt dort durchkommt (Leib). Äste gehen mit ihrem Stamm.
+  const frei = becken.plan.wehr!.ziel!.umgebung.treibgut, [fx, fz] = frei.ort;
+  const quert = ([ax, az, bx, bz]: [number, number, number, number]) => { const lx = bx - ax, lz = bz - az, t = Math.max(0, Math.min(1, ((fx - ax) * lx + (fz - az) * lz) / (lx * lx + lz * lz || 1))); return Math.hypot(ax + lx * t - fx, az + lz * t - fz) < frei.fahrt; };
+  const vorn = ([h]: Treibstamm[]) => h!.schwimmt && (Math.hypot((h!.a[0] + h!.b[0]) / 2 - fx, (h!.a[2] + h!.b[2]) / 2 - fz) < frei.radius
+    || !!h!.weg && treibbahn(h!.weg, (h!.b[0] - h!.a[0]) / 2, (h!.b[2] - h!.a[2]) / 2, 200).some(quert));
   return gruppen.filter(g => !g.some(drin) && !vorn(g)).flat();
 }
 /** Grundriss samt Treppe und einem Meter Luft: Hier bleibt kein angeschwemmtes Uferholz liegen, es ragte sonst durch Boden und Wände. */

@@ -7,7 +7,7 @@ import type { BufferGeometry } from 'three';
 
 Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1&welslang=1'), configurable: true });
 const { entpackeWelt, imPolygon } = await import('../src/world/osm.js'), { baueHoehenfeld, hoeheAufFlaeche } = await import('../src/world/lod.js'), { baueWehr } = await import('../src/world/wehrbau.js'), { baueWehrziel } = await import('../src/world/wehrziel.js');
-const { baueWehrhuette, huettenplatz, raeumeHuette } = await import('../src/world/wehrhuette.js'), { meldungen, schreibbar, wehrtexte } = await import('../src/world/wehrschilder.js'), { treibholz, treibholzSperren } = await import('../src/world/treibholz.js'), { welslager, WELSFELD, leibsperren } = await import('../src/world/welslang.js');
+const { baueWehrhuette, huettenplatz, raeumeHuette } = await import('../src/world/wehrhuette.js'), { meldungen, schreibbar, wehrtexte } = await import('../src/world/wehrschilder.js'), { treibholz, treibholzSperren, treibbahn } = await import('../src/world/treibholz.js'), { welslager, WELSFELD, leibsperren } = await import('../src/world/welslang.js');
 const { ersetzteGebaeude } = await import('../src/world/hofbau.js'), { baueKollision } = await import('../src/spieler/kollision.js'), { GEHEN_MAX_GRAD } = await import('../src/spieler/klettern.js'), { FLUTPEGEL } = await import('../src/world/flutpegel.js'), { schieberhausKoerper } = await import('../src/world/schieberhaus.js');
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8')), region = lies('content/regions/oental.json'), welt = entpackeWelt(lies('public/world/oental.json').welt);
 const feld = baueHoehenfeld(welt, undefined, undefined, region.nahhoehen), becken = feld.staubecken!, W = becken.plan.wehr!, H = W.ziel!.huette!, X = becken.plan.damm.linie[0]![0], huette = baueWehrhuette(feld)!, boden = (x: number, z: number) => hoeheAufFlaeche(feld, x, z);
@@ -77,6 +77,25 @@ test('Nach dem Auslaufen kommt man zu Fuss bis an die Treppe', () => {
 
 test('Kein Uferholz in der Hütte und auf der Treppe', () => {
   const gesperrt = huettenplatz(feld)!, H1 = X + H.vorn - H.podest.tief; assert(gesperrt(X, H.tuer.z) && gesperrt(H1, H.tuer.z - 2) && !gesperrt(X, H.nord - 2) && !gesperrt(X + H.hinten + 2, H.tuer.z));
+});
+
+test('Vor der Seeseite treibt nichts: kein Stamm liegt dort oder fährt irgendwann vorn durch das Seebild', () => {
+  const frei = W.ziel!.umgebung.treibgut, holz = raeumeHuette(feld, treibholz(feld, WELSFELD, true)), staemme = holz.filter(h => h.schwimmt && (h.art === 'bruch' || h.art === 'moder'));
+  assert(staemme.some(h => h.weg), 'anderswo treibt weiter Holz');
+  // Seekamera des Zielbilds; „vorn“ ist das untere Viertel der linken Bildhälfte, näher als 10 m.
+  const k = [1063.07, 48.7, 863.5], z = [1082.21, 45.95, 858.39], v = z.map((q, i) => q - k[i]!), l = Math.hypot(...v), f = v.map(q => q / l), rl = Math.hypot(f[2]!, f[0]!), r = [-f[2]! / rl, 0, f[0]! / rl];
+  const u = [r[1]! * f[2]! - r[2]! * f[1]!, r[2]! * f[0]! - r[0]! * f[2]!, r[0]! * f[1]! - r[1]! * f[0]!], t = Math.tan(22.5 * Math.PI / 180), in3 = (p: number[], e: number[]) => p.reduce((s, q, i) => s + (q - k[i]!) * e[i]!, 0);
+  for (const h of staemme) {
+    const dx = (h.b[0] - h.a[0]) / 2, dz = (h.b[2] - h.a[2]) / 2, bahn = h.weg ? treibbahn(h.weg, dx, dz, 200) : [[h.a[0], h.a[2], h.b[0], h.b[2]] as const];
+    for (const [ax, az, bx, bz] of bahn) {
+      const quer: number[] = [];
+      for (let i = 0; i <= 16; i++) { const p = [ax + (bx - ax) * i / 16, becken.spiegel, az + (bz - az) * i / 16], d = in3(p, f); if (d < .5 || d > 10) continue;
+        const px = in3(p, r) / d / t, py = in3(p, u) / d / t; if (py < -.47 && py > -1 && px < .08 && px > -16 / 9) quer.push(px); }
+      // Ein Ende in der Bildecke stört nicht; quer vor der Kamera heisst: breiter als ein Achtel der Bildhöhe.
+      assert(!quer.length || Math.max(...quer) - Math.min(...quer) < .25, `Stamm quer vorn im Bild bei ${((ax + bx) / 2).toFixed(1)} / ${((az + bz) / 2).toFixed(1)}`);
+    }
+    if (!h.weg) assert(Math.hypot((h.a[0] + h.b[0]) / 2 - frei.ort[0], (h.a[2] + h.b[2]) / 2 - frei.ort[1]) >= frei.radius);
+  }
 });
 
 test('Trefferkörper: Wände dicht, vor der Hütte frei, ohne Schalter das alte Haus', () => {

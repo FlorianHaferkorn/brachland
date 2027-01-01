@@ -21,8 +21,8 @@ export interface Umgebungsplan {
   bloecke: readonly (readonly [x: number, z: number, variante: number, groesse: number])[];
   /** Angeschwemmtes Holz: Ort, Modell aus `VARIANTEN.totholz`, Drehung, Größe. */
   holz: readonly (readonly [x: number, z: number, variante: number, drehung: number, groesse: number])[];
-  /** Freies Wasser vor der Seeseite: Treibende Stämme, die hier liegen, entfallen in Bild und Kollision. */
-  treibgut: { ort: readonly [number, number]; radius: number };
+  /** Freies Wasser vor der Seeseite: Treibende Stämme, die hier liegen (`radius` um ihre Mitte) oder deren Leib auf der Fahrt näher als `fahrt` herankommt, entfallen in Bild und Kollision. */
+  treibgut: { ort: readonly [number, number]; radius: number; fahrt: number };
   /** Zaunpfosten am Südufer: Ort, Höhe, Neigung in x und z je Meter. Ohne Trefferkörper. */
   pfosten: { stehend: readonly (readonly [x: number, z: number, hoch: number, ost: number, sued: number])[] };
   /** Ungemähtes Gras zwischen See und Weg: Mittellinie, halbe Breite, Höhe des Wuchses wie im Grasteppich. */
