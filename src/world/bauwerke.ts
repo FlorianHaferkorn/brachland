@@ -106,7 +106,7 @@ const STAEMME_JE_SZENE = z.record(z.array(Kreis)).parse(STAEMME);
  * weiter nördlich, ihre Krone hängt wie in `ort-wehr.jpg` nur in den linken Bildrand. Die GLB bleibt, wie sie ist: Netz und Stammkreis
  * drehen und rücken hier gemeinsam. Orte in Weltmetern (Ost, Süd), `dreh` in Grad um den Stamm, `hoch` gleicht den Bodenunterschied aus.
  */
-const Weidenplatz = z.object({ name: z.string(), von: z.tuple([z.number(), z.number()]), nach: z.tuple([z.number(), z.number()]), dreh: z.number(), hoch: z.number() }).strict();
+const Weidenplatz = z.object({ name: z.string(), von: z.tuple([z.number(), z.number()]), nach: z.tuple([z.number(), z.number()]), stamm: z.object({ mitte: z.tuple([z.number(), z.number()]), r: z.number() }).strict(), dreh: z.number(), hoch: z.number() }).strict();
 export const WEIDENPLATZ = WEIDENPLATZ_AN ? Weidenplatz.parse(WEHRBAEUME.weide) : undefined;
 export function anWeidenplatz(x: number, z: number, w = WEIDENPLATZ): [number, number] {
   if (!w) return [x, z];

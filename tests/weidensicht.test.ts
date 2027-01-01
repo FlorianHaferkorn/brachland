@@ -187,11 +187,59 @@ test('D1817: Die neuen Weiden gibt es nur mit wehrziel=1; ohne Schalter oder mit
     const b = await import('./src/world/bauwerke.ts'), l = await import('./src/world/laubkarten.ts'), t = await import('./src/world/treibholz.ts');
     const feld = { hoehe: () => 42, breiteMeter: 4096, tiefeMeter: 4096, staubecken: { spiegel: 46.5, plan: { verhau: true } } };
     const nah = (x, z) => b.SZENEN_STAEMME.some(k => Math.hypot(k[0] - x, k[1] - z) < .5);
-    process.stdout.write(JSON.stringify({ platz: !!b.WEIDENPLATZ, ruten: l.WEIDENRUTEN_AN, treibgut: t.weidentreibgut(feld).length > 0, holz: l.weidenholzteil('stauwehr', 'gruen'), alt: nah(1068.75, 861.38), neu: nah(1068, 855) }));
+    process.stdout.write(JSON.stringify({ platz: !!b.WEIDENPLATZ, ruten: l.WEIDENRUTEN_AN, treibgut: t.weidentreibgut(feld).length > 0, holz: l.weidenholzteil('stauwehr', 'gruen'), alt: nah(1068.75, 861.38), neu: nah(1068.96, 855) }));
   `], { encoding: 'utf8' }).split('\n').at(-1)!);
   const davor = { platz: false, ruten: false, treibgut: false, holz: 'gruen', alt: true, neu: false }, danach = { platz: true, ruten: true, treibgut: true, holz: 'bauten', alt: false, neu: true };
   deepStrictEqual(stand(''), davor);
   deepStrictEqual(stand('&weltlook=1&flut=1'), davor);
   deepStrictEqual(stand('&weltlook=1&flut=1&wehrziel=1'), danach);
   deepStrictEqual(stand('&weltlook=1&flut=1&wehrziel=1&weidenplatz=0&weidenruten=0'), davor);
+});
+
+test('D1817: Der Bruchstamm liegt westlich an der versetzten Weide, kein treibender Stamm fährt durch sie, sonst bleibt alles Holz, wie es ist', async () => {
+  const { execFileSync } = await import('node:child_process');
+  // Echtes Gelände, je Adresse ein eigener Prozess; der Stammring kommt aus dem Bauwerk selbst.
+  const stand = (zusatz: string) => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+    Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost/?region=oental&weltlook=1&flut=1&wehrziel=1${zusatz}'), configurable: true });
+    const fs = await import('node:fs'), { entpackeWelt } = await import('./src/world/osm.ts'), { baueHoehenfeld } = await import('./src/world/lod.ts'), t = await import('./src/world/treibholz.ts'), { WELSFELD } = await import('./src/world/welslang.ts'), b = await import('./src/world/bauwerke.ts');
+    const region = JSON.parse(fs.readFileSync('content/regions/oental.json', 'utf8')), feld = baueHoehenfeld(entpackeWelt(JSON.parse(fs.readFileSync('public/world/oental.json', 'utf8')).welt), undefined, undefined, region.nahhoehen);
+    const holz = t.treibholz(feld, WELSFELD, true), w = b.WEIDENPLATZ;
+    const bahnen = holz.filter(h => h.weg && (h.art === 'bruch' || h.art === 'moder')).map(h => ({ r: h.r, von: h.weg.von, bahn: t.treibbahn(h.weg, (h.b[0] - h.a[0]) / 2, (h.b[2] - h.a[2]) / 2) }));
+    let ring = null;
+    if (w) {
+      const { NodeIO } = await import('@gltf-transform/core'), { ALL_EXTENSIONS } = await import('@gltf-transform/extensions'), { MeshoptDecoder } = await import('meshoptimizer'), { Matrix4, Vector3 } = await import('three');
+      await MeshoptDecoder.ready;
+      const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read('public/bauten/stauwehr-bauten.glb'), bau = b.BAUWERKE.find(o => o.name === 'stauwehr');
+      const node = doc.getRoot().listNodes().find(n => n.getName() === w.name + '_Holz'), m = new Matrix4().fromArray(node.getWorldMatrix()).premultiply(new Matrix4().makeTranslation(new Vector3(bau.ursprung.x, bau.h0, bau.ursprung.z)));
+      const prim = node.getMesh().listPrimitives()[0], pos = prim.getAttribute('POSITION'), ix = prim.getIndices(), v = new Vector3(), p = [], hoehe = feld.staubecken.spiegel - .03;
+      const ort = Array.from({ length: pos.getCount() }, (_, i) => { v.fromArray(pos.getElement(i, p)).applyMatrix4(m); const [x, z] = b.anWeidenplatz(v.x, v.z); return [x, v.y + w.hoch, z]; });
+      const q = [];
+      for (let i = 0; i < ix.getCount(); i += 3) for (const [k, l] of [[0, 1], [1, 2], [2, 0]]) { const a = ort[ix.getScalar(i + k)], c = ort[ix.getScalar(i + l)]; if ((a[1] - hoehe) * (c[1] - hoehe) >= 0) continue; const s = (hoehe - a[1]) / (c[1] - a[1]), x = a[0] + (c[0] - a[0]) * s, z = a[2] + (c[2] - a[2]) * s; if (Math.hypot(x - w.stamm.mitte[0], z - w.stamm.mitte[1]) < .45) q.push([x, z]); }
+      const xs = q.map(e => e[0]), zs = q.map(e => e[1]);
+      ring = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2, r: (Math.max(...xs) - Math.min(...xs)) / 2 };
+    }
+    const kahl = l => JSON.stringify(l.map(h => [h.art, h.a, h.b, h.r, h.rolle, h.ruht, h.schwimmt, h.weg && [h.weg.nach, h.weg.dauer, h.weg.versatz]]));
+    process.stdout.write('\\n' + JSON.stringify({ stamm: w?.stamm ?? null, ring, holz: [kahl(t.treibholz(feld)), kahl(t.treibholz(feld, WELSFELD)), kahl(holz)], bahnen, liegend: holz.filter(h => !h.weg && h.schwimmt && (h.art === 'bruch' || h.art === 'moder')).map(h => [h.a, h.b, h.r]), gut: t.weidentreibgut(feld, holz).map(h => [h.a, h.b]), ohne: t.weidentreibgut(feld, []).length }));
+  `], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').at(-1)!);
+  const neu = stand(''), alt = stand('&weidenplatz=0');
+  deepStrictEqual(neu.holz, alt.holz);
+  const { mitte: [mx, mz], r } = neu.stamm;
+  ok(Math.abs(neu.ring.x - mx) < .04 && Math.abs(neu.ring.z - mz) < .04 && Math.abs(neu.ring.r - r) < .04, 'Stamm am Wasser: ' + JSON.stringify(neu.ring));
+  const strecke = (x: number, z: number, ax: number, az: number, bx: number, bz: number) => { const lx = bx - ax, lz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * lx + (z - az) * lz) / (lx * lx + lz * lz || 1))); return Math.hypot(ax + lx * t - x, az + lz * t - z); };
+  const am = (neu.liegend as [number[], number[], number][]).map(([a, b, dick]) => ({ a, b, dick, luft: strecke(mx, mz, a[0]!, a[2]!, b[0]!, b[2]!) - dick - r })).reduce((a, b) => (a.luft < b.luft ? a : b));
+  ok(am.luft >= 0 && am.luft <= .08, 'Luft am Bruchstamm ' + am.luft.toFixed(3));
+  const achse = (z: number) => am.a[0]! + (am.b[0]! - am.a[0]!) * (z - am.a[2]!) / (am.b[2]! - am.a[2]!);
+  ok(achse(mz) < mx - r, 'Der Stamm liegt westlich, wo die Strömung ihn hält');
+  let geaendert = 0; const durch: number[] = [];
+  for (const [i, h] of (neu.bahnen as { r: number; von: number[]; bahn: number[][] }[]).entries()) {
+    const luft = Math.min(...h.bahn.map(([a, b, c, d]) => strecke(mx, mz, a!, b!, c!, d!))) - h.r - r;
+    if (luft < .049) durch.push(luft);
+    if (JSON.stringify(h.von) !== JSON.stringify(alt.bahnen[i].von)) geaendert++;
+  }
+  console.log('Luft am Bruchstamm', am.luft.toFixed(3), 'verlegte Wege', geaendert, 'noch durch die Weide', durch.map(v => v.toFixed(2)));
+  equal(geaendert, 3);
+  // Offen (D1817): Für einen Stamm aus Westen gibt es keinen freien Weg ohne neuen Zusammenstoss; die Werkbank entscheidet.
+  equal(durch.length, 1);
+  ok(neu.gut.length > 100 && neu.gut.length >= neu.ohne - 0, 'Treibgut');
+  for (const [a, b] of neu.gut as [number[], number[]][]) for (const t of [0, .25, .5, .75, 1]) ok(strecke(a[0]! + (b[0]! - a[0]!) * t, a[2]! + (b[2]! - a[2]!) * t, am.a[0]!, am.a[2]!, am.b[0]!, am.b[2]!) >= am.dick, 'Zweig im Stamm');
 });

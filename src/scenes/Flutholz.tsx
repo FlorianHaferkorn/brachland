@@ -13,7 +13,7 @@ import { anfangsstand, FELDOFFEN, FLUTPEGEL, zieheFlutpegel } from '../world/flu
 import { hoeheAufFlaeche, type HoehenFeld } from '../world/lod.js';
 import { meldeSpiegelflaeche, type Spiegelflaeche } from '../world/spiegelbild.js';
 import { abtrieb, STURZ } from '../world/wehrsturz.js';
-import { endhoehe, HOLZMASS, type Holzart, type Treibstamm } from '../world/treibholz.js';
+import { pendel, endhoehe, HOLZMASS, type Holzart, type Treibstamm } from '../world/treibholz.js';
 
 /** `?flutstand=0…1` hält den Auslauf für Bilder an. */
 const FEST = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('flutstand');
@@ -84,7 +84,7 @@ export function Flutholz({ feld, holz, formen }: { feld: HoehenFeld; holz: reado
           a.z -= uz * rest; b.z -= uz * rest;
         } else if (h.weg) {
           const { von, nach, dauer, versatz } = h.weg, runde = TAKT.auf + dauer + TAKT.liegt + TAKT.ab, t = ((l.uhr / runde + versatz) % 1) * runde, s = Math.max(0, Math.min(1, (t - TAKT.auf) / dauer)), rest = (1 - s) ** 1.25;
-          const w = rest * 1.4 * Math.sin(versatz * 20 + s * 3), c = Math.cos(w), sn = Math.sin(w), hub = -1.6 * (1 - Math.min(1, t / TAKT.auf)) ** 2 - 1.6 * Math.max(0, (t - runde + TAKT.ab) / TAKT.ab) ** 2;
+          const w = pendel(versatz, s, rest), c = Math.cos(w), sn = Math.sin(w), hub = -1.6 * (1 - Math.min(1, t / TAKT.auf)) ** 2 - 1.6 * Math.max(0, (t - runde + TAKT.ab) / TAKT.ab) ** 2;
           for (const p of [a, b]) { const x = p.x - nach[0], z = p.z - nach[1]; p.set(nach[0] + x * c - z * sn + (von[0] - nach[0]) * rest, p.y + hub, nach[1] + x * sn + z * c + (von[1] - nach[1]) * rest); }
         }
         if (!PHYSIK_AKTIV && h.schwimmt) { const f = h.rolle * 3; a.y += .022 * Math.sin(l.uhr * 1.1 + f); b.y += .03 * Math.sin(l.uhr * .9 + f + 1.7); }
