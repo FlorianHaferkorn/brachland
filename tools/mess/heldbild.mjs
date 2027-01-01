@@ -22,6 +22,7 @@ const { outputFiles } = await build({
     import { MeshoptDecoder } from 'meshoptimizer';
     import { haengeAgxLookEin } from '../../src/scenes/tonwert.ts';
     import { legeGestaltAn, STANDARD_HELD } from '../../src/spieler/held.ts';
+    import { HAUTREZEPT_AN } from '../../src/spieler/hautrezept.ts';
     import { bewohnerClips } from '../../src/spieler/bewohnerclips.ts';
     import { haltungFuer, menschlicheMasse } from '../../src/spieler/koerpermass.ts';
     haengeAgxLookEin();
@@ -53,7 +54,7 @@ const { outputFiles } = await build({
           throw Error('Försterprobe und FOERSTERSTOFF=5 stimmen nicht überein');
       }
       const [art, farbe, haut] = haar.split(':');
-      const eigen = pfad.match(/^\\/mass-([mw]-[a-z]+)-schneider/)?.[1]; // D1735: Stofftöne je Figur
+      const eigen = pfad.match(HAUTREZEPT_AN ? /^\\/mass-([mw]-[a-z]+)/ : /^\\/mass-([mw]-[a-z]+)-schneider/)?.[1]; // D1735: Stofftöne je Figur, D1819: Haut je Figur
       legeGestaltAn(figur, { ...STANDARD_HELD, ...(eigen ? { eigen } : {}), koerper, haar: art, haarfarbe: farbe ?? STANDARD_HELD.haarfarbe, haut: +(haut ?? STANDARD_HELD.haut) }, 'oberflaeche');
       szene.add(figur); mixer = new T.AnimationMixer(figur);
     };
@@ -112,7 +113,8 @@ try {
     return r.fulfill({ body: '<!doctype html><body></body>', contentType: 'text/html' });
   });
   const stufe = process.env.FOERSTERSTOFF;
-  await s.goto('http://localhost/' + (process.env.SCHNEIDER === '1' ? '?schneider=1' : ['4','5'].includes(stufe) ? '?foersterstoff=' + stufe : ''));
+  const weitere = process.env.SCHALTER ? '&' + process.env.SCHALTER : ''; // D1819: etwa SCHALTER='heldfein=1&haut=1'
+  await s.goto('http://localhost/' + (process.env.SCHNEIDER === '1' || weitere ? '?schneider=' + (process.env.SCHNEIDER ?? '0') + weitere : ['4','5'].includes(stufe) ? '?foersterstoff=' + stufe : ''));
   await s.addScriptTag({ content: outputFiles[0].text });
   for (const [name, datei] of liste) {
     await s.evaluate(([p, h, k]) => window.lade(p, h, k), ['/' + name + '.glb', haar, /(\/m-|foerster|wirt|bursche|brachgaenger\.)[^/]*$/.test(datei) ? 'm' : 'w']);

@@ -56,10 +56,33 @@ function blickZu(scene: T.Object3D) {
   };
 }
 
+/** D1820: Aufgestützte Hände bleiben liegen, wenn sich der Oberkörper zum Gegenüber dreht. Sonst hob der Blick sie 24 mm von der Platte.
+ * `merke` vor der Drehung, `setze` danach: Ellbogen auf den neuen Abstand beugen, Oberarm ausrichten, Hand wie vorher drehen. */
+function handhalt(scene: T.Object3D) {
+  const arme = ['l', 'r'].map(s => ({ o: scene.getObjectByName('upperarm_' + s)!, u: scene.getObjectByName('lowerarm_' + s)!, h: scene.getObjectByName('hand_' + s)!, ort: new T.Vector3(), dreh: new T.Quaternion() }));
+  const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), achse = new T.Vector3(), q = new T.Quaternion(), e = new T.Quaternion();
+  const drehe = (k: T.Object3D, um: T.Quaternion) => { k.parent!.getWorldQuaternion(e); k.quaternion.premultiply(e).premultiply(um).premultiply(e.invert()); k.updateWorldMatrix(false, true); };
+  return {
+    merke() { for (const m of arme) { m.h.getWorldPosition(m.ort); m.h.getWorldQuaternion(m.dreh); } },
+    setze() {
+      for (const { o, u, h, ort, dreh } of arme) {
+        o.getWorldPosition(a); u.getWorldPosition(b); h.getWorldPosition(c);
+        const l = a.distanceTo(b), k = b.distanceTo(c), d = T.MathUtils.clamp(a.distanceTo(ort), Math.abs(l - k) + .001, l + k - .001), ist = a.distanceTo(c);
+        const winkel = (w: number) => Math.acos(T.MathUtils.clamp((l * l + k * k - w * w) / (2 * l * k), -1, 1));
+        achse.copy(a).sub(b).cross(c.sub(b)).normalize(); if (achse.lengthSq() < .5) continue;
+        drehe(u, q.setFromAxisAngle(achse, winkel(d) - winkel(ist)));
+        h.getWorldPosition(c); drehe(o, q.setFromUnitVectors(c.sub(a).normalize(), b.copy(ort).sub(a).normalize()));
+        h.parent!.getWorldQuaternion(e); h.quaternion.copy(e.invert()).multiply(dreh);
+      }
+    },
+  };
+}
+
 /** Einheitliches Raster, deshalb keine Suche nach Schlüsseln beim Abspielen.
  * An der Naht zwei aufgezeichnete Posen, beim Losgehen die Mixerpose beimischen. */
 export function baueAufnahme(daten: Clipdaten, scene: T.Object3D, bank: T.AnimationClip[], id: string, innen: boolean, tisch?: number, werk?: Werkstatt) {
-  const passend = lebendigClips(daten, scene, bank, auswahl(id, innen), tisch, (PLAN.bewohner as Record<string, { handanlage?: Handanlage }>)[id]?.handanlage).filter(c => tischErreichbar(c) && platzfest(c));
+  const anlage = (PLAN.bewohner as Record<string, { handanlage?: Handanlage }>)[id]?.handanlage, halt = anlage?.tresen && tisch !== undefined ? handhalt(scene) : undefined;
+  const passend = lebendigClips(daten, scene, bank, auswahl(id, innen), tisch, anlage).filter(c => tischErreichbar(c) && platzfest(c));
   werk?.binde(scene, passend);
   const clips = passend.filter(c => werk ? werk.erlaubt(c.name) : !c.name.startsWith('62_'));
   const folge = neueFolge(id, innen, Object.fromEntries(clips.map(c => [c.name, daten.clips[c.name]])));
@@ -111,7 +134,9 @@ export function baueAufnahme(daten: Clipdaten, scene: T.Object3D, bank: T.Animat
       if (gewicht === 1 && phase.anteil < 1) halteNaht(clips[0], phase.anteil);
       ziel.copy(gegenueber);
       if (!innen) ziel.y += AKTION.augenhoehe;
+      halt?.merke();
       blicke(ziel, phase, gewicht);
+      halt?.setze();
       werk?.schritt(phase);
       gestellt = true;
       return phase;

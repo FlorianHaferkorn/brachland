@@ -8,11 +8,12 @@ import type { Aufnahme } from '../bewohner/lebendig.js';
 import { TRESEN, WERKBANK } from '../world/stube.js';
 import { sohlenpunkte } from '../figur/fortbewegung.js';
 import { FIGUR, GRAD } from '../figur/werte.js';
-import { leseBindung, type Bindung } from './koerpermass.js';
+import { leseBindung, ruhehand, type Bindung } from './koerpermass.js';
+import { basis, gelenk } from './standclips.js';
 
 type Schnitt = Aufnahme & { start: number; anzahl: number };
 export type Clipdaten = { bein: number; hz: number; namen: string[]; clips: Record<string, Schnitt>; werte: Int16Array };
-const seiten = ['l', 'r'];
+const seiten = ['l', 'r'] as const;
 const v = () => new T.Vector3();
 const minus = (a: T.Vector3, b: T.Vector3) => v().subVectors(a, b);
 const hin = (a: T.Vector3, b: T.Vector3) => new T.Quaternion().setFromUnitVectors(a.normalize(), b.normalize());
@@ -460,7 +461,7 @@ export function halteNaht(clip: T.AnimationClip, anteil: number) {
   nahtkontakt.get(clip)?.(anteil);
 }
 
-function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<typeof standkontakte>) {
+function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<typeof standkontakte>, platte?: number) {
   const d: Bild['d'] = {}, p = v(), r: Bild = { d, p, fuss: [], quelle: {} };
   const becken = scene.getObjectByName('pelvis')!.position;
   const wurzel = b.get(b.get('pelvis')!.eltern!)!, rueck = wurzel.dreh.clone().invert();
@@ -482,6 +483,7 @@ function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<type
     // Die Enden sind bereits korrigiert. Nur den Weg dazwischen auf die
     // Hülle prüfen und die Zusatzkorrektur an beiden Enden ausblenden.
     kleidung(b, r, true, 4 * anteil * (1 - anteil));
+    if (platte !== undefined) ueberDieKante(b, r, platte);
     becken.subVectors(p, wurzel.ort).applyQuaternion(rueck);
     for (const { welt, q, eltern, l, zurueck } of knochen) {
       if (eltern) q.copy(zurueck).multiply(hilfe.copy(eltern).invert()).multiply(welt).multiply(l.dreh).normalize();
@@ -494,20 +496,76 @@ function kontakteAnDerNaht(scene: T.Object3D, b: Bindung, halte: ReturnType<type
 const AUFGELEGT = /^(clavicle|upperarm|lowerarm|hand|(thumb|index|middle|ring|pinky)_0[123])_[lr]\.quaternion$/;
 /** Der Ärmel des Wirts sitzt anders als am Förster. Kleinste Drehung um die Querachse in Grad (Handgelenk, je Fingerglied), mit der die linke Hand wieder aufliegt. */
 /** Grad. `arm`: Zusatzdrehung X, Y, Z des linken Arms, wenn der rechte Ärmel dicker ist als beim Vorbild der Haltung (D1767). */
-export type Handanlage = { arm?: { upperarm: number[]; lowerarm: number[]; hand: number[] }; hand: number; index: number; middle: number; ring: number; pinky: number; thumb: number };
+export type Handanlage = { /** D1820: In jeder ruhigen Haltung liegen beide Hände auf dem Tresen. */ tresen?: true; arm?: { upperarm: number[]; lowerarm: number[]; hand: number[] }; hand: number; index: number; middle: number; ring: number; pinky: number; thumb: number };
 function aufgelegt(clip: T.AnimationClip, bank: T.AnimationClip[], anlage?: Handanlage) {
   const quer = new T.Vector3(1, 0, 0), beuge = new T.Quaternion();
   const vorlage = new Map(bank.find(c => c.name === 'Idle_Ruhig')?.tracks.map(t => [t.name, t]));
   return new T.AnimationClip(clip.name, clip.duration, clip.tracks.map(t => {
     const ruhe = AUFGELEGT.test(t.name) && vorlage.get(t.name);
     if (!ruhe) return t;
-    const teil = anlage && /^(hand|thumb|index|middle|ring|pinky)(_0[123])?_l\./.exec(t.name)?.[1] as Exclude<keyof Handanlage, 'arm'> | undefined;
+    const teil = anlage && /^(hand|thumb|index|middle|ring|pinky)(_0[123])?_l\./.exec(t.name)?.[1] as Exclude<keyof Handanlage, 'arm' | 'tresen'> | undefined;
     const arm = anlage?.arm?.[/^(upperarm|lowerarm|hand)_l\./.exec(t.name)?.[1] as 'hand'];
     const q = new T.Quaternion().fromArray(ruhe.values as unknown as number[]);
     if (arm) q.multiply(new T.Quaternion().setFromEuler(new T.Euler(...(arm.map(g => g * Math.PI / 180) as [number, number, number]))));
     if (anlage && teil) q.multiply(beuge.setFromAxisAngle(quer, anlage[teil] * Math.PI / 180));
     return new T.QuaternionKeyframeTrack(t.name, [0], q.toArray());
   }));
+}
+
+/** Handgelenk über der Platte in m. Der Wirt misst 1,70 m, seine Hand ist flacher als die 42 mm aus D1709. */
+const TRESENHAND = .036;
+const vek = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+/** D1820: Zwischen hängendem Arm und Tresen hebt sich die Hand, bevor sie die Kante erreicht. Der gemischte Weg liefe sonst durch das Holz. */
+function ueberDieKante(b: Bindung, r: Bild, y: number) {
+  const kante = TRESEN.mitte - TRESEN.tiefe / 2, frei = y + TRESENHAND;
+  for (const s of seiten) {
+    const hand = ort(r, b, 'hand_' + s), ballen = ort(r, b, 'middle_01_' + s), nah = T.MathUtils.smoothstep(Math.max(-hand.z, -ballen.z), kante - .08, kante), hub = nah * Math.max(0, frei - hand.y);
+    if (hub > 0) fuehre(r, b, 'upperarm_' + s, 'lowerarm_' + s, 'hand_' + s, minus(hand, ort(r, b, 'upperarm_' + s)).add(vek(0, hub, 0)));
+  }
+}
+
+/** Mitte der Fingerkuppe über der Platte in m, wenn die Haut das Holz berührt. */
+const KUPPE = { index: .005, middle: .005, ring: .0045, pinky: .0045, thumb: .007 } as const;
+/** D1820: Jeder Finger krümmt sich, bis seine Kuppe auf der Platte liegt. Die fast gestreckte Hand aus D1709 berührte nur mit dem Ballen, die Kuppen schwebten 20 mm darüber. */
+function flacheHaende(clip: T.AnimationClip, b: Bindung, r: Bild) {
+  const lage = new Map<string, T.Quaternion>();
+  for (const s of seiten) {
+    const hand = b.get('hand_' + s)!, welt = r.d['hand_' + s]!.clone().multiply(hand.dreh), stufen = Array.from({ length: 60 }, (_, k) => ruhehand(b, s, .035 + k * .02, true, true));
+    /** Höhe der Kuppe über der Platte. */
+    const kuppe = (f: string, q: (n: string) => T.Quaternion) => {
+      const p = v().copy(b.get(f + '_01_' + s)!.ort).sub(hand.ort).applyQuaternion(r.d['hand_' + s]!), dreh = welt.clone();
+      for (const k of [1, 2, 3]) { const n = `${f}_0${k}_${s}`, l = b.get(n)!, kind = b.get(k === 3 ? `${f}_04_leaf_${s}` : `${f}_0${k + 1}_${s}`)!; dreh.multiply(q(n)); p.add(minus(kind.ort, l.ort).applyQuaternion(l.dreh.clone().invert()).applyQuaternion(dreh)); }
+      return p.y + TRESENHAND;
+    };
+    for (const f of ['index', 'middle', 'ring', 'pinky'] as const) {
+      const stufe = stufen.find(m => kuppe(f, n => m.get(n)!) <= KUPPE[f]) ?? stufen.at(-1)!;
+      for (const k of [1, 2, 3]) lage.set(`${f}_0${k}_${s}`, stufe.get(`${f}_0${k}_${s}`)!);
+    }
+    // Der Daumen dreht sich als Ganzes im Sattelgelenk, bis er aufliegt.
+    const ruhe = stufen[0]!, wurzel = `thumb_01_${s}`, quer = minus(b.get('index_01_' + s)!.ort, b.get('pinky_01_' + s)!.ort).applyQuaternion(r.d['hand_' + s]!).setY(0).normalize().applyQuaternion(welt.clone().invert());
+    const gehoben = (g: number) => new T.Quaternion().setFromAxisAngle(quer, g * Math.PI / 180).multiply(ruhe.get(wurzel)!), hoch = (g: number) => kuppe('thumb', n => n === wurzel ? gehoben(g) : ruhe.get(n)!);
+    const bester = Array.from({ length: 81 }, (_, k) => k - 40).reduce((a, g) => Math.abs(hoch(g) - KUPPE.thumb) < Math.abs(hoch(a) - KUPPE.thumb) ? g : a, 0);
+    lage.set(wurzel, gehoben(bester)); for (const k of [2, 3]) lage.set(`thumb_0${k}_${s}`, ruhe.get(`thumb_0${k}_${s}`)!);
+  }
+  return new T.AnimationClip(clip.name, clip.duration, clip.tracks.map(k => { const q = lage.get(k.name.replace('.quaternion', '')); return q ? new T.QuaternionKeyframeTrack(k.name, [0], q.toArray()) : k; }));
+}
+
+/** D1820 · Hände auf dem Tresen in jeder ruhigen Haltung (Vorlage haltung-wirt, Griff aus D1709). Der rechte Arm steckte dem Wirt sonst bis 37 mm im
+ * anderen Ärmel. Rumpf, Atmung und Kopf kommen aus der Aufnahme, die Handgelenke stehen fest über der Platte, der Ellbogen gleicht aus. */
+function amTresen(b: Bindung, bilder: Bild[], y: number) {
+  const griff = FIGUR.standbewegung.griffe.tresen, kante = TRESEN.mitte - TRESEN.tiefe / 2, weg = (a: string, e: string) => minus(b.get(e)!.ort, b.get(a)!.ort);
+  const mitte = v(); for (const r of bilder) mitte.add(r.p); mitte.divideScalar(bilder.length);
+  for (const r of bilder) for (const s of seiten) {
+    const seite = s === 'l' ? -1 : 1, o = 'upperarm_' + s, u = 'lowerarm_' + s, h = 'hand_' + s, spiegel = ([x, y, z]: number[]) => vek(seite * x!, y!, z!);
+    // Links liegt die Hand etwas weiter vorn und innen: Zwei gleiche Arme sähen gestellt aus. Handballen mindestens 5 cm hinter der Kante.
+    const ziel = vek(mitte.x + seite * (s === 'l' ? .125 : .165), y + TRESENHAND, -kante - (s === 'l' ? .065 : .05)), schulter = ort(r, b, o);
+    const ell = gelenk(schulter, ziel, vek(seite * .35, -1, .3), weg(o, u).length(), weg(u, h).length()), ober = minus(ell, schulter), unter = minus(ziel, ell);
+    r.d[o] = basis(ober, unter).multiply(basis(weg(o, u), vek(0, 0, -1)).invert());
+    r.d[u] = new T.Quaternion().setFromUnitVectors(weg(u, h).applyQuaternion(r.d[o]).normalize(), unter.clone().normalize()).multiply(r.d[o]);
+    const hand = weg(h, 'middle_01_' + s), hohl = hand.clone().cross(weg('pinky_01_' + s, 'index_01_' + s)).multiplyScalar(-seite), richtung = spiegel(griff.richtung as unknown as number[]);
+    richtung.x -= seite * .28; // Hände zeigen leicht zueinander, wie von selbst abgelegt.
+    r.d[h] = basis(richtung, spiegel(griff.innen as unknown as number[])).multiply(basis(hand, hohl).invert());
+  }
 }
 
 export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.AnimationClip[], namen: string[], tisch?: number, anlage?: Handanlage): T.AnimationClip[] {
@@ -518,18 +576,20 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
   if (!sk) throw Error('Bewohnerskelett fehlt');
   const b = leseBindung(sk), wurzel = b.get(b.get('pelvis')!.eltern!)!;
   const halte = standkontakte(daten, b, tisch), umriss = rockumriss(scene, b);
-  const naht = kontakteAnDerNaht(scene, b, halte);
+  const naht = kontakteAnDerNaht(scene, b, halte, anlage?.tresen ? tisch : undefined);
   return namen.map(name => {
-    const bilder = lese(daten, name, b);
+    // D1820: Am Tresen liegen die Hände in jeder ruhigen Haltung auf, sonst verschwänden sie dahinter. Die Abwechslung kommt aus Rumpf und Kopf der Aufnahmen.
+    const gestuetzt = !!anlage?.tresen && tisch !== undefined && /^(Arms(Folded|BySide)|HandsInPockets|40_10e$)/.test(name), bilder = lese(daten, name, b);
     boden(b, bilder);
     for (const r of bilder) {
-      kleidung(b, r, /^(HandsInPockets|ArmsFolded)/.test(name));
-      if (name.startsWith('ArmsBySide')) amRock(b, r, umriss);
+      kleidung(b, r, gestuetzt || /^(HandsInPockets|ArmsFolded)/.test(name));
+      if (name.startsWith('ArmsBySide') && !gestuetzt) amRock(b, r, umriss);
     }
     const erlaubt = tisch === undefined || auflage(name, b, bilder, tisch);
     // Die alten Gehstücke sind reine Kontaktproben. Sie behalten ihre
     // einzelnen Stützphasen und werden nie in den Stand eingeblendet.
     if (erlaubt && !/^40_10[bcd]$/.test(name)) bilder.forEach(halte);
+    if (gestuetzt) amTresen(b, bilder, tisch);
     const zeiten = bilder.map((_, i) => i / daten.hz);
     const spuren = daten.namen.map(k => {
       const l = b.get(k)!, e = l.eltern!, vater = b.get(e)!;
@@ -545,7 +605,7 @@ export function lebendigClips(daten: Clipdaten, scene: T.Object3D, bank: T.Anima
     const werkzeug = /^62_/.test(name);
     const roh = new T.AnimationClip(name, zeiten.at(-1), [new T.VectorKeyframeTrack('pelvis.position', zeiten, becken),
       ...spuren, ...finger(bank, werkzeug)]);
-    const clip = werkzeug ? roh : /^ArmsFolded/.test(name) ? aufgelegt(roh, bank, anlage) : leereHaende(roh);
+    const clip = werkzeug ? roh : gestuetzt ? flacheHaende(roh, b, bilder[0]!) : /^ArmsFolded/.test(name) ? aufgelegt(roh, bank, anlage) : leereHaende(roh);
     nahtkontakt.set(clip, naht);
     if (bilder.every(({ p }) => Math.hypot(p.x, p.z) < PLAN.platzradius)) amPlatz.add(clip);
     if (!erlaubt || name === '22_18') gesperrt.add(clip);
