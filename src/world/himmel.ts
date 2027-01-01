@@ -28,7 +28,6 @@ import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { HAUFENWOLKEN_AN, HOF_ZIELTREUE_AN, MITTAGSHIMMEL_AN, WEHRZIEL_AN } from './echt.js';
 import { WEHRSONNE, WEHRSTIMMUNG } from './wehrstimmung.js';
-import { WEHRLICHT } from './wehrlicht.js';
 import { HOEHENINTERVALLE } from './mittagshimmel.js';
 import { phaseRayleigh, phaseMie } from './atmosphaere.js';
 import { MILBINGER_TAGESLICHT, MILBINGER_WOLKENLICHT } from './milbingerlicht.js';
@@ -119,12 +118,12 @@ const WEHRHIMMEL = /* glsl */ `
     farbe = mix(farbe, farbe * mix(vec3(.46, .49, .54), vec3(1.42, 1.40, 1.36), smoothstep(.28, .66, n)), wehrStimmung[0] * smoothstep(0.0, .10, h));
   }
   if (wehrStimmung[0] > 0.0) {
-    farbe *= mix(1.0, ${WEHRLICHT.himmel.toFixed(3)}, wehrStimmung[0]);
-    // Der Spalt: rund 30 Grad breit zur Sonne hin, 2 bis 7 Grad über dem Horizont, ausgefranst. Er bleibt beim Abdunkeln aussen vor.
+    farbe *= mix(1.0, wehrSonne.w, wehrStimmung[0]);
+    // Der Spalt: rund 50 Grad breit zur Sonne hin, 3 bis 11 Grad über dem Horizont, ausgefranst. Er bleibt beim Abdunkeln aussen vor.
     float riss = himmelFbm(vec2(atan(r.x, -r.z) * 7.0, h * 34.0) + 2.0);
-    float zur = smoothstep(.9397, .9848, dot(normalize(r.xz + 1e-5), wehrSonne.xy) + .03 * (riss - .5));
-    float streif = smoothstep(.022, .048, h + .02 * (riss - .5)) * (1.0 - smoothstep(.095, .135, h + .06 * (riss - .5)));
-    farbe = mix(farbe, vec3(.62, .40, .27), wehrStimmung[0] * wehrSonne.z * zur * streif * (.45 + .55 * smoothstep(.30, .60, riss)));
+    float zur = smoothstep(.8660, .9397, dot(normalize(r.xz + 1e-5), wehrSonne.xy) + .06 * (riss - .5));
+    float streif = smoothstep(.038, .066, h + .02 * (riss - .5)) * (1.0 - smoothstep(.165, .215, h + .08 * (riss - .5)));
+    farbe = mix(farbe, vec3(.62, .31, .13), wehrStimmung[0] * wehrSonne.z * zur * streif * (.45 + .55 * smoothstep(.30, .60, riss)));
   }`;
 const verlauf = (kalender: boolean) => /* glsl */ `
 uniform vec3 zenit;
@@ -137,7 +136,7 @@ uniform float scheibe;
 uniform float hof;
 uniform float wolken;
 uniform float klarverlauf;
-uniform float uZeit;${WEHRZIEL_AN ? '\nuniform float wehrStimmung[1];\nuniform vec3 wehrSonne;' : ''}${MITTAGSHIMMEL_AN ? mittagsverlauf() : ''}
+uniform float uZeit;${WEHRZIEL_AN ? '\nuniform float wehrStimmung[1];\nuniform vec4 wehrSonne;' : ''}${MITTAGSHIMMEL_AN ? mittagsverlauf() : ''}
 ${HOF_ZIELTREUE_AN ? 'uniform sampler2D uHofWolken;\nuniform float uHofWolkenAnteil;' : ''}
 varying vec3 vRichtung;
 

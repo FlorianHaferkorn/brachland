@@ -15,13 +15,13 @@ export function setzeWehrstimmung(x: number, z: number, decke: number): void {
   WEHRSTIMMUNG[0] = decke * (1 - t * t * (3 - 2 * t));
 }
 
-/** Warmer Spalt unter der Wolkendecke: Richtung zur Sonne (x Ost, z Süd) und Stärke. Im Himmelsshader als `wehrSonne`. */
-export const WEHRSONNE = new Float32Array(3);
+/** Im Himmelsshader als `wehrSonne`: Richtung zur Sonne (x Ost, z Süd) und Stärke des warmen Spalts unter der Wolkendecke, dazu der Faktor für die Himmelskugel (`WEHRLICHT`). */
+export const WEHRSONNE = new Float32Array(4);
 const stufe = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Nur bei niedriger Sonne: voll bis 6° Höhe, weg ab 14°; nach dem Untergang bis -2° voll, ab -6° weg. Richtung und Höhe vom wahren Stand der Sonne, in Grad. */
-export function setzeWehrsonne({ azimut, hoehe }: { azimut: number; hoehe: number }): void {
+export function setzeWehrsonne({ azimut, hoehe }: { azimut: number; hoehe: number }, himmel: number): void {
   const a = azimut * Math.PI / 180;
-  WEHRSONNE[0] = Math.sin(a); WEHRSONNE[1] = -Math.cos(a); WEHRSONNE[2] = stufe(-6, -2, hoehe) * (1 - stufe(6, 14, hoehe));
+  WEHRSONNE[0] = Math.sin(a); WEHRSONNE[1] = -Math.cos(a); WEHRSONNE[2] = stufe(-6, -2, hoehe) * (1 - stufe(6, 14, hoehe)); WEHRSONNE[3] = himmel;
 }
 
 /** D1788, Versuch P1: Rund ums Wehr entfällt die Kantenschattierung auf hellen Flächen wie im Ortslicht, sonst reiht sie dunkle Punkte an den Wasserfuß.

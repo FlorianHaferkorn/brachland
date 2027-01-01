@@ -5321,8 +5321,8 @@ function Beleuchtung({ s, ziel, wiesenbereich, hofgiebel, fernMaterial, geheilt,
       regenlicht.setze(dt, himmel, fernMaterial, l, halbkugel.current, scene.fog, !!lichtbasis && !s.kalender, s, direktlicht);
       if (wehrlicht) {
         setzeWehrstimmung(camera.position.x, camera.position.z, REGENDECKE.value);
-        setzeWehrsonne(sonnenbahn(tageszeit));
-        wehrlicht.setze(WEHRSTIMMUNG[0]!, halbkugel.current, scene.fog, fernMaterial.uniforms);
+        const bahn = sonnenbahn(tageszeit);
+        setzeWehrsonne(bahn, wehrlicht.setze(WEHRSTIMMUNG[0]!, bahn.hoehe, halbkugel.current, scene.fog, fernMaterial.uniforms));
       }
     }
   });

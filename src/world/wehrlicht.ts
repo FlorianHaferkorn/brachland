@@ -1,16 +1,24 @@
 /**
  * BRACHLAND — Licht am Betonwehr bei Regen (D1788, nur mit `?flut=1&wehrziel=1`)
  *
- * Nach der M1-Messung: Der Himmel war zu hell, die Dinge halb so hell wie im Zielbild. Darum mehr Halbkugellicht, etwas wärmer, und Himmel,
- * Dunst, Fernwald und Spiegelhimmel dunkler. Alles an dieser einen Stelle: je Bild gemerkt und vor dem nächsten zurückgesetzt, sonst schaukelt
- * es sich auf. Kein neues Licht, kein neues Programm.
+ * Nach der M1-Messung: Der Himmel war zu hell, die Dinge halb so hell wie im Zielbild. Darum mehr Halbkugellicht mit etwas weniger Grün,
+ * Himmel, Dunst und Fernwald dunkler, der gespiegelte Zenit heller (bei geschlossener Decke rund dreimal so hell wie der Horizont, CIE).
+ * Bei tiefer Sonne hebt sich beides weiter an: das Auge gewöhnt sich ans Dämmerlicht (Abweichung von der Physik, benannt im Ledger).
+ * Alles an dieser einen Stelle: je Bild gemerkt und vor dem nächsten zurückgesetzt, sonst schaukelt es sich auf. Kein neues Licht, kein neues Programm.
  */
 import * as THREE from 'three';
 import { WEHRZIEL_AN } from './echt.js';
 import { SPIEGELHIMMEL } from './regenlicht.js';
 
-/** Halbkugellicht mal `halb`, sein Rot/Blau mal `warm`; Himmel und Dunst im linearen Licht mal `himmel`; Farbe von Strahlen und Gischt mal `wasser`. Gilt ganz bei voller Wehrstimmung. */
-export const WEHRLICHT = { halb: 2.4, warm: 1, himmel: .65, wasser: .45 };
+/** Faktoren bei voller Wehrstimmung. `halb`/`himmel` ab 20° Sonnenhöhe, `…Tief` ab 6° abwärts; `warm` auf Rot/Blau, `gruen` auf das Grün des Halbkugellichts;
+ * `glanz` auf den gespiegelten Zenit (Horizont und Dunst folgen `himmel`); `wasser` auf die Farbe von Strahlen und Gischt. */
+export const WEHRLICHT = { halb: 2.4, halbTief: 5, himmel: .65, himmelTief: .95, warm: 1, gruen: .93, glanz: 1.6, wasser: .45 };
+
+/** Halbkugel- und Himmelsfaktor zur Sonnenhöhe in Grad, zwischen 6° und 20° weich. */
+export function wehrwerte(hoehe: number, werte: Readonly<typeof WEHRLICHT> = WEHRLICHT): { halb: number; himmel: number } {
+  const t = Math.max(0, Math.min(1, (hoehe - 6) / 14)), s = t * t * (3 - 2 * t);
+  return { halb: werte.halbTief + (werte.halb - werte.halbTief) * s, himmel: werte.himmelTief + (werte.himmel - werte.himmelTief) * s };
+}
 
 /** Weisses Wasser am Wehr bei Regen dunkler. `wehrStimmung` erklärt `scenes/nebel.ts` in jedem Nebelmaterial; ohne `wehrziel=1` bleibt der Schattierer, wie er war. */
 export const daempfeGischt = (bildpunkt: string): string => !WEHRZIEL_AN ? bildpunkt : bildpunkt.replace('#include <alphamap_fragment>',
@@ -18,22 +26,26 @@ export const daempfeGischt = (bildpunkt: string): string => !WEHRZIEL_AN ? bildp
 
 export function baueWehrlicht(werte: Readonly<typeof WEHRLICHT> = WEHRLICHT) {
   const zurueck: (() => void)[] = [];
-  const faerbe = (c: THREE.Color, r: number, g: number, b: number) => { const alt = c.clone(); zurueck.push(() => c.copy(alt)); c.r *= r; c.g *= g; c.b *= b; };
+  const faerbe = (c: unknown, r: number, g = r, b = r) => { if (!(c instanceof THREE.Color)) return; const alt = c.clone(); zurueck.push(() => c.copy(alt)); c.r *= r; c.g *= g; c.b *= b; };
   /** Stellt den Stand vor dem letzten `setze` her. Zu Beginn jedes Bilds, bevor jemand anderes am Licht dreht. */
   const loese = () => { while (zurueck.length) zurueck.pop()!(); };
   return {
     loese,
-    setze(anteil: number, halb: THREE.HemisphereLight | null, nebel: THREE.Scene['fog'], fern: THREE.ShaderMaterial['uniforms']): void {
+    /** `anteil`: Wehrstimmung 0…1, `hoehe`: Sonnenhöhe in Grad. Gibt den Faktor für die Himmelskugel zurück. */
+    setze(anteil: number, hoehe: number, halb: THREE.HemisphereLight | null, nebel: THREE.Scene['fog'], fern: THREE.ShaderMaterial['uniforms']): number {
       loese();
-      if (!(anteil > 0)) return;
-      const dunkel = 1 + (werte.himmel - 1) * anteil;
+      const w = wehrwerte(hoehe, werte);
+      if (!(anteil > 0)) return w.himmel;
+      const mal = (ziel: number) => 1 + (ziel - 1) * anteil;
       if (halb) {
         const stark = halb.intensity, warm = werte.warm ** (anteil / 2);
         zurueck.push(() => { halb.intensity = stark; });
-        halb.intensity = stark * (1 + (werte.halb - 1) * anteil);
-        faerbe(halb.color, warm, 1, 1 / warm); faerbe(halb.groundColor, warm, 1, 1 / warm);
+        halb.intensity = stark * mal(w.halb);
+        faerbe(halb.color, warm, mal(werte.gruen), 1 / warm); faerbe(halb.groundColor, warm, mal(werte.gruen), 1 / warm);
       }
-      for (const c of [nebel?.color, fern.uFernDunst?.value, fern.uFernUmfeld?.value, SPIEGELHIMMEL.zenit, SPIEGELHIMMEL.horizont]) if (c instanceof THREE.Color) faerbe(c, dunkel, dunkel, dunkel);
+      for (const c of [nebel?.color, fern.uFernDunst?.value, fern.uFernUmfeld?.value, SPIEGELHIMMEL.horizont]) faerbe(c, mal(w.himmel));
+      faerbe(SPIEGELHIMMEL.zenit, mal(werte.glanz));
+      return w.himmel;
     },
   };
 }
