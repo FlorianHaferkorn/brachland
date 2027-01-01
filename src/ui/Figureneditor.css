@@ -155,7 +155,8 @@ html[data-tastenfokus] .fe-editor :is(button,input):focus {
   text-shadow: var(--schatten);
 }
 .ortsfigur { display: flex; align-items: center; gap: 1em; margin: 0 0 1em; font-size: max(14px, 1em); }
-.ortsfigur > div { width: 7vh; height: 8vh; flex-shrink: 0; }
+/* Ruhiger Grund ohne Kante: Er steht allein, bis das Porträt gezeichnet ist, und bleibt danach dahinter. */
+.ortsfigur > div { width: 7vh; height: 8vh; flex-shrink: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--zink) 15%, transparent), transparent); }
 @media (max-aspect-ratio: 3/2), (max-width: 1160px) {
   .fe-spalte { left: 40vw; }
   .fe-buehne { width: 45vw; }

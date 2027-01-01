@@ -28,8 +28,20 @@ import { zielText, type Fortschritt, type Lage } from '../spiel/auftraege.js';
 import type { Tauschzeile } from '../spiel/tausch.js';
 import type { Spindansicht } from '../spiel/tauchzeug-spind.js';
 import { FIGURENEDITOR } from '../spieler/figurenwahl.js';
+import { useHeldWahl } from '../spieler/held.js';
 
-const Ortsfigur = FIGURENEDITOR ? lazy(() => import('./Figurenbilder.js')) : null;
+const Figurenbilder = FIGURENEDITOR ? lazy(() => import('./Figurenbilder.js').then(m => ({ default: m.Figurenbilder }))) : null;
+
+/** Im Ortsfenster bleibt das Gegenüber im Raum. Der eigene Name trägt das Spielerporträt. Name und Fläche stehen sofort in ihrer
+ * Endgröße, das Porträt erscheint später in derselben Fläche, nichts springt (D1801). */
+function Ortsfigur() {
+  const wahl = useHeldWahl();
+  if (!wahl || !Figurenbilder) return null;
+  return <div className="ortsfigur">
+    <div aria-hidden="true"><Suspense fallback={null}><Figurenbilder wahl={wahl} /></Suspense></div>
+    <span>{wahl.name}</span>
+  </div>;
+}
 
 export interface Auftragszeile {
   auftrag: Auftrag;
@@ -190,7 +202,7 @@ export function Ortsfenster({ ref, ort, erstsatz, innen, auftraege, onRasten, on
           {satz}
         </div>
 
-        {Ortsfigur && <Suspense fallback={null}><Ortsfigur /></Suspense>}
+        <Ortsfigur />
         {!OBERFLAECHE && brett}
 
         {ort.schmied && beutel && waffenStufen && onUmbau && <Werkstatt

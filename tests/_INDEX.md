@@ -442,6 +442,7 @@ owns: *.test.ts
 | `einblick.test.ts` | D1782 · Weiter Blick, Heranfahren und Gesprächsfeld: Dauer, Abbruch, einmal je Spieltag, reduzierte Bewegung, Schalter aus. |
 | `wirtsstube.test.ts` | D1782 · Vorgabe aus, unter 80.000 Dreiecken, Tresen auf Griffhöhe, Fensterlicht und Blick frei, Kameras im Raum bei 4:3 bis 21:9, Platz für den Gegenstand des Wirts. |
 | `saal.test.ts` | D1801 · Vorgabe aus, unter 80.000 Dreiecken mit allen Instanzen, zwanzig Betten und genau ein freies, Gang und Abstände, eine Flamme mit Schatten, Fenster und Rückwand im Bild bei 16:10 bis 21:9, Dateiliste, `public/stuben` höchstens 8 MB. |
+| `portraet.test.ts` | D1801 · Spielerporträt im Ortsfenster: rechtzeitig, nach mehr als 4 s, Notfall nach 15 s, nach dem Schließen nichts, Fläche in Endgröße. |
 | `stubenstart.test.ts` | D1729 · Vorgabe aus, Reihenfolge Raum, Person, Programme, Frist, Abbruch, Schattenwerfer je Sorte, Dateivorrat und gleiche Dateiliste wie der Raum. |
 | `hausrat.test.ts` | D1762 · Stammstücke und Merkmale: gleicher Startwert gleiches Stück, Decken sinken nie unter die Auflage, der Zufall des Raums bleibt, Rucksack und Tasse mit Teilen an oder ab, kein Raum baut Hausrat selbst nach. |
 | `stubeneinrichtung.test.ts` | D1745, D1762 · Vorgabe aus, alles innerhalb des Raums, Person von der Tür aus frei zu sehen und ihr Platz leer, Eingang frei, Schuppen am Nordufer mit Spind zu und offen, Dreiecke begrenzt, nur vorhandene Modelle, Freigabe. |

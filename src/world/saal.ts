@@ -82,7 +82,11 @@ function mauerflaeche([x0, y0, x1, y1]: readonly [number, number, number, number
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
-const TON = { balken: 0x7a5638, decke: 0xc4925c, taefer: 0xdca468, leiste: 0x8a6442, dielen: 0xd4a066, putz: 0x7c736b, putzRechts: 0x766e69, putzHinten: 0xa1968a, rahmen: 0x6a4c34 } as const;
+const TON = { balken: 0x7a5638, decke: 0xc4925c, taefer: 0xdca468, leiste: 0x8a6442, dielen: 0xd49b6b, putz: 0x7c7174, putzRechts: 0x766e69, putzHinten: 0xa1968a, rahmen: 0x6a4c34 } as const;
+
+/** Werkstoffe aus demselben Holz. Dielen: glatt gelaufen, der Schein liegt in Holzfarbe auf den Fasern wie bei geschliffenem Holz; three.js färbt einen Glanz
+ * nur über `metalness` ein, darum steht dort ein Wert, obwohl es kein Metall ist (benannte Vereinfachung). Deckenbretter: sägerau, ohne Glanz. */
+const DIELEN = { roughness: .48, metalness: .35 } as const, DECKENBRETT = { roughness: 1 } as const;
 
 /** Wände stehen vor der Ebene z = 0 mit dem Raum bei +z. */
 const links = (b: Stubenbau, tu: () => void) => stelle(b, [-X, 0, 0], Math.PI / 2, tu);
@@ -104,7 +108,7 @@ function bretterhimmel(b: Stubenbau, w: () => number) {
   for (let i = 1; i < g.length; i++) {
     // Kein Brett ist zwölf Meter lang: Jedes stößt über einem Balken.
     const x = -X + (g[i - 1]! + g[i]!) / 2, d = g[i]! - g[i - 1]! - .004, stoss = BALKEN.orte[2 + Math.floor(5 * w())]!;
-    for (const [von, bis] of [[-Z, stoss - .002], [stoss + .002, Z]] as const) { const n = b.teil(b.holz, brett(bis - von, d, w() * 90, { teile: Math.ceil((bis - von) / 1.4) }), x, SAAL.h + .003 + .005 * w(), (von + bis) / 2); n.rotation.set(Math.PI + (w() - .5) * .03, Math.PI / 2, 0, 'YXZ'); n.userData.ton = ton(b, TON.decke, .6); }
+    for (const [von, bis] of [[-Z, stoss - .002], [stoss + .002, Z]] as const) { const n = b.teil(b.holz, brett(bis - von, d, w() * 90, { teile: Math.ceil((bis - von) / 1.4) }), x, SAAL.h + .003 + .005 * w(), (von + bis) / 2); n.rotation.set(Math.PI + (w() - .5) * .03, Math.PI / 2, 0, 'YXZ'); n.userData.ton = ton(b, TON.decke, .6); n.userData.deckenbrett = true; }
   }
   b.teil(b.holz, new THREE.PlaneGeometry(SAAL.b, SAAL.t, 4, 10).rotateX(Math.PI / 2), 0, SAAL.h + .022, 0).userData.ton = 0x1c1510;
   for (const [i, z] of BALKEN.orte.entries()) { const n = b.teil(b.holz, balken(SAAL.b + .04, BALKEN.hoch, BALKEN.breit + .02 * w(), i + 1), 0, SAAL.h - BALKEN.hoch / 2, z); n.rotation.y = (w() - .5) * .008; n.userData.ton = ton(b, TON.balken, .5); if (i === BALKEN.orte.length - 2) n.userData.vornhell = true; n.userData.balken = true; }
@@ -185,7 +189,7 @@ function teileWerkstoffe(b: Stubenbau) {
   }
 }
 
-export interface Langsaal extends Einrichtung { karte: THREE.CanvasTexture; nacht: number; laibung: THREE.MeshStandardMaterial; ausblick: THREE.MeshBasicMaterial; male: (schrift: string) => void }
+export interface Langsaal extends Einrichtung { karte: THREE.CanvasTexture; nacht: number; laibung: THREE.MeshStandardMaterial; /** Boden und Decke: dasselbe Holz, anderer Glanz. */ hoelzer: THREE.MeshStandardMaterial[]; ausblick: THREE.MeshBasicMaterial; male: (schrift: string) => void }
 
 /** Baut den Raum in kurzen Schritten. Jeder Schritt gibt den Bau heraus, damit ein Abbruch ihn freigeben kann. */
 export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Generator<Stubenbau, Langsaal> {
@@ -223,7 +227,7 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   stelle(b, [tx + .4, 0, 5.54], Math.PI / 2, () => geschirrtuch(b, 0, H, .34, .2, .25));
   yield b;
 
-  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, [1.79, 1.86, 1.97][i]!, z, SAAL.h - BALKEN.hoch, [1.25, 1.4, 2.7][i]!, { farbe: 0xffb389, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
+  for (const [i, [x, z]] of LATERNEN.entries()) haengelaterne(b, x, [1.79, 1.86, 1.97][i]!, z, SAAL.h - BALKEN.hoch, [1.25, 1.12, 2.7][i]!, { farbe: 0xffba7c, mass: 1.2, glut: .5, klar: true, schatten: i === 0, zusatz: false, seg: i ? 12 : 24 });
   teileWerkstoffe(b);
   for (const o of b.gruppe.children) if (o instanceof THREE.PointLight && o.castShadow) { o.shadow.camera.far = 9; o.shadow.mapSize.set(1024, 1024); o.shadow.camera.near = .32; o.shadow.autoUpdate = false; } // Der Tank läge sonst als harter Ring auf dem Boden.
 
@@ -259,6 +263,11 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   // Halb so welliger Boden wie in den kleinen Stuben: Zwanzig starre Betten müssen auf allen vier Pfosten stehen.
   const roh = verzugsfeld(SAAT, [SAAL.b, SAAL.t, SAAL.h]), feld: Feld = (x, y, z) => { const [a, c, d] = roh(x, y, z); return [a, c - .5 * roh(x, 0, z)[1] * Math.max(0, 1 - y / SAAL.h), d]; };
   for (const arbeit of [verzugsschritte(b, feld, SAAT), nagelschritte(b)]) for (const _ of arbeit) yield b;
+  // Nagelköpfe sind durchsichtige Scheiben mit zwei Seiten, three.js zeichnete sie zweimal: erst die Seite zur Wand, die niemand sieht.
+  for (const o of b.gruppe.children) if (o instanceof THREE.Mesh && o.name === 'Naegel') o.material.forceSinglePass = true;
+  // Zwanzig Schläfer laufen den Gang glatt und wachsen ihn mit ihren Sohlen: Der Schein der Laternen liegt im Gang und nicht an der Decke.
+  const [dielen, deckenbrett] = ([['Dielen', DIELEN], ['Deckenbretter', DECKENBRETT]] as const).map(([name, wie]) => { const m = new THREE.MeshStandardMaterial({ color: b.holz.color, ...wie }); m.name = name; m.userData.art = 'holz' satisfies Alterart; return m; }) as [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
+  for (const o of b.gruppe.children) if (o instanceof THREE.Mesh && o.material === b.holz) { if (o.userData.schale === 'boden') o.material = dielen; else if (o.userData.deckenbrett) o.material = deckenbrett; }
 
   // --- Draußen: dieselbe Talaufnahme wie überall. Eine Tafel für alle vier Fenster, quer zum schrägen Blick aus der Tür.
   const karte = talbild(licht, false, undefined, true), ausblick = new THREE.MeshBasicMaterial({ map: karte, color: new THREE.Color(1 + .9 * daemmer, 1 + .9 * daemmer, 1 + 1.1 * daemmer), toneMapped: false, fog: false });
@@ -268,11 +277,11 @@ export function* bauschritte(zeit: number, tag: number, geheilt: boolean): Gener
   // --- Licht: Am Tag kommt es durch die Fenster, in der Dämmerung bleibt davon ein kühler Rest.
   { const l = new THREE.PointLight(himmel, 1.6 * helligkeit, 9, 2); l.position.set(-X + 1.3, 1.7, -.9); l.name = 'Fensterlicht'; b.gruppe.add(l); }
   // Aus der offenen Tür im Rücken: Ohne diesen Schein stünde alles, was zum Auge schaut, schwarz gegen die Laterne.
-  { const l = new THREE.PointLight(0xffbc90, 7, 7, 2); l.position.set(-.1, 2.1, 5.7); l.name = 'Türlicht'; b.gruppe.add(l); }
+  { const l = new THREE.PointLight(0xffc88c, 6, 7, 2); l.position.set(-1.3, 2.1, 5.7); l.name = 'Türlicht'; b.gruppe.add(l); }
   const streu = new THREE.HemisphereLight(himmel.clone().lerp(new THREE.Color(0xffe0c0), .35), 0x8a6038, .3 + .25 * helligkeit); streu.name = 'Streulicht'; b.gruppe.add(streu);
 
   const lage: Raumlage = { mass: [SAAL.b + .12, SAAL.t + .12, SAAL.h], fenster: [99, 0, .1, .1], russ: b.gruppe.userData.russ ?? [], stark: .9, tuer: 0 };
-  return { bau: b, plaetze, stand: plaetze.map(([, x, y, z]) => neigung(feld, x, y, z)), fensterstand: new THREE.Matrix4(), lage, karte, nacht: licht.nacht, laibung, ausblick, male };
+  return { bau: b, plaetze, stand: plaetze.map(([, x, y, z]) => neigung(feld, x, y, z)), fensterstand: new THREE.Matrix4(), lage, karte, nacht: licht.nacht, laibung, hoelzer: [dielen, deckenbrett], ausblick, male };
 }
 /** In einem Zug, für Tests und Rechenproben. */
 export function baueLangenSaal(zeit = .8, tag = 0, geheilt = false): Langsaal { const s = bauschritte(zeit, tag, geheilt); let r = s.next(); while (!r.done) r = s.next(); return r.value; }
@@ -329,5 +338,6 @@ export async function richteSaalEin(e: Langsaal, signal: AbortSignal, zeichne: (
   if (signal.aborted) return;
   fotos.get(e.bau)?.color.setScalar(1.9); // Die Bilder hängen in zehn Metern Entfernung, sonst bleiben sie schwarze Rechtecke.
   const p = e.bau.putz; e.laibung.map = p.map; e.laibung.normalMap = p.normalMap; e.laibung.normalScale.copy(p.normalScale); e.laibung.needsUpdate = true;
+  const h = e.bau.holz; for (const m of e.hoelzer) { m.map = h.map; m.normalMap = h.normalMap; m.normalScale.copy(h.normalScale); m.needsUpdate = true; }
   zeichne();
 }
