@@ -370,7 +370,7 @@ function aktionshost(anfang: Spielstand, speichere: ReturnType<typeof ablage>['s
     lage, holeAb, nimmAn, fahlmoosAuftragstaten, nordhangMolche, fahlmoosMolchhinweis, neuerKampfabschluss, regentenAktionen, regentenfortschritt, RegentenEingabe,
     giltAuftrag, wirdGereinigt, wildbegegnungsArt, wildZustand, vorkommenSaatId, istZugvorkommen, verhaerteterZu, folgenDerBegegnung, materialVonGetoeteten, teileBeute, SCHMIEDE_WAEHRUNG,
     vermerkeBegegnung, ladungNachRast, markenLadung, markenFassung, BEWEGUNG, reviereBeiRast, result: undefined,
-    lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz,
+    lebensvorrat: { current: 1 }, ausStand, mitVorrat, VOLL, sturz, saalgehen: { current: false },
   };
   runInNewContext(ts.transpileModule(quelle, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, sandbox);
   assert(sandbox.result);

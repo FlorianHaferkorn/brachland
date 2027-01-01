@@ -1,4 +1,4 @@
-/** D1832, Versuch „begehbar“ (Flo, 01.01.2027): Figur, Kamera und Eingabe im langen Saal, nur mit `saal=1&saalgang=1`.
+/** D1832, Versuch „begehbar“ (Flo, 01.01.2027): Figur, Kamera und Eingabe im langen Saal, aus mit `saal=0` oder `saalgang=0`.
  * Die Welt steht dahinter. Nichts hier schreibt in die Weltposition oder den Spielstand. */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -24,7 +24,8 @@ import { baueLidschlag } from '../spieler/lidschlag.js';
 import { baueSohlenkontakt } from '../spieler/sohlenkontakt.js';
 import { benutzeSteuerung } from '../spieler/steuerung.js';
 import { RENNEN } from '../spieler/tempo.js';
-import { bildzeiten, BODEN, gehSchritt, KAMERA, kameraSchritt, lenkeSaalweg, neuerGang, neuerSaalweg, saalprobeAn, saalwegAn, START, type Kamerastand } from '../world/saalgang.js';
+import { amFreienBett, bildzeiten, BODEN, gehSchritt, KAMERA, kameraSchritt, lenkeSaalweg, neuerGang, neuerSaalweg, saalprobeAn, saalwegAn, START, type Kamerastand } from '../world/saalgang.js';
+import { zeichneRundum } from './Saalbild.js';
 import { loeseVorschau, useVorschauBereit } from './Figurenbilder.js';
 
 const boden = () => 0;
@@ -36,7 +37,25 @@ const SCHATTEN = { weg: .004, dreh: .015, kopf: .03, nach: .5 } as const;
 /** Messweg: So lange steht die sichtbare Figur, bevor er beginnt; so zählt ihr erstes Zeichnen nicht als Gehen. */
 const WARTE_S = 1;
 
-function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
+interface Saalsteuerung { aktiv: boolean; meldeBett: (nah: boolean) => void }
+
+// Tankradius 78 mm, Flammenmitte 185 mm über dem Fuß (hausrat.ts).
+// Zur Figur hin streut das Glas am Rand des Tankkegels (cos ≈ .92).
+// Weicher Übergang und 18 % Restlicht als Setzung, ohne weitere Schattenkarte.
+function tanklicht(m: THREE.Material) {
+  const vorher = m.onBeforeCompile, kennung = m.customProgramCacheKey();
+  if (kennung.endsWith('-saaltank')) return;
+  m.onBeforeCompile = function (s, r) {
+    vorher.call(this, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>',
+      THREE.ShaderChunk.lights_pars_begin.replace('light.color = pointLight.color;', `light.color = pointLight.color;
+        if (pointLight.distance == 0.0) light.color *= 1.0 - .82 * smoothstep(.78, .96, dot(light.direction, viewMatrix[1].xyz));`));
+  };
+  m.customProgramCacheKey = () => kennung + '-saaltank';
+  m.needsUpdate = true;
+}
+
+function Figur({ wahl, aktiv, meldeBett }: Saalsteuerung & { wahl: HeldWahl }) {
   const { scene } = useGLTF(gestaltPfad(wahl));
   useBilderBereit(scene);
   const bank = useGLTF(HELD_CLIPS).animations;
@@ -73,7 +92,11 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     if (GELENKE_AN) stelleGelenke(figur, fern);
     legeGestaltAn(figur, wahl, wahl.kleid === 'waldlaeufer' ? 'oberflaeche' : false);
     if (GELENKE_AN) bereiteGelenke(figur);
-    figur.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    figur.traverse(o => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (o.userData.heldEigen) for (const m of Array.isArray(o.material) ? o.material : [o.material]) tanklicht(m);
+    });
     // Die einfache Hülle wirft den Schatten, wo das Modell eine hat: ein Bruchteil der Dreiecke.
     nutzeSchattenhuelle(figur, SCHATTENHUELLEN_EBENE);
     spiel.verdeckt = false; figur.traverse(o => { if (o instanceof THREE.Mesh && !o.userData.schattenhuelle) o.layers.set(0); });
@@ -98,10 +121,21 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
   // Das Ergebnis des Messwegs steht auf dem Bild, damit es sich auch ohne Konsole ablesen lässt.
   const anzeige = useRef<HTMLDivElement | null>(null);
   useEffect(() => () => anzeige.current?.remove(), []);
+  const bettnah = useRef(false);
+  useLayoutEffect(() => () => { bettnah.current = false; meldeBett(false); }, [meldeBett]);
 
+  // Erst wenn auch die nachgeladene Figur und der Raum da sind, einmal alles zeichnen.
+  const vorlauf = useRef<false | (() => void) | true>(false);
+  useLayoutEffect(() => () => {
+    if (typeof vorlauf.current === 'function') vorlauf.current();
+    vorlauf.current = false;
+  }, [figur]);
   useFrame(({ camera, scene: szene }, delta) => {
     // Solange der Raum verdeckt oder die Figur noch nicht zu sehen ist, steht alles.
-    const dt = aktiv && figur.visible ? Math.min(delta, .1) : 0;
+    const bereit = aktiv && figur.visible && !szene.userData.saalLaedt;
+    const dt = bereit && vorlauf.current === true ? Math.min(delta, .1) : 0;
+    if (typeof vorlauf.current === 'function') { vorlauf.current(); vorlauf.current = true; }
+    else if (bereit && !vorlauf.current) vorlauf.current = zeichneRundum(szene);
     const s = spiel, e = eingabe.current, g = s.gang;
     let vor = e.vor, seit = e.seit;
     if (s.weg) {
@@ -125,6 +159,8 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
     }
     e.drehDelta = 0; e.neigDelta = 0;
     gehSchritt(g, vor, seit, s.gier, dt);
+    const nah = dt > 0 && !s.weg && amFreienBett(g);
+    if (nah !== bettnah.current) { bettnah.current = nah; meldeBett(nah); }
     const tempo = Math.hypot(g.vx, g.vz);
     if (tempo > .05) s.richtung = Math.atan2(-g.vx, -g.vz);
 
@@ -172,6 +208,6 @@ function Figur({ wahl, aktiv }: { wahl: HeldWahl; aktiv: boolean }) {
   return <group ref={huelle} name="saalfigur"><primitive object={figur} /></group>;
 }
 
-export default function Saalgang({ aktiv }: { aktiv: boolean }) {
-  return <Figur wahl={useHeldWahl() ?? STANDARD_HELD} aktiv={aktiv} />;
+export default function Saalgang(steuerung: Saalsteuerung) {
+  return <Figur wahl={useHeldWahl() ?? STANDARD_HELD} {...steuerung} />;
 }

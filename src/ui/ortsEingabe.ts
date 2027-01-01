@@ -55,6 +55,8 @@ interface Ortssteuerung {
   ueberspringe?: () => boolean;
   /** D1832: Man geht im Raum. Dann bleiben Geh- und Blicktasten bei der Figur, alles andere bleibt beim Ort. */
   geht?: () => boolean;
+  /** D1849: Nur ein sichtbares Angebot im begehbaren Raum reagiert auf die Ortstaste. */
+  imRaum?: () => void;
   fokus: ReturnType<typeof ortsFokus>;
   regentenPad?: {
     runter: (code: string, bereit: boolean) => 'abbrechen' | 'sperren' | undefined;
@@ -150,6 +152,7 @@ export class OrtsEingabe {
       if (oeffnen) ort.oeffne();
       else if (this.phase === 'offen') {
         if (menue) ort.schliesse();
+        else if (aktionen.includes('interagieren') && ort.geht?.()) ort.imRaum?.();
         else if ((e.code === 'ArrowRight' || e.code === 'Pad:RT' || e.code === 'Pad:Rechts') && ort.fokus.blaettere(1)) return;
         else if ((e.code === 'ArrowLeft' || e.code === 'Pad:LT' || e.code === 'Pad:Links') && ort.fokus.blaettere(-1)) return;
         else if (blaettereDialog(e.code)) return;

@@ -273,6 +273,7 @@
         }
       ],
       "fremd": [
+        "src/world/saalgang.ts#amFreienBett",
         "tools/szenenbau.py#glaette_bett",
         "src/world/hausrat.ts#pritsche",
         "tools/stubenmodelle.py#pritsche",
@@ -294,6 +295,7 @@
         "Streifen längs oder quer",
         "Falten nach Startwert",
         "glatt oder zerwühlt",
+        "Lange flache Falten auf dem Strohsack",
         "Abnutzung",
         "Flicken"
       ],
@@ -825,7 +827,8 @@
       "varianten": [
         "Farbe",
         "Flicken",
-        "Maße"
+        "Maße",
+        "Gebunden mit zwei roten Bändern und Fransen"
       ],
       "alt": [
         {
@@ -865,7 +868,8 @@
         "Gewebe",
         "Weite",
         "Abnutzung",
-        "Falten nach Startwert"
+        "Falten nach Startwert",
+        "Flicken und geraffte Weite am Haken"
       ],
       "alt": [
         {
@@ -955,7 +959,8 @@
       "stamm": "src/world/hausrat.ts#buecher",
       "varianten": [
         "Zahl und Farben",
-        "Drehung"
+        "Drehung",
+        "Einband mit Rücken, Deckeln und Papierschnitt"
       ],
       "alt": [],
       "fremd": []
@@ -2066,7 +2071,8 @@
       "stamm": "src/world/hausrat.ts#blechschild",
       "varianten": [
         "Maß",
-        "Drehung"
+        "Drehung",
+        "Gewölbtes Email mit rostigem Falz"
       ],
       "alt": [],
       "fremd": [
@@ -2093,7 +2099,8 @@
       ],
       "stamm": "src/world/hausrat.ts#brotlaib",
       "varianten": [
-        "Ort und Drehung"
+        "Ort und Drehung",
+        "Schneidebrett und eingeschnittene Kruste"
       ],
       "alt": [],
       "fremd": []
@@ -2106,7 +2113,8 @@
       "stamm": "src/world/hausrat.ts#emailschale",
       "varianten": [
         "Ort und Drehung",
-        "Maß"
+        "Maß",
+        "Gebördelter Rand, Suppenhöhe und flacher Löffelstiel"
       ],
       "alt": [],
       "fremd": []

@@ -64,6 +64,7 @@ import { BEWOHNER_AN, LAGE } from './bewohner/gang.js';
 import { TAG_SEKUNDEN, type Warteziel } from './bewohner/uhr.js';
 import { OrtsEingabe, ortsFokus, ortsTastenhinweis } from './ui/ortsEingabe.js';
 import { Ankunftsblende } from './ui/Ankunftsblende.js';
+import { ANKUNFTSBLENDE } from './scenes/ankunftsblende.js';
 import { Ladebild, Ladegrund } from './ui/Ladebild.js';
 import { Aufwachdialog } from './ui/Aufwachdialog.js';
 import { starteAufwachPad } from './ui/aufwachbedienung.js';
@@ -503,8 +504,9 @@ function App() {
   const [reist, setReist] = useState(false);
   const ortRueckkehr = useRef<string | null>(null);
   const [orttasten] = useState(() => new OrtsEingabe());
-  /** D1832: Man geht gerade im langen Saal (`?saal=1&saalgang=1`). */
+  /** D1832: Man geht gerade im langen Saal (Vorgabe, aus mit `?saalgang=0`). */
   const saalgehen = useRef(false);
+  const bettknopf = useRef<HTMLButtonElement>(null);
   const [ortfokus] = useState(() => ortsFokus(
     () => Array.from((aufwachdialog.current ?? ortdialog.current)
       ?.querySelectorAll<HTMLElement>('button, a[data-aufwachaktion], summary[data-stubensatz]') ?? []),
@@ -595,6 +597,7 @@ function App() {
       },
       fokus: ortfokus,
       geht: () => saalgehen.current,
+      imRaum: () => bettknopf.current?.click(),
       regentenPad: {
         runter: (code, bereit) => regentenPad.runter(code, bereit, regentenangebot),
         hoch: code => regentenPad.hoch(code),
@@ -1842,6 +1845,8 @@ function App() {
     const wartebeginn = wartenBis ? UHR.stand : undefined;
     const vorher = standMit(stand, {}, teamRef.current);
     const voll = teamRef.current.map(k => ({ ...k, kp: k.maxKp }));
+    // D1849: Vor dem Wechsel nach draußen abblenden. Die Ankunftsblende hält auch die Weltfigur an.
+    if (saalgehen.current) ANKUNFTSBLENDE.schliesse(performance.now());
     schliesseOrtsfenster();
     // D417: Die Marke füllt sich an der Zuflucht. Team, Marke und Aufwachort
     // gehen bis zur Bestätigung ausschließlich in die Paar-Schreibung.
@@ -2414,7 +2419,7 @@ function App() {
   const drinnen = !!innenOrt?.innen;
   const zeigtRaum = drinnen && (!bewohner.offen || !!BEWOHNER.get(bewohner.offen.id)?.drinnen);
   const stubenbild = zeigtRaum && verdecktWelt(innenOrt?.id);
-  // D1832: Im begehbaren Saal geht man, statt im Ortsfenster zu wählen. Rasten dort folgt später.
+  // D1832, D1849: Im begehbaren Saal geht man zum freien Bett.
   saalgehen.current = zeigtRaum && !!innenOrt && saalgangAn(location.search) && wirksameRaumart(innenOrt) === 'saal-lang';
   const stubenort = zeigtRaum ? innenOrt : ortVon(vorbau);
   // Schon vor der Tür derselbe Spind wie drinnen, sonst baute das Eintreten den Raum neu.
@@ -2805,6 +2810,7 @@ function App() {
             onAntwort={bewohner.waehle} onSchliessen={schliesseOrtsfenster} />}
           {!bewohner.offen && !menuepause && bewohner.satz && <Bemerkung {...bewohner.satz} />}
           {stubenort && <Stube key={stubenort.id} gezeigt={zeigtRaum} ort={stubenort} standhaltung={STAND_AN ? BEWOHNER.get(stubenort.id)?.standhaltung : undefined} tageszeit={tageszeit} kalendertag={kalendertag}
+            bettrast={saalgehen.current ? { knopf: bettknopf, taste: pad ? padTaste('interagieren') : ortsTastenhinweis(), raste } : undefined}
             geheilt={regionGeheilt} spindOffen={stubenspind?.offen} einblick={hatEinblick(stubenort.id) ? einblick : undefined} nah={endeEinblick} />}
           {blickort !== null && <Ortsblick id={blickort} />}
           {ortOffen && innenOrt && innenOrt === ENDORT && <Abspann ref={ortdialog} ort={ENDEN.ort}
