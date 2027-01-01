@@ -23,6 +23,8 @@ export interface Umgebungsplan {
   pfosten: { stehend: readonly (readonly [x: number, z: number, hoch: number, ost: number, sued: number])[] };
   /** Ungemähtes Gras zwischen See und Weg: Mittellinie, halbe Breite, Höhe des Wuchses wie im Grasteppich. */
   ufergras: { linie: readonly (readonly [number, number])[]; breit: number; hoch: number };
+  /** Getretener Weg auf der kartierten, hier ausgewaschenen Strasse: Mittellinie, halbe Breite. */
+  schlammweg: { linie: readonly (readonly [number, number])[]; breit: number };
   /** Stammfüsse der Bäume, die vor dem Bauwerk stünden. */
   lichten: readonly (readonly [number, number])[];
 }
@@ -43,11 +45,17 @@ export function kiesanteil(plan: Umgebungsplan, x: number, z: number): number {
   const zunge = .55 * Math.sin(x * .93 + 1.7 * Math.sin(z * .61)) + .30 * Math.sin(z * 2.1 - x * 1.4) + .15 * Math.sin(x * 4.3 + z * 3.7);
   return weich(-.35 * saum, .65 * saum, d + zunge * saum * .6);
 }
-/** Wie sehr der Ort zum hohen Ufergras gehört, 0 bis 1. */
-export function ufergras(plan: Umgebungsplan, x: number, z: number): number {
-  const { linie, breit } = plan.ufergras; let d = Infinity;
+function zurLinie(linie: readonly (readonly [number, number])[], x: number, z: number): number {
+  let d = Infinity;
   for (let i = 1; i < linie.length; i++) { const [ax, az] = linie[i - 1]!, [bx, bz] = linie[i]!, dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz)); }
-  return 1 - weich(.45 * breit, breit, d + .5 * Math.sin(x * 1.3 + z * .7));
+  return d;
+}
+/** Abstand zur Mitte des Schlammwegs in Metern. */
+export const schlammabstand = (plan: Umgebungsplan, x: number, z: number) => zurLinie(plan.schlammweg.linie, x, z);
+/** Wie sehr der Ort zum hohen Ufergras gehört, 0 bis 1. Auf dem getretenen Weg wächst es nicht. */
+export function ufergras(plan: Umgebungsplan, x: number, z: number): number {
+  const { linie, breit } = plan.ufergras, d = zurLinie(linie, x, z), tritt = plan.schlammweg.breit;
+  return weich(tritt * .8, tritt * 1.5, schlammabstand(plan, x, z)) * (1 - weich(.45 * breit, breit, d + .5 * Math.sin(x * 1.3 + z * .7)));
 }
 /** Kleine Steine im Kiesbett, dicht am Wasser und in Bänken; liegen auf der gezeichneten Fläche. */
 export function wehrsteine(plan: Umgebungsplan, hoehe: (x: number, z: number) => number, tiefe: (x: number, z: number) => number): SaumInstanz[] {

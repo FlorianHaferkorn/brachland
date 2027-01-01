@@ -36,3 +36,10 @@ test('Pfosten und hohes Gras stehen am Südufer, im Boden und nicht im Kampfplat
   }
   assert.ok(ufergras(P, 1066, 880) > .9 && ufergras(P, 1072, 862) === 0 && ufergras(P, 1067, 852) === 0);
 });
+
+test('Der Schlammweg folgt der kartierten Strasse, bleibt frei von Gras und liegt über dem See', async () => {
+  const { ufergras, schlammabstand } = await import('../src/world/wehrumgebung.js'), { zerlegeBaender } = await import('../src/world/baender.js');
+  const strasse = [...zerlegeBaender(welt, feld).wege.values()].flat().filter(b => b.osmWeg === 188944020 && b.ax > 1049 && b.bx < 1074 && Math.hypot(b.ax - 1062, b.az - 887) < 16);
+  assert.ok(strasse.length >= 5); for (const b of strasse) assert.ok(schlammabstand(P, (b.ax + b.bx) / 2, (b.az + b.bz) / 2) < .3, `${b.ax}/${b.az}`);
+  for (const [x, z] of P.schlammweg.linie) { assert.equal(ufergras(P, x, z), 0); assert.ok(feld.wasserTiefe(x, z) < .25, `${x}/${z}`); }
+});

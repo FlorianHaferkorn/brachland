@@ -147,14 +147,6 @@ vec3 felswasser(vec3 welt, vec4 block, vec3 lauf, float uhr) {
  */
 /** D1368, D1788: Farbe des aufgewühlten Schluffs, flach und tief. Eine Quelle für See, Bach hinter dem Wehr und Sturzbach. */
 export const FLUTSCHLUFF = { flach: 'vec3(.060,.046,.027)', tief: 'vec3(.034,.027,.017)' } as const;
-/** D1788: Über die kartierte Strasse am Südufer hat der See Schlamm gelegt. In den Spuren und Mulden steht Regenwasser. Lage und Breite der Strasse bleiben. */
-const UFERSCHLAMM = `
-  float wehrschlamm = 0., wehrlache = 0.;
-  { float da = smoothstep(1046.,1056.,vWeltPos.x)*(1.-smoothstep(1082.,1089.,vWeltPos.x))*smoothstep(863.,867.,vWeltPos.z)*(1.-smoothstep(893.,898.,vWeltPos.z));
-    if (da > 0.) { vec2 o = vWeltPos.xz; float spurig = 1.-smoothstep(.04,.24,abs(quer-.42)), n = bandRauschen(o*.7)*.6+bandRauschen(o*2.6)*.4, fein = bandRauschen(o*11.);
-      wehrschlamm = da*smoothstep(.16,.46,n+.30*spurig-.25*smoothstep(.7,1.,quer)); wehrlache = da*smoothstep(.60,.68,bandRauschen(o*.55+5.)*.62+bandRauschen(o*1.9)*.38+.16*spurig-.3*smoothstep(.6,.9,quer));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.088,.066,.043)*(.62+.45*n+.35*fein), wehrschlamm); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030,.025,.018), wehrlache);
-      diffuseColor.a = max(diffuseColor.a, max(wehrschlamm,wehrlache)*(1.-smoothstep(.80,1.,quer))); } }`;
 /** D1788: Hinter dem Wehr fliesst dasselbe trübe Wasser wie im See, es klärt sich erst weit unten. Am Fuss der Strahlen liegt weisses Wasser. */
 const TALTRUEBUNG = `
   // Solange der See steht, dichtet das Holz die Felder. Das Bachband spannte sich dort als schräger blauer Vorhang vom Seespiegel zum Bach.
@@ -1491,7 +1483,6 @@ ${hof ? `  float hoffilm = 0.;
       diffuseColor.rgb *= 1.-.49*smoothstep(.001,.02,tiefe);
     }
   }` : ''}
-${WEHRZIEL_AN ? UFERSCHLAMM : ''}
 `)
       .replace('#include <normal_fragment_maps>', scans ? `#include <normal_fragment_maps>
   {
@@ -1502,14 +1493,6 @@ ${WEHRZIEL_AN ? UFERSCHLAMM : ''}
     if (WEGBRACHE_AN) shader.fragmentShader = shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(' + (kornkarte ? 'mix(roughnessFactor, kornRauheit, asphaltAnteil * (1.0 - strassenbruch.x))' : 'roughnessFactor') + ', .71, strassenbruch.z);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = substratNormale(normal, vViewPosition, strassenbruch.y' + (pfadsaum ? ' + pfadSpurtiefe' : '') + ', faceDirection);');
-    if (WEHRZIEL_AN) shader.fragmentShader = shader.fragmentShader
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor,.58,wehrschlamm),.08,wehrlache);')
-      .replace('#include <lights_physical_fragment>', 'normal = normalize(mix(normal, viewMatrix[1].xyz, wehrlache));\n#include <lights_physical_fragment>')
-      .replace('#include <opaque_fragment>', `
-        #ifdef RE_IndirectDiffuse
-          outgoingLight = mix(outgoingLight,irradiance*RECIPROCAL_PI,wehrlache*(.02037+.97963*pow(1.-clamp(normalize(cameraPosition-vWeltPos).y,0.,1.),5.)));
-        #endif
-        #include <opaque_fragment>`);
     if (hof) shader.fragmentShader = shader.fragmentShader
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.16,hoffilm);')
       .replace('#include <lights_physical_fragment>', `
@@ -1528,6 +1511,6 @@ ${WEHRZIEL_AN ? UFERSCHLAMM : ''}
   };
 
   material.customProgramCacheKey = () => 'brachland-weg-v3' + (hof ? '-werkstatthof' : '') + (WEGSAUM_AN ? '-saum' : '') + (feldweghub ? '-radrelief' : '') + (talwege ? '-talpfade' : moor ? '-moorpfade' : '') + (feldwegwuchs ? '-narbe' : '') + (scans ? '-scans' : '') + (erdsaum ? '-erdsaum' : '') + (WELTLOOK_AN ? '-deckschicht' : '')
-    + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '') + (WEGBRACHE_AN ? '-kollaps' : '') + (DORFHEUTE_AN ? '-dorf' : '') + (WEHRZIEL_AN ? '-uferschlamm' : '');
+    + (STRASSENVERFALL_AN ? '-verfall' : '') + (STRASSENPROFIL_AN ? '-profil' : '') + (WEGBRACHE_AN ? '-kollaps' : '') + (DORFHEUTE_AN ? '-dorf' : '');
   return material;
 }

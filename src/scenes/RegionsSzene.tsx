@@ -158,7 +158,7 @@ import { baueWehrziel } from '../world/wehrziel.js';
 import { sturzschub } from '../world/wehrsturz.js';
 import { Wehrsturz } from './Wehrsturz.js';
 import { setzeWehrstimmung } from '../world/wehrstimmung.js';
-import { kiesanteil, wehrbestand } from '../world/wehrumgebung.js';
+import { kiesanteil, schlammabstand, wehrbestand } from '../world/wehrumgebung.js';
 import { Wehrbild } from './Wehrbau.js';
 import { Wehrhuettenbild } from './Wehrhuette.js';
 import { baueWehrhuette, huettenplatz, raeumeHuette } from '../world/wehrhuette.js';
@@ -1089,7 +1089,8 @@ const Terrain = memo(function Terrain({ wild, hausbestand, kameradach, gras, zwi
     const weg = wegTest(welt, feld, undefined, undefined, randbewuchs, HANGWIESE_AN || moor || talflur, undefined, feldweg);
     // D1788: Auf dem Kiesbett unter dem Wehr wächst keine Wiese. Dieselbe Sperre gilt für Halme, Kraut und Rispen.
     const kies = WEHRZIEL_AN ? feld.staubecken?.plan.wehr?.ziel?.umgebung : undefined;
-    if (kies) return Object.assign((x: number, z: number) => weg(x, z) || kiesanteil(kies, x, z) > .5, { zurWegkante: weg.zurWegkante, zumFeldrain: weg.zumFeldrain });
+    // Am Südufer ist die Strassendecke ausgewaschen. Gesperrt bleibt dort nur der getretene Weg, daneben wächst Gras.
+    if (kies) return Object.assign((x: number, z: number) => { const d = schlammabstand(kies, x, z); return (d < 3.4 ? d < kies.schlammweg.breit : weg(x, z)) || kiesanteil(kies, x, z) > .5; }, { zurWegkante: weg.zurWegkante, zumFeldrain: weg.zumFeldrain });
     return moor ? mitMoorhuettenboden(weg, welt, feld) : weg;
   }, [welt, feld, randbewuchs, moor, talflur, strassen]);
   const bodenSperre = useMemo(() => {
