@@ -1,5 +1,6 @@
 /** D1721. Nur über den Adressschalter vor dem Aufbau der Welt geladen.
  * Ein Haus wird erst mit vollständigem Register und Werkstoffen freigegeben. */
+import { UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import * as THREE from 'three';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -613,7 +614,8 @@ function Schicht({haus,feld,fenster,regenschutz,kameradach}: Ansicht) {
   useLayoutEffect(()=>{
     const nr = l.b.spiel.gebaeude, id = 'hausbau/'+nr;
     const platten='platten' in bau.gruen && bau.gruen.platten instanceof THREE.BufferGeometry && bau.gruen.platten.index?.count ? [bau.gruen.platten] : [];
-    const abmelden = trittflaeche(feld).anmelden([bau.tritt,...platten],true);
+    const abmelden = trittflaeche(feld).anmelden([bau.tritt,...platten], true,
+      UNTERGRUND_AN ? g => platten.includes(g) ? 'stein' : undefined : undefined);
     kameradach?.erfasse(bau.dach,-1,nr);
     regenschutz?.erfasse(bau.dach,id);
     return ()=>{

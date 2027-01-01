@@ -1,10 +1,10 @@
 /** D1450: Ein Aufsetzen ergibt höchstens einen Abdruck. Weltmeter, +Y oben, bei Kurs 0 vorwärts nach −Z. */
-import type { Fussspuren } from '../data/schema.js';
+import type { Fussspuren, Trittart } from '../data/schema.js';
 import { PHYSIK } from '../engine/physik.js';
 import type { Biom } from '../world/osm.js';
 
 export type Spurmass = Fussspuren['arten'][string];
-export interface Sohle { lang: number; breit: number }
+export interface Sohle { lang: number; breit: number; aufsetztempo?: number }
 export type Auftritt = (x: number, z: number, kurs: number, seite: number, skala: number, sohle?: Sohle) => void;
 
 export interface Spurgrund {
@@ -14,6 +14,30 @@ export interface Spurgrund {
   befestigt: boolean;
   schlamm: boolean;
   steigung: number;
+  belag?: Trittart;
+}
+
+export const untergrundAn = (suche: string) => new URLSearchParams(suche).get('untergrund') === '1';
+export const UNTERGRUND_AN = typeof location !== 'undefined' && untergrundAn(location.search);
+
+/** D1831. Wasser ist die Tiefe ÜBER der tragenden Fläche. Unbekannte
+ * Oberflächen behalten das allgemeine Schrittband. Feuchte verschiebt die
+ * Auswahl auf weichem Boden, ohne zwei Aufnahmen übereinander abzuspielen. */
+export function trittart(g: Spurgrund, los: number): Trittart | undefined {
+  if (g.wasser > 0) return 'wasser';
+  if (g.belag === 'holz' || g.belag === 'stein') return g.belag;
+  if (g.schlamm || g.belag === 'schlamm') return 'schlamm';
+  if (g.belag === 'kies') return 'kies';
+  if (!g.belag && (g.befestigt || g.biom === 'fels')) return 'stein';
+  if (!g.belag && g.biom === 'moor') return 'schlamm';
+  const trocken = g.belag ?? (g.biom === 'wald' ? 'wald' : g.biom === 'wiese' ? 'wiese' : undefined);
+  return trocken && los < g.nass ? 'schlamm' : trocken;
+}
+
+/** Die Hubschwelle der Kontaktmessung als Bezug für Pegel und Spritzmenge.
+ * v² = 2 g h. Kein zusätzlicher Impuls für die Figur. */
+export function aufsetzanteil(w: Fussspuren, tempo: number) {
+  return Math.min(1, tempo / Math.sqrt(2 * PHYSIK.schwerkraft * w.schritt.hubM));
 }
 
 /** Das Feuchtefeld misst den Abstand zum Wasser. Moor bleibt auch abseits des Ufers weich. */
@@ -49,10 +73,33 @@ export function eindruck(w: Fussspuren, art: Spurmass, skala: number, flaeche: n
 export function schuhwechsel(w: Fussspuren) {
   const wechsel = fusswechsel(), s = w.schritt;
   let zuletzt = -1, letzterTritt: number | undefined;
+  let rollt = false, rueckkehr = false, gerollt = false;
+  function loese() {
+    zuletzt = -1; wechsel.loese();
+    rollt = rueckkehr = gerollt = false;
+  }
   return {
-    loese() { zuletzt = -1; wechsel.loese(); },
-    abgehoben() { zuletzt = -1; wechsel.abgehoben(); },
-    auflage(i: number, hub: number, last: number) {
+    loese,
+    abgehoben() { loese(); wechsel.abgehoben(); },
+    // Rolle ohne Stand-IK: Erst müssen beide Sohlen frei sein. Beim
+    // Zurückrollen trägt die erste Sohle, auch im Übergang zum Stand.
+    rolle(links: number, rechts: number) {
+      if (!rollt) { loese(); rollt = true; }
+      if (gerollt) return -1;
+      const spalt = Math.min(links, rechts);
+      if (spalt > s.hubM) { rueckkehr = true; wechsel.abgehoben(); }
+      if (!rueckkehr || spalt > s.spaltM) return -1;
+      gerollt = true; rueckkehr = false; wechsel.loese();
+      return links <= rechts ? 0 : 1;
+    },
+    auflage(i: number, hub: number, last: number, auslauf = false) {
+      rollt = false;
+      // Im Stand nur den noch schwebenden Schuh absetzen. Eine bloße
+      // Verlagerung der Last beim Atmen öffnet keinen weiteren Schritt.
+      if (auslauf) {
+        zuletzt = -1;
+        return last >= s.traegt && wechsel.aufgesetzt(i, true);
+      }
       // Bei gemischtem Gang kann ein Stiefel sehr flach schwingen und Restlast
       // behalten. Trug zuletzt der andere, genügt die Entlastung als Nachweis.
       if (last <= .01 || ((hub > s.hubM || zuletzt === 1 - i) && last < s.entlastet)) return wechsel.aufgesetzt(i, false);
@@ -67,6 +114,7 @@ export function schuhwechsel(w: Fussspuren) {
       // Last zurückbekommen. Bis zur halben Schrittdauer den Kontakt offen halten.
       if (gang && zuletzt >= 0 && zyklus !== undefined && letzterTritt !== undefined
         && Math.abs(zyklus - letzterTritt) < s.abstandZyklen) return wechsel.aufgesetzt(i, false);
+      if (rueckkehr) { wechsel.loese(); rueckkehr = false; }
       zuletzt = gang ? i : -1;
       letzterTritt = zyklus;
       return true;

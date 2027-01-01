@@ -72,6 +72,12 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
   const ziel = new THREE.Vector3(), vorne = new THREE.Vector3(), drehung = new THREE.Quaternion();
   const standorte = beine.map(() => new THREE.Vector3());
   const versatz = beine.map(() => new THREE.Vector2());
+  const sinken = [0,0];
+  function liesTempo(links: number, rechts: number, neu: number[], dt: number) {
+    if (dt <= 0) return;
+    sinken[0] = Math.max(0, (links - neu[0]) / dt);
+    sinken[1] = Math.max(0, (rechts - neu[1]) / dt);
+  }
   const tiefsteProbe = [0, 0];
   const aufstand = new THREE.Vector3();
   function liesPunkt(i: number) {
@@ -177,17 +183,34 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
       return Math.min(spalt[0], spalt[1]);
     },
     /** Vor der Gelände-IK lesen. So kann eine hohe Bordkante den Schwungfuß nicht zum Standbein erklären. */
-    liesSchritt() { messen(clip); },
+    liesSchritt(dt?: number) {
+      if (!dt) return messen(clip);
+      const links = clip[0], rechts = clip[1];
+      messen(clip);
+      // Annäherung vor der IK in m/s. Das Nachführen des Beckens
+      // und die Korrektur des Standbeins erzeugen keinen Aufprall.
+      liesTempo(links, rechts, clip, dt);
+    },
     loeseStand,
     /** D1450: Erst nach der Korrektur und nur beim Lastwechsel die ganze Sohle verorten.
      * Die tiefste Ecke allein würde beim Abrollen den Abdruck um eine halbe Schuhlänge verschieben. */
-    tritte(wechsel: ReturnType<typeof schuhwechsel>, tritt: Auftritt, kurs: number, hoehe: (x: number, z: number) => number, gang = true, zyklus?: number) {
-      let gelesen = false;
+    tritte(wechsel: ReturnType<typeof schuhwechsel>, tritt: Auftritt, kurs: number, hoehe: (x: number, z: number) => number, gang = true, zyklus?: number,
+      ende?: 'rolle' | 'auslauf', falltempo = 0, dt = 0) {
+      let gelesen = false, rollfuss = -1;
+      if (ende === 'rolle') {
+        // Ohne Eingriff in die Rollpose die wirkliche Bodenlücke lesen.
+        const links = spalt[0], rechts = spalt[1];
+        messen(spalt, hoehe, aktuell);
+        liesTempo(links, rechts, spalt, dt);
+        rollfuss = wechsel.rolle(spalt[0], spalt[1]);
+        if (rollfuss < 0) return;
+        gelesen = true;
+      }
       for (let i = 0; i < 2; i++) {
-        if (!wechsel.auflage(i, clip[i], last[i])) continue;
+        if (rollfuss >= 0 ? i !== rollfuss : !wechsel.auflage(i, clip[i], last[i], ende === 'auslauf')) continue;
         if (!gelesen) { messen(spalt, hoehe, aktuell); gelesen = true; }
         // Die Cliplast steigt häufig schon vor dem Kontakt. Erst die aufgelegte Sohle verbraucht den Schritt.
-        if (!wechsel.aufgesetzt(i, spalt[i], gang, zyklus)) continue;
+        if (rollfuss < 0 && !wechsel.aufgesetzt(i, spalt[i], gang, zyklus)) continue;
         // Knöchel → Ballen gibt die tatsächliche Auswärtsdrehung vor.
         // Die Aufstandsfläche in diesen Achsen messen, damit ein diagonaler
         // Schuh weder länger noch breiter wird. Bei Kurs 0 liegt vorn bei −Z.
@@ -206,7 +229,7 @@ export function baueSohlenkontakt(figur: THREE.Object3D) {
           l0 = Math.min(l0, l); l1 = Math.max(l1, l);
         }
         const q = (q0+q1)/2, l = (l0+l1)/2;
-        tritt(c*q - s*l, -s*q - c*l, winkel, i ? 1 : -1, 1, { lang: l1-l0, breit: q1-q0 });
+        tritt(c*q - s*l, -s*q - c*l, winkel, i ? 1 : -1, 1, { lang: l1-l0, breit: q1-q0, aufsetztempo: Math.max(falltempo, sinken[i]) });
       }
     },
     setze(hoehe: (x: number, z: number) => number, dt = 0, steht = false, kurve = false, weich = 0) {

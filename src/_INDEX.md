@@ -13,6 +13,7 @@ owns: *.ts, *.tsx
 
 | Deine Aufgabe ist … | Lies | NICHT nötig |
 |---|---|---|
+| Spielerschritte und Tropfen mit `?untergrund=1` (D1831) | `spieler/sohlenkontakt.ts`, `scenes/Fussspuren.tsx`, `spiel/fussspuren.ts`, `world/props.ts` (`wegAn`), `ton/kampfton.ts`, `ton/umwelt.ts`, `kampf/spritzer.ts` | `kampf/echtzeit.ts` |
 | Felskammer, Nagelfluh oder Geröll ändern | `world/biberklause.ts`, `world/felsoberflaeche.ts`, `world/lesesteine.ts` | `engine/` |
 | Figur erstellen D1601–D1608, Vorgabe, `?figureneditor=0` ohne | `ui/Figureneditor.tsx`, `ui/Figureneditor.css`, `ui/heldEditorEingabe.ts`, `ui/Figurenbuehne.tsx`, `ui/buehnenkamera.ts`, `ui/buehnengeraet.ts`, `ui/Figurenbilder.tsx`, `spieler/figurenwahl.ts`, `spieler/gesichtsform.ts`, `spieler/held.ts` | `engine/` |
 | Gemeinsame Spieloberfläche D1609–D1620, Vorgabe, `?oberflaeche=0` ohne | `ui/oberflaeche.ts`, `start.ts`, `ui/Oberflaeche.css`, `ui/klebeband.svg`, `ui/menueberg.svg`, `ui/Register.css`, `ui/Ortsbild.css`, `ui/Heftbild.tsx`, `ui/Pegelstab.tsx` | `ui/menueGestaltung.ts` (bisherige Fassung) |
@@ -154,7 +155,7 @@ owns: *.ts, *.tsx
 | `spiel/marke.ts` | D417: die Marke im Spielstand — gespeichert nur `marke.ladung` und `gereinigt`; abgeleitet `laeuterung`, `stufeDerMarke`, `markenFassung` (4 + 2 je Regent + 1 je Stufe), `markenLadung`, `fuelleMarke` (Rast); `hebeMarke` ist der idempotente Migrationsschritt v3 → v4 (alte `gefangen` → `gereinigt`). Rein |
 | `spiel/befall.ts` | G-150 · Abgestorbener Wirt am Abzweig im Œntal, frühere Stände und Talheilung. |
 | `scenes/Marionette.tsx` | G-150, D995 · Geteiltes Spürfuchsmodell in der Landschaft und im Kampf; `baueFuchs` legt die Skelette aller Netze zusammen. |
-| `scenes/Fussspuren.tsx` | D1450 · Verbindet bei `?fussspuren=1` die Auftritte mit Gelände, Torfdecke und Schlammfleck. |
+| `scenes/Fussspuren.tsx` | D1450 · Verbindet bei `?fussspuren=1` die Auftritte mit Gelände, Torfdecke und Schlammfleck. D1831 · Ein Auftritt für Ton und Spur. Mit `?untergrund=1` allein bleiben Spurenkarte und Tiertritte aus. |
 | `scenes/Gelenktier.tsx` | D763/D764 · Myzelmolch und K7 laden und in Welt und Kampf zeigen. |
 | `scenes/Flussvater.tsx` | D762, D1024 · Flussvater am abgesenkten Wehr; in der feinen Fassung Bewegungen zu den Phasen des Regentenkampfs (`kampf`), der Arm fällt in die Zielrichtung. D905 Regenten21 · `kampfspiel` auch für die Netzprüfung am Wehr zugänglich. D1370 · zweite Farbkarte und Wasserfilm der Haut, Vorgabe, zurück mit `?welshaut=0`. |
 | `scenes/Flutholz.tsx` | D1367 (`?flut=1`): zeichnet das Treibholz aus den vorhandenen Stammmodellen, lässt es treiben, sich am Verhau stauen und beim Auslaufen aufsetzen; `Flutgang` senkt den Pegel und meldet die Spiegelebene. |
@@ -196,7 +197,7 @@ owns: *.ts, *.tsx
 | `spiel/kleidung.ts` | D906: ein Kleidungsstück tragen (`ziehe`, `kleidungswerte`); Knopf im Beutel über `Kleidungsgriff`. D1576–D1580 ergänzen Schnitt, Masse, Nässe und Kälteschutz sowie die Wirkungen auf Schleichen und Funken mit `?ausruestung=1`. Der alte Versuch `?kleidung=1` bleibt getrennt. |
 | `spiel/kraeuter.ts` | D907: Sammelstellen, pflücken und nachwachsen. Die Beigabe selbst steht in `spiel/sudflasche.ts` (`gibBei`, `krautwirkung`). Vorgabe seit D1363 |
 | `spiel/dauersude.ts` | D908: Dauersude der Alten (`sudeBei`, `koche`), Teile aus besiegten und gereinigten Verhärteten und Regenten, `vitalwerte`. Vorgabe seit D1363 |
-| `spiel/fussspuren.ts` | D1550 · Gewichtskraft, Sohlenfläche, Bodenwiderstand, Feuchte, Lastwechsel und Aufsetzpunkte der Tiere. |
+| `spiel/fussspuren.ts` | D1550 · Gewichtskraft, Sohlenfläche, Bodenwiderstand, Feuchte, Lastwechsel und Aufsetzpunkte der Tiere. D1831 · Trittart, Nässe, Aufsetztempo und Übergang von Rolle oder Gang zum Stand. |
 | `spiel/spurkarte.ts` | D1551 · Renderfreie Stempel im weltfesten Ringraster, Neigungen und zeitliches Zulaufen. |
 | `spiel/schleichen.ts` | D1441 · Ducken, Deckung an Halmspitzen, Wind und Spur des Wolfs vor der Begegnung (`?schleichen=1`). |
 | `spiel/techniken.ts` | D909: Einsicht (folgt aus dem Stand), Lernen an der Rast, Fährte und Sammlerblick als reine Regeln. `?techniken=1`; Anschluss an die Anzeige in `ui/benutzeTechniken.ts` |
@@ -334,7 +335,7 @@ owns: *.ts, *.tsx
 | `kampf/Waffenlicht.tsx` | D1320: kleine Umgebungskarte nur für die feinen Waffen (Himmel, Baumlinie, Wiese); Stärke folgt dem Halbkugellicht |
 | `spieler/ausdauer.ts` | Ausdauer für Klettern und Springen. **Rennen zehrt bewusst nicht** — die Begründung steht in der Datei. Rein und getestet |
 | `spieler/klettern.ts` | Gehgrenze (41°, gleich `KLIPPE_AB_GRAD`) und wann eine Wand geklettert wird (`wandVoraus`, D954). Rein und getestet |
-| `spieler/sohlenkontakt.ts` | D1550 · Stützpunkte der sichtbaren Stiefel für die Fußsetzung, Richtung und Ausdehnung der korrigierten Sohlen. |
+| `spieler/sohlenkontakt.ts` | D1550 · Stützpunkte der sichtbaren Stiefel für die Fußsetzung, Richtung und Ausdehnung der korrigierten Sohlen. D1831 · Sinkgeschwindigkeit der Sohlen und erster Bodenkontakt nach der Rolle. |
 | `world/hausprofil.ts` | Maßstäbliche Firstdeckung und Giebelabschluss aus den örtlichen LoD2-Flächen. |
 | `world/schieberhaus.ts` | Betriebsfassade auf dem amtlichen, vierteiligen Dachkörper am Westufer. |
 | `world/kirche.ts` | D751 baut Kirchen aus Schiff, Chor und Turm; begrenzt Dächer aus dem amtlichen Modell auf 50°. |
@@ -342,7 +343,7 @@ owns: *.ts, *.tsx
 | `world/winkeldetail.ts` | D753 Rinne, Fallrohr, Sparren- und Pfettenköpfe, Laube an freien Dachkanten der Winkelhäuser. |
 | `world/traufspur.ts` | Unterbrochene Rinne, Fallrohr, Feuchte, Kies und Bewuchs aus Traufkante und Terrainhöhe. |
 | `world/hausabfluss.ts` | Fallrohr, Putzfeuchte und Auswaschung teilen dieselbe örtliche Traufe und Ablauflinie. |
-| `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. Trennung der Feinteile ohne Verlust. |
+| `world/trittflaeche.ts` | Trittfläche aus gerenderten Fahrbahn- und Borddreiecken und Gelände. D606 ergänzt das Lot für Wassergeometrie. Trennung der Feinteile ohne Verlust. D1831 · Auf Anfrage auch Belag der höchsten Trittfläche und Wasserkennung. |
 | `spieler/wirt-schuerze.ts` | D711: Arbeitsschürze des Wirts, passt ihren Fall an Becken, Tunika und Hose an. |
 | `spieler/kleiderfall.ts` | D492: Richtungsabhängige Saumformen für die Tuniken von Spielfigur, Bewohnern und menschlichen Gegnern. Die Gewichte folgen der Bewegung jedes Trägers mit einer gedämpften Feder. |
 | `spieler/bewohnergesicht.ts` | D709 · Getrennte Gesichtsformen von Magd, Wart und Wirt mit gemeinsamen Hautgewichten. |
@@ -407,15 +408,15 @@ owns: *.ts, *.tsx
 | `figur/wende.ts` | D461, rein: **Wenden im freien Stand** — `wendeSchritt` (die Hüfte hält ihre Standrichtung; ab `wenden.abGrad` Abstand zum Blick ein Wendeclip um 90°, ab `kehrtAbGrad` Kehrt um 180°, die Hüfte springt um genau den Clipwinkel), `standVersatz` (die Standmitte bleibt in der Welt liegen — die Clips drehen um sie, die Gruppe um ihren Ursprung), `dreheUmHoch`. Nicht aus dem Lauf (Begründung im Kopf der Datei); der Blick bleibt die Regel |
 | `figur/klingenprobe.ts` | D1241 · Seitenwechsel und Standfüße des ersten Wegelagerers bei `?klingenprobe=1`, CMU 02_08 über `Gegner_Hieb_B`. |
 | `figur/gegnerwerte.ts` | D458: `GEGNERBILD` aus `../content/figurgegner.json` (Schema `Figurgegner`), `ansageProfil(bauplan)` |
-| `kampf/spritzer.ts` | D190: sichtbare Elementwirkung — Tropfen/Staub (eine InstancedMesh, 80 Teilchen) und ein auslaufender Bodenring beim Entladen des Funkens |
+| `kampf/spritzer.ts` | D190: sichtbare Elementwirkung — Tropfen/Staub (eine InstancedMesh, 80 Teilchen) und ein auslaufender Bodenring beim Entladen des Funkens. D1831 · Tropfen am Stiefel in flachem Wasser, ein Instanznetz ohne Ring. |
 | `kampf/kamerazustand.ts` | D189: Was die Kamera zeigt (`vorn` = Vorder-, Seiten-, Gegneransicht) — die Kamera schreibt, der Kampfplatz blendet danach Zielmarke und Fächer aus. **D427:** Messadresse `?zeitlupe=0.2` (`ZEITLUPE`, `kampfUhr`): Kampfplatz und Kamerastoss rechnen mit `min(dt, 0,1) · zeitlupe` und eigener Uhr — für das Bildpaar unter SwiftShader und um Stopp, Stoss und Reaktion am M1 langsam zu sehen |
 | `kampf/sichtlinie.ts` | D192: Sichtlinie bei Zielaufschaltung, rein — `armMitSicht` kürzt den Schulterarm, bis Figur **und** Ziel frei zu sehen sind; `sichtFrei` prüft eine Strecke gegen dieselbe Frage wie die Kamera (Kollisionsfeld + Gelände); D781: `freieLaenge` (stetig), `kuerzungSchritt` (hart ein, weich aus), `hangHebung` (Kamera steigt mit dem Hang hinter der Figur); D1325: `schulterSchritt` wählt die Schulter, von der aus das Ziel frei ist |
-| `ton/kampfton.ts` | D427: Kampfton aus CC0-Aufnahmen (`../public/ton/kampf/`, `../content/kampfton.json`) — `planeKlang` (rein: Band nach Ereignis und Oberfläche, Datei ohne direkte Wiederholung, Pegel und Abspielrate nach Masse aus `kampf/gewicht.ts` `toene`, ± Streuung), `spieleKampfton`/`ladeKampfton` (WebAudio, entsperrt bei Eingabe, Effekte-Bus `lautstaerke-gesamt` × `lautstaerke-effekte`, stumm nach `tonStumm`). Gerufen von `kampf/Kampfplatz.tsx` (`../tests/kampfton.test.ts`) |
+| `ton/kampfton.ts` | D427: Kampfton aus CC0-Aufnahmen (`../public/ton/kampf/`, `../content/kampfton.json`) — `planeKlang` (rein: Band nach Ereignis und Oberfläche, Datei ohne direkte Wiederholung, Pegel und Abspielrate nach Masse aus `kampf/gewicht.ts` `toene`, ± Streuung), `spieleKampfton`/`ladeKampfton` (WebAudio, entsperrt bei Eingabe, Effekte-Bus `lautstaerke-gesamt` × `lautstaerke-effekte`, stumm nach `tonStumm`). Gerufen von `kampf/Kampfplatz.tsx` (`../tests/kampfton.test.ts`). D1831 · `planeTritt` wählt nach Boden und Aufsetztempo und sperrt die vorige Datei auch über Belagwechsel hinweg. |
 | `ton/flammenton.ts` | D1381: Zünder, Fauchen und Prasseln der Gasflamme, ganz aus WebAudio erzeugt, über den Effekte-Bus. |
 | `ton/audiogeraet.ts` | Gemeinsamer WebAudio-Kontext für Lager und Kampf. |
 | `ton/lagerton.ts` | D602 bindet den Lagerpegel auch ohne laufende Bildschleife an Gesamtlautstärke und Hintergrundschalter. Knistern und gedämpftes Murmeln an besetzten Wegelagern aus WebAudio. Der Kontext wird im Leerlauf vorbereitet und bei Eingabe entsperrt. `bildruhe=1` baut den Klanggraph bei Annäherung an ein hörbares Lager im Leerlauf auf. |
 | `ton/klanglage.ts` | D821: rein — Biomraster und Tageszeit → Pegel für Wind, Blätter, Wasser, Vögel, Grillen, Frösche; `Schrittzaehler` (Schrittfolge aus dem Weg). `../tests/klanglage.test.ts` |
-| `ton/umwelt.ts` | D821: Umgebungston und Schritte aus WebAudio, alle 60 ms aus `main.tsx`, ohne Bildtakt. Regler `lautstaerke-umgebung`. |
+| `ton/umwelt.ts` | D821: Umgebungston und Schritte aus WebAudio, alle 60 ms aus `main.tsx`, ohne Bildtakt. Regler `lautstaerke-umgebung`. D1831 · Bei `?untergrund=1` übernimmt die montierte Sohle den Takt vom Wegzähler. |
 | `ton/stuecklage.ts` | D824: rein — Nähe zur Felsmulde und Ereignisse des Wolfs (Heulen, Knurren, Hecheln, Ausgang). `../tests/stuecklage.test.ts` |
 | `ui/gespraechsbild.ts` | D825: rein — um wie viel das Bild im Gespräch rückt, damit das Fenster niemanden verdeckt. `../tests/gespraechsbild.test.ts` |
 | `spieler/gespraechskamera.ts` | D933: rein — Platz der nahen Gesprächskamera neben der eigenen Schulter und der Bogen dorthin, `?gespraechsnah=1`. Gesetzt in `scenes/Gespraechskamera.tsx`. `../tests/gespraechskamera.test.ts` |
@@ -427,7 +428,7 @@ owns: *.ts, *.tsx
 | `spieler/bewegung.ts` | D412: Fall, Aufprall und Kälte, rein. `begrenzeFall` (Endgeschwindigkeit 53 m/s), `fallschaden` (am **Aufprall**, gleichwertige Höhe v²/2g: schadlos bis 4,5 m, tödlich ab 15 m, Rolle halbiert), `kaelteSchritt`/`kaelteLeben` (tiefes Wasser, Leben sinkt nach 4 min, leer nach 10; Ufer setzt zurück, Anzug hält an). Werte aus `../content/bewegung.json`; gibt Anteile zurück, weil es ausserhalb des Kampfs kein Leben gibt (`tests/bewegung.test.ts`). **D413:** `gerolltBeiLandung` (Rolltaste K in den letzten 0,3 s, gemerkt in `spieler/steuerung.ts` `rolleUm`), `koerperFolge` (tödlich im Kampf in der Welt = Niederlage über `kampfVorbei`, ohne Kampf = Aufwachen, auf dem Übungsplatz = Hinweis) |
 | `spieler/tempo.ts` | Gehen, Rennen, Schwerkraft, Absprung — an **einer** Stelle. **Seit D412** liest es Laufschritt, Rennen (8,5) und Klettertempo (1,0) aus `../content/bewegung.json` und reicht `BEWEGUNG` weiter; `?renntempo=7` schaltet zum Vergleich am M1 (nur Werte aus `laufen.rennenProbe`). Vorher standen dieselben Zahlen in `scenes/RegionsSzene.tsx`, im Ledger D18 und in `tools/masstab.ts`, und alle drei waren verschieden (G-66). Rein, damit die Werkzeuge sie importieren können |
 | `spieler/gleiten.ts` | Gleiten: Verhältnis 3:1, Sinkrate 4,0 m/s (seit D412 aus `../content/bewegung.json`), Öffnen ab 3 m Fallhöhe; `fallgeschwindigkeit` seit D412 mit Endgeschwindigkeit. Das Verhältnis ist **gemessen** (`npm run gleit`, D71), nicht gewählt. Freigeschaltet mit dem Regenten, abgeleitet statt gespeichert. Rein und getestet |
-| `world/wehrwasser.ts` | D660 · Nahwasser aus den veröffentlichten Wasserbändern und Fallstreifen. |
+| `world/wehrwasser.ts` | D660 · Nahwasser aus den veröffentlichten Wasserbändern und Fallstreifen. D1831 · Die Materialkennung folgt dem obersten Wasserdreieck. |
 | `world/wehrblock.ts` | D684 · Einstand des ersten Wasserblocks am Wehr. |
 | `ui/heldVorschauKamera.ts` | D709 · Abstand und Bildausschnitt für Gesicht und ganze Figur im Editor. |
 | `spieler/figurenwahl.ts` | D1601–D1608 · Vorlagen, Größenmaß, Zufall und alte Spielstände. |

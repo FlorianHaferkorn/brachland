@@ -2312,15 +2312,26 @@ export type Figurgegner = z.infer<typeof Figurgegner>;
 export const KAMPFTON_BAENDER = ['schwung-leicht', 'schwung-schwer', 'treffer-fell', 'treffer-rinde', 'treffer-stoff',
   'treffer-metall', 'block', 'parade', 'rolle', 'schritt', 'griff'] as const;
 export const KAMPFTON_OBERFLAECHEN = ['fell', 'rinde', 'stoff', 'metall'] as const;
+const Klangband = z.object({
+  dateien: z.array(z.string().regex(/^[a-z0-9-]+\.ogg$/)).min(1),
+  pegel: z.number().min(0).max(1).describe('Grundpegel des Bands, 0…1 vor Masse und Bus'),
+  streuPegel: z.number().min(0).max(0.5).describe('± Anteil zufällig je Anschlag'),
+  streuHalbton: z.number().min(0).max(4).describe('± Halbtöne zufällig je Anschlag'),
+}).strict();
+export const TRITTARTEN = ['wiese', 'wald', 'kies', 'stein', 'holz', 'schlamm', 'wasser'] as const;
+export type Trittart = typeof TRITTARTEN[number];
+const Trittband = Klangband.extend({
+  dateien: Klangband.shape.dateien.min(2).refine(a => new Set(a).size === a.length),
+  leise: z.number().positive().max(1),
+  laut: z.number().min(1),
+});
 export const Kampfton = z.object({
   stand: z.string(),
   ordner: z.string().regex(/^[a-z0-9/-]+$/).describe('unter public/, ohne Schrägstrich vorn und hinten'),
-  baender: z.record(z.enum(KAMPFTON_BAENDER), z.object({
-    dateien: z.array(z.string().regex(/^[a-z0-9-]+\.ogg$/)).min(1),
-    pegel: z.number().min(0).max(1).describe('Grundpegel des Bands, 0…1 vor Masse und Bus'),
-    streuPegel: z.number().min(0).max(0.5).describe('± Anteil zufällig je Anschlag'),
-    streuHalbton: z.number().min(0).max(4).describe('± Halbtöne zufällig je Anschlag'),
-  }).strict()),
+  baender: z.object(Object.fromEntries(KAMPFTON_BAENDER.map(k => [k, Klangband])) as
+    Record<typeof KAMPFTON_BAENDER[number], typeof Klangband>).strict(),
+  trittquelle: z.string().min(1),
+  untergrund: z.object(Object.fromEntries(TRITTARTEN.map(k => [k, Trittband])) as Record<Trittart, typeof Trittband>).strict(),
   /** Was ein Treffer der Spielerin am Getroffenen trifft — Bauplan des Gegners (`content/gegner/<id>.json`). */
   oberflaechen: z.object({
     standard: z.enum(KAMPFTON_OBERFLAECHEN),

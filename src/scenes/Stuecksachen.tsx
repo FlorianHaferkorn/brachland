@@ -4,6 +4,7 @@
  * Der große Eimer am Becken, die drei Hasen vor der Mulde und die Spuren im Schlamm. Die Lage kommt aus den
  * Fundstellen in `content/stueck/der-eimer.json`; gezeichnet wird nur mit `?stueck=1`.
  */
+import { UNTERGRUND_AN } from '../spiel/fussspuren.js';
 import { useGLTF } from '@react-three/drei';
 import { useContext, useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
@@ -84,7 +85,7 @@ export function Stuecksachen({ feld, orte }: { feld: HoehenFeld; orte: readonly 
       schlamm.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 4));
       schlamm.setIndex(index);
       schlamm.computeVertexNormals();
-      if (mitSpuren) {
+      if (mitSpuren || UNTERGRUND_AN) {
         const lot = indiziere(schlamm);
         probe = (x: number, z: number) => {
           const y = lot(x, z, -Infinity);
@@ -156,6 +157,7 @@ export function Bachsteg({ feld }: { feld: HoehenFeld }) {
       netz.castShadow = netz.receiveShadow = true;
       gruppe.add(netz); weg.push(g);
       const flaeche = trittnetz(g, lage);
+      if (UNTERGRUND_AN) flaeche.userData.holz = m === holz;
       tritt.push(flaeche); weg.push(flaeche);
     };
     for (const teil of stegTeile((x, z) => hoeheAufFlaeche(feld, x, z))) {
@@ -166,7 +168,8 @@ export function Bachsteg({ feld }: { feld: HoehenFeld }) {
   // Füße, Wolf und Eimer stehen auf den Bohlen, nicht im Bach.
   useLayoutEffect(() => {
     if (!tritt.length) return;
-    const ab = trittflaeche(feld).anmelden(tritt, true), hebeAuf = legeSteg(feld);
+    const ab = trittflaeche(feld).anmelden(tritt, true,
+      UNTERGRUND_AN ? g => g.userData.holz ? 'holz' : 'stein' : undefined), hebeAuf = legeSteg(feld);
     return () => { ab(); hebeAuf(); };
   }, [tritt, feld]);
   useEffect(() => entsorge, [entsorge]);
