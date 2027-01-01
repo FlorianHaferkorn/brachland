@@ -11,11 +11,14 @@
  *            In der Wirtsstube zählen der weite und der nahe Blick, der strengere gilt.
  * `schritte` in der JSON-Datei nennt je Zeichnung vor dem Zeigen die Stufe, die freigegebenen und die noch zurückgehaltenen Netze.
  * `--probe`  JSON `{ "<ort>": { "<schluessel>": stufen } }`: nimmt alle genannten Stufen zusammen weg und legt je Blick das Bildpaar ab.
+ * `--danach`  Modul, dessen Vorgabe am offenen Raum `(seite, ort, bilder, blicke)` bekommt, für einzelne Proben.
  *
  * Fenster 1440 × 900. `--dichte 2` wie am M1: Dort zeichnen die Räume mit 1,5, die Wirtsstube immer mit 1. Ändert nichts am Spiel, liest über die
  * Entwicklerschnittstelle von three.js mit. Ablage `.cache/bilder/D1806/raumbilder/`. Kein Teil von `make check`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { LEERER_STAND, type Spielstand } from '../../src/spiel/spielstand.js';
 import { schluessel, verpacke } from '../../src/spiel/speicherformat.js';
@@ -28,7 +31,8 @@ import { ladeGehwelt } from './wegsuche.js';
 
 const { values: wahl } = parseArgs({ options: { wer: { type: 'string', default: 'terrasse-saal,remise-am-steig,dorf-wirt' }, dist: { type: 'string', default: '.cache/dist-stube' }, dichte: { type: 'string', default: '2' },
   karte: { type: 'string', default: '0' }, sehen: { type: 'string', default: '1' }, probe: { type: 'string', default: '' }, ablage: { type: 'string', default: '.cache/bilder/D1806/raumbilder' },
-  zusatz: { type: 'string', default: '&wirtsstube=1&saal=1&einrichtung=remise-am-steig' }, name: { type: 'string', default: '' } } });
+  zusatz: { type: 'string', default: '&wirtsstube=1&saal=1&einrichtung=remise-am-steig' }, name: { type: 'string', default: '' }, danach: { type: 'string', default: '' } } });
+const danach = wahl.danach ? (await import(pathToFileURL(resolve(wahl.danach)).href)).default as (seite: unknown, id: string, bilder: unknown[], blicke: string[]) => Promise<void> : undefined;
 const lies = (p: string) => JSON.parse(readFileSync(p, 'utf8')), schlaf = (ms: number) => new Promise(r => setTimeout(r, ms)), windows = process.platform === 'win32';
 const orte = wahl.wer!.split(','), region = lies(`content/orte/${orte[0]}.json`).region as string, [sued, west, nord, ost] = lies(`content/regions/${region}.json`).bbox as [number, number, number, number], { breite, tiefe } = masseAus([sued, west, nord, ost]);
 const ortVon = (id: string): [number, number] => { const [la, lo] = lies(`content/orte/${id}.json`).ort; return [((lo - west) / (ost - west) - .5) * breite, ((nord - la) / (nord - sued) - .5) * tiefe]; };
@@ -106,6 +110,7 @@ for (const id of orte) {
     const e = await seite.evaluate(([b, l]: [string, number[][]]) => { const w = (window as any).__raum, ohne = w.zeichne(b); w.zurueck = l.map(([nr, n]) => w.kleiner(nr, n)); return w.gegen(ohne, w.zeichne(b)); }, [blick, liste] as any); await nimm('nachher'); await seite.evaluate(() => { for (const z of (window as any).__raum.zurueck) z?.(); });
     console.log(id, blick, 'alles zusammen', liste.length, 'Bilder', JSON.stringify(e));
   }
+  await danach?.(seite, id, bilder, masse.blicke);
   alles[id] = { ...masse, verlauf, zuege, bilder, fehler }; await browser.close();
   console.log(`\n${id}: Leinwand ${masse.leinwand.join(' × ')}, ${bilder.length} Bilder, ${bilder.reduce((s, b) => s + b.mb, 0).toFixed(0)} MB, ${bilder.reduce((s, b) => s + b.ms, 0).toFixed(0)} ms, Seitenfehler ${fehler.length}`);
   console.log(' teuerste gezeichnete Bilder:', zuege.slice(0, 5).map((z: any) => `${z.bilder} ms Bilder + ${z.netze} ms Netze`).join(' · '));
